@@ -7,6 +7,78 @@ import { BitWriter, crc16, modularShort, modularChar, modularCharU, encodeTv } f
 import { writeHeaderVars, HEADER_R2000 } from './r2000header.js';
 import { Enc, SPECS, T, CLASS_DEFS, DIMSTYLE_FIELDS, entityCommon, entityHandles, objectCommon } from './r2000spec.js';
 import { scanDxf, hdrVal, hdrPt, Rec } from './dxfscan.js';
+import { N_, interpolate } from '../i18n.js';
+
+/**
+ * Değişkenli DWG yazma iletileri. Yazıcı ve öz denetim worker'da çalışır (katalog yok): ileti Türkçe şablondan
+ * doldurularak DÜZ DİZGİ olarak taşınır (rapor yapısı değişmez); gösterimde ana iş parçacığı trDwgMsg() ile şablonu
+ * geri tanıyıp parametreleriyle çevirir. Yeni değişkenli ileti eklerken şablonu buraya da yazın.
+ */
+export const DWG_MSG_TEMPLATES = [
+  N_('{type} tablo kayıtları R2000 yazıcısında henüz yok (atlandı)'),
+  N_('{type} nesneleri R2000\'e yazılmadı (sözlük girdileri kaldırıldı)'),
+  N_('XDATA uygulaması APPID tablosunda yok: {app} (atlandı)'),
+  N_('{type} varlıkları R2000 yazıcısında desteklenmiyor (atlandı)'),
+  N_('LibreDWG çöktü ({err})'),
+  N_('LibreDWG yazma hatası (kod {code}: {names})'),
+  N_('LibreDWG DWG dosyası üretmedi (kod {code})'),
+  N_('LibreDWG sabit tutamaç çakışması için yeniden numaralandı: {list}'),
+  N_('R2000\'de karşılığı olmayan nesneler çıkarıldı: {list}'),
+  N_('{n} yay uzunluğu ölçüsü blok eklemesi olarak yazıldı'),
+  N_('{n} dizili ekleme MINSERT olarak işaretlendi'),
+  N_('{n} eğride (kontrol + uydurma noktalı) uydurma noktaları atıldı'),
+  N_('{n} MTEXT\'e varsayılan satır aralığı (73=1, 44=1,0) eklendi'),
+  N_('Tabloda olmayan katmanlar eklendi: {list}'),
+  N_('$DIMSTYLE düzeltildi: {value}'),
+  N_('LibreDWG yazma uyarı kodu {code} ({names}; kritik değil)'),
+  N_('Çatal WASM yazamadı ({err}); yerleşik JS yazıcıya geçildi'),
+  N_('Yazılan DWG LibreDWG ile yeniden okunamadı (hata kodu {code})'),
+  N_('LibreDWG okuma uyarı kodu {code} (kritik değil)'),
+  N_('Okunan sürüm beklenmedik: {version}'),
+  N_('R2000 karşılığı belirsiz türlerde sayı farkı: {list}'),
+  N_('Nesne sayısı farkı: {list}'),
+  N_('Eksik katman: {list}'),
+  N_('Eksik blok: {list}'),
+  N_('Tutamaç türü uyuşmuyor: {list}'),
+  N_('Kayıp tutamaç: {n} ({list})'),
+  N_('{n} tutamaç çakışma nedeniyle yeniden numaralandı'),
+  N_('R2000\'e yazılamayan varlıklar atlandı: {list}'),
+];
+
+/** Şablonu doldur (worker'da da güvenli: çeviri yok, yalnız yer tutucu doldurma) */
+export const dwgMsg = (tpl, params) => interpolate(tpl, params);
+
+let msgRes = null;
+/**
+ * Worker'dan gelen düz DWG iletisini çevir: önce birebir (N_ ile işaretli statik iletiler), sonra DWG_MSG_TEMPLATES
+ * şablonlarından biriyle eşleşirse parametreleri ayıklayıp çevirir; tanınmazsa olduğu gibi döner.
+ * @param {string} s
+ * @param {(msg: string, params?: object) => string} tr  çeviri işlevi (ör. t)
+ */
+export function trDwgMsg(s, tr) {
+  const str = String(s ?? '');
+  const direct = tr(str);
+  if (direct !== str) return direct;
+  if (!msgRes) {
+    msgRes = DWG_MSG_TEMPLATES.map((tpl) => {
+      const names = [];
+      const src = tpl.split(/(\{\w+\})/).map((part) => {
+        const m = /^\{(\w+)\}$/.exec(part);
+        if (m) { names.push(m[1]); return '([\\s\\S]*?)'; }
+        return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      }).join('');
+      return { tpl, names, re: new RegExp('^' + src + '$') };
+    });
+  }
+  for (const { tpl, names, re } of msgRes) {
+    const m = re.exec(str);
+    if (!m) continue;
+    const params = {};
+    names.forEach((n, i) => { params[n] = m[i + 1]; });
+    return tr(tpl, params);
+  }
+  return str;
+}
 
 const D2R = Math.PI / 180;
 export const SENTINELS = {
@@ -74,7 +146,7 @@ class Ctx {
   claim(rec) {
     const hex = rec?.handle; const n = this.hexNum(hex);
     if (n > 0 && !this.used.has(n)) { this.used.add(n); this.map.set(up(hex), n); return n; }
-    const h = this.alloc(); if (n > 0) { this.remapped++; this.note('Çakışan tutamaçlar yeniden numaralandı'); }
+    const h = this.alloc(); if (n > 0) { this.remapped++; this.note(N_('Çakışan tutamaçlar yeniden numaralandı')); }
     if (hex != null && !this.map.has(up(hex))) this.map.set(up(hex), h);
     return h;
   }
@@ -110,7 +182,7 @@ class Ctx {
     this.dimstyles = new Map(); this.vports = [];
     for (const r of recs('DIMSTYLE')) if (r.type === 'DIMSTYLE' && !this.dimstyles.has(up(r.s(2)))) this.dimstyles.set(up(r.s(2)), { rec: r, h: this.claim(r) });
     for (const r of recs('VPORT')) if (r.type === 'VPORT') this.vports.push({ rec: r, h: this.claim(r) });
-    for (const tn of ['VIEW', 'UCS']) for (const r of recs(tn)) { void r; this.skip(tn, `${tn} tablo kayıtları R2000 yazıcısında henüz yok (atlandı)`); }
+    for (const tn of ['VIEW', 'UCS']) for (const r of recs(tn)) { void r; this.skip(tn, dwgMsg(N_('{type} tablo kayıtları R2000 yazıcısında henüz yok (atlandı)'), { type: tn })); }
     // zorunlu kayıtlar
     const need = (m, name, mk) => { if (!m.has(name)) m.set(name, { rec: null, h: this.alloc(), mk }); };
     need(this.layers, '0'); need(this.ltypes, 'BYBLOCK'); need(this.ltypes, 'BYLAYER'); need(this.ltypes, 'CONTINUOUS'); need(this.styles, 'STANDARD');
@@ -130,11 +202,11 @@ class Ctx {
     dxf.entities.forEach(claimEnt);
     this.objRecs = [];
     for (const r of dxf.objects) {
-      if (SUPPORTED_OBJECTS.includes(r.type)) { r._h = this.claim(r); this.objRecs.push(r); } else { this.skip(r.type, `${r.type} nesneleri R2000'e yazılmadı (sözlük girdileri kaldırıldı)`); }
+      if (SUPPORTED_OBJECTS.includes(r.type)) { r._h = this.claim(r); this.objRecs.push(r); } else { this.skip(r.type, dwgMsg(N_('{type} nesneleri R2000\'e yazılmadı (sözlük girdileri kaldırıldı)'), { type: r.type })); }
     }
     // kök sözlük
     this.root = this.objRecs.find((r) => r.type === 'DICTIONARY');
-    if (!this.root) { this.rootH = this.alloc(); this.note('Kök sözlük yoktu, boş sözlük oluşturuldu'); } else this.rootH = this.root._h;
+    if (!this.root) { this.rootH = this.alloc(); this.note(N_('Kök sözlük yoktu, boş sözlük oluşturuldu')); } else this.rootH = this.root._h;
 
     // 2) kayıtların gövdeleri
     this.buildTables();
@@ -177,7 +249,7 @@ class Ctx {
       o.plotstyle = this.ref(r?.s(390));
       o.ltype = this.ltypeH(r?.s(6) || 'CONTINUOUS');
       this.add('LAYER', L.h, o); this.ctl.LAYER_CONTROL.entries.push(L.h);
-      if (key === '0' && !r) this.note('Katman 0 yoktu, eklendi');
+      if (key === '0' && !r) this.note(N_('Katman 0 yoktu, eklendi'));
     }
     // LTYPE
     for (const [key, L] of this.ltypes) {
@@ -198,7 +270,7 @@ class Ctx {
           else if (c === 9 && (d.flags & 2)) {
             // gömülü metin: 256 baytlık metin alanına yazılır, parça "shape" alanı metnin konumunu taşır
             const b = encodeTv(v);
-            if (sp + b.length + 1 <= 256) { d.shape = sp; for (const x of b) strings[sp++] = x; strings[sp++] = 0; } else this.note('Çizgi tipi gömülü metinleri 256 bayt sınırını aştı (kısaltıldı)');
+            if (sp + b.length + 1 <= 256) { d.shape = sp; for (const x of b) strings[sp++] = x; strings[sp++] = 0; } else this.note(N_('Çizgi tipi gömülü metinleri 256 bayt sınırını aştı (kısaltıldı)'));
           }
         }
       }
@@ -261,14 +333,14 @@ class Ctx {
     const out = [];
     for (const x of rec.xdata()) {
       const app = this.appids.get(up(x.app));
-      if (!app) { this.note(`XDATA uygulaması APPID tablosunda yok: ${x.app} (atlandı)`); continue; }
+      if (!app) { this.note(dwgMsg(N_('XDATA uygulaması APPID tablosunda yok: {app} (atlandı)'), { app: x.app })); continue; }
       const d = [];
       const rd = (v) => { const f = new Float64Array([Number(v) || 0]); for (const b of new Uint8Array(f.buffer)) d.push(b); };
       const items = x.items;
       for (let i = 0; i < items.length; i++) {
         const [c, v] = items[i];
         if (c === 1000) { const b = encodeTv(v).slice(0, 255); d.push(0, b.length, this.codepage & 0xFF, this.codepage >> 8, ...b); } else if (c === 1002) d.push(2, String(v).trim() === '}' ? 1 : 0);
-        else if (c === 1003) { this.note('XDATA 1003 (katman başvurusu) R2000\'e yazılmadı'); } else if (c === 1004) { const hx = String(v).trim(); const b = []; for (let k = 0; k + 1 < hx.length && b.length < 255; k += 2) b.push(parseInt(hx.slice(k, k + 2), 16) & 0xFF); d.push(4, b.length, ...b); } else if (c === 1005) { let h = this.ref(v) || this.hexNum(v); d.push(5); for (let k = 0; k < 8; k++) { d.push(h % 256); h = Math.floor(h / 256); } }
+        else if (c === 1003) { this.note(N_('XDATA 1003 (katman başvurusu) R2000\'e yazılmadı')); } else if (c === 1004) { const hx = String(v).trim(); const b = []; for (let k = 0; k + 1 < hx.length && b.length < 255; k += 2) b.push(parseInt(hx.slice(k, k + 2), 16) & 0xFF); d.push(4, b.length, ...b); } else if (c === 1005) { let h = this.ref(v) || this.hexNum(v); d.push(5); for (let k = 0; k < 8; k++) { d.push(h % 256); h = Math.floor(h / 256); } }
         else if (c >= 1010 && c <= 1013) { const y = items[i + 1]?.[0] === c + 10 ? items[++i][1] : 0; const z = items[i + 1]?.[0] === c + 20 ? items[++i][1] : 0; d.push(c - 1000); rd(v); rd(y); rd(z); }
         else if (c >= 1040 && c <= 1042) { d.push(c - 1000); rd(v); } else if (c === 1070) { const n = Number(v) | 0; d.push(70, n & 0xFF, (n >> 8) & 0xFF); } else if (c === 1071) { const n = Number(v) | 0; d.push(71, n & 0xFF, (n >> 8) & 0xFF, (n >> 16) & 0xFF, (n >>> 24) & 0xFF); }
       }
@@ -313,7 +385,7 @@ class Ctx {
       case 'MTEXT': {
         let text = r.all(3).join('') + r.s(1, '');
         const xdir = r.has(11) ? r.pt(11) : { x: Math.cos(r.n(50) * D2R), y: Math.sin(r.n(50) * D2R), z: 0 };
-        if (text.length > 0x7FF0) { text = text.slice(0, 0x7FF0); this.note('Çok uzun MTEXT metni kısaltıldı'); }
+        if (text.length > 0x7FF0) { text = text.slice(0, 0x7FF0); this.note(N_('Çok uzun MTEXT metni kısaltıldı')); }
         Object.assign(o, { ins: r.pt(10), extrusion: ext, xdir, rectWidth: r.n(41), height: r.n(40, 2.5), attach: r.i(71, 1), drawDir: r.i(72, 1),
           extHeight: r.n(43), extWidth: r.n(42), text, lsStyle: r.i(73, 1), lsFactor: r.n(44, 1), unknownBit: 0, style: this.styleH(r.s(7)) });
         return one('MTEXT');
@@ -340,9 +412,9 @@ class Ctx {
       case 'DIMENSION': {
         // R2000 yazıcısında ölçü, anonim blok geometrisinin (patlatılmış ölçü) eklemesi olarak yazılır
         const bn = up(r.s(2));
-        if (!bn || !this.brs.has(bn)) { this.skip('DIMENSION', 'Blok geometrisi olmayan ölçüler atlandı'); return []; }
+        if (!bn || !this.brs.has(bn)) { this.skip('DIMENSION', N_('Blok geometrisi olmayan ölçüler atlandı')); return []; }
         Object.assign(o, { block: this.brs.get(bn).h, ins: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 }, rotation: 0, extrusion: ZAXIS, hasAttribs: 0 });
-        this.note('DIMENSION nesneleri blok eklemesi (patlatılmış ölçü) olarak yazıldı');
+        this.note(N_('DIMENSION nesneleri blok eklemesi (patlatılmış ölçü) olarak yazıldı'));
         this.dimAsInsert = (this.dimAsInsert || 0) + 1;
         return [{ key: 'INSERT', handle: h, o, srcType: 'DIMENSION' }];
       }
@@ -368,7 +440,7 @@ class Ctx {
         return one('LEADER');
       }
       default:
-        this.skip(r.type, `${r.type} varlıkları R2000 yazıcısında desteklenmiyor (atlandı)`);
+        this.skip(r.type, dwgMsg(N_('{type} varlıkları R2000 yazıcısında desteklenmiyor (atlandı)'), { type: r.type }));
         return [];
     }
   }
@@ -422,7 +494,7 @@ class Ctx {
   }
   convertInsert(r, o, ext) {
     const bn = up(r.s(2)); const br = this.brs.get(bn);
-    if (!br) { this.skip('INSERT', 'Tanımı olmayan blok eklemeleri atlandı'); return []; }
+    if (!br) { this.skip('INSERT', N_('Tanımı olmayan blok eklemeleri atlandı')); return []; }
     const h = r._h;
     const cols = r.i(70, 1), rows = r.i(71, 1);
     const minsert = cols > 1 || rows > 1;
@@ -494,9 +566,9 @@ class Ctx {
     const seeds = [];
     while (i < body.length && body[i][0] !== 98) i++;
     const ns = N(98) | 0; for (let q = 0; q < ns; q++) { skipTo([10]); seeds.push({ p: { x: N(10), y: N(20) } }); }
-    if (r.has(450) && r.i(450)) this.note('Gradyan taramalar R2000\'de desteklenmez (desen/dolgu olarak yazıldı)');
+    if (r.has(450) && r.i(450)) this.note(N_('Gradyan taramalar R2000\'de desteklenmez (desen/dolgu olarak yazıldı)'));
     Object.assign(o, { elevation: r.n(30), extrusion: ext, name, solid: solid ? 1 : 0, assoc: assoc ? 1 : 0, paths, style, patType, angle, scale, double: dbl, lines, seeds, pixelSize: 0 });
-    if (!paths.length) { this.skip('HATCH', 'Sınırı çözülemeyen taramalar atlandı'); return []; }
+    if (!paths.length) { this.skip('HATCH', N_('Sınırı çözülemeyen taramalar atlandı')); return []; }
     return [{ key: 'HATCH', handle: r._h, o }];
   }
   convertSpline(r, o) {
@@ -516,7 +588,7 @@ class Ctx {
         numKnots: knots.length, numCtrl: ctrl.length, weighted, knots, ctrl });
     } else if (fit.length >= 2) {
       Object.assign(o, { scenario: 2, degree: deg, fitTol: r.n(44, 1e-10), begTan: r.pt(12), endTan: r.pt(13), numFit: fit.length, fit });
-    } else { this.skip('SPLINE', 'Noktası olmayan eğriler atlandı'); return []; }
+    } else { this.skip('SPLINE', N_('Noktası olmayan eğriler atlandı')); return []; }
     return [{ key: 'SPLINE', handle: r._h, o }];
   }
 

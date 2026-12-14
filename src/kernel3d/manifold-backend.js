@@ -16,6 +16,7 @@
 // Dönüş: {mesh: {pos: Float64Array, tri: Uint32Array}, volume, closed, check, backend, fallback?}
 import { meshVolume, checkClosed, extrudeRings, revolveRing, makeMesh, meshBBox, translateMesh, orientOutward, weld } from './mesh.js';
 import { csgBoolean, healMesh } from './csg.js';
+import { N_ } from '../i18n.js';
 
 let injected = null, wasm = null, tried = false, loadErr = null;
 
@@ -35,7 +36,7 @@ export async function loadManifold() {
     const factory = typeof mod === 'function' ? mod : mod.default || mod.Module || mod;
     const w = typeof factory === 'function' ? await factory() : factory;
     w?.setup?.();
-    if (!w?.Manifold || !w?.Mesh) throw new Error('manifold-3d API bulunamadı');
+    if (!w?.Manifold || !w?.Mesh) throw new Error(N_('manifold-3d API bulunamadı'));
     wasm = w;
   } catch (err) { wasm = null; loadErr = String(err?.message || err); }
   return wasm;
@@ -90,7 +91,7 @@ export async function runOp(op, p = {}) {
     }
     case 'boolean': {
       const meshes = (p.meshes || []).map((m) => makeMesh(m.pos, m.tri));
-      if (meshes.length < 2) throw new Error('Boolean için en az iki katı gerekir');
+      if (meshes.length < 2) throw new Error(N_('Boolean için en az iki katı gerekir'));
       const engine = p.engine || 'auto';
       if (engine !== 'js') {
         try {

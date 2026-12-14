@@ -10,6 +10,7 @@
 //                vminpu=0.5 / vmaxpu=1.5 (OpenDSS varsayılanı 0,95 altında yükü sabit empedansa çevirir; VoltCAD çevirmez).
 // OpenDSS adları büyük/küçük harf duyarsızdır ve '.' düğüm ayracıdır: vcnet anahtarları bu kurala uyar.
 import { fnum, oneLine } from './core.js';
+import { tOut } from '../../i18n.js'; // betik yorumları: çıktı dili
 
 const MODEL = { P: 1, Z: 2, I: 5 };
 const PH = { L1: 1, L2: 2, L3: 3 };
@@ -25,23 +26,23 @@ export function toDss(V, { solve = true, header = [] } = {}) {
   const srcBus = new Set(V.sources.map((s) => s.bus));
   const nNode = (bus) => (srcBus.has(bus) ? 0 : 4);
   const live = new Set(V.buses.filter((b) => b.energized).map((b) => b.key));
-  L.push('! VoltCAD ağ dışa aktarımı — OpenDSS betiği (vcnet sürüm ' + V.version + ')');
-  L.push(`! Ad: ${oneLine(V.title || V.name)}${V.mode ? ` · İşletme modu: ${oneLine(V.mode)}` : ''} ·${V.buses.length} bara, ${V.lines.length} dal, ${V.loads.length} yük`);
-  L.push('! Birimler: kV, Ω (dal toplamı; length=1 units=none), kW, kVAr. 4 iletkenli (L1 L2 L3 N) dengesiz model.');
-  L.push('! Veriler proje kullanıcısınındır; VoltCAD örnekleri KURGUSALDIR.');
+  L.push('! ' + tOut('VoltCAD ağ dışa aktarımı — OpenDSS betiği (vcnet sürüm {v})', { v: V.version }));
+  L.push('! ' + tOut('Ad: {name}{mode} ·{buses} bara, {lines} dal, {loads} yük', { name: oneLine(V.title || V.name), mode: V.mode ? tOut(' · İşletme modu: {mode}', { mode: oneLine(V.mode) }) : '', buses: V.buses.length, lines: V.lines.length, loads: V.loads.length }));
+  L.push('! ' + tOut('Birimler: kV, Ω (dal toplamı; length=1 units=none), kW, kVAr. 4 iletkenli (L1 L2 L3 N) dengesiz model.'));
+  L.push('! ' + tOut('Veriler proje kullanıcısınındır; VoltCAD örnekleri KURGUSALDIR.'));
   for (const h of header) L.push('! ' + oneLine(h));
-  for (const n of V.notes || []) L.push('! Not: ' + oneLine(n));
+  for (const n of V.notes || []) L.push('! ' + tOut('Not: {text}', { text: oneLine(n) }));
   L.push('');
   L.push('Clear');
   L.push(`Set DefaultBaseFrequency=${fnum(V.f)}`);
   const src = V.sources.filter((s) => live.has(s.bus) && s.connected !== false);
-  if (!src.length) { L.push('! Enerjili kaynak yok — devre tanımlanamadı'); return L.join('\n') + '\n'; }
+  if (!src.length) { L.push('! ' + tOut('Enerjili kaynak yok — devre tanımlanamadı')); return L.join('\n') + '\n'; }
   const zs = (s) => (s.ideal ? [TINY, TINY * 10] : [s.R, s.X]);
   const vs = (s) => `basekv=${fnum(s.kV)} pu=${fnum(s.Epu)} angle=${fnum(s.angle)} phases=3 bus1=${s.bus}.1.2.3 R1=${fnum(zs(s)[0])} X1=${fnum(zs(s)[1])} R0=${fnum(zs(s)[0])} X0=${fnum(zs(s)[1])}`;
-  L.push(`New Circuit.${V.name} ${vs(src[0])}${src[0].ideal ? '   ! ideal kaynak (küçük empedans)' : ''}`);
-  for (const s of src.slice(1)) L.push(`New Vsource.${s.key} ${vs(s)}${s.ideal ? '   ! ideal kaynak (küçük empedans)' : ''}`);
+  L.push(`New Circuit.${V.name} ${vs(src[0])}${src[0].ideal ? '   ! ' + tOut('ideal kaynak (küçük empedans)') : ''}`);
+  for (const s of src.slice(1)) L.push(`New Vsource.${s.key} ${vs(s)}${s.ideal ? '   ! ' + tOut('ideal kaynak (küçük empedans)') : ''}`);
   L.push('');
-  L.push('! ---- dallar');
+  L.push('! ---- ' + tOut('dallar'));
   for (const l of V.lines) {
     if (!live.has(l.from) || !live.has(l.to)) continue;
     const b1 = `${l.from}.1.2.3.${nNode(l.from)}`, b2 = `${l.to}.1.2.3.${nNode(l.to)}`;
@@ -52,7 +53,7 @@ export function toDss(V, { solve = true, header = [] } = {}) {
     L.push(`New Line.${l.key} phases=4 bus1=${b1} bus2=${b2} length=1 units=none rmatrix=${mat(r, rn)} xmatrix=${mat(x, xn)} cmatrix=[0 | 0 0 | 0 0 0 | 0 0 0 0]   ${cm}`);
   }
   L.push('');
-  L.push('! ---- yükler');
+  L.push('! ---- ' + tOut('yükler'));
   for (const d of V.loads) {
     if (!live.has(d.bus) || (!d.P && !d.Q)) continue;
     const common = `kW=${fnum(d.P)} kvar=${fnum(d.Q)} model=${MODEL[d.model] || 1} vminpu=0.5 vmaxpu=1.5`;

@@ -5,7 +5,8 @@
 // bunlardaki farklar hata değil uyarıdır (LibreDWG'nin R2000 karşılığı olmayan türü düşürmesi beklenebilir).
 // Saf modül (DOM yok; lib = LibreDWG örneği dışarıdan verilir).
 import { scanDxf } from './dxfscan.js';
-import { SUPPORTED_ENTITIES } from './r2000.js';
+import { SUPPORTED_ENTITIES, dwgMsg, trDwgMsg } from './r2000.js';
+import { t, N_ } from '../i18n.js'; // checkText ana iş parçacığında; worker yolunda (pipeline) t() kullanılmaz
 
 const up = (s) => String(s ?? '').trim().toUpperCase();
 const SUB = ['VERTEX', 'ATTRIB', 'SEQEND'];
@@ -118,15 +119,15 @@ export function compareInventories(exp, got, wrep = {}) {
   const errors = []; const warnings = [];
   const bad = rows.filter((r) => !r.ok && !r.soft);
   const softBad = rows.filter((r) => !r.ok && r.soft);
-  if (softBad.length) warnings.push(`R2000 karşılığı belirsiz türlerde sayı farkı: ${softBad.map((r) => `${r.type} ${r.expected}→${r.actual}`).join(', ')}`);
-  if (bad.length) errors.push(`Nesne sayısı farkı: ${bad.map((r) => `${r.type} ${r.expected}→${r.actual}`).join(', ')}`);
-  if (missingLayers.length) errors.push(`Eksik katman: ${missingLayers.slice(0, 10).join(', ')}`);
-  if (missingBlocks.length) errors.push(`Eksik blok: ${missingBlocks.slice(0, 10).join(', ')}`);
-  if (mismatched.length) errors.push(`Tutamaç türü uyuşmuyor: ${mismatched.slice(0, 5).join('; ')}`);
-  if (missing.length > remapped) errors.push(`Kayıp tutamaç: ${missing.length} (${missing.slice(0, 8).join(', ')})`);
-  else if (missing.length) warnings.push(`${missing.length} tutamaç çakışma nedeniyle yeniden numaralandı`);
+  if (softBad.length) warnings.push(dwgMsg(N_('R2000 karşılığı belirsiz türlerde sayı farkı: {list}'), { list: softBad.map((r) => `${r.type} ${r.expected}→${r.actual}`).join(', ') }));
+  if (bad.length) errors.push(dwgMsg(N_('Nesne sayısı farkı: {list}'), { list: bad.map((r) => `${r.type} ${r.expected}→${r.actual}`).join(', ') }));
+  if (missingLayers.length) errors.push(dwgMsg(N_('Eksik katman: {list}'), { list: missingLayers.slice(0, 10).join(', ') }));
+  if (missingBlocks.length) errors.push(dwgMsg(N_('Eksik blok: {list}'), { list: missingBlocks.slice(0, 10).join(', ') }));
+  if (mismatched.length) errors.push(dwgMsg(N_('Tutamaç türü uyuşmuyor: {list}'), { list: mismatched.slice(0, 5).join('; ') }));
+  if (missing.length > remapped) errors.push(dwgMsg(N_('Kayıp tutamaç: {n} ({list})'), { n: missing.length, list: missing.slice(0, 8).join(', ') }));
+  else if (missing.length) warnings.push(dwgMsg(N_('{n} tutamaç çakışma nedeniyle yeniden numaralandı'), { n: missing.length }));
   const uns = Object.entries(exp.unsupported);
-  if (uns.length) warnings.push(`R2000'e yazılamayan varlıklar atlandı: ${uns.map(([t, n]) => `${t} ×${n}`).join(', ')}`);
+  if (uns.length) warnings.push(dwgMsg(N_('R2000\'e yazılamayan varlıklar atlandı: {list}'), { list: uns.map(([t, n]) => `${t} ×${n}`).join(', ') }));
   return {
     ok: errors.length === 0, rows,
     layers: { expected: exp.layers.size, actual: got.layers.size, missing: missingLayers },
@@ -138,15 +139,23 @@ export function compareInventories(exp, got, wrep = {}) {
 
 /** Raporun düz metin özeti (UI ve günlük için) */
 export function checkText(res) {
+  // ana iş parçacığında (ext/dwgout.js) çağrılır: arayüz dili
   const c = res.check; const L = [];
-  L.push(`DWG yazma (deneysel) — ${res.version || 'R2000 (AC1015)'} — yazıcı: ${res.writer === 'libredwg-wasm' ? `${res.writerVersion || 'LibreDWG'} WASM (çatal)` : 'yerleşik JavaScript R2000'}`);
-  L.push(`Öz denetim: ${c.ok ? 'GEÇTİ' : 'FARK VAR'} — ${res.bytes?.length ?? 0} bayt`);
-  for (const r of c.rows) L.push(`  ${r.type.padEnd(12)} kaynak ${String(r.source).padStart(5)}  atlanan ${String(r.skipped).padStart(4)}  beklenen ${String(r.expected).padStart(5)}  okunan ${String(r.actual).padStart(5)}  ${r.ok ? 'tamam' : (r.soft ? 'fark (uyarı)' : 'FARK')}`);
-  L.push(`  Katman ${c.layers.actual}/${c.layers.expected}${c.layers.missing.length ? ' eksik: ' + c.layers.missing.join(', ') : ''}`);
-  L.push(`  Blok ${c.blocks.actual}/${c.blocks.expected}${c.blocks.missing.length ? ' eksik: ' + c.blocks.missing.join(', ') : ''}`);
-  L.push(`  Tutamaç korunan ${c.handles.kept}/${c.handles.expected}`);
-  for (const e of c.errors) L.push('HATA: ' + e);
-  for (const w of c.warnings) L.push('UYARI: ' + w);
-  for (const n of res.report?.notes || []) L.push('NOT: ' + n);
+  const writer = res.writer === 'libredwg-wasm' ? t('{name} WASM (çatal)', { name: res.writerVersion || 'LibreDWG' }) : t('yerleşik JavaScript R2000');
+  L.push(t('DWG yazma (deneysel) — {version} — yazıcı: {writer}', { version: res.version || 'R2000 (AC1015)', writer }));
+  L.push(t('Öz denetim: {result} — {n} bayt', { result: c.ok ? t('GEÇTİ') : t('FARK VAR'), n: res.bytes?.length ?? 0 }));
+  for (const r of c.rows) {
+    L.push('  ' + t('{type} kaynak {source}  atlanan {skipped}  beklenen {expected}  okunan {actual}  {status}', {
+      type: r.type.padEnd(12), source: String(r.source).padStart(5), skipped: String(r.skipped).padStart(4), expected: String(r.expected).padStart(5),
+      actual: String(r.actual).padStart(5), status: r.ok ? t('tamam') : (r.soft ? t('fark (uyarı)') : t('FARK')),
+    }));
+  }
+  const miss = (list) => (list.length ? t(' eksik: {list}', { list: list.join(', ') }) : '');
+  L.push('  ' + t('Katman {actual}/{expected}{missing}', { actual: c.layers.actual, expected: c.layers.expected, missing: miss(c.layers.missing) }));
+  L.push('  ' + t('Blok {actual}/{expected}{missing}', { actual: c.blocks.actual, expected: c.blocks.expected, missing: miss(c.blocks.missing) }));
+  L.push('  ' + t('Tutamaç korunan {kept}/{expected}', { kept: c.handles.kept, expected: c.handles.expected }));
+  for (const e of c.errors) L.push(t('HATA: {msg}', { msg: trDwgMsg(e, t) }));
+  for (const w of c.warnings) L.push(t('UYARI: {msg}', { msg: trDwgMsg(w, t) }));
+  for (const n of res.report?.notes || []) L.push(t('NOT: {msg}', { msg: trDwgMsg(n, t) }));
   return L.join('\n');
 }

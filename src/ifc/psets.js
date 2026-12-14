@@ -8,28 +8,31 @@
 // "Pset_" öneki buildingSMART kümelerine ayrılmıştır; plan gereği VoltCAD kümesinin adı yine de 'Pset_VoltCAD'dir
 // (ayarlardan değiştirilebilir, bkz. belge §5.3).
 
+import { N_, t } from '../i18n.js';
+
 export const CUSTOM_PSET = 'Pset_VoltCAD';
 
 const STATUS = ['NEW', 'EXISTING', 'DEMOLISH', 'TEMPORARY', 'OTHER', 'NOTKNOWN', 'UNSET'];
 const E = (values) => ({ enum: values });
 
 /**
- * Elektrik sınıfları: IFC sınıfı → tip sınıfı, izinli PredefinedType değerleri (IFC4 *TypeEnum numaralandırmaları), Türkçe etiket.
+ * Elektrik sınıfları: IFC sınıfı → tip sınıfı, izinli PredefinedType değerleri (IFC4 *TypeEnum numaralandırmaları), Türkçe etiket
+ * (ileti kimliği: IFC dosyasına tOut, arayüzde t ile çevrilir).
  * cls büyük/küçük harf: STEP'e büyük harfle yazılır.
  */
 export const IFC_CLASSES = Object.freeze({
-  IfcLightFixture: { type: 'IfcLightFixtureType', pre: ['POINTSOURCE', 'DIRECTIONSOURCE', 'SECURITYLIGHTING', 'USERDEFINED', 'NOTDEFINED'], label: 'Armatür' },
-  IfcOutlet: { type: 'IfcOutletType', pre: ['AUDIOVISUALOUTLET', 'COMMUNICATIONSOUTLET', 'POWEROUTLET', 'DATAOUTLET', 'TELEPHONEOUTLET', 'USERDEFINED', 'NOTDEFINED'], label: 'Priz' },
-  IfcSwitchingDevice: { type: 'IfcSwitchingDeviceType', pre: ['CONTACTOR', 'DIMMERSWITCH', 'EMERGENCYSTOP', 'KEYPAD', 'MOMENTARYSWITCH', 'SELECTORSWITCH', 'STARTER', 'SWITCHDISCONNECTOR', 'TOGGLESWITCH', 'USERDEFINED', 'NOTDEFINED'], label: 'Anahtar' },
-  IfcElectricDistributionBoard: { type: 'IfcElectricDistributionBoardType', pre: ['CONSUMERUNIT', 'DISTRIBUTIONBOARD', 'MOTORCONTROLCENTRE', 'SWITCHBOARD', 'USERDEFINED', 'NOTDEFINED'], label: 'Pano' },
-  IfcProtectiveDevice: { type: 'IfcProtectiveDeviceType', pre: ['CIRCUITBREAKER', 'EARTHLEAKAGECIRCUITBREAKER', 'EARTHINGSWITCH', 'FUSEDISCONNECTOR', 'RESIDUALCURRENTCIRCUITBREAKER', 'RESIDUALCURRENTSWITCH', 'VARISTOR', 'USERDEFINED', 'NOTDEFINED'], label: 'Koruma cihazı' },
-  IfcCableSegment: { type: 'IfcCableSegmentType', pre: ['BUSBARSEGMENT', 'CABLESEGMENT', 'CONDUCTORSEGMENT', 'CORESEGMENT', 'USERDEFINED', 'NOTDEFINED'], label: 'Kablo' },
-  IfcCableCarrierSegment: { type: 'IfcCableCarrierSegmentType', pre: ['CABLELADDERSEGMENT', 'CABLETRAYSEGMENT', 'CABLETRUNKINGSEGMENT', 'CONDUITSEGMENT', 'USERDEFINED', 'NOTDEFINED'], label: 'Kablo taşıyıcı' },
-  IfcFlowMeter: { type: 'IfcFlowMeterType', pre: ['ENERGYMETER', 'GASMETER', 'OILMETER', 'WATERMETER', 'USERDEFINED', 'NOTDEFINED'], label: 'Sayaç' },
-  IfcJunctionBox: { type: 'IfcJunctionBoxType', pre: ['DATA', 'POWER', 'USERDEFINED', 'NOTDEFINED'], label: 'Buat' },
-  IfcSensor: { type: 'IfcSensorType', pre: ['SMOKESENSOR', 'HEATSENSOR', 'MOVEMENTSENSOR', 'LIGHTSENSOR', 'USERDEFINED', 'NOTDEFINED'], label: 'Algılayıcı' },
-  IfcAudioVisualAppliance: { type: 'IfcAudioVisualApplianceType', pre: ['CAMERA', 'DISPLAY', 'MICROPHONE', 'PLAYER', 'PROJECTOR', 'RECEIVER', 'SPEAKER', 'SWITCHER', 'TELEPHONE', 'TUNER', 'USERDEFINED', 'NOTDEFINED'], label: 'Görsel-işitsel cihaz' },
-  IfcBuildingElementProxy: { type: 'IfcBuildingElementProxyType', pre: ['COMPLEX', 'ELEMENT', 'PARTIAL', 'PROVISIONFORVOID', 'PROVISIONFORSPACE', 'USERDEFINED', 'NOTDEFINED'], label: 'Genel katı (VSOLID)' },
+  IfcLightFixture: { type: 'IfcLightFixtureType', pre: ['POINTSOURCE', 'DIRECTIONSOURCE', 'SECURITYLIGHTING', 'USERDEFINED', 'NOTDEFINED'], label: N_('Armatür') },
+  IfcOutlet: { type: 'IfcOutletType', pre: ['AUDIOVISUALOUTLET', 'COMMUNICATIONSOUTLET', 'POWEROUTLET', 'DATAOUTLET', 'TELEPHONEOUTLET', 'USERDEFINED', 'NOTDEFINED'], label: N_('Priz') },
+  IfcSwitchingDevice: { type: 'IfcSwitchingDeviceType', pre: ['CONTACTOR', 'DIMMERSWITCH', 'EMERGENCYSTOP', 'KEYPAD', 'MOMENTARYSWITCH', 'SELECTORSWITCH', 'STARTER', 'SWITCHDISCONNECTOR', 'TOGGLESWITCH', 'USERDEFINED', 'NOTDEFINED'], label: N_('Anahtar') },
+  IfcElectricDistributionBoard: { type: 'IfcElectricDistributionBoardType', pre: ['CONSUMERUNIT', 'DISTRIBUTIONBOARD', 'MOTORCONTROLCENTRE', 'SWITCHBOARD', 'USERDEFINED', 'NOTDEFINED'], label: N_('Pano') },
+  IfcProtectiveDevice: { type: 'IfcProtectiveDeviceType', pre: ['CIRCUITBREAKER', 'EARTHLEAKAGECIRCUITBREAKER', 'EARTHINGSWITCH', 'FUSEDISCONNECTOR', 'RESIDUALCURRENTCIRCUITBREAKER', 'RESIDUALCURRENTSWITCH', 'VARISTOR', 'USERDEFINED', 'NOTDEFINED'], label: N_('Koruma cihazı') },
+  IfcCableSegment: { type: 'IfcCableSegmentType', pre: ['BUSBARSEGMENT', 'CABLESEGMENT', 'CONDUCTORSEGMENT', 'CORESEGMENT', 'USERDEFINED', 'NOTDEFINED'], label: N_('Kablo') },
+  IfcCableCarrierSegment: { type: 'IfcCableCarrierSegmentType', pre: ['CABLELADDERSEGMENT', 'CABLETRAYSEGMENT', 'CABLETRUNKINGSEGMENT', 'CONDUITSEGMENT', 'USERDEFINED', 'NOTDEFINED'], label: N_('Kablo taşıyıcı') },
+  IfcFlowMeter: { type: 'IfcFlowMeterType', pre: ['ENERGYMETER', 'GASMETER', 'OILMETER', 'WATERMETER', 'USERDEFINED', 'NOTDEFINED'], label: N_('Sayaç') },
+  IfcJunctionBox: { type: 'IfcJunctionBoxType', pre: ['DATA', 'POWER', 'USERDEFINED', 'NOTDEFINED'], label: N_('Buat') },
+  IfcSensor: { type: 'IfcSensorType', pre: ['SMOKESENSOR', 'HEATSENSOR', 'MOVEMENTSENSOR', 'LIGHTSENSOR', 'USERDEFINED', 'NOTDEFINED'], label: N_('Algılayıcı') },
+  IfcAudioVisualAppliance: { type: 'IfcAudioVisualApplianceType', pre: ['CAMERA', 'DISPLAY', 'MICROPHONE', 'PLAYER', 'PROJECTOR', 'RECEIVER', 'SPEAKER', 'SWITCHER', 'TELEPHONE', 'TUNER', 'USERDEFINED', 'NOTDEFINED'], label: N_('Görsel-işitsel cihaz') },
+  IfcBuildingElementProxy: { type: 'IfcBuildingElementProxyType', pre: ['COMPLEX', 'ELEMENT', 'PARTIAL', 'PROVISIONFORVOID', 'PROVISIONFORSPACE', 'USERDEFINED', 'NOTDEFINED'], label: N_('Genel katı (VSOLID)') },
 });
 
 /** Geçerli PredefinedType ya da NOTDEFINED */
@@ -99,7 +102,7 @@ const STATUS_OK = new Set(STATUS);
  * @returns {{name, qto?: boolean, props: {name, type?: string, enum?: string[], value}[]}|null}
  */
 export function buildPset(name, values, def = PSETS[name] || (name === CUSTOM_PSET ? { props: CUSTOM_PROPS } : null)) {
-  if (!def) throw new Error(`Bilinmeyen özellik kümesi: ${name}`);
+  if (!def) throw new Error(t('Bilinmeyen özellik kümesi: {name}', { name }));
   const props = [];
   for (const [k, t] of Object.entries(def.props)) {
     let v = values?.[k];

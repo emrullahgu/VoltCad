@@ -15,6 +15,7 @@
 //   {t:'un', op, a}  {t:'pct', a}  {t:'bin', op, a, b}  {t:'paren', a}
 import { tokenize, FormulaSyntaxError, MAX_ROWS, colLetters, foldName } from './lexer.js';
 import { lookupFunction } from './functions.js';
+import { t } from '../i18n.js';
 
 const BIN = { '=': 10, '<>': 10, '<': 10, '>': 10, '<=': 10, '>=': 10, '&': 20, '+': 30, '-': 30, '*': 40, '/': 40, '^': 50 };
 const UNARY_BP = 70, PCT_BP = 60, RANGE_BP = 90;
@@ -32,7 +33,7 @@ export const MAX_LEN = 8192;
  */
 export function parse(text, opt = {}) {
   const s = String(text ?? '');
-  if (s.length > MAX_LEN) throw new FormulaSyntaxError(`Formül çok uzun (en çok ${MAX_LEN} karakter)`, 0);
+  if (s.length > MAX_LEN) throw new FormulaSyntaxError(t('Formül çok uzun (en çok {n} karakter)', { n: MAX_LEN }), 0);
   const toks = tokenize(s, opt);
   let p = 0, depth = 0;
   const peek = () => toks[p];
@@ -50,13 +51,13 @@ export function parse(text, opt = {}) {
       case 'colrange': return { t: 'range', sheet: tok.sheet, col: true, a: { r: 0, c: tok.c0, ar: true, ac: tok.ac0 }, b: { r: MAX_ROWS - 1, c: tok.c1, ar: true, ac: tok.ac1 } };
       case 'lp': {
         const a = expr(0);
-        if (peek().type !== 'rp') fail("')' bekleniyor");
+        if (peek().type !== 'rp') fail(t("')' bekleniyor"));
         next();
         return { t: 'paren', a };
       }
       case 'op':
         if (tok.value === '-' || tok.value === '+') return { t: 'un', op: tok.value, a: expr(UNARY_BP) };
-        return fail(`Beklenmeyen işleç: ${tok.value}`, tok);
+        return fail(t('Beklenmeyen işleç: {op}', { op: tok.value }), tok);
       case 'name': {
         if (!tok.call) return { t: 'name', name: tok.value };
         next(); // (
@@ -67,24 +68,24 @@ export function parse(text, opt = {}) {
           for (;;) {
             if (peek().type === 'sep' || peek().type === 'rp') args.push({ t: 'missing' });
             else args.push(expr(0));
-            const t = next();
-            if (t.type === 'rp') break;
-            if (t.type !== 'sep') fail(`İşlev ${tok.value}: ';' ya da ')' bekleniyor`, t);
+            const tk = next();
+            if (tk.type === 'rp') break;
+            if (tk.type !== 'sep') fail(t("İşlev {name}: ';' ya da ')' bekleniyor", { name: tok.value }), tk);
           }
         }
         if (def) {
-          if (args.length < def.min) fail(`${tok.value}: en az ${def.min} bağımsız değişken gerekli`, tok);
-          if (def.max != null && args.length > def.max) fail(`${tok.value}: en çok ${def.max} bağımsız değişken alır`, tok);
+          if (args.length < def.min) fail(t('{name}: en az {n} bağımsız değişken gerekli', { name: tok.value, n: def.min }), tok);
+          if (def.max != null && args.length > def.max) fail(t('{name}: en çok {n} bağımsız değişken alır', { name: tok.value, n: def.max }), tok);
         }
         return { t: 'fn', name: def ? def.en : foldName(tok.value), raw: tok.value, known: !!def, args };
       }
-      case 'eof': return fail('Formül eksik');
-      default: return fail('Beklenmeyen simge', tok);
+      case 'eof': return fail(t('Formül eksik'));
+      default: return fail(t('Beklenmeyen simge'), tok);
     }
   }
 
   function expr(rbp) {
-    if (++depth > MAX_DEPTH) fail('Formül çok derin iç içe');
+    if (++depth > MAX_DEPTH) fail(t('Formül çok derin iç içe'));
     let left = nud(next());
     for (;;) {
       const t = peek();
@@ -116,15 +117,15 @@ export function parse(text, opt = {}) {
   function makeRange(a, b, tok) {
     const pt = (x) => (x.t === 'ref' ? { r: x.r, c: x.c, ar: x.ar, ac: x.ac, sheet: x.sheet } : null);
     const A = pt(a), B = pt(b);
-    if (!A || !B) fail("':' iki hücre başvurusu arasında olmalı", tok);
-    if (B.sheet && A.sheet && foldName(B.sheet) !== foldName(A.sheet)) fail('Aralığın iki ucu aynı sayfada olmalı', tok);
+    if (!A || !B) fail(t("':' iki hücre başvurusu arasında olmalı"), tok);
+    if (B.sheet && A.sheet && foldName(B.sheet) !== foldName(A.sheet)) fail(t('Aralığın iki ucu aynı sayfada olmalı'), tok);
     return { t: 'range', sheet: A.sheet || B.sheet || null, a: { r: A.r, c: A.c, ar: A.ar, ac: A.ac }, b: { r: B.r, c: B.c, ar: B.ar, ac: B.ac } };
   }
 
   const ast = expr(0);
   if (peek().type !== 'eof') {
-    const t = peek();
-    fail(t.type === 'sep' ? 'Bağımsız değişken ayırıcı yalnız işlev içinde kullanılabilir' : t.type === 'rp' ? "Fazladan ')'" : 'Beklenmeyen simge', t);
+    const tk = peek();
+    fail(tk.type === 'sep' ? t('Bağımsız değişken ayırıcı yalnız işlev içinde kullanılabilir') : tk.type === 'rp' ? t("Fazladan ')'") : t('Beklenmeyen simge'), tk);
   }
   return ast;
 }

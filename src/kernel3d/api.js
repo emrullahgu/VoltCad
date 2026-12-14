@@ -13,6 +13,7 @@
 //   const r = await K.run('boolean', {kind: 'subtract', meshes: [a, b]});
 import { decodeMesh, encodeMesh, xfMesh, meshVolume, meshArea, meshBBox, meshCentroid, checkClosed, triCount, vertCount, makeMesh, concatMeshes } from './mesh.js';
 import { solidProfileOf, isSolidProfile } from './profile.js';
+import { t } from '../i18n.js';
 
 export const VSOLID = 'VSOLID';
 export const isSolid = (e) => e?.type === VSOLID && typeof e.mesh === 'string';
@@ -24,7 +25,15 @@ const loadInline = () => (inlineOps ||= import('./manifold-backend.js'));
 /** Satır içi (ana iş parçacığı) çalıştırma */
 export async function runInline(op, payload) {
   const m = await loadInline();
-  return m.runOp(op, payload);
+  try { return await m.runOp(op, payload); } catch (err) { throw trErr(err); }
+}
+
+// Çekirdek modülleri (mesh/csg/manifold-backend) işçide de çalışır: iletileri N_ ile işaretli Türkçe taşınır,
+// burada (ana iş parçacığı) arayüz diline çevrilir
+const trMsg = (msg, params) => t(msg, params);
+function trErr(err) {
+  if (err && typeof err.message === 'string') { try { err.message = trMsg(err.message); } catch { /* yok say */ } }
+  return err;
 }
 
 /**
@@ -55,7 +64,7 @@ export function createKernel({ worker = 'auto', WorkerImpl = null, timeout = 0 }
       if (!p) return;
       pend.delete(id); clearTimeout(p.t);
       if (ok) p.resolve(result);
-      else { const err = new Error(error?.message || 'Katı çekirdeği hatası'); err.name = error?.name || 'Error'; p.reject(err); }
+      else { const err = new Error(error?.message ? trMsg(error.message) : t('Katı çekirdeği hatası')); err.name = error?.name || 'Error'; p.reject(err); }
     };
     w.onerror = (e) => { try { e?.preventDefault?.(); } catch { /* yok say */ } try { w?.terminate?.(); } catch { /* yok say */ } fallbackAll(); };
   }
@@ -63,12 +72,12 @@ export function createKernel({ worker = 'auto', WorkerImpl = null, timeout = 0 }
     get mode() { return w ? 'worker' : 'inline'; },
     get pending() { return pend.size; },
     run(op, payload = {}) {
-      if (dead) return Promise.reject(new Error('Katı çekirdeği kapatıldı'));
+      if (dead) return Promise.reject(new Error(t('Katı çekirdeği kapatıldı')));
       if (!w) return runInline(op, payload);
       return new Promise((resolve, reject) => {
         const id = ++seq;
         const p = { op, payload, resolve, reject, t: null };
-        if (timeout > 0) p.t = setTimeout(() => { pend.delete(id); reject(new Error(`Katı çekirdeği zaman aşımı (${timeout} ms): ${op}`)); }, timeout);
+        if (timeout > 0) p.t = setTimeout(() => { pend.delete(id); reject(new Error(t('Katı çekirdeği zaman aşımı ({ms} ms): {op}', { ms: timeout, op }))); }, timeout);
         pend.set(id, p);
         // girdi ağları kopyalanır (aktarılmaz): çağıranın önbellekteki ağları geçerli kalmalı
         try { w.postMessage({ id, op, payload }); } catch { pend.delete(id); clearTimeout(p.t); runInline(op, payload).then(resolve, reject); }
@@ -78,7 +87,7 @@ export function createKernel({ worker = 'auto', WorkerImpl = null, timeout = 0 }
       dead = true;
       try { w?.terminate?.(); } catch { /* yok say */ }
       w = null;
-      for (const p of pend.values()) { clearTimeout(p.t); p.reject(new Error('Katı çekirdeği kapatıldı')); }
+      for (const p of pend.values()) { clearTimeout(p.t); p.reject(new Error(t('Katı çekirdeği kapatıldı'))); }
       pend.clear();
     },
   };
@@ -131,7 +140,7 @@ export function solidInfo(e) {
  */
 export async function extrudeSolid(e, h, { segments = 64, kernel = sharedKernel() } = {}) {
   const pr = solidProfileOf(e, { segments });
-  if (!pr) throw new Error('Profil kapalı polyline, daire, elips ya da bölge (REGION) olmalı');
+  if (!pr) throw new Error(t('Profil kapalı polyline, daire, elips ya da bölge (REGION) olmalı'));
   const parts = [];
   for (const rings of pr.groups) parts.push(await kernel.run('extrude', { rings, z0: pr.z, h }));
   if (parts.length === 1) return parts[0];
@@ -146,7 +155,7 @@ export async function extrudeSolid(e, h, { segments = 64, kernel = sharedKernel(
  */
 export async function revolveSolid(e, p0, p1, angle = Math.PI * 2, { segments = 48, kernel = sharedKernel() } = {}) {
   const pr = solidProfileOf(e, { segments: Math.max(16, segments) });
-  if (!pr) throw new Error('Profil kapalı polyline, daire, elips ya da bölge (REGION) olmalı');
+  if (!pr) throw new Error(t('Profil kapalı polyline, daire, elips ya da bölge (REGION) olmalı'));
   const ring = pr.groups[0][0];
   const r = await kernel.run('revolve', { ring, p0: [p0[0], p0[1]], d: [p1[0] - p0[0], p1[1] - p0[1]], angle, seg: segments });
   if (pr.z) { const pos = Float64Array.from(r.mesh.pos); for (let i = 2; i < pos.length; i += 3) pos[i] += pr.z; r.mesh = { pos, tri: r.mesh.tri }; }

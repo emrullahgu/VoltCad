@@ -9,6 +9,7 @@
 //   tamsayı / gerçek → number; dizgi → string (\X\, \X2\…\X0\, \X4\…\X0\, \S\, '' kaçışları çözülür);
 //   #n → {ref: n}; .ENUM. → {enum: 'ENUM'} (.T. / .F. / .U. dahil); $ → null; * → {derived: true};
 //   liste → Array; türlenmiş değer IFCLABEL('x') → {type: 'IFCLABEL', value}; ikili "0A3" → {binary: '0A3'}.
+import { N_ } from '../i18n.js';
 
 const isDigit = (c) => c >= 48 && c <= 57;
 const isUpper = (c) => (c >= 65 && c <= 90) || c === 95 || isDigit(c) || (c >= 97 && c <= 122);
@@ -70,7 +71,7 @@ export function parseStep(input, o = {}) {
 export function* parseStepSteps(input, { chunk = 1e6 } = {}) {
   const text = decodeBytes(input);
   const N = text.length;
-  if (!/ISO-10303-21/.test(text.slice(0, 2048))) throw new Error('IFC/STEP dosyası değil (ISO-10303-21 başlığı yok)');
+  if (!/ISO-10303-21/.test(text.slice(0, 2048))) throw new Error(N_('IFC/STEP dosyası değil (ISO-10303-21 başlığı yok)'));
   const header = parseHeader(text);
   let cap = 1024, n = 0;
   let ids = new Int32Array(cap), tix = new Uint16Array(cap), st = new Int32Array(cap), en = new Int32Array(cap);

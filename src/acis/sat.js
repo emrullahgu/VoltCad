@@ -12,6 +12,7 @@
 //   Edge = {idx, sv: [x,y,z] | null, ev: [x,y,z] | null, curve: Curve | null, reversed}
 //   Surface = {kind: 'plane'|'cone'|'sphere'|'torus'|'spline'|<başka>, …parametreler}
 //   Curve = {kind: 'straight'|'ellipse'|'intcurve'|<başka>, …}
+import { t } from '../i18n.js';
 
 // ---------------------------------------------------------------- belirteçler
 // Normalleştirilmiş belirteçler: sayı (number), dizgi (string; anahtar sözcükler 'forward', 'I', 'F' …),
@@ -29,9 +30,9 @@ export function parseSat(text) {
   const nextLine = () => { if (pos >= s.length) return null; let e = s.indexOf('\n', pos); if (e < 0) e = s.length; const L = s.slice(pos, e); pos = e + 1; return L; };
   let l1 = nextLine();
   while (l1 !== null && !l1.trim()) l1 = nextLine();
-  if (l1 === null) throw new Error('SAT: boş veri');
+  if (l1 === null) throw new Error(t('SAT: boş veri'));
   const h = l1.trim().split(/\s+/).map(Number);
-  if (!Number.isFinite(h[0])) throw new Error('SAT: sürüm satırı okunamadı');
+  if (!Number.isFinite(h[0])) throw new Error(t('SAT: sürüm satırı okunamadı'));
   const version = h[0];
   nextLine(); // ürün kimliği / ACIS sürümü / tarih (gerekmez)
   const l3 = nextLine();
@@ -98,7 +99,7 @@ export function isSab(bytes) {
 export function parseSab(bytes) {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   const sig = SAB_SIGS.find((g) => { for (let i = 0; i < g.length; i++) if (u8[i] !== g.charCodeAt(i)) return false; return true; });
-  if (!sig) throw new Error('SAB: imza yok');
+  if (!sig) throw new Error(t('SAB: imza yok'));
   const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
   let pos = sig.length;
   const i32 = () => { const v = dv.getInt32(pos, true); pos += 4; return v; };
@@ -168,7 +169,7 @@ export function parseAcis(src) {
   if (src instanceof Uint8Array || src instanceof ArrayBuffer) return parseSab(src);
   if (src?.kind === 'sat') return parseSat(src.text);
   if (src?.kind === 'sab') return parseSab(src.bytes);
-  throw new Error('ACIS: tanınmayan kaynak');
+  throw new Error(t('ACIS: tanınmayan kaynak'));
 }
 
 // ---------------------------------------------------------------- alan okuyucu
