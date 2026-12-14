@@ -141,23 +141,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #2c5596; outline-
 /* Açık tema (açık arka plan) */
 body.light .canvas-wrap { background: #fff; }
 
-/* Mobil */
-@media (max-width: 900px) {
-  .workspace { grid-template-columns: auto 1fr; }
-  .panel { position: fixed; right: 0; top: 46px; bottom: 74px; width: min(320px, 88vw); z-index: 20; transform: translateX(105%); transition: transform .2s; box-shadow: -10px 0 30px rgba(0,0,0,.5); }
-  .panel.open { transform: none; }
-  .tbtn span.lbl { display: none; }
-  .download-btn span { display: none; }
-  .status #stSnap, .status .file { display: none; }
-  .bottom { grid-template-columns: 1fr; gap: 3px; }
-}
-@media (max-width: 560px) {
-  .toolbar { position: fixed; left: 0; right: 0; bottom: 74px; flex-direction: row; overflow-x: auto; z-index: 15; border-right: 0; border-top: 1px solid var(--line); padding: 4px 16px; }
-  .toolbar .sep { width: 1px; height: auto; margin: 2px 4px; }
-  .workspace { grid-template-columns: 1fr; }
-  .canvas-wrap { margin-bottom: 46px; }
-  .brand small { display: none; }
-}
+/* Mobil (900 px / 560 px düzenleri): src/touch/touch.css — src/ext/touchui.js bu dosyanın ardına ekler */
 @media print {
   body > *:not(.print-area) { display: none !important; }
 }
@@ -178,7 +162,6 @@ body.light .canvas-wrap { background: #fff; }
 .result .ok { color: var(--ok); font-weight: 700; }
 .result .bad { color: var(--danger); font-weight: 700; }
 .note { font-size: 11px; color: var(--muted); margin-top: 8px; }
-@media (max-width: 560px) { .toolbar { display: flex; } .toolbar .sep { width: 1px; height: auto; } }
 .recent-list { margin-top: 12px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .recent-list .recent { font-size: 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dlg.wide { width: min(1240px, 97vw); }
