@@ -10,6 +10,7 @@ import { createRequire } from 'node:module';
 import { tmpDir } from './_env.js';
 import {
   ROOT, OUT_DIR, ENTRIES, ASAR_REQUIRED, buildElectron, findRequires, isAllowedExternal, unbundledRequires, findAsars, verifyAsarEntries,
+  OPTIONAL_EXTERNALS, usesOwnDirname, splitByFreshness, MTIME_SLACK_MS,
 } from '../tools/build-electron.mjs';
 
 const require = createRequire(import.meta.url);
@@ -109,7 +110,8 @@ test('fikstür: npm bağımlılığı ve yerel modül pakete gömülür, electro
   ].join('\n'));
   w('electron/preload.cjs', "const { contextBridge } = (() => { try { return require('electron'); } catch { return {}; } })(); module.exports = !!contextBridge;");
 
-  const { outDir, files } = await buildElectron({ root, logLevel: 'silent' });
+  const { outDir, files, warnings } = await buildElectron({ root, logLevel: 'silent', quiet: true });
+  assert.deepEqual(warnings, [], 'sahte bağımlılıklar __dirname kullanmıyor');
   assert.equal(outDir, path.join(root, OUT_DIR));
   assert.deepEqual(fs.readdirSync(outDir).sort(), ['main.cjs', 'preload.cjs']);
   const code = fs.readFileSync(files.main, 'utf8');
@@ -127,6 +129,58 @@ test('fikstür: npm bağımlılığı ve yerel modül pakete gömülür, electro
   assert.equal(out.eol, 'string');
 });
 
+test('isteğe bağlı yerel eklentiler (ws: bufferutil, utf-8-validate) dış bırakılır; usesOwnDirname', () => {
+  assert.deepEqual([...OPTIONAL_EXTERNALS].sort(), ['bufferutil', 'utf-8-validate']);
+  for (const id of OPTIONAL_EXTERNALS) assert.ok(isAllowedExternal(id), id);
+  assert.deepEqual(unbundledRequires("try { require('bufferutil') } catch {} require('ws')"), ['ws']);
+  assert.ok(usesOwnDirname("fs.readFileSync(path.join(__dirname, 'veri.json'))"));
+  assert.ok(usesOwnDirname('const f = __filename;'));
+  assert.ok(!usesOwnDirname("// __dirname yorumda\n/* __filename */ const a = 1;"));
+  assert.ok(!usesOwnDirname('const my__dirnameX = 1;'));
+});
+
+test('fikstür: ws benzeri try/catch isteğe bağlı require kurulu değilken derleme geçer, paket node_modules olmadan çalışır', async () => {
+  const root = tmpDir('vc-ebundle-opt-');
+  const w = (rel, s) => { const p = path.join(root, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, s); };
+  // ws 8'in deseni: isteğe bağlı .node eklentileri try/catch ile denenir; burada kurulu DEĞİLLER
+  w('node_modules/sahte-ws/package.json', JSON.stringify({ name: 'sahte-ws', version: '1.0.0', main: 'index.js' }));
+  w('node_modules/sahte-ws/index.js', [
+    "let bu; try { bu = require('bufferutil'); } catch { bu = null; }",
+    "let uv; try { uv = require('utf-8-validate'); } catch (e) { uv = null; }",
+    'exports.has = !!bu || !!uv;',
+    'exports.dir = __dirname;',
+  ].join('\n'));
+  w('electron/main.cjs', "const ws = require('sahte-ws'); process.stdout.write(JSON.stringify({ has: ws.has, dir: ws.dir }));");
+  w('electron/preload.cjs', 'module.exports = 1;');
+
+  const { outDir, files, warnings } = await buildElectron({ root, logLevel: 'silent', quiet: true });
+  const code = fs.readFileSync(files.main, 'utf8');
+  assert.deepEqual(unbundledRequires(code), []);
+  assert.ok(findRequires(code).includes('bufferutil'), 'isteğe bağlı eklenti dışarıda bırakılır');
+  // gömülü bağımlılığın __dirname'i dist-electron/ olur: uyarı verilir
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /node_modules\/sahte-ws\/index\.js/);
+
+  fs.rmSync(path.join(root, 'node_modules'), { recursive: true, force: true });
+  const out = JSON.parse(execFileSync(process.execPath, [files.main], { cwd: root, encoding: 'utf8' }));
+  assert.equal(out.has, false, 'eklenti yokken saf JS yoluna düşer');
+  assert.equal(out.dir, outDir, 'belgelenen sınır: gömülü bağımlılığın __dirname değeri çıktı klasörüdür');
+});
+
+test('splitByFreshness: release/ altındaki eski app.asar\'lar bu derlemenin denetimine girmez', () => {
+  const t = { a: 10_000, b: 50_000, c: 100_000 - MTIME_SLACK_MS + 1, d: 100_500 };
+  const m = (p) => t[p];
+  assert.deepEqual(splitByFreshness(['a', 'b', 'c', 'd'], 100_000, m), { fresh: ['c', 'd'], stale: ['a', 'b'] });
+  assert.deepEqual(splitByFreshness(['a', 'b'], null, m), { fresh: ['a', 'b'], stale: [] }, 'referans yoksa (--all) hepsi denetlenir');
+  // gerçek dosya mtime'ı ile
+  const dir = tmpDir('vc-asar-mtime-');
+  const eski = path.join(dir, 'eski.asar'), yeni = path.join(dir, 'yeni.asar');
+  fs.writeFileSync(eski, ''); fs.writeFileSync(yeni, '');
+  const now = Date.now() / 1000;
+  fs.utimesSync(eski, now - 3600, now - 3600);
+  assert.deepEqual(splitByFreshness([eski, yeni], (now - 60) * 1000), { fresh: [yeni], stale: [eski] });
+});
+
 test('fikstür: paketlenemeyen giriş açık hata verir', async () => {
   const root = tmpDir('vc-ebundle-yok-');
   await assert.rejects(buildElectron({ root, logLevel: 'silent', entries: { main: 'electron/yok.cjs' } }), /giriş bulunamadı/);
@@ -134,7 +188,8 @@ test('fikstür: paketlenemeyen giriş açık hata verir', async () => {
 
 test('gerçek electron/main.cjs + preload.cjs: tek dosya, yalnız electron + Node yerleşikleri dışarıda', async () => {
   const outDir = tmpDir('vc-ebundle-gercek-');
-  const { files } = await buildElectron({ outDir, logLevel: 'silent' });
+  const { files, warnings } = await buildElectron({ outDir, logLevel: 'silent', quiet: true });
+  assert.deepEqual(warnings, []);
   assert.deepEqual(fs.readdirSync(outDir).sort(), ['main.cjs', 'preload.cjs']);
   for (const [name, f] of Object.entries(files)) {
     const code = fs.readFileSync(f, 'utf8');
@@ -166,4 +221,5 @@ test('iş akışları: paketleme denetimi app.asar içeriğini doğrular', { ski
   assert.match(runs(rel.jobs.build), /npm run build/);
   assert.match(runs(rel.jobs.build), /npm run verify:release/);
   assert.match(pkg.scripts['verify:release'], /--verify-release release/);
+  assert.doesNotMatch(pkg.scripts['verify:release'], /--all/, 'varsayılan: yalnız bu derlemenin paketleri denetlenir');
 });
