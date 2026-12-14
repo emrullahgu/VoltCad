@@ -43,12 +43,26 @@ function loadTrusted() {
 }
 function trust(p) {
   if (!p) return;
+  rememberDir(p);
   const t = loadTrusted(), k = keyOf(p);
   t.delete(k); t.set(k, path.resolve(p));
   while (t.size > TRUST_MAX) t.delete(t.keys().next().value);
   try { fs.mkdirSync(path.dirname(trustFile()), { recursive: true }); fs.writeFileSync(trustFile(), JSON.stringify([...t.values()])); } catch { /* yok say */ }
 }
 const isTrusted = (p) => typeof p === 'string' && loadTrusted().has(keyOf(p));
+
+// ---------- Dosya penceresi başlangıç klasörü ----------
+// Electron 43+: defaultPath verilmeyen aç / kaydet pencereleri İndirilenler'de açılır, son klasör hatırlanmaz.
+// Son kullanılan klasör burada tutulur (açılışta güvenilir listedeki en yeni dosyanın klasörü; yoksa Belgeler).
+let recentDir = null;
+function rememberDir(p) { try { if (typeof p === 'string' && p) recentDir = path.dirname(path.resolve(p)); } catch { /* yok say */ } }
+// Klasör denetimi eşzamansız ve süre sınırlıdır (plat.dirExists): kopuk ağ sürücüsü ana süreci dondurmaz.
+async function startDir() {
+  let trustedLast = null, fallback = null;
+  try { for (const v of loadTrusted().values()) trustedLast = v; } catch { /* yok */ }
+  try { fallback = app.getPath('documents'); } catch { /* yok */ }
+  return plat.dialogDir({ recent: recentDir, trustedLast, fallback, exists: (d) => plat.dirExists(d), platform: PLATFORM });
+}
 
 // ---------- Dosya kilidi (checkout) ve dış değişiklik izleme ----------
 // Kilit dosyası yalnız açık çizimin YANINA (<çizim>.vclock) ve yalnız güvenilir yollar için yazılır/silinir;
@@ -241,7 +255,7 @@ else {
 
 // ---------- IPC ----------
 ipcMain.handle('open-file', async (_e, filters) => {
-  const r = await dialog.showOpenDialog(win, { title: t('Dosya aç'), properties: ['openFile'], filters: Array.isArray(filters) && filters.length ? [...filters, { name: t('Tüm dosyalar'), extensions: ['*'] }] : [{ name: t('CAD çizimleri'), extensions: ['dwg', 'dxf'] }, { name: t('VoltCAD projesi'), extensions: ['vcad'] }, { name: t('PDF / LISP / Script / Koordinat / Resim'), extensions: ['pdf', 'lsp', 'scr', 'csv', 'txt', 'png', 'jpg', 'jpeg', 'webp'] }, { name: t('Tüm dosyalar'), extensions: ['*'] }] });
+  const r = await dialog.showOpenDialog(win, { title: t('Dosya aç'), defaultPath: await startDir(), properties: ['openFile'], filters: Array.isArray(filters) && filters.length ? [...filters, { name: t('Tüm dosyalar'), extensions: ['*'] }] : [{ name: t('CAD çizimleri'), extensions: ['dwg', 'dxf'] }, { name: t('VoltCAD projesi'), extensions: ['vcad'] }, { name: t('PDF / LISP / Script / Koordinat / Resim'), extensions: ['pdf', 'lsp', 'scr', 'csv', 'txt', 'png', 'jpg', 'jpeg', 'webp'] }, { name: t('Tüm dosyalar'), extensions: ['*'] }] });
   if (r.canceled || !r.filePaths[0]) return null;
   trust(r.filePaths[0]);
   return readForRenderer(r.filePaths[0]);
@@ -258,7 +272,7 @@ ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters }) 
   if (!target) {
     // yol verilmemiş veya güvenilir değil: kullanıcı onayı (kaydetme penceresi) olmadan yazılmaz
     const safeName = typeof defaultName === 'string' ? path.basename(defaultName) : undefined;
-    const def = typeof p === 'string' && p ? path.join(path.dirname(path.resolve(p)), path.basename(p)) : safeName;
+    const def = typeof p === 'string' && p ? path.join(path.dirname(path.resolve(p)), path.basename(p)) : plat.dialogDefaultPath(await startDir(), safeName, PLATFORM);
     const r = await dialog.showSaveDialog(win, { title: t('Kaydet'), defaultPath: def, filters: Array.isArray(filters) ? filters : undefined });
     if (r.canceled || !r.filePath) return null;
     target = r.filePath;
@@ -316,9 +330,10 @@ function lockStatus(t) {
 ipcMain.handle('lock-query', async (_e, p) => { const t = lockTarget(p); return t ? lockStatus(t) : { status: 'unsupported' }; });
 // WHOHAS: kullanıcı pencerede bir çizim seçer; yalnız yanındaki kilit okunur (çizim okunmaz, güvenilir listeye girmez)
 ipcMain.handle('lock-whohas', async () => {
-  const r = await dialog.showOpenDialog(win, { title: t('Kimde? — kilit durumu sorulacak çizim'), properties: ['openFile'], filters: [{ name: t('CAD çizimleri'), extensions: ['dwg', 'dxf', 'vcad'] }, { name: t('Tüm dosyalar'), extensions: ['*'] }] });
+  const r = await dialog.showOpenDialog(win, { title: t('Kimde? — kilit durumu sorulacak çizim'), defaultPath: await startDir(), properties: ['openFile'], filters: [{ name: t('CAD çizimleri'), extensions: ['dwg', 'dxf', 'vcad'] }, { name: t('Tüm dosyalar'), extensions: ['*'] }] });
   if (r.canceled || !r.filePaths[0]) return null;
   const tgt = path.resolve(r.filePaths[0]);
+  rememberDir(tgt);
   return vclock.isLockable(tgt) ? lockStatus(tgt) : { status: 'unsupported', path: tgt };
 });
 // Dış değişiklik izleme: tek dosya (açık çizim). Aynı yolla yeniden çağırmak diskteki durumu "bilinen" kabul eder; null izlemeyi bırakır.

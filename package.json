@@ -7,6 +7,9 @@
   "main": "electron/main.cjs",
   "license": "GPL-3.0-or-later",
   "author": "VoltCAD",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -25,8 +28,8 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
-    "electron": "^39.8.10",
-    "electron-builder": "^26.18.0",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.1",
     "vite": "^8.4.0"
   },
   "build": {
@@ -146,6 +149,7 @@
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
       "darkModeSupport": true,
+      "minimumSystemVersion": "13.0",
       "artifactName": "VoltCAD-Viewer-${version}-${arch}-mac.${ext}",
       "extendInfo": {
         "NSHumanReadableCopyright": "GPL-3.0-or-later",

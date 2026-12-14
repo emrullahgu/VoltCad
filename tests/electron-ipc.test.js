@@ -58,6 +58,7 @@ test('save-file: güvenilmeyen yola pencere açmadan yazılmaz; open-path yalnı
   // 6) pencerede seçilen yeni yol yazılır ve güvenilir olur
   chosen = path.join(tmp, 'yeni.vcad');
   assert.equal(await handlers['save-file']({}, { defaultName: '../../yeni.vcad', data: '{}' }), chosen);
-  assert.equal(calls.save.at(-1).defaultPath, 'yeni.vcad'); // önerilen ad dizin içermez
+  // önerilen ad dizin içermez (../../ atılır); Electron 43+ için son kullanılan klasöre (proje.dxf'in klasörü) eklenir
+  assert.equal(calls.save.at(-1).defaultPath, path.join(path.dirname(path.resolve(mine)), 'yeni.vcad'));
   assert.equal((await handlers['open-path']({}, chosen)).name, 'yeni.vcad');
 });

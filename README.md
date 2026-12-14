@@ -218,8 +218,8 @@ Aşağıdaki modüller Dalga 3'te eklendi: 3B katı çekirdeği, kesitler ve IFC
 | Platform | Dosya | Not |
 |---|---|---|
 | Windows 10/11 (x64) | `VoltCAD-Viewer-Setup-<sürüm>-x64.exe` veya `…-Portable-…` | İmzasız: SmartScreen'de *Ek bilgi → Yine de çalıştır* |
-| macOS 12+ Apple Silicon | `VoltCAD-Viewer-<sürüm>-arm64-mac.dmg` | İmzasız: ilk açılışta sağ tık → *Aç* (macOS 15+: *Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç*) |
-| macOS 12+ Intel | `VoltCAD-Viewer-<sürüm>-x64-mac.dmg` | Aynı Gatekeeper adımı; gerekirse `xattr -dr com.apple.quarantine "/Applications/VoltCAD Viewer.app"` |
+| macOS 13+ Apple Silicon | `VoltCAD-Viewer-<sürüm>-arm64-mac.dmg` | İmzasız: ilk açılışta sağ tık → *Aç* (macOS 15+: *Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç*) |
+| macOS 13+ Intel | `VoltCAD-Viewer-<sürüm>-x64-mac.dmg` | Aynı Gatekeeper adımı; gerekirse `xattr -dr com.apple.quarantine "/Applications/VoltCAD Viewer.app"` |
 | Linux (x64) | `VoltCAD-Viewer-<sürüm>-x86_64-linux.AppImage` | `chmod +x` ile çalıştırılabilir yapıp açın |
 | Debian / Ubuntu (x64) | `VoltCAD-Viewer-<sürüm>-amd64-linux.deb` | `sudo apt install ./VoltCAD-Viewer-*-amd64-linux.deb` |
 
@@ -228,7 +228,7 @@ Tüm dosyalar GitHub *Releases* sayfasındadır. Ayrıntılı adımlar, dosya il
 ## Geliştirme
 
 ```bash
-npm install          # Electron ikilisini indirmek istemiyorsanız: ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm install
+npm install          # Electron ikilisini indirmez (Electron 42+); ~100 MB ikili ilk `npm run electron`da ya da `npx install-electron` ile iner
 npm run dev          # http://localhost:5173
 npm test             # DWG/DXF okuma, düzenleme ve DXF gidiş-dönüş testleri
 npm run build        # dist/ (statik web sitesi)

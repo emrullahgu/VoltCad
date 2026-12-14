@@ -30,7 +30,6 @@ jobs:
         # macos-latest = Apple Silicon (arm64); macos-15-intel = Intel (x64)
         os: [ubuntu-latest, windows-latest, macos-latest, macos-15-intel]
     env:
-      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
       VC_TEST_TIME_FACTOR: "4"
     steps:
       - uses: actions/checkout@v4
