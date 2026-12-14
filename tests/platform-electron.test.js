@@ -132,11 +132,13 @@ let yaml = null;
 try { yaml = require('js-yaml'); } catch { /* electron-builder ile gelir; yoksa atlanır */ }
 const wf = (n) => yaml.load(fs.readFileSync(new URL(`../.github/workflows/${n}`, import.meta.url), 'utf8'));
 
-test('iş akışları: sürüm paketleri CI\'yı (pdfinfo + Windows C:\\tmp kurulumu dahil) çağırır, kendi başına npm test koşmaz', { skip: !yaml && 'js-yaml yok' }, () => {
+test('iş akışları: sürüm paketleri CI\'yı (poppler kurulumu dahil) çağırır, kendi başına npm test koşmaz', { skip: !yaml && 'js-yaml yok' }, () => {
   const ci = wf('ci.yml'), rel = wf('release.yml');
   assert.ok('workflow_call' in ci.on);
   const names = ci.jobs.test.steps.map((s) => `${s.name || ''} ${s.run || ''}`);
-  assert.ok(names.some((s) => /poppler-utils/.test(s)) && names.some((s) => /brew install poppler/.test(s)) && names.some((s) => /mingw-w64-x86_64-poppler/.test(s) && /C:\\tmp/.test(s)));
+  assert.ok(names.some((s) => /poppler-utils/.test(s)) && names.some((s) => /brew install poppler/.test(s)) && names.some((s) => /mingw-w64-x86_64-poppler/.test(s)));
+  // testler sabit /tmp kullanmaz (tests/tests-portable.test.js): Windows'ta C:\tmp oluşturma adımı gereksiz
+  assert.ok(!names.some((s) => /C:\\tmp/.test(s)));
   assert.equal(rel.jobs.ci.uses, './.github/workflows/ci.yml');
   assert.equal(rel.jobs.build.needs, 'ci');
   assert.ok(!rel.jobs.build.steps.some((s) => /npm test/.test(s.run || '')));

@@ -16,8 +16,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Testler (Windows, macOS arm64 + x64, Ubuntu) ve paketleme denetimi: ci.yml'nin aynısı. pdfinfo, ezdxf ve
-  # Windows'taki C:\tmp kurulumu orada tek yerde tutulur; paket işleri yalnız bu iş geçerse başlar.
+  # Testler (Windows, macOS arm64 + x64, Ubuntu) ve paketleme denetimi: ci.yml'nin aynısı. poppler ve ezdxf
+  # kurulumu orada tek yerde tutulur; paket işleri yalnız bu iş geçerse başlar.
   ci:
     name: CI
     uses: ./.github/workflows/ci.yml
@@ -67,6 +67,9 @@ jobs:
           # Kod imzalama sertifikası yok: anahtarlıkta kimlik aranmaz.
           # macOS paketleri ad-hoc imzalanır (package.json → build.mac.identity "-").
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      # electron-builder'ın bıraktığı *-unpacked / .app klasörlerindeki app.asar denetlenir
+      - name: Paket içeriği (app.asar)
+        run: npm run verify:release
       - uses: actions/upload-artifact@v4
         with:
           name: VoltCAD-Viewer-${{ matrix.name }}
