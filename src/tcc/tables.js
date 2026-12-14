@@ -3,6 +3,7 @@
 // Seçicilik tablosu (araştırma belgesi §4.2): satır biçimi {up_id, down_id, Is_kA | Icu_backup_kA, kaynak, tarih} ya da
 // matris biçimi (ilk sütun alt cihaz, başlık satırı üst cihazlar, hücre Is [kA]; "T" / "TAM" = tam seçicilik).
 // Veriler kullanıcıdan gelir; VoltCAD üretici tablosu dağıtmaz. Her satırda kaynak ve tarih saklanır.
+import { t } from '../i18n.js';
 
 /** CSV / TSV ayrıştırıcı: ayıraç kendiliğinden (; , sekme), tırnaklı alanlar, BOM ve boş satırlar */
 export function parseCsv(text) {
@@ -59,19 +60,19 @@ const TOTAL = /^(t|tam|total|full|∞|inf)$/i;
 export function parseSelectivityTable(text, { source = '', date = '' } = {}) {
   const { rows } = parseCsv(text);
   const out = { rows: [], errors: [], format: 'rows' };
-  if (!rows.length) { out.errors.push('Tablo boş'); return out; }
+  if (!rows.length) { out.errors.push(t('Tablo boş')); return out; }
   const head = rows[0];
   const iu = idx(head, H_UP), id = idx(head, H_DOWN);
   const cell = (v) => { const s = String(v ?? '').trim(); if (!s || s === '-' || s === '—') return null; if (TOTAL.test(s)) return { total: true, v: null }; const n = toNumber(s); return n != null && n > 0 ? { total: false, v: n } : undefined; };
   if (iu >= 0 && id >= 0) {
     const iis = idx(head, H_IS), ib = idx(head, H_BK), isrc = idx(head, H_SRC), idt = idx(head, H_DATE);
-    if (iis < 0 && ib < 0) { out.errors.push('Is_kA ya da Icu_backup_kA sütunu bulunamadı'); return out; }
+    if (iis < 0 && ib < 0) { out.errors.push(t('Is_kA ya da Icu_backup_kA sütunu bulunamadı')); return out; }
     rows.slice(1).forEach((r, i) => {
       const up = (r[iu] || '').trim(), down = (r[id] || '').trim();
-      if (!up || !down) { out.errors.push(`${i + 2}. satır: üst/alt cihaz kimliği eksik`); return; }
+      if (!up || !down) { out.errors.push(t('{n}. satır: üst/alt cihaz kimliği eksik', { n: i + 2 })); return; }
       const c = iis >= 0 ? cell(r[iis]) : null, b = ib >= 0 ? cell(r[ib]) : null;
-      if (c === undefined || b === undefined) { out.errors.push(`${i + 2}. satır: sayı değil`); return; }
-      if (!c && !b) { out.errors.push(`${i + 2}. satır: değer yok`); return; }
+      if (c === undefined || b === undefined) { out.errors.push(t('{n}. satır: sayı değil', { n: i + 2 })); return; }
+      if (!c && !b) { out.errors.push(t('{n}. satır: değer yok', { n: i + 2 })); return; }
       out.rows.push({ up, down, Is_kA: c && !c.total ? c.v : null, total: !!c?.total, backup_kA: b && !b.total ? b.v : null, source: (isrc >= 0 && r[isrc]) || source, date: (idt >= 0 && r[idt]) || date });
     });
     return out;
@@ -79,7 +80,7 @@ export function parseSelectivityTable(text, { source = '', date = '' } = {}) {
   // matris: başlık satırının ilk hücresi alt cihaz sütunu, diğerleri üst cihazlar
   out.format = 'matrix';
   const ups = head.slice(1).map((x) => String(x || '').trim());
-  if (!ups.length || ups.every((x) => !x)) { out.errors.push('Tablo biçimi tanınmadı (up/down sütunları ya da matris başlığı gerekli)'); return out; }
+  if (!ups.length || ups.every((x) => !x)) { out.errors.push(t('Tablo biçimi tanınmadı (up/down sütunları ya da matris başlığı gerekli)')); return out; }
   rows.slice(1).forEach((r, i) => {
     const down = String(r[0] || '').trim();
     if (!down) return;
@@ -87,11 +88,11 @@ export function parseSelectivityTable(text, { source = '', date = '' } = {}) {
       if (!up) return;
       const c = cell(r[j + 1]);
       if (c === null) return;
-      if (c === undefined) { out.errors.push(`${i + 2}. satır, ${up}: sayı değil (${r[j + 1]})`); return; }
+      if (c === undefined) { out.errors.push(t('{n}. satır, {up}: sayı değil ({value})', { n: i + 2, up, value: r[j + 1] })); return; }
       out.rows.push({ up, down, Is_kA: c.total ? null : c.v, total: c.total, backup_kA: null, source, date });
     });
   });
-  if (!out.rows.length && !out.errors.length) out.errors.push('Tabloda değer bulunamadı');
+  if (!out.rows.length && !out.errors.length) out.errors.push(t('Tabloda değer bulunamadı'));
   return out;
 }
 
@@ -136,12 +137,12 @@ export function parseCurveCsv(text, { unit = null } = {}) {
     const r = rows[i];
     let which = 'max', a = r[0], b = r[1];
     if (r.length >= 3 && toNumber(r[0]) == null) { which = /min|erken|pre|alt/i.test(r[0]) ? 'min' : 'max'; a = r[1]; b = r[2]; }
-    const I = toNumber(a), t = toNumber(b);
-    if (!(I > 0) || !(t > 0)) { out.errors.push(`${i + 1}. satır: geçersiz (${r.join(' ')})`); continue; }
-    out[which].push([I, t]);
+    const I = toNumber(a), ts = toNumber(b);
+    if (!(I > 0) || !(ts > 0)) { out.errors.push(t('{n}. satır: geçersiz ({row})', { n: i + 1, row: r.join(' ') })); continue; }
+    out[which].push([I, ts]);
   }
   for (const k of ['min', 'max']) out[k].sort((x, y) => x[0] - y[0]);
-  if (!out.min.length && !out.max.length) out.errors.push('Nokta bulunamadı');
+  if (!out.min.length && !out.max.length) out.errors.push(t('Nokta bulunamadı'));
   return out;
 }
 
@@ -162,7 +163,7 @@ export function parsePointText(text) {
     else if (/\s/.test(l)) parts = l.split(/\s+/);
     else parts = l.split(',');
     const n = parts.filter((x) => x !== '').map(toNumber);
-    if (n.length !== 2 || !(n[0] > 0) || !(n[1] > 0)) { out.errors.push(`${i + 1}. satır: "akım; süre" çifti değil (${l})`); return; }
+    if (n.length !== 2 || !(n[0] > 0) || !(n[1] > 0)) { out.errors.push(t('{n}. satır: "akım; süre" çifti değil ({line})', { n: i + 1, line: l })); return; }
     out.pts.push([n[0], n[1]]);
   });
   out.pts.sort((a, b) => a[0] - b[0]);
@@ -176,7 +177,7 @@ export function parsePointText(text) {
 export function parseGateCsv(text) {
   const { rows } = parseCsv(text);
   const out = { rows: [], errors: [] };
-  if (!rows.length) { out.errors.push('Tablo boş'); return out; }
+  if (!rows.length) { out.errors.push(t('Tablo boş')); return out; }
   const head = rows[0].map(fold);
   const col = (alts) => head.findIndex((h) => alts.includes(h));
   const ci = { In: col(['in', 'ina', 'anma']), Imin10: col(['imin10', 'imin10s']), Imax5: col(['imax5', 'imax5s']), Imin01: col(['imin01', 'imin01s']), Imax01: col(['imax01', 'imax01s']) };
@@ -185,7 +186,7 @@ export function parseGateCsv(text) {
   rows.slice(hasHead ? 1 : 0).forEach((r, i) => {
     const g = {};
     for (const [k, j] of Object.entries(order)) g[k] = j >= 0 ? toNumber(r[j]) : null;
-    if (!(g.In > 0)) { out.errors.push(`${i + (hasHead ? 2 : 1)}. satır: In geçersiz`); return; }
+    if (!(g.In > 0)) { out.errors.push(t('{n}. satır: In geçersiz', { n: i + (hasHead ? 2 : 1) })); return; }
     out.rows.push(g);
   });
   return out;

@@ -19,6 +19,7 @@
 //   product {name, number, description, attrs}   variants [{id, sortOrder, name, number, description, geometry, attrs}]
 import { unzipSync, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { parseXml } from '../catalog-import.js';
+import { t } from '../i18n.js';
 
 const kids = (n, name) => (n?.children || []).filter((c) => c.name === name);
 const kid = (n, name) => (n?.children || []).find((c) => c.name === name) || null;
@@ -60,20 +61,20 @@ export const LIMITS = { maxUnzipped: 200 * 1024 * 1024, maxEntries: 5000 };
 /** ZIP'i açar; anahtarlar '/' ile normalize edilir. Sınır aşılırsa Error. */
 export function unzipEntries(bytes, what = 'GLDF') {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  if (!isZip(u8)) throw new Error(`${what}: ZIP kabı değil (dosya imzası PK bulunamadı)`);
+  if (!isZip(u8)) throw new Error(t('{what}: ZIP kabı değil (dosya imzası PK bulunamadı)', { what }));
   let total = 0, n = 0;
   let files;
   try {
     files = unzipSync(u8, {
       filter: (f) => {
         n++;
-        if (n > LIMITS.maxEntries) throw new Error(`${what}: çok fazla dosya (> ${LIMITS.maxEntries})`);
+        if (n > LIMITS.maxEntries) throw new Error(t('{what}: çok fazla dosya (> {maxEntries})', { what, maxEntries: LIMITS.maxEntries }));
         total += f.originalSize || 0;
-        if (total > LIMITS.maxUnzipped) throw new Error(`${what}: açılmış boyut sınırı aşıldı (> ${LIMITS.maxUnzipped / 1048576} MB)`);
+        if (total > LIMITS.maxUnzipped) throw new Error(t('{what}: açılmış boyut sınırı aşıldı (> {maxUnzipped} MB)', { what, maxUnzipped: LIMITS.maxUnzipped / 1048576 }));
         return !f.name.endsWith('/');
       },
     });
-  } catch (err) { throw new Error(/^(GLDF|L3D)/.test(err?.message) ? err.message : `${what}: ZIP okunamadı (${err?.message || err})`); }
+  } catch (err) { throw new Error(/^(GLDF|L3D)/.test(err?.message) ? err.message : t('{what}: ZIP okunamadı ({message})', { what, message: err?.message || err })); }
   const out = new Map();
   for (const [k, v] of Object.entries(files)) out.set(k.replace(/\\/g, '/').replace(/^\.?\//, ''), v);
   return out;
@@ -190,7 +191,7 @@ export function parseDescriptive(d, langs = ['tr', 'en']) {
 export function parseProductXml(xml, { langs = ['tr', 'en'] } = {}) {
   const doc = parseXml(String(xml));
   const root = doc.children.find((c) => c.name === 'Root') || doc.children[0];
-  if (!root || root.name !== 'Root') throw new Error('GLDF: product.xml kök öğesi "Root" değil');
+  if (!root || root.name !== 'Root') throw new Error(t('GLDF: product.xml kök öğesi "Root" değil'));
   const warnings = [];
   const H = kid(root, 'Header');
   const fv = kid(H, 'FormatVersion');
@@ -199,10 +200,10 @@ export function parseProductXml(xml, { langs = ['tr', 'en'] } = {}) {
     uniqueId: txt(kid(H, 'UniqueGldfId')), author: txt(kid(H, 'Author')), defaultLanguage: txt(kid(H, 'DefaultLanguage')) || null,
     formatVersion: fv ? `${fv.attrs.major ?? '?'}.${fv.attrs.minor ?? '?'}${fv.attrs['pre-release'] ? `-rc${fv.attrs['pre-release']}` : ''}` : txt(fv) || null,
   };
-  if (!H) warnings.push('Header öğesi yok');
+  if (!H) warnings.push(t('Header öğesi yok'));
   const L = header.defaultLanguage ? [...langs, header.defaultLanguage.toLowerCase()] : langs;
   const G = kid(root, 'GeneralDefinitions');
-  if (!G) throw new Error('GLDF: GeneralDefinitions öğesi yok');
+  if (!G) throw new Error(t('GLDF: GeneralDefinitions öğesi yok'));
   const files = new Map();
   for (const f of kids(kid(G, 'Files'), 'File')) {
     if (!f.attrs.id) continue;
@@ -265,7 +266,7 @@ export function parseProductXml(xml, { langs = ['tr', 'en'] } = {}) {
     }
   }
   const P = kid(root, 'ProductDefinitions');
-  if (!P) throw new Error('GLDF: ProductDefinitions öğesi yok');
+  if (!P) throw new Error(t('GLDF: ProductDefinitions öğesi yok'));
   const md = kid(P, 'ProductMetaData');
   const product = {
     name: localeText(kid(md, 'Name'), L), number: localeText(kid(md, 'ProductNumber'), L), description: localeText(kid(md, 'Description'), L),
@@ -275,7 +276,7 @@ export function parseProductXml(xml, { langs = ['tr', 'en'] } = {}) {
     id: v.attrs.id || `V${i + 1}`, sortOrder: numOrNull(v.attrs.sortOrder) ?? i, name: localeText(kid(v, 'Name'), L), number: localeText(kid(v, 'ProductNumber'), L),
     description: localeText(kid(v, 'Description'), L), geometry: parseGeometryRef(kid(v, 'Geometry')) || [], attrs: parseDescriptive(kid(v, 'DescriptiveAttributes'), L),
   })).sort((a, b) => a.sortOrder - b.sortOrder);
-  if (!variants.length) warnings.push('Ürün varyantı (Variants/Variant) yok');
+  if (!variants.length) warnings.push(t('Ürün varyantı (Variants/Variant) yok'));
   return { header, files, photometries, lightSources, controlGears, equipments, emitters, sensors, geometries, product, variants, warnings };
 }
 
@@ -286,12 +287,12 @@ export function parseProductXml(xml, { langs = ['tr', 'en'] } = {}) {
 export function readGldf(bytes, o = {}) {
   const entries = unzipEntries(bytes, 'GLDF');
   const px = [...entries.keys()].find((k) => k.toLowerCase() === 'product.xml') || [...entries.keys()].find((k) => /(^|\/)product\.xml$/i.test(k));
-  if (!px) throw new Error('GLDF: product.xml bulunamadı (GLDF kabı değil)');
+  if (!px) throw new Error(t('GLDF: product.xml bulunamadı (GLDF kabı değil)'));
   const model = parseProductXml(decodeBytes(entries.get(px)), o);
   for (const f of model.files.values()) {
     if (f.type === 'url') { continue; }
     const k = locateEntry(entries, f.name, f.contentType);
-    if (k) { f.path = k; f.bytes = entries.get(k); } else model.warnings.push(`Dosya kapta yok: ${f.name} (${f.id})`);
+    if (k) { f.path = k; f.bytes = entries.get(k); } else model.warnings.push(t('Dosya kapta yok: {name} ({id})', { name: f.name, id: f.id }));
   }
   model.entryCount = entries.size;
   return model;
@@ -304,13 +305,13 @@ const fileOf = (M, id) => (id ? M.files.get(id) || null : null);
 function photometryOf(M, phId, warnings) {
   if (!phId) return null;
   const ph = M.photometries.get(phId);
-  if (!ph) { warnings.push(`Fotometri tanımı yok: ${phId}`); return null; }
+  if (!ph) { warnings.push(t('Fotometri tanımı yok: {phId}', { phId })); return null; }
   const f = fileOf(M, ph.fileId);
-  if (!f) { warnings.push(`Fotometri dosyası tanımı yok: ${ph.fileId}`); return null; }
+  if (!f) { warnings.push(t('Fotometri dosyası tanımı yok: {fileId}', { fileId: ph.fileId })); return null; }
   const kind = photometryKind(f.contentType, f.name);
   const r = { photometryId: phId, fileId: f.id, name: f.name, kind, text: null, url: f.type === 'url' ? f.name : null, descriptive: ph.descriptive };
-  if (f.type === 'url') warnings.push(`Fotometri dosyası bağlantıyla verilmiş (${f.name}) — indirilmez; dosyayı ayrıca yükleyin`);
-  else if (!kind) warnings.push(`Desteklenmeyen fotometri biçimi: ${f.contentType || f.name} (EULUMDAT / IES desteklenir)`);
+  if (f.type === 'url') warnings.push(t('Fotometri dosyası bağlantıyla verilmiş ({name}) — indirilmez; dosyayı ayrıca yükleyin', { name: f.name }));
+  else if (!kind) warnings.push(t('Desteklenmeyen fotometri biçimi: {contentType} (EULUMDAT / IES desteklenir)', { contentType: f.contentType || f.name }));
   else if (f.bytes) r.text = decodeBytes(f.bytes);
   return r;
 }
@@ -324,7 +325,7 @@ function photometryOf(M, phId, warnings) {
  */
 export function resolveVariant(M, variantOrId) {
   const v = typeof variantOrId === 'string' ? M.variants.find((x) => x.id === variantOrId) : variantOrId;
-  if (!v) throw new Error(`GLDF: varyant bulunamadı (${variantOrId})`);
+  if (!v) throw new Error(t('GLDF: varyant bulunamadı ({variantOrId})', { variantOrId }));
   const warnings = [];
   const attrs = { ...M.product.attrs, ...v.attrs };
   if (M.product.attrs.emergency || v.attrs.emergency) attrs.emergency = v.attrs.emergency || M.product.attrs.emergency;
@@ -335,23 +336,23 @@ export function resolveVariant(M, variantOrId) {
   const sensors = [];
   for (const ref of emRefs) {
     const E = M.emitters.get(ref.emitterId);
-    if (!E) { warnings.push(`Işık yayan tanımı yok: ${ref.emitterId}`); continue; }
+    if (!E) { warnings.push(t('Işık yayan tanımı yok: {emitterId}', { emitterId: ref.emitterId })); continue; }
     for (const it of E.items) {
       if (it.kind === 'sensor') {
         const S = M.sensors.get(it.sensorId);
-        if (!S) { warnings.push(`Sensör tanımı yok: ${it.sensorId}`); continue; }
+        if (!S) { warnings.push(t('Sensör tanımı yok: {sensorId}', { sensorId: it.sensorId })); continue; }
         const f = fileOf(M, S.fileId);
         sensors.push({ id: S.id, emitterId: E.id, name: it.name || S.id, externalName: ref.externalName, detectorTypes: S.detectorTypes, detectionMethods: S.detectionMethods, characteristics: S.characteristics, fileName: f?.name || null, hasFile: !!f?.bytes });
         continue;
       }
       const eq = it.equipmentId ? M.equipments.get(it.equipmentId) : null;
-      if (it.equipmentId && !eq) warnings.push(`Ekipman tanımı yok: ${it.equipmentId}`);
+      if (it.equipmentId && !eq) warnings.push(t('Ekipman tanımı yok: {equipmentId}', { equipmentId: it.equipmentId }));
       const lsId = it.lightSourceId || eq?.lightSourceId;
       const ls = lsId ? M.lightSources.get(lsId) : null;
-      if (lsId && !ls) warnings.push(`Işık kaynağı tanımı yok: ${lsId}`);
+      if (lsId && !ls) warnings.push(t('Işık kaynağı tanımı yok: {lsId}', { lsId }));
       const cgId = it.controlGearId || eq?.controlGearId;
       const cg = cgId ? M.controlGears.get(cgId) : null;
-      if (cgId && !cg) warnings.push(`Sürücü (ControlGear) tanımı yok: ${cgId}`);
+      if (cgId && !cg) warnings.push(t('Sürücü (ControlGear) tanımı yok: {cgId}', { cgId }));
       const lsCount = eq?.lightSourceCount ?? 1;
       const power = eq?.power ?? (ls?.power != null ? ls.power * lsCount : null);
       const flux = it.flux ?? (ls?.flux != null ? ls.flux * lsCount : null);
@@ -364,11 +365,11 @@ export function resolveVariant(M, variantOrId) {
       });
     }
   }
-  if (!emRefs.length) warnings.push('Varyantta geometri / ışık yayan başvurusu (Geometry) yok');
+  if (!emRefs.length) warnings.push(t('Varyantta geometri / ışık yayan başvurusu (Geometry) yok'));
   const lights = emitters.filter((e) => e.emergencyBehaviour !== 'EmergencyOnly');
   const main = lights.find((e) => e.photometry?.text) || emitters.find((e) => e.photometry?.text) || lights[0] || emitters[0] || null;
-  if (!main?.photometry?.text) warnings.push('Varyantın okunabilir fotometri dosyası (LDT / IES) yok — tip olarak eklenemez');
-  if (lights.length > 1) warnings.push(`Varyantta ${lights.length} ışık yayan var — hesapta yalnız ilki (${main?.emitterId}) kullanılır, diğerleri bilgi olarak saklanır`);
+  if (!main?.photometry?.text) warnings.push(t('Varyantın okunabilir fotometri dosyası (LDT / IES) yok — tip olarak eklenemez'));
+  if (lights.length > 1) warnings.push(t('Varyantta {length} ışık yayan var — hesapta yalnız ilki ({emitterId}) kullanılır, diğerleri bilgi olarak saklanır', { length: lights.length, emitterId: main?.emitterId }));
   const sum = (k) => { let s = 0, any = false; for (const e of lights) if (e[k] != null) { s += e[k]; any = true; } return any ? s : null; };
   // acil durum
   const emEm = emitters.filter((e) => e.emergencyBehaviour && e.emergencyBehaviour !== 'None');
@@ -383,16 +384,16 @@ export function resolveVariant(M, variantOrId) {
   const sg = v.geometry.find((g) => g.kind === 'simple');
   if (mg) {
     const G = M.geometries.get(mg.geometryId);
-    if (!G || G.kind !== 'model') warnings.push(`Model geometri tanımı yok: ${mg.geometryId}`);
+    if (!G || G.kind !== 'model') warnings.push(t('Model geometri tanımı yok: {geometryId}', { geometryId: mg.geometryId }));
     else {
       const order = { High: 0, Medium: 1, Low: 2 };
       // varsayılan: orta ayrıntı (yoksa en düşük, sonra en yüksek) — proje boyutunu sınırlar
       const cands = G.files.map((r) => ({ ...r, f: fileOf(M, r.fileId) })).filter((r) => r.f);
       const pick = cands.find((r) => r.lod === 'Medium') || cands.slice().sort((a, b) => (order[b.lod] ?? 1) - (order[a.lod] ?? 1))[0];
-      if (!pick) warnings.push(`Geometri dosyası tanımı yok (${mg.geometryId})`);
+      if (!pick) warnings.push(t('Geometri dosyası tanımı yok ({geometryId})', { geometryId: mg.geometryId }));
       else {
-        if (pick.f.type === 'url') warnings.push(`L3D geometri bağlantıyla verilmiş (${pick.f.name}) — indirilmez`);
-        else if (!pick.f.bytes) warnings.push(`L3D geometri dosyası kapta yok: ${pick.f.name}`);
+        if (pick.f.type === 'url') warnings.push(t('L3D geometri bağlantıyla verilmiş ({name}) — indirilmez', { name: pick.f.name }));
+        else if (!pick.f.bytes) warnings.push(t('L3D geometri dosyası kapta yok: {name}', { name: pick.f.name }));
         geometry = { kind: 'model', geometryId: G.id, fileId: pick.f.id, fileName: pick.f.name, lod: pick.lod, bytes: pick.f.type === 'url' ? null : pick.f.bytes, emitterNames: mg.emitters.map((e) => e.externalName).filter(Boolean) };
       }
     }
@@ -427,7 +428,7 @@ export function variantLabel(r, fmt = (x, d = 0) => (+x).toFixed(d)) {
   if (r.cct != null) parts.push(`${fmt(r.cct, 0)} K`);
   if (r.cri != null) parts.push(`Ra ${fmt(r.cri, 0)}`);
   if (r.emergency) parts.push('acil');
-  if (r.sensors.length) parts.push('sensörlü');
+  if (r.sensors.length) parts.push(t('sensörlü'));
   if (r.geometry?.kind === 'model') parts.push('L3D');
   return parts.join(' · ');
 }

@@ -2,8 +2,9 @@
 // Eksen eşlemesi, PDF çizimi ve CAD nesneleri src/mvprot.js ile ortaktır (aynı görünüm).
 import { chartAxes, chartEntities, drawChartPdf, PALETTE, tickA, tickT } from '../mvprot.js';
 import { PdfDoc } from '../pdfdoc.js';
-import { tripModel, deviceBand } from './devices.js';
+import { tripModel, deviceBand, deviceLabel } from './devices.js';
 import { cableOverlay, trafoOverlay, motorOverlay, ikLines } from './overlays.js';
+import { tOut } from '../i18n.js';
 
 export const OVERLAY_COLORS = { cable: { hex: '#bf8700', aci: 42 }, trafo: { hex: '#a371f7', aci: 200 }, motor: { hex: '#2da44e', aci: 94 } };
 const IK_COLORS = { max: { hex: '#d29922', aci: 30 }, min: { hex: '#db6d28', aci: 20 }, x: { hex: '#8b949e', aci: 8 } };
@@ -51,7 +52,7 @@ export function tccChartModel(state, models = null, axes = null) {
       if (b.ground.hi.length) curves.push({ pts: b.ground.hi, color: c.hex, aci: c.aci, width: 1.3, dash: '8 3 2 3', id: d.id, ground: true });
       if (b.ground.lo.length) curves.push({ pts: b.ground.lo, color: c.hex, aci: c.aci, width: 0.9, dash: '2 3', id: d.id, ground: true });
     }
-    legend.push({ label: `${d.name}${d.locked ? ' 🔒' : ''} — ${m.label}${b.ground ? ' (kesik-noktalı: G)' : ''}`, color: c.hex, aci: c.aci });
+    legend.push({ label: `${d.name}${d.locked ? ' 🔒' : ''} — ${deviceLabel(m.dev || d, { out: true })}${b.ground ? tOut(' (kesik-noktalı: G)') : ''}`, color: c.hex, aci: c.aci });
     if (!d.locked) {
       for (const hd of m.handles || []) handles.push({ ...hd, devId: d.id, color: c.hex });
       if (m.ground?.handle) handles.push({ ...m.ground.handle, devId: d.id, color: c.hex });
@@ -65,8 +66,8 @@ export function tccChartModel(state, models = null, axes = null) {
       legend.push({ label: `${ov.label} — (kS/I)², t ≤ 5 s`, color: c.hex, aci: c.aci });
     } else if (ov.kind === 'trafo') {
       curves.push({ pts: ov.pts, color: c.hex, aci: c.aci, width: 1.2, dash: '3 3', overlay: def.id });
-      marks.push({ I: ov.Ith, t: ov.tk, shape: 'd', color: c.hex, aci: c.aci, label: 'dayanım (IEC 60076-5)' });
-      if (ov.inrush) marks.push({ I: ov.inrush.I, t: ov.inrush.t, shape: 'x', color: c.hex, aci: c.aci, label: `ani akım ${ov.inrush.k}·Ir` });
+      marks.push({ I: ov.Ith, t: ov.tk, shape: 'd', color: c.hex, aci: c.aci, label: tOut('dayanım (IEC 60076-5)') });
+      if (ov.inrush) marks.push({ I: ov.inrush.I, t: ov.inrush.t, shape: 'x', color: c.hex, aci: c.aci, label: tOut('ani akım {k}·Ir', { k: ov.inrush.k }) });
       marks.push({ I: ov.Ir, t: 3000, shape: 'bar', color: c.hex, aci: c.aci, label: 'Ir' });
       legend.push({ label: ov.label, color: c.hex, aci: c.aci, mark: true });
     } else if (ov.kind === 'motor') {
@@ -100,8 +101,8 @@ export function tccChartSvg(m, { w = 760, h = 520, dark = false, handles = false
   for (const t of A.yt) o.push(`<line x1="${A.ml}" y1="${Y(t.v).toFixed(1)}" x2="${w - A.mr}" y2="${Y(t.v).toFixed(1)}" stroke="${grid}" stroke-width="${t.major ? 1 : 0.4}"/>`);
   for (const t of A.xt) if (t.major) o.push(`<text x="${X(t.v).toFixed(1)}" y="${h - A.mb + 14}" font-size="10" text-anchor="middle" fill="${fg}">${tickA(t.v)}</text>`);
   for (const t of A.yt) if (t.major) o.push(`<text x="${A.ml - 5}" y="${(Y(t.v) + 3).toFixed(1)}" font-size="10" text-anchor="end" fill="${fg}">${tickT(t.v)}</text>`);
-  o.push(`<text x="${(A.ml + w - A.mr) / 2}" y="${h - 8}" font-size="11" text-anchor="middle" fill="${fg}">Akım [A] (${esc(String(Math.round(m.Ub * 1000)))} V)</text>`);
-  o.push(`<text x="13" y="${(A.mt + h - A.mb) / 2}" font-size="11" text-anchor="middle" fill="${fg}" transform="rotate(-90 13 ${(A.mt + h - A.mb) / 2})">Süre [s]</text>`);
+  o.push(`<text x="${(A.ml + w - A.mr) / 2}" y="${h - 8}" font-size="11" text-anchor="middle" fill="${fg}">${esc(tOut('Akım [A] ({U} V)', { U: Math.round(m.Ub * 1000) }))}</text>`);
+  o.push(`<text x="13" y="${(A.mt + h - A.mb) / 2}" font-size="11" text-anchor="middle" fill="${fg}" transform="rotate(-90 13 ${(A.mt + h - A.mb) / 2})">${esc(tOut('Süre [s]'))}</text>`);
   o.push(`<clipPath id="tccpa"><rect x="${A.ml}" y="${A.mt}" width="${w - A.ml - A.mr}" height="${h - A.mt - A.mb}"/></clipPath><g clip-path="url(#tccpa)">`);
   for (const b of m.bands) o.push(`<polygon points="${P([...b.lo, ...b.hi.slice().reverse()])}" fill="${b.color}" fill-opacity="0.14" stroke="none"/>`);
   for (const v of m.vlines) o.push(`<line x1="${X(v.I).toFixed(1)}" y1="${A.mt}" x2="${X(v.I).toFixed(1)}" y2="${h - A.mb}" stroke="${v.color}" stroke-width="1.4" stroke-dasharray="6 3"/>`);
@@ -143,10 +144,10 @@ export function dragValues(hd, I, t) {
 }
 
 /** PDF (A4 yatay): grafik + sonuç tablosu satırları ({cols, rows}) + notlar; Uint8Array döner */
-export async function tccPdf(m, { title = 'Zaman–akım (TCC) çalışması', header = 'VoltCAD — TCC', table = null, notes = [] } = {}) {
+export async function tccPdf(m, { title = tOut('Zaman–akım (TCC) çalışması'), header = 'VoltCAD — TCC', table = null, notes = [] } = {}) {
   const D = new PdfDoc({ W: 297, H: 210, margin: [14, 12, 14, 14], header, footer: new Date().toISOString().slice(0, 10), title });
   D.heading(title, 1);
-  drawChartPdf(D, { ...m, legend: m.legend.map((l) => ({ ...l, label: l.label.replace(/🔒/g, '(kilitli)') })) }, { h: 128 });
+  drawChartPdf(D, { ...m, legend: m.legend.map((l) => ({ ...l, label: l.label.replace(/🔒/g, tOut('(kilitli)')) })) }, { h: 128 });
   if (table && table.rows.length) D.table(table.cols, table.rows, { pt: 7.5 });
   for (const n of notes) D.para(n, 7.6, { color: '0.3 0.3 0.35', gap: 0.6 });
   return D.build();

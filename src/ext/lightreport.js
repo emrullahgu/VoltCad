@@ -11,7 +11,7 @@ import {
 import { assembleModel, buildLightReport, reportSection, complianceRows, profileTable, mark, fmt, RESPONSIBILITY } from '../light/lightreport.js';
 import { DEFAULT_RULES_JSON } from '../light/calcsurf.js';
 import { unpackField, PALETTE_LABELS } from '../light/falsecolor.js';
-import { summaryLine, DISCLAIMER } from '../light/emergency.js';
+import { summaryLine, toFindings, disclaimerOut } from '../light/emergency.js';
 import { _internal as LC } from './lightcalc.js';
 import { docState as emState, analyze as emAnalyze } from './emergency.js';
 
@@ -80,7 +80,8 @@ function emergencyData(doc) {
   for (const r of last.results.filter((x) => x.kind === 'emphasis')) lines.push({ text: `${r.point?.label || 'Vurgu noktası'}: ${(r.checks || []).map((c) => `${c.label} ${fmt(c.value, 2)} (${c.op} ${fmt(c.limit, 1)})`).join(' · ')}`, ok: !!r.ok });
   for (const r of last.results.filter((x) => x.kind === 'signs')) lines.push({ text: `Güvenlik işareti kapsamı ${r.label || ''}: ${r.covered}/${r.total} yol noktası görüş mesafesinde`, ok: !!r.ok });
   for (const r of last.results.filter((x) => x.kind === 'duration')) lines.push({ text: `Tip ${r.typeId}: anma süresi ${r.value ?? '—'} dk (gerekli ≥ ${r.required} dk)`, ok: r.missing ? null : !!r.ok });
-  return { ...last, lines, disclaimer: DISCLAIMER };
+  // rapora yazılır: bulgular ve dipnot belgenin çıktı dilinde (son analiz arayüz dilinde üretilmiş olabilir)
+  return { ...last, findings: toFindings(last.results, { out: true }), lines, disclaimer: disclaimerOut() };
 }
 /** Bakım faktörü son açılımı (BAKIMFAKTORU; rapora alınması kapalıysa yok) */
 function maintData(ext) { const s = ext.maint; return s?.last && s.report !== false ? s.last : null; }

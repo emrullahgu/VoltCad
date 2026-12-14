@@ -23,25 +23,22 @@ import { lampSetFlux } from './illum.js';
 import { typesFromLibrary } from './phfile.js';
 import { luminousFlux } from '../photometry.js';
 import { DEFAULT_RULES_JSON } from './calcsurf.js';
+import { N_, t, tOut } from '../i18n.js';
 
 export const SCHEMA = 'voltcad.aydrapor/1';
 export const LIMITS = Object.freeze({ rooms: 200, types: 100, surfaces: 40, emergency: 400, ugr: 200, imagePx: 640 });
 
 /** Sorumluluk notu (rapor sonu ve kapak) — VoltCAD ekibinin kendi ifadesi */
-export const RESPONSIBILITY = 'Bu rapor bir tasarım yardımıdır. Hesaplar girilen fotometri dosyalarına, armatür konumlarına, bakım faktörüne ve '
-  + 'proje kabullerine dayanır; sonuçlar yürürlükteki TS EN 12464-1, TS EN 1838 ve ilgili yönetmeliklere göre proje müellifi tarafından '
-  + 'doğrulanmalıdır. Gereksinim tablosundaki değerler kullanıcı tarafından girilir ya da kurgusal örnektir; programla gelen değerler '
-  + 'standart değeri değildir. Acil aydınlatma bir can güvenliği konusudur: Binaların Yangından Korunması Hakkında Yönetmelik, itfaiye '
-  + 'onayı ve mühendis doğrulaması esastır.';
-export const DIRECT_NOTE = 'Yalnız doğrudan bileşen: tavan, duvar ve zemin yansımaları dahil değildir — sonuç gerçek aydınlık düzeyinin altında kalır.';
+export const RESPONSIBILITY = N_('Bu rapor bir tasarım yardımıdır. Hesaplar girilen fotometri dosyalarına, armatür konumlarına, bakım faktörüne ve proje kabullerine dayanır; sonuçlar yürürlükteki TS EN 12464-1, TS EN 1838 ve ilgili yönetmeliklere göre proje müellifi tarafından doğrulanmalıdır. Gereksinim tablosundaki değerler kullanıcı tarafından girilir ya da kurgusal örnektir; programla gelen değerler standart değeri değildir. Acil aydınlatma bir can güvenliği konusudur: Binaların Yangından Korunması Hakkında Yönetmelik, itfaiye onayı ve mühendis doğrulaması esastır.');
+export const DIRECT_NOTE = N_('Yalnız doğrudan bileşen: tavan, duvar ve zemin yansımaları dahil değildir — sonuç gerçek aydınlık düzeyinin altında kalır.');
 export const ENGINES = {
-  direct: 'Doğrudan bileşen (3B nokta kaynak, ters kare ve kosinüs kanunları; yansıma yok)',
-  indirect: 'Doğrudan bileşen + dolaylı bileşen yaklaşımı (karşılıklı yansıma)',
+  direct: N_('Doğrudan bileşen (3B nokta kaynak, ters kare ve kosinüs kanunları; yansıma yok)'),
+  indirect: N_('Doğrudan bileşen + dolaylı bileşen yaklaşımı (karşılıklı yansıma)'),
 };
-export const LPD_CALC_NOTE = '* Mahal sınırı bilinmiyor: ΣP hesaba katılan tüm armatürlerdir (sınır dışında kalıp katkı verenler dahil olabilir) — LPD üst değerdir.';
+export const LPD_CALC_NOTE = N_('* Mahal sınırı bilinmiyor: ΣP hesaba katılan tüm armatürlerdir (sınır dışında kalıp katkı verenler dahil olabilir) — LPD üst değerdir.');
 /** LPD hücresi: sınır bilinmiyorsa (*) */
 const lpdText = (v, basis) => (v == null ? fmt(null) : `${fmt(v, 2)}${basis === 'calc' ? '*' : ''}`);
-export const CHECK_LABELS = { Em: 'Em (ortalama)', Uo: 'Uo = Emin / Em', UGR: 'UGR (en büyük)', Ra: 'Ra (renksel geriverim)', Ez: 'Ez ort. (silindirik)', Emin: 'Emin' };
+export const CHECK_LABELS = { Em: N_('Em (ortalama)'), Uo: N_('Uo = Emin / Em'), UGR: N_('UGR (en büyük)'), Ra: N_('Ra (renksel geriverim)'), Ez: N_('Ez ort. (silindirik)'), Emin: 'Emin' };
 
 // ------------------------------------------------------------------ biçim
 
@@ -107,7 +104,7 @@ export function checkRoom(v = {}, req = {}) {
     if (!fin(rq)) return;
     const has = fin(val);
     const ok = !has ? null : op === '≥' ? +val >= +rq * (1 - tol) - tol : +val <= +rq + tol;
-    out.push({ key, label: CHECK_LABELS[key] || key, value: has ? +val : null, req: +rq, op, ok });
+    out.push({ key, label: CHECK_LABELS[key] ? tOut(CHECK_LABELS[key]) : key, value: has ? +val : null, req: +rq, op, ok });
   };
   add('Em', v.Em, req.Em, '≥');
   add('Uo', v.Uo, req.Uo, '≥');
@@ -224,7 +221,7 @@ export function assembleModel(I = {}) {
     const r = typesFromLibrary(I.photometry || {});
     types = r.types.slice(0, LIMITS.types).map(typeRecord);
     for (const e of r.errors) warnings.push(e);
-  } catch (err) { warnings.push(`Armatür tipleri okunamadı: ${err.message}`); }
+  } catch (err) { warnings.push(tOut('Armatür tipleri okunamadı: {message}', { message: err.message })); }
   const typeById = new Map(types.map((t) => [t.id, t]));
   const lums = (I.lums || []).filter((L) => fin(L?.x) && fin(L?.y)).map((L) => ({ x: +L.x, y: +L.y, z: fin(L.z) ? +L.z : null, typeId: String(L.typeId ?? ''), rotZ: +L.rotZ || 0 }));
   // adetler: çizimdeki armatürlerden (yoksa FOTOMETRİ koşularından)
@@ -253,7 +250,7 @@ export function assembleModel(I = {}) {
   // kullanılır: ad (boş ad → "Alan", FOTOMETRİ kayıt adı), kaynak, Em / Emin / Emax ve MF eşleşmeli. Ölçek: saklanan viz.toM.
   const planFromViz = (name, src, st = null, MF = null) => {
     if (!viz || vizUsed.v || up(viz.name || (src === 'FOTOMETRI' ? 'Alan' : '')) !== up(name) || (src && viz.source && viz.source !== src)) return null;
-    if (!sameCalc(viz, st, MF)) { warnings.push(`${str(name, 80)}: son ızgara sonucu kayıtlı sonuçla eşleşmiyor (yeniden hesaplanmış, kaydedilmemiş) — plan görüntüsü konmadı`); return null; }
+    if (!sameCalc(viz, st, MF)) { warnings.push(tOut('{name}: son ızgara sonucu kayıtlı sonuçla eşleşmiyor (yeniden hesaplanmış, kaydedilmemiş) — plan görüntüsü konmadı', { name: str(name, 80) })); return null; }
     vizUsed.v = true;
     const vk = +viz.toM > 0 ? +viz.toM : toM;
     return {
@@ -265,7 +262,7 @@ export function assembleModel(I = {}) {
     const cfg = cfgFor(R.name);
     if (cfg.skip) return;
     const req = requirementOf({ profile: cfg.profile || R.profile || '', Em: cfg.Em ?? R.reqEm, Uo: cfg.Uo ?? R.reqUo, UGRL: cfg.UGRL, Ra: cfg.Ra, Ez: cfg.Ez }, profiles);
-    if (req.missingProfile) warnings.push(`${R.name}: profil "${req.profile}" kural tablosunda yok`);
+    if (req.missingProfile) warnings.push(tOut('{name}: profil "{profile}" kural tablosunda yok', { name: R.name, profile: req.profile }));
     const u = ugrFor(R.name);
     R.ugr = u;
     const counts = R.plan?.lums?.length ? countIn(R.plan.lums, R.plan.ring?.length ? R.plan.ring : null) : R.counts || new Map();
@@ -291,9 +288,9 @@ export function assembleModel(I = {}) {
     const counts = new Map((r.types || []).map((t) => [String(t.id), +t.n || 0]));
     finishRoom({
       name: str(r.name || 'Alan', 80), src: 'FOTOMETRİ', date: str(r.date, 20), area: fin(r.area) ? +r.area : null, wp: fin(r.wp) ? +r.wp : null, MF: fin(r.MF) ? +r.MF : null,
-      nLum: +r.nLum || 0, measure: str(r.measure || 'Eh', 8), h: fin(r.h) ? +r.h : null, hText: str(r.hText || '', 30), grid: fin(r.sx) ? `${fmt(r.sx, 2)} × ${fmt(r.sy, 2)} m, ${fmt(r.n, 0)} nokta` : '',
+      nLum: +r.nLum || 0, measure: str(r.measure || 'Eh', 8), h: fin(r.h) ? +r.h : null, hText: str(r.hText || '', 30), grid: fin(r.sx) ? tOut('{sx} × {sy} m, {n} nokta', { sx: fmt(r.sx, 2), sy: fmt(r.sy, 2), n: fmt(r.n, 0) }) : '',
       stats: { Em: +r.Eavg, Emin: +r.Emin, Emax: +r.Emax, Uo: +r.U0, g2: +r.g2 },
-      surfaces: [{ name: str(r.name || 'Alan', 80), role: 'Mahal (FOTOMETRİ ızgarası)', measure: str(r.measure || 'Eh', 8), n: r.n, Em: +r.Eavg, Emin: +r.Emin, Emax: +r.Emax, Uo: +r.U0, g2: +r.g2, reqEm: null, reqUo: null, ok: null, main: true }],
+      surfaces: [{ name: str(r.name || 'Alan', 80), role: tOut('Mahal (FOTOMETRİ ızgarası)'), measure: str(r.measure || 'Eh', 8), n: r.n, Em: +r.Eavg, Emin: +r.Emin, Emax: +r.Emax, Uo: +r.U0, g2: +r.g2, reqEm: null, reqUo: null, ok: null, main: true }],
       plan, counts, typesText: str(r.lum || '', 160),
     });
   }
@@ -305,12 +302,12 @@ export function assembleModel(I = {}) {
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k).push(x);
   }
-  const ROLE_TR = { free: 'Genel hesap yüzeyi', room: 'Mahal / çalışma alanı', task: 'Görev alanı', surround: 'Yakın çevre', background: 'Arka plan' };
+  const ROLE_TR = { free: tOut('Genel hesap yüzeyi'), room: tOut('Mahal / çalışma alanı'), task: tOut('Görev alanı'), surround: tOut('Yakın çevre'), background: tOut('Arka plan') };
   for (const [k, list] of [...groups].slice(0, LIMITS.rooms)) {
     const main = list.find((x) => !x.parent) || list[0];
     const sd = I.surfDefs?.[k] || null;
     const ring = sd?.loops?.[0] || [];
-    const name = str(main.name || 'Yüzey', 80);
+    const name = str(main.name || tOut('Yüzey'), 80);
     const plan = planFromViz(name, 'YUZEYHESAP', { Em: +main.Em, Emin: +main.Emin, Emax: +main.Emax }, fin(main.MF) ? +main.MF : null) || (ring.length >= 6 ? { ring, field: null, lums: lums.filter((L) => inRing(ring, L.x, L.y)), measure: main.measure } : null);
     const surfaces = list.slice(0, LIMITS.surfaces).sort((a, b) => (a.parent ? 1 : 0) - (b.parent ? 1 : 0)).map((x) => ({
       name: str(x.name, 80), role: ROLE_TR[x.role] || str(x.role, 30), measure: str(x.measure, 8), n: x.n, Em: x.Em, Emin: x.Emin, Emax: x.Emax, Uo: x.Uo, g2: x.g2,
@@ -318,7 +315,7 @@ export function assembleModel(I = {}) {
     }));
     finishRoom({
       name, src: 'YÜZEYHESAP', date: str(main.date, 20), area: fin(main.area) ? +main.area : ring.length ? ringAreaFlat(ring) : null, wp: sd?.def?.z ?? null, MF: fin(main.MF) ? +main.MF : null,
-      nLum: plan?.lums?.length || 0, measure: str(main.measure, 8), grid: fin(main.su) ? `${fmt(main.su, 2)} × ${fmt(main.sv, 2)} m, ${fmt(main.n, 0)} nokta` : '',
+      nLum: plan?.lums?.length || 0, measure: str(main.measure, 8), grid: fin(main.su) ? tOut('{su} × {sv} m, {n} nokta', { su: fmt(main.su, 2), sv: fmt(main.sv, 2), n: fmt(main.n, 0) }) : '',
       stats: { Em: +main.Em, Emin: +main.Emin, Emax: +main.Emax, Uo: +main.Uo, g2: +main.g2 }, surfaces, plan,
       profile: sd?.def?.p || '', reqEm: fin(main.reqEm) ? +main.reqEm : undefined, reqUo: fin(main.reqUo) ? +main.reqUo : undefined,
       counts: plan?.lums ? countIn(plan.lums, ring.length ? ring : null) : new Map(), role: main.role,
@@ -332,7 +329,7 @@ export function assembleModel(I = {}) {
       name: str(r.name, 80), area: fin(r.area) ? +r.area : null, P: fin(r.P) ? +r.P : null, LPD: fin(r.LPD) ? +r.LPD : lpd(r.P, r.area),
       LENI: fin(r.LENI) ? +r.LENI : null, limit: fin(r.limit) ? +r.limit : null, limitLabel: str(r.limitLabel || '', 40), ok: r.ok == null ? null : !!r.ok,
     })) : rooms.filter((R) => R.lpdBasis !== 'task').map((R) => ({ name: R.name, area: R.area, P: R.P, LPD: R.lpd, LPDn: R.lpdNorm, LENI: null, limit: null, ok: null, partial: R.powerPartial, basis: R.lpdBasis }));
-    energy = { rows, source: ext ? str(ext.label || ext.source || 'kayıtlı enerji kaynağı', 80) : '', note: ext ? str(ext.note || '', 600) : '' };
+    energy = { rows, source: ext ? str(ext.label || ext.source || tOut('kayıtlı enerji kaynağı'), 80) : '', note: ext ? str(ext.note || '', 600) : '' };
   }
   // acil
   let emergency = null;
@@ -350,16 +347,16 @@ export function assembleModel(I = {}) {
   const parts = (I.parts || []).filter(Boolean);
   const engine = parts.find((p) => p.engine === 'indirect') ? 'indirect' : 'direct';
   const assumptions = [];
-  if (engine === 'direct') assumptions.push(DIRECT_NOTE);
+  if (engine === 'direct') assumptions.push(tOut(DIRECT_NOTE));
   for (const p of parts) for (const a of p.assume || []) assumptions.push(str(a, 600));
   const P0 = I.photometry?.params || {};
   const rulesLabel = str(rulesJ?.etiket || '', 120);
-  const gridRule = rulesJ?.izgara ? `p = ${fmt(rulesJ.izgara.katsayi ?? 0.2, 2)} · ${fmt(rulesJ.izgara.taban ?? 5, 0)}^log10(d) ≤ ${fmt(rulesJ.izgara.p_ust_sinir_m ?? 10, 1)} m; hücre en/boy ≤ ${fmt(rulesJ.izgara.en_boy_orani_ust ?? 2, 1)}; kenar bandı ${fmt(rulesJ.izgara.kenar_bandi_m ?? 0.5, 2)} m (${str(rulesJ.izgara.madde, 140) || 'madde doğrulanmalı'})` : '';
+  const gridRule = rulesJ?.izgara ? tOut('p = {katsayi} · {taban}^log10(d) ≤ {p_ust_sinir_m} m; hücre en/boy ≤ {en_boy_orani_ust}; kenar bandı {kenar_bandi_m} m ({v})', { katsayi: fmt(rulesJ.izgara.katsayi ?? 0.2, 2), taban: fmt(rulesJ.izgara.taban ?? 5, 0), p_ust_sinir_m: fmt(rulesJ.izgara.p_ust_sinir_m ?? 10, 1), en_boy_orani_ust: fmt(rulesJ.izgara.en_boy_orani_ust ?? 2, 1), kenar_bandi_m: fmt(rulesJ.izgara.kenar_bandi_m ?? 0.5, 2), v: str(rulesJ.izgara.madde, 140) || tOut('madde doğrulanmalı') }) : '';
   const MFs = [...new Set(rooms.map((R) => R.MF).filter(fin))];
   return {
     schema: SCHEMA,
-    project: { name: str(I.project?.name || 'Proje', 120), location: str(I.project?.location, 120), owner: str(I.project?.owner, 120), author: str(I.project?.author, 120), date: str(I.project?.date, 30), note: str(I.project?.note, 1000), ref: str(I.project?.ref, 60) },
-    engine, engineLabel: ENGINES[engine], assumptions,
+    project: { name: str(I.project?.name || tOut('Proje'), 120), location: str(I.project?.location, 120), owner: str(I.project?.owner, 120), author: str(I.project?.author, 120), date: str(I.project?.date, 30), note: str(I.project?.note, 1000), ref: str(I.project?.ref, 60) },
+    engine, engineLabel: tOut(ENGINES[engine]), assumptions,
     MF: { values: MFs, maint: I.maint?.lines?.length ? { lines: I.maint.lines.slice(0, 20).map((l) => str(l, 300)), tablesLabel: str(I.maint.tablesLabel, 120), verified: !!I.maint.verified } : null },
     grid: { rule: gridRule, default: fin(P0.spacing) ? +P0.spacing : null, wp: fin(P0.wp) ? +P0.wp : null },
     rules: { label: rulesLabel, verified: rulesJ?.dogrulandi === true, profiles: [...profiles.values()] },
@@ -377,7 +374,7 @@ export function complianceRows(model) {
     out.push({
       room: R.name, source: R.src, area: R.area, Em: R.stats?.Em, Emin: R.stats?.Emin, Uo: R.stats?.Uo, g2: R.stats?.g2, UGR: R.ugr?.value ?? null, Ra: R.Ra, LPD: R.lpd,
       profile: R.req?.profile || '', reqEm: R.req?.Em, reqUo: R.req?.Uo, reqUGRL: R.req?.UGRL, reqRa: R.req?.Ra,
-      EmCheck: cell('Em', 0), UoCheck: cell('Uo', 2), UGRCheck: cell('UGR', 1), RaCheck: cell('Ra', 0), result: mark(R.ok), resultText: R.ok === true ? 'uygun' : R.ok === false ? 'UYGUN DEĞİL' : 'denetlenmedi',
+      EmCheck: cell('Em', 0), UoCheck: cell('Uo', 2), UGRCheck: cell('UGR', 1), RaCheck: cell('Ra', 0), result: mark(R.ok), resultText: R.ok === true ? tOut('uygun') : R.ok === false ? tOut('UYGUN DEĞİL') : tOut('denetlenmedi'),
     });
   }
   return out;
@@ -426,7 +423,7 @@ export function drawPolar(D, P, cx, cy, R) {
     const st = CURVE_STYLES[i % CURVE_STYLES.length];
     const ly = cy - R - 8 - Math.floor(i / 2) * 4.5, lx = cx - R + (i % 2) * R;
     D.path([[lx, ly + 1], [lx + 8, ly + 1]], { w: 0.6, stroke: hexRgb(st.stroke), dash: st.dash ? st.dash.split(' ').map((v) => +v * 0.35) : null });
-    D.text(lx + 10, ly, `${c.label} (sağ C${c.pair[0]}, sol C${c.pair[1]})`, 6.5);
+    D.text(lx + 10, ly, tOut('{label} (sağ C{v}, sol C{v2})', { label: c.label, v: c.pair[0], v2: c.pair[1] }), 6.5);
   });
 }
 
@@ -515,89 +512,89 @@ const chk = (c, d) => (c ? `${fmt(c.value, d)} ${c.op} ${fmt(c.req, d)}` : '—'
 export function buildLightReport(model, opts = {}) {
   const M = model || assembleModel({});
   const P = M.project || {};
-  const D = new PdfDoc({ header: `${P.name || 'Proje'} — Aydınlatma Tasarım Raporu`, footer: [P.author, P.date, 'VoltCAD'].filter(Boolean).join(' · '), title: `${P.name || 'Proje'} aydınlatma raporu` });
+  const D = new PdfDoc({ header: tOut('{name} — Aydınlatma Tasarım Raporu', { name: P.name || tOut('Proje') }), footer: [P.author, P.date, 'VoltCAD'].filter(Boolean).join(' · '), title: tOut('{name} aydınlatma raporu', { name: P.name || tOut('Proje') }) });
   const pal = M.options?.palette || 'viridis';
   const rooms = M.rooms || [];
   const nOk = rooms.filter((R) => R.ok === true).length, nBad = rooms.filter((R) => R.ok === false).length;
 
   // ---------- kapak ----------
-  D.bookmark('Kapak', 0);
+  D.bookmark(tOut('Kapak'), 0);
   D.space(34);
-  D.para('AYDINLATMA', 22, { bold: true, gap: 2 });
-  D.para('TASARIM RAPORU', 22, { bold: true, gap: 10 });
-  D.kv([['Proje', P.name || '—'], ['Yer', P.location || '—'], ['Yapı sahibi / işveren', P.owner || '—'], ['Hazırlayan', P.author || '—'], ['Tarih', P.date || '—'], ...(P.ref ? [['Rapor no', P.ref]] : []),
-    ['Hesap motoru', M.engineLabel || ENGINES.direct], ['Kapsam', `${(M.types || []).length} armatür tipi, ${rooms.length} mahal / hesap alanı${M.emergency ? ', acil aydınlatma' : ''}${M.energy?.rows?.length ? ', enerji' : ''}`]], 11, 48);
+  D.para(tOut('AYDINLATMA'), 22, { bold: true, gap: 2 });
+  D.para(tOut('TASARIM RAPORU'), 22, { bold: true, gap: 10 });
+  D.kv([[tOut('Proje'), P.name || '—'], [tOut('Yer'), P.location || '—'], [tOut('Yapı sahibi / işveren'), P.owner || '—'], [tOut('Hazırlayan'), P.author || '—'], [tOut('Tarih'), P.date || '—'], ...(P.ref ? [[tOut('Rapor no'), P.ref]] : []),
+    [tOut('Hesap motoru'), M.engineLabel || tOut(ENGINES.direct)], [tOut('Kapsam'), tOut('{v} armatür tipi, {length} mahal / hesap alanı{v2}{v3}', { v: (M.types || []).length, length: rooms.length, v2: M.emergency ? tOut(', acil aydınlatma') : '', v3: M.energy?.rows?.length ? tOut(', enerji') : '' })]], 11, 48);
   if (rooms.length) {
     D.space(3);
-    D.para(`Uygunluk özeti: ${nOk} mahal uygun ✓, ${nBad} mahal uygun değil ✗, ${rooms.length - nOk - nBad} mahal denetlenmedi (gereksinim ya da değer eksik).`, 10.5, { bold: true, color: nBad ? BADC : nOk ? OKC : GREY });
+    D.para(tOut('Uygunluk özeti: {nOk} mahal uygun ✓, {nBad} mahal uygun değil ✗, {length} mahal denetlenmedi (gereksinim ya da değer eksik).', { nOk, nBad, length: rooms.length - nOk - nBad }), 10.5, { bold: true, color: nBad ? BADC : nOk ? OKC : GREY });
   }
   if (P.note) { D.space(3); D.para(P.note, 10); }
   D.space(8);
-  D.para(RESPONSIBILITY, 8.5, { color: '0.3 0.3 0.35' });
+  D.para(tOut(RESPONSIBILITY), 8.5, { color: '0.3 0.3 0.35' });
 
   // ---------- 1. motor ve kabuller ----------
   D.newPage();
-  D.bookmark('1. Proje ve kabuller', 0);
-  D.heading('1. Proje, kullanılan motor ve kabuller');
+  D.bookmark(tOut('1. Proje ve kabuller'), 0);
+  D.heading(tOut('1. Proje, kullanılan motor ve kabuller'));
   const kv = [
-    ['Kullanılan motor', M.engineLabel || ENGINES.direct],
-    ['Dolaylı bileşen', M.engine === 'indirect' ? 'dahil (yaklaşık; kabuller aşağıda)' : 'dahil değil — sonuçlar gerçek değerin altında kalır'],
-    ['Bakım faktörü MF', M.MF?.values?.length ? M.MF.values.map((v) => fmt(v, 2)).join(' / ') + ' (mahal sonuçlarındaki değerler)' : '—'],
-    ['Hesap ızgarası', M.grid?.rule || '—'],
+    [tOut('Kullanılan motor'), M.engineLabel || tOut(ENGINES.direct)],
+    [tOut('Dolaylı bileşen'), M.engine === 'indirect' ? tOut('dahil (yaklaşık; kabuller aşağıda)') : tOut('dahil değil — sonuçlar gerçek değerin altında kalır')],
+    [tOut('Bakım faktörü MF'), M.MF?.values?.length ? M.MF.values.map((v) => fmt(v, 2)).join(' / ') + tOut(' (mahal sonuçlarındaki değerler)') : '—'],
+    [tOut('Hesap ızgarası'), M.grid?.rule || '—'],
   ];
-  if (fin(M.grid?.default)) kv.push(['FOTOMETRİ ızgara aralığı', `${fmt(M.grid.default, 2)} m (proje kabulü)`]);
-  if (fin(M.grid?.wp)) kv.push(['Çalışma düzlemi', `${fmt(M.grid.wp, 2)} m (proje kabulü)`]);
-  kv.push(['Gereksinim tablosu', `${M.rules?.label || 'kullanıcı tablosu'}${M.rules?.verified ? ' (kullanıcı doğruladı)' : ' — DOĞRULANMAMIŞ: değerler TS EN 12464-1 ile kontrol edilmelidir'}`]);
+  if (fin(M.grid?.default)) kv.push([tOut('FOTOMETRİ ızgara aralığı'), tOut('{default} m (proje kabulü)', { default: fmt(M.grid.default, 2) })]);
+  if (fin(M.grid?.wp)) kv.push([tOut('Çalışma düzlemi'), tOut('{wp} m (proje kabulü)', { wp: fmt(M.grid.wp, 2) })]);
+  kv.push([tOut('Gereksinim tablosu'), `${M.rules?.label || tOut('kullanıcı tablosu')}${M.rules?.verified ? tOut(' (kullanıcı doğruladı)') : tOut(' — DOĞRULANMAMIŞ: değerler TS EN 12464-1 ile kontrol edilmelidir')}`]);
   D.kv(kv, 9.5, 52);
   if (M.MF?.maint) {
-    D.heading('Bakım faktörü açılımı (CIE 97:2005 yöntemi)', 3);
+    D.heading(tOut('Bakım faktörü açılımı (CIE 97:2005 yöntemi)'), 3);
     D.para('MF = LLMF · LSF · LMF · RSMF', 9);
     for (const l of M.MF.maint.lines) D.para(l, 8.5, { indent: 3, gap: 0.6 });
-    D.para(`Tablolar: ${M.MF.maint.tablesLabel || '—'}${M.MF.maint.verified ? ' (kullanıcı doğruladı)' : ' — doğrulanmamış örnek değerler'}`, 8.5, { color: GREY });
+    D.para(tOut('Tablolar: {label}{v}', { label: M.MF.maint.tablesLabel || '—', v: M.MF.maint.verified ? tOut(' (kullanıcı doğruladı)') : tOut(' — doğrulanmamış örnek değerler') }), 8.5, { color: GREY });
   }
-  D.heading('Kabuller', 3);
+  D.heading(tOut('Kabuller'), 3);
   const assume = [...(M.assumptions || []),
-    'Aydınlık düzeyi E = MF · Σ k_i · I_i(C, γ) · cos ε_i / d_i² (nokta kaynak; ışık yayan alan, hesap noktası 5 × boyuttan yakınsa alt kaynaklara bölünür).',
-    'Em: ızgara noktalarının aritmetik ortalaması; Uo = Emin / Em; g2 = Emin / Emax (TS EN 12464-1 tanımları). UGR: CIE 117 bağıntısı (UGRNOKTA sonuçları).',
-    'Engel ve gölgelenme dikkate alınmaz. Fotometri dosyası ve armatür konumları kullanıcı girdisidir.',
-    'Gereksinim değerleri mahal ayarından ya da kural tablosundaki profilden alınır; "–" değer hesaplanmadığı için karar verilemediğini gösterir.'];
+    tOut('Aydınlık düzeyi E = MF · Σ k_i · I_i(C, γ) · cos ε_i / d_i² (nokta kaynak; ışık yayan alan, hesap noktası 5 × boyuttan yakınsa alt kaynaklara bölünür).'),
+    tOut('Em: ızgara noktalarının aritmetik ortalaması; Uo = Emin / Em; g2 = Emin / Emax (TS EN 12464-1 tanımları). UGR: CIE 117 bağıntısı (UGRNOKTA sonuçları).'),
+    tOut('Engel ve gölgelenme dikkate alınmaz. Fotometri dosyası ve armatür konumları kullanıcı girdisidir.'),
+    tOut('Gereksinim değerleri mahal ayarından ya da kural tablosundaki profilden alınır; "–" değer hesaplanmadığı için karar verilemediğini gösterir.')];
   for (const a of assume) D.para('• ' + a, 8.8, { indent: 2, gap: 0.8 });
   if (M.rules?.profiles?.length) {
-    D.heading('Kural tablosu profilleri', 3);
-    D.table([{ t: 'Ref.', w: 12 }, { t: 'Ad', w: 40 }, { t: 'Em lx', w: 9, align: 'right' }, { t: 'Uo', w: 7, align: 'right' }, { t: 'UGRL', w: 8, align: 'right' }, { t: 'Ra', w: 7, align: 'right' }, { t: 'Not', w: 17 }],
-      M.rules.profiles.slice(0, 60).map((p) => [p.ref, p.name, fmt(p.Em, 0), fmt(p.Uo, 2), fmt(p.UGRL, 0), fmt(p.Ra, 0), p.sample ? 'kurgusal örnek' : p.clause || '']), { pt: 7.5 });
+    D.heading(tOut('Kural tablosu profilleri'), 3);
+    D.table([{ t: tOut('Ref.'), w: 12 }, { t: tOut('Ad'), w: 40 }, { t: tOut('Em lx'), w: 9, align: 'right' }, { t: 'Uo', w: 7, align: 'right' }, { t: 'UGRL', w: 8, align: 'right' }, { t: 'Ra', w: 7, align: 'right' }, { t: tOut('Not'), w: 17 }],
+      M.rules.profiles.slice(0, 60).map((p) => [p.ref, p.name, fmt(p.Em, 0), fmt(p.Uo, 2), fmt(p.UGRL, 0), fmt(p.Ra, 0), p.sample ? tOut('kurgusal örnek') : p.clause || '']), { pt: 7.5 });
   }
-  if (M.warnings?.length) { D.heading('Uyarılar', 3); for (const w of M.warnings.slice(0, 20)) D.para('! ' + w, 8.5, { color: BADC, gap: 0.6 }); }
+  if (M.warnings?.length) { D.heading(tOut('Uyarılar'), 3); for (const w of M.warnings.slice(0, 20)) D.para('! ' + w, 8.5, { color: BADC, gap: 0.6 }); }
 
   // ---------- 2. armatürler ----------
   const types = M.types || [];
   if (types.length) {
     D.newPage();
-    D.bookmark('2. Armatürler', 0);
-    D.heading('2. Armatür listesi');
-    D.table([{ t: 'Kod', w: 7 }, { t: 'Armatür', w: 30 }, { t: 'Adet', w: 7, align: 'right' }, { t: 'Φ lamba lm', w: 11, align: 'right' }, { t: 'Φ armatür lm', w: 12, align: 'right' },
-      { t: 'P W', w: 8, align: 'right' }, { t: 'η lm/W', w: 9, align: 'right' }, { t: 'CCT', w: 8 }, { t: 'Ra', w: 6, align: 'right' }],
-    types.map((t) => [t.id, `${t.name}${t.file && t.file !== t.name ? ` (${t.file})` : ''}`, fmt(t.count, 0), t.absolute ? 'mutlak' : fmt(t.lampFlux, 0), fmt(t.lumFlux, 0), fmt(t.watt, 1), fmt(t.efficacy, 1), t.cct || '—', fmt(t.ra, 0)]), { pt: 7.5 });
-    D.para('Φ armatür: ışık dağılımının küresel integrali (I · sin γ, dγ ve dC üzerinden). η = Φ armatür / P. Güç ve renk verisi fotometri dosyasındaki (EULUMDAT lamba seti / IES) değerlerdir.', 8, { color: GREY });
+    D.bookmark(tOut('2. Armatürler'), 0);
+    D.heading(tOut('2. Armatür listesi'));
+    D.table([{ t: tOut('Kod'), w: 7 }, { t: tOut('Armatür'), w: 30 }, { t: tOut('Adet'), w: 7, align: 'right' }, { t: tOut('Φ lamba lm'), w: 11, align: 'right' }, { t: tOut('Φ armatür lm'), w: 12, align: 'right' },
+      { t: tOut('P W'), w: 8, align: 'right' }, { t: tOut('η lm/W'), w: 9, align: 'right' }, { t: 'CCT', w: 8 }, { t: 'Ra', w: 6, align: 'right' }],
+    types.map((t) => [t.id, `${t.name}${t.file && t.file !== t.name ? ` (${t.file})` : ''}`, fmt(t.count, 0), t.absolute ? tOut('mutlak') : fmt(t.lampFlux, 0), fmt(t.lumFlux, 0), fmt(t.watt, 1), fmt(t.efficacy, 1), t.cct || '—', fmt(t.ra, 0)]), { pt: 7.5 });
+    D.para(tOut('Φ armatür: ışık dağılımının küresel integrali (I · sin γ, dγ ve dC üzerinden). η = Φ armatür / P. Güç ve renk verisi fotometri dosyasındaki (EULUMDAT lamba seti / IES) değerlerdir.'), 8, { color: GREY });
     if (M.options?.typePages !== false) {
       for (const t of types) {
         D.newPage();
         D.bookmark(`${t.id} — ${t.name}`, 1);
-        D.heading(`Armatür veri sayfası — ${t.id}: ${t.name}`, 2);
-        D.kv([['Dosya / biçim', `${t.file || '—'} (${t.format || '—'})`], ...(t.maker ? [['Üretici (dosyadan)', t.maker]] : []),
-          ['Lamba akısı', t.absolute ? 'mutlak fotometri' : `${fmt(t.lampFlux, 0)} lm${t.fluxScale !== 1 ? ` (kullanıcı ölçeği ${fmt(t.fluxScale, 4)})` : ''}`],
-          ['Armatür akısı (dağılımdan)', `${fmt(t.lumFlux, 0)} lm${t.LOR != null ? ` · LOR %${fmt(t.LOR, 1)}` : ''}`],
-          ['Güç / etkinlik', `${fmt(t.watt, 1)} W / ${fmt(t.efficacy, 1)} lm/W`], ['Renk sıcaklığı / Ra', `${t.cct || '—'} / ${fmt(t.ra, 0)}`],
-          ['Imax', `${fmt(t.Imax, 0)} cd`], ['Işık yayan alan', t.emitL || t.emitW ? `${fmt(t.emitL, 3)} × ${fmt(t.emitW, 3)} m` : '—'], ['Projedeki adet', fmt(t.count, 0)]], 9, 52);
+        D.heading(tOut('Armatür veri sayfası — {id}: {name}', { id: t.id, name: t.name }), 2);
+        D.kv([[tOut('Dosya / biçim'), `${t.file || '—'} (${t.format || '—'})`], ...(t.maker ? [[tOut('Üretici (dosyadan)'), t.maker]] : []),
+          [tOut('Lamba akısı'), t.absolute ? tOut('mutlak fotometri') : `${fmt(t.lampFlux, 0)} lm${t.fluxScale !== 1 ? tOut(' (kullanıcı ölçeği {fluxScale})', { fluxScale: fmt(t.fluxScale, 4) }) : ''}`],
+          [tOut('Armatür akısı (dağılımdan)'), `${fmt(t.lumFlux, 0)} lm${t.LOR != null ? ` · LOR %${fmt(t.LOR, 1)}` : ''}`],
+          [tOut('Güç / etkinlik'), `${fmt(t.watt, 1)} W / ${fmt(t.efficacy, 1)} lm/W`], [tOut('Renk sıcaklığı / Ra'), `${t.cct || '—'} / ${fmt(t.ra, 0)}`],
+          ['Imax', `${fmt(t.Imax, 0)} cd`], [tOut('Işık yayan alan'), t.emitL || t.emitW ? `${fmt(t.emitL, 3)} × ${fmt(t.emitW, 3)} m` : '—'], [tOut('Projedeki adet'), fmt(t.count, 0)]], 9, 52);
         for (const w of t.warnings || []) D.para('! ' + w, 8, { color: BADC, gap: 0.4 });
         if (t._T?.ph) {
           try {
             const Pd = polarData(t._T.ph, { pairs: DEFAULT_PAIRS, unit: 'cdklm', type: t._T, step: 2 });
             const fg = figure(D, 112);
-            D.text(fg.x, fg.top - 3, 'Işık dağılım eğrisi (polar LVK)', 9, { bold: true });
+            D.text(fg.x, fg.top - 3, tOut('Işık dağılım eğrisi (polar LVK)'), 9, { bold: true });
             drawPolar(D, Pd, fg.x + fg.w / 2, fg.y + 62, 42);
-            D.text(fg.x + fg.w / 2, fg.y + 2, `${Pd.unit} (${Pd.basis}); γ = 0° aşağı`, 6.5, { align: 'center', color: GREY });
-          } catch (err) { D.para(`Polar eğri çizilemedi: ${err.message}`, 8.5, { color: BADC }); }
+            D.text(fg.x + fg.w / 2, fg.y + 2, tOut('{unit} ({basis}); γ = 0° aşağı', { unit: Pd.unit, basis: Pd.basis }), 6.5, { align: 'center', color: GREY });
+          } catch (err) { D.para(tOut('Polar eğri çizilemedi: {message}', { message: err.message }), 8.5, { color: BADC }); }
         }
       }
     }
@@ -606,32 +603,32 @@ export function buildLightReport(model, opts = {}) {
   // ---------- 3. mahaller ----------
   if (rooms.length) {
     D.newPage();
-    D.bookmark('3. Mahaller', 0);
-    D.heading('3. Mahaller — sonuç ve uygunluk özeti');
-    D.table([{ t: 'Mahal', w: 24 }, { t: 'Alan m²', w: 9, align: 'right' }, { t: 'Em lx', w: 9, align: 'right' }, { t: 'Uo', w: 7, align: 'right' }, { t: 'UGR', w: 7, align: 'right' },
-      { t: 'Ra', w: 6, align: 'right' }, { t: 'LPD W/m²', w: 10, align: 'right' }, { t: 'Profil', w: 11 }, { t: 'Sonuç', w: 8, align: 'center' }],
+    D.bookmark(tOut('3. Mahaller'), 0);
+    D.heading(tOut('3. Mahaller — sonuç ve uygunluk özeti'));
+    D.table([{ t: tOut('Mahal'), w: 24 }, { t: tOut('Alan m²'), w: 9, align: 'right' }, { t: tOut('Em lx'), w: 9, align: 'right' }, { t: 'Uo', w: 7, align: 'right' }, { t: 'UGR', w: 7, align: 'right' },
+      { t: 'Ra', w: 6, align: 'right' }, { t: 'LPD W/m²', w: 10, align: 'right' }, { t: tOut('Profil'), w: 11 }, { t: tOut('Sonuç'), w: 8, align: 'center' }],
     rooms.map((R) => {
       const colors = []; colors[8] = markColor(R.ok);
       return { cells: [R.name, fmt(R.area, 1), fmt(R.stats?.Em, 0), fmt(R.stats?.Uo, 2), R.ugr?.below10 ? '<10' : fmt(R.ugr?.value, 1), fmt(R.Ra, 0), lpdText(R.lpd, R.lpdBasis), R.req?.profile || '—', mark(R.ok)], colors };
     }), { pt: 7.5 });
-    D.para('✓ uygun · ✗ uygun değil · – denetlenmedi (gereksinim tanımlı değil ya da değer hesaplanmadı). Ayrıntı ve gerekli değerler mahal sayfalarındadır.', 8, { color: GREY });
-    if (rooms.some((R) => R.lpd != null && R.lpdBasis === 'calc')) D.para(LPD_CALC_NOTE, 8, { color: GREY });
+    D.para(tOut('✓ uygun · ✗ uygun değil · – denetlenmedi (gereksinim tanımlı değil ya da değer hesaplanmadı). Ayrıntı ve gerekli değerler mahal sayfalarındadır.'), 8, { color: GREY });
+    if (rooms.some((R) => R.lpd != null && R.lpdBasis === 'calc')) D.para(tOut(LPD_CALC_NOTE), 8, { color: GREY });
     if (M.options?.roomPages !== false) {
       rooms.forEach((R, idx) => {
         D.newPage();
         D.bookmark(R.name, 1);
         D.heading(`3.${idx + 1} ${R.name}`, 2);
-        D.kv([['Kaynak', `${R.src} hesabı${R.date ? ` (${R.date})` : ''}`], ['Alan', `${fmt(R.area, 2)} m²`], ['Çalışma düzlemi / ölçü', `${fmt(R.wp, 2)} m / ${R.measure || 'Eh'}`],
-          ['Bakım faktörü MF', fmt(R.MF, 2)], ['Armatür', `${fmt(R.nLum, 0)} adet${R.counts?.size ? ` (${[...R.counts].map(([k, v]) => `${k} ×${v}`).join(', ')})` : R.typesText ? ` (${R.typesText})` : ''}`],
-          ...(R.grid ? [['Izgara', R.grid]] : []), ['Gereksinim profili', R.req?.profile ? `${R.req.profile}${R.req.profileName ? ` — ${R.req.profileName}` : ''}${R.req.sample ? ' (kurgusal örnek)' : ''}` : 'atanmamış']], 9, 46);
+        D.kv([[tOut('Kaynak'), tOut('{src} hesabı{v}', { src: R.src, v: R.date ? ` (${R.date})` : '' })], [tOut('Alan'), `${fmt(R.area, 2)} m²`], [tOut('Çalışma düzlemi / ölçü'), `${fmt(R.wp, 2)} m / ${R.measure || 'Eh'}`],
+          [tOut('Bakım faktörü MF'), fmt(R.MF, 2)], [tOut('Armatür'), tOut('{nLum} adet{v}', { nLum: fmt(R.nLum, 0), v: R.counts?.size ? ` (${[...R.counts].map(([k, v]) => `${k} ×${v}`).join(', ')})` : R.typesText ? ` (${R.typesText})` : '' })],
+          ...(R.grid ? [[tOut('Izgara'), R.grid]] : []), [tOut('Gereksinim profili'), R.req?.profile ? `${R.req.profile}${R.req.profileName ? ` — ${R.req.profileName}` : ''}${R.req.sample ? tOut(' (kurgusal örnek)') : ''}` : tOut('atanmamış')]], 9, 46);
         if (R.plan) {
           const fg = figure(D, 92);
           const img = drawPlan(D, R.plan, { x: fg.x, y: fg.y, w: fg.w, h: fg.h - 2 }, { palette: pal });
-          D.para(`Plan: mahal sınırı, armatürler (tip kodu)${img ? ' ve sahte renkli aydınlık düzeyi (son ızgara hesabı)' : ''}; hesap çerçevesinde.`, 7.5, { color: GREY });
+          D.para(tOut('Plan: mahal sınırı, armatürler (tip kodu){v}; hesap çerçevesinde.', { v: img ? tOut(' ve sahte renkli aydınlık düzeyi (son ızgara hesabı)') : '' }), 7.5, { color: GREY });
         }
-        D.heading('Hesap yüzeyleri', 3);
-        D.table([{ t: 'Yüzey', w: 24 }, { t: 'Tür', w: 16 }, { t: 'Ölçü', w: 7 }, { t: 'Em lx', w: 8, align: 'right' }, { t: 'Emin', w: 8, align: 'right' }, { t: 'Emax', w: 8, align: 'right' },
-          { t: 'Uo', w: 6, align: 'right' }, { t: 'g2', w: 6, align: 'right' }, { t: 'Gerekli Em / Uo', w: 12, align: 'right' }, { t: '', w: 5, align: 'center' }],
+        D.heading(tOut('Hesap yüzeyleri'), 3);
+        D.table([{ t: tOut('Yüzey'), w: 24 }, { t: tOut('Tür'), w: 16 }, { t: tOut('Ölçü'), w: 7 }, { t: tOut('Em lx'), w: 8, align: 'right' }, { t: 'Emin', w: 8, align: 'right' }, { t: 'Emax', w: 8, align: 'right' },
+          { t: 'Uo', w: 6, align: 'right' }, { t: 'g2', w: 6, align: 'right' }, { t: tOut('Gerekli Em / Uo'), w: 12, align: 'right' }, { t: '', w: 5, align: 'center' }],
         (R.surfaces || []).map((s) => {
           const okS = s.main ? R.checks?.filter((c) => c.key === 'Em' || c.key === 'Uo') : null;
           const ok = s.main ? verdict(okS) : s.ok;
@@ -640,22 +637,22 @@ export function buildLightReport(model, opts = {}) {
           const colors = []; colors[9] = markColor(ok);
           return { cells, colors };
         }), { pt: 7.5 });
-        D.heading('Uygunluk', 3);
+        D.heading(tOut('Uygunluk'), 3);
         if (R.checks?.length) {
-          D.table([{ t: 'Ölçüt', w: 30 }, { t: 'Hesaplanan', w: 14, align: 'right' }, { t: 'Koşul', w: 18, align: 'center' }, { t: 'Sonuç', w: 10, align: 'center' }],
-            R.checks.map((c) => { const d = c.key === 'Uo' ? 2 : c.key === 'UGR' ? 1 : 0; const colors = []; colors[3] = markColor(c.ok); return { cells: [c.label, c.value == null ? 'hesaplanmadı' : fmt(c.value, d), `${c.op} ${fmt(c.req, d)}`, mark(c.ok)], colors }; }), { pt: 8 });
-          D.para(`Sonuç: ${R.ok === true ? 'UYGUN ✓' : R.ok === false ? 'UYGUN DEĞİL ✗' : 'karar verilemedi –'}`, 10, { bold: true, color: markColor(R.ok) });
-        } else D.para('Bu mahal için gereksinim tanımlı değil (profil atanmamış) — uygunluk denetlenmedi. AYDRAPOR iletişim kutusunda mahale profil ya da değer atayın.', 8.8, { color: GREY });
-        if (R.ugr?.runs?.length) D.para(`UGR noktaları: ${R.ugr.runs.map((u) => `${u.name} (${u.n} nokta, en büyük ${u.below10 ? '<10' : fmt(u.max, 1)}${u.LbSrc ? `, Lb: ${u.LbSrc}` : ''})`).join('; ')}`, 8.5);
-        if (R.lpd != null) D.para(`Güç yoğunluğu: ΣP = ${fmt(R.P, 1)} W → LPD = ${lpdText(R.lpd, R.lpdBasis)} W/m²${R.lpdNorm != null ? `, ${fmt(R.lpdNorm, 2)} W/(m²·100 lx)` : ''}`, 8.5);
-        if (R.lpd != null && R.lpdBasis === 'calc') D.para(LPD_CALC_NOTE, 8, { color: GREY });
-        else if (R.lpdBasis === 'task' && R.P != null) D.para(`Görev alanı / çevre yüzeyi: üstündeki armatürler ΣP = ${fmt(R.P, 1)} W — mahal güç yoğunluğu (LPD) değildir, enerji tablosuna alınmadı.`, 8.5, { color: GREY });
-        if (M.engine === 'direct') D.para(DIRECT_NOTE, 8, { color: GREY });
+          D.table([{ t: tOut('Ölçüt'), w: 30 }, { t: tOut('Hesaplanan'), w: 14, align: 'right' }, { t: tOut('Koşul'), w: 18, align: 'center' }, { t: tOut('Sonuç'), w: 10, align: 'center' }],
+            R.checks.map((c) => { const d = c.key === 'Uo' ? 2 : c.key === 'UGR' ? 1 : 0; const colors = []; colors[3] = markColor(c.ok); return { cells: [c.label, c.value == null ? tOut('hesaplanmadı') : fmt(c.value, d), `${c.op} ${fmt(c.req, d)}`, mark(c.ok)], colors }; }), { pt: 8 });
+          D.para(tOut('Sonuç: {v}', { v: R.ok === true ? tOut('UYGUN ✓') : R.ok === false ? tOut('UYGUN DEĞİL ✗') : tOut('karar verilemedi –') }), 10, { bold: true, color: markColor(R.ok) });
+        } else D.para(tOut('Bu mahal için gereksinim tanımlı değil (profil atanmamış) — uygunluk denetlenmedi. AYDRAPOR iletişim kutusunda mahale profil ya da değer atayın.'), 8.8, { color: GREY });
+        if (R.ugr?.runs?.length) D.para(tOut('UGR noktaları: {v}', { v: R.ugr.runs.map((u) => tOut('{name} ({n} nokta, en büyük {v}{v2})', { name: u.name, n: u.n, v: u.below10 ? '<10' : fmt(u.max, 1), v2: u.LbSrc ? `, Lb: ${u.LbSrc}` : '' })).join('; ') }), 8.5);
+        if (R.lpd != null) D.para(tOut('Güç yoğunluğu: ΣP = {P} W → LPD = {lpd} W/m²{v}', { P: fmt(R.P, 1), lpd: lpdText(R.lpd, R.lpdBasis), v: R.lpdNorm != null ? `, ${fmt(R.lpdNorm, 2)} W/(m²·100 lx)` : '' }), 8.5);
+        if (R.lpd != null && R.lpdBasis === 'calc') D.para(tOut(LPD_CALC_NOTE), 8, { color: GREY });
+        else if (R.lpdBasis === 'task' && R.P != null) D.para(tOut('Görev alanı / çevre yüzeyi: üstündeki armatürler ΣP = {P} W — mahal güç yoğunluğu (LPD) değildir, enerji tablosuna alınmadı.', { P: fmt(R.P, 1) }), 8.5, { color: GREY });
+        if (M.engine === 'direct') D.para(tOut(DIRECT_NOTE), 8, { color: GREY });
       });
     }
     if (M.ugrOther?.length) {
-      D.heading('Mahale bağlanmamış UGR noktaları', 2);
-      D.table([{ t: 'Ad', w: 20 }, { t: 'Nokta', w: 8, align: 'right' }, { t: 'UGR maks', w: 10, align: 'right' }, { t: 'Armatür', w: 30 }, { t: 'Lb kaynağı', w: 22 }],
+      D.heading(tOut('Mahale bağlanmamış UGR noktaları'), 2);
+      D.table([{ t: tOut('Ad'), w: 20 }, { t: tOut('Nokta'), w: 8, align: 'right' }, { t: tOut('UGR maks'), w: 10, align: 'right' }, { t: tOut('Armatür'), w: 30 }, { t: tOut('Lb kaynağı'), w: 22 }],
         M.ugrOther.map((u) => [u.name, fmt(u.n, 0), u.below10 ? '<10' : fmt(u.max, 1), u.used || '—', u.LbSrc || '—']), { pt: 7.5 });
     }
   }
@@ -664,52 +661,52 @@ export function buildLightReport(model, opts = {}) {
   const E = M.emergency;
   if (E) {
     D.newPage();
-    D.bookmark('4. Acil aydınlatma', 0);
-    D.heading('4. Acil aydınlatma (EN 1838)');
-    D.kv([['Sınır tablosu', `${E.rulesLabel || '—'}${E.verified ? ' (kullanıcı doğruladı)' : ' — doğrulanmamış'}`], ['Acil armatür', fmt(E.nLum, 0)], ['Denetim zamanı', E.at || '—']], 9, 46);
+    D.bookmark(tOut('4. Acil aydınlatma'), 0);
+    D.heading(tOut('4. Acil aydınlatma (EN 1838)'));
+    D.kv([[tOut('Sınır tablosu'), `${E.rulesLabel || '—'}${E.verified ? tOut(' (kullanıcı doğruladı)') : tOut(' — doğrulanmamış')}`], [tOut('Acil armatür'), fmt(E.nLum, 0)], [tOut('Denetim zamanı'), E.at || '—']], 9, 46);
     if (E.lines?.length) {
-      D.table([{ t: 'Denetim', w: 80 }, { t: 'Sonuç', w: 10, align: 'center' }], E.lines.map((l) => { const colors = []; colors[1] = markColor(l.ok); return { cells: [l.text, mark(l.ok)], colors }; }), { pt: 7.8 });
-    } else D.para('Etiketli kaçış yolu / anti-panik / yüksek risk alanı yok.', 9);
+      D.table([{ t: tOut('Denetim'), w: 80 }, { t: tOut('Sonuç'), w: 10, align: 'center' }], E.lines.map((l) => { const colors = []; colors[1] = markColor(l.ok); return { cells: [l.text, mark(l.ok)], colors }; }), { pt: 7.8 });
+    } else D.para(tOut('Etiketli kaçış yolu / anti-panik / yüksek risk alanı yok.'), 9);
     if (E.glare?.length) {
-      D.table([{ t: 'Tip', w: 10 }, { t: 'h m', w: 8, align: 'right' }, { t: 'Imax cd', w: 10, align: 'right' }, { t: 'Sınır cd', w: 10, align: 'right' }, { t: 'Kamaşma', w: 10, align: 'center' }],
+      D.table([{ t: tOut('Tip'), w: 10 }, { t: 'h m', w: 8, align: 'right' }, { t: tOut('Imax cd'), w: 10, align: 'right' }, { t: tOut('Sınır cd'), w: 10, align: 'right' }, { t: tOut('Kamaşma'), w: 10, align: 'center' }],
         E.glare.map((g) => { const colors = []; colors[4] = markColor(g.ok); return { cells: [g.typeId, fmt(g.h, 2), fmt(g.Imax, 0), fmt(g.limit, 0), mark(g.ok)], colors }; }), { pt: 7.8 });
     }
     const bad = (E.findings || []).filter((f) => f.severity !== 'info');
-    if (bad.length) { D.heading('Bulgular', 3); for (const f of bad) D.para(`• ${f.message}${f.clause ? ` [${f.clause}]` : ''}`, 8.5, { indent: 2, gap: 0.5, color: f.severity === 'error' ? BADC : GREY }); }
+    if (bad.length) { D.heading(tOut('Bulgular'), 3); for (const f of bad) D.para(`• ${f.message}${f.clause ? ` [${f.clause}]` : ''}`, 8.5, { indent: 2, gap: 0.5, color: f.severity === 'error' ? BADC : GREY }); }
     for (const s of E.issues || []) D.para('! ' + s, 8, { color: GREY, gap: 0.4 });
-    D.para('Not: ' + (E.disclaimer || RESPONSIBILITY), 8.5, { color: '0.3 0.3 0.35' });
+    D.para(tOut('Not: {text}', { text: E.disclaimer || tOut(RESPONSIBILITY) }), 8.5, { color: '0.3 0.3 0.35' });
   }
 
   // ---------- 5. enerji ----------
   const EN = M.energy;
   if (EN?.rows?.length) {
     D.newPage();
-    D.bookmark('5. Enerji', 0);
-    D.heading('5. Enerji — güç yoğunluğu (LPD) ve LENI');
+    D.bookmark(tOut('5. Enerji'), 0);
+    D.heading(tOut('5. Enerji — güç yoğunluğu (LPD) ve LENI'));
     const hasLeni = EN.rows.some((r) => r.LENI != null);
-    D.table([{ t: 'Mahal', w: 26 }, { t: 'Alan m²', w: 10, align: 'right' }, { t: 'ΣP W', w: 10, align: 'right' }, { t: 'LPD W/m²', w: 11, align: 'right' }, { t: 'W/(m²·100 lx)', w: 13, align: 'right' },
-      ...(hasLeni ? [{ t: 'LENI kWh/(m²·a)', w: 14, align: 'right' }] : []), { t: 'Sınır', w: 10, align: 'right' }, { t: '', w: 5, align: 'center' }],
+    D.table([{ t: tOut('Mahal'), w: 26 }, { t: tOut('Alan m²'), w: 10, align: 'right' }, { t: 'ΣP W', w: 10, align: 'right' }, { t: 'LPD W/m²', w: 11, align: 'right' }, { t: 'W/(m²·100 lx)', w: 13, align: 'right' },
+      ...(hasLeni ? [{ t: tOut('LENI kWh/(m²·a)'), w: 14, align: 'right' }] : []), { t: tOut('Sınır'), w: 10, align: 'right' }, { t: '', w: 5, align: 'center' }],
     EN.rows.map((r) => {
-      const cells = [r.name, fmt(r.area, 1), r.P == null ? (r.partial ? 'güç eksik' : '—') : fmt(r.P, 1), lpdText(r.LPD, r.basis), fmt(r.LPDn, 2), ...(hasLeni ? [fmt(r.LENI, 1)] : []), r.limit != null ? `${fmt(r.limit, 2)}${r.limitLabel ? ' ' + r.limitLabel : ''}` : '—', mark(r.ok)];
+      const cells = [r.name, fmt(r.area, 1), r.P == null ? (r.partial ? tOut('güç eksik') : '—') : fmt(r.P, 1), lpdText(r.LPD, r.basis), fmt(r.LPDn, 2), ...(hasLeni ? [fmt(r.LENI, 1)] : []), r.limit != null ? `${fmt(r.limit, 2)}${r.limitLabel ? ' ' + r.limitLabel : ''}` : '—', mark(r.ok)];
       const colors = []; colors[cells.length - 1] = markColor(r.ok);
       return { cells, colors };
     }), { pt: 7.5 });
-    D.para('LPD = ΣP / A; normalize LPD = LPD / (Em / 100 lx). Güç, fotometri dosyasındaki armatür (lamba seti) gücüdür; sürücü kayıpları dosyada yoksa dahil değildir. ΣP mahal sınırı içindeki armatürlerdir; görev alanı / yakın çevre yüzeyleri mahal olmadığından tabloya alınmaz.', 8, { color: GREY });
-    if (EN.rows.some((r) => r.basis === 'calc' && r.LPD != null)) D.para(LPD_CALC_NOTE, 8, { color: GREY });
-    D.para(EN.source ? `LENI ve sınırlar: ${EN.source}. ${EN.note}` : 'LENI (TS EN 15193-1) bu raporda hesaplanmadı — enerji birimi (LENI komutu) kayıtlıysa sonuçları buraya eklenir.', 8, { color: GREY });
+    D.para(tOut('LPD = ΣP / A; normalize LPD = LPD / (Em / 100 lx). Güç, fotometri dosyasındaki armatür (lamba seti) gücüdür; sürücü kayıpları dosyada yoksa dahil değildir. ΣP mahal sınırı içindeki armatürlerdir; görev alanı / yakın çevre yüzeyleri mahal olmadığından tabloya alınmaz.'), 8, { color: GREY });
+    if (EN.rows.some((r) => r.basis === 'calc' && r.LPD != null)) D.para(tOut(LPD_CALC_NOTE), 8, { color: GREY });
+    D.para(EN.source ? tOut('LENI ve sınırlar: {source}. {note}', { source: EN.source, note: EN.note }) : tOut('LENI (TS EN 15193-1) bu raporda hesaplanmadı — enerji birimi (LENI komutu) kayıtlıysa sonuçları buraya eklenir.'), 8, { color: GREY });
   }
 
   // ---------- eklenti sayfaları ----------
   for (const part of opts.parts || []) {
     if (typeof part?.render !== 'function') continue;
-    try { D.newPage(); D.bookmark(part.label || part.key || 'Ek', 0); part.render(D, { model: M, fmt, mark }); } catch (err) { D.para(`Bölüm oluşturulamadı (${part.key || ''}): ${err.message}`, 8.5, { color: BADC }); }
+    try { D.newPage(); D.bookmark(part.label || part.key || tOut('Ek'), 0); part.render(D, { model: M, fmt, mark }); } catch (err) { D.para(tOut('Bölüm oluşturulamadı ({key}): {message}', { key: part.key || '', message: err.message }), 8.5, { color: BADC }); }
   }
 
   // ---------- sorumluluk ----------
-  D.heading('Sorumluluk notu');
-  D.bookmark('Sorumluluk notu', 0);
-  D.para(RESPONSIBILITY, 9);
-  D.para(`Rapor VoltCAD ile oluşturuldu (${SCHEMA}). Ticari aydınlatma yazılımlarının rapor şablonları kullanılmamıştır; düzen VoltCAD'e özgüdür.`, 8, { color: GREY });
+  D.heading(tOut('Sorumluluk notu'));
+  D.bookmark(tOut('Sorumluluk notu'), 0);
+  D.para(tOut(RESPONSIBILITY), 9);
+  D.para(tOut('Rapor VoltCAD ile oluşturuldu ({SCHEMA}). Ticari aydınlatma yazılımlarının rapor şablonları kullanılmamıştır; düzen VoltCAD\'e özgüdür.', { SCHEMA }), 8, { color: GREY });
   return D;
 }
 
@@ -720,17 +717,17 @@ export async function lightReportPdf(model, opts = {}) { return buildLightReport
 export function reportSection(D, model, f = fmt) {
   const rooms = model?.rooms || [];
   if (!rooms.length) return false;
-  D.heading('Aydınlatma — mahal uygunluk özeti (TS EN 12464-1 gereksinim tablosuna göre)', 2);
-  D.para(`Hesap motoru: ${model.engineLabel}. Gereksinim tablosu: ${model.rules?.label || '—'}${model.rules?.verified ? '' : ' (DOĞRULANMAMIŞ)'}. Ayrıntılı rapor: AYDRAPOR komutu.`, 8.8);
-  D.table([{ t: 'Mahal', w: 24 }, { t: 'Em lx', w: 9, align: 'right' }, { t: 'Gerekli Em', w: 10, align: 'right' }, { t: 'Uo', w: 7, align: 'right' }, { t: 'Gerekli Uo', w: 9, align: 'right' },
-    { t: 'UGR / UGRL', w: 11, align: 'right' }, { t: 'LPD W/m²', w: 10, align: 'right' }, { t: 'Sonuç', w: 8, align: 'center' }],
+  D.heading(tOut('Aydınlatma — mahal uygunluk özeti (TS EN 12464-1 gereksinim tablosuna göre)'), 2);
+  D.para(tOut('Hesap motoru: {engineLabel}. Gereksinim tablosu: {label}{v}. Ayrıntılı rapor: AYDRAPOR komutu.', { engineLabel: model.engineLabel, label: model.rules?.label || '—', v: model.rules?.verified ? '' : tOut(' (DOĞRULANMAMIŞ)') }), 8.8);
+  D.table([{ t: tOut('Mahal'), w: 24 }, { t: tOut('Em lx'), w: 9, align: 'right' }, { t: tOut('Gerekli Em'), w: 10, align: 'right' }, { t: 'Uo', w: 7, align: 'right' }, { t: tOut('Gerekli Uo'), w: 9, align: 'right' },
+    { t: 'UGR / UGRL', w: 11, align: 'right' }, { t: 'LPD W/m²', w: 10, align: 'right' }, { t: tOut('Sonuç'), w: 8, align: 'center' }],
   rooms.map((R) => {
     const c = Object.fromEntries((R.checks || []).map((x) => [x.key, x]));
     const colors = []; colors[7] = markColor(R.ok);
     return { cells: [R.name, f(R.stats?.Em, 0), f(R.req?.Em, 0), f(R.stats?.Uo, 2), f(R.req?.Uo, 2), `${R.ugr?.below10 ? '<10' : f(R.ugr?.value, 1)} / ${f(R.req?.UGRL, 0)}`, R.lpd == null ? f(null) : `${f(R.lpd, 2)}${R.lpdBasis === 'calc' ? '*' : ''}`, mark(R.ok)], colors };
   }), { pt: 7.5 });
-  if (rooms.some((R) => R.lpd != null && R.lpdBasis === 'calc')) D.para(LPD_CALC_NOTE, 8, { color: GREY });
-  if (model.engine === 'direct') D.para(DIRECT_NOTE, 8, { color: GREY });
+  if (rooms.some((R) => R.lpd != null && R.lpdBasis === 'calc')) D.para(tOut(LPD_CALC_NOTE), 8, { color: GREY });
+  if (model.engine === 'direct') D.para(tOut(DIRECT_NOTE), 8, { color: GREY });
   return true;
 }
 

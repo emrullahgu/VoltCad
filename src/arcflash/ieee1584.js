@@ -14,15 +14,16 @@
 //   6. İkinci senaryo: Iarc_min = Iarc·(1 − 0,5·VarCf) (eşitlik 2), açma süresi azaltılmış akımda yeniden bulunur
 // Sonuç iki senaryonun büyük olay enerjisidir (madde 4.4 / 4.10 sırası, Ek D).
 import C from '../../data/arcflash/ieee1584-2018.json' with { type: 'json' };
+import { t } from '../i18n.js';
 
 export const COEF = C;
 export const CONFIGS = ['VCB', 'VCBB', 'HCB', 'VOA', 'HOA'];
 export const CONFIG_LABEL = {
-  VCB: 'VCB — düşey iletkenler, muhafaza içinde',
-  VCBB: 'VCBB — düşey iletkenler, yalıtkan bariyerde sonlanan, muhafaza içinde',
-  HCB: 'HCB — yatay iletkenler, muhafaza içinde',
-  VOA: 'VOA — düşey iletkenler, açık hava',
-  HOA: 'HOA — yatay iletkenler, açık hava',
+  VCB: t('VCB — düşey iletkenler, muhafaza içinde'),
+  VCBB: t('VCBB — düşey iletkenler, yalıtkan bariyerde sonlanan, muhafaza içinde'),
+  HCB: t('HCB — yatay iletkenler, muhafaza içinde'),
+  VOA: t('VOA — düşey iletkenler, açık hava'),
+  HOA: t('HOA — yatay iletkenler, açık hava'),
 };
 export const OPEN_AIR = new Set(['VOA', 'HOA']);
 /** 1 cal = 4,184 J (termokimyasal kalori) */
@@ -45,7 +46,7 @@ export const levelOf = (Voc_kV) => (Voc_kV <= 0.6 ? 'lv' : 'hv');
 /** Eşitlik 1: ara ark akımı [kA] (Vkey 600 / 2700 / 14300 V) */
 export function iarcIntermediate(config, Vkey, Ibf_kA, G_mm) {
   const row = C.table1[config]?.[String(Vkey)];
-  if (!row) throw new Error(`Tablo 1'de katsayı yok: ${config} / ${Vkey} V`);
+  if (!row) throw new Error(t('Tablo 1\'de katsayı yok: {config} / {Vkey} V', { config, Vkey }));
   const k = coefRow(C.table1.keys, row);
   const I = Ibf_kA;
   const x1 = k.k1 + k.k2 * lg(I) + k.k3 * lg(G_mm);
@@ -56,7 +57,7 @@ export function iarcIntermediate(config, Vkey, Ibf_kA, G_mm) {
 /** Ark akımı değişim düzeltme katsayısı VarCf (Tablo 2, Voc kV) */
 export function varCf(config, Voc_kV) {
   const row = C.table2[config];
-  if (!row) throw new Error(`Tablo 2'de katsayı yok: ${config}`);
+  if (!row) throw new Error(t('Tablo 2\'de katsayı yok: {config}', { config }));
   const k = coefRow(C.table2.keys, row), V = Voc_kV;
   return k.k1 * V ** 6 + k.k2 * V ** 5 + k.k3 * V ** 4 + k.k4 * V ** 3 + k.k5 * V ** 2 + k.k6 * V + k.k7;
 }
@@ -130,7 +131,7 @@ export function enclosureCF({ config, Voc_kV, H_mm, W_mm, Dp_mm }) {
 /** Eşitlik 3–6: ara olay enerjisi [J/cm²]; Iarc600lv verilirse AG eşitlik 6 (pay Iarc_600) */
 export function intermediateE({ config, Vkey, Iarc, Ibf_kA, T_ms, G_mm, D_mm, CF, Iarc600lv = null }) {
   const row = C.tableE[String(Vkey)]?.[config];
-  if (!row) throw new Error(`Tablo 3–5'te katsayı yok: ${config} / ${Vkey} V`);
+  if (!row) throw new Error(t('Tablo 3–5\'te katsayı yok: {config} / {Vkey} V', { config, Vkey }));
   const k = coefRow(C.tableE.keys, row), I = Ibf_kA;
   const den = k.k4 * I ** 7 + k.k5 * I ** 6 + k.k6 * I ** 5 + k.k7 * I ** 4 + k.k8 * I ** 3 + k.k9 * I ** 2 + k.k10 * I;
   const x = k.k1 + k.k2 * lg(G_mm) + (k.k3 * (Iarc600lv ?? Iarc)) / den + k.k11 * lg(I) + k.k13 * lg(Iarc) + lg(1 / CF) + k.k12 * lg(D_mm);
@@ -174,22 +175,22 @@ export function checkInputs(p) {
   const errors = [], warnings = [];
   const R = C.range;
   const { config, Voc_kV, Ibf_kA, G_mm, D_mm } = p;
-  if (!CONFIGS.includes(config)) errors.push(`Bilinmeyen elektrot düzeni: ${config}`);
-  for (const [k, v] of [['Voc', Voc_kV], ['Ibf', Ibf_kA], ['G', G_mm], ['D', D_mm]]) if (!fin(v) || v <= 0) errors.push(`${k} pozitif sayı olmalı`);
-  if (!OPEN_AIR.has(config)) for (const [k, v] of [['Yükseklik', p.H_mm], ['Genişlik', p.W_mm], ['Derinlik', p.Dp_mm]]) if (!fin(v) || v <= 0) errors.push(`${k} pozitif sayı olmalı (muhafaza ölçüsü, mm)`);
+  if (!CONFIGS.includes(config)) errors.push(t('Bilinmeyen elektrot düzeni: {config}', { config }));
+  for (const [k, v] of [['Voc', Voc_kV], ['Ibf', Ibf_kA], ['G', G_mm], ['D', D_mm]]) if (!fin(v) || v <= 0) errors.push(t('{k} pozitif sayı olmalı', { k }));
+  if (!OPEN_AIR.has(config)) for (const [k, v] of [[t('Yükseklik'), p.H_mm], [t('Genişlik'), p.W_mm], [t('Derinlik'), p.Dp_mm]]) if (!fin(v) || v <= 0) errors.push(t('{k} pozitif sayı olmalı (muhafaza ölçüsü, mm)', { k }));
   if (errors.length) return { errors, warnings, inRange: false };
   let inRange = true;
   const out = (s) => { warnings.push(s); inRange = false; };
-  if (Voc_kV < R.Voc_kV[0] || Voc_kV > R.Voc_kV[1]) out(`Voc = ${Voc_kV} kV model aralığı dışında (${R.Voc_kV[0]}–${R.Voc_kV[1]} kV)`);
+  if (Voc_kV < R.Voc_kV[0] || Voc_kV > R.Voc_kV[1]) out(t('Voc = {Voc_kV} kV model aralığı dışında ({v}–{v2} kV)', { Voc_kV, v: R.Voc_kV[0], v2: R.Voc_kV[1] }));
   const lv = levelOf(Voc_kV) === 'lv', r = lv ? R.lv : R.hv;
-  if (Ibf_kA < r.Ibf_kA[0] || Ibf_kA > r.Ibf_kA[1]) out(`Ibf = ${round(Ibf_kA, 3)} kA aralık dışında (${lv ? 'AG' : 'OG'}: ${r.Ibf_kA[0]}–${r.Ibf_kA[1]} kA)`);
-  if (G_mm < r.G_mm[0] || G_mm > r.G_mm[1]) out(`G = ${G_mm} mm aralık dışında (${lv ? 'AG' : 'OG'}: ${r.G_mm[0]}–${r.G_mm[1]} mm)`);
-  if (D_mm < R.D_min_mm) out(`Çalışma mesafesi D = ${D_mm} mm < ${R.D_min_mm} mm`);
+  if (Ibf_kA < r.Ibf_kA[0] || Ibf_kA > r.Ibf_kA[1]) out(t('Ibf = {Ibf_kA} kA aralık dışında ({v}: {v2}–{v3} kA)', { Ibf_kA: round(Ibf_kA, 3), v: lv ? 'AG' : 'OG', v2: r.Ibf_kA[0], v3: r.Ibf_kA[1] }));
+  if (G_mm < r.G_mm[0] || G_mm > r.G_mm[1]) out(t('G = {G_mm} mm aralık dışında ({v}: {v2}–{v3} mm)', { G_mm, v: lv ? 'AG' : 'OG', v2: r.G_mm[0], v3: r.G_mm[1] }));
+  if (D_mm < R.D_min_mm) out(t('Çalışma mesafesi D = {D_mm} mm < {D_min_mm} mm', { D_mm, D_min_mm: R.D_min_mm }));
   if (!OPEN_AIR.has(config)) {
-    if (p.W_mm < R.width_min_xG * G_mm) out(`Muhafaza genişliği ${p.W_mm} mm < 4·G (${4 * G_mm} mm)`);
-    if (p.W_mm > R.dim_max_mm || p.H_mm > R.dim_max_mm) out(`Muhafaza açıklığı ${R.dim_max_mm} mm (49 inç) sınırını aşıyor — model sınırı dışında`);
+    if (p.W_mm < R.width_min_xG * G_mm) out(t('Muhafaza genişliği {W_mm} mm < 4·G ({v} mm)', { W_mm: p.W_mm, v: 4 * G_mm }));
+    if (p.W_mm > R.dim_max_mm || p.H_mm > R.dim_max_mm) out(t('Muhafaza açıklığı {dim_max_mm} mm (49 inç) sınırını aşıyor — model sınırı dışında', { dim_max_mm: R.dim_max_mm }));
   }
-  if (p.f_Hz != null && !R.f_Hz.includes(+p.f_Hz)) warnings.push(`Frekans ${p.f_Hz} Hz: model 50/60 Hz için`);
+  if (p.f_Hz != null && !R.f_Hz.includes(+p.f_Hz)) warnings.push(t('Frekans {f_Hz} Hz: model 50/60 Hz için', { f_Hz: p.f_Hz }));
   return { errors, warnings, inRange };
 }
 const round = (v, d = 3) => Math.round(v * 10 ** d) / 10 ** d;
@@ -209,7 +210,7 @@ export function arcFlash(p) {
   const res = { ok: false, errors: chk.errors, warnings: [...chk.warnings], inRange: chk.inRange };
   if (chk.errors.length) return res;
   const enc = enclosureCF(p);
-  if (enc.clamped.length) res.warnings.push(`Eşdeğer muhafaza ölçüsü ${C.range.dim_max_mm} mm'ye sınırlandı (${enc.clamped.join(', ')})`);
+  if (enc.clamped.length) res.warnings.push(t('Eşdeğer muhafaza ölçüsü {dim_max_mm} mm\'ye sınırlandı ({clamped})', { dim_max_mm: C.range.dim_max_mm, clamped: enc.clamped.join(', ') }));
   const q = { ...p, CF: enc.CF };
   const I = iarc(q);
   const Eb = p.Eb ?? EB;
@@ -217,7 +218,7 @@ export function arcFlash(p) {
     const fixed = which === 'full' ? p.T_ms : (p.T_ms_min ?? p.T_ms);
     if (fin(fixed) && fixed > 0) return { T_ms: fixed, source: 'elle' };
     const r = p.tripTime ? p.tripTime(Ia, which) : null;
-    if (!r || !fin(r.t_s) || r.t_s <= 0) return { T_ms: null, source: r?.source || 'yok', note: r?.note || 'açma süresi bulunamadı', noTrip: r?.noTrip === true };
+    if (!r || !fin(r.t_s) || r.t_s <= 0) return { T_ms: null, source: r?.source || 'yok', note: r?.note || t('açma süresi bulunamadı'), noTrip: r?.noTrip === true };
     return { T_ms: r.t_s * 1000, source: r.source || 'koruma', note: r.note || '' };
   };
   const one = (which, Iset) => {
@@ -229,7 +230,7 @@ export function arcFlash(p) {
       // yoksa (girdi eksik) sınır uygulanmaz — hesap yapılmaz
       if (!cap || !o.noTrip) { o.E = null; o.AFB = null; return o; }
       o.T_raw_ms = null; o.T_ms = p.capT_s * 1000; o.capped = true;
-      o.Tnote = `${o.Tnote ? `${o.Tnote} — ` : ''}açma yok; kullanıcı seçimiyle ${p.capT_s} s sınırı (IEEE 1584 Ek B mühendislik kararı)`;
+      o.Tnote = t('{v}açma yok; kullanıcı seçimiyle {capT_s} s sınırı (IEEE 1584 Ek B mühendislik kararı)', { v: o.Tnote ? `${o.Tnote} — ` : '', capT_s: p.capT_s });
     } else if (cap && p.capT_s > 0 && o.T_ms > p.capT_s * 1000) { o.T_raw_ms = o.T_ms; o.T_ms = p.capT_s * 1000; o.capped = true; }
     Object.assign(o, scenario(q, I.lv ? { lv: true, Iarc: Iset.Iarc, Iarc600: I.Iarc600 } : { lv: false, ...Iset }, o.T_ms, Eb));
     return o;
@@ -247,10 +248,10 @@ export function arcFlash(p) {
     D_mm: p.D_mm, Voc_kV: p.Voc_kV, Ibf_kA: p.Ibf_kA, config: p.config,
   });
   if (!worst) {
-    const nm = (w) => (w === 'full' ? 'tam' : 'azaltılmış');
+    const nm = (w) => (w === 'full' ? t('tam') : t('azaltılmış'));
     res.errors = [...res.errors, cand.length
-      ? `${missing.map((s) => `${nm(s.which)} Iarc (${round(s.Iarc, 3)} kA)`).join(', ')} senaryosunda açma süresi yok${missing[0].Tnote ? ` (${missing[0].Tnote})` : ''}: koruma bu ark akımında açmıyor — en kötü durum belirlenemedi, etiket üretilmez (koruma ayarını gözden geçirin, süreyi elle girin ya da 2 s sınırını seçin)`
-      : 'Açma süresi yok: olay enerjisi hesaplanamadı (koruma cihazı seçin ya da süreyi elle girin)'];
+      ? t('{v} senaryosunda açma süresi yok{v2}: koruma bu ark akımında açmıyor — en kötü durum belirlenemedi, etiket üretilmez (koruma ayarını gözden geçirin, süreyi elle girin ya da 2 s sınırını seçin)', { v: missing.map((s) => `${nm(s.which)} Iarc (${round(s.Iarc, 3)} kA)`).join(', '), v2: missing[0].Tnote ? ` (${missing[0].Tnote})` : '' })
+      : t('Açma süresi yok: olay enerjisi hesaplanamadı (koruma cihazı seçin ya da süreyi elle girin)')];
   }
   return res;
 }

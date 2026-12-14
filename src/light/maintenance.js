@@ -15,17 +15,20 @@
 //   FC = (1/T)·∫ p(τ) dτ  (T: bakım/değişim çevrimi). Burada sayısal integral olarak hesaplanır.
 //   MF(τ) çevrim boyunca 1'den MF'ye doğrusal düşerse kapalı biçim: FC = MF·ln(1/MF)/(1 − MF).
 //   Kaba yaklaşım (1 + MF)/2 yalnız karşılaştırma için verilir.
+import { N_, decimalSep, getOutLang, t, tOut } from '../i18n.js';
 
 export const TABLE_SCHEMA = 'voltcad.bakim/1';
-export const SAMPLE_LABEL = 'kullanıcı doğrulamalı örnek';
+export const SAMPLE_LABEL = t('kullanıcı doğrulamalı örnek');
 export const ENVS = ['VC', 'C', 'N', 'D'];
-export const ENV_LABELS = { VC: 'Çok temiz', C: 'Temiz', N: 'Normal', D: 'Kirli' };
+export const ENV_LABELS = { VC: t('Çok temiz'), C: t('Temiz'), N: t('Normal'), D: t('Kirli') };
+const ENV_SRC = { VC: N_('Çok temiz'), C: N_('Temiz'), N: N_('Normal'), D: N_('Kirli') };
+const DIST_SRC = { direct: N_('Doğrudan'), mixed: N_('Doğrudan/dolaylı'), indirect: N_('Dolaylı') };
 export const CATEGORIES = ['A', 'B', 'C', 'D', 'E', 'F'];
 export const DISTS = ['direct', 'mixed', 'indirect'];
-export const DIST_LABELS = { direct: 'Doğrudan', mixed: 'Doğrudan/dolaylı', indirect: 'Dolaylı' };
+export const DIST_LABELS = { direct: t('Doğrudan'), mixed: t('Doğrudan/dolaylı'), indirect: t('Dolaylı') };
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
-const trn = (v) => String(r3(v)).replace('.', ',');
+const trn = (v) => String(r3(v)).replace('.', decimalSep());
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
 // ---------- Örnek tabloların kurgusal üretici modeli (CIE değeri değildir) ----------
@@ -42,12 +45,12 @@ const INTERVALS = [0.5, 1, 1.5, 2, 2.5, 3];
 const ROOM_K = [0.7, 2.5, 5];
 
 const CAT_LABELS = {
-  A: 'A — açık, yansıtıcısız (çıplak lamba)',
-  B: 'B — açık, üstü açık yansıtıcılı',
-  C: 'C — açık, üstü kapalı yansıtıcılı',
-  D: 'D — kapalı gövde (IP2X)',
-  E: 'E — toz korumalı (IP5X)',
-  F: 'F — yukarı doğru dolaylı ışık',
+  A: t('A — açık, yansıtıcısız (çıplak lamba)'),
+  B: t('B — açık, üstü açık yansıtıcılı'),
+  C: t('C — açık, üstü kapalı yansıtıcılı'),
+  D: t('D — kapalı gövde (IP2X)'),
+  E: t('E — toz korumalı (IP5X)'),
+  F: t('F — yukarı doğru dolaylı ışık'),
 };
 
 /** Dağıtılan örnek tablolar (her çağrıda yeni nesne). Değerler KURGUSALDIR — "kullanıcı doğrulamalı örnek". */
@@ -68,17 +71,16 @@ export function defaultTables() {
     schema: TABLE_SCHEMA,
     label: SAMPLE_LABEL,
     verified: false,
-    note: 'Örnek değerler kurgusal bir parametrik modelden üretilmiştir; CIE 97 tablo değerleri değildir. '
-      + 'Proje kullanımından önce yürürlükteki yayın ve üretici veri sayfalarıyla değiştirilmeli ve "verified": true yapılmalıdır.',
+    note: t('Örnek değerler kurgusal bir parametrik modelden üretilmiştir; CIE 97 tablo değerleri değildir. Proje kullanımından önce yürürlükteki yayın ve üretici veri sayfalarıyla değiştirilmeli ve "verified": true yapılmalıdır.'),
     environments: Object.fromEntries(ENVS.map((e) => [e, { label: ENV_LABELS[e] }])),
     lmf: { intervals: INTERVALS.slice(), categories: lmfCats },
     rsmf: { intervals: INTERVALS.slice(), roomIndex: ROOM_K.slice(), distributions: dists },
     lamps: [
-      { id: 'led-l80b50', label: 'Örnek LED modül (kurgusal) — L90B50 25 000 h, L80B50 50 000 h, C10 50 000 h', type: 'led',
+      { id: 'led-l80b50', label: t('Örnek LED modül (kurgusal) — L90B50 25 000 h, L80B50 50 000 h, C10 50 000 h'), type: 'led',
         lx: [{ x: 90, y: 50, h: 25000 }, { x: 80, y: 50, h: 50000 }], cz: { z: 10, h: 50000 } },
-      { id: 'led-l70b10', label: 'Örnek LED modül (kurgusal) — L80B10 35 000 h, L70B10 60 000 h', type: 'led',
+      { id: 'led-l70b10', label: t('Örnek LED modül (kurgusal) — L80B10 35 000 h, L70B10 60 000 h'), type: 'led',
         lx: [{ x: 80, y: 10, h: 35000 }, { x: 70, y: 10, h: 60000 }], cz: null },
-      { id: 'tablo-ornek', label: 'Örnek tablo lamba (kurgusal) — LLMF/LSF saat tablosu', type: 'table',
+      { id: 'tablo-ornek', label: t('Örnek tablo lamba (kurgusal) — LLMF/LSF saat tablosu'), type: 'table',
         llmf: [[0, 1], [2000, 0.96], [4000, 0.93], [8000, 0.9], [12000, 0.87], [16000, 0.85]],
         lsf: [[0, 1], [4000, 1], [8000, 0.99], [12000, 0.95], [16000, 0.85]] },
     ],
@@ -118,59 +120,59 @@ function envKeysOf(t) {
 }
 
 /** Kullanıcı tablosunu denetler → {ok, errors[], warnings[]} */
-export function validateTables(t) {
+export function validateTables(tb) {
   const errors = [], warnings = [];
-  if (!t || typeof t !== 'object') return { ok: false, errors: ['Tablo nesnesi bekleniyor'], warnings };
-  if (t.schema && t.schema !== TABLE_SCHEMA) warnings.push(`Şema "${t.schema}" (beklenen ${TABLE_SCHEMA})`);
-  if (!t.verified) warnings.push(`Tablolar doğrulanmamış (${t.label || SAMPLE_LABEL}): değerler proje öncesi yürürlükteki yayın ve üretici verisiyle kontrol edilmelidir`);
-  if (t.environments != null && (typeof t.environments !== 'object' || Array.isArray(t.environments) || !Object.keys(t.environments).length)) errors.push('environments: {anahtar: {label}} nesnesi olmalı');
-  const envs = envKeysOf(t);
+  if (!tb || typeof tb !== 'object') return { ok: false, errors: [t('Tablo nesnesi bekleniyor')], warnings };
+  if (tb.schema && tb.schema !== TABLE_SCHEMA) warnings.push(t('Şema "{schema}" (beklenen {expected})', { schema: tb.schema, expected: TABLE_SCHEMA }));
+  if (!tb.verified) warnings.push(t('Tablolar doğrulanmamış ({label}): değerler proje öncesi yürürlükteki yayın ve üretici verisiyle kontrol edilmelidir', { label: tb.label || SAMPLE_LABEL }));
+  if (tb.environments != null && (typeof tb.environments !== 'object' || Array.isArray(tb.environments) || !Object.keys(tb.environments).length)) errors.push(t('environments: {anahtar: {label}} nesnesi olmalı'));
+  const envs = envKeysOf(tb);
   // Her kategori / dağılım her ortamı kapsamalı; aksi hâlde diyalogda seçilebilen bir birleşim hesapta hata verir
   const cover = (what, values) => {
-    for (const e of envs) if (!values || !(e in values)) errors.push(`${what}: "${e}" ortamı için değer yok`);
-    for (const e of Object.keys(values || {})) if (!envs.includes(e)) warnings.push(`${what}: "${e}" ortamı environments içinde tanımlı değil`);
+    for (const e of envs) if (!values || !(e in values)) errors.push(t('{what}: "{env}" ortamı için değer yok', { what, env: e }));
+    for (const e of Object.keys(values || {})) if (!envs.includes(e)) warnings.push(t('{what}: "{env}" ortamı environments içinde tanımlı değil', { what, env: e }));
   };
   // LMF
-  const L = t.lmf;
-  if (!L || !ascending(L.intervals)) errors.push('lmf.intervals: artan, pozitif yıl dizisi olmalı');
-  else if (!L.categories || !Object.keys(L.categories).length) errors.push('lmf.categories boş');
+  const L = tb.lmf;
+  if (!L || !ascending(L.intervals)) errors.push(t('lmf.intervals: artan, pozitif yıl dizisi olmalı'));
+  else if (!L.categories || !Object.keys(L.categories).length) errors.push(t('lmf.categories boş'));
   else {
     for (const [c, cat] of Object.entries(L.categories)) {
-      if (!cat?.values) { errors.push(`lmf.categories.${c}.values yok`); continue; }
+      if (!cat?.values) { errors.push(t('lmf.categories.{c}.values yok', { c })); continue; }
       cover(`lmf ${c}`, cat.values);
       for (const [e, row] of Object.entries(cat.values)) {
-        if (!Array.isArray(row) || row.length !== L.intervals.length) errors.push(`lmf ${c}/${e}: ${L.intervals.length} değer olmalı`);
-        else if (!row.every(okFactor)) errors.push(`lmf ${c}/${e}: değerler 0 < f ≤ 1 olmalı`);
-        else if (row.some((v, i) => i && v > row[i - 1] + 1e-9)) warnings.push(`lmf ${c}/${e}: temizlik aralığı uzadıkça değer artıyor`);
+        if (!Array.isArray(row) || row.length !== L.intervals.length) errors.push(t('lmf {c}/{env}: {n} değer olmalı', { c, env: e, n: L.intervals.length }));
+        else if (!row.every(okFactor)) errors.push(t('lmf {c}/{env}: değerler 0 < f ≤ 1 olmalı', { c, env: e }));
+        else if (row.some((v, i) => i && v > row[i - 1] + 1e-9)) warnings.push(t('lmf {c}/{env}: temizlik aralığı uzadıkça değer artıyor', { c, env: e }));
       }
     }
   }
   // RSMF
-  const R = t.rsmf;
-  if (!R || !ascending(R.intervals)) errors.push('rsmf.intervals: artan, pozitif yıl dizisi olmalı');
-  else if (!ascending(R.roomIndex)) errors.push('rsmf.roomIndex: artan, pozitif oda indeksi dizisi olmalı');
-  else if (!R.distributions || !Object.keys(R.distributions).length) errors.push('rsmf.distributions boş');
+  const R = tb.rsmf;
+  if (!R || !ascending(R.intervals)) errors.push(t('rsmf.intervals: artan, pozitif yıl dizisi olmalı'));
+  else if (!ascending(R.roomIndex)) errors.push(t('rsmf.roomIndex: artan, pozitif oda indeksi dizisi olmalı'));
+  else if (!R.distributions || !Object.keys(R.distributions).length) errors.push(t('rsmf.distributions boş'));
   else {
     for (const [d, dist] of Object.entries(R.distributions)) {
-      if (!dist?.values) { errors.push(`rsmf.distributions.${d}.values yok`); continue; }
+      if (!dist?.values) { errors.push(t('rsmf.distributions.{d}.values yok', { d })); continue; }
       cover(`rsmf ${d}`, dist.values);
       for (const [e, rows] of Object.entries(dist.values)) {
-        if (!Array.isArray(rows) || rows.length !== R.roomIndex.length) { errors.push(`rsmf ${d}/${e}: ${R.roomIndex.length} satır (oda indeksi başına) olmalı`); continue; }
+        if (!Array.isArray(rows) || rows.length !== R.roomIndex.length) { errors.push(t('rsmf {d}/{env}: {n} satır (oda indeksi başına) olmalı', { d, env: e, n: R.roomIndex.length })); continue; }
         rows.forEach((row, ki) => {
-          if (!Array.isArray(row) || row.length !== R.intervals.length) errors.push(`rsmf ${d}/${e}/k=${R.roomIndex[ki]}: ${R.intervals.length} değer olmalı`);
-          else if (!row.every(okFactor)) errors.push(`rsmf ${d}/${e}/k=${R.roomIndex[ki]}: değerler 0 < f ≤ 1 olmalı`);
+          if (!Array.isArray(row) || row.length !== R.intervals.length) errors.push(t('rsmf {d}/{env}/k={k}: {n} değer olmalı', { d, env: e, k: R.roomIndex[ki], n: R.intervals.length }));
+          else if (!row.every(okFactor)) errors.push(t('rsmf {d}/{env}/k={k}: değerler 0 < f ≤ 1 olmalı', { d, env: e, k: R.roomIndex[ki] }));
         });
       }
     }
   }
   // Lambalar
-  if (!Array.isArray(t.lamps) || !t.lamps.length) errors.push('lamps: en az bir lamba tanımı olmalı');
+  if (!Array.isArray(tb.lamps) || !tb.lamps.length) errors.push(t('lamps: en az bir lamba tanımı olmalı'));
   else {
     const ids = new Set();
-    for (const [i, lp] of t.lamps.entries()) {
+    for (const [i, lp] of tb.lamps.entries()) {
       const nm = `lamps[${i}]${lp?.id ? ` (${lp.id})` : ''}`;
-      if (!lp?.id) errors.push(`${nm}: id yok`);
-      else if (ids.has(lp.id)) errors.push(`${nm}: yinelenen id`);
+      if (!lp?.id) errors.push(t('{name}: id yok', { name: nm }));
+      else if (ids.has(lp.id)) errors.push(t('{name}: yinelenen id', { name: nm }));
       else ids.add(lp.id);
       errors.push(...lampErrors(lp).map((m) => `${nm}: ${m}`));
     }
@@ -180,36 +182,36 @@ export function validateTables(t) {
 
 function lampErrors(lp) {
   const e = [];
-  if (!lp || typeof lp !== 'object') return ['lamba nesnesi bekleniyor'];
+  if (!lp || typeof lp !== 'object') return [t('lamba nesnesi bekleniyor')];
   if (lp.type === 'led') {
-    if (!Array.isArray(lp.lx) || !lp.lx.length) e.push('lx: en az bir {x, y, h} noktası olmalı (ör. L80B50 50000 h → {x:80, y:50, h:50000})');
-    else for (const p of lp.lx) if (!(isNum(p?.x) && p.x > 0 && p.x <= 100 && isNum(p?.h) && p.h > 0 && (p.y == null || (isNum(p.y) && p.y > 0 && p.y < 100)))) e.push(`lx noktası geçersiz: ${JSON.stringify(p)}`);
-    if (lp.cz != null && !(isNum(lp.cz.z) && lp.cz.z >= 0 && lp.cz.z < 100 && isNum(lp.cz.h) && lp.cz.h > 0)) e.push('cz: {z: arıza yüzdesi, h: saat} olmalı');
+    if (!Array.isArray(lp.lx) || !lp.lx.length) e.push(t('lx: en az bir {x, y, h} noktası olmalı (ör. L80B50 50000 h → {x:80, y:50, h:50000})'));
+    else for (const p of lp.lx) if (!(isNum(p?.x) && p.x > 0 && p.x <= 100 && isNum(p?.h) && p.h > 0 && (p.y == null || (isNum(p.y) && p.y > 0 && p.y < 100)))) e.push(t('lx noktası geçersiz: {point}', { point: JSON.stringify(p) }));
+    if (lp.cz != null && !(isNum(lp.cz.z) && lp.cz.z >= 0 && lp.cz.z < 100 && isNum(lp.cz.h) && lp.cz.h > 0)) e.push(t('cz: {z: arıza yüzdesi, h: saat} olmalı'));
   } else if (lp.type === 'table') {
     for (const k of ['llmf', 'lsf']) {
       const a = lp[k];
       if (a == null && k === 'lsf') continue;
-      if (!Array.isArray(a) || !a.length) { e.push(`${k}: [[saat, değer], …] olmalı`); continue; }
-      if (!a.every((p, i) => Array.isArray(p) && isNum(p[0]) && p[0] >= 0 && okFactor(p[1]) && (i === 0 || p[0] > a[i - 1][0]))) e.push(`${k}: saatler artan, değerler 0 < f ≤ 1 olmalı`);
+      if (!Array.isArray(a) || !a.length) { e.push(t('{k}: [[saat, değer], …] olmalı', { k })); continue; }
+      if (!a.every((p, i) => Array.isArray(p) && isNum(p[0]) && p[0] >= 0 && okFactor(p[1]) && (i === 0 || p[0] > a[i - 1][0]))) e.push(t('{k}: saatler artan, değerler 0 < f ≤ 1 olmalı', { k }));
     }
-  } else e.push('type "led" ya da "table" olmalı');
+  } else e.push(t('type "led" ya da "table" olmalı'));
   return e;
 }
 
 /** JSON metninden tablo (geçersizse ayrıntılı hata) */
 export function parseTablesJson(text) {
-  let t;
-  try { t = JSON.parse(text); } catch (err) { throw new Error('JSON okunamadı: ' + err.message); }
-  const v = validateTables(t);
-  if (!v.ok) throw new Error('Tablo hatalı:\n' + v.errors.join('\n'));
-  return t;
+  let obj;
+  try { obj = JSON.parse(text); } catch (err) { throw new Error(t('JSON okunamadı: {message}', { message: err.message })); }
+  const v = validateTables(obj);
+  if (!v.ok) throw new Error(t('Tablo hatalı:\n{errors}', { errors: v.errors.join('\n') }));
+  return obj;
 }
 
 // ---------- Bileşenler ----------
 function findLamp(tables, lamp) {
   if (lamp && typeof lamp === 'object') return lamp;
   const lp = (tables.lamps || []).find((x) => x.id === lamp);
-  if (!lp) throw new Error(`Lamba tanımı bulunamadı: ${lamp}`);
+  if (!lp) throw new Error(t('Lamba tanımı bulunamadı: {lamp}', { lamp }));
   return lp;
 }
 
@@ -223,10 +225,10 @@ export function ledPoints(lp, basis = null) {
   if (basis != null) {
     const sel = pts.filter((p) => p.y === basis);
     if (sel.length) pts = sel;
-    else { warn = `İstenen B${basis} verisi yok; mevcut Lx noktaları kullanıldı`; used = null; }
+    else { warn = t('İstenen B{basis} verisi yok; mevcut Lx noktaları kullanıldı', { basis }); used = null; }
   }
   const ys = [...new Set(pts.map((p) => p.y ?? null))];
-  if (used == null && ys.length > 1) warn = (warn ? warn + '; ' : '') + `Farklı By değerleri karışık kullanıldı (${ys.map((y) => (y == null ? '—' : 'B' + y)).join(', ')})`;
+  if (used == null && ys.length > 1) warn = (warn ? warn + '; ' : '') + t('Farklı By değerleri karışık kullanıldı ({list})', { list: ys.map((y) => (y == null ? '—' : 'B' + y)).join(', ') });
   if (used == null && ys.length === 1) used = ys[0];
   const byH = new Map();
   for (const p of pts) { const f = p.x / 100; byH.set(p.h, Math.min(byH.get(p.h) ?? 1, f)); }
@@ -239,72 +241,72 @@ export function ledPoints(lp, basis = null) {
  * son aralığın azalma hızıyla dışdeğer (uyarı). Tablo lamba için doğrusal ara değer.
  * → {v, warn[], basis}
  */
-export function llmfAt(lp, t, { basis = 50 } = {}) {
+export function llmfAt(lp, hours, { basis = 50 } = {}) {
   const warn = [];
-  if (!(t >= 0)) throw new Error('Çalışma süresi t ≥ 0 olmalı');
+  if (!(hours >= 0)) throw new Error(t('Çalışma süresi t ≥ 0 olmalı'));
   if (lp.type === 'table') {
     const xs = lp.llmf.map((p) => p[0]), ys = lp.llmf.map((p) => p[1]);
     if (xs[0] > 0) { xs.unshift(0); ys.unshift(1); }
-    const r = interp1(xs, ys, t);
-    if (r.out > 0) warn.push(`LLMF tablosu ${xs[xs.length - 1]} h'e kadar; ${Math.round(t)} h için son değer kullanıldı`);
+    const r = interp1(xs, ys, hours);
+    if (r.out > 0) warn.push(t('LLMF tablosu {last} h\'e kadar; {h} h için son değer kullanıldı', { last: xs[xs.length - 1], h: Math.round(hours) }));
     return { v: r.v, warn, basis: null };
   }
   const { pts, basis: used, warn: w } = ledPoints(lp, basis);
   if (w) warn.push(w);
   const P = [{ h: 0, f: 1 }, ...pts.filter((p) => p.h > 0)];
   let i = 1;
-  while (i < P.length - 1 && P[i].h < t) i++;
+  while (i < P.length - 1 && P[i].h < hours) i++;
   const a = P[i - 1], b = P[i];
   const rate = Math.log(b.f / a.f) / (b.h - a.h); // ≤ 0
-  const v = a.f * Math.exp(rate * (t - a.h));
-  if (t > P[P.length - 1].h + 1e-9) warn.push(`LLMF: ${Math.round(t)} h, veri sayfası aralığının (${P[P.length - 1].h} h) dışında — üstel dışdeğer`);
+  const v = a.f * Math.exp(rate * (hours - a.h));
+  if (hours > P[P.length - 1].h + 1e-9) warn.push(t('LLMF: {h} h, veri sayfası aralığının ({last} h) dışında — üstel dışdeğer', { h: Math.round(hours), last: P[P.length - 1].h }));
   return { v: Math.min(1, v), warn, basis: used };
 }
 
 /** LSF(t): tekil (anında) değişimde 1; LED Cz için (0,1)–(h, 1 − z/100) doğrusal; tablo için doğrusal ara değer */
-export function lsfAt(lp, t, { spot = false } = {}) {
+export function lsfAt(lp, hours, { spot = false } = {}) {
   const warn = [];
   if (spot) return { v: 1, warn };
   if (lp.type === 'table') {
-    if (!lp.lsf) { warn.push('LSF verisi yok — 1 kabul edildi'); return { v: 1, warn }; }
+    if (!lp.lsf) { warn.push(t('LSF verisi yok — 1 kabul edildi')); return { v: 1, warn }; }
     const xs = lp.lsf.map((p) => p[0]), ys = lp.lsf.map((p) => p[1]);
     if (xs[0] > 0) { xs.unshift(0); ys.unshift(1); }
-    const r = interp1(xs, ys, t);
-    if (r.out > 0) warn.push(`LSF tablosu ${xs[xs.length - 1]} h'e kadar; son değer kullanıldı`);
+    const r = interp1(xs, ys, hours);
+    if (r.out > 0) warn.push(t('LSF tablosu {last} h\'e kadar; son değer kullanıldı', { last: xs[xs.length - 1] }));
     return { v: r.v, warn };
   }
-  if (!lp.cz) { warn.push('LED ani arıza (Cz) verisi yok — LSF = 1 kabul edildi'); return { v: 1, warn }; }
-  const v = 1 - (lp.cz.z / 100) * (t / lp.cz.h);
-  if (t > lp.cz.h + 1e-9) warn.push(`LSF: ${Math.round(t)} h, C${lp.cz.z} verisinin (${lp.cz.h} h) dışında — doğrusal dışdeğer`);
+  if (!lp.cz) { warn.push(t('LED ani arıza (Cz) verisi yok — LSF = 1 kabul edildi')); return { v: 1, warn }; }
+  const v = 1 - (lp.cz.z / 100) * (hours / lp.cz.h);
+  if (hours > lp.cz.h + 1e-9) warn.push(t('LSF: {h} h, C{z} verisinin ({czh} h) dışında — doğrusal dışdeğer', { h: Math.round(hours), z: lp.cz.z, czh: lp.cz.h }));
   return { v: Math.max(0.01, Math.min(1, v)), warn };
 }
 
 /** LMF: armatür kategorisi × ortam × temizlik aralığı (yıl); (0 yıl, 1) başlangıçlı doğrusal ara değer */
 export function lmfOf(tables, category, env, years) {
   const cat = tables.lmf?.categories?.[category];
-  if (!cat) throw new Error(`LMF tablosunda kategori yok: ${category}`);
+  if (!cat) throw new Error(t('LMF tablosunda kategori yok: {category}', { category }));
   const row = cat.values?.[env];
-  if (!row) throw new Error(`LMF tablosunda ortam yok: ${category}/${env}`);
+  if (!row) throw new Error(t('LMF tablosunda ortam yok: {category}/{env}', { category, env }));
   const xs = [0, ...tables.lmf.intervals], ys = [1, ...row];
   const r = interp1(xs, ys, Math.max(0, years));
-  const warn = r.out > 0 ? [`LMF: ${years} yıl, tablo aralığının (${xs[xs.length - 1]} yıl) dışında — son değer kullanıldı`] : [];
+  const warn = r.out > 0 ? [t('LMF: {years} yıl, tablo aralığının ({last} yıl) dışında — son değer kullanıldı', { years, last: xs[xs.length - 1] })] : [];
   return { v: r.v, warn };
 }
 
 /** RSMF: dağılım × ortam × temizlik aralığı × oda indeksi; çift doğrusal ara değer, k tablo dışında kenetlenir */
 export function rsmfOf(tables, dist, env, years, k) {
   const D = tables.rsmf?.distributions?.[dist];
-  if (!D) throw new Error(`RSMF tablosunda dağılım yok: ${dist}`);
+  if (!D) throw new Error(t('RSMF tablosunda dağılım yok: {dist}', { dist }));
   const rows = D.values?.[env];
-  if (!rows) throw new Error(`RSMF tablosunda ortam yok: ${dist}/${env}`);
+  if (!rows) throw new Error(t('RSMF tablosunda ortam yok: {dist}/{env}', { dist, env }));
   const warn = [];
   const xs = [0, ...tables.rsmf.intervals];
   const perK = rows.map((row) => interp1(xs, [1, ...row], Math.max(0, years)));
-  if (perK[0].out > 0) warn.push(`RSMF: ${years} yıl, tablo aralığının (${xs[xs.length - 1]} yıl) dışında — son değer kullanıldı`);
+  if (perK[0].out > 0) warn.push(t('RSMF: {years} yıl, tablo aralığının ({last} yıl) dışında — son değer kullanıldı', { years, last: xs[xs.length - 1] }));
   const ks = tables.rsmf.roomIndex;
-  if (!isNum(k)) { warn.push(`Oda indeksi bilinmiyor — k = ${ks[Math.floor(ks.length / 2)]} kabul edildi`); k = ks[Math.floor(ks.length / 2)]; }
+  if (!isNum(k)) { warn.push(t('Oda indeksi bilinmiyor — k = {k} kabul edildi', { k: ks[Math.floor(ks.length / 2)] })); k = ks[Math.floor(ks.length / 2)]; }
   const r = interp1(ks, perK.map((p) => p.v), k);
-  if (r.out) warn.push(`RSMF: k = ${r3(k)} tablo aralığının (${ks[0]}…${ks[ks.length - 1]}) dışında — uç değer kullanıldı`);
+  if (r.out) warn.push(t('RSMF: k = {k} tablo aralığının ({min}…{max}) dışında — uç değer kullanıldı', { k: r3(k), min: ks[0], max: ks[ks.length - 1] }));
   return { v: r.v, warn, k };
 }
 
@@ -326,13 +328,13 @@ function norm(input, tables) {
   o.k = o.k === '' || o.k == null ? null : +o.k;
   o.p0 = num(o.p0); if (!(o.p0 >= 0 && o.p0 < 1)) o.p0 = 0;
   o.basis = o.basis === '' || o.basis == null ? null : +o.basis;
-  if (!(o.hoursPerYear > 0 && o.hoursPerYear <= 8760)) throw new Error('Yıllık çalışma süresi 0 < t ≤ 8760 h olmalı');
-  if (!(o.years > 0)) throw new Error('Bakım (lamba değişimi) çevrimi > 0 yıl olmalı');
-  if (!(o.years <= LIMITS.maxYears)) throw new Error(`Bakım (lamba değişimi) çevrimi en çok ${LIMITS.maxYears} yıl olabilir`);
-  if (!(o.lumClean > 0)) throw new Error('Armatür temizlik aralığı > 0 yıl olmalı');
-  if (!(o.roomClean > 0)) throw new Error('Oda yüzeyi temizlik aralığı > 0 yıl olmalı');
-  for (const [v, nm] of [[o.lumClean, 'Armatür'], [o.roomClean, 'Oda yüzeyi']]) {
-    if (o.years / v > LIMITS.maxCleaningsPerCycle) throw new Error(`${nm} temizlik aralığı çok kısa: çevrim başına en çok ${LIMITS.maxCleaningsPerCycle} temizlik (aralık ≥ ${r3(o.years / LIMITS.maxCleaningsPerCycle)} yıl)`);
+  if (!(o.hoursPerYear > 0 && o.hoursPerYear <= 8760)) throw new Error(t('Yıllık çalışma süresi 0 < t ≤ 8760 h olmalı'));
+  if (!(o.years > 0)) throw new Error(t('Bakım (lamba değişimi) çevrimi > 0 yıl olmalı'));
+  if (!(o.years <= LIMITS.maxYears)) throw new Error(t('Bakım (lamba değişimi) çevrimi en çok {max} yıl olabilir', { max: LIMITS.maxYears }));
+  if (!(o.lumClean > 0)) throw new Error(t('Armatür temizlik aralığı > 0 yıl olmalı'));
+  if (!(o.roomClean > 0)) throw new Error(t('Oda yüzeyi temizlik aralığı > 0 yıl olmalı'));
+  for (const [v, nm] of [[o.lumClean, t('Armatür')], [o.roomClean, t('Oda yüzeyi')]]) {
+    if (o.years / v > LIMITS.maxCleaningsPerCycle) throw new Error(t('{what} temizlik aralığı çok kısa: çevrim başına en çok {max} temizlik (aralık ≥ {min} yıl)', { what: nm, max: LIMITS.maxCleaningsPerCycle, min: r3(o.years / LIMITS.maxCleaningsPerCycle) }));
   }
   o.lampObj = findLamp(tables, o.lamp);
   return o;
@@ -389,13 +391,12 @@ export function maintenanceFactor(input, tables) {
     if (f.MF < tmin.MF - 1e-12) tmin = { tau, MF: f.MF };
     if (f.MF < res.MF - 1e-9) res = { tau, t: f.t, LLMF: f.LLMF, LSF: f.LSF, LMF: f.LMF, RSMF: f.RSMF, MF: f.MF };
   }
-  if (res.tau !== o.years) warnings.push(`En düşük MF çevrim sonunda değil, ${r3(res.tau)}. yılda (tablo değerleri temizlik aralığıyla monoton azalmıyor)`);
+  if (res.tau !== o.years) warnings.push(t('En düşük MF çevrim sonunda değil, {year}. yılda (tablo değerleri temizlik aralığıyla monoton azalmıyor)', { year: r3(res.tau) }));
   else if (combined && tmin.MF > res.MF + 1e-6) {
-    warnings.push(`Tasarım MF muhafazakâr birleşimdir: LLMF·LSF çevrim sonundaki (${r3(o.years)}. yıl), LMF/RSMF tam temizlik aralığı sonundaki değerle alındı. `
-      + `Temizlik aralıkları çevrimi tam bölmediğinden bu birleşim zamanda oluşmaz; zamana bağlı en düşük MF = ${trn(tmin.MF)} (τ = ${trn(tmin.tau)} yıl)`);
+    warnings.push(t('Tasarım MF muhafazakâr birleşimdir: LLMF·LSF çevrim sonundaki ({year}. yıl), LMF/RSMF tam temizlik aralığı sonundaki değerle alındı. Temizlik aralıkları çevrimi tam bölmediğinden bu birleşim zamanda oluşmaz; zamana bağlı en düşük MF = {mf} (τ = {tau} yıl)', { year: r3(o.years), mf: trn(tmin.MF), tau: trn(tmin.tau) }));
   }
-  if (!tables.verified) warnings.push(`Tablolar "${tables.label || SAMPLE_LABEL}" — doğrulanmadan proje değeri olarak kullanılmamalı`);
-  if (res.MF < 0.5) warnings.push('MF < 0,50: bakım planı gözden geçirilmeli (daha sık temizlik / değişim)');
+  if (!tables.verified) warnings.push(t('Tablolar "{label}" — doğrulanmadan proje değeri olarak kullanılmamalı', { label: tables.label || SAMPLE_LABEL }));
+  if (res.MF < 0.5) warnings.push(t('MF < 0,50: bakım planı gözden geçirilmeli (daha sık temizlik / değişim)'));
   return {
     ...res, MFdesign: Math.floor(res.MF * 100 + 1e-9) / 100, MFmin: tmin.MF, tauMin: tmin.tau, combined: combined && res.tau === o.years,
     k: rsmf.k, basis: end.basis, warnings,
@@ -450,19 +451,19 @@ export function constantIlluminanceFactor(input, tables, { segments = 64 } = {})
 }
 
 /** Rapor / arayüz için Türkçe açıklama satırları */
-export function explainLines(res, fc = null, fmt = (v, d = 3) => (+v).toFixed(d).replace('.', ',')) {
+export function explainLines(res, fc = null, fmt = (v, d = 3) => (+v).toFixed(d).replace('.', decimalSep(getOutLang()))) {
   const i = res.input;
   const lines = [
-    `Lamba: ${i.lampLabel}${res.basis != null ? ` (B${res.basis} verisi)` : ''}`,
-    `Çalışma: ${fmt(i.hoursPerYear, 0)} h/yıl × ${fmt(i.years, 2)} yıl çevrim → değerlendirme t = ${fmt(res.t, 0)} h${res.tau !== i.years ? ` (${fmt(res.tau, 2)}. yıl)` : ''}`,
-    `LLMF = ${fmt(res.LLMF)}   LSF = ${fmt(res.LSF)}${i.spot ? ' (tekil değişim)' : ''}`,
-    `LMF = ${fmt(res.LMF)} (kategori ${i.category}, ${ENV_LABELS[i.env] || i.env}, temizlik ${fmt(i.lumClean, 2)} yıl)`,
-    `RSMF = ${fmt(res.RSMF)} (${DIST_LABELS[i.dist] || i.dist}, ${ENV_LABELS[i.env] || i.env}, temizlik ${fmt(i.roomClean, 2)} yıl, k = ${fmt(res.k, 2)})`,
-    `MF = LLMF · LSF · LMF · RSMF = ${fmt(res.MF)} → tasarım MF = ${fmt(res.MFdesign, 2)}`,
+    tOut('Lamba: {label}{basis}', { label: i.lampLabel, basis: res.basis != null ? tOut(' (B{basis} verisi)', { basis: res.basis }) : '' }),
+    tOut('Çalışma: {hours} h/yıl × {years} yıl çevrim → değerlendirme t = {t} h{at}', { hours: fmt(i.hoursPerYear, 0), years: fmt(i.years, 2), t: fmt(res.t, 0), at: res.tau !== i.years ? tOut(' ({year}. yıl)', { year: fmt(res.tau, 2) }) : '' }),
+    `LLMF = ${fmt(res.LLMF)}   LSF = ${fmt(res.LSF)}${i.spot ? tOut(' (tekil değişim)') : ''}`,
+    tOut('LMF = {v} (kategori {category}, {env}, temizlik {clean} yıl)', { v: fmt(res.LMF), category: i.category, env: ENV_LABELS[i.env] ? tOut(ENV_SRC[i.env]) : i.env, clean: fmt(i.lumClean, 2) }),
+    tOut('RSMF = {v} ({dist}, {env}, temizlik {clean} yıl, k = {k})', { v: fmt(res.RSMF), dist: DIST_SRC[i.dist] ? tOut(DIST_SRC[i.dist]) : i.dist, env: ENV_SRC[i.env] ? tOut(ENV_SRC[i.env]) : i.env, clean: fmt(i.roomClean, 2), k: fmt(res.k, 2) }),
+    tOut('MF = LLMF · LSF · LMF · RSMF = {mf} → tasarım MF = {design}', { mf: fmt(res.MF), design: fmt(res.MFdesign, 2) }),
   ];
-  if (res.combined && res.MFmin > res.MF + 1e-6) lines.push(`Not: temizlik aralıkları çevrimi tam bölmüyor; yukarıdaki birleşim muhafazakârdır, zamana bağlı en düşük MF = ${fmt(res.MFmin)} (τ = ${fmt(res.tauMin, 2)} yıl)`);
+  if (res.combined && res.MFmin > res.MF + 1e-6) lines.push(tOut('Not: temizlik aralıkları çevrimi tam bölmüyor; yukarıdaki birleşim muhafazakârdır, zamana bağlı en düşük MF = {mf} (τ = {tau} yıl)', { mf: fmt(res.MFmin), tau: fmt(res.tauMin, 2) }));
   if (fc) lines.push(fc.cic
-    ? `FC (sabit aydınlık düzeyi kontrolü, p0 = ${fmt(fc.p0, 2)}) = ${fmt(fc.FC)}   [doğrusal düşüş kapalı biçimi ${fmt(fc.FClinear)}; kaba (1 + MF)/2 = ${fmt(fc.FCapprox)}]`
-    : 'FC = 1 (sabit aydınlık düzeyi kontrolü yok)');
+    ? tOut('FC (sabit aydınlık düzeyi kontrolü, p0 = {p0}) = {fc}   [doğrusal düşüş kapalı biçimi {lin}; kaba (1 + MF)/2 = {approx}]', { p0: fmt(fc.p0, 2), fc: fmt(fc.FC), lin: fmt(fc.FClinear), approx: fmt(fc.FCapprox) })
+    : tOut('FC = 1 (sabit aydınlık düzeyi kontrolü yok)'));
   return lines;
 }

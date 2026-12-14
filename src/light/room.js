@@ -30,6 +30,9 @@ import { horizontalSurface, surfaceFromLoops3D, DEFAULT_RULES } from './calcsurf
 import { interreflect, fluxBins, fluxSplit } from './glare.js';
 import { lampSets } from './illum.js';
 import { lumenCalc } from '../lighting.js';
+import { decimalSep, N_, t } from '../i18n.js';
+/** Parametreli hata: ileti kimliği (msgId) ve params taşınır — radyozite işçisinden gelen hata ana iş parçacığında yeniden çevrilir */
+const tErr = (msg, params) => Object.assign(new Error(t(msg, params)), { msgId: msg, params });
 
 const EPS = 1e-9;
 
@@ -37,7 +40,7 @@ const EPS = 1e-9;
 export const DEFAULT_RHO = Object.freeze({ ceil: 0.7, wall: 0.5, floor: 0.2 });
 /** Varsayılan oda değerleri (proje kabulü) */
 export const ROOM_DEFAULTS = Object.freeze({ H: 3, wp: 0.85, zF: 0, susp: 0, MF: 0.8 });
-export const OPENING_KINDS = Object.freeze({ window: 'Pencere', door: 'Kapı', opening: 'Boşluk (açık geçiş)' });
+export const OPENING_KINDS = Object.freeze({ window: t('Pencere'), door: t('Kapı'), opening: t('Boşluk (açık geçiş)') });
 /** Açıklık türü varsayılanları (proje kabulü): denizlik / lento [m], ışık geçirgenliği τ, yansıtma ρ (camın / kapı kanadının) */
 export const OPENING_DEFAULTS = Object.freeze({
   window: Object.freeze({ sill: 0.9, head: 2.1, tau: 0.7, rho: 0.1 }),
@@ -93,10 +96,10 @@ export function cleanRing(ring, tol = 1e-7) { return cleanRingInfo(ring, tol).ri
 /** cleanRing + yön bilgisi: reversed = girdi saat yönündeydi (CW) ve çevrildi */
 export function cleanRingInfo(ring, tol = 1e-7) {
   let f = [];
-  if (!Array.isArray(ring)) throw new Error('Halka bir dizi olmalı');
+  if (!Array.isArray(ring)) throw new Error(t('Halka bir dizi olmalı'));
   if (ring.length && typeof ring[0] === 'number') f = ring.slice();
   else for (const p of ring) { if (Array.isArray(p)) f.push(+p[0], +p[1]); else if (p && typeof p === 'object') f.push(+p.x, +p.y); }
-  if (f.length % 2 || f.some((v) => !Number.isFinite(v))) throw new Error('Halka koordinatları geçersiz');
+  if (f.length % 2 || f.some((v) => !Number.isFinite(v))) throw new Error(t('Halka koordinatları geçersiz'));
   const out = [];
   for (let i = 0; i < f.length; i += 2) {
     const n = out.length;
@@ -104,9 +107,9 @@ export function cleanRingInfo(ring, tol = 1e-7) {
     out.push(f[i], f[i + 1]);
   }
   while (out.length >= 4 && Math.hypot(out[0] - out[out.length - 2], out[1] - out[out.length - 1]) <= tol) out.splice(-2, 2);
-  if (out.length < 6) throw new Error('Halka en az 3 farklı köşe içermeli');
+  if (out.length < 6) throw new Error(t('Halka en az 3 farklı köşe içermeli'));
   const a = signedArea(out);
-  if (!(Math.abs(a) > 1e-12)) throw new Error('Halka alanı sıfır');
+  if (!(Math.abs(a) > 1e-12)) throw new Error(t('Halka alanı sıfır'));
   return a < 0 ? { ring: reverseRing(out), reversed: true } : { ring: out, reversed: false };
 }
 /** Yön çevirme (ilk köşe yerinde kalır: p0, pn−1, …, p1) */
@@ -271,7 +274,7 @@ export function buildRoom(input = {}) {
   const ring = RI.ring;
   const H = def.H ?? ROOM_DEFAULTS.H;
   let wp = def.wp ?? ROOM_DEFAULTS.wp;
-  if (!(wp < H)) { warnings.push(`Çalışma düzlemi (${wp} m) oda yüksekliğinden (${H} m) küçük olmalı — 0 alındı`); wp = 0; }
+  if (!(wp < H)) { warnings.push(t('Çalışma düzlemi ({wp} m) oda yüksekliğinden ({H} m) küçük olmalı — 0 alındı', { wp, H })); wp = 0; }
   const susp = def.su ?? ROOM_DEFAULTS.susp;
   const rho = { ceil: def.rc ?? DEFAULT_RHO.ceil, wall: def.rw ?? DEFAULT_RHO.wall, floor: def.rf ?? DEFAULT_RHO.floor };
   const nW = ring.length / 2;
@@ -281,15 +284,15 @@ export function buildRoom(input = {}) {
   const reversed = RI.reversed !== !!input.cw;
   const wallNo = Array.from({ length: nW }, (_, i) => (reversed ? nW - 1 - i : i));
   const wallRho = Array.from({ length: nW }, (_, i) => clamp01(def.wr?.[wallNo[i]], rho.wall));
-  if (def.wr) for (const k of Object.keys(def.wr)) if (+k >= nW) warnings.push(`Duvar ${+k + 1} yok (oda ${nW} duvarlı) — özel ρ yok sayıldı`);
+  if (def.wr) for (const k of Object.keys(def.wr)) if (+k >= nW) warnings.push(t('Duvar {wall} yok (oda {n} duvarlı) — özel ρ yok sayıldı', { wall: +k + 1, n: nW }));
   const room = {
-    id: input.id != null ? String(input.id) : '', name: def.n || input.name || 'Oda', ring, zF: def.zf ?? ROOM_DEFAULTS.zF, H, wp, susp,
+    id: input.id != null ? String(input.id) : '', name: def.n || input.name || t('Oda'), ring, zF: def.zf ?? ROOM_DEFAULTS.zF, H, wp, susp,
     MF: def.mf ?? ROOM_DEFAULTS.MF, rho, wallRho, wallNo, openings: [], obstacles: [], profile: def.p || null, autoOpenings: def.ao !== 0,
   };
   // açıklıklar
   const tol = input.tol ?? 0.3;
   for (const op of input.openings || []) {
-    try { const o = normalizeOpening(room, op, { tol, warnings }); if (o) addOpening(room, o, warnings); else warnings.push(`Açıklık${op?.def?.n ? ` "${op.def.n}"` : ''} hiçbir duvara bağlanamadı (duvara uzaklık > ${tol} m)`); } catch (err) { warnings.push(`Açıklık: ${err.message}`); }
+    try { const o = normalizeOpening(room, op, { tol, warnings }); if (o) addOpening(room, o, warnings); else warnings.push(op?.def?.n ? t('Açıklık "{name}" hiçbir duvara bağlanamadı (duvara uzaklık > {tol} m)', { name: op.def.n, tol }) : t('Açıklık hiçbir duvara bağlanamadı (duvara uzaklık > {tol} m)', { tol })); } catch (err) { warnings.push(t('Açıklık: {message}', { message: err.message })); }
   }
   // engeller
   for (const ob of input.obstacles || []) {
@@ -297,10 +300,10 @@ export function buildRoom(input = {}) {
       const d = sanitizeObstacleDef(ob.def || ob) || { h: 0.75 };
       const r = cleanRing(ob.ring);
       const [cx, cy] = ringCentroid(r);
-      if (!pointInRing(ring, cx, cy)) { warnings.push(`Engel${d.n ? ` "${d.n}"` : ''} oda dışında — atlandı`); continue; }
+      if (!pointInRing(ring, cx, cy)) { warnings.push(d.n ? t('Engel "{name}" oda dışında — atlandı', { name: d.n }) : t('Engel oda dışında — atlandı')); continue; }
       let z0 = d.z ?? 0, h = d.h;
-      if (z0 >= H) { warnings.push(`Engel${d.n ? ` "${d.n}"` : ''} tavanın üstünde — atlandı`); continue; }
-      if (z0 + h > H + 1e-9) { warnings.push(`Engel${d.n ? ` "${d.n}"` : ''} tavana kırpıldı`); h = H - z0; }
+      if (z0 >= H) { warnings.push(d.n ? t('Engel "{name}" tavanın üstünde — atlandı', { name: d.n }) : t('Engel tavanın üstünde — atlandı')); continue; }
+      if (z0 + h > H + 1e-9) { warnings.push(d.n ? t('Engel "{name}" tavana kırpıldı', { name: d.n }) : t('Engel tavana kırpıldı')); h = H - z0; }
       room.obstacles.push({ ring: r, z0, h, rho: clamp01(d.rho, 0.5), name: d.n || `Engel ${room.obstacles.length + 1}`, src: ob.src ?? null });
     } catch (err) { warnings.push(`Engel: ${err.message}`); }
   }
@@ -314,28 +317,28 @@ function normalizeOpening(room, op, { tol, warnings = [] }) {
   const src = op.def || op;
   // saf API biçimi {wall, offset, w, kind: 'door'}: k yoksa kind tür olarak okunur
   const kRaw = src.k ?? src.kind ?? op.kind;
-  if (kRaw != null && !KIND_SHORT[kRaw] && !KIND_CODE[kRaw]) warnings.push(`Açıklık türü "${kRaw}" tanınmadı — pencere alındı`);
+  if (kRaw != null && !KIND_SHORT[kRaw] && !KIND_CODE[kRaw]) warnings.push(t('Açıklık türü "{kind}" tanınmadı — pencere alındı', { kind: kRaw }));
   const d = sanitizeOpeningDef(src.k == null && kRaw != null ? { ...src, k: kRaw } : src) || { k: 'w' };
   const kind = KIND_SHORT[d.k];
   const D = OPENING_DEFAULTS[kind];
   let at;
   if (Number.isInteger(op.wall)) {
     const E = edgeOf(room.ring, op.wall);
-    if (op.wall < 0 || op.wall >= room.ring.length / 2) throw new Error(`duvar ${op.wall + 1} yok`);
+    if (op.wall < 0 || op.wall >= room.ring.length / 2) throw new Error(t('duvar {wall} yok', { wall: op.wall + 1 }));
     const off = Math.max(0, +op.offset || 0), w = Math.min(E.L - off, +op.w || 0);
-    if (!(w > 1e-6)) throw new Error('genişlik sıfır');
+    if (!(w > 1e-6)) throw new Error(t('genişlik sıfır'));
     at = { wall: op.wall, offset: off, w };
   } else {
     const pts = op.pts || (op.p0 && op.p1 ? [op.p0, op.p1] : null);
-    if (!pts) throw new Error('konum yok');
+    if (!pts) throw new Error(t('konum yok'));
     at = attachToWall(room.ring, pts, { tol });
     if (!at) return null;
   }
   let sill = d.s ?? op.sill ?? D.sill, head = d.t ?? op.head ?? D.head;
   const nm = d.n || op.name || OPENING_KINDS[kind];
-  if (sill >= room.H) throw new Error(`"${nm}" denizliği (${sill} m) oda yüksekliğinde ya da üstünde (H ${room.H} m) — atlandı`);
-  if (head > room.H) { warnings.push(`"${nm}" lentosu (${head} m) tavana (${room.H} m) kırpıldı`); head = room.H; }
-  if (sill >= head) { warnings.push(`"${nm}" denizliği (${sill} m) lentodan (${head} m) yüksek — lento tavana (${room.H} m) alındı`); head = room.H; }
+  if (sill >= room.H) throw new Error(t('"{name}" denizliği ({sill} m) oda yüksekliğinde ya da üstünde (H {H} m) — atlandı', { name: nm, sill, H: room.H }));
+  if (head > room.H) { warnings.push(t('"{name}" lentosu ({head} m) tavana ({H} m) kırpıldı', { name: nm, head, H: room.H })); head = room.H; }
+  if (sill >= head) { warnings.push(t('"{name}" denizliği ({sill} m) lentodan ({head} m) yüksek — lento tavana ({H} m) alındı', { name: nm, sill, head, H: room.H })); head = room.H; }
   const tv = d.tau ?? op.tau;
   const tau = Number.isFinite(+tv) && tv !== '' && tv != null && +tv >= 0 && +tv <= 1 ? +tv : D.tau;
   return { ...at, sill, head, kind, tau, rho: clamp01(d.rho ?? op.rho, D.rho), name: d.n || op.name || OPENING_KINDS[kind], src: op.src ?? null };
@@ -345,7 +348,7 @@ function addOpening(room, o, warnings) {
     if (q.wall !== o.wall) continue;
     const ou = Math.min(q.offset + q.w, o.offset + o.w) - Math.max(q.offset, o.offset);
     const ov = Math.min(q.head, o.head) - Math.max(q.sill, o.sill);
-    if (ou > 1e-6 && ov > 1e-6) { warnings.push(`"${o.name}" duvar ${wallLabel(room, o.wall)}'de "${q.name}" ile çakışıyor — atlandı`); return; }
+    if (ou > 1e-6 && ov > 1e-6) { warnings.push(t('"{name}" duvar {wall}\'de "{other}" ile çakışıyor — atlandı', { name: o.name, wall: wallLabel(room, o.wall), other: q.name })); return; }
   }
   room.openings.push(o);
 }
@@ -401,7 +404,7 @@ export function wallPieces(L, H, openings = []) {
 export function roomIndex(room, { hm = null } = {}) {
   const A = Math.abs(signedArea(room.ring)), P = perimeter(room.ring);
   const h = hm != null ? hm : room.H - room.wp - (room.susp || 0);
-  if (!(h > 0)) throw new Error('Armatür düzlemi çalışma düzleminin üstünde olmalı (hm = H − wp − sarkma > 0)');
+  if (!(h > 0)) throw new Error(t('Armatür düzlemi çalışma düzleminin üstünde olmalı (hm = H − wp − sarkma > 0)'));
   return (2 * A) / (h * P);
 }
 
@@ -545,10 +548,10 @@ function rectPatches(p0, dir, n, u0, u1, v0, v1, zBase, maxSize, base, out) {
  *   Patch {id, surf, kind:'floor'|'ceiling'|'wall'|'opening'|'obstacle', center, normal, area, rho, tau?, verts, wall?, opening?, obstacle?}
  */
 export function toPatches(room, maxSize = 0.5, { maxPatches = 200000 } = {}) {
-  if (!(maxSize > 0) || !Number.isFinite(maxSize)) throw new Error('Yama boyutu > 0 olmalı');
+  if (!(maxSize > 0) || !Number.isFinite(maxSize)) throw new Error(t('Yama boyutu > 0 olmalı'));
   const A = Math.abs(signedArea(room.ring)), P = perimeter(room.ring);
   const est = (A * 2) / (maxSize * maxSize) + (P * room.H) / (maxSize * maxSize);
-  if (est > maxPatches) throw new Error(`Çok fazla yama (~${Math.round(est)}; en çok ${maxPatches}) — yama boyutunu büyütün`);
+  if (est > maxPatches) throw tErr(N_('Çok fazla yama (~{n}; en çok {max}) — yama boyutunu büyütün'), { n: Math.round(est), max: maxPatches });
   const out = [];
   const zF = room.zF, zC = room.zF + room.H;
   const onFloor = room.obstacles.filter((b) => b.z0 <= 1e-6).map((b) => b.ring);
@@ -660,18 +663,18 @@ export function toThree(room, THREE, opts = {}) {
 export function calcSurfaces(room, { rules = DEFAULT_RULES, workplane = true, ceiling = true, wallSurfaces = true, holes = true } = {}) {
   const out = [];
   const zF = room.zF;
-  const nm = room.name || 'Oda';
+  const nm = room.name || t('Oda');
   const id = room.id || 'oda';
   if (workplane) {
     const cut = holes ? room.obstacles.filter((b) => b.z0 <= room.wp + 1e-9 && b.z0 + b.h > room.wp + 1e-9).map((b) => b.ring) : [];
-    out.push(horizontalSurface({ loops: [room.ring, ...cut], z: zF + room.wp, id: `${id}:wp`, name: `${nm} — çalışma düzlemi`, role: 'room', edgeBand: rules.grid.edgeBand }));
+    out.push(horizontalSurface({ loops: [room.ring, ...cut], z: zF + room.wp, id: `${id}:wp`, name: t('{name} — çalışma düzlemi', { name: nm }), role: 'room', edgeBand: rules.grid.edgeBand }));
   }
   if (ceiling) out.push(horizontalSurface({ loops: [room.ring], z: zF + room.H, facing: 'down', id: `${id}:tavan`, name: `${nm} — tavan`, role: 'free', rho: room.rho.ceil }));
   if (wallSurfaces) for (const w of walls(room)) {
     const P = (u, v) => [w.p0[0] + w.dir[0] * u, w.p0[1] + w.dir[1] * u, zF + v];
     const loops = [[P(0, 0), P(w.L, 0), P(w.L, room.H), P(0, room.H)]];
     if (holes) for (const o of w.openings) loops.push([P(o.offset, o.sill), P(o.offset + o.w, o.sill), P(o.offset + o.w, o.head), P(o.offset, o.head)]);
-    out.push(surfaceFromLoops3D(loops, { normal: w.nIn, uHint: [w.dir[0], w.dir[1], 0], id: `${id}:duvar${w.no}`, name: `${nm} — duvar ${w.no}`, role: 'free', orient: 'v', rho: w.rho }));
+    out.push(surfaceFromLoops3D(loops, { normal: w.nIn, uHint: [w.dir[0], w.dir[1], 0], id: `${id}:duvar${w.no}`, name: t('{name} — duvar {wall}', { name: nm, wall: w.no }), role: 'free', orient: 'v', rho: w.rho }));
   }
   return out;
 }
@@ -704,11 +707,11 @@ export function equivalentRect(A, P) {
  * @returns {{UF, utilance, LOR, flux: {wp, ceil, wall}, direct, indirectWp, lampFlux, lumFlux, rhoEff, rect, k}}
  */
 export function utilisationFactor(room, scene, { dC = 5, dG = 5, lampFlux = null } = {}) {
-  if (!scene?.length) throw new Error('UF için odada armatür yok');
+  if (!scene?.length) throw new Error(t('UF için odada armatür yok'));
   const A = Math.abs(signedArea(room.ring)), P = perimeter(room.ring);
   const zW = room.zF + room.wp;
   const Hh = room.H - room.wp;
-  if (!(Hh > 0)) throw new Error('Oda yüksekliği çalışma düzleminden büyük olmalı');
+  if (!(Hh > 0)) throw new Error(t('Oda yüksekliği çalışma düzleminden büyük olmalı'));
   const split = fluxSplit(scene, { ring: room.ring, zF: zW }, { dC, dG });
   // armatür ve lamba akıları
   const unit = new Map();
@@ -722,7 +725,7 @@ export function utilisationFactor(room, scene, { dC = 5, dG = 5, lampFlux = null
     lamp += L.ph.absolute || !(f0 > 0) ? fl : L.k * f0 * (L.w ?? 1);
   }
   if (lampFlux > 0) lamp = lampFlux;
-  if (!(lamp > 0)) throw new Error('Lamba akısı sıfır');
+  if (!(lamp > 0)) throw new Error(t('Lamba akısı sıfır'));
   const st = roomStats(room);
   const rhoEff = { f: room.rho.floor, w: Math.min(0.99, st.rhoWallEff), c: room.rho.ceil };
   const rect = equivalentRect(A, P);
@@ -851,7 +854,7 @@ export function orientedFootprint(pts, angle = 0) {
 }
 
 /** Kısa metin özeti (palet / rapor) */
-export function describeRoom(room, fmt = (v, d = 2) => (+v).toFixed(d).replace('.', ',')) {
+export function describeRoom(room, fmt = (v, d = 2) => (+v).toFixed(d).replace('.', decimalSep())) {
   const s = roomStats(room);
-  return `${room.name}: A ${fmt(s.A)} m², H ${fmt(room.H)} m, k ${s.k != null ? fmt(s.k) : '—'}, ρ ${fmt(room.rho.ceil, 2)}/${fmt(room.rho.wall, 2)}/${fmt(room.rho.floor, 2)}, ${room.openings.length} açıklık, ${room.obstacles.length} engel`;
+  return t('{name}: A {A} m², H {H} m, k {k}, ρ {rc}/{rw}/{rf}, {nOpen} açıklık, {nObs} engel', { name: room.name, A: fmt(s.A), H: fmt(room.H), k: s.k != null ? fmt(s.k) : '—', rc: fmt(room.rho.ceil, 2), rw: fmt(room.rho.wall, 2), rf: fmt(room.rho.floor, 2), nOpen: room.openings.length, nObs: room.obstacles.length });
 }

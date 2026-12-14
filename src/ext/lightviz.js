@@ -22,6 +22,8 @@ import { autoLevels, contourEntities } from '../light/isolux.js';
 import { rotate } from '../geometry.js';
 import { transformEntity } from '../document.js';
 import { linePath } from '../editor.js';
+/** fmtVal arayüz metninde: arayüz dilinin ondalık ayırıcısı (lejant / çizim etiketleri çıktı dilinde kalır) */
+const UI = Object.freeze({ ui: true });
 
 const KEY = 'lightviz';
 const L_LVK = 'E-AYD-LVK', L_RENK = 'E-AYD-RENK', L_ISO = 'E-AYD-IZOLUKS';
@@ -145,7 +147,7 @@ function falseColorDialog(res) {
         const s = res.stats;
         info.replaceChildren(
           h('div', {}, `${res.name || 'Alan'} — ${res.source || ''} · ${res.field.nx}×${res.field.ny} düğüm · ${unitLabel(res)}`),
-          h('div', {}, `Emin ${fmt(s.Emin, 1)} · Eort ${fmt(s.Eavg, 1)} · Emax ${fmt(s.Emax, 1)} lx · U0 ${fmt(s.U0, 2)} · ölçek ${fmtVal(Sc.min)}…${fmtVal(Sc.max)} (${Sc.mode === 'log' ? 'log' : 'doğrusal'}${Sc.steps ? `, ${Sc.steps} kademe` : ''})`));
+          h('div', {}, `Emin ${fmt(s.Emin, 1)} · Eort ${fmt(s.Eavg, 1)} · Emax ${fmt(s.Emax, 1)} lx · U0 ${fmt(s.U0, 2)} · ölçek ${fmtVal(Sc.min, UI)}…${fmtVal(Sc.max, UI)} (${Sc.mode === 'log' ? 'log' : 'doğrusal'}${Sc.steps ? `, ${Sc.steps} kademe` : ''})`));
         if (Sc.note) info.append(h('div', { class: 'bad' }, Sc.note));
       } catch (err) { info.replaceChildren(h('div', { class: 'bad' }, err.message)); }
     }
@@ -228,8 +230,8 @@ function isoluxDialog(res) {
         if (!user.length && String(st.isoLevels || '').trim()) throw new Error('Düzeyler okunamadı (ör. 100; 200; 300)');
         levels = user.length ? user.map((level) => ({ level, kind: Math.abs(level - s.Eavg) < 1e-9 ? 'avg' : 'nice' }))
           : autoLevels(s, { withAvg: !!st.isoAuto, ratio: num(st.isoRatio, 0.6) });
-        out.replaceChildren(h('div', {}, `Emin ${fmtVal(s.Emin)} · Eort ${fmtVal(s.Eavg)} · Emax ${fmtVal(s.Emax)} lx`),
-          h('div', {}, levels.length ? `Düzeyler: ${levels.map((l) => `${fmtVal(l.level)}${l.kind === 'avg' ? ' (Ē)' : l.kind === 'uni' ? ` (${fmtVal(num(st.isoRatio, 0.6))}·Ē)` : ''}`).join(', ')} lx` : 'Aralıkta düzey yok (Emin = Emax?)'),
+        out.replaceChildren(h('div', {}, `Emin ${fmtVal(s.Emin, UI)} · Eort ${fmtVal(s.Eavg, UI)} · Emax ${fmtVal(s.Emax, UI)} lx`),
+          h('div', {}, levels.length ? `Düzeyler: ${levels.map((l) => `${fmtVal(l.level, UI)}${l.kind === 'avg' ? ' (Ē)' : l.kind === 'uni' ? ` (${fmtVal(num(st.isoRatio, 0.6), UI)}·Ē)` : ''}`).join(', ')} lx` : 'Aralıkta düzey yok (Emin = Emax?)'),
           res.scene ? null : h('div', { class: 'muted' }, 'Armatür sahnesi yeniden kurulamadı — eğriler hesap ızgarasından çizilir.'));
       } catch (err) { levels = []; out.replaceChildren(h('div', { class: 'bad' }, err.message)); }
     }
@@ -339,7 +341,7 @@ function lvkDialog() {
           const subtitle = `${sub} · ${P.unit} (${P.basis})`;
           svg = st.lvkKind === 'polar' ? polarSvg(P, { title, subtitle }) : cartesianSvg(P, { title, subtitle });
           cur = { T, kind: st.lvkKind, P, title, lines: [`${P.unit} — ${P.basis}`, `Imax ${fmtVal(P.Imax)} ${P.unit}`, sub] };
-          info.replaceChildren(h('div', {}, `En büyük değer ${fmt(P.Imax, 0)} ${P.unit} · eksen ${fmtVal(P.axis.max)} (${P.axis.rings.length} halka) · ${P.basis}`), h('div', { class: 'muted' }, sub));
+          info.replaceChildren(h('div', {}, `En büyük değer ${fmt(P.Imax, 0)} ${P.unit} · eksen ${fmtVal(P.axis.max, UI)} (${P.axis.rings.length} halka) · ${P.basis}`), h('div', { class: 'muted' }, sub));
         }
         if (pairs.ignored?.length) info.append(h('div', { class: 'bad' }, `Okunamayan C düzlemi girdisi yok sayıldı: ${pairs.ignored.join('; ')}${pairs.fallback ? ` — varsayılan çiftler (${pairs.map(pairLabel).join(', ')}) kullanılıyor` : ''}`));
         view.innerHTML = svg; // SVG yalnız bu modülce üretilir; dosyadan gelen metinler xml() ile kaçışlıdır
@@ -397,7 +399,7 @@ registerAction('photosolid', (ed, app) => {
   if (!res) return;
   if (!res.scene?.length) { app.message('Armatür sahnesi kurulamadı (fotometri tipleri projede yok?) — FOTOMETRİ ile yeniden hesaplayın', true); return; }
   st.solids = !st.solids; save(); refresh3D();
-  app.message(`Fotometrik katı ${st.solids ? 'açık' : 'kapalı'} (${res.scene.length} armatür, ölçek ${fmtVal(num(st.solidSize, 0.5))} m = Imax) — 3B görünümde gösterilir`);
+  app.message(`Fotometrik katı ${st.solids ? 'açık' : 'kapalı'} (${res.scene.length} armatür, ölçek ${fmtVal(num(st.solidSize, 0.5), UI)} m = Imax) — 3B görünümde gösterilir`);
 });
 registerMenuItem({ label: 'Fotometrik katı (3B) aç / kapat', kbd: 'FOTOKATI', run: () => getHost().editor.run('photosolid') });
 

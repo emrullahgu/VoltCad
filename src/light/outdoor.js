@@ -16,6 +16,7 @@
 // Bağıntılar ve sabitler src/rules/en12464-2.json'dadır (kullanıcı doğrulamalı). Standart metni kopyalanmamıştır.
 import { illuminanceAt, measureSpec, contribution } from './illum.js';
 import { horizontalSurface, inclinedSurface, surfaceGrid, evalSurface, surfaceStats, loopsArea, normalizeRules as normalizeGridRules } from './calcsurf.js';
+import { decimalSep, fmtNum, t } from '../i18n.js';
 import RULES_JSON from '../rules/en12464-2.json' with { type: 'json' };
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
@@ -33,26 +34,26 @@ export const DEFAULT_OUTDOOR_RULES_JSON = RULES_JSON;
  */
 export function validateOutdoorRules(json, base = RULES_JSON) {
   const errors = [];
-  if (!json || typeof json !== 'object' || Array.isArray(json)) return { rules: normalizeOutdoorRules(base), errors: ['Kural verisi bir JSON nesnesi olmalı'] };
+  if (!json || typeof json !== 'object' || Array.isArray(json)) return { rules: normalizeOutdoorRules(base), errors: [t('Kural verisi bir JSON nesnesi olmalı')] };
   const g = json.gr || {};
-  const pos = (v, k) => { if (v != null && v !== '' && !(Number.isFinite(+v) && +v > 0)) errors.push(`${k} > 0 olmalı`); };
+  const pos = (v, k) => { if (v != null && v !== '' && !(Number.isFinite(+v) && +v > 0)) errors.push(t('{key} > 0 olmalı', { key: k })); };
   pos(g.us, 'gr.us'); pos(g.lve_katsayi, 'gr.lve_katsayi'); pos(g.theta_min_derece, 'gr.theta_min_derece'); pos(g.theta_max_derece, 'gr.theta_max_derece'); pos(g.aci_adimi_derece, 'gr.aci_adimi_derece');
-  if (g.us != null && +g.us > 2) errors.push('gr.us 0…2 aralığında olmalı');
-  if (g.theta_max_derece != null && +g.theta_max_derece > 90) errors.push('gr.theta_max_derece ≤ 90 olmalı');
-  if (g.theta_min_derece != null && g.theta_max_derece != null && +g.theta_min_derece >= +g.theta_max_derece) errors.push('gr.theta_min_derece < gr.theta_max_derece olmalı');
-  if (g.goz_yuksekligi_m != null && !(Number.isFinite(+g.goz_yuksekligi_m) && +g.goz_yuksekligi_m >= 0)) errors.push('gr.goz_yuksekligi_m ≥ 0 olmalı');
-  if (g.bakis_asagi_derece != null && !(Number.isFinite(+g.bakis_asagi_derece) && Math.abs(+g.bakis_asagi_derece) < 90)) errors.push('gr.bakis_asagi_derece |·| < 90 olmalı');
+  if (g.us != null && +g.us > 2) errors.push(t('gr.us 0…2 aralığında olmalı'));
+  if (g.theta_max_derece != null && +g.theta_max_derece > 90) errors.push(t('gr.theta_max_derece ≤ 90 olmalı'));
+  if (g.theta_min_derece != null && g.theta_max_derece != null && +g.theta_min_derece >= +g.theta_max_derece) errors.push(t('gr.theta_min_derece < gr.theta_max_derece olmalı'));
+  if (g.goz_yuksekligi_m != null && !(Number.isFinite(+g.goz_yuksekligi_m) && +g.goz_yuksekligi_m >= 0)) errors.push(t('gr.goz_yuksekligi_m ≥ 0 olmalı'));
+  if (g.bakis_asagi_derece != null && !(Number.isFinite(+g.bakis_asagi_derece) && Math.abs(+g.bakis_asagi_derece) < 90)) errors.push(t('gr.bakis_asagi_derece |·| < 90 olmalı'));
   const iz = json.izgara || {};
   pos(iz.katsayi, 'izgara.katsayi'); pos(iz.taban, 'izgara.taban'); pos(iz.p_ust_sinir_m, 'izgara.p_ust_sinir_m');
-  if (iz.kenar_bandi_m != null && !(+iz.kenar_bandi_m >= 0)) errors.push('izgara.kenar_bandi_m ≥ 0 olmalı');
+  if (iz.kenar_bandi_m != null && !(+iz.kenar_bandi_m >= 0)) errors.push(t('izgara.kenar_bandi_m ≥ 0 olmalı'));
   if (json.profiller != null) {
-    if (!Array.isArray(json.profiller)) errors.push('profiller bir dizi olmalı');
+    if (!Array.isArray(json.profiller)) errors.push(t('profiller bir dizi olmalı'));
     else json.profiller.forEach((p, i) => {
-      if (!p || typeof p.ref !== 'string' || !p.ref.trim()) errors.push(`profiller[${i}].ref gerekli`);
-      if (!(Number.isFinite(+p?.Em) && +p.Em > 0)) errors.push(`profiller[${i}].Em > 0 olmalı`);
-      if (p?.Uo != null && !(+p.Uo >= 0 && +p.Uo <= 1)) errors.push(`profiller[${i}].Uo 0…1 aralığında olmalı`);
-      if (p?.GRL != null && !(+p.GRL > 0 && +p.GRL < 100)) errors.push(`profiller[${i}].GRL 0…100 aralığında olmalı`);
-      if (p?.Ra != null && !(+p.Ra >= 0 && +p.Ra <= 100)) errors.push(`profiller[${i}].Ra 0…100 aralığında olmalı`);
+      if (!p || typeof p.ref !== 'string' || !p.ref.trim()) errors.push(t('profiller[{i}].ref gerekli', { i }));
+      if (!(Number.isFinite(+p?.Em) && +p.Em > 0)) errors.push(t('profiller[{i}].Em > 0 olmalı', { i }));
+      if (p?.Uo != null && !(+p.Uo >= 0 && +p.Uo <= 1)) errors.push(t('profiller[{i}].Uo 0…1 aralığında olmalı', { i }));
+      if (p?.GRL != null && !(+p.GRL > 0 && +p.GRL < 100)) errors.push(t('profiller[{i}].GRL 0…100 aralığında olmalı', { i }));
+      if (p?.Ra != null && !(+p.Ra >= 0 && +p.Ra <= 100)) errors.push(t('profiller[{i}].Ra 0…100 aralığında olmalı', { i }));
     });
   }
   return { rules: normalizeOutdoorRules(json, base), errors };
@@ -130,10 +131,10 @@ export function checkOutdoor(v = {}, req = {}) {
     const ok = Number.isFinite(value) ? (op === '≥' ? value >= limit - 1e-9 : value <= limit + 1e-9) : null;
     out.push({ key, label, value: Number.isFinite(value) ? value : null, limit, op, ok });
   };
-  add('Em', 'Em (ortalama)', v.Em, req.Em, '≥');
-  add('Uo', 'Uo = Emin / Em', v.Uo, req.Uo, '≥');
-  add('GR', 'GR (en büyük)', v.GR, req.GRL, '≤');
-  add('Ra', 'Ra (renksel geriverim)', v.Ra, req.Ra, '≥');
+  add('Em', t('Em (ortalama)'), v.Em, req.Em, '≥');
+  add('Uo', t('Uo = Emin / Em'), v.Uo, req.Uo, '≥');
+  add('GR', t('GR (en büyük)'), v.GR, req.GRL, '≤');
+  add('Ra', t('Ra (renksel geriverim)'), v.Ra, req.Ra, '≥');
   return out;
 }
 /** Denetim listesinin özeti: true (hepsi uygun), false (biri uygun değil), null (denetim yok / değer eksik) */
@@ -147,7 +148,7 @@ export function verdictOf(checks) {
 
 /** GR = 27 + 24·log10(Lvl / Lve^a). Lvl ≤ 0 → −∞ (kamaşma yok) */
 export function grFromL(Lvl, Lve, exp = 0.9) {
-  if (!(Lve > 0)) throw new Error('Lve > 0 olmalı (ρ ve ortalama yatay aydınlık düzeyini denetleyin)');
+  if (!(Lve > 0)) throw new Error(t('Lve > 0 olmalı (ρ ve ortalama yatay aydınlık düzeyini denetleyin)'));
   if (!(Lvl > 0)) return -Infinity;
   return 27 + 24 * Math.log10(Lvl / Lve ** exp);
 }
@@ -235,9 +236,9 @@ export function observerPoints(grid, { eyeH = 1.5, maxObs = 400 } = {}) {
  */
 export function grArea(scene, observers, o = {}) {
   const rho = +o.rho, Ehav = +o.Ehav;
-  if (!(rho > 0 && rho <= 1)) throw new Error('Alan yansıtması ρ 0 < ρ ≤ 1 olmalı');
-  if (!(Ehav > 0)) throw new Error('Ortalama yatay aydınlık düzeyi sıfır — GR hesaplanamaz');
-  if (!observers?.length) throw new Error('GR için gözlemci noktası yok');
+  if (!(rho > 0 && rho <= 1)) throw new Error(t('Alan yansıtması ρ 0 < ρ ≤ 1 olmalı'));
+  if (!(Ehav > 0)) throw new Error(t('Ortalama yatay aydınlık düzeyi sıfır — GR hesaplanamaz'));
+  if (!observers?.length) throw new Error(t('GR için gözlemci noktası yok'));
   const Lve = lveOf(rho, Ehav, o.kLve ?? 0.035);
   const per = [];
   let max = null;
@@ -252,7 +253,7 @@ export function grArea(scene, observers, o = {}) {
 /** GR gösterimi: < 10 ya da −∞ → '<10'; 1 ondalık, virgül */
 export function fmtGr(v) {
   if (v == null || !Number.isFinite(v) || v < 10) return '<10';
-  return (Math.round(v * 10) / 10).toFixed(1).replace('.', ',');
+  return (Math.round(v * 10) / 10).toFixed(1).replace('.', decimalSep());
 }
 
 /**
@@ -276,24 +277,24 @@ export function computeOutdoor(area, scene, o = {}) {
       // kullanıcı noktaları: kot, alan yüzeyinin o noktadaki kotu (yüzey düzlemine düşey izdüşüm) + göz yüksekliği
       obs = o.observers.map((p) => ({ x: p.x, y: p.y, z: surfaceZ(s, p.x, p.y) + eyeH }));
     } else obs = observerPoints(res.grid, { eyeH, maxObs: o.maxObs ?? 400 });
-    if (!(num(o.rho, NaN) > 0)) warnings.push('GR için alan yansıtması ρ girilmedi — GR hesaplanmadı');
-    else if (!(res.Ehav > 0)) warnings.push('Ortalama yatay aydınlık düzeyi sıfır — GR hesaplanmadı');
+    if (!(num(o.rho, NaN) > 0)) warnings.push(t('GR için alan yansıtması ρ girilmedi — GR hesaplanmadı'));
+    else if (!(res.Ehav > 0)) warnings.push(t('Ortalama yatay aydınlık düzeyi sıfır — GR hesaplanmadı'));
     else {
       gr = grArea(scene, obs, {
         rho: +o.rho, Ehav: res.Ehav, exp: num(o.exp, G.exp), down: num(o.down, G.down), thetaMin: G.thetaMin, thetaMax: G.thetaMax,
         from: o.from ?? 0, to: o.to ?? 360, step: num(o.step, G.step), kLve: G.kLve, visible: o.visible || null,
       });
-      if (!G.expVerified) warnings.push(`GR üssü ${String(num(o.exp, G.exp)).replace('.', ',')} doğrulanmamıştır (CIE 112 metninden doğrulanmalı)`);
+      if (!G.expVerified) warnings.push(t('GR üssü {exp} doğrulanmamıştır (CIE 112 metninden doğrulanmalı)', { exp: fmtNum(num(o.exp, G.exp), 3) }));
     }
   }
   const values = { Em: st.Em, Uo: st.Uo, GR: gr ? gr.max.GR : NaN, Ra: numOrNull(o.Ra) ?? NaN };
   const checks = checkOutdoor(values, req);
   // Ra gereksinimi var ama kurulu (armatür) Ra verilmedi: Ra denetimi listede “—” kalır, alan kararını belirsiz yapmaz
   const raOpen = checks.find((c) => c.key === 'Ra' && c.value == null);
-  if (raOpen) warnings.push(`Ra gereksinimi ${raOpen.limit}: kurulu (armatür) Ra girilmedi — Ra denetlenmedi`);
+  if (raOpen) warnings.push(t('Ra gereksinimi {limit}: kurulu (armatür) Ra girilmedi — Ra denetlenmedi', { limit: raOpen.limit }));
   const ok = verdictOf(checks.filter((c) => c !== raOpen));
-  if (!rules.verified) warnings.push('Kural tablosu doğrulanmamış (src/rules/en12464-2.json “dogrulandi”: false)');
-  if (req.sample) warnings.push(`Profil ${req.ref} KURGUSAL örnektir — gerçek değerleri TS EN 12464-2'den girin`);
+  if (!rules.verified) warnings.push(t('Kural tablosu doğrulanmamış (src/rules/en12464-2.json “dogrulandi”: false)'));
+  if (req.sample) warnings.push(t('Profil {ref} KURGUSAL örnektir — gerçek değerleri TS EN 12464-2\'den girin', { ref: req.ref }));
   return { surface: s, grid: res.grid, values: res.values, stats: st, Ehav: res.Ehav, area: res.area ?? loopsArea(s.loops), gr, req, checks, ok, warnings, measure: res.measure };
 }
 

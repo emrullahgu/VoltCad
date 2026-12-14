@@ -30,6 +30,9 @@ import { illuminanceAt, measureSpec } from './illum.js';
 import { combineLoops, normalizeLoops, unionAll, loopArea, OPS } from '../region.js';
 import { offsetPline } from '../offset2d.js';
 import RULES_JSON from '../rules/en12464-1.json' with { type: 'json' };
+import { N_, t } from '../i18n.js';
+/** Parametreli hata: ileti kimliği (msgId) ve params taşınır — radyozite işçisinden gelen hata ana iş parçacığında yeniden çevrilir */
+const tErr = (msg, params) => Object.assign(new Error(t(msg, params)), { msgId: msg, params });
 
 const D2R = Math.PI / 180;
 
@@ -43,29 +46,29 @@ const num = (v, d) => (Number.isFinite(+v) && v !== '' && v != null ? +v : d);
  */
 export function validateRules(json, base = RULES_JSON) {
   const errors = [];
-  if (!json || typeof json !== 'object' || Array.isArray(json)) return { rules: normalizeRules(base), errors: ['Kural verisi bir JSON nesnesi olmalı'] };
+  if (!json || typeof json !== 'object' || Array.isArray(json)) return { rules: normalizeRules(base), errors: [t('Kural verisi bir JSON nesnesi olmalı')] };
   const g = json.izgara || {}, yc = json.yakin_cevre || {}, ap = json.arka_plan || {};
-  const pos = (v, k) => { if (v != null && !(Number.isFinite(+v) && +v > 0)) errors.push(`${k} > 0 olmalı`); };
-  const frac = (v, k) => { if (v != null && !(Number.isFinite(+v) && +v >= 0 && +v <= 1)) errors.push(`${k} 0…1 aralığında olmalı`); };
+  const pos = (v, k) => { if (v != null && !(Number.isFinite(+v) && +v > 0)) errors.push(t('{k} > 0 olmalı', { k })); };
+  const frac = (v, k) => { if (v != null && !(Number.isFinite(+v) && +v >= 0 && +v <= 1)) errors.push(t('{k} 0…1 aralığında olmalı', { k })); };
   pos(g.katsayi, 'izgara.katsayi'); pos(g.taban, 'izgara.taban'); pos(g.p_ust_sinir_m, 'izgara.p_ust_sinir_m');
-  if (g.en_boy_orani_ust != null && !(+g.en_boy_orani_ust >= 1)) errors.push('izgara.en_boy_orani_ust ≥ 1 olmalı');
-  if (g.kenar_bandi_m != null && !(+g.kenar_bandi_m >= 0)) errors.push('izgara.kenar_bandi_m ≥ 0 olmalı');
-  if (yc.bant_m != null && !(+yc.bant_m >= 0)) errors.push('yakin_cevre.bant_m ≥ 0 olmalı');
-  if (ap.bant_m != null && !(+ap.bant_m >= 0)) errors.push('arka_plan.bant_m ≥ 0 olmalı');
+  if (g.en_boy_orani_ust != null && !(+g.en_boy_orani_ust >= 1)) errors.push(t('izgara.en_boy_orani_ust ≥ 1 olmalı'));
+  if (g.kenar_bandi_m != null && !(+g.kenar_bandi_m >= 0)) errors.push(t('izgara.kenar_bandi_m ≥ 0 olmalı'));
+  if (yc.bant_m != null && !(+yc.bant_m >= 0)) errors.push(t('yakin_cevre.bant_m ≥ 0 olmalı'));
+  if (ap.bant_m != null && !(+ap.bant_m >= 0)) errors.push(t('arka_plan.bant_m ≥ 0 olmalı'));
   frac(yc.Uo_alt, 'yakin_cevre.Uo_alt'); frac(ap.Uo_alt, 'arka_plan.Uo_alt'); frac(ap.Em_orani, 'arka_plan.Em_orani');
   if (yc.tablo != null) {
-    if (!Array.isArray(yc.tablo) || !yc.tablo.length) errors.push('yakin_cevre.tablo boş olmayan bir dizi olmalı');
+    if (!Array.isArray(yc.tablo) || !yc.tablo.length) errors.push(t('yakin_cevre.tablo boş olmayan bir dizi olmalı'));
     else yc.tablo.forEach((r, i) => {
-      if (!(Number.isFinite(+r?.gorev_Em_alt) && +r.gorev_Em_alt >= 0)) errors.push(`yakin_cevre.tablo[${i}].gorev_Em_alt ≥ 0 olmalı`);
-      if (r?.Em !== 'gorev' && !(Number.isFinite(+r?.Em) && +r.Em >= 0)) errors.push(`yakin_cevre.tablo[${i}].Em sayı ya da "gorev" olmalı`);
+      if (!(Number.isFinite(+r?.gorev_Em_alt) && +r.gorev_Em_alt >= 0)) errors.push(t('yakin_cevre.tablo[{i}].gorev_Em_alt ≥ 0 olmalı', { i }));
+      if (r?.Em !== 'gorev' && !(Number.isFinite(+r?.Em) && +r.Em >= 0)) errors.push(t('yakin_cevre.tablo[{i}].Em sayı ya da "gorev" olmalı', { i }));
     });
   }
   if (json.profiller != null) {
-    if (!Array.isArray(json.profiller)) errors.push('profiller bir dizi olmalı');
+    if (!Array.isArray(json.profiller)) errors.push(t('profiller bir dizi olmalı'));
     else json.profiller.forEach((p, i) => {
-      if (!p || typeof p.ref !== 'string' || !p.ref.trim()) errors.push(`profiller[${i}].ref gerekli`);
-      if (!(Number.isFinite(+p?.Em) && +p.Em > 0)) errors.push(`profiller[${i}].Em > 0 olmalı`);
-      if (p?.Uo != null && !(+p.Uo >= 0 && +p.Uo <= 1)) errors.push(`profiller[${i}].Uo 0…1 aralığında olmalı`);
+      if (!p || typeof p.ref !== 'string' || !p.ref.trim()) errors.push(t('profiller[{i}].ref gerekli', { i }));
+      if (!(Number.isFinite(+p?.Em) && +p.Em > 0)) errors.push(t('profiller[{i}].Em > 0 olmalı', { i }));
+      if (p?.Uo != null && !(+p.Uo >= 0 && +p.Uo <= 1)) errors.push(t('profiller[{i}].Uo 0…1 aralığında olmalı', { i }));
     });
   }
   return { rules: normalizeRules(json, base), errors };
@@ -109,7 +112,7 @@ export const DEFAULT_RULES = normalizeRules(RULES_JSON);
  * @param {number} d hesap alanının uzun kenarı [m]
  */
 export function gridSpacingEN12464(d, rules = DEFAULT_RULES) {
-  if (!(d > 0) || !Number.isFinite(d)) throw new Error('Izgara için alan boyutu d > 0 olmalı');
+  if (!(d > 0) || !Number.isFinite(d)) throw new Error(t('Izgara için alan boyutu d > 0 olmalı'));
   const G = rules.grid || rules;
   const p = G.k * G.base ** Math.log10(d);
   return Math.min(G.pMax, p);
@@ -120,8 +123,8 @@ export function gridSpacingEN12464(d, rules = DEFAULT_RULES) {
  * @returns {{nu:number, nv:number, su:number, sv:number, ratio:number}}
  */
 export function gridCounts(Lu, Lv, p, { maxRatio = 2 } = {}) {
-  if (!(Lu > 0 && Lv > 0)) throw new Error('Izgara alanı geçersiz (sıfır boyut)');
-  if (!(p > 0)) throw new Error('Izgara aralığı > 0 olmalı');
+  if (!(Lu > 0 && Lv > 0)) throw new Error(t('Izgara alanı geçersiz (sıfır boyut)'));
+  if (!(p > 0)) throw new Error(t('Izgara aralığı > 0 olmalı'));
   let nu = Math.max(1, Math.ceil(Lu / p - 1e-9)), nv = Math.max(1, Math.ceil(Lv / p - 1e-9));
   const fix = () => {
     for (let k = 0; k < 64; k++) {
@@ -214,7 +217,7 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const len = (a) => Math.hypot(a[0], a[1], a[2]);
-const unit = (a) => { const l = len(a); if (!(l > 1e-15)) throw new Error('Sıfır vektör'); return [a[0] / l, a[1] / l, a[2] / l]; };
+const unit = (a) => { const l = len(a); if (!(l > 1e-15)) throw new Error(t('Sıfır vektör')); return [a[0] / l, a[1] / l, a[2] / l]; };
 
 /** Düzlem çerçevesi: N (normal) ve U ipucundan U ⟂ N, V = N × U (sağ el: U × V = N) */
 export function planeFrame(N0, uHint = null) {
@@ -246,10 +249,10 @@ export function newellNormal(pts) {
  */
 export function surfaceFromLoops3D(loops3D, { normal = null, uHint = null, ...meta } = {}) {
   const L = (loops3D || []).filter((l) => Array.isArray(l) && l.length >= 2);
-  if (!L.length) throw new Error('Yüzey halkası yok');
+  if (!L.length) throw new Error(t('Yüzey halkası yok'));
   const outer = L[0];
   let N = normal || newellNormal(outer);
-  if (!(len(N) > 1e-12)) throw new Error('Yüzey alanı sıfır (köşeler doğrusal)');
+  if (!(len(N) > 1e-12)) throw new Error(t('Yüzey alanı sıfır (köşeler doğrusal)'));
   let hint = uHint;
   if (!hint) {
     let best = -1;
@@ -269,12 +272,12 @@ export function surfaceFromLoops3D(loops3D, { normal = null, uHint = null, ...me
     const out = [];
     for (const p of l) {
       const w = sub(p, O);
-      if (Math.abs(dot(w, Nu)) > Math.max(1e-6, size * 1e-6)) throw new Error('Yüzey düzlemsel değil (köşeler aynı düzlemde olmalı)');
+      if (Math.abs(dot(w, Nu)) > Math.max(1e-6, size * 1e-6)) throw new Error(t('Yüzey düzlemsel değil (köşeler aynı düzlemde olmalı)'));
       out.push(dot(w, U), dot(w, V));
     }
     return out;
   });
-  if (!(Math.abs(flatArea(loops[0])) > 1e-12)) throw new Error('Yüzey alanı sıfır');
+  if (!(Math.abs(flatArea(loops[0])) > 1e-12)) throw new Error(t('Yüzey alanı sıfır'));
   return { id: meta.id ?? '', name: meta.name ?? '', role: meta.role || 'free', orient: meta.orient || 'i', O, U, V, N: Nu, loops,
     edgeBand: Math.max(0, +meta.edgeBand || 0), spacing: +meta.spacing > 0 ? +meta.spacing : 0, measure: meta.measure || 'auto', az: +meta.az || 0,
     rho: Number.isFinite(+meta.rho) && meta.rho !== '' && meta.rho != null ? +meta.rho : null, req: meta.req || null };
@@ -289,7 +292,7 @@ const flatLoops = (loops) => (loops || []).map((l) => (Array.isArray(l) && typeo
  */
 export function horizontalSurface({ loops, z = 0, facing = 'up', align = 'auto', ...meta }) {
   const F = flatLoops(loops);
-  if (!F.length) throw new Error('Yatay yüzey için en az 3 köşeli kapalı halka gerekli');
+  if (!F.length) throw new Error(t('Yatay yüzey için en az 3 köşeli kapalı halka gerekli'));
   const L3 = F.map((r) => { const o = []; for (let i = 0; i < r.length; i += 2) o.push([r[i], r[i + 1], z]); return o; });
   const uHint = Number.isFinite(align) ? [Math.cos(align), Math.sin(align), 0] : null;
   let hint = uHint;
@@ -306,8 +309,8 @@ export function horizontalSurface({ loops, z = 0, facing = 'up', align = 'auto',
 export function verticalSurface({ p0, p1, z0 = 0, z1 = 3, flip = false, ...meta }) {
   const dx = p1[0] - p0[0], dy = p1[1] - p0[1];
   const L = Math.hypot(dx, dy);
-  if (!(L > 1e-9)) throw new Error('Düşey yüzeyin plan uzunluğu sıfır');
-  if (!(z1 > z0)) throw new Error('Düşey yüzeyde üst kot alt kottan büyük olmalı');
+  if (!(L > 1e-9)) throw new Error(t('Düşey yüzeyin plan uzunluğu sıfır'));
+  if (!(z1 > z0)) throw new Error(t('Düşey yüzeyde üst kot alt kottan büyük olmalı'));
   const N = flip ? [-dy / L, dx / L, 0] : [dy / L, -dx / L, 0];
   const loop = [[p0[0], p0[1], z0], [p1[0], p1[1], z0], [p1[0], p1[1], z1], [p0[0], p0[1], z1]];
   return surfaceFromLoops3D([loop], { ...meta, normal: N, uHint: [dx, dy, 0], orient: 'v' });
@@ -320,8 +323,8 @@ export function verticalSurface({ p0, p1, z0 = 0, z1 = 3, flip = false, ...meta 
  */
 export function inclinedSurface({ loops, z0 = 0, slope = 0, az = 0, ref = null, facing = 'up', ...meta }) {
   const F = flatLoops(loops);
-  if (!F.length) throw new Error('Eğik yüzey için en az 3 köşeli kapalı halka gerekli');
-  if (!(Math.abs(slope) < 89.9)) throw new Error('Eğim 89,9°\'den küçük olmalı (düşey yüzey için düşey türü kullanın)');
+  if (!F.length) throw new Error(t('Eğik yüzey için en az 3 köşeli kapalı halka gerekli'));
+  if (!(Math.abs(slope) < 89.9)) throw new Error(t('Eğim 89,9°\'den küçük olmalı (düşey yüzey için düşey türü kullanın)'));
   const g = Math.tan(slope * D2R), ca = Math.cos(az * D2R), sa = Math.sin(az * D2R);
   const rx = ref ? ref[0] : F[0][0], ry = ref ? ref[1] : F[0][1];
   const zf = (x, y) => z0 + g * ((x - rx) * ca + (y - ry) * sa);
@@ -370,7 +373,7 @@ export function surfaceGrid(s, o = {}) {
     if (r[i] < u0) u0 = r[i]; if (r[i] > u1) u1 = r[i]; if (r[i + 1] < v0) v0 = r[i + 1]; if (r[i + 1] > v1) v1 = r[i + 1];
   }
   const Lu = u1 - u0 - 2 * band, Lv = v1 - v0 - 2 * band;
-  if (!(Lu > 1e-9 && Lv > 1e-9)) throw new Error(band > 0 ? `Kenar bandı (${band} m) yüzeyden geniş: hesap alanı kalmıyor` : 'Yüzey boyutu sıfır');
+  if (!(Lu > 1e-9 && Lv > 1e-9)) throw new Error(band > 0 ? t('Kenar bandı ({band} m) yüzeyden geniş: hesap alanı kalmıyor', { band }) : t('Yüzey boyutu sıfır'));
   const d = Math.max(Lu, Lv);
   const pEN = gridSpacingEN12464(d, R);
   const sp = num(o.spacing, s.spacing || 0);
@@ -393,7 +396,7 @@ export function surfaceGrid(s, o = {}) {
   const maxNodes = o.maxNodes || 40000;
   const pts = [];
   for (let refine = 0; refine < 4; refine++) {
-    if (nu * nv > maxNodes) throw new Error(`Izgara çok sık: ${nu}×${nv} nokta (en çok ${maxNodes}); aralığı büyütün`);
+    if (nu * nv > maxNodes) throw tErr(N_('Izgara çok sık: {nu}×{nv} nokta (en çok {maxNodes}); aralığı büyütün'), { nu, nv, maxNodes });
     const su = Lu / nu, sv = Lv / nv;
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
       const u = bu + su * (i + 0.5), v = bv + sv * (j + 0.5);
@@ -405,7 +408,7 @@ export function surfaceGrid(s, o = {}) {
     if (pts.length) break;
     nu *= 2; nv *= 2; // çok ince / girintili çokgen: hücre merkezi düşmedi, ızgara sıklaştırılır
   }
-  if (!pts.length) throw new Error('Yüzeyde ızgara noktası yok (alan çok dar)');
+  if (!pts.length) throw new Error(t('Yüzeyde ızgara noktası yok (alan çok dar)'));
   const su = Lu / nu, sv = Lv / nv;
   return { pts, nu, nv, su, sv, p, pEN, d, Lu, Lv, band, auto, exceeds: !auto && sp > pEN * (1 + 1e-9), shifted, ratio: Math.max(su / sv, sv / su), u0: bu, v0: bv };
 }
@@ -432,13 +435,13 @@ export function surfaceMeasure(s, measure = s.measure || 'auto') {
   if (m === 'Ev' || m === 'Esz') return measureSpec(m, { az: s.az || 0 });
   return measureSpec(m);
 }
-export const SURF_MEASURES = { auto: 'otomatik (yatay: Eh, düşey/eğik: yüzeye dik)', Eperp: 'Eperp — yüzeye dik', Eh: 'Eh — yatay', Ez: 'Ez — silindirik', Esz: 'Esz — yarı silindirik (yön)', Ehs: 'Ehs — yarı küresel' };
+export const SURF_MEASURES = { auto: t('otomatik (yatay: Eh, düşey/eğik: yüzeye dik)'), Eperp: t('Eperp — yüzeye dik'), Eh: t('Eh — yatay'), Ez: t('Ez — silindirik'), Esz: t('Esz — yarı silindirik (yön)'), Ehs: t('Ehs — yarı küresel') };
 
 /** Değer dizisinin istatistikleri: Em (aritmetik ortalama), Emin, Emax, Uo = Emin/Em, g2 = Emin/Emax, (ρ verilirse) Lm = ρ·Em/π */
 export function surfaceStats(values, { rho = null } = {}) {
   let mn = Infinity, mx = -Infinity, sum = 0, n = 0;
   for (const E of values) { if (!Number.isFinite(E)) continue; n++; sum += E; if (E < mn) mn = E; if (E > mx) mx = E; }
-  if (!n) throw new Error('Istatistik için değer yok');
+  if (!n) throw new Error(t('Istatistik için değer yok'));
   const Em = sum / n;
   const out = { n, Em, Emin: mn, Emax: mx, Uo: Em > 0 ? mn / Em : 0, g2: mx > 0 ? mn / mx : 0 };
   if (Number.isFinite(rho) && rho != null && rho >= 0) { out.rho = rho; out.Lm = (rho * Em) / Math.PI; out.Lmin = (rho * mn) / Math.PI; out.Lmax = (rho * mx) / Math.PI; }
@@ -483,11 +486,11 @@ export function growLoops(loops, d) {
  */
 export function deriveSurroundings(task, room = null, { band = 0.5, bg = 3 } = {}) {
   const T = normalizeLoops((task || []).map(toB));
-  if (!T.length) throw new Error('Görev alanı halkası yok');
+  if (!T.length) throw new Error(t('Görev alanı halkası yok'));
   const Rm = room && room.length ? normalizeLoops(room.map(toB)) : null;
   const clip = (L) => (Rm ? combineLoops(L, Rm, OPS.INTERSECT) : L);
   const T0 = Rm ? combineLoops(T, Rm, OPS.INTERSECT) : T;
-  if (!T0.length) throw new Error('Görev alanı mahal sınırının dışında');
+  if (!T0.length) throw new Error(t('Görev alanı mahal sınırının dışında'));
   const outer1 = band > 0 ? clip(growLoops(T, band)) : T0;
   const surround = band > 0 ? combineLoops(outer1, T0, OPS.SUBTRACT) : [];
   const outer2 = bg > 0 ? clip(growLoops(T, band + bg)) : outer1;
@@ -530,8 +533,8 @@ export function checkStats(stats, req) {
 
 // ------------------------------------------------------------------ çizim nesnesindeki tanım (_calcsurf)
 
-export const ROLES = { free: 'Genel hesap yüzeyi', room: 'Mahal / çalışma alanı (kenar bandı)', task: 'Görev alanı', surround: 'Yakın çevre', background: 'Arka plan' };
-export const ORIENTS = { h: 'Yatay', v: 'Düşey', i: 'Eğik' };
+export const ROLES = { free: t('Genel hesap yüzeyi'), room: t('Mahal / çalışma alanı (kenar bandı)'), task: t('Görev alanı'), surround: t('Yakın çevre'), background: t('Arka plan') };
+export const ORIENTS = { h: t('Yatay'), v: t('Düşey'), i: t('Eğik') };
 const MEAS_OK = new Set(['auto', 'Eperp', 'Eh', 'Ez', 'Esz', 'Ehs']);
 
 /**
@@ -585,14 +588,14 @@ export function decodeSurfDef(t) { try { return sanitizeSurfDef(JSON.parse(t)); 
  */
 export function surfaceFromDef(def0, geom, { toM = 1, rules = DEFAULT_RULES, id = '', align = 'auto' } = {}) {
   const def = sanitizeSurfDef(def0);
-  if (!def) throw new Error('Hesap yüzeyi tanımı geçersiz');
+  if (!def) throw new Error(t('Hesap yüzeyi tanımı geçersiz'));
   const sc = (l) => l.map((p) => ({ x: p.x * toM, y: p.y * toM, b: +(p.b ?? p.bulge ?? 0) || 0 }));
   const band = def.b != null ? def.b : def.r === 'room' ? rules.grid.edgeBand : 0;
   const meta = { id, name: def.n || '', role: def.r, edgeBand: band, spacing: def.s || 0, measure: def.m || 'auto', az: def.ma || 0, rho: def.rho ?? null,
     req: def.r === 'task' ? { Em: def.E ?? null, Uo: def.U ?? null } : null };
   if (def.o === 'v') {
     const ln = geom.line || (geom.loops?.[0] && geom.loops[0].length >= 2 ? [[geom.loops[0][0].x, geom.loops[0][0].y], [geom.loops[0][1].x, geom.loops[0][1].y]] : null);
-    if (!ln) throw new Error('Düşey yüzey için iki noktalı doğru gerekli');
+    if (!ln) throw new Error(t('Düşey yüzey için iki noktalı doğru gerekli'));
     const z0 = def.z ?? 0;
     return verticalSurface({ ...meta, p0: [ln[0][0] * toM, ln[0][1] * toM], p1: [ln[1][0] * toM, ln[1][1] * toM], z0, z1: z0 + (def.h || 3), flip: def.f === -1 });
   }
@@ -608,18 +611,18 @@ export function surfaceFromDef(def0, geom, { toM = 1, rules = DEFAULT_RULES, id 
  */
 export function taskSurfaces(def0, geom, room, { toM = 1, rules = DEFAULT_RULES, id = '' } = {}) {
   const def = sanitizeSurfDef(def0);
-  if (!def || def.r !== 'task') throw new Error('Görev alanı tanımı değil');
-  if (def.o !== 'h') throw new Error('Yakın çevre / arka plan yalnız yatay görev alanında türetilir');
+  if (!def || def.r !== 'task') throw new Error(t('Görev alanı tanımı değil'));
+  if (def.o !== 'h') throw new Error(t('Yakın çevre / arka plan yalnız yatay görev alanında türetilir'));
   const sc = (l) => l.map((p) => ({ x: p.x * toM, y: p.y * toM, b: +(p.b ?? p.bulge ?? 0) || 0 }));
   const task = surfaceFromDef(def, geom, { toM, rules, id });
   const align = Math.atan2(task.U[1], task.U[0]);
   const req = taskRequirements({ Em: def.E, Uo: def.U }, rules);
   const band = def.sb ?? rules.surround.band, bg = def.bg ?? rules.background.band;
   const reg = deriveSurroundings((geom.loops || []).map(sc), room ? room.map(sc) : null, { band, bg });
-  const mk = (loops, role, suffix) => (loops.length ? horizontalSurface({ loops, z: def.z ?? 0, align, id: `${id}:${role}`, name: `${def.n || 'Görev'} — ${suffix}`, role, measure: def.m || 'auto', rho: def.rho ?? null }) : null);
+  const mk = (loops, role, suffix) => (loops.length ? horizontalSurface({ loops, z: def.z ?? 0, align, id: `${id}:${role}`, name: `${def.n || t('Görev')} — ${suffix}`, role, measure: def.m || 'auto', rho: def.rho ?? null }) : null);
   task.req = req.task;
   const out = [task];
-  const s1 = mk(reg.surround, 'surround', 'yakın çevre'); if (s1) { s1.req = req.surround; out.push(s1); }
-  const s2 = mk(reg.background, 'background', 'arka plan'); if (s2) { s2.req = req.background; out.push(s2); }
+  const s1 = mk(reg.surround, 'surround', t('yakın çevre')); if (s1) { s1.req = req.surround; out.push(s1); }
+  const s2 = mk(reg.background, 'background', t('arka plan')); if (s2) { s2.req = req.background; out.push(s2); }
   return { surfaces: out, req, regions: reg };
 }

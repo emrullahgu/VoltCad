@@ -21,6 +21,7 @@ import { typesFromLibrary } from '../light/phfile.js';
 import { buildRoom, cleanRingInfo, walls, ringCentroid } from '../light/room.js';
 import { autoLayout, sampleGeneralType, layoutSummary, AUTO_DEFAULTS, SAMPLE_LABEL } from '../light/autolayout.js';
 import { placeEmergency, placementSummary, project, routeFrame, REASONS } from '../light/emerg-auto.js';
+import { tOut } from '../i18n.js';
 import {
   DEFAULT_EN50172, DEFAULT_TR, parseProfileJson, markVerified, validateProfile, usageOptions, requiredDuration, batterySizing, testPlan,
   sanitizeRecord, reportSources, RESULTS, isoDate, parseDate,
@@ -333,7 +334,7 @@ export function cmdEmergency(ed, o = {}) {
       const ins = {
         type: 'INSERT', layer: EM_LAYER, colorIndex: 256, name: P.emSym, insertionPoint: { x: p.x / toM, y: p.y / toM, z: 0 }, xScale: sz, yScale: sz, zScale: sz,
         rotation: rotAlong(inputs.routes, p), columnCount: 1, rowCount: 1, [FLAG]: 'e',
-        _acil: EMX.sanitizeTag({ k: 'lum', ad: String(p.label || REASONS[p.reason] || '').slice(0, 60) }) || { k: 'lum' }, _illum: { z: +p.z.toFixed(3) },
+        _acil: EMX.sanitizeTag({ k: 'lum', ad: String(p.label || (REASONS[p.reason] ? tOut(REASONS[p.reason]) : '')).slice(0, 60) }) || { k: 'lum' }, _illum: { z: +p.z.toFixed(3) },
       };
       if (!type.sample) ins._illum.t = type.id;
       return { id: allocId(doc), before: null, after: ins };
