@@ -228,7 +228,7 @@ Tüm dosyalar GitHub *Releases* sayfasındadır. Ayrıntılı adımlar, dosya il
 ## Geliştirme
 
 ```bash
-npm install          # Electron ikilisini indirmek istemiyorsanız: ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm install
+npm install          # Electron ikilisini indirmez (Electron 42+); ~100 MB ikili ilk `npm run electron`da ya da `npx install-electron` ile iner
 npm run dev          # http://localhost:5173
 npm test             # DWG/DXF okuma, düzenleme ve DXF gidiş-dönüş testleri
 npm run build        # dist/ (statik web sitesi)

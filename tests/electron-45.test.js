@@ -19,14 +19,44 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const plat = require('../electron/platform.cjs');
 
 // ---------------------------------------------------------------- saf yardımcılar
-test('dialogDir: oturumdaki son klasör → güvenilir listedeki en yeni dosyanın klasörü → Belgeler; olmayan klasör atlanır', () => {
+test('dialogDir: oturumdaki son klasör → güvenilir listedeki en yeni dosyanın klasörü → Belgeler; olmayan klasör atlanır', async () => {
   const W = 'win32';
   const has = (set) => (d) => set.has(d);
-  assert.equal(plat.dialogDir({ recent: 'C:\\a', trustedLast: 'D:\\b\\x.dwg', fallback: 'C:\\Docs', exists: has(new Set(['C:\\a', 'D:\\b'])), platform: W }), 'C:\\a');
-  assert.equal(plat.dialogDir({ recent: 'C:\\gone', trustedLast: 'D:\\b\\x.dwg', fallback: 'C:\\Docs', exists: has(new Set(['D:\\b'])), platform: W }), 'D:\\b');
-  assert.equal(plat.dialogDir({ recent: null, trustedLast: 'D:\\gone\\x.dwg', fallback: 'C:\\Docs', exists: has(new Set()), platform: W }), 'C:\\Docs');
-  assert.equal(plat.dialogDir({ trustedLast: '/home/u/cad/plan.dxf', exists: () => true, platform: 'linux' }), '/home/u/cad');
-  assert.equal(plat.dialogDir({}), undefined); // hiçbiri yok: Electron'un varsayılanı
+  assert.equal(await plat.dialogDir({ recent: 'C:\\a', trustedLast: 'D:\\b\\x.dwg', fallback: 'C:\\Docs', exists: has(new Set(['C:\\a', 'D:\\b'])), platform: W }), 'C:\\a');
+  assert.equal(await plat.dialogDir({ recent: 'C:\\gone', trustedLast: 'D:\\b\\x.dwg', fallback: 'C:\\Docs', exists: has(new Set(['D:\\b'])), platform: W }), 'D:\\b');
+  assert.equal(await plat.dialogDir({ recent: null, trustedLast: 'D:\\gone\\x.dwg', fallback: 'C:\\Docs', exists: has(new Set()), platform: W }), 'C:\\Docs');
+  assert.equal(await plat.dialogDir({ trustedLast: '/home/u/cad/plan.dxf', exists: () => true, platform: 'linux' }), '/home/u/cad');
+  assert.equal(await plat.dialogDir({}), undefined); // hiçbiri yok: Electron'un varsayılanı
+});
+
+test('dialogDir: exists eşzamansız olabilir (Promise döndüren denetim beklenir)', async () => {
+  const later = (set) => (d) => new Promise((r) => setTimeout(() => r(set.has(d)), 5));
+  assert.equal(await plat.dialogDir({ recent: 'C:\\gone', trustedLast: 'D:\\b\\x.dwg', fallback: 'C:\\Docs', exists: later(new Set(['D:\\b'])), platform: 'win32' }), 'D:\\b');
+});
+
+test('dirExists: eşzamansız stat; klasör → true, dosya / hata → false; yanıt gecikirse süre dolunca false (ana süreç beklemez)', async () => {
+  const dir = { isDirectory: () => true }, file = { isDirectory: () => false };
+  assert.equal(await plat.dirExists('C:\\a', { stat: async () => dir }), true);
+  assert.equal(await plat.dirExists('C:\\a\\x.dwg', { stat: async () => file }), false);
+  assert.equal(await plat.dirExists('Z:\\yok', { stat: async () => { throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' }); } }), false);
+  assert.equal(await plat.dirExists('Z:\\yok', { stat: () => { throw new Error('eşzamanlı hata'); } }), false);
+  const t0 = Date.now();
+  assert.equal(await plat.dirExists('\\\\kopuk\\pay', { stat: () => new Promise(() => {}), timeoutMs: 50 }), false); // asılı SMB
+  assert.ok(Date.now() - t0 < 1000);
+  // gerçek dosya sistemi
+  assert.equal(await plat.dirExists(tmpDir()), true);
+  assert.equal(await plat.dirExists(path.join(tmpDir(), 'olmayan-klasor-xyz')), false);
+});
+
+test('main.cjs: dosya penceresi başlangıç klasörü eşzamanlı stat yapmaz (startDir async, plat.dirExists kullanır)', () => {
+  const src = read('electron/main.cjs');
+  const m = src.match(/async function startDir\(\) \{[\s\S]*?\n\}/);
+  assert.ok(m, 'startDir async olmalı');
+  assert.doesNotMatch(m[0], /statSync|existsSync/);
+  assert.match(m[0], /plat\.dirExists/);
+  const calls = (src.match(/startDir\(\)/g) || []).length - 1; // bildirim hariç
+  assert.equal((src.match(/await startDir\(\)/g) || []).length, calls, 'her çağrı await ile yapılmalı');
+  assert.equal(calls, 3);
 });
 
 test('dialogDefaultPath: yalnız dosya adı klasöre eklenir; dizin parçaları ve ../ atılır', () => {
@@ -152,7 +182,8 @@ test('package.json: electron 45, electron-builder ≥ 26.18.1 (electron_wer.dll)
   for (const s of Object.values(pkg.scripts)) assert.doesNotMatch(s, /--ia32|--armv7l/);
 });
 
-test('iş akışları: ELECTRON_SKIP_BINARY_DOWNLOAD artık yok (Electron 42+ desteklemiyor)', () => {
+test('iş akışları ve belgeler: ELECTRON_SKIP_BINARY_DOWNLOAD artık yok (Electron 42+ desteklemiyor)', () => {
   const dir = path.join(ROOT, '.github', 'workflows');
   for (const f of fs.readdirSync(dir).filter((n) => /\.ya?ml$/.test(n))) assert.doesNotMatch(read(path.join('.github', 'workflows', f)), /ELECTRON_SKIP_BINARY_DOWNLOAD/, f);
+  for (const f of ['README.md', 'docs/features/platforms.md']) assert.doesNotMatch(read(f), /ELECTRON_SKIP_BINARY_DOWNLOAD\s*=/, f); // anılabilir, önerilemez
 });

@@ -140,14 +140,30 @@ const quitOnAllClosed = (platform = process.platform) => platform !== 'darwin';
  * Dosya penceresinin başlangıç klasörü. Electron 43'ten beri defaultPath verilmeyen aç / kaydet pencereleri İndirilenler'de
  * açılır ve işletim sistemi son klasörü artık hatırlamaz; bu yüzden klasörü kendimiz seçeriz:
  * bu oturumda en son kullanılan klasör → güvenilir listedeki en yeni dosyanın klasörü (kalıcı) → Belgeler.
- * Var olmayan (silinmiş / bağlantısı kopmuş) klasör atlanır.
+ * Var olmayan (silinmiş / bağlantısı kopmuş) klasör atlanır. exists eşzamansız olabilir (Promise döndürebilir);
+ * ana süreç onu dirExists ile verir ki kopuk ağ sürücüsü ana iş parçacığını kilitlemesin.
  */
-function dialogDir({ recent = null, trustedLast = null, fallback = null, exists = () => true, platform = process.platform } = {}) {
+async function dialogDir({ recent = null, trustedLast = null, fallback = null, exists = () => true, platform = process.platform } = {}) {
   const P = pathFor(platform);
   for (const d of [recent, trustedLast ? P.dirname(trustedLast) : null]) {
-    if (typeof d === 'string' && d && exists(d)) return d;
+    if (typeof d === 'string' && d && (await exists(d))) return d;
   }
   return typeof fallback === 'string' && fallback ? fallback : undefined;
+}
+
+/**
+ * Klasör var mı — eşzamansız ve süre sınırlı. Bağlantısı kopmuş eşlenmiş / UNC ağ sürücüsünde stat SMB zaman aşımına
+ * kadar (saniyeler, bazen onlarca saniye) bekleyebilir; statSync bu sürede ana süreci (IPC, giriş) dondururdu.
+ * fs.promises.stat iş parçacığı havuzunda çalışır; timeoutMs içinde yanıt gelmezse klasör "yok" sayılır.
+ */
+function dirExists(d, { stat = require('node:fs').promises.stat, timeoutMs = 1500 } = {}) {
+  let timer = null;
+  const timeout = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(false), timeoutMs);
+    if (timer && typeof timer.unref === 'function') timer.unref();
+  });
+  const check = Promise.resolve().then(() => stat(d)).then((st) => !!st && st.isDirectory(), () => false);
+  return Promise.race([check, timeout]).finally(() => clearTimeout(timer));
 }
 
 /** Kaydetme penceresi için önerilen yol: yalnız dosya adı (dizin parçaları atılır) başlangıç klasörüne eklenir. */
@@ -158,4 +174,4 @@ function dialogDefaultPath(dir, name, platform = process.platform) {
   return base ? P.join(dir, base) : dir;
 }
 
-module.exports = { ARG_EXT, fileFromArgv, pathKey, resolveAppPath, iconPath, menuTemplate, closePrompt, quitOnAllClosed, dialogDir, dialogDefaultPath };
+module.exports = { ARG_EXT, fileFromArgv, pathKey, resolveAppPath, iconPath, menuTemplate, closePrompt, quitOnAllClosed, dialogDir, dirExists, dialogDefaultPath };
