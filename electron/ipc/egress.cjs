@@ -174,10 +174,12 @@ function doRequest(net, req) {
       const chunks = []; let n = 0;
       res.on('data', (c) => { n += c.length; if (n > MAX_BODY) fail('TOO_BIG', t('Yanıt çok büyük')); else chunks.push(c); });
       res.on('end', () => {
+        // Buffer.concat küçük sonuçları Node'un paylaşılan 8 KB havuzundan alır; havuz ArrayBuffer'ına görünüm döndürmek
+        // yapılandırılmış klonda BÜTÜN havuzu (ilgisiz ana süreç belleğini) işleyiciye kopyalar. Sıkı bir kopya döndürülür.
         const buf = Buffer.concat(chunks);
         const headers = {};
         for (const k of ['content-type', 'content-length', 'etag', 'last-modified', 'cache-control']) { const v = res.headers && res.headers[k]; if (v != null) headers[k] = Array.isArray(v) ? v.join(', ') : String(v); }
-        ok({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, url, headers, body: new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength) });
+        ok({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, url, headers, body: new Uint8Array(buf) });
       });
       res.on('error', (err) => fail('NET', String(err && err.message || err)));
     });

@@ -43,6 +43,10 @@ Aynı görünüm sağ paneldeki **Gizlilik** sekmesinde de vardır. Menü: "Ara�
 **Rıza diyaloğu** bir hedef ilk kez veri göndermek istediğinde açılır. Diyalog hedefin adını, amacını, izinli adreslerini ve ilk gönderimin
 boyutunu gösterir. Varsayılan düğme "İzin verme"dir. Proje kapsamlı hedeflerde (`scope: 'project'`) izin yalnız o proje için geçerlidir.
 
+Rıza, verildiği andaki **köken kümesine** bağlıdır (kayıt `{at, origins}`). Hedefin kökenleri sonradan genişlerse (ör. eklenti güncellemesi
+`manifest.network`'e yeni adres ekler) eski rıza yeni kökenleri kapsamaz: diyalog yeniden açılır ve yeni kökenler o zamana kadar masaüstü izin
+listesine de girmez. Köken kümesi daralırsa rıza geçerli kalır. Gizlilik sekmesi böyle bir hedefi "Adresler değişti" diye gösterir.
+
 **Önizleme** her gönderimde açılır, rıza verilmiş olsa da. Gövde UTF-8 ise ilk 4000 karakteri, değilse onaltılık dökümü gösterilir.
 Varsayılan düğme "Vazgeç"tir. Rıza gerektirmeyen yerel hedeflerde (aşağıya bakın) önizleme gösterilmez.
 
@@ -102,7 +106,12 @@ yol içeren desen, kullanıcı bilgisi içeren adres.
 | `stripLayerNames` | Katmanlar `L1, L2 …` olur (`0` kalır). Bloklar `B1, B2 …` olur (`*` ile başlayan sistem blokları kalır). |
 | `stripText` | `TEXT`, `MTEXT`, `ATTRIB`, `ATTDEF`, `TABLE`, `MLEADER` … nesneleri ve diğer nesnelerdeki metin alanları silinir. Paftalar düşer. |
 | `stripMeta` | Yalnız geometri anahtarları kalır (`docExt`, gruplar, kısıtlar, paftalar, belge `uid`'si düşer). Başlıkta yalnız birim / ölçü değişkenleri kalır. Yazar, kullanıcı, şirket, yorum, köprü alanları her düzeyde silinir. |
-| `toOrigin` | Model uzayı noktaları sınır kutusunun sol alt köşesi (0, 0, 0) olacak biçimde kaydırılır. Göreli vektörler (`majorAxisEndPoint`, `normal`, `extrusionDirection` …) ve blok içerikleri kaydırılmaz. Coğrafi / kapsam başlık değişkenleri silinir. |
+| `toOrigin` | Model uzayı noktaları sınır kutusunun sol alt köşesi (0, 0, 0) olacak biçimde kaydırılır. Göreli vektörler (`majorAxisEndPoint`, `normal`, `extrusionDirection` …) ve blok içerikleri kaydırılmaz. Coğrafi / kapsam başlık değişkenleri ve nokta değerli bütün başlık değişkenleri silinir. |
+
+`toOrigin`, `stripText` ve `stripMeta` üçü de belge düzeyinde yalnız geometri anahtarlarını bırakır (`format`, `version`, `units`, `ltscale`,
+`psltscale`, `header`, `layers`, `ltypes`, `textStyles`, `blocks`, `entities`). `ucs` (UCS orijini), `view` (görünüm merkezi), `constraints`,
+`panels` / `panel`, `docExt` (eklenti verisi: devre, etiket adları), `layouts`, `groups`, `idMap` mutlak koordinat ya da serbest metin taşıdığı
+için atılır. `stripText` ayrıca başlıktaki metin değerli değişkenleri (birim / ölçü değişkenleri dışında) ve katman açıklamalarını siler.
 
 `redactGltf(gltf, opts)` glTF 2.0 JSON'unu azaltır. `stripLayerNames` / `stripText` bütün `name` alanlarını siler. `stripMeta` bütün `extras`
 alanlarını ve `asset.copyright`'ı siler. `toOrigin`, her sahnenin köklerini, sahne sınır kutusunun min köşesini orijine taşıyan yeni bir kök düğümün
@@ -156,7 +165,7 @@ Sonraki birimler (ajan, anahtar kasası, MCP, mağaza, LAN aktarıcısı, yerel 
 
 | Yöntem | Yük | İşlev |
 |---|---|---|
-| `setAllow` | `{patterns: (desen \| {pattern, lan})[]}` | İzin listesini değiştirir (oluşturucu rıza değişince gönderir) |
+| `setAllow` | `{patterns: (desen \| {pattern, lan})[]}` | İzin listesini değiştirir (oluşturucu rıza / hedef değişince 50 ms gecikmeyle gönderir; her `fetch`'ten önce bekleyen gönderim hemen yapılır ve beklenir: `createAllowSync().flush()`) |
 | `fetch` | `{url, method?, headers?, body?, target?, redirect?}` | İsteği ana süreçten (`net.request`) yapar: yalnız izin listesindeki kökene, çerezsiz (`useSessionCookies: false`, `credentials: 'omit'`), her yönlendirme `redirect` olayında ayrı denetlenerek; yanıt en çok 32 MB, süre 120 sn |
 | `status` | `null` | `{patterns, blocked}` |
 | olay `blocked` | `{origin, at}` | Süzgecin kestiği istek (aynı kökene 5 sn'de bir); denetim kaydına `blocked` olarak düşer |
@@ -190,7 +199,7 @@ OpenAI uyumlu sunucusu, eklenti manifestindeki adres) rızayla kullanılabilir.
 | Çıkış | Durum |
 |---|---|
 | Eklenti ağ vekili (`src/ext/pluginhost.js`, `net.fetch`) | Kapıdan geçer. Hedef `plugin:<kimlik>`, kökenler manifestteki `network` listesi. İlk istekte rıza, her istekte önizleme. Masaüstünde ana süreçten gider. **Web sürümünde** CSP listesinde olmayan eklenti kökenleri artık kullanılamaz (açık hata: `CSP`). |
-| `?file=https://…` ile uzaktan çizim açma (`src/main.js`) | İçeri veri alır, dışarı çizim göndermez. Yalnız **aynı köken** çalışır (K-P2). Başka köken CSP'ye takılır. `src/ext/privacy.js` kullanıcıya açıklayıcı bir uyarı gösterir ve denemeyi kayda `blocked` olarak yazar. |
+| `?file=https://…` ile uzaktan çizim açma (`src/main.js`) | İçeri veri alır, dışarı çizim göndermez. K-P2: **aynı köken ya da kullanıcı onayı**. Aynı köken `src/main.js`'in olağan yolundan açılır. Başka köken (CSP'de bulunan mağaza kökenleri `*.github.io`, `raw.githubusercontent.com` dahil) için `src/ext/privacy.js` parametreyi `main.js` okumadan adres çubuğundan kaldırır (`fileParamDecision`, `history.replaceState`; ext modülleri `main.js` gövdesinden önce yüklenir) ve onay ister. Onaylanırsa çizim çerezsiz, yönlendirensiz (`referrerPolicy: 'no-referrer'`) indirilip açılır ve kayda `sent` (HTTP durumuyla) düşer; reddedilirse `denied`; köken CSP'de yoksa `blocked` (`csp`). Masaüstünde (`app://`) bu yol kullanılmaz; kullanılırsa istek `webRequest` süzgecinde kesilir. |
 | `src/dwgwriter.worker.js` WASM yüklemesi | Aynı köken (`'self'`) |
 | `electron/main.cjs` `app://` işleyicisi (`net.fetch(file://…)`) | Yerel dosya; ağ değil |
 | Dış bağlantılar (`shell.openExternal`, `<a target=_blank>`) | Gezinme; `connect-src` kapsamında değil, veri göndermez |

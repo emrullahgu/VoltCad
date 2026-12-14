@@ -171,6 +171,11 @@ export function normTarget(spec) {
 }
 
 // ---------------------------------------------------------------- rıza deposu
+/** Rıza kaydı (ya da list() öğesi) verilen kökenlerin hepsini kapsıyor mu */
+export function recCovers(rec, origins = []) {
+  if (!rec || !Array.isArray(rec.origins)) return false;
+  return [...origins].every((o) => rec.origins.includes(String(o)));
+}
 /** storage: {get(): object|null, set(object)} (ör. localStorage JSON sarmalayıcı); yoksa bellekte */
 export function createConsentStore(storage = null) {
   let mem = {};
@@ -182,14 +187,26 @@ export function createConsentStore(storage = null) {
   return {
     key,
     has(id, scope = '') { return Object.prototype.hasOwnProperty.call(read(), key(id, scope)); },
-    grant(id, scope = '', now = Date.now()) { const s = { ...read() }; s[key(id, scope)] = { at: now }; write(s); fire(); },
+    /** Kayıt {at, origins?} ya da null */
+    get(id, scope = '') { const v = read()[key(id, scope)]; return v && typeof v === 'object' ? v : null; },
+    /**
+     * Rıza ver. origins: rızanın verildiği köken desenleri — rıza YALNIZ bu kökenleri kapsar; hedefin kökenleri sonradan
+     * genişlerse (ör. eklenti güncellemesi manifest.network'e yeni köken ekler) rıza yeniden sorulur.
+     */
+    grant(id, scope = '', now = Date.now(), origins = null) {
+      const s = { ...read() };
+      s[key(id, scope)] = Array.isArray(origins) ? { at: now, origins: [...new Set(origins.map(String))].sort() } : { at: now };
+      write(s); fire();
+    },
+    /** Rıza var mı ve verilen bütün kökenleri kapsıyor mu (kökensiz eski kayıt hiçbir kökeni kapsamaz) */
+    covers(id, scope = '', origins = []) { return recCovers(this.get(id, scope), origins); },
     revoke(id, scope = null) {
       const s = { ...read() };
       for (const k of Object.keys(s)) if (k === id || (scope == null ? k.startsWith(id + '|') : k === key(id, scope))) delete s[k];
       write(s); fire();
     },
     revokeAll() { write({}); fire(); },
-    list() { return Object.entries(read()).map(([k, v]) => { const i = k.indexOf('|'); return { id: i < 0 ? k : k.slice(0, i), scope: i < 0 ? '' : k.slice(i + 1), at: v?.at ?? null }; }); },
+    list() { return Object.entries(read()).map(([k, v]) => { const i = k.indexOf('|'); return { id: i < 0 ? k : k.slice(0, i), scope: i < 0 ? '' : k.slice(i + 1), at: v?.at ?? null, origins: Array.isArray(v?.origins) ? v.origins.slice() : null }; }); },
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   };
 }
@@ -261,7 +278,8 @@ export function createEgressGate({ consent = createConsentStore(), audit = null,
     return tg;
   }
   const scopeOf = (tg, req) => (tg.scope === 'project' ? String(req.scope ?? '') : '');
-  const hasConsent = (tg, scope = '') => tg.consent === 'none' || consent.has(tg.id, scope);
+  // rıza hedef kimliği + kapsam + KÖKEN KÜMESİ ile bağlıdır: kökenler genişlerse eski rıza yeni kökenleri kapsamaz
+  const hasConsent = (tg, scope = '') => tg.consent === 'none' || consent.covers(tg.id, scope, tg.origins);
 
   /**
    * Gönderim. req: {target: id | spec, url, method?, headers?, body?, scope?, summary?, redirect?: 'follow'|'error'|'manual'}
@@ -288,7 +306,7 @@ export function createEgressGate({ consent = createConsentStore(), audit = null,
     if (!hasConsent(tg, info.scope)) {
       const ok = ui?.askConsent ? await ui.askConsent(tg, info) : false;
       if (!ok) { log({ ...entry, result: 'denied', reason: 'consent' }); throw new EgressError('NO_CONSENT', t('"{target}" için veri gönderme rızası yok; gönderilmedi', { target: tg.label })); }
-      consent.grant(tg.id, info.scope, now());
+      consent.grant(tg.id, info.scope, now(), tg.origins);
     }
     if (tg.consent !== 'none') {
       const ok = ui?.preview ? await ui.preview(info) : false;
@@ -311,9 +329,9 @@ export function createEgressGate({ consent = createConsentStore(), audit = null,
    */
   function allowPatterns() {
     const out = new Map();
-    const granted = new Set(consent.list().map((c) => c.id));
+    const granted = consent.list();
     for (const tg of targets.values()) {
-      if (tg.consent !== 'none' && !granted.has(tg.id)) continue;
+      if (tg.consent !== 'none' && !granted.some((c) => c.id === tg.id && recCovers(c, tg.origins))) continue;
       for (const o of tg.origins) if (!out.has(o) || tg.lan) out.set(o, tg.lan ? { pattern: o, lan: true } : o);
     }
     return [...out.keys()].sort().map((k) => out.get(k));
@@ -330,6 +348,57 @@ export function createEgressGate({ consent = createConsentStore(), audit = null,
   };
 }
 
+// ---------------------------------------------------------------- masaüstü izin listesi eşitlemesi
+/**
+ * Ana süreç izin listesini (electron/ipc/egress.cjs setAllow) eşitleyen geciktirilmiş itici.
+ *   call(patterns) → Promise   (ör. p => desktop.call('egress', 'setAllow', {patterns: p}))
+ *   patterns()     → güncel desen listesi (gate.allowPatterns)
+ * schedule(): değişiklikte çağrılır (delay ms sonra tek itme). flush(): bekleyen itmeyi hemen yapar ve bitmesini bekler
+ * (bekleyen yoksa süren itmeyi bekler). Taşıma katmanı ağ çağrısından ÖNCE flush() bekler; böylece kayıt / rıza ile
+ * gönderim arasındaki süre ne kadar kısa olursa olsun ana süreç güncel listeyle karar verir.
+ */
+export function createAllowSync({ call, patterns, delay = 50, onError = null } = {}) {
+  let timer = null;
+  let last = Promise.resolve();
+  const push = () => {
+    timer = null;
+    last = Promise.resolve().then(() => call(patterns())).then(() => undefined, (err) => { try { onError?.(err); } catch { /* yok say */ } });
+    return last;
+  };
+  return {
+    schedule() { if (timer) clearTimeout(timer); timer = setTimeout(push, delay); },
+    flush() { if (timer) { clearTimeout(timer); return push(); } return last; },
+    pending: () => timer != null,
+  };
+}
+
+/**
+ * Masaüstü taşıma katmanı: önce izin listesini eşitle (flush), sonra ana süreçten iste.
+ * call(ns, method, payload) → Promise (window.desktop.call). Dönüş: ham {ok, status, url, headers, body}.
+ */
+export function createDesktopTransport({ call, flush = null }) {
+  return async ({ url, method, headers, body, target, redirect }) => {
+    if (flush) await flush();
+    return call('egress', 'fetch', { url, method, headers: headers || {}, body: body && body.length ? body : null, target, redirect });
+  };
+}
+
+// ---------------------------------------------------------------- ?file= uzaktan çizim açma kararı (K-P2)
+/**
+ * ?file= parametresi için karar (src/main.js uzaktan açma). K-P2: yalnız aynı köken ya da kullanıcı onayıyla.
+ * Dönüş {action: 'none'} (parametre yok / https değil / geçersiz / aynı köken → main.js olağan yolu) ya da
+ * {action: 'ask', url, origin} (başka köken: parametre main.js okumadan kaldırılır, kullanıcıya sorulur).
+ */
+export function fileParamDecision(search, selfOrigin) {
+  let q = null;
+  try { q = new URLSearchParams(String(search ?? '')).get('file'); } catch { return { action: 'none' }; }
+  if (!q || !/^https:\/\//i.test(q)) return { action: 'none' };
+  const u = parseUrl(q);
+  if (!u) return { action: 'none' };
+  if (selfOrigin && u.origin === String(selfOrigin).toLowerCase()) return { action: 'none' };
+  return { action: 'ask', url: u.href, origin: u.origin };
+}
+
 // ---------------------------------------------------------------- azaltma: çizim JSON'u (.vcad toNative biçimi)
 const TEXT_TYPES = new Set(['TEXT', 'MTEXT', 'ATTRIB', 'ATTDEF', 'TABLE', 'MLEADER', 'MULTILEADER', 'TOLERANCE', 'RTEXT', 'ARCALIGNEDTEXT']);
 const TEXT_KEYS = ['text', 'textOverride', 'attribs', 'attributes', 'contents', 'value', 'prompt', 'tag', 'label', 'title', 'description', 'note', 'notes'];
@@ -337,7 +406,7 @@ const TEXT_KEYS = ['text', 'textOverride', 'attribs', 'attributes', 'contents', 
 const VECTOR_KEYS = new Set(['normal', 'extrusionDirection', 'extrusion', 'direction', 'majorAxisEndPoint', 'majorAxis', 'xAxisDirection', 'xAxis', 'yAxis', 'uDirection', 'vDirection', 'scale', 'scales', 'startTangent', 'endTangent', 'tangent', 'offset', 'textDirection', 'patternBase', 'patternOffset', 'size', 'delta']);
 const META_KEY_RE = /^(author|authors|creator|createdBy|modifiedBy|lastSavedBy|lastModifiedBy|user|userName|username|owner|company|organization|email|phone|comment|comments|hyperlink|hyperlinks|keywords|subject|title|revisionBy|checkedBy|approvedBy|drawnBy|designer)$/i;
 const HEADER_KEEP_RE = /^\$?(INSUNITS|MEASUREMENT|LUNITS|LUPREC|AUNITS|AUPREC|ANGBASE|ANGDIR|LTSCALE|PSLTSCALE|TEXTSIZE|ACADVER|DIM[A-Z0-9]+)$/;
-const HEADER_GEO_RE = /^\$?(EXTMIN|EXTMAX|LIMMIN|LIMMAX|INSBASE|PEXTMIN|PEXTMAX|PINSBASE|PLIMMIN|PLIMMAX|UCSORG|UCSORIGIN|VIEWCTR|LATITUDE|LONGITUDE|NORTHDIRECTION|GEODATA)$/i;
+const HEADER_GEO_RE = /^\$?(EXTMIN|EXTMAX|LIMMIN|LIMMAX|INSBASE|PEXTMIN|PEXTMAX|PINSBASE|PLIMMIN|PLIMMAX|UCSORG|UCSORIGIN|UCSORG\w*|PUCSORG\w*|UCSBASE|PUCSBASE|VIEWCTR|TARGET|LATITUDE|LONGITUDE|NORTHDIRECTION|GEODATA)$/i;
 const DOC_KEEP = ['format', 'version', 'units', 'ltscale', 'psltscale', 'header', 'layers', 'ltypes', 'textStyles', 'blocks', 'entities'];
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
@@ -376,7 +445,10 @@ function stripTextIn(list) {
  *   stripMeta        yalnız geometri anahtarları kalır (docExt, gruplar, kısıtlar, paftalar, uid düşer); başlıkta yalnız birim /
  *                    ölçü değişkenleri kalır; yazar / kullanıcı / şirket / yorum / köprü alanları her yerde silinir
  *   toOrigin         model uzayı noktaları sınır kutusunun sol alt köşesi (0,0[,0]) olacak biçimde kaydırılır; coğrafi /
- *                    kapsam başlık değişkenleri silinir. Blok içerikleri bloğa görelidir, kaydırılmaz.
+ *                    kapsam başlık değişkenleri ve nokta değerli başlık değişkenleri silinir. Blok içerikleri bloğa görelidir,
+ *                    kaydırılmaz.
+ *   toOrigin, stripText ve stripMeta üçü de belge düzeyinde yalnız DOC_KEEP anahtarlarını bırakır: ucs, view, panels,
+ *   docExt, constraints, layouts gibi alanlar mutlak koordinat ve serbest metin taşır.
  * Dönüş: {data, report: {entities, removedText, layerMap, blockMap, shift}}
  */
 export function redactDrawing(data, opts = {}) {
@@ -404,10 +476,20 @@ export function redactDrawing(data, opts = {}) {
     for (const b of d.blocks || []) { const n = (b.entities || []).length; b.entities = stripTextIn(b.entities); report.removedText += n - b.entities.length; }
     delete d.layouts; delete d.textStyles;
   }
-  if (opts.stripMeta) {
+  // Belge düzeyinde DOC_KEEP dışındaki her şey (ucs, view, panels, panel, docExt, constraints, layouts, saved, app …)
+  // mutlak koordinat (UCS orijini, görünüm merkezi, kısıt noktaları) ve serbest metin (eklenti verisi, pano / devre adları)
+  // taşır. toOrigin ya da stripText bunlar kalırken anlamsız olur; bu yüzden üçünde de atılır.
+  if (opts.stripMeta || opts.toOrigin || opts.stripText) {
     const keep = {};
     for (const k of DOC_KEEP) if (d[k] !== undefined) keep[k] = d[k];
     d = keep;
+  }
+  if (opts.stripText) {
+    // başlıktaki serbest metin (proje adı, köprü tabanı …): yalnız birim / ölçü değişkenleri metin olarak kalır
+    if (isObj(d.header)) for (const [k, v] of Object.entries(d.header)) if (typeof v === 'string' && !HEADER_KEEP_RE.test(k)) delete d.header[k];
+    for (const l of d.layers || []) if (isObj(l)) delete l.description;
+  }
+  if (opts.stripMeta) {
     if (isObj(d.header)) d.header = Object.fromEntries(Object.entries(d.header).filter(([k]) => HEADER_KEEP_RE.test(k)));
     stripMetaKeys(d);
   }
@@ -439,8 +521,8 @@ export function redactDrawing(data, opts = {}) {
       walkPoints(d.entities, (p) => { p.x -= minx; p.y -= miny; if (typeof p.z === 'number') p.z -= dz; });
       report.shift = { x: 0 - minx, y: 0 - miny, z: 0 - dz };
     }
-    if (isObj(d.header)) for (const k of Object.keys(d.header)) if (HEADER_GEO_RE.test(k)) delete d.header[k];
-    delete d.geo; delete d.geolocation; delete d.layouts;
+    // başlıkta mutlak konum: bilinen coğrafi / kapsam değişkenleri ve nokta / sayı dizisi değerli her değişken
+    if (isObj(d.header)) for (const [k, v] of Object.entries(d.header)) if (HEADER_GEO_RE.test(k) || isPoint(v) || (Array.isArray(v) && v.length >= 2 && v.every((x) => typeof x === 'number'))) delete d.header[k];
   }
   report.entities = (d.entities || []).length;
   return { data: d, report };

@@ -10,7 +10,7 @@
 // eşitlemesi. Rıza ve kayıt bu cihazda (localStorage) tutulur; çizime yazılmaz.
 import { registerCommand, registerAction, registerMenuItem, registerTab, registerInit, getHost, setEgressGate } from '../ext-api.js';
 import { t, tn, numLocale } from '../i18n.js';
-import { createEgressGate, createConsentStore, previewText, isLoopbackUrl } from '../privacy/egress.js';
+import { createEgressGate, createConsentStore, previewText, isLoopbackUrl, createAllowSync, createDesktopTransport, fileParamDecision, cspAllows, recCovers } from '../privacy/egress.js';
 import { createAuditLog, MIN_RETENTION_DAYS, MAX_RETENTION_DAYS } from '../privacy/auditlog.js';
 
 const HAS_DOM = typeof window !== 'undefined' && typeof document !== 'undefined';
@@ -39,10 +39,19 @@ export function wrapResponse(r) {
   };
 }
 
+// masaüstü izin listesi eşitlemesi (rıza / hedef değişince; ana süreç webRequest süzgeci ve istek yolu bunu kullanır).
+// Taşıma katmanı her istekten önce flush() bekler: kayıt / rıza ile gönderim aynı tikte olsa bile liste günceldir.
+const allowSync = createAllowSync({
+  call: (patterns) => { const D = desktop(); return D ? D.call('egress', 'setAllow', { patterns }) : undefined; },
+  patterns: () => gate.allowPatterns(),
+  onError: (err) => console.warn('Çıkış izin listesi', err),
+});
+
 /** Taşıma katmanı: masaüstünde ana süreç (CSP'den bağımsız, izin listesiyle), web'de fetch (CSP ile) */
-export async function transport({ url, method, headers, body, target, redirect }) {
+export async function transport(req) {
   const D = desktop();
-  if (D) return wrapResponse(await D.call('egress', 'fetch', { url, method, headers: headers || {}, body: body && body.length ? body : null, target, redirect }));
+  if (D) return wrapResponse(await createDesktopTransport({ call: (...a) => D.call(...a), flush: () => allowSync.flush() })(req));
+  const { url, method, headers, body, redirect } = req;
   return fetch(url, { method, headers, body: body && body.length ? body : undefined, credentials: 'omit', redirect, referrerPolicy: 'no-referrer', cache: 'no-store', mode: 'cors' });
 }
 
@@ -126,14 +135,7 @@ export const gate = createEgressGate({
 });
 setEgressGate(gate);
 
-// masaüstü izin listesi eşitlemesi (rıza / hedef değişince; ana süreç webRequest süzgeci bunu kullanır)
-let syncTimer = null;
-function syncAllow() {
-  const D = desktop();
-  if (!D) return;
-  clearTimeout(syncTimer);
-  syncTimer = setTimeout(() => { D.call('egress', 'setAllow', { patterns: gate.allowPatterns() }).catch((err) => console.warn('Çıkış izin listesi', err)); }, 50);
-}
+function syncAllow() { if (desktop()) allowSync.schedule(); }
 gate.onChange(() => { syncAllow(); repaint(); });
 audit.onChange(() => repaint());
 
@@ -161,7 +163,8 @@ function privacyView() {
     if (tg.consent === 'none') return t('Rıza gerekmez (yalnız bu bilgisayar)');
     const g = granted.filter((c) => c.id === tg.id);
     if (!g.length) return t('Kapalı');
-    return g.map((c) => (c.scope ? t('Açık: {scope}', { scope: c.scope }) : t('Açık'))).join(', ');
+    return g.map((c) => (!recCovers(c, tg.origins) ? t('Adresler değişti: bir sonraki gönderimde yeniden sorulur')
+      : c.scope ? t('Açık: {scope}', { scope: c.scope }) : t('Açık'))).join(', ');
   };
   const tRows = targets.map((tg) => h('tr', {},
     h('td', { style: cell }, h('b', {}, tg.label), h('div', { class: 'muted' }, tg.purpose || '')),
@@ -255,6 +258,48 @@ registerAction('privacy', () => { openPrivacyDialog(); });
 registerMenuItem({ label: t('Gizlilik ve veri çıkışı…'), kbd: 'GIZLILIK', run: () => openPrivacyDialog() });
 registerTab({ key: 'privacy', label: t('Gizlilik'), render: (el) => { tabEl = el; el.replaceChildren(privacyView()); } });
 
+// ---------------------------------------------------------------- ?file= başka kökenden çizim (K-P2: aynı köken ya da onay)
+// Bu modül main.js gövdesinden ÖNCE değerlendirilir (import.meta.glob eager). Başka kökenli ?file= burada adres çubuğundan
+// kaldırılır; main.js onu hiç görmez ve kendiliğinden indirmez. Kullanıcıya sorulur; onaylarsa buradan indirilip açılır.
+let pendingFile = null;
+if (HAS_DOM) {
+  try {
+    const d = fileParamDecision(location.search, location.origin);
+    if (d.action === 'ask') {
+      pendingFile = d;
+      const sp = new URLSearchParams(location.search);
+      sp.delete('file');
+      const qs = sp.toString();
+      history.replaceState(history.state, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
+    }
+  } catch { /* geçersiz adres / history yok */ }
+}
+
+async function askRemoteFile(d) {
+  const entry = { target: 'url-file', origin: d.origin, method: 'GET', size: 0 };
+  const ok = H()?.confirm ? await H().confirm(t('Başka siteden çizim aç'),
+    t('Adres çubuğundaki bağlantı {origin} sitesinden bir çizim açmak istiyor. İzin verirseniz bu siteye istek gönderilir (IP adresiniz görünür); çiziminiz gönderilmez. Açılsın mı?', { origin: d.origin }), t('Aç')) : false;
+  if (!ok) { audit.append({ ...entry, result: 'denied', reason: 'consent' }); return; }
+  if (!desktop() && !cspAllows(d.url, { selfOrigin: location.origin })) {
+    audit.append({ ...entry, result: 'blocked', reason: 'csp' });
+    toast(t('{origin} kökeni web sürümünün güvenlik ilkesinde (CSP) yok. Dosyayı indirip açın.', { origin: d.origin }), true);
+    return;
+  }
+  let status = null;
+  try {
+    const r = await fetch(d.url, { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', mode: 'cors' });
+    status = r.status;
+    audit.append({ ...entry, result: 'sent', status });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const buf = await r.arrayBuffer();
+    const name = decodeURIComponent(new URL(d.url).pathname.split('/').pop() || 'cizim.dxf');
+    await window.voltcad?.openBuffer?.(name, buf);
+  } catch (err) {
+    if (status == null) audit.append({ ...entry, result: 'error', reason: String(err?.message || err).slice(0, 200) });
+    toast(t('Uzak dosya açılamadı: {msg}', { msg: err?.message || String(err) }), true);
+  }
+}
+
 registerInit(() => {
   if (!HAS_DOM) return;
   const D = desktop();
@@ -263,12 +308,5 @@ registerInit(() => {
     // ana süreç süzgecinin kestiği istekler denetim kaydına düşer
     try { D.on?.('egress', 'blocked', (d) => audit.append({ target: 'webRequest', origin: d?.origin || '', method: '', size: 0, result: 'blocked', reason: 'webRequest', at: d?.at })); } catch { /* eski kabuk */ }
   }
-  // ?file= ile uzak çizim: yalnız aynı köken (K-P2). Başka köken CSP'de yok; main.js'in isteği tarayıcıca engellenir.
-  try {
-    const q = new URLSearchParams(location.search).get('file');
-    if (q && /^https:\/\//i.test(q) && new URL(q).origin !== location.origin) {
-      audit.append({ target: 'url-file', origin: new URL(q).origin, method: 'GET', size: 0, result: 'blocked', reason: 'csp' });
-      setTimeout(() => toast(t('Başka bir siteden çizim açma (?file=) güvenlik nedeniyle kapalı: {origin}. Dosyayı indirip açın.', { origin: new URL(q).origin }), true), 3000);
-    }
-  } catch { /* geçersiz adres */ }
+  if (pendingFile) { const d = pendingFile; pendingFile = null; setTimeout(() => { askRemoteFile(d); }, 300); }
 });

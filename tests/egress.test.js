@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import {
   CSP_CONNECT, CSP_POLICY, normPattern, originMatches, parseUrl, cspAllows, isLoopbackHost, isPrivateHost,
   createEgressGate, createConsentStore, normTarget, redactDrawing, redactGltf, gltfBounds, sha256Hex, toBytes, previewText, EgressError,
+  createAllowSync, createDesktopTransport, fileParamDecision, recCovers,
 } from '../src/privacy/egress.js';
 import { createAuditLog, normEntry, normRetention, DEFAULT_RETENTION_DAYS } from '../src/privacy/auditlog.js';
 
@@ -192,8 +193,8 @@ test('rıza deposu: varsayılan kapalı, proje kapsamı, kalıcılık, izin list
   const st = memStore();
   const c = createConsentStore(st);
   assert.equal(c.has('a'), false);
-  c.grant('a', '', 5);
-  c.grant('b', 'proje-1', 6);
+  c.grant('a', '', 5, ['https://a.com']);
+  c.grant('b', 'proje-1', 6, ['https://*.b.com']);
   assert.ok(createConsentStore(st).has('a'), 'kalıcı');
   assert.ok(c.has('b', 'proje-1'));
   assert.equal(c.has('b', 'proje-2'), false);
@@ -204,7 +205,8 @@ test('rıza deposu: varsayılan kapalı, proje kapsamı, kalıcılık, izin list
   gate.register({ id: 'b', origins: ['https://*.b.com'], scope: 'project' });
   gate.register({ id: 'c', origins: ['https://c.com'] });
   gate.register({ id: 'lan', origins: ['ws://192.168.1.2:8787'], lan: true });
-  c.grant('lan');
+  c.grant('lan', '', 7, ['ws://192.168.1.2:8787']);
+  c.grant('c', '', 8); // kökensiz kayıt hiçbir kökeni kapsamaz
   assert.deepEqual(gate.allowPatterns(), ['https://*.b.com', 'https://a.com', { pattern: 'ws://192.168.1.2:8787', lan: true }]);
   await gate.send({ target: 'b', scope: 'proje-1', url: 'https://x.b.com/' });
   await assert.rejects(gate.send({ target: 'b', scope: 'proje-2', url: 'https://x.b.com/' }), (e) => e.code === 'NO_CONSENT');
@@ -443,4 +445,147 @@ test('eklenti ağ vekili kapıdan geçer (src/ext/pluginhost.js tek çağrı)', 
   const src = fs.readFileSync(new URL('../src/ext/pluginhost.js', import.meta.url), 'utf8');
   assert.match(src, /'net\.fetch': async \(\[req\]\) => \{[\s\S]*?await egressSend\(\{ target: \{ id: `plugin:\$\{m\.id\}`/);
   assert.ok(!/[^.\w]fetch\(req\.url/.test(src), 'doğrudan fetch kalmamalı');
+});
+
+// ---------------------------------------------------------------- inceleme düzeltmeleri
+test('masaüstü: aynı tikte kayıt + gönderim (consent:none) ana süreç izin listesi güncellenmeden ağa çıkmaz', async () => {
+  // sahte ana süreç: setAllow eşzamansız (IPC gecikmesi), fetch izin listesini denetler (electron/ipc/egress.cjs doRequest gibi)
+  let allow = [];
+  const mainCalls = [];
+  const call = async (ns, method, p) => {
+    mainCalls.push(method);
+    await new Promise((r) => setImmediate(r));
+    if (method === 'setAllow') { allow = p.patterns.map((x) => (typeof x === 'string' ? x : x.pattern)); return { patterns: allow }; }
+    if (method === 'fetch') {
+      if (!allow.some((o) => originMatches(o, p.url))) throw Object.assign(new Error('NOT_ALLOWED'), { code: 'NOT_ALLOWED' });
+      return { ok: true, status: 200, url: p.url, headers: {}, body: new Uint8Array(0) };
+    }
+    throw new Error('bilinmeyen ' + method);
+  };
+  let gate = null;
+  const sync = createAllowSync({ call: (patterns) => call('egress', 'setAllow', { patterns }), patterns: () => gate.allowPatterns(), delay: 50 });
+  const audit = createAuditLog();
+  gate = createEgressGate({ transport: createDesktopTransport({ call, flush: () => sync.flush() }), audit, env: 'desktop', ui: null });
+  gate.onChange(() => sync.schedule());
+  gate.register({ id: 'ollama', origins: ['http://127.0.0.1:11434'], consent: 'none' });
+  const r = await gate.send({ target: 'ollama', url: 'http://127.0.0.1:11434/api/tags' });
+  assert.equal(r.status, 200);
+  assert.deepEqual(mainCalls, ['setAllow', 'fetch'], 'fetch öncesi izin listesi itilir');
+  assert.equal(sync.pending(), false, 'bekleyen zamanlayıcı kalmaz');
+  // satır içi tanım (egressSend({target: {...}})) da aynı tikte çalışır
+  const r2 = await gate.send({ target: { id: 'yerel2', origins: ['http://localhost:8080'], consent: 'none' }, url: 'http://localhost:8080/x' });
+  assert.equal(r2.status, 200);
+  assert.deepEqual(audit.list().map((e) => e.result), ['sent', 'sent']);
+  // flush bekleyen yokken süren itmeyi bekler, yeni itme yapmaz
+  await sync.flush();
+  assert.equal(mainCalls.filter((m) => m === 'setAllow').length, 2);
+});
+
+test('rıza köken kümesine bağlı: hedefin kökenleri genişleyince yeniden sorulur, izin listesine eklenmez', async () => {
+  const net = fakeNet();
+  let asks = 0, answer = true;
+  const gate = createEgressGate({ transport: net.transport, env: 'desktop', ui: { askConsent: async () => { asks++; return answer; }, preview: async () => true } });
+  const v1 = { id: 'plugin:x', origins: ['https://a.example'] };
+  await gate.send({ target: v1, url: 'https://a.example/1' });
+  assert.equal(asks, 1);
+  assert.deepEqual(gate.consent.list()[0].origins, ['https://a.example']);
+  assert.deepEqual(gate.allowPatterns(), ['https://a.example']);
+  // eklenti güncellemesi manifest.network'e b.example ekler
+  const v2 = { id: 'plugin:x', origins: ['https://a.example', 'https://b.example'] };
+  answer = false;
+  await assert.rejects(gate.send({ target: v2, url: 'https://b.example/1' }), (e) => e.code === 'NO_CONSENT');
+  assert.equal(asks, 2, 'yeni köken için rıza yeniden sorulur');
+  assert.equal(net.calls.length, 1);
+  assert.deepEqual(gate.allowPatterns(), [], 'eski rıza genişleyen kümeyi izin listesine sokmaz');
+  assert.equal(gate.hasConsent('plugin:x'), false);
+  answer = true;
+  await gate.send({ target: v2, url: 'https://b.example/1' });
+  assert.equal(asks, 3);
+  assert.deepEqual(gate.allowPatterns(), ['https://a.example', 'https://b.example']);
+  // köken kümesi daralırsa (alt küme) rıza geçerli kalır
+  await gate.send({ target: v1, url: 'https://a.example/2' });
+  assert.equal(asks, 3);
+  assert.equal(recCovers({ origins: ['https://a.example'] }, ['https://a.example']), true);
+  assert.equal(recCovers({ at: 1 }, ['https://a.example']), false, 'kökensiz eski kayıt kapsamaz');
+});
+
+test('azaltma: toNative biçimli belge (ucs, view, docExt, panels, constraints) — özgün koordinat ve metin kalmaz', () => {
+  const doc = {
+    format: 'voltcad', version: 3, uid: 'u-1', units: 4, ltscale: 1,
+    header: { INSUNITS: 4, $PROJECTNAME: 'ACME Fabrikası', $UCSORG: { x: 512345, y: 4212345, z: 0 }, $SOMEPT: [512345.5, 4212345.5] },
+    layers: [{ name: '0' }, { name: 'PANO', description: 'ACME müşteri katmanı' }],
+    entities: [
+      { uid: 'e1', type: 'LINE', layer: 'PANO', startPoint: { x: 512000, y: 4212000 }, endPoint: { x: 512100, y: 4212050 } },
+      { uid: 'e2', type: 'TEXT', layer: 'PANO', text: 'Devre ACME-K1', startPoint: { x: 512010, y: 4212010 } },
+    ],
+    blocks: [],
+    constraints: [{ type: 'fix', point: { x: 512000.25, y: 4212000.25 } }],
+    idMap: [1, 2], groups: [{ name: 'ACME-GRUP' }],
+    layouts: [{ name: 'Pafta ACME', entities: [] }],
+    ucs: { origin: { x: 512111, y: 4212111 }, xAxis: { x: 1, y: 0 } },
+    view: { cx: 512222.5, cy: 4212222.5, s: 0.1 },
+    panels: [{ name: 'ACME Ana Pano', location: { x: 512333, y: 4212333 } }],
+    panel: { name: 'ACME Tali Pano' },
+    docExt: { circuits: { 'K1': { label: 'ACME aydınlatma', at: [512444, 4212444] } } },
+    saved: { by: 'Ahmet' }, app: { recent: 'C:/Musteri/ACME' },
+  };
+  const coords = ['512000', '512010', '512100', '512111', '512222', '512333', '512444', '512345', '4212'];
+  const words = ['ACME', 'Ahmet', 'Musteri', 'Devre'];
+  for (const opts of [{ toOrigin: true, stripText: true }, { toOrigin: true }, { stripText: true }]) {
+    const { data } = redactDrawing(doc, opts);
+    const s = JSON.stringify(data);
+    for (const k of ['ucs', 'view', 'panels', 'panel', 'docExt', 'constraints', 'saved', 'app', 'layouts', 'groups', 'idMap', 'uid']) assert.ok(!(k in data), `${JSON.stringify(opts)}: ${k} kalmamalı`);
+    if (opts.toOrigin) for (const c of coords) assert.ok(!s.includes(c), `${JSON.stringify(opts)}: koordinat kalmamalı ${c}`);
+    if (opts.stripText) for (const w of ['Devre', 'Fabrikası']) assert.ok(!s.includes(w), `${JSON.stringify(opts)}: metin kalmamalı ${w}`);
+    if (opts.stripText) assert.ok(!s.includes('müşteri katmanı'), 'katman açıklaması kalmamalı');
+  }
+  const { data: both } = redactDrawing(doc, { toOrigin: true, stripText: true, stripLayerNames: true });
+  const s = JSON.stringify(both);
+  for (const x of [...coords, ...words]) assert.ok(!s.includes(x), `kalmamalı: ${x}`);
+  assert.deepEqual(both.header, { INSUNITS: 4 });
+  assert.deepEqual(both.entities[0].startPoint, { x: 0, y: 0 });
+});
+
+test('?file= kararı (K-P2): aynı köken olağan yol; başka köken (mağaza kökenleri dahil) kullanıcıya sorulur', () => {
+  const self = 'https://voltcad.github.io';
+  assert.deepEqual(fileParamDecision('', self), { action: 'none' });
+  assert.deepEqual(fileParamDecision('?x=1', self), { action: 'none' });
+  assert.deepEqual(fileParamDecision('?file=http://a.com/a.dxf', self), { action: 'none' }, 'https dışı main.js de açmaz');
+  assert.deepEqual(fileParamDecision('?file=https://voltcad.github.io/ornek/a.dxf', self), { action: 'none' }, 'aynı köken');
+  for (const u of ['https://raw.githubusercontent.com/u/r/main/a.dxf', 'https://baskasi.github.io/a.dxf', 'https://api.openai.com/a.dxf', 'https://evil.example/a.dxf']) {
+    const d = fileParamDecision('?file=' + encodeURIComponent(u), self);
+    assert.equal(d.action, 'ask', u);
+    assert.equal(d.url, u);
+    assert.equal(d.origin, new URL(u).origin);
+  }
+  assert.equal(fileParamDecision('?file=https://user:pw@a.com/a.dxf', self).action, 'none', 'kullanıcı bilgili adres geçersiz');
+  // privacy.js parametreyi main.js okumadan kaldırır (ext modülleri main.js gövdesinden önce değerlendirilir)
+  const src = fs.readFileSync(new URL('../src/ext/privacy.js', import.meta.url), 'utf8');
+  assert.match(src, /fileParamDecision\(location\.search, location\.origin\)[\s\S]*?sp\.delete\('file'\)[\s\S]*?history\.replaceState/);
+  const main = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.ok(main.indexOf("import.meta.glob('./ext/*.js', { eager: true })") < main.indexOf("get('file')"), 'ext modülleri ?file= okumasından önce yüklenir');
+});
+
+test('ana süreç yanıt gövdesi sıkı kopya (paylaşılan Buffer havuzu işleyiciye sızmaz)', async () => {
+  const { EventEmitter } = await import('node:events');
+  eg._reset();
+  eg.setAllow(['https://a.com']);
+  const net = {
+    request() {
+      const r = new EventEmitter();
+      r.setHeader = () => {}; r.write = () => {}; r.abort = () => {};
+      r.end = () => setImmediate(() => {
+        const res = new EventEmitter();
+        res.statusCode = 200; res.headers = {};
+        r.emit('response', res);
+        res.emit('data', Buffer.from('kısa')); res.emit('data', Buffer.from(' yanıt')); res.emit('end');
+      });
+      return r;
+    },
+  };
+  const out = await eg.doRequest(net, { url: 'https://a.com/k' });
+  assert.equal(Buffer.from(out.body).toString(), 'kısa yanıt');
+  assert.equal(out.body.byteOffset, 0);
+  assert.equal(out.body.buffer.byteLength, out.body.byteLength, 'arka ArrayBuffer yalnız gövde kadar');
+  eg._reset();
 });

@@ -9,7 +9,10 @@
   "\"{target}\" için veri gönderme rızası yok; gönderilmedi": "No consent to send data to \"{target}\"; nothing was sent",
   "Gönderim iptal edildi": "Sending cancelled",
   "Ağ isteği başarısız: {message}": "Network request failed: {message}",
-  "{n} bayt": { "one": "{n} byte", "other": "{n} bytes" },
+  "{n} bayt": {
+    "one": "{n} byte",
+    "other": "{n} bytes"
+  },
   "{v} KB": "{v} KB",
   "Veri gönderme izni": "Permission to send data",
   "\"{target}\" makinenizin dışına veri göndermek istiyor.": "\"{target}\" wants to send data off this computer.",
@@ -46,7 +49,10 @@
   "Denetim kaydı": "Audit log",
   "Saklama süresi (gün)": "Retention (days)",
   "CSV olarak dışa aktar": "Export as CSV",
-  "{n} kayıt · içerik saklanmaz, yalnız zaman, hedef, köken, boyut ve SHA-256 özeti": { "one": "{n} entry · no content is stored, only time, target, origin, size and SHA-256 hash", "other": "{n} entries · no content is stored, only time, target, origin, size and SHA-256 hash" },
+  "{n} kayıt · içerik saklanmaz, yalnız zaman, hedef, köken, boyut ve SHA-256 özeti": {
+    "one": "{n} entry · no content is stored, only time, target, origin, size and SHA-256 hash",
+    "other": "{n} entries · no content is stored, only time, target, origin, size and SHA-256 hash"
+  },
   "Zaman": "Time",
   "Gizlilik ve veri çıkışı": "Privacy and data egress",
   "Katman ve blok adlarını kaldır": "Remove layer and block names",
@@ -56,12 +62,15 @@
   "Yalnız seçili nesneler": "Selected objects only",
   "Gizlilik ve veri çıkışı…": "Privacy and data egress…",
   "Gizlilik": "Privacy",
-  "Başka bir siteden çizim açma (?file=) güvenlik nedeniyle kapalı: {origin}. Dosyayı indirip açın.": "Opening a drawing from another site (?file=) is disabled for security: {origin}. Download the file and open it.",
   "Eklenti: {name}": "Plugin: {name}",
   "Eklentinin manifestte bildirdiği adreslere ağ isteği": "Network requests to the addresses declared in the plugin manifest",
   "Bu adres çıkış izin listesinde değil: {origin}": "This address is not on the egress allow list: {origin}",
   "Yönlendirmeye izin verilmiyor": "Redirects are not allowed",
   "Çok fazla yönlendirme": "Too many redirects",
   "Ağ modülü yok": "Network module not available",
-  "Ağ isteği zaman aşımına uğradı": "The network request timed out"
+  "Ağ isteği zaman aşımına uğradı": "The network request timed out",
+  "Adresler değişti: bir sonraki gönderimde yeniden sorulur": "Addresses changed: you will be asked again on the next send",
+  "Başka siteden çizim aç": "Open a drawing from another site",
+  "Adres çubuğundaki bağlantı {origin} sitesinden bir çizim açmak istiyor. İzin verirseniz bu siteye istek gönderilir (IP adresiniz görünür); çiziminiz gönderilmez. Açılsın mı?": "The link in the address bar wants to open a drawing from {origin}. If you allow it, a request is sent to that site (your IP address is visible to it); your drawing is not sent. Open it?",
+  "{origin} kökeni web sürümünün güvenlik ilkesinde (CSP) yok. Dosyayı indirip açın.": "The origin {origin} is not in the web version's security policy (CSP). Download the file and open it."
 }
