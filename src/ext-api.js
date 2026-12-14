@@ -661,3 +661,24 @@ export function egressSend(req) {
 import { agentToolRegistry } from './agent/registry.js';
 export { agentToolRegistry };
 export function registerAgentTool(def) { return agentToolRegistry.register(def); }
+// --- Dalga 4: collab-model ---
+// Ortak çalışma veri modeli (src/collab/{model,crdt-adapter,fracindex,blobs}.js; docs/features/collab-model.md).
+// Eklenti verisi ortak oturumda YALNIZ bu kayıtla senkronize edilir; kayıtsız veri yerelde kalır ve arayüzde listelenir.
+//   registerCollabField({key, scope?, label?}) → çıkış işlevi
+//       scope 'doc'     (varsayılan) .vcad docExt[key] (registerNativeHook verisi) — tek değer, son yazan kazanır
+//       scope 'project' .vcad üst düzey alanı (ör. 'panels') — tek değer, son yazan kazanır
+//       scope 'entity'  nesne özelliği e[key] — nesnede kendi alan grubu (geometri/renk düzenlemesiyle karışmaz)
+//       Yerleşik alanlar (uid, type, layer, renk…, vcad üst düzey alanları, view/ucs/saved/app) kaydedilemez; 'entity'
+//       anahtarı eklenti ad alanında olmalı ('_x' ya da 'eklenti.alan'; çekirdeğin geometri '_' alanları hariç).
+//       Kurallar src/collab/fields.js normalizeCollabField'dadır. Aynı (kapsam, anahtar) ikinci kez kaydedilemez.
+//   collabFields() → kayıtlı alanların kopyası (model.js vcadToSnapshot/unsyncedKeys için `fields` seçeneği)
+import { normalizeCollabField } from './collab/fields.js'; // kurallar tek yerde (model.js ile ortak)
+registry.collabFields = registry.collabFields || [];
+export function registerCollabField(f) {
+  const { key, scope, label } = normalizeCollabField(f);
+  if (registry.collabFields.some((x) => x.key === key && x.scope === scope)) throw new Error(t('Ortak çalışma alanı: {key} zaten kayıtlı', { key }));
+  const rec = Object.freeze({ key, scope, label });
+  registry.collabFields.push(rec);
+  return () => { const i = registry.collabFields.indexOf(rec); if (i >= 0) registry.collabFields.splice(i, 1); };
+}
+export function collabFields() { return registry.collabFields.slice(); }
