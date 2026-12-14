@@ -13,6 +13,7 @@
 //   Ondalık ayırıcı nokta (.) — virgül bağımsız değişken ayırıcıdır.
 // Döngü tespiti: bağımlılık çizgesinde derinlik öncelikli arama (beyaz/gri/siyah); döngü yolu raporlanır.
 import { DIMENSIONAL, nextDimName, consIds } from './constraints.js';
+import { t } from './i18n.js';
 
 export const MAX_EXPR = 1000;
 const MAX_DEPTH = 64;
@@ -65,7 +66,7 @@ export class ExprError extends Error {}
 /** İfade → simgeler [{t:'num'|'id'|'op'|'(' |')'|',', v, pos, unit?}] */
 export function tokenize(src) {
   const s = String(src ?? '');
-  if (s.length > MAX_EXPR) throw new ExprError(`İfade çok uzun (en çok ${MAX_EXPR} karakter)`);
+  if (s.length > MAX_EXPR) throw new ExprError(t('İfade çok uzun (en çok {max} karakter)', { max: MAX_EXPR }));
   const out = [];
   let i = 0;
   while (i < s.length) {
@@ -73,13 +74,13 @@ export function tokenize(src) {
     if (/\s/.test(ch)) { i++; continue; }
     if (/[0-9.]/.test(ch)) {
       const m = /^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.exec(s.slice(i));
-      if (!m) throw new ExprError(`Geçersiz sayı (konum ${i + 1})`);
+      if (!m) throw new ExprError(t('Geçersiz sayı (konum {pos})', { pos: i + 1 }));
       const tok = { t: 'num', v: Number(m[0]), pos: i };
       i += m[0].length;
       // bitişik birim soneki
       const um = /^(mm|cm|km|m|in|ft|deg|rad|°)(?![A-Za-z0-9_ÇĞİÖŞÜçğıöşü])/.exec(s.slice(i));
       if (um) { tok.unit = um[1]; i += um[1].length; }
-      if (!Number.isFinite(tok.v)) throw new ExprError(`Geçersiz sayı (konum ${tok.pos + 1})`);
+      if (!Number.isFinite(tok.v)) throw new ExprError(t('Geçersiz sayı (konum {pos})', { pos: tok.pos + 1 }));
       out.push(tok);
       continue;
     }
@@ -106,11 +107,11 @@ export function tokenize(src) {
  */
 export function parseExpr(src) {
   const toks = tokenize(src);
-  if (!toks.length) throw new ExprError('Boş ifade');
+  if (!toks.length) throw new ExprError(t('Boş ifade'));
   let p = 0, depth = 0;
   const peek = () => toks[p];
-  const want = (t) => { const k = toks[p]; if (!k || k.t !== t) throw new ExprError(`'${t}' bekleniyordu${k ? ` (konum ${k.pos + 1})` : ' (ifade bitti)'}`); p++; return k; };
-  const enter = () => { if (++depth > MAX_DEPTH) throw new ExprError('İfade çok derin iç içe'); };
+  const want = (ty) => { const k = toks[p]; if (!k || k.t !== ty) throw new ExprError(k ? t("'{tok}' bekleniyordu (konum {pos})", { tok: ty, pos: k.pos + 1 }) : t("'{tok}' bekleniyordu (ifade bitti)", { tok: ty })); p++; return k; };
+  const enter = () => { if (++depth > MAX_DEPTH) throw new ExprError(t('İfade çok derin iç içe')); };
   const expr = () => {
     enter();
     let a = term();
@@ -134,7 +135,7 @@ export function parseExpr(src) {
   };
   const primary = () => {
     const k = toks[p];
-    if (!k) throw new ExprError('İfade beklenmedik şekilde bitti');
+    if (!k) throw new ExprError(t('İfade beklenmedik şekilde bitti'));
     if (k.t === 'num') { p++; return k.unit ? { k: 'num', v: k.v, unit: k.unit } : { k: 'num', v: k.v }; }
     if (k.t === '(') { p++; const a = expr(); want(')'); return a; }
     if (k.t === 'id') {
@@ -147,8 +148,8 @@ export function parseExpr(src) {
         if (peek()?.t !== ')') { args.push(expr()); while (peek()?.t === ',') { p++; args.push(expr()); } }
         want(')');
         const n = FUNCS[f][0];
-        if (n >= 0 && args.length !== n) throw new ExprError(`${f}() ${n} bağımsız değişken alır`);
-        if (n < 0 && !args.length) throw new ExprError(`${f}() en az bir bağımsız değişken alır`);
+        if (n >= 0 && args.length !== n) throw new ExprError(t('{f}() {n} bağımsız değişken alır', { f, n }));
+        if (n < 0 && !args.length) throw new ExprError(t('{f}() en az bir bağımsız değişken alır', { f }));
         return { k: 'call', f, args };
       }
       const c = k.v.toLowerCase();
@@ -195,10 +196,10 @@ export function evalAst(ast, lookup, opts = {}) {
         const a = ev(n.a), b = ev(n.b);
         switch (n.op) {
           case '+': return a + b; case '-': return a - b; case '*': return a * b;
-          case '/': if (b === 0) throw new ExprError('Sıfıra bölme'); return a / b;
-          case '%': if (b === 0) throw new ExprError('Sıfıra göre mod'); return a % b;
+          case '/': if (b === 0) throw new ExprError(t('Sıfıra bölme')); return a / b;
+          case '%': if (b === 0) throw new ExprError(t('Sıfıra göre mod')); return a % b;
           case '^': return Math.pow(a, b);
-          default: throw new ExprError(`Bilinmeyen işleç ${n.op}`);
+          default: throw new ExprError(t('Bilinmeyen işleç {op}', { op: n.op }));
         }
       }
       case 'call': return FUNCS[n.f][1](...n.args.map(ev));
@@ -206,7 +207,7 @@ export function evalAst(ast, lookup, opts = {}) {
     }
   };
   const v = ev(ast);
-  if (!Number.isFinite(v)) throw new ExprError('Sonuç sayı değil (tanım dışı değer)');
+  if (!Number.isFinite(v)) throw new ExprError(t('Sonuç sayı değil (tanım dışı değer)'));
   return v;
 }
 
@@ -214,7 +215,7 @@ export function evalAst(ast, lookup, opts = {}) {
 export function evaluate(src, env = {}, opts = {}) {
   const ast = parseExpr(src);
   const get = env instanceof Map ? (n) => env.get(n) : (n) => (Object.prototype.hasOwnProperty.call(env, n) ? env[n] : undefined);
-  return evalAst(ast, (n) => { const v = get(n); if (!Number.isFinite(v)) throw new ExprError(`Tanımsız ad: ${n}`); return v; }, opts);
+  return evalAst(ast, (n) => { const v = get(n); if (!Number.isFinite(v)) throw new ExprError(t('Tanımsız ad: {name}', { name: n })); return v; }, opts);
 }
 
 /**
@@ -237,7 +238,7 @@ export function evaluateAll(defs, opts = {}) {
   const stack = [];
   const visit = (n) => {
     if (color.get(n) === 2) return;
-    if (color.get(n) === 1) { const i = stack.indexOf(n); const cyc = [...stack.slice(i), n]; cycles.push(cyc); for (const x of stack.slice(i)) if (!errors.has(x)) errors.set(x, `Döngüsel başvuru: ${cyc.join(' → ')}`); return; }
+    if (color.get(n) === 1) { const i = stack.indexOf(n); const cyc = [...stack.slice(i), n]; cycles.push(cyc); for (const x of stack.slice(i)) if (!errors.has(x)) errors.set(x, t('Döngüsel başvuru: {cycle}', { cycle: cyc.join(' → ') })); return; }
     color.set(n, 1); stack.push(n);
     const ast = asts.get(n);
     if (ast) for (const r of refsOf(ast)) if (byName.has(r)) visit(r);
@@ -246,8 +247,8 @@ export function evaluateAll(defs, opts = {}) {
     try {
       const v = evalAst(ast, (r) => {
         if (values.has(r)) return values.get(r);
-        if (errors.has(r)) throw new ExprError(`${r} hatalı`);
-        throw new ExprError(`Tanımsız ad: ${r}`);
+        if (errors.has(r)) throw new ExprError(t('{name} hatalı', { name: r }));
+        throw new ExprError(t('Tanımsız ad: {name}', { name: r }));
       }, opts);
       values.set(n, v); order.push(n);
     } catch (err) { errors.set(n, err.message); }
@@ -258,7 +259,7 @@ export function evaluateAll(defs, opts = {}) {
 
 // ---------------------------------------------------------------- belge bağlama
 
-export const PARAM_UNITS = { len: 'Uzunluk', ang: 'Açı', none: 'Birimsiz' };
+export const PARAM_UNITS = { len: t('Uzunluk'), ang: t('Açı'), none: t('Birimsiz') };
 const UNIT_OF = { LEN: 'len', DX: 'len', DY: 'len', RAD: 'len', DIA: 'len', ANG: 'ang' };
 
 /** Belgenin kullanıcı parametreleri ([{name, expr, unit, desc, value}]) */
@@ -293,8 +294,8 @@ export function validDimValue(type, v, c = null) {
   return v > 0;
 }
 /** validDimValue reddinin açıklaması */
-export const dimValueHint = (type, c = null) => (type === 'DX' || type === 'DY' ? 'negatif olamaz'
-  : type === 'ANG' ? (c && !c.b ? 'yay açısı 0 ile 360 arasında olmalı' : '−360 ile 360 arasında olmalı') : 'pozitif olmalı');
+export const dimValueHint = (type, c = null) => (type === 'DX' || type === 'DY' ? t('negatif olamaz')
+  : type === 'ANG' ? (c && !c.b ? t('yay açısı 0 ile 360 arasında olmalı') : t('−360 ile 360 arasında olmalı')) : t('pozitif olmalı'));
 
 const snapState = (doc) => ({
   params: structuredClone(getParams(doc)),
@@ -318,9 +319,9 @@ export function updateParams(doc, label, mutate) {
     // ad çakışmaları
     const names = new Set();
     for (const d of allDefs(doc)) {
-      if (!validName(d.name)) throw new ExprError(`Geçersiz ad: "${d.name}" (harfle başlamalı; harf, rakam, _ — fonksiyon/sabit adı olamaz)`);
+      if (!validName(d.name)) throw new ExprError(t('Geçersiz ad: "{name}" (harfle başlamalı; harf, rakam, _ — fonksiyon/sabit adı olamaz)', { name: d.name }));
       const key = d.name.toLocaleUpperCase('tr');
-      if (names.has(key)) throw new ExprError(`Ad zaten kullanılıyor: ${d.name}`);
+      if (names.has(key)) throw new ExprError(t('Ad zaten kullanılıyor: {name}', { name: d.name }));
       names.add(key);
     }
     const r = evaluateDoc(doc);
@@ -330,7 +331,7 @@ export function updateParams(doc, label, mutate) {
     for (const c of dimConstraints(doc)) {
       if (!c.name || !r.values.has(c.name)) continue;
       const v = r.values.get(c.name);
-      if (!validDimValue(c.type, v, c)) throw new ExprError(`${c.name}: geçersiz değer ${fmtNum(v)} (${dimValueHint(c.type, c)})`);
+      if (!validDimValue(c.type, v, c)) throw new ExprError(t('{name}: geçersiz değer {v} ({hint})', { name: c.name, v: fmtNum(v), hint: dimValueHint(c.type, c) }));
       if (Math.abs(v - c.value) > 1e-12 * Math.max(1, Math.abs(v))) { c.value = v; changed.push(c); }
     }
     const after = snapState(doc);
@@ -338,7 +339,7 @@ export function updateParams(doc, label, mutate) {
     const extra = doc.solveConstraints(locked);
     if (changed.length && doc.lastSolveError > 1e-6) {
       // çözülemiyor: geri al
-      throw new ExprError(`Kısıtlar bu değerlerle sağlanamıyor (kalan hata ${doc.lastSolveError.toExponential(2)}) — değişiklik uygulanmadı`);
+      throw new ExprError(t('Kısıtlar bu değerlerle sağlanamıyor (kalan hata {err}) — değişiklik uygulanmadı', { err: doc.lastSolveError.toExponential(2) }));
     }
     doc.commit(label, extra, { undo: () => putState(doc, before), redo: () => putState(doc, after) });
     return { values: r.values, changed };
@@ -351,7 +352,7 @@ export function updateParams(doc, label, mutate) {
 /** Kullanıcı parametresi ekler / günceller (ifade ya da sayı) */
 export function setParam(doc, name, expr, extra = {}) {
   const src = typeof expr === 'number' ? fmtNum(expr) : String(expr ?? '').trim();
-  return updateParams(doc, `Parametre: ${name}`, () => {
+  return updateParams(doc, t('Parametre: {name}', { name }), () => {
     const dim = dimConstraints(doc).find((c) => c.name === name);
     if (dim) { dim.expr = src; return; }
     const ps = getParams(doc);
@@ -363,8 +364,8 @@ export function setParam(doc, name, expr, extra = {}) {
 /** Parametreyi siler (başka formüller kullanıyorsa hata) */
 export function deleteParam(doc, name) {
   const users = allDefs(doc).filter((d) => d.name !== name && (() => { try { return refsOf(parseExpr(d.expr)).has(name); } catch { return false; } })());
-  if (users.length) throw new ExprError(`${name} şu formüllerde kullanılıyor: ${users.map((d) => d.name).join(', ')}`);
-  return updateParams(doc, `Parametre sil: ${name}`, () => { doc.vcParams = getParams(doc).filter((p) => p.name !== name); });
+  if (users.length) throw new ExprError(t('{name} şu formüllerde kullanılıyor: {list}', { name, list: users.map((d) => d.name).join(', ') }));
+  return updateParams(doc, t('Parametre sil: {name}', { name }), () => { doc.vcParams = getParams(doc).filter((p) => p.name !== name); });
 }
 
 /** Ad → değer (parametre ya da adlı boyutsal kısıt; yoksa undefined) */

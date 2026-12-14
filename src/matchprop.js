@@ -3,16 +3,18 @@
 // lineweight, thickness, TEXT/MTEXT/ATTDEF/ATTRIB textHeight + styleName, DIMENSION ölçü stili alanları,
 // HATCH patternName / solidFill / patternType / patternAngle / patternScale / definitionLines.
 
+import { t } from './i18n.js';
+
 export const MATCH_PROPS = [
-  { key: 'layer', label: 'Katman', short: 'Katman' },
-  { key: 'color', label: 'Renk', short: 'Renk' },
-  { key: 'linetype', label: 'Çizgi tipi', short: 'Çizgi tipi' },
-  { key: 'ltscale', label: 'Çizgi tipi ölçeği', short: 'Ç.tipi ölçeği' },
-  { key: 'lineweight', label: 'Çizgi kalınlığı (lineweight)', short: 'Çizgi kalınlığı' },
-  { key: 'thickness', label: 'Kalınlık (thickness — 3B yükseklik)', short: 'Kalınlık' },
-  { key: 'text', label: 'Yazı: yükseklik ve yazı stili', short: 'Yazı' },
-  { key: 'dim', label: 'Ölçü: ölçü stili ve ölçü özellikleri', short: 'Ölçü' },
-  { key: 'hatch', label: 'Tarama: desen, ölçek, açı', short: 'Tarama' },
+  { key: 'layer', label: t('Katman'), short: t('Katman') },
+  { key: 'color', label: t('Renk'), short: t('Renk') },
+  { key: 'linetype', label: t('Çizgi tipi'), short: t('Çizgi tipi') },
+  { key: 'ltscale', label: t('Çizgi tipi ölçeği'), short: t('Ç.tipi ölçeği') },
+  { key: 'lineweight', label: t('Çizgi kalınlığı (lineweight)'), short: t('Çizgi kalınlığı') },
+  { key: 'thickness', label: t('Kalınlık (thickness — 3B yükseklik)'), short: t('Kalınlık') },
+  { key: 'text', label: t('Yazı: yükseklik ve yazı stili'), short: t('Yazı') },
+  { key: 'dim', label: t('Ölçü: ölçü stili ve ölçü özellikleri'), short: t('Ölçü') },
+  { key: 'hatch', label: t('Tarama: desen, ölçek, açı'), short: t('Tarama') },
 ];
 
 export const defaultMatchSettings = () => Object.fromEntries(MATCH_PROPS.map((p) => [p.key, true]));
@@ -34,7 +36,7 @@ const ltNorm = (s) => { const u = String(s || '').toUpperCase(); return u === 'B
 /** Ayarlar kısa metni (istem satırı için) */
 export function settingsSummary(settings) {
   const on = MATCH_PROPS.filter((p) => settings[p.key]).map((p) => p.short);
-  return on.length ? on.join(', ') : 'hiçbiri';
+  return on.length ? on.join(', ') : t('hiçbiri');
 }
 
 /**

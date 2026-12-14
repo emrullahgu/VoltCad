@@ -16,6 +16,7 @@
 //   angle (rad), base {x,y} (çizgi ailesinin geçtiği nokta), offset {x,y} (bir sonraki çizgiye kayma, DÜNYA eksenlerinde),
 //   dashLengths (+ çizgi, − boşluk, 0 nokta). k. çizgi base + k·offset noktasından geçer; kesik desenin evresi bu noktadan başlar.
 import { ACI } from './colors.js';
+import { t } from './i18n.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI, TAU = Math.PI * 2;
 const normAng = (a) => { a %= TAU; return a < 0 ? a + TAU : a; };
@@ -54,25 +55,25 @@ export function parsePat(text, { unitFactor = 1 } = {}) {
       const c = body.indexOf(',');
       const name = (c >= 0 ? body.slice(0, c) : body).trim().toUpperCase();
       const desc = c >= 0 ? body.slice(c + 1).trim() : '';
-      if (!name || /[<>/\\":;?*|=`]/.test(name)) { errors.push({ line: ln, msg: `Geçersiz desen adı: ${name || '(boş)'}` }); cur = null; return; }
+      if (!name || /[<>/\\":;?*|=`]/.test(name)) { errors.push({ line: ln, msg: name ? t('Geçersiz desen adı: {name}', { name }) : t('Geçersiz desen adı: (boş)') }); cur = null; return; }
       cur = { name, desc, lines: [] };
       if (type) cur.type = type;
       type = null;
       patterns.push(cur);
       return;
     }
-    if (!cur) { errors.push({ line: ln, msg: 'Desen başlığından (*AD) önce satır' }); return; }
+    if (!cur) { errors.push({ line: ln, msg: t('Desen başlığından (*AD) önce satır') }); return; }
     const parts = s.split(/[,\s]+/).filter((x) => x !== '');
     const nums = parts.map(Number);
-    if (nums.length < 5 || nums.some((v) => !Number.isFinite(v))) { errors.push({ line: ln, msg: `Geçersiz desen satırı (${cur.name}): ${s}` }); return; }
+    if (nums.length < 5 || nums.some((v) => !Number.isFinite(v))) { errors.push({ line: ln, msg: t('Geçersiz desen satırı ({name}): {line}', { name: cur.name, line: s }) }); return; }
     const [angle, x, y, dx, dy, ...dashes] = nums;
     cur.lines.push({ angle, x: x * f, y: y * f, dx: dx * f, dy: dy * f, dashes: dashes.map((d) => d * f) });
   });
   // çizgisiz desen yalnız SOLID olabilir
   for (let i = patterns.length - 1; i >= 0; i--) {
     const p = patterns[i];
-    if (!p.lines.length && p.name !== 'SOLID') { errors.push({ line: 0, msg: `Desen çizgisi yok: ${p.name}` }); patterns.splice(i, 1); }
-    else if (p.lines.some((L) => Math.abs(L.dy) < 1e-12)) { errors.push({ line: 0, msg: `Çizgiler arası uzaklık (dy) 0: ${p.name}` }); patterns.splice(i, 1); }
+    if (!p.lines.length && p.name !== 'SOLID') { errors.push({ line: 0, msg: t('Desen çizgisi yok: {name}', { name: p.name }) }); patterns.splice(i, 1); }
+    else if (p.lines.some((L) => Math.abs(L.dy) < 1e-12)) { errors.push({ line: 0, msg: t('Çizgiler arası uzaklık (dy) 0: {name}', { name: p.name }) }); patterns.splice(i, 1); }
   }
   return { patterns, errors };
 }
@@ -457,7 +458,7 @@ export function patternSegments(rings, lines, { k = 1, minStep = 0, dashed = tru
 // ============================================================ gradyan
 /** AutoCAD gradyan adları (GFNAME 1…9 sırası) */
 export const GRADIENT_NAMES = ['LINEAR', 'CYLINDER', 'INVCYLINDER', 'SPHERICAL', 'INVSPHERICAL', 'HEMISPHERICAL', 'INVHEMISPHERICAL', 'CURVED', 'INVCURVED'];
-export const GRADIENT_LABELS = { LINEAR: 'Doğrusal', CYLINDER: 'Silindir', INVCYLINDER: 'Ters silindir', SPHERICAL: 'Küresel', INVSPHERICAL: 'Ters küresel', HEMISPHERICAL: 'Yarım küre', INVHEMISPHERICAL: 'Ters yarım küre', CURVED: 'Eğri', INVCURVED: 'Ters eğri' };
+export const GRADIENT_LABELS = { LINEAR: t('Doğrusal'), CYLINDER: t('Silindir'), INVCYLINDER: t('Ters silindir'), SPHERICAL: t('Küresel'), INVSPHERICAL: t('Ters küresel'), HEMISPHERICAL: t('Yarım küre'), INVHEMISPHERICAL: t('Ters yarım küre'), CURVED: t('Eğri'), INVCURVED: t('Ters eğri') };
 export function normalizeGradientName(s) {
   const k = String(s || '').toUpperCase().replace(/[^A-Z]/g, '');
   return GRADIENT_NAMES.includes(k) ? k : 'LINEAR';

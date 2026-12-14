@@ -13,6 +13,7 @@
 // ZIP sıkıştırma: fflate (MIT, 101arrowz) — three.js ile birlikte gelen three/examples/jsm/libs/fflate.module.js.
 import { zipSync, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { collect3D } from './view3d.js';
+import { t } from './i18n.js';
 
 /** DXF $INSUNITS → metre (AutoCAD DXF Reference, HEADER $INSUNITS). 0 (birimsiz) → null */
 export const INSUNITS_M = {
@@ -28,18 +29,18 @@ export const OUT_UNITS = {
   mm: { m: 0.001, label: 'mm', mf: 'millimeter' },
   cm: { m: 0.01, label: 'cm', mf: 'centimeter' },
   m: { m: 1, label: 'm', mf: 'meter' },
-  in: { m: 0.0254, label: 'inç', mf: 'inch' },
+  in: { m: 0.0254, label: t('inç'), mf: 'inch' },
   ft: { m: 0.3048, label: 'ft', mf: 'foot' },
 };
 
 /** Desteklenen biçimler. unit: varsayılan çıktı birimi; fixedUnit: değiştirilemez (glTF: metre) */
 export const FORMATS = {
   glb: { label: 'glTF ikili (.glb)', ext: 'glb', mime: 'model/gltf-binary', unit: 'm', fixedUnit: true, lines: true },
-  gltf: { label: 'glTF (.gltf, gömülü tek dosya)', ext: 'gltf', mime: 'model/gltf+json', unit: 'm', fixedUnit: true, lines: true },
+  gltf: { label: t('glTF (.gltf, gömülü tek dosya)'), ext: 'gltf', mime: 'model/gltf+json', unit: 'm', fixedUnit: true, lines: true },
   stl: { label: 'STL ikili (.stl)', ext: 'stl', mime: 'model/stl', unit: 'mm', lines: false },
   stla: { label: 'STL ASCII (.stl)', ext: 'stl', mime: 'model/stl', unit: 'mm', lines: false },
   obj: { label: 'Wavefront OBJ + MTL (.obj)', ext: 'obj', mime: 'model/obj', unit: 'mm', lines: true },
-  '3mf': { label: '3MF — 3B baskı (.3mf)', ext: '3mf', mime: 'model/3mf', unit: 'mm', lines: false },
+  '3mf': { label: t('3MF — 3B baskı (.3mf)'), ext: '3mf', mime: 'model/3mf', unit: 'mm', lines: false },
 };
 
 const SEP = '\u0001';
@@ -398,21 +399,21 @@ export function toGltf(meshes, { binary = true, name = 'VoltCAD', translation = 
  */
 export function export3D(doc, format, opts = {}) {
   const F = FORMATS[format];
-  if (!F) return { error: `Bilinmeyen biçim: ${format}`, warnings: [], stats: {} };
+  if (!F) return { error: t('Bilinmeyen biçim: {format}', { format }), warnings: [], stats: {} };
   const name = String(opts.name || 'cizim').replace(/[\\/:*?"<>|]+/g, '_') || 'cizim';
   const unitKey = F.fixedUnit ? F.unit : (OUT_UNITS[opts.unit] ? opts.unit : F.unit);
   const U = OUT_UNITS[unitKey];
   const warnings = [];
-  if (!INSUNITS_M[doc.units]) warnings.push('Çizim birimi (INSUNITS) tanımsız — milimetre kabul edildi');
+  if (!INSUNITS_M[doc.units]) warnings.push(t('Çizim birimi (INSUNITS) tanımsız — milimetre kabul edildi'));
   const scale = unitMeters(doc.units) / U.m;
   const withLines = F.lines && opts.lines !== false;
   const { groups, stats: cs } = gather3D(doc, { ids: opts.ids || null });
   const boxAll = groupsBox(groups, { lines: true });
   const box = withLines ? boxAll : groupsBox(groups, { lines: false });
   const stats = { tris: 0, segs: 0, layers: 0, colors: 0, dropped: 0, solids: cs.solids || 0, unit: U.label, scale, box: null };
-  if (cs.solids) warnings.push(`${cs.solids} 3DSOLID/REGION/BODY atlandı (ACIS verisi okunamıyor)`);
-  const noFaces = () => ({ error: `${F.label} yalnız yüz (üçgen) taşır; ${opts.ids ? 'seçimde' : 'çizimde'} yüz yok (3DFACE, kalınlık veya EXTRUDE gerekir)`, stats, warnings });
-  if (!boxAll || (!box && F.lines)) return { error: opts.ids ? 'Seçimde dışa aktarılabilir 3B geometri yok' : 'Dışa aktarılabilir 3B geometri yok', stats, warnings };
+  if (cs.solids) warnings.push(t('{n} 3DSOLID/REGION/BODY atlandı (ACIS verisi okunamıyor)', { n: cs.solids }));
+  const noFaces = () => ({ error: opts.ids ? t('{fmt} yalnız yüz (üçgen) taşır; seçimde yüz yok (3DFACE, kalınlık veya EXTRUDE gerekir)', { fmt: F.label }) : t('{fmt} yalnız yüz (üçgen) taşır; çizimde yüz yok (3DFACE, kalınlık veya EXTRUDE gerekir)', { fmt: F.label }), stats, warnings });
+  if (!boxAll || (!box && F.lines)) return { error: opts.ids ? t('Seçimde dışa aktarılabilir 3B geometri yok') : t('Dışa aktarılabilir 3B geometri yok'), stats, warnings };
   if (!box) return noFaces();
   const yUp = format === 'glb' || format === 'gltf' ? true : format === 'obj' ? opts.yUp !== false : false;
   // orijin: 'center' → XY sınır kutusu ortası ve en alt Z (model tablaya oturur); 'wcs' → çizim orijini
@@ -427,10 +428,10 @@ export function export3D(doc, format, opts = {}) {
   stats.colors = new Set(built.meshes.map((m) => m.color)).size;
   const o = useCenter ? center : [0, 0, 0];
   stats.box = [box[0] - o[0], box[1] - o[1], box[2] - o[2], box[3] - o[0], box[4] - o[1], box[5] - o[2]].map((v) => v * scale);
-  if (built.dropped) warnings.push(`${built.dropped} bozuk (sıfır alanlı) üçgen atlandı`);
+  if (built.dropped) warnings.push(t('{n} bozuk (sıfır alanlı) üçgen atlandı', { n: built.dropped }));
   if (!F.lines && !built.tris) return noFaces();
-  if (!built.tris && !built.segs) return { error: 'Dışa aktarılabilir 3B geometri yok', stats, warnings };
-  if (format === 'stl' && !useCenter && Math.max(...stats.box.map(Math.abs)) > 1e6) warnings.push('Koordinatlar çok büyük: STL float32 hassasiyeti düşer — "Orijin: model merkezi" önerilir');
+  if (!built.tris && !built.segs) return { error: t('Dışa aktarılabilir 3B geometri yok'), stats, warnings };
+  if (format === 'stl' && !useCenter && Math.max(...stats.box.map(Math.abs)) > 1e6) warnings.push(t('Koordinatlar çok büyük: STL float32 hassasiyeti düşer — "Orijin: model merkezi" önerilir'));
   const extras = { voltcad: { insunits: doc.units ?? 0, unit: U.label, upAxis: yUp ? 'Y' : 'Z' } };
   let files;
   switch (format) {

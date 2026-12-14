@@ -14,6 +14,7 @@
 //   iki uç arasında kürenin sehimi (penetrasyon derinliği)  p = R − √(R² − (d/2)²)
 import { pathOf, pointAt } from './modify2.js';
 import { planarGraph, faceCycles } from './boundtools.js';
+import { t, tOut, tnOut } from './i18n.js';
 
 export const LPS = Object.freeze({
   I: Object.freeze({ R: 20, w: 5, d: 10, ki: 0.08 }),
@@ -23,9 +24,9 @@ export const LPS = Object.freeze({
 });
 export const LPS_CLASSES = ['I', 'II', 'III', 'IV'];
 /** Tablo 11 — km (yalıtım malzemesi) */
-export const KM_TABLE = [{ key: 'air', label: 'Hava', km: 1 }, { key: 'solid', label: 'Beton, tuğla, ahşap', km: 0.5 }];
+export const KM_TABLE = [{ key: 'air', label: t('Hava'), km: 1 }, { key: 'solid', label: t('Beton, tuğla, ahşap'), km: 0.5 }];
 /** Tablo 12 — kc yaklaşık değerleri (iniş iletkeni sayısına göre) */
-export const KC_TABLE = [{ n: '1 (yalnız yalıtılmış YKS)', kc: 1 }, { n: '2', kc: 0.66 }, { n: '3 ve daha fazla', kc: 0.44 }];
+export const KC_TABLE = [{ n: t('1 (yalnız yalıtılmış YKS)'), kc: 1 }, { n: '2', kc: 0.66 }, { n: t('3 ve daha fazla'), kc: 0.44 }];
 
 export const LAYERS = Object.freeze({
   rod: 'YK-CUBUK', prot: 'YK-KORUMA', unprot: 'YK-KORUNMAYAN', cond: 'YK-ILETKEN', down: 'YK-INIS',
@@ -81,10 +82,10 @@ export function separationDistance(o) {
   const c = lpsClass(o.cls);
   const ki = num(o.ki) > 0 ? num(o.ki) : c?.ki;
   const kc = num(o.kc), km = num(o.km), l = num(o.l);
-  if (!(ki > 0)) errors.push('LPS sınıfı seçin (ki, Tablo 10)');
-  if (!(kc > 0 && kc <= 1)) errors.push('0 < kc ≤ 1 olmalı');
-  if (!(km > 0 && km <= 1)) errors.push('0 < km ≤ 1 olmalı');
-  if (!(l >= 0)) errors.push('l ≥ 0 olmalı (iletken boyunca en yakın eş potansiyel bağlantı noktasına uzunluk)');
+  if (!(ki > 0)) errors.push(t('LPS sınıfı seçin (ki, Tablo 10)'));
+  if (!(kc > 0 && kc <= 1)) errors.push(t('0 < kc ≤ 1 olmalı'));
+  if (!(km > 0 && km <= 1)) errors.push(t('0 < km ≤ 1 olmalı'));
+  if (!(l >= 0)) errors.push(t('l ≥ 0 olmalı (iletken boyunca en yakın eş potansiyel bağlantı noktasına uzunluk)'));
   if (errors.length) return { ok: false, errors };
   const s = ki * (kc / km) * l;
   const dist = num(o.dist);
@@ -278,18 +279,18 @@ export function rodPairs(rods, R) {
 export function planAnalysis(roof, rods, R) {
   const ring = normRing(roof);
   const warnings = [];
-  if (ring.length < 3) return { ok: false, errors: ['Çatı sınırı en az 3 köşeli kapalı bir çokgen olmalı'] };
-  if (!(R > 0)) return { ok: false, errors: ['Küre yarıçapı R > 0 olmalı'] };
+  if (ring.length < 3) return { ok: false, errors: [t('Çatı sınırı en az 3 köşeli kapalı bir çokgen olmalı')] };
+  if (!(R > 0)) return { ok: false, errors: [t('Küre yarıçapı R > 0 olmalı')] };
   const L = bboxDiag(ring);
   const disks = rods.map((r) => ({ x: r.x, y: r.y, h: r.h, r: protectedRadius(R, r.h) }));
   const tall = rods.filter((r) => r.h >= R).length;
-  if (tall) warnings.push(`${tall} ucun yüksekliği h ≥ R: koruma yarıçapı R ile sınırlandı (yan darbe/uç yan yüzeyi ayrıca değerlendirilmeli)`);
+  if (tall) warnings.push(t('{n} ucun yüksekliği h ≥ R: koruma yarıçapı R ile sınırlandı (yan darbe/uç yan yüzeyi ayrıca değerlendirilmeli)', { n: tall }));
   const bad = rods.filter((r) => !(r.h > 0)).length;
-  if (bad) warnings.push(`${bad} ucun yüksekliği tanımsız veya ≤ 0 (koruma yarıçapı 0 alındı)`);
+  if (bad) warnings.push(t('{n} ucun yüksekliği tanımsız veya ≤ 0 (koruma yarıçapı 0 alındı)', { n: bad }));
   const outside = rods.filter((r) => !pointInRing(r.x, r.y, ring) && distToRing(r.x, r.y, ring) > L * 1e-6).length;
-  if (outside) warnings.push(`${outside} uç çatı sınırının dışında (aynı referans düzleminde kabul edildi)`);
+  if (outside) warnings.push(t('{n} uç çatı sınırının dışında (aynı referans düzleminde kabul edildi)', { n: outside }));
   const reg = uncoveredRegion(ring, disks);
-  if (!reg.chainOk) warnings.push('Korunmayan bölgenin sınırı tam izlenemedi (taramada eksik olabilir; alan hesabı etkilenmez)');
+  if (!reg.chainOk) warnings.push(t('Korunmayan bölgenin sınırı tam izlenemedi (taramada eksik olabilir; alan hesabı etkilenmez)'));
   const pairs = rodPairs(rods, R);
   const ratio = reg.roofArea > 0 ? reg.area / reg.roofArea : 0;
   return {
@@ -309,9 +310,9 @@ export function planAnalysis(roof, rods, R) {
  */
 export function sectionAnalysis(segs0, R, { ground = true, maxPrims = 1500 } = {}) {
   const errors = [], warnings = [];
-  if (!(R > 0)) return { ok: false, errors: ['Küre yarıçapı R > 0 olmalı'] };
+  if (!(R > 0)) return { ok: false, errors: [t('Küre yarıçapı R > 0 olmalı')] };
   const segs = (segs0 || []).filter((s) => Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) > 0).map((s) => ({ a: [...s.a], b: [...s.b], lps: !!s.lps, ground: !!s.ground }));
-  if (!segs.length) return { ok: false, errors: ['Kesit profili için çizgi/polyline seçin'] };
+  if (!segs.length) return { ok: false, errors: [t('Kesit profili için çizgi/polyline seçin')] };
   let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
   for (const s of segs) for (const p of [s.a, s.b]) { xmin = Math.min(xmin, p[0]); xmax = Math.max(xmax, p[0]); ymin = Math.min(ymin, p[1]); ymax = Math.max(ymax, p[1]); }
   const ext = Math.max(xmax - xmin, ymax - ymin, R);
@@ -338,7 +339,7 @@ export function sectionAnalysis(segs0, R, { ground = true, maxPrims = 1500 } = {
     const nx = -uy, ny = ux;
     pieces.push({ k: 'ln', s, a, b, nx, ny, m: uy / ux, x0: a[0] + R * nx, x1: b[0] + R * nx, y0: a[1] + R * ny });
   }
-  if (pieces.length > maxPrims) return { ok: false, errors: [`Profil çok karmaşık (${pieces.length} ilkel > ${maxPrims}); seçimi sadeleştirin`] };
+  if (pieces.length > maxPrims) return { ok: false, errors: [t('Profil çok karmaşık ({n} ilkel > {max}); seçimi sadeleştirin', { n: pieces.length, max: maxPrims })] };
   const f = (P, x) => (P.k === 'pt' ? P.q.y + Math.sqrt(Math.max(0, R * R - (x - P.q.x) ** 2)) : P.y0 + P.m * (x - P.x0));
   const X0 = xmin - 1.25 * R, X1 = xmax + 1.25 * R; // uçların yay tanım aralığının (±R) biraz dışına kadar
   // aday kırılma noktaları: tanım aralığı uçları ve parça çiftlerinin kesişimleri (fazlası zararsızdır)
@@ -432,7 +433,7 @@ export function sectionAnalysis(segs0, R, { ground = true, maxPrims = 1500 } = {
     }
   }
   const struct = touches.filter((t) => t.cls === 'struct');
-  if (!segs.some((s) => s.lps)) warnings.push('Seçimde YK- katmanında yakalama ucu/iletkeni yok: tüm değme noktaları yapı üzerinde sayıldı');
+  if (!segs.some((s) => s.lps)) warnings.push(t('Seçimde YK- katmanında yakalama ucu/iletkeni yok: tüm değme noktaları yapı üzerinde sayıldı'));
   return {
     ok: true, errors, warnings, R, groundY: gy, xmin, xmax, trace, bridges, touches,
     structTouches: struct, lpsTouches: touches.filter((t) => t.cls === 'lps'), protected: struct.length === 0,
@@ -519,8 +520,8 @@ function facePoint(F) {
  */
 export function meshAnalysis(roof, conductors, w) {
   const ring = normRing(roof);
-  if (ring.length < 3) return { ok: false, errors: ['Çatı sınırı en az 3 köşeli kapalı bir çokgen olmalı'] };
-  if (!(w > 0)) return { ok: false, errors: ['Göz boyutu w > 0 olmalı'] };
+  if (ring.length < 3) return { ok: false, errors: [t('Çatı sınırı en az 3 köşeli kapalı bir çokgen olmalı')] };
+  if (!(w > 0)) return { ok: false, errors: [t('Göz boyutu w > 0 olmalı')] };
   const segs = (conductors || []).filter((s) => Math.hypot(s[2] - s[0], s[3] - s[1]) > 0);
   const L = bboxDiag(ring), tiny = (L * 1e-6) ** 2;
   const roofArea = signedArea(ring);
@@ -693,9 +694,9 @@ export function planEntities(res, { toM = 1, cls = '', th = 1, refZ = null, note
     for (const [x, y] of res.ring) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); }
     const A = (v) => fmtN(v * toM * toM, 2);
     ents.push(mtext(x0, y0 - th * 1.5, th, [
-      `YILDIRIMDAN KORUNMA — YUVARLANAN KÜRE (PLAN)${refZ != null && isFinite(refZ) ? `, referans düzlemi +${fmtN(refZ, 2)} m` : ''}`,
-      `LPS ${cls}: R = ${fmtN(res.R * toM, 0)} m; ${res.rods.length} uç; r = √(2Rh − h²)`,
-      `Çatı ${A(res.roofArea)} m², korunmayan ${A(res.area)} m² (%${fmtN(res.ratio * 100, 1)})${res.pairsBad ? `; ${res.pairsBad} uç çiftinde p > h` : ''}`,
+      refZ != null && isFinite(refZ) ? tOut('YILDIRIMDAN KORUNMA — YUVARLANAN KÜRE (PLAN), referans düzlemi +{z} m', { z: fmtN(refZ, 2) }) : tOut('YILDIRIMDAN KORUNMA — YUVARLANAN KÜRE (PLAN)'),
+      tOut('LPS {cls}: R = {R} m; {n} uç; r = √(2Rh − h²)', { cls, R: fmtN(res.R * toM, 0), n: res.rods.length }),
+      tOut('Çatı {roof} m², korunmayan {area} m² (%{pct})', { roof: A(res.roofArea), area: A(res.area), pct: fmtN(res.ratio * 100, 1) }) + (res.pairsBad ? '; ' + tOut('{n} uç çiftinde p > h', { n: res.pairsBad }) : ''),
     ]));
   }
   return ents;
@@ -716,8 +717,8 @@ export function sectionEntities(res, { toM = 1, cls = '', th = 1, mark = null, n
   }
   if (note) {
     ents.push(mtext(res.xmin, res.groundY - th * 1.5, th, [
-      `YILDIRIMDAN KORUNMA — YUVARLANAN KÜRE (KESİT), LPS ${cls}: R = ${fmtN(res.R * toM, 0)} m`,
-      res.protected ? 'Küre yapıya değmiyor: yapı korunan bölgede' : `Küre yapıya ${res.structTouches.length} yerde değiyor (kırmızı işaretli) — korunmasız`,
+      tOut('YILDIRIMDAN KORUNMA — YUVARLANAN KÜRE (KESİT), LPS {cls}: R = {R} m', { cls, R: fmtN(res.R * toM, 0) }),
+      res.protected ? tOut('Küre yapıya değmiyor: yapı korunan bölgede') : tOut('Küre yapıya {n} yerde değiyor (kırmızı işaretli) — korunmasız', { n: res.structTouches.length }),
     ]));
   }
   return ents;
@@ -735,9 +736,9 @@ export function meshEntities(res, { toM = 1, cls = '', th = 1, note = true } = {
     let x0 = Infinity, y0 = Infinity;
     for (const [x, y] of res.ring) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); }
     ents.push(mtext(x0, y0 - th * 8, th, [ // plan notunun (y0 − 1,5·th, 3 satır) altında
-      `YILDIRIMDAN KORUNMA — AĞ (GÖZ) DENETİMİ, LPS ${cls}: w = ${fmtN(res.w * toM, 0)} × ${fmtN(res.w * toM, 0)} m`,
-      res.cells.length ? `${res.cells.length} göz; en büyük ${fmtN(res.maxA * toM, 2)} × ${fmtN(res.maxB * toM, 2)} m${res.badCells.length ? ` — ${res.badCells.length} göz sınırı aşıyor` : ' — uygun'}` : 'Kapalı göz oluşmuyor',
-      `Ağ dışında kalan çatı: ${fmtN(res.uncoveredArea * toM * toM, 2)} m² (%${fmtN(res.uncoveredRatio * 100, 1)})`,
+      tOut('YILDIRIMDAN KORUNMA — AĞ (GÖZ) DENETİMİ, LPS {cls}: w = {w} × {w} m', { cls, w: fmtN(res.w * toM, 0) }),
+      res.cells.length ? (res.badCells.length ? tOut('{n} göz; en büyük {a} × {b} m — {bad} göz sınırı aşıyor', { n: res.cells.length, a: fmtN(res.maxA * toM, 2), b: fmtN(res.maxB * toM, 2), bad: res.badCells.length }) : tOut('{n} göz; en büyük {a} × {b} m — uygun', { n: res.cells.length, a: fmtN(res.maxA * toM, 2), b: fmtN(res.maxB * toM, 2) })) : tOut('Kapalı göz oluşmuyor'),
+      tOut('Ağ dışında kalan çatı: {area} m² (%{pct})', { area: fmtN(res.uncoveredArea * toM * toM, 2), pct: fmtN(res.uncoveredRatio * 100, 1) }),
     ]));
   }
   return ents;
@@ -760,7 +761,7 @@ export function entityLength(e, blocks) {
  * @returns {{rows:{grp,item,qty,unit,note?}[], notes:string[], skipBlocks:string[], totals:object}}
  */
 export function lpsBoq(doc, { toM = 1, defaultL = null } = {}) {
-  const GRP = 'Yıldırımdan korunma (IEC 62305-3)';
+  const GRP = tOut('Yıldırımdan korunma (IEC 62305-3)');
   const rods = new Map();
   let nRod = 0, nDown = 0, Ldown = 0, missingL = 0, Lcond = 0, nCond = 0;
   for (const id of doc.order) {
@@ -770,7 +771,7 @@ export function lpsBoq(doc, { toM = 1, defaultL = null } = {}) {
       const k = Math.max(1, e.columnCount || 1) * Math.max(1, e.rowCount || 1);
       if (e.name === ROD_BLOCK) {
         const h = parseNum(getAttrText(e, 'YK_H'));
-        const key = h > 0 ? `Yakalama çubuğu, h = ${fmtN(h, 2)} m` : 'Yakalama çubuğu (yükseklik tanımsız)';
+        const key = h > 0 ? tOut('Yakalama çubuğu, h = {h} m', { h: fmtN(h, 2) }) : tOut('Yakalama çubuğu (yükseklik tanımsız)');
         rods.set(key, (rods.get(key) || 0) + k); nRod += k;
       } else {
         nDown += k;
@@ -782,13 +783,13 @@ export function lpsBoq(doc, { toM = 1, defaultL = null } = {}) {
     if (String(e.layer || '').toUpperCase() === LAYERS.cond && PATH_TYPES.has(e.type)) { Lcond += entityLength(e, doc.blocks) * toM; nCond++; }
   }
   const rows = [];
-  for (const [k, v] of [...rods].sort((a, b) => a[0].localeCompare(b[0], 'tr', { numeric: true }))) rows.push({ grp: GRP, item: k, qty: v, unit: 'adet' });
-  if (nCond) rows.push({ grp: GRP, item: `Yakalama iletkeni (${LAYERS.cond} katmanı)`, qty: +Lcond.toFixed(1), unit: 'm', note: `${nCond} nesne` });
+  for (const [k, v] of [...rods].sort((a, b) => a[0].localeCompare(b[0], 'tr', { numeric: true }))) rows.push({ grp: GRP, item: k, qty: v, unit: tOut('adet') });
+  if (nCond) rows.push({ grp: GRP, item: tOut('Yakalama iletkeni ({layer} katmanı)', { layer: LAYERS.cond }), qty: +Lcond.toFixed(1), unit: 'm', note: tnOut('{n} nesne', '{n} nesne', nCond) });
   if (nDown) {
-    rows.push({ grp: GRP, item: 'İniş iletkeni', qty: nDown, unit: 'adet' });
-    if (Ldown > 0) rows.push({ grp: GRP, item: 'İniş iletkeni boyu', qty: +Ldown.toFixed(1), unit: 'm', note: missingL ? `${missingL} inişte boy tanımsız (dahil değil)` : '' });
+    rows.push({ grp: GRP, item: tOut('İniş iletkeni'), qty: nDown, unit: tOut('adet') });
+    if (Ldown > 0) rows.push({ grp: GRP, item: tOut('İniş iletkeni boyu'), qty: +Ldown.toFixed(1), unit: 'm', note: missingL ? tOut('{n} inişte boy tanımsız (dahil değil)', { n: missingL }) : '' });
   }
   const notes = [];
-  if (nRod || nDown || nCond) notes.push('Yıldırımdan korunma: yakalama iletkeni boyu yalnız YK-ILETKEN katmanındaki çizgi/polyline nesnelerinden, iniş boyu iniş sembollerinin YK_L özniteliğinden toplanmıştır; bağlantı/klemens, tutucu ve büküm payları dahil değildir.');
+  if (nRod || nDown || nCond) notes.push(tOut('Yıldırımdan korunma: yakalama iletkeni boyu yalnız YK-ILETKEN katmanındaki çizgi/polyline nesnelerinden, iniş boyu iniş sembollerinin YK_L özniteliğinden toplanmıştır; bağlantı/klemens, tutucu ve büküm payları dahil değildir.'));
   return { rows, notes, skipBlocks: [ROD_BLOCK, DOWN_BLOCK], totals: { nRod, nDown, Ldown, missingL, Lcond, nCond } };
 }

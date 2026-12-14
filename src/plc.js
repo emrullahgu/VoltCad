@@ -25,20 +25,21 @@ import { collectFunctions } from './devices.js';
 import { newUid, validUid } from './uid.js';
 import { natural } from './refdes.js';
 import { toCsv } from './xlsx.js';
+import { t, tOut, N_, numLocale } from './i18n.js';
 
 export const PLC_VERSION = 1;
 export const LIMITS = { stations: 64, cards: 2000, points: 20000, channels: 256, text: 200, templates: 20 };
 
 /** Kart türleri: io 'digital' | 'analog' | null (adres kullanmaz); areas: kapladığı adres alanları (I giriş, Q çıkış) */
 export const CARD_KINDS = {
-  DI: { label: 'Sayısal giriş', io: 'digital', areas: ['I'] },
-  DO: { label: 'Sayısal çıkış', io: 'digital', areas: ['Q'] },
-  DIO: { label: 'Sayısal giriş/çıkış', io: 'digital', areas: ['I', 'Q'] },
-  AI: { label: 'Analog giriş', io: 'analog', areas: ['I'] },
-  AO: { label: 'Analog çıkış', io: 'analog', areas: ['Q'] },
-  CPU: { label: 'İşlemci', io: null, areas: [] },
-  PS: { label: 'Güç kaynağı', io: null, areas: [] },
-  CP: { label: 'Haberleşme', io: null, areas: [] },
+  DI: { label: t('Sayısal giriş'), io: 'digital', areas: ['I'] },
+  DO: { label: t('Sayısal çıkış'), io: 'digital', areas: ['Q'] },
+  DIO: { label: t('Sayısal giriş/çıkış'), io: 'digital', areas: ['I', 'Q'] },
+  AI: { label: t('Analog giriş'), io: 'analog', areas: ['I'] },
+  AO: { label: t('Analog çıkış'), io: 'analog', areas: ['Q'] },
+  CPU: { label: t('İşlemci'), io: null, areas: [] },
+  PS: { label: t('Güç kaynağı'), io: null, areas: [] },
+  CP: { label: t('Haberleşme'), io: null, areas: [] },
 };
 export const KIND_KEYS = Object.keys(CARD_KINDS);
 export const IO_KINDS = ['DI', 'DO', 'AI', 'AO'];
@@ -77,13 +78,13 @@ export function sanitizeIdent(s) {
  * @returns {string|null} gerekçe ya da null (geçerli)
  */
 export function identProblem(s) {
-  const t = String(s ?? '');
-  if (!t) return 'boş';
-  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(t)) return 'yalnız harf (ASCII), rakam ve alt çizgi; rakamla başlamaz';
-  if (t.includes('__')) return 'ardışık iki alt çizgi';
-  if (t.endsWith('_')) return 'alt çizgiyle biter';
-  if (t === '_') return 'yalnız alt çizgi';
-  if (KEYWORDS.has(t.toUpperCase())) return 'anahtar sözcük';
+  const v = String(s ?? '');
+  if (!v) return t('boş');
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(v)) return t('yalnız harf (ASCII), rakam ve alt çizgi; rakamla başlamaz');
+  if (v.includes('__')) return t('ardışık iki alt çizgi');
+  if (v.endsWith('_')) return t('alt çizgiyle biter');
+  if (v === '_') return t('yalnız alt çizgi');
+  if (KEYWORDS.has(v.toUpperCase())) return t('anahtar sözcük');
   return null;
 }
 
@@ -93,32 +94,32 @@ export const BUILTIN_TEMPLATES = [BYTE_BIT, IEC_X, WORD_CH, RACK_SLOT].map((t) =
 export const DEFAULT_TEMPLATE = 'byte-bit';
 
 /** Şablonu doğrular → hata listesi */
-export function validateTemplate(t) {
+export function validateTemplate(tp) {
   const e = [];
-  if (!t || typeof t !== 'object') return ['şablon nesne değil'];
-  if (!/^[a-z0-9][a-z0-9_-]{0,39}$/i.test(String(t.id ?? ''))) e.push('id geçersiz');
-  if (!['linear', 'slot'].includes(t.mode ?? 'linear')) e.push('mode linear | slot olmalı');
+  if (!tp || typeof tp !== 'object') return [t('şablon nesne değil')];
+  if (!/^[a-z0-9][a-z0-9_-]{0,39}$/i.test(String(tp.id ?? ''))) e.push(t('id geçersiz'));
+  if (!['linear', 'slot'].includes(tp.mode ?? 'linear')) e.push(t('mode linear | slot olmalı'));
   for (const k of ['digital', 'analog']) {
-    const c = t[k];
-    if (!c || typeof c.format !== 'string' || !c.format.startsWith('%') || c.format.length > 40) { e.push(`${k}.format % ile başlamalı`); continue; }
-    if ((t.mode ?? 'linear') === 'linear') {
-      if (![1, 8, 16, 32].includes(+c.unitBits)) e.push(`${k}.unitBits 1, 8, 16 ya da 32`);
-      if (!/\{U\}/.test(c.format)) e.push(`${k}.format {U} içermeli`);
-      if (k === 'digital' && !/\{B2?\}/.test(c.format) && +c.unitBits !== 1) e.push('digital.format {B} içermeli');
-    } else if (!/\{S\}/.test(c.format) || !/\{C\}/.test(c.format)) e.push(`${k}.format {S} ve {C} içermeli`);
+    const c = tp[k];
+    if (!c || typeof c.format !== 'string' || !c.format.startsWith('%') || c.format.length > 40) { e.push(t('{k}.format % ile başlamalı', { k })); continue; }
+    if ((tp.mode ?? 'linear') === 'linear') {
+      if (![1, 8, 16, 32].includes(+c.unitBits)) e.push(t('{k}.unitBits 1, 8, 16 ya da 32', { k }));
+      if (!/\{U\}/.test(c.format)) e.push(t('{k}.format {U} içermeli', { k, U: '{U}' }));
+      if (k === 'digital' && !/\{B2?\}/.test(c.format) && +c.unitBits !== 1) e.push(t('digital.format {B} içermeli', { B: '{B}' }));
+    } else if (!/\{S\}/.test(c.format) || !/\{C\}/.test(c.format)) e.push(t('{k}.format {S} ve {C} içermeli', { k, S: '{S}', C: '{C}' }));
   }
-  if (t.analog && t.analog.chBits != null && ![8, 16, 32].includes(+t.analog.chBits)) e.push('analog.chBits 8, 16 ya da 32');
+  if (tp.analog && tp.analog.chBits != null && ![8, 16, 32].includes(+tp.analog.chBits)) e.push(t('analog.chBits 8, 16 ya da 32'));
   return e;
 }
 /** Şablonu varsayılanlarla tamamlar (geçersiz alanlar düzeltilir) */
-export function normalizeTemplate(t) {
-  const o = t && typeof t === 'object' ? t : {};
+export function normalizeTemplate(tp) {
+  const o = tp && typeof tp === 'object' ? tp : {};
   const mode = o.mode === 'slot' ? 'slot' : 'linear';
   const dg = o.digital || {}, an = o.analog || {};
   const start = {};
   for (const k of IO_KINDS) start[k] = int(o.start?.[k], 0, 65535, 0);
   return {
-    id: str(o.id, 40) || 'sablon', name: str(o.name, 80) || str(o.id, 40) || 'Şablon', desc: str(o.desc, 400), source: str(o.source, 200), mode,
+    id: str(o.id, 40) || 'sablon', name: str(o.name, 80) || str(o.id, 40) || t('Şablon'), desc: str(o.desc, 400), source: str(o.source, 200), mode,
     digital: { unitBits: [1, 8, 16, 32].includes(+dg.unitBits) ? +dg.unitBits : 8, format: typeof dg.format === 'string' && dg.format.startsWith('%') ? dg.format.slice(0, 40) : '%{A}{U}.{B}' },
     analog: {
       unitBits: [8, 16, 32].includes(+an.unitBits) ? +an.unitBits : 8, chBits: [8, 16, 32].includes(+an.chBits) ? +an.chBits : 16,
@@ -676,21 +677,21 @@ export function autoAssign(m, requests, o = {}) {
 // ---------------------------------------------------------------- denetim (kural paketi verisi)
 
 export const CODES = {
-  DUPADDR: { code: 'PLC.DUPADDR', severity: 'error', title: 'Aynı adres birden çok kanalda', clause: 'IEC 61131-3 madde 6.5.5', fix: 'Elle girilen adresi düzeltin ya da PLCADRES ile yeniden adresleyin', fixCmd: 'PLCADRES' },
-  OVERLAP: { code: 'PLC.OVERLAP', severity: 'error', title: 'Kart adres aralıkları çakışıyor', clause: 'IEC 61131-3 madde 6.5.5', fix: 'Kartların sabit başlangıç adreslerini düzeltin (PLCKART) ya da otomatik adreslemeye bırakın', fixCmd: 'PLCADRES' },
-  SLOT: { code: 'PLC.SLOT', severity: 'error', title: 'Aynı raf/yuvada iki kart', clause: '', fix: 'Kartın raf ve yuva numarasını düzeltin (PLCKART)', fixCmd: 'PLCKART' },
-  ADDR: { code: 'PLC.ADDR', severity: 'error', title: 'Elle adres geçersiz', clause: 'IEC 61131-3 madde 6.5.5', fix: 'Adresi şablon biçiminde yazın (ör. %I0.0, %IW64) ya da boşaltın', fixCmd: 'PLCLISTE' },
-  CHANNEL: { code: 'PLC.CHANNEL', severity: 'error', title: 'Kanal kart dışında', clause: '', fix: 'Kartın kanal sayısını artırın ya da noktayı başka kanala taşıyın', fixCmd: 'PLCLISTE' },
-  TYPE: { code: 'PLC.TYPE', severity: 'error', title: 'Veri tipi / G/Ç türü uyuşmazlığı', clause: 'IEC 61131-3 madde 6.4.2, 6.5.5', fix: 'Sayısal kanalda BOOL, 16 bit analog kanalda INT/UINT/WORD kullanın; işlevi doğru yöndeki karta bağlayın', fixCmd: 'PLCLISTE' },
-  SIGNAL: { code: 'PLC.SIGNAL', severity: 'warning', title: 'Sinyal türü kartla uyuşmuyor', clause: '', fix: 'Noktayı uygun sinyal türündeki karta taşıyın ya da kartın sinyal türünü düzeltin', fixCmd: 'PLCLISTE' },
-  CURRENT: { code: 'PLC.CURRENT', severity: 'warning', title: 'Çıkış akımı kart sınırını aşıyor', clause: '', fix: 'Ara röle kullanın ya da yükü başka gruba dağıtın', fixCmd: 'PLCLISTE' },
-  IDENT: { code: 'PLC.IDENT', severity: 'warning', title: 'Sembol adı IEC 61131-3 tanımlayıcısı değil', clause: 'IEC 61131-3 madde 6.1.2', fix: 'Sembol adını harf/rakam/alt çizgiyle yazın (PLCLISTE)', fixCmd: 'PLCLISTE' },
-  DUPSYM: { code: 'PLC.DUPSYM', severity: 'error', title: 'Aynı sembol adı birden çok kanalda', clause: 'IEC 61131-3 madde 6.1.2 (büyük/küçük harf duyarsız)', fix: 'Sembol adlarını benzersiz yapın', fixCmd: 'PLCLISTE' },
-  DEVMISSING: { code: 'PLC.DEVMISSING', severity: 'warning', title: 'Bağlı cihaz çizimde yok', clause: 'IEC 81346-1', fix: 'Cihazın DT etiketini düzeltin ya da noktanın cihaz bağlantısını güncelleyin', fixCmd: 'PLCLISTE' },
-  SPARE: { code: 'PLC.SPARE', severity: 'warning', title: 'Yedek kanal oranı hedefin altında', clause: '', fix: 'Kart ekleyin ya da yedek hedefini (PLCKART → ayarlar) gözden geçirin', fixCmd: 'PLCKART' },
-  FREE: { code: 'PLC.FREE', severity: 'info', title: 'Atanmamış kanallar', clause: '', fix: 'Kanalları atayın ya da yedek (spare) işaretleyin', fixCmd: 'PLCLISTE' },
-  UNASSIGNED: { code: 'PLC.UNASSIGNED', severity: 'info', title: 'G/Ç bekleyen cihaz atanmamış', clause: '', fix: 'Cihazı PLCATA ile boş kanallara atayın', fixCmd: 'PLCATA' },
-  TEMPLATE: { code: 'PLC.TEMPLATE', severity: 'warning', title: 'Adres şablonu bulunamadı', clause: '', fix: 'İstasyonun / projenin adres şablonunu seçin (PLCKART)', fixCmd: 'PLCKART' },
+  DUPADDR: { code: 'PLC.DUPADDR', severity: 'error', title: t('Aynı adres birden çok kanalda'), clause: t('IEC 61131-3 madde 6.5.5'), fix: t('Elle girilen adresi düzeltin ya da PLCADRES ile yeniden adresleyin'), fixCmd: 'PLCADRES' },
+  OVERLAP: { code: 'PLC.OVERLAP', severity: 'error', title: t('Kart adres aralıkları çakışıyor'), clause: t('IEC 61131-3 madde 6.5.5'), fix: t('Kartların sabit başlangıç adreslerini düzeltin (PLCKART) ya da otomatik adreslemeye bırakın'), fixCmd: 'PLCADRES' },
+  SLOT: { code: 'PLC.SLOT', severity: 'error', title: t('Aynı raf/yuvada iki kart'), clause: '', fix: t('Kartın raf ve yuva numarasını düzeltin (PLCKART)'), fixCmd: 'PLCKART' },
+  ADDR: { code: 'PLC.ADDR', severity: 'error', title: t('Elle adres geçersiz'), clause: t('IEC 61131-3 madde 6.5.5'), fix: t('Adresi şablon biçiminde yazın (ör. %I0.0, %IW64) ya da boşaltın'), fixCmd: 'PLCLISTE' },
+  CHANNEL: { code: 'PLC.CHANNEL', severity: 'error', title: t('Kanal kart dışında'), clause: '', fix: t('Kartın kanal sayısını artırın ya da noktayı başka kanala taşıyın'), fixCmd: 'PLCLISTE' },
+  TYPE: { code: 'PLC.TYPE', severity: 'error', title: t('Veri tipi / G/Ç türü uyuşmazlığı'), clause: t('IEC 61131-3 madde 6.4.2, 6.5.5'), fix: t('Sayısal kanalda BOOL, 16 bit analog kanalda INT/UINT/WORD kullanın; işlevi doğru yöndeki karta bağlayın'), fixCmd: 'PLCLISTE' },
+  SIGNAL: { code: 'PLC.SIGNAL', severity: 'warning', title: t('Sinyal türü kartla uyuşmuyor'), clause: '', fix: t('Noktayı uygun sinyal türündeki karta taşıyın ya da kartın sinyal türünü düzeltin'), fixCmd: 'PLCLISTE' },
+  CURRENT: { code: 'PLC.CURRENT', severity: 'warning', title: t('Çıkış akımı kart sınırını aşıyor'), clause: '', fix: t('Ara röle kullanın ya da yükü başka gruba dağıtın'), fixCmd: 'PLCLISTE' },
+  IDENT: { code: 'PLC.IDENT', severity: 'warning', title: t('Sembol adı IEC 61131-3 tanımlayıcısı değil'), clause: t('IEC 61131-3 madde 6.1.2'), fix: t('Sembol adını harf/rakam/alt çizgiyle yazın (PLCLISTE)'), fixCmd: 'PLCLISTE' },
+  DUPSYM: { code: 'PLC.DUPSYM', severity: 'error', title: t('Aynı sembol adı birden çok kanalda'), clause: t('IEC 61131-3 madde 6.1.2 (büyük/küçük harf duyarsız)'), fix: t('Sembol adlarını benzersiz yapın'), fixCmd: 'PLCLISTE' },
+  DEVMISSING: { code: 'PLC.DEVMISSING', severity: 'warning', title: t('Bağlı cihaz çizimde yok'), clause: 'IEC 81346-1', fix: t('Cihazın DT etiketini düzeltin ya da noktanın cihaz bağlantısını güncelleyin'), fixCmd: 'PLCLISTE' },
+  SPARE: { code: 'PLC.SPARE', severity: 'warning', title: t('Yedek kanal oranı hedefin altında'), clause: '', fix: t('Kart ekleyin ya da yedek hedefini (PLCKART → ayarlar) gözden geçirin'), fixCmd: 'PLCKART' },
+  FREE: { code: 'PLC.FREE', severity: 'info', title: t('Atanmamış kanallar'), clause: '', fix: t('Kanalları atayın ya da yedek (spare) işaretleyin'), fixCmd: 'PLCLISTE' },
+  UNASSIGNED: { code: 'PLC.UNASSIGNED', severity: 'info', title: t('G/Ç bekleyen cihaz atanmamış'), clause: '', fix: t('Cihazı PLCATA ile boş kanallara atayın'), fixCmd: 'PLCATA' },
+  TEMPLATE: { code: 'PLC.TEMPLATE', severity: 'warning', title: t('Adres şablonu bulunamadı'), clause: '', fix: t('İstasyonun / projenin adres şablonunu seçin (PLCKART)'), fixCmd: 'PLCKART' },
 };
 const ANALOG_TYPES = new Set(['INT', 'UINT', 'WORD', 'SINT', 'USINT', 'BYTE']);
 
@@ -705,12 +706,12 @@ export function plcFindings(m, o = {}) {
   const F = (C, message, key, extra = {}) => out.push({ code: C.code, severity: C.severity, message, key: String(key), ...extra });
   const alloc = allocate(m);
   const label = (c) => cardLabel(m, c);
-  if (m.template && !templateById(m, m.template)) F(CODES.TEMPLATE, `Proje: "${m.template}" adres şablonu yok — varsayılan kullanıldı`, `proje|${m.template}`);
-  for (const s of m.stations) if (s.template && !templateById(m, s.template)) F(CODES.TEMPLATE, `${s.name}: "${s.template}" adres şablonu yok — varsayılan kullanıldı`, `${s.uid}|${s.template}`);
+  if (m.template && !templateById(m, m.template)) F(CODES.TEMPLATE, t('Proje: "{name}" adres şablonu yok — varsayılan kullanıldı', { name: m.template }), `proje|${m.template}`);
+  for (const s of m.stations) if (s.template && !templateById(m, s.template)) F(CODES.TEMPLATE, t('{station}: "{name}" adres şablonu yok — varsayılan kullanıldı', { station: s.name, name: s.template }), `${s.uid}|${s.template}`);
   for (const k of alloc.conflicts) {
     const a = cardByUid(m, k.a), b = cardByUid(m, k.b);
-    if (k.kind === 'slot') F(CODES.SLOT, `${label(a)} ve ${label(b)} aynı raf/yuvada (R${b.rack}.S${b.slot})`, `${k.a}|${k.b}`);
-    else F(CODES.OVERLAP, `${label(a)} (${cardRange(a, alloc)}) ile ${label(b)} (${cardRange(b, alloc)}) %${k.area} alanında çakışıyor`, `${k.a}|${k.b}|${k.area}`);
+    if (k.kind === 'slot') F(CODES.SLOT, t('{a} ve {b} aynı raf/yuvada (R{rack}.S{slot})', { a: label(a), b: label(b), rack: b.rack, slot: b.slot }), `${k.a}|${k.b}`);
+    else F(CODES.OVERLAP, t('{a} ({ra}) ile {b} ({rb}) %{area} alanında çakışıyor', { a: label(a), ra: cardRange(a, alloc), b: label(b), rb: cardRange(b, alloc), area: k.area }), `${k.a}|${k.b}|${k.area}`);
   }
   const rows = assignmentRows(m, { alloc, devices: o.devices || null });
   // adres ve sembol tekliği (adres alanı başına)
@@ -719,11 +720,11 @@ export function plcFindings(m, o = {}) {
     const p = r.point;
     const spaceKey = alloc.cards.get(r.card.uid)?.space || r.card.station;
     const tpl = alloc.cards.get(r.card.uid)?.tpl || templateOf(m, r.station);
-    if (r.out && p) F(CODES.CHANNEL, `${label(r.card)} kanal ${r.ch}: kart ${r.card.channels} kanallı${p.symbol ? ` (${p.symbol})` : ''}`, p.uid);
+    if (r.out && p) F(CODES.CHANNEL, t('{card} kanal {ch}: kart {n} kanallı', { card: label(r.card), ch: r.ch, n: r.card.channels }) + (p.symbol ? ` (${p.symbol})` : ''), p.uid);
     if (p?.addr) {
       const sp = addressSpan(p.addr, tpl);
-      if (!sp) F(CODES.ADDR, `${label(r.card)} kanal ${r.ch}: "${p.addr}" adresi "${tpl.name}" şablonunda anlaşılamadı`, p.uid);
-      else if (sp.area !== r.dir) F(CODES.ADDR, `${label(r.card)} kanal ${r.ch}: "${p.addr}" %${sp.area} alanında, kanal %${r.dir} (${r.dir === 'I' ? 'giriş' : 'çıkış'})`, `${p.uid}|area`);
+      if (!sp) F(CODES.ADDR, t('{card} kanal {ch}: "{addr}" adresi "{tpl}" şablonunda anlaşılamadı', { card: label(r.card), ch: r.ch, addr: p.addr, tpl: tpl.name }), p.uid);
+      else if (sp.area !== r.dir) F(CODES.ADDR, t('{card} kanal {ch}: "{addr}" %{area} alanında, kanal %{dir} ({dirName})', { card: label(r.card), ch: r.ch, addr: p.addr, area: sp.area, dir: r.dir, dirName: r.dir === 'I' ? t('giriş') : t('çıkış') }), `${p.uid}|area`);
     }
     if (r.address && (usedRow(r) || p?.addr)) {
       const k = `${spaceKey}|${r.address.toUpperCase()}`;
@@ -743,18 +744,19 @@ export function plcFindings(m, o = {}) {
     if (p) {
       const io = CARD_KINDS[r.card.kind].io;
       const dt = p.dataType;
-      if (dt && io === 'digital' && dt !== 'BOOL') F(CODES.TYPE, `${r.symbol || r.address}: sayısal kanalda ${dt} (BOOL beklenir)`, `${p.uid}|dt`);
+      if (dt && io === 'digital' && dt !== 'BOOL') F(CODES.TYPE, t('{name}: sayısal kanalda {dt} (BOOL beklenir)', { name: r.symbol || r.address, dt }), `${p.uid}|dt`);
       if (dt && io === 'analog' && (!ANALOG_TYPES.has(dt) || DATA_TYPES[dt] > tpl.analog.chBits)) F(CODES.TYPE, `${r.symbol || r.address}: ${tpl.analog.chBits} bitlik analog kanalda ${dt}`, `${p.uid}|dt`);
       if (p.sigType && r.card.sigType && p.sigType !== r.card.sigType) F(CODES.SIGNAL, `${r.symbol || r.address}: sinyal ${p.sigType}, kart ${r.card.sigType}`, `${p.uid}|sig`);
-      if (p.sigType && SIG_TYPES[p.sigType] !== io) F(CODES.SIGNAL, `${r.symbol || r.address}: ${p.sigType} sinyali ${io === 'digital' ? 'sayısal' : 'analog'} kanala bağlanmış`, `${p.uid}|sigio`);
-      if (r.card.chCurrent != null && p.current != null && p.current > r.card.chCurrent + 1e-9) F(CODES.CURRENT, `${r.symbol || r.address}: ${p.current} A > kanal sınırı ${r.card.chCurrent} A`, `${p.uid}|I`);
+      if (p.sigType && SIG_TYPES[p.sigType] !== io) F(CODES.SIGNAL, (io === 'digital' ? t('{name}: {sig} sinyali sayısal kanala bağlanmış', { name: r.symbol || r.address, sig: p.sigType }) : t('{name}: {sig} sinyali analog kanala bağlanmış', { name: r.symbol || r.address, sig: p.sigType })), `${p.uid}|sigio`);
+      if (r.card.chCurrent != null && p.current != null && p.current > r.card.chCurrent + 1e-9) F(CODES.CURRENT, t('{name}: {i} A > kanal sınırı {max} A', { name: r.symbol || r.address, i: p.current, max: r.card.chCurrent }), `${p.uid}|I`);
       // bağlı işlevin yönü
       const dev = p.device && o.devices ? o.devices.get(p.device) : null;
-      if (p.device && o.devices && !dev) F(CODES.DEVMISSING, `${r.symbol || r.address}: ${p.device} çizimde bulunamadı`, `${p.uid}|dev`);
+      if (p.device && o.devices && !dev) F(CODES.DEVMISSING, t('{name}: {dev} çizimde bulunamadı', { name: r.symbol || r.address, dev: p.device }), `${p.uid}|dev`);
       const fn = dev && p.fnUid ? dev.fns.find((x) => x.uid === p.fnUid) : null;
-      if (dev && p.fnUid && !fn) F(CODES.DEVMISSING, `${r.symbol || r.address}: ${p.device} cihazının bağlı işlevi (UID ${p.fnUid}) çizimde yok`, `${p.uid}|fn`, { refs: { uids: dev.uid ? [dev.uid] : [] } });
+      if (dev && p.fnUid && !fn) F(CODES.DEVMISSING, t('{name}: {dev} cihazının bağlı işlevi (UID {uid}) çizimde yok', { name: r.symbol || r.address, dev: p.device, uid: p.fnUid }), `${p.uid}|fn`, { refs: { uids: dev.uid ? [dev.uid] : [] } });
       const want = fn ? FN_IO[fn.kind] : null;
-      if (want && (want === 'DI') !== (r.dir === 'I')) F(CODES.TYPE, `${r.symbol || r.address}: ${p.device} ${fn.kind === 'coil' ? 'bobini' : fn.kind === 'lamp' ? 'lambası' : 'kontağı/butonu'} ${want === 'DO' ? 'çıkışa' : 'girişe'} bağlanmalı (kanal ${r.kind})`, `${p.uid}|fndir`, { refs: { uids: [fn.uid] } });
+      const fnP = { name: r.symbol || r.address, dev: p.device, part: fn?.kind === 'coil' ? t('bobini') : fn?.kind === 'lamp' ? t('lambası') : t('kontağı/butonu'), kind: r.kind };
+      if (want && (want === 'DI') !== (r.dir === 'I')) F(CODES.TYPE, (want === 'DO' ? t('{name}: {dev} {part} çıkışa bağlanmalı (kanal {kind})', fnP) : t('{name}: {dev} {part} girişe bağlanmalı (kanal {kind})', fnP)), `${p.uid}|fndir`, { refs: { uids: [fn.uid] } });
     }
   }
   for (const [, list] of byAddr) if (list.length > 1) F(CODES.DUPADDR, `${list[0].address}: ${list.map((r) => `${label(r.card)} k${r.ch}${r.symbol ? ` ${r.symbol}` : ''}`).join(', ')}`, list.map((r) => r.key).sort().join(','));
@@ -777,20 +779,20 @@ export function plcFindings(m, o = {}) {
       const hits = (autoSpans.get(sk) || []).filter((x) => x.r !== r && x.r.auto && (usedRow(x.r) || x.r.spare) && x.from < sp.from + sp.len && sp.from < x.to && x.r.address.toUpperCase() !== r.address.toUpperCase());
       const others = list.filter((y) => y.r !== r && y.sp.from < sp.from + sp.len && sp.from < y.sp.from + y.sp.len && y.r.address.toUpperCase() !== r.address.toUpperCase());
       const all = [...hits.map((x) => x.r), ...others.map((y) => y.r)];
-      if (all.length) F(CODES.DUPADDR, `${r.address} (${r.symbol || label(r.card)}) ${all.map((x) => x.address).join(', ')} ile aynı bitleri kullanıyor`, `${r.key}|bits`);
+      if (all.length) F(CODES.DUPADDR, t('{addr} ({name}) {list} ile aynı bitleri kullanıyor', { addr: r.address, name: r.symbol || label(r.card), list: all.map((x) => x.address).join(', ') }), `${r.key}|bits`);
     }
   }
   for (const [, list] of bySym) if (list.length > 1) F(CODES.DUPSYM, `${list[0].symbol}: ${list.map((r) => r.address).join(', ')}`, `sym|${list[0].symbol.toUpperCase()}`);
   // grup akımı
   const sumI = new Map();
   for (const p of m.points) if (p.current != null) sumI.set(p.card, (sumI.get(p.card) || 0) + p.current);
-  for (const c of m.cards) if (c.groupCurrent != null && (sumI.get(c.uid) || 0) > c.groupCurrent + 1e-9) F(CODES.CURRENT, `${label(c)}: toplam çıkış akımı ${+(sumI.get(c.uid)).toFixed(3)} A > kart sınırı ${c.groupCurrent} A`, `${c.uid}|sum`);
+  for (const c of m.cards) if (c.groupCurrent != null && (sumI.get(c.uid) || 0) > c.groupCurrent + 1e-9) F(CODES.CURRENT, t('{card}: toplam çıkış akımı {i} A > kart sınırı {max} A', { card: label(c), i: +(sumI.get(c.uid)).toFixed(3), max: c.groupCurrent }), `${c.uid}|sum`);
   // boş kanal ve yedek oranı
   const cap = capacity(m);
   for (const c of m.cards) {
     if (!CARD_KINDS[c.kind].io || !c.channels) continue;
     const free = rows.filter((r) => r.card === c && !r.out && !r.spare && !usedRow(r)).length;
-    if (free) F(CODES.FREE, `${label(c)}: ${free}/${c.channels} kanal atanmamış (yedek işaretlenmemiş)`, c.uid, { data: { free } });
+    if (free) F(CODES.FREE, t('{card}: {free}/{n} kanal atanmamış (yedek işaretlenmemiş)', { card: label(c), free, n: c.channels }), c.uid, { data: { free } });
   }
   const goal = m.settings?.spareMin ?? 10;
   if (goal > 0) {
@@ -798,11 +800,11 @@ export function plcFindings(m, o = {}) {
       for (const [kind, k] of Object.entries(cap[s.uid] || {})) {
         if (!k.total) continue;
         const ratio = ((k.total - k.used) / k.total) * 100;
-        if (ratio + 1e-9 < goal) F(CODES.SPARE, `${s.name} ${kind}: yedek ${(Math.round(ratio * 10) / 10).toLocaleString('tr-TR')} % (${k.total - k.used}/${k.total}) < hedef ${goal} %`, `${s.uid}|${kind}`, { data: { ratio, goal } });
+        if (ratio + 1e-9 < goal) F(CODES.SPARE, t('{name} {kind}: yedek {ratio} % ({free}/{total}) < hedef {goal} %', { name: s.name, kind, ratio: (Math.round(ratio * 10) / 10).toLocaleString(numLocale()), free: k.total - k.used, total: k.total, goal }), `${s.uid}|${kind}`, { data: { ratio, goal } });
       }
     }
   }
-  for (const u of o.unassignedDevices || []) F(CODES.UNASSIGNED, `${u.full}: "${u.typical.label}" tipiği ${u.need} G/Ç bekliyor, PLC'ye atanmamış`, u.full, { refs: { uids: u.uid ? [u.uid] : [] } });
+  for (const u of o.unassignedDevices || []) F(CODES.UNASSIGNED, t('{dev}: "{typ}" tipiği {n} G/Ç bekliyor, PLC\'ye atanmamış', { dev: u.full, typ: u.typical.label, n: u.need }), u.full, { refs: { uids: u.uid ? [u.uid] : [] } });
   return out;
 }
 
@@ -813,22 +815,22 @@ const exportRows = (rows, { all = false } = {}) => rows.filter((r) => !r.out && 
 
 /** Atama listesi sütunları (CSV / XLSX / tablo) */
 export const LIST_COLUMNS = [
-  ['symbol', 'Sembol'], ['address', 'Adres'], ['dataType', 'Veri tipi'], ['comment', 'Açıklama'], ['commentEn', 'Açıklama (EN)'], ['device', 'Cihaz (DT)'],
-  ['pageCol', 'Sayfa/Sütun'], ['station', 'İstasyon'], ['card', 'Kart'], ['ch', 'Kanal'], ['kind', 'G/Ç'], ['sigType', 'Sinyal'], ['terminal', 'Klemens'], ['core', 'Damar'], ['spare', 'Yedek'],
+  ['symbol', N_('Sembol')], ['address', N_('Adres')], ['dataType', N_('Veri tipi')], ['comment', N_('Açıklama')], ['commentEn', N_('Açıklama (EN)')], ['device', N_('Cihaz (DT)')],
+  ['pageCol', N_('Sayfa/Sütun')], ['station', N_('İstasyon')], ['card', N_('Kart')], ['ch', N_('Kanal')], ['kind', N_('G/Ç')], ['sigType', N_('Sinyal')], ['terminal', N_('Klemens')], ['core', N_('Damar')], ['spare', N_('Yedek')],
 ];
 /** Satır → düz değerler (LIST_COLUMNS sırasıyla) */
 export function listCells(m, r) {
   return LIST_COLUMNS.map(([k]) => {
     if (k === 'station') return r.station?.name || '';
     if (k === 'card') return `R${r.card.rack}.S${r.card.slot}`;
-    if (k === 'spare') return r.spare ? 'evet' : '';
+    if (k === 'spare') return r.spare ? tOut('evet') : '';
     return r[k] ?? '';
   });
 }
 /** Etiket (tag) tablosu CSV — ';' ayraçlı, UTF-8 BOM (Excel Türkçe ayarı) */
 export function tagCsv(m, rows, { all = false } = {}) {
   const list = exportRows(rows, { all });
-  return toCsv([LIST_COLUMNS.map(([, l]) => l), ...list.map((r) => listCells(m, r))]);
+  return toCsv([LIST_COLUMNS.map(([, l]) => tOut(l)), ...list.map((r) => listCells(m, r))]);
 }
 /**
  * Genel SCADA etiket CSV'si (virgül ayraçlı, BOM'suz UTF-8): Tag, Address, DataType, Description, Device, Station, Access,
@@ -904,8 +906,8 @@ export function importCsvRows(m, table) {
   const norm = (s) => String(s ?? '').trim().toLocaleLowerCase('tr').replace(/\s+/g, ' ');
   const head = rowsIn[0].map(norm);
   const idx = (...names) => head.findIndex((h) => names.includes(h));
-  const ci = { symbol: idx('sembol', 'symbol', 'tag', 'name', 'ad'), address: idx('adres', 'address'), dataType: idx('veri tipi', 'datatype', 'type', 'tip'), comment: idx('açıklama', 'comment', 'description', 'aciklama'), device: idx('cihaz (dt)', 'device', 'cihaz', 'dt') };
-  if (ci.address < 0) return { model: m, updated: 0, unknown: ['Adres sütunu bulunamadı'] };
+  const ci = { symbol: idx('sembol', 'symbol', 'tag', 'name', 'ad'), address: idx('adres', 'address'), dataType: idx('veri tipi', 'datatype', 'data type', 'type', 'tip'), comment: idx('açıklama', 'comment', 'description', 'aciklama'), device: idx('cihaz (dt)', 'device (dt)', 'device', 'cihaz', 'dt') };
+  if (ci.address < 0) return { model: m, updated: 0, unknown: [t('Adres sütunu bulunamadı')] };
   let n = cloneModel(m);
   const alloc = allocate(n);
   const byAddr = new Map();
@@ -950,21 +952,21 @@ export function overviewEntities(m, o = {}) {
   const rect = (x, y, w, h) => { const v = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([a, b]) => { const p = P(a, b); return { x: p.x, y: p.y, bulge: 0 }; }); E.push({ type: 'LWPOLYLINE', layer, colorIndex: 256, flag: 1, constantWidth: 0, vertices: v }); };
   const text = (s, x, y, h, ha = 0, va = 2) => { if (s == null || s === '') return; const p = P(x, y); E.push({ type: 'TEXT', layer, colorIndex: 256, text: String(s).slice(0, 120), startPoint: p, endPoint: { ...p }, textHeight: h * k, rotation: 0, xScale: 1, halign: ha, valign: va }); };
   const stations = o.station ? m.stations.filter((s) => s.uid === o.station) : m.stations;
-  const COLS = [[10, 'Kanal'], [26, 'Adres'], [38, 'Sembol'], [58, 'Açıklama'], [30, 'Cihaz'], [18, 'Sayfa/Süt.']];
+  const COLS = [[10, tOut('Kanal')], [26, tOut('Adres')], [38, tOut('Sembol')], [58, tOut('Açıklama')], [30, tOut('Cihaz')], [18, tOut('Sayfa/Süt.')]];
   const TW = COLS.reduce((s, c) => s + c[0], 0), RH = 5;
   let y = 0;
   for (const s of stations) {
     const cards = m.cards.filter((c) => c.station === s.uid).sort(cardOrder(m));
     const tpl = templateOf(m, s);
-    text(`PLC İSTASYONU ${s.name}${s.dt ? `  ${s.dt}` : ''}${s.loc ? `  ${s.loc}` : ''}`, 0, y, 5, 0, 2);
-    text(`Adres şablonu: ${tpl.name}${s.parent ? ` · uzak G/Ç → ${stationByUid(m, s.parent)?.name || ''}` : ''}${s.bus ? ` · ${s.bus}` : ''}`, 0, y - 7, 2.5, 0, 2);
+    text(`${tOut('PLC İSTASYONU {name}', { name: s.name })}${s.dt ? `  ${s.dt}` : ''}${s.loc ? `  ${s.loc}` : ''}`, 0, y, 5, 0, 2);
+    text(`${tOut('Adres şablonu: {name}', { name: tpl.name })}${s.parent ? tOut(' · uzak G/Ç → {name}', { name: stationByUid(m, s.parent)?.name || '' }) : ''}${s.bus ? ` · ${s.bus}` : ''}`, 0, y - 7, 2.5, 0, 2);
     y -= 12;
     // raf görünüşü: raf başına bir sıra
     const racks = [...new Set(cards.map((c) => c.rack))].sort((a, b) => a - b);
     const CW = 24, CH = 56;
     for (const rk of racks) {
       const rc = cards.filter((c) => c.rack === rk);
-      text(`Raf ${rk}`, 0, y - 3, 2.5, 0, 2);
+      text(tOut('Raf {n}', { n: rk }), 0, y - 3, 2.5, 0, 2);
       const w = rc.length * (CW + 2) + 2;
       rect(12, y - CH - 4, w, CH + 4);
       rc.forEach((c, i) => {

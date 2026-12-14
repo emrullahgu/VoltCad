@@ -12,6 +12,7 @@
 // iç içe bölümleri, MText / blok içerik verisi, stil özelliklerini ezme bayrakları. Kod alınmadı; DXF grup kodları Autodesk
 // DXF başvurusundaki MULTILEADER / MLEADERSTYLE tanımlarıyla doğrulandı.
 import { textWidth, cleanMText } from './geometry.js';
+import { t, tOut } from './i18n.js';
 
 const clone = (o) => (o == null ? o : structuredClone(o));
 const P3 = (x, y) => ({ x, y, z: 0 });
@@ -30,8 +31,8 @@ export const isNativeML = (e) => isMLeader(e) && !!e._ml && !e._xf && !e._pass?.
 export const STYLE_DEFAULTS = Object.freeze({ kind: 'mtext', h: 0, asz: 0, dogleg: 0, gap: 0, doglegOn: true, block: '', bs: 0, frame: false });
 export const BALLOON_BLOCK = 'VC_DEVREBALON';
 export const BUILTIN_STYLES = Object.freeze({
-  Standard: { ...STYLE_DEFAULTS, name: 'Standard', desc: 'Yazı içerikli' },
-  DEVREBALON: { ...STYLE_DEFAULTS, name: 'DEVREBALON', kind: 'block', block: BALLOON_BLOCK, desc: 'Devre balonu (devre no / kesit)' },
+  Standard: { ...STYLE_DEFAULTS, name: 'Standard', desc: t('Yazı içerikli') },
+  DEVREBALON: { ...STYLE_DEFAULTS, name: 'DEVREBALON', kind: 'block', block: BALLOON_BLOCK, desc: t('Devre balonu (devre no / kesit)') },
 });
 const num0 = (v) => { const x = +String(v ?? '').replace(',', '.'); return Number.isFinite(x) && x >= 0 ? x : 0; };
 /** Stil adı: harf, rakam, - _ (en çok 64) */
@@ -83,8 +84,8 @@ export function balloonBlockDef() {
     entities: [
       { type: 'CIRCLE', layer: '0', colorIndex: 0, center: P3(0, 0), radius: 1 },
       { type: 'LINE', layer: '0', colorIndex: 0, startPoint: P3(-1, 0), endPoint: P3(1, 0) },
-      att('DEVRE', 'Devre no', 0.42, 0.4),
-      att('KESIT', 'Kesit', -0.42, 0.3),
+      att('DEVRE', tOut('Devre no'), 0.42, 0.4),
+      att('KESIT', tOut('Kesit'), -0.42, 0.3),
     ],
   };
 }

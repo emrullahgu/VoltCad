@@ -18,25 +18,26 @@
 // birleştirme kuralı) aynı yöntem ortak BVH (src/geom/bvh.js) üzerine bağımsız olarak yazıldı.
 import { buildBVH, weldVertices } from './geom/bvh.js';
 import { viewBasis } from './section3d.js';
+import { t } from './i18n.js';
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 /** Hazır görünüşler: bakış yönü (gözden sahneye) ve yukarı */
 export const NAMED_VIEWS = {
-  front: { dir: [0, 1, 0], up: [0, 0, 1], label: 'Ön' },
-  back: { dir: [0, -1, 0], up: [0, 0, 1], label: 'Arka' },
-  left: { dir: [1, 0, 0], up: [0, 0, 1], label: 'Sol' },
-  right: { dir: [-1, 0, 0], up: [0, 0, 1], label: 'Sağ' },
-  top: { dir: [0, 0, -1], up: [0, 1, 0], label: 'Üst' },
-  bottom: { dir: [0, 0, 1], up: [0, 1, 0], label: 'Alt' },
-  iso: { dir: [1, 1, -1], up: [0, 0, 1], label: 'İzometrik (GB)' },
-  isoNE: { dir: [-1, -1, -1], up: [0, 0, 1], label: 'İzometrik (KD)' },
+  front: { dir: [0, 1, 0], up: [0, 0, 1], label: t('Ön') },
+  back: { dir: [0, -1, 0], up: [0, 0, 1], label: t('Arka') },
+  left: { dir: [1, 0, 0], up: [0, 0, 1], label: t('Sol') },
+  right: { dir: [-1, 0, 0], up: [0, 0, 1], label: t('Sağ') },
+  top: { dir: [0, 0, -1], up: [0, 1, 0], label: t('Üst') },
+  bottom: { dir: [0, 0, 1], up: [0, 1, 0], label: t('Alt') },
+  iso: { dir: [1, 1, -1], up: [0, 0, 1], label: t('İzometrik (GB)') },
+  isoNE: { dir: [-1, -1, -1], up: [0, 0, 1], label: t('İzometrik (KD)') },
 };
 
 /** Görünüş tabanı: u sağ, v yukarı, w göze doğru (= −dir) */
 export function hlrBasis(dir, up = [0, 0, 1]) {
   const l = Math.hypot(dir[0], dir[1], dir[2]);
-  if (!(l > 0)) throw new Error('HLR: bakış yönü sıfır');
+  if (!(l > 0)) throw new Error(t('HLR: bakış yönü sıfır'));
   return viewBasis([-dir[0] / l, -dir[1] / l, -dir[2] / l], up);
 }
 
@@ -393,7 +394,7 @@ export function createHlrClient({ worker = 'auto', WorkerImpl = null } = {}) {
       const p = pend.get(id);
       if (!p) return;
       pend.delete(id);
-      if (ok) p.resolve(result); else p.reject(new Error(error || 'HLR hatası'));
+      if (ok) p.resolve(result); else p.reject(new Error(error || t('HLR hatası')));
     };
     w.onerror = (e) => {
       try { e?.preventDefault?.(); } catch { /* yok say */ }
@@ -413,7 +414,7 @@ export function createHlrClient({ worker = 'auto', WorkerImpl = null } = {}) {
         try { w.postMessage({ id, input }); } catch { pend.delete(id); inline(input).then(resolve, reject); }
       });
     },
-    terminate() { try { w?.terminate?.(); } catch { /* yok say */ } w = null; for (const p of pend.values()) p.reject(new Error('HLR kapatıldı')); pend.clear(); },
+    terminate() { try { w?.terminate?.(); } catch { /* yok say */ } w = null; for (const p of pend.values()) p.reject(new Error(t('HLR kapatıldı'))); pend.clear(); },
   };
 }
 

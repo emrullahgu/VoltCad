@@ -90,6 +90,7 @@ export function savePathNeedsRewrite(path) {
 // Komut satırında SETVAR / değişken adı ve LISP (getvar)/(setvar) ile okunur/yazılır.
 // Tek kaynak: src/sysvars.js (SYSVARS); registry.sysvars aynı kayıt nesnesidir (yerleşik CLAYER, OSMODE … dahil).
 import { SYSVARS } from './sysvars.js';
+import { t } from './i18n.js';
 registry.sysvars = SYSVARS.entries;
 export function registerSysvar(name, spec = {}) { return SYSVARS.define(name, spec); }
 /** Kayıtlı sistem değişkeninin değeri (kayıtlı değilse def) */
@@ -162,7 +163,7 @@ let apiObj = null;
 /** Sürümlü dar API (v1): düz veri alır / verir; tüm düzenlemeler UID ile ve tek geri alma adımı olarak yapılır */
 export function getApi() {
   if (apiObj) return apiObj;
-  const curDoc = () => { const d = host?.doc; if (!d) throw new Error('VoltCAD API: belge hazır değil'); return d; };
+  const curDoc = () => { const d = host?.doc; if (!d) throw new Error(t('VoltCAD API: belge hazır değil')); return d; };
   const vars = (d) => makeVarAdapter(d, registry.sysvars, setSysvar);
   const run = (ops, opts = {}) => {
     const d = curDoc();
@@ -172,17 +173,17 @@ export function getApi() {
     apiVersion: API_VERSION,
     query: (filter = {}) => queryEntities(curDoc(), filter),
     entget: (uid) => entityByUid(curDoc(), uid),
-    entmod: (uid, patch, opts = {}) => run([{ op: 'mod', uid, patch }], { label: 'API: nesne değiştir', ...opts }),
+    entmod: (uid, patch, opts = {}) => run([{ op: 'mod', uid, patch }], { label: t('API: nesne değiştir'), ...opts }),
     applyOps: (ops, opts = {}) => run(ops, opts),
     getvar: (name) => vars(curDoc()).get(name),
     setvar: (name, value) => {
       const d = curDoc(), v = vars(d);
-      if (!v.has(name)) throw new Error(`Bilinmeyen sistem değişkeni: ${name}`);
+      if (!v.has(name)) throw new Error(t('Bilinmeyen sistem değişkeni: {name}', { name }));
       const r = v.set(String(name).toUpperCase(), v.normalize(name, value));
       d.emit('change');
       return r;
     },
-    onChange: (cb) => { if (typeof cb !== 'function') throw new Error('onChange bir işlev bekler'); apiListeners.add(cb); return () => apiListeners.delete(cb); },
+    onChange: (cb) => { if (typeof cb !== 'function') throw new Error(t('onChange bir işlev bekler')); apiListeners.add(cb); return () => apiListeners.delete(cb); },
   });
   return apiObj;
 }
@@ -493,7 +494,7 @@ export function bvhService() {
 registry.view3dProviders = registry.view3dProviders || [];
 export function registerView3dProvider(p) {
   const pv = typeof p === 'function' ? { scene: p } : p;
-  if (!pv || (typeof pv.entity !== 'function' && typeof pv.scene !== 'function')) throw new Error('registerView3dProvider: entity ya da scene işlevi gerekli');
+  if (!pv || (typeof pv.entity !== 'function' && typeof pv.scene !== 'function')) throw new Error(t('registerView3dProvider: entity ya da scene işlevi gerekli'));
   registry.view3dProviders.push(pv);
   return () => { const i = registry.view3dProviders.indexOf(pv); if (i >= 0) registry.view3dProviders.splice(i, 1); };
 }

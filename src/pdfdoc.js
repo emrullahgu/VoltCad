@@ -1,6 +1,7 @@
 // Basit belge (rapor) PDF düzen motoru: A4 sayfalar, başlık, paragraf (satır kaydırma), sayfa bölünmeli tablo,
 // üst/alt bilgi ve "Sayfa n / N". Ölçüler mm; yazı boyutu pt. Yazı tipleri: Helvetica / Helvetica-Bold / Symbol.
 import { textOps, buildPdf, deflate, DING } from './pdf.js';
+import { tOut } from './i18n.js';
 
 const PT = 72 / 25.4;
 const n = (v) => (Math.abs(v) < 1e-9 ? '0' : (+v.toFixed(3)).toString());
@@ -182,7 +183,7 @@ export class PdfDoc {
         if (this.header) { this.text(this.ml, this.H - this.mt + 1, this.header, 8, { color: '0.35 0.35 0.4' }); this.line(this.ml, this.H - this.mt - 0.5, this.W - this.mr, this.H - this.mt - 0.5, 0.2); }
         this.line(this.ml, this.mb - 2, this.W - this.mr, this.mb - 2, 0.2);
         if (this.footer) this.text(this.ml, this.mb - 6, this.footer, 7.5, { color: '0.35 0.35 0.4' });
-        this.text(this.W - this.mr, this.mb - 6, `Sayfa ${i + 1} / ${N}`, 7.5, { align: 'right', color: '0.35 0.35 0.4' });
+        this.text(this.W - this.mr, this.mb - 6, tOut('Sayfa {i} / {n}', { i: i + 1, n: N }), 7.5, { align: 'right', color: '0.35 0.35 0.4' });
       }
       this.ops = save; this._chromePage = undefined;
       const content = [...ops, ...extra].join('\n');

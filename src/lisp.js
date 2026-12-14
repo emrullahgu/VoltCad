@@ -2,6 +2,7 @@
 // Tam sayılar BigInt (AutoLISP INT, bölme kesirli kısmı atar), gerçek sayılar Number (REAL).
 import { cleanMText } from './geometry.js';
 import { SYSVARS, sysvarToLisp } from './sysvars.js';
+import { t } from './i18n.js';
 
 export class Sym { constructor(name) { this.name = name; } toString() { return this.name; } }
 const SYMS = new Map();
@@ -16,14 +17,14 @@ export class LFile { constructor(name, mode, text) { this.name = name; this.mode
 
 const T = sym('T'), QUOTE = sym('QUOTE'), PAUSE = '\\';
 const isNum = (x) => typeof x === 'bigint' || typeof x === 'number';
-const num = (x) => { if (typeof x === 'bigint') return Number(x); if (typeof x === 'number') return x; throw new LispError(`hatalı bağımsız değişken tipi: sayı bekleniyordu: ${show(x)}`); };
-const int = (x) => { if (typeof x === 'bigint') return x; if (typeof x === 'number' && Number.isInteger(x)) return BigInt(x); throw new LispError(`hatalı bağımsız değişken tipi: tam sayı bekleniyordu: ${show(x)}`); };
+const num = (x) => { if (typeof x === 'bigint') return Number(x); if (typeof x === 'number') return x; throw new LispError(t('hatalı bağımsız değişken tipi: sayı bekleniyordu: {x}', { x: show(x) })); };
+const int = (x) => { if (typeof x === 'bigint') return x; if (typeof x === 'number' && Number.isInteger(x)) return BigInt(x); throw new LispError(t('hatalı bağımsız değişken tipi: tam sayı bekleniyordu: {x}', { x: show(x) })); };
 const L = (arr) => (arr && arr.length ? arr : null);
-const asList = (x) => { if (x == null) return []; if (Array.isArray(x)) return x; throw new LispError(`hatalı bağımsız değişken tipi: liste bekleniyordu: ${show(x)}`); };
+const asList = (x) => { if (x == null) return []; if (Array.isArray(x)) return x; throw new LispError(t('hatalı bağımsız değişken tipi: liste bekleniyordu: {x}', { x: show(x) })); };
 const truthy = (x) => x != null && x !== false;
 const bool = (b) => (b ? T : null);
-const str = (x) => { if (typeof x !== 'string') throw new LispError(`hatalı bağımsız değişken tipi: dize bekleniyordu: ${show(x)}`); return x; };
-const pt = (x) => { const a = asList(x); if (a.length < 2) throw new LispError('hatalı nokta: ' + show(x)); return [num(a[0]), num(a[1]), a.length > 2 ? num(a[2]) : 0]; };
+const str = (x) => { if (typeof x !== 'string') throw new LispError(t('hatalı bağımsız değişken tipi: dize bekleniyordu: {x}', { x: show(x) })); return x; };
+const pt = (x) => { const a = asList(x); if (a.length < 2) throw new LispError(t('hatalı nokta: {x}', { x: show(x) })); return [num(a[0]), num(a[1]), a.length > 2 ? num(a[2]) : 0]; };
 const real = (v) => (typeof v === 'bigint' ? Number(v) : v);
 
 export function fmtReal(v) {
@@ -42,6 +43,7 @@ export function show(x, princ = false) {
   if (typeof x === 'string') return princ ? x : '"' + x.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\t/g, '\\t') + '"';
   if (Array.isArray(x)) return '(' + x.map((v) => show(v, princ)).join(' ') + ')';
   if (x instanceof Cons) return '(' + show(x.car, princ) + ' . ' + show(x.cdr, princ) + ')';
+  // LISP değeri (VL-PRINC-TO-STRING, PRINC/PRIN1 dosyaya): arayüz diline bağlı olmamalı — sabit biçim, çevrilmez
   if (x instanceof Ename) return `<Nesne adı: ${x.id.toString(16)}>`;
   if (x instanceof PickSet) return `<Seçim kümesi: ${x.ids.length}>`;
   if (x instanceof Closure) return `#<USUBR @${x.name || 'lambda'}>`;
@@ -71,20 +73,20 @@ export function read(src) {
     return sym(t);
   };
   const form = () => {
-    if (i >= toks.length) throw new LispError('ifade eksik: kapanmamış parantez');
-    const t = toks[i++];
-    if (t === '(') {
+    if (i >= toks.length) throw new LispError(t('ifade eksik: kapanmamış parantez'));
+    const tk = toks[i++];
+    if (tk === '(') {
       const out = [];
       while (true) {
-        if (i >= toks.length) throw new LispError('hatalı liste: ")" eksik');
+        if (i >= toks.length) throw new LispError(t('hatalı liste: ")" eksik'));
         if (toks[i] === ')') { i++; return L(out); }
-        if (toks[i] === '.' && out.length) { i++; const cdr = form(); if (toks[i++] !== ')') throw new LispError('hatalı noktalı çift'); return cdr == null ? out : Array.isArray(cdr) ? [...out, ...cdr] : out.length === 1 ? new Cons(out[0], cdr) : (() => { throw new LispError('noktalı liste desteklenmez'); })(); }
+        if (toks[i] === '.' && out.length) { i++; const cdr = form(); if (toks[i++] !== ')') throw new LispError(t('hatalı noktalı çift')); return cdr == null ? out : Array.isArray(cdr) ? [...out, ...cdr] : out.length === 1 ? new Cons(out[0], cdr) : (() => { throw new LispError(t('noktalı liste desteklenmez')); })(); }
         out.push(form());
       }
     }
-    if (t === ')') throw new LispError('fazla ")"');
-    if (t === "'") return [QUOTE, form()];
-    return atom(t);
+    if (tk === ')') throw new LispError(t('fazla ")"'));
+    if (tk === "'") return [QUOTE, form()];
+    return atom(tk);
   };
   const out = [];
   while (i < toks.length) out.push(form());
@@ -162,14 +164,14 @@ export class Lisp {
   }
 
   async eval(x, env) {
-    if (++this.steps > this.maxSteps) throw new LispError('işlem sınırı aşıldı (sonsuz döngü?)');
+    if (++this.steps > this.maxSteps) throw new LispError(t('işlem sınırı aşıldı (sonsuz döngü?)'));
     if (x instanceof Sym) { if (x === T) return T; return this.lookup(x, env); }
     if (!Array.isArray(x)) return x;
     const head = x[0];
     if (head instanceof Sym) {
       switch (head.name) {
         case 'QUOTE': case 'FUNCTION': return x[1] ?? null;
-        case 'SETQ': { let v = null; for (let i = 1; i < x.length; i += 2) { if (!(x[i] instanceof Sym)) throw new LispError('setq: sembol bekleniyordu'); v = await this.eval(x[i + 1], env); this.assign(x[i], v, env); } return v; }
+        case 'SETQ': { let v = null; for (let i = 1; i < x.length; i += 2) { if (!(x[i] instanceof Sym)) throw new LispError(t('setq: sembol bekleniyordu')); v = await this.eval(x[i + 1], env); this.assign(x[i], v, env); } return v; }
         case 'IF': return truthy(await this.eval(x[1], env)) ? this.eval(x[2], env) : x.length > 3 ? this.eval(x[3], env) : null;
         case 'COND': { for (const cl of x.slice(1)) { const c = asList(cl); const t = await this.eval(c[0], env); if (truthy(t)) { let r = t; for (const f of c.slice(1)) r = await this.eval(f, env); return r; } } return null; }
         case 'PROGN': { let r = null; for (const f of x.slice(1)) r = await this.eval(f, env); return r; }
@@ -200,7 +202,7 @@ export class Lisp {
     if (f instanceof Sym) { head = f; f = this.globals.get(f) ?? null; }
     if (typeof f === 'function') return f(args, this);
     if (f instanceof Closure) {
-      if (args.length !== f.params.length) throw new LispError(`bağımsız değişken sayısı hatalı: ${f.name || 'lambda'}`);
+      if (args.length !== f.params.length) throw new LispError(t('bağımsız değişken sayısı hatalı: {name}', { name: f.name || 'lambda' }));
       const env = { vars: new Map(), parent: f.env };
       f.params.forEach((p, i) => env.vars.set(p, args[i]));
       for (const l of f.locals) env.vars.set(l, null);
@@ -210,7 +212,7 @@ export class Lisp {
       return r;
     }
     if (Array.isArray(f) && f[0] instanceof Sym && f[0].name === 'LAMBDA') return this.apply(this.makeClosure(null, f[1], f.slice(2), null), args);
-    throw new LispError(`tanımsız fonksiyon: ${head instanceof Sym ? head.name : show(f)}`);
+    throw new LispError(t('tanımsız fonksiyon: {name}', { name: head instanceof Sym ? head.name : show(f) }));
   }
 
   def(name, fn) { fn.lname = name; this.globals.set(sym(name), fn); }
@@ -223,12 +225,12 @@ export class Lisp {
     const arith = (op, a, init) => {
       if (!a.length) return init;
       if (a.every((v) => typeof v === 'bigint')) {
-        if (a.length === 1) return op === '-' ? -a[0] : op === '/' ? (a[0] === 0n ? err('sıfıra bölme') : 1n / a[0]) : a[0];
-        return a.slice(1).reduce((s, v) => { if (op === '/' && v === 0n) err('sıfıra bölme'); return op === '+' ? s + v : op === '-' ? s - v : op === '*' ? s * v : s / v; }, a[0]);
+        if (a.length === 1) return op === '-' ? -a[0] : op === '/' ? (a[0] === 0n ? err(t('sıfıra bölme')) : 1n / a[0]) : a[0];
+        return a.slice(1).reduce((s, v) => { if (op === '/' && v === 0n) err(t('sıfıra bölme')); return op === '+' ? s + v : op === '-' ? s - v : op === '*' ? s * v : s / v; }, a[0]);
       }
       const n = a.map(num);
       if (n.length === 1) return op === '-' ? -n[0] : op === '/' ? 1 / n[0] : n[0];
-      return n.slice(1).reduce((s, v) => { if (op === '/' && v === 0) err('sıfıra bölme'); return op === '+' ? s + v : op === '-' ? s - v : op === '*' ? s * v : s / v; }, n[0]);
+      return n.slice(1).reduce((s, v) => { if (op === '/' && v === 0) err(t('sıfıra bölme')); return op === '+' ? s + v : op === '-' ? s - v : op === '*' ? s * v : s / v; }, n[0]);
     };
     const err = (m) => { throw new LispError(m); };
     d('+', (a) => arith('+', a, 0n)); d('-', (a) => arith('-', a, 0n)); d('*', (a) => arith('*', a, 1n)); d('/', (a) => arith('/', a, 0n));
@@ -319,21 +321,21 @@ export class Lisp {
     d('TRANS', ([p]) => p); d('OSNAP', ([p]) => p);
     d('DEG2RAD', ([a]) => num(a) * D2R);
     // çıktı
-    const toFile = (f, s) => { if (!(f instanceof LFile) || !f.open || f.mode === 'r') throw new LispError('yazma için açık dosya bekleniyordu'); f.buf += s; };
+    const toFile = (f, s) => { if (!(f instanceof LFile) || !f.open || f.mode === 'r') throw new LispError(t('yazma için açık dosya bekleniyordu')); f.buf += s; };
     const princ = (q) => (a) => { if (!a.length) return ''; const x = a[0]; const s = q ? show(x) : show(x, true); if (a[1] instanceof LFile) toFile(a[1], s); else this.out(s); return x ?? null; };
     d('PRINC', princ(false)); d('PRIN1', princ(true)); d('PRINT', ([x, f]) => { const s = '\n' + show(x) + ' '; if (f instanceof LFile) toFile(f, s); else this.out(s); return x; });
     // ---- dosya G/Ç: korumalı sanal klasör (host.vfs) ----
-    const vfs = () => { if (!this.host.vfs) throw new LispError('dosya sistemi kullanılamıyor'); return this.host.vfs; };
+    const vfs = () => { if (!this.host.vfs) throw new LispError(t('dosya sistemi kullanılamıyor')); return this.host.vfs; };
     const base = (n) => String(n).split(/[\\/]/).pop();
     d('OPEN', ([name, mode]) => {
       const n = base(str(name)), md = str(mode).toLowerCase()[0];
-      if (!'rwa'.includes(md)) throw new LispError('open: kip "r", "w" veya "a" olmalı');
+      if (!'rwa'.includes(md)) throw new LispError(t('open: kip "r", "w" veya "a" olmalı'));
       const cur = vfs().get(n);
       if (md === 'r' && cur == null) return null;
       return new LFile(n, md, cur ?? '');
     });
-    d('CLOSE', ([f]) => { if (!(f instanceof LFile)) throw new LispError('close: dosya bekleniyordu'); if (f.open && f.mode !== 'r') vfs().set(f.name, f.buf); f.open = false; this.host.onVfsChange?.(); return null; });
-    d('READ-LINE', ([f]) => { if (!(f instanceof LFile) || f.mode !== 'r') throw new LispError('read-line: okuma için açık dosya bekleniyordu'); if (f.pos >= f.lines.length || (f.pos === f.lines.length - 1 && f.lines[f.pos] === '')) return null; return f.lines[f.pos++]; });
+    d('CLOSE', ([f]) => { if (!(f instanceof LFile)) throw new LispError(t('close: dosya bekleniyordu')); if (f.open && f.mode !== 'r') vfs().set(f.name, f.buf); f.open = false; this.host.onVfsChange?.(); return null; });
+    d('READ-LINE', ([f]) => { if (!(f instanceof LFile) || f.mode !== 'r') throw new LispError(t('read-line: okuma için açık dosya bekleniyordu')); if (f.pos >= f.lines.length || (f.pos === f.lines.length - 1 && f.lines[f.pos] === '')) return null; return f.lines[f.pos++]; });
     d('READ-CHAR', ([f]) => { if (!(f instanceof LFile) || f.mode !== 'r') return null; const all = f.lines.join('\n'); f.cpos = f.cpos || 0; return f.cpos < all.length ? BigInt(all.charCodeAt(f.cpos++)) : null; });
     d('WRITE-LINE', ([x, f]) => { const s = str(x); if (f instanceof LFile) toFile(f, s + '\n'); else this.out('\n' + s); return s; });
     d('WRITE-CHAR', ([c, f]) => { const s = String.fromCharCode(Number(int(c))); if (f instanceof LFile) toFile(f, s); else this.out(s); return c; });
@@ -346,7 +348,7 @@ export class Lisp {
     d('VL-FILENAME-EXTENSION', ([n]) => { const m = base(str(n)).match(/\.[^.]*$/); return m ? m[0] : null; });
     d('GETFILED', async ([title, def, ext, flags]) => {
       const save = (Number(flags ?? 0n) & 1) === 1;
-      if (save) { const n = await this.host.getString(`${str(title)} — dosya adı <${def || 'cikti.' + (ext || 'txt')}>: `, true); return base(n || def || 'cikti.' + (ext || 'txt')); }
+      if (save) { const n = await this.host.getString(t('{title} — dosya adı <{def}>: ', { title: str(title), def: def || 'cikti.' + (ext || 'txt') }), true); return base(n || def || 'cikti.' + (ext || 'txt')); }
       const n = await this.host.pickFile?.(ext ? '.' + String(ext).split(';')[0] : '');
       return n ?? null;
     }); d('TERPRI', () => { this.out('\n'); return null; });
@@ -355,32 +357,32 @@ export class Lisp {
     d('EXIT', () => { throw new Exit('çıkış'); }); d('QUIT', () => { throw new Exit('çıkış'); });
     d('GC', () => null); d('MEM', () => null); d('TEXTSCR', () => null); d('GRAPHSCR', () => null); d('REDRAW', () => { this.host.app?.renderer.request(); return null; });
     d('VER', () => 'VoltCAD LISP 1.0');
-    d('LOAD', async ([name], ip) => { const code = await this.host.loadSource?.(str(name)); if (code == null) throw new LispError(`yüklenemedi: ${name}`); return ip.evalString(code); });
+    d('LOAD', async ([name], ip) => { const code = await this.host.loadSource?.(str(name)); if (code == null) throw new LispError(t('yüklenemedi: {name}', { name })); return ip.evalString(code); });
     // etkileşim
     d('INITGET', ([bits, kw]) => { if (typeof bits === 'string') { kw = bits; bits = 0n; } this.initget = { bits: bits == null ? 0n : int(bits), kw: kw ? kw.split(/\s+/).filter(Boolean) : [] }; return null; });
     const ig = () => { const g = this.initget; this.initget = null; return g; };
     const kwMatch = (g, s) => g?.kw.find((k) => k.toUpperCase() === s.toUpperCase() || k.replace(/[^A-ZÇĞİÖŞÜ]/g, '') === s.toUpperCase());
-    d('GETPOINT', async (a) => { const g = ig(); const [p, msg] = typeof a[0] === 'string' ? [null, a[0]] : [a[0], a[1]]; for (;;) { const r = await this.host.getPoint(msg ?? 'Nokta belirtin: ', p ? pt(p) : null, g); if (r === '') return null; if (typeof r === 'string') { const k = kwMatch(g, r); if (k) return k; continue; } if (r == null && (g && g.bits & 1n)) continue; return r; } });
-    d('GETCORNER', async ([p, msg]) => this.host.getPoint(msg ?? 'Karşı köşe: ', pt(p), ig()));
+    d('GETPOINT', async (a) => { const g = ig(); const [p, msg] = typeof a[0] === 'string' ? [null, a[0]] : [a[0], a[1]]; for (;;) { const r = await this.host.getPoint(msg ?? t('Nokta belirtin: '), p ? pt(p) : null, g); if (r === '') return null; if (typeof r === 'string') { const k = kwMatch(g, r); if (k) return k; continue; } if (r == null && (g && g.bits & 1n)) continue; return r; } });
+    d('GETCORNER', async ([p, msg]) => this.host.getPoint(msg ?? t('Karşı köşe: '), pt(p), ig()));
     const getNum = (isInt) => async (a) => {
       const g = ig();
       for (;;) {
-        const r = await this.host.getString(a[0] ?? (isInt ? 'Tam sayı girin: ' : 'Sayı girin: '));
+        const r = await this.host.getString(a[0] ?? (isInt ? t('Tam sayı girin: ') : t('Sayı girin: ')));
         if (r == null || r === '') { if (g && g.bits & 1n) continue; return null; }
         const k = kwMatch(g, r); if (k) return k;
         const v = Number(r.replace(',', '.'));
-        if (isNaN(v) || (isInt && !Number.isInteger(v))) { this.out(isInt ? '\nTam sayı gerekli.' : '\nSayı gerekli.'); continue; }
-        if ((g && g.bits & 2n) && v === 0) { this.out('\nSıfır olamaz.'); continue; }
+        if (isNaN(v) || (isInt && !Number.isInteger(v))) { this.out('\n' + (isInt ? t('Tam sayı gerekli.') : t('Sayı gerekli.'))); continue; }
+        if ((g && g.bits & 2n) && v === 0) { this.out('\n' + t('Sıfır olamaz.')); continue; }
         if ((g && g.bits & 4n) && v < 0) { this.out('\nNegatif olamaz.'); continue; }
         return isInt ? BigInt(v) : v;
       }
     };
     d('GETREAL', getNum(false)); d('GETINT', getNum(true));
-    d('GETDIST', async (a) => { const [p, msg] = typeof a[0] === 'string' ? [null, a[0]] : [a[0], a[1]]; const r = await this.host.getPoint(msg ?? 'Mesafe: ', p ? pt(p) : null, ig(), true); if (r == null) return null; if (typeof r === 'string') { const v = Number(r.replace(',', '.')); return isNaN(v) ? null : v; } if (!p) { const q = await this.host.getPoint('İkinci nokta: ', r); return q ? Math.hypot(q[0] - r[0], q[1] - r[1]) : null; } const b = pt(p); return Math.hypot(r[0] - b[0], r[1] - b[1]); });
-    d('GETANGLE', async (a) => { const [p, msg] = typeof a[0] === 'string' ? [null, a[0]] : [a[0], a[1]]; const r = await this.host.getPoint(msg ?? 'Açı: ', p ? pt(p) : null, ig(), true); if (r == null) return null; if (typeof r === 'string') { const v = Number(r.replace(',', '.')); return isNaN(v) ? null : v * D2R; } const b = p ? pt(p) : r; const q = p ? r : await this.host.getPoint('İkinci nokta: ', r); let ang = Math.atan2(q[1] - b[1], q[0] - b[0]); if (ang < 0) ang += 2 * Math.PI; return ang; });
+    d('GETDIST', async (a) => { const [p, msg] = typeof a[0] === 'string' ? [null, a[0]] : [a[0], a[1]]; const r = await this.host.getPoint(msg ?? t('Mesafe: '), p ? pt(p) : null, ig(), true); if (r == null) return null; if (typeof r === 'string') { const v = Number(r.replace(',', '.')); return isNaN(v) ? null : v; } if (!p) { const q = await this.host.getPoint(t('İkinci nokta: '), r); return q ? Math.hypot(q[0] - r[0], q[1] - r[1]) : null; } const b = pt(p); return Math.hypot(r[0] - b[0], r[1] - b[1]); });
+    d('GETANGLE', async (a) => { const [p, msg] = typeof a[0] === 'string' ? [null, a[0]] : [a[0], a[1]]; const r = await this.host.getPoint(msg ?? t('Açı: '), p ? pt(p) : null, ig(), true); if (r == null) return null; if (typeof r === 'string') { const v = Number(r.replace(',', '.')); return isNaN(v) ? null : v * D2R; } const b = p ? pt(p) : r; const q = p ? r : await this.host.getPoint(t('İkinci nokta: '), r); let ang = Math.atan2(q[1] - b[1], q[0] - b[0]); if (ang < 0) ang += 2 * Math.PI; return ang; });
     d('GETORIENT', (a) => this.globals.get(sym('GETANGLE'))(a));
-    d('GETSTRING', async (a) => { const [sp, msg] = typeof a[0] === 'string' ? [false, a[0]] : [truthy(a[0]), a[1]]; const r = await this.host.getString(msg ?? 'Metin: ', sp); return r ?? ''; });
-    d('GETKWORD', async ([msg]) => { const g = ig(); for (;;) { const r = await this.host.getString(msg ?? 'Seçenek: '); if (r == null || r === '') { if (g && g.bits & 1n) continue; return null; } const k = kwMatch(g, r); if (k) return k; this.out('\nGeçersiz seçenek.'); } });
+    d('GETSTRING', async (a) => { const [sp, msg] = typeof a[0] === 'string' ? [false, a[0]] : [truthy(a[0]), a[1]]; const r = await this.host.getString(msg ?? t('Metin: '), sp); return r ?? ''; });
+    d('GETKWORD', async ([msg]) => { const g = ig(); for (;;) { const r = await this.host.getString(msg ?? t('Seçenek: ')); if (r == null || r === '') { if (g && g.bits & 1n) continue; return null; } const k = kwMatch(g, r); if (k) return k; this.out('\n' + t('Geçersiz seçenek.')); } });
     // çizim ve nesne erişimi
     installEntityFns(this);
   }
@@ -453,7 +455,7 @@ export function listToEnt(list, base = null) {
       break;
     }
     case 'ELLIPSE': setIf('center', P(10)); setIf('majorAxisEndPoint', P(11)); setIf('axisRatio', N(40)); setIf('startAngle', N(41)); setIf('endAngle', N(42)); break;
-    default: if (!base) throw new LispError(`entmake: desteklenmeyen tür ${type}`);
+    default: if (!base) throw new LispError(t('entmake: desteklenmeyen tür {type}', { type }));
   }
   if (!base) { e.type = type === 'POLYLINE2D' ? 'LWPOLYLINE' : e.type; if (type === 'TEXT' && e.xScale == null) e.xScale = 1; if (type === 'INSERT') { e.xScale ??= 1; e.yScale ??= 1; e.zScale ??= 1; e.rotation ??= 0; } if (type === 'ARC' || type === 'CIRCLE') e.extrusionDirection = { x: 0, y: 0, z: 1 }; }
   return e;
@@ -476,7 +478,7 @@ function installEntityFns(ip) {
   const host = ip.host;
   const d = (n, f) => ip.def(n, f);
   const doc = () => host.doc;
-  const ent = (en) => { if (!(en instanceof Ename)) throw new LispError('hatalı nesne adı: ' + show(en)); const it = doc().items.get(en.id); return it || null; };
+  const ent = (en) => { if (!(en instanceof Ename)) throw new LispError(t('hatalı nesne adı: {x}', { x: show(en) })); const it = doc().items.get(en.id); return it || null; };
   d('ENTGET', ([en]) => { const it = ent(en); return it ? entToList(it.id, it.e) : null; });
   d('ENTLAST', () => { const o = doc().order; return o.length ? new Ename(o[o.length - 1]) : null; });
   d('ENTNEXT', ([en]) => { const o = doc().order; if (en == null) return o.length ? new Ename(o[0]) : null; const i = o.indexOf(ent(en)?.id ?? -1); return i >= 0 && i + 1 < o.length ? new Ename(o[i + 1]) : null; });
@@ -484,7 +486,7 @@ function installEntityFns(ip) {
   d('ENTMOD', ([l]) => {
     const en = asList(l).find((x) => Number(car(x)) === -1);
     const it = en && ent(en instanceof Cons ? en.cdr : cdr(en));
-    if (!it) throw new LispError('entmod: geçersiz nesne');
+    if (!it) throw new LispError(t('entmod: geçersiz nesne'));
     const ne = listToEnt(l, it.e);
     doc().modifyIds('LISP entmod', [it.id], (e) => Object.assign(e, ne));
     return l;
@@ -493,13 +495,13 @@ function installEntityFns(ip) {
   d('ENTMAKE', ([l]) => {
     const e = listToEnt(l, null);
     if (!e.layer) e.layer = host.editor.currentLayer;
-    if (e.type === 'INSERT' && !doc().blocks.has(e.name)) throw new LispError('entmake: blok tanımlı değil: ' + e.name);
+    if (e.type === 'INSERT' && !doc().blocks.has(e.name)) throw new LispError(t('entmake: blok tanımlı değil: {name}', { name: e.name }));
     doc().addEntities('LISP entmake', [e]);
     return l;
   });
   d('HANDENT', ([h]) => { for (const it of doc().items.values()) if (it.e.handle === h) return new Ename(it.id); return null; });
   d('ENTSEL', async ([msg]) => {
-    const p = await host.getPoint(msg ?? 'Nesne seçin: ', null, null);
+    const p = await host.getPoint(msg ?? t('Nesne seçin: '), null, null);
     if (!Array.isArray(p)) return null;
     const id = host.editor.hitTest(p[0], p[1], host.editor.tol(8));
     return id == null ? null : [new Ename(id), p];
@@ -519,8 +521,8 @@ function installEntityFns(ip) {
     else if (mode === 'P') ids = [...(host.prevSelection || [])];
     else if (mode === 'W' || mode === 'C') { const p = pt(rest[0]), q = pt(rest[1]); ids = ed.boxSelect([Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])], mode === 'C'); }
     else if (mode == null && rest.length && Array.isArray(rest[0]) && isNum(rest[0][0])) { const p = pt(rest[0]); const id = ed.hitTest(p[0], p[1], ed.tol(8)); ids = id == null ? [] : [id]; }
-    else if (mode == null || mode === ':S' || mode === ':E') ids = await host.getSelection('Nesneleri seçin (Enter: bitir): ');
-    else throw new LispError(`ssget: desteklenmeyen kip "${mode}"`);
+    else if (mode == null || mode === ':S' || mode === ':E') ids = await host.getSelection(t('Nesneleri seçin (Enter: bitir): '));
+    else throw new LispError(t('ssget: desteklenmeyen kip "{mode}"', { mode }));
     if (!ids) return null;
     if (filter) ids = ids.filter((id) => { const it = doc().items.get(id); return it && filterMatch(it.e, asList(filter)); });
     host.prevSelection = ids;

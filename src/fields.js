@@ -11,6 +11,7 @@
 import { entityAreaInfo, bulgePolyInfo, ellipseArcLength } from './measuregeom.js';
 import { unitToMeter } from './calc.js';
 import { decodeAppName } from './dxfcompat.js';
+import { t, numLocale, getOutLang } from './i18n.js';
 
 export const FIELD_APPID = 'VOLTCAD_FIELD';
 /** Değerlendirilemeyen alan (AutoCAD gösterimi) */
@@ -62,18 +63,18 @@ for (const [k, d] of Object.entries(KEYS)) {
 
 /** Nesne özellikleri: kanonik ad → {vc: [...], acad: AutoCAD adı, num: sayısal mı} */
 export const OBJECT_PROPS = {
-  AREA: { vc: ['ALAN', 'AREA'], acad: 'Area', num: 'area', label: 'Alan' },
-  LENGTH: { vc: ['UZUNLUK', 'LENGTH', 'ARCLENGTH'], acad: 'Length', num: 'length', label: 'Uzunluk' },
-  PERIMETER: { vc: ['CEVRE', 'PERIMETER', 'CIRCUMFERENCE'], acad: 'Circumference', num: 'length', label: 'Çevre' },
-  RADIUS: { vc: ['YARICAP', 'RADIUS'], acad: 'Radius', num: 'length', label: 'Yarıçap' },
-  DIAMETER: { vc: ['CAP', 'DIAMETER'], acad: 'Diameter', num: 'length', label: 'Çap' },
-  ANGLE: { vc: ['ACI', 'ANGLE'], acad: 'Angle', num: 'angle', label: 'Açı (°)' },
-  X: { vc: ['X'], acad: 'X', num: 'length', label: 'X (konum)' },
-  Y: { vc: ['Y'], acad: 'Y', num: 'length', label: 'Y (konum)' },
-  LAYER: { vc: ['KATMAN', 'LAYER'], acad: 'Layer', label: 'Katman' },
-  NAME: { vc: ['AD', 'BLOK', 'NAME', 'BLOCKNAME', 'EFFECTIVENAME'], acad: 'EffectiveName', label: 'Blok adı' },
-  TEXT: { vc: ['YAZI', 'METIN', 'TEXTSTRING', 'CONTENTS'], acad: 'TextString', label: 'Yazı içeriği' },
-  ATTRIBUTE: { vc: ['OZNITELIK', 'ATTRIBUTE', 'ATTR'], acad: 'Attribute', label: 'Öznitelik' },
+  AREA: { vc: ['ALAN', 'AREA'], acad: 'Area', num: 'area', label: t('Alan') },
+  LENGTH: { vc: ['UZUNLUK', 'LENGTH', 'ARCLENGTH'], acad: 'Length', num: 'length', label: t('Uzunluk') },
+  PERIMETER: { vc: ['CEVRE', 'PERIMETER', 'CIRCUMFERENCE'], acad: 'Circumference', num: 'length', label: t('Çevre') },
+  RADIUS: { vc: ['YARICAP', 'RADIUS'], acad: 'Radius', num: 'length', label: t('Yarıçap') },
+  DIAMETER: { vc: ['CAP', 'DIAMETER'], acad: 'Diameter', num: 'length', label: t('Çap') },
+  ANGLE: { vc: ['ACI', 'ANGLE'], acad: 'Angle', num: 'angle', label: t('Açı (°)') },
+  X: { vc: ['X'], acad: 'X', num: 'length', label: t('X (konum)') },
+  Y: { vc: ['Y'], acad: 'Y', num: 'length', label: t('Y (konum)') },
+  LAYER: { vc: ['KATMAN', 'LAYER'], acad: 'Layer', label: t('Katman') },
+  NAME: { vc: ['AD', 'BLOK', 'NAME', 'BLOCKNAME', 'EFFECTIVENAME'], acad: 'EffectiveName', label: t('Blok adı') },
+  TEXT: { vc: ['YAZI', 'METIN', 'TEXTSTRING', 'CONTENTS'], acad: 'TextString', label: t('Yazı içeriği') },
+  ATTRIBUTE: { vc: ['OZNITELIK', 'ATTRIBUTE', 'ATTR'], acad: 'Attribute', label: t('Öznitelik') },
 };
 const PROP_INDEX = new Map();
 for (const [k, d] of Object.entries(OBJECT_PROPS)) { for (const n of d.vc) PROP_INDEX.set(n, k); PROP_INDEX.set(foldKey(d.acad), k); }
@@ -222,6 +223,12 @@ export const DEFAULT_DATE_FORMAT = 'dd.MM.yyyy';
  * Tarih biçimi (.NET/AutoCAD özel biçim belirteçleri, Türkçe ay/gün adları):
  * d dd ddd dddd · M MM MMM MMMM · yy yyyy · H HH h hh · m mm · s ss · tt (ÖÖ/ÖS) · "metin" 'metin' \x
  */
+/** Ay / gün adı: çıktı dili Türkçe ise sabit tablo (eski çıktı birebir), değilse Intl (FIELD değeri çizime yazılır) */
+function dateName(d, part, width, tr) {
+  const lang = getOutLang();
+  if (lang === 'tr') return tr;
+  try { return new Intl.DateTimeFormat(numLocale(lang), { [part]: width }).format(d); } catch { return tr; }
+}
 export function formatDate(date, fmt = DEFAULT_DATE_FORMAT) {
   const d = date instanceof Date ? date : new Date(date);
   if (Number.isNaN(d.getTime())) return BAD;
@@ -230,8 +237,8 @@ export function formatDate(date, fmt = DEFAULT_DATE_FORMAT) {
   const p2 = (n) => String(n).padStart(2, '0');
   const H = d.getHours(), h12 = H % 12 || 12;
   const T = {
-    dddd: DAYS[d.getDay()], ddd: DAYS3[d.getDay()], dd: p2(d.getDate()), d: String(d.getDate()),
-    MMMM: MONTHS[d.getMonth()], MMM: MONTHS3[d.getMonth()], MM: p2(d.getMonth() + 1), M: String(d.getMonth() + 1),
+    dddd: dateName(d, 'weekday', 'long', DAYS[d.getDay()]), ddd: dateName(d, 'weekday', 'short', DAYS3[d.getDay()]), dd: p2(d.getDate()), d: String(d.getDate()),
+    MMMM: dateName(d, 'month', 'long', MONTHS[d.getMonth()]), MMM: dateName(d, 'month', 'short', MONTHS3[d.getMonth()]), MM: p2(d.getMonth() + 1), M: String(d.getMonth() + 1),
     yyyy: String(d.getFullYear()).padStart(4, '0'), yyy: String(d.getFullYear()).padStart(3, '0'), yy: p2(d.getFullYear() % 100), y: String(d.getFullYear() % 100),
     HH: p2(H), H: String(H), hh: p2(h12), h: String(h12), mm: p2(d.getMinutes()), m: String(d.getMinutes()), ss: p2(d.getSeconds()), s: String(d.getSeconds()),
     tt: H < 12 ? 'ÖÖ' : 'ÖS', t: H < 12 ? 'Ö' : 'S',
@@ -825,28 +832,28 @@ export function fieldDxfFinalizer(w) {
 
 /** FIELD iletişim kutusu kataloğu: {cat, key, label, kind} — key VoltCAD adıdır */
 export const FIELD_CATALOG = [
-  { cat: 'Tarih ve saat', key: 'TARIH', label: 'Tarih (bugün)', canon: 'DATE' },
-  { cat: 'Tarih ve saat', key: 'KAYITTARIHI', label: 'Kayıt tarihi (DXF kaydında güncellenir)', canon: 'SAVEDATE' },
-  { cat: 'Tarih ve saat', key: 'CIZIMTARIHI', label: 'Çizdirme tarihi (PDF / PUBLISH)', canon: 'PLOTDATE' },
-  { cat: 'Belge', key: 'DOSYA', label: 'Dosya adı', canon: 'FILENAME' },
-  { cat: 'Pafta', key: 'PAFTA', label: 'Pafta adı', canon: 'SHEETNAME' },
-  { cat: 'Pafta', key: 'PAFTANO', label: 'Pafta no', canon: 'SHEETNUM' },
-  { cat: 'Pafta', key: 'PAFTASAYISI', label: 'Toplam pafta sayısı', canon: 'SHEETCOUNT' },
-  { cat: 'Pafta', key: 'OLCEK', label: 'Pencere ölçeği (1/N)', canon: 'SCALE' },
-  { cat: 'Proje', key: 'PROJE', label: 'Proje adı', canon: 'PROJECT' },
-  { cat: 'Proje', key: 'YER', label: 'Yer / ada-parsel', canon: 'LOCATION' },
-  { cat: 'Proje', key: 'YAPISAHIBI', label: 'Yapı sahibi', canon: 'OWNER' },
-  { cat: 'Proje', key: 'MUELLIF', label: 'Müellif / hazırlayan', canon: 'AUTHOR' },
-  { cat: 'Proje', key: 'PROJETARIHI', label: 'Proje tarihi (rapor bilgisi)', canon: 'PROJDATE' },
-  { cat: 'Özel özellik', key: 'OZEL', label: 'Özel çizim özelliği (DWGPROPS)', canon: 'CUSTOM' },
-  { cat: 'Nesne', key: 'NESNE', label: 'Nesne özelliği (alan, uzunluk…)', canon: 'OBJECT' },
-  { cat: 'Formül', key: 'HESAP', label: 'Formül (dört işlem, iç içe alanlar)', canon: 'EXPR' },
+  { cat: t('Tarih ve saat'), key: 'TARIH', label: t('Tarih (bugün)'), canon: 'DATE' },
+  { cat: t('Tarih ve saat'), key: 'KAYITTARIHI', label: t('Kayıt tarihi (DXF kaydında güncellenir)'), canon: 'SAVEDATE' },
+  { cat: t('Tarih ve saat'), key: 'CIZIMTARIHI', label: t('Çizdirme tarihi (PDF / PUBLISH)'), canon: 'PLOTDATE' },
+  { cat: t('Belge'), key: 'DOSYA', label: t('Dosya adı'), canon: 'FILENAME' },
+  { cat: t('Pafta'), key: 'PAFTA', label: t('Pafta adı'), canon: 'SHEETNAME' },
+  { cat: t('Pafta'), key: 'PAFTANO', label: t('Pafta no'), canon: 'SHEETNUM' },
+  { cat: t('Pafta'), key: 'PAFTASAYISI', label: t('Toplam pafta sayısı'), canon: 'SHEETCOUNT' },
+  { cat: t('Pafta'), key: 'OLCEK', label: t('Pencere ölçeği (1/N)'), canon: 'SCALE' },
+  { cat: t('Proje'), key: 'PROJE', label: t('Proje adı'), canon: 'PROJECT' },
+  { cat: t('Proje'), key: 'YER', label: t('Yer / ada-parsel'), canon: 'LOCATION' },
+  { cat: t('Proje'), key: 'YAPISAHIBI', label: t('Yapı sahibi'), canon: 'OWNER' },
+  { cat: t('Proje'), key: 'MUELLIF', label: t('Müellif / hazırlayan'), canon: 'AUTHOR' },
+  { cat: t('Proje'), key: 'PROJETARIHI', label: t('Proje tarihi (rapor bilgisi)'), canon: 'PROJDATE' },
+  { cat: t('Özel özellik'), key: 'OZEL', label: t('Özel çizim özelliği (DWGPROPS)'), canon: 'CUSTOM' },
+  { cat: t('Nesne'), key: 'NESNE', label: t('Nesne özelliği (alan, uzunluk…)'), canon: 'OBJECT' },
+  { cat: t('Formül'), key: 'HESAP', label: t('Formül (dört işlem, iç içe alanlar)'), canon: 'EXPR' },
 ];
 export const fieldKind = (canon) => KEYS[canon]?.kind || null;
 
 export const DATE_FORMATS = ['dd.MM.yyyy', 'd MMMM yyyy', 'd MMMM yyyy dddd', 'dd.MM.yy', 'yyyy-MM-dd', 'MMMM yyyy', 'dd.MM.yyyy HH:mm', 'HH:mm'];
-export const FILE_FORMATS = [['%fn2', 'Ad ve uzantı'], ['%fn6', 'Yalnız ad (uzantısız)'], ['%fn3', 'Klasör ve ad (tam yol)'], ['%fn7', 'Tam yol, uzantısız'], ['%fn1', 'Yalnız klasör']];
-export const CASE_FORMATS = [['', 'Olduğu gibi'], ['%tc1', 'BÜYÜK HARF'], ['%tc2', 'küçük harf'], ['%tc3', 'İlk harf büyük'], ['%tc4', 'Başlık Biçimi']];
+export const FILE_FORMATS = [['%fn2', t('Ad ve uzantı')], ['%fn6', t('Yalnız ad (uzantısız)')], ['%fn3', t('Klasör ve ad (tam yol)')], ['%fn7', t('Tam yol, uzantısız')], ['%fn1', t('Yalnız klasör')]];
+export const CASE_FORMATS = [['', t('Olduğu gibi')], ['%tc1', t('BÜYÜK HARF')], ['%tc2', t('küçük harf')], ['%tc3', t('İlk harf büyük')], ['%tc4', t('Başlık Biçimi')]];
 
 /** AutoCAD karşılığı olan alanın AcVar/AcSm başlığı */
 const ACAD_HEAD = { DATE: '\\AcVar Date', SAVEDATE: '\\AcVar SaveDate', PLOTDATE: '\\AcVar PlotDate', FILENAME: '\\AcVar Filename', SHEETNAME: '\\AcVar CTab', SHEETNUM: '\\AcSm Sheet.Number', SHEETCOUNT: '\\AcSm SheetSet.SheetCount', PROJECT: '\\AcVar Title', AUTHOR: '\\AcVar Author' };
