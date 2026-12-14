@@ -236,6 +236,9 @@ Aşağıdaki modüller Dalga 4'te eklendi. "Doğrulanmalı" işaretli değerler 
 | Modül | Belge |
 |---|---|
 | B-rep modülü (OCCT WASM) çalışma zamanı: onaylı tek seferlik indirme, SHA-256 doğrulama, yerel önbellek, işçi + satır içi yedek (OCCT komutu) | [brep-runtime](docs/features/brep-runtime.md) |
+| Modül | Belge |
+|---|---|
+| Dokunmatik kabuk: telefonda 3 noktalı alt sayfa, tablette çekmece örtüsü, güvenli alan, klavye payı, ≥ 44 px hedefler (DOKUNMATIK, DOKUNHEDEF) | [touch-shell](docs/features/touch-shell.md) |
 
 ## Kurulum
 

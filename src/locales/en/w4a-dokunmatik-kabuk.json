@@ -1,0 +1,12 @@
+{
+  "Dokunmatik arayüz: otomatik": "Touch interface: automatic",
+  "Dokunmatik arayüz: açık": "Touch interface: on",
+  "Dokunmatik arayüz: kapalı": "Touch interface: off",
+  "Dokunmatik arayüz: 0 otomatik (birincil işaretçi dokunmatikse), 1 her zaman, 2 hiçbir zaman": "Touch interface: 0 automatic (if the primary pointer is touch), 1 always, 2 never",
+  "Dokunma hedefi denetimi: {checked} hedefin tümü ≥ {min} px": "Touch target audit: all {checked} targets are ≥ {min} px",
+  "Dokunma hedefi denetimi: {checked} hedeften {n} tanesi {min} px altında": "Touch target audit: {n} of {checked} targets are below {min} px",
+  "Panel: küçük": "Panel: small",
+  "Panel: yarım": "Panel: half",
+  "Panel: tam": "Panel: full",
+  "Paneli boyutlandır (dokunun ya da sürükleyin; ↑/↓ tuşları)": "Resize panel (tap or drag; ↑/↓ keys)"
+}
