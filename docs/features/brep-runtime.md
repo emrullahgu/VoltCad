@@ -209,7 +209,15 @@ await rt.ensure({ interactive: true });
 
 - macOS ve Linux'ta çalıştırma.
 - Gerçek ağdan indirme. Testlerde ağ sahtedir; kaynak adresleri ve özetler 2026-12-14'te `curl` ile ayrıca denetlendi.
-- Tarayıcıda ve Electron'da modül işçisi ile OPFS/Cache Storage deposu. Mantık Node'da sahte işçi ve depolarla sınandı.
+- Elle denendi (2026-12-14, Windows): `vite preview` (Chromium) ve paketlenmemiş Electron 45 (`app://`, ayrı `--user-data-dir`).
+  Denenen akış:
+  - `OCCT` diyaloğu,
+  - onay reddinde hiç dış istek olmaması,
+  - "Dosyadan yükle" ile npm tarball'ından kurulum ve doğrulama,
+  - OPFS deposu,
+  - modül işçisinde yükleme (≈ 145–150 ms) ve kutu hacmi 8000,
+  - yeniden açılışta onaysız ve ağsız yükleme.
+- Bu ortamda service worker kaydı yapılamadı. SW'nin `wasm/occt/` önbelleği yalnız birim testiyle sınandı.
 - Safari/iOS'ta WASM istisnaları ve kuyruk çağrısı desteği.
 - egress-gate kancasının adı ve dönüş biçimi.
 - `electron/ipc` yükleyicisinin `register(ipcMain, ctx)` sözleşmesi.
