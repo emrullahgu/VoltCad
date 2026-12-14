@@ -1,0 +1,41 @@
+{
+  "_aciklama": "CIE genel gök (ISO 15469:2004 / CIE S 011/E:2003) 15 standart gök tipinin parıltı dağılımı katsayıları. YALNIZ tip numarası, dereceleme/saçılma grubu ve beş sayısal katsayı (a, b, c, d, e) içerir; standart metni ve tabloları aktarılmamıştır, açıklamalar VoltCAD ekibinin kendi sözleridir. Katsayılar Kittler, Perez ve Darula (1998) ile Darula ve Kittler (2002) makalelerinde yayımlanmış ve literatürde yaygın biçimde aktarılmış değerlerdir; VoltCAD ekibince birincil kaynaktan (lisanslı ISO 15469 nüshası) DOĞRULANMAMIŞTIR. 'kullanici_dogruladi' false'tur. Bağıntı: L(Z,χ)/Lz = f(χ)·φ(Z) / (f(Zs)·φ(0)); φ(Z) = 1 + a·exp(b/cos Z), φ(90°) = 1; f(χ) = 1 + c·[exp(d·χ) − exp(d·π/2)] + e·cos²χ. Z: gök elemanının zenit açısı, Zs: güneşin zenit açısı, χ: gök elemanı ile güneş arasındaki açı (radyan).",
+  "id": "cie-sky-types",
+  "sema": "voltcad.cie-sky-types/1",
+  "surum": "ISO 15469:2004 / CIE S 011/E:2003 (katsayılar doğrulanmalı)",
+  "kaynak": "Kittler R., Perez R., Darula S. (1998) 'A set of standard skies characterizing daylight conditions for computer and energy conscious design', ve Darula S., Kittler R. (2002) 'CIE general sky standard defining luminance distributions', Proc. eSim 2002 — yayımlanmış katsayılar; ISO 15469:2004 tablo değerleriyle karşılaştırılmalı",
+  "kullanici_dogruladi": false,
+  "dereceleme": {
+    "I": { "a": 4.0, "b": -0.70 },
+    "II": { "a": 1.1, "b": -0.80 },
+    "III": { "a": 0.0, "b": -1.00 },
+    "IV": { "a": -1.0, "b": -0.55 },
+    "V": { "a": -1.0, "b": -0.32 },
+    "VI": { "a": -1.0, "b": -0.15 }
+  },
+  "sacilma": {
+    "1": { "c": 0, "d": -1.0, "e": 0.00 },
+    "2": { "c": 2, "d": -1.5, "e": 0.15 },
+    "3": { "c": 5, "d": -2.5, "e": 0.30 },
+    "4": { "c": 10, "d": -3.0, "e": 0.45 },
+    "5": { "c": 16, "d": -3.0, "e": 0.30 },
+    "6": { "c": 24, "d": -2.8, "e": 0.15 }
+  },
+  "tipler": [
+    { "tip": 1, "grup": "I.1", "a": 4.0, "b": -0.70, "c": 0, "d": -1.0, "e": 0.00, "sinif": "kapali" },
+    { "tip": 2, "grup": "I.2", "a": 4.0, "b": -0.70, "c": 2, "d": -1.5, "e": 0.15, "sinif": "kapali" },
+    { "tip": 3, "grup": "II.1", "a": 1.1, "b": -0.80, "c": 0, "d": -1.0, "e": 0.00, "sinif": "kapali" },
+    { "tip": 4, "grup": "II.2", "a": 1.1, "b": -0.80, "c": 2, "d": -1.5, "e": 0.15, "sinif": "kapali" },
+    { "tip": 5, "grup": "III.1", "a": 0.0, "b": -1.00, "c": 0, "d": -1.0, "e": 0.00, "sinif": "ara" },
+    { "tip": 6, "grup": "III.2", "a": 0.0, "b": -1.00, "c": 2, "d": -1.5, "e": 0.15, "sinif": "ara" },
+    { "tip": 7, "grup": "III.3", "a": 0.0, "b": -1.00, "c": 5, "d": -2.5, "e": 0.30, "sinif": "ara" },
+    { "tip": 8, "grup": "III.4", "a": 0.0, "b": -1.00, "c": 10, "d": -3.0, "e": 0.45, "sinif": "ara" },
+    { "tip": 9, "grup": "IV.2", "a": -1.0, "b": -0.55, "c": 2, "d": -1.5, "e": 0.15, "sinif": "ara" },
+    { "tip": 10, "grup": "IV.3", "a": -1.0, "b": -0.55, "c": 5, "d": -2.5, "e": 0.30, "sinif": "ara" },
+    { "tip": 11, "grup": "IV.4", "a": -1.0, "b": -0.55, "c": 10, "d": -3.0, "e": 0.45, "sinif": "acik" },
+    { "tip": 12, "grup": "V.4", "a": -1.0, "b": -0.32, "c": 10, "d": -3.0, "e": 0.45, "sinif": "acik" },
+    { "tip": 13, "grup": "V.5", "a": -1.0, "b": -0.32, "c": 16, "d": -3.0, "e": 0.30, "sinif": "acik" },
+    { "tip": 14, "grup": "VI.5", "a": -1.0, "b": -0.15, "c": 16, "d": -3.0, "e": 0.30, "sinif": "acik" },
+    { "tip": 15, "grup": "VI.6", "a": -1.0, "b": -0.15, "c": 24, "d": -2.8, "e": 0.15, "sinif": "acik" }
+  ]
+}

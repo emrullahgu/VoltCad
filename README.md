@@ -225,6 +225,11 @@ Aşağıdaki modüller Dalga 4'te eklendi (plan: `docs/arastirma/2026-12-13-dalg
 | Modül | Belge |
 |---|---|
 | Yol yüzeyi r-tablosu: veri modeli, CSV/JSON içe aktarma, enterpolasyon, q0 / S1 / S2 (4A) | [road-rtable](docs/features/road-rtable.md) |
+Aşağıdaki modüller Dalga 4'te eklendi. "Doğrulanmalı" işaretli değerler kullanıcının kendi standart nüshasıyla kontrol edilmelidir.
+
+| Modül | Belge |
+|---|---|
+| Gün ışığı gök modelleri (CIE 15 genel gök, kapalı/açık gök, Perez tüm-hava) ve Tregenza/Reinhart gök bölütlemesi | [daylight-sky](docs/features/daylight-sky.md) |
 
 ## Kurulum
 
