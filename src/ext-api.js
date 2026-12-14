@@ -621,3 +621,32 @@ export function propsSections(ctx) {
   for (const fn of registry.propsSections) { try { const el = fn(ctx); if (el) out.push(el); } catch (err) { console.warn('Özellik bölümü', err); } }
   return out;
 }
+// --- Dalga 4: egress-gate ---
+// Çizim verisi çıkış kapısı (src/privacy/egress.js saf mantık, src/privacy/auditlog.js denetim kaydı, src/ext/privacy.js
+// arayüz + rıza / önizleme diyalogları, electron/ipc/egress.cjs ana süreç; docs/features/privacy.md).
+// KURAL: makineden veri gönderen HER ağ çağrısı bu kapıdan geçer; kapıdan geçmeyen fetch / WebSocket kod incelemesinde reddedilir.
+//   registerEgressTarget({id, label, origins: ['https://api.ornek.com', 'https://*.ornek.com', 'http://127.0.0.1:11434'],
+//                         purpose?, kind?, scope?: 'global'|'project', lan?: bool, consent?: 'required'|'none'})
+//       → kaydı silen işlev. Rıza varsayılan KAPALI; consent:'none' yalnız bütün kökenler loopback ise geçerlidir.
+//   egressSend({target: id | spec, url, method?, headers?, body?, scope?, summary?}) → Promise<yanıt>
+//       Sıra: köken denetimi → (web) CSP → rıza (yoksa sorulur) → önizleme (her gönderimde) → ağ → denetim kaydı.
+//       Yanıt: {ok, status, url, headers: {get(ad)}, arrayBuffer(), text(), json()}. Ret: Error (code: ORIGIN | NO_TARGET |
+//       NO_CONSENT | CANCELLED | CSP | BAD_TARGET | NET | NO_GATE).
+//   setEgressGate(gate) / getEgressGate()   kapı örneği (src/ext/privacy.js kurar; kurulmadıysa egressSend reddeder)
+registry.egressTargets = registry.egressTargets || new Map();
+let egressGate = null;
+export function registerEgressTarget(spec) {
+  const id = String(spec?.id ?? '');
+  const off = egressGate ? egressGate.register(spec) : null; // geçersiz tanım burada fırlatır
+  registry.egressTargets.set(id, spec);
+  return () => { if (registry.egressTargets.get(id) === spec) registry.egressTargets.delete(id); try { off ? off() : egressGate?.unregister?.(id); } catch { /* yok say */ } };
+}
+export function setEgressGate(gate) {
+  egressGate = gate || null;
+  if (egressGate) for (const s of registry.egressTargets.values()) { try { egressGate.register(s); } catch (err) { console.warn('Çıkış hedefi kaydedilemedi', err); } }
+}
+export function getEgressGate() { return egressGate; }
+export function egressSend(req) {
+  if (!egressGate) return Promise.reject(Object.assign(new Error('egress-gate: no gate'), { code: 'NO_GATE' }));
+  return egressGate.send(req);
+}

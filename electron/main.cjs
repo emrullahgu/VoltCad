@@ -1,6 +1,6 @@
 // VoltCAD Viewer — masaüstü kabuğu (Electron): Windows, macOS ve Linux
 // İşletim sistemine bağlı kararlar (komut satırı / Finder ile dosya açma, menü, simge, app:// yol çözümü) electron/platform.cjs içinde.
-const { app, BrowserWindow, dialog, ipcMain, protocol, net, shell, Menu } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, protocol, net, shell, Menu, session } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
@@ -238,9 +238,13 @@ else {
       if (!full) return new Response('Forbidden', { status: 403 });
       return net.fetch(pathToFileURL(full).toString()).then(async (res) => {
         if (full.toLowerCase().endsWith('.wasm')) return new Response(await res.arrayBuffer(), { headers: { 'content-type': 'application/wasm' } });
+        // Electron başlık politikası: <meta> CSP ile aynı (electron/ipc/egress.cjs CSP_POLICY)
+        if (full.toLowerCase().endsWith('.html')) return new Response(await res.arrayBuffer(), { headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': egressIpc.CSP_POLICY } });
         return res;
       }, () => new Response('Not found', { status: 404 }));
     });
+    // Çıkış kapısı: izin listesi dışındaki http/https/ws/wss isteği kesilir (electron/ipc/egress.cjs, docs/features/privacy.md)
+    try { egressIpc.installFilter(session.defaultSession); } catch (err) { console.error('Çıkış süzgeci kurulamadı', err); }
     // Windows / Linux: menü çubuğu yok. macOS: rol tabanlı en küçük menü (Cmd+C/V/Q için şart)
     buildMenu();
     i18n.onLangChange(buildMenu); // dil değişince (IPC 'i18n:set') macOS menüsü yeni dilde yeniden kurulur
@@ -252,6 +256,15 @@ else {
   app.on('will-quit', () => { unwatch(); releaseAllLocks(); });
   process.on('exit', releaseAllLocks);
 }
+
+// ---------- Ad alanlı IPC (Dalga 4) ----------
+// electron/ipc/*.cjs modülleri tek kanaldan ('vc:call') çağrılır: yalnız kayıtlı ad alanı / yöntem ve şemaya uyan yük
+// kabul edilir (electron/ipc/_hub.cjs). Aşağıdaki düz kanallar bundan bağımsızdır ve değişmez.
+const ipcHub = require('./ipc/_hub.cjs');
+const egressIpc = require('./ipc/egress.cjs');
+const hub = ipcHub.createHub(ipcMain, { app, net, dialog, shell, t, getWin: () => win, userData: () => app.getPath('userData') });
+hub.loadDir(path.join(__dirname, 'ipc'));
+hub.attach();
 
 // ---------- IPC ----------
 ipcMain.handle('open-file', async (_e, filters) => {
