@@ -11,15 +11,16 @@
 // sınır %50 — "yaygın uygulama %40–50, doğrulanmalı"; IEC 61537 tava taşıma/deney standardıdır, doluluk sınırı vermez).
 import { pathOfEntity } from './model3d.js';
 import { collectCircuits, circuitKey, getAttr, symbolInfo } from './electrical.js';
+import { t } from './i18n.js';
 
 export const TRAY_KEY = '_tray';
-export const TRAY_KINDS = { tava: 'Delikli tava', merdiven: 'Merdiven tava', tel: 'Tel tava', kanal: 'Kapalı kanal' };
+export const TRAY_KINDS = { tava: t('Delikli tava'), merdiven: t('Merdiven tava'), tel: t('Tel tava'), kanal: t('Kapalı kanal') };
 export const TRAY_DEFAULT = { w: 300, h: 60, kind: 'tava', name: '', fill: null };
 /** Proje ayarları (uzunluklar metre, doluluk kesir) */
 export const TRAY_SETTINGS = {
   fillWarn: 0.4, fillMax: 0.5, usable: 1, reserve: 0, extra: 0, dropMode: 'ortho', maxDrop: 15, panelH: 0, loadH: 0, tolMm: 1,
 };
-export const FITTING_TR = { uc: 'Uç', duz: 'Düz ek', 'dirsek-yatay': 'Yatay dirsek', 'dirsek-dusey': 'Düşey dirsek', T: 'T', hac: 'Haç', dugum: 'Çoklu düğüm', kavis: 'Kavisli parça' };
+export const FITTING_TR = { uc: t('Uç'), duz: t('Düz ek'), 'dirsek-yatay': t('Yatay dirsek'), 'dirsek-dusey': t('Düşey dirsek'), T: t('T'), hac: t('Haç'), dugum: t('Çoklu düğüm'), kavis: t('Kavisli parça') };
 
 const num = (v) => { if (typeof v === 'number') return v; const s = String(v ?? '').trim().replace(',', '.'); return s === '' ? NaN : Number(s); };
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -274,10 +275,10 @@ class Heap {
  */
 export function routeBetween(net, pA, pB, { mode = 'ortho', maxDrop = Infinity, k = 4 } = {}) {
   const A = P3(pA), B = P3(pB);
-  if (!net.edges.length) return { ok: false, reason: 'Tava ağı boş' };
+  if (!net.edges.length) return { ok: false, reason: t('Tava ağı boş') };
   const ca = attachCandidates(net, A, { mode, maxDrop, k }), cb = attachCandidates(net, B, { mode, maxDrop, k });
-  if (!ca.length) return { ok: false, reason: 'Başlangıç noktası tava ağına en çok iniş boyundan uzak' };
-  if (!cb.length) return { ok: false, reason: 'Bitiş noktası tava ağına en çok iniş boyundan uzak' };
+  if (!ca.length) return { ok: false, reason: t('Başlangıç noktası tava ağına en çok iniş boyundan uzak') };
+  if (!cb.length) return { ok: false, reason: t('Bitiş noktası tava ağına en çok iniş boyundan uzak') };
   const N = net.nodes.length, S = N, Tn = N + 1;
   const dist = new Float64Array(N + 2).fill(Infinity), prev = new Array(N + 2).fill(null), done = new Uint8Array(N + 2);
   const H = new Heap();
@@ -308,7 +309,7 @@ export function routeBetween(net, pA, pB, { mode = 'ortho', maxDrop = Infinity, 
     }
     for (const l of tLinks.get(v) || []) relax(Tn, c + l.cost, { u: v, tl: l });
   }
-  if (!Number.isFinite(dist[Tn])) return { ok: false, reason: 'Başlangıç ve bitiş tava ağının bağlantısız parçalarında' };
+  if (!Number.isFinite(dist[Tn])) return { ok: false, reason: t('Başlangıç ve bitiş tava ağının bağlantısız parçalarında') };
   // geri izleme
   const pieces = [], pts = [B];
   let v = Tn, dropA = 0, dropB = 0;
@@ -458,8 +459,8 @@ export function lengthToMeters(lenUnits, unitMm, { reserve = 0, extra = 0 } = {}
  * @returns {{ok, reason?, length, route, far: number, failed: number}}
  */
 export function routeRun(net, run, { mode = 'ortho', maxDrop = Infinity } = {}) {
-  if (!run.from) return { ok: false, reason: run.kind === 'feeder' ? 'Üst pano sembolü çizimde yok' : 'Pano sembolü çizimde yok', failed: 0 };
-  if (!run.targets?.length) return { ok: false, reason: run.kind === 'feeder' ? 'Pano sembolü çizimde yok' : 'Devrenin çizimde yükü yok', failed: 0 };
+  if (!run.from) return { ok: false, reason: run.kind === 'feeder' ? t('Üst pano sembolü çizimde yok') : t('Pano sembolü çizimde yok'), failed: 0 };
+  if (!run.targets?.length) return { ok: false, reason: run.kind === 'feeder' ? t('Pano sembolü çizimde yok') : t('Devrenin çizimde yükü yok'), failed: 0 };
   // tek kaynaklı Dijkstra (panodan bir kez) → her yükün boyu; tam güzergâh yalnız en uzak yük için routeBetween ile çıkarılır
   const D = distancesFrom(net, run.from, { mode, maxDrop });
   let best = -1, bestL = -Infinity, failed = 0, reason = '';
@@ -481,9 +482,9 @@ export function routeRun(net, run, { mode = 'ortho', maxDrop = Infinity } = {}) 
  */
 export function distancesFrom(net, pA, { mode = 'ortho', maxDrop = Infinity, k = 4 } = {}) {
   const A = P3(pA);
-  if (!net.edges.length) return { ok: false, reason: 'Tava ağı boş' };
+  if (!net.edges.length) return { ok: false, reason: t('Tava ağı boş') };
   const ca = attachCandidates(net, A, { mode, maxDrop, k });
-  if (!ca.length) return { ok: false, reason: 'Başlangıç noktası tava ağına en çok iniş boyundan uzak' };
+  if (!ca.length) return { ok: false, reason: t('Başlangıç noktası tava ağına en çok iniş boyundan uzak') };
   const N = net.nodes.length;
   const dist = new Float64Array(N).fill(Infinity), done = new Uint8Array(N);
   const H = new Heap();
@@ -504,14 +505,14 @@ export function distancesFrom(net, pA, { mode = 'ortho', maxDrop = Infinity, k =
   }
   const costTo = (pB) => {
     const cb = attachCandidates(net, P3(pB), { mode, maxDrop, k });
-    if (!cb.length) return { ok: false, reason: 'Bitiş noktası tava ağına en çok iniş boyundan uzak' };
+    if (!cb.length) return { ok: false, reason: t('Bitiş noktası tava ağına en çok iniş boyundan uzak') };
     let L = Infinity;
     for (const d of cb) {
       const e = net.edges[d.edge];
       L = Math.min(L, dist[e.a] + (d.t * e.len + d.drop), dist[e.b] + ((1 - d.t) * e.len + d.drop));
       for (const c of ca) if (c.edge === d.edge) L = Math.min(L, c.drop + Math.abs(c.t - d.t) * e.len + d.drop);
     }
-    return Number.isFinite(L) ? { ok: true, length: L } : { ok: false, reason: 'Başlangıç ve bitiş tava ağının bağlantısız parçalarında' };
+    return Number.isFinite(L) ? { ok: true, length: L } : { ok: false, reason: t('Başlangıç ve bitiş tava ağının bağlantısız parçalarında') };
   };
   return { ok: true, dist, costTo };
 }

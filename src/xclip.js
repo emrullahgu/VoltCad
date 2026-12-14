@@ -19,6 +19,7 @@
 // Kaynak fikir: ezdxf xclip modülü (MIT, src/ezdxf/xclip.py) — kod kopyalanmadı, yalnız veri modeli karşılaştırıldı.
 
 import { mul, translate, rotate, scale, apply } from './geometry.js';
+import { t } from './i18n.js';
 
 /** INSERT'in blok koordinatından dünya koordinatına dönüşümü (geometry.js tess ile aynı sıra; ilk dizi hücresi) */
 export function insertMatrix(e, block) {
@@ -252,9 +253,9 @@ export function applyXclip(e, prims, blocks, { frame = 0, frameLayer = null } = 
 /** Dünya koordinatındaki çokgeni ekleme için blok koordinatına çevirir (kayıt biçimi) */
 export function makeClip(e, block, worldPts, { invert = false } = {}) {
   const inv = invertMatrix(insertMatrix(e, block));
-  if (!inv) throw new Error('Ekleme ölçeği sıfır — kırpma sınırı tanımlanamaz');
+  if (!inv) throw new Error(t('Ekleme ölçeği sıfır — kırpma sınırı tanımlanamaz'));
   const clean = cleanPolygon(worldPts);
-  if (!clean) throw new Error('Kırpma sınırı en az 3 farklı köşe ve sıfırdan büyük alan gerektirir');
+  if (!clean) throw new Error(t('Kırpma sınırı en az 3 farklı köşe ve sıfırdan büyük alan gerektirir'));
   return { pts: transformPts(inv, clean).map((v) => +v.toPrecision(15)), invert: !!invert, on: true };
 }
 

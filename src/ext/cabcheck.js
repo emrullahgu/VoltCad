@@ -135,7 +135,7 @@ async function openDialog() {
           // ısıl: katalog Pv ve cihaz yükseklikleri
           const T = A.thermal;
           if (T?.ok) {
-            const cat = T.losses?.rows?.filter((r) => /^katalog/.test(r.PpoleSrc || r.src || '')) || [];
+            const cat = T.losses?.rows?.filter((r) => r.PpoleKind === 'catalog' || /^katalog/.test(r.src || '')) || [];
             const sumCat = cat.reduce((a, r) => a + (r.P || 0), 0);
             res.append(h('div', { style: 'font-weight:700;margin-top:8px' }, t('Isıl (IEC TR 60890): P = {P} W (katalogdan {catCount} satır, {sumCat} W) · Ta = {Ta} °C · sınır {Tlim} °C', { P: fmt(T.r.P, 1), catCount: cat.length, sumCat: fmt(sumCat, 1), Ta: fmt(T.r.Ta, 1), Tlim: fmt(T.r.Tlim, 1) })));
             const tt = h('table', { class: 'tbl', style: 'font-size:11px' });

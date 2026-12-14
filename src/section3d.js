@@ -15,6 +15,7 @@
 // (paralel birleştirme kuralı) aynı işi ortak BVH ile kendimiz yaptık (bvhcommon'daki gerekçeyle aynı).
 import { Earcut } from 'three/src/extras/Earcut.js'; // yalnız üçgenleyici (three.js'in tamamı yüklenmez)
 import { buildBVH, intersectPlane, weldVertices } from './geom/bvh.js';
+import { t } from './i18n.js';
 
 export const SECTION_LAYER = 'VC-KESIT';
 const EPS = 1e-12;
@@ -300,7 +301,7 @@ export function triangulateRegion(outer, holes = []) {
  */
 export function sectionMesh(tris, plane, { closedMask = null, components = null, B = null, basis = null, body = '' } = {}) {
   const pl = makePlane(plane);
-  if (!pl) throw new Error('Geçersiz kesit düzlemi');
+  if (!pl) throw new Error(t('Geçersiz kesit düzlemi'));
   const Bs = basis || sectionBasis(pl);
   const soup = tris instanceof Float64Array ? tris : Float64Array.from(tris || []);
   if (soup.length < 9) return { loops: [], basis: Bs, plane: pl };
@@ -416,7 +417,7 @@ export function sliceWithManifold(mesh, plane, W, basis = null) {
  */
 export function computeSection(doc, plane, { collect3D, solidWorldMesh = null, isSolid = null, manifold = null } = {}) {
   const pl = makePlane(plane);
-  if (!pl) throw new Error('Geçersiz kesit düzlemi');
+  if (!pl) throw new Error(t('Geçersiz kesit düzlemi'));
   const Bs = sectionBasis(pl);
   const loops = [];
   const stats = { solids: 0, manifold: 0, faces: 0 };

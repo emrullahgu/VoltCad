@@ -6,6 +6,7 @@
 //    Geri okumada önce tutamaçla eşlenir (AutoCAD'de yeniden adlandırılan katman/blok da UID'sini korur), yoksa adla.
 // Bu modül parser.worker.js'ten de içe aktarılır (uidTableFromLibredwg): ağır modül içe aktarmayın.
 import { newUid, validUid, ensureDocUids } from './uid.js';
+import { N_ } from './i18n.js';
 
 export const UID_XRECORD = 'VOLTCAD_UID';
 export const UID_XDATA_KEY = '_uid';
@@ -160,7 +161,7 @@ const ensured = new WeakSet();
 /** XDATA alanı tanımı (registerXdataField): model/pafta ve blok içi nesnelerde "_uid" */
 export const uidXdataField = {
   key: UID_XDATA_KEY,
-  label: 'Kalıcı kimlik (UID)',
+  label: N_('Kalıcı kimlik (UID)'), // gösterimde t() (worker da içe aktarır)
   inBlocks: true,
   get(e, doc, w) {
     if (!dxfUidOptions.enabled) return undefined;

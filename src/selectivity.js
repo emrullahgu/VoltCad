@@ -12,6 +12,7 @@
 
 import { evaluatePair } from './tcc/coord.js';
 import { tccFromLegacy } from './tcc/devices.js';
+import { t, tOut, N_ } from './i18n.js';
 
 export const MAG = { B: [3, 5], C: [5, 10], D: [10, 20] };
 
@@ -60,14 +61,19 @@ export function selectivity(up, down, Ik = null, opts = null) {
   return { overload, Is, magOk, level, reason, downMagHi: D.magHi, upMagLo: U.magLo, Ik };
 }
 
-export const levelText = (s) => (s.tcc ? s.text : {
-  tam: `tam seçici (Ik ≤ Is = ${Math.round(s.Is)} A)`,
+// tr: çeviri işlevi (t = arayüz, tOut = belge çıktı dili); anahtarlar N_ ile işaretli (çıkarıcı toplar)
+const levelTextIn = (s, tr) => (s.tcc ? (tr === t || typeof s.textFor !== 'function' ? s.text : s.textFor(tr)) : {
+  tam: tr(N_('tam seçici (Ik ≤ Is = {is} A)'), { is: Math.round(s.Is) }),
   kısmi: s.reason === 'aşırı yük'
-    ? `kısmi seçici: aşırı yük bölgesinde bantlar örtüşüyor (alt cihaz 1,45·In > üst cihaz 1,13·In); kısa devrede Is = ${Math.round(s.Is)} A'e kadar seçici`
-    : `kısmi seçici: Is = ${Math.round(s.Is)} A'e kadar (Ik = ${Math.round(s.Ik)} A) — üretici seçicilik tablosuyla doğrulayın`,
-  'kısmi?': `Is = ${Math.round(s.Is)} A'e kadar seçici (Ik bilinmiyor)`,
-  yok: `seçici değil — alt cihazın ani açma üst sınırı ${Math.round(s.downMagHi)} A ≥ üst cihazın ani açma alt sınırı ${Math.round(s.upMagLo)} A`,
+    ? tr(N_('kısmi seçici: aşırı yük bölgesinde bantlar örtüşüyor (alt cihaz 1,45·In > üst cihaz 1,13·In); kısa devrede Is = {is} A\'e kadar seçici'), { is: Math.round(s.Is) })
+    : tr(N_('kısmi seçici: Is = {is} A\'e kadar (Ik = {ik} A) — üretici seçicilik tablosuyla doğrulayın'), { is: Math.round(s.Is), ik: Math.round(s.Ik) }),
+  'kısmi?': tr(N_('Is = {is} A\'e kadar seçici (Ik bilinmiyor)'), { is: Math.round(s.Is) }),
+  yok: tr(N_('seçici değil — alt cihazın ani açma üst sınırı {down} A ≥ üst cihazın ani açma alt sınırı {up} A'), { down: Math.round(s.downMagHi), up: Math.round(s.upMagLo) }),
 }[s.level]);
+/** Seçicilik metni (arayüz dili). Rapora/belgeye yazılan metin için levelTextOut. */
+export const levelText = (s) => levelTextIn(s, t);
+/** Seçicilik metni belgenin çıktı dilinde (PDF/rapor) */
+export const levelTextOut = (s) => levelTextIn(s, tOut);
 
 const LEGACY = new Set(['MCB', 'MCCB']);
 /**
@@ -82,15 +88,16 @@ export function tccSelectivity(up, down, Ik = null, opts = {}) {
   const level = r.level === 'kısmi' && r.reason !== 'gecikmeli' && !(Ik > 0) ? 'kısmi?' : r.level === 'bilinmiyor' ? 'yok' : r.level;
   const Is = r.Is == null ? Infinity : r.Is;
   const fa = (I) => (!isFinite(I) ? '∞' : I >= 1000 ? `${+(I / 1000).toFixed(2)} kA` : `${Math.round(I)} A`);
-  const text = r.level === 'bilinmiyor' ? `değerlendirilemedi: ${r.notes[0] || 'cihaz verisi eksik'}`
-    : level === 'kısmi?' ? `Is = ${fa(Is)}'e kadar seçici (Ik bilinmiyor)` : levelTextTcc(r, fa);
-  return { tcc: true, overload: !r.overloadOverlap, Is, magOk: r.level !== 'yok', level, reason: r.reason || null, downMagHi: null, upMagLo: null, Ik, basis: r.basis, notes: r.notes, warnings: r.warnings, text, detail: r };
+  const textFor = (tr) => (r.level === 'bilinmiyor' ? tr(N_('değerlendirilemedi: {note}'), { note: r.notes[0] || tr(N_('cihaz verisi eksik')) })
+    : level === 'kısmi?' ? tr(N_('Is = {is}\'e kadar seçici (Ik bilinmiyor)'), { is: fa(Is) }) : levelTextTcc(r, fa, tr));
+  const text = textFor(t);
+  return { tcc: true, overload: !r.overloadOverlap, Is, magOk: r.level !== 'yok', level, reason: r.reason || null, downMagHi: null, upMagLo: null, Ik, basis: r.basis, notes: r.notes, warnings: r.warnings, text, detail: r, textFor };
 }
-function levelTextTcc(r, fa) {
-  const src = r.basis === 'tablo' ? 'üretici tablosu' : r.basis === 'I²t' ? 'I²t verisi' : 'zaman–akım bantları';
-  if (r.level === 'tam') return `tam seçici (${src}${isFinite(r.Is) && r.Is ? `: Is = ${fa(r.Is)}` : ''})`;
-  if (r.level === 'kısmi') return r.reason === 'gecikmeli' ? `kısmi seçici: Is = ${fa(r.IsCurve)} — alt cihazın gecikmeli bölgesinde bantlar örtüşüyor, ani açma bölgesi ayrık (${src})` : `kısmi seçici: Is = ${fa(r.Is)}'e kadar (Ik = ${fa(r.Ikmax)}; ${src})${r.below80 && r.basis !== 'tablo' ? ' — < 80 ms bölgesi: üretici seçicilik tablosuyla doğrulayın' : ''}`;
-  return `seçici değil — bantlar ${fa(r.Is)}'den itibaren örtüşüyor (${src})`;
+function levelTextTcc(r, fa, tr) {
+  const src = r.basis === 'tablo' ? tr(N_('üretici tablosu')) : r.basis === 'I²t' ? tr(N_('I²t verisi')) : tr(N_('zaman–akım bantları'));
+  if (r.level === 'tam') return isFinite(r.Is) && r.Is ? tr(N_('tam seçici ({src}: Is = {is})'), { src, is: fa(r.Is) }) : tr(N_('tam seçici ({src})'), { src });
+  if (r.level === 'kısmi') return r.reason === 'gecikmeli' ? tr(N_('kısmi seçici: Is = {is} — alt cihazın gecikmeli bölgesinde bantlar örtüşüyor, ani açma bölgesi ayrık ({src})'), { is: fa(r.IsCurve), src }) : tr(N_('kısmi seçici: Is = {is}\'e kadar (Ik = {ik}; {src})'), { is: fa(r.Is), ik: fa(r.Ikmax), src }) + (r.below80 && r.basis !== 'tablo' ? ' — ' + tr(N_('< 80 ms bölgesi: üretici seçicilik tablosuyla doğrulayın')) : '');
+  return tr(N_('seçici değil — bantlar {is}\'den itibaren örtüşüyor ({src})'), { is: fa(r.Is), src });
 }
 
 /** TCC grafiği (SVG, log-log): cihazlar = [{dev, label, color}], Ik dikey çizgisi isteğe bağlı */
@@ -102,11 +109,11 @@ export function tccSvg(items, { w = 620, h = 420, Ik = null, dark = false } = {}
   const fg = dark ? '#c9d1d9' : '#24292f', grid = dark ? '#30363d' : '#d0d7de';
   const parts = [`<rect x="0" y="0" width="${w}" height="${h}" fill="${dark ? '#0d1117' : '#ffffff'}"/>`];
   for (let e = 0; e <= 5; e++) for (let k = 1; k < 10; k++) { const I = k * 10 ** e; if (I > I1) break; parts.push(`<line x1="${X(I)}" y1="${mt}" x2="${X(I)}" y2="${h - mb}" stroke="${grid}" stroke-width="${k === 1 ? 1 : 0.4}"/>`); }
-  for (let e = -3; e <= 4; e++) for (let k = 1; k < 10; k++) { const t = k * 10 ** e; if (t > T1) break; parts.push(`<line x1="${ml}" y1="${Y(t)}" x2="${w - mr}" y2="${Y(t)}" stroke="${grid}" stroke-width="${k === 1 ? 1 : 0.4}"/>`); }
+  for (let e = -3; e <= 4; e++) for (let k = 1; k < 10; k++) { const tv = k * 10 ** e; if (tv > T1) break; parts.push(`<line x1="${ml}" y1="${Y(tv)}" x2="${w - mr}" y2="${Y(tv)}" stroke="${grid}" stroke-width="${k === 1 ? 1 : 0.4}"/>`); }
   for (let e = 0; e <= 5; e++) parts.push(`<text x="${X(10 ** e)}" y="${h - mb + 14}" font-size="10" text-anchor="middle" fill="${fg}">${10 ** e >= 1000 ? 10 ** e / 1000 + 'k' : 10 ** e}</text>`);
   for (let e = -3; e <= 4; e++) parts.push(`<text x="${ml - 5}" y="${Y(10 ** e) + 3}" font-size="10" text-anchor="end" fill="${fg}">${10 ** e < 1 ? (10 ** e).toString() : 10 ** e}</text>`);
-  parts.push(`<text x="${(ml + w - mr) / 2}" y="${h - 6}" font-size="11" text-anchor="middle" fill="${fg}">Akım [A]</text>`);
-  parts.push(`<text x="12" y="${(mt + h - mb) / 2}" font-size="11" text-anchor="middle" fill="${fg}" transform="rotate(-90 12 ${(mt + h - mb) / 2})">Süre [s]</text>`);
+  parts.push(`<text x="${(ml + w - mr) / 2}" y="${h - 6}" font-size="11" text-anchor="middle" fill="${fg}">${t('Akım [A]')}</text>`);
+  parts.push(`<text x="12" y="${(mt + h - mb) / 2}" font-size="11" text-anchor="middle" fill="${fg}" transform="rotate(-90 12 ${(mt + h - mb) / 2})">${t('Süre [s]')}</text>`);
   const clip = (pts) => pts.map(([I, t]) => [Math.min(I1, Math.max(I0, I)), Math.min(T1, Math.max(T0, t))]);
   for (const it of items) {
     const b = band(it.dev);
@@ -114,7 +121,7 @@ export function tccSvg(items, { w = 620, h = 420, Ik = null, dark = false } = {}
       parts.push(`<rect x="${X(b.magLo)}" y="${Y(1)}" width="${X(b.magHi) - X(b.magLo)}" height="${Y(T0) - Y(1)}" fill="${it.color}" fill-opacity="0.18"/>`);
       parts.push(`<line x1="${X(b.magLo)}" y1="${Y(1)}" x2="${X(b.magLo)}" y2="${Y(T0)}" stroke="${it.color}" stroke-dasharray="4 3" stroke-width="1.4"/><line x1="${X(b.magHi)}" y1="${Y(1)}" x2="${X(b.magHi)}" y2="${Y(T0)}" stroke="${it.color}" stroke-width="1.8"/>`);
       for (const [I, dash] of [[b.thLo, true], [b.thHi, false]]) parts.push(`<line x1="${X(I)}" y1="${Y(b.tc * 1.6)}" x2="${X(I)}" y2="${Y(b.tc / 1.6)}" stroke="${it.color}" stroke-width="2"${dash ? ' stroke-dasharray="3 2"' : ''}/>`);
-      parts.push(`<text x="${X(b.thHi) + 4}" y="${Y(b.tc) + 4}" font-size="11" fill="${it.color}" font-weight="600">${it.label} (ısıl eğri: üretici)</text>`);
+      parts.push(`<text x="${X(b.thHi) + 4}" y="${Y(b.tc) + 4}" font-size="11" fill="${it.color}" font-weight="600">${t('{label} (ısıl eğri: üretici)', { label: it.label })}</text>`);
       continue;
     }
     const lo = clip(b.lo), hi = clip(b.hi);

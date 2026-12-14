@@ -7,6 +7,7 @@
 // Zip okuma/yazma: fflate 0.8 (MIT, three/examples/jsm/libs/fflate.module.js — three.js ile gelir, ek bağımlılık yok).
 import { zipSync, strToU8, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { unzipLimited, ZipLimitError } from './zipsafe.js';
+import { t } from './i18n.js';
 
 // d3a/kernel3d: katı (VSOLID) ağları varlıkta "mesh": "vcm1:<base64(deflate)>" olarak durur (kernel3d/mesh.js). Toplam ağ
 //   verisi meshZipMin'i (varsayılan 256 KiB base64) aşarsa dosya zip olur ve her ağ "mesh/<n>.vcm" girdisinde İKİLİ
@@ -110,19 +111,19 @@ export function decodeVcad(input) {
   const warnings = [];
   if (typeof input === 'string') return { obj: parseJson(input), zip: false, media: 0, warnings };
   const bytes = toBytes(input);
-  if (!bytes) throw new Error('Proje dosyası okunamadı');
+  if (!bytes) throw new Error(t('Proje dosyası okunamadı'));
   if (!isZip(bytes)) return { obj: parseJson(decodeUtf8(bytes)), zip: false, media: 0, warnings };
   let files;
-  try { files = unzipLimited(bytes, { what: 'Proje arşivi' }); } catch (err) { throw err instanceof ZipLimitError ? err : new Error('Proje arşivi (zip) bozuk: ' + (err?.message || err)); } // zip bombasına karşı sınırlı (zipsafe.js)
+  try { files = unzipLimited(bytes, { what: t('Proje arşivi') }); } catch (err) { throw err instanceof ZipLimitError ? err : new Error(t('Proje arşivi (zip) bozuk: {err}', { err: err?.message || err })); } // zip bombasına karşı sınırlı (zipsafe.js)
   const main = files[VCAD_ZIP_JSON] ? VCAD_ZIP_JSON : Object.keys(files).find((p) => !p.includes('/') && /\.json$/i.test(p));
-  if (!main) throw new Error(`Proje arşivinde ${VCAD_ZIP_JSON} yok`);
+  if (!main) throw new Error(t('Proje arşivinde {name} yok', { name: VCAD_ZIP_JSON }));
   const cache = new Map();
   let media = 0;
   const obj = parseJson(strFromU8(files[main]), (k, v) => {
     if (k === 'mesh' && typeof v === 'string' && v.startsWith(MESH_REF_PREFIX)) { // d3a/kernel3d: ikili ağ girdisi → 'vcm1:' dizgisi
       const path = v.slice(MESH_REF_PREFIX.length), f = files[path];
       if (f) return MESH_DATA_PREFIX + bytesToBase64(f);
-      warnings.push(`Katı ağı bulunamadı: ${path}`);
+      warnings.push(t('Katı ağı bulunamadı: {path}', { path }));
       return v;
     }
     if (k !== '_src' || typeof v !== 'string' || !v.startsWith(MEDIA_PREFIX)) return v;
@@ -132,7 +133,7 @@ export function decodeVcad(input) {
     const mime = (hash >= 0 ? body.slice(hash + 1) : '') || MIME[path.split('.').pop().toLowerCase()] || 'application/octet-stream';
     const f = files[path];
     let url;
-    if (f) { url = `data:${mime};base64,${bytesToBase64(f)}`; media++; } else warnings.push(`Gömülü resim bulunamadı: ${path}`);
+    if (f) { url = `data:${mime};base64,${bytesToBase64(f)}`; media++; } else warnings.push(t('Gömülü resim bulunamadı: {path}', { path }));
     cache.set(v, url);
     return url;
   });
@@ -146,5 +147,5 @@ function decodeUtf8(bytes) {
 }
 function parseJson(s, reviver) {
   if (s.charCodeAt(0) === 0xfeff) s = s.slice(1);
-  try { return JSON.parse(s, reviver); } catch (err) { throw new Error('Proje dosyası JSON değil ya da bozuk: ' + (err?.message || err)); }
+  try { return JSON.parse(s, reviver); } catch (err) { throw new Error(t('Proje dosyası JSON değil ya da bozuk: {err}', { err: err?.message || err })); }
 }

@@ -209,14 +209,17 @@ test('ısıl hesapta Pv toplamı katalogdan gelenle aynı (devre + KAK + ana şa
   near(got, exp, 1e-9, 'Σ Pv');
   near(L.total, exp, 1e-9, 'iletken kaybı kapalıyken toplam');
   for (const r of L.rows.filter((x) => x.kind === 'device')) assert.match(r.PpoleSrc, /^katalog test-/, r.key);
+  for (const r of L.rows.filter((x) => x.kind === 'device')) assert.equal(r.PpoleKind, 'catalog', r.key); // dilden bağımsız kod
   assert.ok(L.rows.some((r) => r.key === 'r:1' && r.poles === 2));
   near(L.fixed, 12, 1e-9); // ek cihaz sabit kaybı
   // elle değer katalogdan önce gelir; lookup yoksa eski davranış (IEC 60898-1 tablo)
   st.overrides = { 'c:2': { Ppole: 5 } };
   assert.equal(panelLosses(pn, res, st, 65, { lookup }).rows.find((r) => r.key === 'c:2').PpoleSrc, 'elle');
+  assert.equal(panelLosses(pn, res, st, 65, { lookup }).rows.find((r) => r.key === 'c:2').PpoleKind, 'manual');
   st.overrides = {};
   const old = panelLosses(pn, res, st);
   assert.ok(old.rows.every((r) => r.kind !== 'device' || !/^katalog/.test(r.PpoleSrc)));
+  assert.ok(old.rows.every((r) => r.kind !== 'device' || r.PpoleKind === 'table'));
   assert.ok(!old.rows.some((r) => r.key.startsWith('r:')));
   // pano yerleşim analizinde de aynı toplam (thermalAnalysis üzerinden; ek cihaz cab.extra'dan)
   const A = analyzeCabinet({ pn, res, cab: { mode: 'manual', enclosure: { W: 600, H: 800, D: 250 }, extra: [{ name: 'Güç kaynağı', tag: '-G1', catalogId: 'test-psu', qty: 2 }] }, lookup, thermalSt: { Lw: 0, LwFeed: 0 } });

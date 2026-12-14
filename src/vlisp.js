@@ -10,6 +10,7 @@ import { nurbsOf } from './curves.js';
 import { normalizeOcs } from './document.js';
 import { LW_TABLE } from './geometry.js';
 import { nearestAci, rgbIntToHex } from './colors.js';
+import { t } from './i18n.js';
 
 const TAU = Math.PI * 2;
 const norm = (a) => ((a % TAU) + TAU) % TAU;
@@ -407,7 +408,7 @@ function coerce(v, type) {
     case VT.INTEGER: case VT.LONG: case VT.BYTE: {
       if (isInt(v)) return v;
       if (typeof v === 'number' && Number.isInteger(v)) return BigInt(v);
-      return fail(`tam sayı bekleniyordu: ${show(v)}`);
+      return fail(t('tam sayı bekleniyordu: {value}', { value: show(v) }));
     }
     case VT.SINGLE: case VT.DOUBLE: case VT.CURRENCY: case VT.DATE: case VT.DECIMAL: return toNum(v);
     case VT.STRING: if (typeof v === 'string') return v; return fail(`dize bekleniyordu: ${show(v)}`);
@@ -433,27 +434,27 @@ function inferType(v) {
   if (v instanceof VlaObject) return VT.OBJECT;
   if (v === VLAX_TRUE || v === VLAX_FALSE || v === T) return VT.BOOLEAN;
   if (v instanceof SafeArray) return VT.ARRAY | v.type;
-  return fail(`LISP değeri VARIANT'a dönüştürülemez: ${show(v)}`);
+  return fail(t('LISP değeri VARIANT\'a dönüştürülemez: {value}', { value: show(v) }));
 }
 export function makeVariant(v, type) {
   if (v instanceof Variant && type == null) return new Variant(v.type, v.value);
   if (v instanceof Variant) v = v.value;
-  const t = type == null ? inferType(v) : Number(type);
-  if (t & VT.ARRAY) { if (!(v instanceof SafeArray)) fail('dizi VARIANT için SAFEARRAY bekleniyordu'); return new Variant(t, v); }
-  return new Variant(t, coerce(v, t));
+  const vt = type == null ? inferType(v) : Number(type);
+  if (vt & VT.ARRAY) { if (!(v instanceof SafeArray)) fail(t('dizi VARIANT için SAFEARRAY bekleniyordu')); return new Variant(vt, v); }
+  return new Variant(vt, coerce(v, vt));
 }
 /** Tarayıcı belleğini korumak için eleman sınırı (VoltCAD kabulü; AutoCAD'de belge edilmiş bir sınır değildir) */
 export const SAFEARRAY_MAX = 1e7;
 const elemInit = (type) => (type === VT.INTEGER || type === VT.LONG || type === VT.BYTE ? 0n : type === VT.STRING ? '' : type === VT.BOOLEAN ? VLAX_FALSE : [VT.SINGLE, VT.DOUBLE, VT.CURRENCY, VT.DATE, VT.DECIMAL].includes(type) ? 0 : null);
 export function makeSafeArray(type, dims) {
-  if (!dims.length || dims.length > 2) fail('vlax-make-safearray: 1 ya da 2 boyut destekleniyor');
+  if (!dims.length || dims.length > 2) fail(t('vlax-make-safearray: 1 ya da 2 boyut destekleniyor'));
   for (const [l, u] of dims) {
-    if (!Number.isInteger(l) || !Number.isInteger(u)) fail('vlax-make-safearray: sınırlar tam sayı olmalı');
-    if (!(u >= l)) fail('vlax-make-safearray: üst sınır alt sınırdan küçük');
+    if (!Number.isInteger(l) || !Number.isInteger(u)) fail(t('vlax-make-safearray: sınırlar tam sayı olmalı'));
+    if (!(u >= l)) fail(t('vlax-make-safearray: üst sınır alt sınırdan küçük'));
   }
   const sa = new SafeArray(type, dims, []);
   const cnt = dims.reduce((s, _, i) => s * sa.size(i), 1);
-  if (cnt > SAFEARRAY_MAX) fail(`vlax-make-safearray: dizi çok büyük (${cnt} eleman; sınır ${SAFEARRAY_MAX})`);
+  if (cnt > SAFEARRAY_MAX) fail(t('vlax-make-safearray: dizi çok büyük ({cnt} eleman; sınır {max})', { cnt, max: SAFEARRAY_MAX }));
   sa.data = Array.from({ length: cnt }, () => elemInit(type));
   return sa;
 }
@@ -476,11 +477,11 @@ function numbersOf(v) {
 }
 function pointArg(v, prop) {
   const a = numbersOf(v);
-  if (a.length !== 2 && a.length !== 3) fail(`${prop}: 2 ya da 3 bileşenli nokta bekleniyordu`);
+  if (a.length !== 2 && a.length !== 3) fail(t('{prop}: 2 ya da 3 bileşenli nokta bekleniyordu', { prop }));
   return { x: a[0], y: a[1], z: a[2] ?? 0 };
 }
 const numArg = (v) => toNum(v instanceof Variant ? v.value : v);
-const intArg = (v) => { const x = v instanceof Variant ? v.value : v; if (isInt(x)) return Number(x); if (typeof x === 'number' && Number.isInteger(x)) return x; return fail(`tam sayı bekleniyordu: ${show(x)}`); };
+const intArg = (v) => { const x = v instanceof Variant ? v.value : v; if (isInt(x)) return Number(x); if (typeof x === 'number' && Number.isInteger(x)) return x; return fail(t('tam sayı bekleniyordu: {value}', { value: show(x) })); };
 const strArg = (v) => { const x = v instanceof Variant ? v.value : v; if (typeof x !== 'string') fail(`dize bekleniyordu: ${show(x)}`); return x; };
 
 /** VLA değerini "vlax-get" gibi doğal LISP değerine çevirir */
@@ -533,7 +534,7 @@ function colorGet(e) {
 }
 
 const LINEAR = ['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE', 'SPLINE'];
-const curveOf = (e) => curveFor(e) || fail(`eğri tanımı oluşturulamadı: ${e.type}`);
+const curveOf = (e) => curveFor(e) || fail(t('eğri tanımı oluşturulamadı: {type}', { type: e.type }));
 const mirrorX = (e) => flipped(e) && (e.type === 'CIRCLE' || e.type === 'ARC'); // OCS z=−1: merkez x'i ters işaretli saklanır
 const hasDir = (e) => !!(e.direction && (e.direction.x || e.direction.y));
 
@@ -542,16 +543,16 @@ const hasDir = (e) => !!(e.direction && (e.direction.x || e.direction.y));
  * setTypes (set'in geçerli olduğu türler; yoksa types).
  */
 export const PROPS = {
-  Layer: { types: null, get: (e) => e.layer || '0', set: (e, v, ctx) => { const n = strArg(v); const L = [...ctx.doc.layers.values()].find((x) => x.name.toUpperCase() === n.toUpperCase()); if (!L) fail(`katman yok: ${n}`); e.layer = L.name; } },
-  Color: { types: null, get: (e) => BigInt(colorGet(e)), set: (e, v) => { const c = intArg(v); if (c < 0 || c > 256) fail('Color: 0..256 arası ACI bekleniyordu'); e.colorIndex = c; delete e.color; delete e._hex; } },
+  Layer: { types: null, get: (e) => e.layer || '0', set: (e, v, ctx) => { const n = strArg(v); const L = [...ctx.doc.layers.values()].find((x) => x.name.toUpperCase() === n.toUpperCase()); if (!L) fail(t('katman yok: {n}', { n })); e.layer = L.name; } },
+  Color: { types: null, get: (e) => BigInt(colorGet(e)), set: (e, v) => { const c = intArg(v); if (c < 0 || c > 256) fail(t('Color: 0..256 arası ACI bekleniyordu')); e.colorIndex = c; delete e.color; delete e._hex; } },
   Linetype: {
     types: null,
     get: (e, ctx) => { const u = (e.lineType || 'BYLAYER').toUpperCase(); return LT_SPECIAL[u] || ctx.doc.ltypes.get(u)?.name || e.lineType; },
-    set: (e, v, ctx) => { const u = strArg(v).toUpperCase(); if (!LT_SPECIAL[u] && !ctx.doc.ltypes.has(u)) fail(`çizgi tipi yüklü değil: ${v}`); e.lineType = u; },
+    set: (e, v, ctx) => { const u = strArg(v).toUpperCase(); if (!LT_SPECIAL[u] && !ctx.doc.ltypes.has(u)) fail(t('çizgi tipi yüklü değil: {name}', { name: v })); e.lineType = u; },
   },
   Lineweight: {
     types: null, get: (e) => BigInt(lineweightGet(e)),
-    set: (e, v) => { const w = intArg(v); const map = { '-1': 29, '-2': 30, '-3': 31 }; if (map[w] != null) { e.lineweight = map[w]; return; } const i = LW_TABLE.indexOf(w); if (i < 0) fail(`Lineweight: geçersiz değer ${w} (AcLineWeight: -3, -2, -1, ${LW_TABLE.join(', ')})`); e.lineweight = i; },
+    set: (e, v) => { const w = intArg(v); const map = { '-1': 29, '-2': 30, '-3': 31 }; if (map[w] != null) { e.lineweight = map[w]; return; } const i = LW_TABLE.indexOf(w); if (i < 0) fail(t('Lineweight: geçersiz değer {w} (AcLineWeight: -3, -2, -1, {values})', { w, values: LW_TABLE.join(', ') })); e.lineweight = i; },
   },
   ObjectName: { types: null, get: (e) => objectName(e) },
   Handle: { types: null, get: (e, ctx) => ctx.handleOf() },
@@ -571,17 +572,17 @@ export const PROPS = {
     get: (e) => { const s = mirrorX(e) ? -1 : 1; return point3Variant([s * e.center.x, e.center.y, s * (e.center.z ?? 0)]); },
     set: (e, v) => { const p = pointArg(v, 'Center'); if (mirrorX(e)) { p.x = -p.x; p.z = -p.z; } e.center = p; },
   },
-  Radius: { types: ['CIRCLE', 'ARC'], get: (e) => e.radius, set: (e, v) => { const r = numArg(v); if (!(r > 0)) fail('Radius: pozitif olmalı'); e.radius = r; } },
+  Radius: { types: ['CIRCLE', 'ARC'], get: (e) => e.radius, set: (e, v) => { const r = numArg(v); if (!(r > 0)) fail(t('Radius: pozitif olmalı')); e.radius = r; } },
   Length: { types: ['LINE', 'LWPOLYLINE', 'POLYLINE2D'], get: (e) => curveOf(e).length },
   ArcLength: { types: ['ARC'], get: (e) => curveOf(e).length },
-  Circumference: { types: ['CIRCLE'], get: (e) => TAU * e.radius, set: (e, v) => { const c = numArg(v); if (!(c > 0)) fail('Circumference: pozitif olmalı'); e.radius = c / TAU; } },
+  Circumference: { types: ['CIRCLE'], get: (e) => TAU * e.radius, set: (e, v) => { const c = numArg(v); if (!(c > 0)) fail(t('Circumference: pozitif olmalı')); e.radius = c / TAU; } },
   Area: {
     types: ['CIRCLE', 'ARC', 'ELLIPSE', 'LWPOLYLINE', 'POLYLINE2D', 'SPLINE'], setTypes: ['CIRCLE'],
     get: (e) => curveOf(e).area(),
-    set: (e, v) => { const a = numArg(v); if (!(a > 0)) fail('Area: pozitif olmalı'); e.radius = Math.sqrt(a / Math.PI); },
+    set: (e, v) => { const a = numArg(v); if (!(a > 0)) fail(t('Area: pozitif olmalı')); e.radius = Math.sqrt(a / Math.PI); },
   },
   TextString: { types: ['TEXT', 'MTEXT'], get: (e) => e.text ?? '', set: (e, v) => { e.text = strArg(v); } },
-  Height: { types: ['TEXT', 'MTEXT'], get: (e) => e.textHeight, set: (e, v) => { const h = numArg(v); if (!(h > 0)) fail('Height: pozitif olmalı'); e.textHeight = h; } },
+  Height: { types: ['TEXT', 'MTEXT'], get: (e) => e.textHeight, set: (e, v) => { const h = numArg(v); if (!(h > 0)) fail(t('Height: pozitif olmalı')); e.textHeight = h; } },
   InsertionPoint: {
     types: ['TEXT', 'MTEXT', 'INSERT'],
     get: (e) => { const p = e.type === 'TEXT' ? e.startPoint : e.insertionPoint; return point3Variant([p?.x ?? 0, p?.y ?? 0, p?.z ?? 0]); },
@@ -610,8 +611,8 @@ export const PROPS = {
     get: (e) => (e.type === 'POINT' ? doubles([e.position?.x ?? 0, e.position?.y ?? 0, e.position?.z ?? 0]) : doubles((e.vertices || []).flatMap((q) => [q.x, q.y]))),
     set: (e, v) => {
       const a = numbersOf(v);
-      if (e.type === 'POINT') { if (a.length !== 3 && a.length !== 2) fail('Coordinates: POINT için 3 değer bekleniyordu'); e.position = { x: a[0], y: a[1], z: a[2] ?? 0 }; return; }
-      if (a.length < 4 || a.length % 2) fail('Coordinates: LWPOLYLINE için çift sayıda (en az 4) değer bekleniyordu');
+      if (e.type === 'POINT') { if (a.length !== 3 && a.length !== 2) fail(t('Coordinates: POINT için 3 değer bekleniyordu')); e.position = { x: a[0], y: a[1], z: a[2] ?? 0 }; return; }
+      if (a.length < 4 || a.length % 2) fail(t('Coordinates: LWPOLYLINE için çift sayıda (en az 4) değer bekleniyordu'));
       const old = e.vertices || [];
       e.vertices = [];
       for (let i = 0; i < a.length / 2; i++) e.vertices.push({ ...(old[i] || { bulge: 0 }), x: a[2 * i], y: a[2 * i + 1] }); // var olan köşelerin bulge/genişliği korunur
@@ -619,7 +620,7 @@ export const PROPS = {
   },
 };
 const PROP_BY_UPPER = new Map(Object.keys(PROPS).map((k) => [k.toUpperCase(), k]));
-const propName = (p) => { const n = p instanceof Sym ? p.name : typeof p === 'string' ? p : fail(`özellik adı bekleniyordu: ${show(p)}`); return PROP_BY_UPPER.get(n.toUpperCase()) || n; };
+const propName = (p) => { const n = p instanceof Sym ? p.name : typeof p === 'string' ? p : fail(t('özellik adı bekleniyordu: {value}', { value: show(p) })); return PROP_BY_UPPER.get(n.toUpperCase()) || n; };
 const hasProp = (P, e) => P && (!P.types || P.types.includes(e.type));
 const canSet = (P, e) => hasProp(P, e) && P.set && (P.setTypes || P.types || [e.type]).includes(e.type);
 
@@ -634,17 +635,17 @@ export function installVlisp(lisp, host) {
   const objs = new Map(); // id → VlaObject (aynı nesne için aynı sarmalayıcı: eq çalışır)
   const vla = (id) => { let o = objs.get(id); if (!o) { o = new VlaObject(id, ifaceOf(doc().items.get(id)?.e)); objs.set(id, o); } return o; };
   const itemOf = (x, fn) => {
-    const id = x instanceof Ename || x instanceof VlaObject ? x.id : fail(`${fn}: hatalı bağımsız değişken tipi: nesne adı ya da VLA-OBJECT bekleniyordu: ${show(x)}`);
-    return doc().items.get(id) || fail(`${fn}: nesne silinmiş ya da bulunamadı`);
+    const id = x instanceof Ename || x instanceof VlaObject ? x.id : fail(t('{fn}: hatalı bağımsız değişken tipi: nesne adı ya da VLA-OBJECT bekleniyordu: {value}', { fn, value: show(x) }));
+    return doc().items.get(id) || fail(t('{fn}: nesne silinmiş ya da bulunamadı', { fn }));
   };
-  const vlaItem = (x, fn) => { if (!(x instanceof VlaObject)) fail(`${fn}: hatalı bağımsız değişken tipi: VLA-OBJECT bekleniyordu: ${show(x)}`); return itemOf(x, fn); };
+  const vlaItem = (x, fn) => { if (!(x instanceof VlaObject)) fail(t('{fn}: hatalı bağımsız değişken tipi: VLA-OBJECT bekleniyordu: {value}', { fn, value: show(x) })); return itemOf(x, fn); };
   const curveArg = (x, fn) => {
     const it = itemOf(x, fn);
-    if (!LINEAR.includes(it.e.type)) fail(`${fn}: eğri nesnesi bekleniyordu (${objectName(it.e)})`);
-    return curveFor(it.e) || fail(`${fn}: eğri tanımı geçersiz (${it.e.type})`);
+    if (!LINEAR.includes(it.e.type)) fail(t('{fn}: eğri nesnesi bekleniyordu ({object})', { fn, object: objectName(it.e) }));
+    return curveFor(it.e) || fail(t('{fn}: eğri tanımı geçersiz ({type})', { fn, type: it.e.type }));
   };
   const ptOut = (p) => [p[0], p[1], p[2] ?? 0];
-  const ptIn = (v) => { const a = asList(v); if (a.length < 2) fail('hatalı nokta: ' + show(v)); return [toNum(a[0]), toNum(a[1]), a.length > 2 ? toNum(a[2]) : 0]; };
+  const ptIn = (v) => { const a = asList(v); if (a.length < 2) fail(t('hatalı nokta: {value}', { value: show(v) })); return [toNum(a[0]), toNum(a[1]), a.length > 2 ? toNum(a[2]) : 0]; };
 
   // Tutamacı olmayan (VoltCAD'de yeni çizilmiş) nesneye ilk sorguda benzersiz onaltılık tutamaç atanır
   const handleOf = (it) => {
@@ -660,14 +661,14 @@ export function installVlisp(lisp, host) {
 
   const getProp = (x, prop, fn) => {
     const it = vlaItem(x, fn), name = propName(prop), P = PROPS[name];
-    if (!hasProp(P, it.e)) fail(`ActiveX sunucusu hata döndürdü: bilinmeyen ad: ${name} (${objectName(it.e)})`);
+    if (!hasProp(P, it.e)) fail(t('ActiveX sunucusu hata döndürdü: bilinmeyen ad: {name} ({object})', { name, object: objectName(it.e) }));
     return P.get(it.e, ctxOf(it));
   };
   const putProp = (x, prop, v, fn) => {
     const it = vlaItem(x, fn), name = propName(prop), P = PROPS[name];
-    if (!hasProp(P, it.e)) fail(`ActiveX sunucusu hata döndürdü: bilinmeyen ad: ${name} (${objectName(it.e)})`);
-    if (!canSet(P, it.e)) fail(`ActiveX sunucusu hata döndürdü: ${name} salt okunur (${objectName(it.e)})`);
-    if (doc().isLocked?.(it)) fail(`nesne kilitli katmanda: ${it.e.layer}`);
+    if (!hasProp(P, it.e)) fail(t('ActiveX sunucusu hata döndürdü: bilinmeyen ad: {name} ({object})', { name, object: objectName(it.e) }));
+    if (!canSet(P, it.e)) fail(t('ActiveX sunucusu hata döndürdü: {name} salt okunur ({object})', { name, object: objectName(it.e) }));
+    if (doc().isLocked?.(it)) fail(t('nesne kilitli katmanda: {layer}', { layer: it.e.layer }));
     const ctx = ctxOf(it);
     doc().modifyIds(`VLA ${name}`, [it.id], (e) => P.set(e, v, ctx));
     return null;
@@ -682,11 +683,11 @@ export function installVlisp(lisp, host) {
   d('TYPE', (a, ip) => (a[0] instanceof VlaObject ? sym('VLA-OBJECT') : a[0] instanceof Variant ? sym('VARIANT') : a[0] instanceof SafeArray ? sym('SAFEARRAY') : prevType(a, ip)));
 
   // --- nesne dönüşümleri
-  d('VLAX-ENAME->VLA-OBJECT', ([en]) => { const it = itemOf(en instanceof Ename ? en : fail(`vlax-ename->vla-object: nesne adı bekleniyordu: ${show(en)}`), 'vlax-ename->vla-object'); return vla(it.id); });
+  d('VLAX-ENAME->VLA-OBJECT', ([en]) => { const it = itemOf(en instanceof Ename ? en : fail(t('vlax-ename->vla-object: nesne adı bekleniyordu: {value}', { value: show(en) })), 'vlax-ename->vla-object'); return vla(it.id); });
   d('VLAX-VLA-OBJECT->ENAME', ([o]) => { if (!(o instanceof VlaObject)) fail(`vlax-vla-object->ename: VLA-OBJECT bekleniyordu: ${show(o)}`); return new Ename(o.id); });
   d('VLAX-ERASED-P', ([o]) => (o instanceof VlaObject || o instanceof Ename ? (doc().items.has(o.id) ? null : T) : fail('vlax-erased-p: VLA-OBJECT bekleniyordu')));
   d('VLAX-RELEASE-OBJECT', () => null);
-  d('VLA-DELETE', ([o]) => { const it = vlaItem(o, 'vla-delete'); if (doc().isLocked?.(it)) fail(`nesne kilitli katmanda: ${it.e.layer}`); doc().deleteIds('VLA Delete', [it.id]); return null; });
+  d('VLA-DELETE', ([o]) => { const it = vlaItem(o, 'vla-delete'); if (doc().isLocked?.(it)) fail(t('nesne kilitli katmanda: {layer}', { layer: it.e.layer })); doc().deleteIds('VLA Delete', [it.id]); return null; });
 
   // --- eğri işlevleri
   d('VLAX-CURVE-GETSTARTPARAM', ([c]) => curveArg(c, 'vlax-curve-getStartParam').t0);
@@ -730,13 +731,13 @@ export function installVlisp(lisp, host) {
   const offset = (A, idx, fn) => {
     if (idx.length !== A.dims.length) fail(`${fn}: ${A.dims.length} indis bekleniyordu`);
     let o = 0;
-    idx.forEach((v, k) => { const i = Number(v); const [l, u] = A.dims[k]; if (!(i >= l && i <= u)) fail(`${fn}: indis sınır dışında: ${i}`); o = o * A.size(k) + (i - l); });
+    idx.forEach((v, k) => { const i = Number(v); const [l, u] = A.dims[k]; if (!(i >= l && i <= u)) fail(t('{fn}: indis sınır dışında: {i}', { fn, i })); o = o * A.size(k) + (i - l); });
     return o;
   };
   d('VLAX-SAFEARRAY-FILL', ([x, l]) => {
     const A = sa(x, 'vlax-safearray-fill');
-    const vals = A.dims.length === 1 ? asList(l) : asList(l).flatMap((row) => { const r = asList(row); if (r.length !== A.size(1)) fail('vlax-safearray-fill: satır uzunluğu hatalı'); return r; });
-    if (vals.length > A.data.length) fail('vlax-safearray-fill: çok fazla eleman');
+    const vals = A.dims.length === 1 ? asList(l) : asList(l).flatMap((row) => { const r = asList(row); if (r.length !== A.size(1)) fail(t('vlax-safearray-fill: satır uzunluğu hatalı')); return r; });
+    if (vals.length > A.data.length) fail(t('vlax-safearray-fill: çok fazla eleman'));
     vals.forEach((v, i) => { A.data[i] = coerce(v, A.type); });
     return x;
   });
@@ -744,7 +745,7 @@ export function installVlisp(lisp, host) {
   d('VLAX-SAFEARRAY-GET-ELEMENT', ([x, ...idx]) => { const A = sa(x, 'vlax-safearray-get-element'); return A.data[offset(A, idx, 'vlax-safearray-get-element')]; });
   d('VLAX-SAFEARRAY-PUT-ELEMENT', ([x, ...rest]) => { const A = sa(x, 'vlax-safearray-put-element'); const v = rest.pop(); A.data[offset(A, rest, 'vlax-safearray-put-element')] = coerce(v, A.type); return v; });
   d('VLAX-SAFEARRAY-GET-DIM', ([x]) => BigInt(sa(x, 'vlax-safearray-get-dim').dims.length));
-  const bound = (k, fn) => ([x, dim]) => { const A = sa(x, fn); const i = Number(dim) - 1; if (!A.dims[i]) fail(`${fn}: boyut yok: ${dim}`); return BigInt(A.dims[i][k]); };
+  const bound = (k, fn) => ([x, dim]) => { const A = sa(x, fn); const i = Number(dim) - 1; if (!A.dims[i]) fail(t('{fn}: boyut yok: {dim}', { fn, dim })); return BigInt(A.dims[i][k]); };
   d('VLAX-SAFEARRAY-GET-L-BOUND', bound(0, 'vlax-safearray-get-l-bound'));
   d('VLAX-SAFEARRAY-GET-U-BOUND', bound(1, 'vlax-safearray-get-u-bound'));
   d('VLAX-SAFEARRAY-TYPE', ([x]) => BigInt(sa(x, 'vlax-safearray-type').type));

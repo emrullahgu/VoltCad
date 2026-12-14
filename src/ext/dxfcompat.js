@@ -1,5 +1,6 @@
 // DXF uyumluluğu: VOLTCAD XDATA, yerel ARC_DIMENSION, tablo → anonim blok + INSERT (mantık: src/dxfcompat.js).
 // Komutlar: XDLIST / XVERI (seçili nesnelerin DXF verisi), DXFUYUM (çizim geneli özet; Araçlar menüsünde de var).
+import { t } from '../i18n.js';
 import { registerCommand, registerAction, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, getHost, registry } from '../ext-api.js';
 import { dxfWriters, dxfFinalize, restoreFromDxf, entityXdataItems, dynamicIndex, dxfFormOf, foreignAppNames, compatSummary, arcLenGeom, APPID } from '../dxfcompat.js';
 import { t, tn } from '../i18n.js';
@@ -28,7 +29,7 @@ registerAction('dxfxdlist', (ed) => {
     if (!e) return null;
     const items = entityXdataItems(doc, e, index);
     const xd = [];
-    for (let i = 0; i + 1 < items.length; i += 2) xd.push(`${LABEL[items[i][1]] || registry.xdataFields?.find((f) => f.key === items[i][1])?.label || items[i][1]}: ${items[i + 1][1]}`);
+    for (let i = 0; i + 1 < items.length; i += 2) xd.push(`${LABEL[items[i][1]] || (((l) => (l ? t(l) : ''))(registry.xdataFields?.find((f) => f.key === items[i][1])?.label)) || items[i][1]}: ${items[i + 1][1]}`);
     const g = e.type === 'DIMENSION' && e._kind === 'arclen' ? arcLenGeom(e) : null;
     const form = dxfFormOf(doc, e);
     const foreign = foreignAppNames(e);
