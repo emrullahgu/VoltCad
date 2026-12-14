@@ -22,6 +22,7 @@ import { autoLevels, contourEntities } from '../light/isolux.js';
 import { rotate } from '../geometry.js';
 import { transformEntity } from '../document.js';
 import { linePath } from '../editor.js';
+import { t, tn, tc, tOut, parseNum } from '../i18n.js';
 /** fmtVal arayüz metninde: arayüz dilinin ondalık ayırıcısı (lejant / çizim etiketleri çıktı dilinde kalır) */
 const UI = Object.freeze({ ui: true });
 
@@ -42,7 +43,7 @@ function store() {
   return s;
 }
 const save = () => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } };
-const num = (v, d) => { const x = +String(v ?? '').replace(',', '.'); return String(v ?? '').trim() !== '' && Number.isFinite(x) ? x : d; };
+const num = (v, d) => { const x = parseNum(String(v ?? '')); return String(v ?? '').trim() !== '' && Number.isFinite(x) ? x : d; };
 
 // ---------------------------------------------------------------- son hesap sonucu
 
@@ -88,8 +89,8 @@ function result() {
 
 function needResult(app) {
   let r = null;
-  try { r = result(); } catch (err) { app?.message?.(`Saklanan hesap sonucu okunamadı: ${err.message}`, true); return null; }
-  if (!r) app?.message?.('Önce FOTOMETRİ ile bir aydınlık düzeyi ızgarası hesaplayın (“Hesapla”) — görselleştirme son sonucu kullanır', true);
+  try { r = result(); } catch (err) { app?.message?.(t('Saklanan hesap sonucu okunamadı: {message}', { message: err.message }), true); return null; }
+  if (!r) app?.message?.(t('Önce FOTOMETRİ ile bir aydınlık düzeyi ızgarası hesaplayın (“Hesapla”) — görselleştirme son sonucu kullanır'), true);
   return r;
 }
 
@@ -111,7 +112,7 @@ registerAction('falsecolor', (ed, app) => {
   if (!res) return;
   falseColorDialog(res);
 });
-registerMenuItem({ label: 'Sahte renk (aydınlık düzeyi) — 2B / 3B + lejant…', kbd: 'SAHTERENK', run: () => getHost().editor.run('falsecolor') });
+registerMenuItem({ label: t('Sahte renk (aydınlık düzeyi) — 2B / 3B + lejant…'), kbd: 'SAHTERENK', run: () => getHost().editor.run('falsecolor') });
 
 function falseColorDialog(res) {
   const H = getHost(), { h, fmt } = H;
@@ -124,17 +125,17 @@ function falseColorDialog(res) {
     const sel = (k, opts) => h('select', { onchange: (e) => { st[k] = e.target.value; upd(); } }, ...opts.map(([v, l]) => h('option', { value: v, selected: String(st[k]) === String(v) }, l)));
     const inp = (k, a = {}) => h('input', { value: String(st[k] ?? ''), style: 'width:110px', ...a, oninput: (e) => { st[k] = e.target.value; upd(); } });
     const chk = (k) => h('input', { type: 'checkbox', checked: !!st[k], onchange: (e) => { st[k] = e.target.checked; upd(); } });
-    add('Palet', sel('palette', Object.keys(PALETTES).map((k) => [k, PALETTE_LABELS[k] || k])));
-    add('Ölçek', sel('mode', [['linear', 'Doğrusal'], ['log', 'Logaritmik']]));
-    add('Kademe sayısı (0: sürekli)', inp('steps', { type: 'number', min: '0', max: '40', step: '1' }));
-    add('Ölçek alt / üst [lx] (boş: otomatik)', h('span', {}, inp('min', { placeholder: 'otomatik' }), ' … ', inp('max', { placeholder: 'otomatik' })));
-    add('2B çıktı', sel('out2d', [['solid', 'SOLID hücreleri (gerçek renk, DXF’e yazılır)'], ['image', 'Raster resim (IMAGE, yalnız .vcad)'], ['none', 'Yok']]));
-    add('Raster çözünürlüğü (hücre başına piksel)', inp('k', { type: 'number', min: '1', max: '16', step: '1' }));
-    add('Raster saydamlığı (0…1 örtücülük)', inp('opacity', { type: 'number', min: '0.05', max: '1', step: '0.05' }));
-    add('Lejant (değer ölçeği) çiz', chk('legend'));
-    add('3B görünümde çalışma düzlemi', chk('show3d'));
-    add('3B görünümde duvarlar (En, içe bakan)', chk('walls'));
-    add('Duvar yüksekliği [m] (boş: en yüksek armatür)', inp('wallH', { placeholder: 'otomatik' }));
+    add(t('Palet'), sel('palette', Object.keys(PALETTES).map((k) => [k, PALETTE_LABELS[k] || k])));
+    add(t('Ölçek'), sel('mode', [['linear', t('Doğrusal')], ['log', t('Logaritmik')]]));
+    add(t('Kademe sayısı (0: sürekli)'), inp('steps', { type: 'number', min: '0', max: '40', step: '1' }));
+    add(t('Ölçek alt / üst [lx] (boş: otomatik)'), h('span', {}, inp('min', { placeholder: t('otomatik') }), ' … ', inp('max', { placeholder: t('otomatik') })));
+    add(t('2B çıktı'), sel('out2d', [['solid', t('SOLID hücreleri (gerçek renk, DXF’e yazılır)')], ['image', t('Raster resim (IMAGE, yalnız .vcad)')], ['none', t('Yok')]]));
+    add(t('Raster çözünürlüğü (hücre başına piksel)'), inp('k', { type: 'number', min: '1', max: '16', step: '1' }));
+    add(t('Raster saydamlığı (0…1 örtücülük)'), inp('opacity', { type: 'number', min: '0.05', max: '1', step: '0.05' }));
+    add(t('Lejant (değer ölçeği) çiz'), chk('legend'));
+    add(t('3B görünümde çalışma düzlemi'), chk('show3d'));
+    add(t('3B görünümde duvarlar (En, içe bakan)'), chk('walls'));
+    add(t('Duvar yüksekliği [m] (boş: en yüksek armatür)'), inp('wallH', { placeholder: t('otomatik') }));
     function upd() {
       try {
         const Sc = scaleOf(res, st);
@@ -142,12 +143,12 @@ function falseColorDialog(res) {
         const url = 'data:image/png;base64,' + toBase64(encodePng(r.w, r.h, r.data));
         const wPx = Math.round(Math.min(360, 300 * (r.w / r.h), Math.max(160, r.w)));
         prev.replaceChildren(
-          h('img', { src: url, alt: 'sahte renk önizleme', style: `width:${wPx}px;height:auto;border:1px solid #888;background:#fff` }),
+          h('img', { src: url, alt: t('sahte renk önizleme'), style: `width:${wPx}px;height:auto;border:1px solid #888;background:#fff` }),
           h('div', { html: legendSvg(Sc, { title: unitLabel(res) }) }));
         const s = res.stats;
         info.replaceChildren(
-          h('div', {}, `${res.name || 'Alan'} — ${res.source || ''} · ${res.field.nx}×${res.field.ny} düğüm · ${unitLabel(res)}`),
-          h('div', {}, `Emin ${fmt(s.Emin, 1)} · Eort ${fmt(s.Eavg, 1)} · Emax ${fmt(s.Emax, 1)} lx · U0 ${fmt(s.U0, 2)} · ölçek ${fmtVal(Sc.min, UI)}…${fmtVal(Sc.max, UI)} (${Sc.mode === 'log' ? 'log' : 'doğrusal'}${Sc.steps ? `, ${Sc.steps} kademe` : ''})`));
+          h('div', {}, tn('{name} — {source} · {nx}×{n} düğüm · {unit}', res.field.ny, { name: res.name || t('Alan'), source: res.source || '', nx: res.field.nx, unit: unitLabel(res) })),
+          h('div', {}, t('Emin {Emin} · Eort {Eavg} · Emax {Emax} lx · U0 {U0} · ölçek {min}…{max} ({mode}{steps})', { Emin: fmt(s.Emin, 1), Eavg: fmt(s.Eavg, 1), Emax: fmt(s.Emax, 1), U0: fmt(s.U0, 2), min: fmtVal(Sc.min, UI), max: fmtVal(Sc.max, UI), mode: Sc.mode === 'log' ? 'log' : t('doğrusal'), steps: Sc.steps ? tn(', {n} kademe', Sc.steps) : '' })));
         if (Sc.note) info.append(h('div', { class: 'bad' }, Sc.note));
       } catch (err) { info.replaceChildren(h('div', { class: 'bad' }, err.message)); }
     }
@@ -157,31 +158,31 @@ function falseColorDialog(res) {
         const doc = H.doc, th = 0.12 / res.toM;
         let ents = [];
         if (st.out2d === 'solid') ents = falseColorSolids(res.field, Sc, { layer: L_RENK });
-        else if (st.out2d === 'image') ents = [falseColorImage(res.field, Sc, { layer: L_RENK, k: Math.max(1, Math.min(16, Math.round(num(st.k, 4)))), opacity: Math.min(1, Math.max(0.05, num(st.opacity, 0.75))), name: `sahte renk ${res.name || ''}` })];
+        else if (st.out2d === 'image') ents = [falseColorImage(res.field, Sc, { layer: L_RENK, k: Math.max(1, Math.min(16, Math.round(num(st.k, 4)))), opacity: Math.min(1, Math.max(0.05, num(st.opacity, 0.75))), name: tOut('sahte renk {name}', { name: res.name || '' }) })];
         if (st.legend) {
           const [, y0, x1, y1] = bbox(res.field);
           const hgt = Math.max(y1 - y0, 2 / res.toM) * 0.8;
           ents.push(...legendEntities(Sc, { at: [x1 + 0.4 / res.toM, y0], width: 0.3 / res.toM, height: hgt, textHeight: th, title: unitLabel(res), layer: L_RENK }));
         }
-        if (!ents.length) { H.toast('Yazılacak 2B nesne yok (2B çıktı: Yok, lejant kapalı)'); save(); refresh3D(); return; }
+        if (!ents.length) { H.toast(t('Yazılacak 2B nesne yok (2B çıktı: Yok, lejant kapalı)')); save(); refresh3D(); return; }
         toDrawing(ents, res.ua);
         if (!doc.layers.has(L_RENK)) doc.addLayer(L_RENK, '#808080');
-        const ids = doc.addEntities(`Sahte renk: ${res.name || ''}`, ents);
+        const ids = doc.addEntities(t('Sahte renk: {name}', { name: res.name || '' }), ents);
         // dolgu hücreleri altta kalsın (değer yazıları ve eğriler okunur)
         const back = ids.filter((id) => { const e = doc.items.get(id)?.e; return e?.type === 'SOLID' || e?.type === 'IMAGE'; });
         if (back.length) doc.reorder(back, 'back');
         H.renderLayers();
         save(); refresh3D();
-        H.toast(`Sahte renk: ${ents.length} nesne ${L_RENK} katmanına yazıldı${Sc.note ? ` (${Sc.note})` : ''}`);
+        H.toast(tn('Sahte renk: {n} nesne {L_RENK} katmanına yazıldı{note}', ents.length, { L_RENK, note: Sc.note ? ` (${Sc.note})` : '' }));
         resolve(true); close();
       } catch (err) { H.toast(err.message, true); }
     };
-    f.append(h('h2', {}, 'Sahte renk — aydınlık düzeyi dağılımı'), info, prev, g,
-      h('p', { class: 'note' }, 'Renkler son FOTOMETRİ ızgarasından (hesap noktası değerleri) üretilir; SOLID hücreleri hücre merkezli ızgara hücreleridir, aynı renkli komşu hücreler birleştirilir (sürekli ölçekte 64 renk kademesi). Raster resim değerleri düğümler arasında çift doğrusal enterpole eder ve DXF’e yazılmaz. 3B gösterim (çalışma düzlemi, duvarlar) 3B görünüm açıkken güncellenir; duvarlar yalnız doğrudan bileşen ve içe bakan yüzey normaliyle hesaplanır.'),
+    f.append(h('h2', {}, t('Sahte renk — aydınlık düzeyi dağılımı')), info, prev, g,
+      h('p', { class: 'note' }, t('Renkler son FOTOMETRİ ızgarasından (hesap noktası değerleri) üretilir; SOLID hücreleri hücre merkezli ızgara hücreleridir, aynı renkli komşu hücreler birleştirilir (sürekli ölçekte 64 renk kademesi). Raster resim değerleri düğümler arasında çift doğrusal enterpole eder ve DXF’e yazılmaz. 3B gösterim (çalışma düzlemi, duvarlar) 3B görünüm açıkken güncellenir; duvarlar yalnız doğrudan bileşen ve içe bakan yüzey normaliyle hesaplanır.')),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { save(); refresh3D(); resolve(null); close(); } }, 'Kapat'),
-        h('button', { class: 'btn', type: 'button', onclick: () => { save(); refresh3D(); H.toast('3B gösterim güncellendi (3B görünüm açıksa)'); } }, '3B’yi güncelle'),
-        h('button', { class: 'btn primary', type: 'button', onclick: write }, 'Çizime yaz')));
+        h('button', { class: 'btn', type: 'button', onclick: () => { save(); refresh3D(); resolve(null); close(); } }, t('Kapat')),
+        h('button', { class: 'btn', type: 'button', onclick: () => { save(); refresh3D(); H.toast(t('3B gösterim güncellendi (3B görünüm açıksa)')); } }, t('3B’yi güncelle')),
+        h('button', { class: 'btn primary', type: 'button', onclick: write }, t('Çizime yaz'))));
     upd();
   });
 }
@@ -194,7 +195,7 @@ registerAction('isolux', (ed, app) => {
   if (!res) return;
   isoluxDialog(res);
 });
-registerMenuItem({ label: 'Eş aydınlık eğrileri (yumuşatılmış, etiketli)…', kbd: 'IZOLUKS', run: () => getHost().editor.run('isolux') });
+registerMenuItem({ label: t('Eş aydınlık eğrileri (yumuşatılmış, etiketli)…'), kbd: 'IZOLUKS', run: () => getHost().editor.run('isolux') });
 
 /** Eğri ağı: sahne varsa yarım aralıklı ayrı ağ, yoksa ızgaranın kendisi */
 function contourMesh(res, fine) {
@@ -213,31 +214,31 @@ function isoluxDialog(res) {
     const add = (l, el) => g.append(h('label', {}, l), el);
     const inp = (k, a = {}) => h('input', { value: String(st[k] ?? ''), style: 'width:140px', ...a, oninput: (e) => { st[k] = e.target.value; upd(); } });
     const chk = (k) => h('input', { type: 'checkbox', checked: !!st[k], onchange: (e) => { st[k] = e.target.checked; upd(); } });
-    add('Düzeyler [lx] (boş: otomatik)', inp('isoLevels', { placeholder: 'ör. 100; 200; 300; 500', style: 'width:220px' }));
-    add('Otomatik düzeylere Ē ve oran·Ē ekle', chk('isoAuto'));
-    add('Düzgünlük oranı (oran·Ē çizgisi)', inp('isoRatio', { type: 'number', min: '0', max: '1', step: '0.05' }));
-    add('Yumuşatma (Chaikin tekrar sayısı 0…4)', inp('isoSmooth', { type: 'number', min: '0', max: '4', step: '1' }));
-    add('Eğri üstü etiketler', chk('isoLabels'));
-    add('Etiket aralığı [m] (boş: 40 × yazı yüksekliği)', inp('isoSpacing', { placeholder: 'otomatik' }));
-    add('Yazı yüksekliği [m]', inp('isoTextH', { type: 'number', min: '0', step: '0.01' }));
-    add('Düzeye göre renk (sahte renk paleti)', chk('isoColor'));
-    add('İnce ağda yeniden değerlendir (yarım aralık)', chk('isoFine'));
+    add(t('Düzeyler [lx] (boş: otomatik)'), inp('isoLevels', { placeholder: t('ör. 100; 200; 300; 500'), style: 'width:220px' }));
+    add(t('Otomatik düzeylere Ē ve oran·Ē ekle'), chk('isoAuto'));
+    add(t('Düzgünlük oranı (oran·Ē çizgisi)'), inp('isoRatio', { type: 'number', min: '0', max: '1', step: '0.05' }));
+    add(t('Yumuşatma (Chaikin tekrar sayısı 0…4)'), inp('isoSmooth', { type: 'number', min: '0', max: '4', step: '1' }));
+    add(t('Eğri üstü etiketler'), chk('isoLabels'));
+    add(t('Etiket aralığı [m] (boş: 40 × yazı yüksekliği)'), inp('isoSpacing', { placeholder: t('otomatik') }));
+    add(t('Yazı yüksekliği [m]'), inp('isoTextH', { type: 'number', min: '0', step: '0.01' }));
+    add(t('Düzeye göre renk (sahte renk paleti)'), chk('isoColor'));
+    add(t('İnce ağda yeniden değerlendir (yarım aralık)'), chk('isoFine'));
     let levels = [];
     function upd() {
       try {
         const s = res.stats;
         const user = parseLevels(st.isoLevels);
-        if (!user.length && String(st.isoLevels || '').trim()) throw new Error('Düzeyler okunamadı (ör. 100; 200; 300)');
+        if (!user.length && String(st.isoLevels || '').trim()) throw new Error(t('Düzeyler okunamadı (ör. 100; 200; 300)'));
         levels = user.length ? user.map((level) => ({ level, kind: Math.abs(level - s.Eavg) < 1e-9 ? 'avg' : 'nice' }))
           : autoLevels(s, { withAvg: !!st.isoAuto, ratio: num(st.isoRatio, 0.6) });
         out.replaceChildren(h('div', {}, `Emin ${fmtVal(s.Emin, UI)} · Eort ${fmtVal(s.Eavg, UI)} · Emax ${fmtVal(s.Emax, UI)} lx`),
-          h('div', {}, levels.length ? `Düzeyler: ${levels.map((l) => `${fmtVal(l.level, UI)}${l.kind === 'avg' ? ' (Ē)' : l.kind === 'uni' ? ` (${fmtVal(num(st.isoRatio, 0.6), UI)}·Ē)` : ''}`).join(', ')} lx` : 'Aralıkta düzey yok (Emin = Emax?)'),
-          res.scene ? null : h('div', { class: 'muted' }, 'Armatür sahnesi yeniden kurulamadı — eğriler hesap ızgarasından çizilir.'));
+          h('div', {}, levels.length ? t('Düzeyler: {levels} lx', { levels: levels.map((l) => `${fmtVal(l.level, UI)}${l.kind === 'avg' ? ' (Ē)' : l.kind === 'uni' ? ` (${fmtVal(num(st.isoRatio, 0.6), UI)}·Ē)` : ''}`).join(', ') }) : t('Aralıkta düzey yok (Emin = Emax?)')),
+          res.scene ? null : h('div', { class: 'muted' }, t('Armatür sahnesi yeniden kurulamadı — eğriler hesap ızgarasından çizilir.')));
       } catch (err) { levels = []; out.replaceChildren(h('div', { class: 'bad' }, err.message)); }
     }
     const write = () => {
       try {
-        if (!levels.length) throw new Error('Çizilecek düzey yok');
+        if (!levels.length) throw new Error(t('Çizilecek düzey yok'));
         const mesh = contourMesh(res, !!st.isoFine);
         const raw = isolines(mesh, levels.map((l) => l.level));
         const contours = raw.map((c, i) => ({ ...c, kind: levels[i].kind }));
@@ -248,21 +249,21 @@ function isoluxDialog(res) {
           layer: L_ISO, textHeight: th, smooth: Math.max(0, Math.min(4, Math.round(num(st.isoSmooth, 2)))), labels: !!st.isoLabels,
           spacing: spc > 0 ? spc / res.toM : null, colorOf: Sc ? (v) => Sc.color(v) : null,
         });
-        if (!ents.length) throw new Error('Eğri bulunamadı');
+        if (!ents.length) throw new Error(t('Eğri bulunamadı'));
         toDrawing(ents, res.ua);
         const doc = H.doc;
         if (!doc.layers.has(L_ISO)) doc.addLayer(L_ISO, '#ffaa00');
-        doc.addEntities(`Eş aydınlık eğrileri: ${res.name || ''}`, ents);
+        doc.addEntities(t('Eş aydınlık eğrileri: {name}', { name: res.name || '' }), ents);
         H.renderLayers(); save();
-        H.toast(`${contours.reduce((s, c) => s + c.lines.length, 0)} eğri, ${ents.length} nesne ${L_ISO} katmanına yazıldı`);
+        H.toast(t('{curves}, {objects} {L_ISO} katmanına yazıldı', { curves: tn('{n} eğri', contours.reduce((s, c) => s + c.lines.length, 0)), objects: tn('{n} nesne', ents.length), L_ISO }));
         resolve(true); close();
       } catch (err) { H.toast(err.message, true); }
     };
-    f.append(h('h2', {}, 'Eş aydınlık eğrileri — iyileştirilmiş'), out, g,
-      h('p', { class: 'note' }, 'Eğriler marching squares ile bulunur, Chaikin köşe kesmesiyle yumuşatılır (uçlar korunur; görünüm iyileştirmesidir, eğri en çok yarım ağ aralığı mertebesinde kayar). Ē çizgisi 0,50 mm, oran·Ē çizgisi 0,35 mm kalınlıkta çizilir. 0,6 oranı EN 12464-1 tablolarında sık görülen U0 sınırıdır — mahal için geçerli değer standarttan doğrulanmalıdır.'),
+    f.append(h('h2', {}, t('Eş aydınlık eğrileri — iyileştirilmiş')), out, g,
+      h('p', { class: 'note' }, t('Eğriler marching squares ile bulunur, Chaikin köşe kesmesiyle yumuşatılır (uçlar korunur; görünüm iyileştirmesidir, eğri en çok yarım ağ aralığı mertebesinde kayar). Ē çizgisi 0,50 mm, oran·Ē çizgisi 0,35 mm kalınlıkta çizilir. 0,6 oranı EN 12464-1 tablolarında sık görülen U0 sınırıdır — mahal için geçerli değer standarttan doğrulanmalıdır.')),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { save(); resolve(null); close(); } }, 'Kapat'),
-        h('button', { class: 'btn primary', type: 'button', onclick: write }, 'Çizime yaz')));
+        h('button', { class: 'btn', type: 'button', onclick: () => { save(); resolve(null); close(); } }, t('Kapat')),
+        h('button', { class: 'btn primary', type: 'button', onclick: write }, t('Çizime yaz'))));
     upd();
   });
 }
@@ -271,7 +272,7 @@ function isoluxDialog(res) {
 
 registerCommand(['LVK', 'POLARLVK', 'ISIKDAGILIMI', 'IŞIKDAĞILIMI', 'LDC'], 'lvk');
 registerAction('lvk', () => lvkDialog());
-registerMenuItem({ label: 'Işık dağılım eğrisi (LVK: polar / kartezyen / koni)…', kbd: 'LVK', run: () => getHost().editor.run('lvk') });
+registerMenuItem({ label: t('Işık dağılım eğrisi (LVK: polar / kartezyen / koni)…'), kbd: 'LVK', run: () => getHost().editor.run('lvk') });
 
 let placing = null; // {build(p) → ents, outline(p) → pts[][], label}
 function decode(buf) {
@@ -292,9 +293,9 @@ function lvkDialog() {
     const fillTypes = () => {
       const { types } = phLibrary();
       const opts = types.map((t) => h('option', { value: t.id, selected: st.lvkType === t.id }, `${t.id} — ${t.ph.info?.lumName || t.file}`));
-      if (adhoc) opts.unshift(h('option', { value: '\u0000', selected: st.lvkType === '\u0000' }, `(dosya) ${adhoc.file}`));
+      if (adhoc) opts.unshift(h('option', { value: '\u0000', selected: st.lvkType === '\u0000' }, t('(dosya) {file}', { file: adhoc.file })));
       typeSel.replaceChildren(...opts);
-      if (!opts.length) typeSel.append(h('option', { value: '' }, '(armatür tipi yok)'));
+      if (!opts.length) typeSel.append(h('option', { value: '' }, t('(armatür tipi yok)')));
     };
     const fileIn = h('input', { type: 'file', accept: '.ldt,.LDT,.ies,.IES', style: 'display:none', onchange: async () => {
       const fl = fileIn.files?.[0]; if (!fl) return;
@@ -306,17 +307,17 @@ function lvkDialog() {
     };
     const fileBtn = h('button', { class: 'btn small', type: 'button', onclick: async () => {
       const desk = window.desktop;
-      if (desk?.openFile) { const fl = await desk.openFile([{ name: 'Fotometri (EULUMDAT / IES)', extensions: ['ldt', 'ies'] }]); if (fl) loadAdhoc(fl.name, decode(fl.data)); return; }
+      if (desk?.openFile) { const fl = await desk.openFile([{ name: t('Fotometri (EULUMDAT / IES)'), extensions: ['ldt', 'ies'] }]); if (fl) loadAdhoc(fl.name, decode(fl.data)); return; }
       fileIn.click();
-    } }, 'Dosyadan önizle (.ldt / .ies)…');
+    } }, t('Dosyadan önizle (.ldt / .ies)…'));
     const sel = (k, opts) => h('select', { onchange: (e) => { st[k] = e.target.value; upd(); } }, ...opts.map(([v, l]) => h('option', { value: v, selected: String(st[k]) === v }, l)));
     const inp = (k, a = {}) => h('input', { value: String(st[k] ?? ''), style: 'width:160px', ...a, oninput: (e) => { st[k] = e.target.value; upd(); } });
-    add('Armatür tipi', h('span', {}, typeSel, ' ', fileBtn, fileIn));
-    add('Diyagram', sel('lvkKind', [['polar', 'Polar (LVK)'], ['cart90', 'Kartezyen (γ ±90°)'], ['cart180', 'Kartezyen (γ ±180°)'], ['cone', 'Koni diyagramı']]));
-    add('Birim', sel('lvkUnit', [['cdklm', 'cd/klm'], ['cd', 'cd (tip akısıyla)']]));
-    add('C düzlem çiftleri', inp('lvkPairs', { placeholder: '0-180; 90-270' }));
-    add('Koni yükseklikleri [m]', inp('coneH', { placeholder: '1; 2; 3; 4; 5' }));
-    add('Çizimdeki boyut [m] (yarıçap / genişlik)', inp('lvkSize', { type: 'number', min: '0.01', step: 'any' }));
+    add(t('Armatür tipi'), h('span', {}, typeSel, ' ', fileBtn, fileIn));
+    add(t('Diyagram'), sel('lvkKind', [['polar', t('Polar (LVK)')], ['cart90', t('Kartezyen (γ ±90°)')], ['cart180', t('Kartezyen (γ ±180°)')], ['cone', t('Koni diyagramı')]]));
+    add(t('Birim'), sel('lvkUnit', [['cdklm', 'cd/klm'], ['cd', t('cd (tip akısıyla)')]]));
+    add(t('C düzlem çiftleri'), inp('lvkPairs', { placeholder: '0-180; 90-270' }));
+    add(t('Koni yükseklikleri [m]'), inp('coneH', { placeholder: '1; 2; 3; 4; 5' }));
+    add(t('Çizimdeki boyut [m] (yarıçap / genişlik)'), inp('lvkSize', { type: 'number', min: '0.01', step: 'any' }));
     let svg = '', cur = null;
     const pick = () => {
       if (st.lvkType === '\u0000' && adhoc) return adhoc;
@@ -326,7 +327,7 @@ function lvkDialog() {
     function upd() {
       try {
         const T = pick();
-        if (!T) throw new Error('Armatür tipi yok — FOTOMETRİ diyaloğunda fotometri dosyası yükleyin ya da “Dosyadan önizle” ile bir dosya seçin');
+        if (!T) throw new Error(t('Armatür tipi yok — FOTOMETRİ diyaloğunda fotometri dosyası yükleyin ya da “Dosyadan önizle” ile bir dosya seçin'));
         const ph = T.ph, pairs = parsePairs(st.lvkPairs);
         const title = `${T.id === '(dosya)' ? '' : `${T.id} — `}${ph.info?.lumName || T.file || ''}`;
         const sub = [ph.format, T.file, ph.format === 'EULUMDAT' && Number.isFinite(ph.info?.LORL) ? `η (LORL) %${fmt(ph.info.LORL, 1)}` : ''].filter(Boolean).join(' · ');
@@ -341,9 +342,9 @@ function lvkDialog() {
           const subtitle = `${sub} · ${P.unit} (${P.basis})`;
           svg = st.lvkKind === 'polar' ? polarSvg(P, { title, subtitle }) : cartesianSvg(P, { title, subtitle });
           cur = { T, kind: st.lvkKind, P, title, lines: [`${P.unit} — ${P.basis}`, `Imax ${fmtVal(P.Imax)} ${P.unit}`, sub] };
-          info.replaceChildren(h('div', {}, `En büyük değer ${fmt(P.Imax, 0)} ${P.unit} · eksen ${fmtVal(P.axis.max, UI)} (${P.axis.rings.length} halka) · ${P.basis}`), h('div', { class: 'muted' }, sub));
+          info.replaceChildren(h('div', {}, tn('En büyük değer {Imax} {unit} · eksen {max} ({n} halka) · {basis}', P.axis.rings.length, { Imax: fmt(P.Imax, 0), unit: P.unit, max: fmtVal(P.axis.max, UI), basis: P.basis })), h('div', { class: 'muted' }, sub));
         }
-        if (pairs.ignored?.length) info.append(h('div', { class: 'bad' }, `Okunamayan C düzlemi girdisi yok sayıldı: ${pairs.ignored.join('; ')}${pairs.fallback ? ` — varsayılan çiftler (${pairs.map(pairLabel).join(', ')}) kullanılıyor` : ''}`));
+        if (pairs.ignored?.length) info.append(h('div', { class: 'bad' }, t('Okunamayan C düzlemi girdisi yok sayıldı: {ignored}{fallback}', { ignored: pairs.ignored.join('; '), fallback: pairs.fallback ? t(' — varsayılan çiftler ({pairs}) kullanılıyor', { pairs: pairs.map(pairLabel).join(', ') }) : '' })));
         view.innerHTML = svg; // SVG yalnız bu modülce üretilir; dosyadan gelen metinler xml() ile kaçışlıdır
       } catch (err) { cur = null; svg = ''; view.replaceChildren(); info.replaceChildren(h('div', { class: 'bad' }, err.message)); }
     }
@@ -353,7 +354,7 @@ function lvkDialog() {
       try { await H.saveBlob(name, svg, 'image/svg+xml', [{ name: 'SVG', extensions: ['svg'] }]); } catch (err) { H.toast(err.message, true); }
     };
     const place = () => {
-      if (!cur || cur.kind === 'cone') { H.toast(cur ? 'Koni diyagramı yalnız SVG olarak kaydedilir' : 'Önizleme yok', true); return; }
+      if (!cur || cur.kind === 'cone') { H.toast(cur ? t('Koni diyagramı yalnız SVG olarak kaydedilir') : t('Önizleme yok'), true); return; }
       const toM = H.unitMm() / 1000;
       const size = Math.max(1e-6, num(st.lvkSize, 2)) / toM;
       const c = cur;
@@ -363,30 +364,30 @@ function lvkDialog() {
       save(); resolve(true); close();
       H.editor.run('lvk_place');
     };
-    f.append(h('h2', {}, 'Işık dağılım eğrisi (LVK)'), g, info, view,
-      h('p', { class: 'note' }, 'Polar diyagramda γ = 0° aşağıdır; çiftin ilk C düzlemi (C0, C90) sağ, ikincisi (C180, C270) sol yarıdadır. cd/klm: I·1000/Φ_lamba (mutlak IES’te dağılımdan bulunan armatür akısı). “cd”: tipin akı ölçeği ve lamba seti uygulanır, MF uygulanmaz. Koni: D = 2·h·tan γ½, E(0) = I(0)/h² (γ½: I’nın I(0)/2’ye düştüğü açı). Çizime yerleştirme E-AYD-LVK katmanına yazar (DXF ile taşınır).'),
+    f.append(h('h2', {}, t('Işık dağılım eğrisi (LVK)')), g, info, view,
+      h('p', { class: 'note' }, t('Polar diyagramda γ = 0° aşağıdır; çiftin ilk C düzlemi (C0, C90) sağ, ikincisi (C180, C270) sol yarıdadır. cd/klm: I·1000/Φ_lamba (mutlak IES’te dağılımdan bulunan armatür akısı). “cd”: tipin akı ölçeği ve lamba seti uygulanır, MF uygulanmaz. Koni: D = 2·h·tan γ½, E(0) = I(0)/h² (γ½: I’nın I(0)/2’ye düştüğü açı). Çizime yerleştirme E-AYD-LVK katmanına yazar (DXF ile taşınır).')),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { save(); resolve(null); close(); } }, 'Kapat'),
-        h('button', { class: 'btn', type: 'button', onclick: saveSvg }, 'SVG kaydet…'),
-        h('button', { class: 'btn primary', type: 'button', onclick: place }, 'Çizime yerleştir')));
+        h('button', { class: 'btn', type: 'button', onclick: () => { save(); resolve(null); close(); } }, t('Kapat')),
+        h('button', { class: 'btn', type: 'button', onclick: saveSvg }, t('SVG kaydet…')),
+        h('button', { class: 'btn primary', type: 'button', onclick: place }, t('Çizime yerleştir'))));
     fillTypes(); upd();
   });
 }
 function circle(p, r, n = 48) { const pts = []; for (let i = 0; i <= n; i++) { const a = (2 * Math.PI * i) / n; pts.push([p[0] + r * Math.cos(a), p[1] + r * Math.sin(a)]); } return [pts]; }
 
 registerTool('lvk_place', (ed) => ({
-  prompt: 'LVK — diyagramın yerini seçin (polar: merkez, kartezyen: sol alt köşe; Enter: iptal)',
+  prompt: t('LVK — diyagramın yerini seçin (polar: merkez, kartezyen: sol alt köşe; Enter: iptal)'),
   onPoint(p) {
-    if (!placing) { ed.finishTool('Önce LVK komutuyla bir diyagram hazırlayın'); return; }
+    if (!placing) { ed.finishTool(t('Önce LVK komutuyla bir diyagram hazırlayın')); return; }
     const H = getHost(), doc = H.doc;
     const ents = placing.build([p[0], p[1]]);
     if (!doc.layers.has(L_LVK)) doc.addLayer(L_LVK, '#ffffff');
-    doc.addEntities('Işık dağılım eğrisi (LVK)', ents);
+    doc.addEntities(t('Işık dağılım eğrisi (LVK)'), ents);
     H.renderLayers();
     placing = null;
-    ed.finishTool(`LVK: ${ents.length} nesne ${L_LVK} katmanına yazıldı`);
+    ed.finishTool(tn('LVK: {n} nesne {L_LVK} katmanına yazıldı', ents.length, { L_LVK }));
   },
-  finish() { placing = null; ed.finishTool('LVK yerleştirme iptal edildi'); },
+  finish() { placing = null; ed.finishTool(t('LVK yerleştirme iptal edildi')); },
   preview(ctx, r, c) { if (placing) for (const pts of placing.outline(c)) linePath(ctx, r, pts); },
 }));
 
@@ -397,11 +398,11 @@ registerAction('photosolid', (ed, app) => {
   const S = store(), st = S.settings;
   const res = needResult(app);
   if (!res) return;
-  if (!res.scene?.length) { app.message('Armatür sahnesi kurulamadı (fotometri tipleri projede yok?) — FOTOMETRİ ile yeniden hesaplayın', true); return; }
+  if (!res.scene?.length) { app.message(t('Armatür sahnesi kurulamadı (fotometri tipleri projede yok?) — FOTOMETRİ ile yeniden hesaplayın'), true); return; }
   st.solids = !st.solids; save(); refresh3D();
-  app.message(`Fotometrik katı ${st.solids ? 'açık' : 'kapalı'} (${res.scene.length} armatür, ölçek ${fmtVal(num(st.solidSize, 0.5), UI)} m = Imax) — 3B görünümde gösterilir`);
+  app.message(tn('Fotometrik katı {state} ({n} armatür, ölçek {size} m = Imax) — 3B görünümde gösterilir', res.scene.length, { state: st.solids ? tc('etkin', 'açık') : tc('etkin', 'kapalı'), size: fmtVal(num(st.solidSize, 0.5), UI) }));
 });
-registerMenuItem({ label: 'Fotometrik katı (3B) aç / kapat', kbd: 'FOTOKATI', run: () => getHost().editor.run('photosolid') });
+registerMenuItem({ label: t('Fotometrik katı (3B) aç / kapat'), kbd: 'FOTOKATI', run: () => getHost().editor.run('photosolid') });
 
 // ---------------------------------------------------------------- 3B eklentisi
 

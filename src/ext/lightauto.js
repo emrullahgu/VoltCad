@@ -29,6 +29,7 @@ import {
 import { parseVform, composeBook, bookPdf } from '../reports.js';
 import { fieldEnv } from '../fields.js';
 import { ensureSymbolBlock } from '../symbols.js';
+import { t, tn, tOut, decimalSep, getOutLang, parseNum } from '../i18n.js';
 import { bulgePts } from '../geometry.js';
 import { validUid } from '../uid.js';
 
@@ -123,7 +124,7 @@ export function resetProfile(doc, kind) { docState(doc).profiles[kind] = null; m
 /** Yerleşim sahiplik işareti: 'g' genel (ARMYERLES), 'e' acil (ACILYERLES). Yeniden yerleşimde yalnız bunlar silinir. */
 export const FLAG = '_lauto';
 registerXdataField({
-  key: FLAG, label: 'Otomatik armatür yerleşimi (ARMYERLES / ACILYERLES)',
+  key: FLAG, label: t('Otomatik armatür yerleşimi (ARMYERLES / ACILYERLES)'),
   get: (e) => (e?.[FLAG] === 'g' || e?.[FLAG] === 'e' ? e[FLAG] : undefined),
   set: (e, v) => { if (v === 'g' || v === 'e') e[FLAG] = v; },
 });
@@ -134,7 +135,9 @@ const isClosedPoly = (e) => isPoly(e) && (e.flag & 1) && (e.vertices?.length || 
 const isLineish = (e) => e?.type === 'LINE' || (isPoly(e) && (e.vertices?.length || 0) >= 2);
 const modelEnts = (doc) => (doc?.order || []).map((id) => [id, doc.items.get(id)?.e]).filter(([, e]) => e);
 const say = (ed, m, bad = false) => ed?.app?.message?.(m, bad);
-const fmt = (v, d = 2) => (Number.isFinite(+v) ? (+v).toFixed(d).replace('.', ',') : '—');
+const fmt = (v, d = 2, lang) => (Number.isFinite(+v) ? (+v).toFixed(d).replace('.', decimalSep(lang)) : '—');
+/** Çizime yazılan sayılar: belge çıktı dili */
+const fmtO = (v, d = 2) => fmt(v, d, getOutLang());
 let seq = 0;
 /** Belgede kullanılmayan nesne kimliği (ops.js 3e9, emergency.js 5e9 aralıklarından ayrı) */
 function allocId(doc) { let id; do id = 6e9 + ++seq; while (doc.items.has(id)); return id; }
@@ -215,7 +218,7 @@ export function cmdLayout(ed, ids, o = {}) {
   const { types } = generalTypes(doc, P);
   const type = types.find((t) => t.id === (o.type ?? P.type)) || types.find((t) => t.id === SAMPLE_GEN);
   const rooms = targetRooms(doc, ids, P, toM);
-  if (!rooms.length) throw new Error('Seçimde oda (kapalı polyline) yok');
+  if (!rooms.length) throw new Error(t('Seçimde oda (kapalı polyline) yok'));
   const rows = rooms.map(({ id, e, room }) => {
     try {
       const al = alignedRoom(room);
@@ -249,11 +252,11 @@ export function cmdLayout(ed, ids, o = {}) {
       const v = r.res.verify;
       changes.push({ id: allocId(doc), before: null, after: {
         type: 'MTEXT', layer: HESAP_LAYER, colorIndex: 256, insertionPoint: { x: cx / toM, y: cy / toM, z: 0 }, textHeight: 0.18 / toM, rectWidth: 0, attachmentPoint: 5, rotation: 0, lineSpacing: 1, [FLAG]: 'g',
-        text: [`ARMYERLES ${r.res.n} × ${r.res.typeId}${r.res.sample ? ' (örnek)' : ''}`, `Em=${fmt(v.Em, 0)} lx (hedef ${fmt(r.res.E, 0)})  U0=${fmt(v.U0)}  UF=${fmt(r.res.UF, 2)}  MF=${fmt(r.res.MF)}`, `SHR=${fmt(r.res.shr)} ≤ ${fmt(r.res.shrMax)}  ${fmt(r.res.LPD, 1)} W/m²`].join('\\P'),
+        text: [`ARMYERLES ${r.res.n} × ${r.res.typeId}${r.res.sample ? tOut(' (örnek)') : ''}`, tOut('Em={Em} lx (hedef {E})  U0={U0}  UF={UF}  MF={MF}', { Em: fmtO(v.Em, 0), E: fmtO(r.res.E, 0), U0: fmtO(v.U0), UF: fmtO(r.res.UF, 2), MF: fmtO(r.res.MF) }), `SHR=${fmtO(r.res.shr)} ≤ ${fmtO(r.res.shrMax)}  ${fmtO(r.res.LPD, 1)} W/m²`].join('\\P'),
       } });
       if (P.replace) for (const [id, e] of modelEnts(doc)) if (e[FLAG] === 'g' && e.type === 'MTEXT' && insideRingFlat(e.insertionPoint.x * toM, e.insertionPoint.y * toM, r.room.ring) && !changes.some((c) => c.id === id)) changes.push({ id, before: structuredClone(e), after: null });
     }
-    if (changes.length) doc.commit(`Otomatik armatür yerleşimi (${placed})`, changes);
+    if (changes.length) doc.commit(t('Otomatik armatür yerleşimi ({placed})', { placed }), changes);
   }
   st.last.layout = { at: new Date().toISOString(), rows: rows.map((r) => ({ name: r.room.name, err: r.err || '', summary: r.res ? layoutSummary(r.res, fmt) : '', res: r.res ? { ...r.res, points: undefined } : null })) };
   return { rows, placed, removed, type };
@@ -292,7 +295,7 @@ export function emergencyInputs(doc, P = docState(doc).params, toM = toMOf()) {
       const x = w.p0[0] + w.dir[0] * m, y = w.p0[1] + w.dir[1] * m;
       const d = Math.min(...frames.map((F) => project(F, x, y).d));
       if (d <= +P.doorDist && !points.some((p) => Math.hypot(p.x - x, p.y - y) < 0.5) && !doors.some((p) => Math.hypot(p.x - x, p.y - y) < 0.5)) {
-        doors.push({ x, y, z: room.zF || 0, kind: 'cikis', label: `${room.name}: ${o.name || 'kapı'}` });
+        doors.push({ x, y, z: room.zF || 0, kind: 'cikis', label: `${room.name}: ${o.name || tOut('kapı')}` });
       }
     }
   }
@@ -318,7 +321,7 @@ export function cmdEmergency(ed, o = {}) {
   const tid = P.emType || EP.defType || SAMPLE_EM;
   const type = types.find((t) => t.id === tid) || types.find((t) => t.id === SAMPLE_EM);
   const inputs = emergencyInputs(doc, P, toM);
-  if (!inputs.routes.length && !inputs.areas.length && !inputs.points.length) throw new Error('Etiketli kaçış yolu, anti-panik alanı ya da vurgu noktası yok — önce KACISYOLU / ANTIPANIK / VURGUNOKTA');
+  if (!inputs.routes.length && !inputs.areas.length && !inputs.points.length) throw new Error(t('Etiketli kaçış yolu, anti-panik alanı ya da vurgu noktası yok — önce KACISYOLU / ANTIPANIK / VURGUNOKTA'));
   const { instances: existing } = EMX.emergencyInstances(doc, types, EP, toM);
   const h = +P.emH > 0 ? +P.emH : +EP.Hm || 2.8;
   const res = placeEmergency({
@@ -339,7 +342,7 @@ export function cmdEmergency(ed, o = {}) {
       if (!type.sample) ins._illum.t = type.id;
       return { id: allocId(doc), before: null, after: ins };
     });
-    doc.commit(`Otomatik acil armatür yerleşimi (${changes.length})`, changes);
+    doc.commit(t('Otomatik acil armatür yerleşimi ({length})', { length: changes.length }), changes);
     placed = changes.length;
   }
   if (o.place) { try { check = EMX.analyze(doc, { H }); } catch (err) { check = { error: err.message, findings: [] }; } }
@@ -414,14 +417,14 @@ setForms(FORM_RAW);
 export async function makeEmergencyBook(H = getHost(), { forms = null, data = null, title = null } = {}) {
   const doc = modelDoc(H);
   const list = forms || [...FORMS.values()];
-  if (!list.length) throw new Error('Acil belge şablonu yok (forms/emergency/*.vform)');
+  if (!list.length) throw new Error(t('Acil belge şablonu yok (forms/emergency/*.vform)'));
   let ctx;
   try { ctx = reportContext(H); } catch { ctx = { doc, data: {}, project: { list: [] }, revisions: [], now: new Date() }; }
   ctx.lightauto = data || docData(doc, H);
   const book = composeBook(list, ctx, { sources: SOURCES });
   let base = null;
   try { base = fieldEnv.base?.() || null; } catch { base = null; }
-  const bytes = await bookPdf(book, { base, title: title || 'Acil aydınlatma belgeleri (EN 50172)' });
+  const bytes = await bookPdf(book, { base, title: title || tOut('Acil aydınlatma belgeleri (EN 50172)') });
   return { bytes, book, data: ctx.lightauto };
 }
 /** Şablonları rapor yöneticisine (proje şablonu) ekler → eklenen sayı */
@@ -435,7 +438,7 @@ export function installForms() {
 /** Test kaydı ekler → kayıt (geçersizse hata) */
 export function addRecord(doc, rec) {
   const r = sanitizeRecord(rec);
-  if (!r) throw new Error('Kayıt tarihi geçersiz (yyyy-aa-gg ya da gg.aa.yyyy)');
+  if (!r) throw new Error(t('Kayıt tarihi geçersiz (yyyy-aa-gg ya da gg.aa.yyyy)'));
   docState(doc).records.push(r);
   markDirty(doc);
   return r;
@@ -450,15 +453,15 @@ function guard(ed, fn) {
 
 registerCommand(['ARMYERLES', 'ARMYERLEŞ', 'ARMATURYERLES', 'ARMATÜRYERLEŞ', 'LIGHTLAYOUT', 'AUTOLUM'], 'la_layout');
 registerAction('la_layout', (ed, app) => guard(ed, async () => {
-  if (app?.inLayout) { say(ed, 'Bu komut paftada kullanılamaz — Model sekmesine geçin', true); return; }
+  if (app?.inLayout) { say(ed, t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true); return; }
   const ids = selIds(ed, isClosedPoly);
-  if (!ids.length) { say(ed, 'Önce oda sınırlarını (kapalı polyline / ODA) seçin', true); return; }
+  if (!ids.length) { say(ed, t('Önce oda sınırlarını (kapalı polyline / ODA) seçin'), true); return; }
   await layoutDialog(ed, ids);
 }), { needsSel: true });
 
 registerCommand(['ACILYERLES', 'ACİLYERLEŞ', 'ACILYERLESTIR', 'ACİLYERLEŞTİR', 'EMLAYOUT', 'EMAUTO'], 'la_emerg');
 registerAction('la_emerg', (ed, app) => guard(ed, async () => {
-  if (app?.inLayout) { say(ed, 'Bu komut paftada kullanılamaz — Model sekmesine geçin', true); return; }
+  if (app?.inLayout) { say(ed, t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true); return; }
   await emergDialog(ed);
 }));
 
@@ -468,9 +471,9 @@ registerAction('la_doc', (ed) => guard(ed, () => docDialog(ed)));
 registerCommand(['ACILTESTKAYIT', 'ACİLTESTKAYIT', 'EMTESTLOG'], 'la_testlog');
 registerAction('la_testlog', (ed) => guard(ed, () => recordDialog(ed)));
 
-registerMenuItem({ label: 'Otomatik armatür yerleşimi (lümen + SHR + doğrulama) — ARMYERLES', kbd: 'ARMYERLES', run: () => getHost().editor.run('la_layout') });
-registerMenuItem({ label: 'Otomatik acil armatür yerleşimi (EN 1838) — ACILYERLES', kbd: 'ACILYERLES', run: () => getHost().editor.run('la_emerg') });
-registerMenuItem({ label: 'Acil aydınlatma belgeleri (EN 50172, TR profili) — ACILBELGE', kbd: 'ACILBELGE', run: () => getHost().editor.run('la_doc') });
+registerMenuItem({ label: t('Otomatik armatür yerleşimi (lümen + SHR + doğrulama) — ARMYERLES'), kbd: 'ARMYERLES', run: () => getHost().editor.run('la_layout') });
+registerMenuItem({ label: t('Otomatik acil armatür yerleşimi (EN 1838) — ACILYERLES'), kbd: 'ACILYERLES', run: () => getHost().editor.run('la_emerg') });
+registerMenuItem({ label: t('Acil aydınlatma belgeleri (EN 50172, TR profili) — ACILBELGE'), kbd: 'ACILBELGE', run: () => getHost().editor.run('la_doc') });
 
 // ---------------------------------------------------------------- diyaloglar
 
@@ -486,8 +489,7 @@ function inputFor(h, P, k, a = {}) {
 export function parseInput(raw, text = false) {
   const v = String(raw ?? '').trim();
   if (text) return v;
-  const n = v.replace(',', '.');
-  return n === '' ? '' : +n;
+  return v === '' ? '' : parseNum(v);
 }
 function selectFor(h, P, k, opts) {
   return h('select', { onchange: (e) => { P[k] = e.target.value; } }, ...Object.entries(opts).map(([v, l]) => h('option', { value: v, selected: String(P[k]) === v }, l)));
@@ -510,33 +512,33 @@ async function layoutDialog(ed, ids) {
         out.replaceChildren(...last.rows.map((r) => r.err
           ? h('div', { class: 'bad' }, `${r.room.name}: ${r.err}`)
           : h('div', {}, h('b', {}, `${r.room.name}: `), layoutSummary(r.res, fmt), ...r.res.warnings.map((w) => h('div', { class: 'muted' }, `⚠ ${w}`)),
-            h('div', { class: 'muted' }, `Adımlar: ${r.res.steps.map((s) => `${s.nx}×${s.ny} (${s.why}) Em ${fmt(s.Em, 0)} U0 ${fmt(s.U0)} ${s.ok ? '✓' : '✗'}`).join(' → ')}`))));
+            h('div', { class: 'muted' }, t('Adımlar: {steps}', { steps: r.res.steps.map((s) => `${s.nx}×${s.ny} (${s.why}) Em ${fmt(s.Em, 0)} U0 ${fmt(s.U0)} ${s.ok ? '✓' : '✗'}`).join(' → ') })))));
       } catch (err) { out.replaceChildren(h('div', { class: 'bad' }, err.message)); }
     };
     const place = () => {
       try {
         const r = cmdLayout(ed, ids, { place: true });
-        say(ed, `ARMYERLES: ${r.placed} armatür yerleştirildi${r.removed ? `, ${r.removed} eski otomatik armatür kaldırıldı` : ''} — ${r.rows.filter((x) => x.res).map((x) => `${x.room.name}: Em ${fmt(x.res.verify.Em, 0)} lx, U0 ${fmt(x.res.verify.U0)}`).join(' | ')}`);
+        say(ed, tn('ARMYERLES: {n} armatür yerleştirildi{removed} — {rooms}', r.placed, { removed: r.removed ? tn(', {n} eski otomatik armatür kaldırıldı', r.removed) : '', rooms: r.rows.filter((x) => x.res).map((x) => `${x.room.name}: Em ${fmt(x.res.verify.Em, 0)} lx, U0 ${fmt(x.res.verify.U0)}`).join(' | ') }));
         H.renderLayers?.();
         resolve(r); close();
       } catch (err) { out.replaceChildren(h('div', { class: 'bad' }, err.message)); }
     };
-    f.append(h('h2', {}, `Otomatik armatür yerleşimi (${ids.length} oda)`),
+    f.append(h('h2', {}, tn('Otomatik armatür yerleşimi ({n} oda)', ids.length)),
       grid(h, [
-        ['Armatür tipi', selectFor(h, P, 'type', typeOpts)], ['Hedef Ē [lx]', inputFor(h, P, 'E')], ['En küçük U0', inputFor(h, P, 'U0min')],
-        ['Bakım faktörü MF', inputFor(h, P, 'MF')], ['SHR_max (üretici değeri)', inputFor(h, P, 'shrMax')],
-        ['UF (boş: yaklaşık hesap)', inputFor(h, P, 'UF')], ['Lamba akısı Φ [lm] (boş: tipten)', inputFor(h, P, 'phi')], ['Armatür gücü [W]', inputFor(h, P, 'P')],
-        ['Oda yüksekliği H [m] (ODA yoksa)', inputFor(h, P, 'H')], ['Çalışma düzlemi [m] (ODA yoksa)', inputFor(h, P, 'wp')], ['Sarkma [m] (ODA yoksa)', inputFor(h, P, 'susp')],
-        ['Örnek tip akısı [lm]', inputFor(h, P, 'sampleFlux')], ['Sembol', selectFor(h, P, 'sym', { VC_ARMATUR_PANEL: 'LED panel', VC_ARMATUR_LINEER: 'Lineer', VC_SPOT: 'Spot' })],
-        ['Sembol boyu [m]', inputFor(h, P, 'size')], ['Dolaylı bileşen (UF yaklaşığından)', checkFor(h, P, 'indirect')], ['Önceki otomatik yerleşimi değiştir', checkFor(h, P, 'replace')],
+        [t('Armatür tipi'), selectFor(h, P, 'type', typeOpts)], [t('Hedef Ē [lx]'), inputFor(h, P, 'E')], [t('En küçük U0'), inputFor(h, P, 'U0min')],
+        [t('Bakım faktörü MF'), inputFor(h, P, 'MF')], [t('SHR_max (üretici değeri)'), inputFor(h, P, 'shrMax')],
+        [t('UF (boş: yaklaşık hesap)'), inputFor(h, P, 'UF')], [t('Lamba akısı Φ [lm] (boş: tipten)'), inputFor(h, P, 'phi')], [t('Armatür gücü [W]'), inputFor(h, P, 'P')],
+        [t('Oda yüksekliği H [m] (ODA yoksa)'), inputFor(h, P, 'H')], [t('Çalışma düzlemi [m] (ODA yoksa)'), inputFor(h, P, 'wp')], [t('Sarkma [m] (ODA yoksa)'), inputFor(h, P, 'susp')],
+        [t('Örnek tip akısı [lm]'), inputFor(h, P, 'sampleFlux')], [t('Sembol'), selectFor(h, P, 'sym', { VC_ARMATUR_PANEL: t('LED panel'), VC_ARMATUR_LINEER: t('Lineer'), VC_SPOT: t('Spot') })],
+        [t('Sembol boyu [m]'), inputFor(h, P, 'size')], [t('Dolaylı bileşen (UF yaklaşığından)'), checkFor(h, P, 'indirect')], [t('Önceki otomatik yerleşimi değiştir'), checkFor(h, P, 'replace')],
       ]),
       out,
       ...errors.slice(0, 3).map((t) => h('div', { class: 'muted' }, `⚠ ${t}`)),
-      h('p', { class: 'note' }, `Yöntem: N = Ē·A/(Φ·UF·MF) (lighting.js lumenCalc) → aralık ≤ SHR_max·hm, kenara yarım aralık → çalışma düzleminde doğrudan hesap (illum.js, EN 12464-1 ızgarası ve 0,5 m kenar bandı) + düzgün dolaylı bileşen → gerekirse ±1 sıra/sütun. SHR_max armatür üreticisinin değeridir; varsayılan ${AUTO_DEFAULTS.shrMax} proje kabulüdür. ${SAMPLE_LABEL} tip yalnız ön tasarım içindir.`),
+      h('p', { class: 'note' }, t('Yöntem: N = Ē·A/(Φ·UF·MF) (lighting.js lumenCalc) → aralık ≤ SHR_max·hm, kenara yarım aralık → çalışma düzleminde doğrudan hesap (illum.js, EN 12464-1 ızgarası ve 0,5 m kenar bandı) + düzgün dolaylı bileşen → gerekirse ±1 sıra/sütun. SHR_max armatür üreticisinin değeridir; varsayılan {shrMax} proje kabulüdür. {SAMPLE_LABEL} tip yalnız ön tasarım içindir.', { shrMax: AUTO_DEFAULTS.shrMax, SAMPLE_LABEL })),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')),
         h('button', { class: 'btn', type: 'button', onclick: calc }, 'Hesapla'),
-        h('button', { class: 'btn primary', type: 'button', onclick: place }, 'Yerleştir')));
+        h('button', { class: 'btn primary', type: 'button', onclick: place }, t('Yerleştir'))));
     calc();
   });
 }
@@ -554,27 +556,27 @@ async function emergDialog(ed) {
     const show = (r) => {
       const R = r.res;
       out.replaceChildren(h('div', {}, placementSummary(R, r.inputs.routes)),
-        ...R.spacing.map((s) => h('div', { class: 'muted' }, `${s.label || 'yol'} (w ${fmt(s.width)} m): S ${s.S ? fmt(s.S) : '—'} m, uç Se ${s.Se != null ? fmt(s.Se) : '—'} m${s.weak ? ' — armatür yetersiz' : ''}`)),
-        R.Sa ? h('div', { class: 'muted' }, `Anti-panik ızgarası Sa ${fmt(R.Sa)} m`) : null,
-        r.inputs.doors.length ? h('div', { class: 'muted' }, `${r.inputs.doors.length} oda kapısı çıkış noktası olarak eklendi`) : null,
+        ...R.spacing.map((s) => h('div', { class: 'muted' }, t('{label} (w {width} m): S {S} m, uç Se {Se} m{weak}', { label: s.label || t('yol'), width: fmt(s.width), S: s.S ? fmt(s.S) : '—', Se: s.Se != null ? fmt(s.Se) : '—', weak: s.weak ? t(' — armatür yetersiz') : '' }))),
+        R.Sa ? h('div', { class: 'muted' }, t('Anti-panik ızgarası Sa {Sa} m', { Sa: fmt(R.Sa) })) : null,
+        r.inputs.doors.length ? h('div', { class: 'muted' }, tn('{n} oda kapısı çıkış noktası olarak eklendi', r.inputs.doors.length)) : null,
         ...R.findings.slice(0, 12).map((x) => h('div', { class: 'bad' }, `✗ ${x.message}`)),
         ...R.log.map((t) => h('div', { class: 'muted' }, `⚠ ${t}`)),
-        r.check ? h('div', { class: r.check.findings?.some((x) => x.severity === 'error') ? 'bad' : 'ok' }, `ACILDENETIM: ${r.check.findings?.filter((x) => x.severity === 'error' || x.severity === 'warning').length ?? 0} hata/uyarı`) : null);
+        r.check ? h('div', { class: r.check.findings?.some((x) => x.severity === 'error') ? 'bad' : 'ok' }, tn('ACILDENETIM: {n} hata/uyarı', r.check.findings?.filter((x) => x.severity === 'error' || x.severity === 'warning').length ?? 0)) : null);
     };
     const run = (place) => { try { const r = cmdEmergency(ed, { place }); show(r); if (place) { say(ed, `ACILYERLES: ${placementSummary(r.res, r.inputs.routes)}`); H.renderLayers?.(); } return r; } catch (err) { out.replaceChildren(h('div', { class: 'bad' }, err.message)); return null; } };
-    f.append(h('h2', {}, 'Otomatik acil armatür yerleşimi (EN 1838)'),
+    f.append(h('h2', {}, t('Otomatik acil armatür yerleşimi (EN 1838)')),
       grid(h, [
-        ['Acil armatür tipi', selectFor(h, P, 'emType', typeOpts)], ['Montaj yüksekliği [m] (boş: ACILTIP Hm)', inputFor(h, P, 'emH')],
-        ['Yön değişimi açı eşiği [°]', inputFor(h, P, 'turnDeg')], ['Yol uçlarına armatür', checkFor(h, P, 'ends')],
-        ['Oda kapılarını çıkış noktası say', checkFor(h, P, 'doors')], ['Kapı – yol en büyük uzaklık [m]', inputFor(h, P, 'doorDist')],
-        ['Sembol boyu [m]', inputFor(h, P, 'emSize')],
+        [t('Acil armatür tipi'), selectFor(h, P, 'emType', typeOpts)], [t('Montaj yüksekliği [m] (boş: ACILTIP Hm)'), inputFor(h, P, 'emH')],
+        [t('Yön değişimi açı eşiği [°]'), inputFor(h, P, 'turnDeg')], [t('Yol uçlarına armatür'), checkFor(h, P, 'ends')],
+        [t('Oda kapılarını çıkış noktası say'), checkFor(h, P, 'doors')], [t('Kapı – yol en büyük uzaklık [m]'), inputFor(h, P, 'doorDist')],
+        [t('Sembol boyu [m]'), inputFor(h, P, 'emSize')],
       ]),
       out,
-      h('p', { class: 'note' }, `Girdiler: KACISYOLU, ANTIPANIK ve VURGUNOKTA etiketleri, ODA kapıları. Yerleşim: zorunlu noktalar (≤ ${EMX.activeRules(doc).vurgu?.mesafe_max_m ?? 2} m) → aralık tablosu (S, Se; ikili arama) → doğrulama döngüsü (emergency.js) bulgu kalmayana dek. Yalnız doğrudan bileşen (yansıma 0). Tasarım yardımıdır; yönetmelik, itfaiye onayı ve mühendis doğrulaması esastır.`),
+      h('p', { class: 'note' }, t('Girdiler: KACISYOLU, ANTIPANIK ve VURGUNOKTA etiketleri, ODA kapıları. Yerleşim: zorunlu noktalar (≤ {dist} m) → aralık tablosu (S, Se; ikili arama) → doğrulama döngüsü (emergency.js) bulgu kalmayana dek. Yalnız doğrudan bileşen (yansıma 0). Tasarım yardımıdır; yönetmelik, itfaiye onayı ve mühendis doğrulaması esastır.', { dist: EMX.activeRules(doc).vurgu?.mesafe_max_m ?? 2 })),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')),
         h('button', { class: 'btn', type: 'button', onclick: () => run(false) }, 'Hesapla'),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { const r = run(true); if (r) { resolve(r); } } }, 'Yerleştir')));
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { const r = run(true); if (r) { resolve(r); } } }, t('Yerleştir'))));
     run(false);
   });
 }
@@ -590,47 +592,47 @@ async function docDialog(ed) {
     const refresh = () => {
       const { en, tr } = profilesOf(doc);
       const d = docData(doc, H);
-      status.textContent = `EN 50172 profili: ${en.surum} — ${en.kullanici_dogruladi ? 'kullanıcı doğruladı' : 'DOĞRULANMADI'} · TR profili: ${tr.kullanici_dogruladi ? 'kullanıcı doğruladı' : 'DOĞRULANMADI'}`;
+      status.textContent = t('EN 50172 profili: {version} — {en} · TR profili: {tr}', { version: en.surum, en: en.kullanici_dogruladi ? t('kullanıcı doğruladı') : t('DOĞRULANMADI'), tr: tr.kullanici_dogruladi ? t('kullanıcı doğruladı') : t('DOĞRULANMADI') });
       out.replaceChildren(
-        h('div', {}, `Gerekli özerklik: ${d.req.min} dk (belirleyen: ${d.req.governing.src}${d.req.governing.verified ? '' : ', doğrulanmadı'})`),
-        h('div', {}, `${d.instances.length} acil armatür · ${d.plan ? d.plan.length : 0} planlı test · ${d.records.length} kayıt`),
-        d.battery ? h('div', {}, `Merkezi akü: ΣP ${fmt(d.battery.P, 1)} W → C ≈ ${fmt(d.battery.Ah, 1)} Ah (${d.battery.U} V)`) : null);
+        h('div', {}, t('Gerekli özerklik: {min} dk (belirleyen: {src}{unverified})', { min: d.req.min, src: d.req.governing.src, unverified: d.req.governing.verified ? '' : t(', doğrulanmadı') })),
+        h('div', {}, [tn('{n} acil armatür', d.instances.length), tn('{n} planlı test', d.plan ? d.plan.length : 0), tn('{n} kayıt', d.records.length)].join(' · ')),
+        d.battery ? h('div', {}, t('Merkezi akü: ΣP {P} W → C ≈ {Ah} Ah ({U} V)', { P: fmt(d.battery.P, 1), Ah: fmt(d.battery.Ah, 1), U: d.battery.U })) : null);
     };
     const loadJson = (kind) => {
       const i = Object.assign(document.createElement('input'), { type: 'file', accept: '.json,application/json' });
-      i.onchange = async () => { const file = i.files?.[0]; if (!file) return; const r = setUserProfile(doc, kind, await file.text()); say(ed, r.ok ? 'Profil yüklendi' : `Profil yüklenemedi: ${r.errors.slice(0, 3).join('; ')}`, !r.ok); refresh(); };
+      i.onchange = async () => { const file = i.files?.[0]; if (!file) return; const r = setUserProfile(doc, kind, await file.text()); say(ed, r.ok ? t('Profil yüklendi') : t('Profil yüklenemedi: {errors}', { errors: r.errors.slice(0, 3).join('; ') }), !r.ok); refresh(); };
       i.click();
     };
     const pdf = async () => {
-      H.busy?.(true, 'Acil aydınlatma belgeleri hazırlanıyor…');
+      H.busy?.(true, t('Acil aydınlatma belgeleri hazırlanıyor…'));
       try {
         const { bytes, book } = await makeEmergencyBook(H);
         const name = (H.app?.fileName || 'proje').replace(/\.[^.]+$/, '');
         await H.saveBlob(`${name}_acil_belgeler.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
-        say(ed, `Acil aydınlatma belgeleri: ${book.pageCount} sayfa (armatür listesi, özerklik/test profili, test kayıt defteri)`);
+        say(ed, tn('Acil aydınlatma belgeleri: {n} sayfa (armatür listesi, özerklik/test profili, test kayıt defteri)', book.pageCount));
       } catch (err) { say(ed, err.message, true); } finally { H.busy?.(false); }
     };
     const chk = (kind) => { const cur = profilesOf(doc)[kind]; return h('input', { type: 'checkbox', checked: !!cur.kullanici_dogruladi, onchange: (e) => { setVerified(doc, kind, e.target.checked); refresh(); } }); };
-    f.append(h('h2', {}, 'Acil aydınlatma belgeleri (EN 50172) ve TR profili'),
+    f.append(h('h2', {}, t('Acil aydınlatma belgeleri (EN 50172) ve TR profili')),
       grid(h, [
-        ['Bina kullanımı', selectFor(h, P, 'use', usageOptions(profilesOf(doc).en, profilesOf(doc).tr))],
-        ['Test çizelgesi başlangıcı (yyyy-aa-gg)', inputFor(h, P, 'start', { text: true })], ['Kaç yıl', inputFor(h, P, 'years')],
-        ['Merkezi akü sistemi', checkFor(h, P, 'central')], ['Akü gerilimi U [V]', inputFor(h, P, 'U')], ['Armatür başına acil güç [W]', inputFor(h, P, 'lumW')],
-        ['η / DoD / yaşlanma (boş: profil)', h('span', {}, inputFor(h, P, 'eta', { style: 'width:60px' }), inputFor(h, P, 'DoD', { style: 'width:60px' }), inputFor(h, P, 'aging', { style: 'width:60px' }))],
-        ['EN 50172 profilini lisanslı nüshadan doğruladım', chk('en')], ['TR yangın yönetmeliği profilini doğruladım', chk('tr')],
+        [t('Bina kullanımı'), selectFor(h, P, 'use', usageOptions(profilesOf(doc).en, profilesOf(doc).tr))],
+        [t('Test çizelgesi başlangıcı (yyyy-aa-gg)'), inputFor(h, P, 'start', { text: true })], [t('Kaç yıl'), inputFor(h, P, 'years')],
+        [t('Merkezi akü sistemi'), checkFor(h, P, 'central')], [t('Akü gerilimi U [V]'), inputFor(h, P, 'U')], [t('Armatür başına acil güç [W]'), inputFor(h, P, 'lumW')],
+        [t('η / DoD / yaşlanma (boş: profil)'), h('span', {}, inputFor(h, P, 'eta', { style: 'width:60px' }), inputFor(h, P, 'DoD', { style: 'width:60px' }), inputFor(h, P, 'aging', { style: 'width:60px' }))],
+        [t('EN 50172 profilini lisanslı nüshadan doğruladım'), chk('en')], [t('TR yangın yönetmeliği profilini doğruladım'), chk('tr')],
       ]),
       status, out,
-      h('p', { class: 'note' }, 'Profil değerleri standart / yönetmelik metninden kopyalanmamıştır ve gömülü hâlleriyle DOĞRULANMAMIŞTIR (kullanici_dogruladi: false). Yürürlükteki Binaların Yangından Korunması Hakkında Yönetmelik ve lisanslı TS EN 50172 / TS EN 1838 nüshasıyla doğrulayın ya da kendi JSON profilinizi yükleyin; profil .vcad dosyasında saklanır.'),
+      h('p', { class: 'note' }, t('Profil değerleri standart / yönetmelik metninden kopyalanmamıştır ve gömülü hâlleriyle DOĞRULANMAMIŞTIR (kullanici_dogruladi: false). Yürürlükteki Binaların Yangından Korunması Hakkında Yönetmelik ve lisanslı TS EN 50172 / TS EN 1838 nüshasıyla doğrulayın ya da kendi JSON profilinizi yükleyin; profil .vcad dosyasında saklanır.')),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => loadJson('tr') }, 'TR profili JSON…'),
-        h('button', { class: 'btn', type: 'button', onclick: () => loadJson('en') }, 'EN 50172 profili JSON…'),
-        h('button', { class: 'btn', type: 'button', onclick: () => { resetProfile(doc, 'tr'); resetProfile(doc, 'en'); refresh(); } }, 'Varsayılan profiller'),
-        h('button', { class: 'btn', type: 'button', onclick: () => H.saveBlob('tr-yangin.json', JSON.stringify(profilesOf(doc).tr, null, 2), 'application/json', [{ name: 'JSON', extensions: ['json'] }]) }, 'TR profilini indir'),
-        h('button', { class: 'btn', type: 'button', onclick: () => recordDialog(ed).then(refresh) }, 'Test kaydı ekle…'),
-        h('button', { class: 'btn', type: 'button', onclick: () => { const n = installForms(); say(ed, `${n} acil belge şablonu rapor yöneticisine (RAPORLAR) eklendi`); } }, 'Rapor yöneticisine ekle'),
+        h('button', { class: 'btn', type: 'button', onclick: () => loadJson('tr') }, t('TR profili JSON…')),
+        h('button', { class: 'btn', type: 'button', onclick: () => loadJson('en') }, t('EN 50172 profili JSON…')),
+        h('button', { class: 'btn', type: 'button', onclick: () => { resetProfile(doc, 'tr'); resetProfile(doc, 'en'); refresh(); } }, t('Varsayılan profiller')),
+        h('button', { class: 'btn', type: 'button', onclick: () => H.saveBlob('tr-yangin.json', JSON.stringify(profilesOf(doc).tr, null, 2), 'application/json', [{ name: 'JSON', extensions: ['json'] }]) }, t('TR profilini indir')),
+        h('button', { class: 'btn', type: 'button', onclick: () => recordDialog(ed).then(refresh) }, t('Test kaydı ekle…')),
+        h('button', { class: 'btn', type: 'button', onclick: () => { const n = installForms(); say(ed, t('{n} acil belge şablonu rapor yöneticisine (RAPORLAR) eklendi', { n })); } }, t('Rapor yöneticisine ekle')),
         h('span', { style: 'flex:1' }),
-        h('button', { class: 'btn', type: 'button', onclick: () => { markDirty(doc); resolve(null); close(); } }, 'Kapat'),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { markDirty(doc); refresh(); pdf(); } }, 'PDF oluştur')));
+        h('button', { class: 'btn', type: 'button', onclick: () => { markDirty(doc); resolve(null); close(); } }, t('Kapat')),
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { markDirty(doc); refresh(); pdf(); } }, t('PDF oluştur'))));
     refresh();
   });
 }
@@ -639,16 +641,16 @@ async function recordDialog(ed) {
   const H = getHost(), { h } = H;
   const doc = ed?.doc || modelDoc(H);
   const d = { date: isoDate(parseDate(new Date()) || new Date()), kind: 'aylik', result: 'uygun', by: '', note: '' };
-  const kinds = { ...Object.fromEntries((profilesOf(doc).en.testler || []).map((t) => [t.id, t.ad])), devreye: 'Devreye alma', ariza: 'Arıza / onarım', diger: 'Diğer' };
+  const kinds = { ...Object.fromEntries((profilesOf(doc).en.testler || []).map((t) => [t.id, t.ad])), devreye: t('Devreye alma'), ariza: t('Arıza / onarım'), diger: t('Diğer') };
   return H.openDlg((f, resolve, close) => {
-    f.append(h('h2', {}, 'Acil aydınlatma test kaydı'),
+    f.append(h('h2', {}, t('Acil aydınlatma test kaydı')),
       grid(h, [
-        ['Tarih (yyyy-aa-gg)', inputFor(h, d, 'date', { text: true })], ['Test / olay', selectFor(h, d, 'kind', kinds)], ['Sonuç', selectFor(h, d, 'result', RESULTS)],
-        ['Yapan', inputFor(h, d, 'by', { text: true })], ['Not / arıza', inputFor(h, d, 'note', { text: true })],
+        [t('Tarih (yyyy-aa-gg)'), inputFor(h, d, 'date', { text: true })], [t('Test / olay'), selectFor(h, d, 'kind', kinds)], [t('Sonuç'), selectFor(h, d, 'result', RESULTS)],
+        [t('Yapan'), inputFor(h, d, 'by', { text: true })], [t('Not / arıza'), inputFor(h, d, 'note', { text: true })],
       ]),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, 'Vazgeç'),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { try { const r = addRecord(doc, d); say(ed, `Test kaydı eklendi: ${r.date} ${kinds[r.kind] || r.kind}`); resolve(r); close(); } catch (err) { say(ed, err.message, true); } } }, 'Ekle')));
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { try { const r = addRecord(doc, d); say(ed, t('Test kaydı eklendi: {date} {kind}', { date: r.date, kind: kinds[r.kind] || r.kind })); resolve(r); close(); } catch (err) { say(ed, err.message, true); } } }, t('Ekle'))));
   });
 }
 

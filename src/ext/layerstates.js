@@ -14,6 +14,7 @@ import {
   exportLas, parseLas, layerStatesDxfFinalizer, serializeLayerData, restoreLayerData, applyLoadedStates, fold, renameLayerRefs,
 } from '../layerstates.js';
 import { sym } from '../lisp.js';
+import { t, tn, tc } from '../i18n.js';
 
 // ---------------- Kayıtlar (DOM'suz) ----------------
 registerDxfFinalizer(layerStatesDxfFinalizer);
@@ -38,8 +39,8 @@ for (const [key, names] of Object.entries(PRESET_CMDS)) {
   registerAction('lspreset:' + key, () => applyPreset(key));
 }
 
-registerMenuItem({ label: 'Katman durumları…', kbd: 'LAYERSTATE', run: () => stateManager() });
-registerMenuItem({ label: 'Katman filtreleri…', kbd: 'KATMANFILTRE', run: () => filterManager() });
+registerMenuItem({ label: t('Katman durumları…'), kbd: 'LAYERSTATE', run: () => stateManager() });
+registerMenuItem({ label: t('Katman filtreleri…'), kbd: 'KATMANFILTRE', run: () => filterManager() });
 
 // LISP: (vc:layerstate-restore "ad") (vc:layerstate-save "ad") (vc:layerstate-preset "kuvvetli") → T / nil
 registerLispInstaller((lisp) => {
@@ -62,7 +63,7 @@ function commitEdits(r, label) {
   const host = H(), ed = host.editor, doc = mdoc();
   const prevCur = ed.currentLayer;
   const newCur = r.current && doc.layers.has(r.current) ? r.current : prevCur;
-  if (!r.edits.length && newCur === prevCur) { msg(`${label}: değişiklik yok`); return false; }
+  if (!r.edits.length && newCur === prevCur) { msg(t('{label}: değişiklik yok', { label })); return false; }
   const run = (side) => {
     applyEdits(doc, r.edits, side);
     ed.currentLayer = side === 'after' ? newCur : prevCur;
@@ -80,24 +81,24 @@ function commitEdits(r, label) {
 
 function restoreNamed(name, opts = {}) {
   const st = getState(mdoc(), name);
-  if (!st) { msg(`"${name}" katman durumu yok`, true); return false; }
+  if (!st) { msg(t('"{name}" katman durumu yok', { name }), true); return false; }
   return restoreState(st, opts);
 }
 function restoreState(st, { mask = st.mask, offMissing = false, setCurrent = true } = {}) {
   const r = computeRestore(mdoc(), st, { mask, offMissing, setCurrent, currentLayer: H().editor.currentLayer });
-  const ok = commitEdits(r, `Katman durumu: ${st.name}`);
+  const ok = commitEdits(r, t('Katman durumu: {name}', { name: st.name }));
   const notes = [];
-  if (r.missing.length) notes.push(`${r.missing.length} katman çizimde yok`);
-  if (r.keptThawed) notes.push(`geçerli katman "${r.keptThawed}" dondurulmadı`);
-  if (ok) msg(`"${st.name}" geri yüklendi — ${r.edits.length} katman değişti${notes.length ? ' (' + notes.join(', ') + ')' : ''}`);
+  if (r.missing.length) notes.push(tn('{n} katman çizimde yok', r.missing.length));
+  if (r.keptThawed) notes.push(t('geçerli katman "{keptThawed}" dondurulmadı', { keptThawed: r.keptThawed }));
+  if (ok) msg(tn('"{name}" geri yüklendi — {n} katman değişti{notes}', r.edits.length, { name: st.name, notes: notes.length ? ' (' + notes.join(', ') + ')' : '' }));
   return ok;
 }
 function applyPreset(key) {
   const p = getPreset(key);
-  if (!p) { msg(`Hazır durum yok: ${key}`, true); return false; }
+  if (!p) { msg(t('Hazır durum yok: {key}', { key }), true); return false; }
   const r = computePreset(mdoc(), p, { currentLayer: H().editor.currentLayer });
-  const ok = commitEdits(r, `Hazır durum: ${p.name}`);
-  if (ok) msg(`${p.name}: ${r.edits.length} katman değişti${r.keptThawed ? ` (geçerli katman "${r.keptThawed}" dondurulmadı)` : ''}`);
+  const ok = commitEdits(r, t('Hazır durum: {name}', { name: p.name }));
+  if (ok) msg(tn('{name}: {n} katman değişti{note}', r.edits.length, { name: p.name, note: r.keptThawed ? t(' (geçerli katman "{keptThawed}" dondurulmadı)', { keptThawed: r.keptThawed }) : '' }));
   return ok;
 }
 function saveCurrent(name, { desc = '', mask = DEFAULT_MASK, overwrite = false } = {}) {
@@ -128,31 +129,31 @@ registerLayerPanel({
     const host = H(); if (!host) return null;
     const { h } = host, doc = mdoc();
     if (activeFilter && !resolveFilter(activeFilter, doc)) activeFilter = '';
-    const fsel = h('select', { title: 'Katman filtresi (özellik / grup)', style: 'flex:1;min-width:0', onchange: (e) => {
+    const fsel = h('select', { title: t('Katman filtresi (özellik / grup)'), style: 'flex:1;min-width:0', onchange: (e) => {
       if (e.target.value === '#edit') { e.target.value = activeFilter; filterManager(); return; }
       activeFilter = e.target.value; host.renderLayers?.();
     } },
-    h('option', { value: '' }, 'Tüm katmanlar'),
-    h('optgroup', { label: 'Hazır filtreler' }, ...BUILTIN_FILTERS.map((b) => h('option', { value: b.key }, b.name))),
-    filtersOf(doc).length ? h('optgroup', { label: 'Kullanıcı filtreleri' }, ...filtersOf(doc).map((f) => h('option', { value: 'u:' + f.name }, `${f.type === 'group' ? '▣' : '⚲'} ${f.name}${f.invert ? ' (ters)' : ''}`))) : null,
-    h('option', { value: '#edit' }, 'Filtreleri düzenle…'));
+    h('option', { value: '' }, t('Tüm katmanlar')),
+    h('optgroup', { label: t('Hazır filtreler') }, ...BUILTIN_FILTERS.map((b) => h('option', { value: b.key }, b.name))),
+    filtersOf(doc).length ? h('optgroup', { label: t('Kullanıcı filtreleri') }, ...filtersOf(doc).map((f) => h('option', { value: 'u:' + f.name }, `${f.type === 'group' ? '▣' : '⚲'} ${f.name}${f.invert ? t(' (ters)') : ''}`))) : null,
+    h('option', { value: '#edit' }, t('Filtreleri düzenle…')));
     fsel.value = activeFilter;
     const states = listStates(doc);
-    const ssel = h('select', { title: 'Katman durumu / hazır elektrik durumu uygula (Ctrl+Z ile geri alınır)', style: 'flex:1;min-width:0', onchange: (e) => {
+    const ssel = h('select', { title: t('Katman durumu / hazır elektrik durumu uygula (Ctrl+Z ile geri alınır)'), style: 'flex:1;min-width:0', onchange: (e) => {
       const v = e.target.value; e.target.value = '';
       if (v.startsWith('p:')) applyPreset(v.slice(2));
       else if (v.startsWith('s:')) restoreNamed(v.slice(2));
       else if (v === '#mgr') stateManager();
     } },
-    h('option', { value: '' }, 'Durum uygula…'),
-    h('optgroup', { label: 'Hazır elektrik durumları' }, ...PRESETS.map((p) => h('option', { value: 'p:' + p.key, title: p.desc }, p.name))),
-    states.length ? h('optgroup', { label: 'Kayıtlı durumlar' }, ...states.map((s) => h('option', { value: 's:' + s.name, title: s.desc }, s.name))) : null,
-    h('option', { value: '#mgr' }, 'Katman durumları yöneticisi…'));
+    h('option', { value: '' }, t('Durum uygula…')),
+    h('optgroup', { label: t('Hazır elektrik durumları') }, ...PRESETS.map((p) => h('option', { value: 'p:' + p.key, title: p.desc }, p.name))),
+    states.length ? h('optgroup', { label: t('Kayıtlı durumlar') }, ...states.map((s) => h('option', { value: 's:' + s.name, title: s.desc }, s.name))) : null,
+    h('option', { value: '#mgr' }, t('Katman durumları yöneticisi…')));
     ssel.value = '';
     const shown = [...doc.layers.values()].filter((L) => { const f = resolveFilter(activeFilter, doc); return !f || filterMatchAny(L, f, { counts: ctx.counts }); }).length;
     return h('div', {},
       h('div', { class: 'layer-tools' }, fsel, ssel),
-      activeFilter ? h('p', { class: 'muted', style: 'font-size:11px;margin:-4px 0 6px' }, `Filtre: ${shown}/${doc.layers.size} katman`) : null);
+      activeFilter ? h('p', { class: 'muted', style: 'font-size:11px;margin:-4px 0 6px' }, tn('Filtre: {shown}/{n} katman', doc.layers.size, { shown })) : null);
   },
 });
 
@@ -193,7 +194,7 @@ function pickFile(accept) {
 function propChecks(h, mask, enabledMask = MASK_ALL) {
   const boxes = LS_PROPS.map((p) => {
     const cb = h('input', { type: 'checkbox', checked: !!(mask & p.bit), disabled: !(enabledMask & p.bit) });
-    return { p, cb, el: h('label', { class: 'chk', title: enabledMask & p.bit ? '' : 'Bu özellik durumda kayıtlı değil' }, cb, p.label) };
+    return { p, cb, el: h('label', { class: 'chk', title: enabledMask & p.bit ? '' : t('Bu özellik durumda kayıtlı değil') }, cb, p.label) };
   });
   return { el: h('div', { class: 'vc-ls-props' }, ...boxes.map((b) => b.el)), mask: () => boxes.reduce((m, b) => (b.cb.checked && !b.cb.disabled ? m | b.p.bit : m), 0) };
 }
@@ -221,33 +222,33 @@ function stateManager() {
       let restore = () => {};
       if (mode === 'new' || mode === 'edit') {
         const isNew = mode === 'new';
-        const nm = h('input', { value: isNew ? '' : st.name, placeholder: 'Durum adı', autofocus: true, disabled: !isNew });
-        const ds = h('input', { value: isNew ? '' : st.desc, placeholder: 'Açıklama (isteğe bağlı)' });
+        const nm = h('input', { value: isNew ? '' : st.name, placeholder: t('Durum adı'), autofocus: true, disabled: !isNew });
+        const ds = h('input', { value: isNew ? '' : st.desc, placeholder: t('Açıklama (isteğe bağlı)') });
         const pc = propChecks(h, isNew ? DEFAULT_MASK : st.mask);
         const save = () => {
           const name = isNew ? nm.value.trim() : st.name;
           const e = validateName(name); if (e) return err(e);
-          if (isNew && getState(doc, name)) return err(`"${name}" adında durum var — Güncelle ile üzerine yazın`);
+          if (isNew && getState(doc, name)) return err(t('"{name}" adında durum var — Güncelle ile üzerine yazın', { name }));
           try {
             if (isNew) saveCurrent(name, { desc: ds.value, mask: pc.mask() });
             else { const s = getState(doc, name); s.desc = ds.value; s.mask = pc.mask(); doc.dirty = true; }
           } catch (x) { return err(x.message); }
           selName = name; mode = null; render(); host.renderLayers?.();
-          msg(isNew ? `Katman durumu kaydedildi: ${name}` : `Katman durumu düzenlendi: ${name}`);
+          msg(isNew ? t('Katman durumu kaydedildi: {name}', { name }) : t('Katman durumu düzenlendi: {name}', { name }));
         };
         nm.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
         right = h('div', {},
-          h('div', { class: 'vc-ls-sec' }, h('h3', {}, isNew ? 'Yeni durum (geçerli katman ayarlarından)' : `Düzenle: ${st.name}`),
-            h('label', {}, 'Ad', nm), h('label', {}, 'Açıklama', ds),
-            h('h3', { style: 'margin-top:8px' }, isNew ? 'Kaydedilecek özellikler' : 'Geri yüklenecek özellikler (durum maskesi)'), pc.el,
-            isNew ? h('p', { class: 'muted vc-ls-note' }, `${doc.layers.size} katmanın durumu ve geçerli katman (${host.editor.currentLayer}) kaydedilir.`) : null,
-            h('div', { class: 'vc-ls-btns' }, h('button', { class: 'btn small primary', type: 'button', onclick: save }, 'Kaydet'), h('button', { class: 'btn small', type: 'button', onclick: () => { mode = null; render(); } }, 'Vazgeç'))));
+          h('div', { class: 'vc-ls-sec' }, h('h3', {}, isNew ? t('Yeni durum (geçerli katman ayarlarından)') : t('Düzenle: {name}', { name: st.name })),
+            h('label', {}, t('Ad'), nm), h('label', {}, t('Açıklama'), ds),
+            h('h3', { style: 'margin-top:8px' }, isNew ? t('Kaydedilecek özellikler') : t('Geri yüklenecek özellikler (durum maskesi)')), pc.el,
+            isNew ? h('p', { class: 'muted vc-ls-note' }, tn('{n} katmanın durumu ve geçerli katman ({currentLayer}) kaydedilir.', doc.layers.size, { currentLayer: host.editor.currentLayer })) : null,
+            h('div', { class: 'vc-ls-btns' }, h('button', { class: 'btn small primary', type: 'button', onclick: save }, t('Kaydet')), h('button', { class: 'btn small', type: 'button', onclick: () => { mode = null; render(); } }, t('Vazgeç')))));
       } else if (mode === 'rename' && st) {
         const nm = h('input', { value: st.name, autofocus: true });
         const ok = () => { try { renameState(doc, st.name, nm.value); selName = nm.value.trim(); mode = null; render(); host.renderLayers?.(); } catch (x) { err(x.message); } };
         nm.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
-        right = h('div', { class: 'vc-ls-sec' }, h('h3', {}, `Yeniden adlandır: ${st.name}`), nm,
-          h('div', { class: 'vc-ls-btns' }, h('button', { class: 'btn small primary', type: 'button', onclick: ok }, 'Uygula'), h('button', { class: 'btn small', type: 'button', onclick: () => { mode = null; render(); } }, 'Vazgeç')));
+        right = h('div', { class: 'vc-ls-sec' }, h('h3', {}, t('Yeniden adlandır: {name}', { name: st.name })), nm,
+          h('div', { class: 'vc-ls-btns' }, h('button', { class: 'btn small primary', type: 'button', onclick: ok }, t('Uygula')), h('button', { class: 'btn small', type: 'button', onclick: () => { mode = null; render(); } }, t('Vazgeç'))));
       } else if (st) {
         const present = new Set([...doc.layers.keys()].map(fold));
         const missing = st.layers.filter((L) => !present.has(fold(L.name)));
@@ -261,28 +262,28 @@ function stateManager() {
         right = h('div', {},
           h('div', { class: 'vc-ls-sec' }, h('h3', {}, st.name),
             st.desc ? h('p', { class: 'muted', style: 'margin:0 0 4px' }, st.desc) : null,
-            h('p', { class: 'muted vc-ls-note', style: 'margin:0' }, `${st.layers.length} katman (${vis} görünür)${st.current ? ` · geçerli: ${st.current}` : ''}${missing.length ? ` · ${missing.length} katman çizimde yok` : ''}`),
-            h('details', {}, h('summary', { class: 'muted vc-ls-note' }, 'Katmanlar'),
+            h('p', { class: 'muted vc-ls-note', style: 'margin:0' }, tn('{n} katman ({vis} görünür){current}{missing}', st.layers.length, { vis, current: st.current ? t(' · geçerli: {current}', { current: st.current }) : '', missing: missing.length ? tn(' · {n} katman çizimde yok', missing.length) : '' })),
+            h('details', {}, h('summary', { class: 'muted vc-ls-note' }, t('Katmanlar')),
               h('div', { class: 'vc-ls-lay' }, ...st.layers.map((L) => h('div', { class: 'vc-ls-note', style: present.has(fold(L.name)) ? '' : 'opacity:.5' },
-                `${L.name}: ${L.off ? 'kapalı' : 'açık'}${L.frozen ? ', donuk' : ''}${L.locked ? ', kilitli' : ''}, ${L.color}, ${L.lt || 'CONTINUOUS'}, ${L.lw == null ? 'varsayılan' : (L.lw / 100).toFixed(2) + ' mm'}${L.transparency ? `, %${L.transparency}` : ''}`))))),
-          h('div', { class: 'vc-ls-sec' }, h('h3', {}, 'Geri yüklenecek özellikler'), pc.el,
-            h('label', { class: 'chk' }, offMissing, 'Durumda bulunmayan katmanları kapat'),
-            h('label', { class: 'chk' }, setCur, 'Geçerli katmanı da geri yükle'),
-            h('div', { class: 'vc-ls-btns' }, h('button', { class: 'btn small primary', type: 'button', onclick: () => restore() }, 'Geri yükle'))));
+                `${L.name}: ${L.off ? tc('katman', 'kapalı') : tc('katman', 'açık')}${L.frozen ? t(', donuk') : ''}${L.locked ? t(', kilitli') : ''}, ${L.color}, ${L.lt || 'CONTINUOUS'}, ${L.lw == null ? t('varsayılan') : (L.lw / 100).toFixed(2) + ' mm'}${L.transparency ? `, %${L.transparency}` : ''}`))))),
+          h('div', { class: 'vc-ls-sec' }, h('h3', {}, t('Geri yüklenecek özellikler')), pc.el,
+            h('label', { class: 'chk' }, offMissing, t('Durumda bulunmayan katmanları kapat')),
+            h('label', { class: 'chk' }, setCur, t('Geçerli katmanı da geri yükle')),
+            h('div', { class: 'vc-ls-btns' }, h('button', { class: 'btn small primary', type: 'button', onclick: () => restore() }, t('Geri yükle')))));
       } else {
-        right = h('div', { class: 'vc-ls-sec' }, h('p', { class: 'muted' }, 'Çizimde kayıtlı katman durumu yok. "Yeni…" ile geçerli katman ayarlarını adlandırılmış durum olarak kaydedin ya da hazır elektrik durumlarından birini uygulayın.'));
+        right = h('div', { class: 'vc-ls-sec' }, h('p', { class: 'muted' }, t('Çizimde kayıtlı katman durumu yok. "Yeni…" ile geçerli katman ayarlarını adlandırılmış durum olarak kaydedin ya da hazır elektrik durumlarından birini uygulayın.')));
       }
       const exportLasFile = async (list) => {
-        if (!list.length) return err('Dışa aktarılacak durum yok');
-        await host.saveBlob(`${list.length === 1 ? list[0].name : 'katman-durumlari'}.las`.replace(/[\\/:*?"<>|]/g, '_'), exportLas(list), 'text/plain', [{ name: 'Katman durumu', extensions: ['las'] }]);
+        if (!list.length) return err(t('Dışa aktarılacak durum yok'));
+        await host.saveBlob(`${list.length === 1 ? list[0].name : 'katman-durumlari'}.las`.replace(/[\\/:*?"<>|]/g, '_'), exportLas(list), 'text/plain', [{ name: t('Katman durumu'), extensions: ['las'] }]);
       };
       const overwrite = h('input', { type: 'checkbox' });
       const importLas = async () => {
         const file = await pickFile('.las,.LAS');
         if (!file) return;
         let got;
-        try { got = parseLas(file.text); } catch (x) { return err('Okunamadı: ' + x.message); }
-        if (!got.length) return err('Dosyada katman durumu bulunamadı');
+        try { got = parseLas(file.text); } catch (x) { return err(t('Okunamadı: {message}', { message: x.message })); }
+        if (!got.length) return err(t('Dosyada katman durumu bulunamadı'));
         let n = 0;
         for (const s of got) {
           let name = s.name;
@@ -290,35 +291,35 @@ function stateManager() {
           try { saveState(doc, { ...s, name }, { overwrite: true }); n++; selName = name; } catch (x) { err(`${s.name}: ${x.message}`); }
         }
         mode = null; render(); host.renderLayers?.();
-        msg(`${file.name}: ${n} katman durumu içe aktarıldı`);
+        msg(tn('{name}: {n} katman durumu içe aktarıldı', n, { name: file.name }));
       };
       const btn = (label, title, onclick, cls = 'btn small', dis = false) => h('button', { class: cls, type: 'button', title, disabled: dis, onclick }, label);
       body.replaceChildren(
         h('div', { class: 'vc-ls-grid' },
           h('div', {}, list,
             h('div', { class: 'vc-ls-btns' },
-              btn('Yeni…', 'Geçerli katman ayarlarını yeni durum olarak kaydet', () => { mode = 'new'; render(); }),
-              btn('Güncelle', 'Seçili durumu geçerli katman ayarlarıyla yeniden kaydet (ad, açıklama ve maske korunur)', () => {
-                try { saveCurrent(st.name, { desc: st.desc, mask: st.mask, overwrite: true }); msg(`Güncellendi: ${st.name}`); render(); } catch (x) { err(x.message); }
+              btn(t('Yeni…'), t('Geçerli katman ayarlarını yeni durum olarak kaydet'), () => { mode = 'new'; render(); }),
+              btn(t('Güncelle'), t('Seçili durumu geçerli katman ayarlarıyla yeniden kaydet (ad, açıklama ve maske korunur)'), () => {
+                try { saveCurrent(st.name, { desc: st.desc, mask: st.mask, overwrite: true }); msg(t('Güncellendi: {name}', { name: st.name })); render(); } catch (x) { err(x.message); }
               }, 'btn small', !st),
-              btn('Düzenle…', 'Açıklama ve geri yüklenecek özellikler', () => { mode = 'edit'; render(); }, 'btn small', !st),
-              btn('Ad…', 'Yeniden adlandır', () => { mode = 'rename'; render(); }, 'btn small', !st),
-              btn('Sil', 'Seçili durumu sil', () => { if (deleteState(doc, st.name)) { msg(`Silindi: ${st.name}`); selName = null; mode = null; render(); host.renderLayers?.(); } }, 'btn small danger', !st)),
+              btn(t('Düzenle…'), t('Açıklama ve geri yüklenecek özellikler'), () => { mode = 'edit'; render(); }, 'btn small', !st),
+              btn(t('Ad…'), t('Yeniden adlandır'), () => { mode = 'rename'; render(); }, 'btn small', !st),
+              btn(t('Sil'), t('Seçili durumu sil'), () => { if (deleteState(doc, st.name)) { msg(t('Silindi: {name}', { name: st.name })); selName = null; mode = null; render(); host.renderLayers?.(); } }, 'btn small danger', !st)),
             h('div', { class: 'vc-ls-btns' },
-              btn('İçe aktar (.las)…', 'AutoCAD katman durumu dosyası', importLas),
-              btn('Dışa aktar', 'Seçili durumu .las olarak kaydet', () => exportLasFile(st ? [st] : []), 'btn small', !st),
-              btn('Tümünü dışa aktar', 'Tüm durumları tek .las dosyasına', () => exportLasFile(listStates(doc)), 'btn small', !states.length)),
-            h('label', { class: 'chk' }, overwrite, 'İçe aktarırken aynı adlı durumların üzerine yaz'),
-            h('div', { class: 'vc-ls-sec' }, h('h3', {}, 'Hazır elektrik durumları'),
+              btn(t('İçe aktar (.las)…'), t('AutoCAD katman durumu dosyası'), importLas),
+              btn(t('Dışa aktar'), t('Seçili durumu .las olarak kaydet'), () => exportLasFile(st ? [st] : []), 'btn small', !st),
+              btn(t('Tümünü dışa aktar'), t('Tüm durumları tek .las dosyasına'), () => exportLasFile(listStates(doc)), 'btn small', !states.length)),
+            h('label', { class: 'chk' }, overwrite, t('İçe aktarırken aynı adlı durumların üzerine yaz')),
+            h('div', { class: 'vc-ls-sec' }, h('h3', {}, t('Hazır elektrik durumları')),
               h('div', { class: 'vc-ls-btns' }, ...PRESETS.map((p) => btn(p.name, p.desc, () => { if (applyPreset(p.key)) { resolve(true); close(); } }))),
-              h('p', { class: 'muted vc-ls-note', style: 'margin:6px 0 0' }, 'E-… katman adlarına göre (sembol katmanları: E-PRIZ, E-AYDINLATMA, E-PANO, E-ZAYIF-AKIM…). Ctrl+Z ile geri alınır.'))),
+              h('p', { class: 'muted vc-ls-note', style: 'margin:6px 0 0' }, t('E-… katman adlarına göre (sembol katmanları: E-PRIZ, E-AYDINLATMA, E-PANO, E-ZAYIF-AKIM…). Ctrl+Z ile geri alınır.')))),
           right));
       body.querySelector('[autofocus]')?.focus();
     };
     render();
-    f.append(h('h2', {}, 'Katman durumları (LAYERSTATE)'), body,
-      h('p', { class: 'muted vc-ls-note' }, 'Durumlar çizimle birlikte .vcad ve DXF 2004 (ACAD_LAYERSTATES) içinde saklanır. Geri yükleme tek adımda Ctrl+Z ile geri alınır.'),
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat')));
+    f.append(h('h2', {}, t('Katman durumları (LAYERSTATE)')), body,
+      h('p', { class: 'muted vc-ls-note' }, t('Durumlar çizimle birlikte .vcad ve DXF 2004 (ACAD_LAYERSTATES) içinde saklanır. Geri yükleme tek adımda Ctrl+Z ile geri alınır.')),
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat'))));
   }).then(() => host.editor.canvas?.focus?.());
 }
 
@@ -333,53 +334,53 @@ function filterManager() {
     f.addEventListener('submit', (ev) => ev.preventDefault());
     const body = h('div');
     const err = (m) => host.toast(m, true);
-    const tri = (v) => { const s = h('select', {}, h('option', { value: '' }, 'Önemsiz'), h('option', { value: '1' }, 'Evet'), h('option', { value: '0' }, 'Hayır')); s.value = v === true ? '1' : v === false ? '0' : ''; return s; };
+    const tri = (v) => { const s = h('select', {}, h('option', { value: '' }, t('Önemsiz')), h('option', { value: '1' }, t('Evet')), h('option', { value: '0' }, t('Hayır'))); s.value = v === true ? '1' : v === false ? '0' : ''; return s; };
     const triVal = (s) => (s.value === '1' ? true : s.value === '0' ? false : null);
     const render = () => {
       const list = filtersOf(doc);
       const rows = list.map((x) => h('div', { style: 'display:flex;align-items:center;gap:6px;margin:2px 0' },
-        h('span', { style: 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis' }, `${x.type === 'group' ? '▣ Grup' : '⚲ Özellik'}: ${x.name}${x.invert ? ' (ters)' : ''}`),
-        h('button', { class: 'btn small', type: 'button', onclick: () => { activeFilter = 'u:' + x.name; host.renderLayers?.(); resolve(true); close(); } }, 'Uygula'),
-        h('button', { class: 'btn small', type: 'button', onclick: () => { edit = { orig: x.name, f: structuredClone(x) }; render(); } }, 'Düzenle'),
-        h('button', { class: 'btn small danger', type: 'button', onclick: () => { deleteFilter(doc, x.name); if (activeFilter === 'u:' + x.name) activeFilter = ''; render(); host.renderLayers?.(); } }, 'Sil')));
+        h('span', { style: 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis' }, t('{kind}: {name}{inv}', { kind: x.type === 'group' ? t('▣ Grup') : t('⚲ Özellik'), name: x.name, inv: x.invert ? t(' (ters)') : '' })),
+        h('button', { class: 'btn small', type: 'button', onclick: () => { activeFilter = 'u:' + x.name; host.renderLayers?.(); resolve(true); close(); } }, t('Uygula')),
+        h('button', { class: 'btn small', type: 'button', onclick: () => { edit = { orig: x.name, f: structuredClone(x) }; render(); } }, t('Düzenle')),
+        h('button', { class: 'btn small danger', type: 'button', onclick: () => { deleteFilter(doc, x.name); if (activeFilter === 'u:' + x.name) activeFilter = ''; render(); host.renderLayers?.(); } }, t('Sil'))));
       let form = null;
       if (edit) {
         const F = edit.f;
-        const nm = h('input', { value: F.name || '', placeholder: 'Filtre adı', autofocus: true });
+        const nm = h('input', { value: F.name || '', placeholder: t('Filtre adı'), autofocus: true });
         const inv = h('input', { type: 'checkbox', checked: !!F.invert });
         let collect;
         if (F.type === 'group') {
           const chosen = new Set((F.layers || []).map(fold));
-          const q = h('input', { placeholder: 'Katman ara…' });
+          const q = h('input', { placeholder: t('Katman ara…') });
           const box = h('div', { class: 'vc-ls-lay' });
           const cbs = [];
           const names = [...doc.layers.keys()].sort((a, b) => a.localeCompare(b, 'tr', { numeric: true }));
           for (const n of names) { const cb = h('input', { type: 'checkbox', checked: chosen.has(fold(n)) }); cbs.push([n, cb]); box.append(h('label', { class: 'chk', 'data-n': n }, cb, n)); }
           // çizimde artık olmayan üyeler korunur
           const gone = (F.layers || []).filter((n) => !doc.layers.has(n) && !names.some((x) => fold(x) === fold(n)));
-          q.addEventListener('input', () => { const t = q.value.toLocaleLowerCase('tr'); for (const el of box.children) el.style.display = !t || el.dataset.n.toLocaleLowerCase('tr').includes(t) ? '' : 'none'; });
-          const fromSel = h('button', { class: 'btn small', type: 'button', title: 'Seçili nesnelerin katmanlarını işaretle', onclick: () => {
+          q.addEventListener('input', () => { const qv = q.value.toLocaleLowerCase('tr'); for (const el of box.children) el.style.display = !qv || el.dataset.n.toLocaleLowerCase('tr').includes(qv) ? '' : 'none'; });
+          const fromSel = h('button', { class: 'btn small', type: 'button', title: t('Seçili nesnelerin katmanlarını işaretle'), onclick: () => {
             const ls = new Set([...host.editor.sel].map((id) => host.editor.doc.items.get(id)?.e.layer).filter(Boolean));
-            if (!ls.size) return err('Önce nesne seçin');
+            if (!ls.size) return err(t('Önce nesne seçin'));
             for (const [n, cb] of cbs) if (ls.has(n)) cb.checked = true;
-          } }, 'Seçimden ekle');
+          } }, t('Seçimden ekle'));
           collect = () => ({ type: 'group', name: nm.value, invert: inv.checked, layers: [...cbs.filter(([, cb]) => cb.checked).map(([n]) => n), ...gone] });
-          form = h('div', { class: 'vc-ls-sec' }, h('h3', {}, edit.orig ? `Grup filtresi: ${edit.orig}` : 'Yeni grup filtresi'), h('label', {}, 'Ad', nm),
-            h('div', { class: 'layer-tools', style: 'margin-top:6px' }, q, fromSel), box, gone.length ? h('p', { class: 'muted vc-ls-note' }, `Çizimde olmayan ${gone.length} üye korunur.`) : null);
+          form = h('div', { class: 'vc-ls-sec' }, h('h3', {}, edit.orig ? t('Grup filtresi: {orig}', { orig: edit.orig }) : t('Yeni grup filtresi')), h('label', {}, t('Ad'), nm),
+            h('div', { class: 'layer-tools', style: 'margin-top:6px' }, q, fromSel), box, gone.length ? h('p', { class: 'muted vc-ls-note' }, tn('Çizimde olmayan {n} üye korunur.', gone.length)) : null);
         } else {
           const r = F.rules || {};
           const i = (k, ph, title) => h('input', { value: r[k] || '', placeholder: ph, title });
-          const fName = i('name', 'E-PANO*,E-PRIZ*', 'Ad deseni (AutoCAD joker: * ? # @ . [..] ~ ,)'), fColor = i('color', '1,3,#ff8000', 'ACI numarası ya da #onaltılı, virgülle');
-          const fLt = i('lt', 'DASHED,HIDDEN*', 'Çizgi tipi deseni'), fLw = i('lw', '0.25 ya da varsayılan', 'Çizgi kalınlığı (mm)'), fTr = i('transparency', '>=50', 'Saydamlık %: 0, >=50, <>0…');
+          const fName = i('name', 'E-PANO*,E-PRIZ*', t('Ad deseni (AutoCAD joker: * ? # @ . [..] ~ ,)')), fColor = i('color', '1,3,#ff8000', t('ACI numarası ya da #onaltılı, virgülle'));
+          const fLt = i('lt', 'DASHED,HIDDEN*', t('Çizgi tipi deseni')), fLw = i('lw', t('0.25 ya da varsayılan'), t('Çizgi kalınlığı (mm)')), fTr = i('transparency', '>=50', t('Saydamlık %: 0, >=50, <>0…'));
           const fOn = tri(r.on), fFr = tri(r.frozen), fLk = tri(r.locked), fUs = tri(r.used);
           collect = () => ({ type: 'prop', name: nm.value, invert: inv.checked, rules: { name: fName.value, color: fColor.value, lt: fLt.value, lw: fLw.value, transparency: fTr.value, on: triVal(fOn), frozen: triVal(fFr), locked: triVal(fLk), used: triVal(fUs) } });
-          form = h('div', { class: 'vc-ls-sec' }, h('h3', {}, edit.orig ? `Özellik filtresi: ${edit.orig}` : 'Yeni özellik filtresi'), h('label', {}, 'Ad', nm),
-            h('div', { class: 'row' }, h('label', {}, 'Katman adı', fName), h('label', {}, 'Renk', fColor)),
-            h('div', { class: 'row' }, h('label', {}, 'Çizgi tipi', fLt), h('label', {}, 'Kalınlık', fLw), h('label', {}, 'Saydamlık', fTr)),
-            h('div', { class: 'row' }, h('label', {}, 'Açık', fOn), h('label', {}, 'Donuk', fFr), h('label', {}, 'Kilitli', fLk), h('label', {}, 'Kullanılan', fUs)),
-            h('p', { class: 'muted vc-ls-note' }, 'Boş alanlar koşul değildir; dolu koşulların hepsi sağlanmalıdır (VE). Ad deseninde virgül VEYA, ~ DEĞİL anlamındadır.'));
+          form = h('div', { class: 'vc-ls-sec' }, h('h3', {}, edit.orig ? t('Özellik filtresi: {orig}', { orig: edit.orig }) : t('Yeni özellik filtresi')), h('label', {}, t('Ad'), nm),
+            h('div', { class: 'row' }, h('label', {}, t('Katman adı'), fName), h('label', {}, t('Renk'), fColor)),
+            h('div', { class: 'row' }, h('label', {}, t('Çizgi tipi'), fLt), h('label', {}, t('Kalınlık'), fLw), h('label', {}, t('Saydamlık'), fTr)),
+            h('div', { class: 'row' }, h('label', {}, t('Açık'), fOn), h('label', {}, t('Donuk'), fFr), h('label', {}, t('Kilitli'), fLk), h('label', {}, t('Kullanılan'), fUs)),
+            h('p', { class: 'muted vc-ls-note' }, t('Boş alanlar koşul değildir; dolu koşulların hepsi sağlanmalıdır (VE). Ad deseninde virgül VEYA, ~ DEĞİL anlamındadır.')));
         }
-        form.append(h('label', { class: 'chk' }, inv, 'Filtreyi ters çevir'),
+        form.append(h('label', { class: 'chk' }, inv, t('Filtreyi ters çevir')),
           h('div', { class: 'vc-ls-btns' },
             h('button', { class: 'btn small primary', type: 'button', onclick: () => {
               try {
@@ -387,22 +388,22 @@ function filterManager() {
                 if (edit.orig && activeFilter === 'u:' + edit.orig) activeFilter = 'u:' + saved.name;
                 edit = null; render(); host.renderLayers?.();
               } catch (x) { err(x.message); }
-            } }, 'Kaydet'),
-            h('button', { class: 'btn small', type: 'button', onclick: () => { edit = null; render(); } }, 'Vazgeç')));
+            } }, t('Kaydet')),
+            h('button', { class: 'btn small', type: 'button', onclick: () => { edit = null; render(); } }, t('Vazgeç'))));
       }
       body.replaceChildren(
-        rows.length ? h('div', {}, ...rows) : h('p', { class: 'muted' }, 'Kullanıcı filtresi yok. Hazır filtreler (kullanılan, elektrik E-*, altlık, kapalı/donuk) Katmanlar sekmesindeki listededir.'),
+        rows.length ? h('div', {}, ...rows) : h('p', { class: 'muted' }, t('Kullanıcı filtresi yok. Hazır filtreler (kullanılan, elektrik E-*, altlık, kapalı/donuk) Katmanlar sekmesindeki listededir.')),
         h('div', { class: 'vc-ls-btns' },
-          h('button', { class: 'btn small', type: 'button', onclick: () => { edit = { orig: null, f: { type: 'prop', name: '', rules: {} } }; render(); } }, 'Yeni özellik filtresi'),
-          h('button', { class: 'btn small', type: 'button', onclick: () => { edit = { orig: null, f: { type: 'group', name: '', layers: [] } }; render(); } }, 'Yeni grup filtresi'),
-          activeFilter ? h('button', { class: 'btn small', type: 'button', onclick: () => { activeFilter = ''; host.renderLayers?.(); render(); } }, 'Filtreyi kaldır') : null),
+          h('button', { class: 'btn small', type: 'button', onclick: () => { edit = { orig: null, f: { type: 'prop', name: '', rules: {} } }; render(); } }, t('Yeni özellik filtresi')),
+          h('button', { class: 'btn small', type: 'button', onclick: () => { edit = { orig: null, f: { type: 'group', name: '', layers: [] } }; render(); } }, t('Yeni grup filtresi')),
+          activeFilter ? h('button', { class: 'btn small', type: 'button', onclick: () => { activeFilter = ''; host.renderLayers?.(); render(); } }, t('Filtreyi kaldır')) : null),
         form || '');
       body.querySelector('[autofocus]')?.focus();
     };
     render();
-    f.append(h('h2', {}, 'Katman filtreleri'), body,
-      h('p', { class: 'muted vc-ls-note' }, 'Filtreler çizimle birlikte .vcad dosyasında saklanır; yalnız Katmanlar sekmesindeki listeyi süzer (katmanları kapatmaz).'),
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, 'Kapat')));
+    f.append(h('h2', {}, t('Katman filtreleri')), body,
+      h('p', { class: 'muted vc-ls-note' }, t('Filtreler çizimle birlikte .vcad dosyasında saklanır; yalnız Katmanlar sekmesindeki listeyi süzer (katmanları kapatmaz).')),
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat'))));
   }).then(() => host.editor.canvas?.focus?.());
 }
 
@@ -417,53 +418,53 @@ const OPT = {
   preset: /^(H|P|HAZIR|PRESET)$/,
 };
 function layerStateTool(ed) {
-  const MAIN = '-KATMANDURUM — Seçenek [?/Kaydet(S)/Geri yükle(R)/Sil(D)/Ad(N)/Hazır(H)]';
-  const t = {
+  const MAIN = t('-KATMANDURUM — Seçenek [?/Kaydet(S)/Geri yükle(R)/Sil(D)/Ad(N)/Hazır(H)]');
+  const tool = {
     step: 'main', op: null, old: null,
     prompt: MAIN,
     onValue(s) {
       const v = up(s), raw = String(s).trim();
-      if (t.step === 'main') {
+      if (tool.step === 'main') {
         if (OPT.list.test(v)) {
           const st = listStates(mdoc());
-          msg(st.length ? `Katman durumları (${st.length}): ${st.map((x) => x.name).join(', ')} — hazır: ${PRESETS.map((p) => p.name).join(', ')}` : `Kayıtlı katman durumu yok — hazır: ${PRESETS.map((p) => p.name).join(', ')}`);
+          msg(st.length ? t('Katman durumları ({length}): {list} — hazır: {presets}', { length: st.length, list: st.map((x) => x.name).join(', '), presets: PRESETS.map((p) => p.name).join(', ') }) : t('Kayıtlı katman durumu yok — hazır: {presets}', { presets: PRESETS.map((p) => p.name).join(', ') }));
           return true;
         }
         for (const op of ['save', 'restore', 'del', 'name', 'preset']) {
           if (OPT[op].test(v)) {
-            t.op = op; t.step = 'name';
-            ed.setPrompt({ save: 'Kaydedilecek durumun adı', restore: 'Geri yüklenecek durumun adı', del: 'Silinecek durumun adı', name: 'Yeniden adlandırılacak durumun adı', preset: `Hazır durum [${PRESETS.map((p) => p.key).join('/')}]` }[op]);
+            tool.op = op; tool.step = 'name';
+            ed.setPrompt({ save: t('Kaydedilecek durumun adı'), restore: t('Geri yüklenecek durumun adı'), del: t('Silinecek durumun adı'), name: t('Yeniden adlandırılacak durumun adı'), preset: t('Hazır durum [{keys}]', { keys: PRESETS.map((p) => p.key).join('/') }) }[op]);
             return true;
           }
         }
         return false;
       }
-      if (t.step === 'name') {
+      if (tool.step === 'name') {
         if (!raw) return false;
         const doc = mdoc();
         try {
-          if (t.op === 'save') {
+          if (tool.op === 'save') {
             const ow = !!getState(doc, raw);
             saveCurrent(raw, { overwrite: true });
-            ed.finishTool(`Katman durumu ${ow ? 'güncellendi' : 'kaydedildi'}: ${raw}`); return true;
+            ed.finishTool(ow ? t('Katman durumu güncellendi: {raw}', { raw }) : t('Katman durumu kaydedildi: {raw}', { raw })); return true;
           }
-          if (t.op === 'restore') { ed.finishTool(); restoreNamed(raw); return true; }
-          if (t.op === 'preset') { ed.finishTool(); applyPreset(raw); return true; }
-          if (t.op === 'del') { const ok = deleteState(doc, raw); ed.finishTool(ok ? `Silindi: ${raw}` : `"${raw}" katman durumu yok`); return true; }
-          if (t.op === 'name') {
-            if (!getState(doc, raw)) { msg(`"${raw}" katman durumu yok`, true); return true; }
-            t.old = raw; t.step = 'newname'; ed.setPrompt(`"${raw}" için yeni ad`); return true;
+          if (tool.op === 'restore') { ed.finishTool(); restoreNamed(raw); return true; }
+          if (tool.op === 'preset') { ed.finishTool(); applyPreset(raw); return true; }
+          if (tool.op === 'del') { const ok = deleteState(doc, raw); ed.finishTool(ok ? t('Silindi: {raw}', { raw }) : t('"{raw}" katman durumu yok', { raw })); return true; }
+          if (tool.op === 'name') {
+            if (!getState(doc, raw)) { msg(t('"{raw}" katman durumu yok', { raw }), true); return true; }
+            tool.old = raw; tool.step = 'newname'; ed.setPrompt(t('"{raw}" için yeni ad', { raw })); return true;
           }
         } catch (x) { msg(x.message, true); return true; }
       }
-      if (t.step === 'newname') {
+      if (tool.step === 'newname') {
         if (!raw) return false;
-        try { renameState(mdoc(), t.old, raw); ed.finishTool(`Yeniden adlandırıldı: ${t.old} → ${raw}`); } catch (x) { msg(x.message, true); }
+        try { renameState(mdoc(), tool.old, raw); ed.finishTool(t('Yeniden adlandırıldı: {old} → {raw}', { old: tool.old, raw })); } catch (x) { msg(x.message, true); }
         return true;
       }
       return false;
     },
     finish() { ed.finishTool(); },
   };
-  return t;
+  return tool;
 }

@@ -17,6 +17,7 @@ import { vfdOfRow } from '../net/model.js'; // d3c/vfdload
 import { startMethodOf, setStartMethod } from '../net/vfdload.js'; // d3c/vfdload-fix
 import { runMotorStart, normalizeMsSettings, motorStartCsv, MS_METHODS, MS_DEFAULTS, MS_RULES, CODE_LETTERS, REFS } from '../net/motorstart.js';
 import { computeLoadFlow, cableLookup } from './loadflow.js';
+import { t, tOut, numLocale, getOutLang } from '../i18n.js';
 
 const KEY = 'motorstart';
 let fallback = null;
@@ -67,10 +68,10 @@ registerCommitHook(() => { memo = { lf: null, key: null, val: null }; });
 registerCommand(['MOTORKALKIS', 'MOTORKALKIŞ', 'MOTORKALKISI', 'MOTORKALKIŞI', 'MOTORSTART'], 'motorstart');
 registerCommand(['MOTORKALKISCSV', 'MOTORKALKIŞCSV', 'MOTORSTARTCSV'], 'motorstartcsv');
 registerAction('motorstart', () => { msState(); showTab(); });
-registerAction('motorstartcsv', () => { exportCsv().catch((err) => getHost()?.toast?.(`Motor kalkışı CSV: ${err.message}`, true)); });
-registerMenuItem({ label: 'Motor kalkışı (gerilim çökmesi, sıralı kalkış) — MOTORKALKIS', kbd: 'MOTORKALKIS', run: () => getHost().editor.run('motorstart') });
-registerExportItem({ label: 'Motor kalkışı sonuçları (CSV)…', kbd: 'MOTORKALKISCSV', run: () => getHost().editor.run('motorstartcsv') });
-registerTab({ key: KEY, label: 'Motor kalkışı', render: (el) => { panelEl = el; try { render(el); } catch (err) { console.warn('Motor kalkışı sekmesi', err); } } });
+registerAction('motorstartcsv', () => { exportCsv().catch((err) => getHost()?.toast?.(t('Motor kalkışı CSV: {message}', { message: err.message }), true)); });
+registerMenuItem({ label: t('Motor kalkışı (gerilim çökmesi, sıralı kalkış) — MOTORKALKIS'), kbd: 'MOTORKALKIS', run: () => getHost().editor.run('motorstart') });
+registerExportItem({ label: t('Motor kalkışı sonuçları (CSV)…'), kbd: 'MOTORKALKISCSV', run: () => getHost().editor.run('motorstartcsv') });
+registerTab({ key: KEY, label: t('Motor kalkışı'), render: (el) => { panelEl = el; try { render(el); } catch (err) { console.warn('Motor kalkışı sekmesi', err); } } });
 registerMotorStartProvider((opts = {}) => {
   if (!getHost()?.project?.()) return null;
   return computeMotorStart({ mode: opts.mode, settings: opts.settings })?.R || null;
@@ -90,7 +91,7 @@ function showTab() {
 export async function exportCsv() {
   const H = getHost();
   const r = computeMotorStart();
-  if (!r?.R) { H.toast('Motor kalkışı hesaplanamadı', true); return; }
+  if (!r?.R) { H.toast(t('Motor kalkışı hesaplanamadı'), true); return; }
   const name = String(H.app?.fileName || 'proje').replace(/\.[^.]+$/, '');
   await H.saveBlob(`${name}_motorkalkis.csv`, motorStartCsv(r.R), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
 }
@@ -114,20 +115,20 @@ export function issueToFinding(i, R) {
   const busName = id0.startsWith('P:') ? id0.slice(2) : null; // pano barası
   return { message: i.text, key: `${i.code}|${i.key ?? i.ids?.join(',') ?? ''}`, refs: m ? { panel: m.pano ?? null, circuit: m.devre ?? null } : { panel: busName }, data: { code: i.code, mode: i.mode } };
 }
-const byCodes = (codes) => (t, ctx) => {
+const byCodes = (codes) => (_t, ctx) => {
   const r = resultsFor(ctx);
   if (r?.error) throw r.error;
   return r ? r.issues.filter((i) => codes.includes(i.code)).map((i) => issueToFinding(i, r)) : null;
 };
 export const PACK = {
-  id: 'motorstart', name: 'Motor kalkışı (statik)', version: '1', source: 'motorstart',
-  desc: 'Kalkışta motor ucu ve diğer bara / yük gerilim çökmesi, kalkış momenti, veri kabulleri (MOTORKALKIS). Eşikler kullanıcı parametresidir.',
+  id: 'motorstart', name: t('Motor kalkışı (statik)'), version: '1', source: 'motorstart',
+  desc: t('Kalkışta motor ucu ve diğer bara / yük gerilim çökmesi, kalkış momenti, veri kabulleri (MOTORKALKIS). Eşikler kullanıcı parametresidir.'),
   rules: [
-    { code: 'MS.MOTOR', scope: 'project', severity: 'warning', title: 'Motor ucunda kalkış gerilim çökmesi', clause: 'IEEE 3002.7-2018 (yöntem); eşik: kullanıcı / yaygın uygulama', fixCmd: 'MOTORKALKIS', check: byCodes(MS_RULES['MS.MOTOR']) },
-    { code: 'MS.DIGER', scope: 'project', severity: 'warning', title: 'Kalkışta diğer bara / yüklerde gerilim çökmesi', clause: 'eşik: kullanıcı / yaygın uygulama', fixCmd: 'MOTORKALKIS', check: byCodes(MS_RULES['MS.DIGER']) },
-    { code: 'MS.YAKINSAMA', scope: 'project', severity: 'error', title: 'Kalkış yük akışı yakınsamadı (gerilim çökmesi)', fixCmd: 'MOTORKALKIS', check: byCodes(MS_RULES['MS.YAKINSAMA']) },
-    { code: 'MS.MOMENT', scope: 'project', severity: 'warning', title: 'Düşük gerilimde kalkış momenti', clause: 'Tst ∝ (U/Un)²', fixCmd: 'MOTORKALKIS', check: byCodes(MS_RULES['MS.MOMENT']) },
-    { code: 'MS.VERI', scope: 'project', severity: 'info', title: 'Motor / jeneratör kalkış verisi kabulleri', fixCmd: 'MOTORKALKIS', check: byCodes(MS_RULES['MS.VERI']) },
+    { code: 'MS.MOTOR', scope: 'project', severity: 'warning', title: t('Motor ucunda kalkış gerilim çökmesi'), clause: t('IEEE 3002.7-2018 (yöntem); eşik: kullanıcı / yaygın uygulama'), fixCmd: 'MOTORKALKIS', check: byCodes(MS_RULES['MS.MOTOR']) },
+    { code: 'MS.DIGER', scope: 'project', severity: 'warning', title: t('Kalkışta diğer bara / yüklerde gerilim çökmesi'), clause: t('eşik: kullanıcı / yaygın uygulama'), fixCmd: 'MOTORKALKIS', check: byCodes(MS_RULES['MS.DIGER']) },
+    { code: 'MS.YAKINSAMA', scope: 'project', severity: 'error', title: t('Kalkış yük akışı yakınsamadı (gerilim çökmesi)'), fixCmd: 'MOTORKALKIS', check: byCodes(MS_RULES['MS.YAKINSAMA']) },
+    { code: 'MS.MOMENT', scope: 'project', severity: 'warning', title: t('Düşük gerilimde kalkış momenti'), clause: 'Tst ∝ (U/Un)²', fixCmd: 'MOTORKALKIS', check: byCodes(MS_RULES['MS.MOMENT']) },
+    { code: 'MS.VERI', scope: 'project', severity: 'info', title: t('Motor / jeneratör kalkış verisi kabulleri'), fixCmd: 'MOTORKALKIS', check: byCodes(MS_RULES['MS.VERI']) },
   ],
 };
 if (!getPack(PACK.id)) registerPack(PACK);
@@ -135,11 +136,7 @@ function refreshRules() { try { if (RULES_STATE?.everRun) runRuleCheck({ quiet: 
 
 // ---------------- sekme ----------------
 const SEVC = { error: 'var(--danger)', warn: '#c98a00', info: 'var(--muted)' };
-const NOTE = 'Kalkan motor kilitli rotor empedansıyla (Z_LR = Un²/S_LR, S_LR = kst·Pn/(η·cos φ); kst yerine sLR [kVA/kW] ya da kod harfi '
-  + 'girilebilir) yük akışına eklenir; diğer yükler yük akışı ayarındaki modeldedir. Yıldız-üçgen hat gücünü 1/3, oto-trafo a² ile '
-  + 'küçültür; yumuşak yol verici ve frekans çevirici sabit akım (k·In) olarak alınır. Jeneratör, geçici reaktans x′d arkasında '
-  + 'kalkış öncesi durumdan türetilen sabit EMK ile modellenir (AVR tepkisi ve hızlanma dinamiği yok). Çökme kalkış öncesi '
-  + 'gerilime göredir. Eşik başlangıç değerleri yaygın uygulamadır, standart değeri değildir; üretici verisi esastır.';
+const NOTE = () => t('Kalkan motor kilitli rotor empedansıyla (Z_LR = Un²/S_LR, S_LR = kst·Pn/(η·cos φ); kst yerine sLR [kVA/kW] ya da kod harfi girilebilir) yük akışına eklenir; diğer yükler yük akışı ayarındaki modeldedir. Yıldız-üçgen hat gücünü 1/3, oto-trafo a² ile küçültür; yumuşak yol verici ve frekans çevirici sabit akım (k·In) olarak alınır. Jeneratör, geçici reaktans x′d arkasında kalkış öncesi durumdan türetilen sabit EMK ile modellenir (AVR tepkisi ve hızlanma dinamiği yok). Çökme kalkış öncesi gerilime göredir. Eşik başlangıç değerleri yaygın uygulamadır, standart değeri değildir; üretici verisi esastır.');
 
 /** Sekmede düzenlenebilir motor satırları — hesapla aynı kural (panel.js kindOf; yük akışı motorsOf) */
 export const motorRows = (M) => {
@@ -160,7 +157,7 @@ export function render(el) {
   const numIn = (o, k, a = {}) => h('input', { type: 'number', step: 'any', value: o[k] === '' || o[k] == null ? '' : String(o[k]), style: 'width:64px', ...a, onchange: (e) => { if (e.target.value === '') delete o[k]; else o[k] = +e.target.value; rerender(); } });
   const selIn = (o, k, opts, a = {}) => h('select', { ...a, onchange: (e) => { const v = e.target.value; if (v === '') delete o[k]; else o[k] = v; rerender(); } }, ...opts.map(([v, l]) => h('option', { value: v == null ? '' : String(v), selected: String(o[k] ?? '') === String(v ?? '') }, l)));
   const chk = (o, k, label) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!o[k], onchange: (e) => { o[k] = e.target.checked; rerender(); } }), label);
-  const title = (t) => h('div', { class: 'section-title', style: 'margin:10px 0 4px;font-weight:700' }, t);
+  const title = (x) => h('div', { class: 'section-title', style: 'margin:10px 0 4px;font-weight:700' }, x);
   const tbl = (head, rows) => h('div', { style: 'overflow:auto;max-height:34vh' }, h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, ...head.map((x) => h('th', {}, x)))), h('tbody', {}, ...rows)));
   const td = (v, right = true, a = {}) => h('td', { style: right ? 'text-align:right' : '', ...a }, v);
 
@@ -171,15 +168,15 @@ export function render(el) {
   const g = h('div', { class: 'prop-grid', style: 'grid-template-columns:minmax(110px,45%) 1fr' });
   const add = (l, e, tip = null) => g.append(h('label', { title: tip }, l), e);
   const modes = M ? modesOf(M, { all: true }) : [];
-  add('İşletme modu', selIn(st, 'mode', [[null, 'Yük akışının modu'], ...modes.filter((m) => !m.implicit).map((m) => [m.id, m.name])]), 'Jeneratör beslemeli kalkış için jeneratörün devrede olduğu modu seçin (ISLETMEMODU)');
-  add('Motor ucu: çökme ≤ / U ≥ [%]', h('span', {}, numIn(st, 'dipMotor', { style: 'width:52px' }), ' / ', numIn(st, 'uMinMotor', { style: 'width:52px' })), 'Yaygın uygulama: %15 / %80 Un — kullanıcı eşiği');
-  add('Diğer bara ve yükler [%]', h('span', {}, numIn(st, 'dipOther', { style: 'width:52px' }), ' / ', numIn(st, 'uMinOther', { style: 'width:52px' })), 'Yaygın uygulama: %10 / %85 Un — kullanıcı eşiği');
-  add('cos φst (girilmemişse)', numIn(st, 'cosst', { step: '0.05' }), 'Kalkış güç katsayısı tipik 0,2–0,4');
-  add('Oto-trafo a / yumuşak k·In / çevirici k·In', h('span', {}, numIn(st, 'atTap', { style: 'width:48px' }), ' ', numIn(st, 'ssLim', { style: 'width:48px' }), ' ', numIn(st, 'vfdK', { style: 'width:48px' })), 'Motor satırında girilmemişse');
-  add('Kalkış süresi tst [s] (varsayılan)', numIn(st, 'tst'));
-  add('Jeneratör x′d [%] (varsayılan)', numIn(st, 'xdp'), 'Geçici reaktans; jeneratör satırında girilmemişse');
-  g.append(h('div', { style: 'grid-column:1/-1' }, chk(st, 'individual', 'Her motoru tek tek kaldır (diğerleri çalışıyor)')));
-  g.append(h('div', { style: 'grid-column:1/-1' }, chk(st, 'report', 'Elektrik hesap raporuna ekle')));
+  add(t('İşletme modu'), selIn(st, 'mode', [[null, t('Yük akışının modu')], ...modes.filter((m) => !m.implicit).map((m) => [m.id, m.name])]), t('Jeneratör beslemeli kalkış için jeneratörün devrede olduğu modu seçin (ISLETMEMODU)'));
+  add(t('Motor ucu: çökme ≤ / U ≥ [%]'), h('span', {}, numIn(st, 'dipMotor', { style: 'width:52px' }), ' / ', numIn(st, 'uMinMotor', { style: 'width:52px' })), t('Yaygın uygulama: %15 / %80 Un — kullanıcı eşiği'));
+  add(t('Diğer bara ve yükler [%]'), h('span', {}, numIn(st, 'dipOther', { style: 'width:52px' }), ' / ', numIn(st, 'uMinOther', { style: 'width:52px' })), t('Yaygın uygulama: %10 / %85 Un — kullanıcı eşiği'));
+  add(t('cos φst (girilmemişse)'), numIn(st, 'cosst', { step: '0.05' }), t('Kalkış güç katsayısı tipik 0,2–0,4'));
+  add(t('Oto-trafo a / yumuşak k·In / çevirici k·In'), h('span', {}, numIn(st, 'atTap', { style: 'width:48px' }), ' ', numIn(st, 'ssLim', { style: 'width:48px' }), ' ', numIn(st, 'vfdK', { style: 'width:48px' })), t('Motor satırında girilmemişse'));
+  add(t('Kalkış süresi tst [s] (varsayılan)'), numIn(st, 'tst'));
+  add(t('Jeneratör x′d [%] (varsayılan)'), numIn(st, 'xdp'), t('Geçici reaktans; jeneratör satırında girilmemişse'));
+  g.append(h('div', { style: 'grid-column:1/-1' }, chk(st, 'individual', t('Her motoru tek tek kaldır (diğerleri çalışıyor)'))));
+  g.append(h('div', { style: 'grid-column:1/-1' }, chk(st, 'report', t('Elektrik hesap raporuna ekle'))));
   const gens = M ? M.sources.map((sid) => M.nodes.get(sid)).filter((n) => n?.srcKind === 'gen') : [];
   const genRows = gens.map((n) => { const k = n.id.replace(/^SRC:/, ''); const o = (st.sources[k] ||= {}); return h('tr', {}, td(n.name, false), td(f(n.params?.Sr, 0)), td(numIn(o, 'xdp', { placeholder: String(st.xdp) })), td(numIn(o, 'rx', { placeholder: String(st.genRX) }))); });
   // ---- motor verisi (pano satırına yazılır) ----
@@ -201,27 +198,28 @@ export function render(el) {
   const stepRows = seq.steps.map((s, i) => h('tr', {},
     td(h('input', { type: 'number', step: 'any', value: String(s.t), style: 'width:52px', onchange: (e) => { s.t = Math.max(0, +e.target.value || 0); rerender(); } })),
     h('td', {}, ...rows.map(({ key }) => h('label', { class: 'chk', style: 'margin-right:6px' }, h('input', { type: 'checkbox', checked: s.motors.includes(key), onchange: (e) => { if (e.target.checked) s.motors.push(key); else s.motors.splice(s.motors.indexOf(key), 1); rerender(); } }), key))),
-    h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => { seq.steps.splice(i, 1); rerender(); } }, 'Sil'))));
+    h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => { seq.steps.splice(i, 1); rerender(); } }, t('Sil')))));
   const kids = [
     h('div', { class: 'row', style: 'gap:6px;margin-bottom:6px' },
-      h('button', { class: 'btn small primary', type: 'button', onclick: () => { memo = { lf: null, key: null, val: null }; render(el); } }, 'Yeniden hesapla'),
-      h('button', { class: 'btn small', type: 'button', onclick: () => exportCsv().catch((e) => H.toast(e.message, true)) }, 'CSV'),
-      h('button', { class: 'btn small', type: 'button', onclick: () => { Object.assign(st, normalizeMsSettings({ ...MS_DEFAULTS, sequence: st.sequence })); rerender(); } }, 'Varsayılanlar'),
+      h('button', { class: 'btn small primary', type: 'button', onclick: () => { memo = { lf: null, key: null, val: null }; render(el); } }, t('Yeniden hesapla')),
+      h('button', { class: 'btn small', type: 'button', onclick: () => exportCsv().catch((e) => H.toast(e.message, true)) }, t('CSV')),
+      h('button', { class: 'btn small', type: 'button', onclick: () => { Object.assign(st, normalizeMsSettings({ ...MS_DEFAULTS, sequence: st.sequence })); rerender(); } }, t('Varsayılanlar')),
       // Dalga 3B motordyn: dinamik hızlanma ve flicker sekmeleri (src/ext/motordyn.js)
-      h('button', { class: 'btn small', type: 'button', title: 'Hızlanma zaman serisi (DINAMIKKALKIS)', onclick: () => H.editor?.run?.('motordyn') }, 'Dinamik kalkış'),
+      h('button', { class: 'btn small', type: 'button', title: t('Hızlanma zaman serisi (DINAMIKKALKIS)'), onclick: () => H.editor?.run?.('motordyn') }, t('Dinamik kalkış')),
       h('button', { class: 'btn small', type: 'button', title: 'Pst / Plt (FLICKER)', onclick: () => H.editor?.run?.('flicker') }, 'Flicker')),
-    title('Ayarlar'), g,
-    genRows.length ? tbl(['Jeneratör', 'Sr kVA', 'x′d %', 'R/x′d'], genRows) : null,
-    title('Motorlar (pano cetveli satırı)'),
-    motorTable.length ? tbl(['Devre', 'Pn kW', 'Yöntem', 'kst', 'sLR kVA/kW', 'Kod', 'cos φst', 'tst s', 'a / k', 'T_LR/Tn'], motorTable) : h('div', { class: 'muted' }, 'Motor devresi yok (devre türü "Motor").'),
-    title('Sıralı kalkış'),
-    h('div', {}, chk(seq, 'on', 'Sıralı kalkış senaryosunu hesapla'), ' ', chk(seq, 'unlistedOff', 'Adımlarda olmayan motorlar kapalı')),
-    stepRows.length ? tbl(['t s', 'Kalkan motorlar', ''], stepRows) : null,
-    h('div', { class: 'row' }, h('button', { class: 'btn small', type: 'button', onclick: () => { const t = seq.steps.length ? seq.steps[seq.steps.length - 1].t + st.tst : 0; seq.steps.push({ t, motors: [] }); seq.on = true; rerender(); } }, '+ Adım')),
+    title(t('Ayarlar')), g,
+    genRows.length ? tbl([t('Jeneratör'), 'Sr kVA', 'x′d %', 'R/x′d'], genRows) : null,
+    title(t('Motorlar (pano cetveli satırı)')),
+    motorTable.length ? tbl([t('Devre'), 'Pn kW', t('Yöntem'), 'kst', 'sLR kVA/kW', t('Kod'), 'cos φst', 'tst s', 'a / k', 'T_LR/Tn'], motorTable) : h('div', { class: 'muted' }, t('Motor devresi yok (devre türü "Motor").')),
+    title(t('Sıralı kalkış')),
+    h('div', {}, chk(seq, 'on', t('Sıralı kalkış senaryosunu hesapla')), ' ', chk(seq, 'unlistedOff', t('Adımlarda olmayan motorlar kapalı'))),
+    stepRows.length ? tbl(['t s', t('Kalkan motorlar'), ''], stepRows) : null,
+    h('div', { class: 'row' }, h('button', { class: 'btn small', type: 'button', onclick: () => { const t0 = seq.steps.length ? seq.steps[seq.steps.length - 1].t + st.tst : 0; seq.steps.push({ t: t0, motors: [] });
+ seq.on = true; rerender(); } }, t('+ Adım'))),
   ];
-  if (err) kids.push(h('div', { class: 'bad' }, `Hesap hatası: ${err.message}`));
+  if (err) kids.push(h('div', { class: 'bad' }, t('Hesap hatası: {message}', { message: err.message })));
   if (R) kids.push(...resultNodes(R, { h, f, tbl, td, title }));
-  kids.push(h('p', { class: 'note' }, NOTE));
+  kids.push(h('p', { class: 'note' }, NOTE()));
   el.replaceChildren(...kids.filter(Boolean));
 }
 
@@ -233,28 +231,28 @@ function caseRow(c, { h, f, td }) {
     td(c.worstBus ? `${c.worstBus.name} ${f(c.worstBus.dip, 1)}` : '—', true, { class: c.worstBus && !c.worstBus.ok ? 'bad' : '' }),
     td(lo ? `${f(lo.dip, 1)}` : '—', true, { class: lo && !lo.ok ? 'bad' : '' }),
     td(c.sources.map((s) => `${s.name} ${f(s.kVA, 0)}`).join(', '), false),
-    td(!c.converged ? 'YAKINSAMADI' : c.ok ? 'uygun' : 'aşıldı', false, { class: c.ok ? '' : 'bad' }));
+    td(!c.converged ? t('YAKINSAMADI') : c.ok ? t('uygun') : t('aşıldı'), false, { class: c.ok ? '' : 'bad' }));
 }
 
 function resultNodes(R, { h, f, tbl, td, title }) {
   const out = [];
   const st = R.settings;
-  out.push(title(`Sonuç — ${R.mode?.name || 'normal'}`));
+  out.push(title(t('Sonuç — {mode}', { mode: R.mode?.name || t('normal') })));
   for (const i of R.issues) out.push(h('div', { style: `color:${SEVC[i.severity] || 'inherit'};font-size:11px` }, `${i.severity === 'error' ? '✖' : i.severity === 'warn' ? '⚠' : 'ℹ'} ${i.text}`));
-  const head = ['Durum', 'Kalkan', 'Motor ucu çökme %', 'U %Un', 'Yaklaşık %', 'En kötü bara %', 'Diğer yük en büyük %', 'Kaynak kVA', 'Sonuç'];
-  if (R.cases.length) { out.push(title('Her motor tek tek')); out.push(tbl(head, R.cases.map((c) => caseRow(c, { h, f, td })))); }
+  const head = [t('Durum'), t('Kalkan'), t('Motor ucu çökme %'), 'U %Un', t('Yaklaşık %'), t('En kötü bara %'), t('Diğer yük en büyük %'), t('Kaynak kVA'), t('Sonuç')];
+  if (R.cases.length) { out.push(title(t('Her motor tek tek'))); out.push(tbl(head, R.cases.map((c) => caseRow(c, { h, f, td })))); }
   if (R.sequence) {
-    out.push(title(`Sıralı kalkış${R.sequence.ok ? '' : ' — sınır aşıldı'}`));
+    out.push(title(t('Sıralı kalkış{exceeded}', { exceeded: R.sequence.ok ? '' : t(' — sınır aşıldı') })));
     out.push(tbl(head, R.sequence.steps.map((c) => caseRow(c, { h, f, td }))));
   }
   // en kötü durumun bara tablosu
   const all = [...R.cases, ...(R.sequence?.steps || [])];
   const worst = all.reduce((w, c) => (c.worstBus && (w == null || c.worstBus.dip > w.worstBus.dip) ? c : w), null);
   if (worst) {
-    out.push(title(`Baralar — en kötü durum: ${worst.label}`));
-    out.push(tbl(['Bara', 'U önce %', 'U kalkış %', 'Çökme %', 'Sk MVA'], worst.buses.map((b) => h('tr', { 'data-bus': b.id }, td(b.name, false), td(f(b.Upre, 2)), td(f(b.Ust, 2)), td(f(b.dip, 2), true, { class: b.ok ? '' : 'bad' }), td(f(b.Sk, 2))))));
+    out.push(title(t('Baralar — en kötü durum: {label}', { label: worst.label })));
+    out.push(tbl([t('Bara'), t('U önce %'), t('U kalkış %'), t('Çökme %'), 'Sk MVA'], worst.buses.map((b) => h('tr', { 'data-bus': b.id }, td(b.name, false), td(f(b.Upre, 2)), td(f(b.Ust, 2)), td(f(b.dip, 2), true, { class: b.ok ? '' : 'bad' }), td(f(b.Sk, 2))))));
   }
-  out.push(h('div', { class: 'muted', style: 'font-size:11px' }, `Eşikler: motor ucu çökme ≤ %${f(st.dipMotor, 0)}, U ≥ %${f(st.uMinMotor, 0)} Un; diğer çökme ≤ %${f(st.dipOther, 0)}, U ≥ %${f(st.uMinOther, 0)} Un (kullanıcı / yaygın uygulama).`));
+  out.push(h('div', { class: 'muted', style: 'font-size:11px' }, t('Eşikler: motor ucu çökme ≤ %{dipMotor}, U ≥ %{uMinMotor} Un; diğer çökme ≤ %{dipOther}, U ≥ %{uMinOther} Un (kullanıcı / yaygın uygulama).', { dipMotor: f(st.dipMotor, 0), uMinMotor: f(st.uMinMotor, 0), dipOther: f(st.dipOther, 0), uMinOther: f(st.uMinOther, 0) })));
   return out;
 }
 
@@ -263,28 +261,28 @@ registerReportSection((D, ctx = {}) => {
   const raw = getHost()?.project?.()?.ext?.[KEY];
   if (!raw || raw.report === false) return;
   let r;
-  try { r = computeMotorStart({ list: ctx.list, source: ctx.src }); } catch (err) { D.para(`Motor kalkışı hesaplanamadı: ${err.message}`, 9); return; }
+  try { r = computeMotorStart({ list: ctx.list, source: ctx.src }); } catch (err) { D.para(tOut('Motor kalkışı hesaplanamadı: {message}', { message: err.message }), 9); return; }
   if (r?.R) msReport(D, r.R);
 });
 
 /** Rapor bölümü (PdfDoc) — test edilebilir */
 export function msReport(D, R, { top = 30 } = {}) {
-  const f = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
+  const f = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
   const st = R.settings;
-  D.heading('Motor kalkışı (statik) ve gerilim çökmesi', 2);
+  D.heading(tOut('Motor kalkışı (statik) ve gerilim çökmesi'), 2);
   D.kv([
-    ['İşletme modu', R.mode?.name || 'normal'],
-    ['Yöntem', 'Kalkan motor kilitli rotor empedansıyla (Z_LR = Un²/S_LR, S_LR = kst·Pn/(η·cos φ)); ağ yük akışıyla yeniden çözülür'],
-    ['Jeneratör', R.gen.length ? 'geçici reaktans x′d arkasında sabit EMK (kalkış öncesi durumdan)' : 'beslemede jeneratör yok'],
-    ['Eşikler', `motor ucu çökme ≤ %${f(st.dipMotor, 0)}, U ≥ %${f(st.uMinMotor, 0)} Un; diğer çökme ≤ %${f(st.dipOther, 0)}, U ≥ %${f(st.uMinOther, 0)} Un (kullanıcı / yaygın uygulama)`],
+    [tOut('İşletme modu'), R.mode?.name || tOut('normal')],
+    [tOut('Yöntem'), tOut('Kalkan motor kilitli rotor empedansıyla (Z_LR = Un²/S_LR, S_LR = kst·Pn/(η·cos φ)); ağ yük akışıyla yeniden çözülür')],
+    [tOut('Jeneratör'), R.gen.length ? tOut('geçici reaktans x′d arkasında sabit EMK (kalkış öncesi durumdan)') : tOut('beslemede jeneratör yok')],
+    [tOut('Eşikler'), tOut('motor ucu çökme ≤ %{dipMotor}, U ≥ %{uMinMotor} Un; diğer çökme ≤ %{dipOther}, U ≥ %{uMinOther} Un (kullanıcı / yaygın uygulama)', { dipMotor: f(st.dipMotor, 0), uMinMotor: f(st.uMinMotor, 0), dipOther: f(st.dipOther, 0), uMinOther: f(st.uMinOther, 0) })],
   ], 8.5, 40);
-  if (R.motors.length) D.table([{ t: 'Motor', w: 30 }, { t: 'Pn kW', w: 9, align: 'right' }, { t: 'S giriş kVA', w: 11, align: 'right' }, { t: 'kst', w: 7, align: 'right' }, { t: 'S_LR kVA', w: 11, align: 'right' }, { t: 'cos φst', w: 9, align: 'right' }, { t: 'Yöntem', w: 23 }],
+  if (R.motors.length) D.table([{ t: tOut('Motor'), w: 30 }, { t: 'Pn kW', w: 9, align: 'right' }, { t: tOut('S giriş kVA'), w: 11, align: 'right' }, { t: 'kst', w: 7, align: 'right' }, { t: 'S_LR kVA', w: 11, align: 'right' }, { t: 'cos φst', w: 9, align: 'right' }, { t: tOut('Yöntem'), w: 23 }],
     R.motors.slice(0, top).map((m) => [m.name, f(m.md.Pn, 1), f(m.md.Sin, 1), f(m.md.kst, 2), f(m.md.SLR, 1), f(m.md.cosst, 2), m.md.methodLabel]), { pt: 7.3 });
   const rows = [...R.cases, ...(R.sequence?.steps || [])].slice(0, top).map((c) => {
     const wm = c.motorsAt.reduce((w, m) => (m.dip != null && (w == null || m.dip > w.dip) ? m : w), null);
-    return [c.kind === 'step' ? `Sıralı ${c.label}` : c.label, f(wm?.dip, 1), f(wm?.Ust, 1), c.worstBus ? `${c.worstBus.name} ${f(c.worstBus.dip, 1)}` : '—', !c.converged ? 'YAKINSAMADI' : c.ok ? 'uygun' : 'aşıldı'];
+    return [c.kind === 'step' ? tOut('Sıralı {label}', { label: c.label }) : c.label, f(wm?.dip, 1), f(wm?.Ust, 1), c.worstBus ? `${c.worstBus.name} ${f(c.worstBus.dip, 1)}` : '—', !c.converged ? tOut('YAKINSAMADI') : c.ok ? tOut('uygun') : tOut('aşıldı')];
   });
-  if (rows.length) D.table([{ t: 'Durum', w: 40 }, { t: 'Motor çökme %', w: 13, align: 'right' }, { t: 'U %Un', w: 10, align: 'right' }, { t: 'En kötü bara %', w: 22, align: 'right' }, { t: 'Sonuç', w: 15 }], rows, { pt: 7.3 });
-  for (const i of R.issues.filter((x) => x.severity !== 'info').slice(0, 20)) D.para(`${i.severity === 'error' ? 'Hata' : 'Uyarı'}: ${i.text}`, 7.8);
+  if (rows.length) D.table([{ t: tOut('Durum'), w: 40 }, { t: tOut('Motor çökme %'), w: 13, align: 'right' }, { t: 'U %Un', w: 10, align: 'right' }, { t: tOut('En kötü bara %'), w: 22, align: 'right' }, { t: tOut('Sonuç'), w: 15 }], rows, { pt: 7.3 });
+  for (const i of R.issues.filter((x) => x.severity !== 'info').slice(0, 20)) D.para(`${i.severity === 'error' ? tOut('Hata') : tOut('Uyarı')}: ${i.text}`, 7.8);
   D.para(`Kaynaklar: ${REFS.guide}; ${REFS.slr}; ${REFS.gen}; ${REFS.lf}.`, 7.5, { color: '0.3 0.3 0.35', gap: 0.4 });
 }
