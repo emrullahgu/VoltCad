@@ -225,6 +225,7 @@ Plan: `docs/arastirma/2026-12-13-dalga-4-plani.md`. Çizim verisi ve kişisel ve
 | Render sahnesi `vcrender/1`: kameralar (glTF 2.0 kamera modeli), EV pozlama, ışık sahnesi bağı (RSAHNE, RKAMERA) | [renderscene](docs/features/renderscene.md) |
 | B-rep modülü (OCCT WASM) çalışma zamanı: onaylı tek seferlik indirme, SHA-256 doğrulama, yerel önbellek, işçi + satır içi yedek (OCCT komutu) | [brep-runtime](docs/features/brep-runtime.md) |
 | Dokunmatik kabuk: telefonda 3 noktalı alt sayfa, tablette çekmece örtüsü, güvenli alan, klavye payı, ≥ 44 px hedefler (DOKUNMATIK, DOKUNHEDEF) | [touch-shell](docs/features/touch-shell.md) |
+| Eklenti mağazası güven zinciri (TUF-lite): kök anahtarlar ve eşik, kök döndürme, timestamp, süre ve geri sarma denetimi, sürüm / anahtar iptali (4B) | [eklenti-magazasi](docs/features/eklenti-magazasi.md#güven-zinciri-tuf-lite) |
 
 ## Kurulum
 
@@ -309,7 +310,7 @@ electron/              Windows masaüstü kabuğu (app:// protokolü, dosya ili�
 
 ## Lisans
 
-GPL-3.0-or-later. DWG okuma için kullanılan [LibreDWG](https://www.gnu.org/software/libredwg/) ve [@mlightcad/libredwg-web](https://github.com/mlightcad/libredwg-web) GPLv3 lisanslıdır. `samples/` altındaki örnek çizimler LibreDWG test verisidir. İsteğe bağlı B-rep modülü [occt-wasm](https://github.com/andymai/occt-wasm) (OCCT: LGPL-2.1-only WITH OCCT-exception-1.0; sarmalayıcı MIT OR Apache-2.0) kuruluma dahil değildir, ilk kullanımda onayla indirilir; bu yazılım Open CASCADE Technology yazılımının olanaklarını kullanır (ayrıntı: [brep-runtime](docs/features/brep-runtime.md)).
+GPL-3.0-or-later. DWG okuma için kullanılan [LibreDWG](https://www.gnu.org/software/libredwg/) ve [@mlightcad/libredwg-web](https://github.com/mlightcad/libredwg-web) GPLv3 lisanslıdır. `samples/` altındaki örnek çizimler LibreDWG test verisidir. İsteğe bağlı B-rep modülü [occt-wasm](https://github.com/andymai/occt-wasm) (OCCT: LGPL-2.1-only WITH OCCT-exception-1.0; sarmalayıcı MIT OR Apache-2.0) kuruluma dahil değildir, ilk kullanımda onayla indirilir; bu yazılım Open CASCADE Technology yazılımının olanaklarını kullanır (ayrıntı: [brep-runtime](docs/features/brep-runtime.md)). Mağaza imzalarında WebCrypto Ed25519 yoksa yedek doğrulayıcı olarak [@noble/ed25519](https://github.com/paulmillr/noble-ed25519) (MIT) kullanılır.
 
 ## AutoCAD ile kapsam karşılaştırması
 
