@@ -42,6 +42,21 @@ const PUBKEY_B64_RE = /^[A-Za-z0-9+/]{43}=$/;
 const SIG_B64_RE = /^[A-Za-z0-9+/]{86}==$/;
 const BAD_TEXT_RE = /[\u0000-\u001f\u007f‪-‮⁦-⁩]/;
 const posInt = (v) => Number.isSafeInteger(v) && v >= 1;
+
+// Küçük mertebeli (small-order) Ed25519 noktaları: y ∈ {0, 1, p−1, ±y₈} (mod p). Mertebe 1/2/4/8 olan 8 noktanın hepsi bu
+// y değerlerinden birini taşır (x işaret biti ayrı); y ≥ p kanonik olmayan kodlamalar da mod p ile yakalanır. Bu anahtarlar
+// WebCrypto / OpenSSL'de "R = özdeş, S = 0" ile her iletiye geçerli imza verebilir, noble katı kipte reddeder: doğrulayıcılar
+// arasında farklı karar olmaması için kökte hiç kabul edilmez (RFC 8032 §5.1.7 kodlaması; liste libsodium ile aynı küme).
+const ED_P = (1n << 255n) - 19n;
+const ED_Y8 = 0x05fc536d880238b13933c6d305acdfd5f098eff289f4c345b027b2c28f95e826n; // mertebe-8 noktalarının y'si (diğeri p − y₈)
+const SMALL_ORDER_Y = new Set([0n, 1n, ED_P - 1n, ED_Y8, ED_P - ED_Y8]);
+/** 32 baytlık Ed25519 genel anahtarı küçük mertebeli bir noktayı mı kodluyor (kanonik olmayan y ≥ p dahil) */
+export function isSmallOrderKey(raw) {
+  if (!(raw instanceof Uint8Array) || raw.length !== 32) return false;
+  let y = 0n;
+  for (let i = 31; i >= 0; i--) y = (y << 8n) | BigInt(i === 31 ? raw[i] & 0x7f : raw[i]);
+  return SMALL_ORDER_Y.has(y % ED_P);
+}
 function issue(code, path, message) { return Object.freeze({ code, path, message }); }
 
 // ---------------------------------------------------------------- doğrulayıcılar
@@ -176,6 +191,7 @@ export function validateRoot(root) {
     let raw = null;
     try { raw = typeof k.publicKey === 'string' && PUBKEY_B64_RE.test(k.publicKey) && bytesToBase64(base64ToBytes(k.publicKey)) === k.publicKey ? base64ToBytes(k.publicKey) : null; } catch { raw = null; }
     if (!raw || raw.length !== 32) { E('E_KEY', `${p}.publicKey`, t('Genel anahtar kanonik base64 (dolgulu) ve 32 bayt (Ed25519) olmalı')); return; }
+    if (isSmallOrderKey(raw)) { E('E_KEY', `${p}.publicKey`, t('Genel anahtar küçük mertebeli (zayıf) bir Ed25519 noktası; kabul edilmez')); return; }
     if (typeof k.keyid !== 'string' || k.keyid !== catalogKeyId(k.publicKey)) { E('E_KEY', `${p}.keyid`, t('Anahtar kimliği, genel anahtarın SHA-256 özeti olmalı')); return; }
     if (keys.has(k.keyid)) { E('E_DUP', `${p}.keyid`, t('Aynı anahtar iki kez listelenmiş')); return; }
     if (k.name !== undefined && (typeof k.name !== 'string' || !k.name.trim() || k.name.length > TRUST_LIMITS.nameLength || BAD_TEXT_RE.test(k.name) || k.name !== k.name.trim())) E('E_TEXT', `${p}.name`, t('{path}: 1–{max} karakter olmalı', { path: `${p}.name`, max: TRUST_LIMITS.nameLength }));
@@ -370,35 +386,46 @@ export async function verifyCatalog(catalogInput, { root, timestamp = null, requ
 
 // ---------------------------------------------------------------- uçtan uca
 
+/** catalog ve timestamp rollerinin anahtar/eşik parmak izi (state.roleKeys; döndürme tespiti için) */
+export const roleFingerprint = (root) => ({ catalog: roleSig(root, 'catalog'), timestamp: roleSig(root, 'timestamp') });
+
 /**
  * İstemci iş akışı (TUF §5 sırası): kök zinciri → timestamp → katalog. Ağ YOK: baytları çağıran getirir (store-client,
- * egress-gate üzerinden). Hata olursa güvenilen durum DEĞİŞMEZ (dönen state yalnız ok ise kullanılmalı; kök zincirinde
- * geçerli adımlar yine de saklanabilir: result.root).
+ * egress-gate üzerinden).
  *   trustedRoot: kalıcı güvenilen kök (ilk kurulumda root-keys.js'teki sabitlenmiş kök)
- *   state: { rootVersion?, timestampVersion?, catalogVersion?, catalogDigest?, revocations? }
+ *   state: { rootVersion?, roleKeys?, timestampVersion?, catalogVersion?, catalogDigest?, revocations? }
  * Dönüş: { ok, errors, warnings, root, catalog, index, state, rotated }
+ * Kalıcılık: dönen root ve state BİRLİKTE, tek atomik yazımla saklanmalı (biri olmadan öteki saklanmaz). Hata olsa da
+ * (root boş değilse) dönen state, kök zincirinde geçen adımları ve anahtar döndürme sıfırlamasını (TUF §5.3.11) içerir;
+ * timestamp/katalog ilerlemesi ve yeni iptaller yalnız ok iken yazılır. root null ise state girdiyle aynıdır.
+ * Döndürme, state.roleKeys'teki parmak iziyle (yoksa trustedRoot ile) karşılaştırılır: kök kaydedilip durum eski kalsa
+ * bile sonraki çalıştırma döndürmeyi yine görür.
  */
 export async function verifyRepository({ trustedRoot, rootChain = [], timestamp, catalog, state = {}, now = Date.now(), verifiers = DEFAULT_VERIFIERS } = {}) {
-  const out = (o) => ({ ok: false, errors: [], warnings: [], root: null, catalog: null, index: null, state, rotated: { catalog: false, timestamp: false }, ...o });
+  const noRot = { catalog: false, timestamp: false };
   const rc = await updateRootChain(trustedRoot, rootChain, { now, verifiers });
-  if (!rc.ok) return out({ errors: rc.errors, root: rc.root, rotated: rc.rotated });
+  if (!rc.root) return { ok: false, errors: rc.errors, warnings: [], root: null, catalog: null, index: null, state, rotated: noRot };
   // timestamp ya da katalog anahtarları döndürüldüyse ikisinin de geri sarma durumu silinir (TUF §5.3.11: "timestamp
   // and/or snapshot keys rotated → delete trusted timestamp and snapshot"). Görülen iptaller SİLİNMEZ (yalnız büyür).
-  const base = { ...state };
-  if (rc.rotated.timestamp || rc.rotated.catalog) { delete base.timestampVersion; delete base.catalogVersion; delete base.catalogDigest; }
+  const prev = isObj(state.roleKeys) && typeof state.roleKeys.catalog === 'string' && typeof state.roleKeys.timestamp === 'string' ? state.roleKeys : roleFingerprint(trustedRoot);
+  const cur = roleFingerprint(rc.root);
+  const rotated = { catalog: cur.catalog !== prev.catalog, timestamp: cur.timestamp !== prev.timestamp };
+  const base = { ...state, rootVersion: rc.root.version, roleKeys: cur };
+  if (rotated.timestamp || rotated.catalog) { delete base.timestampVersion; delete base.catalogVersion; delete base.catalogDigest; }
+  const out = (o) => ({ ok: false, errors: [], warnings: [], root: rc.root, catalog: null, index: null, state: base, rotated, ...o });
+  if (!rc.ok) return out({ errors: rc.errors });
   const ts = await verifyTimestamp(timestamp, { root: rc.root, state: base, now, verifiers });
-  if (!ts.ok) return out({ errors: ts.errors.map((e) => issue(e.code, `timestamp${e.path.slice(1)}`, e.message)), warnings: ts.warnings, root: rc.root, rotated: rc.rotated });
+  if (!ts.ok) return out({ errors: ts.errors.map((e) => issue(e.code, `timestamp${e.path.slice(1)}`, e.message)), warnings: ts.warnings });
   const cv = await verifyCatalog(catalog, { root: rc.root, timestamp: ts.timestamp, state: base, now, verifiers });
-  if (!cv.ok) return out({ errors: cv.errors.map((e) => issue(e.code, e.path === 'timestamp' ? e.path : `catalog${e.path.slice(1)}`, e.message)), warnings: [...ts.warnings, ...cv.warnings], root: rc.root, rotated: rc.rotated });
+  if (!cv.ok) return out({ errors: cv.errors.map((e) => issue(e.code, e.path === 'timestamp' ? e.path : `catalog${e.path.slice(1)}`, e.message)), warnings: [...ts.warnings, ...cv.warnings] });
   const newState = {
     ...base,
-    rootVersion: rc.root.version,
     timestampVersion: ts.timestamp.version,
     catalogVersion: cv.catalog.catalogVersion,
     catalogDigest: cv.digest,
     revocations: mergeRevocations(state.revocations, cv.index),
   };
-  return { ok: true, errors: [], warnings: [...ts.warnings, ...cv.warnings], root: rc.root, catalog: cv.catalog, index: cv.index, state: newState, rotated: rc.rotated };
+  return { ok: true, errors: [], warnings: [...ts.warnings, ...cv.warnings], root: rc.root, catalog: cv.catalog, index: cv.index, state: newState, rotated };
 }
 
 // ---------------------------------------------------------------- iptal

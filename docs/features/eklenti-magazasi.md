@@ -295,7 +295,10 @@ Kanonik JSON, katalogdaki ile aynıdır (`canonicalJson`, yukarıdaki RFC 8785 f
 
 ### İstemci iş akışı (`verifyRepository`)
 
-Sıra TUF §5 ile aynıdır. Herhangi bir adım başarısız olursa güvenilen durum **değişmez**.
+Sıra TUF §5 ile aynıdır. Dönen `root` ve `state` **birlikte, tek atomik yazımla** saklanmalıdır (biri olmadan öteki
+yazılmaz). Bir adım başarısız olursa timestamp/katalog ilerlemesi ve yeni iptaller yazılmaz; ama kök zincirinde geçen
+adımlar (`root`) ve anahtar döndürme sıfırlaması (aşağıda 2) dönen `state` içindedir. Güvenilen kök okunamazsa
+(`root: null`) `state` girdiyle aynıdır.
 
 1. **Kök zinciri** (`updateRootChain`, TUF §5.3). Güvenilen kökten başlayıp N+1, N+2 … sırayla uygulanır. Her yeni kök
    hem **önceki** kökün root eşiğiyle hem de **kendi** root eşiğiyle imzalı olmalıdır (§5.3.4–5.3.5). Sürüm tam olarak
@@ -303,12 +306,15 @@ Sıra TUF §5 ile aynıdır. Herhangi bir adım başarısız olursa güvenilen d
    yalnız zincirin sonundaki kökün süresi denetlenir (§5.3.10). Zincir en çok 64 adımdır.
 2. **Anahtar döndürme** (§5.3.11). Timestamp ya da katalog rolünün anahtar listesi veya eşiği değiştiyse ikisinin de
    geri sarma durumu silinir. Bu, sızan çevrimiçi anahtarla sürümü ileri sarılmış bir depodan kurtulmayı sağlar.
-   Görülen iptaller silinmez.
+   Görülen iptaller silinmez. Döndürme, durumdaki `roleKeys` parmak iziyle (`roleFingerprint`: catalog ve timestamp
+   rollerinin sıralı keyid listesi ve eşiği; eski durumda yoksa `trustedRoot` ile) karşılaştırılır; sıfırlama yalnız bu
+   çalıştırmanın girdisinden türetilmez, dönen durumun parçasıdır. Böylece kök zinciri geçip timestamp süresi geçmiş
+   olsa bile (kısmi çalıştırma) kök ve durum birlikte saklanır ve sonraki çalıştırma kilitlenmez.
 3. **Timestamp** (§5.4): timestamp eşiği → sürüm geri sarması (timestamp sürümü ve gösterdiği `catalogVersion`) → süre.
 4. **Katalog** (§5.5–5.6): yapı (`validateCatalog`, imza zorunlu) → özet ve sürüm timestamp ile aynı mı (`E_DIGEST`,
    `E_VERSION_MISMATCH`) → catalog eşiği → `catalogVersion` geri sarması (`E_ROLLBACK`) → aynı sürüm farklı içerik
    (`E_FORK`) → süre (`E_EXPIRED`).
-5. **Yeni durum**: `{ rootVersion, timestampVersion, catalogVersion, catalogDigest, revocations }`. Çağıran bunu
+5. **Yeni durum**: `{ rootVersion, roleKeys, timestampVersion, catalogVersion, catalogDigest, revocations }`. Çağıran bunu
    kalıcı saklar ve sonraki doğrulamaya `state` olarak verir.
 
 Süre sınırı kapsayıcıdır: `now ≥ expires` süresi geçmiş sayılır. Okunamayan tarih de süresi geçmiş sayılır.
@@ -345,9 +351,12 @@ Ed25519 (RFC 8032). Sıra plugin-host `checkSignature` ile aynıdır:
 Hiçbir doğrulayıcı çalışmazsa imza **sayılmaz** ve `E_UNVERIFIABLE` döner; "imzasız kabul et" yolu yoktur.
 Çapraz test: üç doğrulayıcı aynı geçerli imzayı kabul eder; bozuk imza, değişmiş ileti, başka anahtar ve
 kanonik olmayan S (S + L, değiştirilebilirlik) üçünde de reddedilir; RFC 8032 §7.1 TEST 1 vektörü üçünde de geçer.
-Bilinen fark: noble katı kipte küçük mertebeli (small-order) genel anahtarları reddeder, OpenSSL tabanlı
-doğrulayıcılar bunu ayrıca denetlemeyebilir. Anahtarlar yalnız güvenilen kökten geldiği için bu fark saldırı yüzeyi
-oluşturmaz.
+Küçük mertebeli (small-order) genel anahtarlar: WebCrypto ve Node/OpenSSL, özdeş nokta gibi bir anahtarla
+"R = özdeş, S = 0" imzasını HER ileti için geçerli sayar; noble katı kipte reddeder. Yani böyle bir anahtar bir rolde
+eşik 1 ile listelenirse herkes katalog ve timestamp üretebilir ve aynı üst veri ortama göre farklı karar alır (hatalı
+kök töreni ya da araç, içe aktarılan kurumsal kök — K-S8). Bu yüzden `validateRoot` küçük mertebeli 8 noktayı ve
+kanonik olmayan (y ≥ p) kodlamalarını `E_KEY` ile reddeder (`isSmallOrderKey`: y mod p ∈ {0, 1, p−1, ±y₈}, libsodium
+ile aynı küme). Kök bu anahtarı içeremediği için doğrulayıcılar arasında bu fark kalmaz.
 
 ### Güven çapası (`root-keys.js`)
 

@@ -52,5 +52,6 @@
   "Aynı katalog sürümü ({version}) farklı içerikle yayımlanmış": "The same catalog version ({version}) was published with different content",
   "Katalogun süresi geçmiş ({expires})": "The catalog has expired ({expires})",
   "Bu eklenti sürümü ({key}) mağaza tarafından iptal edildi": "This plugin version ({key}) was revoked by the store",
-  "Paketi imzalayan anahtar ({keyid}) iptal edildi": "The key that signed the package ({keyid}) was revoked"
+  "Paketi imzalayan anahtar ({keyid}) iptal edildi": "The key that signed the package ({keyid}) was revoked",
+  "Genel anahtar küçük mertebeli (zayıf) bir Ed25519 noktası; kabul edilmez": "The public key is a small-order (weak) Ed25519 point and is not accepted"
 }

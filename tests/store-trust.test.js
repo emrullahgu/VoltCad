@@ -186,7 +186,7 @@ test('catalogVersion geri sarması reddedilir (timestamp ve katalog üzerinden);
   assert.equal(ok.state.timestampVersion, 6);
   const back = await T.verifyRepository({ trustedRoot: ROOT1, timestamp: makeTs(cat7, { version: 7 }), catalog: cat7, state: ok.state, now: NOW, verifiers: NODE });
   assert.deepEqual(codes(back), ['E_ROLLBACK']);
-  assert.equal(back.state, ok.state, 'hata durumunda durum değişmez');
+  assert.deepEqual(back.state, ok.state, 'hata durumunda durum (değer olarak) değişmez');
 });
 
 test('katalog timestamp ile eşleşmeli: özet ve sürüm; timestamp zorunlu', async () => {
@@ -266,6 +266,83 @@ test('anahtar döndürmede geri sarma durumu sıfırlanır, iptaller korunur (TU
   assert.equal(r.state.catalogVersion, 3);
   assert.equal(r.state.rootVersion, 2);
   assert.deepEqual(r.state.revocations.versions, ['tr.ornek.sayac@1.0.0']);
+});
+
+test('döndürme sıfırlaması dönen durumda: kısmi çalıştırmadan sonra kök ve durum birlikte saklanınca kilitlenme olmaz (TUF §5.3.11)', async () => {
+  // t1 sızdı, saldırgan timestamp sürümünü ileri sardı; kök v2 timestamp anahtarını t2'ye döndürür
+  const root2 = signRoot(makeRoot({ version: 2, timestamp: ['t2'] }), ['r1', 'r2', 'r3']);
+  const cat = makeCatalog({ catalogVersion: 3, revocations: { versions: [], keys: [] } });
+  const tsOld = makeTs(cat, { version: 2, expires: PAST, signers: ['t2'] });
+  const tsNew = makeTs(cat, { version: 2, signers: ['t2'] });
+  const leaked = { timestampVersion: 1000000, catalogVersion: 1000000, catalogDigest: 'e'.repeat(64), revocations: { versions: ['tr.ornek.sayac@1.0.0'], keys: [] } };
+  // 1. çalıştırma: kök zinciri geçer, timestamp süresi geçmiş → hata; ama dönen durum sıfırlanmış ve kök v2'yi gösterir
+  const r1 = await T.verifyRepository({ trustedRoot: ROOT1, rootChain: [root2], timestamp: tsOld, catalog: cat, state: leaked, now: NOW, verifiers: NODE });
+  assert.equal(r1.ok, false);
+  assert.deepEqual(codes(r1), ['E_EXPIRED']);
+  assert.equal(r1.root.version, 2);
+  assert.deepEqual(r1.rotated, { catalog: false, timestamp: true });
+  assert.equal(r1.state.rootVersion, 2);
+  assert.equal(r1.state.timestampVersion, undefined);
+  assert.equal(r1.state.catalogVersion, undefined);
+  assert.equal(r1.state.catalogDigest, undefined);
+  assert.deepEqual(r1.state.revocations, leaked.revocations, 'iptaller korunur');
+  assert.deepEqual(r1.state.roleKeys, T.roleFingerprint(root2));
+  // 2. çalıştırma: kök ve durum birlikte saklandı → geçerli t2 timestamp'ı kabul edilir
+  const r2 = await T.verifyRepository({ trustedRoot: r1.root, timestamp: tsNew, catalog: cat, state: r1.state, now: NOW, verifiers: NODE });
+  assert.ok(r2.ok, JSON.stringify(r2.errors));
+  assert.equal(r2.state.timestampVersion, 2);
+  // yalnız kök saklanıp durum eski kaldıysa (roleKeys v1 parmak izi): döndürme parmak iziyle yine görülür
+  const staleState = { ...leaked, roleKeys: T.roleFingerprint(ROOT1) };
+  const r3 = await T.verifyRepository({ trustedRoot: root2, timestamp: tsNew, catalog: cat, state: staleState, now: NOW, verifiers: NODE });
+  assert.ok(r3.ok, JSON.stringify(r3.errors));
+  assert.deepEqual(r3.rotated, { catalog: false, timestamp: true });
+  // döndürme yoksa ileri sarılmış durum korunur (sıfırlama yalnız döndürmede)
+  const r4 = await T.verifyRepository({ trustedRoot: root2, timestamp: tsNew, catalog: cat, state: { ...leaked, roleKeys: T.roleFingerprint(root2) }, now: NOW, verifiers: NODE });
+  assert.ok(codes(r4).includes('E_ROLLBACK'));
+  assert.equal(r4.state.timestampVersion, 1000000);
+  // geçersiz güvenilen kök: durum aynen döner
+  const r5 = await T.verifyRepository({ trustedRoot: null, timestamp: tsNew, catalog: cat, state: leaked, now: NOW, verifiers: NODE });
+  assert.equal(r5.state, leaked);
+});
+
+test('küçük mertebeli (small-order) genel anahtarlar kökte reddedilir; doğrulayıcılar arası farkı kapatır', async () => {
+  const hex = (h) => new Uint8Array(Buffer.from(h, 'hex'));
+  const small = [
+    '0100000000000000000000000000000000000000000000000000000000000000', // özdeş (mertebe 1)
+    'ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f', // mertebe 2
+    '0000000000000000000000000000000000000000000000000000000000000000', // mertebe 4
+    '0000000000000000000000000000000000000000000000000000000000000080', // mertebe 4 (x işareti)
+    '26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05', // mertebe 8
+    '26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85',
+    'c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a',
+    'c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa',
+    'edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f', // y = p (kanonik olmayan 0)
+    'eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f', // y = p + 1 (kanonik olmayan 1)
+    '0100000000000000000000000000000000000000000000000000000000000080', // özdeş, x işareti
+  ];
+  const ed = await import('@noble/ed25519');
+  for (const h of small) {
+    assert.ok(T.isSmallOrderKey(hex(h)), h);
+    let pt = null;
+    try { pt = ed.Point.fromBytes(hex(h), true); } catch { pt = null; }
+    if (pt) assert.ok(pt.isSmallOrder(), `noble de küçük mertebe: ${h}`);
+  }
+  for (const k of Object.values(KEYS)) assert.equal(T.isSmallOrderKey(k.raw), false, 'gerçek anahtarlar etkilenmez');
+  // önceki davranışın kanıtı: özdeş anahtar + (R = özdeş, S = 0) her iletiyi WebCrypto ve Node'da geçirir, noble'da geçirmez
+  const A = hex(small[0]);
+  const forged = new Uint8Array(64); forged[0] = 1;
+  const msg = new TextEncoder().encode('sahte katalog');
+  assert.equal(await T.nobleVerify(msg, forged, A), false);
+  // kök bu anahtarı catalog rolüne koyarsa yapı denetimi E_KEY ile reddeder
+  const pub = P.bytesToBase64(A);
+  const bad = makeRoot();
+  bad.keys.push({ keyid: C.catalogKeyId(pub), publicKey: pub, name: 'zayif' });
+  bad.roles.catalog = { keyids: [C.catalogKeyId(pub)], threshold: 1 };
+  const v = T.validateRoot(signRoot(bad, ['r1', 'r2', 'r3']));
+  assert.equal(v.ok, false);
+  assert.ok(v.errors.some((e) => e.code === 'E_KEY' && e.path === `$.keys[${bad.keys.length - 1}].publicKey`), JSON.stringify(v.errors));
+  // dolayısıyla bu anahtarla "imzalanmış" katalog hiçbir ortamda kabul edilmez
+  assert.equal((await T.verifyInitialRoot(signRoot(bad, ['r1', 'r2', 'r3']), { now: NOW, verifiers: NODE })).ok, false);
 });
 
 // ---------------------------------------------------------------- iptal
