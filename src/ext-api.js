@@ -682,3 +682,13 @@ export function registerCollabField(f) {
   return () => { const i = registry.collabFields.indexOf(rec); if (i >= 0) registry.collabFields.splice(i, 1); };
 }
 export function collabFields() { return registry.collabFields.slice(); }
+// --- Dalga 4: agent-providers ---
+// Yapay zekâ ajanı sağlayıcıları (src/agent/providers/*, electron/ipc/agent.cjs, src/ext/agent-providers.js;
+// docs/features/agent-providers.md). Anthropic Claude, OpenAI uyumlu uç noktalar, yerel Ollama. Bütün istekler çıkış
+// kapısından geçer; bulut sağlayıcı varsayılan kapalıdır (sağlayıcı + proje başına rıza).
+//   agentProviders() → sağlayıcı yöneticisi ya da null: {list, get, upsert, remove, provider(id?) (runAgent sağlayıcısı),
+//       listModels(id?), setModel, active, setActive, scope, setScope, keys, onChange}
+//   setAgentProviders(manager)   (src/ext/agent-providers.js kurar)
+let agentProviderManager = null;
+export function setAgentProviders(m) { agentProviderManager = m || null; }
+export function agentProviders() { return agentProviderManager; }
