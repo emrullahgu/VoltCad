@@ -21,7 +21,9 @@ Uzun bas anında cihaz destekliyorsa kısa bir titreşim verilir (`navigator.vib
 Parmak noktayı örttüğü için büyüteç parmağın altındaki bölgeyi 2,5 kat büyütüp parmağın üstünde gösterir. Üstte yer yoksa parmağın yanına geçer. Büyütecin tam ortası, parmak kalkınca konacak noktadır. Nesne yakalama (OSNAP) varsa yakalanan nokta ortadadır ve artı işareti sarı olur.
 
 - Nokta **parmak kalkınca** konur (WCAG 2.2 2.5.2 İşaretçi iptali).
-- İptal yolları: parmağı çizim alanının dışına çıkarıp kaldırmak, ikinci parmakla dokunmak ya da Esc. İptalde nokta konmaz.
+- İptal yolları: parmağı çizim alanının dışına çıkarıp kaldırmak, ikinci parmakla dokunmak ya da Esc. İptalde nokta konmaz Esc yalnız büyüteci iptal eder; etkin komut (LINE vb.) sürer.
+- Uzun bas zamanlayıcısı geç kalırsa (ör. büyük çizim yeniden çizilirken) ve parmak 500 ms sonra kalkarsa büyüteç açılmaz; araçta yakalanan nokta kalkışta doğrudan konur, seçimde nesne eklenir / çıkarılır.
+- Seçimde (araç yokken) editör parmağı kaydırmaya çevirdiyse (> 6 px) uzun bas eylemi yapılmaz.
 - Uzun bas istemeyenler için `BUYUTEC` komutu (ya da büyüteç düğmesi) büyüteci araçtayken **her dokunuşta** açar. Zamanlama gerekmez.
 
 ### Kalem ve parmak ayrımı

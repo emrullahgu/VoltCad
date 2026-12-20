@@ -9,7 +9,7 @@
   "Dokunmatik jestler: kapalı": "Touch gestures: off",
   "Büyüteç: araçta her dokunuşta": "Loupe: on every touch during a tool",
   "Büyüteç: araçta uzun basınca": "Loupe: on long press during a tool",
-  "Seçim: {n} nesne (uzun bas: ekle / çıkar)": "Selection: {n} objects (long press: add / remove)",
+  "Seçim: {n} nesne (uzun bas: ekle / çıkar)": { "one": "Selection: {n} object (long press: add / remove)", "other": "Selection: {n} objects (long press: add / remove)" },
   "Büyüteç iptal edildi — nokta konmadı": "Loupe cancelled — no point placed",
   "Dokunmatik gezinme": "Touch navigation",
   "Sığdır": "Zoom extents"

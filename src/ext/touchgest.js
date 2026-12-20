@@ -9,7 +9,7 @@
 import {
   registerCommand, registerAction, registerSysvar, getSysvar, setSysvar, registerInit, registerPointerFilter, getHost,
 } from '../ext-api.js';
-import { t } from '../i18n.js';
+import { t, tn } from '../i18n.js';
 import { createGestureRecognizer, toGestureEvent, gestureAction, pointerKind } from '../touch/gestures.js';
 import { createLoupeSession, loupePlacement, loupeSource, LOUPE_DEFAULTS } from '../touch/loupe.js';
 
@@ -111,7 +111,7 @@ function toggleSelect(ed, sx, sy) {
   if (ed.sel.has(id)) grp.forEach((x) => ed.sel.delete(x)); else grp.forEach((x) => ed.sel.add(x));
   ed.selectionChanged();
   ed.r.request();
-  ed.app.message?.(t('Seçim: {n} nesne (uzun bas: ekle / çıkar)', { n: ed.sel.size }));
+  ed.app.message?.(tn('Seçim: {n} nesne (uzun bas: ekle / çıkar)', ed.sel.size));
 }
 
 // ------------------------------------------------------------------ büyüteç arayüzü
@@ -206,14 +206,23 @@ function cancelLoupe(ed) {
 
 function onLongPress(g, ed) {
   if (penMode() && own) return; // kalem kipinde parmak yalnız gezinir
+  if (loupe && loupe.id === g.id) return; // VCLOUPE=1: büyüteç bu parmakta zaten açık
+  // Editör bu parmağı kaydırmaya çevirdiyse (dokunmatik seçimde > 6 px, src/editor.js onMove) kullanıcı kaydırıyordu:
+  // tanıyıcının 8 px eşiği altında kalsa da uzun bas eylemi yapılmaz.
+  if (!own && ed.drag?.kind === 'pan') return;
   const tool = !!ed.tool;
   const hit = !tool && hitAt(ed, g.x, g.y) != null;
   const a = gestureAction(g, { tool, hit });
   own = true;
   release(ed, g.id);
   haptic();
+  // Parmak zaten kalktı (ana iş parçacığı meşgulken zamanlayıcı geç kaldı; 'longpress' + 'pressend' aynı 'up'
+  // olayında geldi): büyüteç açılmaz — açılsa onu kapatacak kalkış olmaz. Araçta yakalanan nokta hemen konur.
+  const lifted = !R.isTracked(g.id);
   if (a === 'toggle-select') toggleSelect(ed, g.x, g.y);
-  else if (a === 'loupe') startLoupe(ed, g.id, g.x, g.y, tool ? 'place' : 'inspect');
+  else if (a === 'loupe' && lifted) {
+    if (tool && ed.tool.onPoint) { ed.updateCursor(g.x, g.y); ed.tool.onPoint(ed.point()); ed.r.request(); }
+  } else if (a === 'loupe') startLoupe(ed, g.id, g.x, g.y, tool ? 'place' : 'inspect');
 }
 
 function handle(out, ed) {
@@ -221,6 +230,7 @@ function handle(out, ed) {
     switch (g.type) {
       case 'longpress': onLongPress(g, ed); break;
       case 'presscancel': case 'pinchstart': cancelLoupe(ed); break;
+      case 'pressend': if (loupe && loupe.id === g.id) endLoupe(ed, g.x, g.y); break; // güvenlik: büyüteç kalkışsız kalmasın
       case 'pan': if (own && !loupe) ed.r.panBy(g.dx, g.dy); break;
       case 'pinch': if (own) { ed.r.panBy(g.dx, g.dy); ed.r.zoomAt(g.cx, g.cy, g.ds); } break;
       case 'doubletap': case 'twofingertap': case 'threefingertap': {
@@ -274,11 +284,13 @@ export function touchPointerFilter(type, e, ed) {
   const out = R.feed(ev);
   schedule();
   const rejected = out.some((g) => g.type === 'rejected');
+  let loupeEnded = false;
   if (loupe && loupe.id === e.pointerId) {
     if (type === 'move') moveLoupe(ed, x, y);
-    else if (type === 'up') endLoupe(ed, x, y);
+    else if (type === 'up') { endLoupe(ed, x, y); loupeEnded = true; }
   }
-  handle(out, ed);
+  // Büyüteç bu kalkışta nokta koyduysa aynı parmağın geç gelen uzun bas / bırakış olayları ikinci kez işlenmez.
+  handle(loupeEnded ? out.filter((g) => !(g.id === e.pointerId && (g.type === 'longpress' || g.type === 'pressend'))) : out, ed);
   if (type === 'down' && !rejected && !own && R.touchCount === 1) {
     if (penMode()) own = true;
     else if (ed.tool && sv('VCLOUPE', 0) === 1) { own = true; startLoupe(ed, e.pointerId, x, y, 'place'); }
@@ -320,7 +332,12 @@ registerInit((host) => {
   window.addEventListener('dblclick', (e) => {
     if (now() < suppressDblUntil && e.target === host.editor?.canvas) { e.stopImmediatePropagation(); e.preventDefault(); }
   }, true);
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && loupe) { cancelLoupe(lastEd); own = false; } }, true);
+  // Esc yalnız büyüteci iptal eder; etkin komut (LINE vb.) sürer — src/main.js genel Esc işleyicisine ulaşmaz.
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !loupe) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    cancelLoupe(lastEd); own = false;
+  }, true);
 
   const wrap = host.editor?.canvas?.parentElement;
   if (!wrap || wrap.querySelector('.vc-touchnav')) return;

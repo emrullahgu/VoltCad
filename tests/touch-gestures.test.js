@@ -391,3 +391,62 @@ test('süzgeç: kalem görülünce parmak yalnız gezinir, kalem değerken avuç
     resolve();
   }, GESTURE_DEFAULTS.penGraceMs + 30));
 });
+
+// ------------------------------------------------------------------ inceleme düzeltmeleri
+
+const busyWait = (ms) => { const end = performance.now() + ms; while (performance.now() < end) { /* ana iş parçacığı meşgul */ } };
+// Önceki sınama kalem gördü (kalem kipi modül durumunda kalır); bu sınamalar parmağı kalem kipi dışında sınar.
+const noPen = (fn) => async () => { setSysvar('VCTOUCHPEN', 0); try { await fn(); } finally { setSysvar('VCTOUCHPEN', 1); } };
+
+test('süzgeç: zamanlayıcı geç kalıp parmak 500 ms sonra kalkarsa tam bir nokta konur, büyüteç açık kalmaz', noPen(async () => {
+  const placed = [];
+  const ed = fakeEd({ tool: { name: 'line', onPoint: (p) => placed.push(p) } });
+  assert.equal(pointerFiltered('down', PE(51, 64, 76), ed), false, 'araçta normal dokunuş editöre gider');
+  busyWait(GESTURE_DEFAULTS.longPressMs + 20); // setTimeout çalışamaz
+  assert.equal(pointerFiltered('up', PE(51, 64, 76), ed), true);
+  assert.deepEqual(placed, [[60, 80]], 'yakalanan nokta bir kez konur');
+  await new Promise((r) => setTimeout(r, 20));
+  // büyüteç açık kalsaydı bu parmak onun tarafından yutulurdu; normal dokunuş yine editöre gitmeli
+  assert.equal(pointerFiltered('down', PE(52, 300, 300), ed), false, 'büyüteç asılı kalmadı');
+  assert.equal(pointerFiltered('up', PE(52, 300, 300), ed), false);
+  assert.equal(placed.length, 1);
+}));
+
+test('süzgeç: VCLOUPE=1 ve geç kalkış: büyüteç noktayı koyar, ikinci büyüteç açılmaz', noPen(async () => {
+  const placed = [];
+  const ed = fakeEd({ tool: { name: 'line', onPoint: (p) => placed.push(p) } });
+  const prev = getSysvar('VCLOUPE');
+  setSysvar('VCLOUPE', 1);
+  try {
+    assert.equal(pointerFiltered('down', PE(53, 50, 50), ed), true);
+    busyWait(GESTURE_DEFAULTS.longPressMs + 20);
+    let started = 0;
+    ed.app.onCursor = () => { started++; }; // startLoupe imleci bildirir; kalkışta yeni büyüteç açılmamalı
+    assert.equal(pointerFiltered('up', PE(53, 51, 49), ed), true);
+    assert.deepEqual(placed, [[50, 50]]);
+    assert.equal(started, 0, 'kalkışta ikinci büyüteç açılmadı');
+  } finally { setSysvar('VCLOUPE', prev ?? 0); }
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(pointerFiltered('down', PE(54, 300, 300), ed), false, 'büyüteç asılı kalmadı');
+  pointerFiltered('up', PE(54, 300, 300), ed);
+  assert.equal(placed.length, 1);
+}));
+
+test('süzgeç: editör parmağı kaydırmaya çevirdiyse uzun bas seçimi değiştirmez', noPen(async () => {
+  const ed = fakeEd({ hits: [{ id: 7, x: 107, y: 100 }] });
+  pointerFiltered('down', PE(55, 100, 100), ed);
+  ed.drag = { kind: 'pan', last: [107, 100] }; // editör > 6 px'te kaydırmaya geçti (src/editor.js onMove)
+  pointerFiltered('move', PE(55, 107, 100), ed); // tanıyıcı için hâlâ < 8 px
+  await new Promise((r) => setTimeout(r, GESTURE_DEFAULTS.longPressMs + 40));
+  assert.equal(ed.sel.size, 0, 'nesne seçime eklenmedi');
+  assert.equal(ed.drag?.kind, 'pan', 'editörün kaydırması sürer');
+  assert.equal(pointerFiltered('up', PE(55, 107, 100), ed), false, 'kalkış editöre gider');
+}));
+
+test('Esc büyüteci iptal ederken yayılımı durdurur (komut sürer); seçim sayısı tn() ile', () => {
+  const src = read('src/ext/touchgest.js');
+  assert.match(src, /e\.key !== 'Escape' \|\| !loupe\) return;\s*e\.stopImmediatePropagation\(\)/);
+  assert.match(src, /tn\('Seçim: \{n\} nesne \(uzun bas: ekle \/ çıkar\)', ed\.sel\.size\)/);
+  const en = JSON.parse(read('src/locales/en/w4b-dokunmatik-jest.json'));
+  assert.deepEqual(Object.keys(en['Seçim: {n} nesne (uzun bas: ekle / çıkar)']), ['one', 'other']);
+});
