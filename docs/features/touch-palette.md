@@ -86,10 +86,14 @@ Komut istemi (`#cmdPrompt`) her değiştiğinde köşeli parantezli gruplar çö
 | `[E=Evet / H=Hayır] <H>` | E, H (H varsayılan, çerçeveli) |
 | `[Seç(S)/Geri al(U)] <Seç>` | S, U (S varsayılan) |
 | `[Evet/Hayır] <Evet>` | Evet, Hayır |
-| `[A=açı, şu an 0°]`, `[B=blok/sembol]` | A, B (eğik çizgi etiketin parçası) |
+| `[E=Evet H=Hayır] <Hayır>`, `[P=Polyline Ç=Çerçeveler] <Polyline: Enter>` | E, H / P, Ç: boşlukla ayrılmış seçenekler; varsayılan etiketle ya da `:` öncesiyle eşleşir |
+| `[R=yarıçap, P=polyline, şu an R=5]` | R, P: virgülle ayrılmış; anahtarla başlamayan virgül parçası (`şu an …`) nottur, çip olmaz |
+| `[I=içten (varsayılan), C=dıştan]` | I (varsayılan), C: `(varsayılan)` etiketten atılır; arayüz dilinin karşılığı da (`t('varsayılan')`) tanınır |
+| `[D=Dünya, Ö=Önceki, N=Nesne, Z<açı>=Z ekseni etrafında döndür]` | D, Ö, N, Z (Z önek çipi) |
+| `[A=açı, şu an 0°]`, `[B=blok/sembol]` | A (açı), B (blok/sembol: ardından anahtar gelmeyen eğik çizgi etiketin parçası) |
 | `[İ<iç çap> / D<dış çap>]` | İ, D: **önek** çipi. Dokununca harf komut satırına yazılır, değer klavyeyle tamamlanır. |
 
-Diğer çiplere dokunmak, o harfi komut satırına yazıp Enter'a basmakla aynıdır (`editor.input`). Birim parantezleri (`[m]`, `[A]`, `[kVA]`, `[W/m²]`, `[h/yıl]`) çip sayılmaz. Düz sözcük grubu en az iki seçenek ister ve her seçenek büyük harfle başlayan bir sözcük olmalıdır. Bir parça çözülemezse grubun tamamı atlanır. Çevrilmiş istemler (`[C=Copy / R=Reference]`) de aynı kurallarla çözülür.
+Diğer çiplere dokunmak, o harfi komut satırına yazıp Enter'a basmakla aynıdır (`editor.input`). Birim parantezleri (`[m]`, `[A]`, `[kVA]`, `[W/m²]`, `[h/yıl]`) çip sayılmaz. Düz sözcük grubu en az iki seçenek ister ve her seçenek büyük harfle başlayan bir sözcük olmalıdır. Bir parça çözülemezse grubun tamamı atlanır; `[A/A]` gibi yinelenen düz sözcükler de atlanır. Çevrilmiş istemler (`[C=Copy / R=Reference]`) de aynı kurallarla çözülür.
 
 ## Erişilebilirlik
 

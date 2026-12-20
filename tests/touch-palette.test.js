@@ -165,15 +165,20 @@ test('sıralama: son kullanılanlar yalnız eşit puanda öne geçer; boş sorgu
   // "e" ile: E (erase) tam eşleşme her zaman ilk; son kullanılan EKLE (insert) tam eşleşmeyi geçemez
   const r1 = searchEntries(es, 'e', { recent: ['cmd:insert'] });
   assert.equal(r1[0].entry.name, 'erase');
-  // eşit puanlı önekler arasında son kullanılan öne geçer
-  const base = searchEntries(es, 'olcu');
-  const tied = base.filter((x) => x.score === base[base.length - 1].score);
-  if (tied.length > 1) {
-    const last = tied[tied.length - 1].entry.id;
-    const r2 = searchEntries(es, 'olcu', { recent: [last] });
-    const firstTied = r2.find((x) => x.score === tied[0].score);
-    assert.equal(firstTied.entry.id, last);
-  }
+  // eşit puanlı önekler arasında son kullanılan öne geçer: 'olc' → OLC (dist) 100, OLCU (dimlin) 86,
+  // OLCEKLE (scale) ve OLCUBOL (measure) eşit 83 (aynı uzunlukta takma ad önekleri)
+  const base = searchEntries(es, 'olc');
+  assert.deepEqual(base.map((x) => [x.entry.id, x.score]), [['cmd:dist', 100], ['cmd:dimlin', 86], ['cmd:scale', 83], ['cmd:measure', 83]]);
+  const tied = base.filter((x) => x.score === 83);
+  assert.ok(tied.length > 1, 'fikstürde gerçek eşitlik olmalı');
+  // son kullanılan yoksa eşitlik kısa ana adla bozulur: SC < MEASURE
+  assert.deepEqual(tied.map((x) => x.entry.id), ['cmd:scale', 'cmd:measure']);
+  // measure son kullanılansa eşitliğin başına geçer, ama daha yüksek puanlı OLC ve OLCU'yu geçemez
+  const r2 = searchEntries(es, 'olc', { recent: ['cmd:measure'] });
+  assert.deepEqual(r2.map((x) => x.entry.id), ['cmd:dist', 'cmd:dimlin', 'cmd:measure', 'cmd:scale']);
+  // daha yüksek puanlı girdi son kullanılanlarda olmasa da sırası değişmez; kullanım sırası da eşitlikte uyulur
+  const r2b = searchEntries(es, 'olc', { recent: ['cmd:scale', 'cmd:measure'] });
+  assert.deepEqual(r2b.map((x) => x.entry.id), ['cmd:dist', 'cmd:dimlin', 'cmd:scale', 'cmd:measure']);
   // boş sorgu: son kullanılanlar kullanım sırasıyla başta, ardından alfabetik
   const r3 = searchEntries(es, '', { recent: ['cmd:scale', 'cmd:line'], limit: 0 });
   assert.deepEqual(ids(r3).slice(0, 2), ['cmd:scale', 'cmd:line']);
@@ -241,7 +246,7 @@ test('parsePromptOptions: anahtar=etiket, Etiket(K), varsayılan <K>', () => {
   assert.deepEqual(opts('Seçin [Seç(S)/Geri al(U)] <Seç>'), [['S', 'Seç', 'value', true], ['U', 'Geri al', 'value', false]]);
   assert.deepEqual(opts('ÇİZGİ — Sonraki nokta [K=Kapat] (Enter: bitir, @dx,dy / @L<açı / uzunluk)'), [['K', 'Kapat', 'value', false]]);
   assert.deepEqual(opts('Ölçü [Yatay(H)/Düşey(V)/Döndür(R)/Hizalı(A)/Yazı(T)/Geri(U)]').map((o) => o[0]), ['H', 'V', 'R', 'A', 'T', 'U']);
-  assert.deepEqual(opts('Yön [A=açı, şu an 0°]'), [['A', 'açı, şu an 0°', 'value', false]]);
+  assert.deepEqual(opts('Yön [A=açı, şu an 0°]'), [['A', 'açı', 'value', false]], "'şu an …' not; etikete katılmaz");
   assert.deepEqual(opts('Nesne [B=blok/sembol]'), [['B', 'blok/sembol', 'value', false]]);
 });
 
@@ -267,6 +272,50 @@ test('parsePromptOptions: birim köşeli parantezleri çip sayılmaz', () => {
   assert.deepEqual(opts('[K=Kopya] … [K=Kapat / R=Referans]').map((o) => o[0]), ['K', 'R']);
   // tanınmayan varsayılan yok sayılır
   assert.equal(parsePromptOptions('[E=Evet / H=Hayır] <X>').defaultKey, null);
+});
+
+test('parsePromptOptions: virgül / boşlukla ayrılmış gerçek istemler (editor.js, geomtools.js, palettes.js)', () => {
+  // WIPEOUT: boşlukla ayrılmış E/H; varsayılan etiketle (<Hayır>) eşleşir
+  assert.deepEqual(opts('WIPEOUT — Polyline silinsin mi? [E=Evet H=Hayır] <Hayır>'),
+    [['E', 'Evet', 'value', false], ['H', 'Hayır', 'value', true]]);
+  assert.deepEqual(opts('WIPEOUT — İlk nokta veya [P=Polyline Ç=Çerçeveler] <Polyline: Enter>'),
+    [['P', 'Polyline', 'value', true], ['Ç', 'Çerçeveler', 'value', false]], "'<Etiket: Enter>' varsayılanı");
+  assert.deepEqual(opts('WIPEOUT çerçeveleri [A=Açık K=Kapalı] <AÇIK>').map((o) => [o[0], o[3]]), [['A', true], ['K', false]]);
+  // YUVARLA: 'şu an R=5' not; içindeki R= ikinci bir R çipi üretmez
+  assert.deepEqual(opts('YUVARLA — 1. nesneyi seçin (çizgi/yay/daire) [R=yarıçap, P=polyline, şu an R=5]'),
+    [['R', 'yarıçap', 'value', false], ['P', 'polyline', 'value', false]]);
+  // PAH: not içindeki '/' grubu bozmaz
+  assert.deepEqual(opts('PAH — 1. çizgiyi seçin [U=mesafeler, P=polyline, şu an 10 / 20]').map((o) => o[0]), ['U', 'P']);
+  // ÇOKGEN: '(varsayılan)' etiketten atılır ve varsayılanı işaretler
+  const pg = parsePromptOptions('ÇOKGEN — Yarıçap [I=içten (varsayılan), C=dıştan]');
+  assert.deepEqual(pg.options.map((o) => [o.key, o.label, o.kind, o.isDefault]), [['I', 'içten', 'value', true], ['C', 'dıştan', 'value', false]]);
+  assert.equal(pg.defaultKey, 'I');
+  assert.equal(parsePromptOptions('POLYGON — Radius [I=inscribed (default), C=circumscribed]').defaultKey, 'I');
+  // arayüz çevrilmiş sözcüğü verir
+  assert.equal(parsePromptOptions('POLYGONE [I=inscrit (défaut), C=circonscrit]', { defaultWords: ['défaut'] }).defaultKey, 'I');
+  assert.equal(parsePromptOptions('POLYGONE [I=inscrit (défaut), C=circonscrit]').defaultKey, null);
+  // açık <K> varsayılanı '(varsayılan)' işaretinden önce gelir
+  assert.equal(parsePromptOptions('[I=içten (varsayılan), C=dıştan] <C>').defaultKey, 'C');
+  // UCS: D, Ö, N ve önek Z
+  assert.deepEqual(opts('UCS — Orijin noktası veya [D=Dünya, Ö=Önceki, N=Nesne, Z<açı>=Z ekseni etrafında döndür] (2. nokta: X ekseni yönü)'),
+    [['D', 'Dünya', 'value', false], ['Ö', 'Önceki', 'value', false], ['N', 'Nesne', 'value', false], ['Z', 'Z ekseni etrafında döndür', 'prefix', false]]);
+  assert.deepEqual(chipAction(parsePromptOptions('UCS [D=Dünya, Z<açı>=döndür]').options[1]), { type: 'fill', text: 'Z' });
+  assert.deepEqual(opts('SONSUZ ÇİZGİ — Başlangıç noktası [Y=yatay, D=düşey]').map((o) => o[0]), ['Y', 'D']);
+  assert.deepEqual(opts('PALET BLOK: Priz — yerleştirme noktası [A=açı 90° (UCS), Ö=ölçek 1] (Esc: bitir)'),
+    [['A', 'açı 90° (UCS)', 'value', false], ['Ö', 'ölçek 1', 'value', false]]);
+  assert.deepEqual(opts('ÖLÇ (MEA) Alan — İlk köşe [N=Nesne E=Ekle Ç=Çıkar M=Mesafe Y=Yarıçap A=Açı L=Alan X=Çık] <Nesne: Enter>').map((o) => o[0] + (o[3] ? '*' : '')),
+    ['N*', 'E', 'Ç', 'M', 'Y', 'A', 'L', 'X']);
+  // '=' içermeyen '/' seçenekleri anahtar=etiket grubunda ayrı çip olur
+  assert.deepEqual(opts('PEDIT — [K=Kapat / A=Aç / G<genişlik> / B=Birleştir (seçili+temas eden) / T=Ters çevir]'),
+    [['K', 'Kapat', 'value', false], ['A', 'Aç', 'value', false], ['G', 'genişlik', 'prefix', false], ['B', 'Birleştir (seçili+temas eden)', 'value', false], ['T', 'Ters çevir', 'value', false]]);
+  // fikstür dizgileri kaynaktaki gerçek istemlerdir (istem değişirse bu test hatırlatır)
+  const src = read('src/editor.js') + read('src/ext/geomtools.js') + read('src/ext/palettes.js');
+  for (const lit of ['[E=Evet H=Hayır] <Hayır>', '[P=Polyline Ç=Çerçeveler] <Polyline: Enter>', '[A=Açık K=Kapalı]', '[R=yarıçap, P=polyline, şu an R={filletR}]',
+    '[U=mesafeler, P=polyline, şu an {d1} / {d2}]', '[I=içten (varsayılan), C=dıştan]', '[D=Dünya, Ö=Önceki, N=Nesne, Z<açı>=Z ekseni etrafında döndür]',
+    '[Y=yatay, D=düşey]', '[A=açı {v}°{v2}, Ö=ölçek {sc}]', '[N=Nesne E=Ekle Ç=Çıkar{v2}] <Nesne: Enter>', 'M=Mesafe Y=Yarıçap A=Açı L=Alan X=Çık',
+    '[K=Kapat / A=Aç / G<genişlik> / B=Birleştir (seçili+temas eden) / T=Ters çevir]']) assert.ok(src.includes(lit), lit);
+  // yinelenen düz sözcük (birim oranı) seçenek değildir
+  assert.deepEqual(parsePromptOptions('Faz AT oranı [A/A]').options, []);
 });
 
 test('parsePromptOptions: İngilizce istemlerle de çalışır (çevrilmiş istem)', () => {

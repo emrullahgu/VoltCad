@@ -255,7 +255,7 @@ function renderChips() {
   const busy = !!(ed && (ed.tool || ed.pendingCommand || ed.lispSelect));
   if (!busy) { chipsBar.hidden = true; chipsBar.replaceChildren(); return; }
   const prompt = document.getElementById('cmdPrompt')?.textContent || '';
-  const { options } = parsePromptOptions(prompt);
+  const { options } = parsePromptOptions(prompt, { defaultWords: [t('varsayılan')] });
   const btn = (label, key, onclick, cls = '') => el('button', { type: 'button', class: 'tp-chip' + cls, onclick, 'aria-label': key ? `${label} (${key})` : label }, key ? el('b', {}, key) : null, label);
   const kids = options.map((o) => btn(o.label, o.key, () => onChip(o), o.isDefault ? ' tp-default' : ''));
   if (kids.length) kids[options.findIndex((o) => o.isDefault)]?.setAttribute('aria-describedby', chipsBar.id + '-def');

@@ -218,14 +218,18 @@ export function parseRecent(raw, max = 12) {
 
 // ------------------------------------------------------------------ seçenek çipleri
 
-const RE_EQ = /^([^\s=<>()]{1,4})\s*=\s*(.+)$/u;              // K=Kapat, A=açı, şu an 0°
 const RE_PAREN = /^(.+?)\s*\(([^()\s]{1,4})\)$/u;            // Yazı(T), Geri al(U)
 const RE_PREFIX = /^([^\s<>=]{1,3})\s*<([^<>]+)>$/u;          // R<değer>, İ<iç çap>
 const RE_PLAIN = /^\p{Lu}\p{L}*(?: \p{L}+)?$/u;               // Evet, Hayır, Geri al, E, H
+// "anahtar=" belirteci: K=…, Z<açı>=… (önek). Anahtar 1-4 karakter; boşluk, = < > ( ) , / [ ] içermez.
+const KEY_TOKEN = '([^\\s=<>(),/\\[\\]]{1,4})(?:\\s*<([^<>]*)>)?\\s*=';
+const RE_KEY_AT_START = new RegExp('^' + KEY_TOKEN, 'u');
+// Aynı virgül parçası içinde boşluk ya da '/' ardından gelen yeni belirteç: 'P=Polyline Ç=Çerçeveler', 'K=Kopya / R=Referans'
+const RE_KEY_SPLIT = new RegExp('(?<=[\\s/])(?=' + KEY_TOKEN.replace(/\((?!\?)/g, '(?:') + ')', 'gu'); // yakalamasız: split yakalananları araya katmasın
+const DEFAULT_WORDS = Object.freeze(['varsayılan', 'default']);
 
 function parsePart(p) {
   let m;
-  if ((m = RE_EQ.exec(p))) return { key: m[1], label: m[2].trim(), kind: 'value' };
   if ((m = RE_PAREN.exec(p))) return { key: m[2], label: m[1].trim(), kind: 'value' };
   if ((m = RE_PREFIX.exec(p))) return { key: m[1], label: m[2].trim(), kind: 'prefix' };
   if (RE_PLAIN.test(p)) return { key: p, label: p, kind: 'value', plain: true };
@@ -233,41 +237,95 @@ function parsePart(p) {
 }
 
 /**
+ * "anahtar=etiket" kipindeki grup. Önce virgülle bölünür; anahtar belirteciyle başlamayan virgül parçaları
+ * ('şu an R=5', 'şu an 1 / 2', çevrilmiş istemde 'current …') nottur, seçenek değildir. Her parça ayrıca boşluk ya da
+ * '/' ardından gelen yeni belirteçlerden bölünür. '(varsayılan)' etiketten atılır ve seçeneği varsayılan işaretler.
+ * @returns {Array<{key,label,kind,isDef?:boolean}>|null}  grupta hiç belirteç yoksa null
+ */
+function parseKeyGroup(g, defaultWords) {
+  const segs = g.split(',').map((x) => x.trim()).filter(Boolean);
+  if (!segs.some((x) => RE_KEY_AT_START.test(x))) return null;
+  const defRe = defaultWords.length
+    ? new RegExp('\\s*\\((?:' + defaultWords.map((w) => String(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\\)', 'iu')
+    : null;
+  const out = [];
+  for (const seg of segs) {
+    if (!RE_KEY_AT_START.test(seg)) continue; // not
+    for (const piece of seg.split(RE_KEY_SPLIT)) {
+      const m = RE_KEY_AT_START.exec(piece.trim());
+      if (!m) continue;
+      // '/' ile ayrılmış ve '=' içermeyen seçenekler ('A=Aç / G<genişlik> / B=…', 'K=… / Seç(S)') ayrı çip olur;
+      // çözülemeyen parça ('blok/sembol') etiketin parçasıdır.
+      const sub = piece.trim().slice(m[0].length).split(/\s*\/\s*/u);
+      const extra = [];
+      let label = sub[0];
+      for (let i = 1; i < sub.length; i++) {
+        const x = sub[i].trim();
+        const q = x ? parsePart(x) : null;
+        if (q && !q.plain) extra.push(q);
+        else if (!extra.length && x) label += '/' + x;
+      }
+      label = label.trim();
+      let isDef = false;
+      if (defRe && defRe.test(label)) { isDef = true; label = label.replace(defRe, '').trim(); }
+      const kind = m[2] != null ? 'prefix' : 'value';
+      out.push({ key: m[1], label: label || (m[2] ?? '').trim() || m[1], kind, isDef });
+      out.push(...extra);
+    }
+  }
+  return out;
+}
+
+/**
  * Komut istemindeki seçenek gruplarını çiplere çevirir.
  *   'DÖNDÜR — Açı … [K=Kopya / R=Referans]'          → K (Kopya), R (Referans)
  *   'AYNALA — … [E=Evet / H=Hayır] <H>'               → E, H (varsayılan H)
+ *   'WIPEOUT — … [E=Evet H=Hayır] <Hayır>'            → E, H (boşlukla ayrılmış; varsayılan etiketle eşleşir)
+ *   'YUVARLA — … [R=yarıçap, P=polyline, şu an R=5]'  → R, P ('şu an …' not; seçenek değil)
+ *   'ÇOKGEN — … [I=içten (varsayılan), C=dıştan]'     → I (varsayılan), C
+ *   'UCS — … [D=Dünya, Ö=Önceki, N=Nesne, Z<açı>=…]'  → D, Ö, N, Z (Z önek: açı ardından yazılır)
  *   '… [Seç(S)/Geri al(U)] <Seç>'                     → S, U (varsayılan S)
  *   '… [Evet/Hayır] <Evet>'                           → Evet, Hayır
  *   '… [İ<iç çap> / D<dış çap>]'                      → İ, D (önek: değer ardından yazılır)
+ *   '… [B=blok/sembol]'                               → B ('/' ardından belirteç gelmiyorsa etiketin parçası)
+ * Varsayılan '<…>' içinde ':' varsa ('<Polyline: Enter>') öncesi kullanılır.
  * Birim köşeli parantezleri ([m], [kVA], [W/m²], [h/yıl], [A]) çip sayılmaz: düz sözcük grubu en az iki seçenek ister
  * ve her seçenek büyük harfle başlayan harf dizisi olmalıdır; bir parça çözülemezse grubun tamamı atlanır.
+ * @param {string} prompt
+ * @param {{defaultWords?: string[]}} [opt]  '(varsayılan)' işaretinin sözcükleri (arayüz çevrilmiş karşılığı ekler)
  * @returns {{options: Array<{key, label, kind: 'value'|'prefix', isDefault: boolean}>, defaultKey: string|null}}
  */
-export function parsePromptOptions(prompt) {
+export function parsePromptOptions(prompt, { defaultWords = [] } = {}) {
   const s = String(prompt ?? '');
+  const words = [...new Set([...DEFAULT_WORDS, ...defaultWords].map((w) => String(w ?? '').trim()).filter(Boolean))];
   const options = [];
   let defaultKey = null;
   const re = /\[([^[\]]+)\](?:\s*<([^<>]+)>)?/gu;
   let m;
   while ((m = re.exec(s))) {
-    const parts = m[1].split('/').map((x) => x.trim()).filter(Boolean);
-    if (!parts.length) continue;
-    let parsed = parts.map(parsePart);
-    if (parsed.some((x) => !x)) {
-      // '[B=blok/sembol]': eğik çizgi etiketin parçası; grup tek "anahtar=etiket" seçeneğidir
-      const one = RE_EQ.exec(m[1].trim());
-      if (!one) continue;
-      parsed = [{ key: one[1], label: one[2].trim(), kind: 'value' }];
+    let parsed = parseKeyGroup(m[1], words);
+    if (!parsed) {
+      const parts = m[1].split('/').map((x) => x.trim()).filter(Boolean);
+      if (!parts.length) continue;
+      parsed = parts.map(parsePart);
+      if (parsed.some((x) => !x)) continue;
+      if (parsed.some((x) => x.plain) && (parsed.length < 2 || !parsed.every((x) => x.plain))) continue;
+      // '[A/A]' (birim oranı) gibi yinelenen düz sözcükler seçenek değildir
+      if (parsed.every((x) => x.plain) && new Set(parsed.map((x) => foldTr(x.key))).size < parsed.length) continue;
     }
-    if (parsed.some((x) => x.plain) && (parsed.length < 2 || !parsed.every((x) => x.plain))) continue;
+    if (!parsed.length) continue;
     for (const o of parsed) {
       if (options.some((x) => foldTr(x.key) === foldTr(o.key))) continue;
       options.push({ key: o.key, label: o.label, kind: o.kind, isDefault: false });
     }
-    if (m[2] && defaultKey == null) {
-      const d = foldTr(m[2]);
-      const hit = parsed.find((o) => foldTr(o.key) === d || foldTr(o.label) === d);
-      if (hit) defaultKey = hit.key;
+    if (defaultKey == null) {
+      let hit = null;
+      if (m[2]) {
+        const d = foldTr(m[2]), d0 = foldTr(m[2].split(':')[0]);
+        hit = parsed.find((o) => [d, d0].some((x) => x && (foldTr(o.key) === x || foldTr(o.label) === x)));
+      }
+      hit = hit || parsed.find((o) => o.isDef);
+      if (hit) defaultKey = options.find((x) => foldTr(x.key) === foldTr(hit.key))?.key ?? hit.key;
     }
   }
   for (const o of options) o.isDefault = defaultKey != null && o.key === defaultKey;
