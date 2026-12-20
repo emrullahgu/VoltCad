@@ -1,51 +1,82 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
 import { defineConfig } from 'vite';
 import preloadMain from './tools/vite-preload-main.mjs'; // i18n/core: boot.js → main.js modulepreload
 import copyLocales from './tools/vite-locales.mjs'; // i18n/misc: Electron ana süreci için dist/locales/<dil>/*.json
 import { OCCT_CACHE_NAME } from './src/brep/manifest.js'; // occt-runtime: kalıcı OCCT önbelleği adı
+import { SW_PRECACHE_EXCLUDE, buildPlan, budgetReport, swSource as pwaSwSource, fmtMB } from './src/pwa/plan.js'; // pwa-kabuk
 
 // occt-runtime (Dalga 4): OCCT yapıştırıcısı (public/wasm/occt/<sürüm>/) SW ön-önbellek listesine GİRMEZ; WASM zaten
 // kurulumda/public'te yok, ilk kullanımda onayla indirilir (src/brep/manifest.js). wasm/occt/ istekleri sürümden bağımsız,
 // kalıcı OCCT_CACHE_NAME önbelleğinden sunulur ve yeni sürüm etkinleşince SİLİNMEZ (indirilen modül çevrimdışı kalır).
-export const SW_PRECACHE_EXCLUDE = /(^|\/)wasm\/occt\//;
-/** Ön-önbellek listesi (harita dosyaları ve wasm/occt/ hariç) */
+export { SW_PRECACHE_EXCLUDE };
+/** Ön-önbellek listesi (harita dosyaları ve wasm/occt/ hariç) — eski düz liste; katmanlı plan için src/pwa/plan.js buildPlan */
 export function swAssetList(files, extra = ['./', 'index.html', 'favicon.svg', 'icon-512.png', 'manifest.webmanifest']) {
   return [...new Set([...extra, ...files])].filter((f) => !f.endsWith('.map') && !SW_PRECACHE_EXCLUDE.test(f));
 }
-/** service worker kaynağı */
-export function swSource(assets, version) {
-  return `// VoltCAD service worker (otomatik üretildi)
-const CACHE = 'voltcad-${version}';
-const OCCT_CACHE = ${JSON.stringify(OCCT_CACHE_NAME)};
-const ASSETS = ${JSON.stringify(assets)};
-self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
-self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== OCCT_CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
-self.addEventListener('fetch', (e) => {
-  const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  if (u.pathname.includes('/wasm/occt/')) {
-    // OCCT yapıştırıcısı: sürümlü yol, kalıcı önbellek (önce önbellek); ön-önbellekte yok
-    e.respondWith(caches.open(OCCT_CACHE).then((c) => c.match(e.request, { ignoreSearch: true }).then((r) => r || fetch(e.request).then((res) => {
-      if (res.ok) c.put(e.request, res.clone());
-      return res;
-    }))));
-    return;
-  }
-  e.respondWith(caches.match(e.request, { ignoreSearch: true, ignoreVary: true }).then((r) => r || fetch(e.request).then((res) => {
-    if (res.ok && u.pathname.startsWith(new URL('./', self.registration.scope).pathname)) { const cp = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, cp)); }
-    return res;
-  }).catch(() => caches.match('index.html'))));
-});
-`;
+/** service worker kaynağı (pwa-kabuk: katmanlı önbellek, onaylı güncelleme; şablon src/pwa/plan.js) */
+export function swSource(assets, version, opts = {}) {
+  return pwaSwSource(assets, version, { occtCacheName: OCCT_CACHE_NAME, ...opts });
 }
 
-// Derleme sonunda tüm dosyaları önbelleğe alan service worker üretir (web sürümünün çevrimdışı çalışması için)
+/** public/ altındaki dosyalar (göreli, '/' ayraçlı); wasm/occt/ planda zaten atlanır */
+function publicFiles(dir) {
+  const out = [];
+  const walk = (d, rel) => {
+    let list = [];
+    try { list = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const e of list) {
+      const r = rel ? rel + '/' + e.name : e.name;
+      if (e.isDirectory()) walk(path.join(d, e.name), r);
+      else out.push({ fileName: r, size: fs.statSync(path.join(d, e.name)).size, abs: path.join(d, e.name) });
+    }
+  };
+  walk(dir, '');
+  return out;
+}
+
+// pwa-kabuk (Dalga 4B): derleme sonunda katmanlı önbellek planı çıkarılır (çekirdek: kurulumda; isteğe bağlı gruplar:
+// ilk kullanımda / "Çevrimdışı için indir"), sw.js ve ölçüm raporu pwa-plan.json üretilir. Bütçe aşılırsa uyarı verilir.
+// Electron SW kaydetmez (src/main.js `!desktop` koşulu), bu yüzden sw.js masaüstünde kullanılmaz.
 function serviceWorker() {
+  let publicDir = 'public';
   return {
     name: 'voltcad-sw',
     apply: 'build',
-    generateBundle(_opts, bundle) {
-      const src = swSource(swAssetList(Object.keys(bundle)), Date.now().toString(36));
-      this.emitFile({ type: 'asset', fileName: 'sw.js', source: src });
+    configResolved(cfg) { if (cfg.publicDir) publicDir = cfg.publicDir; },
+    generateBundle: {
+      order: 'post',
+      handler(_opts, bundle) {
+        const entries = [];
+        const data = new Map();
+        for (const [fileName, o] of Object.entries(bundle)) {
+          const body = o.type === 'chunk' ? o.code : o.source;
+          const size = typeof body === 'string' ? Buffer.byteLength(body) : (body?.byteLength || 0);
+          entries.push({ fileName, size, moduleIds: o.type === 'chunk' ? (o.moduleIds || Object.keys(o.modules || {})) : undefined });
+          data.set(fileName, () => (typeof body === 'string' ? Buffer.from(body) : Buffer.from(body || [])));
+        }
+        for (const p of publicFiles(publicDir)) if (!bundle[p.fileName]) { entries.push({ fileName: p.fileName, size: p.size }); data.set(p.fileName, () => fs.readFileSync(p.abs)); }
+        const plan = buildPlan(entries);
+        const gzipSizes = {};
+        const gz = (f) => {
+          if (f === './') { gzipSizes[f] = 0; return; } // index.html ile aynı yanıt
+          const read = data.get(f);
+          if (read) gzipSizes[f] = zlib.gzipSync(read()).length;
+        };
+        for (const f of plan.core) gz(f);
+        for (const [id, g] of Object.entries(plan.groups)) if (id.startsWith('locale:')) for (const f of g.files) gz(f);
+        const report = budgetReport(plan, { gzipSizes });
+        const version = Date.now().toString(36);
+        this.emitFile({ type: 'asset', fileName: 'sw.js', source: swSource(plan.core, version, { groups: plan.groups, coreBytes: plan.coreBytes }) });
+        this.emitFile({
+          type: 'asset', fileName: 'pwa-plan.json',
+          source: JSON.stringify({ version, ...report, core: plan.core, groups: Object.fromEntries(Object.entries(plan.groups).map(([k, g]) => [k, { bytes: g.bytes, files: g.files }])) }, null, 1),
+        });
+        const msg = `PWA önbellek planı: çekirdek ${fmtMB(report.coreBytes)} (${plan.core.length} dosya), isteğe bağlı ${fmtMB(report.lazyBytes)}; `
+          + `ilk ziyaret tr ${fmtMB(report.raw.tr)} ham, en kötü dil (${report.worstGzipLang}) ${fmtMB(report.worstGzip)} gzip — bütçe ${fmtMB(report.budget)}`;
+        if (report.ok) console.log(msg); else this.warn(msg + ' AŞILDI (docs/features/pwa.md §Ölçüm)');
+      },
     },
   };
 }
