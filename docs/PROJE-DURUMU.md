@@ -123,7 +123,57 @@ Ayrıntılı plan: `docs/arastirma/2026-12-13-dalga-4-plani.md`
 | Yol: EN 13201-4 saha ölçümü | 5 g |
 | Gün ışığı: gerçek DGP (kamaşma) | ≈ 10 g |
 
-## 4. Açık konular ve sınırlar
+## 4. Harcanan süre ve bu hızla bitiş tahmini
+
+> Rakamlar tahmindir. Takvim süreleri git kayıtlarından ve iş akışlarının kayıt dosyalarından alındı. Token sayıları iş akışlarının raporladığı alt ajan kullanımıdır. Ana oturumun kendi kullanımı bunlara dahil değildir.
+
+### 4.1 Şimdiye kadar harcanan
+
+| Dönem | Takvim | Yapılan iş | Ölçülen kullanım |
+|---|---|---|---|
+| Dalga 1–3 | 2026-11-27 → 2026-12-12 (16 gün) | Temel CAD + 128 modül (Dalga 2: 65, Dalga 3: 37, eklentiler: 26) | Ölçülmedi |
+| Ölçek listesi, annotative ölçek, inceleme düzeltmeleri, çoklu platform | 2026-12-12 → 12-13 (≈ 2 gün) | PR #1, PR #2 | Ölçülmedi |
+| Çok dilli arayüz (12 dil) | 2026-12-13 → 12-14 (≈ 1 gün; iki oturum, arada kullanım sınırı) | ≈ 17.300 metin × 12 dil, PR #3 | ≈ 51 milyon token, 193 ajan |
+| Electron 45 | 2026-12-14 (≈ 25 dakika) | PR #4 | ≈ 0,8 milyon token |
+| Dalga 4A | 2026-12-14 (≈ 45 dakika + 5 dakika çeviri) | 12 birim (plan eforu 66 g) | ≈ 8,8 milyon token |
+| Dalga 4B (13/16 birim) | 2026-12-15 → 12-20 (gerçek çalışma ≈ 3 saat; 5 gün haftalık sınırı bekledi) | 13 birim (plan eforu ≈ 77 g) | ≈ 10–12 milyon token (tahmini) |
+| **Toplam** | **2026-11-27 → 2026-12-20: 24 takvim günü** | Dalga 1–3 tamam, Dalga 4'ün ≈ %30'u (≈ 143 / 474 g) | |
+
+**Darboğaz kullanım sınırı, bilgisayar süresi değil.** Bir kademe kesintisiz 1–3 saatte bitiyor. Ancak Dalga 4'te haftalık kullanım hakkı yaklaşık 4A + 4B (≈ 140–150 plan günü) kadar işe yetti ve iki kez sınıra takıldık.
+
+### 4.2 Kalan iş
+
+| Kalan | Plan eforu | Birim |
+|---|---|---|
+| 4B'nin kalanı (3 birim + 487 metnin çevirisi) | ≈ 18 g | 3 |
+| 4C | 128 g | 21 |
+| 4D | 127 g | 19 |
+| 4E | 37 g | 6 |
+| 4F | 21 g | 3 |
+| **Dalga 4'ün kalanı** | **≈ 331 g** | **52** |
+| Dalga 5 (ertelendi, isteğe bağlı) | ≈ 135 g | — |
+
+### 4.3 Bu hızla tahmin
+
+| Ölçüt | Hesap | Sonuç |
+|---|---|---|
+| Kesintisiz bilgisayar süresi | Kademe başına 1,5–3 saat; 4 kademe ve 4B'nin kalanı | **≈ 8–12 saat** |
+| Token | 4A: 66 g için ≈ 8,8 M → plan günü başına ≈ 0,13 M. Kalan 331 g × 0,13 M ≈ 45 M; büyük kademelerde inceleme payıyla | **≈ 45–60 milyon token** |
+| Haftalık kullanım hakkıyla takvim | Bir haftalık hak ≈ 140–150 plan günü → 331 g ≈ 2,3 haftalık hak | **≈ 2,5–3 hafta** |
+| **Dalga 4'ün tahmini bitişi** | Haftalık sınır her hafta yenilenirse ve araya başka iş girmezse | **≈ 2027-01-10 dolayı** |
+| Dalga 5 de yapılırsa | ≈ 135 g ≈ 1 haftalık hak daha | **≈ 2027-01-17 dolayı** |
+
+**Plan belgesindeki tahminle karşılaştırma:** Plan, tek geliştirici ve 5–6 paralel ajanla Dalga 4 için ≈ 88 iş günü (18–20 hafta) öngörüyordu. Gerçekleşen hızla Dalga 4'ün tamamı yaklaşık 4 takvim haftasına (2026-12-14 → ≈ 2027-01-10) iniyor.
+
+**Tahmini uzatabilecekler:**
+- 4C ve 4D en büyük ve en zor kademeler: kesin B-rep işlemleri, gün ışığı radyozitesi, ortak çalışma tutarlılığı. Daha fazla inceleme ve düzeltme turu gerekebilir.
+- Her kademe sonunda birleştirme, çeviri ve uygulamada deneme yapılıyor.
+- Sizin kararınızı bekleyen konular var: `main`'e birleştirme, KVKK metinlerinin hukukçuya onaylatılması, macOS imzalama.
+- macOS/Linux ve gerçek cihaz denemeleri bu tahmine dahil değil: CI kapalı ve bu makinede bu sistemler yok.
+
+**Kısaltma seçeneği:** Plan belgesindeki kesme sırası uygulanırsa (§7: önce kendi sunucunuzda render düğümü, sonra yıllık gün ışığı zinciri, sonra yol tam paketi…) kalan iş ≈ 270 g'ye, takvim ≈ 2 haftaya iner.
+
+## 5. Açık konular ve sınırlar
 
 - **Doğrulanmayan platformlar:** macOS ve Linux paketleri hiç denenmedi. GitHub Actions hesap faturalama kilidi yüzünden CI ve Pages çalışmıyor. macOS imzalama için Apple Developer hesabı gerekiyor.
 - **Çeviriler:** Yapay zekâ ile yapıldı; her dili anadili konuşan bir mühendisin gözden geçirmesi gerekiyor.
