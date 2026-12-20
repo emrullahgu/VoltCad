@@ -26,9 +26,10 @@ import { memoryStore } from '../src/brep/store.js';
 import { OCCT_CACHE_KEY, OCCT_WASM, OCCT_GLUE_DIR, OCCT_VERSION } from '../src/brep/manifest.js';
 import {
   solidBooleanCommand, solidMassProps, solidMassPropsLive, massPropsWantLive, dropBrepCommand, brepSummaryText, solidDxfWriter,
+  wrapRegionActions,
 } from '../src/ext/solid3d.js';
 import '../src/ext/vcad2.js';
-import { registry } from '../src/ext-api.js';
+import { registry, setHost } from '../src/ext-api.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const near = (a, b, tol, msg = '') => assert.ok(Math.abs(a - b) <= tol, `${msg} ${a} ≠ ${b} (±${tol})`);
@@ -214,11 +215,68 @@ test('MASSPROP: B-rep\'li katıda kesin değerler + atalet; ağ katısında eski
   assert.match(r.text, /OCCT komutu/);
   assert.match(r.text, /Yüzey alanı: kesin değer bu dönüşümde önbellekten çıkarılamıyor/);
   assert.match(r.text, /Kesin \(B-rep, OCCT önbelleği\):\n  Hacim: 16,970563 /, 'hacim yine kesin (12·√2: Z, √|det| ile ölçeklenir)');
-  // massprop eylemi: seçimde B-rep'li katı yoksa eşzamanlı (eski davranış)
-  const msgs = [];
-  const ed = { doc, sel: new Set([m]), app: { message: (x) => msgs.push(x) } };
-  const saved = registry.actions.massprop;
-  if (saved) { saved(ed); assert.ok(msgs.some((x) => /Hacim: 1\b/.test(x))); }
+});
+
+test('MASSPROP atalet çarpımları: Pxy = ∫xy dV (OCCT tensörünün köşe dışı teriminin tersi; AutoCAD "Products of inertia")', () => {
+  // 4×1×1 kutu Z etrafında 45°: ∫xy dV = (Sxx − Syy)·sinθ·cosθ = (16/3 − 1/3)·0,5 = +2,5; OCCT tensöründe I[1] = −2,5
+  const doc = new CadDocument();
+  const [b] = doc.addEntities('k', [brepBox(0, 0, 0, 4, 1, 1)]);
+  doc.transformIds('d', [b], rotate(Math.PI / 4, 0, 0));
+  const x = exactProps(doc.items.get(b).e);
+  near(x.inertia[1], -2.5, 1e-12, 'tensör terimi −∫xy dV');
+  const txt = solidMassProps(doc, [b]);
+  assert.match(txt, /Atalet çarpımları: Ixy 2,5\b/);
+  assert.doesNotMatch(txt, /Atalet çarpımları: Ixy -/);
+  assert.match(txt, /Atalet momentleri[^\n]*Ixx 3,1667, Iyy 3,1667, Izz 5,6667\n/, 'köşegen: (2/3 + 17/3)/2 = 19/6; Izz = 17/3');
+  assert.match(txt, /Asal momentler: 0,6667; 5,6667; 5,6667/);
+  // eksenlere hizalı kutuda −0 yazılmaz
+  assert.match(solidMassProps(doc, [doc.addEntities('k', [brepBox(0, 0, 0, 2, 1, 3)])[0]]), /Atalet çarpımları: Ixy 0, Iyz 0, Izx 0/);
+});
+
+test('MASSPROP eylemi (bölge eylemi sarılır): katı yoksa özgün eylem; önbellek yeterse eşzamanlı diyalog; değilse canlı yol + OCCT düğmesi', async () => {
+  const savedAct = registry.actions.massprop;
+  const orig = [];
+  registry.actions.massprop = (ed) => { orig.push(ed); }; // region.js bu süreçte yüklü değil → sahte bölge eylemi
+  const rtCalls = [];
+  const fakeRt = { state: 'idle', tryEnsure: async (o) => { rtCalls.push(o); return { ok: false, error: new Error('yok') }; } };
+  wrapRegionActions({ getRt: () => fakeRt });
+  const act = registry.actions.massprop;
+  assert.equal(act._vsolid, true, 'massprop sarıldı');
+  const dlgs = [];
+  const h = (tag, attrs, ...kids) => ({ tag, attrs: attrs || {}, kids: kids.flat().filter((k) => k != null) });
+  const textOf = (n) => (typeof n === 'string' ? n : n ? n.kids.map(textOf).join('') : '');
+  setHost({ h, openDlg: (fn) => { const els = []; fn({ append: (...a) => els.push(...a) }, () => {}, () => {}); dlgs.push(els); } });
+  try {
+    const doc = new CadDocument();
+    const [b, m] = doc.addEntities('k', [brepBox(0, 0, 0, 2, 1, 3), makeSolidEntity(box(0, 0, 0, 1, 1, 1))]);
+    const msgs = [];
+    const ed = (sel) => ({ doc, sel: new Set(sel), app: { message: (x) => msgs.push(x) } });
+    // 1) seçimde katı yok → özgün bölge eylemi
+    act(ed([]));
+    assert.equal(orig.length, 1);
+    // 2) önbellek yeterli → eşzamanlı (Promise dönmez), diyalog kesin değerlerle, OCCT düğmesi yok, rt'ye dokunulmaz
+    assert.equal(act(ed([b, m])), undefined);
+    assert.equal(dlgs.length, 1);
+    const pre1 = dlgs[0].find((n) => n.tag === 'pre');
+    assert.match(textOf(pre1), /Kesin \(B-rep, OCCT önbelleği\):[\s\S]*Atalet çarpımları/);
+    const btns1 = dlgs[0].find((n) => n.tag === 'div').kids;
+    assert.ok(!btns1.some((n) => n.attrs['data-act'] === 'occt'));
+    assert.equal(rtCalls.length, 0);
+    // 3) eşit olmayan ölçek → canlı yol (Promise), modül yok → not + OCCT düğmesi
+    doc.transformIds('ö', [b], [2, 0, 0, 1, 0, 0]);
+    const p = act(ed([b]));
+    assert.ok(p && typeof p.then === 'function', 'canlı yol Promise döner');
+    await p;
+    assert.deepEqual(rtCalls, [{ interactive: false }]);
+    assert.equal(dlgs.length, 2);
+    assert.match(textOf(dlgs[1].find((n) => n.tag === 'pre')), /OCCT komutu/);
+    assert.ok(dlgs[1].find((n) => n.tag === 'div').kids.some((n) => n.attrs['data-act'] === 'occt'), 'OCCT düğmesi');
+    assert.equal(orig.length, 1);
+    assert.equal(msgs.length, 0, 'diyalog varken ileti satırı kullanılmaz');
+  } finally {
+    setHost(null);
+    if (savedAct) registry.actions.massprop = savedAct; else delete registry.actions.massprop;
+  }
 });
 
 // ------------------------------------------------------------------ .vcad
@@ -430,6 +488,15 @@ test('gerçek OCCT: silindir kesin hacmi πr²h; büyük koordinatta görüntü 
     const far = await rt.withScope(async (s) => solidFromShape(s, await s.call('translate', await s.call('makeBox', 1.1, 2.2, 3.3), 500000.3, 4400000.7, 12.9), {}));
     const fb = meshBBox(decodeMesh(far.mesh));
     [500000.3, 4400000.7, 12.9, 500001.4, 4400002.9, 16.2].forEach((v, k) => near(fb[k], v, 1e-6, `kutu köşesi ${k}`));
+    // önbelleğe alınan kesin özellikler de orijinde ölçülür: atalet analitik kutu tensörüne ~1e-9 göreli (eskiden Izz −%1,4,
+    // sahte Ixy ≈ 0,002); kütle merkezi ve kutu Float64'te geri ötelenir
+    const fp = far.brepInfo.props, an = boxProps(500000.3, 4400000.7, 12.9, 500001.4, 4400002.9, 16.2);
+    rel(fp.volume, an.volume, 1e-9, 'uzak kutu hacmi');
+    const ftr = an.inertia[0] + an.inertia[4] + an.inertia[8];
+    [0, 4, 8].forEach((k) => rel(fp.inertia[k], an.inertia[k], 1e-9, `uzak kutu atalet ${k}`));
+    [1, 2, 3, 5, 6, 7].forEach((k) => near(fp.inertia[k], 0, 1e-9 * ftr, `uzak kutu köşe dışı ${k}`));
+    an.centroid.forEach((v, k) => near(fp.centroid[k], v, 1e-6, `uzak kutu kütle merkezi ${k}`));
+    an.bbox.forEach((v, k) => near(fp.bbox[k], v, 1e-6, `uzak kutu sınır kutusu ${k}`));
     // metin BRep biçimi
     const te = await rt.withScope(async (s) => solidFromShape(s, await s.call('makeBox', 1, 2, 3), {}, null, { text: true }));
     assert.ok(te.brep.startsWith(BREP_TEXT_PREFIX));

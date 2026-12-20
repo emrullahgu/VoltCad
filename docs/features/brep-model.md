@@ -13,7 +13,8 @@ brep-modeling-ops). Onlar sonuçlarını `solidFromShape` ile varlığa çevirir
   ağıdır. Açılışta uyarı çıkmaz, indirme sorulmaz (K-B2: modül ilk kullanımda onayla indirilir).
 - **MASSPROP (KUTLEOZ)**: B-rep'li katıda "Kesin (B-rep, …)" bölümü görünür: hacim, yüzey alanı, kütle merkezi, kütle merkezine
   göre atalet momentleri ve çarpımları, asal momentler, dönme yarıçapları (birim yoğunluk ρ = 1). Ağ değerleri karşılaştırma
-  için parantez içindedir.
+  için parantez içindedir. Atalet çarpımları Pxy = ∫xy dV (AutoCAD MASSPROP "Products of inertia" ile aynı işaret) olarak
+  yazılır; OCCT tensörünün köşe dışı terimleri bunun tersidir (−∫xy dV).
   - Değerler önce **önbellekten** gelir: katı oluşturulurken OCCT ile ölçülür ve dosyada saklanır. TAŞI / DÖNDÜR / AYNALA /
     ÖLÇEKLE sonrası dönüştürülür; modül gerekmez.
   - Eşit olmayan ölçek gibi genel bir dönüşümde alan ve atalet önbellekten çıkarılamaz. Modül kuruluysa (yalnız yerel
@@ -70,6 +71,9 @@ simetrik 3×3 Jacobi dönüşleriyle bulunur, dönme yarıçapı k = √(I/V).
   ataleti verir. B-rep'siz katılarda çıktı eskisiyle aynıdır.
 - **Canlı ölçüm hassasiyeti**: dünya şekli OCCT'ye L·(x − c₀) olarak (yerel kütle merkezi orijinde) verilir, öteleme
   sonradan Float64'te eklenir. Aksi hâlde X ≈ 500000'de OCCT'nin atalet tensörü göreli ~3e-4 sapıyordu (sınamada görüldü).
+  Önbellek ölçümü (`measureShape`, `solidFromShape` kullanır) da aynı nedenle şekli sınır kutusu merkezine öteleyip ölçer:
+  1,1×2,2×3,3 kutu (500000,3; 4400000,7; 12,9) konumunda yerinde ölçülünce Izz −%1,4 sapıyor, sahte Ixy ≈ 0,002 çıkıyordu;
+  şimdi analitik değere ~1e-9 göreli (STEP içe aktarma, saha koordinatlı modeller).
 - **occt-wasm 5.27 `transform` sınırı**: yalnız benzerlik dönüşümlerini doğru uygular. diag(2,1,1) için hacmi koruyan eşit
   ölçek (2^(1/3)) yapar, kaymayı yok sayar (sınamada görüldü). Bu yüzden `applyMatrix` benzerlik dışı matrislerde
   `generalTransform`'u kullanır (yüzler B-spline'a çevrilir, ölçüm uyarlamalı, göreli ~1e-7).
@@ -103,7 +107,8 @@ akışıdır (egress-gate). MASSPROP indirme **sormaz**, modülü yalnız yerel 
 ## Sınamalar
 
 `tests/brep-entity.test.js`: saklama biçimi, durumlar, xfMatrix ↔ xfMesh, önbellek dönüşümleri (TAŞI/DÖNDÜR/AYNALA/ÖLÇEKLE,
-hacim ağa 1e-6 içinde), Jacobi, MASSPROP metni ve OCCT yönlendirmesi, `.vcad` (JSON/zip, eksik girdi), eski fikstür
+hacim ağa 1e-6 içinde), Jacobi, MASSPROP metni ve OCCT yönlendirmesi, atalet çarpımı işareti (45° döndürülmüş kutu), MASSPROP eylem sarmalayıcısı
+(özgün bölge eylemi / eşzamanlı önbellek yolu / sahte rt ile canlı yol ve OCCT düğmesi), `.vcad` (JSON/zip, eksik girdi), eski fikstür
 (`tests/fixtures/brep/eski-vsolid.vcad`), OCCT'siz açılış (3B, DXF), ağ boolean'ında düşürme ve ileti, KATIBREP silme.
 Gerçek OCCT ile (ikili varsa): `solidFromShape`, `.vcad` gidiş-dönüşünde bit düzeyinde aynı hacim, dönüşüm sonrası canlı =
-önbellek = ağ, genel afin canlı ölçüm, silindir πr²h, UTM'de görüntü ağı, metin BRep, ağ yenileme.
+önbellek = ağ, genel afin canlı ölçüm, silindir πr²h, UTM'de görüntü ağı ve önbellekteki atalet, metin BRep, ağ yenileme.

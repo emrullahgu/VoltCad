@@ -223,13 +223,28 @@ export async function loadShape(s, e, { world = true, m = null, zOff = 0 } = {})
   return h;
 }
 
-/** Bir şeklin kesin kütle özellikleri (birim yoğunluk; OCCT BRepGProp) */
+/**
+ * Bir şeklin kesin kütle özellikleri (birim yoğunluk; OCCT BRepGProp).
+ * Hassasiyet: şekil önce sınır kutusu merkezi c'ye göre orijine ötelenip ölçülür, c kütle merkezine ve kutuya Float64'te
+ * geri eklenir. Orijinden uzak şekillerde (UTM X ≈ 500000) OCCT'nin orijine göre integralleri kütle merkezine göre atalet
+ * tensöründe göreli ~1e-2'ye varan sapma ve sahte köşe dışı terimler üretir (sınamada görüldü). Hacim, alan ve kütle
+ * merkezine göre atalet ötelemeden bağımsızdır.
+ */
 export async function measureShape(s, h) {
+  const b0 = normProps({ volume: 0, bbox: await s.call('getBoundingBox', h) }).bbox;
+  const c = Array.isArray(b0) ? [(b0[0] + b0[3]) / 2, (b0[1] + b0[4]) / 2, (b0[2] + b0[5]) / 2] : [0, 0, 0];
+  const far = c.every(Number.isFinite) && Math.max(Math.abs(c[0]), Math.abs(c[1]), Math.abs(c[2])) > 0;
+  const hh = far ? await s.call('translate', h, -c[0], -c[1], -c[2]) : h;
   const [volume, area, centroid, inertia, bbox] = [
-    await s.call('getVolume', h), await s.call('getSurfaceArea', h), await s.call('getCenterOfMass', h),
-    await s.call('getInertia', h), await s.call('getBoundingBox', h),
+    await s.call('getVolume', hh), await s.call('getSurfaceArea', hh), await s.call('getCenterOfMass', hh),
+    await s.call('getInertia', hh), await s.call('getBoundingBox', hh),
   ];
-  return normProps({ volume, area, centroid, inertia, bbox });
+  const p = normProps({ volume, area, centroid, inertia, bbox });
+  if (far) {
+    if (p.centroid) p.centroid = p.centroid.map((v, i) => v + c[i]);
+    if (p.bbox) p.bbox = p.bbox.map((v, i) => v + c[i % 3]);
+  }
+  return p;
 }
 
 /** Görüntü ağı sapmaları: köşegene göre doğrusal (1e-3·köşegen), açısal 2π/segments (VCSOLIDSEG ile uyumlu) */

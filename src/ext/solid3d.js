@@ -394,7 +394,10 @@ function exactLines(p, m) {
   if (s) {
     const I = p.inertia;
     L.push(t('  Atalet momentleri (kütle merkezine göre, ρ = 1): Ixx {xx}, Iyy {yy}, Izz {zz}', { xx: f3(I[0], 4), yy: f3(I[4], 4), zz: f3(I[8], 4) }));
-    L.push(t('  Atalet çarpımları: Ixy {xy}, Iyz {yz}, Izx {zx}', { xy: f3(I[1], 4), yz: f3(I[5], 4), zx: f3(I[2], 4) }));
+    // OCCT tensörünün köşe dışı terimleri −∫xy dV'dir (src/brep/massprop.js); atalet çarpımı olarak (AutoCAD MASSPROP
+    // "Products of inertia" gibi) Pxy = ∫xy dV yazılır → işaret çevrilir (−0 yazılmasın diye `|| 0`)
+    const P = (v) => -v || 0;
+    L.push(t('  Atalet çarpımları: Ixy {xy}, Iyz {yz}, Izx {zx}', { xy: f3(P(I[1]), 4), yz: f3(P(I[5]), 4), zx: f3(P(I[2]), 4) }));
     L.push(t('  Asal momentler: {v}', { v: s.principal.map((v) => f3(v, 4)).join('; ') }));
     L.push(t('  Dönme yarıçapları: {v}', { v: s.gyration.map((v) => f3(v, 4)).join('; ') }));
   }
@@ -643,7 +646,8 @@ function showMassProps(ed, text, needOcct) {
   } else ed.app.message(text.split('\n').slice(0, 2).join(' · '));
 }
 
-export function wrapRegionActions() {
+/** getRt: MASSPROP canlı ölçümünün çalışma zamanı (sınamada sahte rt verilir) */
+export function wrapRegionActions({ getRt = getBrepRuntime } = {}) {
   const A = registry.actions;
   const wrap = (name, fn) => {
     const orig = A[name];
@@ -659,7 +663,7 @@ export function wrapRegionActions() {
     const ids = [...ed.sel];
     // canlı OCCT ölçümü yalnız önbellekteki kesin değer eksikse (çoğu durumda eşzamanlı, ağ/önbellek değerleriyle)
     if (!massPropsWantLive(ed.doc, ids)) { showMassProps(ed, solidMassProps(ed.doc, ids), false); return; }
-    return solidMassPropsLive(ed.doc, ids).then((res) => showMassProps(ed, res.text, res.needOcct), () => showMassProps(ed, solidMassProps(ed.doc, ids), false));
+    return solidMassPropsLive(ed.doc, ids, { rt: getRt() }).then((res) => showMassProps(ed, res.text, res.needOcct), () => showMassProps(ed, solidMassProps(ed.doc, ids), false));
   });
   // bölge eylemi yoksa (region.js yüklenmemiş) komut adları doğrudan katı eylemlerine bağlanır
   for (const [cmd, act] of [['UNION', 'solidUnion'], ['SUBTRACT', 'solidSubtract'], ['INTERSECT', 'solidIntersect']]) if (!registry.commands[cmd]) registerCommand([cmd], act);
