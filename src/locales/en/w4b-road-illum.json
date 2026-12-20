@@ -1,0 +1,20 @@
+{
+  "// grup": "w4b-road-illum — EN 13201-3 aydınlık düzeyi sınıfları C, P, HS, SC, EV (src/road/en13201-3-illum.js)",
+  "Yatay aydınlık düzeyi": "Horizontal illuminance",
+  "Hesap alanı uzunluğu pozitif olmalı": "Calculation field length must be positive",
+  "Hesap alanı genişliği pozitif olmalı": "Calculation field width must be positive",
+  "Hesap noktası sayısı çok büyük ({n}); en fazla {max}": "Too many calculation points ({n}); at most {max}",
+  "Hesap alanı en az üç köşeli kapalı bir çokgen olmalı": "Calculation area must be a closed polygon with at least three vertices",
+  "Ev ve Esc için en az bir yön gerekli": "Ev and Esc need at least one direction",
+  "Hesap yüksekliği ≥ 0 olmalı": "Calculation height must be ≥ 0",
+  "Geçersiz sınıf: {cls}": "Invalid class: {cls}",
+  "{cls} aydınlık düzeyi sınıfı değil (C, P, HS, SC, EV)": "{cls} is not an illuminance class (C, P, HS, SC, EV)",
+  "Aşırı aydınlatma çarpanı pozitif olmalı": "Over-lighting factor must be positive",
+  "Hesap alanı tanımsız": "Calculation area is undefined",
+  "Düzensiz alanda ızgara aralığı varsayımdır (en çok {s} m); doğrulanmalı": "Grid spacing in an irregular area is an assumption (at most {s} m); to be verified",
+  "prEN 13201-3:2026 taslaktır; ızgara kuralı 2015 baskısıyla aynı varsayıldı (doğrulanmalı)": "prEN 13201-3:2026 is a draft; the grid rule is assumed to match the 2015 edition (to be verified)",
+  "Sahnede armatür yok": "No luminaires in the scene",
+  "Aşırı aydınlatma: ortalama {v} lx, sınıf değerinin {f} katını ({max} lx) aşıyor": "Over-lighting: average {v} lx exceeds {f} times the class value ({max} lx)",
+  "Bakım faktörü 0 ile 1 arasında olmalı": "Maintenance factor must be between 0 and 1",
+  "Değerlendirilecek şerit seçilmedi": "No strip selected for evaluation"
+}
