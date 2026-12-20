@@ -1,10 +1,88 @@
-# VoltCAD: proje durumu ve yol haritası
+# VoltCAD: Proje Durumu, Risk Analizi ve Yol Haritası
 
 Güncelleme tarihi: 2026-12-20
 
-Süreler iş günü (g) cinsindendir ve plan belgelerindeki tahminlerdir. Gerçekleşen süreler tahminden çok daha kısa sürdü, çünkü iş paralel çalışan yapay zekâ ajanlarıyla yapılıyor. Asıl sınırlayıcı etken kullanım sınırı.
+> Süreler iş günü (g) cinsindendir ve plan belgelerindeki tahminlerdir. Paralel çalışan yapay zekâ ajanları sayesinde gerçekleşen süreler çok daha kısa oldu. Asıl sınırlayıcı etken haftalık kullanım kotasıdır.
 
-## 1. Özet
+## 1. Yönetici Özeti
+
+- **Ana dal (`main`):** Dalga 1–3, çoklu platform altyapısı, 12 dil ve Electron 45 birleşti (757 commit).
+- **Çalışma dalı (`dalga-4`):** Dalga 4A tamamlandı.
+  - 4B'nin 13/16 birimi birleşti, kalan 3 birim yarım duruyor.
+  - 4B'nin 487 yeni metninin çevirisi henüz başlamadı.
+  - İş, kullanıcının talimatıyla "devam et" denene kadar durduruldu.
+- **Test durumu:** 3.807 test, 0 başarısız (`dalga-4`).
+- **Dil desteği:** 12 arayüz dili, yaklaşık 17.300 metin. 4B'nin 487 yeni metni şimdilik yalnız Türkçe ve İngilizce.
+- **Platformlar:** Windows paketi derlenip denendi. macOS (Intel/Apple Silicon) ve Linux (AppImage/deb) yapılandırıldı ama henüz denenmedi.
+- **Proje başlangıcı:** 2026-11-27 (24 takvim günü).
+- **İlerleme:** Dalga 1–3 tamam; Dalga 4'ün yaklaşık %30'u (≈ 143 / 474 g) bitti.
+
+## 2. Kritik Bulgular ve Risk Analizi
+
+### 2.1 Kota ve takvim gerçekçiliği
+
+- Kalan ≈ 331 g iş için tahmini 45–60 milyon token ve 2,5–3 haftalık kota gerekiyor. Hedef bitiş: ≈ 2027-01-10.
+- 4C (128 g) ve 4D (127 g) birlikte kalan işin %77'si. Kesin B-rep boolean ve STEP işlemleri, gün ışığı radyozitesi ve ortak çalışma tutarlılığında inceleme-düzeltme turları artarsa takvim kayabilir.
+
+### 2.2 Doğrulama kör noktaları
+
+- Windows dışı derlemeler (macOS Intel/Apple Silicon, Linux AppImage/deb) hiç denenmedi.
+- GitHub Actions faturalama kilidi nedeniyle CI ve Pages çalışmıyor.
+- macOS imzalama için Apple Developer hesabı gerekiyor.
+
+### 2.3 Regresyon ve veri bütünlüğü
+
+- `samples/example_2000.dxf` ayrıştırılırken hata veriyor ("Maximum call stack size exceeded"); dosya 0 nesneyle açılıyor.
+- Komut satırıyla verilen dosya ekranda açılmıyor; yalnız güvenilir yollar listesine ekleniyor.
+- Bu iki hata Electron 39'da da vardı, yükseltmeden gelmiyor.
+- **Veri kaybı riski:** Electron 45 ile açılan bir profil eski sürümle açılırsa tarayıcı tarafındaki IndexedDB verisi silinir. Testlerde ayrı profil kullanılıyor; saha ve müşteri kullanımında sürüm/profil kilidi şart.
+
+### 2.4 Standart, çeviri ve KVKK uyumu
+
+- "Doğrulanmalı" işaretli standart değerleri (EN 13201, IEC 60909, IEEE 1584 vb.) resmi standart nüshalarıyla kontrol edilmeli.
+- Telifli tablolar (CIE r-tabloları vb.) dağıtılmıyor, kullanıcı içe aktarıyor.
+- Yapay zekâ çevirilerini anadili konuşan mühendisler gözden geçirmeli.
+- egress-gate ve 90 günlük denetim kaydı dahil KVKK/açık rıza metinleri hukuk onayı bekliyor.
+
+## 3. Öncelikli Karar ve Aksiyon Matrisi
+
+| Öncelik | Konu | Etki alanı | Somut adım |
+|---|---|---|---|
+| 1 (Hemen) | 4B kapanışı ve profil koruması | `dalga-4` | Kalan 3 birimi ve 487 metnin çevirisini tamamla. Sürüm/profil uyumsuzluk kilidiyle IndexedDB silinmesini engelle. |
+| 2 (Hemen) | Birleştirme stratejisi | `main` / `dalga-4` | `example_2000.dxf` ve komut satırı açılış hatasını düzelt ya da kayda geçir. `dalga-4`'ü kademeli ya da etiketli (release candidate) birleştir. |
+| 3 (Kısa vade) | CI ve paket doğrulama | Yayın / DevOps | Faturalama kilidini çöz ya da kendi barındırılan runner ile Windows/Linux/macOS duman testlerini kur. |
+| 4 (Kısa vade) | Kapsam kesme (plan §7) | 4C–4F | Gecikme riski doğarsa önce kendi sunucuda render düğümünü, yıllık gün ışığı zincirini ve yol tam paketini dondur. Dalga 5'i ticari geri bildirime bırak. |
+| 5 (Yayın öncesi) | Hukuk ve standart onayı | SMM / Kurumsal | KVKK/açık rıza metinlerini onaylat. Telifli r-tablosu içe aktarma akışını ve kritik hesap katsayılarını belgele. |
+
+## 4. Kalan İş ve Tahmin Özeti
+
+| Kademe | Birim | Plan eforu | İçerik özeti |
+|---|---|---|---|
+| 4B (kalan) | 3 | ≈ 18 g | Ortak çalışma çizim bağı, AI CAD araçları, PWA + 487 metnin çevirisi |
+| 4C | 21 | 128 g | Yol (TI, enerji, kavşak), gün ışığı (gölgeleme, radyozite), AI anahtar kasası, mağaza istemcisi, kesin B-rep ve STEP, PWA dosya katmanı |
+| 4D | 19 | 127 g | Yol arayüzü ve optimizasyonu, EN 17037, AI panel ve MCP, LAN oturum arayüzü, masaüstü mağaza, Blender paketi, fillet/kabuk/loft, BCF, mobil testler |
+| 4E | 6 | 37 g | Yol raporu ve besleme hattı, yıllık gün ışığı, LAN ortak çalışma, mağaza arayüzü, yerel Blender render |
+| 4F | 3 | 21 g | Gün ışığına bağlı kontrol (LENI), web mağaza, kendi sunucunuzda render düğümü |
+| **Dalga 4 kalan** | **52** | **≈ 331 g** | Tahmini bitiş ≈ 2027-01-10 (kesintisiz ≈ 8–12 saat ajan çalışması; kota nedeniyle 2,5–3 hafta) |
+| Dalga 5 (ertelendi) | — | ≈ 135 g | B-rep özellik ağacı ve IFC, WebRTC/roller/sunucu, WebGPU render, mobil `.vcadview`/Android |
+
+**Kısaltma seçeneği:** Plan belgesindeki §7 kesme sırası uygulanırsa kalan iş ≈ 270 g'ye, takvim ≈ 2 haftaya iner.
+
+## 5. Mühendislik ve Saha Bağlamı Önceliği
+
+Mevcut elektrik modülleri SMM, YG işletme sorumluluğu, periyodik kontrol ve keşif/metraj iş akışlarıyla doğrudan örtüşüyor: IEC 60909 kısa devre, harmonik akışı, IEEE 1584 ark parlaması, kompanzasyon, pano/NC çıktısı, metraj-hakediş.
+
+Bu yüzden ilk ticari/saha denemesinde, 3B render ya da çok kullanıcılı ortak çalışmadan önce şu üç başlık öne alınmalı:
+
+1. **DXF/DWG gidiş-dönüş doğruluğu:** `example_2000.dxf` ve komut satırı açılış hatalarının giderilmesi.
+2. **Hesap ve rapor tutarlılığı:** "Doğrulanmalı" standart değerlerinin teyidi.
+3. **Profil ve veri güvenliği:** Electron 45 / IndexedDB koruma kilidi.
+
+---
+
+# Ekler: ayrıntılı durum
+
+## Ek 1. Özet tablosu
 
 | | Durum |
 |---|---|
@@ -17,7 +95,7 @@ Süreler iş günü (g) cinsindendir ve plan belgelerindeki tahminlerdir. Gerçe
 | Commit sayısı | `main`: 757, `dalga-4`: 853 |
 | Özellik belgeleri | `docs/features/` altında 153 dosya |
 
-## 2. Yapılanlar
+## Ek 2. Yapılanlar
 
 ### 2.1 Temel CAD (Dalga 1 ve öncesi)
 
@@ -85,7 +163,7 @@ Süreler iş günü (g) cinsindendir ve plan belgelerindeki tahminlerdir. Gerçe
 
 **Çeviri:** 4B'nin 487 yeni metni 11 dile çevriliyor.
 
-## 3. Planlananlar
+## Ek 3. Planlananlar
 
 Ayrıntılı plan: `docs/arastirma/2026-12-13-dalga-4-plani.md`
 
@@ -123,7 +201,7 @@ Ayrıntılı plan: `docs/arastirma/2026-12-13-dalga-4-plani.md`
 | Yol: EN 13201-4 saha ölçümü | 5 g |
 | Gün ışığı: gerçek DGP (kamaşma) | ≈ 10 g |
 
-## 4. Harcanan süre ve bu hızla bitiş tahmini
+## Ek 4. Harcanan süre ve bu hızla bitiş tahmini
 
 > Rakamlar tahmindir. Takvim süreleri git kayıtlarından ve iş akışlarının kayıt dosyalarından alındı. Token sayıları iş akışlarının raporladığı alt ajan kullanımıdır. Ana oturumun kendi kullanımı bunlara dahil değildir.
 
@@ -173,7 +251,7 @@ Ayrıntılı plan: `docs/arastirma/2026-12-13-dalga-4-plani.md`
 
 **Kısaltma seçeneği:** Plan belgesindeki kesme sırası uygulanırsa (§7: önce kendi sunucunuzda render düğümü, sonra yıllık gün ışığı zinciri, sonra yol tam paketi…) kalan iş ≈ 270 g'ye, takvim ≈ 2 haftaya iner.
 
-## 5. Açık konular ve sınırlar
+## Ek 5. Açık konular ve sınırlar
 
 - **Doğrulanmayan platformlar:** macOS ve Linux paketleri hiç denenmedi. GitHub Actions hesap faturalama kilidi yüzünden CI ve Pages çalışmıyor. macOS imzalama için Apple Developer hesabı gerekiyor.
 - **Çeviriler:** Yapay zekâ ile yapıldı; her dili anadili konuşan bir mühendisin gözden geçirmesi gerekiyor.
