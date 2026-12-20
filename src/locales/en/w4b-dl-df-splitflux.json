@@ -1,0 +1,20 @@
+{
+  "Gün ışığı faktörü hesabı başarısız": "Daylight factor calculation failed",
+  "Gün ışığı faktörü hesabı iptal edildi": "Daylight factor calculation cancelled",
+  "Gün ışığı faktörü hesabı kapatıldı": "Daylight factor calculation closed",
+  "Gün ışığı faktörü: R, R_fw ve R_cw yansıtma katsayıları gerekli": "Daylight factor: reflectances R, R_fw and R_cw are required",
+  "Gün ışığı faktörü: alanlar geçersiz (pencere {W} m², toplam {A} m²)": "Daylight factor: invalid areas (window {W} m², total {A} m²)",
+  "Gün ışığı faktörü: bilinmeyen komut: {cmd}": "Daylight factor: unknown command: {cmd}",
+  "Gün ışığı faktörü: dikdörtgen boyutları geçersiz (genişlik ve yükseklik ≥ 0, uzaklık > 0)": "Daylight factor: invalid rectangle dimensions (width and height ≥ 0, distance > 0)",
+  "Gün ışığı faktörü: engel açısı 0–90° arasında olmalı: {value}": "Daylight factor: obstruction angle must be between 0 and 90°: {value}",
+  "Gün ışığı faktörü: engel verisi tanınmadı (BVH ya da konum dizisi bekleniyor)": "Daylight factor: obstruction data not recognised (BVH or position array expected)",
+  "Gün ışığı faktörü: gök karanlık, DF tanımsız": "Daylight factor: the sky is dark, DF is undefined",
+  "Gün ışığı faktörü: görünen gök açısı θ 0–180° arasında olmalı: {value}": "Daylight factor: visible sky angle θ must be between 0 and 180°: {value}",
+  "Gün ışığı faktörü: kutu odada bütün pencereler aynı duvarda olmalı": "Daylight factor: in a box room all windows must be on the same wall",
+  "Gün ışığı faktörü: oda boyutları pozitif olmalı": "Daylight factor: room dimensions must be positive",
+  "Gün ışığı faktörü: pencere duvarın dışına taşıyor": "Daylight factor: the window extends beyond the wall",
+  "Gün ışığı faktörü: pencere listesi bekleniyor": "Daylight factor: a list of windows is expected",
+  "Gün ışığı faktörü: {i}. pencerenin çokgeni en az üç köşe içermeli": "Daylight factor: the polygon of window {i} must have at least three vertices",
+  "Gün ışığı faktörü: {name} 0 ile 1 arasında olmalı: {value}": "Daylight factor: {name} must be between 0 and 1: {value}",
+  "Gün ışığı faktörü: {name} üç sayılı bir vektör olmalı": "Daylight factor: {name} must be a vector of three numbers"
+}

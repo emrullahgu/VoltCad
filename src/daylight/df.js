@@ -471,7 +471,7 @@ export function averageDF(p = {}) {
   const R = frac(p.meanReflectance, 'meanReflectance', NaN);
   if (!Number.isFinite(R) || R >= 1) throw dfError('df/reflectance', N_('Gün ışığı faktörü: R, R_fw ve R_cw yansıtma katsayıları gerekli'));
   const theta = Number.isFinite(p.theta) ? p.theta : 90 - (Number(p.obstructionAngle) || 0);
-  if (!(theta >= 0 && theta <= 180)) throw dfError('df/angle', N_('Gün ışığı faktörü: engel açısı 0–90° arasında olmalı: {value}'), { value: String(theta) });
+  if (!(theta >= 0 && theta <= 180)) throw dfError('df/angle', N_('Gün ışığı faktörü: görünen gök açısı θ 0–180° arasında olmalı: {value}'), { value: String(theta) });
   return (windowFactor(p) * W * theta) / (A * (1 - R * R));
 }
 
