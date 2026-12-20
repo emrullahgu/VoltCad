@@ -1,0 +1,63 @@
+// agent-docs-help (Dalga 4B): yerel yardım araması. Ayrıntı: docs/features/agent-docs-help.md
+//   - Ajan aracı `search_help` (kind 'read'): README ve docs/features içinde yerel BM25 araması. Ağ yok, çizim verisi yok.
+//   - YARDIMARA / HELPSEARCH komutu: aynı aramayı ajan olmadan, bir pencerede yapar.
+// Dizin (src/agent/help-index.json, ~1 MB) ilk aramada tembel yüklenir; ana pakete girmez.
+import { registerCommand, registerAction, registerAgentTool, getHost } from '../ext-api.js';
+import { t, tn } from '../i18n.js';
+import { createSearchHelpTool, MAX_LIMIT, MAX_QUERY_CHARS } from '../agent/tools/help.js';
+
+const loadIndex = () => import('../agent/help-index.json').then((m) => m.default || m);
+const tool = createSearchHelpTool({ loadIndex });
+try { registerAgentTool(tool); } catch (err) { console.warn('search_help kaydı', err); }
+
+registerCommand(['YARDIMARA', 'YARDIMBUL', 'HELPSEARCH'], 'helpsearch');
+registerAction('helpsearch', () => openHelpSearch());
+
+let lastQuery = '';
+
+function openHelpSearch() {
+  const H = getHost();
+  const { h } = H;
+  return H.openDlg((f, _resolve, close) => {
+    const input = h('input', { type: 'search', autofocus: true, maxlength: String(MAX_QUERY_CHARS), placeholder: t('ör. armatür yerleştir, kablo kesiti'), style: 'flex:1' });
+    input.value = lastQuery;
+    const status = h('p', { class: 'muted' }, t('Arama yereldir: çizim verisi kullanılmaz, makineden çıkmaz.'));
+    const list = h('div', { style: 'max-height:55vh;overflow:auto;min-width:min(640px,80vw)' });
+    let seq = 0;
+    const run = async () => {
+      const q = input.value.trim();
+      lastQuery = q;
+      list.replaceChildren();
+      if (!q) { status.textContent = t('Aranacak bir konu yazın.'); return; }
+      const my = ++seq;
+      status.textContent = t('Aranıyor…');
+      let results;
+      try {
+        const s = await tool.getSearcher();
+        results = s.search(q, { limit: MAX_LIMIT });
+      } catch (err) {
+        status.textContent = t('Yardım dizini yüklenemedi: {msg}', { msg: err?.message || String(err) });
+        return;
+      }
+      if (my !== seq) return;
+      status.textContent = results.length
+        ? tn('{n} sonuç', '{n} sonuç', results.length)
+        : t('Sonuç bulunamadı. Daha genel ya da farklı anahtar sözcüklerle yeniden deneyin.');
+      for (const r of results) {
+        list.append(h('div', { style: 'padding:6px 0;border-bottom:1px solid var(--line, #8884)' },
+          h('div', {}, h('b', {}, r.title), r.section ? h('span', { class: 'muted' }, ' › ' + r.section) : ''),
+          h('div', { class: 'muted', style: 'font-size:0.85em' }, r.file + (r.anchor ? '#' + r.anchor : '')),
+          r.commands.length ? h('div', { style: 'font-size:0.9em' }, t('Komutlar: {list}', { list: r.commands.join(', ') })) : '',
+          h('div', { style: 'font-size:0.9em' }, r.excerpt)));
+      }
+    };
+    const btn = h('button', { class: 'btn primary', type: 'button', onclick: run }, t('Bul'));
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); run(); } });
+    f.append(
+      h('h2', {}, t('Yardım araması')),
+      h('div', { class: 'row', style: 'display:flex;gap:6px' }, input, btn),
+      status, list,
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => close() }, t('Kapat'))));
+    if (lastQuery) run();
+  });
+}

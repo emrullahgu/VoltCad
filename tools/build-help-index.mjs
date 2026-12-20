@@ -1,0 +1,268 @@
+// VoltCAD yerel yardım dizini üreticisi (agent-docs-help). Ayrıntı: docs/features/agent-docs-help.md
+//
+// Kullanım:
+//   node tools/build-help-index.mjs            src/agent/help-index.json dosyasını yeniden üretir
+//   node tools/build-help-index.mjs --check    dosya güncel değilse çıkış kodu 1 (belge değişti ama dizin üretilmedi)
+//   --root=<dizin>                             başka kök (sınama fikstürleri)
+//
+// Kaynaklar:
+//   - README.md: bölümler; tablo satırları ayrı girdidir. docs/features/<ad>.md bağlantısı olan satır o belgenin
+//     giriş bölümüne özet olarak eklenir (kullanıcı dostu özet + komut sütunu belgeyi bulmayı kolaylaştırır).
+//   - docs/features/*.md: ilk H1 belge başlığı; her H2/H3 bir bölüm. Kod blokları dizine girmez.
+//   - src/ext/*.js: registerCommand([...], '...') kayıtlarındaki komut adları; bölüm metninde geçen kayıtlı komutlar
+//     sonuçta `commands` alanında listelenir.
+// Belirlenimci: dosyalar kod noktası sırasıyla okunur, tarih/saat yazılmaz, anahtarlar sıralıdır; aynı girdi → aynı bayt.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { tokenize, encodePostings, HELP_INDEX_FORMAT, HELP_INDEX_VERSION, TITLE_WEIGHT, HEADING_WEIGHT } from '../src/agent/tools/help.js';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+export const DEFAULT_ROOT = path.resolve(HERE, '..');
+export const OUT_REL = 'src/agent/help-index.json';
+export const EXCERPT_CHARS = 240;
+export const MAX_COMMANDS = 8;
+
+const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+const toPosix = (p) => p.split(path.sep).join('/');
+
+/** Markdown → düz metin (bağlantı metni kalır, biçim işaretleri atılır) */
+export function mdToText(md) {
+  return String(md)
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/<[^>\n]+>/g, ' ')
+    .replace(/^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/gm, ' ') // tablo ayırıcı satırı
+    .replace(/\|/g, ' · ')
+    .replace(/^\s{0,3}>\s?/gm, '')
+    .replace(/^\s*[-*+]\s+/gm, '')
+    .replace(/(\*\*|__|`)/g, '')
+    .replace(/(^|\s)[*_](\S)/g, '$1$2')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\s*\n\s*/g, '\n')
+    .trim();
+}
+
+/** GitHub tarzı başlık bağlantısı (küçük harf, noktalama atılır, boşluk → -) */
+export function slug(heading) {
+  return mdToText(heading).toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, '').trim().replace(/\s/g, '-');
+}
+
+const excerptOf = (text) => {
+  const s = text.replace(/\s*\n\s*/g, ' ').replace(/\s+/g, ' ').trim();
+  if (s.length <= EXCERPT_CHARS) return s;
+  const cut = s.slice(0, EXCERPT_CHARS);
+  const sp = cut.lastIndexOf(' ');
+  return (sp > EXCERPT_CHARS * 0.6 ? cut.slice(0, sp) : cut) + ' …';
+};
+
+/** Kod bloklarını atar (``` ya da ~~~ çitli) */
+export function stripCode(md) {
+  return String(md).replace(/\r\n?/g, '\n').replace(/^(```|~~~)[^\n]*\n[\s\S]*?^\1[^\n]*$/gm, ' ');
+}
+
+/**
+ * Markdown'u bölümlere ayırır: {title (H1), sections: [{heading, path, level, body}]}.
+ * Giriş (ilk H2'den önceki metin) heading '' ile ilk bölümdür. H3, üst H2 ile "H2 › H3" yolunu taşır.
+ */
+export function splitSections(md) {
+  const lines = stripCode(md).split('\n');
+  let title = '';
+  const sections = [];
+  let cur = { heading: '', path: '', level: 1, body: [] };
+  let h2 = '';
+  for (const line of lines) {
+    const m = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
+    if (m) {
+      const level = m[1].length;
+      const text = mdToText(m[2]);
+      if (level === 1 && !title) { title = text; continue; }
+      if (level <= 3) {
+        sections.push(cur);
+        if (level <= 2) h2 = text;
+        cur = { heading: text, path: level === 3 && h2 ? `${h2} › ${text}` : text, level, body: [] };
+        continue;
+      }
+    }
+    cur.body.push(line);
+  }
+  sections.push(cur);
+  return { title, sections: sections.map((s) => ({ ...s, body: s.body.join('\n') })).filter((s) => s.heading || s.body.trim()) };
+}
+
+/** Tablo satırlarını hücrelere böler (ayırıcı ve başlık satırı hariç). Dönüş: [{cells, raw}] */
+export function tableRows(body) {
+  const lines = body.split('\n');
+  const rows = [];
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i].trim();
+    if (!l.startsWith('|')) continue;
+    if (/^\|?\s*:?-{2,}/.test(l)) continue;
+    const next = (lines[i + 1] || '').trim();
+    if (/^\|\s*:?-{2,}/.test(next)) continue; // başlık satırı
+    const cells = l.replace(/^\|/, '').replace(/\|\s*$/, '').split(/(?<!\\)\|/).map((c) => c.trim());
+    rows.push({ cells, raw: l });
+  }
+  return rows;
+}
+
+/** src/ext/*.js içinden kayıtlı komut adları: Map(ad → modül adı) */
+export function scanCommands(root) {
+  const dir = path.join(root, 'src', 'ext');
+  const out = new Map();
+  if (!fs.existsSync(dir)) return out;
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.js')).sort(byCode)) {
+    const src = fs.readFileSync(path.join(dir, f), 'utf8');
+    const re = /registerCommand\(\s*\[([^\]]*)\]/g;
+    let m;
+    while ((m = re.exec(src))) {
+      for (const a of m[1].matchAll(/['"]([^'"]+)['"]/g)) {
+        const name = a[1].toLocaleUpperCase('tr');
+        if (!out.has(name)) out.set(name, f.replace(/\.js$/, ''));
+      }
+    }
+  }
+  return out;
+}
+
+const commandsIn = (raw, cmdSet) => {
+  const found = [];
+  for (const m of String(raw).matchAll(/[A-Za-z0-9_ÇĞİÖŞÜçğıöşü]+/g)) {
+    const w = m[0];
+    if (w !== w.toLocaleUpperCase('tr') || !/[A-ZÇĞİÖŞÜ]/.test(w) || w.length < 2) continue;
+    if (cmdSet.has(w) && !found.includes(w)) found.push(w);
+    if (found.length >= MAX_COMMANDS) break;
+  }
+  return found;
+};
+
+/**
+ * Dizini kurar. Dönüş: {format, version, note, sources, avgLen, files, docs, postings}
+ *   files[i] = {file, title}; docs[i] = {f (files sırası), section, anchor, excerpt, len, commands?}
+ *   postings[kök] = sıkıştırılmış dizgi (help.js encodePostings: belge no farkı ve tf, 36 tabanında)
+ */
+export function buildHelpIndex({ root = DEFAULT_ROOT } = {}) {
+  const cmds = scanCommands(root);
+  const cmdSet = new Set(cmds.keys());
+  const entries = []; // {file, title, section, anchor, raw (komut arama), titleText, headingText, bodyText}
+  const sources = [];
+
+  // 1) docs/features/*.md
+  const featDir = path.join(root, 'docs', 'features');
+  const featFiles = fs.existsSync(featDir) ? fs.readdirSync(featDir).filter((f) => f.endsWith('.md')).sort(byCode) : [];
+  const introByFile = new Map();
+  for (const f of featFiles) {
+    const rel = `docs/features/${f}`;
+    sources.push(rel);
+    const { title, sections } = splitSections(fs.readFileSync(path.join(featDir, f), 'utf8'));
+    const docTitle = title || f.replace(/\.md$/, '');
+    for (const s of sections) {
+      const e = { file: rel, title: docTitle, section: s.path, anchor: s.heading ? slug(s.heading) : '', raw: s.body, headingText: s.path, bodyText: mdToText(s.body), extra: [] };
+      entries.push(e);
+      if (!s.heading && !introByFile.has(rel)) introByFile.set(rel, e);
+    }
+    if (!introByFile.has(rel)) {
+      const e = { file: rel, title: docTitle, section: '', anchor: '', raw: '', headingText: '', bodyText: '', extra: [] };
+      entries.push(e); introByFile.set(rel, e);
+    }
+  }
+
+  // 2) README.md
+  const readme = path.join(root, 'README.md');
+  if (fs.existsSync(readme)) {
+    sources.push('README.md');
+    const { title, sections } = splitSections(fs.readFileSync(readme, 'utf8'));
+    for (const s of sections) {
+      const rows = tableRows(s.body);
+      const anchor = s.heading ? slug(s.heading) : '';
+      const nonTable = s.body.split('\n').filter((l) => !l.trim().startsWith('|')).join('\n');
+      if (nonTable.trim() || !rows.length) {
+        entries.push({ file: 'README.md', title: title || 'VoltCAD', section: s.path, anchor, raw: nonTable, headingText: s.path, bodyText: mdToText(nonTable), extra: [] });
+      }
+      for (const r of rows) {
+        const link = /\(docs\/features\/([^)#\s]+\.md)[^)]*\)/.exec(r.raw);
+        const target = link ? introByFile.get(`docs/features/${link[1]}`) : null;
+        if (target) { target.extra.push(r.raw); continue; } // özet: belgenin giriş bölümüne
+        const rowTitle = mdToText(r.cells[0] || '').replace(/\s+/g, ' ').slice(0, 120);
+        entries.push({ file: 'README.md', title: rowTitle || s.path, section: s.path, anchor, raw: r.raw, headingText: s.path, bodyText: mdToText(r.cells.slice(1).join(' | ')), extra: [] });
+      }
+    }
+  }
+
+  // 3) belgeler ve sözcük listeleri
+  const files = [];
+  const fileNo = new Map();
+  const docs = [];
+  const post = new Map();
+  let total = 0;
+  entries.forEach((e) => {
+    const extraText = e.extra.map((x) => mdToText(x)).join('\n');
+    const body = [e.bodyText, extraText].filter(Boolean).join('\n');
+    const tf = new Map();
+    const add = (toks, w) => { for (const k of toks) tf.set(k, (tf.get(k) || 0) + w); };
+    add(tokenize(e.title), TITLE_WEIGHT);
+    add(tokenize(e.headingText), HEADING_WEIGHT);
+    add(tokenize(body), 1);
+    if (!tf.size) return;
+    const len = [...tf.values()].reduce((s, x) => s + x, 0);
+    total += len;
+    const key = e.file + '\u0000' + e.title;
+    if (!fileNo.has(key)) { fileNo.set(key, files.length); files.push({ file: e.file, title: e.title }); }
+    const di = docs.length;
+    const d = { f: fileNo.get(key), section: e.section, anchor: e.anchor, excerpt: excerptOf(body || e.title), len };
+    const commands = commandsIn([e.raw, ...e.extra].join('\n'), cmdSet);
+    if (commands.length) d.commands = commands;
+    docs.push(d);
+    for (const [k, n] of tf) {
+      if (!post.has(k)) post.set(k, []);
+      post.get(k).push([di, n]);
+    }
+  });
+  const postings = {};
+  for (const k of [...post.keys()].sort(byCode)) postings[k] = encodePostings(post.get(k));
+  return {
+    format: HELP_INDEX_FORMAT, version: HELP_INDEX_VERSION,
+    note: 'Üretilen dosya: elle düzenlemeyin. node tools/build-help-index.mjs',
+    sources, avgLen: docs.length ? Math.round((total / docs.length) * 1000) / 1000 : 0,
+    files, docs, postings,
+  };
+}
+
+/** Kararlı ve fark dostu JSON: belge ve sözcük başına bir satır */
+export function serializeHelpIndex(idx) {
+  const { files, docs, postings, ...head } = idx;
+  const lines = ['{'];
+  for (const [k, v] of Object.entries(head)) lines.push(`  ${JSON.stringify(k)}: ${JSON.stringify(v)},`);
+  lines.push('  "files": [');
+  files.forEach((d, i) => lines.push(`    ${JSON.stringify(d)}${i < files.length - 1 ? ',' : ''}`));
+  lines.push('  ],');
+  lines.push('  "docs": [');
+  docs.forEach((d, i) => lines.push(`    ${JSON.stringify(d)}${i < docs.length - 1 ? ',' : ''}`));
+  lines.push('  ],');
+  lines.push('  "postings": {');
+  const keys = Object.keys(postings);
+  keys.forEach((k, i) => lines.push(`    ${JSON.stringify(k)}: ${JSON.stringify(postings[k])}${i < keys.length - 1 ? ',' : ''}`));
+  lines.push('  }');
+  lines.push('}');
+  return lines.join('\n') + '\n';
+}
+
+function main(argv) {
+  const rootArg = argv.find((a) => a.startsWith('--root='));
+  const root = rootArg ? path.resolve(rootArg.slice(7)) : DEFAULT_ROOT;
+  const out = path.join(root, OUT_REL);
+  const text = serializeHelpIndex(buildHelpIndex({ root }));
+  if (argv.includes('--check')) {
+    const cur = fs.existsSync(out) ? fs.readFileSync(out, 'utf8').replace(/\r\n/g, '\n') : '';
+    if (cur !== text) { console.error(`${toPosix(path.relative(process.cwd(), out))} güncel değil: node tools/build-help-index.mjs`); process.exit(1); }
+    console.log('Yardım dizini güncel.');
+    return;
+  }
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  fs.writeFileSync(out, text);
+  const idx = JSON.parse(text);
+  console.log(`Yardım dizini yazıldı: ${idx.docs.length} bölüm, ${Object.keys(idx.postings).length} kök, ${idx.sources.length} kaynak, ${(text.length / 1024).toFixed(0)} KB`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) main(process.argv.slice(2));
