@@ -222,7 +222,7 @@ export async function startRecording(ed, opts = {}) {
   state.recDoc = ed.doc;
   unhookCreated?.();
   unhookCreated = registerCommitHook(({ kind, op }) => {
-    if (!state.rec || kind === 'undo') return;
+    if (!state.rec || kind === 'undo' || kind === 'remote') return; // uzak eşin (ortak çalışma) eklediği nesne bu kayda ait değil
     const walk = (o) => { for (const c of o?.changes || []) if (c.before == null && c.after?.uid) state.rec.noteCreated(c.after.uid); for (const x of o?.ops || []) walk(x); };
     walk(op);
   });
