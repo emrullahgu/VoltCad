@@ -48,7 +48,7 @@ test('classifyAsset: çekirdek / isteğe bağlı gruplar / dışarıda kalanlar 
   assert.deepEqual(c('assets/dwgwriter.worker-CF2DJcnQ.js'), { tier: 'lazy', group: 'dwg' });
   assert.deepEqual(c('assets/pdf.worker.min-CIqJB0yW.mjs'), { tier: 'lazy', group: 'pdf' });
   assert.deepEqual(c('assets/pdf-B6WRkujM.js'), { tier: 'lazy', group: 'pdf' });
-  assert.deepEqual(c('assets/planegcs-DNpN9qS7.wasm'), { tier: 'lazy', group: 'constraints' });
+  assert.deepEqual(c('assets/planegcs-DNpN9qS7.wasm'), { tier: 'core', group: null }, 'açılışta yüklenir → çekirdek');
   assert.deepEqual(c('assets/other-ABCDEFGH.wasm'), { tier: 'lazy', group: 'wasm' });
   // ext modülü pdfimport2 ana pakettedir; adı "pdf" ile başlayan kod parçası pdf grubuna kaçmaz
   assert.deepEqual(c('assets/pdfimport2-ABCDEFGH.js'), { tier: 'core', group: null });
@@ -115,11 +115,16 @@ test('firstVisitBytes / budgetReport: kaynak dil katalog indirmez; diğer diller
   assert.equal(r.worstRawLang, 'en');
   assert.equal(r.worstGzipLang, 'en');
   assert.ok(r.okRaw && r.okGzip && r.ok);
+  // kabul ölçütü gzip: ham toplam bütçeyi aşsa da ağdan inen bayt bütçe içindeyse geçer
+  const rawOver = budgetReport(p, { budget: 5_000_000, gzipSizes });
+  assert.equal(rawOver.okRaw, false);
+  assert.equal(rawOver.ok, true);
   assert.equal(r.lazyBytes, Object.values(p.groups).reduce((s, g) => s + g.bytes, 0));
   // bütçe aşımı yakalanır
-  const tight = budgetReport(p, { budget: 5_000_000, gzipSizes });
-  assert.equal(tight.okRaw, false);
+  const tight = budgetReport(p, { budget: 1_000_000, gzipSizes });
+  assert.equal(tight.okGzip, false);
   assert.equal(tight.ok, false);
+  assert.equal(budgetReport(p, { budget: 5_000_000 }).ok, false, 'gzip yoksa ham ölçüt');
   const noGz = budgetReport(p);
   assert.equal(noGz.gzip, null);
   assert.equal(noGz.okGzip, true);
@@ -128,9 +133,9 @@ test('firstVisitBytes / budgetReport: kaynak dil katalog indirmez; diğer diller
   assert.ok(firstVisitBytes(p, 'ru') < flat / 2);
 });
 
-test('sortGroupIds: dwg, pdf, constraints, wasm, sonra diller alfabetik', () => {
-  assert.deepEqual(sortGroupIds(['locale:ru', 'wasm', 'locale:de', 'pdf', 'x', 'dwg', 'constraints']),
-    ['dwg', 'pdf', 'constraints', 'wasm', 'x', 'locale:de', 'locale:ru']);
+test('sortGroupIds: dwg, pdf, wasm, sonra diller alfabetik', () => {
+  assert.deepEqual(sortGroupIds(['locale:ru', 'wasm', 'locale:de', 'pdf', 'x', 'dwg']),
+    ['dwg', 'pdf', 'wasm', 'x', 'locale:de', 'locale:ru']);
 });
 
 // ------------------------------------------------------------------ güncelleme / kurulum kararları

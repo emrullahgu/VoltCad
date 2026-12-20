@@ -1,7 +1,7 @@
 // PWA kabuğu (Dalga 4B pwa-kabuk): onaylı güncelleme bildirimi, kurulum (yükleme), katmanlı çevrimdışı önbellek yönetimi.
 // Saf mantık ve SW şablonu: src/pwa/plan.js (tests/pwa-plan.test.js). Belge: docs/features/pwa.md
 //
-// - SW kaydı src/main.js'te kalır (yalnız web, `!desktop`). Electron'da bu modül hiçbir şey yapmaz.
+// - SW kaydı src/main.js'te (yalnız web, `!desktop`); burada aynı koşulla kayıt güvencesi (ensureRegistered). Electron'da bu modül hiçbir şey yapmaz.
 // - Yeni sürüm sessizce etkinleşmez: SW "waiting" durumunda bekler; burada "Yeni sürüm hazır — yenile" şeridi gösterilir,
 //   kullanıcı "Yenile" deyince SKIP_WAITING gönderilir ve denetleyici değişince sayfa bir kez yenilenir.
 // - Etkin arayüz dilinin katalog parçaları SW hazır olunca önbelleğe istenir (ilk ziyarette SW onları yakalayamaz).
@@ -124,8 +124,23 @@ async function warmLanguage(code) {
   try { await swRequest(await activeWorker(), { type: 'PWA_CACHE', groups }, { done: (ty) => ty === 'PWA_CACHED' }); } catch { /* çevrimdışı ya da SW yok: sonra */ }
 }
 
+/**
+ * Kayıt güvencesi. src/main.js SW'yi `load` olayında kaydeder; fakat main.js boot.js'ten dinamik içe aktarıldığı için
+ * (i18n kataloğu önce beklenir) `load` çoğu zaman main.js çalışmadan önce tetiklenmiş olur ve kayıt hiç yapılmaz
+ * (2026-12-20, vite preview'da doğrulandı). Aynı koşulla (yalnız web, https/localhost, geliştirme sunucusu değil)
+ * burada da kaydedilir; register() aynı betik için tekrar çağrılırsa mevcut kaydı döndürür.
+ */
+function ensureRegistered() {
+  let dev = false;
+  try { dev = !!import.meta.env?.DEV; } catch { dev = false; }
+  if (dev || !(location.protocol === 'https:' || location.hostname === 'localhost')) return;
+  const go = () => navigator.serviceWorker.register('./sw.js').catch(() => {});
+  if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true });
+}
+
 if (SW_OK) {
   registerInit(() => {
+    ensureRegistered();
     // Kullanıcı "Yenile" dedikten sonra yeni SW denetimi alınca bir kez yenile (ilk kurulumda denetleyici yoktu → yenileme yok)
     const hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -152,7 +167,6 @@ function groupLabel(id) {
   return ({
     dwg: t('DWG açma ve DWG kaydetme (LibreDWG WebAssembly)'),
     pdf: t('PDF içe aktarma (pdf.js)'),
-    constraints: t('Geometrik kısıt çözücü (PlaneGCS)'),
     wasm: t('Diğer WebAssembly modülleri'),
   })[id] || id;
 }
@@ -183,14 +197,15 @@ async function showStatus() {
   rows.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   const h = host.h;
   const checks = new Map();
+  const infos = new Map();
   await host.openDlg((f, resolve, close) => {
     const list = h('div', { class: 'pwa-groups' }, ...rows.map((r) => {
       const cb = h('input', { type: 'checkbox' });
       cb.checked = r.state === 'full';
       cb.disabled = r.state === 'full';
       checks.set(r.id, cb);
-      return h('label', { class: 'row', style: 'display:flex;gap:8px;align-items:center' }, cb,
-        h('span', {}, groupLabel(r.id)), h('small', { class: 'muted' }, `${fmtMB(r.bytes, getLang())} · ${stateLabel(r)}`));
+      return h('label', { style: 'display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;margin:3px 0;font-weight:normal' }, cb,
+        h('span', {}, groupLabel(r.id)), infos.set(r.id, h('small', { class: 'muted' }, `${fmtMB(r.bytes, getLang())} · ${stateLabel(r)}`)).get(r.id));
     }));
     const msg = h('div', { class: 'muted' });
     const bar = h('progress', { max: '1', value: '0', style: 'width:100%;display:none' });
@@ -212,7 +227,7 @@ async function showStatus() {
           onMessage: (d) => { if (d.type === 'PWA_PROGRESS' && d.total) { bar.value = d.done / d.total; msg.textContent = t('{done} / {total} dosya', { done: d.done, total: d.total }); } },
         });
         msg.textContent = r.failed ? t('{n} dosya indirilemedi; bağlantıyı denetleyip yeniden deneyin.', { n: r.failed }) : t('Seçilen modüller çevrimdışı kullanıma hazır.');
-        for (const id of groups) { const cb = checks.get(id); if (cb && !r.failed) cb.disabled = true; }
+        if (!r.failed) for (const id of groups) { const cb = checks.get(id); if (cb) cb.disabled = true; const row = rows.find((x) => x.id === id); const el = infos.get(id); if (row && el) el.textContent = `${fmtMB(row.bytes, getLang())} · ${stateLabel({ state: 'full' })}`; }
       } catch { msg.textContent = t('İndirme tamamlanamadı'); }
       dl.disabled = false;
     } }, t('Çevrimdışı için indir'));

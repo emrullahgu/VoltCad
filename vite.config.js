@@ -74,7 +74,7 @@ function serviceWorker() {
           source: JSON.stringify({ version, ...report, core: plan.core, groups: Object.fromEntries(Object.entries(plan.groups).map(([k, g]) => [k, { bytes: g.bytes, files: g.files }])) }, null, 1),
         });
         const msg = `PWA önbellek planı: çekirdek ${fmtMB(report.coreBytes)} (${plan.core.length} dosya), isteğe bağlı ${fmtMB(report.lazyBytes)}; `
-          + `ilk ziyaret tr ${fmtMB(report.raw.tr)} ham, en kötü dil (${report.worstGzipLang}) ${fmtMB(report.worstGzip)} gzip — bütçe ${fmtMB(report.budget)}`;
+          + `ilk ziyarette ağdan inen en çok ${fmtMB(report.worstGzip)} gzip (${report.worstGzipLang}; tr ham ${fmtMB(report.raw.tr)}) — bütçe ${fmtMB(report.budget)}`;
         if (report.ok) console.log(msg); else this.warn(msg + ' AŞILDI (docs/features/pwa.md §Ölçüm)');
       },
     },

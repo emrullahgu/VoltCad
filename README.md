@@ -225,6 +225,7 @@ Plan: `docs/arastirma/2026-12-13-dalga-4-plani.md`. Çizim verisi ve kişisel ve
 | Render sahnesi `vcrender/1`: kameralar (glTF 2.0 kamera modeli), EV pozlama, ışık sahnesi bağı (RSAHNE, RKAMERA) | [renderscene](docs/features/renderscene.md) |
 | B-rep modülü (OCCT WASM) çalışma zamanı: onaylı tek seferlik indirme, SHA-256 doğrulama, yerel önbellek, işçi + satır içi yedek (OCCT komutu) | [brep-runtime](docs/features/brep-runtime.md) |
 | Dokunmatik kabuk: telefonda 3 noktalı alt sayfa, tablette çekmece örtüsü, güvenli alan, klavye payı, ≥ 44 px hedefler (DOKUNMATIK, DOKUNHEDEF) | [touch-shell](docs/features/touch-shell.md) |
+| PWA kabuğu: katmanlı çevrimdışı önbellek (ilk ziyaret ≈ 3 MB gzip), "Yeni sürüm hazır — yenile" bildirimi, yükleme, `.vcad` dosya işleyicisi (PWADURUM, UYGULAMAYUKLE, GUNCELLEMEDENETLE) | [pwa](docs/features/pwa.md) |
 
 ## Kurulum
 

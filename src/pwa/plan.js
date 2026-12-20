@@ -4,7 +4,7 @@
 //
 // Katmanlar (W3C Service Workers, Cache API):
 //  - core  : kurulumda (install) atomik olarak ön-önbelleğe alınır. Kabuk + uygulama kodu; ilk açılıştan sonra çevrimdışı açılış.
-//  - lazy  : gruplara ayrılır (locale:<dil>, dwg, pdf, constraints, wasm). İlk kullanımda önbelleğe girer; kullanıcı
+//  - lazy  : gruplara ayrılır (locale:<dil>, dwg, pdf, wasm). İlk kullanımda önbelleğe girer; kullanıcı
 //            "Çevrimdışı için indir" ile önceden indirebilir. Kullanılan gruplar yeni sürüm kurulurken yeniden indirilir.
 //  - occt  : B-rep (OCCT) yapıştırıcısı ön-önbellekte YOKTUR; sürümden bağımsız kalıcı önbellekte durur (occt-runtime).
 // Sessiz skipWaiting yoktur: yeni sürüm bekler, sayfa "Yeni sürüm hazır — yenile" bildirimiyle kullanıcı onayı ister.
@@ -15,7 +15,7 @@ export const SW_PRECACHE_EXCLUDE = /(^|\/)wasm\/occt\//;
 export const PLAN_IGNORE = [/\.map$/, /(^|\/)sw\.js$/, /(^|\/)pwa-plan\.json$/, /^locales\//, /\.(md|txt)$/i, SW_PRECACHE_EXCLUDE];
 /** Her zaman çekirdekte olan kabuk dosyaları (public/ içeriği paket listesinde görünmez) */
 export const SHELL_FILES = Object.freeze([
-  './', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'icon-512.png',
+  './', 'index.html', 'manifest.webmanifest', 'favicon.svg',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon-180.png',
 ]);
 /** İlk ziyaret bütçesi (bayt). Ölçüm yöntemi: docs/features/pwa.md §Ölçüm */
@@ -33,12 +33,18 @@ export const LAZY_RULES = Object.freeze([
   { group: 'dwg', test: /^libredwg[^/]*\.(wasm|m?js)$/ },        // DWG okuma (libredwg-web) ve yazma (public/wasm/libredwg-write.*)
   { group: 'dwg', test: /^dwgwriter\.worker\.m?js$/ },
   { group: 'pdf', test: /^pdf(\.worker)?(\.min)?\.m?js$/ },          // pdf.js (PDF içe aktarma)
-  { group: 'constraints', test: /^planegcs[^/]*\.wasm$/ },           // geometrik kısıt çözücü
   { group: 'wasm', test: /\.wasm$/ },                                 // diğer WebAssembly ikilileri
 ]);
 
 /** Grup sırası (arayüzde ve raporda) */
-const GROUP_ORDER = ['dwg', 'pdf', 'constraints', 'wasm'];
+const GROUP_ORDER = ['dwg', 'pdf', 'wasm'];
+
+/**
+ * İsteğe bağlı kurallardan önce bakılan çekirdek istisnaları: açılışta zaten yüklenen ikililer. PlaneGCS (kısıt çözücü)
+ * main.js başlarken indirilir; ilk ziyarette SW henüz denetlemediği için yakalanmaz, çekirdekte olmazsa çevrimdışı
+ * açılışta yedek çözücüye düşülür (2026-12-20, Playwright çevrimdışı denemesinde görüldü).
+ */
+export const CORE_RULES = Object.freeze([/^planegcs[^/]*\.wasm$/]);
 
 /** 'assets/main-C0ccpsM8.js' → 'main.js'; 'wasm/libredwg-write.wasm' → 'libredwg-write.wasm' */
 export function baseName(fileName) {
@@ -72,6 +78,7 @@ export function classifyAsset(entry) {
   const lang = localeOf(entry.moduleIds);
   if (lang) return { tier: 'lazy', group: 'locale:' + lang };
   const b = baseName(fileName);
+  if (CORE_RULES.some((re) => re.test(b))) return { tier: 'core', group: null };
   for (const r of LAZY_RULES) if (r.test.test(b)) return { tier: 'lazy', group: r.group };
   return { tier: 'core', group: null };
 }
@@ -108,7 +115,7 @@ export function buildPlan(entries, { shell = SHELL_FILES } = {}) {
   return { core, coreBytes: sum(core), groups: ordered, sizes };
 }
 
-/** Grup kimliklerini kararlı sıraya koyar: dwg, pdf, constraints, wasm, sonra locale:* alfabetik */
+/** Grup kimliklerini kararlı sıraya koyar: dwg, pdf, wasm, sonra locale:* alfabetik */
 export function sortGroupIds(ids) {
   const rank = (id) => { const i = GROUP_ORDER.indexOf(id); return i >= 0 ? i : (id.startsWith('locale:') ? 100 : 50); };
   return [...ids].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
@@ -125,7 +132,8 @@ export function firstVisitBytes(plan, lang = SOURCE_LANG, sizeOf = null) {
 
 /**
  * İlk ziyaret bütçesi raporu.
- * Ölçüt: (1) kaynak dilde (tr) sıkıştırılmamış çekirdek ≤ bütçe; (2) her dilde ağdan inen (gzip) çekirdek + katalog ≤ bütçe.
+ * Ölçüt (kabul): ağdan inen bayt — her dilde gzip'li çekirdek + o dilin katalogları ≤ bütçe (gzipSizes verildiyse).
+ * Sıkıştırılmamış toplamlar (raw) bilgi olarak raporlanır; gzipSizes yoksa ölçüt kaynak dilde (tr) ham çekirdektir.
  * @param {object} plan buildPlan çıktısı
  * @param {{budget?:number, gzipSizes?:Object<string,number>}} [opts] gzipSizes yoksa yalnız ham ölçüt değerlendirilir
  */
@@ -145,7 +153,7 @@ export function budgetReport(plan, { budget = FIRST_VISIT_BUDGET, gzipSizes = nu
   const okGzip = gz ? worstGzip <= budget : true;
   return {
     budget, coreBytes: plan.coreBytes, lazyBytes, totalBytes: plan.coreBytes + lazyBytes,
-    raw, gzip: gz, worstRawLang, worstRaw, worstGzipLang, worstGzip, ok: okRaw && okGzip, okRaw, okGzip,
+    raw, gzip: gz, worstRawLang, worstRaw, worstGzipLang, worstGzip, ok: gz ? okGzip : okRaw, okRaw, okGzip,
   };
 }
 
