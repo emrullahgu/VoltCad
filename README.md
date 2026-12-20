@@ -221,11 +221,24 @@ Plan: `docs/arastirma/2026-12-13-dalga-4-plani.md`. Çizim verisi ve kişisel ve
 |---|---|
 | Çizim verisi çıkış kapısı (GIZLILIK): açık rıza, gönderim önizlemesi, azaltma (katman adı / metin / yazar silme, orijine taşıma), yerel denetim kaydı, daraltılmış CSP, Electron ad alanlı IPC düzeni | [privacy](docs/features/privacy.md) |
 | Yol yüzeyi r-tablosu: veri modeli, CSV/JSON içe aktarma, enterpolasyon, q0 / S1 / S2 (4A) | [road-rtable](docs/features/road-rtable.md) |
+| Yol yüzeyi parıltısı EN 13201-3: hesap alanı, noktalar, gözlemciler, L̄ / Uo / Ul (4B) | [road-luminance](docs/features/road-luminance.md) |
+| Yol aydınlatması aydınlık düzeyi sınıfları C, P, HS, SC, EV: EN 13201-3 ızgarası, Eh / Ehs / Esc / Ev, sınıf denetimi, aşırı aydınlatma bayrağı (4B) | [road-illum](docs/features/road-illum.md) |
 | Gün ışığı gök modelleri (CIE 15 genel gök, kapalı/açık gök, Perez tüm-hava) ve Tregenza/Reinhart gök bölütlemesi | [daylight-sky](docs/features/daylight-sky.md) |
+| İklim verisinden gün ışığı: EPW aydınlık alanları, Perez 1990 ışık etkinliği, kullanım takvimi, kullanıcının EPW'sinden Ev,d,med (4B) | [daylight-climate](docs/features/daylight-climate.md) |
+| Gün ışığı faktörü: pencere tümleviyle gök bileşeni (SC), dış yansıyan bileşen (ERC), BRE bölünmüş akı iç yansıyan bileşen (IRC), Littlefair ortalama DF, ızgara işçisi | [daylight-df](docs/features/daylight-df.md) |
 | Render sahnesi `vcrender/1`: kameralar (glTF 2.0 kamera modeli), EV pozlama, ışık sahnesi bağı (RSAHNE, RKAMERA) | [renderscene](docs/features/renderscene.md) |
+| Render malzemeleri `vcmat/1`: elektrik tesisine özgü PBR kütüphanesi (glTF 2.0 + KHR_materials_*), nesne > blok > katman atama, ρ ↔ baseColor, CCT ışık renkleri, EN 12464-1 yansıtma uyarıları (MALZEME, RMAT) | [materials](docs/features/materials.md) |
+| Fotometrik render ışıkları: armatür (EULUMDAT / IES, L3D) → nokta / spot ışık, ışın / alan açısı, IES profil üst verisi; EULUMDAT → IES LM-63-2019 yazıcı (4B) | [photolights](docs/features/photolights.md) |
 | B-rep modülü (OCCT WASM) çalışma zamanı: onaylı tek seferlik indirme, SHA-256 doğrulama, yerel önbellek, işçi + satır içi yedek (OCCT komutu) | [brep-runtime](docs/features/brep-runtime.md) |
+| Katıya (VSOLID) kesin B-rep alanı: `.vcad` brep girdisi, modülsüz ağla açılış, MASSPROP kesin değerler ve atalet, ağ boolean'ında B-rep düşürme bildirimi (KATIBREP) | [brep-model](docs/features/brep-model.md) |
 | Dokunmatik kabuk: telefonda 3 noktalı alt sayfa, tablette çekmece örtüsü, güvenli alan, klavye payı, ≥ 44 px hedefler (DOKUNMATIK, DOKUNHEDEF) | [touch-shell](docs/features/touch-shell.md) |
 | PWA kabuğu: katmanlı çevrimdışı önbellek (ilk ziyaret ≈ 3 MB gzip), "Yeni sürüm hazır — yenile" bildirimi, yükleme, `.vcad` dosya işleyicisi (PWADURUM, UYGULAMAYUKLE, GUNCELLEMEDENETLE) | [pwa](docs/features/pwa.md) |
+| Yapay zekâ ajanı sağlayıcıları (AJANSAGLAYICI): Anthropic Claude, OpenAI uyumlu uç noktalar (Azure, yerel sunucular), yerel Ollama; kendi anahtarınız, modeller listeden, bulut varsayılan kapalı (sağlayıcı + proje başına rıza), akış ve araç kullanımı | [agent-providers](docs/features/agent-providers.md) |
+| Yerel yardım araması: ajan aracı `search_help` ve YARDIMARA komutu; README ve özellik belgelerinde ağsız BM25 araması, belirlenimci dizin (`node tools/build-help-index.mjs`) | [agent-docs-help](docs/features/agent-docs-help.md) |
+| Ortak çalışma aktarımı: uçtan uca şifreleme (AES-256-GCM, HKDF, isteğe bağlı PBKDF2 parola), yeniden oynatma koruması, 1 MiB parçalama, anahtarı yalnız `#` parçasında taşıyan davet bağlantısı, aynı makinede BroadcastChannel (4B) | [collab-transport](docs/features/collab-transport.md) |
+| Eklenti mağazası güven zinciri (TUF-lite): kök anahtarlar ve eşik, kök döndürme, timestamp, süre ve geri sarma denetimi, sürüm / anahtar iptali (4B) | [eklenti-magazasi](docs/features/eklenti-magazasi.md#güven-zinciri-tuf-lite) |
+| Dokunmatik jestler: çift dokunma, uzun bas, büyüteç (parmak kalkınca yakalanan nokta), iki/üç parmakla geri al/yinele, kalem-parmak ayrımı ve avuç reddi, tek işaretçili düğmeler (DOKUNJEST, BUYUTEC) | [touch-gestures](docs/features/touch-gestures.md) |
+| Dokunmatik komut paleti (Türkçe duyarlı arama, tutarlı sıralama, inceleme modu süzgeci) ve komut seçenek çipleri (KOMUTARA) | [touch-palette](docs/features/touch-palette.md) |
 
 ## Kurulum
 
@@ -310,7 +323,7 @@ electron/              Windows masaüstü kabuğu (app:// protokolü, dosya ili�
 
 ## Lisans
 
-GPL-3.0-or-later. DWG okuma için kullanılan [LibreDWG](https://www.gnu.org/software/libredwg/) ve [@mlightcad/libredwg-web](https://github.com/mlightcad/libredwg-web) GPLv3 lisanslıdır. `samples/` altındaki örnek çizimler LibreDWG test verisidir. İsteğe bağlı B-rep modülü [occt-wasm](https://github.com/andymai/occt-wasm) (OCCT: LGPL-2.1-only WITH OCCT-exception-1.0; sarmalayıcı MIT OR Apache-2.0) kuruluma dahil değildir, ilk kullanımda onayla indirilir; bu yazılım Open CASCADE Technology yazılımının olanaklarını kullanır (ayrıntı: [brep-runtime](docs/features/brep-runtime.md)).
+GPL-3.0-or-later. DWG okuma için kullanılan [LibreDWG](https://www.gnu.org/software/libredwg/) ve [@mlightcad/libredwg-web](https://github.com/mlightcad/libredwg-web) GPLv3 lisanslıdır. `samples/` altındaki örnek çizimler LibreDWG test verisidir. İsteğe bağlı B-rep modülü [occt-wasm](https://github.com/andymai/occt-wasm) (OCCT: LGPL-2.1-only WITH OCCT-exception-1.0; sarmalayıcı MIT OR Apache-2.0) kuruluma dahil değildir, ilk kullanımda onayla indirilir; bu yazılım Open CASCADE Technology yazılımının olanaklarını kullanır (ayrıntı: [brep-runtime](docs/features/brep-runtime.md)). Mağaza imzalarında WebCrypto Ed25519 yoksa yedek doğrulayıcı olarak [@noble/ed25519](https://github.com/paulmillr/noble-ed25519) (MIT) kullanılır.
 
 ## AutoCAD ile kapsam karşılaştırması
 

@@ -1,0 +1,23 @@
+{
+  "Arama yereldir: çizim verisi kullanılmaz, makineden çıkmaz.": "Search is local: drawing data is not used and never leaves this computer.",
+  "Aranacak bir konu yazın.": "Type a topic to search for.",
+  "Aranıyor…": "Searching…",
+  "Komutlar: {list}": "Commands: {list}",
+  "Sonuç bulunamadı. Daha genel ya da farklı anahtar sözcüklerle yeniden deneyin.": "No results. Try again with more general or different keywords.",
+  "Yardım araması": "Help search",
+  "Yardım dizini bir nesne olmalı": "Help index must be an object",
+  "Yardım dizini biçimi tanınmadı": "Help index format not recognised",
+  "Yardım dizini sözcük listesi sıralı olmalı": "Help index posting list must be sorted",
+  "Yardım dizini sözcük sıklığı pozitif tam sayı olmalı": "Help index term frequency must be a positive integer",
+  "Yardım dizini sürümü desteklenmiyor: {v}": "Help index version not supported: {v}",
+  "Yardım dizini yüklenemedi: {msg}": "Could not load the help index: {msg}",
+  "Yardım dizini yükleyicisi gerekli": "A help index loader is required",
+  "Yardım dizininde belge listesi yok": "Help index has no document list",
+  "Yardım dizininde bozuk belge kaydı": "Help index has a corrupt document entry",
+  "Yardım dizininde bozuk dosya kaydı": "Help index has a corrupt file entry",
+  "Yardım dizininde bozuk sözcük kaydı: {term}": "Help index has a corrupt term entry: {term}",
+  "Yardım dizininde dosya listesi yok": "Help index has no file list",
+  "Yardım dizininde sözcük listesi yok": "Help index has no term list",
+  "ör. armatür yerleştir, kablo kesiti": "e.g. armatür yerleştir, kablo kesiti (Turkish keywords work best)",
+  "{n} sonuç": { "one": "{n} result", "other": "{n} results" }
+}
