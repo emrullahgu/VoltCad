@@ -25,8 +25,9 @@
 //   L̄ ve Uo = Lmin / L̄ her gözlemci konumu için bütün alan noktalarında hesaplanır; karşılaştırılan değerler en düşükleridir.
 //   Ul = Lmin / Lmax her şeridin orta çizgisi boyunca, gözlemci o şeridin ortasındayken; karşılaştırılan en düşüğüdür.
 // Bu kuralların prEN 13201-3:2026'daki karşılıkları (gözlemci uzaklığı, nokta sayısı) DOĞRULANMALI.
-// r enterpolasyonu rtable.js rAt ile ikili doğrusaldır (r üzerinde). CIE tanγ ızgarasında (adım 0,25) Lambert yüzeyi
-// için düğümler arasında r = (ρ/π)cos³γ'nın doğrusal ara değeri en çok ≈ %2 sapar; standardın öngördüğü enterpolasyon
+// r enterpolasyonu rtable.js rAt ile ikili doğrusaldır (r üzerinde). CIE tanγ ızgarasında Lambert yüzeyi için düğümler
+// arasında r = (ρ/π)cos³γ'nın doğrusal ara değeri en çok ≈ %5 sapar (tanγ 2–2,5 aralığında, adım 0,5'e çıktığı yerde;
+// 0–2 arasında, adım 0,25, en çok ≈ %2; 2,5–3 ≈ %4, daha ötede azalır); standardın öngördüğü enterpolasyon
 // biçimi (doğrusal / ikinci derece) DOĞRULANMALI. Lambert değişmezi sınaması bu yüzden ince ızgaralı tabloyla yapılır.
 // Hesaba katılan armatürler road-model çoğaltmasından gelir (alanın her noktasından 5·H; DOĞRULANMALI).
 // Çift yönlü taşıt yolunda gözlemci her şeritte o şeridin trafik yönüne bakar: `direction` şerit başına dizi olabilir.
@@ -199,7 +200,8 @@ export function longitudinalUniformity(line) {
  * @param {{MF?:number, edition?:string, typeId?:string, outOfRange?:string, direction?:number|number[],
  *   observer?:{height?:number, distance?:number}, carriageways?:number[]}} [opts]
  *   direction: gözlemci bakış yönü (+1 / −1); dizi verilirse taşıt yolu sırasına göre, öğe de dizi ise o taşıt
- *   yolunun şerit sırasına göre (çift yönlü yol, ör. [[1, -1]]).
+ *   yolunun şerit sırasına göre (çift yönlü yol, ör. [[1, -1]]). Dizi uzunluğu taşıt yolu (iç dizide şerit) sayısına
+ *   eşit olmalı; tek taşıt yolunda düz sayı dizisi şerit başına okunur ([1, -1] ≡ [[1, -1]]).
  *   carriageways: hesaplanacak taşıt yolu sıraları (en kesitteki taşıt yolu sırası, 0'dan); verilmezse hepsi.
  * @returns {object}  {schema, edition, MF, table:{ad, dogrulandi, q0}, fields:[…], Lavg, Uo, Ul, warnings:[…]}
  */
@@ -212,9 +214,18 @@ export function computeLuminance(road, types, table, opts = {}) {
   const edition = opts.edition ?? layout.road.edition ?? '2015';
   if (!EDITIONS.includes(edition)) fail(N_('Bilinmeyen standart baskısı: {v}'), { v: String(edition) });
   const obsH = observer.height ?? OBSERVER.height, obsD = observer.distance ?? OBSERVER.distance;
-  if (!fin(obsH) || obsH <= 0 || !fin(obsD) || obsD < 0) fail(N_('Gözlemci yüksekliği ve uzaklığı pozitif olmalı'));
+  if (!fin(obsH) || obsH <= 0 || !fin(obsD) || obsD <= 0) fail(N_('Gözlemci yüksekliği ve uzaklığı pozitif olmalı'));
   const scene = prepareRoadScene(layout, types, { MF, typeId });
   const warnings = [...(layout.warnings || [])];
+  // Yön dizisi taşıt yolu sırasına göredir; tek taşıt yolunda düz sayı dizisi (öğe sayısı > 1) observerPositions ile
+  // aynı biçimde şerit başına okunur. Uzunluk tutmazsa sessizce kırpmak yerine hata verilir.
+  let dirs = direction;
+  if (Array.isArray(dirs)) {
+    if (layout.fields.length === 1 && dirs.length > 1 && dirs.every((d) => !Array.isArray(d))) dirs = [dirs];
+    if (dirs.length !== layout.fields.length) {
+      fail(N_('Gözlemci yönü dizisinin öğe sayısı ({n}) taşıt yolu sayısına ({m}) eşit olmalı'), { n: dirs.length, m: layout.fields.length });
+    }
+  }
 
   const fields = [];
   layout.fields.forEach((f, ci) => {
@@ -222,8 +233,11 @@ export function computeLuminance(road, types, table, opts = {}) {
     const strip = layout.cs.strips[f.index];
     const lanes = strip.lanes && strip.lanes.length ? strip.lanes : [{ y0: f.y0, y1: f.y1 }];
     const g = fieldGrid(f, lanes);
-    const dir = Array.isArray(direction) ? (direction[ci] ?? 1) : direction;
+    const dir = Array.isArray(dirs) ? dirs[ci] : dirs;
     if (!(Array.isArray(dir) ? dir : [dir]).every((d) => d === 1 || d === -1)) fail(N_('Gözlemci yönü +1 ya da −1 olmalı'));
+    if (Array.isArray(dir) && dir.length !== lanes.length) {
+      fail(N_('{c}. taşıt yolunun yön dizisi {n} öğeli, şerit sayısı {m}'), { c: ci + 1, n: dir.length, m: lanes.length });
+    }
     const obs = observerPositions(f, lanes, { direction: dir, height: obsH, distance: obsD });
     const observers = obs.map((o) => {
       const L = g.ys.map((y) => g.xs.map((x) => luminanceAt(scene, tb, { x, y, z: 0 }, o, { outOfRange })));

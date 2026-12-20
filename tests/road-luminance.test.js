@@ -70,9 +70,14 @@ test('CIE ızgaralı Lambert tablosu: düğümlerde birebir, düğümler arasın
   // tanγ = 1 (düğüm): tam
   let p = { x: 10, y: 0, z: 0 };
   rel(luminanceAt(scene, tb, p, { x: -60, y: 0 }), rho * illuminanceAt(scene, p, 'Eh') / Math.PI, 1e-9);
-  // tanγ = 0,125 (düğüm arası): r doğrusal → ≲ %3
+  // tanγ = 0,125 (0–0,25 aralığı, adım 0,25): r doğrusal → ≈ %2,1
   p = { x: 1.25, y: 0, z: 0 };
   rel(luminanceAt(scene, tb, p, { x: -60, y: 0 }), rho * illuminanceAt(scene, p, 'Eh') / Math.PI, 0.03);
+  // tanγ = 2,25 (2–2,5 aralığı, adım 0,5): en kötü aralık → ≈ %5
+  p = { x: 22.5, y: 0, z: 0 };
+  const L225 = luminanceAt(scene, tb, p, { x: -60, y: 0 }), ref225 = rho * illuminanceAt(scene, p, 'Eh') / Math.PI;
+  rel(L225, ref225, 0.06);
+  assert.ok(L225 / ref225 - 1 > 0.04, 'sapma ≈ %5 beklenir (belgelenen sınır)');
 });
 
 // ---------------------------------------------------------------- 2. tek armatür
@@ -153,6 +158,31 @@ test('gözlemci konumları: şerit ortası, 60 m önce, 1,5 m; ters yönde alan�
   const res = computeLuminance(road(), [{ id: 'T', ph: roadPh() }], betaTable(0.2, 0.02), { MF: 1, direction: [[1, -1]] });
   assert.deepEqual(res.fields[0].direction, [1, -1]);
   assert.deepEqual(res.fields[0].observers.map((p) => p.x), [-60, 95]);
+  // tek taşıt yolunda düz dizi observerPositions gibi şerit başına okunur
+  const flat = computeLuminance(road(), [{ id: 'T', ph: roadPh() }], betaTable(0.2, 0.02), { MF: 1, direction: [1, -1] });
+  assert.deepEqual(flat.fields[0].direction, [1, -1]);
+  assert.deepEqual(flat.fields[0].observers.map((p) => p.x), [-60, 95]);
+  assert.deepEqual(flat.fields[0].observers.map((p) => p.Lavg), res.fields[0].observers.map((p) => p.Lavg));
+});
+
+test('yön dizisi uzunluğu taşıt yolu / şerit sayısıyla denetlenir (sessiz kırpma yok)', () => {
+  const types = [{ id: 'T', ph: roadPh() }], tb = lambertTable(0.1);
+  const code = (fn) => { try { fn(); } catch (e) { return e.msgId; } return null; };
+  const dual = road({ profile: [{ kind: 'carriageway', width: 7, lanes: 2 }, { kind: 'median', width: 2 }, { kind: 'carriageway', width: 10.5, lanes: 3 }],
+    arrangement: { type: 'median-twin' } });
+  assert.equal(code(() => computeLuminance(dual, types, tb, { MF: 1, direction: [1, -1, 1] })),
+    'Gözlemci yönü dizisinin öğe sayısı ({n}) taşıt yolu sayısına ({m}) eşit olmalı');
+  assert.equal(code(() => computeLuminance(dual, types, tb, { MF: 1, direction: [1] })),
+    'Gözlemci yönü dizisinin öğe sayısı ({n}) taşıt yolu sayısına ({m}) eşit olmalı');
+  assert.equal(code(() => computeLuminance(dual, types, tb, { MF: 1, direction: [[1, -1], [1, -1]] })),
+    '{c}. taşıt yolunun yön dizisi {n} öğeli, şerit sayısı {m}');
+  assert.equal(code(() => computeLuminance(road(), types, tb, { MF: 1, direction: [[1]] })),
+    '{c}. taşıt yolunun yön dizisi {n} öğeli, şerit sayısı {m}');
+  assert.equal(code(() => computeLuminance(road(), types, tb, { MF: 1, direction: [1, -1, 1] })),
+    '{c}. taşıt yolunun yön dizisi {n} öğeli, şerit sayısı {m}');
+  // geçerli: taşıt yolu başına karışık (sayı / şerit dizisi)
+  const ok = computeLuminance(dual, types, tb, { MF: 1, direction: [-1, [1, 1, -1]] });
+  assert.deepEqual(ok.fields.map((f) => f.direction), [[-1, -1], [1, 1, -1]]);
 });
 
 // ---------------------------------------------------------------- 4. ızgara
@@ -289,6 +319,7 @@ test('geçersiz girdiler ileti kimliğiyle reddedilir', () => {
   assert.equal(code(() => computeLuminance(road(), types, tb, { MF: 1, outOfRange: 'x' })), 'Geçersiz tablo dışı kuralı: {v}');
   assert.equal(code(() => computeLuminance(road(), types, tb, { MF: 1, direction: 0 })), 'Gözlemci yönü +1 ya da −1 olmalı');
   assert.equal(code(() => computeLuminance(road(), types, tb, { MF: 1, observer: { height: 0 } })), 'Gözlemci yüksekliği ve uzaklığı pozitif olmalı');
+  assert.equal(code(() => computeLuminance(road(), types, tb, { MF: 1, observer: { distance: 0 } })), 'Gözlemci yüksekliği ve uzaklığı pozitif olmalı');
   assert.equal(code(() => computeLuminance(road(), types, tb, { MF: 1, carriageways: [3] })), 'Hesaplanacak taşıt yolu yok');
   assert.equal(code(() => computeLuminance(road(), types, { beta: [0], tanGamma: [0], r: [[1]] }, { MF: 1 })), 'E_AXIS_LEN');
 });

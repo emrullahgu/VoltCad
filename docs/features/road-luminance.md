@@ -56,6 +56,8 @@ Kurallar `GRID_RULE` sabitindedir (EN 13201-3:2015 §6). prEN 13201-3:2026 karş
 - Her trafik şeridinin ortasında bir gözlemci.
 - `direction: -1` verilirse gözlemci alanın sonundan 60 m ötededir ve −x yönüne bakar.
 - Çift yönlü taşıt yolunda yön şerit başına verilir. Örnek: `direction: [[1, -1]]`, ilk taşıt yolunun 1. şeridi +x, 2. şeridi −x yönündedir.
+- `direction` dizisi taşıt yolu sırasına göredir ve öğe sayısı taşıt yolu sayısına eşit olmalıdır; iç dizinin öğe sayısı da o taşıt yolunun şerit sayısına eşit olmalıdır. Tutmazsa hesap hata iletisiyle durur. Tek taşıt yollu yolda düz dizi (ör. `direction: [1, -1]`) `observerPositions` ile aynı biçimde şerit başına okunur.
+- Gözlemci yüksekliği ve uzaklığı sıfırdan büyük olmalıdır (r-tablosunun α ≈ 1° varsayımı alanın başında duran gözlemcide geçersizdir).
 
 Gözlemci uzaklığı ve yüksekliği `observer: {height, distance}` ile değiştirilebilir. prEN 13201-3:2026'daki gözlemci kuralı **doğrulanmalı**.
 
@@ -94,7 +96,7 @@ Diğer işlevler:
 
 ## Sınırlar ve doğrulanmalı maddeler
 
-- **Enterpolasyon:** r değeri rtable.js `rAt` ile ikili doğrusal enterpole edilir. CIE tanγ ızgarasında (0–2 arası adım 0,25) Lambert yüzeyi için düğümler arasındaki sapma en çok ≈ %2–3'tür. Standardın öngördüğü enterpolasyon biçimi **doğrulanmalı**. Lambert değişmezi bu yüzden ince ızgaralı (adım 0,02) tabloyla sınanır.
+- **Enterpolasyon:** r değeri rtable.js `rAt` ile ikili doğrusal enterpole edilir. CIE tanγ ızgarasında Lambert yüzeyi için düğümler arasındaki sapma en çok ≈ %5'tir (tanγ 2–2,5 aralığında, ızgara adımının 0,5'e çıktığı yerde; 0–2 arasında, adım 0,25, en çok ≈ %2; 2,5–3 arasında ≈ %4, daha ötede azalır). Standardın öngördüğü enterpolasyon biçimi **doğrulanmalı**. Lambert değişmezi bu yüzden ince ızgaralı (adım 0,02) tabloyla sınanır.
 - **Hesaba katılan armatürler:** road-model çoğaltmasından gelir: alanın her noktasından 5·H uzaklığa kadar olanlar. Standardın kuralı **doğrulanmalı**.
 - **Kapsam:** Islak yol, tünel, viraj ve kavşakta parıltı kapsam dışıdır (§6 K-Y6). Dolaylı (yansıyan) bileşen de hesaba girmez.
 - **r-tabloları dağıtılmaz** (§6 K-Y1). Tablo yoksa M sınıfı hesaplanamaz.
