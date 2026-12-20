@@ -467,10 +467,19 @@ export function isPathTrusted(p, entries) {
  *   consent: kayıtlı onay {hash, grants} | null; hash: packageHash; enabled: kullanıcı etkin bıraktı mı.
  * Kurallar (docs/features/pluginhost.md): geçersiz imza her zaman engellenir; SECURELOAD=2'de güvenilir olmayan konum
  * engellenir; aynı özetle verilmiş onay varsa sorulmadan yüklenir; aksi hâlde izin onayı sorulur (SECURELOAD=1'de konum uyarısıyla).
+ *   revoked: mağaza iptali (src/store/trust.js revocationStatus sonucu {kind: 'version'|'key', key, reason} | null).
+ *   İptal her şeyden önce gelir (SECURELOAD, güvenilir konum, kayıtlı onay ve "devre dışı" durumu fark etmez):
+ *   {action: 'block', revoked: {kind, key}} döner. action 'block' kalır ki eski çağıranlar da kesin olarak durdursun.
  */
-export function decideLoad({ secureload = 1, inTrustedPath = false, sig = 'none', consent = null, hash = '', enabled = true } = {}) {
+export function decideLoad({ secureload = 1, inTrustedPath = false, sig = 'none', consent = null, hash = '', enabled = true, revoked = null } = {}) {
   const reasons = [], warnings = [];
   const trustedOrigin = !!inTrustedPath || sig === 'valid-trusted';
+  if (revoked) {
+    const kind = revoked.kind === 'key' ? 'key' : 'version';
+    const reason = typeof revoked.reason === 'string' && revoked.reason ? revoked.reason
+      : kind === 'key' ? t('Paketi imzalayan anahtar mağaza tarafından iptal edildi') : t('Bu eklenti sürümü mağaza tarafından iptal edildi');
+    return { action: 'block', revoked: Object.freeze({ kind, key: String(revoked.key ?? '') }), reasons: [reason], warnings, trustedOrigin };
+  }
   if (!enabled) return { action: 'skip', reasons: [t('Devre dışı')], warnings, trustedOrigin };
   if (sig === 'invalid') return { action: 'block', reasons: [t('İmza geçersiz: paket imzalandıktan sonra değiştirilmiş ya da bozuk')], warnings, trustedOrigin };
   if (secureload === 2 && !trustedOrigin) return { action: 'block', reasons: [t('SECURELOAD=2: yalnız güvenilir konumdan (TRUSTEDPATHS) ya da güvenilir anahtarla imzalı eklentiler yüklenir')], warnings, trustedOrigin };
