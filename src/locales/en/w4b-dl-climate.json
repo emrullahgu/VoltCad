@@ -1,0 +1,23 @@
+{
+  "Bilinmeyen gün ışığı kaynağı: {source}": "Unknown daylight source: {source}",
+  "Bilinmeyen gün ışığı saati tanımı: {basis}": "Unknown daylight-hours definition: {basis}",
+  "Bilinmeyen kullanım takvimi: {kind}": "Unknown occupancy schedule: {kind}",
+  "Bütün saatler": "All hours",
+  "EPW aydınlık alanları gündüz saatlerinde hep 0 — eksik sayıldı, Perez modeli kullanılacak": "EPW illuminance fields are always 0 during daytime hours — treated as missing, the Perez model will be used",
+  "EPW dosyasında yaygın aydınlık alanı yok — Perez modeli kullanılacak": "The EPW file has no diffuse illuminance field — the Perez model will be used",
+  "EPW: aydınlık alanları için satır sayısı uyuşmuyor ({r} / {n})": "EPW: row count for illuminance fields does not match ({r} / {n})",
+  "Elle girilen Ev,d,med pozitif bir sayı olmalı (lx): {value}": "Manually entered Ev,d,med must be a positive number (lx): {value}",
+  "Ev,d,med için EPW dosyası ya da elle girilen değer gerekli": "Ev,d,med requires an EPW file or a manually entered value",
+  "Gün numarası 1 (pazartesi) – 7 (pazar) olmalı: {day}": "Day number must be 1 (Monday) – 7 (Sunday): {day}",
+  "Güneş ufkun üstündeyken": "While the sun is above the horizon",
+  "Güneş yüksekliği gerekli (derece)": "Solar altitude is required (degrees)",
+  "Güneş yüksekliği serisi gerekli": "A solar altitude series is required",
+  "Işık etkinliği tablosu geçersiz": "Luminous efficacy table is invalid",
+  "Işık etkinliği tablosunda grup eksik: {group}": "Group missing in luminous efficacy table: {group}",
+  "Işık etkinliği tablosunda {group}.{key} 8 sayı olmalı": "In the luminous efficacy table, {group}.{key} must be 8 numbers",
+  "LM-83 yöntemiyle 08:00–18:00, her gün": "LM-83 method: 08:00–18:00, every day",
+  "Ofis: 08:00–18:00, pazartesi–cuma": "Office: 08:00–18:00, Monday–Friday",
+  "Takvim maskesi seri uzunluğunda olmalı": "The schedule mask must match the series length",
+  "Takvim saatleri 0–24 arasında ve başlangıç bitişten küçük olmalı: {start}–{end}": "Schedule hours must be between 0–24 and start must be before end: {start}–{end}",
+  "Özel takvim": "Custom schedule"
+}

@@ -1,0 +1,40 @@
+{
+  "_aciklama": "Perez ve ark. (1990) ışık etkinliği ve zenit parıltısı modelinin katsayıları. Satır = ε (gök açıklığı) kutusu 1…8; kutu sınırları src/pv/transpose.js PEREZ_EPS_BINS ile aynıdır (1,065 / 1,23 / 1,5 / 1,95 / 2,8 / 4,5 / 6,2). Bağıntılar (Z: güneşin zenit açısı [rad], W: yoğuşabilir su [cm], Δ: gök parlaklığı): küresel Evg/G = a + b·W + c·cos Z + d·ln Δ; dolaysız normal Evb/I = max(0, a + b·W + c·exp(5,73·Z − 5) + d·Δ); yaygın Evd/D = a + b·W + c·cos Z + d·ln Δ [lm/W]; zenit parıltısı Lvz/D = a + c·cos Z + c'·exp(−3·Z) + d·Δ [cd/m² / (W/m²)]. Değerler makalenin tablo 4'ünde yayımlanmış ve açık kaynak benzetim araçlarında yaygın biçimde aktarılmış değerlerdir; VoltCAD ekibince makalenin özgün nüshasından DOĞRULANMAMIŞTIR ('kullanici_dogruladi' false). Kullanıcı aynı biçimde kendi tablosunu verebilir.",
+  "id": "perez-efficacy",
+  "sema": "voltcad.perez-efficacy/1",
+  "surum": "Perez 1990 tablo 4 (doğrulanmalı)",
+  "kaynak": "Perez R., Ineichen P., Seals R., Michalsky J., Stewart R. (1990) 'Modeling daylight availability and irradiance components from direct and global irradiance', Solar Energy 44(5):271–289. Yoğuşabilir su: Wright J., Perez R., Michalsky J. (1989) Solar Energy 42(5) — W = exp(0,07·Td − 0,075).",
+  "kullanici_dogruladi": false,
+  "kutular": [1.065, 1.23, 1.5, 1.95, 2.8, 4.5, 6.2],
+  "kuresel": {
+    "a": [96.63, 107.54, 98.73, 92.72, 86.73, 88.34, 78.63, 99.65],
+    "b": [-0.47, 0.79, 0.70, 0.56, 0.98, 1.39, 1.47, 1.86],
+    "c": [11.50, 1.79, 4.40, 8.36, 7.10, 6.06, 4.93, -4.46],
+    "d": [-9.16, -1.19, -6.95, -8.31, -10.94, -7.60, -11.37, -3.15]
+  },
+  "dolaysiz": {
+    "a": [57.20, 98.99, 109.83, 110.34, 106.36, 107.19, 105.75, 101.18],
+    "b": [-4.55, -3.46, -4.90, -5.84, -3.97, -1.25, 0.77, 1.58],
+    "c": [-2.98, -1.21, -1.71, -1.99, -1.75, -1.51, -1.26, -1.10],
+    "d": [117.12, 12.38, -8.81, -4.56, -6.16, -26.73, -34.44, -8.29]
+  },
+  "yaygin": {
+    "a": [97.24, 107.22, 104.97, 102.39, 100.71, 106.42, 141.88, 152.23],
+    "b": [-0.46, 1.15, 2.96, 5.59, 5.94, 3.83, 1.90, 0.35],
+    "c": [12.00, 0.59, -5.53, -13.95, -22.75, -36.15, -53.24, -45.27],
+    "d": [-8.91, -3.95, -8.77, -13.90, -23.74, -28.83, -14.03, -7.98]
+  },
+  "zenit": {
+    "a": [40.86, 26.58, 19.34, 13.25, 14.47, 19.76, 28.39, 42.91],
+    "c": [26.77, 14.73, 2.28, -1.39, -5.09, -3.88, -9.67, -19.62],
+    "cp": [-29.59, 58.46, 100.00, 124.79, 160.09, 154.61, 151.58, 130.80],
+    "d": [-45.75, -21.25, 0.25, 15.66, 9.13, -19.21, -69.39, -164.08]
+  },
+  "varsayilanlar": {
+    "_aciklama": "Model uçları için VoltCAD seçimleri (makalede yok; doğrulanmalı): ln Δ için Δ alt sınırı, çiy noktası yoksa W, W aralığı.",
+    "deltaMin": 0.01,
+    "wVarsayilan": 2.0,
+    "wMin": 0.1,
+    "wMax": 8.0
+  }
+}
