@@ -11,6 +11,7 @@ import {
   verticalSkyComponent, splitFluxIRC, averageDF, boxRoom, gridSpacing, gridPoints, dfStats, dfGrid, createDfHandler, createDfClient, roomDF,
 } from '../src/daylight/df.js';
 import { buildBVH } from '../src/geom/bvh.js';
+import { t } from '../src/i18n.js';
 
 const near = (a, b, tol, msg = '') => assert.ok(Math.abs(a - b) <= tol, `${msg} ${a} ≉ ${b} (±${tol})`);
 const BIG = 1e5;
@@ -184,17 +185,32 @@ test('ortalama DF formülü nokta ortalamasıyla uyumlu', () => {
   const res = dfGrid({ points: g.points, windows: win });
   const flux = res.sc.reduce((s, v) => s + v, 0) * g.spacing[0] * g.spacing[1] / 100;
   near(flux, 1, 0.01, 'akı korunumu');
-  // (3) Kutu odada ızgara ortalaması (SC + ERC + IRC, 0,5 m kenar şeridi dışarıda) ile Littlefair ortalaması aynı
-  //     büyüklükte: oran 0,8…1,6 (yöntem farkı: Littlefair deneysel bağıntısı pencere yakınındaki yüksek nokta
-  //     değerlerini düzleştirir; belge: docs/features/daylight-df.md "Yöntem farkları").
-  for (const room of [
-    { width: 4, depth: 6, height: 2.8, windows: [{ wall: 'south', u0: 0.8, u1: 3.2, z0: 0.9, z1: 2.4 }] },
-    { width: 6, depth: 8, height: 3, windows: [{ wall: 'south', u0: 0.5, u1: 5.5, z0: 0.8, z1: 2.6 }] },
-    { width: 3, depth: 5, height: 2.7, windows: [{ wall: 'north', u0: 1, u1: 2, z0: 1, z1: 2.2, tau: 0.7 }] },
+  // (3) Kutu odada ızgara ortalaması (SC + ERC + IRC, 0,5 m kenar şeridi dışarıda) / Littlefair ortalaması. Yöntem
+  //     farkı nedeniyle 1'den büyüktür (Littlefair deneysel bağıntısı pencere yakınındaki yüksek nokta değerlerini
+  //     düzleştirir; belge: docs/features/daylight-df.md "Yöntem farkları"). Gerileme için ölçülen değerin ±%10'una
+  //     sabitlenir: IRC ya da averageDF'deki sistematik bir hata bu bandı aşar.
+  for (const [room, want] of [
+    [{ width: 4, depth: 6, height: 2.8, windows: [{ wall: 'south', u0: 0.8, u1: 3.2, z0: 0.9, z1: 2.4 }] }, 1.289],
+    [{ width: 6, depth: 8, height: 3, windows: [{ wall: 'south', u0: 0.5, u1: 5.5, z0: 0.8, z1: 2.6 }] }, 1.088],
+    [{ width: 3, depth: 5, height: 2.7, windows: [{ wall: 'north', u0: 1, u1: 2, z0: 1, z1: 2.2, tau: 0.7 }] }, 1.486],
   ]) {
     const R = roomDF(room, { border: 0.5, spacing: 0.5 });
     const ratio = R.stats.mean / R.averageDF;
-    assert.ok(ratio > 0.8 && ratio < 1.6, `oran ${ratio}`);
+    near(ratio / want, 1, 0.1, `oran ${ratio}`);
+  }
+  // (4) roomDF'nin IRC ve ortalama DF'si elle hesaplanan değerlerle: 4×5×3 m oda, güney duvarında 2×1,2 m açıklık
+  //     (u 1…3, z 0,9…2,1), varsayılan ρ: zemin 0,2, duvar 0,5, tavan 0,7, cam 0,1; τ = k = 1.
+  //     A = 2·20 + 2·9·3 = 94; R = (20·0,2 + 20·0,7 + 51,6·0,5 + 2,4·0,1)/94 = 44,04/94;
+  //     orta yükseklik 1,5 m, pencere duvarı dışı çevre 4 + 2·5 = 14 → alt/üst duvar 21 m²;
+  //     R_fw = (4 + 10,5)/41, R_cw = (14 + 10,5)/41; C = VSC(0) + 0 (engelsiz), G = 50·0,1 = 5.
+  {
+    const R = roomDF({ width: 4, depth: 5, height: 3, windows: [{ wall: 'south', u0: 1, u1: 3, z0: 0.9, z1: 2.1 }] }, { spacing: 0.5 });
+    const Rm = 44.04 / 94, rfw = 14.5 / 41, rcw = 24.5 / 41, C = verticalSkyComponent(0);
+    near(C, 39.6177, 1e-4, 'C engelsiz');
+    near(R.irc, (2.4 * (C * rfw + 5 * rcw)) / (94 * (1 - Rm)), 1e-9, 'IRC');
+    near(R.irc, 0.8166, 1e-4);
+    near(R.averageDF, (2.4 * 90) / (94 * (1 - Rm * Rm)), 1e-9, 'Littlefair');
+    near(R.averageDF, 2.9441, 1e-4);
   }
 });
 
@@ -372,7 +388,33 @@ test('istemci: işçi yoksa satır içi; sahte işçiyle protokol; işçi çöke
   await assert.rejects(j3.promise, (e) => e.code === 'df/cancelled');
   // kapatılan istemci yeni iş almaz
   C3.terminate();
-  await assert.rejects(C3.grid(job).promise);
+  await assert.rejects(C3.grid(job).promise, (e) => e.code === 'df/closed');
+  // terminate() satır içi işleri de durdurur (işçisiz ve çöken işçi sonrası): söz reddedilir, iş ilerlemez
+  const big = gridPoints({ x0: 0, y0: 0, x1: 20, y1: 20, z: 0.85, spacing: 0.1 });
+  const C4 = createDfClient({ worker: false });
+  let steps4 = 0;
+  const j4 = C4.grid({ points: big.points, windows: job.windows }, { onProgress: () => { steps4++; } });
+  await new Promise((r) => setTimeout(r, 5));
+  C4.terminate();
+  await assert.rejects(j4.promise, (e) => e.code === 'df/closed');
+  const at4 = steps4;
+  await new Promise((r) => setTimeout(r, 60));
+  assert.ok(steps4 <= at4 + 1, `kapatıldıktan sonra ilerledi: ${at4} → ${steps4}`);
+  const C5 = createDfClient({ WorkerImpl: CrashWorker });
+  const j5 = C5.grid({ points: big.points, windows: job.windows });
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(C5.mode, 'inline');
+  C5.terminate();
+  await assert.rejects(j5.promise, (e) => e.code === 'df/closed');
+});
+
+test('iptal ve kapatma hataları çevrilmiş ileti ve i18nKey taşır (satır içi yol)', async () => {
+  const g = gridPoints({ x0: 0, y0: 0, x1: 2, y1: 2, z: 0.85, spacing: 0.5 });
+  const C = createDfClient({ worker: false });
+  const j = C.grid({ points: g.points, windows: [{ polygon: rect(0.5, 1.5, 0, 0.9, 2) }] }); j.cancel();
+  await assert.rejects(j.promise, (e) => e.i18nKey === 'Gün ışığı faktörü hesabı iptal edildi' && e.message === t(e.i18nKey) && e.name === 'AbortError');
+  C.terminate();
+  await assert.rejects(C.grid({ points: g.points, windows: [] }).promise, (e) => e.i18nKey === 'Gün ışığı faktörü hesabı kapatıldı' && e.message === t(e.i18nKey));
 });
 
 test('roomDF: sonuç alanları ve eşik payları', () => {
@@ -384,6 +426,19 @@ test('roomDF: sonuç alanları ve eşik payları', () => {
   // pencereden uzaklaştıkça DF azalır (orta sütun)
   const { nx, ny } = R.grid, i = Math.floor(nx / 2);
   for (let j = 1; j < ny; j++) assert.ok(R.df[j * nx + i] < R.df[(j - 1) * nx + i]);
+});
+
+test('roomDF: obstructionRatio işlev olarak verilebilir (SC/ERC kimliğe göre, IRC sayı/varsayılan)', () => {
+  const room = { width: 4, depth: 5, height: 2.8, windows: [{ wall: 'south', u0: 1, u1: 3, z0: 0.9, z1: 2.2 }] };
+  // pencerenin önünde (y < 0) 10 m uzakta, 6 m yüksek engel duvarı
+  const positions = new Float64Array([-20, -10, 0, 24, -10, 0, 24, -10, 6, -20, -10, 0, 24, -10, 6, -20, -10, 6]);
+  const obstructions = { positions, ids: [7, 7] };
+  const fn = roomDF(room, { spacing: 0.5, obstructions, obstructionRatio: (id) => (id === 7 ? 0.2 : 0) });
+  const num = roomDF(room, { spacing: 0.5, obstructions, obstructionRatio: 0.2 });
+  near(fn.stats.mean - fn.irc, num.stats.mean - num.irc, 1e-9, 'SC + ERC aynı');
+  near(fn.C, obstructionC(0), 1e-12); // işlevde IRC varsayılan oranla
+  const fn2 = roomDF(room, { spacing: 0.5, obstructions, obstructionRatio: () => 0.2, ircObstructionRatio: 0.3, obstructionAngle: 20 });
+  near(fn2.C, obstructionC(20, { obstructionRatio: 0.3 }), 1e-12);
 });
 
 // ------------------------------------------------------------------ dosya düzeni

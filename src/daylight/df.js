@@ -605,7 +605,14 @@ export function dfGrid(job) {
   for (;;) { const r = it.next(); if (r.done) return r.value; }
 }
 
-function cancelError() { const e = new Error(N_('Gün ışığı faktörü hesabı iptal edildi')); e.name = 'AbortError'; e.code = 'df/cancelled'; e.i18nKey = e.message; return e; }
+function cancelError() {
+  const key = N_('Gün ışığı faktörü hesabı iptal edildi');
+  const e = new Error(t(key)); e.name = 'AbortError'; e.code = 'df/cancelled'; e.i18nKey = key; return e;
+}
+function closedError() {
+  const key = N_('Gün ışığı faktörü hesabı kapatıldı');
+  const e = new Error(t(key)); e.name = 'AbortError'; e.code = 'df/closed'; e.i18nKey = key; return e;
+}
 
 async function runSteps(it, { onProgress = null, isCancelled = null, slice = 40 } = {}) {
   let t0 = Date.now();
@@ -659,6 +666,7 @@ export function createDfHandler(post) {
 export function createDfClient({ worker = 'auto', WorkerImpl = null } = {}) {
   let w = null, seq = 0, dead = false;
   const jobs = new Map();
+  const inlineJobs = new Set(); // ana iş parçacığında çalışan (veya oraya düşen) işler; terminate() bunları da durdurur
   const Impl = WorkerImpl || (typeof Worker !== 'undefined' ? Worker : null);
   if (worker !== false && Impl) {
     try {
@@ -671,12 +679,16 @@ export function createDfClient({ worker = 'auto', WorkerImpl = null } = {}) {
     err.name = m?.name || 'Error'; err.code = m?.code; err.i18nKey = m?.i18nKey; err.i18nParams = m?.i18nParams;
     return err;
   };
-  const inline = (job) => setTimeout(() => {
-    if (job.cancelled) { job.reject(cancelError()); return; }
-    let it;
-    try { it = dfGridSteps(job.msg); } catch (e) { job.reject(e); return; }
-    runSteps(it, { onProgress: job.onProgress, isCancelled: () => job.cancelled }).then(job.resolve, job.reject);
-  }, 0);
+  const inline = (job) => {
+    inlineJobs.add(job);
+    const done = (fn) => (v) => { inlineJobs.delete(job); fn(v); };
+    setTimeout(() => {
+      if (job.cancelled) { done(job.reject)(cancelError()); return; }
+      let it;
+      try { it = dfGridSteps(job.msg); } catch (e) { done(job.reject)(e); return; }
+      runSteps(it, { onProgress: job.onProgress, isCancelled: () => job.cancelled }).then(done(job.resolve), done(job.reject));
+    }, 0);
+  };
   if (w) {
     w.onmessage = (e) => {
       const m = e.data || {};
@@ -703,7 +715,7 @@ export function createDfClient({ worker = 'auto', WorkerImpl = null } = {}) {
       const promise = new Promise((a, b) => { resolve = a; reject = b; });
       const msg = { id, cmd: 'grid', points: job.points, normal: job.normal, windows: job.windows, irc: job.irc, obstructions: job.obstructions, opts: job.opts };
       const J = { id, msg, onProgress, resolve, reject, cancelled: false };
-      if (dead) { reject(new Error(t('Gün ışığı faktörü hesabı kapatıldı'))); return { id, promise, cancel() {} }; }
+      if (dead) { reject(closedError()); return { id, promise, cancel() {} }; }
       if (w) {
         jobs.set(id, J);
         try { w.postMessage(msg); } catch { jobs.delete(id); inline(J); }
@@ -720,8 +732,11 @@ export function createDfClient({ worker = 'auto', WorkerImpl = null } = {}) {
       dead = true;
       try { w?.terminate?.(); } catch { /* yok say */ }
       w = null;
-      for (const j of jobs.values()) j.reject(new Error(t('Gün ışığı faktörü hesabı kapatıldı')));
+      for (const j of jobs.values()) j.reject(closedError());
       jobs.clear();
+      // satır içi işler: iptal bayrağı runSteps'i bir sonraki adımda durdurur; söz hemen reddedilir (sonraki ret yok sayılır)
+      for (const j of inlineJobs) { j.cancelled = true; j.reject(closedError()); }
+      inlineJobs.clear();
     },
   };
 }
@@ -729,7 +744,8 @@ export function createDfClient({ worker = 'auto', WorkerImpl = null } = {}) {
 /**
  * Kutu oda için tam DF: ızgarada SC + ERC, oda geneli IRC ve Littlefair ortalama DF.
  * @param {object} room boxRoom girdisi @param {{spacing?:number, border?:number, z?:number, sky?:any,
- *   obstructions?:object, obstructionRatio?:number, obstructionAngle?:number, groundReflectance?:number,
+ *   obstructions?:object, obstructionRatio?:number|((id:number)=>number), ircObstructionRatio?:number,
+ *   obstructionAngle?:number, groundReflectance?:number,
  *   thresholds?:number[]}} [opts]
  */
 export function roomDF(room, opts = {}) {
@@ -738,7 +754,10 @@ export function roomDF(room, opts = {}) {
   const { irc, C, G } = splitFluxIRC({
     windowArea: R.windowArea, totalArea: R.totalArea, meanReflectance: R.meanReflectance, rfw: R.rfw, rcw: R.rcw,
     tau: 1, frame: 1, maintenance: R.k, // pencerelerin alan ağırlıklı k katsayısı tek çarpan olarak
-    obstructionAngle: opts.obstructionAngle ?? 0, obstructionRatio: opts.obstructionRatio, groundReflectance: opts.groundReflectance,
+    obstructionAngle: opts.obstructionAngle ?? 0, groundReflectance: opts.groundReflectance,
+    // skyComponent obstructionRatio'yu engel kimliğine göre işlev olarak da kabul eder; IRC'nin C katsayısı tek sayı
+    // ister: işlevde varsayılan (veya opts.ircObstructionRatio) kullanılır
+    obstructionRatio: typeof opts.obstructionRatio === 'number' ? opts.obstructionRatio : opts.ircObstructionRatio,
   });
   const res = dfGrid({ points: g.points, normal: [0, 0, 1], windows: R.windows, irc, obstructions: opts.obstructions, opts });
   const avg = averageDF({ windowArea: R.windowArea, totalArea: R.totalArea, meanReflectance: R.meanReflectance, maintenance: R.k, obstructionAngle: opts.obstructionAngle ?? 0 });

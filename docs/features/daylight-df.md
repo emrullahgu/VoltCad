@@ -84,15 +84,16 @@ Sınamada ve elle denetimde kullanılır:
 - Bütün pencereler aynı duvarda olmalıdır. R_fw/R_cw tanımı tek pencere duvarı varsayar. Çok duvarlı odalarda `splitFluxIRC` değerleri elle verilir.
 - Varsayılan yansıtmalar: taban 0,2, duvar 0,5, tavan 0,7, cam 0,1. Bunlar örnek değerlerdir, projeye göre girilmelidir.
 - `roomDF` ızgarada SC + ERC hesaplar, oda geneli IRC ekler ve Littlefair ortalamasını verir. `obstructionAngle` yalnız IRC'deki C'yi ve θ'yı etkiler. Engelin SC/ERC'ye etkisi için engel geometrisi `obstructions` ile verilmelidir.
+- `roomDF`'de `obstructionRatio` işlev olarak verilirse SC/ERC'de engel kimliğine göre uygulanır. IRC'deki C katsayısı tek sayı ister: bu durumda `ircObstructionRatio` (yoksa varsayılan 0,1) kullanılır.
 
 ## İşçi protokolü
 - Gelen: `{id, cmd: 'grid', points: Float64Array(3k), normal?, windows, irc?, obstructions?: {positions, ids?} | BVH, opts?: {sky, obstructionRatio (sayı), maxAngle, obstructionDepth, thresholds}}` ya da `{id, cmd: 'cancel'}`.
 - Giden: `{id, type: 'progress', done, total}` … `{id, type: 'done', result}` ya da `{id, type: 'error', error: {name, message, code, i18nKey, i18nParams}}`. Sonuçtaki `sc`, `erc`, `df` tipli dizileri aktarılır.
-- `createDfClient()` işçiyi kurar. İşçi kurulamazsa ya da çökerse işler ana iş parçacığında zaman dilimli çalışır. Her iş `cancel()` ile iptal edilir.
+- `createDfClient()` işçiyi kurar. İşçi kurulamazsa ya da çökerse işler ana iş parçacığında zaman dilimli çalışır. Her iş `cancel()` ile iptal edilir. `terminate()` işçideki ve ana iş parçacığındaki bekleyen bütün işleri durdurur ve `df/closed` koduyla reddeder.
 - Hata iletileri işçide Türkçe kalır. Çevrilmemiş anahtar `i18nKey` ile döner, istemci `t(i18nKey, i18nParams)` ile gösterir.
 
 ## Yöntem farkları ve sınırlar
-- **Nokta ortalaması ile Littlefair ortalaması aynı şey değildir.** Littlefair formülü deneysel bir bağıntıdır. Pencere yakınındaki yüksek nokta değerlerini düzleştirir. Sınanan kutu odalarda (0,5 m kenar şeridi dışarıda) ızgara ortalaması Littlefair değerinin 1,1–1,5 katı çıktı. Kabul sınaması oranın 0,8–1,6 aralığında kalmasını ister. İki değer birbirinin yerine kullanılmamalıdır. Raporda hangisinin verildiği yazılmalıdır.
+- **Nokta ortalaması ile Littlefair ortalaması aynı şey değildir.** Littlefair formülü deneysel bir bağıntıdır. Pencere yakınındaki yüksek nokta değerlerini düzleştirir. Sınanan kutu odalarda (0,5 m kenar şeridi dışarıda) ızgara ortalaması Littlefair değerinin 1,1–1,5 katı çıktı. Kabul sınaması üç örnek oda için oranı ölçülen değerin ±%10'una sabitler (1,29 / 1,09 / 1,49) ve 4×5×3 m odada (2×1,2 m güney penceresi) IRC = 0,817 ile Littlefair ortalaması = 2,944 değerlerini elle hesaplanan formülle karşılaştırır. İki değer birbirinin yerine kullanılmamalıdır. Raporda hangisinin verildiği yazılmalıdır.
 - Littlefair'in θ terimi pencereye gelen düşey aydınlık düzeyine karşılık gelir: θ/2 ≈ C + G. θ = 90°'de nokta tümleviyle hesaplanan C + G = 44,6, θ/2 = 45'tir (%1 içinde, sınanır).
 - IRC oda boyunca düzgündür. Gerçekte pencereden uzaklaştıkça azalır. Ayrıntılı iç yansıma için dl-skyrad (radyozite) kullanılır.
 - Camın açıya bağlı geçirgenliği varsayılan olarak yoktur (`angular` ile verilir).
