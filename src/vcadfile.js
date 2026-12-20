@@ -17,10 +17,26 @@ export const MEDIA_PREFIX = 'vcad-media:';
 export const MESH_REF_PREFIX = 'vcad-mesh:';
 const MESH_DATA_PREFIX = 'vcm1:';
 export const MESH_ZIP_MIN = 256 * 1024;
-/** Proje nesnesindeki VSOLID ağ verisinin toplam uzunluğu (model, bloklar, paftalar; yüzeysel tarama) */
+// brep-solid-model (Dalga 4B): VSOLID'in kesin B-rep alanı "brep": "ocb1:<base64>" (OCCT ikili BRep) ya da "oct1:<base64>"
+//   (OCCT metin BRep, UTF-8) — src/brep/entity.js. Zip yazılırken her B-rep "brep/<n>.brep" girdisinde ham baytlarla (BRep
+//   sıkıştırılmamış bir biçim: level 6) saklanır, JSON'da "vcad-brep:brep/<n>.brep#bin|txt" başvurusu kalır. Ağ + B-rep verisi
+//   meshZipMin'i aşarsa dosya zip olur. Okurken girdi yoksa uyarı verilir ve başvuru dizgisi kalır: katı ağıyla (B-rep'siz)
+//   açılır. Eski sürümler bilinmeyen "brep" alanını olduğu gibi taşır; B-rep'siz dosyaların çıktısı değişmez.
+export const BREP_REF_PREFIX = 'vcad-brep:';
+const BREP_DATA = { 'ocb1:': 'bin', 'oct1:': 'txt' };
+const BREP_PREFIX_OF = { bin: 'ocb1:', txt: 'oct1:' };
+const brepKind = (v) => (typeof v === 'string' ? BREP_DATA[v.slice(0, 5)] || null : null);
+/** Proje nesnesindeki VSOLID ağ (ve B-rep) verisinin toplam uzunluğu (model, bloklar, paftalar; yüzeysel tarama) */
 function meshPayload(obj) {
   let s = 0;
-  const scan = (list) => { if (Array.isArray(list)) for (const e of list) if (e?.type === 'VSOLID' && typeof e.mesh === 'string' && e.mesh.startsWith(MESH_DATA_PREFIX)) s += e.mesh.length; };
+  const scan = (list) => {
+    if (!Array.isArray(list)) return;
+    for (const e of list) {
+      if (e?.type !== 'VSOLID') continue;
+      if (typeof e.mesh === 'string' && e.mesh.startsWith(MESH_DATA_PREFIX)) s += e.mesh.length;
+      if (brepKind(e.brep)) s += e.brep.length;
+    }
+  };
   scan(obj?.entities);
   for (const b of obj?.blocks || []) scan(b?.entities);
   for (const l of obj?.layouts || []) scan(l?.entities);
@@ -73,7 +89,7 @@ export function parseDataUrl(s) {
 export function encodeVcad(obj, { zip = 'auto', meshZipMin = MESH_ZIP_MIN } = {}) {
   if (zip === false) return { data: JSON.stringify(obj), zip: false, media: 0, mime: 'application/json' };
   const byUrl = new Map(), files = {};
-  let n = 0, nm = 0;
+  let n = 0, nm = 0, nb = 0;
   const meshZip = zip === true || meshPayload(obj) >= meshZipMin; // d3a/kernel3d
   const json = JSON.stringify(obj, (k, v) => {
     if (meshZip && k === 'mesh' && typeof v === 'string' && v.startsWith(MESH_DATA_PREFIX)) { // d3a/kernel3d: ikili ağ girdisi
@@ -82,6 +98,14 @@ export function encodeVcad(obj, { zip = 'auto', meshZipMin = MESH_ZIP_MIN } = {}
       const path = `mesh/${++nm}.vcm`;
       files[path] = [bytes, { level: 0 }];
       return `${MESH_REF_PREFIX}${path}`;
+    }
+    if (meshZip && k === 'brep' && brepKind(v)) { // brep-solid-model: ham B-rep girdisi
+      const kind = brepKind(v);
+      let bytes;
+      try { bytes = base64ToBytes(v.slice(5)); } catch { return v; }
+      const path = `brep/${++nb}.brep`;
+      files[path] = [bytes, { level: 6 }];
+      return `${BREP_REF_PREFIX}${path}#${kind}`;
     }
     if (k !== '_src' || typeof v !== 'string' || !v.startsWith('data:')) return v;
     let ref = byUrl.get(v);
@@ -95,12 +119,12 @@ export function encodeVcad(obj, { zip = 'auto', meshZipMin = MESH_ZIP_MIN } = {}
     }
     return ref;
   });
-  if (!n && !nm && zip !== true) return { data: json, zip: false, media: 0, mime: 'application/json' }; // resim yok: çıktı düz JSON ile aynı
+  if (!n && !nm && !nb && zip !== true) return { data: json, zip: false, media: 0, mime: 'application/json' }; // resim yok: çıktı düz JSON ile aynı
   files[VCAD_ZIP_JSON] = [strToU8(json), { level: 6 }];
   // project.json ilk girdi olsun (zip okuyucuların içeriği hızlı tanıması için)
   const ordered = { [VCAD_ZIP_JSON]: files[VCAD_ZIP_JSON] };
   for (const [p, f] of Object.entries(files)) if (p !== VCAD_ZIP_JSON) ordered[p] = f;
-  return { data: zipSync(ordered), zip: true, media: n, meshes: nm, mime: 'application/zip' };
+  return { data: zipSync(ordered), zip: true, media: n, meshes: nm, breps: nb, mime: 'application/zip' };
 }
 
 /**
@@ -124,6 +148,14 @@ export function decodeVcad(input) {
       const path = v.slice(MESH_REF_PREFIX.length), f = files[path];
       if (f) return MESH_DATA_PREFIX + bytesToBase64(f);
       warnings.push(t('Katı ağı bulunamadı: {path}', { path }));
+      return v;
+    }
+    if (k === 'brep' && typeof v === 'string' && v.startsWith(BREP_REF_PREFIX)) { // brep-solid-model: ham girdi → 'ocb1:'/'oct1:'
+      const body = v.slice(BREP_REF_PREFIX.length), hash = body.indexOf('#');
+      const path = hash >= 0 ? body.slice(0, hash) : body, kind = hash >= 0 ? body.slice(hash + 1) : 'bin';
+      const f = files[path];
+      if (f && BREP_PREFIX_OF[kind]) return BREP_PREFIX_OF[kind] + bytesToBase64(f);
+      warnings.push(t('Katının B-rep verisi bulunamadı (ağıyla açıldı): {path}', { path }));
       return v;
     }
     if (k !== '_src' || typeof v !== 'string' || !v.startsWith(MEDIA_PREFIX)) return v;
