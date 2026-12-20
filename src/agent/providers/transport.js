@@ -7,12 +7,15 @@
 //           CSP → fetch → denetim kaydı). Yanıt gövdesi ReadableStream olduğundan akış çalışır.
 //  MASAÜSTÜ createDesktopTransport: anahtar ANA SÜREÇTE tutulur (electron/ipc/agent.cjs); oluşturucu anahtarı hiç tutmaz.
 //           Kapı mantığı (rıza → önizleme → denetim kaydı) aynı createEgressGate ile ve AYNI rıza deposu / denetim kaydı /
-//           diyaloglarla istek başına kurulan bir kapı örneğinde çalışır; yalnız tel farklıdır: istek ana süreçte net.fetch
-//           ile yapılır, anahtar orada eklenir, yanıt parçaları 'agent' ad alanındaki olaylarla akar. Ana süreç ayrıca
+//           diyaloglarla, taşıma başına BİR KEZ kurulan bir kapı örneğinde çalışır (istek başına kapı kurulmaz: kapı paylaşılan
+//           rıza deposuna kalıcı abone olur). Tel farklıdır: istek ana süreçte net.fetch ile yapılır, anahtar orada eklenir
+//           (yalnız anahtarın bağlı olduğu kökene), yanıt parçaları 'agent' ad alanındaki olaylarla akar. Ana süreç ayrıca
 //           electron/ipc/egress.cjs izin listesini denetler (ikinci savunma hattı).
 //
 // Anahtar deposu arayüzü (4C agent-keys-privacy güvenli kasası aynı arayüzü uygular):
-//   {get(id) → dize | null | Promise, set(id, key), has(id) → bool | Promise, clear(id), clearAll?(), inMain?: bool}
+//   {get(id) → dize | null | Promise, set(id, key, {origin, auth}), has(id) → bool | Promise, clear(id), clearAll?(), inMain?: bool}
+//   set'in üçüncü bağımsız değişkeni anahtarın bağlı olduğu köken ve şemadır (masaüstünde zorunlu; ana süreç anahtarı
+//   yalnız bu kökene gönderir). Yönetici bunu yapılandırmadan üretir: manager.setKey(id, key).
 //   Bu birimde anahtarlar YALNIZ bellekte tutulur (localStorage'a / diske yazılmaz). inMain:true ise get() hep null döner
 //   ve anahtar ana süreçte eklenir.
 import { t } from '../../i18n.js';
@@ -56,10 +59,11 @@ export function createDesktopKeyStore({ call }) {
   return {
     inMain: true,
     get: () => null,
-    async set(id, key) {
+    async set(id, key, { origin = '', auth = '' } = {}) {
       const k = String(key ?? '').trim();
       if (!k) { await this.clear(id); return; }
-      await call('agent', 'setKey', { provider: String(id), key: k });
+      if (!origin || !auth || auth === 'none') throw new ProviderError('no_key', t('Anahtar bir sağlayıcı adresine bağlanmadan saklanamaz'));
+      await call('agent', 'setKey', { provider: String(id), key: k, origin: String(origin), auth: String(auth) });
       known.add(String(id)); fire(id);
     },
     async has(id) {
@@ -149,33 +153,54 @@ export function createDesktopWire({ call, on, idGen = newId, tailWaitMs = 2000 }
   };
 }
 
+/** İç başlık: kapıdan geçen isteği o çağrının teline eşler; tele (ağa) GİTMEZ. */
+export const CALL_HEADER = 'x-voltcad-agent-call';
+
 /**
- * Masaüstü taşıma: istek başına bir kapı örneği (aynı rıza deposu / denetim kaydı / diyaloglar) + ana süreç teli.
+ * Masaüstü taşıma: taşıma başına TEK kapı örneği (aynı rıza deposu / denetim kaydı / diyaloglar) + ana süreç teli.
  *   makeGate(transport) → kapı ({send})   ör. (tr) => createEgressGate({consent, audit, ui, env:'desktop', transport: tr})
+ *                                          İlk istekte bir kez çağrılır (kapı rıza deposuna abone olur; istek başına
+ *                                          kurulursa her istek bir dinleyici ve onunla isteğin gövdesini sızdırırdı).
  *   wire: createDesktopWire(...)
  *   syncAllow(): ana süreç izin listesini güncelle (rıza verildikten hemen sonra, istekten önce çağrılır)
  *   keys: createDesktopKeyStore(...)
+ * Kapının tek taşıma işlevi, çağrıyı iç başlıktaki (CALL_HEADER) kimlikle bekleyen çağrılar tablosundan bulur; başlık
+ * tele geçmeden silinir, kayıt istek bitince (başarı ya da hata) tablodan düşer.
  */
 export function createDesktopTransport({ makeGate, wire, syncAllow = null, keys = null }) {
-  return function bind(cfg, { target, getScope = () => '', label = '' } = {}) {
+  const pending = new Map();   // çağrı kimliği → {req, provider, scheme, fail(err)}
+  let gate = null;
+  let n = 0;
+  const tel = async (wreq) => {
+    const headers = { ...(wreq.headers || {}) };
+    const id = headers[CALL_HEADER];
+    delete headers[CALL_HEADER];
+    const c = id ? pending.get(id) : null;
+    if (!c) throw new ProviderError('protocol', t('Bilinmeyen ajan isteği'));
+    if (syncAllow) await syncAllow();
+    try {
+      return await wire({ url: wreq.url, method: wreq.method, headers, body: wreq.body }, { signal: c.req.signal, provider: c.provider, auth: c.scheme, stream: c.req.stream !== false });
+    } catch (err) { c.telErr = err; throw err; }
+  };
+  const bind = function bind(cfg, { target, getScope = () => '', label = '' } = {}) {
     const name = label || cfg.label || cfg.id;
     return async (req) => {
       const scheme = req.auth?.scheme || 'none';
       if (scheme !== 'none' && keys && !cfg.optionalKey && !(await keys.has(cfg.id))) throw new ProviderError('no_key', t('{provider}: API anahtarı girilmemiş', { provider: name }));
-      let telErr = null;
-      const tel = async (wreq) => {
-        if (syncAllow) await syncAllow();
-        try {
-          return await wire({ url: wreq.url, method: wreq.method, headers: wreq.headers, body: wreq.body }, { signal: req.signal, provider: cfg.id, auth: scheme, stream: req.stream !== false });
-        } catch (err) { telErr = err; throw err; }
-      };
-      const gate = makeGate(tel);
+      if (!gate) gate = makeGate(tel);
+      const id = `c${(++n).toString(36)}`;
+      const c = { req, provider: cfg.id, scheme, telErr: null };
+      pending.set(id, c);
       try {
-        return await gate.send({ target, url: req.url, method: req.method || 'GET', headers: applyAuth(req.headers, 'none', null), body: textBody(req.body), scope: getScope(), summary: req.summary || '' });
+        return await gate.send({ target, url: req.url, method: req.method || 'GET', headers: { ...applyAuth(req.headers, 'none', null), [CALL_HEADER]: id }, body: textBody(req.body), scope: getScope(), summary: req.summary || '' });
       } catch (err) {
         // kapı tel hatasını EgressError('NET') ile sarar; asıl kod iletide kalır
-        throw mapTransportError(telErr || err, name);
+        throw mapTransportError(c.telErr || err, name);
+      } finally {
+        pending.delete(id);
       }
     };
   };
+  bind.pendingCount = () => pending.size;
+  return bind;
 }

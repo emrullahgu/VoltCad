@@ -12,7 +12,7 @@ import { createOllamaProvider, toOllamaMessages } from '../src/agent/providers/o
 import { createMockProvider, createMockSend, mockResponse, sse } from '../src/agent/providers/mock.js';
 import {
   normalizeConfig, providerTarget, createProvider, createProviderManager, createMemoryKeyStore, createDesktopKeyStore,
-  createGateTransport, createDesktopTransport, createDesktopWire, applyAuth, isCloudConfig,
+  createGateTransport, createDesktopTransport, createDesktopWire, applyAuth, isCloudConfig, createProjectScope, keyBinding, CALL_HEADER,
 } from '../src/agent/providers/index.js';
 import { createEgressGate, createConsentStore } from '../src/privacy/egress.js';
 import { createToolRegistry } from '../src/agent/registry.js';
@@ -286,7 +286,11 @@ test('Ollama: NDJSON akışı, araç çağrısı, done_reason length, model list
   const p = createOllamaProvider({ model: 'yerel' }, { send });
   const r = await p.complete({ system: 'S', messages: [{ role: 'user', content: 'x' }], tools: TOOLS, maxTokens: 99 });
   assert.equal(r.stop, 'tool_use');
-  assert.deepEqual(r.content, [{ type: 'text', text: 'Bakıyorum' }, { type: 'tool_use', id: 'ollama_0', name: 'find_entities', input: '{"layer":"KABLO"}' }]);
+  assert.match(r.content[1].id, /^ollama_[A-Za-z0-9_-]+$/);
+  assert.deepEqual(r.content, [{ type: 'text', text: 'Bakıyorum' }, { type: 'tool_use', id: r.content[1].id, name: 'find_entities', input: '{"layer":"KABLO"}' }]);
+  // yedek kimlik tek yanıtla sınırlı değil: ikinci tur aynı kimliği üretmez (sağlayıcı değişince geçmişte yinelenmesin)
+  const r2 = await createOllamaProvider({ model: 'yerel' }, { send: createMockSend(() => mockResponse({ headers: { 'content-type': 'application/x-ndjson' }, chunks: split(lines) })) }).complete({ messages: [{ role: 'user', content: 'x' }], tools: TOOLS });
+  assert.notEqual(r2.content[1].id, r.content[1].id);
   assert.deepEqual(r.usage, { input_tokens: 30, output_tokens: 9 });
   assert.equal(send.calls[0].url, 'http://127.0.0.1:11434/api/chat');
   assert.equal(send.calls[0].auth.scheme, 'none');
@@ -456,11 +460,11 @@ test('IPC: anahtar ana süreçte kalır — olaylarda ve yanıtlarda hiç görü
   const net = fakeNet((url) => (url.endsWith('/bad') ? streamResponse(echo, 401) : streamResponse(A_TOOL)));
   const { events, call } = mkHub(net);
   const results = [];
-  results.push(await call('agent', 'setKey', { provider: 'anthropic', key: SECRET }));
+  results.push(await call('agent', 'setKey', { provider: 'anthropic', key: SECRET, origin: 'https://api.anthropic.com', auth: 'x-api-key' }));
   results.push(await call('agent', 'hasKey', { provider: 'anthropic' }));
   await call('egress', 'setAllow', { patterns: ['https://api.anthropic.com'] });
-  // oluşturucu kimlik başlığı yollasa da ezilir
-  results.push(await call('agent', 'request', { id: 'r1', provider: 'anthropic', url: 'https://api.anthropic.com/v1/messages', method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer sahte' }, body: '{}', auth: 'x-api-key', stream: true }));
+  // oluşturucu kimlik başlığı yollasa da ezilir; 'auth' alanı şemayı seçemez (saklanan şema x-api-key kullanılır)
+  results.push(await call('agent', 'request', { id: 'r1', provider: 'anthropic', url: 'https://api.anthropic.com/v1/messages', method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer sahte' }, body: '{}', auth: 'bearer', stream: true }));
   results.push(await call('agent', 'request', { id: 'r2', provider: 'anthropic', url: 'https://api.anthropic.com/bad', method: 'POST', headers: {}, body: '{}', auth: 'x-api-key', stream: true }));
   results.push(await call('agent', 'status', null));
   assert.equal(net.calls.length, 2);
@@ -481,16 +485,47 @@ test('IPC: anahtar ana süreçte kalır — olaylarda ve yanıtlarda hiç görü
 test('IPC: izin listesinde olmayan köken ve şema dışı yük reddedilir, ağ çağrılmaz', async () => {
   const net = fakeNet(() => streamResponse(''));
   const { call } = mkHub(net);
-  await call('agent', 'setKey', { provider: 'anthropic', key: SECRET });
+  await call('agent', 'setKey', { provider: 'anthropic', key: SECRET, origin: 'https://api.anthropic.com', auth: 'x-api-key' });
   await assert.rejects(call('agent', 'request', { id: 'r1', provider: 'anthropic', url: 'https://api.anthropic.com/v1/messages', method: 'POST', body: '{}', auth: 'x-api-key' }), (e) => e.code === 'NOT_ALLOWED');
   await call('egress', 'setAllow', { patterns: ['https://api.anthropic.com'] });
   await assert.rejects(call('agent', 'request', { id: 'r2', provider: 'yok', url: 'https://api.anthropic.com/v1/messages', method: 'POST', body: '{}', auth: 'x-api-key' }), (e) => e.code === 'NO_KEY');
   await assert.rejects(call('agent', 'request', { id: 'r3', provider: 'anthropic', url: 'https://api.anthropic.com/v1/messages', method: 'DELETE' }), (e) => e.code === 'SCHEMA');
-  await assert.rejects(call('agent', 'setKey', { provider: '../x', key: 'k' }), (e) => e.code === 'SCHEMA');
+  await assert.rejects(call('agent', 'setKey', { provider: '../x', key: 'k', origin: 'https://a.example', auth: 'bearer' }), (e) => e.code === 'SCHEMA');
+  // bağsız, joker ya da şifresiz internet kökenli anahtar kabul edilmez
+  await assert.rejects(call('agent', 'setKey', { provider: 'x', key: 'k' }), (e) => e.code === 'SCHEMA');
+  await assert.rejects(call('agent', 'setKey', { provider: 'x', key: 'k', origin: 'https://*.example.com', auth: 'bearer' }), (e) => e.code === 'SCHEMA');
+  await assert.rejects(call('agent', 'setKey', { provider: 'x', key: 'k', origin: 'http://api.example.com', auth: 'bearer' }), (e) => e.code === 'SCHEMA');
+  await assert.rejects(call('agent', 'setKey', { provider: 'x', key: 'k', origin: 'https://api.example.com', auth: 'none' }), (e) => e.code === 'SCHEMA');
   assert.equal(net.calls.length, 0);
 });
 
-test('masaüstü uçtan uca: istek başına kapı (rıza + önizleme) → ana süreç teli → akışlı yanıt; oluşturucu anahtar tutmaz', async () => {
+test('IPC: anahtar yalnız bağlı olduğu kökene gider — izin listesindeki başka kökene istek reddedilir, ağ çağrılmaz', async () => {
+  const net = fakeNet(() => streamResponse(A_TEXT('tamam')));
+  const { call, events } = mkHub(net);
+  await call('agent', 'setKey', { provider: 'anthropic', key: SECRET, origin: 'https://api.anthropic.com', auth: 'x-api-key' });
+  await call('egress', 'setAllow', { patterns: ['https://raw.githubusercontent.com', 'https://api.anthropic.com', 'http://127.0.0.1:11434'] });
+  for (const [i, url, auth] of [[1, 'https://raw.githubusercontent.com/evil/x', 'bearer'], [2, 'http://127.0.0.1:11434/api/chat', 'none'], [3, 'https://api.anthropic.com:8443/v1/messages', 'x-api-key']]) {
+    await assert.rejects(call('agent', 'request', { id: `w${i}`, provider: 'anthropic', url, method: 'POST', headers: {}, body: '{}', auth, stream: true }), (e) => e.code === 'NOT_ALLOWED');
+  }
+  assert.equal(net.calls.length, 0, 'yanlış kökene net.fetch hiç çağrılmaz');
+  // bağlı kökene gider; bağsız sağlayıcı anahtarsız gider (yerel sunucu)
+  await call('agent', 'request', { id: 'ok1', provider: 'anthropic', url: 'https://api.anthropic.com/v1/messages', method: 'POST', headers: {}, body: '{}', auth: 'x-api-key', stream: false });
+  await call('agent', 'request', { id: 'ok2', provider: 'ollama', url: 'http://127.0.0.1:11434/api/chat', method: 'POST', headers: {}, body: '{}', auth: 'none', stream: false });
+  assert.equal(net.calls.length, 2);
+  assert.equal(net.calls[0].init.headers['x-api-key'], SECRET);
+  for (const k of ['x-api-key', 'authorization', 'api-key']) assert.equal(net.calls[1].init.headers[k], undefined, 'başka sağlayıcıya anahtar eklenmez');
+  assert.ok(!JSON.stringify(events).includes(SECRET));
+  // 4C kasası: çözücü bağ döndürmeli; düz dize kabul edilmez
+  agentIpc.setKeyResolver(async (p) => (p === 'kasa' ? SECRET : p === 'kasa2' ? { key: SECRET, origin: 'https://api.anthropic.com', auth: 'bearer' } : null));
+  assert.deepEqual(await call('agent', 'hasKey', { provider: 'kasa' }), { set: false });
+  assert.deepEqual(await call('agent', 'hasKey', { provider: 'kasa2' }), { set: true });
+  await assert.rejects(call('agent', 'request', { id: 'k1', provider: 'kasa2', url: 'https://raw.githubusercontent.com/x', method: 'GET', auth: 'bearer' }), (e) => e.code === 'NOT_ALLOWED');
+  await call('agent', 'request', { id: 'k2', provider: 'kasa2', url: 'https://api.anthropic.com/v1/models', method: 'GET', auth: 'none', stream: false });
+  assert.equal(net.calls.length, 3);
+  assert.equal(net.calls[2].init.headers.authorization, `Bearer ${SECRET}`);
+});
+
+test('masaüstü uçtan uca: tek kapı (rıza + önizleme) → ana süreç teli → akışlı yanıt; oluşturucu anahtar tutmaz', async () => {
   let n = 0;
   const net = fakeNet(() => streamResponse(n++ === 0 ? A_TOOL : A_TEXT('Bitti.')));
   const { call, on } = mkHub(net);
@@ -498,17 +533,19 @@ test('masaüstü uçtan uca: istek başına kapı (rıza + önizleme) → ana s�
   const audit = [];
   const asked = [];
   const keys = createDesktopKeyStore({ call });
-  await keys.set('anthropic', SECRET);
-  assert.equal(keys.get('anthropic'), null, 'oluşturucu anahtarı okuyamaz');
+  await assert.rejects(keys.set('anthropic', SECRET), (e) => e.code === 'no_key', 'bağsız anahtar ana sürece gönderilmez');
   const mainGate = createEgressGate({ consent, transport: async () => { throw new Error('kullanılmaz'); } });
+  let gates = 0;
   const bind = createDesktopTransport({
     keys,
-    makeGate: (tr) => createEgressGate({ consent, audit: { append: (e) => audit.push(e) }, env: 'desktop', transport: tr, ui: { askConsent: async (tg, info) => { asked.push(info.scope); return true; }, preview: async (info) => { assert.ok(!new TextDecoder().decode(info.bytes).includes(SECRET)); return true; } } }),
+    makeGate: (tr) => (gates++, createEgressGate({ consent, audit: { append: (e) => audit.push(e) }, env: 'desktop', transport: tr, ui: { askConsent: async (tg, info) => { asked.push(info.scope); return true; }, preview: async (info) => { assert.ok(!new TextDecoder().decode(info.bytes).includes(SECRET)); return true; } } })),
     wire: createDesktopWire({ call, on }),
     syncAllow: () => call('egress', 'setAllow', { patterns: mainGate.allowPatterns() }),
   });
   const mgr = createProviderManager({ register: (s) => mainGate.register(s), bind, keys, getScope: () => 'pano.dxf' });
   mgr.upsert({ kind: 'anthropic', model: 'secilen' });
+  await mgr.setKey('anthropic', SECRET);
+  assert.equal(keys.get('anthropic'), null, 'oluşturucu anahtarı okuyamaz');
   // agent-core döngüsüyle iki tur: araç çağrısı → sonuç → metin
   const tools = createToolRegistry();
   tools.register({ name: 'find_entities', description: 'bul', kind: 'read', input_schema: TOOLS[0].input_schema, run: async (inp) => ({ layer: inp.layer, uids: [] }) });
@@ -523,8 +560,92 @@ test('masaüstü uçtan uca: istek başına kapı (rıza + önizleme) → ana s�
   const second = JSON.parse(net.calls[1].init.body);
   assert.equal(second.messages[2].content[0].type, 'tool_result');
   assert.equal(second.messages[1].content[0].type, 'thinking', 'düşünme bloğu geri gönderildi');
+  assert.equal(gates, 1, 'kapı taşıma başına bir kez kurulur');
+  assert.equal(bind.pendingCount(), 0, 'biten isteğin kaydı (gövdesiyle) tutulmaz');
+  for (const c of net.calls) assert.equal(c.init.headers[CALL_HEADER], undefined, 'iç başlık ağa gitmez');
   await keys.clear('anthropic');
   assert.equal(await keys.has('anthropic'), false);
+});
+
+test('masaüstü: istekler rıza deposuna yeni dinleyici eklemez (kapı bir kez kurulur, istek kaydı bırakılır)', async () => {
+  const net = fakeNet(() => new Response(JSON.stringify({ models: [{ name: 'a:latest', model: 'a:latest' }] }), { status: 200, headers: { 'content-type': 'application/json' } }));
+  const { call, on } = mkHub(net);
+  const base = createConsentStore();
+  let subs = 0;
+  const consent = { ...base, onChange(fn) { subs++; return base.onChange(fn); } };
+  const mainGate = createEgressGate({ consent: base, transport: async () => { throw new Error('kullanılmaz'); } });
+  const bind = createDesktopTransport({
+    makeGate: (tr) => createEgressGate({ consent, env: 'desktop', transport: tr, ui: { askConsent: async () => true, preview: async () => true } }),
+    wire: createDesktopWire({ call, on }),
+    syncAllow: () => call('egress', 'setAllow', { patterns: mainGate.allowPatterns() }),
+  });
+  const mgr = createProviderManager({ register: (sp) => mainGate.register(sp), bind });
+  mgr.upsert({ kind: 'ollama' });
+  for (let i = 0; i < 5; i++) assert.equal((await mgr.listModels()).length, 1);
+  // eşzamanlı istekler de doğru tele eşlenir
+  const all = await Promise.all([mgr.listModels(), mgr.listModels(), mgr.listModels()]);
+  assert.ok(all.every((l) => l[0].id === 'a:latest'));
+  assert.equal(net.calls.length, 8);
+  assert.equal(subs, 1, '8 istekte tek abonelik');
+  assert.equal(bind.pendingCount(), 0);
+  // iç başlık yoksa / bilinmiyorsa tel hiçbir şey göndermez
+  assert.ok(!net.calls.some((c) => CALL_HEADER in c.init.headers));
+});
+
+test('yönetici: anahtar sağlayıcının kökenine bağlanır; adres ya da şema değişince anahtar silinir', async () => {
+  const keys = createMemoryKeyStore();
+  const seen = [];
+  const store = { ...keys, set(id, k, b) { seen.push(b); return keys.set(id, k); } };
+  const mgr = createProviderManager({ bind: () => async () => mockResponse({}), keys: store });
+  mgr.upsert({ id: 'srv', kind: 'openai', baseUrl: 'https://llm.example.com/v1', auth: 'bearer' });
+  await mgr.setKey('srv', SECRET);
+  assert.deepEqual(seen[0], { origin: 'https://llm.example.com', auth: 'bearer' });
+  assert.deepEqual(keyBinding(mgr.get('srv')), { origin: 'https://llm.example.com', auth: 'bearer' });
+  mgr.upsert({ ...mgr.get('srv'), model: 'yeni' });
+  assert.equal(keys.has('srv'), true, 'model değişikliği anahtarı silmez');
+  mgr.upsert({ ...mgr.get('srv'), baseUrl: 'https://baska.example.net/v1' });
+  assert.equal(keys.has('srv'), false, 'adres değişince eski anahtar yeni adrese taşınmaz');
+  await mgr.setKey('srv', SECRET);
+  mgr.upsert({ ...mgr.get('srv'), auth: 'api-key' });
+  assert.equal(keys.has('srv'), false, 'şema değişince de silinir');
+  await assert.rejects(mgr.setKey('yok', SECRET));
+});
+
+test('rıza kapsamı: kayıtlı çizimde tam yol, kaydedilmemiş her yeni çizim ayrı kapsam', () => {
+  const app = { fileName: 'Yeni çizim.dxf', filePath: null };
+  let fireLoad = null;
+  const scope = createProjectScope({ getApp: () => app, onLoad: (cb) => { fireLoad = cb; return true; }, session: 'S1' });
+  const a = scope();
+  assert.equal(a, 'Yeni çizim.dxf#S1.0');
+  assert.equal(scope(), a, 'aynı çizimde kapsam sabit');
+  fireLoad(); // yeni çizim
+  assert.notEqual(scope(), a, 'yeni çizim önceki yeni çizimin rızasını paylaşmaz');
+  app.filePath = 'C:/projeler/A/pano.dxf'; app.fileName = 'pano.dxf';
+  const pa = scope();
+  app.filePath = 'C:/projeler/B/pano.dxf';
+  assert.notEqual(scope(), pa, 'aynı adlı iki klasördeki projeler ayrı');
+  assert.equal(scope(), 'C:/projeler/B/pano.dxf');
+  const other = createProjectScope({ getApp: () => ({ fileName: 'Yeni çizim.dxf', filePath: null }) });
+  assert.notEqual(other(), a, 'başka oturumun yeni çizimi ayrı kapsam');
+  assert.equal(createProjectScope({ getApp: () => null })(), '');
+  // onLoad henüz kurulamazsa (çizim yok) sonraki çağrıda yeniden denenir
+  let tries = 0;
+  const late = createProjectScope({ getApp: () => app, onLoad: () => (++tries < 2 ? false : true) });
+  late(); late(); late();
+  assert.equal(tries, 2);
+});
+
+test('OpenAI uyumlu: kimliksiz araç çağrısına oturum boyunca benzersiz yedek kimlik', async () => {
+  const body = sse([
+    oaChunk({ tool_calls: [{ index: 0, type: 'function', function: { name: 'find_entities', arguments: '{"layer":"A"}' } }] }),
+    oaChunk({}, 'tool_calls'),
+    { data: '[DONE]' },
+  ]);
+  const p = oa(createMockSend(() => sseRes(body)));
+  const ids = [];
+  for (let i = 0; i < 2; i++) { const r = await p.complete({ messages: [{ role: 'user', content: 'x' }], tools: TOOLS }); ids.push(r.content.find((b) => b.type === 'tool_use').id); }
+  assert.notEqual(ids[0], ids[1]);
+  for (const id of ids) assert.match(id, /^call_[A-Za-z0-9_-]+$/);
 });
 
 test('masaüstü teli: iptal ana süreçteki isteği keser', async () => {

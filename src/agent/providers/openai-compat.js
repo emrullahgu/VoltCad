@@ -15,7 +15,7 @@
 // Token sınırı alanı: api.openai.com için 'max_completion_tokens' (max_tokens akıl yürütme modellerinde reddedilir),
 // diğer sunucularda 'max_tokens' (yerel sunucuların çoğu yalnız bunu tanır). cfg.maxTokensParam ile değiştirilebilir.
 import { t } from '../../i18n.js';
-import { ProviderError, request, readJson, readStream, createSSEParser, mapStreamError, joinUrl, isJsonResponse, blocksOf, toolResultText, inputJson, isPlainObject } from './common.js';
+import { ProviderError, request, readJson, readStream, createSSEParser, mapStreamError, joinUrl, isJsonResponse, blocksOf, toolResultText, inputJson, isPlainObject, fallbackToolId } from './common.js';
 
 export const DEFAULT_BASE_URL = 'https://api.openai.com/v1';
 
@@ -128,11 +128,10 @@ export function createOpenAIAccumulator({ onEvent = null, provider = 'OpenAI' } 
     const content = [];
     if (text) content.push({ type: 'text', text });
     else if (refusal) content.push({ type: 'text', text: refusal });
-    let n = 0;
     for (const c of calls) {
       if (!c.name) continue;
-      content.push({ type: 'tool_use', id: c.id || `call_${n}`, name: c.name, input: c.args || '{}' });
-      n++;
+      if (!c.id) c.id = fallbackToolId('call_'); // result() birden çok çağrılsa da kimlik aynı kalır
+      content.push({ type: 'tool_use', id: c.id, name: c.name, input: c.args || '{}' });
     }
     const hasToolCalls = content.some((b) => b.type === 'tool_use');
     const stop = mapFinish(finish, { hasToolCalls, refusal: !!refusal, hasText: !!text });

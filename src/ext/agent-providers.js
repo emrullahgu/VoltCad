@@ -13,7 +13,7 @@ import { createEgressGate } from '../privacy/egress.js';
 import { consent, audit, askConsent, previewSend } from './privacy.js';
 import {
   createProviderManager, createMemoryKeyStore, createDesktopKeyStore, createGateTransport, createDesktopTransport, createDesktopWire,
-  DEFAULT_BASE_URLS, isCloudConfig,
+  DEFAULT_BASE_URLS, isCloudConfig, createProjectScope,
 } from '../agent/providers/index.js';
 
 const HAS_DOM = typeof window !== 'undefined' && typeof document !== 'undefined';
@@ -37,7 +37,7 @@ function setup() {
     keys = createDesktopKeyStore({ call });
     bind = createDesktopTransport({
       keys,
-      // istek başına kapı: aynı rıza deposu, denetim kaydı ve diyaloglar (src/ext/privacy.js); tel ana süreçte
+      // tek kapı (ilk istekte kurulur): aynı rıza deposu, denetim kaydı ve diyaloglar (src/ext/privacy.js); tel ana süreçte
       makeGate: (transport) => createEgressGate({ consent, audit, transport, ui: { askConsent, preview: previewSend }, env: 'desktop' }),
       wire: createDesktopWire({ call, on: (...a) => D.on(...a) }),
       // rıza yeni verildiyse ana süreç izin listesi istekten önce güncellenir
@@ -50,7 +50,11 @@ function setup() {
   return createProviderManager({
     register: registerEgressTarget, bind, keys, browser: !D,
     storage: HAS_DOM ? jsonStore(KEY_CFG) : null,
-    getScope: () => H()?.app?.fileName || '',
+    // rıza kapsamı: kayıtlı çizimde tam dosya yolu, kaydedilmemiş çizimde oturuma ve çizime özgü kimlik
+    getScope: createProjectScope({
+      getApp: () => H()?.app || null,
+      onLoad: (cb) => { const d = H()?.app?.doc; if (!d || typeof d.on !== 'function') return false; d.on((k) => { if (k === 'load') cb(); }); return true; },
+    }),
   });
 }
 
@@ -99,7 +103,7 @@ function editProvider(cfg) {
     const commit = async () => {
       const c = manager.upsert(ensureId(collect()));
       cfg = c;
-      if (key.value.trim()) { await manager.keys.set(c.id, key.value.trim()); key.value = ''; }
+      if (key.value.trim()) { await manager.setKey(c.id, key.value.trim()); key.value = ''; }
       return c;
     };
     const fetchModels = async () => {
@@ -120,7 +124,7 @@ function editProvider(cfg) {
         const p = manager.provider(c.id);
         const r = await p.complete({ system: '', messages: [{ role: 'user', content: t('Bağlantı denemesi. Yalnız "tamam" yaz.') }], tools: [], maxTokens: 64 });
         const text = r.content.filter((b) => b.type === 'text').map((b) => b.text).join('').trim();
-        say(t('Bağlantı çalışıyor: {text}', { text: text.slice(0, 80) || '—' }) + ` · ${r.usage?.input_tokens ?? 0}/${r.usage?.output_tokens ?? 0} token`);
+        say(t('Bağlantı çalışıyor: {text} · {in}/{out} token', { text: text.slice(0, 80) || '—', in: r.usage?.input_tokens ?? 0, out: r.usage?.output_tokens ?? 0 }));
       } catch (err) { say(err?.message || String(err), true); }
     };
 

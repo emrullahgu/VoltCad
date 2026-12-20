@@ -14,7 +14,7 @@ Buradan sağlayıcı eklenir, anahtar girilir, model listesi getirilir ve bağla
 ## Kullanıcı kararları (plan §6, K-A1 / K-A2)
 
 - Kullanıcı kendi API anahtarını getirir.
-- Bulut kullanımı varsayılan kapalıdır. Rıza sağlayıcı ve proje başına verilir. Proje anahtarı açık çizimin dosya adıdır.
+- Bulut kullanımı varsayılan kapalıdır. Rıza sağlayıcı ve proje başına verilir. Proje anahtarı kayıtlı çizimde tam dosya yoludur (aynı adlı iki klasördeki projeler ayrıdır). Kaydedilmemiş çizimde oturuma özgü rastgele kimlik ve çizim sayacıdır: bir yeni çizime verilen rıza sonraki yeni çizimleri kapsamaz (`createProjectScope`).
 - Model kimlikleri koda gömülmez. Liste sağlayıcının model uç noktasından okunur, kullanıcı seçer. Kaynaklarda model adı geçmediğini bir test denetler.
 - SDK kullanılmaz. Üç sağlayıcı da aynı `fetch` yolunu kullanır. Yeni bağımlılık yoktur.
 
@@ -42,15 +42,21 @@ kimlik şeması (`x-api-key`, `bearer`, `api-key`, `none`) bulunur.
 Yanıt gövdesi akış olarak okunur. CSP'de olmayan bir adres (ör. kurum içi OpenAI uyumlu sunucu) web sürümünde açık bir hata
 iletisiyle reddedilir; masaüstünde kullanılabilir.
 
-**Masaüstü.** Anahtar ana süreçte durur, oluşturucu tutmaz. Kapı mantığı aynı `createEgressGate` ile istek başına kurulan bir kapı
-örneğinde çalışır. Bu örnek GIZLILIK ekranının kullandığı rıza deposunu, denetim kaydını ve diyalogları paylaşır; rıza, önizleme ve
+**Masaüstü.** Anahtar ana süreçte durur, oluşturucu tutmaz. Kapı mantığı aynı `createEgressGate` ile taşıma başına bir kez kurulan
+bir kapı örneğinde çalışır (istek başına kurulmaz: kapı paylaşılan rıza deposuna kalıcı abone olur; her istekte kurulsaydı her
+istek bir dinleyici ve onunla isteğin gövdesini bellekte bırakırdı). Kapının tek taşıma işlevi isteği iç başlıktaki
+(`x-voltcad-agent-call`) kimlikle o çağrının teline eşler; başlık ağa gitmez, kayıt istek bitince silinir. Bu örnek GIZLILIK ekranının kullandığı rıza deposunu, denetim kaydını ve diyalogları paylaşır; rıza, önizleme ve
 kayıt aynıdır. Yalnız tel farklıdır: onaydan sonra ana süreç izin listesi güncellenir ve istek `agent.request` ile ana süreçte
 yapılır. Ana süreç:
 
 - `electron/ipc/egress.cjs` izin listesini yeniden denetler (rızasız kökene istek atılmaz);
 - oluşturucunun gönderdiği kimlik başlıklarını siler, anahtarı kendisi ekler;
+- anahtarı YALNIZ bağlı olduğu kökene ekler: `setKey` anahtarı sağlayıcının kökenine ve şemasına bağlar. İzin listesinde olsa da
+  başka bir kökene (ör. rıza verilmiş katalog / GitHub adresleri, loopback) o sağlayıcı adına istek `NOT_ALLOWED` ile reddedilir ve
+  ağ çağrılmaz. Şema hep saklanan şemadır; `request.auth` yalnız "anahtar bekliyorum" ipucudur. Var olan anahtarı başka kökene
+  yeniden bağlayan çağrı yoktur: sağlayıcının adresi ya da şeması değişince yönetici anahtarı siler, yeniden girilmesi gerekir;
 - yönlendirmeye izin vermez (`redirect: 'error'`), çerez göndermez;
-- yanıtı `head` ve `chunk` olaylarıyla akıtır; yanıtta anahtar geçerse (parça sınırına bölünmüş olsa da) `[gizli]` yazar.
+- yanıtı `head` ve `chunk` olaylarıyla akıtır; yanıtta anahtar geçerse (parça sınırına bölünmüş olsa da) `t('[gizli]')` yazar.
 
 Her gönderimden önce önizleme gösterilir (egress-gate kuralı). Önizlemede istek gövdesi (sistem istemi, geçmiş, araç sonuçları)
 görünür. Anahtar gövdede değildir.
@@ -59,7 +65,7 @@ görünür. Anahtar gövdede değildir.
 
 | Yöntem | Yük | Dönüş |
 |---|---|---|
-| `setKey` | `{provider, key}` | `{set: true}` |
+| `setKey` | `{provider, key, origin, auth: x-api-key/bearer/api-key}` | `{set: true}` |
 | `clearKey` | `{provider}` | `{set: false}` |
 | `hasKey` | `{provider}` | `{set}` |
 | `request` | `{id, provider, url, method: GET/POST, headers, body, auth, stream}` | `{ok, status, headers, chunks}` |
@@ -72,12 +78,13 @@ süreçte kalır").
 ### Anahtar deposu arayüzü (4C agent-keys-privacy için)
 
 ```
-{ get(id) → dize | null | Promise, set(id, key), has(id) → bool | Promise, clear(id), clearAll?(), inMain?: bool }
+{ get(id) → dize | null | Promise, set(id, key, {origin, auth}), has(id) → bool | Promise, clear(id), clearAll?(), inMain?: bool }
 ```
 
 Bu birimde anahtar yalnız bellekte tutulur. Uygulama kapanınca silinir. Yapılandırma `voltcad.agent.providers` anahtarıyla
 localStorage'a anahtarsız yazılır. Güvenli kasa 4C'de gelir: ana süreçte `require('./agent.cjs').setKeyResolver(async (provider) =>
-anahtar)` ile bağlanır; oluşturucu tarafında aynı arayüzü uygulayan bir depo verilir.
+({key, origin, auth}) | null)` ile bağlanır (bağsız düz dize kabul edilmez); arayüz anahtarı `manager.setKey(id, key)` ile girer,
+bağ yapılandırmadan üretilir; oluşturucu tarafında aynı arayüzü uygulayan bir depo verilir.
 
 ## Sağlayıcı sözleşmesi
 
@@ -126,7 +133,8 @@ sunucular `index`'i hep 0 gönderir). Token sınırı alanı `api.openai.com` i�
 `streamUsage: false`. Azure için `auth: 'api-key'` ve gerekirse `apiVersion` (sorgu parametresi). OpenAI'da `is_error` alanı yoktur;
 hatalı araç sonucu `ERROR: ` önekiyle gider.
 
-**Ollama.** Araç çağrıları kimliksiz gelirse `ollama_<n>` kimliği üretilir. Araç sonucu `tool_name` alanıyla döner. Uzak bir Ollama
+**Ollama.** Araç çağrıları kimliksiz gelirse oturum boyunca benzersiz `ollama_…` kimliği üretilir (OpenAI uyumlu
+yolda `call_…`; sohbet ortasında Anthropic'e geçilince geçmişte yinelenen kimlik olmaz). Araç sonucu `tool_name` alanıyla döner. Uzak bir Ollama
 ters vekil arkasındaysa `auth: 'bearer'` seçilebilir. Bu durumda adres loopback olmadığı için rıza sorulur.
 
 ## Testler

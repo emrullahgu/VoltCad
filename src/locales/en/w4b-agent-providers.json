@@ -43,7 +43,6 @@
   "Önce bir model seçin": "Choose a model first",
   "Deneniyor…": "Testing…",
   "Bağlantı denemesi. Yalnız \"tamam\" yaz.": "Connection test. Reply only with \"ok\".",
-  "Bağlantı çalışıyor: {text}": "Connection works: {text}",
   "Bulut sağlayıcı: ilk istekte veri gönderme izni sorulur (bu proje için) ve her istekten önce gönderilecek içerik gösterilir. İzni Gizlilik sekmesinden geri alabilirsiniz.": "Cloud provider: permission to send data is asked on the first request (for this project) and the content to be sent is shown before every request. You can withdraw permission in the Privacy tab.",
   "Yerel sunucu: veri bu bilgisayardan çıkmaz, izin sorulmaz.": "Local server: data does not leave this computer, no permission is asked.",
   "Sağlayıcı ekle: {kind}": "Add provider: {kind}",
@@ -67,5 +66,10 @@
   "Model listesi sağlayıcıdan alınır; model adları uygulamaya gömülü değildir.": "The model list comes from the provider; model names are not built into the app.",
   "Yapay zekâ sağlayıcıları": "AI providers",
   "Yapay zekâ sağlayıcıları…": "AI providers…",
-  "API anahtarı girilmemiş": "No API key entered"
+  "API anahtarı girilmemiş": "No API key entered",
+  "Bağlantı çalışıyor: {text} · {in}/{out} token": "Connection works: {text} · {in}/{out} tokens",
+  "[gizli]": "[redacted]",
+  "Bu sağlayıcının anahtarı {bound} adresine bağlı; {origin} adresine gönderilmez": "This provider's key is bound to {bound}; it is not sent to {origin}",
+  "Anahtar bir sağlayıcı adresine bağlanmadan saklanamaz": "A key cannot be stored without binding it to a provider address",
+  "Bilinmeyen ajan isteği": "Unknown agent request"
 }

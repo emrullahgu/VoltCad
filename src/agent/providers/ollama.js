@@ -8,7 +8,7 @@
 // araç sonucu {role:'tool', content, tool_name} olarak geri gönderilir.
 // done_reason: 'length' → max_tokens; araç çağrısı varsa tool_use; diğerleri end_turn.
 import { t } from '../../i18n.js';
-import { ProviderError, request, readJson, readStream, createNDJSONParser, mapStreamError, joinUrl, isJsonResponse, blocksOf, toolResultText, inputObject, isPlainObject } from './common.js';
+import { ProviderError, request, readJson, readStream, createNDJSONParser, mapStreamError, joinUrl, isJsonResponse, blocksOf, toolResultText, inputObject, isPlainObject, fallbackToolId } from './common.js';
 
 export const DEFAULT_BASE_URL = 'http://127.0.0.1:11434';
 
@@ -60,7 +60,7 @@ export function createOllamaAccumulator({ onEvent = null, provider = 'Ollama' } 
     for (const tc of Array.isArray(m.tool_calls) ? m.tool_calls : []) {
       const fn = tc?.function || {};
       if (!fn.name) continue;
-      const id = String(tc.id || `ollama_${calls.length}`);
+      const id = String(tc.id || fallbackToolId('ollama_'));
       const args = typeof fn.arguments === 'string' ? fn.arguments : JSON.stringify(fn.arguments ?? {});
       calls.push({ id, name: String(fn.name), args });
       emit({ type: 'tool_use_start', id, name: String(fn.name) });

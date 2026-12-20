@@ -19,7 +19,7 @@ import { createMockProvider } from './mock.js';
 
 export { createAnthropicProvider, createOpenAICompatProvider, createOllamaProvider, createMockProvider };
 export { ProviderError, ERROR_CODES } from './common.js';
-export { createMemoryKeyStore, createDesktopKeyStore, createGateTransport, createDesktopTransport, createDesktopWire, applyAuth } from './transport.js';
+export { createMemoryKeyStore, createDesktopKeyStore, createGateTransport, createDesktopTransport, createDesktopWire, applyAuth, CALL_HEADER } from './transport.js';
 
 export const PROVIDER_KINDS = Object.freeze(['anthropic', 'openai', 'ollama', 'mock']);
 export const DEFAULT_BASE_URLS = Object.freeze({ anthropic: ANTHROPIC_URL, openai: OPENAI_URL, ollama: OLLAMA_URL });
@@ -90,6 +90,32 @@ export function providerTarget(cfg) {
   };
 }
 
+/** Anahtarın bağlanacağı köken ve şema (ana süreç anahtarı yalnız bu kökene gönderir) */
+export function keyBinding(cfg) {
+  const u = parseUrl(cfg.baseUrl);
+  return { origin: u ? u.origin : '', auth: cfg.auth || 'none' };
+}
+
+/**
+ * Rıza kapsamı (proje anahtarı) üreticisi. getApp() → {filePath, fileName} (uygulama nesnesi), onLoad(cb) → çizim her
+ * yüklendiğinde / yeni çizim açıldığında cb (ör. doc.on(k => k === 'load' && cb())). Kayıtlı çizimde kapsam TAM DOSYA
+ * YOLUDUR (aynı adlı iki klasördeki projeler ayrı); kaydedilmemiş çizimde oturuma özgü rastgele kimlik + yükleme sayacı
+ * (her yeni çizim ayrı kapsam: bir yeni çizime verilen rıza sonrakini kapsamaz). session: sınamalar için sabitlenebilir.
+ */
+export function createProjectScope({ getApp, onLoad = null, session = null } = {}) {
+  const sid = session || (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID().slice(0, 13) : Math.random().toString(36).slice(2, 15));
+  let gen = 0;
+  let hooked = false;
+  return function scope() {
+    if (!hooked && onLoad) { try { hooked = onLoad(() => { gen++; }) !== false; } catch { /* sonra yeniden denenir */ } }
+    let app = null;
+    try { app = getApp?.() || null; } catch { app = null; }
+    if (!app) return '';
+    if (app.filePath) return String(app.filePath);
+    return `${String(app.fileName || '')}#${sid}.${gen}`;
+  };
+}
+
 /** Sağlayıcı nesnesi üret. deps: {send} (taşıma; mock için gerekmez), mock için {replies, models} */
 export function createProvider(cfg, deps = {}) {
   const c = normalizeConfig(cfg);
@@ -129,6 +155,12 @@ export function createProviderManager({ register = null, bind, storage = null, k
   };
   function upsert(cfg, { persist = true } = {}) {
     const c = normalizeConfig(cfg);
+    // adres ya da şema değişirse eski anahtar yeni adrese taşınmaz: silinir, yeniden girilmesi gerekir
+    const prev = configs.get(c.id);
+    if (prev) {
+      const a = keyBinding(prev), b = keyBinding(c);
+      if (a.origin !== b.origin || a.auth !== b.auth) { try { keys?.clear?.(c.id); } catch { /* yok */ } }
+    }
     try { offs.get(c.id)?.(); } catch { /* yok */ }
     offs.delete(c.id);
     if (register && c.kind !== 'mock') offs.set(c.id, register(providerTarget(c)));
@@ -165,6 +197,12 @@ export function createProviderManager({ register = null, bind, storage = null, k
       if (!c) return null;
       if (!instances.has(id)) instances.set(id, make(c));
       return instances.get(id);
+    },
+    /** Anahtarı gir: yapılandırmanın kökenine ve şemasına bağlanır (masaüstünde ana süreç yalnız oraya gönderir) */
+    async setKey(id, key) {
+      const c = configs.get(id);
+      if (!c) throw new Error(t('Sağlayıcı yok: {id}', { id }));
+      return keys?.set?.(id, key, keyBinding(c));
     },
     setModel(id, model) { const c = configs.get(id); if (!c) return; upsert({ ...c, model }); },
     async listModels(id = active, opts = {}) { const p = this.provider(id); if (!p) throw new Error(t('Sağlayıcı yok: {id}', { id })); return p.listModels(opts); },

@@ -1,8 +1,14 @@
 // Yapay zekâ ajanı sağlayıcılarının ana süreç yarısı (ad alanı 'agent'). Ayrıntı: docs/features/agent-providers.md
 //
 //  - Anahtar ANA SÜREÇTE, yalnız bellekte tutulur (setKey / clearKey / hasKey). Oluşturucuya hiçbir yanıt ya da olayla
-//    geri gönderilmez; sağlayıcı yanıt metninde geçerse '[gizli]' ile değiştirilir. Kalıcı güvenli kasa (safeStorage)
-//    4C biriminde (agent-keys-privacy) gelir: o birim setKeyResolver(async (provider) => anahtar | null) ile bağlanır.
+//    geri gönderilmez; sağlayıcı yanıt metninde geçerse t('[gizli]') ile değiştirilir.
+//  - Anahtar SAĞLAYICININ KÖKENİNE ve kimlik şemasına bağlıdır: setKey {provider, key, origin, auth}. request yalnız
+//    bağlı kökene anahtar ekler; başka bir köken (izin listesinde olsa da) NOT_ALLOWED ile reddedilir ve ağ çağrılmaz.
+//    Şema her zaman saklanan şemadır (oluşturucunun 'auth' alanı yalnız "anahtar bekliyorum" ipucudur). Oluşturucu
+//    sağlayıcı adresini / şemasını değiştirirse anahtarı siler (src/agent/providers/index.js upsert); yeni bağ için
+//    anahtarın yeniden girilmesi gerekir — var olan bir anahtarı başka kökene yeniden bağlayan çağrı YOKTUR.
+//  - Kalıcı güvenli kasa (safeStorage) 4C biriminde (agent-keys-privacy) gelir: o birim
+//    setKeyResolver(async (provider) => ({key, origin, auth}) | null) ile bağlanır (bağsız düz dize kabul edilmez).
 //  - request: oluşturucudaki çıkış kapısı (rıza → önizleme → denetim kaydı) onayladıktan sonra çağrılır. Burada ikinci
 //    savunma hattı olarak electron/ipc/egress.cjs izin listesi denetlenir (rızasız kökene istek atılmaz). İstek
 //    net.fetch ile, çerezsiz ve YÖNLENDİRMESİZ yapılır (redirect:'error': anahtar başka kökene taşınmaz). Yanıt
@@ -19,23 +25,40 @@ const TIMEOUT_MS = 15 * 60 * 1000;      // uzun akışlı yanıtlar
 const PASS_HEADERS = ['content-type', 'retry-after', 'request-id', 'x-request-id', 'anthropic-organization-id'];
 const AUTH_HEADERS = ['authorization', 'x-api-key', 'api-key', 'cookie', 'proxy-authorization'];
 
-const keys = new Map();        // sağlayıcı kimliği → anahtar
+const keys = new Map();        // sağlayıcı kimliği → {key, origin (normPattern), auth}
 const inflight = new Map();    // istek kimliği → AbortController
 let keyResolver = null;
 
 /** 4C güvenli kasası için: anahtar bellekte yoksa sorulur. fn(provider) → Promise<string|null> */
 function setKeyResolver(fn) { keyResolver = typeof fn === 'function' ? fn : null; }
 
-async function keyFor(provider) {
+const KEY_SCHEMES = ['x-api-key', 'bearer', 'api-key'];
+
+/** {key, origin, auth} → doğrulanmış bağ ya da null. Köken tam köken olmalı (joker / '*' kapı yok). */
+function makeBinding(b) {
+  if (!b || typeof b !== 'object') return null;
+  const key = typeof b.key === 'string' ? b.key.trim() : '';
+  if (!key || !KEY_SCHEMES.includes(b.auth)) return null;
+  const o = egress.normPattern(b.origin, { lan: true });
+  if (!o || o.wildcard || o.port === '*') return null;
+  return { key, auth: b.auth, origin: o };
+}
+
+async function bindingFor(provider) {
   if (keys.has(provider)) return keys.get(provider);
   if (!keyResolver) return null;
-  try { const k = await keyResolver(provider); return typeof k === 'string' && k ? k : null; } catch { return null; }
+  try { return makeBinding(await keyResolver(provider)); } catch { return null; }
+}
+
+/** URL bağın kökeninde mi (şema + ana makine + kapı birebir) */
+function sameOrigin(origin, u) {
+  return !!origin && !!u && origin.scheme === u.scheme && origin.host === u.host && origin.port === u.port;
 }
 
 /** Metinde anahtar geçiyorsa gizle (sunucu anahtarı hata iletisinde yankılarsa) */
 function scrub(text, key) {
   let s = String(text);
-  if (key && key.length >= 8) s = s.split(key).join('[gizli]');
+  if (key && key.length >= 8) s = s.split(key).join(t('[gizli]'));
   return s;
 }
 
@@ -55,7 +78,10 @@ function pickHeaders(h) {
 
 const PROVIDER = { type: 'string', pattern: '^[a-z0-9][a-z0-9._-]{0,47}$', maxLength: 48 };
 const SCHEMAS = {
-  setKey: { type: 'object', required: ['provider', 'key'], props: { provider: PROVIDER, key: { type: 'string', minLength: 1, maxLength: 4096 } } },
+  setKey: { type: 'object', required: ['provider', 'key', 'origin', 'auth'], props: {
+    provider: PROVIDER, key: { type: 'string', minLength: 1, maxLength: 4096 },
+    origin: { type: 'string', maxLength: 300 }, auth: { type: 'string', enum: KEY_SCHEMES },
+  } },
   clearKey: { type: 'object', required: ['provider'], props: { provider: PROVIDER } },
   hasKey: { type: 'object', required: ['provider'], props: { provider: PROVIDER } },
   request: { type: 'object', required: ['id', 'provider', 'url'], maxBytes: MAX_BODY + 65536, props: {
@@ -77,13 +103,18 @@ const SCHEMAS = {
  * stream:false ise gövde sonuçta 'body' olarak döner (olay yok).
  */
 async function doRequest(net, p, emit) {
+  const u = egress.parseUrl(p.url);
   if (!egress.allowedUrl(p.url)) {
-    const u = egress.parseUrl(p.url);
     throw Object.assign(new Error(t('Bu adres çıkış izin listesinde değil: {origin}', { origin: (u && u.origin) || String(p.url).slice(0, 80) })), { code: 'NOT_ALLOWED' });
   }
-  const scheme = p.auth || 'none';
-  const key = scheme === 'none' ? null : await keyFor(p.provider);
-  if (scheme !== 'none' && !key) throw Object.assign(new Error(t('API anahtarı girilmemiş')), { code: 'NO_KEY' });
+  // anahtar yalnız bağlı olduğu kökene gider; şema saklanan şemadır (p.auth seçemez)
+  const bind = await bindingFor(p.provider);
+  if (bind && !sameOrigin(bind.origin, u)) {
+    throw Object.assign(new Error(t('Bu sağlayıcının anahtarı {bound} adresine bağlı; {origin} adresine gönderilmez', { bound: bind.origin.text, origin: u.origin })), { code: 'NOT_ALLOWED' });
+  }
+  if (!bind && p.auth && p.auth !== 'none') throw Object.assign(new Error(t('API anahtarı girilmemiş')), { code: 'NO_KEY' });
+  const scheme = bind ? bind.auth : 'none';
+  const key = bind ? bind.key : null;
   const headers = {};
   for (const [k, v] of Object.entries(p.headers || {})) if (!AUTH_HEADERS.includes(k.toLowerCase())) headers[k] = v;
   Object.assign(headers, authHeaders(scheme, key));
@@ -145,9 +176,14 @@ module.exports = {
   ns: 'agent',
   register(ipc, ctx) {
     const emit = (ev, data) => ipc.emit(ev, data);
-    ipc.handle('setKey', SCHEMAS.setKey, async (p) => { keys.set(p.provider, p.key.trim()); return { set: true }; });
+    ipc.handle('setKey', SCHEMAS.setKey, async (p) => {
+      const b = makeBinding(p);
+      if (!b) throw Object.assign(new Error(t('Geçersiz sağlayıcı adresi: {url}', { url: String(p.origin).slice(0, 120) })), { code: 'SCHEMA' });
+      keys.set(p.provider, b);
+      return { set: true };
+    });
     ipc.handle('clearKey', SCHEMAS.clearKey, async (p) => { keys.delete(p.provider); return { set: false }; });
-    ipc.handle('hasKey', SCHEMAS.hasKey, async (p) => ({ set: !!(await keyFor(p.provider)) }));
+    ipc.handle('hasKey', SCHEMAS.hasKey, async (p) => ({ set: !!(await bindingFor(p.provider)) }));
     ipc.handle('request', SCHEMAS.request, async (p) => {
       const net = ctx && ctx.net;
       if (!net || typeof net.fetch !== 'function') throw new Error(t('Ağ modülü yok'));

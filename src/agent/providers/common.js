@@ -268,6 +268,19 @@ export function inputObject(b) {
 
 export const isPlainObject = isObj;
 
+let toolSeq = 0;
+/**
+ * Sağlayıcı araç çağrısına kimlik vermediğinde yedek kimlik. Yalnız tek yanıt içinde değil, oturum boyunca benzersizdir:
+ * sohbet ortasında başka sağlayıcıya geçilince yeniden gönderilen geçmişte yinelenen tool_use kimliği olmaz (Anthropic
+ * yinelenen kimliği reddeder). Biçim Anthropic kimlik desenine uyar: [A-Za-z0-9_-].
+ */
+export function fallbackToolId(prefix = 'toolu_vc') {
+  const rnd = globalThis.crypto?.getRandomValues
+    ? [...globalThis.crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(36).padStart(2, '0')).join('')
+    : Math.random().toString(36).slice(2, 12);
+  return `${prefix}${Date.now().toString(36)}${(++toolSeq).toString(36)}_${rnd}`;
+}
+
 /**
  * Ortak istek: send() → yanıt; ağ / kapı hatası ve HTTP hata durumları ProviderError'a eşlenir.
  * req: {url, method, headers, body (dizge), auth: {scheme}, summary, stream}
