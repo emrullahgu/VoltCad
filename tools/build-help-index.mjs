@@ -9,8 +9,12 @@
 //   - README.md: bölümler; tablo satırları ayrı girdidir. docs/features/<ad>.md bağlantısı olan satır o belgenin
 //     giriş bölümüne özet olarak eklenir (kullanıcı dostu özet + komut sütunu belgeyi bulmayı kolaylaştırır).
 //   - docs/features/*.md: ilk H1 belge başlığı; her H2/H3 bir bölüm. Kod blokları dizine girmez.
-//   - src/ext/*.js: registerCommand([...], '...') kayıtlarındaki komut adları; bölüm metninde geçen kayıtlı komutlar
-//     sonuçta `commands` alanında listelenir.
+//   - Komut adları: src/ext/*.js registerCommand([...]) kayıtları, çekirdek komut tablosu (src/editor.js COMMANDS) ve
+//     src/main.js app.lispCommand içindeki adlar (PUBLISH, APPLOAD …). Çekirdek tablodaki 3 harften kısa takma adlar
+//     (L, CO, TR, PE …) alınmaz: düz metindeki kısaltmalarla (PE iletkeni gibi) karışır. Bölüm metninde geçen kayıtlı
+//     komutlar sonuçta `commands` alanında listelenir.
+//   - Bu birimin kendi belgesi (docs/features/agent-docs-help.md) dizine girmez: kabul sorgularını ve beklenen dosyaları
+//     aynen andığı için aramada gürültü olur. YARDIMARA komutu README satırından yine bulunur.
 // Belirlenimci: dosyalar kod noktası sırasıyla okunur, tarih/saat yazılmaz, anahtarlar sıralıdır; aynı girdi → aynı bayt.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,6 +26,10 @@ export const DEFAULT_ROOT = path.resolve(HERE, '..');
 export const OUT_REL = 'src/agent/help-index.json';
 export const EXCERPT_CHARS = 240;
 export const MAX_COMMANDS = 8;
+/** Dizine alınmayan belgeler (gerekçe: dosya başı yorumu) */
+export const EXCLUDED_DOCS = Object.freeze(['docs/features/agent-docs-help.md']);
+/** Çekirdek komut tablosundan alınan en kısa ad */
+export const MIN_CORE_COMMAND = 3;
 
 const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const toPosix = (p) => p.split(path.sep).join('/');
@@ -107,21 +115,37 @@ export function tableRows(body) {
   return rows;
 }
 
-/** src/ext/*.js içinden kayıtlı komut adları: Map(ad → modül adı) */
+/**
+ * Kayıtlı komut adları: Map(ad → kaynak). Kaynaklar: src/ext/*.js registerCommand([...]) (kaynak: modül adı),
+ * src/editor.js COMMANDS tablosu (kaynak: 'editor'; MIN_CORE_COMMAND harften kısa takma adlar hariç) ve src/main.js
+ * app.lispCommand içindeki `n === 'AD'` sınamaları (kaynak: 'main').
+ */
 export function scanCommands(root) {
-  const dir = path.join(root, 'src', 'ext');
   const out = new Map();
-  if (!fs.existsSync(dir)) return out;
-  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.js')).sort(byCode)) {
-    const src = fs.readFileSync(path.join(dir, f), 'utf8');
-    const re = /registerCommand\(\s*\[([^\]]*)\]/g;
-    let m;
-    while ((m = re.exec(src))) {
-      for (const a of m[1].matchAll(/['"]([^'"]+)['"]/g)) {
-        const name = a[1].toLocaleUpperCase('tr');
-        if (!out.has(name)) out.set(name, f.replace(/\.js$/, ''));
+  const put = (name, from) => { const n = name.toLocaleUpperCase('tr'); if (!out.has(n)) out.set(n, from); };
+  const dir = path.join(root, 'src', 'ext');
+  if (fs.existsSync(dir)) {
+    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.js')).sort(byCode)) {
+      const src = fs.readFileSync(path.join(dir, f), 'utf8');
+      for (const m of src.matchAll(/registerCommand\(\s*\[([^\]]*)\]/g)) {
+        for (const a of m[1].matchAll(/['"]([^'"]+)['"]/g)) put(a[1], f.replace(/\.js$/, ''));
       }
     }
+  }
+  const editor = path.join(root, 'src', 'editor.js');
+  if (fs.existsSync(editor)) {
+    const tbl = /export const COMMANDS = \{([\s\S]*?)\n\};/.exec(fs.readFileSync(editor, 'utf8'));
+    if (tbl) {
+      for (const m of tbl[1].matchAll(/(?:^|[\s,{])(?:'([A-Z0-9_]+)'|([A-Z][A-Z0-9_]*))\s*:/g)) {
+        const name = m[1] || m[2];
+        if (name.length >= MIN_CORE_COMMAND && /[A-Z]/.test(name) && name !== 'ESC') put(name, 'editor');
+      }
+    }
+  }
+  const main = path.join(root, 'src', 'main.js');
+  if (fs.existsSync(main)) {
+    const fn = /app\.lispCommand = [\s\S]*?\n\};/.exec(fs.readFileSync(main, 'utf8'));
+    if (fn) for (const m of fn[0].matchAll(/n === '([A-Z][A-Z0-9_]+)'/g)) put(m[1], 'main');
   }
   return out;
 }
@@ -150,7 +174,9 @@ export function buildHelpIndex({ root = DEFAULT_ROOT } = {}) {
 
   // 1) docs/features/*.md
   const featDir = path.join(root, 'docs', 'features');
-  const featFiles = fs.existsSync(featDir) ? fs.readdirSync(featDir).filter((f) => f.endsWith('.md')).sort(byCode) : [];
+  const featFiles = fs.existsSync(featDir)
+    ? fs.readdirSync(featDir).filter((f) => f.endsWith('.md') && !EXCLUDED_DOCS.includes(`docs/features/${f}`)).sort(byCode)
+    : [];
   const introByFile = new Map();
   for (const f of featFiles) {
     const rel = `docs/features/${f}`;
@@ -158,12 +184,14 @@ export function buildHelpIndex({ root = DEFAULT_ROOT } = {}) {
     const { title, sections } = splitSections(fs.readFileSync(path.join(featDir, f), 'utf8'));
     const docTitle = title || f.replace(/\.md$/, '');
     for (const s of sections) {
-      const e = { file: rel, title: docTitle, section: s.path, anchor: s.heading ? slug(s.heading) : '', raw: s.body, headingText: s.path, bodyText: mdToText(s.body), extra: [] };
+      // belge başlığı yalnız giriş girdisine sayılır (her bölüme değil): yoksa başlığı sorguya uyan belgenin kısa
+      // bölümleri, konuyu asıl anlatan bölümlerin önüne geçer (BM25 kısa belgeyi kayırır)
+      const e = { file: rel, title: docTitle, titleInTf: !s.heading, section: s.path, anchor: s.heading ? slug(s.heading) : '', raw: s.body, headingText: s.path, bodyText: mdToText(s.body), extra: [] };
       entries.push(e);
       if (!s.heading && !introByFile.has(rel)) introByFile.set(rel, e);
     }
     if (!introByFile.has(rel)) {
-      const e = { file: rel, title: docTitle, section: '', anchor: '', raw: '', headingText: '', bodyText: '', extra: [] };
+      const e = { file: rel, title: docTitle, titleInTf: true, section: '', anchor: '', raw: '', headingText: '', bodyText: '', extra: [] };
       entries.push(e); introByFile.set(rel, e);
     }
   }
@@ -178,14 +206,15 @@ export function buildHelpIndex({ root = DEFAULT_ROOT } = {}) {
       const anchor = s.heading ? slug(s.heading) : '';
       const nonTable = s.body.split('\n').filter((l) => !l.trim().startsWith('|')).join('\n');
       if (nonTable.trim() || !rows.length) {
-        entries.push({ file: 'README.md', title: title || 'VoltCAD', section: s.path, anchor, raw: nonTable, headingText: s.path, bodyText: mdToText(nonTable), extra: [] });
+        entries.push({ file: 'README.md', title: title || 'VoltCAD', titleInTf: !s.heading, section: s.path, anchor, raw: nonTable, headingText: s.path, bodyText: mdToText(nonTable), extra: [] });
       }
       for (const r of rows) {
         const link = /\(docs\/features\/([^)#\s]+\.md)[^)]*\)/.exec(r.raw);
         const target = link ? introByFile.get(`docs/features/${link[1]}`) : null;
         if (target) { target.extra.push(r.raw); continue; } // özet: belgenin giriş bölümüne
         const rowTitle = mdToText(r.cells[0] || '').replace(/\s+/g, ' ').slice(0, 120);
-        entries.push({ file: 'README.md', title: rowTitle || s.path, section: s.path, anchor, raw: r.raw, headingText: s.path, bodyText: mdToText(r.cells.slice(1).join(' | ')), extra: [] });
+        // satırın konusu (ilk hücre) alıntıda görünsün diye gövde tüm satırdır; konu ayrıca girdi başlığıdır
+        entries.push({ file: 'README.md', title: rowTitle || s.path, titleInTf: true, section: s.path, anchor, raw: r.raw, headingText: s.path, bodyText: mdToText(r.cells.join(' | ')), extra: [] });
       }
     }
   }
@@ -201,7 +230,7 @@ export function buildHelpIndex({ root = DEFAULT_ROOT } = {}) {
     const body = [e.bodyText, extraText].filter(Boolean).join('\n');
     const tf = new Map();
     const add = (toks, w) => { for (const k of toks) tf.set(k, (tf.get(k) || 0) + w); };
-    add(tokenize(e.title), TITLE_WEIGHT);
+    if (e.titleInTf) add(tokenize(e.title), TITLE_WEIGHT);
     add(tokenize(e.headingText), HEADING_WEIGHT);
     add(tokenize(body), 1);
     if (!tf.size) return;

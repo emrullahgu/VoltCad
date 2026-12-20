@@ -11,7 +11,8 @@
 //      etkili bir kök bulma yoludur (Can ve ark., "Information retrieval on Turkish texts", JASIST 59(3), 2008).
 //      "kesiti", "kesitleri" → "kesit"; "yerleştir", "yerleşim" → "yerle". Sayılar kesilmez.
 // Sıralama: BM25 (k1 = 1,2; b = 0,75 — Robertson ve Zaragoza, "The Probabilistic Relevance Framework: BM25 and Beyond",
-//   2009). Belge başlığı sözcükleri ×3, bölüm başlığı ×2 ağırlıkla sayılır (basitleştirilmiş BM25F). Sorgu sözcüklerinin
+//   2009). Belge başlığı sözcükleri ×3 (yalnız belgenin giriş girdisinde; her bölüme eklenirse başlığı uyan belgenin kısa
+//   bölümleri öne geçer), bölüm başlığı ×2 ağırlıkla sayılır (basitleştirilmiş BM25F). Sorgu sözcüklerinin
 //   tamamını içeren bölüm öne geçer (kapsama çarpanı); aynı dosyadan en çok 2 sonuç döner (çeşitlilik).
 //
 // Dizin biçimi (voltcad-help-index, sürüm 1):

@@ -36,6 +36,7 @@ function openHelpSearch() {
         const s = await tool.getSearcher();
         results = s.search(q, { limit: MAX_LIMIT });
       } catch (err) {
+        if (my !== seq) return; // eski aramanın geç gelen hatası yeni sonucun durumunu ezmesin
         status.textContent = t('Yardım dizini yüklenemedi: {msg}', { msg: err?.message || String(err) });
         return;
       }

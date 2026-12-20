@@ -26,8 +26,14 @@ Ajan tarafında araç adı `search_help`, türü `read`'dir (belgeyi değiştirm
 
 ## Dizin üretimi
 
-- Kaynaklar: `docs/features/*.md` (ilk H1 belge başlığı, her H2/H3 ayrı bölüm), `README.md` (bölümler; tablo
-  satırları ayrı girdi) ve `src/ext/*.js` içindeki `registerCommand([...])` kayıtları.
+- Kaynaklar: `docs/features/*.md` (ilk H1 belge başlığı, her H2/H3 ayrı bölüm) ve `README.md` (bölümler; tablo
+  satırları ayrı girdi). Bu birimin kendi belgesi (bu dosya) dizine **girmez**: kabul sorgularını ve beklenen dosyaları
+  aynen andığı için aramada gürültü olurdu. YARDIMARA komutu README satırından yine bulunur.
+- Komut adları üç kaynaktan okunur: `src/ext/*.js` içindeki `registerCommand([...])` kayıtları, çekirdek komut tablosu
+  (`src/editor.js` `COMMANDS`) ve `src/main.js` `app.lispCommand` içindeki adlar (PUBLISH, APPLOAD, PDFIMPORT …).
+  Çekirdek tablodaki 3 harften kısa takma adlar (L, CO, TR …) alınmaz, çünkü düz metindeki kısaltmalarla (PE
+  iletkeni gibi) karışırlar. Başka yerde kod içinde ayrıştırılan komutlar (ör. LISP ile tanımlananlar) listelenmez.
+- Tablo satırı girdisinin gövdesi satırın tamamıdır; satırın konusu (ilk hücre) alıntıda görünür.
 - README tablosunda `docs/features/<ad>.md` bağlantısı olan satır, o belgenin giriş bölümüne eklenir. Böylece kısa
   kullanıcı özeti de belgeyi bulmaya yardım eder.
 - Kod blokları dizine girmez. Bölüm metninde geçen kayıtlı komut adları (en çok 8) sonuçta `commands` alanında döner.
@@ -38,8 +44,11 @@ Ajan tarafında araç adı `search_help`, türü `read`'dir (belgeyi değiştirm
   docs: [{f, section, anchor, excerpt, len, commands?}], postings: {kök: kodlanmış dizgi}}`. Kodlanmış dizgi boşlukla
   ayrılmış `fark[.tf]` öğeleridir (36 tabanı; fark önceki belge numarasından farktır, tf = 1 ise yazılmaz).
 
-Belge eklenip değiştiğinde dizin yeniden üretilmelidir. Test, eski dizini hata değil **atlama** olarak bildirir
-(başka birimlerin belgeleri birleştirmede eklenir). Birleştirme adımında `node tools/build-help-index.mjs` çalıştırılır.
+Belge eklenip değiştiğinde dizin yeniden üretilmelidir. Eski dizin yeni belgeleri bulamaz ve öyle dağıtılır; bu
+yüzden test eski dizini **hata** olarak bildirir (`işlenmiş dizin güncel` testi). Başka birimlerin belgeleri
+birleştirilince bu test kırmızıya döner: **birleştirme denetim listesinin zorunlu adımı**
+`node tools/build-help-index.mjs` çalıştırıp `src/agent/help-index.json` dosyasını işlemektir
+(`node tools/build-help-index.mjs --check` 0 ile çıkmalıdır).
 
 ## Arama yöntemi
 
@@ -50,7 +59,9 @@ Belge eklenip değiştiğinde dizin yeniden üretilmelidir. Test, eski dizini ha
   kök bulma yolu olarak bildirilmiştir (Can ve ark., "Information retrieval on Turkish texts", JASIST 59(3), 2008).
   "kesiti", "kesitleri" → "kesit"; "yerleştir", "yerleşim" → "yerle". Sayılar kesilmez.
 - **Sıralama:** BM25, k1 = 1,2 ve b = 0,75 (Robertson ve Zaragoza, "The Probabilistic Relevance Framework: BM25 and
-  Beyond", 2009). Belge başlığı sözcükleri ×3, bölüm başlığı ×2 ağırlıkla sayılır (basitleştirilmiş BM25F). Sorgu
+  Beyond", 2009). Belge başlığı sözcükleri ×3 ağırlıkla yalnız belgenin giriş girdisine, bölüm başlığı ×2 ağırlıkla
+  kendi bölümüne sayılır (basitleştirilmiş BM25F). Başlık her bölüme eklenseydi, başlığı sorguya uyan belgenin kısa
+  ve konu dışı bölümleri (BM25 kısa bölümü kayırır) konuyu asıl anlatan bölümlerin önüne geçerdi. Sorgu
   sözcüklerinin tamamını içeren bölüm kapsama çarpanıyla öne geçer. Aynı dosyadan en çok 2 sonuç döner.
 - Eşit puanda dizin sırası kullanılır. Aynı sorgu her zaman aynı sonucu verir.
 
@@ -59,6 +70,8 @@ Belge eklenip değiştiğinde dizin yeniden üretilmelidir. Test, eski dizini ha
 - "armatür yerleştir" → `docs/features/lightauto.md` ilk 3 sonuçta. "kablo kesiti" → `docs/features/dimension.md`
   ilk 3 sonuçta. Aynı sınama Türkçe karaktersiz yazımla (`ARMATUR YERLESTIR`, `KABLO KESITI`) da yapılır.
 - Dizin üretimi belirlenimcidir: iki üretim ve farklı dosya yazım sırasıyla kurulan iki fikstür aynı baytı verir.
+- Gerileme sorgusu: "gerilim düşümü" → `docs/features/loadflow.md` ilk 3'te ve sweeptray "3B görüntü" / "Kalıcılık"
+  bölümlerinin önünde. README tablo satırı alıntıları boş kalmaz.
 
 ## Gizlilik
 
@@ -71,6 +84,8 @@ Araç yalnız uygulamayla gelen belge dizinini okur. Çizime, seçime ya da proj
   belgede geçen İngilizce terimleri (komut adları, standart adları) bulur.
 - Anlamsal arama yoktur: eş anlamlılar ("luminaire" ↔ "armatür") eşleşmez. Model Türkçe anahtar sözcük kullanmaya
   yönlendirilir (araç açıklaması).
+- Ağırlıklar (×3, ×2, kapsama çarpanı) sezgiseldir; yalnız kabul ve gerileme sorgularıyla sınanmıştır, geniş bir
+  sorgu kümesiyle ayarlanmamıştır (doğrulanmalı).
 - F5 kesmesi farklı sözcükleri birleştirebilir ("kablo" ve "kablolama" aynı kök). Kısa sorgularda gürültü olabilir.
 - Belge yolları uygulama içinde açılmaz; dağıtımda docs/ klasörü yoktur. Yol yalnız kaynak gösterir.
 - Modele giden araç açıklaması ve "sonuç bulunamadı" notu Türkçedir ve çevrilmez (agent-core sistem istemiyle aynı).

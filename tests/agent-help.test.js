@@ -12,7 +12,7 @@ import {
   foldText, stem, tokenize, encodePostings, decodePostings, checkHelpIndex, createHelpSearcher, createSearchHelpTool,
   formatHelpResults, SEARCH_HELP_SCHEMA, HELP_INDEX_FORMAT, HELP_INDEX_VERSION, MAX_LIMIT, MAX_PER_FILE, NO_RESULT_NOTE,
 } from '../src/agent/tools/help.js';
-import { buildHelpIndex, serializeHelpIndex, splitSections, tableRows, mdToText, slug, scanCommands, OUT_REL } from '../tools/build-help-index.mjs';
+import { buildHelpIndex, serializeHelpIndex, splitSections, tableRows, mdToText, slug, scanCommands, OUT_REL, EXCLUDED_DOCS } from '../tools/build-help-index.mjs';
 import { createToolRegistry } from '../src/agent/registry.js';
 import { validate } from '../src/agent/schema.js';
 import { executeToolCall } from '../src/agent/loop.js';
@@ -74,11 +74,17 @@ test('splitSections / tableRows / mdToText / slug', () => {
   assert.equal(slug('Komutlar ve kullanım'), 'komutlar-ve-kullanım');
 });
 
-test('scanCommands: src/ext kayıtlarından komut adları', () => {
+test('scanCommands: src/ext kayıtları + çekirdek komut tablosu + app.lispCommand', () => {
   const cmds = scanCommands(ROOT);
   assert.ok(cmds.size > 100);
   assert.equal(cmds.get('YARDIMARA'), 'agent-help');
   assert.equal(cmds.get('HELPSEARCH'), 'agent-help');
+  // çekirdek (src/editor.js COMMANDS)
+  for (const n of ['LINE', 'TRIM', 'COPY', 'KIRP', 'OFFSET', '3DORBIT']) assert.ok(cmds.has(n), n);
+  // 3 harften kısa takma adlar alınmaz (PE iletkeni, TR … düz metinde geçer); ESC komut değil
+  for (const n of ['L', 'TR', 'CO', 'PE', 'ESC']) assert.ok(!cmds.has(n), n);
+  // src/main.js app.lispCommand
+  for (const n of ['PUBLISH', 'APPLOAD', 'PDFIMPORT']) assert.equal(cmds.get(n), 'main', n);
 });
 
 function writeFixture(dir, { order = 'ab' } = {}) {
@@ -87,7 +93,8 @@ function writeFixture(dir, { order = 'ab' } = {}) {
   const files = {
     'docs/features/a.md': '# Armatür yerleşimi\n\nOtomatik armatür yerleştirme.\n\n## Komutlar\n\n`ARMYERLES` komutu.\n',
     'docs/features/b.md': '# Kablo boyutlandırma\n\nKablo kesiti seçimi (S, mm²).\n',
-    'README.md': '# Fikstür\n\n## Özellikler\n\n| Özellik | Belge |\n|---|---|\n| Armatür | [a](docs/features/a.md) |\n| Pano cetveli | — |\n',
+    'README.md': '# Fikstür\n\n## Özellikler\n\n| Özellik | Belge |\n|---|---|\n| Armatür | [a](docs/features/a.md) |\n| Pano cetveli | — |\n| Yardım | [y](docs/features/agent-docs-help.md) |\n',
+    'docs/features/agent-docs-help.md': '# Yardım\n\nKabul: "kablo kesiti" → b.md; "armatür yerleştir" → a.md.\n',
     'src/ext/x.js': "registerCommand(['ARMYERLES', 'LUMLAYOUT'], 'x');\n",
   };
   const keys = Object.keys(files);
@@ -114,14 +121,35 @@ test('fikstür dizini: README satırı belgenin giriş bölümüne eklenir, komu
   writeFixture(dir);
   const idx = buildHelpIndex({ root: dir });
   assert.deepEqual(checkHelpIndex(idx), []);
+  // birimin kendi belgesi dizine girmez (kabul sorgularını aynen andığı için gürültü olur)
+  assert.deepEqual(EXCLUDED_DOCS, ['docs/features/agent-docs-help.md']);
   assert.deepEqual(idx.sources, ['docs/features/a.md', 'docs/features/b.md', 'README.md']);
   const s = createHelpSearcher(idx);
   const r = s.search('armatür yerleştir');
   assert.equal(r[0].file, 'docs/features/a.md');
   assert.ok(s.search('ARMYERLES')[0].commands.includes('ARMYERLES'));
   assert.equal(s.search('kablo kesiti')[0].file, 'docs/features/b.md');
-  // bağlantısız README satırı ayrı girdi olur
-  assert.equal(s.search('pano cetveli')[0].file, 'README.md');
+  // bağlantısız README satırı ayrı girdi olur; alıntı satırın konusunu (ilk hücre) da içerir
+  const pano = s.search('pano cetveli')[0];
+  assert.equal(pano.file, 'README.md');
+  assert.match(pano.excerpt, /Pano cetveli/);
+  assert.ok(!s.search('kablo kesiti armatür yerleştir', { limit: 10 }).some((x) => x.file.includes('agent-docs-help')));
+});
+
+test('başlık ağırlığı yalnız belgenin giriş girdisinde: başlığı sorguya uyan belgenin kısa bölümü öne geçmez', () => {
+  const dir = tmpDir('vc-help-t-');
+  fs.mkdirSync(path.join(dir, 'docs', 'features'), { recursive: true });
+  const filler = 'Ayrıntılı açıklama metni bu bölümde yer alır ve konuyu adım adım anlatır. '.repeat(6);
+  fs.writeFileSync(path.join(dir, 'docs', 'features', 'tava.md'),
+    '# Kablo tavası ve gerilim düşümü\n\nTava birimi.\n\n## 3B görüntü\n\nTava parçası ağ olarak çizilir.\n\n## Kalıcılık\n\nEtiket saklanır.\n');
+  fs.writeFileSync(path.join(dir, 'docs', 'features', 'yuk.md'),
+    `# Yük akışı\n\nAğ hesabı.\n\n## Gerilim düşümü\n\nFazörsel gerilim düşümü her faz için ayrı hesaplanır. ${filler}\n`);
+  const s = createHelpSearcher(buildHelpIndex({ root: dir }));
+  const r = s.search('gerilim düşümü');
+  const rank = (file, section) => r.findIndex((x) => x.file === file && x.section === section);
+  assert.ok(rank('docs/features/yuk.md', 'Gerilim düşümü') >= 0);
+  assert.ok(rank('docs/features/tava.md', '3B görüntü') < 0, JSON.stringify(r.map((x) => [x.file, x.section])));
+  assert.ok(rank('docs/features/yuk.md', 'Gerilim düşümü') < Math.max(rank('docs/features/tava.md', ''), 99));
 });
 
 test('CLI: --root ile yazma ve --check (güncel 0, eski 1)', () => {
@@ -155,12 +183,27 @@ for (const [name, idx] of [['depodan üretilen dizin', liveIdx], ['işlenmiş (c
   });
 }
 
-test('işlenmiş dizin güncel (değilse: node tools/build-help-index.mjs)', {
-  // Başka birimler belge ekleyince dizin eskir; birleştirmede yeniden üretilir. Eski dizin aramayı bozmaz, yalnız
-  // yeni belgeleri bulmaz. Bu yüzden eskime hata değil, atlama + açıklama olarak raporlanır.
-  skip: committedText === liveText ? false : 'src/agent/help-index.json eski: node tools/build-help-index.mjs',
-}, () => {
-  assert.equal(committedText, liveText);
+test('işlenmiş dizin güncel (değilse: node tools/build-help-index.mjs)', () => {
+  // Eski dizin yeni belgeleri bulamaz ve öyle dağıtılır; bu yüzden eskime atlama değil HATADIR. Belge ekleyen her
+  // birleştirmeden sonra dizin yeniden üretilip işlenmelidir.
+  assert.ok(committedText === liveText, `${OUT_REL} güncel değil: node tools/build-help-index.mjs çalıştırıp dosyayı işleyin`);
+});
+
+test('gerilim düşümü: konuyu anlatan loadflow bölümü ilk 3\'te; başlığı uyan belgenin kısa bölümleri (sweeptray 3B görüntü) önde değil', () => {
+  const s = createHelpSearcher(liveIdx);
+  const r = s.search('gerilim düşümü', { limit: MAX_LIMIT });
+  const iLoad = r.findIndex((x) => x.file === 'docs/features/loadflow.md');
+  assert.ok(iLoad >= 0 && iLoad < 3, JSON.stringify(r.slice(0, 5).map((x) => [x.file, x.section])));
+  const iTray = r.findIndex((x) => x.file === 'docs/features/sweeptray.md' && /3B görüntü|Kalıcılık/.test(x.section));
+  assert.ok(iTray < 0 || iTray > iLoad);
+  // README tablosu satırlarının alıntısı boş kalmaz (konu hücresi alıntıdadır)
+  for (const q of ['gerilim düşümü', 'kısa devre', 'PDF çıktı']) {
+    for (const x of s.search(q, { limit: MAX_LIMIT })) assert.ok(/\p{L}{3}/u.test(x.excerpt), `${q}: ${x.title} → "${x.excerpt}"`);
+  }
+  // birimin kendi belgesi sonuçlarda yok
+  for (const q of ['armatür yerleştir', 'kablo kesiti']) assert.ok(!s.search(q, { limit: MAX_LIMIT }).some((x) => x.file.includes('agent-docs-help')));
+  // YARDIMARA, README satırından bulunur
+  assert.ok(s.search('YARDIMARA').some((x) => x.commands.includes('YARDIMARA')));
 });
 
 test('arama: dosya başına en çok 2 sonuç, sınır, boş/bilinmeyen sorgu, belirlenimci sıra', () => {
