@@ -1,8 +1,10 @@
 // İşlem günlüğü (journal / oplog) — saf mantık, DOM yok. Kayıt ve arayüz: src/ext/journal.js.
 //
 // Her kalıcı belge değişikliği (document.commit, geri al, yinele) bir "işlem grubu" olarak kaydedilir:
-//   {id, seq, session, t (ms), kind: 'commit'|'undo'|'redo'|'load'|'version'|'note', label, cmd, user, space, docKey, docName,
-//    counts: {add, mod, del}, ops: [İşlem API v1 işlemleri, ops.js biçimi], truncated}
+//   {id, seq, session, t (ms), kind: 'commit'|'undo'|'redo'|'remote'|'load'|'version'|'note', label, cmd, user, space, docKey,
+//    docName, counts: {add, mod, del}, ops: [İşlem API v1 işlemleri, ops.js biçimi], truncated, peer?}
+// kind 'remote': ortak çalışmada başka bir eşten gelen değişiklik (document.commit(…, {remote:true}), src/collab/binding.js).
+// Yerel geri al yığınına girmez; günlükte ileri yönde (before→after) kaydedilir, peer alanı kaynak eşi gösterir.
 // İşlemler İşlem API'si biçimindedir (add/mod/del + setvar/layer/block/order): günlük yeniden oynatılabilir
 // (applyOps) ve makro kaydedici / AI ajanı / sürüm farkı aynı biçimi paylaşır (FreeCAD MacroManager fikri).
 //
@@ -17,6 +19,8 @@ import { t } from './i18n.js';
 
 export const JOURNAL_FORMAT = 'voltcad-oplog';
 export const JOURNAL_VERSION = 1;
+/** Girdi türleri (kind) */
+export const JOURNAL_KINDS = Object.freeze(['commit', 'undo', 'redo', 'remote', 'load', 'version', 'note']);
 export const JOURNAL_DEFAULTS = { limit: 1000, opsLimit: 2000, flushDelay: 1500, flushCount: 50, maxChunks: 400, maxTotalChunks: 4000, maxStr: 65536, maxBytes: 32 * 1024 * 1024 };
 /** Girdinin bellekte kapladığı yer kestirimi: JSON metni (UTF-16, 2 bayt/karakter) + sabit üst veri */
 const entryBytes = (json) => json.length * 2 + 512;
@@ -66,7 +70,7 @@ export function stepToOps(op, side = 'after', opsLimit = Infinity) {
 export function entryText(en) {
   const c = en.counts || {};
   const label = en.label || en.cmd || '';
-  const k = en.kind === 'undo' ? t('Geri al: {label}', { label }) : en.kind === 'redo' ? t('Yinele: {label}', { label }) : en.kind === 'version' ? t('Sürüm: {label}', { label }) : en.kind === 'load' ? t('Açıldı: {label}', { label }) : label;
+  const k = en.kind === 'undo' ? t('Geri al: {label}', { label }) : en.kind === 'redo' ? t('Yinele: {label}', { label }) : en.kind === 'remote' ? t('Uzak: {label}', { label }) : en.kind === 'version' ? t('Sürüm: {label}', { label }) : en.kind === 'load' ? t('Açıldı: {label}', { label }) : label;
   const n = [c.add ? `+${c.add}` : '', c.mod ? `~${c.mod}` : '', c.del ? `−${c.del}` : '', c.other ? t('{n} diğer', { n: c.other }) : ''].filter(Boolean).join(' ');
   return `${k}${n ? ` (${n})` : ''}`;
 }
@@ -107,6 +111,7 @@ export class Journal {
       kind, label: ctx.op?.label ?? ctx.label ?? '', cmd: ctx.op?.hooks?.journal?.cmd ?? ctx.cmd ?? null, // İşlem API çağrısının komut adı önceliklidir
       space: ctx.space || 'model', docKey: ctx.docKey || '', docName: ctx.docName || '', user: ctx.user ?? this.user,
       counts, ops, truncated,
+      ...(kind === 'remote' && (ctx.op?.peer ?? ctx.peer) != null ? { peer: String(ctx.op?.peer ?? ctx.peer) } : {}),
     });
   }
 
