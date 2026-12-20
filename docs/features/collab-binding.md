@@ -26,7 +26,7 @@ const b = bindDocument(doc, y, { mode: 'publish', project: () => ({ panels: host
 b.destroy(); // bağlantıyı kopar (belge ve CRDT olduğu gibi kalır)
 ```
 
-Seçenekler: `mode` (`publish` | `join` | `none`), `fields` (`registerCollabField` tanımları, varsayılan kayıtlı alanlar), `project` / `onProject` (proje düzeyi alanlar), `remoteLabel` (uzak adım etiketi), `remotePeer` (günlükteki `peer` alanı), `onLocalLoad` (oturum sürerken yerel olarak yeni dosya açılırsa; varsayılan: yerel belge CRDT'ye fark olarak yazılır).
+Seçenekler: `mode` (`publish` | `join` | `none`), `fields` (`registerCollabField` tanımları, varsayılan kayıtlı alanlar), `project` / `onProject` (proje düzeyi alanlar), `remoteLabel` (uzak adım etiketi), `remotePeer` (günlükteki `peer` alanı), `onLocalLoad` (oturum sürerken yerel olarak yeni dosya açılırsa çağrılır; varsayılan: bağlama kopar, `stats.detached = true`, ortak belgenin üstüne yazılmaz).
 
 `b.resync()` yerel belgenin tamamını CRDT'ye fark olarak yazar (yerel kazanır). `b.reload()` CRDT'yi belgeye baştan yükler. `b.stats` sayaçları verir: yerel/uzak işlem, uzak değişiklik, yansıma yazımı (`echoWrites`, 0 olmalı), eksik blob, eksik kayıt, yinelenen UID onarımı.
 
@@ -61,17 +61,17 @@ Aynı adımda silinen nesnenin UID'sini devralan yeni nesne CRDT'de aynı kaydı
 - Kazanan CRDT'nin belirlenimci kuralıyla seçilir: alan grubu başına son yazan kazanır, eşitlikte istemci kimliği belirler. Silme düzenlemeyi yener. Testte istemci kimlikleri yer değiştirince kazanan da değişir. Sonuç rastlantı değildir.
 - Biri rengi, öbürü konumu değiştirirse ikisi de korunur (farklı alan grupları).
 - Aynı yere eşzamanlı ekleme: kesirli anahtar eşit çıkabilir. Sıra her yerde (k, uid) çiftiyle belirlenir.
-- **Sırasız teslim:** Yjs bir güncellemenin silme kümesini hemen uygular. Yerine geçen alan değeri ise önceki güncelleme gelene dek bekleyebilir. Bu geçici durumda kayıtta tür ya da geometri eksik olabilir. Bağlama böyle bir kaydı belgeye yazmaz (`stats.incomplete`). Eksik alan gelince kayıt yeniden uygulanır.
+- **Sırasız teslim:** Yjs bir güncellemenin silme kümesini hemen uygular. Yerine geçen alan değeri ise önceki güncelleme gelene dek bekleyebilir. Bu geçici durumda kayıtta tür, geometri ya da sıra anahtarı eksik olabilir. Bağlama böyle bir kaydı belgeye yazmaz (`stats.incomplete`). Eksik alan gelince kayıt yeniden uygulanır ve sıradaki yeri yeniden hesaplanır. Komşu bir nesnenin anahtarı geçici olarak eksikse son bilinen anahtarı kullanılır.
 - **Yinelenen UID:** Yerel geri al eski bir öğeyi diriltebilir. Aynı UID'yi uzak eş de yeniden eklemiş olabilir. Bu durumda yerel adım kazanır. Eski kopya geri al yığınına girmeden kaldırılır. UID belgede tekil kalır (`stats.duplicates`).
 
 ## Ölçülen maliyet
 
-Yerel adım ve aynı süreçteki karşı eşte uygulama birlikte ölçüldü. Ortam: Node 24, Windows 11, tek iş parçacığı, 50 blok × 20 nesne. Değerler makineye göre değişir.
+Yerel adım ve aynı süreçteki karşı eşte uygulama birlikte ölçüldü. Ortam: Node 24, Windows 11, tek iş parçacığı, 50 blok × 20 nesne. Değerler iki koşunun aralığıdır ve makineye göre değişir.
 
 | Nesne sayısı | Oturum açma (publish) | Katılma (join) | Tek nesne ekleme adımı | Tek nesne taşıma adımı | 5000 nesne taşıma adımı |
 |---|---|---|---|---|---|
-| 20 000 | ≈ 0,8 s | ≈ 0,5 s | ≈ 3 ms | ≈ 2 ms | ≈ 1,8 s |
-| 100 000 | ≈ 2,4 s | ≈ 1,8 s | ≈ 3 ms | ≈ 2 ms | ≈ 0,7 s |
+| 20 000 | 0,4–0,8 s | 0,3–0,4 s | ≈ 2 ms | 1,5–3 ms | 0,6–0,8 s |
+| 100 000 | 1,8–2,4 s | 1,7–1,9 s | 2,5–3,5 ms | 1,2–1,8 ms | ≈ 0,8 s |
 
 Ayrıntılı başarım tezgâhı ve 300 bin nesne ölçümü collab-sim-tests biriminde yapılır.
 

@@ -453,6 +453,18 @@ test('geri kalan koleksiyonlar listesi nesneleri içermez', () => {
   assert.ok(REST_COLLECTIONS.includes('layers') && REST_COLLECTIONS.includes('constraints'));
 });
 
+test('oturum sürerken yerel olarak başka dosya açılırsa ortak belgeye yazılmaz, bağlama kopar', () => {
+  const { net, peers: [a, b] } = session(2);
+  a.doc.addEntities('x', [line(0, 0)]);
+  const s = net.sent, n = b.doc.items.size;
+  const other = new CadDocument();
+  other.addEntities('y', [line(7, 7), line(8, 8), line(9, 9)]);
+  a.doc.loadNative(other.toNative(), 'baska.vcad');
+  assert.equal(a.b.stats.detached, true);
+  assert.equal(net.sent, s, 'yeni dosya ağa gitmez');
+  assert.equal(b.doc.items.size, n);
+});
+
 test('destroy sonrası bağlama hiçbir şey yazmaz ve uygulamaz', () => {
   const { net, peers: [a, b] } = session(2);
   b.b.destroy();

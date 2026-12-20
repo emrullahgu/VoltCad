@@ -70,7 +70,8 @@ function flatChanges(op, out = []) {
  *   peer      bu bağlamanın köken (origin) etiketi (yalnız tanılama; CRDT'ye yazılmaz)
  *   remotePeer uzak adımların günlükteki peer alanı (oturumun verdiği takma ad; varsayılan yok)
  *   remoteLabel uzak commit etiketi (varsayılan t('Eş değişikliği'))
- *   onLocalLoad oturum sürerken belgeye yerel olarak yeni dosya yüklenirse çağrılır (varsayılan: resync())
+ *   onLocalLoad (binding) oturum sürerken belgeye yerel olarak yeni dosya yüklenirse çağrılır (varsayılan: bağlama kopar,
+ *             stats.detached = true; ortak belgenin üstüne yazılmaz)
  *   blobMin   blob eşiği (bayt, varsayılan model.js ile aynı)
  * @returns binding {origin, stats, joinReport, resync(), reload(), destroy(), isApplying()}
  */
@@ -89,7 +90,15 @@ export function bindDocument(doc, crdtDoc, opts = {}) {
   const blobsColl = () => R('blobs');
   const putBlob = (key, bytes) => { if (!A.has(blobsColl(), key)) A.putBinary(blobsColl(), key, bytes); };
   const getBlob = (key) => A.getBinary(blobsColl(), key);
-  const kOf = (uid) => { const r = A.record(coll(), uid); const k = r && A.getField(r, 'k'); return validOrderKey(k) ? k : null; };
+  // Sıra anahtarı. Sırasız teslimde bir kaydın 'k' alanı geçici olarak eksik olabilir (yeni değer önceki güncellemeyi
+  // bekler): o sürede son bilinen anahtar kullanılır, yeni anahtar gelince nesne yeniden yerleştirilir.
+  const kCache = new Map();
+  const kOf = (uid) => {
+    const r = A.record(coll(), uid);
+    const k = r && A.getField(r, 'k');
+    if (validOrderKey(k)) { kCache.set(uid, k); return k; }
+    return kCache.get(uid) ?? null;
+  };
 
   // ---------------------------------------------------------------- alanlar (model / pafta)
   const layoutByName = (sp) => (doc.layouts || []).find((L) => String(L.name) === sp);
@@ -388,7 +397,9 @@ export function bindDocument(doc, crdtDoc, opts = {}) {
 
   const offChange = doc.on((kind) => {
     if (destroyed || applying) return;
-    if (kind === 'load') { rebuildIndex(); if (opts.onLocalLoad) opts.onLocalLoad(); else resync(); return; }
+    // Oturum sürerken yerel olarak başka dosya açıldı: ortak belgenin üstüne yazılmaz; varsayılan olarak bağlama kopar
+    // (oturum arayüzü onLocalLoad ile başka davranış seçebilir, ör. resync()).
+    if (kind === 'load') { rebuildIndex(); if (opts.onLocalLoad) opts.onLocalLoad(binding); else { stats.detached = true; binding.destroy(); } return; }
     if (kind !== 'change') return;
     if (skipChange.delete(doc)) return;
     const F = fieldSets(fieldsNow());
@@ -403,6 +414,7 @@ export function bindDocument(doc, crdtDoc, opts = {}) {
   // ---------------------------------------------------------------- CRDT → yerel
   let pending = new Map(); // koleksiyon → Map(anahtar → {action, fields:Set})
   const waiting = new Map(); // eksik blob anahtarı → Set(uid)
+  const deferred = new Set(); // eksik olduğu için ertelenen kayıtlar: tamamlanınca yerleri de yeniden hesaplanır
   const offObserve = A.observe(crdtDoc, ['meta', ...COLLECTIONS, 'blobs'], (changes, o) => {
     if (o === origin || destroyed) return;
     for (const ch of changes) {
@@ -596,9 +608,9 @@ export function bindDocument(doc, crdtDoc, opts = {}) {
           continue;
         }
         const f = A.fields(r);
-        // Eksik kayıt (tür ya da geometri yok): sırasız teslimde Yjs silme kümesini hemen uygular, yerine geçen alan
+        // Eksik kayıt (tür, geometri ya da sıra anahtarı yok): sırasız teslimde Yjs silme kümesini hemen uygular, yerine geçen alan
         // değeri önceki güncelleme gelene dek bekler. Geçici durum yerel nesneye yazılmaz; alan gelince yeniden uygulanır.
-        if (typeof f.t !== 'string' || f.g == null || typeof f.g !== 'object') { stats.incomplete++; continue; }
+        if (typeof f.t !== 'string' || f.g == null || typeof f.g !== 'object' || !validOrderKey(f.k)) { stats.incomplete++; deferred.add(uid); continue; }
         const sp = typeof f.sp === 'string' ? f.sp : MODEL_SPACE;
         const e = readEntity(uid, f);
         let cur = loc;
@@ -611,7 +623,7 @@ export function bindDocument(doc, crdtDoc, opts = {}) {
         if (sp !== MODEL_SPACE) ensureLayout(sp);
         const L = sp === MODEL_SPACE ? null : layoutByName(sp);
         const d = sp === MODEL_SPACE ? doc : L._doc || null;
-        const reorder = action === 'add' || fields.has('*') || fields.has('k') || fields.has('sp');
+        const reorder = deferred.delete(uid) || action === 'add' || fields.has('*') || fields.has('k') || fields.has('sp');
         if (!d) { // açılmamış pafta: ham nesne dizisi
           const i = L.entities.findIndex((x) => x?.uid === uid);
           if (i >= 0) {
@@ -715,22 +727,23 @@ export function bindDocument(doc, crdtDoc, opts = {}) {
   else if (mode === 'join') joinReport = join();
   else rebuildIndex();
 
-  return {
+  const binding = {
     origin,
     stats,
     joinReport,
     /** Yerel belgenin tamamını CRDT'ye fark olarak yazar (yerel kazanır; yeniden bağlanma/onarım için) */
     resync,
     /** CRDT'yi yerel belgeye baştan yükler (geri al yığınları sıfırlanır) */
-    reload: () => (joinReport = join()),
+    reload: () => (binding.joinReport = join()),
     isApplying: () => applying > 0,
     destroy() {
       if (destroyed) return;
       destroyed = true;
       unhook(); offChange(); offObserve(); offUpdate();
-      pending.clear(); waiting.clear(); skipChange.clear();
+      pending.clear(); waiting.clear(); skipChange.clear(); deferred.clear(); kCache.clear();
     },
   };
+  return binding;
 }
 
 /**
