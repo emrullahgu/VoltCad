@@ -223,6 +223,7 @@ Plan: `docs/arastirma/2026-12-13-dalga-4-plani.md`. Çizim verisi ve kişisel ve
 | Yol yüzeyi r-tablosu: veri modeli, CSV/JSON içe aktarma, enterpolasyon, q0 / S1 / S2 (4A) | [road-rtable](docs/features/road-rtable.md) |
 | Gün ışığı gök modelleri (CIE 15 genel gök, kapalı/açık gök, Perez tüm-hava) ve Tregenza/Reinhart gök bölütlemesi | [daylight-sky](docs/features/daylight-sky.md) |
 | Render sahnesi `vcrender/1`: kameralar (glTF 2.0 kamera modeli), EV pozlama, ışık sahnesi bağı (RSAHNE, RKAMERA) | [renderscene](docs/features/renderscene.md) |
+| Render malzemeleri `vcmat/1`: elektrik tesisine özgü PBR kütüphanesi (glTF 2.0 + KHR_materials_*), nesne > blok > katman atama, ρ ↔ baseColor, CCT ışık renkleri, EN 12464-1 yansıtma uyarıları (MALZEME, RMAT) | [materials](docs/features/materials.md) |
 | B-rep modülü (OCCT WASM) çalışma zamanı: onaylı tek seferlik indirme, SHA-256 doğrulama, yerel önbellek, işçi + satır içi yedek (OCCT komutu) | [brep-runtime](docs/features/brep-runtime.md) |
 | Dokunmatik kabuk: telefonda 3 noktalı alt sayfa, tablette çekmece örtüsü, güvenli alan, klavye payı, ≥ 44 px hedefler (DOKUNMATIK, DOKUNHEDEF) | [touch-shell](docs/features/touch-shell.md) |
 

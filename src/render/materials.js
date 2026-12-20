@@ -199,7 +199,7 @@ export function checkReflectance(role, rho) {
 
 /** Yerleşik yedek malzeme (hiçbir atama yoksa) */
 export function fallbackMaterial() {
-  return normalizeMaterial({ id: FALLBACK_ID, name: 'Varsayılan gri (yerleşik)', category: 'yapi', hex: '#b4b4b4', rho: 0.5, roughness: 0.8 }).mat;
+  return normalizeMaterial({ id: FALLBACK_ID, name: N_('Varsayılan gri (yerleşik)'), category: 'yapi', hex: '#b4b4b4', rho: 0.5, roughness: 0.8 }).mat;
 }
 
 /**
