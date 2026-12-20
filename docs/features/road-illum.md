@@ -22,7 +22,7 @@ yarım silindirin baktığı yön arasındaki açıdır.
 
 1,5 m yükseklik ve varsayılan yönler **doğrulanmalı** (EN 13201-3:2015 §7.2). Yükseklik `height`, yönler
 `directions` seçeneğiyle değiştirilebilir. Esc ve Ev için her yön ayrı hesaplanır. Sınıf değeri yönler arasındaki
-en küçük minimumdur.
+en küçük minimumdur. En fazla 360 yön kabul edilir (`MAX_DIRECTIONS`); nokta × yön sayısı da sınırlıdır.
 
 ## Hesap ızgarası
 
@@ -34,7 +34,9 @@ EN 13201-3:2015 §7.2 ve prEN 13201-3:2026 §7.2.2–7.2.9. Madde eşlemesi **do
   Örnek: 3,5 m'de 3 nokta, 7 m'de 5 nokta.
 - **Düzensiz alan** (kavşak, meydan; `{loops}`): sınır kutusunda aralığı en çok `maxSpacing` olan hücre merkezleri
   alınır. Varsayılan 1,5 m'dir. Bu değer enine kuraldan türetilmiş bir varsayımdır ve **doğrulanmalı**. Çokgen dışında
-  kalan noktalar atılır. Delikler çift-tek kuralıyla işlenir (`calcsurf.js` `pointInLoops`).
+  kalan noktalar atılır. Delikler çift-tek kuralıyla işlenir (`calcsurf.js` `pointInLoops`). Küçük alanda bile eksen
+  başına en az 3 hücre alınır (enine kuraldaki n ≥ 3 gibi); tek noktalı ızgarada Uo kendiliğinden 1 olurdu. Alanda 9'dan
+  az nokta kalırsa "Hesap noktası az" uyarısı eklenir.
 - **Hazır noktalar** (`{points}`): çağıran tarafın verdiği noktalar olduğu gibi kullanılır.
 
 prEN 2026 baskısında ızgara kuralı 2015 ile aynı varsayılır ve sonuca uyarı eklenir.
@@ -66,6 +68,8 @@ import { evaluateRoadIllum, evaluateIllum } from './src/road/en13201-3-illum.js'
 const r = evaluateRoadIllum(road, types, { cls: 'C3', MF: 0.8, strips: 'carriageway', rules });
 // strips: 'carriageway' (varsayılan) | 'all' | 'footway' | ['footway', 'cycleway'] | [0, 2]
 // r.ok: hepsi sağlıyorsa true, biri sağlamıyorsa false, karar verilemiyorsa null
+// MF verilmezse 1 varsayılır; r.mfDefaulted = true ve uyarı eklenir (EN 13201-2 sınırları bakımlı değerdir)
+// Hazır yerleşim (layoutRoad çıktısı) verilecekse tam olmalı (luminaires, road, cs, field); eksikse hata
 
 // Serbest alan (kavşak, meydan): hazırlanmış illum.js sahnesiyle
 const a = evaluateIllum(scene, { loops: [[0, 0, 20, 0, 20, 15, 0, 15]], maxSpacing: 1.5 }, { cls: 'C2', edition: '2015' });

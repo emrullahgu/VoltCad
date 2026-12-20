@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   longitudinalCount, transverseCount, stripGrid, areaGrid, measureValues, valueStats, classValues, overLighting,
-  evaluateIllum, evaluateRoadIllum, familyMeasures, ILLUM_SCHEMA, OBSERVER_HEIGHT, RULES_EDITION,
+  evaluateIllum, evaluateRoadIllum, familyMeasures, ILLUM_SCHEMA, OBSERVER_HEIGHT, RULES_EDITION, MAX_DIRECTIONS,
 } from '../src/road/en13201-3-illum.js';
 import { prepareScene } from '../src/light/illum.js';
 import { defaultRoad, layoutRoad } from '../src/road/model.js';
@@ -221,4 +221,105 @@ test('evaluateRoadIllum: sınırlar doluyken genel sonuç alanların birleşimi'
   const expect = f.values.E_ort >= 10 && f.values.Uo >= 0.4;
   assert.equal(r.ok, expect);
   assert.ok(!r.warnings.some((w) => w.includes('doğrulanmamış (src/rules/en13201-2.json “dogrulandi”')));
+});
+
+// ---------------------------------------------------------------- inceleme düzeltmeleri
+
+/** Elle: tek izotrop armatür (5; 1,75; H) altında 10 × 3,5 m şeridin 30 noktası, Eh = I·H/d³ */
+function handField(I, H) {
+  const v = [];
+  for (let i = 0; i < 10; i++) for (let j = 0; j < 3; j++) {
+    const x = 0.5 + i, y = (j + 0.5) * (3.5 / 3);
+    const d = Math.hypot(x - 5, y - 1.75, H);
+    v.push((I * H) / d ** 3);
+  }
+  const avg = v.reduce((a, b) => a + b, 0) / v.length, min = Math.min(...v);
+  return { avg, min, Uo: min / avg };
+}
+
+test('evaluateIllum: elle hesaplanmış Ē, Emin, Uo (1e-9) ve iki sonuç (ok true / false)', () => {
+  const R = testRules(); // C3: E_ort 10, Uo 0,4 (uydurma sınırlar)
+  const F = { x0: 0, x1: 10, y0: 0, y1: 3.5 };
+  // I = 1000 cd, H = 8 m → Ē ≈ 13,01 lx, Uo ≈ 0,776 → sağlar, aşırı aydınlatma yok (≤ 15)
+  const h1 = handField(1000, 8);
+  const r1 = evaluateIllum(one(5, 1.75, 8, 1000), F, { cls: 'C3', rules: R });
+  rel(r1.values.E_ort, h1.avg, 1e-9, 'Ē');
+  rel(r1.values.E_min, h1.min, 1e-9, 'Emin');
+  rel(r1.values.Uo, h1.Uo, 1e-9, 'Uo');
+  assert.ok(h1.avg > 13 && h1.avg < 13.1, `elle Ē=${h1.avg}`);
+  assert.equal(r1.ok, true);
+  assert.equal(r1.overLighting.flag, false);
+  // I = 700 cd → Ē ≈ 9,11 lx < 10 → sağlamaz
+  const h2 = handField(700, 8);
+  const r2 = evaluateIllum(one(5, 1.75, 8, 700), F, { cls: 'C3', rules: R });
+  rel(r2.values.E_ort, h2.avg, 1e-9, 'Ē');
+  assert.ok(h2.avg < 10);
+  assert.equal(r2.ok, false);
+});
+
+test('evaluateRoadIllum: MF verilmezse 1 varsayılır, işaretlenir ve uyarı çıkar; MF 0,8 sınırda tasarımı düşürür', () => {
+  const R = testRules();
+  const road = { ...defaultRoad(), geometry: { H: 8, overhang: 1, tilt: 0, spacing: 30, x0: 0 } };
+  const types = [{ id: 'T', ph: isoPh(1500) }];
+  const d = evaluateRoadIllum(road, types, { cls: 'C3', rules: R });
+  assert.equal(d.mfDefaulted, true);
+  assert.equal(d.MF, 1);
+  assert.ok(d.warnings.some((w) => w.includes('MF = 1')), d.warnings.join(' | '));
+  const E1 = d.fields[0].values.E_ort;
+  assert.ok(E1 > 10 && E1 < 12.5, `Ē(MF=1)=${E1}`);
+  assert.equal(d.ok, true);
+  const m = evaluateRoadIllum(road, types, { cls: 'C3', rules: R, MF: 0.8 });
+  assert.equal(m.mfDefaulted, false);
+  assert.ok(!m.warnings.some((w) => w.includes('MF = 1')));
+  rel(m.fields[0].values.E_ort, 0.8 * E1, 1e-9);
+  assert.equal(m.ok, false);
+});
+
+test('aşırı aydınlatma uyarısı sayıları yerel biçimde yazar (fmtNum)', async () => {
+  const { setLang, getLang } = await import('../src/i18n.js');
+  const prev = getLang?.();
+  try {
+    setLang('tr', { persist: false });
+    const r = evaluateIllum(one(5, 1.75, 4, 1000), { x0: 0, x1: 10, y0: 0, y1: 3.5 }, { cls: 'C3', rules: testRules() });
+    const w = r.warnings.find((x) => x.includes('Aşırı aydınlatma'));
+    assert.ok(w, 'uyarı yok');
+    assert.match(w, /ortalama \d+,\d+ lx/);
+    assert.match(w, /\(15 lx\)/);
+    assert.match(w, /1,5 katını/);
+  } finally { if (prev) setLang(prev, { persist: false }); }
+});
+
+test('yön sayısı sınırlı (MAX_DIRECTIONS); nokta × yön iş yükü sınırı', () => {
+  const scene = one(0, 0, 10);
+  const dirs = Array.from({ length: MAX_DIRECTIONS + 1 }, (_, i) => i);
+  assert.throws(() => measureValues(scene, [{ x: 0, y: 0 }], 'Ev', { directions: dirs }), /360/);
+  assert.equal(measureValues(scene, [{ x: 0, y: 0 }], 'Ev', { directions: dirs.slice(0, MAX_DIRECTIONS) }).byDir.length, MAX_DIRECTIONS);
+  const pts = Array.from({ length: 5000 }, (_, i) => ({ x: i, y: 0 }));
+  assert.throws(() => measureValues(scene, pts, 'Esc', { directions: dirs.slice(0, 200) }));
+  // Eh yönsüzdür; directions yok sayılır
+  assert.equal(measureValues(scene, [{ x: 0, y: 0 }], 'Eh', { directions: dirs }).byDir.length, 1);
+});
+
+test('küçük düzensiz alan: eksen başına en az 3 hücre; az nokta uyarısı', () => {
+  const g = areaGrid([[0, 0, 1, 0, 1, 1, 0, 1]]);
+  assert.equal(g.nx, 3); assert.equal(g.ny, 3);
+  assert.equal(g.points.length, 9);
+  const r = evaluateIllum(one(0.5, 0.5, 6), { loops: [[0, 0, 1, 0, 1, 1, 0, 1]] }, { cls: 'C3' });
+  assert.equal(r.grid.count, 9);
+  assert.ok(r.values.Uo < 1);
+  // üçgen: 9 hücrenin bir kısmı dışarıda kalır → uyarı
+  const t3 = evaluateIllum(one(0.5, 0.5, 6), { loops: [[0, 0, 1, 0, 0, 1]] }, { cls: 'C3' });
+  assert.ok(t3.grid.count < 9);
+  assert.ok(t3.warnings.some((w) => w.includes('Hesap noktası az')));
+});
+
+test('evaluateRoadIllum: eksik yerleşim nesnesi çevrilmiş hatayla reddedilir', () => {
+  const road = defaultRoad();
+  const L = layoutRoad(road);
+  assert.throws(() => evaluateRoadIllum({ luminaires: L.luminaires, cs: L.cs }, TYPES, { cls: 'C3', MF: 0.8 }),
+    (e) => e.msgId === 'Yol yerleşimi eksik');
+  // uyarı dizisi olmayan ama tam yerleşim çalışır
+  const { warnings, ...noWarn } = L;
+  const r = evaluateRoadIllum(noWarn, TYPES, { cls: 'C3', MF: 0.8 });
+  assert.equal(r.fields.length, 1);
 });

@@ -16,5 +16,9 @@
   "Sahnede armatür yok": "No luminaires in the scene",
   "Aşırı aydınlatma: ortalama {v} lx, sınıf değerinin {f} katını ({max} lx) aşıyor": "Over-lighting: average {v} lx exceeds {f} times the class value ({max} lx)",
   "Bakım faktörü 0 ile 1 arasında olmalı": "Maintenance factor must be between 0 and 1",
-  "Değerlendirilecek şerit seçilmedi": "No strip selected for evaluation"
+  "Değerlendirilecek şerit seçilmedi": "No strip selected for evaluation",
+  "En fazla {max} yön": "At most {max} directions",
+  "Hesap noktası az ({n}); Uo ve Emin güvenilir değil, alanı ya da aralığı gözden geçirin": "Few calculation points ({n}); Uo and Emin are not reliable, review the area or the spacing",
+  "Yol yerleşimi eksik": "Road layout is incomplete",
+  "Bakım faktörü verilmedi; MF = 1 varsayıldı (bakımlı değer değildir)": "Maintenance factor not given; MF = 1 assumed (not a maintained value)"
 }

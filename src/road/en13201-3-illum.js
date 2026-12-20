@@ -26,7 +26,7 @@
 // çarpanın uygulanması proje kabulüdür — DOĞRULANMALI). Çarpan `overFactor` ile değiştirilebilir.
 // Standart ve şartname metni kopyalanmamıştır; bağıntılar ilk ilkelerden kurulmuştur.
 
-import { t, N_ } from '../i18n.js';
+import { t, N_, fmtNum } from '../i18n.js';
 import { illuminanceAt, measureSpec } from '../light/illum.js';
 import { pointInLoops } from '../light/calcsurf.js';
 import { layoutRoad, prepareRoadScene, EDITIONS } from './model.js';
@@ -52,6 +52,10 @@ export const TRANS_D_MAX = 1.5;
 export const TRANS_N_MIN = 3;
 /** Bir hesapta en fazla nokta (güvenilmeyen girdiye karşı) */
 export const MAX_POINTS = 200000;
+/** Ev / Esc için en fazla yön sayısı (iş = nokta × yön × armatür; güvenilmeyen girdiye karşı) */
+export const MAX_DIRECTIONS = 360;
+/** Düzensiz alanda eksen başına en az hücre (enine kuraldaki n ≥ 3 ile aynı; tek noktalı ızgarada Uo = 1 olur) */
+export const AREA_N_MIN = TRANS_N_MIN;
 
 /** Road modeli baskısı → kural tablosu baskısı (src/rules/en13201-2.json anahtarları) */
 export const RULES_EDITION = Object.freeze({ 2015: '2015', prEN2026: '2026' });
@@ -126,7 +130,7 @@ export function areaGrid(loops, { maxSpacing = TRANS_D_MAX } = {}) {
   }
   const Lx = x1 - x0, Ly = y1 - y0;
   if (!(Lx > 0 && Ly > 0)) throw tErr(N_('Hesap alanı en az üç köşeli kapalı bir çokgen olmalı'));
-  const nx = Math.max(1, Math.ceil(Lx / maxSpacing - 1e-9)), ny = Math.max(1, Math.ceil(Ly / maxSpacing - 1e-9));
+  const nx = Math.max(AREA_N_MIN, Math.ceil(Lx / maxSpacing - 1e-9)), ny = Math.max(AREA_N_MIN, Math.ceil(Ly / maxSpacing - 1e-9));
   if (nx * ny > MAX_POINTS) throw tErr(N_('Hesap noktası sayısı çok büyük ({n}); en fazla {max}'), { n: nx * ny, max: MAX_POINTS });
   const sx = Lx / nx, sy = Ly / ny;
   const points = [];
@@ -161,7 +165,10 @@ export function measureValues(scene, points, measure, { height = OBSERVER_HEIGHT
   const dirMeasure = measure === 'Esc' || measure === 'Ev';
   if (!['Eh', 'Ehs', 'Esc', 'Ev'].includes(measure)) throw tErr(N_('Bilinmeyen ölçü türü: {kind}'), { kind: String(measure) });
   if (dirMeasure && (!Array.isArray(directions) || !directions.length || !directions.every(fin))) throw tErr(N_('Ev ve Esc için en az bir yön gerekli'));
+  if (dirMeasure && directions.length > MAX_DIRECTIONS) throw tErr(N_('En fazla {max} yön'), { max: MAX_DIRECTIONS });
   if (dirMeasure && (!fin(height) || height < 0)) throw tErr(N_('Hesap yüksekliği ≥ 0 olmalı'));
+  const evals = points.length * (dirMeasure ? directions.length : 1);
+  if (evals > MAX_POINTS * 4) throw tErr(N_('Hesap noktası sayısı çok büyük ({n}); en fazla {max}'), { n: evals, max: MAX_POINTS * 4 });
   const z = dirMeasure ? surfaceZ + height : surfaceZ;
   const specs = dirMeasure
     ? directions.map((az) => ({ az, m: measureSpec(measure === 'Esc' ? 'Esz' : 'Ev', { az }) }))
@@ -240,6 +247,7 @@ export function evaluateIllum(scene, area, opts = {}) {
   else throw tErr(N_('Hesap alanı tanımsız'));
   if (!grid.points.length) throw tErr(N_('Alan içinde ızgara noktası yok (aralığı küçültün)'));
   if (grid.points.length > MAX_POINTS) throw tErr(N_('Hesap noktası sayısı çok büyük ({n}); en fazla {max}'), { n: grid.points.length, max: MAX_POINTS });
+  if (grid.points.length < AREA_N_MIN * AREA_N_MIN) warnings.push(t('Hesap noktası az ({n}); Uo ve Emin güvenilir değil, alanı ya da aralığı gözden geçirin', { n: grid.points.length }));
   if (grid.kind === 'area') warnings.push(t('Düzensiz alanda ızgara aralığı varsayımdır (en çok {s} m); doğrulanmalı', { s: area.maxSpacing ?? TRANS_D_MAX }));
   if (edition === 'prEN2026') warnings.push(t('prEN 13201-3:2026 taslaktır; ızgara kuralı 2015 baskısıyla aynı varsayıldı (doğrulanmalı)'));
   if (!scene?.length) warnings.push(t('Sahnede armatür yok'));
@@ -251,7 +259,7 @@ export function evaluateIllum(scene, area, opts = {}) {
   const rulesEdition = RULES_EDITION[edition];
   const check = checkClass(rules, p.family + p.n, values, { edition: rulesEdition, yuzTanima });
   const over = overLighting(rules, p.family + p.n, values, { edition: rulesEdition, factor: overFactor });
-  if (over.flag) warnings.push(t('Aşırı aydınlatma: ortalama {v} lx, sınıf değerinin {f} katını ({max} lx) aşıyor', { v: +over.value.toFixed(2), f: over.factor, max: +over.max.toFixed(2) }));
+  if (over.flag) warnings.push(t('Aşırı aydınlatma: ortalama {v} lx, sınıf değerinin {f} katını ({max} lx) aşıyor', { v: fmtNum(over.value, 2), f: fmtNum(over.factor, 2), max: fmtNum(over.max, 2) }));
 
   const strip = (m) => ({
     measure: m.measure, z: m.z,
@@ -269,6 +277,15 @@ export function evaluateIllum(scene, area, opts = {}) {
     ok: check.ok, // aşırı aydınlatma ayrı bayraktır (overLighting.flag); sınıf uygunluğunu değiştirmez
     warnings: [...warnings, ...check.warnings],
   };
+}
+
+/** Hazır yerleşim tam mı (luminaires + road + cs.strips + field); değilse model olarak yerleştirilir ya da reddedilir */
+function resolveLayout(road) {
+  if (!road?.luminaires) return layoutRoad(road);
+  const complete = Array.isArray(road.luminaires) && road.road && typeof road.road === 'object'
+    && Array.isArray(road.cs?.strips) && fin(road.field?.x0) && fin(road.field?.x1);
+  if (!complete) throw tErr(N_('Yol yerleşimi eksik'));
+  return road;
 }
 
 /** Yol modelinde seçilecek şeritler: 'carriageway' (varsayılan), 'all', tür dizisi ya da şerit indeksleri */
@@ -290,10 +307,13 @@ function selectStrips(cs, sel) {
  * @param {{cls:string, strips?:any, MF?:number, typeId?:string, rules?:object, yuzTanima?:boolean, height?:number,
  *   directions?:number[], overFactor?:number, keepValues?:boolean}} opts
  * @returns {{schema, edition, cls, fields: object[], ok: boolean|null, warnings: string[]}}
+ *   mfDefaulted: MF verilmedi, 1 varsayıldı (yeni tesis değeri; EN 13201-2 sınırları bakımlı değerdir)
  *   ok: bütün alanlar sağlıyorsa true; biri sağlamıyorsa false; aksi hâlde null (karar verilemedi)
  */
 export function evaluateRoadIllum(road, types, opts = {}) {
-  const L = road?.luminaires ? road : layoutRoad(road);
+  const L = resolveLayout(road);
+  // EN 13201-2 sınırları bakımlı değerlerdir; MF verilmezse 1 varsayılır ama sonuç işaretlenir ve uyarı çıkar
+  const mfDefaulted = opts.MF === undefined;
   const { MF = 1, typeId, strips, ...rest } = opts;
   if (!fin(MF) || MF <= 0 || MF > 1) throw tErr(N_('Bakım faktörü 0 ile 1 arasında olmalı'));
   const scene = prepareRoadScene(L, types, { MF, typeId });
@@ -301,7 +321,9 @@ export function evaluateRoadIllum(road, types, opts = {}) {
   const sel = selectStrips(L.cs, strips);
   if (!sel.length) throw tErr(N_('Değerlendirilecek şerit seçilmedi'));
   const x0 = L.field.x0, x1 = L.field.x1;
-  const warnings = L.warnings.map((w) => w.message);
+  const warnings = (Array.isArray(L.warnings) ? L.warnings : []).map((w) => (typeof w === 'string' ? w : String(w?.message ?? '')))
+    .filter(Boolean);
+  if (mfDefaulted) warnings.push(t('Bakım faktörü verilmedi; MF = 1 varsayıldı (bakımlı değer değildir)'));
   const fields = sel.map((s) => {
     const r = evaluateIllum(scene, { x0, x1, y0: s.y0, y1: s.y1 }, { ...rest, edition });
     return { strip: s.index, kind: s.kind, width: s.width, ...r };
@@ -310,5 +332,5 @@ export function evaluateRoadIllum(road, types, opts = {}) {
   const ok = oks.includes(false) ? false : oks.includes(null) ? null : true;
   const seen = new Set(warnings);
   for (const f of fields) for (const w of f.warnings) if (!seen.has(w)) { seen.add(w); warnings.push(w); }
-  return { schema: ILLUM_SCHEMA, edition, cls: fields[0].cls, MF, luminaires: scene.length, fields, ok, warnings };
+  return { schema: ILLUM_SCHEMA, edition, cls: fields[0].cls, MF, mfDefaulted, luminaires: scene.length, fields, ok, warnings };
 }
