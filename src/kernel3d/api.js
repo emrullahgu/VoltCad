@@ -6,7 +6,9 @@
 //     mesh: 'vcm1:<base64>' (sıkıştırılmış üçgen ağı, mesh.js encodeMesh; köşeler Float64 — kayıpsız),
 //     history: {op: 'extrude'|'revolve'|'union'|'subtract'|'intersect'|'import', operands: [uid…], params?}  — YALNIZ KAYIT
 //              (parametrik yeniden hesap yoktur; işlenen silinse de kayıt kalır),
-//     _xf?: [a,b,c,d,e,f] (TAŞI/DÖNDÜR/ÖLÇEKLE/AYNALA birikimi; document.js transformEntity) }
+//     _xf?: [a,b,c,d,e,f] (TAŞI/DÖNDÜR/ÖLÇEKLE/AYNALA birikimi; document.js transformEntity),
+//     brep?, brepInfo?: isteğe bağlı kesin B-rep (brep-solid-model, Dalga 4B; src/brep/entity.js) — varsa `mesh` onun görüntü
+//              önbelleğidir; OCCT modülü yüklü olmasa da katı ağla çizilir, solidInfo kesin önbellek değerlerini verir }
 // Dünya ağı = _xf uygulanmış yerel ağ (Z, düzlemsel benzerlik ölçeğiyle ölçeklenir; bkz. mesh.js xfMesh).
 //
 //   const K = createKernel();                         // tarayıcı/Electron: modül işçisi; Node (testler): satır içi
@@ -14,6 +16,8 @@
 import { decodeMesh, encodeMesh, xfMesh, meshVolume, meshArea, meshBBox, meshCentroid, checkClosed, triCount, vertCount, makeMesh, concatMeshes } from './mesh.js';
 import { solidProfileOf, isSolidProfile } from './profile.js';
 import { t } from '../i18n.js';
+import { brepState, stripBrepFields } from '../brep/entity.js'; // brep-solid-model
+import { exactProps } from '../brep/massprop.js'; // brep-solid-model
 
 export const VSOLID = 'VSOLID';
 export const isSolid = (e) => e?.type === VSOLID && typeof e.mesh === 'string';
@@ -112,7 +116,8 @@ export function solidWorldMesh(e, m = null, zOff = 0) {
 
 /** Ağdan VSOLID varlığı. props: ortak özellikler (layer, colorIndex, lineType, lineweight…) */
 export function makeSolidEntity(mesh, props = {}, history = null) {
-  const { type: _t, mesh: _m, history: _h, uid: _u, handle: _hd, _xf, ...rest } = props || {};
+  // yeni ağ → eski katının B-rep'i bu ağa ait değildir (brep-solid-model: ağ boolean'ı B-rep'i düşürür)
+  const { type: _t, mesh: _m, history: _h, uid: _u, handle: _hd, _xf, ...rest } = stripBrepFields(props) || {};
   const e = { type: VSOLID, layer: '0', colorIndex: 256, ...rest, mesh: encodeMesh(makeMesh(mesh.pos, mesh.tri)) };
   if (history) e.history = { op: history.op, operands: (history.operands || []).filter(Boolean), ...(history.params ? { params: history.params } : {}) };
   return e;
@@ -126,11 +131,28 @@ export function styleProps(e) {
   return o;
 }
 
-/** Katı bilgileri (dünya koordinatlarında): hacim, alan, üçgen/köşe sayısı, sınır kutusu, kütle merkezi, su geçirmezlik */
+/**
+ * Katı bilgileri (dünya koordinatlarında): hacim, alan, üçgen/köşe sayısı, sınır kutusu, kütle merkezi, su geçirmezlik.
+ * brep-solid-model: geçerli B-rep varsa hacim / alan / kütle merkezi / sınır kutusu OCCT'nin oluşturma anında ölçtüğü kesin
+ * değerlerden (_xf ile dönüştürülmüş; OCCT modülü gerekmez) gelir, `exact` alanında kaynağı ve ataleti durur; dönüştürülemeyen
+ * değer (ör. eşit olmayan ölçekte alan) ağdan kalır. Ağ değerleri her zaman `mesh` alanındadır. `brep`: 'none'|'ok'|'stale'|'bad'.
+ */
 export function solidInfo(e) {
   const m = solidWorldMesh(e);
   const c = checkClosed(m);
-  return { volume: meshVolume(m), area: meshArea(m), tris: triCount(m), verts: vertCount(m), bbox: meshBBox(m), centroid: meshCentroid(m), closed: c.closed, check: c };
+  const mesh = { volume: meshVolume(m), area: meshArea(m), bbox: meshBBox(m), centroid: meshCentroid(m) };
+  const out = { ...mesh, tris: triCount(m), verts: vertCount(m), closed: c.closed, check: c, mesh, brep: brepState(e), exact: null };
+  if (out.brep === 'ok') {
+    const x = exactProps(e);
+    if (x) {
+      out.exact = x;
+      out.volume = x.volume;
+      if (x.area != null) out.area = x.area;
+      if (x.centroid) out.centroid = x.centroid;
+      if (x.bbox) out.bbox = x.bbox;
+    }
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- yüksek düzey işlemler (söz döner)

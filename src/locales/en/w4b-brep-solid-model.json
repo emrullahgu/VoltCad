@@ -1,0 +1,35 @@
+{
+  " — Uyarı: {n} katının kesin B-rep verisi düştü (ağ boolean'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.": {
+    "one": " — Warning: the exact B-rep data of {n} solid was dropped (mesh boolean); the result is a mesh solid. For exact operations use the B-rep module: OCCT command.",
+    "other": " — Warning: the exact B-rep data of {n} solids was dropped (mesh boolean); the result is a mesh solid. For exact operations use the B-rep module: OCCT command."
+  },
+  "OCCT ölçümü": "OCCT measurement",
+  "OCCT önbelleği": "OCCT cache",
+  "Kesin (B-rep, {src}):": "Exact (B-rep, {src}):",
+  "  Hacim: {v} (ağ: {m})": "  Volume: {v} (mesh: {m})",
+  "  Yüzey alanı: {v} (ağ: {m})": "  Surface area: {v} (mesh: {m})",
+  "  Yüzey alanı: kesin değer bu dönüşümde önbellekten çıkarılamıyor (ağ: {m})": "  Surface area: the exact value cannot be derived from the cache for this transformation (mesh: {m})",
+  "  Kütle merkezi: {v}": "  Centroid: {v}",
+  "  Atalet momentleri (kütle merkezine göre, ρ = 1): Ixx {xx}, Iyy {yy}, Izz {zz}": "  Moments of inertia (about the centroid, ρ = 1): Ixx {xx}, Iyy {yy}, Izz {zz}",
+  "  Atalet çarpımları: Ixy {xy}, Iyz {yz}, Izx {zx}": "  Products of inertia: Ixy {xy}, Iyz {yz}, Izx {zx}",
+  "  Asal momentler: {v}": "  Principal moments: {v}",
+  "  Dönme yarıçapları: {v}": "  Radii of gyration: {v}",
+  "B-rep verisi bu ağa ait değil ya da okunamadı: ağ değerleri gösteriliyor.": "The B-rep data does not belong to this mesh or cannot be read: showing mesh values.",
+  "B-rep: yok (ağ katısı; değerler üçgen ağından)": "B-rep: none (mesh solid; values from the triangle mesh)",
+  "Bu dönüşümde alan/atalet önbellekten çıkarılamıyor. Kesin değer için B-rep modülünü kurun: OCCT komutu.": "Area/inertia cannot be derived from the cache for this transformation. For exact values install the B-rep module: OCCT command.",
+  "KATIBREP: seçimde B-rep verili katı yok": "KATIBREP: no solid with B-rep data in the selection",
+  "B-rep verisini sil": "Delete B-rep data",
+  "KATIBREP: {n} katının B-rep verisi silindi (ağ katısı olarak kaldı)": {
+    "one": "KATIBREP: B-rep data of {n} solid deleted (kept as a mesh solid)",
+    "other": "KATIBREP: B-rep data of {n} solids deleted (kept as mesh solids)"
+  },
+  "Katı: {n} · B-rep verili: {b} ({kb} KiB)": "Solids: {n} · with B-rep: {b} ({kb} KiB)",
+  "Kullanılamayan B-rep: {n} (ağ değiştirilmiş ya da veri okunamıyor; ağ kullanılır)": "Unusable B-rep: {n} (mesh changed or data unreadable; the mesh is used)",
+  "B-rep modülü (OCCT): yüklü": "B-rep module (OCCT): loaded",
+  "B-rep modülü (OCCT): yüklü değil — katılar ağla çizilir, MASSPROP önbellekteki kesin değerleri kullanır. Kurmak için: OCCT komutu.": "B-rep module (OCCT): not loaded — solids are drawn from their mesh, MASSPROP uses the cached exact values. To install: OCCT command.",
+  "3B katı: B-rep durumu (KATIBREP)": "3D solid: B-rep status (KATIBREP)",
+  "Katı B-rep durumu": "Solid B-rep status",
+  "Seçimin B-rep verisini sil": "Delete B-rep data of the selection",
+  "B-rep modülü (OCCT)…": "B-rep module (OCCT)…",
+  "Katının B-rep verisi bulunamadı (ağıyla açıldı): {path}": "B-rep data of a solid not found (opened with its mesh): {path}"
+}

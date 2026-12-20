@@ -2,7 +2,8 @@
 
 Dalga 4 teması: imzalı bir katalogdan eklenti bulma, kurma, güncelleme ve geri alma. Plan:
 `docs/arastirma/2026-12-13-dalga-4-plani.md` §2 ve §3.6. Mağaza birkaç birimden oluşur. Bu belge birimler geldikçe
-büyür. Şimdilik yalnız **katalog biçimi** bölümü var (birim `store-catalog-format`, kademe 4A).
+büyür. Şimdilik **katalog biçimi** (birim `store-catalog-format`, kademe 4A) ve **güven zinciri** (birim
+`store-trust`, kademe 4B) bölümleri var.
 
 Temel ilkeler (plan §6, kullanıcı kararları ve önerilen seçenekler):
 
@@ -220,3 +221,174 @@ Her sorun `{code, path, message}` biçimindedir. `path` JSONPath benzeridir (`$.
   sabitlenir.
 - Kanonik iletideki `canonicalJson` plugin-host'tan okunur, değiştirilmedi. Eklenti imzasıyla aynı kuralın
   kullanılması bilinçli bir tercihtir.
+
+## Güven zinciri (TUF-lite)
+
+Birim `store-trust` (kademe 4B). Katalogun kimden geldiğini, güncel olduğunu ve geri sarılmadığını denetler.
+Model TUF 1.0.x istemci iş akışının (§5.3 kök, §5.4 timestamp, §5.5–5.6 hedefler) üç rollü sadeleştirmesidir.
+Bu birimdeki kod **ağa çıkmaz**. Baytları mağaza istemcisi (`store-client-core`, 4C) çıkış kapısından geçerek getirir.
+Katalog isteği varsayılan olarak kapalıdır (K-S5). Çizim ya da proje verisi bu akışta hiç kullanılmaz.
+
+| Dosya | Görev |
+|---|---|
+| `src/store/trust.js` | Saf mantık: kök ve timestamp yapısı, imza eşiği, kök zinciri, süre, geri sarma, çatal, iptal birleştirme, uçtan uca `verifyRepository` |
+| `src/store/root-keys.js` | Güven çapası: sabitlenmiş kökler (`PINNED_ROOTS`), kök politikası uyarıları, çapa seçimi (`selectTrustAnchor`) |
+| `src/plugin-host.js` | `decideLoad({ …, revoked })`: iptal edilen sürüm ya da anahtar her koşulda engellenir |
+| `tests/store-trust.test.js` | Kabul testleri (WebCrypto, Node crypto ve @noble/ed25519 çapraz) |
+
+### Roller
+
+| Rol | Biçim | Görev | Önerilen en uzun süre |
+|---|---|---|---|
+| `root` | `voltcad.store-root/1` | Anahtarları ve her rolün anahtar listesi + eşiğini tanımlar. Çevrimdışı anahtarlar. | 400 gün |
+| `catalog` | `voltcad.store-catalog/1` | Eklenti listesi. TUF'taki snapshot + targets'ın yerini tutar. | 90 gün |
+| `timestamp` | `voltcad.store-timestamp/1` | Kısa ömürlü. Geçerli katalogun sürümünü ve özetini gösterir (dondurma saldırısına karşı). | 14 gün |
+
+Süreler TUF'ta sabit değildir; tablo proje önerisidir ve yalnız **uyarı** üretir (`checkRootPolicy`,
+`lifetimeWarning`). K-S6 kararıyla gözden geçirilecek: **doğrulanmalı**.
+
+### Kök üst verisi
+
+```json
+{
+  "schema": "voltcad.store-root/1",
+  "version": 1,
+  "expires": "2027-12-01T00:00:00Z",
+  "keys": [ { "keyid": "<sha256(ham anahtar)>", "publicKey": "<base64, 32 bayt>", "name": "kök-1" } ],
+  "roles": {
+    "root":      { "keyids": ["…", "…", "…"], "threshold": 2 },
+    "catalog":   { "keyids": ["…"], "threshold": 1 },
+    "timestamp": { "keyids": ["…"], "threshold": 1 }
+  },
+  "signatures": [ { "keyid": "…", "sig": "<base64, 64 bayt>" } ]
+}
+```
+
+`keyid`, ham Ed25519 genel anahtarının SHA-256'sıdır (katalogdaki yayımcı anahtarlarıyla aynı kural,
+`catalogKeyId`). Her rolde 1–16 tekil anahtar, `1 ≤ threshold ≤ anahtar sayısı`. Bilinmeyen alan uyarıyla yok sayılır
+ama imza iletisine dahildir.
+
+### Timestamp
+
+```json
+{
+  "schema": "voltcad.store-timestamp/1",
+  "version": 42,
+  "expires": "2026-12-21T00:00:00Z",
+  "catalog": { "catalogVersion": 7, "digest": "<catalogDigest(katalog)>" },
+  "signatures": [ … ]
+}
+```
+
+### İmza iletileri
+
+Her üst veri kendi alan ayırıcı önekiyle imzalanır. Böylece bir rol için verilen imza başka bir rolün üst verisi
+yerine geçemez (testte denenir):
+
+```
+VOLTCAD-ROOT-v1\n<kanonik JSON (signatures hariç)>
+VOLTCAD-TIMESTAMP-v1\n<kanonik JSON (signatures hariç)>
+VOLTCAD-CATALOG-v1\n<kanonik JSON (signatures hariç)>
+```
+
+Kanonik JSON, katalogdaki ile aynıdır (`canonicalJson`, yukarıdaki RFC 8785 farkı geçerli).
+
+### İstemci iş akışı (`verifyRepository`)
+
+Sıra TUF §5 ile aynıdır. Dönen `root` ve `state` **birlikte, tek atomik yazımla** saklanmalıdır (biri olmadan öteki
+yazılmaz). Bir adım başarısız olursa timestamp/katalog ilerlemesi ve yeni iptaller yazılmaz; ama kök zincirinde geçen
+adımlar (`root`) ve anahtar döndürme sıfırlaması (aşağıda 2) dönen `state` içindedir. Güvenilen kök okunamazsa
+(`root: null`) `state` girdiyle aynıdır.
+
+1. **Kök zinciri** (`updateRootChain`, TUF §5.3). Güvenilen kökten başlayıp N+1, N+2 … sırayla uygulanır. Her yeni kök
+   hem **önceki** kökün root eşiğiyle hem de **kendi** root eşiğiyle imzalı olmalıdır (§5.3.4–5.3.5). Sürüm tam olarak
+   N+1 olmalıdır; atlama (`E_ROOT_VERSION`) ve geri sarma (`E_ROLLBACK`) reddedilir. Ara köklerin süresine bakılmaz,
+   yalnız zincirin sonundaki kökün süresi denetlenir (§5.3.10). Zincir en çok 64 adımdır.
+2. **Anahtar döndürme** (§5.3.11). Timestamp ya da katalog rolünün anahtar listesi veya eşiği değiştiyse ikisinin de
+   geri sarma durumu silinir. Bu, sızan çevrimiçi anahtarla sürümü ileri sarılmış bir depodan kurtulmayı sağlar.
+   Görülen iptaller silinmez. Döndürme, durumdaki `roleKeys` parmak iziyle (`roleFingerprint`: catalog ve timestamp
+   rollerinin sıralı keyid listesi ve eşiği; eski durumda yoksa `trustedRoot` ile) karşılaştırılır; sıfırlama yalnız bu
+   çalıştırmanın girdisinden türetilmez, dönen durumun parçasıdır. Böylece kök zinciri geçip timestamp süresi geçmiş
+   olsa bile (kısmi çalıştırma) kök ve durum birlikte saklanır ve sonraki çalıştırma kilitlenmez.
+3. **Timestamp** (§5.4): timestamp eşiği → sürüm geri sarması (timestamp sürümü ve gösterdiği `catalogVersion`) → süre.
+4. **Katalog** (§5.5–5.6): yapı (`validateCatalog`, imza zorunlu) → özet ve sürüm timestamp ile aynı mı (`E_DIGEST`,
+   `E_VERSION_MISMATCH`) → catalog eşiği → `catalogVersion` geri sarması (`E_ROLLBACK`) → aynı sürüm farklı içerik
+   (`E_FORK`) → süre (`E_EXPIRED`).
+5. **Yeni durum**: `{ rootVersion, roleKeys, timestampVersion, catalogVersion, catalogDigest, revocations }`. Çağıran bunu
+   kalıcı saklar ve sonraki doğrulamaya `state` olarak verir.
+
+Süre sınırı kapsayıcıdır: `now ≥ expires` süresi geçmiş sayılır. Okunamayan tarih de süresi geçmiş sayılır.
+`verifyCatalog(…, { requireTimestamp: false })` yalnız çevrimdışı paket gibi özel durumlar içindir; varsayılan
+timestamp'ı zorunlu tutar.
+
+### Eşik
+
+`checkThreshold`: rolde listelenen **farklı** anahtarlardan geçerli imza sayısı eşiğe ulaşmalıdır. Rolde olmayan
+anahtarın imzası, aynı anahtarın ikinci imzası ve bozuk imza sayılmaz. Hata iletisi `2/3` biçiminde kaç imzanın
+tuttuğunu söyler.
+
+### İptal
+
+Katalogdaki `revocations.versions` (`kimlik@sürüm`) ve `revocations.keys` (yayımcı anahtar kimliği) her doğrulamada
+önceki iptallerle birleştirilir (`mergeRevocations`). Liste **yalnız büyür**: sonraki katalog bir iptali düşürse ya da
+anahtar döndürmesinden sonra katalog sürümü sıfırlansa bile iptal sürer.
+
+`revocationStatus(iptaller, { id, version, signerKeyId | signerPublicKey })` → `null` ya da
+`{ kind: 'version' | 'key', key, reason }`. Bu sonuç `decideLoad`'a `revoked` olarak verilir. `decideLoad` iptali
+SECURELOAD, güvenilir konum, güvenilir imza, kayıtlı onay ve "devre dışı" durumundan önce değerlendirir ve
+`{ action: 'block', revoked: { kind, key }, reasons: [reason] }` döner. `action` bilinçli olarak `block` kalır:
+`revoked` alanını bilmeyen eski çağıranlar da eklentiyi kesin olarak durdurur.
+
+### Doğrulayıcılar
+
+Ed25519 (RFC 8032). Sıra plugin-host `checkSignature` ile aynıdır:
+
+1. WebCrypto Ed25519 (`webcryptoVerify`, tarayıcı ve Electron renderer);
+2. [@noble/ed25519](https://github.com/paulmillr/noble-ed25519) 3.3.0 (MIT) yedeği, katı RFC 8032 kipiyle
+   (`zip215: false`); modül yalnız gerektiğinde dinamik `import()` ile yüklenir;
+3. Masaüstü ana süreci ve araçlar `nodeVerifier(require('node:crypto'))` verir (bu dosya `node:crypto` içe aktarmaz).
+
+Hiçbir doğrulayıcı çalışmazsa imza **sayılmaz** ve `E_UNVERIFIABLE` döner; "imzasız kabul et" yolu yoktur.
+Çapraz test: üç doğrulayıcı aynı geçerli imzayı kabul eder; bozuk imza, değişmiş ileti, başka anahtar ve
+kanonik olmayan S (S + L, değiştirilebilirlik) üçünde de reddedilir; RFC 8032 §7.1 TEST 1 vektörü üçünde de geçer.
+Küçük mertebeli (small-order) genel anahtarlar: WebCrypto ve Node/OpenSSL, özdeş nokta gibi bir anahtarla
+"R = özdeş, S = 0" imzasını HER ileti için geçerli sayar; noble katı kipte reddeder. Yani böyle bir anahtar bir rolde
+eşik 1 ile listelenirse herkes katalog ve timestamp üretebilir ve aynı üst veri ortama göre farklı karar alır (hatalı
+kök töreni ya da araç, içe aktarılan kurumsal kök — K-S8). Bu yüzden `validateRoot` küçük mertebeli 8 noktayı ve
+kanonik olmayan (y ≥ p) kodlamalarını `E_KEY` ile reddeder (`isSmallOrderKey`: y mod p ∈ {0, 1, p−1, ±y₈}, libsodium
+ile aynı küme). Kök bu anahtarı içeremediği için doğrulayıcılar arasında bu fark kalmaz.
+
+### Güven çapası (`root-keys.js`)
+
+**Kök anahtar töreni henüz yapılmadı** (K-S6: donanım anahtarı, eşik, yedeği kim tutacak). Bu yüzden
+`PINNED_ROOTS` boştur ve uygulama, kullanıcı bir kök içe aktarmadıkça hiçbir katalogu kabul etmez
+(`E_NO_ROOT`). Deneme ya da uydurma anahtar konmamıştır. Tören sonrası `store-publisher-tools` ile üretilen
+`root.json` (sürüm 1) listeye eklenir.
+
+`selectTrustAnchor({ pinned, imported, stored })`:
+
+- `imported`: kullanıcının açıkça içe aktardığı kök (kurumsal katalog, K-S8). Sabitlenmiş kökün yerine geçer.
+- `stored: { root, anchorDigest }`: zincirle güncellenip saklanan kök. Yalnız aynı çapadan türediyse
+  (`anchorDigest = rootDigest(çapa)`) ve sürümü daha büyükse kullanılır. Aksi hâlde çapaya dönülür ve uyarılır
+  (`W_STORED_OTHER_ANCHOR`, `W_STORED_FORK`, `W_STORED_INVALID`).
+- Her aday kendi root eşiğiyle imzalı olmalıdır. Süreye burada bakılmaz (ilk kökün süresi geçmiş olabilir; zincir
+  onu günceller, süre zincirin sonunda denetlenir).
+
+`checkRootPolicy(kök)` uyarıları: `W_ROOT_THRESHOLD` (eşik < 2), `W_ROOT_KEYS` (root rolünde < 3 anahtar),
+`W_ROLE_SHARED` (root anahtarı çevrimiçi bir rolde de var), `W_LIFETIME`. Plan §4'teki "kök anahtar 2/3 eşik ve
+donanım anahtarı" önerisinin yazılı karşılığıdır.
+
+### Hata kodları (güven zinciri)
+
+`E_THRESHOLD`, `E_UNVERIFIABLE`, `E_EXPIRED`, `E_ROLLBACK`, `E_ROOT_VERSION`, `E_FORK`, `E_DIGEST`,
+`E_VERSION_MISMATCH`, `E_NO_ROOT`, `E_REQUIRED`, `E_SCHEMA`, `E_KEY`, `E_DUP`, `E_LIMIT`, `E_TYPE`, `E_DATE`,
+`E_HASH`, `E_FORMAT`, `E_TEXT` ve katalog okuma kodları. Uçtan uca sonuçta `path` hangi belgede olduğunu söyler:
+`chain[1].signatures`, `timestamp.expires`, `catalog.catalogVersion`.
+
+### Sınırlar ve bilinçli tercihler
+
+- tuf-js kullanılmadı (plan §2.2): delegasyon, snapshot ve hedef dosyaları bu ölçekte gereksiz; üç rol yeter.
+- TUF'taki ayrı snapshot rolü yoktur. Katalog tek dosya olduğu için timestamp doğrudan katalogun özetini gösterir.
+- İptal bilgisi ancak çevrimiçi denetimle gelir; denetim varsayılan olarak kapalıdır (K-S5). Kapalıyken kurulu
+  eklentiler son görülen iptal listesine göre değerlendirilir.
+- İmza yalnız "bu anahtarın sahibi yayımladı, sonradan değişmedi" der. Eklentinin zararsız olduğunu söylemez.

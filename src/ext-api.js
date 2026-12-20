@@ -682,3 +682,37 @@ export function registerCollabField(f) {
   return () => { const i = registry.collabFields.indexOf(rec); if (i >= 0) registry.collabFields.splice(i, 1); };
 }
 export function collabFields() { return registry.collabFields.slice(); }
+// --- Dalga 4: agent-providers ---
+// Yapay zekâ ajanı sağlayıcıları (src/agent/providers/*, electron/ipc/agent.cjs, src/ext/agent-providers.js;
+// docs/features/agent-providers.md). Anthropic Claude, OpenAI uyumlu uç noktalar, yerel Ollama. Bütün istekler çıkış
+// kapısından geçer; bulut sağlayıcı varsayılan kapalıdır (sağlayıcı + proje başına rıza).
+//   agentProviders() → sağlayıcı yöneticisi ya da null: {list, get, upsert, remove, provider(id?) (runAgent sağlayıcısı),
+//       listModels(id?), setModel, active, setActive, scope, setScope, keys, onChange}
+//   setAgentProviders(manager)   (src/ext/agent-providers.js kurar)
+let agentProviderManager = null;
+export function setAgentProviders(m) { agentProviderManager = m || null; }
+export function agentProviders() { return agentProviderManager; }
+// --- Dalga 4: dokunmatik-jest ---
+// İşaretçi süzgeci (src/touch/gestures.js, src/touch/loupe.js, src/ext/touchgest.js; docs/features/touch-gestures.md).
+// Editörün tuval işaretçi olaylarından ÖNCE çağrılır (src/editor.js bind()).
+//   registerPointerFilter(fn, {order?}) → çıkış işlevi
+//       fn(type: 'down' | 'move' | 'up' | 'cancel', e: PointerEvent, ed: Editor) → true: olay tüketildi, editör işlemez.
+//       Süzgeçler order'a göre (küçük önce, eşitse kayıt sırası) çağrılır; ilk true kazanır. Hatalı süzgeç yok sayılır.
+//       Bir işaretçi dizisini yarıda devralan süzgeç editörün durumunu kendisi temizler (ed.pointers.delete(id); ed.drag = null).
+//   pointerFiltered(type, e, ed) → boolean   (editor.js çağırır; süzgeç yoksa hemen false)
+registry.pointerFilters = registry.pointerFilters || [];
+export function registerPointerFilter(fn, { order = 0 } = {}) {
+  if (typeof fn !== 'function') throw new Error('registerPointerFilter: fn gerekli');
+  const rec = { fn, order: Number.isFinite(order) ? order : 0 };
+  const list = registry.pointerFilters;
+  let i = list.length;
+  while (i > 0 && list[i - 1].order > rec.order) i--;
+  list.splice(i, 0, rec);
+  return () => { const k = registry.pointerFilters.indexOf(rec); if (k >= 0) registry.pointerFilters.splice(k, 1); };
+}
+export function pointerFiltered(type, e, ed) {
+  const list = registry.pointerFilters;
+  if (!list.length) return false;
+  for (const rec of list.slice()) { try { if (rec.fn(type, e, ed) === true) return true; } catch (err) { console.warn('İşaretçi süzgeci', err); } }
+  return false;
+}

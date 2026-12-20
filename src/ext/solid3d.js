@@ -3,7 +3,9 @@
 //   DONDUR3B (REVOLVE, REV)                      : kapalı profil → eksen etrafında döndürme katısı (açı varsayılan 360°)
 //   UNION (BIRLESIM) · SUBTRACT (CIKAR) · INTERSECT (KESISIM): seçimde VSOLID varsa katı boolean'ı, yoksa bölge (REGION)
 //       boolean'ı (src/ext/region.js) çalışır; ayrıca yalnız katı için KATIBIRLESIM, KATICIKAR, KATIKESISIM
-//   MASSPROP (KUTLEOZ)                           : seçimde VSOLID varsa hacim, alan, kütle merkezi, sınır kutusu
+//   MASSPROP (KUTLEOZ)                           : seçimde VSOLID varsa hacim, alan, kütle merkezi, sınır kutusu; B-rep'li
+//       katıda kesin değerler ve atalet (brep-solid-model: OCCT önbelleği ya da yüklüyse canlı OCCT ölçümü; src/brep/massprop.js)
+//   KATIBREP (BREPBILGI, BREPINFO)               : B-rep durumu (sayı, boyut) ve isteğe bağlı B-rep silme (ağ katısı yap)
 //   X / EXPLODE                                  : VSOLID → 3DFACE'ler (eş düzlemli iç kenarlar görünmez)
 // Her komut TEK geri alma adımıdır. Geçmiş (history {op, operands}) yalnız kayıttır.
 // Sistem değişkenleri: VCSOLIDSEG (eğri bölüm sayısı, tam tur), VCSOLIDKERNEL (auto|manifold|js), DELOBJ (kaynak silinsin mi).
@@ -22,6 +24,9 @@ import {
 } from '../kernel3d/api.js';
 import { featureEdges, chainEdges, polyfaceChunks, makeMesh, makeWelder, orientOutward, checkClosed, meshVolume, triCount } from '../kernel3d/mesh.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
+import { brepState, hasBrep, dropBrep, countBrep } from '../brep/entity.js'; // brep-solid-model
+import { exactProps, measureExact, inertiaSummary } from '../brep/massprop.js'; // brep-solid-model
+import { getBrepRuntime } from '../brep/runtime.js'; // brep-solid-model (yükleme yalnız önbellekten; indirme sorulmaz)
 
 const clone = (o) => structuredClone(o);
 const TAU = Math.PI * 2;
@@ -138,7 +143,7 @@ export function solidDxfWriter(e, owner, w) {
   let base = [];
   try { base = entityXdataItems(w.doc, e, dynamicIndex(w.doc), w); } catch { base = []; }
   chunks.forEach((c, i) => {
-    const { mesh: _m, history: _h, _xf, ...rest } = e;
+    const { mesh: _m, history: _h, _xf, brep: _b, brepInfo: _bi, ...rest } = e; // B-rep DXF'e yazılmaz (yalnız .vcad)
     const part = { ...rest, ...(i ? { handle: undefined, uid: undefined } : {}), _pfChunk: c };
     part._vcx = [[1000, VSOLID_XKEY], [1000, `S${n}|${i}|${chunks.length}`], ...(i === 0 ? base : [])];
     w.writeEnt(part, owner);
@@ -370,26 +375,113 @@ export async function solidBooleanCommand(doc, kind, ids, subIds = [], { kernel 
   const solid = makeSolidEntity(r.mesh, styleProps(ents[0]), { op: kind, operands: ents.map((e) => e.uid) });
   const changes = [{ id, before: null, after: solid }, ...all.map((x) => ({ id: x, before: clone(doc.items.get(x).e), after: null }))];
   doc.commit(t('Katı {name}', { name }), changes);
-  return { ok: true, id, msg: t('{name}: {n} katı → 1 katı, hacim {volume}, {mesh} üçgen (çekirdek: {backend}){r}', { name, n: all.length, volume: f3(r.volume, 6), mesh: triCount(r.mesh), backend: r.backend, r: closedNote(r) }) };
+  // brep-solid-model (K-B6): ağ boolean'ı kesin B-rep'i taşıyamaz → sonuç ağ katısıdır, kullanıcıya bildirilir
+  const brepDropped = ents.filter(hasBrep).length;
+  return { ok: true, id, brepDropped, msg: t('{name}: {n} katı → 1 katı, hacim {volume}, {mesh} üçgen (çekirdek: {backend}){r}', { name, n: all.length, volume: f3(r.volume, 6), mesh: triCount(r.mesh), backend: r.backend, r: closedNote(r) }) + (brepDropped ? brepDropNote(brepDropped) : '') };
 }
 
-/** MASSPROP (katı): seçimdeki VSOLID'lerin özellikleri (metin) ya da null */
-export function solidMassProps(doc, ids) {
+/** Ağ boolean'ında düşen B-rep iletisi (OCCT komutuna yönlendirir) */
+export const brepDropNote = (n) => tn(' — Uyarı: {n} katının kesin B-rep verisi düştü (ağ boolean\'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.', n);
+
+/** B-rep'li katının kesin özellik satırları (p: {volume, area, centroid, inertia, bbox, source}) */
+function exactLines(p, m) {
+  const src = p.source === 'occt' ? t('OCCT ölçümü') : t('OCCT önbelleği');
+  const L = [t('Kesin (B-rep, {src}):', { src })];
+  L.push(t('  Hacim: {v} (ağ: {m})', { v: f3(p.volume, 6), m: f3(m.volume, 6) }));
+  L.push(p.area != null ? t('  Yüzey alanı: {v} (ağ: {m})', { v: f3(p.area, 6), m: f3(m.area, 6) }) : t('  Yüzey alanı: kesin değer bu dönüşümde önbellekten çıkarılamıyor (ağ: {m})', { m: f3(m.area, 6) }));
+  if (p.centroid) L.push(t('  Kütle merkezi: {v}', { v: p.centroid.map((v) => f3(v, 4)).join('; ') }));
+  const s = inertiaSummary(p.inertia, p.volume);
+  if (s) {
+    const I = p.inertia;
+    L.push(t('  Atalet momentleri (kütle merkezine göre, ρ = 1): Ixx {xx}, Iyy {yy}, Izz {zz}', { xx: f3(I[0], 4), yy: f3(I[4], 4), zz: f3(I[8], 4) }));
+    // OCCT tensörünün köşe dışı terimleri −∫xy dV'dir (src/brep/massprop.js); atalet çarpımı olarak (AutoCAD MASSPROP
+    // "Products of inertia" gibi) Pxy = ∫xy dV yazılır → işaret çevrilir (−0 yazılmasın diye `|| 0`)
+    const P = (v) => -v || 0;
+    L.push(t('  Atalet çarpımları: Ixy {xy}, Iyz {yz}, Izx {zx}', { xy: f3(P(I[1]), 4), yz: f3(P(I[5]), 4), zx: f3(P(I[2]), 4) }));
+    L.push(t('  Asal momentler: {v}', { v: s.principal.map((v) => f3(v, 4)).join('; ') }));
+    L.push(t('  Dönme yarıçapları: {v}', { v: s.gyration.map((v) => f3(v, 4)).join('; ') }));
+  }
+  return L.join('\n');
+}
+
+/**
+ * MASSPROP (katı): seçimdeki VSOLID'lerin özellikleri (metin) ya da null.
+ * live: Map<id, kesin özellikler> — canlı OCCT ölçümü (solidMassPropsLive); yoksa B-rep önbelleği kullanılır.
+ * @returns {string|null}
+ */
+export function solidMassProps(doc, ids, { live = null, needOcct = null } = {}) {
   const S = solidIds(doc, ids);
   if (!S.length) return null;
   const parts = [];
   let V = 0;
   for (const [k, id] of S.entries()) {
-    const i = solidInfo(doc.items.get(id).e);
+    const e = doc.items.get(id).e;
+    const i = solidInfo(e);
     V += i.volume;
     const b = i.bbox || [0, 0, 0, 0, 0, 0];
-    parts.push(t('{v}Hacim: {volume}\nYüzey alanı: {area}\n', { v: S.length > 1 ? t('Katı {k}\n', { k: k + 1 }) : '', volume: f3(i.volume, 6), area: f3(i.area, 6) })
+    let txt = t('{v}Hacim: {volume}\nYüzey alanı: {area}\n', { v: S.length > 1 ? t('Katı {k}\n', { k: k + 1 }) : '', volume: f3(i.volume, 6), area: f3(i.area, 6) })
       + t('Sınır kutusu: X {v} – {v1}, Y {v2} – {v3}, Z {v4} – {v5}\n', { v: f3(b[0]), v1: f3(b[3]), v2: f3(b[1]), v3: f3(b[4]), v4: f3(b[2]), v5: f3(b[5]) })
       + t('Kütle merkezi (birim yoğunluk): {v}\n', { v: i.centroid.map((v) => f3(v, 4)).join('; ') })
-      + t('Üçgen / köşe: {tris} / {verts} · su geçirmez: {v}', { tris: i.tris, verts: i.verts, v: i.closed ? t('evet') : t('HAYIR') }));
+      + t('Üçgen / köşe: {tris} / {verts} · su geçirmez: {v}', { tris: i.tris, verts: i.verts, v: i.closed ? t('evet') : t('HAYIR') });
+    // brep-solid-model: kesin değerler (OCCT modülü yoksa önbellekten; eksik kalan değer için modül önerilir)
+    const p = live?.get(id) || i.exact;
+    if (p) txt += '\n' + exactLines(p, i.mesh);
+    else if (i.brep === 'stale' || i.brep === 'bad') txt += '\n' + t('B-rep verisi bu ağa ait değil ya da okunamadı: ağ değerleri gösteriliyor.');
+    else txt += '\n' + t('B-rep: yok (ağ katısı; değerler üçgen ağından)');
+    if (needOcct?.has(id)) txt += '\n' + t('Bu dönüşümde alan/atalet önbellekten çıkarılamıyor. Kesin değer için B-rep modülünü kurun: OCCT komutu.');
+    parts.push(txt);
   }
   if (S.length > 1) parts.unshift(t('Toplam ({n} katı; örtüşen hacim iki kez sayılır)\nHacim: {V}', { n: S.length, V: f3(V, 6) }));
   return parts.join('\n\n');
+}
+
+/**
+ * MASSPROP, OCCT'yi gerekirse kullanarak: önbellekteki kesin değer eksikse (ör. eşit olmayan ölçek) ve modül KURULUYSA
+ * (indirme sorulmaz; yalnız yerel önbellekten yüklenir) dünya B-rep'i canlı ölçülür. Modül yoksa önbellek + ağ değerleri ve
+ * OCCT komutuna yönlendiren not.
+ * @returns {Promise<{text: string|null, needOcct: boolean}>}
+ */
+const wantsLive = (e) => { if (!hasBrep(e)) return false; const x = exactProps(e); return !x || x.area == null || !x.inertia; };
+/** Seçimde önbellekten tam çıkarılamayan B-rep'li katı var mı (MASSPROP canlı ölçüm ister) */
+export const massPropsWantLive = (doc, ids) => solidIds(doc, ids).some((id) => wantsLive(doc.items.get(id).e));
+
+export async function solidMassPropsLive(doc, ids, { rt = getBrepRuntime() } = {}) {
+  const S = solidIds(doc, ids);
+  const want = S.filter((id) => wantsLive(doc.items.get(id).e));
+  const live = new Map(), needOcct = new Set();
+  if (want.length && rt) {
+    const ok = rt.state === 'ready' || (await rt.tryEnsure({ interactive: false })).ok;
+    for (const id of want) {
+      const e = doc.items.get(id)?.e;
+      if (ok) { try { live.set(id, await measureExact(rt, e)); continue; } catch { /* önbelleğe düş */ } }
+      needOcct.add(id);
+    }
+  } else for (const id of want) needOcct.add(id);
+  return { text: solidMassProps(doc, ids, { live, needOcct }), needOcct: needOcct.size > 0 };
+}
+
+/**
+ * KATIBREP "B-rep sil": seçimdeki katıların B-rep alanlarını kaldırır (ağ katısı kalır; dosya küçülür). Tek geri alma adımı.
+ * @returns {{ok, msg, n}}
+ */
+export function dropBrepCommand(doc, ids) {
+  const S = solidIds(doc, ids).filter((id) => brepState(doc.items.get(id).e) !== 'none');
+  if (!S.length) return { ok: false, n: 0, msg: t('KATIBREP: seçimde B-rep verili katı yok') };
+  const changes = S.map((id) => { const e = doc.items.get(id).e; return { id, before: clone(e), after: dropBrep(clone(e)) }; });
+  doc.commit(t('B-rep verisini sil'), changes);
+  return { ok: true, n: S.length, msg: tn('KATIBREP: {n} katının B-rep verisi silindi (ağ katısı olarak kaldı)', S.length) };
+}
+
+/** KATIBREP özeti: seçim (yoksa bütün çizim) için B-rep sayımı metni */
+export function brepSummaryText(doc, ids) {
+  const list = (ids?.length ? solidIds(doc, ids) : solidIds(doc, doc.order)).map((id) => doc.items.get(id).e);
+  const c = countBrep({ entities: list });
+  const kb = (n) => (n / 1024).toLocaleString(numLocale(), { maximumFractionDigits: 1 });
+  const L = [t('Katı: {n} · B-rep verili: {b} ({kb} KiB)', { n: c.solids, b: c.brep, kb: kb(c.bytes) })];
+  if (c.stale || c.bad) L.push(t('Kullanılamayan B-rep: {n} (ağ değiştirilmiş ya da veri okunamıyor; ağ kullanılır)', { n: c.stale + c.bad }));
+  const st = getBrepRuntime().status?.()?.state;
+  L.push(st === 'ready' ? t('B-rep modülü (OCCT): yüklü') : t('B-rep modülü (OCCT): yüklü değil — katılar ağla çizilir, MASSPROP önbellekteki kesin değerleri kullanır. Kurmak için: OCCT komutu.'));
+  return L.join('\n');
 }
 
 // ---------------------------------------------------------------- komutlar
@@ -403,6 +495,8 @@ registerMenuItem({ label: t('3B katı: Profili döndür (DONDUR3B / REVOLVE)'), 
 registerMenuItem({ label: t('3B katı: Birleşim (UNION)'), kbd: 'UNI', run: () => getHost().editor.run('KATIBIRLESIM') });
 registerMenuItem({ label: t('3B katı: Fark (SUBTRACT)'), kbd: 'SU', run: () => getHost().editor.run('KATICIKAR') });
 registerMenuItem({ label: t('3B katı: Kesişim (INTERSECT)'), kbd: 'IN', run: () => getHost().editor.run('KATIKESISIM') });
+registerCommand(['KATIBREP', 'BREPBILGI', 'BREPBİLGİ', 'BREPINFO'], 'solidBrepInfo');
+registerMenuItem({ label: t('3B katı: B-rep durumu (KATIBREP)'), kbd: 'KATIBREP', run: () => getHost().editor.run('KATIBREP') });
 
 const report = (ed, r) => {
   if (r.ok) { ed.sel.clear(); for (const id of r.ids || (r.id != null ? [r.id] : [])) ed.sel.add(id); ed.selectionChanged(); }
@@ -518,12 +612,42 @@ async function runBoolean(ed, kind) {
 registerAction('solidUnion', (ed) => runBoolean(ed, 'union'), { needsSel: true });
 registerAction('solidSubtract', (ed) => runBoolean(ed, 'subtract'), { needsSel: true });
 registerAction('solidIntersect', (ed) => runBoolean(ed, 'intersect'), { needsSel: true });
+// KATIBREP: B-rep durumu; seçimde B-rep'li katı varsa B-rep silme, her zaman OCCT komutuna bağlantı
+registerAction('solidBrepInfo', (ed) => {
+  const ids = [...ed.sel];
+  const text = brepSummaryText(ed.doc, ids);
+  const H = getHost();
+  if (!H?.openDlg || !H.h) { ed.app.message(text.split('\n')[0]); return; }
+  const { h } = H;
+  const canDrop = solidIds(ed.doc, ids).some((id) => brepState(ed.doc.items.get(id).e) !== 'none');
+  H.openDlg((fEl, resolve, close) => {
+    fEl.append(h('h3', {}, t('Katı B-rep durumu')), h('pre', { style: 'white-space:pre-wrap;user-select:text' }, text),
+      h('div', { class: 'row' },
+        canDrop ? h('button', { class: 'btn', type: 'button', 'data-act': 'drop', onclick: () => { close(); const r = dropBrepCommand(ed.doc, ids); ed.app.message(r.msg, !r.ok); } }, t('Seçimin B-rep verisini sil')) : null,
+        h('button', { class: 'btn', type: 'button', 'data-act': 'occt', onclick: () => { close(); getHost().editor.run('OCCT'); } }, t('B-rep modülü (OCCT)…')),
+        h('button', { class: 'btn', type: 'button', onclick: () => close() }, t('Kapat'))));
+  });
+});
 
 /**
  * UNION / SUBTRACT / INTERSECT / MASSPROP bölge eylemlerini (src/ext/region.js) katı farkında yapar: seçimde VSOLID varsa
  * katı işlemi, yoksa özgün bölge işlemi. Tüm eklentiler yüklendikten sonra (registerInit) bir kez sarılır.
  */
-export function wrapRegionActions() {
+function showMassProps(ed, text, needOcct) {
+  const H = getHost();
+  if (H?.openDlg && H.h) {
+    const { h } = H;
+    H.openDlg((fEl, resolve, close) => {
+      fEl.append(h('h3', {}, t('Kütle özellikleri (katı)')), h('pre', { style: 'white-space:pre-wrap;user-select:text;max-height:60vh;overflow:auto' }, text),
+        h('div', { class: 'row' },
+          needOcct ? h('button', { class: 'btn', type: 'button', 'data-act': 'occt', onclick: () => { close(); getHost().editor.run('OCCT'); } }, t('B-rep modülü (OCCT)…')) : null,
+          h('button', { class: 'btn', type: 'button', onclick: () => close() }, t('Kapat'))));
+    });
+  } else ed.app.message(text.split('\n').slice(0, 2).join(' · '));
+}
+
+/** getRt: MASSPROP canlı ölçümünün çalışma zamanı (sınamada sahte rt verilir) */
+export function wrapRegionActions({ getRt = getBrepRuntime } = {}) {
   const A = registry.actions;
   const wrap = (name, fn) => {
     const orig = A[name];
@@ -536,15 +660,10 @@ export function wrapRegionActions() {
   wrap('regsubtract', (ed) => runBoolean(ed, 'subtract'));
   wrap('regintersect', (ed) => runBoolean(ed, 'intersect'));
   wrap('massprop', (ed) => {
-    const text = solidMassProps(ed.doc, [...ed.sel]);
-    const H = getHost();
-    if (H?.openDlg && H.h) {
-      const { h } = H;
-      H.openDlg((fEl, resolve, close) => {
-        fEl.append(h('h3', {}, t('Kütle özellikleri (katı)')), h('pre', { style: 'white-space:pre-wrap;user-select:text;max-height:60vh;overflow:auto' }, text),
-          h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: () => close() }, t('Kapat'))));
-      });
-    } else ed.app.message(text.split('\n').slice(0, 2).join(' · '));
+    const ids = [...ed.sel];
+    // canlı OCCT ölçümü yalnız önbellekteki kesin değer eksikse (çoğu durumda eşzamanlı, ağ/önbellek değerleriyle)
+    if (!massPropsWantLive(ed.doc, ids)) { showMassProps(ed, solidMassProps(ed.doc, ids), false); return; }
+    return solidMassPropsLive(ed.doc, ids, { rt: getRt() }).then((res) => showMassProps(ed, res.text, res.needOcct), () => showMassProps(ed, solidMassProps(ed.doc, ids), false));
   });
   // bölge eylemi yoksa (region.js yüklenmemiş) komut adları doğrudan katı eylemlerine bağlanır
   for (const [cmd, act] of [['UNION', 'solidUnion'], ['SUBTRACT', 'solidSubtract'], ['INTERSECT', 'solidIntersect']]) if (!registry.commands[cmd]) registerCommand([cmd], act);
