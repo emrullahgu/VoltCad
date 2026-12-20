@@ -1,0 +1,22 @@
+{
+  "//": "i18n group w4b-render-photolights: photometric luminaire → render light (IES/LDT, L3D), LM-63-2019 IES writer",
+  "\"{name}\": ışık çarpanı sıfır (akı ölçeği, lamba seti ya da TILT); ışık kapalı": "\"{name}\": light multiplier is zero (flux scale, lamp set or TILT); light is off",
+  "\"{name}\": L3D ağında ışık yayan nesne yok; ışık ekleme noktasında": "\"{name}\": the L3D mesh has no light-emitting object; light placed at the insertion point",
+  "Armatür {n}: tip ya da fotometri yok; ışık üretilmedi": "Luminaire {n}: no type or photometry; no light created",
+  "Armatür {n}: {message}": "Luminaire {n}: {message}",
+  "IES yazıcı: sayı geçersiz ({v})": "IES writer: invalid number ({v})",
+  "IES yazıcı: bilinmeyen simetri türü \"{sym}\"": "IES writer: unknown symmetry type \"{sym}\"",
+  "IES yazıcı: fotometri verisi yok ya da eksik": "IES writer: photometric data missing or incomplete",
+  "IES yazıcı: düşey açılar 0 ya da 90°'de başlayıp 90 ya da 180°'de bitmeli (dosyada {g0}…{gL}°)": "IES writer: vertical angles must start at 0 or 90° and end at 90 or 180° (file has {g0}…{gL}°)",
+  "IES yazıcı: geçersiz ölçek yok sayıldı ({v})": "IES writer: invalid scale ignored ({v})",
+  "IES yazıcı: lamba akısı yok; mutlak fotometri (−1) yazıldı": "IES writer: no lamp flux; absolute photometry (−1) written",
+  "IES yazıcı: ışık yayan alan boyutu yok; açıklık 0 (nokta kaynak) yazıldı": "IES writer: no luminous area dimensions; opening written as 0 (point source)",
+  "IES yazıcı: zorunlu [{key}] anahtarı boştu; N/A yazıldı": "IES writer: required [{key}] keyword was empty; N/A written",
+  "IES yazıcı: TILT tablosu yazılmadı (TILT=NONE)": "IES writer: TILT table not written (TILT=NONE)",
+  "Kaynak dosya: {w}": "Source file: {w}",
+  "Işık sınırı ({max}) aşıldı; {n} armatür ışığı eklenmedi": "Light limit ({max}) exceeded; {n} luminaire lights were not added",
+  "Fotometrik ışık üst verisi büyük; üretim değerleri saklanmadı (yeniden üretimde çizimdeki kısma ve grup yazılır)": "Photometric light metadata is large; generated values were not stored (regenerating writes the dimming and group from the drawing)",
+  "Fotometrik ışık üst verisi sahne ek alanı sınırını aşıyor; ışık başına üst veri yazılmadı": "Photometric light metadata exceeds the scene extras limit; per-light metadata was not written",
+  "Fotometrik ışık üst verisi yazılmadı (sahne ek alanı dolu)": "Photometric light metadata was not written (scene extras are full)",
+  "IES yazıcı: geçersiz dosya üretim türü yok sayıldı ({v}); {d} yazıldı": "IES writer: invalid file generation type ignored ({v}); {d} written"
+}
