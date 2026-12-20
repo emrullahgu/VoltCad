@@ -224,6 +224,7 @@ Plan: `docs/arastirma/2026-12-13-dalga-4-plani.md`. Çizim verisi ve kişisel ve
 | Yol yüzeyi parıltısı EN 13201-3: hesap alanı, noktalar, gözlemciler, L̄ / Uo / Ul (4B) | [road-luminance](docs/features/road-luminance.md) |
 | Yol aydınlatması aydınlık düzeyi sınıfları C, P, HS, SC, EV: EN 13201-3 ızgarası, Eh / Ehs / Esc / Ev, sınıf denetimi, aşırı aydınlatma bayrağı (4B) | [road-illum](docs/features/road-illum.md) |
 | Gün ışığı gök modelleri (CIE 15 genel gök, kapalı/açık gök, Perez tüm-hava) ve Tregenza/Reinhart gök bölütlemesi | [daylight-sky](docs/features/daylight-sky.md) |
+| İklim verisinden gün ışığı: EPW aydınlık alanları, Perez 1990 ışık etkinliği, kullanım takvimi, kullanıcının EPW'sinden Ev,d,med (4B) | [daylight-climate](docs/features/daylight-climate.md) |
 | Render sahnesi `vcrender/1`: kameralar (glTF 2.0 kamera modeli), EV pozlama, ışık sahnesi bağı (RSAHNE, RKAMERA) | [renderscene](docs/features/renderscene.md) |
 | B-rep modülü (OCCT WASM) çalışma zamanı: onaylı tek seferlik indirme, SHA-256 doğrulama, yerel önbellek, işçi + satır içi yedek (OCCT komutu) | [brep-runtime](docs/features/brep-runtime.md) |
 | Dokunmatik kabuk: telefonda 3 noktalı alt sayfa, tablette çekmece örtüsü, güvenli alan, klavye payı, ≥ 44 px hedefler (DOKUNMATIK, DOKUNHEDEF) | [touch-shell](docs/features/touch-shell.md) |
