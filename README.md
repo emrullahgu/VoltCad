@@ -231,6 +231,7 @@ Plan: `docs/arastirma/2026-12-13-dalga-4-plani.md`. Çizim verisi ve kişisel ve
 | Dokunmatik kabuk: telefonda 3 noktalı alt sayfa, tablette çekmece örtüsü, güvenli alan, klavye payı, ≥ 44 px hedefler (DOKUNMATIK, DOKUNHEDEF) | [touch-shell](docs/features/touch-shell.md) |
 | Yapay zekâ ajanı sağlayıcıları (AJANSAGLAYICI): Anthropic Claude, OpenAI uyumlu uç noktalar (Azure, yerel sunucular), yerel Ollama; kendi anahtarınız, modeller listeden, bulut varsayılan kapalı (sağlayıcı + proje başına rıza), akış ve araç kullanımı | [agent-providers](docs/features/agent-providers.md) |
 | Yerel yardım araması: ajan aracı `search_help` ve YARDIMARA komutu; README ve özellik belgelerinde ağsız BM25 araması, belirlenimci dizin (`node tools/build-help-index.mjs`) | [agent-docs-help](docs/features/agent-docs-help.md) |
+| Ortak çalışma aktarımı: uçtan uca şifreleme (AES-256-GCM, HKDF, isteğe bağlı PBKDF2 parola), yeniden oynatma koruması, 1 MiB parçalama, anahtarı yalnız `#` parçasında taşıyan davet bağlantısı, aynı makinede BroadcastChannel (4B) | [collab-transport](docs/features/collab-transport.md) |
 
 ## Kurulum
 
