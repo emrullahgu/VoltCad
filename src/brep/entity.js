@@ -195,13 +195,31 @@ export function xfMatrix(xf, m = null, zOff = 0) {
 }
 
 // ---------------------------------------------------------------- OCCT köprüsü (async; s = runtime ya da withScope kapsamı)
+/**
+ * 3×4 matrisin doğrusal kısmı benzerlik mi (dik sütunlar, eşit boy: döndürme / aynalama / eşit ölçek)?
+ * occt-wasm 5.27 `transform` yalnız bunları doğru uygular: diag(2,1,1) verildiğinde hacmi koruyan EŞİT ölçek (2^(1/3)) yapar,
+ * kaymayı yok sayar (sınamada görüldü). Eşit olmayan ölçek / kayma için `generalTransform` (yüzler B-spline'a çevrilir).
+ */
+export function isSimilarityMatrix(M) {
+  const c = [[M[0], M[4], M[8]], [M[1], M[5], M[9]], [M[2], M[6], M[10]]];
+  const n = c.map((v) => v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+  const sc = Math.max(...n, 1e-300);
+  const tol = 1e-12 * sc;
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  return Math.abs(n[0] - n[1]) <= tol && Math.abs(n[1] - n[2]) <= tol && Math.abs(dot(c[0], c[1])) <= tol && Math.abs(dot(c[0], c[2])) <= tol && Math.abs(dot(c[1], c[2])) <= tol;
+}
+/** Şekle 3×4 afin matris uygular (benzerlikte `transform`, değilse `generalTransform`) */
+export async function applyMatrix(s, h, M) {
+  return s.call(isSimilarityMatrix(M) ? 'transform' : 'generalTransform', h, M);
+}
+
 /** Saklanan B-rep'i çekirdeğe yükler; world → _xf (ve m/zOff) uygulanır. Dönen tutamaç kapsamındadır. */
 export async function loadShape(s, e, { world = true, m = null, zOff = 0 } = {}) {
   const d = decodeBrep(e?.brep);
   if (!d) throw new TypeError('brep');
   let h = d.fmt === 'bin' ? await s.call('fromBREPBinary', d.data) : await s.call('fromBREP', d.data);
   const M = world ? xfMatrix(e._xf, m, zOff) : null;
-  if (M) h = await s.call('transform', h, M);
+  if (M) h = await applyMatrix(s, h, M);
   return h;
 }
 

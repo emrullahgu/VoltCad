@@ -10,7 +10,7 @@
 //   3) ağ    — B-rep yoksa / bayatsa kernel3d solidInfo (üçgen ağı üzerinden).
 // Tanımlar (birim yoğunluk ρ = 1): V = ∫dV, C = (1/V)∫r dV, kütle merkezine göre atalet tensörü
 //   I = ∫(|r−C|² E − (r−C)(r−C)ᵀ) dV  (OCCT GProp_GProps::MatrixOfInertia ile aynı tanım; köşegen: Ixx = ∫(y²+z²) dV).
-import { cachedProps, hasBrep, loadShape, measureShape } from './entity.js';
+import { cachedProps, hasBrep, loadShape, measureShape, applyMatrix } from './entity.js';
 
 const IDENT = [1, 0, 0, 1, 0, 0];
 const EPS = 1e-12;
@@ -93,12 +93,30 @@ export function exactProps(e) {
 }
 
 /**
- * Canlı kesin ölçüm (OCCT). s: hazır çalışma zamanı (withScope kullanılır, tutamaçlar bırakılır).
+ * Canlı kesin ölçüm (OCCT). rt: çalışma zamanı (withScope kullanılır, tutamaçlar bırakılır).
+ * Hassasiyet: dünya şekli x ↦ L·x + t, OCCT'ye L·(x − c₀) olarak (c₀: yerel kütle merkezi) yani orijin çevresinde verilir;
+ * öteleme (L·c₀ + t) kütle merkezine ve kutuya Float64'te sonradan eklenir. Aksi hâlde UTM ölçeğinde (X ≈ 500000) OCCT'nin
+ * orijine göre integralleri atalet tensöründe göreli ~1e-4 sapma üretir (sınamada görüldü). Hacim, alan ve kütle merkezine
+ * göre atalet ötelemeden bağımsızdır.
  * @returns {Promise<{volume, area, centroid, inertia, bbox, source: 'occt'}>}
  */
 export async function measureExact(rt, e) {
   if (!hasBrep(e)) throw new TypeError('brep');
-  return rt.withScope(async (s) => ({ ...(await measureShape(s, await loadShape(s, e))), source: 'occt' }));
+  return rt.withScope(async (s) => {
+    let h = await loadShape(s, e, { world: false });
+    const c0 = cachedProps(e)?.centroid || (await measureShape(s, h)).centroid || [0, 0, 0];
+    const { L, t } = xfLinear(e._xf || null);
+    const Lc = [0, 1, 2].map((i) => L[i * 3] * c0[0] + L[i * 3 + 1] * c0[1] + L[i * 3 + 2] * c0[2]);
+    h = await applyMatrix(s, h, [L[0], L[1], L[2], -Lc[0], L[3], L[4], L[5], -Lc[1], L[6], L[7], L[8], -Lc[2]]);
+    const p = await measureShape(s, h);
+    const off = [Lc[0] + t[0], Lc[1] + t[1], Lc[2] + t[2]];
+    return {
+      ...p,
+      centroid: p.centroid ? p.centroid.map((v, i) => v + off[i]) : null,
+      bbox: p.bbox ? p.bbox.map((v, i) => v + off[i % 3]) : null,
+      source: 'occt',
+    };
+  });
 }
 
 /**
