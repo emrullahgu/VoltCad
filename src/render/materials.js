@@ -21,17 +21,23 @@
 //   tavan 0,7–0,9 · duvar 0,5–0,8 · zemin 0,2–0,4 · çalışma yüzeyi / büyük nesneler 0,2–0,7 (doğrulanmalı)
 //
 // Atama (proje başına, render sahnesinin materials alanında; src/render/scene.js bu alanı olduğu gibi saklar):
-//   {v: 1, library: {id: malzeme}, assign: {objects: {uid: id}, blocks: {blokAdı: id}, layers: [{pattern, mat, role?}],
-//    default: id | null}}
+//   bellekte {v: 1, library: {id: malzeme}, assign: {objects: {uid: id}, blocks: {blokAdı: id}, layers: [{pattern, mat, role?}],
+//    default: id | null}}; kalıcı biçimde nesne atamaları malzemeye göre gruplanır: assign.objectsByMat: {id: [uid, …]} (yer
+//   kazancı ≈ 2×; eski assign.objects {uid: id} biçimi de okunur). Render sahnesi bu alanı en çok SCENE_CHARS (200 000) karakter
+//   JSON olarak saklar (src/render/scene.js LIMITS.extrasChars; aşılırsa alan kayıtta boşalır) — bu yüzden her işleme
+//   fitsScene() ile denetlenir ve sığmayan değişiklik reddedilir.
 // Öncelik: nesne (uid; blok içindeyse eklemenin uid'si) > blok (blok adı) > katman deseni (sıradaki ilk eşleşen; * ve ?,
 // büyük/küçük harf duyarsız; blok içindeki 0 katmanı eklemenin katmanını alır) > proje varsayılanı > yerleşik varsayılan.
 import { t, N_ } from '../i18n.js';
 import LIB from '../../data/render/materials.json' with { type: 'json' };
+import { LIMITS as SCENE_LIMITS } from './scene.js';
 
 export const FORMAT = 'vcmat';
 export const VERSION = 1;
-export const LIMITS = Object.freeze({ materials: 2048, objects: 200_000, blocks: 20_000, layers: 1024, id: 64, name: 80, pattern: 255, note: 400 });
+export const LIMITS = Object.freeze({ materials: 2048, objects: 20_000, blocks: 20_000, layers: 1024, id: 64, name: 80, pattern: 255, note: 400 });
 export const FALLBACK_ID = 'varsayilan-gri';
+/** Render sahnesinin materials alanı için JSON karakter sınırı (scene.js plain(); aşılırsa alan kayıtta {} olur) */
+export const SCENE_CHARS = SCENE_LIMITS.extrasChars;
 export const ROLES = ['ceiling', 'wall', 'floor', 'work', 'object'];
 export const MAP_KEYS = ['baseColor', 'normal', 'roughness', 'metallic', 'emissive'];
 export const CATEGORIES = ['yapi', 'zemin', 'mobilya', 'dis', 'elektrik', 'kablo', 'cam', 'isik', 'kullanici'];
@@ -67,7 +73,11 @@ const num = (v, d) => (v !== '' && v != null && typeof v !== 'boolean' && Number
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const clamp01 = (v) => clamp(v, 0, 1);
 const str = (s, n) => String(s ?? '').slice(0, n);
-const okId = (s) => typeof s === 'string' && s.trim() !== '' && s.length <= LIMITS.id;
+// Nesne anahtarı olarak tehlikeli adlar: '__proto__' atanırsa nesnenin prototipini değiştirir (JSON.parse onu öz anahtar yapar)
+const RESERVED = new Set(['__proto__', 'constructor', 'prototype']);
+const okId = (s) => typeof s === 'string' && s.trim() !== '' && s.length <= LIMITS.id && !RESERVED.has(s) && !RESERVED.has(s.trim());
+/** Atama anahtarı (uid / blok adı): boş olmayan, ≤ 255 karakter, '__proto__' değil */
+const okKey = (k) => typeof k === 'string' && k !== '' && k.length <= 255 && k !== '__proto__';
 
 // ------------------------------------------------------------------ renk
 
@@ -307,13 +317,23 @@ export function hasState(S) {
 
 /** Desen doğrulama: boş olmayan, ≤ 255 karakter, katman adı + * ? joker */
 export function validPattern(p) { return typeof p === 'string' && p.trim() !== '' && p.length <= LIMITS.pattern; }
-/** Katman deseni eşleşmesi (*, ?; büyük/küçük harf duyarsız, Türkçe I/İ dahil) */
+/**
+ * Katman deseni eşleşmesi (*, ?; büyük/küçük harf duyarsız, Türkçe I/İ dahil). Doğrusal joker eşleyici (iki işaretçi, son
+ * yıldıza geri dönüş): en kötü O(|desen|·|ad|); düzenli ifade kullanılmaz (çok yıldızlı desenlerde üstel geri izleme olmaz).
+ */
 export function globMatch(pattern, name) {
   const up = (s) => String(s ?? '').toUpperCase().replace(/İ/g, 'I'); // i, ı, İ, I aynı sayılır
-  const p = up(pattern).trim(), n = up(name);
+  const p = up(pattern).trim().replace(/\*{2,}/g, '*'), n = up(name);
   if (!/[*?]/.test(p)) return p === n;
-  const re = new RegExp('^' + p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 's');
-  return re.test(n);
+  let i = 0, j = 0, star = -1, mark = 0;
+  while (j < n.length) {
+    if (i < p.length && (p[i] === '?' || p[i] === n[j])) { i++; j++; }
+    else if (i < p.length && p[i] === '*') { star = i++; mark = j; }
+    else if (star >= 0) { i = star + 1; j = ++mark; }
+    else return false;
+  }
+  while (i < p.length && p[i] === '*') i++;
+  return i === p.length;
 }
 
 /**
@@ -330,24 +350,40 @@ export function normalizeState(o) {
   if (o.library != null && !isObj(o.library)) errors.push({ path: 'library', msg: t('Kütüphane bir nesne olmalı') });
   for (const [k, raw] of Object.entries(isObj(o.library) ? o.library : {})) {
     if (++n > LIMITS.materials) { errors.push({ path: 'library', msg: t('En fazla {n} malzeme', { n: LIMITS.materials }) }); break; }
+    if (!okId(k)) { errors.push({ path: `library.${String(k).slice(0, LIMITS.id)}`, msg: t('Malzeme kimliği gerekli (1–{n} karakter)', { n: LIMITS.id }) }); continue; }
     const { mat, errors: e } = normalizeMaterial(raw, k);
     for (const x of e) errors.push({ path: `library.${k}.${x.path}`, msg: x.msg });
     if (mat) { mat.id = k; S.library[k] = mat; }
   }
   const A = isObj(o.assign) ? o.assign : {};
   if (o.assign != null && !isObj(o.assign)) errors.push({ path: 'assign', msg: t('Atama alanı bir nesne olmalı') });
-  const mapIn = (key, lim) => {
+  const mapIn = (key, lim, start = 0) => {
     const src = A[key];
-    if (src == null) return;
-    if (!isObj(src)) { errors.push({ path: `assign.${key}`, msg: t('{field} bir nesne olmalı', { field: key }) }); return; }
-    let i = 0;
+    if (src == null) return start;
+    if (!isObj(src)) { errors.push({ path: `assign.${key}`, msg: t('{field} bir nesne olmalı', { field: key }) }); return start; }
+    let i = start;
     for (const [k, v] of Object.entries(src)) {
       if (++i > lim) { errors.push({ path: `assign.${key}`, msg: t('En fazla {n} atama', { n: lim }) }); break; }
-      if (!k || !okId(v)) { errors.push({ path: `assign.${key}.${k}`, msg: t('Geçersiz malzeme kimliği') }); continue; }
+      if (!okKey(k) || !okId(v)) { errors.push({ path: `assign.${key}.${String(k).slice(0, 255)}`, msg: t('Geçersiz malzeme kimliği') }); continue; }
       S.assign[key][k] = v;
     }
+    return i;
   };
-  mapIn('objects', LIMITS.objects);
+  // kalıcı biçim: objectsByMat {id: [uid, …]}; eski biçim objects {uid: id} de okunur
+  let nObj = 0;
+  if (A.objectsByMat != null) {
+    if (!isObj(A.objectsByMat)) errors.push({ path: 'assign.objectsByMat', msg: t('{field} bir nesne olmalı', { field: 'objectsByMat' }) });
+    else for (const [id, uids] of Object.entries(A.objectsByMat)) {
+      if (nObj >= LIMITS.objects) break;
+      if (!okId(id) || !Array.isArray(uids)) { errors.push({ path: `assign.objectsByMat.${String(id).slice(0, LIMITS.id)}`, msg: t('Geçersiz malzeme kimliği') }); continue; }
+      for (const u of uids) {
+        if (++nObj > LIMITS.objects) { errors.push({ path: 'assign.objectsByMat', msg: t('En fazla {n} atama', { n: LIMITS.objects }) }); break; }
+        if (!okKey(u)) { errors.push({ path: `assign.objectsByMat.${id}`, msg: t('Geçersiz nesne kimliği') }); continue; }
+        S.assign.objects[u] = id;
+      }
+    }
+  }
+  mapIn('objects', LIMITS.objects, nObj);
   mapIn('blocks', LIMITS.blocks);
   if (A.layers != null && !Array.isArray(A.layers)) errors.push({ path: 'assign.layers', msg: t('Katman kuralları bir dizi olmalı') });
   for (const [i, r] of (Array.isArray(A.layers) ? A.layers : []).entries()) {
@@ -360,13 +396,21 @@ export function normalizeState(o) {
   if (A.default != null && A.default !== '') { if (okId(A.default)) S.assign.default = A.default; else errors.push({ path: 'assign.default', msg: t('Geçersiz malzeme kimliği') }); }
   return { state: S, errors };
 }
-/** Kalıcı biçim (boş durum → {} : render sahnesi boş malzeme alanını kaydetmez) */
+/** Kalıcı biçim (boş durum → {} : render sahnesi boş malzeme alanını kaydetmez). Nesne atamaları malzemeye göre gruplanır. */
 export function serializeState(S) {
   if (!hasState(S)) return {};
   const lib = {};
   for (const [k, m] of Object.entries(S.library)) lib[k] = serializeMaterial(m);
-  return JSON.parse(JSON.stringify({ format: FORMAT, v: VERSION, library: lib, assign: S.assign }));
+  const byMat = new Map();
+  for (const [u, id] of Object.entries(S.assign.objects)) { const a = byMat.get(id); if (a) a.push(u); else byMat.set(id, [u]); }
+  const { objects, ...rest } = S.assign; // eslint-disable-line no-unused-vars
+  const assign = { objectsByMat: Object.fromEntries(byMat), ...rest };
+  return JSON.parse(JSON.stringify({ format: FORMAT, v: VERSION, library: lib, assign }));
 }
+/** Kalıcı biçimin JSON uzunluğu (karakter) */
+export function serializedChars(ser) { return ser && typeof ser === 'object' ? JSON.stringify(ser).length : 0; }
+/** Kalıcı biçim render sahnesinin materials alanına sığıyor mu (SCENE_CHARS; bkz. dosya başı) */
+export function fitsScene(ser) { return serializedChars(ser) <= SCENE_CHARS; }
 /** Doğrulama: {ok, errors} (+ eksik malzemeye başvuran atamalar) */
 export function validateState(o) {
   const { state, errors } = normalizeState(o);
@@ -464,6 +508,7 @@ export function assignObjects(S, uids, id) {
   for (const u of uids || []) {
     if (u == null || u === '') continue;
     const k = String(u);
+    if (!okKey(k)) continue;
     if (id == null) { if (has(S.assign.objects, k)) { delete S.assign.objects[k]; n++; } } else if (S.assign.objects[k] !== id) { S.assign.objects[k] = id; n++; }
   }
   return n;
@@ -471,7 +516,7 @@ export function assignObjects(S, uids, id) {
 /** Blok adına malzeme atar (id null: kaldırır) */
 export function assignBlock(S, block, id) {
   const k = String(block ?? '');
-  if (!k) return false;
+  if (!okKey(k)) return false;
   if (id == null) { if (!has(S.assign.blocks, k)) return false; delete S.assign.blocks[k]; return true; }
   if (S.assign.blocks[k] === id) return false;
   S.assign.blocks[k] = id;
@@ -589,10 +634,40 @@ export function toThreeParams(mat) {
     emissive: [...m.emissive], emissiveIntensity: m.emissive.some((v) => v > 0) ? m.emissiveStrength : 0,
   };
 }
-/** Render sahnesi ışığına CCT uygular (vcrender/1 ışığı yerinde): color = cctToRgb('max'), cct alanı yazılır */
+/**
+ * Render sahnesi ışığına CCT uygular (vcrender/1 ışığı yerinde): color = cctToRgb('max'), cct alanı yazılır. Tüketiciler
+ * (scene.js effectiveLights, KHR_lights_punctual) çıktıyı color · intensity olarak kullandığından, 'max' rengin Y'si 1'den
+ * küçükken şiddet değişmeseydi ışık kararırdı (2700 K'de Y ≈ 0,52). Bu yüzden şiddet Y(color)·intensity sabit kalacak
+ * biçimde düzeltilir: intensity ← intensity · Y(eski renk) / Y(yeni renk).
+ */
 export function applyCctToLight(light, T) {
+  const old = Array.isArray(light.color) && light.color.length >= 3 && light.color.slice(0, 3).every((v) => Number.isFinite(+v)) ? light.color.slice(0, 3).map(Number) : [1, 1, 1];
+  const yOld = luminanceY(old);
   const c = cctToRgb(T);
   light.color = c.color.map((v) => +v.toFixed(6));
   light.cct = clamp(Math.round(num(T, 4000)), CCT_RANGE[0], CCT_RANGE[1]);
+  const yNew = luminanceY(light.color);
+  if (Number.isFinite(+light.intensity) && yOld > 0 && yNew > 0) light.intensity = +light.intensity * (yOld / yNew);
   return light;
+}
+
+/**
+ * Düzenleme formundan ham malzeme (MALZEME diyaloğu; saf). m: kaynak malzeme (yerleşikse kopya kurulur), f: form alanları
+ * {name, hex, rho, metallic, roughness, transmission, ior, cct, role} (sayılar undefined olabilir), S: durum (benzersiz kimlik için).
+ * Kaynakta ışıma rengi var ama CCT'si yoksa (ör. acil çıkış levhası) ve CCT alanı boşsa ışıma rengi ve gücü korunur.
+ */
+export function materialFromEdit(m, f, S) {
+  const raw = {
+    id: m && !m.builtin ? m.id : uniqueMaterialId(S, m?.id ? `${m.id}-kopya` : 'malzeme'),
+    name: String(f.name || '').trim() || t('Yeni malzeme'), category: m && !m.builtin ? m.category : 'kullanici',
+    hex: f.hex, rho: f.rho, metallic: f.metallic, roughness: f.roughness, transmission: f.transmission, ior: f.ior,
+    role: f.role || null,
+  };
+  if (m?.clearcoat) { raw.clearcoat = m.clearcoat; raw.clearcoatRoughness = m.clearcoatRoughness; }
+  if (m?.maps) raw.maps = m.maps;
+  if (f.cct != null && f.cct !== '') { raw.emissiveCct = f.cct; raw.emissiveStrength = m?.emissiveStrength || 1; }
+  else if (m && !m.emissiveCct && Array.isArray(m.emissive) && m.emissive.some((v) => v > 0)) { raw.emissive = [...m.emissive]; raw.emissiveStrength = m.emissiveStrength; }
+  // metal malzemede baseColor F0 rengidir: ρ alanı yok sayılır, renk doğrudan alınır
+  if ((raw.metallic ?? 0) >= 0.5) { delete raw.rho; raw.baseColor = hexToLinear(f.hex) || m?.baseColor; delete raw.hex; }
+  return raw;
 }

@@ -162,5 +162,8 @@
   "Renk Planck eğrisinden hesaplanır (en büyük kanal 1). Gerçek lambaların renk sapması (Duv) ve renksel geriverim hesaba katılmaz.": "The colour is computed from the Planckian locus (largest channel 1). Real lamps' colour deviation (Duv) and colour rendering are not taken into account.",
   "Tüm render ışıklarına uygula": "Apply to all render lights",
   "MALZEME başarısız: {err}": "MALZEME failed: {err}",
-  "Render malzemeleri ve ışık renkleri (MALZEME)…": "Render materials and light colours (MALZEME)…"
+  "Render malzemeleri ve ışık renkleri (MALZEME)…": "Render materials and light colours (MALZEME)…",
+  "Geçersiz nesne kimliği": "Invalid object ID",
+  "Malzeme verisi çok büyük ({n} / {max} karakter); değişiklik uygulanmadı. Kullanılmayan nesne atamalarını kaldırın ya da nesne yerine katman / blok kuralı kullanın.": "Material data is too large ({n} / {max} characters); the change was not applied. Remove unused object assignments, or use layer / block rules instead of per-object assignments.",
+  "Uygulanınca ışık şiddeti, renk × şiddet çarpımının parlaklığı (Y) değişmeyecek biçimde düzeltilir.": "When applied, light intensity is adjusted so that the luminance (Y) of colour × intensity stays the same."
 }

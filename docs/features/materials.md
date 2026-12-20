@@ -28,7 +28,7 @@ Diyalogda şunlar yapılır:
 - **Proje varsayılanı yap** / **Varsayılanı kaldır**.
 - **Malzeme düzenle / kopyala**: yerleşik malzemenin kopyası ya da proje malzemesi kaydedilir. Proje malzemesi silinebilir.
 - **Kütüphane içe aktar (JSON)…** / **Proje malzemelerini dışa aktar…**: `vcmatlib` paketi, yalnız yerel dosya.
-- **Işık renkleri**: hazır renk sıcaklıkları ya da özel K değeri; **Tüm render ışıklarına uygula** render sahnesindeki ışıkların `color` ve `cct` alanlarını yazar.
+- **Işık renkleri**: hazır renk sıcaklıkları ya da özel K değeri; **Tüm render ışıklarına uygula** render sahnesindeki ışıkların `color` ve `cct` alanlarını yazar. Şiddet (`intensity`) de `Y(color) · intensity` sabit kalacak biçimde düzeltilir; yoksa 'en büyük kanal 1' rengi ışığı karartırdı (2700 K'de Y ≈ 0,52). Geri alma renk, `cct` ve şiddeti birlikte geri yükler.
 
 Her değişiklik **tek geri alma adımıdır** (Ctrl+Z). Katman yeniden adlandırılınca deseni tam olarak eski ada eşit kurallar yeni adı alır; joker desenler değişmez.
 
@@ -36,7 +36,7 @@ Her değişiklik **tek geri alma adımıdır** (Ctrl+Z). Katman yeniden adlandı
 
 1. **Nesne**: nesnenin uid'si. Blok içindeki nesnede önce kendi uid'si, sonra eklemenin uid'si.
 2. **Blok**: blok adı (eklemenin kendisi ya da blok içindeki nesne).
-3. **Katman deseni**: kurallar yukarıdan aşağı denenir, ilk eşleşen kazanır. Büyük / küçük harf duyarsızdır; Türkçe `i`, `ı`, `I`, `İ` aynı sayılır. Blok içindeki `0` katmanındaki nesne eklemenin katmanını alır (AutoCAD kuralı).
+3. **Katman deseni**: kurallar yukarıdan aşağı denenir, ilk eşleşen kazanır. Büyük / küçük harf duyarsızdır; Türkçe `i`, `ı`, `I`, `İ` aynı sayılır. Eşleyici doğrusal iki işaretçili joker algoritmasıdır (en kötü O(desen · ad)); düzenli ifade kullanılmaz, çok yıldızlı desenler arayüzü kilitlemez. Blok içindeki `0` katmanındaki nesne eklemenin katmanını alır (AutoCAD kuralı).
 4. **Proje varsayılanı**.
 5. **Yerleşik varsayılan**: `varsayilan-gri` (ρ 0,5).
 
@@ -72,7 +72,7 @@ Difüz malzemede (metal 0, geçirgenlik 0) ρ = Y(baseColor). Gidiş-dönüş 1e
 
 - Planck eğrisi: Krystek (1985) rasyonel yaklaşımı, CIE 1960 (u, v), 1000–15 000 K, |Δuv| < 1e-4. c2 = 1,4388e-2 m·K kabulüyle (CIE 15:2018; madde numarası **doğrulanmalı**).
 - xy → XYZ → doğrusal sRGB: IEC 61966-2-1 matrisi (D65). Gamut dışı negatif kanallar 0'a kırpılır.
-- Işık rengi en büyük kanal 1 olacak biçimde verilir (`KHR_lights_punctual` `color` 0…1). Dönüşteki `y = Y(color)`; render şiddeti `cd / y` ile düzeltilirse fotometrik şiddet korunur. `normalize: 'Y'` seçeneği Y = 1 verir.
+- Işık rengi en büyük kanal 1 olacak biçimde verilir (`KHR_lights_punctual` `color` 0…1). Dönüşteki `y = Y(color)`; render şiddeti `cd / y` ile düzeltilirse fotometrik şiddet korunur. `applyCctToLight` bunu yapar: `intensity ← intensity · Y(eski renk) / Y(yeni renk)`. `normalize: 'Y'` seçeneği Y = 1 verir.
 - Ters yön (xy → CCT): Planck eğrisine en yakın nokta, mired ekseninde altın oran araması. Duv işaretlidir; |Duv| > 0,05 ise CCT geçersiz sayılır (**doğrulanmalı**).
 - Test: 2700 / 4000 / 6500 K xy ve RGB, Planck tablo değerleriyle 0,01 içinde (gerçekte 1e-3). CIE A kaynağı (2856 K, c2 = 1,435e-2) x = 0,44757, y = 0,40745 ile 5e-4 içinde.
 - Gerçek lambaların eğriden sapması (Duv) ve renksel geriverim hesaba katılmaz. Yüksek basınçlı sodyum gibi kaynaklar eğriden belirgin sapar; renkleri yaklaşıktır.
@@ -97,7 +97,7 @@ Render sahnesinin `materials` alanı (`.vcad` `docExt.renderscene`). Boş durum 
   format: 'vcmat', v: 1,
   library: { [id]: malzeme },                    // proje malzemeleri; yerleşik kimlikli kayıt yerleşiği geçersiz kılar
   assign: {
-    objects: { [uid]: id },
+    objectsByMat: { [id]: [uid, …] },            // nesne atamaları malzemeye göre gruplu (eski objects {uid: id} de okunur)
     blocks:  { [blokAdı]: id },
     layers:  [ { pattern, mat, role? } ],         // sıralı
     default: id | null
@@ -105,7 +105,11 @@ Render sahnesinin `materials` alanı (`.vcad` `docExt.renderscene`). Boş durum 
 }
 ```
 
-Okumada bozuk girdiler atlanır ve hata listesine yazılır (diyalog "Kayıtta düzeltilen sorun sayısı" gösterir). Sınırlar: 2048 proje malzemesi, 200 000 nesne ataması, 20 000 blok ataması, 1024 katman kuralı.
+Okumada bozuk girdiler atlanır ve hata listesine yazılır (diyalog "Kayıtta düzeltilen sorun sayısı" gösterir). Sınırlar: 2048 proje malzemesi, 20 000 nesne ataması, 20 000 blok ataması, 1024 katman kuralı. Asıl sınır alanın JSON boyutudur: render sahnesi `materials` alanını en çok 200 000 karakter saklar (`src/render/scene.js` `LIMITS.extrasChars`; aşan alan kayıtta boşalırdı). Bu yüzden her değişiklik `fitsScene()` ile denetlenir; sığmayan değişiklik uygulanmaz ve uyarı verilir. 25 karakterlik UID ile gruplu biçimde yaklaşık 7 000 nesne ataması sığar; daha büyük çizimlerde katman / blok kuralı kullanın.
+
+Silinen nesnelerin atamaları otomatik budanmaz: UID'ler model ve paftalar boyunca tek kapsamdadır ve model belgesinde görünmeyen (pafta, blok içi) nesnelerin ataması yanlışlıkla silinebilirdi. "Seçimden kaldır" ile elle kaldırılır.
+
+Kütüphane anahtarları malzeme kimliği kurallarına uyar (1–64 karakter); `__proto__`, `constructor`, `prototype` kimlik olarak, `__proto__` nesne / blok anahtarı olarak reddedilir.
 
 ## Diğer birimler için arayüz
 

@@ -8,8 +8,8 @@ import { registerCommand, registerAction, registerMenuItem, registerLayerRename,
 import {
   normalizeState, serializeState, emptyState, hasState, getMaterial, allMaterials, materialFor, usageSummary, reflectanceWarnings,
   danglingRefs, assignObjects, assignBlock, setLayerRule, removeLayerRule, moveLayerRule, setDefault, upsertMaterial, removeMaterial,
-  uniqueMaterialId, renameLayer, exportLibrary, importLibrary, reflectanceOf, checkReflectance, builtinLibrary, cctToRgb, applyCctToLight,
-  linearToHex, hexToLinear, ROLES, ROLE_LABELS, CATEGORIES, CATEGORY_LABELS, CCT_RANGE, LIMITS,
+  renameLayer, exportLibrary, importLibrary, reflectanceOf, checkReflectance, builtinLibrary, cctToRgb, applyCctToLight,
+  linearToHex, materialFromEdit, fitsScene, serializedChars, SCENE_CHARS, ROLES, ROLE_LABELS, CATEGORIES, CATEGORY_LABELS, CCT_RANGE, LIMITS,
 } from '../render/materials.js';
 import { sceneOf } from './renderscene.js';
 import { t } from '../i18n.js';
@@ -37,7 +37,10 @@ export function materialsIssues(doc) { return doc ? normalizeState(sceneOf(doc).
  */
 export function materialForEntity(doc, ent, ctx = {}) { return materialFor(ent, materialsStateOf(doc), ctx); }
 
-/** Durumu değiştirir ve tek geri alma adımı olarak işler. mutate(state) false dönerse değişiklik yoktur. */
+/**
+ * Durumu değiştirir ve tek geri alma adımı olarak işler. Dönüş: true (işlendi), false (değişiklik yok; mutate(state) false
+ * dönerse de), null (reddedildi: sonuç render sahnesinin materials alanına sığmaz — kaydedilirse alan boşalırdı).
+ */
 export function commitMaterials(doc, label, mutate) {
   const H = H_();
   const S = sceneOf(doc);
@@ -46,6 +49,10 @@ export function commitMaterials(doc, label, mutate) {
   if (mutate(st) === false) return false;
   const after = serializeState(st);
   if (JSON.stringify(after) === JSON.stringify(before ?? {})) return false;
+  if (!fitsScene(after)) {
+    H?.toast?.(t('Malzeme verisi çok büyük ({n} / {max} karakter); değişiklik uygulanmadı. Kullanılmayan nesne atamalarını kaldırın ya da nesne yerine katman / blok kuralı kullanın.', { n: serializedChars(after), max: SCENE_CHARS }), true);
+    return null;
+  }
   S.materials = after;
   const ed = H?.editor;
   const target = ed?.doc && typeof ed.doc.commit === 'function' ? ed.doc : (typeof doc.commit === 'function' ? doc : null);
@@ -62,7 +69,10 @@ registerLayerRename((doc, oldName, newName) => {
     if (!d || !hasState(materialsStateOf(d))) return;
     const S = sceneOf(d);
     const st = normalizeState(S.materials).state;
-    if (renameLayer(st, oldName, newName)) { S.materials = serializeState(st); d.dirty = true; }
+    if (renameLayer(st, oldName, newName)) {
+      const ser = serializeState(st);
+      if (fitsScene(ser)) { S.materials = ser; d.dirty = true; } else console.warn('MALZEME katman adı güncellenemedi: malzeme verisi sınırı aşıyor');
+    }
   } catch (err) { console.warn('MALZEME katman adı güncellenemedi', err); }
 });
 
@@ -203,7 +213,7 @@ export async function materialsDialog() {
       lInfo.textContent = t('x = {x}, y = {y} (Planck eğrisi)', { x: c.xy[0].toFixed(4), y: c.xy[1].toFixed(4) });
     };
     const refresh = () => { fillList(); fillSel(); fillRules(); fillWarn(); };
-    const edit = (label, fn) => { if (commitMaterials(doc, label, fn)) refresh(); else H.toast?.(t('Değişiklik yok')); };
+    const edit = (label, fn) => { const r = commitMaterials(doc, label, fn); if (r) refresh(); else if (r === false) H.toast?.(t('Değişiklik yok')); return r; };
 
     const assignSel = (remove = false) => {
       const ents = selectedEnts(H);
@@ -225,27 +235,18 @@ export async function materialsDialog() {
       edit(t('Malzeme katman kuralı'), (s) => setLayerRule(s, p, curId, roleSel.value || null) >= 0);
     };
     const readEdit = () => {
-      const m = cur();
       const num = (i) => (i.value !== '' && Number.isFinite(+i.value) ? +i.value : undefined);
-      const raw = {
-        id: m && !m.builtin ? m.id : uniqueMaterialId(st(), m?.id ? `${m.id}-kopya` : 'malzeme'),
-        name: String(eName.value || '').trim() || t('Yeni malzeme'), category: m && !m.builtin ? m.category : 'kullanici',
-        hex: eHex.value, rho: num(eRho), metallic: num(eMet), roughness: num(eRough), transmission: num(eTr), ior: num(eIor),
-        role: eRole.value || null,
-      };
-      if (m?.clearcoat) { raw.clearcoat = m.clearcoat; raw.clearcoatRoughness = m.clearcoatRoughness; }
-      if (m?.maps) raw.maps = m.maps;
-      if (eCct.value !== '') { raw.emissiveCct = num(eCct); raw.emissiveStrength = m?.emissiveStrength || 1; }
-      // metal malzemede baseColor F0 rengidir: ρ alanı yok sayılır, renk doğrudan alınır
-      if ((raw.metallic ?? 0) >= 0.5) { delete raw.rho; raw.baseColor = hexToLinear(eHex.value) || m?.baseColor; delete raw.hex; }
-      return raw;
+      return materialFromEdit(cur(), {
+        name: eName.value, hex: eHex.value, rho: num(eRho), metallic: num(eMet), roughness: num(eRough), transmission: num(eTr), ior: num(eIor),
+        cct: num(eCct), role: eRole.value || null,
+      }, st());
     };
     const saveMat = () => {
       const raw = readEdit();
       let res = null;
       const changed = commitMaterials(doc, t('Malzeme kaydet'), (s) => { res = upsertMaterial(s, raw); return res.ok; });
       eMsg.replaceChildren(...(res?.errors || []).map((e) => h('div', {}, `${e.path}: ${e.msg}`)));
-      if (res?.ok) { curId = res.mat.id; refresh(); if (!changed) H.toast?.(t('Değişiklik yok')); }
+      if (res?.ok && changed !== null) { curId = res.mat.id; refresh(); if (changed === false) H.toast?.(t('Değişiklik yok')); }
     };
     const delMat = () => {
       const m = cur();
@@ -275,10 +276,12 @@ export async function materialsDialog() {
       if (!(T >= CCT_RANGE[0] && T <= CCT_RANGE[1])) { H.toast?.(t('Sıcaklık {min}–{max} K olmalı', { min: CCT_RANGE[0], max: CCT_RANGE[1] }), true); return; }
       const S = sceneOf(doc);
       if (!S.lights.length) { H.toast?.(t('Render sahnesinde ışık yok'), true); return; }
-      const before = S.lights.map((l) => ({ color: l.color, cct: l.cct }));
+      // şiddet de değişir (Y(renk)·şiddet sabit; bkz. applyCctToLight): geri alma rengi, cct'yi ve şiddeti birlikte geri yükler
+      const snap = () => S.lights.map((l) => ({ color: l.color, cct: l.cct, intensity: l.intensity }));
+      const before = snap();
       for (const l of S.lights) applyCctToLight(l, T);
-      const after = S.lights.map((l) => ({ color: l.color, cct: l.cct }));
-      const put = (arr) => S.lights.forEach((l, i) => { if (!arr[i]) return; l.color = arr[i].color; if (arr[i].cct == null) delete l.cct; else l.cct = arr[i].cct; });
+      const after = snap();
+      const put = (arr) => S.lights.forEach((l, i) => { if (!arr[i]) return; l.color = arr[i].color; l.intensity = arr[i].intensity; if (arr[i].cct == null) delete l.cct; else l.cct = arr[i].cct; });
       const ed = H.editor;
       (ed?.doc?.commit ? ed.doc : doc).commit?.(t('Render ışık rengi'), [], { undo: () => put(before), redo: () => put(after) });
       doc.dirty = true;
@@ -320,6 +323,7 @@ export async function materialsDialog() {
         h('summary', {}, t('Işık renkleri (renk sıcaklığı)')),
         h('div', { class: 'row', style: 'align-items:center' }, lightSel, cctIn, lSwatch, lInfo),
         h('p', { class: 'muted' }, t('Renk Planck eğrisinden hesaplanır (en büyük kanal 1). Gerçek lambaların renk sapması (Duv) ve renksel geriverim hesaba katılmaz.')),
+        h('p', { class: 'muted' }, t('Uygulanınca ışık şiddeti, renk × şiddet çarpımının parlaklığı (Y) değişmeyecek biçimde düzeltilir.')),
         h('div', { class: 'row' }, btn(t('Tüm render ışıklarına uygula'), applyLights))),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
     refresh();

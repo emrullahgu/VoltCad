@@ -8,8 +8,9 @@ import {
   RAW_LIBRARY, BUILTIN_NAMES, FALLBACK_ID, emptyState, normalizeState, serializeState, validateState, hasState, globMatch,
   resolveMaterialId, materialFor, usageSummary, reflectanceWarnings, danglingRefs, assignObjects, assignBlock, setLayerRule,
   removeLayerRule, moveLayerRule, setDefault, upsertMaterial, removeMaterial, uniqueMaterialId, renameLayer, exportLibrary, importLibrary,
-  toGltfMaterial, toThreeParams, applyCctToLight, getMaterial, allMaterials,
+  toGltfMaterial, toThreeParams, applyCctToLight, getMaterial, allMaterials, materialFromEdit, fitsScene, serializedChars, SCENE_CHARS,
 } from '../src/render/materials.js';
+import { newUid } from '../src/uid.js';
 import { registry, setHost } from '../src/ext-api.js';
 import { CadDocument } from '../src/document.js';
 import { sceneOf } from '../src/ext/renderscene.js';
@@ -341,4 +342,96 @@ test('eklenti: komutlar kayıtlı, atama tek geri alma adımı, .vcad gidiş-dö
   assert.equal(materialForEntity(doc, { uid: 'U1', layer: 'E-KABLO' }).source, 'fallback');
   doc.redo();
   assert.equal(materialForEntity(doc, { uid: 'U1', layer: 'E-KABLO' }).material.id, 'bakir-bara');
+});
+
+// ------------------------------------------------------------------ gözden geçirme düzeltmeleri
+
+test('büyük çizim: 5000 UID .vcad gidiş-dönüşünde korunur; sahne sınırını aşan işleme reddedilir', () => {
+  const doc = new CadDocument();
+  const toasts = [];
+  setHost({ get doc() { return doc; }, get modelDoc() { return doc; }, editor: { doc }, toast(m, e) { toasts.push([m, e]); } });
+  const uids = Array.from({ length: 5000 }, () => newUid());
+  assert.equal(commitMaterials(doc, 'Malzeme ata', (s) => assignObjects(s, uids, 'galvanizli-celik') > 0), true);
+  const ser = sceneOf(doc).materials;
+  assert.ok(Array.isArray(ser.assign.objectsByMat['galvanizli-celik']), 'malzemeye göre gruplu kalıcı biçim');
+  assert.ok(serializedChars(ser) <= SCENE_CHARS, `${serializedChars(ser)} karakter`);
+  const nat = JSON.parse(JSON.stringify(doc.toNative()));
+  const d2 = new CadDocument();
+  d2.loadNative(nat, 'buyuk.vcad');
+  const st = materialsStateOf(d2);
+  assert.equal(Object.keys(st.assign.objects).length, 5000);
+  assert.equal(st.assign.objects[uids[4999]], 'galvanizli-celik');
+  // sınırı aşan değişiklik: null döner, uyarı verilir, durum ve geri alma yığını değişmez
+  const undoN = doc.undoStack.length;
+  const more = Array.from({ length: 4000 }, () => newUid());
+  assert.equal(commitMaterials(doc, 'Malzeme ata', (s) => assignObjects(s, more, 'bakir-bara') > 0), null);
+  assert.equal(doc.undoStack.length, undoN);
+  assert.equal(Object.keys(materialsStateOf(doc).assign.objects).length, 5000);
+  assert.ok(toasts.some(([, e]) => e === true));
+  // eski biçim (objects {uid: id}) okunur ve gruplu biçime çevrilir
+  const legacy = normalizeState({ v: 1, assign: { objects: { A: 'bakir-bara', B: 'bakir-bara', C: 'pvc-gri' } } });
+  assert.deepEqual(legacy.errors, []);
+  assert.deepEqual(serializeState(legacy.state).assign.objectsByMat, { 'bakir-bara': ['A', 'B'], 'pvc-gri': ['C'] });
+  assert.equal(fitsScene({ x: 'a'.repeat(SCENE_CHARS) }), false);
+});
+
+test('katman deseni: çok yıldızlı kötü niyetli desen doğrusal sürede reddedilir', () => {
+  const t0 = performance.now();
+  assert.equal(globMatch('*A*A*A*A*A*A*A*B', 'A'.repeat(40)), false);
+  assert.equal(globMatch('*A*A*A*A*A*A*A*A*B', 'A'.repeat(200)), false);
+  assert.equal(globMatch('*'.repeat(200) + 'B', 'A'.repeat(250)), false);
+  assert.ok(performance.now() - t0 < 50, `${performance.now() - t0} ms`);
+  // anlam korunur
+  assert.ok(globMatch('*A*B', 'XAYB')); assert.ok(globMatch('E-?AB*', 'e-kablo-1')); assert.ok(!globMatch('E-?AB*', 'E-AB')); assert.ok(globMatch('E-?AB*', 'E-KAB'));
+  assert.ok(globMatch('**', '')); assert.ok(globMatch('a*', 'A')); assert.ok(!globMatch('?', ''));
+});
+
+test('ışık rengi: CCT değişiminde Y(renk)·şiddet sabit kalır', () => {
+  const L = { color: [1, 1, 1], intensity: 1000 };
+  const y0 = luminanceY(L.color) * L.intensity;
+  for (const T of [2700, 6500, 4000, 1800, 12000, 3000]) {
+    applyCctToLight(L, T);
+    close(luminanceY(L.color) * L.intensity, y0, 1e-6 * y0, `${T} K`);
+    close(Math.max(...L.color), 1, 1e-9);
+  }
+  // 2700 K: Y(max-normalize renk) ≈ 0,52 → şiddet ≈ 1000 / 0,52
+  const W = applyCctToLight({ color: [1, 1, 1], intensity: 1000 }, 2700);
+  close(W.intensity, 1000 / luminanceY(W.color), 1e-6);
+  assert.ok(W.intensity > 1800);
+  // şiddetsiz ışık bozulmaz
+  assert.equal(applyCctToLight({ color: [1, 1, 1] }, 3000).intensity, undefined);
+});
+
+test('malzeme düzenleme formu: CCT\'siz ışıyan yerleşiğin kopyası ışımasını korur', () => {
+  const S = emptyState();
+  const src = getMaterial(S, 'acil-cikis-levha');
+  assert.ok(src && src.emissive.some((v) => v > 0) && !src.emissiveCct);
+  const f = { name: 'Levha kopya', hex: linearToHex(src.baseColor), rho: reflectanceOf(src).rho, metallic: src.metallic, roughness: src.roughness, transmission: src.transmission, ior: src.ior, cct: undefined, role: null };
+  const raw = materialFromEdit(src, f, S);
+  const r = upsertMaterial(S, raw);
+  assert.ok(r.ok, JSON.stringify(r.errors));
+  assert.deepEqual(r.mat.emissive, src.emissive);
+  assert.equal(r.mat.emissiveStrength, src.emissiveStrength);
+  assert.notEqual(r.mat.id, src.id);
+  assert.equal(r.mat.category, 'kullanici');
+  // CCT girilirse CCT rengi kullanılır
+  const led = materialFromEdit(getMaterial(S, 'led-panel-isik'), { ...f, cct: 3000 }, S);
+  assert.equal(led.emissiveCct, 3000); assert.equal(led.emissive, undefined);
+});
+
+test('kütüphane anahtarları: uzun ve __proto__ anahtarları reddedilir, prototip değişmez', () => {
+  const o = JSON.parse('{"v":1,"library":{"__proto__":{"id":"x","rho":0.5},"' + 'k'.repeat(500) + '":{"rho":0.4},"iyi":{"rho":0.3}},"assign":{"objects":{"__proto__":"iyi"},"blocks":{"__proto__":"iyi"}}}');
+  const { state, errors } = normalizeState(o);
+  assert.deepEqual(Object.keys(state.library), ['iyi']);
+  assert.equal(Object.getPrototypeOf(state.library), Object.prototype);
+  assert.equal(Object.getPrototypeOf(state.assign.objects), Object.prototype);
+  assert.equal(Object.getPrototypeOf(state.assign.blocks), Object.prototype);
+  assert.ok(errors.length >= 3, JSON.stringify(errors));
+  assert.ok(Object.keys(state.library).every((k) => k.length <= 64));
+  // düzenleme yolları da reddeder
+  const S = emptyState();
+  assert.equal(upsertMaterial(S, { id: '__proto__', rho: 0.5 }).ok, false);
+  assert.equal(assignObjects(S, ['__proto__'], 'iyi'), 0);
+  assert.equal(assignBlock(S, '__proto__', 'iyi'), false);
+  assert.equal(Object.getPrototypeOf(S.library), Object.prototype);
 });
