@@ -1,0 +1,13 @@
+{
+  "// grup": "w4b-road-luminance — EN 13201-3 yol yüzeyi parıltısı (src/road/en13201-3.js)",
+  "Bakım katsayısı 0 ile 1 arasında olmalı": "Maintenance factor must be between 0 and 1",
+  "Bakım katsayısı verilmedi, MF = 1 alındı": "No maintenance factor given, MF = 1 assumed",
+  "Gözlemci yönü +1 ya da −1 olmalı": "Observer direction must be +1 or −1",
+  "Gözlemci yüksekliği ve uzaklığı pozitif olmalı": "Observer height and distance must be positive",
+  "Hesap ızgarası boş": "Calculation grid is empty",
+  "Hesaplanacak taşıt yolu yok": "No carriageway to calculate",
+  "Kuru yol, yalnız doğrudan bileşen. Sonuç tasarım yardımıdır; TEDAŞ onayı ya da kabul ölçümü yerine geçmez": "Dry road, direct component only. The result is a design aid; it does not replace TEDAŞ approval or an acceptance measurement",
+  "prEN 13201-3:2026 henüz taslaktır: ızgara ve gözlemci kuralları 2015 baskısıyla aynı alındı (doğrulanmalı)": "prEN 13201-3:2026 is still a draft: grid and observer rules were taken as in the 2015 edition (to be verified)",
+  "r-tablosu değerleri kullanıcı tarafından doğrulanmadı": "r-table values have not been verified by the user",
+  "Şerit genişliği pozitif olmalı": "Lane width must be positive"
+}

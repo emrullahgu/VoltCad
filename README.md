@@ -221,6 +221,7 @@ Plan: `docs/arastirma/2026-12-13-dalga-4-plani.md`. Çizim verisi ve kişisel ve
 |---|---|
 | Çizim verisi çıkış kapısı (GIZLILIK): açık rıza, gönderim önizlemesi, azaltma (katman adı / metin / yazar silme, orijine taşıma), yerel denetim kaydı, daraltılmış CSP, Electron ad alanlı IPC düzeni | [privacy](docs/features/privacy.md) |
 | Yol yüzeyi r-tablosu: veri modeli, CSV/JSON içe aktarma, enterpolasyon, q0 / S1 / S2 (4A) | [road-rtable](docs/features/road-rtable.md) |
+| Yol yüzeyi parıltısı EN 13201-3: hesap alanı, noktalar, gözlemciler, L̄ / Uo / Ul (4B) | [road-luminance](docs/features/road-luminance.md) |
 | Gün ışığı gök modelleri (CIE 15 genel gök, kapalı/açık gök, Perez tüm-hava) ve Tregenza/Reinhart gök bölütlemesi | [daylight-sky](docs/features/daylight-sky.md) |
 | Render sahnesi `vcrender/1`: kameralar (glTF 2.0 kamera modeli), EV pozlama, ışık sahnesi bağı (RSAHNE, RKAMERA) | [renderscene](docs/features/renderscene.md) |
 | B-rep modülü (OCCT WASM) çalışma zamanı: onaylı tek seferlik indirme, SHA-256 doğrulama, yerel önbellek, işçi + satır içi yedek (OCCT komutu) | [brep-runtime](docs/features/brep-runtime.md) |
