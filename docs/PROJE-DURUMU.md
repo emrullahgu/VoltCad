@@ -1,0 +1,135 @@
+# VoltCAD: proje durumu ve yol haritası
+
+Güncelleme tarihi: 2026-12-20
+
+Süreler iş günü (g) cinsindendir ve plan belgelerindeki tahminlerdir. Gerçekleşen süreler tahminden çok daha kısa sürdü, çünkü iş paralel çalışan yapay zekâ ajanlarıyla yapılıyor. Asıl sınırlayıcı etken kullanım sınırı.
+
+## 1. Özet
+
+| | Durum |
+|---|---|
+| Ana dal (`main`) | Dalga 1–3, çoklu platform, 12 dil ve Electron 45 birleşti |
+| Çalışma dalı (`dalga-4`) | Dalga 4A tamam. 4B'nin 13/16 birimi birleşti, kalan 3 birim ve çeviriler sürüyor |
+| Testler | 3807 test, 0 başarısız (`dalga-4`) |
+| Diller | 12 arayüz dili: Türkçe, İngilizce, Almanca, Fransızca, İspanyolca, İtalyanca, Portekizce (BR), Lehçe, Rusça, Arapça (sağdan sola), Çince, Japonca, Korece |
+| Platformlar | Windows paketi derlenip denendi. macOS (Intel/Apple Silicon) ve Linux (AppImage/deb) yapılandırıldı ama denenmedi |
+| Proje başlangıcı | 2026-11-27 |
+| Commit sayısı | `main`: 757, `dalga-4`: 853 |
+| Özellik belgeleri | `docs/features/` altında 153 dosya |
+
+## 2. Yapılanlar
+
+### 2.1 Temel CAD (Dalga 1 ve öncesi)
+
+- **Dosyalar:** DWG (R14–2018+, LibreDWG/WASM) ve DXF okuma. DXF 2004 (varsayılan), deneysel DWG R2000 yazma, kayıpsız `.vcad` proje biçimi.
+- **İçe aktarma:** PDF (vektör), CSV koordinat, resim ve PDF altlık.
+- **Çizim ve düzenleme:** AutoCAD benzeri çizim, düzenleme ve ölçülendirme komutları. Yakalama (OSNAP, POLAR), katmanlar, paftalar (layout), dinamik bloklar, parametrik kısıtlar, tarama.
+- **Otomasyon:** AutoLISP yorumlayıcısı ve `.scr` betikleri.
+- **Görüntü ve çıktı:** 3B görünüm (three.js), PDF/SVG/PNG çıktısı, PUBLISH ile çok sayfalı PDF.
+- **Elektrik:** Sembol kütüphanesi; devre ve pano çizelgesi; gerilim düşümü, kompanzasyon, IEC 60909 kısa devre, seçicilik hesapları; PDF hesap raporu.
+- **Aydınlatma:** Lümen yöntemi (AYD).
+- **Güvence:** Otomatik kurtarma kaydı.
+
+### 2.2 Dalga 2 ve Dalga 3 (65 + 37 modül)
+
+- **Elektrik:**
+  - SIMARIS/EPLAN mantığıyla şebeke modeli, yük akışı, harmonik akışı, motor kalkışı, ark parlaması (IEEE 1584), TCC eğrileri ve koordinasyon.
+  - OG kablo (IEC 60287), DC sistemler ve akü, topraklama ızgarası, yıldırım riski.
+- **Aydınlatma:** DIALux/Relux mantığıyla fotometri (IES/LDT/L3D), radyozite, UGR, acil aydınlatma, dış aydınlatma, enerji (LENI).
+- **GES (güneş enerjisi santrali):** Yerleşim, string tasarımı, verim (yield), gölgeleme, DC koruma, devreye alma.
+- **Pano imalatı:** Kabin görünüşleri, sanal kablolama, NC/DXF çıktısı, denetimler.
+- **3B / IFC:** IFC içe ve dışa aktarma, katı modelleme (manifold), kablo tavası güzergâhı.
+- **Diğer:** Metraj ve maliyet, hakediş, PLC sayfaları, kurallar ve denetimler.
+
+### 2.3 Sonradan eklenenler (Dalga 3 sonrası, `main`'de)
+
+| İş | PR |
+|---|---|
+| Kullanıcı tanımlı ölçek listesi (SCALELISTEDIT) | #1 |
+| Annotative (açıklamalı) ölçek | #1 |
+| Kod inceleme botu (qodo) bulgularının düzeltilmesi (19 düzeltme) | #1 |
+| Çoklu platform: macOS/Linux paketleri, 3 işletim sisteminde CI, taşınabilir testler | #2 |
+| Çok dilli arayüz: yaklaşık 17.300 metin, 12 dil, ayrı çıktı dili | #3 |
+| Electron 39 → 45.7.0 yükseltmesi | #4 |
+
+### 2.4 Dalga 4A (tamam, `dalga-4` dalında, 12 birim)
+
+| Birim | Ne getirdi |
+|---|---|
+| p0-finish | Electron ana süreç paketleme adımı, macOS yerel ağ izni metni, CI denetimleri |
+| egress-gate | Çizim verisi çıkış kapısı: açık rıza, gönderim önizlemesi, 90 günlük denetim kaydı (GIZLILIK) |
+| agent-core | Yapay zekâ ajanı çekirdeği: araç kaydı, öneri modeli |
+| collab-model | Ortak çalışma veri modeli (Yjs) |
+| road-model, road-rtable, road-rules | Yol en kesiti ve armatür düzeni, r-tablosu içe aktarma, EN 13201 sınıfları |
+| dl-sky | Gün ışığı gök modelleri (CIE, Perez) |
+| render-scene-model | Render sahnesi ve kameralar (RSAHNE, RKAMERA) |
+| store-catalog-format | Eklenti mağazası katalog biçimi |
+| occt-runtime | B-rep (OCCT) modülü: onaylı ilk kullanımda indirme, bütünlük doğrulaması (OCCT) |
+| dokunmatik-kabuk | Dokunmatik arayüz düzeni (DOKUNMATIK, DOKUNHEDEF) |
+
+### 2.5 Dalga 4B (sürüyor, 16 birim)
+
+**Birleşenler (13):**
+- yol parıltısı ve aydınlık düzeyi (EN 13201-3)
+- iklim verisinden gün ışığı, gün ışığı faktörü
+- yapay zekâ servisleri (Claude, OpenAI uyumlu, Ollama) ve yardım araması
+- şifreli aktarım, mağaza güven zinciri
+- render malzemeleri ve fotometrik ışıklar
+- B-rep katı modeli
+- dokunmatik jestler ve komut paleti
+
+**Sürüyor (3):**
+- ortak çalışmanın çizimle bağlanması
+- yapay zekânın CAD araçları
+- web uygulaması olarak kurma (PWA)
+
+**Çeviri:** 4B'nin 487 yeni metni 11 dile çevriliyor.
+
+## 3. Planlananlar
+
+Ayrıntılı plan: `docs/arastirma/2026-12-13-dalga-4-plani.md`
+
+### 3.1 Dalga 4: kalan kademeler
+
+| Kademe | Birim | Plan eforu | İçerik |
+|---|---|---|---|
+| 4B (kalan) | 3 | ≈ 21 g | Yukarıdaki 3 birim + çeviri |
+| 4C | 21 | 128 g | Yol: eşik artışı (TI), enerji, kavşak. Gün ışığı: gölgeleme, radyozite, arayüz. Yapay zekâ: anahtar kasası ve elektrik araçları. Ortak çalışma: varlık, geri alma, tutarlılık. Mağaza istemcisi. Gerçekçi görsel stil. Kesin boolean, STEP içe/dışa aktarma, teknik resim görünüşleri. PWA dosya katmanı, mobil bellek, inceleme modu |
+| 4D | 19 | 127 g | Yol aydınlatması arayüzü ve optimizasyonu, EN 17037, yapay zekâ ajanı paneli ve MCP sunucusu, ortak çalışma oturum arayüzü ve çevrimdışı birleştirme, masaüstü mağaza, Blender render paketi, fillet/kabuk/loft, yorum ve BCF, mobil uçtan uca testler |
+| 4E | 6 | 37 g | Yol raporu ve besleme hattı, yıllık gün ışığı metrikleri, yerel ağda (LAN) ortak çalışma, mağaza arayüzü, yerel Blender render |
+| 4F | 3 | 21 g | Gün ışığına bağlı kontrol (LENI), web'de mağaza, kendi sunucunuzda render düğümü |
+| **Toplam (Dalga 4)** | **76** | **474 g** | 4A'dan önce P0 ön koşulları (≈ 11 g) yapıldı |
+
+**Plan takvimi:**
+- Kritik yol yaklaşık 65 iş günü. Tek geliştirici ve 5–6 paralel yapay zekâ ajanıyla plan tahmini yaklaşık 88 iş günü (18–20 hafta).
+- Gerçekleşen hız: 4A (66 g'lük iş) yaklaşık 45 dakikada yapılıp incelendi. 4B'nin yapımı kullanım sınırı yüzünden bölündü ve 5 gün bekledi.
+- Kalan 4B–4F için gerçekçi tahmin: kesintisiz yaklaşık 8–12 saat ajan çalışması. Takvimi belirleyen kullanım sınırları; büyük olasılıkla birkaç oturum ve birkaç hafta sürer.
+
+**Kullanıcı kararları (2026-12-13):**
+- **Yapay zekâ:** Claude + OpenAI uyumlu servisler + Ollama. Kullanıcı kendi anahtarını getirir; bulut kullanımı varsayılan kapalı.
+- **Ortak çalışma:** Önce aynı makine ve yerel ağ (LAN); sunucu Dalga 5'te.
+- **Render:** Yerel Blender + kullanıcının kendi barındırdığı düğüm.
+- **B-rep:** OCCT ilk kullanımda onayla indirilir.
+
+### 3.2 Dalga 5 (≈ 135 g, gerekçeli olarak ertelendi)
+
+| İş | Efor |
+|---|---|
+| B-rep özellik ağacı ve topolojik adlandırma, B-rep → IFC | 29 g |
+| Ortak çalışma: WebRTC P2P, roller ve yetkiler, kendi barındırılan sunucu | 31 g |
+| Render: WebGPU yol izleyici, toplu render, güneş etüdü, çapraz doğrulama | ≈ 22 g |
+| Mağaza: çevrimdışı katalog, geliştirici kiti, iframe paneller | ≈ 10 g |
+| Mobil: tembel yükleme, `.vcadview`, Android sarmalayıcı | 28 g |
+| Yol: EN 13201-4 saha ölçümü | 5 g |
+| Gün ışığı: gerçek DGP (kamaşma) | ≈ 10 g |
+
+## 4. Açık konular ve sınırlar
+
+- **Doğrulanmayan platformlar:** macOS ve Linux paketleri hiç denenmedi. GitHub Actions hesap faturalama kilidi yüzünden CI ve Pages çalışmıyor. macOS imzalama için Apple Developer hesabı gerekiyor.
+- **Çeviriler:** Yapay zekâ ile yapıldı; her dili anadili konuşan bir mühendisin gözden geçirmesi gerekiyor.
+- **Mühendislik değerleri:** "Doğrulanmalı" işaretli standart değerleri kendi standart nüshanızla kontrol etmelisiniz. Telifli tablolar (CIE r-tabloları vb.) dağıtılmaz, kullanıcı içe aktarır.
+- **Yükseltmeden önce de olan hatalar:**
+  - `example_2000.dxf` açılırken hata veriyor.
+  - Komut satırıyla verilen dosya ekranda açılmıyor.
+- **Veri kaybı uyarısı:** Electron 45 ile açılan profil eski bir sürümle açılırsa tarayıcı tarafı IndexedDB verisi silinir. Test sırasında bir kez yaşandı; uygulama artık testlerde her zaman ayrı profille açılıyor.
+- **Bekleyen birleştirme:** `dalga-4` dalı `main`'e birleştirilmedi; birleştirme kararı sizde.
