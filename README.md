@@ -232,6 +232,7 @@ Plan: `docs/arastirma/2026-12-13-dalga-4-plani.md`. Çizim verisi ve kişisel ve
 | Yapay zekâ ajanı sağlayıcıları (AJANSAGLAYICI): Anthropic Claude, OpenAI uyumlu uç noktalar (Azure, yerel sunucular), yerel Ollama; kendi anahtarınız, modeller listeden, bulut varsayılan kapalı (sağlayıcı + proje başına rıza), akış ve araç kullanımı | [agent-providers](docs/features/agent-providers.md) |
 | Yerel yardım araması: ajan aracı `search_help` ve YARDIMARA komutu; README ve özellik belgelerinde ağsız BM25 araması, belirlenimci dizin (`node tools/build-help-index.mjs`) | [agent-docs-help](docs/features/agent-docs-help.md) |
 | Ortak çalışma aktarımı: uçtan uca şifreleme (AES-256-GCM, HKDF, isteğe bağlı PBKDF2 parola), yeniden oynatma koruması, 1 MiB parçalama, anahtarı yalnız `#` parçasında taşıyan davet bağlantısı, aynı makinede BroadcastChannel (4B) | [collab-transport](docs/features/collab-transport.md) |
+| Eklenti mağazası güven zinciri (TUF-lite): kök anahtarlar ve eşik, kök döndürme, timestamp, süre ve geri sarma denetimi, sürüm / anahtar iptali (4B) | [eklenti-magazasi](docs/features/eklenti-magazasi.md#güven-zinciri-tuf-lite) |
 
 ## Kurulum
 
@@ -316,7 +317,7 @@ electron/              Windows masaüstü kabuğu (app:// protokolü, dosya ili�
 
 ## Lisans
 
-GPL-3.0-or-later. DWG okuma için kullanılan [LibreDWG](https://www.gnu.org/software/libredwg/) ve [@mlightcad/libredwg-web](https://github.com/mlightcad/libredwg-web) GPLv3 lisanslıdır. `samples/` altındaki örnek çizimler LibreDWG test verisidir. İsteğe bağlı B-rep modülü [occt-wasm](https://github.com/andymai/occt-wasm) (OCCT: LGPL-2.1-only WITH OCCT-exception-1.0; sarmalayıcı MIT OR Apache-2.0) kuruluma dahil değildir, ilk kullanımda onayla indirilir; bu yazılım Open CASCADE Technology yazılımının olanaklarını kullanır (ayrıntı: [brep-runtime](docs/features/brep-runtime.md)).
+GPL-3.0-or-later. DWG okuma için kullanılan [LibreDWG](https://www.gnu.org/software/libredwg/) ve [@mlightcad/libredwg-web](https://github.com/mlightcad/libredwg-web) GPLv3 lisanslıdır. `samples/` altındaki örnek çizimler LibreDWG test verisidir. İsteğe bağlı B-rep modülü [occt-wasm](https://github.com/andymai/occt-wasm) (OCCT: LGPL-2.1-only WITH OCCT-exception-1.0; sarmalayıcı MIT OR Apache-2.0) kuruluma dahil değildir, ilk kullanımda onayla indirilir; bu yazılım Open CASCADE Technology yazılımının olanaklarını kullanır (ayrıntı: [brep-runtime](docs/features/brep-runtime.md)). Mağaza imzalarında WebCrypto Ed25519 yoksa yedek doğrulayıcı olarak [@noble/ed25519](https://github.com/paulmillr/noble-ed25519) (MIT) kullanılır.
 
 ## AutoCAD ile kapsam karşılaştırması
 
