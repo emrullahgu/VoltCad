@@ -14,6 +14,7 @@
 //   katılım: HELLO + STEP1(durum vektörü) yayınlanır; her eş STEP2(eksik fark, yalnız soran eşe) + kendi STEP1'iyle yanıtlar
 //   yerel değişiklik: UPDATE yayınlanır; uzaktan gelen güncelleme sağlayıcının origin'iyle uygulanır (yansıma döngüsü yok)
 //   1 MiB'ı aşan ileti protocol.js splitMessage ile parçalanır; alıcı birleştirir.
+//   canlılık: her eş heartbeat aralığında PING yayınlar; peerTimeout boyunca sesi çıkmayan eş düşer (BYE gelmese de).
 //   Doğrulanamayan / yinelenen / bozuk çerçeve SESSİZCE atılır ve sayılır (stats.rejected), olay olarak bildirilir;
 //   aktarımı ya da belgeyi bozmaz. Sırlar hiçbir zaman günlüğe yazılmaz (protocol.js safeLogger).
 import { t } from '../i18n.js';
@@ -58,6 +59,14 @@ export function createMemoryHub({ sync = false } = {}) {
 }
 
 /**
+ * Canlılık iletisi aralığı (ms) ve varsayılan eş zaman aşımı katsayısı (6 × 15 s = 90 s) — kendi değerimiz, standart
+ * değeri değildir. Katsayı geniş tutuldu: tarayıcılar arka plandaki sekmenin zamanlayıcılarını dakikada bire kadar
+ * seyreltebilir (Chrome "intensive throttling"; **doğrulanmalı**), arka plandaki eş yanlışlıkla düşmesin.
+ */
+export const DEFAULT_HEARTBEAT = 15000;
+export const PEER_TIMEOUT_FACTOR = 6;
+
+/**
  * Eşitleme sağlayıcısı.
  *   doc        CRDT belgesi (createCrdtDoc)
  *   transport  aktarım (isTransport)
@@ -67,11 +76,17 @@ export function createMemoryHub({ sync = false } = {}) {
  *   maxChunk   parçalama eşiği (bayt, varsayılan 1 MiB): hiçbir şifreli çerçeve bunu aşmaz
  *   logger     {debug, info, warn, error} — safeLogger ile sarılır; sırlar asla yazılmaz
  *   secrets    karartılacak ek dizgiler (ör. oda sırrı; sağlayıcı sırrı tutmaz ama çağıranın günlüğü için)
- * Dönüş: {peerId, origin, peers(), synced, stats, on(ad, cb), sendAwareness(bytes), resync(), flush(), destroy()}
+ *   heartbeat  canlılık iletisi (PING) aralığı, ms (varsayılan 15 000; 0 → zamanlayıcı yok, yalnız elle sweepPeers)
+ *   peerTimeout bu süre boyunca hiçbir doğrulanmış çerçeve göndermeyen eş düşer ('peer' leave), ms (varsayılan 6 × heartbeat)
+ *   now, timers sınama için saat ve {setInterval, clearInterval}
+ * Eş listesi BYE'a bağlı değildir: sekme kapanırken (pagehide) eşzamansız şifreleme bitmeyebilir, BYE hiç gitmeyebilir.
+ * Bu yüzden her eş heartbeat aralığında PING yayınlar; peerTimeout boyunca sesi çıkmayan eş listeden düşer.
+ * Dönüş: {peerId, origin, peers(), synced, stats, on(ad, cb), sendAwareness(bytes), resync(), sweepPeers(), flush(), destroy()}
  * Olaylar: 'synced' (en az bir eşten STEP2 alındı), 'peer' ({peer, kind: 'join'|'leave'}), 'awareness' (bytes, peer),
  *          'rejected' ({code}), 'error' (Error), 'update' (ham güncelleme, peer)
  */
-export function createSyncProvider({ doc, transport, keys, adapter = defaultAdapter, peerId = newPeerId(), maxChunk = MAX_CHUNK, logger = null, secrets = [], reassembler = null } = {}) {
+export function createSyncProvider({ doc, transport, keys, adapter = defaultAdapter, peerId = newPeerId(), maxChunk = MAX_CHUNK, logger = null, secrets = [], reassembler = null,
+  heartbeat = DEFAULT_HEARTBEAT, peerTimeout = null, now = () => Date.now(), timers = globalThis } = {}) {
   if (!doc) throw new TypeError(t('Ortak çalışma: CRDT belgesi gerekli'));
   if (!isTransport(transport)) throw new TypeError(t('Ortak çalışma: geçersiz aktarım'));
   const A = adapter;
@@ -81,7 +96,8 @@ export function createSyncProvider({ doc, transport, keys, adapter = defaultAdap
   const rasm = reassembler || createReassembler();
   const origin = Object.freeze({ collabProvider: peerId });
   const listeners = new Map();
-  const peers = new Map(); // eş → son görülme
+  const peers = new Map(); // eş → son görülme (now())
+  const timeoutMs = peerTimeout ?? PEER_TIMEOUT_FACTOR * (heartbeat || DEFAULT_HEARTBEAT);
   const stats = { framesSent: 0, framesReceived: 0, bytesSent: 0, bytesReceived: 0, chunked: 0, rejected: { AUTH: 0, REPLAY: 0, FORMAT: 0, CHUNK: 0, TOO_LARGE: 0, OTHER: 0 } };
   let synced = false, closed = false, msgSeq = 0;
   let sendChain = Promise.resolve(), recvChain = Promise.resolve();
@@ -115,8 +131,17 @@ export function createSyncProvider({ doc, transport, keys, adapter = defaultAdap
   function seen(peer) {
     if (peer === peerId) return;
     const isNew = !peers.has(peer);
-    peers.set(peer, Date.now());
+    peers.set(peer, now());
     if (isNew) emit('peer', { peer, kind: 'join' });
+  }
+  function leave(peer) {
+    if (peers.delete(peer)) emit('peer', { peer, kind: 'leave' });
+    rasm.dropPeer(peer);
+  }
+  /** peerTimeout boyunca sesi çıkmayan eşleri düşürür ('peer' leave olayı) */
+  function sweepPeers() {
+    const lim = now() - timeoutMs;
+    for (const [peer, at] of [...peers]) if (at < lim) leave(peer);
   }
 
   function handle(m) {
@@ -151,8 +176,9 @@ export function createSyncProvider({ doc, transport, keys, adapter = defaultAdap
         emit('awareness', m.payload.slice(), m.from);
         break;
       case MSG.BYE:
-        if (peers.delete(m.from)) emit('peer', { peer: m.from, kind: 'leave' });
-        rasm.dropPeer(m.from);
+        leave(m.from);
+        break;
+      case MSG.PING: // yalnız canlılık: seen() yukarıda çağrıldı
         break;
       default: break;
     }
@@ -176,6 +202,7 @@ export function createSyncProvider({ doc, transport, keys, adapter = defaultAdap
       let opened;
       try { opened = await opener.open(frame); } catch (err) { reject(err); return; }
       if (closed) return;
+      sweepPeers();
       try { handle(decodeMessage(opened.plaintext)); } catch (err) {
         if (err instanceof ProtocolError) reject(err);
         else { stats.rejected.OTHER++; log.warn('collab ileti işlenemedi', err); emit('error', err); }
@@ -191,11 +218,17 @@ export function createSyncProvider({ doc, transport, keys, adapter = defaultAdap
 
   function hello() { sendMsg(MSG.HELLO, A.stateVector(doc)); }
   hello();
+  let tick = null;
+  if (heartbeat > 0 && typeof timers?.setInterval === 'function') {
+    tick = timers.setInterval(() => { if (closed) return; sweepPeers(); sendMsg(MSG.PING, new Uint8Array(0)); }, heartbeat);
+    tick?.unref?.(); // Node: açık zamanlayıcı süreci ayakta tutmasın
+  }
 
   return {
     peerId, origin, stats, kind: transport.kind || 'unknown',
     get synced() { return synced; },
-    peers: () => [...peers.keys()],
+    peers: () => { sweepPeers(); return [...peers.keys()]; },
+    sweepPeers,
     on(name, cb) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(cb); return () => listeners.get(name)?.delete(cb); },
     /** Varlık bilgisi (collab-presence) için opak bayt yayını; KALICI tutulmaz */
     sendAwareness(bytes) { if (!(bytes instanceof Uint8Array)) throw new TypeError(t('Ortak çalışma: ileti yükü ikili olmalı')); return sendMsg(MSG.AWARENESS, bytes); },
@@ -207,6 +240,7 @@ export function createSyncProvider({ doc, transport, keys, adapter = defaultAdap
       if (closed) return;
       await sendMsg(MSG.BYE, new Uint8Array(0));
       closed = true;
+      if (tick != null) { try { timers.clearInterval(tick); } catch { /* yok say */ } }
       offUpdate(); offMsg?.(); offStatus?.();
       rasm.clear?.();
       try { transport.close(); } catch { /* yok say */ }

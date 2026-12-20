@@ -13,15 +13,22 @@ import { t } from '../i18n.js';
 import { randomBytes, toHex, validRoomId, validRoomSecret, validIterations } from './crypto.js';
 
 export const PROTOCOL_VERSION = 1;
-export const MSG = Object.freeze({ HELLO: 0, STEP1: 1, STEP2: 2, UPDATE: 3, CHUNK: 4, AWARENESS: 5, BYE: 6 });
+export const MSG = Object.freeze({ HELLO: 0, STEP1: 1, STEP2: 2, UPDATE: 3, CHUNK: 4, AWARENESS: 5, BYE: 6, PING: 7 });
 const TYPES = new Set(Object.values(MSG));
 export const PEER_BYTES = 8;
 export const MSG_HEADER = 1 + 2 * PEER_BYTES;
 export const BROADCAST = '0000000000000000';
 /** Parçalama eşiği: kodlanmış iletisi bunu AŞAN güncelleme parçalara bölünür (1 MiB) */
 export const MAX_CHUNK = 1024 * 1024;
-/** Birleştirilen tek iletinin üst sınırı (bellek tüketme saldırısına karşı) */
-export const MAX_MESSAGE = 512 * 1024 * 1024;
+/**
+ * Birleştirilen tek iletinin üst sınırı (128 MiB). Kendi mühendislik sınırımızdır, standart değeri değildir: tek bir CRDT
+ * güncellemesinin (ilk eşitlemede bütün belge) bu boyu aşmayacağı varsayılır — gerçek büyük projelerle **doğrulanmalı**.
+ */
+export const MAX_MESSAGE = 128 * 1024 * 1024;
+/** Bütün eşlerin yarım iletilerinde tamponlanan toplam bayt sınırı (2 × MAX_MESSAGE) */
+export const MAX_BUFFERED = 2 * MAX_MESSAGE;
+/** Yarım iletisi olan farklı eş sınırı (eş kimliğini gönderen kendisi yazar; sınırsız olamaz) */
+export const MAX_CHUNK_PEERS = 16;
 /** Eş başına aynı anda yarım kalan ileti sınırı ve yarım iletinin zaman aşımı (ms) */
 export const MAX_PENDING = 8;
 export const CHUNK_TIMEOUT = 120000;
@@ -117,13 +124,19 @@ export function splitMessage(encoded, { from, to = BROADCAST, id, max = MAX_CHUN
  * Parça birleştirici. push(decodedChunkMessage) → birleşen kodlanmış ileti (Uint8Array) ya da null (eksik parça var).
  * Sınırlar: toplam ≤ maxMessage, eş başına ≤ maxPending yarım ileti (aşılınca en eskisi atılır), timeout ms sonra yarım
  * ileti atılır. Tutarsız parça (adet / toplam değişti, sıra aralık dışı, boy uyuşmuyor) → ProtocolError('CHUNK').
+ * Genel sınırlar (eş kimliği gönderenin elindedir, eş başına sınır tek başına belleği korumaz): bütün eşlerde tamponlanan
+ * bayt ≤ maxBuffered, yarım iletisi olan eş sayısı ≤ maxPeers. Aşılırsa en eski yarım ileti(ler) atılır ve
+ * ProtocolError('CHUNK') fırlatılır (bu parça da atılır; gönderen eksik parçayı yeniden eşitlemeyle alır).
  */
-export function createReassembler({ maxMessage = MAX_MESSAGE, maxPending = MAX_PENDING, timeout = CHUNK_TIMEOUT, now = () => Date.now() } = {}) {
-  const pending = new Map(); // from|id → {count, total, parts[], got, size, at}
+export function createReassembler({ maxMessage = MAX_MESSAGE, maxPending = MAX_PENDING, maxBuffered = MAX_BUFFERED, maxPeers = MAX_CHUNK_PEERS, timeout = CHUNK_TIMEOUT, now = () => Date.now() } = {}) {
+  const pending = new Map(); // from|id → {from, count, total, parts[], got, size, at} (ekleme sırası = yaş sırası)
+  let buffered = 0;
   const fail = () => new ProtocolError('CHUNK', t('Ortak çalışma: tutarsız parça'));
+  const drop = (k) => { const p = pending.get(k); if (p) { buffered -= p.size; pending.delete(k); } };
+  const peersWithPending = () => new Set([...pending.values()].map((p) => p.from));
   function sweep() {
     const lim = now() - timeout;
-    for (const [k, p] of pending) if (p.at < lim) pending.delete(k);
+    for (const [k, p] of pending) if (p.at < lim) drop(k);
   }
   return {
     push({ from, payload }) {
@@ -137,17 +150,29 @@ export function createReassembler({ maxMessage = MAX_MESSAGE, maxPending = MAX_P
       let p = pending.get(key);
       if (!p) {
         const mine = [...pending.keys()].filter((k) => k.startsWith(from + '|'));
-        if (mine.length >= maxPending) pending.delete(mine[0]);
-        p = { count, total, parts: new Array(count), got: 0, size: 0, at: now() };
+        if (mine.length >= maxPending) drop(mine[0]);
+        const others = peersWithPending();
+        if (!others.has(from) && others.size >= maxPeers) {
+          // yeni eş sınırı aşıyor: en eski yarım iletinin eşi bütünüyle atılır, bu parça da reddedilir
+          const oldest = pending.values().next().value.from;
+          for (const k of [...pending.keys()]) if (pending.get(k).from === oldest) drop(k);
+          throw fail();
+        }
+        p = { from, count, total, parts: new Array(count), got: 0, size: 0, at: now() };
         pending.set(key, p);
       }
-      if (p.count !== count || p.total !== total) { pending.delete(key); throw fail(); }
+      if (p.count !== count || p.total !== total) { drop(key); throw fail(); }
       if (p.parts[idx]) return null; // yinelenen parça (yeniden oynatma crypto katmanında zaten reddedilir)
-      if (p.size + part.length > total) { pending.delete(key); throw fail(); }
+      if (p.size + part.length > total) { drop(key); throw fail(); }
+      if (buffered + part.length > maxBuffered) {
+        // genel bellek sınırı: en eski yarım ileti(ler) yer açılana dek atılır; bu parça da reddedilir
+        for (const k of [...pending.keys()]) { if (buffered + part.length <= maxBuffered) break; drop(k); }
+        throw fail();
+      }
       p.parts[idx] = part.slice();
-      p.got++; p.size += part.length; p.at = now();
+      p.got++; p.size += part.length; buffered += part.length; p.at = now();
       if (p.got < count) return null;
-      pending.delete(key);
+      drop(key);
       if (p.size !== total) throw fail();
       const out = new Uint8Array(total);
       let o = 0;
@@ -156,9 +181,11 @@ export function createReassembler({ maxMessage = MAX_MESSAGE, maxPending = MAX_P
     },
     /** Yarım ileti sayısı */
     pending: () => { sweep(); return pending.size; },
+    /** Tamponlanan toplam bayt (tanılama) */
+    buffered: () => { sweep(); return buffered; },
     /** Eşin yarım iletilerini at (eş ayrıldı) */
-    dropPeer(from) { for (const k of [...pending.keys()]) if (k.startsWith(from + '|')) pending.delete(k); },
-    clear: () => pending.clear(),
+    dropPeer(from) { for (const k of [...pending.keys()]) if (k.startsWith(from + '|')) drop(k); },
+    clear: () => { pending.clear(); buffered = 0; },
   };
 }
 
@@ -168,6 +195,46 @@ export const INVITE_PARAM = 'vcollab';
 /** Sorgu dizesinde ASLA bulunmaması gereken parametreler (bulunursa okunmaz, bağlantıdan silinir) */
 const SECRET_QUERY = new Set([INVITE_PARAM, 'key', 'secret', 'k', 'roomkey', 'room_key']);
 const TRANSPORTS = new Set(['bc', 'lan']);
+
+/**
+ * LAN aktarıcısı adresi geçerli mi: host[:port]. Davet güvenilmeyen bir bağlantıdan gelir; adres yalnız yerel ağı
+ * gösterebilir (collab-lan-host plan satırı: RFC 1918). Kabul edilenler:
+ *   IPv4: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 (RFC 1918 §3) ve bağlantı-yerel 169.254.0.0/16 (RFC 3927)
+ *   IPv6 (köşeli ayraçla): benzersiz yerel fc00::/7 (RFC 4193) ve bağlantı-yerel fe80::/10 (RFC 4291 §2.5.6)
+ *   mDNS adı: *.local (RFC 6762) — harf, rakam, '-'; etiket 1–63 karakter
+ * Port isteğe bağlı, 1–65535. Döngü adresi, genel IP, başka alan adı, şema, yol, kullanıcı bilgisi reddedilir.
+ */
+export function validLanHost(host) {
+  if (typeof host !== 'string' || host.length > 255) return false;
+  let h = host, port = null;
+  const v6 = /^\[([0-9a-fA-F:]+)\](?::(\d{1,5}))?$/.exec(h);
+  if (v6) { h = v6[1]; port = v6[2] ?? null; }
+  else {
+    const m = /^([^:[\]]+)(?::(\d{1,5}))?$/.exec(h);
+    if (!m) return false;
+    h = m[1]; port = m[2] ?? null;
+  }
+  if (port != null) { const n = Number(port); if (!(n >= 1 && n <= 65535) || String(n) !== port) return false; }
+  if (v6) return privateV6(h);
+  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
+  if (v4) {
+    const o = v4.slice(1).map(Number);
+    if (o.some((x, i) => x > 255 || String(x) !== v4[i + 1])) return false;
+    return o[0] === 10 || (o[0] === 172 && o[1] >= 16 && o[1] <= 31) || (o[0] === 192 && o[1] === 168) || (o[0] === 169 && o[1] === 254);
+  }
+  const labels = h.toLowerCase().split('.');
+  return labels.length >= 2 && labels[labels.length - 1] === 'local' && labels.every((l) => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(l));
+}
+function privateV6(h) {
+  // en çok bir '::'; gruplar 1–4 onaltılık hane; ilk grup fc00::/7 ya da fe80::/10 aralığında
+  if ((h.match(/::/g) || []).length > 1) return false;
+  const groups = h.split(':');
+  if (groups.length < 3 || groups.length > 8) return false;
+  if (!groups.every((g, i) => g === '' ? (i === 0 || i === groups.length - 1 || h.includes('::')) : /^[0-9a-fA-F]{1,4}$/.test(g))) return false;
+  if (!groups[0]) return false;
+  const first = parseInt(groups[0], 16);
+  return (first & 0xfe00) === 0xfc00 || (first & 0xffc0) === 0xfe80;
+}
 
 function splitHash(url) {
   const s = String(url ?? '');
@@ -196,6 +263,7 @@ export function buildInviteUrl(base, inv) {
   if (secret != null && !validRoomSecret(secret)) throw new TypeError(t('Ortak çalışma: geçersiz oda anahtarı'));
   if (secret == null && !validIterations(iter)) throw new TypeError(t('Ortak çalışma: parola kipinde PBKDF2 tur sayısı gerekli'));
   if (!TRANSPORTS.has(transport)) throw new TypeError(t('Ortak çalışma: bilinmeyen aktarım {kind}', { kind: String(transport) }));
+  if (host != null && !validLanHost(host)) throw new TypeError(t('Ortak çalışma: LAN adresi yalnız yerel ağ olabilir (RFC 1918, bağlantı-yerel, .local)'));
   const p = new URLSearchParams();
   p.set('v', String(PROTOCOL_VERSION));
   p.set('r', room);
@@ -209,7 +277,8 @@ export function buildInviteUrl(base, inv) {
 /**
  * Davet bağlantısını çözer. Sır YALNIZ '#' parçasından okunur; sorgu dizesinde sır bulunursa kullanılmaz ve keyInQuery
  * true döner (arayüz uyarır: bağlantı sunucu günlüğüne düşmüş olabilir, oda anahtarı yenilenmeli).
- * Dönüş {room, secret|null, iter|null, transport, host|null, keyInQuery} ya da null (davet yok / geçersiz).
+ * Dönüş {room, secret|null, iter|null, transport, host|null, keyInQuery, valid} ya da null (davet yok). Geçersiz davet
+ * (sürüm, oda, sır, tur sayısı ya da yerel ağ dışı 'h' adresi) valid: false ile döner.
  */
 export function parseInvite(url) {
   const [base, hash] = splitHash(url);
@@ -223,8 +292,9 @@ export function parseInvite(url) {
   const p = new URLSearchParams(raw);
   const room = p.get('r'), secret = p.get('k'), iterS = p.get('i'), transport = p.get('t') || 'bc', host = p.get('h');
   const iter = iterS == null ? null : Number(iterS);
+  // h güvenilmeyen bağlantıdan gelir: yalnız yerel ağ adresi kabul edilir (validLanHost)
   const valid = p.get('v') === String(PROTOCOL_VERSION) && validRoomId(room) && TRANSPORTS.has(transport) &&
-    (secret != null ? validRoomSecret(secret) : validIterations(iter));
+    (secret != null ? validRoomSecret(secret) : validIterations(iter)) && (host == null || validLanHost(host));
   if (!valid) return { room: null, secret: null, iter: null, transport: null, host: null, keyInQuery, valid: false };
   return { room, secret: secret ?? null, iter: secret != null ? null : iter, transport, host: host || null, keyInQuery, valid: true };
 }
@@ -247,6 +317,7 @@ export function stripInvite(url) {
 // ------------------------------------------------------------------ günlük karartma
 
 const SECRET_LIKE = /(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g; // 32 baytlık base64url (43 karakter)
+const SECRET_AFTER_ESCAPE = /(%(?:25)*[0-9A-Fa-f]{2})[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g;
 /**
  * Günlüğe yazılacak değeri karartır: URL'lerin '#' parçası, bilinen sırlar ve 32 baytlık base64url benzeri dizgiler
  * '‹gizli›' olur. Nesneler JSON olarak işlenir (döngüsel → String).
@@ -260,6 +331,9 @@ export function redact(value, secrets = []) {
   for (const sec of secrets) if (sec) s = s.split(String(sec)).join('‹gizli›');
   s = s.replace(/(\b[a-z][a-z0-9+.-]*:\/\/[^\s#"']*)#[^\s"']*/gi, '$1#‹gizli›');
   s = s.replace(new RegExp(INVITE_PARAM + '=[^\\s&"\']*', 'g'), INVITE_PARAM + '=‹gizli›');
+  // yüzde kodlu davet değeri ('k%3D<sır>', iki kez kodlanmışsa 'k%253D<sır>'): sırdan önceki karakter kaçış dizisinin
+  // son onaltılık hanesidir, SECRET_LIKE'ın sol sınırı tutmaz — kaçış dizisinden sonra gelen 43 karakter ayrıca karartılır
+  s = s.replace(SECRET_AFTER_ESCAPE, '$1‹gizli›');
   return s.replace(SECRET_LIKE, '‹gizli›');
 }
 

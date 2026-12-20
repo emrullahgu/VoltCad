@@ -19,5 +19,6 @@
   "Ortak çalışma: tutarsız parça": "Collaboration: inconsistent chunk",
   "Ortak çalışma: yinelenen çerçeve reddedildi": "Collaboration: duplicate frame rejected",
   "Ortak çalışma: çerçeve doğrulanamadı (yanlış anahtar ya da değiştirilmiş veri)": "Collaboration: frame could not be authenticated (wrong key or modified data)",
-  "Ortak çalışma: şifrelenecek veri ikili olmalı": "Collaboration: data to encrypt must be binary"
+  "Ortak çalışma: şifrelenecek veri ikili olmalı": "Collaboration: data to encrypt must be binary",
+  "Ortak çalışma: LAN adresi yalnız yerel ağ olabilir (RFC 1918, bağlantı-yerel, .local)": "Collaboration: the LAN address must be on the local network (RFC 1918, link-local, .local)"
 }

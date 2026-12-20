@@ -9,7 +9,7 @@ import { vcadToCrdt, crdtToVcad, canonicalVcad } from '../src/collab/model.js';
 import { generateRoomSecret, generateRoomId, deriveRoomKeys, PBKDF2_ITERATIONS } from '../src/collab/crypto.js';
 import {
   MSG, BROADCAST, MAX_CHUNK, encodeMessage, decodeMessage, splitMessage, createReassembler, writeVarUint, readVarUint, newPeerId, validPeerId,
-  buildInviteUrl, parseInvite, stripInvite, redact, safeLogger, ProtocolError, INVITE_PARAM,
+  buildInviteUrl, parseInvite, stripInvite, redact, safeLogger, ProtocolError, INVITE_PARAM, validLanHost,
 } from '../src/collab/protocol.js';
 import { createSyncProvider, createMemoryHub, isTransport } from '../src/collab/transport.js';
 import { createBroadcastTransport, broadcastAvailable, BC_PREFIX } from '../src/collab/transport-bc.js';
@@ -333,4 +333,111 @@ test('BroadcastChannel: başka odanın sekmesi aynı kanala bile katılmaz', { s
     await new Promise((res) => setTimeout(res, 30));
     assert.equal(got.length, 0);
   } finally { a.close(); b.close(); }
+});
+
+// ------------------------------------------------------------------ inceleme bulguları (düzeltme turu)
+
+test('günlük: yüzde kodlu davet değeri (önekli / öneksiz, iki kez kodlanmış) sırrı sızdırmaz', () => {
+  const secret = generateRoomSecret(), roomId = generateRoomId();
+  const u = buildInviteUrl('https://x.test/?a=1#old', { room: roomId, secret });
+  const inner = u.split('#' + INVITE_PARAM + '=')[1];
+  assert.ok(inner.includes('%3D' + secret), 'sınama girdisi gerçekten kodlu biçimde');
+  for (const v of [inner, encodeURIComponent(inner), decodeURIComponent(inner), '#' + INVITE_PARAM + '=' + inner, 'hash=' + inner]) {
+    const r = redact(v);
+    assert.ok(!r.includes(secret), r);
+    assert.ok(r.includes('‹gizli›'));
+  }
+  assert.ok(redact(inner).includes(roomId), 'oda kimliği (sır değil) korunur');
+  assert.equal(redact('%41' + 'b'.repeat(10)), '%41' + 'b'.repeat(10), 'kısa değer karartılmaz');
+});
+
+test('davet: h (LAN adresi) yalnız yerel ağ olabilir; güvenilmeyen davet başka hedefe yönlendiremez', () => {
+  const roomId = generateRoomId(), secret = generateRoomSecret();
+  for (const h of ['192.168.1.20:47800', '10.0.0.1', '172.16.5.4:80', '172.31.255.255', '169.254.1.1', '[fe80::1]:9000', '[fd12:3456::1]', 'ofis-pc.local', 'ofis-pc.local:47800']) {
+    assert.ok(validLanHost(h), h);
+    assert.equal(parseInvite(buildInviteUrl('x', { room: roomId, secret, transport: 'lan', host: h })).host, h);
+  }
+  for (const h of ['javascript:alert(1)', '8.8.8.8', '127.0.0.1', '172.32.0.1', '192.169.0.1', '[::1]', '[2001:db8::1]', 'evil.com', 'local', 'a.local/x', 'user@10.0.0.1',
+    '192.168.001.1', '192.168.1.1:0', '192.168.1.1:65536', '192.168.1.1:080', 'http://10.0.0.1', '10.0.0.1/yol', '']) {
+    assert.ok(!validLanHost(h), h);
+    assert.throws(() => buildInviteUrl('x', { room: roomId, secret, transport: 'lan', host: h || ' ' }), TypeError, h);
+    // elle yazılmış kötü davet: parseInvite geçersiz der
+    const p = new URLSearchParams({ v: '1', r: roomId, k: secret, t: 'lan', h });
+    const inv = parseInvite('app://voltcad/#' + INVITE_PARAM + '=' + encodeURIComponent(p.toString()));
+    if (h) { assert.equal(inv.valid, false, h); assert.equal(inv.host, null); }
+  }
+});
+
+test('birleştirici: eş kimliği değiştirerek bellek şişirilemez (genel bayt ve eş sınırı)', () => {
+  const big = new Uint8Array(3 * 4096).fill(1);
+  const partsOf = (from, id) => splitMessage(encodeMessage({ type: MSG.UPDATE, from, payload: big }), { from, id, max: 4096 });
+  // eş sınırı: 3 eş izin, 4. yeni eş en eski eşi düşürür ve reddedilir
+  const r = createReassembler({ maxPeers: 3 });
+  const peers = Array.from({ length: 4 }, () => newPeerId());
+  for (const pr of peers.slice(0, 3)) assert.equal(r.push(decodeMessage(partsOf(pr, 1)[0])), null);
+  assert.equal(r.pending(), 3);
+  assert.throws(() => r.push(decodeMessage(partsOf(peers[3], 1)[0])), (e) => e instanceof ProtocolError && e.code === 'CHUNK');
+  assert.equal(r.pending(), 2, 'en eski eşin yarım iletisi atıldı');
+  assert.equal(r.push(decodeMessage(partsOf(peers[3], 1)[0])), null, 'yer açıldı: yeni eş artık kabul');
+  // genel bayt sınırı: tamponlanan toplam maxBuffered'ı aşamaz
+  const lim = 10000;
+  const r2 = createReassembler({ maxBuffered: lim, maxPeers: 100 });
+  let rejected = 0;
+  for (let i = 0; i < 20; i++) {
+    try { r2.push(decodeMessage(partsOf(newPeerId(), 1)[0])); } catch (e) { assert.equal(e.code, 'CHUNK'); rejected++; }
+    assert.ok(r2.buffered() <= lim, 'tampon ' + r2.buffered());
+  }
+  assert.ok(rejected > 0);
+  // sınır altındaki meşru ileti hâlâ birleşir
+  const r3 = createReassembler({ maxBuffered: big.length + 100 });
+  const from = newPeerId();
+  let whole = null;
+  for (const part of partsOf(from, 9)) whole = r3.push(decodeMessage(part)) || whole;
+  assert.deepEqual(decodeMessage(whole).payload, big);
+  assert.equal(r3.buffered(), 0);
+});
+
+test('sağlayıcı: BYE göndermeden kapanan eş zaman aşımıyla düşer; canlılık iletisi (PING) eşi listede tutar', async (t) => {
+  const { keys } = await room();
+  const hub = createMemoryHub();
+  let clock = 1000;
+  const intervals = [];
+  const timers = { setInterval: (fn, ms) => { intervals.push({ fn, ms }); return intervals.length; }, clearInterval: () => {} };
+  const opts = { keys, now: () => clock, heartbeat: 1000, timers };
+  const pa = createSyncProvider({ doc: createCrdtDoc({ clientId: 1 }), transport: hub.connect(), ...opts });
+  const trB = hub.connect();
+  const pb = createSyncProvider({ doc: createCrdtDoc({ clientId: 2 }), transport: trB, ...opts });
+  const trC = hub.connect();
+  const pc = createSyncProvider({ doc: createCrdtDoc({ clientId: 3 }), transport: trC, ...opts });
+  t.after(() => Promise.all([pa.destroy(), pb.destroy()]));
+  await until(() => pa.peers().length === 2, 'iki eş görüldü');
+  // ilk eşitleme trafiği bitsin (yoldaki çerçeve saat ilerledikten sonra gelirse eşi haklı olarak "yeni görülmüş" yapar)
+  await Promise.all([pa.flush(), pb.flush(), pc.flush()]);
+  await new Promise((r) => setTimeout(r, 50));
+  await Promise.all([pa.flush(), pb.flush(), pc.flush()]);
+  const events = [];
+  pa.on('peer', (e) => events.push(e));
+  // C sekmesi çöker / kapanır: BYE yok, yalnız aktarım kapanır
+  trC.close();
+  // B canlılık iletisi gönderir, C gönderemez; süre peerTimeout'u (6 × 1000 ms) aşar
+  for (let i = 0; i < 5; i++) {
+    clock += 1000;
+    intervals[1].fn(); // B'nin zamanlayıcısı
+    await pb.flush(); await pa.flush();
+  }
+  assert.equal(pa.peers().length, 2, 'zaman aşımından önce C henüz düşmez');
+  for (let i = 0; i < 2; i++) {
+    clock += 1000;
+    intervals[1].fn(); // B'nin zamanlayıcısı
+    await pb.flush(); await pa.flush();
+  }
+  assert.deepEqual(pa.peers(), [pb.peerId], 'C düştü, B (PING ile) kaldı');
+  assert.ok(events.some((e) => e.kind === 'leave' && e.peer === pc.peerId));
+  assert.ok(!events.some((e) => e.kind === 'leave' && e.peer === pb.peerId));
+  assert.equal(intervals[0].ms, 1000);
+  // heartbeat 0: zamanlayıcı kurulmaz
+  const n = intervals.length;
+  const pd = createSyncProvider({ doc: createCrdtDoc({ clientId: 4 }), transport: hub.connect(), keys, heartbeat: 0, timers });
+  assert.equal(intervals.length, n);
+  await pd.destroy();
 });

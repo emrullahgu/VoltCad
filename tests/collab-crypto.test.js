@@ -7,6 +7,7 @@ import nodeCrypto from 'node:crypto';
 import {
   generateRoomSecret, generateRoomId, validRoomSecret, validRoomId, deriveRoomKeys, createSealer, createOpener, secretFromPassword,
   parseFrameHeader, toB64url, fromB64url, CollabCryptoError, HEADER_BYTES, FRAME_OVERHEAD, IV_BYTES, PBKDF2_ITERATIONS,
+  SESSION_BYTES, sessionKey,
   PBKDF2_MIN_ITERATIONS, validIterations, MAX_COUNTER,
 } from '../src/collab/crypto.js';
 
@@ -33,8 +34,11 @@ test('crypto: base64url gidiş-dönüş ve geçersiz girdi', () => {
 test('crypto: şifreleme gidiş-dönüşü; anahtar dışa aktarılamaz, JSON sırrı içermez', async () => {
   const secret = generateRoomSecret(), room = generateRoomId();
   const keys = await deriveRoomKeys(secret, room);
-  assert.equal(keys.key.extractable, false);
-  assert.deepEqual(keys.key.usages.slice().sort(), ['decrypt', 'encrypt']);
+  assert.equal(keys.base.extractable, false);
+  assert.deepEqual(keys.base.usages.slice().sort(), ['deriveBits', 'deriveKey']);
+  const sk = await sessionKey(keys, new Uint8Array(SESSION_BYTES));
+  assert.equal(sk.extractable, false);
+  assert.deepEqual(sk.usages.slice().sort(), ['decrypt', 'encrypt']);
   assert.match(keys.topic, /^[0-9a-f]{32}$/);
   assert.ok(!JSON.stringify(keys).includes(secret));
   const s = createSealer(keys), o = createOpener(keys);
@@ -53,16 +57,21 @@ test('crypto: şifreleme gidiş-dönüşü; anahtar dışa aktarılamaz, JSON s�
   assert.equal(dec.decode(r2.plaintext), 'x');
 });
 
-test('crypto: çerçeve node:crypto ile bağımsız çözülür (HKDF-SHA-256 + AES-256-GCM, AAD = başlık + konu)', async () => {
+test('crypto: çerçeve node:crypto ile bağımsız çözülür (HKDF-SHA-256 oturum anahtarı + AES-256-GCM, AAD = başlık + konu)', async () => {
   const secretBytes = nodeCrypto.randomBytes(32), room = generateRoomId();
   const keys = await deriveRoomKeys(new Uint8Array(secretBytes), room);
   const salt = Buffer.from('voltcad-collab/v1|' + room);
-  const k = Buffer.from(nodeCrypto.hkdfSync('sha256', secretBytes, salt, Buffer.from('voltcad-collab/v1/enc'), 32));
   const topic = Buffer.from(nodeCrypto.hkdfSync('sha256', secretBytes, salt, Buffer.from('voltcad-collab/v1/topic'), 16)).toString('hex');
   assert.equal(keys.topic, topic);
-  const frame = Buffer.from(await createSealer(keys).seal(enc.encode('bağımsız doğrulama')));
-  const iv = frame.subarray(4, HEADER_BYTES), ct = frame.subarray(HEADER_BYTES, frame.length - 16), tag = frame.subarray(frame.length - 16);
+  assert.equal(HEADER_BYTES, 4 + SESSION_BYTES + 4);
+  const frame = Buffer.from(await createSealer(keys, { counter: 0x01020304 }).seal(enc.encode('bağımsız doğrulama')));
+  const session = frame.subarray(4, 4 + SESSION_BYTES);
+  // oturum anahtarı: info = "voltcad-collab/v1/enc|" + oturum tuzu (RFC 5869 §3.2)
+  const k = Buffer.from(nodeCrypto.hkdfSync('sha256', secretBytes, salt, Buffer.concat([Buffer.from('voltcad-collab/v1/enc|'), session]), 32));
+  const iv = Buffer.concat([Buffer.alloc(8), frame.subarray(4 + SESSION_BYTES, HEADER_BYTES)]);
   assert.equal(iv.length, IV_BYTES);
+  assert.deepEqual([...iv.subarray(8)], [1, 2, 3, 4], 'IV = 8 sıfır bayt + sayaç (BE)');
+  const ct = frame.subarray(HEADER_BYTES, frame.length - 16), tag = frame.subarray(frame.length - 16);
   const d = nodeCrypto.createDecipheriv('aes-256-gcm', k, iv);
   d.setAAD(Buffer.concat([frame.subarray(0, HEADER_BYTES), Buffer.from(topic)]));
   d.setAuthTag(tag);
@@ -104,8 +113,8 @@ test('crypto: yeniden oynatılan çerçeve ve yeniden kullanılan IV reddedilir 
   await assert.rejects(o.open(f[30]), code('REPLAY'), 'pencerenin altında kalan eski çerçeve (99 − 64 ≥ 30)');
   await o.open(f[40]); // 40 + 64 > 99: pencerede, ilk kez → kabul
   // aynı gönderen alanı + sayaçla (IV) FARKLI içerik: anahtarı bilen ama IV'yi yeniden kullanan istemci de reddedilir
-  const fixed = new Uint8Array(8).fill(7);
-  const a = createSealer(keys, { sender: fixed }), b = createSealer(keys, { sender: fixed });
+  const fixed = new Uint8Array(SESSION_BYTES).fill(7);
+  const a = createSealer(keys, { session: fixed }), b = createSealer(keys, { session: fixed });
   const o2 = createOpener(keys);
   const fa = await a.seal(enc.encode('birinci')), fb = await b.seal(enc.encode('ikinci'));
   assert.deepEqual(fa.subarray(4, HEADER_BYTES), fb.subarray(4, HEADER_BYTES), 'aynı IV');
@@ -123,7 +132,7 @@ test('crypto: sahte yüksek sayaçlı çerçeve pencereyi kaydıramaz', async ()
   const s = createSealer(keys), o = createOpener(keys, { window: 16 });
   const f0 = await s.seal(enc.encode('0'));
   const forged = f0.slice();
-  forged[12] = 0x7f; // sayacın en anlamlı baytı → çok ileri bir sayaç; etiket tutmaz
+  forged[4 + SESSION_BYTES] = 0x7f; // sayacın en anlamlı baytı → çok ileri bir sayaç; etiket tutmaz
   await assert.rejects(o.open(forged), code('AUTH'));
   assert.equal(dec.decode((await o.open(f0)).plaintext), '0', 'pencere ilerlemedi');
 });
@@ -146,6 +155,27 @@ test('crypto: IV her çağrıda benzersiz; sayaç taşınca gönderen alanı yen
   assert.notEqual(next.sender, before, 'taşmada yeni gönderen alanı (aynı IV asla tekrar etmez)');
   // iki sekme: rastgele gönderen alanları farklı
   assert.notEqual(createSealer(keys).sender, createSealer(keys).sender);
+  assert.match(s.sender, /^[0-9a-f]{32}$/, 'oturum tuzu 128 bit');
+});
+
+test('crypto: her oturum kendi AES anahtarını kullanır; aynı sayaçlı iki oturum IV + anahtar paylaşmaz (inceleme bulgusu)', async () => {
+  const keys = await deriveRoomKeys(generateRoomSecret(), generateRoomId());
+  // iki oturum, ikisi de sayaç 0'dan başlar: IV'leri aynıdır (8 sıfır + 0) ama anahtarları farklıdır
+  const a = createSealer(keys), b = createSealer(keys);
+  const fa = await a.seal(enc.encode('aynı düz metin')), fb = await b.seal(enc.encode('aynı düz metin'));
+  assert.notDeepEqual(fa.subarray(HEADER_BYTES), fb.subarray(HEADER_BYTES), 'aynı IV + aynı düz metin farklı şifreli metin verir → farklı anahtar');
+  // A'nın şifreli metnini B'nin oturum tuzuyla göndermek: başka anahtar → AUTH
+  const swapped = fa.slice(); swapped.set(fb.subarray(4, 4 + SESSION_BYTES), 4);
+  await assert.rejects(createOpener(keys).open(swapped), code('AUTH'));
+  // sahte oturum tuzlu çerçeveler anahtar önbelleğine girmez; doğrulanan oturum girer
+  const o = createOpener(keys, { maxSenders: 4 });
+  await o.open(fa);
+  for (let i = 0; i < 20; i++) {
+    const f = fa.slice(); f.set(nodeCrypto.randomBytes(SESSION_BYTES), 4);
+    await assert.rejects(o.open(f), code('AUTH'));
+  }
+  assert.equal(o.cachedKeys(), 1, 'yalnız doğrulanmış oturum önbellekte');
+  assert.equal(dec.decode((await o.open(await a.seal(enc.encode('sonra')))).plaintext), 'sonra');
 });
 
 test('crypto: parola kipi (PBKDF2-HMAC-SHA-256) node:crypto ile aynı; tur sınırı ve NFC', async () => {
