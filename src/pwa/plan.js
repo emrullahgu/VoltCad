@@ -191,11 +191,6 @@ export function installMode(env = {}) {
   return 'unsupported';
 }
 
-/** iPhone/iPad (iPadOS 13+ masaüstü kimliğiyle gelir: MacIntel + dokunma) */
-export function isIos(userAgent = '', platform = '', maxTouchPoints = 0) {
-  return /iPad|iPhone|iPod/.test(userAgent) || (platform === 'MacIntel' && maxTouchPoints > 1);
-}
-
 /**
  * Etkin dil için önbelleğe alınacak gruplar (kaynak dil: yok). Plan verilmezse aday döner (SW bilinmeyen grubu yok sayar).
  * Gerekçe: ilk ziyarette katalog parçaları SW sayfayı denetlemeden önce iner ve yakalanmaz; sayfa SW hazır olunca ister.

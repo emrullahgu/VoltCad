@@ -11,7 +11,8 @@
 // Komutlar: PWADURUM / PWASTATUS (çevrimdışı önbellek ve depolama), UYGULAMAYUKLE / PWAINSTALL, GUNCELLEMEDENETLE / PWAUPDATE.
 import { registerCommand, registerAction, registerMenuItem, registerInit, getHost } from '../ext-api.js';
 import { t, getLang, langInfo, onLangChange } from '../i18n.js';
-import { shouldNotifyUpdate, shouldCheckUpdate, installMode, isIos, warmGroups, statusRows, fmtMB, sortGroupIds } from '../pwa/plan.js';
+import { platform } from '../platform.js';
+import { shouldNotifyUpdate, shouldCheckUpdate, installMode, warmGroups, statusRows, fmtMB, sortGroupIds } from '../pwa/plan.js';
 
 const HAS_DOM = typeof document !== 'undefined' && typeof window !== 'undefined' && typeof navigator !== 'undefined';
 const DESKTOP = HAS_DOM && !!window.desktop;
@@ -35,7 +36,7 @@ function standalone() {
 function currentInstallMode() {
   return installMode({
     desktop: DESKTOP, standalone: standalone(), hasPrompt: !!deferredPrompt, secure: !!window.isSecureContext,
-    ios: isIos(navigator.userAgent, navigator.platform, navigator.maxTouchPoints || 0),
+    ios: platform() === 'ios', // algılama tek yerde: src/platform.js (iPadOS masaüstü kimliği dahil)
   });
 }
 

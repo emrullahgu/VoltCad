@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   classifyAsset, buildPlan, budgetReport, firstVisitBytes, localeOf, baseName, swSource, shouldNotifyUpdate, shouldCheckUpdate,
-  installMode, isIos, warmGroups, statusRows, fmtMB, sortGroupIds, FIRST_VISIT_BUDGET, META_CACHE_NAME, SHELL_FILES,
+  installMode, warmGroups, statusRows, fmtMB, sortGroupIds, FIRST_VISIT_BUDGET, META_CACHE_NAME, SHELL_FILES,
 } from '../src/pwa/plan.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -158,7 +158,7 @@ test('shouldCheckUpdate: 60 dk aralık', () => {
   assert.equal(shouldCheckUpdate(1000, 1500, 400), true);
 });
 
-test('installMode / isIos', () => {
+test('installMode', () => {
   assert.equal(installMode({ desktop: true, hasPrompt: true }), 'desktop');
   assert.equal(installMode({ standalone: true, hasPrompt: true }), 'installed');
   assert.equal(installMode({ secure: false, hasPrompt: true }), 'insecure');
@@ -166,10 +166,6 @@ test('installMode / isIos', () => {
   assert.equal(installMode({ secure: true, ios: true }), 'ios-manual');
   assert.equal(installMode({ secure: true }), 'unsupported');
   assert.equal(installMode(), 'unsupported');
-  assert.equal(isIos('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'), true);
-  assert.equal(isIos('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'MacIntel', 5), true, 'iPadOS masaüstü kimliği');
-  assert.equal(isIos('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'MacIntel', 0), false);
-  assert.equal(isIos('Mozilla/5.0 (Linux; Android 15)', 'Linux armv8l', 5), false);
 });
 
 test('warmGroups / statusRows / fmtMB', () => {
