@@ -103,15 +103,21 @@ async function doRequest(net, p, emit) {
     const head = { id: p.id, status: res.status, headers: pickHeaders(res.headers) };
     const stream = p.stream !== false;
     if (stream) emit('head', head);
-    let n = 0, size = 0, text = '';
+    let n = 0, size = 0, text = '', carry = '';
     const dec = new TextDecoder();
     const reader = res.body && typeof res.body.getReader === 'function' ? res.body.getReader() : null;
-    const push = (s) => {
-      if (!s) return;
+    // anahtar iki parçaya bölünmüş gelebilir: her parçanın son (anahtar uzunluğu - 1) karakteri bir sonrakine bekletilir
+    const hold = key && key.length >= 8 ? key.length - 1 : 0;
+    const push = (s, final = false) => {
       size += s.length;
       if (size > MAX_RESPONSE) throw Object.assign(new Error(t('Yanıt çok büyük')), { code: 'TOO_BIG' });
-      const clean = scrub(s, key);
-      if (stream) emit('chunk', { id: p.id, seq: n++, text: clean }); else text += clean;
+      const x = scrub(carry + s, key);
+      let cut = final ? x.length : Math.max(0, x.length - hold);
+      if (cut > 0 && cut < x.length && /[\udc00-\udfff]/.test(x[cut])) cut--; // vekil çifti bölünmesin
+      carry = x.slice(cut);
+      const out = x.slice(0, cut);
+      if (!out) return;
+      if (stream) emit('chunk', { id: p.id, seq: n++, text: out }); else text += out;
     };
     try {
       if (reader) {
@@ -120,8 +126,8 @@ async function doRequest(net, p, emit) {
           if (r.done) break;
           push(dec.decode(r.value, { stream: true }));
         }
-        push(dec.decode());
-      } else push(await res.text());
+        push(dec.decode(), true);
+      } else push(await res.text(), true);
     } catch (err) {
       if (ctrl.signal.aborted) throw Object.assign(new Error(t('İptal edildi')), { code: 'CANCELLED' });
       throw err.code ? err : Object.assign(new Error(scrub((err && err.message) || err, key)), { code: 'NET' });

@@ -225,6 +225,7 @@ Plan: `docs/arastirma/2026-12-13-dalga-4-plani.md`. Çizim verisi ve kişisel ve
 | Render sahnesi `vcrender/1`: kameralar (glTF 2.0 kamera modeli), EV pozlama, ışık sahnesi bağı (RSAHNE, RKAMERA) | [renderscene](docs/features/renderscene.md) |
 | B-rep modülü (OCCT WASM) çalışma zamanı: onaylı tek seferlik indirme, SHA-256 doğrulama, yerel önbellek, işçi + satır içi yedek (OCCT komutu) | [brep-runtime](docs/features/brep-runtime.md) |
 | Dokunmatik kabuk: telefonda 3 noktalı alt sayfa, tablette çekmece örtüsü, güvenli alan, klavye payı, ≥ 44 px hedefler (DOKUNMATIK, DOKUNHEDEF) | [touch-shell](docs/features/touch-shell.md) |
+| Yapay zekâ ajanı sağlayıcıları (AJANSAGLAYICI): Anthropic Claude, OpenAI uyumlu uç noktalar (Azure, yerel sunucular), yerel Ollama; kendi anahtarınız, modeller listeden, bulut varsayılan kapalı (sağlayıcı + proje başına rıza), akış ve araç kullanımı | [agent-providers](docs/features/agent-providers.md) |
 
 ## Kurulum
 

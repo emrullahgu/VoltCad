@@ -198,6 +198,7 @@ export async function readStream(res, onText, signal = null) {
         const s = typeof r.value === 'string' ? r.value : dec.decode(r.value, { stream: true });
         if (s) onText(s);
       }
+      if (signal?.aborted) throw cancelled();
       const tail = dec.decode();
       if (tail) onText(tail);
     } finally {
