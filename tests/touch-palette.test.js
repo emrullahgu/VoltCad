@@ -308,8 +308,14 @@ test('İngilizce katalog: yeni anahtarlar çevrilmiş ve yer tutucular korunmuş
   const en = JSON.parse(read('src/locales/en/w4b-dokunmatik-palet.json'));
   const ph = (s) => (s.match(/\{\w+\}/g) || []).sort().join(',');
   for (const [k, v] of Object.entries(en)) {
-    assert.ok(v && typeof v === 'string', k);
-    assert.equal(ph(v), ph(k), k);
+    const forms = typeof v === 'string' ? [v] : Object.values(v || {});
+    assert.ok(forms.length && forms.every((x) => typeof x === 'string' && x), k);
+    for (const f of forms) assert.equal(ph(f), ph(k), k);
   }
+  // her yeni t()/tn() anahtarı (touchpalette.js) İngilizce katalogda ya da mevcut kataloglarda
+  const all = Object.assign({}, ...fs.readdirSync(new URL('../src/locales/en/', import.meta.url)).filter((f) => f.endsWith('.json') && !f.startsWith('_'))
+    .map((f) => JSON.parse(read('src/locales/en/' + f))));
+  const keys = [...read('src/ext/touchpalette.js').matchAll(/\b(?:t|tn|N_)\('((?:[^'\\]|\\.)*)'/g)].map((m) => m[1]);
+  for (const k of keys) assert.ok(all[k], 'çevirisi yok: ' + k);
   assert.ok(en['Komut paleti']);
 });

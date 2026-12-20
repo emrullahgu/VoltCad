@@ -1,1 +1,18 @@
-{"Komut paleti":"Command palette"}
+{
+  "Komut paleti": "Command palette",
+  "Dokunmatik arayüz": "Touch interface",
+  "Dokunma hedefi denetimi": "Touch target audit",
+  "eklenti": "plugin",
+  "menü": "menu",
+  "İnceleme modunda bu komut kullanılamaz: {cmd}": "This command is not available in review mode: {cmd}",
+  "Komut çalıştırılamadı: {msg}": "Command could not be run: {msg}",
+  "Seçenek çipleri ve komut paleti düğmesi: 0 otomatik (dokunmatik arayüzde), 1 her zaman, 2 hiçbir zaman": "Option chips and command palette button: 0 automatic (in the touch interface), 1 always, 2 never",
+  "Komut ya da açıklama yazın (ör. daire, ÇİZGİ, olcu)": "Type a command or description (e.g. circle, LINE, dim)",
+  "Kapat (Esc)": "Close (Esc)",
+  "Eşleşen komut yok": "No matching command",
+  "{n} komut": { "one": "{n} command", "other": "{n} commands" },
+  "İnceleme modu: {n} komut gizlendi": { "one": "Review mode: {n} command hidden", "other": "Review mode: {n} commands hidden" },
+  "varsayılan seçenek": "default option",
+  "Komut seçenekleri": "Command options",
+  "Komut paleti (KOMUTARA)": "Command palette (KOMUTARA)"
+}

@@ -196,7 +196,7 @@ function refresh() {
   input.setAttribute('aria-expanded', String(results.length > 0));
   const hidden = review ? entries.length - (filter ? entries.filter(filter).length : entries.length) : 0;
   const parts = [tn('{n} komut', '{n} komut', results.length, { n: results.length })];
-  if (review && hidden) parts.push(tn('İnceleme modu: {n} düzenleme komutu gizlendi', 'İnceleme modu: {n} düzenleme komutu gizlendi', hidden, { n: hidden }));
+  if (review && hidden) parts.push(tn('İnceleme modu: {n} komut gizlendi', 'İnceleme modu: {n} komut gizlendi', hidden, { n: hidden }));
   foot.textContent = parts.join(' · ');
   setActive(results.length ? 0 : -1);
 }
@@ -296,8 +296,9 @@ registerInit(() => {
   applyChipPref();
 
   // İstem her değiştiğinde (araç başlangıcı, seçenek, adım) çipleri yeniden kur
-  let raf = 0;
-  const schedule = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; renderChips(); }); };
+  // İstem bir adımda birkaç kez değişebilir: tek görevde toplanır. (rAF değil: gizli sekmede rAF durur, çipler bayat kalırdı.)
+  let pending = 0;
+  const schedule = () => { if (pending) return; pending = setTimeout(() => { pending = 0; renderChips(); }, 0); };
   new MutationObserver(schedule).observe(promptEl, { childList: true, characterData: true, subtree: true });
   renderChips();
 });
