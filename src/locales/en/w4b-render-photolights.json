@@ -13,5 +13,10 @@
   "IES yazıcı: ışık yayan alan boyutu yok; açıklık 0 (nokta kaynak) yazıldı": "IES writer: no luminous area dimensions; opening written as 0 (point source)",
   "IES yazıcı: zorunlu [{key}] anahtarı boştu; N/A yazıldı": "IES writer: required [{key}] keyword was empty; N/A written",
   "IES yazıcı: TILT tablosu yazılmadı (TILT=NONE)": "IES writer: TILT table not written (TILT=NONE)",
-  "Kaynak dosya: {w}": "Source file: {w}"
+  "Kaynak dosya: {w}": "Source file: {w}",
+  "Işık sınırı ({max}) aşıldı; {n} armatür ışığı eklenmedi": "Light limit ({max}) exceeded; {n} luminaire lights were not added",
+  "Fotometrik ışık üst verisi büyük; üretim değerleri saklanmadı (yeniden üretimde çizimdeki kısma ve grup yazılır)": "Photometric light metadata is large; generated values were not stored (regenerating writes the dimming and group from the drawing)",
+  "Fotometrik ışık üst verisi sahne ek alanı sınırını aşıyor; ışık başına üst veri yazılmadı": "Photometric light metadata exceeds the scene extras limit; per-light metadata was not written",
+  "Fotometrik ışık üst verisi yazılmadı (sahne ek alanı dolu)": "Photometric light metadata was not written (scene extras are full)",
+  "IES yazıcı: geçersiz dosya üretim türü yok sayıldı ({v}); {d} yazıldı": "IES writer: invalid file generation type ignored ({v}); {d} written"
 }

@@ -27,6 +27,7 @@ import { prepareInstance, intensityC, lampSetFlux } from '../light/illum.js';
 import { luminousFlux } from '../photometry.js';
 import { parsePhotometryEx } from '../light/phfile.js';
 import { quatFromBasis, zUpToYUp } from './camera.js';
+import { LIMITS } from './scene.js';
 
 const D2R = Math.PI / 180;
 const FOUR_PI = 4 * Math.PI;
@@ -36,6 +37,11 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const SPOT_RULES = Object.freeze({ maxUpward: 0.05, maxPeakGamma: 30, maxFieldHalf: 85, beam: 0.5, field: 0.1 });
 /** Sahne extras anahtarı: ışık kimliği → fotometrik üst veri */
 export const EXTRAS_KEY = 'photolights';
+/** Fotometrik ışık kimliği öneki (ayrılmış: extras kaybolursa ışıklar bu önekle tanınır) */
+export const ID_PREFIX = 'pl:';
+/** extras.photolights biçim sürümü */
+export const EXTRAS_VERSION = 2;
+const ID_MAX = 64;
 
 // ------------------------------------------------------------------ temel bağıntılar
 
@@ -57,8 +63,8 @@ const statsCache = new WeakMap(); // ph → istatistik (k = 1)
 /**
  * Dağılım istatistikleri (k = 1, dosyadaki mutlak şiddetler):
  * {flux, upFlux, upward, Imax, peakGamma, peakC, axial, beamHalf, fieldHalf, beamHalfMin, beamHalfMax, perPlane: [{C, beam, field}]}
- * Açılar derece. Işın / alan yarı açısı her C düzleminde γ = 0'dan dışa doğru şiddetin eşiğin altına ilk düştüğü açıdır
- * (doğrusal enterpolasyon); eşiğe hiç düşmezse 180°.
+ * Açılar derece. Işın / alan yarı açısı her C düzleminde düzlemin tepe şiddetinin γ'sından dışa doğru şiddetin eşiğin
+ * altına ilk düştüğü açıdır (doğrusal enterpolasyon); eşiğe hiç düşmezse 180°, düzlem eşiğe hiç ulaşmazsa 0.
  * @param {object} ph tip C fotometri @param {{dC?: number, dG?: number}} [o] örnekleme adımları (derece)
  */
 export function distributionStats(ph, { dC = 15, dG = 0.25 } = {}) {
@@ -91,8 +97,14 @@ export function distributionStats(ph, { dC = 15, dG = 0.25 } = {}) {
     }
     return v;
   });
+  // Eşik kesişimi: düzlemin tepe şiddetinden (argmax) dışa doğru ilk düşüş — eksen şiddeti eşiğin altında kalan
+  // eksen dışı tepeli dağılımlarda da ışın kenarı tepenin dış yanında ölçülür (CIE 121 / IES RP-16: %50 · I_max).
+  // Düzlem eşiğe hiç ulaşmıyorsa 0; tepeden sonra eşiğin altına hiç düşmüyorsa 180°.
   const cross = (v, thr) => {
-    for (let j = 1; j <= nG; j++) {
+    let jm = 0;
+    for (let j = 1; j <= nG; j++) if (v[j] > v[jm] + 1e-12) jm = j;
+    if (!(v[jm] >= thr)) return 0;
+    for (let j = jm + 1; j <= nG; j++) {
       if (v[j] < thr) {
         const a = v[j - 1], b = v[j];
         // a ≥ thr > b: doğrusal kesişim
@@ -184,6 +196,34 @@ export function worldMToScene(p, { unitM = 0.001, origin = [0, 0, 0] } = {}) {
   return nz(zUpToYUp([p[0] - origin[0] * unitM, p[1] - origin[1] * unitM, p[2] - origin[2] * unitM]));
 }
 
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+/** 6 anlamlı haneye yuvarlar (sahne üst verisi için; −0 → 0) */
+const r6 = (v) => { const x = +(+v).toPrecision(6); return x === 0 || !Number.isFinite(x) ? 0 : x; };
+/**
+ * C0 açısının başvuru ekseni (sahne, Y yukarı): sahne +X'in ışık eksenine dik izdüşümü; eksen +X'e yakınsa (|d_x| > 0,9)
+ * sahne −Z'nin izdüşümü. Yalnız ışık yönünden türetilir; böylece düğüm dönüşü tek açıyla saklanabilir.
+ */
+export function c0Reference(direction) {
+  const d = norm(direction);
+  const base = Math.abs(d[0]) > 0.9 ? [0, 0, -1] : [1, 0, 0];
+  const p = dot3(base, d);
+  return norm([base[0] - p * d[0], base[1] - p * d[1], base[2] - p * d[2]]);
+}
+/** C0 yönünün (sahne) başvuru eksenine göre ışık ekseni çevresindeki açısı [°], 1e-4°'ye yuvarlanmış */
+export function c0AngleDeg(direction, c0) {
+  const d = norm(direction), ref = c0Reference(d), b = cross3(d, ref);
+  const a = Math.round((Math.atan2(dot3(c0, b), dot3(c0, ref)) / D2R) * 1e4) / 1e4;
+  return a === 0 || a === -180 ? Math.abs(a) : a;
+}
+/** Işık düğümü dördeyi (glTF) ışık yönü ve C0 açısından: yerel −Z = ışık ekseni, yerel +X = C0 */
+export function rotationFromDirection(direction, aDeg = 0) {
+  const d = norm(direction), ref = c0Reference(d), b = cross3(d, ref);
+  const a = (+aDeg || 0) * D2R, ca = Math.cos(a), sa = Math.sin(a);
+  const X = [ca * ref[0] + sa * b[0], ca * ref[1] + sa * b[1], ca * ref[2] + sa * b[2]];
+  const Zn = d.map((v) => -v);
+  return nz(quatFromBasis(X, cross3(Zn, X), Zn));
+}
+
 /**
  * Tek armatür örneği → vcrender/1 ışığı + üst veri.
  * @param {object} inst illum.js armatür örneği (x, y, z m; rotZ, tilt, roll rad; s; fluxScale) — {dim?, group?, ref?, uid?, id?} isteğe bağlı
@@ -237,14 +277,16 @@ export function photoLightFromInstance(inst, type = null, o = {}) {
   if (ap.spot) light.spot = { ...ap.spot };
   const meta = {
     source: 'photolights', typeId: String(ty.id ?? ''), profile: ty.hash || (ty.id != null ? `type:${ty.id}` : null), file: ty.file || ph.fileName || '',
-    scale: k, flux: stats.flux * k, peak: stats.Imax * k, approx: ap.approx, reason: ap.reason,
+    scale: k, flux: stats.flux * k, peak: stats.Imax * k, flux1: stats.flux, peak1: stats.Imax, approx: ap.approx, reason: ap.reason,
     beamDeg: 2 * stats.beamHalf, fieldDeg: 2 * stats.fieldHalf, upward: stats.upward,
-    rotation, mirror: s < 0,
+    rotation, c0Deg: c0AngleDeg(direction, Xn), mirror: s < 0,
     ...(emit ? { emit: { area: emit.area, count: emit.count, shape: emit.shape } } : {}),
   };
   if (ph.absolute) meta.absolute = true;
   const lamp = lampSetFlux(ph, ty.lampSet ?? 0);
   if (lamp.flux > 0) meta.lampFlux = lamp.flux * (ty.fluxScale ?? 1) * (inst.fluxScale ?? 1);
+  // üretilen (çizimden gelen) değerler: yeniden üretimde kullanıcının render sahnesindeki düzenlemesini ayırt etmek için
+  meta.gen = { dim: light.dim, group: light.group, name: light.name, fs: Number.isFinite(+inst.fluxScale) ? +inst.fluxScale : 1 };
   return { light, meta, warnings };
 }
 
@@ -264,7 +306,8 @@ export function photoLightsFromInstances(instances, types = null, o = {}) {
     if (!ty?.ph) { skipped++; warnings.push(t('Armatür {n}: tip ya da fotometri yok; ışık üretilmedi', { n: i })); continue; }
     let r;
     try { r = photoLightFromInstance(inst, ty, { ...o, id: undefined }); } catch (err) { skipped++; warnings.push(t('Armatür {n}: {message}', { n: i, message: err.message })); continue; }
-    let id = r.light.ref != null ? `pl:${r.light.ref}` : `pl:${i}`;
+    // kimlik ≤ 64 karakter (scene.js normLight kimliği 64'te keser; extras anahtarıyla eşleşmeli)
+    let id = (r.light.ref != null ? `pl:${r.light.ref}` : `pl:${i}`).slice(0, ID_MAX - 8);
     while (seen.has(id)) id += '_';
     seen.add(id);
     r.light.id = id;
@@ -275,39 +318,141 @@ export function photoLightsFromInstances(instances, types = null, o = {}) {
   return { lights, meta, warnings, skipped };
 }
 
+// ------------------------------------------------------------------ sahneye yazma (extras.photolights, sıkıştırılmış)
+//
+// extras.photolights = {v: 2, types: [tip kaydı], lights: {kimlik: ışık kaydı}, truncated?: true}
+//   tip kaydı (ortak, k = 1):  {typeId, profile, file, n (üretilen ad), k (ilk ışığın çarpanı), flux1, peak1, approx, reason,
+//                               beamDeg, fieldDeg, upward, absolute?, lampFlux1?, emit?}
+//   (nogen: true → ışık kayıtlarında d / g yok; truncated: true → ışık tablosu yok)
+//   ışık kaydı (yalnız farklar): {t: tip sırası, k? (tipinkinden farklıysa), a? (C0 açısı °, ≠ 0), m? (ayna 1), f? (örnek akı
+//                               ölçeği ≠ 1), d? (üretilen kısma ≠ 1), g? (üretilen grup)}
+// Sayılar 6 anlamlı haneye yuvarlanır. Düğüm dönüşü ışık yönü + C0 açısından yeniden kurulur (rotationFromDirection).
+// Sahnenin bütün extras'ı LIMITS.extrasChars'ı (scene.js plain) aşarsa normalizeScene bütün extras'ı atar; bunu önlemek için
+// sırayla üretim değerleri (nogen), ışık tablosu (truncated: true; ışıklar ID_PREFIX ile tanınır) bırakılır; o da yetmezse
+// fotometrik üst veri yazılmaz. Her adımda uyarı verilir.
+
+const TYPE_FIELDS = ['approx', 'reason', 'beamDeg', 'fieldDeg', 'upward'];
+
+function typeRecord(m, L0) {
+  const k = +m.scale || 0;
+  const rec = {
+    typeId: String(m.typeId ?? ''), profile: m.profile ?? null, file: String(m.file ?? ''), n: String(L0.name ?? ''), k: r6(k),
+    flux1: r6(m.flux1 ?? (k > 0 ? m.flux / k : 0)), peak1: r6(m.peak1 ?? (k > 0 ? m.peak / k : 0)),
+  };
+  for (const f of TYPE_FIELDS) rec[f] = typeof m[f] === 'number' ? r6(m[f]) : (m[f] ?? null);
+  if (m.absolute) rec.absolute = true;
+  const fs = Number.isFinite(+m.gen?.fs) && +m.gen.fs > 0 ? +m.gen.fs : 1;
+  if (+m.lampFlux > 0) rec.lampFlux1 = r6(m.lampFlux / fs);
+  if (m.emit) rec.emit = { area: r6(m.emit.area), count: m.emit.count | 0, shape: m.emit.shape ?? null };
+  return rec;
+}
+
+/** Kayıtlı (önceki) fotometrik ışık bilgisi: {ids: Set|null (null → önekle tanı), recs, types} */
+function storedPhoto(S) {
+  const x = S?.extras?.[EXTRAS_KEY];
+  if (!x || typeof x !== 'object' || x.v !== EXTRAS_VERSION) return { ids: null, recs: {}, types: [], nogen: true };
+  const recs = x.lights && typeof x.lights === 'object' && !x.truncated ? x.lights : null;
+  return { ids: recs ? new Set(Object.keys(recs)) : null, recs: recs || {}, types: Array.isArray(x.types) ? x.types : [], nogen: !!x.nogen };
+}
+const genOf = (rec, types) => ({ dim: rec.d ?? 1, group: rec.g ?? null, name: types[rec.t]?.n ?? '' });
+
 /**
- * Üretilen ışıkları sahneye yazar: önceki fotometrik ışıklar (extras.photolights'ta kayıtlı kimlikler) çıkarılır, yenileri
- * eklenir. Aynı kimlikli eski ışığın kullanıcı ayarları (dim, group, name) `keep` ile korunur. Kullanıcının elle eklediği
- * ışıklara dokunulmaz. Sahne yerinde değişir ve döner.
- * @param {object} S vcrender/1 @param {{lights, meta}} res photoLightsFromInstances çıktısı
- * @param {{keep?: boolean}} [o]
+ * Üretilen ışıkları sahneye yazar: önceki fotometrik ışıklar çıkarılır, yenileri eklenir. Önceki fotometrik ışıklar
+ * extras.photolights'taki kimliklerdir; bu tablo yoksa (extras kaybolmuş ya da kırpılmış) `pl:` önekli ışıklardır.
+ * `keep` (varsayılan) ile eski ışığın dim / group / name değeri yalnız kullanıcı render sahnesinde değiştirdiyse (kayıtlı
+ * üretim değerinden farklıysa) korunur; değilse çizimden gelen yeni değer yazılır. Kullanıcının elle eklediği ışıklara
+ * dokunulmaz. Işık sayısı LIMITS.lights ile sınırlıdır (fazlası eklenmez, uyarı verilir). Sahne yerinde değişir ve döner.
+ * @param {object} S vcrender/1 @param {{lights, meta, warnings?}} res photoLightsFromInstances çıktısı
+ * @param {{keep?: boolean, warnings?: string[]}} [o] uyarılar o.warnings'e, yoksa res.warnings'e eklenir
  */
-export function applyPhotoLights(S, res, { keep = true } = {}) {
+export function applyPhotoLights(S, res, { keep = true, warnings = null } = {}) {
+  const warn = Array.isArray(warnings) ? warnings : Array.isArray(res?.warnings) ? res.warnings : [];
   S.extras = S.extras && typeof S.extras === 'object' ? S.extras : {};
-  const prevMeta = S.extras[EXTRAS_KEY] && typeof S.extras[EXTRAS_KEY] === 'object' ? S.extras[EXTRAS_KEY] : {};
+  const st = storedPhoto(S);
+  const isPrev = (L) => (st.ids ? st.ids.has(L?.id) : String(L?.id ?? '').startsWith(ID_PREFIX));
   const prev = new Map();
   const others = [];
-  for (const L of S.lights || []) { if (Object.prototype.hasOwnProperty.call(prevMeta, L.id)) prev.set(L.id, L); else others.push(L); }
+  for (const L of S.lights || []) { if (isPrev(L)) prev.set(L.id, L); else others.push(L); }
   const taken = new Set(others.map((L) => L.id));
-  const meta = {};
+  const room = Math.max(0, LIMITS.lights - others.length);
+  const types = [], typeIdx = new Map(), recs = {};
   const added = [];
-  for (const L0 of res?.lights || []) {
+  const src = res?.lights || [];
+  if (src.length > room) warn.push(t('Işık sınırı ({max}) aşıldı; {n} armatür ışığı eklenmedi', { max: LIMITS.lights, n: src.length - room }));
+  for (const L0 of src.slice(0, room)) {
     const L = { ...L0 };
-    const old = prev.get(L.id);
-    if (keep && old) {
-      if (old.dim != null) L.dim = old.dim;
-      if (old.group != null) L.group = old.group;
-      if (old.name) L.name = old.name;
-    }
-    const m = res.meta?.[L0.id];
     while (taken.has(L.id)) L.id += '_';
     taken.add(L.id);
+    const old = prev.get(L.id), oldRec = st.recs[L.id];
+    if (keep && old && oldRec && !st.nogen) {
+      const g = genOf(oldRec, st.types);
+      if (old.dim != null && Math.abs(old.dim - g.dim) > 1e-6) L.dim = old.dim;
+      if ((old.group ?? null) !== g.group) L.group = old.group ?? null;
+      if ((old.name ?? '') !== g.name) L.name = old.name ?? '';
+    }
     added.push(L);
-    if (m) meta[L.id] = m;
+    const m = res.meta?.[L0.id];
+    const rec = {};
+    if (m) {
+      const tr = typeRecord(m, L0);
+      const key = JSON.stringify({ ...tr, k: 0 });
+      let ti = typeIdx.get(key);
+      if (ti == null) { ti = types.length; types.push(tr); typeIdx.set(key, ti); }
+      rec.t = ti;
+      const k = r6(m.scale);
+      if (k !== types[ti].k) rec.k = k;
+      const a = Number.isFinite(m.c0Deg) ? m.c0Deg : 0;
+      if (a !== 0) rec.a = a;
+      if (m.mirror) rec.m = 1;
+      if (Number.isFinite(+m.gen?.fs) && +m.gen.fs !== 1) rec.f = r6(m.gen.fs);
+    }
+    if ((L0.dim ?? 1) !== 1) rec.d = r6(L0.dim);
+    if (L0.group != null) rec.g = String(L0.group);
+    recs[L.id] = rec;
   }
   S.lights = [...others, ...added];
-  S.extras[EXTRAS_KEY] = meta;
+  S.extras[EXTRAS_KEY] = { v: EXTRAS_VERSION, types, lights: recs };
+  const size = () => { try { return JSON.stringify(S.extras).length; } catch { return Infinity; } };
+  if (size() > LIMITS.extrasChars) {
+    // 1. adım: üretim değerleri (d, g) bırakılır — düğüm dönüşü ve ölçek kalır; yeniden üretimde çizim değerleri yazılır
+    for (const r of Object.values(recs)) { delete r.d; delete r.g; }
+    S.extras[EXTRAS_KEY] = { v: EXTRAS_VERSION, types, lights: recs, nogen: true };
+    warn.push(t('Fotometrik ışık üst verisi büyük; üretim değerleri saklanmadı (yeniden üretimde çizimdeki kısma ve grup yazılır)'));
+  }
+  if (size() > LIMITS.extrasChars) {
+    S.extras[EXTRAS_KEY] = { v: EXTRAS_VERSION, types, lights: {}, truncated: true };
+    warn.push(t('Fotometrik ışık üst verisi sahne ek alanı sınırını aşıyor; ışık başına üst veri yazılmadı'));
+    if (size() > LIMITS.extrasChars) {
+      delete S.extras[EXTRAS_KEY];
+      warn.push(t('Fotometrik ışık üst verisi yazılmadı (sahne ek alanı dolu)'));
+    }
+  }
   return S;
+}
+
+/**
+ * Sahnede kayıtlı bir fotometrik ışığın üst verisi (extras.photolights'tan açılmış): {typeId, profile, file, scale, flux,
+ * peak, lampFlux?, approx, reason, beamDeg, fieldDeg, upward, rotation, c0Deg, mirror, emit?, absolute?, gen} ya da null.
+ */
+export function photoLightMeta(S, id) {
+  const st = storedPhoto(S);
+  const rec = st.recs[id];
+  const L = (S?.lights || []).find((x) => x.id === id);
+  if (!rec || !L) return null;
+  const ty = st.types[rec.t];
+  const gen = st.nogen ? null : genOf(rec, st.types);
+  if (!ty) return { gen };
+  const k = rec.k ?? ty.k;
+  const a = rec.a ?? 0;
+  const out = {
+    source: 'photolights', typeId: ty.typeId, profile: ty.profile, file: ty.file, scale: k, flux: ty.flux1 * k, peak: ty.peak1 * k,
+    approx: ty.approx, reason: ty.reason, beamDeg: ty.beamDeg, fieldDeg: ty.fieldDeg, upward: ty.upward,
+    rotation: rotationFromDirection(L.direction, a), c0Deg: a, mirror: rec.m === 1, gen,
+  };
+  if (ty.lampFlux1 > 0) out.lampFlux = ty.lampFlux1 * (rec.f ?? 1);
+  if (ty.emit) out.emit = { ...ty.emit };
+  if (ty.absolute) out.absolute = true;
+  return out;
 }
 
 // ------------------------------------------------------------------ dosyadan doğrudan

@@ -43,7 +43,13 @@ k = fluxScale_tip · lampSetScale · fluxScale_örnek · TILT çarpanı
 
 ### Işık başına üst veri
 
-Punctual ışıkta bulunmayan bilgiler sahnenin `extras.photolights` alanında, ışık kimliğine göre saklanır. `.vcad` gidiş-dönüşünde korunur:
+Punctual ışıkta bulunmayan bilgiler sahnenin `extras.photolights` alanında saklanır ve `.vcad` gidiş-dönüşünde korunur. Sahnenin bütün `extras` alanı 200 000 karakterle sınırlıdır (scene.js `LIMITS.extrasChars`; aşılırsa `normalizeScene` bütün `extras`'ı atar). Bu yüzden kayıt sıkıştırılmıştır: ortak bilgiler tip tablosunda, ışık başına yalnız farklar durur, sayılar 6 anlamlı haneye yuvarlanır. 25 karakterlik UID'lerle 3000 ışık yaklaşık 177 000 karakter tutar.
+
+```
+extras.photolights = { v: 2, types: [tip kaydı], lights: { "<kimlik>": ışık kaydı } }
+```
+
+Tam üst veriyi `photoLightMeta(S, kimlik)` açar:
 
 | Alan | Anlamı |
 |---|---|
@@ -52,14 +58,22 @@ Punctual ışıkta bulunmayan bilgiler sahnenin `extras.photolights` alanında, 
 | `flux`, `peak` | Armatür akısı (lm) ve tepe şiddet (cd), k dahil |
 | `lampFlux` | Seçilen lamba setinin akısı × akı ölçekleri (lm) |
 | `approx`, `reason` | `spot` / `point`; nokta seçildiyse neden: `upward`, `peak`, `wide` |
-| `beamDeg`, `fieldDeg`, `upward` | Işın ve alan açısı (tam açı, °), yukarı akı oranı |
-| `rotation` | Işık düğümü dördeyi (glTF): yerel −Z ışık ekseni, yerel +X C0 yönü |
+| `beamDeg`, `fieldDeg`, `upward` | Işın ve alan açısı (tam açı, °), yukarı akı oranı (tip başına) |
+| `rotation` | Işık düğümü dördeyi (glTF): yerel −Z ışık ekseni, yerel +X C0 yönü. Saklanmaz; ışık yönü ve `c0Deg` açısından kurulur (`rotationFromDirection`). |
+| `c0Deg` | C0 yönünün ışık ekseni çevresindeki açısı (°). Başvuru: sahne +X'in eksene dik izdüşümü; eksen +X'e yakınsa sahne −Z'nin. |
 | `mirror` | Aynalı ekleme: C90 yönü yerel −Y'dir |
 | `emit` | L3D ışık yayan nesneleri: toplam alan (m²), sayı, tek nesnede şekil |
+| `gen` | Çizimden üretilen `dim`, `group`, `name` değerleri (aşağıya bakın) |
+
+Tip kaydı: `typeId`, `profile`, `file`, `n` (üretilen ad), `k`, `flux1`, `peak1` (k = 1), `approx`, `reason`, `beamDeg`, `fieldDeg`, `upward`, isteğe bağlı `absolute`, `lampFlux1`, `emit`. Işık kaydı: `t` (tip sırası), ve yalnız gerekirse `k` (tipinkinden farklı çarpan), `a` (C0 açısı), `m` (ayna), `f` (örnek akı ölçeği), `d` (üretilen kısma), `g` (üretilen grup).
+
+**Sınırlar.** `applyPhotoLights` ışık sayısını `LIMITS.lights` (4096) ile sınırlar: kullanıcı ışıklarından sonra kalan yer kadar ışık eklenir, fazlası için uyarı verilir. Üst veri yine de `extras` sınırını aşarsa sırayla şunlar bırakılır, her adımda uyarı verilir: önce üretim değerleri (`nogen: true`), sonra ışık tablosu (`truncated: true`), en son bütün fotometrik üst veri. Başka birimlerin `extras` verisi hiçbir durumda silinmez.
+
+**Yeniden üretim.** Önceki fotometrik ışıklar `extras.photolights.lights` tablosundaki kimliklerdir. Tablo yoksa (kaybolmuş ya da kırpılmış), `pl:` önekli ışıklar fotometrik sayılır. Bu önek fotometrik ışıklara ayrılmıştır. Böylece kaydet / aç / yeniden üret döngüsünde ışıklar ikiye katlanmaz. `keep` seçeneği (varsayılan) eski ışığın `dim`, `group` ve `name` değerini yalnız kullanıcı bunu render sahnesinde değiştirdiyse korur. Bunu kayıtlı üretim değeriyle (`gen`) karşılaştırarak anlar. Değer değişmediyse çizimden gelen yeni değer yazılır. Böylece çizimdeki kısma, grup ya da tip değişikliği render sahnesine ulaşır. Üretim değerleri saklanamadıysa (`nogen`) çizimdeki değerler yazılır.
 
 ### Spot mu, nokta mı?
 
-Işın ve alan açıları CIE 121:1996 eşikleriyle bulunur: şiddetin tepe değerin %50'sine ve %10'una düştüğü açılar (madde numarası **doğrulanmalı**; IES RP-16 "beam angle / field angle" tanımları da aynı eşikleri kullanır). Her C düzleminde (15° aralık) γ = 0'dan dışa doğru ilk düşüş noktası alınır, sonra düzlemlerin ortalaması kullanılır.
+Işın ve alan açıları CIE 121:1996 eşikleriyle bulunur: şiddetin tepe değerin %50'sine ve %10'una düştüğü açılar (madde numarası **doğrulanmalı**; IES RP-16 "beam angle / field angle" tanımları da aynı eşikleri kullanır). Her C düzleminde (15° aralık) o düzlemin tepe şiddetinin γ açısından dışa doğru ilk düşüş noktası alınır, sonra düzlemlerin ortalaması kullanılır. Böylece eksen şiddeti tepenin yarısından az olan eksen dışı tepeli dağılımda da ışın kenarı tepenin dış yanında ölçülür. Eşiğe hiç ulaşmayan düzlem 0° sayılır.
 
 Spot yaklaşığı şu durumlarda kötüdür. O zaman akıyı koruyan nokta ışık verilir:
 
@@ -99,7 +113,7 @@ Yazıcı ayrıştırılmış tip C fotometriyi kabul eder: EULUMDAT, IES ya da o
 | Yatay açılar | Simetriye göre: dönel `0`, çeyrek `0…90`, C0–C180 `0…180`, C90–C270 `90…270`, simetri yok `0…360` |
 | Düşey açılar | Dosyadakiler. LM-63 tip C kuralı: 0 ya da 90°'de başlar, 90 ya da 180°'de biter. Değilse hata verilir. |
 
-Seçenekler: `lampSet` (set numarası ya da `'sum'`; şiddet Φ_set/Φ₁ ile ölçeklenir), `scale` (şiddete ek çarpan), `keywords`, `date`, `opening`, `tilt: false`, `fileGenType`, `maxLine`, `eol`, `sig`.
+Seçenekler: `lampSet` (set numarası ya da `'sum'`; şiddet Φ_set/Φ₁ ile ölçeklenir), `scale` (şiddete ek çarpan), `keywords`, `date`, `opening`, `tilt: false`, `fileGenType`, `maxLine`, `eol`, `sig`. `fileGenType` tek bir ondalık sayı olmalıdır (ör. `1.10000`) ve metni olduğu gibi yazılır. Başka bir değer verilirse (satır sonu, fazladan belirteç) yok sayılır, `1.00001` yazılır ve uyarı verilir.
 
 Sayılar üstel gösterimsiz ve 10 anlamlı haneyle yazılır. Gidiş-dönüş (EULUMDAT → IES → `parseIes`) bütün simetri türlerinde sınanır. Şiddet farkı I_max'a göre 1e-6'nın, akı farkı %0,5'in altındadır. Pratikte fark 1e-9'un altında kalır.
 

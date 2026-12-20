@@ -209,3 +209,18 @@ test('Geçersiz girdi: veri yok ya da düşey açılar LM-63 tip C aralığında
   const lower = parseIes(iesText({ v, hz: [0], cd: [[100, 90, 50, 0]] }));
   assert.doesNotThrow(() => parseIes(writeIes(lower).text));
 });
+
+test('Dosya üretim türü: geçerli sayı kodu olduğu gibi yazılır; satır sonu / fazladan belirteç reddedilir ve uyarılır', () => {
+  const ph = parseLdt(ldtFor(1), 'r.ldt');
+  const genLine = (text) => text.split('\r\n').find((l) => /^1 \S+ \S+$/.test(l));
+  const ok = writeIes(ph, { fileGenType: '1.10000' });
+  assert.equal(genLine(ok.text).split(' ')[1], '1.10000');
+  assert.ok(!ok.warnings.some((w) => /üretim türü/.test(w)));
+  assert.equal(genLine(writeIes(ph, { fileGenType: 1.00010 }).text).split(' ')[1], '1.0001');
+  for (const bad of ['1\r\n0 0', '1 2', 'abc', 'NaN']) {
+    const r = writeIes(ph, { fileGenType: bad });
+    assert.ok(r.warnings.some((w) => /üretim türü/.test(w)), `uyarı: ${JSON.stringify(bad)}`);
+    assertSameDistribution(ph, parseIes(r.text, 'r.ies'));
+    assert.equal(genLine(r.text).split(' ')[1], '1.00001');
+  }
+});

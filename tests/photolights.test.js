@@ -6,8 +6,9 @@ import assert from 'node:assert/strict';
 import {
   isotropicIntensity, dimmedIntensity, distributionStats, punctualApprox, cctFromPhotometry, l3dEmitter,
   photoLightFromInstance, photoLightsFromInstances, applyPhotoLights, photoLightFromText, beamFieldAngles, worldMToScene, EXTRAS_KEY,
+  photoLightMeta, rotationFromDirection, c0AngleDeg,
 } from '../src/render/photolights.js';
-import { emptyScene, normalizeScene, validateScene, effectiveLights, serializeScene } from '../src/render/scene.js';
+import { emptyScene, normalizeScene, validateScene, effectiveLights, serializeScene, LIMITS } from '../src/render/scene.js';
 import { basisFromQuat } from '../src/render/camera.js';
 import { parseLdt } from '../src/photometry.js';
 import { parsePhotometryEx } from '../src/light/phfile.js';
@@ -215,7 +216,7 @@ test('Toplu dönüşüm: kimlikler, eksik tip atlanır, sahneye yazma kullanıc�
   S.lights.push({ id: 'user1', name: 'Elle', type: 'point', color: [1, 1, 1], intensity: 50, dim: 1, translation: [0, 2, 0], direction: [0, -1, 0], group: null, ref: null });
   applyPhotoLights(S, res);
   assert.equal(S.lights.length, 5);
-  assert.equal(Object.keys(S.extras[EXTRAS_KEY]).length, 4);
+  assert.equal(Object.keys(S.extras[EXTRAS_KEY].lights).length, 4);
   // kullanıcı bir fotometrik ışığı kısar, sonra ışıklar yeniden üretilir: kısma korunur, eski fazlalık silinir
   S.lights.find((l) => l.id === 'pl:A').dim = 0.4;
   applyPhotoLights(S, photoLightsFromInstances(insts.slice(0, 1), types, { unitM: 1 }));
@@ -225,10 +226,11 @@ test('Toplu dönüşüm: kimlikler, eksik tip atlanır, sahneye yazma kullanıc�
   assert.equal(S.lights[1].dim, 1);
   // kullanıcı ışığıyla aynı kimlik çakışırsa yeni kimlik alır
   const S2 = emptyScene('m');
+  S2.extras[EXTRAS_KEY] = { v: 2, types: [], lights: {} }; // fotometrik tablo var, 'pl:A' onda değil → kullanıcı ışığı
   S2.lights.push({ ...S.lights[0], id: 'pl:A' });
   applyPhotoLights(S2, photoLightsFromInstances(insts.slice(0, 1), types, { unitM: 1 }));
   assert.deepEqual(S2.lights.map((l) => l.id), ['pl:A', 'pl:A_']);
-  assert.ok(S2.extras[EXTRAS_KEY]['pl:A_']);
+  assert.ok(S2.extras[EXTRAS_KEY].lights['pl:A_']);
 });
 
 test('Üretilen sahne şema doğrulamasından geçer ve .vcad gidiş-dönüşünde üst veri korunur', () => {
@@ -253,4 +255,115 @@ test('Renk sıcaklığı: "4000K" biçimi okunur, renk kodu (840) yorumlanmaz, e
   const r = photoLightFromText(rotLdt(cosN(2)), 'a.ldt', { cct: 6500 });
   assert.equal(r.light.cct, 6500);
   assert.equal(photoLightFromText(rotLdt(cosN(2)), 'a.ldt').light.cct, 4000);
+});
+
+test('Eksen dışı tepe (≤ 30°): ışın kenarı tepenin dış yanında ölçülür, eksenden değil', () => {
+  // dönel; tepe 20°'de, eksen şiddeti tepenin %40'ı: I = 400 + 600·exp(−((γ−20)/12)²) yaklaşığı yerine parçalı doğrusal
+  const f = (g) => (g <= 20 ? 400 + 600 * (g / 20) : g <= 50 ? 1000 - 900 * ((g - 20) / 30) : g <= 90 ? 100 * (1 - (g - 50) / 40) : 0);
+  const ph = parseLdt(rotLdt(f), 'off.ldt');
+  const s = distributionStats(ph);
+  near(s.peakGamma, 20, 0.5);
+  // %50 eşiği (500 cd) tepeden sonra: 1000 − 900·(γ−20)/30 = 500 → γ = 36,67°
+  near(s.beamHalf, 20 + (500 / 900) * 30, 0.3, 'ışın yarı açısı');
+  // %10 eşiği (100 cd): γ = 50°'den sonra düşer
+  near(s.fieldHalf, 50, 0.3, 'alan yarı açısı');
+  const ap = punctualApprox(ph);
+  assert.equal(ap.type, 'spot');
+  assert.ok(ap.spot.innerConeAngle > 30 * D2R, 'iç koni sıfır değil');
+});
+
+test('Dönüş ışık yönü + C0 açısından yeniden kurulur', () => {
+  const ty = typeFrom(rotLdt(cosN(4)));
+  for (const pose of [{}, { rotZ: 90 * D2R }, { rotZ: -37 * D2R, tilt: 25 * D2R }, { tilt: 90 * D2R }, { rotZ: 0.3, tilt: 0.4, roll: 0.2, s: -1 }]) {
+    const { light, meta } = photoLightFromInstance({ x: 0, y: 0, z: 3, rotZ: 0, tilt: 0, roll: 0, s: 1, ...pose }, ty, { unitM: 1 });
+    const q = rotationFromDirection(light.direction, meta.c0Deg);
+    const A = basisFromQuat(q), B = basisFromQuat(meta.rotation);
+    for (const ax of ['X', 'Y', 'Z']) for (let i = 0; i < 3; i++) near(A[ax][i], B[ax][i], 1e-5, `${JSON.stringify(pose)} ${ax}`);
+    assert.equal(c0AngleDeg(light.direction, B.X), meta.c0Deg);
+  }
+});
+
+test('Büyük yapı (> 500 armatür): kaydet / aç / yeniden üret ışık sayısını ve extras\'ı korur', () => {
+  const ty = typeFrom(rotLdt(cosN(4)));
+  const ty2 = typeFrom(rotLdt(cosN(8)), { id: 'T2', name: 'Tip 2', hash: 'phdef' });
+  const types = new Map([['T1', ty], ['T2', ty2]]);
+  const insts = Array.from({ length: 1200 }, (_, i) => ({
+    x: (i % 40) * 2.4, y: Math.floor(i / 40) * 2.4, z: 3, rotZ: (i % 4) * 90 * D2R, s: 1, typeId: i % 3 ? 'T1' : 'T2',
+    uid: `E${100000 + i}`, group: `K${i % 7}`, ...(i % 5 === 0 ? { fluxScale: 0.8 } : {}),
+  }));
+  const res = photoLightsFromInstances(insts, types, { unitM: 1 });
+  const S = emptyScene('m');
+  S.extras.baska = { birim: 'veri' }; // başka birimin ek verisi
+  S.lights.push({ id: 'user1', name: 'Elle', type: 'point', color: [1, 1, 1], intensity: 50, dim: 1, translation: [0, 2, 0], direction: [0, -1, 0], group: null, ref: null });
+  applyPhotoLights(S, res);
+  assert.ok(JSON.stringify(S.extras).length < LIMITS.extrasChars, `extras ${JSON.stringify(S.extras).length}`);
+  let back = normalizeScene(JSON.parse(JSON.stringify(serializeScene(S))));
+  assert.equal(back.lights.length, 1201);
+  assert.deepEqual(back.extras.baska, { birim: 'veri' });
+  assert.equal(Object.keys(back.extras[EXTRAS_KEY].lights).length, 1200);
+  // üst veri açılır: profil, ölçek, akı, dönüş
+  const id = 'pl:E100005';
+  const m = photoLightMeta(back, id), full = res.meta[id];
+  assert.equal(m.profile, full.profile);
+  near(m.scale, full.scale, 1e-6 * full.scale);
+  near(m.flux, full.flux, 1e-5 * full.flux);
+  near(m.lampFlux ?? 0, full.lampFlux ?? 0, 1e-5 * (full.lampFlux || 1));
+  const A = basisFromQuat(m.rotation), B = basisFromQuat(full.rotation);
+  for (let i = 0; i < 3; i++) near(A.X[i], B.X[i], 1e-5);
+  // yeniden üret: ışık sayısı sabit
+  applyPhotoLights(back, photoLightsFromInstances(insts, types, { unitM: 1 }));
+  assert.equal(back.lights.length, 1201);
+  back = normalizeScene(JSON.parse(JSON.stringify(serializeScene(back))));
+  applyPhotoLights(back, photoLightsFromInstances(insts, types, { unitM: 1 }));
+  assert.equal(back.lights.length, 1201);
+  assert.ok(back.extras[EXTRAS_KEY].types.length <= 4, 'tip tablosu ortak');
+});
+
+test('extras kaybolursa ışıklar pl: önekiyle tanınır (ikiye katlanmaz); ışık sınırı uyarıyla uygulanır', () => {
+  const ty = typeFrom(rotLdt(cosN(4)));
+  const insts = Array.from({ length: 20 }, (_, i) => ({ x: i, y: 0, z: 3, s: 1, type: ty, uid: `U${i}` }));
+  const S = applyPhotoLights(emptyScene('m'), photoLightsFromInstances(insts, null, { unitM: 1 }));
+  S.extras = {};
+  applyPhotoLights(S, photoLightsFromInstances(insts, null, { unitM: 1 }));
+  assert.equal(S.lights.length, 20);
+  // sınır: LIMITS.lights − kullanıcı ışıkları kadar eklenir
+  const S2 = emptyScene('m');
+  for (let i = 0; i < LIMITS.lights - 5; i++) S2.lights.push({ id: `u${i}`, name: '', type: 'point', color: [1, 1, 1], intensity: 1, dim: 1, translation: [0, 0, 0], direction: [0, -1, 0], group: null, ref: null });
+  const warnings = [];
+  applyPhotoLights(S2, photoLightsFromInstances(insts, null, { unitM: 1 }), { warnings });
+  assert.equal(S2.lights.length, LIMITS.lights);
+  assert.ok(warnings.some((w) => /sınırı/.test(w) && /15/.test(w)), JSON.stringify(warnings));
+  // ek alan sınırı: üst veri sığmazsa ışık tablosu bırakılır, başka birimlerin verisi korunur
+  const S3 = emptyScene('m');
+  S3.extras.baska = 'x'.repeat(LIMITS.extrasChars - 500);
+  const w3 = [];
+  applyPhotoLights(S3, photoLightsFromInstances(insts, null, { unitM: 1 }), { warnings: w3 });
+  assert.ok(JSON.stringify(S3.extras).length <= LIMITS.extrasChars);
+  assert.ok(w3.length >= 1);
+  const back = normalizeScene(JSON.parse(JSON.stringify(serializeScene(S3))));
+  assert.equal(back.extras.baska.length, LIMITS.extrasChars - 500);
+  applyPhotoLights(back, photoLightsFromInstances(insts, null, { unitM: 1 }));
+  assert.equal(back.lights.length, 20, 'önekle tanındı');
+});
+
+test('Yeniden üretim: çizimde değişen dim / grup / tip adı gelir; yalnız render sahnesinde düzenlenen değer korunur', () => {
+  const ty = typeFrom(rotLdt(cosN(4)));
+  const tyB = typeFrom(rotLdt(cosN(6)), { id: 'T9', name: 'Yeni tip', hash: 'phnew' });
+  const inst = { x: 0, y: 0, z: 3, s: 1, type: ty, uid: 'A', group: 'G1', dim: 1 };
+  const S = applyPhotoLights(emptyScene('m'), photoLightsFromInstances([inst], null, { unitM: 1 }));
+  assert.equal(S.lights[0].group, 'G1');
+  assert.equal(S.lights[0].name, 'Tip 1');
+  // çizimde değişti: grup, kısma, tip
+  applyPhotoLights(S, photoLightsFromInstances([{ ...inst, group: 'G2', dim: 0.5, type: tyB }], null, { unitM: 1 }));
+  assert.equal(S.lights[0].group, 'G2');
+  assert.equal(S.lights[0].dim, 0.5);
+  assert.equal(S.lights[0].name, 'Yeni tip');
+  // render sahnesinde kullanıcı adı ve kısmayı değiştirir; çizimde grup değişir → ad / kısma korunur, grup gelir
+  S.lights[0].name = 'Vitrin';
+  S.lights[0].dim = 0.2;
+  const S1 = normalizeScene(JSON.parse(JSON.stringify(serializeScene(S))));
+  applyPhotoLights(S1, photoLightsFromInstances([{ ...inst, group: 'G3', dim: 0.5, type: tyB }], null, { unitM: 1 }));
+  assert.equal(S1.lights[0].name, 'Vitrin');
+  assert.equal(S1.lights[0].dim, 0.2);
+  assert.equal(S1.lights[0].group, 'G3');
 });

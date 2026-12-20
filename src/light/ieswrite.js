@@ -200,7 +200,15 @@ export function writeIes(ph, o = {}) {
   if (ph.tilt && o.tilt === false) warnings.push(t('IES yazıcı: TILT tablosu yazılmadı (TILT=NONE)'));
 
   lines.push([nLamps, lmPerLamp, 1, vAngles.length, hAngles.length, 1, utype, width, length, height].map((v) => fmt(v)).join(' '));
-  lines.push([1, null, watts].map((v) => (v == null ? String(o.fileGenType || FILE_GEN_UNDEFINED) : fmt(v))).join(' '));
+  // dosya üretim türü tek sayı belirtecidir: kod metni (ör. 1.10000) olduğu gibi korunur; başka her şey reddedilir
+  // (satır sonu / fazladan belirteç sayı akışını kaydırıp dosyayı bozar)
+  let genType = FILE_GEN_UNDEFINED;
+  if (o.fileGenType != null && o.fileGenType !== '') {
+    const g = String(o.fileGenType).trim();
+    if (/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(g) && Number.isFinite(+g)) genType = g;
+    else warnings.push(t('IES yazıcı: geçersiz dosya üretim türü yok sayıldı ({v}); {d} yazıldı', { v: asciiValue(o.fileGenType).slice(0, 40), d: FILE_GEN_UNDEFINED }));
+  }
+  lines.push([1, null, watts].map((v) => (v == null ? genType : fmt(v))).join(' '));
   lines.push(...wrapTokens(vAngles.map(fmt), maxLine));
   lines.push(...wrapTokens(hAngles.map(fmt), maxLine));
   for (const h of hAngles) {
