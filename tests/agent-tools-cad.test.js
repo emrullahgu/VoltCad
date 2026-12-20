@@ -17,11 +17,11 @@ import { createToolRegistry, checkToolDef } from '../src/agent/registry.js';
 import { createProposalStore, applyProposal } from '../src/agent/proposals.js';
 import { makeDocView, docHash, estimateTokens } from '../src/agent/context.js';
 import { executeToolCall } from '../src/agent/loop.js';
-import { createCadReadTools, findEntities, fitRows, compactEntity, TOKEN_BUDGET, entityText } from '../src/agent/tools/cad-read.js';
+import { createCadReadTools, findEntities, fitRows, compactEntity, TOKEN_BUDGET, entityText, foldText, trimEntity } from '../src/agent/tools/cad-read.js';
 import { createCadProposeTools, invalidUidRefs } from '../src/agent/tools/cad-propose.js';
 import { createCadLispTool, runSandboxedLisp, sandboxDoc, diffToOps } from '../src/agent/tools/cad-lisp.js';
 import { createCadBoqTool, entityLength, drawingBoq, UNIT_TO_M } from '../src/agent/tools/cad-boq.js';
-import { createRenderViewTool, viewToSvg, createViewAttachments, renderViewTarget, RENDER_VIEW_TARGET_ID } from '../src/agent/tools/cad-view.js';
+import { createRenderViewTool, viewToSvg, createViewAttachments, renderViewTarget, RENDER_VIEW_TARGET_ID, viewScope } from '../src/agent/tools/cad-view.js';
 import { normTarget, createEgressGate, createConsentStore } from '../src/privacy/egress.js';
 import { budget as timeBudget } from './_env.js';
 import '../src/ext/dxfcompat.js'; // XDATA altyapısı (kalıcı UID'ler DXF'te XDATA'da)
@@ -58,7 +58,7 @@ function env(doc, extra = {}) {
   const defs = [
     ...createCadReadTools(), ...createCadProposeTools(),
     createCadLispTool({ getDoc }), createCadBoqTool({ getDoc, getProject: extra.getProject }),
-    createRenderViewTool({ getDoc, consent: extra.consent || { has: () => false }, rasterize: extra.rasterize, attachments: extra.attachments, scope: () => 'proje-1' }),
+    createRenderViewTool({ getDoc, consent: extra.consent || { has: () => false }, rasterize: extra.rasterize, attachments: extra.attachments, scope: () => (extra.scope ?? 'proje-1') }),
   ];
   for (const d of defs) tools.register(d);
   const proposals = createProposalStore();
@@ -427,7 +427,9 @@ test('render_view: ayrı egress-gate rızası yoksa çalışmaz ve görüntü ü
   assert.match(body.attachment_id, /^view\d+$/);
   assert.ok(!r.result.content.includes('QUJD'), 'görüntü verisi araç sonucuna girmez');
   assert.equal(att.get(body.attachment_id).data, 'QUJD');
-  assert.equal(att.take([body.attachment_id]).length, 1);
+  assert.equal(att.take([body.attachment_id]).length, 0, 'kapsamsız take boş döner');
+  assert.equal(att.take({ ids: [body.attachment_id], scope: 'başka-proje' }).length, 0, 'başka projenin isteğine eklenmez');
+  assert.equal(att.take({ ids: [body.attachment_id], scope: 'proje-1' }).length, 1);
   assert.equal(att.size, 0);
   assert.equal(normTarget(renderViewTarget()).consent, 'required');
   assert.equal(normTarget(renderViewTarget()).scope, 'project');
@@ -456,12 +458,169 @@ test('src/ext/agent-tools-cad.js: yüklenince araçları uygulama geneli kayda e
   const m = await import('../src/ext/agent-tools-cad.js');
   for (const n of ['find_entities', 'propose_changes', 'propose_lisp', 'get_boq', 'render_view']) assert.ok(agentToolRegistry.has(n), n);
   assert.equal(agentToolRegistry.get('render_view').source, 'agent-tools-cad');
-  assert.equal(m.settings().lisp, true, 'K-A5 kararı yok: korumalı LISP varsayılan açık');
-  m.setSetting('lisp', false);
+  assert.equal(m.settings().lisp, false, 'K-A5 kullanıcı kararı bekliyor: korumalı LISP varsayılan kapalı');
   await assert.rejects(agentToolRegistry.get('propose_lisp').run({ code: '(princ 1)', label: 'x' }, {}), /kapatılmış/);
   m.setSetting('lisp', true);
+  assert.equal(m.settings().lisp, true);
+  m.setSetting('lisp', false);
   assert.equal(m.renderConsent.has('x'), false, 'kapı yokken rıza yok');
+  assert.equal(m.renderConsent.has(''), false, 'boş kapsam rıza sayılmaz');
+  assert.equal(await m.renderConsent.request({ scope: '' }), false, 'boş kapsamda rıza istenmez');
+  assert.equal(m.projectScope(), '', 'belge yokken kapsam boş (dosya adına düşülmez)');
   await assert.rejects(m.rasterize({ svg: '<svg/>', width: 1, height: 1 }), /yalnız arayüzde/);
   m.unregisterCadTools();
   assert.equal(agentToolRegistry.has('find_entities'), false);
+});
+
+// ---------------------------------------------------------------- inceleme düzeltmeleri
+test('propose_lisp: tek yerleşik çağrı süre sınırını aşamaz (büyük tam sayı / dize / liste)', async () => {
+  const doc = mkDoc();
+  const h0 = docHash(doc);
+  for (const code of [
+    '(strlen (itoa (expt 7 12000000)))', '(setq s (expt 7 20000000))', '(setq x 7) (repeat 40 (setq x (* x x)))', '(lsh 1 100000000)',
+    '(setq s "aaaaaaaaaa") (repeat 40 (setq s (strcat s s)))', '(setq l (list 1 2)) (repeat 40 (setq l (append l l)))',
+  ]) {
+    const t0 = Date.now();
+    const r = await runSandboxedLisp(doc, code, { timeoutMs: 500 });
+    const ms = Date.now() - t0;
+    assert.equal(r.ok, false, code);
+    assert.match(r.error, /çok büyük|süre sınırı/, code);
+    assert.ok(ms < timeBudget(500 + 100), `${code}: ${ms} ms`);
+  }
+  // sınır makul hesapları engellemez
+  const ok = await runSandboxedLisp(doc, '(princ (itoa (expt 2 64))) (expt 1 100000000000000)', { timeoutMs: 500 });
+  assert.equal(ok.ok, true, ok.error);
+  assert.equal(ok.output, '18446744073709551616');
+  assert.equal(docHash(doc), h0);
+});
+
+test('propose_lisp: kum havuzu kopyası süre sınırı ve iptal sinyali içinde', async () => {
+  const doc = mkDoc();
+  let tick = 0;
+  // kopya sırasında saat ilerler: süre kopyada dolar
+  const now = () => (tick += 1000);
+  const r = await runSandboxedLisp(doc, '(princ 1)', { timeoutMs: 500, now });
+  assert.equal(r.ok, false);
+  assert.equal(r.aborted, true);
+  assert.match(r.error, /süre sınırı/);
+  const ac = new AbortController(); ac.abort();
+  const r2 = await runSandboxedLisp(doc, '(princ 1)', { signal: ac.signal });
+  assert.equal(r2.ok, false);
+  assert.equal(r2.aborted, true);
+  assert.throws(() => sandboxDoc(doc, { deadline: 0, now: () => 1, signal: null }), /süre sınırı/);
+});
+
+test('find_entities: metin araması ASCII ve Türkçe büyük harfi aynı katlar', async () => {
+  const doc = new CadDocument();
+  doc.addEntities('x', [
+    { type: 'TEXT', layer: '0', startPoint: P(0, 0), endPoint: P(0, 0), textHeight: 2.5, text: 'PRIZ HATTI', rotation: 0, xScale: 1 },
+    { type: 'TEXT', layer: '0', startPoint: P(0, 10), endPoint: P(0, 0), textHeight: 2.5, text: 'LIGHTING CIRCUIT', rotation: 0, xScale: 1 },
+    { type: 'TEXT', layer: '0', startPoint: P(0, 20), endPoint: P(0, 0), textHeight: 2.5, text: 'AYDINLATMA', rotation: 0, xScale: 1 },
+    { type: 'TEXT', layer: '0', startPoint: P(0, 30), endPoint: P(0, 0), textHeight: 2.5, text: 'İç tesisat', rotation: 0, xScale: 1 },
+  ]);
+  const view = makeDocView(doc);
+  for (const [q, n] of [['priz', 1], ['PRIZ', 1], ['light', 1], ['LIGHT', 1], ['aydinlatma', 1], ['aydınlatma', 1], ['iç', 1], ['İÇ', 1], ['IÇ', 1]]) {
+    assert.equal(findEntities(view, { text: q }).total, n, q);
+  }
+  assert.equal(foldText('PRIZ'), foldText('priz'));
+  assert.equal(foldText('İı'), 'ii');
+});
+
+test('get_entities: iç içe büyük nesne özyinelemeli kırpılır; sığmayan nesne sessizce atılmaz', async () => {
+  const deep = trimEntity({ a: { b: { c: { d: { e: { f: { g: 1 } } } } } }, big: Array.from({ length: 500 }, (_, i) => ({ loop: Array.from({ length: 500 }, () => i) })) });
+  assert.equal(deep.big.length, 200);
+  assert.equal(deep.big_total, 500);
+  assert.equal(deep.big[0].loop.length, 200);
+  assert.equal(deep.big[0].loop_total, 500);
+  assert.equal(deep.a.b.c.d.e.f._truncated, true);
+  const doc = new CadDocument();
+  const edges = Array.from({ length: 150 }, (_, i) => ({ type: 1, start: { x: i, y: 0 }, end: { x: i + 1, y: 0 } }));
+  doc.addEntities('x', [
+    { type: 'HATCH', layer: '0', patternName: 'SOLID', solidFill: 1, boundaryPaths: Array.from({ length: 150 }, () => ({ edges })) },
+    line(0, 0),
+  ]);
+  const [hu, lu] = uidsWhere(doc, () => true);
+  const { call } = env(doc);
+  const r = parse(await call('get_entities', { uids: [hu, lu] }));
+  assert.equal(r.entities.length, 2, 'iki nesne de döner');
+  assert.equal(r.entities[0].uid, hu);
+  assert.ok(r.entities[0].too_large || r.entities[0].boundaryPaths, 'kırpılmış ya da yer tutucu');
+  assert.ok(estimateTokens(JSON.stringify(r)) <= TOKEN_BUDGET);
+  // bütçe küçükse sığmayanlar not_returned ile bildirilir
+  const [getEnt] = createCadReadTools({ budget: 300 }).filter((d) => d.name === 'get_entities');
+  const many = Array.from({ length: 20 }, (_, i) => line(i * 20, 100));
+  doc.addEntities('y', many);
+  const lines = uidsWhere(doc, (e) => e.type === 'LINE');
+  const small = await getEnt.run({ uids: lines }, { view: makeDocView(doc) });
+  assert.equal(small.truncated, true);
+  assert.deepEqual([...small.entities.map((e) => e.uid), ...small.not_returned].sort(), [...lines].sort());
+  assert.ok(estimateTokens(JSON.stringify(small)) <= 300);
+});
+
+test('get_boq: spline çerçeve köşeleri (bayrak 16) boya katılmaz; iç içe bloklar COUNT gibi sayılır', async () => {
+  // spline uydurmalı çoklu çizgi: çerçeve köşesi (16) atlanır, uydurulmuş köşeler (8) sayılır
+  const pl = { type: 'POLYLINE2D', layer: '0', flag: 4, vertices: [
+    { x: 0, y: 0, flag: 8 }, { x: 5, y: 50, flag: 16 }, { x: 10, y: 0, flag: 8 }, { x: 20, y: 0, flag: 8 },
+  ] };
+  assert.equal(entityLength(pl), 20);
+  const doc = new CadDocument();
+  doc.blocks.set('ARM', { name: 'ARM', basePoint: P(0, 0), entities: [{ type: 'LINE', layer: '0', startPoint: P(0, 0), endPoint: P(1, 0) }] });
+  doc.blocks.set('GRUP4', { name: 'GRUP4', basePoint: P(0, 0), entities: [0, 1, 2, 3].map((i) => ({ type: 'INSERT', layer: '0', name: 'ARM', insertionPoint: P(i * 2, 0), xScale: 1, yScale: 1, zScale: 1, rotation: 0 })) });
+  doc.addEntities('x', [
+    { type: 'INSERT', layer: 'E-AYD', name: 'GRUP4', insertionPoint: P(0, 0), xScale: 1, yScale: 1, zScale: 1, rotation: 0 },
+    { type: 'INSERT', layer: 'E-AYD', name: 'GRUP4', insertionPoint: P(0, 10), xScale: 1, yScale: 1, zScale: 1, rotation: 0, columnCount: 2, columnSpacing: 20 },
+    { type: 'INSERT', layer: 'DIGER', name: 'ARM', insertionPoint: P(0, 50), xScale: 1, yScale: 1, zScale: 1, rotation: 0 },
+    pl,
+  ]);
+  const { countBlocks } = await import('../src/count.js');
+  const cnt = Object.fromEntries(countBlocks(doc, { duplicates: false, exploded: false }).rows.map((r) => [r.name, r.count]));
+  const view = makeDocView(doc);
+  const d = drawingBoq(view, { blocks: doc.blocks });
+  const got = Object.fromEntries(d.inserts.map((x) => [x.block, x.count]));
+  assert.deepEqual(got, cnt, 'COUNT ile aynı');
+  assert.equal(got.ARM, 13); // 3 × 4 iç içe + 1 üst düzey
+  assert.equal(got.GRUP4, 3);
+  const arm = d.inserts.find((x) => x.block === 'ARM');
+  assert.equal(arm.top, 1); assert.equal(arm.nested, 12);
+  assert.equal(drawingBoq(view, { blocks: doc.blocks, nested: false }).inserts.find((x) => x.block === 'ARM').count, 1);
+  // katman süzgeci üst düzey eklemeye uygulanır, içindekiler onunla gelir
+  assert.equal(drawingBoq(view, { blocks: doc.blocks, layer: 'E-AYD' }).inserts.find((x) => x.block === 'ARM').count, 12);
+  const { call } = env(doc);
+  const r = parse(await call('get_boq', { source: 'drawing' }));
+  const row = r.drawing.rows.find((x) => x.kind === 'insert' && x.block === 'ARM');
+  assert.deepEqual([row.count, row.top, row.nested], [13, 1, 12]);
+  const lenRow = r.drawing.rows.find((x) => x.kind === 'length' && x.group === '0');
+  assert.equal(lenRow.length, 20);
+});
+
+test('render_view: kapsam boşsa rıza ne sorulur ne sayılır; kapsam dosya adına düşmez', async () => {
+  const doc = mkDoc();
+  let asked = 0, raster = 0;
+  const e = env(doc, { scope: '', rasterize: async () => { raster++; return { media_type: 'image/png', data: 'QUJD', bytes: 3 }; },
+    consent: { has: () => true, request: async () => { asked++; return true; } } });
+  const r = await e.call('render_view', {});
+  assert.equal(r.result.is_error, true);
+  assert.match(r.result.content, /proje kimliği/);
+  assert.equal(asked, 0);
+  assert.equal(raster, 0);
+  // viewScope: .vcad projesinde belge UID'si; diğerlerinde yalnız oturum belirteci; ikisi de yoksa ''
+  const d = new CadDocument();
+  d.name = 'Plan.dxf'; d.uid = 'ABCDEFGHIJ';
+  assert.equal(viewScope(d, ''), '', 'DXF yüklemesinde kalan eski UID kapsam olmaz');
+  assert.equal(viewScope(d, 'tok1'), 'session:tok1');
+  d.name = 'Plan.vcad';
+  assert.equal(viewScope(d, 'tok1'), 'doc:ABCDEFGHIJ');
+  d.uid = undefined;
+  assert.equal(viewScope(d, ''), '');
+  assert.equal(viewScope(null, ''), '');
+});
+
+test('görüntü ek deposu: belge yüklenince boşaltılır ve oturum kapsamı yenilenir', async () => {
+  const m = await import('../src/ext/agent-tools-cad.js');
+  const { viewAttachments } = await import('../src/agent/tools/cad-view.js');
+  viewAttachments.put({ media_type: 'image/png', data: 'x', scope: 'doc:A' });
+  assert.equal(viewAttachments.size, 1);
+  m.onDocumentLoaded();
+  assert.equal(viewAttachments.size, 0);
+  m.unregisterCadTools();
 });

@@ -7,8 +7,12 @@
 // Koruma (src/lisp.js yorumlayıcısı üzerinde):
 //   - Süre sınırı: duvar saati (varsayılan 2 s, en çok 10 s) her 256 değerlendirmede denetlenir. LISP döngüsü yalnız
 //     mikro görevlerle ilerlediği için setTimeout ile kesilemez; denetim yorumlayıcının içinde yapılır.
-//   - Adım sınırı (varsayılan 2·10⁶ değerlendirme), iptal sinyali (ctx.signal), dize boyu sınırı (STRCAT ≤ 1 MB),
-//     kopyaya eklenebilecek nesne sınırı (2000).
+//   - Adım sınırı (varsayılan 2·10⁶ değerlendirme), iptal sinyali (ctx.signal), kopyaya eklenebilecek nesne sınırı (2000).
+//   - Tek yerleşik çağrının boyu da sınırlıdır (denetim değerlendirmeler ARASINDA yapıldığı için tek bir eşzamanlı çağrı
+//     süre sınırını aşamamalı): tam sayı ≤ LISP_MAX_INT_BITS bit (*, EXPT, LSH sonuçtan ÖNCE kestirilir), dize ≤ 1 MB,
+//     liste ≤ LISP_MAX_LIST öğe; bağımsız değişkenlerin toplam boyu ≤ LISP_MAX_ARG_MASS (ör. çok sayıda büyük listeyi
+//     APPEND / STRCAT ile birleştirme). Sınır aşılırsa LispError.
+//   - Kum havuzu kopyası da süre sınırı ve iptal sinyali içinde alınır (büyük çizimde kopya döngüsü denetlenir).
 //   - Etkileşim yok: GETPOINT / GETSTRING / ENTSEL / SSGET (seçim isteyen kipler) hata verir.
 //   - COMMAND / VL-CMDF / COMMAND-S kapalıdır (komutlar uygulama durumuna dokunur): ENTMAKE / ENTMOD / ENTDEL kullanılır.
 //   - Dosya G/Ç yok (sanal klasör verilmez), LOAD yok, eklenti LISP kurucuları (registerLispInstaller) uygulanmaz.
@@ -17,7 +21,7 @@
 // Fark → işlem: kopyada silinen UID → del; içeriği değişen → mod (entity, UID aynı); yeni nesne → add; yeni katman →
 // layer; belge değişkeni → setvar. Çizim sırası ve bloklar öneriye girmez (LISP alt kümesi blok tanımı oluşturamaz).
 import { CadDocument } from '../../document.js';
-import { Lisp, LispError, show, sym } from '../../lisp.js';
+import { Lisp, LispError, Sym, show, sym } from '../../lisp.js';
 import { DOC_VARS } from '../../ops.js';
 import { entityHash } from '../context.js';
 import { TOOL_SOURCE, MAX_RESULT_BYTES } from './cad-read.js';
@@ -29,12 +33,30 @@ export const LISP_MAX_STEPS = 2e6;
 export const LISP_MAX_ADDED = 2000;
 export const LISP_MAX_STR = 1 << 20;
 export const LISP_MAX_CODE = 20000;
+/** Kum havuzunda tam sayı üst sınırı (bit). AutoLISP INT 32 bittir; BigInt yorumlayıcıda bol pay bırakılır. */
+export const LISP_MAX_INT_BITS = 4096;
+export const LISP_MAX_LIST = 1e6;
+export const LISP_MAX_ARG_MASS = 4e6;
 const CHECK_EVERY = 256;
+const INT_LIMIT = 1n << BigInt(LISP_MAX_INT_BITS);
+/** |x| bit uzunluğu (BigInt); sınırlı boyutlarda ucuz */
+const bitLen = (x) => (x === 0n ? 0 : (x < 0n ? -x : x).toString(2).length);
 
 const clone = (o) => (o == null ? o : structuredClone(o));
+class SandboxAbort extends LispError {}
+const tooBig = (what) => new LispError(t('Korumalı LISP: {what} çok büyük', { what }));
+const listLen = (v) => (Array.isArray(v) ? v.length : 0);
 
-/** Kaynak belgenin kum havuzu kopyası (nesneler, katmanlar, bloklar, çizgi tipleri, belge değişkenleri). Kaynak değişmez. */
-export function sandboxDoc(src) {
+/**
+ * Kaynak belgenin kum havuzu kopyası (nesneler, katmanlar, bloklar, çizgi tipleri, belge değişkenleri). Kaynak değişmez.
+ * guard: {deadline, now, signal} verilirse kopya döngüsü her CHECK_EVERY nesnede süre ve iptal için denetlenir.
+ */
+export function sandboxDoc(src, guard = null) {
+  const check = guard ? () => {
+    if (guard.signal?.aborted) throw new SandboxAbort(t('LISP iptal edildi'));
+    if (guard.now() > guard.deadline) throw new SandboxAbort(t('LISP süre sınırı aşıldı (çizim kopyalanırken)'));
+  } : () => {};
+  check();
   const d = new CadDocument();
   d.name = src.name;
   d.units = src.units ?? 4; d.ltscale = src.ltscale ?? 1; d.psltscale = src.psltscale === 0 ? 0 : 1;
@@ -46,13 +68,17 @@ export function sandboxDoc(src) {
   if (src.textStyles) d.textStyles = new Map([...src.textStyles].map(([k, v]) => [k, clone(v)]));
   // UID'siz kaynak nesneye kopyada UID verilir; öneri ona başvuramayacağı için farkta atlanır (unstable)
   d._agentUnstable = new Set();
-  for (const id of src.order || []) { const e = src.items.get(id)?.e; if (!e) continue; const it = d._insert(clone(e)); if (!e.uid && it.e.uid) d._agentUnstable.add(it.e.uid); }
+  let k = 0;
+  for (const id of src.order || []) {
+    if ((++k & (CHECK_EVERY - 1)) === 0) check();
+    const e = src.items.get(id)?.e; if (!e) continue;
+    const it = d._insert(clone(e)); if (!e.uid && it.e.uid) d._agentUnstable.add(it.e.uid);
+  }
+  check();
   d.reindex();
   d.undoStack = []; d.redoStack = []; d.dirty = false;
   return d;
 }
-
-class SandboxAbort extends LispError {}
 
 /** Kum havuzu yorumlayıcısı: süre / adım / iptal denetimi değerlendirme döngüsünün içinde */
 class SandboxLisp extends Lisp {
@@ -72,13 +98,46 @@ class SandboxLisp extends Lisp {
     }
     return super.eval(x, env);
   }
+  /** Yerleşik çağrının boyutunu önceden kestirir ve sonucunu sınırlar (tek eşzamanlı çağrı süre sınırını aşamasın) */
+  async apply(f, args, head) {
+    const fn = f instanceof Sym ? this.globals.get(f) : f;
+    if (typeof fn !== 'function') return super.apply(f, args, head);
+    let mass = 0;
+    for (const a of args) mass += typeof a === 'string' ? a.length : listLen(a);
+    if (mass > LISP_MAX_ARG_MASS) throw tooBig(t('bağımsız değişken'));
+    switch (fn.lname) {
+      case '*': {
+        if (args.every((a) => typeof a === 'bigint')) { let b = 0; for (const a of args) b += bitLen(a); if (b > LISP_MAX_INT_BITS + 1) throw tooBig(t('tam sayı')); }
+        break;
+      }
+      case 'EXPT': {
+        const [a, b] = args;
+        if (typeof a === 'bigint' && typeof b === 'bigint' && b > 0n && bitLen(a) > 1 && (bitLen(a) - 1) * Number(b) > LISP_MAX_INT_BITS) throw tooBig(t('tam sayı'));
+        break;
+      }
+      case 'LSH': {
+        const [a, n] = args;
+        if ((typeof n === 'bigint' || typeof n === 'number') && Number(n) > 0 && (typeof a !== 'bigint' || a !== 0n) && Number(n) > LISP_MAX_INT_BITS) throw tooBig(t('tam sayı'));
+        break;
+      }
+      default: break;
+    }
+    const r = await super.apply(f, args, head);
+    if (typeof r === 'bigint' ? r >= INT_LIMIT || r <= -INT_LIMIT : typeof r === 'string' ? r.length > LISP_MAX_STR : listLen(r) > LISP_MAX_LIST) {
+      throw tooBig(typeof r === 'bigint' ? t('tam sayı') : typeof r === 'string' ? t('dize') : t('liste'));
+    }
+    return r;
+  }
 }
 
 const noInteract = () => { throw new LispError(t('Korumalı LISP: etkileşimli giriş yok (nokta, metin ya da seçim istenemez)')); };
 
 /** Kum havuzu yorumlayıcısını kurar. Dönüş {lisp, doc, out: string[], vars: Map (oturum içi geçici değişkenler)} */
 export function makeSandbox(src, opts = {}) {
-  const doc = sandboxDoc(src);
+  const now = opts.now || (() => Date.now());
+  const ms = Math.min(Math.max(50, opts.timeoutMs ?? LISP_DEFAULT_MS), LISP_MAX_MS);
+  const deadline = now() + ms; // kopya da süreye dahil
+  const doc = sandboxDoc(src, { deadline, now, signal: opts.signal || null });
   const out = [];
   let outLen = 0;
   const selIds = [];
@@ -103,15 +162,11 @@ export function makeSandbox(src, opts = {}) {
     command: async () => { throw new LispError(t('Korumalı LISP: COMMAND kapalı; ENTMAKE / ENTMOD / ENTDEL kullanın')); },
     alert: async (s) => { host.print(`\n${s}\n`); },
   };
-  const now = opts.now || (() => Date.now());
-  const ms = Math.min(Math.max(50, opts.timeoutMs ?? LISP_DEFAULT_MS), LISP_MAX_MS);
   const lisp = new SandboxLisp(host, {
-    maxSteps: opts.maxSteps ?? LISP_MAX_STEPS, deadline: now() + ms, signal: opts.signal || null, now,
+    maxSteps: opts.maxSteps ?? LISP_MAX_STEPS, deadline, signal: opts.signal || null, now,
     maxEnts: doc.items.size + (opts.maxAdded ?? LISP_MAX_ADDED),
   });
-  // dize boyu sınırı
-  const strcat = lisp.globals.get(sym('STRCAT'));
-  lisp.def('STRCAT', (a, ip) => { const r = strcat(a, ip); if (r.length > LISP_MAX_STR) throw new LispError(t('Korumalı LISP: dize çok uzun')); return r; });
+  // dize / liste / tam sayı boyu sınırı: SandboxLisp.apply
   // komutlar kapalı (host.command zaten reddeder; açık ileti için ayrıca)
   for (const n of ['COMMAND', 'VL-CMDF', 'COMMAND-S']) lisp.def(n, () => host.command());
   for (const n of ['LOAD', 'STARTAPP']) lisp.def(n, () => { throw new LispError(t('Korumalı LISP: {name} kapalı', { name: n })); });
@@ -175,11 +230,11 @@ export function diffToOps(src, box) {
  * Dönüş: {ok, ops, output, value, error?, aborted?}
  */
 export async function runSandboxedLisp(src, code, opts = {}) {
-  const { lisp, doc, out } = makeSandbox(src, opts);
-  let value = null, error = null, aborted = false;
-  try { value = await lisp.evalString(String(code)); }
+  let sb = null, value = null, error = null, aborted = false;
+  try { sb = makeSandbox(src, opts); value = await sb.lisp.evalString(String(code)); }
   catch (err) { error = err?.message || String(err); aborted = err instanceof SandboxAbort || /işlem sınırı/.test(error); }
-  const output = out.join('');
+  const output = sb ? sb.out.join('') : '';
+  const doc = sb?.doc;
   if (error) return { ok: false, ops: [], output, value: null, error, aborted };
   let shown;
   try { shown = show(value); } catch { shown = String(value); }

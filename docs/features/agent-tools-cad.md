@@ -44,6 +44,11 @@ bunun devreye girmediğini denetler. Kestirim kabadır: Türkçe metinde gerçek
 `find_entities` ve sayımlar görünümün `count({where})` geçişiyle bütün çizimi tek geçişte tarar; görünümün 500 nesnelik
 sorgu sınırı sayfalamayı kısıtlamaz.
 
+- `get_entities`: iç içe diziler / nesneler de özyinelemeli kısaltılır; tek başına bütçeyi aşan nesne daha sıkı
+  kırpılır, yine sığmazsa `{uid, type, layer, too_large: true}` döner (sessizce atılmaz). Bütçeye sığmayan nesnelerin
+  UID'leri `not_returned` listesindedir.
+- `find_entities` metin araması Türkçe ve ASCII büyük harfi aynı katlar (I, İ, ı, i → i): `PRIZ` "priz" ile bulunur.
+
 ## Öneri ve atomiklik
 
 `propose_changes` önce bütün UID başvurularını denetler: `mod` / `del` işlemlerinin UID'si geçerli biçimde olmalı ve
@@ -59,20 +64,29 @@ UID'ye sonradan başvurulamaz. Tek hatada liste bütünüyle reddedilir, öneri 
   değişen katman → `layer`, LTSCALE / INSUNITS / PSLTSCALE → `setvar`. Çizim sırası ve bloklar öneriye girmez.
 - Süre sınırı varsayılan 2 s (`timeout_ms` ile en çok 10 s). LISP değerlendirmesi yalnız mikro görevlerle ilerlediği
   için zamanlayıcıyla kesilemez; denetim yorumlayıcının içinde, her 256 değerlendirmede bir yapılır. Ayrıca adım sınırı
-  (2·10⁶), iptal sinyali, en çok 2000 yeni nesne ve 1 MB dize sınırı vardır.
+  (2·10⁶), iptal sinyali ve en çok 2000 yeni nesne sınırı vardır.
+- Denetim değerlendirmeler arasında yapıldığından tek bir yerleşik çağrının da boyu sınırlanır (yoksa `(expt 7 12000000)`
+  gibi tek çağrı arayüzü saniyelerce dondururdu): tam sayı en çok 4096 bit (`*`, `EXPT`, `LSH` sonucu hesaplanmadan
+  önce kestirilir), dize en çok 1 MB, liste en çok 10⁶ öğe, bir çağrının dize/liste bağımsız değişkenlerinin toplam boyu
+  en çok 4·10⁶. Aşılırsa LISP hatası döner. AutoLISP'in kendi INT türü 32 bittir; sınır bunun çok üstündedir.
+- Kopya (`sandboxDoc`) da süre sınırı ve iptal sinyali içinde alınır; büyük çizimde kopya döngüsü her 256 nesnede
+  denetlenir.
 - Kapalı: `COMMAND` / `VL-CMDF` / `COMMAND-S`, etkileşim (`GETPOINT`, `GETSTRING`, `ENTSEL`, seçim isteyen `SSGET`),
   dosya G/Ç, `LOAD`, `STARTAPP`; eklenti LISP kurucuları (`registerLispInstaller`) kopyaya uygulanmaz. `SSGET "I"`
   kullanıcının seçimini görür. Belge dışı `SETVAR` yalnız oturum içi geçici tabloya yazılır.
 - Kod değişiklik yapmazsa öneri açılmaz; `PRINC` çıktısı hata iletisinde modele döner (hesap için de kullanılabilir).
 - UID'si olmayan kaynak nesneler (eski belgeler) kopyada UID alır ama öneriye girmez: asıl belgede başvurulamazlar.
-- **K-A5 kararı verilmedi** (planda kalın öneri yok). Araç varsayılan **açık** tutuldu, çünkü belgeyi değiştirmez ve
-  sonucu yalnız öneridir; `AJANARACLARI` diyaloğundan kapatılabilir (`localStorage` `voltcad.agentTools`).
+- **K-A5 kararı kullanıcıda** (planda kalın öneri yok). Karar verilene kadar araç varsayılan **kapalı**: yalnız tipli
+  İşlem API araçları açıktır. Kullanıcı `AJANARACLARI` diyaloğundan açabilir (`localStorage` `voltcad.agentTools`).
 
 ## Metraj (`get_boq`)
 
 - `drawing`: LINE, ARC, CIRCLE, LWPOLYLINE/POLYLINE2D (bulge yayları kesin), diğer eğriler (SPLINE, ELLIPSE,
-  POLYLINE3D) ayrıklaştırılmış yolla; katman, tip ya da katman+tip gruplarıyla boy ve adet. Blok adetleri MINSERT için
-  sütun × satır (`src/count.js` kuralı); anonim bloklar sayılmaz. Boylar çizim birimindedir; `$INSUNITS` biliniyorsa
+  POLYLINE3D) ayrıklaştırılmış yolla; katman, tip ya da katman+tip gruplarıyla boy ve adet. Spline / eğri uydurmalı
+  çoklu çizgide çerçeve köşeleri (köşe bayrağı 16) boya katılmaz (`geometry.js` çizimiyle aynı). Blok adetleri
+  `COUNT` komutuyla aynı yürüyüşle (`src/count.js collectInstances`): MINSERT sütun × satır, blokların içindeki iç
+  içe bloklar varsayılan olarak sayılır (`nested: false` ile yalnız üst düzey; satırda `top` / `nested` ayrımı),
+  katman süzgeci üst düzey eklemeye uygulanır; anonim bloklar sayılmaz. Boylar çizim birimindedir; `$INSUNITS` biliniyorsa
   metre karşılığı da verilir (kod tablosu DXF başlık değişkeni tanımından).
 - `project`: pano projesinden `src/boq.js projectBoq` çıktısı ve notları (kablo boyları pano cetvelindeki L değerleri,
   paralel hatlarda n·L). Araç yeni mühendislik sayısı üretmez.
@@ -81,14 +95,19 @@ UID'ye sonradan başvurulamaz. Tek hatada liste bütünüyle reddedilir, öneri 
 
 - K-A4 ("ayrı rızayla, varsayılan kapalı"): araç, sağlayıcının kendi çıkış izninden **ayrı** bir egress-gate hedefi
   (`agent-render-view`, tür `image`, kapsam proje) için rıza ister. Rıza yoksa hiçbir şey çizilmez, araç hata döner.
-  Sağlayıcı hedefine verilen rıza bu hedefi açmaz; rıza proje başınadır (kapsam: belge UID'si, yoksa dosya adı).
+  Sağlayıcı hedefine verilen rıza bu hedefi açmaz; rıza proje başınadır. Kapsam (`viewScope`): `.vcad` projesinde
+  kalıcı belge UID'si; içe alınmış, yeni ya da kaydedilmemiş çizimde yalnız o yükleme için üretilen oturum belirteci
+  (her belge yüklemesinde yenilenir, önceki belirtecin rızası geri alınır). Dosya adına düşülmez (aynı adlı iki proje
+  rızayı paylaşmasın); kapsam boşsa rıza ne sorulur ne sayılır.
 - İzin `AJANARACLARI` diyaloğundan verilir / geri alınır; Gizlilik sekmesinde (GIZLILIK) hedef listesinde de görünür.
 - Metinler varsayılan olarak çizilmez (`include_text`; KVKK md. 4(2)(ç) ölçülülük / veri en aza indirme).
 - Akış: `viewToSvg` (saf; görünür ilkeller, açık renkler beyaz zeminde siyaha) → `rasterize` (arayüz; SVG → PNG,
   CSP `img-src data:`) → ek deposu (`viewAttachments`). Araç sonucu yalnız ek kimliği ve boyutları içerir; base64
   veri token bütçesine girmez.
 - **Bütünleştirme noktası:** görüntüyü sağlayıcı isteğine ekleyen taraf (agent-providers / agent-ui)
-  `takeViewAttachments(ids)` ile alır ve gönderimi kendi egress-gate hedefinden (önizleme + denetim kaydı) yapar. Bu
+  `takeViewAttachments({ids, scope})` ile alır: yalnız isteği yapan oturumun kapsamında üretilmiş ekler döner (kapsamsız
+  çağrı boş döner); belge yüklenince depo boşaltılır. Gönderimi kendi egress-gate hedefinden (önizleme + denetim kaydı)
+  yapar. Bu
   birim gönderim yapmaz; bu yüzden görüntü üretimi denetim kaydına ayrıca yazılmaz.
 - Uzun kenar 256–1568 px; üst sınır sağlayıcıların önerdiği görüntü boyutuyla uyumlu seçildi (**doğrulanmalı**:
   sağlayıcı belgesi değişebilir).

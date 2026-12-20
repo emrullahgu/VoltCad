@@ -9,9 +9,11 @@
 //
 // Akış: viewToSvg (bu dosya, saf) → rasterize (arayüz: SVG → PNG, src/ext/agent-tools-cad.js) → ek deposu
 // (createViewAttachments). Araç sonucu yalnız ek kimliği ve boyutları içerir; base64 veri token bütçesine girmez.
-// Görüntü verisini sağlayıcı isteğine ekleyen taraf (agent-providers / agent-ui) takeViewAttachments ile alır ve
+// Görüntü verisini sağlayıcı isteğine ekleyen taraf (agent-providers / agent-ui) takeViewAttachments({scope}) ile alır
+// (yalnız kendi kapsamının ekleri; belge yüklenince depo boşaltılır) ve
 // gönderimi kendi egress-gate hedefinden (önizleme + denetim kaydı) yapar.
 import { TOOL_SOURCE, MAX_RESULT_BYTES, r3 } from './cad-read.js';
+import { validUid } from '../../uid.js';
 import { t } from '../../i18n.js';
 
 export const RENDER_VIEW_TARGET_ID = 'agent-render-view';
@@ -30,6 +32,18 @@ export function renderViewTarget() {
     purpose: t('Ajanın render_view aracı çizimin seçilen bölgesinin görüntüsünü yapay zekâ sağlayıcısına ek olarak gönderebilir. Sağlayıcının kendi izninden ayrıdır.'),
     origins: [...RENDER_VIEW_ORIGINS],
   };
+}
+
+/**
+ * render_view rıza kapsamı (K-A1/K-A4: proje başına). Kapsam asla dosya adı değildir (aynı adlı iki proje rızayı
+ * paylaşmasın): .vcad projesinde kalıcı belge UID'si; içe alınmış / yeni / kaydedilmemiş çizimde (DXF yüklemesi belge
+ * UID'sini sıfırlamaz, eski projeninki kalabilir) yalnız o yükleme için üretilen oturum belirteci. Belirteç yoksa ''
+ * döner ve '' kapsamı hiçbir zaman rıza sayılmaz.
+ */
+export function viewScope(doc, sessionToken = '') {
+  if (!doc) return '';
+  if (doc && validUid(doc.uid) && /\.vcad$/i.test(String(doc.name || ''))) return `doc:${doc.uid}`;
+  return sessionToken ? `session:${sessionToken}` : '';
 }
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -113,9 +127,14 @@ export function createViewAttachments({ max = 4 } = {}) {
       return id;
     },
     get: (id) => items.get(id) || null,
-    /** Ekleri alır ve depodan siler (sağlayıcı isteğine bir kez eklenir) */
-    take(ids = null) {
-      const list = ids ? ids.map((i) => items.get(i)).filter(Boolean) : [...items.values()];
+    /**
+     * Ekleri alır ve depodan siler (sağlayıcı isteğine bir kez eklenir). scope zorunludur: yalnız o rıza kapsamında
+     * üretilmiş ekler döner (A projesi için izin verilen görüntü B projesinin isteğine eklenmez). Boş kapsam → [].
+     */
+    take({ ids = null, scope = '' } = {}) {
+      if (!scope) return [];
+      const pool = ids ? ids.map((i) => items.get(i)).filter(Boolean) : [...items.values()];
+      const list = pool.filter((a) => a.scope === scope);
       for (const a of list) items.delete(a.id);
       return list;
     },
@@ -127,13 +146,14 @@ export function createViewAttachments({ max = 4 } = {}) {
 
 /** Uygulama geneli ek deposu (agent-providers / agent-ui buradan alır) */
 export const viewAttachments = createViewAttachments();
-export const takeViewAttachments = (ids) => viewAttachments.take(ids);
+/** {ids?, scope} — scope: isteği yapan oturumun rıza kapsamı (viewScope) */
+export const takeViewAttachments = (opts) => viewAttachments.take(opts);
 
 /**
  * render_view aracı. deps:
  *   getDoc       () => CadDocument (yalnız okunur)
  *   consent      {has: (scope) => bool, request?: async (info) => bool}  — RENDER_VIEW_TARGET_ID için ayrı rıza
- *   scope        () => proje kapsamı dizgisi (rıza proje başına)
+ *   scope        () => proje kapsamı dizgisi (rıza proje başına; viewScope). Boşsa araç reddeder.
  *   rasterize    async ({svg, width, height}) => {media_type: 'image/png', data: base64, bytes}
  *   attachments  createViewAttachments() (varsayılan: viewAttachments)
  *   layerMatch?  (kalıp) => (ad) => bool
@@ -156,6 +176,8 @@ export function createRenderViewTool(deps = {}) {
       const doc = deps.getDoc?.();
       if (!doc) throw new Error(t('Açık belge yok'));
       const scope = String(deps.scope?.() ?? '');
+      // kapsamsız rıza genel olurdu (K-A1/K-A4 proje başına ister): kapsam yoksa ne sorulur ne üretilir
+      if (!scope) throw new Error(t('render_view: proje kimliği belirlenemedi; görüntü izni istenmedi ve görüntü üretilmedi.'));
       let ok = !!deps.consent?.has?.(scope);
       if (!ok && deps.consent?.request) ok = !!(await deps.consent.request({ scope, tool: 'render_view' }));
       if (!ok) throw new Error(t('render_view için ayrı görüntü gönderme izni yok; görüntü üretilmedi. İzin Gizlilik sekmesinden ya da AJANARACLARI komutundan verilebilir.'));

@@ -31,6 +31,12 @@ export const r3 = (v) => (Number.isFinite(+v) ? Math.round(+v * 1000) / 1000 : v
 const pt = (p) => (p && Number.isFinite(+p.x) ? [r3(p.x), r3(p.y)] : null);
 const clip = (s, n = 120) => { const x = String(s ?? ''); return x.length > n ? x.slice(0, n - 1) + '…' : x; };
 
+/**
+ * Metin araması için katlama: Türkçe ve ASCII büyük harfler aynı sonuca iner (I, İ, ı, i → i). toLocaleLowerCase('tr')
+ * tek başına 'PRIZ' → 'prız' verir ve 'priz' bulunamaz; DXF / İngilizce çizimlerde ASCII büyük harf yaygındır.
+ */
+export const foldText = (s) => String(s ?? '').normalize('NFC').toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/i̇/g, 'i');
+
 /** Nesnenin düz metni (TEXT / MTEXT / ATTRIB / ATTDEF; INSERT öznitelikleri birleşik) */
 export function entityText(e) {
   if (!e) return '';
@@ -83,15 +89,24 @@ export function fitRows(head, rows, budget = TOKEN_BUDGET, key = 'rows') {
   return build(lo);
 }
 
-/** Büyük nesneyi bütçeye sığacak biçimde kısaltır (uzun diziler ve metinler); kopya döner */
-export function trimEntity(e, { maxArray = 200, maxText = 2000 } = {}) {
-  const out = {};
-  for (const [k, v] of Object.entries(e || {})) {
-    if (Array.isArray(v) && v.length > maxArray) { out[k] = v.slice(0, maxArray); out[`${k}_total`] = v.length; }
-    else if (typeof v === 'string' && v.length > maxText) out[k] = v.slice(0, maxText) + '…';
-    else out[k] = v;
-  }
-  return out;
+/**
+ * Büyük nesneyi bütçeye sığacak biçimde kısaltır (iç içe diziler / nesneler dahil, özyinelemeli); kopya döner.
+ * Uzun dizi → ilk maxArray öğe + <alan>_total; uzun metin kırpılır; maxDepth'ten derin yapı {_truncated: true} olur.
+ */
+export function trimEntity(e, { maxArray = 200, maxText = 2000, maxDepth = 6 } = {}) {
+  const rec = (v, depth) => {
+    if (typeof v === 'string') return v.length > maxText ? v.slice(0, maxText) + '…' : v;
+    if (v == null || typeof v !== 'object') return v;
+    if (depth >= maxDepth) return Array.isArray(v) ? { _truncated: true, _total: v.length } : { _truncated: true };
+    if (Array.isArray(v)) return v.slice(0, maxArray).map((x) => rec(x, depth + 1));
+    const out = {};
+    for (const [k, x] of Object.entries(v)) {
+      out[k] = rec(x, depth + 1);
+      if (Array.isArray(x) && x.length > maxArray) out[`${k}_total`] = x.length;
+    }
+    return out;
+  };
+  return rec(e || {}, 0);
 }
 
 const needView = (ctx) => { if (!ctx?.view) throw new Error(t('Açık belge yok')); return ctx.view; };
@@ -104,7 +119,7 @@ const BBOX = { type: 'array', items: { type: 'number' }, minItems: 4, maxItems: 
 export function findEntities(view, input = {}) {
   const limit = Math.min(Math.max(1, Math.floor(input.limit ?? 50)), FIND_LIMIT_MAX);
   const offset = Math.max(0, Math.floor(input.offset ?? 0));
-  const textQ = typeof input.text === 'string' && input.text ? input.text.toLocaleLowerCase('tr') : null;
+  const textQ = typeof input.text === 'string' && input.text ? foldText(input.text) : null;
   const blockRe = typeof input.block === 'string' && input.block ? input.block : null;
   let uids = Array.isArray(input.uids) ? input.uids.filter((u) => typeof u === 'string') : null;
   if (input.selected) { const sel = new Set(view.selection()); uids = uids ? uids.filter((u) => sel.has(u)) : [...sel]; }
@@ -119,7 +134,7 @@ export function findEntities(view, input = {}) {
   filter.where = (e) => {
     if (blockMatch && !(e.type === 'INSERT' && blockMatch(e.name))) return false;
     if (input.color != null && (e.colorIndex ?? 256) !== input.color) return false;
-    if (textQ && !entityText(e).toLocaleLowerCase('tr').includes(textQ)) return false;
+    if (textQ && !foldText(entityText(e)).includes(textQ)) return false;
     if (!input.count_only && i >= offset && out.length < limit) out.push(compactEntity(e));
     i++;
     return true;
@@ -185,7 +200,7 @@ export function createCadReadTools(opts = {}) {
     },
     {
       ...base, name: 'get_entities', title: t('Nesne ayrıntısı'),
-      description: `UID listesindeki nesnelerin tüm özelliklerini döndürür (en çok ${GET_UIDS_MAX} UID). Bulunamayan UID'ler "missing" listesinde döner. Uzun köşe dizileri kısaltılır (<alan>_total gerçek uzunluk).`,
+      description: `UID listesindeki nesnelerin tüm özelliklerini döndürür (en çok ${GET_UIDS_MAX} UID). Bulunamayan UID'ler "missing" listesinde döner. Uzun köşe dizileri kısaltılır (<alan>_total gerçek uzunluk); çok büyük nesne too_large: true ile yalnız kimliğiyle döner. Bütçeye sığmayan nesnelerin UID\'leri not_returned listesindedir; onları ayrı çağrıyla iste.`,
       input_schema: {
         type: 'object', additionalProperties: false, required: ['uids'],
         properties: { uids: { type: 'array', items: { type: 'string', maxLength: 64 }, minItems: 1, maxItems: GET_UIDS_MAX } },
@@ -193,8 +208,24 @@ export function createCadReadTools(opts = {}) {
       run: async (input, ctx) => {
         const view = needView(ctx);
         const rows = [], missing = [];
-        for (const u of input.uids) { const e = view.entity(u); if (e) rows.push(trimEntity(e)); else missing.push(u); }
-        return fitRows({ missing }, rows, budget, 'entities');
+        // tek satır bütçeyi tek başına aşıyorsa daha sıkı kırpılır; yine sığmazsa yer tutucu döner (sessizce atılmaz)
+        const rowBudget = Math.floor(budget * 0.8);
+        const fits = (o) => estimateTokens(JSON.stringify(o)) <= rowBudget;
+        for (const u of input.uids) {
+          const e = view.entity(u);
+          if (!e) { missing.push(u); continue; }
+          let row = trimEntity(e);
+          if (!fits(row)) row = trimEntity(e, { maxArray: 20, maxText: 200, maxDepth: 4 });
+          if (!fits(row)) row = { uid: e.uid, type: e.type, layer: e.layer ?? '0', too_large: true };
+          rows.push(row);
+        }
+        // sığmayan nesnelerin UID'leri not_returned ile bildirilir (bir sonraki çağrıda istenebilir); liste de bütçeye dahil
+        const build = (n) => ({ missing, returned: n, truncated: n < rows.length, entities: rows.slice(0, n), ...(n < rows.length ? { not_returned: rows.slice(n).map((r) => r.uid) } : {}) });
+        const tok = (o) => estimateTokens(JSON.stringify(o));
+        if (tok(build(rows.length)) <= budget) return build(rows.length);
+        let lo = 0, hi = rows.length;
+        while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (tok(build(mid)) <= budget) lo = mid; else hi = mid - 1; }
+        return build(lo);
       },
     },
     {

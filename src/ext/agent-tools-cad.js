@@ -7,7 +7,8 @@ import { createCadReadTools, wcmatchFn } from '../agent/tools/cad-read.js';
 import { createCadProposeTools } from '../agent/tools/cad-propose.js';
 import { createCadLispTool } from '../agent/tools/cad-lisp.js';
 import { createCadBoqTool } from '../agent/tools/cad-boq.js';
-import { createRenderViewTool, renderViewTarget, RENDER_VIEW_TARGET_ID, viewAttachments } from '../agent/tools/cad-view.js';
+import { createRenderViewTool, renderViewTarget, RENDER_VIEW_TARGET_ID, viewAttachments, viewScope } from '../agent/tools/cad-view.js';
+import { newUid } from '../uid.js';
 import { askConsent } from './privacy.js';
 import { t } from '../i18n.js';
 
@@ -16,8 +17,11 @@ const KEY = 'voltcad.agentTools';
 const H = () => getHost();
 
 // ---------------- ayarlar ----------------
-/** K-A5 kararı verilmedi: korumalı LISP varsayılan AÇIK (belgeyi değiştirmez, yalnız öneri); buradan kapatılabilir */
-const DEFAULTS = Object.freeze({ lisp: true });
+/**
+ * K-A5 (propose_lisp açılsın mı) kullanıcı kararı bekliyor ve planda önerilen seçenek yok: karar verilene kadar
+ * temkinli varsayılan KAPALI — yalnız tipli İşlem API araçları açık. Kullanıcı AJANARACLARI'ndan açabilir.
+ */
+const DEFAULTS = Object.freeze({ lisp: false });
 let memSettings = { ...DEFAULTS };
 export function settings() {
   if (!HAS_DOM) return { ...memSettings };
@@ -33,21 +37,35 @@ export function setSetting(k, v) {
 // ---------------- bağımlılıklar ----------------
 const getDoc = () => H()?.doc ?? null;
 const getProject = () => { try { return H()?.project?.() ?? null; } catch { return null; } };
-/** Rıza kapsamı: proje (belge) başına — modelDoc UID'si, yoksa dosya adı */
-export const projectScope = () => String(H()?.modelDoc?.uid || H()?.doc?.uid || H()?.app?.fileName || H()?.doc?.name || '');
+// Oturum belirteci: .vcad dışı (içe alınmış / yeni) çizimler için her belge yüklemesinde yenilenir (viewScope)
+let sessionToken = newUid();
+const scopeDoc = () => H()?.modelDoc || H()?.doc || null;
+/** Rıza kapsamı: proje başına (viewScope). Dosya adına asla düşmez; belirlenemezse '' (rıza sayılmaz). */
+export const projectScope = () => viewScope(scopeDoc(), sessionToken);
 
 export const renderConsent = {
-  has: (scope) => !!getEgressGate()?.hasConsent?.(RENDER_VIEW_TARGET_ID, scope),
+  has: (scope) => !!scope && !!getEgressGate()?.hasConsent?.(RENDER_VIEW_TARGET_ID, scope),
   async request({ scope }) {
     const gate = getEgressGate();
     const tg = gate?.target?.(RENDER_VIEW_TARGET_ID);
-    if (!gate || !tg || !HAS_DOM) return false;
+    if (!scope || !gate || !tg || !HAS_DOM) return false;
     const ok = await askConsent(tg, { method: 'IMAGE', origin: t('yapay zekâ sağlayıcısı'), size: 0, scope });
     if (ok) gate.consent.grant(tg.id, scope, Date.now(), tg.origins);
     return ok;
   },
-  revoke: (scope) => getEgressGate()?.consent?.revoke?.(RENDER_VIEW_TARGET_ID, scope),
+  revoke: (scope) => { if (scope) getEgressGate()?.consent?.revoke?.(RENDER_VIEW_TARGET_ID, scope); },
 };
+
+/**
+ * Belge yüklenince (DXF, .vcad, yeni çizim): görüntü ek deposu boşaltılır, önceki oturum kapsamının rızası geri alınır
+ * (yalnız o yükleme içindi) ve yeni oturum belirteci üretilir. Testler doğrudan çağırabilir.
+ */
+export function onDocumentLoaded() {
+  const prev = viewScope(null, sessionToken);
+  viewAttachments.clear();
+  renderConsent.revoke(prev);
+  sessionToken = newUid();
+}
 
 /** SVG → PNG (base64). Yalnız tarayıcı / Electron renderer'da; CSP img-src data: izinlidir. */
 export async function rasterize({ svg, width, height }) {
@@ -77,7 +95,10 @@ const offs = [];
 for (const def of TOOLS) {
   try { offs.push(registerAgentTool(def)); } catch (err) { console.warn('Ajan CAD aracı kaydedilemedi', def.name, err); }
 }
-registerInit(() => { try { registerEgressTarget(renderViewTarget()); } catch (err) { console.warn('render_view çıkış hedefi', err); } });
+registerInit(() => {
+  try { registerEgressTarget(renderViewTarget()); } catch (err) { console.warn('render_view çıkış hedefi', err); }
+  try { H()?.doc?.on?.((kind) => { if (kind === 'load') onDocumentLoaded(); }); } catch (err) { console.warn('render_view belge dinleyicisi', err); }
+});
 
 // ---------------- AJANARACLARI diyaloğu ----------------
 function toolsDialog() {

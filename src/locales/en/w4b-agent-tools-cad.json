@@ -4,7 +4,6 @@
   "LISP çok fazla nesne ekledi (en çok {n})": "LISP added too many objects (at most {n})",
   "Korumalı LISP: etkileşimli giriş yok (nokta, metin ya da seçim istenemez)": "Sandboxed LISP: no interactive input (points, text or selections cannot be requested)",
   "Korumalı LISP: COMMAND kapalı; ENTMAKE / ENTMOD / ENTDEL kullanın": "Sandboxed LISP: COMMAND is disabled; use ENTMAKE / ENTMOD / ENTDEL",
-  "Korumalı LISP: dize çok uzun": "Sandboxed LISP: string too long",
   "Korumalı LISP: {name} kapalı": "Sandboxed LISP: {name} is disabled",
   "LISP ile öner": "Propose with LISP",
   "Korumalı LISP aracı ayarlardan kapatılmış (AJANARACLARI)": "The sandboxed LISP tool is disabled in settings (AJANARACLARI)",
@@ -36,5 +35,12 @@
   "İzin: kapalı": "Permission: off",
   "İzin ver…": "Allow…",
   "Ajan CAD araçları": "Agent CAD tools",
-  "Ajan CAD araçları…": "Agent CAD tools…"
+  "Ajan CAD araçları…": "Agent CAD tools…",
+  "LISP süre sınırı aşıldı (çizim kopyalanırken)": "LISP time limit exceeded (while copying the drawing)",
+  "Korumalı LISP: {what} çok büyük": "Sandboxed LISP: {what} too large",
+  "bağımsız değişken": "argument",
+  "tam sayı": "integer",
+  "dize": "string",
+  "liste": "list",
+  "render_view: proje kimliği belirlenemedi; görüntü izni istenmedi ve görüntü üretilmedi.": "render_view: the project identity could not be determined; no image permission was requested and no image was produced."
 }
