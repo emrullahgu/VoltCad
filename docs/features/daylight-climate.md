@@ -28,6 +28,7 @@ Kaynak: Perez R., Ineichen P., Seals R., Michalsky J., Stewart R. (1990), "Model
 | Zenit parıltısı Lvz | D·(a + c·cos Z + c′·exp(−3·Z) + d·Δ) |
 
 - ε ve Δ, dl-sky'nin `perezParams` işlevinden gelir (Perez 1990 denklem 1–2). ε kutusu `src/pv/transpose.js` `perezBin`'dendir. Yeni algoritma yazılmadı.
+- DHI = 0 iken (gündüz, DNI > 0) ε sonsuza gider: en açık gök kutusu (8) ve Δ = 0 (ln Δ için `deltaMin` tabanı) kullanılır, `epsilon: Infinity` döner. Böylece DHI = 0 ile DHI → 0⁺ arasında sıçrama olmaz.
 - Yoğuşabilir su W [cm] = exp(0,07·Td − 0,075) (Wright, Perez, Michalsky 1989). Td, EPW'nin çiy noktası alanından okunur. Alan yoksa kuru termometre ve bağıl nemden Magnus bağıntısıyla hesaplanır (Alduchov & Eskridge 1996 katsayıları).
 - Model uçları için VoltCAD seçimleri (makalede yok, **doğrulanmalı**): ln Δ için Δ ≥ 0,01; çiy noktası yoksa W = 2 cm; W 0,1–8 cm aralığına kırpılır. Değerler `perez-efficacy.json` `varsayilanlar` bölümündedir.
 - Negatif çıkan etkinlik 0'a kırpılır.
@@ -63,7 +64,7 @@ EN 17037:2018+A1:2021 Ek A, iç hedef aydınlık düzeyini gün ışığı fakt�
 | `mask` | Yalnız maskede işaretli saatler (ör. kullanım takvimi) |
 
 - "Gün ışığı saatleri"nin yılın yarısı (4380 saat) olarak alınması, EN 17037'deki "gün ışığı saatlerinin yarısı" kavramının VoltCAD yorumudur. Ek A metninden **doğrulanmalıdır**. Standardın tablo değerleri dağıtılmaz.
-- §6 K-G2 gereği değer kullanıcının EPW'sinden hesaplanır (`evdMedFromEpw`). İl ya da istasyon değeri `resolveEvdMed({manual})` ile elle girilebilir. Bu durumda kaynak `'manual'` olarak işaretlenir ve değerin dayanağı kullanıcının sorumluluğundadır.
+- §6 K-G2 gereği değer kullanıcının EPW'sinden hesaplanır (`evdMedFromEpw`). İl ya da istasyon değeri `resolveEvdMed({manual})` ile elle girilebilir. Bu durumda kaynak `'manual'` olarak işaretlenir ve değerin dayanağı kullanıcının sorumluluğundadır. `resolveEvdMed`'de `source` Ev,d,med kaynağıdır (`'epw'` ya da `'manual'`; `'manual'` değer ister, `'epw'` elle girilen değeri yok sayar). EPW metninden kurulan saatlik serinin kaynağı ayrı bir seçenektir: `seriesSource` (`'auto'`, `'file'`, `'model'`). `evdMedFromEpw` ve `daylightSeries`'te ise `source` saatlik serinin kaynağıdır.
 - Eksik (NaN) saatler atlanır. Sonuçta kaç saatin dosyadan, kaçının modelden geldiği de döner (`fileHours`, `modelHours`).
 
 ## Kullanım takvimi (`schedule.js`)
@@ -71,7 +72,7 @@ Saat, iklim verisinin yerel standart saatine göre değerlendirilir. Aralık ort
 
 | Tür | Tanım |
 |---|---|
-| `lm83` (varsayılan) | 08:00–18:00, haftanın her günü, yılda 3650 saat. IES LM-83 yıllık metriklerinin çözümleme dönemi. LM-83-23 sürümünde aynen korunduğu **doğrulanmalı** |
+| `lm83` (varsayılan) | 08:00–18:00, haftanın her günü, yılda 3650 saat. IES LM-83 yıllık metriklerinin çözümleme dönemi. LM-83-23 sürümünde aynen korunduğu **doğrulanmalı**. LM-83-12 §2.1 dönemi "yerel saat" (local clock time) diye tanımlar; VoltCAD bilerek yerel standart saati kullanır (yaz saati yok). DST uygulanan bölgelerde sonuçlar duvar saatiyle çalışan araçlardan ayrılabilir; bu yorum **doğrulanmalı** (Türkiye'de 2016'dan beri fark yok) |
 | `office` | 08:00–18:00, pazartesi–cuma. VoltCAD örneğidir, bir standarttan alınmamıştır |
 | `sun-up` | Güneş ufkun üstündeyken |
 | `always` | Bütün saatler |
@@ -88,7 +89,7 @@ Sınamalarda kullanılan EPW dosyaları kurgusaldır, gerçek istasyon verisi de
 - **Yarım saat kaydırma:** Seri zamanı etiket − 30 dk'dır. Güneş yüksekliği aralık ortasındaki konumla eşleşir, etiket anıyla eşleşmez.
 - **DST'de kayma yok:** Bütün günlerde, yaz saati geçiş günleri dahil (26 Mart ve 29 Ekim 2023), tam 10 kullanım saati vardır ve ilk etiket 9'dur. Ardışık saatler arası tam 1 saattir. Güneş öğlesi geçiş öncesi ve sonrası aynı etikettedir.
 - **Ev,d,med kullanıcının EPW'sinden:** Sabit ve mevsimlik yaygın aydınlıkla bilinen medyanlar elde edilir. Yılın yarısı kipinde tam 4380 saat seçilir ve bağımsız hesapla aynı sonuç çıkar. Elle girilen değer ve hata durumları da sınanır.
-- Perez etkinliği: gece 0, bütün ε kutularında sonlu ve negatif olmayan değerler, tipik etkinlikler fiziksel aralıkta. Kapalı gökte Lz/Evd, CIE kapalı gökteki 9/(7π) oranının %20'si içindedir.
+- Perez etkinliği: elle hesaplanmış başvuru değerleri (kapalı gök effD = 115,38 lm/W; açık gök effG/effB/effD/Lvz) ve tablo hücreleri sabitlenir; DHI = 0 ile DHI = 10⁻³ aynı etkinliği verir. Gece 0, bütün ε kutularında sonlu ve negatif olmayan değerler, tipik etkinlikler fiziksel aralıkta. Kapalı gökte Lz/Evd, CIE kapalı gökteki 9/(7π) oranının %20'si içindedir.
 - Takvim: LM-83 3650 saat, 2023 ofis 2600 saat, tatiller, özel aralık ve hatalar.
 - Bütün yeni Türkçe metinlerin İngilizce karşılığı `src/locales/en/w4b-dl-climate.json` dosyasındadır.
 

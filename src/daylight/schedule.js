@@ -7,7 +7,11 @@
 // geçişlerinde kayma olmaz.
 // Hazır takvimler:
 //  • 'lm83'   IES LM-83 yıllık metrikleri için 08:00–18:00, haftanın her günü (yılda 3650 saat). LM-83-23 sürümünde
-//             çözümleme döneminin aynen korunduğu DOĞRULANMALI.
+//             çözümleme döneminin aynen korunduğu DOĞRULANMALI. LM-83-12 §2.1 dönemi "yerel saat" (local clock time)
+//             olarak tanımlar; yaz saati uygulanan bölgelerde bu, DST'li duvar saati anlamına gelebilir. VoltCAD planın
+//             §3 ölçütü ("DST'de kayma yok") gereği bilerek yerel STANDART saati kullanır; DST uygulanan yerlerde sDA/ASE
+//             sonuçları duvar saatiyle çalışan LM-83 araçlarından ayrılabilir — yorum DOĞRULANMALI (Türkiye 2016'dan
+//             beri sürekli UTC+3 olduğundan orada fark yoktur).
 //  • 'office' 08:00–18:00, pazartesi–cuma (VoltCAD örneği; bir standarttan alınmamıştır).
 //  • 'sun-up' güneşin ufkun üstünde olduğu bütün saatler (güneş yüksekliği verilmelidir).
 //  • 'always' bütün saatler.

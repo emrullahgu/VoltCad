@@ -1,4 +1,5 @@
 {
+  "Bilinmeyen Ev,d,med kaynağı: {source}": "Unknown Ev,d,med source: {source}",
   "Bilinmeyen gün ışığı kaynağı: {source}": "Unknown daylight source: {source}",
   "Bilinmeyen gün ışığı saati tanımı: {basis}": "Unknown daylight-hours definition: {basis}",
   "Bilinmeyen kullanım takvimi: {kind}": "Unknown occupancy schedule: {kind}",
@@ -8,6 +9,7 @@
   "EPW: aydınlık alanları için satır sayısı uyuşmuyor ({r} / {n})": "EPW: row count for illuminance fields does not match ({r} / {n})",
   "Elle girilen Ev,d,med pozitif bir sayı olmalı (lx): {value}": "Manually entered Ev,d,med must be a positive number (lx): {value}",
   "Ev,d,med için EPW dosyası ya da elle girilen değer gerekli": "Ev,d,med requires an EPW file or a manually entered value",
+  "Ev,d,med kaynağı elle seçildi ama değer girilmedi": "Ev,d,med source is set to manual but no value was entered",
   "Gün numarası 1 (pazartesi) – 7 (pazar) olmalı: {day}": "Day number must be 1 (Monday) – 7 (Sunday): {day}",
   "Güneş ufkun üstündeyken": "While the sun is above the horizon",
   "Güneş yüksekliği gerekli (derece)": "Solar altitude is required (degrees)",

@@ -90,7 +90,9 @@ export function perezIlluminance(p = {}) {
   const Z = (90 - Math.min(sunAlt, 90)) * D2R;
   const cosZ = Math.cos(Z);
   const W = Number.isFinite(p.W) ? Math.min(DEF.wMax, Math.max(DEF.wMin, p.W)) : precipitableWater(p.tDew);
-  let epsilon = 1, delta = 0, bin = 0;
+  // DHI = 0 iken ε = ((D + I)/D + κZ³)/(1 + κZ³) sonsuza gider (en açık gök, kutu 8) ve Δ = D·m/E0 = 0 olur;
+  // DHI → 0⁺ sınırıyla süreklilik için kutu 8 (dizin 7) ve Δ = 0 (aşağıda deltaMin tabanına çekilir) alınır.
+  let epsilon = Infinity, delta = 0, bin = 7;
   if (dhi > 0) {
     const pp = perezParams({ dhi, dni, sunAlt, doy: p.doy, dniExtra: p.dniExtra, airmass: p.airmass });
     epsilon = pp.epsilon; delta = pp.delta; bin = pp.bin;

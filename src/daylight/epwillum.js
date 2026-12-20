@@ -234,6 +234,9 @@ export function medianDiffuseIlluminance(s, opts = {}) {
 
 /**
  * Kullanıcının EPW metninden Ev,d,med (kısa yol): parseEpwIllum + daylightSeries + medianDiffuseIlluminance.
+ * @param {string} text @param {{source?:'auto'|'file'|'model', basis?:string, mask?:Uint8Array, table?:object,
+ *   coerceYear?:boolean}} [opts] source burada SAATLİK SERİNİN kaynağıdır (daylightSeries); Ev,d,med kaynağı
+ *   (epw/manual) için resolveEvdMed kullanılır.
  * @returns {{Evdmed:number, hours:number, basis:string, fileHours:number, modelHours:number, site:{name,lat,lon,tz}, warnings:string[]}}
  */
 export function evdMedFromEpw(text, opts = {}) {
@@ -269,20 +272,30 @@ export const EVD_SOURCES = Object.freeze(['epw', 'manual']);
 
 /**
  * Ev,d,med'i çözer (§6 K-G2: kullanıcının EPW'si; il/istasyon değeri elle girilebilir).
- * @param {{manual?:number, epwText?:string, series?:object, basis?:string, mask?:Uint8Array, source?:string, table?:object}} opts
- *   manual verilirse (> 0) o kullanılır, kaynak 'manual' olur; değerin dayanağı kullanıcının sorumluluğundadır.
- *   Yoksa series (daylightSeries çıktısı) ya da epwText'ten hesaplanır (kaynak 'epw').
+ * @param {{source?:'epw'|'manual', manual?:number, epwText?:string, series?:object, seriesSource?:'auto'|'file'|'model',
+ *   basis?:string, mask?:Uint8Array, table?:object, coerceYear?:boolean}} opts
+ *   source: istenen Ev,d,med kaynağı (EVD_SOURCES). Verilmezse manual (> 0) varsa 'manual', yoksa 'epw'.
+ *     'manual': manual değeri gerekir (dayanağı kullanıcının sorumluluğundadır); 'epw': manual yok sayılır, değer
+ *     series (daylightSeries çıktısı) ya da epwText'ten hesaplanır.
+ *   seriesSource: epwText'ten seri kurulurken saatlik serinin kaynağı (daylightSeries opts.source: 'auto' | 'file' |
+ *     'model'; varsayılan 'auto'). Hazır series verildiğinde kullanılmaz.
  * @returns {{Evdmed:number, source:'epw'|'manual', hours:number, basis:string|null, fileHours:number, modelHours:number, warnings:string[]}}
  */
 export function resolveEvdMed(opts = {}) {
-  if (opts.manual != null && opts.manual !== '') {
-    const v = Number(opts.manual);
-    if (!(Number.isFinite(v) && v > 0)) throw skyError('epw/manual', N_('Elle girilen Ev,d,med pozitif bir sayı olmalı (lx): {value}'), { value: String(opts.manual) });
+  const { source, seriesSource, manual, epwText, series, ...rest } = opts;
+  if (source != null && !EVD_SOURCES.includes(source)) {
+    throw skyError('epw/evd-source', N_('Bilinmeyen Ev,d,med kaynağı: {source}'), { source: String(source) });
+  }
+  const hasManual = manual != null && manual !== '';
+  if (source === 'manual' && !hasManual) throw skyError('epw/manual-missing', N_('Ev,d,med kaynağı elle seçildi ama değer girilmedi'));
+  if (hasManual && source !== 'epw') {
+    const v = Number(manual);
+    if (!(Number.isFinite(v) && v > 0)) throw skyError('epw/manual', N_('Elle girilen Ev,d,med pozitif bir sayı olmalı (lx): {value}'), { value: String(manual) });
     return { Evdmed: v, source: 'manual', hours: 0, basis: null, fileHours: 0, modelHours: 0, warnings: [] };
   }
-  if (opts.series) return { ...medianDiffuseIlluminance(opts.series, opts), source: 'epw', warnings: [] };
-  if (typeof opts.epwText === 'string') {
-    const { site, ...r } = evdMedFromEpw(opts.epwText, opts);
+  if (series) return { ...medianDiffuseIlluminance(series, rest), source: 'epw', warnings: [] };
+  if (typeof epwText === 'string') {
+    const { site, ...r } = evdMedFromEpw(epwText, { ...rest, source: seriesSource });
     return { ...r, source: 'epw', site };
   }
   throw skyError('epw/evd-input', N_('Ev,d,med için EPW dosyası ya da elle girilen değer gerekli'));

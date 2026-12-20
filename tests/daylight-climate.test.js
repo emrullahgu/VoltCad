@@ -132,6 +132,46 @@ test('Perez etkinliği: gece ve ışınımsız saat 0; tipik etkinlikler fizikse
   assert.equal(perezIlluminance({ dni: 800, dhi: 90, sunAlt: 55, tDew: -30, W: 2 }).W, 2);
 });
 
+test('Perez etkinliği: tablo 4 hücreleri sabitlenir (yaygın aktarılan değerlerle)', () => {
+  // Perez 1990 tablo 4 — EnergyPlus ve gendaylit'te aktarılan değerlerle karşılaştırıldı (özgün nüsha doğrulanmalı)
+  assert.equal(PEREZ_EFFICACY.kuresel.a[0], 96.63); assert.equal(PEREZ_EFFICACY.kuresel.d[7], -3.15);
+  assert.equal(PEREZ_EFFICACY.dolaysiz.a[0], 57.20); assert.equal(PEREZ_EFFICACY.dolaysiz.d[0], 117.12);
+  assert.equal(PEREZ_EFFICACY.yaygin.a[7], 152.23); assert.equal(PEREZ_EFFICACY.yaygin.c[6], -53.24);
+  assert.equal(PEREZ_EFFICACY.zenit.cp[7], 130.80); assert.equal(PEREZ_EFFICACY.zenit.d[7], -164.08);
+  assert.equal(PEREZ_EFFICACY.zenit.a[0], 40.86);
+});
+
+test('Perez etkinliği: elle hesaplanmış başvuru değerleri (dosya ile model aynı işlevden gelmez)', () => {
+  // Kapalı gök: dni 0 → ε = 1, kutu 1 (dizin 0); Z = 50°, W = exp(0,07·8 − 0,075) = 1,6242; Δ = 0,2854
+  // effD = 97,24 − 0,46·1,6242 + 12,00·cos 50° − 8,91·ln 0,2854 = 115,38 lm/W
+  const oc = perezIlluminance({ dni: 0, dhi: 250, sunAlt: 40, doy: 100, tDew: 8 });
+  assert.equal(oc.bin, 0); near(oc.W, 1.6242, 1e-4); near(oc.delta, 0.2854, 1e-4);
+  near(oc.effD, 115.38, 0.01, 'kapalı gök effD');
+  near(oc.Evd, 250 * oc.effD, 1e-9);
+  // Açık gök, girdiler açıkça verilir (sky.js iç bağıntılarına bağlı kalmamak için):
+  //   dni 800, dhi 100, h = 60° (Z = 30° = 0,523599 rad), m = 1,15, E0 = 1367, W = 2
+  //   κZ³ = 1,041·0,523599³ = 0,149430; ε = (9 + 0,149430)/(1,149430) = 7,9600 → kutu 8 (dizin 7)
+  //   Δ = 100·1,15/1367 = 0,084126; ln Δ = −2,47545
+  //   effG = 99,65 + 1,86·2 − 4,46·0,866025 − 3,15·(−2,47545)          = 107,3052 lm/W
+  //   effB = 101,18 + 1,58·2 − 1,10·exp(5,73·0,523599 − 5) − 8,29·Δ     = 103,4937 lm/W
+  //   effD = 152,23 + 0,35·2 − 45,27·0,866025 − 7,98·(−2,47545)          = 133,4791 lm/W
+  //   Lvz/D = 42,91 − 19,62·0,866025 + 130,80·exp(−3·0,523599) − 164,08·Δ = 39,3059 → Lvz = 3930,59 cd/m²
+  const cl = perezIlluminance({ dni: 800, dhi: 100, sunAlt: 60, airmass: 1.15, dniExtra: 1367, W: 2 });
+  assert.equal(cl.bin, 7); near(cl.epsilon, 7.9600, 1e-4); near(cl.delta, 0.084126, 1e-6);
+  near(cl.effG, 107.3052, 0.01, 'effG'); near(cl.effB, 103.4937, 0.01, 'effB');
+  near(cl.effD, 133.4791, 0.01, 'effD'); near(cl.Lvz, 3930.59, 1, 'Lvz');
+});
+
+test('Perez etkinliği: DHI = 0 iken en açık kutu, DHI → 0⁺ ile süreklilik', () => {
+  for (const alt of [5, 30, 50, 80]) {
+    const z = perezIlluminance({ dni: 800, dhi: 0, sunAlt: alt, doy: 172, tDew: 8 });
+    const e = perezIlluminance({ dni: 800, dhi: 1e-3, sunAlt: alt, doy: 172, tDew: 8 });
+    assert.equal(z.bin, 7); assert.equal(z.epsilon, Infinity); assert.equal(z.Evd, 0); assert.equal(z.Lvz, 0);
+    rel(z.effG, e.effG, 0.02, `effG h ${alt}`); rel(z.effB, e.effB, 0.02, `effB h ${alt}`);
+    rel(z.Evb, e.Evb, 0.02, `Evb h ${alt}`);
+  }
+});
+
 test('Perez etkinliği: bütün ε kutularında ve uç güneş yüksekliklerinde sonlu ve negatif değil', () => {
   for (const alt of [0.5, 3, 10, 30, 60, 89.9]) for (const [dni, dhi] of [[0, 5], [0, 400], [50, 50], [300, 100], [700, 80], [950, 30], [1000, 10]]) {
     const r = perezIlluminance({ dni, dhi, sunAlt: alt, doy: 200 });
@@ -313,6 +353,24 @@ test('Ev,d,med çözümü (§6 K-G2): EPW ya da elle girilen değer', () => {
   assert.equal(e.source, 'epw'); assert.equal(e.site.lat, LAT); assert.ok(e.Evdmed > 0);
   const s = resolveEvdMed({ series: daylightSeries(W) });
   assert.equal(s.Evdmed, e.Evdmed);
+});
+
+test('Ev,d,med çözümü: source Ev,d,med kaynağıdır, saatlik seri kaynağı seriesSource ile verilir', () => {
+  // source: 'epw' artık seri kaynağı sanılıp hata vermez
+  const e = resolveEvdMed({ epwText: EPW, source: 'epw' });
+  assert.equal(e.source, 'epw'); assert.equal(e.Evdmed, resolveEvdMed({ epwText: EPW }).Evdmed);
+  // 'epw' seçiliyken elle girilen değer yok sayılır
+  assert.equal(resolveEvdMed({ epwText: EPW, source: 'epw', manual: 14800 }).source, 'epw');
+  // 'manual' değer ister; sessizce EPW medyanına düşmez
+  assert.throws(() => resolveEvdMed({ series: daylightSeries(W), source: 'manual' }), (x) => x.code === 'epw/manual-missing');
+  assert.equal(resolveEvdMed({ series: daylightSeries(W), source: 'manual', manual: 12000 }).Evdmed, 12000);
+  assert.throws(() => resolveEvdMed({ epwText: EPW, source: 'file' }), (x) => x.code === 'epw/evd-source');
+  // seriesSource saatlik serinin kaynağına gider
+  const mdl = resolveEvdMed({ epwText: EPW, seriesSource: 'model' });
+  assert.equal(mdl.fileHours, 0); assert.ok(mdl.modelHours > 0);
+  const fil = resolveEvdMed({ epwText: EPW, seriesSource: 'file' });
+  assert.equal(fil.modelHours, 0); assert.ok(fil.fileHours > 0);
+  assert.throws(() => resolveEvdMed({ epwText: EPW, seriesSource: 'nope' }), (x) => x.code === 'epw/source');
 });
 
 // ------------------------------------------------------------------ saatlik gök
