@@ -19,7 +19,8 @@
 // Onarım commit'i geri al yığınına GİRMEZ (kullanıcının adımı değildir; plan §6 K-C5 "yalnız kendi adımlarım"). Yinele
 // yığını korunur. İşlem günlüğü adımı "Ortak çalışma onarımı" etiketiyle yazar.
 import { crdt as defaultAdapter } from './crdt-adapter.js';
-import { checkInvariants, INVARIANT_KINDS as K } from './invariants.js';
+import { checkInvariants, INVARIANT_KINDS as K, RESIDUAL_TOL } from './invariants.js';
+import { workCopy, maxResidual, consIds } from '../constraints.js';
 import { registerCommitHook } from '../ext-api.js';
 import { t } from '../i18n.js';
 
@@ -56,7 +57,8 @@ export function tenantRank(selfId, peers) {
  * @param {import('../document.js').CadDocument} doc
  * @param {object[]} repairs  checkInvariants().repairs
  * @param {{solve?: (doc, ids:Set) => Array}} [o]  solve: kısıt çözümü (varsayılan doc.solveConstraints; değiştirilmez)
- * @returns {{changes: Array<{id, before, after}>, crdt: Array<{coll, key, action, m?}>, kinds: string[]}}
+ * @returns {{changes: Array<{id, before, after}>, crdt: Array<{coll, key, action, m?}>, kinds: string[], unsolved: string[]}}
+ *   unsolved: çözücünün sağlayamadığı kısıt bileşenlerinin anahtarları (değişiklikleri plana alınmaz)
  */
 export function planRepair(doc, repairs, o = {}) {
   const solve = o.solve || ((d) => d.solveConstraints(new Set()));
@@ -82,13 +84,26 @@ export function planRepair(doc, repairs, o = {}) {
         }
     }
   }
+  const unsolved = [];
   if (solveNeeded) {
     // Çözüm belgeye uygulanmamış geometri üzerinde yapılır (doc.solveConstraints uygulamaz); ilişkili ölçü/tarama onarımı
     // aynı nesneye dokunmaz (ölçü ve tarama kısıt nesnesi değildir).
-    for (const c of solve(doc) || []) if (c?.after) put(c.id, c.after);
+    const solved = (solve(doc) || []).filter((c) => c?.after && doc.items.has(c.id));
+    // Kısmi çözüm commit edilmez: çözücü bileşeni sağlayamadıysa (ör. iki eşin eklediği kısıtlar çelişiyor) geometriye
+    // dokunulmaz, bulgu "çözülemedi" olarak kalır (kullanıcı düzeltir). Yazarın bilerek bıraktığı aşırı kısıtlı durum da bozulmaz.
+    const ents = workCopy(doc);
+    for (const c of solved) if (ents.has(c.id)) ents.set(c.id, structuredClone(c.after));
+    const drop = new Set();
+    for (const f of repairs) {
+      if (f.kind !== K.CONSTRAINT_RESIDUAL) continue;
+      const ids = new Set(f.fix?.ids || []);
+      const cs = (doc.constraints || []).filter((c) => consIds(c).some((id) => ids.has(id)));
+      if (maxResidual(ents, cs) > (o.tol ?? RESIDUAL_TOL)) { unsolved.push(f.key); for (const id of ids) drop.add(id); }
+    }
+    for (const c of solved) if (!drop.has(c.id)) put(c.id, c.after);
   }
   const changes = [...byId.values()].filter((c) => JSON.stringify(c.before) !== JSON.stringify(c.after));
-  return { changes, crdt: crdtOps, kinds: [...kinds].sort() };
+  return { changes, crdt: crdtOps, kinds: [...kinds].sort(), unsolved };
 }
 
 /**

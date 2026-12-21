@@ -214,7 +214,6 @@ test('yazar çözer: uzak adım kısıt çözmez (çözücü çağrılmaz), yaln
     const info = cons.lastSolveInfo;
     // B'ye yeni bir uzak adım: A çizgiyi yeniden sürükler; B'de çözücü ÇALIŞMAMALI → lastSolveInfo nesnesi değişmez
     // (A yerelde çözdüğü için onu ölçmek üzere önce A'nın çözümü alınır, sonra yalnız B tarafı uygulanır)
-    const net2 = network(); void net2;
     const y2 = createCrdtDoc({ clientId: 5 });
     A.applyUpdate(y2, A.encodeState(a.y), 'net');
     const d2 = new CadDocument();
@@ -396,6 +395,7 @@ test('çözülemeyen bulgu bir kez denenir; döngüye girilmez; bozulma kalkınc
     const log = a.r.log();
     assert.equal(log.length, 1, 'tek deneme');
     assert.equal(log[0].ok, false, 'çözülemedi olarak işaretlendi');
+    assert.equal(totalRepairs([a, b]), 0, 'kısmi çözüm commit edilmez (geometriye dokunulmaz)');
     assert.ok(a.solves + b.solves <= 1);
     assert.equal(b.solves, 0);
     // tekrar denetim onarmaz
