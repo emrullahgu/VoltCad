@@ -88,7 +88,7 @@ function heartbeat() {
   if (!heldLocks.size && beatTimer) { clearInterval(beatTimer); beatTimer = null; }
 }
 function startBeat() { if (!beatTimer) { beatTimer = setInterval(heartbeat, vclock.BEAT_MS); beatTimer.unref?.(); } }
-function releaseAllLocks() { for (const p of heldLocks.values()) vclock.release(fs, p, ME); heldLocks.clear(); }
+function releaseAllLocks() { for (const p of heldLocks.values()) vclock.release(fs, p, ME); heldLocks.clear(); releaseAllDwl(); }
 function statNow(p) { try { return vclock.statOf(fs.statSync(p)); } catch { return null; } }
 /** İzlenen dosya diskte değiştiyse (ve değişiklik 0,7 sn durulduysa) oluşturucuya bir kez haber verir */
 function checkWatched() {
@@ -116,8 +116,10 @@ function noteSelfWrite(p) { if (watched && keyOf(watched.path) === keyOf(p)) { c
 async function checkoutGuard(target, filters) {
   for (let i = 0; target && i < 5; i++) {
     if (!vclock.isLockable(target)) return { target, approved: null };
-    const info = vclock.readLock(fs, vclock.lockPathFor(target));
-    const c = vclock.classify(info, ME, { seen: beatSeen, key: path.resolve(target) });
+    let info = vclock.readLock(fs, vclock.lockPathFor(target));
+    let c = vclock.classify(info, ME, { seen: beatSeen, key: path.resolve(target) });
+    const dw = c.state !== 'foreign' && dwlForeign(target); // Ü2.8: AutoCAD'in açık tuttuğu .dwl → başkası düzenliyor
+    if (dw) { info = savesafe.dwlAsLockInfo(dw); c = { state: 'foreign' }; }
     if (c.state === 'stale' && c.reason === 'zaman aşımı' && !c.own) {
       // kalp atışı eski: sahibi kapanmış olabilir ama saati bizimkinden gerideyse hâlâ çalışıyor da olabilir — sor
       const r = await dialog.showMessageBox(win, {
@@ -145,6 +147,19 @@ async function checkoutGuard(target, filters) {
   }
   return null;
 }
+
+// ---------- Kayıt güvenliği (Ü2.8): .bak + atomik yazma, AutoCAD .dwl/.dwl2 uyumu (electron/savesafe.cjs) ----------
+// Kilit alınan çizimin yanına AutoCAD'in "kimde açık" dosyaları yazılır (.dwl Windows'ta dışlayıcı açık tutulur: AutoCAD
+// silemez → "kullanımda" der); kilit bırakılınca silinir. AutoCAD'in tuttuğu .dwl, VoltCAD kilidi gibi "başkası düzenliyor" sayılır.
+const savesafe = require('./savesafe.cjs');
+const heldDwl = new Map(); // keyOf(çizim) → {dwl, dwl2, fd}
+const ownDwl = (p) => { for (const h of heldDwl.values()) if (keyOf(h.dwl) === keyOf(p)) return true; return false; };
+function dwlForeign(target) {
+  try { const s = savesafe.dwlStatus(fs, path.resolve(target), { isOwn: ownDwl }); return s.state === 'foreign' ? s : null; } catch { return null; }
+}
+function dwlTake(t) { if (heldDwl.has(keyOf(t)) || dwlForeign(t)) return; const h = savesafe.dwlHold(fs, t, ME); if (h) heldDwl.set(keyOf(t), h); }
+function dwlRelease(t) { const k = keyOf(t); savesafe.dwlDrop(fs, heldDwl.get(k)); heldDwl.delete(k); }
+function releaseAllDwl() { for (const h of heldDwl.values()) savesafe.dwlDrop(fs, h); heldDwl.clear(); }
 
 function readForRenderer(p) {
   const buf = fs.readFileSync(p);
@@ -326,7 +341,7 @@ ipcMain.handle('open-path', async (_e, p) => {
   return null;
 });
 
-ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters }) => {
+ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters, backup }) => {
   let target = typeof p === 'string' && p && isTrusted(p) && SAVE_EXT.test(p) ? p : null;
   if (!target) {
     // yol verilmemiş veya güvenilir değil: kullanıcı onayı (kaydetme penceresi) olmadan yazılmaz
@@ -342,7 +357,8 @@ ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters }) 
     const g = await checkoutGuard(target, filters);
     if (!g) return null;
     target = g.target;
-    const r = vclock.guardedWrite(fs, target, ME, () => fs.writeFileSync(target, typeof data === 'string' ? data : Buffer.from(data)),
+    // Ü2.8: geçici dosya + fsync + yeniden adlandırma; çizimde önce .bak (ISAVEBAK, oluşturucu backup:false verebilir)
+    const r = vclock.guardedWrite(fs, target, ME, () => savesafe.safeWrite(fs, target, typeof data === 'string' ? data : Buffer.from(data), { backup: backup !== false }),
       { approved: g.approved, seen: beatSeen, key: path.resolve(target) });
     if (r.status === 'error') throw new Error(t('Dosya kilidi denetlenemedi ({error}); kaydedilmedi.', { error: r.error }));
     if (r.status !== 'written') continue;
@@ -371,20 +387,25 @@ ipcMain.handle('lock-acquire', async (_e, p, opts) => {
   const t = lockTarget(p);
   if (!t) return { status: 'unsupported' };
   if (!fs.existsSync(t)) return { status: 'error', error: 'ENOENT' };
+  const dw = !(opts && opts.force === true) && dwlForeign(t); // Ü2.8: dosya AutoCAD'de açık (.dwl tutuluyor)
+  if (dw) return lockReply({ status: 'locked', state: 'foreign', reason: 'autocad', info: savesafe.dwlAsLockInfo(dw) });
   const r = vclock.acquire(fs, t, ME, { force: !!(opts && opts.force === true), seen: beatSeen, key: t });
-  if (r.status === 'acquired') { heldLocks.set(keyOf(t), t); startBeat(); }
+  if (r.status === 'acquired') { heldLocks.set(keyOf(t), t); startBeat(); dwlTake(t); }
   return lockReply(r);
 });
 ipcMain.handle('lock-release', async (_e, p) => {
   const t = lockTarget(p);
   if (!t || !heldLocks.has(keyOf(t))) return false;
   heldLocks.delete(keyOf(t));
+  dwlRelease(t);
   return vclock.release(fs, t, ME);
 });
 function lockStatus(t) {
   const info = vclock.readLock(fs, vclock.lockPathFor(t));
   const c = vclock.classify(info, ME, { seen: beatSeen, key: t });
-  return { status: 'ok', path: t, state: c.state, reason: c.reason, own: !!c.own, info, desc: info ? vclock.describe(info) : '', held: heldLocks.has(keyOf(t)) };
+  const dw = dwlForeign(t); // Ü2.8: AutoCAD kullanıcısı (WHOHAS)
+  return { status: 'ok', path: t, state: c.state, reason: c.reason, own: !!c.own, info, desc: info ? vclock.describe(info) : '', held: heldLocks.has(keyOf(t)),
+    autocad: dw ? { user: dw.user, machine: dw.machine, time: dw.time, desc: vclock.describe(savesafe.dwlAsLockInfo(dw)) } : null };
 }
 ipcMain.handle('lock-query', async (_e, p) => { const t = lockTarget(p); return t ? lockStatus(t) : { status: 'unsupported' }; });
 // WHOHAS: kullanıcı pencerede bir çizim seçer; yalnız yanındaki kilit okunur (çizim okunmaz, güvenilir listeye girmez)
