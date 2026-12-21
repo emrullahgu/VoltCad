@@ -878,7 +878,7 @@ registerInit(() => {
 
 // Yalnız birim testleri için (DOM'suz): kaynak keşfini taklit et, çalışma zamanı tablosunu ve güvenlik ayarını oku / ayarla
 export const __test = Object.freeze({
-  RT, refresh, netLog, start, stop, unresponsive, STATUS,
+  RT, refresh, netLog, handlersFor, unresponsive, STATUS,
   setDiscover(fn) { discoverOverride = typeof fn === 'function' ? fn : null; },
   setSecureload(v) { SEC.secureload = P.normSecureload(v); svSecure.value = SEC.secureload; },
 });
