@@ -84,7 +84,9 @@ export function lockPrompt(res, name) {
   }
   return {
     title: t('Dosya kullanımda'),
-    text: [t('{name} şu anda düzenleniyor: {desc}.', { name, desc: res.desc || t('bilinmiyor') }), t('Salt okunur açarsanız çizimi inceleyip değiştirebilirsiniz; ancak bu dosyanın üzerine kaydedilmez, farklı bir ad istenir.'), t('Kilidi devralmak, öbür kullanıcının kaydedeceği değişikliklerle çakışmaya yol açabilir — önce kendisine sorun.')],
+    text: [t('{name} şu anda düzenleniyor: {desc}.', { name, desc: res.desc || t('bilinmiyor') }),
+      ...(res.reason === 'autocad' ? [t('Dosyayı AutoCAD açık tutuyor (yanındaki .dwl kilidi). AutoCAD kapatılınca kilit kalkar.')] : []), // Ü2.8
+      t('Salt okunur açarsanız çizimi inceleyip değiştirebilirsiniz; ancak bu dosyanın üzerine kaydedilmez, farklı bir ad istenir.'), t('Kilidi devralmak, öbür kullanıcının kaydedeceği değişikliklerle çakışmaya yol açabilir — önce kendisine sorun.')],
     choices: [{ key: 'takeover', label: t('Kilidi devral') }, { key: 'readonly', label: t('Salt okunur aç'), primary: true }],
   };
 }
