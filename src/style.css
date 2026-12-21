@@ -125,6 +125,10 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #2c5596; outline-
 .cmdline { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .cmdline label { flex: none; color: var(--accent2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; font-weight: 600; }
 .cmdline input { font-family: var(--font-mono); padding: 5px 8px; }
+/* Ü1.2: tıklanabilir istem seçenekleri [Kapat/Geri al] */
+.cmdline .cmd-kw { color: var(--accent); cursor: pointer; border-radius: 3px; padding: 0 1px; }
+.cmdline .cmd-kw:hover { background: var(--bg3, rgba(127,127,127,.18)); text-decoration: underline; }
+.cmdline .cmd-kw.def { text-decoration: underline dotted; }
 .status { display: flex; gap: 14px; color: var(--muted); font: 12px var(--font-mono); white-space: nowrap; }
 .status .file { max-width: 260px; overflow: hidden; text-overflow: ellipsis; color: var(--fg); }
 

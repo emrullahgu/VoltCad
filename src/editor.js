@@ -2889,7 +2889,7 @@ function transformTool(ed, copy) {
     onKeyword: (id) => {
       if (id === 'mode') {
         askPrompt(ed, t, i18n.t('Kopyalama modu seçeneğini girin'), {
-          title: name, keywords: [KW.single, KW.multiple], inputKind: 'keyword', default: ed.app.copyMode === 'single' ? 'single' : 'multiple',
+          title: name, keywords: [KW.single, KW.multiple], or: false, inputKind: 'keyword', default: ed.app.copyMode === 'single' ? 'single' : 'multiple',
           onKeyword: (m) => { ed.app.copyMode = m; base(); },
         });
         return;

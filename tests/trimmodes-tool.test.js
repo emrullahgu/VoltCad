@@ -53,13 +53,13 @@ test('K: kesici kenar seçimi → yalnız seçili kenarlara göre kırpma; G ger
   const [v1, v2, v3] = doc.addEntities('x', [L(30, -10, 30, 10), L(70, -10, 70, 10), L(50, -10, 50, 10)]);
   const ed = fakeEditor(doc);
   const t = start(ed, 'trim');
-  assert.match(t.prompt, /^KIRP \[kenar: tümü \| E: uzatma yok\] — .*K=Kenarlar Ç=Çit E=Kenar modu G=Geri al/);
+  assert.match(t.prompt, /^KIRP \(kenar: tümü, kenar modu: uzatma yok\) — .* veya \[Kenarlar\/Çit\/kenar Modu\/Geri al\]:$/);
   assert.equal(t.onValue('k'), true);
   assert.match(ed.prompt, /Kesici kenarlarını seçin/);
   t.onPoint([30, 5]); t.onPoint([70, 5]);
   assert.deepEqual([...ed.sel].sort(), [v1, v2].sort()); // seçili kenarlar vurgulanır
   t.finish();
-  assert.match(ed.prompt, /^KIRP \[kenar: 2 seçili/);
+  assert.match(ed.prompt, /^KIRP \(kenar: 2 seçili/);
   t.onPoint([40, 0]);
   assert.deepEqual(spans(doc, 0), [[0, 30], [70, 100]]);
   assert.ok(doc.items.has(v3) && !doc.items.has(h));
@@ -82,7 +82,7 @@ test('K: kenar seçilmeden Enter → tüm nesneler (hızlı mod); pencere ile ke
   assert.match(ed.msgs.at(-1), /tüm nesneler kesici/);
   t.onValue('K');
   t.onPoint([20, -20]); // boş alan: pencere ilk köşe
-  assert.match(ed.prompt, /karşı köşe/);
+  assert.match(ed.prompt, /Karşı köşeyi belirtin/);
   t.onPoint([80, 20]);  // pencere: yalnız tamamen içeride kalanlar (iki dikey)
   assert.deepEqual([...ed.sel].sort(), [v1, v2].sort());
   t.finish();
@@ -112,7 +112,7 @@ test('Ç: çit ile kırpma tek geri alma adımı; G son çit noktasını siler',
   const ed = fakeEditor(doc);
   const t = start(ed, 'trim');
   assert.equal(t.onValue('ç'), true);
-  assert.match(ed.prompt, /Çit: ilk nokta/);
+  assert.match(ed.prompt, /Çit — İlk çit noktasını belirtin/);
   t.onPoint([50, -5]); t.onPoint([90, 90]); t.onValue('G');
   assert.equal(t.pts.length, 1);
   assert.deepEqual(t.base(), [50, -5]);
@@ -165,11 +165,11 @@ test('E: kenar modu TRIM ve EXTEND arasında ortak; Uzat modunda kısa sınırı
   assert.match(ed.msgs.at(-1), /sınır bulunamadı/);
   assert.equal(t.onValue('e'), true);
   assert.equal(trimSettings.edgeExtend, true);
-  assert.match(ed.prompt, /^UZAT \[sınır: tümü \| E: uzat\]/);
+  assert.match(ed.prompt, /^UZAT \(sınır: tümü, kenar modu: uzat\)/);
   t.onPoint([9, 0]);
   assert.ok(near(doc.items.get(a).e.endPoint.x, 50));
   const t2 = start(ed, 'trim');
-  assert.match(t2.prompt, /E: uzat\]/);
+  assert.match(t2.prompt, /kenar modu: uzat\)/);
   t2.onValue('E');
   assert.equal(trimSettings.edgeExtend, false);
 });

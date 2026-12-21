@@ -149,7 +149,7 @@ const app = {
   version: '',
   textHeight: null,
   spaceDown: false,
-  prompt(msg) { $('#cmdPrompt').textContent = msg; $('#cmdPrompt').title = msg; },
+  prompt(msg, spec) { renderPrompt($('#cmdPrompt'), msg, spec); }, // Ü1.2: spec varsa seçenekler tıklanabilir
   message: toast,
   onSelection: () => { updateStatus(); renderProps(); onSlChange?.(); },
   onCursor: (c, snap) => {
@@ -323,6 +323,23 @@ $('#cmdForm').addEventListener('submit', async (e) => {
   }
   editor.input(v);
 });
+/**
+ * Ü1.2: komut istemi. Yapılandırılmış istemde (src/prompt.js) [Kapat/Geri al] seçenekleri tıklanabilir (AutoCAD gibi);
+ * tıklama evrensel anahtar sözcüğü (_Close) komut satırına yazılmış gibi işler. Düz metin istemi olduğu gibi yazılır.
+ */
+function renderPrompt(el, msg, spec) {
+  el.title = msg;
+  if (!spec || spec.text !== msg || !Array.isArray(spec.parts)) { el.textContent = msg; return; }
+  el.replaceChildren(...spec.parts.map((p) => {
+    if (!p.kw) return document.createTextNode(p.s);
+    const submit = '_' + p.kw.key.replace(/\s+/g, '');
+    return h('span', {
+      class: 'cmd-kw' + (spec.defaultKw === p.kw.id ? ' def' : ''), role: 'button', 'aria-label': t('Seçenek: {kw}', { kw: p.s }),
+      onmousedown: (e) => e.preventDefault(), // odak komut satırında/tuvalde kalsın
+      onclick: (e) => { e.preventDefault(); e.stopPropagation(); editor.chooseKeyword(submit); },
+    }, p.s);
+  }));
+}
 // ---- Komut geçmişi ve otomatik tamamlama ----
 const CMD_DESC = {
   line: t('Çizgi'), pline: t('Polyline'), rect: t('Dikdörtgen'), circle: t('Daire'), arc: t('Yay (3 nokta)'), text: t('Yazı'), cloud: t('Revizyon bulutu'), note: t('Revizyon notu'),

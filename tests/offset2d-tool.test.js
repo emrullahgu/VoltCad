@@ -59,7 +59,7 @@ test('mesafe + taraf: dikdörtgen polyline dışa, istem metinleri; Enter ile bi
   const [id] = doc.addEntities('x', [LW([[0, 0], [10, 0], [10, 10], [0, 10]], true)]);
   const ed = fakeEditor(doc);
   const t = start(ed);
-  assert.match(t.prompt, /^ÖTELE \[Sil: Hayır \| Katman: Kaynak \| OFFSETGAPTYPE=0\] — Mesafe ya da iki nokta <1> · T=Noktadan geçen E=Sil L=Katman$/);
+  assert.match(t.prompt, /^ÖTELE \(Sil=Hayır, Katman=Kaynak, OFFSETGAPTYPE=0\) — Öteleme mesafesini belirtin veya \[Noktadan geçen\/Sil\/Katman\] <1>:$/);
   assert.equal(t.onValue('2,5'), true);
   assert.equal(ed.app.offsetDist, 2.5);
   assert.match(ed.prompt, /Ötelenecek nesneyi seçin/);
@@ -82,7 +82,7 @@ test('iki noktayla mesafe ve Enter ile varsayılan mesafe', () => {
   const ed = fakeEditor(doc);
   const t = start(ed);
   t.onPoint([0, 0]);
-  assert.match(ed.prompt, /ikinci noktası/);
+  assert.match(ed.prompt, /İkinci noktayı belirtin/);
   assert.deepEqual(t.base(), [0, 0]);
   t.onPoint([3, 4]);
   assert.equal(ed.app.offsetDist, 5);
@@ -149,14 +149,14 @@ test('E Sil: kaynak silinir (tek geri alma adımında); L Katman: Geçerli', () 
   const ed = fakeEditor(doc);
   const t = start(ed);
   t.onValue('e');
-  assert.match(ed.prompt, /kaynak silinsin mi/);
+  assert.match(ed.prompt, /kaynak nesne silinsin mi\? \[Evet\/Hayır\] <Hayır>:/);
   t.onValue('evet');
   assert.equal(offsetSettings.erase, true);
   t.onValue('l');
-  assert.match(ed.prompt, /Sonuç katmanı/);
+  assert.match(ed.prompt, /katman seçeneğini girin \[Geçerli\/Kaynak\] <Kaynak>:/);
   t.onValue('g');
   assert.equal(offsetSettings.layer, 'current');
-  assert.match(ed.prompt, /\[Sil: Evet \| Katman: Geçerli \| OFFSETGAPTYPE=0\]/);
+  assert.match(ed.prompt, /\(Sil=Evet, Katman=Geçerli, OFFSETGAPTYPE=0\)/);
   t.onValue('1');
   t.onPoint([5, 0]);
   t.onPoint([5, 1]);
