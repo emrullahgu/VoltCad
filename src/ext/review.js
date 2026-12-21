@@ -2,22 +2,27 @@
 // Ayrıntı: docs/features/review-mode.md. Saf mantık src/review/mode.js'te (tests/review-mode.test.js).
 //
 // Komut: INCELE / İNCELE / INCELEME / REVIEW (aç / kapat).
-// Değişkenler: VCREVIEW (0/1, oturum: mod durumu; SETVAR ile de açılıp kapanır — touchpalette bunu okur),
+// Değişkenler: VCREVIEW (0/1, oturum: mod durumu; touchpalette bunu okur. Mod açıkken SETVAR yasaktır; değişken adı
+//              yazılarak (VCREVIEW → 0) moddan çıkılabilir: sv_vcreview izin listesinde),
 //              VCREVIEWAUTO (0 hiçbir zaman, 1 telefonda dosya açılınca (varsayılan), 2 her açılan dosyada; tercih).
 //
 // Güvence iki katmanlıdır: (1) komut süzgeci (editor.run sarılır; yasak ya da sınıflanmamış komut çalışmaz, ileti
 // verilir); (2) belge koruması (CadDocument.prototype commit / undo / redo sarılır): mod açıkken yerel hiçbir
-// değişiklik belgeye uygulanmaz. Katman görünürlüğü inceleme sırasında serbesttir ve moddan çıkınca eski hâline döner.
+// değişiklik belgeye uygulanmaz, commit'ten önce uygulanmış yan değişiklik (hooks.undo) hemen geri alınır.
+// commit'ten geçmeyen arayüz yolları ayrıca kapatılır: katman panelinde yalnız göz / geçerli katman / arama /
+// Tümünü aç / İzole et çalışır; pafta penceresi diyaloğu (çift tık) açılmaz; kaydetme (Ctrl+S, Kaydet, DXF / VCAD
+// kaydet menüsü, QSAVE) ve Ctrl+P kapalıdır; katman adı değişikliği kancaları çalışmaz.
+// Katman görünürlüğü (off / frozen) inceleme sırasında serbesttir ve moddan çıkınca eski hâline döner.
 // Ağa hiçbir şey gönderilmez.
 import {
-  registerCommand, registerAction, registerSysvar, getSysvar, setSysvar, registerInit, getHost,
+  registerCommand, registerAction, registerSysvar, getSysvar, setSysvar, registerInit, getHost, registry,
 } from '../ext-api.js';
 import { resolveCommand } from '../editor.js';
 import { CadDocument } from '../document.js';
 import { t } from '../i18n.js';
 import {
   REVIEW_ALLOW, isAllowedInReview, resolveForReview, decideRun, installCommitGuard, snapshotLayers, restoreLayers,
-  detectDevice, shouldAutoStart, createThrottle,
+  detectDevice, shouldAutoStart, createThrottle, layerPanelDecision,
 } from '../review/mode.js';
 import { setPaletteReviewPolicy } from './touchpalette.js';
 
@@ -33,6 +38,7 @@ export function isReviewActive() { return state.active; }
 installCommitGuard(CadDocument.prototype, {
   isActive: () => state.active,
   onBlocked: ({ method }) => {
+    if (method === 'commit') { try { getHost()?.renderer?.request?.(); } catch { /* yok say */ } } // geri alınan yan değişiklik çizilsin
     if (!throttle('blocked')) return;
     const H = getHost();
     const msg = method === 'commit'
@@ -99,6 +105,126 @@ export function setActive(on, { source = 'user', quiet = false } = {}) {
   return true;
 }
 
+/** Salt okunur iletisi (seyreltilmiş). */
+function readOnlyNotice(msg = t('İnceleme modu: çizim salt okunur, değişiklik uygulanmadı (çıkmak için INCELE)')) {
+  if (!throttle('ro:' + msg)) return;
+  const H = getHost();
+  (H?.app?.message || H?.toast)?.call(H?.app || H, msg, true);
+}
+
+/**
+ * app[key] işlevini inceleme modunda engeller. İşlev henüz tanımlı değilse (main.js setHost'u diyalog işlevlerinden
+ * önce çağırır) erişimci kurulur: sonradan atanan işlev de sarılır.
+ */
+function guardAppFn(app, key, blockedResult, msg) {
+  if (!app || typeof app !== 'object') return;
+  const wrap = (fn) => {
+    if (typeof fn !== 'function' || fn.__reviewGuard) return fn;
+    const g = function reviewGuarded(...a) {
+      if (state.active) { readOnlyNotice(msg?.()); return blockedResult; }
+      return fn.apply(this, a);
+    };
+    g.__reviewGuard = true;
+    return g;
+  };
+  const d = Object.getOwnPropertyDescriptor(app, key);
+  if (d && !d.configurable) return;
+  if (d && 'value' in d) { app[key] = wrap(d.value); return; }
+  if (d && d.get?.__reviewAccessor) return;
+  let cur = wrap(d?.get ? d.get.call(app) : undefined);
+  const get = () => cur;
+  get.__reviewAccessor = true;
+  Object.defineProperty(app, key, { configurable: true, enumerable: true, get, set: (v) => { cur = wrap(v); } });
+}
+
+/** Katman adı değişikliği kancaları (katman durumu, malzeme kuralları) inceleme modunda çalışmaz. */
+function guardLayerRenameHooks() {
+  const list = registry.layerRename;
+  if (!Array.isArray(list)) return;
+  for (let i = 0; i < list.length; i++) {
+    const fn = list[i];
+    if (typeof fn !== 'function' || fn.__reviewGuard) continue;
+    const g = function reviewLayerRename(...a) { if (state.active) return undefined; return fn.apply(this, a); };
+    g.__reviewGuard = true;
+    list[i] = g;
+  }
+}
+
+/**
+ * Katman paneli denetiminin rolü (layerPanelDecision için). Seçiciler main.js renderLayers yapısına dayanır:
+ * #tab-layers > .layer-tools (1: arama + "+ Yeni", 2: Tümünü aç + İzole et), eklenti panelleri, liste (.layer satırı:
+ * göz .lbtn, kilit .lbtn, renk .swatch, ad .name).
+ */
+function layerPanelRole(target) {
+  const el = target?.closest?.('button, input, select, textarea, option, optgroup, label, .name, [contenteditable]');
+  if (!el) return 'none';
+  const row = el.closest('.layer');
+  if (row) {
+    if (el.matches('.name')) return 'name';
+    if (el.matches('button.lbtn') && row.querySelector('button.lbtn') === el) return 'eye';
+    return 'other';
+  }
+  const tools = el.closest('#tab-layers > .layer-tools');
+  if (tools) {
+    const idx = [...tools.parentElement.children].filter((c) => c.matches('.layer-tools')).indexOf(tools);
+    if (idx === 0 && el.matches('input:not([type]), input[type="text"], input[type="search"]')) return 'search';
+    if (idx === 1 && el.matches('button')) return [...tools.querySelectorAll('button')].indexOf(el) === 0 ? 'showAll' : 'isolate';
+  }
+  return 'other';
+}
+
+const LAYER_EVENTS = ['click', 'dblclick', 'input', 'change', 'mousedown', 'pointerdown', 'keydown'];
+function onLayerPanelEvent(e) {
+  if (!state.active) return;
+  const target = e.target;
+  if (!target?.closest?.('#tab-layers')) return;
+  if (e.type === 'keydown' && (e.key === 'Tab' || e.key === 'Escape')) return;
+  if (layerPanelDecision({ role: layerPanelRole(target), type: e.type })) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (e.type === 'click' || e.type === 'dblclick' || e.type === 'change') readOnlyNotice(t('İnceleme modunda katmanlar yalnız gösterilip gizlenir; ayarlar için moddan çıkın (INCELE)'));
+}
+
+/** Kaydetme ve çıktı kısayolları / düğmeleri (main.js işlevleri dışa açık değil: olay yakalama aşamasında durdurulur). */
+function isSaveShortcut(e) {
+  const mod = e.ctrlKey || e.metaKey;
+  const k = String(e.key || '').toLowerCase();
+  return mod && !e.altKey && (k === 's' || k === 'p');
+}
+function saveControlLabels() {
+  return new Set([
+    t('DXF olarak kaydet (Ctrl+S)'), t('DXF 2004 olarak kaydet…'), t('VoltCAD projesi (.vcad) — kayıpsız…'),
+    t('DXF R12 (eski yazılımlar için)…'), t('Ölçekli PDF / yazdır…'), t('Tüm paftalar → çok sayfalı PDF'),
+  ]);
+}
+const saveNotice = () => t('İnceleme modunda kaydetme ve yazdırma kapalı: önce moddan çıkın (INCELE)');
+function onSaveKey(e) {
+  if (!state.active || !isSaveShortcut(e)) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  readOnlyNotice(saveNotice());
+}
+function onSaveClick(e) {
+  if (!state.active) return;
+  const b = e.target?.closest?.('button');
+  if (!b || !b.closest('#fileGroup')) return;
+  const labels = saveControlLabels();
+  const text = b.querySelector(':scope > span')?.textContent ?? '';
+  if (!labels.has(b.title) && !labels.has(text)) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  readOnlyNotice(saveNotice());
+}
+
+let domGuards = false;
+function installDomGuards() {
+  if (!HAS_DOM || domGuards) return;
+  domGuards = true;
+  for (const ev of LAYER_EVENTS) document.addEventListener(ev, onLayerPanelEvent, true);
+  window.addEventListener('keydown', onSaveKey, true);
+  document.addEventListener('click', onSaveClick, true);
+}
+
 // ---- arayüz ----
 const CSS = `
 .rv-bar { display: none; }
@@ -112,6 +238,9 @@ body.review-mode .rv-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items
 .rv-bar .rv-exit { border-color: var(--accent); }
 .rv-bar button:focus-visible, .rv-bar select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 body.review-mode #toolbar .rv-hide { display: none !important; }
+body.review-mode #tab-layers .layer .lbtn ~ .lbtn, body.review-mode #tab-layers .layer .swatch,
+body.review-mode #tab-layers > .layer-tools:first-child > button, body.review-mode #tab-layers > div:not(.layer-tools) select {
+  opacity: .35; pointer-events: none; }
 @media (max-width: 560px) { body.review-mode .rv-bar { left: 8px; right: 8px; transform: none; justify-content: center; } }
 `;
 
@@ -203,6 +332,12 @@ function deviceEnv() {
 
 // ---- komut süzgeci ve otomatik başlatma (uygulama hazır olunca) ----
 registerInit((H) => {
+  installDomGuards();
+  guardLayerRenameHooks();
+  // pafta penceresi diyaloğu (editor.onDblClick → app.viewportDialog): ölçek / merkez / sil commit'ten önce uygulanır
+  guardAppFn(H?.app, 'viewportDialog', Promise.resolve(null));
+  // LISP / betik QSAVE (app.save): kaydetme kapalı
+  guardAppFn(H?.app, 'save', Promise.resolve(false), saveNotice);
   const ed = H?.editor;
   if (ed && !ed.__reviewWrapped) {
     const prev = ed.run.bind(ed);

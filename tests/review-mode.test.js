@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import {
   REVIEW_ALLOW, REVIEW_DENY, classifyCommand, isAllowedInReview, overlap, resolveForReview, decideRun,
   installCommitGuard, hasCommitGuard, snapshotLayers, restoreLayers, detectDevice, shouldAutoStart, createThrottle,
+  layerPanelDecision, REVIEW_DENY_PREFIXES,
 } from '../src/review/mode.js';
 import { registry, setHost, getSysvar, setSysvar } from '../src/ext-api.js';
 import { COMMANDS, resolveCommand } from '../src/editor.js';
@@ -25,8 +26,12 @@ function allCommandNames() {
   return [...s].sort();
 }
 
-test('her komut izinli ya da yasak diye sınıflanmış (sınıflanmamış komut testi kırar)', () => {
+test('her komut izinli ya da yasak diye sınıflanmış (sınıflanmamış komut testi kırar)', async () => {
+  // registerInit ile çalışma anında kaydedilen komutlar da sayılsın (ör. actrec.js her sistem değişkeni için sv_<ad>)
+  setHost(fakeHost(new CadDocument()).host);
+  await new Promise((r) => setTimeout(r, 0));
   const names = allCommandNames();
+  assert.ok(names.some((n) => n.startsWith('sv_')) && names.includes('sv_clayer') && names.includes('sv_vcreview'), 'başlatmada kaydedilen sv_* komutları sayılmalı');
   assert.ok(names.length > 400, `komut sayısı beklenenden az: ${names.length}`);
   const missing = names.filter((n) => classifyCommand(n) == null);
   assert.deepEqual(missing, [], `sınıflanmamış komut(lar): ${missing.join(', ')} — src/review/mode.js REVIEW_ALLOW ya da REVIEW_DENY listesine ekleyin`);
@@ -46,6 +51,11 @@ test('düzenleyen temel komutlar yasak, görüntüleme / ölçüm komutları izi
     assert.equal(classifyCommand(n), 'deny', n);
   for (const n of ['zoom', 'zoomext', 'pan', 'view3d', 'dist', 'area', 'areapick', 'idpoint', 'list', 'navvcube', 'measuregeom', 'reviewmode', 'cancel'])
     assert.equal(classifyCommand(n), 'allow', n);
+  // komut satırına yazılan değişken adları: aile yasak, yalnız VCREVIEW (moddan çıkış) izinli
+  assert.ok(REVIEW_DENY_PREFIXES.includes('sv_'));
+  for (const n of ['sv_clayer', 'sv_osmode', 'sv_ltscale', 'sv_insunits', 'sv_vcreviewauto']) assert.equal(classifyCommand(n), 'deny', n);
+  assert.equal(classifyCommand('sv_vcreview'), 'allow');
+  assert.equal(resolveForReview('VCREVIEW', { resolve: resolveCommand }), 'sv_vcreview');
   // sınıflanmamış (ör. LISP C: komutu, yeni eklenti) varsayılan RET
   assert.equal(classifyCommand('C:BENIMKOMUT'), null);
   assert.equal(isAllowedInReview('C:BENIMKOMUT'), false);
@@ -111,6 +121,96 @@ test('engellenen commit belgeyi değiştirmez (yığınlar, dirty, kancalar, cha
   assert.throws(() => installCommitGuard(null, { isActive: () => true }));
 });
 
+test('engellenen commit önceden uygulanmış yan değişikliği hooks.undo ile geri alır (commit(label, [], {undo, redo}) kalıbı)', () => {
+  const proto = { commit() { return 'c'; }, undo() { return 'u'; }, redo() { return 'r'; } };
+  let on = true; const info = [];
+  installCommitGuard(proto, { isActive: () => on, onBlocked: (i) => info.push(i) });
+  // vpChange / commitGroups gibi: önce uygula, sonra yalnız geri alma adımı için commit
+  const state = { vp: ['A', 'B'] };
+  const before = [...state.vp];
+  state.vp.splice(1, 1); // "Pencere sil"
+  const after = [...state.vp];
+  const fake = { undo: () => { state.vp = [...before]; }, redo: () => { state.vp = [...after]; } };
+  assert.equal(proto.commit('Pencere sil', [], fake), undefined);
+  assert.deepEqual(state.vp, ['A', 'B'], 'silinen pencere geri gelmeli');
+  assert.equal(info.at(-1).reverted, true);
+  // kancasız ya da undo'suz commit: çağrılacak bir şey yok
+  assert.equal(proto.commit('x', [], { journal: {} }), undefined);
+  assert.equal(info.at(-1).reverted, false);
+  // hatalı geri alma kancası korumayı bozmaz
+  const warn = console.warn; console.warn = () => {};
+  try { assert.equal(proto.commit('x', [], { undo: () => { throw new Error('bozuk'); } }), undefined); } finally { console.warn = warn; }
+  assert.equal(info.at(-1).reverted, false);
+  // mod kapalıyken kanca çağrılmaz
+  on = false;
+  let called = 0;
+  assert.equal(proto.commit('y', [], { undo: () => { called++; } }), 'c');
+  assert.equal(called, 0);
+});
+
+test('gerçek CadDocument: pafta penceresi kalıbı (mutate + commit(label, [], hooks)) inceleme modunda kalıcı değil', () => {
+  const doc = sampleDoc();
+  const H = fakeHost(doc);
+  setHost(H.host);
+  review.setActive(true, { quiet: true });
+  try {
+    const L = { viewports: [{ id: 1, viewHeight: 100 }, { id: 2, viewHeight: 50 }] };
+    const snap = () => L.viewports.map((v) => structuredClone(v));
+    const restore = (sn) => { L.viewports = structuredClone(sn); };
+    const before = snap();
+    L.viewports.splice(0, 1); // vpChange mutate()
+    const after = snap();
+    doc.commit('Pencere sil', [], { undo: () => restore(before), redo: () => restore(after) });
+    assert.deepEqual(L.viewports.map((v) => v.id), [1, 2]);
+    assert.equal(doc.undoStack.length, 1, 'yalnız sampleDoc adımı');
+  } finally { review.setActive(false, { quiet: true }); }
+});
+
+test('inceleme modunda pafta penceresi diyaloğu ve QSAVE (app.save) engellenir; sonradan atanan işlev de sarılır', async () => {
+  const doc = sampleDoc();
+  const H = fakeHost(doc);
+  let vpCalls = 0, saves = 0;
+  H.host.app.save = async () => { saves++; return true; };
+  setHost(H.host); // viewportDialog henüz yok (main.js setHost'u önce çağırır)
+  H.host.app.viewportDialog = async () => { vpCalls++; return true; };
+  review.setActive(true, { quiet: true });
+  try {
+    assert.equal(await H.host.app.viewportDialog({}), null);
+    assert.equal(await H.host.app.save(), false);
+    assert.equal(vpCalls + saves, 0);
+    assert.ok(H.msgs.some((m) => /kaydetme/.test(m)));
+  } finally { review.setActive(false, { quiet: true }); }
+  assert.equal(await H.host.app.viewportDialog({}), true);
+  assert.equal(await H.host.app.save(), true);
+  assert.equal(vpCalls, 1);
+  assert.equal(saves, 1);
+});
+
+test('inceleme modunda katman adı değişikliği kancaları çalışmaz', () => {
+  let n = 0;
+  registry.layerRename.push(() => { n++; });
+  const doc = sampleDoc();
+  setHost(fakeHost(doc).host); // init kancaları sarar
+  review.setActive(true, { quiet: true });
+  try { for (const fn of registry.layerRename) fn(doc, 'A', 'B'); } finally { review.setActive(false, { quiet: true }); }
+  assert.equal(n, 0);
+  registry.layerRename.at(-1)(doc, 'A', 'B');
+  assert.equal(n, 1);
+  registry.layerRename.pop();
+});
+
+test('katman paneli kararı: yalnız göz, geçerli katman, arama, Tümünü aç, İzole et', () => {
+  assert.equal(layerPanelDecision({ role: 'eye', type: 'click' }), true);
+  assert.equal(layerPanelDecision({ role: 'name', type: 'click' }), true);
+  assert.equal(layerPanelDecision({ role: 'name', type: 'dblclick' }), false, 'çift tık: katman ayarları (ad, renk…)');
+  assert.equal(layerPanelDecision({ role: 'search', type: 'input' }), true);
+  assert.equal(layerPanelDecision({ role: 'showAll', type: 'click' }), true);
+  assert.equal(layerPanelDecision({ role: 'isolate', type: 'click' }), true);
+  assert.equal(layerPanelDecision({ role: 'none', type: 'click' }), true);
+  for (const type of ['click', 'input', 'change', 'mousedown', 'keydown']) assert.equal(layerPanelDecision({ role: 'other', type }), false, type);
+  assert.equal(layerPanelDecision({}), false);
+});
+
 test('gerçek CadDocument: inceleme modunda commit / deleteIds / undo / redo belgeyi değiştirmez, uzak değişiklik uygulanır', () => {
   assert.equal(hasCommitGuard(CadDocument.prototype), true, 'src/ext/review.js korumayı kurmalı');
   const doc = sampleDoc();
@@ -151,22 +251,40 @@ test('gerçek CadDocument: inceleme modunda commit / deleteIds / undo / redo bel
 
 // ---------------------------------------------------------------- katmanlar
 
-test('katman görünürlüğü inceleme sırasında geçici: çıkışta eski hâline döner (nesne kimliği korunur)', () => {
-  const layers = new Map([['0', { name: '0', color: 7, off: false, frozen: false, locked: false }], ['A', { name: 'A', color: 1, off: true, frozen: false, locked: true }]]);
+test('katman görünürlüğü inceleme sırasında geçici: çıkışta yalnız off / frozen eski hâline döner (nesne kimliği korunur)', () => {
+  const layers = new Map([['0', { name: '0', color: 7, off: false, frozen: false, locked: false }], ['A', { name: 'A', color: 1, off: true, locked: true }]]);
   const ref0 = layers.get('0');
   const snap = snapshotLayers(layers);
   ref0.off = true; ref0.frozen = true; ref0.extra = 1;
-  layers.get('A').off = false;
+  layers.get('A').off = false; layers.get('A').frozen = true; // A'da frozen alanı girişte yoktu
+  layers.get('A').color = 5; // ör. eşten gelen katman tablosu değişikliği: korunur
   layers.set('YENI', { name: 'YENI', color: 3, off: false });
   const n = restoreLayers(layers, snap);
-  assert.equal(n, 3);
-  assert.deepEqual([...layers.keys()], ['0', 'A']);
+  assert.equal(n, 2);
+  assert.deepEqual([...layers.keys()], ['0', 'A', 'YENI'], 'inceleme sırasında eklenen katman silinmez');
   assert.equal(layers.get('0'), ref0, 'aynı nesne');
-  assert.deepEqual(ref0, { name: '0', color: 7, off: false, frozen: false, locked: false });
-  assert.equal(layers.get('A').off, true);
+  assert.deepEqual(ref0, { name: '0', color: 7, off: false, frozen: false, locked: false, extra: 1 });
+  assert.deepEqual(layers.get('A'), { name: 'A', color: 5, off: true, locked: true });
   assert.equal(restoreLayers(layers, snap), 0);
+  layers.delete('A'); // inceleme sırasında silinen katman yeniden yaratılmaz
+  assert.equal(restoreLayers(layers, snap), 0);
+  assert.equal(layers.has('A'), false);
   assert.deepEqual(snapshotLayers(null), []);
   assert.equal(restoreLayers(null, snap), 0);
+});
+
+test('ortak çalışma: inceleme sırasında eşin yeni katmandaki nesnesi ve katmanı çıkışta korunur', () => {
+  const doc = sampleDoc();
+  const H = fakeHost(doc);
+  setHost(H.host);
+  review.setActive(true, { quiet: true });
+  doc.layers.get('0').off = true; // kullanıcı gizledi (geçici)
+  doc.commit('uzak', [{ id: 888001, before: null, after: { type: 'LINE', layer: 'YENI', startPoint: { x: 0, y: 0 }, endPoint: { x: 3, y: 3 } } }], null, { remote: true });
+  assert.ok(doc.layers.has('YENI'));
+  review.setActive(false, { quiet: true });
+  assert.ok(doc.layers.has('YENI'), 'eşin katmanı silinmemeli');
+  assert.equal(doc.items.get(888001)?.e.layer, 'YENI');
+  assert.ok(doc.layers.get('0').off !== true, 'yerel görünürlük değişikliği geri alındı');
 });
 
 test('setActive: katman anlık görüntüsü, VCREVIEW eşlemesi, body sınıfı olmadan da palet modu görür', () => {

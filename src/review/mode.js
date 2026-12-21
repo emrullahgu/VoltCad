@@ -3,13 +3,18 @@
 //
 // İçerik:
 //   REVIEW_ALLOW / REVIEW_DENY      her komutun (iç araç / eylem adı) sınıfı. Sınıflanmamış komut testi kırar
-//                                   (tests/review-mode.test.js bütün çekirdek + eklenti komutlarını sayar).
+//                                   (tests/review-mode.test.js bütün çekirdek + eklenti komutlarını, başlatma
+//                                   sırasında kaydedilen sv_* değişken komutları dâhil, sayar).
 //   classifyCommand(name)           'allow' | 'deny' | null (null: sınıflanmamış; çalışma anında RET sayılır)
 //   isAllowedInReview(name)         yalnız 'allow' → true (varsayılan RET)
 //   resolveForReview(raw, ctx)      yazılan komutu iç ada çevirir (kullanıcı takma adı → çekirdek → eklenti)
 //   installCommitGuard(proto, o)    belge sınıfının commit / undo / redo yöntemlerini sarar: mod açıkken yerel
-//                                   değişiklik belgeye HİÇ uygulanmaz (yığınlar, dirty, kancalar dâhil)
-//   snapshotLayers / restoreLayers  katman görünürlüğü inceleme sırasında geçicidir: çıkışta eski hâline döner
+//                                   değişiklik belgeye HİÇ uygulanmaz (yığınlar, dirty, kancalar dâhil); önceden
+//                                   uygulanmış yan değişiklik (hooks.undo) hemen geri alınır
+//   snapshotLayers / restoreLayers  katman görünürlüğü (off / frozen) inceleme sırasında geçicidir: çıkışta eski
+//                                   hâline döner; başka alanlara ve eklenen katmanlara dokunulmaz
+//   layerPanelDecision(o)           katman panelinde hangi denetim inceleme modunda çalışır (göz, geçerli katman,
+//                                   arama, Tümünü aç, İzole et); gerisi engellenir
 //   detectDevice(env)               'phone' | 'tablet' | 'desktop' (kaba işaretçi + kısa kenar)
 //   shouldAutoStart(o)              dosya açılınca mod kendiliğinden başlasın mı (VCREVIEWAUTO)
 //
@@ -33,8 +38,8 @@ export const REVIEW_ALLOW = Object.freeze([
   'osnapdlg', 'osnapcmd',
   // uygulama (belge dışı)
   'vcversion', 'shortcuts', 'helpsearch', 'privacy', 'language', 'perfworkerinfo', 'pwastatus', 'pwainstall', 'pwaupdate',
-  // bu birim
-  'reviewmode',
+  // bu birim (VCREVIEW değişken adı yazılarak da moddan çıkılabilsin: VCREVIEW → 0)
+  'reviewmode', 'sv_vcreview',
 ]);
 
 /**
@@ -266,8 +271,13 @@ export const REVIEW_DENY = Object.freeze([
   'room_pick', 'tccplace', 'ugrpoint_pick', 'xrefplace',
 ]);
 
-/** Ön ekle sınıflanan aileler: kısıtlamalar (gc:*) ve sembol yerleştirme (symbol:*) belgeyi değiştirir. */
-export const REVIEW_DENY_PREFIXES = Object.freeze(['gc:', 'symbol:']);
+/**
+ * Ön ekle sınıflanan aileler: kısıtlamalar (gc:*) ve sembol yerleştirme (symbol:*) belgeyi değiştirir. sv_*: komut
+ * satırına yazılan sistem değişkeni adları (src/ext/actrec.js registerSysvarCommand başlatmada her değişken için
+ * kaydeder). Çoğu belge değişkeni yazar (CLAYER, LTSCALE, INSUNITS…): aile toptan yasak; tek istisna izin
+ * listesindeki sv_vcreview. İzin listesi ön ekten önce denetlenir.
+ */
+export const REVIEW_DENY_PREFIXES = Object.freeze(['gc:', 'symbol:', 'sv_']);
 
 const ALLOW_SET = new Set(REVIEW_ALLOW);
 const DENY_SET = new Set(REVIEW_DENY);
@@ -320,6 +330,11 @@ const GUARD = Symbol.for('voltcad.review.commitGuard');
  * Belge sınıfının (CadDocument.prototype) değiştiren yöntemlerini sarar. isActive() true iken:
  *  - commit(label, changes, hooks, opts): opts.remote değilse hiçbir şey yapmaz (UID damgası, uygulama, kısıt çözümü,
  *    eklenti işlem kancaları, geri alma yığını, dirty, commit kancaları ve 'change' olayı ÇALIŞMAZ) → undefined.
+ *    Ek olarak hooks.undo bir işlevse HEMEN çağrılır: yaygın kalıpta çağıran değişikliği commit'ten ÖNCE kendisi
+ *    uygular ve commit'i yalnız geri alma adımı için yapar (ör. main.js vpChange, groups.js commitGroups,
+ *    layerstates.js commitEdits, textltype.js: commit(label, [], {undo, redo})). Belgenin undo() yöntemi de
+ *    changes'i geri sardıktan sonra hooks.undo'yu çağırır; changes burada hiç uygulanmadığı için yalnız
+ *    hooks.undo çalışır ve önceden uygulanan yan değişiklik geri alınır.
  *  - undo() / redo(): hiçbir şey yapmaz → null (çağıran "geri alınacak işlem yok" gibi davranır).
  * addEntities / deleteIds gibi yardımcılar commit üzerinden geçtiği için onlar da korunur.
  * İkinci kurulum öncekini değiştirir (çift sarma yok). Dönen işlev özgün yöntemleri geri koyar.
@@ -333,7 +348,14 @@ export function installCommitGuard(proto, { isActive, onBlocked = () => {} } = {
   const blocked = (info) => { try { onBlocked(info); } catch { /* yok say */ } };
   const guard = {
     commit(label, changes, hooks = null, opts = null) {
-      if (!opts?.remote && isActive()) { blocked({ method: 'commit', label }); return undefined; }
+      if (!opts?.remote && isActive()) {
+        let reverted = false;
+        if (typeof hooks?.undo === 'function') {
+          try { hooks.undo(); reverted = true; } catch (err) { console.warn('İnceleme modu: geri alma kancası', err); }
+        }
+        blocked({ method: 'commit', label, reverted });
+        return undefined;
+      }
       return orig.commit.call(this, label, changes, hooks, opts);
     },
     undo() {
@@ -359,43 +381,65 @@ export function installCommitGuard(proto, { isActive, onBlocked = () => {} } = {
 /** Koruma kurulu mu (tanılama). */
 export function hasCommitGuard(proto) { return !!proto?.[GUARD]; }
 
+/** İnceleme modunda kullanıcının değiştirebildiği (ve çıkışta geri yüklenen) katman alanları. */
+export const REVIEW_LAYER_FIELDS = Object.freeze(['off', 'frozen']);
+
 /**
- * Katman tablosunun anlık görüntüsü (sıra korunur). layers: Map<ad, {name, color, off, frozen, locked, …}>.
- * Düz alanlar kopyalanır; iç içe nesneler yapısal kopyayla.
+ * Katman görünürlüğünün anlık görüntüsü. layers: Map<ad, {name, color, off, frozen, locked, …}>.
+ * Yalnız fields (varsayılan off / frozen) kopyalanır; alan hiç yoksa "yok" olarak kaydedilir.
+ * @returns {Array<[string, Record<string, any>]>}
  */
-export function snapshotLayers(layers) {
+export function snapshotLayers(layers, fields = REVIEW_LAYER_FIELDS) {
   const out = [];
   if (!layers || typeof layers.entries !== 'function') return out;
-  for (const [key, L] of layers.entries()) out.push([key, cloneValue(L)]);
+  for (const [key, L] of layers.entries()) {
+    if (!L || typeof L !== 'object') continue;
+    const rec = {};
+    for (const f of fields) rec[f] = Object.prototype.hasOwnProperty.call(L, f) ? cloneValue(L[f]) : ABSENT;
+    out.push([key, rec]);
+  }
   return out;
+}
+const ABSENT = Symbol('absent');
+
+/**
+ * Anlık görüntüdeki alanları geri yükler. Yalnız anlık görüntüde OLAN ve hâlâ var olan katmanlara, yalnız kayıtlı
+ * alanlara dokunulur: inceleme sırasında eklenen katmanlar (ör. ortak çalışmada başka eşin yeni katmandaki nesnesi,
+ * document.js _ensureLayer) silinmez; renk, çizgi tipi, ad gibi alanlar (ör. eşten gelen katman tablosu değişikliği)
+ * geri alınmaz. Katman nesnelerinin kimliği ve tablo sırası değişmez. Dönen: değişen katman sayısı.
+ */
+export function restoreLayers(layers, snap) {
+  if (!layers || !Array.isArray(snap) || typeof layers.get !== 'function') return 0;
+  let changed = 0;
+  for (const [key, saved] of snap) {
+    const live = layers.get(key);
+    if (!live || typeof live !== 'object' || !saved) continue;
+    let diff = false;
+    for (const f of Object.keys(saved)) {
+      const v = saved[f];
+      if (v === ABSENT) { if (Object.prototype.hasOwnProperty.call(live, f)) { delete live[f]; diff = true; } continue; }
+      if (!sameValue(live[f], v)) { live[f] = cloneValue(v); diff = true; }
+    }
+    if (diff) changed++;
+  }
+  return changed;
 }
 
 /**
- * Anlık görüntüyü geri yükler: anlık görüntüdeki katmanların özellikleri eski değerlerine döner, inceleme sırasında
- * eklenen katman adları kaldırılır, sıra korunur. Var olan katman nesnelerinin KİMLİĞİ korunur (başka modüllerin
- * tuttuğu başvurular geçerli kalır). Dönen: değişen katman sayısı.
+ * Katman panelindeki bir olayın inceleme modunda çalışıp çalışmayacağı (DOM'suz karar; rolü src/ext/review.js
+ * seçicilerle bulur). İzinli: göz düğmesi (görünürlük; katman kapalı / donuk), ada tek tık (geçerli katman), katman
+ * arama kutusu, "Tümünü aç", "İzole et" (yalnız görünürlük) ve etkileşimsiz alan. Engellenen: kilit, renk, çift
+ * tıkla katman ayarları (ad, renk, çizgi tipi, kalınlık, saydamlık), "+ Yeni", eklenti panelleri (katman durumu
+ * uygula, filtre yöneticisi…) ve sınıflanmamış her denetim.
+ * @param {{role: 'eye'|'name'|'search'|'showAll'|'isolate'|'none'|'other', type: string}} o
+ * @returns {boolean}
  */
-export function restoreLayers(layers, snap) {
-  if (!layers || !Array.isArray(snap) || typeof layers.set !== 'function') return 0;
-  let changed = 0;
-  const byKey = new Map(snap);
-  const current = new Map(layers);
-  // eklenen / yeniden adlandırılan anahtarlar
-  for (const key of current.keys()) if (!byKey.has(key)) changed++;
-  layers.clear();
-  for (const [key, saved] of snap) {
-    const live = current.get(key);
-    if (live && typeof live === 'object') {
-      if (!sameValue(live, saved)) changed++;
-      for (const k of Object.keys(live)) if (!(k in saved)) delete live[k];
-      Object.assign(live, cloneValue(saved));
-      layers.set(key, live);
-    } else {
-      changed++;
-      layers.set(key, cloneValue(saved));
-    }
-  }
-  return changed;
+export function layerPanelDecision({ role = 'other', type = 'click' } = {}) {
+  if (role === 'none') return true;
+  if (role === 'search') return true;
+  if (role === 'eye' || role === 'showAll' || role === 'isolate') return type !== 'dblclick';
+  if (role === 'name') return type !== 'dblclick';
+  return false;
 }
 
 function cloneValue(v) {
