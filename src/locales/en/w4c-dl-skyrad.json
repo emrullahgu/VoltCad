@@ -1,0 +1,19 @@
+{
+  "Gök radyozitesi hesabı başarısız": "Sky radiosity calculation failed",
+  "Gök radyozitesi hesabı iptal edildi": "Sky radiosity calculation cancelled",
+  "Gök radyozitesi hesabı kapatıldı": "Sky radiosity calculation closed",
+  "Gök radyozitesi: bilinmeyen gök kipi: {mode}": "Sky radiosity: unknown sky mode: {mode}",
+  "Gök radyozitesi: bilinmeyen komut: {cmd}": "Sky radiosity: unknown command: {cmd}",
+  "Gök radyozitesi: en az bir pencere gerekli": "Sky radiosity: at least one window is required",
+  "Gök radyozitesi: gök karanlık, DF tanımsız": "Sky radiosity: the sky is dark, DF is undefined",
+  "Gök radyozitesi: gök vektörü {n} parça içermeli (zemin dahil): {m}": "Sky radiosity: the sky vector must contain {n} patches (including ground): {m}",
+  "Gök radyozitesi: hesap noktaları 3·k sayı olmalı": "Sky radiosity: calculation points must be 3·k numbers",
+  "Gök radyozitesi: oda boyutları pozitif olmalı": "Sky radiosity: room dimensions must be positive",
+  "Gök radyozitesi: {i}. hesap noktası odanın içinde değil": "Sky radiosity: calculation point {i} is not inside the room",
+  "Gök radyozitesi: {i}. pencere başka bir pencereyle çakışıyor": "Sky radiosity: window {i} overlaps another window",
+  "Gök radyozitesi: {i}. pencere yüzeyin dışına taşıyor": "Sky radiosity: window {i} extends beyond its surface",
+  "Gök radyozitesi: {i}. pencerenin yüzeyi geçersiz (south, north, west, east ya da ceiling)": "Sky radiosity: invalid surface for window {i} (south, north, west, east or ceiling)",
+  "Gök radyozitesi: {name} 0 ile 1 arasında (1 hariç) olmalı: {value}": "Sky radiosity: {name} must be between 0 and 1 (1 excluded): {value}",
+  "Gök radyozitesi: {name} 0 ile 1 arasında olmalı: {value}": "Sky radiosity: {name} must be between 0 and 1: {value}",
+  "Gök radyozitesi: {name} üç sayılı bir vektör olmalı": "Sky radiosity: {name} must be a vector of three numbers"
+}
