@@ -303,9 +303,21 @@ export const BUILTIN_SYSVARS = {
   },
   AUTOSNAP: {
     type: 'int', scope: 'registry', desc: t('AutoSnap ve izleme (8: polar izleme, 16: nesne izleme; 1+2+4+32 işaret/ipucu/mıknatıs)'), default: 63,
-    get: (c) => (c.editor ? 39 | (c.editor.polar ? 8 : 0) | (c.editor.otrack ? 16 : 0) : undefined),
-    set: (v, c) => { const ed = c.editor; if (!ed) return; ed.polar = !!(v & 8); if (ed.polar) ed.ortho = false; ed.otrack = !!(v & 16); drafting(c); },
+    get: (c) => (c.editor ? ((c.editor.autosnapBits ?? 39) & 39) | (c.editor.polar ? 8 : 0) | (c.editor.otrack ? 16 : 0) : undefined), // Ü1.7: 1/2/4/32 düzenleyicide
+    set: (v, c) => { const ed = c.editor; if (!ed) return; ed.autosnapBits = v & 39; ed.polar = !!(v & 8); if (ed.polar) ed.ortho = false; ed.otrack = !!(v & 16); drafting(c); request(c); },
     normalize: (v) => { const n = toNumber(v); if (!(Number.isInteger(n) && n >= 0 && n <= 63)) throw new Error(t('AUTOSNAP 0–63 arası tam sayı olmalı')); return n; },
+  },
+  // ---- Ü1.7: AutoSnap açıklığı (DSETTINGS › Nesne yakalama / Seçenekler › Çizim)
+  APERTURE: {
+    type: 'int', scope: 'registry', desc: t('Nesne yakalama açıklığı (piksel, 1–50)'), default: 10, min: 1, max: 50,
+    get: (c) => (c.editor ? c.editor.aperture ?? 10 : undefined),
+    set: (v, c) => { if (c.editor) c.editor.aperture = v; drafting(c); request(c); },
+  },
+  APBOX: {
+    type: 'int', scope: 'registry', desc: t('AutoSnap açıklık kutusunu göster (0 kapalı, 1 açık)'), default: 0, values: [0, 1],
+    get: (c) => (c.editor ? (c.editor.apbox ? 1 : 0) : undefined),
+    set: (v, c) => { if (c.editor) c.editor.apbox = !!v; drafting(c); request(c); },
+    normalize: (v) => (toNumber(v) ? 1 : 0),
   },
   DYNMODE: {
     type: 'int', scope: 'registry', desc: t('Dinamik giriş (DYN): 0 kapalı, 1–3 açık; eksi değer geçici kapalı'), default: 3,
