@@ -96,6 +96,7 @@
   "0: sınırsız; yalnız ücret tablosu varsa işler": "0: unlimited; works only if a price table is entered",
   "Ücret tablosu": "Price table",
   "VoltCAD sağlayıcı fiyatlarını içermez ve tahmin etmez. Sağlayıcınızın güncel fiyat sayfasındaki 1 milyon token fiyatlarını girin. \"model\" tam ad ya da * ile biten önek olabilir; \"provider\" sağlayıcı kimliği ya da * olabilir. Tablo yoksa yalnız token sayılır.": "VoltCAD does not include or estimate provider prices. Enter the per-1-million-token prices from your provider's current pricing page. \"model\" may be a full name or a prefix ending in *; \"provider\" may be a provider id or *. Without a table only tokens are counted.",
+  "Hata iletisini kapat": "Close the error message",
   "Ajan": "Agent",
   "Yapay zekâ ajanı…": "AI agent…"
 }

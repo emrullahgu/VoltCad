@@ -291,6 +291,7 @@ function paint() {
   if (nearBottom || isBusy(st)) ui.log.scrollTop = ui.log.scrollHeight;
   ui.send.disabled = session.busy;
   ui.stop.disabled = !session.busy;
+  ui.dismiss.classList.toggle('hidden', st !== 'error');
   ui.readOnly.checked = uiSettings().readOnly;
 }
 function schedulePaint() {
@@ -318,6 +319,7 @@ function renderPanel(el) {
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!session.busy) submit(); } });
     const send = h('button', { class: 'btn small primary', type: 'button', onclick: () => submit() }, t('Gönder'));
     const stop = h('button', { class: 'btn small', type: 'button', disabled: true, onclick: () => session.cancel() }, t('Durdur'));
+    const dismiss = h('button', { class: 'btn small hidden', type: 'button', title: t('Hata iletisini kapat'), onclick: () => session.dismiss() }, t('Kapat'));
     const readOnly = h('input', { type: 'checkbox' });
     readOnly.addEventListener('change', () => saveUiSettings({ readOnly: readOnly.checked }));
     const hl = h('input', { type: 'checkbox', checked: overlayOn });
@@ -328,12 +330,12 @@ function renderPanel(el) {
     const log = h('div', { style: 'overflow:auto;max-height:56vh;min-height:120px;border-top:1px solid rgba(128,128,128,.3);border-bottom:1px solid rgba(128,128,128,.3);margin:4px 0;padding:2px 0' });
     const root = h('div', { class: 'agent-panel' },
       head, meterEl, log, input,
-      h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px' }, send, stop, status),
+      h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px' }, send, stop, dismiss, status),
       h('div', { class: 'row', style: 'flex-wrap:wrap;gap:8px;margin-top:4px' },
         h('label', { class: 'chk', title: t('Ajan yalnız okuma araçlarını kullanır; öneri üretmez') }, readOnly, t('Yalnız okuma')),
         h('label', { class: 'chk' }, hl, t('Öneriyi çizimde vurgula'))),
       h('p', { class: 'muted', style: 'font-size:11px;margin:4px 0 0' }, t('Bulut sağlayıcıya her gönderimden önce gidecek içerik gösterilir ve onayınız istenir; kişisel veri desenleri gizlenir. Yerel sağlayıcı (Ollama) bilgisayardan veri çıkarmaz.')));
-    ui = { root, head, meter: meterEl, status, log, input, send, stop, readOnly };
+    ui = { root, head, meter: meterEl, status, log, input, send, stop, dismiss, readOnly };
     el.replaceChildren(root);
   }
   paint();
