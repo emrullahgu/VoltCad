@@ -460,6 +460,12 @@ async function openBuffer(name, buffer, path = null) {
     renderer.zoomExtents();
     renderLayers(); renderProps(); updateStatus(); updateTitle();
     toast(t('{name} açıldı — {n} nesne, {layers} katman ({sec} sn)', { name, n: doc.items.size.toLocaleString(numLocale()), layers: doc.layers.size, sec: ((performance.now() - t0) / 1000).toLocaleString(numLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }));
+    const cyc = (res.db.warnings || []).filter((w) => w?.code === 'blockCycle'); // src/parsecore.js blockCycles
+    if (cyc.length) {
+      const list = cyc.slice(0, 3).map((w) => w.blocks.slice(0, 6).join(' → ') + (w.blocks.length > 6 ? ' → …' : '') + ' → ' + w.blocks[0]).join('; ');
+      console.warn('Döngüsel blok başvurusu', cyc);
+      toast(tn('{n} döngüsel blok başvurusu: {list} — kendine dönen ekleme atlandı, döngüdeki bloklar birer kez çizildi', cyc.length, { n: cyc.length, list }), true); // src/geometry.js inBlockChain
+    }
   } catch (err) {
     console.error(err);
     toast(t('Dosya açılamadı: {message}', { message: err.message }), true);
@@ -575,6 +581,9 @@ if (qFile && /^https:\/\//i.test(qFile)) {
 
 // Masaüstü: dosya ilişkilendirme / komut satırından açma
 desktop?.onOpenFile?.((f) => openAny(f.name, f.data, f.path));
+// Ana süreç bekleyen dosyayı ancak bu sinyalden sonra gönderir (electron/main.cjs 'renderer-ready'): boot.js main.js'i
+// sayfa yüklendikten sonra içe aktarabildiği için 'did-finish-load' anında abonelik henüz yoktu ve dosya kayboluyordu.
+desktop?.rendererReady?.();
 
 // ---------- Kaydetme / dışa aktarma ----------
 function baseName() { return (app.fileName || 'cizim').replace(/\.(dwg|dxf)$/i, ''); }

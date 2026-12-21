@@ -37,7 +37,8 @@ function loadMain(tmp, { argv = null } = {}) {
       webContents: { on: (ev, f) => { w.wcEvents[ev] = f; }, setWindowOpenHandler() {}, send: (ch, payload) => w.sent.push({ ch, payload }) },
       // pencere kapanır: Electron sırasıyla 'closed' ve (son pencereyse) app 'window-all-closed' yayar
       close() { w.destroyed = true; w.events.closed?.(); appEvents['window-all-closed']?.(); },
-      load() { w.wcEvents['did-finish-load']?.(); },
+      // sayfa yüklenir, ardından src/main.js abone olup desktop.rendererReady() ile hazır bildirir
+      load() { w.wcEvents['did-start-loading']?.(); w.wcEvents['did-finish-load']?.(); ons['renderer-ready']?.({ sender: w.webContents }); },
     };
     windows.push(w);
     return w;

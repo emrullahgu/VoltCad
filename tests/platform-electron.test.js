@@ -21,7 +21,7 @@ function withPlatform(p, fn) {
 
 /** main.cjs'yi sahte electron ile yükler; whenReady elle çözülür (macOS'ta open-file hazır olmadan önce gelebilir) */
 function loadMain(tmp, { argv } = {}) {
-  const appOn = {}, wcOn = {}, sent = [], menus = [], calls = { focus: 0, restore: 0 };
+  const appOn = {}, wcOn = {}, ipcOn = {}, sent = [], menus = [], calls = { focus: 0, restore: 0 };
   let ready;
   const readyP = new Promise((r) => { ready = r; });
   const fakeWin = {
@@ -35,7 +35,7 @@ function loadMain(tmp, { argv } = {}) {
       on: (n, f) => { appOn[n] = f; }, whenReady: () => readyP,
     },
     protocol: { registerSchemesAsPrivileged() {}, handle() {} },
-    ipcMain: { handle() {}, on() {} },
+    ipcMain: { handle() {}, on: (n, f) => { ipcOn[n] = f; } },
     dialog: { showErrorBox: (t, m) => { throw new Error(`${t}: ${m}`); } },
     BrowserWindow: function () { return fakeWin; }, shell: {}, net: {},
     Menu: { setApplicationMenu: (m) => menus.push(m), buildFromTemplate: (tpl) => ({ tpl }) },
@@ -49,7 +49,8 @@ function loadMain(tmp, { argv } = {}) {
     async start() { // hazır olayı: menü + argv; ardından pencere yüklenir
       if (argv) process.argv = argv;
       try { ready(); await tick(); await tick(); } finally { process.argv = origArgv; }
-      wcOn['did-finish-load']();
+      wcOn['did-start-loading']?.(); wcOn['did-finish-load']?.();
+      ipcOn['renderer-ready']({ sender: fakeWin.webContents }); // src/main.js abone oldu (desktop.rendererReady)
     },
     openFile(p) { let prevented = false; appOn['open-file']({ preventDefault: () => { prevented = true; } }, p); return prevented; },
     opened: () => sent.filter(([ch]) => ch === 'open-file').map(([, d]) => d.path),

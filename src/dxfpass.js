@@ -55,9 +55,9 @@ export function codepageLabel(cp) {
   return m ? `windows-${m[1]}` : 'windows-1252';
 }
 
-function latin1(u8) {
+function latin1(u8) { // 2K dilim: apply argümanları yığına konur; küçük işçi yığınında taşmasın (src/sysvars.js latin1)
   let s = '';
-  for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192));
+  for (let i = 0; i < u8.length; i += 2048) s += String.fromCharCode.apply(null, u8.subarray(i, i + 2048));
   return s;
 }
 

@@ -3,7 +3,7 @@
 // Not: 3DSOLID/REGION/BODY (ACIS) geometrisi DWG içinde şifreli SAT olarak tutulur; okunamaz, sayılıp bildirilir.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { mul, translate, rotate, scale, apply, bulgePts, tess, I, entColor, FLIP_OCS } from './geometry.js';
+import { mul, translate, rotate, scale, apply, bulgePts, tess, I, entColor, FLIP_OCS, inBlockChain } from './geometry.js';
 import { displayColor } from './colors.js';
 import { getElevation, ocsSign, uniqueVertices, VISUAL_STYLES } from './model3d.js';
 import { attachViewerTools } from './view3d-tools.js';
@@ -44,7 +44,7 @@ export function collect3D(doc, colorOf) {
     for (let i = 0; i < n; i += Math.max(1, Math.floor(n / 16))) edge(col, lo[i], hi[i]);
   };
 
-  const visit = (e, m, zOff, layer, color, depth) => {
+  const visit = (e, m, zOff, layer, color, depth, chain = null) => { // chain: ata blok adları (döngüsel INSERT, src/geometry.js inBlockChain)
     if (depth > 12 || e.isVisible === false) return;
     const lay = e.layer === '0' && layer ? layer : e.layer || '0';
     const L0 = doc.layers.get(lay);
@@ -99,7 +99,8 @@ export function collect3D(doc, colorOf) {
       }
       case 'INSERT': {
         const blk = doc.blocks.get(e.name);
-        if (!blk) return;
+        if (!blk || inBlockChain(chain, e.name)) return; // döngüsel blok başvurusu: geri kenar atlanır (aksi halde üstel açılım)
+        const sub = { name: e.name, up: chain };
         const bp = blk.basePoint || { x: 0, y: 0 };
         const ip = e.insertionPoint;
         // OCS'si ters blok: 2B'deki gibi x aynalanır; Z (ekleme noktası, içerik, kalınlık) işaret değiştirir
@@ -111,7 +112,7 @@ export function collect3D(doc, colorOf) {
         for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
           const lm = mul(translate(ip.x, ip.y), mul(rotate(e.rotation || 0), mul(translate(c * (e.columnSpacing || 0), r * (e.rowSpacing || 0)), mul(scale(e.xScale ?? 1, e.yScale ?? 1), translate(-bp.x, -bp.y)))));
           const mm = mul(m, s < 0 ? mul(FLIP_OCS, lm) : lm);
-          for (const be of ents) visit(zs !== 1 ? scaleZ(be, zs) : be, mm, zOff + s * (ip.z || 0) - (bp.z || 0) * zs, lay, col, depth + 1);
+          for (const be of ents) visit(zs !== 1 ? scaleZ(be, zs) : be, mm, zOff + s * (ip.z || 0) - (bp.z || 0) * zs, lay, col, depth + 1, sub);
         }
         return;
       }
