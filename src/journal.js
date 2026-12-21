@@ -5,6 +5,9 @@
 //    docName, counts: {add, mod, del}, ops: [İşlem API v1 işlemleri, ops.js biçimi], truncated, peer?}
 // kind 'remote': ortak çalışmada başka bir eşten gelen değişiklik (document.commit(…, {remote:true}), src/collab/binding.js).
 // Yerel geri al yığınına girmez; günlükte ileri yönde (before→after) kaydedilir, peer alanı kaynak eşi gösterir.
+// KVKK (md. 4, plan §6 K-C9): günlük kalıcıdır (IndexedDB) ve dışa aktarılabilir. Eşin oturumdaki etiketi (görünen ad
+// olabilir) ASLA olduğu gibi yazılmaz: günlük örneği başına bellekte tutulan takma ad ('peer-1', 'peer-2' …) yazılır.
+// Etiket → takma ad eşlemesi kaydedilmez; takma addan etikete dönülemez.
 // İşlemler İşlem API'si biçimindedir (add/mod/del + setvar/layer/block/order): günlük yeniden oynatılabilir
 // (applyOps) ve makro kaydedici / AI ajanı / sürüm farkı aynı biçimi paylaşır (FreeCAD MacroManager fikri).
 //
@@ -94,6 +97,15 @@ export class Journal {
     this.listeners = new Set();
     this.lastError = null;
     this.writing = Promise.resolve();
+    this._peerAliases = new Map(); // eş etiketi → takma ad (yalnız bellekte; kalıcı değil)
+  }
+
+  /** Eş etiketi → kimlik belirtmeyen oturum takma adı (aynı günlük örneğinde aynı etiket aynı takma adı alır) */
+  peerAlias(label) {
+    const key = String(label);
+    let a = this._peerAliases.get(key);
+    if (!a) { a = `peer-${this._peerAliases.size + 1}`; this._peerAliases.set(key, a); }
+    return a;
   }
 
   /** Dinleyici: (entry) => void; dönüş aboneliği kaldırır */
@@ -107,11 +119,12 @@ export class Journal {
     if (!this.enabled) return null;
     const kind = ctx.kind || 'commit';
     const { ops, counts, truncated } = stepToOps(ctx.op, kind === 'undo' ? 'before' : 'after', this.o.opsLimit);
-    // uzak adımı bu makinenin kullanıcısı yapmadı: kullanıcı alanı kaynak eşin etiketidir (yoksa boş)
-    const peer = kind === 'remote' && (ctx.op?.peer ?? ctx.peer) != null ? String(ctx.op?.peer ?? ctx.peer) : null;
+    // uzak adımı bu makinenin kullanıcısı yapmadı: kullanıcı alanı kaynak eşin takma adıdır (yoksa boş). Etiket olduğu
+    // gibi yazılmaz (görünen ad olabilir; KVKK): yalnız oturum takma adı.
+    const peer = kind === 'remote' && (ctx.op?.peer ?? ctx.peer) != null ? this.peerAlias(ctx.op?.peer ?? ctx.peer) : null;
     return this.add({
       kind, label: ctx.op?.label ?? ctx.label ?? '', cmd: ctx.op?.hooks?.journal?.cmd ?? ctx.cmd ?? null, // İşlem API çağrısının komut adı önceliklidir
-      space: ctx.space || 'model', docKey: ctx.docKey || '', docName: ctx.docName || '', user: ctx.user ?? (kind === 'remote' ? (peer ?? '') : this.user),
+      space: ctx.space || 'model', docKey: ctx.docKey || '', docName: ctx.docName || '', user: kind === 'remote' ? (peer ?? '') : (ctx.user ?? this.user),
       counts, ops, truncated,
       ...(peer != null ? { peer } : {}),
     });

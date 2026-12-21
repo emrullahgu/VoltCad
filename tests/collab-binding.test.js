@@ -153,8 +153,8 @@ test('işlem günlüğü: uzak adım kind "remote", ileri yönde işlemler, peer
     a.doc.modifyIds('Renk', [id], (e) => { e.colorIndex = 3; });
     const ens = j.list();
     assert.equal(ens.length, 2);
-    assert.ok(ens.every((e) => e.kind === 'remote' && e.peer === 'peer'));
-    assert.ok(ens.every((e) => e.user === 'peer'), 'uzak adımın kullanıcısı yerel kullanıcı değil, kaynak eştir');
+    assert.ok(ens.every((e) => e.kind === 'remote' && e.peer === 'peer-1'), 'etiket değil, oturum takma adı');
+    assert.ok(ens.every((e) => e.user === 'peer-1'), 'uzak adımın kullanıcısı yerel kullanıcı değil, kaynak eşin takma adıdır');
     // peer etiketi yoksa kullanıcı boş kalır (yerel ad yazılmaz); yerel adım yine yerel kullanıcıyla
     assert.equal(j.record({ kind: 'remote', op: { label: 'x', changes: [] } }).user, '');
     assert.equal(j.record({ kind: 'commit', op: { label: 'y', changes: [] } }).user, 'yerel');
@@ -524,4 +524,38 @@ test('yinelenen UID temizliği sırasında kancanın yaptığı yerel commit de 
     assert.equal(fired, 1);
     assertConverged([a, b]);
   } finally { off(); }
+});
+
+test('KVKK: eşin görünen adı (remotePeer) işlem günlüğüne olduğu gibi yazılmaz', () => {
+  const j = new Journal({ session: 'kvkk', user: 'yerel' });
+  const op = (peer) => ({ label: 'x', changes: [], peer });
+  const e1 = j.record({ kind: 'remote', op: op('Ayşe Yılmaz') });
+  const e2 = j.record({ kind: 'remote', op: op('Ayşe Yılmaz'), user: 'Ayşe Yılmaz' });
+  const e3 = j.record({ kind: 'remote', op: op('Mehmet Demir') });
+  const all = JSON.stringify(j.list());
+  assert.ok(!all.includes('Ayşe') && !all.includes('Mehmet'), 'gerçek ad günlükte yok');
+  assert.equal(e1.peer, 'peer-1');
+  assert.equal(e2.peer, 'peer-1', 'aynı eş aynı takma adı alır');
+  assert.equal(e2.user, 'peer-1', 'uzak adımda ctx.user da yok sayılır');
+  assert.equal(e3.peer, 'peer-2');
+  // başka günlük örneği (yeni oturum): eşleme taşınmaz
+  assert.equal(new Journal({ session: 'kvkk2' }).record({ kind: 'remote', op: op('Mehmet Demir') }).peer, 'peer-1');
+  // bağlama üzerinden: oturum etiketi gerçek ad olsa da günlüğe takma ad gider
+  const net = network();
+  const pa = { doc: new CadDocument(), y: createCrdtDoc({ clientId: 7001 }), name: 'A' };
+  pa.b = bindDocument(pa.doc, pa.y, { mode: 'publish' });
+  net.add(pa);
+  const pb = { doc: new CadDocument(), y: createCrdtDoc({ clientId: 7002 }), name: 'B' };
+  A.applyUpdate(pb.y, A.encodeState(pa.y), 'net');
+  pb.b = bindDocument(pb.doc, pb.y, { mode: 'join', remotePeer: 'Ayşe Yılmaz' });
+  net.add(pb);
+  const jb = new Journal({ session: 'kvkk3' });
+  const off = registerCommitHook(({ doc, kind, op: o }) => { if (doc === pb.doc) jb.record({ kind, op: o }); });
+  try {
+    pa.doc.addEntities('Çizgi', [line(0, 0)]);
+    const ens = jb.list();
+    assert.equal(ens.length, 1);
+    assert.equal(ens[0].peer, 'peer-1');
+    assert.ok(!JSON.stringify(ens).includes('Ayşe'));
+  } finally { off(); pa.b.destroy(); pb.b.destroy(); }
 });

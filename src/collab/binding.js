@@ -70,7 +70,9 @@ function flatChanges(op, out = []) {
  *   project   () → {alan: değer} proje düzeyi veri (ör. {panels}); yalnız 'project' kapsamında kayıtlı alanlar yazılır
  *   onProject (anahtar, değer) → uzak eşten gelen proje düzeyi alan
  *   peer      bu bağlamanın köken (origin) etiketi (yalnız tanılama; CRDT'ye yazılmaz)
- *   remotePeer uzak adımların günlükteki peer alanı (oturumun verdiği takma ad; varsayılan yok)
+ *   remotePeer uzak adımların eş etiketi (op.peer). Kimlik belirtmeyen oturum takma adı olmalı, görünen ad VERİLMEMELİ
+ *             (KVKK; plan §6 K-C9). İşlem günlüğü etiketi yine de olduğu gibi yazmaz, bellekteki takma ada çevirir.
+ *             Varsayılan yok.
  *   remoteLabel uzak commit etiketi (varsayılan t('Eş değişikliği'))
  *   onLocalLoad (binding) oturum sürerken belgeye yerel olarak yeni dosya yüklenirse çağrılır (varsayılan: bağlama kopar,
  *             stats.detached = true; ortak belgenin üstüne yazılmaz)

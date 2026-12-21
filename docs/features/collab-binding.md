@@ -26,7 +26,7 @@ const b = bindDocument(doc, y, { mode: 'publish', project: () => ({ panels: host
 b.destroy(); // bağlantıyı kopar (belge ve CRDT olduğu gibi kalır)
 ```
 
-Seçenekler: `mode` (`publish` | `join` | `none`), `fields` (`registerCollabField` tanımları, varsayılan kayıtlı alanlar), `project` / `onProject` (proje düzeyi alanlar), `remoteLabel` (uzak adım etiketi), `remotePeer` (günlükteki `peer` alanı), `onLocalLoad` (oturum sürerken yerel olarak yeni dosya açılırsa çağrılır; varsayılan: bağlama kopar, `stats.detached = true`, ortak belgenin üstüne yazılmaz).
+Seçenekler: `mode` (`publish` | `join` | `none`), `fields` (`registerCollabField` tanımları, varsayılan kayıtlı alanlar), `project` / `onProject` (proje düzeyi alanlar), `remoteLabel` (uzak adım etiketi), `remotePeer` (uzak adımın eş etiketi; kimlik belirtmeyen oturum takma adı olmalıdır, görünen ad verilmemelidir; günlük yine de etiketi olduğu gibi yazmaz, takma ada çevirir), `onLocalLoad` (oturum sürerken yerel olarak yeni dosya açılırsa çağrılır; varsayılan: bağlama kopar, `stats.detached = true`, ortak belgenin üstüne yazılmaz).
 
 `b.resync()` yerel belgenin tamamını CRDT'ye fark olarak yazar (yerel kazanır). `b.reload()` CRDT'yi belgeye baştan yükler. `b.stats` sayaçları verir: yerel/uzak işlem, uzak değişiklik, yansıma yazımı (`echoWrites`, 0 olmalı), eksik blob, eksik kayıt, yinelenen UID onarımı.
 
@@ -81,10 +81,11 @@ Ayrıntılı başarım tezgâhı ve 300 bin nesne ölçümü collab-sim-tests bi
 - Uzak eklemede DXF tutamacı (handle) çakışması düzeltilmez. Düzeltilseydi eşler ayrışırdı. DXF yazımı kendi tutamaç denetimini yapar.
 - Uzak adım, bir komut sürerken (ör. tutamaçla sürükleme) gelebilir. Komutun kendi önizlemesiyle çakışmayı oturum arayüzü (collab-session-ui) yönetir.
 - `src/ext/actrec.js` (eylem kaydı) uzak adımda oluşturulan nesneleri kayda almaz. `src/ext/devices.js` uzak adımı yok sayar. Diğer kancalar yalnız önbellek temizler.
-- İşlem günlüğünde uzak adımın kullanıcı alanı kaynak eşin etiketidir (`remotePeer`), komut alanı boştur. Yerel kullanıcının adı ve o an açık olan aracı uzak adıma yazılmaz.
+- İşlem günlüğünde uzak adımın kullanıcı ve `peer` alanları kaynak eşin takma adıdır (`peer-1`, `peer-2` …; `remotePeer` etiketinden günlük örneği başına bellekte üretilir), komut alanı boştur. Yerel kullanıcının adı, o an açık olan aracı ve eşin etiketi uzak adıma yazılmaz.
+- Uzak adım uygulanırken bir kanca ya da API dinleyicisi tepki olarak gerçek bir yerel adım (commit, geri al, yinele) yaparsa adım düşürülmez. Kuyruğa alınır ve uygulama bitince CRDT'ye yazılır; eşler yakınsar, yansıma sayacına girmez. Yine de dinleyiciler `kind: 'remote'` adımına türetilmiş veri yazarak tepki vermemelidir (bkz. journal.md, Kancalar).
 - Yerel geri alma, başka eşin sonradan değiştirdiği nesneyi eski hâline döndürür. Seçici geri alma collab-undo birimindedir.
 - Kısıt çözümü yalnız yazan eşte çalışır. Tek onarım kiracısı ve değişmezler collab-invariants birimindedir.
 
 ## KVKK
 
-Bu birim ağ bağlantısı açmaz ve hiçbir yere veri göndermez. Güncellemeleri yalnız çağıran aktarım katmanı taşır. O katman da açık rıza ve şifreleme ister (collab-transport-core, collab-session-ui). Günlükteki `peer` alanı yalnız oturumun verdiği etikettir. Varsayılan olarak takma addır (plan §6 K-C9).
+Bu birim ağ bağlantısı açmaz ve hiçbir yere veri göndermez. Güncellemeleri yalnız çağıran aktarım katmanı taşır. O katman da açık rıza ve şifreleme ister (collab-transport-core, collab-session-ui). Günlükteki `peer` ve `user` alanları eşin etiketini değil, günlüğün bellekte ürettiği takma adı taşır. Görünen ad (plan §6 K-C9) yalnız oturum içinde kalır ve kalıcı depoya ya da günlük dışa aktarımına girmez. `remotePeer` sözleşmesi: oturum arayüzü (collab-session-ui) buraya kimlik belirtmeyen bir oturum takma adı vermelidir.
