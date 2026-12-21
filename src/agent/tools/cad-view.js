@@ -12,11 +12,18 @@
 // Görüntü verisini sağlayıcı isteğine ekleyen taraf (agent-providers / agent-ui) takeViewAttachments({scope}) ile alır
 // (yalnız kendi kapsamının ekleri; belge yüklenince depo boşaltılır) ve
 // gönderimi kendi egress-gate hedefinden (önizleme + denetim kaydı) yapar.
+//
+// DURUM: o gönderim yolu HENÜZ YOK (sağlayıcılar ve loop.js görüntü içeriği taşımaz). Bu yüzden RENDER_VIEW_AVAILABLE
+// false'tur: araç uygulama kaydına eklenmez, çıkış hedefi kaydedilmez, rıza sorulmaz. createRenderViewTool da
+// deps.imagesSupported() true dönmedikçe rıza sormadan ve görüntü üretmeden hata verir (model, görmediği bir görüntüyü
+// gördüğünü sanmasın; rıza diyaloğu var olmayan bir gönderimi vaat etmesin).
 import { TOOL_SOURCE, MAX_RESULT_BYTES, r3 } from './cad-read.js';
 import { validUid } from '../../uid.js';
 import { t } from '../../i18n.js';
 
 export const RENDER_VIEW_TARGET_ID = 'agent-render-view';
+/** Görüntü eklerini sağlayıcı isteğine taşıyan yol (önizleme + denetim kaydı) var mı? Yokken araç kaydedilmez. */
+export const RENDER_VIEW_AVAILABLE = false;
 /** Görüntünün gidebileceği kökenler: CSP'deki bulut LLM kökenleri + yerel sunucular (src/privacy/egress.js CSP_CONNECT) */
 export const RENDER_VIEW_ORIGINS = Object.freeze(['https://api.anthropic.com', 'https://api.openai.com', 'https://*.openai.azure.com', 'http://127.0.0.1:*', 'http://localhost:*']);
 export const VIEW_MIN_PX = 256;
@@ -157,12 +164,14 @@ export const takeViewAttachments = (opts) => viewAttachments.take(opts);
  *   rasterize    async ({svg, width, height}) => {media_type: 'image/png', data: base64, bytes}
  *   attachments  createViewAttachments() (varsayılan: viewAttachments)
  *   layerMatch?  (kalıp) => (ad) => bool
+ *   imagesSupported  () => bool — ekleri sağlayıcı isteğine gerçekten taşıyan yol (egress önizleme + denetim) var mı.
+ *                Yoksa / false ise araç rıza sormadan ve görüntü üretmeden hata döner.
  */
 export function createRenderViewTool(deps = {}) {
   const store = deps.attachments || viewAttachments;
   return {
     name: 'render_view', title: t('Görünüm görüntüsü'), kind: 'read', source: TOOL_SOURCE, maxResultBytes: MAX_RESULT_BYTES, timeoutMs: 30000,
-    description: 'Çizimin bir bölgesinin (bbox yoksa tamamının) görüntüsünü üretir ve bir sonraki iletiye EK olarak koyar; araç sonucu yalnız ek kimliğini ve boyutları döndürür. Kullanıcının ayrı görüntü gönderme izni gerekir; izin yoksa hata döner, o zaman metin araçlarıyla (find_entities, get_entities) devam et. Metinler varsayılan olarak çizilmez (include_text).',
+    description: 'Çizimin bir bölgesinin (bbox yoksa tamamının) görüntüsünü üretir ve görüntü ek deposuna koyar; araç sonucu yalnız ek kimliğini ve boyutları döndürür, görüntünün kendisini DEĞİL. Görüntüyü ancak sağlayıcı bağlantısı onu sana ayrıca iletirse görürsün; iletilmediyse görüntü hakkında yorum yapma. Kullanıcının ayrı görüntü gönderme izni gerekir; izin yoksa ya da görüntü ekleri desteklenmiyorsa hata döner, o zaman metin araçlarıyla (find_entities, get_entities) devam et. Metinler varsayılan olarak çizilmez (include_text).',
     input_schema: {
       type: 'object', additionalProperties: false,
       properties: {
@@ -173,6 +182,8 @@ export function createRenderViewTool(deps = {}) {
       },
     },
     run: async (input, ctx) => {
+      // gönderim yolu yoksa rıza da sorulmaz, görüntü de üretilmez (var olmayan bir gönderim için izin istenmez)
+      if (!deps.imagesSupported?.()) throw new Error(t('render_view: görüntü ekleri henüz desteklenmiyor (sağlayıcı bağlantısı görüntü taşımıyor); görüntü üretilmedi. Metin araçlarıyla devam edin.'));
       const doc = deps.getDoc?.();
       if (!doc) throw new Error(t('Açık belge yok'));
       const scope = String(deps.scope?.() ?? '');

@@ -21,7 +21,7 @@ import { createCadReadTools, findEntities, fitRows, compactEntity, TOKEN_BUDGET,
 import { createCadProposeTools, invalidUidRefs } from '../src/agent/tools/cad-propose.js';
 import { createCadLispTool, runSandboxedLisp, sandboxDoc, diffToOps, wcStars, wcCost, LISP_MAX_WC_COST } from '../src/agent/tools/cad-lisp.js';
 import { createCadBoqTool, entityLength, drawingBoq, UNIT_TO_M } from '../src/agent/tools/cad-boq.js';
-import { createRenderViewTool, viewToSvg, createViewAttachments, renderViewTarget, RENDER_VIEW_TARGET_ID, viewScope } from '../src/agent/tools/cad-view.js';
+import { createRenderViewTool, viewToSvg, createViewAttachments, renderViewTarget, RENDER_VIEW_TARGET_ID, RENDER_VIEW_AVAILABLE, viewScope } from '../src/agent/tools/cad-view.js';
 import { normTarget, createEgressGate, createConsentStore } from '../src/privacy/egress.js';
 import { budget as timeBudget } from './_env.js';
 import '../src/ext/dxfcompat.js'; // XDATA altyapısı (kalıcı UID'ler DXF'te XDATA'da)
@@ -58,7 +58,7 @@ function env(doc, extra = {}) {
   const defs = [
     ...createCadReadTools(), ...createCadProposeTools(),
     createCadLispTool({ getDoc }), createCadBoqTool({ getDoc, getProject: extra.getProject }),
-    createRenderViewTool({ getDoc, consent: extra.consent || { has: () => false }, rasterize: extra.rasterize, attachments: extra.attachments, scope: () => (extra.scope ?? 'proje-1') }),
+    createRenderViewTool({ getDoc, consent: extra.consent || { has: () => false }, rasterize: extra.rasterize, attachments: extra.attachments, scope: () => (extra.scope ?? 'proje-1'), imagesSupported: () => extra.imagesSupported !== false }),
   ];
   for (const d of defs) tools.register(d);
   const proposals = createProposalStore();
@@ -392,6 +392,24 @@ test('get_boq: pano projesi metrajı boq.js çıktısını döndürür', async (
 });
 
 // ---------------------------------------------------------------- render_view
+test('render_view: görüntü eki gönderim yolu yoksa rıza sormaz, görüntü üretmez, ek kimliği döndürmez', async () => {
+  const doc = mkDoc();
+  let asked = 0, raster = 0;
+  const att = createViewAttachments();
+  const e = env(doc, { imagesSupported: false, attachments: att,
+    rasterize: async () => { raster++; return { media_type: 'image/png', data: 'QUJD', bytes: 3 }; },
+    consent: { has: () => true, request: async () => { asked++; return true; } } });
+  const r = await e.call('render_view', {});
+  assert.equal(r.result.is_error, true);
+  assert.match(r.result.content, /henüz desteklenmiyor/);
+  assert.doesNotMatch(r.result.content, /attachment_id/);
+  assert.deepEqual([asked, raster, att.size], [0, 0, 0]);
+  // varsayılan bağımlılıkla da (imagesSupported verilmemiş) aynı
+  await assert.rejects(createRenderViewTool({ getDoc: () => doc, consent: { has: () => true }, rasterize: async () => ({}), scope: () => 'p' }).run({}, {}), /henüz desteklenmiyor/);
+  // açıklama görüntünün iletildiğini vaat etmez
+  assert.doesNotMatch(createRenderViewTool().description, /sonraki iletiye/);
+});
+
 test('render_view: ayrı egress-gate rızası yoksa çalışmaz ve görüntü üretmez', async () => {
   const doc = mkDoc();
   let rasterCalls = 0;
@@ -460,8 +478,12 @@ test('viewToSvg: metin varsayılan olarak çizilmez; kutu, boyut ve katman süzg
 test('src/ext/agent-tools-cad.js: yüklenince araçları uygulama geneli kayda ekler', async () => {
   const { agentToolRegistry } = await import('../src/agent/registry.js');
   const m = await import('../src/ext/agent-tools-cad.js');
-  for (const n of ['find_entities', 'propose_changes', 'propose_lisp', 'get_boq', 'render_view']) assert.ok(agentToolRegistry.has(n), n);
-  assert.equal(agentToolRegistry.get('render_view').source, 'agent-tools-cad');
+  for (const n of ['find_entities', 'propose_changes', 'propose_lisp', 'get_boq']) assert.ok(agentToolRegistry.has(n), n);
+  assert.equal(agentToolRegistry.get('find_entities').source, 'agent-tools-cad');
+  // görüntü ekini sağlayıcı isteğine taşıyan yol yok: render_view modele sunulmaz
+  assert.equal(RENDER_VIEW_AVAILABLE, false);
+  assert.equal(agentToolRegistry.has('render_view'), false, 'gönderim yolu yokken render_view kaydedilmez');
+  assert.ok(!m.TOOLS.some((d) => d.name === 'render_view'));
   assert.equal(m.settings().lisp, false, 'K-A5 kullanıcı kararı bekliyor: korumalı LISP varsayılan kapalı');
   await assert.rejects(agentToolRegistry.get('propose_lisp').run({ code: '(princ 1)', label: 'x' }, {}), /kapatılmış/);
   m.setSetting('lisp', true);

@@ -28,7 +28,7 @@ adımı olarak uygulanır (işlem günlüğünde `cmd='AGENT'`).
 | `propose_changes` | öneri | İşlem listesini öneri olarak sunar. |
 | `propose_lisp` | öneri | Korumalı LISP ile öneri. |
 | `get_boq` | okuma | Metraj. |
-| `render_view` | okuma | Görünüm görüntüsü (ayrı rıza). |
+| `render_view` | okuma | Görünüm görüntüsü (ayrı rıza). **Şimdilik kayıtlı değil**: aşağıdaki "Durum" maddesine bakın. |
 
 Araç açıklamaları ve şema metinleri modele gönderilir; arayüz dizgisi değildir, bu yüzden `t()` ile sarılmaz
 (`prompt-tr.js` ile aynı ilke). Araç başlıkları ve kullanıcının da gördüğü hata iletileri çevrilir.
@@ -79,8 +79,9 @@ UID'ye sonradan başvurulamaz. Tek hatada liste bütünüyle reddedilir, öneri 
   gibi tek çağrı arayüzü saniyelerce dondururdu): tam sayı en çok 4096 bit (`*`, `EXPT`, `LSH` sonucu hesaplanmadan
   önce kestirilir), dize en çok 1 MB, liste en çok 10⁶ öğe, bir çağrının dize/liste bağımsız değişkenlerinin toplam boyu
   en çok 4·10⁶. Aşılırsa LISP hatası döner. AutoLISP'in kendi INT türü 32 bittir; sınır bunun çok üstündedir.
-- `WCMATCH` ve süzgeçli `SSGET` çağrısından önce kalıp maliyeti kestirilir (k yıldızlı seçenek n karakterde ≈ nᵏ;
-  SSGET'te bütün nesnelerin ilgili alanları üzerinden toplam). Kestirim 2·10⁷'yi aşarsa LISP hatası döner; `*PRIZ*`
+- `WCMATCH` ve süzgeçli `SSGET` çağrısından önce kalıp maliyeti kestirilir (k yıldızlı seçenek n karakterde ≈ nᵏ,
+  yıldızı 0–1 olan seçenek n; yorumlayıcı virgüllü kalıbın her seçeneğini ayrı denediği için seçenekler üzerinden
+  toplam; SSGET'te ayrıca bütün nesnelerin ilgili alanları üzerinden toplam). Kestirim 2·10⁷'yi aşarsa LISP hatası döner; `*PRIZ*`
   gibi olağan kalıplar etkilenmez.
 - Kopya (`sandboxDoc`) da süre sınırı ve iptal sinyali içinde alınır; büyük çizimde kopya döngüsü her 256 nesnede
   denetlenir.
@@ -106,6 +107,17 @@ UID'ye sonradan başvurulamaz. Tek hatada liste bütünüyle reddedilir, öneri 
 
 ## Görünüm görüntüsü (`render_view`) ve gizlilik
 
+- **Durum (bağımlılık): henüz kullanılamıyor.** Sağlayıcı bağdaştırıcıları (`src/agent/providers/*`) ve `loop.js`
+  görüntü içeriği taşımıyor; ek deposunu (`takeViewAttachments`) okuyan bir çağıran yok. Araç bu hâliyle modele
+  `attachment_id` döndürüp görmediği bir görüntüyü gördüğünü sandırır, rıza diyaloğu da var olmayan bir gönderimi
+  vaat ederdi. Bu yüzden `RENDER_VIEW_AVAILABLE = false` (`cad-view.js`): araç uygulama kaydına eklenmez, egress-gate
+  hedefi kaydedilmez, `AJANARACLARI` izin düğmesi göstermez. `createRenderViewTool` de `imagesSupported()` true
+  dönmedikçe rıza sormadan ve görüntü üretmeden hata verir. Açmak için gereken iş (sonraki birim, agent-providers /
+  agent-ui): isteği kurarken `takeViewAttachments({scope: projectScope()})` ile ekleri almak, sağlayıcının görüntü
+  bloğuna çevirmek, gönderimi `RENDER_VIEW_TARGET_ID` hedefinden `egressSend` ile (önizleme + denetim kaydı) yapmak,
+  "render_view sonucu bir sonraki sağlayıcı isteğinde görüntü bloğu olur" testini eklemek ve bayrağı açmak.
+  Aşağıdaki maddeler o yol açıldığındaki davranışı anlatır.
+
 - K-A4 ("ayrı rızayla, varsayılan kapalı"): araç, sağlayıcının kendi çıkış izninden **ayrı** bir egress-gate hedefi
   (`agent-render-view`, tür `image`, kapsam proje) için rıza ister. Rıza yoksa hiçbir şey çizilmez, araç hata döner.
   Sağlayıcı hedefine verilen rıza bu hedefi açmaz; rıza proje başınadır. Kapsam (`viewScope`): `.vcad` projesinde
@@ -129,7 +141,7 @@ UID'ye sonradan başvurulamaz. Tek hatada liste bütünüyle reddedilir, öneri 
 
 | Komut | İş |
 |---|---|
-| `AJANARACLARI`, `AJANARAÇLARI`, `AGENTTOOLS` | Araç listesi, korumalı LISP aç/kapa, render_view görüntü izni (bu proje). |
+| `AJANARACLARI`, `AJANARAÇLARI`, `AGENTTOOLS` | Araç listesi, korumalı LISP aç/kapa, render_view görüntü izni (bu proje; görüntü eki yolu açılana kadar yalnız "henüz kullanılamıyor" notu). |
 
 ## Sınırlar
 

@@ -2,12 +2,13 @@
 //   AJANARACLARI, AJANARAÇLARI, AGENTTOOLS   ajan CAD araçları: liste, korumalı LISP aç/kapa, render_view görüntü izni
 // Araçlar uygulama geneli ajan araç kaydına (registerAgentTool) yüklenirken kaydedilir; ajan döngüsünü agent-ui çalıştırır.
 // Ağ erişimi yoktur. render_view görüntüsü yalnız ayrı egress-gate rızasıyla üretilir; gönderimi sağlayıcı yapar.
+// Sağlayıcılarda görüntü eki yolu henüz olmadığı için render_view kaydedilmez (RENDER_VIEW_AVAILABLE, cad-view.js).
 import { registerAgentTool, registerEgressTarget, getEgressGate, registerCommand, registerAction, registerMenuItem, registerInit, getHost } from '../ext-api.js';
 import { createCadReadTools, wcmatchFn } from '../agent/tools/cad-read.js';
 import { createCadProposeTools } from '../agent/tools/cad-propose.js';
 import { createCadLispTool } from '../agent/tools/cad-lisp.js';
 import { createCadBoqTool } from '../agent/tools/cad-boq.js';
-import { createRenderViewTool, renderViewTarget, RENDER_VIEW_TARGET_ID, viewAttachments, viewScope } from '../agent/tools/cad-view.js';
+import { createRenderViewTool, renderViewTarget, RENDER_VIEW_TARGET_ID, RENDER_VIEW_AVAILABLE, viewAttachments, viewScope } from '../agent/tools/cad-view.js';
 import { newUid } from '../uid.js';
 import { askConsent } from './privacy.js';
 import { t } from '../i18n.js';
@@ -50,7 +51,7 @@ export const renderConsent = {
   async request({ scope }) {
     const gate = getEgressGate();
     const tg = gate?.target?.(RENDER_VIEW_TARGET_ID);
-    if (!scope || !gate || !tg || !HAS_DOM) return false;
+    if (!RENDER_VIEW_AVAILABLE || !scope || !gate || !tg || !HAS_DOM) return false;
     const ok = await askConsent(tg, { method: 'IMAGE', origin: t('yapay zekâ sağlayıcısı'), size: 0, scope });
     if (ok) gate.consent.grant(tg.id, scope, Date.now(), tg.origins);
     return ok;
@@ -92,14 +93,18 @@ export const TOOLS = [
   ...createCadProposeTools(),
   createCadLispTool({ getDoc, enabled: () => settings().lisp !== false }),
   createCadBoqTool({ getDoc, getProject }),
-  createRenderViewTool({ getDoc, consent: renderConsent, scope: projectScope, rasterize, attachments: viewAttachments, layerMatch: wcmatchFn }),
+  // görüntü ekini sağlayıcı isteğine taşıyan yol yokken araç modele sunulmaz (sonuç görüntüyü gördüğünü sandırırdı)
+  ...(RENDER_VIEW_AVAILABLE
+    ? [createRenderViewTool({ getDoc, consent: renderConsent, scope: projectScope, rasterize, attachments: viewAttachments, layerMatch: wcmatchFn, imagesSupported: () => RENDER_VIEW_AVAILABLE })]
+    : []),
 ];
 const offs = [];
 for (const def of TOOLS) {
   try { offs.push(registerAgentTool(def)); } catch (err) { console.warn('Ajan CAD aracı kaydedilemedi', def.name, err); }
 }
 registerInit(() => {
-  try { registerEgressTarget(renderViewTarget()); } catch (err) { console.warn('render_view çıkış hedefi', err); }
+  // gönderim yolu yokken hedef kaydedilmez: Gizlilik sekmesi var olmayan bir gönderim için izin sunmasın
+  if (RENDER_VIEW_AVAILABLE) { try { registerEgressTarget(renderViewTarget()); } catch (err) { console.warn('render_view çıkış hedefi', err); } }
   try { H()?.doc?.on?.((kind) => { if (kind === 'load') onDocumentLoaded(); }); } catch (err) { console.warn('render_view belge dinleyicisi', err); }
 });
 
@@ -118,7 +123,7 @@ function toolsDialog() {
       lisp.checked = s.lisp !== false;
       lisp.addEventListener('change', () => { setSetting('lisp', lisp.checked); paint(); });
       const cell = 'border-bottom:1px solid var(--line);padding:2px 6px 2px 0;vertical-align:top';
-      body.replaceChildren(
+      body.replaceChildren(...[
         h('p', {}, t('Yapay zekâ ajanının çizimle çalışan araçları. Araçlar çizimi doğrudan değiştirmez: değişiklikler öneri olarak gösterilir ve yalnız "Uygula" derseniz tek geri alma adımıyla uygulanır.')),
         h('table', { style: 'border-collapse:collapse;font-size:12px;width:100%' },
           h('thead', {}, h('tr', {}, ...[t('Araç'), t('Ad'), t('Tür')].map((c) => h('th', { style: 'text-align:left;' + cell }, c)))),
@@ -128,13 +133,15 @@ function toolsDialog() {
         h('div', { class: 'section-title' }, t('Korumalı LISP')),
         h('label', { class: 'row', style: 'gap:6px;align-items:center' }, lisp, t('propose_lisp açık (kod çizimin kopyasında, süre sınırıyla çalışır; sonuç yalnız öneridir)')),
         h('div', { class: 'section-title' }, t('Görünüm görüntüsü (render_view)')),
-        h('p', { class: 'muted' }, t('Açıkken ajan çizimin bir bölgesinin görüntüsünü yapay zekâ sağlayıcısına gönderebilir. Varsayılan kapalıdır; izin bu proje içindir. Metinler varsayılan olarak görüntüye çizilmez.')),
-        h('div', { class: 'row', style: 'gap:6px;align-items:center' },
+        RENDER_VIEW_AVAILABLE
+          ? h('p', { class: 'muted' }, t('Açıkken ajan çizimin bir bölgesinin görüntüsünü yapay zekâ sağlayıcısına gönderebilir. Varsayılan kapalıdır; izin bu proje içindir. Metinler varsayılan olarak görüntüye çizilmez.'))
+          : h('p', { class: 'muted' }, t('Henüz kullanılamıyor: sağlayıcı bağlantısı görüntü eklerini taşımıyor. Görüntü üretilmez, izin istenmez ve hiçbir görüntü gönderilmez.')),
+        !RENDER_VIEW_AVAILABLE ? null : h('div', { class: 'row', style: 'gap:6px;align-items:center' },
           h('span', {}, consentOn ? t('İzin: açık (bu proje)') : t('İzin: kapalı')),
           consentOn
             ? h('button', { class: 'btn small', type: 'button', onclick: () => { renderConsent.revoke(scope); paint(); } }, t('İzni geri al'))
             : h('button', { class: 'btn small', type: 'button', onclick: async () => { await renderConsent.request({ scope }); paint(); } }, t('İzin ver…'))),
-      );
+      ].filter(Boolean));
     };
     paint();
     f.append(h('h2', {}, t('Ajan CAD araçları')), body,

@@ -44,5 +44,7 @@
   "liste": "list",
   "render_view: proje kimliği belirlenemedi; görüntü izni istenmedi ve görüntü üretilmedi.": "render_view: the project identity could not be determined; no image permission was requested and no image was produced.",
   "wcmatch kalıbı": "wcmatch pattern",
-  "ssget süzgeç kalıbı": "ssget filter pattern"
+  "ssget süzgeç kalıbı": "ssget filter pattern",
+  "render_view: görüntü ekleri henüz desteklenmiyor (sağlayıcı bağlantısı görüntü taşımıyor); görüntü üretilmedi. Metin araçlarıyla devam edin.": "render_view: image attachments are not supported yet (the provider connection does not carry images); no image was produced. Continue with the text tools.",
+  "Henüz kullanılamıyor: sağlayıcı bağlantısı görüntü eklerini taşımıyor. Görüntü üretilmez, izin istenmez ve hiçbir görüntü gönderilmez.": "Not available yet: the provider connection does not carry image attachments. No image is produced, no permission is requested and no image is sent."
 }
