@@ -1,5 +1,6 @@
 // Kayıt güvenliği (Ü2.8): .bak, atomik yazma, AutoCAD .dwl/.dwl2 uyumu, .sv$ otomatik kayıt deposu, SAVETIME mantığı.
 // Hepsi gerçek geçici klasörlerde (tests/_env.js tmpDir) sınanır.
+import { appIpc } from './_ipc-event.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -348,7 +349,7 @@ function loadMain(tmp) {
   const fake = {
     app: { isPackaged: false, getPath: () => path.join(tmp, 'userData'), requestSingleInstanceLock: () => true, quit() {}, on: (ev, f) => { appEvents[ev] = f; }, whenReady: () => Promise.resolve() },
     protocol: { registerSchemesAsPrivileged() {}, handle() {} },
-    ipcMain: { handle: (n, f) => { handlers[n] = f; }, on() {} },
+    ipcMain: { handle: appIpc(handlers, () => fakeWin.webContents), on() {} },
     dialog: {
       showSaveDialog: async () => (ctl.chosen ? { canceled: false, filePath: ctl.chosen } : { canceled: true }),
       showOpenDialog: async () => (ctl.opened ? { canceled: false, filePaths: [ctl.opened] } : { canceled: true, filePaths: [] }),
