@@ -12,6 +12,7 @@ import { styleTableSetup, ltypeDxfRecord } from './textltype.js';
 import { planHandles } from './dxfident.js';
 import { defLinesOf, gradientDxfPairs } from './hatchpat.js';
 import { decodeMesh, xfMesh, polyfaceChunks } from './kernel3d/mesh.js'; // d3a/kernel3d: VSOLID → POLYFACE MESH
+import { isOle, olePairsFromDwg } from './ole.js'; // u2-1-ole: DWG OLE2FRAME → DXF
 
 const R2D = 180 / Math.PI;
 const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
@@ -324,6 +325,7 @@ export function writeDxf2004(doc) {
     addBlock: (name, ents) => { const br = H(); dimBlocks.push({ name, br, ents }); return br; },
   };
   extW.handles = HP; // d2/dxfpass: tutamaç planı (handleFor / keep / written / note)
+  extW.late = []; // u2-1-ole: geç sonlandırıcılar (eklenti finalizer'ı ekler; sıra bağımsız)
 
   function writeEnt(e, owner) {
     if (e._src) return; // altlık resim DXF'e gömülemez (.vcad ile saklanır)
@@ -331,6 +333,7 @@ export function writeDxf2004(doc) {
     if (e.type === 'DIMENSION' && !inBlockDef && !e._xf && writeDimension(e, owner)) return;
     if ((e.type === 'MULTILEADER' || e.type === 'MLEADER') && !e._xf && (EXT.mleaderWriter?.(e, owner, extW) || writeMLeader(e, owner))) return; // d3b/annot: yerel MLEADER
     if (e.type === 'VSOLID') return writeVSolid(e, owner); // d3a/kernel3d (_xf ağa uygulanır)
+    if (isOle(e)) return writeOle(e, owner); // u2-1-ole (_xf köşelere uygulanır; veri yoksa yazılmaz — kayıp raporunda)
     if (e._xf) return writeExploded(e, owner);
     switch (e.type) {
       case 'LINE': common('LINE', e, owner, 'AcDbLine'); out.pt(10, e.startPoint); out.pt(11, e.endPoint); extr(e); return; // 210: kalınlık yönü
@@ -435,10 +438,24 @@ export function writeDxf2004(doc) {
         if (!b || !d) return;
         common(e.type, e, owner, e.type === 'XLINE' ? 'AcDbXline' : 'AcDbRay'); out.pt(10, b); out.pt(11, d); return;
       }
-      case 'VIEWPORT': case '3DSOLID': case 'REGION': case 'BODY': case 'OLE2FRAME': case 'OLEFRAME':
+      case 'VIEWPORT': case '3DSOLID': case 'REGION': case 'BODY':
         return;
       default: return writeExploded(e, owner);
     }
+  }
+
+  /**
+   * u2-1-ole: libredwg-web OLE2FRAME (DWG kaynağı) → DXF OLE2FRAME kaydı. Eskiden sessizce atlanıyordu (AutoCAD'e geri giden
+   * dosyada Excel tablosu kayboluyordu). DXF kaynağı dxfpass.js'te ham gövdesiyle yazılır; bu yol geçiş verisi yoksa çalışır.
+   * Kayıt ENTITIES sonuna taşınır (libredwg-web tanımadığı varlıkta okumayı keser — dxfpass ham kayıtlarıyla aynı kural).
+   */
+  function writeOle(e, owner) {
+    const pairs = olePairsFromDwg(e, { m: e._xf || null, paper: inPaper });
+    if (!pairs) return;
+    const start = out.a.length;
+    common('OLE2FRAME', e, owner, null);
+    for (const [c, v] of pairs) out.a.push([c, c === 3 ? enc(v) : String(v)]);
+    if (!inBlockDef) (extW.tail ||= new WeakSet()).add(out.a[start]);
   }
 
   function writeHatch(e, owner) {
@@ -610,6 +627,7 @@ export function writeDxf2004(doc) {
   }
 
   for (const fn of EXT.dxfFinalizers) fn(extW);
+  for (const fn of extW.late) fn(); // u2-1-ole: tüm sonlandırıcılardan sonra (ör. kök sözlük girdilerinin korunması, dxfpass.js)
 
   // Anonim ölçü blokları ve ölçü stilleri
   if (dimBlocks.length) {

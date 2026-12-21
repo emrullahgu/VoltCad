@@ -358,6 +358,7 @@ export function filletLines(e1, c1, e2, c2, r) {
 export function primsToEntities(prims, base) {
   const out = [];
   for (const p of prims) {
+    if (p.ph) continue; // u2-1-ole: yer tutucu (OLE çerçevesi/etiketi) gerçek geometri değil — DXF'e ve EXPLODE'a girmez
     const props = { layer: p.layer, colorIndex: p.color ? undefined : 256, ...(p.color ? { color: parseInt(p.color.slice(1), 16), colorIndex: 257 } : {}) };
     if (p.t === 'pl') {
       if (p.point) { out.push({ type: 'POINT', ...props, position: { x: p.pts[0], y: p.pts[1], z: 0 } }); continue; }

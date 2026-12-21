@@ -18,6 +18,7 @@
 // Sınırlar: docs/features/dxfpass.md.
 import { contentHash } from './dxfident.js';
 import { acdsRecord } from './acis/decrypt.js'; // d3c/acis3d: R2013+ DXF ACIS (SAB) verisi
+import { OLE_TYPES, transformRawOle } from './ole.js'; // u2-1-ole: taşınan OLE2FRAME bloğa sarılmadan yazılır
 
 export const PASS_VERSION = 1;
 export const passOptions = { enabled: true };
@@ -26,10 +27,16 @@ export const passOptions = { enabled: true };
 const ACIS_TYPES = new Set(['3DSOLID', 'REGION', 'BODY', 'SURFACE', 'EXTRUDEDSURFACE', 'LOFTEDSURFACE', 'REVOLVEDSURFACE', 'SWEPTSURFACE', 'PLANESURFACE', 'NURBSURFACE']);
 const RAW_ALWAYS = new Set([...ACIS_TYPES, 'ACAD_PROXY_ENTITY', 'MESH', 'HELIX', 'LIGHT', 'OLE2FRAME', 'OLEFRAME', 'SUN']);
 // VoltCAD'in (libredwg-web + dxf2004.js) kendi yorumladığı türler: ham saklanmaz (XDATA / uzantı sözlüğü yine korunur)
+// u2-1-ole: TOLERANCE, SHAPE, SECTION ve *UNDERLAY çıkarıldı — dxf2004.js bunları yazamıyor (patlatılıyor ya da hiç
+// yazılmıyordu), artık ham gövdeleriyle korunur; tanım nesneleri (UNDERLAYDEFINITION…) kök sözlük girdisiyle taşınır.
 const HANDLED = new Set(['LINE', 'CIRCLE', 'ARC', 'ELLIPSE', 'LWPOLYLINE', 'POLYLINE', 'VERTEX', 'SEQEND', 'SPLINE', 'POINT', 'SOLID', 'TRACE',
   '3DFACE', 'TEXT', 'MTEXT', 'ATTDEF', 'ATTRIB', 'INSERT', 'HATCH', 'XLINE', 'RAY', 'DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION',
-  'MULTILEADER', 'MLEADER', 'ACAD_TABLE', 'LEADER', 'TOLERANCE', 'MLINE', 'WIPEOUT', 'IMAGE', 'VIEWPORT', 'SHAPE', 'SECTION',
-  'PDFUNDERLAY', 'DWFUNDERLAY', 'DGNUNDERLAY', 'BLOCK', 'ENDBLK']);
+  'MULTILEADER', 'MLEADER', 'ACAD_TABLE', 'LEADER', 'MLINE', 'WIPEOUT', 'IMAGE', 'VIEWPORT', 'BLOCK', 'ENDBLK']);
+// u2-1-ole: kök sözlükte (NOD) VoltCAD'in kendi kurduğu (şablon / eklenti) girdiler — kaynaktakiler taşınmaz, diğerleri korunur
+const NOD_OWN = new Set(['ACAD_COLOR', 'ACAD_GROUP', 'ACAD_LAYOUT', 'ACAD_MATERIAL', 'ACAD_MLEADERSTYLE', 'ACAD_MLINESTYLE', 'ACAD_PLOTSETTINGS',
+  'ACAD_PLOTSTYLENAME', 'ACAD_SCALELIST', 'ACAD_TABLESTYLE', 'ACAD_VISUALSTYLE', 'ACAD_WIPEOUT_VARS']);
+/** Kaynağın kök sözlük girdisi korunur mu (VoltCAD'in yeniden ürettiği girdiler hariç) */
+export const nodKeep = (key) => { const k = up(key); return !!k && !NOD_OWN.has(k) && !/^(VOLTCAD|EZDXF)/.test(k); };
 const SUB_TYPES = new Set(['VERTEX', 'SEQEND', 'ATTRIB']);
 const DIM_TYPES = new Set(['DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'LEADER', 'TOLERANCE', 'MULTILEADER', 'MLEADER']);
 // AcDbEntity bölümünde VoltCAD'in kendi değerinden yeniden ürettiği kodlar (katman, çizgi tipi, renk, kalınlık, ölçek, kâğıt alanı)
@@ -129,7 +136,7 @@ export function scanDxfPass(text) {
   const out = { v: PASS_VERSION, acadver: '', ms: null, ents: {}, objs: {}, classes: {}, apps: {} };
   const allObjs = new Map();
   const acds = new Map(); // d3c/acis3d: ACDSDATA tutamaç → SAB onaltılık
-  let section = null, rec = null, blk = null, parent = null, any = false;
+  let section = null, rec = null, blk = null, parent = null, any = false, nodH = null;
 
   const closeParent = () => { parent = null; };
   const entity = (r) => {
@@ -179,7 +186,7 @@ export function scanDxfPass(text) {
         else entity(r);
         break;
       case 'ENTITIES': entity(r); break;
-      case 'OBJECTS': { const h = normH(val(r, 5)); if (h) allObjs.set(h, r); break; }
+      case 'OBJECTS': { const h = normH(val(r, 5)); if (h) { allObjs.set(h, r); if (!nodH && t === 'DICTIONARY') nodH = h; } break; } // ilk nesne kök sözlüktür
       case 'ACDSDATA': if (t === 'ACDSRECORD') { const a = acdsRecord(r); const h = a && normH(a.handle); if (h) acds.set(h, a.hex); } break; // d3c/acis3d
       default: break;
     }
@@ -200,6 +207,40 @@ export function scanDxfPass(text) {
     const sub = objectSubtree(allObjs, info.xdict);
     if (sub) for (const [h, r] of Object.entries(sub)) out.objs[h] = r;
     else delete info.xdict;
+  }
+  // u2-1-ole: ham varlığın sahip olduğu (360) nesneler — ör. SECTION'ın geometri ayarları; varlıkla birlikte yazılır
+  for (const info of Object.values(out.ents)) {
+    if (!info.raw) continue;
+    const roots = [];
+    for (const [c, v] of info.raw) {
+      if (c !== 360) continue;
+      const h = normH(v);
+      const sub = h && objectSubtree(allObjs, h);
+      if (!sub) continue;
+      roots.push(h);
+      for (const [k, r] of Object.entries(sub)) out.objs[k] = r;
+    }
+    if (roots.length) info.own360 = roots;
+  }
+  // u2-1-ole: kök sözlük (NOD) girdileri — başka uygulamaların sözlükleri, DATALINK, alt kayıt tanımları (PDF/DWF/DGN, IMAGEDEF)…
+  if (nodH && allObjs.has(nodH)) {
+    const nod = {};
+    const rec0 = allObjs.get(nodH);
+    let key = null;
+    for (let i = 1; i < rec0.length; i++) {
+      const [c, v] = rec0[i];
+      if (c === 100) { key = null; continue; }
+      if (c === 3) { key = String(v); continue; }
+      if ((c === 350 || c === 360) && key != null) {
+        const h = normH(v);
+        if (h && nodKeep(key) && !nod[key]) {
+          const sub = objectSubtree(allObjs, h);
+          if (sub && splitRecord(allObjs.get(h)).own === nodH) { nod[key] = h; for (const [k, r] of Object.entries(sub)) out.objs[k] = r; }
+        }
+        key = null;
+      }
+    }
+    if (Object.keys(nod).length) { out.nod = nod; any = true; }
   }
   if (!any) return { ...out, ents: {}, objs: {} };
   return out;
@@ -457,6 +498,18 @@ export function applyPassthrough(db, doc, opts = {}) {
   const rep = { entities: 0, xdata: 0, xdict: 0, raw: 0, created: 0, sat: 0, noData: 0, apps: new Set(), types: {} };
   const pass = db?.pass && typeof db.pass === 'object' && db.pass.ents ? db.pass : null;
   const touched = [];
+  doc._passNod = null; // u2-1-ole: kök sözlük girdileri (yalnız DXF kaynağı)
+  if (pass?.nod && pass.objs) {
+    const keys = {}, objs = {}, cls = {};
+    for (const [k, h] of Object.entries(pass.nod)) {
+      const sub = objectSubtree(pass.objs, h);
+      if (!sub) continue;
+      keys[k] = normH(h);
+      Object.assign(objs, sub);
+    }
+    for (const r of Object.values(objs)) { const t = up(r?.[0]?.[1]); if (pass.classes?.[t]) cls[t] = pass.classes[t]; }
+    if (Object.keys(keys).length) { doc._passNod = { keys, objs, cls }; rep.nod = Object.keys(keys).length; rep.nodKeys = Object.keys(keys); }
+  }
   if (pass) {
     const idx = handleIndex(doc);
     const ms = pass.ms || normH((db.blocks || []).find((b) => /^\*model_space$/i.test(b?.name))?.handle);
@@ -494,13 +547,18 @@ export function applyPassthrough(db, doc, opts = {}) {
       }
       if (info.raw) {
         p.raw = info.raw;
+        if (Array.isArray(info.own360) && pass.objs) { // u2-1-ole: varlığın sahip olduğu (360) nesne ağaçları
+          const roots = [], objs = {};
+          for (const r of info.own360) { const sub = objectSubtree(pass.objs, r); if (sub) { roots.push(normH(r)); Object.assign(objs, sub); } }
+          if (roots.length) p.own = { roots, objs };
+        }
         if (info.sub?.length) p.sub = info.sub;
         if (!rawHasData(info.t, info.raw)) p.noData = true;
         if (typeof info.sab === 'string') p.sab = info.sab; // d3c/acis3d: yalnız okuma (yazımda korunmaz: noData)
         if (typeof e.data === 'number') delete e.data; // libredwg-web WASM işaretçisi (anlamsız)
       }
       const cls = {};
-      const need = [info.t, ...Object.values(p.objs || {}).map((r) => up(r?.[0]?.[1]))];
+      const need = [info.t, ...Object.values(p.objs || {}).map((r) => up(r?.[0]?.[1])), ...Object.values(p.own?.objs || {}).map((r) => up(r?.[0]?.[1]))];
       for (const t of need) if (pass.classes?.[t]) cls[t] = pass.classes[t];
       if (Object.keys(cls).length) p.cls = cls;
       if (!p.xd && !p.objs && !p.raw) continue;
@@ -556,8 +614,8 @@ const states = new WeakMap();
 function stateOf(w) {
   let s = states.get(w);
   if (!s) {
-    s = { busy: new Set(), apps: new Map(), classes: new Map(), pending: [], anonN: 0, docH: null,
-      stats: { entities: 0, raw: 0, xdata: 0, xdict: 0, wrapped: 0, skipped: 0, objects: 0 } };
+    s = { busy: new Set(), apps: new Map(), classes: new Map(), pending: [], own: [], nodMap: null, anonN: 0, docH: null,
+      stats: { entities: 0, raw: 0, xdata: 0, xdict: 0, wrapped: 0, skipped: 0, objects: 0, oleMoved: 0, nod: 0, skippedTypes: {} } };
     states.set(w, s);
   }
   return s;
@@ -577,8 +635,28 @@ function docHandleSet(w, st) {
   return st.docH;
 }
 
+/** Nesne ağacındaki her tutamaca yazılacak tutamaç (özgün korunur, çakışırsa yeni); işaretçiler written() ile çözülür */
+function planTree(objs, w, map = new Map()) {
+  for (const h of Object.keys(objs || {})) {
+    if (map.has(h)) continue;
+    const n = w.handles?.keep?.(h) || w.H();
+    map.set(h, n);
+    w.handles?.note?.(h, n);
+  }
+  return map;
+}
+/** u2-1-ole: kök sözlük girdilerinin tutamaçları yazımın başında ayrılır (ham varlıkların 340/360 işaretçileri onlara çözülür) */
+function planNod(w, st) {
+  if (st.nodMap) return st.nodMap;
+  st.nodMap = new Map();
+  const nod = w.doc?._passNod;
+  if (nod?.objs && passOptions.enabled) planTree(nod.objs, w, st.nodMap);
+  return st.nodMap;
+}
+
 /** Varlık düzeyi işaretçi: yazılmış nesnenin tutamacı, ya da korunacak (belgede var, şablonla çakışmayan) tutamaç */
 function resolveEntityPtr(v, w, st) {
+  planNod(w, st);
   const h = normH(v);
   if (!h) return null;
   const hp = w.handles;
@@ -611,10 +689,10 @@ function xdataOut(xd, e, w, st, modified) {
   return out;
 }
 
-/** Ham varlık gövdesini yaz (ortak özellikler w.common ile güncel değerlerden; geri kalanı aynen) */
-function writeRaw(e, owner, w, st) {
+/** Ham varlık gövdesini yaz (ortak özellikler w.common ile güncel değerlerden; geri kalanı aynen). over: dönüştürülmüş gövde */
+function writeRaw(e, owner, w, st, over = null) {
   const p = e._pass;
-  const body = p.raw || (p.sat ? satBody(e.type, p.sat) : null);
+  const body = over || p.raw || (p.sat ? satBody(e.type, p.sat) : null);
   if (!body || !rawHasData(e.type, body)) return false;
   const ai = body.findIndex((t) => t[0] === 100 && String(t[1]).trim() === 'AcDbEntity');
   let ae = ai + 1; while (ae < body.length && body[ae][0] !== 100) ae++;
@@ -626,6 +704,8 @@ function writeRaw(e, owner, w, st) {
     if (isPointerCode(c)) { const r = resolveEntityPtr(v, w, st); if (r) a.push([c, r]); return; } // malzeme, çizim stili… çözülemezse atlanır
     a.push([c, enc(w, v)]);
   };
+  // u2-1-ole: varlığın sahip olduğu (360) nesneler: tutamaçlar gövdeden önce ayrılır, nesneler OBJECTS'e sonlandırıcıda yazılır
+  if (p.own?.objs && p.own.roots?.length) st.own.push({ objs: p.own.objs, roots: p.own.roots, map: planTree(p.own.objs, w), owner: wh || owner, cls: p.cls });
   for (let k = ai + 1; k < ae; k++) if (!COMMON_CODES.has(body[k][0])) put(body[k][0], body[k][1]);
   for (let k = ae; k < body.length; k++) put(body[k][0], body[k][1]);
   // alt varlıklar (VERTEX / ATTRIB / SEQEND)
@@ -689,16 +769,20 @@ export function writePassEntity(e, owner, w) {
   if (st.busy.has(e)) return false;
   const isRaw = !!(p.raw || p.sat);
   const arr = w.out.a, start = arr.length;
-  if (isRaw && (p.noData || (p.raw && !rawHasData(e.type, p.raw)) || (p.sat && !p.raw && !satBody(e.type, p.sat)))) { st.stats.skipped++; return true; }
-  if (isRaw && e._xf) writeWrapped(e, owner, w, st);
+  if (isRaw && (p.noData || (p.raw && !rawHasData(e.type, p.raw)) || (p.sat && !p.raw && !satBody(e.type, p.sat)))) { st.stats.skipped++; st.stats.skippedTypes[e.type] = (st.stats.skippedTypes[e.type] || 0) + 1; return true; }
+  // u2-1-ole: taşınan OLE2FRAME bloğa sarılmaz: 10/11 ve ikili başlıktaki köşeler dönüştürülür (AutoCAD'de doğrudan OLE kalır)
+  const moved = isRaw && e._xf && p.raw && OLE_TYPES.has(e.type) ? transformRawOle(p.raw, e._xf) : null;
+  const wrapped = isRaw && e._xf && !moved;
+  if (wrapped) writeWrapped(e, owner, w, st);
   else {
     st.busy.add(e);
     try { w.writeEnt(e, owner); } finally { st.busy.delete(e); }
     if (w.out.a !== arr) return true;
     if (isRaw) {
       arr.length = start; // çekirdek ham türü yazamaz; gözlemciler (ör. gruplar) konumu yine kaydetti
-      if (!writeRaw(e, owner, w, st)) { st.stats.skipped++; return true; }
+      if (!writeRaw(e, owner, w, st, moved)) { st.stats.skipped++; st.stats.skippedTypes[e.type] = (st.stats.skippedTypes[e.type] || 0) + 1; return true; }
       st.stats.raw++;
+      if (moved) st.stats.oleMoved++;
       // libredwg-web ENTITIES'te tanımadığı (özel sınıflı / bilinmeyen) varlıkta okumayı keser: sonraki varlıklar kaybolur.
       // Ham kayıtlar (alt varlıklarıyla) dxf2004.js'te ENTITIES sonuna taşınır (bloklarda okuma kesilmez — taşınmaz).
       if (!w.inBlockDef) { const tl = (w.tail ||= new WeakSet()); for (let k = start; k < arr.length; k++) if (arr[k][0] === 0) tl.add(arr[k]); }
@@ -711,7 +795,6 @@ export function writePassEntity(e, owner, w) {
   const wh = hi >= 0 ? arr[hi][1] : null;
   if (wh && e.handle != null) w.handles?.note?.(e.handle, wh);
   st.stats.entities++;
-  const wrapped = isRaw && e._xf;
   const modified = !passUnmodified(e);
   if (p.xd?.length && !wrapped) {
     const xd = xdataOut(p.xd, e, w, st, modified);
@@ -769,71 +852,126 @@ function emitObject(rec, newH, ownerH, map, w, st, out) {
   }
 }
 
-/** registerDxfFinalizer: uzantı sözlüğü nesneleri (OBJECTS), APPID ve CLASS kayıtları */
-export function passFinalize(w) {
-  const st = states.get(w);
-  if (!st) { lastWriteStats = null; return; }
+/** Nesne ağacını (kökten BFS) yeniden eşlenmiş tutamaçlarla yaz; ownerOf(kök) → kökün yazılan sahibi */
+function emitTree(objs, roots, map, ownerOf, cls, w, st, out) {
+  const order = [];
+  const q = roots.map(normH).filter(Boolean);
+  const seen = new Set();
+  while (q.length) {
+    const h = q.shift();
+    if (seen.has(h) || !objs[h]) continue;
+    seen.add(h); order.push(h);
+    for (const [c, v] of objs[h]) if (c === 350 || c === 360) { const ch = normH(v); if (ch && objs[ch] && !seen.has(ch)) q.push(ch); }
+  }
+  const rootSet = new Set(roots.map(normH));
+  for (const h of order) if (!map.has(h)) map.set(h, w.handles?.keep?.(h) || w.H());
+  const first = map.get(normH(roots[0]));
+  for (const h of order) {
+    const rec = objs[h];
+    const own = splitRecord(rec).own;
+    const ownerH = rootSet.has(h) ? ownerOf(h) : (map.get(own) || resolveEntityPtr(own, w, st) || first);
+    emitObject(rec, map.get(h), ownerH, map, w, st, out);
+    const t = up(rec[0][1]);
+    if (cls?.[t]) st.classes.set(t, cls[t]);
+    st.stats.objects++;
+  }
+}
+
+/** OBJECTS bölümünün sonuna ekle */
+function appendObjects(w, list) {
+  if (!list.length) return;
   const { P } = w;
-  // nesne ağaçları
-  if (st.pending.length) {
-    const objsOut = [];
-    for (const it of st.pending) {
-      const objs = it.p.objs || {};
-      const map = new Map([[normH(it.p.xdict), it.root]]);
-      const order = [];
-      const q = [normH(it.p.xdict)];
-      const seen = new Set();
-      while (q.length) {
-        const h = q.shift();
-        if (seen.has(h) || !objs[h]) continue;
-        seen.add(h); order.push(h);
-        for (const [c, v] of objs[h]) if (c === 350 || c === 360) { const ch = normH(v); if (ch && objs[ch] && !seen.has(ch)) q.push(ch); }
-      }
-      for (const h of order) if (!map.has(h)) map.set(h, w.handles?.keep?.(h) || w.H());
-      for (const h of order) {
-        const rec = objs[h];
-        const own = splitRecord(rec).own;
-        const ownerH = h === normH(it.p.xdict) ? it.owner : (map.get(own) || resolveEntityPtr(own, w, st) || it.root);
-        emitObject(rec, map.get(h), ownerH, map, w, st, objsOut);
-        const t = up(rec[0][1]);
-        if (it.p.cls?.[t]) st.classes.set(t, it.p.cls[t]);
-        st.stats.objects++;
-      }
-    }
-    const os = w.find((p, i) => p[0] === 0 && p[1] === 'SECTION' && P[i + 1]?.[1] === 'OBJECTS');
-    if (os >= 0) {
-      const oe = w.find((p) => p[0] === 0 && p[1] === 'ENDSEC', os);
-      if (oe >= 0) { const tail = P.splice(oe); for (const x of objsOut) P.push(x); for (const x of tail) P.push(x); }
-    }
+  const os = w.find((p, i) => p[0] === 0 && p[1] === 'SECTION' && P[i + 1]?.[1] === 'OBJECTS');
+  if (os < 0) return;
+  const oe = w.find((p) => p[0] === 0 && p[1] === 'ENDSEC', os);
+  if (oe >= 0) { const tail = P.splice(oe); for (const x of list) P.push(x); for (const x of tail) P.push(x); }
+}
+
+/** APPID kayıtları (yazılmamış olanlar) */
+function addApps(w, st) {
+  if (!st.apps.size) return;
+  const { P } = w;
+  const t = w.tableRange('APPID');
+  const have = new Set();
+  for (let i = t.s; i < t.e; i++) if (P[i][0] === 2) have.add(up(P[i][1]));
+  const recs = [];
+  for (const [k, name] of st.apps) {
+    if (have.has(k)) continue;
+    recs.push([[0, 'APPID'], [5, w.H()], [330, t.h], [100, 'AcDbSymbolTableRecord'], [100, 'AcDbRegAppTableRecord'], [2, enc(w, name)], [70, '0']]);
   }
-  // APPID kayıtları
-  if (st.apps.size) {
-    const t = w.tableRange('APPID');
-    const have = new Set();
-    for (let i = t.s; i < t.e; i++) if (P[i][0] === 2) have.add(up(P[i][1]));
-    const recs = [];
-    for (const [k, name] of st.apps) {
-      if (have.has(k)) continue;
-      recs.push([[0, 'APPID'], [5, w.H()], [330, t.h], [100, 'AcDbSymbolTableRecord'], [100, 'AcDbRegAppTableRecord'], [2, enc(w, name)], [70, '0']]);
-    }
-    if (recs.length) w.addRecords('APPID', recs);
+  if (recs.length) w.addRecords('APPID', recs);
+}
+
+/** CLASS kayıtları (özel sınıflı varlık/nesne türleri; yazılmamış olanlar) */
+function addClasses(w, st) {
+  if (!st.classes.size) return;
+  const { P } = w;
+  const cs = w.find((p, i) => p[0] === 0 && p[1] === 'SECTION' && P[i + 1]?.[1] === 'CLASSES');
+  if (cs < 0) return;
+  const ce = w.find((p) => p[0] === 0 && p[1] === 'ENDSEC', cs);
+  const have = new Set();
+  for (let i = cs; i < ce; i++) if (P[i][0] === 1) have.add(up(P[i][1]));
+  const add = [];
+  for (const [k, tags] of st.classes) {
+    if (have.has(k)) continue;
+    add.push([0, 'CLASS'], ...tags.slice(1).map(([c, v]) => [c, enc(w, v)]));
   }
-  // CLASS kayıtları (özel sınıflı varlık/nesne türleri)
-  if (st.classes.size) {
-    const cs = w.find((p, i) => p[0] === 0 && p[1] === 'SECTION' && P[i + 1]?.[1] === 'CLASSES');
-    if (cs >= 0) {
-      const ce = w.find((p) => p[0] === 0 && p[1] === 'ENDSEC', cs);
-      const have = new Set();
-      for (let i = cs; i < ce; i++) if (P[i][0] === 1) have.add(up(P[i][1]));
-      const add = [];
-      for (const [k, tags] of st.classes) {
-        if (have.has(k)) continue;
-        add.push([0, 'CLASS'], ...tags.slice(1).map(([c, v]) => [c, enc(w, v)]));
-      }
-      if (add.length) P.splice(ce, 0, ...add);
-    }
+  if (add.length) P.splice(ce, 0, ...add);
+}
+
+/**
+ * u2-1-ole: kaynağın kök sözlük (NOD) girdileri — VoltCAD'in kendi kurmadığı sözlükler (başka uygulama verisi, DATALINK,
+ * PDF/DWF/DGN alt kayıt tanımları, IMAGEDEF…). Tüm sonlandırıcılardan SONRA (extW.late) çalışır: o ana kadar eklenmiş
+ * bir girdiyle aynı adlı olan atlanır (yinelenen anahtar yazılmaz).
+ */
+function writeNod(w, st) {
+  const nod = w.doc?._passNod;
+  if (!nod?.keys || !passOptions.enabled) return;
+  const map = planNod(w, st);
+  const { P } = w;
+  const os = w.find((p, i) => p[0] === 0 && p[1] === 'SECTION' && P[i + 1]?.[1] === 'OBJECTS');
+  const ni = os < 0 ? -1 : w.find((p) => p[0] === 0 && p[1] === 'DICTIONARY', os);
+  if (ni < 0) return;
+  let ne = ni + 1; while (ne < P.length && P[ne][0] !== 0) ne++;
+  const rootH = P.slice(ni + 1, ne).find((p) => p[0] === 5)?.[1];
+  if (!rootH) return;
+  const have = new Set();
+  for (let i = ni + 1; i < ne; i++) if (P[i][0] === 3) have.add(up(P[i][1]));
+  const entries = [], roots = [];
+  for (const [key, h] of Object.entries(nod.keys)) {
+    if (have.has(up(key)) || !nod.objs[h]) continue;
+    roots.push(h);
+    entries.push([3, enc(w, key)], [350, map.get(h) || h]);
   }
-  lastWriteStats = { ...st.stats, apps: [...st.apps.values()], classes: [...st.classes.keys()], handles: w.handles?.stats ? { ...w.handles.stats } : null };
+  if (!roots.length) return;
+  const out = [];
+  emitTree(nod.objs, roots, map, () => rootH, nod.cls, w, st, out);
+  P.splice(ne, 0, ...entries);
+  appendObjects(w, out);
+  st.stats.nod = roots.length;
+  addApps(w, st);
+  addClasses(w, st);
+}
+
+/** registerDxfFinalizer: uzantı sözlüğü ve sahip olunan nesneler (OBJECTS), APPID ve CLASS kayıtları; kök sözlük girdileri (geç) */
+export function passFinalize(w) {
+  const st = states.get(w) || (w.doc?._passNod && passOptions.enabled ? stateOf(w) : null);
+  if (!st) { lastWriteStats = null; return; }
+  const objsOut = [];
+  // uzantı sözlüğü ağaçları
+  for (const it of st.pending) {
+    const root = normH(it.p.xdict);
+    emitTree(it.p.objs || {}, [root], new Map([[root, it.root]]), () => it.owner, it.p.cls, w, st, objsOut);
+  }
+  // u2-1-ole: ham varlığın sahip olduğu (360) nesneler (tutamaçlar writeRaw'da ayrıldı)
+  for (const it of st.own) emitTree(it.objs, it.roots, it.map, () => it.owner, it.cls, w, st, objsOut);
+  appendObjects(w, objsOut);
+  addApps(w, st);
+  addClasses(w, st);
+  const done = () => { lastWriteStats = { ...st.stats, apps: [...st.apps.values()], classes: [...st.classes.keys()], handles: w.handles?.stats ? { ...w.handles.stats } : null }; };
+  done();
+  if (Array.isArray(w.late)) w.late.push(() => { writeNod(w, st); done(); });
+  else { writeNod(w, st); done(); }
 }
 
 // ---------------------------------------------------------------- özet (arayüz)
