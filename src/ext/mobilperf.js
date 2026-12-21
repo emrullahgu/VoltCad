@@ -18,22 +18,39 @@ import { platform } from '../platform.js';
 import {
   readDevice, deviceBudget, decide, escalated, countEntities, shouldPreload, fmtMB, measurementRow, MEASUREMENT_HEADER, PREF,
 } from '../mobile/budget.js';
-import { createParserWorkerProxy, isMainOpen, bufferBytes } from '../mobile/parserguard.js';
+import { createParserWorkerProxy, openKind, bufferBytes } from '../mobile/parserguard.js';
+import { geomWorkerEnabled } from '../perfworker.js';
 
 const HAS_DOM = typeof window !== 'undefined' && typeof document !== 'undefined' && typeof navigator !== 'undefined';
 const H = () => getHost();
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
-/** Son açılış ve işçi durumu (BELLEKBUTCE iletişimi) */
-const state = { last: null, proxies: new Set(), reclaimed: 0, maxDpr: null };
+/**
+ * Son açılış ve işçi durumu (BELLEKBUTCE iletişimi).
+ *   pending: ana açılış adayları (istek kimliği → kayıt). Kayıt yükleme kancasında, ana belgeye yüklenen `db` işçi
+ *     yanıtındaki `db` ile aynı nesneyse `last`e yükseltilir. XATTACH / XREF / COMPARE ayrıştırmaları `last`i değiştirmez.
+ *   proxies: canlı ayrıştırıcı vekilleri (çöken ya da sonlandırılan vekil çıkarılır).
+ */
+const state = { last: null, pending: new Map(), proxies: new Set(), reclaimed: 0, maxDpr: null };
+const PENDING_MAX = 4; // yükseltilmeyen (yan) adaylar birikmesin
 let rendererPatched = null; // düşük bellek profili: sarılmış renderer örneği
 
 registerSysvar('MOBILBELLEK', {
   type: 'int', init: PREF.AUTO, values: [PREF.OFF, PREF.AUTO, PREF.ALWAYS], scope: 'registry',
   desc: t('Büyük dosya koruması ve bellek bütçesi: 0 kapalı, 1 otomatik (cihaza ve dosyaya göre), 2 her zaman düşük bellek profili'),
-  onChange: () => applyProfile(state.last?.after?.profile || state.last?.before?.profile || null),
+  onChange: () => applyProfile(refreshDecision()),
 });
 const pref = () => { const v = Number(getSysvar('MOBILBELLEK', PREF.AUTO)); return v === PREF.OFF || v === PREF.ALWAYS ? v : PREF.AUTO; };
+
+/** Tercih değişince son açılışın kararı YENİ tercihle yeniden hesaplanır (eski tercihin profili yeniden kullanılmaz). */
+function refreshDecision() {
+  const L = state.last;
+  if (!L) return null;
+  const known = L.after && !L.after.estimated;
+  const dec = decide({ bytes: L.bytes, name: L.name, entities: known ? L.after.entities : null, device: L.device, pref: pref() });
+  if (L.after) L.after = dec; else L.before = dec;
+  return dec.profile;
+}
 
 
 function device() {
@@ -55,10 +72,13 @@ const mb = (v) => fmtMB(v, numLocale());
 async function beforeParse(msg) {
   const dev = device();
   const p = pref();
-  if (!isMainOpen(msg)) return { proceed: true, reclaim: p !== PREF.OFF && (dev.mobile || p === PREF.ALWAYS) };
+  const kind = openKind(msg, geomWorkerEnabled());
+  // yan ayrıştırma (XATTACH, XREF, COMPARE, disk karşılaştırma, standart şablonu): bildirim / onay yok, son açılış değişmez
+  if (kind !== 'main' && kind !== 'maybe') return { proceed: true, reclaim: p !== PREF.OFF && (dev.mobile || p === PREF.ALWAYS) };
   const bytes = bufferBytes(msg.buffer);
   const dec = decide({ bytes, name: msg.name, device: dev, pref: p });
-  state.last = { name: msg.name, bytes, t0: now(), before: dec, after: null, loadSec: null, heapMB: null, device: dev };
+  // 'maybe' (GEOMWORKER=0): ana açılış olabilir; bellek riski iki durumda da aynı olduğundan bildirim/onay gösterilir,
+  // ama kayıt yalnız yükleme kancası ana belgeyi doğrularsa son açılış olur.
   const host = H();
   const params = { name: msg.name, peak: mb(dec.peakMB), budget: mb(dec.budgetMB), n: dec.entities.toLocaleString(numLocale()) };
   if (dec.tier === 'bilgi') host?.toast?.(t('{name}: büyük dosya (≈ {n} nesne, tahmini {peak} / bütçe {budget}). Açılış biraz sürebilir.', params));
@@ -73,9 +93,22 @@ async function beforeParse(msg) {
       t('Açarsanız düşük bellek profili uygulanır. Bu denetim MOBILBELLEK değişkeniyle kapatılabilir.'),
     ].join(' ');
     const ok = host?.confirm ? await host.confirm(t('Çok büyük dosya: {name}', params), body, t('Yine de aç')) : true;
-    if (!ok) { state.last = null; return { proceed: false, error: N_('Açılış iptal edildi: tahmini bellek gereksinimi cihaz bütçesini aşıyor') }; }
+    if (!ok) return { proceed: false, error: N_('Açılış iptal edildi: tahmini bellek gereksinimi cihaz bütçesini aşıyor') };
   }
+  // süre ölçümü onaydan SONRA başlar (kullanıcının onayı okuma süresi açılış süresine katılmaz)
+  state.pending.set(msg.id, { name: msg.name, bytes, t0: now(), before: dec, after: null, parseSec: null, loadSec: null, heapMB: null, device: dev, db: null });
+  while (state.pending.size > PENDING_MAX) state.pending.delete(state.pending.keys().next().value);
   return { proceed: true, reclaim: dec.profile.reclaimParser };
+}
+
+/** Vekil: bir ayrıştırma isteğinin ilk yanıtı. Ana açılış adayına ayrıştırma süresi ve db kimliği yazılır. */
+function onReply(d) {
+  const P = state.pending.get(d.id);
+  if (!P) return;
+  if (!d.ok) { state.pending.delete(d.id); return; }
+  P.parseSec = (now() - P.t0) / 1000;
+  // zayıf başvuru: yan ayrıştırmanın (yükseltilmeyen aday) çizimi bellekte tutulmaz
+  P.db = d.db && typeof d.db === 'object' ? (typeof WeakRef === 'function' ? new WeakRef(d.db) : { deref: () => d.db }) : null;
 }
 
 function installWorkerGuard() {
@@ -87,9 +120,12 @@ function installWorkerGuard() {
     const proxy = createParserWorkerProxy({
       spawn: () => new Native(url, options),
       beforeParse,
+      onReply,
       shouldPreload: () => shouldPreload(device(), pref()),
       onReclaim: () => { state.reclaimed++; },
       onDecisionError: (err) => console.warn('mobil-bellek: karar hatası', err),
+      onSpawn: () => { state.proxies.add(proxy); },   // çöktükten sonra yeniden kullanılırsa geri eklenir
+      onDead: () => { state.proxies.delete(proxy); }, // çöken vekili src/main.js bırakır: listede kalıp sızmasın
     });
     state.proxies.add(proxy);
     const term = proxy.terminate;
@@ -106,8 +142,17 @@ installWorkerGuard(); // main.js ext modüllerini (import.meta.glob, eager) kend
 
 registerLoadHook((db, doc) => {
   const host = H();
-  const L = state.last;
-  if (!L || L.after || !host || doc !== host.modelDoc) return; // yalnız ana belge açılışı (karşılaştırma, xref vb. değil)
+  if (!host || doc !== host.modelDoc) return; // yalnız ana belge (karşılaştırma belgesi vb. değil)
+  // ana belgeye yüklenen db, işçinin bu açılış için döndürdüğü db ile aynı nesne mi? (XATTACH / XREF / COMPARE
+  // ayrıştırmaları ana belgeye doc.load ile yüklenmez; .vcad ve "yeni çizim" açılışlarında aday yoktur)
+  let id = null;
+  for (const [k, P] of state.pending) if (P.db && P.db.deref() === db) id = k;
+  if (id == null) return;
+  const L = state.pending.get(id);
+  state.pending.delete(id);
+  for (const k of [...state.pending.keys()]) if (k < id) state.pending.delete(k); // daha eski adaylar artık ana açılış olamaz
+  L.db = null;
+  state.last = L;
   const entities = countEntities(db);
   const after = decide({ bytes: L.bytes, name: L.name, entities, device: L.device, pref: pref() });
   L.after = after;
@@ -162,7 +207,7 @@ registerAction('membudget', () => showBudget());
 registerMenuItem({ label: t('Bellek bütçesi…'), kbd: 'BELLEKBUTCE', run: () => showBudget() });
 
 const sourceLabel = (s) => ({
-  deviceMemory: t('Device Memory API'), heapLimit: t('JS yığın sınırı (Chromium)'), 'default-ios': t('iOS varsayılanı (doğrulanmalı)'),
+  deviceMemory: t('Device Memory API'), 'default-ios': t('iOS varsayılanı (doğrulanmalı)'),
   'default-android': t('Android varsayılanı (doğrulanmalı)'), 'default-desktop': t('masaüstü varsayılanı'),
 })[s] || s;
 
@@ -183,6 +228,7 @@ async function showBudget() {
     row(t('Platform'), dev.platform + (dev.mobile ? ' · ' + t('telefon/tablet') : '')),
     row(t('Cihaz belleği'), dev.deviceMemoryGB != null ? dev.deviceMemoryGB + ' GiB' : t('bilinmiyor (tarayıcı bildirmiyor)')),
     row(t('Bütçe'), mb(b.budgetMB) + ' · ' + sourceLabel(b.source)),
+    row(t('JS yığın sınırı (Chromium)'), b.heapCapMB != null ? t('{mb} (ana iş parçacığı payı; WASM işçisi hariç)', { mb: mb(b.heapCapMB) }) : null),
     row('MOBILBELLEK', p + ' · ' + prefText),
     row(t('Ayrıştırıcı işçisi'), (alive ? t('çalışıyor') : t('kapalı')) + ' · ' + t('ayrıştırma sonrası sonlandırma: {n}', { n: state.reclaimed })),
   ];
@@ -194,13 +240,14 @@ async function showBudget() {
       row(t('Kademe'), tierLabel(D.tier)),
       row(t('Düşük bellek profili'), D.profile.lowMemory ? t('açık') : t('kapalı')),
     );
+    if (L.parseSec != null) rows.push(row(t('Ayrıştırma süresi'), L.parseSec.toLocaleString(numLocale(), { maximumFractionDigits: 2 }) + ' s'));
     if (L.loadSec != null) rows.push(row(t('Açılış süresi'), L.loadSec.toLocaleString(numLocale(), { maximumFractionDigits: 2 }) + ' s'));
   }
   const devName = h('input', { placeholder: t('ör. iPhone 13, Galaxy A54'), style: 'width:100%' });
   const out = h('textarea', { readonly: true, rows: 3, style: 'width:100%;font-family:var(--font-mono);font-size:11.5px' });
   const makeRow = () => MEASUREMENT_HEADER + '\n' + measurementRow({
     date: new Date().toISOString().slice(0, 10), device: devName.value.trim() || null, platform: dev.platform, deviceMemoryGB: dev.deviceMemoryGB,
-    file: L?.name, bytes: L?.bytes, entities: D && !D.estimated ? D.entities : null, loadSec: L?.loadSec, heapMB: L?.heapMB, tier: D?.tier,
+    file: L?.name, bytes: L?.bytes, entities: D && !D.estimated ? D.entities : null, parseSec: L?.parseSec, loadSec: L?.loadSec, heapMB: L?.heapMB, tier: D?.tier,
   });
   out.value = makeRow();
   devName.addEventListener('input', () => { out.value = makeRow(); });
@@ -226,4 +273,4 @@ async function showBudget() {
 }
 
 /** Testler ve tanılama için */
-export const __mobilperf = { state, beforeParse, applyProfile, device };
+export const __mobilperf = { state, beforeParse, onReply, applyProfile, device };

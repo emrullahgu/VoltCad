@@ -6,7 +6,7 @@ import {
   TIERS, COEF, BUDGET, RATIO, MOBILE_OBJECTS, PREF, readDevice, deviceBudget, fileKind, estimateEntities, canvasMB, estimatePeak,
   decide, escalated, countEntities, shouldPreload, fmtMB, measurementRow, MEASUREMENT_HEADER,
 } from '../src/mobile/budget.js';
-import { createParserWorkerProxy, isParseRequest, isMainOpen, bufferBytes } from '../src/mobile/parserguard.js';
+import { createParserWorkerProxy, isParseRequest, openKind, bufferBytes } from '../src/mobile/parserguard.js';
 
 const MB = 1048576;
 const desktop = (extra = {}) => readDevice({ platform: 'win', desktop: true, ...extra });
@@ -32,15 +32,17 @@ test('readDevice: telefon algılama, Device Memory, yığın sınırı, ekran', 
   assert.equal(bad.deviceMemoryGB, null); assert.equal(bad.cores, null); assert.equal(bad.heapLimitMB, null);
 });
 
-test('deviceBudget: kaynak sırası (Device Memory → varsayılan) ve yığın sınırı kırpması', () => {
-  assert.deepEqual(deviceBudget(android(4)), { budgetMB: 4 * 1024 * BUDGET.mobileFraction, source: 'deviceMemory' });
-  assert.deepEqual(deviceBudget(readDevice({ platform: 'win', nav: { deviceMemory: 8 } })), { budgetMB: 8 * 1024 * BUDGET.desktopFraction, source: 'deviceMemory' });
-  assert.deepEqual(deviceBudget(iphone()), { budgetMB: BUDGET.iosDefaultMB, source: 'default-ios' });
-  assert.deepEqual(deviceBudget(android(null)), { budgetMB: BUDGET.androidDefaultMB, source: 'default-android' });
-  assert.deepEqual(deviceBudget(desktop()), { budgetMB: BUDGET.desktopDefaultMB, source: 'default-desktop' });
+test('deviceBudget: kaynak sırası (Device Memory → varsayılan); yığın sınırı ayrı havuz (heapCapMB)', () => {
+  assert.deepEqual(deviceBudget(android(4)), { budgetMB: 4 * 1024 * BUDGET.mobileFraction, source: 'deviceMemory', heapCapMB: null });
+  assert.deepEqual(deviceBudget(readDevice({ platform: 'win', nav: { deviceMemory: 8 } })), { budgetMB: 8 * 1024 * BUDGET.desktopFraction, source: 'deviceMemory', heapCapMB: null });
+  assert.deepEqual(deviceBudget(iphone()), { budgetMB: BUDGET.iosDefaultMB, source: 'default-ios', heapCapMB: null });
+  assert.deepEqual(deviceBudget(android(null)), { budgetMB: BUDGET.androidDefaultMB, source: 'default-android', heapCapMB: null });
+  assert.deepEqual(deviceBudget(desktop()), { budgetMB: BUDGET.desktopDefaultMB, source: 'default-desktop', heapCapMB: null });
+  // yığın sınırı toplam bütçeyi kırpmaz (WASM işçide, ana yalıtımın yığınında değil); ayrı ölçüt olarak döner
   const capped = deviceBudget(desktop({ perf: { memory: { jsHeapSizeLimit: 1000 * MB } } }));
-  assert.equal(capped.source, 'heapLimit');
-  assert.equal(capped.budgetMB, 750);
+  assert.equal(capped.source, 'default-desktop');
+  assert.equal(capped.budgetMB, BUDGET.desktopDefaultMB);
+  assert.equal(capped.heapCapMB, 750);
   assert.equal(deviceBudget(android(0.25)).budgetMB, BUDGET.minMB); // alt sınır
 });
 
@@ -153,6 +155,28 @@ test('decide: gerçek nesne sayısı tahminin yerine geçer; escalated yalnız y
   assert.equal(decide({ bytes: 2 * MB, name: 'a.dwg', entities: 0, device: dev }).entities, 0);
 });
 
+test('decide: yığın sınırı yalnız ana iş parçacığı payına (JS + tuval) uygulanır, WASM işçisi toplam bütçeye', () => {
+  // masaüstü Chromium/Electron: deviceMemory 8, jsHeapSizeLimit ≈ 4096 MB. 70 MB DXF (elle hesap):
+  // nesne ≈ 611 669 → JS ≈ 2389 MB; WASM 56 + 30 × 70 = 2156 MB; tepe ≈ 4545 MB / bütçe 4096 → 1,11 (uyarı);
+  // JS 2389 / yığın payı 3072 → 0,78 (bilgi). Eski hesap (bütçe = min(4096, 3072)) 1,48 → kritik veriyordu.
+  const dev = readDevice({ platform: 'win', desktop: true, nav: { deviceMemory: 8 }, perf: { memory: { jsHeapSizeLimit: 4096 * MB } } });
+  const d = decide({ bytes: 70 * MB, name: 'büyük.dxf', device: dev });
+  assert.equal(d.budgetMB, 4096);
+  assert.equal(d.heapCapMB, 3072);
+  assert.ok(Math.abs(d.peakMB - 4545) < 2, String(d.peakMB));
+  assert.ok(Math.abs(d.heapRatio - 0.778) < 0.01, String(d.heapRatio));
+  assert.equal(d.tier, 'uyari');
+  assert.equal(d.confirm, false, 'masaüstünde engelleyici onay yok');
+  assert.ok(!d.reasons.includes('heap'));
+  // yığın ölçütü tek başına kademe yükseltir: bütçe 2048 (varsayılan), yığın 512 MB → pay 384 MB;
+  // 100 000 nesne → JS ≈ 391 MB → 1,02 (uyarı), tepe ≈ 597 MB / 2048 → 0,29 (sorun yok)
+  const small = readDevice({ platform: 'win', desktop: true, perf: { memory: { jsHeapSizeLimit: 512 * MB } } });
+  const h = decide({ bytes: 5 * MB, name: 'a.dxf', entities: 100000, device: small });
+  assert.ok(h.ratio < RATIO.bilgi);
+  assert.equal(h.tier, 'uyari');
+  assert.deepEqual(h.reasons, ['heap']);
+});
+
 test('countEntities: model + blok tanımları; tanınmayan girdi 0', () => {
   assert.equal(countEntities({ entities: [1, 2, 3], blocks: [{ entities: [1, 2] }, { name: 'B' }, null] }), 5);
   assert.equal(countEntities({ entities: [1, 2], blocks: [{ name: '*Model_Space', entities: [1, 2] }, { name: '*Paper_Space0', entities: [3] }, { name: 'PRIZ', entities: [4] }] }), 3, 'model/kâğıt alanı blok kayıtları db.entities ile yinelenir');
@@ -196,12 +220,18 @@ function fakeFactory() {
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const buf = (n = 16) => new ArrayBuffer(n);
 
-test('isParseRequest / isMainOpen / bufferBytes', () => {
+test('isParseRequest / openKind / bufferBytes', () => {
   assert.equal(isParseRequest({ id: 0 }), false);
   assert.equal(isParseRequest({ geomStop: 3 }), false);
   assert.equal(isParseRequest({ id: 2, name: 'a.dxf', buffer: buf() }), true);
-  assert.equal(isMainOpen({ id: 2, name: 'a.dxf', buffer: buf() }), false, 'yan işçi (karşılaştırma, standart)');
-  assert.equal(isMainOpen({ id: 2, name: 'a.dxf', buffer: buf(), geom: 0 }), true, 'src/main.js parse()');
+  assert.equal(openKind({ id: 0 }, 2), null);
+  assert.equal(openKind({ id: 2, name: 'a.dxf', buffer: buf() }, 2), 'side', 'disk karşılaştırma, standart şablonu');
+  assert.equal(openKind({ id: 2, name: 'a.dxf', buffer: buf() }, 0), 'side');
+  assert.equal(openKind({ id: 2, name: 'a.dxf', buffer: buf(), geom: 2 }, 2), 'main', 'openBuffer, GEOMWORKER açık');
+  assert.equal(openKind({ id: 2, name: 'a.dxf', buffer: buf(), geom: 1 }, 1), 'main');
+  // src/main.js parse() geom=0: XATTACH / XREF / COMPARE … ya da GEOMWORKER=0 iken openBuffer
+  assert.equal(openKind({ id: 2, name: 'x.dxf', buffer: buf(), geom: 0 }, 2), 'side', 'GEOMWORKER açıkken geom=0 yan ayrıştırmadır');
+  assert.equal(openKind({ id: 2, name: 'x.dxf', buffer: buf(), geom: 0 }, 0), 'maybe', 'GEOMWORKER=0: ayırt edilemez');
   assert.equal(bufferBytes(buf(10)), 10); assert.equal(bufferBytes(null), 0);
 });
 
@@ -317,6 +347,31 @@ test('vekil: reclaim istenmezse işçi yaşar; önden yükleme shouldPreload ile
   assert.equal(F2.made.length, 1, 'terminate sonrası yeni işçi kurulmaz');
 });
 
+test('vekil: onReply yalnız ilk {id, ok} yanıtında; onSpawn / onDead işçi kurulumu ve çökmesinde', async () => {
+  const F = fakeFactory();
+  const replies = [], life = [];
+  const p = createParserWorkerProxy({
+    spawn: F.spawn, beforeParse: () => ({ proceed: true, reclaim: true }),
+    onReply: (d) => replies.push(d.id + ':' + d.ok), onSpawn: () => life.push('spawn'), onDead: () => life.push('dead'),
+  });
+  p.onmessage = () => {};
+  p.onerror = () => {};
+  p.postMessage({ id: 1, name: 'a.dxf', buffer: buf(), geom: 2 });
+  await tick();
+  F.made[0].emit({ id: 1, ok: true, db: {} });
+  F.made[0].emit({ id: 1, geom: { last: true } }); // geometri parçası: onReply yok
+  F.made[0].emit({ id: 1, idle: true });           // iç ileti: onReply yok
+  assert.deepEqual(replies, ['1:true']);
+  p.postMessage({ id: 2, name: 'b.dxf', buffer: buf(), geom: 2 });
+  await tick();
+  F.made[1].emit({ id: 2, ok: false, error: 'x' });
+  assert.deepEqual(replies, ['1:true', '2:false']);
+  F.made[1].onerror({ message: 'bellek' }); // telefonda olası OOM
+  assert.deepEqual(life, ['spawn', 'spawn', 'dead']);
+  F.made[1].onerror({ message: 'yine' }); // aynı işçiden ikinci hata yok sayılır
+  assert.deepEqual(life, ['spawn', 'spawn', 'dead']);
+});
+
 // ------------------------------------------------------------------ gerçek işçi kodu (src/parser.worker.js, Node'da self taklidiyle)
 
 test('parser.worker: reclaim bayrağıyla ayrıştırma bitince idle bildirir, bayraksız bildirmez', async () => {
@@ -351,15 +406,21 @@ test('mobilperf: ayrıştırma sonrası kademe yükselince bildirim ve düşük 
   // açılış öncesi: 1 MB DXF → küçük tahmin, onay yok
   const dec = await __mobilperf.beforeParse({ id: 3, name: 'kat.dxf', buffer: new ArrayBuffer(1048576), geom: 2 });
   assert.equal(dec.proceed, true);
-  assert.equal(__mobilperf.state.last.before.tier, 'ok');
+  assert.equal(__mobilperf.state.last, null, 'son açılış yükleme kancası doğrulayınca yazılır');
+  assert.equal(__mobilperf.state.pending.get(3).before.tier, 'ok');
+  const db = { entities: new Array(900000), blocks: [] }; // seyrek dizi: yalnız uzunluk sayılır
+  __mobilperf.onReply({ id: 3, ok: true, db });
+  assert.equal(typeof __mobilperf.state.pending.get(3).parseSec, 'number');
   // yan belge (karşılaştırma) yüklemesi kancayı tetiklemez
   for (const fn of registry.loadHooks) fn({ entities: new Array(10) }, {});
-  assert.equal(__mobilperf.state.last.after, null);
+  assert.equal(__mobilperf.state.last, null);
   // ana belge: gerçek nesne sayısı çok büyük → kritik → bildirim + piksel oranı 1,5
-  const db = { entities: new Array(900000), blocks: [] }; // seyrek dizi: yalnız uzunluk sayılır
   for (const fn of registry.loadHooks) fn(db, modelDoc);
   const L = __mobilperf.state.last;
   assert.equal(L.after.entities, 900000);
+  assert.equal(L.name, 'kat.dxf');
+  assert.equal(__mobilperf.state.pending.size, 0);
+  assert.ok(L.loadSec >= L.parseSec);
   assert.equal(L.after.tier, 'kritik');
   assert.equal(toasts.length, 1);
   assert.equal(toasts[0][1], true);
@@ -376,4 +437,89 @@ test('mobilperf: ayrıştırma sonrası kademe yükselince bildirim ve düşük 
   // kapalıyken yan işçiler de sonlandırılmaz; ana açılış her zaman sürer
   assert.deepEqual(await __mobilperf.beforeParse({ id: 4, name: 'x.dxf', buffer: new ArrayBuffer(8) }), { proceed: true, reclaim: false });
   setSysvar('MOBILBELLEK', 1);
+});
+
+test('mobilperf: XATTACH / XREF / COMPARE ayrıştırması ({geom: 0}) ana açılışın kararını değiştirmez', async () => {
+  const { setHost, registry, setSysvar } = await import('../src/ext-api.js');
+  const { __mobilperf } = await import('../src/ext/mobilperf.js');
+  const { setGeomWorker } = await import('../src/perfworker.js');
+  const toasts = [], confirms = [];
+  const modelDoc = {};
+  setHost({ modelDoc, toast: (m) => toasts.push(m), confirm: async (title) => { confirms.push(title); return true; } });
+  setSysvar('MOBILBELLEK', 1);
+  const hook = (db, doc) => { for (const fn of registry.loadHooks) fn(db, doc); };
+  // ana açılış (GEOMWORKER açık → geom 2)
+  setGeomWorker(2);
+  const mainDb = { entities: new Array(1200), blocks: [] };
+  await __mobilperf.beforeParse({ id: 21, name: 'ana.dxf', buffer: new ArrayBuffer(30 * MB), geom: 2 });
+  __mobilperf.onReply({ id: 21, ok: true, db: mainDb });
+  hook(mainDb, modelDoc);
+  const L = __mobilperf.state.last;
+  assert.equal(L.name, 'ana.dxf');
+  const n0 = toasts.length, c0 = confirms.length;
+  // XATTACH: src/main.js parse(name, buffer) → geom 0; çok büyük dosya bile olsa bildirim / onay yok
+  const dec = await __mobilperf.beforeParse({ id: 22, name: 'ref.dxf', buffer: new ArrayBuffer(200 * MB), geom: 0 });
+  assert.equal(dec.proceed, true);
+  assert.equal(toasts.length, n0); assert.equal(confirms.length, c0);
+  assert.equal(__mobilperf.state.pending.has(22), false);
+  __mobilperf.onReply({ id: 22, ok: true, db: { entities: [] } });
+  assert.equal(__mobilperf.state.last, L, 'son açılış ana çizim olarak kalır');
+  assert.equal(L.after.entities, 1200);
+  assert.equal(typeof L.loadSec, 'number');
+  // GEOMWORKER=0: geom 0 ayırt edilemez → aday kaydedilir, ama yükleme kancası başka db ile gelirse yükseltilmez
+  setGeomWorker(0);
+  await __mobilperf.beforeParse({ id: 23, name: 'ref2.dxf', buffer: new ArrayBuffer(1024), geom: 0 });
+  const refDb = { entities: new Array(5) };
+  __mobilperf.onReply({ id: 23, ok: true, db: refDb });
+  assert.equal(__mobilperf.state.pending.has(23), true);
+  hook({ entities: [] }, {}); // yan belge
+  assert.equal(__mobilperf.state.last, L);
+  // GEOMWORKER=0 iken gerçek ana açılış: db kimliği eşleşir → yükseltilir, eski aday temizlenir
+  await __mobilperf.beforeParse({ id: 24, name: 'ana2.dxf', buffer: new ArrayBuffer(1024), geom: 0 });
+  const db2 = { entities: new Array(7), blocks: [] };
+  __mobilperf.onReply({ id: 24, ok: true, db: db2 });
+  hook(db2, modelDoc);
+  assert.equal(__mobilperf.state.last.name, 'ana2.dxf');
+  assert.equal(__mobilperf.state.last.after.entities, 7);
+  assert.equal(__mobilperf.state.pending.size, 0);
+  // ayrıştırma hatası adayı düşürür
+  await __mobilperf.beforeParse({ id: 25, name: 'bozuk.dwg', buffer: new ArrayBuffer(16), geom: 0 });
+  __mobilperf.onReply({ id: 25, ok: false, error: 'x' });
+  assert.equal(__mobilperf.state.pending.has(25), false);
+  setGeomWorker(2);
+});
+
+test('mobilperf: MOBILBELLEK değişince karar yeni tercihle yeniden hesaplanır (2 → 1 piksel oranı sınırını kaldırır)', async () => {
+  const { setHost, registry, setSysvar } = await import('../src/ext-api.js');
+  const { __mobilperf } = await import('../src/ext/mobilperf.js');
+  const canvas = { width: 1170, height: 2532 };
+  const renderer = { dpr: 3, canvas, resize() { this.dpr = 3; canvas.width = 1170; canvas.height = 2532; }, draw() {} };
+  const modelDoc = {};
+  setHost({ renderer, modelDoc, toast: () => {} });
+  setSysvar('MOBILBELLEK', 2);
+  const db = { entities: new Array(50), blocks: [] };
+  await __mobilperf.beforeParse({ id: 31, name: 'kucuk.dxf', buffer: new ArrayBuffer(4096), geom: 2 });
+  __mobilperf.onReply({ id: 31, ok: true, db });
+  for (const fn of registry.loadHooks) fn(db, modelDoc);
+  assert.equal(__mobilperf.state.last.after.profile.lowMemory, true);
+  assert.equal(__mobilperf.state.maxDpr, 2);
+  assert.equal(renderer.dpr, 2);
+  setSysvar('MOBILBELLEK', 1); // küçük dosya: otomatik kipte sınır gerekmez
+  assert.equal(__mobilperf.state.maxDpr, null);
+  assert.equal(renderer.dpr, 3);
+  assert.equal(__mobilperf.state.last.after.profile.lowMemory, false, 'gösterilen karar da güncellenir');
+  assert.equal(__mobilperf.state.last.after.entities, 50, 'gerçek nesne sayısı korunur');
+});
+
+test('mobilperf: kritik onayında süre ölçümü onaydan sonra başlar', async () => {
+  const { setHost, setSysvar } = await import('../src/ext-api.js');
+  const { __mobilperf } = await import('../src/ext/mobilperf.js');
+  let tConfirmEnd = 0;
+  setHost({ modelDoc: {}, toast: () => {}, confirm: async () => { await new Promise((r) => setTimeout(r, 30)); tConfirmEnd = performance.now(); return true; } });
+  setSysvar('MOBILBELLEK', 1);
+  await __mobilperf.beforeParse({ id: 41, name: 'dev.dxf', buffer: new ArrayBuffer(400 * MB), geom: 2 });
+  const P = __mobilperf.state.pending.get(41);
+  assert.equal(P.before.tier, 'kritik');
+  assert.ok(P.t0 >= tConfirmEnd, 'kullanıcının onayı okuma süresi açılış süresine katılmaz');
+  __mobilperf.state.pending.delete(41);
 });

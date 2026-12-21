@@ -5,7 +5,8 @@
 //   1. dosya boyutu ve türü (DWG / DXF) → nesne sayısı tahmini (ayrıştırmadan önce),
 //   2. gerçek nesne sayısı (ayrıştırmadan sonra; varsa tahminin yerine geçer),
 //   3. cihaz bilgisi: W3C Device Memory API (`navigator.deviceMemory`, GiB, ikinin kuvvetine yuvarlanmış; Chromium
-//      tarayıcılarında kabaca yuvarlanır ve kırpılır; üst sınır sürüme göre değişir, ör. 8 ya da 32), platform (src/platform.js algılaması), çekirdek sayısı ve varsa
+//      tarayıcılarında kabaca yuvarlanır ve kırpılır; üst sınır sürüme ve platforma göre değişir: Android'de 8, masaüstünde
+//      32'ye dek görüldü), platform (src/platform.js algılaması), çekirdek sayısı ve varsa
 //      Chromium'a özgü `performance.memory.jsHeapSizeLimit` (standart dışı).
 //
 // Kademeler: ok → bilgi → uyari → kritik ("üç kademeli uyarı": bilgi, uyarı, kritik). Kritik kademede açılış onay ister.
@@ -44,7 +45,10 @@ export const BUDGET = Object.freeze({
   mobileFraction: 0.25,       // Android: deviceMemory × 1024 × pay (sistem ve diğer uygulamalar için pay; doğrulanmalı)
   androidDefaultMB: 512,      // Android, Device Memory yok (Firefox Android) — doğrulanmalı
   iosDefaultMB: 512,          // iOS/iPadOS: Device Memory API yok; WebKit içerik sürecinin sınırı sabit değil — doğrulanmalı
-  heapLimitFraction: 0.75,    // performance.memory.jsHeapSizeLimit biliniyorsa bütçe onun bu payını aşmaz
+  // performance.memory.jsHeapSizeLimit biliniyorsa ana iş parçacığı payı (JS çizim yükü + tuval) bu sınırın bu payıyla
+  // ayrıca karşılaştırılır. WASM belleği ayrıştırma işçisinin WebAssembly.Memory'sindedir, ana yalıtımın (isolate)
+  // yığınında değildir: o pay yığın sınırına katılmaz.
+  heapLimitFraction: 0.75,
   minMB: 192,
 });
 
@@ -82,8 +86,12 @@ export function readDevice(env = {}) {
 }
 
 /**
- * Cihaz bütçesi (MB) ve kaynağı.
- * @returns {{budgetMB: number, source: 'deviceMemory'|'heapLimit'|'default-ios'|'default-android'|'default-desktop'}}
+ * Cihaz bütçesi (MB) ve kaynağı. İki ayrı bellek havuzu vardır:
+ *   - budgetMB: cihazın toplam çalışma belleği payı (Device Memory ya da platform varsayılanı). Tahmini tepe
+ *     (WASM işçisi + JS + tuval) bununla karşılaştırılır.
+ *   - heapCapMB: ana iş parçacığının V8 yığın sınırı × heapLimitFraction (yalnız Chromium bildirir). Yalnız ana
+ *     iş parçacığı payı (JS çizim yükü + tuval) bununla karşılaştırılır; işçideki WASM belleği bu yığında değildir.
+ * @returns {{budgetMB: number, source: 'deviceMemory'|'default-ios'|'default-android'|'default-desktop', heapCapMB: number|null}}
  */
 export function deviceBudget(dev) {
   const d = dev || {};
@@ -94,11 +102,8 @@ export function deviceBudget(dev) {
   } else if (d.platform === 'ios') { budgetMB = BUDGET.iosDefaultMB; source = 'default-ios'; }
   else if (d.mobile) { budgetMB = BUDGET.androidDefaultMB; source = 'default-android'; }
   else { budgetMB = BUDGET.desktopDefaultMB; source = 'default-desktop'; }
-  if (d.heapLimitMB) {
-    const cap = d.heapLimitMB * BUDGET.heapLimitFraction;
-    if (cap < budgetMB) { budgetMB = cap; source = 'heapLimit'; }
-  }
-  return { budgetMB: Math.max(BUDGET.minMB, Math.round(budgetMB)), source };
+  const heapCapMB = d.heapLimitMB ? Math.max(BUDGET.minMB, Math.round(d.heapLimitMB * BUDGET.heapLimitFraction)) : null;
+  return { budgetMB: Math.max(BUDGET.minMB, Math.round(budgetMB)), source, heapCapMB };
 }
 
 /** Dosya türü (uzantıdan): 'dwg' | 'dxf' | null */
@@ -142,7 +147,7 @@ const maxTier = (a, b) => (tierIndex(a) >= tierIndex(b) ? a : b);
  * @param {{bytes?: number, name?: string, entities?: number|null, device: object, pref?: number}} input
  *   entities verilirse (ayrıştırma sonrası gerçek sayı) tahmin yerine o kullanılır.
  * @returns {{tier: string, level: number, kind: string|null, entities: number, estimated: boolean, budgetMB: number,
- *   budgetSource: string, peakMB: number, steadyMB: number, ratio: number, reasons: string[], confirm: boolean,
+ *   budgetSource: string, heapCapMB: number|null, peakMB: number, steadyMB: number, ratio: number, heapRatio: number, reasons: string[], confirm: boolean,
  *   profile: {lowMemory: boolean, reclaimParser: boolean, maxDpr: number|null, suggestDesktop: boolean, avoid3d: boolean}}}
  */
 export function decide(input = {}) {
@@ -151,14 +156,17 @@ export function decide(input = {}) {
   const kind = fileKind(input.name) || (input.kind === 'dwg' || input.kind === 'dxf' ? input.kind : null);
   const known = pos(input.entities) != null || input.entities === 0;
   const entities = known ? Math.round(input.entities) : estimateEntities(input.bytes, kind);
-  const { budgetMB, source } = deviceBudget(dev);
+  const { budgetMB, source, heapCapMB } = deviceBudget(dev);
   const est = estimatePeak({ bytes: input.bytes, entities, screen: dev.screen });
   const ratio = est.peakMB / budgetMB;
+  // ana iş parçacığı payı yığın sınırına karşı (WASM hariç; ayrıntı deviceBudget)
+  const heapRatio = heapCapMB ? (est.jsMB + est.canvasMB) / heapCapMB : 0;
   const reasons = [];
-  let tier = 'ok';
-  if (ratio >= RATIO.kritik) { tier = 'kritik'; reasons.push('ratio'); }
-  else if (ratio >= RATIO.uyari) { tier = 'uyari'; reasons.push('ratio'); }
-  else if (ratio >= RATIO.bilgi) { tier = 'bilgi'; reasons.push('ratio'); }
+  const byRatio = (r) => (r >= RATIO.kritik ? 'kritik' : r >= RATIO.uyari ? 'uyari' : r >= RATIO.bilgi ? 'bilgi' : 'ok');
+  let tier = byRatio(ratio);
+  if (tier !== 'ok') reasons.push('ratio');
+  const byHeap = byRatio(heapRatio);
+  if (tierIndex(byHeap) > tierIndex(tier)) { reasons.push('heap'); tier = byHeap; }
   if (dev.mobile) {
     let byObj = 'ok';
     if (entities >= MOBILE_OBJECTS.kritik) byObj = 'kritik';
@@ -181,8 +189,8 @@ export function decide(input = {}) {
     avoid3d: lowMemory,
   };
   return {
-    tier, level, kind, entities, estimated: !known, budgetMB, budgetSource: source,
-    peakMB: est.peakMB, steadyMB: est.steadyMB, wasmMB: est.wasmMB, ratio, reasons, confirm: level >= 3, profile,
+    tier, level, kind, entities, estimated: !known, budgetMB, budgetSource: source, heapCapMB,
+    peakMB: est.peakMB, steadyMB: est.steadyMB, wasmMB: est.wasmMB, ratio, heapRatio, reasons, confirm: level >= 3, profile,
   };
 }
 

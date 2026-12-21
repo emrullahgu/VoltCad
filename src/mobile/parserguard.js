@@ -25,9 +25,24 @@ export function isParseRequest(msg) {
     && typeof msg.name === 'string' && msg.buffer != null;
 }
 
-/** Ana belge açılışı mı? src/main.js parse() isteğe her zaman `geom` alanını koyar; yan işçiler (karşılaştırma, standart) koymaz. */
-export function isMainOpen(msg) {
-  return isParseRequest(msg) && Object.prototype.hasOwnProperty.call(msg, 'geom');
+/**
+ * İsteğin türü (açılıştan ÖNCE, yalnız iletiye bakarak). src/main.js parse() isteğe her zaman `geom` alanını koyar:
+ * ana belge açılışı (openBuffer) `geomWorkerEnabled()` değerini, XATTACH / gerçek XREF (app.parseCad) / COMPARE ise 0
+ * gönderir. Disk karşılaştırma (src/ext/checkout.js) ve standart şablonu (src/ext/standards.js) işçileri alanı hiç koymaz.
+ *   'main'  geom ≠ 0 → kesin ana açılış (yalnız openBuffer geometriyi işçide ister)
+ *   'maybe' geom = 0 ve GEOMWORKER=0 → ana açılış ya da yan ayrıştırma olabilir (ayırt edilemez)
+ *   'side'  geom alanı yok, ya da geom = 0 iken GEOMWORKER ≠ 0 → kesin yan ayrıştırma
+ * Kesin karar ayrıştırmadan SONRA verilir: yükleme kancası (registerLoadHook) ana belgeye yüklenen `db` nesnesini alır,
+ * vekil de işçi yanıtındaki `db`yi `onReply` ile bildirir; ikisi aynı nesneyse (===) açılış ana açılıştır.
+ * @param {any} msg
+ * @param {number} geomMode GEOMWORKER (src/perfworker.js geomWorkerEnabled)
+ * @returns {'main'|'maybe'|'side'|null} ayrıştırma isteği değilse null
+ */
+export function openKind(msg, geomMode) {
+  if (!isParseRequest(msg)) return null;
+  if (!Object.prototype.hasOwnProperty.call(msg, 'geom')) return 'side';
+  if ((msg.geom | 0) !== 0) return 'main';
+  return (geomMode | 0) === 0 ? 'maybe' : 'side';
 }
 
 /** Arabellek boyutu (ArrayBuffer, TypedArray ya da byteLength taşıyan nesne) */
@@ -44,7 +59,13 @@ export function bufferBytes(buf) {
  *   shouldPreload?: () => boolean,
  *   onReclaim?: (info: {id: number, spawned: number}) => void,
  *   onDecisionError?: (err: any) => void,
+ *   onReply?: (data: {id: number, ok: boolean, db?: any, error?: string}) => void,
+ *   onSpawn?: () => void,
+ *   onDead?: () => void,
  * }} opts
+ *   onReply: bir ayrıştırma isteğinin ilk yanıtı (`{id, ok}`; geometri parçaları değil) çağırana iletilmeden hemen önce.
+ *   onSpawn / onDead: gerçek işçi kuruldu / çöktü (onerror). Çöken vekili src/main.js bırakıp yenisini kurar;
+ *   izleyen taraf (BELLEKBUTCE) eski vekili listeden bu bildirimle çıkarır.
  */
 export function createParserWorkerProxy(opts) {
   const spawn = opts.spawn;
@@ -82,6 +103,7 @@ export function createParserWorkerProxy(opts) {
     const w = spawn();
     spawned++;
     inner = w;
+    try { opts.onSpawn?.(); } catch { /* yok say */ }
     w.onmessage = (ev) => {
       const d = ev?.data;
       if (d && d.idle === true) { // işçi: ayrıştırma + geometri akışı bitti, WASM belleği bırakılabilir
@@ -93,9 +115,15 @@ export function createParserWorkerProxy(opts) {
         return; // iç ileti: çağırana iletilmez
       }
       if (w !== inner) return; // sonlandırılmış eski işçiden gecikmiş ileti
+      if (d && typeof d.id === 'number' && typeof d.ok === 'boolean') { try { opts.onReply?.(d); } catch { /* yok say */ } }
       emit('message', ev);
     };
-    w.onerror = (ev) => { if (w === inner) { inner = null; emit('error', ev); } };
+    w.onerror = (ev) => {
+      if (w !== inner) return;
+      inner = null;
+      try { opts.onDead?.(); } catch { /* yok say */ }
+      emit('error', ev);
+    };
     w.onmessageerror = (ev) => { if (w === inner) emit('messageerror', ev); };
     return w;
   }
