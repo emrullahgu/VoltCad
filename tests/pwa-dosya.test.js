@@ -175,6 +175,16 @@ test('Aç: FSA seçici dosya + tutamak döndürür; iptal → null; seçicisiz a
   assert.equal(await createFileService({ caps: { desktop: true } }).pickOpen(), undefined, 'Electron: main.js desktop yolu');
 });
 
+test('Aç: index.html #fileInput accept listesi FSA seçicisine aynen geçer (PDF/LSP/CSV/görüntü de seçilebilir)', async () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const accept = /id="fileInput"[^>]*accept="([^"]+)"/.exec(html)[1];
+  const { svc, calls } = fsaEnv();
+  await svc.pickOpen({ accept });
+  const got = calls.open[0].types.flatMap((ty) => Object.values(ty.accept).flat()).sort();
+  assert.deepEqual(got, accept.split(',').map((s) => s.trim().toLowerCase()).sort());
+  assert.equal(calls.open[0].excludeAcceptAllOption, false, '"Tüm dosyalar" seçeneği kalır');
+});
+
 // ------------------------------------------------------------------ iOS: Paylaş sayfası
 
 function shareEnv(shareImpl, { canShare = () => true, prefer = null } = {}) {

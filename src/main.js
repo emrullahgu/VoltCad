@@ -597,7 +597,7 @@ async function openDialog() {
   }
   const fp = EXT.filePlatform; // pwa-dosya: Chromium'da File System Access seçicisi; yoksa <input type=file> (iOS/Firefox/Safari)
   if (fp?.openBackend?.() === 'fsa') {
-    const r = await fp.pickOpen().catch((err) => { console.warn('Dosya seçici', err); return undefined; });
+    const r = await fp.pickOpen({ accept: $('#fileInput').accept }).catch((err) => { console.warn('Dosya seçici', err); return undefined; });
     if (r !== undefined) { if (r) await openFile(r.file, r.handle); return; }
   }
   $('#fileInput').click();

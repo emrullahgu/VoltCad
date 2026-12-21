@@ -28,7 +28,8 @@ dosya bekletme (v0.9.0-rc.1 `renderer-ready` düzeltmesi) eskisi gibi çalışı
 | Firefox, masaüstü Safari | Tarayıcı dosya seçici | İndirme (`<a download>`) |
 
 Güvenli olmayan bağlamda (http) ve kökenler arası çerçevede File System Access ve paylaşım kapalı sayılır; eski yola düşülür.
-DOSYAPLATFORM komutu o anki tarayıcının matrisini ve seçilen yolları gösterir.
+DOSYAPLATFORM komutu o anki tarayıcının matrisini ve seçilen yolları gösterir. File System Access açma seçicisi
+`<input type=file>` ile aynı türleri sunar (DWG, DXF, VCAD, PDF, LSP, DCL, SCR, CSV, TXT, görüntüler); "Tüm dosyalar" seçeneği kalır.
 
 ### "Kaydet" ve "Farklı kaydet"
 
