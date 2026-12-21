@@ -160,6 +160,16 @@ Satır yalnız kullanıcı kopyalarsa panoya yazılır. Hiçbir yere gönderilme
 - 200 000 nesnelik sentetik DXF'in Node'da ayrıştırılması birkaç dakika sürdü (libredwg DXF okuyucusu büyük dosyada
   yavaşlıyor). Telefonda bu boyut zaten kritik kademededir.
 
+### Tarayıcı emülasyonu denetimi (2026-12-21)
+
+Derlenmiş uygulama (`vite preview`) masaüstü Chromium'da Pixel 8 emülasyonuyla (375 × 812, Android kullanıcı kimliği) denendi. Bu bir gerçek cihaz ölçümü değildir:
+
+- Worker sarmalayıcısı kuruluyor; uygulama açılırken ayrıştırıcı önden yüklenmiyor.
+- 2 000 nesnelik DXF açılıyor; her açılıştan sonra işçi sonlandırılıyor (BELLEKBUTCE: "ayrıştırma sonrası sonlandırma" sayacı artıyor). Yeniden kurulan işçiyle açılış ≈ 0,1 s; sonlandırma kapalıyken (`MOBILBELLEK=0`) ≈ 0,2–0,4 s. Fark ölçüm gürültüsü düzeyinde.
+- 27 MB DXF açılışta "Uyarı" bildirimi veriyor (≈ 236 000 nesne tahmini).
+- 38 MB DXF açılmadan önce "Çok büyük dosya" onayı soruyor; "Vazgeç" denince ayrıştırıcı hiç yüklenmiyor ve "Dosya açılamadı: Açılış iptal edildi …" iletisi çıkıyor.
+- 160 000 nesnelik (7,9 MB) DXF'in libredwg ile ayrıştırılması 3,5 dakikada bitmedi; deneme durduruldu. Büyük DXF'te darboğaz bellekten önce ayrıştırma süresidir.
+
 ### Gerçek cihaz ölçümleri
 
 **Yapılmadı (doğrulanmalı).** Planın kabul ölçütü gerçek bir iPhone ile orta sınıf bir Android cihazda ölçüm ister.
