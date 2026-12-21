@@ -317,4 +317,22 @@ export function finishRecord(w, rlPos, handleBits) {
   return out;
 }
 
+/**
+ * AutoCAD'in DD (varsayılanlı çift) seçimini izleyen yazıcı: yalnız alt 4 bayt farklıysa kod 1 (4 bayt), alt 6 bayt farklıysa
+ * kod 2 (6 bayt), aksi halde kod 3 (tam RD). Ortak BitWriter yalnız 0/3 kullanır; yerinde düzenlemede birebir yeniden kodlama için
+ * bu sınıf kullanılır (örnek dosyalarda LINE/LWPOLYLINE/MTEXT kodlarının çoğu 1/2).
+ */
+const F64 = new Float64Array(1); const F64B = new Uint8Array(F64.buffer);
+const D64 = new Float64Array(1); const D64B = new Uint8Array(D64.buffer);
+export class CanonBitWriter extends BitWriter {
+  DD(v, def) {
+    F64[0] = +v || 0; D64[0] = +def || 0;
+    let hi = 8; while (hi > 0 && F64B[hi - 1] === D64B[hi - 1]) hi--;
+    if (hi === 0) { this.BB(0); return; }
+    if (hi <= 4) { this.BB(1); for (let i = 0; i < 4; i++) this.RC(F64B[i]); return; }
+    if (hi <= 6) { this.BB(2); this.RC(F64B[4]); this.RC(F64B[5]); for (let i = 0; i < 4; i++) this.RC(F64B[i]); return; }
+    this.BB(3); for (let i = 0; i < 8; i++) this.RC(F64B[i]);
+  }
+}
+
 export { hex };

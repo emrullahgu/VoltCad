@@ -9,7 +9,7 @@
 // Saf modül. Testler: tests/dwg-inplace.test.js
 import { BitReader, BitWriter } from '../bits.js';
 import { SPECS, Enc, Dec, T, entityCommon, entityHandles, objectCommon } from '../r2000spec.js';
-import { parseR2000, writeR2000, parseRecord, typeKey, absRef, copyBits, finishRecord, hex } from './r2000file.js';
+import { parseR2000, writeR2000, parseRecord, typeKey, absRef, copyBits, finishRecord, hex, CanonBitWriter } from './r2000file.js';
 import { N_, interpolate } from '../../i18n.js';
 
 const msg = (tpl, p) => interpolate(tpl, p);
@@ -63,7 +63,7 @@ export function openRecord(rec, key, handle, { isEntity } = {}) {
 
 /** Veri bölümünü (tür + bit boyu + tutamaç + ortak + özel) tanımla yeniden kodla → {w, rlPos} */
 function encodeData(info, o) {
-  const io = new Enc(); const w = io.w;
+  const io = new Enc(); io.w = new CanonBitWriter(512); const w = io.w;
   w.BS(info.type);
   const rlPos = w.pos; w.RL(0);
   w.H(0, info.handle);
@@ -200,7 +200,7 @@ export class InplaceR2000 {
     const h = this.handseed++;
     const o = { eed: [], picture: 0, entmode: block === this.modelSpace() ? 2 : 0, numReactors: 0, nolinks: 0, color, ltscale: 1, ltflags: 0, psflags: 0, invisible: 0, lw: 29,
       p1, p2, thickness: 0, extrusion: { x: 0, y: 0, z: 1 }, owner: block, reactors: [], xdic: 0, prev: last, next: 0, layer: lay };
-    const io = new Enc(); const w = io.w;
+    const io = new Enc(); io.w = new CanonBitWriter(512); const w = io.w;
     w.BS(T.LINE); const rlPos = w.pos; w.RL(0); w.H(0, h);
     entityCommon(io, o); SPECS[T.LINE].data(io, o);
     const hw = new BitWriter(32);
