@@ -244,6 +244,7 @@ Plan: `docs/arastirma/2026-12-13-dalga-4-plani.md`. Çizim verisi ve kişisel ve
 | Eklenti mağazası güven zinciri (TUF-lite): kök anahtarlar ve eşik, kök döndürme, timestamp, süre ve geri sarma denetimi, sürüm / anahtar iptali (4B) | [eklenti-magazasi](docs/features/eklenti-magazasi.md#güven-zinciri-tuf-lite) |
 | Dokunmatik jestler: çift dokunma, uzun bas, büyüteç (parmak kalkınca yakalanan nokta), iki/üç parmakla geri al/yinele, kalem-parmak ayrımı ve avuç reddi, tek işaretçili düğmeler (DOKUNJEST, BUYUTEC) | [touch-gestures](docs/features/touch-gestures.md) |
 | Dokunmatik komut paleti (Türkçe duyarlı arama, tutarlı sıralama, inceleme modu süzgeci) ve komut seçenek çipleri (KOMUTARA) | [touch-palette](docs/features/touch-palette.md) |
+| Mobil bellek bütçesi ve büyük dosya koruması: açılıştan önce dosya boyutu + Device Memory ile üç kademeli uyarı (kritikte onay), ayrıştırma sonrası işçi sonlandırma (WASM belleği geri verilir), düşük bellek profili, ölçüm satırı (BELLEKBUTCE, MOBILBELLEK) (4C) | [mobil](docs/features/mobil.md) |
 
 ## Kurulum
 
