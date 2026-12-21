@@ -1,0 +1,19 @@
+{
+  "Atlandı: {label}": "Skipped: {label}",
+  "Geri alma atlandı: {label} — {n} nesne başka bir eş tarafından değiştirildi ya da silindi": {
+    "one": "Undo skipped: {label} — {n} object was changed or deleted by another peer",
+    "other": "Undo skipped: {label} — {n} objects were changed or deleted by another peer"
+  },
+  "Yineleme atlandı: {label} — {n} nesne başka bir eş tarafından değiştirildi ya da silindi": {
+    "one": "Redo skipped: {label} — {n} object was changed or deleted by another peer",
+    "other": "Redo skipped: {label} — {n} objects were changed or deleted by another peer"
+  },
+  "Kısmen geri alındı: {label} — başka bir eşin değiştirdiği {n} nesne atlandı": {
+    "one": "Partly undone: {label} — {n} object changed by another peer was skipped",
+    "other": "Partly undone: {label} — {n} objects changed by another peer were skipped"
+  },
+  "Kısmen yinelendi: {label} — başka bir eşin değiştirdiği {n} nesne atlandı": {
+    "one": "Partly redone: {label} — {n} object changed by another peer was skipped",
+    "other": "Partly redone: {label} — {n} objects changed by another peer were skipped"
+  }
+}
