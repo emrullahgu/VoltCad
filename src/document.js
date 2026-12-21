@@ -16,6 +16,8 @@ import { annoHidden } from './annoscale.js'; // anno/annoscale
 import { t } from './i18n.js';
 
 let nextId = 1;
+/** Yeni oturum kimliği (öğe id). Belgeye dışarıdan nesne ekleyen modüller için (ör. src/collab/binding.js uzak ekleme). */
+export const newItemId = () => nextId++;
 
 // Yaygın çizgi tipleri (dosyada tanım yoksa) — çizim birimi cinsinden
 export const DEFAULT_LTYPES = {
@@ -294,7 +296,15 @@ export class CadDocument {
   // ---------- Komut tabanlı düzenleme (geri alınabilir) ----------
   /** changes: [{id, before, after}] ; before/after null => ekleme/silme */
   /** hooks: {undo(), redo()} — nesne dışı durum değişiklikleri (kısıtlama, görünüm penceresi…) için */
-  commit(label, changes, hooks = null) {
+  /**
+   * opts.remote (ortak çalışma, src/collab/binding.js): değişiklik başka bir eşten geldi. Değişiklikler olduğu gibi
+   * uygulanır — UID damgası, tutamaç düzeltmesi, kısıt çözümü ve eklenti işlem kancaları ÇALIŞMAZ (yazan eş bunları
+   * zaten yaptı, sonucu değişikliklerin içinde; burada yeniden çalışmaları eşleri ayrıştırırdı). Geri al / yinele
+   * yığınları değişmez ("yalnız kendi adımlarım", plan §6 K-C5). Kancalara kind 'remote' bildirilir (işlem günlüğü
+   * kind:'remote' yazar; bağlama kendi yansımasını bu türle ayırır). opts.peer: kaynak eş etiketi (günlük için).
+   */
+  commit(label, changes, hooks = null, opts = null) {
+    if (opts?.remote) return this._commitRemote(label, changes, hooks, opts);
     if (!changes.length && !hooks) return;
     for (const h of EXT.txHooks || []) { try { h.before?.(this, changes); } catch (err) { console.warn('Eklenti işlem kancası', err); } } // ör. kopyalanan ilişkili tarama (ext-api d2/hatch2)
     stampChanges(this, changes); // UID: yeni nesneye yeni, değişene aynı (uid.js)
@@ -325,6 +335,16 @@ export class CadDocument {
     this.redoStack = [];
     this.dirty = true;
     if (EXT.commitHooks?.length) notifyCommit(this, 'commit', this.undoStack.findLast((o) => o.changes === changes) || { label, changes, hooks }); // işlem günlüğü / API onChange (ext-api.js)
+    this.emit('change');
+  }
+
+  /** Uzak (başka eşten gelen) değişiklik: yalnız uygula, bildir, çiz (bkz. commit opts.remote) */
+  _commitRemote(label, changes, hooks, opts) {
+    if (!changes?.length && !hooks) return;
+    if (changes?.length) this._applyChanges(changes, 'after');
+    const op = { label, changes: changes || [], hooks, remote: true, ...(opts.peer != null ? { peer: opts.peer } : {}) };
+    this.dirty = true;
+    if (EXT.commitHooks?.length) notifyCommit(this, 'remote', op);
     this.emit('change');
   }
 

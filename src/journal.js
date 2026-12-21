@@ -1,8 +1,13 @@
 // İşlem günlüğü (journal / oplog) — saf mantık, DOM yok. Kayıt ve arayüz: src/ext/journal.js.
 //
 // Her kalıcı belge değişikliği (document.commit, geri al, yinele) bir "işlem grubu" olarak kaydedilir:
-//   {id, seq, session, t (ms), kind: 'commit'|'undo'|'redo'|'load'|'version'|'note', label, cmd, user, space, docKey, docName,
-//    counts: {add, mod, del}, ops: [İşlem API v1 işlemleri, ops.js biçimi], truncated}
+//   {id, seq, session, t (ms), kind: 'commit'|'undo'|'redo'|'remote'|'load'|'version'|'note', label, cmd, user, space, docKey,
+//    docName, counts: {add, mod, del}, ops: [İşlem API v1 işlemleri, ops.js biçimi], truncated, peer?}
+// kind 'remote': ortak çalışmada başka bir eşten gelen değişiklik (document.commit(…, {remote:true}), src/collab/binding.js).
+// Yerel geri al yığınına girmez; günlükte ileri yönde (before→after) kaydedilir, peer alanı kaynak eşi gösterir.
+// KVKK (md. 4, plan §6 K-C9): günlük kalıcıdır (IndexedDB) ve dışa aktarılabilir. Eşin oturumdaki etiketi (görünen ad
+// olabilir) ASLA olduğu gibi yazılmaz: günlük örneği başına bellekte tutulan takma ad ('peer-1', 'peer-2' …) yazılır.
+// Etiket → takma ad eşlemesi kaydedilmez; takma addan etikete dönülemez.
 // İşlemler İşlem API'si biçimindedir (add/mod/del + setvar/layer/block/order): günlük yeniden oynatılabilir
 // (applyOps) ve makro kaydedici / AI ajanı / sürüm farkı aynı biçimi paylaşır (FreeCAD MacroManager fikri).
 //
@@ -17,6 +22,8 @@ import { t } from './i18n.js';
 
 export const JOURNAL_FORMAT = 'voltcad-oplog';
 export const JOURNAL_VERSION = 1;
+/** Girdi türleri (kind) */
+export const JOURNAL_KINDS = Object.freeze(['commit', 'undo', 'redo', 'remote', 'load', 'version', 'note']);
 export const JOURNAL_DEFAULTS = { limit: 1000, opsLimit: 2000, flushDelay: 1500, flushCount: 50, maxChunks: 400, maxTotalChunks: 4000, maxStr: 65536, maxBytes: 32 * 1024 * 1024 };
 /** Girdinin bellekte kapladığı yer kestirimi: JSON metni (UTF-16, 2 bayt/karakter) + sabit üst veri */
 const entryBytes = (json) => json.length * 2 + 512;
@@ -66,7 +73,7 @@ export function stepToOps(op, side = 'after', opsLimit = Infinity) {
 export function entryText(en) {
   const c = en.counts || {};
   const label = en.label || en.cmd || '';
-  const k = en.kind === 'undo' ? t('Geri al: {label}', { label }) : en.kind === 'redo' ? t('Yinele: {label}', { label }) : en.kind === 'version' ? t('Sürüm: {label}', { label }) : en.kind === 'load' ? t('Açıldı: {label}', { label }) : label;
+  const k = en.kind === 'undo' ? t('Geri al: {label}', { label }) : en.kind === 'redo' ? t('Yinele: {label}', { label }) : en.kind === 'remote' ? t('Uzak: {label}', { label }) : en.kind === 'version' ? t('Sürüm: {label}', { label }) : en.kind === 'load' ? t('Açıldı: {label}', { label }) : label;
   const n = [c.add ? `+${c.add}` : '', c.mod ? `~${c.mod}` : '', c.del ? `−${c.del}` : '', c.other ? t('{n} diğer', { n: c.other }) : ''].filter(Boolean).join(' ');
   return `${k}${n ? ` (${n})` : ''}`;
 }
@@ -90,6 +97,15 @@ export class Journal {
     this.listeners = new Set();
     this.lastError = null;
     this.writing = Promise.resolve();
+    this._peerAliases = new Map(); // eş etiketi → takma ad (yalnız bellekte; kalıcı değil)
+  }
+
+  /** Eş etiketi → kimlik belirtmeyen oturum takma adı (aynı günlük örneğinde aynı etiket aynı takma adı alır) */
+  peerAlias(label) {
+    const key = String(label);
+    let a = this._peerAliases.get(key);
+    if (!a) { a = `peer-${this._peerAliases.size + 1}`; this._peerAliases.set(key, a); }
+    return a;
   }
 
   /** Dinleyici: (entry) => void; dönüş aboneliği kaldırır */
@@ -103,10 +119,14 @@ export class Journal {
     if (!this.enabled) return null;
     const kind = ctx.kind || 'commit';
     const { ops, counts, truncated } = stepToOps(ctx.op, kind === 'undo' ? 'before' : 'after', this.o.opsLimit);
+    // uzak adımı bu makinenin kullanıcısı yapmadı: kullanıcı alanı kaynak eşin takma adıdır (yoksa boş). Etiket olduğu
+    // gibi yazılmaz (görünen ad olabilir; KVKK): yalnız oturum takma adı.
+    const peer = kind === 'remote' && (ctx.op?.peer ?? ctx.peer) != null ? this.peerAlias(ctx.op?.peer ?? ctx.peer) : null;
     return this.add({
       kind, label: ctx.op?.label ?? ctx.label ?? '', cmd: ctx.op?.hooks?.journal?.cmd ?? ctx.cmd ?? null, // İşlem API çağrısının komut adı önceliklidir
-      space: ctx.space || 'model', docKey: ctx.docKey || '', docName: ctx.docName || '', user: ctx.user ?? this.user,
+      space: ctx.space || 'model', docKey: ctx.docKey || '', docName: ctx.docName || '', user: kind === 'remote' ? (peer ?? '') : (ctx.user ?? this.user),
       counts, ops, truncated,
+      ...(peer != null ? { peer } : {}),
     });
   }
 

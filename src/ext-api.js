@@ -716,3 +716,11 @@ export function pointerFiltered(type, e, ed) {
   for (const rec of list.slice()) { try { if (rec.fn(type, e, ed) === true) return true; } catch (err) { console.warn('İşaretçi süzgeci', err); } }
   return false;
 }
+// --- Dalga 4B: collab-binding notu (d2/journal kancalarına ek; yukarıdaki satırlar değişmedi) ---
+// registerCommitHook ve getApi().onChange olaylarında kind ayrıca 'remote' olabilir: değişiklik ortak çalışmada başka bir
+// eşten geldi (document.commit(…, {remote:true}), src/collab/binding.js). Yerel kullanıcı düzenlemesi DEĞİLDİR; geri al
+// yığınına girmez. op.peer: eşin oturum etiketi (yalnız bellekte; işlem günlüğü takma ada çevirir).
+//   Dinleyiciler 'remote' adıma tepki olarak türetilmiş veri COMMIT ETMEMELİDİR: yazan eş bunu zaten yaptı ve sonucu
+//   değişikliğin içindedir; her eş yeniden türetirse çakışan yazımlar doğar. Bu onarımı yalnız collab-invariants'ın tek
+//   onarım kiracısı yapar. Önbellek temizleme / yeniden çizim gibi yan etkisiz tepkiler serbesttir.
+//   ("undo dışındaki her tür yerel düzenlemedir" varsayımı artık yanlıştır; kind === 'commit' | 'redo' denetlenmelidir.)
