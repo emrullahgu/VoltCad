@@ -76,6 +76,8 @@ Ham yoldan verilmiş kapı rızası KVKK kaydı içermez. Gizleyen yol ilk kulla
 - Kullanım: `secrets.cjs` yüklenince `agent.cjs`'in `setKeyResolver` kancasına bağlanır. Ajan isteği anahtarı bellekte bulamazsa
   kasaya sorar. Anahtar yalnız bağlı olduğu kökene eklenir (agent-providers kuralı).
 - Sağlayıcı silinirse ya da adresi / kimlik şeması değişirse kalıcı anahtar da silinir. Eski kökene bağlı anahtar kalmaz.
+- AJANSAGLAYICI penceresinde girilen anahtar masaüstünde yalnız oturum belleğine gider (anahtar ana süreçte durur, arayüz onu geri
+  alamaz). Kalıcı saklamak için anahtarı AJANGIZLILIK penceresinde "Şifreli sakla" ile girin.
 
 ### Linux
 
@@ -162,9 +164,10 @@ agentPrivacy()?.redactor().redactText('...');   // proje kapsamındaki gizleyici
 - Windows'ta gerçek Electron 45.7 ile kasa denendi (geçici profil): `isAsyncEncryptionAvailable` true, şifreli yazım, diskte düz
   metin yok, yeni örnekte çözme ve silme çalıştı. Arayüz (AJANGIZLILIK penceresi, rıza ve önizleme diyalogları) elle denenmedi. Ayrıca derlenmiş
   uygulamada (`dist-electron/main.cjs`) `hub.loadDir(path.join(__dirname, 'ipc'))` çağrısı `dist-electron/ipc/` dizinini arar; bu
-  dizin derlemede oluşmaz. Bu yüzden `electron/ipc/*.cjs` modülleri (agent, egress, occt ve bu birimin `secrets`) derlenmiş
-  uygulamada yüklenmiyor olabilir. Bu, 4A'dan kalan bir sorundur. `electron/main.cjs` ve `tools/build-electron.mjs` bu birimin
-  dosyaları olmadığı için düzeltilmedi.
+  dizin derlemede oluşmaz. Ü2.8 yalnız `savesafe.cjs` için `electron/main.cjs`'e statik `require` ekledi. `agent`, `occt` ve bu
+  birimin `secrets` modülü için aynı düzeltme gerekir. `electron/main.cjs` bu birimin dosyası olmadığı için (§2.0) dokunulmadı.
+  Düzeltilene dek paketlenmiş uygulamada `secrets` çağrısı başarısız olur. Arayüz bunu "şifreleme kullanılamıyor" sayar, anahtar
+  diske yazılmaz, yalnız oturum belleğinde durur (güvenli yöne düşer).
 - macOS ve Linux'ta deneme yapılmadı.
 - KVKK metni ve K-A8 varsayılan listesi onay bekliyor.
 - Diğer 10 arayüz dilinin çevirileri sonra yapılacak (yalnız İngilizce eklendi).
