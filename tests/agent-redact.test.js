@@ -73,12 +73,68 @@ test('TCKN: sağlama algoritması, sayı sınırları (ondalık / uzun sayı / k
 
 test('telefon: TR biçimleri maskelenir; ölçü, tarih, ölçek ve koordinat maskelenmez', () => {
   const r = createRedactor();
-  for (const s of ['0532 123 45 67', '05321234567', '+90 532 123 45 67', '+905321234567', '0090 312 555 12 34', '(0312) 555 12 34', '0 (312) 555-12-34', '532 123 45 67', '+49 30 1234 5678']) {
+  for (const s of ['0532 123 45 67', '05321234567', '+90 532 123 45 67', '+905321234567', '0090 312 555 12 34', '(0312) 555 12 34', '0 (312) 555-12-34', '+49 30 1234 5678']) {
     assert.match(r.redactText(`ara ${s} lütfen`), /^ara \[TEL_\d+\] lütfen$/, s);
   }
-  for (const s of ['1234567.89', '532.123', '2026-12-21', '21.12.2026', '1/50', 'NYY 4x16', '3x2.5 mm²', 'L=12345 m', '0.532 123', 'E-101', '230/400 V', '50 Hz', 'IP65', '1234 5678']) {
+  for (const s of ['1234567.89', '532.123', '2026-12-21', '21.12.2026', '1/50', 'NYY 4x16', '3x2.5 mm²', 'L=12345 m', '0.532 123', 'E-101', '230/400 V', '50 Hz', 'IP65', '1234 5678',
+    // boşlukla ayrılmış ölçü listeleri ve kotlar telefon sanılmaz (öneksiz cep biçimi düz metinde aranmaz; +ülke E.164 9–15 hane)
+    'Uzunluklar: 550 120 25 35 m', 'kablo boyları 500 100 20 30', 'Kot +12 345 678', '532 123 45 67', '+3.50 kot']) {
     assert.equal(r.redactText(s), s, `maskelenmemeli: ${s}`);
   }
+  // öneksiz cep biçimi yalnız iletişim etiketli alanda gizlenir; ardındaki serbest metin kalır
+  const rc = createRedactor();
+  assert.equal(rc.redactText('Tel: 532 123 45 67'), 'Tel: [TEL_1]');
+  assert.equal(rc.redactText('GSM: 5321234567 yazan yeri bul'), 'GSM: [TEL_2] yazan yeri bul');
+  assert.deepEqual(scan('550 120 25 35 ve +12 345 678'), [], 'önizleme uyarısı da yanlış alarm vermez');
+});
+
+test('zayıf ad etiketleri (Tasarım / Kontrol / Onay / Sorumlu): yalnız kişi adına benzeyen değer gizlenir', () => {
+  const r = createRedactor();
+  for (const s of ['Tasarım: 4x16 mm² NYY', 'KONTROL: uygun', 'Sorumlu: Hat 3', 'ONAY: NYY', 'Kontrol: Uygundur', 'ONAY: OK']) {
+    assert.equal(r.redactText(s), s, `maskelenmemeli: ${s}`);
+  }
+  assert.equal(r.redactText('KONTROL: Ayşe Demir'), 'KONTROL: [AD_1]');
+  assert.equal(r.redactText('ONAY: MEHMET KAYA 21.12.2026'), 'ONAY: [AD_2] 21.12.2026');
+  // JSON anahtarı olarak zayıf etiketler sayılmaz; güçlü etiket (CIZEN) yine gizler
+  assert.deepEqual(r.redactValue({ kontrol: 'uygun', tasarim: 'NYY 4x16', sorumlu: 'Hat 3' }), { kontrol: 'uygun', tasarim: 'NYY 4x16', sorumlu: 'Hat 3' });
+  assert.match(r.redactValue({ CIZEN: 'Can Er' }).CIZEN, /^\[AD_\d+\]$/);
+  // öznitelik çifti bağlamında zayıf etiket: ad ise gizlenir, teknik değer kalır
+  assert.equal(r.redactValue({ tag: 'KONTROL', value: 'uygun' }).value, 'uygun');
+  assert.equal(r.redactValue({ tag: 'TASARIM', value: 'NYY 4x16' }).value, 'NYY 4x16');
+  assert.match(r.redactValue({ tag: 'KONTROL', value: 'Zeynep Ak' }).value, /^\[AD_\d+\]$/);
+});
+
+test('çok turlu sohbet: ilk turda etiketle gizlenen ad, geri açılmış yanıt ve araç girdisinde ikinci turda yine gizlenir', () => {
+  const r = createRedactor();
+  const turn1 = {
+    messages: [
+      { role: 'user', content: 'Antette kim çizmiş?' },
+      { role: 'assistant', content: [{ type: 'tool_use', id: 't1', name: 'find_text', input: { query: 'ÇİZEN' } }] },
+      { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: '[{"text":"ÇİZEN: Ahmet Yılmaz"}]' }] },
+    ],
+  };
+  const out1 = JSON.stringify(r.redactRequest(turn1));
+  assert.ok(!out1.includes('Ahmet Yılmaz') && out1.includes('[AD_1]'));
+  // model "[AD_1]" ile yanıtlar; yanıt ve araç girdisi YEREL olarak geri açılır ve geçmişe öyle girer
+  const reply = [{ type: 'text', text: r.restoreText('Çizen [AD_1].') }, { type: 'tool_use', id: 't2', name: 'find_text', input: r.restoreValue({ query: '[AD_1]' }) }];
+  assert.equal(reply[0].text, 'Çizen Ahmet Yılmaz.');
+  assert.equal(reply[1].input.query, 'Ahmet Yılmaz');
+  const turn2 = {
+    messages: [
+      ...turn1.messages,
+      { role: 'assistant', content: reply },
+      { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't2', content: 'Ahmet Yılmaz (3 yerde), Ahmet Yılmazoğlu yok' }] },
+      { role: 'user', content: 'Ahmet Yılmaz başka nerede geçiyor?' },
+    ],
+  };
+  const out2 = r.redactRequest(turn2);
+  const body = JSON.stringify(out2);
+  assert.ok(!/Ahmet Yılmaz(?!oğlu)/.test(body), 'ikinci tur gövdesinde ad açık kalmamalı: ' + body);
+  assert.equal(out2.messages[3].content[0].text, 'Çizen [AD_1].');
+  assert.equal(out2.messages[3].content[1].input.query, '[AD_1]');
+  assert.match(out2.messages[5].content, /^\[AD_1\] başka nerede/);
+  assert.ok(body.includes('Ahmet Yılmazoğlu'), 'yalnız sözcük sınırında eşleşir');
+  assert.deepEqual(r.report().map((x) => x.placeholder), ['[AD_1]'], 'yeni yer tutucu açılmaz');
 });
 
 test('etiketler: Türkçe / İngilizce antet etiketleri, aksan ve boşluk farkı, son sözcük eşlemesi', () => {
@@ -118,8 +174,9 @@ test('tutarlılık: aynı değer aynı yer tutucu; rapor; geri açma; kurallar k
   const a = r.redactText('ÇİZEN: Ahmet Yılmaz');
   const b = r.redactText('Ahmet Yılmaz kontrol etti. KONTROL: Ahmet Yılmaz');
   assert.equal(a, 'ÇİZEN: [AD_1]');
-  assert.equal(b, 'Ahmet Yılmaz kontrol etti. KONTROL: [AD_1]', 'etiketsiz serbest ad yakalanmaz (bilinen sınır; kendi listeme eklenmeli)');
-  assert.deepEqual(r.report().map((x) => [x.kind, x.placeholder, x.original, x.count]), [['name', '[AD_1]', 'Ahmet Yılmaz', 2]]);
+  assert.equal(b, '[AD_1] kontrol etti. KONTROL: [AD_1]', 'daha önce gizlenmiş değer etiketsiz de gizlenir (çok turlu sohbet)');
+  assert.equal(r.redactText('Mehmet Kaya kontrol etti.'), 'Mehmet Kaya kontrol etti.', 'hiç etiketle görülmemiş serbest ad yakalanmaz (bilinen sınır; kendi listeme eklenmeli)');
+  assert.deepEqual(r.report().map((x) => [x.kind, x.placeholder, x.original, x.count]), [['name', '[AD_1]', 'Ahmet Yılmaz', 3]]);
   assert.equal(r.restoreText('[AD_1] ve [AD_9]'), 'Ahmet Yılmaz ve [AD_9]', 'bilinmeyen yer tutucu olduğu gibi kalır');
   assert.equal(r.redactText(a), a, 'gizlenmiş metin yeniden gizlenmez (eşgüçlü)');
   const off = createRedactor({ rules: { tckn: false, phone: false, titleblock: false } });
