@@ -724,3 +724,29 @@ export function pointerFiltered(type, e, ed) {
 //   değişikliğin içindedir; her eş yeniden türetirse çakışan yazımlar doğar. Bu onarımı yalnız collab-invariants'ın tek
 //   onarım kiracısı yapar. Önbellek temizleme / yeniden çizim gibi yan etkisiz tepkiler serbesttir.
 //   ("undo dışındaki her tür yerel düzenlemedir" varsayımı artık yanlıştır; kind === 'commit' | 'redo' denetlenmelidir.)
+// --- Dalga 4: dl-ui ---
+// Gün ışığı hesap motoru kaydı (GUNISIGI; src/ext/daylight.js, src/ext/daylightreport.js; docs/features/daylight.md).
+// Yerleşik motor 'df-fast' (pencere tümlevi + BRE bölünmüş akı, src/daylight/df.js). dl-dc radyoziteli DF ve DC motorlarını
+// buradan bağlar.
+//   registerDaylightEngine({id, label, run: async (job, ctx) => sonuç, needsClimate?, order?, note?}) → çıkış işlevi
+//       id: kararlı dizgi (ör. 'df-radiosity'); label: Türkçe kaynak metin (arayüz t(label) ile çevirir).
+//       job = {room: {id, name}, points: Float64Array(3k) yerel metre (oda sınırının sol alt köşesi başlangıç, z döşemeden),
+//              normal, windows: [{polygon, tau, maintenance, frame}], irc, geometry, settings, climate | null, north}
+//       ctx = {onProgress(done, total), onCancel(fn)}; sonuç = {values: ArrayLike<number> (DF %, k değer), sc?, erc?, irc?,
+//              note?}. Sonuçtaki başka alanlar (ör. DC matrisi) .vcad'e YAZILMAZ.
+//       needsClimate: true → iklim verisi (IKLIMVERISI ya da elle Ev,d,med) yoksa çalıştırılmadan açık hata verilir.
+//       Aynı id ikinci kez kaydedilirse Error fırlatır.
+//   daylightEngines() → kayıtlı motorlar (order, sonra kayıt sırası)
+registry.daylightEngines = registry.daylightEngines || [];
+export function registerDaylightEngine(spec) {
+  const id = String(spec?.id ?? '').trim();
+  if (!id || !/^[a-z0-9][a-z0-9._-]*$/i.test(id)) throw new Error('registerDaylightEngine: geçersiz id');
+  if (typeof spec.run !== 'function') throw new Error('registerDaylightEngine: run işlevi gerekli');
+  if (registry.daylightEngines.some((e) => e.id === id)) throw new Error(`registerDaylightEngine: ${id} zaten kayıtlı`);
+  const rec = Object.freeze({ ...spec, id, label: String(spec.label || id), needsClimate: !!spec.needsClimate, order: Number.isFinite(spec.order) ? spec.order : 100 });
+  registry.daylightEngines.push(rec);
+  return () => { const i = registry.daylightEngines.indexOf(rec); if (i >= 0) registry.daylightEngines.splice(i, 1); };
+}
+export function daylightEngines() {
+  return registry.daylightEngines.map((e, i) => [e, i]).sort((a, b) => a[0].order - b[0].order || a[1] - b[1]).map((x) => x[0]);
+}
