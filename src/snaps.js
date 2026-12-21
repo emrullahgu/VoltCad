@@ -23,8 +23,8 @@ const EPS = 1e-12;
 /** AutoCAD OSMODE bitleri */
 export const OSMODE_BITS = { end: 1, mid: 2, center: 4, node: 8, quad: 16, int: 32, ins: 64, per: 128, tan: 256, nea: 512, app: 2048, ext: 4096, par: 8192 };
 export const OSMODE_OFF = 16384;
-/** Önceki sürümle aynı davranış: uç, orta, merkez, düğüm, çeyrek, kesişim, ekleme */
-export const DEFAULT_OSMODE = 127;
+/** AutoCAD varsayılanı 4133 (Ü1.1): uç, merkez, kesişim, uzantı. Kayıtlı tercihi olan kullanıcının maskesi korunur. */
+export const DEFAULT_OSMODE = 4133;
 export const SNAP_KINDS = Object.keys(OSMODE_BITS);
 /** Yalnız yeni (bu modülün hesapladığı) türler */
 export const EXTRA_KINDS = ['per', 'tan', 'nea', 'app', 'ext', 'par'];

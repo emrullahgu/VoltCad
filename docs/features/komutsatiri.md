@@ -46,7 +46,7 @@ Panel alanı odaktayken de bir komut çalışıyorsa Esc onu iptal eder. **PLINE
 **F3** OSNAP, **F7** ızgara, **F8** ORTHO, **F10** POLAR, **F11** OTRACK, **F12** DYN. Bu tuşlar komut satırı ya da panel alanı odaktayken de çalışır. Ortho ve Polar birlikte açık kalamaz: biri açılınca diğeri kapanır.
 
 ## Varsayılanlar (yeni kurulum)
-POLAR ve OTRACK açık, ORTHO kapalı, polar artım açısı (POLARANG) 90°. Kayıtlı tercihi olan kullanıcıda kendi ayarı korunur. Eski bir hatayla hem Ortho hem Polar açık kaydedildiyse Ortho öncelikli olur.
+POLAR ve OTRACK açık, ORTHO kapalı, polar artım açısı (POLARANG) 90°, sürekli nesne yakalama OSMODE = 4133 (uç, merkez, kesişim, uzantı). Kayıtlı tercihi olan kullanıcıda kendi ayarı korunur. Eski bir hatayla hem Ortho hem Polar açık kaydedildiyse Ortho öncelikli olur.
 
 ## Sağ tık
 Varsayılan: sağ tık her yerde **Enter**. Boşta son komutu tekrarlar, komutta istemi bitirir. **SHORTCUTMENU** ile değişir:
