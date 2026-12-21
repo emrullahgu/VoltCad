@@ -33,7 +33,7 @@ export const DEFAULT_OPTIONS = Object.freeze({ maxLights: 8, ao: true, shadows: 
  */
 export const SUN_NORMAL_LUX = 100000;
 /** Stüdyo kipi (sahnede ışık ve güneş yoksa): ana yönlü ışığın göreli şiddeti ve yönü (Viewer3D'nin varsayılan ışığıyla aynı yön) */
-export const STUDIO = Object.freeze({ keyIntensity: 1.6, keyDir: [1, -1.4, 2], envIntensity: 1 });
+export const STUDIO = Object.freeze({ keyIntensity: 1.2, keyDir: [1, -1.4, 2], envIntensity: 0.8 });
 /** Fotometrik kipte ortam (IBL) dolgusunun pozlama doygunluk ışıklılığına oranı (görsel; çok kutulu odada köşeler kapkara kalmasın) */
 export const PHOTO_FILL = 0.03;
 
