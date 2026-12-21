@@ -1,6 +1,6 @@
 // VoltCAD Viewer — masaüstü kabuğu (Electron): Windows, macOS ve Linux
 // İşletim sistemine bağlı kararlar (komut satırı / Finder ile dosya açma, menü, simge, app:// yol çözümü) electron/platform.cjs içinde.
-const { app, BrowserWindow, dialog, ipcMain, protocol, net, shell, Menu, session } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain: rawIpcMain, protocol, net, shell, Menu, session } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
@@ -8,6 +8,10 @@ const plat = require('./platform.cjs');
 // Ana süreç metinleri: src/locales/<dil>/*.json ile aynı katalog (çıkarıcı işareti: from 'i18n')
 const i18n = require('./i18n.cjs');
 const { t } = i18n;
+// Ü0 güvenlik (electron/security.cjs): gezinme / pencere kilidi (Y-1), düz IPC kanallarında gönderen denetimi (Y-2),
+// varsayılan-ret izin işleyicisi (O-3). Aşağıdaki ipcMain.handle/on çağrıları bu sarmalayıcıdan geçer.
+const sec = require('./security.cjs');
+const ipcMain = sec.guardIpc(rawIpcMain, { getWin: () => win });
 
 const PLATFORM = process.platform; // yüklemede bir kez okunur (testler platformu taklit eder)
 
@@ -191,11 +195,8 @@ function createWindow() {
   // yeniden yükleme / gezinme: yeni sayfa abone olana kadar dosyalar bekletilir ('renderer-ready' IPC'si aşağıda)
   win.webContents.on('did-start-loading', () => { rendererReady = false; });
   win.webContents.on('did-finish-load', () => { if (!profileLoadRefreshed) { profileLoadRefreshed = true; writeProfileMarker(); } }); // profil işaretçisi (profile-lock); dosya açma 'renderer-ready' ile
-  // Dış bağlantıları varsayılan tarayıcıda aç
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//.test(url)) { shell.openExternal(url); return { action: 'deny' }; }
-    return { action: 'allow' };
-  });
+  // Y-1: app://local/ dışına gezinme yok, window.open her zaman ret (http/https dış tarayıcıda açılır), <webview> yok
+  sec.lockWebContents(win.webContents, { openExternal: (u) => shell.openExternal(u) });
   win.on('focus', () => { checkWatched(); if (heldLocks.size && Date.now() - lastBeat > 60000) heartbeat(); }); // odakta: dış değişiklik + kilit kaybı
   win.on('close', (e) => {
     if (!state.dirty) return;
@@ -284,6 +285,8 @@ else {
     });
     // Çıkış kapısı: izin listesi dışındaki http/https/ws/wss isteği kesilir (electron/ipc/egress.cjs, docs/features/privacy.md)
     try { egressIpc.installFilter(session.defaultSession); } catch (err) { console.error('Çıkış süzgeci kurulamadı', err); }
+    // Ü0 (Y-1, O-3): sonradan açılan her webContents da kilitlenir; izin istekleri varsayılan ret
+    try { sec.installAppGuards(app, { openExternal: (u) => shell.openExternal(u) }); sec.installPermissionHandlers(session.defaultSession); } catch (err) { console.error('Güvenlik işleyicileri kurulamadı', err); }
     // Windows / Linux: menü çubuğu yok. macOS: rol tabanlı en küçük menü (Cmd+C/V/Q için şart)
     buildMenu();
     i18n.onLangChange(() => { if (profileMarkerWritten) writeProfileMarker(); }); // açılış iletişim kutusu sonraki açılışta aynı dilde
@@ -302,7 +305,7 @@ else {
 // kabul edilir (electron/ipc/_hub.cjs). Aşağıdaki düz kanallar bundan bağımsızdır ve değişmez.
 const ipcHub = require('./ipc/_hub.cjs');
 const egressIpc = require('./ipc/egress.cjs');
-const hub = ipcHub.createHub(ipcMain, { app, net, dialog, shell, t, getWin: () => win, userData: () => app.getPath('userData') });
+const hub = ipcHub.createHub(ipcMain.raw, { app, net, dialog, shell, t, getWin: () => win, userData: () => app.getPath('userData') }, { isTrustedSender: (e) => sec.isTrustedSender(e, () => win) });
 hub.loadDir(path.join(__dirname, 'ipc'));
 hub.attach();
 
@@ -356,11 +359,14 @@ ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters }) 
 // arayüz dili (preload kayıtlı tercihi açılışta ve DIL ile değişince gönderir)
 ipcMain.on('i18n:set', (_e, code) => { i18n.setLang(code); });
 
-ipcMain.on('set-state',(_e, s) => { state = { ...state, ...s }; if (win && s.title) win.setTitle(s.title); });
+ipcMain.on('set-state', (_e, s0) => { const s = sec.statePatch(s0); state = { ...state, ...s }; if (win && s.title) win.setTitle(s.title); });
 
-ipcMain.handle('print-image', async (_e, { dataUrl, title }) => {
-  const pw = new BrowserWindow({ show: false, webPreferences: { sandbox: true } });
-  const html = `<!doctype html><title>${String(title).replace(/[<>&]/g, '')}</title><style>@page{size:A3 landscape;margin:8mm}html,body{margin:0;height:100%}body{display:grid;place-items:center}img{max-width:100%;max-height:100vh;object-fit:contain}</style><img src="${dataUrl}">`;
+ipcMain.handle('print-image', async (_e, req) => {
+  const pl = sec.printPayload(req); // Y-2: yalnız data:image/(png|jpeg|webp);base64, boyut sınırlı
+  if (!pl) throw new Error(t('Yazdırma verisi geçersiz'));
+  const pw = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false } });
+  sec.lockWebContents(pw.webContents);
+  const html = sec.printHtml(pl);
   await pw.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
   pw.webContents.print({ printBackground: true }, () => pw.close());
 });

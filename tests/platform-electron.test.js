@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import url from 'node:url';
 import Module, { createRequire } from 'node:module';
+import { appIpc } from './_ipc-event.js';
 
 const require = createRequire(import.meta.url);
 const tmpDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'vc-plat-'));
@@ -35,7 +36,7 @@ function loadMain(tmp, { argv } = {}) {
       on: (n, f) => { appOn[n] = f; }, whenReady: () => readyP,
     },
     protocol: { registerSchemesAsPrivileged() {}, handle() {} },
-    ipcMain: { handle() {}, on: (n, f) => { ipcOn[n] = f; } },
+    ipcMain: { handle() {}, on: appIpc(ipcOn, () => fakeWin.webContents) },
     dialog: { showErrorBox: (t, m) => { throw new Error(`${t}: ${m}`); } },
     BrowserWindow: function () { return fakeWin; }, shell: {}, net: {},
     Menu: { setApplicationMenu: (m) => menus.push(m), buildFromTemplate: (tpl) => ({ tpl }) },

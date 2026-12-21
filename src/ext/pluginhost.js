@@ -9,12 +9,13 @@
 //   SECURELOAD (GUVENLIYUKLE)                0/1/2 — düşürmek onay ister (SETVAR / LISP / eklenti API'si değiştiremez)
 //   TRUSTEDPATHS (GUVENILIRYOLLAR)           güvenilir klasörler (';' ayrılmış, sonda "\..." alt klasörleri kapsar)
 //   TRUSTEDKEYS (GUVENILIRANAHTARLAR)        güvenilir Ed25519 yayımcı anahtarları
-//   LISPTRUST (LISPGUVEN)                    otomatik yüklemeye güvenilen LISP dosya özetleri
+//   LISPTRUST (LISPGUVEN)                    güvenilen LISP ve betik dosya özetleri (otomatik yükleme, elle açılan .lsp / .scr)
 // Ayarlar çizime (.vcad / DXF) YAZILMAZ: bir çizim güvenlik düzeyini düşüremesin diye bu cihazda (localStorage) tutulur.
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerSysvar, registerInit,
-  registerLispAutoloadGuard, getApi, getHost, registry, egressSend,
+  registerLispAutoloadGuard, registerLispOpenGuard, getApi, getHost, registry, egressSend,
 } from '../ext-api.js';
+import { decideExecOpen, execInTrustedPath, scriptPreview, lispSaves, createSaveGate } from '../lispguard.js';
 import { COMMANDS } from '../editor.js';
 import * as P from '../plugin-host.js';
 import { t, tn, numLocale } from '../i18n.js';
@@ -47,7 +48,7 @@ const lispTrust = () => { const k = readJson(KEY_LISP, []); return Array.isArray
 // değer yalnız SECURELOAD / TRUSTEDPATHS komutlarıyla (gerektiğinde onayla) değişir.
 const deny = (n) => () => { throw new Error(t('{name} güvenlik nedeniyle yalnız {name} komutuyla değiştirilebilir', { name: n })); };
 const svSecure = registerSysvar('SECURELOAD', { type: 'int', init: SEC.secureload, desc: t('Eklenti / otomatik LISP güvenli yükleme düzeyi (0, 1, 2)'), normalize: deny('SECURELOAD') });
-const svPaths = registerSysvar('TRUSTEDPATHS', { type: 'string', init: SEC.trustedPaths, desc: t('Güvenilir eklenti klasörleri (; ile ayrılmış, sonda \\... alt klasörler)'), normalize: deny('TRUSTEDPATHS') });
+const svPaths = registerSysvar('TRUSTEDPATHS', { type: 'string', init: SEC.trustedPaths, desc: t('Güvenilir eklenti, LISP ve betik klasörleri (; ile ayrılmış, sonda \\... alt klasörler)'), normalize: deny('TRUSTEDPATHS') });
 function setSecureload(v) { SEC.secureload = P.normSecureload(v); svSecure.value = SEC.secureload; saveSec(); }
 function setTrustedPaths(s) { const w = []; const e = P.parseTrustedPaths(s, w); SEC.trustedPaths = P.formatTrustedPaths(e); svPaths.value = SEC.trustedPaths; saveSec(); return w; }
 
@@ -529,14 +530,25 @@ async function keysDialog() {
   if (again) { await again(); return keysDialog(); }
 }
 
+// LISPTRUST kaydı: {hash, name, at, kind: 'autoload' | 'lsp' | 'scr'} (eski kayıtlarda kind yok → otomatik yükleme)
+const TRUST_KINDS = new Set(['autoload', 'lsp', 'scr']);
+function trustHash(hash, name, kind) {
+  writeJson(KEY_LISP, [...lispTrust().filter((x) => x.hash !== hash), { hash, name: String(name).slice(0, 120), at: Date.now(), kind: TRUST_KINDS.has(kind) ? kind : 'autoload' }]);
+}
+function trustKindLabel(x) {
+  const k = TRUST_KINDS.has(x?.kind) ? x.kind : 'autoload';
+  return k === 'scr' ? t('betik') : k === 'lsp' ? t('LISP') : t('otomatik yükleme');
+}
+
 async function lispTrustDialog() {
   const { h } = H(); const openDlg = openQ;
   let again = false;
   await openDlg((f, resolve, close) => {
     const list = lispTrust();
-    add(f, h('h2', {}, t('Otomatik yüklemeye güvenilen LISP dosyaları')),
-      list.length ? h('div', {}, ...list.map((x) => h('div', { class: 'layer', style: 'grid-template-columns:1fr auto auto' }, h('span', { class: 'name', title: x.hash }, x.name), h('span', { class: 'cnt' }, x.hash.slice(0, 12)), h('button', { class: 'btn small danger', type: 'button', onclick: () => { writeJson(KEY_LISP, lispTrust().filter((y) => y.hash !== x.hash)); again = true; resolve(null); close(); } }, '×')))) : h('p', { class: 'muted' }, t('Liste boş.')),
-      h('p', { class: 'note' }, t('Güven dosya içeriğinin SHA-256 özetine verilir: dosya değişirse açılışta yeniden sorulur.')),
+    add(f, h('h2', {}, t('Güvenilen LISP ve betik dosyaları')),
+      list.length ? h('div', {}, ...list.map((x) => h('div', { class: 'layer', style: 'grid-template-columns:1fr auto auto' }, h('span', { class: 'name', title: x.hash }, x.name), h('span', { class: 'cnt', title: x.hash }, `${trustKindLabel(x)} · ${x.hash.slice(0, 12)}`), h('button', { class: 'btn small danger', type: 'button', onclick: () => { writeJson(KEY_LISP, lispTrust().filter((y) => y.hash !== x.hash)); again = true; resolve(null); close(); } }, '×')))) : h('p', { class: 'muted' }, t('Liste boş.')),
+      h('p', { class: 'note' }, t('Güven dosya içeriğinin SHA-256 özetine verilir: dosya değişirse yeniden sorulur. Listeden çıkarılan dosya (otomatik yüklenen LISP, elle açılan LISP ya da betik önizlemesi) bir sonraki açılışta yine sorulur.')),
+      h('p', { class: 'note' }, t('Bir klasördeki tüm dosyalara güvenmek için TRUSTEDPATHS kullanın.')),
       h('div', { class: 'actions' }, btn(t('Tümünü unut'), () => { writeJson(KEY_LISP, []); again = true; resolve(null); close(); }), btn(t('Kapat'), () => { resolve(null); close(); }, 'btn primary')));
   });
   if (again) return lispTrustDialog();
@@ -561,9 +573,79 @@ export async function lispGuard(name, code) {
         btn(t('Bir kez yükle'), () => { resolve('once'); close(); }),
         btn(t('Her zaman yükle'), () => { resolve('always'); close(); }, 'btn primary')));
   }));
-  if (r === 'always') { writeJson(KEY_LISP, [...lispTrust().filter((x) => x.hash !== hash), { hash, name: String(name).slice(0, 120), at: Date.now() }]); return true; }
+  if (r === 'always') { trustHash(hash, name, 'autoload'); return true; }
   return r === 'once';
 }
+
+// ---------------------------------------------------------------- Ü0 Y-3: elle açılan LISP / betik ve betikten kaydetme
+// src/lispguard.js kararları; AutoCAD "Security - Unsigned Executable File" sorusunun karşılığı. Güven, otomatik yükleme
+// ile aynı listeye (LISPTRUST, içerik SHA-256 özeti, kind: 'lsp' | 'scr') verilir; TRUSTEDPATHS klasörleri sorulmaz. DOM yokken soru sorulamaz: güvenilmeyen dosya reddedilir.
+const saveGate = createSaveGate();
+export async function lispOpenGuard(req) {
+  const kind = req && req.kind, name = String((req && req.name) || '');
+  if (kind === 'save') {
+    if (SEC.secureload === 0 || saveGate.allowed) return true;
+    if (!HAS_DOM || !H()?.openDlg) return false;
+    const path = req.path ? String(req.path) : '';
+    const r = await queued(() => H().openDlg((f, resolve, close) => {
+      const { h } = H();
+      add(f, h('h2', {}, t('Betik çizimi kaydetmek istiyor')),
+        h('p', {}, path ? t('Çalışan betik ya da LISP, çizimi şu dosyanın üzerine kaydetmek istiyor: {path}', { path }) : t('Çalışan betik ya da LISP çizimi kaydetmek istiyor ({name}).', { name })),
+        h('p', { class: 'note' }, t('Bir betiğin sizden habersiz kaydetmesi, açtığınız dosyanın bozulmuş hâliyle değişmesine yol açabilir.')),
+        h('div', { class: 'actions' },
+          btn(t('Bu oturumda hep izin ver'), () => { resolve('session'); close(); }),
+          btn(t('Kaydet'), () => { resolve('once'); close(); }),
+          btn(t('Kaydetme'), () => { resolve('no'); close(); }, 'btn primary')));
+    }));
+    if (r === 'session') { saveGate.allowSession(); return true; }
+    return r === 'once';
+  }
+  if (kind !== 'lsp' && kind !== 'scr') return false;
+  const code = String((req && req.code) ?? '');
+  const hash = P.sha256Hex(code);
+  // AutoCAD: TRUSTEDPATHS içindeki klasörden açılan dosya SECURELOAD 1 ve 2'de sormadan yüklenir (yalnız masaüstü disk yolu)
+  const inTrustedPath = !!req.path && execInTrustedPath(String(req.path), SEC.trustedPaths);
+  const d = decideExecOpen({ secureload: SEC.secureload, hash, trusted: lispTrust().map((x) => x.hash), inTrustedPath });
+  if (d === 'load') return true;
+  if (d === 'block') {
+    toast(kind === 'lsp'
+      ? t('{name}: SECURELOAD=2 — güvenilir konumda olmayan LISP yüklenmedi (klasörü TRUSTEDPATHS ile ekleyin; SECURELOAD 1 iken sorulur)', { name })
+      : t('{name}: SECURELOAD=2 — güvenilir konumda olmayan betik çalıştırılmadı (klasörü TRUSTEDPATHS ile ekleyin; SECURELOAD 1 iken sorulur)', { name }), true);
+    return false;
+  }
+  if (!HAS_DOM || !H()?.openDlg) return false;
+  const r = await queued(() => H().openDlg((f, resolve, close) => {
+    const { h } = H();
+    const hashNote = h('p', { class: 'muted' }, t('Bu dosyaya henüz güvenmediniz ya da dosya son onaydan sonra değişti. SHA-256: {v}…', { v: hash.slice(0, 16) }));
+    if (kind === 'lsp') {
+      const lines = code.split('\n').length;
+      add(f, h('h2', {}, t('Güvenlik — LISP dosyası')),
+        h('p', {}, t('"{name}" yüklensin mi? ({lines} satır)', { name, lines })), hashNote,
+        h('p', { class: 'note' }, t('LISP korumalı alanda çalışır (disk / ağ yok) ama çizimi değiştirebilir, komut tanımlayabilir ve çizimi kaydedebilir. Yalnız güvendiğiniz kaynaktan gelen dosyaları yükleyin.')),
+        lispSaves(code) ? h('p', { class: 'note', style: 'color:var(--danger, #e66)' }, t('Dikkat: dosya çizimi kaydetme komutu (QSAVE / SAVE) içeriyor.')) : null,
+        h('div', { class: 'actions' },
+          btn(t('Her zaman yükle'), () => { resolve('always'); close(); }),
+          btn(t('Bir kez yükle'), () => { resolve('once'); close(); }),
+          btn(t('Yükleme'), () => { resolve('no'); close(); }, 'btn primary')));
+    } else {
+      const pv = scriptPreview(code);
+      add(f, h('h2', {}, t('Betik önizleme — {name}', { name })),
+        h('p', {}, tn('Betik {n} satır. Çalıştırmadan önce içeriğini gözden geçirin:', pv.total, { n: pv.total })),
+        h('pre', { class: 'result', style: 'max-height:300px;overflow:auto;white-space:pre;font-family:var(--font-mono);font-size:11px;margin:6px 0' }, pv.text),
+        pv.more ? h('p', { class: 'muted' }, tn('… ve {n} satır daha', pv.more, { n: pv.more })) : null,
+        hashNote,
+        pv.saves ? h('p', { class: 'note', style: 'color:var(--danger, #e66)' }, t('Dikkat: betik çizimi kaydetme komutu (QSAVE / SAVE) içeriyor.')) : null,
+        pv.lisp ? h('p', { class: 'note' }, t('Betik LISP ifadeleri içeriyor.')) : null,
+        h('div', { class: 'actions' },
+          btn(t('Her zaman çalıştır'), () => { resolve('always'); close(); }),
+          btn(t('Bir kez çalıştır'), () => { resolve('once'); close(); }),
+          btn(t('İptal'), () => { resolve('no'); close(); }, 'btn primary')));
+    }
+  }));
+  if (r === 'always') { trustHash(hash, name, kind); return true; }
+  return r === 'once';
+}
+registerLispOpenGuard(lispOpenGuard);
 
 // ---------------------------------------------------------------- "Eklentiler" sekmesi (bildirimsel paneller)
 let tabEl = null;

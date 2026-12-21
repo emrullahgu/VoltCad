@@ -27,7 +27,7 @@ sürümlü bir ileti protokolüyle konuşur. Ne yapabilecekleri manifestte isted
 | `SECURELOAD` (`GUVENLIYUKLE`) | Komut satırında `0/1/2`; düşürmek onay ister |
 | `TRUSTEDPATHS` (`GUVENILIRYOLLAR`) | Güvenlik iletişim kutusu: SECURELOAD + güvenilir klasörler |
 | `TRUSTEDKEYS` (`GUVENILIRANAHTARLAR`) | Güvenilir yayımcı anahtarları (Ed25519 genel anahtarı, base64) |
-| `LISPTRUST` (`LISPGUVEN`) | Otomatik yüklemeye güvenilen LISP dosya özetleri (listele, unut) |
+| `LISPTRUST` (`LISPGUVEN`) | Güvenilen LISP ve betik dosya özetleri: otomatik yükleme, elle açılan `.lsp` / `.scr` (listele, unut) |
 
 "Araçlar ▾" menüsünde "Eklenti yöneticisi…", sağ panelde "Eklentiler" sekmesi (eklentilerin panelleri) vardır.
 `APPLOAD` eskisi gibi LISP sekmesini açar (değişmedi).
@@ -188,8 +188,9 @@ yazılıp yeniden adlandırılır; böylece yerinde bir bağ (sembolik / sabit) 
 LISP sekmesindeki kütüphanede "Açılışta otomatik yükle" işaretli dosyalar (acad.lsp benzeri) artık açılışta
 `registerLispAutoloadGuard` koruyucusundan geçer. Güven **dosya içeriğinin SHA-256 özetine** verilir (`decideLispAutoload`):
 SECURELOAD = 0 → yüklenir; özet güvenilir listedeyse → yüklenir; SECURELOAD = 2 → yüklenmez; SECURELOAD = 1 → "Yükleme /
-Bir kez yükle / Her zaman yükle" sorulur. Dosya değişirse yeniden sorulur. Kullanıcının elle yüklediği LISP (APPLOAD, LISP sekmesi,
-dosya açma) sorulmaz — davranış değişmedi. Koruyucu hata verirse dosya yüklenmez.
+Bir kez yükle / Her zaman yükle" sorulur. Dosya değişirse yeniden sorulur. Koruyucu hata verirse dosya yüklenmez.
+Ü0 (Y-3) ile elle açılan LISP (APPLOAD, LISP sekmesi, dosya açma) ve `.scr` betikleri de aynı kurala ve aynı güvenilir listeye
+bağlandı; yeni kütüphane kaydı otomatik yüklemeye eklenmez, betikten kayıt onay ister. Ayrıntı: `docs/features/security.md`.
 
 ## Saklama yerleri
 
