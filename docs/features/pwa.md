@@ -34,6 +34,9 @@ Electron'a özel düz JSON kataloglar (`locales/`), `.md/.txt` belge ve kaynak m
 Kullanılan gruplar `voltcad-pwa-meta` önbelleğinde işaretlenir. Yeni sürüm kurulurken çekirdek ve **daha önce kullanılan
 gruplar** indirilir; böylece güncellemeden sonra da DWG ve seçili dil çevrimdışı çalışır. İsteğe bağlı grup indirilemezse
 kurulum yine tamamlanır (en iyi çaba); çekirdek dosyalarından biri inmezse kurulum düşer ve eski sürüm çalışmaya devam eder.
+Kurulum indirmeleri HTTP önbelleğini atlar (`cache: 'reload'`): `index.html`, manifest ve `public/` dosyaları karmasızdır;
+tarayıcı önbelleğindeki eski `index.html` yeni sürümün önbelleğine girseydi eski karmalı dosyalara bağlanır, eski önbellek
+etkinleşmede silinince çevrimdışı açılış bozulurdu.
 
 İlk ziyarette katalog parçaları SW sayfayı denetlemeden önce iner ve yakalanmaz; `src/ext/pwa.js` SW hazır olunca etkin dilin
 grubunu önbelleğe ister (`PWA_CACHE`). Dil değişince aynı şey yapılır.

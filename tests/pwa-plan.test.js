@@ -220,8 +220,8 @@ function makeSwEnv({ scope = 'https://ex.test/app/', network = {} } = {}) {
     constructor() { this.m = new Map(); }
     async match(r, o = {}) { const k = keyOf(r, !!o.ignoreSearch); for (const [kk, v] of this.m) if ((o.ignoreSearch ? kk.split('?')[0] : kk) === k) return v.clone(); return undefined; }
     async put(r, res) { this.m.set(keyOf(r), res); }
-    async add(r) { const res = await env.fetch(typeof r === 'string' ? new Request(new URL(r, scope).href) : r); if (!res.ok) throw new Error('bad'); this.m.set(keyOf(r), res); }
-    async addAll(list) { for (const r of list) await this.add(new URL(r, scope).href); }
+    async add(r) { const req = typeof r === 'string' ? new Request(new URL(r, scope).href) : r; env.modes.push(req.cache); const res = await env.fetch(req); if (!res.ok) throw new Error('bad'); this.m.set(keyOf(r), res); }
+    async addAll(list) { for (const r of list) await this.add(typeof r === 'string' ? new URL(r, scope).href : r); }
     async keys() { return [...this.m.keys()].map((u) => new Request(u)); }
     async delete(r, o = {}) { const k = keyOf(r, !!o.ignoreSearch); let hit = false; for (const kk of [...this.m.keys()]) if ((o.ignoreSearch ? kk.split('?')[0] : kk) === k) { this.m.delete(kk); hit = true; } return hit; }
   }
@@ -234,7 +234,7 @@ function makeSwEnv({ scope = 'https://ex.test/app/', network = {} } = {}) {
   const listeners = {};
   const fetched = [];
   const env = {
-    fetched, stores, listeners,
+    fetched, stores, listeners, modes: [],
     offline: false,
     async fetch(req) {
       const url = typeof req === 'string' ? req : req.url;
@@ -280,6 +280,7 @@ test('SW davranışı: kurulumda çekirdek, ilk kullanımda grup + işaret, yeni
   assert.equal(env.skipped || 0, 0, 'kurulumda skipWaiting çağrılmaz');
   const v1 = env.stores.get('voltcad-v1');
   assert.equal(v1.m.size, p.core.length, 'yalnız çekirdek');
+  assert.ok(env.modes.length >= p.core.length && env.modes.every((m) => m === 'reload'), 'kurulum indirmeleri HTTP önbelleğini atlar (cache: reload)');
   assert.ok(!env.fetched.some((u) => u.includes('libredwg') || u.includes('/assets/core-')), 'isteğe bağlı dosya kurulumda inmez');
   await fire(env, 'activate');
 
@@ -338,6 +339,7 @@ test('SW davranışı: kurulumda çekirdek, ilk kullanımda grup + işaret, yeni
   assert.equal(env2.skipped || 0, 0);
   const v2 = env2.stores.get('voltcad-v2');
   assert.ok(await v2.match('https://ex.test/app/wasm/libredwg-write.wasm'), 'kullanılan dwg grubu yeniden indirildi');
+  assert.ok(env2.modes.every((m) => m === 'reload'), 'grup yeniden indirmesi de HTTP önbelleğini atlar');
   assert.ok(await v2.match('https://ex.test/app/assets/net-GGGGGGGG.js'), 'kullanılan dil grubu');
   assert.equal(await v2.match('https://ex.test/app/assets/core-HHHHHHHH.js'), undefined, 'kullanılmayan dil inmez');
   assert.ok(env2.stores.has('voltcad-v1'), 'etkinleşmeden önce eski önbellek durur');

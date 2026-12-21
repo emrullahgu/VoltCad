@@ -241,6 +241,9 @@ const GROUPS = ${JSON.stringify(G)};
 const GROUP_BYTES = ${JSON.stringify(B)};
 const CORE_BYTES = ${Number(coreBytes) || 0};
 const abs = (p) => new URL(p, self.registration.scope).href;
+// HTTP önbelleği atlanır: index.html/manifest/public dosyaları karmasızdır; eski yanıt yeni sürümün önbelleğine girerse
+// (ör. GitHub Pages max-age) eski karmalı dosyalara bağlanır ve etkinleşmede eski önbellek silinince çevrimdışı açılış bozulur.
+const fresh = (p) => new Request(abs(p), { cache: 'reload' });
 const SCOPE_PATH = new URL(self.registration.scope).pathname;
 const GROUP_OF = new Map();
 for (const [g, l] of Object.entries(GROUPS)) for (const f of l) GROUP_OF.set(abs(f), g);
@@ -264,7 +267,7 @@ async function cacheGroups(gs, onProgress) {
   const files = [...new Set(gs.flatMap((g) => GROUPS[g] || []))];
   let done = 0, failed = 0;
   for (const f of files) {
-    try { if (!(await c.match(abs(f), { ignoreSearch: true }))) await c.add(abs(f)); } catch (_) { failed++; }
+    try { if (!(await c.match(abs(f), { ignoreSearch: true }))) await c.add(fresh(f)); } catch (_) { failed++; }
     done++;
     if (onProgress) onProgress({ done, total: files.length, failed });
   }
@@ -280,7 +283,7 @@ async function status() {
 self.addEventListener('install', (e) => {
   // Çekirdek atomik; daha önce kullanılan isteğe bağlı gruplar en iyi çabayla (başarısızlık kurulumu durdurmaz).
   // Bekleme atlanmaz: yeni sürüm, sayfadaki "Yeni sürüm hazır — yenile" bildirimiyle kullanıcı onayıyla etkinleşir.
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS))
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map(fresh)))
     .then(() => usedGroups()).then((gs) => cacheGroups(gs.filter((g) => GROUPS[g])).catch(() => {})));
 });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== OCCT_CACHE && k !== META).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
