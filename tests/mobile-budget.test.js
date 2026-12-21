@@ -155,6 +155,7 @@ test('decide: gerçek nesne sayısı tahminin yerine geçer; escalated yalnız y
 
 test('countEntities: model + blok tanımları; tanınmayan girdi 0', () => {
   assert.equal(countEntities({ entities: [1, 2, 3], blocks: [{ entities: [1, 2] }, { name: 'B' }, null] }), 5);
+  assert.equal(countEntities({ entities: [1, 2], blocks: [{ name: '*Model_Space', entities: [1, 2] }, { name: '*Paper_Space0', entities: [3] }, { name: 'PRIZ', entities: [4] }] }), 3, 'model/kâğıt alanı blok kayıtları db.entities ile yinelenir');
   assert.equal(countEntities(null), 0);
   assert.equal(countEntities({ entities: 'x' }), 0);
 });

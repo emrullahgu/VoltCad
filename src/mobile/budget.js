@@ -5,7 +5,7 @@
 //   1. dosya boyutu ve türü (DWG / DXF) → nesne sayısı tahmini (ayrıştırmadan önce),
 //   2. gerçek nesne sayısı (ayrıştırmadan sonra; varsa tahminin yerine geçer),
 //   3. cihaz bilgisi: W3C Device Memory API (`navigator.deviceMemory`, GiB, ikinin kuvvetine yuvarlanmış; Chromium
-//      tarayıcılarında 0,25…8 aralığına kırpılır), platform (src/platform.js algılaması), çekirdek sayısı ve varsa
+//      tarayıcılarında kabaca yuvarlanır ve kırpılır; üst sınır sürüme göre değişir, ör. 8 ya da 32), platform (src/platform.js algılaması), çekirdek sayısı ve varsa
 //      Chromium'a özgü `performance.memory.jsHeapSizeLimit` (standart dışı).
 //
 // Kademeler: ok → bilgi → uyari → kritik ("üç kademeli uyarı": bilgi, uyarı, kritik). Kritik kademede açılış onay ister.
@@ -188,12 +188,15 @@ export function decide(input = {}) {
 
 /**
  * Ayrıştırılmış çizimdeki nesne sayısı (model + kâğıt alanı + blok tanımları). libredwg-web çıktısı (src/parsecore.js):
- * `db.entities[]`, `db.blocks[].entities[]`. Tanınmayan biçimde 0.
+ * `db.entities[]`, `db.blocks[].entities[]`. *Model_Space / *Paper_Space blok kayıtları db.entities'teki nesneleri
+ * yineler; sayılmaz. Tanınmayan biçimde 0.
  */
 export function countEntities(db) {
   if (!db || typeof db !== 'object') return 0;
   let n = Array.isArray(db.entities) ? db.entities.length : 0;
-  for (const b of Array.isArray(db.blocks) ? db.blocks : []) if (b && Array.isArray(b.entities)) n += b.entities.length;
+  for (const b of Array.isArray(db.blocks) ? db.blocks : []) {
+    if (b && Array.isArray(b.entities) && !/^\*(model|paper)_space/i.test(String(b.name || ''))) n += b.entities.length;
+  }
   return n;
 }
 

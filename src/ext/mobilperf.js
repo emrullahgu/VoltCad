@@ -207,6 +207,7 @@ async function showBudget() {
   const msg = h('div', { class: 'muted' });
   await host.openDlg((f, resolve, close) => {
     f.append(
+      ...[
       h('h2', {}, t('Bellek bütçesi')),
       h('table', {}, ...rows),
       D?.profile?.suggestDesktop ? h('p', {}, t('Bu çizim bu cihaz için büyük: görüntüleme ve ölçme için uygundur, düzenleme ve ağır hesaplar için masaüstü sürümü önerilir.')) : null,
@@ -219,6 +220,7 @@ async function showBudget() {
           try { await navigator.clipboard.writeText(out.value); msg.textContent = t('Ölçüm satırı panoya kopyalandı'); } catch { out.select(); msg.textContent = t('Pano kullanılamadı; metni seçip kopyalayın'); }
         } }, t('Ölçüm satırını kopyala')),
         h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat'))),
+      ].filter(Boolean), // host.h null çocukları metin olarak yazar
     );
   });
 }
