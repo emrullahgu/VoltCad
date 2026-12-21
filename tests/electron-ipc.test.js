@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import Module, { createRequire } from 'node:module';
 import { tmpDir } from './_env.js';
+import { appIpc } from './_ipc-event.js';
 
 test('save-file: güvenilmeyen yola pencere açmadan yazılmaz; open-path yalnız güvenilir yolları okur', async () => {
   const tmp = tmpDir('vc-ipc-');
@@ -15,7 +16,7 @@ test('save-file: güvenilmeyen yola pencere açmadan yazılmaz; open-path yalnı
   const fake = {
     app: { isPackaged: false, getPath: () => path.join(tmp, 'userData'), requestSingleInstanceLock: () => false, quit() {}, on() {}, whenReady: () => new Promise(() => {}) },
     protocol: { registerSchemesAsPrivileged() {}, handle() {} },
-    ipcMain: { handle: (n, f) => { handlers[n] = f; }, on() {} },
+    ipcMain: { handle: appIpc(handlers), on() {} },
     dialog: {
       showSaveDialog: async (_w, o) => { calls.save.push(o); return chosen ? { canceled: false, filePath: chosen } : { canceled: true }; },
       showOpenDialog: async () => ({ canceled: false, filePaths: [opened] }),

@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import Module, { createRequire } from 'node:module';
 import { budget, tmpDir } from './_env.js';
+import { appIpc } from './_ipc-event.js';
 
 const require = createRequire(import.meta.url);
 const V = require('../electron/vclock.cjs');
@@ -26,7 +27,7 @@ function loadMain(tmp) {
       on: (ev, f) => { appEvents[ev] = f; }, whenReady: () => Promise.resolve(),
     },
     protocol: { registerSchemesAsPrivileged() {}, handle() {} },
-    ipcMain: { handle: (n, f) => { handlers[n] = f; }, on() {} },
+    ipcMain: { handle: appIpc(handlers, () => fakeWin.webContents), on() {} },
     dialog: {
       showSaveDialog: async (_w, o) => { ctl.saves.push(o); return ctl.chosen ? { canceled: false, filePath: ctl.chosen } : { canceled: true }; },
       showOpenDialog: async () => (ctl.opened ? { canceled: false, filePaths: [ctl.opened] } : { canceled: true, filePaths: [] }),

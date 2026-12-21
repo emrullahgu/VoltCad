@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import Module, { createRequire } from 'node:module';
+import { appIpc } from './_ipc-event.js';
 
 const require = createRequire(import.meta.url);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -51,7 +52,7 @@ function loadMain(tmp, { argv = null, packaged = true } = {}) {
       quit() {}, on: (ev, f) => { appEvents[ev] = f; }, whenReady: () => readyP,
     },
     protocol: { registerSchemesAsPrivileged() {}, handle() {} },
-    ipcMain: { handle() {}, on: (n, f) => { ons[n] = f; } },
+    ipcMain: { handle() {}, on: appIpc(ons, () => windows.at(-1)?.webContents) },
     dialog: { showErrorBox: (t, m) => { throw new Error(`${t}: ${m}`); } },
     BrowserWindow: FakeWindow, shell: {}, net: {}, session: { defaultSession: { webRequest: { onBeforeRequest() {} } } },
     Menu: { setApplicationMenu() {}, buildFromTemplate: (t) => ({ t }) },
