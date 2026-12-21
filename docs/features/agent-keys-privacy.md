@@ -159,7 +159,8 @@ agentPrivacy()?.redactor().redactText('...');   // proje kapsamındaki gizleyici
 
 ## Doğrulanmamış olanlar
 
-- Gerçek Electron'da safeStorage asenkron API'si bu birimde elle denenmedi (sınamalar sahte safeStorage ile). Ayrıca derlenmiş
+- Windows'ta gerçek Electron 45.7 ile kasa denendi (geçici profil): `isAsyncEncryptionAvailable` true, şifreli yazım, diskte düz
+  metin yok, yeni örnekte çözme ve silme çalıştı. Arayüz (AJANGIZLILIK penceresi, rıza ve önizleme diyalogları) elle denenmedi. Ayrıca derlenmiş
   uygulamada (`dist-electron/main.cjs`) `hub.loadDir(path.join(__dirname, 'ipc'))` çağrısı `dist-electron/ipc/` dizinini arar; bu
   dizin derlemede oluşmaz. Bu yüzden `electron/ipc/*.cjs` modülleri (agent, egress, occt ve bu birimin `secrets`) derlenmiş
   uygulamada yüklenmiyor olabilir. Bu, 4A'dan kalan bir sorundur. `electron/main.cjs` ve `tools/build-electron.mjs` bu birimin
