@@ -2,8 +2,8 @@
 
 Dalga 4 teması: imzalı bir katalogdan eklenti bulma, kurma, güncelleme ve geri alma. Plan:
 `docs/arastirma/2026-12-13-dalga-4-plani.md` §2 ve §3.6. Mağaza birkaç birimden oluşur. Bu belge birimler geldikçe
-büyür. Şimdilik **katalog biçimi** (birim `store-catalog-format`, kademe 4A) ve **güven zinciri** (birim
-`store-trust`, kademe 4B) bölümleri var.
+büyür. Şimdilik **katalog biçimi** (birim `store-catalog-format`, kademe 4A), **güven zinciri** (birim
+`store-trust`, kademe 4B) ve **mağaza istemcisi** (birim `store-client-core`, kademe 4C) bölümleri var.
 
 Temel ilkeler (plan §6, kullanıcı kararları ve önerilen seçenekler):
 
@@ -392,3 +392,144 @@ donanım anahtarı" önerisinin yazılı karşılığıdır.
 - İptal bilgisi ancak çevrimiçi denetimle gelir; denetim varsayılan olarak kapalıdır (K-S5). Kapalıyken kurulu
   eklentiler son görülen iptal listesine göre değerlendirilir.
 - İmza yalnız "bu anahtarın sahibi yayımladı, sonradan değişmedi" der. Eklentinin zararsız olduğunu söylemez.
+
+## Mağaza istemcisi
+
+| Dosya | Görev |
+|---|---|
+| `src/store/client.js` | İstemci (DOM yok; ağ yalnız enjekte edilen çıkış kapısıyla): kök zinciri, timestamp ve katalog indirme, doğrulama, sürüm çözümleme, paket indirme ve doğrulama, kurulum / güncelleme / geri alma planı |
+| `src/store/history.js` | Saf kurulum geçmişi: kurulu kayıtlar, önceki sürümler, işlem günlüğü, izin farkı, geri alma planı |
+| `tests/store-client.test.js` | Kabul testleri (sahte `fetch` + gerçek egress-gate) |
+
+İstemci eklentiyi **yüklemez**. Kurulum sonucu (`manifest`, `code`, `bytes`) arayüze (store-ui) ya da masaüstü
+köprüsüne (store-electron) döner; yükleme kararı yine `decideLoad`'dadır. Mağaza arayüzü ve komutları (`MAGAZA`,
+`EKLENTIGUNCELLE`) store-ui biriminde gelir; bu birimde kullanıcıya görünen komut yoktur.
+
+### Gizlilik ve çıkış kapısı
+
+- **Çevrimiçi katalog denetimi varsayılan olarak kapalıdır** (K-S5). `enabled()` false iken ya da çıkış kapısında
+  hedefin rızası yokken istemci **hiç istek yapmaz**; rızayı kendisi sormaz (`E_DISABLED`, `E_NO_CONSENT`; sonuçta
+  hangi hedefin rızası gerektiği `target` alanında döner, arayüz sorar). Kök tanımlı değilse (`E_NO_ROOT`) de istek
+  yapılmaz.
+- Bütün istekler egress-gate'ten geçer (plan §2.0 madde 5: CSP'ye dokunulmaz). İki hedef kaydedilir:
+  - `store.catalog`: mağaza taban adresinin kökeni (kök, timestamp ve katalog dosyaları);
+  - `store.packages`: mağaza kökeni + **doğrulanmış** katalogdaki paket adreslerinin kökenleri. Katalog yeni bir paket
+    kökeni eklerse hedefin kökenleri genişler ve egress-gate kuralı gereği rıza yeniden sorulur.
+- İstekler `GET`'tir, gövde taşımaz; çizim ya da proje verisi gönderilmez. Her istek kapının denetim kaydına düşer.
+- Yönlendirme varsayılan olarak izlenmez (`redirect: 'error'`, `followRedirects` seçeneği). Paket adresleri doğrudan
+  dosyayı vermelidir; GitHub sürüm varlıkları gibi yönlendiren kaynaklar için bu seçenek K-S1 kararıyla birlikte
+  değerlendirilmelidir (**doğrulanmalı**).
+- **Otomatik güncelleme yoktur.** `checkUpdates()` yalnız listeler (`available`, iptal edilmiş kurulu sürümler için
+  `revoked`); güncelleme kullanıcı onayıyla `update()` ile yapılır.
+
+Masaüstü / web bağlantısı (store-ui'nin işi) şöyle kurulur:
+
+```js
+import { egressSend, registerEgressTarget, getEgressGate } from '../ext-api.js';
+const client = createStoreClient({
+  baseUrl, appVersion,
+  egress: { send: egressSend, register: registerEgressTarget, hasConsent: (id) => !!getEgressGate()?.hasConsent(id) },
+  enabled: () => ayarlar.cevrimiciKatalog === true,
+  storage, packages, // kalıcı anahtar-değer ve paket depoları (IndexedDB / masaüstü dosyası)
+});
+```
+
+### Depo düzeni
+
+Taban adrese göre göreli yollar (`DEFAULT_LAYOUT`, `layout` seçeneğiyle değiştirilebilir):
+
+| Dosya | İçerik | Sınır |
+|---|---|---|
+| `N.root.json` | Kök üst verisi sürüm N (TUF adlandırması) | 512 KiB |
+| `timestamp.json` | İmzalı timestamp | 64 KiB |
+| `catalog.json` | İmzalı katalog (sürümünü ve özetini timestamp sabitler) | 4 MiB (`CATALOG_LIMITS.textBytes`) |
+
+Düzen, store-publisher-tools'un ürettiği çıktıyla aynı olmalıdır (iki birim aynı kademede yazıldı; birleştirmede
+**doğrulanmalı**). Mağaza taban adresinin varsayılanı yoktur (K-S1 kararı bekleniyor).
+
+### Yenileme (`refresh`)
+
+Sıra TUF 1.0.x §5 ile aynıdır:
+
+1. Güven çapası `selectTrustAnchor` ile seçilir (sabitlenmiş, içe aktarılan ya da zincirle güncellenip saklanan kök).
+2. **Kök zinciri**: `N+1.root.json`, `N+2.root.json` … 404 (ya da 410) gelene dek, en çok 64 adım.
+3. **Timestamp**: koşullu istek (`If-None-Match` / `If-Modified-Since`, RFC 9110 §13.1.2–13.1.3) ve
+   `Cache-Control: no-cache` (RFC 9111 §5.2.1.4: ara önbellek bayat kopya vermesin). **304** (RFC 9110 §15.4.5)
+   gelirse saklanan kopya kullanılır ama **yeniden doğrulanır**: süresi geçmişse dondurma saldırısı olarak reddedilir
+   (`E_EXPIRED`). Saklanan kopya yokken gelen 304 hatadır (`E_HTTP`).
+4. **Katalog**: timestamp'ın gösterdiği özet saklanan katalogun özetiyle aynıysa yeniden indirilmez.
+5. **Doğrulama**: `verifyRepository` (kök zinciri → timestamp → katalog; eşik, süre, geri sarma, çatal).
+6. **Kalıcılık**: kök ve durum **tek yazımla** saklanır (hata olsa da kök zinciri ilerlemesi yazılır). Önbellek
+   (timestamp ve katalog metni, ETag, Last-Modified) yalnız başarılı doğrulamadan sonra yazılır. Başarısız yenileme son
+   geçerli katalogu silmez.
+
+Boyut sınırı önce `Content-Length`'e (RFC 9110 §8.6; fazlaysa gövde hiç okunmaz), sonra okunan bayta göre uygulanır;
+akış sınırı aşınca kesilir (`E_SIZE`). Üst veri katı UTF-8 metin olarak doğrulanır.
+
+`load()` kalıcı durumu okur ve saklanan katalogu **ağsız** yeniden doğrular. Süresi dolmuşsa katalog yalnız
+görüntülenir (`stale: true`, son başarılı doğrulama anındaki hâliyle); yeni kurulum ve güncelleme engellenir.
+
+### Kurulum ve güncelleme (`planInstall`, `install`, `update`)
+
+Ağdan **önce** şu denetimler yapılır:
+
+1. **Taze katalog**: doğrulanmış katalog var, timestamp ve katalog süresi dolmamış (`E_NO_CATALOG`, `E_STALE`).
+   Katalog sürümü, kurulu eklentilerin geldiği katalog sürümünden küçükse de kurulum engellenir (`E_STALE`; güven
+   durumu silinip eski katalog sunulursa).
+2. **Plan** (`planInstall`): uyumlu en yüksek sürüm (`selectCompatibleVersion`; ön sürüm ve geri çekilmiş sürüm
+   seçilmez, açıkça istenen ön sürüm kurulabilir), iptal denetimi (`E_REVOKED`), izin farkı, yayımcı değişikliği,
+   eski sürüme dönüş.
+3. **Onaylar** (`plan.requires`):
+   - `permissions`: yeni izin ya da yeni ağ kökeni var (ilk kurulumda bütün izinler);
+   - `publisher`: eklentinin yayımcısı değişti — **ayrı onay**, izin onayı yerine geçmez;
+   - `downgrade`: kurulu sürümden eski bir sürüm kuruluyor.
+   Onay `confirm: { plan: plan.digest, permissions: true, … }` biçimindedir. `digest` planın özetidir (kimlik, sürüm,
+   SHA-256, boyut, yayımcı, izinler, ağ kökenleri, kurulu sürüm); katalog onay gösterildikten sonra değişirse eski onay
+   geçmez (`E_CONFIRM`, eksikler `missing` alanında).
+4. **Etkinlik ve paket hedefi rızası** (`E_DISABLED`, `E_NO_CONSENT`).
+
+Sonra paket indirilir ve sırayla doğrulanır: boyut (`Content-Length`, akış, `checkPackageBytes`) → SHA-256
+(`E_HASH`) → manifest ↔ katalog girdisi (`checkManifestAgainstEntry`: kimlik, sürüm, API, izinler, ağ kökenleri,
+`packageHash`, imzalayanın yayımcıya ait olması) → **kriptografik imza** (`checkSignature`, yalnız yayımcının
+katalogdaki anahtarlarıyla `valid-trusted`; `unverifiable` da reddedilir, `E_SIGNATURE`) → imzalayan anahtar iptali
+(`E_REVOKED`). Hepsi geçerse paket yerel paket deposuna (SHA-256 anahtarıyla) yazılır ve geçmiş güncellenir. Aynı
+yayımcı farklı anahtarla imzaladıysa uyarı döner (`W_SIGNER_CHANGED`). Okuma + ağ izni birlikteyse `W_READ_NETWORK`
+uyarısı döner (plan §4: izinli kökene çizim verisi gönderebilir).
+
+### İzin farkı (`permissionDiff`)
+
+`{ added, removed, kept, networkAdded, networkRemoved, escalated, highRisk, readAndNetwork }`. `escalated`: yeni izin
+ya da yeni ağ kökeni. `highRisk`: eklenen yüksek riskli izinler (`PERMISSIONS[].risk`: çizimi değiştirme, ağ, ajan
+araçları). Daralma onay istemez.
+
+### Geçmiş ve geri alma (`history.js`, `planRollback`, `rollback`)
+
+Geçmiş `voltcad.store-history/1` biçiminde düz bir nesnedir: `installed` (kurulu kayıt), `previous` (en çok 5 önceki
+sürüm, yeniden eskiye) ve `log` (en çok 200 işlem: kur, güncelle, eski sürüm, geri al, kaldır; içerik yok). Kayıt:
+kimlik, sürüm, API, yayımcı, imzalayan anahtar, izinler, ağ kökenleri, SHA-256, boyut, adres, katalog sürümü, kurulum
+zamanı. İşlevler girdiyi değiştirmez; bozuk ya da bilinmeyen kayıt okunurken düşer. Geçmişten düşen sürümlerin paketleri
+yerel depodan silinir.
+
+Geri alma **ağsızdır**: önceki sürümün yerel kopyası SHA-256, kimlik / sürüm ve kayıtlı imzalayan anahtarla yeniden
+doğrulanır. İptal edilmiş sürüme ya da iptal edilmiş anahtarla imzalı sürüme dönülmez (`E_REVOKED`); başka bir önceki
+sürüm `version` ile seçilebilir. İptaller son görülen listeden gelir ve yalnız büyür: sonraki katalog bir iptali düşürse
+de geri dönüş reddedilir. Geri almada da izin genişlemesi ve yayımcı değişikliği onay ister.
+
+`readInstalled(id)` kurulu paketi yerel depodan açar (açılışta yükleme için; ağ yok) ve iptal durumunu `decideLoad`'un
+`revoked` girdisi olarak döndürür.
+
+### Hata kodları (istemci)
+
+`E_DISABLED`, `E_NO_CONSENT`, `E_NO_ROOT`, `E_EGRESS` (kapı hatası; `egressCode`: `CANCELLED`, `NET` …), `E_HTTP`,
+`E_SIZE`, `E_FORMAT`, `E_HASH`, `E_SIGNATURE`, `E_SIGNER`, `E_MISMATCH`, `E_PERM`, `E_NETWORK`, `E_PACKAGE`,
+`E_REVOKED`, `E_STALE`, `E_NO_CATALOG`, `E_NOT_FOUND`, `E_INCOMPATIBLE`, `E_ALREADY`, `E_NO_UPDATE`, `E_CONFIRM`,
+`E_NO_PREVIOUS`, `E_MISSING_PACKAGE`, `E_NOT_INSTALLED`, `E_CONFIG` ve güven zinciri kodları. Beklenen retler sonuç
+nesnesiyle döner (`{ ok: false, code, errors }`); yalnız yapılandırma hatası (`E_CONFIG`) fırlatılır.
+
+### Sınırlar ve bilinçli tercihler
+
+- Web'de `If-None-Match` ve `Cache-Control` istek başlıkları CORS ön uçuşu (preflight) gerektirir; katalog sunucusunun
+  bunlara izin verip vermediği K-S1 kararıyla **doğrulanmalı**. Gerekirse store-web `conditional: false` verir.
+- Katalogda paket boyutu imzalıdır; indirme bu boyutla sınırlanır. Timestamp katalog boyutunu taşımadığı için katalog
+  indirmesi biçim sınırıyla (4 MiB) sınırlanır (TUF'ta snapshot uzunluğu timestamp'tadır).
+- Masaüstü ana süreci doğrulamayı root.json'a göre yeniden yapar (store-electron birimi).
