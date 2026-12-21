@@ -319,6 +319,8 @@ const ipcHub = require('./ipc/_hub.cjs');
 const egressIpc = require('./ipc/egress.cjs');
 const hub = ipcHub.createHub(ipcMain, { app, net, dialog, shell, t, getWin: () => win, userData: () => app.getPath('userData') });
 hub.loadDir(path.join(__dirname, 'ipc'));
+// Ü2.8: paketlenmiş uygulamada (dist-electron/main.cjs) ipc/ klasörü yok — .sv$ deposu statik require ile pakete girer
+if (!hub.namespaces().includes('savesafe')) hub.use(require('./ipc/savesafe.cjs'), 'savesafe.cjs');
 hub.attach();
 
 // ---------- IPC ----------
