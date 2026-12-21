@@ -703,3 +703,6 @@ function startGripMode(H, g) {
   ed.app.onTool?.('gripmode');
   ed.r.request();
 }
+
+/** Sınama erişimi (DOM'suz akışlar: geçersiz kılma, TT, nokta süzgeçleri, FROM/M2P) — uygulama kullanmaz */
+export const __osnap = { st, inputHook, startOverride, reset, snapExtra };
