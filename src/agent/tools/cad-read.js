@@ -124,14 +124,17 @@ export function findEntities(view, input = {}) {
   let uids = Array.isArray(input.uids) ? input.uids.filter((u) => typeof u === 'string') : null;
   if (input.selected) { const sel = new Set(view.selection()); uids = uids ? uids.filter((u) => sel.has(u)) : [...sel]; }
   const filter = {};
-  if (input.type) filter.type = input.type;
-  if (input.layer) filter.layer = input.layer;
+  // type / layer kalıpları görünüme verilmez (RegExp wcmatch geri izleme riski); güvenli eşleyiciyle burada süzülür
+  const typeMatch = input.type ? wcmatchFn(input.type) : null;
+  const layerMatch = input.layer ? wcmatchFn(input.layer) : null;
   if (Array.isArray(input.bbox) && input.bbox.length === 4) filter.bbox = input.bbox;
   if (uids) filter.uids = uids;
   const out = [];
   let i = 0;
   const blockMatch = blockRe ? wcmatchFn(blockRe) : null;
   filter.where = (e) => {
+    if (typeMatch && !typeMatch(e.type)) return false;
+    if (layerMatch && !layerMatch(e.layer ?? '0')) return false;
     if (blockMatch && !(e.type === 'INSERT' && blockMatch(e.name))) return false;
     if (input.color != null && (e.colorIndex ?? 256) !== input.color) return false;
     if (textQ && !foldText(entityText(e)).includes(textQ)) return false;
@@ -143,16 +146,45 @@ export function findEntities(view, input = {}) {
   return { total, offset, entities: out };
 }
 
-// ops.js wcmatch ile aynı kurallar; görünüm yalnız type/layer için wcmatch uygular, blok adı burada eşlenir
+// ops.js wcmatch ile aynı kurallar (* ? # @ . ~ ve virgülle seçenekler, büyük/küçük harf duyarsız), ama düzenli ifade
+// DEĞİL: kalıbı model yazar ve "*A*A*A*A*A*B" gibi bir kalıp geri izlemeli RegExp'te uzun adlarda O(nᵏ) sürer
+// (eşzamanlı; araç süre sınırı kesemez, arayüz donar). Burada klasik joker eşleme: en çok O(|ad|·|kalıp|).
+// Bu yüzden type / layer süzgeçleri de görünüme (ops.js queryEntities → RegExp wcmatch) verilmez, burada eşlenir.
+const UPPER_ALPHA = /[A-Za-zÇĞİÖŞÜ]/;
+const ALNUM = /[A-Za-z0-9]/;
+function oneChar(tk, c) {
+  switch (tk) {
+    case '?': return true;
+    case '#': return c >= '0' && c <= '9';
+    case '@': return UPPER_ALPHA.test(c);
+    case '.': return !ALNUM.test(c);
+    default: return tk === c;
+  }
+}
+function globTokens(p) {
+  const out = [];
+  // UTF-16 birimleriyle (adla aynı dizinleme); ardışık * tek * olur
+  for (let k = 0; k < p.length; k++) { const ch = p[k]; if (ch === '*' && out[out.length - 1] === '*') continue; out.push(ch); }
+  return out;
+}
+function globMatch(tk, s) {
+  let i = 0, j = 0, star = -1, mark = 0;
+  while (i < s.length) {
+    if (j < tk.length && tk[j] !== '*' && oneChar(tk[j], s[i])) { i++; j++; }
+    else if (j < tk.length && tk[j] === '*') { star = j++; mark = i; }
+    else if (star >= 0) { j = star + 1; i = ++mark; }
+    else return false;
+  }
+  while (j < tk.length && tk[j] === '*') j++;
+  return j === tk.length;
+}
 function wcmatchFn(pattern) {
-  const alts = String(pattern).toUpperCase().split(',').map((p0) => {
+  const alts = String(pattern ?? '').toUpperCase().split(',').map((p0) => {
     let p = p0, neg = false;
     if (p.startsWith('~')) { neg = true; p = p.slice(1); }
-    const re = new RegExp('^' + p.replace(/[.+^${}()|[\]\\]/g, (c) => (c === '.' ? '[^A-Za-z0-9]' : '\\' + c))
-      .replace(/\*/g, '.*').replace(/\?/g, '.').replace(/#/g, '[0-9]').replace(/@/g, '[A-Za-zÇĞİÖŞÜ]') + '$', 's');
-    return { re, neg };
+    return { tk: globTokens(p), neg };
   });
-  return (s) => { const u = String(s ?? '').toUpperCase(); return alts.some(({ re, neg }) => re.test(u) !== neg); };
+  return (s) => { const u = String(s ?? '').toUpperCase(); return alts.some(({ tk, neg }) => globMatch(tk, u) !== neg); };
 }
 
 /** Okuma araçlarının tanımları (registerAgentTool'a verilir). opts: {budget?} */

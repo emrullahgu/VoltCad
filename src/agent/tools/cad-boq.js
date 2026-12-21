@@ -70,7 +70,10 @@ export function entityLength(e, blocks) {
 export function drawingBoq(view, opts = {}) {
   const by = opts.group_by || 'layer';
   const lens = new Map(), tops = [];
+  // katman kalıbı burada eşlenir (görünümün RegExp wcmatch'i modelin kalıbında geri izlemeye girebilir: cad-read wcmatchFn)
+  const layerOk = opts.layer ? wcmatchFn(opts.layer) : null;
   const f = { where: (e) => {
+    if (layerOk && !layerOk(e.layer ?? '0')) return false;
     if (e.type === 'INSERT') { tops.push(e); return false; }
     if (!LINEAR.has(e.type)) return false;
     const k = by === 'type' ? e.type : by === 'layer_type' ? `${e.layer ?? '0'} | ${e.type}` : (e.layer ?? '0');
@@ -79,7 +82,6 @@ export function drawingBoq(view, opts = {}) {
     lens.set(k, g);
     return false;
   } };
-  if (opts.layer) f.layer = opts.layer;
   view.count(f);
   const lengths = [...lens.values()].map((g) => ({ ...g, length: r3(g.length) })).sort((a, b) => b.length - a.length || a.group.localeCompare(b.group));
   const ins = new Map();

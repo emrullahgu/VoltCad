@@ -11,13 +11,13 @@ import { uidTableFromLibredwg } from '../src/uiddxf.js';
 import { scanDxfPass } from '../src/dxfpass.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { CadDocument } from '../src/document.js';
-import { entityByUid } from '../src/ops.js';
+import { entityByUid, wcmatch } from '../src/ops.js';
 import { newPanel } from '../src/panel.js';
 import { createToolRegistry, checkToolDef } from '../src/agent/registry.js';
 import { createProposalStore, applyProposal } from '../src/agent/proposals.js';
 import { makeDocView, docHash, estimateTokens } from '../src/agent/context.js';
 import { executeToolCall } from '../src/agent/loop.js';
-import { createCadReadTools, findEntities, fitRows, compactEntity, TOKEN_BUDGET, entityText, foldText, trimEntity } from '../src/agent/tools/cad-read.js';
+import { createCadReadTools, findEntities, fitRows, compactEntity, TOKEN_BUDGET, entityText, foldText, trimEntity, wcmatchFn } from '../src/agent/tools/cad-read.js';
 import { createCadProposeTools, invalidUidRefs } from '../src/agent/tools/cad-propose.js';
 import { createCadLispTool, runSandboxedLisp, sandboxDoc, diffToOps } from '../src/agent/tools/cad-lisp.js';
 import { createCadBoqTool, entityLength, drawingBoq, UNIT_TO_M } from '../src/agent/tools/cad-boq.js';
@@ -643,4 +643,28 @@ test('görüntü ek deposu: belge yüklenince boşaltılır ve oturum kapsamı y
     setEgressGate(null);
     m.unregisterCadTools();
   }
+});
+
+test('wcmatchFn: ops.js wcmatch ile aynı sonuç; geri izlemeli kalıp arayüzü dondurmaz', async () => {
+  const names = ['', '0', 'E-PRIZ', 'E-AYD-1', 'e-ayd', 'KABLO', 'A.B', 'A-B', 'AB', 'Şema', 'İç', 'x*y', 'TP-12', '[x]', 'a,b', 'ABC123', 'aaaaab'];
+  const pats = ['*', '', 'E-*', 'e-ayd*', '~E-*', 'E-PRIZ,KABLO', '?', '??', '#', 'TP-##', '@*', '@@@', 'A.B', 'A?B', '*B', 'A*', '*A*B*', '[x]', 'x*y', '~*', 'Ş*', 'İ?', '**', '*a*a*b'];
+  for (const p of pats) {
+    const m = wcmatchFn(p);
+    for (const n of names) assert.equal(m(n), wcmatch(n, p), `${JSON.stringify(n)} ~ ${JSON.stringify(p)}`);
+  }
+  // model yazımı kalıp: RegExp ile O(nᵏ); burada doğrusal kalmalı (find_entities / list_layers / get_boq / render_view)
+  const doc = new CadDocument();
+  const long = 'A'.repeat(250);
+  doc.addLayer(long, '#ffffff');
+  doc.addEntities('x', Array.from({ length: 50 }, (_, i) => line(i, 0, { layer: long })));
+  const evil = '*A'.repeat(40) + '*B';
+  const { call } = env(doc);
+  const t0 = Date.now();
+  for (const [name, input] of [['find_entities', { layer: evil }], ['find_entities', { type: evil }], ['list_layers', { pattern: evil }], ['get_boq', { source: 'drawing', layer: evil }]]) {
+    const r = await call(name, input);
+    assert.ok(!r.result.is_error, `${name}: ${r.result.content}`);
+  }
+  assert.ok(Date.now() - t0 < timeBudget(2000), `kalıp eşleme ${Date.now() - t0} ms`);
+  assert.equal(wcmatchFn(evil)(long), false);
+  assert.equal(wcmatchFn('*A'.repeat(40))(long), true);
 });
