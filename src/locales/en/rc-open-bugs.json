@@ -1,0 +1,6 @@
+{
+  "{n} döngüsel blok başvurusu: {list} — iç içe çizim 16 düzeyde kesildi": {
+    "one": "{n} cyclic block reference: {list} — nested drawing was cut at 16 levels",
+    "other": "{n} cyclic block references: {list} — nested drawing was cut at 16 levels"
+  }
+}

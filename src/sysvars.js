@@ -372,6 +372,16 @@ export function resetMonitored(list, table = SYSVARS, { ctx = null, source = 'mo
  * DXF metninin HEADER bölümünden $USERI1…5 (LibreDWG DXF okuyucusu bunları aktarmıyor; $USERR okunuyor).
  * src: dize ya da ArrayBuffer / Uint8Array (yalnız baştaki başlık bölümü çözülür). Dönüş: {USERI1: n, …}
  */
+// 2K'lık dilimler: String.fromCharCode.apply(null, dizi) her öğeyi yığına argüman olarak koyar; tarayıcı işçisinde
+// (Chromium/Electron worker yığını ana iş parçacığından küçük) 64K argüman "Maximum call stack size exceeded" verip
+// 64 KB'tan büyük her DXF'in açılışını bozuyordu (samples/example_2000.dxf, tests/parse-stack.test.js).
+const LATIN1_CHUNK = 2048;
+function latin1(u8, a, b) {
+  let s = '';
+  for (let i = a; i < b; i += LATIN1_CHUNK) s += String.fromCharCode.apply(null, u8.subarray(i, Math.min(b, i + LATIN1_CHUNK)));
+  return s;
+}
+
 export function dxfUserInts(src) {
   let text = '';
   if (typeof src === 'string') text = src;
@@ -379,7 +389,7 @@ export function dxfUserInts(src) {
     const u8 = src instanceof Uint8Array ? src : new Uint8Array(src);
     const n = Math.min(u8.length, 4 * 1024 * 1024);
     for (let i = 0; i < n; i += 65536) {
-      text += String.fromCharCode.apply(null, u8.subarray(i, Math.min(n, i + 65536)));
+      text += latin1(u8, i, Math.min(n, i + 65536)); // apply(null, 64K) işçi yığınını taşırıyordu
       const e = text.indexOf('ENDSEC');
       if (e >= 0) { text = text.slice(0, e); break; }
     }
