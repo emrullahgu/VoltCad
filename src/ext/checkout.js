@@ -350,6 +350,7 @@ async function whoHas() {
     const k = await H.openDlg((f, resolve, close) => {
       f.append(h('h2', {}, t('Kimde? — {path}', { path: baseName(q.path) })), h('p', { class: 'muted co-path' }, q.path), h('p', {}, lockLine(q)),
         rows.length ? h('table', { class: 'co-table' }, ...rows.map(([a, b]) => h('tr', {}, h('th', {}, a), h('td', {}, b || '?')))) : null,
+        q.autocad ? h('p', {}, t('AutoCAD (.dwl): {desc}', { desc: q.autocad.desc || '?' })) : null, // Ü2.8: AutoCAD kilidi
         h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve('other'); close(); } }, t('Başka çizim seç…')),
           h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve(null); close(); } }, t('Kapat'))));
     });
