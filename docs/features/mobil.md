@@ -39,7 +39,7 @@ Girdiler:
   Bölenler bilerek küçük (karamsar) tutulur. Böylece tahmin fazla çıkar ve uyarı erken gelir.
 - **Gerçek nesne sayısı.** Ayrıştırmadan sonra elde edilir: model, kâğıt alanı ve blok tanımları toplamı. Varsa tahminin yerine geçer.
 - **Cihaz bilgisi.**
-  - W3C Device Memory API (`navigator.deviceMemory`, GiB). Değer gizlilik için kabaca yuvarlanır. Chromium bu değeri 0,25–8 aralığına kırpar.
+  - W3C Device Memory API (`navigator.deviceMemory`, GiB). Değer gizlilik için kabaca yuvarlanır ve kırpılır. Üst sınır sürüme ve platforma göre değişir: Android'de 8, masaüstü Chromium'da 32'ye dek görüldü. Masaüstünde 32 GiB × 0,5 = 16 GB bütçe çıkabilir; pratikte ana iş parçacığı payını `jsHeapSizeLimit` ölçütü sınırlar (aşağıda).
   - Platform (`src/platform.js`; iPadOS masaüstü kimliği dahil).
   - Kaba işaretçi (`pointer: coarse`).
   - Ekran boyutu ve piksel oranı.
@@ -55,8 +55,17 @@ Bütçe (MB), uygulamanın çizim için kullanmayı göze aldığı çalışma b
 | iOS / iPadOS (API yok) | 512 MB | varsayılan (**doğrulanmalı**) |
 | Android, API yok (Firefox) | 512 MB | varsayılan (**doğrulanmalı**) |
 | Masaüstü, API yok (Electron, Firefox, Safari) | 2048 MB | varsayılan |
-| `jsHeapSizeLimit` biliniyorsa | en çok sınırın %75'i | JS yığın sınırı |
 | Alt sınır | 192 MB | — |
+
+`jsHeapSizeLimit` biliniyorsa (yalnız Chromium) ikinci, ayrı bir ölçüt eklenir: **yığın payı = sınırın %75'i**. İki ayrı
+bellek havuzu vardır. `jsHeapSizeLimit` ana iş parçacığının V8 yalıtımının (isolate) sınırıdır. WASM belleği ise
+ayrıştırma işçisinin `WebAssembly.Memory`'sindedir, bu yığında değildir. Bu yüzden yığın payı toplam bütçeyi kırpmaz;
+yalnız ana iş parçacığı payıyla (JS + tuval) karşılaştırılır. Tepe bellek (WASM dahil) ise yukarıdaki bütçeyle karşılaştırılır.
+İki oranın yüksek kademesi geçerlidir.
+
+Örnek (masaüstü Chromium/Electron, `deviceMemory` 8, `jsHeapSizeLimit` ≈ 4096 MB, 70 MB DXF): bütçe 4096 MB, yığın payı
+3072 MB. Nesne ≈ 611 669, JS ≈ 2389 MB, WASM 56 + 30 × 70 = 2156 MB, tepe ≈ 4545 MB. Tepe oranı 1,11 (uyarı), yığın oranı
+0,78 (bilgi), sonuç uyarı. Eski hesap bütçeyi yığın payıyla kırptığı için 1,48 ile kritik veriyordu (engelleyici onay).
 
 Tahmini tepe bellek (MB) üç bileşenin toplamıdır:
 
@@ -68,14 +77,14 @@ Kalıcı (çalışma) bellek, WASM payı düşülmüş tutardır. Ayrıştırma 
 
 Kademe şöyle belirlenir:
 
-| Kademe | Bellek oranı (tepe / bütçe) | Telefon/tablette nesne eşiği | Sonuç |
+| Kademe | Bellek oranı (tepe / bütçe; JS + tuval / yığın payı) | Telefon/tablette nesne eşiği | Sonuç |
 |---|---|---|---|
 | Sorun yok | < 0,5 | < 75 000 | Sessiz açılış |
 | Bilgi | ≥ 0,5 | ≥ 75 000 | Bildirim: "açılış biraz sürebilir" |
 | Uyarı | ≥ 0,8 | ≥ 150 000 | Uyarı bildirimi, düşük bellek profili, telefonda masaüstü önerisi |
 | Kritik | ≥ 1,2 | ≥ 300 000 | Açılmadan önce onay ("Yine de aç" / "Vazgeç"), düşük bellek profili |
 
-İki ölçütün yüksek olanı geçerlidir. Nesne eşikleri yalnız telefon ve tablette uygulanır. 300 000 eşiği planın §4
+Ölçütlerin en yüksek kademesi geçerlidir. Nesne eşikleri yalnız telefon ve tablette uygulanır. 300 000 eşiği planın §4
 "300k nesnelik çizim telefonda açılmayabilir" sınırından gelir. Ara eşikler bunun yarısı ve çeyreğidir (**doğrulanmalı**).
 Kullanıcı kritik açılışı reddederse ayrıştırıcı hiç yüklenmez. Ekranda "Dosya açılamadı: Açılış iptal edildi …" iletisi görünür.
 
@@ -110,8 +119,28 @@ kuralı gereği sonlandırma şu yolla yapılır:
    kapatmaz. Böylece "kapanmakta olan işçiye giden yeni istek kaybolur" yarışı oluşmaz.
 4. Sonraki açılışta yeni işçi kendiliğinden kurulur. `main.js` bunu fark etmez.
 
-Yan işçiler isteklerine `geom` alanını koymaz. Bunlar disk karşılaştırma (`src/ext/checkout.js`) ve standart şablonu
-(`src/ext/standards.js`) işçileridir. Bu yüzden onay sorulmaz. Telefonda bunların işçisi de ayrıştırma sonrası sonlandırılır.
+### Ana açılışı yan ayrıştırmadan ayırma
+
+Bildirim, onay ve "Son dosya" kaydı yalnız ana belge açılışı içindir. `src/main.js` aynı işçiyi XATTACH, gerçek XREF
+(`app.parseCad`, `src/ext/xref.js`) ve COMPARE (`src/ext/compare.js`) için de kullanır. `parse()` isteğe her zaman `geom`
+alanını koyar; ana açılış (`openBuffer`) `geomWorkerEnabled()` değerini, diğerleri 0 gönderir. Disk karşılaştırma
+(`src/ext/checkout.js`) ve standart şablonu (`src/ext/standards.js`) işçileri ayrı işçilerdir ve alanı hiç koymaz.
+
+| İstek | GEOMWORKER | Sınıf (`openKind`) | Açılış öncesi |
+|---|---|---|---|
+| `geom` ≠ 0 | 1 / 2 | ana | bildirim / onay, aday kaydı |
+| `geom` = 0 | 1 / 2 | yan | yok |
+| `geom` = 0 | 0 | belirsiz | bildirim / onay (bellek riski iki durumda da aynı), aday kaydı |
+| `geom` yok | — | yan | yok |
+
+Kesin karar ayrıştırmadan sonra verilir. Vekil işçinin ilk yanıtındaki `db` nesnesini adaya (zayıf başvuruyla) yazar.
+Yükleme kancası ana belgeye yüklenen `db`yi alır. İkisi aynı nesneyse aday "Son dosya" olur; yan ayrıştırmalar onu
+değiştirmez. Telefonda yan işçiler de ayrıştırma sonrası sonlandırılır.
+
+Çöken işçinin vekilini `src/main.js` bırakıp yenisini kurar. Vekil çökmeyi (`onerror`) bildirir ve BELLEKBUTCE listesinden
+çıkarılır.
+
+`MOBILBELLEK` değişince son açılışın kararı yeni tercihle yeniden hesaplanır; eski tercihin profili yeniden kullanılmaz.
 
 ## Ölçümler
 
@@ -135,7 +164,8 @@ Satırın içeriği:
 
 - tarih, platform ve `deviceMemory`;
 - dosya adı, boyutu ve gerçek nesne sayısı;
-- açılış süresi (açılış isteğinden yükleme kancasına kadar);
+- ayrıştırma süresi (işçinin ilk `{id, ok}` yanıtına kadar) ve yükleme süresi (yükleme kancasına kadar). İkisi de kritik
+  kademedeki onay kapandıktan sonra başlar; onayı okuma süresi katılmaz;
 - JS yığını. Bu değer yalnız Chromium'da var (`performance.memory.usedJSHeapSize`).
 
 Satır yalnız kullanıcı kopyalarsa panoya yazılır. Hiçbir yere gönderilmez. Paylaşmadan önce dosya adını gizleyebilirsiniz.
@@ -172,7 +202,7 @@ Derlenmiş uygulama (`vite preview`) masaüstü Chromium'da Pixel 8 emülasyonuy
 
 ### Gerçek cihaz ölçümleri
 
-**Yapılmadı (doğrulanmalı).** Planın kabul ölçütü gerçek bir iPhone ile orta sınıf bir Android cihazda ölçüm ister.
+**Yapılmadı (doğrulanmalı) — açık takip işi.** Bu kabul ölçütü karşılanmadan birim tamamlanmış sayılmaz; birleştirilirse bu madde açık takip işi olarak kalır. Planın kabul ölçütü gerçek bir iPhone ile orta sınıf bir Android cihazda ölçüm ister.
 Bu birim geliştirilirken gerçek cihaza erişim olmadı. Cihaz bulutu ya da kendi telefonla elle test kararı §6 K-M7'dedir.
 Ölçüm aracı (BELLEKBUTCE ölçüm satırı) hazırdır. Tablo doldukça yalnız `src/mobile/budget.js` içindeki `COEF`, `BUDGET`
 ve `MOBILE_OBJECTS` tabloları güncellenir. Arayüz ve testler bu adlara bağlıdır.
