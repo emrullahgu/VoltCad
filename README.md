@@ -245,6 +245,7 @@ Plan: `docs/arastirma/2026-12-13-dalga-4-plani.md`. Çizim verisi ve kişisel ve
 | Dokunmatik jestler: çift dokunma, uzun bas, büyüteç (parmak kalkınca yakalanan nokta), iki/üç parmakla geri al/yinele, kalem-parmak ayrımı ve avuç reddi, tek işaretçili düğmeler (DOKUNJEST, BUYUTEC) | [touch-gestures](docs/features/touch-gestures.md) |
 | Dokunmatik komut paleti (Türkçe duyarlı arama, tutarlı sıralama, inceleme modu süzgeci) ve komut seçenek çipleri (KOMUTARA) | [touch-palette](docs/features/touch-palette.md) |
 | Mobil bellek bütçesi ve büyük dosya koruması: açılıştan önce dosya boyutu + Device Memory ile üç kademeli uyarı (kritikte onay), ayrıştırma sonrası işçi sonlandırma (WASM belleği geri verilir), düşük bellek profili, ölçüm satırı (BELLEKBUTCE, MOBILBELLEK) (4C) | [mobil](docs/features/mobil.md) |
+| Salt okunur inceleme modu: katman görünürlüğü (çıkışta eski hâline döner), ölçüm, pafta seçimi, 3B gezinme; her komut izinli/yasak sınıflı, belge düzeyinde commit koruması, telefonda dosya açılınca kendiliğinden (INCELE, 4C) | [review-mode](docs/features/review-mode.md) |
 
 ## Kurulum
 

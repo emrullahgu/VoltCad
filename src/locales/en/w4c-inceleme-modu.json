@@ -1,0 +1,18 @@
+{
+  "İnceleme modu: çizim salt okunur, değişiklik uygulanmadı (çıkmak için INCELE)": "Review mode: the drawing is read-only, the change was not applied (INCELE to exit)",
+  "İnceleme modu: geri al / yinele kullanılamaz": "Review mode: undo / redo are not available",
+  "İnceleme modu (salt okunur): 0 kapalı, 1 açık": "Review mode (read-only): 0 off, 1 on",
+  "İnceleme modu kendiliğinden: 0 hiçbir zaman, 1 telefonda dosya açılınca, 2 her açılan dosyada": "Start review mode automatically: 0 never, 1 when a file is opened on a phone, 2 for every opened file",
+  "İnceleme modu kendiliğinden açıldı (salt okunur). Düzenlemek için: Çık": "Review mode started automatically (read-only). To edit: Exit",
+  "İnceleme modu açık: çizim salt okunur": "Review mode on: the drawing is read-only",
+  "İnceleme modu kapandı: düzenleme açık": "Review mode off: editing enabled",
+  "İnceleme modu araçları": "Review mode tools",
+  "İnceleme (salt okunur)": "Review (read-only)",
+  "Katman görünürlüğü (moddan çıkınca eski hâline döner)": "Layer visibility (restored when you leave the mode)",
+  "Ölç": "Measure",
+  "İnceleme modundan çık (düzenlemeye geç)": "Leave review mode (switch to editing)",
+  "3B": "3D",
+  "3B görünüm: döndür, hazır görünümler": "3D view: orbit, preset views",
+  "İnceleme modunda katmanlar yalnız gösterilip gizlenir; ayarlar için moddan çıkın (INCELE)": "In review mode layers can only be shown or hidden; leave the mode to change their settings (INCELE)",
+  "İnceleme modunda kaydetme ve yazdırma kapalı: önce moddan çıkın (INCELE)": "Saving and printing are disabled in review mode: leave the mode first (INCELE)"
+}
