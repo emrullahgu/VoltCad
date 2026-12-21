@@ -45,6 +45,8 @@ test('R2000 kabı: nesne haritası AutoCAD bölümlemesiyle yeniden üretilir; H
   const d2 = parseR2000(big);
   assert.equal(d2.handseed.value, 0x1234567);
   assert.equal(d2.second.handles[0].value, 0x1234567);
+  const aux = d2.locators.find((l) => l.nr === 5);
+  assert.equal(new DataView(big.buffer).getUint32(aux.at + 79, true), 0x1234567, 'AuxHeader HANDSEED kopyası');
   assert.ok(d2.fileHeaderCrcOk && d2.second.crcOk && d2.objectMapCrcOk);
   assert.equal(d2.objectCrcBad, 0);
   // başlık bölümü 2 bayt büyüdü; sınıflar ve nesneler kaydı, hepsi aynı

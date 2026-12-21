@@ -253,8 +253,13 @@ export function writeR2000(doc, changes = {}) {
   parts.push(tail); pos += tail.length;
   const out = new Uint8Array(pos);
   let at = 0; for (const p of parts) { out.set(p, at); at += p.length; }
-  // 4) dosya başlığı konumlayıcıları + CRC
   const dv = new DataView(out.buffer);
+  // AuxHeader (kayıt 5) HANDSEED kopyası: ODA düzeninde 79. bayttaki RL (TDCREATE/TDUPDATE'ten sonra); yalnız eski değere eşitse yazılır
+  const aux = doc.locators.find((l) => l.nr === 5);
+  if (changes.handseed != null && doc.handseed && aux && aux.size >= 83 && aux.at < R.headerAt && u32(b, aux.at + 79) === doc.handseed.value) {
+    dv.setUint32(aux.at + 79, changes.handseed >>> 0, true);
+  }
+  // 4) dosya başlığı konumlayıcıları + CRC
   locators.forEach((l, i) => { const o = 0x19 + i * 9; out[o] = l.nr; dv.setUint32(o + 1, l.at >>> 0, true); dv.setUint32(o + 5, l.size >>> 0, true); });
   const n = locators.length; const crcAt = 0x19 + n * 9;
   dv.setUint16(crcAt, crc16(out, 0, 0, crcAt) ^ (LOCATOR_XOR[n] ?? 0), true);
