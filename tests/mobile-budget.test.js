@@ -336,3 +336,44 @@ test('parser.worker: reclaim bayrağıyla ayrıştırma bitince idle bildirir, b
   assert.equal(out.at(-1).idle, true);
   assert.equal(out.at(-1).id, 13);
 });
+
+// ------------------------------------------------------------------ arayüz modülü (src/ext/mobilperf.js, DOM'suz sahte ana makineyle)
+
+test('mobilperf: ayrıştırma sonrası kademe yükselince bildirim ve düşük bellek profili (tuval piksel oranı sınırı)', async () => {
+  const { setHost, registry, setSysvar } = await import('../src/ext-api.js');
+  const { __mobilperf } = await import('../src/ext/mobilperf.js');
+  const toasts = [];
+  const canvas = { width: 1170, height: 2532 };
+  const renderer = { dpr: 3, canvas, draws: 0, resize() { this.dpr = 3; canvas.width = 1170; canvas.height = 2532; }, draw() { this.draws++; } };
+  const modelDoc = {};
+  setHost({ renderer, modelDoc, toast: (m, err) => toasts.push([m, !!err]) });
+  setSysvar('MOBILBELLEK', 1);
+  // açılış öncesi: 1 MB DXF → küçük tahmin, onay yok
+  const dec = await __mobilperf.beforeParse({ id: 3, name: 'kat.dxf', buffer: new ArrayBuffer(1048576), geom: 2 });
+  assert.equal(dec.proceed, true);
+  assert.equal(__mobilperf.state.last.before.tier, 'ok');
+  // yan belge (karşılaştırma) yüklemesi kancayı tetiklemez
+  for (const fn of registry.loadHooks) fn({ entities: new Array(10) }, {});
+  assert.equal(__mobilperf.state.last.after, null);
+  // ana belge: gerçek nesne sayısı çok büyük → kritik → bildirim + piksel oranı 1,5
+  const db = { entities: new Array(900000), blocks: [] }; // seyrek dizi: yalnız uzunluk sayılır
+  for (const fn of registry.loadHooks) fn(db, modelDoc);
+  const L = __mobilperf.state.last;
+  assert.equal(L.after.entities, 900000);
+  assert.equal(L.after.tier, 'kritik');
+  assert.equal(toasts.length, 1);
+  assert.equal(toasts[0][1], true);
+  assert.match(toasts[0][0], /kat\.dxf/);
+  assert.equal(__mobilperf.state.maxDpr, 1.5);
+  assert.equal(renderer.dpr, 1.5);
+  assert.equal(canvas.width, 585);
+  assert.equal(canvas.height, 1266);
+  // tercih kapatılınca sınır kalkar
+  setSysvar('MOBILBELLEK', 0);
+  assert.equal(__mobilperf.state.maxDpr, null);
+  assert.equal(renderer.dpr, 3);
+  assert.equal(canvas.width, 1170);
+  // kapalıyken yan işçiler de sonlandırılmaz; ana açılış her zaman sürer
+  assert.deepEqual(await __mobilperf.beforeParse({ id: 4, name: 'x.dxf', buffer: new ArrayBuffer(8) }), { proceed: true, reclaim: false });
+  setSysvar('MOBILBELLEK', 1);
+});
