@@ -147,6 +147,7 @@ const SEP = String.raw`[ .\-]?`;
 const RE_PHONE = new RegExp(NB + '(?:' + [
   String.raw`(?:\+|00)90${SEP}\(?[2-5]\d{2}\)?${SEP}\d{3}${SEP}\d{2}${SEP}\d{2}`,
   String.raw`0${SEP}\(?[2-5]\d{2}\)?${SEP}\d{3}${SEP}\d{2}${SEP}\d{2}`,
+  String.raw`\(0[2-5]\d{2}\)${SEP}\d{3}${SEP}\d{2}${SEP}\d{2}`,
   String.raw`\(?5\d{2}\)?[ \-]\d{3}[ \-]\d{2}[ \-]\d{2}`,
   String.raw`\+(?!90)[1-9]\d{0,2}[ \-]?\(?\d{1,4}\)?(?:[ \-]?\d{2,4}){2,4}`,
 ].join('|') + ')' + NA, 'gu');
@@ -219,7 +220,14 @@ export function createRedactor(settings = {}) {
         for (let i = 0; i < words.length; i += 2) { const k = labelKind(words.slice(i).join('')); if (k) { kind = k; cut = i; break; } }
         if (!kind) return m;
         if (kind === 'name' && !/\p{L}/u.test(value)) return m;
-        return words.slice(0, cut).join('') + words.slice(cut).join('') + sep + maskLabeled(kind, value);
+        // iletişim alanındaki telefon / e-posta kendi kuralına bırakılır ("Tel: 0532 … yazan yeri bul" → yalnız numara)
+        if (kind === 'contact' && (new RegExp(RE_PHONE.source, 'u').test(value) || new RegExp(RE_EMAIL.source, 'u').test(value))) return m;
+        // numara alanında yalnız baştaki numara gizlenir ("Sicil No: 12345 olan" → "[NO_1] olan")
+        if (kind === 'id') {
+          const mm = /^([ \t]*)([\p{L}\p{N}][\p{L}\p{N}\-\/.]*[\p{L}\p{N}]|[\p{L}\p{N}])(.*)$/u.exec(value);
+          if (mm && /\p{N}/u.test(mm[2])) return label + sep + mm[1] + maskLabeled(kind, mm[2]) + mm[3];
+        }
+        return label + sep + maskLabeled(kind, value);
       });
     }
     if (on('honorific')) s = s.replace(RE_HONORIFIC, (m, title, gap, name) => (isPlaceholder(name) ? m : title + gap + ph('name', name)));
