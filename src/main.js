@@ -31,6 +31,7 @@ import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
 import { encodeVcad, decodeVcad, isZip } from './vcadfile.js';
 import { vcadVersionOf, VCAD_VERSION } from './vcad-migrate.js';
 import { registry as EXT, setHost, getHost, savePathNeedsRewrite, propsSections } from './ext-api.js';
+import { libUpsert } from './lispguard.js';
 import { onGeometryMessage, failGeometry, adoptWorkerGeometry, geomWorkerEnabled } from './perfworker.js'; // d2/perfworker
 // eklentiler: yalnız kayıt yapar (bkz. ext-api.js)
 import.meta.glob('./ext/*.js', { eager: true });
@@ -482,9 +483,10 @@ async function openAny(name, buffer, path = null) {
   if (ext === 'vcad') return openVcad(name, buffer, path);
   if (['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'].includes(ext)) return attachImage(name, buffer, ext);
   const text = () => normalizeEol(decodeText(buffer)); // \r\n, \n ve tek \r (eski Mac) satır sonları
-  if (ext === 'lsp') return loadLispFile(name, text(), true);
+  // Ü0 Y-3: .lsp / .scr onaysız çalışmaz (SECURELOAD + LISPTRUST; src/lispguard.js, src/ext/pluginhost.js lispOpenGuard)
+  if (ext === 'lsp') { const code = text(); if (!(await EXT.lispOpenAllowed({ kind: 'lsp', name, code, path }))) { lispPrint('\n; ' + t('{name} yüklenmedi.', { name })); return; } return loadLispFile(name, code, true); }
   if (ext === 'dcl') { lispHost.vfs.set(name, text()); lispHost.onVfsChange(); toast(t('{name} diyalog dosyası LISP sanal klasörüne eklendi', { name })); return; }
-  if (ext === 'scr') return runScript(name, text());
+  if (ext === 'scr') { const code = text(); if (!(await EXT.lispOpenAllowed({ kind: 'scr', name, code, path }))) { lispPrint('\n; ' + t('{name} çalıştırılmadı.', { name })); return; } return runScript(name, code); }
   if (ext === 'csv' || ext === 'txt') return importCoords(name, text());
   if (EXT.fileImporters?.[ext]) return EXT.fileImporters[ext](name, buffer, { path, ensureDrawing, busy }); // d2/pdfimport2
   if (ext === 'pdf') return importPdfFile(name, buffer);
@@ -2129,7 +2131,12 @@ app.focusCommand = () => $('#cmdInput').focus();
 app.cmdText = () => $('#cmdInput').value;
 $('#cmdInput').addEventListener('input', () => { if (editor.dyn) renderer.requestOverlay(); });
 app.confirm = (t, s, ok) => confirmDialog(t, s, ok);
-app.save = () => saveDxf(false);
+// betik / LISP (command "QSAVE"): Ü0 Y-3 — sessiz kayıttan önce onay (src/ext/pluginhost.js lispOpenGuard 'save')
+app.save = async () => {
+  if (!(await EXT.lispOpenAllowed({ kind: 'save', name: app.fileName || '', path: (desktop && app.savePath) || null }))) { lispPrint('\n; ' + t('Kaydetme reddedildi.')); return false; }
+  await saveDxf(false);
+  return true;
+};
 
 // eklenti LISP fonksiyonları
 for (const fn of EXT.lispInstallers) { try { fn(lisp, lispHost); } catch (err) { console.warn('LISP eklentisi', err); } }
@@ -2246,13 +2253,7 @@ async function loadLispFile(name, code, store = false) {
   try {
     const r = await lisp.evalString(code);
     lispPrint('\n' + t('{name} yüklendi.', { name }));
-    if (store) {
-      const lib = await getLispLib();
-      const i = lib.findIndex((x) => x.name === name);
-      const rec = { name, code, autoload: i >= 0 ? lib[i].autoload : true, time: Date.now() };
-      if (i >= 0) lib[i] = rec; else lib.push(rec);
-      await setLispLib(lib);
-    }
+    if (store) await setLispLib(libUpsert(await getLispLib(), name, code)); // Ü0 Y-3: yeni kayıt otomatik yüklemeye eklenmez (autoload:false)
     toast(t('{name} yüklendi', { name }));
   } catch (err) { lispPrint('\n; ' + t('{name}: hata: {msg}', { name, msg: err.message })); toast(`${name}: ${err.message}`, true); }
   if (!$('#tab-lisp').classList.contains('hidden')) renderLisp();

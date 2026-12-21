@@ -13,8 +13,9 @@
 // Ayarlar çizime (.vcad / DXF) YAZILMAZ: bir çizim güvenlik düzeyini düşüremesin diye bu cihazda (localStorage) tutulur.
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerSysvar, registerInit,
-  registerLispAutoloadGuard, getApi, getHost, registry, egressSend,
+  registerLispAutoloadGuard, registerLispOpenGuard, getApi, getHost, registry, egressSend,
 } from '../ext-api.js';
+import { decideExecOpen, scriptPreview, lispSaves, createSaveGate } from '../lispguard.js';
 import { COMMANDS } from '../editor.js';
 import * as P from '../plugin-host.js';
 import { t, tn, numLocale } from '../i18n.js';
@@ -564,6 +565,75 @@ export async function lispGuard(name, code) {
   if (r === 'always') { writeJson(KEY_LISP, [...lispTrust().filter((x) => x.hash !== hash), { hash, name: String(name).slice(0, 120), at: Date.now() }]); return true; }
   return r === 'once';
 }
+
+// ---------------------------------------------------------------- Ü0 Y-3: elle açılan LISP / betik ve betikten kaydetme
+// src/lispguard.js kararları; AutoCAD "Security - Unsigned Executable File" sorusunun karşılığı. Güven, otomatik yükleme
+// ile aynı listeye (LISPTRUST, içerik SHA-256 özeti) verilir. DOM yokken soru sorulamaz: güvenilmeyen dosya reddedilir.
+const saveGate = createSaveGate();
+const trustHash = (hash, name) => writeJson(KEY_LISP, [...lispTrust().filter((x) => x.hash !== hash), { hash, name: String(name).slice(0, 120), at: Date.now() }]);
+export async function lispOpenGuard(req) {
+  const kind = req && req.kind, name = String((req && req.name) || '');
+  if (kind === 'save') {
+    if (SEC.secureload === 0 || saveGate.allowed) return true;
+    if (!HAS_DOM || !H()?.openDlg) return false;
+    const path = req.path ? String(req.path) : '';
+    const r = await queued(() => H().openDlg((f, resolve, close) => {
+      const { h } = H();
+      add(f, h('h2', {}, t('Betik çizimi kaydetmek istiyor')),
+        h('p', {}, path ? t('Çalışan betik ya da LISP, çizimi şu dosyanın üzerine kaydetmek istiyor: {path}', { path }) : t('Çalışan betik ya da LISP çizimi kaydetmek istiyor ({name}).', { name })),
+        h('p', { class: 'note' }, t('Bir betiğin sizden habersiz kaydetmesi, açtığınız dosyanın bozulmuş hâliyle değişmesine yol açabilir.')),
+        h('div', { class: 'actions' },
+          btn(t('Bu oturumda hep izin ver'), () => { resolve('session'); close(); }),
+          btn(t('Kaydet'), () => { resolve('once'); close(); }),
+          btn(t('Kaydetme'), () => { resolve('no'); close(); }, 'btn primary')));
+    }));
+    if (r === 'session') { saveGate.allowSession(); return true; }
+    return r === 'once';
+  }
+  if (kind !== 'lsp' && kind !== 'scr') return false;
+  const code = String((req && req.code) ?? '');
+  const hash = P.sha256Hex(code);
+  const d = decideExecOpen({ secureload: SEC.secureload, hash, trusted: lispTrust().map((x) => x.hash) });
+  if (d === 'load') return true;
+  if (d === 'block') {
+    toast(kind === 'lsp'
+      ? t('{name}: SECURELOAD=2 — güvenilmeyen LISP yüklenmedi (SECURELOAD 1 iken sorulur; LISPTRUST güvenilir listeyi gösterir)', { name })
+      : t('{name}: SECURELOAD=2 — güvenilmeyen betik çalıştırılmadı (SECURELOAD 1 iken sorulur; LISPTRUST güvenilir listeyi gösterir)', { name }), true);
+    return false;
+  }
+  if (!HAS_DOM || !H()?.openDlg) return false;
+  const r = await queued(() => H().openDlg((f, resolve, close) => {
+    const { h } = H();
+    const hashNote = h('p', { class: 'muted' }, t('Bu dosyaya henüz güvenmediniz ya da dosya son onaydan sonra değişti. SHA-256: {v}…', { v: hash.slice(0, 16) }));
+    if (kind === 'lsp') {
+      const lines = code.split('\n').length;
+      add(f, h('h2', {}, t('Güvenlik — LISP dosyası')),
+        h('p', {}, t('"{name}" yüklensin mi? ({lines} satır)', { name, lines })), hashNote,
+        h('p', { class: 'note' }, t('LISP korumalı alanda çalışır (disk / ağ yok) ama çizimi değiştirebilir, komut tanımlayabilir ve çizimi kaydedebilir. Yalnız güvendiğiniz kaynaktan gelen dosyaları yükleyin.')),
+        lispSaves(code) ? h('p', { class: 'note', style: 'color:var(--danger, #e66)' }, t('Dikkat: dosya çizimi kaydetme komutu (QSAVE / SAVE) içeriyor.')) : null,
+        h('div', { class: 'actions' },
+          btn(t('Her zaman yükle'), () => { resolve('always'); close(); }),
+          btn(t('Bir kez yükle'), () => { resolve('once'); close(); }),
+          btn(t('Yükleme'), () => { resolve('no'); close(); }, 'btn primary')));
+    } else {
+      const pv = scriptPreview(code);
+      add(f, h('h2', {}, t('Betik önizleme — {name}', { name })),
+        h('p', {}, tn('Betik {n} satır. Çalıştırmadan önce içeriğini gözden geçirin:', pv.total, { n: pv.total })),
+        h('pre', { class: 'result', style: 'max-height:300px;overflow:auto;white-space:pre;font-family:var(--font-mono);font-size:11px;margin:6px 0' }, pv.text),
+        pv.more ? h('p', { class: 'muted' }, tn('… ve {n} satır daha', pv.more, { n: pv.more })) : null,
+        hashNote,
+        pv.saves ? h('p', { class: 'note', style: 'color:var(--danger, #e66)' }, t('Dikkat: betik çizimi kaydetme komutu (QSAVE / SAVE) içeriyor.')) : null,
+        pv.lisp ? h('p', { class: 'note' }, t('Betik LISP ifadeleri içeriyor.')) : null,
+        h('div', { class: 'actions' },
+          btn(t('Her zaman çalıştır'), () => { resolve('always'); close(); }),
+          btn(t('Bir kez çalıştır'), () => { resolve('once'); close(); }),
+          btn(t('İptal'), () => { resolve('no'); close(); }, 'btn primary')));
+    }
+  }));
+  if (r === 'always') { trustHash(hash, name); return true; }
+  return r === 'once';
+}
+registerLispOpenGuard(lispOpenGuard);
 
 // ---------------------------------------------------------------- "Eklentiler" sekmesi (bildirimsel paneller)
 let tabEl = null;

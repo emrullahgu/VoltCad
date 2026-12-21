@@ -314,7 +314,7 @@ export class CommandEngine {
         return;
       }
       case 'ORTHO': { const tk = await this.next(); ed.ortho = /^(ON|1)$/i.test(String(tk)); return; }
-      case 'QSAVE': case 'SAVE': this.host.app?.save?.(); return;
+      case 'QSAVE': case 'SAVE': await this.host.app?.save?.(); return; // Ü0 Y-3: onay sorusu beklenir
       default: {
         if (await this.host.runLispCommand?.(n)) return;
         for (const hk of EXT.scriptHooks || []) if (hk.fallback && await hk.fallback(raw, this)) return; // d2x/actrec: düzenleyici komutları

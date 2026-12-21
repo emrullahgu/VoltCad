@@ -1,0 +1,31 @@
+{
+  "\"{name}\" yüklensin mi? ({lines} satır)": "Load \"{name}\"? ({lines} lines)",
+  "Betik LISP ifadeleri içeriyor.": "The script contains LISP expressions.",
+  "Betik çizimi kaydetmek istiyor": "A script wants to save the drawing",
+  "Betik önizleme — {name}": "Script preview — {name}",
+  "Bir betiğin sizden habersiz kaydetmesi, açtığınız dosyanın bozulmuş hâliyle değişmesine yol açabilir.": "A script saving without your knowledge can replace the file you opened with a damaged version.",
+  "Bir kez çalıştır": "Run Once",
+  "Bu oturumda hep izin ver": "Allow for this session",
+  "Dikkat: betik çizimi kaydetme komutu (QSAVE / SAVE) içeriyor.": "Warning: the script contains a command that saves the drawing (QSAVE / SAVE).",
+  "Dikkat: dosya çizimi kaydetme komutu (QSAVE / SAVE) içeriyor.": "Warning: the file contains a command that saves the drawing (QSAVE / SAVE).",
+  "Güvenlik — LISP dosyası": "Security — LISP File",
+  "Her zaman çalıştır": "Always Run",
+  "Kaydetme reddedildi.": "Save refused.",
+  "LISP korumalı alanda çalışır (disk / ağ yok) ama çizimi değiştirebilir, komut tanımlayabilir ve çizimi kaydedebilir. Yalnız güvendiğiniz kaynaktan gelen dosyaları yükleyin.": "LISP runs in a sandbox (no disk / network access) but it can change the drawing, define commands and save the drawing. Load files only from sources you trust.",
+  "Yazdırma verisi geçersiz": "Invalid print data",
+  "{name} yüklenmedi.": "{name} was not loaded.",
+  "{name} çalıştırılmadı.": "{name} was not run.",
+  "{name}: SECURELOAD=2 — güvenilmeyen LISP yüklenmedi (SECURELOAD 1 iken sorulur; LISPTRUST güvenilir listeyi gösterir)": "{name}: SECURELOAD=2 — untrusted LISP was not loaded (you are asked when SECURELOAD is 1; LISPTRUST shows the trusted list)",
+  "{name}: SECURELOAD=2 — güvenilmeyen betik çalıştırılmadı (SECURELOAD 1 iken sorulur; LISPTRUST güvenilir listeyi gösterir)": "{name}: SECURELOAD=2 — untrusted script was not run (you are asked when SECURELOAD is 1; LISPTRUST shows the trusted list)",
+  "Çalışan betik ya da LISP çizimi kaydetmek istiyor ({name}).": "A running script or LISP routine wants to save the drawing ({name}).",
+  "Çalışan betik ya da LISP, çizimi şu dosyanın üzerine kaydetmek istiyor: {path}": "A running script or LISP routine wants to save the drawing over this file: {path}",
+  "Betik {n} satır. Çalıştırmadan önce içeriğini gözden geçirin:": {
+    "one": "The script has {n} line. Review it before running:",
+    "other": "The script has {n} lines. Review it before running:"
+  },
+  "… ve {n} satır daha": {
+    "one": "… and {n} more line",
+    "other": "… and {n} more lines"
+  },
+  "Kaydetme": "Don't Save"
+}
