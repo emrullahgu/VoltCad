@@ -332,6 +332,21 @@ test('öneri farkı: ekleme / değiştirme alanları / silme / katman / değişk
   assert.match(statusText({ status: 'rejected', reason: 'x' }), /Reddedildi: x/);
 });
 
+test('karara bağlanan öneri kartı açılıştaki farkı gösterir (uygulamadan sonra yeniden hesaplanmaz)', async () => {
+  const { s, store, doc } = mkSession({ replies: [reply([toolUse('t1', 'propose_line', { x: 7, y: 7 })]), say('hazır')] });
+  await s.send('ekle');
+  const [p] = s.pending();
+  const opened = proposalDiff(p, doc);
+  assert.equal(opened.counts.added, 1);
+  s.apply(p.id);
+  const after = store.get(p.id);
+  assert.equal(proposalDiff(after, doc).counts.added, 0, 'uygulanmış belgeye göre yeniden hesaplanan fark boş kalır');
+  const card = proposalCard(after, doc, { diff: opened, canUndo: s.canUndo(p.id) });
+  assert.equal(card.diff.counts.added, 1);
+  assert.equal(card.actions.undo, true);
+  assert.equal(card.actions.apply, false);
+});
+
 test('yardımcılar: değer biçimi, alan farkı, kutu birleşimi', () => {
   assert.equal(formatValue(undefined), '—');
   assert.equal(formatValue(1 / 3), '0.333333');

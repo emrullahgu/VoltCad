@@ -162,11 +162,13 @@ export function statusText(p) {
 }
 
 /**
- * Kart modeli. opts: {canUndo?: bool (uygulanan öneri geri alınabilir mi; arayüz belge yığınına bakar)}
+ * Kart modeli. opts: {canUndo?: bool (uygulanan öneri geri alınabilir mi; arayüz belge yığınına bakar),
+ *   diff?: proposalDiff sonucu (öneri açıldığı anda alınmış fark; karara bağlanan öneride belge artık değiştiği için
+ *   fark yeniden hesaplanırsa eklenenler "değişmemiş" görünür — arayüz açılıştaki farkı saklar ve buraya verir)}
  * Dönüş: {id, title, rationale, summary, status, statusText, diff, actions: {apply, reject, undo, zoom}}
  */
 export function proposalCard(p, doc, opts = {}) {
-  const diff = proposalDiff(p, doc);
+  const diff = opts.diff || proposalDiff(p, doc);
   const pending = p?.status === 'pending';
   const nRows = diff.counts.added + diff.counts.modified + diff.counts.deleted;
   return {

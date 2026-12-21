@@ -22,7 +22,7 @@ import { buildSystemPrompt, buildContextText } from '../agent/prompt-tr.js';
 import { makeVarAdapter } from '../ops.js';
 import { tess, primsBBox, I } from '../geometry.js';
 import { createAgentSession, createCostMeter, normalizePricing, isBusy } from '../ui/agent-panel.js';
-import { proposalCard, previewEntities, unionBounds, formatValue } from '../ui/agent-proposal.js';
+import { proposalCard, proposalDiff, previewEntities, unionBounds, formatValue } from '../ui/agent-proposal.js';
 
 const HAS_DOM = typeof window !== 'undefined' && typeof document !== 'undefined';
 const KEY = 'voltcad.agent.ui';
@@ -188,6 +188,15 @@ let tabEl = null;
 let ui = null;
 let paintTimer = null;
 const rejectDraft = new Map(); // öneri → yazılmakta olan ret gerekçesi
+const openDiffs = new Map();   // öneri → açıldığı andaki fark (karardan sonra da aynı fark gösterilir)
+function diffOf(p, doc) {
+  if (p.status === 'pending' || !openDiffs.has(p.id)) {
+    const d = proposalDiff(p, doc);
+    if (p.status === 'pending') openDiffs.set(p.id, d);
+    return d;
+  }
+  return openDiffs.get(p.id);
+}
 const visible = () => tabEl && tabEl.isConnected && !tabEl.classList.contains('hidden');
 
 function fmtTokens(n) { try { return Math.round(Number(n) || 0).toLocaleString(numLocale()); } catch { return String(n); } }
@@ -196,7 +205,9 @@ function meterText() {
   const amounts = Object.entries(tot.amounts);
   const cost = amounts.length ? amounts.map(([c, v]) => `${fmtNum(v, 4)} ${c}`).join(' + ') : '';
   const parts = [t('Token: girdi {i} · çıktı {o}', { i: fmtTokens(tot.input_tokens), o: fmtTokens(tot.output_tokens) })];
-  if (cost) parts.push(t('Tutar: {cost}', { cost }) + (tot.unpricedTokens ? ' ' + t('(+{n} fiyatsız token)', { n: fmtTokens(tot.unpricedTokens) }) : ''));
+  const unpriced = tot.unpricedTokens ? ' ' + t('(+{n} fiyatsız token)', { n: fmtTokens(tot.unpricedTokens) }) : '';
+  if (cost) parts.push(t('Tutar: {cost}', { cost }) + unpriced);
+  else if (meter.pricing.length) parts.push(t('Tutar: {cost}', { cost: fmtNum(0, 4) }) + unpriced);
   else parts.push(t('Tutar: ücret tablosu girilmedi'));
   return parts.join(' · ');
 }
@@ -217,7 +228,7 @@ function providerRow(h) {
     btn(t('Sağlayıcılar…'), 'AJANSAGLAYICI', () => H()?.editor?.run?.('AJANSAGLAYICI')),
     btn(t('Gizlilik…'), 'AJANGIZLILIK', () => { const ap = agentPrivacy(); if (ap?.openSettings) ap.openSettings(); else H()?.editor?.run?.('AJANGIZLILIK'); }),
     btn(t('Ayarlar…'), t('Ücret tablosu ve sınırlar'), () => settingsDialog()),
-    btn(t('Yeni sohbet'), t('Geçmişi ve bekleyen önerileri temizle'), () => { focusId = null; cache = null; rejectDraft.clear(); session.reset(); requestDraw(); }));
+    btn(t('Yeni sohbet'), t('Geçmişi ve bekleyen önerileri temizle'), () => { focusId = null; cache = null; rejectDraft.clear(); openDiffs.clear(); session.reset(); requestDraw(); }));
 }
 
 function fieldTable(h, fields, more) {
@@ -237,7 +248,7 @@ const KIND_COLOR = { add: '#2fbf71', mod: '#ff9f1c', del: '#e5484d' };
 
 function proposalView(h, p) {
   const doc = getDoc();
-  const card = proposalCard(p, doc, { canUndo: session.canUndo(p.id) });
+  const card = proposalCard(p, doc, { canUndo: session.canUndo(p.id), diff: diffOf(p, doc) });
   const focused = focusProposal()?.id === p.id && p.status === 'pending';
   const busy = session.busy;
   const reason = h('input', { type: 'text', placeholder: t('Ret gerekçesi (isteğe bağlı; ajana iletilir)'), value: rejectDraft.get(p.id) || '', style: 'flex:1;min-width:8em', oninput: (e) => rejectDraft.set(p.id, e.target.value) });
@@ -276,8 +287,8 @@ function entryView(h, e) {
   }
 }
 
-function paint() {
-  if (!ui || !visible()) return;
+function paint(force = false) {
+  if (!ui || (!force && !visible())) return;
   const { h } = H();
   const st = session.status;
   const nearBottom = ui.log.scrollHeight - ui.log.scrollTop - ui.log.clientHeight < 40;
@@ -338,7 +349,7 @@ function renderPanel(el) {
     ui = { root, head, meter: meterEl, status, log, input, send, stop, dismiss, readOnly };
     el.replaceChildren(root);
   }
-  paint();
+  paint(true); // sekme gösterilirken render, gizli sınıfı kaldırılmadan önce çağrılır
 }
 function openPanel() {
   if (!HAS_DOM) return;
@@ -354,10 +365,10 @@ function settingsDialog() {
   return host.openDlg((f, resolve, close) => {
     const { h } = host;
     const s = uiSettings();
-    const num = (v, min = 0) => h('input', { type: 'number', min, step: '1', value: String(v), style: 'width:9em' });
+    const num = (v, min = 0) => h('input', { type: 'number', min, step: '1', value: String(v), style: 'width:9em;flex:none' });
     const runTok = num(s.maxRunTokens), sesTok = num(s.maxSessionTokens), turns = num(s.maxTurns, 1);
-    const costAmt = h('input', { type: 'number', min: 0, step: 'any', value: String(s.maxCost.amount), style: 'width:7em' });
-    const costCur = h('input', { type: 'text', value: s.maxCost.currency, style: 'width:5em' });
+    const costAmt = h('input', { type: 'number', min: 0, step: 'any', value: String(s.maxCost.amount), style: 'width:7em;flex:none' });
+    const costCur = h('input', { type: 'text', value: s.maxCost.currency, style: 'width:5em;flex:none' });
     const pricing = h('textarea', { rows: 6, style: 'width:100%;font-size:12px;font-family:monospace', spellcheck: 'false',
       placeholder: '[{"provider": "*", "model": "model-adi*", "input": 0, "output": 0, "currency": "USD"}]' });
     pricing.value = s.pricing.length ? JSON.stringify(s.pricing, null, 1) : '';
@@ -385,7 +396,11 @@ function settingsDialog() {
 
 // ---------------------------------------------------------------- kayıtlar
 session.subscribe(() => { cache = null; schedulePaint(); requestDraw(); });
-proposals.onChange(() => { cache = null; });
+proposals.onChange((p, kind) => {
+  cache = null;
+  if (kind === 'create') { const doc = getDoc(); if (doc) { try { openDiffs.set(p.id, proposalDiff(p, doc)); } catch { /* yok */ } } }
+  if (openDiffs.size > 200) openDiffs.delete(openDiffs.keys().next().value);
+});
 
 registerTab({ key: 'agent', label: t('Ajan'), render: (el) => { try { renderPanel(el); } catch (err) { console.warn('Ajan paneli', err); } } });
 registerCommand(['AJAN', 'AI', 'ASISTAN', 'ASİSTAN'], 'agentChat');
