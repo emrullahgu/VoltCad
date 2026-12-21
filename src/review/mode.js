@@ -18,7 +18,7 @@
 //   detectDevice(env)               'phone' | 'tablet' | 'desktop' (kaba işaretçi + kısa kenar)
 //   shouldAutoStart(o)              dosya açılınca mod kendiliğinden başlasın mı (VCREVIEWAUTO)
 //
-// Tasarım ilkesi: inceleme modu iki katmanlıdır. (1) Komut süzgeci kullanıcıya erken ve açık bir ret iletisi verir;
+// Tasarım ilkesi: inceleme modu iki katmanlıdır (arayüz kapıları için bkz. src/ext/review.js). (1) Komut süzgeci kullanıcıya erken ve açık bir ret iletisi verir;
 // (2) belge düzeyindeki commit koruması asıl güvencedir: süzgeçten kaçan (araç çubuğu, jest, eklenti, LISP) her yerel
 // değişiklik de reddedilir. Ortak çalışmada başka eşten gelen değişiklikler ({remote:true}) uygulanmaya devam eder:
 // inceleyen kişi canlı çizimi izleyebilir.

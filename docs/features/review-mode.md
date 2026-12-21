@@ -8,9 +8,10 @@ Dalga 4, birim `inceleme-modu` (4C). Dayandığı birimler: `dokunmatik-kabuk`, 
 |---|---|
 | Salt okunur çizim | Mod açıkken yerel hiçbir değişiklik belgeye uygulanmaz. Bu, komutlardan, araç çubuğundan, jestlerden, eklentilerden ve LISP'ten gelen değişiklikler için de geçerlidir. Geri al ve yinele de kapalıdır. Böylece moddan önceki adımlar yanlışlıkla geri alınamaz. |
 | İnceleme çubuğu | Ekranın üstünde ≥ 44 px düğmeler bulunur: **Katman**, **Ölç** (DI), **Alan** (AA), **Sığdır**, pafta seçimi (Model + paftalar), **3B** ve **Çık**. |
-| Katman görünürlüğü | Katman panelindeki göz düğmeleri çalışır. İnceleme sırasında yapılan katman değişiklikleri geçicidir. Moddan çıkınca bütün katmanlar girişteki hâline döner (görünürlük, dondurma, kilit, renk). |
+| Katman görünürlüğü | Katman panelinde yalnız şunlar çalışır: göz düğmesi, ada tıklayarak geçerli katmanı seçme, katman arama, **Tümünü aç** ve **İzole et**. Kilit, renk, çift tıkla açılan katman ayarları (ad, renk, çizgi tipi, kalınlık, saydamlık), **+ Yeni** ve eklenti panelleri (katman durumu uygula, filtre yöneticisi) soluk gösterilir ve çalışmaz. Görünürlük değişiklikleri geçicidir: moddan çıkınca girişte var olan katmanların görünürlüğü (kapalı / donuk) eski hâline döner. Başka alanlara ve inceleme sırasında eklenen katmanlara dokunulmaz. |
 | Ölçüm | Mesafe (DI), alan (AA, AN), nokta (ID), LIST, MEASUREGEOM ve MASSPROP komutları kullanılabilir. Nesne yakalama ayarı (OSNAP) da açıktır. |
-| Pafta ve 3B gezinme | Pafta seçimi, 3B görünüm, ViewCube, görsel stil (VSCURRENT), yakınlaştır, uzaklaştır ve büyüteç kullanılabilir. |
+| Pafta ve 3B gezinme | Pafta seçimi, 3B görünüm, ViewCube, görsel stil (VSCURRENT), yakınlaştır, uzaklaştır ve büyüteç kullanılabilir. Paftada görünüm penceresine çift dokunmak pencere diyaloğunu (ölçek, merkez, sil) açmaz. |
+| Kaydetme ve yazdırma | Mod açıkken kaydetme ve yazdırma kapalıdır: Ctrl+S, Ctrl+Shift+S, Ctrl+P, **Kaydet** düğmesi, dışa aktarma menüsündeki DXF 2004 / VCAD / DXF R12 kaydı, ölçekli PDF ve çok sayfalı PDF ile LISP / betik `QSAVE`. Böylece geçici katman görünürlüğü dosyaya yazılmaz. SVG ve PNG dışa aktarma (görüneni verir) açıktır. Ortak çalışmada eşten gelen değişiklikleri kaydetmek için moddan çıkın. |
 | Telefonda kendiliğinden | Telefonda dosya açılınca mod kendiliğinden başlar (`VCREVIEWAUTO`). Boş yeni çizim "dosya açma" sayılmaz. |
 | Araç çubuğu | Mod açıkken araç çubuğunda yalnız izinli düğmeler görünür. |
 | Komut paleti | Dokunmatik palet yalnız izinli komutları listeler. İzin listesi bu birimden gelir. |
@@ -23,27 +24,30 @@ Dalga 4, birim `inceleme-modu` (4C). Dayandığı birimler: `dokunmatik-kabuk`, 
 
 | Değişken | Değer |
 |---|---|
-| `VCREVIEW` | Modun durumu: 0 kapalı, 1 açık. Oturumla sınırlıdır. `SETVAR` ya da bir eklenti bunu değiştirirse mod da açılır ya da kapanır. Dokunmatik palet bu değişkeni okur. |
+| `VCREVIEW` | Modun durumu: 0 kapalı, 1 açık. Oturumla sınırlıdır. Değişken değişirse (eklenti, ya da mod kapalıyken `SETVAR`) mod da açılır ya da kapanır. Mod açıkken `SETVAR` yasaktır; değişkenin adı yazılarak (`VCREVIEW` → `0`) moddan çıkılabilir. Dokunmatik palet bu değişkeni okur. |
 | `VCREVIEWAUTO` | Mod kendiliğinden ne zaman açılsın: 0 hiçbir zaman, **1 telefonda dosya açılınca (varsayılan)**, 2 her açılan dosyada. Kullanıcı tercihidir ve tarayıcıda saklanır. |
 
 ## Komut sınıflaması
 
-Her komut ya **izinli** ya da **yasak** olarak sınıflanmıştır (`src/review/mode.js`, `REVIEW_ALLOW` / `REVIEW_DENY`). Sınıflama, takma adlarla değil iç komut adlarıyla yapılır. Kısıtlamalar (`gc:*`) ve sembol yerleştirme (`symbol:*`) ön ekle yasaktır.
+Her komut ya **izinli** ya da **yasak** olarak sınıflanmıştır (`src/review/mode.js`, `REVIEW_ALLOW` / `REVIEW_DENY`). Sınıflama, takma adlarla değil iç komut adlarıyla yapılır. Kısıtlamalar (`gc:*`), sembol yerleştirme (`symbol:*`) ve komut satırına yazılan sistem değişkeni adları (`sv_*`; ör. `CLAYER`, `OSMODE`, `LTSCALE`) ön ekle yasaktır. Tek istisna izin listesindeki `sv_vcreview`'dur.
 
 - **İzinli:** görünüm ve gezinme, ölçüm, sorgu ve seçim, karşılaştırma görünümü, belge dışı uygulama ayarları (dil, gizlilik, PWA, yardım, kısayollar) ve `INCELE`.
 - **Yasak:** çizimi değiştirebilen her komut. Bu, commit eden komutları da, `extData` / katman / sistem değişkeni yazanları da kapsar. Belge ayarını değiştirenler, dış dosya bağlayanlar, hesap sonucunu çizime yazanlar ve çizim verisini ağa gönderebilenler de yasaktır. Kuşkulu durumda komut yasaktır. Liste bilinçli olarak dar tutuldu.
 - **Sınıflanmamış komut** (yeni eklenti, LISP `C:` komutu, kullanıcı makrosu) çalışma anında yasak sayılır (varsayılan RET).
 
-`tests/review-mode.test.js`, bütün çekirdek komutlarını, eklenti takma adlarını, eylemlerini ve araçlarını sayar. Sınıflanmamış bir komut bu testi kırar. Yeni komut ekleyen birim onu iki listeden birine yazmalıdır.
+`tests/review-mode.test.js`, bütün çekirdek komutlarını, eklenti takma adlarını, eylemlerini ve araçlarını sayar. Saymadan önce `setHost` ile başlatma kancalarını çalıştırır; böylece çalışma anında kaydedilen komutlar da (ör. `src/ext/actrec.js`'in her değişken için kaydettiği `sv_<ad>`) sayılır. Sınıflanmamış bir komut bu testi kırar. Yeni komut ekleyen birim onu iki listeden birine yazmalıdır.
 
 Çıktı komutları (PLOT, CSV/PDF raporları) da yasaktır. Bunların çoğu ayarlarını ya da sonucunu çizime yazar. İnceleme modunda pafta görüntülenir ama yazdırılmaz. Yazdırmak için moddan çıkın. Bu sınırın gevşetilmesi ayrı bir karardır.
 
-## Nasıl çalışır (iki katman)
+## Nasıl çalışır (üç katman)
 
 1. **Komut süzgeci.** `src/ext/review.js`, `editor.run`'ı sarar. Yazılan komut, Editor ile aynı sırayla iç ada çevrilir: önce kullanıcı takma adı (ALIASEDIT), sonra çekirdek takma adı, sonra eklenti takma adı. Ad izinli değilse komut çalışmaz ve "İnceleme modunda bu komut kullanılamaz: …" iletisi çıkar.
 2. **Belge koruması (asıl güvence).** `CadDocument.prototype.commit`, `undo` ve `redo` sarılır (`installCommitGuard`). Mod açıkken yerel `commit` hiçbir şey yapmaz. UID damgası, değişikliklerin uygulanması, kısıt çözümü, eklenti işlem kancaları, geri alma yığını, `dirty`, commit kancaları ve `change` olayı çalışmaz. `addEntities` ve `deleteIds` de commit üzerinden geçtiği için korunur. Süzgeçten kaçan her yol (araç çubuğu, tutamaç sürükleme, iki parmakla geri al jesti, eklenti, ajan önerisi, LISP) bu katmanda durur. Ret iletisi 1,5 saniyede bir kez gösterilir.
 
-Ortak çalışmada başka eşten gelen değişiklikler (`commit(…, {remote: true})`) uygulanmaya devam eder. İnceleyen kişi canlı çizimi izleyebilir, kendisi değiştiremez.
+   Bazı kodlar değişikliği commit'ten **önce** kendisi uygular ve commit'i yalnız geri alma adımı için yapar: `commit(label, [], {undo, redo})` (ör. `main.js` `vpChange`, `groups.js`, katman durumları, yazı stilleri). Koruma, engellediği commit'te `hooks.undo` bir işlevse onu hemen çağırır. Böylece önceden uygulanan değişiklik geri alınır ve geri alma yığınına iz kalmaz.
+3. **Commit'ten geçmeyen arayüz yolları.** Katman paneli, pafta penceresi diyaloğu (`app.viewportDialog`), kaydetme ve yazdırma ayrıca kapatılır (yukarıdaki tablo). Katman adı değişikliği kancaları (`registerLayerRename`) mod açıkken çalışmaz. Bunlar `src/ext/review.js`'te olay yakalama aşamasında ve `app` işlevleri sarılarak yapılır; `main.js` değişmez.
+
+Ortak çalışmada başka eşten gelen değişiklikler (`commit(…, {remote: true})`) uygulanmaya devam eder. İnceleyen kişi canlı çizimi izleyebilir, kendisi değiştiremez. Çıkışta yalnız girişte var olan katmanların kapalı / donuk alanları geri yüklenir: eşin eklediği katmanlar ve eşten gelen renk, çizgi tipi gibi değişiklikler korunur. Eş inceleme sırasında bir katmanın görünürlüğünü değiştirdiyse bu değişiklik çıkışta yerelde geri alınır (sınır).
 
 ## Cihaz algılama
 
@@ -64,7 +68,8 @@ Bu birim ağa hiçbir şey göndermez ve çıkış hedefi kaydetmez. Kalıcı ol
 
 ## Sınırlar
 
-- Doğrudan `extData` ya da katman tablosu yazan eklenti kodu commit'ten geçmez. Böyle komutlar yasak listesindedir. Katman tablosu çıkışta anlık görüntüden geri yüklenir. Komut süzgecinin dışında doğrudan `extData` yazan bir eklenti yine de belgeyi değiştirebilir. Bu durumun tek çaresi o eklentinin komutunu yasak listesinde tutmaktır.
+- Doğrudan `extData` ya da katman tablosu yazan eklenti kodu commit'ten geçmez. Böyle komutlar yasak listesindedir. Çıkışta yalnız görünürlük (kapalı / donuk) geri yüklenir. Komut süzgecinin ve arayüz kapılarının dışında doğrudan `extData` ya da katman tablosu yazan bir eklenti yine de belgeyi değiştirebilir. Bu durumun tek çaresi o eklentinin komutunu yasak listesinde tutmaktır.
+- Katman paneli ve kaydetme kapıları `main.js`'in denetim yapısına (seçiciler, düğme başlıkları) dayanır. Panel ya da menü değişirse bu kapılar güncellenmelidir. Otomatik kayıt (SAVETIME) yalnız çizim değişmişse kurtarma dosyası yazar. İnceleme sırasında bu ancak eşten değişiklik gelince olur ve kurtarma dosyası o anki görünürlüğü içerir.
 - İnceleme sırasında başka dosya açılırsa mod açık kalır. Katman anlık görüntüsü yeni çizime geçer.
 - Komut satırına yazılan sistem değişkeni adları (ör. `OSMODE`) da süzgeçte durur. İnceleme modunda değişken okumak ya da yazmak için moddan çıkın.
 - Gerçek telefon ve tablette elle sınama henüz yapılmadı (**doğrulanmalı**). Otomatik testler cihaz algılamayı ve load olayıyla kendiliğinden başlatmayı taklit ortamında sınar.

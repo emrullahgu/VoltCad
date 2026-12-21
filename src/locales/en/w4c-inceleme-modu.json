@@ -12,5 +12,7 @@
   "Ölç": "Measure",
   "İnceleme modundan çık (düzenlemeye geç)": "Leave review mode (switch to editing)",
   "3B": "3D",
-  "3B görünüm: döndür, hazır görünümler": "3D view: orbit, preset views"
+  "3B görünüm: döndür, hazır görünümler": "3D view: orbit, preset views",
+  "İnceleme modunda katmanlar yalnız gösterilip gizlenir; ayarlar için moddan çıkın (INCELE)": "In review mode layers can only be shown or hidden; leave the mode to change their settings (INCELE)",
+  "İnceleme modunda kaydetme ve yazdırma kapalı: önce moddan çıkın (INCELE)": "Saving and printing are disabled in review mode: leave the mode first (INCELE)"
 }
