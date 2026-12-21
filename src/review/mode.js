@@ -27,6 +27,8 @@
 export const REVIEW_ALLOW = Object.freeze([
   // çekirdek: görünüm, gezinme, ölçüm, sorgu
   'zoom', 'zoomext', 'pan', 'view3d', 'cshow', 'dist', 'area', 'areapick', 'idpoint', 'list', 'qselect', 'cancel',
+  // durum / bilgi pencereleri (belgeyi değiştirmez, ağa veri göndermez)
+  'membudget', 'fileplatform', 'recentfiles',
   // görünüm / 3B gezinme (eklenti)
   'navvcube', 'm3dVs', 'zoomin', 'zoomout', 'loupe', 'touchgest', 'touchpalette', 'touchui', 'touchaudit',
   // ölçüm ve sorgu (belgeye yazmaz)
@@ -48,6 +50,8 @@ export const REVIEW_ALLOW = Object.freeze([
  * ağa gönderebilen her komut. Kuşkulu durumda yasak (izin listesi bilinçli olarak dar tutuldu).
  */
 export const REVIEW_DENY = Object.freeze([
+  // yapay zekâ ayarları / elektrik araçları ve paylaşım: çizim verisini dışarı gönderebilir ya da öneri uygular
+  'agentPrivacy', 'agentelec', 'sharefile',
   // çekirdek (editor.js)
   'line', 'pline', 'rect', 'circle', 'text', 'cloud', 'note', 'move', 'copy', 'rotate', 'erase', 'arc', 'scale',
   'mirror', 'offset', 'trim', 'extend', 'fillet', 'explode', 'dimlin', 'dimal', 'matchprop', 'array', 'hatch',
