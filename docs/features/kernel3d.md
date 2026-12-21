@@ -41,7 +41,8 @@ Sistem değişkenleri:
 |---|---|---|
 | `DELOBJ` | 3 | 0: profil korunur; ≠ 0: KATIEXTRUDE / DONDUR3B profili siler (bölge komutlarıyla ortak değişken) |
 | `VCSOLIDSEG` | 64 | Daire / yay / elips profillerinin ve döndürmenin tam tur bölüm sayısı (8–512) |
-| `VCSOLIDKERNEL` | `auto` | Boolean çekirdeği: `auto` (Manifold yüklüyse o, değilse `js`), `manifold`, `js` |
+| `VCSOLIDKERNEL` | `auto` | Boolean çekirdeği: `auto` (işlenenlerden biri B-rep'liyse ve B-rep modülü kuruluysa OCCT; değilse Manifold yüklüyse o, yoksa `js`), `occt` (kesin B-rep; modül yoksa ağ + ileti), `manifold`, `js`. Ayrıntı: [kernel3d-occt](kernel3d-occt.md) |
+| `VCSOLIDEXACT` | 1 | Kesin katı: 0 kapalı · 1 `VCSOLIDKERNEL=occt` iken KATIEXTRUDE / DONDUR3B de kesin yay/daire kenarlı B-rep üretir, `auto` boolean B-rep'i korur · 2 her zaman kesin ([kernel3d-occt](kernel3d-occt.md)) |
 
 Profil olabilen nesneler: kapalı LWPOLYLINE / 2B POLYLINE (yaylar dahil), CIRCLE, tam ELLIPSE, yerel REGION (delikli ve çok parçalı; iç içelik derinliği çift olan halka dış sınır, tek olan deliktir). Döndürmede bölgenin yalnız ilk dış halkası kullanılır; yok sayılan delik / halka sayısı bildirilir.
 
