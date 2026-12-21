@@ -623,7 +623,9 @@ export class Editor {
       app.prompt(t('Nesneleri seçin, ardından Enter’a basın (Esc: iptal)'));
       return;
     }
-    if (isKnownCommand(name)) this.lastCommand = name; // bilinmeyen ad son komutu bozmaz (boşta Enter/Boşluk onu tekrarlar)
+    // bilinmeyen ad son komutu bozmaz (boşta Enter/Boşluk onu tekrarlar). U/Ctrl+Z 'U' olarak saklanır: tekrarı tek adım
+    // geri alır, UNDO seçenek istemini açmaz (AutoCAD: U'dan sonra Enter = U)
+    if (isKnownCommand(name)) this.lastCommand = name === 'undo' && up !== 'UNDO' ? 'U' : name;
     switch (name) {
       case 'undo': { if (up === 'UNDO' && EXT.actions.undoopts) { EXT.actions.undoopts(this, app); return; } // UNDO: seçenekli istem (src/ext/undo.js); U, Ctrl+Z: tek adım
         const l = this.doc.undo(); app.message(l ? t('Geri alındı: {l}', { l }) : t('Geri alınacak işlem yok')); this.sel.clear(); this.selectionChanged(); return; }
@@ -800,12 +802,17 @@ export class Editor {
 
   setPrompt(p) { if (this.tool) this.tool.prompt = p; this.app.prompt(p); }
 
-  /** ZOOM Önceki için görünüm geçmişi (en çok 10) */
+  /** ZOOM Önceki için görünüm geçmişi (en çok 10) — Model ve her pafta ayrı listede (AutoCAD) */
+  get viewStack() {
+    const k = this.app.inLayout ? 'L' + (this.app.layoutIndex ?? 0) : 'M';
+    return ((this.viewStacks ||= {})[k] ||= []);
+  }
   pushView() {
     const v = this.r.view;
     if (!v) return;
-    (this.viewStack ||= []).push({ cx: v.cx, cy: v.cy, s: v.s });
-    if (this.viewStack.length > 10) this.viewStack.shift();
+    const st = this.viewStack;
+    st.push({ cx: v.cx, cy: v.cy, s: v.s });
+    if (st.length > 10) st.shift();
   }
 
   /** Seçili nesnelerin birleşik kutusu [x0, y0, x1, y1] | null */
@@ -1173,8 +1180,9 @@ function zoomTool(ed) {
     },
     onValue(s) {
       if (zt.mode === 'height') {
-        const o = parseZoomInput(s);
-        if (!o?.scale) return false;
+        // yükseklik isteminde nokta beklenmez: "2,5" virgüllü ondalıktır (x,y değil)
+        const o = parseZoomInput(s) || parseZoomInput(String(s).trim().replace(',', '.'));
+        if (!o?.scale) { ed.app.message(t('Geçersiz giriş'), true); return true; }
         const c = zt.pts[0];
         zt.done(() => { r.view = o.rel ? { cx: c[0], cy: c[1], s: r.view.s * o.scale } : { cx: c[0], cy: c[1], s: r.H / o.scale }; });
         return true;
@@ -1232,18 +1240,19 @@ const TOOLS = {
   },
 
   pline: (ed) => {
+    const doc0 = ed.doc; // çizimin başladığı alan: Esc/bitiş pafta sekmesi değiştikten sonra gelse de nesne buraya yazılır
     const t = {
       prompt: i18n.t('POLYLINE — İlk noktayı belirtin'), pts: [],
       base: () => t.pts.at(-1),
       onPoint(p) { t.pts.push(p); ed.setPrompt(i18n.t('POLYLINE — Sonraki nokta [K=Kapat] (Enter: bitir)')); },
       onValue(s) { if (/^[KkCc]$/.test(s) && t.pts.length > 2) { t.commit(true); return true; } return false; },
       commit(closed) {
-        if (t.pts.length >= 2) ed.doc.addEntities('Polyline', [{ type: 'LWPOLYLINE', ...ed.newEntityProps(), flag: closed ? 1 : 0, constantWidth: 0, vertices: t.pts.map(([x, y]) => ({ x, y, bulge: 0 })) }]);
+        if (t.pts.length >= 2) doc0.addEntities('Polyline', [{ type: 'LWPOLYLINE', ...ed.newEntityProps(), flag: closed ? 1 : 0, constantWidth: 0, vertices: t.pts.map(([x, y]) => ({ x, y, bulge: 0 })) }]);
         ed.finishTool(t.pts.length >= 2 ? i18n.t('Polyline oluşturuldu') : '');
       },
       finish() { t.commit(false); },
       // Ü1.1: Esc çizilen parçaları silmez (AutoCAD: PLINE'da Esc, o ana kadarki polylinei bırakır)
-      cancel() { if (t.pts.length >= 2) ed.doc.addEntities('Polyline', [{ type: 'LWPOLYLINE', ...ed.newEntityProps(), flag: 0, constantWidth: 0, vertices: t.pts.map(([x, y]) => ({ x, y, bulge: 0 })) }]); t.pts = []; },
+      cancel() { if (t.pts.length >= 2) doc0.addEntities('Polyline', [{ type: 'LWPOLYLINE', ...ed.newEntityProps(), flag: 0, constantWidth: 0, vertices: t.pts.map(([x, y]) => ({ x, y, bulge: 0 })) }]); t.pts = []; },
       preview(ctx, r, c) { if (t.pts.length) { linePath(ctx, r, [...t.pts, c]); lenLabel(ctx, r, t.pts.at(-1), c, ed); } },
     };
     return t;

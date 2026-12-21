@@ -933,6 +933,7 @@ function layoutLimits(L, pd) {
   return b || [0, 0, 420, 297];
 }
 function setLayout(i) {
+  editor.cancel(true); // Ü1.1: etkin komut, alan değişmeden önce kendi alanında biter (PLINE Esc'i parçaları paftaya yazmasın)
   if (i < 0) { app.inLayout = false; app.layoutIndex = -1; renderer.layout = null; }
   else {
     const L = doc.layouts[i];
@@ -940,7 +941,7 @@ function setLayout(i) {
     if (!pd._voltSub) { pd._voltSub = true; pd.on((k) => { if (k === 'change') { doc.dirty = true; for (const id of [...editor.sel]) if (!pd.items.has(id)) editor.sel.delete(id); renderer.request(); updateTitle(); renderProps(); } }); }
     app.inLayout = true; app.layoutIndex = i;
     renderer.layout = { name: L.name, paperDoc: pd, viewports: L.viewports, limits: layoutLimits(L, pd) };
-    editor.cancel(true); editor.sel.clear();
+    editor.sel.clear();
   }
   renderLayoutTabs();
   renderer.zoomExtents();

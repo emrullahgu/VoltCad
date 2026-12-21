@@ -7,11 +7,11 @@ AutoCAD kullanıcısı aynı tuşlara basınca aynı sonucu almalı. Bu sayfa, k
 ## Boşluk = Enter
 - Komut satırına **L** yazıp **Boşluk**'a basmak ÇİZGİ'yi başlatır (Enter ile aynı). Değer ve nokta girişleri de (`100,50`, `@50<30`, seçenek harfi) Boşlukla gönderilir.
 - Komut satırı boşken Boşluk: etkin komutta istemi bitirir (Enter), boşta **son komutu tekrarlar**.
-- Boşluk yalnız iki durumda metne girer: LISP ifadesi (`(command "LINE" …)`) ve boşluk kabul eden metin istemi (`(getstring T …)`).
+- Boşluk şu durumlarda metne girer: LISP ifadesi (`(command "LINE" …)`), boşluk kabul eden metin istemi (`(getstring T …)`), kapanmamış çift tırnak (`"C:\Program Files\plan.dxf"`, AutoCAD gibi) ve ad/yol adımları: -KARSILASTIR dosya yolu ve sürüm adı, -SURUM sürüm adı, -LAYERSTATE durum adı (ör. `Revizyon A`). Bu adımlarda girdiyi Enter gönderir.
 - Tuvalde Boşluk basılı tutup sürüklemek kaydırır; kaydırmadan bırakılırsa Enter sayılır.
 
 ## Son komutu tekrarlama
-- Boşta **Enter**, **Boşluk** ya da **sağ tık** son komutu yeniden başlatır. **U**, **ERASE** ve **ZOOM** da tekrarlanır (AutoCAD gibi).
+- Boşta **Enter**, **Boşluk** ya da **sağ tık** son komutu yeniden başlatır. **U**, **ERASE** ve **ZOOM** da tekrarlanır (AutoCAD gibi). U (ya da Ctrl+Z) sonrası Enter bir adım daha geri alır; UNDO seçenek istemini yalnız UNDO tekrarı açar.
 - **ESC** yazmak ya da bilinmeyen bir ad yazmak son komutu değiştirmez.
 - "Nesneleri seçin" isteminde seçim boşken Enter komutu bitirir.
 
@@ -27,7 +27,8 @@ AutoCAD kullanıcısı aynı tuşlara basınca aynı sonucu almalı. Bu sayfa, k
 - Bu yüzden **Z ↵ E ↵** artık **Kapsam** yapar. Eskiden ikinci E, ERASE olup seçili nesneleri siliyordu.
 - Seçenek harfleri AutoCAD'deki gibidir. Türkçe karşılıklar tam sözcük olarak yazılır: `TUMU`, `MERKEZ`, `KAPSAM`, `ONCEKI`, `OLCEK`, `PENCERE`, `NESNE`.
 - Tıklanan iki köşe pencere yakınlaştırmasıdır. `2X` geçerli görünüme göre büyütür. `2` tam görünüme göre büyütür. Virgüllü ondalık yalnız X ile yazılır (`0,5X`); `1,5` tek başına nokta (x,y) sayılır.
-- **Önceki (P)** son 10 ZOOM görünümünü geri alır. **Nesne (O)** seçili nesnelere yakınlaştırır. **Dinamik (D)** şimdilik Kapsam gibi çalışır.
+- **Önceki (P)** son 10 ZOOM görünümünü geri alır. Model ve her pafta kendi listesini tutar. **Nesne (O)** seçili nesnelere yakınlaştırır. **Dinamik (D)** şimdilik Kapsam gibi çalışır.
+- **Merkez (C)** yükseklik isteminde virgüllü ondalık (`2,5`) kabul edilir.
 - Enter (gerçek zamanlı) istemi kapatır. Gerçek zamanlı yakınlaştırma tekerlek ve orta tuşla yapılır.
 
 ## İstem içinde komut adı
@@ -40,7 +41,7 @@ Esc her durumda temiz duruma döner:
 - seçim temizlenir,
 - komut satırı ve açık menüler kapanır.
 
-Panel alanı odaktayken de bir komut çalışıyorsa Esc onu iptal eder. **PLINE**'da Esc, o ana kadar çizilen parçaları silmez; polyline oluşur (AutoCAD gibi).
+Panel alanı odaktayken de bir komut çalışıyorsa Esc onu iptal eder. **PLINE**'da Esc, o ana kadar çizilen parçaları silmez; polyline oluşur (AutoCAD gibi). Çizim sırasında pafta sekmesi değişse de polyline başladığı alana (Model ya da pafta) yazılır; sekme değişimi etkin komutu önce bitirir.
 
 ## F tuşları
 **F3** OSNAP, **F7** ızgara, **F8** ORTHO, **F10** POLAR, **F11** OTRACK, **F12** DYN. Bu tuşlar komut satırı ya da panel alanı odaktayken de çalışır. Ortho ve Polar birlikte açık kalamaz: biri açılınca diğeri kapanır.

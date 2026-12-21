@@ -1,6 +1,7 @@
 // Komut satırı ve tuval tuş kararları (Ü1.1) — saf mantık, DOM yok; main.js ve editor.js kullanır.
 //   spaceSubmits      Boşluk = Enter: komut satırında yazılan komut/değer Boşlukla gönderilir (AutoCAD). İstisnalar:
-//                     LISP ifadesi "(…", boşluk kabul eden metin istemi (getstring T, araç .spaces).
+//                     LISP ifadesi "(…", kapanmamış çift tırnak ("C:\Program Files\…), boşluk kabul eden metin istemi
+//                     (getstring T, ad/yol adımları: araç .spaces — adıma göre değişebilir, getter olabilir).
 //   F_KEYS            F3/F7/F8/F10/F11/F12 → çizim yardımcısı; komut satırı ya da panel odaktayken de çalışır.
 //   rightClickAction  SHORTCUTMENU / SHORTCUTMENUDURATION ile sağ tık: Enter (tekrar) | menü | süreye bağlı (bırakınca karar).
 
@@ -12,7 +13,8 @@
 export function spaceSubmits(value, tool = null) {
   const v = String(value ?? '');
   if (!v.trim()) return true; // boş: Enter (son komutu tekrarla / istemi bitir)
-  if (tool?.spaces) return false; // getstring T, yazı içeriği … : boşluk metnin parçası
+  if (tool?.spaces) return false; // getstring T, sürüm/durum adı, dosya yolu … : boşluk metnin parçası
+  if ((v.match(/"/g) || []).length % 2 === 1) return false; // AutoCAD: çift tırnak içindeki boşluk metindir
   const s = v.trimStart();
   if (s.startsWith('(')) return false; // LISP ifadesi: (command "LINE" …)
   return true;

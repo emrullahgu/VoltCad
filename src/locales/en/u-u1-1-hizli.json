@@ -20,5 +20,6 @@
   "DYNMODE -3…3 arası tam sayı olmalı": "DYNMODE must be an integer between -3 and 3",
   "Izgara görünümü (0 kapalı, 1 açık; F7)": "Grid display (0 off, 1 on; F7)",
   "Sağ tık: 0 = her yerde Enter (boşta son komutu tekrarlar); 1/2/4/8 bağlam menüleri; 16 süreye bağlı (hızlı tık Enter, uzun basış menü)": "Right-click: 0 = Enter everywhere (repeats the last command when idle); 1/2/4/8 shortcut menus; 16 time-sensitive (quick click Enter, long press menu)",
-  "Süreye bağlı sağ tıkta menü için basılı tutma süresi (ms)": "Press duration for the menu with time-sensitive right-click (ms)"
+  "Süreye bağlı sağ tıkta menü için basılı tutma süresi (ms)": "Press duration for the menu with time-sensitive right-click (ms)",
+  "Geçersiz giriş": "Invalid input"
 }
