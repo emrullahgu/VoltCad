@@ -29,8 +29,8 @@ export const COEF = Object.freeze({
   jsBytesPerEntity: 4096,
   // libredwg WASM yığını: modül + ayrıştırma sırasında dosyanın kopyası ve ara nesne modeli. WASM belleği büyür ama
   // küçülmez — bu yüzden işçi ayrıştırmadan sonra sonlandırılır. Sabit pay + dosya baytı çarpanı. Masaüstü Node 24
-  // ölçümü (sentetik DXF, RSS − JS yığını): 0,05 MB → ≈ 54 MB, 1,1 MB → ≈ 102 MB, 5,5 MB → ≈ 208 MB; yani ≈ 55 MB +
-  // dosyanın ≈ 28–43 katı. 56 MB + 30 kat alındı. DWG ve tarayıcı WASM'ı için doğrulanmalı.
+  // ölçümü (sentetik DXF, RSS − JS yığını): 0,05 MB → ≈ 54 MB, 1,1 MB → ≈ 102 MB, 5,5 MB → ≈ 208 MB, 11 MB → ≈ 294 MB; ≈ 55 MB +
+  // dosyanın ≈ 22–43 katı. 56 MB + 30 kat alındı (karamsar). DWG ve tarayıcı WASM'ı için doğrulanmalı.
   wasmBaseBytes: 56 * 1048576,
   wasmFileFactor: 30,
   // Tuval: görüntü tamponu + önbellek tuvali (src/renderer.js `cache`), piksel başına 4 bayt × 2.
