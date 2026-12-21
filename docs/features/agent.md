@@ -104,9 +104,20 @@ Kurallar:
 
 ## Duman testi (elle)
 
-Web: `npm run dev`, `AJAN`, sağlayıcısız iletide "Etkin yapay zekâ sağlayıcısı yok" uyarısı; sahte sağlayıcıyla
-(`agentPrivacy` geliştirici konsolundan değiştirilerek) öneri kartı, vurgu, Uygula, Geri al ve Reddet.
-Electron: `npm run electron -- --user-data-dir=<deneme klasörü>` ile aynı adımlar (gerçek profil kullanılmaz).
+2026-12-21'de yapıldı:
+
+- **Web** (`npx vite`): `AJAN` / `AI` sekmeyi açar. Sağlayıcısız iletide "Etkin yapay zekâ sağlayıcısı yok" uyarısı
+  çıkar ve ileti kutuya geri gelir. `agentPrivacy` geliştirici konsolundan betikli bir sağlayıcıyla değiştirildi:
+  akan yanıt, `propose_changes` araç satırı, öneri kartı (iki LINE + katman farkı), çizimde yeşil vurgu ("0 nesne":
+  belge değişmedi), "Çizimde göster", Uygula (2 nesne, tek geri alma adımı), kartta Geri al (0 nesne), gerekçeli
+  Reddet ve bir sonraki istekte geri bildirim metni, Durdur (yarım akış soluk, "Durduruldu" bildirimi, ileti kutuya
+  geri gelir), Ayarlar penceresi ve ücret tablosu kaydı denendi.
+- **Electron** (`npx electron . --user-data-dir=<çalışma kopyası içinde geçici klasör> --remote-debugging-port=…`,
+  gerçek profil kullanılmadı): sekme açılır; sağlayıcısız uyarı; yerel Ollama yapılandırmasıyla (sunucu çalışmıyor)
+  istek gizleyen sağlayıcı → çıkış kapısı → ana süreç yolundan gider, panel "Sağlayıcı hatası: Ollama: bağlantı
+  kurulamadı — net::ERR_CONNECTION_REFUSED" gösterir ve hata durumunda "Kapat" düğmesi çıkar.
+- **Denenmedi:** gerçek bir bulut sağlayıcıyla (anahtar gerekir) KVKK rıza diyaloğu ve gönderim önizlemesinin panelden
+  açılması; canlı Ollama modeliyle uçtan uca araç çağrısı.
 
 ## Bilinen sınırlar
 

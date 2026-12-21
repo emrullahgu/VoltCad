@@ -316,7 +316,7 @@ async function submit() {
   ui.input.value = '';
   const r = await session.send(text);
   // geçmişe girmeyen (sağlayıcı yok, bütçe, önizlemede vazgeçildi, ilerlemeden iptal / hata) ileti kutuya geri gelir
-  if (!r.kept && !ui.input.value) ui.input.value = text;
+  if (!r.kept && r.status !== 'reset' && !ui.input.value) ui.input.value = text;
   requestDraw();
 }
 

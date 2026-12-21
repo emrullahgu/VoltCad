@@ -181,6 +181,45 @@ test('iptal yarım öneri bırakmaz: o turun önerileri iptal, geçmiş geri çe
   assert.ok(s.transcript.some((e) => e.kind === 'notice' && /Durduruldu/.test(e.text)));
 });
 
+test('çalışma sürerken yeni sohbet: eski sonuç yeni sohbete yazılmaz; çalışma sırasında bayatlayan öneri geri bildirimi korunur', async () => {
+  let started;
+  const ready = new Promise((r) => { started = r; });
+  const tools = mkTools({ slow: { started } });
+  const { s, store } = mkSession({ tools, replies: [reply([toolUse('t1', 'propose_line', { x: 5, y: 5 }), toolUse('t2', 'slow_read', {})])] });
+  const pr = s.send('ekle ve bekle');
+  await ready;
+  s.reset();
+  const r = await pr;
+  assert.equal(r.status, 'reset');
+  assert.equal(s.transcript.length, 0, 'eski çalıştırmanın olayları yeni sohbete düşmez');
+  assert.deepEqual(s.history, []);
+  assert.equal(store.pending().length, 0);
+  assert.equal(s.status, 'idle');
+
+  // bayatlama çalışma sırasında olursa geri bildirim bir sonraki iletiye kalır
+  const doc = mkDoc();
+  const target = uids(doc)[0];
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const prov = createMockProvider({ replies: [
+    reply([toolUse('a1', 'propose_recolor', { uid: target })]), say('hazır'),
+    async () => { await gate; return say('ikinci'); }, say('üçüncü'),
+  ] });
+  const s2 = createAgentSession({ getProvider: () => prov, tools: mkTools(), proposals: createProposalStore(), getDoc: () => doc });
+  await s2.send('renklendir');
+  const [p] = s2.pending();
+  const run2 = s2.send('bekle');
+  await new Promise((r) => setTimeout(r, 5));
+  doc.commit('kullanıcı', [{ id: doc.order[0], before: doc.items.get(doc.order[0]).e, after: { ...doc.items.get(doc.order[0]).e, colorIndex: 9 } }]);
+  s2.refresh();
+  release();
+  await run2;
+  assert.equal(s2.pendingFeedback.length, 1, 'çalışma sırasında bayatlayan öneri geri bildirimi silinmez');
+  assert.equal(s2.pendingFeedback[0].id, p.id);
+  await s2.send('son');
+  assert.match(lastUserText(prov.calls[prov.calls.length - 1]), /çizim bu arada değişti/);
+});
+
 test('sağlayıcı hatası ve önizlemede vazgeçme: geçmiş bozulmaz, karar geri bildirimi korunur', async () => {
   const { s, store, prov } = mkSession({ replies: [
     reply([toolUse('t1', 'propose_line', { x: 1, y: 1 })]), say('hazır'),

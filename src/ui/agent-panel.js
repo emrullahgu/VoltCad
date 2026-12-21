@@ -187,6 +187,7 @@ export function createAgentSession(opts = {}) {
   const steps = new Map();    // uygulanan öneri → belgenin geri alma adımı (geri al denetimi)
   const listeners = new Set();
   let seq = 0;
+  let gen = 0;                // yeni sohbette artar; süren çalıştırmanın sonucu eski sohbete aittir
 
   const notify = () => { for (const fn of [...listeners]) { try { fn(api); } catch (err) { console.warn('Ajan paneli dinleyicisi', err); } } };
   const go = (ev, ctx) => {
@@ -223,6 +224,9 @@ export function createAgentSession(opts = {}) {
     const message = buildMessage(msg, sendContext);
     const base = history.slice();
     const sentDecided = decided.slice();
+    // gönderilen geri bildirimler yalnız ileti geçmişe girince düşülür; çalışma sırasında eklenenler (bayatlama) korunur
+    const consumed = () => { decided = decided.filter((p) => !sentDecided.includes(p)); };
+    const myGen = gen;
     push({ kind: 'user', text: msg });
     S.error = null; S.live = ''; S.cancelling = false; S.runs++;
     go('send');
@@ -230,7 +234,7 @@ export function createAgentSession(opts = {}) {
     abort = new AbortController();
     const tools = new Map();
     const onEvent = (ev) => {
-      if (!ev || typeof ev !== 'object') return;
+      if (!ev || typeof ev !== 'object' || gen !== myGen) return;
       switch (ev.type) {
         case 'text_delta': S.live += String(ev.text || ''); go('delta'); break;
         case 'assistant': {
@@ -263,6 +267,7 @@ export function createAgentSession(opts = {}) {
     };
     running = (async () => { try { return await run(body); } catch (err) { return { status: 'error', messages: body.messages, usage: null, error: { message: err?.message || String(err), code: err?.code || 'unknown' } }; } })();
     try { r = await running; } finally { running = null; abort = null; }
+    if (gen !== myGen) return { ok: false, status: 'reset', result: r, kept: false }; // bu arada yeni sohbet başlatıldı: eski sonuç atılır
     if (r?.usage) {
       const who = opts.providerInfo ? opts.providerInfo() : { provider: provider.id || '', model: provider.model || '' };
       meter.add(r.usage, who);
@@ -275,17 +280,17 @@ export function createAgentSession(opts = {}) {
     const userCancelled = status === 'cancelled' || (status === 'error' && CANCEL_CODES.has(r?.error?.code));
     if (status === 'error' && !userCancelled) {
       // ağ / sağlayıcı hatası: ilerleme varsa geçmiş korunur, yoksa ileti geri çekilir
-      if (progressed) { history = r.messages; decided = []; lastContext = context || lastContext; } else decided = sentDecided;
+      if (progressed) { history = r.messages; consumed(); lastContext = context || lastContext; }
       S.error = r?.error || { message: t('Bilinmeyen hata') };
       notice(t('Sağlayıcı hatası: {msg}', { msg: S.error.message }), 'error');
       go('error');
     } else if (userCancelled) {
-      if (progressed) { history = r.messages; decided = []; lastContext = context || lastContext; } else decided = sentDecided;
+      if (progressed) { history = r.messages; consumed(); lastContext = context || lastContext; }
       notice(status === 'cancelled' ? t('Durduruldu. Yarım kalan tur ve önerileri atıldı.') : t('Gönderim iptal edildi; sağlayıcıya veri gönderilmedi.'), 'warn');
       go('cancel');
     } else {
       history = Array.isArray(r.messages) ? r.messages : [...base, message];
-      decided = []; lastContext = context || lastContext;
+      consumed(); lastContext = context || lastContext;
       if (status === 'max_turns') notice(t('Tur sınırına ulaşıldı; ajan durdu. Devam etmesi için yeni bir ileti yazın.'), 'warn');
       else if (status === 'budget') notice(t('Bu istek için token bütçesi doldu; ajan durdu.'), 'warn');
       else if (status === 'max_tokens') notice(t('Yanıt uzunluk sınırında kesildi.'), 'warn');
@@ -368,6 +373,7 @@ export function createAgentSession(opts = {}) {
 
   /** Yeni sohbet: geçmiş, döküm ve sayaç sıfırlanır; bu oturumun bekleyen önerileri iptal edilir */
   function reset() {
+    gen++;
     cancel();
     store.cancelAll((p) => mine.has(p.id), t('Yeni sohbet başlatıldı'));
     history = []; decided = []; lastContext = ''; mine.clear();
