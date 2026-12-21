@@ -128,7 +128,7 @@ export const SRC = Object.freeze({
   adsRcd: N_('IEC 60364-4-41 madde 411.4.5: KAK ile otomatik kesme (TN-S)'),
   mcb: N_('IEC 60898-1 (MCB ani açma bölgesi B 3–5·In, C 5–10·In, D 10–20·In)'),
   cmin: N_('IEC 60909-0 Tablo 1: cmin = 0,95 (AG en küçük kısa devre akımı)'),
-  sc: N_('IEC 60909-0 empedans yöntemi: I"k3 = c·Un/(√3·|Zk|), κ ve ip (madde 4.3.1 / 4.3.1.1 — 2016 baskısında numaralar farklı, doğrulanmalı)'),
+  sc: N_('IEC 60909-0:2016 madde 7.2 (I"k3 = c·Un/(√3·|Zk|)) ve 8.1 (κ, ip) — madde numaraları baskıya göre doğrulanmalı'),
   scTable1: N_('IEC 60909-0 Tablo 1: AG cmax 1,05 (+%6 tolerans) / 1,10 (+%10 tolerans), cmin 0,95'),
   thermal: N_('IEC 60364-4-43 madde 434.5.2 ve Tablo 43A: S ≥ I·√t / k (k: Cu-PVC 115, Cu-XLPE 143, Al-PVC 76, Al-XLPE 94)'),
   icn: N_('IEC 60898-1 Icn / IEC 60947-2 Icu: koruma elemanının kesme kapasitesi baradaki en büyük kısa devre akımından küçük olmamalı'),
