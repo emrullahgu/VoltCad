@@ -48,18 +48,31 @@ export class CommandEngine {
   get doc() { return this.host.doc; }
   get ed() { return this.host.editor; }
 
+  /** Ü1.1: Esc çalışan betiği keser (sıradaki belirteçte "*İptal*"); iç içe çalıştırmaların hepsi durur */
+  abort() { if (this.depth) this.aborted = true; }
+  get running() { return (this.depth | 0) > 0; }
+
   async run(tokens) {
     const saved = this.q;
     this.q = tokens.flat ? [...tokens] : tokens;
+    this.depth = (this.depth | 0) + 1;
+    let tick = Date.now();
     try {
       while (this.q.length) {
+        if (this.aborted) throw Object.assign(new LispError('*İptal*'), { lispCancel: true });
+        // uzun betik olay döngüsünü kilitlemesin: ~50 ms'de bir nefes (Esc tuşu işlenebilsin)
+        if (Date.now() - tick > 50) { await new Promise((r) => setTimeout(r, 0)); tick = Date.now(); if (this.aborted) continue; }
         const tk = this.q.shift();
         if (tk == null || tk === '') continue;
         if (typeof tk === 'object' && tk.lisp) { await this.host.evalLisp(tk.lisp); continue; }
         if (typeof tk !== 'string') throw new LispError(t('komut adı bekleniyordu: {tok}', { tok: String(tk) }));
         try { await this.exec(tk); } catch (err) { if (!err?.scrCancel) throw err; } // d2x/actrec: "^C" yalnız o komutu iptal eder
       }
-    } finally { this.q = saved; }
+    } finally {
+      this.q = saved;
+      this.depth--;
+      if (!this.depth) this.aborted = false;
+    }
   }
 
   peek() { return this.q[0]; }
