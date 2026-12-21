@@ -1,0 +1,369 @@
+// Ajan isteklerinde kişisel veri gizleme (saf mantık, DOM yok; node --test ile sınanır). Ayrıntı: docs/features/agent-keys-privacy.md
+//
+// Amaç (KVKK 6698 md. 4(2)(ç) "ölçülülük / veri en aza indirme", GDPR md. 5(1)(c)): bulut yapay zekâ sağlayıcısına giden
+// istem, sohbet geçmişi ve araç sonuçlarındaki kişisel verileri GÖNDERMEDEN ÖNCE yer tutucuyla değiştirmek.
+//
+//   const r = createRedactor({ rules, custom });
+//   r.redactText('ÇİZEN: Ahmet Yılmaz')            → 'ÇİZEN: [AD_1]'
+//   r.redactRequest({system, messages, tools})       → gizlenmiş kopya (agent-core provider.complete girdisi)
+//   r.restoreText('[AD_1] onayladı')                 → 'Ahmet Yılmaz onayladı'   (yanıt yalnız YEREL olarak geri açılır)
+//   r.report()                                       → [{kind, placeholder, original, count}] (önizleme için)
+//
+// Kurallar ve sınırlar:
+//   - Gizleme DESEN TABANLIDIR, kaçırma olur (plan §4). Önizleme bu yüzden zorunludur; scan() kalan şüpheli desenleri gösterir.
+//   - Aynı değer aynı oturumda hep aynı yer tutucuyu alır (model "[AD_1]"e tutarlı biçimde başvurabilir).
+//   - GEOMETRİ BOZULMAZ: JSON araç sonuçlarında yalnız dize değerleri taranır; sayılar (koordinat, uzunluk, açı) hiç
+//     değişmez. Düz metinde sayı desenleri ondalık / basamak sınırı korumalıdır (12345678901.5 bir TCKN değildir).
+//   - Yer tutucular ASCII ve sabittir ([AD_1], [TCKN_1] …); çevrilmezler (arayüz metni değil, istek verisidir).
+//   - Varsayılan liste plan §6 K-A8 kararına bağlıdır; K-A8'de kalın (önerilen) seçenek YOKTUR. Aşağıdaki varsayılanlar
+//     geliştirici önerisidir, kullanıcı / hukukçu onayı beklemektedir (docs/features/agent-keys-privacy.md → "K-A8").
+import { t } from '../i18n.js';
+
+/** Kural kimlikleri ve varsayılanları (sıra = uygulama sırası değil, arayüz sırası) */
+export const RULES = Object.freeze([
+  { id: 'tckn', def: true },        // T.C. kimlik numarası (11 hane + NVİ sağlama algoritması)
+  { id: 'phone', def: true },       // telefon / faks (TR biçimleri ve +ülke kodlu)
+  { id: 'email', def: true },       // e-posta adresi
+  { id: 'iban', def: true },        // IBAN (ISO 13616 mod-97 doğrulamalı)
+  { id: 'titleblock', def: true },  // antet etiketli alanlar: ÇİZEN / KONTROL / ONAY … ad, sicil, iletişim
+  { id: 'honorific', def: true },   // unvanlı adlar: Müh., Mimar, Dr., Sn. …
+  { id: 'path', def: true },        // dosya yolundaki işletim sistemi kullanıcı adı
+  { id: 'custom', def: true },      // kullanıcının kendi listesi (firma, kişi, adres …)
+]);
+
+/** Kural adları (arayüz) */
+export function ruleLabel(id) {
+  switch (id) {
+    case 'tckn': return t('T.C. kimlik numarası');
+    case 'phone': return t('Telefon ve faks numaraları');
+    case 'email': return t('E-posta adresleri');
+    case 'iban': return t('IBAN');
+    case 'titleblock': return t('Antet alanları (çizen, kontrol, onay, sicil, iletişim)');
+    case 'honorific': return t('Unvanlı adlar (Müh., Mimar, Dr., Sn. …)');
+    case 'path': return t('Dosya yolundaki kullanıcı adı');
+    case 'custom': return t('Kendi listem (firma, kişi, adres …)');
+    default: return id;
+  }
+}
+
+/** Varsayılan ayar: {rules: {id: bool}, custom: [], local: false (yerel sunucuda da gizle)} */
+export function defaultSettings() {
+  return { rules: Object.fromEntries(RULES.map((r) => [r.id, r.def])), custom: [], local: false };
+}
+
+/** Ayarı normalleştir (bilinmeyen kurallar düşer, eksikler varsayılanı alır; özel terimler 2–200 karakter, en çok 500) */
+export function normSettings(s = {}) {
+  const d = defaultSettings();
+  const rules = {};
+  for (const r of RULES) rules[r.id] = typeof s?.rules?.[r.id] === 'boolean' ? s.rules[r.id] : d.rules[r.id];
+  const custom = [];
+  for (const x of Array.isArray(s?.custom) ? s.custom : []) {
+    const v = String(x ?? '').trim().slice(0, 200);
+    if (v.length >= 2 && !custom.includes(v)) custom.push(v);
+    if (custom.length >= 500) break;
+  }
+  return { rules, custom, local: s?.local === true };
+}
+
+// ---------------------------------------------------------------- doğrulayıcılar
+/**
+ * T.C. kimlik numarası sağlaması (Nüfus ve Vatandaşlık İşleri algoritması; kamuya açık):
+ *   11 hane, ilk hane 0 değil; d10 = ((d1+d3+d5+d7+d9)·7 − (d2+d4+d6+d8)) mod 10; d11 = (d1+…+d10) mod 10
+ */
+export function isTckn(s) {
+  const x = String(s ?? '');
+  if (!/^[1-9]\d{10}$/.test(x)) return false;
+  const d = [...x].map(Number);
+  const odd = d[0] + d[2] + d[4] + d[6] + d[8];
+  const even = d[1] + d[3] + d[5] + d[7];
+  const d10 = (((odd * 7 - even) % 10) + 10) % 10;
+  if (d10 !== d[9]) return false;
+  return d.slice(0, 10).reduce((a, b) => a + b, 0) % 10 === d[10];
+}
+
+/** IBAN mod-97 doğrulaması (ISO 13616-1; boşluklar yok sayılır). TR IBAN 26 karakterdir. */
+export function isIban(s) {
+  const x = String(s ?? '').replace(/\s+/g, '').toUpperCase();
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(x)) return false;
+  if (x.startsWith('TR') && x.length !== 26) return false;
+  const r = x.slice(4) + x.slice(0, 4);
+  let m = 0;
+  for (const ch of r) {
+    const v = ch >= 'A' && ch <= 'Z' ? String(ch.charCodeAt(0) - 55) : ch;
+    for (const c of v) m = (m * 10 + (c.charCodeAt(0) - 48)) % 97;
+  }
+  return m === 1;
+}
+
+// ---------------------------------------------------------------- etiketler
+/** Büyük harfe çevir, Türkçe aksanları sadeleştir, harf / rakam dışını at: 'Çizen Adı' → 'CIZENADI' */
+export function normLabel(s) {
+  return String(s ?? '').toLocaleUpperCase('tr-TR')
+    .replace(/[ÇĞİÖŞÜÂÎÛ]/g, (c) => ({ Ç: 'C', Ğ: 'G', İ: 'I', Ö: 'O', Ş: 'S', Ü: 'U', Â: 'A', Î: 'I', Û: 'U' }[c]))
+    .replace(/[^A-Z0-9]/g, '');
+}
+
+// antet / öznitelik etiketleri (normLabel biçiminde). Genel 'NAME' / 'AD' yalnız öznitelik bağlamında (tag+value) geçerlidir:
+// katman ve blok adları da 'name' anahtarını kullanır, onlar gizlenmez.
+const NAME_LABELS = new Set([
+  'CIZEN', 'CIZENADI', 'CIZIM', 'TASARLAYAN', 'TASARIM', 'TASARIMCI', 'KONTROL', 'KONTROLEDEN', 'ONAY', 'ONAYLAYAN',
+  'PROJEMUELLIFI', 'MUELLIF', 'MUHENDIS', 'MIMAR', 'HAZIRLAYAN', 'DUZENLEYEN', 'SORUMLU', 'SORUMLUMUHENDIS', 'FENNISORUMLU',
+  'YAPIDENETIM', 'ISVEREN', 'MALSAHIBI', 'ADISOYADI', 'ADSOYAD', 'ADSOYADI', 'YAPIMCI', 'MUSTERI', 'YUKLENICI',
+  'DRAWN', 'DRAWNBY', 'DESIGNED', 'DESIGNEDBY', 'DESIGNER', 'CHECKED', 'CHECKEDBY', 'APPROVED', 'APPROVEDBY', 'ENGINEER',
+  'AUTHOR', 'CLIENT', 'CUSTOMER', 'PREPAREDBY', 'REVIEWEDBY', 'OWNERNAME', 'FULLNAME',
+]);
+const NAME_TAG_ONLY = new Set(['NAME', 'AD', 'ADI', 'ISIM', 'SOYAD', 'SOYADI', 'OWNER', 'SAHIBI']);
+const ID_LABELS = new Set([
+  'SICIL', 'SICILNO', 'ODASICIL', 'ODASICILNO', 'SICILNUMARASI', 'TC', 'TCNO', 'TCKN', 'TCKIMLIKNO', 'KIMLIKNO', 'KIMLIK',
+  'VKN', 'VERGINO', 'VERGINUMARASI', 'VERGIKIMLIKNO', 'REGISTRATIONNO', 'LICENSENO', 'IDNO',
+]);
+const CONTACT_LABELS = new Set([
+  'TEL', 'TELEFON', 'TELNO', 'GSM', 'CEP', 'CEPTEL', 'FAKS', 'FAX', 'ADRES', 'ADDRESS', 'EPOSTA', 'EMAIL', 'MAIL', 'PHONE', 'MOBILE',
+]);
+
+/** Etiket hangi sınıfta: 'name' | 'id' | 'contact' | null. tagContext: öznitelik etiketi mi (genel ad etiketleri de geçerli) */
+export function labelKind(label, { tagContext = false } = {}) {
+  const n = normLabel(label);
+  if (!n) return null;
+  if (NAME_LABELS.has(n) || (tagContext && NAME_TAG_ONLY.has(n))) return 'name';
+  if (ID_LABELS.has(n)) return 'id';
+  if (CONTACT_LABELS.has(n)) return 'contact';
+  return null;
+}
+
+const KIND_TAG = { name: 'AD', id: 'NO', contact: 'ILETISIM', tckn: 'TCKN', phone: 'TEL', email: 'EPOSTA', iban: 'IBAN', path: 'KULLANICI', custom: 'GIZLI' };
+const PLACEHOLDER_RE = /\[(AD|NO|ILETISIM|TCKN|TEL|EPOSTA|IBAN|KULLANICI|GIZLI)_(\d{1,5})\]/g;
+export const isPlaceholder = (s) => /^\[(AD|NO|ILETISIM|TCKN|TEL|EPOSTA|IBAN|KULLANICI|GIZLI)_\d{1,5}\]$/.test(String(s));
+
+// ---------------------------------------------------------------- desenler
+// sayı sınırı: önünde rakam / ondalık ayırıcı + rakam / harf yok; ardında rakam / ondalık + rakam / harf yok
+const NB = String.raw`(?<![\p{L}\p{N}_]|[\p{N}][.,]|[.,/])`;
+const NA = String.raw`(?![\p{L}\p{N}_]|[.,][\p{N}])`;
+const RE_EMAIL = /(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]{1,64}@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.[\p{L}]{2,24}(?![\p{L}\p{N}])/gu;
+const RE_IBAN = new RegExp(NB + String.raw`[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?` + NA, 'gu');
+const RE_TCKN = new RegExp(NB + String.raw`[1-9]\d{10}` + NA, 'gu');
+// telefon: +90 / 0090 / 0 önekli TR numaraları; öneksiz yalnız gruplanmış cep biçimi (5xx xxx xx xx); +ülke kodlu uluslararası
+const SEP = String.raw`[ .\-]?`;
+const RE_PHONE = new RegExp(NB + '(?:' + [
+  String.raw`(?:\+|00)90${SEP}\(?[2-5]\d{2}\)?${SEP}\d{3}${SEP}\d{2}${SEP}\d{2}`,
+  String.raw`0${SEP}\(?[2-5]\d{2}\)?${SEP}\d{3}${SEP}\d{2}${SEP}\d{2}`,
+  String.raw`\(?5\d{2}\)?[ \-]\d{3}[ \-]\d{2}[ \-]\d{2}`,
+  String.raw`\+(?!90)[1-9]\d{0,2}[ \-]?\(?\d{1,4}\)?(?:[ \-]?\d{2,4}){2,4}`,
+].join('|') + ')' + NA, 'gu');
+const RE_PATH = /(?<=(?:^|[^\p{L}\p{N}])(?:[A-Za-z]:[\\/]{1,2}(?:Users|Documents and Settings|Kullanıcılar)[\\/]{1,2}|\/(?:home|Users)\/))([^\\/:*?"<>|\r\n\s]{1,64})(?=[\\/]|$|\s)/gu;
+const NAME_WORD = String.raw`\p{Lu}[\p{L}'’\-]*\.?`;
+const NAME_SEQ = String.raw`${NAME_WORD}(?:[ \t]+${NAME_WORD}){0,3}`;
+const HONORIFIC = String.raw`(?:(?:Elk|Mak|İnş|Ins|Elektrik|Makine|İnşaat|Jeoloji|Harita|Çevre)\.?[ \t]*(?:Yük\.?[ \t]*)?Müh\.|Yük\.[ \t]*Müh\.|Müh\.|Mühendis|Mim\.|Yük\.[ \t]*Mim\.|Mimar|Tekn\.|Tekniker|Dr\.|Doç\.|Prof\.|Av\.|Sn\.|Sayın|Bay|Bayan|Mr\.|Mrs\.|Ms\.|Eng\.)`;
+const RE_HONORIFIC = new RegExp(String.raw`(?<![\p{L}\p{N}])(${HONORIFIC})([ \t]+)(${NAME_SEQ})`, 'gu');
+// etiketli alan: "ÇİZEN: Ahmet Yılmaz", "Tel = 0312 …", "Sicil No: 12345". Değer satır sonu, ';', '|', MTEXT \P'ye dek.
+const LABEL_WORD = String.raw`[\p{L}][\p{L}.\-]*`;
+const RE_LABELED = new RegExp(String.raw`(?<![\p{L}\p{N}])(${LABEL_WORD}(?:[ \t]+${LABEL_WORD}){0,3})([ \t]*[:：=][ \t]*)([^\r\n;|\\]{1,120}?)(?=[ \t]*(?:$|[\r\n;|]|\\P|\\p|[ \t]{2,}))`, 'gmu');
+
+// ---------------------------------------------------------------- gizleyici
+/**
+ * Gizleyici. settings: normSettings biçimi ({rules, custom}). Aynı örnek aynı değere hep aynı yer tutucuyu verir.
+ */
+export function createRedactor(settings = {}) {
+  let cfg = normSettings(settings);
+  const byOrig = new Map();   // kind\u0000original → placeholder
+  const byPh = new Map();     // placeholder → {kind, original, count}
+  const counters = {};
+  let customRe = buildCustomRe(cfg.custom);
+  const on = (id) => cfg.rules[id] !== false;
+
+  function ph(kind, original) {
+    const o = String(original);
+    const k = kind + '\u0000' + o;
+    let p = byOrig.get(k);
+    if (!p) {
+      const tag = KIND_TAG[kind] || 'GIZLI';
+      counters[tag] = (counters[tag] || 0) + 1;
+      p = `[${tag}_${counters[tag]}]`;
+      byOrig.set(k, p);
+      byPh.set(p, { kind, original: o, count: 0 });
+    }
+    byPh.get(p).count++;
+    return p;
+  }
+
+  /** Etiketli değer: ad dizisini, numarayı ya da iletişim bilgisini gizle. Boş / zaten gizli değer olduğu gibi kalır. */
+  function maskLabeled(kind, value) {
+    const v = String(value);
+    const trimmed = v.trim();
+    if (!trimmed || isPlaceholder(trimmed) || /^[-–—_.\s]*$/.test(trimmed)) return v;
+    if (/^\[[A-Z]+_\d+\]/.test(trimmed)) return v;
+    if (kind === 'id' || kind === 'contact') {
+      // aynı değer bağlamdan bağımsız aynı yer tutucuyu alsın: etiketli telefon / e-posta / TCKN kendi türüne düşer
+      if (isTckn(trimmed)) kind = 'tckn';
+      else if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/u.test(trimmed)) kind = 'email';
+      else if (/^[+(]?[\d][\d ()+.\-]{5,}$/.test(trimmed) && trimmed.replace(/\D/g, '').length >= 7 && kind === 'contact') kind = 'phone';
+    }
+    const lead = v.slice(0, v.indexOf(trimmed));
+    const tail = v.slice(v.indexOf(trimmed) + trimmed.length);
+    return lead + ph(kind, trimmed) + tail;
+  }
+
+  function redactText(input) {
+    let s = String(input ?? '');
+    if (!s) return s;
+    if (on('custom') && customRe) s = s.replace(customRe, (m) => ph('custom', m));
+    if (on('email')) s = s.replace(RE_EMAIL, (m) => ph('email', m));
+    if (on('iban')) s = s.replace(RE_IBAN, (m) => (isIban(m) ? ph('iban', m) : m));
+    if (on('path')) s = s.replace(RE_PATH, (m) => ph('path', m));
+    if (on('titleblock')) {
+      s = s.replace(RE_LABELED, (m, label, sep, value) => {
+        // etiketin son 1–4 sözcüğü denenir: "Projeyi çizen: Ahmet" → 'çizen'
+        const words = label.split(/([ \t]+)/);
+        let kind = null;
+        let cut = 0;
+        for (let i = 0; i < words.length; i += 2) { const k = labelKind(words.slice(i).join('')); if (k) { kind = k; cut = i; break; } }
+        if (!kind) return m;
+        if (kind === 'name' && !/\p{L}/u.test(value)) return m;
+        return words.slice(0, cut).join('') + words.slice(cut).join('') + sep + maskLabeled(kind, value);
+      });
+    }
+    if (on('honorific')) s = s.replace(RE_HONORIFIC, (m, title, gap, name) => (isPlaceholder(name) ? m : title + gap + ph('name', name)));
+    if (on('phone')) s = s.replace(RE_PHONE, (m) => ph('phone', m));
+    if (on('tckn')) s = s.replace(RE_TCKN, (m) => (isTckn(m) ? ph('tckn', m) : m));
+    return s;
+  }
+
+  /**
+   * Yapısal değer: dize yaprakları redactText'ten geçer; SAYILAR, mantıksal değerler ve anahtarlar DEĞİŞMEZ.
+   * Antet bağlamı: {CIZEN: 'Ahmet'} anahtarı ya da {tag: 'CIZEN', value: 'Ahmet'} öznitelik çifti değeri bütünüyle gizler.
+   */
+  function redactValue(v, key = null, depth = 0) {
+    if (depth > 64) return v;
+    if (typeof v === 'string') {
+      const kind = key != null && on('titleblock') ? labelKind(key) : null;
+      if (kind && (kind !== 'name' || /\p{L}/u.test(v))) return maskLabeled(kind, v);
+      return redactText(v);
+    }
+    if (Array.isArray(v)) return v.map((x) => redactValue(x, null, depth + 1));
+    if (v && typeof v === 'object') {
+      const out = {};
+      const tagKey = ['tag', 'Tag', 'TAG', 'attr', 'name', 'label', 'prompt'].find((k) => typeof v[k] === 'string');
+      const tagKind = tagKey && on('titleblock') ? labelKind(v[tagKey], { tagContext: true }) : null;
+      for (const [k, x] of Object.entries(v)) {
+        if (tagKind && typeof x === 'string' && ['value', 'Value', 'VALUE', 'text', 'textString', 'val', 'default'].includes(k)) {
+          out[k] = tagKind !== 'name' || /\p{L}/u.test(x) ? maskLabeled(tagKind, x) : x;
+        } else out[k] = redactValue(x, k, depth + 1);
+      }
+      return out;
+    }
+    return v;
+  }
+
+  /** Araç sonucu metni: JSON ise yapısal (sayılar korunur), değilse düz metin olarak gizlenir */
+  function redactToolText(s) {
+    const str = String(s ?? '');
+    const tr = str.trimStart();
+    if (tr.startsWith('{') || tr.startsWith('[')) {
+      try { return JSON.stringify(redactValue(JSON.parse(str))); } catch { /* düz metin */ }
+    }
+    return redactText(str);
+  }
+
+  function redactBlock(b) {
+    if (!b || typeof b !== 'object') return b;
+    if (b.type === 'text') return { ...b, text: redactText(b.text) };
+    if (b.type === 'tool_result') {
+      const c = b.content;
+      if (typeof c === 'string') return { ...b, content: redactToolText(c) };
+      if (Array.isArray(c)) return { ...b, content: c.map((x) => (x?.type === 'text' ? { ...x, text: redactToolText(x.text) } : x)) };
+      return b;
+    }
+    if (b.type === 'tool_use') {
+      const out = { ...b, input: redactValue(b.input) };
+      if (typeof b.raw === 'string') out.raw = redactToolText(b.raw);
+      return out;
+    }
+    return b; // görüntü vb. bloklar dokunulmadan (render_view ayrı rızayla, agent-tools-cad)
+  }
+
+  /** agent-core provider.complete girdisi → gizlenmiş kopya (araç tanımları kod metnidir, değişmez) */
+  function redactRequest(req = {}) {
+    const out = { ...req };
+    if (typeof req.system === 'string') out.system = redactText(req.system);
+    if (Array.isArray(req.messages)) {
+      out.messages = req.messages.map((m) => {
+        if (!m || typeof m !== 'object') return m;
+        if (typeof m.content === 'string') return { ...m, content: redactText(m.content) };
+        if (Array.isArray(m.content)) return { ...m, content: m.content.map(redactBlock) };
+        return m;
+      });
+    }
+    return out;
+  }
+
+  /** Yer tutucuları yerel olarak geri aç (model yanıtı ve araç girdileri; ağa gitmez) */
+  function restoreText(s) {
+    return String(s ?? '').replace(PLACEHOLDER_RE, (m) => (byPh.has(m) ? byPh.get(m).original : m));
+  }
+  function restoreValue(v, depth = 0) {
+    if (depth > 64) return v;
+    if (typeof v === 'string') return restoreText(v);
+    if (Array.isArray(v)) return v.map((x) => restoreValue(x, depth + 1));
+    if (v && typeof v === 'object') { const o = {}; for (const [k, x] of Object.entries(v)) o[k] = restoreValue(x, depth + 1); return o; }
+    return v;
+  }
+
+  return {
+    redactText, redactValue, redactToolText, redactRequest, restoreText, restoreValue,
+    get settings() { return normSettings(cfg); },
+    /** Ayarı değiştir (eşleme tablosu korunur: aynı değer aynı yer tutucuda kalır) */
+    configure(s) { cfg = normSettings(s); customRe = buildCustomRe(cfg.custom); },
+    /** Gizlenen değerler (yalnız bu cihazda gösterilir) */
+    report() { return [...byPh.entries()].map(([placeholder, r]) => ({ kind: r.kind, placeholder, original: r.original, count: r.count })); },
+    size: () => byPh.size,
+    reset() { byOrig.clear(); byPh.clear(); for (const k of Object.keys(counters)) delete counters[k]; },
+  };
+}
+
+function escapeRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+function buildCustomRe(list) {
+  const terms = (list || []).filter((x) => x && x.length >= 2).sort((a, b) => b.length - a.length).map((x) => escapeRe(x).replace(/\s+/g, '\\s+'));
+  if (!terms.length) return null;
+  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${terms.join('|')})(?![\\p{L}\\p{N}])`, 'giu');
+}
+
+/**
+ * Kalan şüpheli desenleri bul (gönderilecek gövdede, gizlemeden SONRA): önizlemede uyarı olarak gösterilir.
+ * Dönüş [{kind, text}] (en çok max). Kurallar kapalı olsa da tarar: kullanıcı neyin gideceğini görsün.
+ */
+export function scan(text, { max = 50 } = {}) {
+  const s = String(text ?? '');
+  const out = [];
+  const push = (kind, m) => { if (out.length < max && !isPlaceholder(m)) out.push({ kind, text: m }); };
+  for (const m of s.matchAll(RE_EMAIL)) push('email', m[0]);
+  for (const m of s.matchAll(RE_IBAN)) if (isIban(m[0])) push('iban', m[0]);
+  for (const m of s.matchAll(RE_PHONE)) push('phone', m[0]);
+  for (const m of s.matchAll(RE_TCKN)) if (isTckn(m[0])) push('tckn', m[0]);
+  for (const m of s.matchAll(RE_PATH)) push('path', m[0]);
+  return out;
+}
+
+/** Metinde geçen yer tutucular ve sayıları: {'[AD_1]': 2, …} */
+export function placeholdersIn(text) {
+  const out = {};
+  for (const m of String(text ?? '').matchAll(PLACEHOLDER_RE)) out[m[0]] = (out[m[0]] || 0) + 1;
+  return out;
+}
+
+/**
+ * Akış hâlindeki model metnini parça parça geri açan yardımcı: yer tutucu iki parçaya bölünmüş gelebilir.
+ *   const s = createStreamRestorer(redactor); s.push('[AD') → ''; s.push('_1] tamam') → 'Ahmet Yılmaz tamam'; s.flush()
+ */
+export function createStreamRestorer(redactor) {
+  let carry = '';
+  return {
+    push(chunk) {
+      const x = carry + String(chunk ?? '');
+      const i = x.lastIndexOf('[');
+      if (i >= 0 && x.indexOf(']', i) < 0 && x.length - i <= 20 && /^\[[A-Z_\d]*$/.test(x.slice(i))) { carry = x.slice(i); return redactor.restoreText(x.slice(0, i)); }
+      carry = '';
+      return redactor.restoreText(x);
+    },
+    flush() { const x = carry; carry = ''; return redactor.restoreText(x); },
+  };
+}
