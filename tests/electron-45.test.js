@@ -12,6 +12,7 @@ import path from 'node:path';
 import Module, { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { tmpDir } from './_env.js';
+import { appIpc } from './_ipc-event.js';
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -78,7 +79,7 @@ function loadMain(tmp, { documents } = {}) {
       getPath: (k) => (k === 'documents' ? documents : path.join(tmp, 'userData')),
     },
     protocol: { registerSchemesAsPrivileged() {}, handle() {} },
-    ipcMain: { handle: (n, f) => { handlers[n] = f; }, on() {} },
+    ipcMain: { handle: appIpc(handlers), on() {} },
     dialog: {
       showOpenDialog: async (_w, o) => { ctl.opens.push(o); return ctl.opened ? { canceled: false, filePaths: [ctl.opened] } : { canceled: true, filePaths: [] }; },
       showSaveDialog: async (_w, o) => { ctl.saves.push(o); return ctl.chosen ? { canceled: false, filePath: ctl.chosen } : { canceled: true }; },

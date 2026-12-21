@@ -6,6 +6,7 @@ import { textProps, DEFAULT_FONT } from './textltype.js';
 import { withFallbacks } from './fontstack.js';
 import { registry as EXT } from './ext-api.js';
 import { transformDefLines, defLinesOf, gradientSpec, selectRingsByStyle } from './hatchpat.js';
+import { isOle, oleInfo, olePlaceholder } from './ole.js'; // u2-1-ole: OLE2FRAME yer tutucu
 
 export const I = [1, 0, 0, 1, 0, 0];
 export const mul = (m, n) => [
@@ -76,6 +77,30 @@ export function bulgePts(verts, closed) {
     }
   }
   return pts;
+}
+
+/**
+ * Polyline yakalama noktaları (Ü1.1): köşeler (END, k=0) ve parça ortaları (MID, k=1). Yaylı parçanın ortası kirişin
+ * ortası değil yayın orta noktasıdır: kiriş ortası + (b·dy/2, −b·dx/2) (b = bulge; sagitta = b·kiriş/2, sağ normal yönünde).
+ * Dönüş düz sayı dizisi [x, y, k, …] (m matrisiyle dönüştürülmüş; işçi paketlemesinde sayı dizisi olarak taşınır).
+ */
+export function polySnapPts(verts, closed, m = null) {
+  const out = [];
+  const n = verts.length;
+  const push = (x, y, k) => {
+    if (m) out.push(m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5], k);
+    else out.push(x, y, k);
+  };
+  for (let i = 0; i < n; i++) push(verts[i].x, verts[i].y, 0);
+  const segs = closed ? n : n - 1;
+  for (let i = 0; i < segs; i++) {
+    const p = verts[i], q = verts[(i + 1) % n];
+    const dx = q.x - p.x, dy = q.y - p.y;
+    if (Math.hypot(dx, dy) < 1e-12) continue;
+    const b = p.bulge || 0;
+    push((p.x + q.x) / 2 + (b * dy) / 2, (p.y + q.y) / 2 - (b * dx) / 2, 1);
+  }
+  return out;
 }
 
 /** NURBS (de Boor) değerlendirmesi */
@@ -330,8 +355,12 @@ export function tess(e, ctx, out) {
         fill([[x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny]], mo);
       }
       const hasBulge = verts.some((v) => v.bulge);
+      const n0 = out.length;
       pl(pts, closed, hasBulge, mo);
       if (w > 0) out[out.length - 1] && (out[out.length - 1].width = w);
+      // Ü1.1: yaylı polylinede tesselasyon noktaları köşe değildir — gerçek köşeler (END) ve parça ortaları (MID; yay
+      // parçasında yayın orta noktası) ilkelde taşınır (editor.snapsOf). Düz polylinede noktalar zaten köşedir.
+      if (hasBulge && out.length > n0) out[out.length - 1].sn = polySnapPts(verts, closed, mo);
       break;
     }
     case 'POLYLINE3D': {
@@ -427,6 +456,8 @@ export function tess(e, ctx, out) {
           childCtx.m = m;
           for (const be of blk.entities) tess(be, childCtx, out);
         }
+      } else if (e.type === 'ACAD_TABLE') {
+        tableGrid(e, pl, text); // u2-1-ole: grafik bloğu çözülemeyen tablo hücre verisinden çizilir
       } else if (e.type !== 'INSERT' && e.textPoint) {
         text(e.textPoint.x, e.textPoint.y, 2.5, e.textRotation || 0, e.text || String(+(e.measurement || 0).toFixed(2)), 'center', 'middle');
       }
@@ -522,11 +553,47 @@ export function tess(e, ctx, out) {
       pl(verts.flatMap((v) => [(v.vertex || v).x, (v.vertex || v).y]), (e.flags & 2) === 2);
       break;
     }
+    case 'OLE2FRAME': case 'OLEFRAME': { // u2-1-ole: içerik çizilemez → çerçeve + etiketli yer tutucu (ilkeller ph: DXF'e yazılmaz)
+      const info = isOle(e) ? oleInfo(e) : null;
+      if (!info) break;
+      const n0 = out.length;
+      olePlaceholder(info, pl, text);
+      for (let k = n0; k < out.length; k++) out[k].ph = true;
+      break;
+    }
     default: { // eklenti türleri (ext-api registerEntityTess, ör. yerel REGION)
       const f = EXT.entityTess?.[e.type];
       if (f) f(e, { pl, fill, m, ctx, out });
       break;
     }
+  }
+}
+
+/**
+ * u2-1-ole: grafik bloğu (*T) çözülemeyen ACAD_TABLE — satır yükseklikleri / sütun genişlikleri ve hücre metinlerinden ızgara.
+ * Ekleme noktası tablonun sol üst köşesidir; sütunlar yön vektörü boyunca, satırlar aşağı doğru. Birleştirilmiş hücreler ayrı çizilir.
+ */
+function tableGrid(e, pl, text) {
+  const ws = Array.isArray(e.columnWidthArr) ? e.columnWidthArr.map(Number) : [], hs = Array.isArray(e.rowHeightArr) ? e.rowHeightArr.map(Number) : [];
+  if (!ws.length || !hs.length || ws.length * hs.length > 20000 || ![...ws, ...hs].every((v) => Number.isFinite(v) && v >= 0)) return;
+  const o = e.startPoint || e.insertionPoint || { x: 0, y: 0 };
+  const d = e.directionVector, rot = d && (d.x || d.y) ? Math.atan2(d.y, d.x) : 0;
+  const c = Math.cos(rot), s = Math.sin(rot);
+  const P = (u, v) => [o.x + u * c - v * s, o.y + u * s + v * c];
+  const W = ws.reduce((a, b) => a + b, 0), Hh = hs.reduce((a, b) => a + b, 0);
+  if (!(W > 0 && Hh > 0)) return;
+  const xs = [0]; for (const w of ws) xs.push(xs[xs.length - 1] + w);
+  const ys = [0]; for (const h of hs) ys.push(ys[ys.length - 1] - h);
+  for (const y of ys) pl([...P(0, y), ...P(W, y)]);
+  for (const x of xs) pl([...P(x, 0), ...P(x, -Hh)]);
+  const cells = Array.isArray(e.cells) ? e.cells : [];
+  for (let r = 0; r < hs.length; r++) for (let k = 0; k < ws.length; k++) {
+    const cell = cells[r * ws.length + k];
+    const str = cell && typeof cell.text === 'string' ? cleanMText(cell.text).replace(/\n/g, ' ').trim() : '';
+    if (!str) continue;
+    const th = Math.min(cell.textHeight > 0 ? cell.textHeight : hs[r] * 0.5, hs[r] * 0.8);
+    const [cx, cy] = P((xs[k] + xs[k + 1]) / 2, (ys[r] + ys[r + 1]) / 2);
+    text(cx, cy, th, rot, str, 'center', 'middle');
   }
 }
 

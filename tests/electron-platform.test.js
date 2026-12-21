@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import Module, { createRequire } from 'node:module';
+import { appIpc } from './_ipc-event.js';
 
 const require = createRequire(import.meta.url);
 const P = require('../electron/platform.cjs');
@@ -49,7 +50,7 @@ function loadMain(tmp, { argv = null } = {}) {
       quit() { ctl.quit++; }, on: (ev, f) => { appEvents[ev] = f; }, whenReady: () => readyP,
     },
     protocol: { registerSchemesAsPrivileged() {}, handle() {} },
-    ipcMain: { handle: (n, f) => { handlers[n] = f; }, on: (n, f) => { ons[n] = f; } },
+    ipcMain: { handle: appIpc(handlers, () => windows.at(-1)?.webContents), on: appIpc(ons, () => windows.at(-1)?.webContents) },
     dialog: { showSaveDialog: async () => ({ canceled: true }), showOpenDialog: async () => ({ canceled: true, filePaths: [] }), showMessageBox: async () => ({ response: 1 }), showMessageBoxSync: (_w, o) => { ctl.prompts.push(o); return ctl.promptAnswer; }, showErrorBox() {} },
     BrowserWindow: FakeWindow, shell: {}, net: {},
     Menu: { setApplicationMenu: (m) => ctl.setMenu.push(m), buildFromTemplate: (t) => { menus.push(t); return { template: t }; } },

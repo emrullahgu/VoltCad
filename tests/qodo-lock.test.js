@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import Module, { createRequire } from 'node:module';
 import { SYMLINK_DENIED, budget, tmpDir as mkTmp } from './_env.js';
+import { appIpc } from './_ipc-event.js';
 
 const require = createRequire(import.meta.url);
 const V = require('../electron/vclock.cjs');
@@ -131,7 +132,7 @@ function loadMain(tmp) {
   const fake = {
     app: { isPackaged: false, getPath: () => path.join(tmp, 'userData'), requestSingleInstanceLock: () => true, quit() {}, on() {}, whenReady: () => Promise.resolve() },
     protocol: { registerSchemesAsPrivileged() {}, handle() {} },
-    ipcMain: { handle: (n, f) => { handlers[n] = f; }, on() {} },
+    ipcMain: { handle: appIpc(handlers, () => fakeWin.webContents), on() {} },
     dialog: {
       showSaveDialog: async () => (ctl.chosen ? { canceled: false, filePath: ctl.chosen } : { canceled: true }),
       showOpenDialog: async () => (ctl.opened ? { canceled: false, filePaths: [ctl.opened] } : { canceled: true, filePaths: [] }),

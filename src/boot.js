@@ -2,6 +2,10 @@
 // Böylece modül düzeyindeki t('…') çağrıları da doğru dilde değerlendirilir. Hata olursa Türkçe ile devam edilir.
 import { initI18n, dir, htmlLang } from './i18n.js';
 import './locales/index.js';
+import { installDropGuard } from './dropguard.js';
+
+// Ü0 güvenlik (Y-1): işlenmeyen dosya bırakma sayfayı o dosyaya götürmesin (uygulama yüklenmeden önce kurulur)
+installDropGuard();
 
 try {
   await initI18n();

@@ -30,13 +30,15 @@ import { renderCalc, selectionLengthM } from './ui/calc-panel.js';
 import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
 import { encodeVcad, decodeVcad, isZip } from './vcadfile.js';
 import { vcadVersionOf, VCAD_VERSION } from './vcad-migrate.js';
-import { registry as EXT, setHost, getHost, savePathNeedsRewrite, propsSections } from './ext-api.js';
+import { registry as EXT, setHost, getHost, savePathNeedsRewrite, propsSections, getSysvar } from './ext-api.js';
+import { libUpsert } from './lispguard.js';
 import { onGeometryMessage, failGeometry, adoptWorkerGeometry, geomWorkerEnabled } from './perfworker.js'; // d2/perfworker
 // eklentiler: yalnız kayıt yapar (bkz. ext-api.js)
 import.meta.glob('./ext/*.js', { eager: true });
 import { scalePicker } from './ext/scalelist.js';
 import { formatN } from './scalelist.js';
 import { isMod, undoRedoOf, isMacCtrlClick, isMac } from './platform.js';
+import { spaceSubmits, F_KEYS, exclusiveOrthoPolar } from './cmdkeys.js'; // Ü1.1
 import { nfc, extOf, safeFileName, normalizeEol, nameKey } from './filename.js';
 import { installShortcutLabels } from './ui/shortcut-labels.js';
 import * as i18n from './i18n.js';
@@ -184,6 +186,7 @@ setHost({
   saveBlob: (...a) => saveBlob(...a), project: () => panelProject, saveProject: () => savePanel(), unitMm: () => unitToMeter(doc.units) * 1000,
   renderLayers: () => renderLayers(), confirm: (...a) => confirmDialog(...a),
   setProject: (p) => setPanelProject(p), // d3d/agtasarim: sihirbaz projeyi değiştirince geçerli pano eşlemesi
+  vcadData: () => vcadData(), openVcad: (...a) => openVcad(...a), // Ü2.8: .sv$ otomatik kayıt ve çizim kurtarma (src/ext/savesafe.js)
 });
 
 // ---------- Üst çubuk ----------
@@ -252,10 +255,10 @@ $('#editGroup').append(btnUndo, btnRedo);
 const toggles = {
   grid: { label: 'IZGARA', title: t('Izgara (F7)'), get: () => renderer.showGrid, set: (v) => { renderer.showGrid = v; editor.gridSnap = v; renderer.request(); } },
   osnap: { label: 'OSNAP', title: t('Nesne yakalama (F3)'), get: () => editor.osnap, set: (v) => { editor.osnap = v; } },
-  polar: { label: 'POLAR', title: t('Polar izleme (F10) — artım: sağ tık'), get: () => !!editor.polar, set: (v) => { editor.polar = v; if (v) editor.ortho = false; } },
+  polar: { label: 'POLAR', title: t('Polar izleme (F10) — artım: sağ tık'), get: () => !!editor.polar, set: (v) => { const s = exclusiveOrthoPolar(editor, 'polar', v); editor.ortho = s.ortho; editor.polar = s.polar; } },
   otrack: { label: 'OTRACK', title: t('Nesne izleme (F11): yakalama noktasında bekleyin, hizaya kenetlenir'), get: () => !!editor.otrack, set: (v) => { editor.otrack = v; } },
   dyn: { label: 'DYN', title: t('Dinamik giriş (F12)'), get: () => !!editor.dyn, set: (v) => { editor.dyn = v; } },
-  ortho: { label: 'ORTHO', title: t('Dik mod (F8)'), get: () => editor.ortho, set: (v) => { editor.ortho = v; } },
+  ortho: { label: 'ORTHO', title: t('Dik mod (F8)'), get: () => editor.ortho, set: (v) => { const s = exclusiveOrthoPolar(editor, 'ortho', v); editor.ortho = s.ortho; editor.polar = s.polar; } },
   lwt: { label: 'LWT', title: t('Çizgi kalınlıklarını göster'), get: () => renderer.showLw, set: (v) => { renderer.showLw = v; renderer.request(); } },
   bg: { label: t('AÇIK ZEMİN'), title: t('Beyaz arka plan'), get: () => !renderer.darkBg, set: (v) => { renderer.darkBg = !v; document.body.classList.toggle('light', v); renderer.request(); savePrefs(); } },
 };
@@ -329,7 +332,7 @@ const CMD_DESC = {
   'gc:HOR': t('Yatay kısıtlama'), 'gc:VER': t('Düşey kısıtlama'), 'gc:PAR': t('Paralel kısıtlama'), 'gc:PERP': t('Dik kısıtlama'), 'gc:EQ': t('Eşit kısıtlama'), 'gc:COIN': t('Çakışık kısıtlama'), 'gc:FIX': t('Sabit kısıtlama'), 'gc:CONC': t('Eşmerkezli kısıtlama'), 'gc:LEN': t('Uzunluk kısıtlaması'), 'gc:RAD': t('Yarıçap kısıtlaması'), delcon: t('Kısıtlama sil'), dynblock: t('Dinamik blok'), mview: t('Görünüm penceresi'), layoutnew: t('Yeni pafta'),
   arraypolar: t('Dairesel dizi'), dimarc: t('Yay uzunluğu ölçüsü'), dimord: t('Koordinat ölçüsü'),
   view3d: t('3B görünüm'), ellipse: t('Elips'), spline: t('Spline'), polygon: t('Çokgen'), chamfer: t('Pah kır'), dimrad: t('Yarıçap ölçüsü'), dimdia: t('Çap ölçüsü'), dimang: t('Açısal ölçü'), dimstyle: t('Ölçü stili'), table: t('Tablo'), xattach: t('Dış referans (XREF)'), aliasedit: t('Komut takma adları'),
-  zoomext: t('Tümünü göster'), stretch: t('Uzat-taşı'), break: t('Kopar'), join: t('Birleştir'), overkill: t('Çift nesneleri sil'), purge: t('Kullanılmayanları temizle'), undo: t('Geri al'), redo: t('Yinele'), image: t('Resim / taranmış PDF altlık'), light: t('Aydınlatma hesabı'),
+  zoomext: t('Tümünü göster'), zoom: t('Yakınlaştır (seçenekli)'), pan: t('Kaydır'), stretch: t('Uzat-taşı'), break: t('Kopar'), join: t('Birleştir'), overkill: t('Çift nesneleri sil'), purge: t('Kullanılmayanları temizle'), undo: t('Geri al'), redo: t('Yinele'), image: t('Resim / taranmış PDF altlık'), light: t('Aydınlatma hesabı'),
 };
 const EXTRA_CMDS = { APPLOAD: t('LISP yükle'), SCRIPT: t('Betik çalıştır'), PDFIMPORT: t('PDF içe aktar'), LISP: t('LISP konsolu') };
 let cmdHistory = []; try { cmdHistory = JSON.parse(localStorage.getItem('voltcad.history') || '[]'); } catch { /* yok say */ }
@@ -359,9 +362,17 @@ function updateAutocomplete() {
 $('#cmdInput').addEventListener('input', updateAutocomplete);
 $('#cmdInput').addEventListener('blur', () => setTimeout(() => acBox.classList.add('hidden'), 150));
 $('#cmdInput').addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { $('#cmdInput').value = ''; acBox.classList.add('hidden'); editor.cancel(); $('#cmdInput').blur(); }
-  if (e.key === ' ' && !$('#cmdInput').value.trim()) { e.preventDefault(); editor.enter(); }
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); escapeAll(); return; }
   const acOpen = !acBox.classList.contains('hidden') && acItems.length;
+  // Ü1.1: Boşluk = Enter (AutoCAD): "L" + Boşluk ÇİZGİ'yi çalıştırır; boşken son komutu tekrarlar / istemi bitirir.
+  // LISP ifadesi ve boşluk kabul eden metin istemlerinde (getstring T) boşluk yazılır.
+  if (e.key === ' ' && !e.ctrlKey && !e.altKey && !e.metaKey && spaceSubmits($('#cmdInput').value, editor.tool)) {
+    e.preventDefault();
+    if (!$('#cmdInput').value.trim()) { editor.enter(); return; }
+    acceptTyped(acOpen);
+    $('#cmdForm').requestSubmit();
+    return;
+  }
   if (acOpen && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
     e.preventDefault(); acSel = (acSel + (e.key === 'ArrowDown' ? 1 : acItems.length - 1)) % acItems.length;
     [...acBox.children].forEach((c, i) => c.classList.toggle('sel', i === acSel)); return;
@@ -372,8 +383,28 @@ $('#cmdInput').addEventListener('keydown', (e) => {
     histIdx = Math.max(-1, Math.min(cmdHistory.length - 1, histIdx + (e.key === 'ArrowUp' ? 1 : -1)));
     $('#cmdInput').value = histIdx >= 0 ? cmdHistory[histIdx] : '';
   }
-  if (e.key === 'Enter') { const typed = $('#cmdInput').value.trim().toUpperCase(); if (acOpen && typed !== acItems[acSel].alias && !COMMANDS[typed] && !EXT.commands[typed]) $('#cmdInput').value = acItems[acSel].alias; acBox.classList.add('hidden'); pushHistory($('#cmdInput').value); }
+  if (e.key === 'Enter') acceptTyped(acOpen);
 });
+function scriptRunning() { try { return !!cmdEngine.running; } catch { return false; } }
+/** Gönderilmeden önce: otomatik tamamlama önerisi (yazılan tam komut değilse) ve geçmiş */
+function acceptTyped(acOpen) {
+  const typed = $('#cmdInput').value.trim().toUpperCase();
+  if (acOpen && typed !== acItems[acSel].alias && !COMMANDS[typed] && !EXT.commands[typed]) $('#cmdInput').value = acItems[acSel].alias;
+  acBox.classList.add('hidden');
+  pushHistory($('#cmdInput').value);
+}
+/**
+ * Ü1.1: Esc her durumda temiz duruma döner — çalışan betik kesilir, etkin komut/istem iptal edilir, seçim temizlenir,
+ * komut satırı ve açık menüler kapanır. Odak tuvale döner (sonraki tuşlar komut satırına yönlenir).
+ */
+function escapeAll() {
+  try { cmdEngine.abort(); } catch { /* yok say (betik motoru henüz yok) */ }
+  editor.cancel();
+  $('#cmdInput').value = ''; acBox.classList.add('hidden'); acItems = [];
+  document.querySelectorAll('.menu.open').forEach((m) => m.classList.remove('open'));
+  if (document.activeElement && document.activeElement !== canvas && !$('#dlg').open) document.activeElement.blur?.();
+  app.prompt(t('Komut:'));
+}
 
 // ---------- Klavye ----------
 const typing = () => { const a = document.activeElement; return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable); };
@@ -384,26 +415,36 @@ window.addEventListener('keydown', (e) => {
   if (ctrl && e.key.toLowerCase() === 'o') { e.preventDefault(); openDialog(); return; }
   if (ctrl && e.key.toLowerCase() === 's') { e.preventDefault(); saveDxf(e.shiftKey); return; }
   if (ctrl && e.key.toLowerCase() === 'p') { e.preventDefault(); plotDialog(); return; }
+  // Ü1.1: çizim yardımcısı F tuşları odak nerede olursa olsun çalışır (komut satırı, panel alanı)
+  if (F_KEYS[e.key] && !ctrl && !e.altKey && !e.shiftKey) { e.preventDefault(); toggleAid(F_KEYS[e.key]); return; }
+  // Esc: panel/alan odağındayken etkin komut varsa onu da iptal eder (alanın kendi Esc'i komut yokken korunur)
+  if (e.key === 'Escape' && typing() && document.activeElement?.id !== 'cmdInput' && (editor.tool || editor.pendingCommand || editor.lispSelect || scriptRunning())) { escapeAll(); return; }
   const cmdEmpty = document.activeElement?.id === 'cmdInput' && !document.activeElement.value;
   if (typing() && !(cmdEmpty && ctrl && ['z', 'y'].includes(e.key.toLowerCase()))) return;
   const ur = undoRedoOf(e); // Ctrl/⌘+Z geri al; Ctrl+Y, Ctrl/⌘+Shift+Z, ⌘Y yinele
   if (ur) { e.preventDefault(); editor.run(ur === 'redo' ? 'redo' : 'U'); return; }
   if (ctrl && e.key.toLowerCase() === 'a') { e.preventDefault(); editor.selectAll(); return; }
   if (ctrl && e.key.toLowerCase() === 'f') { e.preventDefault(); showTab('find'); $('#findInput')?.focus(); return; }
-  if (e.key === 'Escape') { editor.cancel(); return; }
+  if (e.key === 'Escape') { escapeAll(); return; }
   if (e.key === 'Delete' || e.key === 'Backspace') { if (editor.sel.size) editor.run('erase'); e.preventDefault(); return; }
   if (e.key === 'Enter') { editor.enter(); return; }
-  if (e.key === 'F3') { e.preventDefault(); toggles.osnap.set(!toggles.osnap.get()); refreshToggles(); toast(editor.osnap ? t('OSNAP açık') : t('OSNAP kapalı')); return; }
-  if (e.key === 'F7') { e.preventDefault(); toggles.grid.set(!toggles.grid.get()); refreshToggles(); return; }
-  if (e.key === 'F10') { e.preventDefault(); toggles.polar.set(!toggles.polar.get()); refreshToggles(); toast(editor.polar ? t('POLAR açık (artım {inc}°)', { inc: editor.polarInc || 15 }) : t('POLAR kapalı (artım {inc}°)', { inc: editor.polarInc || 15 })); return; }
-  if (e.key === 'F11') { e.preventDefault(); toggles.otrack.set(!toggles.otrack.get()); refreshToggles(); toast(editor.otrack ? t('OTRACK açık') : t('OTRACK kapalı')); return; }
-  if (e.key === 'F12') { e.preventDefault(); toggles.dyn.set(!toggles.dyn.get()); refreshToggles(); return; }
-  if (e.key === 'F8') { e.preventDefault(); toggles.ortho.set(!toggles.ortho.get()); refreshToggles(); toast(editor.ortho ? t('ORTHO açık') : t('ORTHO kapalı')); return; }
   if (e.key === ' ') { e.preventDefault(); if (!app.spaceDown) { app.spaceDown = true; spaceUsedForPan = false; $('#canvasWrap').classList.add('panning'); } return; }
   if (!ctrl && !e.altKey && e.key.length === 1 && /[\p{L}\d@.,<\-]/u.test(e.key)) {
     $('#cmdInput').focus(); // yazmaya başlayınca komut satırına yönlendir
   }
 });
+/** F tuşu ile çizim yardımcısını aç/kapat (Ü1.1: odaktan bağımsız) */
+function toggleAid(k) {
+  toggles[k].set(!toggles[k].get()); refreshToggles(); savePrefs();
+  const inc = editor.polarInc || 15;
+  const msg = {
+    osnap: () => (editor.osnap ? t('OSNAP açık') : t('OSNAP kapalı')),
+    polar: () => (editor.polar ? t('POLAR açık (artım {inc}°)', { inc }) : t('POLAR kapalı (artım {inc}°)', { inc })),
+    otrack: () => (editor.otrack ? t('OTRACK açık') : t('OTRACK kapalı')),
+    ortho: () => (editor.ortho ? t('ORTHO açık') : t('ORTHO kapalı')),
+  }[k];
+  if (msg) toast(msg());
+}
 window.addEventListener('keyup', (e) => {
   if (e.key === ' ' && app.spaceDown) {
     app.spaceDown = false;
@@ -482,9 +523,10 @@ async function openAny(name, buffer, path = null) {
   if (ext === 'vcad') return openVcad(name, buffer, path);
   if (['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'].includes(ext)) return attachImage(name, buffer, ext);
   const text = () => normalizeEol(decodeText(buffer)); // \r\n, \n ve tek \r (eski Mac) satır sonları
-  if (ext === 'lsp') return loadLispFile(name, text(), true);
+  // Ü0 Y-3: .lsp / .scr onaysız çalışmaz (SECURELOAD + LISPTRUST; src/lispguard.js, src/ext/pluginhost.js lispOpenGuard)
+  if (ext === 'lsp') { const code = text(); if (!(await EXT.lispOpenAllowed({ kind: 'lsp', name, code, path }))) { lispPrint('\n; ' + t('{name} yüklenmedi.', { name })); return; } return loadLispFile(name, code, true); }
   if (ext === 'dcl') { lispHost.vfs.set(name, text()); lispHost.onVfsChange(); toast(t('{name} diyalog dosyası LISP sanal klasörüne eklendi', { name })); return; }
-  if (ext === 'scr') return runScript(name, text());
+  if (ext === 'scr') { const code = text(); if (!(await EXT.lispOpenAllowed({ kind: 'scr', name, code, path }))) { lispPrint('\n; ' + t('{name} çalıştırılmadı.', { name })); return; } return runScript(name, code); }
   if (ext === 'csv' || ext === 'txt') return importCoords(name, text());
   if (EXT.fileImporters?.[ext]) return EXT.fileImporters[ext](name, buffer, { path, ensureDrawing, busy }); // d2/pdfimport2
   if (ext === 'pdf') return importPdfFile(name, buffer);
@@ -596,7 +638,7 @@ function download(name, data, type) {
 async function saveBlob(name, data, type, filters) {
   if (desktop) {
     const bytes = typeof data === 'string' ? data : data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data;
-    const p = await desktop.saveFile({ defaultName: safeFileName(name), data: bytes, filters });
+    const p = await desktop.saveFile({ defaultName: safeFileName(name), data: bytes, filters, backup: getSysvar('ISAVEBAK', 1) !== 0 }); // Ü2.8: .bak
     if (p) toast(t('Kaydedildi: {path}', { path: p }));
     return p;
   }
@@ -610,11 +652,11 @@ async function saveDxf(saveAs, format = app.dxfFormat || '2004') {
   catch (err) { console.error(err); toast(t('DXF 2004 yazılamadı, R12 ile kaydediliyor: {msg}', { msg: err.message }), true); txt = writeDxf(doc); }
   const def = /_rev$/i.test(baseName()) ? baseName() + '.dxf' : baseName() + '_rev.dxf';
   if (desktop) {
-    const p = await desktop.saveFile({ defaultName: def, path: saveAs ? null : app.savePath, data: txt, filters: [{ name: format === 'r12' ? 'DXF (AutoCAD R12)' : 'DXF (AutoCAD 2004)', extensions: ['dxf'] }] });
+    const p = await desktop.saveFile({ defaultName: def, path: saveAs ? null : app.savePath, data: txt, filters: [{ name: format === 'r12' ? 'DXF (AutoCAD R12)' : 'DXF (AutoCAD 2004)', extensions: ['dxf'] }], backup: getSysvar('ISAVEBAK', 1) !== 0 });
     if (!p) return;
     app.savePath = p;
     if (format !== 'r12' && savePathNeedsRewrite(p)) { // ör. DOSYA alanları: kaydedilen dosyanın adıyla yeniden yaz (diyalog yok)
-      try { await desktop.saveFile({ path: p, data: writeDxf2004(doc) }); } catch (err) { console.error(err); toast(t('DXF yeniden yazılamadı: {msg}', { msg: err.message }), true); }
+      try { await desktop.saveFile({ path: p, data: writeDxf2004(doc), backup: false }); } catch (err) { console.error(err); toast(t('DXF yeniden yazılamadı: {msg}', { msg: err.message }), true); }
     }
     toast(`Kaydedildi (DXF ${format === 'r12' ? 'R12' : '2004'}): ` + p);
   } else {
@@ -894,6 +936,7 @@ function layoutLimits(L, pd) {
   return b || [0, 0, 420, 297];
 }
 function setLayout(i) {
+  editor.cancel(true); // Ü1.1: etkin komut, alan değişmeden önce kendi alanında biter (PLINE Esc'i parçaları paftaya yazmasın)
   if (i < 0) { app.inLayout = false; app.layoutIndex = -1; renderer.layout = null; }
   else {
     const L = doc.layouts[i];
@@ -901,7 +944,7 @@ function setLayout(i) {
     if (!pd._voltSub) { pd._voltSub = true; pd.on((k) => { if (k === 'change') { doc.dirty = true; for (const id of [...editor.sel]) if (!pd.items.has(id)) editor.sel.delete(id); renderer.request(); updateTitle(); renderProps(); } }); }
     app.inLayout = true; app.layoutIndex = i;
     renderer.layout = { name: L.name, paperDoc: pd, viewports: L.viewports, limits: layoutLimits(L, pd) };
-    editor.cancel(true); editor.sel.clear();
+    editor.sel.clear();
   }
   renderLayoutTabs();
   renderer.zoomExtents();
@@ -2126,10 +2169,16 @@ app.lispCommand = (name) => {
   return true;
 };
 app.focusCommand = () => $('#cmdInput').focus();
+app.onDraftingChange = () => { refreshToggles(); savePrefs(); }; // Ü1.6: POLARANG, AUTOSNAP, DYNMODE, GRIDMODE, ORTHOMODE (SETVAR / ad yazma)
 app.cmdText = () => $('#cmdInput').value;
 $('#cmdInput').addEventListener('input', () => { if (editor.dyn) renderer.requestOverlay(); });
 app.confirm = (t, s, ok) => confirmDialog(t, s, ok);
-app.save = () => saveDxf(false);
+// betik / LISP (command "QSAVE"): Ü0 Y-3 — sessiz kayıttan önce onay (src/ext/pluginhost.js lispOpenGuard 'save')
+app.save = async () => {
+  if (!(await EXT.lispOpenAllowed({ kind: 'save', name: app.fileName || '', path: (desktop && app.savePath) || null }))) { lispPrint('\n; ' + t('Kaydetme reddedildi.')); return false; }
+  await saveDxf(false);
+  return true;
+};
 
 // eklenti LISP fonksiyonları
 for (const fn of EXT.lispInstallers) { try { fn(lisp, lispHost); } catch (err) { console.warn('LISP eklentisi', err); } }
@@ -2246,13 +2295,7 @@ async function loadLispFile(name, code, store = false) {
   try {
     const r = await lisp.evalString(code);
     lispPrint('\n' + t('{name} yüklendi.', { name }));
-    if (store) {
-      const lib = await getLispLib();
-      const i = lib.findIndex((x) => x.name === name);
-      const rec = { name, code, autoload: i >= 0 ? lib[i].autoload : true, time: Date.now() };
-      if (i >= 0) lib[i] = rec; else lib.push(rec);
-      await setLispLib(lib);
-    }
+    if (store) await setLispLib(libUpsert(await getLispLib(), name, code)); // Ü0 Y-3: yeni kayıt otomatik yüklemeye eklenmez (autoload:false)
     toast(t('{name} yüklendi', { name }));
   } catch (err) { lispPrint('\n; ' + t('{name}: hata: {msg}', { name, msg: err.message })); toast(`${name}: ${err.message}`, true); }
   if (!$('#tab-lisp').classList.contains('hidden')) renderLisp();
@@ -2317,10 +2360,11 @@ function savePrefs() {
     const p = JSON.parse(localStorage.getItem('voltcad.prefs') || '{}');
     if (p.dark === false) { renderer.darkBg = false; document.body.classList.add('light'); }
     if (p.osnap === false) editor.osnap = false;
-    if (p.ortho) editor.ortho = true;
-    if (p.polar) editor.polar = true;
-    if (p.otrack) editor.otrack = true;
-    editor.polarInc = p.polarInc || 15;
+    // Ü1.1 AutoCAD varsayılanları (kayıtlı tercih yoksa): POLAR ve OTRACK açık, ORTHO kapalı, POLARANG 90
+    editor.ortho = !!p.ortho;
+    editor.polar = (p.polar ?? true) && !editor.ortho; // ikisi birden kayıtlıysa (eski hata) Ortho önceliklidir
+    editor.otrack = p.otrack ?? true;
+    editor.polarInc = p.polarInc || 90;
     editor.dyn = p.dyn !== false;
     if (p.dimStyle) app.dimStyle = p.dimStyle;
   } catch { /* yok say */ }

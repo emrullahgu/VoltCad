@@ -398,6 +398,7 @@ function versionTool(ed) {
   const MAIN = t('-SURUM — Seçenek [?/Kaydet(S)/Geri yükle(R)/Sil(D)] <Kaydet>:');
   const tool = {
     step: 'main', op: null, prompt: MAIN,
+    get spaces() { return tool.step === 'name'; }, // Ü1.1: sürüm adında Boşluk = metin ("Revizyon A")
     onPoint() { /* nokta beklenmiyor */ },
     onValue(s) {
       const v = up(s), raw = String(s ?? '').trim();

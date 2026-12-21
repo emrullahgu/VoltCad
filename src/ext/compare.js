@@ -547,6 +547,7 @@ function compareTool(ed) {
   const MAIN = () => t('-KARSILASTIR{n} — [Dosya(F)/Sürüm(V)/Sonraki(N)/Önceki(P)/Al(A)/Bulut(B)/CSV(C)/PDF/Liste(?)/Kapat(K)] <{def}>:', { n: S.res ? t(' ({n} fark)', { n: S.res.items.length }) : '', def: S.res ? t('Sonraki') : t('Dosya') });
   const tv = {
     step: 'main', prompt: MAIN(),
+    get spaces() { return tv.step === 'path' || tv.step === 'ver'; }, // Ü1.1: yol / sürüm adında Boşluk = metin
     onPoint() { /* nokta beklenmiyor */ },
     onValue(s) {
       const v = up(s), raw = String(s ?? '').trim();

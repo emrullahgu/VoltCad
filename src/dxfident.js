@@ -48,6 +48,7 @@ export function* docHandles(doc) {
     const p = e._pass;
     if (p && typeof p === 'object') {
       if (p.objs) for (const h of Object.keys(p.objs)) yield h;
+      if (p.own?.objs) for (const h of Object.keys(p.own.objs)) yield h; // u2-1-ole: ham varlığın sahip olduğu nesneler
       for (const s of Array.isArray(p.sub) ? p.sub : []) for (const t of s || []) if (t?.[0] === 5) yield t[1];
     }
   };
@@ -60,6 +61,7 @@ export function* docHandles(doc) {
     if (b?.handle != null) yield b.handle;
     for (const e of b?.entities || []) yield* ent(e);
   }
+  if (doc?._passNod?.objs && typeof doc._passNod.objs === 'object') yield* Object.keys(doc._passNod.objs); // u2-1-ole: kök sözlük girdileri
 }
 
 /**

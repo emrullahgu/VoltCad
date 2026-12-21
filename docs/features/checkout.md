@@ -2,7 +2,7 @@
 
 **Dosyalar:** `electron/vclock.cjs` (kilit dosyası mantığı: oku/yaz/sınıflandır/bırak, kalp atışı), `electron/main.cjs` (dar kapsamlı IPC, kaydetme koruması, dosya izleme), `electron/preload.cjs` (köprü: `acquireLock`, `releaseLock`, `queryLock`, `whoHas`, `watchFile`, `checkFile`, `reloadFile`, `onExternalChange`), `src/checkout.js` (soru metinleri, durum rozeti, diskteki sürümle fark — DOM'suz), `src/ext/checkout.js` (arayüz ve komutlar). Testler: `tests/vclock.test.js`, `tests/qodo-lock.test.js`, `tests/checkout-ipc.test.js`, `tests/checkout.test.js`, `tests/checkout-ui.test.js`.
 
-Fikir AutoCAD'in çizimin yanına yazdığı `.dwl` / `.dwl2` "kim açtı" dosyalarından alındı; kod ve biçim VoltCAD'e özgüdür (AutoCAD `.vclock` dosyasını okumaz, VoltCAD de `.dwl` yazmaz).
+Fikir AutoCAD'in çizimin yanına yazdığı `.dwl` / `.dwl2` "kim açtı" dosyalarından alındı. `.vclock` biçimi VoltCAD'e özgüdür (AutoCAD onu okumaz); Ü2.8'den beri VoltCAD ayrıca AutoCAD'in `.dwl` / `.dwl2` dosyalarını okur ve yazar (bkz. `docs/features/savesafe.md`).
 
 ## Ne yapar (masaüstü sürümü)
 - **Kilit:** Bir DWG/DXF/VCAD çizimi açıldığında yanına `<dosya adı>.vclock` yazılır (ör. `pano.dxf` → `pano.dxf.vclock`; aynı adlı DWG ve DXF ayrı kilitlenir). Kilit; kullanıcı adı, bilgisayar adı, süreç numarası, oturum kimliği, açılış zamanı ve son etkinlik (kalp atışı) zamanını içerir. Durum çubuğunda dosya adının yanında **KİLİT** rozeti görünür.
@@ -52,7 +52,7 @@ Mevcut "güvenilir yollar" modeline uyar (`tests/electron-ipc.test.js`): oluştu
 - `watch-file`, `reload-file`: yalnız güvenilir yollar; `reload-file` yalnız o an izlenen dosyayı mevcut `open-file` kanalıyla gönderir.
 
 ## Sınırlamalar
-- Kilit **tavsiye niteliğindedir**: yalnız VoltCAD kilidi okur. AutoCAD ve diğer programlar `.vclock` dosyasını tanımaz; VoltCAD de AutoCAD'in `.dwl` dosyalarını okumaz. Klasörü paylaşan herkesin VoltCAD kullanması gerekir.
+- Kilit **tavsiye niteliğindedir**: AutoCAD ve diğer programlar `.vclock` dosyasını tanımaz. AutoCAD ile ortak klasörde VoltCAD, AutoCAD'in açık tuttuğu `.dwl`'yi "başkası düzenliyor" sayar ve kendi `.dwl`/`.dwl2` dosyasını yazar (bkz. `docs/features/savesafe.md`); diğer programlar için klasörü paylaşan herkesin VoltCAD kullanması gerekir.
 - Kilit dosyası gizli değildir; klasörde görünür. Klasör yazmaya kapalıysa kilit yazılamaz, durum çubuğunda **KİLİTSİZ** gösterilir ve bir kez uyarılır; çalışma kilitsiz sürer.
 - Bulut eşitlemeli klasörlerde (OneDrive, Dropbox) kilit dosyası da eşitlenir; eşitleme gecikmesi süresince iki kişi aynı dosyayı kilitsiz görebilir. Bu bir dağıtık kilit değildir.
 - Bayatlık süresi (30 dk) ve kalp atışı aralığı (5 dk) sabittir. Uyuyan (bekleme kipindeki) bilgisayarın kilidi 30 dk sonra bayat sayılır.

@@ -47,7 +47,8 @@ registerLoadHook((db, doc) => {
   }
 });
 // .vcad yüklemesi: tutamaç tohumu yeniden hesaplanır (veri .vcad'de nesnenin _pass alanında zaten saklı)
-registerNativeHook({ key: 'dxfpass', save: () => undefined, load: (doc) => resetHandleSeed(doc) });
+// u2-1-ole: kaynağın kök sözlük girdileri (doc._passNod) .vcad'de de taşınır
+registerNativeHook({ key: 'dxfpass', save: (doc) => (doc?._passNod?.keys ? doc._passNod : undefined), load: (doc, v) => { resetHandleSeed(doc); doc._passNod = v && typeof v === 'object' && v.keys && v.objs ? v : null; } });
 
 function showPass(ed) {
   const H = getHost(), { h } = H;

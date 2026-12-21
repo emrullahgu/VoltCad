@@ -8,6 +8,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import Module, { createRequire } from 'node:module';
 import { tmpDir } from './_env.js';
+import { appIpc } from './_ipc-event.js';
 
 const require = createRequire(import.meta.url);
 const plugfs = require('../electron/plugins.cjs');
@@ -65,7 +66,7 @@ function loadMain(tmp) {
   const fake = {
     app: { isPackaged: false, getPath: () => path.join(tmp, 'userData'), requestSingleInstanceLock: () => false, quit() {}, on() {}, whenReady: () => new Promise(() => {}) },
     protocol: { registerSchemesAsPrivileged() {}, handle() {} },
-    ipcMain: { handle: (n, f) => { handlers[n] = f; }, on() {} },
+    ipcMain: { handle: appIpc(handlers), on() {} },
     dialog: { showMessageBox: async (_w, o) => { ctl.msgs.push(o); return { response: ctl.response }; }, showSaveDialog: async () => ({ canceled: true }), showOpenDialog: async () => ({ canceled: true, filePaths: [] }) },
     BrowserWindow: function () {}, shell: { openPath: async (p) => { ctl.opened.push(p); return ''; } }, Menu: { setApplicationMenu() {} }, net: {},
   };

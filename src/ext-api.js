@@ -724,6 +724,29 @@ export function pointerFiltered(type, e, ed) {
 //   değişikliğin içindedir; her eş yeniden türetirse çakışan yazımlar doğar. Bu onarımı yalnız collab-invariants'ın tek
 //   onarım kiracısı yapar. Önbellek temizleme / yeniden çizim gibi yan etkisiz tepkiler serbesttir.
 //   ("undo dışındaki her tür yerel düzenlemedir" varsayımı artık yanlıştır; kind === 'commit' | 'redo' denetlenmelidir.)
+// ---- u0/guvenlik ----
+// Ü0 güvenlik Y-3 (docs/features/security.md): elle açılan LISP / betik dosyası ve betikten kaydetme onayı.
+//   registerLispOpenGuard(async ({kind, name, code, path}) => boolean)
+//       kind: 'lsp'  — .lsp dosyası yüklenecek (Aç, sürükle-bırak, komut satırı / dosya ilişkilendirmesi, LISP sekmesi)
+//             'scr'  — .scr betiği çalıştırılacak (önizleme)
+//             'save' — betik ya da LISP (command "QSAVE") çizimi kaydedecek (path: sessizce yazılacak yol ya da null)
+//       Tüm koruyucular true dönmeli; hata = ret. Koruyucu hiç yoksa RET (güvenli varsayılan; src/ext/pluginhost.js kaydeder).
+//   lispOpenAllowed(req) → Promise<boolean>   (main.js EXT.lispOpenAllowed(...) olarak çağırır)
+registry.lispOpenGuards = registry.lispOpenGuards || [];
+export function registerLispOpenGuard(fn) {
+  if (typeof fn !== 'function') throw new Error('registerLispOpenGuard: fn gerekli');
+  registry.lispOpenGuards.push(fn);
+  return () => { const i = registry.lispOpenGuards.indexOf(fn); if (i >= 0) registry.lispOpenGuards.splice(i, 1); };
+}
+export async function lispOpenAllowed(req) {
+  const list = registry.lispOpenGuards;
+  if (!list.length) { console.warn('LISP / betik onay koruyucusu yok: reddedildi', req && req.kind); return false; }
+  for (const fn of list.slice()) {
+    try { if (!(await fn(req || {}))) return false; } catch (err) { console.warn('LISP / betik onay koruyucusu', err); return false; }
+  }
+  return true;
+}
+registry.lispOpenAllowed = lispOpenAllowed;
 // --- Dalga 4: agent-keys-privacy ---
 // Ajan anahtar kasası ve KVKK katmanı (src/agent/{consent,redact,keyvault}.js, electron/ipc/secrets.cjs,
 // src/ext/agent-settings.js; docs/features/agent-keys-privacy.md).
