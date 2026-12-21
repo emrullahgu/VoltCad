@@ -28,7 +28,7 @@ const clone = (o) => (o == null ? o : structuredClone(o));
 const intIn = (a, b) => (v) => { const x = Math.round(+String(v).replace(',', '.')); if (!(x >= a && x <= b)) throw new Error(t('{a}–{b} arası tam sayı girin', { a, b })); return x; };
 const SV = [
   ['DIMASSOC', 'int', 2, t('Ölçü ilişkisi: 2 ilişkisel (geometri değişince güncellenir), 1 ilişkisiz, 0 patlatılmış (VoltCAD: 1 gibi)'), intIn(0, 2), 'drawing'],
-  ['MLEADERDXF', 'int', 0, t('MLEADER DXF yazımı: 0 LEADER + MTEXT / INSERT (varsayılan, uyumlu), 1 yerel MULTILEADER'), intIn(0, 1), 'registry'],
+  ['MLEADERDXF', 'int', 1, t('MLEADER DXF yazımı: 1 yerel MULTILEADER (varsayılan, AutoCAD gibi), 0 LEADER + MTEXT / INSERT (eski programlarla uyumlu)'), intIn(0, 1), 'registry'], // u2-1-ole: varsayılan 1
   ['NOTEMLEADER', 'int', 1, t('NOT / QLEADER aracı: 1 yerel MLEADER kurar, 0 polyline + ok + yazı (eski)'), intIn(0, 1), 'registry'],
   ['CMLEADERSTYLE', 'string', 'Standard', t('Geçerli MLEADER stili'), (v) => cleanStyleName(v) || 'Standard', 'drawing'],
 ];
@@ -50,7 +50,7 @@ registerTxHook({
 // ================================================================ DXF ve .vcad
 DASSOC_XKEYS.forEach((key, k) => registerXdataField({ key, label: t('İlişkisel ölçü'), get: (e) => dassocXdataPart(e, k), set: (e, v) => { const nat = e._native; dassocXdataSet(e, k, v); if (e._native !== nat) e.__annotBuild = 1; } }));
 ML_XKEYS.forEach((key, k) => registerXdataField({ key, label: t('Yerel MLEADER'), get: (e) => mlXdataPart(e, k), set: (e, v) => { if (mlXdataSet(e, v, k)) e.__annotBuild = 1; } }));
-registerMLeaderWriter((e, owner, w) => writeMLeaderDxf(e, owner, w, { native: getSysvar('MLEADERDXF', 0) === 1 }));
+registerMLeaderWriter((e, owner, w) => writeMLeaderDxf(e, owner, w, { native: getSysvar('MLEADERDXF', 1) === 1 }));
 registerDxfFinalizer((w) => mleaderFinalize(w));
 registerNativeHook({ key: 'mleader', save: (doc) => serializeStyles(doc), load: (doc, data) => { loadStyles(doc, data); afterLoad(doc); } });
 registerExploder('MULTILEADER', (doc, e) => (isNativeML(e) ? explodeMLeader(e) : null));
@@ -377,7 +377,7 @@ export function mleaderStyleDialog(ed) {
           h('div', { class: 'row' }, row(t('Kırılma boyu'), F.dogleg, t('0: 2 × yazı yüksekliği')), row(t('Yazı boşluğu'), F.gap, t('0: yazı yüksekliğinin yarısı'))),
           h('div', { class: 'row' }, row(t('Blok'), F.block, t('Blok içerik adı (devre balonu: {block})', { block: BALLOON_BLOCK })), row(t('Balon yarıçapı / blok ölçeği'), F.bs, t('0: 1,6 × yazı yüksekliği'))),
           h('label', { class: 'chk' }, F.doglegOn, t(' Kırılma (iniş) çizgisi')),
-          h('p', { class: 'muted', style: 'font-size:11px;max-width:340px' }, t('DXF kaydında varsayılan LEADER + MTEXT / INSERT yazılır; MLEADERDXF = 1 ile yerel MULTILEADER ve MLEADERSTYLE nesneleri yazılır.')))),
+          h('p', { class: 'muted', style: 'font-size:11px;max-width:340px' }, t('DXF kaydında varsayılan olarak yerel MULTILEADER ve MLEADERSTYLE nesneleri yazılır; MLEADERDXF = 0 ile LEADER + MTEXT / INSERT yazılır.')))),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
         h('button', { class: 'btn primary', type: 'button', onclick: () => { read(); doc._mlStyles = work; styleTable(doc); doc.dirty = true; resolve(work); close(); msg(t('MLEADER stilleri kaydedildi ({v})', { v: Object.keys(work).length })); } }, t('Tamam'))));

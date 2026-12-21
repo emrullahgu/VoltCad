@@ -188,10 +188,11 @@ test('XDATA (_ml) gidiş-dönüş', () => {
 const pairs = (txt) => { const l = txt.split(/\r?\n/), o = []; for (let i = 0; i + 1 < l.length; i += 2) o.push([+l[i].trim(), l[i + 1]]); return o; };
 const records = (pp, type) => { const out = []; for (let i = 0; i < pp.length; i++) if (pp[i][0] === 0 && pp[i][1] === type) { const r = []; for (let j = i + 1; j < pp.length && pp[j][0] !== 0; j++) r.push(pp[j]); out.push(r); } return out; };
 
-test('DXF varsayılan (patlatılmış): LEADER + MTEXT, balonda LEADER + INSERT (VC_DEVREBALON + ATTRIB); yerel MULTILEADER yok', () => {
+test('DXF MLEADERDXF = 0 (patlatılmış): LEADER + MTEXT, balonda LEADER + INSERT (VC_DEVREBALON + ATTRIB); yerel MULTILEADER yok', (tt) => {
   const { doc } = balloonDoc();
   doc.addEntities('m', [mtext()]);
-  assert.equal(getSysvar('MLEADERDXF'), 0);
+  assert.equal(getSysvar('MLEADERDXF'), 1, 'u2-1-ole: varsayılan AutoCAD gibi yerel MULTILEADER');
+  setSysvar('MLEADERDXF', 0); tt.after(() => setSysvar('MLEADERDXF', 1));
   const pp = pairs(writeDxf2004(doc));
   assert.equal(records(pp, 'MULTILEADER').length, 0);
   assert.equal(records(pp, 'LEADER').length, 2);
