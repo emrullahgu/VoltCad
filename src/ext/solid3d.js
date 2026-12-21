@@ -33,7 +33,7 @@ import { brepState, hasBrep, dropBrep, countBrep } from '../brep/entity.js'; // 
 import { exactProps, measureExact, inertiaSummary } from '../brep/massprop.js'; // brep-solid-model
 import { getBrepRuntime } from '../brep/runtime.js'; // brep-solid-model (yükleme yalnız önbellekten; indirme sorulmaz)
 import { exactProfileOf } from '../kernel3d/profile.js'; // kernel3d-occt-backend
-import { exactBooleanEntities, exactExtrudeEntity, exactRevolveEntity, describeExactError, OPS_ERR } from '../brep/ops-basic.js'; // kernel3d-occt-backend
+import { exactBooleanEntities, exactExtrudeEntity, exactRevolveEntity, describeExactError, OPS_ERR, createOcctEngine } from '../brep/ops-basic.js'; // kernel3d-occt-backend
 
 const clone = (o) => structuredClone(o);
 const TAU = Math.PI * 2;
@@ -758,5 +758,9 @@ export function wrapRegionActions({ getRt = getBrepRuntime } = {}) {
   for (const [cmd, act] of [['UNION', 'solidUnion'], ['SUBTRACT', 'solidSubtract'], ['INTERSECT', 'solidIntersect']]) if (!registry.commands[cmd]) registerCommand([cmd], act);
 }
 registerInit(() => wrapRegionActions());
+// kernel3d-occt-backend: ana iş parçacığındaki kernel3d örneğine (runInline; eklentiler) 'occt' motoru — ağ girdili kesin boolean.
+// Katı çekirdeği işçisinde motor yoktur: orada engine='occt' ağ yoluna düşer (occtFallback). Komutlar kesin yolu doğrudan
+// src/brep/ops-basic.js ile (OCCT'nin kendi işçisinde) çalıştırır.
+registerInit(() => import('../kernel3d/manifold-backend.js').then((m) => { if (!m.hasOcctEngine()) m.setOcctEngine(createOcctEngine(() => getBrepRuntime())); }, () => {}));
 
 export { solidInfo, meshVolume, checkClosed, orientOutward };
