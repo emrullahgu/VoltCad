@@ -157,3 +157,104 @@ test('özellik bayrağı: kapalıyken openInplace reddeder; sürüm yetenek tabl
   assert.equal(CAPABILITIES.AC1032.edit, true);
   assert.equal(CAPABILITIES.AC1021.container, null);
 });
+
+// ---- inceleme düzeltmeleri (u2-6-dwgpoc-fix) ----
+const chainOf = (s, b) => s.chain(b);
+const victimIn = (s, b) => s.chain(b).find((h) => { const i = s.open(h); return i.spec?.kind === 'entity' && !i.o.numReactors && !i.o.xdic && !i.o.nolinks; });
+
+test('R2000 blok çözümü: model/kâğıt uzayı başlıktaki $MODEL_SPACE/$PAPER_SPACE\'ten, doğrulanarak', () => {
+  const s = new InplaceR2000(R2000);
+  assert.equal(s.doc.headerHandles.MODEL_SPACE, 0x1F);
+  assert.equal(s.doc.headerHandles.PAPER_SPACE, 0x55);
+  assert.equal(s.modelSpace(), 0x1F);
+  assert.equal(s.paperSpace(), 0x55, 'etkin kâğıt uzayı 0x55; 0x50 de "*Paper_Space" adını taşır ama etkin değil');
+  // başlık bir blok kaydı olmayan nesneyi gösterirse doğrulanmış yedek yola düşülür
+  s.doc.headerHandles.MODEL_SPACE = s.open(s.chain(0x1F)[0]).o.layer;
+  assert.equal(s.modelSpace(), 0x1F);
+  s.doc.headerHandles.PAPER_SPACE = 0x1F; // blok ama adı *PAPER_SPACE değil
+  assert.equal(s.paperSpace(), 0);
+  assert.throws(() => s.addLine({ x: 0, y: 0, z: 0 }, { x: 1, y: 1, z: 0 }, { block: 0x55 }), /kâğıt uzayına ekleme reddedildi/);
+});
+
+test('R2000 kâğıt uzayı: etkin kâğıt uzayına eklenen LINE entmode 1 ve sahip tutamaçsız; blok verilmeden silinince doğru blok güncellenir', async () => {
+  const s = new InplaceR2000(R2000);
+  const ps = s.paperSpace();
+  const before = chainOf(s, ps);
+  const nh = s.addLine({ x: 1, y: 1, z: 0 }, { x: 2, y: 2, z: 0 }, { block: ps });
+  const out1 = s.save().bytes;
+  const s1 = new InplaceR2000(out1);
+  const li = s1.open(nh);
+  assert.equal(li.o.entmode, 1); assert.equal(li.o.owner, undefined);
+  assert.deepEqual(chainOf(s1, ps), [...before, nh]);
+  assert.equal(s1.ownerBlock(li), ps);
+  // yanlış blokla silme reddedilir, oturum değişmez
+  assert.throws(() => s1.deleteEntity(nh, { block: s1.modelSpace() }), /ait değil/);
+  assert.equal(s1.replace.size + s1.remove.size, 0);
+  s1.deleteEntity(nh);
+  const out2 = s1.save().bytes;
+  const s2 = new InplaceR2000(out2);
+  assert.ok(!s2.doc.objects.has(nh));
+  assert.equal(s2.open(ps).o.lastEnt, before.at(-1), '*PAPER_SPACE.lastEnt silinen tutamacı göstermiyor');
+  assert.deepEqual(chainOf(s2, ps), before);
+  const L = await getLib();
+  const r = await quiet(() => runInplaceChecks(out1, { lib: L, maxEdits: 0 }));
+  assert.ok(!r.source.fatal);
+});
+
+test('R2000 diğer düzen bloğu (0x50): entmode 0 + sahip; blok verilmeden silmede sahip bloğun firstEnt/lastEnt\'i düzelir (sarkan başvuru yok)', () => {
+  const s = new InplaceR2000(R2000);
+  const blk = 0x50; const before = chainOf(s, blk);
+  const nh = s.addLine({ x: 0, y: 0, z: 0 }, { x: 5, y: 5, z: 0 }, { block: blk });
+  const s1 = new InplaceR2000(s.save().bytes);
+  assert.equal(s1.open(nh).o.entmode, 0); assert.equal(s1.open(nh).o.owner, blk);
+  s1.deleteEntity(nh);
+  const s2 = new InplaceR2000(s1.save().bytes);
+  const bh = s2.open(blk).o;
+  assert.ok(s2.doc.objects.has(bh.lastEnt) && s2.doc.objects.has(bh.firstEnt));
+  assert.deepEqual(chainOf(s2, blk), before);
+});
+
+test('R2000 hep-ya-hiç: ekleme/silme yarıda hata verirse oturum değişmez (yetim kayıt, artmış HANDSEED yok)', () => {
+  const s = new InplaceR2000(R2000);
+  const layer = s.open(s.chain(s.modelSpace())[0]).o.layer;
+  assert.throws(() => s.addLine({ x: 0, y: 0, z: 0 }, { x: 1, y: 1, z: 0 }, { block: layer, layer }), /blok kaydı/);
+  assert.equal(s.add.length, 0); assert.equal(s.handseed, 0xBE7);
+  // bloğun güncellenmesi (ikinci setRefs) başarısız olsun
+  const orig = s.setRefs.bind(s); let n = 0;
+  s.setRefs = (h, c) => { if (++n === 2) throw new Error('yapay hata'); return orig(h, c); };
+  assert.throws(() => s.addLine({ x: 0, y: 0, z: 0 }, { x: 1, y: 1, z: 0 }), /yapay hata/);
+  assert.equal(s.add.length, 0); assert.equal(s.replace.size, 0); assert.equal(s.handseed, 0xBE7); assert.equal(s.log.length, 0);
+  n = 0;
+  const v = victimIn(s, s.modelSpace());
+  assert.throws(() => s.deleteEntity(v), /yapay hata/);
+  assert.equal(s.replace.size, 0); assert.equal(s.remove.size, 0); assert.equal(s.log.length, 0);
+  s.setRefs = orig;
+  s.deleteEntity(v); assert.ok(s.remove.has(v));
+  assert.ok(comparePreservation(R2000, s.save().bytes, { expectChanged: new Set(s.replace.keys()), expectRemoved: s.remove }).ok);
+});
+
+test('R2000 çizim sırası: sahip bloğunda ACAD_SORTENTS varsa silme reddedilir', () => {
+  const s = new InplaceR2000(R2000);
+  const ms = s.modelSpace(); const xd = s.open(ms).o.xdic;
+  assert.ok(xd);
+  const v = victimIn(s, ms);
+  assert.equal(s.hasSortents(ms), false);
+  s.modify(xd, (o) => { o.items[0].name = 'ACAD_SORTENTS'; });
+  assert.equal(s.hasSortents(ms), true);
+  assert.throws(() => s.deleteEntity(v), /ACAD_SORTENTS/);
+  assert.ok(!s.remove.has(v));
+});
+
+test('R2004 yazımı: sayfası olmayan bölümün düz başlık adresi 0 yazılır; bölüm haritası sayfalamadaki boyu yazar', () => {
+  const d = parseR2004(R2018);
+  const out = writeR2004(d, { 'AcDb:Preview': new Uint8Array(0) }).bytes;
+  const dv = new DataView(out.buffer, out.byteOffset);
+  assert.equal(dv.getUint32(0x0D, true), 0, 'önizleme adresi');
+  assert.notEqual(dv.getUint32(0x20, true), 0, 'özet bilgisi adresi korunur');
+  const d2 = parseR2004(out);
+  assert.equal(d2.section('AcDb:Preview').data.length, 0);
+  const sec = d.sections.find((x) => x.name === 'AcDb:Template'); sec.maxSize = 0;
+  const d3 = parseR2004(writeR2004(d).bytes);
+  assert.equal(d3.sections.find((x) => x.name === 'AcDb:Template').maxSize, 0x7400);
+  assert.ok(same(d3.section('AcDb:Template').data, sec.data));
+});

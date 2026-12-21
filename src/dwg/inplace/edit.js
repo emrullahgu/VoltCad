@@ -184,49 +184,114 @@ export class InplaceR2000 {
     }
     return out;
   }
-  modelSpace() { return this.doc.objects.has(0x1F) ? 0x1F : this.findBlock('*MODEL_SPACE'); }
+  /** h bir BLOCK_HEADER mı (name verilirse adı da büyük/küçük harf duyarsız eşleşmeli)? */
+  isBlock(h, name) {
+    if (!h || !this.rec(h)) return false;
+    const i = this.open(h);
+    if (i.type !== T.BLOCK_HEADER || !i.o) return false;
+    return name == null || String(i.o.name).toUpperCase() === name;
+  }
+  /** Model uzayı blok kaydı: başlıktaki $MODEL_SPACE (doğrulanmış) → 0x1F (doğrulanmış) → ada göre arama */
+  modelSpace() {
+    const hh = this.doc.headerHandles?.MODEL_SPACE;
+    if (this.isBlock(hh, '*MODEL_SPACE')) return hh;
+    if (this.isBlock(0x1F, '*MODEL_SPACE')) return 0x1F;
+    return this.findBlock('*MODEL_SPACE');
+  }
+  /**
+   * Etkin kâğıt uzayı blok kaydı: yalnız başlıktaki $PAPER_SPACE (doğrulanmış). Ada göre aranmaz — diğer düzenlerin blokları da
+   * '*Paper_Space…' adını taşıyabilir (örnek dosyada 0x50 ve 0x55 ikisi de '*Paper_Space'; etkin olan 0x55). Bulunamazsa 0.
+   */
+  paperSpace() {
+    const hh = this.doc.headerHandles?.PAPER_SPACE;
+    return this.isBlock(hh, '*PAPER_SPACE') ? hh : 0;
+  }
   findBlock(name) {
     for (const [h, o] of this.doc.objects) if (o.type === T.BLOCK_HEADER) { const i = this.open(h); if (String(i.o?.name).toUpperCase() === name) return h; }
     return 0;
   }
-  /** Yeni LINE ekle (model uzayı sonuna). layer: katman tutamacı (verilmezse son varlığın katmanı) */
+  /** Varlığın sahibi olan blok kaydı (AutoCAD kuralı): entmode 2 → model uzayı, 1 → etkin kâğıt uzayı, 0 → açık sahip tutamacı */
+  ownerBlock(info) {
+    const m = info.o.entmode | 0;
+    const b = m === 2 ? this.modelSpace() : m === 1 ? this.paperSpace() : (info.o.owner | 0);
+    if (!this.isBlock(b)) throw new Error(msg(N_('{h} varlığının sahibi olan blok kaydı bulunamadı'), { h: hex(info.handle) }));
+    return b;
+  }
+  /** Blok kaydının uzantı sözlüğünde çizim sırası tablosu (ACAD_SORTENTS) var mı? Sözlük çözülemezse güvenli yanıt: var. */
+  hasSortents(block) {
+    const x = this.open(block).o.xdic | 0;
+    if (!x) return false;
+    if (!this.rec(x)) return false;
+    const d = this.open(x);
+    if (!d.o || !Array.isArray(d.o.items)) return true;
+    return d.o.items.some((it) => String(it.name).toUpperCase() === 'ACAD_SORTENTS');
+  }
+  /** Değişiklikleri hep-ya-hiç uygula: fn hata verirse oturum (replace/add/remove/handseed/log) önceki hâline döner */
+  atomic(fn) {
+    const snap = { replace: new Map(this.replace), add: this.add.map((a) => ({ ...a })), remove: new Set(this.remove), handseed: this.handseed, log: this.log.length };
+    try { return fn(); } catch (err) {
+      this.replace = snap.replace; this.add = snap.add; this.remove = snap.remove; this.handseed = snap.handseed; this.log.length = snap.log;
+      throw err;
+    }
+  }
+  /**
+   * Yeni LINE ekle (blok kaydının — varsayılan model uzayı — zincirinin sonuna). layer: katman tutamacı (verilmezse son varlığın katmanı).
+   * entmode AutoCAD gibi: model uzayı 2, etkin kâğıt uzayı 1 (ikisinde sahip tutamacı yazılmaz), diğer bloklar 0 + sahip tutamacı.
+   */
   addLine(p1, p2, { block = this.modelSpace(), layer = 0, color = 256 } = {}) {
+    if (!this.isBlock(block)) throw new Error(msg(N_('{h} bir blok kaydı (BLOCK_HEADER) değil; ekleme yapılamadı'), { h: hex(block) }));
+    const ms = this.modelSpace(), ps = this.paperSpace();
+    const entmode = block === ms ? 2 : block === ps ? 1 : 0;
+    if (entmode === 0 && !ps && /^\*PAPER_SPACE/.test(String(this.open(block).o.name).toUpperCase())) {
+      throw new Error(N_('Etkin kâğıt uzayı başlıktan belirlenemedi; kâğıt uzayına ekleme reddedildi'));
+    }
     const bh = this.open(block);
     const last = bh.o.lastEnt | 0;
     const lastInfo = last ? this.open(last) : null;
-    if (lastInfo && !lastInfo.o) throw new Error(N_('Son varlık çözülemiyor; ekleme yapılamadı'));
+    if (lastInfo && (!lastInfo.o || !(lastInfo.complete || lastInfo.partial) || (!lastInfo.o.nolinks && !lastInfo.refs.some((r) => r.key === 'next')))) throw new Error(N_('Son varlık çözülemiyor; ekleme yapılamadı'));
     const lay = layer || lastInfo?.o?.layer;
     if (!lay) throw new Error(N_('Katman tutamacı belirlenemedi'));
-    const h = this.handseed++;
-    const o = { eed: [], picture: 0, entmode: block === this.modelSpace() ? 2 : 0, numReactors: 0, nolinks: 0, color, ltscale: 1, ltflags: 0, psflags: 0, invisible: 0, lw: 29,
-      p1, p2, thickness: 0, extrusion: { x: 0, y: 0, z: 1 }, owner: block, reactors: [], xdic: 0, prev: last, next: 0, layer: lay };
-    const io = new Enc(); io.w = new CanonBitWriter(512); const w = io.w;
-    w.BS(T.LINE); const rlPos = w.pos; w.RL(0); w.H(0, h);
-    entityCommon(io, o); SPECS[T.LINE].data(io, o);
-    const hw = new BitWriter(32);
-    if (o.entmode === 0) hw.H(4, block);
-    hw.H(3, 0); hw.H(4, o.prev); hw.H(4, 0); hw.H(5, lay);
-    this.add.push({ h, rec: finishRecord(w, rlPos, hw) });
-    if (last) this.setRefs(last, { next: h });
-    this.setRefs(block, { lastEnt: h, ...(last ? {} : { firstEnt: h }) });
-    this.log.push({ op: 'add', h, type: 'LINE' });
-    return h;
+    return this.atomic(() => {
+      const h = this.handseed++;
+      const o = { eed: [], picture: 0, entmode, numReactors: 0, nolinks: 0, color, ltscale: 1, ltflags: 0, psflags: 0, invisible: 0, lw: 29,
+        p1, p2, thickness: 0, extrusion: { x: 0, y: 0, z: 1 }, owner: block, reactors: [], xdic: 0, prev: last, next: 0, layer: lay };
+      const io = new Enc(); io.w = new CanonBitWriter(512); const w = io.w;
+      w.BS(T.LINE); const rlPos = w.pos; w.RL(0); w.H(0, h);
+      entityCommon(io, o); SPECS[T.LINE].data(io, o);
+      const hw = new BitWriter(32);
+      if (entmode === 0) hw.H(4, block);
+      hw.H(3, 0); hw.H(4, o.prev); hw.H(4, 0); hw.H(5, lay);
+      this.add.push({ h, rec: finishRecord(w, rlPos, hw) });
+      if (last) this.setRefs(last, { next: h });
+      this.setRefs(block, { lastEnt: h, ...(last ? {} : { firstEnt: h }) });
+      this.log.push({ op: 'add', h, type: 'LINE' });
+      return h;
+    });
   }
-  /** Basit varlığı sil (zincirden çıkar). Sahip olunan alt varlıkları, tepkileri ya da uzantı sözlüğü olanlar reddedilir. */
-  deleteEntity(h, { block = this.modelSpace() } = {}) {
+  /**
+   * Basit varlığı sil (sahibi olan blok kaydının zincirinden çıkar). Sahip blok varlıktan çıkarılır (entmode/owner); block verilirse
+   * onunla aynı olmalıdır. Tepkisi, uzantı sözlüğü ya da alt varlığı olanlar ve sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS)
+   * bulunanlar reddedilir (tablo silinen tutamacı göstermeye devam ederdi).
+   */
+  deleteEntity(h, { block } = {}) {
     const e = this.open(h);
     if (!e.o || e.spec?.kind !== 'entity') throw new Error(msg(N_('Varlık çözülemedi: {h}'), { h: hex(h) }));
     if (e.o.numReactors || e.o.xdic || e.o.firstVertex || e.o.firstAttrib || e.o.seqend) throw new Error(msg(N_('{h}: tepkisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu PoC\'de yok'), { h: hex(h) }));
+    const owner = this.ownerBlock(e);
+    if (block != null && block !== owner) throw new Error(msg(N_('{h} varlığı {b} blok kaydına ait değil (sahibi {o}); silme reddedildi'), { h: hex(h), b: hex(block), o: hex(owner) }));
+    if (this.hasSortents(owner)) throw new Error(msg(N_('{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu PoC\'de yok'), { h: hex(h) }));
     const prev = e.o.nolinks ? h - 1 : e.o.prev; const next = e.o.nolinks ? h + 1 : e.o.next;
-    const bh = this.open(block);
-    if (prev) this.setRefs(prev, { next }); if (next) this.setRefs(next, { prev });
-    const bc = {};
-    if (bh.o.firstEnt === h) bc.firstEnt = next || 0;
-    if (bh.o.lastEnt === h) bc.lastEnt = prev || 0;
-    if (Object.keys(bc).length) this.setRefs(block, bc);
-    const added = this.add.findIndex((a) => a.h === h);
-    if (added >= 0) this.add.splice(added, 1); else { this.remove.add(h); this.replace.delete(h); }
-    this.log.push({ op: 'delete', h });
+    const bh = this.open(owner);
+    this.atomic(() => {
+      if (prev) this.setRefs(prev, { next }); if (next) this.setRefs(next, { prev });
+      const bc = {};
+      if (bh.o.firstEnt === h) bc.firstEnt = next || 0;
+      if (bh.o.lastEnt === h) bc.lastEnt = prev || 0;
+      if (Object.keys(bc).length) this.setRefs(owner, bc);
+      const added = this.add.findIndex((a) => a.h === h);
+      if (added >= 0) this.add.splice(added, 1); else { this.remove.add(h); this.replace.delete(h); }
+      this.log.push({ op: 'delete', h });
+    });
   }
   save() {
     const t0 = Date.now();

@@ -32,5 +32,10 @@
   "R2010+ nesne düzenleyicisi yalnız AC1024 / AC1027 / AC1032 dosyalarını açar": "The R2010+ object editor only opens AC1024 / AC1027 / AC1032 files",
   "AcDb:AcDbObjects / AcDb:Handles bölümü yok": "No AcDb:AcDbObjects / AcDb:Handles section",
   "{h} bir LINE değil": "{h} is not a LINE",
-  "{h}: LINE verisi birebir yeniden kodlanamıyor; düzenleme reddedildi": "{h}: LINE data cannot be re-encoded exactly; edit refused"
+  "{h}: LINE verisi birebir yeniden kodlanamıyor; düzenleme reddedildi": "{h}: LINE data cannot be re-encoded exactly; edit refused",
+  "{h} varlığının sahibi olan blok kaydı bulunamadı": "The block record that owns entity {h} was not found",
+  "{h} bir blok kaydı (BLOCK_HEADER) değil; ekleme yapılamadı": "{h} is not a block record (BLOCK_HEADER); nothing was added",
+  "Etkin kâğıt uzayı başlıktan belirlenemedi; kâğıt uzayına ekleme reddedildi": "The active paper space could not be determined from the header; adding to paper space was refused",
+  "{h} varlığı {b} blok kaydına ait değil (sahibi {o}); silme reddedildi": "Entity {h} does not belong to block record {b} (its owner is {o}); delete refused",
+  "{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu PoC'de yok": "{h}: its owner block has a draw order table (ACAD_SORTENTS); deleting it is not part of this PoC"
 }

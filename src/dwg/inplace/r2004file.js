@@ -310,7 +310,7 @@ export function writeR2004(doc, replaceSections = {}, { level = 1, compress: cop
   let p = 20;
   for (const s of doc.sections) {
     const { data, pages } = pagesOf.get(s);
-    wll(sm, p, data.length); wl(sm, p + 8, pages.length); wl(sm, p + 12, s.maxSize); wl(sm, p + 16, s.unk); wl(sm, p + 20, s.compressed); wl(sm, p + 24, s.id); wl(sm, p + 28, s.encrypted);
+    wll(sm, p, data.length); wl(sm, p + 8, pages.length); wl(sm, p + 12, pages.length ? (s.maxSize || 0x7400) : s.maxSize); wl(sm, p + 16, s.unk); wl(sm, p + 20, s.compressed); wl(sm, p + 24, s.id); wl(sm, p + 28, s.encrypted);
     for (let k = 0; k < s.name.length; k++) sm[p + 32 + k] = s.name.charCodeAt(k);
     p += 96;
     for (const pg of pages) { wl(sm, p, pg.num); wl(sm, p + 4, pg.dataSize); wll(sm, p + 8, pg.offset); p += 16; }
@@ -343,7 +343,8 @@ export function writeR2004(doc, replaceSections = {}, { level = 1, compress: cop
   out.set(b.subarray(0, 0x100), 0); out.set(enc, 0x80);
   let at = 0x100; for (const c of chunks) { out.set(c, at); at += c.length; }
   out.set(enc, secondAt);
-  const fix = (off, name) => { if (rl(b, off) && sectionAddr[name] != null) wl(out, off, sectionAddr[name] + 32); };
+  // bölümün sayfası yoksa (boy 0 ya da bölüm yok) özgün adres yeniden sayfalanmış ilgisiz veriyi gösterirdi → 0 yazılır
+  const fix = (off, name) => { if (rl(b, off)) wl(out, off, sectionAddr[name] != null ? sectionAddr[name] + 32 : 0); };
   fix(0x0D, 'AcDb:Preview'); fix(0x20, 'AcDb:SummaryInfo'); fix(0x24, 'AcDb:VBAProject'); fix(0x2C, 'AcDb:AppInfo');
   return { bytes: out, pages: pmNum };
 }

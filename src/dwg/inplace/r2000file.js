@@ -150,6 +150,28 @@ export function handseedSpanWith(fields, b, hdrAt) {
 }
 
 /**
+ * Başlık değişkenlerindeki tutamaçları oku: {ad: mutlak tutamaç} ('h:' öneki atılır; ör. MODEL_SPACE, PAPER_SPACE).
+ * Mutlak olmayan kod (>5) ya da bölüm sonuna taşan okuma → o ad ve sonrası yok (çağıran doğrular / yedek yola düşer).
+ */
+export function headerHandlesWith(fields, b, hdrAt, hdrEnd = b.length) {
+  const out = {};
+  try {
+    const r = new BitReader(b, (hdrAt + 20) * 8);
+    for (const [t, name] of fields) {
+      switch (t) {
+        case 'B': r.B(); break; case 'BS': r.BS(); break; case 'BL': r.BL(); break; case 'BD': r.BD(); break;
+        case 'TV': r.TV(); break; case 'CMC': r.CMC(); break;
+        case 'BD3': r.BD(); r.BD(); r.BD(); break; case 'RD2': r.RD(); r.RD(); break;
+        case 'HS': case 'H5': case 'H3': { const h = r.H(); if (name.startsWith('h:') && h.code <= 5) out[name.slice(2)] = h.value; break; }
+        default: break;
+      }
+      if (r.pos > hdrEnd * 8) return {};
+    }
+  } catch { return {}; }
+  return out;
+}
+
+/**
  * R13–R2000 DWG'yi kaba ayrıştır. Nesneler ham kayıt (Uint8Array dilimi) olarak dosya sırasıyla tutulur.
  * @returns {{version, bytes, locators, objects: Map<number,{h, at, rec, type, ...}>, order: number[], classes, second, handseed, ...}}
  */
@@ -178,11 +200,12 @@ export function parseR2000(input, { headerFields = HEADER_R2000 } = {}) {
   const firstObj = order.length ? objects.get(order[0]).at : om.at;
   const second = readSecondHeader(b, omap.end);
   const handseed = version === 'AC1015' && headerFields ? handseedSpanWith(headerFields, b, hdr.at) : null;
+  const headerHandles = version === 'AC1015' && headerFields ? headerHandlesWith(headerFields, b, hdr.at, hdr.at + hdr.size) : {};
   return {
     version, bytes: b, locators, fileHeaderCrcOk, classes: classes.map, classesCrcOk: classes.crcOk,
     objects, order, objectMapCrcOk: omap.crcOk, objectCrcBad: crcBad,
     regions: { headerAt: hdr.at, headerEnd: hdr.at + hdr.size, classesEnd: cls.at + cls.size, firstObj, mapAt: om.at, mapEnd: omap.end },
-    second, handseed,
+    second, handseed, headerHandles,
   };
 }
 
