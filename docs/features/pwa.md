@@ -84,15 +84,15 @@ gönderilmez, bu yüzden çıkış kapısına (egress) hedef kaydı gerekmez ve 
 - **Bilgi:** sıkıştırılmamış toplamlar da raporlanır (`raw`).
 - Önceki düz liste "bugün" değeri aynı derlemenin bütün ön-önbellek dosyalarıyla hesaplandı.
 
-| Ölçü (derleme 2026-12-20) | Önceki düz liste | Katmanlı plan |
-|---|---|---|
-| İlk ziyaret, ağdan inen (gzip), Türkçe | ≈ 13,2 MB | ≈ 2,8 MB |
-| İlk ziyaret, ağdan inen (gzip), en kötü dil (ru) | ≈ 13,2 MB | ≈ 3,6 MB |
-| İlk ziyaret, sıkıştırılmamış, Türkçe | ≈ 40,7 MB | ≈ 8,2 MB |
-| İsteğe bağlı gruplar toplamı (sıkıştırılmamış) | — | ≈ 37,1 MB |
+| Ölçü | Önceki düz liste (2026-12-20) | Katmanlı plan (2026-12-20) | Katmanlı plan (2026-12-21, dalga-4 + 4B birimleri) |
+|---|---|---|---|
+| İlk ziyaret, ağdan inen (gzip), Türkçe | ≈ 13,2 MB | ≈ 2,8 MB | ≈ 3,3 MB |
+| İlk ziyaret, ağdan inen (gzip), en kötü dil (ru) | ≈ 13,2 MB | ≈ 3,6 MB | ≈ 4,0 MB |
+| İlk ziyaret, sıkıştırılmamış, Türkçe | ≈ 40,7 MB | ≈ 8,2 MB | ≈ 9,4 MB |
+| İsteğe bağlı gruplar toplamı (sıkıştırılmamış) | — | ≈ 37,1 MB | ≈ 37,1 MB |
 
 Not: planda "bugün ≈ 20 MB" yazıyor; aynı derlemede düz liste 40,7 MB ham / 13,2 MB gzip çıktı. Ham Türkçe çekirdek
-(8,2 MB) bütçeye yakındır; çekirdeğin ≈ 7,3 MB'ı sayfa açılışında zaten indirilen dosyalardır (`main.js` 4,8 MB).
+(2026-12-21: 9,4 MB) sıkıştırılmamış olarak 8 MB'ı geçer; kabul ölçütü ağdan inen gzip bayttır ve bunun yarısının altındadır; çekirdeğin ≈ 7,3 MB'ı sayfa açılışında zaten indirilen dosyalardır (`main.js` 4,8 MB).
 Bütçe aşılırsa derleme uyarı verir.
 
 ## Doğrulama
