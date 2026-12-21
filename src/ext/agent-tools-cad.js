@@ -42,6 +42,8 @@ let sessionToken = newUid();
 const scopeDoc = () => H()?.modelDoc || H()?.doc || null;
 /** Rıza kapsamı: proje başına (viewScope). Dosya adına asla düşmez; belirlenemezse '' (rıza sayılmaz). */
 export const projectScope = () => viewScope(scopeDoc(), sessionToken);
+/** Geçerli yüklemenin oturum kapsamı (.vcad dışı çizimler için viewScope'un döndürdüğü 'session:…' dizgisi) */
+export const sessionScope = () => (sessionToken ? `session:${sessionToken}` : '');
 
 export const renderConsent = {
   has: (scope) => !!scope && !!getEgressGate()?.hasConsent?.(RENDER_VIEW_TARGET_ID, scope),
@@ -61,7 +63,8 @@ export const renderConsent = {
  * (yalnız o yükleme içindi) ve yeni oturum belirteci üretilir. Testler doğrudan çağırabilir.
  */
 export function onDocumentLoaded() {
-  const prev = viewScope(null, sessionToken);
+  // viewScope(null, …) her zaman '' döner (belge yok); önceki oturum kapsamı belirteçten doğrudan kurulur
+  const prev = sessionScope();
   viewAttachments.clear();
   renderConsent.revoke(prev);
   sessionToken = newUid();

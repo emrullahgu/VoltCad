@@ -312,13 +312,17 @@ test('token bütçesi: büyük çizimde bütün okuma araçlarının çıktısı
   ents.push({ type: 'LWPOLYLINE', layer: '0', vertices: Array.from({ length: 5000 }, (_, i) => ({ x: i, y: Math.sin(i), bulge: 0 })), flag: 0 });
   for (let i = 0; i < 300; i++) doc.blocks.set(`BLOK-${i}-${'x'.repeat(40)}`, { name: `BLOK-${i}-${'x'.repeat(40)}`, basePoint: P(0, 0), entities: [] });
   doc.addEntities('x', ents);
-  const { call } = env(doc);
+  // büyük pano projesi: her panonun ayrı kablo tipi (metraj satırı) ve uzun adı
+  const panels = [newPanel()]; panels[0].name = 'ADP';
+  for (let i = 0; i < 300; i++) { const b = newPanel(); b.name = `TP-${i}-${'p'.repeat(30)}`; b.parent = 'ADP'; b.feeder = { cable: `NYY 5x${10 + i}`, L: 10 + i, S: 10, mat: 'Cu' }; panels.push(b); }
+  const { call } = env(doc, { getProject: () => ({ list: panels }) });
   const pl = uidsWhere(doc, (e) => e.type === 'LWPOLYLINE')[0];
   const textUids = uidsWhere(doc, (e) => e.type === 'TEXT').slice(0, 50);
   const cases = [
     ['get_drawing_summary', {}], ['find_entities', { limit: 200 }], ['find_entities', { text: 'Uzun', limit: 200 }],
     ['get_entities', { uids: [pl, ...textUids.slice(0, 49)] }], ['list_layers', {}], ['list_blocks', {}],
     ['get_boq', { source: 'drawing', group_by: 'layer_type' }],
+    ['get_boq', { source: 'all', group_by: 'layer_type' }], ['get_boq', { source: 'project' }],
     ['check_changes', { ops: textUids.map((uid) => ({ op: 'del', uid })) }],
   ];
   for (const [name, input] of cases) {
@@ -618,9 +622,25 @@ test('render_view: kapsam boşsa rıza ne sorulur ne sayılır; kapsam dosya ad�
 test('görüntü ek deposu: belge yüklenince boşaltılır ve oturum kapsamı yenilenir', async () => {
   const m = await import('../src/ext/agent-tools-cad.js');
   const { viewAttachments } = await import('../src/agent/tools/cad-view.js');
-  viewAttachments.put({ media_type: 'image/png', data: 'x', scope: 'doc:A' });
-  assert.equal(viewAttachments.size, 1);
-  m.onDocumentLoaded();
-  assert.equal(viewAttachments.size, 0);
-  m.unregisterCadTools();
+  const { setEgressGate } = await import('../src/ext-api.js');
+  const consent = createConsentStore();
+  const gate = createEgressGate({ consent, transport: async () => ({ status: 200 }) });
+  gate.register(renderViewTarget());
+  setEgressGate(gate);
+  try {
+    const s0 = m.sessionScope();
+    assert.match(s0, /^session:/);
+    consent.grant(RENDER_VIEW_TARGET_ID, s0, Date.now(), gate.target(RENDER_VIEW_TARGET_ID).origins);
+    assert.equal(m.renderConsent.has(s0), true);
+    viewAttachments.put({ media_type: 'image/png', data: 'x', scope: 'doc:A' });
+    assert.equal(viewAttachments.size, 1);
+    m.onDocumentLoaded();
+    assert.equal(viewAttachments.size, 0);
+    assert.notEqual(m.sessionScope(), s0, 'yeni yükleme yeni oturum belirteci alır');
+    assert.equal(gate.hasConsent(RENDER_VIEW_TARGET_ID, s0), false, 'önceki yüklemenin görüntü izni geri alınır');
+    assert.equal(m.renderConsent.has(m.sessionScope()), false);
+  } finally {
+    setEgressGate(null);
+    m.unregisterCadTools();
+  }
 });

@@ -135,7 +135,9 @@ export function createCadBoqTool(deps = {}, opts = {}) {
         else {
           const b = projectBoq(list, deps.getDoc?.() || null, p.source || null);
           const rows = b.rows.map((r) => ({ grp: r.grp, item: r.item, qty: r.qty, unit: r.unit, ...(r.note ? { note: String(r.note).slice(0, 200) } : {}) }));
-          out.project = fitRows({ available: true, notes: b.notes.map((n) => String(n).slice(0, 400)) }, rows, Math.floor(budget * (source === 'all' ? 0.5 : 1)), 'rows');
+          // notlar başlıkta (fitRows yalnız satırları kısaltır): sayı ve boy sınırlı tutulur, bütçe aşılmasın
+          const notes = (b.notes || []).slice(0, 10).map((n) => String(n).slice(0, 300));
+          out.project = fitRows({ available: true, notes, ...(b.notes?.length > 10 ? { notes_total: b.notes.length } : {}) }, rows, Math.floor(budget * (source === 'all' ? 0.5 : 1)), 'rows');
         }
       }
       return out;
