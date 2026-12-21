@@ -1,0 +1,6 @@
+{
+  "{n} döngüsel blok başvurusu: {list} — kendine dönen ekleme atlandı, döngüdeki bloklar birer kez çizildi": {
+    "one": "{n} référence de bloc cyclique : {list} — l’insertion autoréférente a été ignorée ; les blocs du cycle sont dessinés une seule fois",
+    "other": "{n} références de bloc cycliques : {list} — les insertions autoréférentes ont été ignorées ; les blocs du cycle sont dessinés une seule fois"
+  }
+}

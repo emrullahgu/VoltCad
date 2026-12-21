@@ -1,0 +1,5 @@
+{
+  "{n} döngüsel blok başvurusu: {list} — kendine dönen ekleme atlandı, döngüdeki bloklar birer kez çizildi": {
+    "other": "循環ブロック参照 {n} 件: {list} — 自己参照する挿入はスキップされ、循環内のブロックは 1 回ずつ描画されました"
+  }
+}
