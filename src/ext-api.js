@@ -724,3 +724,12 @@ export function pointerFiltered(type, e, ed) {
 //   değişikliğin içindedir; her eş yeniden türetirse çakışan yazımlar doğar. Bu onarımı yalnız collab-invariants'ın tek
 //   onarım kiracısı yapar. Önbellek temizleme / yeniden çizim gibi yan etkisiz tepkiler serbesttir.
 //   ("undo dışındaki her tür yerel düzenlemedir" varsayımı artık yanlıştır; kind === 'commit' | 'redo' denetlenmelidir.)
+// --- Dalga 4: agent-keys-privacy ---
+// Ajan anahtar kasası ve KVKK katmanı (src/agent/{consent,redact,keyvault}.js, electron/ipc/secrets.cjs,
+// src/ext/agent-settings.js; docs/features/agent-keys-privacy.md).
+//   agentPrivacy() → null ya da {provider(id?) (GİZLEYEN + KVKK önizlemeli sağlayıcı; agent-ui runAgent'e bunu vermeli,
+//       agentProviders().provider() değil), redactor(scope?), settings(), consentStore, openSettings()}
+//   setAgentPrivacy(api)   (src/ext/agent-settings.js kurar)
+let agentPrivacyApi = null;
+export function setAgentPrivacy(api) { agentPrivacyApi = api || null; }
+export function agentPrivacy() { return agentPrivacyApi; }
