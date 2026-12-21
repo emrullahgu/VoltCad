@@ -10,10 +10,7 @@
   "İnceleme (salt okunur)": "Review (read-only)",
   "Katman görünürlüğü (moddan çıkınca eski hâline döner)": "Layer visibility (restored when you leave the mode)",
   "Ölç": "Measure",
-  "Sığdır": "Fit",
-  "Çık": "Exit",
   "İnceleme modundan çık (düzenlemeye geç)": "Leave review mode (switch to editing)",
-  "İnceleme modunda bu komut kullanılamaz: {cmd}": "This command is not available in review mode: {cmd}",
   "3B": "3D",
   "3B görünüm: döndür, hazır görünümler": "3D view: orbit, preset views"
 }
