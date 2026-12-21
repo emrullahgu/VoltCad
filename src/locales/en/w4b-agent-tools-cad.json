@@ -42,5 +42,7 @@
   "tam sayı": "integer",
   "dize": "string",
   "liste": "list",
-  "render_view: proje kimliği belirlenemedi; görüntü izni istenmedi ve görüntü üretilmedi.": "render_view: the project identity could not be determined; no image permission was requested and no image was produced."
+  "render_view: proje kimliği belirlenemedi; görüntü izni istenmedi ve görüntü üretilmedi.": "render_view: the project identity could not be determined; no image permission was requested and no image was produced.",
+  "wcmatch kalıbı": "wcmatch pattern",
+  "ssget süzgeç kalıbı": "ssget filter pattern"
 }
