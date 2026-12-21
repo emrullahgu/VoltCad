@@ -38,12 +38,17 @@ AutoCAD'in "Security - Unsigned Executable File" sorusunun karşılığıdır ve
 | Durum | `.lsp` (Aç, sürükle-bırak, komut satırı, APPLOAD / LISP sekmesi) | `.scr` (SCRIPT) |
 |---|---|---|
 | `SECURELOAD` = 0 | Sormadan yüklenir | Sormadan çalışır |
+| Dosyanın klasörü `TRUSTEDPATHS` içinde (masaüstü, SECURELOAD 1 ve 2) | Sormadan yüklenir | Sormadan çalışır |
 | İçeriğin SHA-256 özeti güvenilir listede (`LISPTRUST`) | Sormadan yüklenir | Sormadan çalışır |
 | `SECURELOAD` = 1 (varsayılan) | Soru: **Her zaman yükle** / **Bir kez yükle** / **Yükleme** | Önizleme: **Her zaman çalıştır** / **Bir kez çalıştır** / **İptal** |
 | `SECURELOAD` = 2 | Yüklenmez (uyarı) | Çalışmaz (uyarı) |
 
+* AutoCAD gibi `TRUSTEDPATHS` klasöründen açılan dosya sorulmaz; `SECURELOAD` = 2'de de yüklenir. Denetlenen, dosyanın
+  **klasörüdür** (sonda `\...` olan girdi alt klasörleri de kapsar). Yalnız gerçek disk yolu olan açılışlarda geçerlidir
+  (masaüstü Aç / komut satırı); tarayıcıda ve yolsuz sürükle-bırakta konum güveni yoktur.
 * "Her zaman …" seçimi dosyanın içerik özetini güvenilir listeye ekler. Dosya değişirse yeniden sorulur. Liste `LISPTRUST`
-  komutuyla görülür ve temizlenir.
+  komutuyla görülür ve temizlenir;
+  her kaydın türü (otomatik yükleme / LISP / betik) gösterilir. Listeden çıkarılan dosya bir sonraki açılışta yine sorulur.
 * Betik önizlemesi ilk 60 satırı gösterir. Kaydetme komutu (QSAVE / SAVE / SAVEAS) ya da LISP ifadesi varsa ayrıca uyarır.
 * Açılan LISP dosyası kütüphaneye eklenir ama **otomatik yüklemeye eklenmez**. Açılışta yüklenmesi için LISP sekmesindeki
   kutu işaretlenmelidir. Otomatik yüklemenin kendi sorusu (SECURELOAD, `pluginhost.md`) değişmedi.

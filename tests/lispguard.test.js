@@ -22,6 +22,32 @@ test('decideExecOpen: SECURELOAD 0 yükler, güvenilir özet yükler, 1 sorar, 2
   assert.equal(G.decideExecOpen({ secureload: 1, hash: '', trusted: [''] }), 'ask', 'boş özet güvenilir sayılmaz');
 });
 
+test('decideExecOpen: TRUSTEDPATHS içindeki dosya SECURELOAD 1 ve 2\'de sorulmadan yüklenir (AutoCAD)', () => {
+  assert.equal(G.decideExecOpen({ secureload: 1, hash: 'h', trusted: [], inTrustedPath: true }), 'load', 'SECURELOAD 1: güvenilir konum sorulmaz');
+  assert.equal(G.decideExecOpen({ secureload: 2, hash: 'h', trusted: [], inTrustedPath: true }), 'load', 'SECURELOAD 2: güvenilir konum yüklenir');
+  assert.equal(G.decideExecOpen({ secureload: 1, hash: 'h', trusted: [], inTrustedPath: false }), 'ask');
+  assert.equal(G.decideExecOpen({ secureload: 2, hash: 'h', trusted: [], inTrustedPath: false }), 'block');
+  assert.equal(G.decideExecOpen({ secureload: 2, hash: 'h', trusted: [], inTrustedPath: 'evet' }), 'block', 'yalnız true kabul edilir');
+});
+
+test('execInTrustedPath: dosyanın klasörü TRUSTEDPATHS ile denetlenir', () => {
+  const tp = 'C:\\Firma\\LISP\\...;D:\\Betikler;/home/u/lisp';
+  assert.equal(G.execInTrustedPath('C:\\Firma\\LISP\\yeni.lsp', tp), true, 'klasörün kendisi');
+  assert.equal(G.execInTrustedPath('c:/firma/lisp/alt/x.lsp', tp), true, '"\\..." alt klasörü kapsar, harf duyarsız');
+  assert.equal(G.execInTrustedPath('D:\\Betikler\\toplu.scr', tp), true);
+  assert.equal(G.execInTrustedPath('D:\\Betikler\\alt\\toplu.scr', tp), false, '"\\..." yoksa alt klasör kapsanmaz');
+  assert.equal(G.execInTrustedPath('/home/u/lisp/a.lsp', tp), true);
+  assert.equal(G.execInTrustedPath('C:\\Indirilenler\\yeni.lsp', tp), false, 'listede olmayan klasör');
+  assert.equal(G.execInTrustedPath('C:\\FirmaDegil\\LISP\\x.lsp', tp), false, 'önek çakışması');
+  assert.equal(G.execInTrustedPath('C:\\Firma\\LISP\\..\\..\\Kotu\\x.lsp', tp), false, '".." kaçışı');
+  assert.equal(G.execInTrustedPath('yeni.lsp', tp), false, 'yol yok (tarayıcı)');
+  assert.equal(G.execInTrustedPath(null, tp), false);
+  assert.equal(G.execInTrustedPath('', tp), false);
+  assert.equal(G.execInTrustedPath('C:\\Firma\\LISP\\', tp), false, 'dosya adı yok');
+  assert.equal(G.execInTrustedPath('C:\\Firma\\LISP\\yeni.lsp', ''), false, 'TRUSTEDPATHS boş');
+  assert.equal(G.execInTrustedPath('C:\\Firma\\LISP\\yeni.lsp', [{ path: 'c:/firma/lisp', recursive: false }]), true, 'ayrıştırılmış girdiler');
+});
+
 test('scriptPreview: ilk satırlar, kalan sayısı, QSAVE / SAVE ve LISP uyarıları', () => {
   const p = G.scriptPreview('LINE\r\n0,0\r\n100,0\r\n\r\nQSAVE\r\n\r\n', 3);
   assert.equal(p.text, 'LINE\n0,0\n100,0');

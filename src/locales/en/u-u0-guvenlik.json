@@ -15,8 +15,6 @@
   "Yazdırma verisi geçersiz": "Invalid print data",
   "{name} yüklenmedi.": "{name} was not loaded.",
   "{name} çalıştırılmadı.": "{name} was not run.",
-  "{name}: SECURELOAD=2 — güvenilmeyen LISP yüklenmedi (SECURELOAD 1 iken sorulur; LISPTRUST güvenilir listeyi gösterir)": "{name}: SECURELOAD=2 — untrusted LISP was not loaded (you are asked when SECURELOAD is 1; LISPTRUST shows the trusted list)",
-  "{name}: SECURELOAD=2 — güvenilmeyen betik çalıştırılmadı (SECURELOAD 1 iken sorulur; LISPTRUST güvenilir listeyi gösterir)": "{name}: SECURELOAD=2 — untrusted script was not run (you are asked when SECURELOAD is 1; LISPTRUST shows the trusted list)",
   "Çalışan betik ya da LISP çizimi kaydetmek istiyor ({name}).": "A running script or LISP routine wants to save the drawing ({name}).",
   "Çalışan betik ya da LISP, çizimi şu dosyanın üzerine kaydetmek istiyor: {path}": "A running script or LISP routine wants to save the drawing over this file: {path}",
   "Betik {n} satır. Çalıştırmadan önce içeriğini gözden geçirin:": {
@@ -27,5 +25,14 @@
     "one": "… and {n} more line",
     "other": "… and {n} more lines"
   },
-  "Kaydetme": "Don't Save"
+  "Kaydetme": "Don't Save",
+  "{name}: SECURELOAD=2 — güvenilir konumda olmayan LISP yüklenmedi (klasörü TRUSTEDPATHS ile ekleyin; SECURELOAD 1 iken sorulur)": "{name}: SECURELOAD=2 — LISP outside a trusted location was not loaded (add its folder with TRUSTEDPATHS; you are asked when SECURELOAD is 1)",
+  "{name}: SECURELOAD=2 — güvenilir konumda olmayan betik çalıştırılmadı (klasörü TRUSTEDPATHS ile ekleyin; SECURELOAD 1 iken sorulur)": "{name}: SECURELOAD=2 — script outside a trusted location was not run (add its folder with TRUSTEDPATHS; you are asked when SECURELOAD is 1)",
+  "Güvenilen LISP ve betik dosyaları": "Trusted LISP and Script Files",
+  "Güven dosya içeriğinin SHA-256 özetine verilir: dosya değişirse yeniden sorulur. Listeden çıkarılan dosya (otomatik yüklenen LISP, elle açılan LISP ya da betik önizlemesi) bir sonraki açılışta yine sorulur.": "Trust is given to the SHA-256 digest of the file content: if the file changes, you are asked again. A file removed from the list (auto-loaded LISP, manually opened LISP or script preview) is asked about again the next time it is opened.",
+  "Bir klasördeki tüm dosyalara güvenmek için TRUSTEDPATHS kullanın.": "To trust every file in a folder, use TRUSTEDPATHS.",
+  "Güvenilir eklenti, LISP ve betik klasörleri (; ile ayrılmış, sonda \\... alt klasörler)": "Trusted plug-in, LISP and script folders (separated by ;, a trailing \\... includes subfolders)",
+  "betik": "script",
+  "LISP": "LISP",
+  "otomatik yükleme": "autoload"
 }

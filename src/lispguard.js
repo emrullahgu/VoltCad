@@ -4,17 +4,41 @@
 //
 // AutoCAD eşdeğeri: SECURELOAD ve "Security - Unsigned Executable File" sorusu (Always Load / Load Once / Do Not Load).
 //   SECURELOAD 0           → sormadan yükle / çalıştır
+//   güvenilir konumda       → sormadan yükle (TRUSTEDPATHS; SECURELOAD 1 ve 2 — AutoCAD gibi; yalnız masaüstü disk yolu)
 //   özeti güvenilir         → sormadan yükle (LISPTRUST listesi; dosya değişirse yeniden sorulur)
 //   SECURELOAD 1           → sor
 //   SECURELOAD 2           → güvenilmeyen dosya yüklenmez (AutoCAD: yalnız güvenilir konumlar)
 // Yeni kütüphane kaydı otomatik yüklemeye EKLENMEZ (autoload:false); kullanıcı LISP sekmesinde işaretler.
+import { isPathTrusted, parseTrustedPaths } from './plugin-host.js';
 
-/** Elle açılan yürütülebilir dosya kararı: 'load' | 'ask' | 'block' */
-export function decideExecOpen({ secureload = 1, hash, trusted } = {}) {
+/**
+ * Elle açılan yürütülebilir dosya kararı: 'load' | 'ask' | 'block'
+ *   inTrustedPath: dosyanın klasörü TRUSTEDPATHS içinde (execInTrustedPath) — SECURELOAD 1 ve 2'de sormadan yüklenir.
+ */
+export function decideExecOpen({ secureload = 1, hash, trusted, inTrustedPath = false } = {}) {
   const set = trusted instanceof Set ? trusted : new Set(trusted || []);
   if (secureload === 0) return 'load';
+  if (inTrustedPath === true) return 'load';
   if (hash && set.has(hash)) return 'load';
   return secureload === 2 ? 'block' : 'ask';
+}
+
+/**
+ * Dosya (tam disk yolu) güvenilir konumda mı? Dosyanın KLASÖRÜ TRUSTEDPATHS girdilerine karşı denetlenir
+ * (AutoCAD: "C:\Firma\LISP" o klasördeki dosyaları, "C:\Firma\LISP\..." alt klasörleri de kapsar).
+ * trustedPaths: TRUSTEDPATHS metni ya da parseTrustedPaths çıktısı. Yol yoksa (tarayıcı, sürükle-bırak) güvenilir değil.
+ */
+export function execInTrustedPath(filePath, trustedPaths) {
+  if (!filePath || typeof filePath !== 'string') return false;
+  const s = filePath.trim().replace(/\\/g, '/');
+  const i = s.lastIndexOf('/');
+  if (i < 0 || i === s.length - 1) return false; // klasör adı yok ya da dosya adı yok
+  let dir = s.slice(0, i);
+  if (dir === '') dir = '/';
+  else if (/^[a-zA-Z]:$/.test(dir)) dir += '/';
+  else if (dir === '/') return false; // "//dosya" (eksik UNC)
+  const entries = typeof trustedPaths === 'string' || trustedPaths == null ? parseTrustedPaths(trustedPaths) : trustedPaths;
+  return isPathTrusted(dir, entries);
 }
 
 const SAVE_RE = /(^|[\s(])["']?[_.\-]*(QSAVE|SAVEAS|SAVE)(?=["'\s)]|$)/im;

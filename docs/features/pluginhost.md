@@ -27,7 +27,7 @@ sürümlü bir ileti protokolüyle konuşur. Ne yapabilecekleri manifestte isted
 | `SECURELOAD` (`GUVENLIYUKLE`) | Komut satırında `0/1/2`; düşürmek onay ister |
 | `TRUSTEDPATHS` (`GUVENILIRYOLLAR`) | Güvenlik iletişim kutusu: SECURELOAD + güvenilir klasörler |
 | `TRUSTEDKEYS` (`GUVENILIRANAHTARLAR`) | Güvenilir yayımcı anahtarları (Ed25519 genel anahtarı, base64) |
-| `LISPTRUST` (`LISPGUVEN`) | Otomatik yüklemeye güvenilen LISP dosya özetleri (listele, unut) |
+| `LISPTRUST` (`LISPGUVEN`) | Güvenilen LISP ve betik dosya özetleri: otomatik yükleme, elle açılan `.lsp` / `.scr` (listele, unut) |
 
 "Araçlar ▾" menüsünde "Eklenti yöneticisi…", sağ panelde "Eklentiler" sekmesi (eklentilerin panelleri) vardır.
 `APPLOAD` eskisi gibi LISP sekmesini açar (değişmedi).
