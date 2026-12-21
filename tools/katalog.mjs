@@ -297,7 +297,8 @@ export const DRAFT_SCHEMA = 'voltcad.store-draft/1';
 /**
  * Yayın taslağını (tools/eklenti-imzala.mjs yayinla-taslak) kataloga ekler.
  *   meta: { publisher, license, source, name?, summary?, description?, homepage?, tags? } — eklenti katalogda yoksa
- *         publisher, license ve source zorunlu; varsa verilen alanlar güncellenir.
+ *         publisher ve source zorunlu, license taslakta yoksa o da zorunlu (ad / lisans / özet / ana sayfa taslaktan
+ *         varsayılır); eklenti varsa yalnız verilen alanlar güncellenir.
  * Denetimler: taslağı imzalayan anahtar yayımcının katalogdaki anahtarlarından biri olmalı, anahtar iptal edilmemiş olmalı;
  * aynı sürüm ikinci kez eklenemez (yayımlanmış sürüm değiştirilmez, yeni sürüm çıkarılır).
  */
@@ -314,8 +315,10 @@ export function addDraft(cat, draft, meta = {}) {
     if ((c.revocations?.keys || []).includes(draft.signer.keyid)) throw new Error(t('Paketi imzalayan anahtar iptal edilmiş'));
     if ((c.revocations?.versions || []).includes(versionKey(id, draft.version.version))) throw new Error(t('{key} iptal edilmiş; aynı sürüm yeniden yayımlanamaz', { key: versionKey(id, draft.version.version) }));
     if (!pl) {
+      // taslaktaki (manifestten gelen) ad, lisans, özet ve ana sayfa yeni eklentide varsayılandır; meta önceliklidir
+      meta = { name: draft.plugin.name, license: draft.plugin.license, summary: draft.plugin.summary, homepage: draft.plugin.homepage, ...Object.fromEntries(Object.entries(meta).filter(([, x]) => x !== undefined && x !== null)) };
       for (const f of ['license', 'source']) if (!meta[f]) throw new Error(t('Yeni eklenti için "{field}" verilmeli', { field: f }));
-      pl = { id, publisher: pb.id, name: meta.name ?? draft.plugin.name, license: meta.license, source: meta.source, versions: [] };
+      pl = { id, publisher: pb.id, name: meta.name, license: meta.license, source: meta.source, versions: [] };
       c.plugins.push(pl);
     }
     for (const f of ['name', 'summary', 'description', 'homepage', 'license', 'source']) if (meta[f] !== undefined && meta[f] !== null) pl[f] = meta[f];
