@@ -1,0 +1,23 @@
+{
+  "Yatay aydınlık düzeyi": "Illuminamento orizzontale",
+  "Hesap alanı uzunluğu pozitif olmalı": "La lunghezza del campo di calcolo deve essere positiva",
+  "Hesap alanı genişliği pozitif olmalı": "La larghezza del campo di calcolo deve essere positiva",
+  "Hesap noktası sayısı çok büyük ({n}); en fazla {max}": "Troppi punti di calcolo ({n}); al massimo {max}",
+  "Hesap alanı en az üç köşeli kapalı bir çokgen olmalı": "L'area di calcolo deve essere un poligono chiuso con almeno tre vertici",
+  "Ev ve Esc için en az bir yön gerekli": "Ev ed Esc richiedono almeno una direzione",
+  "Hesap yüksekliği ≥ 0 olmalı": "L'altezza di calcolo deve essere ≥ 0",
+  "Geçersiz sınıf: {cls}": "Classe non valida: {cls}",
+  "{cls} aydınlık düzeyi sınıfı değil (C, P, HS, SC, EV)": "{cls} non è una classe di illuminamento (C, P, HS, SC, EV)",
+  "Aşırı aydınlatma çarpanı pozitif olmalı": "Il fattore di sovrailluminazione deve essere positivo",
+  "Hesap alanı tanımsız": "Area di calcolo non definita",
+  "Düzensiz alanda ızgara aralığı varsayımdır (en çok {s} m); doğrulanmalı": "Il passo della griglia in un'area irregolare è un'ipotesi (al massimo {s} m); da verificare",
+  "prEN 13201-3:2026 taslaktır; ızgara kuralı 2015 baskısıyla aynı varsayıldı (doğrulanmalı)": "prEN 13201-3:2026 è una bozza; si presume che la regola della griglia corrisponda all'edizione 2015 (da verificare)",
+  "Sahnede armatür yok": "Nessun apparecchio nella scena",
+  "Aşırı aydınlatma: ortalama {v} lx, sınıf değerinin {f} katını ({max} lx) aşıyor": "Sovrailluminazione: il valore medio di {v} lx supera di {f} volte il valore della classe ({max} lx)",
+  "Bakım faktörü 0 ile 1 arasında olmalı": "Il fattore di manutenzione deve essere compreso tra 0 e 1",
+  "Değerlendirilecek şerit seçilmedi": "Nessuna striscia selezionata per la valutazione",
+  "En fazla {max} yön": "Al massimo {max} direzioni",
+  "Hesap noktası az ({n}); Uo ve Emin güvenilir değil, alanı ya da aralığı gözden geçirin": "Pochi punti di calcolo ({n}); Uo ed Emin non sono affidabili, rivedere l'area o il passo",
+  "Yol yerleşimi eksik": "Configurazione stradale incompleta",
+  "Bakım faktörü verilmedi; MF = 1 varsayıldı (bakımlı değer değildir)": "Fattore di manutenzione non indicato; si assume MF = 1 (non è un valore mantenuto)"
+}

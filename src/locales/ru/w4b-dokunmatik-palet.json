@@ -1,0 +1,28 @@
+{
+  "Komut paleti": "Палитра команд",
+  "Dokunmatik arayüz": "Сенсорный интерфейс",
+  "Dokunma hedefi denetimi": "Проверка целей касания",
+  "eklenti": "подключаемый модуль",
+  "menü": "меню",
+  "İnceleme modunda bu komut kullanılamaz: {cmd}": "В режиме просмотра эта команда недоступна: {cmd}",
+  "Komut çalıştırılamadı: {msg}": "Не удалось выполнить команду: {msg}",
+  "Seçenek çipleri ve komut paleti düğmesi: 0 otomatik (dokunmatik arayüzde), 1 her zaman, 2 hiçbir zaman": "Кнопки-параметры и кнопка палитры команд: 0 — автоматически (в сенсорном интерфейсе), 1 — всегда, 2 — никогда",
+  "Komut ya da açıklama yazın (ör. daire, ÇİZGİ, olcu)": "Введите команду или описание (напр. круг, ÇİZGİ, olcu)",
+  "Kapat (Esc)": "Закрыть (Esc)",
+  "Eşleşen komut yok": "Нет подходящих команд",
+  "{n} komut": {
+    "one": "{n} команда",
+    "few": "{n} команды",
+    "many": "{n} команд",
+    "other": "{n} команды"
+  },
+  "İnceleme modu: {n} komut gizlendi": {
+    "one": "Режим просмотра: скрыта {n} команда",
+    "few": "Режим просмотра: скрыто {n} команды",
+    "many": "Режим просмотра: скрыто {n} команд",
+    "other": "Режим просмотра: скрыто {n} команды"
+  },
+  "varsayılan seçenek": "параметр по умолчанию",
+  "Komut seçenekleri": "Параметры команды",
+  "Komut paleti (KOMUTARA)": "Палитра команд (KOMUTARA)"
+}

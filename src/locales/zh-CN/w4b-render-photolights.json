@@ -1,0 +1,21 @@
+{
+  "\"{name}\": ışık çarpanı sıfır (akı ölçeği, lamba seti ya da TILT); ışık kapalı": "\"{name}\"：光输出系数为零（光通量比例、灯组或 TILT）；灯光已关闭",
+  "\"{name}\": L3D ağında ışık yayan nesne yok; ışık ekleme noktasında": "\"{name}\"：L3D 网格中没有发光对象；灯光放置在插入点",
+  "Armatür {n}: tip ya da fotometri yok; ışık üretilmedi": "灯具 {n}：无类型或光度数据；未生成灯光",
+  "Armatür {n}: {message}": "灯具 {n}：{message}",
+  "IES yazıcı: sayı geçersiz ({v})": "IES 写入器：数值无效（{v}）",
+  "IES yazıcı: bilinmeyen simetri türü \"{sym}\"": "IES 写入器：未知的对称类型 \"{sym}\"",
+  "IES yazıcı: fotometri verisi yok ya da eksik": "IES 写入器：光度数据缺失或不完整",
+  "IES yazıcı: düşey açılar 0 ya da 90°'de başlayıp 90 ya da 180°'de bitmeli (dosyada {g0}…{gL}°)": "IES 写入器：垂直角必须从 0 或 90° 开始，到 90 或 180° 结束（文件中为 {g0}…{gL}°）",
+  "IES yazıcı: geçersiz ölçek yok sayıldı ({v})": "IES 写入器：已忽略无效的比例（{v}）",
+  "IES yazıcı: lamba akısı yok; mutlak fotometri (−1) yazıldı": "IES 写入器：无灯光通量；已写入绝对光度 (−1)",
+  "IES yazıcı: ışık yayan alan boyutu yok; açıklık 0 (nokta kaynak) yazıldı": "IES 写入器：无发光面尺寸；开口已写为 0（点光源）",
+  "IES yazıcı: zorunlu [{key}] anahtarı boştu; N/A yazıldı": "IES 写入器：必需的 [{key}] 关键字为空；已写入 N/A",
+  "IES yazıcı: TILT tablosu yazılmadı (TILT=NONE)": "IES 写入器：未写入 TILT 表（TILT=NONE）",
+  "Kaynak dosya: {w}": "源文件：{w}",
+  "Işık sınırı ({max}) aşıldı; {n} armatür ışığı eklenmedi": "超出灯光数量限制（{max}）；未添加 {n} 个灯具灯光",
+  "Fotometrik ışık üst verisi büyük; üretim değerleri saklanmadı (yeniden üretimde çizimdeki kısma ve grup yazılır)": "光度灯光元数据过大；未存储生成值（重新生成时将写入图形中的调光和分组）",
+  "Fotometrik ışık üst verisi sahne ek alanı sınırını aşıyor; ışık başına üst veri yazılmadı": "光度灯光元数据超出场景附加字段限制；未写入每个灯光的元数据",
+  "Fotometrik ışık üst verisi yazılmadı (sahne ek alanı dolu)": "未写入光度灯光元数据（场景附加字段已满）",
+  "IES yazıcı: geçersiz dosya üretim türü yok sayıldı ({v}); {d} yazıldı": "IES 写入器：已忽略无效的文件生成类型（{v}）；已写入 {d}"
+}

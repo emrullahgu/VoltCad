@@ -1,0 +1,8 @@
+{
+  "Çık": "Esci",
+  "Ayrı profille aç": "Apri con un profilo separato",
+  "Profil sürüm uyuşmazlığı": "Versione del profilo non corrispondente",
+  "Bu kullanıcı profili daha yeni bir VoltCAD sürümüyle kullanılmış.": "Questo profilo utente è stato usato da una versione più recente di VoltCAD.",
+  "Profil en son VoltCAD {app} (Electron {newer}) ile açıldı; bu sürüm Electron {current} kullanıyor. Profili bu eski sürümle açmak yerel kurtarma verisini (otomatik kayıt kurtarma, eklenti ve geçmiş verileri) siler.\n\nGüvenli seçenek: çıkın ve güncel VoltCAD sürümünü kullanın. \"Ayrı profille aç\" bu sürümü ayrı bir profil klasörüyle başlatır; mevcut profile dokunulmaz.\n\nMevcut profil: {profile}\nAyrı profil: {sibling}": "Il profilo è stato aperto l'ultima volta con VoltCAD {app} (Electron {newer}); questa versione usa Electron {current}. Aprire il profilo con questa versione meno recente elimina i dati di ripristino locali (ripristino del salvataggio automatico, dati dei plug-in e della cronologia).\n\nOpzione sicura: uscire e usare la versione aggiornata di VoltCAD. \"Apri con un profilo separato\" avvia questa versione con una cartella di profilo separata; il profilo esistente non viene modificato.\n\nProfilo esistente: {profile}\nProfilo separato: {sibling}",
+  "Kullanıcı profili güvenle açılamadı; VoltCAD kapatılıyor.\n\n{error}": "Impossibile aprire il profilo utente in modo sicuro; VoltCAD verrà chiuso.\n\n{error}"
+}

@@ -1,0 +1,20 @@
+{
+  "Kesirli indeks: alt sınır aşıldı": "Index fractionnaire : limite inférieure dépassée",
+  "Kesirli indeks: geçersiz anahtar {k}": "Index fractionnaire : clé non valide {k}",
+  "Kesirli indeks: {a} ≥ {b}": "Index fractionnaire : {a} ≥ {b}",
+  "Kesirli indeks: üst sınır aşıldı": "Index fractionnaire : limite supérieure dépassée",
+  "Ortak çalışma alanı: geçersiz anahtar": "Champ de collaboration : clé non valide",
+  "Ortak çalışma alanı: geçersiz kapsam {scope}": "Champ de collaboration : portée non valide {scope}",
+  "Ortak çalışma alanı: nesne alanı {key} eklenti ad alanında olmalı (alt çizgiyle başlamalı ya da eklenti.alan biçiminde)": "Champ de collaboration : le champ d’objet {key} doit se trouver dans un espace de noms d’extension (commencer par un trait de soulignement ou utiliser la forme extension.champ)",
+  "Ortak çalışma alanı: {key} yerleşik bir alandır": "Champ de collaboration : {key} est un champ intégré",
+  "Ortak çalışma alanı: {key} zaten kayıtlı": "Champ de collaboration : {key} est déjà enregistré",
+  "Ortak çalışma: belgenin kalıcı kimliği (UID) yok": "Collaboration : le dessin n’a pas d’identifiant persistant (UID)",
+  "Ortak çalışma: blob özeti tutmuyor ({key})": "Collaboration : l’empreinte du blob ne correspond pas ({key})",
+  "Ortak çalışma: geçersiz blob": "Collaboration : blob non valide",
+  "Ortak çalışma: geçersiz güncelleme ({msg})": "Collaboration : mise à jour non valide ({msg})",
+  "Ortak çalışma: geçersiz proje verisi": "Collaboration : données de projet non valides",
+  "Ortak çalışma: güncelleme ikili olmalı": "Collaboration : la mise à jour doit être binaire",
+  "Ortak çalışma: ikili değer bekleniyordu": "Collaboration : valeur binaire attendue",
+  "Ortak çalışma: model sürümü {v} bu sürümden yeni": "Collaboration : la version du modèle {v} est plus récente que cette version",
+  "Ortak çalışma: nesne UID eksik ya da yinelenmiş ({uid})": "Collaboration : UID d’objet manquant ou en double ({uid})"
+}

@@ -1,0 +1,23 @@
+{
+  "Yatay aydınlık düzeyi": "Iluminância horizontal",
+  "Hesap alanı uzunluğu pozitif olmalı": "O comprimento do campo de cálculo deve ser positivo",
+  "Hesap alanı genişliği pozitif olmalı": "A largura do campo de cálculo deve ser positiva",
+  "Hesap noktası sayısı çok büyük ({n}); en fazla {max}": "Pontos de cálculo demais ({n}); no máximo {max}",
+  "Hesap alanı en az üç köşeli kapalı bir çokgen olmalı": "A área de cálculo deve ser um polígono fechado com pelo menos três vértices",
+  "Ev ve Esc için en az bir yön gerekli": "Ev e Esc exigem pelo menos uma direção",
+  "Hesap yüksekliği ≥ 0 olmalı": "A altura de cálculo deve ser ≥ 0",
+  "Geçersiz sınıf: {cls}": "Classe inválida: {cls}",
+  "{cls} aydınlık düzeyi sınıfı değil (C, P, HS, SC, EV)": "{cls} não é uma classe de iluminância (C, P, HS, SC, EV)",
+  "Aşırı aydınlatma çarpanı pozitif olmalı": "O fator de sobreiluminação deve ser positivo",
+  "Hesap alanı tanımsız": "A área de cálculo está indefinida",
+  "Düzensiz alanda ızgara aralığı varsayımdır (en çok {s} m); doğrulanmalı": "O espaçamento da malha em uma área irregular é uma premissa (no máximo {s} m); a verificar",
+  "prEN 13201-3:2026 taslaktır; ızgara kuralı 2015 baskısıyla aynı varsayıldı (doğrulanmalı)": "prEN 13201-3:2026 é um projeto de norma; supõe-se que a regra da malha seja a mesma da edição de 2015 (a verificar)",
+  "Sahnede armatür yok": "Não há luminárias na cena",
+  "Aşırı aydınlatma: ortalama {v} lx, sınıf değerinin {f} katını ({max} lx) aşıyor": "Sobreiluminação: a média de {v} lx excede {f} vezes o valor da classe ({max} lx)",
+  "Bakım faktörü 0 ile 1 arasında olmalı": "O fator de manutenção deve estar entre 0 e 1",
+  "Değerlendirilecek şerit seçilmedi": "Nenhuma faixa selecionada para avaliação",
+  "En fazla {max} yön": "No máximo {max} direções",
+  "Hesap noktası az ({n}); Uo ve Emin güvenilir değil, alanı ya da aralığı gözden geçirin": "Poucos pontos de cálculo ({n}); Uo e Emin não são confiáveis, revise a área ou o espaçamento",
+  "Yol yerleşimi eksik": "O layout da via está incompleto",
+  "Bakım faktörü verilmedi; MF = 1 varsayıldı (bakımlı değer değildir)": "Fator de manutenção não informado; MF = 1 assumido (não é um valor mantido)"
+}

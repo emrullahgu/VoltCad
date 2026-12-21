@@ -1,0 +1,39 @@
+{
+  " — Uyarı: {n} katının kesin B-rep verisi düştü (ağ boolean'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.": {
+    "one": " — Ostrzeżenie: utracono dokładne dane B-rep {n} bryły (operacja logiczna na siatce); wynikiem jest bryła siatkowa. Do operacji dokładnych służy moduł B-rep: polecenie OCCT.",
+    "few": " — Ostrzeżenie: utracono dokładne dane B-rep {n} brył (operacja logiczna na siatce); wynikiem jest bryła siatkowa. Do operacji dokładnych służy moduł B-rep: polecenie OCCT.",
+    "many": " — Ostrzeżenie: utracono dokładne dane B-rep {n} brył (operacja logiczna na siatce); wynikiem jest bryła siatkowa. Do operacji dokładnych służy moduł B-rep: polecenie OCCT.",
+    "other": " — Ostrzeżenie: utracono dokładne dane B-rep {n} bryły (operacja logiczna na siatce); wynikiem jest bryła siatkowa. Do operacji dokładnych służy moduł B-rep: polecenie OCCT."
+  },
+  "OCCT ölçümü": "Pomiar OCCT",
+  "OCCT önbelleği": "Pamięć podręczna OCCT",
+  "Kesin (B-rep, {src}):": "Dokładnie (B-rep, {src}):",
+  "  Hacim: {v} (ağ: {m})": "  Objętość: {v} (siatka: {m})",
+  "  Yüzey alanı: {v} (ağ: {m})": "  Pole powierzchni: {v} (siatka: {m})",
+  "  Yüzey alanı: kesin değer bu dönüşümde önbellekten çıkarılamıyor (ağ: {m})": "  Pole powierzchni: dla tego przekształcenia nie można wyznaczyć dokładnej wartości z pamięci podręcznej (siatka: {m})",
+  "  Kütle merkezi: {v}": "  Środek masy: {v}",
+  "  Atalet momentleri (kütle merkezine göre, ρ = 1): Ixx {xx}, Iyy {yy}, Izz {zz}": "  Momenty bezwładności (względem środka masy, ρ = 1): Ixx {xx}, Iyy {yy}, Izz {zz}",
+  "  Atalet çarpımları: Ixy {xy}, Iyz {yz}, Izx {zx}": "  Momenty dewiacyjne: Ixy {xy}, Iyz {yz}, Izx {zx}",
+  "  Asal momentler: {v}": "  Główne momenty bezwładności: {v}",
+  "  Dönme yarıçapları: {v}": "  Promienie bezwładności: {v}",
+  "B-rep verisi bu ağa ait değil ya da okunamadı: ağ değerleri gösteriliyor.": "Dane B-rep nie należą do tej siatki lub nie można ich odczytać: wyświetlane są wartości z siatki.",
+  "B-rep: yok (ağ katısı; değerler üçgen ağından)": "B-rep: brak (bryła siatkowa; wartości z siatki trójkątów)",
+  "Bu dönüşümde alan/atalet önbellekten çıkarılamıyor. Kesin değer için B-rep modülünü kurun: OCCT komutu.": "Dla tego przekształcenia nie można wyznaczyć pola/bezwładności z pamięci podręcznej. Aby uzyskać wartości dokładne, zainstaluj moduł B-rep: polecenie OCCT.",
+  "KATIBREP: seçimde B-rep verili katı yok": "KATIBREP: w zaznaczeniu nie ma bryły z danymi B-rep",
+  "B-rep verisini sil": "Usuń dane B-rep",
+  "KATIBREP: {n} katının B-rep verisi silindi (ağ katısı olarak kaldı)": {
+    "one": "KATIBREP: usunięto dane B-rep {n} bryły (pozostała jako bryła siatkowa)",
+    "few": "KATIBREP: usunięto dane B-rep {n} brył (pozostały jako bryły siatkowe)",
+    "many": "KATIBREP: usunięto dane B-rep {n} brył (pozostały jako bryły siatkowe)",
+    "other": "KATIBREP: usunięto dane B-rep {n} bryły (pozostały jako bryły siatkowe)"
+  },
+  "Katı: {n} · B-rep verili: {b} ({kb} KiB)": "Bryły: {n} · z danymi B-rep: {b} ({kb} KiB)",
+  "Kullanılamayan B-rep: {n} (ağ değiştirilmiş ya da veri okunamıyor; ağ kullanılır)": "Bezużyteczne dane B-rep: {n} (siatka została zmieniona lub danych nie można odczytać; używana jest siatka)",
+  "B-rep modülü (OCCT): yüklü": "Moduł B-rep (OCCT): wczytany",
+  "B-rep modülü (OCCT): yüklü değil — katılar ağla çizilir, MASSPROP önbellekteki kesin değerleri kullanır. Kurmak için: OCCT komutu.": "Moduł B-rep (OCCT): niewczytany — bryły są rysowane na podstawie siatki, MASSPROP używa dokładnych wartości z pamięci podręcznej. Instalacja: polecenie OCCT.",
+  "3B katı: B-rep durumu (KATIBREP)": "Bryła 3D: stan B-rep (KATIBREP)",
+  "Katı B-rep durumu": "Stan B-rep bryły",
+  "Seçimin B-rep verisini sil": "Usuń dane B-rep zaznaczenia",
+  "B-rep modülü (OCCT)…": "Moduł B-rep (OCCT)…",
+  "Katının B-rep verisi bulunamadı (ağıyla açıldı): {path}": "Nie znaleziono danych B-rep bryły (otwarto ją z siatką): {path}"
+}

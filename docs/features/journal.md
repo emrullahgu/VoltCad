@@ -64,13 +64,14 @@ Araçlar menüsünde de iki öğe var: "Sürüm kaydet…" ve "Geçmiş".
 - Geri yükleme yalnız Model sekmesinde yapılır.
 
 ## İşlem günlüğü
-Kalıcı her belge değişikliği bir girdi olarak kaydedilir: `commit` (tüm komutlar, `addEntities`, LISP, API), geri al ve yinele. Ayrıca dosya açma (`load`) ve sürüm kaydı (`version`) da girdi olur.
+Kalıcı her belge değişikliği bir girdi olarak kaydedilir: `commit` (tüm komutlar, `addEntities`, LISP, API), geri al ve yinele. Ayrıca dosya açma (`load`) ve sürüm kaydı (`version`) da girdi olur. Ortak çalışmada başka eşten gelen değişiklik `remote` girdisi olur.
 
 ```
 {id, seq, session, t, kind, label, cmd, user, space ('model' | 'pafta: A1'), docKey (belge UID'si), docName,
  counts: {add, mod, del, other}, ops: [İşlem API v1 işlemleri], truncated}
 ```
 - **Komut adı:** İşlem API çağrısının `cmd` değeri; yoksa etkin aracın adı; o da yoksa son komut.
+- **Uzak adım (`remote`):** `user` ve `peer` alanlarına eşin oturum etiketi değil, günlük örneği başına bellekte üretilen takma ad (`peer-1`, `peer-2` …) yazılır. Etiket görünen ad olabilir; günlük kalıcıdır ve dışa aktarılabilir. Bu yüzden ad hiçbir zaman olduğu gibi saklanmaz (KVKK md. 4, plan §6 K-C9). Etiket ile takma ad arasındaki eşleme kaydedilmez.
 - **Yeniden oynatılabilir:** `ops` İşlem API'si biçimindedir.
   - Eklemede ve değişiklikte nesnenin tamamı, silmede UID yazılır.
   - Geri alma girdisi ters işlemleri ters sırada içerir.
@@ -128,6 +129,10 @@ const off = api.onChange((ev) => { /* {kind, label, space, added, modified, dele
 
 **Kancalar:**
 - `registerCommitHook(({doc, kind, op}) => …)`: her commit, geri al ve yinele sonrası çağrılır. Kaldırma işlevi döner.
+- **`kind: 'remote'`** (ortak çalışma, Dalga 4B): değişiklik başka bir eşten geldi (`document.commit(…, {remote:true})`, `src/collab/binding.js`). Hem commit kancaları hem `api.onChange` olayları bu türü görür.
+  - Yerel kullanıcının düzenlemesi değildir. "`undo` dışındaki her tür yerel düzenlemedir" varsayımı yanlıştır.
+  - Dinleyiciler bu türe tepki olarak türetilmiş veri **commit etmemelidir**: yazan eş bunu zaten yaptı ve sonucu değişikliğin içindedir. Her eş yeniden türetirse çakışan yazımlar oluşur. Bu onarımı yalnız collab-invariants birimindeki tek onarım kiracısı yapabilir.
+  - Önbellek temizleme, yeniden çizim gibi yan etkisiz tepkiler serbesttir.
 - `opUidSummary(op, kind)`: adımı UID listelerine çevirir.
 
 ## Sınırlar ve notlar

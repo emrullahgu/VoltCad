@@ -621,3 +621,106 @@ export function propsSections(ctx) {
   for (const fn of registry.propsSections) { try { const el = fn(ctx); if (el) out.push(el); } catch (err) { console.warn('Özellik bölümü', err); } }
   return out;
 }
+// --- Dalga 4: egress-gate ---
+// Çizim verisi çıkış kapısı (src/privacy/egress.js saf mantık, src/privacy/auditlog.js denetim kaydı, src/ext/privacy.js
+// arayüz + rıza / önizleme diyalogları, electron/ipc/egress.cjs ana süreç; docs/features/privacy.md).
+// KURAL: makineden veri gönderen HER ağ çağrısı bu kapıdan geçer; kapıdan geçmeyen fetch / WebSocket kod incelemesinde reddedilir.
+//   registerEgressTarget({id, label, origins: ['https://api.ornek.com', 'https://*.ornek.com', 'http://127.0.0.1:11434'],
+//                         purpose?, kind?, scope?: 'global'|'project', lan?: bool, consent?: 'required'|'none'})
+//       → kaydı silen işlev. Rıza varsayılan KAPALI; consent:'none' yalnız bütün kökenler loopback ise geçerlidir.
+//   egressSend({target: id | spec, url, method?, headers?, body?, scope?, summary?}) → Promise<yanıt>
+//       Sıra: köken denetimi → (web) CSP → rıza (yoksa sorulur) → önizleme (her gönderimde) → ağ → denetim kaydı.
+//       Yanıt: {ok, status, url, headers: {get(ad)}, arrayBuffer(), text(), json()}. Ret: Error (code: ORIGIN | NO_TARGET |
+//       NO_CONSENT | CANCELLED | CSP | BAD_TARGET | NET | NO_GATE).
+//   setEgressGate(gate) / getEgressGate()   kapı örneği (src/ext/privacy.js kurar; kurulmadıysa egressSend reddeder)
+registry.egressTargets = registry.egressTargets || new Map();
+let egressGate = null;
+export function registerEgressTarget(spec) {
+  const id = String(spec?.id ?? '');
+  const off = egressGate ? egressGate.register(spec) : null; // geçersiz tanım burada fırlatır
+  registry.egressTargets.set(id, spec);
+  return () => { if (registry.egressTargets.get(id) === spec) registry.egressTargets.delete(id); try { off ? off() : egressGate?.unregister?.(id); } catch { /* yok say */ } };
+}
+export function setEgressGate(gate) {
+  egressGate = gate || null;
+  if (egressGate) for (const s of registry.egressTargets.values()) { try { egressGate.register(s); } catch (err) { console.warn('Çıkış hedefi kaydedilemedi', err); } }
+}
+export function getEgressGate() { return egressGate; }
+export function egressSend(req) {
+  if (!egressGate) return Promise.reject(Object.assign(new Error('egress-gate: no gate'), { code: 'NO_GATE' }));
+  return egressGate.send(req);
+}
+// --- Dalga 4: agent-core ---
+// Yapay zekâ ajanı araç kaydı (src/agent/{registry,loop,schema,proposals,context,prompt-tr}.js; docs/features/agent-core.md)
+//   registerAgentTool({name, description, input_schema, kind: 'read' | 'propose', run: async (input, ctx) => sonuç,
+//       title?, source?, maxResultBytes?, timeoutMs?}) → çıkış işlevi. Hatalı tanımda Error fırlatır.
+//       'read': yalnız okur. 'propose': belgeyi değiştirmez, {ops (İşlem API v1), label?, rationale?} döndürür; öneri
+//       yalnız kullanıcı onayıyla uygulanır (tek geri alma adımı, günlükte cmd='AGENT'). "apply" türü / adı yasaktır.
+//       ctx = {view (salt okunur belge görünümü: query, entity, layers, getvar, summary, dryRun), signal, turn, tool, kind, …}
+//   agentToolRegistry → uygulama geneli kayıt (list, specs, get, onChange)
+import { agentToolRegistry } from './agent/registry.js';
+export { agentToolRegistry };
+export function registerAgentTool(def) { return agentToolRegistry.register(def); }
+// --- Dalga 4: collab-model ---
+// Ortak çalışma veri modeli (src/collab/{model,crdt-adapter,fracindex,blobs}.js; docs/features/collab-model.md).
+// Eklenti verisi ortak oturumda YALNIZ bu kayıtla senkronize edilir; kayıtsız veri yerelde kalır ve arayüzde listelenir.
+//   registerCollabField({key, scope?, label?}) → çıkış işlevi
+//       scope 'doc'     (varsayılan) .vcad docExt[key] (registerNativeHook verisi) — tek değer, son yazan kazanır
+//       scope 'project' .vcad üst düzey alanı (ör. 'panels') — tek değer, son yazan kazanır
+//       scope 'entity'  nesne özelliği e[key] — nesnede kendi alan grubu (geometri/renk düzenlemesiyle karışmaz)
+//       Yerleşik alanlar (uid, type, layer, renk…, vcad üst düzey alanları, view/ucs/saved/app) kaydedilemez; 'entity'
+//       anahtarı eklenti ad alanında olmalı ('_x' ya da 'eklenti.alan'; çekirdeğin geometri '_' alanları hariç).
+//       Kurallar src/collab/fields.js normalizeCollabField'dadır. Aynı (kapsam, anahtar) ikinci kez kaydedilemez.
+//   collabFields() → kayıtlı alanların kopyası (model.js vcadToSnapshot/unsyncedKeys için `fields` seçeneği)
+import { normalizeCollabField } from './collab/fields.js'; // kurallar tek yerde (model.js ile ortak)
+registry.collabFields = registry.collabFields || [];
+export function registerCollabField(f) {
+  const { key, scope, label } = normalizeCollabField(f);
+  if (registry.collabFields.some((x) => x.key === key && x.scope === scope)) throw new Error(t('Ortak çalışma alanı: {key} zaten kayıtlı', { key }));
+  const rec = Object.freeze({ key, scope, label });
+  registry.collabFields.push(rec);
+  return () => { const i = registry.collabFields.indexOf(rec); if (i >= 0) registry.collabFields.splice(i, 1); };
+}
+export function collabFields() { return registry.collabFields.slice(); }
+// --- Dalga 4: agent-providers ---
+// Yapay zekâ ajanı sağlayıcıları (src/agent/providers/*, electron/ipc/agent.cjs, src/ext/agent-providers.js;
+// docs/features/agent-providers.md). Anthropic Claude, OpenAI uyumlu uç noktalar, yerel Ollama. Bütün istekler çıkış
+// kapısından geçer; bulut sağlayıcı varsayılan kapalıdır (sağlayıcı + proje başına rıza).
+//   agentProviders() → sağlayıcı yöneticisi ya da null: {list, get, upsert, remove, provider(id?) (runAgent sağlayıcısı),
+//       listModels(id?), setModel, active, setActive, scope, setScope, keys, onChange}
+//   setAgentProviders(manager)   (src/ext/agent-providers.js kurar)
+let agentProviderManager = null;
+export function setAgentProviders(m) { agentProviderManager = m || null; }
+export function agentProviders() { return agentProviderManager; }
+// --- Dalga 4: dokunmatik-jest ---
+// İşaretçi süzgeci (src/touch/gestures.js, src/touch/loupe.js, src/ext/touchgest.js; docs/features/touch-gestures.md).
+// Editörün tuval işaretçi olaylarından ÖNCE çağrılır (src/editor.js bind()).
+//   registerPointerFilter(fn, {order?}) → çıkış işlevi
+//       fn(type: 'down' | 'move' | 'up' | 'cancel', e: PointerEvent, ed: Editor) → true: olay tüketildi, editör işlemez.
+//       Süzgeçler order'a göre (küçük önce, eşitse kayıt sırası) çağrılır; ilk true kazanır. Hatalı süzgeç yok sayılır.
+//       Bir işaretçi dizisini yarıda devralan süzgeç editörün durumunu kendisi temizler (ed.pointers.delete(id); ed.drag = null).
+//   pointerFiltered(type, e, ed) → boolean   (editor.js çağırır; süzgeç yoksa hemen false)
+registry.pointerFilters = registry.pointerFilters || [];
+export function registerPointerFilter(fn, { order = 0 } = {}) {
+  if (typeof fn !== 'function') throw new Error('registerPointerFilter: fn gerekli');
+  const rec = { fn, order: Number.isFinite(order) ? order : 0 };
+  const list = registry.pointerFilters;
+  let i = list.length;
+  while (i > 0 && list[i - 1].order > rec.order) i--;
+  list.splice(i, 0, rec);
+  return () => { const k = registry.pointerFilters.indexOf(rec); if (k >= 0) registry.pointerFilters.splice(k, 1); };
+}
+export function pointerFiltered(type, e, ed) {
+  const list = registry.pointerFilters;
+  if (!list.length) return false;
+  for (const rec of list.slice()) { try { if (rec.fn(type, e, ed) === true) return true; } catch (err) { console.warn('İşaretçi süzgeci', err); } }
+  return false;
+}
+// --- Dalga 4B: collab-binding notu (d2/journal kancalarına ek; yukarıdaki satırlar değişmedi) ---
+// registerCommitHook ve getApi().onChange olaylarında kind ayrıca 'remote' olabilir: değişiklik ortak çalışmada başka bir
+// eşten geldi (document.commit(…, {remote:true}), src/collab/binding.js). Yerel kullanıcı düzenlemesi DEĞİLDİR; geri al
+// yığınına girmez. op.peer: eşin oturum etiketi (yalnız bellekte; işlem günlüğü takma ada çevirir).
+//   Dinleyiciler 'remote' adıma tepki olarak türetilmiş veri COMMIT ETMEMELİDİR: yazan eş bunu zaten yaptı ve sonucu
+//   değişikliğin içindedir; her eş yeniden türetirse çakışan yazımlar doğar. Bu onarımı yalnız collab-invariants'ın tek
+//   onarım kiracısı yapar. Önbellek temizleme / yeniden çizim gibi yan etkisiz tepkiler serbesttir.
+//   ("undo dışındaki her tür yerel düzenlemedir" varsayımı artık yanlıştır; kind === 'commit' | 'redo' denetlenmelidir.)

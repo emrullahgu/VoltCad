@@ -1,0 +1,14 @@
+{
+  "Bakım katsayısı 0 ile 1 arasında olmalı": "Коэффициент эксплуатации должен быть в диапазоне от 0 до 1",
+  "Bakım katsayısı verilmedi, MF = 1 alındı": "Коэффициент эксплуатации не задан, принято MF = 1",
+  "Gözlemci yönü +1 ya da −1 olmalı": "Направление наблюдателя должно быть +1 или −1",
+  "Gözlemci yönü dizisinin öğe sayısı ({n}) taşıt yolu sayısına ({m}) eşit olmalı": "Число элементов массива направлений наблюдателя ({n}) должно совпадать с числом проезжих частей ({m})",
+  "Gözlemci yüksekliği ve uzaklığı pozitif olmalı": "Высота и расстояние наблюдателя должны быть положительными",
+  "Hesap ızgarası boş": "Расчётная сетка пуста",
+  "Hesaplanacak taşıt yolu yok": "Нет проезжей части для расчёта",
+  "Kuru yol, yalnız doğrudan bileşen. Sonuç tasarım yardımıdır; TEDAŞ onayı ya da kabul ölçümü yerine geçmez": "Сухое покрытие, только прямая составляющая. Результат является вспомогательным средством проектирования; он не заменяет согласование TEDAŞ или приёмочные измерения",
+  "prEN 13201-3:2026 henüz taslaktır: ızgara ve gözlemci kuralları 2015 baskısıyla aynı alındı (doğrulanmalı)": "prEN 13201-3:2026 пока является проектом: правила сетки и наблюдателя приняты такими же, как в редакции 2015 года (требует проверки)",
+  "r-tablosu değerleri kullanıcı tarafından doğrulanmadı": "Значения r-таблицы не проверены пользователем",
+  "{c}. taşıt yolunun yön dizisi {n} öğeli, şerit sayısı {m}": "Массив направлений проезжей части {c} содержит {n} элементов, а число полос — {m}",
+  "Şerit genişliği pozitif olmalı": "Ширина полосы должна быть положительной"
+}

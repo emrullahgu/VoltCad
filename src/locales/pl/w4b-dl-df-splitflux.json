@@ -1,0 +1,20 @@
+{
+  "Gün ışığı faktörü hesabı başarısız": "Obliczenie współczynnika światła dziennego nie powiodło się",
+  "Gün ışığı faktörü hesabı iptal edildi": "Obliczenie współczynnika światła dziennego zostało anulowane",
+  "Gün ışığı faktörü hesabı kapatıldı": "Obliczenie współczynnika światła dziennego zostało zamknięte",
+  "Gün ışığı faktörü: R, R_fw ve R_cw yansıtma katsayıları gerekli": "Współczynnik światła dziennego: wymagane są współczynniki odbicia R, R_fw i R_cw",
+  "Gün ışığı faktörü: alanlar geçersiz (pencere {W} m², toplam {A} m²)": "Współczynnik światła dziennego: nieprawidłowe powierzchnie (okno {W} m², łącznie {A} m²)",
+  "Gün ışığı faktörü: bilinmeyen komut: {cmd}": "Współczynnik światła dziennego: nieznane polecenie: {cmd}",
+  "Gün ışığı faktörü: dikdörtgen boyutları geçersiz (genişlik ve yükseklik ≥ 0, uzaklık > 0)": "Współczynnik światła dziennego: nieprawidłowe wymiary prostokąta (szerokość i wysokość ≥ 0, odległość > 0)",
+  "Gün ışığı faktörü: engel açısı 0–90° arasında olmalı: {value}": "Współczynnik światła dziennego: kąt przesłonięcia musi mieścić się w przedziale 0–90°: {value}",
+  "Gün ışığı faktörü: engel verisi tanınmadı (BVH ya da konum dizisi bekleniyor)": "Współczynnik światła dziennego: nie rozpoznano danych przesłon (oczekiwano BVH lub tablicy położeń)",
+  "Gün ışığı faktörü: gök karanlık, DF tanımsız": "Współczynnik światła dziennego: niebo jest ciemne, DF jest nieokreślony",
+  "Gün ışığı faktörü: görünen gök açısı θ 0–180° arasında olmalı: {value}": "Współczynnik światła dziennego: kąt widocznego nieba θ musi mieścić się w przedziale 0–180°: {value}",
+  "Gün ışığı faktörü: kutu odada bütün pencereler aynı duvarda olmalı": "Współczynnik światła dziennego: w pomieszczeniu prostopadłościennym wszystkie okna muszą znajdować się na tej samej ścianie",
+  "Gün ışığı faktörü: oda boyutları pozitif olmalı": "Współczynnik światła dziennego: wymiary pomieszczenia muszą być dodatnie",
+  "Gün ışığı faktörü: pencere duvarın dışına taşıyor": "Współczynnik światła dziennego: okno wykracza poza ścianę",
+  "Gün ışığı faktörü: pencere listesi bekleniyor": "Współczynnik światła dziennego: oczekiwano listy okien",
+  "Gün ışığı faktörü: {i}. pencerenin çokgeni en az üç köşe içermeli": "Współczynnik światła dziennego: wielokąt okna {i} musi mieć co najmniej trzy wierzchołki",
+  "Gün ışığı faktörü: {name} 0 ile 1 arasında olmalı: {value}": "Współczynnik światła dziennego: {name} musi mieścić się w przedziale od 0 do 1: {value}",
+  "Gün ışığı faktörü: {name} üç sayılı bir vektör olmalı": "Współczynnik światła dziennego: {name} musi być wektorem trzech liczb"
+}

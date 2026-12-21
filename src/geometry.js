@@ -222,6 +222,15 @@ export function entColor(e, inherited) {
 
 // ---------- Tesselasyon ----------
 /**
+ * Atası olan blok adları zinciri (ctx.chain: {name, up} bağlı listesi, derinlik ≤ 17) `name` içeriyor mu?
+ * Kendi kendini birden çok kez ekleyen döngüsel bloklar (A içinde 3× INSERT A) aksi halde 16 düzeye kadar
+ * üstel (3^17) açılıp belleği tüketiyordu; döngüdeki geri kenar atlanınca her düzey bir kez çizilir.
+ */
+export function inBlockChain(chain, name) {
+  for (let c = chain; c; c = c.up) if (c.name === name) return true;
+  return false;
+}
+/**
  * @param e ham varlık
  * @param ctx { m, layer, color, blocks, depth }
  * @param out ilkel listesi
@@ -395,8 +404,9 @@ export function tess(e, ctx, out) {
         dimNative(e, ctx, pl, fill, text);
         break;
       }
+      if (blk && inBlockChain(ctx.chain, e.name)) break; // döngüsel blok başvurusu (A→…→A): bir kez çizilir, geri kenar atlanır
       if (blk) {
-        const childCtx = { ...ctx, layer, color: color, lt, lw, lts, depth: ctx.depth + 1 };
+        const childCtx = { ...ctx, layer, color: color, lt, lw, lts, depth: ctx.depth + 1, chain: { name: e.name, up: ctx.chain } };
         if (e.type === 'INSERT') {
           const bp = blk.basePoint || { x: 0, y: 0 };
           const ip = e.insertionPoint;

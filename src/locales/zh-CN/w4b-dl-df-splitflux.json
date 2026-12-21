@@ -1,0 +1,20 @@
+{
+  "Gün ışığı faktörü hesabı başarısız": "采光系数计算失败",
+  "Gün ışığı faktörü hesabı iptal edildi": "采光系数计算已取消",
+  "Gün ışığı faktörü hesabı kapatıldı": "采光系数计算已关闭",
+  "Gün ışığı faktörü: R, R_fw ve R_cw yansıtma katsayıları gerekli": "采光系数：需要反射比 R、R_fw 和 R_cw",
+  "Gün ışığı faktörü: alanlar geçersiz (pencere {W} m², toplam {A} m²)": "采光系数：面积无效（窗 {W} m²，总计 {A} m²）",
+  "Gün ışığı faktörü: bilinmeyen komut: {cmd}": "采光系数：未知命令：{cmd}",
+  "Gün ışığı faktörü: dikdörtgen boyutları geçersiz (genişlik ve yükseklik ≥ 0, uzaklık > 0)": "采光系数：矩形尺寸无效（宽度和高度 ≥ 0，距离 > 0）",
+  "Gün ışığı faktörü: engel açısı 0–90° arasında olmalı: {value}": "采光系数：遮挡角必须在 0–90° 之间：{value}",
+  "Gün ışığı faktörü: engel verisi tanınmadı (BVH ya da konum dizisi bekleniyor)": "采光系数：无法识别遮挡数据（应为 BVH 或位置数组）",
+  "Gün ışığı faktörü: gök karanlık, DF tanımsız": "采光系数：天空为暗，DF 未定义",
+  "Gün ışığı faktörü: görünen gök açısı θ 0–180° arasında olmalı: {value}": "采光系数：可见天空角 θ 必须在 0–180° 之间：{value}",
+  "Gün ışığı faktörü: kutu odada bütün pencereler aynı duvarda olmalı": "采光系数：箱形房间中所有窗必须位于同一面墙上",
+  "Gün ışığı faktörü: oda boyutları pozitif olmalı": "采光系数：房间尺寸必须为正",
+  "Gün ışığı faktörü: pencere duvarın dışına taşıyor": "采光系数：窗超出墙体范围",
+  "Gün ışığı faktörü: pencere listesi bekleniyor": "采光系数：应为窗列表",
+  "Gün ışığı faktörü: {i}. pencerenin çokgeni en az üç köşe içermeli": "采光系数：第 {i} 个窗的多边形必须至少有三个顶点",
+  "Gün ışığı faktörü: {name} 0 ile 1 arasında olmalı: {value}": "采光系数：{name} 必须在 0 到 1 之间：{value}",
+  "Gün ışığı faktörü: {name} üç sayılı bir vektör olmalı": "采光系数：{name} 必须是由三个数值组成的向量"
+}

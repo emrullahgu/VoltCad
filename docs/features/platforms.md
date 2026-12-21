@@ -116,18 +116,57 @@ Electron 39 → 45 yükseltmesinde (bkz. `tests/electron-45.test.js`) korunan da
 - **`window.open` (Electron 45).** Açanla aynı sandbox durumunda olmayan çocuk pencere ayrı süreçte açılır ve `window.open` `null` döner. Ana pencere `sandbox: true` olduğu ve `setWindowOpenHandler` `overrideBrowserWindowOptions` vermediği için yazdırma yedeği (`printCanvas`) etkilenmez; ana pencerede `sandbox: false` yapılmamalıdır.
 - **İkili indirme (Electron 42+).** `electron` paketi ikilisini artık `postinstall`'da değil, `electron` ilk çalıştırıldığında indirir (`npm run electron`'un ilk çalışması ≈ 100 MB indirir). `ELECTRON_SKIP_BINARY_DOWNLOAD` desteklenmiyor ve iş akışlarından kaldırıldı. `electron-builder` kendi Electron zip'ini indirdiği için `dist:*` betikleri etkilenmez; araç zinciri Node ≥ 22.12 ister (`package.json` → `engines`).
 - **`electron-builder` ≥ 26.18.1.** Electron 45 `electron_wer.dll` getirir; 26.18.1 bunu `VoltCAD Viewer_wer.dll` olarak yeniden adlandırır (Windows hata raporlama dökümleri için).
-- **Profil geri dönüşü.** Electron 45 ile açılmış bir kullanıcı profili (`%APPDATA%\VoltCAD Viewer`) daha eski bir VoltCAD (Electron 39) ile açılırsa Chromium IndexedDB'yi "bilinmeyen şema" diye siler: otomatik kurtarma kaydı ve tarayıcı tarafı eklenti / geçmiş verileri kaybolur. Sürüm düşürmeden önce bu bilinmelidir.
+- **Profil geri dönüşü.** Electron 45 ile açılmış bir kullanıcı profili (`%APPDATA%\VoltCAD Viewer`) daha eski bir VoltCAD (Electron 39) ile açılırsa Chromium IndexedDB'yi "bilinmeyen şema" diye siler: otomatik kurtarma kaydı ve tarayıcı tarafı eklenti / geçmiş verileri kaybolur. Sürüm düşürmeden önce bu bilinmelidir. Bu sürümden itibaren *Profil sürüm kilidi* (aşağıda) bunu engeller; ancak kilitten ÖNCEKİ derlemeler (ör. Electron 39 ile çıkmış 0.8.x) işaret dosyasını okumaz, onlarla yeni profili açmayın.
+
+### Profil sürüm kilidi
+
+Ana süreç (`electron/main.cjs` → `electron/profile-guard.cjs`, sınama `tests/profile-guard.test.js`) kullanıcı profilinde (`app.getPath('userData')`) bir işaret dosyası tutar: `voltcad-profile.json` → `{appVersion, electronVersion, chromeVersion, schema, lastWrite, lang}`.
+
+1. **Açılışta, pencere / oturum profile dokunmadan önce** (`ready`'den ve tek örnek kilidinden önce) işaret okunur. Profil daha YENİ bir Electron ya da Chromium ana sürümüyle kullanılmışsa bu (eski) sürüm profili **açmaz**: `userData` hemen kardeş klasöre (`<userData>-v<ana sürüm>`, ör. `%APPDATA%\VoltCAD Viewer-v39`) çevrilir, böylece Chromium asıl profile hiç dokunmaz. Pencere açılmadan şu soru sorulur (işaretteki son arayüz dilinde):
+   - **Çık** (varsayılan, Esc) — hiçbir şey açılmaz; güncel VoltCAD sürümünü kullanın.
+   - **Ayrı profille aç** — bu sürüm kardeş klasördeki ayrı (ilk açılışta boş) profille çalışır; asıl profilin işareti ve verisi değişmez. Soru her açılışta yeniden sorulur, sessizce devam edilmez.
+2. **İşaret daha eskiyse ya da yoksa** (kilit öncesi bir sürümün profili) ve profilde veri varsa, yeni ana sürümle ilk kullanımdan önce `IndexedDB` ve `Local Storage` klasörleri `<userData>/backups/<zaman>-from-e<eski ana sürüm>/` altına kopyalanır (işaret yoksa `-from-unknown`). Son 3 yedek tutulur, eskiler silinir (yalnız bu adlandırmaya uyan klasörler). İki klasör birlikte 500 MB'tan büyükse yedek atlanır ve günlüğe `[profil] Yedek atlandı…` yazılır. Yedek tek örnek kilidi alındıktan sonra alınır (ikinci örnek kopyalamaz).
+3. **İşaretin sürüm alanları, Chromium depolamaya yeni ana sürümle dokunmadan önce** yazılır: `ready`'de, olası soru yanıtlandıktan sonra ve ilk pencere / sayfa yüklemesinden önce. Böylece uygulama ilk sayfa yüklenmeden çökse ya da kapatılsa bile işaret yeni sürümü gösterir ve sonraki eski sürüm açılışı profili açmaz. İlk sayfa yüklenince `lastWrite`, arayüz dili değişince `lang` alanı tazelenir. Yazım atomiktir (geçici dosya + yeniden adlandırma) ve tekdüzedir: daha yeni bir sürümün yazdığı işaret eski bir sürümle asla düşürülmez.
+   Yedek budamada az önce alınan yedek hiçbir zaman silinmez; sistem saati mevcut yedeklerden geride olsa da (CMOS pili, elle değiştirilen saat, sanal makine anlık görüntüsü) yeni yedek korunur ve en eski diğer yedek silinir.
+
+Tek örnek kilidi ve dosya açma (komut satırı, `second-instance`, macOS `open-file`) aynen çalışır: kilit ve bekleyen dosya, seçilen profile göre işler; "Çık" seçilirse bekleyen dosya açılmaz. Electron sürümü bilinmeyen ortamda (düz Node, sınamalar) koruma devre dışıdır.
+
+#### Kurtarma: yedekten geri yükleme
+
+1. VoltCAD'i tamamen kapatın (macOS'ta Cmd+Q; Windows'ta görev çubuğunda simge kalmasın).
+2. Profil klasörünü açın: Windows `%APPDATA%\VoltCAD Viewer`, macOS `~/Library/Application Support/VoltCAD Viewer`, Linux `~/.config/VoltCAD Viewer`.
+3. `backups` altında istediğiniz yedeği seçin (ad zamanı ve yedeği alan önceki ana sürümü gösterir, ör. `2026-12-21T09-30-00-000Z-from-e39`).
+4. Profildeki `IndexedDB` ve `Local Storage` klasörlerini silmek yerine yeniden adlandırın (ör. `IndexedDB.eski`), sonra yedekteki aynı adlı klasörleri profile kopyalayın.
+5. Yedek eski bir Electron ana sürümünden alındıysa onu **o sürümle ya da daha yenisiyle** açın; daha eski bir sürümle açmak aynı silinmeye yol açar. Gerekirse `voltcad-profile.json` dosyasını silin; sonraki açılışta yeniden yazılır (işaret yoksa açılışta bir yedek daha alınır).
+
+"Ayrı profille aç" ile oluşan `<userData>-v<ana>` klasörü ayrı bir profildir; artık gerekmiyorsa VoltCAD kapalıyken silinebilir.
+
+### Ana süreç paketi (`dist-electron/`)
+
+`package.json` → `build.files` `"!node_modules/**/*"` ile `node_modules`'ü pakete koymaz; ana süreç bir npm paketi require etseydi paketlenmiş uygulama açılışta çökerdi. Bu yüzden (karar K-X2) `electron/main.cjs` ve `electron/preload.cjs` derlemede `tools/build-electron.mjs` ile **tek dosyaya** paketlenir:
+
+- Çıktı `dist-electron/main.cjs` + `dist-electron/preload.cjs` (git'e girmez). `package.json` → `main` bunu gösterir; `build.files` `electron/**` yerine `dist-electron/**`'ı paketler.
+- Vite'ın SSR derlemesi (Rolldown) kullanılır, ek bağımlılık yoktur. Yerel modüller (`./platform.cjs` …) ve `node_modules` bağımlılıkları (ileride `ws`, `bonjour-service`) içeri alınır; yalnız `electron`, Node yerleşik modülleri ve isteğe bağlı yerel eklentiler dışarıda kalır. Betik, çıktıda başka bir `require` kalırsa derlemeyi durdurur.
+- **İsteğe bağlı eklentiler:** `ws` 8, `bufferutil` ve `utf-8-validate` `.node` eklentilerini `try { require(…) } catch {}` ile dener. Bunlar `OPTIONAL_EXTERNALS` listesindedir: pakete girmez (kurulu olsalar bile `.node` gömülemez), paketlenmiş uygulamada require hata verir ve kütüphane saf JS yoluna düşer. Aynı desenle yeni bir isteğe bağlı modül çıkarsa (derleme "paketlenmemiş modül kaldı" der) ve kütüphane onu gerçekten try/catch ile deniyorsa listeye eklenir.
+- **Sınır — gömülü bağımlılıkların `__dirname`'i:** CJS çıktısında pakete gömülen bir `node_modules` modülünün `__dirname` / `__filename` değeri kendi klasörü değil `dist-electron/` olur. Yanındaki dosyaları (veri/JSON, `.node` ikilileri) `__dirname` ile okuyan bir bağımlılık yalnız paketlenmiş uygulamada, çalışma anında bozulur. Böyle bir bağımlılık dış (external) işaretlenmeli ve `build.files` / `asarUnpack`'e dar bir istisnayla kopyalanmalıdır. Betik, gömdüğü `node_modules` modüllerinde `__dirname` / `__filename` görürse **uyarı** basar; bu uyarı ilgili kodun gözden geçirilmesi gerektiği anlamına gelir.
+- Her giriş ayrı derlenir: sandbox'lı preload bir parça (chunk) dosyasını yükleyemez, bu yüzden preload da kendi başına tek dosyadır.
+- `dist-electron/` `electron/` ile aynı derinliktedir; kaynaktaki `__dirname` tabanlı yollar (`../dist`, `../dist/locales`, `preload.cjs`) değişmeden çalışır.
+- Kaynak gerçeği `electron/*.cjs`'tir; testler (`tests/electron-*.test.js`) kaynakları doğrudan yükler. `npm run build` = `vite build` + `node tools/build-electron.mjs`; `npm run electron` ve bütün `dist:*` betikleri bunu çağırır. Yalnız ana süreci yeniden paketlemek için `npm run build:electron`.
+- `npm run verify:release`, `release/` altında **bu derlemeden sonra üretilmiş** (mtime'ı `dist-electron/main.cjs`'ten yeni) her `app.asar`'da `dist-electron/main.cjs`, `preload.cjs`, `dist/index.html` bulunduğunu, `electron/` kaynaklarının ve `node_modules`'ün bulunmadığını denetler (CI paketleme işi ve sürüm paketleri bunu koşar). Yerelde `release/` temizlenmediği için önceki derlemelerden ya da başka platformlardan kalan paketler "eski" diye listelenip atlanır; hepsini denetlemek için `node tools/build-electron.mjs --verify-release release --all`.
+
+### macOS yerel ağ izni
+
+macOS 15+ yerel ağa (LAN) bağlanan uygulamadan bir kez izin ister. İzin penceresindeki açıklama `build.mac.extendInfo.NSLocalNetworkUsageDescription` ile `Info.plist`'e yazılır (Türkçe + İngilizce tek metin). Bugün VoltCAD yerel ağı kullanmaz; metin Dalga 4'teki LAN ortak çalışma (collab-lan-host) içindir ve o özellik varsayılan kapalıdır: izin penceresi yalnız kullanıcı bir oturum başlattığında çıkar. Bonjour hizmet adı (`NSBonjourServices`) o birim eklendiğinde yazılacaktır.
 
 ## Sürekli tümleştirme (CI)
 
 `.github/workflows/ci.yml`, `main` ve `dalga-*` dallarına gönderimde ve bu dallara açılan PR'larda çalışır:
 
-1. **Test** — `ubuntu-latest`, `windows-latest`, `macos-latest` (Apple Silicon) ve `macos-15-intel` (Intel) üzerinde Node 22 ile `npm ci` (Electron 42+ ikilisini kurulumda indirmez), `npm test` (`VC_TEST_TIME_FACTOR=4`; yavaş koşucularda zaman sınırlı testlere pay) ve `npx vite build`.
-   - `pdfinfo` üç sistemde de kurulur: Ubuntu'da `poppler-utils` (apt), macOS'ta `poppler` (brew), Windows'ta koşucuda hazır bulunan MSYS2 ile `mingw-w64-x86_64-poppler` (yalnız test adımında PATH'in sonuna eklenir). `tests/output.test.js` içindeki çok sayfalı PDF testi pdfinfo'yu koşulsuz çağırır.
-   - Windows'ta `C:\tmp` oluşturulur: bazı testler `/tmp/...` yollarına yazar, bu da Windows'ta etkin sürücünün `\tmp` klasörüdür ve temiz koşucuda yoktur.
+1. **Test** — `ubuntu-latest`, `windows-latest`, `macos-latest` (Apple Silicon) ve `macos-15-intel` (Intel) üzerinde Node 22 ile `npm ci` (Electron 42+ ikilisini kurulumda indirmez), `npm test` (`VC_TEST_TIME_FACTOR=4`; yavaş koşucularda zaman sınırlı testlere pay) ve `npm run build` (web + ana süreç paketi).
+   - poppler (`pdfinfo`, `pdftotext`) üç sistemde de kurulur: Ubuntu'da `poppler-utils` (apt), macOS'ta `poppler` (brew), Windows'ta koşucuda hazır bulunan MSYS2 ile `mingw-w64-x86_64-poppler` (yalnız test adımında PATH'in sonuna eklenir). Araç yoksa ilgili denetimler atlanır, saf JS sayfa denetimi (`pdfPageInfo`) yine koşar; CI'da kurulması bağımsız okuyucu denetimlerinin de çalışması içindir.
+   - Testler sabit `/tmp` / `C:\tmp` kullanmaz (`os.tmpdir()` + `mkdtemp`); Windows'ta `C:\tmp` oluşturma adımı kaldırıldı. `tests/tests-portable.test.js` her sistemde sabit geçici yol ve korumasız poppler çağrısı arar.
    - `ezdxf` Windows dışında kurulur; yoksa ilgili testler atlanır.
-   - Testlerdeki `/tmp` ve `pdfinfo` bağımlılığı kaldırıldığında Windows adımı ve pdfinfo kurulumları sadeleştirilebilir.
-2. **Paketleme denetimi** — testler geçince her işletim sisteminde `electron-builder` çalıştırılır (Windows ve macOS'ta `--dir`, Linux'ta gerçek AppImage + deb) ve deb içeriğindeki `.desktop` / MIME dosyaları listelenir.
+2. **Paketleme denetimi** — testler geçince her işletim sisteminde `electron-builder` çalıştırılır (Windows ve macOS'ta `--dir`, Linux'ta gerçek AppImage + deb), `npm run verify:release` `app.asar` içeriğini denetler ve deb içeriğindeki `.desktop` / MIME dosyaları listelenir.
 
 Web sürümü ayrıca `pages.yml` ile `main`'e her gönderimde GitHub Pages'e yayınlanır.
 
@@ -139,7 +178,7 @@ Web sürümü ayrıca `pages.yml` ile `main`'e her gönderimde GitHub Pages'e ya
    git tag v0.9.0
    git push origin v0.9.0
    ```
-3. `.github/workflows/release.yml` (*Sürüm paketleri*) önce `ci.yml`'yi yeniden kullanılabilir iş akışı olarak çağırır (aynı test matrisi, pdfinfo / `C:\tmp` kurulumu ve paketleme denetimi; kurulum tek yerde). CI geçerse üç paket işi paralel çalışır: `windows-latest` (NSIS + taşınabilir + zip), `macos-latest` (dmg + zip, x64 ve arm64) ve `ubuntu-latest` (AppImage + deb). Paket işleri testleri yeniden çalıştırmaz.
+3. `.github/workflows/release.yml` (*Sürüm paketleri*) önce `ci.yml`'yi yeniden kullanılabilir iş akışı olarak çağırır (aynı test matrisi, poppler / ezdxf kurulumu ve paketleme denetimi; kurulum tek yerde). CI geçerse üç paket işi paralel çalışır: `windows-latest` (NSIS + taşınabilir + zip), `macos-latest` (dmg + zip, x64 ve arm64) ve `ubuntu-latest` (AppImage + deb). Paket işleri testleri yeniden çalıştırmaz; paketten sonra `npm run verify:release` koşar.
 4. Üçü de başarılı olursa son iş tüm dosyaları indirip **tek** bir GitHub Release oluşturur ve otomatik sürüm notlarını ekler. Biri başarısız olursa yarım sürüm yayınlanmaz; hata giderilip iş yeniden çalıştırılabilir (*Re-run failed jobs*).
 5. İş akışı *Actions* sekmesinden elle de (`workflow_dispatch`) başlatılabilir; bu durumda paketler yalnızca iş akışı çıktısı (artifact) olarak yüklenir, Release oluşturulmaz.
 

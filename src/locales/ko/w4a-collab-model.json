@@ -1,0 +1,20 @@
+{
+  "Kesirli indeks: alt sınır aşıldı": "분수 인덱스: 하한을 초과했습니다",
+  "Kesirli indeks: geçersiz anahtar {k}": "분수 인덱스: 잘못된 키 {k}",
+  "Kesirli indeks: {a} ≥ {b}": "분수 인덱스: {a} ≥ {b}",
+  "Kesirli indeks: üst sınır aşıldı": "분수 인덱스: 상한을 초과했습니다",
+  "Ortak çalışma alanı: geçersiz anahtar": "공동 작업 필드: 잘못된 키",
+  "Ortak çalışma alanı: geçersiz kapsam {scope}": "공동 작업 필드: 잘못된 범위 {scope}",
+  "Ortak çalışma alanı: nesne alanı {key} eklenti ad alanında olmalı (alt çizgiyle başlamalı ya da eklenti.alan biçiminde)": "공동 작업 필드: 객체 필드 {key}은(는) 플러그인 네임스페이스에 있어야 합니다(밑줄로 시작하거나 플러그인.필드 형식 사용)",
+  "Ortak çalışma alanı: {key} yerleşik bir alandır": "공동 작업 필드: {key}은(는) 기본 제공 필드입니다",
+  "Ortak çalışma alanı: {key} zaten kayıtlı": "공동 작업 필드: {key}이(가) 이미 등록되어 있습니다",
+  "Ortak çalışma: belgenin kalıcı kimliği (UID) yok": "공동 작업: 도면에 영구 ID(UID)가 없습니다",
+  "Ortak çalışma: blob özeti tutmuyor ({key})": "공동 작업: blob 해시가 일치하지 않습니다({key})",
+  "Ortak çalışma: geçersiz blob": "공동 작업: 잘못된 blob",
+  "Ortak çalışma: geçersiz güncelleme ({msg})": "공동 작업: 잘못된 업데이트({msg})",
+  "Ortak çalışma: geçersiz proje verisi": "공동 작업: 잘못된 프로젝트 데이터",
+  "Ortak çalışma: güncelleme ikili olmalı": "공동 작업: 업데이트는 바이너리여야 합니다",
+  "Ortak çalışma: ikili değer bekleniyordu": "공동 작업: 바이너리 값이 필요합니다",
+  "Ortak çalışma: model sürümü {v} bu sürümden yeni": "공동 작업: 모델 버전 {v}이(가) 이 버전보다 최신입니다",
+  "Ortak çalışma: nesne UID eksik ya da yinelenmiş ({uid})": "공동 작업: 객체 UID가 없거나 중복되었습니다({uid})"
+}

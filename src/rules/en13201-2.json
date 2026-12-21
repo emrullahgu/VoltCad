@@ -1,0 +1,412 @@
+{
+  "_aciklama": "EN 13201-2 yol aydınlatması sınıfları ve CEN/TR 13201-1 sınıf seçimi için VoltCAD kural ŞABLONU (src/road/classes.js okur). Standart metni ve sınır tabloları AKTARILMAMIŞTIR: bütün sınır değerleri ve seçim ağırlıkları (vw) bilerek BOŞ (null) bırakılmıştır. Kullanıcı lisanslı TS EN 13201-2 / CEN/TR 13201-1 nüshasından girer ya da JSON olarak içe aktarır; ardından \"dogrulandi\": true yapılır. Sınıf adları, ölçüt anahtarları ve seçim parametreleri yalnız yapıdır; seçenek kümeleri ve madde numaraları doğrulanmalıdır (docs/arastirma/2026-12-13-dalga-4-plani.md §3.2, §5).",
+  "sema": "voltcad-en13201-2",
+  "surum": 1,
+  "etiket": "VoltCAD EN 13201-2 sınıf şablonu (doğrulanmamış, sınırlar boş)",
+  "dogrulandi": false,
+  "varsayilan_baski": "2015",
+  "baskilar": {
+    "2015": {
+      "ad": "EN 13201-2:2015",
+      "kaynak_madde": "EN 13201-2:2015 §5 (sınıf çizelgeleri) — çizelge numaraları doğrulanmalı",
+      "aileler": {
+        "M": {
+          "ad": "Motorlu taşıt yolları (parıltı)",
+          "olcutler": [
+            { "anahtar": "L_ort", "yon": "min", "birim": "cd/m²" },
+            { "anahtar": "Uo", "yon": "min", "birim": "" },
+            { "anahtar": "Ul", "yon": "min", "birim": "" },
+            { "anahtar": "fTI", "yon": "max", "birim": "%" },
+            { "anahtar": "REI", "yon": "min", "birim": "" }
+          ],
+          "siniflar": {
+            "M1": { "L_ort": null, "Uo": null, "Ul": null, "fTI": null, "REI": null },
+            "M2": { "L_ort": null, "Uo": null, "Ul": null, "fTI": null, "REI": null },
+            "M3": { "L_ort": null, "Uo": null, "Ul": null, "fTI": null, "REI": null },
+            "M4": { "L_ort": null, "Uo": null, "Ul": null, "fTI": null, "REI": null },
+            "M5": { "L_ort": null, "Uo": null, "Ul": null, "fTI": null, "REI": null },
+            "M6": { "L_ort": null, "Uo": null, "Ul": null, "fTI": null, "REI": null }
+          }
+        },
+        "C": {
+          "ad": "Çatışma alanları (aydınlık düzeyi)",
+          "olcutler": [
+            { "anahtar": "E_ort", "yon": "min", "birim": "lx" },
+            { "anahtar": "Uo", "yon": "min", "birim": "" }
+          ],
+          "siniflar": {
+            "C0": { "E_ort": null, "Uo": null },
+            "C1": { "E_ort": null, "Uo": null },
+            "C2": { "E_ort": null, "Uo": null },
+            "C3": { "E_ort": null, "Uo": null },
+            "C4": { "E_ort": null, "Uo": null },
+            "C5": { "E_ort": null, "Uo": null }
+          }
+        },
+        "P": {
+          "ad": "Yaya ve düşük hızlı alanlar",
+          "_not": "Ev_min ve Esc_min yalnız yüz tanıma gerektiğinde (kosul: yuz_tanima) denetlenir; ölçüt adları ve ek koşul tablosu doğrulanmalı",
+          "olcutler": [
+            { "anahtar": "E_ort", "yon": "min", "birim": "lx" },
+            { "anahtar": "E_min", "yon": "min", "birim": "lx" },
+            { "anahtar": "Ev_min", "yon": "min", "birim": "lx", "kosul": "yuz_tanima" },
+            { "anahtar": "Esc_min", "yon": "min", "birim": "lx", "kosul": "yuz_tanima" }
+          ],
+          "siniflar": {
+            "P1": { "E_ort": null, "E_min": null, "Ev_min": null, "Esc_min": null },
+            "P2": { "E_ort": null, "E_min": null, "Ev_min": null, "Esc_min": null },
+            "P3": { "E_ort": null, "E_min": null, "Ev_min": null, "Esc_min": null },
+            "P4": { "E_ort": null, "E_min": null, "Ev_min": null, "Esc_min": null },
+            "P5": { "E_ort": null, "E_min": null, "Ev_min": null, "Esc_min": null },
+            "P6": { "E_ort": null, "E_min": null, "Ev_min": null, "Esc_min": null },
+            "P7": { "E_ort": null, "E_min": null, "Ev_min": null, "Esc_min": null }
+          }
+        },
+        "HS": {
+          "ad": "Yarı küresel aydınlık düzeyi",
+          "olcutler": [
+            { "anahtar": "Ehs_ort", "yon": "min", "birim": "lx" },
+            { "anahtar": "Uo", "yon": "min", "birim": "" }
+          ],
+          "siniflar": {
+            "HS1": { "Ehs_ort": null, "Uo": null },
+            "HS2": { "Ehs_ort": null, "Uo": null },
+            "HS3": { "Ehs_ort": null, "Uo": null },
+            "HS4": { "Ehs_ort": null, "Uo": null }
+          }
+        },
+        "SC": {
+          "ad": "Yarı silindirik aydınlık düzeyi",
+          "olcutler": [
+            { "anahtar": "Esc_min", "yon": "min", "birim": "lx" }
+          ],
+          "siniflar": {
+            "SC1": { "Esc_min": null },
+            "SC2": { "Esc_min": null },
+            "SC3": { "Esc_min": null },
+            "SC4": { "Esc_min": null },
+            "SC5": { "Esc_min": null },
+            "SC6": { "Esc_min": null },
+            "SC7": { "Esc_min": null },
+            "SC8": { "Esc_min": null },
+            "SC9": { "Esc_min": null }
+          }
+        },
+        "EV": {
+          "ad": "Düşey düzlem aydınlık düzeyi",
+          "olcutler": [
+            { "anahtar": "Ev_min", "yon": "min", "birim": "lx" }
+          ],
+          "siniflar": {
+            "EV1": { "Ev_min": null },
+            "EV2": { "Ev_min": null },
+            "EV3": { "Ev_min": null },
+            "EV4": { "Ev_min": null },
+            "EV5": { "Ev_min": null },
+            "EV6": { "Ev_min": null }
+          }
+        }
+      }
+    },
+    "2026": {
+      "ad": "prEN 13201-2:2026 (taslak)",
+      "taslak": true,
+      "kaynak_madde": "prEN 13201-2:2026 (taslak, son EN değil) — ölçüt adları ve çizelgeler doğrulanmalı",
+      "aileler": {
+        "M": {
+          "ad": "Motorlu taşıt yolları (parıltı)",
+          "olcutler": [
+            { "anahtar": "L_ort", "yon": "min", "birim": "cd/m²" },
+            { "anahtar": "Uo", "yon": "min", "birim": "" },
+            { "anahtar": "Ul", "yon": "min", "birim": "" },
+            { "anahtar": "fTI", "yon": "max", "birim": "%" },
+            { "anahtar": "REI", "yon": "min", "birim": "" }
+          ],
+          "siniflar": {
+            "M1": { "L_ort": null, "Uo": null, "Ul": null, "fTI": null, "REI": null },
+            "M2": { "L_ort": null, "Uo": null, "Ul": null, "fTI": null, "REI": null },
+            "M3": { "L_ort": null, "Uo": null, "Ul": null, "fTI": null, "REI": null },
+            "M4": { "L_ort": null, "Uo": null, "Ul": null, "fTI": null, "REI": null },
+            "M5": { "L_ort": null, "Uo": null, "Ul": null, "fTI": null, "REI": null },
+            "M6": { "L_ort": null, "Uo": null, "Ul": null, "fTI": null, "REI": null }
+          }
+        },
+        "C": {
+          "ad": "Çatışma alanları (aydınlık düzeyi)",
+          "olcutler": [
+            { "anahtar": "E_ort", "yon": "min", "birim": "lx" },
+            { "anahtar": "Uo", "yon": "min", "birim": "" }
+          ],
+          "siniflar": {
+            "C0": { "E_ort": null, "Uo": null },
+            "C1": { "E_ort": null, "Uo": null },
+            "C2": { "E_ort": null, "Uo": null },
+            "C3": { "E_ort": null, "Uo": null },
+            "C4": { "E_ort": null, "Uo": null },
+            "C5": { "E_ort": null, "Uo": null }
+          }
+        },
+        "P": {
+          "ad": "Yaya ve düşük hızlı alanlar",
+          "_not": "Ev_min ve Esc_min yalnız yüz tanıma gerektiğinde (kosul: yuz_tanima) denetlenir; ölçüt adları ve ek koşul tablosu doğrulanmalı",
+          "olcutler": [
+            { "anahtar": "E_ort", "yon": "min", "birim": "lx" },
+            { "anahtar": "E_min", "yon": "min", "birim": "lx" },
+            { "anahtar": "Ev_min", "yon": "min", "birim": "lx", "kosul": "yuz_tanima" },
+            { "anahtar": "Esc_min", "yon": "min", "birim": "lx", "kosul": "yuz_tanima" }
+          ],
+          "siniflar": {
+            "P1": { "E_ort": null, "E_min": null, "Ev_min": null, "Esc_min": null },
+            "P2": { "E_ort": null, "E_min": null, "Ev_min": null, "Esc_min": null },
+            "P3": { "E_ort": null, "E_min": null, "Ev_min": null, "Esc_min": null },
+            "P4": { "E_ort": null, "E_min": null, "Ev_min": null, "Esc_min": null },
+            "P5": { "E_ort": null, "E_min": null, "Ev_min": null, "Esc_min": null },
+            "P6": { "E_ort": null, "E_min": null, "Ev_min": null, "Esc_min": null },
+            "P7": { "E_ort": null, "E_min": null, "Ev_min": null, "Esc_min": null }
+          }
+        },
+        "HS": {
+          "ad": "Yarı küresel aydınlık düzeyi",
+          "olcutler": [
+            { "anahtar": "Ehs_ort", "yon": "min", "birim": "lx" },
+            { "anahtar": "Uo", "yon": "min", "birim": "" }
+          ],
+          "siniflar": {
+            "HS1": { "Ehs_ort": null, "Uo": null },
+            "HS2": { "Ehs_ort": null, "Uo": null },
+            "HS3": { "Ehs_ort": null, "Uo": null },
+            "HS4": { "Ehs_ort": null, "Uo": null }
+          }
+        },
+        "SC": {
+          "ad": "Yarı silindirik aydınlık düzeyi",
+          "olcutler": [
+            { "anahtar": "Esc_min", "yon": "min", "birim": "lx" }
+          ],
+          "siniflar": {
+            "SC1": { "Esc_min": null },
+            "SC2": { "Esc_min": null },
+            "SC3": { "Esc_min": null },
+            "SC4": { "Esc_min": null },
+            "SC5": { "Esc_min": null },
+            "SC6": { "Esc_min": null },
+            "SC7": { "Esc_min": null },
+            "SC8": { "Esc_min": null },
+            "SC9": { "Esc_min": null }
+          }
+        },
+        "EV": {
+          "ad": "Düşey düzlem aydınlık düzeyi",
+          "olcutler": [
+            { "anahtar": "Ev_min", "yon": "min", "birim": "lx" }
+          ],
+          "siniflar": {
+            "EV1": { "Ev_min": null },
+            "EV2": { "Ev_min": null },
+            "EV3": { "Ev_min": null },
+            "EV4": { "Ev_min": null },
+            "EV5": { "Ev_min": null },
+            "EV6": { "Ev_min": null }
+          }
+        }
+      }
+    }
+  },
+  "secim": {
+    "kaynak_madde": "CEN/TR 13201-1:2014 (parametrik seçim: sınıf no = taban − ΣVW) — parametre/seçenek kümeleri ve yuvarlama kuralı doğrulanmalı",
+    "dogrulandi": false,
+    "aileler": {
+      "M": {
+        "taban": 6,
+        "en_kucuk": 1,
+        "en_buyuk": 6,
+        "yuvarlama": "asagi",
+        "parametreler": [
+          {
+            "anahtar": "hiz",
+            "secenekler": [
+              { "anahtar": "cok_yuksek", "vw": null },
+              { "anahtar": "yuksek", "vw": null },
+              { "anahtar": "orta", "vw": null },
+              { "anahtar": "dusuk", "vw": null }
+            ]
+          },
+          {
+            "anahtar": "trafik_hacmi",
+            "secenekler": [
+              { "anahtar": "cok_yuksek", "vw": null },
+              { "anahtar": "yuksek", "vw": null },
+              { "anahtar": "orta", "vw": null },
+              { "anahtar": "dusuk", "vw": null },
+              { "anahtar": "cok_dusuk", "vw": null }
+            ]
+          },
+          {
+            "anahtar": "trafik_bilesimi",
+            "secenekler": [
+              { "anahtar": "karisik_yogun_motorsuz", "vw": null },
+              { "anahtar": "karisik", "vw": null },
+              { "anahtar": "yalniz_motorlu", "vw": null }
+            ]
+          },
+          {
+            "anahtar": "yol_ayrimi",
+            "secenekler": [
+              { "anahtar": "yok", "vw": null },
+              { "anahtar": "var", "vw": null }
+            ]
+          },
+          {
+            "anahtar": "kavsak_yogunlugu",
+            "secenekler": [
+              { "anahtar": "yuksek", "vw": null },
+              { "anahtar": "orta", "vw": null }
+            ]
+          },
+          {
+            "anahtar": "park_arac",
+            "secenekler": [
+              { "anahtar": "var", "vw": null },
+              { "anahtar": "yok", "vw": null }
+            ]
+          },
+          {
+            "anahtar": "ortam_parlakligi",
+            "secenekler": [
+              { "anahtar": "yuksek", "vw": null },
+              { "anahtar": "orta", "vw": null },
+              { "anahtar": "dusuk", "vw": null }
+            ]
+          },
+          {
+            "anahtar": "yon_bulma",
+            "secenekler": [
+              { "anahtar": "cok_zor", "vw": null },
+              { "anahtar": "zor", "vw": null },
+              { "anahtar": "kolay", "vw": null }
+            ]
+          }
+        ]
+      },
+      "C": {
+        "taban": 6,
+        "en_kucuk": 0,
+        "en_buyuk": 5,
+        "yuvarlama": "asagi",
+        "parametreler": [
+          {
+            "anahtar": "hiz",
+            "secenekler": [
+              { "anahtar": "cok_yuksek", "vw": null },
+              { "anahtar": "yuksek", "vw": null },
+              { "anahtar": "orta", "vw": null },
+              { "anahtar": "dusuk", "vw": null }
+            ]
+          },
+          {
+            "anahtar": "trafik_hacmi",
+            "secenekler": [
+              { "anahtar": "cok_yuksek", "vw": null },
+              { "anahtar": "yuksek", "vw": null },
+              { "anahtar": "orta", "vw": null },
+              { "anahtar": "dusuk", "vw": null },
+              { "anahtar": "cok_dusuk", "vw": null }
+            ]
+          },
+          {
+            "anahtar": "trafik_bilesimi",
+            "secenekler": [
+              { "anahtar": "karisik_yogun_motorsuz", "vw": null },
+              { "anahtar": "karisik", "vw": null },
+              { "anahtar": "yalniz_motorlu", "vw": null }
+            ]
+          },
+          {
+            "anahtar": "yol_ayrimi",
+            "secenekler": [
+              { "anahtar": "yok", "vw": null },
+              { "anahtar": "var", "vw": null }
+            ]
+          },
+          {
+            "anahtar": "park_arac",
+            "secenekler": [
+              { "anahtar": "var", "vw": null },
+              { "anahtar": "yok", "vw": null }
+            ]
+          },
+          {
+            "anahtar": "ortam_parlakligi",
+            "secenekler": [
+              { "anahtar": "yuksek", "vw": null },
+              { "anahtar": "orta", "vw": null },
+              { "anahtar": "dusuk", "vw": null }
+            ]
+          },
+          {
+            "anahtar": "yon_bulma",
+            "secenekler": [
+              { "anahtar": "cok_zor", "vw": null },
+              { "anahtar": "zor", "vw": null },
+              { "anahtar": "kolay", "vw": null }
+            ]
+          }
+        ]
+      },
+      "P": {
+        "taban": 6,
+        "en_kucuk": 1,
+        "en_buyuk": 6,
+        "yuvarlama": "asagi",
+        "parametreler": [
+          {
+            "anahtar": "hiz",
+            "secenekler": [
+              { "anahtar": "dusuk", "vw": null },
+              { "anahtar": "cok_dusuk", "vw": null }
+            ]
+          },
+          {
+            "anahtar": "kullanim_yogunlugu",
+            "secenekler": [
+              { "anahtar": "yogun", "vw": null },
+              { "anahtar": "normal", "vw": null },
+              { "anahtar": "sakin", "vw": null }
+            ]
+          },
+          {
+            "anahtar": "trafik_bilesimi",
+            "secenekler": [
+              { "anahtar": "yaya_bisiklet_motorlu", "vw": null },
+              { "anahtar": "yaya_motorlu", "vw": null },
+              { "anahtar": "yaya_bisiklet", "vw": null },
+              { "anahtar": "yalniz_yaya", "vw": null }
+            ]
+          },
+          {
+            "anahtar": "park_arac",
+            "secenekler": [
+              { "anahtar": "var", "vw": null },
+              { "anahtar": "yok", "vw": null }
+            ]
+          },
+          {
+            "anahtar": "ortam_parlakligi",
+            "secenekler": [
+              { "anahtar": "yuksek", "vw": null },
+              { "anahtar": "orta", "vw": null },
+              { "anahtar": "dusuk", "vw": null }
+            ]
+          },
+          {
+            "anahtar": "yuz_tanima",
+            "secenekler": [
+              { "anahtar": "gerekli", "vw": null },
+              { "anahtar": "gerekmez", "vw": null }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

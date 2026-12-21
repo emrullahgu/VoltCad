@@ -1,0 +1,23 @@
+{
+  "Arama yereldir: çizim verisi kullanılmaz, makineden çıkmaz.": "Die Suche erfolgt lokal: Zeichnungsdaten werden nicht verwendet und verlassen diesen Computer nicht.",
+  "Aranacak bir konu yazın.": "Geben Sie ein Suchthema ein.",
+  "Aranıyor…": "Suche läuft…",
+  "Komutlar: {list}": "Befehle: {list}",
+  "Sonuç bulunamadı. Daha genel ya da farklı anahtar sözcüklerle yeniden deneyin.": "Keine Ergebnisse. Versuchen Sie es erneut mit allgemeineren oder anderen Suchbegriffen.",
+  "Yardım araması": "Hilfesuche",
+  "Yardım dizini bir nesne olmalı": "Der Hilfeindex muss ein Objekt sein",
+  "Yardım dizini biçimi tanınmadı": "Das Format des Hilfeindex wurde nicht erkannt",
+  "Yardım dizini sözcük listesi sıralı olmalı": "Die Begriffsliste des Hilfeindex muss sortiert sein",
+  "Yardım dizini sözcük sıklığı pozitif tam sayı olmalı": "Die Begriffshäufigkeit im Hilfeindex muss eine positive ganze Zahl sein",
+  "Yardım dizini sürümü desteklenmiyor: {v}": "Version des Hilfeindex wird nicht unterstützt: {v}",
+  "Yardım dizini yüklenemedi: {msg}": "Der Hilfeindex konnte nicht geladen werden: {msg}",
+  "Yardım dizini yükleyicisi gerekli": "Ein Ladeprogramm für den Hilfeindex ist erforderlich",
+  "Yardım dizininde belge listesi yok": "Der Hilfeindex enthält keine Dokumentliste",
+  "Yardım dizininde bozuk belge kaydı": "Der Hilfeindex enthält einen beschädigten Dokumenteintrag",
+  "Yardım dizininde bozuk dosya kaydı": "Der Hilfeindex enthält einen beschädigten Dateieintrag",
+  "Yardım dizininde bozuk sözcük kaydı: {term}": "Der Hilfeindex enthält einen beschädigten Begriffseintrag: {term}",
+  "Yardım dizininde dosya listesi yok": "Der Hilfeindex enthält keine Dateiliste",
+  "Yardım dizininde sözcük listesi yok": "Der Hilfeindex enthält keine Begriffsliste",
+  "ör. armatür yerleştir, kablo kesiti": "z. B. armatür yerleştir, kablo kesiti (türkische Suchbegriffe liefern die besten Ergebnisse)",
+  "{n} sonuç": { "one": "{n} Ergebnis", "other": "{n} Ergebnisse" }
+}

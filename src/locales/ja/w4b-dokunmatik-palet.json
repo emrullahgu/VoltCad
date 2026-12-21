@@ -1,0 +1,18 @@
+{
+  "Komut paleti": "コマンド パレット",
+  "Dokunmatik arayüz": "タッチ インターフェイス",
+  "Dokunma hedefi denetimi": "タッチ ターゲットの監査",
+  "eklenti": "プラグイン",
+  "menü": "メニュー",
+  "İnceleme modunda bu komut kullanılamaz: {cmd}": "このコマンドはレビュー モードでは使用できません: {cmd}",
+  "Komut çalıştırılamadı: {msg}": "コマンドを実行できませんでした: {msg}",
+  "Seçenek çipleri ve komut paleti düğmesi: 0 otomatik (dokunmatik arayüzde), 1 her zaman, 2 hiçbir zaman": "オプション チップとコマンド パレット ボタン: 0 自動（タッチ インターフェイス時）、1 常に、2 表示しない",
+  "Komut ya da açıklama yazın (ör. daire, ÇİZGİ, olcu)": "コマンドまたは説明を入力（例: 円、ÇİZGİ、寸法）",
+  "Kapat (Esc)": "閉じる (Esc)",
+  "Eşleşen komut yok": "一致するコマンドがありません",
+  "{n} komut": { "other": "{n} 個のコマンド" },
+  "İnceleme modu: {n} komut gizlendi": { "other": "レビュー モード: {n} 個のコマンドを非表示にしました" },
+  "varsayılan seçenek": "既定のオプション",
+  "Komut seçenekleri": "コマンド オプション",
+  "Komut paleti (KOMUTARA)": "コマンド パレット（KOMUTARA）"
+}

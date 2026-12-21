@@ -1,0 +1,20 @@
+{
+  "Kesirli indeks: alt sınır aşıldı": "الفهرس الكسري: تم تجاوز الحد الأدنى",
+  "Kesirli indeks: geçersiz anahtar {k}": "الفهرس الكسري: مفتاح غير صالح {k}",
+  "Kesirli indeks: {a} ≥ {b}": "الفهرس الكسري: {a} ≥ {b}",
+  "Kesirli indeks: üst sınır aşıldı": "الفهرس الكسري: تم تجاوز الحد الأعلى",
+  "Ortak çalışma alanı: geçersiz anahtar": "حقل العمل المشترك: مفتاح غير صالح",
+  "Ortak çalışma alanı: geçersiz kapsam {scope}": "حقل العمل المشترك: نطاق غير صالح {scope}",
+  "Ortak çalışma alanı: nesne alanı {key} eklenti ad alanında olmalı (alt çizgiyle başlamalı ya da eklenti.alan biçiminde)": "حقل العمل المشترك: يجب أن يكون حقل الكائن {key} ضمن مساحة أسماء مكوّن إضافي (أن يبدأ بشرطة سفلية أو يكون بالصيغة plugin.field)",
+  "Ortak çalışma alanı: {key} yerleşik bir alandır": "حقل العمل المشترك: {key} حقل مضمَّن",
+  "Ortak çalışma alanı: {key} zaten kayıtlı": "حقل العمل المشترك: {key} مسجَّل بالفعل",
+  "Ortak çalışma: belgenin kalıcı kimliği (UID) yok": "العمل المشترك: لا يملك الرسم معرّفًا دائمًا (UID)",
+  "Ortak çalışma: blob özeti tutmuyor ({key})": "العمل المشترك: تجزئة blob غير مطابقة ({key})",
+  "Ortak çalışma: geçersiz blob": "العمل المشترك: blob غير صالح",
+  "Ortak çalışma: geçersiz güncelleme ({msg})": "العمل المشترك: تحديث غير صالح ({msg})",
+  "Ortak çalışma: geçersiz proje verisi": "العمل المشترك: بيانات مشروع غير صالحة",
+  "Ortak çalışma: güncelleme ikili olmalı": "العمل المشترك: يجب أن يكون التحديث ثنائيًا",
+  "Ortak çalışma: ikili değer bekleniyordu": "العمل المشترك: كان من المتوقع قيمة ثنائية",
+  "Ortak çalışma: model sürümü {v} bu sürümden yeni": "العمل المشترك: إصدار النموذج {v} أحدث من هذا الإصدار",
+  "Ortak çalışma: nesne UID eksik ya da yinelenmiş ({uid})": "العمل المشترك: UID الكائن مفقود أو مكرر ({uid})"
+}

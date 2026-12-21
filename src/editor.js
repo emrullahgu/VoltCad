@@ -1,6 +1,6 @@
 // Etkileşim: gezinme, seçim, yakalama (OSNAP), çizim ve düzenleme komutları
 import { translate, rotate, mul, apply, bulgePts, cleanMText, tess, scale as scaleM } from './geometry.js';
-import { registry as EXT } from './ext-api.js';
+import { registry as EXT, pointerFiltered } from './ext-api.js';
 import { CAD_SANS } from './fontstack.js';
 import { isSecondaryClick, classifyWheel } from './platform.js';
 import { divideMeasure, lengthenEntity, alignMatrix, reverseEntity, donut, entityInfo } from './modify2.js';
@@ -136,10 +136,11 @@ export class Editor {
       else this.r.zoomAt(e.clientX - rect.left, e.clientY - rect.top, w.f); // tekerlek / kıstırma (Ctrl+tekerlek)
     }, { passive: false });
     c.addEventListener('contextmenu', (e) => e.preventDefault());
-    c.addEventListener('pointerdown', (e) => this.onDown(e));
-    c.addEventListener('pointermove', (e) => this.onMove(e));
-    c.addEventListener('pointerup', (e) => this.onUp(e));
-    c.addEventListener('pointercancel', (e) => { this.pointers.delete(e.pointerId); this.drag = null; });
+    const pf = (type, fn) => (e) => { if (!pointerFiltered(type, e, this)) fn(e); }; // işaretçi süzgeci (registerPointerFilter; src/ext/touchgest.js)
+    c.addEventListener('pointerdown', pf('down', (e) => this.onDown(e)));
+    c.addEventListener('pointermove', pf('move', (e) => this.onMove(e)));
+    c.addEventListener('pointerup', pf('up', (e) => this.onUp(e)));
+    c.addEventListener('pointercancel', pf('cancel', (e) => { this.pointers.delete(e.pointerId); this.drag = null; }));
     c.addEventListener('pointerleave', () => { this.cursorScreen = null; this.r.hover = null; this.r.request(); });
     c.addEventListener('dblclick', (e) => this.onDblClick(e));
     let lastMid = 0;

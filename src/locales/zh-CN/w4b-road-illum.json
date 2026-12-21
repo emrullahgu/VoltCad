@@ -1,0 +1,23 @@
+{
+  "Yatay aydınlık düzeyi": "水平照度",
+  "Hesap alanı uzunluğu pozitif olmalı": "计算区域长度必须为正",
+  "Hesap alanı genişliği pozitif olmalı": "计算区域宽度必须为正",
+  "Hesap noktası sayısı çok büyük ({n}); en fazla {max}": "计算点数过多（{n}）；最多 {max}",
+  "Hesap alanı en az üç köşeli kapalı bir çokgen olmalı": "计算区域必须是至少有三个顶点的闭合多边形",
+  "Ev ve Esc için en az bir yön gerekli": "Ev 和 Esc 至少需要一个方向",
+  "Hesap yüksekliği ≥ 0 olmalı": "计算高度必须 ≥ 0",
+  "Geçersiz sınıf: {cls}": "无效的等级：{cls}",
+  "{cls} aydınlık düzeyi sınıfı değil (C, P, HS, SC, EV)": "{cls} 不是照度等级（C、P、HS、SC、EV）",
+  "Aşırı aydınlatma çarpanı pozitif olmalı": "过度照明系数必须为正",
+  "Hesap alanı tanımsız": "计算区域未定义",
+  "Düzensiz alanda ızgara aralığı varsayımdır (en çok {s} m); doğrulanmalı": "不规则区域中的网格间距为假定值（最多 {s} m）；有待验证",
+  "prEN 13201-3:2026 taslaktır; ızgara kuralı 2015 baskısıyla aynı varsayıldı (doğrulanmalı)": "prEN 13201-3:2026 为草案；网格规则假定与 2015 版相同（有待验证）",
+  "Sahnede armatür yok": "场景中没有灯具",
+  "Aşırı aydınlatma: ortalama {v} lx, sınıf değerinin {f} katını ({max} lx) aşıyor": "过度照明：平均值 {v} lx 超过等级值的 {f} 倍（{max} lx）",
+  "Bakım faktörü 0 ile 1 arasında olmalı": "维护系数必须在 0 到 1 之间",
+  "Değerlendirilecek şerit seçilmedi": "未选择要评估的条带",
+  "En fazla {max} yön": "最多 {max} 个方向",
+  "Hesap noktası az ({n}); Uo ve Emin güvenilir değil, alanı ya da aralığı gözden geçirin": "计算点过少（{n}）；Uo 和 Emin 不可靠，请检查区域或间距",
+  "Yol yerleşimi eksik": "道路布置不完整",
+  "Bakım faktörü verilmedi; MF = 1 varsayıldı (bakımlı değer değildir)": "未给出维护系数；假定 MF = 1（并非维护值）"
+}

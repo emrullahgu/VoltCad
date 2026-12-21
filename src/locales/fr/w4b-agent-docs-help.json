@@ -1,0 +1,23 @@
+{
+  "Arama yereldir: çizim verisi kullanılmaz, makineden çıkmaz.": "La recherche est locale : les données du dessin ne sont pas utilisées et ne quittent jamais cet ordinateur.",
+  "Aranacak bir konu yazın.": "Saisissez un sujet à rechercher.",
+  "Aranıyor…": "Recherche en cours…",
+  "Komutlar: {list}": "Commandes : {list}",
+  "Sonuç bulunamadı. Daha genel ya da farklı anahtar sözcüklerle yeniden deneyin.": "Aucun résultat. Réessayez avec des mots-clés plus généraux ou différents.",
+  "Yardım araması": "Recherche dans l’aide",
+  "Yardım dizini bir nesne olmalı": "L’index de l’aide doit être un objet",
+  "Yardım dizini biçimi tanınmadı": "Format de l’index de l’aide non reconnu",
+  "Yardım dizini sözcük listesi sıralı olmalı": "La liste des occurrences de l’index de l’aide doit être triée",
+  "Yardım dizini sözcük sıklığı pozitif tam sayı olmalı": "La fréquence des termes de l’index de l’aide doit être un entier positif",
+  "Yardım dizini sürümü desteklenmiyor: {v}": "Version de l’index de l’aide non prise en charge : {v}",
+  "Yardım dizini yüklenemedi: {msg}": "Impossible de charger l’index de l’aide : {msg}",
+  "Yardım dizini yükleyicisi gerekli": "Un chargeur d’index de l’aide est requis",
+  "Yardım dizininde belge listesi yok": "L’index de l’aide ne contient pas de liste de documents",
+  "Yardım dizininde bozuk belge kaydı": "L’index de l’aide contient une entrée de document corrompue",
+  "Yardım dizininde bozuk dosya kaydı": "L’index de l’aide contient une entrée de fichier corrompue",
+  "Yardım dizininde bozuk sözcük kaydı: {term}": "L’index de l’aide contient une entrée de terme corrompue : {term}",
+  "Yardım dizininde dosya listesi yok": "L’index de l’aide ne contient pas de liste de fichiers",
+  "Yardım dizininde sözcük listesi yok": "L’index de l’aide ne contient pas de liste de termes",
+  "ör. armatür yerleştir, kablo kesiti": "p. ex. armatür yerleştir, kablo kesiti (les mots-clés en turc donnent les meilleurs résultats)",
+  "{n} sonuç": { "one": "{n} résultat", "many": "{n} résultats", "other": "{n} résultats" }
+}

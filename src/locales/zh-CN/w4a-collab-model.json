@@ -1,0 +1,20 @@
+{
+  "Kesirli indeks: alt sınır aşıldı": "分数索引：超出下限",
+  "Kesirli indeks: geçersiz anahtar {k}": "分数索引：无效的键 {k}",
+  "Kesirli indeks: {a} ≥ {b}": "分数索引：{a} ≥ {b}",
+  "Kesirli indeks: üst sınır aşıldı": "分数索引：超出上限",
+  "Ortak çalışma alanı: geçersiz anahtar": "协作字段：无效的键",
+  "Ortak çalışma alanı: geçersiz kapsam {scope}": "协作字段：无效的范围 {scope}",
+  "Ortak çalışma alanı: nesne alanı {key} eklenti ad alanında olmalı (alt çizgiyle başlamalı ya da eklenti.alan biçiminde)": "协作字段：对象字段 {key} 必须位于插件命名空间中（以下划线开头或采用 插件.字段 形式）",
+  "Ortak çalışma alanı: {key} yerleşik bir alandır": "协作字段：{key} 是内置字段",
+  "Ortak çalışma alanı: {key} zaten kayıtlı": "协作字段：{key} 已注册",
+  "Ortak çalışma: belgenin kalıcı kimliği (UID) yok": "协作：图形没有持久 ID (UID)",
+  "Ortak çalışma: blob özeti tutmuyor ({key})": "协作：blob 哈希不匹配 ({key})",
+  "Ortak çalışma: geçersiz blob": "协作：无效的 blob",
+  "Ortak çalışma: geçersiz güncelleme ({msg})": "协作：无效的更新 ({msg})",
+  "Ortak çalışma: geçersiz proje verisi": "协作：无效的项目数据",
+  "Ortak çalışma: güncelleme ikili olmalı": "协作：更新必须是二进制数据",
+  "Ortak çalışma: ikili değer bekleniyordu": "协作：应为二进制值",
+  "Ortak çalışma: model sürümü {v} bu sürümden yeni": "协作：模型版本 {v} 比当前版本新",
+  "Ortak çalışma: nesne UID eksik ya da yinelenmiş ({uid})": "协作：对象 UID 缺失或重复 ({uid})"
+}

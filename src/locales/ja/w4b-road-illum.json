@@ -1,0 +1,23 @@
+{
+  "Yatay aydınlık düzeyi": "水平面照度",
+  "Hesap alanı uzunluğu pozitif olmalı": "計算フィールドの長さは正の値である必要があります",
+  "Hesap alanı genişliği pozitif olmalı": "計算フィールドの幅は正の値である必要があります",
+  "Hesap noktası sayısı çok büyük ({n}); en fazla {max}": "計算点が多すぎます（{n}）。最大 {max}",
+  "Hesap alanı en az üç köşeli kapalı bir çokgen olmalı": "計算領域は 3 つ以上の頂点を持つ閉じたポリゴンである必要があります",
+  "Ev ve Esc için en az bir yön gerekli": "Ev と Esc には少なくとも 1 つの方向が必要です",
+  "Hesap yüksekliği ≥ 0 olmalı": "計算高さは ≥ 0 である必要があります",
+  "Geçersiz sınıf: {cls}": "無効なクラス: {cls}",
+  "{cls} aydınlık düzeyi sınıfı değil (C, P, HS, SC, EV)": "{cls} は照度クラスではありません（C、P、HS、SC、EV）",
+  "Aşırı aydınlatma çarpanı pozitif olmalı": "過剰照明係数は正の値である必要があります",
+  "Hesap alanı tanımsız": "計算領域が定義されていません",
+  "Düzensiz alanda ızgara aralığı varsayımdır (en çok {s} m); doğrulanmalı": "不整形な領域でのグリッド間隔は仮定値です（最大 {s} m）。要検証",
+  "prEN 13201-3:2026 taslaktır; ızgara kuralı 2015 baskısıyla aynı varsayıldı (doğrulanmalı)": "prEN 13201-3:2026 は草案です。グリッド規則は 2015 年版と同じと仮定しています（要検証）",
+  "Sahnede armatür yok": "シーンに照明器具がありません",
+  "Aşırı aydınlatma: ortalama {v} lx, sınıf değerinin {f} katını ({max} lx) aşıyor": "過剰照明: 平均 {v} lx がクラス値の {f} 倍（{max} lx）を超えています",
+  "Bakım faktörü 0 ile 1 arasında olmalı": "保守率は 0～1 の範囲である必要があります",
+  "Değerlendirilecek şerit seçilmedi": "評価する帯状領域が選択されていません",
+  "En fazla {max} yön": "最大 {max} 方向",
+  "Hesap noktası az ({n}); Uo ve Emin güvenilir değil, alanı ya da aralığı gözden geçirin": "計算点が少なすぎます（{n}）。Uo と Emin は信頼できません。領域または間隔を見直してください",
+  "Yol yerleşimi eksik": "道路レイアウトが不完全です",
+  "Bakım faktörü verilmedi; MF = 1 varsayıldı (bakımlı değer değildir)": "保守率が指定されていません。MF = 1 と仮定しました（保守後の値ではありません）"
+}

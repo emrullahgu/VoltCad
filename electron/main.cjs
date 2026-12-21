@@ -1,6 +1,6 @@
 // VoltCAD Viewer — masaüstü kabuğu (Electron): Windows, macOS ve Linux
 // İşletim sistemine bağlı kararlar (komut satırı / Finder ile dosya açma, menü, simge, app:// yol çözümü) electron/platform.cjs içinde.
-const { app, BrowserWindow, dialog, ipcMain, protocol, net, shell, Menu } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, protocol, net, shell, Menu, session } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
@@ -157,7 +157,11 @@ const hasWin = () => !!win && !(typeof win.isDestroyed === 'function' && win.isD
 /**
  * Tek açma yolu: Windows / Linux komut satırı (process.argv), ikinci örnek ('second-instance') ve macOS 'open-file'
  * (Finder çift tık, Dock'a bırakma — 'ready'den ÖNCE de gelebilir) hepsi buraya gelir. Pencere / oluşturucu hazır
- * değilse yol bekletilir ve 'did-finish-load'da açılır; macOS'ta pencere kapalıyken gelen dosya için pencere açılır.
+ * değilse yol bekletilir ve oluşturucu 'renderer-ready' bildirdiğinde açılır; macOS'ta pencere kapalıyken gelen dosya
+ * için pencere açılır.
+ * Not: 'did-finish-load' yeterli DEĞİL — src/boot.js dil kataloğunu bekleyip main.js'i dinamik içe aktarır; sayfa
+ * yüklendiğinde desktop.onOpenFile henüz abone olmamış olabilir ve ipcRenderer iletileri biriktirmez (dosya güvenilir
+ * listeye eklenir ama çizim gösterilmezdi). Hazır sinyali src/main.js'in sonunda desktop.rendererReady() ile gelir.
  */
 function sendOpen(p) {
   if (!p) return;
@@ -184,7 +188,9 @@ function createWindow() {
   });
   rendererReady = false;
   win.loadURL('app://local/index.html');
-  win.webContents.on('did-finish-load', () => { rendererReady = true; if (pendingFile) { const p = pendingFile; pendingFile = null; sendOpen(p); } });
+  // yeniden yükleme / gezinme: yeni sayfa abone olana kadar dosyalar bekletilir ('renderer-ready' IPC'si aşağıda)
+  win.webContents.on('did-start-loading', () => { rendererReady = false; });
+  win.webContents.on('did-finish-load', () => { if (!profileLoadRefreshed) { profileLoadRefreshed = true; writeProfileMarker(); } }); // profil işaretçisi (profile-lock); dosya açma 'renderer-ready' ile
   // Dış bağlantıları varsayılan tarayıcıda aç
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//.test(url)) { shell.openExternal(url); return { action: 'deny' }; }
@@ -211,9 +217,34 @@ function buildMenu() {
   Menu.setApplicationMenu(tpl && typeof Menu.buildFromTemplate === 'function' ? Menu.buildFromTemplate(tpl) : null);
 }
 
-const gotLock = app.requestSingleInstanceLock();
-if (!gotLock) app.quit();
+// ---------- Profil sürüm kilidi (electron/profile-guard.cjs, docs/features/platforms.md) ----------
+// 'ready'den ve tek örnek kilidinden ÖNCE: daha yeni Electron/Chromium'un kullandığı profil bu (eski) sürümle açılmaz —
+// userData kardeş klasöre çevrilir ve 'ready'de kullanıcıya sorulur. Kilit (requestSingleInstanceLock) userData'ya bağlı
+// olduğundan karar ondan önce verilir; yedek ise kilit alındıktan sonra (iki örnek aynı anda kopyalamasın) alınır.
+const profileGuard = require('./profile-guard.cjs');
+const profileGate = (() => {
+  try { return profileGuard.prepare({ app, fsx: fs, i18n }); } catch (err) { console.error('Profil sürüm denetimi başarısız', err); return { action: 'fail', error: err }; }
+})();
+let profileMarkerWritten = false, profileLoadRefreshed = false;
+/**
+ * İşaret dosyasını yaz / güncelle. İlk yazım 'ready'de, soru yanıtlandıktan sonra ve ilk pencere / loadURL'den ÖNCE
+ * yapılır (Chromium depolamayı yeni ana sürümle açmadan): uygulama ilk sayfa yüklenmeden çökse bile işaret yeni sürümü
+ * gösterir. Sonraki çağrılar (ilk 'did-finish-load', dil değişimi) yalnız lastWrite / lang tazeler.
+ */
+function writeProfileMarker() {
+  if (!profileGate.running || profileGate.action === 'skip' || profileGate.action === 'fail') return;
+  try { if (profileGuard.writeMarker(fs, app.getPath('userData'), profileGate.running, { lang: i18n.getLang() })) profileMarkerWritten = true; } catch { /* yok say */ }
+}
+
+const gotLock = profileGate.action !== 'fail' && app.requestSingleInstanceLock();
+if (profileGate.action === 'fail') {
+  // karar verilemedi (ör. userData değiştirilemedi): profil riske atılmaz
+  try { dialog.showErrorBox(t('Profil sürüm uyuşmazlığı'), t('Kullanıcı profili güvenle açılamadı; VoltCAD kapatılıyor.\n\n{error}', { error: String((profileGate.error && profileGate.error.message) || profileGate.error) })); } catch { /* yok */ }
+  app.quit();
+} else if (!gotLock) app.quit();
 else {
+  // eski / işaretsiz profil: yeni ana sürümle ilk kullanımdan önce IndexedDB + Local Storage yedeği
+  try { profileGuard.runBackup(fs, profileGate); } catch (err) { console.error('Profil yedeği alınamadı', err); }
   app.on('second-instance', (_e, argv, workingDirectory) => {
     const p = fileArg(argv, workingDirectory);
     focusWin();
@@ -233,16 +264,29 @@ else {
   app.on('activate', () => { if (appReady && !hasWin()) createWindow(); }); // macOS Dock simgesi
 
   app.whenReady().then(() => {
+    if (profileGate.action === 'ask') {
+      // profil daha yeni bir sürümle kullanılmış: asıl profil açılmadı (userData kardeş klasörde); sessizce devam edilmez
+      const r = dialog.showMessageBoxSync(profileGuard.newerProfileDialog(t, profileGate));
+      if (r !== 1) { app.quit(); return; }
+    }
+    // işaretin sürüm alanları Chromium depolamaya (IndexedDB) bu ana sürümle dokunmadan önce yazılır
+    writeProfileMarker();
+    if (!profileMarkerWritten && profileGate.running && profileGate.action !== 'skip' && profileGate.action !== 'fail') console.warn('[profil] Profil işaret dosyası yazılamadı:', app.getPath('userData'));
     protocol.handle('app', (req) => {
       const full = plat.resolveAppPath(DIST, req.url, PLATFORM);
       if (!full) return new Response('Forbidden', { status: 403 });
       return net.fetch(pathToFileURL(full).toString()).then(async (res) => {
         if (full.toLowerCase().endsWith('.wasm')) return new Response(await res.arrayBuffer(), { headers: { 'content-type': 'application/wasm' } });
+        // Electron başlık politikası: <meta> CSP ile aynı (electron/ipc/egress.cjs CSP_POLICY)
+        if (full.toLowerCase().endsWith('.html')) return new Response(await res.arrayBuffer(), { headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': egressIpc.CSP_POLICY } });
         return res;
       }, () => new Response('Not found', { status: 404 }));
     });
+    // Çıkış kapısı: izin listesi dışındaki http/https/ws/wss isteği kesilir (electron/ipc/egress.cjs, docs/features/privacy.md)
+    try { egressIpc.installFilter(session.defaultSession); } catch (err) { console.error('Çıkış süzgeci kurulamadı', err); }
     // Windows / Linux: menü çubuğu yok. macOS: rol tabanlı en küçük menü (Cmd+C/V/Q için şart)
     buildMenu();
+    i18n.onLangChange(() => { if (profileMarkerWritten) writeProfileMarker(); }); // açılış iletişim kutusu sonraki açılışta aynı dilde
     i18n.onLangChange(buildMenu); // dil değişince (IPC 'i18n:set') macOS menüsü yeni dilde yeniden kurulur
     appReady = true;
     if (!pendingFile) pendingFile = fileArg(process.argv, process.cwd()); // macOS 'open-file' önceden geldiyse ezilmez
@@ -253,7 +297,22 @@ else {
   process.on('exit', releaseAllLocks);
 }
 
+// ---------- Ad alanlı IPC (Dalga 4) ----------
+// electron/ipc/*.cjs modülleri tek kanaldan ('vc:call') çağrılır: yalnız kayıtlı ad alanı / yöntem ve şemaya uyan yük
+// kabul edilir (electron/ipc/_hub.cjs). Aşağıdaki düz kanallar bundan bağımsızdır ve değişmez.
+const ipcHub = require('./ipc/_hub.cjs');
+const egressIpc = require('./ipc/egress.cjs');
+const hub = ipcHub.createHub(ipcMain, { app, net, dialog, shell, t, getWin: () => win, userData: () => app.getPath('userData') });
+hub.loadDir(path.join(__dirname, 'ipc'));
+hub.attach();
+
 // ---------- IPC ----------
+// Oluşturucu dosya açma aboneliğini kurdu (src/main.js sonu): bekleyen komut satırı / ikinci örnek / Finder dosyası gönderilir
+ipcMain.on('renderer-ready', (e) => {
+  if (!hasWin() || (e && e.sender && e.sender !== win.webContents)) return; // yalnız ana pencerenin oluşturucusu
+  rendererReady = true;
+  if (pendingFile) { const p = pendingFile; pendingFile = null; sendOpen(p); }
+});
 ipcMain.handle('open-file', async (_e, filters) => {
   const r = await dialog.showOpenDialog(win, { title: t('Dosya aç'), defaultPath: await startDir(), properties: ['openFile'], filters: Array.isArray(filters) && filters.length ? [...filters, { name: t('Tüm dosyalar'), extensions: ['*'] }] : [{ name: t('CAD çizimleri'), extensions: ['dwg', 'dxf'] }, { name: t('VoltCAD projesi'), extensions: ['vcad'] }, { name: t('PDF / LISP / Script / Koordinat / Resim'), extensions: ['pdf', 'lsp', 'scr', 'csv', 'txt', 'png', 'jpg', 'jpeg', 'webp'] }, { name: t('Tüm dosyalar'), extensions: ['*'] }] });
   if (r.canceled || !r.filePaths[0]) return null;

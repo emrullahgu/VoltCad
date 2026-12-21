@@ -1,0 +1,14 @@
+{
+  "Bakım katsayısı 0 ile 1 arasında olmalı": "보수율은 0과 1 사이여야 합니다",
+  "Bakım katsayısı verilmedi, MF = 1 alındı": "보수율이 지정되지 않아 MF = 1로 가정했습니다",
+  "Gözlemci yönü +1 ya da −1 olmalı": "관측자 방향은 +1 또는 −1이어야 합니다",
+  "Gözlemci yönü dizisinin öğe sayısı ({n}) taşıt yolu sayısına ({m}) eşit olmalı": "관측자 방향 배열의 항목 수({n})는 차도 수({m})와 같아야 합니다",
+  "Gözlemci yüksekliği ve uzaklığı pozitif olmalı": "관측자 높이와 거리는 양수여야 합니다",
+  "Hesap ızgarası boş": "계산 격자가 비어 있습니다",
+  "Hesaplanacak taşıt yolu yok": "계산할 차도가 없습니다",
+  "Kuru yol, yalnız doğrudan bileşen. Sonuç tasarım yardımıdır; TEDAŞ onayı ya da kabul ölçümü yerine geçmez": "건조 노면, 직접 성분만 계산. 결과는 설계 보조 자료이며 TEDAŞ 승인이나 인수 측정을 대신하지 않습니다",
+  "prEN 13201-3:2026 henüz taslaktır: ızgara ve gözlemci kuralları 2015 baskısıyla aynı alındı (doğrulanmalı)": "prEN 13201-3:2026은 아직 초안입니다. 격자 및 관측자 규칙은 2015년판과 같게 적용했습니다(검증 필요)",
+  "r-tablosu değerleri kullanıcı tarafından doğrulanmadı": "r-표 값이 사용자에 의해 검증되지 않았습니다",
+  "{c}. taşıt yolunun yön dizisi {n} öğeli, şerit sayısı {m}": "{c}번째 차도의 방향 배열은 항목이 {n}개이지만 차로 수는 {m}개입니다",
+  "Şerit genişliği pozitif olmalı": "차로 폭은 양수여야 합니다"
+}

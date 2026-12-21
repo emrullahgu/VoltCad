@@ -1,0 +1,33 @@
+{
+  " — Uyarı: {n} katının kesin B-rep verisi düştü (ağ boolean'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.": {
+    "other": " — 警告: {n} 個のソリッドの厳密な B-rep データが失われました（メッシュ ブーリアン）。結果はメッシュ ソリッドです。厳密な演算には B-rep モジュールを使用してください: OCCT コマンド。"
+  },
+  "OCCT ölçümü": "OCCT 計測",
+  "OCCT önbelleği": "OCCT キャッシュ",
+  "Kesin (B-rep, {src}):": "厳密値（B-rep、{src}）:",
+  "  Hacim: {v} (ağ: {m})": "  体積: {v}（メッシュ: {m}）",
+  "  Yüzey alanı: {v} (ağ: {m})": "  表面積: {v}（メッシュ: {m}）",
+  "  Yüzey alanı: kesin değer bu dönüşümde önbellekten çıkarılamıyor (ağ: {m})": "  表面積: この変換ではキャッシュから厳密値を算出できません（メッシュ: {m}）",
+  "  Kütle merkezi: {v}": "  重心: {v}",
+  "  Atalet momentleri (kütle merkezine göre, ρ = 1): Ixx {xx}, Iyy {yy}, Izz {zz}": "  慣性モーメント（重心まわり、ρ = 1）: Ixx {xx}、Iyy {yy}、Izz {zz}",
+  "  Atalet çarpımları: Ixy {xy}, Iyz {yz}, Izx {zx}": "  慣性乗積: Ixy {xy}、Iyz {yz}、Izx {zx}",
+  "  Asal momentler: {v}": "  主慣性モーメント: {v}",
+  "  Dönme yarıçapları: {v}": "  回転半径: {v}",
+  "B-rep verisi bu ağa ait değil ya da okunamadı: ağ değerleri gösteriliyor.": "B-rep データがこのメッシュに属していないか、読み取れません。メッシュの値を表示しています。",
+  "B-rep: yok (ağ katısı; değerler üçgen ağından)": "B-rep: なし（メッシュ ソリッド。値は三角形メッシュから算出）",
+  "Bu dönüşümde alan/atalet önbellekten çıkarılamıyor. Kesin değer için B-rep modülünü kurun: OCCT komutu.": "この変換では面積／慣性をキャッシュから算出できません。厳密値を得るには B-rep モジュールをインストールしてください: OCCT コマンド。",
+  "KATIBREP: seçimde B-rep verili katı yok": "KATIBREP: 選択範囲に B-rep データを持つソリッドがありません",
+  "B-rep verisini sil": "B-rep データを削除",
+  "KATIBREP: {n} katının B-rep verisi silindi (ağ katısı olarak kaldı)": {
+    "other": "KATIBREP: {n} 個のソリッドの B-rep データを削除しました（メッシュ ソリッドとして保持）"
+  },
+  "Katı: {n} · B-rep verili: {b} ({kb} KiB)": "ソリッド: {n} · B-rep あり: {b}（{kb} KiB）",
+  "Kullanılamayan B-rep: {n} (ağ değiştirilmiş ya da veri okunamıyor; ağ kullanılır)": "使用できない B-rep: {n}（メッシュが変更されたか、データを読み取れません。メッシュが使用されます）",
+  "B-rep modülü (OCCT): yüklü": "B-rep モジュール（OCCT）: 読み込み済み",
+  "B-rep modülü (OCCT): yüklü değil — katılar ağla çizilir, MASSPROP önbellekteki kesin değerleri kullanır. Kurmak için: OCCT komutu.": "B-rep モジュール（OCCT）: 未読み込み — ソリッドはメッシュで描画され、MASSPROP はキャッシュ内の厳密値を使用します。インストールするには: OCCT コマンド。",
+  "3B katı: B-rep durumu (KATIBREP)": "3D ソリッド: B-rep の状態（KATIBREP）",
+  "Katı B-rep durumu": "ソリッドの B-rep の状態",
+  "Seçimin B-rep verisini sil": "選択範囲の B-rep データを削除",
+  "B-rep modülü (OCCT)…": "B-rep モジュール（OCCT）…",
+  "Katının B-rep verisi bulunamadı (ağıyla açıldı): {path}": "ソリッドの B-rep データが見つかりません（メッシュで開きました）: {path}"
+}

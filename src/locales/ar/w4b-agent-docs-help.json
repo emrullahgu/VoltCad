@@ -1,0 +1,30 @@
+{
+  "Arama yereldir: çizim verisi kullanılmaz, makineden çıkmaz.": "البحث محلي: لا تُستخدم بيانات الرسم ولا تغادر هذا الحاسوب.",
+  "Aranacak bir konu yazın.": "اكتب موضوعًا للبحث عنه.",
+  "Aranıyor…": "جارٍ البحث…",
+  "Komutlar: {list}": "الأوامر: {list}",
+  "Sonuç bulunamadı. Daha genel ya da farklı anahtar sözcüklerle yeniden deneyin.": "لم يتم العثور على نتائج. أعد المحاولة بكلمات مفتاحية أعمّ أو مختلفة.",
+  "Yardım araması": "البحث في التعليمات",
+  "Yardım dizini bir nesne olmalı": "يجب أن يكون فهرس التعليمات كائنًا",
+  "Yardım dizini biçimi tanınmadı": "صيغة فهرس التعليمات غير معروفة",
+  "Yardım dizini sözcük listesi sıralı olmalı": "يجب أن تكون قائمة الكلمات في فهرس التعليمات مرتبة",
+  "Yardım dizini sözcük sıklığı pozitif tam sayı olmalı": "يجب أن يكون تكرار الكلمة في فهرس التعليمات عددًا صحيحًا موجبًا",
+  "Yardım dizini sürümü desteklenmiyor: {v}": "إصدار فهرس التعليمات غير مدعوم: {v}",
+  "Yardım dizini yüklenemedi: {msg}": "تعذّر تحميل فهرس التعليمات: {msg}",
+  "Yardım dizini yükleyicisi gerekli": "يلزم مُحمِّل لفهرس التعليمات",
+  "Yardım dizininde belge listesi yok": "لا توجد قائمة مستندات في فهرس التعليمات",
+  "Yardım dizininde bozuk belge kaydı": "يحتوي فهرس التعليمات على سجل مستند تالف",
+  "Yardım dizininde bozuk dosya kaydı": "يحتوي فهرس التعليمات على سجل ملف تالف",
+  "Yardım dizininde bozuk sözcük kaydı: {term}": "يحتوي فهرس التعليمات على سجل كلمة تالف: {term}",
+  "Yardım dizininde dosya listesi yok": "لا توجد قائمة ملفات في فهرس التعليمات",
+  "Yardım dizininde sözcük listesi yok": "لا توجد قائمة كلمات في فهرس التعليمات",
+  "ör. armatür yerleştir, kablo kesiti": "مثال: armatür yerleştir، kablo kesiti (الكلمات المفتاحية التركية تعطي أفضل النتائج)",
+  "{n} sonuç": {
+    "zero": "{n} نتيجة",
+    "one": "{n} نتيجة",
+    "two": "{n} نتيجتان",
+    "few": "{n} نتائج",
+    "many": "{n} نتيجة",
+    "other": "{n} نتيجة"
+  }
+}

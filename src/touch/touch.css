@@ -1,0 +1,88 @@
+/* Dokunmatik kabuk düzeni (eklemeler). Ayrıntı: docs/features/touch-shell.md
+   Temel 900 px / 560 px düzen blokları style.css'te durur (statik yüklenir: JS gelmeden, ya da hiç
+   gelmezse de dar ekran düzeni çalışır). Bu dosya yalnız dokunmatik eklemeleri taşır; src/ext/touchui.js
+   onu style.css bağlantısının hemen ardına <style id="touch-css"> olarak ekler.
+   Eklemeler yalnız dar düzende (≤ 900 px) ya da touchui.js'in body'ye koyduğu sınıflarla
+   (touch-ui, lay-phone, lay-tablet, sheet-mode, kb-open) etkinleşir. Masaüstünde fare ile hiçbiri uygulanmaz. */
+
+
+/* Güvenli alan (çentik, yuvarlak köşe, ev çubuğu). index.html viewport-fit=cover taşır; env() masaüstünde 0'dır,
+   yine de yalnız dar düzende uygulanır. */
+@media (max-width: 900px) {
+  .topbar { padding-top: calc(6px + env(safe-area-inset-top, 0px)); padding-left: calc(10px + env(safe-area-inset-left, 0px)); padding-right: calc(10px + env(safe-area-inset-right, 0px)); }
+  .bottom { padding-bottom: calc(5px + env(safe-area-inset-bottom, 0px)); padding-left: calc(10px + env(safe-area-inset-left, 0px)); padding-right: calc(10px + env(safe-area-inset-right, 0px)); }
+  .toolbar { padding-left: calc(4px + env(safe-area-inset-left, 0px)); }
+  /* Üst/alt çubuk yükseklikleri touchui.js tarafından ölçülür (--tb-h, --bt-h); yoksa eski sabitler. */
+  body.lay-tablet .panel, body.lay-phone .panel { top: var(--tb-h, 46px); bottom: calc(var(--bt-h, 74px) + var(--kb-inset, 0px)); padding-right: env(safe-area-inset-right, 0px); }
+  /* RTL: çekmece sol kenarda (index.html rtl-overrides) → güvenli alan payı dış (sol) kenarda */
+  [dir="rtl"] body.lay-tablet .panel { padding-right: 0; padding-left: env(safe-area-inset-left, 0px); }
+}
+@media (max-width: 560px) {
+  .toolbar { padding-left: calc(16px + env(safe-area-inset-left, 0px)); padding-right: calc(16px + env(safe-area-inset-right, 0px)); }
+  body.lay-phone .toolbar { bottom: var(--bt-h, 74px); }
+}
+
+/* Yan çekmece örtüsü (tablet): dokununca panel kapanır */
+.touch-scrim { position: fixed; inset: 0; z-index: 19; background: rgba(0,0,0,.35); display: none; }
+body.lay-tablet.panel-open .touch-scrim { display: block; }
+
+/* Alt sayfa (telefon). Yükseklik --sheet-h (px) touchui.js'in durum makinesinden gelir. */
+.sheet-handle { display: none; }
+body.sheet-mode .panel {
+  left: 0; right: 0; top: auto; width: auto;
+  bottom: calc(var(--bt-h, 74px) + var(--kb-inset, 0px));
+  height: var(--sheet-h, 50vh); max-height: calc(100% - var(--tb-h, 46px) - var(--bt-h, 74px));
+  transform: translateY(calc(100% + var(--bt-h, 74px) + 8px));
+  transition: transform .2s, height .2s;
+  border-left: 0; border-right: 0; border-top: 1px solid var(--line);
+  border-radius: 14px 14px 0 0; box-shadow: 0 -10px 30px rgba(0,0,0,.5);
+  padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px);
+  z-index: 25;
+}
+body.sheet-mode .panel.open { transform: none; }
+body.sheet-mode.sheet-dragging .panel { transition: none; }
+body.sheet-mode .sheet-handle {
+  display: flex; align-items: center; justify-content: center; flex: none;
+  width: 100%; min-height: 44px; padding: 0; margin: 0; border: 0; background: none; cursor: grab;
+  touch-action: none; -webkit-user-select: none; user-select: none;
+}
+body.sheet-mode .sheet-handle::before { content: ''; width: 40px; height: 5px; border-radius: 3px; background: var(--muted); opacity: .7; }
+body.sheet-mode .sheet-handle:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
+body.sheet-mode .panel[data-detent="peek"] .tab-body { visibility: hidden; }
+
+/* Yazılım klavyesi açık: komut satırı görünür alanın altına taşınır (VisualViewport) */
+body.kb-open .bottom { transform: translateY(calc(-1 * var(--kb-inset, 0px))); position: relative; z-index: 30; }
+@media (max-width: 560px) { body.kb-open .toolbar { visibility: hidden; } }
+
+/* ≥ 44 px dokunma hedefleri (WCAG 2.2 2.5.5 / 2.5.8; Apple HIG 44 pt; Material 48 dp).
+   Yalnız body.touch-ui (birincil işaretçi kaba ya da VCTOUCHUI=1). */
+body.touch-ui .toolbar { grid-template-columns: repeat(2, 44px); }
+body.touch-ui .tool { width: 44px; height: 44px; flex: none; }
+body.touch-ui .tbtn { min-height: 44px; min-width: 44px; justify-content: center; }
+body.touch-ui .icon-btn { width: 44px; height: 44px; }
+body.touch-ui .download-btn { min-height: 44px; min-width: 44px; justify-content: center; }
+body.touch-ui .tab { min-height: 44px; min-width: 44px; padding-left: 10px; padding-right: 10px; }
+body.touch-ui .ltab { min-height: 44px; min-width: 44px; }
+body.touch-ui .btn { min-height: 44px; min-width: 44px; }
+body.touch-ui .link { min-height: 44px; }
+body.touch-ui .menu-list button,
+body.touch-ui .find-results button,
+body.touch-ui .ac-item { min-height: 44px; align-items: center; }
+/* alt çubuktaki eklenti düğmeleri (ör. ek açıklama ölçeği GÖR/OTO) */
+body.touch-ui .status button { min-height: 44px; min-width: 44px; }
+body.touch-ui .layer { grid-template-columns: 44px 44px 44px 1fr auto; min-height: 44px; }
+body.touch-ui .lbtn { width: 44px; height: 44px; }
+body.touch-ui .lbtn svg { width: 20px; height: 20px; }
+/* renk örneği: 24 px görünür kare, 44 px dokunma alanı (saydam kenarlık) */
+body.touch-ui .swatch { width: 44px; height: 44px; border: 10px solid transparent; background-clip: padding-box; box-shadow: inset 0 0 0 1px rgba(255,255,255,.3); }
+body.touch-ui input[type=text], body.touch-ui input[type=number], body.touch-ui input:not([type]), body.touch-ui select, body.touch-ui input[type=range] { min-height: 44px; }
+body.touch-ui .chk { min-height: 44px; }
+body.touch-ui .chk input { width: 22px; height: 22px; }
+body.touch-ui .sym-btn { min-height: 72px; min-width: 44px; }
+/* iOS: 16 px altındaki girdilerde odaklanınca otomatik yakınlaştırma olur */
+body.touch-ui .cmdline input, body.touch-ui input, body.touch-ui select, body.touch-ui textarea { font-size: max(16px, 1em); }
+body.touch-ui .tab-body { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+
+@media (prefers-reduced-motion: reduce) {
+  body.sheet-mode .panel, .panel { transition: none; }
+}

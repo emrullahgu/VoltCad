@@ -1,0 +1,20 @@
+{
+  "Gün ışığı faktörü hesabı başarısız": "昼光率の計算に失敗しました",
+  "Gün ışığı faktörü hesabı iptal edildi": "昼光率の計算がキャンセルされました",
+  "Gün ışığı faktörü hesabı kapatıldı": "昼光率の計算が終了されました",
+  "Gün ışığı faktörü: R, R_fw ve R_cw yansıtma katsayıları gerekli": "昼光率: 反射率 R、R_fw、R_cw が必要です",
+  "Gün ışığı faktörü: alanlar geçersiz (pencere {W} m², toplam {A} m²)": "昼光率: 面積が無効です（窓 {W} m²、合計 {A} m²）",
+  "Gün ışığı faktörü: bilinmeyen komut: {cmd}": "昼光率: 不明なコマンド: {cmd}",
+  "Gün ışığı faktörü: dikdörtgen boyutları geçersiz (genişlik ve yükseklik ≥ 0, uzaklık > 0)": "昼光率: 長方形の寸法が無効です（幅と高さ ≥ 0、距離 > 0）",
+  "Gün ışığı faktörü: engel açısı 0–90° arasında olmalı: {value}": "昼光率: 遮蔽角は 0～90° の範囲である必要があります: {value}",
+  "Gün ışığı faktörü: engel verisi tanınmadı (BVH ya da konum dizisi bekleniyor)": "昼光率: 遮蔽物データを認識できません（BVH または位置配列が必要です）",
+  "Gün ışığı faktörü: gök karanlık, DF tanımsız": "昼光率: 天空が暗いため、DF は定義されません",
+  "Gün ışığı faktörü: görünen gök açısı θ 0–180° arasında olmalı: {value}": "昼光率: 可視天空角 θ は 0～180° の範囲である必要があります: {value}",
+  "Gün ışığı faktörü: kutu odada bütün pencereler aynı duvarda olmalı": "昼光率: 箱形の部屋では、すべての窓が同じ壁にある必要があります",
+  "Gün ışığı faktörü: oda boyutları pozitif olmalı": "昼光率: 部屋の寸法は正の値である必要があります",
+  "Gün ışığı faktörü: pencere duvarın dışına taşıyor": "昼光率: 窓が壁からはみ出しています",
+  "Gün ışığı faktörü: pencere listesi bekleniyor": "昼光率: 窓のリストが必要です",
+  "Gün ışığı faktörü: {i}. pencerenin çokgeni en az üç köşe içermeli": "昼光率: 窓 {i} のポリゴンには少なくとも 3 つの頂点が必要です",
+  "Gün ışığı faktörü: {name} 0 ile 1 arasında olmalı: {value}": "昼光率: {name} は 0～1 の範囲である必要があります: {value}",
+  "Gün ışığı faktörü: {name} üç sayılı bir vektör olmalı": "昼光率: {name} は 3 つの数値からなるベクトルである必要があります"
+}

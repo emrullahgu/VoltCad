@@ -1,0 +1,6 @@
+{
+  "{n} döngüsel blok başvurusu: {list} — kendine dönen ekleme atlandı, döngüdeki bloklar birer kez çizildi": {
+    "one": "{n} zyklischer Blockverweis: {list} — die selbstreferenzierende Einfügung wurde übersprungen; Blöcke im Zyklus werden einmal gezeichnet",
+    "other": "{n} zyklische Blockverweise: {list} — die selbstreferenzierenden Einfügungen wurden übersprungen; Blöcke im Zyklus werden einmal gezeichnet"
+  }
+}

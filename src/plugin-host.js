@@ -32,7 +32,10 @@ export const PERMISSIONS = Object.freeze({
   files: { label: t('Dosyalar'), desc: t('Sizin seçtiğiniz dosyayı okur / kaydeder (her seferinde sorulur) ve kendi küçük depolama alanını kullanır.'), risk: 'orta' },
   'ui-panels': { label: t('Panel'), desc: t('"Eklentiler" sekmesinde kendi panelini (düğme, alan, tablo) gösterir.'), risk: 'düşük' },
   commands: { label: t('Komut ekleme'), desc: t('Manifestte bildirdiği komut adlarını komut satırına ekler.'), risk: 'düşük' },
+  'agent-tools': { label: t('Ajan araçları'), desc: t('Yapay zekâ ajanına okuma ya da öneri aracı ekler; araçlar çizimi doğrudan değiştiremez, öneriler yalnız sizin onayınızla uygulanır.'), risk: 'yüksek', reserved: true },
 });
+// reserved: ad ayrıldı ama protokol yöntemi henüz yok → manifestte reddedilir (izin verilip sonradan anlam kazanmasın).
+// Yöntem eklendiğinde (Dalga 4D, K-A9) reserved kaldırılır; önceden verilmiş onay olamayacağı için yeniden onay sorunu doğmaz.
 export const PERMISSION_NAMES = Object.freeze(Object.keys(PERMISSIONS));
 
 /** Protokol yöntemi → gereken izin (null: izinsiz, ama hız sınırlı) */
@@ -188,6 +191,7 @@ export function validateManifest(m) {
   else {
     for (const p of m.permissions) {
       if (typeof p !== 'string' || !PERMISSIONS[p]) errors.push(t('Bilinmeyen izin: {permission}', { permission: JSON.stringify(p) }));
+      else if (PERMISSIONS[p].reserved) errors.push(t('"{permission}" izni henüz kullanıma açılmadı (ayrılmış ad)', { permission: p }));
       else if (!perms.includes(p)) perms.push(p);
     }
   }
@@ -463,10 +467,19 @@ export function isPathTrusted(p, entries) {
  *   consent: kayıtlı onay {hash, grants} | null; hash: packageHash; enabled: kullanıcı etkin bıraktı mı.
  * Kurallar (docs/features/pluginhost.md): geçersiz imza her zaman engellenir; SECURELOAD=2'de güvenilir olmayan konum
  * engellenir; aynı özetle verilmiş onay varsa sorulmadan yüklenir; aksi hâlde izin onayı sorulur (SECURELOAD=1'de konum uyarısıyla).
+ *   revoked: mağaza iptali (src/store/trust.js revocationStatus sonucu {kind: 'version'|'key', key, reason} | null).
+ *   İptal her şeyden önce gelir (SECURELOAD, güvenilir konum, kayıtlı onay ve "devre dışı" durumu fark etmez):
+ *   {action: 'block', revoked: {kind, key}} döner. action 'block' kalır ki eski çağıranlar da kesin olarak durdursun.
  */
-export function decideLoad({ secureload = 1, inTrustedPath = false, sig = 'none', consent = null, hash = '', enabled = true } = {}) {
+export function decideLoad({ secureload = 1, inTrustedPath = false, sig = 'none', consent = null, hash = '', enabled = true, revoked = null } = {}) {
   const reasons = [], warnings = [];
   const trustedOrigin = !!inTrustedPath || sig === 'valid-trusted';
+  if (revoked) {
+    const kind = revoked.kind === 'key' ? 'key' : 'version';
+    const reason = typeof revoked.reason === 'string' && revoked.reason ? revoked.reason
+      : kind === 'key' ? t('Paketi imzalayan anahtar mağaza tarafından iptal edildi') : t('Bu eklenti sürümü mağaza tarafından iptal edildi');
+    return { action: 'block', revoked: Object.freeze({ kind, key: String(revoked.key ?? '') }), reasons: [reason], warnings, trustedOrigin };
+  }
   if (!enabled) return { action: 'skip', reasons: [t('Devre dışı')], warnings, trustedOrigin };
   if (sig === 'invalid') return { action: 'block', reasons: [t('İmza geçersiz: paket imzalandıktan sonra değiştirilmiş ya da bozuk')], warnings, trustedOrigin };
   if (secureload === 2 && !trustedOrigin) return { action: 'block', reasons: [t('SECURELOAD=2: yalnız güvenilir konumdan (TRUSTEDPATHS) ya da güvenilir anahtarla imzalı eklentiler yüklenir')], warnings, trustedOrigin };

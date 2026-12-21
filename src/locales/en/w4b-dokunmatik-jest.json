@@ -1,0 +1,16 @@
+{
+  "Dokunmatik jestler (çift dokunma, uzun bas, büyüteç, çok parmakla dokunma): 0 kapalı, 1 açık": "Touch gestures (double tap, long press, loupe, multi-finger tap): 0 off, 1 on",
+  "Boş alana çift dokunma: 0 hiçbir şey, 1 sığdır, 2 iki kat yakınlaştır (nesneye çift dokunma düzenler)": "Double tap on empty space: 0 nothing, 1 zoom to extents, 2 zoom in 2× (double tap on an object edits it)",
+  "İki parmakla dokunma geri al, üç parmakla dokunma yinele: 0 kapalı, 1 açık": "Two-finger tap undoes, three-finger tap redoes: 0 off, 1 on",
+  "Kalem kipi: 1 ise kalem kullanılınca parmak yalnız kaydırır/yakınlaştırır ve kalem değerken avuç dokunuşu yok sayılır": "Pen mode: if 1, once a pen is used fingers only pan/zoom, and palm touches are ignored while the pen is down",
+  "Büyüteç: 0 araçta uzun basınca, 1 araçta her dokunuşta (uzun bas gerekmez)": "Loupe: 0 on long press during a tool, 1 on every touch during a tool (no long press needed)",
+  "Dokunmatik arayüzde yakınlaştır/uzaklaştır/sığdır/geri al/yinele/büyüteç düğmeleri: 0 gizli, 1 görünür": "Zoom in/zoom out/zoom extents/undo/redo/loupe buttons in the touch interface: 0 hidden, 1 visible",
+  "Dokunmatik jestler: açık": "Touch gestures: on",
+  "Dokunmatik jestler: kapalı": "Touch gestures: off",
+  "Büyüteç: araçta her dokunuşta": "Loupe: on every touch during a tool",
+  "Büyüteç: araçta uzun basınca": "Loupe: on long press during a tool",
+  "Seçim: {n} nesne (uzun bas: ekle / çıkar)": { "one": "Selection: {n} object (long press: add / remove)", "other": "Selection: {n} objects (long press: add / remove)" },
+  "Büyüteç iptal edildi — nokta konmadı": "Loupe cancelled — no point placed",
+  "Dokunmatik gezinme": "Touch navigation",
+  "Sığdır": "Zoom extents"
+}

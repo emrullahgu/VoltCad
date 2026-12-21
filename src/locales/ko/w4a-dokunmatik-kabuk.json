@@ -1,0 +1,12 @@
+{
+  "Dokunmatik arayüz: otomatik": "터치 인터페이스: 자동",
+  "Dokunmatik arayüz: açık": "터치 인터페이스: 켜기",
+  "Dokunmatik arayüz: kapalı": "터치 인터페이스: 끄기",
+  "Dokunmatik arayüz: 0 otomatik (birincil işaretçi dokunmatikse), 1 her zaman, 2 hiçbir zaman": "터치 인터페이스: 0 자동(기본 포인터가 터치인 경우), 1 항상, 2 사용 안 함",
+  "Dokunma hedefi denetimi: {checked} hedefin tümü ≥ {min} px": "터치 대상 검사: 대상 {checked}개 모두 ≥ {min} px",
+  "Dokunma hedefi denetimi: {checked} hedeften {n} tanesi {min} px altında": "터치 대상 검사: 대상 {checked}개 중 {n}개가 {min} px 미만",
+  "Panel: küçük": "패널: 작게",
+  "Panel: yarım": "패널: 절반",
+  "Panel: tam": "패널: 전체",
+  "Paneli boyutlandır (dokunun ya da sürükleyin; ↑/↓ tuşları)": "패널 크기 조정(탭하거나 끌기, ↑/↓ 키)"
+}

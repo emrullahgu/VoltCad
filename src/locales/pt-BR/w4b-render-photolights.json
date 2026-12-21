@@ -1,0 +1,21 @@
+{
+  "\"{name}\": ışık çarpanı sıfır (akı ölçeği, lamba seti ya da TILT); ışık kapalı": "\"{name}\": o multiplicador de luz é zero (escala de fluxo, conjunto de lâmpadas ou TILT); a luz está desligada",
+  "\"{name}\": L3D ağında ışık yayan nesne yok; ışık ekleme noktasında": "\"{name}\": a malha L3D não tem objeto emissor de luz; luz posicionada no ponto de inserção",
+  "Armatür {n}: tip ya da fotometri yok; ışık üretilmedi": "Luminária {n}: sem tipo ou fotometria; nenhuma luz criada",
+  "Armatür {n}: {message}": "Luminária {n}: {message}",
+  "IES yazıcı: sayı geçersiz ({v})": "Gravador IES: número inválido ({v})",
+  "IES yazıcı: bilinmeyen simetri türü \"{sym}\"": "Gravador IES: tipo de simetria desconhecido \"{sym}\"",
+  "IES yazıcı: fotometri verisi yok ya da eksik": "Gravador IES: dados fotométricos ausentes ou incompletos",
+  "IES yazıcı: düşey açılar 0 ya da 90°'de başlayıp 90 ya da 180°'de bitmeli (dosyada {g0}…{gL}°)": "Gravador IES: os ângulos verticais devem começar em 0 ou 90° e terminar em 90 ou 180° (o arquivo tem {g0}…{gL}°)",
+  "IES yazıcı: geçersiz ölçek yok sayıldı ({v})": "Gravador IES: escala inválida ignorada ({v})",
+  "IES yazıcı: lamba akısı yok; mutlak fotometri (−1) yazıldı": "Gravador IES: sem fluxo de lâmpada; fotometria absoluta (−1) gravada",
+  "IES yazıcı: ışık yayan alan boyutu yok; açıklık 0 (nokta kaynak) yazıldı": "Gravador IES: sem dimensões da área luminosa; abertura gravada como 0 (fonte pontual)",
+  "IES yazıcı: zorunlu [{key}] anahtarı boştu; N/A yazıldı": "Gravador IES: a palavra-chave obrigatória [{key}] estava vazia; N/A gravado",
+  "IES yazıcı: TILT tablosu yazılmadı (TILT=NONE)": "Gravador IES: tabela TILT não gravada (TILT=NONE)",
+  "Kaynak dosya: {w}": "Arquivo de origem: {w}",
+  "Işık sınırı ({max}) aşıldı; {n} armatür ışığı eklenmedi": "Limite de luzes ({max}) excedido; {n} luz(es) de luminária não foram adicionadas",
+  "Fotometrik ışık üst verisi büyük; üretim değerleri saklanmadı (yeniden üretimde çizimdeki kısma ve grup yazılır)": "Os metadados das luzes fotométricas são grandes; os valores gerados não foram armazenados (ao gerar novamente, a dimerização e o grupo do desenho são gravados)",
+  "Fotometrik ışık üst verisi sahne ek alanı sınırını aşıyor; ışık başına üst veri yazılmadı": "Os metadados das luzes fotométricas excedem o limite de dados extras da cena; os metadados por luz não foram gravados",
+  "Fotometrik ışık üst verisi yazılmadı (sahne ek alanı dolu)": "Os metadados das luzes fotométricas não foram gravados (dados extras da cena cheios)",
+  "IES yazıcı: geçersiz dosya üretim türü yok sayıldı ({v}); {d} yazıldı": "Gravador IES: tipo de geração de arquivo inválido ignorado ({v}); {d} gravado"
+}

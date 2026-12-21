@@ -1,0 +1,20 @@
+{
+  "Kesirli indeks: alt sınır aşıldı": "Bruchindex: Untergrenze überschritten",
+  "Kesirli indeks: geçersiz anahtar {k}": "Bruchindex: ungültiger Schlüssel {k}",
+  "Kesirli indeks: {a} ≥ {b}": "Bruchindex: {a} ≥ {b}",
+  "Kesirli indeks: üst sınır aşıldı": "Bruchindex: Obergrenze überschritten",
+  "Ortak çalışma alanı: geçersiz anahtar": "Kollaborationsfeld: ungültiger Schlüssel",
+  "Ortak çalışma alanı: geçersiz kapsam {scope}": "Kollaborationsfeld: ungültiger Geltungsbereich {scope}",
+  "Ortak çalışma alanı: nesne alanı {key} eklenti ad alanında olmalı (alt çizgiyle başlamalı ya da eklenti.alan biçiminde)": "Kollaborationsfeld: Das Objektfeld {key} muss in einem Plug-in-Namensraum liegen (mit einem Unterstrich beginnen oder die Form plugin.feld haben)",
+  "Ortak çalışma alanı: {key} yerleşik bir alandır": "Kollaborationsfeld: {key} ist ein integriertes Feld",
+  "Ortak çalışma alanı: {key} zaten kayıtlı": "Kollaborationsfeld: {key} ist bereits registriert",
+  "Ortak çalışma: belgenin kalıcı kimliği (UID) yok": "Zusammenarbeit: Die Zeichnung hat keine dauerhafte ID (UID)",
+  "Ortak çalışma: blob özeti tutmuyor ({key})": "Zusammenarbeit: Blob-Hash stimmt nicht überein ({key})",
+  "Ortak çalışma: geçersiz blob": "Zusammenarbeit: ungültiger Blob",
+  "Ortak çalışma: geçersiz güncelleme ({msg})": "Zusammenarbeit: ungültige Aktualisierung ({msg})",
+  "Ortak çalışma: geçersiz proje verisi": "Zusammenarbeit: ungültige Projektdaten",
+  "Ortak çalışma: güncelleme ikili olmalı": "Zusammenarbeit: Aktualisierung muss binär sein",
+  "Ortak çalışma: ikili değer bekleniyordu": "Zusammenarbeit: Binärwert erwartet",
+  "Ortak çalışma: model sürümü {v} bu sürümden yeni": "Zusammenarbeit: Modellversion {v} ist neuer als diese Version",
+  "Ortak çalışma: nesne UID eksik ya da yinelenmiş ({uid})": "Zusammenarbeit: Objekt-UID fehlt oder ist doppelt vorhanden ({uid})"
+}

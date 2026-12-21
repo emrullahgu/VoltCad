@@ -1,0 +1,20 @@
+{
+  "Gün ışığı faktörü hesabı başarısız": "Falha no cálculo do fator de luz natural",
+  "Gün ışığı faktörü hesabı iptal edildi": "Cálculo do fator de luz natural cancelado",
+  "Gün ışığı faktörü hesabı kapatıldı": "Cálculo do fator de luz natural encerrado",
+  "Gün ışığı faktörü: R, R_fw ve R_cw yansıtma katsayıları gerekli": "Fator de luz natural: as refletâncias R, R_fw e R_cw são obrigatórias",
+  "Gün ışığı faktörü: alanlar geçersiz (pencere {W} m², toplam {A} m²)": "Fator de luz natural: áreas inválidas (janela {W} m², total {A} m²)",
+  "Gün ışığı faktörü: bilinmeyen komut: {cmd}": "Fator de luz natural: comando desconhecido: {cmd}",
+  "Gün ışığı faktörü: dikdörtgen boyutları geçersiz (genişlik ve yükseklik ≥ 0, uzaklık > 0)": "Fator de luz natural: dimensões do retângulo inválidas (largura e altura ≥ 0, distância > 0)",
+  "Gün ışığı faktörü: engel açısı 0–90° arasında olmalı: {value}": "Fator de luz natural: o ângulo de obstrução deve estar entre 0 e 90°: {value}",
+  "Gün ışığı faktörü: engel verisi tanınmadı (BVH ya da konum dizisi bekleniyor)": "Fator de luz natural: dados de obstrução não reconhecidos (esperado BVH ou array de posições)",
+  "Gün ışığı faktörü: gök karanlık, DF tanımsız": "Fator de luz natural: o céu está escuro, DF indefinido",
+  "Gün ışığı faktörü: görünen gök açısı θ 0–180° arasında olmalı: {value}": "Fator de luz natural: o ângulo de céu visível θ deve estar entre 0 e 180°: {value}",
+  "Gün ışığı faktörü: kutu odada bütün pencereler aynı duvarda olmalı": "Fator de luz natural: em um recinto caixa, todas as janelas devem estar na mesma parede",
+  "Gün ışığı faktörü: oda boyutları pozitif olmalı": "Fator de luz natural: as dimensões do recinto devem ser positivas",
+  "Gün ışığı faktörü: pencere duvarın dışına taşıyor": "Fator de luz natural: a janela ultrapassa os limites da parede",
+  "Gün ışığı faktörü: pencere listesi bekleniyor": "Fator de luz natural: é esperada uma lista de janelas",
+  "Gün ışığı faktörü: {i}. pencerenin çokgeni en az üç köşe içermeli": "Fator de luz natural: o polígono da janela {i} deve ter pelo menos três vértices",
+  "Gün ışığı faktörü: {name} 0 ile 1 arasında olmalı: {value}": "Fator de luz natural: {name} deve estar entre 0 e 1: {value}",
+  "Gün ışığı faktörü: {name} üç sayılı bir vektör olmalı": "Fator de luz natural: {name} deve ser um vetor de três números"
+}

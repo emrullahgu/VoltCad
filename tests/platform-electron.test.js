@@ -21,7 +21,7 @@ function withPlatform(p, fn) {
 
 /** main.cjs'yi sahte electron ile yükler; whenReady elle çözülür (macOS'ta open-file hazır olmadan önce gelebilir) */
 function loadMain(tmp, { argv } = {}) {
-  const appOn = {}, wcOn = {}, sent = [], menus = [], calls = { focus: 0, restore: 0 };
+  const appOn = {}, wcOn = {}, ipcOn = {}, sent = [], menus = [], calls = { focus: 0, restore: 0 };
   let ready;
   const readyP = new Promise((r) => { ready = r; });
   const fakeWin = {
@@ -35,7 +35,7 @@ function loadMain(tmp, { argv } = {}) {
       on: (n, f) => { appOn[n] = f; }, whenReady: () => readyP,
     },
     protocol: { registerSchemesAsPrivileged() {}, handle() {} },
-    ipcMain: { handle() {}, on() {} },
+    ipcMain: { handle() {}, on: (n, f) => { ipcOn[n] = f; } },
     dialog: { showErrorBox: (t, m) => { throw new Error(`${t}: ${m}`); } },
     BrowserWindow: function () { return fakeWin; }, shell: {}, net: {},
     Menu: { setApplicationMenu: (m) => menus.push(m), buildFromTemplate: (tpl) => ({ tpl }) },
@@ -49,7 +49,8 @@ function loadMain(tmp, { argv } = {}) {
     async start() { // hazır olayı: menü + argv; ardından pencere yüklenir
       if (argv) process.argv = argv;
       try { ready(); await tick(); await tick(); } finally { process.argv = origArgv; }
-      wcOn['did-finish-load']();
+      wcOn['did-start-loading']?.(); wcOn['did-finish-load']?.();
+      ipcOn['renderer-ready']({ sender: fakeWin.webContents }); // src/main.js abone oldu (desktop.rendererReady)
     },
     openFile(p) { let prevented = false; appOn['open-file']({ preventDefault: () => { prevented = true; } }, p); return prevented; },
     opened: () => sent.filter(([ch]) => ch === 'open-file').map(([, d]) => d.path),
@@ -132,11 +133,13 @@ let yaml = null;
 try { yaml = require('js-yaml'); } catch { /* electron-builder ile gelir; yoksa atlanır */ }
 const wf = (n) => yaml.load(fs.readFileSync(new URL(`../.github/workflows/${n}`, import.meta.url), 'utf8'));
 
-test('iş akışları: sürüm paketleri CI\'yı (pdfinfo + Windows C:\\tmp kurulumu dahil) çağırır, kendi başına npm test koşmaz', { skip: !yaml && 'js-yaml yok' }, () => {
+test('iş akışları: sürüm paketleri CI\'yı (poppler kurulumu dahil) çağırır, kendi başına npm test koşmaz', { skip: !yaml && 'js-yaml yok' }, () => {
   const ci = wf('ci.yml'), rel = wf('release.yml');
   assert.ok('workflow_call' in ci.on);
   const names = ci.jobs.test.steps.map((s) => `${s.name || ''} ${s.run || ''}`);
-  assert.ok(names.some((s) => /poppler-utils/.test(s)) && names.some((s) => /brew install poppler/.test(s)) && names.some((s) => /mingw-w64-x86_64-poppler/.test(s) && /C:\\tmp/.test(s)));
+  assert.ok(names.some((s) => /poppler-utils/.test(s)) && names.some((s) => /brew install poppler/.test(s)) && names.some((s) => /mingw-w64-x86_64-poppler/.test(s)));
+  // testler sabit /tmp kullanmaz (tests/tests-portable.test.js): Windows'ta C:\tmp oluşturma adımı gereksiz
+  assert.ok(!names.some((s) => /C:\\tmp/.test(s)));
   assert.equal(rel.jobs.ci.uses, './.github/workflows/ci.yml');
   assert.equal(rel.jobs.build.needs, 'ci');
   assert.ok(!rel.jobs.build.steps.some((s) => /npm test/.test(s.run || '')));

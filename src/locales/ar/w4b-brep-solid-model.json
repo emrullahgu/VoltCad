@@ -1,0 +1,43 @@
+{
+  " — Uyarı: {n} katının kesin B-rep verisi düştü (ağ boolean'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.": {
+    "zero": " — تحذير: لم تُفقد بيانات B-rep الدقيقة لأي مجسم ({n}) (عملية بوليانية على الشبكة)؛ النتيجة مجسم شبكي. للعمليات الدقيقة استخدم وحدة B-rep: الأمر OCCT.",
+    "one": " — تحذير: فُقدت بيانات B-rep الدقيقة لمجسم واحد ({n}) (عملية بوليانية على الشبكة)؛ النتيجة مجسم شبكي. للعمليات الدقيقة استخدم وحدة B-rep: الأمر OCCT.",
+    "two": " — تحذير: فُقدت بيانات B-rep الدقيقة لمجسمين ({n}) (عملية بوليانية على الشبكة)؛ النتيجة مجسم شبكي. للعمليات الدقيقة استخدم وحدة B-rep: الأمر OCCT.",
+    "few": " — تحذير: فُقدت بيانات B-rep الدقيقة لـ {n} مجسمات (عملية بوليانية على الشبكة)؛ النتيجة مجسم شبكي. للعمليات الدقيقة استخدم وحدة B-rep: الأمر OCCT.",
+    "many": " — تحذير: فُقدت بيانات B-rep الدقيقة لـ {n} مجسمًا (عملية بوليانية على الشبكة)؛ النتيجة مجسم شبكي. للعمليات الدقيقة استخدم وحدة B-rep: الأمر OCCT.",
+    "other": " — تحذير: فُقدت بيانات B-rep الدقيقة لـ {n} مجسم (عملية بوليانية على الشبكة)؛ النتيجة مجسم شبكي. للعمليات الدقيقة استخدم وحدة B-rep: الأمر OCCT."
+  },
+  "OCCT ölçümü": "قياس OCCT",
+  "OCCT önbelleği": "ذاكرة OCCT المؤقتة",
+  "Kesin (B-rep, {src}):": "دقيق (B-rep، {src}):",
+  "  Hacim: {v} (ağ: {m})": "  الحجم: {v} (الشبكة: {m})",
+  "  Yüzey alanı: {v} (ağ: {m})": "  مساحة السطح: {v} (الشبكة: {m})",
+  "  Yüzey alanı: kesin değer bu dönüşümde önbellekten çıkarılamıyor (ağ: {m})": "  مساحة السطح: لا يمكن اشتقاق القيمة الدقيقة من الذاكرة المؤقتة لهذا التحويل (الشبكة: {m})",
+  "  Kütle merkezi: {v}": "  مركز الكتلة: {v}",
+  "  Atalet momentleri (kütle merkezine göre, ρ = 1): Ixx {xx}, Iyy {yy}, Izz {zz}": "  عزوم القصور الذاتي (حول مركز الكتلة، ρ = 1): Ixx {xx}، Iyy {yy}، Izz {zz}",
+  "  Atalet çarpımları: Ixy {xy}, Iyz {yz}, Izx {zx}": "  حواصل ضرب القصور الذاتي: Ixy {xy}، Iyz {yz}، Izx {zx}",
+  "  Asal momentler: {v}": "  العزوم الرئيسية: {v}",
+  "  Dönme yarıçapları: {v}": "  أنصاف أقطار التدويم: {v}",
+  "B-rep verisi bu ağa ait değil ya da okunamadı: ağ değerleri gösteriliyor.": "بيانات B-rep لا تخص هذه الشبكة أو تعذّرت قراءتها: تُعرض قيم الشبكة.",
+  "B-rep: yok (ağ katısı; değerler üçgen ağından)": "B-rep: غير موجود (مجسم شبكي؛ القيم من الشبكة المثلثية)",
+  "Bu dönüşümde alan/atalet önbellekten çıkarılamıyor. Kesin değer için B-rep modülünü kurun: OCCT komutu.": "لا يمكن اشتقاق المساحة/القصور الذاتي من الذاكرة المؤقتة لهذا التحويل. للحصول على قيم دقيقة ثبّت وحدة B-rep: الأمر OCCT.",
+  "KATIBREP: seçimde B-rep verili katı yok": "KATIBREP: لا يوجد في التحديد مجسم يحتوي على بيانات B-rep",
+  "B-rep verisini sil": "حذف بيانات B-rep",
+  "KATIBREP: {n} katının B-rep verisi silindi (ağ katısı olarak kaldı)": {
+    "zero": "KATIBREP: لم تُحذف بيانات B-rep لأي مجسم ({n})",
+    "one": "KATIBREP: حُذفت بيانات B-rep لمجسم واحد ({n}) (بقي مجسمًا شبكيًا)",
+    "two": "KATIBREP: حُذفت بيانات B-rep لمجسمين ({n}) (بقيا مجسمين شبكيين)",
+    "few": "KATIBREP: حُذفت بيانات B-rep لـ {n} مجسمات (بقيت مجسمات شبكية)",
+    "many": "KATIBREP: حُذفت بيانات B-rep لـ {n} مجسمًا (بقيت مجسمات شبكية)",
+    "other": "KATIBREP: حُذفت بيانات B-rep لـ {n} مجسم (بقيت مجسمات شبكية)"
+  },
+  "Katı: {n} · B-rep verili: {b} ({kb} KiB)": "المجسمات: {n} · مع B-rep: {b} ({kb} KiB)",
+  "Kullanılamayan B-rep: {n} (ağ değiştirilmiş ya da veri okunamıyor; ağ kullanılır)": "B-rep غير قابل للاستخدام: {n} (تغيّرت الشبكة أو تتعذر قراءة البيانات؛ تُستخدم الشبكة)",
+  "B-rep modülü (OCCT): yüklü": "وحدة B-rep ‏(OCCT): محمّلة",
+  "B-rep modülü (OCCT): yüklü değil — katılar ağla çizilir, MASSPROP önbellekteki kesin değerleri kullanır. Kurmak için: OCCT komutu.": "وحدة B-rep ‏(OCCT): غير محمّلة — تُرسم المجسمات من شبكتها، ويستخدم MASSPROP القيم الدقيقة المخزّنة مؤقتًا. للتثبيت: الأمر OCCT.",
+  "3B katı: B-rep durumu (KATIBREP)": "مجسم ثلاثي الأبعاد: حالة B-rep ‏(KATIBREP)",
+  "Katı B-rep durumu": "حالة B-rep للمجسم",
+  "Seçimin B-rep verisini sil": "حذف بيانات B-rep للتحديد",
+  "B-rep modülü (OCCT)…": "وحدة B-rep ‏(OCCT)…",
+  "Katının B-rep verisi bulunamadı (ağıyla açıldı): {path}": "لم يتم العثور على بيانات B-rep لمجسم (فُتح بشبكته): {path}"
+}

@@ -1,0 +1,135 @@
+{
+  "schema": "voltcad.store-catalog/1",
+  "catalogVersion": 7,
+  "generatedAt": "2026-12-14T09:00:00Z",
+  "expires": "2027-01-14T09:00:00Z",
+  "publishers": [
+    {
+      "id": "tr.ornek",
+      "name": "Örnek Yayımcı (kurgusal)",
+      "prefixes": [
+        "tr.ornek"
+      ],
+      "keys": [
+        {
+          "keyid": "34750f98bd59fcfc946da45aaabe933be154a4b5094e1c4abf42866505f3c97e",
+          "publicKey": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w="
+        }
+      ],
+      "homepage": "https://ornek.invalid/"
+    }
+  ],
+  "plugins": [
+    {
+      "id": "tr.ornek.sayac",
+      "publisher": "tr.ornek",
+      "name": "Örnek nesne sayacı",
+      "summary": "Nesneleri türe göre sayar (kurgusal örnek).",
+      "license": "GPL-3.0-or-later",
+      "source": "https://kod.ornek.invalid/tr.ornek/sayac",
+      "tags": [
+        "ornek",
+        "sayac"
+      ],
+      "versions": [
+        {
+          "version": "0.9.0",
+          "apiVersion": 1,
+          "minAppVersion": "0.7.0",
+          "published": "2026-11-01T12:00:00Z",
+          "url": "https://indir.ornek.invalid/tr.ornek.sayac-0.9.0.js",
+          "size": 1000,
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "permissions": [
+            "read-drawing"
+          ],
+          "yanked": {
+            "reason": "Sayım hatası"
+          }
+        },
+        {
+          "version": "1.0.0",
+          "apiVersion": 1,
+          "minAppVersion": "0.8.0",
+          "published": "2026-12-01T12:00:00Z",
+          "url": "https://indir.ornek.invalid/tr.ornek.sayac-1.0.0.js",
+          "size": 1947,
+          "sha256": "3fec29105adf91a3c970eab46b4f9e44fd1c49443fd11e3883b0d3a8b7cd88f7",
+          "packageHash": "3772e7bbe1bd1ca613d44cf6cb3d52ad725bfe686a855f47d7abfe28aa7d9f75",
+          "permissions": [
+            "read-drawing",
+            "commands",
+            "ui-panels"
+          ]
+        },
+        {
+          "version": "1.1.0-beta.1",
+          "apiVersion": 1,
+          "minAppVersion": "0.8.0",
+          "published": "2026-12-10T12:00:00+03:00",
+          "url": "https://indir.ornek.invalid/tr.ornek.sayac-1.1.0-beta.1.js",
+          "size": 1200,
+          "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "permissions": [
+            "read-drawing",
+            "commands",
+            "ui-panels"
+          ]
+        },
+        {
+          "version": "1000000.0.0",
+          "apiVersion": 2,
+          "minAppVersion": "0.9.0",
+          "published": "2026-12-12T12:00:00Z",
+          "url": "https://indir.ornek.invalid/tr.ornek.sayac-2.0.0.js",
+          "size": 1300,
+          "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "permissions": [
+            "read-drawing",
+            "commands",
+            "ui-panels"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tr.ornek.hava",
+      "publisher": "tr.ornek",
+      "name": "Örnek hava verisi",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://kod.ornek.invalid/tr.ornek/hava",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "apiVersion": 1,
+          "minAppVersion": "0.8.0",
+          "maxAppVersion": "1.0.0",
+          "published": "2026-12-02T08:30:00.5Z",
+          "url": "https://indir.ornek.invalid/tr.ornek.hava-1.0.0.js",
+          "size": 2048,
+          "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "permissions": [
+            "network",
+            "ui-panels"
+          ],
+          "network": [
+            "https://veri.ornek.invalid"
+          ],
+          "changelog": "İlk sürüm."
+        }
+      ]
+    }
+  ],
+  "revocations": {
+    "versions": [
+      "tr.ornek.sayac@0.8.0"
+    ],
+    "keys": []
+  },
+  "signatures": [
+    {
+      "keyid": "6a3803d5f059902a1c6dafbc9ba4729212f7caac08634cc3ae76b27529f03827",
+      "sig": "sBqZRa50zYeQ+em+ip5e/utGTdvur4D1BqCZ2mGUzNrhStINWIH0tjOpYSzO7STVM2p6J9dUzRyxigzNLDloBw=="
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "Çık": "退出",
+  "Ayrı profille aç": "使用单独的配置文件打开",
+  "Profil sürüm uyuşmazlığı": "配置文件版本不匹配",
+  "Bu kullanıcı profili daha yeni bir VoltCAD sürümüyle kullanılmış.": "此用户配置文件已被更新版本的 VoltCAD 使用过。",
+  "Profil en son VoltCAD {app} (Electron {newer}) ile açıldı; bu sürüm Electron {current} kullanıyor. Profili bu eski sürümle açmak yerel kurtarma verisini (otomatik kayıt kurtarma, eklenti ve geçmiş verileri) siler.\n\nGüvenli seçenek: çıkın ve güncel VoltCAD sürümünü kullanın. \"Ayrı profille aç\" bu sürümü ayrı bir profil klasörüyle başlatır; mevcut profile dokunulmaz.\n\nMevcut profil: {profile}\nAyrı profil: {sibling}": "该配置文件上次由 VoltCAD {app} (Electron {newer}) 打开；此版本使用 Electron {current}。使用此旧版本打开该配置文件将删除本地恢复数据（自动保存恢复、插件和历史记录数据）。\n\n安全选项：退出并使用最新版本的 VoltCAD。“使用单独的配置文件打开”将以单独的配置文件夹启动此版本；现有配置文件不受影响。\n\n现有配置文件：{profile}\n单独的配置文件：{sibling}",
+  "Kullanıcı profili güvenle açılamadı; VoltCAD kapatılıyor.\n\n{error}": "无法安全打开用户配置文件；VoltCAD 即将关闭。\n\n{error}"
+}

@@ -1,0 +1,18 @@
+{
+  "Komut paleti": "命令面板",
+  "Dokunmatik arayüz": "触控界面",
+  "Dokunma hedefi denetimi": "触控目标检查",
+  "eklenti": "插件",
+  "menü": "菜单",
+  "İnceleme modunda bu komut kullanılamaz: {cmd}": "在审阅模式下无法使用此命令：{cmd}",
+  "Komut çalıştırılamadı: {msg}": "无法运行命令：{msg}",
+  "Seçenek çipleri ve komut paleti düğmesi: 0 otomatik (dokunmatik arayüzde), 1 her zaman, 2 hiçbir zaman": "选项标签和命令面板按钮：0 自动（在触控界面中），1 始终，2 从不",
+  "Komut ya da açıklama yazın (ör. daire, ÇİZGİ, olcu)": "输入命令或说明（例如 daire、ÇİZGİ、olcu）",
+  "Kapat (Esc)": "关闭 (Esc)",
+  "Eşleşen komut yok": "没有匹配的命令",
+  "{n} komut": { "other": "{n} 个命令" },
+  "İnceleme modu: {n} komut gizlendi": { "other": "审阅模式：已隐藏 {n} 个命令" },
+  "varsayılan seçenek": "默认选项",
+  "Komut seçenekleri": "命令选项",
+  "Komut paleti (KOMUTARA)": "命令面板 (KOMUTARA)"
+}

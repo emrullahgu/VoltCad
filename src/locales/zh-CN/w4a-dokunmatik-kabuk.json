@@ -1,0 +1,12 @@
+{
+  "Dokunmatik arayüz: otomatik": "触控界面：自动",
+  "Dokunmatik arayüz: açık": "触控界面：开",
+  "Dokunmatik arayüz: kapalı": "触控界面：关",
+  "Dokunmatik arayüz: 0 otomatik (birincil işaretçi dokunmatikse), 1 her zaman, 2 hiçbir zaman": "触控界面：0 自动（如果主指针为触控），1 始终，2 从不",
+  "Dokunma hedefi denetimi: {checked} hedefin tümü ≥ {min} px": "触控目标检查：全部 {checked} 个目标均 ≥ {min} px",
+  "Dokunma hedefi denetimi: {checked} hedeften {n} tanesi {min} px altında": "触控目标检查：{checked} 个目标中有 {n} 个小于 {min} px",
+  "Panel: küçük": "面板：小",
+  "Panel: yarım": "面板：半屏",
+  "Panel: tam": "面板：全屏",
+  "Paneli boyutlandır (dokunun ya da sürükleyin; ↑/↓ tuşları)": "调整面板大小（点按或拖动；↑/↓ 键）"
+}

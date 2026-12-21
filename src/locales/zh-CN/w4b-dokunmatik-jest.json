@@ -1,0 +1,16 @@
+{
+  "Dokunmatik jestler (çift dokunma, uzun bas, büyüteç, çok parmakla dokunma): 0 kapalı, 1 açık": "触控手势（双击、长按、放大镜、多指点击）：0 关，1 开",
+  "Boş alana çift dokunma: 0 hiçbir şey, 1 sığdır, 2 iki kat yakınlaştır (nesneye çift dokunma düzenler)": "双击空白处：0 无操作，1 范围缩放，2 放大 2 倍（双击对象将编辑该对象）",
+  "İki parmakla dokunma geri al, üç parmakla dokunma yinele: 0 kapalı, 1 açık": "双指点击撤消，三指点击重做：0 关，1 开",
+  "Kalem kipi: 1 ise kalem kullanılınca parmak yalnız kaydırır/yakınlaştırır ve kalem değerken avuç dokunuşu yok sayılır": "手写笔模式：为 1 时，使用手写笔后手指仅用于平移/缩放，且手写笔接触屏幕时忽略手掌触摸",
+  "Büyüteç: 0 araçta uzun basınca, 1 araçta her dokunuşta (uzun bas gerekmez)": "放大镜：0 在工具中长按时显示，1 在工具中每次触摸时显示（无需长按）",
+  "Dokunmatik arayüzde yakınlaştır/uzaklaştır/sığdır/geri al/yinele/büyüteç düğmeleri: 0 gizli, 1 görünür": "触控界面中的放大/缩小/范围缩放/撤消/重做/放大镜按钮：0 隐藏，1 可见",
+  "Dokunmatik jestler: açık": "触控手势：开",
+  "Dokunmatik jestler: kapalı": "触控手势：关",
+  "Büyüteç: araçta her dokunuşta": "放大镜：在工具中每次触摸时",
+  "Büyüteç: araçta uzun basınca": "放大镜：在工具中长按时",
+  "Seçim: {n} nesne (uzun bas: ekle / çıkar)": { "other": "选择集：{n} 个对象（长按：添加 / 删除）" },
+  "Büyüteç iptal edildi — nokta konmadı": "放大镜已取消 — 未放置点",
+  "Dokunmatik gezinme": "触控导航",
+  "Sığdır": "范围缩放"
+}

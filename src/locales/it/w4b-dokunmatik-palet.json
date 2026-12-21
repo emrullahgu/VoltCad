@@ -1,0 +1,18 @@
+{
+  "Komut paleti": "Tavolozza dei comandi",
+  "Dokunmatik arayüz": "Interfaccia touch",
+  "Dokunma hedefi denetimi": "Verifica delle aree di tocco",
+  "eklenti": "plugin",
+  "menü": "menu",
+  "İnceleme modunda bu komut kullanılamaz: {cmd}": "Questo comando non è disponibile in modalità revisione: {cmd}",
+  "Komut çalıştırılamadı: {msg}": "Impossibile eseguire il comando: {msg}",
+  "Seçenek çipleri ve komut paleti düğmesi: 0 otomatik (dokunmatik arayüzde), 1 her zaman, 2 hiçbir zaman": "Chip delle opzioni e pulsante della tavolozza dei comandi: 0 automatico (nell'interfaccia touch), 1 sempre, 2 mai",
+  "Komut ya da açıklama yazın (ör. daire, ÇİZGİ, olcu)": "Digitare un comando o una descrizione (es. daire, ÇİZGİ, olcu)",
+  "Kapat (Esc)": "Chiudi (Esc)",
+  "Eşleşen komut yok": "Nessun comando corrispondente",
+  "{n} komut": { "one": "{n} comando", "many": "{n} comandi", "other": "{n} comandi" },
+  "İnceleme modu: {n} komut gizlendi": { "one": "Modalità revisione: {n} comando nascosto", "many": "Modalità revisione: {n} comandi nascosti", "other": "Modalità revisione: {n} comandi nascosti" },
+  "varsayılan seçenek": "opzione predefinita",
+  "Komut seçenekleri": "Opzioni del comando",
+  "Komut paleti (KOMUTARA)": "Tavolozza dei comandi (KOMUTARA)"
+}

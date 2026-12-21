@@ -1,0 +1,21 @@
+{
+  "\"{name}\": ışık çarpanı sıfır (akı ölçeği, lamba seti ya da TILT); ışık kapalı": "\"{name}\": mnożnik światła wynosi zero (skala strumienia, zestaw lamp lub TILT); światło jest wyłączone",
+  "\"{name}\": L3D ağında ışık yayan nesne yok; ışık ekleme noktasında": "\"{name}\": siatka L3D nie zawiera obiektu emitującego światło; światło umieszczono w punkcie wstawienia",
+  "Armatür {n}: tip ya da fotometri yok; ışık üretilmedi": "Oprawa {n}: brak typu lub fotometrii; nie utworzono światła",
+  "Armatür {n}: {message}": "Oprawa {n}: {message}",
+  "IES yazıcı: sayı geçersiz ({v})": "Zapis IES: nieprawidłowa liczba ({v})",
+  "IES yazıcı: bilinmeyen simetri türü \"{sym}\"": "Zapis IES: nieznany typ symetrii \"{sym}\"",
+  "IES yazıcı: fotometri verisi yok ya da eksik": "Zapis IES: brak danych fotometrycznych lub są one niekompletne",
+  "IES yazıcı: düşey açılar 0 ya da 90°'de başlayıp 90 ya da 180°'de bitmeli (dosyada {g0}…{gL}°)": "Zapis IES: kąty pionowe muszą zaczynać się od 0 lub 90° i kończyć na 90 lub 180° (w pliku {g0}…{gL}°)",
+  "IES yazıcı: geçersiz ölçek yok sayıldı ({v})": "Zapis IES: zignorowano nieprawidłową skalę ({v})",
+  "IES yazıcı: lamba akısı yok; mutlak fotometri (−1) yazıldı": "Zapis IES: brak strumienia lampy; zapisano fotometrię bezwzględną (−1)",
+  "IES yazıcı: ışık yayan alan boyutu yok; açıklık 0 (nokta kaynak) yazıldı": "Zapis IES: brak wymiarów powierzchni świecącej; zapisano otwór 0 (źródło punktowe)",
+  "IES yazıcı: zorunlu [{key}] anahtarı boştu; N/A yazıldı": "Zapis IES: wymagane słowo kluczowe [{key}] było puste; zapisano N/A",
+  "IES yazıcı: TILT tablosu yazılmadı (TILT=NONE)": "Zapis IES: nie zapisano tabeli TILT (TILT=NONE)",
+  "Kaynak dosya: {w}": "Plik źródłowy: {w}",
+  "Işık sınırı ({max}) aşıldı; {n} armatür ışığı eklenmedi": "Przekroczono limit świateł ({max}); nie dodano świateł opraw: {n}",
+  "Fotometrik ışık üst verisi büyük; üretim değerleri saklanmadı (yeniden üretimde çizimdeki kısma ve grup yazılır)": "Metadane świateł fotometrycznych są duże; nie zapisano wartości generowania (przy ponownym generowaniu zapisywane są ściemnienie i grupa z rysunku)",
+  "Fotometrik ışık üst verisi sahne ek alanı sınırını aşıyor; ışık başına üst veri yazılmadı": "Metadane świateł fotometrycznych przekraczają limit pól dodatkowych sceny; nie zapisano metadanych poszczególnych świateł",
+  "Fotometrik ışık üst verisi yazılmadı (sahne ek alanı dolu)": "Nie zapisano metadanych świateł fotometrycznych (pola dodatkowe sceny są pełne)",
+  "IES yazıcı: geçersiz dosya üretim türü yok sayıldı ({v}); {d} yazıldı": "Zapis IES: zignorowano nieprawidłowy typ generowania pliku ({v}); zapisano {d}"
+}

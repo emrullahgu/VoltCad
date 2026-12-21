@@ -1,0 +1,14 @@
+{
+  "Bakım katsayısı 0 ile 1 arasında olmalı": "保守率は 0～1 の範囲である必要があります",
+  "Bakım katsayısı verilmedi, MF = 1 alındı": "保守率が指定されていないため、MF = 1 としました",
+  "Gözlemci yönü +1 ya da −1 olmalı": "観測者の方向は +1 または −1 である必要があります",
+  "Gözlemci yönü dizisinin öğe sayısı ({n}) taşıt yolu sayısına ({m}) eşit olmalı": "観測者方向の配列の要素数（{n}）は車道の数（{m}）と等しい必要があります",
+  "Gözlemci yüksekliği ve uzaklığı pozitif olmalı": "観測者の高さと距離は正の値である必要があります",
+  "Hesap ızgarası boş": "計算グリッドが空です",
+  "Hesaplanacak taşıt yolu yok": "計算する車道がありません",
+  "Kuru yol, yalnız doğrudan bileşen. Sonuç tasarım yardımıdır; TEDAŞ onayı ya da kabul ölçümü yerine geçmez": "乾燥路面、直接成分のみ。結果は設計補助であり、TEDAŞ の承認や受入測定に代わるものではありません",
+  "prEN 13201-3:2026 henüz taslaktır: ızgara ve gözlemci kuralları 2015 baskısıyla aynı alındı (doğrulanmalı)": "prEN 13201-3:2026 はまだ草案です。グリッドと観測者の規則は 2015 年版と同じものを採用しています（要検証）",
+  "r-tablosu değerleri kullanıcı tarafından doğrulanmadı": "r テーブルの値はユーザーによって検証されていません",
+  "{c}. taşıt yolunun yön dizisi {n} öğeli, şerit sayısı {m}": "車道 {c} の方向配列の要素数は {n} ですが、車線数は {m} です",
+  "Şerit genişliği pozitif olmalı": "車線幅は正の値である必要があります"
+}

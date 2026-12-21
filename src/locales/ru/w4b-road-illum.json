@@ -1,0 +1,23 @@
+{
+  "Yatay aydınlık düzeyi": "Горизонтальная освещённость",
+  "Hesap alanı uzunluğu pozitif olmalı": "Длина расчётного поля должна быть положительной",
+  "Hesap alanı genişliği pozitif olmalı": "Ширина расчётного поля должна быть положительной",
+  "Hesap noktası sayısı çok büyük ({n}); en fazla {max}": "Слишком много расчётных точек ({n}); не более {max}",
+  "Hesap alanı en az üç köşeli kapalı bir çokgen olmalı": "Расчётное поле должно быть замкнутым многоугольником не менее чем с тремя вершинами",
+  "Ev ve Esc için en az bir yön gerekli": "Для Ev и Esc требуется хотя бы одно направление",
+  "Hesap yüksekliği ≥ 0 olmalı": "Расчётная высота должна быть ≥ 0",
+  "Geçersiz sınıf: {cls}": "Недопустимый класс: {cls}",
+  "{cls} aydınlık düzeyi sınıfı değil (C, P, HS, SC, EV)": "{cls} не является классом освещённости (C, P, HS, SC, EV)",
+  "Aşırı aydınlatma çarpanı pozitif olmalı": "Коэффициент избыточного освещения должен быть положительным",
+  "Hesap alanı tanımsız": "Расчётное поле не определено",
+  "Düzensiz alanda ızgara aralığı varsayımdır (en çok {s} m); doğrulanmalı": "Шаг сетки для поля неправильной формы является допущением (не более {s} m); требует проверки",
+  "prEN 13201-3:2026 taslaktır; ızgara kuralı 2015 baskısıyla aynı varsayıldı (doğrulanmalı)": "prEN 13201-3:2026 является проектом; правило сетки принято таким же, как в редакции 2015 года (требует проверки)",
+  "Sahnede armatür yok": "В сцене нет светильников",
+  "Aşırı aydınlatma: ortalama {v} lx, sınıf değerinin {f} katını ({max} lx) aşıyor": "Избыточное освещение: средняя {v} lx превышает значение класса в {f} раза ({max} lx)",
+  "Bakım faktörü 0 ile 1 arasında olmalı": "Коэффициент эксплуатации должен быть в диапазоне от 0 до 1",
+  "Değerlendirilecek şerit seçilmedi": "Не выбрана полоса для оценки",
+  "En fazla {max} yön": "Не более {max} направлений",
+  "Hesap noktası az ({n}); Uo ve Emin güvenilir değil, alanı ya da aralığı gözden geçirin": "Мало расчётных точек ({n}); Uo и Emin недостоверны, проверьте поле или шаг",
+  "Yol yerleşimi eksik": "Схема дороги неполная",
+  "Bakım faktörü verilmedi; MF = 1 varsayıldı (bakımlı değer değildir)": "Коэффициент эксплуатации не задан; принято MF = 1 (это не эксплуатационное значение)"
+}

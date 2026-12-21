@@ -89,7 +89,8 @@ registerCommitHook(({ doc, kind, op }) => {
   const ed = H().editor;
   journal.record({
     kind, op, space, docKey: docKey(), docName: docName(),
-    cmd: op?.hooks?.journal?.cmd || ed?.tool?.name || ed?.lastCommand || null,
+    // uzak adım (ortak çalışma) yerel aracın komutu değildir
+    cmd: op?.hooks?.journal?.cmd || (kind === 'remote' ? null : ed?.tool?.name || ed?.lastCommand) || null,
   });
 });
 
@@ -282,7 +283,7 @@ async function renderPalette(el) {
   filt.addEventListener('input', () => { histFilter = filt.value; clearTimeout(refreshTimer); refreshTimer = setTimeout(() => { renderPalette(el).then(() => { const f = el.querySelector('input[data-jf]'); if (f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); } }); }, 250); });
   filt.setAttribute('data-jf', '1');
   const jRows = shown.map((e) => {
-    const col = e.kind === 'undo' ? '#e0a040' : e.kind === 'redo' ? '#70b0ff' : e.kind === 'version' ? '#40c080' : e.kind === 'load' ? 'var(--muted)' : '';
+    const col = e.kind === 'undo' ? '#e0a040' : e.kind === 'redo' ? '#70b0ff' : e.kind === 'version' ? '#40c080' : e.kind === 'remote' ? '#c090ff' : e.kind === 'load' ? 'var(--muted)' : '';
     const row = h('div', { style: `padding:3px 2px;border-bottom:1px solid var(--line,#2a2a2a);cursor:pointer;font-size:12px${col ? `;color:${col}` : ''}`, title: t('Ayrıntı için tıklayın'),
       onclick: () => { openEntry = openEntry === e.id ? null : e.id; renderPalette(el); } },
     h('span', { class: 'muted' }, fmtTime(e.t), ' '), h('span', {}, entryText(e)),

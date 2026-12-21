@@ -1,0 +1,14 @@
+{
+  "Bakım katsayısı 0 ile 1 arasında olmalı": "El factor de mantenimiento debe estar entre 0 y 1",
+  "Bakım katsayısı verilmedi, MF = 1 alındı": "No se ha indicado el factor de mantenimiento; se ha tomado MF = 1",
+  "Gözlemci yönü +1 ya da −1 olmalı": "La dirección del observador debe ser +1 o −1",
+  "Gözlemci yönü dizisinin öğe sayısı ({n}) taşıt yolu sayısına ({m}) eşit olmalı": "La matriz de direcciones del observador tiene {n} elementos; debe ser igual al número de calzadas ({m})",
+  "Gözlemci yüksekliği ve uzaklığı pozitif olmalı": "La altura y la distancia del observador deben ser positivas",
+  "Hesap ızgarası boş": "La malla de cálculo está vacía",
+  "Hesaplanacak taşıt yolu yok": "No hay ninguna calzada que calcular",
+  "Kuru yol, yalnız doğrudan bileşen. Sonuç tasarım yardımıdır; TEDAŞ onayı ya da kabul ölçümü yerine geçmez": "Calzada seca, solo componente directa. El resultado es una ayuda al diseño; no sustituye la aprobación de TEDAŞ ni una medición de recepción",
+  "prEN 13201-3:2026 henüz taslaktır: ızgara ve gözlemci kuralları 2015 baskısıyla aynı alındı (doğrulanmalı)": "prEN 13201-3:2026 todavía es un borrador: las reglas de malla y de observador se han tomado como en la edición de 2015 (debe verificarse)",
+  "r-tablosu değerleri kullanıcı tarafından doğrulanmadı": "El usuario no ha verificado los valores de la tabla r",
+  "{c}. taşıt yolunun yön dizisi {n} öğeli, şerit sayısı {m}": "La matriz de direcciones de la calzada {c} tiene {n} elementos, pero tiene {m} carriles",
+  "Şerit genişliği pozitif olmalı": "La anchura del carril debe ser positiva"
+}

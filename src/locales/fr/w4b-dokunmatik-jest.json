@@ -1,0 +1,16 @@
+{
+  "Dokunmatik jestler (çift dokunma, uzun bas, büyüteç, çok parmakla dokunma): 0 kapalı, 1 açık": "Gestes tactiles (double appui, appui long, loupe, appui à plusieurs doigts) : 0 désactivés, 1 activés",
+  "Boş alana çift dokunma: 0 hiçbir şey, 1 sığdır, 2 iki kat yakınlaştır (nesneye çift dokunma düzenler)": "Double appui sur une zone vide : 0 rien, 1 zoom étendu, 2 zoom avant ×2 (un double appui sur un objet le modifie)",
+  "İki parmakla dokunma geri al, üç parmakla dokunma yinele: 0 kapalı, 1 açık": "Appui à deux doigts pour annuler, appui à trois doigts pour rétablir : 0 désactivé, 1 activé",
+  "Kalem kipi: 1 ise kalem kullanılınca parmak yalnız kaydırır/yakınlaştırır ve kalem değerken avuç dokunuşu yok sayılır": "Mode stylet : si 1, dès qu’un stylet est utilisé, les doigts servent uniquement à déplacer/zoomer, et les contacts de la paume sont ignorés tant que le stylet touche l’écran",
+  "Büyüteç: 0 araçta uzun basınca, 1 araçta her dokunuşta (uzun bas gerekmez)": "Loupe : 0 sur appui long pendant un outil, 1 à chaque appui pendant un outil (appui long inutile)",
+  "Dokunmatik arayüzde yakınlaştır/uzaklaştır/sığdır/geri al/yinele/büyüteç düğmeleri: 0 gizli, 1 görünür": "Boutons zoom avant/zoom arrière/zoom étendu/annuler/rétablir/loupe de l’interface tactile : 0 masqués, 1 visibles",
+  "Dokunmatik jestler: açık": "Gestes tactiles : activés",
+  "Dokunmatik jestler: kapalı": "Gestes tactiles : désactivés",
+  "Büyüteç: araçta her dokunuşta": "Loupe : à chaque appui pendant un outil",
+  "Büyüteç: araçta uzun basınca": "Loupe : sur appui long pendant un outil",
+  "Seçim: {n} nesne (uzun bas: ekle / çıkar)": { "one": "Sélection : {n} objet (appui long : ajouter / retirer)", "many": "Sélection : {n} objets (appui long : ajouter / retirer)", "other": "Sélection : {n} objets (appui long : ajouter / retirer)" },
+  "Büyüteç iptal edildi — nokta konmadı": "Loupe annulée — aucun point placé",
+  "Dokunmatik gezinme": "Navigation tactile",
+  "Sığdır": "Zoom étendu"
+}

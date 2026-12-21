@@ -1,0 +1,16 @@
+{
+  "Dokunmatik jestler (çift dokunma, uzun bas, büyüteç, çok parmakla dokunma): 0 kapalı, 1 açık": "Gesti touch (doppio tocco, pressione prolungata, lente, tocco con più dita): 0 disattivati, 1 attivati",
+  "Boş alana çift dokunma: 0 hiçbir şey, 1 sığdır, 2 iki kat yakınlaştır (nesneye çift dokunma düzenler)": "Doppio tocco su un'area vuota: 0 nulla, 1 zoom estensioni, 2 zoom avanti 2× (il doppio tocco su un oggetto lo modifica)",
+  "İki parmakla dokunma geri al, üç parmakla dokunma yinele: 0 kapalı, 1 açık": "Tocco con due dita annulla, tocco con tre dita ripete: 0 disattivato, 1 attivato",
+  "Kalem kipi: 1 ise kalem kullanılınca parmak yalnız kaydırır/yakınlaştırır ve kalem değerken avuç dokunuşu yok sayılır": "Modalità penna: se 1, dopo l'uso della penna le dita eseguono solo pan/zoom e i tocchi del palmo vengono ignorati mentre la penna è appoggiata",
+  "Büyüteç: 0 araçta uzun basınca, 1 araçta her dokunuşta (uzun bas gerekmez)": "Lente: 0 con pressione prolungata durante uno strumento, 1 a ogni tocco durante uno strumento (non serve la pressione prolungata)",
+  "Dokunmatik arayüzde yakınlaştır/uzaklaştır/sığdır/geri al/yinele/büyüteç düğmeleri: 0 gizli, 1 görünür": "Pulsanti zoom avanti/zoom indietro/zoom estensioni/annulla/ripeti/lente nell'interfaccia touch: 0 nascosti, 1 visibili",
+  "Dokunmatik jestler: açık": "Gesti touch: attivati",
+  "Dokunmatik jestler: kapalı": "Gesti touch: disattivati",
+  "Büyüteç: araçta her dokunuşta": "Lente: a ogni tocco durante uno strumento",
+  "Büyüteç: araçta uzun basınca": "Lente: con pressione prolungata durante uno strumento",
+  "Seçim: {n} nesne (uzun bas: ekle / çıkar)": { "one": "Selezione: {n} oggetto (pressione prolungata: aggiungi / rimuovi)", "many": "Selezione: {n} oggetti (pressione prolungata: aggiungi / rimuovi)", "other": "Selezione: {n} oggetti (pressione prolungata: aggiungi / rimuovi)" },
+  "Büyüteç iptal edildi — nokta konmadı": "Lente annullata — nessun punto inserito",
+  "Dokunmatik gezinme": "Navigazione touch",
+  "Sığdır": "Zoom estensioni"
+}

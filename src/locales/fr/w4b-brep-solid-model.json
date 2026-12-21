@@ -1,0 +1,37 @@
+{
+  " — Uyarı: {n} katının kesin B-rep verisi düştü (ağ boolean'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.": {
+    "one": " — Avertissement : les données B-rep exactes de {n} solide ont été perdues (booléenne maillée) ; le résultat est un solide maillé. Pour des opérations exactes, module B-rep : commande OCCT.",
+    "many": " — Avertissement : les données B-rep exactes de {n} solides ont été perdues (booléenne maillée) ; le résultat est un solide maillé. Pour des opérations exactes, module B-rep : commande OCCT.",
+    "other": " — Avertissement : les données B-rep exactes de {n} solides ont été perdues (booléenne maillée) ; le résultat est un solide maillé. Pour des opérations exactes, module B-rep : commande OCCT."
+  },
+  "OCCT ölçümü": "Mesure OCCT",
+  "OCCT önbelleği": "Cache OCCT",
+  "Kesin (B-rep, {src}):": "Exact (B-rep, {src}) :",
+  "  Hacim: {v} (ağ: {m})": "  Volume : {v} (maillage : {m})",
+  "  Yüzey alanı: {v} (ağ: {m})": "  Aire de surface : {v} (maillage : {m})",
+  "  Yüzey alanı: kesin değer bu dönüşümde önbellekten çıkarılamıyor (ağ: {m})": "  Aire de surface : la valeur exacte ne peut pas être déduite du cache pour cette transformation (maillage : {m})",
+  "  Kütle merkezi: {v}": "  Centre de gravité : {v}",
+  "  Atalet momentleri (kütle merkezine göre, ρ = 1): Ixx {xx}, Iyy {yy}, Izz {zz}": "  Moments d’inertie (par rapport au centre de gravité, ρ = 1) : Ixx {xx}, Iyy {yy}, Izz {zz}",
+  "  Atalet çarpımları: Ixy {xy}, Iyz {yz}, Izx {zx}": "  Produits d’inertie : Ixy {xy}, Iyz {yz}, Izx {zx}",
+  "  Asal momentler: {v}": "  Moments principaux : {v}",
+  "  Dönme yarıçapları: {v}": "  Rayons de giration : {v}",
+  "B-rep verisi bu ağa ait değil ya da okunamadı: ağ değerleri gösteriliyor.": "Les données B-rep n’appartiennent pas à ce maillage ou sont illisibles : affichage des valeurs du maillage.",
+  "B-rep: yok (ağ katısı; değerler üçgen ağından)": "B-rep : aucun (solide maillé ; valeurs issues du maillage triangulaire)",
+  "Bu dönüşümde alan/atalet önbellekten çıkarılamıyor. Kesin değer için B-rep modülünü kurun: OCCT komutu.": "L’aire/l’inertie ne peut pas être déduite du cache pour cette transformation. Pour des valeurs exactes, installez le module B-rep : commande OCCT.",
+  "KATIBREP: seçimde B-rep verili katı yok": "KATIBREP : aucun solide avec des données B-rep dans la sélection",
+  "B-rep verisini sil": "Supprimer les données B-rep",
+  "KATIBREP: {n} katının B-rep verisi silindi (ağ katısı olarak kaldı)": {
+    "one": "KATIBREP : données B-rep de {n} solide supprimées (conservé comme solide maillé)",
+    "many": "KATIBREP : données B-rep de {n} solides supprimées (conservés comme solides maillés)",
+    "other": "KATIBREP : données B-rep de {n} solides supprimées (conservés comme solides maillés)"
+  },
+  "Katı: {n} · B-rep verili: {b} ({kb} KiB)": "Solides : {n} · avec B-rep : {b} ({kb} Kio)",
+  "Kullanılamayan B-rep: {n} (ağ değiştirilmiş ya da veri okunamıyor; ağ kullanılır)": "B-rep inutilisables : {n} (maillage modifié ou données illisibles ; le maillage est utilisé)",
+  "B-rep modülü (OCCT): yüklü": "Module B-rep (OCCT) : chargé",
+  "B-rep modülü (OCCT): yüklü değil — katılar ağla çizilir, MASSPROP önbellekteki kesin değerleri kullanır. Kurmak için: OCCT komutu.": "Module B-rep (OCCT) : non chargé — les solides sont dessinés à partir de leur maillage, MASSPROP utilise les valeurs exactes en cache. Pour l’installer : commande OCCT.",
+  "3B katı: B-rep durumu (KATIBREP)": "Solide 3D : état B-rep (KATIBREP)",
+  "Katı B-rep durumu": "État B-rep des solides",
+  "Seçimin B-rep verisini sil": "Supprimer les données B-rep de la sélection",
+  "B-rep modülü (OCCT)…": "Module B-rep (OCCT)…",
+  "Katının B-rep verisi bulunamadı (ağıyla açıldı): {path}": "Données B-rep d’un solide introuvables (ouvert avec son maillage) : {path}"
+}

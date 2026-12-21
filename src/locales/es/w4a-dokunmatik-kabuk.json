@@ -1,0 +1,12 @@
+{
+  "Dokunmatik arayüz: otomatik": "Interfaz táctil: automática",
+  "Dokunmatik arayüz: açık": "Interfaz táctil: activada",
+  "Dokunmatik arayüz: kapalı": "Interfaz táctil: desactivada",
+  "Dokunmatik arayüz: 0 otomatik (birincil işaretçi dokunmatikse), 1 her zaman, 2 hiçbir zaman": "Interfaz táctil: 0 automática (si el puntero principal es táctil), 1 siempre, 2 nunca",
+  "Dokunma hedefi denetimi: {checked} hedefin tümü ≥ {min} px": "Comprobación de objetivos táctiles: los {checked} objetivos miden ≥ {min} px",
+  "Dokunma hedefi denetimi: {checked} hedeften {n} tanesi {min} px altında": "Comprobación de objetivos táctiles: {n} de {checked} objetivos miden menos de {min} px",
+  "Panel: küçük": "Panel: pequeño",
+  "Panel: yarım": "Panel: mitad",
+  "Panel: tam": "Panel: completo",
+  "Paneli boyutlandır (dokunun ya da sürükleyin; ↑/↓ tuşları)": "Cambiar el tamaño del panel (toque o arrastre; teclas ↑/↓)"
+}

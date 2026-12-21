@@ -1,0 +1,16 @@
+{
+  "Dokunmatik jestler (çift dokunma, uzun bas, büyüteç, çok parmakla dokunma): 0 kapalı, 1 açık": "Touch-Gesten (Doppeltippen, langes Drücken, Lupe, Tippen mit mehreren Fingern): 0 aus, 1 ein",
+  "Boş alana çift dokunma: 0 hiçbir şey, 1 sığdır, 2 iki kat yakınlaştır (nesneye çift dokunma düzenler)": "Doppeltippen auf eine leere Fläche: 0 nichts, 1 Zoom Grenzen, 2 um Faktor 2 vergrößern (Doppeltippen auf ein Objekt bearbeitet es)",
+  "İki parmakla dokunma geri al, üç parmakla dokunma yinele: 0 kapalı, 1 açık": "Tippen mit zwei Fingern macht rückgängig, Tippen mit drei Fingern stellt wieder her: 0 aus, 1 ein",
+  "Kalem kipi: 1 ise kalem kullanılınca parmak yalnız kaydırır/yakınlaştırır ve kalem değerken avuç dokunuşu yok sayılır": "Stiftmodus: Bei 1 wird nach Verwendung eines Stifts mit dem Finger nur verschoben/gezoomt, und Handballenberührungen werden ignoriert, solange der Stift aufliegt",
+  "Büyüteç: 0 araçta uzun basınca, 1 araçta her dokunuşta (uzun bas gerekmez)": "Lupe: 0 bei langem Drücken während eines Werkzeugs, 1 bei jeder Berührung während eines Werkzeugs (kein langes Drücken erforderlich)",
+  "Dokunmatik arayüzde yakınlaştır/uzaklaştır/sığdır/geri al/yinele/büyüteç düğmeleri: 0 gizli, 1 görünür": "Schaltflächen Vergrößern/Verkleinern/Zoom Grenzen/Rückgängig/Wiederherstellen/Lupe in der Touch-Oberfläche: 0 ausgeblendet, 1 sichtbar",
+  "Dokunmatik jestler: açık": "Touch-Gesten: ein",
+  "Dokunmatik jestler: kapalı": "Touch-Gesten: aus",
+  "Büyüteç: araçta her dokunuşta": "Lupe: bei jeder Berührung während eines Werkzeugs",
+  "Büyüteç: araçta uzun basınca": "Lupe: bei langem Drücken während eines Werkzeugs",
+  "Seçim: {n} nesne (uzun bas: ekle / çıkar)": { "one": "Auswahl: {n} Objekt (langes Drücken: hinzufügen / entfernen)", "other": "Auswahl: {n} Objekte (langes Drücken: hinzufügen / entfernen)" },
+  "Büyüteç iptal edildi — nokta konmadı": "Lupe abgebrochen — kein Punkt gesetzt",
+  "Dokunmatik gezinme": "Touch-Navigation",
+  "Sığdır": "Zoom Grenzen"
+}

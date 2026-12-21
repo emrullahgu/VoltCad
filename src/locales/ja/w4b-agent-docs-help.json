@@ -1,0 +1,23 @@
+{
+  "Arama yereldir: çizim verisi kullanılmaz, makineden çıkmaz.": "検索はローカルで行われます。図面データは使用されず、このコンピューターの外に送信されることはありません。",
+  "Aranacak bir konu yazın.": "検索するトピックを入力してください。",
+  "Aranıyor…": "検索中…",
+  "Komutlar: {list}": "コマンド: {list}",
+  "Sonuç bulunamadı. Daha genel ya da farklı anahtar sözcüklerle yeniden deneyin.": "結果が見つかりません。より一般的なキーワードまたは別のキーワードで再試行してください。",
+  "Yardım araması": "ヘルプ検索",
+  "Yardım dizini bir nesne olmalı": "ヘルプ インデックスはオブジェクトである必要があります",
+  "Yardım dizini biçimi tanınmadı": "ヘルプ インデックスの形式を認識できません",
+  "Yardım dizini sözcük listesi sıralı olmalı": "ヘルプ インデックスのポスティング リストはソートされている必要があります",
+  "Yardım dizini sözcük sıklığı pozitif tam sayı olmalı": "ヘルプ インデックスの語の出現頻度は正の整数である必要があります",
+  "Yardım dizini sürümü desteklenmiyor: {v}": "サポートされていないヘルプ インデックスのバージョン: {v}",
+  "Yardım dizini yüklenemedi: {msg}": "ヘルプ インデックスを読み込めませんでした: {msg}",
+  "Yardım dizini yükleyicisi gerekli": "ヘルプ インデックスのローダーが必要です",
+  "Yardım dizininde belge listesi yok": "ヘルプ インデックスにドキュメント リストがありません",
+  "Yardım dizininde bozuk belge kaydı": "ヘルプ インデックスに破損したドキュメント エントリがあります",
+  "Yardım dizininde bozuk dosya kaydı": "ヘルプ インデックスに破損したファイル エントリがあります",
+  "Yardım dizininde bozuk sözcük kaydı: {term}": "ヘルプ インデックスに破損した語エントリがあります: {term}",
+  "Yardım dizininde dosya listesi yok": "ヘルプ インデックスにファイル リストがありません",
+  "Yardım dizininde sözcük listesi yok": "ヘルプ インデックスに語リストがありません",
+  "ör. armatür yerleştir, kablo kesiti": "例: armatür yerleştir, kablo kesiti（トルコ語のキーワードが最適です）",
+  "{n} sonuç": { "other": "{n} 件の結果" }
+}

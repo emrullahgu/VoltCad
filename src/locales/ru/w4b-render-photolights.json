@@ -1,0 +1,21 @@
+{
+  "\"{name}\": ışık çarpanı sıfır (akı ölçeği, lamba seti ya da TILT); ışık kapalı": "\"{name}\": множитель света равен нулю (масштаб потока, комплект ламп или TILT); источник света выключен",
+  "\"{name}\": L3D ağında ışık yayan nesne yok; ışık ekleme noktasında": "\"{name}\": в сети L3D нет светоизлучающего объекта; источник света размещён в точке вставки",
+  "Armatür {n}: tip ya da fotometri yok; ışık üretilmedi": "Светильник {n}: нет типа или фотометрии; источник света не создан",
+  "Armatür {n}: {message}": "Светильник {n}: {message}",
+  "IES yazıcı: sayı geçersiz ({v})": "Запись IES: недопустимое число ({v})",
+  "IES yazıcı: bilinmeyen simetri türü \"{sym}\"": "Запись IES: неизвестный тип симметрии \"{sym}\"",
+  "IES yazıcı: fotometri verisi yok ya da eksik": "Запись IES: фотометрические данные отсутствуют или неполны",
+  "IES yazıcı: düşey açılar 0 ya da 90°'de başlayıp 90 ya da 180°'de bitmeli (dosyada {g0}…{gL}°)": "Запись IES: вертикальные углы должны начинаться с 0 или 90° и заканчиваться на 90 или 180° (в файле {g0}…{gL}°)",
+  "IES yazıcı: geçersiz ölçek yok sayıldı ({v})": "Запись IES: недопустимый масштаб проигнорирован ({v})",
+  "IES yazıcı: lamba akısı yok; mutlak fotometri (−1) yazıldı": "Запись IES: нет светового потока лампы; записана абсолютная фотометрия (−1)",
+  "IES yazıcı: ışık yayan alan boyutu yok; açıklık 0 (nokta kaynak) yazıldı": "Запись IES: нет размеров светящейся области; записан проём 0 (точечный источник)",
+  "IES yazıcı: zorunlu [{key}] anahtarı boştu; N/A yazıldı": "Запись IES: обязательное ключевое слово [{key}] было пустым; записано N/A",
+  "IES yazıcı: TILT tablosu yazılmadı (TILT=NONE)": "Запись IES: таблица TILT не записана (TILT=NONE)",
+  "Kaynak dosya: {w}": "Исходный файл: {w}",
+  "Işık sınırı ({max}) aşıldı; {n} armatür ışığı eklenmedi": "Превышен предел источников света ({max}); не добавлено источников света светильников: {n}",
+  "Fotometrik ışık üst verisi büyük; üretim değerleri saklanmadı (yeniden üretimde çizimdeki kısma ve grup yazılır)": "Метаданные фотометрических источников света слишком велики; значения генерации не сохранены (при повторной генерации записываются диммирование и группа из чертежа)",
+  "Fotometrik ışık üst verisi sahne ek alanı sınırını aşıyor; ışık başına üst veri yazılmadı": "Метаданные фотометрических источников света превышают предел дополнительных данных сцены; метаданные отдельных источников света не записаны",
+  "Fotometrik ışık üst verisi yazılmadı (sahne ek alanı dolu)": "Метаданные фотометрических источников света не записаны (дополнительные данные сцены заполнены)",
+  "IES yazıcı: geçersiz dosya üretim türü yok sayıldı ({v}); {d} yazıldı": "Запись IES: недопустимый тип генерации файла проигнорирован ({v}); записано {d}"
+}

@@ -1,0 +1,21 @@
+{
+  "\"{name}\": ışık çarpanı sıfır (akı ölçeği, lamba seti ya da TILT); ışık kapalı": "\"{name}\": il moltiplicatore della luce è zero (scala del flusso, set di lampade o TILT); luce spenta",
+  "\"{name}\": L3D ağında ışık yayan nesne yok; ışık ekleme noktasında": "\"{name}\": la mesh L3D non contiene oggetti che emettono luce; luce posizionata nel punto di inserimento",
+  "Armatür {n}: tip ya da fotometri yok; ışık üretilmedi": "Apparecchio {n}: nessun tipo o fotometria; nessuna luce creata",
+  "Armatür {n}: {message}": "Apparecchio {n}: {message}",
+  "IES yazıcı: sayı geçersiz ({v})": "Scrittore IES: numero non valido ({v})",
+  "IES yazıcı: bilinmeyen simetri türü \"{sym}\"": "Scrittore IES: tipo di simmetria sconosciuto \"{sym}\"",
+  "IES yazıcı: fotometri verisi yok ya da eksik": "Scrittore IES: dati fotometrici mancanti o incompleti",
+  "IES yazıcı: düşey açılar 0 ya da 90°'de başlayıp 90 ya da 180°'de bitmeli (dosyada {g0}…{gL}°)": "Scrittore IES: gli angoli verticali devono iniziare a 0 o 90° e terminare a 90 o 180° (il file ha {g0}…{gL}°)",
+  "IES yazıcı: geçersiz ölçek yok sayıldı ({v})": "Scrittore IES: scala non valida ignorata ({v})",
+  "IES yazıcı: lamba akısı yok; mutlak fotometri (−1) yazıldı": "Scrittore IES: nessun flusso della lampada; scritta fotometria assoluta (−1)",
+  "IES yazıcı: ışık yayan alan boyutu yok; açıklık 0 (nokta kaynak) yazıldı": "Scrittore IES: nessuna dimensione dell'area luminosa; apertura scritta come 0 (sorgente puntiforme)",
+  "IES yazıcı: zorunlu [{key}] anahtarı boştu; N/A yazıldı": "Scrittore IES: la parola chiave obbligatoria [{key}] era vuota; scritto N/A",
+  "IES yazıcı: TILT tablosu yazılmadı (TILT=NONE)": "Scrittore IES: tabella TILT non scritta (TILT=NONE)",
+  "Kaynak dosya: {w}": "File di origine: {w}",
+  "Işık sınırı ({max}) aşıldı; {n} armatür ışığı eklenmedi": "Limite di luci ({max}) superato; luci di apparecchi non aggiunte: {n}",
+  "Fotometrik ışık üst verisi büyük; üretim değerleri saklanmadı (yeniden üretimde çizimdeki kısma ve grup yazılır)": "I metadati delle luci fotometriche sono troppo grandi; i valori generati non sono stati memorizzati (la rigenerazione scrive la regolazione e il gruppo dal disegno)",
+  "Fotometrik ışık üst verisi sahne ek alanı sınırını aşıyor; ışık başına üst veri yazılmadı": "I metadati delle luci fotometriche superano il limite dei dati aggiuntivi della scena; i metadati per singola luce non sono stati scritti",
+  "Fotometrik ışık üst verisi yazılmadı (sahne ek alanı dolu)": "Metadati delle luci fotometriche non scritti (dati aggiuntivi della scena pieni)",
+  "IES yazıcı: geçersiz dosya üretim türü yok sayıldı ({v}); {d} yazıldı": "Scrittore IES: tipo di generazione del file non valido ignorato ({v}); scritto {d}"
+}

@@ -1,0 +1,12 @@
+{
+  "Dokunmatik arayüz: otomatik": "タッチ インターフェイス: 自動",
+  "Dokunmatik arayüz: açık": "タッチ インターフェイス: オン",
+  "Dokunmatik arayüz: kapalı": "タッチ インターフェイス: オフ",
+  "Dokunmatik arayüz: 0 otomatik (birincil işaretçi dokunmatikse), 1 her zaman, 2 hiçbir zaman": "タッチ インターフェイス: 0 自動（主ポインターがタッチの場合）、1 常に使用、2 使用しない",
+  "Dokunma hedefi denetimi: {checked} hedefin tümü ≥ {min} px": "タッチ ターゲット チェック: {checked} 個のターゲットはすべて ≥ {min} px",
+  "Dokunma hedefi denetimi: {checked} hedeften {n} tanesi {min} px altında": "タッチ ターゲット チェック: {checked} 個中 {n} 個のターゲットが {min} px 未満",
+  "Panel: küçük": "パネル: 小",
+  "Panel: yarım": "パネル: ハーフ",
+  "Panel: tam": "パネル: フル",
+  "Paneli boyutlandır (dokunun ya da sürükleyin; ↑/↓ tuşları)": "パネルのサイズを変更（タップまたはドラッグ、↑/↓ キー）"
+}

@@ -1,0 +1,16 @@
+{
+  "Dokunmatik jestler (çift dokunma, uzun bas, büyüteç, çok parmakla dokunma): 0 kapalı, 1 açık": "Gestos táctiles (doble toque, pulsación larga, lupa, toque con varios dedos): 0 desactivados, 1 activados",
+  "Boş alana çift dokunma: 0 hiçbir şey, 1 sığdır, 2 iki kat yakınlaştır (nesneye çift dokunma düzenler)": "Doble toque en un área vacía: 0 nada, 1 zoom extensión, 2 ampliar 2× (el doble toque sobre un objeto lo edita)",
+  "İki parmakla dokunma geri al, üç parmakla dokunma yinele: 0 kapalı, 1 açık": "Toque con dos dedos para deshacer, toque con tres dedos para rehacer: 0 desactivado, 1 activado",
+  "Kalem kipi: 1 ise kalem kullanılınca parmak yalnız kaydırır/yakınlaştırır ve kalem değerken avuç dokunuşu yok sayılır": "Modo lápiz: si es 1, una vez usado el lápiz los dedos solo desplazan/hacen zoom y se ignoran los toques de la palma mientras el lápiz está apoyado",
+  "Büyüteç: 0 araçta uzun basınca, 1 araçta her dokunuşta (uzun bas gerekmez)": "Lupa: 0 con pulsación larga durante una herramienta, 1 con cada toque durante una herramienta (sin necesidad de pulsación larga)",
+  "Dokunmatik arayüzde yakınlaştır/uzaklaştır/sığdır/geri al/yinele/büyüteç düğmeleri: 0 gizli, 1 görünür": "Botones de ampliar/reducir/zoom extensión/deshacer/rehacer/lupa en la interfaz táctil: 0 ocultos, 1 visibles",
+  "Dokunmatik jestler: açık": "Gestos táctiles: activados",
+  "Dokunmatik jestler: kapalı": "Gestos táctiles: desactivados",
+  "Büyüteç: araçta her dokunuşta": "Lupa: con cada toque durante una herramienta",
+  "Büyüteç: araçta uzun basınca": "Lupa: con pulsación larga durante una herramienta",
+  "Seçim: {n} nesne (uzun bas: ekle / çıkar)": { "one": "Selección: {n} objeto (pulsación larga: añadir / quitar)", "many": "Selección: {n} objetos (pulsación larga: añadir / quitar)", "other": "Selección: {n} objetos (pulsación larga: añadir / quitar)" },
+  "Büyüteç iptal edildi — nokta konmadı": "Lupa cancelada — no se ha colocado ningún punto",
+  "Dokunmatik gezinme": "Navegación táctil",
+  "Sığdır": "Zoom extensión"
+}
