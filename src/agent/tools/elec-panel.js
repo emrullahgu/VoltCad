@@ -6,8 +6,8 @@
 //                               (tali pano talebi, Σ%e birikimi, Ze türetme, IEC 60909 kaynak zinciri); bu araç yalnız okur.
 //                               suggest: 'size' (sizeCircuits) ve 'balance' (balancePhases) pano projesinin KOPYASINDA
 //                               çalışır; değişiklik listesi öneri olarak döner, projeye yazılmaz.
-// Kesme kapasitesi denetimi (Icn ≥ Ik): pano alanındaki Icn [kA] ile baradaki en büyük kısa devre akımı (panelIk: girilen Ik3
-// ya da IEC 60909 zincirinden; Ze'den U0/Ze) karşılaştırılır. Pano gövdesinin anma kısa devre dayanımı (IEC 61439 Icw / Icc)
+// Kesme kapasitesi denetimi (Icn ≥ Ik, IEC 60364-4-43 434.5.1): pano alanındaki Icn [kA] ile baradaki en büyük kısa devre akımı
+// (girilen Ik3, IEC 60909 kaynak zincirinden I"k3 ve Ze'den U0/Ze'nin büyüğü) karşılaştırılır. Pano gövdesinin anma kısa devre dayanımı (IEC 61439 Icw / Icc)
 // üretici tasarım doğrulamasıdır; VoltCAD bunu hesaplamaz, yalnız hatırlatır.
 import { computeProject, computePanel, rowIssues, sizeCircuits, balancePhases, panelIk, KINDS_SRC } from '../../panel.js';
 import { ELEC_SOURCE, ELEC_MAX_BYTES, ELEC_BUDGET, elecMeta, srcs, rd, checkInput, fitElec } from './elec-size.js';
@@ -26,7 +26,9 @@ export const PANEL_SCHEMA = {
 
 /** Pano toplamları (modele dönen) */
 export function panelTotals(pn, r) {
-  const Ik = panelIk(pn, r.Ze ?? (pn.Ze === '' || pn.Ze == null ? null : +pn.Ze));
+  // En büyük kısa devre akımı: girilen Ik3 / U0/Ze (panelIk) ile IEC 60909 kaynak zincirinden I"k3 (r.sc / r.Ik3 [kA]);
+  // src/rules/panel.js PNL.ICN ve elec_short_circuit ile aynı denetim (zincir I"k3 genelde U0/Ze'den çok büyüktür)
+  const Ik = Math.max(panelIk(pn, r.Ze ?? (pn.Ze === '' || pn.Ze == null ? null : +pn.Ze)) ?? 0, r.sc?.Ik3 ?? 0, (+r.Ik3 || 0) * 1000) || null;
   const Icn = +pn.Icn > 0 ? +pn.Icn : null;
   return {
     name: pn.name, parent: pn.parent || null, supply: r.supply || pn.supply || null, circuits: (pn.circuits || []).length,

@@ -196,8 +196,9 @@ export function cablePanel(input) {
     ...(kind === 'motor' ? { eta: +eta > 0 ? +eta : '' } : {}),
     ...(+input.parallel > 1 ? { n: Math.round(+input.parallel) } : {}),
   };
+  // 400/230 V anma gerilimleri (IEC 60038) PANO newPanel ile aynı (U1 = 230 V; 400/√3 = 230,9 V yuvarlanmaz)
   const pn = {
-    name: 'AJAN', U: three ? U : Math.round(U * Math.sqrt(3)), U1: three ? Math.round(U / Math.sqrt(3)) : U, ks: 1, x: input.x_ohm_km ?? 0.08,
+    name: 'AJAN', U: three ? U : (U === 230 ? 400 : U * Math.sqrt(3)), U1: three ? (U === 400 ? 230 : U / Math.sqrt(3)) : U, ks: 1, x: input.x_ohm_km ?? 0.08,
     limitLight: lim ?? VD_DEFAULTS.limitLight, limitSocket: lim ?? VD_DEFAULTS.limitSocket, limitMotor: lim ?? VD_DEFAULTS.limitMotor, limit: lim ?? VD_DEFAULTS.limit,
     supply: '', limitTotal: '', method: input.method || 'C', ambient: input.ambient_C ?? 30, group: input.group ?? 1, groupMode: input.group_mode || 'bunch',
     groundTemp: input.ground_C ?? 20, ksoil: '', kgBuried: '', Ze: input.Ze_ohm ?? '', Ik3: '', Icn: 6, mainRcd: '',

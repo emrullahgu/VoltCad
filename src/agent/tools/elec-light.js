@@ -20,7 +20,7 @@ import { unitToMeter } from '../../calc.js';
 import {
   ELEC_SOURCE, ELEC_MAX_BYTES, ELEC_BUDGET, elecMeta, srcs, rd, checkInput, fitElec, idIndex, sandboxOps, boxIdGen, rationaleText,
 } from './elec-size.js';
-import { t } from '../../i18n.js';
+import { t, tOut } from '../../i18n.js';
 
 export const GEN_SYM = 'VC_ARMATUR_PANEL';
 export const EM_SYM = 'VC_ACIL_AYD';
@@ -124,7 +124,7 @@ export function emergencyCore(doc, input) {
   const routes = (input.routes || []).map((r) => ({ pts: r.pts_m.map((p) => [p[0], p[1]]), width: r.width_m, label: r.label || '' }));
   const areas = (input.areas || []).map((a) => ({ ring: a.ring_m.slice(), label: a.label || '' }));
   const ring = roomRing(doc, input, toM, warnings);
-  if (ring && !areas.length) { areas.push({ ring, label: t('oda') }); assumptions.push(t('Oda sınırı anti-panik alanı olarak alındı')); }
+  if (ring && !areas.length) { areas.push({ ring, label: tOut('oda') }); assumptions.push(t('Oda sınırı anti-panik alanı olarak alındı')); } // etiket çizime yazılır (placeEmergency → INSERT adı): çıktı dili
   const points = (input.points || []).map((p) => ({ x: p.x_m, y: p.y_m, kind: p.kind, label: p.label || '' }));
   if (!routes.length && !areas.length && !points.length) throw new Error(t('Acil yerleşim için kaçış yolu (routes), anti-panik alanı (areas / oda) ya da vurgu noktası (points) gerekli'));
   const F = input.flux_lm ?? 200;

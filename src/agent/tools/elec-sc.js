@@ -106,6 +106,7 @@ export function shortCircuitCalc(project, input = {}) {
   const scs = res.scSource || null;
   if (scs?.bus) rows.push({ node: t('trafo AG barası'), Ik3_kA: rd(scs.bus.Ik3 / 1000, 3), ip_kA: rd(scs.bus.ip / 1000, 3), kappa: rd(scs.bus.kappa, 3), R_mohm: rd(scs.bus.R * 1000, 3), X_mohm: rd(scs.bus.X * 1000, 3), Ze_ohm: scs.loop ? rd(Math.hypot(scs.loop.R, scs.loop.X), 4) : null, Ik1min_A: rd(scs.Ik1minBus, 0), Ir_A: scs.T ? rd(scs.T.Ir, 1) : null });
   const byName = new Map(list.map((p) => [p.name, p]));
+  if (input.panel && !byName.has(input.panel)) throw new Error(t('Pano bulunamadı: {name}. Mevcut panolar: {list}', { name: input.panel, list: list.map((p) => p.name).slice(0, 30).join(', ') }));
   for (const pn of list) {
     if (input.panel && pn.name !== input.panel) continue;
     const r = res.get(pn.name);

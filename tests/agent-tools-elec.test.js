@@ -32,6 +32,7 @@ import { createElecCircuitTools, circuitPlan, circuitPropose } from '../src/agen
 import { createElecLightTools, lightLayout, lightPropose, GEN_SYM, GEN_LAYER } from '../src/agent/tools/elec-light.js';
 import { createElecAuditTool, electricalAudit } from '../src/agent/tools/elec-audit.js';
 import { createElecScTool, shortCircuitCalc } from '../src/agent/tools/elec-sc.js';
+import { addCatalog, setLang, setOutLang } from '../src/i18n.js';
 
 const near = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `beklenen ${b}, bulunan ${a}`);
 const META_KEYS = ['varsayimlar', 'uyarilar', 'kaynak_madde', 'motor', 'not'];
@@ -470,4 +471,84 @@ test('sandboxOps: kopyada değişiklik, asıl belge değişmez; katman → blok 
   assert.equal(docHash(doc), h0);
   assert.deepEqual(ops.map((o) => o.op), ['layer', 'block', 'add']);
   assert.ok(makeDocView(doc).dryRun(ops).ok);
+});
+
+// ---------------------------------------------------------------- inceleme düzeltmeleri (agent-tools-elec)
+
+/** Kaynak (trafo) + ADP (240 mm², 20 m) + TP-1 (ADP'den, 16 mm², 15 m, Icn 6 kA) */
+function chainProject() {
+  const adp = newPanel(); adp.name = 'ADP'; adp.Ze = ''; adp.Ik3 = ''; adp.Icn = 50; adp.feeder = { cable: 'NYY', L: 20, S: 240, mat: 'Cu' };
+  const tp = newPanel(); tp.parent = 'ADP'; tp.Ze = ''; tp.Ik3 = ''; tp.Icn = 6; tp.feeder = { cable: 'NYY', L: 15, S: 16, mat: 'Cu' };
+  return { list: [adp, tp], source: { SkQ: 500, Sr: 1000, uk: 6, Pk: 10, Ur: 400, c: 1.1 } };
+}
+
+test('elec_panel_schedule: kesme kapasitesi IEC 60909 zincirinden I"k3 ile denetlenir (U0/Ze değil); elec_short_circuit ile aynı sonuç', () => {
+  const project = chainProject();
+  const ref = computeProject(project.list, project.source).get('TP-1');
+  assert.ok(ref.sc.Ik3 / 1000 > 6, 'fikstür: zincir I"k3 > Icn');
+  assert.ok(230 / ref.Ze / 1000 < 6, 'fikstür: U0/Ze < Icn (eski hatalı denetim geçerdi)');
+  const out = panelSchedule(project, { panel: 'TP-1', rows: false });
+  near(out.panel.Ik_max_A, ref.sc.Ik3, 1);
+  assert.equal(out.panel.icn_ok, false);
+  assert.ok(out.uyarilar.some((s) => /TP-1: baradaki kısa devre akımı .* > koruma elemanı kesme kapasitesi 6 kA/.test(s)));
+  const sum = panelSchedule(project, {});
+  assert.equal(sum.panels.find((p) => p.name === 'TP-1').icn_ok, false);
+  const sc = shortCircuitCalc(project, { panel: 'TP-1' });
+  assert.equal(sc.nodes.find((n) => n.node === 'TP-1').icn_ok, false);
+});
+
+test('elec_short_circuit: project kipinde olmayan pano adı hata verir (sessizce yalnız trafo barası dönmez)', () => {
+  assert.throws(() => shortCircuitCalc(chainProject(), { panel: 'TP-9' }), /Pano bulunamadı: TP-9/);
+});
+
+test('elec_circuit_plan / propose: ctx.view seçimi boşsa editör seçimine (getSelection) düşülür', async () => {
+  const doc = mkElecDoc();
+  const spots = [...doc.items.values()].filter((it) => it.e.name === 'VC_SPOT').map((it) => it.e.uid);
+  const tools = createElecCircuitTools({ getDoc: () => doc, getProject: () => ({ list: [newPanel()] }), getSelection: () => spots });
+  const ctx = { view: { selection: () => [] } };
+  const input = { panel: 'TP-1', start: [0, 0], power_W: { VC_SPOT: 40 } };
+  const plan = await tools.find((x) => x.name === 'elec_circuit_plan').run(input, ctx);
+  assert.deepEqual(plan.circuits.flatMap((c) => c.uids).sort(), [...spots].sort());
+  const prop = await tools.find((x) => x.name === 'elec_circuit_propose').run(input, ctx);
+  assert.ok(prop.ops.length > 0);
+  // ctx.view seçimi doluysa o kullanılır
+  const one = await tools.find((x) => x.name === 'elec_circuit_plan').run(input, { view: { selection: () => [spots[0]] } });
+  assert.deepEqual(one.circuits.flatMap((c) => c.uids), [spots[0]]);
+});
+
+test('elec_cable_size: 3F + Ze verildiğinde otomatik kesme (Zs, Lmax) pano cetveliyle aynı (U0 = 230 V)', () => {
+  const pn = newPanel(); pn.Ze = 0.35;
+  const res = computePanel(pn);
+  let n = 0;
+  pn.circuits.forEach((c, i) => {
+    const row = res.rows[i];
+    if (!row.loop) return;
+    const three = c.phase === '3F';
+    const input = { phase: three ? '3F' : '1F', P_kW: c.P, cos_phi: c.cos, L_m: c.L, kind: c.kind, cable: c.cable, S_mm2: c.S, curve: c.curve, vd_limit_pct: row.lim, U_V: three ? 400 : 230, method: 'C', ambient_C: 30, group: 1, Ze_ohm: 0.35 };
+    if (c.eta) input.eta = c.eta;
+    if (c.rcd) input.rcd_mA = c.rcdIdn;
+    const r = cableSize(input);
+    assert.equal(r.check_given.loop.Zs_ohm, Math.round(row.loop.Zs * 1e4) / 1e4);
+    assert.equal(r.check_given.loop.Lmax_m, Math.round(row.loop.Lmax * 10) / 10);
+    assert.equal(r.check_given.loop.Ik1min_A, Math.round(row.loop.Ikmin * 10) / 10);
+    if (three) n++;
+  });
+  assert.ok(n > 0, 'fikstürde 3F devre olmalı');
+});
+
+test('elec_light_propose acil: oda anti-panik etiketi çizime çıktı dilinde yazılır (arayüz dili değil)', () => {
+  const doc = new CadDocument(); doc.units = 4;
+  doc.addEntities('oda', [{ type: 'LWPOLYLINE', layer: '0', flag: 1, vertices: [{ x: 0, y: 0 }, { x: 10000, y: 0 }, { x: 10000, y: 8000 }, { x: 0, y: 8000 }] }]);
+  doc.undoStack = [];
+  const uid = [...doc.items.values()][0].e.uid;
+  addCatalog('en', { oda: 'room' });
+  setLang('en', { persist: false }); setOutLang('tr');
+  try {
+    const p = lightPropose(doc, { mode: 'emergency', polyline_uid: uid, mount_h_m: 2.8, flux_lm: 200 });
+    const names = p.ops.filter((o) => o.op === 'add' && o.entity?._acil?.ad).map((o) => o.entity._acil.ad);
+    const grid = names.filter((s) => /ızgara/.test(s));
+    assert.ok(grid.length > 0, 'anti-panik ızgara armatürü eklenmeli');
+    assert.ok(grid.every((s) => s.startsWith('oda: ')), grid.join(' | '));
+    assert.ok(!names.some((s) => /room/.test(s)), names.join(' | '));
+  } finally { setOutLang(null); setLang('tr', { persist: false }); }
 });

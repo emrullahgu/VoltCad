@@ -168,18 +168,20 @@ export function circuitPropose(doc, project, input, selection = []) {
 /** deps: {getDoc, getProject, getSelection: () => uid[]} */
 export function createElecCircuitTools(deps = {}) {
   const docOf = () => deps.getDoc?.() || null;
+  // makeDocView seçim verilmezse [] döndürür (boş dizi truthy): boşsa editör seçimine düş
+  const selectionOf = (ctx) => { const s = ctx?.view?.selection?.(); return s?.length ? s : (deps.getSelection?.() || []); };
   return [
     {
       name: 'elec_circuit_plan', title: t('Otomatik devre planı'), kind: 'read', source: ELEC_SOURCE, maxResultBytes: ELEC_MAX_BYTES, timeoutMs: 20000,
       description: 'Priz ve aydınlatma sembollerini (INSERT) bir panonun devrelerine ayırır (AUTODEVRE ile aynı kural: kategoriler karışmaz, her devre panodan başlar, en yakın komşu zinciri, sembol adedi / güç sınırı). Devre numaraları, sembol UID\'leri, toplam güç ve güzergâh boyu döner. Çizimi değiştirmez; uygulamak için elec_circuit_propose kullan. Sınırlar ve sembol güçleri proje kabulüdür: kullanıcıdan al ya da varsayımı açıkça söyle.',
       input_schema: CIRCUIT_PLAN_SCHEMA,
-      run: async (input, ctx) => circuitPlan(docOf(), deps.getProject?.() || null, checkInput(CIRCUIT_PLAN_SCHEMA, input), ctx?.view?.selection?.() || deps.getSelection?.() || []),
+      run: async (input, ctx) => circuitPlan(docOf(), deps.getProject?.() || null, checkInput(CIRCUIT_PLAN_SCHEMA, input), selectionOf(ctx)),
     },
     {
       name: 'elec_circuit_propose', title: t('Otomatik devre önerisi'), kind: 'propose', source: ELEC_SOURCE, maxResultBytes: ELEC_MAX_BYTES, timeoutMs: 30000,
       description: 'elec_circuit_plan ile aynı planı ÖNERİ olarak sunar: sembollere PANO/DEVRE/GUC öznitelikleri, E-LINYE katmanında linye güzergâhları ve etiketleri. Çizim değişmez; kullanıcı önizlemeyi görüp "Uygula" derse tek geri alma adımıyla uygulanır. Pano cetveli değişmez (uygulandıktan sonra PANO komutunda çizimden aktarılır).',
       input_schema: CIRCUIT_PROPOSE_SCHEMA,
-      run: async (input, ctx) => circuitPropose(docOf(), deps.getProject?.() || null, checkInput(CIRCUIT_PROPOSE_SCHEMA, input), ctx?.view?.selection?.() || deps.getSelection?.() || []),
+      run: async (input, ctx) => circuitPropose(docOf(), deps.getProject?.() || null, checkInput(CIRCUIT_PROPOSE_SCHEMA, input), selectionOf(ctx)),
     },
   ];
 }

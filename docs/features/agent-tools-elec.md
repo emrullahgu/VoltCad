@@ -96,8 +96,9 @@ aynıdır.
   kullanılmaz; "Iz elle girilmeli" uyarısı döner.
 - **Gerilim düşümü sınırları.** Varsayılanlar pano cetvelindekiyle aynıdır (aydınlatma / priz %1,5, motor / diğer %3).
   Proje kabulüdür ve proje şartnamesiyle **doğrulanmalı**.
-- **Pano çizelgesi.** Kesme kapasitesi denetimi pano alanındaki Icn [kA] ile baradaki en büyük kısa devre akımını
-  karşılaştırır. Pano gövdesinin anma kısa devre dayanımı (IEC 61439 Icw / Icc) üretici tasarım doğrulamasıdır. VoltCAD
+- **Pano çizelgesi.** Kesme kapasitesi denetimi (IEC 60364-4-43 434.5.1) pano alanındaki Icn [kA] ile baradaki en büyük
+  kısa devre akımını karşılaştırır: elle girilen Ik3, kaynak tanımlıysa IEC 60909 zincirinden I"k3 ve Ze'den U0/Ze'nin
+  büyüğü. Bu, kural denetimindeki PNL.ICN ve `elec_short_circuit` ile aynı sonucu verir. Pano gövdesinin anma kısa devre dayanımı (IEC 61439 Icw / Icc) üretici tasarım doğrulamasıdır. VoltCAD
   bunu hesaplamaz, yalnız hatırlatır. IEC 61439-1 madde numaraları (5.3, 10.11) **doğrulanmalı**.
 - **Otomatik devre.** Sınırlar ve sembol güçleri proje kabulüdür. Güç önceliği: `power_W` girdisi → sembolün GUC
   özniteliği → proje kabulü (priz 300 W). Sınır verilmeyen kategoride bütün semboller tek devrede toplanır ve uyarı
