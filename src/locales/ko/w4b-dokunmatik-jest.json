@@ -1,0 +1,16 @@
+{
+  "Dokunmatik jestler (çift dokunma, uzun bas, büyüteç, çok parmakla dokunma): 0 kapalı, 1 açık": "터치 제스처(두 번 탭, 길게 누르기, 돋보기, 여러 손가락 탭): 0 끄기, 1 켜기",
+  "Boş alana çift dokunma: 0 hiçbir şey, 1 sığdır, 2 iki kat yakınlaştır (nesneye çift dokunma düzenler)": "빈 공간 두 번 탭: 0 동작 없음, 1 전체 보기, 2 2배 확대(객체를 두 번 탭하면 편집)",
+  "İki parmakla dokunma geri al, üç parmakla dokunma yinele: 0 kapalı, 1 açık": "두 손가락 탭으로 실행 취소, 세 손가락 탭으로 다시 실행: 0 끄기, 1 켜기",
+  "Kalem kipi: 1 ise kalem kullanılınca parmak yalnız kaydırır/yakınlaştırır ve kalem değerken avuç dokunuşu yok sayılır": "펜 모드: 1이면 펜을 사용한 후에는 손가락으로 이동/확대만 할 수 있으며, 펜이 닿아 있는 동안 손바닥 터치는 무시됩니다",
+  "Büyüteç: 0 araçta uzun basınca, 1 araçta her dokunuşta (uzun bas gerekmez)": "돋보기: 0 도구 사용 중 길게 누를 때, 1 도구 사용 중 모든 터치 시(길게 누를 필요 없음)",
+  "Dokunmatik arayüzde yakınlaştır/uzaklaştır/sığdır/geri al/yinele/büyüteç düğmeleri: 0 gizli, 1 görünür": "터치 인터페이스의 확대/축소/전체 보기/실행 취소/다시 실행/돋보기 버튼: 0 숨김, 1 표시",
+  "Dokunmatik jestler: açık": "터치 제스처: 켜기",
+  "Dokunmatik jestler: kapalı": "터치 제스처: 끄기",
+  "Büyüteç: araçta her dokunuşta": "돋보기: 도구 사용 중 모든 터치 시",
+  "Büyüteç: araçta uzun basınca": "돋보기: 도구 사용 중 길게 누를 때",
+  "Seçim: {n} nesne (uzun bas: ekle / çıkar)": { "other": "선택: 객체 {n}개(길게 누르기: 추가 / 제거)" },
+  "Büyüteç iptal edildi — nokta konmadı": "돋보기가 취소되었습니다 — 점이 배치되지 않았습니다",
+  "Dokunmatik gezinme": "터치 탐색",
+  "Sığdır": "전체 보기"
+}

@@ -1,0 +1,14 @@
+{
+  "Bakım katsayısı 0 ile 1 arasında olmalı": "Współczynnik utrzymania musi mieścić się w przedziale od 0 do 1",
+  "Bakım katsayısı verilmedi, MF = 1 alındı": "Nie podano współczynnika utrzymania, przyjęto MF = 1",
+  "Gözlemci yönü +1 ya da −1 olmalı": "Kierunek obserwatora musi wynosić +1 lub −1",
+  "Gözlemci yönü dizisinin öğe sayısı ({n}) taşıt yolu sayısına ({m}) eşit olmalı": "Tablica kierunków obserwatora ma {n} elementów; ich liczba musi być równa liczbie jezdni ({m})",
+  "Gözlemci yüksekliği ve uzaklığı pozitif olmalı": "Wysokość i odległość obserwatora muszą być dodatnie",
+  "Hesap ızgarası boş": "Siatka obliczeniowa jest pusta",
+  "Hesaplanacak taşıt yolu yok": "Brak jezdni do obliczenia",
+  "Kuru yol, yalnız doğrudan bileşen. Sonuç tasarım yardımıdır; TEDAŞ onayı ya da kabul ölçümü yerine geçmez": "Nawierzchnia sucha, tylko składowa bezpośrednia. Wynik jest pomocą projektową; nie zastępuje zatwierdzenia TEDAŞ ani pomiaru odbiorczego",
+  "prEN 13201-3:2026 henüz taslaktır: ızgara ve gözlemci kuralları 2015 baskısıyla aynı alındı (doğrulanmalı)": "prEN 13201-3:2026 jest nadal projektem: reguły siatki i obserwatora przyjęto jak w wydaniu z 2015 r. (do weryfikacji)",
+  "r-tablosu değerleri kullanıcı tarafından doğrulanmadı": "Wartości tablicy r nie zostały zweryfikowane przez użytkownika",
+  "{c}. taşıt yolunun yön dizisi {n} öğeli, şerit sayısı {m}": "Tablica kierunków jezdni {c} ma {n} elementów, ale jezdnia ma {m} pasów",
+  "Şerit genişliği pozitif olmalı": "Szerokość pasa musi być dodatnia"
+}

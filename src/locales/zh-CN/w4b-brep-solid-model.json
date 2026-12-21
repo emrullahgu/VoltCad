@@ -1,0 +1,33 @@
+{
+  " — Uyarı: {n} katının kesin B-rep verisi düştü (ağ boolean'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.": {
+    "other": " — 警告：{n} 个实体的精确 B-rep 数据已丢失（网格布尔运算）；结果为网格实体。如需精确操作，请使用 B-rep 模块：OCCT 命令。"
+  },
+  "OCCT ölçümü": "OCCT 测量",
+  "OCCT önbelleği": "OCCT 缓存",
+  "Kesin (B-rep, {src}):": "精确（B-rep，{src}）：",
+  "  Hacim: {v} (ağ: {m})": "  体积：{v}（网格：{m}）",
+  "  Yüzey alanı: {v} (ağ: {m})": "  表面积：{v}（网格：{m}）",
+  "  Yüzey alanı: kesin değer bu dönüşümde önbellekten çıkarılamıyor (ağ: {m})": "  表面积：此变换下无法从缓存推导精确值（网格：{m}）",
+  "  Kütle merkezi: {v}": "  质心：{v}",
+  "  Atalet momentleri (kütle merkezine göre, ρ = 1): Ixx {xx}, Iyy {yy}, Izz {zz}": "  惯性矩（相对于质心，ρ = 1）：Ixx {xx}，Iyy {yy}，Izz {zz}",
+  "  Atalet çarpımları: Ixy {xy}, Iyz {yz}, Izx {zx}": "  惯性积：Ixy {xy}，Iyz {yz}，Izx {zx}",
+  "  Asal momentler: {v}": "  主惯性矩：{v}",
+  "  Dönme yarıçapları: {v}": "  回转半径：{v}",
+  "B-rep verisi bu ağa ait değil ya da okunamadı: ağ değerleri gösteriliyor.": "B-rep 数据不属于此网格或无法读取：显示网格值。",
+  "B-rep: yok (ağ katısı; değerler üçgen ağından)": "B-rep：无（网格实体；数值来自三角网格）",
+  "Bu dönüşümde alan/atalet önbellekten çıkarılamıyor. Kesin değer için B-rep modülünü kurun: OCCT komutu.": "此变换下无法从缓存推导面积/惯性。如需精确值，请安装 B-rep 模块：OCCT 命令。",
+  "KATIBREP: seçimde B-rep verili katı yok": "KATIBREP：选择集中没有带 B-rep 数据的实体",
+  "B-rep verisini sil": "删除 B-rep 数据",
+  "KATIBREP: {n} katının B-rep verisi silindi (ağ katısı olarak kaldı)": {
+    "other": "KATIBREP：已删除 {n} 个实体的 B-rep 数据（保留为网格实体）"
+  },
+  "Katı: {n} · B-rep verili: {b} ({kb} KiB)": "实体：{n} · 带 B-rep：{b}（{kb} KiB）",
+  "Kullanılamayan B-rep: {n} (ağ değiştirilmiş ya da veri okunamıyor; ağ kullanılır)": "不可用的 B-rep：{n}（网格已更改或数据无法读取；将使用网格）",
+  "B-rep modülü (OCCT): yüklü": "B-rep 模块 (OCCT)：已加载",
+  "B-rep modülü (OCCT): yüklü değil — katılar ağla çizilir, MASSPROP önbellekteki kesin değerleri kullanır. Kurmak için: OCCT komutu.": "B-rep 模块 (OCCT)：未加载 — 实体按网格绘制，MASSPROP 使用缓存的精确值。如需安装：OCCT 命令。",
+  "3B katı: B-rep durumu (KATIBREP)": "三维实体：B-rep 状态 (KATIBREP)",
+  "Katı B-rep durumu": "实体 B-rep 状态",
+  "Seçimin B-rep verisini sil": "删除选择集的 B-rep 数据",
+  "B-rep modülü (OCCT)…": "B-rep 模块 (OCCT)…",
+  "Katının B-rep verisi bulunamadı (ağıyla açıldı): {path}": "未找到实体的 B-rep 数据（已按网格打开）：{path}"
+}

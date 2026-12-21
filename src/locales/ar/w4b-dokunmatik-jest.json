@@ -1,0 +1,23 @@
+{
+  "Dokunmatik jestler (çift dokunma, uzun bas, büyüteç, çok parmakla dokunma): 0 kapalı, 1 açık": "إيماءات اللمس (النقر المزدوج، الضغط المطوّل، العدسة المكبّرة، النقر بعدة أصابع): 0 معطّلة، 1 مفعّلة",
+  "Boş alana çift dokunma: 0 hiçbir şey, 1 sığdır, 2 iki kat yakınlaştır (nesneye çift dokunma düzenler)": "النقر المزدوج على مساحة فارغة: 0 لا شيء، 1 تكبير إلى الحدود، 2 تكبير بمقدار 2× (النقر المزدوج على كائن يحرّره)",
+  "İki parmakla dokunma geri al, üç parmakla dokunma yinele: 0 kapalı, 1 açık": "النقر بإصبعين للتراجع، والنقر بثلاثة أصابع للإعادة: 0 معطّل، 1 مفعّل",
+  "Kalem kipi: 1 ise kalem kullanılınca parmak yalnız kaydırır/yakınlaştırır ve kalem değerken avuç dokunuşu yok sayılır": "وضع القلم: إذا كان 1، فبمجرد استخدام القلم تقتصر الأصابع على التحريك/التكبير، وتُتجاهل لمسات راحة اليد أثناء ملامسة القلم",
+  "Büyüteç: 0 araçta uzun basınca, 1 araçta her dokunuşta (uzun bas gerekmez)": "العدسة المكبّرة: 0 عند الضغط المطوّل أثناء استخدام أداة، 1 عند كل لمسة أثناء استخدام أداة (لا يلزم ضغط مطوّل)",
+  "Dokunmatik arayüzde yakınlaştır/uzaklaştır/sığdır/geri al/yinele/büyüteç düğmeleri: 0 gizli, 1 görünür": "أزرار التكبير/التصغير/التكبير إلى الحدود/التراجع/الإعادة/العدسة المكبّرة في واجهة اللمس: 0 مخفية، 1 ظاهرة",
+  "Dokunmatik jestler: açık": "إيماءات اللمس: مفعّلة",
+  "Dokunmatik jestler: kapalı": "إيماءات اللمس: معطّلة",
+  "Büyüteç: araçta her dokunuşta": "العدسة المكبّرة: عند كل لمسة أثناء استخدام أداة",
+  "Büyüteç: araçta uzun basınca": "العدسة المكبّرة: عند الضغط المطوّل أثناء استخدام أداة",
+  "Seçim: {n} nesne (uzun bas: ekle / çıkar)": {
+    "zero": "التحديد: {n} كائن (ضغط مطوّل: إضافة / إزالة)",
+    "one": "التحديد: كائن واحد ({n}) (ضغط مطوّل: إضافة / إزالة)",
+    "two": "التحديد: كائنان ({n}) (ضغط مطوّل: إضافة / إزالة)",
+    "few": "التحديد: {n} كائنات (ضغط مطوّل: إضافة / إزالة)",
+    "many": "التحديد: {n} كائنًا (ضغط مطوّل: إضافة / إزالة)",
+    "other": "التحديد: {n} كائن (ضغط مطوّل: إضافة / إزالة)"
+  },
+  "Büyüteç iptal edildi — nokta konmadı": "تم إلغاء العدسة المكبّرة — لم توضع أي نقطة",
+  "Dokunmatik gezinme": "التنقل باللمس",
+  "Sığdır": "تكبير إلى الحدود"
+}

@@ -1,0 +1,23 @@
+{
+  "Yatay aydınlık düzeyi": "수평면 조도",
+  "Hesap alanı uzunluğu pozitif olmalı": "계산 영역 길이는 양수여야 합니다",
+  "Hesap alanı genişliği pozitif olmalı": "계산 영역 폭은 양수여야 합니다",
+  "Hesap noktası sayısı çok büyük ({n}); en fazla {max}": "계산점이 너무 많습니다({n}). 최대 {max}",
+  "Hesap alanı en az üç köşeli kapalı bir çokgen olmalı": "계산 영역은 꼭짓점이 3개 이상인 닫힌 다각형이어야 합니다",
+  "Ev ve Esc için en az bir yön gerekli": "Ev 및 Esc에는 방향이 하나 이상 필요합니다",
+  "Hesap yüksekliği ≥ 0 olmalı": "계산 높이는 ≥ 0이어야 합니다",
+  "Geçersiz sınıf: {cls}": "잘못된 등급: {cls}",
+  "{cls} aydınlık düzeyi sınıfı değil (C, P, HS, SC, EV)": "{cls}은(는) 조도 등급이 아닙니다(C, P, HS, SC, EV)",
+  "Aşırı aydınlatma çarpanı pozitif olmalı": "과조명 계수는 양수여야 합니다",
+  "Hesap alanı tanımsız": "계산 영역이 정의되지 않았습니다",
+  "Düzensiz alanda ızgara aralığı varsayımdır (en çok {s} m); doğrulanmalı": "불규칙 영역의 격자 간격은 가정값입니다(최대 {s} m). 검증 필요",
+  "prEN 13201-3:2026 taslaktır; ızgara kuralı 2015 baskısıyla aynı varsayıldı (doğrulanmalı)": "prEN 13201-3:2026은 초안입니다. 격자 규칙은 2015년판과 같다고 가정했습니다(검증 필요)",
+  "Sahnede armatür yok": "장면에 조명기구가 없습니다",
+  "Aşırı aydınlatma: ortalama {v} lx, sınıf değerinin {f} katını ({max} lx) aşıyor": "과조명: 평균 {v} lx가 등급 값의 {f}배({max} lx)를 초과합니다",
+  "Bakım faktörü 0 ile 1 arasında olmalı": "보수율은 0과 1 사이여야 합니다",
+  "Değerlendirilecek şerit seçilmedi": "평가할 구간이 선택되지 않았습니다",
+  "En fazla {max} yön": "방향은 최대 {max}개",
+  "Hesap noktası az ({n}); Uo ve Emin güvenilir değil, alanı ya da aralığı gözden geçirin": "계산점이 적습니다({n}). Uo 및 Emin을 신뢰할 수 없으므로 영역 또는 간격을 검토하십시오",
+  "Yol yerleşimi eksik": "도로 배치가 불완전합니다",
+  "Bakım faktörü verilmedi; MF = 1 varsayıldı (bakımlı değer değildir)": "보수율이 지정되지 않아 MF = 1로 가정했습니다(유지 값이 아님)"
+}

@@ -1,0 +1,14 @@
+{
+  "Bakım katsayısı 0 ile 1 arasında olmalı": "Le facteur de maintenance doit être compris entre 0 et 1",
+  "Bakım katsayısı verilmedi, MF = 1 alındı": "Aucun facteur de maintenance indiqué, MF = 1 retenu",
+  "Gözlemci yönü +1 ya da −1 olmalı": "Le sens de l’observateur doit être +1 ou −1",
+  "Gözlemci yönü dizisinin öğe sayısı ({n}) taşıt yolu sayısına ({m}) eşit olmalı": "Le tableau des sens de l’observateur comporte {n} éléments ; ce nombre doit être égal au nombre de chaussées ({m})",
+  "Gözlemci yüksekliği ve uzaklığı pozitif olmalı": "La hauteur et la distance de l’observateur doivent être positives",
+  "Hesap ızgarası boş": "La grille de calcul est vide",
+  "Hesaplanacak taşıt yolu yok": "Aucune chaussée à calculer",
+  "Kuru yol, yalnız doğrudan bileşen. Sonuç tasarım yardımıdır; TEDAŞ onayı ya da kabul ölçümü yerine geçmez": "Route sèche, composante directe uniquement. Le résultat est une aide à la conception ; il ne remplace ni l’approbation TEDAŞ ni une mesure de réception",
+  "prEN 13201-3:2026 henüz taslaktır: ızgara ve gözlemci kuralları 2015 baskısıyla aynı alındı (doğrulanmalı)": "prEN 13201-3:2026 est encore un projet de norme : les règles de grille et d’observateur ont été reprises de l’édition 2015 (à vérifier)",
+  "r-tablosu değerleri kullanıcı tarafından doğrulanmadı": "Les valeurs du tableau r n’ont pas été vérifiées par l’utilisateur",
+  "{c}. taşıt yolunun yön dizisi {n} öğeli, şerit sayısı {m}": "Le tableau des sens de la chaussée {c} comporte {n} éléments, mais elle a {m} voies",
+  "Şerit genişliği pozitif olmalı": "La largeur de voie doit être positive"
+}

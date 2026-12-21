@@ -1,0 +1,14 @@
+{
+  "Bakım katsayısı 0 ile 1 arasında olmalı": "يجب أن يكون معامل الصيانة بين 0 و1",
+  "Bakım katsayısı verilmedi, MF = 1 alındı": "لم يُعطَ معامل الصيانة، اعتُمد MF = 1",
+  "Gözlemci yönü +1 ya da −1 olmalı": "يجب أن يكون اتجاه المراقب +1 أو −1",
+  "Gözlemci yönü dizisinin öğe sayısı ({n}) taşıt yolu sayısına ({m}) eşit olmalı": "عدد عناصر مصفوفة اتجاه المراقب ({n}) يجب أن يساوي عدد طرق المركبات ({m})",
+  "Gözlemci yüksekliği ve uzaklığı pozitif olmalı": "يجب أن يكون ارتفاع المراقب ومسافته موجبين",
+  "Hesap ızgarası boş": "شبكة الحساب فارغة",
+  "Hesaplanacak taşıt yolu yok": "لا يوجد طريق مركبات للحساب",
+  "Kuru yol, yalnız doğrudan bileşen. Sonuç tasarım yardımıdır; TEDAŞ onayı ya da kabul ölçümü yerine geçmez": "طريق جاف، المكوّن المباشر فقط. النتيجة أداة مساعدة للتصميم؛ ولا تحل محل موافقة TEDAŞ أو قياس الاستلام",
+  "prEN 13201-3:2026 henüz taslaktır: ızgara ve gözlemci kuralları 2015 baskısıyla aynı alındı (doğrulanmalı)": "prEN 13201-3:2026 لا يزال مسودة: اعتُمدت قواعد الشبكة والمراقب كما في إصدار 2015 (يجب التحقق منها)",
+  "r-tablosu değerleri kullanıcı tarafından doğrulanmadı": "لم يتحقق المستخدم من قيم جدول r",
+  "{c}. taşıt yolunun yön dizisi {n} öğeli, şerit sayısı {m}": "مصفوفة اتجاه طريق المركبات {c} تحتوي على {n} عنصر، بينما عدد الأشرطة {m}",
+  "Şerit genişliği pozitif olmalı": "يجب أن يكون عرض الشريط موجبًا"
+}

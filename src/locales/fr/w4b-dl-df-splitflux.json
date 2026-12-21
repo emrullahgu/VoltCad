@@ -1,0 +1,20 @@
+{
+  "Gün ışığı faktörü hesabı başarısız": "Échec du calcul du facteur de lumière du jour",
+  "Gün ışığı faktörü hesabı iptal edildi": "Calcul du facteur de lumière du jour annulé",
+  "Gün ışığı faktörü hesabı kapatıldı": "Calcul du facteur de lumière du jour fermé",
+  "Gün ışığı faktörü: R, R_fw ve R_cw yansıtma katsayıları gerekli": "Facteur de lumière du jour : les facteurs de réflexion R, R_fw et R_cw sont requis",
+  "Gün ışığı faktörü: alanlar geçersiz (pencere {W} m², toplam {A} m²)": "Facteur de lumière du jour : surfaces non valides (fenêtre {W} m², total {A} m²)",
+  "Gün ışığı faktörü: bilinmeyen komut: {cmd}": "Facteur de lumière du jour : commande inconnue : {cmd}",
+  "Gün ışığı faktörü: dikdörtgen boyutları geçersiz (genişlik ve yükseklik ≥ 0, uzaklık > 0)": "Facteur de lumière du jour : dimensions du rectangle non valides (largeur et hauteur ≥ 0, distance > 0)",
+  "Gün ışığı faktörü: engel açısı 0–90° arasında olmalı: {value}": "Facteur de lumière du jour : l’angle d’obstruction doit être compris entre 0 et 90° : {value}",
+  "Gün ışığı faktörü: engel verisi tanınmadı (BVH ya da konum dizisi bekleniyor)": "Facteur de lumière du jour : données d’obstruction non reconnues (BVH ou tableau de positions attendu)",
+  "Gün ışığı faktörü: gök karanlık, DF tanımsız": "Facteur de lumière du jour : le ciel est sombre, DF non défini",
+  "Gün ışığı faktörü: görünen gök açısı θ 0–180° arasında olmalı: {value}": "Facteur de lumière du jour : l’angle de ciel visible θ doit être compris entre 0 et 180° : {value}",
+  "Gün ışığı faktörü: kutu odada bütün pencereler aynı duvarda olmalı": "Facteur de lumière du jour : dans un local parallélépipédique, toutes les fenêtres doivent se trouver sur le même mur",
+  "Gün ışığı faktörü: oda boyutları pozitif olmalı": "Facteur de lumière du jour : les dimensions du local doivent être positives",
+  "Gün ışığı faktörü: pencere duvarın dışına taşıyor": "Facteur de lumière du jour : la fenêtre dépasse du mur",
+  "Gün ışığı faktörü: pencere listesi bekleniyor": "Facteur de lumière du jour : une liste de fenêtres est attendue",
+  "Gün ışığı faktörü: {i}. pencerenin çokgeni en az üç köşe içermeli": "Facteur de lumière du jour : le polygone de la fenêtre {i} doit comporter au moins trois sommets",
+  "Gün ışığı faktörü: {name} 0 ile 1 arasında olmalı: {value}": "Facteur de lumière du jour : {name} doit être compris entre 0 et 1 : {value}",
+  "Gün ışığı faktörü: {name} üç sayılı bir vektör olmalı": "Facteur de lumière du jour : {name} doit être un vecteur de trois nombres"
+}

@@ -1,0 +1,20 @@
+{
+  "Gün ışığı faktörü hesabı başarısız": "Berechnung des Tageslichtquotienten fehlgeschlagen",
+  "Gün ışığı faktörü hesabı iptal edildi": "Berechnung des Tageslichtquotienten abgebrochen",
+  "Gün ışığı faktörü hesabı kapatıldı": "Berechnung des Tageslichtquotienten beendet",
+  "Gün ışığı faktörü: R, R_fw ve R_cw yansıtma katsayıları gerekli": "Tageslichtquotient: Die Reflexionsgrade R, R_fw und R_cw sind erforderlich",
+  "Gün ışığı faktörü: alanlar geçersiz (pencere {W} m², toplam {A} m²)": "Tageslichtquotient: ungültige Flächen (Fenster {W} m², gesamt {A} m²)",
+  "Gün ışığı faktörü: bilinmeyen komut: {cmd}": "Tageslichtquotient: unbekannter Befehl: {cmd}",
+  "Gün ışığı faktörü: dikdörtgen boyutları geçersiz (genişlik ve yükseklik ≥ 0, uzaklık > 0)": "Tageslichtquotient: ungültige Rechteckabmessungen (Breite und Höhe ≥ 0, Abstand > 0)",
+  "Gün ışığı faktörü: engel açısı 0–90° arasında olmalı: {value}": "Tageslichtquotient: Der Verbauungswinkel muss zwischen 0 und 90° liegen: {value}",
+  "Gün ışığı faktörü: engel verisi tanınmadı (BVH ya da konum dizisi bekleniyor)": "Tageslichtquotient: Verbauungsdaten nicht erkannt (BVH oder Positionsarray erwartet)",
+  "Gün ışığı faktörü: gök karanlık, DF tanımsız": "Tageslichtquotient: Der Himmel ist dunkel, DF ist nicht definiert",
+  "Gün ışığı faktörü: görünen gök açısı θ 0–180° arasında olmalı: {value}": "Tageslichtquotient: Der sichtbare Himmelswinkel θ muss zwischen 0 und 180° liegen: {value}",
+  "Gün ışığı faktörü: kutu odada bütün pencereler aynı duvarda olmalı": "Tageslichtquotient: In einem quaderförmigen Raum müssen alle Fenster in derselben Wand liegen",
+  "Gün ışığı faktörü: oda boyutları pozitif olmalı": "Tageslichtquotient: Die Raumabmessungen müssen positiv sein",
+  "Gün ışığı faktörü: pencere duvarın dışına taşıyor": "Tageslichtquotient: Das Fenster ragt über die Wand hinaus",
+  "Gün ışığı faktörü: pencere listesi bekleniyor": "Tageslichtquotient: Eine Fensterliste wird erwartet",
+  "Gün ışığı faktörü: {i}. pencerenin çokgeni en az üç köşe içermeli": "Tageslichtquotient: Das Polygon von Fenster {i} muss mindestens drei Eckpunkte haben",
+  "Gün ışığı faktörü: {name} 0 ile 1 arasında olmalı: {value}": "Tageslichtquotient: {name} muss zwischen 0 und 1 liegen: {value}",
+  "Gün ışığı faktörü: {name} üç sayılı bir vektör olmalı": "Tageslichtquotient: {name} muss ein Vektor aus drei Zahlen sein"
+}

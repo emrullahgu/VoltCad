@@ -1,0 +1,23 @@
+{
+  "Yatay aydınlık düzeyi": "Iluminancia horizontal",
+  "Hesap alanı uzunluğu pozitif olmalı": "La longitud del campo de cálculo debe ser positiva",
+  "Hesap alanı genişliği pozitif olmalı": "La anchura del campo de cálculo debe ser positiva",
+  "Hesap noktası sayısı çok büyük ({n}); en fazla {max}": "Demasiados puntos de cálculo ({n}); como máximo {max}",
+  "Hesap alanı en az üç köşeli kapalı bir çokgen olmalı": "El área de cálculo debe ser un polígono cerrado de al menos tres vértices",
+  "Ev ve Esc için en az bir yön gerekli": "Ev y Esc requieren al menos una dirección",
+  "Hesap yüksekliği ≥ 0 olmalı": "La altura de cálculo debe ser ≥ 0",
+  "Geçersiz sınıf: {cls}": "Clase no válida: {cls}",
+  "{cls} aydınlık düzeyi sınıfı değil (C, P, HS, SC, EV)": "{cls} no es una clase de iluminancia (C, P, HS, SC, EV)",
+  "Aşırı aydınlatma çarpanı pozitif olmalı": "El factor de sobreiluminación debe ser positivo",
+  "Hesap alanı tanımsız": "El área de cálculo no está definida",
+  "Düzensiz alanda ızgara aralığı varsayımdır (en çok {s} m); doğrulanmalı": "En un área irregular el espaciado de la malla es una hipótesis (como máximo {s} m); debe verificarse",
+  "prEN 13201-3:2026 taslaktır; ızgara kuralı 2015 baskısıyla aynı varsayıldı (doğrulanmalı)": "prEN 13201-3:2026 es un borrador; se ha supuesto que la regla de la malla coincide con la edición de 2015 (debe verificarse)",
+  "Sahnede armatür yok": "No hay luminarias en la escena",
+  "Aşırı aydınlatma: ortalama {v} lx, sınıf değerinin {f} katını ({max} lx) aşıyor": "Sobreiluminación: la media de {v} lx supera {f} veces el valor de la clase ({max} lx)",
+  "Bakım faktörü 0 ile 1 arasında olmalı": "El factor de mantenimiento debe estar entre 0 y 1",
+  "Değerlendirilecek şerit seçilmedi": "No se ha seleccionado ninguna franja para evaluar",
+  "En fazla {max} yön": "Como máximo {max} direcciones",
+  "Hesap noktası az ({n}); Uo ve Emin güvenilir değil, alanı ya da aralığı gözden geçirin": "Pocos puntos de cálculo ({n}); Uo y Emin no son fiables, revise el área o el espaciado",
+  "Yol yerleşimi eksik": "La disposición de la vía está incompleta",
+  "Bakım faktörü verilmedi; MF = 1 varsayıldı (bakımlı değer değildir)": "No se ha indicado el factor de mantenimiento; se ha supuesto MF = 1 (no es un valor mantenido)"
+}

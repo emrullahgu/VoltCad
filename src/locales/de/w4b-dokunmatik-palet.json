@@ -1,0 +1,18 @@
+{
+  "Komut paleti": "Befehlspalette",
+  "Dokunmatik arayüz": "Touch-Oberfläche",
+  "Dokunma hedefi denetimi": "Prüfung der Touch-Zielgrößen",
+  "eklenti": "Plug-in",
+  "menü": "Menü",
+  "İnceleme modunda bu komut kullanılamaz: {cmd}": "Dieser Befehl ist im Prüfmodus nicht verfügbar: {cmd}",
+  "Komut çalıştırılamadı: {msg}": "Befehl konnte nicht ausgeführt werden: {msg}",
+  "Seçenek çipleri ve komut paleti düğmesi: 0 otomatik (dokunmatik arayüzde), 1 her zaman, 2 hiçbir zaman": "Options-Chips und Schaltfläche der Befehlspalette: 0 automatisch (in der Touch-Oberfläche), 1 immer, 2 nie",
+  "Komut ya da açıklama yazın (ör. daire, ÇİZGİ, olcu)": "Befehl oder Beschreibung eingeben (z. B. Kreis, ÇİZGİ, olcu)",
+  "Kapat (Esc)": "Schließen (Esc)",
+  "Eşleşen komut yok": "Kein passender Befehl",
+  "{n} komut": { "one": "{n} Befehl", "other": "{n} Befehle" },
+  "İnceleme modu: {n} komut gizlendi": { "one": "Prüfmodus: {n} Befehl ausgeblendet", "other": "Prüfmodus: {n} Befehle ausgeblendet" },
+  "varsayılan seçenek": "Standardoption",
+  "Komut seçenekleri": "Befehlsoptionen",
+  "Komut paleti (KOMUTARA)": "Befehlspalette (KOMUTARA)"
+}

@@ -1,0 +1,37 @@
+{
+  " — Uyarı: {n} katının kesin B-rep verisi düştü (ağ boolean'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.": {
+    "one": " — Aviso: os dados B-rep exatos de {n} sólido foram descartados (booleana de malha); o resultado é um sólido de malha. Para operações exatas, use o módulo B-rep: comando OCCT.",
+    "many": " — Aviso: os dados B-rep exatos de {n} sólidos foram descartados (booleana de malha); o resultado é um sólido de malha. Para operações exatas, use o módulo B-rep: comando OCCT.",
+    "other": " — Aviso: os dados B-rep exatos de {n} sólidos foram descartados (booleana de malha); o resultado é um sólido de malha. Para operações exatas, use o módulo B-rep: comando OCCT."
+  },
+  "OCCT ölçümü": "Medição OCCT",
+  "OCCT önbelleği": "Cache OCCT",
+  "Kesin (B-rep, {src}):": "Exato (B-rep, {src}):",
+  "  Hacim: {v} (ağ: {m})": "  Volume: {v} (malha: {m})",
+  "  Yüzey alanı: {v} (ağ: {m})": "  Área de superfície: {v} (malha: {m})",
+  "  Yüzey alanı: kesin değer bu dönüşümde önbellekten çıkarılamıyor (ağ: {m})": "  Área de superfície: o valor exato não pode ser obtido do cache para esta transformação (malha: {m})",
+  "  Kütle merkezi: {v}": "  Centro de massa: {v}",
+  "  Atalet momentleri (kütle merkezine göre, ρ = 1): Ixx {xx}, Iyy {yy}, Izz {zz}": "  Momentos de inércia (em relação ao centro de massa, ρ = 1): Ixx {xx}, Iyy {yy}, Izz {zz}",
+  "  Atalet çarpımları: Ixy {xy}, Iyz {yz}, Izx {zx}": "  Produtos de inércia: Ixy {xy}, Iyz {yz}, Izx {zx}",
+  "  Asal momentler: {v}": "  Momentos principais: {v}",
+  "  Dönme yarıçapları: {v}": "  Raios de giração: {v}",
+  "B-rep verisi bu ağa ait değil ya da okunamadı: ağ değerleri gösteriliyor.": "Os dados B-rep não pertencem a esta malha ou não puderam ser lidos: exibindo os valores da malha.",
+  "B-rep: yok (ağ katısı; değerler üçgen ağından)": "B-rep: nenhum (sólido de malha; valores da malha triangular)",
+  "Bu dönüşümde alan/atalet önbellekten çıkarılamıyor. Kesin değer için B-rep modülünü kurun: OCCT komutu.": "Área/inércia não podem ser obtidas do cache para esta transformação. Para valores exatos, instale o módulo B-rep: comando OCCT.",
+  "KATIBREP: seçimde B-rep verili katı yok": "KATIBREP: não há sólidos com dados B-rep na seleção",
+  "B-rep verisini sil": "Excluir dados B-rep",
+  "KATIBREP: {n} katının B-rep verisi silindi (ağ katısı olarak kaldı)": {
+    "one": "KATIBREP: dados B-rep de {n} sólido excluídos (mantido como sólido de malha)",
+    "many": "KATIBREP: dados B-rep de {n} sólidos excluídos (mantidos como sólidos de malha)",
+    "other": "KATIBREP: dados B-rep de {n} sólidos excluídos (mantidos como sólidos de malha)"
+  },
+  "Katı: {n} · B-rep verili: {b} ({kb} KiB)": "Sólidos: {n} · com B-rep: {b} ({kb} KiB)",
+  "Kullanılamayan B-rep: {n} (ağ değiştirilmiş ya da veri okunamıyor; ağ kullanılır)": "B-rep inutilizável: {n} (malha alterada ou dados ilegíveis; a malha é usada)",
+  "B-rep modülü (OCCT): yüklü": "Módulo B-rep (OCCT): carregado",
+  "B-rep modülü (OCCT): yüklü değil — katılar ağla çizilir, MASSPROP önbellekteki kesin değerleri kullanır. Kurmak için: OCCT komutu.": "Módulo B-rep (OCCT): não carregado — os sólidos são desenhados a partir da malha, MASSPROP usa os valores exatos do cache. Para instalar: comando OCCT.",
+  "3B katı: B-rep durumu (KATIBREP)": "Sólido 3D: status B-rep (KATIBREP)",
+  "Katı B-rep durumu": "Status B-rep do sólido",
+  "Seçimin B-rep verisini sil": "Excluir dados B-rep da seleção",
+  "B-rep modülü (OCCT)…": "Módulo B-rep (OCCT)…",
+  "Katının B-rep verisi bulunamadı (ağıyla açıldı): {path}": "Dados B-rep de um sólido não encontrados (aberto com a malha): {path}"
+}

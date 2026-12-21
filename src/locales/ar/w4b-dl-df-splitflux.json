@@ -1,0 +1,20 @@
+{
+  "Gün ışığı faktörü hesabı başarısız": "فشل حساب معامل ضوء النهار",
+  "Gün ışığı faktörü hesabı iptal edildi": "تم إلغاء حساب معامل ضوء النهار",
+  "Gün ışığı faktörü hesabı kapatıldı": "تم إغلاق حساب معامل ضوء النهار",
+  "Gün ışığı faktörü: R, R_fw ve R_cw yansıtma katsayıları gerekli": "معامل ضوء النهار: تلزم معاملات الانعكاس R وR_fw وR_cw",
+  "Gün ışığı faktörü: alanlar geçersiz (pencere {W} m², toplam {A} m²)": "معامل ضوء النهار: مساحات غير صالحة (النافذة {W} m²، الإجمالي {A} m²)",
+  "Gün ışığı faktörü: bilinmeyen komut: {cmd}": "معامل ضوء النهار: أمر غير معروف: {cmd}",
+  "Gün ışığı faktörü: dikdörtgen boyutları geçersiz (genişlik ve yükseklik ≥ 0, uzaklık > 0)": "معامل ضوء النهار: أبعاد مستطيل غير صالحة (العرض والارتفاع ≥ 0، المسافة > 0)",
+  "Gün ışığı faktörü: engel açısı 0–90° arasında olmalı: {value}": "معامل ضوء النهار: يجب أن تكون زاوية العائق بين 0 و90°: {value}",
+  "Gün ışığı faktörü: engel verisi tanınmadı (BVH ya da konum dizisi bekleniyor)": "معامل ضوء النهار: بيانات العائق غير معروفة (يُتوقع BVH أو مصفوفة مواضع)",
+  "Gün ışığı faktörü: gök karanlık, DF tanımsız": "معامل ضوء النهار: السماء مظلمة، وDF غير معرّف",
+  "Gün ışığı faktörü: görünen gök açısı θ 0–180° arasında olmalı: {value}": "معامل ضوء النهار: يجب أن تكون زاوية السماء المرئية θ بين 0 و180°: {value}",
+  "Gün ışığı faktörü: kutu odada bütün pencereler aynı duvarda olmalı": "معامل ضوء النهار: في الغرفة الصندوقية يجب أن تكون جميع النوافذ على الجدار نفسه",
+  "Gün ışığı faktörü: oda boyutları pozitif olmalı": "معامل ضوء النهار: يجب أن تكون أبعاد الغرفة موجبة",
+  "Gün ışığı faktörü: pencere duvarın dışına taşıyor": "معامل ضوء النهار: النافذة تمتد خارج الجدار",
+  "Gün ışığı faktörü: pencere listesi bekleniyor": "معامل ضوء النهار: يُتوقع قائمة نوافذ",
+  "Gün ışığı faktörü: {i}. pencerenin çokgeni en az üç köşe içermeli": "معامل ضوء النهار: يجب أن يحتوي مضلع النافذة {i} على ثلاثة رؤوس على الأقل",
+  "Gün ışığı faktörü: {name} 0 ile 1 arasında olmalı: {value}": "معامل ضوء النهار: يجب أن تكون {name} بين 0 و1: {value}",
+  "Gün ışığı faktörü: {name} üç sayılı bir vektör olmalı": "معامل ضوء النهار: يجب أن يكون {name} متجهًا من ثلاثة أرقام"
+}

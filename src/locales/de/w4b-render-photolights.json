@@ -1,0 +1,21 @@
+{
+  "\"{name}\": ışık çarpanı sıfır (akı ölçeği, lamba seti ya da TILT); ışık kapalı": "\"{name}\": Lichtfaktor ist null (Lichtstromskalierung, Lampensatz oder TILT); Licht ist ausgeschaltet",
+  "\"{name}\": L3D ağında ışık yayan nesne yok; ışık ekleme noktasında": "\"{name}\": Das L3D-Netz enthält kein lichtemittierendes Objekt; Licht am Einfügepunkt platziert",
+  "Armatür {n}: tip ya da fotometri yok; ışık üretilmedi": "Leuchte {n}: kein Typ oder keine Photometrie; kein Licht erzeugt",
+  "Armatür {n}: {message}": "Leuchte {n}: {message}",
+  "IES yazıcı: sayı geçersiz ({v})": "IES-Writer: ungültige Zahl ({v})",
+  "IES yazıcı: bilinmeyen simetri türü \"{sym}\"": "IES-Writer: unbekannter Symmetrietyp \"{sym}\"",
+  "IES yazıcı: fotometri verisi yok ya da eksik": "IES-Writer: Photometriedaten fehlen oder sind unvollständig",
+  "IES yazıcı: düşey açılar 0 ya da 90°'de başlayıp 90 ya da 180°'de bitmeli (dosyada {g0}…{gL}°)": "IES-Writer: Vertikalwinkel müssen bei 0 oder 90° beginnen und bei 90 oder 180° enden (Datei enthält {g0}…{gL}°)",
+  "IES yazıcı: geçersiz ölçek yok sayıldı ({v})": "IES-Writer: ungültige Skalierung ignoriert ({v})",
+  "IES yazıcı: lamba akısı yok; mutlak fotometri (−1) yazıldı": "IES-Writer: kein Lampenlichtstrom; absolute Photometrie (−1) geschrieben",
+  "IES yazıcı: ışık yayan alan boyutu yok; açıklık 0 (nokta kaynak) yazıldı": "IES-Writer: keine Abmessungen der Lichtaustrittsfläche; Öffnung als 0 (Punktquelle) geschrieben",
+  "IES yazıcı: zorunlu [{key}] anahtarı boştu; N/A yazıldı": "IES-Writer: Das erforderliche Schlüsselwort [{key}] war leer; N/A geschrieben",
+  "IES yazıcı: TILT tablosu yazılmadı (TILT=NONE)": "IES-Writer: TILT-Tabelle nicht geschrieben (TILT=NONE)",
+  "Kaynak dosya: {w}": "Quelldatei: {w}",
+  "Işık sınırı ({max}) aşıldı; {n} armatür ışığı eklenmedi": "Lichtlimit ({max}) überschritten; {n} Leuchtenlichter wurden nicht hinzugefügt",
+  "Fotometrik ışık üst verisi büyük; üretim değerleri saklanmadı (yeniden üretimde çizimdeki kısma ve grup yazılır)": "Die Metadaten der photometrischen Lichter sind groß; die erzeugten Werte wurden nicht gespeichert (bei erneutem Erzeugen werden Dimmung und Gruppe aus der Zeichnung geschrieben)",
+  "Fotometrik ışık üst verisi sahne ek alanı sınırını aşıyor; ışık başına üst veri yazılmadı": "Die Metadaten der photometrischen Lichter überschreiten das Limit der Szenen-Zusatzdaten; es wurden keine Metadaten pro Licht geschrieben",
+  "Fotometrik ışık üst verisi yazılmadı (sahne ek alanı dolu)": "Metadaten der photometrischen Lichter nicht geschrieben (Szenen-Zusatzdaten sind voll)",
+  "IES yazıcı: geçersiz dosya üretim türü yok sayıldı ({v}); {d} yazıldı": "IES-Writer: ungültiger Dateierzeugungstyp ignoriert ({v}); {d} geschrieben"
+}

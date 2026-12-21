@@ -1,0 +1,21 @@
+{
+  "\"{name}\": ışık çarpanı sıfır (akı ölçeği, lamba seti ya da TILT); ışık kapalı": "\"{name}\": مُضاعِف الضوء يساوي صفرًا (مقياس التدفق أو مجموعة المصابيح أو TILT)؛ الضوء مُطفأ",
+  "\"{name}\": L3D ağında ışık yayan nesne yok; ışık ekleme noktasında": "\"{name}\": لا يوجد كائن باعث للضوء في شبكة L3D؛ وُضع الضوء عند نقطة الإدراج",
+  "Armatür {n}: tip ya da fotometri yok; ışık üretilmedi": "وحدة الإنارة {n}: لا يوجد نوع أو بيانات فوتومترية؛ لم يُنشأ ضوء",
+  "Armatür {n}: {message}": "وحدة الإنارة {n}: {message}",
+  "IES yazıcı: sayı geçersiz ({v})": "كاتب IES: رقم غير صالح ({v})",
+  "IES yazıcı: bilinmeyen simetri türü \"{sym}\"": "كاتب IES: نوع تماثل غير معروف \"{sym}\"",
+  "IES yazıcı: fotometri verisi yok ya da eksik": "كاتب IES: البيانات الفوتومترية مفقودة أو ناقصة",
+  "IES yazıcı: düşey açılar 0 ya da 90°'de başlayıp 90 ya da 180°'de bitmeli (dosyada {g0}…{gL}°)": "كاتب IES: يجب أن تبدأ الزوايا الرأسية عند 0 أو 90° وتنتهي عند 90 أو 180° (في الملف {g0}…{gL}°)",
+  "IES yazıcı: geçersiz ölçek yok sayıldı ({v})": "كاتب IES: تم تجاهل مقياس غير صالح ({v})",
+  "IES yazıcı: lamba akısı yok; mutlak fotometri (−1) yazıldı": "كاتب IES: لا يوجد تدفق للمصباح؛ كُتبت فوتومترية مطلقة (−1)",
+  "IES yazıcı: ışık yayan alan boyutu yok; açıklık 0 (nokta kaynak) yazıldı": "كاتب IES: لا توجد أبعاد للمساحة الباعثة للضوء؛ كُتبت الفتحة 0 (مصدر نقطي)",
+  "IES yazıcı: zorunlu [{key}] anahtarı boştu; N/A yazıldı": "كاتب IES: الكلمة المفتاحية الإلزامية [{key}] كانت فارغة؛ كُتبت N/A",
+  "IES yazıcı: TILT tablosu yazılmadı (TILT=NONE)": "كاتب IES: لم يُكتب جدول TILT ‏(TILT=NONE)",
+  "Kaynak dosya: {w}": "الملف المصدر: {w}",
+  "Işık sınırı ({max}) aşıldı; {n} armatür ışığı eklenmedi": "تم تجاوز حد الأضواء ({max})؛ لم تُضف أضواء {n} من وحدات الإنارة",
+  "Fotometrik ışık üst verisi büyük; üretim değerleri saklanmadı (yeniden üretimde çizimdeki kısma ve grup yazılır)": "البيانات الوصفية للضوء الفوتومتري كبيرة؛ لم تُحفظ القيم المُنشأة (عند إعادة الإنشاء يُكتب التعتيم والمجموعة من الرسم)",
+  "Fotometrik ışık üst verisi sahne ek alanı sınırını aşıyor; ışık başına üst veri yazılmadı": "البيانات الوصفية للضوء الفوتومتري تتجاوز حد الحقول الإضافية للمشهد؛ لم تُكتب بيانات وصفية لكل ضوء",
+  "Fotometrik ışık üst verisi yazılmadı (sahne ek alanı dolu)": "لم تُكتب البيانات الوصفية للضوء الفوتومتري (الحقول الإضافية للمشهد ممتلئة)",
+  "IES yazıcı: geçersiz dosya üretim türü yok sayıldı ({v}); {d} yazıldı": "كاتب IES: تم تجاهل نوع إنشاء ملف غير صالح ({v})؛ كُتب {d}"
+}

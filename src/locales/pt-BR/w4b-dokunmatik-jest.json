@@ -1,0 +1,16 @@
+{
+  "Dokunmatik jestler (çift dokunma, uzun bas, büyüteç, çok parmakla dokunma): 0 kapalı, 1 açık": "Gestos de toque (toque duplo, toque longo, lupa, toque com vários dedos): 0 desativado, 1 ativado",
+  "Boş alana çift dokunma: 0 hiçbir şey, 1 sığdır, 2 iki kat yakınlaştır (nesneye çift dokunma düzenler)": "Toque duplo em área vazia: 0 nada, 1 zoom extensão, 2 aproximar 2× (toque duplo em um objeto o edita)",
+  "İki parmakla dokunma geri al, üç parmakla dokunma yinele: 0 kapalı, 1 açık": "Toque com dois dedos desfaz, toque com três dedos refaz: 0 desativado, 1 ativado",
+  "Kalem kipi: 1 ise kalem kullanılınca parmak yalnız kaydırır/yakınlaştırır ve kalem değerken avuç dokunuşu yok sayılır": "Modo caneta: se 1, depois que a caneta é usada os dedos apenas deslocam/aproximam, e toques da palma são ignorados enquanto a caneta está encostada",
+  "Büyüteç: 0 araçta uzun basınca, 1 araçta her dokunuşta (uzun bas gerekmez)": "Lupa: 0 com toque longo durante uma ferramenta, 1 em cada toque durante uma ferramenta (sem necessidade de toque longo)",
+  "Dokunmatik arayüzde yakınlaştır/uzaklaştır/sığdır/geri al/yinele/büyüteç düğmeleri: 0 gizli, 1 görünür": "Botões aproximar/afastar/zoom extensão/desfazer/refazer/lupa na interface de toque: 0 ocultos, 1 visíveis",
+  "Dokunmatik jestler: açık": "Gestos de toque: ativados",
+  "Dokunmatik jestler: kapalı": "Gestos de toque: desativados",
+  "Büyüteç: araçta her dokunuşta": "Lupa: em cada toque durante uma ferramenta",
+  "Büyüteç: araçta uzun basınca": "Lupa: com toque longo durante uma ferramenta",
+  "Seçim: {n} nesne (uzun bas: ekle / çıkar)": { "one": "Seleção: {n} objeto (toque longo: adicionar / remover)", "many": "Seleção: {n} objetos (toque longo: adicionar / remover)", "other": "Seleção: {n} objetos (toque longo: adicionar / remover)" },
+  "Büyüteç iptal edildi — nokta konmadı": "Lupa cancelada — nenhum ponto inserido",
+  "Dokunmatik gezinme": "Navegação por toque",
+  "Sığdır": "Zoom extensão"
+}

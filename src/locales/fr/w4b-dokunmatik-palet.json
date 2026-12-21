@@ -1,0 +1,18 @@
+{
+  "Komut paleti": "Palette de commandes",
+  "Dokunmatik arayüz": "Interface tactile",
+  "Dokunma hedefi denetimi": "Contrôle des cibles tactiles",
+  "eklenti": "extension",
+  "menü": "menu",
+  "İnceleme modunda bu komut kullanılamaz: {cmd}": "Cette commande n’est pas disponible en mode révision : {cmd}",
+  "Komut çalıştırılamadı: {msg}": "Impossible d’exécuter la commande : {msg}",
+  "Seçenek çipleri ve komut paleti düğmesi: 0 otomatik (dokunmatik arayüzde), 1 her zaman, 2 hiçbir zaman": "Puces d’options et bouton de la palette de commandes : 0 automatique (dans l’interface tactile), 1 toujours, 2 jamais",
+  "Komut ya da açıklama yazın (ör. daire, ÇİZGİ, olcu)": "Saisissez une commande ou une description (p. ex. daire, ÇİZGİ, olcu)",
+  "Kapat (Esc)": "Fermer (Échap)",
+  "Eşleşen komut yok": "Aucune commande correspondante",
+  "{n} komut": { "one": "{n} commande", "many": "{n} commandes", "other": "{n} commandes" },
+  "İnceleme modu: {n} komut gizlendi": { "one": "Mode révision : {n} commande masquée", "many": "Mode révision : {n} commandes masquées", "other": "Mode révision : {n} commandes masquées" },
+  "varsayılan seçenek": "option par défaut",
+  "Komut seçenekleri": "Options de la commande",
+  "Komut paleti (KOMUTARA)": "Palette de commandes (KOMUTARA)"
+}

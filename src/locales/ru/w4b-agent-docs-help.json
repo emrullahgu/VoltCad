@@ -1,0 +1,23 @@
+{
+  "Arama yereldir: çizim verisi kullanılmaz, makineden çıkmaz.": "Поиск выполняется локально: данные чертежа не используются и не покидают этот компьютер.",
+  "Aranacak bir konu yazın.": "Введите тему для поиска.",
+  "Aranıyor…": "Поиск…",
+  "Komutlar: {list}": "Команды: {list}",
+  "Sonuç bulunamadı. Daha genel ya da farklı anahtar sözcüklerle yeniden deneyin.": "Ничего не найдено. Повторите попытку с более общими или другими ключевыми словами.",
+  "Yardım araması": "Поиск по справке",
+  "Yardım dizini bir nesne olmalı": "Индекс справки должен быть объектом",
+  "Yardım dizini biçimi tanınmadı": "Формат индекса справки не распознан",
+  "Yardım dizini sözcük listesi sıralı olmalı": "Список вхождений слов в индексе справки должен быть отсортирован",
+  "Yardım dizini sözcük sıklığı pozitif tam sayı olmalı": "Частота слова в индексе справки должна быть положительным целым числом",
+  "Yardım dizini sürümü desteklenmiyor: {v}": "Версия индекса справки не поддерживается: {v}",
+  "Yardım dizini yüklenemedi: {msg}": "Не удалось загрузить индекс справки: {msg}",
+  "Yardım dizini yükleyicisi gerekli": "Требуется загрузчик индекса справки",
+  "Yardım dizininde belge listesi yok": "В индексе справки нет списка документов",
+  "Yardım dizininde bozuk belge kaydı": "В индексе справки повреждена запись документа",
+  "Yardım dizininde bozuk dosya kaydı": "В индексе справки повреждена запись файла",
+  "Yardım dizininde bozuk sözcük kaydı: {term}": "В индексе справки повреждена запись слова: {term}",
+  "Yardım dizininde dosya listesi yok": "В индексе справки нет списка файлов",
+  "Yardım dizininde sözcük listesi yok": "В индексе справки нет списка слов",
+  "ör. armatür yerleştir, kablo kesiti": "напр. armatür yerleştir, kablo kesiti (лучше всего работают ключевые слова на турецком)",
+  "{n} sonuç": { "one": "{n} результат", "few": "{n} результата", "many": "{n} результатов", "other": "{n} результата" }
+}

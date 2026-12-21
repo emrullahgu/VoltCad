@@ -1,0 +1,23 @@
+{
+  "Yatay aydınlık düzeyi": "Éclairement horizontal",
+  "Hesap alanı uzunluğu pozitif olmalı": "La longueur du champ de calcul doit être positive",
+  "Hesap alanı genişliği pozitif olmalı": "La largeur du champ de calcul doit être positive",
+  "Hesap noktası sayısı çok büyük ({n}); en fazla {max}": "Trop de points de calcul ({n}) ; {max} au maximum",
+  "Hesap alanı en az üç köşeli kapalı bir çokgen olmalı": "La zone de calcul doit être un polygone fermé d’au moins trois sommets",
+  "Ev ve Esc için en az bir yön gerekli": "Ev et Esc nécessitent au moins une direction",
+  "Hesap yüksekliği ≥ 0 olmalı": "La hauteur de calcul doit être ≥ 0",
+  "Geçersiz sınıf: {cls}": "Classe non valide : {cls}",
+  "{cls} aydınlık düzeyi sınıfı değil (C, P, HS, SC, EV)": "{cls} n’est pas une classe d’éclairement (C, P, HS, SC, EV)",
+  "Aşırı aydınlatma çarpanı pozitif olmalı": "Le facteur de suréclairage doit être positif",
+  "Hesap alanı tanımsız": "Zone de calcul non définie",
+  "Düzensiz alanda ızgara aralığı varsayımdır (en çok {s} m); doğrulanmalı": "Dans une zone irrégulière, l’espacement de la grille est une hypothèse ({s} m au maximum) ; à vérifier",
+  "prEN 13201-3:2026 taslaktır; ızgara kuralı 2015 baskısıyla aynı varsayıldı (doğrulanmalı)": "prEN 13201-3:2026 est un projet de norme ; la règle de grille est supposée identique à celle de l’édition 2015 (à vérifier)",
+  "Sahnede armatür yok": "Aucun luminaire dans la scène",
+  "Aşırı aydınlatma: ortalama {v} lx, sınıf değerinin {f} katını ({max} lx) aşıyor": "Suréclairage : la moyenne de {v} lx dépasse {f} fois la valeur de la classe ({max} lx)",
+  "Bakım faktörü 0 ile 1 arasında olmalı": "Le facteur de maintenance doit être compris entre 0 et 1",
+  "Değerlendirilecek şerit seçilmedi": "Aucune bande sélectionnée pour l’évaluation",
+  "En fazla {max} yön": "{max} directions au maximum",
+  "Hesap noktası az ({n}); Uo ve Emin güvenilir değil, alanı ya da aralığı gözden geçirin": "Peu de points de calcul ({n}) ; Uo et Emin ne sont pas fiables, vérifiez la zone ou l’espacement",
+  "Yol yerleşimi eksik": "L’implantation de la route est incomplète",
+  "Bakım faktörü verilmedi; MF = 1 varsayıldı (bakımlı değer değildir)": "Facteur de maintenance non indiqué ; MF = 1 supposé (il ne s’agit pas d’une valeur à maintenir)"
+}

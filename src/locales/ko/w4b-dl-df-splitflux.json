@@ -1,0 +1,20 @@
+{
+  "Gün ışığı faktörü hesabı başarısız": "주광률 계산 실패",
+  "Gün ışığı faktörü hesabı iptal edildi": "주광률 계산이 취소되었습니다",
+  "Gün ışığı faktörü hesabı kapatıldı": "주광률 계산이 종료되었습니다",
+  "Gün ışığı faktörü: R, R_fw ve R_cw yansıtma katsayıları gerekli": "주광률: 반사율 R, R_fw 및 R_cw가 필요합니다",
+  "Gün ışığı faktörü: alanlar geçersiz (pencere {W} m², toplam {A} m²)": "주광률: 잘못된 면적(창 {W} m², 전체 {A} m²)",
+  "Gün ışığı faktörü: bilinmeyen komut: {cmd}": "주광률: 알 수 없는 명령: {cmd}",
+  "Gün ışığı faktörü: dikdörtgen boyutları geçersiz (genişlik ve yükseklik ≥ 0, uzaklık > 0)": "주광률: 잘못된 직사각형 치수(너비 및 높이 ≥ 0, 거리 > 0)",
+  "Gün ışığı faktörü: engel açısı 0–90° arasında olmalı: {value}": "주광률: 장애물 각도는 0–90° 사이여야 합니다: {value}",
+  "Gün ışığı faktörü: engel verisi tanınmadı (BVH ya da konum dizisi bekleniyor)": "주광률: 장애물 데이터를 인식할 수 없습니다(BVH 또는 위치 배열 필요)",
+  "Gün ışığı faktörü: gök karanlık, DF tanımsız": "주광률: 하늘이 어두워 DF를 정의할 수 없습니다",
+  "Gün ışığı faktörü: görünen gök açısı θ 0–180° arasında olmalı: {value}": "주광률: 가시 천공각 θ는 0–180° 사이여야 합니다: {value}",
+  "Gün ışığı faktörü: kutu odada bütün pencereler aynı duvarda olmalı": "주광률: 상자형 실에서는 모든 창이 같은 벽에 있어야 합니다",
+  "Gün ışığı faktörü: oda boyutları pozitif olmalı": "주광률: 실 치수는 양수여야 합니다",
+  "Gün ışığı faktörü: pencere duvarın dışına taşıyor": "주광률: 창이 벽 밖으로 벗어납니다",
+  "Gün ışığı faktörü: pencere listesi bekleniyor": "주광률: 창 목록이 필요합니다",
+  "Gün ışığı faktörü: {i}. pencerenin çokgeni en az üç köşe içermeli": "주광률: {i}번째 창의 다각형에는 꼭짓점이 3개 이상 있어야 합니다",
+  "Gün ışığı faktörü: {name} 0 ile 1 arasında olmalı: {value}": "주광률: {name}은(는) 0과 1 사이여야 합니다: {value}",
+  "Gün ışığı faktörü: {name} üç sayılı bir vektör olmalı": "주광률: {name}은(는) 숫자 3개로 된 벡터여야 합니다"
+}

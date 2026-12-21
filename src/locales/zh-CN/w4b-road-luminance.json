@@ -1,0 +1,14 @@
+{
+  "Bakım katsayısı 0 ile 1 arasında olmalı": "维护系数必须在 0 到 1 之间",
+  "Bakım katsayısı verilmedi, MF = 1 alındı": "未给出维护系数，取 MF = 1",
+  "Gözlemci yönü +1 ya da −1 olmalı": "观察者方向必须为 +1 或 −1",
+  "Gözlemci yönü dizisinin öğe sayısı ({n}) taşıt yolu sayısına ({m}) eşit olmalı": "观察者方向数组的元素数（{n}）必须等于车行道数（{m}）",
+  "Gözlemci yüksekliği ve uzaklığı pozitif olmalı": "观察者高度和距离必须为正",
+  "Hesap ızgarası boş": "计算网格为空",
+  "Hesaplanacak taşıt yolu yok": "没有要计算的车行道",
+  "Kuru yol, yalnız doğrudan bileşen. Sonuç tasarım yardımıdır; TEDAŞ onayı ya da kabul ölçümü yerine geçmez": "干燥路面，仅直接分量。结果仅为设计辅助；不能替代 TEDAŞ 审批或验收测量",
+  "prEN 13201-3:2026 henüz taslaktır: ızgara ve gözlemci kuralları 2015 baskısıyla aynı alındı (doğrulanmalı)": "prEN 13201-3:2026 仍为草案：网格和观察者规则按 2015 版采用（有待验证）",
+  "r-tablosu değerleri kullanıcı tarafından doğrulanmadı": "r 表数值尚未经用户验证",
+  "{c}. taşıt yolunun yön dizisi {n} öğeli, şerit sayısı {m}": "第 {c} 条车行道的方向数组有 {n} 个元素，但车道数为 {m}",
+  "Şerit genişliği pozitif olmalı": "车道宽度必须为正"
+}

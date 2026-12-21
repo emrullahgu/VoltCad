@@ -1,0 +1,16 @@
+{
+  "Dokunmatik jestler (çift dokunma, uzun bas, büyüteç, çok parmakla dokunma): 0 kapalı, 1 açık": "タッチ ジェスチャ（ダブルタップ、長押し、ルーペ、複数指タップ）: 0 オフ、1 オン",
+  "Boş alana çift dokunma: 0 hiçbir şey, 1 sığdır, 2 iki kat yakınlaştır (nesneye çift dokunma düzenler)": "空白部分のダブルタップ: 0 何もしない、1 オブジェクト範囲ズーム、2 2 倍にズームイン（オブジェクトをダブルタップすると編集）",
+  "İki parmakla dokunma geri al, üç parmakla dokunma yinele: 0 kapalı, 1 açık": "2 本指タップで元に戻す、3 本指タップでやり直し: 0 オフ、1 オン",
+  "Kalem kipi: 1 ise kalem kullanılınca parmak yalnız kaydırır/yakınlaştırır ve kalem değerken avuç dokunuşu yok sayılır": "ペン モード: 1 の場合、ペンを使用すると指は画面移動／ズームのみを行い、ペンが接触している間は手のひらのタッチが無視されます",
+  "Büyüteç: 0 araçta uzun basınca, 1 araçta her dokunuşta (uzun bas gerekmez)": "ルーペ: 0 ツール使用中に長押ししたとき、1 ツール使用中のすべてのタッチ（長押し不要）",
+  "Dokunmatik arayüzde yakınlaştır/uzaklaştır/sığdır/geri al/yinele/büyüteç düğmeleri: 0 gizli, 1 görünür": "タッチ インターフェイスのズームイン／ズームアウト／オブジェクト範囲ズーム／元に戻す／やり直し／ルーペ ボタン: 0 非表示、1 表示",
+  "Dokunmatik jestler: açık": "タッチ ジェスチャ: オン",
+  "Dokunmatik jestler: kapalı": "タッチ ジェスチャ: オフ",
+  "Büyüteç: araçta her dokunuşta": "ルーペ: ツール使用中のすべてのタッチ",
+  "Büyüteç: araçta uzun basınca": "ルーペ: ツール使用中に長押ししたとき",
+  "Seçim: {n} nesne (uzun bas: ekle / çıkar)": { "other": "選択: {n} 個のオブジェクト（長押し: 追加／除外）" },
+  "Büyüteç iptal edildi — nokta konmadı": "ルーペがキャンセルされました — 点は配置されませんでした",
+  "Dokunmatik gezinme": "タッチ ナビゲーション",
+  "Sığdır": "オブジェクト範囲ズーム"
+}

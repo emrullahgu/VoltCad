@@ -1,0 +1,23 @@
+{
+  "Yatay aydınlık düzeyi": "Natężenie oświetlenia poziomego",
+  "Hesap alanı uzunluğu pozitif olmalı": "Długość pola obliczeniowego musi być dodatnia",
+  "Hesap alanı genişliği pozitif olmalı": "Szerokość pola obliczeniowego musi być dodatnia",
+  "Hesap noktası sayısı çok büyük ({n}); en fazla {max}": "Zbyt wiele punktów obliczeniowych ({n}); maksymalnie {max}",
+  "Hesap alanı en az üç köşeli kapalı bir çokgen olmalı": "Pole obliczeniowe musi być zamkniętym wielokątem o co najmniej trzech wierzchołkach",
+  "Ev ve Esc için en az bir yön gerekli": "Dla Ev i Esc wymagany jest co najmniej jeden kierunek",
+  "Hesap yüksekliği ≥ 0 olmalı": "Wysokość obliczeniowa musi być ≥ 0",
+  "Geçersiz sınıf: {cls}": "Nieprawidłowa klasa: {cls}",
+  "{cls} aydınlık düzeyi sınıfı değil (C, P, HS, SC, EV)": "{cls} nie jest klasą natężenia oświetlenia (C, P, HS, SC, EV)",
+  "Aşırı aydınlatma çarpanı pozitif olmalı": "Współczynnik nadmiernego oświetlenia musi być dodatni",
+  "Hesap alanı tanımsız": "Pole obliczeniowe nie jest zdefiniowane",
+  "Düzensiz alanda ızgara aralığı varsayımdır (en çok {s} m); doğrulanmalı": "Rozstaw siatki w polu o nieregularnym kształcie jest założeniem (maksymalnie {s} m); do weryfikacji",
+  "prEN 13201-3:2026 taslaktır; ızgara kuralı 2015 baskısıyla aynı varsayıldı (doğrulanmalı)": "prEN 13201-3:2026 jest projektem; przyjęto, że reguła siatki jest taka sama jak w wydaniu z 2015 r. (do weryfikacji)",
+  "Sahnede armatür yok": "Brak opraw w scenie",
+  "Aşırı aydınlatma: ortalama {v} lx, sınıf değerinin {f} katını ({max} lx) aşıyor": "Nadmierne oświetlenie: średnia {v} lx przekracza {f}-krotność wartości klasy ({max} lx)",
+  "Bakım faktörü 0 ile 1 arasında olmalı": "Współczynnik utrzymania musi mieścić się w przedziale od 0 do 1",
+  "Değerlendirilecek şerit seçilmedi": "Nie wybrano pasa do oceny",
+  "En fazla {max} yön": "Maksymalnie {max} kierunków",
+  "Hesap noktası az ({n}); Uo ve Emin güvenilir değil, alanı ya da aralığı gözden geçirin": "Mało punktów obliczeniowych ({n}); Uo i Emin nie są wiarygodne, sprawdź pole lub rozstaw",
+  "Yol yerleşimi eksik": "Układ drogi jest niekompletny",
+  "Bakım faktörü verilmedi; MF = 1 varsayıldı (bakımlı değer değildir)": "Nie podano współczynnika utrzymania; przyjęto MF = 1 (nie jest to wartość eksploatacyjna)"
+}

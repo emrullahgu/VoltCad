@@ -1,0 +1,21 @@
+{
+  "\"{name}\": ışık çarpanı sıfır (akı ölçeği, lamba seti ya da TILT); ışık kapalı": "\"{name}\": 光源の乗数が 0 です（光束スケール、ランプ セット、または TILT）。光源はオフです",
+  "\"{name}\": L3D ağında ışık yayan nesne yok; ışık ekleme noktasında": "\"{name}\": L3D メッシュに発光オブジェクトがありません。光源は挿入点に配置されます",
+  "Armatür {n}: tip ya da fotometri yok; ışık üretilmedi": "照明器具 {n}: タイプまたは測光データがありません。光源は作成されませんでした",
+  "Armatür {n}: {message}": "照明器具 {n}: {message}",
+  "IES yazıcı: sayı geçersiz ({v})": "IES ライター: 無効な数値（{v}）",
+  "IES yazıcı: bilinmeyen simetri türü \"{sym}\"": "IES ライター: 不明な対称タイプ \"{sym}\"",
+  "IES yazıcı: fotometri verisi yok ya da eksik": "IES ライター: 測光データがないか不完全です",
+  "IES yazıcı: düşey açılar 0 ya da 90°'de başlayıp 90 ya da 180°'de bitmeli (dosyada {g0}…{gL}°)": "IES ライター: 鉛直角は 0 または 90° で始まり、90 または 180° で終わる必要があります（ファイルでは {g0}…{gL}°）",
+  "IES yazıcı: geçersiz ölçek yok sayıldı ({v})": "IES ライター: 無効なスケールを無視しました（{v}）",
+  "IES yazıcı: lamba akısı yok; mutlak fotometri (−1) yazıldı": "IES ライター: ランプ光束がありません。絶対測光（−1）として書き込みました",
+  "IES yazıcı: ışık yayan alan boyutu yok; açıklık 0 (nokta kaynak) yazıldı": "IES ライター: 発光面の寸法がありません。開口を 0（点光源）として書き込みました",
+  "IES yazıcı: zorunlu [{key}] anahtarı boştu; N/A yazıldı": "IES ライター: 必須キーワード [{key}] が空でした。N/A を書き込みました",
+  "IES yazıcı: TILT tablosu yazılmadı (TILT=NONE)": "IES ライター: TILT テーブルは書き込まれませんでした（TILT=NONE）",
+  "Kaynak dosya: {w}": "ソース ファイル: {w}",
+  "Işık sınırı ({max}) aşıldı; {n} armatür ışığı eklenmedi": "光源の上限（{max}）を超えました。{n} 個の照明器具の光源は追加されませんでした",
+  "Fotometrik ışık üst verisi büyük; üretim değerleri saklanmadı (yeniden üretimde çizimdeki kısma ve grup yazılır)": "測光光源のメタデータが大きいため、生成値は保存されませんでした（再生成時には図面の調光値とグループが書き込まれます）",
+  "Fotometrik ışık üst verisi sahne ek alanı sınırını aşıyor; ışık başına üst veri yazılmadı": "測光光源のメタデータがシーンの追加データ領域の上限を超えています。光源ごとのメタデータは書き込まれませんでした",
+  "Fotometrik ışık üst verisi yazılmadı (sahne ek alanı dolu)": "測光光源のメタデータは書き込まれませんでした（シーンの追加データ領域がいっぱいです）",
+  "IES yazıcı: geçersiz dosya üretim türü yok sayıldı ({v}); {d} yazıldı": "IES ライター: 無効なファイル生成タイプを無視しました（{v}）。{d} を書き込みました"
+}

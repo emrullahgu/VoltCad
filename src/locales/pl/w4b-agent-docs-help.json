@@ -1,0 +1,23 @@
+{
+  "Arama yereldir: çizim verisi kullanılmaz, makineden çıkmaz.": "Wyszukiwanie jest lokalne: dane rysunku nie są używane i nie opuszczają tego komputera.",
+  "Aranacak bir konu yazın.": "Wpisz temat do wyszukania.",
+  "Aranıyor…": "Wyszukiwanie…",
+  "Komutlar: {list}": "Polecenia: {list}",
+  "Sonuç bulunamadı. Daha genel ya da farklı anahtar sözcüklerle yeniden deneyin.": "Brak wyników. Spróbuj ponownie, używając bardziej ogólnych lub innych słów kluczowych.",
+  "Yardım araması": "Wyszukiwanie w pomocy",
+  "Yardım dizini bir nesne olmalı": "Indeks pomocy musi być obiektem",
+  "Yardım dizini biçimi tanınmadı": "Nie rozpoznano formatu indeksu pomocy",
+  "Yardım dizini sözcük listesi sıralı olmalı": "Lista wystąpień w indeksie pomocy musi być posortowana",
+  "Yardım dizini sözcük sıklığı pozitif tam sayı olmalı": "Częstość terminu w indeksie pomocy musi być dodatnią liczbą całkowitą",
+  "Yardım dizini sürümü desteklenmiyor: {v}": "Nieobsługiwana wersja indeksu pomocy: {v}",
+  "Yardım dizini yüklenemedi: {msg}": "Nie udało się wczytać indeksu pomocy: {msg}",
+  "Yardım dizini yükleyicisi gerekli": "Wymagany jest moduł wczytujący indeks pomocy",
+  "Yardım dizininde belge listesi yok": "Indeks pomocy nie zawiera listy dokumentów",
+  "Yardım dizininde bozuk belge kaydı": "Indeks pomocy zawiera uszkodzony wpis dokumentu",
+  "Yardım dizininde bozuk dosya kaydı": "Indeks pomocy zawiera uszkodzony wpis pliku",
+  "Yardım dizininde bozuk sözcük kaydı: {term}": "Indeks pomocy zawiera uszkodzony wpis terminu: {term}",
+  "Yardım dizininde dosya listesi yok": "Indeks pomocy nie zawiera listy plików",
+  "Yardım dizininde sözcük listesi yok": "Indeks pomocy nie zawiera listy terminów",
+  "ör. armatür yerleştir, kablo kesiti": "np. armatür yerleştir, kablo kesiti (najlepiej działają słowa kluczowe po turecku)",
+  "{n} sonuç": { "one": "{n} wynik", "few": "{n} wyniki", "many": "{n} wyników", "other": "{n} wyniku" }
+}

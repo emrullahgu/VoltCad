@@ -1,0 +1,20 @@
+{
+  "Gün ışığı faktörü hesabı başarısız": "Calcolo del fattore di luce diurna non riuscito",
+  "Gün ışığı faktörü hesabı iptal edildi": "Calcolo del fattore di luce diurna annullato",
+  "Gün ışığı faktörü hesabı kapatıldı": "Calcolo del fattore di luce diurna chiuso",
+  "Gün ışığı faktörü: R, R_fw ve R_cw yansıtma katsayıları gerekli": "Fattore di luce diurna: sono necessari i fattori di riflessione R, R_fw e R_cw",
+  "Gün ışığı faktörü: alanlar geçersiz (pencere {W} m², toplam {A} m²)": "Fattore di luce diurna: aree non valide (finestra {W} m², totale {A} m²)",
+  "Gün ışığı faktörü: bilinmeyen komut: {cmd}": "Fattore di luce diurna: comando sconosciuto: {cmd}",
+  "Gün ışığı faktörü: dikdörtgen boyutları geçersiz (genişlik ve yükseklik ≥ 0, uzaklık > 0)": "Fattore di luce diurna: dimensioni del rettangolo non valide (larghezza e altezza ≥ 0, distanza > 0)",
+  "Gün ışığı faktörü: engel açısı 0–90° arasında olmalı: {value}": "Fattore di luce diurna: l'angolo di ostruzione deve essere compreso tra 0 e 90°: {value}",
+  "Gün ışığı faktörü: engel verisi tanınmadı (BVH ya da konum dizisi bekleniyor)": "Fattore di luce diurna: dati di ostruzione non riconosciuti (atteso BVH o array di posizioni)",
+  "Gün ışığı faktörü: gök karanlık, DF tanımsız": "Fattore di luce diurna: il cielo è buio, DF non definito",
+  "Gün ışığı faktörü: görünen gök açısı θ 0–180° arasında olmalı: {value}": "Fattore di luce diurna: l'angolo di cielo visibile θ deve essere compreso tra 0 e 180°: {value}",
+  "Gün ışığı faktörü: kutu odada bütün pencereler aynı duvarda olmalı": "Fattore di luce diurna: in un locale a scatola tutte le finestre devono trovarsi sulla stessa parete",
+  "Gün ışığı faktörü: oda boyutları pozitif olmalı": "Fattore di luce diurna: le dimensioni del locale devono essere positive",
+  "Gün ışığı faktörü: pencere duvarın dışına taşıyor": "Fattore di luce diurna: la finestra sporge oltre la parete",
+  "Gün ışığı faktörü: pencere listesi bekleniyor": "Fattore di luce diurna: è atteso un elenco di finestre",
+  "Gün ışığı faktörü: {i}. pencerenin çokgeni en az üç köşe içermeli": "Fattore di luce diurna: il poligono della finestra {i} deve avere almeno tre vertici",
+  "Gün ışığı faktörü: {name} 0 ile 1 arasında olmalı: {value}": "Fattore di luce diurna: {name} deve essere compreso tra 0 e 1: {value}",
+  "Gün ışığı faktörü: {name} üç sayılı bir vektör olmalı": "Fattore di luce diurna: {name} deve essere un vettore di tre numeri"
+}

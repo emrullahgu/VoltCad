@@ -1,0 +1,21 @@
+{
+  "\"{name}\": ışık çarpanı sıfır (akı ölçeği, lamba seti ya da TILT); ışık kapalı": "\"{name}\" : le multiplicateur de lumière est nul (échelle de flux, jeu de lampes ou TILT) ; lumière éteinte",
+  "\"{name}\": L3D ağında ışık yayan nesne yok; ışık ekleme noktasında": "\"{name}\" : le maillage L3D ne contient aucun objet émetteur de lumière ; lumière placée au point d’insertion",
+  "Armatür {n}: tip ya da fotometri yok; ışık üretilmedi": "Luminaire {n} : aucun type ni photométrie ; aucune lumière créée",
+  "Armatür {n}: {message}": "Luminaire {n} : {message}",
+  "IES yazıcı: sayı geçersiz ({v})": "Générateur IES : nombre non valide ({v})",
+  "IES yazıcı: bilinmeyen simetri türü \"{sym}\"": "Générateur IES : type de symétrie inconnu \"{sym}\"",
+  "IES yazıcı: fotometri verisi yok ya da eksik": "Générateur IES : données photométriques manquantes ou incomplètes",
+  "IES yazıcı: düşey açılar 0 ya da 90°'de başlayıp 90 ya da 180°'de bitmeli (dosyada {g0}…{gL}°)": "Générateur IES : les angles verticaux doivent commencer à 0 ou 90° et se terminer à 90 ou 180° (le fichier contient {g0}…{gL}°)",
+  "IES yazıcı: geçersiz ölçek yok sayıldı ({v})": "Générateur IES : échelle non valide ignorée ({v})",
+  "IES yazıcı: lamba akısı yok; mutlak fotometri (−1) yazıldı": "Générateur IES : aucun flux de lampe ; photométrie absolue (−1) écrite",
+  "IES yazıcı: ışık yayan alan boyutu yok; açıklık 0 (nokta kaynak) yazıldı": "Générateur IES : aucune dimension de surface lumineuse ; ouverture écrite à 0 (source ponctuelle)",
+  "IES yazıcı: zorunlu [{key}] anahtarı boştu; N/A yazıldı": "Générateur IES : le mot-clé obligatoire [{key}] était vide ; N/A écrit",
+  "IES yazıcı: TILT tablosu yazılmadı (TILT=NONE)": "Générateur IES : table TILT non écrite (TILT=NONE)",
+  "Kaynak dosya: {w}": "Fichier source : {w}",
+  "Işık sınırı ({max}) aşıldı; {n} armatür ışığı eklenmedi": "Limite de lumières ({max}) dépassée ; {n} lumière(s) de luminaire non ajoutée(s)",
+  "Fotometrik ışık üst verisi büyük; üretim değerleri saklanmadı (yeniden üretimde çizimdeki kısma ve grup yazılır)": "Les métadonnées des lumières photométriques sont volumineuses ; les valeurs de génération n’ont pas été enregistrées (une nouvelle génération écrit la gradation et le groupe du dessin)",
+  "Fotometrik ışık üst verisi sahne ek alanı sınırını aşıyor; ışık başına üst veri yazılmadı": "Les métadonnées des lumières photométriques dépassent la limite des données supplémentaires de la scène ; les métadonnées par lumière n’ont pas été écrites",
+  "Fotometrik ışık üst verisi yazılmadı (sahne ek alanı dolu)": "Métadonnées des lumières photométriques non écrites (données supplémentaires de la scène pleines)",
+  "IES yazıcı: geçersiz dosya üretim türü yok sayıldı ({v}); {d} yazıldı": "Générateur IES : type de génération de fichier non valide ignoré ({v}) ; {d} écrit"
+}

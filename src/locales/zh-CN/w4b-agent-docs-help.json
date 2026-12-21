@@ -1,0 +1,23 @@
+{
+  "Arama yereldir: çizim verisi kullanılmaz, makineden çıkmaz.": "搜索在本地进行：不使用图形数据，数据不会离开本计算机。",
+  "Aranacak bir konu yazın.": "请输入要搜索的主题。",
+  "Aranıyor…": "正在搜索…",
+  "Komutlar: {list}": "命令：{list}",
+  "Sonuç bulunamadı. Daha genel ya da farklı anahtar sözcüklerle yeniden deneyin.": "未找到结果。请使用更笼统或不同的关键词重试。",
+  "Yardım araması": "帮助搜索",
+  "Yardım dizini bir nesne olmalı": "帮助索引必须是对象",
+  "Yardım dizini biçimi tanınmadı": "无法识别帮助索引格式",
+  "Yardım dizini sözcük listesi sıralı olmalı": "帮助索引的词条列表必须已排序",
+  "Yardım dizini sözcük sıklığı pozitif tam sayı olmalı": "帮助索引的词频必须是正整数",
+  "Yardım dizini sürümü desteklenmiyor: {v}": "不支持的帮助索引版本：{v}",
+  "Yardım dizini yüklenemedi: {msg}": "无法加载帮助索引：{msg}",
+  "Yardım dizini yükleyicisi gerekli": "需要帮助索引加载器",
+  "Yardım dizininde belge listesi yok": "帮助索引中没有文档列表",
+  "Yardım dizininde bozuk belge kaydı": "帮助索引中有损坏的文档条目",
+  "Yardım dizininde bozuk dosya kaydı": "帮助索引中有损坏的文件条目",
+  "Yardım dizininde bozuk sözcük kaydı: {term}": "帮助索引中有损坏的词条：{term}",
+  "Yardım dizininde dosya listesi yok": "帮助索引中没有文件列表",
+  "Yardım dizininde sözcük listesi yok": "帮助索引中没有词条列表",
+  "ör. armatür yerleştir, kablo kesiti": "例如 armatür yerleştir、kablo kesiti（使用土耳其语关键词效果最佳）",
+  "{n} sonuç": { "other": "{n} 个结果" }
+}

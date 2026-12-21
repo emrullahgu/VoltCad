@@ -1,0 +1,23 @@
+{
+  "Yatay aydınlık düzeyi": "Horizontale Beleuchtungsstärke",
+  "Hesap alanı uzunluğu pozitif olmalı": "Die Länge des Bewertungsfelds muss positiv sein",
+  "Hesap alanı genişliği pozitif olmalı": "Die Breite des Bewertungsfelds muss positiv sein",
+  "Hesap noktası sayısı çok büyük ({n}); en fazla {max}": "Zu viele Berechnungspunkte ({n}); höchstens {max}",
+  "Hesap alanı en az üç köşeli kapalı bir çokgen olmalı": "Das Bewertungsfeld muss ein geschlossenes Polygon mit mindestens drei Eckpunkten sein",
+  "Ev ve Esc için en az bir yön gerekli": "Für Ev und Esc ist mindestens eine Richtung erforderlich",
+  "Hesap yüksekliği ≥ 0 olmalı": "Die Berechnungshöhe muss ≥ 0 sein",
+  "Geçersiz sınıf: {cls}": "Ungültige Klasse: {cls}",
+  "{cls} aydınlık düzeyi sınıfı değil (C, P, HS, SC, EV)": "{cls} ist keine Beleuchtungsstärkeklasse (C, P, HS, SC, EV)",
+  "Aşırı aydınlatma çarpanı pozitif olmalı": "Der Überbeleuchtungsfaktor muss positiv sein",
+  "Hesap alanı tanımsız": "Das Bewertungsfeld ist nicht definiert",
+  "Düzensiz alanda ızgara aralığı varsayımdır (en çok {s} m); doğrulanmalı": "Der Rasterabstand in einem unregelmäßigen Feld ist eine Annahme (höchstens {s} m); zu verifizieren",
+  "prEN 13201-3:2026 taslaktır; ızgara kuralı 2015 baskısıyla aynı varsayıldı (doğrulanmalı)": "prEN 13201-3:2026 ist ein Entwurf; für die Rasterregel wurde Übereinstimmung mit der Ausgabe 2015 angenommen (zu verifizieren)",
+  "Sahnede armatür yok": "Keine Leuchten in der Szene",
+  "Aşırı aydınlatma: ortalama {v} lx, sınıf değerinin {f} katını ({max} lx) aşıyor": "Überbeleuchtung: Der Mittelwert von {v} lx überschreitet das {f}-Fache des Klassenwerts ({max} lx)",
+  "Bakım faktörü 0 ile 1 arasında olmalı": "Der Wartungsfaktor muss zwischen 0 und 1 liegen",
+  "Değerlendirilecek şerit seçilmedi": "Kein zu bewertender Streifen ausgewählt",
+  "En fazla {max} yön": "Höchstens {max} Richtungen",
+  "Hesap noktası az ({n}); Uo ve Emin güvenilir değil, alanı ya da aralığı gözden geçirin": "Wenige Berechnungspunkte ({n}); Uo und Emin sind nicht zuverlässig, überprüfen Sie das Feld oder den Abstand",
+  "Yol yerleşimi eksik": "Die Straßenanordnung ist unvollständig",
+  "Bakım faktörü verilmedi; MF = 1 varsayıldı (bakımlı değer değildir)": "Kein Wartungsfaktor angegeben; MF = 1 angenommen (kein Wartungswert)"
+}

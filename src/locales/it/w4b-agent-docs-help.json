@@ -1,0 +1,23 @@
+{
+  "Arama yereldir: çizim verisi kullanılmaz, makineden çıkmaz.": "La ricerca è locale: i dati del disegno non vengono usati e non lasciano mai questo computer.",
+  "Aranacak bir konu yazın.": "Digitare un argomento da cercare.",
+  "Aranıyor…": "Ricerca in corso…",
+  "Komutlar: {list}": "Comandi: {list}",
+  "Sonuç bulunamadı. Daha genel ya da farklı anahtar sözcüklerle yeniden deneyin.": "Nessun risultato. Riprovare con parole chiave più generiche o diverse.",
+  "Yardım araması": "Ricerca nella guida",
+  "Yardım dizini bir nesne olmalı": "L'indice della guida deve essere un oggetto",
+  "Yardım dizini biçimi tanınmadı": "Formato dell'indice della guida non riconosciuto",
+  "Yardım dizini sözcük listesi sıralı olmalı": "L'elenco delle occorrenze dell'indice della guida deve essere ordinato",
+  "Yardım dizini sözcük sıklığı pozitif tam sayı olmalı": "La frequenza dei termini dell'indice della guida deve essere un intero positivo",
+  "Yardım dizini sürümü desteklenmiyor: {v}": "Versione dell'indice della guida non supportata: {v}",
+  "Yardım dizini yüklenemedi: {msg}": "Impossibile caricare l'indice della guida: {msg}",
+  "Yardım dizini yükleyicisi gerekli": "È necessario un caricatore dell'indice della guida",
+  "Yardım dizininde belge listesi yok": "L'indice della guida non contiene un elenco di documenti",
+  "Yardım dizininde bozuk belge kaydı": "L'indice della guida contiene una voce di documento danneggiata",
+  "Yardım dizininde bozuk dosya kaydı": "L'indice della guida contiene una voce di file danneggiata",
+  "Yardım dizininde bozuk sözcük kaydı: {term}": "L'indice della guida contiene una voce di termine danneggiata: {term}",
+  "Yardım dizininde dosya listesi yok": "L'indice della guida non contiene un elenco di file",
+  "Yardım dizininde sözcük listesi yok": "L'indice della guida non contiene un elenco di termini",
+  "ör. armatür yerleştir, kablo kesiti": "es. armatür yerleştir, kablo kesiti (le parole chiave in turco funzionano meglio)",
+  "{n} sonuç": { "one": "{n} risultato", "many": "{n} risultati", "other": "{n} risultati" }
+}

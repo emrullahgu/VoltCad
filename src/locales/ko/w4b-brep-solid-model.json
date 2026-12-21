@@ -1,0 +1,33 @@
+{
+  " — Uyarı: {n} katının kesin B-rep verisi düştü (ağ boolean'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.": {
+    "other": " — 경고: 솔리드 {n}개의 정밀 B-rep 데이터가 삭제되었습니다(메시 불리언). 결과는 메시 솔리드입니다. 정밀 연산에는 B-rep 모듈을 사용하십시오: OCCT 명령."
+  },
+  "OCCT ölçümü": "OCCT 측정",
+  "OCCT önbelleği": "OCCT 캐시",
+  "Kesin (B-rep, {src}):": "정밀(B-rep, {src}):",
+  "  Hacim: {v} (ağ: {m})": "  부피: {v} (메시: {m})",
+  "  Yüzey alanı: {v} (ağ: {m})": "  표면적: {v} (메시: {m})",
+  "  Yüzey alanı: kesin değer bu dönüşümde önbellekten çıkarılamıyor (ağ: {m})": "  표면적: 이 변환에서는 캐시로부터 정밀 값을 도출할 수 없습니다 (메시: {m})",
+  "  Kütle merkezi: {v}": "  질량 중심: {v}",
+  "  Atalet momentleri (kütle merkezine göre, ρ = 1): Ixx {xx}, Iyy {yy}, Izz {zz}": "  관성 모멘트(질량 중심 기준, ρ = 1): Ixx {xx}, Iyy {yy}, Izz {zz}",
+  "  Atalet çarpımları: Ixy {xy}, Iyz {yz}, Izx {zx}": "  관성 곱: Ixy {xy}, Iyz {yz}, Izx {zx}",
+  "  Asal momentler: {v}": "  주 관성 모멘트: {v}",
+  "  Dönme yarıçapları: {v}": "  회전 반경: {v}",
+  "B-rep verisi bu ağa ait değil ya da okunamadı: ağ değerleri gösteriliyor.": "B-rep 데이터가 이 메시에 속하지 않거나 읽을 수 없습니다. 메시 값을 표시합니다.",
+  "B-rep: yok (ağ katısı; değerler üçgen ağından)": "B-rep: 없음(메시 솔리드, 값은 삼각형 메시에서 계산)",
+  "Bu dönüşümde alan/atalet önbellekten çıkarılamıyor. Kesin değer için B-rep modülünü kurun: OCCT komutu.": "이 변환에서는 캐시로부터 면적/관성을 도출할 수 없습니다. 정밀 값을 얻으려면 B-rep 모듈을 설치하십시오: OCCT 명령.",
+  "KATIBREP: seçimde B-rep verili katı yok": "KATIBREP: 선택 항목에 B-rep 데이터가 있는 솔리드가 없습니다",
+  "B-rep verisini sil": "B-rep 데이터 삭제",
+  "KATIBREP: {n} katının B-rep verisi silindi (ağ katısı olarak kaldı)": {
+    "other": "KATIBREP: 솔리드 {n}개의 B-rep 데이터를 삭제했습니다(메시 솔리드로 유지됨)"
+  },
+  "Katı: {n} · B-rep verili: {b} ({kb} KiB)": "솔리드: {n} · B-rep 포함: {b} ({kb} KiB)",
+  "Kullanılamayan B-rep: {n} (ağ değiştirilmiş ya da veri okunamıyor; ağ kullanılır)": "사용할 수 없는 B-rep: {n} (메시가 변경되었거나 데이터를 읽을 수 없음, 메시를 사용함)",
+  "B-rep modülü (OCCT): yüklü": "B-rep 모듈(OCCT): 로드됨",
+  "B-rep modülü (OCCT): yüklü değil — katılar ağla çizilir, MASSPROP önbellekteki kesin değerleri kullanır. Kurmak için: OCCT komutu.": "B-rep 모듈(OCCT): 로드되지 않음 — 솔리드는 메시로 그려지며 MASSPROP은 캐시된 정밀 값을 사용합니다. 설치하려면: OCCT 명령.",
+  "3B katı: B-rep durumu (KATIBREP)": "3D 솔리드: B-rep 상태(KATIBREP)",
+  "Katı B-rep durumu": "솔리드 B-rep 상태",
+  "Seçimin B-rep verisini sil": "선택 항목의 B-rep 데이터 삭제",
+  "B-rep modülü (OCCT)…": "B-rep 모듈(OCCT)…",
+  "Katının B-rep verisi bulunamadı (ağıyla açıldı): {path}": "솔리드의 B-rep 데이터를 찾을 수 없습니다(메시로 열림): {path}"
+}

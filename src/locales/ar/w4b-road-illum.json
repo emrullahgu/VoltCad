@@ -1,0 +1,23 @@
+{
+  "Yatay aydınlık düzeyi": "شدة الاستضاءة الأفقية",
+  "Hesap alanı uzunluğu pozitif olmalı": "يجب أن يكون طول حقل الحساب موجبًا",
+  "Hesap alanı genişliği pozitif olmalı": "يجب أن يكون عرض حقل الحساب موجبًا",
+  "Hesap noktası sayısı çok büyük ({n}); en fazla {max}": "عدد نقاط الحساب كبير جدًا ({n})؛ الحد الأقصى {max}",
+  "Hesap alanı en az üç köşeli kapalı bir çokgen olmalı": "يجب أن تكون منطقة الحساب مضلعًا مغلقًا بثلاثة رؤوس على الأقل",
+  "Ev ve Esc için en az bir yön gerekli": "يتطلب Ev وEsc اتجاهًا واحدًا على الأقل",
+  "Hesap yüksekliği ≥ 0 olmalı": "يجب أن يكون ارتفاع الحساب ≥ 0",
+  "Geçersiz sınıf: {cls}": "فئة غير صالحة: {cls}",
+  "{cls} aydınlık düzeyi sınıfı değil (C, P, HS, SC, EV)": "{cls} ليست فئة شدة استضاءة (C، P، HS، SC، EV)",
+  "Aşırı aydınlatma çarpanı pozitif olmalı": "يجب أن يكون مُعامِل الإنارة الزائدة موجبًا",
+  "Hesap alanı tanımsız": "منطقة الحساب غير معرّفة",
+  "Düzensiz alanda ızgara aralığı varsayımdır (en çok {s} m); doğrulanmalı": "تباعد الشبكة في المنطقة غير المنتظمة افتراض (بحد أقصى {s} m)؛ يجب التحقق منه",
+  "prEN 13201-3:2026 taslaktır; ızgara kuralı 2015 baskısıyla aynı varsayıldı (doğrulanmalı)": "prEN 13201-3:2026 مسودة؛ افتُرض أن قاعدة الشبكة مطابقة لإصدار 2015 (يجب التحقق منها)",
+  "Sahnede armatür yok": "لا توجد وحدات إنارة في المشهد",
+  "Aşırı aydınlatma: ortalama {v} lx, sınıf değerinin {f} katını ({max} lx) aşıyor": "إنارة زائدة: المتوسط {v} lx يتجاوز {f} أضعاف قيمة الفئة ({max} lx)",
+  "Bakım faktörü 0 ile 1 arasında olmalı": "يجب أن يكون معامل الصيانة بين 0 و1",
+  "Değerlendirilecek şerit seçilmedi": "لم يتم اختيار شريط للتقييم",
+  "En fazla {max} yön": "{max} اتجاه كحد أقصى",
+  "Hesap noktası az ({n}); Uo ve Emin güvenilir değil, alanı ya da aralığı gözden geçirin": "نقاط الحساب قليلة ({n})؛ قيمتا Uo وEmin غير موثوقتين، راجع المنطقة أو التباعد",
+  "Yol yerleşimi eksik": "تخطيط الطريق غير مكتمل",
+  "Bakım faktörü verilmedi; MF = 1 varsayıldı (bakımlı değer değildir)": "لم يُعطَ معامل الصيانة؛ افتُرض MF = 1 (ليست قيمة بعد الصيانة)"
+}

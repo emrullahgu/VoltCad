@@ -1,0 +1,23 @@
+{
+  "Arama yereldir: çizim verisi kullanılmaz, makineden çıkmaz.": "A pesquisa é local: os dados do desenho não são usados e nunca saem deste computador.",
+  "Aranacak bir konu yazın.": "Digite um tópico para pesquisar.",
+  "Aranıyor…": "Pesquisando…",
+  "Komutlar: {list}": "Comandos: {list}",
+  "Sonuç bulunamadı. Daha genel ya da farklı anahtar sözcüklerle yeniden deneyin.": "Nenhum resultado encontrado. Tente novamente com palavras-chave mais gerais ou diferentes.",
+  "Yardım araması": "Pesquisa na ajuda",
+  "Yardım dizini bir nesne olmalı": "O índice da ajuda deve ser um objeto",
+  "Yardım dizini biçimi tanınmadı": "Formato do índice da ajuda não reconhecido",
+  "Yardım dizini sözcük listesi sıralı olmalı": "A lista de ocorrências do índice da ajuda deve estar ordenada",
+  "Yardım dizini sözcük sıklığı pozitif tam sayı olmalı": "A frequência de termos do índice da ajuda deve ser um número inteiro positivo",
+  "Yardım dizini sürümü desteklenmiyor: {v}": "Versão do índice da ajuda não suportada: {v}",
+  "Yardım dizini yüklenemedi: {msg}": "Não foi possível carregar o índice da ajuda: {msg}",
+  "Yardım dizini yükleyicisi gerekli": "É necessário um carregador do índice da ajuda",
+  "Yardım dizininde belge listesi yok": "O índice da ajuda não tem lista de documentos",
+  "Yardım dizininde bozuk belge kaydı": "O índice da ajuda tem um registro de documento corrompido",
+  "Yardım dizininde bozuk dosya kaydı": "O índice da ajuda tem um registro de arquivo corrompido",
+  "Yardım dizininde bozuk sözcük kaydı: {term}": "O índice da ajuda tem um registro de termo corrompido: {term}",
+  "Yardım dizininde dosya listesi yok": "O índice da ajuda não tem lista de arquivos",
+  "Yardım dizininde sözcük listesi yok": "O índice da ajuda não tem lista de termos",
+  "ör. armatür yerleştir, kablo kesiti": "ex.: armatür yerleştir, kablo kesiti (palavras-chave em turco funcionam melhor)",
+  "{n} sonuç": { "one": "{n} resultado", "many": "{n} resultados", "other": "{n} resultados" }
+}
