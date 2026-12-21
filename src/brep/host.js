@@ -2,6 +2,7 @@
 // ve {op, payload} isteklerini çekirdeğe dağıtır. İşçide (worker.js) ve satır içi yedekte AYNI kod çalışır.
 // i18n içe aktarmaz (işçide katalog yüklenmez); hatalar düz nesne olarak taşınır, arayüz errors.js ile çevirir.
 // Belge: docs/features/brep-runtime.md
+import { stepHostOps } from './step-host.js'; // step-io (Dalga 4C): XCAF bileşik işlemleri stepRead / stepWrite
 
 /** Çağrılamayan yöntemler (ham Emscripten nesnelerine erişim ve yaşam döngüsü yalnız konakta) */
 export const BLOCKED_METHODS = new Set(['constructor', 'getRawModule', 'getRawKernel', 'releaseAll', 'createXCAFDocument', 'importXCAFFromSTEP']);
@@ -96,6 +97,7 @@ export function createDispatcher(kernel, { version = null } = {}) {
     checkpoint() { return kernel.checkpoint(); },
     releaseSince({ mark }) { kernel.releaseSince(mark); return kernel.shapeCount; },
     dispose() { try { kernel[Symbol.dispose]?.(); } catch { /* yok say */ } return true; },
+    ...stepHostOps(kernel), // step-io: stepRead, stepWrite
   };
   return {
     ops,
