@@ -79,6 +79,30 @@ export function bulgePts(verts, closed) {
   return pts;
 }
 
+/**
+ * Polyline yakalama noktaları (Ü1.1): köşeler (END, k=0) ve parça ortaları (MID, k=1). Yaylı parçanın ortası kirişin
+ * ortası değil yayın orta noktasıdır: kiriş ortası + (b·dy/2, −b·dx/2) (b = bulge; sagitta = b·kiriş/2, sağ normal yönünde).
+ * Dönüş düz sayı dizisi [x, y, k, …] (m matrisiyle dönüştürülmüş; işçi paketlemesinde sayı dizisi olarak taşınır).
+ */
+export function polySnapPts(verts, closed, m = null) {
+  const out = [];
+  const n = verts.length;
+  const push = (x, y, k) => {
+    if (m) out.push(m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5], k);
+    else out.push(x, y, k);
+  };
+  for (let i = 0; i < n; i++) push(verts[i].x, verts[i].y, 0);
+  const segs = closed ? n : n - 1;
+  for (let i = 0; i < segs; i++) {
+    const p = verts[i], q = verts[(i + 1) % n];
+    const dx = q.x - p.x, dy = q.y - p.y;
+    if (Math.hypot(dx, dy) < 1e-12) continue;
+    const b = p.bulge || 0;
+    push((p.x + q.x) / 2 + (b * dy) / 2, (p.y + q.y) / 2 - (b * dx) / 2, 1);
+  }
+  return out;
+}
+
 /** NURBS (de Boor) değerlendirmesi */
 function nurbsPts(deg, ctrl, knots, weights) {
   const n = ctrl.length;
@@ -331,8 +355,12 @@ export function tess(e, ctx, out) {
         fill([[x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny]], mo);
       }
       const hasBulge = verts.some((v) => v.bulge);
+      const n0 = out.length;
       pl(pts, closed, hasBulge, mo);
       if (w > 0) out[out.length - 1] && (out[out.length - 1].width = w);
+      // Ü1.1: yaylı polylinede tesselasyon noktaları köşe değildir — gerçek köşeler (END) ve parça ortaları (MID; yay
+      // parçasında yayın orta noktası) ilkelde taşınır (editor.snapsOf). Düz polylinede noktalar zaten köşedir.
+      if (hasBulge && out.length > n0) out[out.length - 1].sn = polySnapPts(verts, closed, mo);
       break;
     }
     case 'POLYLINE3D': {

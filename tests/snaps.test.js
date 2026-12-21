@@ -273,7 +273,7 @@ test('geçersiz kılma sözcükleri (AutoCAD + Türkçe) ve OSMODE maskesi', () 
   assert.equal(parseModeList('END,MID,PER'), 1 | 2 | 128);
   assert.equal(parseModeList('none'), 0);
   assert.equal(parseModeList('END,XYZ'), null);
-  assert.equal(DEFAULT_OSMODE, 127);
+  assert.equal(DEFAULT_OSMODE, 4133); // Ü1.1: AutoCAD varsayılanı (uç, merkez, kesişim, uzantı)
   assert.deepEqual([...maskKinds(4133)].sort(), ['center', 'end', 'ext', 'int']);
   assert.equal(kindsMask(maskKinds(0x3fff & ~1024)), 0x3fff & ~1024);
   assert.equal(OSMODE_BITS.app, 2048);

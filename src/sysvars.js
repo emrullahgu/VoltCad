@@ -210,7 +210,15 @@ export class SysvarTable {
   }
 
   // ---------------- kullanıcı kapsamı (tarayıcı deposu) ----------------
-  attachStorage(storage) { this.storage = storage || null; this.saved = null; }
+  attachStorage(storage) {
+    this.storage = storage || null; this.saved = null;
+    // depo sonradan bağlanınca önceden tanımlanmış (yerleşik) kullanıcı kapsamlı değişkenlerin kayıtlı değerleri geri yüklenir
+    if (!this.loadSaved()) return;
+    for (const e of Object.values(this.entries)) {
+      if (e.scope !== 'registry' || e.get || e.readOnly || !Object.prototype.hasOwnProperty.call(this.saved, e.name)) continue;
+      try { e.value = this.normalizeEntry(e, this.saved[e.name]); } catch { /* bozuk kayıt: varsayılan */ }
+    }
+  }
   loadSaved() {
     if (this.saved) return true;
     if (!this.storage) return false;
@@ -232,6 +240,8 @@ export const SYSVARS = new SysvarTable();
 // Eski lisp.js tablosu (CLAYER … LASTPOINT) buraya taşındı; davranış aynıdır, değerler bağlamdan okunur.
 const hdr = (c) => { const d = docOf(c); return d ? (d.header = d.header || {}) : null; };
 const request = (c) => { try { c?.app?.renderer?.request?.(); } catch { /* yok say */ } };
+/** Çizim yardımcısı değişti: durum düğmeleri ve tercihler (main.js app.onDraftingChange) */
+const drafting = (c) => { try { c?.app?.onDraftingChange?.(); } catch { /* yok say */ } };
 const dateNum = (t = new Date()) => +`${t.getFullYear()}${String(t.getMonth() + 1).padStart(2, '0')}${String(t.getDate()).padStart(2, '0')}.${String(t.getHours()).padStart(2, '0')}${String(t.getMinutes()).padStart(2, '0')}${String(t.getSeconds()).padStart(2, '0')}`;
 
 /** Belge değişkeni (ops.js DOC_VARS) köprüsü: aynı doğrulama */
@@ -281,8 +291,41 @@ export const BUILTIN_SYSVARS = {
   ORTHOMODE: {
     type: 'int', scope: 'drawing', desc: t('Dik çizim kipi (0 kapalı, 1 açık)'), values: [0, 1],
     get: (c) => (c.editor ? (c.editor.ortho ? 1 : 0) : undefined),
-    set: (v, c) => { if (c.editor) c.editor.ortho = v !== 0; },
+    set: (v, c) => { if (c.editor) { c.editor.ortho = v !== 0; if (v) c.editor.polar = false; } drafting(c); }, // Ortho açılınca Polar kapanır (AutoCAD)
     normalize: (v) => (toNumber(v) ? 1 : 0),
+  },
+  // ---- Ü1.6: komut satırı ve çizim yardımcısı değişkenleri (değerler düzenleyicide; tercihlere main.js yazar)
+  POLARANG: {
+    type: 'real', scope: 'registry', desc: t('Polar izleme artım açısı (derece)'), default: 90,
+    get: (c) => (c.editor ? c.editor.polarInc || 15 : undefined),
+    set: (v, c) => { if (c.editor) c.editor.polarInc = v; drafting(c); },
+    normalize: (v) => { const n = toNumber(v); if (!(n > 0 && n <= 180)) throw new Error(t('POLARANG 0 ile 180 derece arasında olmalı')); return n; },
+  },
+  AUTOSNAP: {
+    type: 'int', scope: 'registry', desc: t('AutoSnap ve izleme (8: polar izleme, 16: nesne izleme; 1+2+4+32 işaret/ipucu/mıknatıs)'), default: 63,
+    get: (c) => (c.editor ? 39 | (c.editor.polar ? 8 : 0) | (c.editor.otrack ? 16 : 0) : undefined),
+    set: (v, c) => { const ed = c.editor; if (!ed) return; ed.polar = !!(v & 8); if (ed.polar) ed.ortho = false; ed.otrack = !!(v & 16); drafting(c); },
+    normalize: (v) => { const n = toNumber(v); if (!(Number.isInteger(n) && n >= 0 && n <= 63)) throw new Error(t('AUTOSNAP 0–63 arası tam sayı olmalı')); return n; },
+  },
+  DYNMODE: {
+    type: 'int', scope: 'registry', desc: t('Dinamik giriş (DYN): 0 kapalı, 1–3 açık; eksi değer geçici kapalı'), default: 3,
+    get: (c) => (c.editor ? (c.editor.dyn ? 3 : -3) : undefined),
+    set: (v, c) => { if (c.editor) c.editor.dyn = v > 0; drafting(c); },
+    normalize: (v) => { const n = toNumber(v); if (!(Number.isInteger(n) && n >= -3 && n <= 3)) throw new Error(t('DYNMODE -3…3 arası tam sayı olmalı')); return n; },
+  },
+  GRIDMODE: {
+    type: 'int', scope: 'drawing', desc: t('Izgara görünümü (0 kapalı, 1 açık; F7)'), values: [0, 1],
+    get: (c) => (c.app?.renderer ? (c.app.renderer.showGrid ? 1 : 0) : undefined),
+    set: (v, c) => { const r = c.app?.renderer; if (r) { r.showGrid = !!v; if (c.editor) c.editor.gridSnap = !!v; request(c); } drafting(c); },
+    normalize: (v) => (toNumber(v) ? 1 : 0),
+  },
+  SHORTCUTMENU: {
+    type: 'int', scope: 'registry', init: 0, min: 0, max: 31,
+    desc: t('Sağ tık: 0 = her yerde Enter (boşta son komutu tekrarlar); 1/2/4/8 bağlam menüleri; 16 süreye bağlı (hızlı tık Enter, uzun basış menü)'),
+  },
+  SHORTCUTMENUDURATION: {
+    type: 'int', scope: 'registry', init: 250, min: 100, max: 10000,
+    desc: t('Süreye bağlı sağ tıkta menü için basılı tutma süresi (ms)'),
   },
   INSUNITS: docVar('INSUNITS', t('Çizim birimi (DXF 70: 4 = mm, 6 = m …)')),
   LTSCALE: docVar('LTSCALE', t('Genel çizgi tipi ölçeği')),

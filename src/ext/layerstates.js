@@ -422,6 +422,7 @@ function layerStateTool(ed) {
   const tool = {
     step: 'main', op: null, old: null,
     prompt: MAIN,
+    get spaces() { return tool.step === 'newname' || (tool.step === 'name' && tool.op !== 'preset'); }, // Ü1.1: durum adında Boşluk = metin
     onValue(s) {
       const v = up(s), raw = String(s).trim();
       if (tool.step === 'main') {

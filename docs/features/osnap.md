@@ -22,7 +22,7 @@ Var olan türler de AutoCAD benzeri işaret ve küçük bir ipucu etiketiyle (so
 - **F3** ve üst çubuktaki **OSNAP** düğmesi eskisi gibi yakalamayı açıp kapatır.
 - **OSNAP** düğmesine sağ tık, `OSNAP` / `OS` / `DSETTINGS` / `DS` / `SE` / `DDOSNAP` / `NESNEYAKALAMA` / `YAKALAMA` komutu veya **Araçlar ▾ → Nesne yakalama ayarları** pencereyi açar. Pencerede her tür için onay kutusu (işaretiyle birlikte), "Tümünü seç / Tümünü temizle / Varsayılan" düğmeleri ve OSNAP aç/kapa kutusu vardır.
 - `-OSNAP` (`-OS`, `-YAKALAMA`): komut satırından tür listesi, örneğin `END,MID,INT,PER` ya da `NONE` (kapatır).
-- Varsayılan sürekli türler önceki sürümle aynıdır (uç, orta, merkez, düğüm, çeyrek, kesişim, ekleme = OSMODE 127). Seçim tarayıcıda (`voltcad.osnap`) saklanır.
+- Varsayılan sürekli türler AutoCAD ile aynıdır: uç, merkez, kesişim, uzantı (OSMODE 4133). Seçim tarayıcıda (`voltcad.osnap`) saklanır; kayıtlı seçimi olan kullanıcının seçimi korunur.
 - LISP `(getvar "OSMODE")` gerçek maskeyi döndürür, F3 kapalıyken 16384 biti eklenir; `(setvar "OSMODE" n)` maskeyi ve aç/kapa durumunu ayarlar. Betikte `OSNAP END,MID,PER` sürekli türleri ayarlar.
 
 ### Tek seferlik geçersiz kılma
