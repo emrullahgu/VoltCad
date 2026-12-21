@@ -478,3 +478,50 @@ test('destroy sonrası bağlama hiçbir şey yazmaz ve uygulamaz', () => {
   b.doc.addEntities('y', [line(1, 1)]);
   assert.equal(net.sent, s + 1, 'B artık yazmaz (yalnız A\'nın adımı)');
 });
+
+// ------------------------------------------------------------------ inceleme düzeltmeleri (collab-binding-fix)
+
+test('uzak uygulama sırasında kancanın yaptığı yerel commit kaybolmaz, eşlere gider', () => {
+  const { peers: [a, b] } = session(2);
+  let fired = 0;
+  // B'nin bir kancası uzak adımı görünce türetilmiş bir nesne ekler (eklenti onChange → applyOps benzeri)
+  const off = registerCommitHook(({ doc, kind }) => {
+    if (doc !== b.doc || kind !== 'remote' || fired) return;
+    fired++;
+    b.doc.addEntities('Türetilmiş', [line(100, 100)]);
+  });
+  try {
+    a.doc.addEntities('Çizgi', [line(0, 0)]);
+    assert.equal(fired, 1);
+    assert.equal(b.doc.items.size, 2);
+    assert.equal(a.doc.items.size, 2, 'türetilmiş nesne A\'ya da ulaşır');
+    assert.equal(b.doc.undoStack.length, 1, 'yerel türetilmiş adım B\'nin geri al yığınında');
+    assertConverged([a, b]);
+    // B kendi adımını geri alınca A'dan da kalkar
+    b.doc.undo();
+    assert.equal(a.doc.items.size, 1);
+    assertConverged([a, b]);
+  } finally { off(); }
+});
+
+test('yinelenen UID temizliği sırasında kancanın yaptığı yerel commit de yazılır', () => {
+  const { peers: [a, b] } = session(2);
+  const [id] = a.doc.addEntities('Çizgi', [line(0, 0)]);
+  const uid = a.doc.items.get(id).e.uid;
+  // B'de aynı UID'li ikinci bir kopya oluştur (uzak + yerel diriltme durumunun benzetimi)
+  const bid = [...b.doc.items.keys()][0];
+  const dupId = newItemId();
+  b.doc.commit('x', [{ id: dupId, before: null, after: { ...line(50, 50), uid } }], null, { remote: true });
+  let fired = 0;
+  const off = registerCommitHook(({ doc, kind }) => {
+    if (doc !== b.doc || kind !== 'remote' || fired) return;
+    fired++;
+    b.doc.addEntities('Türetilmiş', [line(200, 200)]);
+  });
+  try {
+    b.doc.modifyIds('Renk', [dupId], (e) => { e.colorIndex = 5; }); // dupId kazanır, bid geri al yığınına girmeden kalkar
+    assert.ok(!b.doc.items.has(bid));
+    assert.equal(fired, 1);
+    assertConverged([a, b]);
+  } finally { off(); }
+});

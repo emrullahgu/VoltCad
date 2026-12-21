@@ -12,6 +12,8 @@
 // Yansıma döngüsü yok: bağlamanın kendi yazımları kendine özgü bir köken (origin) belirteciyle yapılır ve gözlemci bu kökeni
 // atlar; uzak uygulama sırasında belgenin kancaları ve olayları (kind 'remote', 'change', 'load') yok sayılır. Böylece uzak
 // değişiklik CRDT'ye geri yazılmaz (sınama: uzak uygulama sırasında üretilen güncelleme sayısı 0).
+// Uzak uygulama sırasında bir kancanın tepki olarak yaptığı GERÇEK yerel adım (kind commit/undo/redo) düşürülmez:
+// kuyruğa alınır ve uygulama bitince yazılır (yansıma sayılmaz; eşler yine yakınsar).
 //
 // UID: kayıt anahtarı nesnenin UID'sidir (src/uid.js). TRIM / PEDIT gibi "yer değiştirme" işlemlerinde aynı adımda silinen
 // nesnenin UID'sini devralan yeni nesne CRDT'de AYNI kaydın değişikliğidir (tür ve geometri değişir); karşı eşte de aynı
@@ -82,6 +84,10 @@ export function bindDocument(doc, crdtDoc, opts = {}) {
   const fieldsNow = () => (typeof opts.fields === 'function' ? opts.fields() : opts.fields ?? collabFields());
   const stats = { localTx: 0, remoteTx: 0, remoteChanges: 0, echoWrites: 0, missingBlobs: 0, reindex: 0, incomplete: 0 };
   let applying = 0, destroyed = false;
+  // Uzak uygulama (ya da yinelenen UID temizliği) sırasında bir kancanın / API dinleyicisinin tepki olarak yaptığı GERÇEK
+  // yerel adımlar: o an CRDT'ye yazılmaz (uygulama yarıda), uygulama bitince sırayla yazılır (flushQueued). Düşürülseydi
+  // adım yerel belgede ve geri al yığınında kalır, eşlere hiç gitmezdi (eşler resync() çağrılana dek ayrışırdı).
+  const queued = []; // [belge, alan, adım]
   const skipChange = new Set(); // commit'in hemen ardından gelen 'change' olayı (commit kancasında zaten yazıldı)
 
   const roots = {};
@@ -264,7 +270,30 @@ export function bindDocument(doc, crdtDoc, opts = {}) {
         perDoc.get(d).push({ id: loc.id, before: structuredClone(it.e), after: null });
       }
       for (const [d, list] of perDoc) d.commit(opts.remoteLabel ?? t('Eş değişikliği'), list, null, { remote: true, peer: opts.remotePeer ?? null });
-    } finally { applying--; }
+    } finally { endApply(); }
+  }
+
+  /** Uygulama evresinden çıkış: en dıştaki çıkışta bekleyen yerel adımlar yazılır */
+  function endApply(flush = true) {
+    applying--;
+    if (flush && !applying) flushQueued();
+  }
+
+  /** Uygulama sırasında kuyruğa alınan yerel adımları CRDT'ye yazar (uygulama dışında: yansıma sayılmaz) */
+  function flushQueued() {
+    for (let guard = 0; queued.length && !destroyed && !applying && guard < 64; guard++) {
+      const [d, sp, op] = queued.shift();
+      writeLocal(d, sp, op);
+    }
+  }
+
+  /** Bir yerel adımı (commit / geri al / yinele) tek CRDT işlemiyle yazar */
+  function writeLocal(d, sp, op) {
+    const F = fieldSets(fieldsNow());
+    stats.localTx++;
+    const dupes = [];
+    A.transact(crdtDoc, () => { writeChanges(d, sp, op, F, dupes); writeRest(F); }, origin);
+    if (dupes.length) dropDuplicates(dupes);
   }
 
   /** Alanın çizim sırasını CRDT ile uyumlar (commit dışı sıra değişikliği; kaydı olmayan nesne de yazılır) */
@@ -384,15 +413,15 @@ export function bindDocument(doc, crdtDoc, opts = {}) {
 
   // ---------------------------------------------------------------- yerel olaylar
   const unhook = registerCommitHook(({ doc: d, kind, op }) => {
-    if (destroyed || applying || !LOCAL_KINDS.has(kind)) return;
+    // Yalnız uzak tür ('remote') atlanır: bağlamanın kendi yazımları köken (origin) ile ayrılır. Uygulama sırasında gelen
+    // yerel tür (ör. uzak adıma tepki veren eklenti commit'i) gerçek bir yerel adımdır: kuyruğa alınır, uygulama bitince yazılır.
+    if (destroyed || !LOCAL_KINDS.has(kind)) return;
     const sp = spaceOfDoc(d);
     if (sp == null) return;
+    // uygulama sırasındaki 'change' olayı zaten yok sayılır: skipChange işaretlenmez (sonraki gerçek olayı yutmasın)
+    if (applying) { queued.push([d, sp, op]); return; }
     if (d === doc) skipChange.add(d);
-    const F = fieldSets(fieldsNow());
-    stats.localTx++;
-    const dupes = [];
-    A.transact(crdtDoc, () => { writeChanges(d, sp, op, F, dupes); writeRest(F); }, origin);
-    if (dupes.length) dropDuplicates(dupes);
+    writeLocal(d, sp, op);
   });
 
   const offChange = doc.on((kind) => {
@@ -442,7 +471,7 @@ export function bindDocument(doc, crdtDoc, opts = {}) {
     applying++;
     try {
       for (let guard = 0; pending.size && guard < 16; guard++) { const p = pending; pending = new Map(); applyRemote(p); }
-    } finally { applying--; }
+    } finally { endApply(); }
   });
 
   /** CRDT'den (yalnız geri kalan koleksiyonlar + başvurulan nesne taslakları) vcad; taslak sırası → uid */
@@ -715,9 +744,10 @@ export function bindDocument(doc, crdtDoc, opts = {}) {
     try {
       doc.loadNative(vcad, doc.name);
       for (const key of fieldSets(F).project) if (vcad[key] !== undefined) { try { opts.onProject?.(key, vcad[key]); } catch (err) { console.warn('Ortak çalışma proje alanı', err); } }
-    } finally { applying--; }
+    } finally { endApply(false); }
     rebuildIndex();
     lastSig = null;
+    flushQueued(); // yükleme sırasında bir dinleyicinin yaptığı yerel adım (dizin kurulduktan sonra)
     return report;
   }
 
@@ -740,7 +770,7 @@ export function bindDocument(doc, crdtDoc, opts = {}) {
       if (destroyed) return;
       destroyed = true;
       unhook(); offChange(); offObserve(); offUpdate();
-      pending.clear(); waiting.clear(); skipChange.clear(); deferred.clear(); kCache.clear();
+      pending.clear(); waiting.clear(); skipChange.clear(); queued.length = 0; deferred.clear(); kCache.clear();
     },
   };
   return binding;
