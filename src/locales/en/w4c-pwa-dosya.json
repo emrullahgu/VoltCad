@@ -39,5 +39,8 @@
   "Dosya kaydedilemedi: {msg}": "File could not be saved: {msg}",
   "Kaydedildi (DXF {fmt}): {name}": "Saved (DXF {fmt}): {name}",
   "DXF {fmt} paylaşıldı: {name}": "DXF {fmt} shared: {name}",
-  "DXF {fmt} indirildi: {name}": "DXF {fmt} downloaded: {name}"
+  "DXF {fmt} indirildi: {name}": "DXF {fmt} downloaded: {name}",
+  "Son dosya kopyası tutulamadı: {msg}": "Recent-file copy could not be kept: {msg}",
+  "Paylaşılan dosya": "Shared file",
+  "Paylaşılan dosya açılsın mı: {name}": "Open the shared file: {name}?"
 }

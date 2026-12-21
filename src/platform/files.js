@@ -56,11 +56,19 @@ export function detectFileCaps(env = {}) {
     share: secure && typeof nav.share === 'function',
     canShareFiles: secure && typeof nav.share === 'function' && typeof nav.canShare === 'function',
     launchQueue: !!win.launchQueue,
-    opfs: secure && typeof nav.storage?.getDirectory === 'function',
+    // OPFS yalnız ana iş parçacığında FileSystemFileHandle.createWritable de varsa kullanılır (opfsBlobs.put onunla yazar).
+    // Eski Safari/WebKit'te OPFS vardı ama createWritable yoktu (yalnız işçide createSyncAccessHandle; Safari 26 ile
+    // eklendi — sürüm doğrulanmalı): o tarayıcılarda son dosyalar menüsü gösterilmez, her yazma sessizce düşmez.
+    opfs: secure && typeof nav.storage?.getDirectory === 'function' && hasCreateWritable(win),
     caches: secure && !!win.caches,
     ios: !!env.ios,
     standalone: !!env.standalone,
   };
+}
+
+/** FileSystemFileHandle.prototype.createWritable var mı? (OPFS'e ana iş parçacığından yazma) */
+export function hasCreateWritable(win) {
+  try { const P = win?.FileSystemFileHandle?.prototype; return !!P && typeof P.createWritable === 'function'; } catch { return false; }
 }
 
 /** Açma arka ucu: 'electron' | 'fsa' | 'input' */
@@ -224,6 +232,18 @@ export function createFileService(env) {
 
 // ------------------------------------------------------------------ son dosyalar (rızalı yerel kopya, K-M8)
 
+/**
+ * Eşzamanlı kopya: ArrayBuffer / TypedArray verisinin baytları HEMEN kopyalanır. openAny tamponu çözümleme işçisine
+ * aktarır (postMessage transfer → tampon ayrılır, byteLength 0); kopya ilk await'ten önce alınmazsa son dosyaya 0 bayt
+ * yazılırdı. string → UTF-8 baytları; Blob değişmezdir, olduğu gibi döner.
+ */
+export function snapshotBytes(data) {
+  if (typeof data === 'string') return new TextEncoder().encode(data);
+  if (data instanceof ArrayBuffer) return data.slice(0);
+  if (ArrayBuffer.isView(data)) return new Uint8Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength));
+  return data;
+}
+
 /** Rıza değeri: true | false | null (sorulmadı = kapalı) */
 export function consentOn(v) { return v === true || v === 'yes'; }
 
@@ -265,10 +285,17 @@ export function sanitizeRecent(v) {
 /**
  * Son dosyalar deposu. opts = {meta: {get(), set(v)} (liste ve rıza; ör. localStorage), blobs: {put(key, data), get(key), del(key), clear()}}
  * Rıza kapalıyken hiçbir şey yazılmaz; rıza kapatılınca bütün kopyalar silinir.
+ * Yarış güvenliği: remember / remove / clear / setConsent'in depolama işleri tek bir kuyrukta sırayla çalışır. Rıza
+ * kapatma meta'ya HEMEN yazılır; kopya yazımı sürerken rıza geri alınırsa remember yazdığı kopyayı siler ve listeye
+ * eklemez (rıza asla remember içinden yeniden açılmaz). Liste her zaman yazımdan SONRA taze okunur (eş zamanlı iki
+ * remember birbirinin kaydını ezmez).
  */
 export function createRecentStore({ meta, blobs, now = () => Date.now() }) {
   const read = () => { const v = meta.get() || {}; return { consent: v.consent === true ? true : v.consent === false ? false : null, list: sanitizeRecent(v.list) }; };
   const write = (s) => meta.set({ consent: s.consent, list: s.list });
+  let queue = Promise.resolve();
+  const serial = (fn) => { const p = queue.then(fn); queue = p.catch(() => {}); return p; };
+  const dropAll = async (keys) => { try { await blobs.clear(); } catch { for (const k of keys) { try { await blobs.del(k); } catch { /* yok say */ } } } };
   return {
     state: read,
     consent: () => read().consent,
@@ -276,25 +303,35 @@ export function createRecentStore({ meta, blobs, now = () => Date.now() }) {
     async setConsent(on) {
       const s = read();
       if (on) { write({ consent: true, list: s.list }); return; }
-      write({ consent: false, list: [] });
-      try { await blobs.clear(); } catch { for (const x of s.list) { try { await blobs.del(x.key); } catch { /* yok say */ } } }
+      write({ consent: false, list: [] }); // hemen: sonraki remember'lar rızayı kapalı görür
+      await serial(() => dropAll(s.list.map((x) => x.key)));
     },
-    async remember(name, data) {
-      const s = read();
+    remember(name, data) {
+      const s0 = read();
       const size = data?.byteLength ?? data?.size ?? 0;
-      const el = recentEligible({ name, size }, s.consent);
-      if (!el.ok) return el;
-      const time = now();
-      const entry = { key: recentKey(name, time), name: String(name), size, time };
-      await blobs.put(entry.key, data);
-      const { list, evicted } = addRecent(s.list, entry);
-      write({ consent: true, list });
-      for (const x of evicted) if (x.key !== entry.key) { try { await blobs.del(x.key); } catch { /* yok say */ } }
-      return { ok: true, entry };
+      const el = recentEligible({ name, size }, s0.consent);
+      if (!el.ok) return Promise.resolve(el);
+      const bytes = snapshotBytes(data); // eşzamanlı: tampon sonradan işçiye aktarılsa da kopya sağlam kalır
+      return serial(async () => {
+        if (read().consent !== true) return { ok: false, reason: 'consent' };
+        const time = now();
+        const entry = { key: recentKey(name, time), name: String(name), size, time };
+        await blobs.put(entry.key, bytes);
+        const s = read(); // yazım sürerken rıza geri alınmış olabilir
+        if (s.consent !== true) { try { await blobs.del(entry.key); } catch { /* yok say */ } return { ok: false, reason: 'consent' }; }
+        const { list, evicted } = addRecent(s.list, entry);
+        write({ consent: s.consent, list });
+        for (const x of evicted) if (x.key !== entry.key) { try { await blobs.del(x.key); } catch { /* yok say */ } }
+        return { ok: true, entry };
+      });
     },
     async load(key) { const x = read().list.find((r) => r.key === key); if (!x) return null; const data = await blobs.get(key); return data ? { name: x.name, data } : null; },
-    async remove(key) { const s = read(); write({ consent: s.consent, list: s.list.filter((x) => x.key !== key) }); try { await blobs.del(key); } catch { /* yok say */ } },
-    async clear() { const s = read(); write({ consent: s.consent, list: [] }); try { await blobs.clear(); } catch { /* yok say */ } },
+    remove(key) {
+      return serial(async () => { const s = read(); write({ consent: s.consent, list: s.list.filter((x) => x.key !== key) }); try { await blobs.del(key); } catch { /* yok say */ } });
+    },
+    clear() {
+      return serial(async () => { const s = read(); write({ consent: s.consent, list: [] }); await dropAll(s.list.map((x) => x.key)); });
+    },
   };
 }
 
@@ -353,6 +390,11 @@ export const SHARE_TARGET_MANIFEST = Object.freeze({
  * Kapsam içindeki `?share-target` POST isteği: form dosyaları SHARE_CACHE önbelleğine konur, sayfa `?share-target=<n>`
  * adresine 303 ile yönlenir; sayfa (src/ext/pwafiles.js) dosyaları önbellekten alıp açar ve önbelleği boşaltır.
  * Ağ isteği yapılmaz; dosyalar cihazda kalır.
+ * Güvenlik: yalnız gezinme (mode 'navigate') POST'ları alınır; Fetch Metadata başlığı açıkça 'cross-site'/'same-site'
+ * diyorsa (başka sitenin formu) dosya alınmadan uygulama köküne yönlenilir. SW'ye gelen isteklerde Sec-Fetch-* başlığı
+ * bulunmayabilir ve işletim sistemi paylaşımında 'none' beklenir (doğrulanmalı); asıl koruma sayfadaki onaydır:
+ * paylaşılan dosya kullanıcı "Aç" demeden açılmaz ve kopyalanmaz (src/ext/pwafiles.js consumeShareTarget).
+ * Önbellek geçicidir: sayfa her yüklenişte boşaltır; SW güncellemesi (pwa-kabuk activate) de siler.
  */
 export function shareTargetSwSource() {
   return `
@@ -367,6 +409,9 @@ self.addEventListener('fetch', (e) => {
   const u = new URL(req.url);
   const scope = new URL(self.registration.scope);
   if (u.origin !== scope.origin || !u.pathname.startsWith(scope.pathname) || !u.searchParams.has(SHARE_PARAM)) return;
+  if (req.mode !== 'navigate') return;
+  const site = (req.headers && req.headers.get && req.headers.get('sec-fetch-site')) || '';
+  if (site === 'cross-site' || site === 'same-site') { e.respondWith(Response.redirect(scope.href, 303)); return; }
   e.respondWith((async () => {
     let n = 0;
     try {

@@ -59,8 +59,19 @@ Yüklü uygulama (Android Chrome, masaüstü Chromium) işletim sisteminin payla
 1. Başka uygulama dosyayı `./?share-target=1` adresine `POST multipart/form-data` ile gönderir.
 2. Service worker alıcısı (`shareTargetSwSource`) `files` alanındaki dosyaları `voltcad-share` önbelleğine koyar (en çok 8
    dosya, toplam 200 MiB) ve sayfayı `./?share-target=<n>` adresine 303 ile yönlendirir. Önceki paylaşım silinir.
-3. `src/ext/pwafiles.js` dosyaları önbellekten alır, önbelleği boşaltır, adres çubuğundan parametreyi siler ve ilk
-   DWG/DXF/VCAD dosyasını açar. Birden çok dosya paylaşılırsa yalnız ilki açılır ve bildirilir.
+3. `src/ext/pwafiles.js` dosyaları önbellekten alır, önbelleği boşaltır, adres çubuğundan parametreyi siler ve
+   **"Paylaşılan dosya açılsın mı: <ad>" onayı** ister. Onaylanırsa ilk DWG/DXF/VCAD dosyasını açar (rıza açıksa son
+   dosyalara kopyalar). Birden çok dosya paylaşılırsa yalnız ilki açılır ve bildirilir.
+
+Güvenlik: başka bir web sitesi de bir form ile yüklü uygulamanın kapsamına `POST ?share-target` gezinmesi gönderebilir.
+Bu yüzden paylaşılan dosya kullanıcı onaylamadan açılmaz ve kopyalanmaz (asıl koruma). Alıcı ayrıca yalnız gezinme
+(`mode: 'navigate'`) isteklerini alır ve `Sec-Fetch-Site` başlığı `cross-site`/`same-site` ise dosyayı almadan köke
+yönlendirir. Service worker'a gelen isteklerde bu başlık bulunmayabilir; işletim sistemi paylaşımında `none` beklenir
+(**doğrulanmalı**), bu yüzden başlık yalnız ek savunmadır.
+
+Önbellek geçicidir ve rıza modelinin dışında kalmaz: sayfa her açılışta (paylaşım dönüşü olsun olmasın) `voltcad-share`
+önbelleğini tümüyle siler; son dosyalar rızası kapatıldığında ve "Tümünü sil" ile de silinir. Yönlendirme sayfası hiç
+açılmazsa dosya en geç bir sonraki açılışta silinir.
 
 Dosya adları güvenli hâle getirilir (yol ayraçları ve denetim karakterleri atılır). Ağ isteği yapılmaz. iOS `share_target`
 desteklemez (Apple sınırı).
@@ -81,7 +92,13 @@ Plan §6 K-M8 kararı: **yalnız açık rızayla (KVKK).**
   eskisi silinir.
 - Liste (ad, boyut, zaman) `localStorage` içinde `voltcad.files.recent` anahtarında durur. Kopyalar hiçbir yere gönderilmez.
 - Kapatınca (onaylı) bütün kopyalar ve liste silinir. "Tümünü sil" ve tek tek silme de vardır.
-- OPFS'yi desteklemeyen tarayıcıda özellik görünmez.
+- OPFS'yi desteklemeyen tarayıcıda özellik görünmez. OPFS'ye ana iş parçacığından `FileSystemFileHandle.createWritable`
+  ile yazılır; OPFS'si olup `createWritable`'ı olmayan tarayıcılarda (eski Safari/WebKit; yalnız işçide
+  `createSyncAccessHandle` vardı, Safari 26 ile eklendi — sürüm **doğrulanmalı**) özellik de görünmez.
+- Kopya baytları dosya açılırken **eşzamanlı** alınır (açılan tampon hemen ardından çözümleme işçisine aktarılır).
+- Rıza kapatma hemen yazılır; o sırada süren bir kopya yazımı biterse kopya silinir ve listeye eklenmez. Depolama işleri
+  tek kuyrukta sırayla çalışır (eş zamanlı aç + kaydet iki kaydı da tutar).
+- Bir kopya yazılamazsa (depolama dolu vb.) oturumda bir kez uyarı gösterilir.
 - Masaüstü sürümü kopya tutmaz; başlangıç ekranındaki son dosyalar listesi yalnız dosya yolunu tutar (değişmedi).
 
 ## Standartlar

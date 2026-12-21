@@ -40,17 +40,29 @@ function jsonStore(key) {
   };
 }
 const fmtSize = (b) => (b >= 1048576 ? (b / 1048576).toLocaleString(numLocale(), { maximumFractionDigits: 1 }) + ' MB' : Math.max(1, Math.round(b / 1024)).toLocaleString(numLocale()) + ' kB');
-const toBytes = (data) => (typeof data === 'string' ? new TextEncoder().encode(data) : data);
+let copyWarned = false;
 
+/**
+ * Rızalı son dosya kopyası. recent.remember baytları EŞZAMANLI kopyalar (snapshotBytes): çağıran tamponu hemen ardından
+ * çözümleme işçisine aktarsa (openAny → postMessage transfer) bile kopya sağlam kalır. Beklenmesi gerekmez.
+ */
 async function rememberCopy(name, data) {
-  if (!recent || recent.consent() !== true) return; // rıza yoksa hiçbir şey yazılmaz
-  try { await recent.remember(name, toBytes(data)); } catch (err) { console.warn('Son dosya kopyası', err); }
+  if (!recent || recent.consent() !== true) return; // rıza yoksa hiçbir şey yazılmaz (kopya bile alınmaz)
+  try { await recent.remember(name, data); } catch (err) {
+    console.warn('Son dosya kopyası', err);
+    if (!copyWarned) { copyWarned = true; toast(t('Son dosya kopyası tutulamadı: {msg}', { msg: err?.message || String(err) }), true); }
+  }
+}
+
+/** Paylaşım hedefi önbelleğini (SW'nin koyduğu geçici dosyalar) tümüyle siler */
+async function dropShareCache() {
+  try { if (caps?.caches) await caches.delete(SHARE_CACHE); } catch { /* yok say */ }
 }
 
 /** Paylaşım hedefi dönüşü: SW'nin önbelleğe koyduğu dosyaları al, ilk çizimi aç, önbelleği boşalt */
 async function consumeShareTarget() {
   const n = shareTargetCount(location.search);
-  if (n < 0) return;
+  if (n < 0) { await dropShareCache(); return; } // yarım kalmış paylaşım (sayfa açılmadan kapandı): rızasız veri kalmasın
   try { history.replaceState(history.state, '', location.pathname + stripShareParam(location.search) + location.hash); } catch { /* yok say */ }
   const files = [];
   try {
@@ -62,9 +74,13 @@ async function consumeShareTarget() {
       await c.delete(k);
     }
   } catch (err) { console.warn('Paylaşılan dosyalar', err); }
+  await dropShareCache();
   const open = files.filter((f) => OPEN_EXTS.includes(extOfName(f.name)));
   if (!open.length) { toast(n ? t('Paylaşılan dosya açılamadı: DWG, DXF ya da VCAD bekleniyordu') : t('Paylaşılan dosya alınamadı'), true); return; }
   const f = open[0];
+  // Başka bir site de uygulamaya form POST'u gönderebilir: paylaşılan dosya kullanıcı onaylamadan açılmaz/kopyalanmaz
+  const ok = H()?.confirm ? await H().confirm(t('Paylaşılan dosya'), t('Paylaşılan dosya açılsın mı: {name}', { name: f.name }), t('Aç')) : false;
+  if (!ok) return;
   await rememberCopy(f.name, f.data);
   await attached?.openAny?.(f.name, f.data);
   if (open.length > 1) toast(t('{n} dosya paylaşıldı; yalnız ilki açıldı: {name}', { n: open.length, name: f.name }));
@@ -84,7 +100,7 @@ if (WEB) {
       if (r) await rememberCopy(r.name || o.name, o.data);
       return r;
     },
-    opened({ name, data }) { rememberCopy(name, data); },
+    opened({ name, data }) { rememberCopy(name, data); }, // kopya eşzamanlı alınır; ardından openAny tamponu işçiye aktarır
     attach(fns) {
       attached = fns || null;
       if (caps.caches) setTimeout(() => { consumeShareTarget(); }, 0);
@@ -165,8 +181,9 @@ async function showRecent() {
       ask.style.display = 'flex';
     };
     cb.addEventListener('change', async () => {
-      if (!cb.checked && recent.list().length) { cb.checked = true; confirmInline(async () => { cb.checked = false; await recent.setConsent(false); }); return; }
+      if (!cb.checked && recent.list().length) { cb.checked = true; confirmInline(async () => { cb.checked = false; await recent.setConsent(false); await dropShareCache(); }); return; }
       await recent.setConsent(cb.checked);
+      if (!cb.checked) await dropShareCache();
       render();
     });
     render();
@@ -176,7 +193,7 @@ async function showRecent() {
       h('label', { class: 'chk' }, cb, t('Son dosyaların yerel kopyasını tut')),
       box, ask,
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { if (recent.list().length) confirmInline(() => recent.clear()); } }, t('Tümünü sil')),
+        h('button', { class: 'btn', type: 'button', onclick: () => { if (recent.list().length) confirmInline(async () => { await recent.clear(); await dropShareCache(); }); } }, t('Tümünü sil')),
         h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat'))));
   });
 }

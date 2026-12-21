@@ -9,7 +9,7 @@ import {
   detectFileCaps, chooseOpenBackend, chooseSaveBackend, capabilityRows, normalizeExts, acceptAttr, pickerTypes, mimeForName, extOfName,
   isAbort, ensureWritable, writeToHandle, createFileService, recentEligible, addRecent, sanitizeRecent, recentKey, createRecentStore,
   opfsBlobs, shareTargetCount, stripShareParam, sharedFileName, SHARE_TARGET_MANIFEST, shareTargetSwSource, SHARE_CACHE,
-  SHARE_MAX_FILES, RECENT_MAX, RECENT_MAX_FILE, consentOn,
+  SHARE_MAX_FILES, RECENT_MAX, RECENT_MAX_FILE, consentOn, snapshotBytes, hasCreateWritable,
 } from '../src/platform/files.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -17,7 +17,8 @@ const abortErr = () => Object.assign(new Error('iptal'), { name: 'AbortError' })
 
 // ------------------------------------------------------------------ yetenek matrisi
 
-const chromiumWin = () => { const w = { isSecureContext: true, showOpenFilePicker() {}, showSaveFilePicker() {}, launchQueue: {}, caches: {} }; w.top = w; w.self = w; return w; };
+class FakeFileHandle { createWritable() {} }
+const chromiumWin = () => { const w = { isSecureContext: true, showOpenFilePicker() {}, showSaveFilePicker() {}, launchQueue: {}, caches: {}, FileSystemFileHandle: FakeFileHandle }; w.top = w; w.self = w; return w; };
 const nav = (o = {}) => ({ share: async () => {}, canShare: () => true, storage: { getDirectory: async () => ({}) }, ...o });
 
 test('yetenek matrisi: Electron / FSA / input+download / Web Share doğru seçilir', () => {
@@ -57,6 +58,17 @@ test('yetenek matrisi: güvensiz bağlam ve kökenler arası çerçevede FSA/pay
   assert.equal(cf.fsaOpen, false); assert.equal(chooseOpenBackend(cf), 'input');
   assert.deepEqual(capabilityRows(detectFileCaps({ win: chromiumWin(), nav: nav() })).map((r) => r.key), ['fsaOpen', 'fsaSave', 'canShareFiles', 'launchQueue', 'opfs', 'caches']);
   assert.ok(capabilityRows(detectFileCaps({ win: chromiumWin(), nav: nav() })).every((r) => r.ok));
+});
+
+test('yetenek matrisi: OPFS var ama createWritable yok (eski Safari/WebKit) → son dosyalar kapalı', () => {
+  const w = chromiumWin();
+  w.FileSystemFileHandle = class { createSyncAccessHandle() {} }; // yalnız işçide eşzamanlı erişim
+  assert.equal(detectFileCaps({ win: w, nav: nav() }).opfs, false);
+  delete w.FileSystemFileHandle;
+  assert.equal(detectFileCaps({ win: w, nav: nav() }).opfs, false, 'FileSystemFileHandle hiç yok');
+  assert.equal(hasCreateWritable({ FileSystemFileHandle: FakeFileHandle }), true);
+  assert.equal(hasCreateWritable(null), false);
+  assert.equal(detectFileCaps({ win: chromiumWin(), nav: nav() }).opfs, true);
 });
 
 test('uzantı / MIME / seçici türleri', () => {
@@ -233,11 +245,17 @@ test('Firefox / eski tarayıcı: indirme (mevcut <a download> yolu)', async () =
 
 function memStores() {
   let metaV = null;
+  let gate = () => null;
   const blobs = new Map();
   return {
     blobsMap: blobs,
     meta: { get: () => (metaV == null ? null : JSON.parse(JSON.stringify(metaV))), set: (v) => { metaV = v; } },
-    blobs: { async put(k, d) { blobs.set(k, d); }, async get(k) { return blobs.get(k) ?? null; }, async del(k) { blobs.delete(k); }, async clear() { blobs.clear(); } },
+    // Gerçekçi taklit: put eşzamansızdır (OPFS gibi önce bir tur bekler) ve baytları YAZDIĞI ANDA kopyalar
+    blobs: {
+      async put(k, d) { await gate(); await new Promise((r) => setImmediate(r)); blobs.set(k, d instanceof ArrayBuffer ? d.slice(0) : ArrayBuffer.isView(d) ? new Uint8Array(d).slice() : d); },
+      async get(k) { return blobs.get(k) ?? null; }, async del(k) { blobs.delete(k); }, async clear() { blobs.clear(); },
+    },
+    hold() { let release; const p = new Promise((r) => { release = r; }); gate = () => p; return () => { gate = () => null; release(); }; },
     raw: () => metaV,
   };
 }
@@ -277,6 +295,62 @@ test('son dosyalar: rızayla kopya tutulur, açılır; rıza geri alınınca hep
   assert.equal(m.blobsMap.size, 0, 'rıza kapatıldı → bütün kopyalar silindi');
   assert.deepEqual(rs.list(), []);
   assert.equal(rs.consent(), false);
+});
+
+test('son dosyalar: kopya eşzamanlı alınır — tampon hemen ardından işçiye aktarılsa (ayrılsa) da sağlam kalır', async () => {
+  const m = memStores();
+  const rs = createRecentStore({ meta: m.meta, blobs: m.blobs });
+  await rs.setConsent(true);
+  const buf = new Uint8Array([10, 20, 30, 40]).buffer;
+  const p = rs.remember('ofis.dxf', buf); // main.js openFile: opened() beklenmez
+  structuredClone(buf, { transfer: [buf] }); // openAny → parse → postMessage(..., [buffer]) aynı tamponu ayırır
+  assert.equal(buf.byteLength, 0, 'tampon ayrıldı');
+  const r = await p;
+  assert.ok(r.ok);
+  assert.equal(r.entry.size, 4);
+  const got = await rs.load(r.entry.key);
+  assert.deepEqual([...new Uint8Array(got.data)], [10, 20, 30, 40], 'kopya özgün baytları taşır');
+  // TypedArray görünümü (ofsetli) ve metin
+  const big = new Uint8Array([0, 1, 2, 3, 4, 5]);
+  assert.deepEqual([...snapshotBytes(big.subarray(2, 4))], [2, 3]);
+  assert.deepEqual([...snapshotBytes('ab')], [97, 98]);
+  const blob = new Blob(['x']);
+  assert.equal(snapshotBytes(blob), blob, 'Blob değişmez: kopyalanmaz');
+});
+
+test('son dosyalar: yazım sürerken rıza geri alınırsa rıza kapalı kalır, kopya silinir (K-M8)', async () => {
+  const m = memStores();
+  const rs = createRecentStore({ meta: m.meta, blobs: m.blobs });
+  await rs.setConsent(true);
+  const release = m.hold();
+  const p = rs.remember('buyuk.dxf', new Uint8Array(1000));
+  const off = rs.setConsent(false); // kullanıcı onay kutusunu kaldırdı
+  assert.equal(rs.consent(), false, 'rıza hemen kapandı');
+  release();
+  const r = await p; await off;
+  assert.deepEqual(r, { ok: false, reason: 'consent' });
+  assert.equal(rs.consent(), false, 'remember rızayı yeniden açmadı');
+  assert.deepEqual(rs.list(), []);
+  assert.equal(m.blobsMap.size, 0, 'yazılan kopya silindi');
+  // rıza kapalıyken başlatılan remember hiç yazmaz
+  assert.equal((await rs.remember('a.dxf', new Uint8Array(1))).reason, 'consent');
+  assert.equal(m.blobsMap.size, 0);
+});
+
+test('son dosyalar: eş zamanlı iki remember (aç + kaydet) iki kaydı da tutar, sahipsiz kopya kalmaz', async () => {
+  const m = memStores();
+  let now = 1;
+  const rs = createRecentStore({ meta: m.meta, blobs: m.blobs, now: () => now++ });
+  await rs.setConsent(true);
+  const [a, b] = await Promise.all([rs.remember('a.dxf', new Uint8Array([1])), rs.remember('b.dwg', new Uint8Array([2]))]);
+  assert.ok(a.ok && b.ok);
+  assert.deepEqual(rs.list().map((x) => x.name).sort(), ['a.dxf', 'b.dwg']);
+  assert.deepEqual([...m.blobsMap.keys()].sort(), rs.list().map((x) => x.key).sort());
+  // clear ve remove da sıraya girer
+  const c = rs.remember('c.vcad', new Uint8Array([3]));
+  await rs.clear();
+  await c;
+  assert.deepEqual(rs.list(), []); assert.equal(m.blobsMap.size, 0);
 });
 
 test('son dosyalar: sınırlar (sayı, dosya ve toplam boyut), anahtar, doğrulama', () => {
@@ -360,6 +434,13 @@ function swEnv(scope = 'https://ex.test/app/') {
   const self = { registration: { scope }, addEventListener: (ty, fn) => { (listeners[ty] ||= []).push(fn); }, skipWaiting() {}, clients: { claim: async () => {} } };
   return { stores, listeners, self, caches, fetched: [], fetch: async (r) => { throw new Error('ağ yok: ' + (r.url || r)); } };
 }
+/** SW'ye gelen gezinme isteği taklidi (Node Request 'navigate' kipine izin vermez) */
+function navReq(url, init = {}, { mode = 'navigate', site = null } = {}) {
+  const r = new Request(url, init);
+  const headers = new Headers(r.headers);
+  if (site) headers.set('sec-fetch-site', site);
+  return { url: r.url, method: r.method, mode, headers, formData: () => r.formData() };
+}
 async function dispatchFetch(env, req) {
   let responded = null;
   const ev = { request: req, respondWith: (p) => { if (responded) throw new Error('iki kez respondWith'); responded = p; }, waitUntil() {} };
@@ -381,7 +462,7 @@ test('SW: share_target POST alıcısı dosyaları önbelleğe koyar ve 303 ile s
   fd.append('title', 'x');
   fd.append('files', new File(['0\nSECTION\n'], 'Ofis Çizim.dxf', { type: 'application/dxf' }));
   fd.append('files', new File([new Uint8Array([65, 67])], 'b.dwg'));
-  const req = new Request('https://ex.test/app/?share-target=1', { method: 'POST', body: fd });
+  const req = navReq('https://ex.test/app/?share-target=1', { method: 'POST', body: fd });
   const res = await dispatchFetch(env, req);
   assert.equal(res.status, 303);
   assert.equal(res.headers.get('location'), 'https://ex.test/app/?share-target=2');
@@ -395,14 +476,34 @@ test('SW: share_target POST alıcısı dosyaları önbelleğe koyar ve 303 ile s
 
   // ikinci paylaşım öncekini temizler
   const fd2 = new FormData(); fd2.append('files', new File(['z'], 'c.vcad'));
-  await dispatchFetch(env, new Request('https://ex.test/app/?share-target=1', { method: 'POST', body: fd2 }));
+  await dispatchFetch(env, navReq('https://ex.test/app/?share-target=1', { method: 'POST', body: fd2 }));
   assert.equal((await c.keys()).length, 1);
   // kapsam dışı / parametresiz POST'a dokunulmaz
-  assert.equal(await dispatchFetch(env, new Request('https://ex.test/app/api', { method: 'POST', body: 'x' })), undefined);
-  assert.equal(await dispatchFetch(env, new Request('https://ex.test/baska/?share-target=1', { method: 'POST', body: 'x' })), undefined);
+  assert.equal(await dispatchFetch(env, navReq('https://ex.test/app/api', { method: 'POST', body: 'x' })), undefined);
+  assert.equal(await dispatchFetch(env, navReq('https://ex.test/baska/?share-target=1', { method: 'POST', body: 'x' })), undefined);
   // bozuk form: boş dönüş, yine yönlendirme
-  const bad = await dispatchFetch(env, new Request('https://ex.test/app/?share-target=1', { method: 'POST', body: 'düz metin', headers: { 'content-type': 'text/plain' } }));
+  const bad = await dispatchFetch(env, navReq('https://ex.test/app/?share-target=1', { method: 'POST', body: 'düz metin', headers: { 'content-type': 'text/plain' } }));
   assert.equal(bad.headers.get('location'), 'https://ex.test/app/?share-target=0');
+  // gezinme olmayan POST (sayfa içi fetch) alınmaz
+  assert.equal(await dispatchFetch(env, navReq('https://ex.test/app/?share-target=1', { method: 'POST', body: fd2 }, { mode: 'cors' })), undefined);
+});
+
+test('SW: başka sitenin formu (Sec-Fetch-Site cross-site/same-site) dosya bırakamaz; önceki paylaşım korunur', async () => {
+  const env = swEnv();
+  // eslint-disable-next-line no-new-func
+  new Function('self', 'caches', 'Response', shareTargetSwSource())(env.self, env.caches, Response);
+  const ok = new FormData(); ok.append('files', new File(['x'], 'mesru.dxf'));
+  await dispatchFetch(env, navReq('https://ex.test/app/?share-target=1', { method: 'POST', body: ok }, { site: 'none' }));
+  for (const site of ['cross-site', 'same-site']) {
+    const fd = new FormData(); fd.append('files', new File(['kotu'], 'saldiri.dxf'));
+    const res = await dispatchFetch(env, navReq('https://ex.test/app/?share-target=1', { method: 'POST', body: fd }, { site }));
+    assert.equal(res.status, 303);
+    assert.equal(res.headers.get('location'), 'https://ex.test/app/', 'share-target parametresiz kök');
+  }
+  const c = await env.caches.open(SHARE_CACHE);
+  const keys = await c.keys();
+  assert.equal(keys.length, 1);
+  assert.equal(sharedFileName((await c.match(keys[0])).headers.get('x-voltcad-name')), 'mesru.dxf');
 });
 
 test('SW: alıcı en çok SHARE_MAX_FILES dosya alır; dosya olmayan alanları atlar', async () => {
@@ -412,7 +513,7 @@ test('SW: alıcı en çok SHARE_MAX_FILES dosya alır; dosya olmayan alanları a
   const fd = new FormData();
   fd.append('files', 'metin');
   for (let i = 0; i < SHARE_MAX_FILES + 2; i++) fd.append('files', new File(['x'], `d${i}.dxf`));
-  const res = await dispatchFetch(env, new Request('https://ex.test/app/?share-target=1', { method: 'POST', body: fd }));
+  const res = await dispatchFetch(env, navReq('https://ex.test/app/?share-target=1', { method: 'POST', body: fd }));
   assert.equal(res.headers.get('location'), `https://ex.test/app/?share-target=${SHARE_MAX_FILES}`);
 });
 
@@ -433,6 +534,9 @@ test('src/main.js: Electron yolu değişmedi; web çağrı yerleri dosya platfor
   assert.match(main, /fp\?\.openBackend\?\.\(\) === 'fsa'/);
   assert.match(main, /key: 'dxf', reuse: !saveAs/);
   assert.match(main, /openFile\(await fh\.getFile\(\), fh\)/);
+  // openFile: opened() (eşzamanlı kopya) openAny'den (tamponu işçiye aktarır) ÖNCE çağrılır
+  const of = main.slice(main.indexOf('async function openFile('), main.indexOf('async function openAny('));
+  assert.ok(of.indexOf('filePlatform?.opened?.(') > 0 && of.indexOf('filePlatform?.opened?.(') < of.indexOf('await openAny('), 'opened → openAny sırası');
   assert.match(main, /EXT\.filePlatform\?\.attach\?\.\(/);
 });
 
