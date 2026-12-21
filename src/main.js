@@ -464,7 +464,7 @@ async function openBuffer(name, buffer, path = null) {
     if (cyc.length) {
       const list = cyc.slice(0, 3).map((w) => w.blocks.slice(0, 6).join(' → ') + (w.blocks.length > 6 ? ' → …' : '') + ' → ' + w.blocks[0]).join('; ');
       console.warn('Döngüsel blok başvurusu', cyc);
-      toast(tn('{n} döngüsel blok başvurusu: {list} — iç içe çizim 16 düzeyde kesildi', cyc.length, { n: cyc.length, list }), true);
+      toast(tn('{n} döngüsel blok başvurusu: {list} — kendine dönen ekleme atlandı, döngüdeki bloklar birer kez çizildi', cyc.length, { n: cyc.length, list }), true); // src/geometry.js inBlockChain
     }
   } catch (err) {
     console.error(err);

@@ -18,7 +18,8 @@ import { fixLoneCr } from './filename.js';
 /**
  * Blok tanımları arasındaki INSERT döngülerini (A→B→A, A→A) yinelemeli DFS ile bulur.
  * blocks: [{name, entities}] — dönüş: döngüdeki blok adları dizileri (ör. [['A','B']]), yoksa [].
- * Çizim yine açılır (geometri derinliği src/geometry.js'te 16 ile sınırlı); döngüler yalnız uyarı olarak bildirilir.
+ * Çizim yine açılır: geri kenar (atası olan bloğa INSERT) src/geometry.js tess / src/view3d.js collect3D'de atlanır
+ * (inBlockChain), böylece kendini birden çok kez ekleyen bloklar üstel açılmaz; döngüler burada uyarı olarak bildirilir.
  */
 export function blockCycles(blocks) {
   const kids = new Map();
