@@ -1,3 +1,7 @@
+// mobil-bellek (Dalga 4C) masaüstü bellek ölçümü: sentetik DXF (LINE, CIRCLE, TEXT, LWPOLYLINE karışık) ayrıştırılır ve
+// CadDocument'e yüklenir; RSS ve JS yığını farkları yazılır. Sonuçlar: docs/features/mobil.md "Ölçümler".
+// Kullanım: node --expose-gc tools/mobile-measure.mjs [nesne sayısı, varsayılan 50000]
+// Not: RSS − JS yığını ≈ libredwg WASM belleği + modül kodu (Node'da WASM yığını ayrıca okunamıyor).
 import { fileURLToPath } from 'node:url';
 const N = +process.argv[2] || 50000;
 function dxf(n) {

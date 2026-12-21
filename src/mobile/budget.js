@@ -28,9 +28,11 @@ export const COEF = Object.freeze({
   // CIRCLE, TEXT, LWPOLYLINE); tuval önbelleği, seçim dizinleri ve geometri önbelleği payıyla 4 KiB alınır (doğrulanmalı).
   jsBytesPerEntity: 4096,
   // libredwg WASM yığını: modül + ayrıştırma sırasında dosyanın kopyası ve ara nesne modeli. WASM belleği büyür ama
-  // küçülmez — bu yüzden işçi ayrıştırmadan sonra sonlandırılır. Sabit pay + dosya baytı çarpanı (doğrulanmalı).
-  wasmBaseBytes: 48 * 1048576,
-  wasmFileFactor: 6,
+  // küçülmez — bu yüzden işçi ayrıştırmadan sonra sonlandırılır. Sabit pay + dosya baytı çarpanı. Masaüstü Node 24
+  // ölçümü (sentetik DXF, RSS − JS yığını): 0,05 MB → ≈ 54 MB, 1,1 MB → ≈ 102 MB, 5,5 MB → ≈ 208 MB; yani ≈ 55 MB +
+  // dosyanın ≈ 28–43 katı. 56 MB + 30 kat alındı. DWG ve tarayıcı WASM'ı için doğrulanmalı.
+  wasmBaseBytes: 56 * 1048576,
+  wasmFileFactor: 30,
   // Tuval: görüntü tamponu + önbellek tuvali (src/renderer.js `cache`), piksel başına 4 bayt × 2.
   canvasBuffers: 2,
 });
@@ -182,6 +184,27 @@ export function decide(input = {}) {
     tier, level, kind, entities, estimated: !known, budgetMB, budgetSource: source,
     peakMB: est.peakMB, steadyMB: est.steadyMB, wasmMB: est.wasmMB, ratio, reasons, confirm: level >= 3, profile,
   };
+}
+
+/**
+ * Ayrıştırılmış çizimdeki nesne sayısı (model + kâğıt alanı + blok tanımları). libredwg-web çıktısı (src/parsecore.js):
+ * `db.entities[]`, `db.blocks[].entities[]`. Tanınmayan biçimde 0.
+ */
+export function countEntities(db) {
+  if (!db || typeof db !== 'object') return 0;
+  let n = Array.isArray(db.entities) ? db.entities.length : 0;
+  for (const b of Array.isArray(db.blocks) ? db.blocks : []) if (b && Array.isArray(b.entities)) n += b.entities.length;
+  return n;
+}
+
+/**
+ * Uygulama açılırken ayrıştırıcı (WASM, ≈ wasmBaseBytes) önden yüklensin mi? Telefonda ve düşük bellek profili
+ * zorlandığında hayır: kullanıcı hiç dosya açmasa da bellek tutulurdu. Masaüstünde evet (ilk açılış hızlanır).
+ */
+export function shouldPreload(dev, pref = PREF.AUTO) {
+  if (Number(pref) === PREF.OFF) return true;
+  if (Number(pref) === PREF.ALWAYS) return false;
+  return !(dev && dev.mobile);
 }
 
 /** Ayrıştırma sonrası yeniden değerlendirme: gerçek nesne sayısı tahminden üst kademeye çıkardı mı? */
