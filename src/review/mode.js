@@ -1,0 +1,449 @@
+// Salt okunur inceleme modu: saf mantık (DOM yok). Ayrıntı: docs/features/review-mode.md
+// Arayüz src/ext/review.js'te; testler tests/review-mode.test.js.
+//
+// İçerik:
+//   REVIEW_ALLOW / REVIEW_DENY      her komutun (iç araç / eylem adı) sınıfı. Sınıflanmamış komut testi kırar
+//                                   (tests/review-mode.test.js bütün çekirdek + eklenti komutlarını sayar).
+//   classifyCommand(name)           'allow' | 'deny' | null (null: sınıflanmamış; çalışma anında RET sayılır)
+//   isAllowedInReview(name)         yalnız 'allow' → true (varsayılan RET)
+//   resolveForReview(raw, ctx)      yazılan komutu iç ada çevirir (kullanıcı takma adı → çekirdek → eklenti)
+//   installCommitGuard(proto, o)    belge sınıfının commit / undo / redo yöntemlerini sarar: mod açıkken yerel
+//                                   değişiklik belgeye HİÇ uygulanmaz (yığınlar, dirty, kancalar dâhil)
+//   snapshotLayers / restoreLayers  katman görünürlüğü inceleme sırasında geçicidir: çıkışta eski hâline döner
+//   detectDevice(env)               'phone' | 'tablet' | 'desktop' (kaba işaretçi + kısa kenar)
+//   shouldAutoStart(o)              dosya açılınca mod kendiliğinden başlasın mı (VCREVIEWAUTO)
+//
+// Tasarım ilkesi: inceleme modu iki katmanlıdır. (1) Komut süzgeci kullanıcıya erken ve açık bir ret iletisi verir;
+// (2) belge düzeyindeki commit koruması asıl güvencedir: süzgeçten kaçan (araç çubuğu, jest, eklenti, LISP) her yerel
+// değişiklik de reddedilir. Ortak çalışmada başka eşten gelen değişiklikler ({remote:true}) uygulanmaya devam eder:
+// inceleyen kişi canlı çizimi izleyebilir.
+
+/** İnceleme modunda izinli iç komut adları: yalnız görüntüleme, gezinme, ölçüm, sorgu, seçim ve uygulama ayarı. */
+export const REVIEW_ALLOW = Object.freeze([
+  // çekirdek: görünüm, gezinme, ölçüm, sorgu
+  'zoom', 'zoomext', 'pan', 'view3d', 'cshow', 'dist', 'area', 'areapick', 'idpoint', 'list', 'qselect', 'cancel',
+  // görünüm / 3B gezinme (eklenti)
+  'navvcube', 'm3dVs', 'zoomin', 'zoomout', 'loupe', 'touchgest', 'touchpalette', 'touchui', 'touchaudit',
+  // ölçüm ve sorgu (belgeye yazmaz)
+  'measuregeom', 'massprop', 'uidlist', 'uidselect', 'dxfxdlist', 'gcstatus', 'acisReport', 'filereport', 'crefGo',
+  'checkoutwhohas',
+  // karşılaştırma görünümü (kabul / bulut ekleme yasak)
+  'compare', 'comparecl', 'compareclose', 'compareexport',
+  // nesne yakalama (ölçümde gerekli; kullanıcı tercihi)
+  'osnapdlg', 'osnapcmd',
+  // uygulama (belge dışı)
+  'vcversion', 'shortcuts', 'helpsearch', 'privacy', 'language', 'perfworkerinfo', 'pwastatus', 'pwainstall', 'pwaupdate',
+  // bu birim
+  'reviewmode',
+]);
+
+/**
+ * İnceleme modunda yasak iç komut adları. Ölçüt: belgeyi değiştirebilen (commit ya da extData / katman / sistem
+ * değişkeni yazan), belge ayarı değiştiren, dış dosya bağlayan, hesap sonucunu çizime yazan ya da çizim verisini
+ * ağa gönderebilen her komut. Kuşkulu durumda yasak (izin listesi bilinçli olarak dar tutuldu).
+ */
+export const REVIEW_DENY = Object.freeze([
+  // çekirdek (editor.js)
+  'line', 'pline', 'rect', 'circle', 'text', 'cloud', 'note', 'move', 'copy', 'rotate', 'erase', 'arc', 'scale',
+  'mirror', 'offset', 'trim', 'extend', 'fillet', 'explode', 'dimlin', 'dimal', 'matchprop', 'array', 'hatch',
+  'block', 'insert', 'plot', 'panel', 'boq', 'circuit', 'elreport', 'titleblock', 'image', 'light', 'draworder',
+  'stretch', 'ellipse', 'arraypolar', 'delcon', 'dynblock', 'mview', 'vpscale', 'layoutnew', 'ucs', 'lengthen',
+  'align', 'divide', 'measure', 'reverse', 'pedit', 'xline', 'ray', 'donut', 'laymrg', 'dimarc', 'dimord', 'spline',
+  'polygon', 'chamfer', 'dimrad', 'dimdia', 'dimang', 'dimstyle', 'table', 'xattach', 'aliasedit', 'break', 'join',
+  'overkill', 'purge', 'undo', 'redo',
+  // çekirdek iç araçları
+  'plotwin', 'imageplace', 'tableplace', 'panelplace',
+  // actrec.js
+  'setvar', 'hpgaptol', 'surum', 'surumcl', 'gecmis', 'gunluk', 'gunlukcl', 'palettes', 'actrecord', 'actstop',
+  'actbasepoint', 'actuserinput', 'actusermessage', 'actplay', 'actmanager', 'sysvarmonitor',
+  // agent-providers.js
+  'agentProviders',
+  // agent-tools-cad.js
+  'agenttools',
+  // agtasarim.js
+  'catalog', 'catimport', 'catexport', 'catassign', 'catinfo', 'catplace', 'catsync', 'catcheck', 'agtasarim',
+  'aggorunum', 'agbelge',
+  // annoscale.js
+  'scaleListEdit', 'sv_annoautoscale', 'sv_annoallvisible', 'sv_vcannonew', 'cannoscale', 'annotative',
+  'objectscale', 'annoupdate',
+  // annot.js
+  'sv_dimassoc', 'sv_mleaderdxf', 'sv_notemleader', 'sv_cmleaderstyle', 'dimreassoc', 'dimdisassoc', 'dimassoclist',
+  'mleader', 'devrebalon', 'mleaderedit', 'mleaderstyle',
+  // arcflash.js
+  'arcflash', 'arclabel', 'arclabelpdf', 'arccsv',
+  // arrays.js
+  'arrayrect', 'arraypath', 'arrayedit',
+  // atex.js
+  'atex_zone', 'atex_list', 'atex_mark', 'atex_est',
+  // autocircuit.js
+  'autocircuit', 'installaudit',
+  // blockify.js
+  'blockify', 'blockifyall', 'blockifyapply', 'blockifyclose',
+  // boqcost.js
+  'boqcost', 'pricelist', 'costmatch', 'costexport',
+  // brepruntime.js
+  'occtruntime',
+  // budget.js
+  'reportsManager', 'reportsBook', 'reportsXlsx', 'reportsLayout', 'reportsTableImport', 'specgen', 'priceimport',
+  'pricesample',
+  // busbar.js
+  'busbarforce', 'busway', 'firerule',
+  // bvhcommon.js
+  'bvhtest',
+  // cabcheck.js
+  'cabinet', 'cabinetview', 'vwire', 'vwireList', 'cabcheck',
+  // cabviews.js
+  'cabviews', 'cab3d', 'cabnc',
+  // checkout.js
+  'checkoutdlg', 'checkoutrevert', 'checkoutdiff',
+  // compare.js
+  'comparecloud', 'compareaccept',
+  // constraints2.js
+  'autoconstrain', 'delconstraint', 'parameters',
+  // count.js
+  'count', 'countarea', 'countboundary', 'counttable', 'countupdate', 'countclose', 'countlist',
+  // datagrid.js
+  'formulaCalc', 'dataGrid', 'dataAttOut', 'dataAttIn',
+  // dcsys.js
+  'dcshortcircuit', 'dcshortcircuitcsv', 'batterysize',
+  // demand.js
+  'demand', 'demandcsv', 'demandprofile',
+  // devices.js
+  'crefDialog', 'crefUpdate', 'fnAssign', 'pinNum', 'deviceList',
+  // dimension.js
+  'dimdialog', 'dimcsv',
+  // dwgout.js
+  'dwgout',
+  // dxfcompat.js
+  'dxfcompat',
+  // dxfpass.js
+  'dxfpass',
+  // earthgrid.js
+  'earthgrid',
+  // earthlp.js
+  'lps_hub', 'lps_rod', 'lps_plan', 'lps_secrod', 'lps_section', 'lps_mesh', 'lps_down', 'lps_sep', 'lps_boq',
+  'earthmethod', 'lprisk',
+  // emergency.js
+  'rulecheck', 'messages', 'ruleslive', 'rulepacks', 'ruleload', 'messagescsv', 'ruleignorereset', 'em_route',
+  'em_antipanic', 'em_highrisk', 'em_point', 'em_signs', 'em_check', 'em_untag', 'em_type', 'em_rules',
+  // eplanrules.js
+  'updatefield', 'fieldtotext', 'fielddisplay', 'fieldeval', 'regen', 'dwgprops', 'field', 'eplanDevSelect',
+  'eplanDevSelectCl', 'eplanErcMatrix', 'eplanRevision', 'eplanRevReport',
+  // export3d.js
+  'export3d', 'export3dcmd', 'stlout',
+  // faultsim.js
+  'faultsim', 'faultscan', 'faultclear',
+  // geomtools.js
+  'boundary', 'wipeout', 'matchpropset',
+  // gldf.js
+  'gldfImport', 'l3dAttach', 'gldfInfo',
+  // gridconn.js
+  'loadflow', 'loadflowcsv', 'gridconn', 'gridconncsv', 'gridconnregs',
+  // gripsqp.js
+  'group', 'ungroup', 'groupmgr', 'pickstyle', 'qprops',
+  // harmflow.js
+  'harmflow', 'harmflowcsv',
+  // harmonics.js
+  'harmonics',
+  // hatch2.js
+  'sv_hpname', 'sv_hpscale', 'sv_hpang', 'sv_hpassoc', 'sv_hpdouble', 'sv_hpspace', 'sv_hpislanddetection',
+  'sv_hpseparate', 'sv_gfname', 'sv_gfang', 'sv_gfshift', 'sv_gfclrstate', 'sv_gfclr1', 'sv_gfclr2', 'sv_gfclrlum',
+  'gradient', 'hatchedit', 'hatchpath', 'patload', 'patsave',
+  // hygiene.js
+  'checkstandards', 'standards', 'standardsviolation', 'laytrans', 'overkillcl', 'hygiene', 'hygienecl',
+  // ifc.js
+  'ifcImport', 'ifcStorey', 'ifcManager', 'ifcRelink', 'ifcRemove', 'ifcSample',
+  // ifcout.js
+  'ifcExport', 'ifcIds',
+  // impact.js
+  'impact', 'breakeropen', 'breakerclose', 'impactlist', 'impactclear', 'netcheck',
+  // layerstates.js
+  'layerstate', 'layerstatecl', 'layerfilter', 'lspreset:kuvvetli', 'lspreset:zayif', 'lspreset:aydinlatma',
+  'lspreset:altlik', 'lspreset:normal',
+  // lightauto.js
+  'la_layout', 'la_emerg', 'la_doc', 'la_testlog',
+  // lightcalc.js
+  'calcsurf', 'taskarea', 'calcsurfrun', 'lightrules',
+  // lightenergy.js
+  'lscene', 'lscenegroup', 'lscenerecalc', 'dalicheck', 'lightenergy', 'lumpowerwrite', 'inrushcheck', 'lpdlist',
+  // lightreport.js
+  'lightreport',
+  // lightviz.js
+  'falsecolor', 'isolux', 'lvk', 'photosolid',
+  // losses.js
+  'lossreport', 'trafosize', 'gensize', 'trafotoc',
+  // macros.js
+  'vmacsave', 'vmacinsert', 'vmaclib',
+  // maint.js
+  'maintfactor',
+  // materials.js
+  'renderscene', 'rendercam', 'rendermaterials',
+  // model3d.js
+  'm3dElev', 'm3dExtrude', 'm3dFace',
+  // motordyn.js
+  'motorstart', 'motorstartcsv', 'motordyn', 'motordyncsv', 'flicker', 'flickercsv',
+  // mvprot.js
+  'mvprot',
+  // netmodel.js
+  'netopmodes', 'netmodel', 'netearthcheck',
+  // netsolver.js
+  'netexport', 'netsolver',
+  // offset2d.js
+  'offsetgaptype',
+  // outdoor.js
+  'outdoorarea', 'obtrusive', 'outdoorrules',
+  // pdfimport2.js
+  'pdfimport2',
+  // perfworker.js
+  'geomworker',
+  // photometry.js
+  'photometry', 'lumtype',
+  // plc.js
+  'plcPages', 'plcPageLock', 'plcReconcile', 'plcAlarm', 'plcMimic', 'plcMain', 'plcList', 'plcAssign', 'plcAddr',
+  'plcdraw', 'plcExport', 'ioCount',
+  // pluginhost.js
+  'pluginmgr', 'pluginload', 'secureload', 'trustedpaths', 'trustedkeys', 'lisptrust',
+  // progress.js
+  'progress', 'progresscontract', 'progressperiod', 'progressmeasure', 'progressxlsx', 'progresspdf', 'progresscsv',
+  'qtydiff',
+  // pvcomm.js
+  'pvstring', 'pvimport', 'pvelec', 'pvsld', 'pvtrreport', 'pvearth', 'pvcomm',
+  // pvlayout.js
+  'pvlayout', 'pvpitch', 'pvsun',
+  // pvweather.js
+  'pvweather', 'pvhorizon',
+  // pvyield.js
+  'pvyield', 'pvselfuse',
+  // radiosity.js
+  'radiosity',
+  // refdes.js
+  'refdesTree', 'refdesSheet', 'refdesNumber', 'refdesTag', 'refdesCheck',
+  // region.js
+  'region', 'regunion', 'regsubtract', 'regintersect',
+  // room.js
+  'room', 'roomopening', 'roomobstacle', 'roomsurf', 'roomuf',
+  // savesafe.js
+  'drawingrecovery', 'drawingrecoveryhide',
+  // sc2.js
+  'sc2dialog', 'sc2csv',
+  // schemgen.js
+  'schemgen', 'schemlock',
+  // schemnet.js
+  'schemPotential', 'schemTerminals', 'schemCable', 'schemWireNum', 'schemWireProp', 'schemCheck',
+  // section3d.js
+  'sectionPlane', 'section2d', 'flatshot',
+  // smartdim.js
+  'smartdim', 'dimbaseline', 'dimcontinue', 'qdim', 'dimdli',
+  // solid3d.js
+  'solidExtrude', 'solidRevolve', 'solidUnion', 'solidSubtract', 'solidIntersect', 'solidBrepInfo',
+  // sweeptray.js
+  'sweep3d', 'trayDefine', 'tray3d', 'trayFill',
+  // tccview.js
+  'tccview',
+  // textltype.js
+  'textstyle', 'ltypeinfo', 'psltscale',
+  // thermal.js
+  'panelheat',
+  // thermeq.js
+  'ogkablo', 'trafoyaslanma',
+  // ugr.js
+  'ugrpoint', 'ugrtable',
+  // unbal.js
+  'unbalflow', 'unbalflowcsv',
+  // undo.js
+  'undoprompt', 'undomem',
+  // vcad2.js
+  'dxfuid',
+  // vfdload.js
+  'vfdload', 'vfdloadcsv',
+  // xref.js
+  'xrefpalette', 'xattach', 'xrefreload', 'xrefunload', 'xrefdetach', 'xrefbind', 'xrefcmd', 'xclip',
+  // eklenti eylem/araçları (takma adsız)
+  'eplanSchemRules', 'overkilldlg', 'undoopts', 'palblock', 'arclabelplace', 'blockifybase', 'cabinetplace',
+  'vwireplace', 'cabviewsplace', 'countpick', 'earthgridpick', 'lps_rodplace', 'lps_secrodplace', 'lps_downpick',
+  'fieldpick', 'fieldplace', 'faultsimpick', 'harmonicsplace', 'impactpick', 'calcsurf_pick', 'lscene_area',
+  'lvk_place', 'vmacplace', 'mvprotplace', 'obtrusive_pick', 'photometry_area', 'pvsldplace', 'pvlayout_target',
+  'room_pick', 'tccplace', 'ugrpoint_pick', 'xrefplace',
+]);
+
+/** Ön ekle sınıflanan aileler: kısıtlamalar (gc:*) ve sembol yerleştirme (symbol:*) belgeyi değiştirir. */
+export const REVIEW_DENY_PREFIXES = Object.freeze(['gc:', 'symbol:']);
+
+const ALLOW_SET = new Set(REVIEW_ALLOW);
+const DENY_SET = new Set(REVIEW_DENY);
+
+/** @returns {'allow'|'deny'|null} */
+export function classifyCommand(name) {
+  const n = String(name ?? '').trim();
+  if (!n) return null;
+  if (ALLOW_SET.has(n)) return 'allow';
+  if (DENY_SET.has(n)) return 'deny';
+  if (REVIEW_DENY_PREFIXES.some((p) => n.startsWith(p))) return 'deny';
+  return null;
+}
+
+/** Varsayılan RET: yalnız açıkça izinli olan çalışır (sınıflanmamış eklenti / LISP komutu dâhil yasak). */
+export function isAllowedInReview(name) { return classifyCommand(name) === 'allow'; }
+
+/** İzin ve ret listelerinin kesişimi (boş olmalı; test denetler). */
+export function overlap() { return REVIEW_ALLOW.filter((n) => DENY_SET.has(n)); }
+
+/**
+ * Yazılan komutu iç ada çevirir. Editor.run ile aynı sıra: kullanıcı takma adı (ALIASEDIT) → resolve (çekirdek
+ * COMMANDS, eklenti takma adları, iç ad). resolve verilmezse yalnız tablolara bakılır.
+ * @param {string} raw
+ * @param {{aliases?: Record<string,string>, resolve?: (raw: string, up: string) => string,
+ *          core?: Record<string,string>, ext?: Record<string,string>}} [ctx]
+ */
+export function resolveForReview(raw, { aliases = {}, resolve = null, core = {}, ext = {} } = {}) {
+  let s = String(raw ?? '').trim();
+  let up = s.toUpperCase();
+  const al = aliases?.[up];
+  if (al) { s = String(al); up = s.toUpperCase(); }
+  if (typeof resolve === 'function') return resolve(s, up);
+  return core[up] || ext[up] || s;
+}
+
+/**
+ * Komut çalıştırma kararı.
+ * @returns {{ok: boolean, name: string, cls: 'allow'|'deny'|null}}
+ */
+export function decideRun(name, active) {
+  const cls = classifyCommand(name);
+  if (!active) return { ok: true, name, cls };
+  return { ok: cls === 'allow', name, cls };
+}
+
+const GUARD = Symbol.for('voltcad.review.commitGuard');
+
+/**
+ * Belge sınıfının (CadDocument.prototype) değiştiren yöntemlerini sarar. isActive() true iken:
+ *  - commit(label, changes, hooks, opts): opts.remote değilse hiçbir şey yapmaz (UID damgası, uygulama, kısıt çözümü,
+ *    eklenti işlem kancaları, geri alma yığını, dirty, commit kancaları ve 'change' olayı ÇALIŞMAZ) → undefined.
+ *  - undo() / redo(): hiçbir şey yapmaz → null (çağıran "geri alınacak işlem yok" gibi davranır).
+ * addEntities / deleteIds gibi yardımcılar commit üzerinden geçtiği için onlar da korunur.
+ * İkinci kurulum öncekini değiştirir (çift sarma yok). Dönen işlev özgün yöntemleri geri koyar.
+ * @param {object} proto
+ * @param {{isActive: () => boolean, onBlocked?: (info: {method: string, label?: string}) => void}} o
+ */
+export function installCommitGuard(proto, { isActive, onBlocked = () => {} } = {}) {
+  if (!proto || typeof isActive !== 'function') throw new Error('installCommitGuard: proto ve isActive gerekli');
+  if (proto[GUARD]) proto[GUARD].uninstall();
+  const orig = { commit: proto.commit, undo: proto.undo, redo: proto.redo };
+  const blocked = (info) => { try { onBlocked(info); } catch { /* yok say */ } };
+  const guard = {
+    commit(label, changes, hooks = null, opts = null) {
+      if (!opts?.remote && isActive()) { blocked({ method: 'commit', label }); return undefined; }
+      return orig.commit.call(this, label, changes, hooks, opts);
+    },
+    undo() {
+      if (isActive()) { blocked({ method: 'undo' }); return null; }
+      return orig.undo.call(this);
+    },
+    redo() {
+      if (isActive()) { blocked({ method: 'redo' }); return null; }
+      return orig.redo.call(this);
+    },
+  };
+  for (const k of Object.keys(guard)) if (typeof orig[k] === 'function') proto[k] = guard[k];
+  const rec = {
+    uninstall() {
+      for (const k of Object.keys(orig)) if (proto[k] === guard[k]) proto[k] = orig[k];
+      if (proto[GUARD] === rec) delete proto[GUARD];
+    },
+  };
+  Object.defineProperty(proto, GUARD, { value: rec, configurable: true, enumerable: false, writable: true });
+  return () => rec.uninstall();
+}
+
+/** Koruma kurulu mu (tanılama). */
+export function hasCommitGuard(proto) { return !!proto?.[GUARD]; }
+
+/**
+ * Katman tablosunun anlık görüntüsü (sıra korunur). layers: Map<ad, {name, color, off, frozen, locked, …}>.
+ * Düz alanlar kopyalanır; iç içe nesneler yapısal kopyayla.
+ */
+export function snapshotLayers(layers) {
+  const out = [];
+  if (!layers || typeof layers.entries !== 'function') return out;
+  for (const [key, L] of layers.entries()) out.push([key, cloneValue(L)]);
+  return out;
+}
+
+/**
+ * Anlık görüntüyü geri yükler: anlık görüntüdeki katmanların özellikleri eski değerlerine döner, inceleme sırasında
+ * eklenen katman adları kaldırılır, sıra korunur. Var olan katman nesnelerinin KİMLİĞİ korunur (başka modüllerin
+ * tuttuğu başvurular geçerli kalır). Dönen: değişen katman sayısı.
+ */
+export function restoreLayers(layers, snap) {
+  if (!layers || !Array.isArray(snap) || typeof layers.set !== 'function') return 0;
+  let changed = 0;
+  const byKey = new Map(snap);
+  const current = new Map(layers);
+  // eklenen / yeniden adlandırılan anahtarlar
+  for (const key of current.keys()) if (!byKey.has(key)) changed++;
+  layers.clear();
+  for (const [key, saved] of snap) {
+    const live = current.get(key);
+    if (live && typeof live === 'object') {
+      if (!sameValue(live, saved)) changed++;
+      for (const k of Object.keys(live)) if (!(k in saved)) delete live[k];
+      Object.assign(live, cloneValue(saved));
+      layers.set(key, live);
+    } else {
+      changed++;
+      layers.set(key, cloneValue(saved));
+    }
+  }
+  return changed;
+}
+
+function cloneValue(v) {
+  if (v == null || typeof v !== 'object') return v;
+  try { return structuredClone(v); } catch { return JSON.parse(JSON.stringify(v)); }
+}
+function sameValue(a, b) {
+  try { return JSON.stringify(a) === JSON.stringify(b); } catch { return false; }
+}
+
+/**
+ * Telefon / tablet / masaüstü. Telefon: birincil işaretçi kaba (dokunmatik) ve kısa kenar ≤ 560 CSS px.
+ * 560 px dokunmatik kabuğun telefon eşiğidir (src/touch/sheet.js layoutMode); burada genişlik yerine KISA kenar
+ * kullanılır ki yatay tutulan telefon (ör. 844 × 390) da telefon sayılsın. Kaba işaretçi yoksa (fare) masaüstü:
+ * dar tarayıcı penceresi telefon sayılmaz.
+ * maxTouchPoints tek başına yetmez: dokunmatik ekranlı dizüstü bilgisayar çoğunlukla fareyle kullanılır.
+ * @param {{width?: number, height?: number, coarse?: boolean}} env
+ */
+export function detectDevice({ width, height, coarse = false } = {}) {
+  const w = Number.isFinite(+width) && +width > 0 ? +width : 1280;
+  const h = Number.isFinite(+height) && +height > 0 ? +height : 800;
+  if (!coarse) return 'desktop';
+  return Math.min(w, h) <= PHONE_SHORT_SIDE_PX ? 'phone' : 'tablet';
+}
+export const PHONE_SHORT_SIDE_PX = 560;
+
+/**
+ * Dosya açılınca mod kendiliğinden başlasın mı.
+ * policy (VCREVIEWAUTO): 0 hiçbir zaman, 1 yalnız telefonda (varsayılan), 2 her açılan dosyada.
+ * Boş yeni çizim (nesne yok) "dosya açma" sayılmaz. Mod zaten açıksa yeniden başlatılmaz.
+ */
+export function shouldAutoStart({ policy = 1, device = 'desktop', entityCount = 0, active = false } = {}) {
+  if (active) return false;
+  if (!(Number(entityCount) > 0)) return false;
+  const p = Number(policy);
+  if (p === 2) return true;
+  if (p === 1) return device === 'phone';
+  return false;
+}
+
+/** Ret iletisini seyreltir: aynı anahtar ms içinde bir kez (dokunmatik jestlerde ileti yağmurunu önler). */
+export function createThrottle(ms = 1500, now = () => Date.now()) {
+  const last = new Map();
+  return (key = '') => {
+    const t = now();
+    const p = last.get(key);
+    if (p != null && t - p < ms) return false;
+    last.set(key, t);
+    return true;
+  };
+}
