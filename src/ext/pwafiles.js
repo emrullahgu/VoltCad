@@ -1,0 +1,209 @@
+// Platform dosya katmanı — arayüz (Dalga 4C pwa-dosya). Saf mantık: src/platform/files.js (tests/platform-files.test.js).
+// Belge: docs/features/pwa-dosya.md
+//
+// YALNIZ web sürümünde etkindir. Electron'da dosya platformu kurulmaz; src/main.js masaüstü yolu (desktop.openFile /
+// desktop.saveFile, dosya ilişkilendirme ve 'renderer-ready' sinyali) olduğu gibi çalışır.
+//
+// - Aç: Chromium'da File System Access seçicisi; yoksa mevcut <input type=file>.
+// - Kaydet: Chromium'da kaydetme seçicisi; "Kaydet" (DXF) aynı dosyaya diyalogsuz yazar, "Farklı kaydet" yeniden sorar.
+//   iOS'ta Paylaş sayfası (Dosyalar'a kaydet, AirDrop…); diğerlerinde indirme.
+// - Paylaşım hedefi: yüklü uygulamaya başka uygulamadan paylaşılan DWG/DXF/VCAD (service worker POST alıcısı) açılır.
+// - Son dosyalar: yerel kopya YALNIZ açık rızayla (varsayılan kapalı; KVKK, plan §6 K-M8). Kopyalar bu cihazda (OPFS)
+//   kalır; rıza kapatılınca hepsi silinir. Hiçbir veri ağa gönderilmez (çıkış kapısına kayıt gerekmez).
+//
+// Komutlar (adlar çevrilmez): DOSYAPLATFORM / FILEPLATFORM, SONDOSYALAR / RECENTFILES, PAYLAS / PAYLAŞ / SHAREFILE
+import { registerCommand, registerAction, registerMenuItem, registerInit, getHost, setFilePlatform } from '../ext-api.js';
+import { t, numLocale } from '../i18n.js';
+import { platform } from '../platform.js';
+import {
+  detectFileCaps, createFileService, createRecentStore, opfsBlobs, capabilityRows, shareTargetCount, stripShareParam,
+  sharedFileName, extOfName, OPEN_EXTS, SHARE_CACHE, RECENT_MAX_FILE,
+} from '../platform/files.js';
+
+const HAS_DOM = typeof window !== 'undefined' && typeof document !== 'undefined' && typeof navigator !== 'undefined';
+const DESKTOP = HAS_DOM && !!window.desktop;
+const WEB = HAS_DOM && !DESKTOP;
+const KEY_RECENT = 'voltcad.files.recent';
+const H = () => getHost();
+const toast = (m, err = false) => H()?.toast?.(m, err);
+
+function standalone() {
+  try { return window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true; } catch { return false; }
+}
+
+let caps = null, svc = null, recent = null, attached = null;
+
+function jsonStore(key) {
+  return {
+    get() { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } },
+    set(v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* depolama kapalı / dolu */ } },
+  };
+}
+const fmtSize = (b) => (b >= 1048576 ? (b / 1048576).toLocaleString(numLocale(), { maximumFractionDigits: 1 }) + ' MB' : Math.max(1, Math.round(b / 1024)).toLocaleString(numLocale()) + ' kB');
+const toBytes = (data) => (typeof data === 'string' ? new TextEncoder().encode(data) : data);
+
+async function rememberCopy(name, data) {
+  if (!recent || recent.consent() !== true) return; // rıza yoksa hiçbir şey yazılmaz
+  try { await recent.remember(name, toBytes(data)); } catch (err) { console.warn('Son dosya kopyası', err); }
+}
+
+/** Paylaşım hedefi dönüşü: SW'nin önbelleğe koyduğu dosyaları al, ilk çizimi aç, önbelleği boşalt */
+async function consumeShareTarget() {
+  const n = shareTargetCount(location.search);
+  if (n < 0) return;
+  try { history.replaceState(history.state, '', location.pathname + stripShareParam(location.search) + location.hash); } catch { /* yok say */ }
+  const files = [];
+  try {
+    const c = await caches.open(SHARE_CACHE);
+    const keys = (await c.keys()).sort((a, b) => Number(a.url.split('/').pop()) - Number(b.url.split('/').pop()));
+    for (const [i, k] of keys.entries()) {
+      const r = await c.match(k);
+      if (r) files.push({ name: sharedFileName(r.headers.get('x-voltcad-name'), i), data: await r.arrayBuffer() });
+      await c.delete(k);
+    }
+  } catch (err) { console.warn('Paylaşılan dosyalar', err); }
+  const open = files.filter((f) => OPEN_EXTS.includes(extOfName(f.name)));
+  if (!open.length) { toast(n ? t('Paylaşılan dosya açılamadı: DWG, DXF ya da VCAD bekleniyordu') : t('Paylaşılan dosya alınamadı'), true); return; }
+  const f = open[0];
+  await rememberCopy(f.name, f.data);
+  await attached?.openAny?.(f.name, f.data);
+  if (open.length > 1) toast(t('{n} dosya paylaşıldı; yalnız ilki açıldı: {name}', { n: open.length, name: f.name }));
+}
+
+if (WEB) {
+  caps = detectFileCaps({ desktop: false, win: window, nav: navigator, ios: platform() === 'ios', standalone: standalone() });
+  svc = createFileService({ caps, win: window, nav: navigator, download: (...a) => attached?.download?.(...a) });
+  if (caps.opfs) recent = createRecentStore({ meta: jsonStore(KEY_RECENT), blobs: opfsBlobs(() => navigator.storage.getDirectory()) });
+  setFilePlatform({
+    caps,
+    openBackend: () => svc.openBackend(),
+    saveBackend: (o) => svc.saveBackend(o),
+    pickOpen: (o) => svc.pickOpen(o),
+    async save(o) {
+      const r = await svc.save(o);
+      if (r) await rememberCopy(r.name || o.name, o.data);
+      return r;
+    },
+    opened({ name, data }) { rememberCopy(name, data); },
+    attach(fns) {
+      attached = fns || null;
+      if (caps.caches) setTimeout(() => { consumeShareTarget(); }, 0);
+    },
+    forget: (k) => svc.forget(k),
+  });
+  // Yeni çizim / başka dosya açılınca "Kaydet" tutamağı unutulur (masaüstündeki app.savePath = null ile aynı)
+  registerInit((host) => { host.modelDoc?.on?.((k) => { if (k === 'load') svc.forget(); }); });
+}
+
+// ------------------------------------------------------------------ komutlar
+
+function capLabel(key) {
+  return ({
+    fsaOpen: t('Dosya seçici ile açma (File System Access)'),
+    fsaSave: t('Aynı dosyaya kaydetme (File System Access)'),
+    canShareFiles: t('Dosya paylaşma (Web Share)'),
+    launchQueue: t('İşletim sisteminden dosya ile açma'),
+    opfs: t('Cihaza özel depolama (son dosyalar için)'),
+    caches: t('Paylaşım hedefi alıcısı (service worker önbelleği)'),
+  })[key] || key;
+}
+function backendLabel(b) {
+  return ({
+    electron: t('masaüstü pencereleri'), fsa: t('File System Access seçicisi'), input: t('tarayıcı dosya seçici'),
+    share: t('Paylaş sayfası'), download: t('indirme'),
+  })[b] || b;
+}
+
+async function showPlatform() {
+  const host = H();
+  if (!host) return;
+  if (DESKTOP) { host.toast(t('Masaüstü sürümü işletim sisteminin aç/kaydet pencerelerini kullanır.')); return; }
+  if (!caps) return;
+  const h = host.h;
+  await host.openDlg((f, resolve, close) => {
+    f.append(
+      h('h2', {}, t('Dosya platformu')),
+      h('p', {}, t('Açma: {open}. Kaydetme: {save}.', { open: backendLabel(svc.openBackend()), save: backendLabel(svc.saveBackend()) })),
+      h('ul', {}, ...capabilityRows(caps).map((r) => h('li', {}, (r.ok ? '✓ ' : '✗ ') + capLabel(r.key)))),
+      caps.ios ? h('p', { class: 'muted' }, t('iPhone/iPad: dosyalar her zaman kopya olarak açılır; kaydetme Paylaş sayfasıyla yapılır ("Dosyalar\'a Kaydet").')) : null,
+      h('p', { class: 'muted' }, t('Dosyalarınız bu cihazda kalır; VoltCAD hiçbir dosyayı sunucuya göndermez.')),
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat'))));
+  });
+}
+
+async function showRecent() {
+  const host = H();
+  if (!host) return;
+  if (DESKTOP) { host.toast(t('Masaüstü sürümünde son dosyalar başlangıç ekranında listelenir (dosya yolu tutulur, kopya tutulmaz).')); return; }
+  if (!recent) { host.toast(t('Bu tarayıcı cihaza özel depolama (OPFS) desteklemiyor; son dosyaların yerel kopyası tutulamaz.'), true); return; }
+  const h = host.h;
+  await host.openDlg((f, resolve, close) => {
+    const box = h('div');
+    const cb = h('input', { type: 'checkbox' });
+    cb.checked = recent.consent() === true;
+    const render = () => {
+      const list = recent.list();
+      box.replaceChildren(...(!cb.checked
+        ? [h('p', { class: 'muted' }, t('Kapalı: hiçbir dosya kopyalanmıyor.'))]
+        : !list.length ? [h('p', { class: 'muted' }, t('Henüz kopya yok. Açtığınız ve kaydettiğiniz DWG/DXF/VCAD dosyaları burada görünür.'))]
+          : list.map((x) => h('div', { class: 'row', style: 'align-items:center;gap:8px;margin:3px 0' },
+            h('button', { class: 'link', type: 'button', title: x.name, onclick: async () => {
+              const r = await recent.load(x.key);
+              if (!r) { host.toast(t('Kopya bulunamadı (tarayıcı depolamayı temizlemiş olabilir)'), true); await recent.remove(x.key); render(); return; }
+              resolve(null); close();
+              await attached?.openAny?.(r.name, r.data);
+            } }, x.name),
+            h('small', { class: 'muted' }, `${fmtSize(x.size)} · ${new Date(x.time).toLocaleString(numLocale())}`),
+            h('button', { class: 'btn small', type: 'button', title: t('Kopyayı sil'), onclick: async () => { await recent.remove(x.key); render(); } }, '✕')))));
+    };
+    // Tek diyalog öğesi (#dlg) olduğu için iç içe onay penceresi açılmaz: silme onayı satır içinde istenir
+    const ask = h('div', { class: 'row', style: 'display:none;align-items:center;gap:8px' });
+    const confirmInline = (onYes, onNo) => {
+      ask.replaceChildren(h('span', {}, t('Bütün yerel kopyalar silinecek. Devam edilsin mi?')),
+        h('button', { class: 'btn small', type: 'button', onclick: () => { ask.style.display = 'none'; onNo?.(); } }, t('Vazgeç')),
+        h('button', { class: 'btn small primary', type: 'button', onclick: async () => { ask.style.display = 'none'; await onYes(); render(); } }, t('Sil')));
+      ask.style.display = 'flex';
+    };
+    cb.addEventListener('change', async () => {
+      if (!cb.checked && recent.list().length) { cb.checked = true; confirmInline(async () => { cb.checked = false; await recent.setConsent(false); }); return; }
+      await recent.setConsent(cb.checked);
+      render();
+    });
+    render();
+    f.append(
+      h('h2', {}, t('Son dosyalar (yerel kopya)')),
+      h('p', { class: 'muted' }, t('Açıkken, açtığınız ve kaydettiğiniz DWG/DXF/VCAD dosyalarının bir kopyası yalnız bu tarayıcının cihaza özel depolamasında tutulur (en çok 8 dosya, dosya başına {max}). Kopyalar hiçbir yere gönderilmez. Kapatınca bütün kopyalar silinir.', { max: fmtSize(RECENT_MAX_FILE) })),
+      h('label', { class: 'chk' }, cb, t('Son dosyaların yerel kopyasını tut')),
+      box, ask,
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn', type: 'button', onclick: () => { if (recent.list().length) confirmInline(() => recent.clear()); } }, t('Tümünü sil')),
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat'))));
+  });
+}
+
+async function shareDrawing() {
+  const host = H();
+  if (!host) return;
+  if (DESKTOP) { host.toast(t('Masaüstü sürümünde dosyayı kaydedip işletim sisteminden paylaşın.')); return; }
+  if (!caps?.canShareFiles) { host.toast(t('Bu tarayıcı dosya paylaşmayı desteklemiyor; "Kaydet" ile indirebilirsiniz.'), true); return; }
+  const doc = host.modelDoc;
+  if (!doc?.items?.size) { host.toast(t('Paylaşılacak çizim yok'), true); return; }
+  const { writeDxf2004 } = await import('../dxf2004.js');
+  const base = String(host.app?.fileName || 'cizim').replace(/\.(dwg|dxf|vcad)$/i, '');
+  try {
+    const r = await svc.save({ name: base + '.dxf', data: writeDxf2004(doc), type: 'application/dxf', prefer: 'share' });
+    if (r) host.toast(t('DXF paylaşıldı: {name}', { name: r.name }));
+  } catch (err) { host.toast(t('Paylaşılamadı: {msg}', { msg: err.message }), true); }
+}
+
+registerCommand(['DOSYAPLATFORM', 'FILEPLATFORM'], 'fileplatform');
+registerAction('fileplatform', () => { showPlatform(); });
+registerCommand(['SONDOSYALAR', 'RECENTFILES'], 'recentfiles');
+registerAction('recentfiles', () => { showRecent(); });
+registerCommand(['PAYLAS', 'PAYLAŞ', 'SHAREFILE'], 'sharefile');
+registerAction('sharefile', () => { shareDrawing(); });
+
+if (WEB) {
+  if (recent) registerMenuItem({ label: t('Son dosyalar (yerel kopya)…'), kbd: 'SONDOSYALAR', run: () => showRecent() });
+  if (caps.canShareFiles) registerMenuItem({ label: t('Çizimi paylaş (DXF)…'), kbd: 'PAYLAS', run: () => shareDrawing() });
+}

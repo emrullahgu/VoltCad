@@ -747,3 +747,13 @@ export async function lispOpenAllowed(req) {
   return true;
 }
 registry.lispOpenAllowed = lispOpenAllowed;
+
+// --- Dalga 4: pwa-dosya ---
+// Platform dosya katmanı (src/platform/files.js saf mantık, src/ext/pwafiles.js arayüz; docs/features/pwa-dosya.md).
+// YALNIZ web sürümünde kurulur; Electron'da kurulmaz ve src/main.js masaüstü yolu (desktop.openFile / saveFile) değişmez.
+//   setFilePlatform(p) / filePlatform()   p = {pickOpen({accept}), save({name, data, type, filters, key, reuse}),
+//       opened({name, data, handle}), attach({openAny, download}), forget(key?)}; registry.filePlatform aynı nesnedir.
+//       pickOpen → {file, handle} | null (iptal) | undefined (seçici yok: <input type=file> yolu).
+//       save → {how: 'fsa'|'share'|'download', name} | null (iptal). key + reuse: FSA'da "Kaydet" aynı dosyaya yazar.
+export function setFilePlatform(p) { registry.filePlatform = p || null; }
+export function filePlatform() { return registry.filePlatform || null; }
