@@ -19,7 +19,7 @@ import { makeDocView, docHash, estimateTokens } from '../src/agent/context.js';
 import { executeToolCall } from '../src/agent/loop.js';
 import { createCadReadTools, findEntities, fitRows, compactEntity, TOKEN_BUDGET, entityText, foldText, trimEntity, wcmatchFn } from '../src/agent/tools/cad-read.js';
 import { createCadProposeTools, invalidUidRefs } from '../src/agent/tools/cad-propose.js';
-import { createCadLispTool, runSandboxedLisp, sandboxDoc, diffToOps } from '../src/agent/tools/cad-lisp.js';
+import { createCadLispTool, runSandboxedLisp, sandboxDoc, diffToOps, wcStars, wcCost, LISP_MAX_WC_COST } from '../src/agent/tools/cad-lisp.js';
 import { createCadBoqTool, entityLength, drawingBoq, UNIT_TO_M } from '../src/agent/tools/cad-boq.js';
 import { createRenderViewTool, viewToSvg, createViewAttachments, renderViewTarget, RENDER_VIEW_TARGET_ID, viewScope } from '../src/agent/tools/cad-view.js';
 import { normTarget, createEgressGate, createConsentStore } from '../src/privacy/egress.js';
@@ -667,4 +667,30 @@ test('wcmatchFn: ops.js wcmatch ile aynı sonuç; geri izlemeli kalıp arayüzü
   assert.ok(Date.now() - t0 < timeBudget(2000), `kalıp eşleme ${Date.now() - t0} ms`);
   assert.equal(wcmatchFn(evil)(long), false);
   assert.equal(wcmatchFn('*A'.repeat(40))(long), true);
+});
+
+test('propose_lisp: geri izlemeli WCMATCH / SSGET kalıbı tek çağrıda süre sınırını aşamaz', async () => {
+  assert.equal(wcStars('*A**B'), 2);
+  assert.equal(wcStars('A*,*B*C*'), 3);
+  assert.equal(wcStars('`*A'), 0, 'kaçışlı yıldız sayılmaz');
+  assert.ok(wcCost(10, '*PRIZ*') < LISP_MAX_WC_COST, 'olağan kalıp serbest');
+  const doc = mkDoc();
+  const h0 = docHash(doc);
+  // uzun dizgi + çok yıldızlı kalıp: RegExp ile saatler sürerdi
+  let t0 = Date.now();
+  let r = await runSandboxedLisp(doc, '(setq s "") (repeat 12 (setq s (strcat s s "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"))) (wcmatch s "*A*A*A*A*A*A*B")');
+  assert.equal(r.ok, false);
+  assert.match(r.error, /çok büyük/);
+  assert.ok(Date.now() - t0 < timeBudget(3000));
+  // SSGET süzgeci: uzun metinli nesneler + çok yıldızlı metin kalıbı
+  t0 = Date.now();
+  r = await runSandboxedLisp(doc, '(setq s "") (repeat 10 (setq s (strcat s s "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"))) (entmake (list (cons 0 "TEXT") (cons 10 (list 0.0 0.0 0.0)) (cons 40 1.0) (cons 1 s))) (ssget "X" (list (cons 1 "*A*A*A*A*B")))');
+  assert.equal(r.ok, false);
+  assert.match(r.error, /çok büyük/);
+  assert.ok(Date.now() - t0 < timeBudget(3000));
+  // olağan kullanım bozulmaz
+  r = await runSandboxedLisp(doc, '(princ (if (wcmatch "E-PRIZ" "E-*,*KABLO*") "evet" "hayır")) (princ (sslength (ssget "X" (list (cons 8 "*PRIZ*")))))');
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.output, 'evet3');
+  assert.equal(docHash(doc), h0);
 });

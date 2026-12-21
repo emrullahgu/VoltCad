@@ -48,6 +48,16 @@ sorgu sınırı sayfalamayı kısıtlamaz.
   kırpılır, yine sığmazsa `{uid, type, layer, too_large: true}` döner (sessizce atılmaz). Bütçeye sığmayan nesnelerin
   UID'leri `not_returned` listesindedir.
 - `find_entities` metin araması Türkçe ve ASCII büyük harfi aynı katlar (I, İ, ı, i → i): `PRIZ` "priz" ile bulunur.
+- `get_boq` proje notları başlıkta taşındığı için en çok 10 not (her biri 300 karakter) döner; fazlası `notes_total`
+  ile bildirilir.
+
+## Kalıp eşleme (wcmatch)
+
+`type`, `layer`, `block` ve `pattern` kalıplarını model yazar. `src/ops.js` / `src/lisp.js` wcmatch'i kalıbı geri
+izlemeli düzenli ifadeye çevirir; `*A*A*A*A*A*B` gibi bir kalıp uzun bir adda O(nᵏ) sürer ve eşzamanlı olduğu için
+araç süre sınırı onu kesemez (arayüz donar). Bu yüzden okuma araçları, `get_boq` ve `render_view` kalıpları
+`cad-read.js wcmatchFn` ile eşler: aynı kurallar (`* ? # @ . ~` ve virgülle seçenekler, büyük/küçük harf duyarsız),
+düzenli ifade yok, en çok O(|ad|·|kalıp|). `type` / `layer` süzgeçleri bu yüzden görünümün sorgusuna verilmez.
 
 ## Öneri ve atomiklik
 
@@ -69,6 +79,9 @@ UID'ye sonradan başvurulamaz. Tek hatada liste bütünüyle reddedilir, öneri 
   gibi tek çağrı arayüzü saniyelerce dondururdu): tam sayı en çok 4096 bit (`*`, `EXPT`, `LSH` sonucu hesaplanmadan
   önce kestirilir), dize en çok 1 MB, liste en çok 10⁶ öğe, bir çağrının dize/liste bağımsız değişkenlerinin toplam boyu
   en çok 4·10⁶. Aşılırsa LISP hatası döner. AutoLISP'in kendi INT türü 32 bittir; sınır bunun çok üstündedir.
+- `WCMATCH` ve süzgeçli `SSGET` çağrısından önce kalıp maliyeti kestirilir (k yıldızlı seçenek n karakterde ≈ nᵏ;
+  SSGET'te bütün nesnelerin ilgili alanları üzerinden toplam). Kestirim 2·10⁷'yi aşarsa LISP hatası döner; `*PRIZ*`
+  gibi olağan kalıplar etkilenmez.
 - Kopya (`sandboxDoc`) da süre sınırı ve iptal sinyali içinde alınır; büyük çizimde kopya döngüsü her 256 nesnede
   denetlenir.
 - Kapalı: `COMMAND` / `VL-CMDF` / `COMMAND-S`, etkileşim (`GETPOINT`, `GETSTRING`, `ENTSEL`, seçim isteyen `SSGET`),
@@ -124,3 +137,5 @@ UID'ye sonradan başvurulamaz. Tek hatada liste bütünüyle reddedilir, öneri 
   ilkelleri). Yazma yolu yoktur; çekirdeğin eşzamanlı belge koruması (`executeToolCall`) ayrıca devrededir.
 - LISP alt kümesi `src/lisp.js`'in yerleşik işlevleridir; VLISP / ActiveX (`vla-*`) kopyada yoktur.
 - Token kestirimi ve görüntü boyut sınırı sağlayıcıya göre **doğrulanmalı**.
+- `src/ops.js wcmatch` (agent-core görünümü, LISP dışı diğer çağıranlar) hâlâ düzenli ifadeyle çalışır; bu birimin
+  araçları onu kullanmaz.

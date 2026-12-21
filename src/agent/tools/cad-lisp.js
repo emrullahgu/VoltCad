@@ -21,7 +21,7 @@
 // Fark → işlem: kopyada silinen UID → del; içeriği değişen → mod (entity, UID aynı); yeni nesne → add; yeni katman →
 // layer; belge değişkeni → setvar. Çizim sırası ve bloklar öneriye girmez (LISP alt kümesi blok tanımı oluşturamaz).
 import { CadDocument } from '../../document.js';
-import { Lisp, LispError, Sym, show, sym } from '../../lisp.js';
+import { Lisp, LispError, Sym, Cons, show, sym } from '../../lisp.js';
 import { DOC_VARS } from '../../ops.js';
 import { entityHash } from '../context.js';
 import { TOOL_SOURCE, MAX_RESULT_BYTES } from './cad-read.js';
@@ -46,6 +46,36 @@ const clone = (o) => (o == null ? o : structuredClone(o));
 class SandboxAbort extends LispError {}
 const tooBig = (what) => new LispError(t('Korumalı LISP: {what} çok büyük', { what }));
 const listLen = (v) => (Array.isArray(v) ? v.length : 0);
+
+/**
+ * wcmatch kalıp maliyeti üst sınırı. src/lisp.js wcmatch kalıbı geri izlemeli RegExp'e çevirir: k yıldızlı bir seçenek
+ * n karakterlik dizgide en kötü O(nᵏ) adım sürer ve tek eşzamanlı çağrıdır (süre denetimi araya giremez).
+ * Kum havuzunda WCMATCH ve süzgeçli SSGET çağrısından ÖNCE bu kestirim yapılır; sınırı aşan çağrı LISP hatası verir.
+ */
+export const LISP_MAX_WC_COST = 2e7;
+/** Kalıbın seçenekleri içindeki en büyük yıldız sayısı (ardışık * tek sayılır; ` kaçışı atlanır) */
+export function wcStars(pattern) {
+  let max = 0;
+  for (const alt of String(pattern).split(',')) {
+    let k = 0, prev = false;
+    for (let i = 0; i < alt.length; i++) {
+      const c = alt[i];
+      if (c === '`') { i++; prev = false; continue; }
+      if (c === '*') { if (!prev) k++; prev = true; } else prev = false;
+    }
+    if (k > max) max = k;
+  }
+  return max;
+}
+/** n karakterlik dizgide kalıbın en kötü maliyet kestirimi (en az n; tek yıldız doğrusal sayılır) */
+export const wcCost = (n, pattern) => { const k = wcStars(pattern); return k <= 1 ? n + 1 : Math.pow(n + 1, k); };
+/** SSGET süzgecindeki kalıplı alanlar: DXF kodu → nesnenin eşlenen dizgisi (src/lisp.js filterMatch ile aynı alanlar) */
+const WC_FIELDS = {
+  0: (e) => String(e.type || ''),
+  8: (e) => String(e.layer || '0'),
+  2: (e) => (e.type === 'INSERT' ? String(e.name || '') : null),
+  1: (e) => (typeof e.text === 'string' ? e.text : null),
+};
 
 /**
  * Kaynak belgenin kum havuzu kopyası (nesneler, katmanlar, bloklar, çizgi tipleri, belge değişkenleri). Kaynak değişmez.
@@ -120,6 +150,12 @@ class SandboxLisp extends Lisp {
         if ((typeof n === 'bigint' || typeof n === 'number') && Number(n) > 0 && (typeof a !== 'bigint' || a !== 0n) && Number(n) > LISP_MAX_INT_BITS) throw tooBig(t('tam sayı'));
         break;
       }
+      case 'WCMATCH': {
+        const [s, p] = args;
+        if (typeof s === 'string' && typeof p === 'string' && wcCost(s.length, p) > LISP_MAX_WC_COST) throw tooBig(t('wcmatch kalıbı'));
+        break;
+      }
+      case 'SSGET': this.checkSsgetFilter(args); break;
       default: break;
     }
     const r = await super.apply(f, args, head);
@@ -129,6 +165,28 @@ class SandboxLisp extends Lisp {
     return r;
   }
 }
+
+/** Süzgeçli SSGET'in toplam kalıp eşleme maliyeti (bütün nesneler üzerinde) sınırı aşıyorsa LispError */
+SandboxLisp.prototype.checkSsgetFilter = function checkSsgetFilter(args) {
+  const last = args[args.length - 1];
+  if (!Array.isArray(last)) return;
+  const pats = [];
+  for (const x of last) {
+    if (x instanceof Cons && typeof x.cdr === 'string') {
+      const code = Number(x.car);
+      if (WC_FIELDS[code] && wcStars(x.cdr) >= 2) pats.push([WC_FIELDS[code], x.cdr]);
+    }
+  }
+  if (!pats.length) return;
+  let cost = 0;
+  for (const it of this.host.doc.items.values()) {
+    const e = it?.e; if (!e) continue;
+    for (const [get, p] of pats) {
+      const v = get(e);
+      if (v != null) { cost += wcCost(v.length, p); if (cost > LISP_MAX_WC_COST) throw tooBig(t('ssget süzgeç kalıbı')); }
+    }
+  }
+};
 
 const noInteract = () => { throw new LispError(t('Korumalı LISP: etkileşimli giriş yok (nokta, metin ya da seçim istenemez)')); };
 
