@@ -23,7 +23,7 @@ import { createRedactor, normSettings, RULES, ruleLabel } from '../agent/redact.
 import {
   consentText, createAgentConsentStore, describeRequest, createPrivateProvider, withConsentCheck, CONSENT_TEXT_VERSION,
 } from '../agent/consent.js';
-import { persistPolicy, createWebKeyVault } from '../agent/keyvault.js';
+import { persistPolicy, createWebKeyVault, createKeySync } from '../agent/keyvault.js';
 
 const HAS_DOM = typeof window !== 'undefined' && typeof document !== 'undefined';
 const KEY_REDACT = 'voltcad.agent.redact', KEY_KVKK = 'voltcad.agent.kvkk', KEY_WEBVAULT = 'voltcad.agent.keyvault';
@@ -216,7 +216,10 @@ export function privateProvider(id = manager.active) {
 async function vaultStatus() {
   const D = desktop();
   if (!D) return null;
-  try { return await D.call('secrets', 'status', null); } catch { return { persistent: false, reason: 'NO_ENCRYPTION', available: false }; }
+  try { return await D.call('secrets', 'status', null); } catch (e) {
+    // NO_NS: 'secrets' ad alanı yüklenmemiş (paketlenmiş uygulamada electron/ipc/ eksik) — şifreleme yokluğu değildir
+    return { persistent: false, reason: e?.code === 'NO_NS' ? 'NO_VAULT' : 'NO_ENCRYPTION', available: false };
+  }
 }
 async function persistedList() {
   const D = desktop();
@@ -225,44 +228,54 @@ async function persistedList() {
 }
 /** Anahtarı kalıcı sakla (masaüstü: işletim sistemi kasası; web: açık rızayla şifreli tarayıcı kasası) */
 async function persistKey(id, key, { persist = true } = {}) {
-  const cfg = manager.get(id);
-  if (!cfg) throw new Error(t('Sağlayıcı yok: {id}', { id }));
-  const b = keyBinding(cfg);
-  await manager.setKey(id, key); // oturum belleği (masaüstünde ana süreç)
-  if (!persist) return null;
-  const D = desktop();
-  if (D) return D.call('secrets', 'store', { provider: id, key, origin: b.origin, auth: b.auth });
-  if (webVault?.enabled()) return webVault.put(id, key, b);
-  return null;
+  return keySync.persist(id, async () => {
+    const cfg = manager.get(id);
+    if (!cfg) throw new Error(t('Sağlayıcı yok: {id}', { id }));
+    const b = keyBinding(cfg);
+    await manager.setKey(id, key); // oturum belleği (masaüstünde ana süreç)
+    const D = desktop();
+    // yeni anahtar kalıcı yazılamıyorsa eski kalıcı anahtar silinir: yeniden başlatınca eskisi geri gelmesin
+    if (!persist) { await removePersisted(id); return null; }
+    if (D) {
+      try { return await D.call('secrets', 'store', { provider: id, key, origin: b.origin, auth: b.auth }); } catch (e) { await removePersisted(id); throw e; }
+    }
+    if (webVault?.enabled()) return webVault.put(id, key, b);
+    return null;
+  });
 }
-async function forgetKey(id) {
+/** Yalnız kalıcı kaydı sil (oturum anahtarı kalır) */
+async function removePersisted(id) {
   const D = desktop();
   if (D) { try { await D.call('secrets', 'remove', { provider: id }); } catch { /* yok */ } }
   webVault?.remove(id);
+}
+/** Kullanıcı "Sil" dedi: kalıcı kayıt ve oturum anahtarı birlikte silinir */
+async function forgetKey(id) {
+  await removePersisted(id);
   try { await manager.keys?.clear?.(id); } catch { /* yok */ }
 }
 
-// sağlayıcı silinir ya da adresi / şeması değişirse kalıcı anahtar da silinir (eski kökene bağlı anahtar kalmasın)
-async function reconcile(id = null) {
-  const items = await persistedList();
-  for (const it of items) {
-    if (id != null && it.provider !== id) continue;
-    const cfg = manager.get(it.provider);
-    const b = cfg ? keyBinding(cfg) : null;
-    if (!b || b.origin !== it.origin || b.auth !== it.auth) await forgetKey(it.provider);
-  }
-}
-let reconciling = false;
+// Kalıcı kayıtların oturum anahtarlarıyla eşitlenmesi (sıralı; ayrıntı src/agent/keyvault.js createKeySync):
+//   sağlayıcı silinir ya da adresi / şeması değişirse kalıcı anahtar silinir (eski kökene bağlı anahtar kalmasın);
+//   masaüstünde anahtar kasa dışından (AJANSAGLAYICI) değiştirilirse eski kalıcı anahtar silinir ve kullanıcı uyarılır.
+const keySync = createKeySync({
+  list: () => persistedList(),
+  removePersisted: (id) => removePersisted(id),
+  bindingOf: (id) => { const c = manager.get(id); return c ? keyBinding(c) : null; },
+  isSet: (id) => !!manager.keys?.hasCached?.(id),
+  onStaleReplaced: () => toast(t('Yeni anahtar yalnız bu oturum için geçerli; kayıtlı eski anahtar silindi. Kalıcı saklamak için AJANGIZLILIK komutundan kaydedin.'), true),
+});
+function reconcile(id = null) { return keySync.reconcile(id); }
 function onKeysChange(id) {
-  // web + açık rıza: bellekteki anahtar değişince şifreli kasa da güncellenir
+  // web + açık rıza: bellekteki anahtar değişince şifreli kasa da güncellenir (anahtar oluşturucuda olduğu için yeniden yazılabilir)
   if (webVault?.enabled() && id) {
     const cfg = manager.get(id);
     const key = manager.keys?.get?.(id);
     if (cfg && key) webVault.put(id, key, keyBinding(cfg)).catch(() => {}); else webVault.remove(id);
+    keySync.reconcile(id).catch(() => {});
+    return;
   }
-  if (reconciling) return;
-  reconciling = true;
-  reconcile(id).finally(() => { reconciling = false; });
+  (desktop() ? keySync.changed(id) : keySync.reconcile(id)).catch(() => {});
 }
 
 async function restoreWebKeys() {
@@ -283,6 +296,8 @@ function keysSection(h, repaint, state) {
     ? t('Anahtarlar işletim sisteminin güvenli kasasıyla şifrelenip bu bilgisayarda saklanır (Windows DPAPI, macOS Anahtar Zinciri, Linux libsecret / KWallet). Düz metin olarak yazılmaz ve uygulama arayüzüne geri gönderilmez.')
     : pol.warn === 'basic_text'
       ? t('Uyarı: bu Linux oturumunda güvenli anahtarlık (libsecret / KWallet) bulunamadı. Anahtarlar diske YAZILMAZ; yalnız bu oturum boyunca bellekte tutulur ve uygulama kapanınca silinir. Kalıcı saklama için bir anahtarlık hizmeti kurup oturumu yeniden açın.')
+      : pol.warn === 'no_vault'
+        ? t('Uyarı: anahtar kasası bu derlemede yüklenmedi (masaüstü IPC modülü eksik). Anahtarlar diske yazılmaz; yalnız bu oturum boyunca bellekte tutulur. Lütfen bu hatayı bildirin.')
       : pol.warn === 'no_encryption'
         ? t('Uyarı: işletim sistemi şifrelemesi kullanılamıyor. Anahtarlar diske yazılmaz; yalnız bu oturum boyunca bellekte tutulur.')
         : pol.mode === 'web-encrypted'

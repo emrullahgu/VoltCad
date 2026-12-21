@@ -21,7 +21,7 @@ import { createRedactor } from '../src/agent/redact.js';
 import {
   consentText, createAgentConsentStore, ensureCurrentConsent, describeRequest, createPrivateProvider, withConsentCheck, CONSENT_TEXT_VERSION,
 } from '../src/agent/consent.js';
-import { persistPolicy, createWebKeyVault } from '../src/agent/keyvault.js';
+import { persistPolicy, createWebKeyVault, createKeySync } from '../src/agent/keyvault.js';
 
 const require = createRequire(import.meta.url);
 const hubMod = require('../electron/ipc/_hub.cjs');
@@ -224,6 +224,7 @@ test('saklama ilkesi: Linux basic_text → oturumluk bellek ve uyarı; web varsa
   assert.deepEqual(persistPolicy({ desktop: true, status: { persistent: true } }), { mode: 'vault', persistent: true, warn: '' });
   assert.deepEqual(persistPolicy({ desktop: true, status: { persistent: false, reason: 'BASIC_TEXT' } }), { mode: 'session', persistent: false, warn: 'basic_text' });
   assert.deepEqual(persistPolicy({ desktop: true, status: null }), { mode: 'session', persistent: false, warn: 'no_encryption' });
+  assert.deepEqual(persistPolicy({ desktop: true, status: { persistent: false, reason: 'NO_VAULT' } }), { mode: 'session', persistent: false, warn: 'no_vault' }, 'kasa modülü yüklü değil ≠ şifreleme yok');
   assert.deepEqual(persistPolicy({}), { mode: 'memory', persistent: false, warn: '' });
   assert.equal(persistPolicy({ webOptIn: true }).mode, 'web-encrypted');
 });
@@ -376,4 +377,78 @@ test('telemetri yok: birimin dosyalarında ağ çağrısı yok', () => {
     const src = fs.readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
     assert.doesNotMatch(src, /\bfetch\s*\(|XMLHttpRequest|new\s+WebSocket|sendBeacon|net\.request|https?\.request\(|EventSource/, `${f}: ağ çağrısı var`);
   }
+});
+
+// ---------------------------------------------------------------- kalıcı anahtar eşitleyici (createKeySync)
+function fakeSync({ entries = {}, configs = {}, set = new Set(), listDelay = 0 } = {}) {
+  const log = [];
+  const stale = [];
+  const tick = () => new Promise((r) => setTimeout(r, listDelay));
+  const sync = createKeySync({
+    list: async () => { const snap = Object.entries(entries).map(([provider, e]) => ({ provider, ...e })); if (listDelay) await tick(); return snap; },
+    removePersisted: async (id) => { log.push('remove:' + id); delete entries[id]; },
+    bindingOf: (id) => configs[id] || null,
+    isSet: (id) => set.has(id),
+    onStaleReplaced: (id) => stale.push(id),
+  });
+  return { sync, entries, configs, set, log, stale };
+}
+
+test('anahtar eşitleyici: kasa dışından değiştirilen anahtar eski kalıcı kaydı siler ve uyarır (yeniden başlatınca eskisi dönmez)', async () => {
+  const B = { origin: 'https://api.anthropic.com', auth: 'x-api-key' };
+  const f = fakeSync({ entries: { claude: { ...B } }, configs: { claude: B } });
+  f.set.add('claude'); // AJANSAGLAYICI yeni anahtarı oturuma yazdı
+  await f.sync.changed('claude');
+  assert.deepEqual(f.log, ['remove:claude']);
+  assert.deepEqual(f.stale, ['claude']);
+  assert.deepEqual(Object.keys(f.entries), []);
+  // kayıt yoksa bir şey silinmez, uyarı yok
+  await f.sync.changed('claude');
+  assert.deepEqual(f.log, ['remove:claude']);
+  assert.deepEqual(f.stale, ['claude']);
+});
+
+test('anahtar eşitleyici: kaydetme sürerken tetiklenen değişiklik / uzlaştırma yeni kaydı silmez (yarış)', async () => {
+  const OLD = { origin: 'https://eski.example', auth: 'bearer' };
+  const NEW = { origin: 'https://api.openai.com', auth: 'bearer' };
+  const f = fakeSync({ entries: { gpt: { ...OLD } }, configs: { gpt: NEW }, listDelay: 5 });
+  // uzlaştırma kuyruktayken kaydetme başlar; kaydetme içinde setKey → changed('gpt') tetiklenir
+  const r1 = f.sync.reconcile(); // eski bağlı kayıt: silinmeli
+  const p = f.sync.persist('gpt', async () => {
+    f.set.add('gpt');
+    f.sync.changed('gpt');                    // setKey'in onChange olayı (persist sürerken)
+    f.sync.reconcile('gpt');
+    await new Promise((r) => setTimeout(r, 5));
+    f.entries.gpt = { ...NEW };               // secrets.store
+    return { stored: true };
+  });
+  await r1;
+  assert.deepEqual(await p, { stored: true });
+  await f.sync.idle();
+  assert.deepEqual(f.entries, { gpt: NEW }, 'yeni kaydedilen anahtar yerinde');
+  assert.deepEqual(f.stale, [], 'kendi kaydetmemiz uyarı üretmez');
+  // persist bittikten sonra gelen uzlaştırma da (bağ uyuştuğu için) silmez
+  await f.sync.reconcile();
+  assert.deepEqual(f.entries, { gpt: NEW });
+});
+
+test('anahtar eşitleyici: eşzamanlı uzlaştırma istekleri düşürülmez; silinen sağlayıcı ve adres değişikliği kaçmaz', async () => {
+  const A = { origin: 'https://a.example', auth: 'bearer' };
+  const f = fakeSync({ entries: { a: { ...A }, b: { ...A } }, configs: { a: A, b: A }, listDelay: 3 });
+  const p1 = f.sync.reconcile();               // ilk uzlaştırma sürerken…
+  delete f.configs.a;                          // …sağlayıcı silindi
+  const p2 = f.sync.changed(null);             // eskiden "reconciling" bayrağı bu isteği düşürürdü
+  f.configs.b = { origin: 'https://yeni.example', auth: 'bearer' };
+  const p3 = f.sync.reconcile('b');
+  await Promise.all([p1, p2, p3]);
+  assert.deepEqual(Object.keys(f.entries), []);
+  assert.ok(f.log.includes('remove:a') && f.log.includes('remove:b'));
+});
+
+test('anahtar eşitleyici: bir iş hata verirse kuyruk durmaz', async () => {
+  let n = 0;
+  const sync = createKeySync({ list: async () => { n++; if (n === 1) throw new Error('IPC'); return []; }, removePersisted: async () => {}, bindingOf: () => null });
+  await assert.rejects(sync.reconcile(), /IPC/);
+  await sync.reconcile();
+  assert.equal(n, 2);
 });

@@ -77,7 +77,12 @@ Ham yoldan verilmiş kapı rızası KVKK kaydı içermez. Gizleyen yol ilk kulla
   kasaya sorar. Anahtar yalnız bağlı olduğu kökene eklenir (agent-providers kuralı).
 - Sağlayıcı silinirse ya da adresi / kimlik şeması değişirse kalıcı anahtar da silinir. Eski kökene bağlı anahtar kalmaz.
 - AJANSAGLAYICI penceresinde girilen anahtar masaüstünde yalnız oturum belleğine gider (anahtar ana süreçte durur, arayüz onu geri
-  alamaz). Kalıcı saklamak için anahtarı AJANGIZLILIK penceresinde "Şifreli sakla" ile girin.
+  alamaz). Kalıcı saklamak için anahtarı AJANGIZLILIK penceresinde "Şifreli sakla" ile girin. O sağlayıcı için kayıtlı eski bir
+  anahtar varsa silinir ve kullanıcı uyarılır; yoksa yeniden başlatınca eski (belki iptal edilmiş) anahtar geri gelirdi. Yeni anahtar
+  kalıcı yazılamazsa (anahtarlık yok) eski kalıcı anahtar yine silinir.
+- Kalıcı kayıtların eşitlenmesi tek kuyrukta sırayla çalışır (`createKeySync`, `src/agent/keyvault.js`): eşzamanlı istek düşürülmez
+  ve kaydetme sürerken tetiklenen uzlaştırma yeni kaydedilen anahtarı silmez. Uzlaştırma yalnız kalıcı kaydı siler, oturum anahtarına
+  dokunmaz.
 
 ### Linux
 
@@ -106,10 +111,10 @@ bekler.** Hepsi varsayılan açıktır, ayar penceresinden tek tek kapatılabili
 | Kural | Ne yakalar | Yer tutucu | Not |
 |---|---|---|---|
 | T.C. kimlik numarası | 11 hane, ilk hane 0 değil, NVİ sağlama algoritması | `[TCKN_n]` | Sayı sınırı korumalı: `10000000146.25` sayıdır, gizlenmez |
-| Telefon ve faks | `+90` / `0090` / `0` önekli TR numaraları, `(0312) …`, gruplanmış `5xx xxx xx xx`, `+ülke` kodlu numaralar | `[TEL_n]` | Öneksiz düz 10 hane yakalanmaz (ölçü / kimlik sayılarıyla karışmasın) |
+| Telefon ve faks | `+90` / `0090` / `0` önekli TR numaraları, `(0312) …`, `+ülke` kodlu numaralar (E.164: toplam 9–15 hane). Öneksiz cep biçimi (`5xx xxx xx xx`) yalnız iletişim etiketli alanda (`Tel:`, `GSM:`, `Cep:` …) | `[TEL_n]` | Düz metinde öneksiz numara aranmaz: boşlukla ayrılmış ölçü listeleri (`550 120 25 35 m`) ve kotlar (`+12 345 678`) telefon sanılmasın |
 | E-posta | `ad@alan.uzantı` | `[EPOSTA_n]` | |
 | IBAN | ISO 13616 mod-97 doğrulamalı, TR'de 26 karakter | `[IBAN_n]` | Geçersiz sağlama gizlenmez |
-| Antet alanları | Etiketli değerler: ÇİZEN, KONTROL, ONAY, TASARLAYAN, MÜELLİF, İŞVEREN, DRAWN BY … (ad); SİCİL, TC, VKN … (numara); TEL, ADRES, E-POSTA … (iletişim). Metin (`ÇİZEN: …`), öznitelik anahtarı (`{CIZEN: …}`) ve öznitelik çifti (`{tag, value}`) biçimleri | `[AD_n]`, `[NO_n]`, `[ILETISIM_n]` | Genel `NAME` / `AD` etiketi yalnız öznitelik çiftinde geçerlidir: katman ve blok adları (`name`) gizlenmez |
+| Antet alanları | Etiketli değerler: ÇİZEN, TASARLAYAN, KONTROL EDEN, ONAYLAYAN, MÜELLİF, İŞVEREN, DRAWN BY … (ad); SİCİL, TC, VKN … (numara); TEL, ADRES, E-POSTA … (iletişim). Metin (`ÇİZEN: …`), öznitelik anahtarı (`{CIZEN: …}`) ve öznitelik çifti (`{tag, value}`) biçimleri | `[AD_n]`, `[NO_n]`, `[ILETISIM_n]` | Genel `NAME` / `AD` etiketi yalnız öznitelik çiftinde geçerlidir: katman ve blok adları (`name`) gizlenmez. Zayıf etiketler (TASARIM, KONTROL, ONAY, SORUMLU, ÇİZİM, DESIGNED, CHECKED, APPROVED) teknik anlamda da kullanıldığı için değer yalnız kişi adına benziyorsa gizlenir (`KONTROL: uygun`, `Tasarım: 4x16 mm² NYY`, `Sorumlu: Hat 3` kalır) ve JSON anahtarı olarak sayılmaz |
 | Unvanlı adlar | Müh., Elk. Müh., Mimar, Dr., Doç., Prof., Av., Sn., Sayın, Bay, Bayan … + en çok 4 büyük harfli sözcük | `[AD_n]` | |
 | Dosya yolu | `C:\Users\<ad>\`, `/home/<ad>/`, `/Users/<ad>/` | `[KULLANICI_n]` | |
 | Kendi listem | Kullanıcının yazdığı terimler (firma, kişi, adres), büyük / küçük harf duyarsız | `[GIZLI_n]` | Büyük-küçük harf eşlemesi Türkçe İ/ı için duyarlı değildir |
@@ -119,14 +124,19 @@ Ek kurallar:
 - JSON araç sonuçlarında yalnız dize değerleri taranır. Sayılar, mantıksal değerler ve anahtar adları hiç değişmez (geometri
   bozulmaz; testte bütün sayıların birebir aynı kaldığı denetlenir).
 - Aynı değer aynı proje içinde hep aynı yer tutucuyu alır. Model `[AD_1]`'e tutarlı biçimde başvurabilir.
+- Çok turlu sohbet: model yanıtı yerelde geri açılıp geçmişe öyle girdiği için, bir kez gizlenmiş her değer sonraki gönderimlerde
+  etiketsiz geçse de aynı yer tutucuyla değiştirilir (en uzun değer önce, harf duyarlı, yalnız sözcük / sayı sınırında). Örnek: 1. turda
+  `ÇİZEN: Ahmet Yılmaz` → `[AD_1]`; model "Çizen [AD_1]." der, bu yerelde "Çizen Ahmet Yılmaz." olur; 2. turda gövdeye yine `[AD_1]` gider.
 - Model yanıtı ve araç girdileri yerel olarak geri açılır. Akışta iki parçaya bölünmüş yer tutucu da birleştirilerek açılır.
 - Yerel sunucuya (Ollama vb.) giden istekte gizleme varsayılan kapalıdır, ayardan açılabilir.
 
 ### Bilinen sınırlar
 
-- Gizleme desen tabanlıdır, kaçırma olur. Etiketsiz serbest metindeki ad ("Ahmet Yılmaz kontrol etti") yakalanmaz. Bu yüzden
-  önizleme zorunludur ve önizleme kalan şüpheli desenleri (e-posta, IBAN, telefon, TCKN, yol) ayrıca listeler.
-- Yanlış pozitif olabilir: "ONAY: Evet" gibi bir değer ad sanılıp gizlenebilir.
+- Gizleme desen tabanlıdır, kaçırma olur. Hiç etiketle ya da unvanla görülmemiş serbest metindeki ad ("Mehmet Kaya kontrol etti")
+  yakalanmaz. Bu yüzden önizleme zorunludur ve önizleme kalan şüpheli desenleri (e-posta, IBAN, telefon, TCKN, yol) ayrıca listeler.
+- Öneksiz cep numarası etiketsiz düz metinde ("ara 532 123 45 67") yakalanmaz; ölçü listeleriyle karışmaması için bilinçli seçimdir.
+- Yanlış pozitif olabilir: güçlü ad etiketlerinde (ÇİZEN, ONAYLAYAN …) değer ne olursa olsun gizlenir; bir kez gizlenen kısa bir değer
+  (ör. 4 haneli sicil numarası) metnin başka yerinde sayı olarak geçerse orada da gizlenir (JSON sayıları etkilenmez).
 - Görüntü blokları (agent-tools-cad `render_view`) gizlenmez. Onlar için ayrı rıza vardır (K-A4).
 
 ## KVKK metni
@@ -154,10 +164,12 @@ agentPrivacy()?.redactor().redactText('...');   // proje kapsamındaki gizleyici
 ## Testler
 
 - `tests/agent-redact.test.js`: örnek antette ad / telefon / TCKN maskelenir, geometri değişmez; TCKN sağlaması ve sayı sınırları;
-  telefon biçimleri ve yanlış pozitifler; etiketler; unvan, e-posta, IBAN, yol, kendi listem; tutarlılık ve geri açma; istek gizleme.
+  telefon biçimleri ve yanlış pozitifler (ölçü listeleri, kotlar); etiketler ve zayıf etiketler; unvan, e-posta, IBAN, yol, kendi
+  listem; tutarlılık ve geri açma; istek gizleme; çok turlu sohbette geri açılmış adın 2. turda yine gizlenmesi.
 - `tests/agent-consent.test.js`: rıza yokken 0 ağ çağrısı (web ve masaüstü taşıması); metin sürümü değişince yeniden sorma; denetim
   kaydı boyutu = gövde baytları, önizleme = ağa giden baytlar; önizleme modeli (Anthropic, OpenAI, Ollama); gizleyen sağlayıcı akış
-  geri açması; Linux `basic_text`'te dosya yazılmaması; yalnız asenkron safeStorage; IPC'de anahtarın hiç dönmemesi; telemetri yok.
+  geri açması; Linux `basic_text`'te dosya yazılmaması; yalnız asenkron safeStorage; IPC'de anahtarın hiç dönmemesi; telemetri yok;
+  anahtar eşitleyici (kasa dışından değiştirilen anahtar, kaydetme / uzlaştırma yarışı, düşürülmeyen istekler).
 
 ## Doğrulanmamış olanlar
 
@@ -166,8 +178,11 @@ agentPrivacy()?.redactor().redactText('...');   // proje kapsamındaki gizleyici
   uygulamada (`dist-electron/main.cjs`) `hub.loadDir(path.join(__dirname, 'ipc'))` çağrısı `dist-electron/ipc/` dizinini arar; bu
   dizin derlemede oluşmaz. Ü2.8 yalnız `savesafe.cjs` için `electron/main.cjs`'e statik `require` ekledi. `agent`, `occt` ve bu
   birimin `secrets` modülü için aynı düzeltme gerekir. `electron/main.cjs` bu birimin dosyası olmadığı için (§2.0) dokunulmadı.
-  Düzeltilene dek paketlenmiş uygulamada `secrets` çağrısı başarısız olur. Arayüz bunu "şifreleme kullanılamıyor" sayar, anahtar
-  diske yazılmaz, yalnız oturum belleğinde durur (güvenli yöne düşer).
+  Düzeltilene dek paketlenmiş uygulamada `secrets` çağrısı `NO_NS` ile başarısız olur. Arayüz bunu ayrı bir uyarıyla gösterir
+  ("anahtar kasası bu derlemede yüklenmedi"), anahtar diske yazılmaz, yalnız oturum belleğinde durur (güvenli yöne düşer).
+  `electron/main.cjs` sahibi için önerilen düzeltme (`agent` `secrets`'ten ÖNCE: `setKeyResolver` aynı modül örneğine bağlanmalı):
+  `for (const [ns, m] of [['agent', require('./ipc/agent.cjs')], ['secrets', require('./ipc/secrets.cjs')]]) if (!hub.namespaces().includes(ns)) hub.use(m, ns + '.cjs');`
+  ve `--verify-release` ya da derlenmiş `dist-electron/main.cjs` üzerinde `secrets` ad alanını arayan bir test.
 - macOS ve Linux'ta deneme yapılmadı.
 - KVKK metni ve K-A8 varsayılan listesi onay bekliyor.
 - Diğer 10 arayüz dilinin çevirileri sonra yapılacak (yalnız İngilizce eklendi).

@@ -38,7 +38,10 @@
   "Yapay zekâ sağlayıcısına gönderilecek veri": "Data to be sent to the AI provider",
   "Dikkat: gövdede gizlenmemiş olabilecek kişisel veri desenleri var": "Warning: the body contains patterns that may be unredacted personal data",
   "Göndermeden önce gizleme kurallarını açabilir ya da kendi listenize ekleyebilirsiniz (AJANGIZLILIK).": "Before sending you can turn on redaction rules or add terms to your own list (AJANGIZLILIK).",
-  "{n} değer gizlendi": { "one": "{n} value redacted", "other": "{n} values redacted" },
+  "{n} değer gizlendi": {
+    "one": "{n} value redacted",
+    "other": "{n} values redacted"
+  },
   "Gerçek değerler yalnız bu bilgisayarda gösterilir; sağlayıcıya yer tutucular gider.": "Real values are shown only on this computer; the provider receives placeholders.",
   "Bu gönderimde gizlenen değer yok.": "No values were redacted in this send.",
   "Araç tanımları: {list}": "Tool definitions: {list}",
@@ -78,5 +81,7 @@
   "Anahtar kasası dosya yolu yok": "Key vault file path missing",
   "API anahtarı boş": "API key is empty",
   "Bu Linux oturumunda güvenli anahtarlık (libsecret / KWallet) yok; anahtar diske yazılmadı. Yalnız bu oturum boyunca bellekte tutulur.": "This Linux session has no secure keyring (libsecret / KWallet); the key was not written to disk. It is kept in memory for this session only.",
-  "İşletim sistemi şifrelemesi kullanılamıyor; anahtar diske yazılmadı. Yalnız bu oturum boyunca bellekte tutulur.": "Operating system encryption is not available; the key was not written to disk. It is kept in memory for this session only."
+  "İşletim sistemi şifrelemesi kullanılamıyor; anahtar diske yazılmadı. Yalnız bu oturum boyunca bellekte tutulur.": "Operating system encryption is not available; the key was not written to disk. It is kept in memory for this session only.",
+  "Yeni anahtar yalnız bu oturum için geçerli; kayıtlı eski anahtar silindi. Kalıcı saklamak için AJANGIZLILIK komutundan kaydedin.": "The new key is valid for this session only; the old saved key was deleted. To keep it, save it with the AJANGIZLILIK command.",
+  "Uyarı: anahtar kasası bu derlemede yüklenmedi (masaüstü IPC modülü eksik). Anahtarlar diske yazılmaz; yalnız bu oturum boyunca bellekte tutulur. Lütfen bu hatayı bildirin.": "Warning: the key vault was not loaded in this build (desktop IPC module missing). Keys are not written to disk; they are kept in memory for this session only. Please report this bug."
 }

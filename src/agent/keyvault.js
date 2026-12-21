@@ -15,9 +15,75 @@ export function persistPolicy({ desktop = false, status = null, webOptIn = false
   if (desktop) {
     if (status && status.persistent) return { mode: 'vault', persistent: true, warn: '' };
     const reason = status?.reason || 'NO_ENCRYPTION';
-    return { mode: 'session', persistent: false, warn: reason === 'BASIC_TEXT' ? 'basic_text' : 'no_encryption' };
+    // NO_VAULT: 'secrets' IPC ad alanı bu derlemede yüklü değil (ör. paketlenmiş uygulamada modül eksik) — şifreleme
+    // yokluğundan ayrı gösterilir ki kullanıcı yanlışlıkla "işletim sistemi şifrelemesi yok" sanmasın
+    const warn = reason === 'BASIC_TEXT' ? 'basic_text' : reason === 'NO_VAULT' ? 'no_vault' : 'no_encryption';
+    return { mode: 'session', persistent: false, warn };
   }
   return webOptIn ? { mode: 'web-encrypted', persistent: true, warn: 'web' } : { mode: 'memory', persistent: false, warn: '' };
+}
+
+/**
+ * Kalıcı anahtar kayıtlarını oturum anahtarlarıyla uyumlu tutan sıralı eşitleyici (saf mantık; arayüz bağımlılıkları enjekte).
+ *   list()               → Promise<[{provider, origin, auth}]>   kalıcı kayıtlar (anahtarsız)
+ *   removePersisted(id)  → Promise                               kalıcı kaydı sil (oturum anahtarına dokunmaz)
+ *   bindingOf(id)        → {origin, auth} | null                 sağlayıcının güncel bağı (silinmişse null)
+ *   isSet(id)            → bool                                  oturum anahtarı şu an girili mi (değişiklik anında okunur)
+ *   onStaleReplaced(id)                                          kalıcı ESKİ anahtar, kasa dışından girilen yeni anahtar yüzünden silindi
+ * Kurallar:
+ *   - Bütün işler TEK zincirde sırayla çalışır (eşzamanlı istek düşürülmez; sağlayıcı silme / adres değişikliği kaçmaz).
+ *   - persist(id, fn) sürerken id için tetiklenen değişiklik / uzlaştırma o kaydı atlar (yeni kaydedilen anahtar silinmez);
+ *     "sürüyor mu" bilgisi iş KUYRUĞA girdiği anda yakalanır.
+ *   - changed(id): anahtar persist dışından değiştiyse (ör. AJANSAGLAYICI) ve kalıcı kayıt varsa kayıt silinir; yoksa yeniden
+ *     başlatınca eski (belki iptal edilmiş) anahtar geri gelirdi.
+ *   - Uzlaştırma yalnız kalıcı kaydı siler; oturum anahtarını temizlemez (bağ değişince sağlayıcı yöneticisi zaten temizler).
+ */
+export function createKeySync({ list, removePersisted, bindingOf, isSet = () => false, onStaleReplaced = () => {} } = {}) {
+  let chain = Promise.resolve();
+  const persisting = new Map(); // id → sürmekte olan persist sayısı
+  const run = (fn) => { const p = chain.then(fn); chain = p.catch(() => {}); return p; };
+  const same = (b, it) => !!b && b.origin === it.origin && b.auth === it.auth;
+  const snapshot = () => new Set(persisting.keys());
+  async function reconcileNow(id, skip) {
+    const items = (await list()) || [];
+    for (const it of items) {
+      if (id != null && it.provider !== id) continue;
+      if (skip.has(it.provider)) continue;
+      if (!same(bindingOf(it.provider), it)) await removePersisted(it.provider);
+    }
+  }
+  return {
+    /** Sağlayıcı silindiyse ya da adresi / şeması değiştiyse kalıcı anahtarı sil (id yoksa hepsi) */
+    reconcile(id = null) { const skip = snapshot(); return run(() => reconcileNow(id, skip)); },
+    /** Oturum anahtarı değişti (keys.onChange) */
+    changed(id = null) {
+      const skip = snapshot();
+      const wasSet = id != null && !!isSet(id);
+      return run(async () => {
+        if (id != null && !skip.has(id)) {
+          const items = (await list()) || [];
+          if (items.some((x) => x.provider === id)) {
+            await removePersisted(id);
+            if (wasSet) { try { onStaleReplaced(id); } catch { /* bildirim hatası */ } }
+            return;
+          }
+        }
+        await reconcileNow(id, skip);
+      });
+    },
+    /** Anahtarı kaydet: fn zincirde çalışır; sürerken id için gelen değişiklikler kaydı silmez */
+    persist(id, fn) {
+      persisting.set(id, (persisting.get(id) || 0) + 1);
+      return run(async () => {
+        try { return await fn(); } finally {
+          const n = (persisting.get(id) || 1) - 1;
+          if (n > 0) persisting.set(id, n); else persisting.delete(id);
+        }
+      });
+    },
+    /** Kuyruk boşalınca çözülür (testler / kapanış) */
+    idle: () => chain,
+  };
 }
 
 const enc = new TextEncoder();
