@@ -1,0 +1,25 @@
+{
+  "Değişmez zaten kayıtlı: {key}": "Invariant already registered: {key}",
+  "Değişmez: key ve check gerekli": "Invariant: key and check are required",
+  "Grup üyesi başka bir eşte silindi; üye listesi düzeltilecek": "A group member was deleted by another peer; the member list will be corrected",
+  "Onarım kiracısı: belge ve CRDT gerekli": "Repair tenant: document and CRDT are required",
+  "Ortak çalışma onarımı": "Collaboration repair",
+  "{n} kısıt eşzamanlı düzenlemeden sonra sağlanmıyor (artık {r})": {
+    "one": "{n} constraint is not satisfied after concurrent editing (residual {r})",
+    "other": "{n} constraints are not satisfied after concurrent editing (residual {r})"
+  },
+  "{panel} adlı {n} pano var (eşzamanlı ekleme olabilir); pano adlarını denetleyin": {
+    "one": "There is {n} panel named {panel} (possibly a concurrent addition); check the panel names",
+    "other": "There are {n} panels named {panel} (possibly a concurrent addition); check the panel names"
+  },
+  "{panel} panosunda {no} numaralı devre {n} kez var (eşzamanlı ekleme olabilir); hesap çizelgesini denetleyin": {
+    "one": "Circuit {no} appears {n} time in panel {panel} (possibly a concurrent addition); check the calculation schedule",
+    "other": "Circuit {no} appears {n} times in panel {panel} (possibly a concurrent addition); check the calculation schedule"
+  },
+  "{type} kısıtı nesne türüne artık uymuyor (eşzamanlı düzenleme); çözücü bu kısıtı yok sayar": "The {type} constraint no longer fits the object type (concurrent editing); the solver ignores this constraint",
+  "{type} kısıtının başvurduğu nesne başka bir eşte silindi; kısıt kaldırılacak": "The object referenced by the {type} constraint was deleted by another peer; the constraint will be removed",
+  "İlişkili tarama sınırıyla tutarsız; yeniden kurulacak": "Associative hatch is inconsistent with its boundary; it will be rebuilt",
+  "İlişkili taramanın sınırı başka bir eşte bozuldu; ilişki kaldırılacak": "The boundary of an associative hatch was broken by another peer; the association will be removed",
+  "İlişkili ölçü bağlı geometriyle tutarsız; yeniden hesaplanacak": "Associative dimension is inconsistent with its geometry; it will be recalculated",
+  "İlişkili ölçünün bağlı olduğu nesne başka bir eşte silindi; ölçü kopuk işaretlenecek": "The object an associative dimension is attached to was deleted by another peer; the dimension will be marked as broken"
+}
