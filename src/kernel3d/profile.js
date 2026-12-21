@@ -2,7 +2,9 @@
 //   Kapalı LWPOLYLINE / 2B POLYLINE (yaylı), CIRCLE: model3d.profileOf (OCS Z=−1 aynası dahil)
 //   ELLIPSE (tam), REGION (yerel bölge; birden çok dış halka ve delik): halkalar dış + delik gruplarına ayrılır
 // Dönüş: {groups: [[dış, delik…]…] ([x,y] dizileri), z: taban yüksekliği (WCS)} ya da null.
-import { profileOf, isProfile } from '../model3d.js';
+// Kesin profil (kernel3d-occt-backend, Dalga 4C): exactProfileOf aynı grupları yay (bulge), daire ve elips bilgisi
+// KORUNARAK verir; OCCT arka ucu (src/brep/ops-basic.js) bunlardan kesin yay/daire kenarlı yüz kurar.
+import { profileOf, isProfile, getElevation } from '../model3d.js';
 import { isNativeRegion, regionLoops } from '../region.js';
 import { ringArea } from './mesh.js';
 
@@ -86,6 +88,81 @@ export function solidProfileOf(e, { segments = 64 } = {}) {
     const n = Math.max(8, Math.ceil(segments / 4) * 4);
     for (let i = 0; i < n; i++) { const t = (TAU * i) / n; ring.push([c.x + M.x * Math.cos(t) - M.y * k * Math.sin(t), c.y + M.y * Math.cos(t) + M.x * k * Math.sin(t)]); }
     return { groups: [[ring]], z: c.z || 0 };
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- kesin profil (bulge bilgisi korunur)
+/**
+ * Yaylı kenarın (p → q, bulge b = tan(θ/4); b > 0: saat yönü tersi) yay orta noktası. Merkez kirişin solunda (b > 0) olduğu
+ * için yay orta noktası kirişin sağındadır: M + (dy, −dx)/|pq| · s, sagitta s = b·|pq|/2. (flattenBulgeLoop ile aynı geometri.)
+ * @returns {[number, number]}
+ */
+export function bulgeArcMid(p, q, b) {
+  const dx = q.x - p.x, dy = q.y - p.y, ch = Math.hypot(dx, dy);
+  const s = (b * ch) / 2;
+  return [(p.x + q.x) / 2 + (ch ? (dy / ch) * s : 0), (p.y + q.y) / 2 - (ch ? (dx / ch) * s : 0)];
+}
+
+/** Yaylı halkayı temizler: ardışık çakışan köşeler (tol içinde) atılır; düz sayılacak küçük bulge 0 olur */
+function cleanBulgeLoop(loop, tol) {
+  const out = [];
+  for (const p of loop) {
+    const q = { x: +p.x, y: +p.y, b: +(p.b ?? p.bulge ?? 0) || 0 };
+    if (!Number.isFinite(q.x) || !Number.isFinite(q.y)) return null;
+    const last = out[out.length - 1];
+    if (last && Math.hypot(q.x - last.x, q.y - last.y) <= tol) { if (!last.b) last.b = q.b; continue; }
+    out.push(q);
+  }
+  while (out.length > 1 && Math.hypot(out[0].x - out[out.length - 1].x, out[0].y - out[out.length - 1].y) <= tol) {
+    const l = out.pop();
+    if (!out[out.length - 1].b && l.b) out[out.length - 1].b = l.b;
+  }
+  for (const p of out) if (Math.abs(p.b) < 1e-9) p.b = 0; // geometry.js bulgePts eşiği
+  return out;
+}
+
+/**
+ * Nesneden KESİN profil grupları: solidProfileOf ile aynı seçim ve gruplama, ama halkalar örneklenmez.
+ *   halka: {kind: 'bulge', pts: [{x, y, b}…]} (kenar i: pts[i] → pts[i+1], bulge pts[i].b; kapalı)
+ *        | {kind: 'circle', cx, cy, r}
+ *        | {kind: 'ellipse', cx, cy, mx, my, ratio}   (mx, my: büyük yarı eksen vektörü; ratio = küçük/büyük, işaretsiz)
+ *   ring:  aynı halkanın [x,y] örneklemesi (gruplama ve ağ yedeği için; solidProfileOf ile aynı)
+ * OCS Z = −1 (aynalı) daire / polyline: x aynalanır ve bulge işareti çevrilir (model3d.profileOf ile aynı WCS geometrisi).
+ * @returns {{groups: Array<Array<{kind, ring}>>, z: number}|null}
+ */
+export function exactProfileOf(e, { segments = 64 } = {}) {
+  if (!e) return null;
+  if (isProfile(e)) {
+    const base = profileOf(e, { segments });
+    if (!base) return null;
+    const fx = e.extrusionDirection && e.extrusionDirection.z < -0.5 ? -1 : 1;
+    const ring = base.pts.map((q) => [q[0], q[1]]);
+    if (e.type === 'CIRCLE') return { groups: [[{ kind: 'circle', cx: fx * e.center.x, cy: e.center.y, r: +e.radius, ring }]], z: base.z || 0 };
+    let v = (e.vertices || []).filter((q) => !(q.flag & 16));
+    if (!(e.flag & 1)) v = v.slice(0, -1);
+    const ext = ring.reduce((m, q) => Math.max(m, Math.abs(q[0]), Math.abs(q[1])), 1e-12);
+    const pts = cleanBulgeLoop(v.map((q) => ({ x: fx * q.x, y: q.y, b: fx * (+q.bulge || 0) })), ext * 1e-12);
+    if (!pts || pts.length < 2) return null;
+    return { groups: [[{ kind: 'bulge', pts, ring }]], z: getElevation(e) || 0 };
+  }
+  if (isNativeRegion(e)) {
+    const loops = regionLoops(e);
+    const rings = loops.map((lp) => flattenBulgeLoop(lp, segments));
+    const byRing = new Map(rings.map((r, i) => [r, i]));
+    const groups = groupRings(rings).map((g) => g.map((r) => {
+      const lp = loops[byRing.get(r)];
+      const ext = r.reduce((m, q) => Math.max(m, Math.abs(q[0]), Math.abs(q[1])), 1e-12);
+      return { kind: 'bulge', pts: cleanBulgeLoop(lp, ext * 1e-12), ring: r };
+    }).filter((l) => l.pts && l.pts.length >= 2));
+    const ok = groups.filter((g) => g.length);
+    return ok.length ? { groups: ok, z: +e.elevation || 0 } : null;
+  }
+  if (e.type === 'ELLIPSE' && isFullEllipse(e)) {
+    const base = solidProfileOf(e, { segments });
+    if (!base) return null;
+    const c = e.center, M = e.majorAxisEndPoint;
+    return { groups: [[{ kind: 'ellipse', cx: c.x, cy: c.y, mx: M.x, my: M.y, ratio: Math.abs(e.axisRatio || 1), ring: base.groups[0][0] }]], z: c.z || 0 };
   }
   return null;
 }

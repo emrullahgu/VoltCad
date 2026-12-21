@@ -6,7 +6,11 @@
 //                kuruluysa ya da bir eklenti setManifoldModule(mod) ile modülü verirse kullanılır. Manifold her zaman
 //                manifold çıktı verir (sembolik pertürbasyon); ağı Float32 tuttuğu için girdi ortak merkeze ötelenir.
 //   'js'       : yerleşik BSP boolean (csg.js) + T-kavşak onarımı; Manifold yokken varsayılan, testler bunu sınar.
-// Seçim: payload.engine = 'auto' (varsayılan: Manifold varsa o, yoksa js) | 'manifold' | 'js'.
+//   'occt'     : kesin B-rep boolean (kernel3d-occt-backend, Dalga 4C): ağlar OCCT'de B-rep'e çevrilip işlenir. Motor işlevi
+//                setOcctEngine(fn) ile verilir (src/brep/ops-basic.js createOcctEngine; ana iş parçacığı / Node). Motor yoksa
+//                (ör. katı çekirdeği işçisinde, OCCT modülü kurulu değilken) ya da OCCT hata verirse ağ yoluna ('auto')
+//                düşülür; sonuçta occtFallback = {reason, detail} ve note (N_ ile işaretli Türkçe ileti) bulunur.
+// Seçim: payload.engine = 'auto' (varsayılan: Manifold varsa o, yoksa js) | 'occt' | 'manifold' | 'js'.
 // Manifold sonucu kapalı değilse ya da hata verirse işlem js çekirdeğiyle yinelenir (stats.fallback).
 //
 // İşlemler (runOp):
@@ -19,6 +23,15 @@ import { csgBoolean, healMesh } from './csg.js';
 import { N_ } from '../i18n.js';
 
 let injected = null, wasm = null, tried = false, loadErr = null;
+let occtEngine = null; // kernel3d-occt-backend: (op, payload) => Promise<sonuç>
+
+/** OCCT motorunu verir (null: kaldırır). Motor 'boolean' isteğini {kind, meshes} ile alır; atarsa ağ yoluna düşülür. */
+export function setOcctEngine(fn) { occtEngine = typeof fn === 'function' ? fn : null; }
+/** OCCT motoru kayıtlı mı */
+export const hasOcctEngine = () => !!occtEngine;
+/** OCCT'den ağ yoluna düşüldüğünde sonuca eklenen ileti (çevrilmemiş; {reason} yer tutucusu) */
+export const OCCT_FALLBACK_NOTE = N_('Kesin (OCCT) boolean yapılamadı ({reason}); işlem ağ (mesh) çekirdeğiyle yapıldı. B-rep modülü: OCCT komutu.');
+const OCCT_UNAVAILABLE = N_('B-rep modülü (OCCT) kurulu değil');
 
 /** Eklenti / test: manifold-3d modülünü (ya da onun varsayılan dışa aktarımı olan fabrika işlevini) verir */
 export function setManifoldModule(mod) { injected = mod; wasm = null; tried = false; loadErr = null; }
@@ -87,22 +100,34 @@ export async function runOp(op, p = {}) {
   switch (op) {
     case 'info': {
       const W = await loadManifold();
-      return { backends: W ? ['manifold', 'js'] : ['js'], manifold: !!W, error: W ? null : loadErr };
+      return { backends: [...(occtEngine ? ['occt'] : []), ...(W ? ['manifold', 'js'] : ['js'])], manifold: !!W, occt: !!occtEngine, error: W ? null : loadErr };
     }
     case 'boolean': {
       const meshes = (p.meshes || []).map((m) => makeMesh(m.pos, m.tri));
       if (meshes.length < 2) throw new Error(N_('Boolean için en az iki katı gerekir'));
-      const engine = p.engine || 'auto';
+      let engine = p.engine || 'auto';
+      let ofb = null; // OCCT'den düşme bilgisi
+      if (engine === 'occt') {
+        if (occtEngine && ['union', 'subtract', 'intersect'].includes(p.kind)) {
+          try {
+            const r = await occtEngine('boolean', { kind: p.kind, meshes });
+            if (r?.mesh) return r;
+            ofb = { reason: 'BOOLEAN_FAILED', detail: 'no result' };
+          } catch (err) { ofb = { reason: err?.code || 'BOOLEAN_FAILED', detail: String(err?.message || err) }; }
+        } else ofb = { reason: 'UNAVAILABLE', detail: OCCT_UNAVAILABLE };
+        engine = 'auto';
+      }
+      const extra = ofb ? { occtFallback: ofb, note: OCCT_FALLBACK_NOTE } : {};
       if (engine !== 'js') {
         try {
           const mm = await manifoldBoolean(p.kind, meshes);
-          const r = result(mm, 'manifold');
+          const r = result(mm, 'manifold', extra);
           if (r.closed) return r;
           if (engine === 'manifold') return r;
         } catch (err) { if (engine === 'manifold') throw err; }
       }
       const r = csgBoolean(p.kind, meshes);
-      return result(r.mesh, 'js', engine === 'auto' && wasm ? { fallback: true } : {});
+      return result(r.mesh, 'js', { ...(engine === 'auto' && wasm ? { fallback: true } : {}), ...extra });
     }
     case 'extrude': {
       let m = extrudeRings(p.rings, +p.z0 || 0, +p.h);
