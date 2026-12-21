@@ -77,6 +77,7 @@ Yeni değişkenler:
 Tek bir yay parçası olan polylinede ara köşeler artık **END** verir. **MID**, düz parçada parçanın ortasını, yay parçasında yayın orta noktasını verir. Blok içindeki polylinede de aynı kural geçerlidir.
 
 ## Sınırlar
-- Bağlam menüleri, tıklanabilir seçenekler, şeffaf komutlar (`'Z`) ve önekler (`_LINE`) sonraki birimlerde (Ü1.2, Ü1.3, Ü1.9) gelecek.
+- Bağlam menüleri, şeffaf komutlar (`'Z`) ve önekler (`_LINE`) sonraki birimlerde (Ü1.3, Ü1.9) gelecek.
+- Tıklanabilir seçenekler ve AutoCAD biçimli istemler (Ü1.2): [Komut istemleri ve seçenekler](prompt-api.md).
 - ZOOM Dinamik ayrı bir görünüm kutusu açmaz.
 - ZOOM Önceki yalnız ZOOM ve ZE ile değişen görünümleri hatırlar; tekerlekle yakınlaştırma kaydedilmez.

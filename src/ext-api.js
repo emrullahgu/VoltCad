@@ -766,3 +766,12 @@ export function agentPrivacy() { return agentPrivacyApi; }
 //       save → {how: 'fsa'|'share'|'download', name} | null (iptal). key + reuse: FSA'da "Kaydet" aynı dosyaya yazar.
 export function setFilePlatform(p) { registry.filePlatform = p || null; }
 export function filePlatform() { return registry.filePlatform || null; }
+
+// --- Ürünleşme Ü1.2: yapılandırılmış istem ---
+// AutoCAD biçimli komut istemi (src/prompt.js; docs/features/prompt-api.md). Eklenti araçları da kullanır:
+//   toolPrompt(ed, tool, text, {title, keywords:[{key:'Close', tr:'Kapat', alias:['C','K']}], default, defaultText,
+//       inputKind:'point'|'distance'|'angle'|'int'|'real'|'string'|'keyword'|'selection', onPoint, onValue, onKeyword,
+//       onEnter, onText}) → spec (tool.spec, tool.prompt kurulur; seçenekler komut satırında tıklanabilir)
+//   promptTool(ed, {start(tool), preview?, base?, cancel?…}) → onPoint/onValue/finish geçerli isteme giden araç
+//   matchKeyword(input, keywords) → ortak seçenek ayrıştırıcı (AutoCAD kısaltması/önek + Türkçe + takma ad + _evrensel)
+export { prompt as toolPrompt, promptTool, matchKeyword, readInput, makeSpec } from './prompt.js';
