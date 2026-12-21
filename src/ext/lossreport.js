@@ -22,7 +22,7 @@ let lastOpen = null, lastSave = null, saveTimer = 0;
 function openLine(r) {
   const how = HOW();
   const parts = Object.entries(r.items).slice(0, 5).map(([type, o]) => `${type}×${totalOf(o)} (${Object.keys(o).map((k) => how[k] || k).join(', ')})`);
-  return tn('{n} nesne tam görüntülenemiyor: {list}. AutoCAD verisi kayıtta korunur — ayrıntı: DOSYARAPORU', '{n} nesne tam görüntülenemiyor: {list}. AutoCAD verisi kayıtta korunur — ayrıntı: DOSYARAPORU', r.total, { n: r.total, list: parts.join('; ') + (Object.keys(r.items).length > 5 ? '…' : '') });
+  return tn('{n} nesne tam görüntülenemiyor: {list}. Ayrıntı ve kayıtta korunma durumu: DOSYARAPORU', r.total, { n: r.total, list: parts.join('; ') + (Object.keys(r.items).length > 5 ? '…' : '') });
 }
 
 registerLoadHook((db, doc) => {
@@ -48,8 +48,8 @@ registerDxfFinalizer((w) => {
       const bits = [];
       if (totalOf(r.lost)) bits.push(t('kaybolan: {list}', { list: list(r.lost) }));
       if (totalOf(r.converted)) bits.push(t('dönüştürülen: {list}', { list: list(r.converted) }));
-      if (r.xdict) bits.push(tn('{n} uzantı sözlüğü atıldı (nesne değişti)', '{n} uzantı sözlüğü atıldı (nesne değişti)', r.xdict, { n: r.xdict }));
-      if (r.xdata) bits.push(tn('{n} nesnenin XDATA\'sı yazılmadı (DXFPASS = 0)', '{n} nesnenin XDATA\'sı yazılmadı (DXFPASS = 0)', r.xdata, { n: r.xdata }));
+      if (r.xdict) bits.push(tn('{n} uzantı sözlüğü atıldı (nesne değişti)', r.xdict, { n: r.xdict }));
+      if (r.xdata) bits.push(tn('{n} nesnenin XDATA\'sı yazılmadı (DXFPASS = 0)', r.xdata, { n: r.xdata }));
       H.app.message(t('DXF kayıp raporu — {parts}. Ayrıntı: DOSYARAPORU', { parts: bits.join('; ') }));
     }, 0);
   } catch (err) { console.warn('Kayıt raporu', err); }
@@ -74,9 +74,9 @@ function showReport() {
         h('thead', {}, h('tr', {}, ...[t('Nesne türü'), t('Korunur'), t('Dönüştürülür'), t('Kaybolur')].map((x) => h('th', {}, x)))),
         h('tbody', {}, ...[...types].sort().map((k) => row(k, s.kept[k] || 0, s.converted[k] || 0, s.lost[k] || 0))))
         : h('p', { class: 'muted' }, t('Özel nesne yok: tüm nesneler aynı türle yazılır.')),
-      s.nod ? h('p', {}, tn('{n} kök sözlük girdisi (başka uygulama verisi, DATALINK, alt kayıt tanımları) korunur.', '{n} kök sözlük girdisi (başka uygulama verisi, DATALINK, alt kayıt tanımları) korunur.', s.nod, { n: s.nod })) : null,
-      s.xdict ? h('p', {}, tn('{n} nesnenin uzantı sözlüğü atılır (nesne değişti).', '{n} nesnenin uzantı sözlüğü atılır (nesne değişti).', s.xdict, { n: s.xdict })) : null,
-      s.xdata ? h('p', {}, tn('{n} nesnenin XDATA\'sı yazılmaz (DXFPASS = 0).', '{n} nesnenin XDATA\'sı yazılmaz (DXFPASS = 0).', s.xdata, { n: s.xdata })) : null,
+      s.nod ? h('p', {}, tn('{n} kök sözlük girdisi (başka uygulama verisi, DATALINK, alt kayıt tanımları) korunur.', s.nod, { n: s.nod })) : null,
+      s.xdict ? h('p', {}, tn('{n} nesnenin uzantı sözlüğü atılır (nesne değişti).', s.xdict, { n: s.xdict })) : null,
+      s.xdata ? h('p', {}, tn('{n} nesnenin XDATA\'sı yazılmaz (DXFPASS = 0).', s.xdata, { n: s.xdata })) : null,
       h('p', { class: 'muted' }, t('OLE nesneleri (gömülü Excel/Word) içerikleri çizilemediği için çerçeve ve etiketle gösterilir; veri DXF kaydında aynen korunur. DWG (R2000) kaydında OLE, proxy ve ACIS nesneleri korunmayabilir — AutoCAD\'e DXF ile dönmek daha güvenlidir.')),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
   });
