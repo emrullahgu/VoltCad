@@ -163,6 +163,8 @@ test('istem içinde komut adı yazmak etkin komutu değiştirmez (ÇİZGİ\'de "
   assert.ok(msgs.at(-1)[1], 'hata iletisi');
   ed.input('0,0'); ed.input('10,10'); ed.enter();
   assert.equal(doc.items.size, 2);
+  ed.run('PAN'); ed.input('L'); // girdi beklemeyen KAYDIR'da yazılan komut çalışır
+  assert.equal(ed.tool?.name, 'line');
 });
 
 test('ZOOM seçenekleri: pencere, nX, Önceki, Merkez, Nesne, Enter; girdi ayrıştırma', () => {

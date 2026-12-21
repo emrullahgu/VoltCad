@@ -886,7 +886,11 @@ export class Editor {
       if (p && this.tool.onPoint) { this.tool.onPoint(p); this.r.request(); return; }
       // Ü1.1: istem içinde yazılan komut adı etkin komutu iptal edip başka komut çalıştırmaz (AutoCAD: "Z ↵ E ↵"
       // ya da ÇİZGİ'de "E" seçili nesneleri silmemeli). Komut değiştirmek için önce Esc.
-      if (/^[a-zA-ZçğıöşüÇĞİÖŞÜ]+$/.test(str) && this.tool.onPoint) { this.app.message(t('Nokta ya da seçenek anahtar sözcüğü gerekli.'), true); return; }
+      if (/^[a-zA-ZçğıöşüÇĞİÖŞÜ]+$/.test(str)) {
+        // girdi beklemeyen edilgen araçta (KAYDIR) yazılan komut çalışır
+        if (!this.tool.onPoint && !this.tool.onValue && COMMANDS[str.toUpperCase()]) { this.run(str); return; }
+        if (this.tool.onPoint) { this.app.message(t('Nokta ya da seçenek anahtar sözcüğü gerekli.'), true); return; }
+      }
       this.app.message(t('Geçersiz giriş: {input}', { input: str }));
       return;
     }
