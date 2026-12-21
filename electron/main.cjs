@@ -334,7 +334,23 @@ const egressIpc = require('./ipc/egress.cjs');
 const hub = ipcHub.createHub(ipcMain.raw, { app, net, dialog, shell, t, getWin: () => win, userData: () => app.getPath('userData') }, { isTrustedSender: (e) => sec.isTrustedSender(e, () => win) });
 hub.loadDir(path.join(__dirname, 'ipc'));
 // Ü2.8: paketlenmiş uygulamada (dist-electron/main.cjs) ipc/ klasörü yok — .sv$ deposu statik require ile pakete girer
-if (!hub.namespaces().includes('savesafe')) hub.use(require('./ipc/savesafe.cjs'), 'savesafe.cjs');
+// Paketlenmiş uygulamada (dist-electron/main.cjs) ipc/ klasörü yok: her modül statik require ile pakete girer ve
+// loadDir onu bulamadıysa burada kaydedilir. Yeni electron/ipc/<ad>.cjs eklenirse bu listeye de eklenmeli
+// (tests/electron-ipc-bundle.test.js denetler).
+const STATIC_IPC = [
+  ['egress.cjs', () => require('./ipc/egress.cjs')],
+  ['agent.cjs', () => require('./ipc/agent.cjs')],
+  ['occt.cjs', () => require('./ipc/occt.cjs')],
+  ['secrets.cjs', () => require('./ipc/secrets.cjs')],
+  ['savesafe.cjs', () => require('./ipc/savesafe.cjs')],
+];
+for (const [file, load] of STATIC_IPC) {
+  try {
+    const mod = load();
+    const ns = mod && (mod.ns || mod.default?.ns);
+    if (ns && !hub.namespaces().includes(ns)) hub.use(mod, file);
+  } catch (err) { console.warn('[ipc] modül yüklenemedi:', file, err && err.message); }
+}
 hub.attach();
 
 // ---------- IPC ----------
