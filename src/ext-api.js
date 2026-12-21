@@ -747,3 +747,12 @@ export async function lispOpenAllowed(req) {
   return true;
 }
 registry.lispOpenAllowed = lispOpenAllowed;
+// --- Dalga 4: agent-keys-privacy ---
+// Ajan anahtar kasası ve KVKK katmanı (src/agent/{consent,redact,keyvault}.js, electron/ipc/secrets.cjs,
+// src/ext/agent-settings.js; docs/features/agent-keys-privacy.md).
+//   agentPrivacy() → null ya da {provider(id?) (GİZLEYEN + KVKK önizlemeli sağlayıcı; agent-ui runAgent'e bunu vermeli,
+//       agentProviders().provider() değil), redactor(scope?), settings(), consentStore, openSettings()}
+//   setAgentPrivacy(api)   (src/ext/agent-settings.js kurar)
+let agentPrivacyApi = null;
+export function setAgentPrivacy(api) { agentPrivacyApi = api || null; }
+export function agentPrivacy() { return agentPrivacyApi; }
