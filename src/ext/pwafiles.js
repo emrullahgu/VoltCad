@@ -1,4 +1,4 @@
-// Platform dosya katmanı — arayüz (Dalga 4C pwa-dosya). Saf mantık: src/platform/files.js (tests/platform-files.test.js).
+// Platform dosya katmanı — arayüz (Dalga 4C pwa-dosya). Saf mantık: src/platform/files.js (tests/pwa-dosya.test.js).
 // Belge: docs/features/pwa-dosya.md
 //
 // YALNIZ web sürümünde etkindir. Electron'da dosya platformu kurulmaz; src/main.js masaüstü yolu (desktop.openFile /

@@ -15,7 +15,7 @@ dosya bekletme (v0.9.0-rc.1 `renderer-ready` düzeltmesi) eskisi gibi çalışı
 | `src/ext-api.js` | `setFilePlatform` / `filePlatform` (ekle-çık blok `// --- Dalga 4: pwa-dosya ---`) |
 | `public/manifest.webmanifest` | `share_target` (POST, `multipart/form-data`, `files` alanı) |
 | `vite.config.js` | `swSource` sarmalayıcısı, üretilen `sw.js`'in sonuna paylaşım hedefi alıcısını ekler |
-| `tests/platform-files.test.js` | Yetenek matrisi, FSA "Kaydet", iOS Paylaş, son dosyalar rızası, OPFS, manifest, SW alıcısı, masaüstü yolunun korunması |
+| `tests/pwa-dosya.test.js` (planda `tests/platform-files.test.js`; o ad 4A çoklu-platform testlerinde kullanıldığı için ayrı dosya) | Yetenek matrisi, FSA "Kaydet", iOS Paylaş, son dosyalar rızası, OPFS, manifest, SW alıcısı, masaüstü yolunun korunması |
 
 ## Yetenek matrisi
 
@@ -23,7 +23,7 @@ dosya bekletme (v0.9.0-rc.1 `renderer-ready` düzeltmesi) eskisi gibi çalışı
 |---|---|---|
 | Electron (masaüstü) | İşletim sistemi penceresi (`desktop.openFile`) | İşletim sistemi penceresi (`desktop.saveFile`, `app.savePath`) |
 | Chrome / Edge (masaüstü) | File System Access seçicisi (`showOpenFilePicker`) | Kaydetme seçicisi (`showSaveFilePicker`); "Kaydet" aynı dosyaya yazar |
-| Android Chrome | File System Access seçicisi | İndirme (`showSaveFilePicker` yok) |
+| Android Chrome | Tarayıcı sürümüne göre: `showOpenFilePicker` varsa FSA, yoksa tarayıcı dosya seçici (**doğrulanmalı**) | `showSaveFilePicker` varsa FSA, yoksa indirme (**doğrulanmalı**) |
 | iPhone / iPad (Safari, ana ekran) | Tarayıcı dosya seçici (`<input type=file>`); dosya **her zaman kopya** olarak açılır | Paylaş sayfası (`navigator.share({files})`): "Dosyalar'a Kaydet", AirDrop… |
 | Firefox, masaüstü Safari | Tarayıcı dosya seçici | İndirme (`<a download>`) |
 
@@ -101,7 +101,7 @@ Yeni dış bağımlılık yok (~350 satır kendi kodumuz). Planda isteğe bağl�
 - Açılan dosyaya doğrudan geri yazma yoktur; masaüstündeki gibi ilk "Kaydet" `_rev.dxf` önerir. Böylece özgün DWG/DXF
   yanlışlıkla ezilmez.
 - Chromium dışında "aynı dosyaya kaydet" yoktur (Firefox ve Safari File System Access seçicilerini sunmaz).
-- Android Chrome'da kaydetme indirmedir (kaydetme seçicisi yok).
+- Android Chrome: seçim özellik algılamayla yapılır; hangi sürümde hangi seçicinin bulunduğu gerçek cihazda **doğrulanmalı**.
 - Paylaşım hedefi `sw.js` etkin olmadan çalışmaz. Uygulama yüklendikten sonra ilk çevrimiçi açılış gerekir.
 - Service worker yeni sürümde etkinleşirken `voltcad-share` önbelleğini siler (yalnız geçici aktarım önbelleği).
 - **Doğrulanmalı:** gerçek iPhone ve Android cihazda Paylaş sayfası ve paylaşım hedefi elle denenmedi (plan §3.9 test

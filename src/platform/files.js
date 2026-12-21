@@ -1,4 +1,4 @@
-// Platform dosya katmanı (Dalga 4C pwa-dosya) — saf mantık, DOM yok (düğümde test edilir: tests/platform-files.test.js).
+// Platform dosya katmanı (Dalga 4C pwa-dosya) — saf mantık, DOM yok (düğümde test edilir: tests/pwa-dosya.test.js).
 // Belge: docs/features/pwa-dosya.md
 //
 // Arka uç seçimi (yetenek matrisi):
