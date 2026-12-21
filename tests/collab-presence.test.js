@@ -318,3 +318,199 @@ test('connectPresence: şifreli sağlayıcı üzerinden imleç, katılımda duyu
   await pa.destroy();
   assert.throws(() => connectPresence({}), TypeError);
 });
+
+// ---------------------------------------------------------------- arayüz (src/ext/collabview.js) — DOM'suz sahte ana makine
+
+const view = await import('../src/ext/collabview.js');
+
+function fakeHost() {
+  const msgs = [];
+  const zooms = [];
+  const r = {
+    view: { cx: 0, cy: 0, s: 1 }, W: 800, H: 600, layout: null, overlay: null,
+    toScreen(x, y) { const v = this.view; return [(x - v.cx) * v.s + this.W / 2, this.H / 2 - (y - v.cy) * v.s]; },
+    zoomBox(b) { zooms.push(b); const s = Math.min(this.W / (b[2] - b[0]), this.H / (b[3] - b[1])); this.view = { cx: (b[0] + b[2]) / 2, cy: (b[1] + b[3]) / 2, s }; },
+    requestOverlay() {}, request() {},
+  };
+  const items = new Map();
+  const ed = { sel: new Set(), doc: { items }, tool: null, drag: null };
+  const docListeners = [];
+  const app = { message: (m, err) => msgs.push([m, !!err]) };
+  return { app, editor: ed, renderer: r, get doc() { return ed.doc; }, modelDoc: { on: (fn) => docListeners.push(fn) }, msgs, zooms, items };
+}
+function fakeCtx() {
+  const texts = [], rects = [];
+  return {
+    texts, rects, font: '', fillStyle: '', strokeStyle: '', lineWidth: 1,
+    save() {}, restore() {}, setLineDash() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() {}, stroke() {},
+    strokeRect(...a) { rects.push(a); }, fillRect() {}, fillText(s) { texts.push(s); }, measureText(s) { return { width: s.length * 6 }; },
+  };
+}
+/** Sahte sağlayıcı: B (arayüz) ↔ A (saf presence) doğrudan bağlı */
+function fakePair(c) {
+  const ls = new Map();
+  const provB = {
+    peerId: P2,
+    on(n, cb) { if (!ls.has(n)) ls.set(n, new Set()); ls.get(n).add(cb); return () => ls.get(n).delete(cb); },
+    sendAwareness(b) { a.receive(b, P2); },
+  };
+  const emit = (n, ...x) => { for (const cb of ls.get(n) || []) cb(...x); };
+  const a = createPresence({ peerId: P1, send: (b) => emit('awareness', b, P1), now: c.now, timers: c.timers });
+  return { a, provB, emit };
+}
+
+test('arayüz: uzak imleç, takma ad ve komut çizilir; farklı alandaki eş çizilmez', () => {
+  const c = fakeClock();
+  const H = fakeHost();
+  const { a, provB } = fakePair(c);
+  const pv = view.attachPresence(provB, { host: H, now: c.now, timers: c.timers });
+  assert.equal(view.activePresence(), pv);
+  a.setLocal({ cursor: [10, 20], cmd: 'line', space: '' });
+  let ctx = fakeCtx();
+  assert.equal(view.drawPresence(ctx, H.renderer, pv, H), 1);
+  assert.ok(ctx.texts.some((s) => s.includes('Katılımcı 1111') && s.includes('LINE')), ctx.texts.join('|'));
+  // gerçek ad yalnız eş girerse görünür
+  a.setName('Zeynep'); c.advance(200);
+  ctx = fakeCtx(); view.drawPresence(ctx, H.renderer, pv, H);
+  assert.ok(ctx.texts.some((s) => s.startsWith('Zeynep')));
+  // farklı alan (pafta)
+  a.setLocal({ space: 'Pafta1' }); c.advance(200);
+  assert.equal(view.drawPresence(fakeCtx(), H.renderer, pv, H), 0);
+  // yerel imleç A'ya ulaşır (UID ile, hız sınırlı)
+  H.app.onCursor([3, 4]);
+  c.advance(200);
+  assert.deepEqual(a.get(P2).cursor, [3, 4]);
+  pv.detach();
+  assert.equal(view.activePresence(), null);
+  a.destroy();
+});
+
+test('arayüz: büyük seçim yalnız kutu olarak gider; UID seçimi karşı tarafta kutularla çizilir', () => {
+  const c = fakeClock();
+  const H = fakeHost();
+  const { a, provB } = fakePair(c);
+  for (let i = 0; i < 3000; i++) H.items.set(i, { id: i, e: { uid: 'U' + i }, bbox: [i, 0, i + 1, 1] });
+  const pv = view.attachPresence(provB, { host: H, now: c.now, timers: c.timers });
+  for (let i = 0; i < 3000; i++) H.editor.sel.add(i);
+  H.app.onSelection();
+  c.advance(200);
+  assert.deepEqual(a.get(P2).sel, { n: 3000, bbox: [0, 0, 3000, 1] });
+  H.editor.sel.clear(); H.editor.sel.add(5); H.editor.sel.add(6);
+  H.app.onSelection(); c.advance(200);
+  assert.deepEqual(a.get(P2).sel, { uids: ['U5', 'U6'] });
+  // A'nın UID seçimi B'de kutularla çizilir
+  a.setLocal({ sel: { uids: ['U7', 'U8', 'YOK'] } });
+  const ctx = fakeCtx();
+  view.drawPresence(ctx, H.renderer, pv, H);
+  assert.equal(ctx.rects.length, 2, 'bilinmeyen UID atlanır');
+  // A'nın özet seçimi
+  a.setLocal({ sel: { n: 9000, bbox: [0, 0, 5, 5] } }); c.advance(200);
+  const ctx2 = fakeCtx(); view.drawPresence(ctx2, H.renderer, pv, H);
+  assert.ok(ctx2.texts.some((s) => s.includes('9000')));
+  pv.detach(); a.destroy();
+});
+
+test('arayüz: yumuşak kilit — başkasının düzenlediği nesnede uyarı, kendi komutumuzda talep', () => {
+  const c = fakeClock();
+  const H = fakeHost();
+  const { a, provB } = fakePair(c);
+  H.items.set(1, { id: 1, e: { uid: 'K1' }, bbox: [0, 0, 1, 1] });
+  H.items.set(2, { id: 2, e: { uid: 'K2' }, bbox: [2, 0, 3, 1] });
+  const pv = view.attachPresence(provB, { host: H, now: c.now, timers: c.timers });
+  a.claimLocks(['K1']);
+  // B: K1 + K2 seçili, MOVE komutu
+  H.editor.sel.add(1); H.editor.sel.add(2); H.editor.tool = { name: 'move' };
+  H.app.onTool('move');
+  c.advance(200);
+  const warn = H.msgs.filter(([m]) => m.includes('yumuşak kilit'));
+  assert.equal(warn.length, 1, 'uyarı bir kez');
+  assert.ok(warn[0][0].includes('Katılımcı 1111'));
+  // B'nin talebi A'ya gider: K2 B'nin, K1 A'nın (önce talep eden)
+  assert.equal(a.lockTable().get('K2').peer, P2);
+  assert.equal(a.lockTable().get('K1').peer, P1);
+  assert.deepEqual(a.lockedByOthers(['K2']).map((x) => x.peer), [P2]);
+  // imleç hareketleri uyarıyı yinelemez
+  H.app.onCursor([1, 1]); H.app.onCursor([2, 2]);
+  assert.equal(H.msgs.filter(([m]) => m.includes('yumuşak kilit')).length, 1);
+  // A'nın kilidi B'de kesikli kutuyla çizilir
+  const ctx = fakeCtx(); view.drawPresence(ctx, H.renderer, pv, H);
+  assert.ok(ctx.rects.length >= 1);
+  // komut bitti → kilit bırakılır
+  H.editor.tool = null; H.app.onTool(null); c.advance(200);
+  assert.equal(a.lockTable().has('K2'), false);
+  // tutamaç sürükleme de kilitler
+  H.editor.drag = { kind: 'grip', grip: { id: 2 } }; H.app.onCursor([0, 0]); c.advance(200);
+  assert.equal(a.lockTable().get('K2')?.peer, P2);
+  H.editor.drag = null; H.app.onCursor([0, 0]); c.advance(200);
+  assert.equal(a.lockTable().has('K2'), false);
+  pv.detach(); a.destroy();
+});
+
+test('arayüz: görünüm takibi — izlenen eşin görünümü uygulanır, kullanıcı kaydırınca takip biter', () => {
+  const c = fakeClock();
+  const H = fakeHost();
+  const { a, provB } = fakePair(c);
+  const pv = view.attachPresence(provB, { host: H, now: c.now, timers: c.timers });
+  a.setLocal({ cursor: [0, 0], view: [100, 50, 40, 30] });
+  assert.equal(pv.follow(P1), true);
+  assert.deepEqual(H.zooms.at(-1), [60, 20, 140, 80]);
+  assert.equal(a.get(P2)?.follow ?? null, null, 'henüz gönderilmedi (hız sınırı)');
+  c.advance(200);
+  assert.equal(a.get(P2).follow, P1, 'izleme bilgisi eşe gider');
+  // A kaydırır → B izler
+  a.setLocal({ view: [200, 50, 40, 30] }); c.advance(200);
+  assert.deepEqual(H.zooms.at(-1), [160, 20, 240, 80]);
+  // B'nin çizimi: görünüm değişmedi → takip sürer, görünüm A'ya yayınlanır
+  pv.onRender(fakeCtx(), H.renderer);
+  assert.equal(pv.following, P1);
+  // B kullanıcısı kaydırır → takip biter
+  H.renderer.view = { ...H.renderer.view, cx: H.renderer.view.cx + 5 };
+  pv.onRender(fakeCtx(), H.renderer);
+  assert.equal(pv.following, null);
+  assert.ok(H.msgs.some(([m]) => m.includes('takibi bırakıldı')));
+  // bilinmeyen eş izlenemez
+  assert.equal(pv.follow(P3), false);
+  // izlenen eş ayrılınca takip biter
+  pv.follow(P1);
+  a.destroy();
+  assert.equal(pv.following, null);
+  pv.detach();
+});
+
+test('arayüz: görünen ad yalnız bellekte; yeni oturum öncekini kapatır ve adı taşımaz', () => {
+  const c = fakeClock();
+  const H = fakeHost();
+  const p1 = fakePair(c);
+  const pv = view.attachPresence(p1.provB, { host: H, now: c.now, timers: c.timers });
+  assert.equal(pv.presence.getLocal().name, null, 'varsayılan: takma ad');
+  assert.equal(view.peerLabel(P2, null), 'Katılımcı 2222');
+  pv.setName('Ali Veli');
+  c.advance(200);
+  assert.equal(p1.a.get(P2).name, 'Ali Veli');
+  const p2 = fakePair(c);
+  const pv2 = view.attachPresence(p2.provB, { host: H, now: c.now, timers: c.timers });
+  assert.equal(pv.presence.closed, true, 'önceki oturum kapandı');
+  assert.equal(p1.a.get(P2), null, 'önceki oturumda ayrılma iletisi gitti');
+  assert.equal(pv2.presence.getLocal().name, null, 'ad yeni oturuma taşınmaz');
+  pv2.detach();
+  assert.equal(pv2.presence.getLocal().name, null);
+  p1.a.destroy(); p2.a.destroy();
+});
+
+test('arayüz yardımcıları: görünüm kutusu, alan, kilit adayları', () => {
+  assert.deepEqual(view.viewBox([0, 0, 2, 1]), [-2, -1, 2, 1]);
+  assert.equal(view.viewBox(null), null);
+  assert.deepEqual(view.viewOf({ view: { cx: 1, cy: 2, s: 2 }, W: 100, H: 50 }), [1, 2, 25, 12.5]);
+  assert.equal(view.viewOf({ view: { cx: 0, cy: 0, s: 0 }, W: 1, H: 1 }), null);
+  assert.equal(view.currentSpace({ renderer: { layout: { name: 'A3' } } }), 'A3');
+  assert.equal(view.currentSpace({ renderer: {} }), '');
+  const H = fakeHost();
+  for (let i = 0; i <= LOCK_MAX; i++) { H.items.set(i, { e: { uid: 'Q' + i }, bbox: [0, 0, 1, 1] }); H.editor.sel.add(i); }
+  H.editor.tool = { name: 'move' };
+  assert.deepEqual(view.lockCandidates(H), [], 'LOCK_MAX aşan seçim kilitlenmez');
+  H.editor.sel.clear(); H.editor.sel.add(3);
+  assert.deepEqual(view.lockCandidates(H), ['Q3']);
+  H.editor.tool = { name: 'lispask' };
+  assert.deepEqual(view.lockCandidates(H), []);
+  assert.deepEqual(view.localSnapshot(H).sel, { uids: ['Q3'] });
+});
