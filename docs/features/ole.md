@@ -24,7 +24,7 @@ Yer tutucu çizgileri gerçek geometri değildir. DXF'e yazılmazlar ve `EXPLODE
 | `DOSYARAPORU` (`FILEREPORT`, `KAYIPOZETI`) | komut | — | Dosya uyumluluk raporu: görüntülenemeyen nesneler (yer tutucu / gösterilemiyor / yalnız çerçeve / hücrelerden çizildi) ve DXF 2004 kaydında tür başına korunan, dönüştürülen, kaybolan nesneler. Atılan uzantı sözlükleri ve XDATA da sayılır. |
 | `PROXYNOTICE` | tam | 1 | AutoCAD'deki gibi: 1 ise açılışta görüntülenemeyen nesneler (proxy, OLE, ACIS…) için tek satırlık bilgi gösterilir. 0 ise gösterilmez. |
 | `MLEADERDXF` | tam | 1 | 1: yerel MULTILEADER yazılır. 0: LEADER + MTEXT (eski programlar için). Ayrıntı: [annot.md](annot.md). |
-| `DXFPASS` | tam | 1 | 0 ise OLE, proxy ve diğer ham veri yazılmaz; kayıt raporu bunları "kaybolur" sayar. Ayrıntı: [dxfpass.md](dxfpass.md). |
+| `DXFPASS` | tam | 1 | 0 ise OLE, proxy ve diğer ham veri yazılmaz; kayıt raporu bunları "kaybolur" sayar; VoltCAD'in çizebildiği ham türler patlatılarak yazılır ("dönüştürülür"). Ayrıntı: [dxfpass.md](dxfpass.md). |
 
 DXF kaydında kaybolan ya da dönüştürülen nesne varsa kayıttan sonra tek satırlık "DXF kayıp raporu" iletisi çıkar.
 
@@ -41,10 +41,13 @@ DXF kaydında kaybolan ya da dönüştürülen nesne varsa kayıttan sonra tek s
 - OLE içeriği (Excel hücreleri, önizleme resmi) henüz çizilmez. CFB + WMF/EMF/DIB önizlemesi Ü2.2'dedir.
 - DWG'den gelen proxy varlıklar (`ACAD_PROXY_ENTITY`) ve ACIS SAB verisi yazılamaz; raporda "kaybolur" görünür (Ü2.7). DXF'ten gelen proxy ham olarak korunur.
 - `ACAD_TABLE` hâlâ düzenlenebilir tablo olarak yazılmaz: bloklu tablo `INSERT` + anonim blok, bloksuz tablo çizgi + yazı olur. `TABLESTYLE` ve tablo–`DATALINK` bağı Ü2.3'tedir.
-- DWG (R2000) kaydı OLE, proxy ve ACIS nesnelerini korumayabilir. AutoCAD'e DXF ile dönmek daha güvenlidir.
+- DWG (R2000) kaydı OLE, proxy ve ACIS nesnelerini korumayabilir. AutoCAD'e DXF ile dönmek daha güvenlidir. DWG kaydında yerel MLEADER, `MLEADERDXF` ne olursa olsun LEADER + MTEXT olarak yazılır (R2000'de MULTILEADER yok).
+- Eski R13 OLE nesnesi (`OLEFRAME`) DWG'den geldiğinde OLE2 başlığı ve köşeleri taşımaz: yer tutucu çizilmez, DXF'e yazılmaz, kayıt raporunda "kaybolur" görünür. DXF'ten gelen `OLEFRAME` ham olarak korunur.
+- DXF R12 kaydında OLE yazılmaz; taşınmış ya da döndürülmüş OLE'nin yer tutucusu da (çerçeve, köşegenler, etiket) dosyaya geometri olarak girmez.
+- `DXFPASS = 0` iken ham saklanan ama VoltCAD'in çizebildiği türler patlatılarak yazılır; kayıt raporu bunları "dönüştürülür", çizilemeyenleri "kaybolur" sayar.
 - `IMAGE` hâlâ çerçeve olarak yazılır (Ü2.4). `IMAGEDEF` kök sözlükle korunur ama ona başvuran resim nesnesi yoktur.
 - OLE2FRAME DXF kod sırası AutoCAD DXF başvurusuna göre yazıldı. AutoCAD ve ODA FileConverter ile doğrulama yapılmadı (Ü2.11).
 
 ## Testler
 
-`tests/u2-1-ole.test.js`: OLE başlığı ve dönüşümü; içerik türü ve etiket; sentetik DXF (OLE2FRAME, TOLERANCE, PDFUNDERLAY + tanım, proxy, özel varlığın 360 nesnesi, yabancı XDATA, NOD sözlükleri) için iki kuşak gidiş-dönüş; taşınan OLE'nin bloğa sarılmaması; DWG OLE2FRAME → DXF ve LibreDWG ile geri okuma; bloksuz ve bloklu ACAD_TABLE; açılış ve kayıt raporu; `DXFPASS = 0`; `MLEADERDXF` varsayılanı; `.vcad` ile NOD taşıma.
+`tests/u2-1-ole.test.js`: OLE başlığı ve dönüşümü; içerik türü ve etiket; sentetik DXF (OLE2FRAME, TOLERANCE, PDFUNDERLAY + tanım, proxy, özel varlığın 360 nesnesi, yabancı XDATA, NOD sözlükleri) için iki kuşak gidiş-dönüş; taşınan OLE'nin bloğa sarılmaması; DWG OLE2FRAME → DXF ve LibreDWG ile geri okuma; bloksuz ve bloklu ACAD_TABLE; açılış ve kayıt raporu; `DXFPASS = 0` (çizilebilen ham tür "dönüştürülür"); `MLEADERDXF` varsayılanı; `.vcad` ile NOD taşıma; DWGOUT yolunda yerel MLEADER → LEADER + MTEXT (R2000 öz denetimi); DXF R12'de taşınan OLE yer tutucusunun yazılmaması; DWG `OLEFRAME`'in kayıp sayılması.

@@ -111,6 +111,7 @@ export function transformRawOle(body, m) {
  * Kodlar AutoCAD DXF başvurusu OLE2FRAME: 70, 3, 10/20/30, 11/21/31, 71, 72, 90, 310…, 1 "OLE".
  */
 export function olePairsFromDwg(e, { m = null, paper = false } = {}) {
+  if (e?.type !== 'OLE2FRAME') return null; // u2-1-ole-fix: OLEFRAME (R13) verisinde AutoCAD OLE2 başlığı/köşeleri yok — yazılmaz (kayıp raporunda)
   let u8 = hexToBytes(e?.binaryData);
   if (!u8 || !u8.length) return null;
   if (m) { const t2 = transformHeader(u8, m); if (t2) u8 = t2; }
@@ -135,10 +136,11 @@ export function olePairsFromDwg(e, { m = null, paper = false } = {}) {
   return pairs;
 }
 
-/** Nesnede yazılabilir OLE verisi var mı (DXF ham gövdesi ya da DWG binaryData) */
+/** Nesnede yazılabilir OLE verisi var mı (DXF ham gövdesi ya da DWG OLE2FRAME binaryData; DWG OLEFRAME: hayır) */
 export function oleHasData(e) {
   if (!isOle(e)) return false;
   if (e._pass?.raw && rawOleHex(e._pass.raw)) return true;
+  if (e.type !== 'OLE2FRAME') return false; // u2-1-ole-fix: DWG OLEFRAME yazılamaz (olePairsFromDwg) → korunur sayılmaz
   return isHex(String(e.binaryData ?? '')) && String(e.binaryData).length >= 2;
 }
 
@@ -171,7 +173,7 @@ export function oleKind(client, hex) {
  * Sonuç nesne başına önbelleğe alınır (nesne değiştirildiğinde yeniden hesaplanır: anahtar = veri + köşeler).
  */
 export function oleInfo(e) {
-  if (!isOle(e)) return null;
+  if (e?.type !== 'OLE2FRAME') return null; // u2-1-ole-fix: OLEFRAME (R13) başlığı OLE2 köşesi taşımaz — çöp koordinatta yer tutucu çizilmez
   const raw = e._pass?.raw;
   const hex = raw ? rawOleHex(raw) : (isHex(String(e.binaryData ?? '')) ? String(e.binaryData) : '');
   const key = `${hex.length}:${hex.slice(0, 200)}:${JSON.stringify(e.leftUpPoint || null)}:${JSON.stringify(e.rightDownPoint || null)}`;

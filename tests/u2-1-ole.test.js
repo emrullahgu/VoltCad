@@ -10,7 +10,7 @@ import { LibreDwg, Dwg_File_Type } from '@mlightcad/libredwg-web';
 import { normalizeLibredwg } from '../src/normalize.js';
 import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
-import { tess, I, translate, rotate, mul } from '../src/geometry.js';
+import { tess, I, translate, rotate, mul, scale } from '../src/geometry.js';
 import { primsToEntities } from '../src/modify.js';
 import { uidTableFromLibredwg } from '../src/uiddxf.js';
 import { scanDxfPass, passOptions, isRawType, nodKeep } from '../src/dxfpass.js';
@@ -19,7 +19,10 @@ import {
   headerCorners, transformHeader, hexToBytes, bytesToHex, rawOleHex, transformRawOle, olePairsFromDwg, oleInfo, oleKind, oleLabel, oleHasData,
 } from '../src/ole.js';
 import { openReport, saveReport } from '../src/lossreport.js';
-import { setSysvar, getSysvar } from '../src/ext-api.js';
+import { setSysvar, getSysvar, registerEntityTess, registry as EXTREG } from '../src/ext-api.js';
+import { writeDxf } from '../src/dxfwriter.js';
+import { writeDwgFromDxf } from '../src/dwg/pipeline.js';
+import { buildMLeader } from '../src/mleader.js';
 import '../src/ext/dxfcompat.js';
 import '../src/ext/dxfpass.js';
 import '../src/ext/vcad2.js'; // main.js ile aynı sıra: dxfcompat < dxfpass < lossreport < vcad2
@@ -401,4 +404,82 @@ test('.vcad: kök sözlük girdileri proje dosyasında taşınır', () => {
   assert.equal(d2._passNod?.keys?.ACME_DATA, 'F10');
   const R = records(writeDxf2004(d2));
   assert.ok(R.some((r) => r[0][1] === 'XRECORD' && r.some((t) => t[0] === 1 && t[1] === 'merhaba')));
+});
+
+// ---------------------------------------------------------------- u2-1-ole-fix (gözden geçirme bulguları)
+
+test('DWGOUT: MLEADERDXF = 1 iken bile yerel MLEADER DWG\'ye LEADER + MTEXT olarak gider (R2000 MULTILEADER bilmez)', () => {
+  assert.equal(getSysvar('MLEADERDXF'), 1);
+  const doc = new CadDocument();
+  doc.addEntities('çiz', [{ type: 'LINE', layer: '0', startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 50, y: 0, z: 0 } },
+    buildMLeader({ leaders: [[[0, 0]]], landing: [100, 80], text: 'KABLO TAVASI', style: { h: 10 }, props: { layer: '0', colorIndex: 256 } })]);
+  // DXF kaydı: yerel MULTILEADER (AutoCAD gibi)
+  const types = (txt) => records(txt).map((r) => r[0][1]);
+  assert.ok(types(writeDxf2004(doc)).includes('MULTILEADER'));
+  // DWG yolu: patlatılmış biçim
+  const dxf = writeDxf2004(doc, { mleaderNative: false });
+  const tt = types(dxf);
+  assert.ok(!tt.includes('MULTILEADER'), 'DWG yolunda MULTILEADER yok');
+  assert.ok(tt.includes('LEADER') && tt.includes('MTEXT'), 'LEADER + MTEXT');
+  const res = writeDwgFromDxf(dxf, { lib, dwgType: Dwg_File_Type.DWG });
+  assert.ok(res.check.ok, 'öz denetim');
+  const rows = Object.fromEntries(res.check.rows.map((r) => [r.type, r]));
+  assert.ok(rows.LEADER?.actual >= 1, 'DWG\'de LEADER var');
+  assert.ok(rows.MTEXT?.actual >= 1, 'DWG\'de MTEXT var');
+  assert.ok(!(res.notes || []).concat(res.report?.notes || []).some((n) => /MULTILEADER/.test(String(n))), 'atlanan MULTILEADER yok');
+  assert.equal(getSysvar('MLEADERDXF'), 1, 'sistem değişkeni değişmez');
+});
+
+test('DXF R12: taşınan / döndürülen OLE (yer tutucu) dosyaya çizgi ve yazı olarak yazılmaz', () => {
+  const doc = new CadDocument();
+  doc.addEntities('dwg', [dwgOle(), { type: 'LINE', layer: '0', startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 5, y: 5, z: 0 } }]);
+  const id = [...doc.items.keys()][0];
+  doc.transformIds('taşı', [id], translate(5, 5));
+  doc.transformIds('döndür', [id], rotate(0.3));
+  assert.ok(doc.items.get(id).e._xf, 'OLE dönüşümü _xf ile');
+  // OLE'yi içeren ölçekli blok başvurusu da (INSERT _xf → writeExploded) yer tutucu yazmaz
+  doc.blocks.set('OLEBLOK', { name: 'OLEBLOK', basePoint: { x: 0, y: 0, z: 0 }, entities: [dwgOle({ handle: 'C2' })] });
+  const [ins] = doc.addEntities('blok', [{ type: 'INSERT', layer: '0', name: 'OLEBLOK', insertionPoint: { x: 100, y: 0, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0 }]);
+  doc.transformIds('ölçek', [ins], mul(translate(100, 0), mul(scale(2, 2), translate(-100, 0))));
+  const out = writeDxf(doc);
+  assert.ok(!/OLE nesnesi/.test(out), 'yer tutucu etiketi yazılmadı');
+  const ents = (() => { const L = out.split(/\r?\n/); const i = L.findIndex((x, k) => x.trim() === 'ENTITIES' && L[k - 1].trim() === '2'); const o = []; for (let k = i + 1; k + 1 < L.length; k += 2) { if (L[k].trim() === '0') { if (L[k + 1].trim() === 'ENDSEC') break; o.push(L[k + 1].trim()); } } return o; })();
+  assert.deepEqual(ents.filter((x) => x !== 'INSERT'), ['LINE'], 'yalnız gerçek çizgi');
+});
+
+test('OLEFRAME (eski R13 OLE, DWG): OLE2 köşesi okunmaz, yazılmaz, kayıp sayılır, yer tutucu çizilmez', () => {
+  // ilk 98 bayt OLE2 başlığı gibi okunabilir sayılar içerse bile
+  const e = { type: 'OLEFRAME', handle: 'D1', layer: '0', colorIndex: 256, binaryData: OLE_HEX };
+  assert.equal(olePairsFromDwg(e), null);
+  assert.equal(oleHasData(e), false);
+  assert.equal(oleInfo(e), null);
+  const doc = new CadDocument();
+  doc.addEntities('dwg', [e]);
+  assert.ok(!records(writeDxf2004(doc)).some((r) => r[0][1] === 'OLE2FRAME' || r[0][1] === 'OLEFRAME'));
+  const sr = saveReport(doc);
+  assert.equal(sr.lost.OLEFRAME, 1);
+  assert.ok(!sr.kept.OLEFRAME);
+  assert.equal(openReport(doc).items.OLEFRAME.hidden, 1);
+  const prims = []; tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0 }, prims);
+  assert.equal(prims.length, 0);
+});
+
+test('DXFPASS = 0: ham saklanan ama çizilebilen tür patlatılarak yazılır → raporda "dönüştürülür", çizilemeyen "kaybolur"', () => {
+  const d1 = reload(acadDxf());
+  const had = EXTREG.entityTess.ACME_WIDGET;
+  registerEntityTess('ACME_WIDGET', (e, api) => { api.pl([0, 0, 10, 10], false); });
+  passOptions.enabled = false;
+  try {
+    const out = writeDxf2004(d1);
+    assert.ok(records(out).some((r) => r[0][1] === 'LINE' && +v(r, 11) === 10 && +v(r, 21) === 10), 'patlatılmış çizgi yazıldı');
+    const rep = saveReport(d1, { pass: false });
+    assert.equal(rep.converted.ACME_WIDGET, 1);
+    assert.ok(!rep.lost.ACME_WIDGET);
+    assert.equal(rep.lost.ACAD_PROXY_ENTITY, 1);
+    assert.equal(rep.lost.TOLERANCE, 1, 'çizilemeyen TOLERANCE kaybolur');
+    assert.equal(saveReport(d1, { pass: true }).kept.ACME_WIDGET, 1, 'DXFPASS = 1: korunur');
+  } finally {
+    passOptions.enabled = true;
+    if (had) EXTREG.entityTess.ACME_WIDGET = had; else delete EXTREG.entityTess.ACME_WIDGET;
+  }
 });

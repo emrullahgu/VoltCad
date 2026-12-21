@@ -47,7 +47,11 @@ function lwCode(idx) {
   return best;
 }
 
-export function writeDxf2004(doc) {
+/**
+ * @param {object} [opts] yazım seçenekleri (eklentilere extW.opts olarak geçer)
+ * @param {boolean} [opts.mleaderNative] yerel MULTILEADER yazılsın mı (verilmezse MLEADERDXF); DWG R2000 yolu false verir
+ */
+export function writeDxf2004(doc, opts = {}) {
   const P = parseTemplate(DXF2004_TEMPLATE);
   const find = (pred, from = 0) => { for (let i = from; i < P.length; i++) if (pred(P[i], i)) return i; return -1; };
   const hsIdx = find((p) => p[0] === 9 && p[1] === '$HANDSEED') + 1;
@@ -326,6 +330,7 @@ export function writeDxf2004(doc) {
   };
   extW.handles = HP; // d2/dxfpass: tutamaç planı (handleFor / keep / written / note)
   extW.late = []; // u2-1-ole: geç sonlandırıcılar (eklenti finalizer'ı ekler; sıra bağımsız)
+  extW.opts = opts || {}; // u2-1-ole-fix: çağıranın seçenekleri (ör. DWG yolu mleaderNative: false)
 
   function writeEnt(e, owner) {
     if (e._src) return; // altlık resim DXF'e gömülemez (.vcad ile saklanır)

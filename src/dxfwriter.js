@@ -78,6 +78,7 @@ function writeExploded(w, e, blocks) {
   const prims = [];
   tess(e, { m: I, layer: null, color: null, blocks, depth: 0 }, prims);
   for (const p of prims) {
+    if (p.ph) continue; // u2-1-ole-fix: OLE yer tutucusu (çerçeve/etiket) gerçek geometri değil — dosyaya yazılmaz
     const pe = { layer: p.layer, colorIndex: p.color ? undefined : 256, _hex: p.color };
     if (p.t === 'pl') {
       if (p.point) { common(w, 'POINT', pe); w.g(10, p.pts[0]); w.g(20, p.pts[1]); w.g(30, 0); continue; }
@@ -115,6 +116,7 @@ function writeExploded(w, e, blocks) {
 
 function writeEntity(w, e, blocks) {
   if (e._src) return; // altlık resim DXF'e gömülemez (.vcad ile saklanır)
+  if (e.type === 'OLE2FRAME' || e.type === 'OLEFRAME') return; // u2-1-ole-fix: R12'de OLE yok; taşınmış (_xf) OLE de patlatılmaz
   if (e._xf) return writeExploded(w, e, blocks);
   switch (e.type) {
     case 'LINE':

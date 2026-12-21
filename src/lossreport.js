@@ -75,7 +75,11 @@ export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = tr
     }
     if (isOle(e)) { (p?.raw ? pass && hasRaw(e) : oleHasData(e)) ? bump(r.kept, t) : bump(r.lost, t); continue; } // ham: dxfpass, değilse DWG verisi
     if (ACIS.has(t)) { pass && (hasRaw(e) || (p?.sat && satBody(t, p.sat))) ? bump(r.kept, t) : bump(r.lost, t); continue; }
-    if (p?.raw) { pass && hasRaw(e) ? bump(r.kept, t) : bump(r.lost, t); continue; } // proxy, özel sınıf, TOLERANCE/SHAPE/SECTION/UNDERLAY…
+    if (p?.raw) { // proxy, özel sınıf, TOLERANCE/SHAPE/SECTION/UNDERLAY…
+      if (pass) { hasRaw(e) ? bump(r.kept, t) : bump(r.lost, t); continue; }
+      // u2-1-ole-fix: DXFPASS = 0 → ham gövde yazılmaz, dxf2004.js varsayılan yolu (writeExploded) çizilebileni patlatarak yazar
+      drawCount(e, doc).real ? bump(r.converted, t) : bump(r.lost, t); continue;
+    }
     if (t === 'ACAD_PROXY_ENTITY') { bump(r.lost, t); continue; } // DWG kaynağı: proxy verisi yazılamıyor (Ü2.7)
     if (t === 'ACAD_TABLE') { tableDrawable(e) ? bump(r.converted, t) : bump(r.lost, t); continue; }
     if ((t === 'MULTILEADER' || t === 'MLEADER') && !(mleaderNative && e._ml && !e._xf)) { bump(r.converted, t); continue; }

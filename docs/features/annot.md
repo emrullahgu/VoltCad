@@ -24,7 +24,7 @@ Ortak dosyalara cerrahi eklemeler: `src/ext-api.js` (`// ---- d3b/annot ----` bl
 | Ad | Tür | Varsayılan | Kapsam | Anlam |
 |---|---|---|---|---|
 | DIMASSOC | tam | 2 | çizim | 2: yeni ölçüler geometriye bağlanır; 1 / 0: bağlanmaz (VoltCAD'de 0 da 1 gibi davranır; ölçüler patlatılmaz). DXF başlığına `$DIMASSOC` yazılır |
-| MLEADERDXF | tam | 1 | kayıt | 1 (varsayılan, Ü2.1'den beri): yerel MULTILEADER + MLEADERSTYLE nesneleri; 0: DXF 2004'te LEADER + MTEXT (blokta LEADER + öznitelikli INSERT) |
+| MLEADERDXF | tam | 1 | kayıt | 1 (varsayılan, Ü2.1'den beri): yerel MULTILEADER + MLEADERSTYLE nesneleri; 0: DXF 2004'te LEADER + MTEXT (blokta LEADER + öznitelikli INSERT). DWGOUT (R2000) her zaman LEADER + MTEXT yazar |
 | NOTEMLEADER | tam | 1 | kayıt | NOT aracı yerel MLEADER kursun mu |
 | CMLEADERSTYLE | dizgi | Standard | çizim | Geçerli MLEADER stili |
 

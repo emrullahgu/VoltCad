@@ -50,7 +50,8 @@ registerTxHook({
 // ================================================================ DXF ve .vcad
 DASSOC_XKEYS.forEach((key, k) => registerXdataField({ key, label: t('İlişkisel ölçü'), get: (e) => dassocXdataPart(e, k), set: (e, v) => { const nat = e._native; dassocXdataSet(e, k, v); if (e._native !== nat) e.__annotBuild = 1; } }));
 ML_XKEYS.forEach((key, k) => registerXdataField({ key, label: t('Yerel MLEADER'), get: (e) => mlXdataPart(e, k), set: (e, v) => { if (mlXdataSet(e, v, k)) e.__annotBuild = 1; } }));
-registerMLeaderWriter((e, owner, w) => writeMLeaderDxf(e, owner, w, { native: getSysvar('MLEADERDXF', 1) === 1 }));
+// u2-1-ole-fix: DWG R2000 yazıcısı MULTILEADER desteklemez → DWG yolu mleaderNative: false ile patlatılmış biçimi (LEADER + MTEXT) zorlar
+registerMLeaderWriter((e, owner, w) => writeMLeaderDxf(e, owner, w, { native: w.opts?.mleaderNative ?? (getSysvar('MLEADERDXF', 1) === 1) }));
 registerDxfFinalizer((w) => mleaderFinalize(w));
 registerNativeHook({ key: 'mleader', save: (doc) => serializeStyles(doc), load: (doc, data) => { loadStyles(doc, data); afterLoad(doc); } });
 registerExploder('MULTILEADER', (doc, e) => (isNativeML(e) ? explodeMLeader(e) : null));
