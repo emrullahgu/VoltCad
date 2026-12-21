@@ -418,25 +418,30 @@ export function createStoreClient(opts = {}) {
       const an = await anchor();
       if (!an.ok) { S.lastErrors = an.errors; return done(failErrors('E_NO_ROOT', an.errors)); }
       const cache = S.cache && S.cache.anchorDigest === an.anchorDigest ? S.cache : null;
-      let rootChain = [], tsBytes = null, catBytes = null, tsEntry = null, catEntry = null, notModified = false;
+      // üst veri METİN olarak doğrulanır (katı UTF-8; bozuk kodlama E_FORMAT)
+      const asText = (bytes, rel) => { const s = decodeText(bytes); if (s == null) throw new StoreError('E_FORMAT', t('{file}: geçerli UTF-8 değil', { file: rel })); return s; };
+      let rootChain = [], tsText = null, catText = null, tsEntry = null, catEntry = null, notModified = false;
       try {
         for (let n = an.root.version + 1, i = 0; i < limits.rootChain; n++, i++) {
-          const r = await fetchMeta(layout.root(n), limits.rootBytes, { allowMissing: true });
+          const rel = layout.root(n);
+          const r = await fetchMeta(rel, limits.rootBytes, { allowMissing: true });
           if (r.status === 'not-found') break;
-          rootChain.push(r.bytes);
+          rootChain.push(asText(r.bytes, rel));
         }
-        const ts = await fetchMeta(layout.timestamp(), limits.timestampBytes, { cacheEntry: cache?.timestamp || null });
-        if (ts.status === 'not-modified') { tsBytes = enc.encode(cache.timestamp.text); tsEntry = cache.timestamp; notModified = true; }
-        else { tsBytes = ts.bytes; tsEntry = { ...ts.entry, text: decodeText(ts.bytes) }; }
+        const tsRel = layout.timestamp();
+        const ts = await fetchMeta(tsRel, limits.timestampBytes, { cacheEntry: cache?.timestamp || null });
+        if (ts.status === 'not-modified') { tsText = cache.timestamp.text; tsEntry = cache.timestamp; notModified = true; }
+        else { tsText = asText(ts.bytes, tsRel); tsEntry = { ...ts.entry, text: tsText }; }
         // timestamp'ın gösterdiği özet saklanan katalogla aynıysa katalog yeniden indirilmez (doğrulama yine yapılır)
-        const tsParsed = readTrustJson(tsBytes);
+        const tsParsed = readTrustJson(tsText);
         let cachedDigest = null;
         if (cache?.catalog?.text) { const cp = readTrustJson(cache.catalog.text); if (cp.ok) { try { cachedDigest = catalogDigest(cp.value); } catch { cachedDigest = null; } } }
         const wantDigest = tsParsed.ok ? tsParsed.value?.catalog?.digest : null;
-        if (cachedDigest && wantDigest && cachedDigest === wantDigest) { catBytes = enc.encode(cache.catalog.text); catEntry = cache.catalog; }
+        if (cachedDigest && wantDigest && cachedDigest === wantDigest) { catText = cache.catalog.text; catEntry = cache.catalog; }
         else {
-          const cat = await fetchMeta(layout.catalog(tsParsed.ok ? tsParsed.value?.catalog?.catalogVersion : null), limits.catalogBytes);
-          catBytes = cat.bytes; catEntry = { ...cat.entry, text: decodeText(cat.bytes) };
+          const catRel = layout.catalog(tsParsed.ok ? tsParsed.value?.catalog?.catalogVersion : null);
+          const cat = await fetchMeta(catRel, limits.catalogBytes);
+          catText = asText(cat.bytes, catRel); catEntry = { ...cat.entry, text: catText };
           notModified = false;
         }
       } catch (err) {
@@ -444,10 +449,10 @@ export function createStoreClient(opts = {}) {
         S.lastErrors = [issue(err.code, '$', err.message)];
         return done({ ...fail(err.code, err.message), egressCode: err.egressCode || null });
       }
-      const res = await verifyRepository({ trustedRoot: an.root, rootChain, timestamp: tsBytes, catalog: catBytes, state: stateFor(an), now: now(), verifiers });
+      const res = await verifyRepository({ trustedRoot: an.root, rootChain, timestamp: tsText, catalog: catText, state: stateFor(an), now: now(), verifiers });
       // kök ve durum BİRLİKTE, tek yazımla (verifyRepository kalıcılık kuralı); hata olsa da kök zinciri ilerlemesi saklanır
       if (res.root) {
-        const tsExp = res.ok ? parseRfc3339(readTrustJson(tsBytes).value.expires) : null;
+        const tsExp = res.ok ? parseRfc3339(readTrustJson(tsText).value.expires) : null;
         const trust = {
           anchorDigest: an.anchorDigest, root: res.root, state: res.state,
           verifiedAt: res.ok ? now() : S.trust?.anchorDigest === an.anchorDigest ? S.trust.verifiedAt ?? null : null,
@@ -461,7 +466,7 @@ export function createStoreClient(opts = {}) {
         S.lastErrors = res.errors;
         return done({ ...failErrors(res.errors[0]?.code || 'E_VERIFY', res.errors), warnings: res.warnings });
       }
-      if (tsEntry?.text && catEntry?.text) {
+      if (tsEntry && catEntry) {
         const c = { anchorDigest: an.anchorDigest, timestamp: tsEntry, catalog: catEntry };
         await storage.set(STORAGE_KEYS.cache, c);
         S.cache = c;
@@ -561,6 +566,7 @@ export function createStoreClient(opts = {}) {
       if (!f.fresh) return fail(f.reason, f.reason === 'E_NO_CATALOG' ? t('Doğrulanmış katalog yok; önce kataloğu yenileyin') : t('Katalogun süresi dolmuş; yeni kurulum ve güncelleme için kataloğu yenileyin'));
       if (S.catalog.catalogVersion < maxInstalledCatalog()) return fail('E_STALE', t('Katalog, kurulu eklentilerin geldiği katalogdan eski (sürüm {have} < {want}); kurulum engellendi', { have: S.catalog.catalogVersion, want: maxInstalledCatalog() }));
       const p = plan(id, { version: o.version ?? null, includePrerelease: !!o.includePrerelease });
+      if (!p.ok && o.mode === 'update' && p.errors[0].code === 'E_ALREADY') return fail('E_NO_UPDATE', t('{id} için daha yeni uyumlu sürüm yok', { id }), { plan: p });
       if (!p.ok) return failErrors(p.errors[0].code, p.errors, { plan: p });
       if (o.mode === 'update' && !(p.from && semver.gt(p.version.version, p.from.version))) return fail('E_NO_UPDATE', t('{id} için daha yeni uyumlu sürüm yok', { id }), { plan: p });
       const missing = missingConfirmations(p, o.confirm);
@@ -618,6 +624,7 @@ export function createStoreClient(opts = {}) {
       if (sha256Hex(bytes) !== tg.sha256) return fail('E_HASH', t('Yerel paket kopyası bozulmuş (SHA-256 tutmuyor)'), { plan: p });
       let pkg;
       try { pkg = parsePluginPackage('paket', bytes); } catch (err) { return fail('E_PACKAGE', String(err?.message || err), { plan: p }); }
+      if (pkg.manifest?.id !== id || pkg.manifest?.version !== tg.version) return fail('E_MISMATCH', t('Yerel paket kopyası geçmiş kaydıyla eşleşmiyor'), { plan: p });
       const sig = await checkSignature(pkg.manifest, pkg.code, tg.signerPublicKey ? [{ publicKey: tg.signerPublicKey, name: tg.publisher }] : [], verifiers);
       if (sig.status !== 'valid-trusted') return fail('E_SIGNATURE', t('Yerel paket kopyasının imzası doğrulanamadı'), { plan: p });
       const before = referencedPackages(S.history);
@@ -652,6 +659,7 @@ export function createStoreClient(opts = {}) {
     if (sha256Hex(bytes) !== rec.sha256) return fail('E_HASH', t('Yerel paket kopyası bozulmuş (SHA-256 tutmuyor)'));
     let pkg;
     try { pkg = parsePluginPackage('paket', bytes); } catch (err) { return fail('E_PACKAGE', String(err?.message || err)); }
+    if (pkg.manifest?.id !== id || pkg.manifest?.version !== rec.version) return fail('E_MISMATCH', t('Yerel paket kopyası geçmiş kaydıyla eşleşmiyor'));
     const revoked = revocationStatus(revocations(), { id, version: rec.version, signerKeyId: rec.signerKeyId, signerPublicKey: rec.signerPublicKey });
     return { ok: true, record: rec, rawManifest: pkg.manifest, code: pkg.code, bytes, revoked };
   }
