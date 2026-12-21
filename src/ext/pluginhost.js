@@ -10,6 +10,10 @@
 //   TRUSTEDPATHS (GUVENILIRYOLLAR)           güvenilir klasörler (';' ayrılmış, sonda "\..." alt klasörleri kapsar)
 //   TRUSTEDKEYS (GUVENILIRANAHTARLAR)        güvenilir Ed25519 yayımcı anahtarları
 //   LISPTRUST (LISPGUVEN)                    güvenilen LISP ve betik dosya özetleri (otomatik yükleme, elle açılan .lsp / .scr)
+//   PLUGINNETLOG (EKLENTIAG, EKLENTIAGGUNLUGU) eklenti ağ günlüğü: hangi eklenti hangi adrese ne zaman istek gönderdi (Dalga 4D)
+// Korumalı alan sertleştirmesi (Dalga 4D, src/plugin/sandbox-policy.js; docs/features/plugin-sandbox-hardening.md): nabız
+// bekçisi (yanıt vermeyen eklenti uyarıyla durdurulur), kalıcı ağ günlüğü, eklenti başına ağ ilkesi (sor / kapalı),
+// "her seferinde sor" kipi (modify-drawing), manifest v2 izin gerekçeleri ve KVKK md. 10 aydınlatma bilgisi.
 // Ayarlar çizime (.vcad / DXF) YAZILMAZ: bir çizim güvenlik düzeyini düşüremesin diye bu cihazda (localStorage) tutulur.
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerSysvar, registerInit,
@@ -18,9 +22,10 @@ import {
 import { decideExecOpen, execInTrustedPath, scriptPreview, lispSaves, createSaveGate } from '../lispguard.js';
 import { COMMANDS } from '../editor.js';
 import * as P from '../plugin-host.js';
+import * as SP from '../plugin/sandbox-policy.js';
 import { t, tn, numLocale } from '../i18n.js';
 
-const KEY_SEC = 'voltcad.secureload', KEY_STATE = 'voltcad.plugins', KEY_KEYS = 'voltcad.plugins.keys', KEY_LISP = 'voltcad.lisptrust';
+const KEY_SEC = 'voltcad.secureload', KEY_STATE = 'voltcad.plugins', KEY_KEYS = 'voltcad.plugins.keys', KEY_LISP = 'voltcad.lisptrust', KEY_NET = 'voltcad.plugins.netlog';
 const HAS_DOM = typeof window !== 'undefined' && typeof document !== 'undefined';
 const desktop = () => (HAS_DOM && window.desktop && window.desktop.plugins ? window.desktop : null);
 const H = () => getHost();
@@ -42,6 +47,9 @@ function patchState(id, patch) { const s = pluginState(); s[id] = { ...(s[id] ||
 function dropState(id) { const s = pluginState(); delete s[id]; writeJson(KEY_STATE, s); }
 const trustedKeys = () => { const k = readJson(KEY_KEYS, []); return Array.isArray(k) ? k : []; };
 const lispTrust = () => { const k = readJson(KEY_LISP, []); return Array.isArray(k) ? k.filter((x) => x && typeof x.hash === 'string') : []; };
+// eklenti ağ günlüğü (bu cihazda; gövde / sorgu dizgisi saklanmaz). localStorage yoksa (birim testi) bellekte.
+const netLog = SP.createNetLog({ storage: typeof localStorage !== 'undefined' ? { get: () => readJson(KEY_NET, null), set: (v) => writeJson(KEY_NET, v) } : null });
+const netMode = (id) => SP.normNetMode(pluginState()[id]?.netMode);
 
 // ---------------------------------------------------------------- sistem değişkenleri
 // Salt okunur değil ama normalize her zaman reddeder: SETVAR, LISP (setvar) ve eklenti API'si (setvar) değiştiremez;
@@ -102,7 +110,7 @@ const add = (f, ...kids) => f.append(...kids.flat().filter((x) => x != null && x
 /** id → kayıt: {id, raw, code, manifest, check, source, hash, sig, decision, status, error, grants, worker, ch, panels, cmdNames, log} */
 const RT = new Map();
 let rootPath = null, scanned = false, changeSub = null, discoverOverride = null;
-const STATUS = { running: t('çalışıyor'), stopped: t('durduruldu'), disabled: t('devre dışı'), blocked: t('engellendi'), pending: t('onay bekliyor'), invalid: t('hatalı'), error: t('hata'), starting: t('başlatılıyor') };
+const STATUS = { running: t('çalışıyor'), stopped: t('durduruldu'), disabled: t('devre dışı'), blocked: t('engellendi'), pending: t('onay bekliyor'), invalid: t('hatalı'), error: t('hata'), starting: t('başlatılıyor'), unresponsive: t('yanıt vermiyor') };
 
 async function verifiers() {
   const v = [P.webcryptoVerify];
@@ -172,14 +180,15 @@ async function refresh({ ask = true } = {}) {
 }
 
 /** Güven kararı (ayar değişince çalışan eklentiler de yeniden değerlendirilir) */
-async function evaluate(e, { ask = false } = {}) {
+async function evaluate(e, { ask = false, manual = false } = {}) {
   const st = pluginState()[e.id] || {};
   const inTrustedPath = e.source.kind === 'folder' && P.isPathTrusted(e.source.path, P.parseTrustedPaths(SEC.trustedPaths));
   const d = P.decideLoad({ secureload: SEC.secureload, inTrustedPath, sig: e.sig?.status || 'none', consent: st.hash ? st : null, hash: e.hash, enabled: st.enabled !== false });
   e.decision = d;
   if (d.action === 'skip') { if (e.worker) stop(e); e.status = STATUS.disabled; return; }
   if (d.action === 'block') { if (e.worker) stop(e); e.status = STATUS.blocked; e.error = d.reasons.join(' · '); return; }
-  if (d.action === 'load') { if (!e.worker) start(e, P.grantedSubset(e.manifest.permissions, st.grants)); return; }
+  // nabzı kesilen eklenti ayar değişikliğiyle kendiliğinden yeniden başlatılmaz (yalnız ▶ / Yenile ile)
+  if (d.action === 'load') { if (!e.worker && (manual || e.status !== STATUS.unresponsive)) { const g = P.grantedSubset(e.manifest.permissions, st.grants); start(e, g, SP.normAsk(st.ask, g)); } return; }
   if (e.worker) return; // çalışırken (aynı özet) yeniden sorulmaz
   e.status = STATUS.pending;
   if (ask) await consentFlow(e);
@@ -193,15 +202,17 @@ async function consentFlow(e) {
     try { writeJson(KEY_KEYS, P.addTrustedKey(trustedKeys(), { name: e.manifest.author || e.manifest.name, publicKey: e.raw.signature.publicKey })); e.sig = { ...e.sig, status: 'valid-trusted' }; } catch (err) { toast(t('Anahtar eklenemedi: {message}', { message: err.message }), true); }
   }
   if (!r.allow) return;
-  patchState(e.id, { enabled: true, hash: e.hash, grants: r.grants, at: Date.now() });
-  start(e, r.grants);
+  const ask = SP.normAsk(r.ask, r.grants);
+  patchState(e.id, { enabled: true, hash: e.hash, grants: r.grants, ask, at: Date.now() });
+  start(e, r.grants, ask);
   renderTab();
 }
 
-function start(e, grants) {
+function start(e, grants, ask = []) {
   if (!HAS_DOM || typeof Worker === 'undefined') { e.status = STATUS.error; e.error = t('Bu ortamda Web Worker yok'); return; }
   const m = e.manifest;
   e.grants = grants;
+  e.ask = SP.normAsk(ask, grants);
   e.error = null;
   e.status = STATUS.starting;
   let url = null, w;
@@ -217,7 +228,14 @@ function start(e, grants) {
     onReady: () => { e.status = STATUS.running; renderTab(); },
     onError: (s) => { logLine(e, 'HATA: ' + s); e.error = s; renderTab(); },
     onLog: (s) => logLine(e, s),
+    ask: e.ask, confirm: (req) => queued(() => askDialog(e, req)),
+    onPong: (n) => e.wd?.pong(n),
+    onNetAttempt: (a) => { netLog.append({ ...a, plugin: m.id }); logLine(e, t('Ağ isteği engellendi: {method} {url} ({reason})', { method: a.method, url: String(a.url).slice(0, 200), reason: a.reason })); },
   });
+  // nabız bekçisi: Worker yanıt veremez hâle gelirse (sonsuz döngü, kilitlenme) eklenti uyarıyla durdurulur
+  const ch = e.ch;
+  e.wd = SP.createWatchdog({ ping: (n) => ch.ping(n), onDead: (info) => { if (e.ch === ch) unresponsive(e, info); } });
+  e.wd.start();
   e.status = STATUS.running;
   w.onmessage = (ev) => { e.ch?.receive(ev.data); };
   w.onmessageerror = () => logLine(e, t('Çözülemeyen ileti'));
@@ -228,12 +246,22 @@ function start(e, grants) {
 function stop(e, status = STATUS.stopped) {
   try { e.worker?.terminate(); } catch { /* yok */ }
   e.ch?.dispose();
-  e.worker = null; e.ch = null;
+  e.wd?.stop();
+  e.worker = null; e.ch = null; e.wd = null;
   for (const n of e.cmdNames) if (String(registry.commands[n] ?? '').startsWith(`plugin:${e.id}:`)) delete registry.commands[n];
   for (const k of Object.keys(registry.actions)) if (k.startsWith(`plugin:${e.id}:`)) delete registry.actions[k];
   e.cmdNames = [];
   e.panels.clear();
   e.status = status;
+  renderTab();
+}
+/** Nabız kesildi: Worker sonlandırılır, kullanıcı uyarılır (onay kaydı korunur; ▶ ile yeniden başlatılabilir) */
+function unresponsive(e, info) {
+  const s = Math.round((info?.silentMs || 0) / 1000);
+  stop(e, STATUS.unresponsive);
+  e.error = t('Yanıt vermiyor: nabız {s} sn kesildi, eklenti durduruldu (sonsuz döngü ya da kilitlenme olabilir)', { s });
+  logLine(e, 'HATA: ' + e.error);
+  toast(t('{name} yanıt vermiyor, durduruldu ({s} sn)', { name: e.manifest?.name || e.id, s }), true);
   renderTab();
 }
 const actionOf = (e, name) => `plugin:${e.id}:${name}`;
@@ -283,8 +311,19 @@ function handlersFor(e) {
     'storage.keys': async () => Object.keys((await DB.getData(m.id)) || {}),
     'net.fetch': async ([req]) => {
       logLine(e, t('Ağ: {method} {url}', { method: req.init.method, url: req.url }));
+      const size = req.init.body != null ? P.utf8(req.init.body).length : 0;
+      const nl = (x) => netLog.append({ plugin: m.id, url: req.url, method: req.init.method, size, ...x });
+      // eklenti başına ağ ilkesi (kapıdan önce): "kapalı" ise hiç istek çıkmaz
+      const pol = SP.netPolicyDecision({ mode: netMode(m.id), readsDrawing: e.grants.includes('read-drawing') });
+      if (!pol.allow) { nl({ result: 'blocked', reason: 'policy' }); throw Object.assign(new Error(t('Bu eklentinin ağ erişimi kapalı (Eklenti yöneticisi → Ağ)')), { code: 'EPERM' }); }
+      const purpose = m.networkPurposes?.find((x) => x.origin === new URL(req.url).origin)?.purpose || '';
+      const summary = [purpose ? t('Amaç: {purpose}', { purpose }) : '', pol.warn ? t('Dikkat: bu eklenti çizimi okuma iznine de sahip; gönderilen içerik çizim verisi içerebilir.') : ''].filter(Boolean).join(' ');
       // çıkış kapısı (src/privacy/egress.js): rıza + her istekte önizleme + denetim kaydı; masaüstünde ana süreçten gider
-      const res = await egressSend({ target: { id: `plugin:${m.id}`, label: t('Eklenti: {name}', { name: m.name }), origins: m.network, kind: 'plugin', purpose: t('Eklentinin manifestte bildirdiği adreslere ağ isteği') }, url: req.url, method: req.init.method, headers: req.init.headers, body: req.init.body ?? null, redirect: 'error' });
+      let res;
+      try {
+        res = await egressSend({ target: { id: `plugin:${m.id}`, label: t('Eklenti: {name}', { name: m.name }), origins: m.network, kind: 'plugin', purpose: m.privacy?.purpose || t('Eklentinin manifestte bildirdiği adreslere ağ isteği') }, url: req.url, method: req.init.method, headers: req.init.headers, body: req.init.body ?? null, redirect: 'error', summary });
+      } catch (err) { nl(SP.egressResult(err)); throw err; }
+      nl({ result: 'sent', status: Number.isInteger(res?.status) ? res.status : null });
       const buf = new Uint8Array(await res.arrayBuffer());
       if (buf.length > P.LIMITS.fetchResponseBytes) throw new Error(t('Yanıt çok büyük'));
       return { ok: res.ok, status: res.status, contentType: res.headers.get('content-type') || '', text: P.decodeUtf8(buf) };
@@ -346,15 +385,35 @@ function consentDialog(e) {
   const { h } = H(); const openDlg = openQ;
   const m = e.manifest, d = e.decision || { warnings: [], reasons: [] };
   const prev = new Set(pluginState()[e.id]?.grants || m.permissions);
+  const prevAsk = new Set(pluginState()[e.id]?.ask || []);
   return openDlg((f, resolve, close) => {
     const boxes = m.permissions.map((p) => {
       const P0 = P.PERMISSIONS[p];
       const cb = h('input', { type: 'checkbox', checked: prev.has(p) });
-      const extra = p === 'network' ? ` — ${m.network.join(', ')}` : p === 'commands' ? ` — ${m.commands.map((c) => c.name).join(', ')}` : p === 'ui-panels' && m.panels.length ? ` — ${m.panels.map((x) => x.title).join(', ')}` : '';
-      return { p, cb, el: h('label', { style: 'display:flex;gap:6px;align-items:flex-start;margin:3px 0' }, cb, h('span', {}, h('b', {}, P0.label), ` (${p}) `, h('span', { style: RISK_CLS[P0.risk] || '' }, `risk: ${P0.risk}`), h('br'), h('span', { class: 'muted' }, P0.desc + extra))) };
+      const netList = (m.networkPurposes || []).map((x) => (x.purpose ? `${x.origin} (${x.purpose})` : x.origin)).join(', ') || m.network.join(', ');
+      const extra = p === 'network' ? ` — ${netList}` : p === 'commands' ? ` — ${m.commands.map((c) => c.name).join(', ')}` : p === 'ui-panels' && m.panels.length ? ` — ${m.panels.map((x) => x.title).join(', ')}` : '';
+      const reason = m.permissionReasons?.[p];
+      // "her seferinde sor" (Dalga 4D): izin verilir ama her çağrıdan önce önizlemeyle sorulur
+      const askCb = SP.ASKABLE.includes(p) ? h('input', { type: 'checkbox', checked: prevAsk.has(p) }) : null;
+      const netNote = p === 'network' ? h('span', { class: 'muted' }, h('br'), t('Her istek gönderilmeden önce çıkış kapısı önizlemesiyle sorulur; Eklenti yöneticisinden ağ erişimini tümüyle kapatabilirsiniz.')) : null;
+      return { p, cb, askCb, el: h('label', { style: 'display:flex;gap:6px;align-items:flex-start;margin:3px 0' }, cb, h('span', {}, h('b', {}, P0.label), ` (${p}) `, h('span', { style: RISK_CLS[P0.risk] || '' }, `risk: ${P0.risk}`), h('br'), h('span', { class: 'muted' }, P0.desc + extra),
+        reason ? h('span', {}, h('br'), h('i', {}, t('Yayımcının gerekçesi: {reason}', { reason }))) : null,
+        askCb ? h('span', { style: 'display:flex;gap:6px;margin-top:2px' }, askCb, t('Her seferinde sor (her değişiklikten önce özetini gösterip onayınızı ister)')) : null, netNote)) };
     });
     const trustCb = e.sig?.status === 'valid-untrusted' ? h('input', { type: 'checkbox' }) : null;
     const grants = () => boxes.filter((b) => b.cb.checked).map((b) => b.p);
+    const askList = () => boxes.filter((b) => b.cb.checked && b.askCb?.checked).map((b) => b.p);
+    const pv = m.privacy;
+    // KVKK 6698 md. 10 aydınlatma yükümlülüğü: manifest v2 "privacy" alanı (yayımcının beyanı; VoltCAD doğrulamaz)
+    const privacyEl = pv ? h('div', { style: 'border:1px solid var(--line);border-radius:4px;padding:6px;margin:6px 0' },
+      h('div', { class: 'section-title' }, t('Kişisel veri ve çizim verisi aydınlatması (yayımcının beyanı)')),
+      h('p', { class: 'muted', style: 'margin:2px 0' }, t('Veri sorumlusu: {v}', { v: pv.controller })),
+      h('p', { class: 'muted', style: 'margin:2px 0' }, t('Amaç: {purpose}', { purpose: pv.purpose })),
+      h('p', { class: 'muted', style: 'margin:2px 0' }, t('Alıcılar: {v}', { v: pv.recipients })),
+      pv.retention ? h('p', { class: 'muted', style: 'margin:2px 0' }, t('Saklama süresi: {v}', { v: pv.retention })) : null,
+      pv.contact ? h('p', { class: 'muted', style: 'margin:2px 0' }, t('Başvuru: {v}', { v: pv.contact })) : null,
+      h('p', { class: 'note', style: 'margin:2px 0' }, t('Bu beyan VoltCAD tarafından denetlenmemiştir. Veri yalnız sizin onayınızla ve her gönderimde önizlemeyle çıkar.')))
+      : m.permissions.includes('network') ? h('p', { class: 'note', style: 'color:var(--danger,#d64545)' }, t('Eklenti ağ erişimi istiyor ama veri işleme beyanı (manifest v2 "privacy") yok.')) : null;
     add(f, 
       h('h2', {}, t('Eklenti izni — {name}', { name: m.name })),
       h('p', {}, h('b', {}, `${m.name} ${m.version}`), ` · ${m.id}${m.author ? ` · ${m.author}` : ''}`),
@@ -365,13 +424,75 @@ function consentDialog(e) {
       ...d.warnings.map((w) => h('p', { style: 'color:var(--danger,#d64545)' }, '⚠ ' + w)),
       h('div', { class: 'section-title' }, m.permissions.length ? t('İstenen izinler (işaretini kaldırdığınız izin verilmez)') : t('Eklenti hiçbir izin istemiyor')),
       ...boxes.map((b) => b.el),
+      privacyEl,
       trustCb ? h('label', { style: 'display:flex;gap:6px;margin-top:6px' }, trustCb, t('Bu yayımcı anahtarını güvenilir listeye ekle ({fingerprint})', { fingerprint: e.sig.fingerprint })) : null,
       h('p', { class: 'note' }, t('Eklenti ayrı bir iş parçacığında, ağ ve disk erişimi kapalı olarak çalışır; yalnız verdiğiniz izinler kadar işlem yapabilir. Tarayıcıda çalışan üçüncü taraf kod yine de tümüyle güvenli sayılamaz: yalnız tanıdığınız kaynaklardan eklenti yükleyin.')),
       h('div', { class: 'actions' },
         btn(t('Devre dışı bırak'), () => { resolve({ disable: true }); close(); }),
         btn(t('Bu kez yükleme'), () => { resolve({ allow: false, trustKey: !!trustCb?.checked }); close(); }),
-        btn(t('İzin ver ve yükle'), () => { resolve({ allow: true, grants: grants(), trustKey: !!trustCb?.checked }); close(); }, 'btn primary')));
+        btn(t('İzin ver ve yükle'), () => { resolve({ allow: true, grants: grants(), ask: askList(), trustKey: !!trustCb?.checked }); close(); }, 'btn primary')));
   });
+}
+
+// ---------------------------------------------------------------- "her seferinde sor" onayı (Dalga 4D)
+/** Değişiklik özeti: applyOps için dryRun (belge değişmez), entmod / setvar için hedef */
+function askSummary(req) {
+  const [a0, a1] = req.args || [];
+  if (req.method === 'drawing.applyOps') {
+    const n = Array.isArray(a0) ? a0.length : 0;
+    let s = tn('{n} işlem', n, { n });
+    try {
+      const r = getApi().applyOps(a0, { dryRun: true, label: 'önizleme', cmd: 'EKLENTI:onizleme' });
+      const su = r?.summary;
+      if (su) s += ' · ' + t('eklenecek {a}, değişecek {m}, silinecek {d}', { a: su.added ?? 0, m: su.modified ?? 0, d: su.deleted ?? 0 });
+    } catch (err) { s += ' · ' + t('önizleme yapılamadı: {message}', { message: String(err?.message || err).slice(0, 200) }); }
+    return s;
+  }
+  if (req.method === 'drawing.entmod') return t('Nesne {uid} değiştirilecek: {fields}', { uid: String(a0 ?? '').slice(0, 40), fields: isObj(a1) ? Object.keys(a1).slice(0, 12).join(', ') : '—' });
+  if (req.method === 'drawing.setvar') return t('Sistem değişkeni {name} = {value}', { name: String(a0 ?? '').slice(0, 40), value: String(JSON.stringify(a1) ?? '').slice(0, 80) });
+  return req.method;
+}
+function askDialog(e, req) {
+  if (!HAS_DOM || !H()?.openDlg) return Promise.resolve('deny');
+  const { h } = H();
+  const label = P.PERMISSIONS[req.permission]?.label || req.permission;
+  return H().openDlg((f, resolve, close) => {
+    add(f, h('h2', {}, t('{name} çizimi değiştirmek istiyor', { name: e.manifest.name })),
+      h('p', {}, askSummary(req)),
+      h('p', { class: 'muted' }, t('İzin: {label} — "her seferinde sor" kipinde. Onaylarsanız değişiklik tek geri alma adımı olarak uygulanır.', { label })),
+      h('div', { class: 'actions' },
+        btn(t('Bu oturumda sorma'), () => { resolve('session'); close(); }),
+        btn(t('Uygula'), () => { resolve('allow'); close(); }),
+        btn(t('Reddet'), () => { resolve('deny'); close(); }, 'btn primary')));
+  }).then((v) => { logLine(e, t('Onay sorusu ({method}): {answer}', { method: req.method, answer: SP.normAnswer(v) })); return SP.normAnswer(v); });
+}
+
+// ---------------------------------------------------------------- ağ günlüğü (Dalga 4D)
+const NET_RESULT_TEXT = { sent: t('gönderildi'), denied: t('rıza yok'), cancelled: t('iptal'), blocked: t('engellendi'), error: t('hata') };
+async function netLogDialog(pluginId = null) {
+  const { h } = H(); const openDlg = openQ;
+  let again = false;
+  await openDlg((f, resolve, close) => {
+    const list = netLog.list({ plugin: pluginId }).slice(-300).reverse();
+    const stats = SP.netLogStats(netLog.list({ plugin: pluginId }));
+    const nameOf = (id) => RT.get(id)?.manifest?.name || id;
+    add(f, h('h2', {}, pluginId ? t('Ağ günlüğü — {name}', { name: nameOf(pluginId) }) : t('Eklenti ağ günlüğü')),
+      h('p', { class: 'muted' }, t('Bu cihazda tutulur; istek gövdesi, başlıklar ve adresin sorgu kısmı saklanmaz. En çok {n} kayıt, {d} gün.', { n: SP.NETLOG_MAX, d: SP.NETLOG_RETENTION_DAYS })),
+      Object.keys(stats).length ? h('p', {}, ...Object.entries(stats).map(([id, s]) => h('span', { style: 'margin-right:12px' }, h('b', {}, nameOf(id)), ': ', t('gönderilen {a}, engellenen {b}, reddedilen {c}', { a: s.sent, b: s.blocked, c: s.denied + s.cancelled })))) : null,
+      list.length ? h('div', { style: 'max-height:50vh;overflow:auto' }, h('table', { class: 'co-table', style: 'border-collapse:collapse;font-size:12px' },
+        h('thead', {}, h('tr', {}, ...[t('Zaman'), t('Eklenti'), t('Yöntem'), t('Adres'), t('Boyut'), t('Sonuç')].map((x) => h('th', { style: 'text-align:left;padding:2px 8px 2px 0' }, x)))),
+        h('tbody', {}, ...list.map((x) => h('tr', {},
+          h('td', { style: 'white-space:nowrap;padding-right:8px' }, new Date(x.at).toLocaleString(numLocale())),
+          h('td', { style: 'padding-right:8px' }, nameOf(x.plugin)),
+          h('td', { style: 'padding-right:8px' }, x.method),
+          h('td', { style: 'padding-right:8px;word-break:break-all' }, (x.origin || '—') + (x.path || '')),
+          h('td', { style: 'padding-right:8px' }, String(x.size)),
+          h('td', {}, `${NET_RESULT_TEXT[x.result] || x.result}${x.status ? ` (${x.status})` : ''}${x.reason ? ` · ${x.reason}` : ''}`)))))) : h('p', { class: 'muted' }, t('Kayıt yok.')),
+      h('div', { class: 'actions' },
+        btn(t('Günlüğü temizle'), async () => { resolve(null); close(); if (await confirmQ(t('Ağ günlüğünü temizle'), pluginId ? t('"{name}" eklentisinin ağ günlüğü silinsin mi?', { name: nameOf(pluginId) }) : t('Bütün eklentilerin ağ günlüğü silinsin mi?'), t('Temizle'))) { netLog.clear(pluginId); again = true; } }),
+        btn(t('Kapat'), () => { resolve(null); close(); }, 'btn primary')));
+  });
+  if (again) return netLogDialog(pluginId);
 }
 
 // ---------------------------------------------------------------- kurulum / kaldırma
@@ -442,10 +563,12 @@ async function managerDialog() {
         h('td', { style: 'max-width:200px;white-space:normal' }, perms),
         h('td', { style: 'max-width:200px;white-space:normal' }, m ? sigText(e) : '—'),
         h('td', { style: 'white-space:nowrap' },
-          m && !e.worker && e.status !== STATUS.disabled ? h('button', { class: 'btn small', type: 'button', title: t('İzin sor ve başlat'), onclick: go(async () => { await evaluate(e, { ask: false }); if (!e.worker && e.status === STATUS.pending) await consentFlow(e); }) }, '▶') : null,
+          m && !e.worker && e.status !== STATUS.disabled ? h('button', { class: 'btn small', type: 'button', title: t('İzin sor ve başlat'), onclick: go(async () => { await evaluate(e, { ask: false, manual: true }); if (!e.worker && e.status === STATUS.pending) await consentFlow(e); }) }, '▶') : null,
           e.worker ? h('button', { class: 'btn small', type: 'button', title: t('Durdur (bu oturum)'), onclick: go(() => stop(e)) }, '■') : null,
           m ? h('button', { class: 'btn small', type: 'button', title: t('İzinleri yeniden sor'), onclick: go(async () => { patchState(e.id, { hash: null }); stop(e); await evaluate(e, { ask: true }); }) }, t('İzinler')) : null,
           h('button', { class: 'btn small', type: 'button', title: t('Günlük'), onclick: go(() => queued(() => H().app.showText?.(t('{name} — günlük', { name: m?.name || e.id }), e.log.join('\n') || t('(boş)')))) }, '≡'),
+          m?.permissions.includes('network') ? h('button', { class: 'btn small', type: 'button', title: t('Ağ erişimi: {mode} — değiştirmek için tıklayın', { mode: netMode(e.id) === 'block' ? t('kapalı') : t('her istekte sor') }), onclick: go(() => { const nx = netMode(e.id) === 'block' ? 'ask' : 'block'; patchState(e.id, { netMode: nx }); toast(nx === 'block' ? t('{name}: ağ erişimi kapatıldı', { name: m.name }) : t('{name}: ağ erişimi her istekte sorulur', { name: m.name })); }) }, netMode(e.id) === 'block' ? t('Ağ: kapalı') : t('Ağ: sor')) : null,
+          m?.permissions.includes('network') ? h('button', { class: 'btn small', type: 'button', title: t('Ağ günlüğü'), onclick: go(() => netLogDialog(e.id)) }, t('Ağ günlüğü')) : null,
           (e.source.kind === 'folder' && D) || e.source.kind === 'idb' ? h('button', { class: 'btn small danger', type: 'button', title: t('Kaldır'), onclick: go(() => removePlugin(e)) }, '×') : null));
     });
     add(f, 
@@ -716,6 +839,8 @@ registerCommand(['SECURELOAD', 'GUVENLIYUKLE'], 'secureload');
 registerCommand(['TRUSTEDPATHS', 'GUVENILIRYOLLAR'], 'trustedpaths');
 registerCommand(['TRUSTEDKEYS', 'GUVENILIRANAHTARLAR'], 'trustedkeys');
 registerCommand(['LISPTRUST', 'LISPGUVEN'], 'lisptrust');
+registerCommand(['PLUGINNETLOG', 'EKLENTIAG', 'EKLENTIAGGUNLUGU'], 'pluginnetlog');
+registerAction('pluginnetlog', () => { netLogDialog().catch((err) => toast(err.message, true)); });
 registerAction('pluginmgr', () => { managerDialog().catch((err) => toast(err.message, true)); });
 registerAction('pluginload', () => { pickPackage().then((p) => p && installPackage(p.name, p.data)).catch((err) => toast(err.message, true)); });
 registerAction('trustedpaths', () => { securityDialog().catch((err) => toast(err.message, true)); });
@@ -753,7 +878,7 @@ registerInit(() => {
 
 // Yalnız birim testleri için (DOM'suz): kaynak keşfini taklit et, çalışma zamanı tablosunu ve güvenlik ayarını oku / ayarla
 export const __test = Object.freeze({
-  RT, refresh,
+  RT, refresh, netLog, start, stop, unresponsive, STATUS,
   setDiscover(fn) { discoverOverride = typeof fn === 'function' ? fn : null; },
   setSecureload(v) { SEC.secureload = P.normSecureload(v); svSecure.value = SEC.secureload; },
 });
