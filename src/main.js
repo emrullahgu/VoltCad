@@ -513,7 +513,11 @@ async function openBuffer(name, buffer, path = null) {
   } finally { busy(false); }
 }
 
-async function openFile(file) { await openAny(file.name, await file.arrayBuffer()); }
+async function openFile(file, handle = null) {
+  const buf = await file.arrayBuffer();
+  EXT.filePlatform?.opened?.({ name: file.name, data: buf, handle }); // pwa-dosya (yalnız web): tutamak + rızalı son dosya kopyası
+  await openAny(file.name, buf);
+}
 
 /** Uzantıya göre yönlendirme: DWG/DXF aç, PDF/CSV içe aktar, LSP yükle, SCR çalıştır */
 async function openAny(name, buffer, path = null) {
@@ -591,6 +595,11 @@ async function openDialog() {
     if (f) await openAny(f.name, f.data, f.path);
     return;
   }
+  const fp = EXT.filePlatform; // pwa-dosya: Chromium'da File System Access seçicisi; yoksa <input type=file> (iOS/Firefox/Safari)
+  if (fp?.openBackend?.() === 'fsa') {
+    const r = await fp.pickOpen({ accept: $('#fileInput').accept }).catch((err) => { console.warn('Dosya seçici', err); return undefined; });
+    if (r !== undefined) { if (r) await openFile(r.file, r.handle); return; }
+  }
   $('#fileInput').click();
 }
 $('#fileInput').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) openFile(f); e.target.value = ''; });
@@ -630,6 +639,15 @@ desktop?.rendererReady?.();
 // ---------- Kaydetme / dışa aktarma ----------
 function baseName() { return (app.fileName || 'cizim').replace(/\.(dwg|dxf)$/i, ''); }
 function download(name, data, type) {
+  if (EXT.filePlatform?.save) { platformSave({ name, data, type }); return; } // pwa-dosya: FSA kaydet / iOS Paylaş / indirme
+  downloadRaw(name, data, type);
+}
+/** pwa-dosya: web dosya katmanıyla kaydet → {how, name} | null (iptal ya da hata; hata bildirilir) */
+async function platformSave(opts) {
+  try { return await EXT.filePlatform.save({ ...opts, name: safeFileName(opts.name) }); }
+  catch (err) { console.error(err); toast(t('Dosya kaydedilemedi: {msg}', { msg: err.message }), true); return null; }
+}
+function downloadRaw(name, data, type) {
   const blob = data instanceof Blob ? data : new Blob([data], { type });
   const a = h('a', { href: URL.createObjectURL(blob), download: safeFileName(name) }); // her işletim sisteminde geçerli ad
   document.body.append(a); a.click(); a.remove();
@@ -642,6 +660,7 @@ async function saveBlob(name, data, type, filters) {
     if (p) toast(t('Kaydedildi: {path}', { path: p }));
     return p;
   }
+  if (EXT.filePlatform?.save) { const r = await platformSave({ name, data, type, filters }); return r ? r.name : null; } // pwa-dosya
   download(name, data, type);
   return name;
 }
@@ -659,6 +678,11 @@ async function saveDxf(saveAs, format = app.dxfFormat || '2004') {
       try { await desktop.saveFile({ path: p, data: writeDxf2004(doc), backup: false }); } catch (err) { console.error(err); toast(t('DXF yeniden yazılamadı: {msg}', { msg: err.message }), true); }
     }
     toast(`Kaydedildi (DXF ${format === 'r12' ? 'R12' : '2004'}): ` + p);
+  } else if (EXT.filePlatform?.save) { // pwa-dosya: FSA'da "Kaydet" aynı dosyaya yazar (Farklı kaydet yeniden sorar); iOS'ta Paylaş
+    const fmtName = format === 'r12' ? 'R12' : '2004';
+    const r = await platformSave({ name: def, data: txt, type: 'application/dxf', key: 'dxf', reuse: !saveAs, filters: [{ name: 'DXF (AutoCAD ' + fmtName + ')', extensions: ['dxf'] }] });
+    if (!r) return;
+    toast(r.how === 'fsa' ? t('Kaydedildi (DXF {fmt}): {name}', { fmt: fmtName, name: r.name }) : r.how === 'share' ? t('DXF {fmt} paylaşıldı: {name}', { fmt: fmtName, name: r.name }) : t('DXF {fmt} indirildi: {name}', { fmt: fmtName, name: r.name }));
   } else {
     download(def, txt, 'application/dxf');
     toast(`DXF ${format === 'r12' ? 'R12' : '2004'} indirildi: ` + def);
@@ -2112,8 +2136,10 @@ if (!desktop && 'serviceWorker' in navigator && (location.protocol === 'https:' 
 
 // Yüklenmiş PWA: işletim sisteminden DWG/DXF ile açma
 if (!desktop && 'launchQueue' in window) {
-  window.launchQueue.setConsumer(async (p) => { const fh = p.files?.[0]; if (fh) openFile(await fh.getFile()); });
+  window.launchQueue.setConsumer(async (p) => { const fh = p.files?.[0]; if (fh) openFile(await fh.getFile(), fh); });
 }
+// pwa-dosya (yalnız web): paylaşım hedefi (share_target) ve son dosyalar buradan açılır; indirme geri dönüşü
+EXT.filePlatform?.attach?.({ openAny: (name, buffer) => openAny(name, buffer), download: downloadRaw });
 
 // ---------- AutoLISP ----------
 const lispLog = [];

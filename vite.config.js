@@ -6,6 +6,7 @@ import preloadMain from './tools/vite-preload-main.mjs'; // i18n/core: boot.js �
 import copyLocales from './tools/vite-locales.mjs'; // i18n/misc: Electron ana süreci için dist/locales/<dil>/*.json
 import { OCCT_CACHE_NAME } from './src/brep/manifest.js'; // occt-runtime: kalıcı OCCT önbelleği adı
 import { SW_PRECACHE_EXCLUDE, buildPlan, budgetReport, swSource as pwaSwSource, fmtMB } from './src/pwa/plan.js'; // pwa-kabuk
+import { shareTargetSwSource } from './src/platform/files.js'; // pwa-dosya: Web Share Target POST alıcısı
 
 // occt-runtime (Dalga 4): OCCT yapıştırıcısı (public/wasm/occt/<sürüm>/) SW ön-önbellek listesine GİRMEZ; WASM zaten
 // kurulumda/public'te yok, ilk kullanımda onayla indirilir (src/brep/manifest.js). wasm/occt/ istekleri sürümden bağımsız,
@@ -17,7 +18,8 @@ export function swAssetList(files, extra = ['./', 'index.html', 'favicon.svg', '
 }
 /** service worker kaynağı (pwa-kabuk: katmanlı önbellek, onaylı güncelleme; şablon src/pwa/plan.js) */
 export function swSource(assets, version, opts = {}) {
-  return pwaSwSource(assets, version, { occtCacheName: OCCT_CACHE_NAME, ...opts });
+  // pwa-dosya (Dalga 4C): manifest share_target POST alıcısı şablonun SONUNA eklenir (şablondaki fetch dinleyicisi yalnız GET işler)
+  return pwaSwSource(assets, version, { occtCacheName: OCCT_CACHE_NAME, ...opts }) + shareTargetSwSource();
 }
 
 /** public/ altındaki dosyalar (göreli, '/' ayraçlı); wasm/occt/ planda zaten atlanır */
