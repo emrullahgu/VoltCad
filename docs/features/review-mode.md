@@ -1,0 +1,78 @@
+# Salt okunur inceleme modu
+
+Dalga 4, birim `inceleme-modu` (4C). Dayandığı birimler: `dokunmatik-kabuk`, `dokunmatik-jest` (ve `dokunmatik-palet`'in inceleme süzgeci). Çizimi telefonda ya da tablette, yanlışlıkla bir şey silmeden ya da taşımadan incelemeyi sağlar. Katmanlar açılıp kapatılır, ölçü alınır, paftalar arasında geçilir, 3B görünümde gezilir. Çizim değiştirilemez.
+
+## Ne gelir
+
+| Özellik | Açıklama |
+|---|---|
+| Salt okunur çizim | Mod açıkken yerel hiçbir değişiklik belgeye uygulanmaz. Bu, komutlardan, araç çubuğundan, jestlerden, eklentilerden ve LISP'ten gelen değişiklikler için de geçerlidir. Geri al ve yinele de kapalıdır. Böylece moddan önceki adımlar yanlışlıkla geri alınamaz. |
+| İnceleme çubuğu | Ekranın üstünde ≥ 44 px düğmeler bulunur: **Katman**, **Ölç** (DI), **Alan** (AA), **Sığdır**, pafta seçimi (Model + paftalar), **3B** ve **Çık**. |
+| Katman görünürlüğü | Katman panelindeki göz düğmeleri çalışır. İnceleme sırasında yapılan katman değişiklikleri geçicidir. Moddan çıkınca bütün katmanlar girişteki hâline döner (görünürlük, dondurma, kilit, renk). |
+| Ölçüm | Mesafe (DI), alan (AA, AN), nokta (ID), LIST, MEASUREGEOM ve MASSPROP komutları kullanılabilir. Nesne yakalama ayarı (OSNAP) da açıktır. |
+| Pafta ve 3B gezinme | Pafta seçimi, 3B görünüm, ViewCube, görsel stil (VSCURRENT), yakınlaştır, uzaklaştır ve büyüteç kullanılabilir. |
+| Telefonda kendiliğinden | Telefonda dosya açılınca mod kendiliğinden başlar (`VCREVIEWAUTO`). Boş yeni çizim "dosya açma" sayılmaz. |
+| Araç çubuğu | Mod açıkken araç çubuğunda yalnız izinli düğmeler görünür. |
+| Komut paleti | Dokunmatik palet yalnız izinli komutları listeler. İzin listesi bu birimden gelir. |
+
+## Komut ve değişkenler
+
+| Komut | Ne yapar |
+|---|---|
+| `INCELE` / `İNCELE` / `INCELEME` / `REVIEW` | Modu açar ya da kapatır. Mod açıkken de kullanılabilir. |
+
+| Değişken | Değer |
+|---|---|
+| `VCREVIEW` | Modun durumu: 0 kapalı, 1 açık. Oturumla sınırlıdır. `SETVAR` ya da bir eklenti bunu değiştirirse mod da açılır ya da kapanır. Dokunmatik palet bu değişkeni okur. |
+| `VCREVIEWAUTO` | Mod kendiliğinden ne zaman açılsın: 0 hiçbir zaman, **1 telefonda dosya açılınca (varsayılan)**, 2 her açılan dosyada. Kullanıcı tercihidir ve tarayıcıda saklanır. |
+
+## Komut sınıflaması
+
+Her komut ya **izinli** ya da **yasak** olarak sınıflanmıştır (`src/review/mode.js`, `REVIEW_ALLOW` / `REVIEW_DENY`). Sınıflama, takma adlarla değil iç komut adlarıyla yapılır. Kısıtlamalar (`gc:*`) ve sembol yerleştirme (`symbol:*`) ön ekle yasaktır.
+
+- **İzinli:** görünüm ve gezinme, ölçüm, sorgu ve seçim, karşılaştırma görünümü, belge dışı uygulama ayarları (dil, gizlilik, PWA, yardım, kısayollar) ve `INCELE`.
+- **Yasak:** çizimi değiştirebilen her komut. Bu, commit eden komutları da, `extData` / katman / sistem değişkeni yazanları da kapsar. Belge ayarını değiştirenler, dış dosya bağlayanlar, hesap sonucunu çizime yazanlar ve çizim verisini ağa gönderebilenler de yasaktır. Kuşkulu durumda komut yasaktır. Liste bilinçli olarak dar tutuldu.
+- **Sınıflanmamış komut** (yeni eklenti, LISP `C:` komutu, kullanıcı makrosu) çalışma anında yasak sayılır (varsayılan RET).
+
+`tests/review-mode.test.js`, bütün çekirdek komutlarını, eklenti takma adlarını, eylemlerini ve araçlarını sayar. Sınıflanmamış bir komut bu testi kırar. Yeni komut ekleyen birim onu iki listeden birine yazmalıdır.
+
+Çıktı komutları (PLOT, CSV/PDF raporları) da yasaktır. Bunların çoğu ayarlarını ya da sonucunu çizime yazar. İnceleme modunda pafta görüntülenir ama yazdırılmaz. Yazdırmak için moddan çıkın. Bu sınırın gevşetilmesi ayrı bir karardır.
+
+## Nasıl çalışır (iki katman)
+
+1. **Komut süzgeci.** `src/ext/review.js`, `editor.run`'ı sarar. Yazılan komut, Editor ile aynı sırayla iç ada çevrilir: önce kullanıcı takma adı (ALIASEDIT), sonra çekirdek takma adı, sonra eklenti takma adı. Ad izinli değilse komut çalışmaz ve "İnceleme modunda bu komut kullanılamaz: …" iletisi çıkar.
+2. **Belge koruması (asıl güvence).** `CadDocument.prototype.commit`, `undo` ve `redo` sarılır (`installCommitGuard`). Mod açıkken yerel `commit` hiçbir şey yapmaz. UID damgası, değişikliklerin uygulanması, kısıt çözümü, eklenti işlem kancaları, geri alma yığını, `dirty`, commit kancaları ve `change` olayı çalışmaz. `addEntities` ve `deleteIds` de commit üzerinden geçtiği için korunur. Süzgeçten kaçan her yol (araç çubuğu, tutamaç sürükleme, iki parmakla geri al jesti, eklenti, ajan önerisi, LISP) bu katmanda durur. Ret iletisi 1,5 saniyede bir kez gösterilir.
+
+Ortak çalışmada başka eşten gelen değişiklikler (`commit(…, {remote: true})`) uygulanmaya devam eder. İnceleyen kişi canlı çizimi izleyebilir, kendisi değiştiremez.
+
+## Cihaz algılama
+
+Telefon şöyle tanımlanır: birincil işaretçi kaba (`(pointer: coarse)`) ve ekranın **kısa kenarı ≤ 560 CSS px**. 560 px, dokunmatik kabuğun telefon eşiğidir (`src/touch/sheet.js` `layoutMode`). Burada genişlik yerine kısa kenar kullanılır. Böylece yatay tutulan telefon (ör. 844 × 390) da telefon sayılır. Fareyle kullanılan dar tarayıcı penceresi telefon sayılmaz. Dokunmatik ekranlı dizüstü bilgisayar da (fare birincil işaretçiyse) telefon sayılmaz.
+
+Plan §6 K-M1 ("telefon her zaman inceleme modunda mı açılsın, tablette düzenlemeye geç düğmesi olsun mu") için kalın önerilen bir seçenek yoktu. Kabul ölçütü ("telefonda dosya açılınca mod kendiliğinden başlar") uygulandı. Kalan kısım şöyle çözüldü:
+
+- Varsayılan yalnız telefondur.
+- Tablette mod kendiliğinden açılmaz, `INCELE` ile açılır.
+- **Çık** düğmesi her cihazda vardır ve düzenlemeye geçer.
+- `VCREVIEWAUTO` ile davranış değiştirilebilir.
+
+Kullanıcı aksini isterse bu varsayılan değişir.
+
+## Gizlilik
+
+Bu birim ağa hiçbir şey göndermez ve çıkış hedefi kaydetmez. Kalıcı olarak yalnız `VCREVIEWAUTO` tercihi tarayıcıda saklanır.
+
+## Sınırlar
+
+- Doğrudan `extData` ya da katman tablosu yazan eklenti kodu commit'ten geçmez. Böyle komutlar yasak listesindedir. Katman tablosu çıkışta anlık görüntüden geri yüklenir. Komut süzgecinin dışında doğrudan `extData` yazan bir eklenti yine de belgeyi değiştirebilir. Bu durumun tek çaresi o eklentinin komutunu yasak listesinde tutmaktır.
+- İnceleme sırasında başka dosya açılırsa mod açık kalır. Katman anlık görüntüsü yeni çizime geçer.
+- Komut satırına yazılan sistem değişkeni adları (ör. `OSMODE`) da süzgeçte durur. İnceleme modunda değişken okumak ya da yazmak için moddan çıkın.
+- Gerçek telefon ve tablette elle sınama henüz yapılmadı (**doğrulanmalı**). Otomatik testler cihaz algılamayı ve load olayıyla kendiliğinden başlatmayı taklit ortamında sınar.
+
+## Dosyalar
+
+| Dosya | İçerik |
+|---|---|
+| `src/review/mode.js` | Saf mantık: komut sınıflaması, ad çözümleme, commit koruması, katman anlık görüntüsü, cihaz algılama, kendiliğinden başlatma kararı. DOM yoktur. |
+| `src/ext/review.js` | Arayüz: `INCELE` komutu, değişkenler, inceleme çubuğu, araç çubuğu süzgeci, `editor.run` sarması, load olayı. |
+| `tests/review-mode.test.js` | Sınıflama eksiksizliği, commit koruması (gerçek `CadDocument`), katman geri yükleme, süzgeç, cihaz algılama, kendiliğinden başlatma. |
