@@ -125,7 +125,7 @@ async function showPlatform() {
       h('h2', {}, t('Dosya platformu')),
       h('p', {}, t('Açma: {open}. Kaydetme: {save}.', { open: backendLabel(svc.openBackend()), save: backendLabel(svc.saveBackend()) })),
       h('ul', {}, ...capabilityRows(caps).map((r) => h('li', {}, (r.ok ? '✓ ' : '✗ ') + capLabel(r.key)))),
-      caps.ios ? h('p', { class: 'muted' }, t('iPhone/iPad: dosyalar her zaman kopya olarak açılır; kaydetme Paylaş sayfasıyla yapılır ("Dosyalar\'a Kaydet").')) : null,
+      ...(caps.ios ? [h('p', { class: 'muted' }, t('iPhone/iPad: dosyalar her zaman kopya olarak açılır; kaydetme Paylaş sayfasıyla yapılır ("Dosyalar\'a Kaydet").'))] : []),
       h('p', { class: 'muted' }, t('Dosyalarınız bu cihazda kalır; VoltCAD hiçbir dosyayı sunucuya göndermez.')),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat'))));
   });
