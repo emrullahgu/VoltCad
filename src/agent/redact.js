@@ -227,6 +227,11 @@ export function createRedactor(settings = {}) {
           const mm = /^([ \t]*)([\p{L}\p{N}][\p{L}\p{N}\-\/.]*[\p{L}\p{N}]|[\p{L}\p{N}])(.*)$/u.exec(value);
           if (mm && /\p{N}/u.test(mm[2])) return label + sep + mm[1] + maskLabeled(kind, mm[2]) + mm[3];
         }
+        // ad alanında baştaki büyük harfli ad dizisi gizlenir ("ÇİZEN: Ahmet Yılmaz kim?" → "[AD_1] kim?"); yoksa değerin tamamı
+        if (kind === 'name') {
+          const mm = new RegExp(String.raw`^([ \t]*)(${NAME_SEQ})(?![\p{L}])(.*)$`, 'u').exec(value);
+          if (mm && mm[3].trim()) return label + sep + mm[1] + maskLabeled(kind, mm[2]) + mm[3];
+        }
         return label + sep + maskLabeled(kind, value);
       });
     }
