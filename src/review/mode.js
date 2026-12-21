@@ -257,7 +257,7 @@ export const REVIEW_DENY = Object.freeze([
   // vfdload.js
   'vfdload', 'vfdloadcsv',
   // xref.js
-  'xrefpalette', 'xattach', 'xrefreload', 'xrefunload', 'xrefdetach', 'xrefbind', 'xrefcmd', 'xclip',
+  'xrefpalette', 'xrefreload', 'xrefunload', 'xrefdetach', 'xrefbind', 'xrefcmd', 'xclip',
   // eklenti eylem/araçları (takma adsız)
   'eplanSchemRules', 'overkilldlg', 'undoopts', 'palblock', 'arclabelplace', 'blockifybase', 'cabinetplace',
   'vwireplace', 'cabviewsplace', 'countpick', 'earthgridpick', 'lps_rodplace', 'lps_secrodplace', 'lps_downpick',
