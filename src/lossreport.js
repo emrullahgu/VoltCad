@@ -1,0 +1,99 @@
+// Ü2.1 kayıp raporu (saf mantık, DOM yok — arayüz: src/ext/lossreport.js).
+//  - Açılış: VoltCAD'in tam çizemediği nesneler (OLE yer tutucu, gösterilemeyen proxy/ACIS/bilinmeyen tür, yalnız çerçevesi çizilen
+//    resim, hücre ızgarasından çizilen tablo).
+//  - Kayıt (DXF 2004): korunan (ham/özgün veriyle), dönüştürülen (başka nesne türüyle) ve kaybolan nesneler; atılan uzantı
+//    sözlükleri ve XDATA. Tahmin, src/dxf2004.js + src/dxfpass.js yazım kurallarının aynısıdır (testlerle eşlenir).
+import { tess, I } from './geometry.js';
+import { registry as EXT } from './ext-api.js';
+import { passOptions, rawHasData, passUnmodified, satBody } from './dxfpass.js';
+import { isOle, oleHasData, oleInfo } from './ole.js';
+
+const ACIS = new Set(['3DSOLID', 'REGION', 'BODY', 'SURFACE', 'EXTRUDEDSURFACE', 'LOFTEDSURFACE', 'REVOLVEDSURFACE', 'SWEPTSURFACE', 'PLANESURFACE', 'NURBSURFACE']);
+/** geometry.js tess'in kendi çizdiği türler (diğerleri için tesselasyon denenir) */
+const DRAWN = new Set(['LINE', 'CIRCLE', 'ARC', 'ELLIPSE', 'LWPOLYLINE', 'POLYLINE2D', 'POLYLINE3D', 'POLYLINE_MESH', 'POLYLINE_PFACE', 'POLYFACE_MESH',
+  'SPLINE', 'POINT', 'SOLID', 'TRACE', '3DFACE', 'TEXT', 'ATTDEF', 'ATTRIB', 'MTEXT', 'INSERT', 'MINSERT', 'DIMENSION', 'ARC_DIMENSION',
+  'LARGE_RADIAL_DIMENSION', 'HATCH', 'LEADER', 'MULTILEADER', 'MLEADER', 'WIPEOUT', 'MLINE', 'XLINE', 'RAY', 'VSOLID']);
+/** dxf2004.js çekirdeğinin aynı türle yazdığı türler */
+const SAME = new Set(['LINE', 'CIRCLE', 'ARC', 'ELLIPSE', 'LWPOLYLINE', 'POLYLINE2D', 'POLYLINE3D', 'SPLINE', 'POINT', 'SOLID', 'TRACE', '3DFACE',
+  'TEXT', 'MTEXT', 'ATTDEF', 'ATTRIB', 'INSERT', 'HATCH', 'XLINE', 'RAY', 'DIMENSION', 'ARC_DIMENSION']);
+
+/** Model + paftalar + blok tanımlarındaki nesneler (her nesne bir kez) */
+export function* allEntities(doc) {
+  const seen = new Set();
+  const one = function* (e) { if (e && typeof e === 'object' && !seen.has(e)) { seen.add(e); yield e; } };
+  for (const it of doc?.items?.values?.() || []) yield* one(it?.e);
+  for (const L of doc?.layouts || []) for (const e of (L?._doc ? [...L._doc.items.values()].map((x) => x.e) : L?.entities || [])) yield* one(e);
+  for (const b of doc?.blocks?.values?.() || []) for (const e of b?.entities || []) yield* one(e);
+}
+
+const bump = (o, k) => { o[k] = (o[k] || 0) + 1; };
+const hasRaw = (e) => !!(e?._pass?.raw && rawHasData(e.type, e._pass.raw) && !e._pass.noData);
+const tableDrawable = (e) => Array.isArray(e.columnWidthArr) && e.columnWidthArr.length > 0 && Array.isArray(e.rowHeightArr) && e.rowHeightArr.length > 0;
+
+/** Tesselasyonun ürettiği ilkeller: {real, ph} sayıları (hata → 0) */
+function drawCount(e, doc) {
+  const out = [];
+  try { tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles }, out); } catch { /* çizilemedi */ }
+  let ph = 0;
+  for (const p of out) if (p.ph) ph++;
+  return { real: out.length - ph, ph };
+}
+
+/**
+ * Açılış raporu: {total, items: {tür: {placeholder, hidden, frame, grid}}}.
+ * placeholder: yer tutucu çizildi (OLE); hidden: hiç çizilmedi; frame: yalnız çerçeve (dış resim); grid: tablo hücrelerden çizildi.
+ */
+export function openReport(doc) {
+  const items = {};
+  let total = 0;
+  const add = (type, how) => { (items[type] ||= {}); bump(items[type], how); total++; };
+  for (const e of allEntities(doc)) {
+    const t = e.type;
+    if (!t) continue;
+    if (isOle(e)) { add(t, oleInfo(e) ? 'placeholder' : 'hidden'); continue; }
+    if (t === 'IMAGE') { if (!e._src) add(t, 'frame'); continue; }
+    if (t === 'ACAD_TABLE') { add(t, tableDrawable(e) ? 'grid' : 'hidden'); continue; } // bloğu çözülemeyen tablo (çözülen INSERT olur)
+    if (DRAWN.has(t) || t === 'VIEWPORT') continue;
+    const n = drawCount(e, doc);
+    if (!n.real) add(t, n.ph ? 'placeholder' : 'hidden');
+  }
+  return { total, items };
+}
+
+/**
+ * Kayıt raporu (DXF 2004): {kept, converted, lost: {tür: adet}, xdict, xdata, nod}.
+ * pass: DXFPASS (bilinmeyen veri yazılsın mı). mleaderNative: MLEADERDXF = 1.
+ */
+export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = true } = {}) {
+  const r = { kept: {}, converted: {}, lost: {}, xdict: 0, xdata: 0, nod: 0 };
+  for (const e of allEntities(doc)) {
+    const t = e.type, p = e._pass;
+    if (!t || t === 'VIEWPORT' || e._src) continue; // altlık resim .vcad ile saklanır (DXF'e gömülemez — ayrı uyarı)
+    if (p && typeof p === 'object') {
+      if (p.objs && (!pass || !passUnmodified(e) || (e._xf && (p.raw || p.sat)))) r.xdict++;
+      if (p.xd?.length && !pass) r.xdata++;
+    }
+    if (isOle(e)) { (p?.raw ? pass && hasRaw(e) : oleHasData(e)) ? bump(r.kept, t) : bump(r.lost, t); continue; } // ham: dxfpass, değilse DWG verisi
+    if (ACIS.has(t)) { pass && (hasRaw(e) || (p?.sat && satBody(t, p.sat))) ? bump(r.kept, t) : bump(r.lost, t); continue; }
+    if (p?.raw) { // proxy, özel sınıf, TOLERANCE/SHAPE/SECTION/UNDERLAY…
+      if (pass) { hasRaw(e) ? bump(r.kept, t) : bump(r.lost, t); continue; }
+      // u2-1-ole-fix: DXFPASS = 0 → ham gövde yazılmaz, dxf2004.js varsayılan yolu (writeExploded) çizilebileni patlatarak yazar
+      drawCount(e, doc).real ? bump(r.converted, t) : bump(r.lost, t); continue;
+    }
+    if (t === 'ACAD_PROXY_ENTITY') { bump(r.lost, t); continue; } // DWG kaynağı: proxy verisi yazılamıyor (Ü2.7)
+    if (t === 'ACAD_TABLE') { tableDrawable(e) ? bump(r.converted, t) : bump(r.lost, t); continue; }
+    if ((t === 'MULTILEADER' || t === 'MLEADER') && !(mleaderNative && e._ml && !e._xf)) { bump(r.converted, t); continue; }
+    if (t === 'IMAGE' || t === 'WIPEOUT' || t === 'MLINE' || t === 'LEADER' || t === 'LARGE_RADIAL_DIMENSION') { bump(r.converted, t); continue; }
+    if (SAME.has(t) || t === 'VSOLID' || (t === 'MULTILEADER' || t === 'MLEADER')) continue;
+    if (EXT.entityTess?.[t] || DRAWN.has(t)) { bump(r.converted, t); continue; }
+    if (drawCount(e, doc).real) bump(r.converted, t); else bump(r.lost, t);
+  }
+  if (pass && doc?._passNod?.keys) r.nod = Object.keys(doc._passNod.keys).length;
+  return r;
+}
+
+const sum = (o) => Object.values(o || {}).reduce((a, b) => a + b, 0);
+/** Raporda kullanıcıya gösterilecek bir şey var mı */
+export const openHasIssues = (r) => r?.total > 0;
+export const saveHasIssues = (r) => !!r && (sum(r.lost) + sum(r.converted) + r.xdict + r.xdata) > 0;
+export const totalOf = sum;

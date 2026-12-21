@@ -146,7 +146,8 @@ Ek ayrıntılar:
 - Çok büyük (20 000+ nesne) sözlük ağaçları kısmen saklanır.
 - Tutamaç eşlemesi tutamaç dizgisiyle yapılır: yeniden numaralanan bir blok varlığına (ör. XREF içeriği) aynı blok içinden giden işaretçi, aynı tutamacı taşıyan model nesnesine çözülür.
 - İşaretçi, yazımda atlanan (ör. verisi okunamayan ham) bir nesneye gidiyorsa yine o tutamaçla yazılır (boşta başvuru; AutoCAD AUDIT düzeltir).
-- Nesne dışı OBJECTS verisi saklanmaz: kök sözlükteki üçüncü taraf girdileri, görsel stiller, malzemeler, çizim ayarları. Bu sürümün kapsamı dışındadır.
+- Kök sözlük (NOD) girdileri Ü2.1'den beri korunur: başka uygulamaların sözlükleri, `ACAD_DATALINK`, PDF/DWF/DGN alt kayıt tanımları, `ACAD_IMAGE_DICT`… (ayrıntı: [ole.md](ole.md)). VoltCAD'in kendi kurduğu girdiler (`ACAD_GROUP`, `ACAD_LAYOUT`, `ACAD_TABLESTYLE`, `ACAD_MLEADERSTYLE`, görsel stiller, malzemeler, çizim ayarları, `VOLTCAD_*`) kaynaktan taşınmaz; bunlar Ü2.3'ün ("kaynak belge + yama") kapsamındadır.
+- Ü2.1'den beri `TOLERANCE`, `SHAPE`, `SECTION`, `PDFUNDERLAY`, `DWFUNDERLAY`, `DGNUNDERLAY` ham saklanır (eskiden yazılamadıkları hâlde ham tutulmuyor ve kayıtta siliniyorlardı). Ham varlığın sahip olduğu (`360`) nesneler de onunla birlikte yazılır.
 - Kaynak: AutoCAD DXF Reference (2004 ve 2018), bölümler "Group Code Value Types", "Common Group Codes for Entities", "Extended Data", "Extension Dictionary and Persistent Reactors", "HEADER Section Group Codes ($HANDSEED)". Metin kopyalanmadı.
 
 ## Testler
@@ -160,6 +161,7 @@ Ek ayrıntılar:
   - Özel sınıflı / CLASS'sız ham varlıktan sonra eklenen ve kopyalanan nesneler yeniden açılışta kaybolmaz.
   - XREF blok varlığı ile aynı tutamaçlı model nesnesi tutamacını ve XDATA işaretçilerini korur.
   - Şablonla çakışan tutamaçlı nesneye giden 1005 işaretçisi yeni tutamaca yönlenir.
+- `tests/u2-1-ole.test.js` (Ü2.1): OLE2FRAME, ACAD_TABLE, ACAD_PROXY_ENTITY, TOLERANCE, PDFUNDERLAY + tanım, 360 nesnesi, yabancı XDATA ve NOD sözlükleriyle sentetik DXF gidiş-dönüşü; DWG OLE2FRAME → DXF; kayıp raporu.
 - `tests/dxfident.test.js`:
   - Tutamaç normalleştirme; commit'te kalıcı tutamaç; geri al/yinele.
   - Kopyada yeni tutamaç ve UID; çakışma ve devralma.

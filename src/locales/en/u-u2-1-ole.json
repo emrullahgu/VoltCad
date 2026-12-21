@@ -1,0 +1,52 @@
+{
+  "MLEADER DXF yazımı: 1 yerel MULTILEADER (varsayılan, AutoCAD gibi), 0 LEADER + MTEXT / INSERT (eski programlarla uyumlu)": "MLEADER DXF output: 1 native MULTILEADER (default, like AutoCAD), 0 LEADER + MTEXT / INSERT (compatible with older programs)",
+  "DXF kaydında varsayılan olarak yerel MULTILEADER ve MLEADERSTYLE nesneleri yazılır; MLEADERDXF = 0 ile LEADER + MTEXT / INSERT yazılır.": "By default, DXF saves write native MULTILEADER and MLEADERSTYLE objects; with MLEADERDXF = 0, LEADER + MTEXT / INSERT is written.",
+  "Açılışta görüntülenemeyen nesneler (proxy, OLE, ACIS…) için bilgi göster: 1 göster (AutoCAD varsayılanı), 0 gösterme": "Show information about objects that cannot be displayed (proxy, OLE, ACIS…) when opening: 1 show (AutoCAD default), 0 do not show",
+  "PROXYNOTICE 0 ya da 1 olmalı": "PROXYNOTICE must be 0 or 1",
+  "yer tutucu": "placeholder",
+  "gösterilemiyor": "not displayed",
+  "yalnız çerçeve": "frame only",
+  "hücrelerden çizildi": "drawn from cells",
+  "{n} nesne tam görüntülenemiyor: {list}. Ayrıntı ve kayıtta korunma durumu: DOSYARAPORU": {
+    "one": "{n} object cannot be fully displayed: {list}. Details and whether it is kept on save: FILEREPORT",
+    "other": "{n} objects cannot be fully displayed: {list}. Details and whether they are kept on save: FILEREPORT"
+  },
+  "kaybolan: {list}": "lost: {list}",
+  "dönüştürülen: {list}": "converted: {list}",
+  "{n} uzantı sözlüğü atıldı (nesne değişti)": {
+    "one": "{n} extension dictionary dropped (object changed)",
+    "other": "{n} extension dictionaries dropped (objects changed)"
+  },
+  "{n} nesnenin XDATA'sı yazılmadı (DXFPASS = 0)": {
+    "one": "XDATA of {n} object not written (DXFPASS = 0)",
+    "other": "XDATA of {n} objects not written (DXFPASS = 0)"
+  },
+  "DXF kayıp raporu — {parts}. Ayrıntı: DOSYARAPORU": "DXF loss report — {parts}. Details: FILEREPORT",
+  "Dosya uyumluluk raporu": "File compatibility report",
+  "Görüntüleme": "Display",
+  "Tüm nesneler görüntülenebiliyor.": "All objects can be displayed.",
+  "DXF 2004 kaydı": "DXF 2004 save",
+  "Korunur": "Kept",
+  "Dönüştürülür": "Converted",
+  "Kaybolur": "Lost",
+  "Özel nesne yok: tüm nesneler aynı türle yazılır.": "No special objects: all objects are written with the same type.",
+  "{n} kök sözlük girdisi (başka uygulama verisi, DATALINK, alt kayıt tanımları) korunur.": {
+    "one": "{n} named object dictionary entry (other applications' data, DATALINK, underlay definitions) is kept.",
+    "other": "{n} named object dictionary entries (other applications' data, DATALINK, underlay definitions) are kept."
+  },
+  "{n} nesnenin uzantı sözlüğü atılır (nesne değişti).": {
+    "one": "The extension dictionary of {n} object is dropped (object changed).",
+    "other": "The extension dictionaries of {n} objects are dropped (objects changed)."
+  },
+  "{n} nesnenin XDATA'sı yazılmaz (DXFPASS = 0).": {
+    "one": "XDATA of {n} object is not written (DXFPASS = 0).",
+    "other": "XDATA of {n} objects is not written (DXFPASS = 0)."
+  },
+  "OLE nesneleri (gömülü Excel/Word) içerikleri çizilemediği için çerçeve ve etiketle gösterilir; veri DXF kaydında aynen korunur. DWG (R2000) kaydında OLE, proxy ve ACIS nesneleri korunmayabilir — AutoCAD'e DXF ile dönmek daha güvenlidir.": "OLE objects (embedded Excel/Word) are shown as a labelled frame because their content cannot be drawn; the data is kept unchanged in DXF saves. DWG (R2000) saves may not keep OLE, proxy and ACIS objects — returning to AutoCAD via DXF is safer.",
+  "Dosya uyumluluk raporu (OLE, proxy, kayıp)": "File compatibility report (OLE, proxy, losses)",
+  "OLE nesnesi: Excel tablosu": "OLE object: Excel worksheet",
+  "OLE nesnesi: Word belgesi": "OLE object: Word document",
+  "OLE nesnesi: resim": "OLE object: picture",
+  "OLE nesnesi: {client}": "OLE object: {client}",
+  "OLE nesnesi": "OLE object"
+}
