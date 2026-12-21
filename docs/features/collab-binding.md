@@ -80,7 +80,8 @@ Ayrıntılı başarım tezgâhı ve 300 bin nesne ölçümü collab-sim-tests bi
 - Commit dışında nesneyi yerinde değiştiren eklenti kodu fark edilmez. Bu durumda `resync()` çağrılmalıdır. Commit dışında eklenen nesne ise sıra denetiminde yakalanır ve yazılır.
 - Uzak eklemede DXF tutamacı (handle) çakışması düzeltilmez. Düzeltilseydi eşler ayrışırdı. DXF yazımı kendi tutamaç denetimini yapar.
 - Uzak adım, bir komut sürerken (ör. tutamaçla sürükleme) gelebilir. Komutun kendi önizlemesiyle çakışmayı oturum arayüzü (collab-session-ui) yönetir.
-- `src/ext/actrec.js` (eylem kaydı) uzak adımda oluşturulan nesneleri de kayda not edebilir. `src/ext/devices.js` uzak adımı yok sayar. Diğer kancalar yalnız önbellek temizler.
+- `src/ext/actrec.js` (eylem kaydı) uzak adımda oluşturulan nesneleri kayda almaz. `src/ext/devices.js` uzak adımı yok sayar. Diğer kancalar yalnız önbellek temizler.
+- İşlem günlüğünde uzak adımın kullanıcı alanı kaynak eşin etiketidir (`remotePeer`), komut alanı boştur. Yerel kullanıcının adı ve o an açık olan aracı uzak adıma yazılmaz.
 - Yerel geri alma, başka eşin sonradan değiştirdiği nesneyi eski hâline döndürür. Seçici geri alma collab-undo birimindedir.
 - Kısıt çözümü yalnız yazan eşte çalışır. Tek onarım kiracısı ve değişmezler collab-invariants birimindedir.
 

@@ -107,11 +107,13 @@ export class Journal {
     if (!this.enabled) return null;
     const kind = ctx.kind || 'commit';
     const { ops, counts, truncated } = stepToOps(ctx.op, kind === 'undo' ? 'before' : 'after', this.o.opsLimit);
+    // uzak adımı bu makinenin kullanıcısı yapmadı: kullanıcı alanı kaynak eşin etiketidir (yoksa boş)
+    const peer = kind === 'remote' && (ctx.op?.peer ?? ctx.peer) != null ? String(ctx.op?.peer ?? ctx.peer) : null;
     return this.add({
       kind, label: ctx.op?.label ?? ctx.label ?? '', cmd: ctx.op?.hooks?.journal?.cmd ?? ctx.cmd ?? null, // İşlem API çağrısının komut adı önceliklidir
-      space: ctx.space || 'model', docKey: ctx.docKey || '', docName: ctx.docName || '', user: ctx.user ?? this.user,
+      space: ctx.space || 'model', docKey: ctx.docKey || '', docName: ctx.docName || '', user: ctx.user ?? (kind === 'remote' ? (peer ?? '') : this.user),
       counts, ops, truncated,
-      ...(kind === 'remote' && (ctx.op?.peer ?? ctx.peer) != null ? { peer: String(ctx.op?.peer ?? ctx.peer) } : {}),
+      ...(peer != null ? { peer } : {}),
     });
   }
 

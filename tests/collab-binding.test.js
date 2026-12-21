@@ -146,7 +146,7 @@ test('B ters yönde de çalışır; B\'nin kendi adımı yalnız B\'nin geri al 
 test('işlem günlüğü: uzak adım kind "remote", ileri yönde işlemler, peer alanı, "Uzak:" metni', () => {
   assert.ok(JOURNAL_KINDS.includes('remote'));
   const { peers: [a, b] } = session(2);
-  const j = new Journal({ session: 'jtest' });
+  const j = new Journal({ session: 'jtest', user: 'yerel' });
   const off = registerCommitHook(({ doc, kind, op }) => { if (doc === b.doc) j.record({ kind, op, docKey: 'k' }); });
   try {
     const [id] = a.doc.addEntities('Çizgi', [line(0, 0)]);
@@ -154,6 +154,10 @@ test('işlem günlüğü: uzak adım kind "remote", ileri yönde işlemler, peer
     const ens = j.list();
     assert.equal(ens.length, 2);
     assert.ok(ens.every((e) => e.kind === 'remote' && e.peer === 'peer'));
+    assert.ok(ens.every((e) => e.user === 'peer'), 'uzak adımın kullanıcısı yerel kullanıcı değil, kaynak eştir');
+    // peer etiketi yoksa kullanıcı boş kalır (yerel ad yazılmaz); yerel adım yine yerel kullanıcıyla
+    assert.equal(j.record({ kind: 'remote', op: { label: 'x', changes: [] } }).user, '');
+    assert.equal(j.record({ kind: 'commit', op: { label: 'y', changes: [] } }).user, 'yerel');
     assert.equal(ens[0].ops[0].op, 'add');
     assert.equal(ens[1].ops[0].op, 'mod');
     assert.equal(ens[1].ops[0].entity.colorIndex, 3);
