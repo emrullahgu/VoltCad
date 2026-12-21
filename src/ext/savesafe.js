@@ -10,12 +10,16 @@
 // (bkz. src/ext/checkout.js, electron/main.cjs). Ağ erişimi yok.
 import { registerCommand, registerAction, registerSysvar, registerInit, getSysvar, getHost } from '../ext-api.js';
 import { encodeVcad } from '../vcadfile.js';
-import { newSessionKey, autosaveDue, recoveryRows, recoveredName, fmtSize, SAVETIME_DEFAULT, SAVETIME_MAX } from '../savesafe.js';
+import { newSessionKey, autosaveDue, recoveryRows, recoveredName, fmtSize, SAVETIME_DEFAULT, SAVETIME_MAX, shouldAutoOpen, seenAfterShow, parseSeen } from '../savesafe.js';
 import { t } from '../i18n.js';
 
 const NS = 'savesafe';
 const desktop = () => (typeof window !== 'undefined' && window.desktop && typeof window.desktop.call === 'function' ? window.desktop : null);
 const S = { key: newSessionKey(), dirtySince: null, lastWrite: 0, file: '', dir: '', writing: false, shownAtStart: false };
+// açılışta gösterilmiş .sv$ listesi (dosya|zaman): yönetici yalnız yeni bir çökme kalıntısı varsa kendiliğinden açılır
+const SEEN_KEY = 'voltcad.drm.seen';
+function loadSeen() { try { return parseSeen(localStorage.getItem(SEEN_KEY)); } catch { return []; } }
+function saveSeen(rows) { try { localStorage.setItem(SEEN_KEY, JSON.stringify(seenAfterShow(rows))); } catch { /* depolama kapalı */ } }
 
 registerSysvar('SAVETIME', { type: 'int', init: SAVETIME_DEFAULT, min: 0, max: SAVETIME_MAX, scope: 'registry',
   desc: t('Otomatik kayıt aralığı (dakika; 0 kapalı). Masaüstünde .sv$ dosyasına yazılır') });
@@ -66,6 +70,13 @@ registerInit((H) => {
   if (!D || typeof window === 'undefined') return; // tarayıcı: IndexedDB kurtarması (main.js) yeterli
   D.call(NS, 'info', null).then((r) => { S.dir = r?.dir || ''; }).catch(() => {});
   H.modelDoc?.on?.((k) => { if (k === 'load') { removeCurrent(); S.key = newSessionKey(); S.dirtySince = null; S.lastWrite = 0; } });
+  // kayıtta .bak yedeği alınamadı (salt okunur / başka programda açık .bak): çizim kaydedildi, kullanıcı uyarılır
+  try {
+    D.onExternalChange?.((ev) => {
+      if (ev?.kind !== 'backup-failed') return;
+      setTimeout(() => toast(t('.bak yedeği alınamadı ({error}): {bak} — çizim yine de kaydedildi.', { error: ev.error || '?', bak: ev.bak || '?' }), true), 1500);
+    });
+  } catch { /* yok */ }
   const tv = setInterval(tick, 15000);
   tv?.unref?.();
   // açılışta önceki oturumdan kalan .sv$ varsa yönetici açılır (IndexedDB kurtarma sorusundan sonra)
@@ -81,10 +92,11 @@ async function openManager(manual) {
   try { list = await D.call(NS, 'list', null); } catch (err) { if (manual) toast(t('Otomatik kayıt klasörü okunamadı: {msg}', { msg: err?.message || err }), true); return; }
   const rows = recoveryRows(list);
   if (!manual) {
-    if (S.shownAtStart || !rows.length) return;
+    if (S.shownAtStart || !rows.length || !shouldAutoOpen(rows, loadSeen())) return;
     // başka bir pencere (ör. IndexedDB kurtarma sorusu) açıksa kapanmasını bekle
     if (document.getElementById('dlg')?.open || document.getElementById('busy')?.classList.contains('on')) { setTimeout(() => openManager(false), 800); return; }
     S.shownAtStart = true;
+    saveSeen(rows); // bir sonraki açılışta aynı dosyalar için yeniden açılmaz (DRAWINGRECOVERY ile her zaman açılır)
   }
   if (manual && !rows.length) { toast(t('Kurtarılacak çizim yok (otomatik kayıt klasörü: {dir})', { dir: S.dir || '?' })); return; }
   const h = H.h;

@@ -51,8 +51,10 @@ function writeSynced(fsx, file, data) {
 }
 
 /**
- * Güvenli kayıt. Dönüş {path, backup: .bak yolu | null, atomic: boolean}.
+ * Güvenli kayıt. Dönüş {path, backup: .bak yolu | null, atomic: boolean, backupError: hata kodu | null}.
  *   backup: true (varsayılan) → hedef varsa ve çizimse önce .bak alınır (o da atomik: kopya → geçici → yeniden adlandırma)
+ *   .bak alınamazsa (salt okunur ya da başka programda açık .bak, izin yok) kayıt yine yapılır — AutoCAD gibi; yedek en iyi
+ *   çabadır. backup:null, backupError:'EPERM' gibi döner; çağıran kullanıcıyı uyarır.
  * Hedef bir sembolik bağlantıysa bağlantının gösterdiği dosyaya yazılır (bağlantı korunur).
  * Yeniden adlandırma kalıcı olarak başarısız olursa (ör. dosya başka programda açık ve paylaşım silmeye kapalı)
  * .bak alındıktan sonra geçici dosyanın içeriği hedefe kopyalanır (atomic:false); geçici dosya her durumda silinir.
@@ -64,24 +66,27 @@ function safeWrite(fsx, file, data, { backup = true } = {}) {
   let st = null;
   try { st = fsx.statSync(target); } catch { /* yeni dosya */ }
   const tmp = path.join(dir, `.${base}.${process.pid}.${rnd()}.vctmp`);
-  let bak = null, atomic = true;
+  let bak = null, atomic = true, backupError = null;
   try {
     writeSynced(fsx, tmp, data);
     if (st && st.isFile()) {
       try { fsx.chmodSync(tmp, st.mode & 0o7777); } catch { /* Windows / izin yok: önemsiz */ }
       if (backup && isDrawing(target)) {
-        bak = bakPathFor(target);
-        const btmp = path.join(dir, `.${path.basename(bak)}.${process.pid}.${rnd()}.vctmp`);
-        try { fsx.copyFileSync(target, btmp); renameRetry(fsx, btmp, bak); } catch (e) { try { fsx.unlinkSync(btmp); } catch { /* yok */ } throw e; }
+        const want = bakPathFor(target);
+        const btmp = path.join(dir, `.${path.basename(want)}.${process.pid}.${rnd()}.vctmp`);
+        try { fsx.copyFileSync(target, btmp); renameRetry(fsx, btmp, want); bak = want; } catch (e) {
+          try { if (fsx.existsSync(btmp)) fsx.unlinkSync(btmp); } catch { /* yok */ }
+          backupError = (e && e.code) || 'EIO'; // yedek alınamadı: çizim yine atomik yazılır
+        }
       }
     }
     try { renameRetry(fsx, tmp, target); } catch (e) {
       if (!st || !e || !BUSY.includes(e.code)) throw e;
-      fsx.copyFileSync(tmp, target); // atomik değil; ama .bak alındı (backup açıksa) ve veri fsync'li geçici dosyadan gelir
+      fsx.copyFileSync(tmp, target); // atomik değil; ama .bak alındıysa eski sürüm orada ve veri fsync'li geçici dosyadan gelir
       atomic = false;
     }
   } finally { try { if (fsx.existsSync(tmp)) fsx.unlinkSync(tmp); } catch { /* yok */ } }
-  return { path: target, backup: bak, atomic };
+  return { path: target, backup: bak, atomic, backupError };
 }
 
 // ---------------------------------------------------------------- .dwl / .dwl2 (AutoCAD "kimde açık")
@@ -127,11 +132,16 @@ const xmlUnesc = (s) => String(s).replace(/&(lt|gt|amp|quot|apos|#\d+|#x[0-9a-f]
 function formatDwl({ user, machine, time = Date.now() }) {
   return encodeAnsi(`${user}\r\n${machine}\r\n${dwlDate(time)}\r\n`);
 }
-/** .dwl2 (XML) — yerel uygulama verisi yolu bilerek boş bırakılır (kişisel klasör yolu paylaşılan klasöre yazılmaz) */
-function formatDwl2({ user, machine, time = Date.now() }) {
+/**
+ * .dwl2 (XML) — yerel uygulama verisi yolu bilerek boş bırakılır (kişisel klasör yolu paylaşılan klasöre yazılmaz).
+ * app: VoltCAD kendi .dwl2'sine <application>VoltCAD</application> ekler; böylece başka bir VoltCAD onu AutoCAD sanmaz
+ * (VoltCAD'ler arası çakışmayı .vclock anlatır). AutoCAD bilmediği öğeyi yok sayar; AutoCAD'in .dwl2'sinde bu öğe olmaz.
+ */
+function formatDwl2({ user, machine, time = Date.now(), app = '' }) {
   return '<?xml version="1.0" encoding="UTF-8"?>\r\n<whohas>\r\n'
     + `<username>${xmlEsc(user)}</username>\r\n<machinename>${xmlEsc(machine)}</machinename>\r\n`
-    + `<datetime>${xmlEsc(dwlDate(time))}</datetime>\r\n<localappdatapath></localappdatapath>\r\n</whohas>\r\n`;
+    + `<datetime>${xmlEsc(dwlDate(time))}</datetime>\r\n<localappdatapath></localappdatapath>\r\n`
+    + (app ? `<application>${xmlEsc(app)}</application>\r\n` : '') + '</whohas>\r\n';
 }
 const cut = (s, n = 256) => String(s || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, n);
 /** .dwl çözümü → {user, machine, datetime, time} | null */
@@ -141,14 +151,14 @@ function parseDwl(buf) {
   const tm = Date.parse(lines[2] || '');
   return { user: lines[0] || '', machine: lines[1] || '', datetime: lines[2] || '', time: Number.isFinite(tm) ? tm : null };
 }
-/** .dwl2 (XML) çözümü → {user, machine, datetime, time} | null */
+/** .dwl2 (XML) çözümü → {user, machine, datetime, time, app} | null  (app: VoltCAD işareti; AutoCAD'de '') */
 function parseDwl2(buf) {
   const s = decodeText(buf);
   const tag = (n) => { const m = s.match(new RegExp(`<${n}>([\\s\\S]*?)</${n}>`, 'i')); return m ? cut(xmlUnesc(m[1])) : ''; };
-  const user = tag('username'), machine = tag('machinename'), datetime = tag('datetime');
+  const user = tag('username'), machine = tag('machinename'), datetime = tag('datetime'), app = tag('application');
   if (!user && !machine) return null;
   const tm = Date.parse(datetime);
-  return { user, machine, datetime, time: Number.isFinite(tm) ? tm : null };
+  return { user, machine, datetime, time: Number.isFinite(tm) ? tm : null, app };
 }
 function readSmall(fsx, p) {
   const st = fsx.statSync(p);
@@ -171,18 +181,21 @@ function probeHeld(fsx, dwl) {
  * Çizimin yanındaki AutoCAD kilidinin durumu:
  *   {state:'none'}                                        .dwl yok
  *   {state:'stale', user, machine, …}                     .dwl var ama kimse tutmuyor (AutoCAD de silip açardı)
- *   {state:'foreign', user, machine, time, datetime, …}   bir program .dwl'yi açık tutuyor → çizim kullanımda
+ *   {state:'foreign', user, machine, time, datetime, app} bir program .dwl'yi açık tutuyor → çizim kullanımda
+ *                                                         (app:'VoltCAD' → tutan başka bir VoltCAD; '' → AutoCAD ya da bilinmeyen)
  * held: bu sürecin kendi tuttuğu .dwl yolları (keyOf ile) — kendi kilidimiz yabancı sayılmasın.
  */
 function dwlStatus(fsx, file, { isOwn = () => false } = {}) {
   const dwl = dwlPathFor(file), dwl2 = dwl2PathFor(file);
   if (!fsx.existsSync(dwl)) return { state: 'none' };
   if (isOwn(dwl)) return { state: 'mine' };
-  let info = null;
+  let info = null, x2 = null;
   try { const b = readSmall(fsx, dwl); if (b) info = parseDwl(b); } catch { /* dışlayıcı tutuluyor olabilir */ }
-  if (!info || !info.user) { try { if (fsx.existsSync(dwl2)) { const b = readSmall(fsx, dwl2); if (b) info = parseDwl2(b) || info; } } catch { /* yok */ } }
+  try { if (fsx.existsSync(dwl2)) { const b = readSmall(fsx, dwl2); if (b) x2 = parseDwl2(b); } } catch { /* yok */ }
+  if (!info || !info.user) info = x2 || info;
   const held = probeHeld(fsx, dwl);
-  return { state: held ? 'foreign' : 'stale', user: info?.user || '', machine: info?.machine || '', datetime: info?.datetime || '', time: info?.time ?? null };
+  return { state: held ? 'foreign' : 'stale', user: info?.user || '', machine: info?.machine || '', datetime: info?.datetime || '', time: info?.time ?? null,
+    app: x2?.app || '' };
 }
 /** vclock.describe ile gösterilebilen kilit bilgisi (app:'AutoCAD') */
 function dwlAsLockInfo(s) {
@@ -191,16 +204,19 @@ function dwlAsLockInfo(s) {
 }
 
 /**
- * .dwl + .dwl2 yaz ve (Windows'ta) .dwl'yi dışlayıcı açık tut. Dönüş {dwl, dwl2, fd|null} | null (yazılamadı).
- * Bayat .dwl ezilir; başkasının tuttuğu .dwl'ye dokunulmaz (çağıran dwlStatus ile denetler).
+ * .dwl + .dwl2 yaz ve (Windows'ta) .dwl'yi dışlayıcı açık tut. Dönüş {dwl, dwl2, fd|null} | null (yazılamadı; nedeni
+ * opts.onError'a verilir). Bayat .dwl/.dwl2 önce silinir (AutoCAD'in kuralı: silinebilen .dwl bayattır) — Windows'ta gizli
+ * ya da salt okunur bir dosyanın üzerine yazmak EPERM verir. Başkasının tuttuğu .dwl'ye dokunulmaz (çağıran dwlStatus ile denetler).
+ * me.app (ör. 'VoltCAD') .dwl2'ye işaret olarak yazılır.
  */
-function dwlHold(fsx, file, me, { now = Date.now(), platform = process.platform } = {}) {
+function dwlHold(fsx, file, me, { now = Date.now(), platform = process.platform, onError = null } = {}) {
   const dwl = dwlPathFor(file), dwl2 = dwl2PathFor(file);
-  const who = { user: me.user, machine: me.machine, time: now };
+  const who = { user: me.user, machine: me.machine, time: now, app: me.app || '' };
+  for (const p of [dwl, dwl2]) { try { fsx.unlinkSync(p); } catch { /* yok ya da silinemedi: yazma deneyecek */ } }
   try {
     fsx.writeFileSync(dwl, formatDwl(who));
     try { fsx.writeFileSync(dwl2, formatDwl2(who)); } catch { /* .dwl yeterli */ }
-  } catch { return null; }
+  } catch (e) { try { onError?.(e); } catch { /* yok */ } return null; }
   let fd = null;
   if (platform === 'win32') { try { fd = fsx.openSync(dwl, fsx.constants.O_RDONLY | UV_FS_O_EXLOCK); } catch { fd = null; } }
   return { dwl, dwl2, fd };

@@ -8,7 +8,9 @@ import path from 'node:path';
 import Module, { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { tmpDir, budget } from './_env.js';
-import { autosaveDue, recoveryRows, recoveredName, newSessionKey, fmtSize, SAVETIME_DEFAULT } from '../src/savesafe.js';
+import { autosaveDue, recoveryRows, recoveredName, newSessionKey, fmtSize, SAVETIME_DEFAULT, shouldAutoOpen, seenAfterShow, parseSeen } from '../src/savesafe.js';
+import { lockPrompt } from '../src/checkout.js';
+import { execFileSync } from 'node:child_process';
 
 const require = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -18,6 +20,13 @@ const { createHub } = require('../electron/ipc/_hub.cjs');
 const WIN = process.platform === 'win32';
 const leftovers = (dir) => fs.readdirSync(dir).filter((n) => /\.(vctmp|vcprobe)$/.test(n));
 const wait = (ms) => new Promise((r) => setTimeout(r, budget(ms)));
+/** AutoCAD taklidi: işaretsiz .dwl + .dwl2 yazılır, .dwl paylaşımsız açık tutulur (yalnız Windows) */
+function holdAsAutocad(f, who) {
+  fs.writeFileSync(SS.dwlPathFor(f), SS.formatDwl(who));
+  fs.writeFileSync(SS.dwl2PathFor(f), SS.formatDwl2(who));
+  const fd = fs.openSync(SS.dwlPathFor(f), fs.constants.O_RDONLY | SS.UV_FS_O_EXLOCK);
+  return { dwl: SS.dwlPathFor(f), dwl2: SS.dwl2PathFor(f), fd };
+}
 
 // ---------------------------------------------------------------- .bak + atomik yazma
 test('safeWrite: yeni dosya, .bak (DWG → .bak, DXF → .dxf.bak), ISAVEBAK=0, dışa aktarım yedeklenmez', () => {
@@ -79,6 +88,48 @@ test('safeWrite: sembolik bağlantı korunur, hedef dosyaya yazılır', (t) => {
   assert.equal(fs.readFileSync(real + '.bak', 'utf8'), 'R1');
 });
 
+test('safeWrite: .bak yazılamazsa (salt okunur / açık / izin yok) çizim yine kaydedilir, backupError döner', () => {
+  const d = tmpDir('vc-ss-');
+  const f = path.join(d, 'pano.dwg'), bak = path.join(d, 'pano.bak');
+  fs.writeFileSync(f, 'V1');
+  // .bak'a yeniden adlandırma kalıcı hata verir (taklit; her platformda)
+  const deny = { ...fs, renameSync: (a, b) => { if (b === path.join(fs.realpathSync(d), 'pano.bak')) { const e = new Error('EPERM'); e.code = 'EPERM'; throw e; } return fs.renameSync(a, b); } };
+  let r = SS.safeWrite(deny, f, 'V2');
+  assert.equal(r.backup, null); assert.equal(r.backupError, 'EPERM'); assert.equal(r.atomic, true);
+  assert.equal(fs.readFileSync(f, 'utf8'), 'V2');
+  assert.equal(fs.existsSync(bak), false);
+  assert.deepEqual(leftovers(d), []);
+  // kopyalama da hata verebilir (ör. izin yok)
+  const nocopy = { ...fs, copyFileSync: () => { const e = new Error('EACCES'); e.code = 'EACCES'; throw e; } };
+  r = SS.safeWrite(nocopy, f, 'V3');
+  assert.equal(r.backupError, 'EACCES'); assert.equal(fs.readFileSync(f, 'utf8'), 'V3');
+  assert.deepEqual(leftovers(d), []);
+  // başarılı yedekte backupError null
+  r = SS.safeWrite(fs, f, 'V4');
+  assert.equal(r.backupError, null); assert.equal(fs.readFileSync(bak, 'utf8'), 'V3');
+});
+
+test('safeWrite (Windows, gerçek dosyalar): salt okunur ve başka programda açık .bak kaydı engellemez', (t) => {
+  if (!WIN) { t.skip('salt okunur hedefe yeniden adlandırma / paylaşım ihlali Windows\'a özgü'); return; }
+  const d = tmpDir('vc-ss-');
+  const f = path.join(d, 'pano.dwg'), bak = path.join(d, 'pano.bak');
+  fs.writeFileSync(f, 'V1'); fs.writeFileSync(bak, 'ESKI-BAK');
+  fs.chmodSync(bak, 0o444); // salt okunur
+  try {
+    const r = SS.safeWrite(fs, f, 'V2');
+    assert.equal(r.backup, null); assert.ok(r.backupError);
+    assert.equal(fs.readFileSync(f, 'utf8'), 'V2');
+    assert.equal(fs.readFileSync(bak, 'utf8'), 'ESKI-BAK');
+  } finally { fs.chmodSync(bak, 0o666); }
+  const fd = fs.openSync(bak, fs.constants.O_RDONLY | SS.UV_FS_O_EXLOCK); // başka program açık tutuyor
+  try {
+    const r = SS.safeWrite(fs, f, 'V3');
+    assert.equal(r.backup, null); assert.ok(r.backupError);
+    assert.equal(fs.readFileSync(f, 'utf8'), 'V3');
+  } finally { fs.closeSync(fd); }
+  assert.deepEqual(leftovers(d), []);
+});
+
 // ---------------------------------------------------------------- .dwl / .dwl2
 test('.dwl / .dwl2 biçimi: AutoCAD satır düzeni, Türkçe ANSI (1254), XML kaçışı', () => {
   const time = Date.UTC(2026, 11, 21, 9, 5, 7);
@@ -103,6 +154,48 @@ test('.dwl / .dwl2 biçimi: AutoCAD satır düzeni, Türkçe ANSI (1254), XML ka
   assert.equal(SS.dwl2PathFor('/a/pano.dxf'), '/a/pano.dwl2');
   const info = SS.dwlAsLockInfo({ user: 'u', machine: 'm', time });
   assert.equal(info.app, 'AutoCAD'); assert.equal(info.opened, new Date(time).toISOString());
+  // VoltCAD işareti: yalnız app verilince yazılır; AutoCAD'in .dwl2'sinde yok
+  assert.equal(q.app, ''); assert.equal(ac.app, '');
+  const v = SS.parseDwl2(Buffer.from(SS.formatDwl2({ user: 'u', machine: 'm', time, app: 'VoltCAD' })));
+  assert.equal(v.app, 'VoltCAD'); assert.equal(v.user, 'u');
+});
+
+test('.dwl tutan program VoltCAD ise dwlStatus app:"VoltCAD" der (AutoCAD sanılmaz)', () => {
+  const d = tmpDir('vc-dwl-');
+  const f = path.join(d, 'pano.dwg');
+  const h = SS.dwlHold(fs, f, { user: 'emre', machine: 'PC1', app: 'VoltCAD' }, { platform: 'none' });
+  const busy = { ...fs, renameSync: () => { const e = new Error('EBUSY'); e.code = 'EBUSY'; throw e; } };
+  const s = SS.dwlStatus(busy, f); // .dwl okunabilir olsa da işaret .dwl2'den okunur
+  assert.equal(s.state, 'foreign'); assert.equal(s.app, 'VoltCAD'); assert.equal(s.user, 'emre');
+  SS.dwlDrop(fs, h);
+  fs.writeFileSync(SS.dwlPathFor(f), SS.formatDwl({ user: 'ayse', machine: 'CAD', time: Date.now() }));
+  fs.writeFileSync(SS.dwl2PathFor(f), SS.formatDwl2({ user: 'ayse', machine: 'CAD', time: Date.now() }));
+  assert.equal(SS.dwlStatus(busy, f).app, '');
+});
+
+test('dwlHold: bayat .dwl/.dwl2 gizli ya da salt okunur olsa da önce silinip yazılır; yazılamazsa onError', (t) => {
+  const d = tmpDir('vc-dwl-');
+  const f = path.join(d, 'y.dwg');
+  const me = { user: 'emre', machine: 'PC1', app: 'VoltCAD' };
+  for (const mode of ['hidden', 'readonly']) {
+    fs.writeFileSync(SS.dwlPathFor(f), SS.formatDwl({ user: 'eski', machine: 'CAD', time: 1 }));
+    fs.writeFileSync(SS.dwl2PathFor(f), SS.formatDwl2({ user: 'eski', machine: 'CAD', time: 1 }));
+    if (mode === 'hidden') {
+      if (!WIN) continue;
+      execFileSync('attrib', ['+h', SS.dwlPathFor(f)]); execFileSync('attrib', ['+h', SS.dwl2PathFor(f)]);
+    } else { fs.chmodSync(SS.dwlPathFor(f), 0o444); fs.chmodSync(SS.dwl2PathFor(f), 0o444); }
+    const h = SS.dwlHold(fs, f, me);
+    assert.ok(h, mode);
+    assert.match(fs.readFileSync(SS.dwl2PathFor(f), 'utf8'), /<username>emre<\/username>/, mode);
+    assert.match(fs.readFileSync(SS.dwl2PathFor(f), 'utf8'), /<application>VoltCAD<\/application>/, mode);
+    SS.dwlDrop(fs, h);
+    assert.equal(fs.existsSync(SS.dwlPathFor(f)), false, mode);
+  }
+  let err = null;
+  const ro = { ...fs, writeFileSync: () => { const e = new Error('EROFS'); e.code = 'EROFS'; throw e; } };
+  assert.equal(SS.dwlHold(ro, f, me, { onError: (e) => { err = e.code; } }), null);
+  assert.equal(err, 'EROFS');
+  if (!WIN) t.diagnostic('gizli dosya denemesi yalnız Windows\'ta');
 });
 
 test('.dwl tut / bırak; bayat .dwl (kimse tutmuyor) → stale; kendi kilidimiz → mine', () => {
@@ -197,6 +290,24 @@ test('savesafe IPC ad alanı: hub ile yüklenir, şema dışı yük reddedilir, 
 });
 
 // ---------------------------------------------------------------- oluşturucu mantığı
+test('Çizim Kurtarma Yöneticisi açılışta aynı .sv$ listesi için yalnız bir kez kendiliğinden açılır', () => {
+  const rows = recoveryRows([{ file: 'a_1.sv$', name: 'a.dwg', time: 100, size: 1, own: false }]);
+  let seen = parseSeen(null); // ilk açılış (localStorage boş)
+  assert.equal(shouldAutoOpen(rows, seen), true);
+  seen = parseSeen(JSON.stringify(seenAfterShow(rows)));
+  assert.equal(shouldAutoOpen(rows, seen), false); // sonraki açılış: aynı dosya → açılmaz
+  assert.equal(shouldAutoOpen(rows, new Set(seen)), false);
+  // yeni bir çökme: yeni .sv$ → yeniden açılır
+  const rows2 = recoveryRows([{ file: 'b_2.sv$', name: 'b.dwg', time: 300, own: false }, { file: 'a_1.sv$', name: 'a.dwg', time: 100, own: false }]);
+  assert.equal(shouldAutoOpen(rows2, seen), true);
+  // aynı ad ama yeniden yazılmış (zaman farklı) → yeni sayılır
+  assert.equal(shouldAutoOpen(recoveryRows([{ file: 'a_1.sv$', time: 500, own: false }]), seen), true);
+  // silinen dosyalar saklanan listeden düşer
+  assert.deepEqual(seenAfterShow(recoveryRows([{ file: 'b_2.sv$', time: 300, own: false }])), ['b_2.sv$|300']);
+  assert.equal(shouldAutoOpen([], []), false);
+  assert.deepEqual(parseSeen('bozuk{'), []); assert.deepEqual(parseSeen('[1,"x"]'), ['x']);
+});
+
 test('SAVETIME: sayaç ilk değişiklikte başlar, her otomatik kayıttan sonra yeniden; 0 kapalı', () => {
   const m = 60000;
   assert.equal(SAVETIME_DEFAULT, 10); // AutoCAD varsayılanı
@@ -232,7 +343,8 @@ test('kurtarma paneli satırları: yalnız önceki oturumlar, yeniden eskiye; ku
 function loadMain(tmp) {
   const handlers = {}, appEvents = {};
   const ctl = { opened: null, chosen: null, msgResponse: 1, msgs: [] };
-  const fakeWin = { loadURL() {}, on() {}, isDestroyed: () => false, setTitle() {}, isMinimized: () => false, webContents: { on() {}, setWindowOpenHandler() {}, send() {} } };
+  const sent = [];
+  const fakeWin = { loadURL() {}, on() {}, isDestroyed: () => false, setTitle() {}, isMinimized: () => false, webContents: { on() {}, setWindowOpenHandler() {}, send: (...a) => sent.push(a) } };
   const fake = {
     app: { isPackaged: false, getPath: () => path.join(tmp, 'userData'), requestSingleInstanceLock: () => true, quit() {}, on: (ev, f) => { appEvents[ev] = f; }, whenReady: () => Promise.resolve() },
     protocol: { registerSchemesAsPrivileged() {}, handle() {} },
@@ -249,7 +361,7 @@ function loadMain(tmp) {
   delete require.cache[require.resolve('../electron/main.cjs')];
   try { require('../electron/main.cjs'); } finally { Module._load = orig; }
   const open = async (p) => { ctl.opened = p; return handlers['open-file']({}, null); };
-  return { handlers, appEvents, ctl, open };
+  return { handlers, appEvents, ctl, open, sent };
 }
 
 test('main.cjs: save-file .bak + atomik; backup:false yedeklemez; kilitle .dwl/.dwl2 yazılır, bırakınca silinir', async () => {
@@ -296,7 +408,7 @@ test('main.cjs: AutoCAD\'in açık tuttuğu .dwl → kilit "locked/autocad", kay
   fs.writeFileSync(f, 'X');
   await M.open(f);
   // AutoCAD taklidi: .dwl yazılır ve paylaşımsız açık tutulur
-  const other = SS.dwlHold(fs, f, { user: 'ayse', machine: 'CAD-01' });
+  const other = holdAsAutocad(f, { user: 'ayse', machine: 'CAD-01', time: Date.now() });
   try {
     const r = await H['lock-acquire']({}, f);
     assert.equal(r.status, 'locked'); assert.equal(r.state, 'foreign'); assert.equal(r.reason, 'autocad');
@@ -308,11 +420,68 @@ test('main.cjs: AutoCAD\'in açık tuttuğu .dwl → kilit "locked/autocad", kay
     assert.equal(await H['save-file']({}, { path: f, data: 'EZME' }), null);
     assert.equal(fs.readFileSync(f, 'utf8'), 'X');
     assert.match(M.ctl.msgs[0].detail, /ayse/);
-    // zorla devral: VoltCAD kilidi alınır, AutoCAD'in .dwl'sine dokunulmaz
+    assert.match(M.ctl.msgs[0].detail, /AutoCAD/); assert.doesNotMatch(M.ctl.msgs[0].detail, /DOSYAKILIDI/); // devral önerilmez
+    // AutoCAD'in kilidi zorla da devralınamaz (AutoCAD gibi): kilit alınmaz, .dwl'ye dokunulmaz
     const r2 = await H['lock-acquire']({}, f, { force: true });
-    assert.equal(r2.status, 'acquired');
-    assert.ok(fs.existsSync(SS.dwlPathFor(f)));
-    await H['lock-release']({}, f);
+    assert.equal(r2.status, 'locked'); assert.equal(r2.reason, 'autocad');
+    assert.equal(fs.existsSync(f + '.vclock'), false);
     assert.ok(fs.existsSync(SS.dwlPathFor(f))); // başkasının .dwl'si silinmez
+    // soru: yalnız "Salt okunur aç"
+    const lp = lockPrompt(r2, 'kat.dxf');
+    assert.deepEqual(lp.choices.map((c) => c.key), ['readonly']);
   } finally { SS.dwlDrop(fs, other); }
+  // AutoCAD kapandı: kilit alınır, VoltCAD'in kendi .dwl'si yazılır
+  const r3 = await H['lock-acquire']({}, f);
+  assert.equal(r3.status, 'acquired'); assert.equal(r3.dwl, true);
+  await H['lock-release']({}, f);
+});
+
+test('main.cjs: iki VoltCAD aynı çizimde — ikinciye VoltCAD kilidi gösterilir (AutoCAD değil)', async (t) => {
+  if (!WIN) { t.skip('.dwl dışlayıcı tutma yalnız Windows\'ta'); return; }
+  const tmp = tmpDir('vc-ss2v-');
+  const A = loadMain(tmp);
+  const B = loadMain(tmp);
+  await wait(10);
+  const f = path.join(tmp, 'ortak.dxf');
+  fs.writeFileSync(f, 'X');
+  await A.open(f); await B.open(f);
+  const a = await A.handlers['lock-acquire']({}, f);
+  assert.equal(a.status, 'acquired'); assert.equal(a.dwl, true);
+  try {
+    const b = await B.handlers['lock-acquire']({}, f);
+    assert.equal(b.status, 'locked'); assert.equal(b.state, 'foreign');
+    assert.notEqual(b.reason, 'autocad');
+    assert.equal(b.info.app, 'VoltCAD'); assert.ok(b.info.session); // oturum / kalp atışı bilgisi görünür
+    assert.deepEqual(lockPrompt(b, 'ortak.dxf').choices.map((c) => c.key).sort(), ['readonly', 'takeover']);
+    const q = await B.handlers['lock-query']({}, f);
+    assert.equal(q.state, 'foreign'); assert.equal(q.autocad, null); // WHOHAS'ta sahte "AutoCAD (.dwl)" satırı yok
+    // kayıt: VoltCAD kilidi sorusu (DOSYAKILIDI ile devral önerisi)
+    B.ctl.msgResponse = 1;
+    assert.equal(await B.handlers['save-file']({}, { path: f, data: 'EZME' }), null);
+    assert.match(B.ctl.msgs[0].detail, /DOSYAKILIDI/);
+    // B kilidi devralır: A'nın .dwl'si AutoCAD sayılmadığı için kayıt engellenmez
+    const b2 = await B.handlers['lock-acquire']({}, f, { force: true });
+    assert.equal(b2.status, 'acquired');
+    B.ctl.msgs.length = 0;
+    assert.equal(await B.handlers['save-file']({}, { path: f, data: 'B' }), f);
+    assert.equal(B.ctl.msgs.length, 0);
+    await B.handlers['lock-release']({}, f);
+  } finally { A.appEvents['will-quit'](); B.appEvents['will-quit'](); }
+  assert.equal(fs.existsSync(SS.dwlPathFor(f)), false);
+});
+
+test('main.cjs: .bak alınamazsa kayıt yapılır ve oluşturucuya "backup-failed" uyarısı gider', async (t) => {
+  if (!WIN) { t.skip('salt okunur .bak üzerine yeniden adlandırma yalnız Windows\'ta başarısız olur'); return; }
+  const tmp = tmpDir('vc-ssbk-');
+  const M = loadMain(tmp);
+  await wait(10);
+  const f = path.join(tmp, 'pano.dxf'), bak = f + '.bak';
+  fs.writeFileSync(f, 'V1'); fs.writeFileSync(bak, 'B0'); fs.chmodSync(bak, 0o444);
+  try {
+    await M.open(f);
+    assert.equal(await M.handlers['save-file']({}, { path: f, data: 'V2' }), f);
+    assert.equal(fs.readFileSync(f, 'utf8'), 'V2');
+    const ev = M.sent.find(([ch, e]) => ch === 'file-event' && e.kind === 'backup-failed');
+    assert.ok(ev); assert.equal(ev[1].bak, bak); assert.ok(ev[1].error);
+  } finally { fs.chmodSync(bak, 0o666); }
 });

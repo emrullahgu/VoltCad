@@ -21,5 +21,7 @@
   "Kurtarılamadı: {msg}": "Could not recover: {msg}",
   "{n} B": "{n} B",
   "{n} KB": "{n} KB",
-  "{n} MB": "{n} MB"
+  "{n} MB": "{n} MB",
+  "{desc}\n\nÇizim AutoCAD'de açık. Üzerine yazmak onun çalışmasını bozabilir. Farklı bir adla kaydedin ya da önce çizimi AutoCAD'de kapatın.": "{desc}\n\nThe drawing is open in AutoCAD. Overwriting it may break their work. Save under a different name, or close the drawing in AutoCAD first.",
+  ".bak yedeği alınamadı ({error}): {bak} — çizim yine de kaydedildi.": "Could not create the .bak backup ({error}): {bak} — the drawing was saved anyway."
 }

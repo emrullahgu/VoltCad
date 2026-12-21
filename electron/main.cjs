@@ -119,7 +119,7 @@ async function checkoutGuard(target, filters) {
     let info = vclock.readLock(fs, vclock.lockPathFor(target));
     let c = vclock.classify(info, ME, { seen: beatSeen, key: path.resolve(target) });
     const dw = c.state !== 'foreign' && dwlForeign(target); // Ü2.8: AutoCAD'in açık tuttuğu .dwl → başkası düzenliyor
-    if (dw) { info = savesafe.dwlAsLockInfo(dw); c = { state: 'foreign' }; }
+    if (dw) { info = savesafe.dwlAsLockInfo(dw); c = { state: 'foreign', autocad: true }; }
     if (c.state === 'stale' && c.reason === 'zaman aşımı' && !c.own) {
       // kalp atışı eski: sahibi kapanmış olabilir ama saati bizimkinden gerideyse hâlâ çalışıyor da olabilir — sor
       const r = await dialog.showMessageBox(win, {
@@ -138,7 +138,9 @@ async function checkoutGuard(target, filters) {
     const r = await dialog.showMessageBox(win, {
       type: 'warning', buttons: [t('Farklı kaydet…'), t('İptal')], defaultId: 0, cancelId: 1, noLink: true, title: t('Dosya kilitli'),
       message: t('{name} başka biri tarafından düzenleniyor.', { name: path.basename(target) }),
-      detail: t('{desc}\n\nÜzerine yazmak onun çalışmasını bozabilir. Farklı bir adla kaydedin ya da önce kilidi devralın (DOSYAKILIDI komutu).', { desc: vclock.describe(info) }),
+      detail: c.autocad // Ü2.8: AutoCAD'in kilidi devralınamaz (AutoCAD'de de yok); çizim AutoCAD'de kapatılmalı
+        ? t('{desc}\n\nÇizim AutoCAD\'de açık. Üzerine yazmak onun çalışmasını bozabilir. Farklı bir adla kaydedin ya da önce çizimi AutoCAD\'de kapatın.', { desc: vclock.describe(info) })
+        : t('{desc}\n\nÜzerine yazmak onun çalışmasını bozabilir. Farklı bir adla kaydedin ya da önce kilidi devralın (DOSYAKILIDI komutu).', { desc: vclock.describe(info) }),
     });
     if (r.response !== 0) return null;
     const s = await dialog.showSaveDialog(win, { title: t('Farklı kaydet'), defaultPath: target, filters: Array.isArray(filters) ? filters : undefined });
@@ -154,10 +156,19 @@ async function checkoutGuard(target, filters) {
 const savesafe = require('./savesafe.cjs');
 const heldDwl = new Map(); // keyOf(çizim) → {dwl, dwl2, fd}
 const ownDwl = (p) => { for (const h of heldDwl.values()) if (keyOf(h.dwl) === keyOf(p)) return true; return false; };
-function dwlForeign(target) {
+function dwlHeld(target) {
   try { const s = savesafe.dwlStatus(fs, path.resolve(target), { isOwn: ownDwl }); return s.state === 'foreign' ? s : null; } catch { return null; }
 }
-function dwlTake(t) { if (heldDwl.has(keyOf(t)) || dwlForeign(t)) return; const h = savesafe.dwlHold(fs, t, ME); if (h) heldDwl.set(keyOf(t), h); }
+/** AutoCAD'in (ya da bilinmeyen bir programın) tuttuğu .dwl; başka bir VoltCAD'in .dwl'si sayılmaz — onu .vclock anlatır */
+function dwlForeign(target) { const s = dwlHeld(target); return s && s.app !== 'VoltCAD' ? s : null; }
+/** .dwl yaz ve tut; dönüş true (tutuluyor) | false (yazılamadı) | null (başkası tutuyor, dokunulmadı) */
+function dwlTake(t) {
+  if (heldDwl.has(keyOf(t))) return true;
+  if (dwlHeld(t)) return null;
+  const h = savesafe.dwlHold(fs, t, ME, { onError: (e) => console.warn('.dwl yazılamadı:', t, e && e.code) });
+  if (h) heldDwl.set(keyOf(t), h);
+  return !!h;
+}
 function dwlRelease(t) { const k = keyOf(t); savesafe.dwlDrop(fs, heldDwl.get(k)); heldDwl.delete(k); }
 function releaseAllDwl() { for (const h of heldDwl.values()) savesafe.dwlDrop(fs, h); heldDwl.clear(); }
 
@@ -360,12 +371,15 @@ ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters, ba
     if (!g) return null;
     target = g.target;
     // Ü2.8: geçici dosya + fsync + yeniden adlandırma; çizimde önce .bak (ISAVEBAK, oluşturucu backup:false verebilir)
-    const r = vclock.guardedWrite(fs, target, ME, () => savesafe.safeWrite(fs, target, typeof data === 'string' ? data : Buffer.from(data), { backup: backup !== false }),
+    let w = null;
+    const r = vclock.guardedWrite(fs, target, ME, () => { w = savesafe.safeWrite(fs, target, typeof data === 'string' ? data : Buffer.from(data), { backup: backup !== false }); },
       { approved: g.approved, seen: beatSeen, key: path.resolve(target) });
     if (r.status === 'error') throw new Error(t('Dosya kilidi denetlenemedi ({error}); kaydedilmedi.', { error: r.error }));
     if (r.status !== 'written') continue;
     trust(target);
     noteSelfWrite(target);
+    // .bak alınamadı ama çizim kaydedildi: oluşturucu uyarı gösterir (src/ext/savesafe.js)
+    if (w && w.backupError) sendFileEvent({ kind: 'backup-failed', path: target, bak: savesafe.bakPathFor(target), error: w.backupError });
     return target;
   }
   return null;
@@ -389,11 +403,15 @@ ipcMain.handle('lock-acquire', async (_e, p, opts) => {
   const t = lockTarget(p);
   if (!t) return { status: 'unsupported' };
   if (!fs.existsSync(t)) return { status: 'error', error: 'ENOENT' };
-  const dw = !(opts && opts.force === true) && dwlForeign(t); // Ü2.8: dosya AutoCAD'de açık (.dwl tutuluyor)
+  // Ü2.8: önce VoltCAD kilidi (.vclock) — başka bir VoltCAD tutuyorsa onun bilgisi gösterilir. Yalnız .vclock yoksa / bayatsa
+  // AutoCAD'in .dwl'sine bakılır; AutoCAD'in tuttuğu çizim devralınamaz (force da olsa), AutoCAD kapatınca kilit kalkar.
+  const c0 = vclock.classify(vclock.readLock(fs, vclock.lockPathFor(t)), ME, { seen: beatSeen, key: t });
+  const dw = c0.state !== 'foreign' && c0.state !== 'mine' && dwlForeign(t);
   if (dw) return lockReply({ status: 'locked', state: 'foreign', reason: 'autocad', info: savesafe.dwlAsLockInfo(dw) });
   const r = vclock.acquire(fs, t, ME, { force: !!(opts && opts.force === true), seen: beatSeen, key: t });
-  if (r.status === 'acquired') { heldLocks.set(keyOf(t), t); startBeat(); dwlTake(t); }
-  return lockReply(r);
+  let dwlOk = null;
+  if (r.status === 'acquired') { heldLocks.set(keyOf(t), t); startBeat(); dwlOk = dwlTake(t); }
+  return { ...lockReply(r), dwl: dwlOk }; // dwl:false → AutoCAD kullanıcıları çizimin açık olduğunu göremez
 });
 ipcMain.handle('lock-release', async (_e, p) => {
   const t = lockTarget(p);

@@ -24,6 +24,7 @@ Masaüstünde her kayıt (`save-file`) şöyle yapılır (`safeWrite`):
 2. Hedef varsa ve çizimse (`.dwg/.dxf/.vcad`) ve `ISAVEBAK=1` ise eski dosya `.bak`'a kopyalanır; kopya da geçici dosya + yeniden adlandırma ile yerine konur.
 3. Geçici dosya hedefin üzerine yeniden adlandırılır (tek adımda: yarım dosya hiç görünmez). Windows'ta virüs tarayıcısı / eşitleme kısa süre tutarsa birkaç kez yeniden denenir.
 4. Hedef başka bir programda silinmeye kapalı biçimde açıksa yeniden adlandırma hep reddedilir: o zaman (yedek alındıktan sonra) geçici dosyanın içeriği hedefe kopyalanır. Bu son yol atomik değildir ama `.bak` korunur.
+- `.bak` alınamazsa (eski `.bak` salt okunur ya da başka bir programda açık, izin yok) kayıt **yine yapılır** — AutoCAD gibi yedek en iyi çabadır. Çizim atomik yazılır; kullanıcıya "`.bak` yedeği alınamadı … çizim yine de kaydedildi" uyarısı gösterilir.
 - Yazım ya da yeniden adlandırma başka bir nedenle (dolu disk, ağ kopması) başarısız olursa eski dosya olduğu gibi kalır, geçici dosya silinir, kullanıcıya hata gösterilir.
 - Hedef bir sembolik bağlantıysa gösterdiği dosyaya yazılır; bağlantı korunur. POSIX'te dosya izinleri korunur.
 - DXF kaydından sonra yapılan ikinci yazım (DOSYA alanları için) yedeği ezmesin diye `.bak` almaz.
@@ -36,20 +37,21 @@ Masaüstünde her kayıt (`save-file`) şöyle yapılır (`safeWrite`):
 - Yanında `<…>.sv$.json` üst bilgisi durur: asıl dosya adı, asıl yol (varsa), zaman, boyut.
 
 ## Çizim Kurtarma Yöneticisi
-- Açılışta önceki oturumdan kalan `.sv$` varsa kendiliğinden açılır (başka bir pencere, ör. IndexedDB kurtarma sorusu, açıksa kapanmasını bekler). `DRAWINGRECOVERY` ile her zaman açılır.
+- Açılışta önceki oturumdan kalan ve **daha önce gösterilmemiş** bir `.sv$` varsa kendiliğinden açılır (başka bir pencere, ör. IndexedDB kurtarma sorusu, açıksa kapanmasını bekler). AutoCAD gibi yalnız çökmeden sonraki ilk açılışta çıkar: gösterilen dosyalar (ad + zaman) tarayıcı deposunda (`voltcad.drm.seen`) tutulur; aynı liste sonraki açılışlarda yeniden açılmaz, yeni bir çökme kalıntısı çıkarsa açılır. `DRAWINGRECOVERY` ile her zaman açılır.
 - Her satır: çizim adı, asıl yol, otomatik kayıt zamanı, boyut; **Aç** ve **Sil**.
 - **Aç**: dosya `<ad>_kurtarilan.vcad` adıyla açılır, kaydedilmemiş sayılır (kapatırken sorulur); asıl dosyanın üzerine kendiliğinden yazılmaz, Farklı kaydet ile saklanır.
 - **Sil**: onay sorulur (geri alınamaz), `.sv$` ve üst bilgisi silinir.
 
 ## AutoCAD .dwl / .dwl2 uyumu
-- VoltCAD bir DWG/DXF çizimin kilidini aldığında (bkz. `docs/features/checkout.md`) yanına AutoCAD biçiminde `.dwl` (satır satır: kullanıcı, bilgisayar, tarih; CRLF; Windows-1254 kod sayfası) ve `.dwl2` (XML `<whohas>`: `username`, `machinename`, `datetime`) yazar. Kişisel klasör yolu (`localappdatapath`) paylaşılan klasöre yazılmaz, boş bırakılır.
+- VoltCAD bir DWG/DXF çizimin kilidini aldığında (bkz. `docs/features/checkout.md`) yanına AutoCAD biçiminde `.dwl` (satır satır: kullanıcı, bilgisayar, tarih; CRLF; Windows-1254 kod sayfası) ve `.dwl2` (XML `<whohas>`: `username`, `machinename`, `datetime`) yazar. Kişisel klasör yolu (`localappdatapath`) paylaşılan klasöre yazılmaz, boş bırakılır. `.dwl2`'ye ek olarak `<application>VoltCAD</application>` yazılır: başka bir VoltCAD bu `.dwl`'yi AutoCAD'inki sanmaz; VoltCAD'ler arası çakışmayı `.vclock` anlatır (oturum, kalp atışı, devralma).
+- Önce `.vclock` denetlenir; başka bir VoltCAD tutuyorsa onun bilgisi gösterilir. `.dwl`'ye yalnız `.vclock` yoksa ya da bayatsa bakılır.
 - Windows'ta `.dwl` çizim açık kaldıkça paylaşımsız açık tutulur: AutoCAD onu silemez ve çizimi "kullanımda" sayar. Kilit bırakılınca (başka dosya, yeni çizim, çıkış) iki dosya silinir.
 - AutoCAD'in ölçüsü kullanılır: **silinebilen `.dwl` bayattır** (sahibi çökmüş). VoltCAD `.dwl`'yi geçici bir ada taşıyıp geri alarak dener (sorgu yan etkisizdir). Taşınamıyorsa (paylaşım ihlali) çizim başka bir programda — pratikte AutoCAD'de — açıktır:
   - Açılışta "Dosya kullanımda" sorusu çıkar (kullanıcı, bilgisayar, açılış zamanı `.dwl`/`.dwl2`'den), **Salt okunur aç** varsayılandır.
   - Kaydetmede ana süreç "Dosya kilitli" uyarısıyla **Farklı kaydet…** ister (VoltCAD kilidiyle aynı koruma).
-  - **Kilidi devral** VoltCAD kilidini alır ama AutoCAD'in `.dwl`'sine dokunmaz.
+  - **Kilidi devral** sunulmaz (AutoCAD de AutoCAD'de açık çizim için sunmaz); `DOSYAKILIDI` ile zorla devralma da reddedilir. Çizim AutoCAD'de kapatılınca kilit kalkar. Kayıt uyarısı da "önce çizimi AutoCAD'de kapatın" der.
   - `WHOHAS` AutoCAD satırını ayrıca gösterir.
-- Bayat `.dwl` (AutoCAD çökmüş) VoltCAD açınca yenisiyle değiştirilir.
+- Bayat `.dwl`/`.dwl2` (AutoCAD çökmüş) VoltCAD açınca önce silinir, sonra yenisi yazılır (Windows'ta gizli ya da salt okunur dosyanın üzerine doğrudan yazılamaz). Yazılamazsa günlüğe yazılır ve kilit yanıtında `dwl:false` döner.
 
 ## Güvenlik ve gizlilik
 - Ağ erişimi yoktur. `.sv$` yalnız kullanıcı verisi klasörüne yazılır; oluşturucu yalnız oturum anahtarı (`^[a-z0-9]{6,32}$`) ve dosya adı verir, yol ana süreçte türetilir. `read`/`discard` yalnız o klasördeki `.sv$` adlarını kabul eder (`../`, ayırıcı, sürücü harfi reddedilir).

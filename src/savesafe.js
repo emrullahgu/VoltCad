@@ -49,6 +49,23 @@ export function recoveryRows(list, { includeOwn = false } = {}) {
     .sort((a, b) => b.time - a.time);
 }
 
+/** Kurtarma satırının "görüldü" anahtarı: dosya adı + zaman (aynı adlı yeni bir .sv$ yeniden gösterilir) */
+export const seenKey = (r) => `${r.file}|${r.time}`;
+/**
+ * Açılışta yönetici kendiliğinden açılsın mı? AutoCAD gibi yalnız çökmeden sonraki ilk açılışta: listede daha önce
+ * gösterilmemiş bir .sv$ varsa true. seen: önceki gösterimlerin anahtarları (dizi ya da Set).
+ */
+export function shouldAutoOpen(rows, seen) {
+  const S = seen instanceof Set ? seen : new Set(Array.isArray(seen) ? seen : []);
+  return Array.isArray(rows) && rows.some((r) => r && !S.has(seenKey(r)));
+}
+/** Gösterildikten sonra saklanacak anahtarlar: yalnız şu an listede olanlar (silinen .sv$'lar listeden düşer, sınırlı kalır) */
+export function seenAfterShow(rows) { return (Array.isArray(rows) ? rows : []).slice(0, 200).map(seenKey); }
+/** localStorage'daki JSON → anahtar dizisi (bozuksa boş) */
+export function parseSeen(raw) {
+  try { const a = JSON.parse(raw); return Array.isArray(a) ? a.filter((x) => typeof x === 'string').slice(0, 200) : []; } catch { return []; }
+}
+
 /** Kurtarılan çizimin açılış adı: "pano.dwg" → "pano_kurtarilan.vcad" (IndexedDB kurtarmasıyla aynı kural) */
 export function recoveredName(name) {
   const base = String(name || '').replace(/^.*[\\/]/, '').replace(/\.(dwg|dxf|vcad|sv\$)$/i, '') || 'kurtarilan';
