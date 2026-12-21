@@ -581,6 +581,9 @@ if (qFile && /^https:\/\//i.test(qFile)) {
 
 // Masaüstü: dosya ilişkilendirme / komut satırından açma
 desktop?.onOpenFile?.((f) => openAny(f.name, f.data, f.path));
+// Ana süreç bekleyen dosyayı ancak bu sinyalden sonra gönderir (electron/main.cjs 'renderer-ready'): boot.js main.js'i
+// sayfa yüklendikten sonra içe aktarabildiği için 'did-finish-load' anında abonelik henüz yoktu ve dosya kayboluyordu.
+desktop?.rendererReady?.();
 
 // ---------- Kaydetme / dışa aktarma ----------
 function baseName() { return (app.fileName || 'cizim').replace(/\.(dwg|dxf)$/i, ''); }

@@ -157,7 +157,11 @@ const hasWin = () => !!win && !(typeof win.isDestroyed === 'function' && win.isD
 /**
  * Tek açma yolu: Windows / Linux komut satırı (process.argv), ikinci örnek ('second-instance') ve macOS 'open-file'
  * (Finder çift tık, Dock'a bırakma — 'ready'den ÖNCE de gelebilir) hepsi buraya gelir. Pencere / oluşturucu hazır
- * değilse yol bekletilir ve 'did-finish-load'da açılır; macOS'ta pencere kapalıyken gelen dosya için pencere açılır.
+ * değilse yol bekletilir ve oluşturucu 'renderer-ready' bildirdiğinde açılır; macOS'ta pencere kapalıyken gelen dosya
+ * için pencere açılır.
+ * Not: 'did-finish-load' yeterli DEĞİL — src/boot.js dil kataloğunu bekleyip main.js'i dinamik içe aktarır; sayfa
+ * yüklendiğinde desktop.onOpenFile henüz abone olmamış olabilir ve ipcRenderer iletileri biriktirmez (dosya güvenilir
+ * listeye eklenir ama çizim gösterilmezdi). Hazır sinyali src/main.js'in sonunda desktop.rendererReady() ile gelir.
  */
 function sendOpen(p) {
   if (!p) return;
@@ -184,7 +188,8 @@ function createWindow() {
   });
   rendererReady = false;
   win.loadURL('app://local/index.html');
-  win.webContents.on('did-finish-load', () => { rendererReady = true; if (pendingFile) { const p = pendingFile; pendingFile = null; sendOpen(p); } });
+  // yeniden yükleme / gezinme: yeni sayfa abone olana kadar dosyalar bekletilir ('renderer-ready' IPC'si aşağıda)
+  win.webContents.on('did-start-loading', () => { rendererReady = false; });
   // Dış bağlantıları varsayılan tarayıcıda aç
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//.test(url)) { shell.openExternal(url); return { action: 'deny' }; }
@@ -267,6 +272,12 @@ hub.loadDir(path.join(__dirname, 'ipc'));
 hub.attach();
 
 // ---------- IPC ----------
+// Oluşturucu dosya açma aboneliğini kurdu (src/main.js sonu): bekleyen komut satırı / ikinci örnek / Finder dosyası gönderilir
+ipcMain.on('renderer-ready', (e) => {
+  if (!hasWin() || (e && e.sender && e.sender !== win.webContents)) return; // yalnız ana pencerenin oluşturucusu
+  rendererReady = true;
+  if (pendingFile) { const p = pendingFile; pendingFile = null; sendOpen(p); }
+});
 ipcMain.handle('open-file', async (_e, filters) => {
   const r = await dialog.showOpenDialog(win, { title: t('Dosya aç'), defaultPath: await startDir(), properties: ['openFile'], filters: Array.isArray(filters) && filters.length ? [...filters, { name: t('Tüm dosyalar'), extensions: ['*'] }] : [{ name: t('CAD çizimleri'), extensions: ['dwg', 'dxf'] }, { name: t('VoltCAD projesi'), extensions: ['vcad'] }, { name: t('PDF / LISP / Script / Koordinat / Resim'), extensions: ['pdf', 'lsp', 'scr', 'csv', 'txt', 'png', 'jpg', 'jpeg', 'webp'] }, { name: t('Tüm dosyalar'), extensions: ['*'] }] });
   if (r.canceled || !r.filePaths[0]) return null;

@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('desktop', {
   setState: (s) => ipcRenderer.send('set-state', s),
   printImage: (dataUrl, title) => ipcRenderer.invoke('print-image', { dataUrl, title }),
   onOpenFile: (cb) => ipcRenderer.on('open-file', (_e, f) => cb(f)),
+  // oluşturucu hazır: abonelikler kuruldu, ana süreç bekleyen dosyayı (komut satırı / ikinci örnek / Finder) şimdi gönderir
+  rendererReady: () => ipcRenderer.send('renderer-ready'),
   // dosya kilidi (checkout) ve dış değişiklik algılama — yalnız açık çizimin yolu verilir, kilit yolu ana süreçte türetilir
   acquireLock: (p, opts) => ipcRenderer.invoke('lock-acquire', p, { force: !!(opts && opts.force) }),
   releaseLock: (p) => ipcRenderer.invoke('lock-release', p),
