@@ -48,6 +48,12 @@ grubunu önbelleğe ister (`PWA_CACHE`). Dil değişince aynı şey yapılır.
   → `SKIP_WAITING` iletisi → denetleyici değişince sayfa bir kez yenilenir. "Sonra" şeridi kapatır; sekmeler kapanınca yeni
   sürüm zaten etkinleşir.
 - İlk kurulumda bildirim yoktur (sayfa henüz denetlenmiyordur).
+- Yenileme kararı `shouldReloadOnControllerChange` (src/pwa/plan.js): sayfa açılışta denetleniyorduysa ya da bu sekmede
+  "Yenile" dendiyse denetleyici değişiminde yenilenir. İlk ziyaretteki ilk `clients.claim()` yenilemez, ama sonrasında sayfa
+  denetlenir sayılır; böylece ilk ziyarette açık kalan sekmede sonraki güncelleme de yenilemeyi tetikler (yoksa sayfa eski kodla
+  kalır ve silinen eski önbellekteki isteğe bağlı parçaları bulamaz).
+- Kullanıcı tarayıcının "sayfadan ayrıl?" sorusunda kalmayı seçerse sayfa yenilenmez; birkaç saniye sonra "Yeni sürüm
+  etkinleşti; sayfa henüz yenilenmedi" şeridi ve "Yenile" düğmesi gösterilir.
 - Uzun açık sekmelerde saatte bir ve sekmeye dönüldüğünde `registration.update()` çağrılır (yalnız kendi kökenimizdeki `sw.js`).
   GUNCELLEMEDENETLE / PWAUPDATE komutu elle denetler.
 - Etkinleşmede yalnız eski sürüm önbellekleri silinir; OCCT ve meta önbellekleri kalır.
@@ -81,7 +87,8 @@ gönderilmez, bu yüzden çıkış kapısına (egress) hedef kaydı gerekmez ve 
 - **Ölçüt (kabul):** ilk ziyarette ağdan inen bayt ≤ 8 MB (8 000 000 B). İlk ziyarette inen = çekirdek + (Türkçe dışındaki
   dillerde) o dilin bütün katalog parçaları (`boot.js` hepsini bekler). Her dosyanın boyutu `zlib.gzipSync` (varsayılan düzey)
   ile ölçülür; GitHub Pages metin varlıklarını sıkıştırarak sunar. En kötü dil raporlanır.
-- **Bilgi:** sıkıştırılmamış toplamlar da raporlanır (`raw`).
+- **Bilgi:** sıkıştırılmamış toplamlar da raporlanır (`raw`). Ham Türkçe çekirdek (9,4 MB) 8 MB'ın üstündedir; ölçüt ham bayt
+  değil, ağdan inen gzip bayttır.
 - Önceki düz liste "bugün" değeri aynı derlemenin bütün ön-önbellek dosyalarıyla hesaplandı.
 
 | Ölçü | Önceki düz liste (2026-12-20) | Katmanlı plan (2026-12-20) | Katmanlı plan (2026-12-21, dalga-4 + 4B birimleri) |

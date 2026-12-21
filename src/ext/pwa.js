@@ -12,7 +12,7 @@
 import { registerCommand, registerAction, registerMenuItem, registerInit, getHost } from '../ext-api.js';
 import { t, getLang, langInfo, onLangChange } from '../i18n.js';
 import { platform } from '../platform.js';
-import { shouldNotifyUpdate, shouldCheckUpdate, installMode, warmGroups, statusRows, fmtMB, sortGroupIds } from '../pwa/plan.js';
+import { shouldNotifyUpdate, shouldCheckUpdate, shouldReloadOnControllerChange, installMode, warmGroups, statusRows, fmtMB, sortGroupIds } from '../pwa/plan.js';
 
 const HAS_DOM = typeof document !== 'undefined' && typeof window !== 'undefined' && typeof navigator !== 'undefined';
 const DESKTOP = HAS_DOM && !!window.desktop;
@@ -22,6 +22,8 @@ const H = () => getHost();
 let deferredPrompt = null; // beforeinstallprompt olayı (Chromium)
 let banner = null;
 let reloading = false;
+let updateRequested = false; // kullanıcı bu sekmede "Yenile" dedi (SKIP_WAITING gönderildi)
+let hadController = false; // sayfa bir SW tarafından denetleniyor mu (ilk claim'de güncellenir)
 let lastCheck = 0;
 
 if (SW_OK) {
@@ -93,7 +95,45 @@ async function applyUpdate(worker) {
     if (!ok) return;
   }
   hideBanner();
+  updateRequested = true;
   worker?.postMessage({ type: 'SKIP_WAITING' });
+}
+
+/**
+ * Yeni SW etkin; sayfayı bir kez yenile. Kullanıcı tarayıcının "sayfadan ayrıl?" (beforeunload) sorusunda kalmayı seçerse
+ * yenileme olmaz: sayfa eski kodla kalır. Bu durumda kısa süre sonra kalıcı bir şerit gösterilir (eski önbellek silindiği için
+ * isteğe bağlı parçalar inmeyebilir) ve yeniden denenebilir.
+ */
+let leaving = false;
+function reloadForUpdate() {
+  reloading = true;
+  location.reload();
+  setTimeout(() => {
+    if (leaving) return;
+    reloading = false;
+    showReloadBanner();
+  }, 5000);
+}
+
+function showReloadBanner() {
+  if (banner || !document.body) return;
+  const el = document.createElement('div');
+  el.id = 'pwaUpdate';
+  el.setAttribute('role', 'status');
+  el.setAttribute('aria-live', 'polite');
+  el.style.cssText = 'position:fixed;z-index:60;left:50%;transform:translateX(-50%);bottom:calc(56px + env(safe-area-inset-bottom, 0px));'
+    + 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 24px);'
+    + 'background:var(--bg2,#1b1f26);border:1px solid var(--accent,#1f6feb);border-radius:10px;padding:8px 12px;box-shadow:0 6px 24px rgba(0,0,0,.45)';
+  const txt = document.createElement('span');
+  txt.textContent = t('Yeni sürüm etkinleşti; sayfa henüz yenilenmedi. Çizimi kaydedip yenileyin.');
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'btn primary';
+  b.textContent = t('Yenile');
+  b.addEventListener('click', () => { hideBanner(); reloadForUpdate(); });
+  el.append(txt, b);
+  document.body.append(el);
+  banner = el;
 }
 
 function watchRegistration(reg) {
@@ -142,12 +182,14 @@ function ensureRegistered() {
 if (SW_OK) {
   registerInit(() => {
     ensureRegistered();
-    // Kullanıcı "Yenile" dedikten sonra yeni SW denetimi alınca bir kez yenile (ilk kurulumda denetleyici yoktu → yenileme yok)
-    const hadController = !!navigator.serviceWorker.controller;
+    // Yeni SW denetimi alınca bir kez yenile. İlk kurulumda (denetleyici yoktu, "Yenile" denmedi) yenileme yok; ancak bundan
+    // sonra sayfa denetlenir sayılır, böylece aynı sekmede sonraki bir güncelleme de yenilemeyi tetikler.
+    hadController = !!navigator.serviceWorker.controller;
+    window.addEventListener('pagehide', () => { leaving = true; });
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (!hadController || reloading) return;
-      reloading = true;
-      location.reload();
+      const reload = shouldReloadOnControllerChange({ hadController, updateRequested, reloading });
+      hadController = true;
+      if (reload) reloadForUpdate();
     });
     navigator.serviceWorker.ready.then((reg) => {
       watchRegistration(reg);

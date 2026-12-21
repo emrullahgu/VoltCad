@@ -171,6 +171,20 @@ export function shouldNotifyUpdate(s) {
   return !(s.version && s.dismissedVersion && s.version === s.dismissedVersion);
 }
 
+/**
+ * Denetleyici (controllerchange) değişince sayfa yenilenmeli mi?
+ * - Sayfa açılışta zaten denetleniyorduysa (hadController) ya da kullanıcı bu sekmede "Yenile" dediyse (updateRequested): evet.
+ *   Yeni SW eski `voltcad-<sürüm>` önbelleğini siler; yenilenmeyen sayfa eski kodla kalır ve isteğe bağlı eski parçaları
+ *   (dwg, pdf, wasm, dil) artık bulamaz.
+ * - İlk ziyarette clients.claim() ile ilk kez denetime girme (ikisi de false): yenileme yok (sayfa zaten güncel kodu çalıştırır).
+ * - Yenileme zaten başladıysa (reloading): tekrar yok.
+ * @param {{hadController?:boolean, updateRequested?:boolean, reloading?:boolean}} s
+ */
+export function shouldReloadOnControllerChange(s) {
+  if (!s || s.reloading) return false;
+  return !!(s.hadController || s.updateRequested);
+}
+
 /** Güncelleme denetimi zamanı geldi mi (reg.update çağrısı). Varsayılan aralık 60 dk. */
 export function shouldCheckUpdate(lastCheck, now, intervalMs = 60 * 60 * 1000) {
   if (!Number.isFinite(lastCheck) || lastCheck <= 0) return true;

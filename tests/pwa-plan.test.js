@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
-  classifyAsset, buildPlan, budgetReport, firstVisitBytes, localeOf, baseName, swSource, shouldNotifyUpdate, shouldCheckUpdate,
+  classifyAsset, buildPlan, budgetReport, firstVisitBytes, localeOf, baseName, swSource, shouldNotifyUpdate, shouldCheckUpdate, shouldReloadOnControllerChange,
   installMode, warmGroups, statusRows, fmtMB, sortGroupIds, FIRST_VISIT_BUDGET, META_CACHE_NAME, SHELL_FILES,
 } from '../src/pwa/plan.js';
 
@@ -148,6 +148,28 @@ test('shouldNotifyUpdate: yalnız denetlenen sayfada bekleyen işçi varken; ilk
   assert.equal(shouldNotifyUpdate({ controller: true, waiting: true, version: 'b', dismissedVersion: 'b' }), false);
   assert.equal(shouldNotifyUpdate({ controller: true, waiting: true, version: 'c', dismissedVersion: 'b' }), true);
   assert.equal(shouldNotifyUpdate(null), false);
+});
+
+test('shouldReloadOnControllerChange: ilk claim yenilemez; güncelleme (sonradan "Yenile" dahil) yeniler', () => {
+  // İlk ziyaret: clients.claim() ile ilk kez denetime girme → yenileme yok
+  assert.equal(shouldReloadOnControllerChange({ hadController: false, updateRequested: false, reloading: false }), false);
+  // İlk ziyarette açılan sekme sonra "Yenile" dedi (hadController açılışta false idi) → yenile
+  assert.equal(shouldReloadOnControllerChange({ hadController: false, updateRequested: true, reloading: false }), true);
+  // Açılışta denetlenen sayfa (başka sekmeden güncelleme dahil) → yenile
+  assert.equal(shouldReloadOnControllerChange({ hadController: true, updateRequested: false, reloading: false }), true);
+  // Yenileme sürüyor → tekrar yok
+  assert.equal(shouldReloadOnControllerChange({ hadController: true, updateRequested: true, reloading: true }), false);
+  assert.equal(shouldReloadOnControllerChange(null), false);
+});
+
+test('pwa.js: "Yenile" SKIP_WAITING öncesi updateRequested kurar; controllerchange saf karara bağlı ve hadController güncellenir', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'src/ext/pwa.js'), 'utf8');
+  const i = src.indexOf('updateRequested = true;');
+  const j = src.indexOf("postMessage({ type: 'SKIP_WAITING' })");
+  assert.ok(i > 0 && j > i, 'updateRequested SKIP_WAITING gönderilmeden önce true olmalı');
+  assert.match(src, /shouldReloadOnControllerChange\(\{ hadController, updateRequested, reloading \}\)/);
+  assert.match(src, /hadController = true;/);
+  assert.doesNotMatch(src, /if \(!hadController \|\| reloading\) return;/);
 });
 
 test('shouldCheckUpdate: 60 dk aralık', () => {
