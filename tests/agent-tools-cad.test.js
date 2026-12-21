@@ -688,6 +688,21 @@ test('propose_lisp: geri izlemeli WCMATCH / SSGET kalıbı tek çağrıda süre 
   assert.equal(r.ok, false);
   assert.match(r.error, /çok büyük/);
   assert.ok(Date.now() - t0 < timeBudget(3000));
+  // çok seçenekli kalıp: her seçenek tek başına sınırın altında, toplamı değil (yorumlayıcı her seçeneği dener)
+  assert.ok(wcCost(4400, '*A*B') < LISP_MAX_WC_COST);
+  assert.ok(wcCost(4400, '*A*B' + ',*A*B'.repeat(3000)) > LISP_MAX_WC_COST, 'maliyet seçenekler üzerinden toplanır');
+  assert.equal(wcCost(10, 'A,B,C'), 33, 'tek yıldızsız seçenekler doğrusal toplanır');
+  t0 = Date.now();
+  r = await runSandboxedLisp(doc, '(setq s "") (repeat 4400 (setq s (strcat s "A"))) (setq p "*A*B") (repeat 3000 (setq p (strcat p ",*A*B"))) (wcmatch s p)', { timeoutMs: 2000 });
+  assert.equal(r.ok, false, 'çok seçenekli kalıp süre sınırını aşmadan reddedilir');
+  assert.match(r.error, /çok büyük|süre sınırı/);
+  assert.ok(Date.now() - t0 < timeBudget(3000), `çok seçenekli wcmatch ${Date.now() - t0} ms`);
+  // SSGET süzgecinde de: tek yıldızlı seçenekler ön elemeyle atlanmaz
+  t0 = Date.now();
+  r = await runSandboxedLisp(doc, '(setq s "") (repeat 10 (setq s (strcat s s "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"))) (entmake (list (cons 0 "TEXT") (cons 10 (list 0.0 0.0 0.0)) (cons 40 1.0) (cons 1 s))) (setq p "*B") (repeat 3000 (setq p (strcat p ",*B"))) (ssget "X" (list (cons 1 p)))', { timeoutMs: 2000 });
+  assert.equal(r.ok, false);
+  assert.match(r.error, /çok büyük|süre sınırı/);
+  assert.ok(Date.now() - t0 < timeBudget(3000));
   // olağan kullanım bozulmaz
   r = await runSandboxedLisp(doc, '(princ (if (wcmatch "E-PRIZ" "E-*,*KABLO*") "evet" "hayır")) (princ (sslength (ssget "X" (list (cons 8 "*PRIZ*")))))');
   assert.equal(r.ok, true, r.error);

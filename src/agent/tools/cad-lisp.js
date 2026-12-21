@@ -53,22 +53,41 @@ const listLen = (v) => (Array.isArray(v) ? v.length : 0);
  * Kum havuzunda WCMATCH ve süzgeçli SSGET çağrısından ÖNCE bu kestirim yapılır; sınırı aşan çağrı LISP hatası verir.
  */
 export const LISP_MAX_WC_COST = 2e7;
-/** Kalıbın seçenekleri içindeki en büyük yıldız sayısı (ardışık * tek sayılır; ` kaçışı atlanır) */
+/** Bir seçenekteki yıldız sayısı (ardışık * tek sayılır; ` kaçışı atlanır) */
+function altStars(alt) {
+  let k = 0, prev = false;
+  for (let i = 0; i < alt.length; i++) {
+    const c = alt[i];
+    if (c === '`') { i++; prev = false; continue; }
+    if (c === '*') { if (!prev) k++; prev = true; } else prev = false;
+  }
+  return k;
+}
+/**
+ * Kalıbın seçenekleri. src/lisp.js wcmatch kalıbı ` kaçışına bakmadan her virgülde böler; kestirim de aynı bölmeyi
+ * kullanır (yorumlayıcının gerçekte derleyip denediği seçenekler).
+ */
+const wcAlts = (pattern) => String(pattern).split(',');
+/** Kalıbın seçenekleri içindeki en büyük yıldız sayısı */
 export function wcStars(pattern) {
   let max = 0;
-  for (const alt of String(pattern).split(',')) {
-    let k = 0, prev = false;
-    for (let i = 0; i < alt.length; i++) {
-      const c = alt[i];
-      if (c === '`') { i++; prev = false; continue; }
-      if (c === '*') { if (!prev) k++; prev = true; } else prev = false;
-    }
-    if (k > max) max = k;
-  }
+  for (const alt of wcAlts(pattern)) { const k = altStars(alt); if (k > max) max = k; }
   return max;
 }
-/** n karakterlik dizgide kalıbın en kötü maliyet kestirimi (en az n; tek yıldız doğrusal sayılır) */
-export const wcCost = (n, pattern) => { const k = wcStars(pattern); return k <= 1 ? n + 1 : Math.pow(n + 1, k); };
+/**
+ * n karakterlik dizgide kalıbın en kötü maliyet kestirimi. Yorumlayıcı HER seçeneği ayrı RegExp olarak derleyip dener;
+ * bu yüzden maliyet seçenekler üzerinden TOPLANIR: k ≤ 1 yıldızlı seçenek n+1, k yıldızlı seçenek (n+1)ᵏ.
+ * (Yalnız en kötü seçeneği saymak, çok sayıda ucuz görünen seçenekle sınırın N kat aşılmasına yol açardı.)
+ */
+export function wcCost(n, pattern) {
+  let cost = 0;
+  for (const alt of wcAlts(pattern)) {
+    const k = altStars(alt);
+    cost += k <= 1 ? n + 1 : Math.pow(n + 1, k);
+    if (cost > LISP_MAX_WC_COST) return cost; // erken çıkış (çok uzun kalıpta gereksiz tarama yok)
+  }
+  return cost;
+}
 /** SSGET süzgecindeki kalıplı alanlar: DXF kodu → nesnenin eşlenen dizgisi (src/lisp.js filterMatch ile aynı alanlar) */
 const WC_FIELDS = {
   0: (e) => String(e.type || ''),
@@ -166,7 +185,7 @@ class SandboxLisp extends Lisp {
   }
 }
 
-/** Süzgeçli SSGET'in toplam kalıp eşleme maliyeti (bütün nesneler üzerinde) sınırı aşıyorsa LispError */
+/** Süzgeçli SSGET'in toplam kalıp eşleme maliyeti (bütün nesneler, bütün seçenekler üzerinde) sınırı aşıyorsa LispError */
 SandboxLisp.prototype.checkSsgetFilter = function checkSsgetFilter(args) {
   const last = args[args.length - 1];
   if (!Array.isArray(last)) return;
@@ -174,7 +193,8 @@ SandboxLisp.prototype.checkSsgetFilter = function checkSsgetFilter(args) {
   for (const x of last) {
     if (x instanceof Cons && typeof x.cdr === 'string') {
       const code = Number(x.car);
-      if (WC_FIELDS[code] && wcStars(x.cdr) >= 2) pats.push([WC_FIELDS[code], x.cdr]);
+      // ön eleme yok: tek yıldızlı ama çok seçenekli kalıp da (N seçenek × nesne × dize boyu) pahalıdır
+      if (WC_FIELDS[code]) pats.push([WC_FIELDS[code], x.cdr]);
     }
   }
   if (!pats.length) return;
