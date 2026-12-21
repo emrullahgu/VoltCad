@@ -62,6 +62,9 @@ export function shadeError(code, key, params) {
   return e;
 }
 
+const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+/** Pencere anahtarı geçerli mi (boş değil, prototip adı değil) */
+export const okKey = (k) => typeof k === 'string' && k.length > 0 && k.length <= SHADE_LIMITS.key && !BAD_KEYS.has(k);
 const fin = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(+v) ? null : +v);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const angDiff = (a, b) => (((a - b) % 360) + 540) % 360 - 180;
@@ -234,6 +237,7 @@ export function normalizeState(raw) {
   for (const [key, arr] of Object.entries(A)) {
     if (n >= SHADE_LIMITS.windows) { errors.push(t('Pencere ataması sınırı aşıldı ({max}); fazlası atlandı', { max: SHADE_LIMITS.windows })); break; }
     const k = String(key).slice(0, SHADE_LIMITS.key);
+    if (!okKey(k)) { errors.push(t('Geçersiz pencere anahtarı atlandı: {key}', { key: k })); continue; }
     const v = (Array.isArray(arr) ? arr : []).map(String).filter((id, i, a) => a.indexOf(id) === i);
     const ok = v.filter((id) => ids.has(id)).slice(0, SHADE_LIMITS.perWindow);
     if (ok.length < v.length) errors.push(t('{key}: tanımsız ya da fazla eleman ataması atlandı', { key: k }));
@@ -281,8 +285,9 @@ export function assignDevice(st, keys, id, { remove = false } = {}) {
   if (!getDevice(st, id)) return 0;
   let n = 0;
   for (const key of keys) {
-    const k = String(key).slice(0, SHADE_LIMITS.key);
-    const cur = st.assign[k] || [];
+    const k = String(key);
+    if (!okKey(k)) continue;
+    const cur = Object.prototype.hasOwnProperty.call(st.assign, k) ? st.assign[k] : [];
     if (remove) {
       if (!cur.includes(id)) continue;
       const nx = cur.filter((x) => x !== id);
@@ -299,7 +304,7 @@ export function assignDevice(st, keys, id, { remove = false } = {}) {
 }
 
 /** Bir pencereye atanmış elemanlar */
-export function devicesFor(st, key) { return (st?.assign?.[String(key)] || []).map((id) => getDevice(st, id)).filter(Boolean); }
+export function devicesFor(st, key) { const k = String(key); return (okKey(k) && st?.assign && Object.prototype.hasOwnProperty.call(st.assign, k) ? st.assign[k] : []).map((id) => getDevice(st, id)).filter(Boolean); }
 
 // ------------------------------------------------------------------ çözümlü geometri (sonsuz eleman)
 

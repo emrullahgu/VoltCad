@@ -13,6 +13,9 @@ import {
 import { profileAngle as rowProfile, limitAngle as rowLimit, shadedFraction as rowShaded } from '../src/pv/rowshade.js';
 import { roomDF, skyComponent } from '../src/daylight/df.js';
 import { encodeVcad, decodeVcad } from '../src/vcadfile.js';
+import { registry, setHost } from '../src/ext-api.js';
+import { CadDocument } from '../src/document.js';
+import { shadeStateOf, commitShade, shadeLoadIssues, shadeRoom, shadeWindows } from '../src/ext/daylightshade.js';
 
 const near = (a, b, tol, msg = '') => assert.ok(Math.abs(a - b) <= tol, `${msg} ${a} ≉ ${b} (±${tol})`);
 // güneye bakan 2 m × 1,5 m pencere, denizlik 1 m (dışarıdan bakışta saat tersi köşe sırası → normal −y, azimut 180°)
@@ -151,7 +154,7 @@ test('saçak DF engeli olarak: gök bileşenini düşürür, engelsiz pencerede 
   // atanmamış pencere: engel yok
   const none = applyShading([{ key: 'X', polygon: win[0].polygon }], st);
   assert.equal(none.obstructions, null);
-  assert.equal(none.windows[0], none.windows[0]);
+  assert.equal(none.windows[0].tau, undefined, 'atanmamış pencere değişmeden döner');
   // saçak + kutu oda roomDF: ortalama DF (Littlefair) değişmez, nokta DF'leri düşer ya da eşit kalır
   const room = { width: 4, depth: 5, height: 3, windows: [{ key: 'S', wall: 'south', u0: 1, u1: 3, z0: 0.9, z1: 2.1 }] };
   const sh = shadeBoxRoom(room, st);
@@ -254,4 +257,39 @@ test('shadingObstructions: üçgen kimlikleri levha sırası', () => {
   assert.deepEqual([...o.ids], [0, 0, 1, 1, 2, 2]);
   assert.deepEqual(o.plates.map((p) => p.kind), ['overhang', 'fin', 'fin']);
   assert.equal(shadingObstructions([]), null);
+});
+
+test('ext: komutlar, CadDocument .vcad gidiş-dönüşü, geri al / yinele', () => {
+  assert.equal(registry.commands.GOLGELEME, 'daylightshade');
+  assert.equal(registry.commands.DLSHADE, 'daylightshade');
+  assert.ok(registry.actions.daylightshade);
+  assert.ok(registry.collabFields.some((f) => f.key === 'daylightshade' && f.scope === 'doc'));
+  const doc = new CadDocument();
+  setHost({ get doc() { return doc; }, get modelDoc() { return doc; }, toast() {} });
+  assert.equal(doc.toNative().docExt.daylightshade, undefined, 'boş durum yazılmaz');
+  let id;
+  assert.equal(commitShade(doc, 'ekle', (S) => { id = upsertDevice(S, { kind: 'blind', state: 'closed', tauClosed: 0.1 }).device.id; assignDevice(S, ['P1'], id); }), true);
+  assert.equal(commitShade(doc, 'aynı', () => {}), false);
+  const nat = JSON.parse(JSON.stringify(doc.toNative()));
+  assert.equal(nat.docExt.daylightshade.devices.length, 1);
+  const d2 = new CadDocument();
+  d2.loadNative(nat, 'kopya.vcad');
+  assert.deepEqual(shadeLoadIssues(d2), []);
+  assert.deepEqual(shadeStateOf(d2), shadeStateOf(doc));
+  assert.equal(JSON.stringify(JSON.parse(JSON.stringify(d2.toNative())).docExt.daylightshade), JSON.stringify(nat.docExt.daylightshade));
+  // yardımcılar belgenin durumunu kullanır
+  const r = shadeWindows(d2, [{ key: 'P1', polygon: SOUTH, tau: 0.8 }]);
+  near(r.windows[0].tau, 0.08, 1e-12);
+  const room = shadeRoom(d2, { width: 3, depth: 4, height: 3, windows: [{ key: 'P1', wall: 'south', u0: 0.5, u1: 2.5, z0: 1, z1: 2 }] });
+  near(room.room.windows[0].tau, 0.1, 1e-12);
+  // geri al / yinele (belgenin commit düzeni)
+  doc.undo();
+  assert.equal(shadeStateOf(doc).devices.length, 0);
+  doc.redo();
+  assert.equal(shadeStateOf(doc).devices.length, 1);
+  // prototip anahtarları reddedilir
+  const n = normalizeState(JSON.parse('{"v":1,"devices":[{"kind":"screen","id":"p"}],"assign":{"__proto__":["p"],"ok":["p"]}}'));
+  assert.deepEqual(Object.keys(n.state.assign), ['ok']);
+  assert.equal(assignDevice(n.state, ['__proto__'], 'p'), 0);
+  assert.deepEqual(devicesFor(n.state, 'constructor'), []);
 });
