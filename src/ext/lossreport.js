@@ -1,0 +1,90 @@
+// Ü2.1 kayıp raporu — arayüz. Mantık: src/lossreport.js.
+//  - Açılışta (PROXYNOTICE = 1, AutoCAD varsayılanı): VoltCAD'in tam çizemediği nesnelerin özeti (OLE/Excel yer tutucu,
+//    proxy, ACIS, dış resim…) ve kayıtta korunup korunmayacakları.
+//  - DXF kaydında: kaybolan / dönüştürülen nesne varsa tek satırlık uyarı (ayrıntı: DOSYARAPORU).
+// Komut: DOSYARAPORU / FILEREPORT / KAYIPOZETI.
+import { registerCommand, registerAction, registerMenuItem, registerLoadHook, registerDxfFinalizer, registerSysvar, getHost, getSysvar } from '../ext-api.js';
+import { openReport, saveReport, openHasIssues, saveHasIssues, totalOf } from '../lossreport.js';
+import { passOptions } from '../dxfpass.js';
+import { t, tn } from '../i18n.js';
+
+registerSysvar('PROXYNOTICE', {
+  init: 1, type: 'int',
+  desc: t('Açılışta görüntülenemeyen nesneler (proxy, OLE, ACIS…) için bilgi göster: 1 göster (AutoCAD varsayılanı), 0 gösterme'),
+  normalize: (v) => { const n = Math.round(Number(v)); if (n !== 0 && n !== 1) throw new Error(t('PROXYNOTICE 0 ya da 1 olmalı')); return n; },
+});
+
+const HOW = () => ({ placeholder: t('yer tutucu'), hidden: t('gösterilemiyor'), frame: t('yalnız çerçeve'), grid: t('hücrelerden çizildi') });
+const list = (o, max = 5) => { const e = Object.entries(o || {}); return e.slice(0, max).map(([k, n]) => `${k}×${n}`).join(', ') + (e.length > max ? '…' : ''); };
+
+let lastOpen = null, lastSave = null, saveTimer = 0;
+
+function openLine(r) {
+  const how = HOW();
+  const parts = Object.entries(r.items).slice(0, 5).map(([type, o]) => `${type}×${totalOf(o)} (${Object.keys(o).map((k) => how[k] || k).join(', ')})`);
+  return tn('{n} nesne tam görüntülenemiyor: {list}. AutoCAD verisi kayıtta korunur — ayrıntı: DOSYARAPORU', '{n} nesne tam görüntülenemiyor: {list}. AutoCAD verisi kayıtta korunur — ayrıntı: DOSYARAPORU', r.total, { n: r.total, list: parts.join('; ') + (Object.keys(r.items).length > 5 ? '…' : '') });
+}
+
+registerLoadHook((db, doc) => {
+  // tüm yükleme kancaları (ör. ACAD_TABLE → blok dönüşümü) bittikten sonra
+  setTimeout(() => {
+    try {
+      lastOpen = { name: doc.name, ...openReport(doc) };
+      lastSave = null;
+      const H = getHost();
+      if (H?.app?.message && openHasIssues(lastOpen) && getSysvar('PROXYNOTICE', 1) === 1) H.app.message(openLine(lastOpen));
+    } catch (err) { console.warn('Açılış raporu', err); }
+  }, 0);
+});
+
+registerDxfFinalizer((w) => {
+  try {
+    const r = saveReport(w.doc, { pass: passOptions.enabled, mleaderNative: getSysvar('MLEADERDXF', 1) === 1 });
+    lastSave = r;
+    const H = getHost();
+    if (!H?.app?.message || !saveHasIssues(r)) return;
+    clearTimeout(saveTimer); // aynı kayıtta birden çok yazım (ör. DWG, yeniden yazım): tek ileti
+    saveTimer = setTimeout(() => {
+      const bits = [];
+      if (totalOf(r.lost)) bits.push(t('kaybolan: {list}', { list: list(r.lost) }));
+      if (totalOf(r.converted)) bits.push(t('dönüştürülen: {list}', { list: list(r.converted) }));
+      if (r.xdict) bits.push(tn('{n} uzantı sözlüğü atıldı (nesne değişti)', '{n} uzantı sözlüğü atıldı (nesne değişti)', r.xdict, { n: r.xdict }));
+      if (r.xdata) bits.push(tn('{n} nesnenin XDATA\'sı yazılmadı (DXFPASS = 0)', '{n} nesnenin XDATA\'sı yazılmadı (DXFPASS = 0)', r.xdata, { n: r.xdata }));
+      H.app.message(t('DXF kayıp raporu — {parts}. Ayrıntı: DOSYARAPORU', { parts: bits.join('; ') }));
+    }, 0);
+  } catch (err) { console.warn('Kayıt raporu', err); }
+});
+
+function showReport() {
+  const H = getHost(), { h } = H;
+  const doc = H.modelDoc || H.doc;
+  const o = openReport(doc), s = lastSave || saveReport(doc, { pass: passOptions.enabled, mleaderNative: getSysvar('MLEADERDXF', 1) === 1 });
+  const how = HOW();
+  const row = (...c) => h('tr', {}, ...c.map((x, i) => h('td', i ? { style: 'text-align:right' } : {}, String(x))));
+  const types = new Set([...Object.keys(s.kept), ...Object.keys(s.converted), ...Object.keys(s.lost)]);
+  H.openDlg((f, resolve, close) => {
+    f.append(h('h2', {}, t('Dosya uyumluluk raporu')),
+      h('h3', {}, t('Görüntüleme')),
+      o.total ? h('table', { class: 'count-table' },
+        h('thead', {}, h('tr', {}, h('th', {}, t('Nesne türü')), h('th', {}, t('Durum')), h('th', {}, t('Adet')))),
+        h('tbody', {}, ...Object.entries(o.items).flatMap(([type, x]) => Object.entries(x).map(([k, n]) => row(type, how[k] || k, n)))))
+        : h('p', { class: 'muted' }, t('Tüm nesneler görüntülenebiliyor.')),
+      h('h3', {}, t('DXF 2004 kaydı')),
+      types.size ? h('table', { class: 'count-table' },
+        h('thead', {}, h('tr', {}, ...[t('Nesne türü'), t('Korunur'), t('Dönüştürülür'), t('Kaybolur')].map((x) => h('th', {}, x)))),
+        h('tbody', {}, ...[...types].sort().map((k) => row(k, s.kept[k] || 0, s.converted[k] || 0, s.lost[k] || 0))))
+        : h('p', { class: 'muted' }, t('Özel nesne yok: tüm nesneler aynı türle yazılır.')),
+      s.nod ? h('p', {}, tn('{n} kök sözlük girdisi (başka uygulama verisi, DATALINK, alt kayıt tanımları) korunur.', '{n} kök sözlük girdisi (başka uygulama verisi, DATALINK, alt kayıt tanımları) korunur.', s.nod, { n: s.nod })) : null,
+      s.xdict ? h('p', {}, tn('{n} nesnenin uzantı sözlüğü atılır (nesne değişti).', '{n} nesnenin uzantı sözlüğü atılır (nesne değişti).', s.xdict, { n: s.xdict })) : null,
+      s.xdata ? h('p', {}, tn('{n} nesnenin XDATA\'sı yazılmaz (DXFPASS = 0).', '{n} nesnenin XDATA\'sı yazılmaz (DXFPASS = 0).', s.xdata, { n: s.xdata })) : null,
+      h('p', { class: 'muted' }, t('OLE nesneleri (gömülü Excel/Word) içerikleri çizilemediği için çerçeve ve etiketle gösterilir; veri DXF kaydında aynen korunur. DWG (R2000) kaydında OLE, proxy ve ACIS nesneleri korunmayabilir — AutoCAD\'e DXF ile dönmek daha güvenlidir.')),
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
+  });
+}
+
+registerCommand(['DOSYARAPORU', 'FILEREPORT', 'KAYIPOZETI'], 'filereport');
+registerAction('filereport', () => showReport());
+registerMenuItem({ label: t('Dosya uyumluluk raporu (OLE, proxy, kayıp)'), kbd: 'DOSYARAPORU', run: () => showReport() });
+
+/** Testler için son raporlar */
+export const lossState = () => ({ open: lastOpen, save: lastSave });

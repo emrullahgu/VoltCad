@@ -450,6 +450,7 @@ export function writeDxf2004(doc) {
    * Kayıt ENTITIES sonuna taşınır (libredwg-web tanımadığı varlıkta okumayı keser — dxfpass ham kayıtlarıyla aynı kural).
    */
   function writeOle(e, owner) {
+    if (e._pass?.raw) return; // DXF kaynağı: ham gövde dxfpass.js'te (DXFPASS = 0 ise bilinçli olarak yazılmaz)
     const pairs = olePairsFromDwg(e, { m: e._xf || null, paper: inPaper });
     if (!pairs) return;
     const start = out.a.length;
