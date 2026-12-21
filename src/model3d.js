@@ -5,7 +5,7 @@ import { bulgePts, splinePts } from './geometry.js';
 import { t } from './i18n.js';
 
 /** 3B görsel stiller (AutoCAD VSCURRENT karşılıkları) */
-export const VISUAL_STYLES = { wire: t('Tel kafes'), shaded: t('Gölgeli'), shadedEdges: t('Gölgeli + kenar'), hidden: t('Gizli çizgi') };
+export const VISUAL_STYLES = { wire: t('Tel kafes'), shaded: t('Gölgeli'), shadedEdges: t('Gölgeli + kenar'), hidden: t('Gizli çizgi'), realistic: t('Gerçekçi') }; // realistic: src/ext/realistic.js
 
 /** Kalınlık (DXF 39) yazılan / düzenlenen nesne türleri */
 export const THICK_TYPES = new Set(['LINE', 'CIRCLE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D']);
