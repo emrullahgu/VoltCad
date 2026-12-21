@@ -9,7 +9,10 @@
 //  2. İşaret dosyası daha eskiyse ya da yoksa (ve profilde veri varsa) yeni ana sürümle ilk kullanımdan önce IndexedDB ve
 //     Local Storage klasörleri '<userData>/backups/<zaman>-from-e<eski ana>/' altına kopyalanır (son 3 yedek tutulur,
 //     500 MB'tan büyükse günlüğe yazılıp atlanır).
-//  3. Başarılı açılıştan sonra (ilk sayfa yüklenince) işaret dosyası yazılır / güncellenir.
+//  3. İşaretin sürüm alanları Chromium depolamaya yeni ana sürümle dokunmadan ÖNCE ('ready'de, soru yanıtlandıktan sonra,
+//     ilk pencere / loadURL'den önce) yazılır: işleyici IndexedDB'yi yükseltip uygulama ilk 'load'dan önce çökse bile
+//     işaret yeni sürümü gösterir. İlk sayfa yüklenince ve dil değişince yalnız lastWrite / lang tazelenir. İşaret
+//     tekdüzedir: daha yeni bir sürümün yazdığı işaret daha eski sürümle asla düşürülmez.
 // Ana süreç metinleri electron/i18n.cjs ile çevrilir (çıkarıcı işareti: from 'i18n'); t() çağırana verilir.
 const path = require('node:path');
 
@@ -89,11 +92,19 @@ function dirSize(fsx, dir, limit = Infinity) {
 /** Yedek klasör adı için zaman damgası: 2026-12-21T10-20-30-123Z */
 function stamp(now = new Date()) { return new Date(now).toISOString().replace(/:/g, '-').replace('.', '-'); }
 
-/** backups/ altında yalnız bizim adlandırdığımız klasörlerden en yeni `keep` tanesini tut; silinenleri döndür */
-function pruneBackups(fsx, backupsDir, keep = BACKUP_KEEP) {
+/**
+ * backups/ altında yalnız bizim adlandırdığımız klasörlerden en yeni `keep` tanesini tut; silinenleri döndür.
+ * `keepAlso` (az önce alınan yedeğin klasör adı) hiçbir zaman silinmez ve `keep` içinde sayılır: sistem saati mevcut
+ * yedeklerden geride olsa (CMOS pili, elle değişen saat, sanal makine anlık görüntüsü) bile yeni yedek ada göre en eski
+ * sıralanıp hemen silinmez.
+ */
+function pruneBackups(fsx, backupsDir, keep = BACKUP_KEEP, { keepAlso = null } = {}) {
   let names;
   try { names = fsx.readdirSync(backupsDir, { withFileTypes: true }).filter((e) => e.isDirectory() && BACKUP_RE.test(e.name)).map((e) => e.name).sort(); } catch { return []; }
-  const drop = names.slice(0, Math.max(0, names.length - keep));
+  const pinned = keepAlso != null && names.includes(keepAlso);
+  if (pinned) names = names.filter((n) => n !== keepAlso);
+  const slots = Math.max(0, keep - (pinned ? 1 : 0));
+  const drop = names.slice(0, Math.max(0, names.length - slots));
   for (const n of drop) { try { fsx.rmSync(path.join(backupsDir, n), { recursive: true, force: true }); } catch { /* yok say */ } }
   return drop;
 }
@@ -121,13 +132,19 @@ function backupStorage(fsx, userData, { fromMajor = null, now = new Date(), maxB
     log?.warn?.(`[profil] Yedek alınamadı: ${e && e.message}`);
     return { status: 'error', error: String((e && e.message) || e) };
   }
-  const pruned = pruneBackups(fsx, backupsDir, keep);
+  const pruned = pruneBackups(fsx, backupsDir, keep, { keepAlso: path.basename(dir) });
   log?.info?.(`[profil] Profil yedeği alındı: ${dir}`);
   return { status: 'done', dir, bytes, pruned };
 }
 
-/** İşaret dosyasını atomik yaz (geçici dosya + yeniden adlandırma). Başarıda yazılan nesne, hatada null. */
+/**
+ * İşaret dosyasını atomik yaz (geçici dosya + yeniden adlandırma). Başarıda yazılan nesne, hatada null.
+ * Tekdüze: mevcut işaret çalışandan daha yeni bir Electron / Chromium ana sürümünü gösteriyorsa yazılmaz (null) —
+ * işaret asla aşağı çekilmez (aksi hâlde yükseltilmiş profil sonraki eski sürüm açılışında 'same' görünürdü).
+ */
 function writeMarker(fsx, userData, running, { now = new Date(), lang } = {}) {
+  const prev = readMarker(fsx, userData);
+  if (prev.status === 'ok' && compare(prev.marker, running) === 'newer') return null;
   const m = { appVersion: running.appVersion, electronVersion: running.electronVersion, chromeVersion: running.chromeVersion, schema: SCHEMA, lastWrite: new Date(now).toISOString() };
   if (typeof lang === 'string' && lang) m.lang = lang;
   const file = path.join(userData, MARKER), tmp = file + '.tmp';

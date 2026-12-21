@@ -184,7 +184,7 @@ function createWindow() {
   });
   rendererReady = false;
   win.loadURL('app://local/index.html');
-  win.webContents.on('did-finish-load', () => { rendererReady = true; if (!profileMarkerWritten) writeProfileMarker(); if (pendingFile) { const p = pendingFile; pendingFile = null; sendOpen(p); } });
+  win.webContents.on('did-finish-load', () => { rendererReady = true; if (!profileLoadRefreshed) { profileLoadRefreshed = true; writeProfileMarker(); } if (pendingFile) { const p = pendingFile; pendingFile = null; sendOpen(p); } });
   // Dış bağlantıları varsayılan tarayıcıda aç
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//.test(url)) { shell.openExternal(url); return { action: 'deny' }; }
@@ -219,8 +219,12 @@ const profileGuard = require('./profile-guard.cjs');
 const profileGate = (() => {
   try { return profileGuard.prepare({ app, fsx: fs, i18n }); } catch (err) { console.error('Profil sürüm denetimi başarısız', err); return { action: 'fail', error: err }; }
 })();
-let profileMarkerWritten = false;
-/** Başarılı açılıştan sonra (ilk sayfa yüklenince) ve dil değişince işaret dosyasını yaz / güncelle */
+let profileMarkerWritten = false, profileLoadRefreshed = false;
+/**
+ * İşaret dosyasını yaz / güncelle. İlk yazım 'ready'de, soru yanıtlandıktan sonra ve ilk pencere / loadURL'den ÖNCE
+ * yapılır (Chromium depolamayı yeni ana sürümle açmadan): uygulama ilk sayfa yüklenmeden çökse bile işaret yeni sürümü
+ * gösterir. Sonraki çağrılar (ilk 'did-finish-load', dil değişimi) yalnız lastWrite / lang tazeler.
+ */
 function writeProfileMarker() {
   if (!profileGate.running || profileGate.action === 'skip' || profileGate.action === 'fail') return;
   try { if (profileGuard.writeMarker(fs, app.getPath('userData'), profileGate.running, { lang: i18n.getLang() })) profileMarkerWritten = true; } catch { /* yok say */ }
@@ -259,6 +263,9 @@ else {
       const r = dialog.showMessageBoxSync(profileGuard.newerProfileDialog(t, profileGate));
       if (r !== 1) { app.quit(); return; }
     }
+    // işaretin sürüm alanları Chromium depolamaya (IndexedDB) bu ana sürümle dokunmadan önce yazılır
+    writeProfileMarker();
+    if (!profileMarkerWritten && profileGate.running && profileGate.action !== 'skip' && profileGate.action !== 'fail') console.warn('[profil] Profil işaret dosyası yazılamadı:', app.getPath('userData'));
     protocol.handle('app', (req) => {
       const full = plat.resolveAppPath(DIST, req.url, PLATFORM);
       if (!full) return new Response('Forbidden', { status: 403 });

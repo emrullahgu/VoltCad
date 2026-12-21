@@ -153,7 +153,10 @@ function loadMain(userData, { versions, lock = true, answer = 0 } = {}) {
   const readyP = new Promise((r) => { ctl.ready = r; });
   const windows = [], appEvents = {};
   function FakeWindow(opts) {
-    const w = { opts, events: {}, wcEvents: {}, sent: [], destroyed: false, loadURL() {}, on: (ev, f) => { w.events[ev] = f; }, isDestroyed: () => w.destroyed, setTitle() {},
+    // pencere kurulurken (loadURL / IndexedDB'den önce) profildeki işaret dosyasının durumu
+    let markerAtCtor = null;
+    try { markerAtCtor = JSON.parse(fs.readFileSync(path.join(ctl.userData, G.MARKER), 'utf8')); } catch { /* yok */ }
+    const w = { opts, markerAtCtor, events: {}, wcEvents: {}, sent: [], destroyed: false, loadURL() {}, on: (ev, f) => { w.events[ev] = f; }, isDestroyed: () => w.destroyed, setTitle() {},
       webContents: { on: (ev, f) => { w.wcEvents[ev] = f; }, setWindowOpenHandler() {}, send: (ch, payload) => w.sent.push({ ch, payload }) },
       load() { w.wcEvents['did-finish-load']?.(); } };
     windows.push(w);
@@ -215,7 +218,7 @@ test('main: daha yeni profil — "Ayrı profille aç": pencere açılır, işare
     assert.deepEqual(M.ctl.prompts[0].buttons, ['Quit', 'Open with a separate profile'], 'iletişim kutusu son kullanılan dilde');
     assert.equal(M.ctl.quit, 0);
     assert.equal(M.windows.length, 1);
-    assert.equal(fs.existsSync(path.join(ud + '-v39', G.MARKER)), false, 'işaret başarılı yüklemeden önce yazılmaz');
+    assert.equal(M.windows[0].markerAtCtor?.electronVersion, '39.2.4', 'kardeş profilin işareti pencereden önce yazılır');
     M.windows[0].load();
     const m = readJson(path.join(ud + '-v39', G.MARKER));
     assert.equal(m.electronVersion, '39.2.4');
@@ -235,9 +238,12 @@ test('main: eski profil — kilitten sonra ve "ready"den önce yedeklenir; yükl
     assert.ok(fs.existsSync(path.join(ud, G.BACKUP_DIR, b[0], 'IndexedDB', 'app_local_0.indexeddb.leveldb', '000003.log')));
     await M.ready();
     assert.equal(M.ctl.prompts.length, 0, 'eski profil için soru sorulmaz');
-    assert.equal(readJson(path.join(ud, G.MARKER)).electronVersion, '39.2.4', 'işaret yüklemeden önce değişmez');
+    assert.equal(M.windows[0].markerAtCtor?.electronVersion, '45.7.0', 'işaret ilk pencere kurulmadan (IndexedDB açılmadan) yeni ana sürüme çekilir');
+    const early = readJson(path.join(ud, G.MARKER)).lastWrite;
+    await wait(5);
     M.windows[0].load();
     assert.equal(readJson(path.join(ud, G.MARKER)).electronVersion, '45.7.0');
+    assert.notEqual(readJson(path.join(ud, G.MARKER)).lastWrite, early, 'ilk yükleme lastWrite tazeler');
     // ikinci açılış: aynı sürüm — yeni yedek yok
     const M2 = loadMain(ud, { versions: E45 });
     assert.equal(fs.readdirSync(path.join(ud, G.BACKUP_DIR)).length, 1);
@@ -260,4 +266,68 @@ test('main: ikinci örnek (kilit alınamadı) yedek almaz; Electron sürümü bi
     N.windows[0].load();
     assert.equal(readJson(path.join(ud2, G.MARKER)).lastWrite, '2026-12-01T00:00:00.000Z');
   } finally { i18n._reset(); }
+});
+
+// ---------- inceleme düzeltmeleri ----------
+test('main: işleyici ilk "load"dan önce çökse bile işaret yeni ana sürümü gösterir; sonraki eski sürüm profili açmaz', async () => {
+  // e39 işaretli profil e45 ile açılır, pencere kurulur ama did-finish-load hiç gelmez (çökme / did-fail-load)
+  const ud = makeProfile(path.join(tmpDir(), 'VoltCAD Viewer'), { marker: markerOf(E39) });
+  try {
+    const M = loadMain(ud, { versions: E45 });
+    await M.ready();
+    assert.equal(M.windows.length, 1);
+    assert.equal(M.windows[0].markerAtCtor?.electronVersion, '45.7.0', 'BrowserWindow kurulmadan önce işaret e45');
+    // did-finish-load yok; ardından e39 derlemesi açılır → asıl profil açılmaz, soru sorulur
+    const N = loadMain(ud, { versions: E39, answer: 0 });
+    assert.deepEqual(N.ctl.setPath, [['userData', ud + '-v39']], 'yükseltilmiş profil eski sürümle açılmaz');
+    await N.ready();
+    assert.equal(N.ctl.prompts.length, 1);
+    assert.equal(N.windows.length, 0);
+    assert.equal(readJson(path.join(ud, G.MARKER)).electronVersion, '45.7.0');
+  } finally { i18n._reset(); }
+});
+
+test('main: işaretsiz profil — işaret pencereden önce yazılır; "Çık" seçilen "daha yeni" durumunda hiçbir işaret yazılmaz', async () => {
+  const ud = makeProfile(path.join(tmpDir(), 'VoltCAD Viewer'));
+  try {
+    const M = loadMain(ud, { versions: E45 });
+    assert.equal(fs.existsSync(path.join(ud, G.MARKER)), false, "işaret 'ready'den önce yazılmaz (karar / soru bekler)");
+    await M.ready();
+    assert.equal(M.windows[0].markerAtCtor?.electronVersion, '45.7.0');
+    assert.equal(fs.readdirSync(path.join(ud, G.BACKUP_DIR)).length, 1, 'işaretsiz profil yedeklendi');
+  } finally { i18n._reset(); }
+  const ud2 = makeProfile(path.join(tmpDir(), 'VoltCAD Viewer'), { marker: markerOf(E45) });
+  try {
+    const M = loadMain(ud2, { versions: E39, answer: 0 });
+    await M.ready();
+    assert.equal(fs.existsSync(path.join(ud2 + '-v39', G.MARKER)), false, 'Çık: kardeş profile de işaret yazılmaz');
+  } finally { i18n._reset(); }
+});
+
+test('writeMarker tekdüzedir: daha yeni sürümün işareti eski sürümle düşürülmez; aynı / eski işaret güncellenir', () => {
+  const ud = makeProfile(path.join(tmpDir(), 'p'), { marker: markerOf(E45) });
+  const before = fs.readFileSync(path.join(ud, G.MARKER), 'utf8');
+  assert.equal(G.writeMarker(fs, ud, G.runningInfo({ versions: E39, appVersion: '0.8.1' }), { lang: 'en' }), null);
+  assert.equal(fs.readFileSync(path.join(ud, G.MARKER), 'utf8'), before);
+  // aynı Electron, daha yeni Chromium işareti de düşürülmez
+  fs.writeFileSync(path.join(ud, G.MARKER), JSON.stringify({ ...markerOf(E39), chromeVersion: '143.0.0' }));
+  assert.equal(G.writeMarker(fs, ud, G.runningInfo({ versions: E39 })), null);
+  // eski işaret yükseltilir; bozuk işaret üzerine yazılır
+  fs.writeFileSync(path.join(ud, G.MARKER), JSON.stringify(markerOf(E39)));
+  assert.equal(G.writeMarker(fs, ud, G.runningInfo({ versions: E45 })).electronVersion, '45.7.0');
+  fs.writeFileSync(path.join(ud, G.MARKER), '{bozuk');
+  assert.equal(G.writeMarker(fs, ud, G.runningInfo({ versions: E39 })).electronVersion, '39.2.4');
+});
+
+test('backupStorage: sistem saati mevcut yedeklerden gerideyse yeni yedek silinmez (son 3 sınırı korunur)', () => {
+  const ud = makeProfile(path.join(tmpDir(), 'p'), { marker: markerOf(E39) });
+  const bdir = path.join(ud, G.BACKUP_DIR);
+  for (const d of ['2027-01-05T10-00-00-000Z-from-e39', '2027-01-06T10-00-00-000Z-from-e39', '2027-01-07T10-00-00-000Z-from-e39']) fs.mkdirSync(path.join(bdir, d), { recursive: true });
+  const r = G.backupStorage(fs, ud, { fromMajor: 39, now: new Date(Date.UTC(2026, 11, 21, 9, 0, 0)), log: silent });
+  assert.equal(r.status, 'done');
+  assert.ok(fs.existsSync(path.join(r.dir, 'IndexedDB', 'app_local_0.indexeddb.leveldb', '000003.log')), 'yeni yedek yerinde');
+  assert.deepEqual(r.pruned, ['2027-01-05T10-00-00-000Z-from-e39']);
+  assert.deepEqual(fs.readdirSync(bdir).sort(), ['2026-12-21T09-00-00-000Z-from-e39', '2027-01-06T10-00-00-000Z-from-e39', '2027-01-07T10-00-00-000Z-from-e39']);
+  // pruneBackups: keepAlso listede yoksa olağan davranış
+  assert.deepEqual(G.pruneBackups(fs, bdir, 2, { keepAlso: 'yok' }), ['2026-12-21T09-00-00-000Z-from-e39']);
 });
