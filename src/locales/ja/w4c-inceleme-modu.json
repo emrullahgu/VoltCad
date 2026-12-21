@@ -1,0 +1,18 @@
+{
+  "İnceleme modu: çizim salt okunur, değişiklik uygulanmadı (çıkmak için INCELE)": "レビュー モード: 図面は読み込み専用のため、変更は適用されませんでした（終了するには INCELE）",
+  "İnceleme modu: geri al / yinele kullanılamaz": "レビュー モード: 元に戻す／やり直しは使用できません",
+  "İnceleme modu (salt okunur): 0 kapalı, 1 açık": "レビュー モード（読み込み専用）: 0 オフ、1 オン",
+  "İnceleme modu kendiliğinden: 0 hiçbir zaman, 1 telefonda dosya açılınca, 2 her açılan dosyada": "レビュー モードを自動的に開始: 0 しない、1 スマートフォンでファイルを開いたとき、2 ファイルを開くたび",
+  "İnceleme modu kendiliğinden açıldı (salt okunur). Düzenlemek için: Çık": "レビュー モードが自動的に開始されました（読み込み専用）。編集するには: 終了",
+  "İnceleme modu açık: çizim salt okunur": "レビュー モード オン: 図面は読み込み専用です",
+  "İnceleme modu kapandı: düzenleme açık": "レビュー モード オフ: 編集が可能です",
+  "İnceleme modu araçları": "レビュー モードのツール",
+  "İnceleme (salt okunur)": "レビュー（読み込み専用）",
+  "Katman görünürlüğü (moddan çıkınca eski hâline döner)": "画層の表示（モードを終了すると元に戻ります）",
+  "Ölç": "計測",
+  "İnceleme modundan çık (düzenlemeye geç)": "レビュー モードを終了（編集に切り替え）",
+  "3B": "3D",
+  "3B görünüm: döndür, hazır görünümler": "3D ビュー: オービット、プリセット ビュー",
+  "İnceleme modunda katmanlar yalnız gösterilip gizlenir; ayarlar için moddan çıkın (INCELE)": "レビュー モードでは画層の表示／非表示のみ切り替えられます。設定を変更するにはモードを終了してください（INCELE）",
+  "İnceleme modunda kaydetme ve yazdırma kapalı: önce moddan çıkın (INCELE)": "レビュー モードでは保存と印刷は無効です。先にモードを終了してください（INCELE）"
+}

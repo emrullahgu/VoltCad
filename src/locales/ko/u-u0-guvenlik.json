@@ -1,0 +1,38 @@
+{
+  "\"{name}\" yüklensin mi? ({lines} satır)": "\"{name}\"을(를) 로드하시겠습니까? ({lines}줄)",
+  "Betik LISP ifadeleri içeriyor.": "스크립트에 LISP 식이 포함되어 있습니다.",
+  "Betik çizimi kaydetmek istiyor": "스크립트가 도면을 저장하려고 합니다",
+  "Betik önizleme — {name}": "스크립트 미리 보기 — {name}",
+  "Bir betiğin sizden habersiz kaydetmesi, açtığınız dosyanın bozulmuş hâliyle değişmesine yol açabilir.": "스크립트가 사용자 모르게 저장하면 열어 둔 파일이 손상된 버전으로 대체될 수 있습니다.",
+  "Bir kez çalıştır": "한 번 실행",
+  "Bu oturumda hep izin ver": "이 세션에서 항상 허용",
+  "Dikkat: betik çizimi kaydetme komutu (QSAVE / SAVE) içeriyor.": "주의: 스크립트에 도면을 저장하는 명령(QSAVE / SAVE)이 포함되어 있습니다.",
+  "Dikkat: dosya çizimi kaydetme komutu (QSAVE / SAVE) içeriyor.": "주의: 파일에 도면을 저장하는 명령(QSAVE / SAVE)이 포함되어 있습니다.",
+  "Güvenlik — LISP dosyası": "보안 — LISP 파일",
+  "Her zaman çalıştır": "항상 실행",
+  "Kaydetme reddedildi.": "저장이 거부되었습니다.",
+  "LISP korumalı alanda çalışır (disk / ağ yok) ama çizimi değiştirebilir, komut tanımlayabilir ve çizimi kaydedebilir. Yalnız güvendiğiniz kaynaktan gelen dosyaları yükleyin.": "LISP는 샌드박스에서 실행되지만(디스크 / 네트워크 접근 없음) 도면을 변경하고, 명령을 정의하고, 도면을 저장할 수 있습니다. 신뢰할 수 있는 출처의 파일만 로드하십시오.",
+  "Yazdırma verisi geçersiz": "플롯 데이터가 유효하지 않습니다",
+  "{name} yüklenmedi.": "{name}이(가) 로드되지 않았습니다.",
+  "{name} çalıştırılmadı.": "{name}이(가) 실행되지 않았습니다.",
+  "Çalışan betik ya da LISP çizimi kaydetmek istiyor ({name}).": "실행 중인 스크립트 또는 LISP 루틴이 도면을 저장하려고 합니다({name}).",
+  "Çalışan betik ya da LISP, çizimi şu dosyanın üzerine kaydetmek istiyor: {path}": "실행 중인 스크립트 또는 LISP 루틴이 도면을 다음 파일에 덮어써 저장하려고 합니다: {path}",
+  "Betik {n} satır. Çalıştırmadan önce içeriğini gözden geçirin:": {
+    "one": "스크립트는 {n}줄입니다. 실행하기 전에 내용을 검토하십시오:",
+    "other": "스크립트는 {n}줄입니다. 실행하기 전에 내용을 검토하십시오:"
+  },
+  "… ve {n} satır daha": {
+    "one": "… 외 {n}줄",
+    "other": "… 외 {n}줄"
+  },
+  "Kaydetme": "저장 안 함",
+  "{name}: SECURELOAD=2 — güvenilir konumda olmayan LISP yüklenmedi (klasörü TRUSTEDPATHS ile ekleyin; SECURELOAD 1 iken sorulur)": "{name}: SECURELOAD=2 — 신뢰할 수 있는 위치에 있지 않은 LISP가 로드되지 않았습니다(TRUSTEDPATHS로 폴더를 추가하십시오. SECURELOAD가 1이면 확인을 요청합니다)",
+  "{name}: SECURELOAD=2 — güvenilir konumda olmayan betik çalıştırılmadı (klasörü TRUSTEDPATHS ile ekleyin; SECURELOAD 1 iken sorulur)": "{name}: SECURELOAD=2 — 신뢰할 수 있는 위치에 있지 않은 스크립트가 실행되지 않았습니다(TRUSTEDPATHS로 폴더를 추가하십시오. SECURELOAD가 1이면 확인을 요청합니다)",
+  "Güvenilen LISP ve betik dosyaları": "신뢰하는 LISP 및 스크립트 파일",
+  "Güven dosya içeriğinin SHA-256 özetine verilir: dosya değişirse yeniden sorulur. Listeden çıkarılan dosya (otomatik yüklenen LISP, elle açılan LISP ya da betik önizlemesi) bir sonraki açılışta yine sorulur.": "신뢰는 파일 내용의 SHA-256 다이제스트에 부여됩니다. 파일이 변경되면 다시 확인을 요청합니다. 목록에서 제거된 파일(자동 로드 LISP, 수동으로 연 LISP 또는 스크립트 미리 보기)은 다음에 열 때 다시 확인을 요청합니다.",
+  "Bir klasördeki tüm dosyalara güvenmek için TRUSTEDPATHS kullanın.": "폴더의 모든 파일을 신뢰하려면 TRUSTEDPATHS를 사용하십시오.",
+  "Güvenilir eklenti, LISP ve betik klasörleri (; ile ayrılmış, sonda \\... alt klasörler)": "신뢰할 수 있는 플러그인, LISP 및 스크립트 폴더(;로 구분, 끝에 \\...를 붙이면 하위 폴더 포함)",
+  "betik": "스크립트",
+  "LISP": "LISP",
+  "otomatik yükleme": "자동 로드"
+}

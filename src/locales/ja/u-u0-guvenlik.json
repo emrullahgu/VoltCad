@@ -1,0 +1,36 @@
+{
+  "\"{name}\" yüklensin mi? ({lines} satır)": "「{name}」をロードしますか?（{lines}行）",
+  "Betik LISP ifadeleri içeriyor.": "スクリプトに LISP 式が含まれています。",
+  "Betik çizimi kaydetmek istiyor": "スクリプトが図面を保存しようとしています",
+  "Betik önizleme — {name}": "スクリプトのプレビュー — {name}",
+  "Bir betiğin sizden habersiz kaydetmesi, açtığınız dosyanın bozulmuş hâliyle değişmesine yol açabilir.": "スクリプトが知らないうちに保存を行うと、開いたファイルが破損した内容で置き換えられるおそれがあります。",
+  "Bir kez çalıştır": "1 回実行",
+  "Bu oturumda hep izin ver": "このセッションでは常に許可",
+  "Dikkat: betik çizimi kaydetme komutu (QSAVE / SAVE) içeriyor.": "注意: スクリプトに図面を保存するコマンド（QSAVE / SAVE）が含まれています。",
+  "Dikkat: dosya çizimi kaydetme komutu (QSAVE / SAVE) içeriyor.": "注意: ファイルに図面を保存するコマンド（QSAVE / SAVE）が含まれています。",
+  "Güvenlik — LISP dosyası": "セキュリティ — LISP ファイル",
+  "Her zaman çalıştır": "常に実行",
+  "Kaydetme reddedildi.": "保存を拒否しました。",
+  "LISP korumalı alanda çalışır (disk / ağ yok) ama çizimi değiştirebilir, komut tanımlayabilir ve çizimi kaydedebilir. Yalnız güvendiğiniz kaynaktan gelen dosyaları yükleyin.": "LISP はサンドボックス内で実行されます（ディスク／ネットワークへのアクセスなし）が、図面の変更、コマンドの定義、図面の保存を行うことができます。信頼できる提供元のファイルのみをロードしてください。",
+  "Yazdırma verisi geçersiz": "印刷データが無効です",
+  "{name} yüklenmedi.": "{name} はロードされませんでした。",
+  "{name} çalıştırılmadı.": "{name} は実行されませんでした。",
+  "Çalışan betik ya da LISP çizimi kaydetmek istiyor ({name}).": "実行中のスクリプトまたは LISP ルーチンが図面を保存しようとしています（{name}）。",
+  "Çalışan betik ya da LISP, çizimi şu dosyanın üzerine kaydetmek istiyor: {path}": "実行中のスクリプトまたは LISP ルーチンが、図面を次のファイルに上書き保存しようとしています: {path}",
+  "Betik {n} satır. Çalıştırmadan önce içeriğini gözden geçirin:": {
+    "other": "スクリプトは{n}行です。実行する前に内容を確認してください:"
+  },
+  "… ve {n} satır daha": {
+    "other": "… ほか{n}行"
+  },
+  "Kaydetme": "保存しない",
+  "{name}: SECURELOAD=2 — güvenilir konumda olmayan LISP yüklenmedi (klasörü TRUSTEDPATHS ile ekleyin; SECURELOAD 1 iken sorulur)": "{name}: SECURELOAD=2 — 信頼できる場所にない LISP はロードされませんでした（TRUSTEDPATHS でフォルダーを追加してください。SECURELOAD が 1 の場合は確認メッセージが表示されます）",
+  "{name}: SECURELOAD=2 — güvenilir konumda olmayan betik çalıştırılmadı (klasörü TRUSTEDPATHS ile ekleyin; SECURELOAD 1 iken sorulur)": "{name}: SECURELOAD=2 — 信頼できる場所にないスクリプトは実行されませんでした（TRUSTEDPATHS でフォルダーを追加してください。SECURELOAD が 1 の場合は確認メッセージが表示されます）",
+  "Güvenilen LISP ve betik dosyaları": "信頼済みの LISP およびスクリプト ファイル",
+  "Güven dosya içeriğinin SHA-256 özetine verilir: dosya değişirse yeniden sorulur. Listeden çıkarılan dosya (otomatik yüklenen LISP, elle açılan LISP ya da betik önizlemesi) bir sonraki açılışta yine sorulur.": "信頼はファイル内容の SHA-256 ダイジェストに対して付与されます。ファイルが変更されると再度確認されます。一覧から削除したファイル（自動ロードされる LISP、手動で開いた LISP、またはスクリプトのプレビュー）は、次回開くときに再度確認されます。",
+  "Bir klasördeki tüm dosyalara güvenmek için TRUSTEDPATHS kullanın.": "フォルダー内のすべてのファイルを信頼するには、TRUSTEDPATHS を使用してください。",
+  "Güvenilir eklenti, LISP ve betik klasörleri (; ile ayrılmış, sonda \\... alt klasörler)": "信頼できるプラグイン、LISP、スクリプトのフォルダー（; で区切り、末尾に \\... を付けるとサブフォルダーを含む）",
+  "betik": "スクリプト",
+  "LISP": "LISP",
+  "otomatik yükleme": "自動ロード"
+}

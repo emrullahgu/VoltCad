@@ -1,0 +1,18 @@
+{
+  "İnceleme modu: çizim salt okunur, değişiklik uygulanmadı (çıkmak için INCELE)": "Tryb przeglądania: rysunek jest tylko do odczytu, zmiany nie zastosowano (aby wyjść: INCELE)",
+  "İnceleme modu: geri al / yinele kullanılamaz": "Tryb przeglądania: cofanie / ponawianie jest niedostępne",
+  "İnceleme modu (salt okunur): 0 kapalı, 1 açık": "Tryb przeglądania (tylko do odczytu): 0 wyłączony, 1 włączony",
+  "İnceleme modu kendiliğinden: 0 hiçbir zaman, 1 telefonda dosya açılınca, 2 her açılan dosyada": "Automatyczne uruchamianie trybu przeglądania: 0 nigdy, 1 przy otwieraniu pliku na telefonie, 2 dla każdego otwieranego pliku",
+  "İnceleme modu kendiliğinden açıldı (salt okunur). Düzenlemek için: Çık": "Tryb przeglądania został włączony automatycznie (tylko do odczytu). Aby edytować: Wyjdź",
+  "İnceleme modu açık: çizim salt okunur": "Tryb przeglądania włączony: rysunek jest tylko do odczytu",
+  "İnceleme modu kapandı: düzenleme açık": "Tryb przeglądania wyłączony: edycja włączona",
+  "İnceleme modu araçları": "Narzędzia trybu przeglądania",
+  "İnceleme (salt okunur)": "Przeglądanie (tylko do odczytu)",
+  "Katman görünürlüğü (moddan çıkınca eski hâline döner)": "Widoczność warstw (przywracana po wyjściu z trybu)",
+  "Ölç": "Zmierz",
+  "İnceleme modundan çık (düzenlemeye geç)": "Wyjdź z trybu przeglądania (przejdź do edycji)",
+  "3B": "3D",
+  "3B görünüm: döndür, hazır görünümler": "Widok 3D: orbita, widoki predefiniowane",
+  "İnceleme modunda katmanlar yalnız gösterilip gizlenir; ayarlar için moddan çıkın (INCELE)": "W trybie przeglądania warstwy można tylko pokazywać lub ukrywać; aby zmienić ich ustawienia, wyjdź z trybu (INCELE)",
+  "İnceleme modunda kaydetme ve yazdırma kapalı: önce moddan çıkın (INCELE)": "W trybie przeglądania zapisywanie i drukowanie są wyłączone: najpierw wyjdź z trybu (INCELE)"
+}

@@ -1,0 +1,46 @@
+{
+  "MLEADER DXF yazımı: 1 yerel MULTILEADER (varsayılan, AutoCAD gibi), 0 LEADER + MTEXT / INSERT (eski programlarla uyumlu)": "MLEADER DXF 输出：1 原生 MULTILEADER（默认，与 AutoCAD 相同），0 LEADER + MTEXT / INSERT（与旧版程序兼容）",
+  "DXF kaydında varsayılan olarak yerel MULTILEADER ve MLEADERSTYLE nesneleri yazılır; MLEADERDXF = 0 ile LEADER + MTEXT / INSERT yazılır.": "保存 DXF 时默认写入原生 MULTILEADER 和 MLEADERSTYLE 对象；当 MLEADERDXF = 0 时写入 LEADER + MTEXT / INSERT。",
+  "Açılışta görüntülenemeyen nesneler (proxy, OLE, ACIS…) için bilgi göster: 1 göster (AutoCAD varsayılanı), 0 gösterme": "打开时显示无法显示的对象（代理、OLE、ACIS…）的信息：1 显示（AutoCAD 默认值），0 不显示",
+  "PROXYNOTICE 0 ya da 1 olmalı": "PROXYNOTICE 必须为 0 或 1",
+  "yer tutucu": "占位符",
+  "gösterilemiyor": "未显示",
+  "yalnız çerçeve": "仅边框",
+  "hücrelerden çizildi": "由单元格绘制",
+  "{n} nesne tam görüntülenemiyor: {list}. Ayrıntı ve kayıtta korunma durumu: DOSYARAPORU": {
+    "other": "{n} 个对象无法完整显示：{list}。详细信息及保存时是否保留：FILEREPORT"
+  },
+  "kaybolan: {list}": "丢失：{list}",
+  "dönüştürülen: {list}": "已转换：{list}",
+  "{n} uzantı sözlüğü atıldı (nesne değişti)": {
+    "other": "已丢弃 {n} 个扩展字典（对象已更改）"
+  },
+  "{n} nesnenin XDATA'sı yazılmadı (DXFPASS = 0)": {
+    "other": "未写入 {n} 个对象的 XDATA（DXFPASS = 0）"
+  },
+  "DXF kayıp raporu — {parts}. Ayrıntı: DOSYARAPORU": "DXF 丢失报告 — {parts}。详细信息：FILEREPORT",
+  "Dosya uyumluluk raporu": "文件兼容性报告",
+  "Görüntüleme": "显示",
+  "Tüm nesneler görüntülenebiliyor.": "所有对象均可显示。",
+  "DXF 2004 kaydı": "DXF 2004 保存",
+  "Korunur": "保留",
+  "Dönüştürülür": "转换",
+  "Kaybolur": "丢失",
+  "Özel nesne yok: tüm nesneler aynı türle yazılır.": "无特殊对象：所有对象均以相同类型写入。",
+  "{n} kök sözlük girdisi (başka uygulama verisi, DATALINK, alt kayıt tanımları) korunur.": {
+    "other": "保留 {n} 个命名对象字典条目（其他应用程序的数据、DATALINK、参考底图定义）。"
+  },
+  "{n} nesnenin uzantı sözlüğü atılır (nesne değişti).": {
+    "other": "丢弃 {n} 个对象的扩展字典（对象已更改）。"
+  },
+  "{n} nesnenin XDATA'sı yazılmaz (DXFPASS = 0).": {
+    "other": "不写入 {n} 个对象的 XDATA（DXFPASS = 0）。"
+  },
+  "OLE nesneleri (gömülü Excel/Word) içerikleri çizilemediği için çerçeve ve etiketle gösterilir; veri DXF kaydında aynen korunur. DWG (R2000) kaydında OLE, proxy ve ACIS nesneleri korunmayabilir — AutoCAD'e DXF ile dönmek daha güvenlidir.": "OLE 对象（嵌入的 Excel/Word）因其内容无法绘制而显示为带标签的边框；保存 DXF 时数据保持不变。保存 DWG (R2000) 时可能无法保留 OLE、代理和 ACIS 对象 — 通过 DXF 返回 AutoCAD 更安全。",
+  "Dosya uyumluluk raporu (OLE, proxy, kayıp)": "文件兼容性报告（OLE、代理、丢失）",
+  "OLE nesnesi: Excel tablosu": "OLE 对象：Excel 工作表",
+  "OLE nesnesi: Word belgesi": "OLE 对象：Word 文档",
+  "OLE nesnesi: resim": "OLE 对象：图片",
+  "OLE nesnesi: {client}": "OLE 对象：{client}",
+  "OLE nesnesi": "OLE 对象"
+}

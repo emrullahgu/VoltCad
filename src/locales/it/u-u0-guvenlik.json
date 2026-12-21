@@ -1,0 +1,40 @@
+{
+  "\"{name}\" yüklensin mi? ({lines} satır)": "Caricare \"{name}\"? ({lines} righe)",
+  "Betik LISP ifadeleri içeriyor.": "Lo script contiene espressioni LISP.",
+  "Betik çizimi kaydetmek istiyor": "Uno script vuole salvare il disegno",
+  "Betik önizleme — {name}": "Anteprima script — {name}",
+  "Bir betiğin sizden habersiz kaydetmesi, açtığınız dosyanın bozulmuş hâliyle değişmesine yol açabilir.": "Se uno script salva a Sua insaputa, il file aperto può essere sostituito da una versione danneggiata.",
+  "Bir kez çalıştır": "Esegui una volta",
+  "Bu oturumda hep izin ver": "Consenti per questa sessione",
+  "Dikkat: betik çizimi kaydetme komutu (QSAVE / SAVE) içeriyor.": "Attenzione: lo script contiene un comando che salva il disegno (QSAVE / SAVE).",
+  "Dikkat: dosya çizimi kaydetme komutu (QSAVE / SAVE) içeriyor.": "Attenzione: il file contiene un comando che salva il disegno (QSAVE / SAVE).",
+  "Güvenlik — LISP dosyası": "Sicurezza — File LISP",
+  "Her zaman çalıştır": "Esegui sempre",
+  "Kaydetme reddedildi.": "Salvataggio rifiutato.",
+  "LISP korumalı alanda çalışır (disk / ağ yok) ama çizimi değiştirebilir, komut tanımlayabilir ve çizimi kaydedebilir. Yalnız güvendiğiniz kaynaktan gelen dosyaları yükleyin.": "LISP viene eseguito in un ambiente protetto (senza accesso a disco / rete), ma può modificare il disegno, definire comandi e salvare il disegno. Caricare solo file provenienti da fonti attendibili.",
+  "Yazdırma verisi geçersiz": "Dati di stampa non validi",
+  "{name} yüklenmedi.": "{name} non è stato caricato.",
+  "{name} çalıştırılmadı.": "{name} non è stato eseguito.",
+  "Çalışan betik ya da LISP çizimi kaydetmek istiyor ({name}).": "Uno script o una routine LISP in esecuzione vuole salvare il disegno ({name}).",
+  "Çalışan betik ya da LISP, çizimi şu dosyanın üzerine kaydetmek istiyor: {path}": "Uno script o una routine LISP in esecuzione vuole salvare il disegno sovrascrivendo questo file: {path}",
+  "Betik {n} satır. Çalıştırmadan önce içeriğini gözden geçirin:": {
+    "one": "Lo script contiene {n} riga. Esaminarlo prima dell'esecuzione:",
+    "many": "Lo script contiene {n} righe. Esaminarlo prima dell'esecuzione:",
+    "other": "Lo script contiene {n} righe. Esaminarlo prima dell'esecuzione:"
+  },
+  "… ve {n} satır daha": {
+    "one": "… e {n} altra riga",
+    "many": "… e altre {n} righe",
+    "other": "… e altre {n} righe"
+  },
+  "Kaydetme": "Non salvare",
+  "{name}: SECURELOAD=2 — güvenilir konumda olmayan LISP yüklenmedi (klasörü TRUSTEDPATHS ile ekleyin; SECURELOAD 1 iken sorulur)": "{name}: SECURELOAD=2 — il LISP non in una posizione attendibile non è stato caricato (aggiungerne la cartella con TRUSTEDPATHS; con SECURELOAD 1 viene richiesta conferma)",
+  "{name}: SECURELOAD=2 — güvenilir konumda olmayan betik çalıştırılmadı (klasörü TRUSTEDPATHS ile ekleyin; SECURELOAD 1 iken sorulur)": "{name}: SECURELOAD=2 — lo script non in una posizione attendibile non è stato eseguito (aggiungerne la cartella con TRUSTEDPATHS; con SECURELOAD 1 viene richiesta conferma)",
+  "Güvenilen LISP ve betik dosyaları": "File LISP e script attendibili",
+  "Güven dosya içeriğinin SHA-256 özetine verilir: dosya değişirse yeniden sorulur. Listeden çıkarılan dosya (otomatik yüklenen LISP, elle açılan LISP ya da betik önizlemesi) bir sonraki açılışta yine sorulur.": "L'attendibilità è associata all'hash SHA-256 del contenuto del file: se il file cambia, la conferma viene richiesta di nuovo. Per un file rimosso dall'elenco (LISP caricato automaticamente, LISP aperto manualmente o anteprima script) la conferma viene richiesta di nuovo alla successiva apertura.",
+  "Bir klasördeki tüm dosyalara güvenmek için TRUSTEDPATHS kullanın.": "Per considerare attendibili tutti i file di una cartella, usare TRUSTEDPATHS.",
+  "Güvenilir eklenti, LISP ve betik klasörleri (; ile ayrılmış, sonda \\... alt klasörler)": "Cartelle attendibili per plug-in, LISP e script (separate da ;, un \\... finale include le sottocartelle)",
+  "betik": "script",
+  "LISP": "LISP",
+  "otomatik yükleme": "caricamento automatico"
+}

@@ -1,0 +1,36 @@
+{
+  "\"{name}\" yüklensin mi? ({lines} satır)": "是否加载“{name}”？（{lines} 行）",
+  "Betik LISP ifadeleri içeriyor.": "该脚本包含 LISP 表达式。",
+  "Betik çizimi kaydetmek istiyor": "脚本请求保存图形",
+  "Betik önizleme — {name}": "脚本预览 — {name}",
+  "Bir betiğin sizden habersiz kaydetmesi, açtığınız dosyanın bozulmuş hâliyle değişmesine yol açabilir.": "脚本在您不知情的情况下进行保存，可能会用损坏的版本替换您打开的文件。",
+  "Bir kez çalıştır": "运行一次",
+  "Bu oturumda hep izin ver": "本次会话中始终允许",
+  "Dikkat: betik çizimi kaydetme komutu (QSAVE / SAVE) içeriyor.": "警告：该脚本包含保存图形的命令（QSAVE / SAVE）。",
+  "Dikkat: dosya çizimi kaydetme komutu (QSAVE / SAVE) içeriyor.": "警告：该文件包含保存图形的命令（QSAVE / SAVE）。",
+  "Güvenlik — LISP dosyası": "安全 — LISP 文件",
+  "Her zaman çalıştır": "始终运行",
+  "Kaydetme reddedildi.": "已拒绝保存。",
+  "LISP korumalı alanda çalışır (disk / ağ yok) ama çizimi değiştirebilir, komut tanımlayabilir ve çizimi kaydedebilir. Yalnız güvendiğiniz kaynaktan gelen dosyaları yükleyin.": "LISP 在沙盒中运行（无法访问磁盘 / 网络），但它可以更改图形、定义命令并保存图形。请仅加载来自可信来源的文件。",
+  "Yazdırma verisi geçersiz": "打印数据无效",
+  "{name} yüklenmedi.": "未加载 {name}。",
+  "{name} çalıştırılmadı.": "未运行 {name}。",
+  "Çalışan betik ya da LISP çizimi kaydetmek istiyor ({name}).": "正在运行的脚本或 LISP 程序请求保存图形（{name}）。",
+  "Çalışan betik ya da LISP, çizimi şu dosyanın üzerine kaydetmek istiyor: {path}": "正在运行的脚本或 LISP 程序请求将图形保存并覆盖此文件：{path}",
+  "Betik {n} satır. Çalıştırmadan önce içeriğini gözden geçirin:": {
+    "other": "该脚本共有 {n} 行。运行前请检查其内容："
+  },
+  "… ve {n} satır daha": {
+    "other": "… 以及另外 {n} 行"
+  },
+  "Kaydetme": "不保存",
+  "{name}: SECURELOAD=2 — güvenilir konumda olmayan LISP yüklenmedi (klasörü TRUSTEDPATHS ile ekleyin; SECURELOAD 1 iken sorulur)": "{name}：SECURELOAD=2 — 未加载位于受信任位置之外的 LISP（请使用 TRUSTEDPATHS 添加其文件夹；SECURELOAD 为 1 时会询问）",
+  "{name}: SECURELOAD=2 — güvenilir konumda olmayan betik çalıştırılmadı (klasörü TRUSTEDPATHS ile ekleyin; SECURELOAD 1 iken sorulur)": "{name}：SECURELOAD=2 — 未运行位于受信任位置之外的脚本（请使用 TRUSTEDPATHS 添加其文件夹；SECURELOAD 为 1 时会询问）",
+  "Güvenilen LISP ve betik dosyaları": "受信任的 LISP 和脚本文件",
+  "Güven dosya içeriğinin SHA-256 özetine verilir: dosya değişirse yeniden sorulur. Listeden çıkarılan dosya (otomatik yüklenen LISP, elle açılan LISP ya da betik önizlemesi) bir sonraki açılışta yine sorulur.": "信任针对文件内容的 SHA-256 摘要：如果文件发生更改，将再次询问。从列表中删除的文件（自动加载的 LISP、手动打开的 LISP 或脚本预览）在下次打开时会再次询问。",
+  "Bir klasördeki tüm dosyalara güvenmek için TRUSTEDPATHS kullanın.": "要信任某个文件夹中的所有文件，请使用 TRUSTEDPATHS。",
+  "Güvenilir eklenti, LISP ve betik klasörleri (; ile ayrılmış, sonda \\... alt klasörler)": "受信任的插件、LISP 和脚本文件夹（以 ; 分隔，末尾的 \\... 表示包含子文件夹）",
+  "betik": "脚本",
+  "LISP": "LISP",
+  "otomatik yükleme": "自动加载"
+}
