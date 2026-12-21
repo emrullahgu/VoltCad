@@ -1117,8 +1117,9 @@ export function parseZoomInput(s) {
   const v = String(s ?? '').trim().toLocaleUpperCase('tr-TR');
   if (!v) return null;
   if (ZOOM_KEYWORDS[v]) return { opt: ZOOM_KEYWORDS[v] };
+  // "1,5" tek başına nokta sözdizimiyle (x,y) karışır: virgüllü ondalık yalnız X sonekiyle ("0,5X") kabul edilir
   const m = v.match(/^(\d+(?:[.,]\d*)?|[.,]\d+)(XP|X)?$/);
-  if (!m) return null;
+  if (!m || (!m[2] && m[1].includes(','))) return null;
   const f = parseFloat(m[1].replace(',', '.'));
   return f > 0 ? { scale: f, rel: !!m[2] } : null;
 }
@@ -1175,7 +1176,7 @@ function zoomTool(ed) {
         return true;
       }
       if (zt.mode === 'scale') { const o = parseZoomInput(s); if (!o?.scale) return false; return zt.apply(o); }
-      if (zt.pts.length) return false;
+      if (zt.pts.length || zt.mode === 'window' || zt.mode === 'center') return false; // nokta beklenir
       const o = parseZoomInput(s);
       return o ? zt.apply(o) : false;
     },
