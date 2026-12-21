@@ -116,7 +116,30 @@ Electron 39 → 45 yükseltmesinde (bkz. `tests/electron-45.test.js`) korunan da
 - **`window.open` (Electron 45).** Açanla aynı sandbox durumunda olmayan çocuk pencere ayrı süreçte açılır ve `window.open` `null` döner. Ana pencere `sandbox: true` olduğu ve `setWindowOpenHandler` `overrideBrowserWindowOptions` vermediği için yazdırma yedeği (`printCanvas`) etkilenmez; ana pencerede `sandbox: false` yapılmamalıdır.
 - **İkili indirme (Electron 42+).** `electron` paketi ikilisini artık `postinstall`'da değil, `electron` ilk çalıştırıldığında indirir (`npm run electron`'un ilk çalışması ≈ 100 MB indirir). `ELECTRON_SKIP_BINARY_DOWNLOAD` desteklenmiyor ve iş akışlarından kaldırıldı. `electron-builder` kendi Electron zip'ini indirdiği için `dist:*` betikleri etkilenmez; araç zinciri Node ≥ 22.12 ister (`package.json` → `engines`).
 - **`electron-builder` ≥ 26.18.1.** Electron 45 `electron_wer.dll` getirir; 26.18.1 bunu `VoltCAD Viewer_wer.dll` olarak yeniden adlandırır (Windows hata raporlama dökümleri için).
-- **Profil geri dönüşü.** Electron 45 ile açılmış bir kullanıcı profili (`%APPDATA%\VoltCAD Viewer`) daha eski bir VoltCAD (Electron 39) ile açılırsa Chromium IndexedDB'yi "bilinmeyen şema" diye siler: otomatik kurtarma kaydı ve tarayıcı tarafı eklenti / geçmiş verileri kaybolur. Sürüm düşürmeden önce bu bilinmelidir.
+- **Profil geri dönüşü.** Electron 45 ile açılmış bir kullanıcı profili (`%APPDATA%\VoltCAD Viewer`) daha eski bir VoltCAD (Electron 39) ile açılırsa Chromium IndexedDB'yi "bilinmeyen şema" diye siler: otomatik kurtarma kaydı ve tarayıcı tarafı eklenti / geçmiş verileri kaybolur. Sürüm düşürmeden önce bu bilinmelidir. Bu sürümden itibaren *Profil sürüm kilidi* (aşağıda) bunu engeller; ancak kilitten ÖNCEKİ derlemeler (ör. Electron 39 ile çıkmış 0.8.x) işaret dosyasını okumaz, onlarla yeni profili açmayın.
+
+### Profil sürüm kilidi
+
+Ana süreç (`electron/main.cjs` → `electron/profile-guard.cjs`, sınama `tests/profile-guard.test.js`) kullanıcı profilinde (`app.getPath('userData')`) bir işaret dosyası tutar: `voltcad-profile.json` → `{appVersion, electronVersion, chromeVersion, schema, lastWrite, lang}`.
+
+1. **Açılışta, pencere / oturum profile dokunmadan önce** (`ready`'den ve tek örnek kilidinden önce) işaret okunur. Profil daha YENİ bir Electron ya da Chromium ana sürümüyle kullanılmışsa bu (eski) sürüm profili **açmaz**: `userData` hemen kardeş klasöre (`<userData>-v<ana sürüm>`, ör. `%APPDATA%\VoltCAD Viewer-v39`) çevrilir, böylece Chromium asıl profile hiç dokunmaz. Pencere açılmadan şu soru sorulur (işaretteki son arayüz dilinde):
+   - **Çık** (varsayılan, Esc) — hiçbir şey açılmaz; güncel VoltCAD sürümünü kullanın.
+   - **Ayrı profille aç** — bu sürüm kardeş klasördeki ayrı (ilk açılışta boş) profille çalışır; asıl profilin işareti ve verisi değişmez. Soru her açılışta yeniden sorulur, sessizce devam edilmez.
+2. **İşaret daha eskiyse ya da yoksa** (kilit öncesi bir sürümün profili) ve profilde veri varsa, yeni ana sürümle ilk kullanımdan önce `IndexedDB` ve `Local Storage` klasörleri `<userData>/backups/<zaman>-from-e<eski ana sürüm>/` altına kopyalanır (işaret yoksa `-from-unknown`). Son 3 yedek tutulur, eskiler silinir (yalnız bu adlandırmaya uyan klasörler). İki klasör birlikte 500 MB'tan büyükse yedek atlanır ve günlüğe `[profil] Yedek atlandı…` yazılır. Yedek tek örnek kilidi alındıktan sonra alınır (ikinci örnek kopyalamaz).
+3. **İşaretin sürüm alanları, Chromium depolamaya yeni ana sürümle dokunmadan önce** yazılır: `ready`'de, olası soru yanıtlandıktan sonra ve ilk pencere / sayfa yüklemesinden önce. Böylece uygulama ilk sayfa yüklenmeden çökse ya da kapatılsa bile işaret yeni sürümü gösterir ve sonraki eski sürüm açılışı profili açmaz. İlk sayfa yüklenince `lastWrite`, arayüz dili değişince `lang` alanı tazelenir. Yazım atomiktir (geçici dosya + yeniden adlandırma) ve tekdüzedir: daha yeni bir sürümün yazdığı işaret eski bir sürümle asla düşürülmez.
+   Yedek budamada az önce alınan yedek hiçbir zaman silinmez; sistem saati mevcut yedeklerden geride olsa da (CMOS pili, elle değiştirilen saat, sanal makine anlık görüntüsü) yeni yedek korunur ve en eski diğer yedek silinir.
+
+Tek örnek kilidi ve dosya açma (komut satırı, `second-instance`, macOS `open-file`) aynen çalışır: kilit ve bekleyen dosya, seçilen profile göre işler; "Çık" seçilirse bekleyen dosya açılmaz. Electron sürümü bilinmeyen ortamda (düz Node, sınamalar) koruma devre dışıdır.
+
+#### Kurtarma: yedekten geri yükleme
+
+1. VoltCAD'i tamamen kapatın (macOS'ta Cmd+Q; Windows'ta görev çubuğunda simge kalmasın).
+2. Profil klasörünü açın: Windows `%APPDATA%\VoltCAD Viewer`, macOS `~/Library/Application Support/VoltCAD Viewer`, Linux `~/.config/VoltCAD Viewer`.
+3. `backups` altında istediğiniz yedeği seçin (ad zamanı ve yedeği alan önceki ana sürümü gösterir, ör. `2026-12-21T09-30-00-000Z-from-e39`).
+4. Profildeki `IndexedDB` ve `Local Storage` klasörlerini silmek yerine yeniden adlandırın (ör. `IndexedDB.eski`), sonra yedekteki aynı adlı klasörleri profile kopyalayın.
+5. Yedek eski bir Electron ana sürümünden alındıysa onu **o sürümle ya da daha yenisiyle** açın; daha eski bir sürümle açmak aynı silinmeye yol açar. Gerekirse `voltcad-profile.json` dosyasını silin; sonraki açılışta yeniden yazılır (işaret yoksa açılışta bir yedek daha alınır).
+
+"Ayrı profille aç" ile oluşan `<userData>-v<ana>` klasörü ayrı bir profildir; artık gerekmiyorsa VoltCAD kapalıyken silinebilir.
 
 ### Ana süreç paketi (`dist-electron/`)
 
