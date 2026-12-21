@@ -20,6 +20,7 @@ import {
 import { resolveCommand } from '../editor.js';
 import { CadDocument } from '../document.js';
 import { t } from '../i18n.js';
+import { isMod } from '../platform.js';
 import {
   REVIEW_ALLOW, isAllowedInReview, resolveForReview, decideRun, installCommitGuard, snapshotLayers, restoreLayers,
   detectDevice, shouldAutoStart, createThrottle, layerPanelDecision,
@@ -187,7 +188,7 @@ function onLayerPanelEvent(e) {
 
 /** Kaydetme ve çıktı kısayolları / düğmeleri (main.js işlevleri dışa açık değil: olay yakalama aşamasında durdurulur). */
 function isSaveShortcut(e) {
-  const mod = e.ctrlKey || e.metaKey;
+  const mod = isMod(e); // main.js kısayollarıyla aynı ölçüt (macOS: ⌘)
   const k = String(e.key || '').toLowerCase();
   return mod && !e.altKey && (k === 's' || k === 'p');
 }
