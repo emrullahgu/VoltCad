@@ -318,7 +318,7 @@ export class Editor {
     const d = this.drag;
     this.drag = null;
     if (!d) return;
-    if (d.kind === 'touchtool' && !d.moved) { this.updateCursor(sx, sy); this.tool?.onPoint?.(this.point()); this.pointDone(); }
+    if (d.kind === 'touchtool' && !d.moved) { this.updateCursor(sx, sy); this.tool?.onPoint?.(this.point(), e); this.pointDone(); }
     if (d.kind === 'grip') {
       if (d.live) { if (this.tool === d.live) { this.updateCursor(sx, sy); this.tool.onPoint(this.point(), e); this.pointDone(); } }
       else if (d.shift) GT.toggleHot(this, d.grip);

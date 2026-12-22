@@ -15,6 +15,7 @@ import { freshIdentity } from './dxfident.js';
 import { nextGripMode, gripModeOf, gripModeMatrix } from './gripedit.js';
 import { entityGrips, stretchByGrips, gripOptions, applyGripOption, gripCenter } from './grips.js';
 import { isSelecting } from './selectobj.js';
+import { CLICK_PX } from './selection.js';
 import { previewEntity, previewPrims, linePath, drawLabel, fmt } from './editor.js'; // döngüsel içe aktarma: yalnız çalışma anında kullanılır
 
 const int = (init, extra, desc) => ({ type: 'int', scope: 'registry', init, ...extra, desc });
@@ -33,12 +34,21 @@ const sv = (n) => SYSVARS.get(n) ?? GRIP_SYSVARS[n].init;
 
 // ---------------------------------------------------------------- tutamaç listesi
 const CACHE = new WeakMap(); // öğe → {e, prims, mid, grips}: büyük seçimde her fare hareketinde yeniden hesaplanmaz
+const SPLINE_VIEW = new WeakMap(); // belge → Map kimlik → 'fit' | 'cv': spline'da gösterilen noktalar (çizimi değiştirmez)
+/** Spline tutamaçlarını uydurma / denetim noktaları arasında değiştirir */
+function setSplineView(ed, id, mode) {
+  if (!SPLINE_VIEW.has(ed.doc)) SPLINE_VIEW.set(ed.doc, new Map());
+  SPLINE_VIEW.get(ed.doc).set(id, mode);
+  CACHE.delete(ed.doc.items.get(id));
+  ed.hotGrips?.clear(); ed._gh = null;
+  ed.r.requestOverlay?.();
+}
 export function gripsOf(ed, id) {
   const it = ed.doc.items.get(id);
   if (!it) return [];
   const mid = sv('GRIPS') === 2, c = CACHE.get(it);
   if (c && c.e === it.e && c.prims === it.prims && c.mid === mid) return c.grips;
-  const grips = entityGrips(it.e, { bbox: it.bbox, mid, px: 1 / ed.r.view.s, id, doc: ed.doc });
+  const grips = entityGrips(it.e, { bbox: it.bbox, mid, px: 1 / ed.r.view.s, id, doc: ed.doc, spline: SPLINE_VIEW.get(ed.doc)?.get(id) });
   for (const g of grips) { g.id = id; g.origin = [g.x, g.y]; }
   if (it.e.type !== 'XLINE' && it.e.type !== 'RAY') CACHE.set(it, { e: it.e, prims: it.prims, mid, grips }); // yön tutamacı görünüme bağlı
   return grips;
@@ -48,13 +58,18 @@ export function allGrips(ed) {
   const n = ed.sel.size, lim = sv('GRIPOBJLIMIT');
   if (!n || !sv('GRIPS') || (lim && n > lim) || isSelecting(ed)) return []; // "Nesneleri seçin" isteminde tutamaç yok (tık nesneyi seçer)
   const out = [];
-  for (const id of ed.sel) for (const g of gripsOf(ed, id)) out.push(g);
+  for (const id of ed.sel) {
+    const it = ed.doc.items.get(id);
+    if (it && !ed.doc.isLocked(it)) for (const g of gripsOf(ed, id)) out.push(g); // AutoCAD: kilitli katmandaki nesnede tutamaç yok
+  }
   return out;
 }
 
+/** Tutamacın tıklama payı (piksel, merkezden kenara) */
+const tolOf = (touch) => Math.max(sv('GRIPSIZE') + 1, touch ? 14 : 6);
 /** İmleç altındaki tutamaç (en yakın) */
 export function gripAt(ed, sx, sy, touch = false) {
-  const tol = Math.max(sv('GRIPSIZE') + 1, touch ? 14 : 6);
+  const tol = tolOf(touch);
   let best = null, bd = Infinity;
   for (const g of allGrips(ed)) {
     const [x, y] = ed.r.toScreen(g.x, g.y), dx = Math.abs(x - sx), dy = Math.abs(y - sy);
@@ -123,10 +138,19 @@ function commitStretch(ed, grips, dx, dy, copy = false) {
 // ---------------------------------------------------------------- çok işlevli seçenekler
 export const optionsOf = (ed, g) => gripOptions(ed.doc.items.get(g.id)?.e, g.k);
 
+/** Tutamacın nesnesi kilitli katmandaysa iletiyle true */
+function lockedGrip(ed, g) {
+  const it = ed.doc.items.get(g.id);
+  if (!it || !ed.doc.isLocked(it)) return false;
+  ed.app.message(t('Nesne kilitli katmanda: tutamaçla değiştirilemez'), true);
+  return true;
+}
+
 /** Seçeneği uygular. p yoksa seçenek anında uygulanır (Köşe sil, Doğruya dönüştür…) */
 export function applyOption(ed, g, opt, p = null) {
   const doc = ed.doc, it = doc.items.get(g.id);
-  if (!it || opt.disabled) return false;
+  if (!it || opt.disabled || lockedGrip(ed, g)) return false;
+  if (opt.view) { setSplineView(ed, g.id, opt.view); return true; }
   const e = structuredClone(it.e);
   if (!applyGripOption(e, g.k, opt.id, p)) { ed.app.message(p && !opt.now ? t('Bu noktayla işlem yapılamaz (çakışık veya doğrusal nokta)') : t('Tutamaç seçeneği uygulanamadı'), true); return false; }
   doc.commit(t('Tutamaç: {label}', { label: opt.label }), [{ id: g.id, before: structuredClone(it.e), after: e }]);
@@ -162,10 +186,11 @@ const D2R = Math.PI / 180;
  */
 export function startGrip(ed, g, { opt = 'stretch' } = {}) {
   const doc = ed.doc;
-  if (ed.tool || !ed.sel.has(g.id) || !doc.items.has(g.id)) return false;
-  const opts = optionsOf(ed, g).filter((o) => !o.disabled);
-  const first = opts.find((o) => o.id === opt);
+  if (ed.tool || !ed.sel.has(g.id) || !doc.items.has(g.id) || lockedGrip(ed, g)) return false;
+  const all = optionsOf(ed, g).filter((o) => !o.disabled);
+  const first = all.find((o) => o.id === opt), opts = all.filter((o) => !o.view);
   if (!first) return false;
+  if (first.view) return applyOption(ed, g, first);
   if (first.now) { if (applyOption(ed, g, first)) ed.app.message(t('{label} tamamlandı — geri almak için Ctrl+Z', { label: first.label })); return true; }
   const ids = [...ed.sel].filter((id) => { const it = doc.items.get(id); return it && !doc.isLocked(it); });
   if (!ids.length) return false;
@@ -174,6 +199,20 @@ export function startGrip(ed, g, { opt = 'stretch' } = {}) {
   if (!hot.length) hot.push(g);
   const moving = new Set(ids);
   const gs = { mode: 'stretch', opt: first, base: [g.x, g.y], copy: false, copies: 0, ref: null, hist: [], sub: null, refPt: null };
+  const at0 = ed.cursorScreen && [...ed.cursorScreen]; // tutamacı ısıtan tıklamanın yeri
+  /**
+   * İmleç sıcak tutamacın üstündeyse tam tutamaca oturur (AutoCAD): yerinde ikinci tık sıfır ötelemedir. Başka bir OSNAP noktası ancak
+   * fare gerçekten kıpırdamışsa, kullanıcının açıkça istediği yakalama ya da kilitli DYN değeri ise her zaman üstündür.
+   */
+  const settle = (p, touch = false) => {
+    const c = ed.cursorScreen;
+    if (!c || !plainBase() || (gs.mode !== 'stretch' && gs.mode !== 'move') || ed.snapOverride || ed.inputLock) return p;
+    const [x, y] = ed.r.toScreen(g.x, g.y), tol = tolOf(touch);
+    if (Math.abs(x - c[0]) > tol || Math.abs(y - c[1]) > tol) return p;
+    if (ed.snap && !(at0 && Math.hypot(c[0] - at0[0], c[1] - at0[1]) <= CLICK_PX)) return p;
+    return [g.x, g.y];
+  };
+  const plainBase = () => !gs.sub && gs.base[0] === g.x && gs.base[1] === g.y;
   const e0 = () => doc.items.get(g.id)?.e;
   const plain = () => gs.opt.id === 'stretch';
   const delta = (p) => [p[0] - gs.base[0], p[1] - gs.base[1]];
@@ -197,14 +236,15 @@ export function startGrip(ed, g, { opt = 'stretch' } = {}) {
     ed.app.message(tn('{n}. kopya oluşturuldu — Enter: bitir', gs.copies)); ed.r.request();
   };
   const apply = (p, val = null) => {
-    if (p && !gs.copy && plain() && (gs.mode === 'stretch' || gs.mode === 'move') && Math.hypot(...delta(p)) === 0) { exit(); return; } // yerinde tık: değişiklik yok
+    if (p && !gs.copy && !gs.opt.now && (gs.mode === 'stretch' || gs.mode === 'move') && Math.hypot(...delta(p)) === 0) { exit(); return; } // yerinde tık: değişiklik yok
     if (gs.mode === 'stretch') {
       if (!plain()) { const o = gs.opt; if (applyOption(ed, g, o, o.now ? null : target(p))) exit(t('{label} tamamlandı — geri almak için Ctrl+Z', { label: o.label })); return; }
       if (!commitStretch(ed, hot, ...delta(p), gs.copy)) { ed.app.message(t('Bu noktayla esnetilemez'), true); return; }
     } else {
-      const M = matrix(p, val);
+      const M = matrix(p, val), free = ids.filter((id) => { const it = doc.items.get(id); return it && !doc.isLocked(it); }); // katman bu arada kilitlenmiş olabilir
+      if (!free.length) { lockedGrip(ed, g); return; }
       if (!M) { ed.app.message(t('Geçersiz nokta/değer (sıfır çarpan veya çakışık ayna ekseni)'), true); return; }
-      doc.transformIds(gs.copy ? t('{label} (kopya)', { label: opLabel(gs.mode) }) : opLabel(gs.mode), ids, M, gs.copy);
+      doc.transformIds(gs.copy ? t('{label} (kopya)', { label: opLabel(gs.mode) }) : opLabel(gs.mode), free, M, gs.copy);
     }
     applied(doc.undoStack.at(-1));
   };
@@ -253,7 +293,7 @@ export function startGrip(ed, g, { opt = 'stretch' } = {}) {
       inputKind: m === 'rotate' ? 'angle' : m === 'scale' ? 'distance' : 'point', points: true, positive: m === 'scale',
       onPoint: (p, ev) => {
         if (ev && (ev.ctrlKey || ev.metaKey) && !opt) gs.copy = true; // Ctrl basılı tık: çoklu kopya
-        apply(p);
+        apply(ev ? settle(p, ev.pointerType === 'touch') : p);
       },
       onValue: rs ? (v) => apply(null, m === 'rotate' ? v * D2R : v) : null,
       onKeyword: (k) => {
@@ -297,10 +337,12 @@ export function startGrip(ed, g, { opt = 'stretch' } = {}) {
     /** Sağ tık menüsü (AutoCAD): kipler ve çok işlevli seçenekler */
     menuItems: () => (gs.sub ? [] : [
       ...(gs.mode === 'stretch' && opts.length > 1 && sv('GRIPMULTIFUNCTIONAL') & 1 ? [...opts.map((o) => ({ id: 'gopt:' + o.id, label: o.label, checked: gs.opt === o, act: { type: 'tool', fn: () => { gs.opt = o; ask(); } } })), '-'] : []),
+      ...all.filter((o) => o.view).map((o) => ({ id: 'gopt:' + o.id, label: o.label, act: { type: 'tool', fn: () => { exit(); applyOption(ed, g, o); } } })),
       ...['stretch', 'move', 'rotate', 'scale', 'mirror'].map((m) => ({ id: 'gmode:' + m, label: { stretch: t('Esnet'), move: t('Taşı'), rotate: t('Döndür'), scale: t('Ölçekle'), mirror: t('Aynala') }[m], checked: gs.mode === m, act: { type: 'tool', fn: () => setMode(m) } })),
     ]),
     preview(ctx, r, c) {
       if (gs.sub) { if (gs.sub === 'ref2') linePath(ctx, r, [gs.refPt, c]); return; }
+      c = settle(c);
       ctx.save(); ctx.setLineDash([4, 3]); linePath(ctx, r, [gs.base, c]); ctx.restore();
       if (gs.mode === 'stretch') {
         if (plain()) { for (const s of stretched(ed, hot, ...delta(c)) || []) previewEntity(ctx, r, ed, s.e); return; }

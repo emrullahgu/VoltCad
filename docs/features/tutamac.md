@@ -2,13 +2,15 @@
 
 Seçili nesnelerin tutamaçları ve sıcak tutamaç kipleri AutoCAD'deki gibi çalışır.
 
-**Dosyalar:** `src/grips.js` (saf: tutamaç yerleri, esnetme kuralları, çok işlevli seçenekler) · `src/griptool.js` (sıcak tutamaç aracı, sistem değişkenleri, çizim) · `src/gripedit.js` (polyline ve MLEADER geometrisi, kip matrisleri) · `src/ext/gripsqp.js` (üzerinde bekleme menüsü, Ctrl tuşu) · `src/ext-api.js` `registerGripProvider`. Testler: `tests/u3-tutamac.test.js`.
+**Dosyalar:** `src/grips.js` (saf: tutamaç yerleri, esnetme kuralları, çok işlevli seçenekler) · `src/griptool.js` (sıcak tutamaç aracı, sistem değişkenleri, çizim) · `src/splinefit.js` (uydurma noktalı spline'ı yeniden kurma) · `src/gripedit.js` (polyline ve MLEADER geometrisi, kip matrisleri) · `src/ext/gripsqp.js` (üzerinde bekleme menüsü, Ctrl tuşu) · `src/ext-api.js` `registerGripProvider`. Testler: `tests/u3-tutamac.test.js`.
 
 ## Kullanım
 - **Tık – tık:** tutamaca tıklayın (sıcak olur), sonra yeni yerine tıklayın ya da koordinat / uzaklık yazın. **Sürükleyip bırakmak** da aynı işi yapar.
 - **Boşluk / Enter:** `ESNET → TAŞI → DÖNDÜR → ÖLÇEKLE → AYNALA → ESNET`. Kip adı da yazılabilir: `ST`, `MO`, `RO`, `SC`, `MI` (`ESNET`, `TASI`, `DONDUR`, `OLCEKLE`, `AYNALA`). Sağ tık menüsünde de kipler vardır.
 - ESNET yalnız sıcak tutamaçları, öteki kipler seçimin tamamını (kilitli katman dışında) değiştirir.
 - **Birden çok sıcak tutamaç:** Shift basılıyken tutamaçlara tıklayın, sonra Shift'siz birine tıklayıp esnetin. Aynı noktadaki tutamaçlar (iki çizginin ortak ucu) kendiliğinden birlikte esner.
+- **Yerinde tık:** imleç sıcak tutamacın kutusu içindeyken tık tam tutamaca oturur; ikinci tık (ya da çift tık) nesneyi kaydırmaz. Kutudan küçük kaydırma için yakınlaşın ya da uzaklık yazın. Fare kıpırdadıysa OSNAP noktası üstündür.
+- **Kilitli katman:** nesne seçilebilir ama tutamacı gösterilmez ve tutamaçla değiştirilemez.
 - **Esc:** önce tutamaç kipini, sonra sıcak tutamaçları bırakır; seçim kalır. Bir Esc daha seçimi temizler.
 
 | Seçenek | İş |
@@ -29,7 +31,7 @@ Seçili nesnelerin tutamaçları ve sıcak tutamaç kipleri AutoCAD'deki gibi ç
 | Daire, elips | merkez (taşır), dört çeyrek; elips yayında uçlar | — (yazılan sayı merkezden ölçülür) |
 | LWPOLYLINE, 2B polyline | köşeler, parça ortaları | köşe: Esnet / Köşe ekle / Köşe sil; orta: Esnet / Köşe ekle / Yaya ya da Doğruya dönüştür |
 | 3B polyline, LEADER | köşeler | — |
-| Spline | denetim noktaları (kesikli çokgenle) ya da uydurma noktaları | Esnet / Köşeyi böl / Köşe sil; Esnet / Uydurma noktası ekle / sil |
+| Spline | uydurma noktaları ya da denetim noktaları (kesikli çokgenle) | Esnet / Uydurma noktası ekle / sil / Denetim noktalarını göster; Esnet / Köşeyi böl / Köşe sil / Uydurma noktalarını göster |
 | Yazı, öznitelik tanımı | ekleme (hizalama) noktası | — |
 | MTEXT | ekleme noktası, genişlik | — |
 | Blok | ekleme noktası, görünür özniteliklerin yeri | — |
@@ -51,6 +53,7 @@ Seçili nesnelerin tutamaçları ve sıcak tutamaç kipleri AutoCAD'deki gibi ç
 ## Bağıntılar
 - **Yay esnetme:** ucu ya da ortası taşınan yay, üç noktasından (başlangıç, orta, bitiş) geçen çemberdir; üç nokta doğrusalsa işlem yapılmaz.
 - **Elips:** çeyrek tutamacı ekseninin yarı uzunluğunu merkez–nokta uzaklığına eşitler. Küçük eksen büyük ekseni geçerse eksenler yer değiştirir (DXF oranı ≤ 1), elips yayında parametreler 90° kaydırılır.
+- **Uydurma noktalı spline:** DXF/DWG'den iki tanımla gelen eğride önce uydurma noktaları gösterilir; geçiş üzerinde bekleme ve sağ tık menüsündedir, yalnız görünümü değiştirir. Uydurma noktası düzenlenince noktalardan geçen C² kübik yeniden çözülür; uç teğeti (ya da doğal uç), kapalılık ve düğüm parametrelemesi (kiriş, kök kiriş, eşit) eldeki eğriden okunur. Denetim noktası düzenlenince uydurma noktaları bırakılır.
 - **Spline böl:** denetim noktasının Greville parametresine düğüm eklenir (Boehm); eğrinin biçimi değişmez. Köşe silmek bir iç düğümü de düşürür; biçim değişir.
 - **Kipler:** döndürme `T(b)·R(θ−θ_ref)·T(−b)`, ölçek çarpanı `uzunluk / referans`, açılar etkin UCS'nin X ekseninden.
 
@@ -70,4 +73,5 @@ registerGripProvider(['DIMENSION'], {
 - Pafta görünüm pencerelerinin (VIEWPORT) tutamacı yoktur. `GRIPBLOCK`, `GRIPTIPS` ve `GRIPSUBOBJMODE` yoktur, `DYNDIGRIP` yalnız saklanır; dinamik blok parametre tutamaçları gösterilmez.
 - Çoklu kopyada Ctrl ile eşit aralığa oturtma (offset snap) yoktur.
 - Bir nesnede en çok 500 köşe tutamacı gösterilir. Bileşik polyline (spline/eğri uydurmalı) yalnız çerçeve noktalarından esner.
-- Kapalı ya da periyodik spline'da köşe bölme / silme yoktur.
+- Denetim noktası sayısı uydurma noktalarının belirleyebileceğinden çoksa (ya da derece 3 değilse) önce denetim noktaları gösterilir. Uydurma toleransı kullanılmaz: düzenlenen eğri noktalardan tam geçer. Yalnız uydurma noktalı spline denetim noktalarına çevrilemez.
+- Kapalı ya da periyodik spline'da denetim noktası bölme / silme yoktur.

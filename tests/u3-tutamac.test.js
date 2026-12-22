@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Editor } from '../src/editor.js';
 import { CadDocument } from '../src/document.js';
 import { SYSVARS } from '../src/sysvars.js';
-import { GRIP_SYSVARS, ctrlTap, drawGrips, startGrip } from '../src/griptool.js';
+import { GRIP_SYSVARS, applyOption, ctrlTap, drawGrips, startGrip } from '../src/griptool.js';
 import { entityGrips, stretchByGrips, gripOptions, applyGripOption } from '../src/grips.js';
 import { registry, registerGripProvider } from '../src/ext-api.js';
 import { splinePts } from '../src/geometry.js';
@@ -16,7 +16,7 @@ import { keywordConflicts, activeSpec } from '../src/prompt.js';
 const set = (n, v) => SYSVARS.set(n, v);
 beforeEach(() => { for (const [k, s] of Object.entries(GRIP_SYSVARS)) SYSVARS.set(k, s.init); });
 const near = (a, b, m = '', tol = 1e-7) => assert.ok(Math.abs(a - b) <= tol, `${m} ${a} ≠ ${b}`);
-const nearP = (p, q, m) => { near(p.x ?? p[0], q[0], m); near(p.y ?? p[1], q[1], m); };
+const nearP = (p, q, m, tol) => { near(p.x ?? p[0], q[0], m, tol); near(p.y ?? p[1], q[1], m, tol); };
 
 const base = { layer: '0', colorIndex: 256, isVisible: true };
 const P = (x, y) => ({ x, y, z: 0 });
@@ -356,4 +356,116 @@ test('çizim: soğuk, vurgulu ve sıcak renkler; önizleme bütün kiplerde hata
   fills.length = 0; T.ed.drawOverlay(ctx, r); assert.ok(new Set(fills).size >= 2, 'sıcak tutamaç');
   for (let i = 0; i < 5; i++) { T.move(130 + i, 60); T.ed.drawOverlay(ctx, r); T.ed.enter(); }
   ctrlTap(T.ed); T.ed.drawOverlay(ctx, r); ctrlTap(T.ed); T.ed.drawOverlay(ctx, r);
+});
+
+// ---------------------------------------------------------------- inceleme düzeltmeleri
+test('kilitli katman: tutamaç, seçenek ve esnetme yok; karışık seçimde yalnız kilitsiz nesne değişir', () => {
+  const K = pline([[0, 0], [100, 0, 0.5], [100, 100]]);
+  const T = mk([{ ...K, layer: 'KİLİT' }, line(300, 0, 400, 0)]);
+  T.doc.layers.set('KİLİT', { ...(T.doc.layers.get('KİLİT') || {}), name: 'KİLİT', locked: false });
+  const lock = (v) => { T.doc.layers.get('KİLİT').locked = v; };
+  for (const mixed of [false, true]) {
+    T.ed.sel.clear(); T.ed.sel.add(T.ids[0]); if (mixed) T.ed.sel.add(T.ids[1]);
+    lock(false); const g = Object.fromEntries(T.ed.allGrips().filter((q) => q.id === T.ids[0]).map((q) => [q.k, q])); lock(true);
+    assert.equal(T.ed.allGrips().length, mixed ? 3 : 0);
+    assert.equal(T.ed.gripAt(100, 0), null);
+    const before = structuredClone(T.e(0)), n = T.doc.undoStack.length;
+    // menü katman kilitlenmeden önce açılmış olabilir: tutamaç nesnesi eldedir
+    for (const [k, opt] of [['v1', 'remv'], ['v1', 'addv'], ['m1', 'toline'], ['m0', 'toarc'], ['v1', 'stretch']]) {
+      assert.equal(startGrip(T.ed, g[k], { opt }), false, opt); assert.match(T.log.msgs.at(-1), /kilitli katmanda/); assert.equal(T.ed.tool, null);
+      assert.equal(applyOption(T.ed, g[k], { id: opt, label: opt }, [50, 50]), false);
+    }
+    assert.deepEqual(T.e(0), before); assert.equal(T.doc.undoStack.length, n);
+  }
+  // kip sürerken kilitlenen katman
+  lock(false); T.click(100, 0); T.ed.input('MO'); lock(true);
+  T.ed.input('@10,0'); nearP(T.e(0).vertices[1], [100, 0]); nearP(T.e(1).startPoint, [310, 0]);
+});
+
+test('merkezden sapan ikinci tık yerinde sayılır; uzaklaşınca, yazınca ve OSNAP noktasında esner', () => {
+  const T = mk([line(0, 0, 100, 0)]); T.all();
+  const n = T.doc.undoStack.length, same = (m) => { assert.equal(T.ed.tool, null, m); assert.equal(T.doc.undoStack.length, n, m); nearP(T.e(0).endPoint, [100, 0], m); };
+  T.click(103, 2); T.click(103, 2); same('çift tık');
+  T.click(103, 2); T.click(98, -3); same('tutamaç kutusunun içi');
+  T.click(103, 2); T.ed.input('MO'); T.click(103, 2); same('TAŞI');
+  T.click(103, 2); ctrlTap(T.ed); assert.equal(T.ed.tool.gs.opt.id, 'lengthen'); T.click(103, 2); same('Uzunluğu değiştir');
+  // OSNAP başka nokta bulsa da fare kıpırdamadıysa yerinde tıktır
+  const find = T.ed.findSnap;
+  T.ed.osnap = true; T.ed.findSnap = () => ({ x: 103, y: 0, type: 'nea' });
+  T.click(103, 2); T.click(103, 2); same('OSNAP');
+  T.click(98, 0); T.click(104, 4); nearP(T.e(0).endPoint, [103, 0], 'fare kıpırdadı: OSNAP üstün'); T.doc.undo();
+  T.ed.osnap = false; T.ed.findSnap = find;
+  T.click(103, 2); T.ed.input('@2,1'); nearP(T.e(0).endPoint, [102, 1], 'yazılan değer oturtulmaz'); T.doc.undo();
+  T.click(103, 2); T.click(110, 2); nearP(T.e(0).endPoint, [110, 2]); T.doc.undo();
+  T.click(103, 2); T.ed.input('B'); T.ed.input('90,0'); T.click(103, 2); nearP(T.e(0).endPoint, [113, 2], 'baz nokta değişti');
+});
+
+/** Verilen denetim noktalarıyla kübik eğri; uydurma noktaları düğümlerdeki noktalardır (C2 kübik kendi ara değer eğrisidir) */
+function fitSpline(cps, knots, flag = 8) {
+  const S = { type: 'SPLINE', ...base, flag, degree: 3, controlPoints: cps.map(([x, y]) => P(x, y)), knots, weights: [], fitPoints: [], numberOfControlPoints: cps.length };
+  const c = curveOf(S), ts = knots.slice(3, cps.length + 1), use = flag & 1 ? ts.slice(0, -1) : ts;
+  S.fitPoints = use.map((u) => P(...c.ev(u)));
+  return S;
+}
+const thru = (e) => { const c = curveOf(e), closed = e.flag & 1, ts = e.knots.slice(3, e.controlPoints.length + 1); e.fitPoints.forEach((p, i) => nearP(c.ev(ts[i]), [p.x, p.y], 'uydurma noktası ' + i, 1e-6)); if (closed) nearP(c.ev(ts.at(-1)), [e.fitPoints[0].x, e.fitPoints[0].y]); };
+
+test('uydurma noktalı spline: varsayılan uydurma tutamaçları; düzenleme eğriyi yeniden kurar, sıçratmaz', () => {
+  const S = fitSpline([[0, 0], [5, 20], [30, 25], [40, -10], [60, 0], [70, 15]], [0, 0, 0, 0, 1, 2.5, 4, 4, 4, 4]);
+  assert.deepEqual(keys(S), ['f0', 'f1', 'f2', 'f3']);
+  assert.deepEqual(keys(S, { spline: 'cv' }), ['c0', 'c1', 'c2', 'c3', 'c4', 'c5']);
+  const Z = structuredClone(S);
+  assert.ok(stretch(Z, 'f1', 0, 0));
+  Z.controlPoints.forEach((p, i) => nearP(p, [S.controlPoints[i].x, S.controlPoints[i].y], 'aynı eğri'));
+  const M = structuredClone(S);
+  assert.ok(stretch(M, 'f1', 4, -6));
+  nearP(M.fitPoints[1], [S.fitPoints[1].x + 4, S.fitPoints[1].y - 6]); thru(M);
+  const tan = (e) => [(e.controlPoints[1].x - e.controlPoints[0].x) / e.knots[4], (e.controlPoints[1].y - e.controlPoints[0].y) / e.knots[4]];
+  nearP(tan(M), tan(S), 'uç teğeti korunur');
+  const A = structuredClone(S);
+  assert.ok(applyGripOption(A, 'f3', 'addfit', [90, 30])); assert.equal(A.fitPoints.length, 5); assert.equal(A.controlPoints.length, 7); assert.equal(A.numberOfControlPoints, 7); assert.equal(A.knots.length, 11); thru(A);
+  assert.ok(applyGripOption(A, 'f0', 'remfit')); assert.equal(A.controlPoints.length, 6); thru(A);
+  assert.equal(stretch(structuredClone(A), 'f0', A.fitPoints[1].x - A.fitPoints[0].x, A.fitPoints[1].y - A.fitPoints[0].y), false, 'çakışık komşu nokta');
+  // yapısı standart olmayan veri (4 denetim, 3 uydurma noktası)
+  const O = { type: 'SPLINE', ...base, flag: 8, degree: 3, controlPoints: [P(0, 0), P(10, 20), P(20, -20), P(30, 0)], knots: [0, 0, 0, 0, 1, 1, 1, 1], weights: [], fitPoints: [P(0, 0), P(15, 0), P(30, 0)] };
+  assert.deepEqual(keys(O), ['f0', 'f1', 'f2']); assert.ok(stretch(O, 'f1', 0, 5)); assert.equal(O.controlPoints.length, 5); thru(O);
+  // DENETİM noktası düzenlenince uydurma verisi bırakılır
+  stretchByGrips(S, [grip(S, 'c1', { spline: 'cv' })], 1, 1); assert.deepEqual(S.fitPoints, []); assert.equal(keys(S)[0], 'c0');
+});
+
+test('uydurma noktalı spline: doğal uç, kiriş parametresi ve kapalı (periyodik) eğri', () => {
+  // iki noktalı doğal eğri doğrudur ve doğru kalır
+  const L = fitSpline([[0, 0], [10, 0], [20, 0], [30, 0]], [0, 0, 0, 0, 30, 30, 30, 30]);
+  assert.ok(stretch(L, 'f1', 0, 30)); nearP(L.controlPoints[1], [10, 10]); nearP(L.controlPoints[2], [20, 20]); near(L.knots.at(-1), 30 * Math.SQRT2);
+  assert.ok(applyGripOption(L, 'f1', 'addfit', [60, 0])); thru(L);
+  const U = L.knots.slice(3, 6); near((U[2] - U[1]) / (U[1] - U[0]), 1, 'kiriş oranı'); // iki parça da 30√2
+  const R = [[0, 0], [40, 0], [50, 30], [0, 40]];
+  const C = fitSpline([...R, ...R.slice(0, 3)], Array.from({ length: 11 }, (_, i) => i - 3), 11);
+  assert.deepEqual(keys(C), ['f0', 'f1', 'f2', 'f3']);
+  const c0 = curveOf(C), Z = structuredClone(C); assert.ok(stretch(Z, 'f0', 0, 0));
+  const z = curveOf(Z); for (let u = 0; u <= 4; u += 0.25) nearP(z.ev(u), c0.ev(u), 'kapalı u=' + u);
+  assert.ok(stretch(C, 'f0', -10, -5)); thru(C); assert.equal(C.flag & 1, 1);
+  const c = curveOf(C), h = 1e-5, a = c.ev(c.t0), b = c.ev(c.t0 + h), d = c.ev(c.t1), e = c.ev(c.t1 - h);
+  near((b[0] - a[0]) / h, (d[0] - e[0]) / h, 'dikişte teğet', 1e-2); near((b[1] - a[1]) / h, (d[1] - e[1]) / h, 'dikişte teğet', 1e-2);
+  // son noktası yinelenen kapalı eğri: tek tutamaç, birlikte taşınır
+  const D = structuredClone(C); D.fitPoints.push({ ...D.fitPoints[0] });
+  assert.deepEqual(keys(D), ['f0', 'f1', 'f2', 'f3']); assert.ok(stretch(D, 'f0', 3, 3)); assert.deepEqual(D.fitPoints[4], D.fitPoints[0]);
+  assert.ok(applyGripOption(D, 'f0', 'remfit')); assert.equal(D.fitPoints.length, 4); assert.deepEqual(D.fitPoints[3], D.fitPoints[0]);
+  // çok noktalı eğri hızlı çözülür
+  const pts = Array.from({ length: 402 }, (_, i) => [i * 10, 20 * Math.sin(i)]), t0 = performance.now();
+  const B = fitSpline(pts, [0, 0, 0, ...Array.from({ length: 400 }, (_, i) => i), 399, 399, 399]);
+  assert.ok(stretch(B, 'f200', 0, 5)); thru(B); assert.ok(performance.now() - t0 < 2000);
+});
+
+test('uydurma / denetim noktaları geçişi görünümdür: çizim değişmez, sağ tık menüsünde de var', () => {
+  const T = mk([fitSpline([[0, 0], [50, 200], [300, 250], [400, -100], [600, 0], [700, 150]], [0, 0, 0, 0, 1, 2.5, 4, 4, 4, 4])]); T.all();
+  const n = T.doc.undoStack.length, ks = () => T.ed.allGrips().map((g) => g.k[0]).join('');
+  assert.equal(ks(), 'ffff');
+  assert.ok(gripOptions(T.e(0), 'f0').some((o) => o.id === 'showcv'));
+  assert.ok(startGrip(T.ed, T.ed.allGrips()[0], { opt: 'showcv' })); assert.equal(T.ed.tool, null); assert.equal(ks(), 'cccccc');
+  T.click(0, 0);
+  for (let i = 0; i < 3; i++) { assert.notEqual(T.ed.tool.gs.opt.view, 'fit', 'Ctrl döngüsünde yok'); ctrlTap(T.ed); }
+  const m = T.ed.tool.menuItems().find((x) => x.id === 'gopt:showfit'); m.act.fn();
+  assert.equal(T.ed.tool, null); assert.equal(ks(), 'ffff'); assert.equal(T.doc.undoStack.length, n);
+  const f1 = T.ed.allGrips()[1]; T.drag([f1.x, f1.y], [f1.x + 40, f1.y + 30]);
+  nearP(T.e(0).fitPoints[1], [f1.x + 40, f1.y + 30]); assert.equal(T.doc.undoStack.length, n + 1); thru(T.e(0));
 });

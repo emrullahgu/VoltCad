@@ -6,12 +6,13 @@
 //   applyGripOption(e, k, id, p)      seçeneği p noktasıyla uygular (now: nokta kullanılmaz); false: uygulanamadı
 //
 // k 'move' ile başlıyorsa tutamaç nesnenin tamamını taşır (çizgi ortası, merkez, ekleme noktası). ctx: {bbox, mid: parça
-// ortaları gösterilsin mi (GRIPS 2), px: bir pikselin dünya boyu}.
+// ortaları gösterilsin mi (GRIPS 2), px: bir pikselin dünya boyu, spline: 'fit' | 'cv' (hangi noktalar; yoksa splineMode)}.
 // Eklenti türleri (ölçü tutamaçları dahil) ext-api registerGripProvider ile bağlanır; sağlayıcı yerleşik kurala baskındır.
 import { registry as EXT } from './ext-api.js';
 import { transformEntity } from './document.js';
 import { translate } from './geometry.js';
 import { nurbsOf, insertKnot } from './curves.js';
+import { fitDefined, fitTwin, refitSpline } from './splinefit.js';
 import { wipeoutRing, makeWipeout } from './wipeout.js';
 import {
   polyGrips, mleaderGrips, stretchGripEntity, isEditablePoly, isArcSeg, segCount, isClosed,
@@ -77,7 +78,13 @@ function ellStretchAxis(e, q, p) {
 }
 
 // ---------------------------------------------------------------- spline
-const usesCv = (e) => e.controlPoints?.length >= 2;
+const hasCv = (e) => e.controlPoints?.length >= 2;
+/** Spline'da hangi tutamaçlar: 'fit' uydurma, 'cv' denetim noktaları. want: kullanıcının seçimi (iki tanım da varsa geçerli) */
+export function splineMode(e, want = null) {
+  const cv = hasCv(e), fit = e.fitPoints?.length >= 2;
+  if (cv && fit) return want || (fitDefined(e) ? 'fit' : 'cv');
+  return cv ? 'cv' : 'fit';
+}
 const samePt = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) <= 1e-9 * Math.max(1, Math.abs(a.x), Math.abs(a.y));
 /** Kapalı eğride birlikte hareket etmesi gereken denetim noktaları: periyodikte son 'derece' nokta ilklerin eşidir */
 function cvTwin(e) {
@@ -152,7 +159,7 @@ const xy = (k, p, extra) => ({ k, x: p.x, y: p.y, ...extra });
 const MAX = 500; // tek nesnede en çok köşe tutamacı
 
 /** Varlığın tutamaçları (dünya koordinatı) */
-export function entityGrips(e, { bbox = null, mid = true, px = 1, id = null, doc = null } = {}) {
+export function entityGrips(e, { bbox = null, mid = true, px = 1, id = null, doc = null, spline = null } = {}) {
   const ext = EXT.gripProviders?.[e.type];
   if (ext) { const r = ext.grips?.(e, { bbox, mid, px, id, doc }); if (r) return r; }
   const f = flipOf(e), fallback = () => (bbox && bbox.every((v) => Number.isFinite(v)) ? [at('move', [(bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2])] : []);
@@ -175,8 +182,8 @@ export function entityGrips(e, { bbox = null, mid = true, px = 1, id = null, doc
       return g;
     }
     case 'SPLINE': {
-      if (usesCv(e)) { const tw = cvTwin(e); return e.controlPoints.slice(0, tw ? tw.from : undefined).slice(0, MAX).map((p, i) => xy('c' + i, p, { cv: true })); }
-      return (e.fitPoints || []).slice(0, MAX).map((p, i) => xy('f' + i, p));
+      if (splineMode(e, spline) === 'cv') { const tw = cvTwin(e); return e.controlPoints.slice(0, tw ? tw.from : undefined).slice(0, MAX).map((p, i) => xy('c' + i, p, { cv: true })); }
+      return (e.fitPoints || []).slice(0, fitTwin(e) ? -1 : undefined).slice(0, MAX).map((p, i) => xy('f' + i, p));
     }
     case 'TEXT': case 'ATTDEF': {
       const b = bodyOf(e), p = textAnchor(e);
@@ -263,9 +270,16 @@ export function stretchByGrips(e, grips, dx, dy) {
       return true;
     }
     case 'SPLINE': {
-      const cv = usesCv(e), arr = cv ? e.controlPoints : e.fitPoints, tw = cv ? cvTwin(e) : null;
+      if (grips[0].k[0] === 'f') {
+        return refitSpline(e, () => {
+          const f = e.fitPoints, tw = fitTwin(e);
+          for (const g of grips) { const i = num(g.k); if (!f[i]) return false; shift(f[i]); if (tw && i === 0) shift(f.at(-1)); }
+          return true;
+        });
+      }
+      const arr = e.controlPoints, tw = cvTwin(e);
       for (const g of grips) { const i = num(g.k); if (!arr[i]) return false; shift(arr[i]); if (tw && i + tw.step < arr.length) shift(arr[i + tw.step]); }
-      if (cv) dropFit(e);
+      dropFit(e);
       return true;
     }
     case 'MTEXT': {
@@ -315,6 +329,8 @@ const O = {
   addfit: () => ({ id: 'addfit', label: t('Uydurma noktası ekle'), prompt: t('Yeni uydurma noktasını belirtin') }),
   remfit: () => ({ id: 'remfit', label: t('Uydurma noktasını sil'), now: true }),
   refine: () => ({ id: 'refine', label: t('Köşeyi böl (biçim korunur)'), now: true }),
+  showcv: () => ({ id: 'showcv', label: t('Denetim noktalarını göster'), now: true, view: 'cv' }),
+  showfit: () => ({ id: 'showfit', label: t('Uydurma noktalarını göster'), now: true, view: 'fit' }),
   remcv: () => ({ id: 'remcv', label: t('Köşe sil'), now: true }),
 };
 /** Kullanılamayan seçenek listede gri kalır: disabled, title (neden) */
@@ -333,8 +349,10 @@ export function gripOptions(e, k) {
   }
   if ((e.type === 'LINE' || e.type === 'ARC') && (k === 'start' || k === 'end')) return [O.stretch(), O.lengthen()];
   if (e.type === 'ARC' && k === 'amid') return [O.stretch(), O.radius()];
-  if (e.type === 'SPLINE' && k[0] === 'f') return [O.stretch(), O.addfit(), off(O.remfit(), e.fitPoints.length <= 2, t('En az 2 uydurma noktası kalmalı'))];
-  if (e.type === 'SPLINE' && k[0] === 'c' && !cvTwin(e)) return [O.stretch(), O.refine(), off(O.remcv(), !canRemoveCv(e), t('Bu derece için denetim noktası sayısı en azda'))];
+  if (e.type === 'SPLINE' && k[0] === 'f') return [O.stretch(), O.addfit(), off(O.remfit(), e.fitPoints.length <= (fitTwin(e) ? 3 : 2), t('En az 2 uydurma noktası kalmalı')), ...(hasCv(e) ? [O.showcv()] : [])];
+  if (e.type === 'SPLINE' && k[0] === 'c') {
+    return [O.stretch(), ...(cvTwin(e) ? [] : [O.refine(), off(O.remcv(), !canRemoveCv(e), t('Bu derece için denetim noktası sayısı en azda'))]), ...(e.fitPoints?.length >= 2 ? [O.showfit()] : [])];
+  }
   return only;
 }
 
@@ -374,15 +392,13 @@ export function applyGripOption(e, k, id, p) {
     case 'addfit': {
       const n = e.fitPoints.length, j = i === n - 1 && isClosed(e) ? n : i + 1;
       if (Math.hypot(p[0] - e.fitPoints[i].x, p[1] - e.fitPoints[i].y) < 1e-12) return false;
-      e.fitPoints.splice(j, 0, { ...e.fitPoints[i], x: p[0], y: p[1] });
-      if ('numberOfFitPoints' in e) e.numberOfFitPoints = e.fitPoints.length;
-      return true;
+      return refitSpline(e, () => { e.fitPoints.splice(j, 0, { ...e.fitPoints[i], x: p[0], y: p[1] }); });
     }
-    case 'remfit':
-      if (e.fitPoints.length <= 2) return false;
-      e.fitPoints.splice(i, 1);
-      if ('numberOfFitPoints' in e) e.numberOfFitPoints = e.fitPoints.length;
-      return true;
+    case 'remfit': {
+      const tw = fitTwin(e);
+      if (e.fitPoints.length <= (tw ? 3 : 2)) return false;
+      return refitSpline(e, () => { e.fitPoints.splice(i, 1); if (tw && i === 0) e.fitPoints[e.fitPoints.length - 1] = { ...e.fitPoints[0] }; });
+    }
     case 'refine': return refineCv(e, i);
     case 'remcv': return removeCv(e, i);
     default: return false;
