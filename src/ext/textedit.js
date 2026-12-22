@@ -6,6 +6,7 @@
 // Çift tık: editor.js onDblClick → app.editEntity(id); bu modül app.editEntity'yi sarar (önceki işleyici zinciri korunur).
 import { registerCommand, registerTool, registerAction, registerInit, registerMenuItem, getHost } from '../ext-api.js';
 import { t } from '../i18n.js';
+import { isMod } from '../platform.js';
 import { CAP } from '../geometry.js';
 import { openMTextEditor, openLineInput } from '../text/editorui.js';
 import { openFindDialog } from '../text/findui.js';
@@ -101,7 +102,7 @@ function entryDialog(H, title, rows, note = '') {
       return el;
     });
     const ok = () => { resolve(inputs.map((el) => el.value)); close(); };
-    f.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || e.target.tagName === 'INPUT')) { e.preventDefault(); ok(); } });
+    f.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (isMod(e) || e.target.tagName === 'INPUT')) { e.preventDefault(); ok(); } });
     const list = H.h('div', { style: 'display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;max-height:60vh;overflow:auto' },
       ...rows.flatMap((r, i) => [H.h('label', { class: 'muted', style: 'font-size:12px' }, r.label), inputs[i]]));
     f.append(...[H.h('h2', {}, title), note ? H.h('p', { class: 'muted', style: 'margin:0;font-size:12px' }, note) : null, list,

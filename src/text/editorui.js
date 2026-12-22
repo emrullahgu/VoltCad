@@ -4,6 +4,7 @@
 // Saf kısımlar (cellsToRuns, clampBox) DOM'suz sınanır; open* işlevleri tarayıcıda çalışır.
 // Biçim modeli: src/text/mtext.js, arabellek: src/text/buffer.js. Ayrıntı: docs/features/text-editor.md
 import { t } from '../i18n.js';
+import { isMod } from '../platform.js';
 import { ACI, rgbIntToHex } from '../colors.js';
 import { MTextBuffer, parseFontSpec } from './buffer.js';
 
@@ -202,8 +203,8 @@ export function openMTextEditor(opts = {}) {
     for (const ev of ['keyup', 'mouseup', 'select', 'focus']) ta.addEventListener(ev, syncBar);
     box.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); return; }
-      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.stopPropagation(); finish(true); return; }
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.target === ta) {
+      if (e.key === 'Enter' && isMod(e)) { e.preventDefault(); e.stopPropagation(); finish(true); return; }
+      if (isMod(e) && !e.altKey && e.target === ta) {
         const k = e.key.toLowerCase();
         if (k === 'b') { e.preventDefault(); keepSel((a, b) => buf.toggleFontFlag(a, b, 'b', baseFont))(); }
         else if (k === 'i') { e.preventDefault(); keepSel((a, b) => buf.toggleFontFlag(a, b, 'i', baseFont))(); }
