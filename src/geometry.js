@@ -143,6 +143,23 @@ function nurbsPts(deg, ctrl, knots, weights) {
   return out;
 }
 
+/** Parça başına başlangıç/bitiş genişliği olan polyline parçalarının dolgu halkaları (yaylar parçalanır) */
+function taperedFills(verts, closed, emit) {
+  const n = verts.length;
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const a = verts[i], b = verts[(i + 1) % n], w0 = a.startWidth || 0, w1 = a.endWidth || 0;
+    if (!w0 && !w1) continue;
+    const p = bulgePts([{ x: a.x, y: a.y, bulge: a.bulge || 0 }, { x: b.x, y: b.y, bulge: 0 }], false), m = p.length / 2, L = [], R = [];
+    if (m < 2) continue;
+    for (let k = 0; k < m; k++) {
+      const q = Math.max(0, k - 1) * 2, r = Math.min(m - 1, k + 1) * 2, dx = p[r] - p[q], dy = p[r + 1] - p[q + 1], d = Math.hypot(dx, dy) || 1;
+      const h = (w0 + ((w1 - w0) * k) / (m - 1)) / 2, nx = (-dy / d) * h, ny = (dx / d) * h;
+      L.push(p[2 * k] + nx, p[2 * k + 1] + ny); R.unshift(p[2 * k] - nx, p[2 * k + 1] - ny);
+    }
+    emit([...L, ...R]);
+  }
+}
+
 /** Uydurma noktalarından Catmull-Rom eğrisi */
 function catmullPts(fp, closed) {
   const n = fp.length;
@@ -399,6 +416,7 @@ export function tess(e, ctx, out) {
         const nx = (-(y1 - y0) / L) * w / 2, ny = ((x1 - x0) / L) * w / 2;
         fill([[x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny]], mo);
       }
+      if (!w && verts.some((v) => v.startWidth || v.endWidth)) taperedFills(verts, closed, (rg) => fill([rg], mo)); // Ü1.10: parça başına genişlik
       const hasBulge = verts.some((v) => v.bulge);
       const n0 = out.length;
       pl(pts, closed, hasBulge, mo);

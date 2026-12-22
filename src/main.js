@@ -169,7 +169,6 @@ const app = {
   onLayers: () => renderLayers(),
   askText,
   editEntity,
-  askArray,
   askHatch,
   askName,
   showBlocks: () => { showTab('symbols'); setTimeout(() => $('#blockList')?.scrollIntoView({ block: 'start' }), 50); },
@@ -786,19 +785,6 @@ function askText({ title, text, height, rotation }) {
     f.append(h('h2', {}, title), ta,
       h('div', { class: 'row' }, h('label', {}, t('Yükseklik'), hi), h('label', {}, t('Açı (°)'), ro)),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Tamam'))));
-  });
-}
-
-function askArray({ dx, dy }) {
-  return openDlg((f, resolve, close) => {
-    const rows = h('input', { type: 'number', min: '1', step: '1', value: '1' }), cols = h('input', { type: 'number', min: '1', step: '1', value: '3' });
-    const ddx = h('input', { type: 'number', step: 'any', value: String(dx) }), ddy = h('input', { type: 'number', step: 'any', value: String(dy) });
-    const ok = () => { resolve({ rows: Math.max(1, Math.round(+rows.value)), cols: Math.max(1, Math.round(+cols.value)), dx: +ddx.value, dy: +ddy.value }); close(); };
-    f.append(h('h2', {}, t('Dikdörtgen dizi')),
-      h('div', { class: 'row' }, h('label', {}, t('Satır'), rows), h('label', {}, t('Sütun'), cols)),
-      h('div', { class: 'row' }, h('label', {}, t('Sütun aralığı (X)'), ddx), h('label', {}, t('Satır aralığı (Y)'), ddy)),
-      h('p', { class: 'muted' }, t('Negatif aralık sola / aşağı yerleştirir.')),
-      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Oluştur'))));
   });
 }
 

@@ -110,16 +110,23 @@ export function reverseEntity(e0) {
   const e = clone(e0);
   if (e.type === 'LINE') { [e.startPoint, e.endPoint] = [e.endPoint, e.startPoint]; return e; }
   if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') {
-    const v = e.vertices || [], n = v.length, closed = (e.flag & 1) === 1;
-    const segs = closed ? n : n - 1;
-    const bul = v.map((p) => p.bulge || 0);
-    const rv = [...v].reverse().map((p) => ({ ...p, bulge: 0 }));
-    // ters sırada i. tepe noktasının yayı = özgün (n−2−i) parçanın −bulge'ı; kapalıda kayma
-    for (let i = 0; i < segs; i++) {
-      const orig = closed ? (n - 2 - i + n) % n : n - 2 - i;
-      rv[i].bulge = -bul[orig];
-    }
-    e.vertices = rv;
+    const closed = (e.flag & 1) === 1;
+    // i. köşenin parçası (yay, genişlikler) ters sırada özgün (n−2−i) parçadır; kapalıda kayma
+    const rev = (v) => {
+      const n = v.length;
+      return v.map((_, i) => {
+        const q = { ...v[n - 1 - i], bulge: 0 };
+        delete q.startWidth; delete q.endWidth;
+        if (q._tan != null) q._tan += Math.PI; // köşe teğeti (PEDIT) yönle birlikte döner
+        if (!closed && i === n - 1) return q;
+        const o = v[(n - 2 - i + n) % n];
+        q.bulge = -(o.bulge || 0);
+        if (o.startWidth || o.endWidth) { q.startWidth = o.endWidth || 0; q.endWidth = o.startWidth || 0; }
+        return q;
+      });
+    };
+    const all = e.vertices || []; // spline çerçevesi (16) eğri köşelerinden ayrı bir dizidir
+    e.vertices = [...rev(all.filter((q) => !(q.flag & 16))), ...rev(all.filter((q) => q.flag & 16))];
     return e;
   }
   if (e.type === 'SPLINE') {

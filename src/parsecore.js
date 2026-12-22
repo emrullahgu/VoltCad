@@ -14,8 +14,9 @@ import { gcFromLibredwg } from './gcdxf.js';
 import { xrefInfoFromLibredwg } from './xref.js';
 import { dwgSourceOf } from './dwg/inplace/source.js'; // Ü2.6: özgün DWG baytları (yerinde kayıt)
 import { stampRaw } from './dwg/inplace/audit.js'; // Ü2.6: okuyucunun bildirmediği özellikler
-import { dxfUserInts } from './sysvars.js'; // d2x/actrec
 import { applyDxfPlotProps } from './plot/layerprops.js'; // Ü4.6: katman 290, saydamlık 440 / 1071
+import { dxfUserInts, dxfHeaderNumbers, SYSVARS } from './sysvars.js'; // d2x/actrec
+import { DRAWING_HEADER_VARS } from './cmdvars.js'; // Ü1.10: FILLETRAD, PDMODE… (çizimde saklanan komut değişkenleri)
 import { N_ } from './i18n.js';
 import { fixLoneCr } from './filename.js';
 import { applyDxfPlotFlags } from './plot/dxfplot.js'; // Ü4.1 u4-plot
@@ -64,6 +65,13 @@ export function sourceDxf(text) {
   return reject ? { reject, acadver: info?.acadver || '' } : { text, acadver: info.acadver, handseed: info.handseed };
 }
 
+/** DWG başlığındaki komut değişkenleri; convert() bazılarını (PELLIPSE) aktarmadığından doğrudan okunur */
+function dwgHeaderNumbers(lib, ptr) {
+  const out = {};
+  for (const n of DRAWING_HEADER_VARS) { try { const r = lib.dwg_dynapi_header_value(ptr, n); if (r?.success && r.data != null) out[n] = Number(r.data); } catch { /* bu sürümde yok */ } }
+  return out;
+}
+
 /**
  * libredwg örneği (lib) ile DWG/DXF tamponunu ayrıştırır ve işçinin ana tarafa gönderdiği `db` nesnesini döndürür.
  * consts: { Dwg_File_Type, Dwg_Object_Type } (libredwg-web dışa aktarımları).
@@ -81,6 +89,7 @@ export function parseDrawing(lib, consts, name, buffer) {
   const dwgSource = isDxf ? null : dwgSourceOf(buffer); // Ü2.6: yerinde kayıt için özgün bayt kopyası (okumadan önce)
   const ptr = lib.dwg_read_data(buffer, isDxf ? Dwg_File_Type.DXF : Dwg_File_Type.DWG);
   if (ptr == null) throw new Error(N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).'));
+  const cmdVars = isDxf ? dxfHeaderNumbers(buffer, DRAWING_HEADER_VARS) : dwgHeaderNumbers(lib, ptr);
   let version = '';
   try { version = String(lib.dwg_get_version_type(ptr)?.name ?? ''); } catch { /* yok say */ }
   const db = lib.convert(ptr);
@@ -125,6 +134,7 @@ export function parseDrawing(lib, consts, name, buffer) {
     out.dwgSource = dwgSource; // Ü2.6: src/ext/dwginplace.js yükleme kancası saklar
     if (dwgSource.bytes) { try { stampRaw(dwgSource.bytes, [out.entities, ...out.blocks.map((b) => b.entities)]); } catch { /* kap çözülemedi: yerinde kayıt da aynı nedenle reddedilir */ } }
   }
+  for (const [k, v] of Object.entries(cmdVars)) { try { out.header[k] = SYSVARS.normalize(k, v); } catch { /* aralık dışı değer: varsayılan kullanılır */ } }
   const cycles = blockCycles(out.blocks);
   if (cycles.length) out.warnings = cycles.map((c) => ({ code: 'blockCycle', blocks: c })); // ana taraf uyarı gösterir
   return out;

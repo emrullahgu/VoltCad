@@ -13,6 +13,8 @@ import { gapTolOption, gapTolEnter } from './gaptol.js';
 import { makeWipeout, wipeoutDxfWriter, wipeoutDxfFinalizer } from '../wipeout.js';
 import { distanceInfo, pathLength, polygonInfo, radiusInfo, arcAngle, angleAtVertex, angleBetweenLines, lineSegmentAt, polySegmentAt, entityAreaInfo, toSquareMeters, AreaTotal } from '../measuregeom.js';
 import { MATCH_PROPS, defaultMatchSettings, matchProps, settingsSummary } from '../matchprop.js';
+import { prompt, matchKeyword } from '../prompt.js';
+import { KW } from '../commands/kw.js';
 import { t, tn, numLocale } from '../i18n.js';
 
 const clone = (o) => structuredClone(o);
@@ -537,10 +539,10 @@ export function matchPropTool(ed) {
     prompt: '',
     base: () => tool.win,
     refresh() {
-      tool.prompt = !tool.src ? t('ÖZELLİK EŞLE — Kaynak nesneyi seçin [A=Ayarlar]')
-        : tool.win ? t('ÖZELLİK EŞLE — Pencerenin karşı köşesi (soldan sağa: pencere, sağdan sola: kesişen)')
-          : t('ÖZELLİK EŞLE — Hedef nesneleri seçin (tıklama veya pencere) [A=Ayarlar] · Enter: bitir · Etkin: {st}', { st: settingsSummary(st) });
-      ed.setPrompt(tool.prompt);
+      const title = t('ÖZELLİK EŞLE');
+      if (!tool.src) prompt(ed, tool, t('Kaynak nesneyi seçin'), { title, inputKind: 'pick' });
+      else if (tool.win) prompt(ed, tool, t('Karşı köşeyi belirtin (sağdan sola: kesişen pencere)'), { title });
+      else prompt(ed, tool, t('Hedef nesneleri seçin'), { title, inputKind: 'pick', keywords: [KW.settings] });
     },
     setSource(id) {
       tool.srcId = id; tool.src = clone(ed.doc.items.get(id).e);
@@ -579,7 +581,7 @@ export function matchPropTool(ed) {
       tool.apply([id]);
     },
     onValue(s) {
-      if (/^(A|AYAR|AYARLAR|S|SETTINGS)$/.test(up(s))) {
+      if (matchKeyword(s, [KW.settings]) || up(s) === 'AYAR') {
         openMatchSettings().then((r) => { if (r) msg(ed, t('Etkin ayarlar: {st}', { st: settingsSummary(st) })); tool.refresh(); });
         return true;
       }

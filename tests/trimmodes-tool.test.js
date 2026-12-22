@@ -53,7 +53,7 @@ test('K: kesici kenar seçimi → yalnız seçili kenarlara göre kırpma; G ger
   const [v1, v2, v3] = doc.addEntities('x', [L(30, -10, 30, 10), L(70, -10, 70, 10), L(50, -10, 50, 10)]);
   const ed = fakeEditor(doc);
   const t = start(ed, 'trim');
-  assert.match(t.prompt, /^KIRP \(kenar: tümü, kenar modu: uzatma yok\) — .* veya \[Kenarlar\/Çit\/kenar Modu\/Geri al\]:$/);
+  assert.match(t.prompt, /^KIRP \(kenar: tümü, kenar modu: uzatma yok\) — .* veya \[Kenarlar\/keSişen\/Mod\/İzdüşüm\/siL\]:$/);
   assert.equal(t.onValue('k'), true);
   assert.match(ed.prompt, /Kesici kenarlarını seçin/);
   t.onPoint([30, 5]); t.onPoint([70, 5]);
@@ -163,14 +163,16 @@ test('E: kenar modu TRIM ve EXTEND arasında ortak; Uzat modunda kısa sınırı
   const t = start(ed, 'extend');
   t.onPoint([9, 0]);
   assert.match(ed.msgs.at(-1), /sınır bulunamadı/);
-  assert.equal(t.onValue('e'), true);
+  assert.equal(t.onValue('e'), true); // AutoCAD: Edge seçeneği kip sorar
+  assert.match(ed.prompt, /Örtük kenar uzatma modunu girin \[Uzat\/uzatMa\] <uzatMa>:$/);
+  assert.equal(t.onValue('Uzat'), true);
   assert.equal(trimSettings.edgeExtend, true);
   assert.match(ed.prompt, /^UZAT \(sınır: tümü, kenar modu: uzat\)/);
   t.onPoint([9, 0]);
   assert.ok(near(doc.items.get(a).e.endPoint.x, 50));
   const t2 = start(ed, 'trim');
   assert.match(t2.prompt, /kenar modu: uzat\)/);
-  t2.onValue('E');
+  t2.onValue('E'); t2.onValue('_No');
   assert.equal(trimSettings.edgeExtend, false);
 });
 
