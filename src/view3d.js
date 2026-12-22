@@ -3,7 +3,7 @@
 // Not: 3DSOLID/REGION/BODY (ACIS) geometrisi DWG içinde şifreli SAT olarak tutulur; okunamaz, sayılıp bildirilir.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { mul, translate, rotate, scale, apply, bulgePts, tess, I, entColor, FLIP_OCS, inBlockChain } from './geometry.js';
+import { mul, translate, rotate, scale, apply, bulgePts, tess, I, entColor, FLIP_OCS, inBlockChain, minsertGrid, newTessPass } from './geometry.js';
 import { displayColor } from './colors.js';
 import { getElevation, ocsSign, uniqueVertices, VISUAL_STYLES } from './model3d.js';
 import { attachViewerTools } from './view3d-tools.js';
@@ -15,6 +15,14 @@ const TAU = Math.PI * 2;
 const arcPts = (cx, cy, r, a0, a1) => { let sw = a1 - a0; while (sw <= 1e-9) sw += TAU; if (sw > TAU) sw = TAU; const n = Math.max(12, Math.ceil((sw / TAU) * 64)); const o = []; for (let i = 0; i <= n; i++) { const a = a0 + (sw * i) / n; o.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } return o; };
 const same = (p, q) => Math.abs(p[0] - q[0]) < 1e-9 && Math.abs(p[1] - q[1]) < 1e-9 && Math.abs(p[2] - q[2]) < 1e-9;
 
+// Ü7 O-2: blok açılımı bütçesi (2B'deki TESS_DOC_BUDGET'ın 3B karşılığı). Bütün INSERT'ler ortak harcar; sınır aşılınca kalan
+// blok içeriği eklenmez ve stats.truncated kesilen üst düzey nesne sayısını verir. Blok dışındaki nesneler etkilenmez.
+/** Blok açılımında en çok ziyaret (alt nesne + MINSERT kopyası; Z ölçekli kopya CLONE_COST birim) */
+export const VIEW3D_CALLS = 4_000_000;
+/** Blok açılımının üretebileceği en çok çizgi parçası + üçgen */
+export const VIEW3D_PRIMS = 6_000_000;
+const CLONE_COST = 10;
+
 /**
  * Model nesnelerinden 3B çizgi ve yüz verisi toplar.
  * lines: bağımsız tel geometrisi (2B/3B eğriler), edges: yüz / kalınlık kenarları (görsel stile göre gösterilir),
@@ -24,7 +32,16 @@ export function collect3D(doc, colorOf) {
   const lines = new Map(); // renk -> [x,y,z,...] (segment çiftleri)
   const edges = new Map(); // renk -> [x,y,z,...] (yüz/kalınlık kenarları)
   const faces = new Map(); // renk -> [x,y,z,...] (üçgenler)
-  const stats = { faces: 0, segs: 0, solids: 0 };
+  const stats = { faces: 0, segs: 0, solids: 0, truncated: 0 };
+  let calls = VIEW3D_CALLS, own = 0, cut = false; // own: blok dışı (üst düzey) nesnelerin ürettiği parça — bütçeye girmez
+  const over = () => { if (calls > 0 && stats.segs + stats.faces - own < VIEW3D_PRIMS) return false; cut = true; return true; };
+  const pass = newTessPass();   // ölçü, tablo … gibi tess ile açılan bloklar
+  const scaled = new Map();     // blok nesnesi → Map(Z ölçeği → kopya): MINSERT / yinelenen başvuru aynı kopyayı kullanır
+  const zCopy = (e, k) => {
+    let m = scaled.get(e); if (!m) scaled.set(e, (m = new Map()));
+    let c = m.get(k); if (!c) { m.set(k, (c = scaleZ(e, k))); calls -= CLONE_COST; }
+    return c;
+  };
   const get = (m, col) => { let a = m.get(col); if (!a) m.set(col, (a = [])); return a; };
   const seg = (col, p, q) => { get(lines, col).push(p[0], p[1], p[2], q[0], q[1], q[2]); stats.segs++; };
   const edge = (col, p, q) => { get(edges, col).push(p[0], p[1], p[2], q[0], q[1], q[2]); stats.segs++; };
@@ -108,11 +125,18 @@ export function collect3D(doc, colorOf) {
         let ents = blk.entities || [];
         if (blk._vis?.states?.length) { const st = blk._vis.states.find((q) => q.name === e._state) || blk._vis.states[0]; const k = new Set(st.idx); ents = ents.filter((_, i) => k.has(i)); }
         // MINSERT (ilişkili dizi): her satır/sütun öğesi — geometry.js ile aynı bağıntı (DXF INSERT 70/71/44/45)
-        const cols = Math.max(1, e.columnCount || 1), rows = Math.max(1, e.rowCount || 1);
+        const { cols, rows, clamped } = minsertGrid(e);
+        if (clamped) cut = true;
         for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+          calls--;
+          if (over()) return;
           const lm = mul(translate(ip.x, ip.y), mul(rotate(e.rotation || 0), mul(translate(c * (e.columnSpacing || 0), r * (e.rowSpacing || 0)), mul(scale(e.xScale ?? 1, e.yScale ?? 1), translate(-bp.x, -bp.y)))));
           const mm = mul(m, s < 0 ? mul(FLIP_OCS, lm) : lm);
-          for (const be of ents) visit(zs !== 1 ? scaleZ(be, zs) : be, mm, zOff + s * (ip.z || 0) - (bp.z || 0) * zs, lay, col, depth + 1, sub);
+          for (const be of ents) {
+            calls--;
+            if (over()) return;
+            visit(zs !== 1 ? zCopy(be, zs) : be, mm, zOff + s * (ip.z || 0) - (bp.z || 0) * zs, lay, col, depth + 1, sub);
+          }
         }
         return;
       }
@@ -120,13 +144,21 @@ export function collect3D(doc, colorOf) {
       // falls through
       default: {
         // diğer 2B nesneler (yazı, tarama, ölçü...): tesselasyonla, yükseklikte düz
-        const prims = []; tess(e, { m, layer, color: null, blocks: doc.blocks, depth }, prims);
+        const prims = []; tess(e, { m, layer, color: null, blocks: doc.blocks, depth, pass }, prims);
         const z = (getElevation(e) ?? (e.elevation || e.insertionPoint?.z || e.startPoint?.z || 0)) + zOff;
         for (const p of prims) if (p.t === 'pl' && !p.infinite) { const pts = []; for (let i = 0; i < p.pts.length; i += 2) pts.push([p.pts[i], p.pts[i + 1], z]); polyline(colorOf(p), pts, p.closed); }
       }
     }
   };
-  for (const id of doc.order) { const it = doc.items.get(id); if (it) visit(it.e, I, 0, null, null, 0); }
+  for (const id of doc.order) {
+    const it = doc.items.get(id);
+    if (!it) continue;
+    const n0 = stats.segs + stats.faces;
+    cut = false; pass.truncated = false;
+    visit(it.e, I, 0, null, null, 0);
+    if (it.e.type !== 'INSERT') own += stats.segs + stats.faces - n0;
+    if (cut || pass.truncated) stats.truncated++;
+  }
   for (const pv of pv3) { try { pv.scene?.({ ...papi }); } catch (err) { console.warn('3B sağlayıcı', err); } } // d3a/kernel3d
   return { lines, edges, faces, stats };
 }

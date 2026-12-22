@@ -859,3 +859,7 @@ export async function cloudToken() {
   if (!cloudTokenProvider) return null;
   try { const v = await cloudTokenProvider(); return typeof v === 'string' && v ? v : null; } catch (err) { console.warn('Bulut belirteci', err); return null; }
 }
+// --- Ü7 O-2: çıktı öncesi denetim ---
+// fn(docs: CadDocument[], kind) → true: sür, false: vazgeç (src/pdf.js outputAllowed). Ör. src/ext/tesslimit.js: eksik açılmış çizim onayı.
+registry.outputGuards = [];
+export function registerOutputGuard(fn) { registry.outputGuards.push(fn); return () => { const i = registry.outputGuards.indexOf(fn); if (i >= 0) registry.outputGuards.splice(i, 1); }; }

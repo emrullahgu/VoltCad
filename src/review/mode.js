@@ -57,6 +57,8 @@ export const REVIEW_ALLOW = Object.freeze([
   'reviewpdf', 'reviewprint', 'reviewpublish',
   // Ü6.8 yasal metinler ve çerez paneli (yalnız bu cihazdaki kabul / tercih kaydına yazar; belgeye dokunmaz, ağa gönderim yok)
   'legal', 'cookies',
+  // Ü7 imzalı güncelleme penceresi (belgeye dokunmaz; ağ yalnız rıza ile, çizim verisi gönderilmez)
+  'appupdate',
   // bu birim (VCREVIEW değişken adı yazılarak da moddan çıkılabilsin: VCREVIEW → 0)
   'reviewmode', 'sv_vcreview',
   // Ü6.9 cloud.js: kasayı kilitle (anahtarları bellekten siler), depo adresi ayarı (uygulama ayarı; veri göndermez)

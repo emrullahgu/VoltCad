@@ -24,6 +24,7 @@ import { lookup as catLookup } from './catalog.js';
 import { makeSolidEntity } from '../kernel3d/api.js';
 import { linePath, newId } from '../editor.js';
 import { t, tOut } from '../i18n.js';
+import { dict } from '../safeobj.js'; // Ü7 O-1
 
 const KEY = 'cabviews';
 let fallback = null;
@@ -39,9 +40,9 @@ function inPlace(cur, norm) {
 }
 function store() {
   const H = getHost();
-  const init = () => ({ schema: CABVIEWS_SCHEMA, view: {}, nc: {}, solid: {}, panels: {}, preview: [] });
+  const init = () => ({ schema: CABVIEWS_SCHEMA, view: {}, nc: {}, solid: {}, panels: dict(), preview: [] });
   const s = H?.project?.() ? extData(KEY, init()) : (fallback ||= init());
-  if (!s.panels || typeof s.panels !== 'object') s.panels = {};
+  s.panels = dict(s.panels && typeof s.panels === 'object' ? s.panels : null); // Ü7 O-1: pano adı anahtarları prototipsiz
   if (!Array.isArray(s.preview)) s.preview = [];
   // Yerinde normalleştir: iletişim kutusu denetimleri s.view / s.nc nesnesine bağlıdır; nesneyi değiştirmek düzenlemeleri koparır
   s.view = inPlace(s.view, normalizeViewSettings(s.view));

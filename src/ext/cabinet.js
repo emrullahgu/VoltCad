@@ -20,6 +20,7 @@ import { S as CAT, lookup as catLookup } from './catalog.js';
 import { linePath } from '../editor.js';
 import { ensureUid, newUid, validUid } from '../uid.js';
 import { t, N_, tOut } from '../i18n.js';
+import { dict, own } from '../safeobj.js'; // Ü7 O-1: pano adı sözlükleri prototipsiz
 
 const KEY = 'cabinet';
 let fallback = null;
@@ -28,9 +29,9 @@ let curName = null;
 // ---------------- durum ----------------
 function store() {
   const H = getHost();
-  if (!H?.project?.()) return (fallback ||= { schema: CABINET_SCHEMA, panels: {} });
-  const s = extData(KEY, { schema: CABINET_SCHEMA, panels: {} });
-  if (!s.panels || typeof s.panels !== 'object') s.panels = {};
+  if (!H?.project?.()) return (fallback ||= { schema: CABINET_SCHEMA, panels: dict() });
+  const s = extData(KEY, { schema: CABINET_SCHEMA, panels: dict() });
+  s.panels = dict(s.panels && typeof s.panels === 'object' ? s.panels : null); // "__proto__" / "constructor" adlı pano güvenli
   return s;
 }
 const panelList = () => getHost()?.project?.()?.list || [];
@@ -69,7 +70,7 @@ function panelResult(pn) {
 }
 const lookup = (id) => { try { return catLookup(id) || null; } catch { return null; } };
 const recordsOf = (kind) => { const a = CAT.store.all().filter((r) => r.kind === kind); return a.length ? a : genericRecords().filter((r) => r.kind === kind); };
-const thermalStateOf = (pn) => getHost()?.project?.()?.ext?.thermal?.panels?.[pn?.name] || null;
+const thermalStateOf = (pn) => own(getHost()?.project?.()?.ext?.thermal?.panels, pn?.name) || null;
 
 /** Pano analizi (UI, kural paketi, rapor ortak) */
 export function analyzeFor(pn, res = panelResult(pn), cab = cabinetOf(pn)) {

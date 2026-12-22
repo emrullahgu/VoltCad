@@ -1,7 +1,7 @@
 # Güvenlik acil düzeltmeleri (Ü0)
 
 Ürünleşme planındaki (`docs/arastirma/2026-12-21-urunlesme-plani.md` §6) ilk haftaya çekilen dört bulgu: Y-1, Y-2, Y-3 ve O-3.
-Kalan sertleştirme işleri (O-1, O-2, Y-4, O-4…O-7, D maddeleri) Ü7'dedir.
+Kalan sertleştirme işleri (O-1, O-2, Y-4, O-4…O-7, D maddeleri) Ü7'dedir: [guvenlik-sertlestirme](guvenlik-sertlestirme.md), [guncelleme](guncelleme.md).
 
 | Bulgu | Sorun | Düzeltme | Kod |
 |---|---|---|---|

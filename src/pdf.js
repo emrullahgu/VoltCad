@@ -7,7 +7,8 @@ import { ltypeTextsFor } from './textltype.js';
 import { registry as EXT } from './ext-api.js';
 import { patternSegments, gradientPaint, pdfShading } from './hatchpat.js';
 import { formatN } from './scalelist.js';
-import { tOut } from './i18n.js';
+import { t, tOut } from './i18n.js';
+import { outputNote } from './drawlimit.js'; // Ü7 O-2
 import { annoViewOf, viewportN, unitMmOf } from './annoscale.js'; // anno/annoscale
 import { pdfImageOf, grayOf as oleGray } from './ole/pdfimage.js'; // u2-2-ole-onizleme: OLE önizleme resimleri ve gerçek renkler
 import { makeStyler, pdfFillPattern, isObjColor } from './plotstyle/model.js'; // Ü4.4 çizim stili tablosu (CTB/STB)
@@ -378,6 +379,8 @@ async function pageContent(doc, o) {
       ops.push(`BT /F1 ${n(3.5 * PT / 0.72)} Tf ${n((x + 2) * PT)} ${n((mb + 4) * PT)} Td (${encText(String(val).slice(0, 60))}) Tj ET`);
     });
   }
+  const note = outputNote([doc, o.layout?.modelDoc]);
+  if (note) ops.push(`0.8 0 0 rg BT /F1 ${n(4 * PT)} Tf ${n((mg[0] + 4) * PT)} ${n((PH - mg[3] - 7) * PT)} Td (${encText(note)}) Tj ET 0 0 0 rg`);
   if (o.upsideDown) ops.push('Q');
   for (const im of images) if (im.filter !== 'DCT') { const z = await deflate(im.data); im.data = z.data; im.filter = z.filter; } // u2-2-ole-onizleme
   if (imgReq.length) { // Ü4.6: görüntü çözümleme (src → {w, h, rgb|rgba|jpeg}); aynı kaynak bir kez gömülür
@@ -440,7 +443,13 @@ async function fontParts(pageOpts) {
   return out;
 }
 
+/** Ü7 O-2: çıktı öncesi denetim (ör. sınırda kesilmiş çizim onayı); vazgeçilirse hata */
+async function outputAllowed(pages) {
+  const docs = [...new Set(pages.flatMap((p) => [p.doc, p.opts?.layout?.modelDoc]).filter(Boolean))];
+  for (const fn of EXT.outputGuards || []) if ((await fn(docs, 'pdf')) === false) throw new Error(t('Vazgeçildi: çizim eksik'));
+}
 export async function plotPdf(doc, o) {
+  await outputAllowed([{ doc, opts: o }]);
   const pg = await pageContent(doc, o);
   const fonts = await fontParts([o]);
   return { bytes: buildPdf([pg], o.title?.drawing || 'VoltCAD', fonts.length ? { fonts } : {}), scaleText: pg.scaleText };
@@ -457,6 +466,7 @@ export async function plotPdfMulti(pages, title = 'VoltCAD', pdfOpts = {}) {
 }
 /** Çizdirilmiş sayfa nesneleri (buildPdf girdisi) — rapor kitabında rapor sayfalarıyla birleştirmek için */
 export async function plotPages(pages) {
+  await outputAllowed(pages);
   const out = [];
   for (const p of pages) out.push(await pageContent(p.doc, p.opts));
   return out;

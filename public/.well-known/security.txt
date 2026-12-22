@@ -1,0 +1,6 @@
+# VoltCAD güvenlik açığı bildirimi / security vulnerability disclosure (RFC 9116)
+# Bildirim kuralları: SECURITY.md · Policy: SECURITY.md
+Contact: https://github.com/emrullahgu/VoltCad/security/advisories/new
+Expires: 2027-12-01T00:00:00.000Z
+Preferred-Languages: tr, en
+Policy: https://github.com/emrullahgu/VoltCad/blob/main/SECURITY.md
