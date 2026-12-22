@@ -11,12 +11,16 @@ AutoCAD tipi yazdırma çekirdeği. Kod: `src/plot/*.js` (saf mantık), `src/ext
 | `-PLOT` | `-PRINT`, `-YAZDIR` | Komut satırı sırası (betik ve LISP ile de çalışır) |
 | `PAGESETUP` | `SAYFAAYARI` | Sayfa ayarı yöneticisi |
 | `PREVIEW` | `PRE`, `ONIZLEME`, `ÖNİZLEME` | Tam önizleme |
+| `LIMITS` | `SINIRLAR` | Çizim (modelde) ya da pafta sınırları |
+
+İnceleme modunda (salt okunur) bu komutlar, Ctrl+P ve menü öğeleri kapalıdır.
 
 ## Ne düzeldi (Ü4.1)
 
 - **NoPlot ve Defpoints katmanları artık basılmaz.** Katmanın "Yazdırma" bayrağı kapalıysa (`L.plot === false`) ya da
   katman adı `Defpoints` ise, o katmandaki çizim kâğıda gitmez. DWG yüklemesinde bayrak libredwg `plotFlag`
-  alanından okunur. Kural tek yerde: `isPlotLayer(name, L)` (`src/pdf.js`). PUBLISH ve rapor paftaları da bu kuralı izler.
+  alanından, DXF'te dosyadaki grup 290'dan okunur (`src/plot/dxfplot.js`; libredwg 290 yoksa da 0 verir, oysa yokluğu
+  "yazdırılır" demektir). Kural tek yerde: `isPlotLayer(name, L)` (`src/pdf.js`). PUBLISH ve rapor paftaları da bu kuralı izler.
 - Model çıktısındaki 10 mm çerçeve, 18 mm antet ve sığdırmadaki %4 pay artık seçenek: diyalogda "Çerçeve", "Antet" ve
   "Sığdırma payı (%)". Yeni sayfa ayarının varsayılanı eski çıktıyla aynıdır (çerçeve + antet + %4).
 - Ofset: "Çizimi ortala" kapalıyken çizimin sol alt köşesi yazdırılabilir alanın köşesine gelir ve X/Y (mm) kadar kayar.
@@ -57,29 +61,63 @@ açıksa kenar en az 10 mm olur.
 
 ## -PLOT
 
+İstemler AutoCAD sırasındadır; her adımda Enter varsayılanı alır.
+
 ```
 Ayrıntılı yazdırma yapılandırması? [Evet/Hayır] <Hayır>:
 Pafta adını girin ya da [?] <Model>:
+```
+
+"Hayır" (kısa yol):
+
+```
+Sayfa ayarı adını girin ya da [?] <>:           (Enter: paftanın geçerli ayarı)
 Çıktı cihazı adını girin ya da [?] <pdf>:
-Kâğıt boyutunu girin ya da [?] <A3>:            (A1, ANSI_B, ARCH_D, 600x900 …)
+Çıktı dosyaya yazılsın mı? [Evet/Hayır] <Hayır>:   (yalnız yazıcıda)
+Dosya adını girin <…>:                             (PDF, SVG ya da "dosyaya yaz: Evet")
+Sayfa ayarı değişiklikleri kaydedilsin mi? [Evet/Hayır] <Hayır>:
+Yazdırma yapılsın mı? [Evet/Hayır] <Evet>:
+```
+
+"Evet" (ayrıntılı):
+
+```
+Çıktı cihazı adını girin ya da [?] <pdf>:       ("DWG To PDF.pc3" VoltCAD PDF cihazıdır)
+Kâğıt boyutunu girin ya da [?] <A3>:            (A1, ANSI_B, 600x900, "ISO full bleed A3 (420.00 x 297.00 MM)")
 Kâğıt birimi [İnç/Milimetre] <Milimetre>:
 Çizim yönü [Dikey/Yatay] <Yatay>:
 Ters çevrilmiş yazdır? [Evet/Hayır] <Hayır>:
 Yazdırma alanı [Ekran/Tümü/Sınırlar/Pencere(/pAfta)] <Tümü>:
 Sol alt köşeyi belirtin:  Sağ üst köşeyi belirtin:   (Pencere seçilince)
-Yazdırma ölçeği (kâğıt = çizim birimi, ör. 1:50) [Sığdır] <Sığdır>:
+Yazdırma ölçeği (gerçek ölçek 1:50 ya da kâğıt birimi=çizim birimi) [Sığdır] <Sığdır>:
 Yazdırma kaydırması (x,y mm) [Ortala] <Ortala>:
 Çizim stilleriyle yazdır? [Evet/Hayır] <Evet>:
 Çizim stili tablosu adını girin ya da [?] (. = yok) <monochrome.ctb>:
 Çizgi kalınlıklarıyla yazdır? [Evet/Hayır] <Evet>:
-Çizgi kalınlıklarını ölçekle? [Evet/Hayır] <Hayır>:
-Gölgeli yazdırma ayarı [Ekrandaki gibi/Tel kafes/Gizli çizgi/Render] <Ekrandaki gibi>:   (modelde)
-Sayfa ayarı değişiklikleri kaydedilsin mi? [Evet/Hayır] <Hayır>:
-Yazdırma yapılsın mı? [Evet/Hayır] <Evet>:
+Gölgeli yazdırma ayarı [Ekrandaki gibi/Tel kafes/Gizli çizgi/Render] <Ekrandaki gibi>:   (yalnız modelde)
+Çizgi kalınlıklarını ölçekle? [Evet/Hayır] <Hayır>:                                      (yalnız paftada)
+Önce kâğıt alanı yazdırılsın mı? [Evet/Hayır] <Evet>:                                    (yalnız paftada)
+Kâğıt alanı nesneleri gizlensin mi? [Evet/Hayır] <Hayır>:                                (yalnız paftada)
+Çıktı dosyaya yazılsın mı? / Dosya adını girin / Sayfa ayarı kaydedilsin mi? / Yazdırma yapılsın mı?   (kısa yoldaki gibi)
 ```
 
-"Hayır" ile kısa yol: pafta, cihaz ve onay sorulur, geri kalanı geçerli sayfa ayarından gelir. İngilizce anahtar
-sözcükler alt çizgiyle (`_Yes`, `_Extents`, `_Fit`, `_Center`) her dilde çalışır.
+İngilizce anahtar sözcükler alt çizgiyle (`_Yes`, `_Extents`, `_Fit`, `_Center`) her dilde çalışır.
+
+AutoCAD'den farklar:
+
+- `1:50` gerçek ölçektir (metre çizimde de 1:50 basılır). `1=0.05` yazımı AutoCAD gibi kâğıt birimi = çizim birimidir.
+- "View" alanı ve "Visual styles" gölgeleme seçeneği yoktur.
+- Yazıcı için "dosyaya yaz: Evet" PLT değil PDF dosyası üretir.
+- Masaüstünde dosya, yalnız daha önce onaylanmış bir yola sorulmadan yazılır. Yeni bir yolda kaydetme penceresi o yolla
+  açılır (güvenlik kuralı); bu yüzden ilk çalıştırma gözetimsiz olamaz.
+- Betik (.scr) dosyasında boşluk Enter sayılır; boşluklu cihaz, kâğıt ve dosya adlarını LISP ile verin:
+  `(command "-PLOT" "_Y" "Model" "DWG To PDF.pc3" …)`.
+
+## Çizim sınırları (LIMITS)
+
+`LIMITS` (`SINIRLAR`) iki köşe sorar; modelde çizim sınırlarını (LIMMIN/LIMMAX), paftada pafta sınırlarını değiştirir. Geri
+alınabilir. "Sınırlar" yazdırma alanı bunu kullanır. DWG/DXF başlığından okunur, .vcad'de `docExt.limits` olarak saklanır.
+AutoCAD'in ON/OFF (LIMCHECK) seçeneği yoktur. Sınır yoksa tümü yazdırılır ve uyarı verilir (diyalog, `-PLOT`, `PREVIEW`).
 
 ## Sayfa ayarı modeli (Ü4.2)
 
@@ -93,16 +131,25 @@ quality, dpi, frame, titleBlock, fitPad, margins, title {project, drawing, autho
 
 Paftanın kaydı yoksa varsayılan: alan = pafta, ölçek 1:1, çerçeve/antet/pay yok. Modelin varsayılanı eski çıktıdır.
 
+Paftada ölçü birimi çizimin INSUNITS değeri değil, sayfa ayarının kâğıt birimidir (`units`: mm → 1, inç → 25,4): 1:1, bir
+kâğıt birimini bir mm (ya da inç) basar. Alan "Pafta" ve "Ortala" kapalıyken kâğıt alanının (0,0) noktası yazdırılabilir
+alanın köşesine (+ kaydırma) gelir; "Ortala" açıkken pafta sınırları kâğıda ortalanır. "Tümü" kâğıt nesneleriyle birlikte
+görünüm pencerelerini de kapsar. Yeni çizim yüklenince önceki çizimin ayarları silinir.
+
 ### DXF / DWG kancası (dosya uyumluluğu birimi bağlar)
 
-- `pageSetupToPlotSettings(ayar, {unitMm, isModel})` → `[[kod, değer], …]`: AcDbPlotSettings alt sınıf grupları
+- `pageSetupToPlotSettings(ayar, {unitMm, isModel, paperSpace})` → `[[kod, değer], …]`: AcDbPlotSettings alt sınıf grupları
   (1, 2, 4, 6, 40–49, 140–143, 70, 72–78, 7, 147–149). DXF yazarı her LAYOUT nesnesinde A3 şablonu yerine bunu yazmalı.
-- `pageSetupFromPlotSettings(gruplar | nesne, {unitMm})` → ayar. `[[kod, değer]]`, `{kod: değer}` ya da
+- `pageSetupFromPlotSettings(gruplar | nesne, {unitMm, paperSpace})` → ayar. `[[kod, değer]]`, `{kod: değer}` ya da
   `src/dwg/r2000.js` LAYOUT nesnesi (`pageName, printer, plotFlags, mLeft … plotOrigin, winMin, winMax, realUnits,
   drawUnits, styleSheet, scaleType`) kabul edilir.
 - `docPageSetups(doc)` / `setDocPageSetups(doc, veri)`: belge deposu.
 - Yükleme kancası (`src/ext/plot.js`): `db.layouts[i]` PLOTSETTINGS alanları taşıyorsa (ya da `plotSettings`
   nesnesi) o paftanın sayfa ayarı otomatik kurulur. libredwg bugün bu alanları vermiyor.
+- Model için `unitMm` = 1 çizim biriminin mm karşılığı; pafta için `paperSpace: true`. Ölçek: 143/142 = N · kâğıtMm / unitMm
+  (kâğıtMm: grup 72 = 0 → 25,4). Standart ölçek 16 yalnız bu oran 1 iken yazılır.
+- Kenar boşlukları (40–43) ortamın kenarlarıdır; grup 73'e göre çizimin kenarlarına döndürülür. "Kâğıt alanını en son çiz"
+  bayrağı 512'dir.
 - Kanonik ortam adı: `canonicalMediaName(kâğıt, {fullBleed, landscape})` / `paperFromMediaName(ad)` (`src/plot/papers.js`).
 - Döndürme (73): ISO ortamları yatay, ANSI/ARCH ortamları dikey kabul edilir; istenen yön buna göre 0/1, ters çevirme +2.
 
@@ -120,6 +167,9 @@ offset, upsideDown, lwScale, colorMode ('color' | 'mono' | 'gray'), plotStyle(p,
 
 ## Bilinen sınırlar
 
+- DXF / DWG kaydında katmanın "Yazdırma" bayrağı (290) ve sayfa ayarları henüz yazılmaz; .vcad'de ikisi de korunur. DXF
+  olarak kaydedilip yeniden açılan çizimde NoPlot katmanlar yazdırılır duruma döner.
+- PUBLISH (tüm paftalar) çekirdekteki eski hesabı kullanır; INSUNITS mm değilse pafta ölçeği yanlıştır (Ü4.6 birimi).
 - Gölgeli / gizli çizgi / tarama yazdırması yok; ayar saklanır, çizim tel kafes basılır (diyalog uyarır).
 - `view` alanı (adlandırılmış görünüm) henüz bağlı değil; ekran görünümü kullanılır.
 - CTB/STB dosyası okuma Ü4.4'te; şimdilik yalnız `monochrome.ctb` ve `grayscale.ctb` yerleşik.
