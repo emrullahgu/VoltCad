@@ -110,7 +110,6 @@ test('dar düzene geçince yüzen komut geçmişi çekmecede görünmez; geri d�
 test('HIDEPALETTES sonrası yalnız istenen palet açılır; SHOWPALETTES hepsini getirir', () => {
   const { D } = setup();
   D.layout.last.calc = { zone: 'left', index: 0 };
-
   D.setHideAll(true); assert.ok(!seen('layers') && !cmdHome());
   D.open('calc');
   assert.ok(seen('calc') && !seen('layers') && !cmdHome()); assert.equal(D.hidden, true); assert.equal(D.isOpen('cmd'), false);
