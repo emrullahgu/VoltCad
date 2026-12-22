@@ -172,17 +172,19 @@ export function profileConflicts(S, P) {
   return out;
 }
 /**
- * Profili depoya katar. replace: çakışan aynı adlı alan değiştirilir; değilse "Ad (2)" olarak eklenir.
+ * Profili depoya katar. replace: çakışan aynı adlı alan değiştirilir; değilse "Ad (2)" gibi depoda ve dosyada boş bir adla eklenir.
  * activate: dosyadaki geçerli alan, otomatik kayıt ve etiket ayarı alınır.
  * @returns {{added: number, replaced: number, apply: object|null}} apply: uygulanacak görüntü (activate)
  */
 export function mergeProfile(S, P, { replace = false, activate = false, rtl = false } = {}) {
   let added = 0, replaced = 0;
+  // eşler aktarmadan önce belirlenir: bu aktarmada eklenen "Ad (2)" dosyadaki sonraki alanla eşleşip ezilmesin
+  const owns = new Map(P.store.items.map((w) => [w.id, w.id === DEFAULT_ID ? byId(S, DEFAULT_ID) : findWs(S, w.name)]));
   const map = new Map(), clash = new Set(profileConflicts(S, P).map((c) => c.in.id));
-  const fresh = P.store.items.filter((w) => w.data && (clash.has(w.id) ? !replace : w.id !== DEFAULT_ID && !findWs(S, w.name))).length;
+  const fresh = P.store.items.filter((w) => w.data && (clash.has(w.id) ? !replace : !owns.get(w.id))).length;
   if (S.items.length + fresh > MAX_ITEMS) throw new WsError('full'); // yarım aktarma olmasın
   for (const w of P.store.items) {
-    const own = w.id === DEFAULT_ID ? byId(S, DEFAULT_ID) : findWs(S, w.name);
+    const own = owns.get(w.id);
     if (own && !(clash.has(w.id) && !replace)) {
       if (w.data && !same(own.data, w.data)) { own.data = w.data; replaced++; }
       map.set(w.id, own.id);
@@ -190,7 +192,7 @@ export function mergeProfile(S, P, { replace = false, activate = false, rtl = fa
     }
     const base = w.id === DEFAULT_ID ? own.name : w.name;
     let name = base;
-    for (let n = 2; findWs(S, name); n++) name = `${base.slice(0, MAX_NAME - 6)} (${n})`;
+    for (let n = 2; findWs(S, name) || (n > 2 && findWs(P.store, name)); n++) name = `${base.slice(0, MAX_NAME - 6)} (${n})`;
     map.set(w.id, add(S, name, w.data, w.hidden).id);
     added++;
   }

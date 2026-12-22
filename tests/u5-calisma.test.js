@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import * as W from '../src/workspace/store.js';
 import * as M from '../src/ui/dock/model.js';
 import { keywordConflicts } from '../src/prompt.js';
+import { setLang } from '../src/i18n.js';
 
 const mem = new Map();
 globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
@@ -108,6 +109,21 @@ test('profil: aynı adlı farklı alan sorulur; yeni adla eklenir ya da değişt
   assert.throws(() => W.mergeProfile(S, P), { code: 'full' }); assert.equal(JSON.stringify(S), before);
 });
 
+test('profil: dosyada hem "Bir" hem "Bir (2)" varken hiçbir düzen kaybolmaz', () => {
+  const sized = (n) => { const L = M.defaultLayout(); L.zones.right.size = n; return W.makeData(L, { hidden: [] }); };
+  const store = (...a) => { const S = W.normalizeStore(null); for (const [n, z] of a) W.saveAs(S, n, sized(z)); return S; };
+  const sizes = (S) => Object.fromEntries(S.items.filter((x) => x.data).map((x) => [x.name, x.data.layout.zones.right.size]));
+  for (const items of [[['Bir', 401], ['Bir (2)', 402]], [['Bir (2)', 402], ['Bir', 401]]]) {
+    const src = store(...items), P = W.parseProfile(W.exportProfile(src, sized(400)));
+    let S = store(['Bir', 500]);
+    assert.deepEqual(W.mergeProfile(S, P, { activate: true }), { added: 2, replaced: 0, apply: P.live });
+    assert.deepEqual(sizes(S), { Bir: 500, 'Bir (2)': 402, 'Bir (3)': 401 });
+    assert.equal(W.currentWs(S).data.layout.zones.right.size, items.at(-1)[1], 'geçerli alan doğru eşlenir');
+    S = store(['Bir', 500]);
+    assert.equal(W.mergeProfile(S, P, { replace: true }).replaced, 1); assert.deepEqual(sizes(S), { Bir: 401, 'Bir (2)': 402 });
+  }
+});
+
 test('profil: yanlış dosyalar anlaşılır kodla reddedilir, bozuk kayıtlar sayılır', () => {
   assert.throws(() => W.parseProfile('{'), { code: 'json' });
   assert.throws(() => W.parseProfile('{"a":1}'), { code: 'format' });
@@ -182,4 +198,24 @@ test('WSEXPORT profili kaydeder ve geri okunur; komutlar inceleme modunda izinli
   assert.equal(saved[0][0], 'voltcad-profil.json');
   assert.ok(W.findWs(W.parseProfile(saved[0][1]).store, 'Bir'));
   for (const c of ['WORKSPACE', 'WSSAVE', '-WSSAVE', 'WSSETTINGS', 'WSRESET', 'WSEXPORT', 'WSIMPORT', 'WSCURRENT', 'CALISMAALANI']) assert.equal(classifyCommand(registry.commands[c]), 'allow', c);
+});
+
+test('depoya yazılamazsa (kota dolu) değişkenler oturum kopyasını verir; yazılınca yine depodan okunur', () => {
+  run('-WSSAVE'); type('Test'); assert.equal(getSysvar('WSCURRENT'), 'Test');
+  const { setItem } = localStorage;
+  localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
+  try {
+    setSysvar('WSCURRENT', 'Drafting & Annotation'); assert.match(msgs.join('\n'), /kaydedilemedi/);
+    assert.equal(getSysvar('WSCURRENT'), 'Varsayılan');
+    setSysvar('WSAUTOSAVE', 1); assert.equal(getSysvar('WSAUTOSAVE'), 1);
+  } finally { localStorage.setItem = setItem; }
+  setSysvar('WSAUTOSAVE', 0); assert.equal(getSysvar('WSAUTOSAVE'), 0); assert.equal(getSysvar('WSCURRENT'), 'Varsayılan');
+  assert.equal(JSON.parse(mem.get(W.WS_KEY)).current, 'default');
+});
+
+test('yerleşik alanın adı: Türkçede Varsayılan, kataloğu olmayan dilde de Drafting & Annotation', () => {
+  try {
+    for (const l of ['en', 'de', 'ar']) { setLang(l); assert.equal(ext.gearMenu()[0].label, 'Drafting & Annotation', l); mem.clear(); assert.equal(getSysvar('WSCURRENT'), 'Drafting & Annotation', l); }
+  } finally { setLang('tr'); }
+  assert.equal(ext.gearMenu()[0].label, 'Varsayılan');
 });

@@ -1,6 +1,6 @@
 # Çalışma alanları (Workspaces) ve profil dosyası
 
-Kod: `src/workspace/store.js` (saf: depo, geçiş, profil) · `src/ext/workspace.js` (komutlar, pencereler, dişli menüsü) · `src/ui/dock/manager.js` `apply` · testler `tests/u5-calisma.test.js`, `tests/u5-dock-dom.test.js`. Plan: `docs/arastirma/2026-12-21-urunlesme-plani.md` §5 ve §8.1 Ü5.2.
+Kod: `src/workspace/store.js` (saf: depo, geçiş, profil) · `src/ext/workspace.js` (komutlar, pencereler, dişli menüsü) · `src/ui/dock/manager.js` `apply` · testler `tests/u5-calisma.test.js`, `tests/u5-calisma-dom.test.js`, `tests/u5-dock-dom.test.js`. Plan: `docs/arastirma/2026-12-21-urunlesme-plani.md` §5 ve §8.1 Ü5.2.
 
 Çalışma alanı, ekran düzeninin adlandırılmış kaydıdır: paletlerin yeri (yapışık, yüzen, sekmeli), boyutu, görünürlüğü ve kipi, komut satırının yeri, raya sabitlenen modüller, durum çubuğunda görünen düğmeler. Çizimi değiştirmez.
 
@@ -44,7 +44,7 @@ LISP örneği: `(setvar "WSCURRENT" "Drafting & Annotation")`.
 
 ### Profil dosyası
 
-`voltcad-profil.json` bütün çalışma alanlarını, o anki düzeni ve ayarları taşır; çizim verisi, takma ad ya da anahtar içermez. İçe aktarırken aynı adlı ama farklı bir alan varsa sorulur: sizinki korunur ve dosyadaki "Ad (2)" olarak eklenir ya da sizinki değiştirilir. **Dosyadaki düzene ve ayarlara geç** işaretli değilse ekranınız değişmez, yalnız alanlar eklenir.
+`voltcad-profil.json` bütün çalışma alanlarını, o anki düzeni ve ayarları taşır; çizim verisi, takma ad ya da anahtar içermez. İçe aktarırken aynı adlı ama farklı bir alan varsa sorulur: sizinki korunur ve dosyadaki "Ad (2)" gibi boştaki ilk adla eklenir ya da sizinki değiştirilir. **Dosyadaki düzene ve ayarlara geç** işaretli değilse ekranınız değişmez, yalnız alanlar eklenir.
 
 ### Kalıcılık
 

@@ -9,7 +9,7 @@
 //   WSEXPORT / WSIMPORT (PROFILDISAAKTAR / PROFILICEAKTAR)   profil dosyası (JSON)
 // Sistem değişkenleri: WSCURRENT, WSAUTOSAVE. Durum çubuğundaki dişli menüsü aynı işleri süren komutu kesmeden yapar.
 import { registerCommand, registerAction, registerTool, registerInit, registerSysvar, registerMenuItem, setSysvar, getHost } from '../ext-api.js';
-import { t, tn, tc } from '../i18n.js';
+import { t, tn, getLang } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
 import { showMenu } from './ctxmenu.js';
 import { statusPrefs } from './statusbar.js';
@@ -20,7 +20,7 @@ const GEAR = '<svg viewBox="0 0 24 24" style="width:14px;height:14px" fill="none
 const app = () => getHost()?.app;
 const msg = (m, err = false) => { const a = app(); if (a?.message) a.message(m, err); else getHost()?.toast?.(m, err); };
 /** Yerleşik alanın arayüzdeki adı: Türkçede "Varsayılan", öteki dillerde AutoCAD'deki "Drafting & Annotation" */
-export const defaultName = () => tc('çalışma alanı', 'Varsayılan');
+export const defaultName = () => W.DEFAULT_ALIASES[getLang() === 'tr' ? 0 : 1];
 
 // ---------------------------------------------------------------- depo
 // Her işlemde depodan okunur: ikinci pencere / sekmenin kaydettiği alan ezilmez
@@ -33,6 +33,7 @@ function load() {
 /** Sistem değişkeni yoklaması sık çağırır: depo değişmedikçe yeniden çözülmez */
 let peeked = { raw: undefined, S: null };
 function peek() {
+  if (mem) return load(); // depoya yazılamadı: ham metin eski kalır
   let raw = null;
   try { raw = globalThis.localStorage?.getItem(W.WS_KEY) ?? null; } catch { /* erişilemiyor */ }
   if (!peeked.S || raw == null || raw !== peeked.raw) peeked = { raw, S: load() };
@@ -40,6 +41,7 @@ function peek() {
 }
 function store(S) {
   const raw = JSON.stringify(S);
+  peeked = { raw: undefined, S: null };
   try { localStorage.setItem(W.WS_KEY, raw); mem = null; } catch { mem = JSON.parse(raw); msg(t('Çalışma alanları bu cihaza kaydedilemedi (depolama dolu ya da kapalı).'), true); }
   paintButton(S);
 }

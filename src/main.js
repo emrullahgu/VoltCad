@@ -44,6 +44,7 @@ import { SYSVARS } from './sysvars.js';
 import { loadPgp } from './cmdline/pgp.js'; // Ü1.3: acad.pgp takma adları (ALIASEDIT: src/ext/pgpedit.js)
 import { nfc, extOf, safeFileName, normalizeEol, nameKey } from './filename.js';
 import { installShortcutLabels } from './ui/shortcut-labels.js';
+import { createDialogs } from './ui/dialogs.js';
 import * as i18n from './i18n.js';
 import { applyDom, t, tn, tc, tOut, N_, numLocale, getOutLang, parseNum, fmtNumOut } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
 applyDom(document.documentElement); // <head><title> da çevrilir
@@ -65,6 +66,7 @@ function h(tag, attrs = {}, ...kids) {
   for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : String(c));
   return el;
 }
+const { openDlg, confirmDialog } = createDialogs(h, () => $('#dlg'));
 
 // ---------- İkonlar (sabit SVG) ----------
 const I = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
@@ -756,25 +758,6 @@ function toast(msg, err = false) {
 }
 
 // ---------- Diyaloglar ----------
-function openDlg(build) {
-  const dlg = $('#dlg');
-  dlg.replaceChildren();
-  return new Promise((resolve) => {
-    const form = h('form', { method: 'dialog' });
-    build(form, resolve, () => dlg.close());
-    dlg.append(form);
-    dlg.onclose = () => resolve(null);
-    dlg.showModal();
-    form.querySelector('[autofocus]')?.focus();
-  });
-}
-function confirmDialog(title, text, ok = t('Tamam')) {
-  return openDlg((f, resolve, close) => {
-    f.append(h('h2', {}, title), h('p', { class: 'muted' }, text), h('div', { class: 'actions' },
-      h('button', { class: 'btn', type: 'button', onclick: () => { resolve(false); close(); } }, t('Vazgeç')),
-      h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve(true); close(); } }, ok)));
-  }).then((v) => !!v);
-}
 function askText({ title, text, height, rotation }) {
   return openDlg((f, resolve, close) => {
     const ta = h('textarea', { rows: 3, autofocus: true, placeholder: t('Metin (çok satır için Enter; kaydetmek için Ctrl+Enter)') });
@@ -2319,7 +2302,7 @@ installDcl(lisp, {
     };
     // c.values içindeki radio cluster başlangıçları
     for (const cl of clusters) if (cl.key && c.values.has(cl.key)) c.ui.set(cl.key, c.values.get(cl.key));
-    dlg.onclose = () => { closed = true; c.ui = null; resolve(); };
+    dlg.onclose = () => { if (dlg.open) return; /* önceki pencerenin olayı (ui/dialogs.js) */ closed = true; c.ui = null; resolve(); };
     dlg.oncancel = (e) => { e.preventDefault(); run('cancel', '', 1); };
     form.addEventListener('submit', (e) => { e.preventDefault(); });
     form.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName !== 'INPUT') { const d = [...els.values()].find((x) => x.kind === 'button' && x.el.classList.contains('primary')); if (d) { e.preventDefault(); d.el.click(); } } });
