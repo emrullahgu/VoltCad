@@ -25,6 +25,30 @@ export function reorderIds(order, ids, where, refs = []) {
   return [...rest.slice(0, at), ...moved, ...rest.slice(at)];
 }
 
+/**
+ * Kayıtlı sırayı (geri al / yinele) belgenin şimdiki sırasıyla birleştirir: yalnız hâlâ var olan nesneler kalır; kayıttan sonra
+ * geri alma yığını dışından eklenenler (ör. uzak eş değişikliği) şimdiki sıradaki alt komşularının hemen üstüne konur.
+ * @param {Array} saved kayıtlı sıra
+ * @param {Array} current belgenin şimdiki sırası
+ * @param {{has:(id:any)=>boolean}} items belgedeki nesneler (Map ya da Set)
+ */
+export function mergeOrder(saved, current, items) {
+  const base = saved.filter((id) => items.has(id));
+  const known = new Set(base);
+  const after = new Map(); // alt komşu (null: en alt) → eklenecek nesneler
+  let below = null, extra = false;
+  for (const id of current) {
+    if (known.has(id)) { below = id; continue; }
+    if (!items.has(id)) continue;
+    if (!after.has(below)) after.set(below, []);
+    after.get(below).push(id); extra = true;
+  }
+  if (!extra) return base;
+  const out = [...(after.get(null) || [])];
+  for (const id of base) { out.push(id); const a = after.get(id); if (a) for (const x of a) out.push(x); }
+  return out;
+}
+
 /** İki sıra aynı mı (gereksiz geri alma adımı oluşmasın) */
 export const sameOrder = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 

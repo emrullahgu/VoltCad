@@ -8,15 +8,20 @@ import { registry, getSysvar, setSysvar } from '../src/ext-api.js';
 import { parsePat, patternToDefLines, patternSegments, BUILTIN_PATTERNS } from '../src/hatchpat.js';
 import {
   LIBRARY_PATTERNS, LIBRARY_PAT, patternCategory, paletteEntries, patternMetrics, thumbSegments, previewSegments, lintPat,
-  splitLongDashes, hexLines,
+  splitLongDashes, hexLines, patternDesc, BUILTIN_DESCS,
 } from '../src/hatchlib.js';
-import { reorderIds, sameOrder, hatchInsertIndex, idsOfTypes, TEXT_FRONT_TYPES } from '../src/draworder.js';
+import { reorderIds, mergeOrder, sameOrder, hatchInsertIndex, idsOfTypes, TEXT_FRONT_TYPES } from '../src/draworder.js';
 import { matchProps, matchHatch } from '../src/matchprop.js';
-import { lookup, userPatterns, fieldsFor, currentHatchSettings } from '../src/ext/hatch2.js';
+import { lookup, userPatterns, fieldsFor, currentHatchSettings, takePendingKind, _test as hatch2Test } from '../src/ext/hatch2.js';
 import {
   hatchTool, hatchPreview, boundaryPaths, boundaryIdsFor, addHatchesOrdered, applyOrder, drawOrderTool, drawOrderKey, textToFront, hatchToBack,
-  applyPatternTo, installHatch3,
+  applyPatternTo, installHatch3, nextHoverBudget, HOVER_MAX_SEGS, HOVER_SLOW_MS,
 } from '../src/ext/hatch3.js';
+import { buildPalette } from '../src/hatchpalette.js';
+import { Editor } from '../src/editor.js';
+import { getLang, setLang, addCatalog } from '../src/i18n.js';
+import { state as recState, instrument, startRecording } from '../src/ext/actrec.js';
+import { readFileSync } from 'node:fs';
 import { REVIEW_ALLOW, REVIEW_DENY } from '../src/review/mode.js';
 
 const near = (a, b, t = 1e-6) => Math.abs(a - b) <= t;
@@ -347,12 +352,13 @@ test('kurulum: DRAWORDER yönlendirilir, paftada TARA başlar, Alta/Üste düğm
   const [a, b] = doc.addEntities('x', [line(0, 0, 1, 0), line(0, 1, 1, 1)]);
   const ed = fakeEditor(doc, { inLayout: true });
   const ran = [];
-  ed.run = (c) => { ran.push(c); };
+  ed.run = (c) => { ran.push(c); if (c === 'HATCHPAPER') registry.actions.hatchpaper(ed); };
   const toasts = [];
   installHatch3({ app: ed.app, editor: ed, toast: (m) => toasts.push(m) });
   ed.run('DRAWORDER'); ed.run('dr');
   assert.deepEqual(ran, ['CIZIMSIRASI', 'CIZIMSIRASI']);
   ed.run('HATCH');                                                                         // paftada çekirdek yerine bu araç
+  assert.equal(ran.at(-1), 'HATCHPAPER');                                                   // önceki run zinciri atlanmaz
   assert.equal(ed.tool?.name, 'hatch'); assert.equal(ed.lastCommand, 'hatch');
   ed.cancel();
   ed.app.inLayout = false;
@@ -417,4 +423,214 @@ test('inceleme modu: yeni komutlar sınıflandırılmış; kullanıcı kütüpha
   }
   for (const c of ['HPPALETTE', 'TARAMAPALETI', 'CIZIMSIRASI', 'TEXTTOFRONT', 'HATCHTOBACK', 'HPDRAWORDER', 'HPINHERIT', 'HPQUICKPREVIEW']) assert.ok(registry.commands[c], c);
   assert.equal(userPatterns.size, 0);
+});
+
+// ---------------------------------------------------------------- inceleme düzeltmeleri
+/** Tarama sistem değişkenlerini ve saklı tercihleri geçici değiştirir */
+async function withVars(vars, fn, { unset = [] } = {}) {
+  const names = ['HPNAME', 'HPSCALE', 'HPSPACE', 'HPANG', 'HPISLANDDETECTION', 'HPQUICKPREVIEW', 'GFANG'];
+  const old = names.map((n) => [n, getSysvar(n)]), P = hatch2Test.prefs, oldPrefs = { ...P };
+  try {
+    for (const [k, v] of Object.entries(vars)) setSysvar(k, v);
+    for (const k of unset) delete P[k];
+    return await fn();
+  } finally {
+    for (const [n, v] of old) setSysvar(n, v);
+    for (const k of Object.keys(P)) delete P[k];
+    Object.assign(P, oldPrefs);
+  }
+}
+const rest = () => new Promise((res) => setTimeout(res, 420));
+
+test('mergeOrder: kayıttan sonra eklenen nesneler alt komşularının üstünde kalır, silinenler düşer', () => {
+  const has = (...a) => new Set(a);
+  assert.deepEqual(mergeOrder([1, 2, 3], [3, 1, 2], has(1, 2, 3)), [1, 2, 3]);
+  assert.deepEqual(mergeOrder([1, 2, 3], [3, 9, 1, 2, 8], has(1, 2, 3, 8, 9)), [1, 2, 8, 3, 9]);
+  assert.deepEqual(mergeOrder([1, 2], [7, 2, 1], has(1, 2, 7)), [7, 1, 2]);
+  assert.deepEqual(mergeOrder([1, 2, 3], [3, 1], has(1, 3)), [1, 3]);
+});
+
+test('çizim sırası: sıralama ile geri al / yinele arasında uzaktan eklenen nesne sıradan ve kayıttan düşmez', () => {
+  const doc = new CadDocument();
+  const [a, b] = doc.addEntities('x', [line(0, 0, 1, 0), line(0, 1, 1, 1)]);
+  assert.equal(applyOrder(doc, [b, a], 'sıra'), true);
+  const rid = 987654;
+  doc.commit('uzak', [{ id: rid, before: null, after: line(5, 5, 6, 6) }], null, { remote: true });
+  doc.undo();
+  assert.deepEqual([...doc.order].sort((p, q) => p - q), [a, b, rid].sort((p, q) => p - q));
+  assert.ok(doc.order.indexOf(a) < doc.order.indexOf(b));
+  assert.equal(doc.toNative().entities.length, 3);
+  doc.redo();
+  assert.ok(doc.order.includes(rid) && doc.order.indexOf(b) < doc.order.indexOf(a));
+  doc.commit('uzak', [{ id: rid, before: doc.items.get(rid).e, after: null }], null, { remote: true });
+  doc.undo();
+  assert.deepEqual(doc.order, [a, b]);                                                      // uzaktan silinen geri gelmez
+});
+
+test('hızlı önizleme bütçesi: çok nesneli görünümde arama yapılmaz, yavaş arama bütçeyi yarıya indirir, aynı alanda yeniden aranmaz', () => withVars({ HPQUICKPREVIEW: 1 }, async () => {
+  assert.equal(nextHoverBudget(4000, HOVER_SLOW_MS - 1), 4000);
+  assert.equal(nextHoverBudget(4000, HOVER_SLOW_MS + 1), 2000);
+  assert.equal(nextHoverBudget(120, 500), 100);
+  const grid = (n) => { const doc = new CadDocument(), es = []; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) es.push(line(i * 10, j * 10, i * 10 + 10, j * 10), line(i * 10, j * 10, i * 10, j * 10 + 10)); doc.addEntities('x', es); return doc; };
+  const run = async (doc, n) => {
+    const ed = fakeEditor(doc); ed.r.viewRect = () => [0, 0, n * 10, n * 10];
+    let queries = 0; const q = doc.query.bind(doc); doc.query = (...a) => { queries++; return q(...a); };
+    const tool = ed.tool = hatchTool(ed);
+    tool.preview(fakeCtx(), ed.r, [55, 55]); await rest();
+    const c = fakeCtx(); tool.preview(c, ed.r, [55, 55]);
+    return { tool, ed, drawn: c.calls.stroke > 0, count: () => queries };
+  };
+  const big = await run(grid(60), 60);                                                      // 7200 çizgi > bütçe
+  assert.ok(60 * 60 * 2 > HOVER_MAX_SEGS);
+  assert.equal(big.drawn, false);
+  big.tool.onPoint([55, 55]); assert.match(big.tool.prompt, /1 sınır/);                      // tıklamada sınır yok
+  const small = await run(grid(8), 8);
+  assert.equal(small.drawn, true);
+  const n0 = small.count();
+  const c = fakeCtx(); small.tool.preview(c, small.ed.r, [51, 58]);                          // aynı karede ilerledi
+  assert.ok(c.calls.stroke > 0); await rest(); assert.equal(small.count(), n0);
+  const c2 = fakeCtx(); small.tool.preview(c2, small.ed.r, [35, 35]);                        // başka kare: önce silinir, sonra aranır
+  assert.equal(c2.calls.stroke, 0); await rest(); assert.ok(small.count() > n0);
+  small.tool.cancel(); big.tool.cancel();
+}));
+
+test('OL: _USER deseninde çizgi aralığını (HPSPACE) sorar ve yazar; HPSCALE değişmez', () => withVars({ HPNAME: 'ANSI31', HPSCALE: 3, HPSPACE: 1 }, () => {
+  const ed = fakeEditor(new CadDocument());
+  const tool = ed.tool = hatchTool(ed);
+  tool.onValue('DE'); tool.onValue('_user');
+  assert.match(tool.prompt, /\[_USER 1\]/);
+  tool.onValue('OL'); assert.match(tool.prompt, /Çizgi aralığı <1>/);
+  tool.onValue('7');
+  assert.match(tool.prompt, /\[_USER 7\]/);
+  assert.equal(getSysvar('HPSPACE'), 7); assert.equal(getSysvar('HPSCALE'), 3);
+  assert.equal(currentHatchSettings().scale, 7);
+}));
+
+test('GRADIENT: istem ve önizleme gradyan, tür iletişim kutusuna geçer; DE seçilince ya da iptalde kalkar', () => withVars({ HPNAME: 'ANSI31', HPSCALE: 1, GFANG: 0, HPQUICKPREVIEW: 0 }, async () => {
+  const doc = new CadDocument();
+  const [r1] = doc.addEntities('x', [rect(0, 0, 50, 30)]);
+  const ed = fakeEditor(doc);
+  const start = () => { ed.sel = new Set([r1]); registry.actions.gradient(ed, ed.app); return ed.tool; };
+  let tool = start();
+  assert.equal(tool.name, 'hatch'); assert.match(tool.prompt, /\[Gradyan\]/);
+  const c = fakeCtx(); tool.preview(c, ed.r, [0, 0]);
+  assert.equal(c.calls.fill, 1); assert.equal(c.calls.stroke, 1);                            // ton + sınır; desen çizgisi yok
+  tool.onValue('OL'); assert.ok(ed.msgs.some(([m, e]) => e && /ölçek kullanılmaz/.test(m)));
+  tool.onValue('AC'); assert.match(tool.prompt, /Gradyan açısı/); tool.onValue('30');
+  assert.equal(getSysvar('GFANG'), 30); assert.equal(getSysvar('HPANG'), 0);
+  let asked = null; ed.app.askHatch = async (o) => { asked = o; return null; };
+  await tool.finish();
+  assert.equal(asked.kind, 'gradient');
+  assert.equal(currentHatchSettings(asked).kind, 'gradient');
+  tool = start(); ed.cancel();
+  assert.equal(takePendingKind(), null);
+  registry.actions.hatch(ed); assert.match(ed.tool.prompt, /ANSI31/);                        // sonraki TARA gradyan değil
+  tool = start(); tool.onValue('DE'); tool.onValue('HEX'); assert.match(tool.prompt, /HEX/);
+  ed.cancel();
+}));
+
+test('ilk kullanım: saklı ölçek yokken istem, önizleme ve iletişim kutusu aynı önerilen ölçeği kullanır', () => withVars({ HPNAME: 'ANSI31' }, async () => {
+  const doc = new CadDocument();
+  const [r1] = doc.addEntities('x', [rect(0, 0, 50000, 30000)]);
+  const ed = fakeEditor(doc); ed.r.view.s = 0.02; ed.sel = new Set([r1]);
+  const want = +((12 / 0.02) / 3.175).toPrecision(2);
+  const tool = ed.tool = hatchTool(ed);
+  assert.match(tool.prompt, new RegExp(`ANSI31 ${want} /`));
+  tool.onValue('OL'); assert.match(tool.prompt, new RegExp(`<${want}>`)); await tool.finish();   // boş Enter: değişmez
+  setSysvar('HPQUICKPREVIEW', 0);
+  const c = fakeCtx(); tool.preview(c, ed.r, [0, 0]);
+  assert.ok(c.calls.stroke >= 2 && c.calls.fill === 0, 'desen çizgileri görünür, yoğun ton değil');
+  ed.r.view.s = 5;                                                                          // araç sırasında yakınlaştırma öneriyi değiştirmez
+  let asked = null; ed.app.askHatch = async (o) => { asked = o; return null; };
+  await tool.finish();
+  assert.equal(asked.scale, want); assert.equal(currentHatchSettings(asked).scale, want);
+  setSysvar('HPSCALE', 2); assert.equal(currentHatchSettings(asked).scale, 2);               // saklı değer önceliklidir
+  setSysvar('HPNAME', '_USER'); setSysvar('HPSPACE', 9); assert.equal(currentHatchSettings(asked).scale, 9);
+}, { unset: ['HPSCALE', 'HPSPACE'] }));
+
+test('DE: adında Türkçe harf olan .PAT deseni istemden seçilir; ANSİ31 gibi yazım da çözülür', () => withVars({ HPNAME: 'ANSI31' }, () => {
+  const p = parsePat('*ÇAKIL, deneme\n0,0,0,0,2\n*ÇİMENTO, deneme\n0,0,0,0,2\n').patterns;
+  for (const x of p) userPatterns.set(x.name, x);
+  try {
+    const ed = fakeEditor(new CadDocument());
+    const tool = ed.tool = hatchTool(ed);
+    for (const [typed, want] of [['ÇAKIL', 'ÇAKIL'], ['çakıl', 'ÇAKIL'], ['çimento', 'ÇİMENTO'], ['ansİ31', 'ANSI31'], ['ansi33', 'ANSI33']]) {
+      tool.onValue('DE'); tool.onValue(typed);
+      assert.equal(getSysvar('HPNAME'), want, typed);
+    }
+    assert.ok(!ed.msgs.some(([, e]) => e));
+  } finally { for (const x of p) userPatterns.delete(x.name); }
+}));
+
+test('AD: ada algılama nokta seçildikten sonra değişince önizleme de değişir', () => withVars({ HPNAME: 'SOLID', HPISLANDDETECTION: 2, HPQUICKPREVIEW: 0 }, () => {
+  const doc = new CadDocument();
+  doc.addEntities('x', [rect(0, 0, 60, 60), rect(20, 20, 30, 30)]);
+  const ed = fakeEditor(doc);
+  const tool = ed.tool = hatchTool(ed);
+  tool.onPoint([5, 5]);
+  const moves = () => { const c = fakeCtx(); tool.preview(c, ed.r, [0, 0]); return c.calls.moveTo; };
+  const ignore = moves();                                                                   // tek halka (dolgu + sınır)
+  setSysvar('HPISLANDDETECTION', 0);
+  assert.equal(moves(), ignore * 2);                                                        // kolon da halka: boş kalır
+  setSysvar('HPISLANDDETECTION', 2);
+  assert.equal(moves(), ignore);
+}));
+
+test('palet araması: Enter formu göndermez, tam ad ya da ilk deseni seçer', () => {
+  const h = (tag, props = {}, ...kids) => {
+    const L = {};
+    return { tag, ...props, kids, L, style: {}, value: '', getAttribute: (k) => props[k], replaceChildren(...k) { this.kids = k; }, addEventListener(n, f) { L[n] = f; }, append() {} };
+  };
+  const all = (el) => [el, ...(el.kids || []).filter((k) => k?.tag).flatMap(all)];
+  const picked = [];
+  const pal = buildPalette(h, { onPick: (n) => picked.push(n) });
+  const search = all(pal).find((e) => e.type === 'search');
+  let prevented = 0;
+  const key = (k) => search.L.keydown({ key: k, preventDefault() { prevented++; } });
+  key('Enter'); assert.deepEqual(picked, []); assert.equal(prevented, 1);                    // boş arama: seçim yok, gönderim de yok
+  search.value = 'HEX'; key('Enter'); assert.deepEqual(picked, ['HEX']); assert.equal(prevented, 2);
+  search.value = 'net'; search.L.input(); key('Enter'); assert.equal(picked.at(-1), 'NET');
+  search.value = 'yokboyle'; key('Enter'); assert.equal(picked.length, 2);
+  key('a'); assert.equal(prevented, 4);
+});
+
+test('paftada HATCH eylem kaydediciden geçer: makroda komut ve noktalar birlikte', async () => {
+  const doc = new CadDocument();
+  doc.addEntities('x', [rect(0, 0, 40, 40)]);
+  const renderer = { canvas: { addEventListener() {} }, selection: new Set(), view: { s: 1, cx: 0, cy: 0 }, viewRect: () => VIEW, toScreen: (x, y) => [x, y], toWorld: (x, y) => [x, y], request() {}, requestOverlay() {} };
+  const msgs = [];
+  const app = { renderer, doc, inLayout: true, message: (m, e) => msgs.push([m, !!e]), prompt() {}, onTool() {} };
+  const ed = new Editor(app);
+  instrument(ed);                                                                           // kaydedici önce sarar (glob sırası)
+  installHatch3({ app, editor: ed });
+  await startRecording(ed, { relative: false });
+  let ev;
+  try {
+    ed.run('HATCH');
+    assert.equal(ed.tool?.name, 'hatch'); assert.ok(!msgs.some(([, e]) => e));
+    ed.tool.onPoint([20, 20, 0]);
+    ev = recState.rec.events.map((x) => [x.k, JSON.stringify(x)]);
+    ed.cancel(true);
+    ed.run('GRADIENT'); assert.equal(ed.tool?.name, 'hatch'); assert.match(ed.tool.prompt, /Gradyan/);
+    assert.equal(recState.rec.events.filter((x) => x.k === 'cmd').length, 2);                // GRADIENT tek komut olarak kaydedilir
+    ed.cancel(true);
+  } finally { recState.rec = null; }
+  assert.deepEqual(ev.map((x) => x[0]), ['cmd', 'pt']);
+  assert.match(ev[0][1], /HATCHPAPER/i);
+});
+
+test('desen açıklamaları: arayüz dilinde gösterilir, iki dilde aranır; .PAT verisi Türkçe kalır', () => {
+  const en = JSON.parse(readFileSync(new URL('../src/locales/en/u-u4-7-tarama.json', import.meta.url), 'utf8'));
+  assert.deepEqual([...BUILTIN_PATTERNS.values()].map((p) => p.desc).filter((d) => !BUILTIN_DESCS.includes(d)), []);
+  for (const p of [...LIBRARY_PATTERNS.values(), ...BUILTIN_PATTERNS.values()]) assert.ok(en[p.desc], `çeviri yok: ${p.name} — ${p.desc}`);
+  const lang = getLang();
+  try {
+    addCatalog('en', en); setLang('en', { persist: false });
+    assert.equal(patternDesc(LIBRARY_PATTERNS.get('BRICK')), 'Brick wall (running bond)');
+    assert.deepEqual(paletteEntries({ query: 'rubber' }).map((e) => e.name), ['ANSI34']);
+    assert.deepEqual(paletteEntries({ query: 'altıgen' }).map((e) => e.name), ['HEX']);
+    assert.ok(paletteEntries({ query: 'BRICK' }).some((e) => e.name === 'VC_TUGLA'));
+    assert.equal(patternDesc({ name: 'BRICK', desc: 'Tuğla duvar (koşu bağı)' }), 'Tuğla duvar (koşu bağı)');  // kullanıcı deseni çevrilmez
+    assert.match(LIBRARY_PAT, /\*BRICK, ?Tuğla duvar/);
+  } finally { setLang(lang, { persist: false }); }
 });

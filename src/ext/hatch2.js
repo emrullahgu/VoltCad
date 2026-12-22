@@ -109,6 +109,19 @@ function defaults() {
     },
   };
 }
+/**
+ * Yeni taramanın başlangıç ayarları: sistem değişkenleri + (hiç saklı değer yoksa) görünüme göre önerilen ölçek + GRADIENT türü.
+ * TARA aracının önizlemesi (hatch3) ve iletişim kutusu (askHatch) aynı kuralı kullanır.
+ * @param {{scale?:number|null, kind?:string|null}} o scale: önerilen desen ölçeği (ANSI31 aralığı 3,175'e göre)
+ */
+export function currentHatchSettings({ scale = null, kind = null } = {}) {
+  const d = defaults();
+  if (kind) d.kind = kind;
+  if (scale > 0) {
+    if (d.kind === 'user') { if (!(prefs.HPSPACE > 0)) d.scale = d.spacing = +(scale * 3.175).toPrecision(2); } else if (!(prefs.HPSCALE > 0)) d.scale = scale;
+  }
+  return d;
+}
 /** Diyalog sonucu sistem değişkenlerine yazılır (AutoCAD: son kullanılan ayarlar varsayılan olur) */
 function remember(S) {
   const set = (k, v) => { try { setSysvar(k, v); } catch { /* yok say */ } };
@@ -328,9 +341,9 @@ export function hatchDialog(init, o = {}) {
     const patOpts = () => {
       const groups = [];
       const mk = (name, label) => h('option', { value: name, selected: !S.unknown && name === S.patternName }, label);
-      groups.push(h('optgroup', { label: t('Yerleşik (VoltCAD)') }, ...[...BUILTIN_PATTERNS.values()].filter((p) => p.name !== 'SOLID').map((p) => mk(p.name, `${p.name}${p.desc ? ' — ' + p.desc : ''}`))));
-      groups.push(h('optgroup', { label: t('Kütüphane (ANSI / ISO / genel)') }, ...[...LIBRARY_PATTERNS.values()].filter((p) => !userPatterns.has(p.name)).map((p) => mk(p.name, `${p.name}${p.desc ? ' — ' + p.desc : ''}`))));
-      if (userPatterns.size) groups.push(h('optgroup', { label: t('Yüklenen (.PAT)') }, ...[...userPatterns.values()].map((p) => mk(p.name, `${p.name}${p.desc ? ' — ' + p.desc : ''}`))));
+      groups.push(h('optgroup', { label: t('Yerleşik (VoltCAD)') }, ...[...BUILTIN_PATTERNS.values()].filter((p) => p.name !== 'SOLID').map((p) => mk(p.name, `${p.name}${p.desc ? ' — ' + patternDesc(p) : ''}`))));
+      groups.push(h('optgroup', { label: t('Kütüphane (ANSI / ISO / genel)') }, ...[...LIBRARY_PATTERNS.values()].filter((p) => !userPatterns.has(p.name)).map((p) => mk(p.name, `${p.name}${p.desc ? ' — ' + patternDesc(p) : ''}`))));
+      if (userPatterns.size) groups.push(h('optgroup', { label: t('Yüklenen (.PAT)') }, ...[...userPatterns.values()].map((p) => mk(p.name, `${p.name}${p.desc ? ' — ' + patternDesc(p) : ''}`))));
       if (S.unknown) groups.unshift(h('optgroup', { label: t('Çizimden') }, h('option', { value: DRAWN, selected: S.patternName === S.unknown.name }, t('{name} (çizimdeki tanım)', { name: S.unknown.name }))));
       return groups;
     };
@@ -448,9 +461,15 @@ async function loadPatFile({ inch } = {}) {
 registerHatchBuilder((ed, a) => buildHatches(ed, a));
 registerHatchBoundaryFilter((e) => isClosedBoundary(e)); // + ELLIPSE (tam), kapalı SPLINE, ucu başına değen polyline
 
-let nextKind = null; // GRADIENT komutu: sonraki iletişim kutusu gradyan türünde açılır
+let nextKind = null; // GRADIENT komutu: başlattığı TARA aracı gradyan türünde çalışır (önizleme ve iletişim kutusu)
+/** GRADIENT'in başlattığı aracın türü; okununca silinir (iptal edilen komuttan sonraki TARA'ya taşmaz) */
+export function takePendingKind() { const k = nextKind; nextKind = null; return k; }
 registerCommand(['GRADIENT', 'GD', 'GRADYAN'], 'gradient');
-registerAction('gradient', (ed) => { nextKind = 'gradient'; ed.run('HATCH'); });
+registerAction('gradient', (ed) => {
+  nextKind = 'gradient';
+  // TARA eylemi (hatch3) doğrudan: paftada da çalışır, eylem kaydedicide ikinci bir komut satırı oluşmaz
+  try { if (registry.actions.hatch) registry.actions.hatch(ed, ed.app); else ed.run('HATCH'); } finally { nextKind = null; }
+});
 
 registerCommand(['HATCHEDIT', 'HE', 'TARADUZENLE', 'TARADÜZENLE'], 'hatchedit');
 registerTool('hatchedit', (ed) => {
@@ -592,10 +611,8 @@ registerInit((H) => {
   const app = H.app;
   if (!app) return;
   // HATCH iletişim kutusu: genişletilmiş (desen kütüphanesi, gradyan, orijin, ada, ilişki)
-  app.askHatch = async ({ scale } = {}) => {
-    const d = defaults();
-    if (!(prefs.HPSCALE > 0) && scale > 0) d.scale = scale; // ilk kullanımda görünüme göre önerilen ölçek
-    if (nextKind) { d.kind = nextKind; nextKind = null; }
+  app.askHatch = async ({ scale, kind } = {}) => {
+    const d = currentHatchSettings({ scale, kind });
     return hatchDialog(d, { title: d.kind === 'gradient' ? t('Gradyan dolgu') : t('Tarama ve gradyan'), ok: t('Tara') });
   };
   // çift tık: tarama → HATCHEDIT
@@ -625,8 +642,6 @@ function repaint(ed, tool, prev) {
   void prev;
 }
 
-/** Sistem değişkenlerinden geçerli tarama ayarları (Ü4.7 canlı önizleme, src/ext/hatch3.js) */
-export const currentHatchSettings = () => defaults();
 export { remember as rememberHatchSettings };
 
-export const _test = { normalizeRes, defaults, remember, dropAssoc, pathPline };
+export const _test = { normalizeRes, defaults, remember, dropAssoc, pathPline, prefs };

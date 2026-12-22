@@ -213,16 +213,16 @@ export function objectsOnRings(doc, rings, { exclude = new Set(), tol = null, li
  * veren bölge kipinden adalar. exclude: aramada yok sayılacak öğe (taramanın kendisi — dolu tarama sınır sayılır).
  * @returns {{outer:number[], islands:number[][]}|null}
  */
-export function findRegionAt(doc, x, y, { gapTol = 0, islands = true, view = null, exclude = null } = {}) {
+export function findRegionAt(doc, x, y, { gapTol = 0, islands = true, view = null, exclude = null, maxSegs = undefined } = {}) {
   const hidden = [];
   for (const id of exclude || []) { const it = doc.items.get(id); if (it) { hidden.push([it, it.prims]); it.prims = []; } }
   try {
     const rect = view || doc.extents?.(false) || [x - 1, y - 1, x + 1, y + 1];
-    const ring = pickRegion(doc, x, y, rect, { gapTol, mode: 'ring' });
+    const ring = pickRegion(doc, x, y, rect, { gapTol, maxSegs, mode: 'ring' });
     if (!ring || ring.tooMany) return null;
     let isl = [];
     if (islands) {
-      const reg = pickRegion(doc, x, y, ring.rect || rect, { gapTol, islands: true, mode: 'region' });
+      const reg = pickRegion(doc, x, y, ring.rect || rect, { gapTol, maxSegs, islands: true, mode: 'region' });
       const A = Math.abs(ringArea(ring.outer));
       if (reg && !reg.tooMany && reg.islands?.length && Math.abs(Math.abs(ringArea(reg.outer)) - A) <= 1e-6 * A + 1e-12) isl = reg.islands;
     }

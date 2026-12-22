@@ -12,22 +12,26 @@ Kod: `src/hatchlib.js` (saf: kütüphane desenleri, kategori, palet listesi, kü
 | **HATCHTOBACK** | TARAMAARKA | Bütün taramaları en alta gönderir |
 
 ### TARA istem seçenekleri (hatch2'ye ek)
-- **DE** desen adı (SOLID, _USER, ANSI31 …) · **PL** palet · **OL** ölçek · **AC** açı · **G** son seçilen sınırı geri al.
+- **DE** desen adı (SOLID, _USER, ANSI31 …; `.PAT` adlarındaki Türkçe harfler olduğu gibi aranır) · **PL** palet · **OL** ölçek (_USER deseninde çizgi aralığı, HPSPACE) · **AC** açı · **G** son seçilen sınırı geri al.
+- **GRADIENT / GD** ile başlayan araçta istem ve önizleme gradyandır; AC gradyan açısını (GFANG) değiştirir, OL kullanılmaz. DE ya da PL ile desen seçilirse desen taramasına dönülür.
+- Saklı ölçek yoksa (ilk kullanım) araç başlarken görünüme göre bir ölçek önerilir; istem, önizleme ve iletişim kutusu aynı değeri kullanır.
 - AS (ilişkili), AD (ada algılama) ve T (boşluk toleransı) eskisi gibi. Enter tarama iletişim kutusunu açar; kutu seçeneklerle ayarlanan değerlerle dolu gelir.
 - İletişim kutusunda **Palet…** düğmesi desenleri küçük resimlerle kutunun içinde açar (ikinci pencere açılmaz).
 
 ### Canlı önizleme
 - Seçilen sınırlar (kapalı nesneler ve iç noktalar, adalarıyla) geçerli ayarlarla (HPNAME, HPSCALE, HPANG, kullanıcı tanımlı aralık, ada algılama, orijin) çizilir. Kesin tarama ile aynı alanlar (`fieldsFor`) ve aynı çizgi üreticisi kullanılır.
 - Ekranda 3 pikselden sık aileler atlanır; bütün aileler çok sıksa ya da parça bütçesi (25 000) aşılırsa alan renk tonuyla doldurulur. Dolu ve gradyan taramalar tonla gösterilir.
-- Hızlı önizleme imleç 350 ms bekleyince hesaplanır; imleç seçilmiş bir alanda ya da sınır nesnesinin üstündeyse hesaplanmaz.
+- Hızlı önizleme imleç 350 ms bekleyince hesaplanır; imleç seçilmiş bir alanda ya da sınır nesnesinin üstündeyse hesaplanmaz. İmleç aynı alanda kaldıkça yeniden aranmaz.
+- Hızlı önizleme aramasının bütçesi vardır: görünümde 4000'den çok çizgi parçası varsa yapılmaz; 80 ms'den uzun süren her arama sınırı (komut bitene dek) yarıya indirir. Tıklamada bu sınır yoktur.
+- Ada algılama (AD) nokta seçildikten sonra değişirse önizleme de değişir.
 
 ### Çizim sırası
-- Belgenin çizim sırası `doc.order` dizisidir. Sıra değişiklikleri tek geri alma adımıdır (`commit(label, [], {undo, redo})`); değişiklik yoksa adım açılmaz.
+- Belgenin çizim sırası `doc.order` dizisidir. Sıra değişiklikleri tek geri alma adımıdır (`commit(label, [], {undo, redo})`); değişiklik yoksa adım açılmaz. Geri al / yinele kayıtlı sırayı şimdiki sırayla birleştirir (`mergeOrder`): arada uzak eşten gelen nesneler sıradan düşmez.
 - Araç çubuğundaki **Alta / Üste** düğmeleri de artık geri alınabilir.
 - **HPDRAWORDER** (yeni tarama): 0 Yok, 1 En alta, 2 En üste, 3 Sınırın arkasına (varsayılan, AutoCAD gibi), 4 Sınırın önüne. Sınır nesneleri: seçilen kapalı nesneler, ilişki kaydındaki nesneler ve iç nokta bölgesinin kenarına oturan nesneler. Tarama tek geri alma adımında doğru konuma eklenir; yinelemede de aynı konuma döner.
 
 ### Paftada tarama
-Çekirdek, pafta sekmesinde TARA'yı reddediyordu. `hatch3` komut yönlendirmesi paftada bu aracı başlatır; tarama kâğıt alanı belgesine (`paperDoc`) yazılır. GRADIENT de aynı yoldan çalışır.
+Çekirdek, pafta sekmesinde TARA'yı reddediyordu. `hatch3` komut yönlendirmesi paftada bu aracı başlatır; tarama kâğıt alanı belgesine (`paperDoc`) yazılır. Yönlendirme `HATCHPAPER` iç adıyla önceki `run` zincirinden geçer; eylem kaydedici komutu bu adla kaydeder. GRADIENT aracı doğrudan başlatır.
 
 ### MATCHPROP (ÖZELLİK EŞLE) tarama ayarı
 - Aktarılanlar: desen adı, tür, ölçek, açı, desen çizgileri, çift tarama, gradyan alanları (ad, açı, kayma, renkler, ton).
@@ -39,6 +43,8 @@ Kod: `src/hatchlib.js` (saf: kütüphane desenleri, kategori, palet listesi, kü
 - 6'dan fazla kesik öğeli ISO satırları aynı doğruda evre kaydırmalı satırlara bölünür; dışa aktarılan `.PAT` eski AutoCAD sürümlerinde de okunur, görünüm değişmez.
 - Kütüphane desenleri DXF'te öntanımlı (76 = 1) yazılır; yüklenen `.PAT` desenleri özel (76 = 2).
 - PATSAVE, kullanıcı kütüphanesi boşken yerleşik + kütüphane desenlerini yazar.
+
+- Yerleşik ve kütüphane desenlerinin açıklamaları arayüz dilinde gösterilir (`patternDesc`); palet araması hem Türkçe hem çevrilmiş metinde yapılır, arama kutusunda Enter ilk (ya da adı tam eşleşen) deseni seçer. `.PAT` çıktısındaki açıklamalar Türkçe kalır.
 
 ### `.PAT` uyumluluk denetimi (PATLOAD)
 Ayrıştırma hataları eskisi gibi. Ek uyarılar: desen adı 31 karakteri, başlık satırı 80 karakteri aşıyor; bir satırda 6'dan fazla kesik öğesi; aynı ad birden çok kez (son tanım geçerli); kesik döngüsü sıfır uzunlukta.

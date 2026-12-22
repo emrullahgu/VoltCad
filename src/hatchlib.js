@@ -13,7 +13,7 @@
 //    kesik uzunlukları VoltCAD için seçildi.
 //  - AR-SAND / AR-CONC: sabit tohumlu sözde rastgele nokta/çentik aileleri (özgün üretim).
 import { parsePat, formatPat, patternToDefLines, patternSegments, userDefLines, selectRingsByStyle, BUILTIN_PATTERNS } from './hatchpat.js';
-import { t } from './i18n.js';
+import { t, N_ } from './i18n.js';
 
 const S3 = Math.sqrt(3);
 const r10 = (v) => { const r = +(+v).toPrecision(10); return Object.is(r, -0) ? 0 : r; };
@@ -73,39 +73,39 @@ const perp45 = (d) => [-d / Math.SQRT2, d / Math.SQRT2];
 /** Kütüphane desen tanımları: [ad, açıklama, kategori, çizgiler] */
 const DEFS = [
   // ---- ANSI malzeme taramaları (VoltCAD karşılıkları)
-  ['ANSI33', 'Bronz, pirinç, bakır (45° düz + kesikli)', 'ANSI', [L(45, 0, 0, 0, 6.35), L(45, ...perp45(3.175), 3, 6.35, 3, -1.5)]],
-  ['ANSI34', 'Plastik, kauçuk (45° çift çizgi)', 'ANSI', [L(45, 0, 0, 0, 9.5), L(45, ...perp45(1.6), 0, 9.5)]],
-  ['ANSI35', 'Ateş tuğlası, refrakter (45° düz + çizgi-nokta)', 'ANSI', [L(45, 0, 0, 0, 6.35), L(45, ...perp45(3.175), 0, 6.35, 8, -1.5, 0, -1.5)]],
-  ['ANSI36', 'Mermer, cam (45° kaydırmalı çizgi-nokta)', 'ANSI', [L(45, 0, 0, 5, 3.175, 8, -1.5, 0, -1.5)]],
-  ['ANSI38', 'Alüminyum (45° çizgi + 135° kısa çizgi)', 'ANSI', [L(45, 0, 0, 0, 3.175), L(135, 0, 0, 6, 3.175, 8, -4.5)]],
+  ['ANSI33', N_('Bronz, pirinç, bakır (45° düz + kesikli)'), 'ANSI', [L(45, 0, 0, 0, 6.35), L(45, ...perp45(3.175), 3, 6.35, 3, -1.5)]],
+  ['ANSI34', N_('Plastik, kauçuk (45° çift çizgi)'), 'ANSI', [L(45, 0, 0, 0, 9.5), L(45, ...perp45(1.6), 0, 9.5)]],
+  ['ANSI35', N_('Ateş tuğlası, refrakter (45° düz + çizgi-nokta)'), 'ANSI', [L(45, 0, 0, 0, 6.35), L(45, ...perp45(3.175), 0, 6.35, 8, -1.5, 0, -1.5)]],
+  ['ANSI36', N_('Mermer, cam (45° kaydırmalı çizgi-nokta)'), 'ANSI', [L(45, 0, 0, 5, 3.175, 8, -1.5, 0, -1.5)]],
+  ['ANSI38', N_('Alüminyum (45° çizgi + 135° kısa çizgi)'), 'ANSI', [L(45, 0, 0, 0, 3.175), L(135, 0, 0, 6, 3.175, 8, -4.5)]],
   // ---- ISO 128 çizgi tipli taramalar (W100: 1 mm kalem)
-  ['ISO02W100', 'ISO kesikli çizgi', 'ISO', isoLines(5, 12, -3)],
-  ['ISO03W100', 'ISO aralıklı kesikli çizgi', 'ISO', isoLines(5, 12, -18)],
-  ['ISO04W100', 'ISO uzun çizgi-nokta', 'ISO', isoLines(5, 24, -3, 0.5, -3)],
-  ['ISO05W100', 'ISO uzun çizgi-çift nokta', 'ISO', isoLines(5, 24, -3, 0.5, -3, 0.5, -3)],
-  ['ISO06W100', 'ISO uzun çizgi-üç nokta', 'ISO', isoLines(5, 24, -3, 0.5, -3, 0.5, -3, 0.5, -3)],
-  ['ISO07W100', 'ISO noktalı çizgi', 'ISO', isoLines(5, 0.5, -3)],
-  ['ISO08W100', 'ISO uzun çizgi-kısa çizgi', 'ISO', isoLines(5, 24, -3, 6, -3)],
-  ['ISO09W100', 'ISO uzun çizgi-çift kısa çizgi', 'ISO', isoLines(5, 24, -3, 6, -3, 6, -3)],
-  ['ISO10W100', 'ISO çizgi-nokta', 'ISO', isoLines(5, 12, -3, 0.5, -3)],
-  ['ISO11W100', 'ISO çift çizgi-nokta', 'ISO', isoLines(5, 12, -3, 12, -3, 0.5, -3)],
-  ['ISO12W100', 'ISO çizgi-çift nokta', 'ISO', isoLines(5, 12, -3, 0.5, -3, 0.5, -3)],
-  ['ISO13W100', 'ISO çift çizgi-çift nokta', 'ISO', isoLines(5, 12, -3, 12, -3, 0.5, -3, 0.5, -3)],
-  ['ISO14W100', 'ISO çizgi-üç nokta', 'ISO', isoLines(5, 12, -3, 0.5, -3, 0.5, -3, 0.5, -3)],
-  ['ISO15W100', 'ISO çift çizgi-üç nokta', 'ISO', isoLines(5, 12, -3, 12, -3, 0.5, -3, 0.5, -3, 0.5, -3)],
+  ['ISO02W100', N_('ISO kesikli çizgi'), 'ISO', isoLines(5, 12, -3)],
+  ['ISO03W100', N_('ISO aralıklı kesikli çizgi'), 'ISO', isoLines(5, 12, -18)],
+  ['ISO04W100', N_('ISO uzun çizgi-nokta'), 'ISO', isoLines(5, 24, -3, 0.5, -3)],
+  ['ISO05W100', N_('ISO uzun çizgi-çift nokta'), 'ISO', isoLines(5, 24, -3, 0.5, -3, 0.5, -3)],
+  ['ISO06W100', N_('ISO uzun çizgi-üç nokta'), 'ISO', isoLines(5, 24, -3, 0.5, -3, 0.5, -3, 0.5, -3)],
+  ['ISO07W100', N_('ISO noktalı çizgi'), 'ISO', isoLines(5, 0.5, -3)],
+  ['ISO08W100', N_('ISO uzun çizgi-kısa çizgi'), 'ISO', isoLines(5, 24, -3, 6, -3)],
+  ['ISO09W100', N_('ISO uzun çizgi-çift kısa çizgi'), 'ISO', isoLines(5, 24, -3, 6, -3, 6, -3)],
+  ['ISO10W100', N_('ISO çizgi-nokta'), 'ISO', isoLines(5, 12, -3, 0.5, -3)],
+  ['ISO11W100', N_('ISO çift çizgi-nokta'), 'ISO', isoLines(5, 12, -3, 12, -3, 0.5, -3)],
+  ['ISO12W100', N_('ISO çizgi-çift nokta'), 'ISO', isoLines(5, 12, -3, 0.5, -3, 0.5, -3)],
+  ['ISO13W100', N_('ISO çift çizgi-çift nokta'), 'ISO', isoLines(5, 12, -3, 12, -3, 0.5, -3, 0.5, -3)],
+  ['ISO14W100', N_('ISO çizgi-üç nokta'), 'ISO', isoLines(5, 12, -3, 0.5, -3, 0.5, -3, 0.5, -3)],
+  ['ISO15W100', N_('ISO çift çizgi-üç nokta'), 'ISO', isoLines(5, 12, -3, 12, -3, 0.5, -3, 0.5, -3, 0.5, -3)],
   // ---- genel geometrik desenler
-  ['BRICK', 'Tuğla duvar (koşu bağı)', 'GENEL', brickLines(12.7, 6.35)],
-  ['CROSS', 'Artı işaretleri', 'GENEL', crossLines(3, 8)],
-  ['DASH', 'Kaydırmalı kısa çizgiler', 'GENEL', [L(0, 0, 0, 3, 3, 3, -3)]],
-  ['DOTS', 'Nokta ızgarası', 'GENEL', [L(0, 0, 0, 0, 2, 0, -2)]],
-  ['EARTH', 'Toprak (sepet örgüsü)', 'GENEL', basketLines(6)],
-  ['HEX', 'Altıgen döşeme', 'GENEL', hexLines(3)],
-  ['INSUL', 'Yalıtım (düz + kesikli şerit)', 'GENEL', [L(0, 0, 0, 0, 9), L(0, 0, 3, 0, 9, 3, -3), L(0, 0, 6, 0, 9, 3, -3)]],
-  ['NET3', '0°/60°/120° üçlü kafes', 'GENEL', triangleLines(3.6)],
-  ['SQUARE', 'Kare kutucuklar', 'GENEL', squareLines(3, 6)],
-  ['TRIANG', 'Eşkenar üçgen döşeme', 'GENEL', triangleLines(6)],
-  ['AR-SAND', 'Kum (sözde rastgele nokta)', 'GENEL', scatterLines(17, { n: 7, period: 4 })],
-  ['AR-CONC', 'Beton (nokta + çentik)', 'GENEL', scatterLines(29, { n: 8, period: 7, dash: 1.4, angles: [0, 50, 110] })],
+  ['BRICK', N_('Tuğla duvar (koşu bağı)'), 'GENEL', brickLines(12.7, 6.35)],
+  ['CROSS', N_('Artı işaretleri'), 'GENEL', crossLines(3, 8)],
+  ['DASH', N_('Kaydırmalı kısa çizgiler'), 'GENEL', [L(0, 0, 0, 3, 3, 3, -3)]],
+  ['DOTS', N_('Nokta ızgarası'), 'GENEL', [L(0, 0, 0, 0, 2, 0, -2)]],
+  ['EARTH', N_('Toprak (sepet örgüsü)'), 'GENEL', basketLines(6)],
+  ['HEX', N_('Altıgen döşeme'), 'GENEL', hexLines(3)],
+  ['INSUL', N_('Yalıtım (düz + kesikli şerit)'), 'GENEL', [L(0, 0, 0, 0, 9), L(0, 0, 3, 0, 9, 3, -3), L(0, 0, 6, 0, 9, 3, -3)]],
+  ['NET3', N_('0°/60°/120° üçlü kafes'), 'GENEL', triangleLines(3.6)],
+  ['SQUARE', N_('Kare kutucuklar'), 'GENEL', squareLines(3, 6)],
+  ['TRIANG', N_('Eşkenar üçgen döşeme'), 'GENEL', triangleLines(6)],
+  ['AR-SAND', N_('Kum (sözde rastgele nokta)'), 'GENEL', scatterLines(17, { n: 7, period: 4 })],
+  ['AR-CONC', N_('Beton (nokta + çentik)'), 'GENEL', scatterLines(29, { n: 8, period: 7, dash: 1.4, angles: [0, 50, 110] })],
 ];
 
 /**
@@ -137,6 +137,39 @@ export const LIBRARY_PAT = `;; VoltCAD tarama desen kütüphanesi (Ü4.7) — Vo
 export const LIBRARY_PATTERNS = new Map(parsePat(LIBRARY_PAT).patterns.map((p) => [p.name, p]));
 const CAT = new Map(DEFS.map(([n, , c]) => [n, c]));
 
+/** Yerleşik (src/hatchpat.js VOLTCAD_PAT) desen açıklamaları: .PAT metninin içinde oldukları için çeviri anahtarları burada işaretlenir */
+export const BUILTIN_DESCS = [
+  N_('Dolu'),
+  N_('45° çizgi (3,175 aralık)'),
+  N_('Çift 45° çizgi (6,35 aralıklı çiftler)'),
+  N_('45°/135° çapraz kafes'),
+  N_('Kare kafes (3,175)'),
+  N_('Yatay çizgi (3,175)'),
+  N_('Yatay çizgi (2,5)'),
+  N_('Düşey çizgi (2,5)'),
+  N_('ISO 128 tarzı 45° ince çizgi (2,5)'),
+  N_('ISO 128 tarzı 45°/135° çapraz (2,5)'),
+  N_('Kesikli 45° (5 çizgi, 2 boşluk)'),
+  N_('Çizgi-nokta 45° (eksen benzeri)'),
+  N_('Kare karo 10 × 10'),
+  N_('45° döşeme karosu 10 × 10'),
+  N_('Seyrek nokta ızgarası (kaydırmalı)'),
+  N_('Kum / sıva (düzensiz nokta)'),
+  N_('Beton (kırma taş + nokta)'),
+  N_('Tuğla duvar (25,4 × 6,35, yarım şaşırtmalı)'),
+  N_('Zikzak (ısı/ses yalıtımı)'),
+  N_('Toprak / dolgu (kesik yatay + çentik)'),
+  N_('Kablo kanalı / tava (çift çizgi + kesik)'),
+  N_('Topraklama alanı (çapraz kesik)'),
+  N_('Pano / dolap kesiti (sık çapraz)'),
+];
+
+/** Desen açıklamasının arayüz dilindeki karşılığı. .PAT verisi Türkçe kalır; kullanıcının yüklediği desenler çevrilmez. */
+export function patternDesc(p) {
+  if (!p?.desc) return '';
+  return LIBRARY_PATTERNS.get(p.name) === p || BUILTIN_PATTERNS.get(p.name) === p ? t(p.desc) : p.desc;
+}
+
 /** Kategori anahtarları ve görünen adları (palet sekmeleri) */
 export const CATEGORY_LABELS = { ALL: t('Tümü'), ANSI: 'ANSI', ISO: 'ISO', GENEL: t('Genel'), VOLTCAD: 'VoltCAD', USER: t('Yüklenen'), SOLID: t('Dolu') };
 
@@ -164,9 +197,12 @@ export function paletteEntries({ user = null, category = 'ALL', query = '' } = {
   for (const p of m.values()) {
     const cat = patternCategory(p.name, { user });
     if (category && category !== 'ALL' && cat !== category) continue;
-    const desc = String(p.desc || '').toLocaleUpperCase('tr-TR');
-    if (q0 && !qs.some((q) => p.name.includes(q) || desc.includes(q))) continue;
-    out.push({ name: p.name, desc: p.desc || '', cat, pattern: p });
+    const desc = patternDesc(p);
+    if (q0) { // özgün ve çevrilmiş açıklamada, hem Türkçe hem genel büyük harf kuralıyla aranır
+      const text = `${p.desc || ''}\n${desc}`, hay = `${text.toLocaleUpperCase('tr-TR')}\n${text.toUpperCase()}`;
+      if (!qs.some((q) => p.name.includes(q) || hay.includes(q))) continue;
+    }
+    out.push({ name: p.name, desc, cat, pattern: p });
   }
   const order = { SOLID: 0, ANSI: 1, ISO: 2, GENEL: 3, VOLTCAD: 4, USER: 5 };
   return out.sort((a, b) => (order[a.cat] - order[b.cat]) || a.name.localeCompare(b.name, 'en', { numeric: true }));

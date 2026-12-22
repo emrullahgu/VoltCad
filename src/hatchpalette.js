@@ -32,9 +32,11 @@ export function buildPalette(h, o = {}) {
   const search = h('input', { type: 'search', placeholder: t('Desen ara (ad / açıklama)'), style: 'flex:1;min-width:120px' });
   const cats = ['ALL', 'ANSI', 'ISO', 'GENEL', 'VOLTCAD', 'USER'];
   const catBtns = cats.map((k) => h('button', { class: 'btn small', type: 'button', 'data-cat': k, onclick: () => { cat = k; render(); } }, CATEGORY_LABELS[k]));
+  let shown = []; // süzgeçten geçen desenler (Enter ilkini seçer)
   const render = () => {
     for (const b of catBtns) b.classList?.toggle?.('primary', b.getAttribute?.('data-cat') === cat);
     const list = paletteEntries({ user: o.user, category: cat, query }).filter((x) => o.solid || x.cat !== 'SOLID');
+    shown = list;
     if (!list.length) { grid.replaceChildren(h('p', { class: 'muted' }, t('Desen bulunamadı'))); return; }
     grid.replaceChildren(...list.map((x) => {
       const cv = h('canvas', { width: TW, height: TH, style: 'display:block;margin:0 auto;border:1px solid #888;border-radius:3px' });
@@ -50,6 +52,15 @@ export function buildPalette(h, o = {}) {
     }));
   };
   search.addEventListener?.('input', () => { query = search.value; render(); });
+  // Enter: formu (method=dialog) göndermeden adı tam eşleşen ya da ilk deseni seçer
+  search.addEventListener?.('keydown', (ev) => {
+    if (ev.key !== 'Enter') return;
+    ev.preventDefault(); ev.stopPropagation?.();
+    if (query !== search.value) { query = search.value; render(); }
+    const q = String(query).trim().toUpperCase();
+    const x = q && (shown.find((p) => p.name === q) || shown[0]);
+    if (x) { sel = x.name; render(); o.onPick?.(x.name); }
+  });
   const el = h('div', { class: 'hatch-palette' }, h('div', { style: 'display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-bottom:4px' }, ...catBtns, search), grid);
   el.refresh = () => { sel = o.current?.() ?? sel; render(); };
   el.select = (name) => { sel = name; render(); };
