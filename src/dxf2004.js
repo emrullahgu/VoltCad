@@ -1,6 +1,7 @@
 // DXF 2004 (AC1018) yazıcı — MTEXT, LWPOLYLINE, HATCH, SPLINE, ELLIPSE, çizgi kalınlığı, gerçek renk korunur.
 // İskelet (tablolar, sözlükler, yerleşimler) ezdxf ile üretilmiş şablondan gelir; bu modül kayıtları ve varlıkları ekler.
 // Ölçü (DIMENSION), MLEADER, TABLE, LEADER blok/ilkel geometri olarak patlatılarak yazılır.
+import { polyWidths } from './dxf/polywidth.js';
 import { DXF2004_TEMPLATE } from './dxf-template.js';
 import { nearestAci } from './colors.js';
 import { tess, I, dimGeometry, fullTessPass } from './geometry.js';
@@ -390,10 +391,11 @@ export function writeDxf2004(doc, opts = {}) {
         const v = (e.vertices || []).filter((q) => !(q.flag & 16));
         common('LWPOLYLINE', e, owner, 'AcDbPolyline');
         out.i(90, v.length); out.i(70, (e.flag & 1) ? 1 : 0);
-        if (e.constantWidth) out.f(43, e.constantWidth);
+        const W = polyWidths(e, v);
+        if (W.constant) out.f(43, W.constant);
         if (e.elevation) out.f(38, e.elevation);
         if (e.thickness) out.f(39, e.thickness);
-        for (const q of v) { out.f(10, q.x); out.f(20, q.y); if (q.bulge) out.f(42, q.bulge); }
+        v.forEach((q, i) => { out.f(10, q.x); out.f(20, q.y); if (W.per) { out.f(40, W.per[i][0]); out.f(41, W.per[i][1]); } if (q.bulge) out.f(42, q.bulge); });
         extr(e);
         return;
       }
@@ -507,7 +509,7 @@ export function writeDxf2004(doc, opts = {}) {
 
   function writeHatch(e, owner) {
     const prims = [];
-    tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0 }, prims);
+    tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, pass: fullTessPass() }, prims);
     const rings = prims.find((p) => p.t === 'fill')?.rings || [];
     const paths = e.boundaryPaths || [];
     if (!paths.length) return;
