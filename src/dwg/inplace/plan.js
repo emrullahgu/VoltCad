@@ -20,6 +20,8 @@ export const PLAN_VERSION = 2;
 export const PLAN_DELETABLE = new Set(['LINE', 'POINT', 'CIRCLE', 'ARC', 'LWPOLYLINE', 'ELLIPSE', 'SPLINE', 'RAY', 'XLINE', 'SOLID', 'TRACE', '3DFACE', 'TEXT', 'MTEXT']);
 /** Gerçekten geçici alanlar (veri değil): commit içi kopya kaynağı. Yeni alan eklemeden önce .vcad / DXF'e yazılmadığını doğrulayın. */
 const TRANSIENT = new Set(['_srcUid']);
+// geçiş verisinin yükleme özeti (dxfident contentHash'in kendisi): açılıştan sonra gecikmeli damgalanır, içerik değildir; _pass'in kalanı imzadadır
+const PASS_SKIP = new Set(['sig']);
 // varlığın üst düzeyinde imzaya girmeyen kimlik alanları (tutamaç eşleme anahtarıdır; UID DWG'de tutulmaz)
 const IDENTITY = new Set(['handle', 'uid']);
 // yeni LINE'da izin verilen alanlar (değerleri newLineOp denetler)
@@ -51,7 +53,7 @@ function canon(v, skip, depth) {
   for (const k of Object.keys(v).sort()) {
     const x = v[k];
     if (x == null || typeof x === 'function' || TRANSIENT.has(k) || skip?.has(k)) continue;
-    s += JSON.stringify(k) + ':' + canon(x, null, depth + 1) + ',';
+    s += JSON.stringify(k) + ':' + canon(x, k === '_pass' ? PASS_SKIP : null, depth + 1) + ',';
   }
   return s + '}';
 }
@@ -72,6 +74,7 @@ function hash(s) {
 function fieldValues(e, doc) {
   const out = [];
   for (const f of EXT.xdataFields || []) {
+    if (f.key === '_uid') continue; // kalıcı UID (src/uiddxf.js): kimliktir, her yeni varlıkta vardır; IDENTITY gibi imzaya girmez
     let v; try { v = f.get(e, doc); } catch { v = '!'; }
     if (v != null && v !== '') out.push([f.key, v]);
   }

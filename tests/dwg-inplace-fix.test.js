@@ -91,6 +91,18 @@ test('1: 12 haneden küçük değişiklik de değişikliktir (büyük koordinatt
   const q = planInplace(b.doc, b.snap); assert.ok(q.ok, q.reasons.join()); assert.equal(q.counts.add, 1);
 });
 
+test('1: _pass.sig (yükleme özeti, gecikmeli damgalanır) değişiklik sayılmaz; _pass\'in kalanı sayılır', async () => {
+  const { doc } = await loadDoc(); const e = itemOf(doc, (x) => x.type === 'LWPOLYLINE').e; e._pass = { xd: [1] };
+  const snap = snapshotDoc(doc, {}); e._pass.sig = 'abc'; assert.ok(planInplace(doc, snap).ok);
+  e._pass.xd = [2]; refused(doc, snap, /LWPOLYLINE .* değişti/);
+});
+
+test('1: kalıcı UID alanı (_uid) yeni LINE\'ı engellemez', async () => {
+  const { UID_XDATA_KEY } = await import('../src/uiddxf.js'); const f = { key: UID_XDATA_KEY, get: (e) => e.uid, set() {} };
+  registerXdataField(f);
+  try { const { doc, snap } = await loadDoc(); doc.addEntities('x', [LINE()]); const p = planInplace(doc, snap); assert.ok(p.ok, p.reasons.join()); } finally { registry.xdataFields.splice(registry.xdataFields.indexOf(f), 1); }
+});
+
 // ---------------------------------------------------------------- 7) kalınlık ve çizim sırası
 test('7: ByBlock (-2) kalınlıklı yeni LINE reddedilir; ByLayer karşılıkları kabul edilir', async () => {
   { const { doc, snap } = await loadDoc(); doc.addEntities('x', [LINE(0, { lineweight: -2 })]); refused(doc, snap, /çizgi kalınlığı/); }
