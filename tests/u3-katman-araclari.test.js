@@ -7,7 +7,7 @@ import { Editor } from '../src/editor.js';
 import { Renderer } from '../src/renderer.js';
 import { setHost, setSysvar, getSysvar } from '../src/ext-api.js';
 import { installCommitGuard } from '../src/review/mode.js';
-import { isolateEdits, lockFade, walkEdits, countByLayer, layerRemovable } from '../src/laytools.js';
+import { isolateEdits, lockFade, walkEdits, walkView, setWalkView, countByLayer, layerRemovable } from '../src/laytools.js';
 import { layerAt } from '../src/ext/laytools.js';
 
 const line = (y, layer, extra = {}) => ({ type: 'LINE', layer, colorIndex: 256, startPoint: { x: 0, y, z: 0 }, endPoint: { x: 100, y, z: 0 }, ...extra });
@@ -174,4 +174,97 @@ test('LAYLOCKFADECTL: kilitli katman rengi soldurulur; nesne saydamlığı katma
   assert.equal(col({ _lockAlpha: 0.5 }), 'rgba(255,0,0,0.50)'); assert.equal(col({ _lockAlpha: 1 }), '#ff0000');
   L('B').transparency = 40;
   assert.equal(col({}, 'B'), 'rgba(255,0,0,0.60)'); assert.equal(col({ _entAlpha: 1 }, 'B'), '#ff0000');
+});
+
+// ---------------------------------------------------------------- inceleme düzeltmeleri
+test('LAYISO durumu başka çizim açılınca silinir: LAYUNISO yeni çizimin katmanlarına dokunmaz', () => {
+  const { ed, doc, L, click, msgs } = mk();
+  const other = JSON.parse(JSON.stringify(doc.toNative()));
+  for (const x of other.layers) if (x.name === '0' || x.name === 'B') x.locked = true;
+  for (let i = 0; i < 2; i++) { // ikinci yalıtım da (dinleyici bir kez kurulur)
+    ed.run('LAYISO'); click(0); ed.enter();
+    assert.equal(L('B').locked, true);
+    doc.loadNative(structuredClone(other), 'iki');
+    ed.run('LAYUNISO');
+    assert.match(msgs.at(-1), /yalıtımı yok/);
+    assert.deepEqual(['0', 'A', 'B', 'C'].map((n) => L(n).locked), [true, false, true, false]);
+  }
+});
+
+test('LAYMRG: geçerli katman donmuş katmana birleştirilemez (tıkla ve adla); geçerli değilse birleştirilir', () => {
+  const { ed, doc, L, click, msgs } = mk();
+  ed.currentLayer = 'A'; L('B').frozen = true;
+  ed.run('-LAYMRG'); click(0); ed.enter();
+  ed.input('Ad'); ed.input('B');
+  assert.match(msgs.at(-1), /Donmuş katman geçerli yapılamaz/); assert.match(ed.tool.prompt, /Hedef katmandaki nesneyi/);
+  L('B').frozen = false; L('C').frozen = true; ed.input('Ad'); ed.input('C');
+  assert.match(msgs.at(-1), /Donmuş/); assert.ok(doc.layers.has('A'));
+  ed.input('Ad'); ed.input('B'); ed.input('E');
+  assert.equal(ed.currentLayer, 'B'); assert.equal(doc.layers.has('A'), false);
+  ed.currentLayer = '0'; // kaynak geçerli katman değil: donmuş hedef olur
+  ed.run('-LAYMRG'); click(20); ed.enter(); ed.input('Ad'); ed.input('C'); ed.input('E');
+  assert.equal(doc.layers.has('B'), false); assert.equal(ed.currentLayer, '0');
+});
+
+test('LAYISO ve LAYCUR önceden seçimle istemsiz çalışır; seçimsizken istem açılır ve Enter asıl komutu yineler', () => {
+  const { ed, doc, ids, L } = mk();
+  ed.sel.add(ids[1]); ed.run('LAYISO');
+  assert.equal(ed.tool, null); assert.equal(ed.sel.size, 0); assert.equal(ed.currentLayer, 'B');
+  assert.deepEqual(['0', 'A', 'B', 'C'].map((n) => L(n).locked), [true, true, false, true]);
+  ed.run('LAYUNISO');
+  ed.sel.add(ids[0]); ed.run('LAYCUR');
+  assert.equal(ed.tool, null); assert.equal(doc.items.get(ids[0]).e.layer, 'B');
+  ed.run('LAYISO'); assert.match(ed.tool.prompt, /Yalıtılacak/); ed.cancel();
+  assert.equal(ed.lastCommand, 'layiso');
+});
+
+test('LAYWALK görünümü katman kayıtlarına yazmaz: kayıt özgün durumu saklar, aradaki katman değişikliği korunur', () => {
+  const { ed, doc, ids, L } = rich();
+  L('C').frozen = true;
+  const before = JSON.stringify(doc.toNative().layers), known = new Set(doc.layers.keys());
+  const vis = () => ids.map((i) => doc.isVisible(doc.items.get(i)));
+  setWalkView(doc, walkView(known, new Set(['C'])));
+  assert.deepEqual(vis(), [false, false, true, false]); // donmuş C gösterilir, ötekiler gizli
+  assert.equal(doc.primVisible({ layer: 'A' }), false);
+  assert.equal(doc.layouts[1]._doc.primVisible({ layer: 'A' }), false); // paftalar da
+  assert.equal(JSON.stringify(doc.toNative().layers), before);
+  doc.addLayer('YENI'); assert.equal(doc.primVisible({ layer: 'YENI' }), true); // sonradan eklenen katman gizlenmez
+  assert.deepEqual(walkEdits(doc, new Set(['C']), new Set(), known).map((x) => x.name), ['0', 'A', 'B', 'C']);
+  ed.run('LAYTHW'); assert.deepEqual(vis(), [false, false, true, false]);
+  setWalkView(doc, null);
+  assert.equal(L('C').frozen, false); assert.deepEqual(vis(), [true, true, true, true]);
+});
+
+/** LAYWALK paneli için en küçük DOM taklidi */
+function fakeDom() {
+  const el = (tag, attrs, ...kids) => {
+    const n = { tag, kids: [], on: {}, ...attrs, value: attrs?.value ?? '', style: {}, append(...k) { this.kids.push(...k); }, replaceChildren(...k) { this.kids = k; }, remove() {}, focus() {}, querySelector() { return null; },
+      addEventListener(k, f) { this.on[k] = f; }, get selectedOptions() { return this.kids.filter((k) => k.selected); } };
+    n.kids = kids.flat().filter((k) => k != null);
+    return n;
+  };
+  const wrap = el('div'), find = (n, f) => (f(n) ? n : (n.kids || []).map((k) => (k?.kids ? find(k, f) : null)).find(Boolean));
+  return { h: el, wrap, find: (f) => find(wrap, f) };
+}
+test('LAYWALK paneli: açıkken katman tablosu değişmez; kapanışta LAYOFF korunur; kutu kapalıysa görünüm tek adımda kalıcı', () => {
+  const m = mk(), { ed, doc, L } = m, D = fakeDom(), old = globalThis.document;
+  globalThis.document = { getElementById: () => D.wrap };
+  setHost({ app: m.app, editor: ed, renderer: ed.r, doc, modelDoc: doc, h: D.h, toast() {} });
+  try {
+    const open = () => { D.wrap.kids = []; ed.run('LAYWALK'); return { list: D.find((n) => n.tag === 'select'), keep: D.find((n) => n.type === 'checkbox'), close: D.find((n) => n.class === 'btn small primary') }; };
+    const only = (p, name) => { for (const o of p.list.kids) o.selected = o.value === name; p.list.on.change(); };
+    let p = open(); only(p, 'B');
+    assert.equal(doc.primVisible({ layer: 'A' }), false); assert.equal(L('A').off, false);
+    L('C').off = true; // başka komut
+    p.close.onclick();
+    assert.equal(L('C').off, true); assert.equal(doc.primVisible({ layer: 'A' }), true); assert.equal(doc.layers.walk, undefined);
+    L('C').off = false;
+    p = open(); only(p, 'B'); p.keep.checked = false;
+    const n = doc.undoStack.length;
+    p.close.onclick();
+    assert.equal(doc.undoStack.length, n + 1); assert.deepEqual(['0', 'A', 'B', 'C'].map((x) => L(x).off), [true, true, false, true]);
+    doc.undo(); assert.ok([...doc.layers.values()].every((x) => !x.off));
+    p = open(); only(p, 'B'); doc.loadNative(doc.toNative(), 'y'); // yükleme görünümü bırakır
+    assert.equal(doc.layers.walk, undefined);
+  } finally { if (old === undefined) delete globalThis.document; else globalThis.document = old; }
 });

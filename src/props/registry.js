@@ -19,7 +19,7 @@ import { BUILTIN_PATTERNS, patternToDefLines, userDefLines } from '../hatchpat.j
 import { transformEntity, normalizeOcs } from '../document.js';
 import { translate, cleanMText } from '../geometry.js';
 import { entityAreaInfo } from '../measuregeom.js';
-import { TYPE_TR, arcSweep, drawnPoly, entLength, setInsertRotation } from '../qprops.js';
+import { TYPE_TR, arcSweep, drawnPoly, entLength, setInsertRotation, setInsertAxisScale } from '../qprops.js';
 import { THICKNESS_TYPES } from '../matchprop.js';
 import { colorValue, colorOk, setColor, lwIndex, LW_OPTIONS, transValue, transOk, setTrans } from './common.js';
 
@@ -259,7 +259,7 @@ const MTEXT = [
 const ATTDEF = [{ key: 'tag', cat: 'text', label: t('Etiket'), kind: 'text', get: (e) => e.tag || '' }];
 
 // ------------------------------------------------------------------ blok
-const scaleF = (k, L) => ({ key: k, cat: 'geometry', label: t('Ölçek {k}', { k: L }), kind: 'num', get: (e) => e[k] ?? 1, set: (e, v) => { e[k] = v; }, valid: (v) => fin(v) && v !== 0 });
+const scaleF = (k, L) => ({ key: k, cat: 'geometry', label: t('Ölçek {k}', { k: L }), kind: 'num', get: (e) => e[k] ?? 1, set: (e, v) => setInsertAxisScale(e, k, v), valid: (v) => fin(v) && v !== 0 });
 const attText = (a) => (a && typeof a.text === 'object' && a.text ? a.text : a || {});
 /** Nesneye bağlı alanlar: görünürlük durumu (dinamik blok) ve öznitelikler */
 function insertProps(e, c) {

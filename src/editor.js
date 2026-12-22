@@ -5,7 +5,7 @@ import { CAD_SANS } from './fontstack.js';
 import { isSecondaryClick, classifyWheel } from './platform.js';
 import { divideMeasure, lengthenEntity, alignMatrix, reverseEntity, donut, entityInfo } from './modify2.js';
 import { filletCurves, trimEntity, extendEntity, offsetEntity, filletLines, chamferLines, cornerPolyline, explodeEntity, breakEntity, joinEntities, overkillIds, purgeInfo } from './modify.js';
-import { currentProps } from './props/common.js'; // Ü3.6
+import { currentProps, colorProps } from './props/common.js'; // Ü3.6
 import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS, DYNAMIC_SYMBOLS, ensureDynamicSymbol } from './symbols.js';
 import { CONSTRAINT_GLYPH, glyphAnchor } from './constraints.js';
 import { transformEntity } from './document.js';
@@ -1204,7 +1204,7 @@ export class Editor {
   newEntityProps() {
     const L = this.currentLayer;
     if (!this.doc.layers.has(L)) this.doc.addLayer(L);
-    return { layer: L, colorIndex: this.currentColor, lineType: '', isVisible: true, ...currentProps(this.app.doc || this.doc) }; // Ü3.6: CELTYPE, CELTSCALE, CELWEIGHT, CETRANSPARENCY
+    return { layer: L, ...colorProps(this.currentColor), lineType: '', isVisible: true, ...currentProps(this.app.doc || this.doc) }; // Ü3.6: CELTYPE, CELTSCALE, CELWEIGHT, CETRANSPARENCY
   }
 
   /** Geçerli ölçü stili (DIMSTYLE) — yeni ölçülere uygulanır */
@@ -2925,7 +2925,7 @@ function symbolTool(ed, name) {
     ent(p) {
       const size = sym ? ed.app.symbolSize || +(ed.defaultTextHeight() * 3).toPrecision(2) : ed.app.blockScale || 1;
       const layer = ed.app.symbolAutoLayer !== false && sym ? SYMBOL_LAYERS[sym.cat] || ed.currentLayer : ed.currentLayer;
-      return { type: 'INSERT', layer, colorIndex: ed.currentColor === 256 ? 256 : ed.currentColor, name, insertionPoint: { x: p[0], y: p[1], z: 0 }, xScale: size, yScale: size, zScale: size, rotation: rot, columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } };
+      return { type: 'INSERT', layer, ...colorProps(ed.currentColor), name, insertionPoint: { x: p[0], y: p[1], z: 0 }, xScale: size, yScale: size, zScale: size, rotation: rot, columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } };
     },
     onValue(s) {
       const m = s.match(/^[Aa]\s*(-?\d+(?:[.,]\d+)?)$/) || s.match(/^(-?\d+(?:\.\d+)?)$/);

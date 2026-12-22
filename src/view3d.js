@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { mul, translate, rotate, scale, apply, bulgePts, tess, I, entColor, FLIP_OCS, inBlockChain } from './geometry.js';
 import { displayColor } from './colors.js';
+import { layerShown } from './document.js';
 import { getElevation, ocsSign, uniqueVertices, VISUAL_STYLES } from './model3d.js';
 import { attachViewerTools } from './view3d-tools.js';
 import { registry } from './ext-api.js';
@@ -47,8 +48,7 @@ export function collect3D(doc, colorOf) {
   const visit = (e, m, zOff, layer, color, depth, chain = null) => { // chain: ata blok adları (döngüsel INSERT, src/geometry.js inBlockChain)
     if (depth > 12 || e.isVisible === false) return;
     const lay = e.layer === '0' && layer ? layer : e.layer || '0';
-    const L0 = doc.layers.get(lay);
-    if (L0 && (L0.off || L0.frozen)) return;
+    if (!layerShown(doc.layers, lay)) return;
     // nesne rengi (ACI 1–255 / gerçek renk / ByBlock: üst bloktan); ByLayer ise katman rengi (colorOf)
     const col = colorOf({ layer: lay, color: entColor(e, color) ?? null, e });
     if (pv3.length) for (const pv of pv3) { try { if (pv.entity?.(e, { ...papi, m, zOff, col, layer: lay, depth })) return; } catch (err) { console.warn('3B sağlayıcı', err); } } // d3a/kernel3d

@@ -280,7 +280,7 @@ export const REVIEW_DENY = Object.freeze([
   // cmdwrap.js (Ü1.3): katman komut satırı, birimler, dosya yazma/kapatma, blok merkezi (ekleme), UNDEFINE/REDEFINE/REINIT
   'layercl', 'units', 'unitscl', 'filenew', 'qsave', 'saveas', 'fileclose', 'adcenter', 'undefine', 'redefine', 'reinit',
   // laytools.js (Ü3.6): katman tablosu ve nesne katmanı değişir
-  'laymcur', 'layiso', 'layuniso', 'layoff', 'layfrz', 'laylck', 'layulk', 'layon', 'laythw', 'laymch', 'laycur', 'laydel',
+  'laymcur', 'layiso', 'layuniso', 'layoff', 'layfrz', 'laylck', 'layulk', 'layon', 'laythw', 'laymch', 'laycur', 'laydel', 'layisopick', 'laycurpick',
   'laywalk', 'laywalkpick',
   // xref.js
   'xrefpalette', 'xrefreload', 'xrefunload', 'xrefdetach', 'xrefbind', 'xrefcmd', 'xclip',

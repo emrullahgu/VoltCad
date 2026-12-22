@@ -19,13 +19,13 @@ Kod: `src/laytools.js` (saf) · `src/ext/laytools.js` (komutlar) · `src/props/p
 | `LAYDEL` | `KATMANSIL` | Katmanı ve üzerindeki bütün nesneleri siler |
 | `LAYWALK` | `KATMANGEZ` | Katman gezgini |
 
-Hepsi **tek geri alma adımıdır**; LAYOFF ve LAYFRZ'de her tık ayrı adımdır ve komut içindeki **Geri al** son tıkı geri alır. LAYISO, LAYMCH ve LAYCUR önceden seçilmiş nesnelerle de çalışır.
+Hepsi **tek geri alma adımıdır**; LAYOFF ve LAYFRZ'de her tık ayrı adımdır ve komut içindeki **Geri al** son tıkı geri alır. LAYISO ve LAYCUR önceden seçim varsa hemen uygulanır (istem çıkmaz); LAYMCH doğrudan hedef katmanı sorar.
 
 ### LAYISO ve LAYUNISO
 
 **Ayarlar:** yalıtılmayan katmanlar için **Kapat** ya da **kiLitle ve soldur** (varsayılan) ve soldurma değeri (0–90). Geçerli katman yalıtılanlardan değilse yalıtılan ilk katman geçerli olur. Yalıtılan katmanlar açılır ve çözülür.
 
-LAYUNISO yalnız yalıtımın değiştirdiği alanları eski hâline getirir: yalıtımdan sonra elle değiştirilen ayarlar korunur, önceden kilitli katman kilitli kalır.
+LAYUNISO yalnız yalıtımın değiştirdiği alanları eski hâline getirir: yalıtımdan sonra elle değiştirilen ayarlar korunur, önceden kilitli katman kilitli kalır. Başka çizim açılınca yalıtım kaydı silinir. LAYISO **Ayarlar** seçeneği yalnız seçim yokken görünür.
 
 ### LAYLOCKFADECTL
 
@@ -41,11 +41,13 @@ Kilitli katmanların ekrandaki soldurma oranı (%, varsayılan 50, en çok 90). 
 
 - **Ad** seçeneği katman listesini açar. `-LAYMCH`, `-LAYMRG`, `-LAYDEL` adı komut satırından sorar (birleştirme ve silmede virgül ve `*`, `?` jokeri geçerlidir).
 - Birleştirme ve silme blok tanımlarını, öznitelikleri, bütün paftaları ve görünüm pencerelerini de kapsar; ikisi de onay ister (varsayılan Hayır).
-- `0`, `Defpoints` ve dış referans katmanları birleştirilemez ve silinemez. Geçerli katman silinemez; birleştirilirse hedef katman geçerli olur.
+- `0`, `Defpoints` ve dış referans katmanları birleştirilemez ve silinemez. Geçerli katman silinemez; birleştirilirse hedef katman geçerli olur (bu durumda donmuş katman hedef seçilemez).
 
 ### LAYWALK
 
 Listede seçilen katmanların nesneleri gösterilir, ötekiler kapanır; çizim bu sırada kaydırılıp yakınlaştırılabilir. Çift tıklanan katmanın adının başına `*` gelir ve seçimden bağımsız hep görünür. **Nesne seç** tıklanan nesnenin katmanını listeler. **Temizle** seçili boş katmanları siler. **Çıkışta geri yükle** kapatılırsa son görünüm kalıcı olur (tek geri alma adımı).
+
+Görünüm geçicidir ve katman kayıtlarına yazılmaz: panel açıkken kaydedilen dosya katmanların özgün durumunu taşır, başka komutla yapılan katman değişikliği kapanışta korunur (etkisi panel kapanınca görünür). Yazdırma ve görüntü dışa aktarma ekrandaki görünümü kullanır.
 
 ## Sınırlamalar
 

@@ -11,7 +11,7 @@ import { prompt, promptTool } from '../prompt.js';
 import { wcmatch } from '../ops.js';
 import { pickMany, pickPreview, hitAt, rawPoint } from '../props/picker.js';
 import {
-  layerEdits, commitLayerEdits, isolateEdits, unisolateEdits, moveToLayer, layerRemovable, removeLayers, countByLayer, walkEdits, snapshot, diffFrom, lockFade,
+  layerEdits, commitLayerEdits, isolateEdits, unisolateEdits, moveToLayer, layerRemovable, removeLayers, countByLayer, walkEdits, walkView, setWalkView, lockFade,
 } from '../laytools.js';
 
 const H = () => getHost();
@@ -62,6 +62,14 @@ function pickOne(ed, z, o) {
   });
 }
 
+/** Önceden seçim varsa komut hemen uygulanır (pickfirst), yoksa seçim aracı açılır; Enter ile yinelemede yine asıl komut çalışır */
+const pickFirst = (name, pickTool, done) => (ed) => {
+  const ids = [...ed.sel].filter((id) => ed.doc.items.has(id));
+  if (ids.length) { done(ed, ids); return; }
+  ed.run(pickTool);
+  ed.lastCommand = name;
+};
+
 /** Tıklanan yere en yakın ilkelin katmanı (blok içindeki nesnenin katmanı) */
 function nestedLayer(it, [x, y]) {
   let best = it.e.layer, bd = Infinity;
@@ -99,23 +107,31 @@ registerTool('laymcur', (ed) => tool(ed, (z) => pickOne(ed, z, {
 
 // ------------------------------------------------------------------ LAYISO / LAYUNISO
 const isoState = new WeakMap(); // model belgesi → son yalıtımın düzenlemeleri
+const isoBound = new WeakSet();
+/** Uygulama tek CadDocument'ı yeniden doldurur: başka çizim açılınca (load) eski yalıtım geçersizdir */
+function saveIso(model, edits) {
+  if (!isoBound.has(model)) { isoBound.add(model); model.on((k) => { if (k === 'load') isoState.delete(model); }); }
+  isoState.set(model, { edits });
+}
 export function isolate(ed, ids) {
   const e = env(ed), keep = new Set(ids.map((id) => ed.doc.items.get(id)?.e.layer).filter(Boolean));
   if (!keep.size) return false;
   const edits = isolateEdits(ed.doc, keep, prefs.iso);
   const cur = keep.has(ed.currentLayer) ? ed.currentLayer : [...keep][0]; // geçerli katman yalıtılanlardan biri olur
   const ok = commitLayerEdits(e, t('Katman yalıt'), edits, cur);
-  if (edits.length) isoState.set(e.model, { edits });
+  if (edits.length) saveIso(e.model, edits);
   say(ed, keep.size === 1 ? t('"{name}" katmanı yalıtıldı.', { name: [...keep][0] }) : tn('{n} katman yalıtıldı.', keep.size));
   return ok;
 }
 registerCommand(['LAYISO', 'KATMANYALIT'], 'layiso');
-registerTool('layiso', (ed) => tool(ed, (z) => {
+const doneIso = (ed, ids) => { ed.sel.clear(); ed.selectionChanged(); if (ids.length) isolate(ed, ids); };
+registerAction('layiso', pickFirst('layiso', 'layisopick', doneIso));
+registerTool('layisopick', (ed) => tool(ed, (z) => {
   const title = 'LAYISO';
   const main = () => pickMany(ed, z, {
     title, text: t('Yalıtılacak katmanlardaki nesneleri seçin'), keywords: [KW.settings], locked: true,
     onKeyword: () => { settings(); return true; },
-    onDone: (ids) => { ed.sel.clear(); ed.selectionChanged(); ed.finishTool(); if (ids.length) isolate(ed, ids); },
+    onDone: (ids) => { ed.finishTool(); doneIso(ed, ids); },
   });
   const settings = () => prompt(ed, z, t('Yalıtılmayan katmanlar için ayar girin'), {
     title, or: false, inputKind: 'keyword', default: prefs.iso,
@@ -245,9 +261,10 @@ registerTool('laymch', (ed) => tool(ed, (z) => {
   else pickMany(ed, z, { title, text: t('Katmanı değişecek nesneleri seçin'), onDone: (ids) => (ids.length ? target(ids) : ed.finishTool()) });
 }));
 registerCommand(['LAYCUR', 'KATMANGECERLI'], 'laycur');
-registerTool('laycur', (ed) => tool(ed, (z) => pickMany(ed, z, {
-  title: 'LAYCUR', text: t('Geçerli katmana taşınacak nesneleri seçin'),
-  onDone: (ids) => { ed.sel.clear(); ed.finishTool(); if (ids.length) moveObjects(ed, ids, ed.currentLayer); else ed.selectionChanged(); },
+const doneCur = (ed, ids) => { ed.sel.clear(); if (ids.length) moveObjects(ed, ids, ed.currentLayer); else ed.selectionChanged(); };
+registerAction('laycur', pickFirst('laycur', 'laycurpick', doneCur));
+registerTool('laycurpick', (ed) => tool(ed, (z) => pickMany(ed, z, {
+  title: 'LAYCUR', text: t('Geçerli katmana taşınacak nesneleri seçin'), onDone: (ids) => { ed.finishTool(); doneCur(ed, ids); },
 })));
 
 // ------------------------------------------------------------------ LAYMRG / LAYDEL
@@ -274,7 +291,11 @@ registerCommand(['LAYMRG', '-LAYMRG', 'KATMANBIRLESTIR'], 'laymrg');
 registerTool('laymrg', (ed) => tool(ed, (z) => {
   const title = 'LAYMRG';
   collectLayers(ed, z, title, { text: t('Birleştirilecek katmandaki nesneyi seçin'), allowCurrent: true }, (names) => {
+    const cur = names.includes(ed.currentLayer); // geçerli katman birleştiriliyor: hedef geçerli olur
+    const blocked = (n) => (cur && ed.doc.layers.get(n)?.frozen ? t('Donmuş katman geçerli yapılamaz.') : null);
     const go = (to) => {
+      const why = blocked(to);
+      if (why) { say(ed, why, true); ask(); return; }
       const src = names.filter((n) => n !== to);
       if (!src.length) { say(ed, t('Hedef katman birleştirilecek katmanlardan farklı olmalı.'), true); ask(); return; }
       confirm(ed, z, title, t('{list} katmanı "{to}" katmanına birleştirilecek. Devam edilsin mi?', { list: src.map((n) => `"${n}"`).join(', '), to }), () => {
@@ -285,7 +306,7 @@ registerTool('laymrg', (ed) => tool(ed, (z) => {
     };
     const ask = () => pickOne(ed, z, {
       title, text: t('Hedef katmandaki nesneyi seçin'), keywords: [KW.name], onPick: (it) => go(it.e.layer),
-      onKeyword: () => { askNames(ed, z, { title, text: t('Hedef katman') }, (v) => (v.length ? go(v[0]) : ask())); return true; },
+      onKeyword: () => { askNames(ed, z, { title, text: t('Hedef katman'), blocked }, (v) => (v.length ? go(v[0]) : ask())); return true; },
     });
     ask();
   });
@@ -310,11 +331,11 @@ registerAction('laywalk', (ed) => {
   const h0 = H();
   if (!h0?.h || typeof document === 'undefined') return;
   if (walk) { walk.el.querySelector('select')?.focus(); return; }
-  const { h } = h0, model = h0.modelDoc, snap = snapshot(model), counts = countByLayer(model), always = new Set();
+  const { h } = h0, model = h0.modelDoc, known = new Set(model.layers.keys()), counts = countByLayer(model), always = new Set();
   const visible = (L) => !L.off && !L.frozen;
   const shown = new Set([...model.layers.values()].filter(visible).map((L) => L.name));
   const paint = () => { env(ed).refresh(); };
-  const show = () => { for (const x of walkEdits(model, shown, always)) Object.assign(model.layers.get(x.name), x.after); info(); paint(); };
+  const show = () => { setWalkView(model, walkView(known, shown, always)); info(); paint(); };
   const list = h('select', { multiple: true, size: '14', style: 'width:100%', 'aria-label': t('Katmanlar') });
   const q = h('input', { type: 'text', placeholder: t('Süz (* ? joker)') });
   const st = h('div', { class: 'muted' });
@@ -336,8 +357,8 @@ registerAction('laywalk', (ed) => {
     const names = [...shown].filter(empty);
     if (!names.length) return;
     removeLayers(env(ed), names, null, t('Katman sil: {list}', { list: names.join(', ') }));
-    names.forEach((n) => { shown.delete(n); snap.delete(n); });
-    fill();
+    names.forEach((n) => { shown.delete(n); known.delete(n); });
+    fill(); show();
   };
   list.addEventListener('change', () => { shown.clear(); for (const o of list.selectedOptions) shown.add(o.value); show(); });
   // çift tık: katman seçimden bağımsız hep gösterilir (AutoCAD'de adının başında *)
@@ -355,10 +376,10 @@ registerAction('laywalk', (ed) => {
   const close = (dead = false) => {
     if (!walk) return;
     walk = null; off(); el.remove();
+    setWalkView(model, null);
     if (dead) return;
-    const edits = diffFrom(model, snap);
-    for (const x of edits) Object.assign(model.layers.get(x.name), x.before);
-    if (keep.checked) paint(); else commitLayerEdits(env(ed), t('Katman gezgini'), edits);
+    // görünüm katman kayıtlarına hiç yazılmadı: geri yüklenecek bir şey yok; kutu kapalıysa son görünüm kalıcı olur
+    if (keep.checked || !commitLayerEdits(env(ed), t('Katman gezgini'), walkEdits(model, shown, always, known))) paint();
     ed.canvas?.focus?.();
   };
   walk = { el, close, pick: (n) => { shown.clear(); shown.add(n); show(); fill(); } };

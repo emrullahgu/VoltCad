@@ -1,12 +1,13 @@
 // Ü3.6 — Özellikler paleti (PROPERTIES, Ctrl+1): AutoCAD kategorileri, tür listesi, *FARKLI*, düzenlenebilir geometri.
 // Saf mantık: src/props/{common,registry,model}.js · denetimler: src/props/ui.js · belge: docs/features/ozellikler.md
-import { registerCommand, registerAction, registerSysvar, registerPropsPalette, registerInit, registerXdataField, registerDxfHeaderHook, registry, propsSections, getHost } from '../ext-api.js';
+import { registerCommand, registerAction, registerSysvar, registerPropsPalette, registerInit, registerXdataField, registerDxfFinalizer, registry, propsSections, getHost } from '../ext-api.js';
 import { t, tn } from '../i18n.js';
 import { isMod } from '../platform.js';
 import { propsModel, applyField } from '../props/model.js';
 import { editorCtx } from '../props/registry.js';
 import { fieldControl, numText, VARIES } from '../props/ui.js';
-import { colorText, currentVar, parseTrans, transOk, lwFromCel, celFromLw, LW_OPTIONS, BYLAYER, BYBLOCK, CURRENT_DEFAULTS } from '../props/common.js';
+import { colorText, colorOk, currentVar, parseTrans, transOk, lwFromCel, celFromLw, LW_OPTIONS, BYLAYER, BYBLOCK, CURRENT_DEFAULTS } from '../props/common.js';
+import { celFinalize } from '../props/dxfcel.js';
 import { SYSVARS, toNumber } from '../sysvars.js';
 import { LW_TABLE } from '../geometry.js';
 
@@ -24,10 +25,7 @@ cel('CELTYPE', { type: 'string', desc: t('Yeni nesnelerin çizgi tipi'), normali
 cel('CELTSCALE', { type: 'real', desc: t('Yeni nesnelerin çizgi tipi ölçeği'), normalize: (v) => { const n = toNumber(v); if (!(n > 0 && Number.isFinite(n))) throw new Error(t('CELTSCALE sıfırdan büyük olmalı')); return n; } });
 cel('CELWEIGHT', { type: 'int', desc: t('Yeni nesnelerin çizgi kalınlığı (mm/100; -1 ByLayer, -2 ByBlock, -3 varsayılan)'), normalize: (v) => { const n = toNumber(v); if (![-1, -2, -3, ...LW_TABLE].includes(n)) throw new Error(t('CELWEIGHT: -1, -2, -3 ya da {list}', { list: LW_TABLE.join(', ') })); return n; } });
 cel('CETRANSPARENCY', { type: 'string', desc: t('Yeni nesnelerin saydamlığı (ByLayer, ByBlock ya da 0–90)'), normalize: (v) => { const p = parseTrans(v); if (p == null) throw new Error(t('CETRANSPARENCY: ByLayer, ByBlock ya da 0–90')); return String(p); } });
-registerDxfHeaderHook((doc) => {
-  const s = +currentVar(doc, 'CELTSCALE'), w = +currentVar(doc, 'CELWEIGHT');
-  return [...(s !== 1 ? [['$CELTSCALE', [[40, String(s)]]]] : []), ...(w !== -1 ? [['$CELWEIGHT', [[370, String(w)]]]] : [])];
-});
+registerDxfFinalizer(celFinalize);
 // Nesne saydamlığı DXF'te VOLTCAD XDATA'sıyla gidip gelir (yazıcı 440 grup kodunu henüz yazmıyor)
 registerXdataField({
   key: 'transp', label: t('Saydamlık'),
@@ -88,7 +86,7 @@ function emptyPanel(H, redraw) {
   } }));
   const sv = (k) => (v) => { SYSVARS.set(k, v, { ctx: { doc: model, editor: ed, app }, source: 'setvar' }); model.dirty = true; };
   const general = [
-    ctl({ key: 'c-color', label: t('Renk'), kind: 'color', valid: (v) => typeof v === 'number' }, ed.currentColor, (v) => { ed.currentColor = v; }),
+    ctl({ key: 'c-color', label: t('Renk'), kind: 'color', valid: colorOk }, ed.currentColor, (v) => { ed.currentColor = v; }),
     ctl({ key: 'c-layer', label: t('Katman'), kind: 'layer' }, ed.currentLayer, (v) => { if (doc.layers.get(v)?.frozen) throw new Error(t('Donmuş katman geçerli yapılamaz.')); ed.currentLayer = v; H.renderLayers?.(); }),
     ctl({ key: 'c-ltype', label: t('Çizgi tipi'), kind: 'ltype' }, String(currentVar(model, 'CELTYPE')).toUpperCase(), sv('CELTYPE')),
     ctl({ key: 'c-ltscale', label: t('Çizgi tipi ölçeği'), kind: 'num', valid: (v) => v > 0 }, +currentVar(model, 'CELTSCALE'), sv('CELTSCALE')),

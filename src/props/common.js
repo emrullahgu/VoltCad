@@ -21,6 +21,8 @@ export function setColor(e, v) {
   if (typeof v === 'string') { e.colorIndex = 257; e.color = parseInt(v.slice(1), 16); } // 257: gerçek renk (geometry.js entColor)
   else { e.colorIndex = v; delete e.color; }
 }
+/** Geçerli rengin (sayı ya da '#rrggbb') yeni nesneye yazılacak alanları */
+export function colorProps(v) { const o = {}; setColor(o, v); return o; }
 export function colorText(v) { return v === 256 ? 'ByLayer' : v === 0 ? 'ByBlock' : String(v); }
 
 /** Çizgi kalınlığı: DWG indeksi (0–23), 29 ByLayer, 30 ByBlock, 31 Varsayılan */

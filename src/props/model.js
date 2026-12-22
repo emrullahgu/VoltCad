@@ -59,22 +59,28 @@ export function propsModel(ents, ctx, type = null) {
   return { title, types, type, count: sub.length, ents: sub, cats };
 }
 
+/** Özellik bu nesnede yok mu (get → NaN) */
+const lacks = (def, e, c) => { try { return Number.isNaN(def.get(e, c)); } catch { return true; } };
+
 /**
- * Alanı seçime uygular (tek geri alma adımı). type: yalnız bu türdekiler. Kilitli katmandaki nesneler atlanır.
+ * Alanı seçime uygular (tek geri alma adımı). type: yalnız bu türdekiler. Kilitli katmandaki nesneler ve özelliği hiç
+ * taşımayanlar (get → NaN; ör. ölçek yazılırken dolu tarama) atlanır; özelliği taşıyan bir nesne değeri reddederse hiçbiri değişmez.
  * → {n: değişen, locked: atlanan} | {error}
  */
 export function applyField(doc, ids, def, v, ctx, type = null) {
   if (!def?.set) return { error: t('{label} salt okunur', { label: def?.label ?? '' }) };
   const c = ctxOf({ doc, ...ctx });
   const todo = [];
-  let locked = 0;
+  const bad = { error: t('Geçersiz değer: {label}', { label: def.label }) };
+  let locked = 0, absent = 0;
   for (const id of ids) {
     const it = doc.items.get(id);
     if (!it || (type && it.e.type !== type)) continue;
     if (doc.isLocked(it)) { locked++; continue; }
-    if (def.valid && !def.valid(v, it.e, c)) return { error: t('Geçersiz değer: {label}', { label: def.label }) };
+    if (def.valid && !def.valid(v, it.e, c)) { if (!lacks(def, it.e, c)) return bad; absent++; continue; }
     todo.push(id);
   }
+  if (absent && !todo.length) return bad;
   const changes = [];
   for (const id of todo) {
     const before = structuredClone(doc.items.get(id).e), after = structuredClone(before);

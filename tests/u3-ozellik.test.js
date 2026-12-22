@@ -13,6 +13,7 @@ import { qselect, qprops, operatorsFor, similarIds, similarKey } from '../src/pr
 import { colorValue, setColor, transValue, setTrans, parseTrans, currentProps, lwIndex } from '../src/props/common.js';
 import { patternToDefLines, BUILTIN_PATTERNS } from '../src/hatchpat.js';
 import { matchProps, registerMatchHandler, defaultMatchSettings, MATCH_PROPS } from '../src/matchprop.js';
+import { dxfCurrentProps } from '../src/props/dxfcel.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 
 const EXT_DIR = new URL('../src/ext/', import.meta.url);
@@ -313,4 +314,87 @@ test('örnek DXF: bütün türlerde alanlar hatasız okunur; okunan değer geri 
     }
   }
   assert.ok(types.size >= 15, [...types].join()); assert.ok(n > 1000, String(n));
+});
+
+// ---------------------------------------------------------------- inceleme düzeltmeleri
+const near2 = (p, q) => { near(p.x, q[0], 1e-9); near(p.y, q[1], 1e-9); };
+const attIns = (o = {}, at = {}) => ({ type: 'INSERT', layer: '0', name: 'B', insertionPoint: { x: 0, y: 0, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0, ...o,
+  attribs: [{ type: 'ATTRIB', tag: 'NO', text: { text: '1', startPoint: { x: 10, y: 0 }, endPoint: { x: 0, y: 0 }, textHeight: 2, rotation: 0, ...at } }] });
+test('INSERT ölçeği paletten değişince öznitelikler de ölçeklenir: eşit, eşit olmayan, dönük, aynalı, ters OCS', () => {
+  let i = attIns(), a = i.attribs[0].text;
+  set(i, 'xScale', 3); near2(a.startPoint, [30, 0]); near(a.textHeight, 2); near(a.xScale, 3); // yalnız X: genişlik faktörü
+  set(i, 'yScale', 3); near2(a.startPoint, [30, 0]); near(a.textHeight, 6); near(a.xScale, 1);
+  set(i, 'zScale', 5); near(a.textHeight, 6);
+  // 90° dönük, kaydırılmış blok; eşit olmayan ölçek yerel eksenlerde
+  i = attIns({ insertionPoint: { x: 100, y: 50, z: 0 }, rotation: Math.PI / 2 }, { startPoint: { x: 98, y: 60 }, rotation: Math.PI / 2 }); a = i.attribs[0].text; // yerel (10, 2)
+  set(i, 'xScale', 2); near2(a.startPoint, [98, 70]); near(a.rotation, Math.PI / 2); near(a.xScale, 2);
+  set(i, 'yScale', 4); near2(a.startPoint, [92, 70]); near(a.textHeight, 8); near(a.xScale, 0.5);
+  // blokta dik duran yazı: yüksekliği X ölçeğinden etkilenir
+  i = attIns({}, { rotation: Math.PI / 2 }); a = i.attribs[0].text;
+  set(i, 'xScale', 3); near(a.textHeight, 6); near(a.xScale, 1 / 3); near(a.rotation, Math.PI / 2);
+  // işaret değişimi: konum aynalanır, yazı okunur kalır; geri alınca özgün
+  i = attIns({}, { startPoint: { x: 10, y: 3 }, endPoint: { x: 12, y: 3 }, halign: 1 }); a = i.attribs[0].text;
+  set(i, 'xScale', -2); near2(a.startPoint, [-20, 3]); near2(a.endPoint, [-24, 3]); near(Math.cos(a.rotation), 1); near(a.textHeight, 2); near(a.xScale, 2);
+  set(i, 'xScale', 1); near2(a.startPoint, [10, 3]); near2(a.endPoint, [12, 3]); near(a.xScale, 1);
+  // ters OCS (z = −1): öznitelik dünya koordinatında ya da kendi ters OCS'sinde; ikisi dünyada aynı yere gider
+  const z = { extrusionDirection: { x: 0, y: 0, z: -1 } }, base = { ...z, insertionPoint: { x: -100, y: 0, z: 0 }, rotation: Math.PI / 6 };
+  const w = attIns(base, { startPoint: { x: 90, y: 5 } }), o = attIns(base, { ...z, startPoint: { x: -90, y: 5 } });
+  for (const x of [w, o]) { set(x, 'xScale', 3); set(x, 'yScale', 2); }
+  const c = Math.cos(Math.PI / 6), s = 0.5, lx = (10 * c + 5 * s) * 3, ly = (-10 * s + 5 * c) * 2, ox = lx * c - ly * s - 100, oy = lx * s + ly * c;
+  near2(o.attribs[0].text.startPoint, [ox, oy]); near2(w.attribs[0].text.startPoint, [-ox, oy]);
+});
+test('INSERT ölçeği: rastgele blokta öznitelik konumu blok dönüşümüyle aynı; düz (text: dize) öznitelik; Hızlı Özellikler ile eşit', () => {
+  const T = (i, p) => { const r = i.rotation, x = p[0] * i.xScale, y = p[1] * i.yScale; return [i.insertionPoint.x + x * Math.cos(r) - y * Math.sin(r), i.insertionPoint.y + x * Math.sin(r) + y * Math.cos(r)]; };
+  const i = { type: 'INSERT', name: 'B', insertionPoint: { x: 7, y: -3 }, xScale: 2, yScale: -1.5, zScale: 1, rotation: 0.7, attribs: [{ type: 'ATTRIB', tag: 'A', text: 'x', textHeight: 1, rotation: 0.7 }] };
+  const [x, y] = T(i, [4, 9]); i.attribs[0].startPoint = { x, y };
+  for (const [k, v] of [['xScale', -5], ['yScale', 0.25], ['xScale', 1.2]]) { set(i, k, v); near2(i.attribs[0].startPoint, T(i, [4, 9])); assert.ok(i.attribs[0].textHeight > 0); }
+});
+
+test('applyField: özelliği taşımayan nesne düzenlemeyi durdurmaz; taşıyan reddederse ya da hiçbirinde yoksa hata', () => {
+  const doc = new CadDocument(), p = BUILTIN_PATTERNS.get('ANSI31');
+  const pat = () => ({ type: 'HATCH', layer: '0', patternName: 'ANSI31', solidFill: 0, patternType: 1, patternAngle: 0, patternScale: 1, definitionLines: patternToDefLines(p, {}), boundaryPaths: [] });
+  const ids = doc.addEntities('x', [pat(), { type: 'HATCH', layer: '0', patternName: 'SOLID', solidFill: 1, patternType: 1, definitionLines: [], boundaryPaths: [] }]);
+  const f = field('HATCH', 'pscale'), n = doc.undoStack.length;
+  assert.deepEqual(applyField(doc, ids, f, 2, {}, 'HATCH'), { n: 1, locked: 0 });
+  assert.equal(doc.items.get(ids[0]).e.patternScale, 2); assert.equal(doc.items.get(ids[1]).e.patternScale, undefined);
+  assert.equal(applyField(doc, ids, field('HATCH', 'pangle'), 30, {}, 'HATCH').n, 1);
+  assert.ok(applyField(doc, ids, f, -1, {}, 'HATCH').error); assert.ok(applyField(doc, [ids[1]], f, 2, {}, 'HATCH').error);
+  assert.equal(doc.undoStack.length, n + 2);
+  // parça genişlikleri farklı polyline (get → NaN) genişlik kabul eder: atlanmaz
+  const v = [{ x: 0, y: 0, startWidth: 1, endWidth: 2 }, { x: 5, y: 0 }], [q] = doc.addEntities('y', [{ type: 'LWPOLYLINE', layer: '0', flag: 0, vertices: v }]);
+  assert.equal(applyField(doc, [q], field('LWPOLYLINE', 'width'), 3, {}).n, 1);
+});
+
+test('geçerli renk gerçek renk olabilir: yeni nesne ve sembol colorIndex 257 + color taşır', () => {
+  const { ed } = mk();
+  ed.currentColor = '#ff8000';
+  const p = ed.newEntityProps(); assert.equal(p.colorIndex, 257); assert.equal(p.color, 0xff8000); assert.equal(colorValue(p), '#ff8000');
+  ed.run('symbol:' + 'LAMBA'); const e = ed.tool.ent([0, 0]); assert.equal(colorValue(e), '#ff8000'); ed.cancel();
+  ed.currentColor = 3; assert.equal(ed.newEntityProps().colorIndex, 3); assert.equal('color' in ed.newEntityProps(), false);
+});
+
+test('CELTYPE / CELTSCALE / CELWEIGHT DXF gidiş-dönüşü; kullanılmayan çizgi tipi tabloya girer', async () => {
+  const M = await import('../node_modules/@mlightcad/libredwg-web/dist/libredwg-web.js');
+  const { parseDrawing } = await import('../src/parsecore.js');
+  const lib = await M.LibreDwg.create(fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm', import.meta.url)));
+  const trip = (doc) => { const txt = writeDxf2004(doc), u = new TextEncoder().encode(txt), r = parseDrawing(lib, M, 'a.dxf', u.buffer), d = new CadDocument(); d.load(r.db || r, 'a'); return { txt, d }; };
+  const { doc } = mk();
+  doc.addEntities('x', [line(0, 0, 10, 0)]);
+  setSysvar('CELTYPE', 'DASHED'); setSysvar('CELTSCALE', 2.5); setSysvar('CELWEIGHT', 50);
+  const { txt, d } = trip(doc);
+  assert.match(txt, /\$CELTYPE\s+6\s+DASHED/); assert.equal((txt.match(/\n\s*2\r\nDASHED\r/g) || []).length, 1);
+  assert.deepEqual(currentProps(d), { lineType: 'DASHED', lineTypeScale: 2.5, lineweight: 11 });
+  doc.addEntities('y', [line(0, 5, 10, 5, { lineType: 'DASHED' })]); // kullanılıyorsa ikinci kayıt yok
+  assert.equal((writeDxf2004(doc).match(/\n\s*2\r\nDASHED\r/g) || []).length, 1);
+  setSysvar('CELTYPE', 'ByBlock'); setSysvar('CELTSCALE', 1); setSysvar('CELWEIGHT', -3);
+  assert.deepEqual(currentProps(trip(doc).d), { lineType: 'BYBLOCK', lineweight: 31 });
+  setSysvar('CELTYPE', 'ByLayer'); setSysvar('CELWEIGHT', -1);
+  assert.deepEqual(currentProps(trip(doc).d), {});
+});
+test('dxfCurrentProps: yalnız HEADER okunur, kod sayfası ve \\U+ çözülür, geçersiz değer atlanır', () => {
+  const hdr = (ver, body) => `0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\n${ver}\n9\n$DWGCODEPAGE\n3\nANSI_1254\n${body}0\nENDSEC\n9\n$CELTSCALE\n40\n9\n`;
+  const b = (s) => Uint8Array.from(Buffer.from(s, 'latin1'));
+  assert.deepEqual(dxfCurrentProps(b(hdr('AC1015', '9\n$CELTYPE\n6\n\xD6zel\\U+0131x\n9\n$CELTSCALE\n40\n0.5\n9\n$CELWEIGHT\n370\n35\n'))), { CELTYPE: 'ÖZELIX', CELTSCALE: 0.5, CELWEIGHT: 35 });
+  assert.deepEqual(dxfCurrentProps(new TextEncoder().encode(hdr('AC1032', '9\n$CELTYPE\n6\nÇift\n9\n$CELTSCALE\n40\n0\n9\n$CELWEIGHT\n370\n51\n'))), { CELTYPE: 'ÇIFT' });
+  assert.deepEqual(dxfCurrentProps(new Uint8Array(3)), {});
 });

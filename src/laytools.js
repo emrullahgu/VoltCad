@@ -180,18 +180,14 @@ export function countByLayer(model) {
 }
 
 // ------------------------------------------------------------------ LAYWALK
-/** Gösterilecek katmanlar: seçilenler ∪ her zaman gösterilenler açık/çözük, ötekiler kapalı */
-export function walkEdits(doc, shown, always = new Set()) {
-  return layerEdits(doc, (L) => (shown.has(L.name) || always.has(L.name) ? { off: false, frozen: false } : { off: true }));
+/** Görünümü kalıcı yapan düzenlemeler: seçilenler ∪ her zaman gösterilenler açık/çözük, (known içindeki) ötekiler kapalı */
+export function walkEdits(doc, shown, always = new Set(), known = null) {
+  return layerEdits(doc, (L) => (shown.has(L.name) || always.has(L.name) ? { off: false, frozen: false } : !known || known.has(L.name) ? { off: true } : null));
 }
-/** Kapsamdaki katmanın durumu (LAYWALK kapanışında geri yükleme için) */
-export const snapshot = (doc) => new Map([...doc.layers.values()].map((L) => [L.name, pick(L)]));
-/** Anlık görüntüden bugüne düzenlemeler (LAYWALK "çıkışta geri yükle" kapalıyken tek geri alma adımı) */
-export function diffFrom(doc, snap) {
-  const out = [];
-  for (const L of doc.layers.values()) { const b = snap.get(L.name), a = pick(L); if (b && FIELDS.some((k) => a[k] !== b[k])) out.push({ name: L.name, before: b, after: a }); }
-  return out;
-}
+/** Geçici görünüm: known (panel açılırken var olan) katmanlar ad → görünür mü. Sonradan eklenen katman kendi durumunda kalır */
+export const walkView = (known, shown, always = new Set()) => new Map([...known].map((n) => [n, shown.has(n) || always.has(n)]));
+/** Geçici görünümü uygular (null: kaldırır). Katman tablosu değişmez; paftalar aynı tabloyu paylaştığı için birlikte etkilenir */
+export function setWalkView(doc, view) { if (view) doc.layers.walk = view; else delete doc.layers.walk; }
 
 /** Kilitli katman soldurma çarpanı (LAYLOCKFADECTL: 1–90 yüzde; 0 ve eksi değer: kapalı) */
 export const lockFade = (v) => (v > 0 ? 1 - Math.min(90, v) / 100 : 1);

@@ -18,7 +18,9 @@ AutoCAD'deki gibi salt okunur olanlar: çizginin boyu, açısı ve Delta değerl
 
 Polyline, 3B polyline, spline, 2B katı ve 3B yüzde **köşe gezgini** (◀ n ▶) geçerli köşeyi seçer; X/Y/Z alanları o köşeyi düzenler.
 
-Klavye: **Enter** uygular ve alanda kalır, **Tab** uygular ve sıradaki alana geçer, **Esc** yazılanı bırakıp çizime döner. Ondalık ayırıcı virgül ya da nokta olabilir. Konum ve açılar etkin UCS'ye göredir. Kilitli katmandaki nesneler değiştirilmez ve kaç tane atlandığı bildirilir.
+Klavye: **Enter** uygular ve alanda kalır, **Tab** uygular ve sıradaki alana geçer, **Esc** yazılanı bırakıp çizime döner. Ondalık ayırıcı virgül ya da nokta olabilir. Konum ve açılar etkin UCS'ye göredir. Kilitli katmandaki nesneler değiştirilmez ve kaç tane atlandığı bildirilir. Özelliği taşımayan nesneler (ör. ölçek yazılırken seçimdeki dolu tarama) atlanır.
+
+Bloğun X/Y ölçeği değişince öznitelikleri de blok eksenlerinde birlikte ölçeklenir: yazı yüksekliği Y, genişlik faktörü X/Y oranını izler; eksi ölçekte konum aynalanır, yazı okunur kalır.
 
 ### Hızlı Özellikler
 
@@ -54,7 +56,7 @@ Kaynak nesne (önceden tek nesne seçiliyse o), sonra hedefler: tık ya da boş 
 | `CELWEIGHT` | Çizgi kalınlığı: −1 ByLayer, −2 ByBlock, −3 varsayılan, 0–211 (mm/100) | −1 |
 | `CETRANSPARENCY` | Saydamlık: ByLayer, ByBlock, 0–90 | ByLayer |
 
-Çizimle birlikte `.vcad`'de saklanırlar. DXF başlığına `$CELTSCALE` ve `$CELWEIGHT` yazılır; LibreDWG başlıkta bu değerleri vermediği için DWG/DXF açılınca varsayılana dönerler. `SELECTSIMILARMODE`, `QPMODE`, `QPLOCATION`, `LAYLOCKFADECTL` kullanıcı tercihidir. `OPMSTATE` paletin açık olup olmadığını verir (salt okunur).
+Çizimle birlikte `.vcad`'de saklanırlar. DXF 2004 başlığında `$CELTYPE`, `$CELTSCALE` ve `$CELWEIGHT` olarak yazılır ve DXF açılınca geri okunur (`src/props/dxfcel.js`); `CETRANSPARENCY` DXF'e yazılmaz. LibreDWG başlıkta bu değerleri vermediği için DWG açılınca varsayılana dönerler. Gömülü yazı ya da şekil içeren bir çizgi tipi çizimde hiç kullanılmıyorsa `$CELTYPE` ByLayer yazılır. Geçerli renk gerçek renk de olabilir (**Renk seç…**); renk çizimle saklanmaz. `SELECTSIMILARMODE`, `QPMODE`, `QPLOCATION`, `LAYLOCKFADECTL` kullanıcı tercihidir. `OPMSTATE` paletin açık olup olmadığını verir (salt okunur).
 
 ## Geliştirici için
 
