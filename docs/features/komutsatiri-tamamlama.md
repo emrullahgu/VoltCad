@@ -106,7 +106,7 @@ Geçmiş, kullanım sayıları, öğrenilen düzeltmeler ve ayarlar yalnız bu c
 
 ## Sınırlar
 
-- Ctrl+9 ile komut satırını gizleme ve yüzen komut satırı yok.
+- Komut satırını gizleme (Ctrl+9), yüzdürme ve yapıştırma: [dock](dock.md).
 - Komut içi girdi geçmişi istem türüne göre ayrılmaz (AutoCAD nokta ve mesafe girdilerini ayrı tutar).
 - İçerik aramasında tarama desenleri, yazı ve ölçü stilleri yok.
 - Liste satırında simge yerine kısa tür etiketi gösterilir.

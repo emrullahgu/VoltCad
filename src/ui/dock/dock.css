@@ -114,6 +114,7 @@ body.cmd-closed .cmd-recent, body.cmd-closed .bottom .cmd-grip, body.cmd-closed 
 
 /* temiz ekran (CLEANSCREENON): üst çubuk, araç çubuğu ve paletler gizlenir; komut satırı ve durum çubuğu kalır */
 body.clean-screen .topbar, body.clean-screen .toolbar { display: none; }
+body.clean-screen > .workspace { grid-row: 2; } body.clean-screen > .bottom { grid-row: 3; }
 body.clean-screen:not(.dock-on) .workspace { grid-template-columns: minmax(0, 1fr); }
 body.clean-screen .dock-rail, body.clean-screen .dock-strip { display: none; }
 

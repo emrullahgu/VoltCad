@@ -109,6 +109,8 @@ function mount({ render }) {
   btn.addEventListener('click', () => setClean(!isClean()));
   document.getElementById('toggleGroup')?.append(btn);
   new MutationObserver(() => btn.classList.toggle('on', isClean())).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  // dar düzende (≤ 900 px) Modüller, uzun sekme şeridinin başında bulunsun
+  document.querySelector('#panel .tab[data-tab="props"]')?.after(document.querySelector('#panel .tab[data-tab="x-modules"]'));
   D = createDock({
     catalog: getCatalog(), render, showMenu, toast, web,
     load: () => { try { return JSON.parse(localStorage.getItem(DOCK_KEY) || 'null'); } catch { return null; } },

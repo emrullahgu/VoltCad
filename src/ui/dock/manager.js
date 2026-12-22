@@ -54,6 +54,7 @@ export function createDock(o) {
     zones[z] = el('div', { class: 'dock-zone', 'data-zone': z, hidden: true });
     zones[z].append(splitter(z));
     strips[z] = el('div', { class: 'dock-strip', 'data-zone': z, hidden: true, role: 'toolbar', 'aria-label': t('Gizlenen paletler') });
+    strips[z].addEventListener('pointerleave', () => { if (fly) leave(fly.sid); }); // düğmeler yeniden çizilse de
   }
   const rail = el('nav', { class: 'dock-rail', 'aria-label': t('Paletler') });
   const floats = el('div', { class: 'dock-floats' });
