@@ -373,6 +373,8 @@ test('ACAD_TABLE → INSERT: tablo işareti (Bul/Değiştir tablo hücresi sayar
   d.blocks.set('*T1', { name: '*T1', basePoint: { x: 0, y: 0, z: 0 }, entities: [line()] });
   const ins = tableToInsert(d, { type: 'ACAD_TABLE', name: '*T1', layer: '0', startPoint: { x: 1, y: 2, z: 0 } });
   assert.equal(ins._table, true); assert.match(ins.name, /^\*U/);
+  d.addEntities('x', [ins]);
+  assert.equal(ents(open(writeDxf2004(d)), 'INSERT')[0]._table, true, 'işaret DXF gidiş-dönüşünde kalır');
 });
 
 test('EXPLODE: eşit olmayan ölçekli blokta OLE, resim ve maske kaybolmaz; dönüştürülmüş nesne kalır', () => {

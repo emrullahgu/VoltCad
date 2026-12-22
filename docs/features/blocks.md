@@ -112,7 +112,7 @@ Bütün komutlar inceleme modunda **yasaktır** (`src/review/mode.js REVIEW_DENY
 ## Entegrasyon (başka oturumların dosyaları)
 
 - `src/editor.js` `COMMANDS`: `B` / `BLOCK` / `BLOK` → `blockdlg`, `I` / `INSERT` / `EKLE` → `insertdlg` yapılabilir. Komut satırından hızlı blok için `-BLOCK` → `block` eklenmeli. `case 'purge'` başına `if (EXT.actions.purgedlg) { EXT.actions.purgedlg(this, app); return; }` eklenebilir (OVERKILL kancası gibi).
-- `src/dxf2004.js` BLOCK_RECORD (satır ≈170) ve BLOCK (≈544): `units` → BLOCK_RECORD 70, `explodable` → 280 (1/0), `scaleUniform` → 281, `description` → BLOCK 4. Açıklayıcı blok için AcadAnnotative genişletilmiş verisi gerekir. DXF/DWG okuyucu (`src/dxf/**`, `src/dwg/**`) bu alanları aynı adlarla blok nesnesine koyarsa diyaloglar ve X kancası doğrudan çalışır.
+- Blok alanları dosyaya bağlandı (`src/dxf/tableprops.js`): `description` → BLOCK 4; `units`, `explodable`, `scaleUniform` → R2007+ kaynakta BLOCK_RECORD 70 / 280 / 281. Bu gruplar DXF 2004'te yoktur: birim AutoCAD'in `ACAD` "DesignCenter Data" XDATA'sına, diğer ikisi `VOLTCAD` XDATA'sına yazılır. DWG'den birim ve parçalanabilirlik yalnız R2007+ dosyada okunur. Açıklayıcı blok (AcadAnnotative) DXF'e henüz yazılmaz.
 - Çekirdek `PURGE` taraması (`src/modify.js purgeInfo`) artık model + bütün paftalara bakar; önceden paftada kullanılan tanımları silebiliyordu. Bu komut hâlâ geri alınamaz; `purgedlg`'ye yönlendirme önerilir.
 - Çekirdek `PURGE`, BEDIT gizleme süzgecinden etkilenmez.
 

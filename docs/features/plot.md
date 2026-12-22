@@ -136,16 +136,21 @@ kâğıt birimini bir mm (ya da inç) basar. Alan "Pafta" ve "Ortala" kapalıyke
 alanın köşesine (+ kaydırma) gelir; "Ortala" açıkken pafta sınırları kâğıda ortalanır. "Tümü" kâğıt nesneleriyle birlikte
 görünüm pencerelerini de kapsar. Yeni çizim yüklenince önceki çizimin ayarları silinir.
 
-### DXF / DWG kancası (dosya uyumluluğu birimi bağlar)
+### DXF / DWG bağlantısı
+
+Bağlı: `src/dxf2004.js` LAYOUT ve PLOTSETTINGS kayıtlarını bu işlevlerle yazar, `src/dxf/tableprops.js` DXF metninden okur, kaynak
+yaması (`src/dxf/patchwriter.js`) yalnız değişen grupları değiştirir. AutoCAD'de karşılığı olmayan alanlar (çerçeve, antet, başlık
+metinleri, SVG çıktısı, çizgi kalınlığı) kaydın `VOLTCAD` XDATA'sındadır.
+
 
 - `pageSetupToPlotSettings(ayar, {unitMm, isModel, paperSpace})` → `[[kod, değer], …]`: AcDbPlotSettings alt sınıf grupları
-  (1, 2, 4, 6, 40–49, 140–143, 70, 72–78, 7, 147–149). DXF yazarı her LAYOUT nesnesinde A3 şablonu yerine bunu yazmalı.
+  (1, 2, 4, 6, 40–49, 140–143, 70, 72–78, 7, 147–149). DXF yazarı kayıtlı ayarı olan her LAYOUT nesnesinde A3 şablonu yerine bunu yazar.
 - `pageSetupFromPlotSettings(gruplar | nesne, {unitMm, paperSpace})` → ayar. `[[kod, değer]]`, `{kod: değer}` ya da
   `src/dwg/r2000.js` LAYOUT nesnesi (`pageName, printer, plotFlags, mLeft … plotOrigin, winMin, winMax, realUnits,
   drawUnits, styleSheet, scaleType`) kabul edilir.
 - `docPageSetups(doc)` / `setDocPageSetups(doc, veri)`: belge deposu.
 - Yükleme kancası (`src/ext/plot.js`): `db.layouts[i]` PLOTSETTINGS alanları taşıyorsa (ya da `plotSettings`
-  nesnesi) o paftanın sayfa ayarı otomatik kurulur. libredwg bugün bu alanları vermiyor.
+  nesnesi) o paftanın sayfa ayarı otomatik kurulur. DXF'te bu alanlar ham metinden gelir; DWG'de libredwg vermez.
 - Model için `unitMm` = 1 çizim biriminin mm karşılığı; pafta için `paperSpace: true`. Ölçek: 143/142 = N · kâğıtMm / unitMm
   (kâğıtMm: grup 72 = 0 → 25,4). Standart ölçek 16 yalnız bu oran 1 iken yazılır.
 - Kenar boşlukları (40–43) ortamın kenarlarıdır; grup 73'e göre çizimin kenarlarına döndürülür. "Kâğıt alanını en son çiz"
@@ -167,8 +172,10 @@ offset, upsideDown, lwScale, colorMode ('color' | 'mono' | 'gray'), plotStyle(p,
 
 ## Bilinen sınırlar
 
-- DXF / DWG kaydında katmanın "Yazdırma" bayrağı (290) ve sayfa ayarları henüz yazılmaz; .vcad'de ikisi de korunur. DXF
-  olarak kaydedilip yeniden açılan çizimde NoPlot katmanlar yazdırılır duruma döner.
+- Katmanın "Yazdırma" bayrağı DXF 2004 ve DWG R2000 kaydında yazılır (290). Sayfa ayarları DXF'te gidip gelir (model, paftalar ve
+  adlandırılmış ayarlar). DWG R2000 kaydında yalnız LAYOUT içindeki ayar yazılır; libredwg-web bu alanları vermediğinden DWG'den
+  geri okunmaz.
+- Hiç ayarlanmamış sayfa ayarı (yazıcı adı boş ya da modelde `none_device`) okunmaz: VoltCAD'in varsayılanı geçerli kalır.
 - PUBLISH (tüm paftalar) çekirdekteki eski hesabı kullanır: pafta ölçülerini mm sayar, inç paftayı A4'e sığdırır (Ü4.6 birimi).
 - Gölgeli / gizli çizgi / tarama yazdırması yok; ayar saklanır, çizim tel kafes basılır (diyalog uyarır).
 - `view` alanı (adlandırılmış görünüm) henüz bağlı değil; ekran görünümü kullanılır.

@@ -68,9 +68,7 @@
   "varlık:XLINE": 1,
   "xdata:VOLTCAD": 27
  },
- "fikstur/fikstur-temel.dxf|dxf2004": {
-  "indirgeme:LEADER→LWPOLYLINE": 1
- },
+ "fikstur/fikstur-temel.dxf|dxf2004": {},
  "samples/example_2000.dwg|dwg-inplace": {},
  "samples/example_2000.dwg|dwg2000-js": {
   "dönüşüm:MULTILEADER→LEADER": 1,
@@ -273,26 +271,7 @@
   "xdata:ACAD_OBJECT_CHANGE_GUID": 2,
   "xdata:ACAD_STEPID": 1
  },
- "samples/example_2000.dxf|dxf2004": {
-  "dönüşüm:MULTILEADER→LEADER": 1,
-  "geometri:MTEXT": 1,
-  "geometri:POINT": 5,
-  "geometri:SOLID": 2,
-  "indirgeme:MLINE→LWPOLYLINE": 1,
-  "metin:2675,62": 1,
-  "metin:test": 2,
-  "metin:xx": 5,
-  "varlık:ACAD_TABLE": 1,
-  "varlık:ARC": 3,
-  "varlık:ARC_DIMENSION": 1,
-  "varlık:DIMENSION": 1,
-  "varlık:LINE": 34,
-  "varlık:MTEXT": 8,
-  "varlık:POINT": 4,
-  "varlık:SOLID": 2,
-  "varlık:VIEWPORT": 2,
-  "xdata:ACAD": 9
- },
+ "samples/example_2000.dxf|dxf2004": {},
  "samples/example_2018.dwg|dwg-inplace": {},
  "samples/example_2018.dwg|dwg2000-js": {
   "dönüşüm:MULTILEADER→LEADER": 1,
@@ -424,13 +403,7 @@
   "varlık:TEXT": 1,
   "varlık:VIEWPORT": 3
  },
- "samples/layout_test.dxf|dxf2004": {
-  "blok:_ARCHTICK": 1,
-  "blok:_CLOSEDBLANK": 1,
-  "blok:_CLOSEDFILLED": 1,
-  "varlık:LWPOLYLINE": 2,
-  "varlık:SOLID": 1
- },
+ "samples/layout_test.dxf|dxf2004": {},
  "samples/test3d.dxf|dwg2000-js": {},
  "samples/test3d.dxf|dwg2000-wasm": {},
  "samples/test3d.dxf|dxf-r12": {

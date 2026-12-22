@@ -1,11 +1,13 @@
 // DXF uyumluluğu: VOLTCAD XDATA, yerel ARC_DIMENSION, tablo → anonim blok + INSERT (mantık: src/dxfcompat.js).
 // Komutlar: XDLIST / XVERI (seçili nesnelerin DXF verisi), DXFUYUM (çizim geneli özet; Araçlar menüsünde de var).
 import { t, tn } from '../i18n.js';
-import { registerCommand, registerAction, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, getHost, registry } from '../ext-api.js';
+import { registerCommand, registerAction, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, registerXdataField, getHost, registry } from '../ext-api.js';
 import { dxfWriters, dxfFinalize, restoreFromDxf, entityXdataItems, dynamicIndex, dxfFormOf, foreignAppNames, compatSummary, arcLenGeom, APPID } from '../dxfcompat.js';
 
 for (const fn of dxfWriters) registerDxfWriter(fn);
 registerDxfFinalizer(dxfFinalize);
+// tablo kökenli INSERT + *U bloğu: işaret DXF gidiş-dönüşünde de kalır (Bul/Değiştir tablo hücresi sayar)
+registerXdataField({ key: '_table', label: t('Tablo işareti'), get: (e) => (e._table === true && e.type === 'INSERT') || e.type === 'ACAD_TABLE' ? '1' : '', set: (e, v) => { if (e.type === 'INSERT' && v === '1') e._table = true; } });
 
 let lastRestore = null;
 const restoreText = (r) => [r.fields && tn('{n} VoltCAD alanı', r.fields), r.dynamic && tn('{n} dinamik blok', r.dynamic), r.arcDims && tn('{n} yay uzunluğu ölçüsü', r.arcDims), r.tables && tn('{n} tablo', r.tables)].filter(Boolean).join(', ');
