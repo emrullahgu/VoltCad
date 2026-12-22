@@ -200,4 +200,4 @@ npm run dist:all     # üçü birden — pratikte yalnız macOS'ta (Windows hede
 
 ### Simge
 
-`build/icon.png` 512×512 pikseldir; `electron-builder` bundan macOS `.icns`, Windows `.ico` ve Linux simgelerini üretir. 512 piksel macOS için asgari boyuttur; Retina Dock/Finder görünümü için 1024×1024 bir PNG önerilir.
+`build/icon.png` 1024×1024 pikseldir; `electron-builder` bundan macOS `.icns` ve Linux simgelerini üretir. Windows `build/icon.ico` kullanır: 48 px ve altı yazısız, üstü yazılı simge. Hepsi `npx electron tools/marka-ikonlar.cjs` ile yeniden üretilir.

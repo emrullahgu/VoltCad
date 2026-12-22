@@ -54,3 +54,9 @@ export function displayColor(hex, darkBg) {
   if (darkBg && hex === '#000000') return '#ffffff';
   return hex;
 }
+
+/** Katman rengini değiştirir. aci (ikiz indeks ipucu, ör. 10 ↔ 1) eski renge aittir: verilmezse silinir */
+export function setLayerColor(L, hex, aci = null) {
+  L.color = hex;
+  if (ACI_TWIN.has(aci)) L.aci = aci; else delete L.aci;
+}

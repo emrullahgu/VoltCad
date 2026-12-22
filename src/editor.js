@@ -112,6 +112,8 @@ export const COMMANDS = {
 };
 
 // switch (Editor.run) içinde doğrudan işlenen iç komut adları
+const newerCommand = (name, up) => name === 'text' ? (up === 'DT' || up === 'TEXT' || up === 'YAZI' ? 'dtext' : 'mtextnew')
+  : name === 'block' ? 'blockdlg' : name === 'insert' ? 'insertdlg' : null;
 const BUILTIN_RUN = new Set(['undo', 'redo', 'zoomext', 'erase', 'explode', 'insert', 'plot', 'panel', 'boq', 'circuit', 'elreport', 'titleblock', 'image', 'dimstyle', 'cshow', 'dynblock', 'view3d', 'layoutnew', 'table', 'xattach', 'aliasedit', 'reverse', 'list', 'overkill', 'purge', 'draworder']);
 
 /** İç komut adı tanınıyor mu (yerleşik, araç, eklenti eylemi/aracı, kısıtlama, sembol) */
@@ -767,7 +769,7 @@ export class Editor {
     const al = pw.builtin ? null : this.app.aliases?.[up];
     if (al) { up = al.toUpperCase(); cmdRaw = al; }
     else if (!COMMANDS[up] && !EXT.commands[up] && !isKnownCommand(cmdRaw)) { const pg = lookupDefault(up); if (pg) { up = pg; cmdRaw = pg; } } // acad.pgp
-    const name = resolveCommand(cmdRaw, up);
+    let name = resolveCommand(cmdRaw, up);
     const app = this.app;
     this.cmdFlags = pw; // -KOMUT: komut satırı sürümü (pw.dash)
     if (!this._transRun) SEL.replaceCommand(this); // Ü3.1: yarıda kalan TAŞI/KOPYALA'nın seçimi yeni komuta geçmez
@@ -777,6 +779,8 @@ export class Editor {
       if (app.lispCommand?.(undef)) { this.lastCommand = undef; return; }
       app.message(t('Bilinmeyen komut: "{cmd}"', { cmd: up }), true); return;
     }
+    // T/MT → MTEXT, DT/TEXT → DTEXT, B → blok penceresi, I → ekle penceresi; -B / -I eski (penceresiz) akışta kalır
+    if (!pw.dash) { const nw = newerCommand(name, up); if (nw && (EXT.tools[nw] || EXT.actions[nw])) name = nw; }
     this.cancel(true);
     if (name === 'cancel') { this.cancel(); return; } // ESC takma adı: temiz durum; son komut değişmez
     if (app.inLayout && ['panel', 'light', 'xattach', 'image', 'hatch', 'areapick'].includes(name)) {
@@ -870,6 +874,7 @@ export class Editor {
         return;
       }
       case 'purge': {
+        if (EXT.actions.purgedlg) { EXT.actions.purgedlg(this, app); return; }
         const info = purgeInfo(this.doc, [this.currentLayer]);
         if (!info.layers.length && !info.blocks.length) { app.message(t('Temizlenecek kullanılmayan katman/blok yok')); return; }
         app.confirm?.(t('Kullanılmayanları temizle'), t('{layers} katman, {blocks} blok tanımı silinecek:\n{names}{more}', { layers: info.layers.length, blocks: info.blocks.length, names: [...info.layers, ...info.blocks].slice(0, 30).join(', '), more: info.layers.length + info.blocks.length > 30 ? '…' : '' }), t('Temizle')).then((ok) => {

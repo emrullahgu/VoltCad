@@ -4,7 +4,7 @@ import { translate, rotate, mul, scale } from './geometry.js';
 import { transformEntity } from './document.js';
 import { ensureSymbolBlock, SYMBOLS } from './symbols.js';
 import { explodeEntity } from './modify.js';
-import { ACI } from './colors.js';
+import { ACI, setLayerColor } from './colors.js';
 import { runUndoTokens } from './undomem.js';
 import { parseModeList } from './snaps.js';
 import { parseOnOff, parseSnapGridOpt } from './tracking.js'; // Ü1.8
@@ -41,6 +41,13 @@ export function parseScript(text) {
       continue;
     }
     if (ch === ' ' || ch === '\n') { toks.push(cur); cur = ''; i++; continue; }
+    if (cur === '' && ch === '"') { // tırnaklı değer ("Oda planı.dwg"): içindeki boşluk Enter sayılmaz; tırnaklar değere girmez
+      const j = lines.indexOf('"', i + 1), nl = lines.indexOf('\n', i);
+      const after = lines[j + 1];
+      if (j > i && (nl < 0 || j < nl) && (after === undefined || after === ' ' || after === '\n')) {
+        toks.push(lines.slice(i + 1, j)); i = j + 2; continue;
+      }
+    }
     cur += ch; i++;
   }
   if (cur) toks.push(cur);
@@ -318,7 +325,7 @@ export class CommandEngine {
           if (k === 'M' || k === 'MAKE') { const v = await this.text(); this.doc.addLayer(v); ed.currentLayer = v; }
           else if (k === 'S' || k === 'SET') { const v = await this.text(); if (!this.doc.layers.has(v)) throw new LispError(t('katman yok: {name}', { name: v })); ed.currentLayer = v; }
           else if (k === 'N' || k === 'NEW') for (const v of await names()) this.doc.addLayer(v);
-          else if (k === 'C' || k === 'COLOR') { const col = colorOf(await this.text()); const ls = match(await names()); for (const L of ls) L.color = ACI[col] || L.color; }
+          else if (k === 'C' || k === 'COLOR') { const col = colorOf(await this.text()); const ls = match(await names()); for (const L of ls) if (ACI[col]) setLayerColor(L, ACI[col], col); }
           else if (k === 'LT' || k === 'LTYPE') { const lt = (await this.text()).toUpperCase(); for (const L of match(await names())) L.lt = lt; }
           else if (k === 'ON') for (const L of match(await names())) L.off = false;
           else if (k === 'OFF') for (const L of match(await names())) L.off = true;

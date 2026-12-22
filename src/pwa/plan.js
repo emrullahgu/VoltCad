@@ -15,7 +15,7 @@ export const SW_PRECACHE_EXCLUDE = /(^|\/)wasm\/occt\//;
 export const PLAN_IGNORE = [/\.map$/, /(^|\/)sw\.js$/, /(^|\/)pwa-plan\.json$/, /^locales\//, /\.(md|txt)$/i, SW_PRECACHE_EXCLUDE];
 /** Her zaman çekirdekte olan kabuk dosyaları (public/ içeriği paket listesinde görünmez) */
 export const SHELL_FILES = Object.freeze([
-  './', 'index.html', 'manifest.webmanifest', 'favicon.svg',
+  './', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'voltcad-yazi.svg', 'voltcad-logo.svg',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon-180.png',
 ]);
 /** İlk ziyaret bütçesi (bayt). Ölçüm yöntemi: docs/features/pwa.md §Ölçüm */
