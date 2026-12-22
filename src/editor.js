@@ -83,7 +83,7 @@ export const COMMANDS = {
   LAYOUTNEW: 'layoutnew', PAFTA: 'layoutnew', YENIPAFTA: 'layoutnew',
   UCS: 'ucs', KKS: 'ucs',
   LENGTHEN: 'lengthen', LEN: 'lengthen', UZAT2: 'lengthen', ALIGN: 'align', AL: 'align', HIZALA: 'align', DIVIDE: 'divide', DIV: 'divide', BOL: 'divide', MEASURE: 'measure', ME: 'measure', OLCUBOL: 'measure',
-  REVERSE: 'reverse', TERSCEVIR: 'reverse', PEDIT: 'pedit', PE: 'pedit', ID: 'idpoint', LIST: 'list', LI: 'list', LS: 'list', XLINE: 'xline', XL: 'xline', RAY: 'ray', DONUT: 'donut', DO: 'donut', QSELECT: 'qselect', HIZLISEC: 'qselect', LAYMRG: 'laymrg', KATMANBIRLESTIR: 'laymrg',
+  REVERSE: 'reverse', TERSCEVIR: 'reverse', PEDIT: 'pedit', PE: 'pedit', ID: 'idpoint', LIST: 'list', LI: 'list', LS: 'list', XLINE: 'xline', XL: 'xline', RAY: 'ray', DONUT: 'donut', DO: 'donut', // QSELECT, LAYMRG: Ü3.6 (src/ext/qselect.js, laytools.js)
   DAR: 'dimarc', DIMARC: 'dimarc', DOR: 'dimord', DIMORDINATE: 'dimord',
   SPL: 'spline', SPLINE: 'spline', EGRI: 'spline',
   POL: 'polygon', POLYGON: 'polygon', COKGEN: 'polygon',

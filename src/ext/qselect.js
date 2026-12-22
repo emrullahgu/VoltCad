@@ -18,7 +18,7 @@ export function setSelection(ed, ids) {
 
 // ------------------------------------------------------------------ QSELECT
 const last = { scope: 'all', type: '', prop: 'color', op: '=', include: true, append: false }; // oturum boyunca (AutoCAD gibi)
-registerCommand(['QSELECT', 'HIZLISEC'], 'qselect'); // çekirdek takma adları da aynı ada gider (editor.js COMMANDS)
+registerCommand(['QSELECT', 'HIZLISEC'], 'qselect');
 registerAction('qselect', (ed) => { openQselect(ed); });
 
 export function openQselect(ed, keep = null) {

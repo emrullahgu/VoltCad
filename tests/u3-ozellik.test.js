@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { CadDocument } from '../src/document.js';
 import { Editor } from '../src/editor.js';
 import { setHost, getSysvar, setSysvar, registry } from '../src/ext-api.js';
@@ -279,4 +280,37 @@ test('nesne saydamlığı DXF XDATA alanı: değer ve ByBlock geri okunur', () =
   const f = registry.xdataFields.find((x) => x.key === 'transp'), a = {}, b = {};
   setTrans(a, 40); f.set(b, f.get(a)); assert.equal(transValue(b), 40);
   assert.equal(f.get({ transparencyType: 0, transparency: 0 }), '');
+});
+
+// ---------------------------------------------------------------- gerçek dosya: her türde alan okunur, aynı değeri yazmak geometriyi değiştirmez
+test('örnek DXF: bütün türlerde alanlar hatasız okunur; okunan değer geri yazılınca çizim değişmez (UCS dahil)', async () => {
+  const M = await import('../node_modules/@mlightcad/libredwg-web/dist/libredwg-web.js');
+  const { parseDrawing } = await import('../src/parsecore.js');
+  const lib = await M.LibreDwg.create(fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm', import.meta.url)));
+  const buf = fs.readFileSync(new URL('../samples/example_2000.dxf', import.meta.url));
+  const res = parseDrawing(lib, M, 'example_2000.dxf', buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length));
+  const { doc, ed } = mk();
+  doc.load(res.db || res, 'x');
+  const shape = (e) => { const it = { id: -1, e }; doc._build(it); return it.prims.flatMap((p) => p.pts || p.rings?.flat() || [p.x, p.y, p.h, p.rot]).filter(Number.isFinite); };
+  const types = new Set();
+  let n = 0;
+  for (const ucs of [null, { o: [12, -7], a: 0.4 }]) {
+    ed.setUcs(ucs);
+    const c = editorCtx(ed);
+    for (const it of [...doc.items.values()]) {
+      types.add(it.e.type);
+      const a = shape(structuredClone(it.e));
+      for (const f of propsModel([it.e], c).cats.flatMap((x) => x.fields)) {
+        if (f.ro || f.none || f.value === '' || f.value === undefined || f.def.key === 'pname') continue; // pname: yerleşik olmayan desen yeniden kurulamaz
+        assert.equal(f.def.valid ? f.def.valid(f.value, it.e, c) : true, true, `${it.e.type}.${f.def.key} = ${f.value} geçerli olmalı`);
+        const e = structuredClone(it.e);
+        f.def.set(e, f.value, c);
+        const b = shape(e);
+        assert.equal(a.length, b.length, `${it.e.type}.${f.def.key}`);
+        for (let i = 0; i < a.length; i++) assert.ok(Math.abs(a[i] - b[i]) <= 1e-5 * Math.max(1, Math.abs(a[i])), `${it.e.type}.${f.def.key}: ${a[i]} → ${b[i]}`);
+        n++;
+      }
+    }
+  }
+  assert.ok(types.size >= 15, [...types].join()); assert.ok(n > 1000, String(n));
 });

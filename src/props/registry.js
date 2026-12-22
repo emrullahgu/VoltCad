@@ -318,7 +318,7 @@ const HATCH = [
   { key: 'pangle', cat: 'pattern', label: t('Açı'), kind: 'num', unit: 'deg', get: (e, c) => (hKind(e) === 'solid' ? NaN : deg360((isGrad(e) ? e.gradientRotation || 0 : e.patternAngle || 0) - c.ua)), set: (e, v, c) => setHatchAngle(e, v / R2D + c.ua), valid: (v, e) => fin(v) && hKind(e) !== 'solid' },
   { key: 'pscale', cat: 'pattern', label: t('Ölçek'), kind: 'num', get: (e) => (patterned(e) ? e.patternScale || 1 : NaN), set: setHatchScale, valid: (v, e) => pos(v) && patterned(e) },
   { key: 'pspacing', cat: 'pattern', label: t('Aralık'), kind: 'num', unit: 'L', get: (e) => (hKind(e) === 'user' ? e.patternScale || 1 : NaN), set: setHatchScale, valid: (v, e) => pos(v) && hKind(e) === 'user' },
-  { key: 'pdouble', cat: 'pattern', label: t('Çift'), kind: 'bool', get: (e) => !!e.patternDouble, valid: (v, e) => hKind(e) === 'user',
+  { key: 'pdouble', cat: 'pattern', label: t('Çift'), kind: 'bool', get: (e) => (hKind(e) === 'user' ? !!e.patternDouble : NaN), valid: (v, e) => hKind(e) === 'user',
     set: (e, v) => { e.patternDouble = !!v; e.definitionLines = userDefLines({ spacing: e.patternScale, angle: e.patternAngle || 0, origin: e._hatchOrigin, double: !!v }); e.numberOfDefinitionLines = e.definitionLines.length; } },
   { key: 'assoc', cat: 'pattern', label: t('İlişkili'), kind: 'bool', get: (e) => !!(e._hassoc || e.associativity === 1) },
   { key: 'island', cat: 'pattern', label: t('Ada algılama stili'), kind: 'enum', get: (e) => e.hatchStyle || 0, opts: () => [[0, t('Normal')], [1, tc('özellik', 'Dış')], [2, t('Yok say')]], set: (e, v) => { e.hatchStyle = v; } },
@@ -334,9 +334,9 @@ const DIMENSION = [
   dimNum('dimasz', t('Ok boyu'), '_dimAsz'), dimNum('dimtxt', t('Yazı yüksekliği'), '_dimTxt'),
   dimNum('dimdec', t('Duyarlık'), '_prec', { kind: 'int', unit: undefined, valid: (v, e) => !!e._native && Number.isInteger(v) && v >= 0 && v <= 8 }),
   dimNum('dimlfac', t('Uzunluk ölçeği'), '_lfac', { unit: undefined }),
-  { key: 'dimpost', cat: 'dim', label: t('Son ek'), kind: 'text', get: (e) => e._suffix || '', set: (e, v) => { e._suffix = v; }, valid: (v, e) => !!e._native },
+  { key: 'dimpost', cat: 'dim', label: t('Son ek'), kind: 'text', get: (e) => (e._native ? e._suffix || '' : NaN), set: (e, v) => { e._suffix = v; }, valid: (v, e) => !!e._native },
   { key: 'dimmeas', cat: 'dim', label: t('Ölçülen'), kind: 'num', get: (e) => (fin(e.measurement) ? e.measurement : NaN) },
-  { key: 'dimtext', cat: 'dim', label: t('Metin geçersiz kılma'), kind: 'text', get: (e) => (typeof e.text === 'string' && e.text !== '<>' ? e.text : ''), set: (e, v) => { e.text = v; }, valid: (v, e) => !!e._native },
+  { key: 'dimtext', cat: 'dim', label: t('Metin geçersiz kılma'), kind: 'text', get: (e) => (!e._native ? NaN : typeof e.text === 'string' && e.text !== '<>' ? e.text : ''), set: (e, v) => { e.text = v; }, valid: (v, e) => !!e._native },
 ];
 const px = (v) => (v ? Math.hypot(v.x, v.y) : NaN);
 const IMAGE = [
@@ -344,8 +344,8 @@ const IMAGE = [
   { key: 'iwidth', cat: 'geometry', label: t('Genişlik'), kind: 'num', unit: 'L', get: (e) => px(e.uPixel) * (e.imageSize?.x || 0) },
   { key: 'iheight', cat: 'geometry', label: t('Yükseklik'), kind: 'num', unit: 'L', get: (e) => px(e.vPixel) * (e.imageSize?.y || 0) },
   { key: 'ipx', cat: 'geometry', label: t('Boyut (px)'), kind: 'text', q: false, get: (e) => `${e.imageSize?.x ?? 0} × ${e.imageSize?.y ?? 0}` },
-  { key: 'iopacity', cat: 'misc', label: t('Soldurma (%)'), kind: 'num', q: false, get: (e) => Math.round((1 - (e._opacity ?? 0.6)) * 100), set: (e, v) => { e._opacity = 1 - v / 100; }, valid: (v, e) => !!e._src && v >= 0 && v <= 95 },
-  { key: 'iframe', cat: 'misc', label: t('Çerçeve'), kind: 'bool', q: false, get: (e) => e._frame !== false, set: (e, v) => { e._frame = v; }, valid: (v, e) => !!e._src },
+  { key: 'iopacity', cat: 'misc', label: t('Soldurma (%)'), kind: 'num', q: false, get: (e) => (e._src ? Math.round((1 - (e._opacity ?? 0.6)) * 100) : NaN), set: (e, v) => { e._opacity = 1 - v / 100; }, valid: (v, e) => !!e._src && v >= 0 && v <= 95 },
+  { key: 'iframe', cat: 'misc', label: t('Çerçeve'), kind: 'bool', q: false, get: (e) => (e._src ? e._frame !== false : NaN), set: (e, v) => { e._frame = v; }, valid: (v, e) => !!e._src },
   ...pt('pos', t('Konum'), (e) => e.insertionPoint || e.position, moves),
 ];
 
