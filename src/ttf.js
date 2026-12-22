@@ -201,7 +201,8 @@ export class TrueTypeFont {
     hv.setUint32(8, 0); // checkSumAdjustment (sonra hesaplanır)
     hv.setInt16(50, 1); // indexToLocFormat: uzun
     const out = { head, hhea: tbl('hhea'), hmtx: tbl('hmtx'), maxp: tbl('maxp'), glyf, loca: locaB };
-    for (const t of ['cvt ', 'fpgm', 'prep']) { const x = tbl(t); if (x) out[t] = x; }
+    // cmap / OS/2 / post: PDF için zorunlu değil ama sembolik olmayan TrueType'ta görüntüleyiciler cmap (3,1) bekler
+    for (const t of ['cvt ', 'fpgm', 'prep', 'cmap', 'OS/2', 'post']) { const x = tbl(t); if (x) out[t] = x; }
     return writeSfnt(out);
   }
 }
