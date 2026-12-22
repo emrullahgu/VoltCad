@@ -361,9 +361,12 @@ test('çizim yardımcısı değişkenleri: POLARANG, ORTHOMODE ↔ Polar, AUTOSN
     assert.equal(ed.ortho, false, 'Polar açılınca Ortho kapanır');
     SYSVARS.set('AUTOSNAP', 39);
     assert.equal(ed.polar, false); assert.equal(ed.otrack, false);
-    SYSVARS.set('DYNMODE', 0);
+    SYSVARS.set('DYNMODE', -3);
     assert.equal(ed.dyn, false);
     assert.equal(SYSVARS.get('DYNMODE'), -3);
+    SYSVARS.set('DYNMODE', 0);
+    assert.equal(ed.dyn, false);
+    assert.equal(SYSVARS.get('DYNMODE'), 0, 'Ü1.5: 0 her şeyi kapatır (AutoCAD)');
     SYSVARS.set('DYNMODE', 3);
     assert.equal(ed.dyn, true);
     SYSVARS.set('GRIDMODE', 1);
