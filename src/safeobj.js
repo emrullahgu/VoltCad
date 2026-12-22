@@ -32,6 +32,12 @@ export function protoSafeReviver(next = null) {
   };
 }
 
+/**
+ * JSON metni "__proto__" anahtarı içerebilir mi? Anahtar düz yazılmışsa metinde aynen geçer; değilse en az bir harfi
+ * (_ p r o t) \uXXXX kaçışıyla yazılmış olmalıdır. false → canlandırıcısız JSON.parse güvenlidir.
+ */
+export const mayHoldProtoKey = (s) => s.includes('__proto__') || (s.includes('\\u00') && /\\u00(?:5f|70|72|6f|74)/i.test(s));
+
 /** Var olan nesne ağacından "__proto__" kendi alanlarını derinlemesine siler (yerinde); silinen sayısını döndürür */
 export function stripProtoKeys(o, depth = 0, seen = new Set()) {
   if (!o || typeof o !== 'object' || depth > 64 || seen.has(o)) return 0;

@@ -1,6 +1,6 @@
 // Çizim dokümanı: katmanlar, bloklar, varlıklar, geri al / yinele
 import { ACI, rgbIntToHex } from './colors.js';
-import { tess, primsBBox, I, apply, mul, rotate, translate, lwValue } from './geometry.js';
+import { tess, primsBBox, I, apply, mul, rotate, translate, lwValue, newTessPass, TESS_DOC_BUDGET } from './geometry.js';
 import { registry as EXT, notifyCommit } from './ext-api.js';
 import { solve as solveConstraints } from './constraints.js';
 import { serializeGroups, restoreGroups } from './groups.js';
@@ -67,6 +67,8 @@ export class CadDocument {
     this.layers = new Map(); // name -> {name,color,off,frozen,locked}
     this.blocks = new Map(); // name -> {name,basePoint,entities}
     this.items = new Map();  // id -> {id,e,prims,bbox}
+    this.tessUsed = 0;         // Ü7 O-2: bütün blok başvurularının açılım harcaması (sınır: geometry.js TESS_DOC_BUDGET)
+    this.truncated = new Set(); // Ü7 O-2: açılımı sınırda kesilen öğeler — ekranda ve çıktıda EKSİK (src/ext/tesslimit.js uyarır)
     this.layouts = [];       // [{name, tab, min, max, entities, viewports}]
     this.constraints = [];   // [{id, type, a:{id,k}, b?:{id,k}, value?}]
     this.groups = new Map(); // adlandırılmış gruplar (groups.js): ANAHTAR → {name, desc, selectable, unnamed, ids}
@@ -97,6 +99,7 @@ export class CadDocument {
   load(db, name) {
     this.name = name;
     this.layers.clear(); this.blocks.clear(); this.items.clear(); this.order = [];
+    this.tessUsed = 0; this.truncated.clear();
     this.groups = new Map();
     this.undoStack = []; this.redoStack = []; this.dirty = false;
     this.units = db.header?.INSUNITS ?? 4;
@@ -191,6 +194,7 @@ export class CadDocument {
     this.uid = o.uid;
     this.name = name;
     this.layers.clear(); this.blocks.clear(); this.items.clear(); this.order = [];
+    this.tessUsed = 0; this.truncated.clear();
     this.undoStack = []; this.redoStack = []; this.dirty = false;
     this.units = o.units ?? 4; this.ltscale = o.ltscale || 1; this.header = o.header || {};
     for (const L of o.layers || []) this.layers.set(L.name, { off: false, frozen: false, locked: false, ...L });
@@ -257,9 +261,12 @@ export class CadDocument {
   _build(it) {
     if (this.grid && it.cells) this.grid.remove(it);
     const pre = takePrebuilt(it.e); // d2/perfworker: doc.load sırasında işçide hazırlanmış ilkeller (yoksa null)
-    if (pre) { it.prims = pre.prims; it.snaps = null; it.bbox = pre.bbox; if (this.grid && this.items.has(it.id)) this.grid.add(it); return; }
+    if (it.cost) this._uncost(it);
+    if (pre) { this._cost(it, pre.cost, pre.trunc); it.prims = pre.prims; it.snaps = null; it.bbox = pre.bbox; if (this.grid && this.items.has(it.id)) this.grid.add(it); return; }
     const prims = [];
-    try { tess(it.e, { m: I, layer: null, color: null, blocks: this.blocks, depth: 0, styles: this.textStyles }, prims); } catch (err) { console.warn('Çizilemeyen varlık', it.e?.type, err); }
+    const pass = newTessPass(TESS_DOC_BUDGET - this.tessUsed);
+    try { tess(it.e, { m: I, layer: null, color: null, blocks: this.blocks, depth: 0, styles: this.textStyles, pass }, prims); } catch (err) { console.warn('Çizilemeyen varlık', it.e?.type, err); }
+    this._cost(it, pass.used, pass.truncated);
     for (const fn of EXT.primFilters || []) { try { const r = fn(it.e, prims, this); if (r && r !== prims) { prims.length = 0; for (const p of r) prims.push(p); } } catch (err) { console.warn('İlkel süzgeci', err); } } // ör. XCLIP (src/xclip.js)
     it.prims = prims;
     it.snaps = null;
@@ -267,7 +274,15 @@ export class CadDocument {
     if (this.grid && this.items.has(it.id)) this.grid.add(it);
   }
 
-  rebuildAll() { for (const it of this.items.values()) this._build(it); this.emit('change'); }
+  /** Ü7 O-2: öğenin açılım harcaması belge toplamına yazılır; kesilen öğe truncated kümesine girer */
+  _cost(it, used, trunc) {
+    if (used) { it.cost = used; this.tessUsed += used; }
+    if (trunc) this.truncated.add(it); else if (this.truncated.size) this.truncated.delete(it);
+  }
+  /** Öğe silindi / yeniden kurulacak: harcaması geri verilir */
+  _uncost(it) { if (it.cost) { this.tessUsed -= it.cost; delete it.cost; } if (this.truncated.size) this.truncated.delete(it); }
+
+  rebuildAll() { for (const it of this.items.values()) this._uncost(it); for (const it of this.items.values()) this._build(it); this.emit('change'); }
 
   extents(onlyVisible = true) {
     const boxes = [];
@@ -365,7 +380,7 @@ export class CadDocument {
         const idx = this.order.indexOf(c.id);
         c.index = idx;
         const old = this.items.get(c.id);
-        if (old) this.grid?.remove(old);
+        if (old) { this.grid?.remove(old); this._uncost(old); }
         this.items.delete(c.id);
         if (idx >= 0) this.order.splice(idx, 1);
       } else if (this.items.has(c.id)) {
@@ -393,7 +408,7 @@ export class CadDocument {
       const c = run[i];
       c.index = idx[i];
       const old = this.items.get(c.id);
-      if (old) this.grid?.remove(old);
+      if (old) { this.grid?.remove(old); this._uncost(old); }
       this.items.delete(c.id);
     }
     return true;

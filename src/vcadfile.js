@@ -8,7 +8,7 @@
 import { zipSync, strToU8, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { unzipLimited, ZipLimitError } from './zipsafe.js';
 import { t } from './i18n.js';
-import { protoSafeReviver } from './safeobj.js'; // Ü7 O-1: .vcad JSON'unda "__proto__" anahtarı atılır
+import { protoSafeReviver, mayHoldProtoKey } from './safeobj.js'; // Ü7 O-1: .vcad JSON'unda "__proto__" anahtarı atılır
 
 // d3a/kernel3d: katı (VSOLID) ağları varlıkta "mesh": "vcm1:<base64(deflate)>" olarak durur (kernel3d/mesh.js). Toplam ağ
 //   verisi meshZipMin'i (varsayılan 256 KiB base64) aşarsa dosya zip olur ve her ağ "mesh/<n>.vcm" girdisinde İKİLİ
@@ -180,5 +180,7 @@ function decodeUtf8(bytes) {
 }
 function parseJson(s, reviver) {
   if (s.charCodeAt(0) === 0xfeff) s = s.slice(1);
-  try { return JSON.parse(s, protoSafeReviver(reviver)); } catch (err) { throw new Error(t('Proje dosyası JSON değil ya da bozuk: {err}', { err: err?.message || err })); }
+  // Canlandırıcı her anahtar için JS çağrısıdır (büyük projede ≈ 9 kat yavaş): yalnız "__proto__" düz ya da kaçışlı
+  // (\u005f, \u0070 …) yazılmış OLABİLİRSE eklenir; olağan dosya yerel ayrıştırıcıyla okunur.
+  try { return JSON.parse(s, mayHoldProtoKey(s) ? protoSafeReviver(reviver) : reviver); } catch (err) { throw new Error(t('Proje dosyası JSON değil ya da bozuk: {err}', { err: err?.message || err })); }
 }
