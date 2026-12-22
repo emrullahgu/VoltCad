@@ -29,14 +29,16 @@ export function createRouter() {
 
 export function readBody(req, limit = 64 * 1024) {
   return new Promise((resolve, reject) => {
-    let size = 0;
+    let size = 0, over = false;
     const chunks = [];
     req.on('data', (c) => {
+      if (over) return; // fazlası okunup atılır (yanıt gönderilebilsin diye bağlantı koparılmaz)
       size += c.length;
-      if (size > limit) { reject(new HttpError(413, 'payload_too_large')); req.destroy(); return; }
+      if (size > limit) { over = true; chunks.length = 0; reject(new HttpError(413, 'payload_too_large')); return; }
       chunks.push(c);
     });
     req.on('end', () => {
+      if (over) return;
       const raw = Buffer.concat(chunks).toString('utf8');
       if (!raw) return resolve({});
       const ct = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
