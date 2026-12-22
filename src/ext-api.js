@@ -791,3 +791,11 @@ export function registerPlotStyleTable(tbl) {
   return () => { const i = registry.plotStyleTables.indexOf(tbl); if (i >= 0) registry.plotStyleTables.splice(i, 1); };
 }
 export function plotStyleTables() { return registry.plotStyleTables.slice(); }
+// --- Ürünleşme Ü4.4: çizim stili tabloları (CTB/STB) ---
+// PDF çizdirme (src/pdf.js pageContent) o.plotStyle verilmezse registry.plotStyleFor(doc, o) sorar; dönen değer
+// src/plotstyle/model.js makeStyler sonucu, makeTable kaydı ya da null (tablo yok → eski davranış, o.mono geçerli).
+// Sağlayıcıyı src/ext/plotstyles.js kurar (çizimin etkin tablosu, .vcad 'plotstyle'; paftada model belgesinin ayarı).
+//   setPlotStyleProvider(fn)   fn(doc, o) → styler | table | null ; hata fırlatırsa tablo kapalı sayılır
+export function setPlotStyleProvider(fn, names) { registry.plotStyleFor = typeof fn === 'function' ? fn : null; registry.plotStyleNames = typeof names === 'function' ? names : null; }
+//   plotStyleNames() → sağlayıcının tablo adları (PLOT penceresinin listesi)
+export function plotStyleNames() { try { return registry.plotStyleNames ? registry.plotStyleNames() : []; } catch { return []; } }

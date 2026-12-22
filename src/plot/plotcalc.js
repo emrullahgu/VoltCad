@@ -87,7 +87,7 @@ export function plotLayout(setup, win, unitMm = 1, inLayout = setup.area === 'la
 }
 
 /** Çizim stili tablosu → renk kipi ve stil kancası. Kayıtlı tablolar (Ü4.4): registerPlotStyleTable */
-export function plotStyleFor(name, setup = null) {
+export function plotStyleFor(name, setup = null, doc = null, layout = null) {
   const n = String(name || '').trim();
   if (setup && setup.plotStyles === false) return { colorMode: 'color', plotStyle: null };
   if (!n) return { colorMode: 'color', plotStyle: null };
@@ -95,6 +95,10 @@ export function plotStyleFor(name, setup = null) {
   if (/^grayscale\.(ctb|stb)$/i.test(n)) return { colorMode: 'gray', plotStyle: null };
   const tbl = (EXT.plotStyleTables || []).find((x) => String(x.name).toLowerCase() === n.toLowerCase());
   if (tbl && typeof tbl.styleFor === 'function') return { colorMode: tbl.colorMode || 'color', plotStyle: (p, c) => { try { return tbl.styleFor(p, c); } catch { return null; } } };
+  // Ü4.4: CTB/STB tablosu (src/ext/plotstyles.js sağlayıcısı)
+  let S = null;
+  try { S = EXT.plotStyleFor ? EXT.plotStyleFor(doc, { plotTable: n, layout }) : null; } catch { S = null; }
+  if (S) return { colorMode: 'color', plotStyle: S };
   return { colorMode: 'color', plotStyle: null, missing: true };
 }
 
@@ -112,7 +116,7 @@ export function pdfOptions(doc, setup, ctx = {}) {
   const lay = plotLayout(setup, win, unitMm, inLay);
   const placed = isLay && setup.scale !== 'fit' && lay.rect; // pafta: köşe plotLayout'tan (kâğıt 0,0 kuralı)
   const paper = paperById(setup.paper, setup.custom) || paperById('A3');
-  const st = plotStyleFor(setup.styleTable, setup);
+  const st = plotStyleFor(setup.styleTable, setup, drawDoc, inLay ? { modelDoc: ctx.modelDoc || doc } : null);
   const showTitle = setup.titleBlock && !inLay;
   const opts = {
     window: win, unitMm, paper: paper.id, paperSize: [paper.w, paper.h], landscape: setup.landscape, upsideDown: setup.upsideDown,

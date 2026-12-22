@@ -6,7 +6,7 @@
 //   PREVIEW / ONIZLEME / ÖNİZLEME    tam önizleme (kâğıda giden vektörel çizim)
 // Sayfa ayarları belgede saklanır (.vcad 'pagesetups'); DXF/DWG için src/plot/pagesetup.js eşleme işlevleri.
 // Çekirdekteki eski "Ölçekli PDF" diyaloğu (src/main.js plotDialog) app.plotDialog üzerinden devralınır.
-import { registerCommand, registerAction, registerTool, registerMenuItem, registerNativeHook, registerLoadHook, registerInit, getHost, plotStyleTables, toolPrompt, promptTool, readInput, getSysvar } from '../ext-api.js';
+import { registerCommand, registerAction, registerTool, registerMenuItem, registerNativeHook, registerLoadHook, registerInit, getHost, plotStyleTables, plotStyleNames, toolPrompt, promptTool, readInput, getSysvar } from '../ext-api.js';
 import { t, getOutLang, numLocale } from '../i18n.js';
 import { plotPdf, plotPage } from '../pdf.js';
 import { unitToMeter } from '../calc.js';
@@ -106,7 +106,10 @@ export function plotContext(H = getHost(), layoutName = undefined) {
   };
 }
 
-const styleTableNames = () => ['monochrome.ctb', 'grayscale.ctb', ...plotStyleTables().map((x) => x.name)];
+const styleTableNames = () => {
+  const seen = new Set();
+  return ['monochrome.ctb', 'grayscale.ctb', ...plotStyleTables().map((x) => x.name), ...plotStyleNames()].filter((n) => { const k = String(n).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+};
 
 // ---------------------------------------------------------------- çizdirme
 let lastSetup = null; // "<Önceki çizim>"

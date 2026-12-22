@@ -10,6 +10,7 @@ import { formatN } from './scalelist.js';
 import { tOut } from './i18n.js';
 import { annoViewOf, viewportN, unitMmOf } from './annoscale.js'; // anno/annoscale
 import { pdfImageOf, grayOf as oleGray } from './ole/pdfimage.js'; // u2-2-ole-onizleme: OLE önizleme resimleri ve gerçek renkler
+import { makeStyler, pdfFillPattern, isObjColor } from './plotstyle/model.js'; // Ü4.4 çizim stili tablosu (CTB/STB)
 
 export const PAPERS = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841] };
 const PT = 72 / 25.4; // mm -> pt
@@ -79,10 +80,12 @@ export function grayOf(hex) {
  * @param {boolean} [o.upsideDown] sayfayı 180° döndür
  * @param {number} [o.lwScale] çizgi kalınlığı çarpanı (scale lineweights)
  * @param {'color'|'mono'|'gray'} [o.colorMode] renk kipi (o.mono = 'mono')
- * @param {(p, ctx) => ({color?, lw?}|null)} [o.plotStyle] çizim stili kancası (Ü4.4 CTB/STB)
  * @param {boolean} [o.plotHidden] true: NoPlot/Defpoints katmanları da çizilir (yalnız tanı amaçlı)
  * @param {number} [o.unitMm] 1 çizim biriminin mm karşılığı (verilmezse doc.units). Paftada kâğıt birimi: 1 ya da 25,4 (INSUNITS'ten bağımsız)
  * @param {boolean} [o.paperLast] pafta: kâğıt alanı nesneleri pencerelerden SONRA çizilir
+ * @param {object|null} [o.plotStyle] Ü4.4 çizim stili tablosu (src/plotstyle/model.js makeTable kaydı ya da makeStyler sonucu).
+ *        Verilmezse (undefined) EXT.plotStyleFor(doc, o) sorulur (src/ext/plotstyles.js: çizimin etkin tablosu); null = tablo yok; işlev ((p, ctx) => ({color?, lw?}|null)) = basit stil kancası (Ü4.1).
+ *        Tablo varken o.mono yok sayılır: renk, yoğunluk, gri ton, kalınlık, sabit çizgi tipi, uç/birleşim ve dolgu tablodan gelir.
  * @returns {Promise<{bytes:Uint8Array, scaleText:string}>}
  */
 async function pageContent(doc, o) {
@@ -111,13 +114,24 @@ async function pageContent(doc, o) {
   // kırpma: çizim alanı
   ops.push(`q ${n(ax0 * PT)} ${n(ay0 * PT)} ${n((ax1 - ax0) * PT)} ${n((ay1 - ay0) * PT)} re W n`);
   const layerCol = (name) => doc.layers.get(name)?.color || '#ffffff';
-  let curStroke = '', curFill = '', curW = -1, curDash = '';
+  let curStroke = '', curFill = '', curW = -1, curDash = '', curCap = 1, curJoin = 1;
+  // Ü4.4: çizim stili tablosu (CTB/STB) — st: geçerli ilkelin stili (drawDoc döngüsünde atanır)
+  const styleHook = typeof o.plotStyle === 'function' ? o.plotStyle : null; // Ü4.1 basit stil kancası
+  let PS = styleHook ? null : o.plotStyle;
+  if (PS === undefined) { try { PS = EXT.plotStyleFor ? EXT.plotStyleFor(doc, o) : null; } catch (err) { console.warn('Çizim stili tablosu', err); PS = null; } }
+  if (PS && typeof PS.resolve !== 'function') PS = PS.styles ? makeStyler(PS) : null;
+  let st = null;
+  const setCapJoin = () => {
+    const J = (st && PS.cap(st)) ?? 1, jn = (st && PS.join(st)) ?? 1;
+    if (J !== curCap) { ops.push(`${J} J`); curCap = J; }
+    if (jn !== curJoin) { ops.push(`${jn} j`); curJoin = jn; }
+  };
   const shadings = []; // sayfa kaynakları: gradyan gölgelemeleri
   const rgb = (hex) => hexToRgb(hex).map((v) => n(v / 255)).join(' ');
   const cmode = o.colorMode || (o.mono ? 'mono' : 'color');
-  let sty = null; // geçerli ilkelin çizim stili (o.plotStyle)
+  let sty = null; // geçerli ilkelin çizim stili (o.plotStyle işlev ise)
   // u2-2-ole-onizleme: tc (OLE önizlemesinin gerçek rengi) çizim stiliyle değişmez; siyah-beyaz ve gri kipte griye indirgenir
-  const colorOf = (p) => (p.tc ? (cmode === 'color' ? p.tc : oleGray(p.tc)) : sty?.color ? sty.color : cmode === 'mono' ? '#000000' : cmode === 'gray' ? grayOf(displayColor(p.color || layerCol(p.layer), false)) : displayColor(p.color || layerCol(p.layer), false));
+  const colorOf = (p) => (p.tc ? (cmode === 'color' ? p.tc : oleGray(p.tc)) : st ? PS.color(st, displayColor(p.color || layerCol(p.layer), false)) : sty?.color ? sty.color : cmode === 'mono' ? '#000000' : cmode === 'gray' ? grayOf(displayColor(p.color || layerCol(p.layer), false)) : displayColor(p.color || layerCol(p.layer), false));
   const images = [], imgBySrc = new Map(); // u2-2-ole-onizleme: sayfa görüntü XObject'leri (buildPdf pages[i].images)
   let monoGs = false; // u2-2-ole-onizleme-fix: siyah-beyaz JPEG örtüsü için /GSmono grafik durumu gerekli mi
   const setStroke = (hex) => { if (hex !== curStroke) { ops.push(`${rgb(hex)} RG`); curStroke = hex; } };
@@ -128,8 +142,9 @@ async function pageContent(doc, o) {
 
   const lwk = o.lwScale > 0 ? o.lwScale : 1;
   const LWT = (p) => {
+    if (st) { const v = PS.lineweight(st); if (v != null) return v * lwk; }
     if (sty?.lw > 0) return sty.lw * lwk;
-    if (!o.useLw) return o.lineMm * lwk;
+    if (!o.useLw && !st) return o.lineMm * lwk; // tablo uygulanırken nesne kalınlıkları her zaman çizdirilir (AutoCAD gibi)
     const L = doc.layers.get(p.layer);
     const v = p.lw ?? L?.lw;
     return (v == null ? o.lineMm : Math.max(0.05, v / 100)) * lwk;
@@ -137,6 +152,7 @@ async function pageContent(doc, o) {
   let ltk = null; // PSLTSCALE=1 iken pafta penceresinde desen ölçeği: kâğıt k (pencere ölçeğinden bağımsız)
   const ltDef = (p) => { const name = p.lt ?? doc.layers.get(p.layer)?.lt; return name ? doc.ltypes.get(name) : null; };
   const dashPt = (p) => {
+    if (st) { const d = PS.dash(st); if (d !== undefined) return d && d.map((v) => v * PT); } // sabit (kâğıt) çizgi tipi
     const L = doc.layers.get(p.layer);
     const name = p.lt ?? L?.lt;
     if (!name || name === 'CONTINUOUS' || name === 'BYLAYER' || name === 'BYBLOCK') return null;
@@ -164,6 +180,15 @@ async function pageContent(doc, o) {
     // Tm = döndürme · [wf tan(eğiklik); 0 1] — genişlik faktörü ve eğiklik (eğim açısı genişlikten bağımsız)
     ops.push(`BT ${n(c * wf)} ${n(si * wf)} ${n(c * tk - si)} ${n(si * tk + c)} ${n(tx)} ${n(ty)} Tm ${textOps(p.str, fs)} ET`);
   };
+  // Ü4.4: CTB araması için nesnenin ACI indeksi (renkten giden arama 10/50/…/255'i 1..7'den ayıramaz). İpucu yalnız
+  // ilkelin rengiyle tutarlıysa kullanılır (makeStyler.resolve denetler): varlığın kendi colorIndex'i, ilkel katman
+  // rengindeyse katmanın aci/colorIndex alanı (document.js load yalnız ikiz indekslerde yazar).
+  const aciHint = (D, e, p) => {
+    if (!PS || PS.kind !== 'ctb') return undefined;
+    if (p.color) { const ci = e?.colorIndex; return ci >= 1 && ci <= 255 && e.type !== 'INSERT' ? ci : undefined; } // blok içi varlıkların indeksi bilinmez
+    const L = D.layers.get(p.layer);
+    return L?.aci ?? L?.colorIndex;
+  };
   const drawDoc = (D, annoView = annoViewOf(D)) => { // anno/annoscale: ANNOALLVISIBLE / pencere ölçeği (görüntü dönüşümü)
   const noPlot = new Set();
   if (!o.plotHidden) for (const [name, L] of D.layers || []) if (!isPlotLayer(name, L)) noPlot.add(name);
@@ -188,10 +213,11 @@ async function pageContent(doc, o) {
         if (cmode !== 'color' && im.filter === 'DCT') { monoGs = true; ops.push(`q ${cm} /GSmono gs 0.5 g 0 0 1 1 re f Q`); curFill = ''; }
         continue;
       }
-      sty = o.plotStyle ? o.plotStyle(p, { doc: D, layer: D.layers.get(p.layer) || null }) || null : null;
+      sty = styleHook ? styleHook(p, { doc: D, layer: D.layers.get(p.layer) || null }) || null : null;
+      st = PS ? PS.resolve({ hex: p.color || (D.layers.get(p.layer)?.color || '#ffffff'), aci: aciHint(D, it.e, p), layer: p.layer, styleName: p.plotStyle ?? it.e?.plotStyle }) : null;
       const col = colorOf(p);
       if (p.t === 'pl') {
-        setStroke(col); setW(p.width ? Math.max(LWT(p), p.width * k) : LWT(p)); setDash(dashPt(p));
+        setStroke(col); setW(p.width ? Math.max(LWT(p), p.width * k) : LWT(p)); setDash(dashPt(p)); if (PS) setCapJoin();
         const s = [];
         if (p.point) { s.push(`${n(X(p.pts[0]))} ${n(Y(p.pts[1]))} m ${n(X(p.pts[0]) + 0.2)} ${n(Y(p.pts[1]))} l`); }
         else {
@@ -209,9 +235,17 @@ async function pageContent(doc, o) {
       } else if (p.t === 'fill' || p.t === 'wipe') {
         const path = p.rings.map((r) => { const s = []; for (let i = 0; i < r.length; i += 2) s.push(`${n(X(r[i]))} ${n(Y(r[i + 1]))} ${i ? 'l' : 'm'}`); return s.join(' ') + ' h'; }).join(' ');
         if (p.t === 'wipe') { setFill('#ffffff'); ops.push(path + ' f'); continue; } // WIPEOUT: kâğıt rengiyle örter (çizim sırası korunur)
-        if (p.gradient) { // gradyan: sınırla kırpılmış PDF gölgelemesi (ShadingType 2/3, src/hatchpat.js pdfShading)
-          const sh = pdfShading(gradientPaint(p.rings, p.gradient), X, Y, o.mono);
+        if (p.gradient && !(st && !isObjColor(st.color))) { // gradyan: sınırla kırpılmış PDF gölgelemesi (ShadingType 2/3, src/hatchpat.js pdfShading); tablo sabit renk verirse düz dolgu
+          const sh = pdfShading(gradientPaint(p.rings, p.gradient), X, Y, st ? !!(st.colorPolicy & 2) : cmode !== 'color');
           if (sh) { const nm = `Sh${shadings.length}`; shadings.push(`/${nm} ${sh}`); ops.push(`q ${path} W* n /${nm} sh Q`); continue; }
+        }
+        const pat = !p.hatch && st ? PS.fill(st) : null;
+        if (pat) { // Ü4.4: tablo dolgu deseni (kâğıt ölçekli), sınırla kırpılır
+          let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+          for (const r of p.rings) for (let i = 0; i < r.length; i += 2) { const x = X(r[i]), y = Y(r[i + 1]); if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
+          const body = Number.isFinite(bx0) ? pdfFillPattern(pat, [bx0, by0, bx1, by1], PT, n) : '';
+          if (body) { ops.push(`q ${path} W* n ${rgb(col)} RG`, body, 'Q'); curStroke = ''; curW = -1; curDash = ''; curFill = ''; curCap = null; curJoin = null; }
+          continue;
         }
         if (!p.hatch) { setFill(col); ops.push(path + ' f*'); continue; }
         // desen: sınır içine kırpılmış çizgiler
@@ -222,7 +256,7 @@ async function pageContent(doc, o) {
         const s = [];
         for (const [ax, ay, bx, by] of lines) s.push(`${n(X(ax))} ${n(Y(ay))} m ${n(X(bx))} ${n(Y(by))} l`);
         ops.push(s.join(' ') + ' S Q');
-        curStroke = ''; curW = -1; curDash = ''; curFill = '';
+        curStroke = ''; curW = -1; curDash = ''; curFill = ''; curCap = null; curJoin = null;
       } else if (p.t === 'text') emitText(p, col);
     }
   }
@@ -244,16 +278,17 @@ async function pageContent(doc, o) {
     inWin = (b) => !(b[2] < mx0 || b[0] > mx1 || b[3] < my0 || b[1] > my1);
     const px0 = Xp(c.x - vp.width / 2), py0 = Yp(c.y - vp.height / 2), px1 = Xp(c.x + vp.width / 2), py1 = Yp(c.y + vp.height / 2);
     ops.push(`q ${n(px0)} ${n(py0)} ${n(px1 - px0)} ${n(py1 - py0)} re W n`);
-    curStroke = ''; curFill = ''; curW = -1; curDash = '';
+    curStroke = ''; curFill = ''; curW = -1; curDash = ''; curCap = null; curJoin = null;
     drawDoc(o.layout.modelDoc, annoViewOf(o.layout.modelDoc, { vpN: viewportN(vp, unitMmOf(o.layout.modelDoc) / (o.unitMm > 0 ? o.unitMm : 1)) }));
     ops.push('Q');
-    curStroke = ''; curFill = ''; curW = -1; curDash = '';
+    curStroke = ''; curFill = ''; curW = -1; curDash = ''; curCap = null; curJoin = null;
     ({ X, Y, k, inWin } = save);
     ltk = null;
   }
   if (o.paperLast) drawDoc(doc); // Ü4.3: "kâğıt alanını en son çiz"
   ops.push('Q');
   sty = null;
+  st = null;
   // çerçeve + antet
   ops.push('0 0 0 RG 0 0 0 rg [] 0 d');
   const [ml, mb, mr, mt] = mg, fw = PW - ml - mr;

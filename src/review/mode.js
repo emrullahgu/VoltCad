@@ -281,6 +281,8 @@ export const REVIEW_DENY = Object.freeze([
   'layercl', 'units', 'unitscl', 'filenew', 'qsave', 'saveas', 'fileclose', 'adcenter', 'undefine', 'redefine', 'reinit',
   // xref.js
   'xrefpalette', 'xrefreload', 'xrefunload', 'xrefdetach', 'xrefbind', 'xrefcmd', 'xclip',
+  // plotstyles.js (Ü4.4: çizimin etkin çizim stili tablosu ve katman stilleri belge ayarıdır)
+  'plotStylesManager',
   // eklenti eylem/araçları (takma adsız)
   'eplanSchemRules', 'overkilldlg', 'undoopts', 'palblock', 'arclabelplace', 'blockifybase', 'cabinetplace',
   'vwireplace', 'cabviewsplace', 'countpick', 'earthgridpick', 'lps_rodplace', 'lps_secrodplace', 'lps_downpick',
