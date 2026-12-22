@@ -114,18 +114,12 @@ Seçenekler (arama metni dışında) bu cihazda `localStorage` `vc.find.opts` an
 - Tek satırlı TEXT içindeki `%%u` / `%%o` çizgileri düzenlemede korunur ama ekranda çizilmez (MTEXT `\L` `\O` çizilir).
 - Kalın yazı ekranda ve SVG'de gösterilir; PDF çıktısı kalın yazı tipini ayrıca seçmez.
 - Yazı tipi listesi çizimdeki TrueType stilleri ve birkaç yaygın yazı tipidir; sistem yazı tiplerini taramaz.
-- Ana pencerenin eski "Bul" sekmesi (`main.js renderFind`) MTEXT'te ham dizge üzerinde değiştirir; bağlantı noktası
-  için aşağıya bakın.
 
 ## Bağlantı noktaları (başka oturumlar)
 
 - `src/main.js editEntity` (eski TEXT/MTEXT dalı) artık kullanılmıyor: `textedit.js` `app.editEntity`'yi sarar ve
   TEXT/MTEXT'i önce yakalar. Eski dal kaldırılabilir.
-- `src/main.js renderFind` "Tümünü değiştir": `buildReplacePatch` + `applyTextPatch` (`src/text/findreplace.js`)
-  kullanmalı ya da Ctrl+F `editor.run('FIND')` açmalı.
-- `src/editor.js COMMANDS`: `DT` ve `TEXT` → `dtext`, `T` ve `MT` → `mtextnew` eşlenirse AutoCAD kısaltmaları yeni akışa
-  gider (şimdi bunlar eski `text` aracına gider; çekirdek tablo `registerCommand`'dan önce geldiği için buradan
-  değiştirilemez).
+- Bağlandı: Ctrl+F `FIND` penceresini açar; eski "Bul" sekmesi MTEXT'te biçim kodlarını korur; `T`/`MT` → MTEXT, `DT`/`TEXT` → DTEXT.
 - `src/main.js` Özellikler panelinin MTEXT metin kutusu: `editMTextPlain(x.text, yeniMetin)` (`src/text/mtext.js`).
 - `src/dxfcompat.js tableToInsert` dönen INSERT'e `_table: true` koyar (bağlandı; DXF'te VOLTCAD XDATA ile kalır): *U tablosu görünümünden değil işaretinden
   tanınır (1 × 1 gibi 5'ten az çizgili tablolar da).

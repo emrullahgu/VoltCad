@@ -12,7 +12,7 @@ de Electron'da hiçbir şey yapmaz.
 | `src/ext/pwa.js` | Arayüz: "Yeni sürüm hazır — yenile" şeridi, PWADURUM / UYGULAMAYUKLE / GUNCELLEMEDENETLE komutları |
 | `vite.config.js` | `serviceWorker()` eklentisi: derlemede planı çıkarır, `sw.js` ve `pwa-plan.json` üretir |
 | `public/manifest.webmanifest` | Kimlik, ikonlar (192/512/maskelenebilir), `.vcad/.dwg/.dxf` dosya işleyicisi |
-| `public/icons/*` | `tools/pwa-ikonlar.mjs` ile `favicon.svg` tasarımından üretilir (`--check` güncelliği denetler) |
+| `public/icons/*` | `npx electron tools/marka-ikonlar.cjs` ile `build/marka/*.svg` ve `favicon.svg` kaynaklarından üretilir |
 | `index.html` | `viewport-fit=cover`, 180 px Apple dokunmatik ikonu, ana ekran meta etiketleri (CSP'ye dokunulmaz) |
 | `tests/pwa-plan.test.js` | Plan, bütçe, kararlar ve SW davranışı (sahte Cache Storage ile kurulum/getirme/ileti/etkinleşme) |
 

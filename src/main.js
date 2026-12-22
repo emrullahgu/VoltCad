@@ -4,7 +4,7 @@ import { Editor, fmt, COMMANDS, newId as newEntityId } from './editor.js';
 import { writeDxf } from './dxfwriter.js';
 import { writeDxf2004 } from './dxf2004.js';
 import { exportSvg, renderImage, printCanvas } from './exporters.js';
-import { ACI } from './colors.js';
+import { ACI, setLayerColor } from './colors.js';
 import { cleanMText } from './geometry.js';
 import { DOWNLOAD_URL } from './config.js';
 import { SYMBOLS, symbolSvg, countBlocks, SYMBOL_LAYERS, ensureSymbolBlock, DYNAMIC_SYMBOLS, ensureDynamicSymbol, makeVisibilityBlock } from './symbols.js';
@@ -30,7 +30,8 @@ import { renderCalc, selectionLengthM } from './ui/calc-panel.js';
 import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
 import { encodeVcad, decodeVcad, isZip } from './vcadfile.js';
 import { vcadVersionOf, VCAD_VERSION } from './vcad-migrate.js';
-import { registry as EXT, setHost, getHost, savePathNeedsRewrite, getSysvar } from './ext-api.js';
+import { registry as EXT, setHost, getHost, savePathNeedsRewrite, runSaveHandlers, getSysvar } from './ext-api.js';
+import { editMTextPlain, mtextPlain } from './text/mtext.js';
 import { libUpsert } from './lispguard.js';
 import { onGeometryMessage, failGeometry, adoptWorkerGeometry, geomWorkerEnabled } from './perfworker.js'; // d2/perfworker
 // eklentiler: yalnız kayıt yapar (bkz. ext-api.js)
@@ -235,8 +236,8 @@ $('#fileGroup').append(btnOpen, menu(btnImport, [
   { label: t('SVG (vektörel)'), run: exportSvgFile },
   { label: t('PNG — tüm çizim'), run: () => exportPng(false) },
   { label: t('PNG — mevcut görünüm'), run: () => exportPng(true) },
-  { label: t('Ölçekli PDF / yazdır…'), kbd: 'Ctrl+P', run: () => plotDialog() },
-  { label: t('Tüm paftalar → çok sayfalı PDF'), kbd: 'PUBLISH', run: () => publishLayouts() },
+  { label: t('Ölçekli PDF / yazdır…'), kbd: 'Ctrl+P', run: () => editor.run('PLOT') },
+  { label: t('Tüm paftalar → çok sayfalı PDF'), kbd: 'PUBLISH', run: () => editor.run('PUBLISH') },
   { label: t('Hızlı yazdır (ekran görüntüsü)'), run: printDrawing },
   ...(EXT.exportItems || []),
   { label: t('Çizim bilgileri'), run: showInfo },
@@ -424,11 +425,11 @@ window.addEventListener('keydown', (e) => {
   // Esc: panel/alan odağındayken etkin komut varsa onu da iptal eder (alanın kendi Esc'i komut yokken korunur)
   if (e.key === 'Escape' && typing() && document.activeElement?.id !== 'cmdInput' && (editor.tool || editor.pendingCommand || editor.lispSelect || scriptRunning())) { escapeAll(); return; }
   const cmdEmpty = document.activeElement?.id === 'cmdInput' && !document.activeElement.value;
-  if (typing() && !(cmdEmpty && ctrl && ['z', 'y', 'a'].includes(e.key.toLowerCase()))) return; // Ü3.1: Ctrl+A "Nesneleri seçin" isteminde de
+  if (typing() && !(cmdEmpty && ctrl && ['z', 'y', 'a', 'f'].includes(e.key.toLowerCase()))) return; // Ü3.1: Ctrl+A "Nesneleri seçin" isteminde de
   const ur = undoRedoOf(e); // Ctrl/⌘+Z geri al; Ctrl+Y, Ctrl/⌘+Shift+Z, ⌘Y yinele
   if (ur) { e.preventDefault(); editor.run(ur === 'redo' ? 'redo' : 'U'); return; }
   if (ctrl && e.key.toLowerCase() === 'a') { e.preventDefault(); editor.selectAll(); return; }
-  if (ctrl && e.key.toLowerCase() === 'f') { e.preventDefault(); showTab('find'); $('#findInput')?.focus(); return; }
+  if (ctrl && e.key.toLowerCase() === 'f') { e.preventDefault(); editor.run('FIND'); return; }
   if (e.key === 'Escape') { escapeAll(); return; }
   if (e.key === 'Delete' || e.key === 'Backspace') { if (editor.sel.size && !isSelecting(editor)) editor.run('erase'); e.preventDefault(); return; }
   if (e.key === 'Enter') { editor.enter(); return; }
@@ -680,6 +681,8 @@ async function saveBlob(name, data, type, filters) {
   return name;
 }
 async function saveDxf(saveAs, format = app.dxfFormat || '2004') {
+  // Ü2.6: DWG'yi özgün sürümüyle yerinde kaydetme yalnız DWGCTRLS = 1 iken devreye girer (varsayılan 0: DXF)
+  if (format !== 'r12' && await runSaveHandlers({ saveAs, format, doc, app })) return;
   if (!doc.items.size && !doc.dirty) { toast(t('Kaydedilecek çizim yok'), true); return; }
   let txt;
   try { txt = format === 'r12' ? writeDxf(doc) : writeDxf2004(doc); }
@@ -688,7 +691,7 @@ async function saveDxf(saveAs, format = app.dxfFormat || '2004') {
   if (desktop) {
     const p = await desktop.saveFile({ defaultName: def, path: saveAs ? null : app.savePath, data: txt, filters: [{ name: format === 'r12' ? 'DXF (AutoCAD R12)' : 'DXF (AutoCAD 2004)', extensions: ['dxf'] }], backup: getSysvar('ISAVEBAK', 1) !== 0 });
     if (!p) return;
-    app.savePath = p;
+    app.savePath = p; app.dwgSaved = null;
     if (format !== 'r12' && savePathNeedsRewrite(p)) { // ör. DOSYA alanları: kaydedilen dosyanın adıyla yeniden yaz (diyalog yok)
       try { await desktop.saveFile({ path: p, data: writeDxf2004(doc), backup: false }); } catch (err) { console.error(err); toast(t('DXF yeniden yazılamadı: {msg}', { msg: err.message }), true); }
     }
@@ -1619,7 +1622,7 @@ function renderLayers() {
       if (layerFilter && !name.toLocaleLowerCase('tr').includes(layerFilter.toLocaleLowerCase('tr'))) continue;
       const L = doc.layers.get(name);
       if (EXT.layerPanel?.some((p) => p.filter && !p.filter(L, lctx))) continue;
-      const color = h('input', { type: 'color', value: L.color === '#000000' ? '#000000' : L.color, class: 'swatch', title: t('Katman rengi'), oninput: (e) => { L.color = e.target.value; renderer.request(); doc.dirty = true; updateTitle(); } });
+      const color = h('input', { type: 'color', value: L.color === '#000000' ? '#000000' : L.color, class: 'swatch', title: t('Katman rengi'), oninput: (e) => { setLayerColor(L, e.target.value); renderer.request(); doc.dirty = true; updateTitle(); } });
       list.append(h('div', { class: 'layer' + (L.off || L.frozen ? ' off' : '') + (editor.currentLayer === name ? ' current' : ''), 'data-name': name },
         h('button', { class: 'lbtn' + (!L.off && !L.frozen ? ' on' : ''), title: t('Görünürlük'), html: !L.off && !L.frozen ? ICON.eye : ICON.eyeOff, onclick: () => { const vis = !L.off && !L.frozen; L.off = vis; if (!vis) L.frozen = false; for (const id of [...editor.sel]) if (doc.items.get(id)?.e.layer === name && L.off) editor.sel.delete(id); renderList(); renderer.request(); } }),
         h('button', { class: 'lbtn' + (L.locked ? ' on' : ''), title: t('Kilit'), html: L.locked ? ICON.lock : ICON.unlock, onclick: () => { L.locked = !L.locked; renderList(); renderer.requestOverlay(); } }),
@@ -1647,7 +1650,7 @@ function layerDialog(name) {
     const trv = h('span', { class: 'muted' }, `%${L.transparency || 0}`);
     tr.addEventListener('input', () => { trv.textContent = `%${tr.value}`; });
     const ok = () => {
-      L.color = col.value; L.lt = lt.value === 'CONTINUOUS' ? '' : lt.value; L.lw = lw.value === '' ? null : +lw.value; L.transparency = +tr.value;
+      if (col.value.toLowerCase() !== String(L.color).toLowerCase()) setLayerColor(L, col.value); L.lt = lt.value === 'CONTINUOUS' ? '' : lt.value; L.lw = lw.value === '' ? null : +lw.value; L.transparency = +tr.value;
       const nn = nm.value.trim();
       if (nn && nn !== name) {
         if (doc.layers.has(nn)) { toast(t('Bu adda katman var'), true); return; }
@@ -1692,7 +1695,7 @@ async function editEntity(id) {
     if (!res) return;
     doc.modifyIds(t('Yazı düzenle'), [id], (x) => {
       x.textHeight = res.height; x.rotation = res.rotation / R2D;
-      if (x.type === 'MTEXT') { if (res.text !== plain) x.text = res.text.replace(/\n/g, '\\P'); }
+      if (x.type === 'MTEXT') { if (res.text !== plain) x.text = editMTextPlain(x.text, res.text); }
       else x.text = res.text.replace(/\n/g, ' ');
     });
   } else {
@@ -1742,7 +1745,7 @@ function renderFind() {
     const ids = [...new Set(hits.map((t) => t.id))];
     doc.modifyIds(t('Değiştir: "{value}" → "{value2}"', { value: q.value, value2: rep.value }), ids, (e) => {
       if (e.type === 'TEXT') e.text = e.text.replace(re, rep.value);
-      else if (e.type === 'MTEXT') e.text = e.text.replace(re, rep.value);
+      else if (e.type === 'MTEXT') e.text = editMTextPlain(e.text, mtextPlain(e.text).replace(re, () => rep.value)); // biçim kodları korunur
       else if (e.type === 'INSERT') for (const a of e.attribs || []) { if (typeof a.text === 'object') a.text.text = (a.text.text || '').replace(re, rep.value); else a.text = (a.text || '').replace(re, rep.value); }
     });
     toast(t('{length} metin değiştirildi (Ctrl+Z ile geri alınabilir)', { length: hits.length }));

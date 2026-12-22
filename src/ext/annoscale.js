@@ -53,7 +53,7 @@ export function afterDxfLoad(doc) {
 
 // ================================================================ geri alma adımı kancası
 // Yeni nesne oluşturma araçları (VCANNONEW = 1 iken bunların ürettiği yazı / ölçü / MLEADER ek açıklamalı olur)
-export const CREATE_TOOLS = new Set(['text', 'note', 'mleader', 'devrebalon', 'dimlin', 'dimal', 'dimrad', 'dimdia', 'dimang', 'dimarc', 'dimord',
+export const CREATE_TOOLS = new Set(['text', 'dtext', 'mtextnew', 'note', 'mleader', 'devrebalon', 'dimlin', 'dimal', 'dimrad', 'dimdia', 'dimang', 'dimarc', 'dimord',
   'smartdim', 'dimbaseline', 'dimcontinue', 'qdim']);
 const ASK_PAPER_TOOLS = new Set(['text', 'note', 'mleader']); // yazı isteminde girilen yükseklik kâğıt yüksekliğidir
 const pending = { paper: false, tool: null, restoreH: undefined };
