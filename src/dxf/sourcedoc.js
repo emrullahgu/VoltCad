@@ -10,6 +10,10 @@ export const SRC_LIMIT = 96 * 1024 * 1024;
 export const MIN_VERSION = 'AC1015';
 
 const up = (s) => String(s ?? '').trim().toUpperCase();
+/** \U+XXXX kaçışını çözer */
+export const decodeU = (s) => { const v = String(s ?? ''); return v.includes('\\U+') ? v.replace(/\\U\+([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))) : v; };
+/** Sembol adı anahtarı: kaçış çözülmüş, kırpılmış, büyük harf (kaçışlı ve düz yazılan ad aynı kayıttır) */
+export const nameKey = (s) => decodeU(s).trim().toUpperCase();
 /** Tutamaç normalleştirme (büyük harf, baştaki sıfırlar atılır; geçersiz / 0 → null) */
 export const normH = (h) => { const s = up(h).replace(/^0+/, ''); return /^[0-9A-F]{1,16}$/.test(s) ? s : null; };
 /** Tutamaç (işaretçi) grup kodu mu: 320–369, 390–399, 480–481, 1005 */
@@ -151,7 +155,7 @@ export function sourceTables(S) {
     if (r.type === 'ENDTAB') { if (cur) cur.end = i; cur = null; continue; }
     if (!cur) continue;
     cur.recs.push(i);
-    const nm = up(recVal(S, r, 2));
+    const nm = nameKey(recVal(S, r, 2));
     if (nm && !cur.byName.has(nm)) cur.byName.set(nm, i);
   }
   return out.filter((t) => t.end > 0);
@@ -228,7 +232,7 @@ export function sourceLayouts(S) {
       if (c === 1 && name == null) name = S.vl[k];
       else if (c === 330 && br == null) br = normH(S.vl[k]);
     }
-    if (name != null && !out.has(up(name))) out.set(up(name), { rec: i, br });
+    if (name != null && !out.has(nameKey(name))) out.set(nameKey(name), { rec: i, br });
   }
   return out;
 }

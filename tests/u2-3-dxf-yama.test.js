@@ -9,14 +9,20 @@ import { LibreDwg, Dwg_File_Type, Dwg_Object_Type } from '@mlightcad/libredwg-we
 import { parseDrawing, sourceDxf } from '../src/parsecore.js';
 import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
-import { parseSource, sourceTables, sourceBlocks, groupEntities, sectionOf, dictEntries, nodIndex, sourceLayouts, asciiEscape, sourceRejectReason } from '../src/dxf/sourcedoc.js';
+import { parseSource, sourceTables, sourceBlocks, groupEntities, sectionOf, dictEntries, nodIndex, sourceLayouts, asciiEscape, sourceRejectReason, recVal, nameKey } from '../src/dxf/sourcedoc.js';
 import * as PW from '../src/dxf/patchwriter.js';
 import { saveReport } from '../src/lossreport.js';
 import { passOptions } from '../src/dxfpass.js';
 import { normHandle } from '../src/dxfident.js';
 import '../src/ext/dxfcompat.js';
 import '../src/ext/dxfpass.js';
-import '../src/ext/dxfpatch.js';
+import { patchMessage } from '../src/ext/dxfpatch.js';
+import { captureState, saveState, listStates, fold } from '../src/layerstates.js';
+import { createGroup, removeGroups, renameGroup } from '../src/groups.js';
+import '../src/ext/layerstates.js';
+import '../src/ext/gripsqp.js';
+import '../src/ext/constraints2.js';
+import '../src/ext/xref.js';
 import '../src/ext/vcad2.js'; // main.js ile aynı sıra: dxfcompat < dxfpass < dxfpatch < vcad2
 
 const lib = await LibreDwg.create(fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
@@ -379,4 +385,281 @@ test('yazılamayan değişiklik kaynağı korur ve raporlanır (notWritten)', ()
   const out = writeDxf2004(doc);
   assert.equal(PW.lastPatchReport.notWritten, 1);
   assert.ok(recText(out).m.has('4F2'), 'tablo kaynaktaki haliyle korundu (sessiz silme yok)');
+});
+
+// ---------------------------------------------------------------- inceleme bulguları: tablolar, sözlükler, silme güvenliği
+
+const DASH = { name: 'DASHED', pattern: [0.5, -0.25], total: 0.75 };
+const tableOf = (S, name) => sourceTables(S).find((t) => t.name === name);
+/** Ad başvurusu denetimi: katman (8), çizgi tipi (6), yazı stili (7), blok (INSERT/DIMENSION 2) tanımlı mı; tabloda yinelenen ad yok mu */
+function undefNames(txt) {
+  const S = parseSource(txt), T = new Map(sourceTables(S).map((t) => [t.name, t])), bad = [];
+  const has = (t, v) => T.get(t).byName.has(nameKey(v));
+  for (const t of T.values()) {
+    if (t.byName.size !== t.recs.filter((i) => recVal(S, S.recs[i], 2)).length) bad.push(`${t.name} yinelenen ad`);
+  }
+  for (const r of S.recs) {
+    const ent = r.sec === 'ENTITIES' || r.sec === 'BLOCKS';
+    if (!ent && r.type !== 'LAYER') continue;
+    for (let k = r.s + 1; k < r.e; k++) {
+      const c = S.code[k], v = S.vl[k];
+      if (c === 8 && ent && !has('LAYER', v)) bad.push(`${r.type} 8=${v}`);
+      if (c === 6 && r.type !== 'BLOCK' && !/^by(layer|block)$/i.test(v.trim()) && !has('LTYPE', v)) bad.push(`${r.type} 6=${v}`);
+      if (c === 7 && /^(TEXT|MTEXT|ATTRIB|ATTDEF)$/.test(r.type) && !has('STYLE', v)) bad.push(`${r.type} 7=${v}`);
+      if (c === 2 && /^(INSERT|DIMENSION)$/.test(r.type) && !has('BLOCK_RECORD', v)) bad.push(`${r.type} 2=${v}`);
+    }
+  }
+  return bad;
+}
+function clean(out) {
+  assert.equal(PW.lastPatchReport.mode, 'patch', JSON.stringify(PW.lastPatchReport));
+  const au = audit(out);
+  assert.deepEqual(au.dup, []); assert.deepEqual(au.dangling, []); assert.ok(au.seedOk);
+  assert.deepEqual(undefNames(out), []);
+}
+const recOf = (txt, table, name) => { const S = parseSource(txt), i = tableOf(S, table).byName.get(nameKey(name)); return i == null ? null : recText(txt).m.get(S.recs[i].h); };
+const line = (layer, y = 0, x = {}) => ({ type: 'LINE', layer, startPoint: { x: 0, y, z: 0 }, endPoint: { x: 10, y, z: 0 }, ...x });
+/** Küçük kaynak DXF: belge kurulur, tam yazımla üretilir, metin olarak düzenlenir */
+function fixture(build, edit = (t) => t) { const d = new CadDocument(); build(d); return edit(writeDxf2004(d)); }
+const insBefore = (t, i, s) => t.slice(0, i) + s + t.slice(i);
+const pairsTxt = (...a) => a.map(([c, v]) => `${String(c).padStart(3, ' ')}\r\n${v}`).join('\r\n') + '\r\n';
+/** ENTITIES sonuna VoltCAD'in tanımadığı varlık ekler */
+const addForeign = (t, h, layer, ...more) => insBefore(t, t.indexOf('  0\r\nENDSEC', t.indexOf('  2\r\nENTITIES')), pairsTxt([0, 'ACME_WIDGET'], [5, h], [330, '17'], [100, 'AcDbEntity'], [8, layer], [100, 'AcmeWidget'], ...more))
+  .replace(/(\$HANDSEED\r\n  5\r\n)[0-9A-F]+/, '$1FFF1');
+
+test('katmana kaynakta olmayan çizgi tipi verilince LTYPE kaydı eklenir', () => {
+  const src = readSample('example_2000.dxf');
+  assert.equal(recOf(src, 'LTYPE', 'DASHED'), null);
+  const doc = openDxf(src);
+  doc.layers.get('Tavolo 2').lt = 'DASHED';
+  const out = writeDxf2004(doc);
+  clean(out);
+  assert.equal(PW.lastPatchReport.layersPatched, 1);
+  assert.match(recOf(out, 'LTYPE', 'DASHED'), /49=/);
+  const d2 = openDxf(out);
+  assert.equal(d2.layers.get('Tavolo 2').lt, 'DASHED');
+});
+
+test('yazı stili: düzenlenen kayıt yerinde yenilenir, kullanılmayan yeni stil eklenir, silinen çıkarılır', () => {
+  const src = readSample('example_2000.dxf');
+  const doc = openDxf(src);
+  const st = doc.textStyles.get('STANDARD');
+  doc.textStyles.set('STANDARD', { ...st, widthFactor: 0.73, font: 'romans.shx' });
+  doc.textStyles.set('YENISTIL', { ...st, name: 'YENISTIL', font: 'simplex.shx' });
+  const out = writeDxf2004(doc);
+  clean(out);
+  const S0 = parseSource(src), S1 = parseSource(out);
+  assert.equal(S1.recs[tableOf(S1, 'STYLE').byName.get('STANDARD')].h, S0.recs[tableOf(S0, 'STYLE').byName.get('STANDARD')].h, 'tutamaç aynı');
+  const d2 = openDxf(out);
+  assert.equal(d2.textStyles.get('STANDARD').widthFactor, 0.73);
+  assert.match(d2.textStyles.get('STANDARD').font, /romans/);
+  assert.ok(d2.textStyles.has('YENISTIL'));
+  d2.textStyles.delete('YENISTIL');
+  const o3 = writeDxf2004(d2);
+  clean(o3);
+  assert.equal(PW.lastPatchReport.tabDropped, 1);
+  assert.ok(!openDxf(o3).textStyles.has('YENISTIL'));
+});
+
+test('çizgi tipi: düzenlenen tanım yazılır; kullanılmayanın değişikliği raporlanır', () => {
+  const src = fixture((d) => { d.ltypes.set('DASHED', { ...DASH }); d.addEntities('x', [line('0', 0, { lineType: 'DASHED' })]); });
+  const doc = openDxf(src);
+  doc.ltypes.set('DASHED', { ...doc.ltypes.get('DASHED'), pattern: [2, -1], total: 3 });
+  const out = writeDxf2004(doc);
+  clean(out);
+  assert.equal(PW.lastPatchReport.tabPatched, 1);
+  assert.deepEqual(openDxf(out).ltypes.get('DASHED').pattern.map(Number), [2, -1]);
+  const d3 = openDxf(src);
+  d3.ltypes.set('OZELTIP', { name: 'OZELTIP', pattern: [1, -1], total: 2 });
+  writeDxf2004(d3);
+  assert.equal(PW.lastPatchReport.tabNotWritten, 1);
+  assert.match(patchMessage(), /1 tanımın/);
+});
+
+test('katman durumları: ekleme, ikinci durum, düzenleme, katman silme ve son durumu silme kalıcı', () => {
+  const doc = openDxf(readSample('example_2000.dxf'));
+  saveState(doc, captureState(doc, 'DURUM1'));
+  const o1 = writeDxf2004(doc);
+  clean(o1);
+  const d2 = openDxf(o1);
+  assert.deepEqual(listStates(d2).map((s) => s.name), ['DURUM1']);
+  assert.ok(writeDxf2004(d2) === o1, 'değişmeden kayıt aynen');
+  const h1 = parseSource(o1).recs.length;
+  saveState(d2, captureState(d2, 'DURUM İKİ'));
+  d2.layerStates.get(fold('DURUM1')).desc = 'yeni';
+  const o2 = writeDxf2004(d2);
+  clean(o2);
+  assert.ok(parseSource(o2).recs.length > h1);
+  const d3 = openDxf(o2);
+  assert.deepEqual(listStates(d3).map((s) => s.name).sort(), ['DURUM İKİ', 'DURUM1'].sort());
+  assert.equal(d3.layerStates.get(fold('DURUM1')).desc, 'yeni');
+  // durumda geçen, kullanılmayan bir katman silinir: durumlar kaybolmaz, boşta işaretçi kalmaz
+  d3.addLayer('GECICI', '#ff0000');
+  saveState(d3, captureState(d3, 'DURUM3'));
+  const d4 = openDxf(writeDxf2004(d3));
+  assert.ok(d4.layers.has('GECICI'));
+  d4.layers.delete('GECICI');
+  const o4 = writeDxf2004(d4);
+  clean(o4);
+  assert.equal(PW.lastPatchReport.layersDropped, 1);
+  const S4 = parseSource(o4);
+  for (const r of S4.recs) if (r.type === 'XRECORD') for (let k = r.s; k < r.e; k++) if (S4.code[k] === 330) assert.ok(S4.byHandle.has(normHandle(S4.vl[k])), 'durum kaydı tanımlı katmana bağlı');
+  const d5 = openDxf(o4);
+  assert.equal(listStates(d5).length, 3);
+  d5.layerStates.clear();
+  const o5 = writeDxf2004(d5);
+  clean(o5);
+  assert.equal(listStates(openDxf(o5)).length, 0, 'silinen durumlar geri gelmez');
+  assert.ok(!o5.includes('VOLTCAD_LAYERSTATES'));
+});
+
+test('silinen katmanı korunan bilinmeyen nesne kullanıyorsa kayıt kalır ve bildirilir; kullanılmayan katman silinir', () => {
+  const src = fixture((d) => { d.addLayer('FOREIGN_L', '#ff0000'); d.addLayer('BOS', '#00ff00'); d.addEntities('x', [line('0')]); }, (t) => addForeign(t, 'FFF0', 'FOREIGN_L'));
+  const doc = openDxf(src);
+  doc.layers.delete('FOREIGN_L'); doc.layers.delete('BOS');
+  const out = writeDxf2004(doc);
+  clean(out);
+  assert.equal(recOf(out, 'LAYER', 'FOREIGN_L'), recOf(src, 'LAYER', 'FOREIGN_L'));
+  assert.equal(recOf(out, 'LAYER', 'BOS'), null);
+  assert.deepEqual(PW.lastPatchReport.keptSymbols, ['LAYER:FOREIGN_L']);
+  assert.match(patchMessage(), /LAYER:FOREIGN_L/);
+});
+
+test('katman adı değişince kaynak kaydı (tutamaç, XDATA, çizim bayrağı) kalır; bilinmeyen nesne yeni adı izler', () => {
+  const src = fixture((d) => { d.addLayer('Eski', '#ff0000'); d.addEntities('x', [line('Eski')]); }, (t) => {
+    const i = t.indexOf('  2\r\nEski\r\n'), e = t.indexOf('  0\r\n', i);
+    return addForeign(insBefore(t, e, pairsTxt([290, 0], [1001, 'ACAD'], [1000, 'katman verisi'])), 'FFF0', 'Eski');
+  });
+  const doc = openDxf(src);
+  const L = doc.layers.get('Eski'), h0 = /(?:^|\n)5=(\w+)/.exec(recOf(src, 'LAYER', 'Eski'))[1];
+  doc.layers.delete('Eski'); L.name = 'YENİ Şema'; doc.layers.set(L.name, L);
+  for (const it of doc.items.values()) if (it.e.layer === 'Eski') it.e.layer = L.name;
+  const out = writeDxf2004(doc);
+  clean(out);
+  const r = recOf(out, 'LAYER', 'YENİ Şema');
+  assert.match(r, new RegExp(`5=${h0}\\n`)); assert.match(r, /290=\s*0/); assert.match(r, /1000=katman verisi/);
+  assert.equal(recOf(out, 'LAYER', 'Eski'), null);
+  assert.match(recText(out).m.get('FFF0'), /8=YENİ Şema/);
+  assert.equal(PW.lastPatchReport.layersRenamed, 1);
+  // yalnız harf büyüklüğü
+  const d2 = openDxf(out), M = d2.layers.get('YENİ Şema');
+  d2.layers.delete(M.name); M.name = 'YENİ ŞEMA'; d2.layers.set(M.name, M);
+  for (const it of d2.items.values()) it.e.layer = M.name;
+  const o2 = writeDxf2004(d2);
+  clean(o2);
+  assert.ok(openDxf(o2).layers.has('YENİ ŞEMA'));
+});
+
+test('Türkçe katman adı kaçışlı (\\U+XXXX) ya da kod sayfası baytıyla yazılmış kaynakta aynı kayıtla eşleşir', () => {
+  const esc = fixture((d) => { d.addLayer('ŞEMA İÇ', '#ff0000'); d.addEntities('x', [line('ŞEMA İÇ'), line('ŞEMA İÇ', 5)]); });
+  const raw = esc.replace(/\\U\+([0-9A-F]{4})/g, (_, h) => ({ '015E': '\xde', '0130': '\xdd', '00C7': '\xc7' })[h]);
+  for (const src of [esc, raw]) {
+    const doc = openDxf(src);
+    doc.layers.get('ŞEMA İÇ').color = '#00ff00';
+    doc.addLayer('ÖZEL Ğ', '#0000ff'); // kullanılmayan yeni katman
+    const it = [...doc.items.values()][0];
+    doc.commit('t', [{ id: it.id, before: structuredClone(it.e), after: moved(it.e, 3) }]);
+    const out = writeDxf2004(doc);
+    clean(out);
+    const d2 = openDxf(out);
+    assert.equal(d2.layers.get('ŞEMA İÇ').color, '#00ff00');
+    assert.ok(d2.layers.has('ÖZEL Ğ'));
+  }
+});
+
+test('silinen blok: korunan nesne kullanıyorsa (iç içe dahil) kalır, yalnız birbirini kullananlar silinir', () => {
+  const blk = (name, entities) => ({ name, basePoint: { x: 0, y: 0, z: 0 }, entities });
+  const ins = (name) => ({ type: 'INSERT', layer: '0', name, insertionPoint: { x: 0, y: 0, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0 });
+  let bh = null;
+  const src = fixture((d) => {
+    d.blocks.set('IC', blk('IC', [line('0')])); d.blocks.set('DIS', blk('DIS', [ins('IC')]));
+    d.blocks.set('IC2', blk('IC2', [line('0')])); d.blocks.set('DIS2', blk('DIS2', [ins('IC2')]));
+    d.addEntities('x', [ins('DIS'), ins('DIS2')]);
+  }, (t) => { const S = parseSource(t); bh = S.recs[tableOf(S, 'BLOCK_RECORD').byName.get('DIS')].h; return addForeign(t, 'FFF0', '0', [340, bh]); });
+  const doc = openDxf(src);
+  doc.commit('sil', [...doc.items.values()].filter((it) => it.e.type === 'INSERT').map((it) => ({ id: it.id, before: structuredClone(it.e), after: null })));
+  for (const n of ['IC', 'DIS', 'IC2', 'DIS2']) doc.blocks.delete(n);
+  const out = writeDxf2004(doc);
+  clean(out);
+  const names = sourceBlocks(parseSource(out)).map((b) => b.name);
+  assert.ok(names.includes('DIS') && names.includes('IC'));
+  assert.ok(!names.includes('DIS2') && !names.includes('IC2'));
+  assert.deepEqual([...PW.lastPatchReport.keptSymbols].sort(), ['BLOCK:DIS', 'BLOCK:IC']);
+});
+
+test('grup: çözülen grup geri gelmez; yüklenmeyen üye korunur; adı değişen grup tek kalır', () => {
+  let ch = null;
+  const src = fixture((d) => {
+    const ids = d.addEntities('x', [line('0'), line('0', 2), line('0', 4)]);
+    createGroup(d, { name: 'G1', ids: ids.slice(0, 2) }); createGroup(d, { name: 'G2', ids: ids.slice(1) });
+  }, (t) => { const i = t.indexOf('AcDbGroup'), e = t.indexOf('  0\r\n', i); ch = 'FFF0'; // üye pafta alanında: VoltCAD grubu yalnız model üyeleriyle yükler
+    const S = parseSource(t), ps = S.recs[tableOf(S, 'BLOCK_RECORD').byName.get('*PAPER_SPACE')].h;
+    const u = insBefore(t, e, pairsTxt([340, ch]));
+    return insBefore(u, u.indexOf('  0\r\nENDSEC', u.indexOf('  2\r\nENTITIES')), pairsTxt([0, 'LINE'], [5, ch], [330, ps], [100, 'AcDbEntity'], [67, 1], [8, '0'], [100, 'AcDbLine'], [10, 0], [20, 0], [30, 0], [11, 5], [21, 5], [31, 0]))
+      .replace(/(\$HANDSEED\r\n  5\r\n)[0-9A-F]+/, '$1FFF1');
+  });
+  const doc = openDxf(src);
+  assert.equal(doc.groups.size, 2);
+  assert.ok(norm(writeDxf2004(doc)) === norm(src), 'yüklenmeyen üye değişiklik sayılmaz');
+  doc.groups.get('G1').desc = 'açıklama';
+  removeGroups(doc, ['G2']);
+  const out = writeDxf2004(doc);
+  clean(out);
+  const S = parseSource(out), G = S.recs.filter((r) => r.type === 'GROUP');
+  assert.equal(G.length, 1);
+  assert.match(recText(out).m.get(G[0].h), /340=FFF0/);
+  const d2 = openDxf(out);
+  assert.deepEqual([...d2.groups.keys()], ['G1']);
+  assert.equal(d2.groups.get('G1').ids.length, 2);
+  createGroup(d2, { name: 'EK', ids: [[...d2.items.keys()][2]] });
+  renameGroup(d2, 'G1', 'YENI');
+  const o2 = writeDxf2004(d2);
+  clean(o2);
+  assert.deepEqual([...openDxf(o2).groups.keys()].sort(), ['EK', 'YENI']);
+});
+
+test('son kısıt / parametre silinince VOLTCAD_GC kaydı kaynaktan da çıkarılır', () => {
+  const src = fixture((d) => { d.vcParams = [{ name: 'A', expr: '5', unit: 'none', desc: '' }]; d.addEntities('x', [line('0')]); });
+  assert.ok(src.includes('VOLTCAD_GC'));
+  const doc = openDxf(src);
+  assert.equal(doc.vcParams.length, 1);
+  doc.vcParams = [];
+  const out = writeDxf2004(doc);
+  clean(out);
+  assert.ok(!out.includes('VOLTCAD_GC'));
+});
+
+test('dış referans yolu değişince BLOCK kaydı güncellenir', () => {
+  const src = fixture((d) => {
+    d.blocks.set('ALTLIK', { name: 'ALTLIK', basePoint: { x: 0, y: 0, z: 0 }, entities: [], _xref: { path: 'eski.dwg', status: 'notfound' } });
+    d.addEntities('x', [{ type: 'INSERT', layer: '0', name: 'ALTLIK', insertionPoint: { x: 0, y: 0, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0 }]);
+  });
+  const doc = openDxf(src), b = doc.blocks.get('ALTLIK');
+  assert.ok(b._xref);
+  assert.ok(norm(writeDxf2004(doc)) === norm(src));
+  doc.blocks.set('ALTLIK', { ...b, _xref: { ...b._xref, path: 'yeni.dwg', overlay: true } });
+  const out = writeDxf2004(doc);
+  clean(out);
+  const S = parseSource(out), r = S.recs[sourceBlocks(S).find((x) => x.name === 'ALTLIK').begin];
+  assert.equal(recVal(S, r, 1), 'yeni.dwg'); assert.equal(recVal(S, r, 70), '12');
+});
+
+test('silinen nesnenin uzun ve ters sıralı sahiplik zinciri doğrusal sürede temizlenir', () => {
+  const N = 30000;
+  let root = null;
+  const src = fixture((d) => { d.addEntities('x', [line('0'), line('0', 2)]); }, (t) => {
+    const S = parseSource(t);
+    root = S.recs.find((r) => r.type === 'LINE').h;
+    const h = (i) => (0x100000 + i).toString(16).toUpperCase(), rows = [];
+    for (let i = N - 1; i >= 0; i--) rows.push(`  0\r\nXRECORD\r\n  5\r\n${h(i)}\r\n330\r\n${i ? h(i - 1) : root}\r\n100\r\nAcDbXrecord\r\n280\r\n1\r\n`);
+    return insBefore(t, t.indexOf('  0\r\nENDSEC', t.indexOf('  2\r\nOBJECTS')), rows.join('')).replace(/(\$HANDSEED\r\n  5\r\n)[0-9A-F]+/, '$1200000');
+  });
+  const doc = openDxf(src), it = itemByHandle(doc, root);
+  doc.commit('sil', [{ id: it.id, before: structuredClone(it.e), after: null }]);
+  const t0 = performance.now();
+  const out = writeDxf2004(doc);
+  const ms = performance.now() - t0;
+  clean(out);
+  assert.equal(PW.lastPatchReport.objDropped, N);
+  assert.ok(ms < 8000, `${ms} ms`);
 });

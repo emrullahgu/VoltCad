@@ -28,8 +28,13 @@ Plan: `docs/arastirma/2026-12-21-urunlesme-plani.md` §4.2.
    - **Yeni nesne:** yazıcının kaydı ait olduğu alanın (model, pafta ya da blok) sonuna eklenir. Tutamacı kaynakta varsa `$HANDSEED`'in üstünden yeni tutamaç verilir.
 3. **Kapanış:** Yeni kayıtların ihtiyaç duyduğu şeyler kaynakta yoksa eklenir. Bunlar katman, çizgi tipi, yazı/ölçü stili, APPID, blok tanımı (`*D` ölçü blokları dahil), nesne ve CLASS kayıtlarıdır. Hem tutamaç hem ad başvuruları izlenir. Yazıcının ürettiği anonim blok adı kaynakta varsa yeni bir ad verilir.
 4. **Başlık:** Yalnız VoltCAD'in yönettiği değişkenler değişir. Bunlar `$INSUNITS`, `$LTSCALE`, `$PSLTSCALE` ve eklenti başlık kancalarıdır. Bir değişiklik varsa `$EXTMIN`/`$EXTMAX` da güncellenir; kaynak sınırlarıyla birleştirilir, daraltılmaz. `$HANDSEED` gerekirse yükselir.
-5. **Tablolar:** Değişen katmanın kaydı yerinde yamanır: 70, 62, 420, 6 ve 370 grupları. Diğer grupları aynen kalır. Yeni katman eklenir. Silinen katman ve blok kaydı çıkarılır. Tablo başındaki kayıt sayısı güncellenir.
-6. **OBJECTS:** Kaynak nesneler aynen kalır. `VOLTCAD_*` kök sözlük girdileri değiştiyse yenilenir. `VOLTCAD_UID` yalnız başka bir değişiklik varsa yenilenir, böylece değişmeyen dosya aynen kalır. Yeni grup ve yeni sözlük girdileri eklenir. İçeriği değişen grubun kaydı aynı tutamaçla yeniden yazılır.
+5. **Tablolar:** Kayıt bazında birleştirilir. Tablo başındaki kayıt sayısı güncellenir.
+   - **Katman:** Değişen katmanın kaydı yerinde yamanır: 2, 70, 62, 420, 6 ve 370 grupları. Diğer grupları aynen kalır. Kaynakta olmayan bir çizgi tipi verilirse LTYPE kaydı da eklenir. Yeniden adlandırılan katman (UID ile tanınır) aynı kayıtta kalır; tutamacı, XDATA'sı ve uzantı sözlüğü korunur. VoltCAD'in yüklemediği nesnelerdeki katman adı da yeni adı izler.
+   - **Yazı stili ve çizgi tipi:** Değişen kayıt aynı tutamaçla yenilenir; uzantı sözlüğü ve başka uygulamaların XDATA'sı taşınır. Yeni stil kullanılmasa da eklenir.
+   - **Silme:** Silinen katman, stil, çizgi tipi ya da bloğu kaynaktan korunan bir kayıt hâlâ kullanıyorsa tanım silinmez ve kullanıcıya bildirilir. Böylece tanımsız ada başvuru kalmaz.
+   - **Blok başlığı:** Taban noktası, dış referans yolu ve bayrakları (bağlama dahil) güncellenir.
+   - **Ad eşleme:** `\U+XXXX` kaçışı çözülür. Türkçe adlar kaçışlı ya da düz yazılsa da aynı kayıtla eşleşir.
+6. **OBJECTS:** Kaynak nesneler aynen kalır. `VOLTCAD_*` kök sözlük girdileri değiştiyse yenilenir. `VOLTCAD_UID` yalnız başka bir değişiklik varsa yenilenir, böylece değişmeyen dosya aynen kalır. Yeni grup ve yeni sözlük girdileri eklenir. İçeriği değişen grubun kaydı aynı tutamaçla yeniden yazılır; VoltCAD'in yüklemediği üyeleri korunur. Çözülen grup çıkarılır. Katman durumları (`ACAD_LAYERSTATES`) durum bazında yenilenir, eklenir ya da çıkarılır. Bir `VOLTCAD_*` verisinin son öğesi silinirse kaynaktaki kaydı da çıkarılır.
 7. **UID kalıcılığı:** VoltCAD verisi (ör. kısıt, devre) değişmemiş bir nesnenin UID'sine başvurabilir. Bu durumda o nesnenin kaydının sonuna yalnız `VOLTCAD` XDATA'sı eklenir; kaydın geri kalanı aynen kalır.
 
 R2007 (AC1021) öncesi kaynakta ASCII dışı karakterler `\U+XXXX` olarak yazılır. Böylece çıktı her kayıt kodlamasında aynı baytları taşır; anlamı değişmez.
@@ -54,6 +59,7 @@ Bazı değişiklikler yazılamaz. O zaman nesnenin kaynaktaki özgün hali korun
 
 - Yazıcının hiç yazmadığı nesne. Örnekler: bloğu çözülemeyen ACAD_TABLE, kullanılmayan bir bloğun içeriği.
 - Pafta penceresi değişiklikleri. Yazıcı pencerenin özgün tutamacını taşımaz.
+- Katman saydamlığı ve hiçbir nesnenin kullanmadığı çizgi tipi. DXF yazıcısı bunları yazmaz (baştan yazımda da).
 
 ## Sınırlar
 
