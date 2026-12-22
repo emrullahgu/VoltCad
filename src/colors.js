@@ -46,7 +46,7 @@ export function nearestAci(hex) {
 }
 
 /** Rengi daha küçük numaralı bir ACI ile aynı olan indeksler (10=1, 50=2, 90=3, 130=4, 170=5, 210=6, 255=7): renkten geri bulunamaz */
-export const ACI_TWIN = new Set(ACI.map((_, i) => i).filter((i) => i >= 1 && i <= 255 && nearestAci(ACI[i]) !== i));
+export const ACI_TWIN = new Set([10, 50, 90, 130, 170, 210, 255]);
 
 /** Arka plana göre beyaz/siyah (ACI 7) uyarlaması */
 export function displayColor(hex, darkBg) {

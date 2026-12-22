@@ -12,6 +12,7 @@ import {
   styledDash, pdfCap, pdfJoin, styledFill, makeStyler, aciOf, pdfFillPattern, cloneTable, isObjColor, OBJ_COLOR2,
 } from '../src/plotstyle/model.js';
 import { CadDocument } from '../src/document.js';
+import { ACI, ACI_TWIN, nearestAci } from '../src/colors.js';
 import { plotPdf } from '../src/pdf.js';
 
 const syncOpts = { inflate: (b) => new Uint8Array(zlib.inflateSync(b)), deflate: (b) => new Uint8Array(zlib.deflateSync(b)) };
@@ -391,6 +392,7 @@ test('0xC3FFFFFF (-1006632961) de nesne rengidir: dosyadan okuma, renk, gradyan'
 });
 
 test('CTB: ikiz ACI indeksleri (10, 50, … 255) kendi stilini alır', async () => {
+  assert.deepEqual([...ACI_TWIN], ACI.map((_, i) => i).filter((i) => i >= 1 && i <= 255 && nearestAci(ACI[i]) !== i));
   const T = penTable('p.ctb', 6); // 1 → 0,18
   T.styles[9] = makeStyle({ name: 'Color_10', lineweight: 13 }); // 10 → 0,50
   const S = makeStyler(T);
