@@ -281,7 +281,7 @@ export const REVIEW_DENY = Object.freeze([
   'lvk_place', 'vmacplace', 'mvprotplace', 'obtrusive_pick', 'photometry_area', 'pvsldplace', 'pvlayout_target',
   'room_pick', 'tccplace', 'ugrpoint_pick', 'xrefplace',
   // Ü6.9 cloud.js (bulut depo: buluta veri gönderir, belgeyi değiştirir / başka çizim açar)
-  'cloudPanel', 'cloudSave', 'cloudSaveAs', 'cloudSync', 'cloudVersions', 'cloudShare', 'cloudOpenLink', 'cloudPassphrase', 'cloudToken',
+  'cloudPanel', 'cloudSave', 'cloudSaveAs', 'cloudSync', 'cloudVersions', 'cloudShare', 'cloudOpenLink', 'cloudPassphrase', 'cloudErase', 'cloudToken',
 ]);
 
 /**

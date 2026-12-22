@@ -3,23 +3,54 @@
 import { newId, randomBytes, b64u, buildShareLink, parseShareLink } from './format.js';
 import {
   createKeyBundle, unlockKeyBundle, rewrapKeyBundle, wrapForMember, unwrapForMe, wrapKey, unwrapKey, sealJson, openJson,
-  encryptEnvelope, decryptEnvelope, deriveShareKeys, newKey, sha256Hex, CryptoFail,
+  encryptEnvelope, decryptEnvelope, deriveShareKeys, newKey, sha256Hex, fingerprint, grantSender, CryptoFail,
 } from './crypto.js';
 import { CloudError } from './client.js';
 
 const DAY = 86400000;
 const aad = { folder: (id) => `folder:${id}`, dek: (id) => `dek:${id}`, meta: (id) => `meta:${id}`, blob: (id) => `p:${id}`, share: (id) => `share:${id}` };
 
-export function createCloudSession({ client, now = () => Date.now() } = {}) {
+const WRITE_ROLES = ['owner', 'admin', 'editor'];
+
+/** Doğrulanmış anahtar parmak izleri: kullanıcı kimliği → [parmak izi…] (kasasını yeniden kuran kişinin eski anahtarıyla
+ *  sardığı klasörler de açılabilsin diye birden çok). Arayüz kalıcı bir uygulama verir; bu, bellek içidir. */
+export function memoryPins() { const m = {}; return { all: () => m, add: (uid, fp) => { m[uid] = [...(m[uid] || []), fp]; } }; }
+
+/**
+ *   pins              doğrulanmış parmak izleri {all(), add(userId, fp)} (memoryPins biçimi)
+ *   maxTransferBytes  bu istemcinin tek istekte taşıyabildiği en büyük gövde (masaüstü çıkış kapısı: 32 MB)
+ */
+export function createCloudSession({ client, now = () => Date.now(), pins = memoryPins(), maxTransferBytes = Infinity } = {}) {
   let boot = null, keys = null;
   const folderKeys = new Map(), deks = new Map();
   const needKeys = () => { if (!keys) throw new CryptoFail('LOCKED', 'bulut kasası kilitli'); return keys; };
   const folderOf = (fid) => { const f = boot?.folders.find((x) => x.id === fid); if (!f) throw new CloudError(404, 'NOT_FOUND', 'klasör yok'); return f; };
   const projectOf = (pid) => { const p = boot?.projects.find((x) => x.id === pid); if (!p) throw new CloudError(404, 'NOT_FOUND', 'proje yok'); return p; };
 
+  /** Bir kullanıcının anahtarı: 'ok' (doğrulanmış) | 'new' (hiç doğrulanmamış) | 'changed' (doğrulanandan farklı) */
+  async function keyState(userId, pub) {
+    const fp = await fingerprint(pub);
+    const all = pins.all(), known = Object.hasOwn(all, String(userId)) ? all[userId] : [];
+    return { userId, fp, known: known.at(-1) ?? null, state: known.includes(fp) ? 'ok' : known.length ? 'changed' : 'new' };
+  }
+  const untrusted = (k) => Object.assign(new CryptoFail(k.state === 'changed' ? 'KEY_CHANGED' : 'KEY_UNVERIFIED', 'anahtar parmak izi doğrulanmadı'), { key: k });
+  /** Klasör anahtarını saran: ben ('me') ya da {userId, fp, known, state} */
+  async function granter(f) {
+    const spk = grantSender(f.wrappedKey);
+    if (spk === needKeys().pub) return 'me';
+    const k = await keyState(f.wrappedBy, spk);
+    // saranın hesabı silinmiş olabilir (kimliği takma ad olur): parmak izi doğrulanmış herhangi biri yeter
+    if (k.state === 'new' && Object.values(pins.all()).flat().includes(k.fp)) k.state = 'ok';
+    return k;
+  }
   async function folderKey(f) {
     const hit = folderKeys.get(f.id);
     if (hit && hit.w === f.wrappedKey) return hit.k;
+    const g = await granter(f);
+    if (g !== 'me') {
+      if (f.kind === 'personal') throw new CryptoFail('GRANT_UNTRUSTED', 'kişisel klasör anahtarı başkası tarafından sarılmış');
+      if (g.state !== 'ok') throw untrusted(g);
+    }
     const k = await unwrapForMe(f.wrappedKey, needKeys(), aad.folder(f.id));
     folderKeys.set(f.id, { w: f.wrappedKey, k });
     return k;
@@ -32,6 +63,23 @@ export function createCloudSession({ client, now = () => Date.now() } = {}) {
     return k;
   }
 
+  const overhead = 80 * 1024; // çerçeve başlığı payı
+  const transferLimit = () => (Number.isFinite(maxTransferBytes) ? Math.max(0, maxTransferBytes - overhead) : Infinity);
+  function checkSize(size) {
+    const limit = Math.min(boot?.limits?.maxBlobBytes ?? Infinity, transferLimit());
+    if (size > limit) throw new CloudError(413, 'TOO_LARGE_FOR_CLIENT', 'dosya çok büyük', { size, limit });
+  }
+  const sealMeta = (dek, pid, name) => sealJson(dek, { name: String(name || '').slice(0, 200), savedAt: new Date(now()).toISOString() }, aad.meta(pid));
+  /** Kayıt başarılı: önbelleği yerelde güncelle. Yeniden istek ATILMAZ — iptal edilen ya da kopan ikinci istek, yapılmış
+   *  bir kaydı "başarısız" gösterip eski baseRev bırakırdı. */
+  function noteSaved(pid, r, patch = {}) {
+    let p = boot.projects.find((x) => x.id === pid);
+    if (!p) boot.projects.push(p = { id: pid, createdBy: boot.user.id });
+    Object.assign(p, patch, { head: r.rev, size: r.size, updatedAt: now(), updatedBy: boot.user.id });
+    const f = boot.folders.find((x) => x.id === p.folderId), u = boot.user;
+    if (f?.kind === 'team') { if (Number.isFinite(u.teamUsed)) u.teamUsed += r.size || 0; } else if (Number.isFinite(u.used)) u.used += r.size || 0;
+  }
+
   const S = {
     get boot() { return boot; },
     get unlocked() { return !!keys; },
@@ -40,7 +88,8 @@ export function createCloudSession({ client, now = () => Date.now() } = {}) {
 
     async refresh() { boot = await client.bootstrap(); return boot; },
 
-    /** İlk kurulum: anahtar demeti + kişisel "Projelerim" klasörü */
+    /** İlk kurulum: anahtar demeti + kişisel klasör. Klasör açılamazsa (ör. gönderim iptal) kasa yine kurulmuştur:
+     *  → {folderId | null, folderError | null}; klasör ensurePersonalFolder() ile sonra tamamlanır. */
     async setup(passphrase, { folderName = 'Projelerim' } = {}) {
       if (!boot) await S.refresh();
       if (boot.keys) throw new CloudError(409, 'KEYS_EXIST', 'kasa zaten kurulmuş');
@@ -48,8 +97,16 @@ export function createCloudSession({ client, now = () => Date.now() } = {}) {
       await client.putKeys(r.bundle);
       keys = r.keys;
       boot.keys = r.bundle;
-      if (boot.user.canWrite && !boot.folders.some((f) => f.kind === 'personal' && f.ownerId === boot.user.id)) await S.createFolder({ kind: 'personal', name: folderName, refresh: false });
-      return S.refresh();
+      try { return { folderId: await S.ensurePersonalFolder(folderName, { fresh: true }), folderError: null }; } catch (e) { return { folderId: null, folderError: e }; }
+    },
+    get personalFolder() { return boot?.folders.find((f) => f.kind === 'personal' && f.ownerId === boot.user.id) || null; },
+    /** Yazabilen kullanıcının kişisel klasörü yoksa aç (ücretsizken kurulan kasa, yarım kalan kurulum). → kimlik ya da null.
+     *  fresh: önbellek yeni alındı; değilse başka cihazda açılmış olabilir diye önce yenilenir. */
+    async ensurePersonalFolder(name = 'Projelerim', { fresh = false } = {}) {
+      if (S.personalFolder) return S.personalFolder.id;
+      if (!boot?.user?.canWrite) return null;
+      if (!fresh) { await S.refresh(); if (S.personalFolder) return S.personalFolder.id; }
+      return S.createFolder({ kind: 'personal', name });
     },
     async unlock(passphrase) {
       if (!boot) await S.refresh();
@@ -69,9 +126,10 @@ export function createCloudSession({ client, now = () => Date.now() } = {}) {
       needKeys();
       const folders = [];
       for (const f of boot.folders) {
-        let name = null, error = null;
-        try { name = (await openJson(await folderKey(f), f.encName, aad.folder(f.id))).name; } catch (e) { error = e.code || 'DECRYPT'; }
-        folders.push({ ...f, name, error });
+        let name = null, error = null, key = null;
+        try { name = (await openJson(await folderKey(f), f.encName, aad.folder(f.id))).name; } catch (e) { error = e.code || 'DECRYPT'; key = e.key || null; }
+        // writable: rol + abonelik (ekip klasöründe etkin koltuk) + anahtar açılabiliyor · key: doğrulanmayı bekleyen parmak izi
+        folders.push({ ...f, name, error, key, writable: !error && WRITE_ROLES.includes(f.role) && f.canWrite !== false && !!boot.user.canWrite });
       }
       const projects = [];
       for (const p of boot.projects) {
@@ -82,75 +140,99 @@ export function createCloudSession({ client, now = () => Date.now() } = {}) {
       return { user: boot.user, folders, projects, teamMembers: boot.teamMembers || [], limits: boot.limits };
     },
 
+    // ---- anahtar doğrulama (parmak izi)
+    myFingerprint: () => fingerprint(needKeys().pub),
+    /** Ekip üyesinin sunucudan gelen anahtarının durumu → {userId, fp, known, state} */
+    memberKey(userId) {
+      const m = (boot?.teamMembers || []).find((x) => x.userId === userId);
+      if (!m) throw new CloudError(404, 'NOT_FOUND', 'üye yok');
+      return keyState(userId, m.pub);
+    },
+    /** Kullanıcı parmak izini kişiyle karşılaştırıp onayladı */
+    trustKey(userId, fp) { pins.add(userId, fp); },
+    async _wrapMember(fk, fid, userId, pub) {
+      const k = await keyState(userId, pub);
+      if (k.state !== 'ok') throw untrusted(k); // doğrulanmamış anahtara klasör anahtarı SARILMAZ
+      return wrapForMember(fk, pub, aad.folder(fid), needKeys());
+    },
+
     /** Klasör oluştur. members: [{userId, pub, role}] (ekip klasörü; oluşturan kendiliğinden sahip) */
-    async createFolder({ kind = 'personal', name, members = [], refresh = true }) {
-      const k = needKeys();
+    async createFolder({ kind = 'personal', name, members = [] }) {
+      const k = needKeys(), me = boot.user.id;
       const id = newId(), fk = newKey();
-      const m = { [boot.user.id]: { role: 'owner', wrappedKey: await wrapForMember(fk, k.pub, aad.folder(id)) } };
-      for (const x of members) if (x.userId !== boot.user.id) m[x.userId] = { role: x.role || 'editor', wrappedKey: await wrapForMember(fk, x.pub, aad.folder(id)) };
-      await client.createFolder({ id, kind, encName: await sealJson(fk, { name: String(name || '').slice(0, 200) }, aad.folder(id)), members: m });
-      folderKeys.set(id, { w: m[boot.user.id].wrappedKey, k: fk });
-      if (refresh) await S.refresh();
+      const m = { [me]: { role: 'owner', wrappedKey: await wrapForMember(fk, k.pub, aad.folder(id), k) } };
+      for (const x of members) if (x.userId !== me) m[x.userId] = { role: x.role || 'editor', wrappedKey: await S._wrapMember(fk, id, x.userId, x.pub) };
+      const encName = await sealJson(fk, { name: String(name || '').slice(0, 200) }, aad.folder(id));
+      await client.createFolder({ id, kind, encName, members: m });
+      folderKeys.set(id, { w: m[me].wrappedKey, k: fk });
+      boot.folders.push({ id, kind, teamId: kind === 'team' ? boot.user.teamId : null, ownerId: me, encName, role: 'owner', wrappedKey: m[me].wrappedKey, wrappedBy: me, keyEpoch: 0, canWrite: true,
+        members: Object.entries(m).map(([userId, v]) => ({ userId, role: v.role })) });
       return id;
     },
     async addMember(fid, { userId, pub, role = 'editor' }) {
       const fk = await folderKey(folderOf(fid));
-      await client.setMember(fid, userId, { role, wrappedKey: await wrapForMember(fk, pub, aad.folder(fid)) });
+      await client.setMember(fid, userId, { role, wrappedKey: await S._wrapMember(fk, fid, userId, pub) });
       return S.refresh();
     },
     async setRole(fid, userId, role) { await client.setMember(fid, userId, { role }); return S.refresh(); },
-    async removeMember(fid, userId) { await client.removeMember(fid, userId); return S.refresh(); },
+    /** → {sharesRemoved}: çıkarılan üyenin oluşturduğu bağlantılar da kapanır */
+    async removeMember(fid, userId) { const r = await client.removeMember(fid, userId); await S.refresh(); return r; },
     async renameFolder(fid, name) {
       const fk = await folderKey(folderOf(fid));
       await client.patchFolder(fid, { encName: await sealJson(fk, { name: String(name).slice(0, 200) }, aad.folder(fid)) });
       return S.refresh();
     },
-    async deleteFolder(fid) { await client.deleteFolder(fid); folderKeys.delete(fid); return S.refresh(); },
+    async deleteFolder(fid, { withProjects = false } = {}) { await client.deleteFolder(fid, { withProjects }); folderKeys.delete(fid); return S.refresh(); },
+    /** Depodaki bütün verimi sil (KVKK md. 7, 11); kasa parolası gerekmez */
+    async deleteAccount() { if (!boot) await S.refresh(); const r = await client.deleteAccount(boot.user.id); S.lock(); boot = null; return r; },
 
     /** Yeni proje olarak kaydet → {projectId, rev} */
     async saveNew({ folderId, name, bytes }) {
       const fk = await folderKey(folderOf(folderId));
       const pid = newId(), dek = newKey();
       const env = await encryptEnvelope(dek, bytes, aad.blob(pid));
-      const head = { baseRev: 0, folderId, wrappedDek: await wrapKey(fk, dek, aad.dek(pid)), encMeta: await sealJson(dek, { name: String(name || '').slice(0, 200), savedAt: new Date(now()).toISOString() }, aad.meta(pid)) };
+      checkSize(env.length);
+      const head = { baseRev: 0, folderId, wrappedDek: await wrapKey(fk, dek, aad.dek(pid)), encMeta: await sealMeta(dek, pid, name) };
       const r = await client.putVersion(pid, head, env, `${name} (şifreli)`);
       deks.set(pid, { w: head.wrappedDek, k: dek });
-      await S.refresh();
+      noteSaved(pid, r, { folderId, wrappedDek: head.wrappedDek, encMeta: head.encMeta });
       return { projectId: pid, rev: r.rev, folderId };
     },
-    /** Var olan projeye yeni sürüm. Bulutta daha yeni sürüm varsa CloudError(409, 'CONFLICT', extra.head) */
-    async push({ projectId, baseRev, bytes, name = null }) {
-      const p = projectOf(projectId);
-      const dek = await projectDek(p);
+    /** Var olan projeye yeni sürüm. Bulutta daha yeni sürüm varsa CloudError(409, 'CONFLICT', extra.head).
+     *  Proje adı GÖNDERİLMEZ: ad yalnız rename() ile değişir (eski adı taşıyan bir çizim yeni adı geri çevirmesin). */
+    async push({ projectId, baseRev, bytes, label = '' }) {
+      const dek = await projectDek(projectOf(projectId));
       const env = await encryptEnvelope(dek, bytes, aad.blob(projectId));
-      const head = { baseRev };
-      if (name != null) head.encMeta = await sealJson(dek, { name: String(name).slice(0, 200), savedAt: new Date(now()).toISOString() }, aad.meta(projectId));
-      const r = await client.putVersion(projectId, head, env, `${name || ''} (şifreli)`);
-      await S.refresh();
+      checkSize(env.length);
+      const r = await client.putVersion(projectId, { baseRev }, env, `${label} (şifreli)`.trim());
+      noteSaved(projectId, r);
       return { projectId, rev: r.rev };
+    },
+    /** Önbellekteki güncel proje adı (çözülemezse null) */
+    async projectName(projectId) {
+      try { const p = projectOf(projectId); return (await openJson(await projectDek(p), p.encMeta, aad.meta(projectId))).name; } catch { return null; }
     },
     /** İndir ve çöz → {bytes, rev, name} */
     async download(projectId, rev = 'head') {
       const p = projectOf(projectId);
       const dek = await projectDek(p);
-      const r = await client.blob(projectId, rev);
-      if (r.sha256 && (await sha256Hex(r.bytes)) !== r.sha256) throw new CloudError(502, 'INTEGRITY', 'indirilen veri bozulmuş');
+      const r = await client.blob(projectId, rev, { maxBytes: transferLimit() });
+      if ((await sha256Hex(r.bytes)) !== r.sha256 || (rev !== 'head' && r.rev !== Number(rev))) throw new CloudError(502, 'INTEGRITY', 'indirilen veri bozulmuş');
       const bytes = await decryptEnvelope(dek, r.bytes, aad.blob(projectId));
-      let name = null;
-      try { name = (await openJson(dek, p.encMeta, aad.meta(projectId))).name; } catch { /* ad çözülemedi */ }
-      return { bytes, rev: r.rev ?? (rev === 'head' ? p.head : Number(rev)), name };
+      if (r.encMeta) p.encMeta = r.encMeta;
+      if (rev === 'head') p.head = r.rev;
+      return { bytes, rev: r.rev, name: await S.projectName(projectId) };
     },
     async rename(projectId, name) {
       const dek = await projectDek(projectOf(projectId));
-      await client.patchProject(projectId, { encMeta: await sealJson(dek, { name: String(name).slice(0, 200), savedAt: new Date(now()).toISOString() }, aad.meta(projectId)) });
+      await client.patchProject(projectId, { encMeta: await sealMeta(dek, projectId, name) });
       return S.refresh();
     },
     versions: (projectId) => client.versions(projectId),
     /** Eski sürümü yeni sürüm olarak geri yükle (geçmiş silinmez) */
-    async restore(projectId, rev) {
-      const p = projectOf(projectId);
+    async restore(projectId, rev, { baseRev = projectOf(projectId).head } = {}) {
       const old = await S.download(projectId, rev);
-      return S.push({ projectId, baseRev: p.head, bytes: old.bytes });
+      return S.push({ projectId, baseRev, bytes: old.bytes });
     },
     async deleteProject(projectId) { await client.deleteProject(projectId); deks.delete(projectId); return S.refresh(); },
 
@@ -172,19 +254,19 @@ export function createCloudSession({ client, now = () => Date.now() } = {}) {
 }
 
 /** Bağlantıyla aç (hesap ya da kasa gerekmez) → {bytes, name, rev, projectId, expiresAt} */
-export async function openShareLink(client, link, { password = '' } = {}) {
+export async function openShareLink(client, link, { password = '', maxTransferBytes = Infinity } = {}) {
   const L = typeof link === 'string' ? parseShareLink(link) : link;
   if (!L) throw new CloudError(400, 'BAD_LINK', 'paylaşım bağlantısı tanınmadı');
   if (L.password && !password) throw new CryptoFail('PASSWORD', 'bu bağlantı parola istiyor');
   const sk = await deriveShareKeys(L.secret, { password: L.password ? password : null, salt: L.salt });
   let fr;
-  try { fr = await client.openShare(L.sid, b64u(sk.auth)); } catch (e) {
+  try { fr = await client.openShare(L.sid, b64u(sk.auth), { maxBytes: Number.isFinite(maxTransferBytes) ? maxTransferBytes - 80 * 1024 : null }); } catch (e) {
     // parolalı bağlantıda yanlış parola sunucuda "bağlantı geçersiz" olarak görünür (yetki dizgisi parolaya bağlı)
     if (L.password && e?.status === 404) throw new CryptoFail('BAD_PASSWORD', 'parola yanlış ya da bağlantı geçersiz');
     throw e;
   }
   const { head, blob } = fr;
-  if (head.sha256 && (await sha256Hex(blob)) !== head.sha256) throw new CloudError(502, 'INTEGRITY', 'indirilen veri bozulmuş');
+  if ((await sha256Hex(blob)) !== head.sha256) throw new CloudError(502, 'INTEGRITY', 'indirilen veri bozulmuş');
   const dek = await unwrapKey(sk.key, head.wrappedDek, aad.share(L.sid));
   const bytes = await decryptEnvelope(dek, blob, aad.blob(head.projectId));
   let name = null;

@@ -12,11 +12,13 @@
 //   BULUTAYAR (CLOUDCONFIG)            depo sunucusu adresi ve paylaşım bağlantısı tabanı
 //   BULUTKILITLE (CLOUDLOCK)           kasayı kilitle: anahtarlar bellekten silinir
 //   BULUTPAROLA (CLOUDPASSWORD)        kasa parolasını değiştir
+//   BULUTVERISIL (CLOUDERASE)         depodaki bütün verimi sil (KVKK md. 7, 11); kasa parolası gerekmez
 //   BULUTBELIRTEC (CLOUDTOKEN)         (geliştirme / hesap modülü yokken) yetki belirtecini bu oturum için gir
 //
 // Gizlilik (KVKK): bütün istekler çıkış kapısından geçer (hedef 'voltcad-cloud', rıza varsayılan KAPALI, her gönderimde
-// önizleme ve denetim kaydı). Çizim, adı ve anahtarları cihazda şifrelenir; sunucu yalnız şifreli veri görür. Parola,
-// anahtar ve belirteç yalnız bellekte tutulur; diske yazılmaz.
+// önizleme ve denetim kaydı). Çizim, adı ve anahtarları cihazda şifrelenir; sunucuya düz hâlleri gitmez. Parola,
+// anahtar ve belirteç yalnız bellekte tutulur; diske yazılmaz. Diske yalnız ekip üyelerinin doğrulanmış açık anahtar
+// parmak izleri yazılır (gizli değildir; sunucunun anahtar değiştirmesini yakalar).
 import { registerCommand, registerAction, registerMenuItem, registerExportItem, registerNativeHook, registerLoadHook, registerEgressTarget, egressSend, getHost, cloudToken } from '../ext-api.js';
 import { encodeVcad } from '../vcadfile.js';
 import { createCloudClient } from '../cloud/client.js';
@@ -27,6 +29,8 @@ import { t, numLocale } from '../i18n.js';
 
 const TARGET = 'voltcad-cloud';
 const CFG_KEY = 'voltcad.cloud.cfg';
+const PIN_KEY = 'voltcad.cloud.pins';
+const DESKTOP_MAX = 32 * 1048576; // electron/ipc/egress.cjs MAX_BODY: masaüstünde tek istek / yanıt gövdesi sınırı
 const HAS_DOM = typeof document !== 'undefined';
 const H = () => getHost();
 
@@ -35,6 +39,21 @@ function readCfg() {
   try { const o = JSON.parse(localStorage.getItem(CFG_KEY) || 'null'); return { server: String(o?.server || ''), shareBase: String(o?.shareBase || '') }; } catch { return { server: '', shareBase: '' }; }
 }
 function writeCfg(c) { try { localStorage.setItem(CFG_KEY, JSON.stringify(c)); } catch { /* depolama kapalı */ } }
+const transferCap = () => (HAS_DOM && typeof window !== 'undefined' && typeof window.desktop?.call === 'function' ? DESKTOP_MAX : Infinity);
+/** Doğrulanmış parmak izleri (src/cloud/session.js memoryPins biçimi), depo adresi + hesap başına localStorage'da */
+export function localPins(scope, store = globalThis.localStorage) {
+  const mem = {}; // depolama kapalıysa bu oturumda geçerli
+  const read = () => { try { const o = JSON.parse(store.getItem(PIN_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; } };
+  const mine = () => {
+    const out = {}, o = { ...read()[scope()] };
+    for (const [uid, v] of [...Object.entries(o), ...Object.entries(mem)]) if (Array.isArray(v)) out[uid] = [...new Set([...(out[uid] || []), ...v.filter((x) => typeof x === 'string')])];
+    return out;
+  };
+  return {
+    all: mine,
+    add(uid, fp) { mem[uid] = [...(mem[uid] || []), fp]; try { const o = read(); o[scope()] = mine(); store.setItem(PIN_KEY, JSON.stringify(o)); } catch { /* depolama kapalı */ } },
+  };
+}
 /** Sunucu adresi doğrulama: https (yerel geliştirme için http://127.0.0.1 / localhost) */
 export function normalizeServer(s) {
   let u;
@@ -53,7 +72,7 @@ function ensureTarget(origin) {
   try { S.offTarget?.(); } catch { /* yok say */ }
   S.offTarget = registerEgressTarget({
     id: TARGET, label: t('VoltCAD Bulut Depo'), origins: [origin], kind: 'cloud', scope: 'global', consent: 'required',
-    purpose: t('Şifreli proje dosyalarını saklama, sürümleme ve paylaşım. Çizim cihazınızda şifrelenir; sunucu içeriği, proje adlarını ve anahtarları göremez.'),
+    purpose: t('Şifreli proje dosyalarını saklama, sürümleme ve paylaşım. Çizim cihazınızda şifrelenir: içerik, proje adları ve anahtarlar sunucuya düz metin olarak gitmez. Sunucu hesap kimliğinizi, dosya boyutlarını, kayıt zamanlarını ve klasör üyeliklerini görür.'),
   });
   S.targetOrigin = origin;
 }
@@ -74,6 +93,13 @@ function currentLink() {
   const l = d ? LINKS.get(d) : null;
   return l && l.server === normalizeServer(S.cfg.server) ? l : null;
 }
+/** Belgeye yükleme sayacı: belge tek ve yeniden kullanılan bir nesnedir; "hâlâ aynı çizim mi" sorusu dosya adıyla değil bununla yanıtlanır. */
+const WATCH = new WeakMap();
+function watch(d) {
+  let w = WATCH.get(d);
+  if (!w) { w = { loads: 0 }; WATCH.set(d, w); d.on?.((kind) => { if (kind === 'load') w.loads++; }); }
+  return w;
+}
 function setLink(l) { const d = H()?.modelDoc; if (d) { if (l) LINKS.set(d, l); else LINKS.delete(d); } }
 
 // ---------------------------------------------------------------- diyalog yardımcıları
@@ -84,7 +110,12 @@ async function dlg(build) {
   for (let i = 0; el?.open && i < 2000; i++) await sleep(150);
   await sleep(40);
   let form = null, settle = null;
-  const p = H().openDlg((f, resolve, close) => { form = f; settle = resolve; build(f, resolve, close); });
+  const p = H().openDlg((f, resolve, close) => {
+    form = f; settle = resolve;
+    const append = f.append.bind(f); // DOM append(null) ekrana "null" yazar: koşullu satırlar için ele
+    f.append = (...kids) => append(...kids.filter((k) => k != null && k !== false));
+    build(f, resolve, close);
+  });
   const tv = setInterval(() => { if (form && form.isConnected === false) settle(null); }, 250);
   return Promise.resolve(p).finally(() => clearInterval(tv));
 }
@@ -106,6 +137,11 @@ export function errorText(e) {
   if (c === 'CSP') return t('Bu depo adresi web sürümünün güvenlik ilkesinde yok; masaüstü sürümünü kullanın ya da yöneticinize bildirin.');
   if (c === 'ORIGIN') return t('İstek, izin verilen depo adresinin dışına gidiyordu; durduruldu.');
   if (c === 'NET') return t('Depo sunucusuna ulaşılamadı. İnternet bağlantısını ve BULUTAYAR adresini denetleyin.');
+  if (c === 'TOO_LARGE_FOR_CLIENT') return t('Dosya çok büyük: şifreli boyut {size}, bu sürümün aktarabildiği en büyük dosya {limit}. Gömülü resimleri küçültün ya da ayrı dosyaya alın.', { size: fmtSize(e.extra?.size), limit: fmtSize(e.extra?.limit) });
+  if (c === 'TEAM_REQUIRED') return t('Ekip klasörüne kaydetmek için etkin bir ekip aboneliği gerekli. Projeleri okumaya ve indirmeye devam edebilirsiniz.');
+  if (c === 'PUB_MISMATCH' || c === 'GRANT_UNTRUSTED') return t('Güvenlik uyarısı: depo sunucusundaki anahtar size ait değil. İşlem durduruldu; yöneticinize bildirin.');
+  if (c === 'KEY_UNVERIFIED') return t('Bu kişinin anahtarı henüz doğrulanmadı. BULUTDEPO penceresinde parmak izini karşılaştırıp onaylayın.');
+  if (c === 'KEY_CHANGED') return t('Güvenlik uyarısı: bu kişinin anahtarı daha önce doğruladığınızdan farklı. Kişiyle görüşmeden devam etmeyin.');
   if (c === 'BAD_PASSPHRASE') return t('Kasa parolası yanlış.');
   if (c === 'WEAK') return t('Parola en az 10 karakter olmalı.');
   if (c === 'LOCKED') return t('Bulut kasası kilitli.');
@@ -120,6 +156,7 @@ export function errorText(e) {
   if (st === 404 || c === 'SHARE_UNAVAILABLE') return t('Bulunamadı: silinmiş, süresi dolmuş ya da erişiminiz kaldırılmış olabilir.');
   if (c === 'SHARE_EXPIRED') return t('Bağlantının süresi dolmuş.');
   if (c === 'SHARE_EXHAUSTED') return t('Bağlantının indirme sınırı dolmuş.');
+  if (st === 409) return t('Bulutta bu arada daha yeni bir sürüm oluşmuş. Yenileyip yeniden deneyin.');
   if (st === 413) return t('Dosya bulut deposu için çok büyük.');
   if (st === 429) return t('Çok fazla istek; biraz sonra yeniden deneyin.');
   if (st === 507) return t('Depolama kotanız doldu. Eski projeleri silin ya da planınızı yükseltin.');
@@ -183,48 +220,86 @@ async function askPassphrase({ create = false } = {}) {
 async function ready({ unlock = true } = {}) {
   let origin = normalizeServer(S.cfg.server);
   if (!origin) { if (!(await configFlow())) return false; origin = normalizeServer(S.cfg.server); }
-  if (!S.session) { S.client = clientFor(origin); S.session = createCloudSession({ client: S.client }); }
+  if (!S.session) { S.client = clientFor(origin); S.session = createCloudSession({ client: S.client, maxTransferBytes: transferCap(), pins: localPins(() => `${origin}|${S.session?.userId ?? ''}`) }); }
   else ensureTarget(origin);
   if (!S.session.boot) await S.session.refresh();
   if (!unlock) return true;
   if (S.session.needsSetup) {
     const pass = await askPassphrase({ create: true });
     if (!pass) return false;
-    await S.session.setup(pass, { folderName: t('Projelerim') });
-    toast(t('Bulut kasası oluşturuldu.'));
+    const r = await S.session.setup(pass, { folderName: t('Projelerim') });
+    toast(r.folderError ? t('Bulut kasası oluşturuldu; kişisel klasör açılamadı, ilk kayıtta yeniden denenecek.') : t('Bulut kasası oluşturuldu.'));
     return true;
   }
+  const wasLocked = !S.session.unlocked;
   for (let i = 0; !S.session.unlocked && i < 5; i++) {
     const pass = await askPassphrase();
     if (!pass) return false;
     try { await S.session.unlock(pass); } catch (e) { if (e.code !== 'BAD_PASSPHRASE') throw e; toast(errorText(e)); }
   }
+  // ücretsizken kurulan ya da kurulumu yarım kalan kasada kişisel klasör yoktur; açılamaması okumayı engellemez
+  if (wasLocked && S.session.unlocked) { try { await S.session.ensurePersonalFolder(t('Projelerim')); } catch (e) { report(e); } }
   return S.session.unlocked;
 }
 const guarded = (fn) => async (...a) => { try { await fn(...a); } catch (e) { report(e); } };
+/** Aynı anda tek kayıt: ikinci BULUTKAYDET, süren kaydın sürümünü "çakışma" sanmasın */
+let saving = false;
+const exclusive = (fn) => async (...a) => {
+  if (saving) { toast(t('Buluta kayıt sürüyor; bitmesini bekleyin.')); return; }
+  saving = true;
+  try { return await fn(...a); } finally { saving = false; }
+};
 
 // ---------------------------------------------------------------- yerel çizim
-function currentBytes() {
-  const pack = encodeVcad(H().vcadData());
-  return typeof pack.data === 'string' ? new TextEncoder().encode(pack.data) : new Uint8Array(pack.data);
+/** İçerik imzası: kayıt sırasında çizim değişti mi (kayıt zamanı, görünüm ve bulut bağı hariç) */
+const contentSig = (data) => JSON.stringify({ ...data, saved: null, view: null, docExt: { ...data.docExt, cloud: null } });
+/** Gönderilecek anlık görüntü. Yükleme sürerken kullanıcı çizmeye devam edebilir ya da başka çizim açabilir. */
+function takeSnapshot() {
+  const d = H().modelDoc, data = H().vcadData();
+  const pack = encodeVcad(data);
+  return { doc: d, loads: watch(d).loads, sig: contentSig(data), bytes: typeof pack.data === 'string' ? new TextEncoder().encode(pack.data) : new Uint8Array(pack.data) };
+}
+/**
+ * Yükleme bitti → 'clean' (bağ kuruldu, kaydedildi) | 'changed' (bağ kuruldu; kayıt sırasında yapılan değişiklikler
+ * kaydedilmemiş kalır) | 'other' (başka çizim açılmış: ona dokunulmaz)
+ */
+function finishSave(snap, link) {
+  const d = H()?.modelDoc;
+  if (d !== snap.doc || watch(d).loads !== snap.loads) return 'other';
+  setLink(link);
+  if (contentSig(H().vcadData()) !== snap.sig) return 'changed';
+  d.dirty = false;
+  try { d.emit?.('change'); } catch { /* yok say */ } // main.js başlık + masaüstü kapanış koruması
+  return 'clean';
+}
+function savedToast(how, name, rev) {
+  const base = t('Buluta kaydedildi: {name} (sürüm {rev})', { name: name || '?', rev });
+  toast(how === 'changed' ? base + ' · ' + t('Kayıt sırasında yaptığınız değişiklikler henüz bulutta değil.') : how === 'other' ? base + ' · ' + t('Şu an açık olan çizim başka; buluta bağlanmadı.') : base);
 }
 const toBuffer = (u8) => u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength);
 const vcadName = (name) => `${String(name || t('Bulut projesi')).replace(/[\\/:*?"<>|]+/g, '_')}.vcad`;
-function markSaved() { const d = H()?.modelDoc; if (d) d.dirty = false; }
+/** .vcad baytlarını aç → gerçekten yüklendi mi. Kullanıcı kaydedilmemiş değişiklikleri bırakmazsa ya da dosya açılamazsa false
+ *  (dosya adı karşılaştırması yetmez: aynı proje yeniden açılırken adlar zaten eşittir). */
+async function loadDrawing(name, bytes) {
+  const d = H().modelDoc, w = watch(d), n = w.loads, undo = d.undoStack;
+  await H().openVcad(name, toBuffer(bytes), null);
+  if (w.loads !== n) return true;
+  if (d.undoStack !== undo) setLink(null); // yükleme yarıda kaldı: eldeki içerik artık bağlı proje değil
+  return false;
+}
 
 async function openProject(projectId, { rev = 'head', asCopy = false } = {}) {
   const p = S.session.boot.projects.find((x) => x.id === projectId);
   const r = await S.session.download(projectId, rev);
   const name = asCopy ? vcadName(t('{name} (sürüm {rev})', { name: r.name || t('Bulut projesi'), rev: r.rev })) : vcadName(r.name);
-  await H().openVcad(name, toBuffer(r.bytes), null);
-  if (H().app?.fileName !== name) return false; // kullanıcı kaydedilmemiş değişiklikleri bırakmadı
+  if (!(await loadDrawing(name, r.bytes))) return false;
   setLink(asCopy ? null : { server: S.client.baseUrl, projectId, folderId: p.folderId, baseRev: r.rev, name: r.name || '' });
   toast(asCopy ? t('Bulut sürümü kopya olarak açıldı (sürüm {rev}); buluta bağlı değil.', { rev: r.rev }) : t('Buluttan açıldı: {name} (sürüm {rev})', { name: r.name || '?', rev: r.rev }));
   return true;
 }
 
 async function chooseFolderAndName(L, { title, name, folderId }) {
-  const writable = L.folders.filter((f) => ['owner', 'admin', 'editor'].includes(f.role) && !f.error);
+  const writable = L.folders.filter((f) => f.writable);
   if (!writable.length) { toast(t('Kaydedilebilecek bulut klasörü yok.')); return null; }
   return dlg((f, resolve, close) => {
     const { h } = H();
@@ -233,21 +308,22 @@ async function chooseFolderAndName(L, { title, name, folderId }) {
     const ok = () => { if (!nm.value.trim()) return; resolve({ name: nm.value.trim(), folderId: sel.value }); close(); };
     nm.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
     f.append(h('h2', {}, title), h('label', {}, t('Proje adı'), nm), h('label', {}, t('Klasör'), sel),
-      h('p', { class: 'muted' }, t('Çizim bu cihazda şifrelenip gönderilir; sunucu adı ve içeriği göremez.')),
+      h('p', { class: 'muted' }, t('Çizim ve adı bu cihazda şifrelenip gönderilir.')),
       h('div', { class: 'actions' }, label(btn(h, '', () => { resolve(null); close(); }), t('Vazgeç')), label(btn(h, '', ok, { primary: true }), t('Buluta kaydet'))));
   });
 }
 
 async function saveNewFlow({ folderId = null, name = null } = {}) {
+  if (!S.session.boot.user.canWrite) await S.session.refresh(); // plan bu arada yükseltilmiş olabilir
+  if (!S.session.boot.user.canWrite) { toast(errorText({ status: 402 })); return; }
+  await S.session.ensurePersonalFolder(t('Projelerim'));
   const L = await S.session.listing();
-  if (!L.user.canWrite) { toast(errorText({ status: 402 })); return; }
   const pick = await chooseFolderAndName(L, { title: t('Buluta kaydet'), name: name || projectNameFromFile(H().app?.fileName), folderId: folderId || S.lastFolder || L.folders.find((f) => f.kind === 'personal')?.id });
   if (!pick) return;
   S.lastFolder = pick.folderId;
-  const r = await S.session.saveNew({ folderId: pick.folderId, name: pick.name, bytes: currentBytes() });
-  setLink({ server: S.client.baseUrl, projectId: r.projectId, folderId: r.folderId, baseRev: r.rev, name: pick.name });
-  markSaved();
-  toast(t('Buluta kaydedildi: {name} (sürüm {rev})', { name: pick.name, rev: r.rev }));
+  const snap = takeSnapshot();
+  const r = await S.session.saveNew({ folderId: pick.folderId, name: pick.name, bytes: snap.bytes });
+  savedToast(finishSave(snap, { server: S.client.baseUrl, projectId: r.projectId, folderId: r.folderId, baseRev: r.rev, name: pick.name }), pick.name, r.rev);
 }
 
 /** Çakışma: bulutta daha yeni sürüm var ve yerelde de değişiklik var → ikisini de sakla */
@@ -264,32 +340,35 @@ async function conflictFlow(link, head) {
   });
   if (k !== 'both') return;
   const name = conflictCopyName(link.name || projectNameFromFile(H().app?.fileName));
-  const r = await S.session.saveNew({ folderId: link.folderId, name, bytes: currentBytes() });
-  setLink({ server: S.client.baseUrl, projectId: r.projectId, folderId: r.folderId, baseRev: r.rev, name });
-  markSaved();
+  const snap = takeSnapshot();
+  const r = await S.session.saveNew({ folderId: link.folderId, name, bytes: snap.bytes });
+  const how = finishSave(snap, { server: S.client.baseUrl, projectId: r.projectId, folderId: r.folderId, baseRev: r.rev, name });
+  if (how !== 'clean') { savedToast(how, name, r.rev); return; }
   toast(t('Çiziminiz "{name}" adıyla ayrı proje olarak kaydedildi.', { name }));
   if (await H().confirm(t('Bulut sürümünü aç'), t('Bulut sürümü (sürüm {head}) şimdi açılsın mı? Çiziminiz kopya olarak kaydedildi.', { head }), t('Aç'))) await openProject(link.projectId);
 }
 
 async function cloudSave() {
   if (!(await ready())) return;
-  const link = currentLink();
-  const proj = link && S.session.boot.projects.find((x) => x.id === link.projectId);
+  let link = currentLink();
+  const cached = () => (link && S.session.boot.projects.find((x) => x.id === link.projectId)) || null;
+  // önbellek kasanın açıldığı andan kalma olabilir: proje sonradan oluşturulmuşsa "artık yok" demeden bir kez yenile
+  if (link && !cached()) await S.session.refresh();
+  const proj = cached();
   const plan = planSave(link, proj ? proj.head : null);
   if (plan === 'create' || plan === 'gone') {
     if (plan === 'gone') toast(t('Bağlı bulut projesi artık yok ya da erişiminiz kaldırılmış; yeni proje olarak kaydedin.'));
     return saveNewFlow({ folderId: link?.folderId });
   }
+  link = { ...link, name: (await S.session.projectName(link.projectId)) ?? link.name }; // proje bu arada yeniden adlandırılmış olabilir
   if (plan === 'conflict') return conflictFlow(link, proj.head);
-  try {
-    const r = await S.session.push({ projectId: link.projectId, baseRev: link.baseRev, bytes: currentBytes(), name: link.name || null });
-    setLink({ ...link, baseRev: r.rev });
-    markSaved();
-    toast(t('Buluta kaydedildi: {name} (sürüm {rev})', { name: link.name || '?', rev: r.rev }));
-  } catch (e) {
+  const snap = takeSnapshot();
+  let r;
+  try { r = await S.session.push({ projectId: link.projectId, baseRev: link.baseRev, bytes: snap.bytes, label: link.name }); } catch (e) {
     if (e?.status === 409) { await S.session.refresh(); return conflictFlow(link, e.extra?.head ?? link.baseRev + 1); }
     throw e;
   }
+  savedToast(finishSave(snap, { ...link, baseRev: r.rev }), link.name, r.rev);
 }
 
 async function cloudSync() {
@@ -329,7 +408,7 @@ async function versionsFlow(projectId) {
   else if (act.type === 'restore') {
     if (act.rev === v.head) { toast(t('Bu zaten son sürüm.')); return; }
     if (!(await H().confirm(t('Sürümü geri yükle'), t('Sürüm {rev} yeni son sürüm olarak kaydedilsin mi? Geçmiş silinmez.', { rev: act.rev }), t('Geri yükle')))) return;
-    const r = await S.session.restore(projectId, act.rev);
+    const r = await S.session.restore(projectId, act.rev, { baseRev: v.head });
     toast(t('Sürüm {rev} geri yüklendi (yeni sürüm {now}).', { rev: act.rev, now: r.rev }));
   }
 }
@@ -406,10 +485,29 @@ async function cloudOpenLink() {
   const origin = normalizeServer(S.cfg.server) || normalizeServer(L.origin);
   if (!origin) { toast(errorText({ code: 'BAD_LINK' })); return; }
   const client = S.client && S.client.baseUrl === origin ? S.client : clientFor(origin);
-  const got = await openShareLink(client, L, { password: r.password });
+  const got = await openShareLink(client, L, { password: r.password, maxTransferBytes: transferCap() });
   const name = vcadName(got.name || t('Paylaşılan proje'));
-  await H().openVcad(name, toBuffer(got.bytes), null);
-  if (H().app?.fileName === name) { setLink(null); toast(t('Paylaşılan proje açıldı: {name} (sürüm {rev}). Buluta bağlı değil; kaydetmek için BULUTKAYDET.', { name: got.name || '?', rev: got.rev })); }
+  if (await loadDrawing(name, got.bytes)) { setLink(null); toast(t('Paylaşılan proje açıldı: {name} (sürüm {rev}). Buluta bağlı değil; kaydetmek için BULUTKAYDET.', { name: got.name || '?', rev: got.rev })); }
+}
+
+// ---------------------------------------------------------------- anahtar doğrulama
+/** Parmak izini kişiyle karşılaştırt. k: {userId, fp, known, state}. Onaylanırsa kaydeder → true */
+async function verifyKey(k) {
+  if (k.state === 'ok') return true;
+  const user = k.userId || '?';
+  const ok = await dlg((f, resolve, close) => {
+    const { h } = H();
+    f.append(h('h2', {}, t('Anahtar doğrulama — {user}', { user })),
+      k.state === 'changed' ? h('p', { style: 'color:var(--danger,#c33);font-weight:600' }, t('DİKKAT: Bu kişinin anahtarı daha önce doğruladığınızdan farklı. Kişi bulut verisini silip kasasını yeniden kurmuş olabilir ya da sunucu araya başka bir anahtar koymuştur.')) : null,
+      h('p', {}, t('Aşağıdaki parmak izini {user} ile depo sunucusundan bağımsız bir yoldan (telefon, yüz yüze) karşılaştırın. Karşınızdaki kişi kendi parmak izini BULUTDEPO penceresinde görür.', { user })),
+      h('p', { style: 'font-family:monospace;font-size:14px;user-select:text;text-align:center' }, k.fp),
+      k.known ? h('p', { class: 'muted', style: 'font-family:monospace;font-size:11px' }, t('Önceki: {fp}', { fp: k.known })) : null,
+      h('p', { class: 'muted' }, t('Aynı değilse onaylamayın: onayladığınız anahtarın sahibi klasördeki projeleri açabilir.')),
+      h('div', { class: 'actions' }, label(btn(h, '', () => { resolve(false); close(); }, { autofocus: true }), t('Vazgeç')), label(btn(h, '', () => { resolve(true); close(); }, { primary: true }), t('Aynı, onayla'))));
+  });
+  if (!ok) return false;
+  S.session.trustKey(k.userId || k.fp, k.fp);
+  return true;
 }
 
 // ---------------------------------------------------------------- ekip klasörü üyeleri
@@ -440,10 +538,11 @@ async function membersFlow(folderId) {
     if (!act) return;
     if (act.type === 'add') {
       const m = L.teamMembers.find((x) => x.userId === act.userId);
-      if (m) { await S.session.addMember(folderId, { userId: m.userId, pub: m.pub, role: act.role }); toast(t('{user} klasöre eklendi.', { user: m.userId })); }
+      if (m && (await verifyKey(await S.session.memberKey(m.userId)))) { await S.session.addMember(folderId, { userId: m.userId, pub: m.pub, role: act.role }); toast(t('{user} klasöre eklendi.', { user: m.userId })); }
     } else if (act.type === 'remove') {
-      if (!(await H().confirm(t('Üyeyi çıkar'), t('{user} bu klasöre erişemeyecek. Devam edilsin mi?', { user: act.userId }), t('Çıkar')))) continue;
-      await S.session.removeMember(folderId, act.userId);
+      if (!(await H().confirm(t('Üyeyi çıkar'), t('{user} bu klasöre erişemeyecek; bu klasörde oluşturduğu paylaşım bağlantıları da kapanacak. Devam edilsin mi?', { user: act.userId }), t('Çıkar')))) continue;
+      const rm = await S.session.removeMember(folderId, act.userId);
+      if (rm.sharesRemoved) toast(t('Kapatılan paylaşım bağlantısı: {n}', { n: rm.sharesRemoved }));
       if (act.userId === L.user.id) return;
     }
   }
@@ -460,7 +559,7 @@ async function askText(title, value, okLabel) {
 }
 
 // ---------------------------------------------------------------- ana pencere
-function panelDialog(L, folderId) {
+function panelDialog(L, folderId, myFp) {
   return dlg((f, resolve, close) => {
     const { h } = H();
     const folders = L.folders;
@@ -469,7 +568,7 @@ function panelDialog(L, folderId) {
     const link = currentLink();
     const u = L.user;
     const tbody = h('tbody');
-    const sel = h('select', { style: 'min-width:16em' }, ...folders.map((x) => h('option', { value: x.id, selected: x.id === fid }, (x.name || t('(çözülemedi)')) + (x.kind === 'team' ? ' · ' + t('ekip') : ''))));
+    const sel = h('select', { style: 'min-width:16em' }, ...folders.map((x) => h('option', { value: x.id, selected: x.id === fid }, (x.name || (x.key ? t('(anahtar doğrulanmadı)') : t('(çözülemedi)'))) + (x.kind === 'team' ? ' · ' + t('ekip') : ''))));
     const pbtns = [];
     const proj = (type) => () => { if (pid) { resolve({ type, projectId: pid, folderId: fid }); close(); } };
     const mk = (text, fn, o) => { const b = label(btn(h, '', fn, o), text); return b; };
@@ -477,13 +576,17 @@ function panelDialog(L, folderId) {
     const bRen = mk(t('Yeniden adlandır'), proj('rename')), bDel = mk(t('Sil'), proj('delete'));
     pbtns.push(bOpen, bVer, bShare, bRen, bDel);
     const bMembers = mk(t('Üyeler…'), () => { resolve({ type: 'members', folderId: fid }); close(); });
+    const bVerify = mk(t('Anahtarı doğrula…'), () => { resolve({ type: 'verify', folderId: fid }); close(); });
+    const bDelFolder = mk(t('Klasörü sil…'), () => { resolve({ type: 'deleteFolder', folderId: fid }); close(); });
     const sync = () => {
       const fo = folders.find((x) => x.id === fid);
-      const write = fo && ['owner', 'admin', 'editor'].includes(fo.role) && u.canWrite;
+      const write = !!fo?.writable;
       for (const b of pbtns) b.disabled = !pid;
       bShare.disabled = !pid || !write; bRen.disabled = !pid || !write;
       bDel.disabled = !pid || !(fo && (['owner', 'admin'].includes(fo.role) || L.projects.find((p) => p.id === pid)?.createdBy === u.id));
-      bMembers.style.display = fo?.kind === 'team' ? '' : 'none';
+      bMembers.style.display = fo?.kind === 'team' && !fo.error ? '' : 'none';
+      bVerify.style.display = fo?.key ? '' : 'none';
+      bDelFolder.style.display = fo?.role === 'owner' ? '' : 'none';
       bSaveHere.disabled = !write;
     };
     const fill = () => {
@@ -501,11 +604,13 @@ function panelDialog(L, folderId) {
     f.append(h('h2', {}, t('Bulut Depo')),
       h('p', { class: 'muted' }, `${u.id} · ${u.plan}${u.canWrite ? '' : ' · ' + t('salt okunur (abonelik gerekli)')} · ${quota}`),
       h('p', { class: 'muted' }, link ? t('Açık çizim buluta bağlı: {name} (sürüm {rev})', { name: link.name || '?', rev: link.baseRev }) : t('Açık çizim buluta bağlı değil.')),
-      h('div', { style: 'display:flex;gap:6px;align-items:center;margin:6px 0' }, t('Klasör:'), sel, bMembers,
+      h('div', { style: 'display:flex;gap:6px;align-items:center;margin:6px 0;flex-wrap:wrap' }, t('Klasör:'), sel, bVerify, bMembers, bDelFolder,
+        u.canWrite ? mk(t('Yeni klasör…'), () => { resolve({ type: 'newPersonal' }); close(); }) : null,
         u.teamId && u.canWrite ? mk(t('Yeni ekip klasörü…'), () => { resolve({ type: 'newTeam' }); close(); }) : null),
       h('div', { style: 'max-height:320px;overflow:auto' }, h('table', { class: 'tbl', style: 'width:100%;font-size:12px' },
         h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, t('Ad')), h('th', {}, t('Sürüm')), h('th', {}, t('Boyut')), h('th', {}, t('Güncelleme')), h('th', {}, t('Kaydeden')))), tbody)),
       h('div', { class: 'actions', style: 'flex-wrap:wrap' }, ...pbtns),
+      h('p', { class: 'muted', style: 'font-size:11px;user-select:text' }, t('Anahtar parmak iziniz: {fp}', { fp: myFp })),
       h('div', { class: 'actions', style: 'flex-wrap:wrap' }, bSaveHere,
         mk(t('Yenile'), () => { resolve({ type: 'refresh', folderId: fid }); close(); }),
         mk(t('Kilitle'), () => { resolve({ type: 'lock' }); close(); }),
@@ -519,12 +624,12 @@ async function cloudPanel() {
   let folderId = S.lastFolder;
   for (;;) {
     const L = await S.session.listing();
-    const act = await panelDialog(L, folderId);
+    const act = await panelDialog(L, folderId, await S.session.myFingerprint());
     if (!act) return;
     if (act.folderId) { folderId = act.folderId; S.lastFolder = folderId; }
     try {
       if (act.type === 'open') { await openProject(act.projectId); return; }
-      if (act.type === 'saveHere') { await saveNewFlow({ folderId }); return; }
+      if (act.type === 'saveHere') { await exclusive(saveNewFlow)({ folderId }); return; }
       if (act.type === 'lock') { cloudLock(); return; }
       if (act.type === 'versions') await versionsFlow(act.projectId);
       else if (act.type === 'share') await shareFlow(act.projectId);
@@ -533,7 +638,11 @@ async function cloudPanel() {
       else if (act.type === 'rename') {
         const p = L.projects.find((x) => x.id === act.projectId);
         const n = await askText(t('Projeyi yeniden adlandır'), p?.name, t('Kaydet'));
-        if (n) await S.session.rename(act.projectId, n);
+        if (n) {
+          await S.session.rename(act.projectId, n);
+          const l = currentLink();
+          if (l?.projectId === act.projectId) setLink({ ...l, name: n });
+        }
       } else if (act.type === 'delete') {
         const p = L.projects.find((x) => x.id === act.projectId);
         if (await H().confirm(t('Projeyi sil'), t('"{name}" bütün sürümleri ve paylaşım bağlantılarıyla kalıcı olarak silinsin mi? Bu geri alınamaz.', { name: p?.name || '?' }), t('Sil'))) {
@@ -541,6 +650,19 @@ async function cloudPanel() {
           if (currentLink()?.projectId === act.projectId) setLink(null);
           toast(t('Proje silindi.'));
         }
+      } else if (act.type === 'verify') {
+        const fo = L.folders.find((x) => x.id === folderId);
+        if (fo?.key) await verifyKey(fo.key);
+      } else if (act.type === 'deleteFolder') {
+        const fo = L.folders.find((x) => x.id === folderId), n = L.projects.filter((x) => x.folderId === folderId).length;
+        if (await H().confirm(t('Klasörü sil'), t('"{name}" klasörü, içindeki projeler ({n}), bütün sürümleri ve paylaşım bağlantılarıyla kalıcı olarak silinsin mi? Bu geri alınamaz.', { name: fo?.name || '?', n }), t('Sil'))) {
+          await S.session.deleteFolder(folderId, { withProjects: true });
+          if (currentLink()?.folderId === folderId) setLink(null);
+          toast(t('Klasör silindi.'));
+        }
+      } else if (act.type === 'newPersonal') {
+        const n = await askText(t('Yeni klasör'), '', t('Oluştur'));
+        if (n) { folderId = await S.session.createFolder({ kind: 'personal', name: n }); S.lastFolder = folderId; }
       } else if (act.type === 'newTeam') {
         const n = await askText(t('Yeni ekip klasörü'), '', t('Oluştur'));
         if (n) { folderId = await S.session.createFolder({ kind: 'team', name: n }); S.lastFolder = folderId; }
@@ -582,6 +704,29 @@ async function cloudPassphrase() {
   await S.session.changePassphrase(r.old, r.neu);
   toast(t('Kasa parolası değiştirildi.'));
 }
+/** KVKK md. 7 / 11: depodaki bütün verimi sil. Kasa parolası istenmez (parolasını unutan da silebilmeli). */
+async function cloudErase() {
+  if (!(await ready({ unlock: false }))) return;
+  const word = t('SİL');
+  const ok = await dlg((f, resolve, close) => {
+    const { h } = H();
+    const inp = h('input', { type: 'text', autocomplete: 'off', autofocus: true });
+    const err = h('p', { class: 'muted', style: 'color:var(--danger,#c33)' });
+    f.append(h('h2', {}, t('Bulut verilerimi sil')),
+      h('p', {}, t('Kişisel klasörleriniz, projeleriniz (bütün sürümler), kasa anahtarınız ve oluşturduğunuz paylaşım bağlantıları depo sunucusundan kalıcı olarak silinir. Bu geri alınamaz.')),
+      h('p', {}, t('Ekip klasörlerindeki projeler ekibe aittir ve kalır; sizin üyeliğiniz kalkar, sahibi olduğunuz klasör başka bir üyeye geçer, kayıtlardaki kimliğiniz silinir. Başka üyesi olmayan ekip klasörü silinir.')),
+      h('p', { class: 'muted' }, t('Bilgisayarınızdaki dosyalar ve VoltCAD hesabınız etkilenmez. Devam etmek için {word} yazın.', { word })), inp, err,
+      h('div', { class: 'actions' }, label(btn(h, '', () => { resolve(false); close(); }), t('Vazgeç')), label(btn(h, '', () => {
+        if (inp.value.trim() !== word) { err.textContent = t('Onay sözcüğü eşleşmiyor.'); return; }
+        resolve(true); close();
+      }), t('Kalıcı olarak sil'))));
+  });
+  if (!ok) return;
+  const r = await S.session.deleteAccount();
+  if (currentLink()) setLink(null);
+  S.session = null; S.client = null; S.lastFolder = null;
+  toast(t('Bulut verileriniz silindi (silinen proje: {n}).', { n: r.projectsDeleted ?? 0 }));
+}
 async function cloudTokenCmd() {
   const r = await dlg((f, resolve, close) => {
     const { h } = H();
@@ -607,18 +752,20 @@ registerCommand(['BULUTBAGLANTI', 'CLOUDLINK'], 'cloudOpenLink');
 registerCommand(['BULUTAYAR', 'CLOUDCONFIG'], 'cloudConfig');
 registerCommand(['BULUTKILITLE', 'CLOUDLOCK'], 'cloudLock');
 registerCommand(['BULUTPAROLA', 'CLOUDPASSWORD'], 'cloudPassphrase');
+registerCommand(['BULUTVERISIL', 'CLOUDERASE'], 'cloudErase');
 registerCommand(['BULUTBELIRTEC', 'CLOUDTOKEN'], 'cloudToken');
 
 registerAction('cloudPanel', guarded(cloudPanel));
-registerAction('cloudSave', guarded(cloudSave));
-registerAction('cloudSaveAs', guarded(async () => { if (await ready()) await saveNewFlow({ folderId: currentLink()?.folderId }); }));
-registerAction('cloudSync', guarded(cloudSync));
+registerAction('cloudSave', guarded(exclusive(cloudSave)));
+registerAction('cloudSaveAs', guarded(exclusive(async () => { if (await ready()) await saveNewFlow({ folderId: currentLink()?.folderId }); })));
+registerAction('cloudSync', guarded(exclusive(cloudSync)));
 registerAction('cloudVersions', guarded(cloudVersions));
 registerAction('cloudShare', guarded(cloudShare));
 registerAction('cloudOpenLink', guarded(cloudOpenLink));
 registerAction('cloudConfig', guarded(configFlow));
 registerAction('cloudLock', () => cloudLock());
 registerAction('cloudPassphrase', guarded(cloudPassphrase));
+registerAction('cloudErase', guarded(cloudErase));
 registerAction('cloudToken', guarded(cloudTokenCmd));
 
 registerMenuItem({ label: t('Bulut depo…'), kbd: 'BULUTDEPO', run: () => H().editor.run('BULUTDEPO') });
@@ -626,4 +773,4 @@ registerMenuItem({ label: t('Bulut: paylaşım bağlantısını aç…'), kbd: '
 registerExportItem({ label: t('Buluta kaydet (şifreli)…'), kbd: 'BULUTKAYDET', run: () => H().editor.run('BULUTKAYDET') });
 
 // testler için
-export const _test = { S, currentLink, setLink, LINKS };
+export const _test = { S, currentLink, setLink, LINKS, openProject, saveNewFlow, cloudSave: exclusive(cloudSave) };

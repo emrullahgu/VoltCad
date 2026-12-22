@@ -780,7 +780,7 @@ export { prompt as toolPrompt, promptTool, matchKeyword, readInput, makeSpec } f
 // Bulut proje deposu (src/cloud/*, src/ext/cloud.js, server/storage; docs/features/cloud.md). Bulut istekleri çıkış
 // kapısından geçer (hedef 'voltcad-cloud'); yetki, hesap servisinin imzaladığı yetki belirteciyle (Ü6.2) sağlanır.
 //   setCloudTokenProvider(fn: async () => belirteç | null) → kaydı kaldıran işlev. Hesap / yetki modülü kurar; belirteç
-//       kompakt JWS (alg EdDSA, kid; sub, plan, features[], team {id, role}, exp, aud 'voltcad-storage'). Sağlayıcı
+//       hesap servisinin yetki belirtecidir (typ vc-ent+jwt; server/storage/README.md sözleşme). Sağlayıcı
 //       belirteci gerektiğinde yeniler; null dönerse kullanıcıdan giriş istenir.
 //   cloudToken() → Promise<belirteç | null>   (sağlayıcı yoksa ya da hata verirse null)
 let cloudTokenProvider = null;

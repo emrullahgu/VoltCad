@@ -3,47 +3,13 @@
 // Doğrulanan ana iddia: sunucu hiçbir düz içerik, proje / klasör adı ya da anahtar görmez.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { generateKeyPairSync, sign } from 'node:crypto';
-import { createMetaStore } from '../server/storage/src/meta.js';
-import { createMemoryStore } from '../server/storage/src/blobstore.js';
-import { createStorageService } from '../server/storage/src/service.js';
-import { createStorageApp, createRateLimiter } from '../server/storage/src/http.js';
-import { createEd25519Verifier } from '../server/storage/src/auth.js';
+import { DEFAULT_QUOTAS } from '../server/storage/src/service.js';
 import { createCloudClient, CloudError } from '../src/cloud/client.js';
-import { createCloudSession, openShareLink } from '../src/cloud/session.js';
+import { openShareLink } from '../src/cloud/session.js';
+import { createKeyBundle, wrapForMember, sealJson, newKey } from '../src/cloud/crypto.js';
 import { utf8, fromUtf8 } from '../src/cloud/format.js';
 import { planSave, conflictCopyName } from '../src/cloud/sync.js';
-
-const BASE = 'https://depo.test';
-
-async function world() {
-  const { publicKey, privateKey } = generateKeyPairSync('ed25519');
-  const kid = 'k';
-  const pub = publicKey.export({ format: 'der', type: 'spki' }).subarray(12).toString('base64url');
-  const tokenFor = (payload) => {
-    const b = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
-    const now = Math.floor(Date.now() / 1000);
-    const h = b({ alg: 'EdDSA', kid }), p = b({ aud: 'voltcad-storage', exp: now + 600, plan: 'pro', ...payload });
-    return `${h}.${p}.${sign(null, Buffer.from(`${h}.${p}`), privateKey).toString('base64url')}`;
-  };
-  const meta = await createMetaStore();
-  const blobs = createMemoryStore();
-  const service = createStorageService({ meta, blobs });
-  const app = createStorageApp({ service, verifier: createEd25519Verifier({ keys: { [kid]: pub } }), limiter: createRateLimiter({ capacity: 1e6, refillPerSec: 1e6 }) });
-  const sent = [];
-  const send = async (req) => {
-    sent.push(req);
-    const u = new URL(req.url);
-    assert.equal(u.origin, BASE, 'istek yalnız yapılandırılmış depo kökenine gider');
-    assert.equal(req.target, 'voltcad-cloud', 'her istek çıkış kapısı hedefi taşır');
-    const body = req.body == null ? new Uint8Array(0) : typeof req.body === 'string' ? utf8(req.body) : req.body;
-    const r = await app.handle({ method: req.method, path: u.pathname, query: u.search.slice(1), headers: req.headers, body, ip: '127.0.0.1' });
-    const bytes = typeof r.body === 'string' ? utf8(r.body) : r.body;
-    return { ok: r.status < 400, status: r.status, headers: { get: (n) => r.headers[n.toLowerCase()] ?? null }, json: async () => JSON.parse(fromUtf8(bytes)), arrayBuffer: async () => bytes.slice().buffer };
-  };
-  const sessionFor = (payload) => { const client = createCloudClient({ baseUrl: BASE, send, token: async () => tokenFor(payload) }); return { client, s: createCloudSession({ client }) }; };
-  return { meta, blobs, sent, send, sessionFor, tokenFor };
-}
+import { BASE, world } from './_cloud-world.js';
 
 const SECRET_DOC = JSON.stringify({ format: 'voltcad', version: 2, note: 'GİZLİ-PANO-İÇERİĞİ', items: Array.from({ length: 300 }, (_, i) => ({ t: 'LINE', a: [i, 0], b: [i, 10] })) });
 
@@ -139,9 +105,8 @@ test('paylaşım bağlantısı: hesapsız açılır, parolalı bağlantı yanlı
 
 test('ekip klasörü: üye ekleme anahtarı uçtan uca sarar; çıkarılan üye erişemez; ücretsiz plan okur ama yazamaz', async () => {
   const W = await world();
-  const team = { id: 'EKIP1', role: 'admin' };
-  const A = W.sessionFor({ sub: 'mehmet', plan: 'team', team }).s;
-  const B = W.sessionFor({ sub: 'elif', plan: 'team', team: { id: 'EKIP1' } }).s;
+  const A = W.sessionFor({ sub: 'mehmet', plan: 'team', seat: { team: 'EKIP1', role: 'admin' } }).s;
+  const B = W.sessionFor({ sub: 'elif', plan: 'team', seat: { team: 'EKIP1', role: 'member' } }).s;
   await A.setup('mehmet uzun parola');
   await B.setup('elif uzun parola!');
   await A.refresh();
@@ -149,9 +114,20 @@ test('ekip klasörü: üye ekleme anahtarı uçtan uca sarar; çıkarılan üye 
   const elif = L.teamMembers.find((m) => m.userId === 'elif');
   assert.ok(elif?.pub);
   const tf = await A.createFolder({ kind: 'team', name: 'Şantiye 7', members: [] });
+  // doğrulanmamış anahtara klasör anahtarı sarılmaz
+  await assert.rejects(A.addMember(tf, { userId: 'elif', pub: elif.pub, role: 'editor' }), (e) => e.code === 'KEY_UNVERIFIED' && e.key.userId === 'elif');
+  const ek = await A.memberKey('elif');
+  assert.equal(ek.fp, await B.myFingerprint(), 'elif aynı parmak izini kendi penceresinde görür');
+  A.trustKey('elif', ek.fp);
   await A.addMember(tf, { userId: 'elif', pub: elif.pub, role: 'editor' });
   const p = await A.saveNew({ folderId: tf, name: 'Kuvvetli Akım', bytes: utf8('ekip-çizimi') });
   await B.refresh();
+  // saran kişinin anahtarı B'de de doğrulanır
+  const fb = (await B.listing()).folders.find((f) => f.id === tf);
+  assert.equal(fb.error, 'KEY_UNVERIFIED');
+  assert.equal(fb.writable, false);
+  assert.deepEqual([fb.key.userId, fb.key.fp], ['mehmet', await A.myFingerprint()]);
+  B.trustKey('mehmet', fb.key.fp);
   const LB = await B.listing();
   assert.ok(LB.folders.some((f) => f.name === 'Şantiye 7'));
   assert.equal(fromUtf8((await B.download(p.projectId)).bytes), 'ekip-çizimi');
@@ -163,10 +139,150 @@ test('ekip klasörü: üye ekleme anahtarı uçtan uca sarar; çıkarılan üye 
   assert.equal((await B.listing()).folders.some((f) => f.id === tf), false);
   await assert.rejects(B.download(p.projectId), (e) => e.status === 404);
   // abonelik bitince: okuma serbest, yazma 402
-  const free = W.sessionFor({ sub: 'mehmet', plan: 'free' }).s;
+  const free = W.sessionFor({ sub: 'mehmet', plan: 'free', member: { team: 'EKIP1', role: 'admin' } }).s;
   await free.refresh();
   await free.unlock('mehmet uzun parola');
   assert.equal(free.boot.user.canWrite, false);
+  assert.equal((await free.listing()).folders.some((f) => f.writable), false);
   assert.equal(fromUtf8((await free.download(p.projectId)).bytes), 'elif düzenledi');
   await assert.rejects(free.push({ projectId: p.projectId, baseRev: 2, bytes: utf8('x') }), (e) => e.status === 402);
+});
+
+const cancelled = () => Object.assign(new Error('iptal'), { code: 'CANCELLED' });
+
+test('kasa ücretsizken kuruldu, sonra Pro: kişisel klasör sonradan açılır; iptal edilen klasör isteği de tamamlanır', async () => {
+  const W = await world();
+  const free = W.sessionFor({ sub: 'can', plan: 'free' }).s;
+  assert.deepEqual(await free.setup('can uzun parola 1'), { folderId: null, folderError: null });
+  assert.equal(await free.ensurePersonalFolder(), null, 'yazma yetkisi yoksa denemez');
+  const pro = W.sessionFor({ sub: 'can', plan: 'pro' }).s;
+  await pro.refresh();
+  await pro.unlock('can uzun parola 1');
+  assert.equal(pro.needsSetup, false);
+  const fid = await pro.ensurePersonalFolder('Projelerim');
+  assert.ok(fid);
+  assert.equal(await pro.ensurePersonalFolder(), fid, 'ikincisi açılmaz');
+  assert.equal((await pro.saveNew({ folderId: fid, name: 'X', bytes: utf8('x') })).rev, 1);
+  // kurulumda ikinci önizleme (klasör) iptal edildi
+  const c = W.sessionFor({ sub: 'ece' }).s;
+  W.gate.before = async (r) => { if (r.url.endsWith('/v1/folders')) throw cancelled(); };
+  const r = await c.setup('ece uzun parola 1');
+  assert.equal(r.folderError.code, 'CANCELLED');
+  assert.equal(c.unlocked, true);
+  W.gate.before = null;
+  assert.ok(await c.ensurePersonalFolder());
+  assert.equal(c.boot.folders.length, 1);
+});
+
+test('masaüstü başlık süzgeci: sürüm gövdeden okunur; başkası kaydetmişse indirilen sürüm doğru bildirilir', async () => {
+  const W = await world();
+  const { s } = W.sessionFor({ sub: 'ali' });
+  await s.setup('ali-nin uzun parolası');
+  const p = await s.saveNew({ folderId: s.personalFolder.id, name: 'A', bytes: utf8('bir') });
+  const s2 = W.sessionFor({ sub: 'ali' }).s;
+  await s2.refresh(); await s2.unlock('ali-nin uzun parolası');
+  await s2.push({ projectId: p.projectId, baseRev: 1, bytes: utf8('iki') });
+  await s2.rename(p.projectId, 'Yeni ad');
+  const got = await s.download(p.projectId); // s'nin önbelleği hâlâ rev 1
+  assert.deepEqual([got.rev, fromUtf8(got.bytes), got.name], [2, 'iki', 'Yeni ad']);
+  assert.equal((await s.push({ projectId: p.projectId, baseRev: got.rev, bytes: utf8('üç') })).rev, 3, 'yanlış çakışma yok');
+  // kayıt, başka oturumun verdiği adı geri çevirmez
+  await s2.refresh();
+  assert.equal(await s2.projectName(p.projectId), 'Yeni ad');
+  // sürüm / özet taşımayan yanıt hatadır, sessizce geçilmez
+  const bare = createCloudClient({ baseUrl: BASE, token: 'x', send: async () => ({ ok: true, status: 200, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer }) });
+  await assert.rejects(bare.blob(p.projectId), (e) => e.code === 'INTEGRITY');
+});
+
+test('kayıttan sonra ek istek gerekmez: sonraki isteğin iptali kaydı başarısız göstermez', async () => {
+  const W = await world();
+  const { s } = W.sessionFor({ sub: 'ali' });
+  await s.setup('ali-nin uzun parolası');
+  let after = false;
+  W.gate.before = async (r) => { if (after) throw cancelled(); if (r.method === 'PUT') after = true; };
+  const p = await s.saveNew({ folderId: s.personalFolder.id, name: 'A', bytes: utf8('bir') });
+  after = false;
+  assert.equal((await s.push({ projectId: p.projectId, baseRev: 1, bytes: utf8('iki') })).rev, 2);
+  assert.equal(s.boot.projects[0].head, 2);
+  assert.ok(s.boot.user.used > 0);
+});
+
+test('aktarım sınırı: büyük dosya gönderilmeden / indirilmeden açık hata (boyut ve sınır)', async () => {
+  const W = await world();
+  const rnd = new Uint8Array(300 * 1024); for (let i = 0; i < rnd.length; i += 65536) globalThis.crypto.getRandomValues(rnd.subarray(i, i + 65536));
+  const web = W.sessionFor({ sub: 'ali' }).s;
+  await web.setup('ali-nin uzun parolası');
+  const p = await web.saveNew({ folderId: web.personalFolder.id, name: 'Büyük', bytes: rnd });
+  const desk = W.sessionFor({ sub: 'ali' }, { maxTransferBytes: 200 * 1024 }).s;
+  await desk.refresh(); await desk.unlock('ali-nin uzun parolası');
+  const n = W.sent.length;
+  await assert.rejects(desk.saveNew({ folderId: desk.personalFolder.id, name: 'B2', bytes: rnd }), (e) => e.code === 'TOO_LARGE_FOR_CLIENT' && e.extra.size > e.extra.limit);
+  assert.equal(W.sent.length, n, 'hiç istek gitmedi');
+  await assert.rejects(desk.download(p.projectId), (e) => e.code === 'TOO_LARGE_FOR_CLIENT' && e.extra.size > 300 * 1024 && e.extra.limit > 0);
+  const link = (await web.createShare({ projectId: p.projectId })).link;
+  await assert.rejects(openShareLink(createCloudClient({ baseUrl: BASE, send: W.send, token: null }), link, { maxTransferBytes: 200 * 1024 }), (e) => e.code === 'TOO_LARGE_FOR_CLIENT');
+});
+
+test('kötü niyetli sunucu: sahte klasör anahtarı, değiştirilmiş üye anahtarı ve değiştirilmiş kendi anahtarım reddedilir', async () => {
+  const W = await world();
+  const { s } = W.sessionFor({ sub: 'ali', plan: 'team', seat: { team: 'E', role: 'admin' } });
+  await s.setup('ali-nin uzun parolası');
+  const evil = (await createKeyBundle('kotu sunucu 3333')).keys;
+  const fid = s.personalFolder.id, myPub = s.boot.keys.pub, evilFk = newKey();
+  const plant = (kind, by) => W.meta.tx(async (st) => {
+    const f = st.folders[fid];
+    f.kind = kind; f.teamId = kind === 'team' ? 'E' : null;
+    f.members.ali.wrappedKey = await wrapForMember(evilFk, myPub, `folder:${fid}`, evil);
+    f.members.ali.wrappedBy = by;
+    f.encName = await sealJson(evilFk, { name: 'Projelerim' }, `folder:${fid}`);
+  });
+  await plant('personal', 'ali');
+  await s.refresh();
+  let f = (await s.listing()).folders[0];
+  assert.deepEqual([f.error, f.writable], ['GRANT_UNTRUSTED', false]);
+  await assert.rejects(s.saveNew({ folderId: fid, name: 'x', bytes: utf8('gizli') }), (e) => e.code === 'GRANT_UNTRUSTED');
+  // "ekip klasörü" diye sunsa da saranın parmak izi doğrulanmamıştır
+  await plant('team', 'veli');
+  await s.refresh();
+  f = (await s.listing()).folders[0];
+  assert.deepEqual([f.error, f.key.userId], ['KEY_UNVERIFIED', 'veli']);
+  // doğrulanmış üyenin anahtarı sunucuda değişirse uyarı; klasör anahtarı ona sarılmaz
+  const veli = W.sessionFor({ sub: 'veli', plan: 'team', seat: { team: 'E' } }).s;
+  await veli.setup('veli uzun parola 1');
+  await s.refresh();
+  s.trustKey('veli', (await s.memberKey('veli')).fp);
+  const tf = await s.createFolder({ kind: 'team', name: 'Ortak' });
+  await W.meta.tx((st) => { st.users.veli.keys.pub = evil.pub; });
+  await s.refresh();
+  assert.equal((await s.memberKey('veli')).state, 'changed');
+  const n = W.sent.length;
+  await assert.rejects(s.addMember(tf, { userId: 'veli', pub: s.boot.teamMembers.find((m) => m.userId === 'veli').pub }), (e) => e.code === 'KEY_CHANGED');
+  assert.equal(W.sent.length, n);
+  // kendi demetimdeki pub değiştirilirse kasa açılmaz
+  await W.meta.tx((st) => { st.users.ali.keys.pub = evil.pub; });
+  const again = W.sessionFor({ sub: 'ali' }).s;
+  await again.refresh();
+  await assert.rejects(again.unlock('ali-nin uzun parolası'), (e) => e.code === 'BAD_PASSPHRASE');
+  assert.equal(again.unlocked, false);
+});
+
+test('bütün verimi sil: parola gerekmez, sunucuda iz kalmaz, kasa yeniden kurulabilir', async () => {
+  const W = await world();
+  const { s } = W.sessionFor({ sub: 'ali' });
+  await s.setup('ali-nin uzun parolası');
+  await s.saveNew({ folderId: s.personalFolder.id, name: 'A', bytes: utf8('bir') });
+  const locked = W.sessionFor({ sub: 'ali' }).s;
+  assert.equal((await locked.deleteAccount()).projectsDeleted, 1);
+  assert.equal(W.blobs.size(), 0);
+  assert.ok(!JSON.stringify(W.meta.read()).includes('"ali"'));
+  await locked.refresh();
+  assert.equal(locked.needsSetup, true);
+  await locked.setup('yepyeni parola 22');
+  assert.ok(locked.personalFolder);
+});
+
+test('kota tablosu hesap servisinin kademe tablosuyla aynı (src/license/plans.js varsa)', async (t) => {
+  let plans;
+  try { plans = (await import('../src/license/plans.js')).PLANS; } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; return t.skip('hesap/yetki birimi henüz birleşmedi'); }
+  for (const [id, p] of Object.entries(plans)) assert.equal(DEFAULT_QUOTAS[id], p.cloudGb * 1024 ** 3, id);
 });

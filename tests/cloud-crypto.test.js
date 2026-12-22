@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createKeyBundle, unlockKeyBundle, rewrapKeyBundle, wrapForMember, unwrapForMe, wrapKey, unwrapKey, sealJson, openJson,
-  encryptEnvelope, decryptEnvelope, deriveShareKeys, newKey,
+  encryptEnvelope, decryptEnvelope, deriveShareKeys, newKey, grantSender, fingerprint,
 } from '../src/cloud/crypto.js';
 import { b64u, fromB64u, encodeFrame, decodeFrame, buildShareLink, parseShareLink, newId, randomBytes, utf8 } from '../src/cloud/format.js';
 import { planSave, planSync, conflictCopyName, normalizeLink, projectNameFromFile } from '../src/cloud/sync.js';
@@ -37,15 +37,35 @@ test('anahtar demeti: doğru parola açar, yanlış parola BAD_PASSPHRASE, zayı
   assert.equal((await unlockKeyBundle(b2, 'yeni uzun parola 2')).pub, bundle.pub);
 });
 
-test('üyeye sarma (ECDH P-384): yalnız alıcı açar, bağlam (AAD) değişirse açılmaz', async () => {
+test('sunucu açık anahtarı değiştirirse kasa açılmaz (pub, encPriv AAD\'sinde bağlı ve gizli anahtardan hesaplanır)', async () => {
+  const { bundle } = await createKeyBundle('kurban parolası 1');
+  const attacker = (await createKeyBundle('saldirgan parola 2')).bundle;
+  await assert.rejects(unlockKeyBundle({ ...bundle, pub: attacker.pub }, 'kurban parolası 1'), (e) => e.code === 'BAD_PASSPHRASE');
+  await assert.rejects(rewrapKeyBundle({ ...bundle, pub: attacker.pub }, 'kurban parolası 1', 'yeni uzun parola'), (e) => e.code === 'BAD_PASSPHRASE');
+  await assert.rejects(unlockKeyBundle({ ...bundle, v: 1 }, 'kurban parolası 1'), (e) => e.code === 'FORMAT', 'eski (bağsız) biçime düşürülemez');
+  await assert.rejects(unlockKeyBundle({ ...bundle, kdf: { ...bundle.kdf, iter: 1e9 } }, 'kurban parolası 1'), (e) => e.code === 'FORMAT');
+  assert.match(await fingerprint(bundle.pub), /^([0-9A-F]{4} ){7}[0-9A-F]{4}$/);
+  assert.notEqual(await fingerprint(bundle.pub), await fingerprint(attacker.pub));
+});
+
+test('üyeye sarma (ECDH P-384): yalnız alıcı açar, bağlam (AAD) değişirse açılmaz, saran kişi taklit edilemez', async () => {
   const a = (await createKeyBundle('alici parolasi 1')).keys;
   const b = (await createKeyBundle('baska kullanici 2')).keys;
+  const evil = (await createKeyBundle('kotu sunucu 3333')).keys;
   const fk = newKey();
-  const w = await wrapForMember(fk, a.pub, 'folder:X');
-  assert.match(w, /^e1\./);
+  const w = await wrapForMember(fk, a.pub, 'folder:X', b);
+  assert.match(w, /^e2\./);
+  assert.ok(w.length <= 1024);
+  assert.equal(grantSender(w), b.pub);
   assert.deepEqual(await unwrapForMe(w, a, 'folder:X'), fk);
   await assert.rejects(unwrapForMe(w, b, 'folder:X'), (e) => e.code === 'DECRYPT');
   await assert.rejects(unwrapForMe(w, a, 'folder:Y'), (e) => e.code === 'DECRYPT');
+  // yalnız açık anahtarları bilen sunucu, b (ya da a'nın kendisi) sarmış gibi gösteremez
+  for (const claimed of [b.pub, a.pub]) {
+    const forged = await wrapForMember(newKey(), a.pub, 'folder:X', { pub: claimed, priv: evil.priv });
+    assert.equal(grantSender(forged), claimed);
+    await assert.rejects(unwrapForMe(forged, a, 'folder:X'), (e) => e.code === 'DECRYPT');
+  }
 });
 
 test('simetrik sarma ve şifreli üst veri', async () => {
