@@ -22,7 +22,10 @@
     "dist:mac": "npm run build && electron-builder --mac --publish never",
     "dist:linux": "npm run build && electron-builder --linux --publish never",
     "dist:all": "npm run build && electron-builder --win --mac --linux --publish never",
-    "verify:release": "node tools/build-electron.mjs --verify-release release"
+    "verify:release": "node tools/build-electron.mjs --verify-release release",
+    "verify:fuses": "node tools/build-electron.mjs --verify-fuses release",
+    "release:sums": "node tools/release-sign.mjs sums release",
+    "release:sign": "node tools/release-sign.mjs sign release"
   },
   "dependencies": {
     "@mlightcad/libredwg-web": "0.9.4",
@@ -58,6 +61,17 @@
     "asarUnpack": [
       "dist/wasm/occt/**"
     ],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "loadBrowserProcessSpecificV8Snapshot": false,
+      "grantFileProtocolExtraPrivileges": false,
+      "resetAdHocDarwinSignature": true
+    },
     "fileAssociations": [
       {
         "ext": "vcad",

@@ -216,11 +216,95 @@ async function verifyRelease(dir, { all = false } = {}) {
   if (bad) throw new Error(`${bad} paket denetimi başarısız`);
 }
 
+// ---------------------------------------------------------------- Ü7: Electron fuse denetimi (Y-4)
+// package.json → build.electronFuses electron-builder tarafından paketleme sırasında @electron/fuses ile yakılır.
+// Bu denetim paketlenmiş yürütülebilir dosyadaki fuse telini okur ve REQUIRED_FUSES ile karşılaştırır.
+// @electron/fuses electron-builder ile gelir (MIT); ayrı bağımlılık eklenmedi (@electron/asar ile aynı düzen).
+/** Fuse indeksi (FuseV1Options) → beklenen durum (true: açık, false: kapalı). */
+export const REQUIRED_FUSES = Object.freeze({
+  RunAsNode: false,                               // 0: ELECTRON_RUN_AS_NODE ile Node yorumlayıcısı (LOLBin) kapalı
+  EnableCookieEncryption: true,                   // 1
+  EnableNodeOptionsEnvironmentVariable: false,    // 2: NODE_OPTIONS ile kod enjeksiyonu kapalı
+  EnableNodeCliInspectArguments: false,           // 3: --inspect / --inspect-brk ile hata ayıklayıcı kapalı
+  EnableEmbeddedAsarIntegrityValidation: true,    // 4: app.asar özeti yürütülebilir dosyaya gömülü ve denetlenir
+  OnlyLoadAppFromAsar: true,                      // 5: yalnız app.asar yüklenir (yanına konan app/ klasörü yok sayılır)
+  GrantFileProtocolExtraPrivileges: false,        // 7: file:// sayfalarına ek ayrıcalık yok (uygulama app:// kullanır)
+});
+export const FUSE_INDEX = Object.freeze({ RunAsNode: 0, EnableCookieEncryption: 1, EnableNodeOptionsEnvironmentVariable: 2, EnableNodeCliInspectArguments: 3,
+  EnableEmbeddedAsarIntegrityValidation: 4, OnlyLoadAppFromAsar: 5, LoadBrowserProcessSpecificV8Snapshot: 6, GrantFileProtocolExtraPrivileges: 7 });
+/** package.json build.electronFuses anahtarları (electron-builder adlandırması) → FuseV1Options adı */
+export const BUILDER_FUSE_KEYS = Object.freeze({ runAsNode: 'RunAsNode', enableCookieEncryption: 'EnableCookieEncryption',
+  enableNodeOptionsEnvironmentVariable: 'EnableNodeOptionsEnvironmentVariable', enableNodeCliInspectArguments: 'EnableNodeCliInspectArguments',
+  enableEmbeddedAsarIntegrityValidation: 'EnableEmbeddedAsarIntegrityValidation', onlyLoadAppFromAsar: 'OnlyLoadAppFromAsar',
+  loadBrowserProcessSpecificV8Snapshot: 'LoadBrowserProcessSpecificV8Snapshot', grantFileProtocolExtraPrivileges: 'GrantFileProtocolExtraPrivileges' });
+
+/** package.json build.electronFuses yapılandırmasının REQUIRED_FUSES ile uyumu: sorun listesi (boş = tamam). */
+export function checkFuseConfig(cfg) {
+  const problems = [];
+  if (!cfg || typeof cfg !== 'object') return ['build.electronFuses yok'];
+  const byName = {};
+  for (const [k, name] of Object.entries(BUILDER_FUSE_KEYS)) if (k in cfg) byName[name] = cfg[k];
+  for (const [name, want] of Object.entries(REQUIRED_FUSES)) if (byName[name] !== want) problems.push(`${name}: ${want ? 'açık' : 'kapalı'} olmalı (yapılandırma: ${byName[name]})`);
+  return problems;
+}
+
+/** FuseState (48 '0' kapalı, 49 '1' açık, 114 'r' kaldırılmış, 144 devral) → okunan teldeki sorunlar */
+export function checkFuseWire(wire) {
+  const problems = [];
+  for (const [name, want] of Object.entries(REQUIRED_FUSES)) {
+    const v = wire ? wire[FUSE_INDEX[name]] : undefined;
+    const on = v === 49, off = v === 48;
+    if (want ? !on : !off) problems.push(`${name}: ${want ? 'açık' : 'kapalı'} olmalı (okunan: ${v === undefined ? 'yok' : v === 114 ? 'kaldırılmış' : v === 144 ? 'devral' : v === 49 ? 'açık' : v === 48 ? 'kapalı' : v})`);
+  }
+  return problems;
+}
+
+/** app.asar yolundan Electron yürütülebilir dosyası: win/linux resources/../<exe>, mac X.app */
+export function electronBinaryFor(asarPath, { exists = fs.existsSync, readdir = (d) => fs.readdirSync(d) } = {}) {
+  const res = path.dirname(asarPath);
+  const appIdx = asarPath.lastIndexOf('.app' + path.sep);
+  if (appIdx >= 0) return asarPath.slice(0, appIdx + 4);
+  const dir = path.dirname(res);
+  let names = [];
+  try { names = readdir(dir); } catch { return null; }
+  const exe = names.find((n) => /\.exe$/i.test(n) && !/^(uninstall|elevate)/i.test(n));
+  if (exe) return path.join(dir, exe);
+  // Linux: build.linux.executableName
+  for (const n of ['voltcad-viewer', 'VoltCAD Viewer']) if (exists(path.join(dir, n))) return path.join(dir, n);
+  return null;
+}
+
+async function verifyFuses(dir, { all = false } = {}) {
+  const require = createRequire(path.join(ROOT, 'package.json'));
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const cfgProblems = checkFuseConfig(pkg.build && pkg.build.electronFuses);
+  if (cfgProblems.length) throw new Error('package.json build.electronFuses: ' + cfgProblems.join('; '));
+  const { getCurrentFuseWire } = require('@electron/fuses'); // electron-builder ile gelir (MIT)
+  const asars = findAsars(path.resolve(ROOT, dir));
+  if (!asars.length) throw new Error(`${dir} altında app.asar bulunamadı (önce electron-builder --dir)`);
+  const ref = path.join(ROOT, OUT_DIR, 'main.cjs');
+  const refMs = all || !fs.existsSync(ref) ? null : fs.statSync(ref).mtimeMs;
+  const { fresh } = splitByFreshness(asars, refMs);
+  if (!fresh.length) throw new Error(`${dir} altında bu derlemeden sonra üretilmiş paket yok`);
+  let bad = 0;
+  for (const a of fresh) {
+    const bin = electronBinaryFor(a);
+    if (!bin) { console.log(`HATA  ${path.relative(ROOT, a)}: yürütülebilir dosya bulunamadı`); bad++; continue; }
+    const wire = await getCurrentFuseWire(bin);
+    const problems = checkFuseWire(wire);
+    console.log(`${problems.length ? 'HATA' : 'tamam'}  fuse  ${path.relative(ROOT, bin)}`);
+    for (const p of problems) console.log('   - ' + p);
+    if (problems.length) bad++;
+  }
+  if (bad) throw new Error(`${bad} fuse denetimi başarısız`);
+}
+
 const isCli = process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url;
 if (isCli) {
   const args = process.argv.slice(2);
   const vi = args.indexOf('--verify-release');
-  const run = vi >= 0 ? verifyRelease(args[vi + 1] && !args[vi + 1].startsWith('--') ? args[vi + 1] : 'release', { all: args.includes('--all') }) : buildElectron().then(({ outDir, files }) => {
+  const fi = args.indexOf('--verify-fuses');
+  const run = fi >= 0 ? verifyFuses(args[fi + 1] && !args[fi + 1].startsWith('--') ? args[fi + 1] : 'release', { all: args.includes('--all') }) : vi >= 0 ? verifyRelease(args[vi + 1] && !args[vi + 1].startsWith('--') ? args[vi + 1] : 'release', { all: args.includes('--all') }) : buildElectron().then(({ outDir, files }) => {
     for (const f of Object.values(files)) console.log(`${path.relative(ROOT, f)}  ${(fs.statSync(f).size / 1024).toFixed(1)} KB`);
     console.log(`Electron ana süreç paketi hazır: ${path.relative(ROOT, outDir)}/`);
   });
