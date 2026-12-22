@@ -182,8 +182,8 @@ function askChan(confirm, extra = {}) {
 
 test('her seferinde sor: reddedilen değişiklik uygulanmaz (EPERM); onaylanan uygulanır ve sonraki çağrıda yine sorulur', async () => {
   const asked = [];
-  let answer = 'deny';
-  const { ch, calls, call } = askChan(async (req) => { asked.push(req); return answer; });
+  let answer = 'deny', clock = 1000;
+  const { ch, calls, call } = askChan(async (req) => { asked.push(req); return answer; }, { now: () => clock });
   let r = await call('drawing.applyOps', [[{ op: 'add' }]]);
   assert.equal(r.ok, false); assert.equal(r.error.code, 'EPERM');
   assert.match(r.error.message, /onaylamadı/);
@@ -192,6 +192,7 @@ test('her seferinde sor: reddedilen değişiklik uygulanmaz (EPERM); onaylanan u
   assert.equal(asked[0].method, 'drawing.applyOps');
   assert.equal(asked[0].pluginId, 'tr.ornek.kum');
   answer = 'allow';
+  clock += P.LIMITS.askDenyCooldownMs + 1; // retten sonraki bekleme süresi (ayrı testte)
   r = await call('drawing.applyOps', [[{ op: 'add' }]]);
   assert.equal(r.ok, true); assert.equal(calls.length, 1);
   r = await call('drawing.setvar', ['X', 1]);
@@ -256,8 +257,9 @@ test('her seferinde sor: eklenti tarafında (sahte Worker) ret Promise hatası o
   const code = `
     try { await voltcad.applyOps([{ op: 'add' }]); await voltcad.log('beklenmedik'); } catch (e) { await voltcad.log('ret:' + e.code); }
     const r = await voltcad.applyOps([{ op: 'add' }]); await voltcad.log('tamam:' + r.ok);`;
-  let k = 0;
+  let k = 0, clock = 0;
   const { spin } = pair(code, manifest, ['read-drawing', 'modify-drawing'], {
+    now: () => (clock += P.LIMITS.askDenyCooldownMs + 1), // her okumada bekleme süresi geçmiş sayılır (bekleme ayrı testte)
     ask: ['modify-drawing'], confirm: async () => (++k === 1 ? 'deny' : 'allow'),
     handlers: { 'drawing.applyOps': () => ({ ok: true }) }, onLog: (s) => logs.push(s), onError: (s) => assert.fail(s),
   });
@@ -315,7 +317,7 @@ test('ağ günlüğü: kanal izinsiz ya da manifest dışı adres denemesini "en
   await a.receive({ vc: 1, t: 'call', id: 1, method: 'net.fetch', args: ['https://kotu.ornek.net/topla?d=1', { method: 'post' }] });
   assert.equal(out.at(-1).ok, false);
   assert.deepEqual({ ...attempts[0], reason: undefined }, { url: 'https://kotu.ornek.net/topla?d=1', method: 'POST', result: 'blocked', reason: undefined });
-  assert.match(attempts[0].reason, /izinli değil/);
+  assert.equal(attempts[0].reason, 'undeclared', 'neden dile bağlı olmayan kod');
   // izin verilmemiş (onayda kapatılmış) ağ
   const b = mk(['network'], []);
   await b.receive({ vc: 1, t: 'call', id: 2, method: 'net.fetch', args: ['https://api.ornek.com/', {}] });
@@ -360,8 +362,9 @@ test('ağ isteği (arayüz): kapıdan geçen istek günlüğe yazılır; önizle
   const req = P.checkFetch('https://api.ornek.com/kur?para=TRY', { method: 'POST', body: '{"a":1}' }, manifest.network);
   const r = await h['net.fetch']([req]);
   assert.equal(r.status, 200);
-  assert.equal(sent[0].target.purpose, 'Kur sorgusu', 'hedef amacı KVKK beyanından');
-  assert.match(sent[0].summary, /Amaç: Kur bilgisi/);
+  // rıza diyaloğunun "Amaç" satırı uygulamanın sabit metni; yayımcının metni yalnız özetinde ve etiketli
+  assert.equal(sent[0].target.purpose, 'Eklentinin manifestte bildirdiği adreslere ağ isteği');
+  assert.match(sent[0].summary, /^Yayımcının beyanı: Kur bilgisi/);
   assert.match(sent[0].summary, /çizimi okuma iznine de sahip/, 'read-drawing + network uyarısı önizlemede');
   let L = X.__test.netLog.list({ plugin: manifest.id });
   assert.deepEqual(L.map((x) => [x.result, x.status, x.path, x.size]), [['sent', 200, '/kur', 7]]);
@@ -489,4 +492,114 @@ test('saf modül: sandbox-policy DOM / ağ / node: içe aktarmaz', () => {
   const imports = [...src.matchAll(/^import .* from '([^']+)'/gm)].map((m) => m[1]);
   assert.deepEqual(imports, ['../i18n.js']);
   assert.equal(/\b(document|window|fetch|XMLHttpRequest|WebSocket)\s*[.(]/.test(src), false);
+});
+
+// ---------------------------------------------------------------- inceleme düzeltmeleri
+test('her seferinde sor özeti: ops.js özet dizilerinden sayı üretir; katman / değişken / blok / sıra değişikliği görünür', async () => {
+  const X = await import('../src/ext/pluginhost.js');
+  const uids = Array.from({ length: 5000 }, (_, i) => `U${i}`);
+  let got = null;
+  const api = (summary, extra = {}) => ({ applyOps: (ops, o) => { got = o; return { ok: true, dryRun: true, summary, ...extra }; } });
+  const S = (summary, extra) => X.__test.askSummary({ method: 'drawing.applyOps', args: [[{ op: 'add' }, { op: 'add' }]] }, api(summary, extra));
+  let s = S({ added: uids, modified: ['A'], deleted: [], vars: [], layers: [], blocks: [], order: false });
+  assert.equal(got.dryRun, true, 'önizleme belgeyi değiştirmez');
+  assert.match(s, /eklenecek 5000, değişecek 1, silinecek 0 nesne/);
+  assert.ok(!s.includes('U1'), 'UID listesi diyaloğa dökülmez');
+  assert.ok(s.length < 200);
+  // yalnız katman / değişken / blok / sıra değişen işlem "hiçbir şey değişmiyor" gibi görünmez
+  s = S({ added: [], modified: [], deleted: [], vars: ['LTSCALE'], layers: ['ELEKTRIK', 'K1', 'K2', 'K3', 'K4', 'K5', 'K6'], blocks: ['PRIZ'], order: true });
+  assert.match(s, /eklenecek 0, değişecek 0, silinecek 0 nesne/);
+  assert.match(s, /katmanlar: ELEKTRIK, K1, K2, K3, K4 \(\+2\)/);
+  assert.match(s, /sistem değişkenleri: LTSCALE/);
+  assert.match(s, /bloklar: PRIZ/);
+  assert.match(s, /çizim sırası değişecek/);
+  s = S({ added: [], modified: [], deleted: [], vars: [], layers: [], blocks: [], order: false }, { noop: true });
+  assert.match(s, /belgede değişiklik yok/);
+  s = X.__test.askSummary({ method: 'drawing.applyOps', args: [[]] }, { applyOps: () => { throw new Error('bozuk işlem'); } });
+  assert.match(s, /önizleme yapılamadı: bozuk işlem/);
+});
+
+test('her seferinde sor: geçersiz değiştirme çağrısı soru açılmadan EINVAL; dryRun sorulmaz', async () => {
+  let asked = 0;
+  const entCalls = [];
+  const s = askChan(async () => { asked++; return 'allow'; }, {});
+  // geçersiz applyOps: dizi değil / sınır aşımı → soru açılmaz, handler çağrılmaz
+  let r = await s.call('drawing.applyOps', [{ op: 'add' }]);
+  assert.equal(r.error.code, 'EINVAL');
+  r = await s.call('drawing.applyOps', [new Array(P.LIMITS.opsPerCall + 1).fill(0)]);
+  assert.equal(r.error.code, 'EINVAL');
+  r = await s.call('drawing.setvar', [42, 1]);
+  assert.equal(r.error.code, 'EINVAL');
+  r = await s.call('drawing.entmod', ['U1', 'metin']);
+  assert.equal(r.error.code, 'EINVAL');
+  assert.equal(asked, 0, 'geçersiz çağrıda kullanıcıya sorulmadı');
+  assert.equal(s.calls.length, 0);
+  // dryRun: belge değişmez → sorulmaz
+  r = await s.call('drawing.applyOps', [[{ op: 'add' }], { dryRun: true }]);
+  assert.equal(r.ok, true); assert.equal(asked, 0);
+  const t2 = askChan(async () => { asked++; return 'allow'; }, { handlers: { 'drawing.entmod': (a) => { entCalls.push(a); return { ok: true }; } } });
+  r = await t2.call('drawing.entmod', ['U1', { layer: 'X' }, { dryRun: true }]);
+  assert.equal(r.ok, true); assert.equal(asked, 0);
+  // dryRun dışı değer (doğruluk değeri ama true değil) sorulur
+  r = await t2.call('drawing.entmod', ['U1', { layer: 'X' }, { dryRun: 1 }]);
+  assert.equal(r.ok, true); assert.equal(asked, 1);
+  r = await t2.call('drawing.entmod', ['U1', { layer: 'X' }]);
+  assert.equal(asked, 2);
+  assert.equal(entCalls.length, 3);
+});
+
+test('her seferinde sor: ret sonrası bekleme süresince yeni soru açılmaz (diyalog seli yok), süre dolunca yeniden sorulur', async () => {
+  let clock = 1000, asked = 0;
+  const s = askChan(async () => { asked++; return 'deny'; }, { now: () => clock });
+  let r = await s.call('drawing.applyOps', [[]]);
+  assert.equal(r.error.code, 'EPERM'); assert.equal(asked, 1);
+  for (let i = 0; i < 5; i++) {
+    r = await s.call('drawing.applyOps', [[]]);
+    assert.equal(r.error.code, 'EPERM');
+    assert.match(r.error.message, /az önce reddetti/);
+  }
+  assert.equal(asked, 1, 'ret döngüsündeki eklenti yeni diyalog açamadı');
+  assert.equal(s.calls.length, 0);
+  clock += P.LIMITS.askDenyCooldownMs + 1;
+  r = await s.call('drawing.applyOps', [[]]);
+  assert.equal(asked, 2, 'bekleme sonrası yeniden soruldu');
+  // onay reddi saymaz: allow sonrası bekleme yok
+  let n = 0;
+  const a = askChan(async () => { n++; return 'allow'; });
+  await a.call('drawing.applyOps', [[]]); await a.call('drawing.applyOps', [[]]);
+  assert.equal(n, 2);
+});
+
+test('ağ kökeni amacı: yön değiştirme / denetim karakteri ve 200 karakter aşımı v2\'de hata, v1\'de uyarı (kırpılmaz)', () => {
+  let r = P.validateManifest({ ...V2, network: [{ origin: 'https://katalog.ornek.com', purpose: 'Fiyat \u202eyrgos' }] });
+  assert.equal(r.ok, false);
+  assert.ok(r.errors.some((e) => /"purpose" 1–200/.test(e)), r.errors.join(' | '));
+  r = P.validateManifest({ ...V2, network: [{ origin: 'https://katalog.ornek.com', purpose: 'x'.repeat(201) }] });
+  assert.equal(r.ok, false);
+  assert.ok(r.errors.some((e) => /"purpose" 1–200/.test(e)));
+  r = P.validateManifest({ ...V2, network: [{ origin: 'https://katalog.ornek.com', purpose: 'a\u2066b' }] });
+  assert.equal(r.ok, false);
+  // v1: amaç isteğe bağlı; geçersizse uyarıyla atılır
+  r = P.validateManifest({ ...BASE, permissions: ['network'], network: [{ origin: 'https://api.ornek.com', purpose: 'kötü\u202e' }] });
+  assert.equal(r.ok, true);
+  assert.ok(r.warnings.some((w) => /"purpose"/.test(w)));
+  assert.equal(r.manifest.networkPurposes[0].purpose, '');
+  assert.equal(SP.cleanText('  tamam ', 10), 'tamam');
+  assert.equal(SP.cleanText('a\u202eb', 10), null);
+});
+
+test('ağ günlüğü nedenleri: kod saklanır, gösterimde etkin dile çevrilir; serbest metin olduğu gibi', async () => {
+  const X = await import('../src/ext/pluginhost.js');
+  for (const c of SP.NETLOG_REASONS) {
+    const txt = X.__test.netReasonText(c);
+    assert.ok(txt && txt !== c, `çevirisi olan neden: ${c}`);
+  }
+  assert.equal(X.__test.netReasonText('bağlantı koptu'), 'bağlantı koptu');
+  assert.equal(X.__test.netReasonText(''), '');
+  // egressResult ve ilke kodları listede
+  for (const code of ['NO_CONSENT', 'CANCELLED', 'ORIGIN', 'CSP', 'NO_GATE', 'BAD_TARGET']) assert.ok(SP.NETLOG_REASONS.includes(SP.egressResult({ code }).reason));
+  assert.ok(SP.NETLOG_REASONS.includes(SP.netPolicyDecision({ mode: 'block' }).reason));
+  // İngilizce karşılıkları var
+  const en = JSON.parse(fs.readFileSync(new URL('../src/locales/en/w4d-plugin-sandbox-hardening.json', import.meta.url), 'utf8'));
+  for (const k of ['ağ izni verilmedi', 'manifestte bildirilmemiş adres', 'Yayımcının beyanı: {purpose}', 'çizim sırası değişecek']) assert.ok(en[k], k);
 });

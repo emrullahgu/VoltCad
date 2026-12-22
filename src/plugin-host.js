@@ -13,7 +13,7 @@
 import { unzipSync, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { API_VERSION } from './ext-api.js';
 import { t } from './i18n.js';
-import { parseManifestV2, askDecision, normAnswer, normAsk } from './plugin/sandbox-policy.js';
+import { parseManifestV2, askDecision, normAnswer, normAsk, cleanText } from './plugin/sandbox-policy.js';
 
 export const PROTOCOL_VERSION = 1;
 /** Uygulamanın desteklediği eklenti API sürümleri (manifest.apiVersion bunlardan biri olmalı) */
@@ -24,6 +24,7 @@ export const LIMITS = Object.freeze({
   fetchBodyBytes: 1024 * 1024, fetchResponseBytes: 5 * 1024 * 1024, panelItems: 200, tableRows: 2000, tableCols: 20, text: 4000,
   modifyPerWindow: 30, callsPerWindow: 2000, toastPerWindow: 10, windowMs: 10000,
   pendingCalls: 64, // aynı anda yanıt bekleyen çağrı (diyalog / ağ / depo kuyruğu şişmesin; plugin-sandbox-hardening)
+  askDenyCooldownMs: 10000, // "her seferinde sor" reddinden sonra aynı izin bu süre sorulmadan reddedilir (diyalog seli yok)
 });
 
 // ---------------------------------------------------------------- izinler
@@ -209,7 +210,13 @@ export function validateManifest(m) {
       const o = isObj(o0) ? o0.origin : o0;
       const n = normOrigin(o);
       if (!n) { errors.push(t('Geçersiz ağ kökeni: {origin} (yalnız https://alan[:port], yol ve joker olmadan)', { origin: JSON.stringify(o) })); continue; }
-      const pu = isObj(o0) && typeof o0.purpose === 'string' && o0.purpose.trim() && !/[\u0000-\u001f\u007f]/.test(o0.purpose) ? o0.purpose.trim().slice(0, 200) : '';
+      // amaç: izin gerekçeleriyle aynı temizlik (1–200 karakter, denetim / bidi karakteri yok). Geçersizse v2'de hata,
+      // v1'de uyarı (v1'de amaç zaten isteğe bağlı); sessizce kırpılmaz.
+      let pu = '';
+      if (isObj(o0) && o0.purpose != null) {
+        pu = cleanText(o0.purpose, 200) || '';
+        if (!pu) (m.manifestVersion === 2 ? errors : warnings).push(t('Ağ kökeni {origin} için "purpose" 1–200 karakter metin olmalı (denetim / yön karakteri yok)', { origin: n }));
+      }
       if (!net.includes(n)) { net.push(n); purposes.set(n, pu); } else if (pu && !purposes.get(n)) purposes.set(n, pu);
     }
     if (net.length > 16) errors.push(t('En çok 16 ağ kökeni bildirilebilir'));
@@ -713,6 +720,9 @@ export function createHostChannel({ manifest, grants = [], post, handlers = {}, 
   for (const c of manifest?.commands || []) for (const n of [c.name, ...c.aliases]) declared.set(n, c.name);
   const askList = normAsk(ask, [...granted]), sessionAllowed = [];
   const state = { ready: false, closed: false, subscribed: false, commands: new Set(), panels: new Set(), calls: 0, denied: 0, pending: 0, asking: false, asked: 0, ask: askList };
+  // neden dile bağlı olmayan koddur (src/plugin/sandbox-policy.js NETLOG_REASONS); arayüz gösterirken çevirir
+  const fetchReason = (u) => { try { const o = new URL(String(u)); return o.protocol === 'https:' && !(manifest?.network || []).includes(o.origin) ? 'undeclared' : 'request'; } catch { return 'request'; } };
+  const denyUntil = new Map(); // izin → bu zamana dek sorulmadan ret (reddin ardından)
   const netAttempt = (args, reason) => { try { onNetAttempt?.({ url: String(args?.[0] ?? '').slice(0, 2000), method: String(args?.[1]?.method || 'GET').toUpperCase().slice(0, 8), result: 'blocked', reason }); } catch { /* günlük hatası çağrıyı değiştirmez */ } };
   const lim = { all: rateLimiter(LIMITS.callsPerWindow, LIMITS.windowMs, now), mod: rateLimiter(LIMITS.modifyPerWindow, LIMITS.windowMs, now), toast: rateLimiter(LIMITS.toastPerWindow, LIMITS.windowMs, now) };
   const ctx = Object.freeze({ pluginId: manifest?.id, manifest, grants: Object.freeze([...granted]), state });
@@ -738,17 +748,21 @@ export function createHostChannel({ manifest, grants = [], post, handlers = {}, 
     if (state.pending >= LIMITS.pendingCalls) return fail(id, ERR.EBUSY, t('Yanıt bekleyen çok fazla çağrı (en çok {n})', { n: LIMITS.pendingCalls }));
     state.pending++;
     try {
-      // "her seferinde sor": izin bu kipteyse her çağrıdan önce kullanıcıya sorulur (bu oturumda serbest bırakılmadıysa)
-      const askPerm = askDecision(method, askList, sessionAllowed);
+      // değiştiren çağrıların bağımsız değişken denetimi onay sorusundan ÖNCE: geçersiz çağrı kullanıcıya hiç sorulmaz
+      preCheck(method, args);
+      // "her seferinde sor": izin bu kipteyse her çağrıdan önce kullanıcıya sorulur (bu oturumda serbest bırakılmadıysa).
+      // dryRun (belge değişmez, yalnız özet) sorulmaz.
+      const askPerm = isDryRun(method, args) ? null : askDecision(method, askList, sessionAllowed);
       if (askPerm) {
         if (state.asking) throw Object.assign(new Error(t('Önceki onay sorusu yanıtlanmadı')), { code: ERR.EBUSY });
+        if ((denyUntil.get(askPerm) || 0) > now()) { state.denied++; throw Object.assign(new Error(t('Kullanıcı az önce reddetti: {permission} (birkaç saniye sonra yeniden sorulur)', { permission: askPerm })), { code: ERR.EPERM }); }
         state.asking = true; state.asked++;
         let ans;
         try { ans = normAnswer(typeof confirm === 'function' ? await confirm({ method, permission: askPerm, args, pluginId: manifest?.id }) : false); }
         catch { ans = 'deny'; }
         finally { state.asking = false; }
         if (state.closed) return;
-        if (ans === 'deny') { state.denied++; throw Object.assign(new Error(t('Kullanıcı onaylamadı: {permission}', { permission: askPerm })), { code: ERR.EPERM }); }
+        if (ans === 'deny') { state.denied++; denyUntil.set(askPerm, now() + LIMITS.askDenyCooldownMs); throw Object.assign(new Error(t('Kullanıcı onaylamadı: {permission}', { permission: askPerm })), { code: ERR.EPERM }); }
         if (ans === 'session' && !sessionAllowed.includes(askPerm)) sessionAllowed.push(askPerm);
       }
       let value;
@@ -757,11 +771,7 @@ export function createHostChannel({ manifest, grants = [], post, handlers = {}, 
         case 'log': onLog?.(clip(args[0], 2000)); value = true; break;
         case 'drawing.subscribe': state.subscribed = true; value = true; break;
         case 'drawing.unsubscribe': state.subscribed = false; value = true; break;
-        case 'drawing.applyOps': {
-          if (!Array.isArray(args[0])) throw Object.assign(new Error(t('applyOps bir işlem dizisi bekler')), { code: ERR.EINVAL });
-          if (args[0].length > LIMITS.opsPerCall) throw Object.assign(new Error(t('Bir çağrıda en çok {n} işlem', { n: LIMITS.opsPerCall })), { code: ERR.EINVAL });
-          value = await call(method, args); break;
-        }
+        case 'drawing.applyOps': value = await call(method, args); break; // denetim: preCheck
         case 'commands.register': {
           const n = String(args[0] ?? '').trim().toUpperCase();
           const main = declared.get(n);
@@ -783,7 +793,7 @@ export function createHostChannel({ manifest, grants = [], post, handlers = {}, 
         case 'ui.toast': value = await call(method, [clip(args[0], 300), !!args[1]]); break;
         case 'net.fetch': {
           let req;
-          try { req = checkFetch(args[0], args[1], manifest.network); } catch (err) { netAttempt(args, String(err?.message || err).slice(0, 120)); throw err; }
+          try { req = checkFetch(args[0], args[1], manifest.network); } catch (err) { netAttempt(args, fetchReason(args[0])); throw err; }
           value = await call(method, [req]); break;
         }
         default: value = await call(method, args);
@@ -795,6 +805,20 @@ export function createHostChannel({ manifest, grants = [], post, handlers = {}, 
       state.pending--;
     }
   }
+  function preCheck(method, args) {
+    const bad = (msg) => { throw Object.assign(new Error(msg), { code: ERR.EINVAL }); };
+    if (method === 'drawing.applyOps') {
+      if (!Array.isArray(args[0])) bad(t('applyOps bir işlem dizisi bekler'));
+      if (args[0].length > LIMITS.opsPerCall) bad(t('Bir çağrıda en çok {n} işlem', { n: LIMITS.opsPerCall }));
+    } else if (method === 'drawing.entmod') {
+      if ((typeof args[0] !== 'string' && typeof args[0] !== 'number') || String(args[0]) === '') bad(t('entmod bir nesne kimliği (uid) bekler'));
+      if (!isObj(args[1])) bad(t('entmod bir değişiklik nesnesi bekler'));
+    } else if (method === 'drawing.setvar') {
+      if (typeof args[0] !== 'string' || !args[0].trim()) bad(t('setvar bir sistem değişkeni adı bekler'));
+    }
+  }
+  const isDryRun = (method, args) => (method === 'drawing.applyOps' && isObj(args[1]) && args[1].dryRun === true)
+    || (method === 'drawing.entmod' && isObj(args[2]) && args[2].dryRun === true);
   async function call(method, args) {
     const fn = handlers[method];
     if (typeof fn !== 'function') throw Object.assign(new Error(t('Bu ortamda desteklenmiyor: {method}', { method })), { code: ERR.ENOSYS });

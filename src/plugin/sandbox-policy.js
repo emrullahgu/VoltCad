@@ -94,7 +94,8 @@ export const REASON_REQUIRED = Object.freeze(['modify-drawing', 'network']);
 /** Yalnız manifestVersion 2'de anlamı olan alanlar (v1'de uyarıyla yok sayılır) */
 export const V2_KEYS = Object.freeze(['permissionReasons', 'privacy']);
 
-function cleanText(v, max) {
+/** Tek satır metin: kırpılmış, 1–max karakter, denetim ve yön değiştirme (bidi) karakteri yok; değilse null */
+export function cleanText(v, max) {
   if (typeof v !== 'string') return null;
   const s = v.trim();
   if (!s || s.length > max || CTRL_RE.test(s)) return null;
@@ -229,6 +230,14 @@ export function egressResult(err) {
 }
 
 export const NETLOG_RESULTS = Object.freeze(['sent', 'denied', 'cancelled', 'blocked', 'error']);
+/**
+ * Günlükte saklanan neden kodları (dile bağlı değil; arayüz gösterirken t() ile çevirir). 'error' sonucunda neden
+ * serbest metindir (ağ katmanının hata iletisi) ve olduğu gibi gösterilir.
+ *   permission  ağ izni verilmemiş · undeclared manifestte bildirilmemiş köken · request geçersiz istek (yöntem,
+ *   başlık, gövde, adres) · policy eklenti yöneticisinde ağ kapalı · consent rıza yok · preview önizlemede iptal ·
+ *   origin / csp / gate / target çıkış kapısı reddi
+ */
+export const NETLOG_REASONS = Object.freeze(['permission', 'undeclared', 'request', 'policy', 'consent', 'preview', 'origin', 'csp', 'gate', 'target']);
 export const NETLOG_MAX = 500;
 export const NETLOG_RETENTION_DAYS = 90; // denetim kaydıyla aynı (src/privacy/auditlog.js DEFAULT_RETENTION_DAYS)
 const DAY = 86400000;

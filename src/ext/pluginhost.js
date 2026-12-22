@@ -230,7 +230,7 @@ function start(e, grants, ask = []) {
     onLog: (s) => logLine(e, s),
     ask: e.ask, confirm: (req) => queued(() => askDialog(e, req)),
     onPong: (n) => e.wd?.pong(n),
-    onNetAttempt: (a) => { netLog.append({ ...a, plugin: m.id }); logLine(e, t('Ağ isteği engellendi: {method} {url} ({reason})', { method: a.method, url: String(a.url).slice(0, 200), reason: a.reason })); },
+    onNetAttempt: (a) => { netLog.append({ ...a, plugin: m.id }); logLine(e, t('Ağ isteği engellendi: {method} {url} ({reason})', { method: a.method, url: String(a.url).slice(0, 200), reason: netReasonText(a.reason) })); },
   });
   // nabız bekçisi: Worker yanıt veremez hâle gelirse (sonsuz döngü, kilitlenme) eklenti uyarıyla durdurulur
   const ch = e.ch;
@@ -316,12 +316,14 @@ function handlersFor(e) {
       // eklenti başına ağ ilkesi (kapıdan önce): "kapalı" ise hiç istek çıkmaz
       const pol = SP.netPolicyDecision({ mode: netMode(m.id), readsDrawing: e.grants.includes('read-drawing') });
       if (!pol.allow) { nl({ result: 'blocked', reason: 'policy' }); throw Object.assign(new Error(t('Bu eklentinin ağ erişimi kapalı (Eklenti yöneticisi → Ağ)')), { code: 'EPERM' }); }
-      const purpose = m.networkPurposes?.find((x) => x.origin === new URL(req.url).origin)?.purpose || '';
-      const summary = [purpose ? t('Amaç: {purpose}', { purpose }) : '', pol.warn ? t('Dikkat: bu eklenti çizimi okuma iznine de sahip; gönderilen içerik çizim verisi içerebilir.') : ''].filter(Boolean).join(' ');
+      // yayımcının metni (köken amacı, yoksa KVKK beyanındaki amaç) yalnız istek özetinde ve "yayımcının beyanı" etiketiyle
+      // gösterilir; kapının rıza diyaloğundaki "Amaç" satırı uygulamanın sabit metnidir (yayımcı onu taklit edemesin)
+      const purpose = m.networkPurposes?.find((x) => x.origin === new URL(req.url).origin)?.purpose || m.privacy?.purpose || '';
+      const summary = [purpose ? t('Yayımcının beyanı: {purpose}', { purpose }) : '', pol.warn ? t('Dikkat: bu eklenti çizimi okuma iznine de sahip; gönderilen içerik çizim verisi içerebilir.') : ''].filter(Boolean).join(' ');
       // çıkış kapısı (src/privacy/egress.js): rıza + her istekte önizleme + denetim kaydı; masaüstünde ana süreçten gider
       let res;
       try {
-        res = await egressSend({ target: { id: `plugin:${m.id}`, label: t('Eklenti: {name}', { name: m.name }), origins: m.network, kind: 'plugin', purpose: m.privacy?.purpose || t('Eklentinin manifestte bildirdiği adreslere ağ isteği') }, url: req.url, method: req.init.method, headers: req.init.headers, body: req.init.body ?? null, redirect: 'error', summary });
+        res = await egressSend({ target: { id: `plugin:${m.id}`, label: t('Eklenti: {name}', { name: m.name }), origins: m.network, kind: 'plugin', purpose: t('Eklentinin manifestte bildirdiği adreslere ağ isteği') }, url: req.url, method: req.init.method, headers: req.init.headers, body: req.init.body ?? null, redirect: 'error', summary });
       } catch (err) { nl(SP.egressResult(err)); throw err; }
       nl({ result: 'sent', status: Number.isInteger(res?.status) ? res.status : null });
       const buf = new Uint8Array(await res.arrayBuffer());
@@ -435,16 +437,34 @@ function consentDialog(e) {
 }
 
 // ---------------------------------------------------------------- "her seferinde sor" onayı (Dalga 4D)
-/** Değişiklik özeti: applyOps için dryRun (belge değişmez), entmod / setvar için hedef */
-function askSummary(req) {
+/** Kısaltılmış ad listesi: ilk 5 ad (her biri en çok 40 karakter) + "+N" */
+function clipNames(list, max = 5) {
+  const a = (Array.isArray(list) ? list : []).map((x) => String(x).slice(0, 40));
+  return a.slice(0, max).join(', ') + (a.length > max ? ` (+${a.length - max})` : '');
+}
+/**
+ * Değişiklik özeti: applyOps için dryRun (belge değişmez), entmod / setvar için hedef. api: test için (varsayılan getApi()).
+ * ops.js özeti UID / ad DİZİLERİDİR ({added, modified, deleted, vars, layers, blocks, order}): sayılar gösterilir, katman /
+ * sistem değişkeni / blok adları kısaltılarak listelenir, çizim sırası değişiyorsa belirtilir.
+ */
+function askSummary(req, api = null) {
   const [a0, a1] = req.args || [];
   if (req.method === 'drawing.applyOps') {
     const n = Array.isArray(a0) ? a0.length : 0;
     let s = tn('{n} işlem', n, { n });
     try {
-      const r = getApi().applyOps(a0, { dryRun: true, label: 'önizleme', cmd: 'EKLENTI:onizleme' });
+      const r = (api || getApi()).applyOps(a0, { dryRun: true, label: 'önizleme', cmd: 'EKLENTI:onizleme' });
       const su = r?.summary;
-      if (su) s += ' · ' + t('eklenecek {a}, değişecek {m}, silinecek {d}', { a: su.added ?? 0, m: su.modified ?? 0, d: su.deleted ?? 0 });
+      if (su) {
+        const len = (x) => (Array.isArray(x) ? x.length : 0);
+        const parts = [t('eklenecek {a}, değişecek {m}, silinecek {d} nesne', { a: len(su.added), m: len(su.modified), d: len(su.deleted) })];
+        if (len(su.layers)) parts.push(t('katmanlar: {names}', { names: clipNames(su.layers) }));
+        if (len(su.vars)) parts.push(t('sistem değişkenleri: {names}', { names: clipNames(su.vars) }));
+        if (len(su.blocks)) parts.push(t('bloklar: {names}', { names: clipNames(su.blocks) }));
+        if (su.order) parts.push(t('çizim sırası değişecek'));
+        if (r.noop) parts.push(t('belgede değişiklik yok'));
+        s += ' · ' + parts.join(' · ');
+      }
     } catch (err) { s += ' · ' + t('önizleme yapılamadı: {message}', { message: String(err?.message || err).slice(0, 200) }); }
     return s;
   }
@@ -468,7 +488,17 @@ function askDialog(e, req) {
 }
 
 // ---------------------------------------------------------------- ağ günlüğü (Dalga 4D)
-const NET_RESULT_TEXT = { sent: t('gönderildi'), denied: t('rıza yok'), cancelled: t('iptal'), blocked: t('engellendi'), error: t('hata') };
+// günlükte dile bağlı olmayan kodlar saklanır; metin gösterim anında (etkin dilde) üretilir
+const netResultText = (r) => ({ sent: t('gönderildi'), denied: t('rıza yok'), cancelled: t('iptal'), blocked: t('engellendi'), error: t('hata') }[r] || String(r ?? ''));
+/** Neden kodu → metin (SP.NETLOG_REASONS); bilinmeyen / serbest metin ('error' sonucu, eski kayıt) olduğu gibi */
+function netReasonText(r) {
+  const T = {
+    permission: t('ağ izni verilmedi'), undeclared: t('manifestte bildirilmemiş adres'), request: t('geçersiz istek'),
+    policy: t('ağ erişimi kapalı'), consent: t('veri gönderme izni yok'), preview: t('önizlemede iptal edildi'),
+    origin: t('adres izinli değil'), csp: t('güvenlik ilkesi (CSP) engelledi'), gate: t('çıkış kapısı yok'), target: t('geçersiz hedef'),
+  };
+  return Object.prototype.hasOwnProperty.call(T, r) ? T[r] : String(r ?? '');
+}
 async function netLogDialog(pluginId = null) {
   const { h } = H(); const openDlg = openQ;
   let again = false;
@@ -487,7 +517,7 @@ async function netLogDialog(pluginId = null) {
           h('td', { style: 'padding-right:8px' }, x.method),
           h('td', { style: 'padding-right:8px;word-break:break-all' }, (x.origin || '—') + (x.path || '')),
           h('td', { style: 'padding-right:8px' }, String(x.size)),
-          h('td', {}, `${NET_RESULT_TEXT[x.result] || x.result}${x.status ? ` (${x.status})` : ''}${x.reason ? ` · ${x.reason}` : ''}`)))))) : h('p', { class: 'muted' }, t('Kayıt yok.')),
+          h('td', {}, `${netResultText(x.result)}${x.status ? ` (${x.status})` : ''}${x.reason ? ` · ${netReasonText(x.reason)}` : ''}`)))))) : h('p', { class: 'muted' }, t('Kayıt yok.')),
       h('div', { class: 'actions' },
         btn(t('Günlüğü temizle'), async () => { resolve(null); close(); if (await confirmQ(t('Ağ günlüğünü temizle'), pluginId ? t('"{name}" eklentisinin ağ günlüğü silinsin mi?', { name: nameOf(pluginId) }) : t('Bütün eklentilerin ağ günlüğü silinsin mi?'), t('Temizle'))) { netLog.clear(pluginId); again = true; } }),
         btn(t('Kapat'), () => { resolve(null); close(); }, 'btn primary')));
@@ -878,7 +908,7 @@ registerInit(() => {
 
 // Yalnız birim testleri için (DOM'suz): kaynak keşfini taklit et, çalışma zamanı tablosunu ve güvenlik ayarını oku / ayarla
 export const __test = Object.freeze({
-  RT, refresh, netLog, handlersFor, unresponsive, STATUS,
+  RT, refresh, netLog, handlersFor, unresponsive, STATUS, askSummary, netReasonText,
   setDiscover(fn) { discoverOverride = typeof fn === 'function' ? fn : null; },
   setSecureload(v) { SEC.secureload = P.normSecureload(v); svSecure.value = SEC.secureload; },
 });
