@@ -7,14 +7,14 @@ import assert from 'node:assert/strict';
 import { runTarget } from './fuzz/pool.mjs';
 
 const SEED = 20261222;
-// hedef → durum sayısı (toplam ≈ 15 s; aynı anda 2 işçi: süre eşikli öteki testleri yavaşlatmasın)
+// hedef → durum sayısı (toplam ≈ 15 s; hedefler sırayla: süre eşikli öteki testleri yavaşlatmasın)
 const PLAN = {
   'dxf-js': 300, 'points-csv': 500, 'lisp-scr': 500, ole: 500, ifc: 300, zip: 250, vcad: 250, xlsx: 250,
   'dwg-inplace': 150, pdf: 80, 'dxf-wasm': 80, 'dwg-wasm': 60,
   acis: 150, light: 400, tekrar: 120,
 };
 
-test(`ayrıştırıcı fuzzing (tohum ${SEED})`, { concurrency: 2, timeout: 600000 }, async (t) => {
+test(`ayrıştırıcı fuzzing (tohum ${SEED})`, { concurrency: 1, timeout: 600000 }, async (t) => {
   await Promise.all(Object.entries(PLAN).map(([target, count]) => t.test(`${target}: ${count} durum`, async () => {
     // stackMb 1: tarayıcı işçisi yığınına yakın; memMb: sınırsız ayırma işçiyi düşürür (oom bulgusu), test sürecini değil
     const r = await runTarget({ target, seed: SEED, count, maxCaseMs: 8000, hangMs: 45000, memMb: 768, stackMb: 1 });
