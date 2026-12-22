@@ -13,7 +13,7 @@ order: 60
 
 # Çerez Politikası {#cerez-politikasi}
 
-Bu politika, VoltCAD web uygulamasının, web görüntüleyicinin ve masaüstü uygulamasının tarayıcıda / cihazda sakladığı kayıtları (çerez, yerel depolama, önbellek) açıklar. Tercihlerinizi her an uygulamadaki CEREZ komutuyla ya da sayfa altındaki "Çerez tercihleri" bağlantısıyla değiştirebilirsiniz.
+Bu politika, VoltCAD web uygulamasının, web görüntüleyicinin ve masaüstü uygulamasının tarayıcıda / cihazda sakladığı kayıtları (çerez, yerel depolama, önbellek) açıklar. Tercihlerinizi her an uygulamadaki CEREZ komutuyla ya da Araçlar menüsündeki "Çerez tercihleri…" öğesiyle değiştirebilirsiniz.
 
 ## Kategoriler {#kategoriler}
 

@@ -43,6 +43,8 @@ export const REVIEW_ALLOW = Object.freeze([
   'snapcmd', 'gridcmd', 'orthocmd', // Ü1.8: SNAP / GRID / ORTHO — imleç yardımcısı (geometriye dokunmaz)
   // uygulama (belge dışı)
   'vcversion', 'shortcuts', 'helpsearch', 'privacy', 'language', 'perfworkerinfo', 'pwastatus', 'pwainstall', 'pwaupdate',
+  // Ü6.8 yasal metinler ve çerez paneli (yalnız bu cihazdaki kabul / tercih kaydına yazar; belgeye dokunmaz, ağa gönderim yok)
+  'legal', 'cookies',
   // bu birim (VCREVIEW değişken adı yazılarak da moddan çıkılabilsin: VCREVIEW → 0)
   'reviewmode', 'sv_vcreview',
 ]);

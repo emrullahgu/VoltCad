@@ -13,7 +13,7 @@ order: 60
 
 # Cookie Policy {#cerez-politikasi}
 
-This policy explains the records (cookies, local storage, cache) that the VoltCAD web application, the web viewer and the desktop application keep in the browser or on the device. You can change your preferences at any time with the COOKIES command in the application or the "Cookie preferences" link at the bottom of the page.
+This policy explains the records (cookies, local storage, cache) that the VoltCAD web application, the web viewer and the desktop application keep in the browser or on the device. You can change your preferences at any time with the COOKIES command in the application or the "Cookie preferences…" item in the Tools menu.
 
 ## Categories {#kategoriler}
 
