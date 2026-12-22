@@ -301,7 +301,9 @@ function ltOf(e, inherited) {
 // yetmez: her düzeyde 10 INSERT içeren 16 düzeylik blok zinciri 10^16 çağrı, 10^6 × 10^6 MINSERT de aynı biçimde arayüzü
 // dondurur. Üst düzey her blok başvurusu kendi payını açar; paylar çizim düzeyindeki ortak bütçeden (ctx.pass) düşer.
 // Harcama birimi: gezilen her alt nesne ve her MINSERT kopyası 1 (boş ya da görünmez içerik de sayılır), bir alt nesnenin ilk
-// ilkelinden sonraki her ilkel 1, her ilkelin her 64 noktası 1. Yani harcama hem süreyi hem belleği sınırlar.
+// ilkelinden sonraki her ilkel 1, ilkellerin veri yükünün her POINTS_PER_UNIT noktası 1 (küsurat başvuru içinde birikir; her
+// ilkelin ilk 5 noktası — çizgi, kapalı dikdörtgen — ilkelin içindedir). Yani harcama hem süreyi hem belleği sınırlar: bir nokta
+// 16 bayttır, belge toplamının (6M birim) nokta belleği en çok ~1,2 GB, tek başvurununki ~0,4 GB olur.
 // Bütçe bitince kalan alt nesneler çizilmez ve sonuç SESSİZCE eksik kalmaz: pass.truncated (document.js truncated →
 // src/ext/tesslimit.js uyarısı; perfworker.js F_TRUNC).
 /**
@@ -310,6 +312,8 @@ function ltOf(e, inherited) {
  * explode: PARÇALA'nın üretebileceği en çok nesne (aşan başvuru olduğu gibi kalır)
  */
 export const TESS_LIMITS = { ref: 2_000_000, doc: 6_000_000, rest: 200, minsert: 1_000_000, explode: 1_000_000 };
+/** Bir harcama birimine karşılık gelen nokta (belleğin üst sınırını belirler: birim başına 192 bayt) */
+const POINTS_PER_UNIT = 12, FREE_POINTS = 5;
 /** Kalan bütçeden bir başvurunun payı: olağan durumda en çok ref; son onda birlik yedekten en çok rest (view3d.js de kullanır) */
 export const budgetShare = (left, ref, rest, total) => Math.max(0, Math.min(ref, Math.max(left - Math.floor(total / 10), Math.min(rest, left))));
 /**
@@ -334,10 +338,14 @@ function charge(b, out) {
   for (let i = b.seen; i < out.length; i++) {
     const p = out[i];
     w++;
-    if (p.pts) w += p.pts.length >> 7;
-    else if (p.rings) for (const r of p.rings) w += r.length >> 7;
+    let n = 0; // nokta (iki sayı) cinsinden veri yükü
+    if (p.pts) n = (p.pts.length + (p.sn ? p.sn.length : 0)) >> 1;
+    else if (p.rings) for (const r of p.rings) n += r.length >> 1;
+    else if (p.str) n = p.str.length >> 4;
+    if (n > FREE_POINTS) b.pts += n - FREE_POINTS;
   }
   b.seen = out.length;
+  if (b.pts >= POINTS_PER_UNIT) { const u = Math.floor(b.pts / POINTS_PER_UNIT); w = Math.max(w, 0) + u; b.pts -= u * POINTS_PER_UNIT; }
   if (w > 0) b.left -= w;
 }
 /** MINSERT satır / sütun sayısı: tam sayı ve en çok max kopya (ilk satırlar). view3d.js de kullanır. */
@@ -374,8 +382,8 @@ export function tess(e, ctx, out) {
   };
   const fill = (rings, mm = m, extra = {}) => {
     const rr = rings.filter((r) => r.length >= 6).map((r) => {
-      const t = [];
-      for (let i = 0; i < r.length; i += 2) { const p = apply(mm, r[i], r[i + 1]); t.push(p[0], p[1]); }
+      const t = new Array(r.length);
+      for (let i = 0; i < r.length; i += 2) { const p = apply(mm, r[i], r[i + 1]); t[i] = p[0]; t[i + 1] = p[1]; }
       return t;
     });
     if (rr.length) out.push({ t: 'fill', rings: rr, layer, color, ...extra });
@@ -537,7 +545,7 @@ export function tess(e, ctx, out) {
       if (blk) {
         const pass = ctx.pass || null;
         const start = ctx.budget ? 0 : pass?.whole ? pass.left : budgetShare(pass ? pass.left : TESS_LIMITS.doc, TESS_LIMITS.ref, TESS_LIMITS.rest, TESS_LIMITS.doc);
-        const budget = ctx.budget || { left: start, hit: false, seen: out.length };
+        const budget = ctx.budget || { left: start, hit: false, seen: out.length, pts: 0 };
         const childCtx = { ...ctx, layer, color: color, lt, lw, lts, depth: ctx.depth + 1, chain: { name: e.name, up: ctx.chain }, budget };
         const children = (ents) => { for (const be of ents) { if (!spend(budget)) break; tess(be, childCtx, out); charge(budget, out); } };
         try {

@@ -9,6 +9,7 @@
   "Geçersiz ekleme noktası": "Invalid insertion point",
   "Blok birimi çevrilemedi, ölçek ×1": "Block unit could not be converted, scale ×1",
   "\"{name}\" bloğu parçalanamaz olarak tanımlı": "Block \"{name}\" is defined as non-explodable",
+  "\"{name}\" bloğu parçalanamayacak kadar büyük; \"parçala\" kapalı ekleyin": "Block \"{name}\" is too large to explode; insert it with \"explode\" turned off",
   "Etiket boş olamaz": "Tag cannot be empty",
   "Etiket boşluk içeremez": "Tag cannot contain spaces",
   "Etiket ! < > \" içeremez": "Tag cannot contain ! < > \"",

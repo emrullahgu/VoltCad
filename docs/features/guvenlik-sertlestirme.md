@@ -59,13 +59,15 @@ Pano adı kullanıcının yazdığı metindir. `"__proto__"` ya da `"constructor
 | `doc` | 6.000.000 birim | Bir belgedeki bütün başvuruların toplamı |
 | `rest` | 200 birim | Belge bütçesinin son onda birine girilince başvuru başına pay (nesne tümden kaybolmasın) |
 | `minsert` | 1.000.000 kopya | Tek MINSERT dizisi (ilk satırlar çizilir) |
-| `explode` | 1.000.000 nesne | PARÇALA; aşan başvuru olduğu gibi kalır |
+| `explode` | 1.000.000 nesne | PARÇALA; aşan başvuru olduğu gibi kalır. "Parçala" işaretli blok ekleme hata iletisi verir |
 
 Birim: gezilen her alt nesne ve her MINSERT kopyası 1 (boş ya da görünmez içerik de sayılır), bir alt nesnenin ilk ilkelinden
-sonraki her ilkel 1, her ilkelin her 64 noktası 1. Böylece harcama hem süreyi hem belleği sınırlar.
+sonraki her ilkel 1, ilkellerin her 12 noktası 1 (küsurat birikir; her ilkelin ilk 5 noktası ücretsizdir, uzun yazının 16
+karakteri bir nokta sayılır). Böylece harcama hem süreyi hem belleği sınırlar: nokta belleği belge başına en çok yaklaşık
+1,2 GB, tek başvuruda 0,4 GB olur.
 
 3B sahnenin parça sayısı farklı olduğundan kendi sınırları vardır, pay kuralı aynıdır (`src/view3d.js`, `VIEW3D_LIMITS`):
-nesne başına 1.500.000 ziyaret ve 5.000.000 parça, belge toplamı 4.000.000 ziyaret ve 6.000.000 parça.
+nesne başına 1.500.000 ziyaret ve 5.000.000 parça, belge toplamı 4.000.000 ziyaret ve 6.000.000 parça. Blok içerikli çoklu gösterge (MLEADER) de bu sınırlara girer.
 
 16 düzey derinlik sınırı vardı ama her düzeyde çok sayıda başvuru üstel büyüyordu. Belge toplamı düzenlemede de tutulur:
 silinen ya da yeniden kurulan nesnenin harcaması geri verilir. İşçide hazırlanan geometri harcamayı ve kesilme durumunu ana

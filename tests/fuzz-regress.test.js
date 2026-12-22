@@ -16,7 +16,7 @@ import { crc16 } from '../src/dwg/bits.js';
 import { writeXlsx, readWorkbook } from '../src/xlsx.js';
 import { parseXml, readBmecat } from '../src/catalog-import.js';
 import { read, LispError, READ_MAX_DEPTH } from '../src/lisp.js';
-import { TESS_LIMITS } from '../src/geometry.js';
+import { TESS_LIMITS, tess, newTessPass, I } from '../src/geometry.js';
 import { CadDocument } from '../src/document.js';
 import { protoNames, lyingZip, nestedMappedIfc } from './fuzz/targets.mjs';
 
@@ -451,14 +451,14 @@ test('blok bütçesi: çok ilkelli / çok noktalı yaprak da birim harcar; harca
   const saved = { ...TESS_LIMITS };
   Object.assign(TESS_LIMITS, { ref: 50000, doc: 200000 });
   try {
-    const poly = { type: 'LWPOLYLINE', layer: '0', flag: 0, vertices: Array.from({ length: 6400 }, (_, k) => ({ x: k, y: k % 7 })) }; // 100 birim, 1 ilkel
+    const poly = { type: 'LWPOLYLINE', layer: '0', flag: 0, vertices: Array.from({ length: 6400 }, (_, k) => ({ x: k, y: k % 7 })) }; // ~533 birim, 1 ilkel
     const blocks = [{ name: 'P', basePoint: { x: 0, y: 0 }, entities: [poly] }];
     const g = { columnCount: 1000, rowCount: 1000, columnSpacing: 1, rowSpacing: 1 };
     const doc = new CadDocument();
     quick(8000, () => doc.load({ header: {}, layers: [], blocks, entities: Array.from({ length: 20 }, () => ({ type: 'INSERT', layer: '0', name: 'P', insertionPoint: { x: 0, y: 0 }, ...g })) }, 'p.dxf'));
     const its = [...doc.items.values()];
     const pts = its.reduce((s, it) => s + it.prims.reduce((a, p) => a + p.pts.length / 2, 0), 0);
-    assert.ok(pts <= 200000 * 64 * 1.1, `${pts} nokta`); // sınırsız: 1,3e11
+    assert.ok(pts <= 200000 * 12 + 20 * 6400, `${pts} nokta`); // sınırsız: 1,3e11; her başvuru en çok bir ilkel taşar
     assert.equal(doc.truncated.size, 20);
     assert.ok(its.every((it) => it.prims.length > 0), 'yedek pay: görünüm tümden boş kalmaz');
     assert.ok(doc.tessUsed <= 200000);
@@ -501,6 +501,59 @@ test('3B: dev MINSERT, iç içe ve boş bloklar collect3D belleğini / süresini
   assert.equal(ok.stats.segs, 100);
   assert.equal(ok.stats.truncated, 0);
   assert.equal(cutNote3D(ok.stats), '');
+});
+
+/** 63 köşeli açık polyline */
+const poly63 = { type: 'LWPOLYLINE', layer: '0', flag: 0, vertices: Array.from({ length: 63 }, (_, k) => ({ x: k + 0.5, y: k % 7 })) };
+const grid1000 = { columnCount: 1000, rowCount: 1000, columnSpacing: 1, rowSpacing: 1 };
+const ptsOf = (prims) => prims.reduce((s, p) => s + (p.pts ? p.pts.length / 2 : 0), 0);
+
+test('blok bütçesi: gerçek sınırlarla kısa polyline dizisi de nokta belleğini sınırlar; olağan diziler tam kalır', () => {
+  const ref = (e, blocks) => { const pass = newTessPass(), out = []; tess({ type: 'INSERT', layer: '0', name: 'P', insertionPoint: { x: 0, y: 0 }, ...e }, { m: I, layer: null, color: null, blocks: new Map([['P', { name: 'P', basePoint: { x: 0, y: 0 }, entities: blocks }]]), depth: 0, pass }, out); return { pass, out }; };
+  const a = ref(grid1000, [poly63]); // önceden 63 M nokta (1 GB) ve kesilme bildirimi yok
+  assert.equal(a.pass.truncated, true);
+  assert.ok(ptsOf(a.out) <= TESS_LIMITS.ref * 12, `${ptsOf(a.out)} nokta`);
+  // yazı da veri yüküdür
+  const long = ref({ columnCount: 1000, rowCount: 100 }, [{ type: 'TEXT', layer: '0', text: 'x'.repeat(16000), textHeight: 1, startPoint: { x: 0, y: 0 } }]);
+  assert.equal(long.pass.truncated, true);
+  // 1 M çizgi ya da dikdörtgen, 200 bin çember: tam
+  const rect = { type: 'LWPOLYLINE', layer: '0', flag: 1, vertices: [[0, 0], [1, 0], [1, 1], [0, 1]].map(([x, y]) => ({ x, y })) };
+  for (const [g, ents, n] of [[grid1000, [LINE], 1e6], [grid1000, [rect], 1e6], [{ ...grid1000, columnCount: 400, rowCount: 500 }, [{ type: 'CIRCLE', layer: '0', center: { x: 0, y: 0 }, radius: 1 }], 200000]]) {
+    const r = ref(g, ents);
+    assert.equal(r.out.length, n);
+    assert.equal(r.pass.truncated, false);
+  }
+});
+
+test('3B: blok içerikli MLEADER belge toplamına girer; ölçü bloğundaki dev polyline dizisi parça sınırında durur', async () => {
+  const { collect3D, VIEW3D_LIMITS } = await import('../src/view3d.js');
+  const mk = (blocks, entities) => { const d = new CadDocument(); for (const b of blocks) d.blocks.set(b.name, b); entities.forEach((e, i) => { d.items.set(i + 1, { id: i + 1, e, prims: [], bbox: null }); d.order.push(i + 1); }); return d; };
+  const col = () => 'k';
+  const lead = { type: 'MULTILEADER', layer: '0', leaderSections: [{ leaderLines: [{ vertices: [{ x: 0, y: 0 }] }], lastLeaderLinePoint: { x: 5, y: 5 } }] };
+  const ml = (name) => ({ ...lead, _ml: { ins: { name, insertionPoint: { x: 0, y: 0 } } } });
+  // gerçek sınırlar: DIMENSION → 1000 × 1000 MINSERT → 63 köşeli polyline (önceden RangeError: Invalid array length)
+  const D = [{ name: 'D', basePoint: { x: 0, y: 0 }, entities: [{ type: 'INSERT', layer: '0', name: 'P', insertionPoint: { x: 0, y: 0 }, ...grid1000 }] }, { name: 'P', basePoint: { x: 0, y: 0 }, entities: [poly63] }];
+  const dim = { type: 'DIMENSION', layer: '0', name: 'D', definitionPoint: { x: 0, y: 0 } };
+  for (const e of [dim, ml('D')]) {
+    const r = quick(20000, () => collect3D(mk(D, [e, LINE]), col));
+    assert.equal(r.stats.truncated, 1);
+    assert.ok(r.stats.segs > 1e6 && r.stats.segs <= VIEW3D_LIMITS.parts + 64, String(r.stats.segs));
+  }
+  const saved = { ...VIEW3D_LIMITS };
+  Object.assign(VIEW3D_LIMITS, { visits: 50000, parts: 40000, docVisits: 200000, docParts: 100000 });
+  try {
+    const r = quick(8000, () => collect3D(mk(nested(11, 8, [LINE]), Array.from({ length: 200 }, () => ml('B0'))), col));
+    assert.equal(r.stats.truncated, 200);
+    assert.ok(r.stats.segs <= 100000 + 200, String(r.stats.segs)); // önceden gösterge sayısıyla doğrusal: 200 × 50000
+    // bütçe bittikten sonra kendi verisinden çizilen nesneler (bloksuz gösterge, yerel ölçü) tam kalır
+    const nat = { type: 'DIMENSION', layer: '0', _native: true, subDefinitionPoint1: { x: 0, y: 0 }, subDefinitionPoint2: { x: 10, y: 0 }, definitionPoint: { x: 10, y: 5 }, textPoint: { x: 5, y: 5 }, measurement: 10 };
+    const one = collect3D(mk([], [lead, nat]), col).stats.segs;
+    assert.ok(one > 4);
+    const bombs = Array.from({ length: 200 }, () => ({ type: 'INSERT', layer: '0', name: 'B0', insertionPoint: { x: 0, y: 0 } }));
+    const b0 = collect3D(mk(nested(11, 8, [LINE]), bombs), col), b1 = collect3D(mk(nested(11, 8, [LINE]), [...bombs, lead, nat]), col);
+    assert.equal(b1.stats.segs - b0.stats.segs, one);
+    assert.equal(b1.stats.truncated, 200);
+  } finally { Object.assign(VIEW3D_LIMITS, saved); }
 });
 
 test('IFC: iç içe IfcMappedItem / UNION / bileşik profil bombası sınırlı sürede kesilir ve bildirilir; olağan eleman tam kalır', async () => {

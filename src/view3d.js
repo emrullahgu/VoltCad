@@ -15,6 +15,9 @@ import { buildBVH } from './geom/bvh.js'; // d3b/section3d
 const TAU = Math.PI * 2;
 /** Bloğu tess() ile açılan türler (2B tesselasyon yolu) */
 const TESSBLK = new Set(['DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'ACAD_TABLE']);
+/** Nesnenin geometrisi blok tanımından mı geliyor (tess ile aynı koşullar: yerel ölçü ve bloğu bulunmayan nesne kendi verisinden çizilir) */
+const fromBlock = (e, blocks) => (e.type === 'INSERT' ? true : TESSBLK.has(e.type) ? !e._native && !!blocks?.has?.(e.name)
+  : (e.type === 'MULTILEADER' || e.type === 'MLEADER') && !!e._ml?.ins?.name && !!blocks?.has?.(e._ml.ins.name));
 const arcPts = (cx, cy, r, a0, a1) => { let sw = tameAngle(a1 - a0); while (sw <= 1e-9) sw += TAU; if (sw > TAU) sw = TAU; const n = Math.max(12, Math.ceil((sw / TAU) * 64)); const o = []; for (let i = 0; i <= n; i++) { const a = a0 + (sw * i) / n; o.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } return o; };
 const same = (p, q) => Math.abs(p[0] - q[0]) < 1e-9 && Math.abs(p[1] - q[1]) < 1e-9 && Math.abs(p[2] - q[2]) < 1e-9;
 
@@ -157,19 +160,20 @@ export function collect3D(doc, colorOf) {
       default: {
         // diğer 2B nesneler (yazı, tarama, ölçü...): tesselasyonla, yükseklikte düz
         // blok içindeki ya da kendi bloğu olan nesne (ölçü, tablo) tess içinde kalan 3B bütçesiyle açılır
+        // (bir birim birden çok parça verebilir: parça tavanı ayrıca aşağıda, çıkarken denetlenir)
         const pass = wholeTessPass(Math.min(TESS_LIMITS.ref, visits, maxParts - stats.faces - stats.segs));
         const prims = []; tess(e, { m, layer, color: null, blocks: doc.blocks, depth, pass }, prims);
         visits -= pass.used;
         if (pass.truncated) cut = true;
         const z = (getElevation(e) ?? (e.elevation || e.insertionPoint?.z || e.startPoint?.z || 0)) + zOff;
-        for (const p of prims) if (p.t === 'pl' && !p.infinite) { const pts = []; for (let i = 0; i < p.pts.length; i += 2) pts.push([p.pts[i], p.pts[i + 1], z]); polyline(colorOf(p), pts, p.closed); }
+        for (const p of prims) if (p.t === 'pl' && !p.infinite) { if (over()) break; const pts = []; for (let i = 0; i < p.pts.length; i += 2) pts.push([p.pts[i], p.pts[i + 1], z]); polyline(colorOf(p), pts, p.closed); }
       }
     }
   };
   for (const id of doc.order) {
     const it = doc.items.get(id);
     if (!it) continue;
-    const blk = it.e.type === 'INSERT' || TESSBLK.has(it.e.type), n0 = stats.segs + stats.faces;
+    const blk = fromBlock(it.e, doc.blocks), n0 = stats.segs + stats.faces;
     const vis0 = budgetShare(docVisits, V.visits, V.restVisits, V.docVisits);
     cut = false; visits = vis0;
     maxParts = blk ? n0 + budgetShare(docParts, V.parts, V.restParts, V.docParts) : Infinity;

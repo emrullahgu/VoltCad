@@ -254,7 +254,9 @@ export function planInsert(doc, name, o = {}) {
   }
   if (o.explode) {
     if (blk.explodable === false) return { error: t('"{name}" bloğu parçalanamaz olarak tanımlı', { name }) };
-    const parts = explodeEntity(doc, insert) || []; // görünür öznitelik değerleri çekirdekte yazıya (TEXT) çevrilir
+    const parts = explodeEntity(doc, insert); // görünür öznitelik değerleri çekirdekte yazıya (TEXT) çevrilir
+    // blok var ama null: açılım TESS_LIMITS sınırını aştı (boş blok [] verir)
+    if (!parts) return { error: t('"{name}" bloğu parçalanamayacak kadar büyük; "parçala" kapalı ekleyin', { name }) };
     return { entities: parts.map((p) => { delete p.uid; delete p.handle; return p; }), insert, factor, unitNote };
   }
   return { entities: [insert], insert, factor, unitNote };
