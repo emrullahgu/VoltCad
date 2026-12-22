@@ -382,7 +382,7 @@ function patchCore(doc, P, ctx) {
       }
     }
   };
-  let uidNod = null;
+  let uidNod = null, uidRepl = null;
   if (sNodI >= 0 && fNodI >= 0) {
     setM(F.recs[fNodI].h, S.recs[sNodI].h);
     const sNodE = new Map(dictEntries(S, S.recs[sNodI]).map((e) => [e.key, e]));
@@ -396,11 +396,16 @@ function patchCore(doc, P, ctx) {
         const same = fs.length === ss.length && fs.every((fi, k) => plainContent(F, fi) === plainContent(S, ss[k]));
         if (same) { fs.forEach((fi, k) => setM(F.recs[fi].h, S.recs[ss[k]].h)); continue; }
         // VoltCAD verisi değişti: kaynak alt ağaç çıkar, taze ağaç aynı kök tutamaçla yazılır
-        for (const si of ss) drop.add(si);
-        M.set(fe.h, se.h);
-        replacedRoots.add(se.h);
-        for (const fi of fs) seeds.push([fi, 'obj']);
-        stats.objReplaced++;
+        // (VOLTCAD_UID: katman/blok UID tablosu yalnız başka bir değişiklik varsa yenilenir — değişmeyen kayıt aynen kalsın)
+        const replace = () => {
+          for (const si of ss) drop.add(si);
+          M.set(fe.h, se.h);
+          replacedRoots.add(se.h);
+          stats.objReplaced++;
+          return fs;
+        };
+        if (up(fe.key) === 'VOLTCAD_UID') uidRepl = replace;
+        else for (const fi of replace()) seeds.push([fi, 'obj']);
       } else if (!tpl.has(fe.h)) {
         const list = subtree(F, fe.h);
         if (up(fe.key) === 'VOLTCAD_UID') uidNod = list; // yalnız başka bir değişiklik varsa (aşağıda)
@@ -513,7 +518,7 @@ function patchCore(doc, P, ctx) {
   closure();
   const modified = () => stats.changed + stats.added + stats.deleted + stats.layersPatched + stats.layersAdded + stats.layersDropped + stats.blocksDropped + stats.objReplaced > 0
     || [...imported].some((i) => placeOf.get(i) === 'obj');
-  if (uidNod && modified()) { for (const fi of uidNod) importRec(fi, 'obj'); closure(); }
+  if ((uidNod || uidRepl) && modified()) { for (const fi of uidNod || uidRepl()) importRec(fi, 'obj'); closure(); }
 
   // ---------- UID kalıcılığı: VoltCAD verisinin başvurduğu değişmeyen varlıklara VOLTCAD XDATA eklenir
   const refUids = new Set();
@@ -563,6 +568,20 @@ function patchCore(doc, P, ctx) {
       for (const e of dictEntries(S, r)) if (gone(e.h)) { pe.set(e.k, { to: e.k + 1, pairs: [] }); pe.set(e.p, { to: e.p + 1, pairs: [] }); }
     } else if (r.type === 'GROUP') {
       for (let k = r.s + 1; k < r.e; k++) if (S.code[k] === 340 && gone(normH(S.vl[k]))) pe.set(k, { to: k + 1, pairs: [] });
+    }
+  }
+  // korunan kayıtların reaktör listesinden (102 {ACAD_REACTORS) silinen nesneler çıkarılır (ör. silinen ilişkili taramanın sınırı)
+  if (deleted.size) {
+    for (let i = 0; i < S.recs.length; i++) {
+      const r = S.recs[i];
+      if (drop.has(i) || repl.has(i) || objRepl.has(i)) continue;
+      let on = false;
+      for (let k = r.s + 1; k < r.e; k++) {
+        const c = S.code[k];
+        if (c === 100) break;
+        if (c === 102) { on = S.vl[k].trim() === '{ACAD_REACTORS'; continue; }
+        if (on && c === 330 && gone(normH(S.vl[k])) && !pe.has(k)) pe.set(k, { to: k + 1, pairs: [] });
+      }
     }
   }
   const sAcds = sectionOf(S, 'ACDSDATA');
