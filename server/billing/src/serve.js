@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { createBilling, FileStore, MemoryInvoiceProvider } from './index.js';
 
-const port = Number(process.env.BILLING_PORT || 8787);
+const port = Number(process.env.BILLING_PORT || 8789);
 const storePath = fileURLToPath(new URL('../.data/store.json', import.meta.url));
 const devAuth = process.env.BILLING_DEV_AUTH === '1';
 

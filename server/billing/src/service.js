@@ -10,6 +10,7 @@ import { computeRefund, validateRefundAmount } from './refunds.js';
 import { quote, providerForCurrency, founderOffer, planSupportedByProvider } from './prices.js';
 import { assertInvoiceProvider, issueInvoiceForPayment, buildRefundDraft } from './invoice/adapter.js';
 import { decimalToMinor } from './util.js';
+import { ORDER_TTL_MS, newOrderNo, buyerFields, orderFieldsFor } from './orders.js';
 
 /** Belgesi henüz düzenlenmemiş ödeme ve iadeler; zamanlanmış iş yeniden dener */
 const INVOICE_PENDING = Object.freeze(['pending', 'pending_profile', 'pending_provider', 'failed']);
@@ -48,9 +49,11 @@ export class BillingService {
    * @param {object} [o.invoiceProvider] e-Arşiv/e-Fatura bağdaştırıcısı (invoice/adapter.js arayüzü)
    * @param {(userId:string)=>Promise<object|null>} [o.billingProfile] fatura alıcı bilgisi (hesap sunucusu sağlar)
    * @param {(userId:string, ent:object)=>void|Promise<void>} [o.onEntitlementChange] yetki belirtecini yenilemek için (Ü6.2)
+   * @param {{verify:Function, filled:Function}} [o.legal] yasal onay doğrulayıcısı (server/src/legal.js createLegal). Yoksa satış açılmaz
+   * @param {(a:{userId:string,plan:string,seats:number})=>string|null} [o.purchaseProblem] satın alma ön koşulu (ör. ekip sahipliği): hata kodu
    * @param {()=>number} [o.now]
    */
-  constructor({ config, table, store, providers = {}, invoiceProvider = null, billingProfile = null, onEntitlementChange = null, now = Date.now }) {
+  constructor({ config, table, store, providers = {}, invoiceProvider = null, billingProfile = null, onEntitlementChange = null, legal = null, purchaseProblem = null, now = Date.now }) {
     this.config = config;
     this.policy = config.policy;
     this.table = table;
@@ -59,6 +62,8 @@ export class BillingService {
     this.invoice = invoiceProvider ? assertInvoiceProvider(invoiceProvider) : null;
     this.billingProfile = billingProfile;
     this.onEntitlementChange = onEntitlementChange;
+    this.legal = legal;
+    this.purchaseProblem = purchaseProblem;
     this.now = now;
   }
 
@@ -182,8 +187,24 @@ export class BillingService {
    * Barındırılan ödeme sayfasını başlatır. Kart verisi sunucuya gelmez.
    * @param {{ userId:string, plan:string, interval:string, currency:string, seats?:number, founder?:boolean, buyer?:object }} a
    *   buyer: iyzico'nun zorunlu müşteri alanları (name, surname, email, gsmNumber, identityNumber, billingAddress) — saklanmaz
+   * Yasal onayı DENETLEMEZ: HTTP yolu yalnız startCheckout() üzerinden gelir.
    */
   async createCheckout({ userId, plan, interval, currency, seats = 1, founder = false, buyer = null }) {
+    const { providerName, q, ref, discountId } = await this.#planCheckout({ userId, plan, interval, currency, seats, founder });
+    const p = this.#provider(providerName);
+    let out;
+    if (providerName === 'paddle') {
+      out = await p.createCheckout({ priceId: ref, quantity: q.seats, userId, plan, interval, founder: q.founder, discountId });
+    } else {
+      out = await p.createCheckout({ pricingPlanReferenceCode: ref, customer: buyer });
+      await this.store.putIdempotent(`iyzico-token:${out.token}`, { userId, plan, interval, founder: q.founder, at: this.now() });
+    }
+    await this.#audit('checkout_created', { userId, provider: providerName, plan, interval, currency, seats: q.seats, founder: q.founder });
+    return { ...out, quote: q };
+  }
+
+  /** Bu alım yapılabilir mi ve hangi fiyatla (dış çağrı ve kayıt yok) */
+  async #planCheckout({ userId, plan, interval, currency, seats = 1, founder = false }) {
     if (!userId) throw new BillingError('E_USER', 'kullanıcı gerekli', { status: 401 });
     const providerName = providerForCurrency(this.table, currency);
     const q = quote(this.table, { plan, interval, currency, seats, founder });
@@ -202,16 +223,112 @@ export class BillingService {
     let discountId = null;
     if (q.founder && !ref && providerName === 'paddle' && this.config.paddle.discountFounder) { ref = refs[baseKey]; discountId = this.config.paddle.discountFounder; }
     if (!ref) throw new BillingError('E_CONFIG', `${providerName} için ${q.founder ? founderKey : baseKey} tanımlı değil`, { status: 503 });
-    const p = this.#provider(providerName);
-    let out;
-    if (providerName === 'paddle') {
-      out = await p.createCheckout({ priceId: ref, quantity: q.seats, userId, plan, interval, founder: q.founder, discountId });
-    } else {
-      out = await p.createCheckout({ pricingPlanReferenceCode: ref, customer: buyer });
-      await this.store.putIdempotent(`iyzico-token:${out.token}`, { userId, plan, interval, founder: q.founder, at: this.now() });
+    return { providerName, q, ref, discountId };
+  }
+
+  /**
+   * 1. adım: siparişi hazırla. Fiyatı, KDV'yi ve sipariş numarasını SUNUCU yazar; istemci bu alanlarla yasal metinleri gösterir
+   * (src/ext/legal.js requireAcceptance('checkout', {order})). Dönüş: {order (metin alanları), expiresAt}
+   */
+  async createOrder({ userId, email = '', plan, interval, currency, seats = 1, founder = false, buyer = null }) {
+    if (!userId) throw new BillingError('E_USER', 'kullanıcı gerekli', { status: 401 });
+    const { providerName, q } = await this.#planCheckout({ userId, plan, interval, currency, seats, founder });
+    this.#provider(providerName);
+    const problem = await this.purchaseProblem?.({ userId, plan, seats: q.seats });
+    if (problem) throw new BillingError(problem, 'satın alma koşulu sağlanmıyor', { status: 409 });
+    const now = this.now();
+    const no = newOrderNo(now);
+    const fields = orderFieldsFor({ no, now, plan, interval, provider: providerName, quote: q, table: this.table, buyer: buyerFields(buyer, email) });
+    await this.store.saveOrder({ no, userId, status: 'draft', createdAt: now, expiresAt: now + ORDER_TTL_MS, request: { plan, interval, currency, seats: q.seats, founder: q.founder }, amount: q.amount, fields, acceptance: null, checkout: null });
+    return { order: fields, expiresAt: now + ORDER_TTL_MS };
+  }
+
+  /**
+   * 2. adım: onay kanıtını doğrula ve ödeme sayfasını aç. Metin özetleri istemciden alınmaz, siparişin sunucudaki kaydından yeniden
+   * hesaplanır; onay kaydı sağlayıcı çağrısından ÖNCE yazılır. Sipariş bir kez kullanılır (sağlayıcı kesin reddederse yeniden denenebilir).
+   */
+  async startCheckout({ userId, email = '', orderNo, proof, buyer = null }) {
+    if (!this.legal) throw new BillingError('E_CONFIG', 'yasal onay doğrulayıcısı bağlı değil', { status: 503 });
+    const order = typeof orderNo === 'string' ? await this.store.getOrder(orderNo) : null;
+    if (!order || order.userId !== userId) throw new BillingError('E_NOT_FOUND', 'sipariş yok', { status: 404 });
+    if (order.status !== 'draft') throw new BillingError('E_ORDER_USED', 'sipariş kullanılmış', { status: 409 });
+    const stale = () => new BillingError('E_ORDER_STALE', 'sipariş güncel değil; yeniden hazırlayın', { status: 409 });
+    if (this.now() >= order.expiresAt) throw stale();
+    // ödeme kuruluşuna giden alıcı, sözleşmede görünen alıcıyla aynı olmalı
+    if (JSON.stringify(buyerFields(buyer, email)) !== JSON.stringify(order.fields.alici)) throw stale();
+    // aradaki fiyat, hak ya da abonelik değişikliği: onaylanan tutar çekilecek tutardır
+    const { q } = await this.#planCheckout({ userId, ...order.request });
+    if (q.amount !== order.amount) throw stale();
+    const problem = await this.purchaseProblem?.({ userId, plan: order.request.plan, seats: q.seats });
+    if (problem) throw new BillingError(problem, 'satın alma koşulu sağlanmıyor', { status: 409 });
+    let acceptance;
+    try { acceptance = this.legal.verify('checkout', proof, { order: order.fields }); } catch (err) {
+      if (err?.name !== 'LegalError') throw err;
+      await this.#audit('legal_rejected', { userId, orderNo, reason: err.code, ids: err.ids });
+      throw new BillingError(err.code === 'legal_required' ? 'E_LEGAL_REQUIRED' : 'E_LEGAL_MISMATCH', err.message, { status: 409, detail: { ids: err.ids } });
     }
-    await this.#audit('checkout_created', { userId, provider: providerName, plan, interval, currency, seats: q.seats, founder: q.founder });
-    return { ...out, quote: q };
+    if (!(await this.store.claimIdempotent(`order:${orderNo}`, { at: this.now() }))) throw new BillingError('E_ORDER_USED', 'sipariş kullanılmış', { status: 409 });
+    await this.store.saveOrder({ ...order, status: 'accepted', acceptance });
+    let out;
+    try {
+      out = await this.createCheckout({ userId, ...order.request, buyer: buyer?.email || !email ? buyer : { ...buyer, email } });
+    } catch (err) {
+      // para bu adımda çıkmaz (yalnız ödeme sayfası açılır): aynı sipariş yeniden denenebilir, onay kaydı durur
+      await this.store.saveOrder({ ...order, status: 'draft', acceptance });
+      await this.store.releaseIdempotent(`order:${orderNo}`);
+      throw err;
+    }
+    await this.store.saveOrder({ ...order, status: 'accepted', acceptance, checkout: { provider: out.provider, ref: out.transactionId || out.token || null, at: this.now() } });
+    // Kalıcı veri saklayıcıyla teslim (Mesafeli Sözleşmeler Yön. md. 6): e-posta kanalı metinleri orderDocuments() ile alır
+    await this.store.appendOutbox({ id: randomId('msg_'), at: this.now(), kind: 'contract_documents', userId, subscriptionId: null, data: { orderNo } });
+    return { ...out, orderNo };
+  }
+
+  /** Onaylanmış siparişin metinleri (doldurulmuş Türkçe asıllar) ve onay kaydı */
+  async orderDocuments({ actor, orderNo }) {
+    const o = await this.store.getOrder(orderNo);
+    if (!o || (!actor?.isAdmin && o.userId !== actor?.userId) || !o.acceptance) throw new BillingError('E_NOT_FOUND', 'sipariş yok', { status: 404 });
+    // metin sonradan değiştiyse onaylanan sürüm yeniden üretilemez: özet uyuşmazlığı açıkça bildirilir
+    const docs = (this.legal?.filled('checkout', o.fields) || []).map((d) => ({ ...d, current: o.acceptance.docs.some((a) => a.id === d.id && a.version === d.version) }));
+    return { orderNo, order: o.fields, acceptance: o.acceptance, documents: docs };
+  }
+
+  // ───────────────────────── hesap sunucusu ─────────────────────────
+
+  /** Kullanıcının bütün aboneliklerinin yetki özeti (köprü: server/src/billing-bridge.js) */
+  async entitlements(userId) {
+    const now = this.now();
+    return (await this.store.findSubscriptionsByUser(userId)).map((s) => entitlementFor(s, { now, policy: this.policy }));
+  }
+
+  async subscriberIds() { return [...new Set((await this.store.listSubscriptions()).map((s) => s.userId))]; }
+
+  /**
+   * Hesap silindi: süren aboneliklerin yenilenmesi durdurulur (dönem sonu iptali; sağlayıcıya ulaşılamazsa saatlik iş yineler) ve
+   * onaylanmamış siparişler silinir. Kendiliğinden iade YAPILMAZ. Fatura, ödeme ve onaylı sipariş kayıtları yasal süre boyunca
+   * kalır. Yinelenebilir.
+   */
+  async closeUser(userId) {
+    let closed = 0;
+    for (const s of await this.store.findSubscriptionsByUser(userId)) {
+      if (s.status === 'canceled' || s.cancelAtPeriodEnd) continue;
+      await this.cancel({ actor: { userId, isAdmin: true }, subscriptionId: s.id, when: 'period_end', refund: 'none', reason: 'account_deleted' });
+      closed++;
+    }
+    for (const o of await this.store.listOrdersByUser(userId)) if (o.status === 'draft') await this.store.saveOrder({ ...o, expiresAt: 0 });
+    await this.store.pruneOrders(this.now());
+    return { ok: true, closed };
+  }
+
+  /** KVKK md. 11: kullanıcının ödeme birimindeki kayıtları */
+  async exportUser(userId) {
+    const subs = await this.store.findSubscriptionsByUser(userId);
+    const payments = (await Promise.all(subs.map((s) => this.store.listPayments(s.id)))).flat();
+    return {
+      subscriptions: subs.map((s) => ({ id: s.id, plan: s.plan, interval: s.interval, currency: s.currency, seats: s.seats, status: s.status, provider: s.provider, period_end: s.periodEnd, created_at: s.createdAt })),
+      payments: payments.map((p) => ({ amount: p.amount, currency: p.currency, paid_at: p.paidAt, invoice: p.invoice?.number || null })),
+      orders: (await this.store.listOrdersByUser(userId)).map((o) => ({ no: o.no, status: o.status, created_at: o.createdAt, fields: o.fields, acceptance: o.acceptance })),
+    };
   }
 
   /** iyzico ödeme formu geri çağrısı: token → abonelik referansı → yerel kayıt */
@@ -789,6 +906,7 @@ export class BillingService {
       await this.#withLock(lockKeyOf(s), () => this.#runSubscriptionJobs(s.id, now, summary), { onBusy: 'skip' });
     }
     await this.#retryInvoices(now, summary);
+    await this.store.pruneOrders(now);
     await this.store.pruneEvents(now - this.policy.eventRetentionDays * DAY_MS);
     return summary;
   }

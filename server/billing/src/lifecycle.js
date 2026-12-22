@@ -129,6 +129,19 @@ export function applySnapshot(sub, snap, { at, eventId = null, occurredAt = null
 }
 
 /**
+ * Erişimin gerçekten bittiği an (ms) ya da null (abonelik bitmiş, süre yok). Hesap sunucusuna `until` olarak bu gider:
+ * süren abonelikte yenileme bildirimi gecikebileceği için bir gün pay vardır; dönem sonu iptali istenmişse pay yoktur.
+ */
+export function accessUntil(sub, { policy }) {
+  if (sub.status === 'trialing') return sub.trialEnd ?? sub.periodEnd ?? null;
+  if (sub.status === 'past_due') return (sub.pastDueSince ?? sub.updatedAt) + policy.pastDueGraceDays * DAY_MS;
+  if (sub.status !== 'active') return null;
+  // sağlayıcı dönemi henüz bildirmediyse adındaki dönem sayılır: ödeyen kullanıcı süresiz ya da yetkisiz kalmaz
+  const end = sub.periodEnd ?? nominalPeriodEnd(sub.periodStart ?? sub.createdAt, sub.interval);
+  return sub.cancelAtPeriodEnd ? end : end + DAY_MS;
+}
+
+/**
  * Yetki özeti: hesap/yetki sunucusu (Ü6.2) imzalı belirteci bundan üretir.
  * past_due'da ödemesiz erişim `pastDueGraceDays` kadar sürer; dönem sonu iptalinde erişim dönem sonuna kadar sürer.
  */
@@ -147,6 +160,7 @@ export function entitlementFor(sub, { now, policy }) {
     seats: sub.seats,
     status: sub.status,
     validUntil,
+    accessUntil: accessUntil(sub, { policy }),
     cancelAtPeriodEnd: !!sub.cancelAtPeriodEnd,
     trial: sub.status === 'trialing',
     subscriptionId: sub.id,
