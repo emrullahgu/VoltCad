@@ -1,0 +1,123 @@
+// Ü4.1 / Ü4.3 / Ü4.5 (u4-plot): yazdırma hesapları — saf mantık, DOM yok. Ayrıntı: docs/features/plot.md
+//   plotWindow(doc, setup, ctx)        çizim alanı penceresi (Display / Extents / Limits / Window / Layout / View)
+//   drawingLimits(doc)                 LIMMIN / LIMMAX (yoksa null)
+//   plotLayout(setup, win, unitMm)     kâğıt, yazdırılabilir alan, etkin çizim dikdörtgeni, ölçek, uyarılar (kısmi önizleme)
+//   pdfOptions(doc, setup, ctx)        pdf.js plotPdf / plotPage seçenekleri
+//   plotStyleFor(name)                 yerleşik / kayıtlı çizim stili tablosu → {colorMode, plotStyle}
+import { paperById, orientedSize } from './papers.js';
+import { registry as EXT } from '../ext-api.js';
+
+/** Cihazın yazdırılamayan kenar boşluğu (mm): dosya cihazları tam taşma (0), yazıcılar 5 mm */
+export function deviceMargins(device) {
+  return device && String(device).startsWith('printer:') || device === 'system' ? [5, 5, 5, 5] : [0, 0, 0, 0];
+}
+export const FRAME_MARGIN = 10, TITLE_H = 18;
+
+const pt2 = (p) => (Array.isArray(p) ? [+p[0], +p[1]] : p && typeof p === 'object' ? [+p.x, +p.y] : [NaN, NaN]);
+/** Model LIMMIN/LIMMAX (DWG/DXF başlığı ya da .vcad header). Geçersizse null. */
+export function drawingLimits(doc) {
+  const h = doc?.header || {};
+  const a = pt2(h.LIMMIN ?? h.$LIMMIN), b = pt2(h.LIMMAX ?? h.$LIMMAX);
+  if (![...a, ...b].every(Number.isFinite) || !(b[0] > a[0] && b[1] > a[1])) return null;
+  return [a[0], a[1], b[0], b[1]];
+}
+
+/**
+ * Çizim alanı penceresi. ctx: {viewRect?: [..], layout?: {limits, name}, views?: Map(ad → [x0,y0,x1,y1])}
+ * Dönüş {win, area, note?} — note: istenen alan kullanılamadı, yerine konan alan (ör. 'limits-missing').
+ */
+export function plotWindow(doc, setup, ctx = {}) {
+  const ext = () => (typeof doc?.extents === 'function' ? doc.extents() : null);
+  switch (setup.area) {
+    case 'layout': if (ctx.layout?.limits) return { win: ctx.layout.limits, area: 'layout' }; return { win: ext(), area: 'extents', note: 'layout-missing' };
+    case 'display': if (ctx.viewRect) return { win: ctx.viewRect, area: 'display' }; return { win: ext(), area: 'extents', note: 'display-missing' };
+    case 'window': if (setup.window) return { win: setup.window, area: 'window' }; return { win: ext(), area: 'extents', note: 'window-missing' };
+    case 'limits': { const l = ctx.layout ? ctx.layout.limits : drawingLimits(doc); if (l) return { win: l, area: 'limits' }; return { win: ext(), area: 'extents', note: 'limits-missing' }; }
+    case 'view': { const v = setup.view && ctx.views?.get?.(setup.view); if (v) return { win: v, area: 'view' }; return { win: ctx.viewRect || ext(), area: ctx.viewRect ? 'display' : 'extents', note: 'view-missing' }; }
+    default: return { win: ext(), area: 'extents' };
+  }
+}
+
+/** Kâğıt kenar boşlukları [sol, alt, sağ, üst] mm: ayar → cihaz; çerçeve/antet açıkken en az 10 mm */
+export function plotMargins(setup) {
+  const base = setup.margins || deviceMargins(setup.device);
+  return setup.frame || setup.titleBlock ? base.map((v) => Math.max(v, FRAME_MARGIN)) : base.slice();
+}
+
+/**
+ * Kâğıt yerleşimi (kısmi önizleme ve uyarılar). win: çizim penceresi; unitMm: 1 çizim biriminin mm karşılığı.
+ * Dönüş {W, H, printable: [x0,y0,x1,y1], area: [..] (antetsiz çizim alanı), rect: [..] (çizimin kâğıttaki yeri),
+ *        k (kâğıt mm / çizim birimi), N (etkin 1:N), fitN, clipped, lwFactor, warnings: [kod]}
+ */
+export function plotLayout(setup, win, unitMm = 1) {
+  const paper = paperById(setup.paper, setup.custom) || paperById('A3');
+  const [W, H] = orientedSize(paper, setup.landscape);
+  const m = plotMargins(setup);
+  const titleH = setup.titleBlock && setup.area !== 'layout' ? TITLE_H : 0;
+  const printable = [m[0], m[1], W - m[2], H - m[3]];
+  const area = [m[0], m[1] + titleH, W - m[2], H - m[3]];
+  const warnings = [];
+  if (!(area[2] > area[0] && area[3] > area[1])) warnings.push('no-area');
+  const aw = Math.max(1e-9, area[2] - area[0]), ah = Math.max(1e-9, area[3] - area[1]);
+  if (!win) return { W, H, printable, area, rect: null, k: 0, N: NaN, fitN: NaN, clipped: false, lwFactor: 1, warnings: [...warnings, 'no-window'] };
+  const w = Math.max(1e-9, win[2] - win[0]), h = Math.max(1e-9, win[3] - win[1]);
+  const um = unitMm > 0 ? unitMm : 1;
+  const kFit = Math.min(aw / w, ah / h) * (1 - (setup.area === 'layout' ? 0 : setup.fitPad));
+  const k = setup.scale === 'fit' ? kFit : um / setup.scale;
+  const fitN = um / kFit;
+  const rw = w * k, rh = h * k;
+  const off = setup.offset || [0, 0];
+  const cx = setup.center ? (area[0] + area[2]) / 2 : area[0] + off[0] + rw / 2;
+  const cy = setup.center ? (area[1] + area[3]) / 2 : area[1] + off[1] + rh / 2;
+  const rect = [cx - rw / 2, cy - rh / 2, cx + rw / 2, cy + rh / 2];
+  const eps = 0.01;
+  const clipped = rect[0] < area[0] - eps || rect[1] < area[1] - eps || rect[2] > area[2] + eps || rect[3] > area[3] + eps;
+  if (clipped) warnings.push('clipped');
+  const N = um / k;
+  const lwFactor = setup.lwScale ? Math.max(0.01, Math.min(100, 1 / N)) : 1;
+  return { W, H, printable, area, rect, k, N, fitN, clipped, lwFactor, warnings };
+}
+
+/** Çizim stili tablosu → renk kipi ve stil kancası. Kayıtlı tablolar (Ü4.4): registerPlotStyleTable */
+export function plotStyleFor(name, setup = null) {
+  const n = String(name || '').trim();
+  if (setup && setup.plotStyles === false) return { colorMode: 'color', plotStyle: null };
+  if (!n) return { colorMode: 'color', plotStyle: null };
+  if (/^monochrome\.(ctb|stb)$/i.test(n)) return { colorMode: 'mono', plotStyle: null };
+  if (/^grayscale\.(ctb|stb)$/i.test(n)) return { colorMode: 'gray', plotStyle: null };
+  const tbl = (EXT.plotStyleTables || []).find((x) => String(x.name).toLowerCase() === n.toLowerCase());
+  if (tbl && typeof tbl.styleFor === 'function') return { colorMode: tbl.colorMode || 'color', plotStyle: (p, c) => { try { return tbl.styleFor(p, c); } catch { return null; } } };
+  return { colorMode: 'color', plotStyle: null, missing: true };
+}
+
+/**
+ * pdf.js seçenekleri. ctx: {viewRect, layout: {limits, paperDoc, viewports, name} | null, modelDoc, unitMm, title?: {date}}
+ * Dönüş {doc (çizilecek belge), opts, layout (plotLayout çıktısı), win, area, note}
+ */
+export function pdfOptions(doc, setup, ctx = {}) {
+  const isLay = setup.area === 'layout' && ctx.layout;
+  const { win, area, note } = plotWindow(isLay ? ctx.layout.paperDoc : doc, setup, ctx);
+  const unitMm = (isLay ? ctx.layoutUnitMm : ctx.unitMm) || 1; // pafta: kâğıt belgesinin birimi
+  const lay = plotLayout(setup, win, unitMm);
+  const paper = paperById(setup.paper, setup.custom) || paperById('A3');
+  const st = plotStyleFor(setup.styleTable, setup);
+  const showTitle = setup.titleBlock && !isLay;
+  const opts = {
+    window: win, paper: paper.id, paperSize: [paper.w, paper.h], landscape: setup.landscape, upsideDown: setup.upsideDown,
+    scaleN: setup.scale === 'fit' ? null : setup.scale, fitPad: isLay ? 0 : setup.fitPad,
+    margins: plotMargins(setup), noFrame: !setup.frame || !!isLay, center: setup.center, offset: setup.offset,
+    mono: st.colorMode === 'mono', colorMode: st.colorMode, plotStyle: st.plotStyle, lineMm: setup.lineMm, useLw: setup.plotLw,
+    lwScale: lay.lwFactor,
+    layout: isLay ? { viewports: ctx.layout.viewports, modelDoc: ctx.modelDoc || doc } : null,
+    title: showTitle ? { project: setup.title.project, drawing: setup.title.drawing, author: setup.title.author, date: ctx.title?.date || '' } : null,
+  };
+  if (isLay && !opts.margins.some((v) => v > 0)) opts.margin = 0;
+  return { doc: isLay ? ctx.layout.paperDoc : doc, opts, layout: lay, win, area, note, styleMissing: !!st.missing };
+}
+
+/** Çıktı dosyası adı: <çizim>_<kâğıt>_<ölçek>.<uzantı> (dosya sisteminde güvenli) */
+export function outputName(base, setup, ext = 'pdf') {
+  const safe = (s) => String(s || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim().slice(0, 80);
+  const sc = setup.scale === 'fit' ? 'sigdir' : (setup.scale >= 1 ? `1-${+(+setup.scale).toPrecision(6)}` : `${+(1 / setup.scale).toPrecision(6)}-1`);
+  return `${safe(base) || 'cizim'}_${safe(setup.paper)}_${sc}.${ext}`;
+}
