@@ -10,9 +10,11 @@ import { fileURLToPath } from 'node:url';
 import { tmpDir } from './_env.js';
 import {
   plainText, textsOf, geomOf, matchGeometry, compareInventory, lossSignature, scanDxfRecordCounts, scanDxfXdata, KNOWN_CONVERSIONS,
+  REPRESENTATION_CONVERSIONS, DOWNGRADE_CONVERSIONS,
 } from './roundtrip/inventory.js';
 import {
   createEnv, pickSavers, sampleSources, runRoundtrip, runAll, gateFailures, baselineOf, compareBaseline, BASELINE_FILE, SAVERS, collectSources,
+  prepareKeepDir, isKeepOutputName, DEFAULT_KEEP_DIR,
 } from './roundtrip/harness.js';
 import { buildFixtures, acadFixtureDxf } from './roundtrip/fixtures.js';
 import { findOdaConverter, runOdaCheck, ODA_ENV } from './roundtrip/oda.js';
@@ -73,16 +75,48 @@ test('karşılaştırma: kayıp, dönüşüm, fazla ve uyarı kategorileri', () 
   for (const want of ['ole:OLE2FRAME', 'katman:Ğ-ŞALT', 'blok:BLK', 'metin:Pano 1', 'xdata:XLAPP', 'geometri:LINE']) assert.ok(k.includes(want), `${want} yok: ${k}`);
   assert.ok(!k.some((x) => x.startsWith('varlık:OLE2FRAME')), 'OLE ayrı kategoride, varlık olarak yinelenmez');
   assert.ok(!k.includes('blok:*D1'), 'anonim blok kayıp sayılmaz');
-  assert.deepEqual(c.conversions.map((x) => `${x.subject}×${x.count}`), ['DIMENSION→INSERT×2']);
+  // ölçü → blok bir indirgemedir: varsayılan olarak kayıp ("indirgeme"), dönüşüm değil
+  assert.deepEqual(c.conversions, []);
+  assert.ok(k.includes('indirgeme:DIMENSION→INSERT'), k.join());
+  assert.equal(lossSignature(c)['indirgeme:DIMENSION→INSERT'], 2);
   assert.ok(c.warnings.some((w) => w.cat === 'alt-varlık' && w.subject === 'VERTEX'));
   assert.ok(c.warnings.some((w) => w.cat === 'nesne' && w.subject === 'XRECORD'));
-  assert.equal(lossSignature(c)['dönüşüm:DIMENSION→INSERT'], 2);
-  // dönüşüm tablosu kapatılırsa DIMENSION kayıp olur
-  const strict = compareInventory(src, out, { conversions: {} });
+  // biçimin zorunlu kıldığı indirgeme (kayıtçının listesi) ya da --allow-conversions → dönüşüm (downgrade işaretli)
+  for (const allow of [['DIMENSION'], true]) {
+    const a = compareInventory(src, out, { allowDowngrades: allow });
+    assert.deepEqual(a.conversions.map((x) => `${x.subject}×${x.count}×${x.downgrade}`), ['DIMENSION→INSERT×2×true']);
+    assert.ok(!a.losses.some((l) => l.cat === 'indirgeme'));
+    assert.equal(lossSignature(a)['dönüşüm:DIMENSION→INSERT'], 2);
+  }
+  assert.ok(compareInventory(src, out, { allowDowngrades: ['LEADER'] }).losses.some((l) => l.cat === 'indirgeme'), 'başka türe izin DIMENSION\'ı kapsamaz');
+  // tablolar kapatılırsa DIMENSION düz varlık kaybı olur
+  const strict = compareInventory(src, out, { downgrades: {} });
   assert.ok(strict.losses.some((l) => l.cat === 'varlık' && l.subject === 'DIMENSION'));
-  assert.ok(KNOWN_CONVERSIONS.DIMENSION.includes('INSERT'));
+  assert.ok(KNOWN_CONVERSIONS.DIMENSION.includes('INSERT') && KNOWN_CONVERSIONS.POLYLINE.includes('LWPOLYLINE'));
   // okunamayan çıktı
   assert.equal(compareInventory(src, { fatal: true, error: 128 }).losses[0].cat, 'okuma');
+});
+
+test('dönüşüm tabloları: temsil değişimleri ile indirgemeler ayrık; anlam yitiren türler indirgeme tablosunda', () => {
+  assert.deepEqual(Object.keys(REPRESENTATION_CONVERSIONS).sort(), ['LWPOLYLINE', 'POLYLINE']);
+  for (const t of Object.keys(REPRESENTATION_CONVERSIONS)) assert.ok(!(t in DOWNGRADE_CONVERSIONS), t);
+  for (const t of ['3DSOLID', 'REGION', 'ATTRIB', 'ATTDEF', 'ACAD_TABLE', 'LEADER', 'MULTILEADER', 'WIPEOUT', 'DIMENSION']) assert.ok(DOWNGRADE_CONVERSIONS[t], t);
+  // temsil değişimi: POLYLINE → LWPOLYLINE geometrisi aynıysa dönüşüm, kayıp yok
+  const g = { tag: '|PLINE:2', type: 'PLINE', nums: [0, 0, 0, 10, 0, 0] };
+  const c = compareInventory(inv({ types: { POLYLINE: 1, VERTEX: 2 }, geom: [g] }), inv({ types: { LWPOLYLINE: 1 }, geom: [g] }));
+  assert.deepEqual(c.losses, []);
+  assert.deepEqual(c.conversions.map((x) => x.subject), ['POLYLINE→LWPOLYLINE']);
+  assert.ok(!c.conversions[0].downgrade);
+  // 3B çoklu çizgi LWPOLYLINE'a çevrilip Z'si atılırsa sayı eşleşmesi kaybı gizleyemez: geometri kaybı
+  const z = compareInventory(inv({ types: { POLYLINE: 1 }, geom: [{ tag: '|PLINE3D:2', type: 'PLINE3D', nums: [0, 0, 5, 10, 0, 5] }] }), inv({ types: { LWPOLYLINE: 1 }, geom: [g] }));
+  assert.ok(z.losses.some((l) => l.cat === 'geometri' && l.subject === 'PLINE3D'), JSON.stringify(z.losses));
+  // kayıtçıların zorunlu indirgemeleri: DXF 2004 yalnız MULTILEADER; R2000 yazıcıları LEADER/DIMENSION'ı KAPSAMAZ; yerinde kayıt hiçbiri
+  const forced = Object.fromEntries(SAVERS.map((sv) => [sv.id, sv.forcedDowngrades || []]));
+  assert.deepEqual(forced.dxf2004, ['MULTILEADER']);
+  for (const id of ['dwg2000-js', 'dwg2000-wasm']) { assert.ok(forced[id].includes('ACAD_TABLE')); assert.ok(!forced[id].includes('LEADER') && !forced[id].includes('DIMENSION'), id); }
+  assert.ok(forced['dxf-r12'].includes('LEADER') && !forced['dxf-r12'].includes('ATTRIB') && !forced['dxf-r12'].includes('DIMENSION'));
+  assert.deepEqual(forced['dwg-inplace'], []);
+  for (const ids of Object.values(forced)) for (const t of ids) assert.ok(DOWNGRADE_CONVERSIONS[t], `bilinmeyen tür: ${t}`);
 });
 
 test('DXF taraması: OLE/proxy kayıtları ve XDATA uygulamaları sayılır', () => {
@@ -110,16 +144,32 @@ test('ODA bulma: ortam değişkeni, kurulum yolları, yokluk', () => {
 });
 
 /** Sahte ODA dönüştürücüsü: girdi dizinindeki dosyaları çıktıya (uzantı değiştirerek) kopyalar; isteğe bağlı .err yazar */
-function fakeOda(dir, { err = false, produce = true } = {}) {
-  const f = path.join(dir, `sahte-oda-${err ? 'hata' : produce ? 'iyi' : 'bos'}.mjs`);
+function fakeOda(dir, { err = false, produce = true, exit = 0, drop = null } = {}) {
+  const f = path.join(dir, `sahte-oda-${err ? 'hata' : produce ? 'iyi' : 'bos'}-${exit}-${drop || 'tam'}.mjs`);
   fs.writeFileSync(f, `import fs from 'node:fs'; import path from 'node:path';
 const [exe, inDir, outDir, ver, type, rec, audit, filter] = process.argv.slice(2);
 if (!/ODA/.test(exe) || ver !== 'ACAD2018' || audit !== '1' || rec !== '0') process.exit(3);
 for (const n of fs.readdirSync(inDir)) {
   const base = n.replace(/\\.[^.]+$/, '');
-  if (${produce}) fs.copyFileSync(path.join(inDir, n), path.join(outDir, base + '.' + type.toLowerCase()));
+  if (${produce}) {
+    let txt = fs.readFileSync(path.join(inDir, n), 'latin1');
+    const drop = ${JSON.stringify(drop)};
+    if (drop) {
+      // denetimin bozuk nesneyi sessizce atmasını taklit eder: ENTITIES içindeki ilk 'drop' kaydı çıkarılır, .err yazılmaz
+      const L = txt.split(/\\r?\\n/); const o = []; let sec = '', skip = false, done = false;
+      for (let i = 0; i + 1 < L.length; i += 2) {
+        const c = L[i].trim(), v = L[i + 1].trim();
+        if (c === '0' && v === 'SECTION') sec = (L[i + 3] || '').trim();
+        if (c === '0') skip = !done && sec === 'ENTITIES' && v === drop ? (done = true) : false;
+        if (!skip) o.push(L[i], L[i + 1]);
+      }
+      txt = o.join('\\r\\n') + '\\r\\n';
+    }
+    fs.writeFileSync(path.join(outDir, base + '.' + type.toLowerCase()), txt, 'latin1');
+  }
   if (${err}) fs.writeFileSync(path.join(outDir, n + '.err'), 'AUDIT: 2 hata bulundu, 2 düzeltildi');
 }
+process.exit(${exit});
 `);
   return { exe: '/sahte/ODAFileConverter', prefixArgs: [process.execPath, f] };
 }
@@ -142,6 +192,15 @@ test('ODA kapısı: sahte dönüştürücüyle geçti / kaldı / çıktı yok; �
   const missing = runOdaCheck(new Uint8Array([1]), { exe: path.join(dir, 'yok', 'ODAFileConverter.exe'), name: 'x.dwg' });
   assert.equal(missing.status, 'fail'); assert.match(missing.message, /çalıştırılamadı/);
   assert.equal(runOdaCheck(new Uint8Array([1]), { exe: 'x', outVersion: 'ACAD3000' }).status, 'fail');
+  // çıkış kodu sıfır değilse çıktı olsa bile KALDI
+  const ex = runOf(await runRoundtrip(env, src, { savers: dxfOnly, oda: fakeOda(dir, { exit: 1 }) }), 'dxf2004');
+  assert.equal(ex.oda.status, 'fail'); assert.equal(ex.oda.exitCode, 1); assert.match(ex.oda.message, /çıkış kodu/);
+  // denetim bir varlığı .err yazmadan atarsa bağımsız yeniden okuma yakalar
+  const dr = await runRoundtrip(env, src, { savers: dxfOnly, oda: fakeOda(dir, { drop: 'CIRCLE' }) });
+  const r3 = runOf(dr, 'dxf2004');
+  assert.equal(r3.oda.status, 'fail', JSON.stringify(r3.oda));
+  assert.ok(r3.oda.reread.losses.some((l) => l.cat === 'varlık' && l.subject === 'CIRCLE'), JSON.stringify(r3.oda.reread.losses));
+  assert.ok(gateFailures({ results: [dr] }).some((s) => /ODA başarısız/.test(s)));
   const md = toMarkdown({ date: 'd', tol: 1e-6, oda: { exe: 'sahte' }, results: [ok, bad] });
   assert.match(md, /\| GEÇTİ \|/); assert.match(md, /\| KALDI \|/);
 });
@@ -183,16 +242,38 @@ test('fikstür (AutoCAD benzeri): DXF 2004 kaydında OLE, proxy, XDATA, Türkçe
   for (const c of ['ole:OLE2FRAME', 'proxy:ACAD_PROXY_ENTITY', 'xdata:XLAPP']) assert.ok(cats(r12).includes(c), `${c}: ${cats(r12)}`);
 });
 
-test('fikstür (DWG R2000): yerinde kayıt (değişiklik yok) kayıpsız; DXF 2004 kaydı yalnız bilinen dönüşümler', async () => {
+test('fikstür (DWG R2000): yerinde kayıt (değişiklik yok) kayıpsız; DXF 2004 kaydında LEADER indirgemesi kayıp sayılır', async () => {
   const res = await runRoundtrip(env, fix('fikstur-temel-r2000.dwg'), { savers: pickSavers(env, ['dxf2004', 'dwg-inplace']) });
   assert.equal(res.source.version, 'AC1015');
   assert.equal(runOf(res, 'dwg-inplace').verdict, 'KAYIPSIZ');
   const d = runOf(res, 'dxf2004');
-  assert.deepEqual(d.losses, [], cats(d).join());
-  assert.ok(['KAYIPSIZ', 'DÖNÜŞÜMLÜ'].includes(d.verdict));
+  // DXF 2004 yazıcısı LEADER'ı çizgiye patlatır (dxf2004.js): biçim zorunlu kılmadığı için indirgeme = kayıp
+  assert.deepEqual(cats(d), ['indirgeme:LEADER→LWPOLYLINE']);
+  assert.equal(d.verdict, 'KAYIPLI');
+  const allow = runOf(await runRoundtrip(env, fix('fikstur-temel-r2000.dwg'), { savers: pickSavers(env, ['dxf2004']), allowConversions: true }), 'dxf2004');
+  assert.deepEqual(allow.losses, []); assert.equal(allow.verdict, 'DÖNÜŞÜMLÜ');
   // DXF kaynağa yerinde kayıt uygulanmaz
   const dx = await runRoundtrip(env, fix('fikstur-temel.dxf'), { savers: pickSavers(env, ['dwg-inplace']) });
   assert.equal(runOf(dx, 'dwg-inplace').verdict, 'ATLANDI');
+});
+
+test('aynı biçimde ikinci kayıt (dxf2004 → dxf2004): VoltCAD çıktısında dönüşüm yok; LEADER indirgemesi kapıyı kapatır', async () => {
+  const dir = tmpDir('vc-rt-ikinci-');
+  const only = pickSavers(env, ['dxf2004']);
+  // LEADER içermeyen VoltCAD DXF 2004 çıktısı: ikinci kayıt kayıpsız, dönüşüm yok
+  const acad = runOf(await runRoundtrip(env, fix('fikstur-acad.dxf'), { savers: only }), 'dxf2004');
+  assert.deepEqual(acad.conversions, []); assert.deepEqual(acad.losses, []); assert.equal(acad.verdict, 'KAYIPSIZ');
+  // fikstur-temel.dxf (VoltCAD DXF 2004 çıktısı; MLEADER LEADER olarak yazılmış): ikinci kayıt LEADER'ı çizgiye çevirir.
+  // Bu sessiz "DÖNÜŞÜMLÜ" değil, kayıptır ve --gate kapanır.
+  const temel = await runRoundtrip(env, fix('fikstur-temel.dxf'), { savers: only, keepDir: dir });
+  const t = runOf(temel, 'dxf2004');
+  assert.deepEqual(t.conversions, []);
+  assert.deepEqual(cats(t), ['indirgeme:LEADER→LWPOLYLINE']);
+  assert.ok(gateFailures({ results: [temel] }).some((s) => /fikstur-temel\.dxf → dxf2004: KAYIPLI/.test(s)));
+  // üçüncü kuşak: ikinci kaydın çıktısı yeniden dxf2004 ile kaydedilince değişmez (kararlı)
+  const gen2 = collectSources([t.file], 'arg')[0];
+  const g = runOf(await runRoundtrip(env, gen2, { savers: only }), 'dxf2004');
+  assert.deepEqual(g.conversions, []); assert.deepEqual(g.losses, [], cats(g).join()); assert.equal(g.verdict, 'KAYIPSIZ');
 });
 
 test('kayıtçılar: bilinen kimlikler, bilinmeyen biçim reddedilir, dosya toplama yalnız DWG/DXF alır', () => {
@@ -235,17 +316,80 @@ test('taban çizgisi karşılaştırması: yeni kayıp ve artış gerileme, azal
   assert.deepEqual(r.improvements, ['a|x: xdata:Q 3 → 0']);
 });
 
-test('komut satırı aracı: fikstürlerle rapor yazar; --gate kayıpsız/dönüşümlü sonuçta açık, --strict ile kapalı', () => {
+test('taban çizgisi: kaybolan anahtar gerilemedir; bilerek dışarıda bırakılan kapsam sayılmaz', () => {
+  const base = { 'samples/a.dwg|dxf2004': {}, 'samples/a.dwg|dwg2000-wasm': { 'varlık:X': 1 }, 'fikstur/f.dxf|dxf2004': {}, 'samples/silinen.dxf|dxf2004': {} };
+  const cur = { 'samples/a.dwg|dxf2004': {}, 'fikstur/f.dxf|dxf2004': {} };
+  // kayıtçı atlandı/HATA (wasm) ve örnek silindi → gerileme
+  const r = compareBaseline(cur, base);
+  assert.equal(r.regressions.length, 2, r.regressions.join('\n'));
+  assert.ok(r.regressions.some((x) => x.startsWith('samples/a.dwg|dwg2000-wasm: bu koşuda sonuç yok')));
+  assert.ok(r.regressions.some((x) => x.startsWith('samples/silinen.dxf|dxf2004: bu koşuda sonuç yok')));
+  // --formats=dxf2004: wasm bilerek dışarıda
+  assert.equal(compareBaseline(cur, base, { savers: ['dxf2004'] }).regressions.length, 1);
+  // --no-samples: örnekler dışarıda
+  assert.deepEqual(compareBaseline({ 'fikstur/f.dxf|dxf2004': {} }, base, { origins: ['fixture'] }).regressions, []);
+  // seçilip ortamda atlanan biçim kapsam içindedir → gerileme
+  assert.equal(compareBaseline(cur, base, { savers: ['dxf2004', 'dwg2000-wasm'], origins: ['sample', 'fixture'] }).regressions.length, 2);
+  assert.deepEqual(compareBaseline({}, base, { labels: [] }).regressions, [], 'dosya girdisi: taban çizgisi kapsamı boş');
+});
+
+test('--keep güvenliği: kullanıcı klasöründe hiçbir şey silinmez; kök, local/, samples/ ve girdiler reddedilir', () => {
+  const root = tmpDir('vc-rt-keep-');
+  const mk = (rel, files = []) => { const d = path.join(root, rel); fs.mkdirSync(d, { recursive: true }); for (const f of files) fs.writeFileSync(path.join(d, f), 'x'); return d; };
+  const local = mk('tests/roundtrip/local', ['musteri.dwg']);
+  mk('samples', ['s.dxf']);
+  const def = mk('tools/.work/roundtrip/cikti', ['eski__dxf2004.dxf']);
+  const opt = { root };
+  for (const bad of [root, path.dirname(root), local, path.join(local, 'alt'), path.join(root, 'samples'), path.join(root, 'tests')]) {
+    const r = prepareKeepDir(bad, opt);
+    assert.equal(r.ok, false, bad);
+  }
+  assert.ok(fs.existsSync(path.join(local, 'musteri.dwg')), 'yerel dosya duruyor');
+  // varsayılan klasör (yalnız o) temizlenir
+  assert.deepEqual(prepareKeepDir(def, { ...opt, isDefault: true }), { ok: true, cleared: true });
+  assert.ok(!fs.existsSync(def));
+  // isDefault yanlışlıkla başka klasöre verilse de silinmez
+  const proj = mk('proje', ['plan.dwg']);
+  assert.equal(prepareKeepDir(proj, { ...opt, isDefault: true }).ok, false);
+  assert.ok(fs.existsSync(path.join(proj, 'plan.dwg')));
+  // dolu kullanıcı klasörü reddedilir; yalnız önceki çıktıları içeren ya da yeni klasör kabul edilir, silme yok
+  const prev = mk('cikti2', ['a__dxf2004.dxf', 'b__dwg2000-js.dwg']);
+  assert.deepEqual(prepareKeepDir(prev, opt), { ok: true, cleared: false });
+  assert.equal(fs.readdirSync(prev).length, 2);
+  assert.deepEqual(prepareKeepDir(path.join(root, 'yeni'), opt), { ok: true, cleared: false });
+  // girdi klasörüyle çakışma
+  const inp = mk('girdi', []);
+  assert.equal(prepareKeepDir(inp, { ...opt, inputs: [inp] }).ok, false);
+  assert.ok(isKeepOutputName('x__dwg-inplace.dwg') && !isKeepOutputName('x__baska.dwg') && !isKeepOutputName('x.dwg'));
+  assert.ok(DEFAULT_KEEP_DIR.endsWith(path.join('tools', '.work', 'roundtrip', 'cikti')));
+});
+
+test('komut satırı aracı: fikstürlerle rapor yazar; --gate indirgemede kapalı, --allow-conversions ile açık, --strict ile kapalı', () => {
   const dir = tmpDir('vc-rt-cli-');
   const out = path.join(dir, 'rapor.md');
   const base = [path.join(ROOT, 'tools', 'roundtrip-report.mjs'), '--no-samples', '--no-local', '--no-oda', '--no-keep', '--formats=dxf2004', `--out=${out}`, '--gate', '--json'];
+  // DXF 2004 yazıcısı fikstürlerdeki LEADER'ı patlatır: indirgeme kayıptır, kapı kapalı
   const r = spawnSync(process.execPath, base, { encoding: 'utf8', timeout: 120000 });
-  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /KAPI KAPALI/); assert.match(r.stdout, /fikstur-temel\.dxf → dxf2004: KAYIPLI/);
   assert.match(fs.readFileSync(out, 'utf8'), /fikstur-acad\.dxf/);
+  assert.match(fs.readFileSync(out, 'utf8'), /indirgeme: LEADER→LWPOLYLINE/);
   assert.ok(JSON.parse(fs.readFileSync(out.replace(/\.md$/, '.json'), 'utf8')).results.length === 3);
-  assert.match(r.stdout, /KAPI AÇIK/);
-  const s = spawnSync(process.execPath, [...base, '--strict'], { encoding: 'utf8', timeout: 120000 });
+  const a = spawnSync(process.execPath, [...base, '--allow-conversions'], { encoding: 'utf8', timeout: 120000 });
+  assert.equal(a.status, 0, a.stdout + a.stderr); assert.match(a.stdout, /KAPI AÇIK/);
+  const s = spawnSync(process.execPath, [...base, '--allow-conversions', '--strict'], { encoding: 'utf8', timeout: 120000 });
   assert.equal(s.status, 1, s.stdout); assert.match(s.stdout, /KAPI KAPALI/);
+  // --keep depo kökü / local/ → reddedilir (çalıştırmadan, hiçbir şey silinmeden)
+  for (const k of [ROOT, path.join(ROOT, 'tests', 'roundtrip', 'local')]) {
+    const kp = spawnSync(process.execPath, [base[0], '--no-oda', `--keep=${k}`], { encoding: 'utf8', timeout: 120000 });
+    assert.equal(kp.status, 2, kp.stdout + kp.stderr); assert.match(kp.stderr, /--keep/);
+  }
+  assert.ok(fs.existsSync(path.join(ROOT, 'package.json')));
+  // kısmi koşuda --write-baseline reddedilir; taban çizgisi değişmez
+  const before = fs.readFileSync(BASELINE_FILE, 'utf8');
+  const wb = spawnSync(process.execPath, [base[0], '--no-oda', '--no-keep', '--formats=dxf2004', '--write-baseline', `--out=${out}`], { encoding: 'utf8', timeout: 120000 });
+  assert.equal(wb.status, 2, wb.stdout + wb.stderr); assert.match(wb.stderr, /--write-baseline/);
+  assert.equal(fs.readFileSync(BASELINE_FILE, 'utf8'), before);
   const bad = spawnSync(process.execPath, [base[0], '--formats=yok', '--no-oda'], { encoding: 'utf8', timeout: 120000 });
   assert.equal(bad.status, 2); assert.match(bad.stderr, /Bilinmeyen biçim/);
 });

@@ -20,12 +20,12 @@
  "fikstur/fikstur-acad.dxf|dxf2004": {},
  "fikstur/fikstur-temel-r2000.dwg|dwg-inplace": {},
  "fikstur/fikstur-temel-r2000.dwg|dwg2000-js": {
-  "dönüşüm:LEADER→LWPOLYLINE": 1,
-  "dönüşüm:POLYLINE→LWPOLYLINE": 1
+  "dönüşüm:POLYLINE→LWPOLYLINE": 1,
+  "indirgeme:LEADER→LWPOLYLINE": 1
  },
  "fikstur/fikstur-temel-r2000.dwg|dwg2000-wasm": {
-  "dönüşüm:LEADER→LWPOLYLINE": 1,
-  "dönüşüm:POLYLINE→LWPOLYLINE": 1
+  "dönüşüm:POLYLINE→LWPOLYLINE": 1,
+  "indirgeme:LEADER→LWPOLYLINE": 1
  },
  "fikstur/fikstur-temel-r2000.dwg|dxf-r12": {
   "dönüşüm:LEADER→POLYLINE": 1,
@@ -41,15 +41,15 @@
   "xdata:VOLTCAD": 26
  },
  "fikstur/fikstur-temel-r2000.dwg|dxf2004": {
-  "dönüşüm:LEADER→LWPOLYLINE": 1,
-  "dönüşüm:POLYLINE→LWPOLYLINE": 1
+  "dönüşüm:POLYLINE→LWPOLYLINE": 1,
+  "indirgeme:LEADER→LWPOLYLINE": 1
  },
  "fikstur/fikstur-temel.dxf|dwg2000-js": {
-  "dönüşüm:DIMENSION→INSERT": 1,
-  "dönüşüm:LEADER→LWPOLYLINE": 1
+  "indirgeme:DIMENSION→INSERT": 1,
+  "indirgeme:LEADER→LWPOLYLINE": 1
  },
  "fikstur/fikstur-temel.dxf|dwg2000-wasm": {
-  "dönüşüm:LEADER→LWPOLYLINE": 1
+  "indirgeme:LEADER→LWPOLYLINE": 1
  },
  "fikstur/fikstur-temel.dxf|dxf-r12": {
   "dönüşüm:LEADER→POLYLINE": 1,
@@ -69,17 +69,17 @@
   "xdata:VOLTCAD": 27
  },
  "fikstur/fikstur-temel.dxf|dxf2004": {
-  "dönüşüm:LEADER→LWPOLYLINE": 1
+  "indirgeme:LEADER→LWPOLYLINE": 1
  },
  "samples/example_2000.dwg|dwg-inplace": {},
  "samples/example_2000.dwg|dwg2000-js": {
-  "dönüşüm:DIMENSION→INSERT": 9,
-  "dönüşüm:MLINE→LWPOLYLINE": 1,
   "dönüşüm:MULTILEADER→LEADER": 1,
   "dönüşüm:POLYLINE→LWPOLYLINE": 1,
   "geometri:MTEXT": 1,
   "geometri:POINT": 5,
   "geometri:SOLID": 2,
+  "indirgeme:DIMENSION→INSERT": 9,
+  "indirgeme:MLINE→LWPOLYLINE": 1,
   "metin:2675,62": 1,
   "metin:r%%v1%%v2%%v%%v%%v 10": 1,
   "varlık:3DSOLID": 1,
@@ -99,13 +99,13 @@
   "xdata:ACAD_OBJECT_CHANGE_GUID": 1
  },
  "samples/example_2000.dwg|dwg2000-wasm": {
-  "dönüşüm:DIMENSION→INSERT": 1,
-  "dönüşüm:MLINE→LWPOLYLINE": 1,
   "dönüşüm:MULTILEADER→LEADER": 1,
   "dönüşüm:POLYLINE→LWPOLYLINE": 1,
   "geometri:MTEXT": 1,
   "geometri:POINT": 5,
   "geometri:SOLID": 2,
+  "indirgeme:DIMENSION→INSERT": 1,
+  "indirgeme:MLINE→LWPOLYLINE": 1,
   "metin:2675,62": 1,
   "metin:r%%v1%%v2%%v%%v%%v 10": 1,
   "varlık:ACAD_TABLE": 1,
@@ -124,7 +124,6 @@
  },
  "samples/example_2000.dwg|dxf-r12": {
   "dönüşüm:3DSOLID→POLYLINE": 1,
-  "dönüşüm:DIMENSION→INSERT": 1,
   "dönüşüm:LWPOLYLINE→POLYLINE": 11,
   "dönüşüm:MLINE→LINE": 1,
   "dönüşüm:REGION→POLYLINE": 2,
@@ -132,6 +131,7 @@
   "geometri:PLINE3D": 1,
   "geometri:POINT": 29,
   "geometri:SOLID": 12,
+  "indirgeme:DIMENSION→INSERT": 1,
   "metin:2675,62": 1,
   "metin:Teksto granda nur por testi. Alia linio. Alia pli.": 1,
   "metin:r%%v1%%v2%%v%%v%%v 10": 1,
@@ -159,13 +159,13 @@
   "xdata:ACAD_OBJECT_CHANGE_GUID": 1
  },
  "samples/example_2000.dwg|dxf2004": {
-  "dönüşüm:DIMENSION→INSERT": 1,
-  "dönüşüm:MLINE→LWPOLYLINE": 1,
   "dönüşüm:MULTILEADER→LEADER": 1,
   "dönüşüm:POLYLINE→LWPOLYLINE": 1,
   "geometri:MTEXT": 1,
   "geometri:POINT": 5,
   "geometri:SOLID": 2,
+  "indirgeme:DIMENSION→INSERT": 1,
+  "indirgeme:MLINE→LWPOLYLINE": 1,
   "metin:2675,62": 1,
   "metin:r%%v1%%v2%%v%%v%%v 10": 1,
   "varlık:ACAD_TABLE": 1,
@@ -182,13 +182,13 @@
   "xdata:ACAD": 3
  },
  "samples/example_2000.dxf|dwg2000-js": {
-  "dönüşüm:DIMENSION→INSERT": 8,
-  "dönüşüm:MLINE→LWPOLYLINE": 1,
   "dönüşüm:MULTILEADER→LEADER": 1,
-  "dönüşüm:REGION→LWPOLYLINE": 1,
   "geometri:MTEXT": 1,
   "geometri:POINT": 5,
   "geometri:SOLID": 2,
+  "indirgeme:DIMENSION→INSERT": 8,
+  "indirgeme:MLINE→LWPOLYLINE": 1,
+  "indirgeme:REGION→LWPOLYLINE": 1,
   "metin:2675,62": 1,
   "metin:r%%v1%%v2%%v%%v%%v 10": 1,
   "metin:test": 2,
@@ -212,11 +212,11 @@
   "xdata:ACAD_STEPID": 1
  },
  "samples/example_2000.dxf|dwg2000-wasm": {
-  "dönüşüm:MLINE→LWPOLYLINE": 1,
   "dönüşüm:MULTILEADER→LEADER": 1,
   "geometri:MTEXT": 1,
   "geometri:POINT": 5,
   "geometri:SOLID": 2,
+  "indirgeme:MLINE→LWPOLYLINE": 1,
   "metin:2675,62": 1,
   "metin:r%%v1%%v2%%v%%v%%v 10": 1,
   "metin:test": 2,
@@ -274,11 +274,11 @@
   "xdata:ACAD_STEPID": 1
  },
  "samples/example_2000.dxf|dxf2004": {
-  "dönüşüm:MLINE→LWPOLYLINE": 1,
   "dönüşüm:MULTILEADER→LEADER": 1,
   "geometri:MTEXT": 1,
   "geometri:POINT": 5,
   "geometri:SOLID": 2,
+  "indirgeme:MLINE→LWPOLYLINE": 1,
   "metin:2675,62": 1,
   "metin:test": 2,
   "metin:xx": 5,
@@ -295,13 +295,13 @@
  },
  "samples/example_2018.dwg|dwg-inplace": {},
  "samples/example_2018.dwg|dwg2000-js": {
-  "dönüşüm:DIMENSION→INSERT": 9,
-  "dönüşüm:MLINE→LWPOLYLINE": 1,
   "dönüşüm:MULTILEADER→LEADER": 1,
   "dönüşüm:POLYLINE→LWPOLYLINE": 1,
   "geometri:MTEXT": 1,
   "geometri:POINT": 5,
   "geometri:SOLID": 2,
+  "indirgeme:DIMENSION→INSERT": 9,
+  "indirgeme:MLINE→LWPOLYLINE": 1,
   "metin:2675,62": 1,
   "metin:r%%v1%%v2%%v%%v%%v 10": 1,
   "varlık:3DSOLID": 1,
@@ -319,13 +319,13 @@
   "varlık:WIPEOUT": 2
  },
  "samples/example_2018.dwg|dwg2000-wasm": {
-  "dönüşüm:DIMENSION→INSERT": 1,
-  "dönüşüm:MLINE→LWPOLYLINE": 1,
   "dönüşüm:MULTILEADER→LEADER": 1,
   "dönüşüm:POLYLINE→LWPOLYLINE": 1,
   "geometri:MTEXT": 1,
   "geometri:POINT": 5,
   "geometri:SOLID": 2,
+  "indirgeme:DIMENSION→INSERT": 1,
+  "indirgeme:MLINE→LWPOLYLINE": 1,
   "metin:2675,62": 1,
   "metin:r%%v1%%v2%%v%%v%%v 10": 1,
   "varlık:3DSOLID": 1,
@@ -344,7 +344,6 @@
  },
  "samples/example_2018.dwg|dxf-r12": {
   "dönüşüm:3DSOLID→POLYLINE": 1,
-  "dönüşüm:DIMENSION→INSERT": 1,
   "dönüşüm:LWPOLYLINE→POLYLINE": 11,
   "dönüşüm:MLINE→LINE": 1,
   "dönüşüm:REGION→POLYLINE": 2,
@@ -352,6 +351,7 @@
   "geometri:PLINE3D": 1,
   "geometri:POINT": 29,
   "geometri:SOLID": 12,
+  "indirgeme:DIMENSION→INSERT": 1,
   "metin:2675,62": 1,
   "metin:Teksto granda nur por testi. Alia linio. Alia pli.": 1,
   "metin:r%%v1%%v2%%v%%v%%v 10": 1,
@@ -376,13 +376,13 @@
   "xdata:ACAD_MATERIAL_MAPPER_2": 1
  },
  "samples/example_2018.dwg|dxf2004": {
-  "dönüşüm:DIMENSION→INSERT": 1,
-  "dönüşüm:MLINE→LWPOLYLINE": 1,
   "dönüşüm:MULTILEADER→LEADER": 1,
   "dönüşüm:POLYLINE→LWPOLYLINE": 1,
   "geometri:MTEXT": 1,
   "geometri:POINT": 5,
   "geometri:SOLID": 2,
+  "indirgeme:DIMENSION→INSERT": 1,
+  "indirgeme:MLINE→LWPOLYLINE": 1,
   "metin:2675,62": 1,
   "metin:r%%v1%%v2%%v%%v%%v 10": 1,
   "varlık:3DSOLID": 1,
