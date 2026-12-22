@@ -8,6 +8,9 @@ import { registry as EXT } from './ext-api.js';
 import { transformDefLines, defLinesOf, gradientSpec, selectRingsByStyle } from './hatchpat.js';
 import { isOle, oleInfo, olePlaceholder } from './ole.js'; // u2-1-ole: OLE2FRAME yer tutucu
 import { olePreview, emitPreview } from './ole/preview.js'; // u2-2-ole-onizleme: gömülü önizleme (EMF/WMF/DIB)
+import { hasFormatting } from './text/mtext.js'; // Ü3.7: biçimli MTEXT yerleşimi
+import { layoutMText } from './text/mtextlayout.js';
+import { fitAligned } from './text/dtext.js';
 
 export const I = [1, 0, 0, 1, 0, 0];
 export const mul = (m, n) => [
@@ -407,6 +410,10 @@ export function tess(e, ctx, out) {
       const hmap = { 0: 'left', 1: 'center', 2: 'right', 3: 'left', 4: 'center', 5: 'left' };
       const vmap = { 0: 'alphabetic', 1: 'bottom', 2: 'middle', 3: 'top' };
       const sp = textProps(t, ctx.styles, false); // genişlik/eğiklik nesneden, yazı tipi ve sabit yükseklik stilden
+      if (ha === 3 || ha === 5) { // Ü3.7: hizalı (A) / sığdır (F) — iki noktanın arasını doldurur
+        const s = cleanText(str), ft = fitAligned(t, { h: sp.h, wf: sp.wf, w: sp.h > 0 && s ? textWidth(s, sp.h) : 0 });
+        if (ft) { text(ft.x, ft.y, ft.h, ft.rot, s, 'left', vmap[va] || 'alphabetic', t.extrusionDirection?.z < -0.5 ? mo : m, ft.wf, sp); break; }
+      }
       text(pos.x, pos.y, sp.h, t.rotation || 0, cleanText(str), hmap[ha] || 'left', ha === 4 ? 'middle' : vmap[va] || 'alphabetic', t.extrusionDirection?.z < -0.5 ? mo : m, sp.wf, sp);
       break;
     }
@@ -414,6 +421,19 @@ export function tess(e, ctx, out) {
       const sp = textProps(e, ctx.styles, true); // MTEXT: genişlik faktörü ve eğiklik stilden
       const h = sp.h;
       const rot = e.direction && (e.direction.x || e.direction.y) ? Math.atan2(e.direction.y, e.direction.x) : e.rotation || 0;
+      if (e.columnCount > 1 || hasFormatting(e.text)) { // Ü3.7: biçimli MTEXT (yükseklik, renk, çizgiler, yığın, hizalama, sütun)
+        const ip0 = e.insertionPoint;
+        const mm0 = mul(m, mul(translate(ip0.x, ip0.y), rotate(rot)));
+        const L = layoutMText(e, { measure: textWidth, baseH: h, wf: sp.wf, width: e.rectWidth > 0 ? e.rectWidth : 0 });
+        for (const g of L.glyphs) {
+          const n0 = out.length;
+          text(g.x, g.y, g.h, 0, g.str, 'left', 'alphabetic', mm0, g.wf, { ...sp, ff: g.ff || sp.ff, fi: g.fi || sp.fi, obl: g.obl ?? sp.obl });
+          const q = out[n0];
+          if (q) { if (g.color) q.color = g.color; if (g.fb) q.fb = true; }
+        }
+        for (const ln of L.lines) { const n0 = out.length; pl(ln.pts, false, false, mm0); if (ln.color && out[n0]) out[n0].color = ln.color; }
+        break;
+      }
       const lines = wrapLines(cleanMText(e.text), h, e.rectWidth > 0 ? e.rectWidth / sp.wf : e.rectWidth);
       const ap = e.attachmentPoint || 1;
       const col = (ap - 1) % 3, row = Math.floor((ap - 1) / 3);
