@@ -126,13 +126,7 @@ function init() {
     if (!ed.cycleSnap(e.shiftKey ? -1 : 1)) return;
     e.preventDefault(); e.stopPropagation();
   }, true);
-  // OSNAP düğmesi: sağ tık → ayarlar
-  document.addEventListener('contextmenu', (e) => {
-    if (!e.target.closest?.('[data-toggle="osnap"]')) return;
-    e.preventDefault(); openSettings('osnap');
-  });
-  const b = document.querySelector('[data-toggle="osnap"]');
-  if (b) b.title = t('Nesne yakalama (F3) — sağ tık: yakalama türleri (OSNAP)');
+  // OSNAP düğmesi sağ tık menüsü (türler + ayarlar): src/ext/statusbar.js (Ü1.9)
 }
 if (typeof window !== 'undefined' && typeof document !== 'undefined') setTimeout(init, 0);
 

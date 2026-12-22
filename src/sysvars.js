@@ -376,7 +376,7 @@ export const BUILTIN_SYSVARS = {
     set: (v, c) => { if (c.editor) c.editor.polarDist = v; drafting(c); },
   },
   SHORTCUTMENU: {
-    type: 'int', scope: 'registry', init: 0, min: 0, max: 31,
+    type: 'int', scope: 'registry', init: 11, min: 0, max: 31, // Ü1.9: AutoCAD varsayılanı 11 (1 + 2 + 8)
     desc: t('Sağ tık: 0 = her yerde Enter (boşta son komutu tekrarlar); 1/2/4/8 bağlam menüleri; 16 süreye bağlı (hızlı tık Enter, uzun basış menü)'),
   },
   SHORTCUTMENUDURATION: {

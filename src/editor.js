@@ -267,7 +267,13 @@ export class Editor {
   rightClick(e, pressMs) {
     const st = { tool: !!this.tool, options: /\[[^\]]+\]/.test(this.tool?.prompt || ''), selection: this.sel.size > 0, pressMs, duration: SYSVARS.get('SHORTCUTMENUDURATION') ?? SHORTCUTMENUDURATION_DEFAULT };
     const act = rightClickAction(SYSVARS.get('SHORTCUTMENU') ?? SHORTCUTMENU_DEFAULT, st);
-    if (act === 'defer') { this._rcDown = { t: performance.now(), id: e?.pointerId }; return; }
+    if (act === 'defer') { // Ü1.9: süre dolunca menü basılıyken açılır (AutoCAD); bırakınca ayrıca Enter olmaz
+      const down = { t: performance.now(), id: e?.pointerId };
+      this._rcDown = down;
+      if (st.duration > 0) down.timer = setTimeout(() => { if (this._rcDown === down) this.rightClick(e, st.duration); }, st.duration);
+      return;
+    }
+    if (this._rcDown?.timer) clearTimeout(this._rcDown.timer);
     this._rcDown = null;
     if (act === 'menu' && this.app.canvasMenu?.(e, st)) return;
     this.enter();
