@@ -189,3 +189,108 @@ test('8: katman yerine başka nesnenin tutamacı verilirse ekleme reddedilir (R2
     for (const layer of [0x8B, 0x1F, 0xFFFFFF]) assert.throws(() => new C(bytes).addLine({ x: 0, y: 0, z: 0 }, { x: 1, y: 1, z: 0 }, { layer }), /Katman tutamacı/);
   }
 });
+
+// ---------------------------------------------------------------- 2, 3, 6) kayıt akışı (src/ext/dwginplace.js; işçi, masaüstü ve pencereler sahte)
+const during = { fn: null, calls: 0 };
+globalThis.Worker = class {
+  postMessage(m) {
+    during.calls++;
+    (async () => {
+      const L = await getLib(); const fn = during.fn; during.fn = null;
+      const r = await quiet(() => saveInplace(m.inplace.src, m.inplace.ops, { lib: L }));
+      await fn?.(); this.onmessage({ data: { id: m.id, ok: true, inplace: r } });
+    })();
+  }
+  terminate() {}
+};
+/** Uygulama taklidi: choose(başlık, düğmeler) → tıklanacak düğmenin metni; pick: kaydetme penceresinde seçilen yol */
+async function app0(bytes = R2018, { path = 'C:/x/a.dwg', choose = () => null, pick = null, onSave = null } = {}) {
+  const ui = await import('../src/ext/dwginplace.js');
+  const doc = new CadDocument(); doc.load(await parse(bytes), 'a.dwg');
+  const A = { doc, ui, app: { fileName: 'a.dwg', filePath: path, savePath: null }, saves: [], dialogs: [], toasts: [], project: {} };
+  const h = (tag, props, ...kids) => ({ tag, props, kids });
+  const text = (n) => (n == null ? '' : typeof n === 'string' ? n : (n.kids || []).map(text).join(' '));
+  const buttons = (n, out = []) => { if (n?.tag === 'button') out.push(n); (n?.kids || []).forEach((k) => buttons(k, out)); return out; };
+  globalThis.window = { desktop: { saveFile: async (o) => { A.saves.push(o); await onSave?.(A); return o.path || pick; } } };
+  const inits = registry.inits; registry.inits = []; // yalnız bu eklentinin akışı: diğer eklentilerin arayüz kurulumu çalışmaz
+  setHost({ app: A.app, doc, modelDoc: doc, h, toast: (m, err) => A.toasts.push([m, !!err]), project: () => A.project,
+    openDlg: (build) => new Promise((resolve) => {
+      const f = { kids: [], append(...k) { this.kids.push(...k); } }; build(f, resolve, () => {});
+      const bs = buttons(f); A.dialogs.push({ title: text(f.kids[0]), text: text(f), buttons: bs.map(text), primary: bs.filter((b) => /primary/.test(b.props.class)).map(text) });
+      const want = choose(text(f.kids[0]), bs.map(text)); const b = bs.find((x) => text(x) === want); if (b) b.props.onclick(); else resolve(null);
+    }) });
+  registry.inits = inits;
+  return A;
+}
+const readBack = async (bytes) => { const d = new CadDocument(); d.load(await parse(bytes), 'b.dwg'); return d; };
+const linesAt = (doc, x) => [...doc.items.values()].filter((it) => it.e.type === 'LINE' && it.e.startPoint.x === x).length;
+
+test('2: kayıt sürerken yapılan düzenleme "kaydedildi" sayılmaz ve sonraki kayıtta yazılır', async () => {
+  const A = await app0(); const [a] = A.doc.addEntities('x', [LINE(1001)]);
+  during.fn = () => { A.doc.addEntities('x', [LINE(2002)]); A.doc.modifyIds('x', [a], (e) => { e.endPoint = { x: 7, y: 7, z: 0 }; }); };
+  assert.equal(await A.ui.saveBackDwg(), true);
+  assert.equal(A.saves.length, 1);
+  const first = await readBack(A.saves[0].data); assert.equal(linesAt(first, 1001), 1); assert.equal(linesAt(first, 2002), 0);
+  assert.equal(A.doc.dirty, true, 'yazılmayan düzenleme var'); assert.ok(A.toasts.some(([m, e]) => e && /dosyada YOK/.test(m)));
+  const p = planInplace(A.doc, A.doc._dwgInplace); assert.deepEqual(p.counts, { modify: 1, add: 1, delete: 0 });
+  await A.ui.saveBackDwg();
+  const second = await readBack(A.saves[1].data); assert.equal(linesAt(second, 1001), 1); assert.equal(linesAt(second, 2002), 1);
+  assert.deepEqual([...second.items.values()].find((it) => it.e.startPoint?.x === 1001).e.endPoint, { x: 7, y: 7, z: 0 });
+  assert.equal(A.doc.dirty, false);
+  // değişiklik yoksa üçüncü kayıt işlem üretmez; geri al → silme planlanır, yinele → yeniden aynı
+  assert.equal(planInplace(A.doc, A.doc._dwgInplace).ops.length, 0);
+  A.doc.undo(); A.doc.undo(); assert.deepEqual(planInplace(A.doc, A.doc._dwgInplace).counts, { modify: 1, add: 0, delete: 1 });
+  A.doc.redo(); A.doc.redo(); assert.equal(planInplace(A.doc, A.doc._dwgInplace).ops.length, 0);
+});
+
+test('2: kaydetme penceresi açıkken yapılan düzenleme de korunur', async () => {
+  const A = await app0(R2018, { path: null, pick: 'C:/x/b.dwg', onSave: (x) => x.doc.addEntities('x', [LINE(2002)]) });
+  A.doc.addEntities('x', [LINE(1001)]);
+  await A.ui.saveBackDwg();
+  assert.equal(A.doc.dirty, true); assert.equal(planInplace(A.doc, A.doc._dwgInplace).counts.add, 1);
+});
+
+test('2: aynı anda ikinci kayıt başlamaz; kayıt sırasında başka çizim açılırsa hiçbir şey yazılmaz', async () => {
+  const A = await app0(); A.doc.addEntities('x', [LINE(1)]); const n = during.calls;
+  const one = A.ui.saveBackDwg(); assert.equal(await A.ui.saveBackDwg(), true); await one;
+  assert.equal(during.calls, n + 1); assert.equal(A.saves.length, 1);
+  const B = await app0(); B.doc.addEntities('x', [LINE(1)]); const other = await parse(R2000, 'c.dwg');
+  during.fn = () => { B.doc.load(other, 'c.dwg'); B.app.fileName = 'c.dwg'; B.app.filePath = 'C:/x/c.dwg'; };
+  await B.ui.saveBackDwg();
+  assert.equal(B.saves.length, 0); assert.equal(B.doc._dwgSrc.version, 'AC1015'); assert.ok(B.toasts.some(([m, e]) => e && /başka bir çizim/.test(m)));
+});
+
+test('2: yazım hatası bildirilir, çizim kaydedilmemiş kalır; .vcad açılınca önceki DWG baytları bırakılır', async () => {
+  const err = console.error; console.error = () => {};
+  try {
+    const A = await app0(R2018, { onSave: () => { throw new Error('EBUSY'); } }); A.doc.addEntities('x', [LINE(1)]);
+    assert.equal(await A.ui.saveBackDwg(), true); assert.equal(A.doc.dirty, true); assert.ok(A.toasts.some(([m, e]) => e && /EBUSY/.test(m)));
+    A.doc.loadNative(A.doc.toNative(), 'a.dwg'); assert.equal(A.doc._dwgSrc, null); assert.equal(A.ui.inplaceState(A.doc).ok, false);
+  } finally { console.error = err; }
+});
+
+test('3a: DXF kayıt yolu DWG için kullanılmaz: .dxf dosyasının üzerine DWG baytları yazılmaz', async () => {
+  const A = await app0(R2018, { path: null, pick: 'C:/x/a.dwg' }); A.app.savePath = 'C:/x/a_rev.dxf'; A.doc.addEntities('x', [LINE(1)]);
+  await A.ui.saveBackDwg();
+  assert.equal(A.saves[0].path, null, 'yol sorulmalı'); assert.equal(A.saves[0].defaultName, 'a.dwg');
+  assert.equal(A.app.savePath, 'C:/x/a_rev.dxf'); assert.equal(A.app.filePath, 'C:/x/a.dwg');
+  await A.ui.saveBackDwg(); assert.equal(A.saves[1].path, 'C:/x/a.dwg');
+  const B = await app0(R2018, { path: 'C:/x/proje.vcad', pick: null }); await B.ui.saveBackDwg(); assert.equal(B.saves[0].path, null);
+});
+
+test('3b: DWG kaydı app.savePath\'i değiştirmez (sonraki DXF kaydı DWG\'nin üzerine yazmaz); Farklı kaydet özgün dosyayı bırakır', async () => {
+  const A = await app0(R2018, { pick: 'C:/y/yeni.dwg' }); A.doc.addEntities('x', [LINE(1)]);
+  await A.ui.saveBackDwg(); assert.equal(A.app.savePath, null); assert.equal(A.saves[0].path, 'C:/x/a.dwg');
+  await A.ui.saveBackDwg({ saveAs: true }); assert.equal(A.saves[1].path, null);
+  assert.equal(A.app.filePath, 'C:/y/yeni.dwg'); assert.equal(A.app.fileName, 'yeni.dwg');
+  await A.ui.saveBackDwg(); assert.equal(A.saves[2].path, 'C:/y/yeni.dwg', 'Farklı kaydet sonrası özgün dosyaya yazılmaz');
+});
+
+test('6: denenmemiş sürüm (R2010/R2013): varsayılan yedek yazıcı, yerinde kayıt açık seçimle ve yeni dosya adıyla', async () => {
+  const mark = (A) => { A.doc._dwgSrc.version = 'AC1027'; };
+  const A = await app0(); mark(A); A.doc.addEntities('x', [LINE(1)]); await A.ui.saveBackDwg();
+  assert.equal(A.saves.length, 0); assert.equal(A.dialogs.length, 1); assert.match(A.dialogs[0].title, /denenmedi/); assert.deepEqual(A.dialogs[0].primary, ['Yedek yazıcıyla DWG (R2000) kaydet']);
+  assert.equal(A.doc.dirty, true);
+  const B = await app0(R2018, { pick: 'C:/x/kopya.dwg', choose: (_t, bs) => bs.find((b) => /Yine de yerinde/.test(b)) }); mark(B); B.doc.addEntities('x', [LINE(1)]); await B.ui.saveBackDwg();
+  assert.equal(B.saves.length, 1); assert.equal(B.saves[0].path, null, 'özgün dosyanın üzerine sessizce yazılmaz');
+});

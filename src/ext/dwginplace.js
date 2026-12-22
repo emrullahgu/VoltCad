@@ -8,9 +8,11 @@
 // Ctrl+S bağlantısı: ext-api registerSaveHandler; main.js'te runSaveHandlers çağrısı (docs/features/dwg-yerinde.md §Bağlantı).
 // AutoCAD / ODA ile açma doğrulaması henüz SAHİP tarafından yapılmadı (docs/arastirma/2026-12-21-dwg-poc.md §7).
 import { registerCommand, registerAction, registerExportItem, registerSysvar, getSysvar, registerLoadHook, registerSaveHandler, getHost, extData } from '../ext-api.js';
-import { snapshotDoc, planInplace } from '../dwg/inplace/plan.js';
+import { snapshotDoc, planInplace, bindFresh } from '../dwg/inplace/plan.js';
 import { inplaceSupport } from '../dwg/inplace/source.js';
 import { trInplaceMsg } from '../dwg/inplace/messages.js';
+import { normHandle, noteHandle } from '../dxfident.js';
+import { baseName } from '../filename.js';
 import { runDwgOut } from './dwgout.js';
 import { t, tn } from '../i18n.js';
 
@@ -24,18 +26,26 @@ registerSysvar('DWGINPLACE', {
 });
 
 // ---------- açılış: özgün baytlar + anlık görüntü ----------
+const watched = new WeakSet(); // 'load' olayı dinlenen belgeler
+const fresh = new WeakSet();   // yükleme kancası çalışan (yani DWG/DXF'ten açılan) ama 'load' olayı henüz gelmeyen belgeler
 registerLoadHook((db, doc) => {
   if (!doc) return;
   doc._dwgSrc = null; doc._dwgInplace = null;
   const src = db?.dwgSource;
   if (!src) return;
-  const rec = { version: src.version, bytes: src.bytes || null, size: src.size | 0, tooBig: !!src.tooBig, layers: (db.layers || []).map((l) => ({ name: l?.name, handle: l?.handle })) };
-  doc._dwgSrc = rec;
-  if (!rec.bytes) return;
-  // içerik özeti: tüm yükleme kancaları bittikten sonra ('load' olayı)
-  if (typeof doc.on === 'function') {
-    const off = doc.on((k) => { if (k !== 'load') return; off(); try { doc._dwgInplace = snapshotDoc(doc, rec); } catch (err) { console.warn('DWG yerinde kayıt anlık görüntüsü alınamadı', err); } });
-  }
+  doc._dwgSrc = { version: src.version, bytes: src.bytes || null, size: src.size | 0, tooBig: !!src.tooBig, layers: (db.layers || []).map((l) => ({ name: l?.name, handle: l?.handle })) };
+  if (typeof doc.on !== 'function') return;
+  fresh.add(doc);
+  if (watched.has(doc)) return;
+  watched.add(doc);
+  doc.on((k) => {
+    if (k !== 'load') return;
+    // .vcad açılışı (loadNative) yükleme kancalarını çalıştırmaz: önceki DWG'nin baytları yeni çizime taşınmaz
+    if (!fresh.delete(doc)) { doc._dwgSrc = null; doc._dwgInplace = null; return; }
+    if (!doc._dwgSrc?.bytes) return;
+    // içerik imzası: tüm yükleme kancaları bittikten sonra
+    try { doc._dwgInplace = snapshotDoc(doc, doc._dwgSrc); } catch (err) { console.warn('DWG yerinde kayıt anlık görüntüsü alınamadı', err); }
+  });
 });
 
 // ---------- işçi ----------
@@ -47,10 +57,23 @@ function getWorker() {
   worker.onerror = (ev) => { for (const p of pending.values()) p.reject(new Error(ev.message || t('DWG işçisi hatası'))); pending.clear(); worker = null; };
   return worker;
 }
-function call(msg) { return new Promise((resolve, reject) => { const id = ++seq; pending.set(id, { resolve, reject }); getWorker().postMessage({ ...msg, id }); }); }
+/** İşçi çağrısı; süre dolarsa işçi sonlandırılır (takılan yazım arayüzü "kaydediliyor" durumunda bırakmasın) */
+function call(msg, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const id = ++seq;
+    const timer = setTimeout(() => { if (!pending.has(id)) return; const w = worker; worker = null; try { w?.terminate?.(); } catch { /* yok */ } for (const p of [...pending.values()]) p.reject(new Error(t('DWG işçisi süresi içinde yanıt vermedi'))); pending.clear(); }, timeoutMs);
+    timer.unref?.();
+    const done = (fn) => (v) => { clearTimeout(timer); fn(v); };
+    pending.set(id, { resolve: done(resolve), reject: done(reject) });
+    try { getWorker().postMessage({ ...msg, id }); } catch (err) { pending.delete(id); clearTimeout(timer); reject(err); }
+  });
+}
+/** Yazım + dört LibreDWG okuması için üst süre: 2 dk + MB başına 6 sn */
+const timeoutFor = (bytes) => 120000 + Math.ceil(bytes.length / 1048576) * 6000;
 
 const desktop = () => (typeof window !== 'undefined' && window.desktop && typeof window.desktop.saveFile === 'function' ? window.desktop : null);
 const hexOf = (h) => Number(h).toString(16).toUpperCase();
+const isDwgPath = (p) => typeof p === 'string' && /\.dwg$/i.test(p);
 const modelDoc = (H) => H?.modelDoc || H?.doc;
 
 /** Durum: bu çizim için yerinde kayıt mümkün mü (arayüz ve testler için) → {ok, reason?, version?, label?} */
@@ -64,8 +87,8 @@ export function inplaceState(doc) {
   return { ok: true, version: sup.version, label: sup.label, tested: sup.tested };
 }
 
-/** Yedek yazıcıya düşmeden önce bildirim: 'dwg' (R2000 yedek yazıcı) | 'dxf' | null (vazgeç) */
-async function fallbackNotice(H, title, lines, { allowDxf = false } = {}) {
+/** Yedek yazıcıya düşmeden önce bildirim: 'dwg' (R2000 yedek yazıcı) | 'dxf' | 'inplace' (yalnız inplaceLabel verilirse) | null (vazgeç) */
+async function fallbackNotice(H, title, lines, { allowDxf = false, inplaceLabel = null } = {}) {
   const { h } = H;
   return H.openDlg((f, resolve, close) => {
     f.append(h('h2', {}, title),
@@ -75,25 +98,45 @@ async function fallbackNotice(H, title, lines, { allowDxf = false } = {}) {
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
         allowDxf ? h('button', { class: 'btn', type: 'button', onclick: () => { resolve('dxf'); close(); } }, t('DXF 2004 olarak kaydet')) : null,
+        inplaceLabel ? h('button', { class: 'btn', type: 'button', onclick: () => { resolve('inplace'); close(); } }, inplaceLabel) : null,
         h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve('dwg'); close(); } }, t('Yedek yazıcıyla DWG (R2000) kaydet'))));
   });
 }
 
-/** Yedek yola geç: true → kayıt işlendi (ya da vazgeçildi), false → çağıran DXF yazsın */
+/** Yedek yola geç: true → kayıt işlendi (ya da vazgeçildi), false → çağıran DXF yazsın, 'inplace' → kullanıcı yerinde kaydı seçti */
 async function fallback(H, title, lines, opts) {
   const st = extData(KEY, {}); st.last = { date: new Date().toISOString(), ok: false, reason: lines.slice(0, 5) };
   const choice = await fallbackNotice(H, title, lines, opts);
+  if (choice === 'inplace') return choice;
   if (choice === 'dwg') { await runDwgOut(); return true; }
   if (choice === 'dxf') return false;
   return true;
 }
 
+/** Kayıtta eklenen öğe DWG'deki tutamacını alır: canlı varlık + geri al / yinele kayıtları (geri almada eski geçici tutamaç dönmesin) */
+function adoptHandle(doc, id, temp, h) {
+  const fix = (e) => { if (e && normHandle(e.handle) === temp) e.handle = h; };
+  fix(doc.items.get(id)?.e);
+  for (const op of [...(doc.undoStack || []), ...(doc.redoStack || [])]) for (const c of op.changes || []) if (c.id === id) { fix(c.before); fix(c.after); }
+  noteHandle(doc, h); // sonraki yeni varlık bu tutamacı almasın
+}
+
+let saving = false;
 /**
  * Özgün DWG sürümüyle geri kaydet. allowDxf: yedek seçeneklerinde DXF 2004 gösterilsin (Ctrl+S işleyicisinden; seçilirse false döner).
+ * Aynı anda tek kayıt çalışır. Hata olursa bildirilir ve çizim "kaydedilmemiş" kalır.
  * @returns {Promise<boolean>} true: kayıt işlendi / vazgeçildi; false: çağıran DXF 2004 yazmalı
  */
-export async function saveBackDwg({ saveAs = false, allowDxf = false } = {}) {
+export async function saveBackDwg(opts = {}) {
   const H = getHost(); if (!H) return true;
+  if (saving) { H.toast(t('Önceki DWG kaydı sürüyor; bitince yeniden kaydedin'), true); return true; }
+  saving = true;
+  try { return await saveBack(H, opts); } catch (err) {
+    console.error(err); H.toast(t('DWG kaydedilemedi: {msg}', { msg: err?.message || err }), true); return true;
+  } finally { saving = false; }
+}
+
+async function saveBack(H, { saveAs = false, allowDxf = false } = {}) {
   const doc = modelDoc(H);
   const app = H.app || {};
   const st = inplaceState(doc);
@@ -102,12 +145,32 @@ export async function saveBackDwg({ saveAs = false, allowDxf = false } = {}) {
     return fallback(H, t('Yerinde DWG kaydı yapılamıyor'), [st.reason], { allowDxf });
   }
   if ((getSysvar('DWGINPLACE', 1) | 0) === 0) return fallback(H, t('Yerinde DWG kaydı kapalı'), [t('DWGINPLACE = 0: özgün sürümle yerinde kayıt kapatılmış.')], { allowDxf });
-  const plan = planInplace(doc, doc._dwgInplace);
-  if (!plan.ok) return fallback(H, t('Bu değişiklikler yerinde kaydedilemiyor'), [t('Yerinde kayıt şimdilik yalnız şunları destekler: LINE uç noktası değişikliği, sade LINE ekleme, basit varlık silme (model uzayında).'), ...plan.reasons.map(trMsg)], { allowDxf });
-  let bytes = doc._dwgSrc.bytes; let res = null;
+  const src = doc._dwgSrc;
+  const refuse = (p) => fallback(H, t('Bu değişiklikler yerinde kaydedilemiyor'), [t('Yerinde kayıt şimdilik yalnız şunları destekler: LINE uç noktası değişikliği, sade LINE ekleme, basit varlık silme (model uzayında).'), ...p.reasons.map(trMsg)], { allowDxf });
+  let plan = planInplace(doc, doc._dwgInplace);
+  if (!plan.ok) return refuse(plan);
+  if (!st.tested) {
+    // örnek dosyayla sınanmamış sürüm: varsayılan yedek yazıcı; yerinde kayıt yalnız açık onayla ve özgün dosyanın üzerine değil
+    const c = await fallback(H, t('{label} için yerinde kayıt denenmedi', { label: st.label }), [t('Yerinde yazıcı {label} ({version}) biçiminde gerçek bir dosyayla sınanmadı; sonuç yalnız otomatik denetimlerden geçer. Yerinde kaydı seçerseniz dosya adı sorulur; özgün dosyanın üzerine yazmayın.', { label: st.label, version: st.version })],
+      { allowDxf, inplaceLabel: t('Yine de yerinde kaydet (farklı adla)…') });
+    if (c !== 'inplace') return c;
+    saveAs = true;
+    if (doc._dwgSrc !== src) throw new Error(t('Kayıt sırasında başka bir çizim açıldı; DWG yazılmadı'));
+    plan = planInplace(doc, doc._dwgInplace);
+    if (!plan.ok) return refuse(plan);
+  }
+  // Buradan sonra beklemeler var ve çizim düzenlenebilir. Yazılan içerik ŞU ANKİ belgedir: sonraki kaydın dayanacağı görüntü de
+  // şimdi alınır; bekleme sırasındaki düzenlemeler onunla karşılaştırılınca "kaydedilmemiş" görünür.
+  const next = snapshotDoc(doc, src, plan.newItems.map((n) => n.id));
+  const temp = new Map(plan.newItems.map((n) => [n.id, normHandle(doc.items.get(n.id)?.e?.handle)]));
+  // Yol yalnız app.filePath'ten ve yalnız .dwg ise alınır; app.savePath DXF kaydına aittir, burada okunmaz / yazılmaz.
+  const path = !saveAs && isDwgPath(app.filePath) ? app.filePath : null;
+  const name = String(app.fileName || 'cizim').replace(/\.(dwg|dxf|vcad)$/i, '') + '.dwg';
+  let bytes = src.bytes; let res = null;
   if (plan.ops.length) {
     H.toast(t('DWG ({label}) yerinde yazılıyor ve doğrulanıyor…', { label: st.label }));
-    try { res = (await call({ inplace: { src: doc._dwgSrc.bytes, ops: plan.ops } })).inplace; } catch (err) { res = { ok: false, stage: 'worker', reason: err.message }; }
+    try { res = (await call({ inplace: { src: src.bytes, ops: plan.ops } }, timeoutFor(src.bytes))).inplace; } catch (err) { res = { ok: false, stage: 'worker', reason: err.message }; }
+    if (doc._dwgSrc !== src) throw new Error(t('Kayıt sırasında başka bir çizim açıldı; DWG yazılmadı'));
     if (!res?.ok) {
       const lines = [trMsg(res?.reason || '?'), ...(res?.problems || []).slice(0, 8).map(trMsg)];
       return fallback(H, t('Yerinde DWG yazımı doğrulamadan geçmedi'), lines, { allowDxf });
@@ -115,25 +178,27 @@ export async function saveBackDwg({ saveAs = false, allowDxf = false } = {}) {
     bytes = res.bytes;
   }
   // yazım: masaüstünde özgün yola (Farklı kaydet ya da yol yoksa diyalog), web'de kayıt / indirme
-  const name = String(app.fileName || 'cizim.dwg').replace(/\.(dxf|vcad)$/i, '.dwg');
   const filters = [{ name: t('DWG (AutoCAD {label})', { label: st.label }), extensions: ['dwg'] }];
-  let saved = null;
   const D = desktop();
-  if (D) {
-    const path = saveAs ? null : (app.filePath || app.savePath || null);
-    saved = await D.saveFile({ defaultName: name, path, data: bytes, filters, backup: getSysvar('ISAVEBAK', 1) !== 0 });
-    if (saved && typeof saved === 'string') { app.savePath = saved; if (!saveAs || !app.filePath) app.filePath = saved; }
-  } else saved = await H.saveBlob(name, new Blob([bytes], { type: 'application/acad' }), 'application/acad', filters);
+  const saved = D ? await D.saveFile({ defaultName: name, path, data: bytes, filters, backup: getSysvar('ISAVEBAK', 1) !== 0 })
+    : await H.saveBlob(name, new Blob([bytes], { type: 'application/acad' }), 'application/acad', filters);
   if (!saved) return true; // vazgeçildi
-  // yeni varlıklara DWG tutamaçları; yeni anlık görüntü (sonraki kayıt bu dosyaya göre planlanır)
+  if (D && !isDwgPath(saved)) throw new Error(t('dosya adı .dwg ile bitmeli: {path}', { path: saved }));
+  if (doc._dwgSrc !== src) return true; // yazılan dosya önceki çizimindir; yeni açılan çizimin durumuna dokunulmaz
+  if (D) { app.filePath = saved; app.fileName = baseName(saved); } // Farklı kaydet AutoCAD'deki gibi belgeyi yeni dosyaya taşır
+  // yeni varlıklara DWG tutamaçları; sonraki kayıt bu dosyaya göre planlanır
   const byIndex = new Map((res?.added || []).map((a) => [a.index, a.h]));
-  for (const n of plan.newItems) { const it = doc.items.get(n.id); const h = byIndex.get(n.opIndex); if (it?.e && h) it.e.handle = hexOf(h); }
-  doc._dwgSrc.bytes = bytes;
-  try { doc._dwgInplace = snapshotDoc(doc, doc._dwgSrc); } catch { doc._dwgInplace = null; }
-  doc.dirty = false; doc.emit?.('change');
+  const pairs = plan.newItems.map((n) => [n.id, hexOf(byIndex.get(n.opIndex))]);
+  for (const [id, h] of pairs) adoptHandle(doc, id, temp.get(id), h);
+  src.bytes = bytes;
+  doc._dwgInplace = bindFresh(next, pairs);
+  const since = planInplace(doc, doc._dwgInplace);
+  const edited = !since.ok || since.ops.length > 0; // bekleme sırasında düzenlendi: bu dosyada yok
+  doc.dirty = edited; doc.emit?.('change');
   const c = plan.counts;
   const sum = extData(KEY, {}); sum.last = { date: new Date().toISOString(), ok: true, version: st.version, modify: c.modify, add: c.add, delete: c.delete, bytes: bytes.length };
   H.toast(t('DWG ({label}) özgün sürümle kaydedildi: {mod} değişti, {add} eklendi, {del} silindi; diğer nesneler bayt bayt korundu. {note}', { label: st.label, mod: c.modify, add: c.add, del: c.delete, note: INPLACE_VALIDATION_NOTE }));
+  if (edited) H.toast(t('Kayıt sürerken yapılan değişiklikler dosyada YOK; yeniden kaydedin.'), true);
   return true;
 }
 
