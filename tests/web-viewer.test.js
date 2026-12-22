@@ -389,22 +389,22 @@ test('görüntüleyicide tutamaca tıklama, sürükleme ve çift tık araç baş
   const { Editor } = await import('../src/editor.js');
   const make = (viewer) => {
     const log = [], grip = { id: 1, k: 'start', x: 10, y: 10 };
-    const app = { editEntity: () => log.push('düzenle'), showTab: (n) => log.push(n), message() {} };
+    const app = { editEntity: () => log.push('düzenle'), showTab: (n) => log.push(n), message() {}, prompt() {}, onTool: (n) => { if (n) log.push(n); } };
     const ed = Object.assign(Object.create(Editor.prototype), {
-      app, tool: null, drag: null, pointers: new Map(), r: { selection: new Set([1]), toWorld: (x, y) => [x, y], toScreen: (x, y) => [x, y], request() {}, requestOverlay() {} },
+      app, tool: null, drag: null, pointers: new Map(), r: { selection: new Set([1]), view: { s: 1, cx: 0, cy: 0 }, toWorld: (x, y) => [x, y], toScreen: (x, y) => [x, y], request() {}, requestOverlay() {} },
       cursor: [10, 10], canvas: { setPointerCapture() {}, focus() {} },
       local: (e) => [e.x, e.y], updateCursor() {}, allGrips: () => [grip], tol: (n) => n, point: () => [10, 10],
       hitTest: () => 1, hitCandidates: () => [{ id: 1 }], boxSelect: () => [], selectionChanged() {},
-      applyGrip: () => log.push('sürükle'), onGripClick: () => { log.push('ESNET'); ed.tool = {}; }, onGripHover: (g) => { if (g) log.push('menü'); },
+      applyGrip: () => log.push('sürükle'), onGripHover: (g) => { if (g) log.push('menü'); },
     });
-    Object.defineProperty(ed, 'doc', { value: { items: new Map([[1, { e: { type: 'LINE', layer: '0' } }]]) } });
+    Object.defineProperty(ed, 'doc', { value: { isLocked: () => false, isVisible: () => true, items: new Map([[1, { e: { type: 'LINE', layer: '0', startPoint: { x: 10, y: 10 }, endPoint: { x: 90, y: 10 } } }]]) } });
     if (viewer) installViewerEdit({ app, editor: ed });
     const ev = (x, y) => ({ x, y, pointerId: 1, button: 0, buttons: 1, pointerType: 'mouse', preventDefault() {} });
     return { ed, log, click: () => { ed.onDown(ev(10, 10)); ed.onUp(ev(10, 10)); }, ev };
   };
   const full = make(false); // denetim: tam düzenleyicide aynı hareket araç başlatır ve çift tık işlenmez
   full.click(); full.ed.onDblClick(full.ev(10, 10));
-  assert.deepEqual(full.log, ['ESNET']);
+  assert.deepEqual(full.log, ['gripmode']); assert.equal(full.ed.tool?.name, 'gripmode');
   const v = make(true);
   v.ed.onMove(v.ev(10, 10));
   v.click(); v.click(); v.ed.onDblClick(v.ev(10, 10));
@@ -418,8 +418,8 @@ test('durum çubuğu özelleştirme menüsü görüntüleyicinin gizlediği dü�
   const { HIDDEN_STATUS_ITEMS } = await import('../src/viewer/app.js');
   const { customizable } = await import('../src/ext/statusbar.js');
   const { STATUS_ITEMS } = await import('../src/cmdline/statusbar.js');
-  assert.deepEqual([...HIDDEN_STATUS_ITEMS].sort(), ['dyn', 'ortho', 'otrack', 'pick', 'polar', 'qp', 'snap']);
-  assert.deepEqual(customizable(STATUS_ITEMS, HIDDEN_STATUS_ITEMS).map((x) => x.id), ['coords', 'grid', 'osnap', 'lwt', 'bg']);
+  assert.deepEqual([...HIDDEN_STATUS_ITEMS].sort(), ['dyn', 'ortho', 'otrack', 'pick', 'polar', 'qp', 'snap', 'ws']);
+  assert.deepEqual(customizable(STATUS_ITEMS, HIDDEN_STATUS_ITEMS).map((x) => x.id), ['coords', 'grid', 'osnap', 'lwt', 'cycle', 'bg']);
   assert.equal(customizable(STATUS_ITEMS, undefined), STATUS_ITEMS, 'tam düzenleyicide hepsi');
 });
 

@@ -234,7 +234,8 @@ const TEXT = [
   { key: 'contents', cat: 'text', label: t('İçerik'), kind: 'text', get: (e) => e.text ?? '', set: (e, v) => { e.text = v; } }, TSTYLE,
   { key: 'justify', cat: 'text', label: tc('özellik', 'Hizalama'), kind: 'enum', get: justKey, opts: (c, e) => JUST.filter(([k]) => !/^[35],/.test(k) || (e && justKey(e) === k)),
     // hizalama noktası yerinde kalır, yazı kayar (AutoCAD paleti)
-    set: (e, v) => { const [ha, va] = v.split(',').map(Number), p = { ...textAnchor(e) }; e.halign = ha; e.valign = va; e.startPoint = p; e.endPoint = ha || va ? { ...p } : { x: 0, y: 0 }; } },
+    // aynı hizalama yeniden yazılırsa dokunulmaz: Hizalı / Sığdır iki noktayla tanımlıdır, tek noktaya indirmek yazıyı bozar
+    set: (e, v) => { if (v === justKey(e)) return; const [ha, va] = v.split(',').map(Number), p = { ...textAnchor(e) }; e.halign = ha; e.valign = va; e.startPoint = p; e.endPoint = ha || va ? { ...p } : { x: 0, y: 0 }; } },
   { key: 'height', cat: 'text', label: t('Yükseklik'), kind: 'num', unit: 'L', get: (e) => e.textHeight, set: (e, v) => { e.textHeight = v; }, valid: pos },
   { key: 'rotation', cat: 'text', label: t('Dönme açısı'), kind: 'num', unit: 'deg', get: (e, c) => deg360((e.rotation || 0) - c.ua), set: (e, v, c) => { e.rotation = v / R2D + c.ua; }, valid: fin },
   { key: 'widthFactor', cat: 'text', label: t('Genişlik faktörü'), kind: 'num', get: (e) => e.xScale || 1, set: (e, v) => { e.xScale = v; }, valid: pos },

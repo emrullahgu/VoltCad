@@ -38,6 +38,7 @@ body.voltcad-viewer #fileGroup > :not(:first-child),
 body.voltcad-viewer [data-toggle="snap"], body.voltcad-viewer [data-toggle="polar"],
 body.voltcad-viewer [data-toggle="otrack"], body.voltcad-viewer [data-toggle="dyn"],
 body.voltcad-viewer [data-toggle="ortho"], body.voltcad-viewer [data-xtoggle="pick"], body.voltcad-viewer [data-xtoggle="qp"],
+body.voltcad-viewer [data-xtoggle="ws"],
 body.voltcad-viewer .vc-qp, body.voltcad-viewer #stAnno,
 body.voltcad-viewer .tabs .tab:not([data-tab="layers"]):not([data-tab="props"]):not([data-tab="find"]) { display: none !important; }
 body.voltcad-viewer #tab-props input, body.voltcad-viewer #tab-props select, body.voltcad-viewer #tab-props textarea,

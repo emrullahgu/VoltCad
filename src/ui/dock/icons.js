@@ -32,6 +32,8 @@ const P = {
   'x-count': '<path d="M5 4v16M9 4v16M13 4v16M17 4v16M3 16 19 8"/>',
   'x-oda': '<path d="M4 20V4h16v16h-6M4 20h5M14 20a5 5 0 0 0-5-5v5"/>',
   'x-blockify': '<path d="M12 3 20 7.500v9L12 21l-8-4.500v-9zM12 12l8-4.500M12 12 4 7.500M12 12v9"/>',
+  'x-blocks': '<rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><circle cx="16.500" cy="16.500" r="3.500"/>',
+  'x-precheck': '<rect x="5" y="4" width="14" height="17" rx="1"/><path d="M9 2.500h6v3H9zM8.500 14l2.500 2.500 4.500-5.500"/>',
   'x-compare': '<rect x="3" y="5" width="11" height="11"/><rect x="10" y="9" width="11" height="11" stroke-dasharray="2 2"/>',
   'x-gecmis': '<circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="9" r="2"/><path d="M6 8v8M15 10c-5 1-9 2-9 6"/>',
   'x-messages': '<path d="M12 4 2.500 20h19z"/><path d="M12 10v5M12 17.500v.01"/>',
