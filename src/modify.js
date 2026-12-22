@@ -4,7 +4,7 @@ import { transformEntity, normalizeOcs } from './document.js';
 import { curveOf, nearestParam, intersectCurveSegs, offsetCurve } from './curves.js';
 import { offsetEntities } from './offset2d.js';
 import { overkillPlan } from './overkill.js';
-import { registry as EXT } from './ext-api.js';
+import { registry as EXT, getHost } from './ext-api.js';
 
 const TAU = Math.PI * 2;
 const clone = (o) => structuredClone(o);
@@ -509,6 +509,11 @@ export function purgeInfo(doc, keepLayers = []) {
   const use = (n) => { if (n && !usedBlocks.has(n)) { usedBlocks.add(n); visit(doc.blocks.get(n)?.entities || []); } };
   const visit = (list) => { for (const e of list) { usedLayers.add(e.layer); if (e.type === 'INSERT' || e.type === 'DIMENSION') use(e.name); if ((e.type === 'MULTILEADER' || e.type === 'MLEADER') && e._ml) { use(e._ml.ins?.name); use(e._ml.block); } } }; // d3b/annot: yerel MLEADER içerik bloğu
   visit(doc.order.map((id) => doc.items.get(id).e));
+  // pafta belgesi blok / katman tablolarını modelle paylaşır: model ve bütün paftalar da taranır (yoksa kullanılan tanım silinirdi)
+  const md = getHost()?.modelDoc;
+  const root = md && md !== doc && md.blocks === doc.blocks ? md : doc;
+  if (root !== doc) visit([...root.items.values()].map((it) => it.e));
+  for (const L of root.layouts || []) if (L._doc !== doc) visit(L._doc ? [...L._doc.items.values()].map((it) => it.e) : L.entities || []);
   const layers = [...doc.layers.keys()].filter((n) => !usedLayers.has(n) && n.toUpperCase() !== 'DEFPOINTS');
   const blocks = [...doc.blocks.keys()].filter((n) => !usedBlocks.has(n) && !/^\*(model|paper)_space/i.test(n));
   return { layers, blocks };

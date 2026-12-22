@@ -1,12 +1,14 @@
 // Ü3.9 BEDIT — blok tanımını yerinde düzenleme (dinamik parametreler hariç). Saf mantık, DOM yok.
-// Arayüz: src/ext/blocks.js (BEDIT / BSAVE / BCLOSE) · Belge: docs/features/blocks.md · Testler: tests/block-bedit.test.js
+// Oturum .vcad'e de yazılır (sessionToNative): açıkken kaydedilen / kurtarılan dosyada oturum sürer, kopyalar çizime karışmaz.
+// Arayüz: src/ext/blocks.js (BEDIT / BSAVE / BCLOSE) · Belge: docs/features/blocks.md · Testler: tests/block-tools.test.js, tests/block-ext.test.js
 //
 // Yöntem (AutoCAD REFEDIT'in "çalışma kümesi" fikri; kod alınmadı):
 //   1) Başlat: tanımın nesneleri kopyalanır, seçilen eklemenin dönüşümüyle çizime konur ve "_bedit" anahtarıyla işaretlenir
 //      (tek geri alma adımı). Eşit olmayan ölçekli / aynalı eklemede yalnız öteleme uygulanır (geometri bozulmasın).
 //      Aynı bloğun eklemeleri oturum boyunca çizimde gizlenir (ilkel süzgeci; veri değişmez).
-//   2) Kullanıcı olağan araçlarla düzenler. Çalışma kümesi = işaretli nesneler + oturum başladıktan sonra eklenen nesneler
-//      (kopyalanan işaretli nesne işareti taşır).
+//   2) Kullanıcı olağan araçlarla düzenler. Çalışma kümesi = işaretli nesneler. Üyelik her yerel adımda izlenir (trackChanges):
+//      yalnız ekleme yapan ya da yalnız küme nesnesi silen adımın yeni nesneleri kümeye girer; küme DIŞI bir nesneyi silip
+//      yerine parça koyan adımın (KOPAR, X…) parçaları çizimde kalır. Kopya işareti taşır. Uzak eş adımları izlenmez.
 //   3) Kaydet: küme ters dönüşümle blok çerçevesine alınır, tanım değiştirilir, kopyalar silinir (tek geri alma adımı);
 //      tüm eklemeler yeniden çizilir. Kapat (kaydetmeden): kopyalar silinir, tanım değişmez.
 import { mul, translate, rotate, scale } from '../geometry.js';
@@ -62,17 +64,54 @@ export function planStart(doc, name, o = {}) {
     ids.push(id);
     changes.push({ id, before: null, after: e });
   }
-  const session = { key, name, M, Mi, inPlace, insId: o.insId ?? null, ids, startIds: new Set(doc.items.keys()), attdefTags: attdefList(blk).map((a) => a.tag) };
+  const session = { key, name, M, Mi, inPlace, insId: o.insId ?? null, ids, members: new Set(ids), attdefTags: attdefList(blk).map((a) => a.tag) };
   return { session, changes };
 }
 
-/** Çalışma kümesi: işaretli nesneler + oturum sonrası eklenenler (sıra: çizim sırası) */
+/** Nesne oturumun çalışma kümesinde mi (members: işareti düşmüş üyeler için yedek, ör. eşin güncellediği kopya) */
+const isMember = (session, id, e) => e?._bedit === session.key || session.members.has(id);
+
+/**
+ * document.commit öncesi (registerTxHook before): bu adımda eklenen nesnelerin kümeye girip girmeyeceğini işaretler.
+ * changes yerinde düzenlenir.
+ */
+export function trackChanges(doc, session, changes) {
+  const live = (c) => doc.items.get(c.id)?.e;
+  const outside = changes.some((c) => c.after == null && live(c) && !isMember(session, c.id, live(c)));
+  for (const c of changes) {
+    if (c.after == null) continue;
+    const cur = live(c);
+    if (cur) { if (isMember(session, c.id, cur) && c.after._bedit !== session.key) c.after = { ...c.after, _bedit: session.key }; continue; }
+    if (c.after._bedit !== session.key) {
+      if (outside) continue;
+      c.after = { ...c.after, _bedit: session.key };
+    }
+    session.members.add(c.id);
+  }
+}
+
+/** Oturumun .vcad kaydı ve geri kurulması (nesneler _bedit işaretiyle dosyadadır) */
+export const sessionToNative = (s) => ({ v: 1, key: s.key, name: s.name, M: [...s.M], Mi: [...s.Mi], inPlace: !!s.inPlace, attdefTags: [...s.attdefTags] });
+export function sessionFromNative(doc, d) {
+  const mat = (m) => Array.isArray(m) && m.length === 6 && m.every(Number.isFinite);
+  if (!d || typeof d.key !== 'string' || !d.key || !doc.blocks.has(d.name) || !mat(d.M) || !mat(d.Mi)) return null;
+  const s = { key: d.key, name: d.name, M: d.M, Mi: d.Mi, inPlace: !!d.inPlace, insId: null, ids: [], members: new Set(), attdefTags: (Array.isArray(d.attdefTags) ? d.attdefTags : []).map(String) };
+  s.ids = workingSet(doc, s);
+  s.members = new Set(s.ids);
+  return s;
+}
+/** Oturumu olmayan artık işaretleri kaldırır (nesneler olağan çizim nesnesi olur) */
+export function clearMarks(doc, keepKey = null) {
+  for (const it of doc.items.values()) if (it.e?._bedit && it.e._bedit !== keepKey) delete it.e._bedit;
+}
+
+/** Çalışma kümesi (sıra: çizim sırası) */
 export function workingSet(doc, session) {
   const out = [];
   for (const id of doc.order) {
     const it = doc.items.get(id);
     if (!it) continue;
-    if (it.e?._bedit === session.key || (!session.startIds.has(id) && !it.e?._bedit)) out.push(id);
+    if (isMember(session, id, it.e)) out.push(id);
   }
   return out;
 }
@@ -101,7 +140,7 @@ export function planSave(doc, session) {
   return { def, before: blk, changes, count: entities.length, tagsChanged };
 }
 
-/** Kaydetmeden kapatma planı: kopyaların (işaretli nesneler) silinmesi; oturumda eklenen yeni nesneler de silinir */
+/** Kaydetmeden kapatma planı: çalışma kümesi (kopyalar + oturumda çizilip kümeye giren nesneler) silinir; başka nesneye dokunulmaz */
 export function planDiscard(doc, session) {
   const ids = workingSet(doc, session);
   return { changes: ids.map((id) => ({ id, before: clone(doc.items.get(id).e), after: null })) };

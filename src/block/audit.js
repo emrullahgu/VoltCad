@@ -11,7 +11,7 @@
 // Arayüz: src/ext/blocks.js · Testler: tests/block-audit.test.js
 import { runHygiene, commitHygiene, reportRows } from '../hygiene.js';
 import { blockNameOk } from '../ops.js';
-import { attdefList, syncChanges, commitBlocks, userBlocks } from './core.js';
+import { attdefList, syncChanges, commitBlocks, userBlocks, dropEntities } from './core.js';
 import { combineOps, isGroupOpen } from '../undomem.js';
 import { t, N_ } from '../i18n.js';
 
@@ -107,7 +107,7 @@ export function auditFix(doc, o = {}) {
   // döngü: aynı bloktaki kaldırılacak dizinler birlikte (büyükten küçüğe)
   const cut = new Map();
   for (const i of issues) if (i.code === 'cycle') { if (!cut.has(i.block)) cut.set(i.block, new Set()); cut.get(i.block).add(i.index); }
-  for (const [n, idx] of cut) { const b = defOf(n); setDef(n, { ...b, entities: (b.entities || []).filter((_, k) => !idx.has(k)) }); fixedBlocks += idx.size; }
+  for (const [n, idx] of cut) { const b = defOf(n); setDef(n, dropEntities(b, (_, k) => idx.has(k))); fixedBlocks += idx.size; }
   for (const i of issues) if (i.code === 'badBase') { const b = defOf(i.block); setDef(i.block, { ...b, basePoint: { x: 0, y: 0, z: 0 } }); fixedBlocks++; }
   const changes = [];
   const missing = new Map();
@@ -115,7 +115,7 @@ export function auditFix(doc, o = {}) {
   for (const [n, ids] of missing) changes.push(...syncChanges(doc, n, { ids, blk: defOf(n), keepOrphans: true }));
   if (blockChanges.size || changes.length) {
     const top = st[st.length - 1];
-    commitBlocks(doc, label, [...blockChanges.values()], changes, { onRestore: o.onRestore });
+    commitBlocks(doc, label, [...blockChanges.values()], changes, { onRestore: o.onRestore, model: o.model });
     if (st[st.length - 1] !== top) ops.push(st[st.length - 1]);
   }
   const hy = runHygiene(doc, AUDIT_OPTS, {});

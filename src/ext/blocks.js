@@ -17,13 +17,15 @@
 //   audit      AUDIT, DENETLE                      denetim raporu + onarım
 //   blockprops BLOCKPROPS, BLOKOZELLIK             blok tanımı özellikleri (açıklama, birim, parçalanabilir…)
 // Çekirdek B / BLOCK, I / INSERT, PU / PURGE takma adları editor.js'te kalır (entegrasyon noktası: belge "Entegrasyon").
-import { registerCommand, registerAction, registerMenuItem, registerTab, registerExploder, registerPrimFilter, getHost } from '../ext-api.js';
+import { registerCommand, registerAction, registerMenuItem, registerTab, registerExploder, registerPrimFilter, registerTxHook,
+  registerLoadHook, registerNativeHook, getHost } from '../ext-api.js';
 import {
   planBlock, planInsert, commitBlocks, makeAttdef, tagError, belowPoint, attdefList, attributedBlocks, userBlocks, reorderAttdefs, updateAttdef,
-  removeAttdef, syncChanges, insertAttribs, editAttribs, blockNameError, suggestName, blockUsage, explodeGuard, withBlockProps, blockDeps, allocId,
+  removeAttdef, insertAttribs, editAttribs, blockNameError, suggestName, blockUsage, explodeGuard, withBlockProps, blockDeps, allocId,
+  findBlockName, syncAllChanges, changeCount, trackTag, insertValuesFor, editNum,
 } from '../block/core.js';
-import { planStart, planSave, planDiscard, workingSet } from '../block/bedit.js';
-import { wblockNative, wblockDxf, wblockFileName } from '../block/wblock.js';
+import { planStart, planSave, planDiscard, workingSet, trackChanges, sessionToNative, sessionFromNative, clearMarks } from '../block/bedit.js';
+import { wblockNative, wblockDxf, wblockAllDxf, wblockFileName } from '../block/wblock.js';
 import { purgePreview, purgeApply, PURGE_KINDS } from '../block/purge.js';
 import { auditReport, auditFix, ISSUE_LABELS } from '../block/audit.js';
 import { blockPreviewSvg, UNIT_NAMES } from '../palettes.js';
@@ -71,15 +73,48 @@ registerTab({ key: 'blocks', label: t('Bloklar'), render: (el) => renderPalette(
 // parçalanamaz blok (BLOCK diyaloğu "Parçalanabilir" kapalı): X / EXPLODE ve INSERT "Parçala" reddeder
 registerExploder('INSERT', (doc, e) => explodeGuard(doc, e));
 // BEDIT oturumunda düzenlenen bloğun eklemeleri gizlenir (çizim verisi değişmez)
-registerPrimFilter((e, prims, doc) => (S.bedit && doc === S.bedit.doc && e?.type === 'INSERT' && e.name === S.bedit.name ? [] : undefined));
+registerPrimFilter((e, prims, doc) => (e?.type === 'INSERT' && doc === S.bedit?.doc && e.name === S.bedit.name && alive(S.bedit) ? [] : undefined));
+// BEDIT çalışma kümesi: her yerel adımda üyelik izlenir (uzak eş adımlarında bu kanca çalışmaz)
+registerTxHook({ before: (doc, changes) => { if (S.bedit?.doc === doc && alive(S.bedit)) trackChanges(doc, S.bedit, changes); } });
+// Başka çizim açılınca oturum biter (uygulamada tek CadDocument vardır, dosya onun içine yüklenir). Açık oturumla
+// kaydedilmiş ya da kurtarılmış .vcad'de oturum kaldığı yerden sürer.
+registerLoadHook((db, doc) => { endSession(doc); });
+registerNativeHook({
+  key: 'bedit',
+  save: (doc) => { const s = S.bedit; if (!s || s.model !== doc || !alive(s)) return undefined; const L = s.doc === doc ? null : (doc.layouts || []).find((x) => x._doc === s.doc); return { ...sessionToNative(s), ...(L ? { space: L.name } : {}) }; },
+  load: (doc, data) => { endSession(doc); if (doc === getHost()?.modelDoc) resumeSession(doc, data); },
+});
 
 // ---------------- durum ----------------
+const RECENT_KEY = 'voltcad.blocks.recent'; // S'den önce: loadRecent modül yüklenirken çalışır
 const S = { bedit: null, lastIns: null, lastAttdef: null, recent: loadRecent(), palEl: null };
-const RECENT_KEY = 'voltcad.blocks.recent';
 function loadRecent() { try { const v = JSON.parse(globalThis.localStorage?.getItem(RECENT_KEY) || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, 10) : []; } catch { return []; } }
 function pushRecent(name) { S.recent = [name, ...S.recent.filter((n) => n !== name)].slice(0, 10); try { globalThis.localStorage?.setItem(RECENT_KEY, JSON.stringify(S.recent)); } catch { /* yok say */ } }
 
+// ---------------- BEDIT oturumunun geçerliliği ----------------
+/** Oturum, başladığı yüklemeye mi ait: load / loadNative geri alma yığınını yeniler (kanca çalışmasa da ikinci güvence) */
+const alive = (s) => !!s && s.model.undoStack === s.stack;
+/** Geçerli oturum ya da null (bayat oturum düşürülür) */
+function session() { if (S.bedit && !alive(S.bedit)) S.bedit = null; return S.bedit; }
+/** doc'a yeni dosya yükleniyor: ona ait oturum ve önceki çizimden anımsananlar bırakılır */
+function endSession(doc) {
+  if (S.bedit && (S.bedit.model === doc || S.bedit.doc === doc)) S.bedit = null;
+  if (doc === getHost()?.modelDoc) { S.lastIns = null; S.lastAttdef = null; }
+}
+function resumeSession(doc, data) {
+  const L = data?.space ? (doc.layouts || []).find((x) => x.name === data.space) : null;
+  const d = L ? doc.paperDoc(L) : data?.space ? null : doc;
+  const s = d ? sessionFromNative(d, data) : null;
+  clearMarks(doc, s?.key);
+  if (!s) return;
+  S.bedit = { ...s, doc: d, model: doc, stack: doc.undoStack };
+  rebuildBlockRefs(d, [s.name]);
+  setTimeout(() => { if (!session()) return; if (S.palEl) renderPalette(S.palEl); getHost()?.toast?.(t('Dosya blok düzenleyici açıkken kaydedilmiş: "{name}" düzenlemesi sürüyor — BSAVE ya da BCLOSE ile bitirin', { name: s.name })); }, 0);
+}
+
 // ---------------- yardımcılar ----------------
+/** Model belgesi (pafta sekmesindeyken de): blok / katman tabloları ortaktır, kullanım model + paftalarda aranır */
+const modelOf = (ed) => { const m = getHost()?.modelDoc; return m && m.blocks === ed.doc.blocks ? m : ed.doc; };
 const msg = (s, err = false) => { const H = getHost(); if (H?.app?.message) H.app.message(s, err); else H?.toast?.(s, err); };
 const fmt = (v, d = 4) => (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d });
 const num = (s, def = 0) => { const v = parseNum(String(s ?? '')); return Number.isFinite(v) ? v : def; };
@@ -150,8 +185,8 @@ async function blockDialog(ed, st0 = null) {
       row(t('Ad'), nameIn, h('datalist', { id: 'vc-blk-names' }, ...userBlocks(doc).map((n) => h('option', { value: n })))),
       h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:4px 18px' },
         h('fieldset', {}, h('legend', {}, t('Baz noktası')),
-          row('X', h('input', { type: 'text', value: fmt(st.base[0]), style: 'width:8em', oninput: (e) => { st.base[0] = num(e.target.value, st.base[0]); } })),
-          row('Y', h('input', { type: 'text', value: fmt(st.base[1]), style: 'width:8em', oninput: (e) => { st.base[1] = num(e.target.value, st.base[1]); } })),
+          row('X', h('input', { type: 'text', value: editNum(st.base[0]), style: 'width:8em', oninput: (e) => { st.base[0] = num(e.target.value, st.base[0]); } })),
+          row('Y', h('input', { type: 'text', value: editNum(st.base[1]), style: 'width:8em', oninput: (e) => { st.base[1] = num(e.target.value, st.base[1]); } })),
           h('button', { class: 'btn small', type: 'button', onclick: () => { resolve({ pick: 'base' }); close(); } }, t('Noktayı seç ⌖'))),
         h('fieldset', {}, h('legend', {}, t('Nesneler')),
           h('p', { class: 'muted', style: 'margin:2px 0' }, tn('{n} nesne seçili', st.ids.length)),
@@ -172,13 +207,16 @@ async function blockDialog(ed, st0 = null) {
   if (r.pick === 'base') { const p = await askPoint(ed, t('BLOK — baz noktasını belirtin')); if (p) st.base = [p[0], p[1]]; blockDialog(ed, st); return; }
   if (r.pick === 'objects') { const ids = await askSel(ed, t('BLOK — nesneleri seçin, Enter ile bitirin')); if (ids) st.ids = ids; blockDialog(ed, st); return; }
   let redefine = false;
-  if (doc.blocks.has(st.name)) {
-    if (!(await H.confirm(t('Blok yeniden tanımlansın mı?'), t('"{name}" bloğu zaten var. Yeniden tanımlanırsa bütün eklemeleri güncellenir.', { name: st.name }), t('Yeniden tanımla')))) { blockDialog(ed, st); return; }
+  const old = findBlockName(doc, st.name); // büyük/küçük harf duyarsız: "kapi" var olan "KAPI"yı yeniden tanımlar
+  if (old != null) {
+    const dyn = doc.blocks.get(old)._vis?.states?.length ? ' ' + t('Blok dinamik: görünürlük durumları kaldırılır.') : '';
+    if (!(await H.confirm(t('Blok yeniden tanımlansın mı?'), t('"{name}" bloğu zaten var. Yeniden tanımlanırsa bütün eklemeleri güncellenir.', { name: old }) + dyn, t('Yeniden tanımla')))) { blockDialog(ed, st); return; }
     redefine = true;
   }
   const p = planBlock(doc, { ...st, redefine, props: ed.newEntityProps(), newId: () => allocId(doc) });
   if (p.error) { msg(p.error, true); blockDialog(ed, st); return; }
-  commitBlocks(doc, t('Blok tanımla: {name}', { name: st.name }), [{ name: st.name, before: p.before, after: p.def }], p.changes, { onRestore: onRestore(ed) });
+  st.name = p.name;
+  commitBlocks(doc, t('Blok tanımla: {name}', { name: st.name }), [{ name: st.name, before: p.before, after: p.def }], p.changes, { onRestore: onRestore(ed), model: modelOf(ed) });
   ed.sel.clear(); if (p.insId != null) ed.sel.add(p.insId);
   refresh(ed);
   pushRecent(st.name);
@@ -186,17 +224,17 @@ async function blockDialog(ed, st0 = null) {
 }
 
 // ---------------- INSERT diyaloğu ----------------
-function defaultIns(doc) {
+function defaultIns(doc, forced = null) {
   const names = userBlocks(doc);
   const last = S.lastIns;
-  const name = last?.name && doc.blocks.has(last.name) ? last.name : S.recent.find((n) => doc.blocks.has(n)) || names[0] || '';
-  return { pickPoint: true, x: 0, y: 0, sx: 1, sy: 1, sz: 1, uniform: true, rotDeg: 0, explode: false, repeat: false, unitScale: true, values: {}, ...(last || {}), name };
+  const name = forced && doc.blocks.has(forced) ? forced : last?.name && doc.blocks.has(last.name) ? last.name : S.recent.find((n) => doc.blocks.has(n)) || names[0] || '';
+  return { pickPoint: true, x: 0, y: 0, sx: 1, sy: 1, sz: 1, uniform: true, rotDeg: 0, explode: false, repeat: false, unitScale: true, values: {}, ...(last || {}), name, values: insertValuesFor(last, name) };
 }
 async function insertDialog(ed, preset = null) {
   const H = getHost(), { h } = H, doc = ed.doc;
   const names = userBlocks(doc);
   if (!names.length) { msg(t('Çizimde blok tanımı yok — önce BLOCKDLG ile blok tanımlayın'), true); return; }
-  const st = { ...defaultIns(doc), ...(preset || {}) };
+  const st = { ...defaultIns(doc, preset?.name), ...(preset || {}) };
   let filter = '';
   const r = await withDlg('wide', (f, resolve, close) => {
     const listEl = h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;max-height:42vh;overflow:auto' });
@@ -213,7 +251,7 @@ async function insertDialog(ed, preset = null) {
     };
     const renderSide = () => {
       const blk = doc.blocks.get(st.name);
-      const u = blockUsage(doc).get(st.name);
+      const u = blockUsage(modelOf(ed)).get(st.name);
       prevEl.replaceChildren(previewEl(doc, st.name, 160), h('div', { class: 'muted', style: 'font-size:12px' },
         tn('{n} nesne', blk?.entities?.length || 0) + (u ? ' · ' + tn('{n} ekleme', u.model + u.layouts) : '') + (blk?.units ? ' · ' + t('birim: {u}', { u: UNIT_NAMES[blk.units] ?? blk.units }) : '')
         + (blk?.explodable === false ? ' · ' + t('parçalanamaz') : '') + (blk?.description ? ' · ' + blk.description : '')));
@@ -221,7 +259,7 @@ async function insertDialog(ed, preset = null) {
       attEl.replaceChildren(...(defs.length ? [h('b', {}, t('Öznitelik değerleri')), ...defs.map((a) => row(a.prompt || a.tag,
         h('input', { type: 'text', value: st.values[a.tag] ?? a.value, oninput: (e) => { st.values[a.tag] = e.target.value; } })))] : []));
     };
-    const numIn = (key, w = '6em') => h('input', { type: 'text', value: fmt(st[key]), style: `width:${w}`, oninput: (e) => { st[key] = num(e.target.value, st[key]); } });
+    const numIn = (key, w = '6em') => h('input', { type: 'text', value: editNum(st[key]), style: `width:${w}`, oninput: (e) => { st[key] = num(e.target.value, st[key]); } });
     const chk = (key, label, title = '') => h('label', { class: 'chk', title }, h('input', { type: 'checkbox', checked: !!st[key], onchange: (e) => { st[key] = e.target.checked; } }), ' ', label);
     renderList(); renderSide();
     f.append(
@@ -316,8 +354,8 @@ async function attdefDialog(ed) {
         h('fieldset', {}, h('legend', {}, t('Yazı')),
           row(t('Hizalama'), h('select', { onchange: (e) => { st.halign = +e.target.value; } }, ...[[0, t('Sol')], [1, t('Orta')], [2, t('Sağ')], [4, t('Ortala')]].map(([v, l]) => h('option', { value: v, selected: st.halign === v }, l)))),
           row(t('Yazı stili'), h('select', { onchange: (e) => { st.styleName = e.target.value; } }, h('option', { value: '' }, '—'), ...styles.map((s) => h('option', { value: s, selected: s === st.styleName }, s)))),
-          row(t('Yükseklik'), h('input', { type: 'text', value: fmt(st.height), style: 'width:7em', oninput: (e) => { st.height = num(e.target.value, st.height); } })),
-          row(t('Açı (°)'), h('input', { type: 'text', value: fmt(st.rotDeg), style: 'width:7em', oninput: (e) => { st.rotDeg = num(e.target.value, 0); } })))),
+          row(t('Yükseklik'), h('input', { type: 'text', value: editNum(st.height), style: 'width:7em', oninput: (e) => { st.height = num(e.target.value, st.height); } })),
+          row(t('Açı (°)'), h('input', { type: 'text', value: editNum(st.rotDeg), style: 'width:7em', oninput: (e) => { st.rotDeg = num(e.target.value, 0); } })))),
       err,
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
@@ -346,7 +384,7 @@ async function eattedit(ed) {
   if (!rows.length) { msg(t('Bu eklemede düzenlenecek öznitelik yok'), true); return; }
   const layers = [...doc.layers.keys()];
   const r = await withDlg('wide', (f, resolve, close) => {
-    const cell = (a, key, w = '7em') => h('input', { type: 'text', value: key === 'value' ? a.value : fmt(a[key]), style: `width:${w}`, oninput: (ev) => { a[key] = key === 'value' ? ev.target.value : num(ev.target.value, a[key]); a._dirty = true; } });
+    const cell = (a, key, w = '7em') => h('input', { type: 'text', value: key === 'value' ? a.value : editNum(a[key]), style: `width:${w}`, oninput: (ev) => { a[key] = key === 'value' ? ev.target.value : num(ev.target.value, a[key]); a._dirty = true; } });
     f.append(
       h('h2', {}, t('Öznitelikleri düzenle (EATTEDIT) — {name}', { name: e.name })),
       h('div', { style: 'overflow:auto;max-height:55vh' }, h('table', { class: 'count-table' },
@@ -375,7 +413,7 @@ async function battmanDialog(ed, startName = null) {
   const names = userBlocks(doc);
   if (!names.length) { msg(t('Çizimde blok tanımı yok'), true); return; }
   let name = startName || (() => { const e = doc.items.get([...ed.sel][0])?.e; return e?.type === 'INSERT' && doc.blocks.has(e.name) ? e.name : null; })() || attributedBlocks(doc)[0] || names[0];
-  let draft = doc.blocks.get(name), renames = {}, selTag = null, applyRefs = true, error = '';
+  let draft = doc.blocks.get(name), renames = {}, md = modelOf(ed), selTag = null, applyRefs = true, error = '';
   const reset = (n) => { name = n; draft = doc.blocks.get(n); renames = {}; selTag = attdefList(draft)[0]?.tag || null; error = ''; };
   reset(name);
   const r = await withDlg('wide', (f, resolve, close) => {
@@ -387,13 +425,15 @@ async function battmanDialog(ed, startName = null) {
         try {
           const old = selTag;
           draft = updateAttdef(draft, old, p);
-          if (p.tag != null && p.tag.toUpperCase() !== old.toUpperCase()) { const orig = Object.keys(renames).find((k) => renames[k] === old) || old; renames[orig] = p.tag.toUpperCase(); selTag = p.tag.toUpperCase(); }
+          const next = p.tag != null ? p.tag.trim().toUpperCase() : old;
+          if (next !== old.toUpperCase()) renames = trackTag(renames, old, next);
+          if (p.tag != null) selTag = next;
           error = '';
         } catch (err) { error = err.message; }
         render();
       };
       const modeChk = (k, label) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!cur?.modes[k], onchange: (e) => patch({ modes: { [k]: e.target.checked } }) }), ' ', label);
-      const usage = blockUsage(doc).get(name);
+      const usage = blockUsage(md).get(name);
       f.replaceChildren(
         h('h2', {}, t('Öznitelik yöneticisi (BATTMAN)')),
         row(t('Blok'), h('select', { onchange: (e) => { reset(e.target.value); render(); } }, ...names.map((n) => h('option', { value: n, selected: n === name }, n + (attdefList(doc.blocks.get(n)).length ? ` (${attdefList(doc.blocks.get(n)).length})` : '')))),
@@ -408,12 +448,12 @@ async function battmanDialog(ed, startName = null) {
             h('div', { class: 'row', style: 'gap:4px;flex-wrap:wrap' },
               h('button', { class: 'btn small', type: 'button', disabled: !cur, onclick: () => move(-1) }, t('Yukarı ▲')),
               h('button', { class: 'btn small', type: 'button', disabled: !cur, onclick: () => move(1) }, t('Aşağı ▼')),
-              h('button', { class: 'btn small', type: 'button', disabled: !cur, onclick: () => { draft = removeAttdef(draft, selTag); selTag = attdefList(draft)[0]?.tag || null; render(); } }, t('Kaldır'))),
+              h('button', { class: 'btn small', type: 'button', disabled: !cur, onclick: () => { draft = removeAttdef(draft, selTag); renames = trackTag(renames, selTag, null); selTag = attdefList(draft)[0]?.tag || null; render(); } }, t('Kaldır'))),
             cur ? h('fieldset', {}, h('legend', {}, t('Seçili öznitelik')),
               row(t('Etiket'), h('input', { type: 'text', value: cur.tag, style: 'width:10em', onchange: (e) => patch({ tag: e.target.value }) })),
               row(t('İstem'), h('input', { type: 'text', value: cur.prompt, style: 'width:10em', onchange: (e) => patch({ prompt: e.target.value }) })),
               row(t('Varsayılan'), h('input', { type: 'text', value: cur.value, style: 'width:10em', onchange: (e) => patch({ value: e.target.value }) })),
-              row(t('Yükseklik'), h('input', { type: 'text', value: fmt(cur.def.textHeight || cur.def.text?.textHeight || 2.5), style: 'width:6em', onchange: (e) => patch({ height: num(e.target.value, 0) }) })),
+              row(t('Yükseklik'), h('input', { type: 'text', value: editNum(cur.def.textHeight || cur.def.text?.textHeight || 2.5), style: 'width:6em', onchange: (e) => patch({ height: num(e.target.value, 0) }) })),
               modeChk('invisible', t('Görünmez')), modeChk('constant', t('Sabit')), modeChk('verify', t('Doğrula')), modeChk('preset', t('Ön ayarlı'))) : null,
             error ? h('p', { style: 'color:var(--err,#f66)' }, error) : null,
             h('label', { class: 'chk', style: 'margin-top:8px' }, h('input', { type: 'checkbox', checked: applyRefs, onchange: (e) => { applyRefs = e.target.checked; } }), ' ', t('Değişiklikleri mevcut eklemelere uygula (eşitle)')))),
@@ -428,19 +468,20 @@ async function battmanDialog(ed, startName = null) {
   const before = doc.blocks.get(name);
   if (r.sync) { syncBlocks(ed, [name]); return; }
   const changed = draft !== before;
-  const ch = applyRefs ? syncChanges(doc, name, { blk: draft, renames }) : [];
-  if (!changed && !ch.length) { msg(t('BATTMAN: değişiklik yok')); return; }
-  commitBlocks(doc, t('Öznitelik yöneticisi: {name}', { name }), changed ? [{ name, before, after: draft }] : [], ch, { onRestore: onRestore(ed) });
+  const per = applyRefs ? syncAllChanges(md, name, { blk: draft, renames }) : new Map();
+  const n = changeCount(per);
+  if (!changed && !n) { msg(t('BATTMAN: değişiklik yok')); return; }
+  commitBlocks(doc, t('Öznitelik yöneticisi: {name}', { name }), changed ? [{ name, before, after: draft }] : [], per.get(doc) || [], { onRestore: onRestore(ed), model: md, linked: per });
   refresh(ed);
-  msg(t('"{name}" öznitelikleri güncellendi', { name }) + (ch.length ? ' · ' + tn('{n} ekleme eşitlendi', ch.length) : ''));
+  msg(t('"{name}" öznitelikleri güncellendi', { name }) + (n ? ' · ' + tn('{n} ekleme eşitlendi', n) : ''));
 }
 function syncBlocks(ed, names) {
-  const doc = ed.doc;
-  const ch = names.flatMap((n) => syncChanges(doc, n));
-  if (!ch.length) { msg(t('ATTSYNC: eklemeler zaten tanımlarla aynı')); return; }
-  doc.commit(t('Öznitelikleri eşitle'), ch);
+  const doc = ed.doc, md = modelOf(ed);
+  const per = syncAllChanges(md, names), n = changeCount(per); // model + bütün paftalar (antet blokları çoğunlukla paftadadır)
+  if (!n) { msg(t('ATTSYNC: eklemeler zaten tanımlarla aynı')); return; }
+  commitBlocks(doc, t('Öznitelikleri eşitle'), [], per.get(doc) || [], { onRestore: onRestore(ed), model: md, linked: per });
   refresh(ed);
-  msg(tn('ATTSYNC: {n} ekleme eşitlendi', ch.length));
+  msg(tn('ATTSYNC: {n} ekleme eşitlendi', n));
 }
 function attsync(ed) {
   const doc = ed.doc;
@@ -451,7 +492,7 @@ function attsync(ed) {
 // ---------------- BEDIT ----------------
 async function bedit(ed) {
   const H = getHost(), { h } = H, doc = ed.doc;
-  if (S.bedit) { msg(t('Blok düzenleyici zaten açık: "{name}" — BSAVE / BCLOSE', { name: S.bedit.name }), true); return; }
+  if (session()) { msg(t('Blok düzenleyici zaten açık: "{name}" — BSAVE / BCLOSE', { name: S.bedit.name }), true); return; }
   const selIns = [...ed.sel].map((id) => [id, doc.items.get(id)?.e]).filter(([, e]) => e?.type === 'INSERT' && doc.blocks.has(e.name));
   let name = null, ins = null, insId = null;
   if (selIns.length === 1) { [insId, ins] = selIns[0]; name = ins.name; }
@@ -475,16 +516,23 @@ async function bedit(ed) {
   }
   startBedit(ed, name, ins, insId);
 }
+/** Kaydet / kapat için geçerli oturum: yoksa ya da başka alandaysa ileti verip null döner */
+function sessionHere(ed) {
+  const s = session();
+  if (!s) { msg(t('Blok düzenleyici açık değil (BEDIT)'), true); return null; }
+  if (ed.doc !== s.doc) { msg(t('Blok düzenleyici başka bir alanda (model / pafta) açık — o sekmeye geçin'), true); return null; }
+  return s;
+}
 function bsave(ed) {
-  const s = S.bedit;
-  if (!s) { msg(t('Blok düzenleyici açık değil (BEDIT)'), true); return false; }
-  if (ed.doc !== s.doc) { msg(t('Blok düzenleyici başka bir çizimde açık'), true); return false; }
+  const s = sessionHere(ed);
+  if (!s) return false;
   const p = planSave(s.doc, s);
   if (p.error) { msg(p.error, true); return false; }
   const doc = s.doc;
   S.bedit = null;
   rebuildBlockRefs(doc, [s.name]);
   commitBlocks(doc, t('Blok kaydet: {name}', { name: s.name }), [{ name: s.name, before: p.before, after: p.def }], p.changes, {
+    model: s.model,
     onRestore: (side) => { if (side === 'undo') { S.bedit = s; rebuildBlockRefs(doc, [s.name]); } else { S.bedit = null; rebuildBlockRefs(doc, [s.name]); } setTimeout(() => refresh(ed), 0); },
   });
   refresh(ed);
@@ -492,8 +540,8 @@ function bsave(ed) {
   return true;
 }
 async function bclose(ed) {
-  const s = S.bedit;
-  if (!s) { msg(t('Blok düzenleyici açık değil (BEDIT)'), true); return; }
+  const s = sessionHere(ed);
+  if (!s) return;
   const H = getHost(), { h } = H;
   const choice = await withDlg(null, (f, resolve, close) => {
     f.append(h('h2', {}, t('Blok düzenleyiciyi kapat')), h('p', {}, t('"{name}" bloğundaki değişiklikler kaydedilsin mi?', { name: s.name })),
@@ -502,7 +550,7 @@ async function bclose(ed) {
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve('discard'); close(); } }, t('Kaydetme')),
         h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve('save'); close(); } }, t('Kaydet'))));
   });
-  if (!choice) return;
+  if (!choice || session() !== s) return;
   if (choice === 'save') { bsave(ed); return; }
   const doc = s.doc;
   const p = planDiscard(doc, s);
@@ -526,7 +574,7 @@ async function wblockDialog(ed, st0 = null) {
       h('h2', {}, t('Dosyaya yaz (WBLOCK)')),
       h('fieldset', {}, h('legend', {}, t('Kaynak')),
         radio('block', t('Blok'), !names.length), h('select', { disabled: !names.length, onchange: (e) => { st.name = e.target.value; st.source = 'block'; } }, ...names.map((n) => h('option', { value: n, selected: n === st.name }, n))),
-        radio('objects', tn('Nesneler ({n} seçili)', st.ids.length)), radio('all', t('Tüm çizim (yalnız kullanılan tanımlar)'))),
+        radio('objects', tn('Nesneler ({n} seçili)', st.ids.length)), radio('all', t('Tüm çizim (model + paftalar; yalnız kullanılan tanımlar)'))),
       h('fieldset', {}, h('legend', {}, t('Nesneler için')),
         row(t('Baz noktası'), h('span', {}, `${fmt(st.base[0])}, ${fmt(st.base[1])}`), h('button', { class: 'btn small', type: 'button', onclick: () => { resolve({ pick: 'base' }); close(); } }, t('Seç ⌖'))),
         h('button', { class: 'btn small', type: 'button', onclick: () => { resolve({ pick: 'objects' }); close(); } }, t('Nesne seç ⬚')),
@@ -542,24 +590,28 @@ async function wblockDialog(ed, st0 = null) {
   if (!r) return;
   if (r.pick === 'base') { const p = await askPoint(ed, t('WBLOCK — baz noktası')); if (p) st.base = [p[0], p[1]]; wblockDialog(ed, st); return; }
   if (r.pick === 'objects') { const ids = await askSel(ed, t('WBLOCK — nesneleri seçin, Enter ile bitirin')); if (ids) { st.ids = ids; st.source = 'objects'; } wblockDialog(ed, st); return; }
-  const w = wblockNative(doc, st);
+  const md = modelOf(ed), all = st.source === 'all';
+  if (all && session()) { msg(t('Blok düzenleyici açık: önce BSAVE ya da BCLOSE yapın (düzenleme kopyaları dosyaya yazılmasın)'), true); return; }
+  const w = wblockNative(all ? md : doc, st);
   if (w.error) { msg(w.error, true); return; }
+  if (all && H.project?.()) w.native.panels = H.project(); // pano projesi (.vcad kaydındaki gibi)
   const base = wblockFileName(st, doc.name);
   let path;
   try {
     if (st.format === 'vcad') { const pack = encodeVcad(w.native); path = await H.saveBlob(base + '.vcad', pack.data, pack.mime, [{ name: t('VoltCAD projesi'), extensions: ['vcad'] }]); }
-    else path = await H.saveBlob(base + '.dxf', wblockDxf(w.native, base + '.dxf'), 'application/dxf', [{ name: 'DXF', extensions: ['dxf'] }]);
+    else path = await H.saveBlob(base + '.dxf', all ? wblockAllDxf(md) : wblockDxf(w.native, base + '.dxf'), 'application/dxf', [{ name: 'DXF', extensions: ['dxf'] }]);
   } catch (err) { msg(t('WBLOCK yazılamadı: {msg}', { msg: err.message }), true); return; }
   if (!path) return;
   if (st.source === 'objects' && st.objects === 'delete') { doc.deleteIds(t('WBLOCK: nesneler silindi'), st.ids.filter((id) => doc.items.has(id))); refresh(ed); }
-  msg(t('WBLOCK: {n} nesne, {b} iç blok, {l} katman yazıldı', { n: w.stats.entities, b: w.stats.blocks, l: w.stats.layers }));
+  msg(t('WBLOCK: {n} nesne, {b} iç blok, {l} katman yazıldı', { n: w.stats.entities, b: w.stats.blocks, l: w.stats.layers }) + (w.stats.layouts ? ' · ' + tn('{n} pafta', w.stats.layouts) : ''));
 }
 
 // ---------------- PURGE diyaloğu ----------------
 async function purgeDialog(ed) {
-  const H = getHost(), { h } = H, doc = ed.doc;
-  const ctx = { currentLayer: ed.currentLayer, geometry: true };
-  const pv = purgePreview(doc, ctx);
+  const H = getHost(), { h } = H, md = modelOf(ed);
+  const editing = session()?.name ?? null; // BEDIT'te açık blok ve içindekiler temizlenmez (yoksa BSAVE yapılamazdı)
+  const ctx = { currentLayer: ed.currentLayer, keepBlocks: editing ? [editing] : [] };
+  const pv = purgePreview(md, { ...ctx, geometry: true });
   const sel = Object.fromEntries(PURGE_KINDS.map(({ key }) => [key, new Set(pv.purgeable[key])]));
   let geometry = !!(pv.geometry?.zero || pv.geometry?.emptyText), showInUse = false;
   const r = await withDlg('wide', (f, resolve, close) => {
@@ -583,7 +635,7 @@ async function purgeDialog(ed) {
         showInUse ? h('div', { style: 'overflow:auto;max-height:24vh' }, h('table', { class: 'count-table' },
           h('thead', {}, h('tr', {}, h('th', {}, t('Tür')), h('th', {}, t('Ad')), h('th', {}, t('Neden')))),
           h('tbody', {},
-            ...pv.inUse.blocks.map((b) => h('tr', {}, h('td', {}, t('Blok')), h('td', {}, b.name), h('td', {}, t('{m} model, {l} pafta, {n} iç içe başvuru', { m: b.model, l: b.layouts, n: b.nested })))),
+            ...pv.inUse.blocks.map((b) => h('tr', {}, h('td', {}, t('Blok')), h('td', {}, b.name), h('td', {}, t('{m} model, {l} pafta, {n} iç içe başvuru', { m: b.model, l: b.layouts, n: b.nested }) + (b.name === editing ? ' · ' + t('blok düzenleyicide açık') : '')))),
             ...pv.inUse.layers.map((l) => h('tr', {}, h('td', {}, t('Katman')), h('td', {}, l.name), h('td', {}, reasonTxt[l.reason] || tn('{n} nesne', l.count))))))) : null,
         h('div', { class: 'actions' },
           h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')),
@@ -593,7 +645,7 @@ async function purgeDialog(ed) {
     render();
   });
   if (!r) return;
-  const res = purgeApply(doc, Object.fromEntries(PURGE_KINDS.map(({ key }) => [key, [...sel[key]]])), { currentLayer: ed.currentLayer, geometry, onRestore: onRestore(ed) });
+  const res = purgeApply(md, Object.fromEntries(PURGE_KINDS.map(({ key }) => [key, [...sel[key]]])), { ...ctx, geometry, lead: ed.doc, onRestore: onRestore(ed) });
   refresh(ed);
   if (!res) { msg(t('PURGE: temizlenecek bir şey yok')); return; }
   msg(t('PURGE: {b} blok, {l} katman, {lt} çizgi tipi, {s} yazı stili, {g} nesne temizlendi', { b: res.counts.blocks, l: res.counts.layers, lt: res.counts.linetypes, s: res.counts.textStyles, g: res.geometry }));
@@ -620,7 +672,7 @@ async function auditDialog(ed) {
         h('button', { class: 'btn primary', type: 'button', disabled: !rep.fixable, onclick: () => { resolve({ fix: true }); close(); } }, t('Onar ({n})', { n: rep.fixable }))));
   });
   if (!r?.fix) return;
-  const res = auditFix(doc, { onRestore: onRestore(ed) });
+  const res = auditFix(doc, { onRestore: onRestore(ed), model: modelOf(ed) });
   refresh(ed);
   msg(res ? t('AUDIT: {b} blok düzeltmesi, {e} nesne düzeltmesi — tek adımda geri alınır', { b: res.blocks, e: res.entities }) : t('AUDIT: onarılacak sorun yok'));
 }
@@ -652,7 +704,7 @@ async function blockPropsDialog(ed, name0 = null) {
   const before = doc.blocks.get(name);
   const after = withBlockProps(before, st);
   if (JSON.stringify(after) === JSON.stringify(before)) return;
-  commitBlocks(doc, t('Blok özellikleri: {name}', { name }), [{ name, before, after }], [], { onRestore: onRestore(ed) });
+  commitBlocks(doc, t('Blok özellikleri: {name}', { name }), [{ name, before, after }], [], { onRestore: onRestore(ed), model: modelOf(ed) });
   refresh(ed);
   msg(t('"{name}" özellikleri güncellendi', { name }));
 }
@@ -666,7 +718,7 @@ function renderPalette(el) {
   const btn = (label, title, onclick, cls = 'btn small') => h('button', { class: cls, type: 'button', title, onclick }, label);
   el.replaceChildren();
   el.append(h('div', { class: 'section-title' }, t('Bloklar')));
-  if (S.bedit) {
+  if (session()) {
     el.append(h('div', { class: 'row', style: 'gap:4px;flex-wrap:wrap;padding:6px;border:1px solid var(--accent,#3af);border-radius:4px;margin-bottom:6px' },
       h('b', {}, t('Düzenleniyor: {name}', { name: S.bedit.name })), h('span', { class: 'muted' }, tn('{n} nesne', S.bedit.doc === doc ? workingSet(doc, S.bedit).length : 0)),
       btn(t('Kaydet'), 'BSAVE', () => ed.run('bsave'), 'btn small primary'), btn(t('Kapat'), 'BCLOSE', () => ed.run('bclose'))));
@@ -677,14 +729,14 @@ function renderPalette(el) {
     btn(t('Dosyaya yaz…'), 'WBLOCK', () => ed.run('wblock')), btn(t('Temizle…'), 'PURGEDLG', () => ed.run('purgedlg')), btn(t('Denetle…'), 'AUDIT', () => ed.run('audit'))));
   const names = userBlocks(doc);
   if (!names.length) { el.append(h('p', { class: 'muted' }, t('Çizimde blok tanımı yok.'))); return; }
-  const usage = blockUsage(doc);
+  const usage = blockUsage(H.modelDoc?.blocks === doc.blocks ? H.modelDoc : doc);
   const list = h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:4px;margin-top:6px' });
   const recent = S.recent.filter((n) => doc.blocks.has(n));
   for (const n of [...recent, ...names.filter((x) => !recent.includes(x))].slice(0, 400)) {
     const u = usage.get(n);
     const cnt = u ? u.model + u.layouts : 0;
-    list.append(h('div', { class: 'btn', title: t('{name} — {n} ekleme. Tık: yerleştir (son ayarlar) · Çift tık: INSERT diyaloğu', { name: n, n: cnt }), style: 'display:flex;flex-direction:column;align-items:center;padding:3px;cursor:pointer',
-      onclick: () => { const st = { ...defaultIns(doc), name: n, pickPoint: true }; S.lastIns = st; pushRecent(n); placeTool(ed, st); },
+    list.append(h('div', { class: 'btn', title: t('{name} — {n} ekleme. Tık: yerleştir (son ölçek / açı, varsayılan öznitelikler) · Çift tık: INSERT diyaloğu', { name: n, n: cnt }), style: 'display:flex;flex-direction:column;align-items:center;padding:3px;cursor:pointer',
+      onclick: () => { const st = { ...defaultIns(doc, n), values: {}, pickPoint: true }; /* öznitelikler sorulmadığından bloğun varsayılanlarıyla */ S.lastIns = st; pushRecent(n); placeTool(ed, st); },
       ondblclick: () => insertDialog(ed, { name: n }) },
     previewEl(doc, n, 64), h('span', { style: 'font-size:10px;word-break:break-all;text-align:center' }, (recent.includes(n) ? '★ ' : '') + n),
     h('span', { class: 'row', style: 'gap:2px' },
@@ -695,11 +747,12 @@ function renderPalette(el) {
 }
 function startBedit(ed, name, ins = null, insId = null) {
   const H = getHost(), doc = ed.doc;
-  if (S.bedit) { msg(t('Blok düzenleyici zaten açık: "{name}" — BSAVE / BCLOSE', { name: S.bedit.name }), true); return false; }
+  if (session()) { msg(t('Blok düzenleyici zaten açık: "{name}" — BSAVE / BCLOSE', { name: S.bedit.name }), true); return false; }
+  const md = modelOf(ed);
   const p = planStart(doc, name, { ins, insId, newId: () => allocId(doc) });
   if (p.error) { msg(p.error, true); return false; }
-  const session = { ...p.session, doc };
-  const activate = (on) => { S.bedit = on ? session : null; rebuildBlockRefs(doc, [name]); H.renderer?.request?.(); if (S.palEl) renderPalette(S.palEl); };
+  const sess = { ...p.session, doc, model: md, stack: md.undoStack };
+  const activate = (on) => { S.bedit = on ? sess : null; rebuildBlockRefs(doc, [name]); H.renderer?.request?.(); if (S.palEl) renderPalette(S.palEl); };
   activate(true);
   doc.commit(t('Blok düzenleyici: {name}', { name }), p.changes, { undo: () => activate(false), redo: () => activate(true) });
   ed.sel.clear(); for (const id of p.session.ids) ed.sel.add(id); ed.selectionChanged?.();
@@ -713,5 +766,6 @@ function startBedit(ed, name, ins = null, insId = null) {
 
 // ---------------- test / entegrasyon için ----------------
 /** Etkin BEDIT oturumu (salt okunur bakış) */
-export const beditSession = () => S.bedit;
-export { startBedit as _startBedit, bsave as _bsave, placeOne as _placeOne };
+export const beditSession = () => session();
+export const recentBlocks = () => [...S.recent];
+export { startBedit as _startBedit, bsave as _bsave, bclose as _bclose, placeOne as _placeOne, defaultIns as _defaultIns, purgeDialog as _purgeDialog, battmanDialog as _battmanDialog, blockDialog as _blockDialog };

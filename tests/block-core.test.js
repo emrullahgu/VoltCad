@@ -2,10 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CadDocument } from '../src/document.js';
+import { parseNum, setLang, getLang } from '../src/i18n.js';
 import {
   planBlock, planInsert, commitBlocks, makeAttdef, tagError, attdefList, reorderAttdefs, updateAttdef, removeAttdef, syncChanges,
   insertAttribs, editAttribs, blockNameError, suggestName, blockUsage, blockContains, explodeGuard, withBlockProps, belowPoint,
-  userBlocks, attributedBlocks, blockDeps, flagsOf, modesOf,
+  findBlockName, syncAllChanges, changeCount, trackTag, insertValuesFor, editNum, userBlocks, attributedBlocks, blockDeps, flagsOf, modesOf,
 } from '../src/block/core.js';
 
 const line = (x0, y0, x1, y1, layer = '0') => ({ type: 'LINE', layer, startPoint: { x: x0, y: y0, z: 0 }, endPoint: { x: x1, y: y1, z: 0 } });
@@ -174,4 +175,106 @@ test('Kullanım sayımı, döngü denetimi, bağımlılıklar, listeler, tanım 
   assert.equal('explodable' in b, false);
   assert.equal(b.annotative, true);
   assert.equal(withBlockProps(b, {}).units, undefined);
+});
+
+const vis = (states) => ({ states: states.map((idx, i) => ({ name: 'D' + i, idx })) });
+
+test('INSERT parçala: görünür öznitelik değeri bir kez yazı olur', () => {
+  const d = new CadDocument();
+  d.blocks.set('A', { name: 'A', basePoint: { x: 0, y: 0 }, entities: [line(0, 0, 1, 0), makeAttdef({ tag: 'NO', value: '5', pt: [0, 1] }), makeAttdef({ tag: 'GIZLI', value: 'x', pt: [0, 2], modes: { invisible: true } })] });
+  const r = planInsert(d, 'A', { pt: [0, 0], explode: true, values: { NO: '7' } });
+  assert.deepEqual(r.entities.map((e) => [e.type, e.text]), [['LINE', undefined], ['TEXT', '7']]);
+});
+
+test('Görünürlük durumlu blok: yeniden tanımlama _vis taşımaz; tanım kaldırma / sıralama dizinleri eşler', () => {
+  const { d, ids } = docWith([line(0, 0, 1, 0)]);
+  const A = makeAttdef({ tag: 'A', pt: [0, 0] }), B = makeAttdef({ tag: 'B', pt: [0, 1] });
+  const blk = { name: 'V', basePoint: { x: 0, y: 0 }, entities: [A, line(0, 0, 1, 0), B, line(0, 0, 2, 0)], _vis: vis([[0, 1], [2, 3]]) };
+  d.blocks.set('V', blk);
+  const r = removeAttdef(blk, 'A');
+  assert.deepEqual(r._vis.states.map((s) => s.idx), [[0], [1, 2]]);
+  assert.deepEqual(blk._vis.states[0].idx, [0, 1], 'girdi değişmez');
+  const o = reorderAttdefs(blk, ['B', 'A']);
+  assert.deepEqual([o.entities[0].tag, o.entities[2].tag], ['B', 'A']);
+  assert.deepEqual(o._vis.states.map((s) => s.idx), [[1, 2], [0, 3]], 'A hâlâ ilk durumda');
+  const [insId] = d.addEntities('i', [{ type: 'INSERT', layer: '0', name: 'V', insertionPoint: { x: 0, y: 0 }, xScale: 1, yScale: 1 }]);
+  const p = planBlock(d, { name: 'V', base: [0, 0], ids, objects: 'retain', redefine: true });
+  assert.equal(p.def._vis, undefined);
+  commitBlocks(d, 'V', [{ name: 'V', before: p.before, after: p.def }]);
+  assert.equal(d.items.get(insId).prims.length, 1, 'ekleme yeni içeriği çizer');
+});
+
+test('Blok adı büyük/küçük harf duyarsız: KAPI = kapi; Türkçe ı ayrı', () => {
+  const { d, ids } = docWith([line(0, 0, 1, 0)]);
+  d.blocks.set('KAPI', { name: 'KAPI', entities: [] });
+  d.blocks.set('blok_1', { name: 'blok_1', entities: [] });
+  assert.equal(findBlockName(d, 'kapi'), 'KAPI');
+  assert.equal(findBlockName(d, 'kapı'), null);
+  assert.match(blockNameError(d, 'kapi'), /KAPI/);
+  assert.equal(suggestName(d), 'BLOK_2');
+  const p = planBlock(d, { name: 'kapi', base: [0, 0], ids, redefine: true });
+  assert.deepEqual([p.name, p.def.name, p.insert.name, p.before], ['KAPI', 'KAPI', 'KAPI', d.blocks.get('KAPI')]);
+  d.blocks.set('XR', { name: 'XR', entities: [], _xref: { path: 'a.dwg' } });
+  assert.match(planBlock(d, { name: 'xr', base: [0, 0], ids, redefine: true }).error, /dış başvuru/);
+});
+
+test('ATTSYNC: kaldırılan etiketin değeri yeniden adlandırılana geçmez', () => {
+  const d = new CadDocument();
+  const mk = (tag, y) => makeAttdef({ tag, value: 'vars', pt: [0, y] });
+  const blk = { name: 'S', basePoint: { x: 0, y: 0 }, entities: [mk('A', 0), mk('B', 1)] };
+  d.blocks.set('S', blk);
+  d.addEntities('i', [planInsert(d, 'S', { pt: [0, 0], values: { A: 'oldA', B: 'valB' } }).insert]);
+  let ren = trackTag({}, 'A', null);
+  let nb = removeAttdef(blk, 'A');
+  nb = updateAttdef(nb, 'B', { tag: 'A' }); ren = trackTag(ren, 'B', 'A');
+  assert.deepEqual(ren, { A: null, B: 'A' });
+  assert.deepEqual(syncChanges(d, 'S', { blk: nb, renames: ren })[0].after.attribs.map((a) => [a.tag, a.text]), [['A', 'valB']]);
+  // eklemede B hiç yoksa yeni A eski A'nın değerini almaz
+  const [id2] = d.addEntities('i', [{ ...planInsert(d, 'S', { pt: [9, 0] }).insert, attribs: [{ type: 'ATTRIB', tag: 'A', text: 'oldA', startPoint: { x: 0, y: 0 } }] }]);
+  assert.equal(syncChanges(d, 'S', { blk: nb, renames: ren, ids: [id2] })[0].after.attribs[0].text, 'vars');
+  // takas: A ↔ B
+  let sw = trackTag(trackTag(trackTag({}, 'A', 'T'), 'B', 'A'), 'T', 'B');
+  assert.deepEqual(sw, { A: 'B', B: 'A' });
+});
+
+test('ATTSYNC bütün alanlarda: model + açık + açılmamış pafta, tek geri alma adımı; bloklar her alanda yeniden çizilir', () => {
+  const d = new CadDocument();
+  const blk = { name: 'ANTET', basePoint: { x: 0, y: 0 }, entities: [line(0, 0, 1, 0), makeAttdef({ tag: 'NO', value: '1', pt: [0, 0] })] };
+  d.blocks.set('ANTET', blk);
+  const ins = () => ({ ...planInsert(d, 'ANTET', { pt: [0, 0], values: { NO: 'elle' } }).insert });
+  d.addEntities('m', [ins()]);
+  d.layouts = ['P1', 'P2', 'P3'].map((name, i) => ({ name, viewports: [], entities: i < 2 ? [ins()] : [line(0, 0, 1, 1)] }));
+  const pd = d.paperDoc(d.layouts[0]);
+  const nb = updateAttdef({ ...blk, entities: [...blk.entities, line(0, 0, 3, 3)] }, 'NO', { tag: 'PAFTA_NO' });
+  const per = syncAllChanges(d, 'ANTET', { blk: nb, renames: { NO: 'PAFTA_NO' } });
+  assert.equal(changeCount(per), 3);
+  assert.equal(d.layouts[2]._doc, undefined, 'eklemesi olmayan pafta kurulmaz');
+  commitBlocks(pd, 'BATTMAN', [{ name: 'ANTET', before: blk, after: nb }], per.get(pd), { model: d, linked: per });
+  const all = () => [d, d.layouts[0]._doc, d.layouts[1]._doc].map((x) => [...x.items.values()][0]);
+  assert.deepEqual(all().map((it) => [it.e.attribs[0].tag, it.e.attribs[0].text]), Array(3).fill(['PAFTA_NO', 'elle']));
+  const n = all().map((it) => it.prims.length);
+  assert.ok(n.every((x) => x === n[0]));
+  pd.undo();
+  assert.deepEqual(all().map((it) => it.e.attribs[0].tag), ['NO', 'NO', 'NO']);
+  assert.ok(all().every((it) => it.prims.length === n[0] - 1), 'eski tanım her alanda çizilir');
+  pd.redo();
+  assert.deepEqual(all().map((it) => it.e.attribs[0].tag), ['PAFTA_NO', 'PAFTA_NO', 'PAFTA_NO']);
+});
+
+test('Düzenlenebilir sayı metni gidiş-dönüş (tr / en / fr): 1000 ve üstü', () => {
+  const L0 = getLang();
+  try {
+    for (const lang of ['tr', 'en', 'fr']) {
+      setLang(lang);
+      for (const v of [0, 1000, 12500, -12500.5, 1234567.8912, 0.125, 12.6]) assert.equal(parseNum(editNum(v)), v, `${lang} ${v} "${editNum(v)}"`);
+    }
+    setLang('tr');
+    assert.equal(editNum(12500), '12500');
+    assert.equal(editNum(12500.5), '12500,5');
+  } finally { setLang(L0); }
+});
+
+test('Öznitelik değerleri yalnız aynı blokta anımsanır', () => {
+  assert.deepEqual(insertValuesFor({ name: 'PANO', values: { NO: 'P1' } }, 'PRIZ'), {});
+  assert.deepEqual(insertValuesFor({ name: 'PANO', values: { NO: 'P1' } }, 'PANO'), { NO: 'P1' });
 });

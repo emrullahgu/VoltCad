@@ -22,7 +22,8 @@ import { attribsFor, unitFactor, unitUnconverted } from '../palettes.js';
 import { dependentBlocks, rebuildBlockRefs } from '../arrays.js';
 import { explodeEntity } from '../modify.js';
 import { nameOk } from '../ops.js';
-import { t } from '../i18n.js';
+import { commitAcross } from '../multicommit.js';
+import { t, decimalSep } from '../i18n.js';
 
 const clone = (o) => structuredClone(o);
 const U = (s) => String(s ?? '').trim().toUpperCase();
@@ -38,11 +39,28 @@ export function allocId(doc) {
   return id;
 }
 
+/**
+ * Düzenlenebilir sayı metni: binlik ayırıcısız, dilin ondalık ayırıcısıyla ("12500,5"). Binlikli metin ("12.500")
+ * düzenlenip geri okunduğunda parseNum tek noktayı ondalık sayar ve 12600 yerine 12,6 çıkardı.
+ */
+export const editNum = (v, d = 4) => (Number.isFinite(+v) ? String(+(+v).toFixed(d)).replace('.', decimalSep()) : '');
+
 // ---------------------------------------------------------------- blok tablosu
 /** Kullanıcıya gösterilecek bloklar (sistem / dış başvuru blokları hariç), ada göre sıralı */
 export function userBlocks(doc) {
   return [...doc.blocks.entries()].filter(([n, b]) => !isSystemBlock(n) && !isXref(b) && !b?._countTable)
     .map(([n]) => n).sort((a, b) => a.localeCompare(b, 'tr'));
+}
+
+/** Ad karşılaştırma anahtarı: büyük/küçük harf duyarsız (AutoCAD); Türkçe ı / İ, I / i ile karıştırılmaz ("KAPI" ≠ "kapı") */
+const nameKey = (s) => String(s ?? '').replace(/ı/g, '\uE001').replace(/İ/g, '\uE002').toUpperCase();
+/** Çizimdeki blok adı (birebir, yoksa büyük/küçük harf duyarsız eşleşen) ya da null */
+export function findBlockName(doc, name) {
+  const n = String(name ?? '');
+  if (doc.blocks.has(n)) return n;
+  const k = nameKey(n);
+  for (const x of doc.blocks.keys()) if (nameKey(x) === k) return x;
+  return null;
 }
 
 /** Blok adı denetimi: hata metni ya da null. opts.redefine: var olan ad kabul edilir */
@@ -52,14 +70,16 @@ export function blockNameError(doc, name, { redefine = false } = {}) {
   if (n.trim() !== n) return t('Blok adı boşlukla başlayamaz / bitemez');
   if (isSystemBlock(n)) return t('"*" ile başlayan adlar sistem bloklarına ayrılmıştır');
   if (!nameOk(n)) return t('Geçersiz blok adı (< > / \\ " : ; ? * | = , ` yasak)');
-  if (!redefine && doc.blocks.has(n)) return t('"{name}" adında blok zaten var', { name: n });
+  const old = findBlockName(doc, n);
+  if (old != null && isXref(doc.blocks.get(old))) return t('"{name}" bir dış başvuru; blok olarak tanımlanamaz', { name: old });
+  if (!redefine && old != null) return t('"{name}" adında blok zaten var', { name: old });
   return null;
 }
 
 /** BLOK_1, BLOK_2… ilk boş ad */
 export function suggestName(doc, prefix = 'BLOK_') {
   let i = 1;
-  while (doc.blocks.has(`${prefix}${i}`)) i++;
+  while (findBlockName(doc, `${prefix}${i}`) != null) i++;
   return `${prefix}${i}`;
 }
 
@@ -86,25 +106,39 @@ export function blockContains(blocks, a, b, seen = new Set()) {
   return false;
 }
 
+/** Modelin kurulmuş bütün belgeleri (model + açılmış paftalar); extra: ayrıca etkin belge */
+export function builtDocs(model, extra = null) {
+  return [...new Set([model, ...(model?.layouts || []).map((L) => L._doc), extra].filter(Boolean))];
+}
+/** Blok tanımı değişince ona başvuran nesneleri modelde VE açılmış bütün paftalarda yeniden çizer */
+export function rebuildRefsAll(model, names, extra = null) {
+  for (const d of builtDocs(model, extra)) rebuildBlockRefs(d, names);
+}
+
 /**
  * Blok tablosu + nesne değişikliklerini TEK geri alma adımında uygular.
  * @param {object} doc
  * @param {string} label
  * @param {{name:string, before:object|null, after:object|null}[]} blockChanges  after null → silinir
  * @param {{id, before, after}[]} [changes]
- * @param {{onRestore?: (side:string) => void}} [o]
+ * @param {{onRestore?: (side:string) => void, model?: object, linked?: Map<object, any[]>}} [o]  model: model belgesi (doc
+ *   pafta belgesiyse; tablolar ortaktır); linked: öteki alanların nesne değişiklikleri (belge → değişiklikler), aynı adıma bağlanır
  */
 export function commitBlocks(doc, label, blockChanges, changes = [], o = {}) {
   const names = blockChanges.map((b) => b.name);
   const set = (side) => { for (const b of blockChanges) { const v = b[side]; if (v) doc.blocks.set(b.name, v); else doc.blocks.delete(b.name); } };
-  const rebuild = () => { if (names.length) rebuildBlockRefs(doc, names); };
-  set('after');
-  doc.commit(label, changes, blockChanges.length ? {
+  const model = o.model || doc;
+  const rebuild = () => { if (names.length) rebuildRefsAll(model, names, doc); };
+  const hooks = {
     undo: () => { set('before'); rebuild(); o.onRestore?.('undo'); },
     redo: () => { set('after'); rebuild(); o.onRestore?.('redo'); },
-  } : null);
+  };
+  set('after');
+  const per = new Map([...(o.linked || [])].filter(([d, ch]) => d !== doc && ch?.length));
+  if (per.size) { per.set(doc, changes); commitAcross(doc, per, label, hooks); }
+  else doc.commit(label, changes, blockChanges.length || o.onRestore ? hooks : null);
   rebuild();
-  doc.dirty = true;
+  doc.dirty = true; model.dirty = true;
 }
 
 // ---------------------------------------------------------------- BLOCK (diyalog)
@@ -121,16 +155,33 @@ export function blockProps(o = {}) {
 }
 
 /**
+ * Tanımdan nesne çıkarır. Dinamik bloğun görünürlük durumları (_vis.states[].idx) nesne SIRA NUMARASI tuttuğundan
+ * yeni sıraya göre yeniden eşlenir (yoksa durumlar yanlış nesneyi gösterirdi).
+ * @param {object} blk
+ * @param {(e, i) => boolean} drop
+ */
+export function dropEntities(blk, drop) {
+  const entities = [], to = new Map();
+  (blk.entities || []).forEach((e, i) => { if (drop(e, i)) return; to.set(i, entities.length); entities.push(e); });
+  return remapVis({ ...blk, entities }, to);
+}
+function remapVis(blk, to) {
+  if (!blk._vis?.states) return blk;
+  return { ...blk, _vis: { ...blk._vis, states: blk._vis.states.map((s) => ({ ...s, idx: (s.idx || []).filter((i) => to.has(i)).map((i) => to.get(i)).sort((a, b) => a - b) })) } };
+}
+
+/**
  * BLOCK diyaloğunun planı (belge değişmez).
  * @param {object} doc
  * @param {{name:string, base:number[], ids:any[], objects?:'retain'|'convert'|'delete', redefine?:boolean,
  *          description?, units?, explodable?, scaleUniform?, annotative?, props?:object, newId?:() => any}} o
- * @returns {{error?:string, def?:object, before?:object|null, changes?:any[], insert?:object|null, insId?:any}}
+ * @returns {{error?:string, name?:string, def?:object, before?:object|null, changes?:any[], insert?:object|null, insId?:any}}  name: yazılacak tablo anahtarı
  */
 export function planBlock(doc, o) {
-  const name = String(o.name ?? '');
+  let name = String(o.name ?? '');
   const err = blockNameError(doc, name, { redefine: !!o.redefine });
   if (err) return { error: err };
+  name = findBlockName(doc, name) ?? name; // "kapi" → var olan "KAPI" (yeniden tanımlama aynı anahtara yazılır)
   const ids = (o.ids || []).filter((id) => doc.items.has(id));
   if (!ids.length) return { error: t('Nesne seçilmedi') };
   const base = Array.isArray(o.base) ? o.base : [0, 0];
@@ -141,9 +192,10 @@ export function planBlock(doc, o) {
     if (e.type === 'INSERT' && (e.name === name || blockContains(doc.blocks, e.name, name))) return { error: t('Seçimde "{name}" bloğunun kendisine başvuran ekleme var', { name }) };
   }
   const m = translate(-base[0], -base[1]);
-  const entities = ids.map((id) => { const e = clone(doc.items.get(id).e); freshIdentity(doc, e, { uid: true }); transformEntity(e, m); return e; });
+  const entities = ids.map((id) => { const e = clone(doc.items.get(id).e); freshIdentity(doc, e, { uid: true }); delete e._bedit; transformEntity(e, m); return e; });
   const before = doc.blocks.get(name) || null;
-  const def = { ...(before && o.redefine ? Object.fromEntries(Object.entries(before).filter(([k]) => !['entities', 'basePoint', 'description', 'units', 'explodable', 'scaleUniform', 'annotative'].includes(k))) : {}),
+  // _vis (görünürlük durumları) ve sayım tablosu verisi eski nesne listesine aittir: yeni içerikle taşınmaz
+  const def = { ...(before && o.redefine ? Object.fromEntries(Object.entries(before).filter(([k]) => !['_vis', '_countTable', '_countSig', 'entities', 'basePoint', 'description', 'units', 'explodable', 'scaleUniform', 'annotative'].includes(k))) : {}),
     name, basePoint: { x: 0, y: 0, z: 0 }, entities, ...blockProps(o) };
   const objects = o.objects || 'convert';
   const changes = [];
@@ -157,7 +209,7 @@ export function planBlock(doc, o) {
     insId = (o.newId || (() => allocId(doc)))();
     changes.push({ id: insId, before: null, after: insert });
   }
-  return { def, before, changes, insert, insId };
+  return { name, def, before, changes, insert, insId };
 }
 
 // ---------------------------------------------------------------- INSERT
@@ -202,9 +254,7 @@ export function planInsert(doc, name, o = {}) {
   }
   if (o.explode) {
     if (blk.explodable === false) return { error: t('"{name}" bloğu parçalanamaz olarak tanımlı', { name }) };
-    const parts = explodeEntity(doc, insert) || [];
-    // öznitelik değerleri parçalanınca yazı olarak kalır (AutoCAD'de parçalanan eklemede öznitelik tanımı görünür)
-    for (const a of insert.attribs || []) if (!(a.flags & 1) && a.text) parts.push({ ...clone(a), type: 'TEXT' });
+    const parts = explodeEntity(doc, insert) || []; // görünür öznitelik değerleri çekirdekte yazıya (TEXT) çevrilir
     return { entities: parts.map((p) => { delete p.uid; delete p.handle; return p; }), insert, factor, unitNote };
   }
   return { entities: [insert], insert, factor, unitNote };
@@ -284,7 +334,9 @@ export function reorderAttdefs(blk, tags) {
   const sorted = defs.map((d, i) => ({ d, i })).sort((a, b) => (rank.get(U(a.d.tag)) ?? 1e9 + a.i) - (rank.get(U(b.d.tag)) ?? 1e9 + b.i)).map((x) => x.d);
   const out = ents.slice();
   slots.forEach((s, k) => { out[s] = sorted[k]; });
-  return { ...blk, entities: out };
+  const to = new Map(ents.map((_, i) => [i, i]));
+  slots.forEach((s, k) => to.set(ents.indexOf(sorted[k]), s));
+  return remapVis({ ...blk, entities: out }, to);
 }
 /** Bir tanımı değiştirir: patch {tag?, prompt?, value?, modes?, height?, rotation?, layer?, colorIndex?, lockPosition?} */
 export function updateAttdef(blk, tag, patch) {
@@ -318,8 +370,15 @@ export function updateAttdef(blk, tag, patch) {
 export function removeAttdef(blk, tag) {
   const T = U(tag);
   let done = false;
-  const entities = (blk.entities || []).filter((e) => { if (!done && e?.type === 'ATTDEF' && U(e.tag) === T) { done = true; return false; } return true; });
-  return { ...blk, entities };
+  return dropEntities(blk, (e) => { if (!done && e?.type === 'ATTDEF' && U(e.tag) === T) { done = true; return true; } return false; });
+}
+/**
+ * BATTMAN taslağındaki etiket geçmişi (syncChanges renames): İLK etiket → şimdiki etiket, tanım kaldırıldıysa null.
+ * from: taslaktaki etiket; to: yeni etiket ya da null (kaldır). Yeni nesne döner.
+ */
+export function trackTag(renames, from, to) {
+  const orig = Object.keys(renames).find((k) => renames[k] === U(from)) ?? U(from);
+  return { ...renames, [orig]: to == null ? null : U(to) };
 }
 
 /**
@@ -327,21 +386,25 @@ export function removeAttdef(blk, tag) {
  * tanımdan gelir; tanımı olmayan öznitelik kaldırılır, eksik olan varsayılan değerle eklenir).
  * @param {object} doc
  * @param {string} name
- * @param {{renames?: Object<string,string>, blk?: object, ids?: any[], keepOrphans?: boolean}} [o]  renames: ESKİ → YENİ etiket; blk: henüz uygulanmamış
+ * @param {{renames?: Object<string,string|null>, blk?: object, ids?: any[], keepOrphans?: boolean}} [o]  renames: ESKİ → YENİ etiket (null: tanım kaldırıldı); blk: henüz uygulanmamış
  *   yeni tanım; keepOrphans: tanımı olmayan öznitelikler silinmez, sona eklenir (AUDIT onarımı)
  * @returns {{id, before, after}[]}
  */
 export function syncChanges(doc, name, o = {}) {
   const blk = o.blk || doc.blocks.get(name);
   if (!blk) return [];
-  const ren = new Map(Object.entries(o.renames || {}).map(([a, b]) => [U(a), U(b)]));
+  const ren = new Map(Object.entries(o.renames || {}).map(([a, b]) => [U(a), b == null ? null : U(b)]));
+  const taken = new Set([...ren.values()].filter(Boolean));
   const only = o.ids ? new Set(o.ids) : null;
   const out = [];
   for (const [id, it] of doc.items) {
     const e = it.e;
     if (e?.type !== 'INSERT' || e.name !== name || (only && !only.has(id))) continue;
     const vals = new Map();
-    for (const a of e.attribs || []) { if (!a || a.type === 'ATTDEF') continue; const k = ren.get(U(a.tag)) || U(a.tag); if (!vals.has(k)) vals.set(k, a); }
+    // yeniden adlandırılan etiketin değeri önceliklidir: A kaldırılıp B → A yapılınca yeni A, eski A'nın değerini almaz
+    const own = (e.attribs || []).filter((a) => a && a.type !== 'ATTDEF');
+    for (const a of own) { const k = ren.get(U(a.tag)); if (k && !vals.has(k)) vals.set(k, a); }
+    for (const a of own) { const k = U(a.tag); if (!ren.has(k) && !taken.has(k) && !vals.has(k)) vals.set(k, a); }
     const fresh = attribsFor(blk, e);
     for (const a of fresh) {
       const old = vals.get(U(a.tag));
@@ -355,6 +418,24 @@ export function syncChanges(doc, name, o = {}) {
   }
   return out;
 }
+
+/**
+ * syncChanges bütün alanlarda (model + paftalar): Map(belge → değişiklikler). Uygun eklemesi olan açılmamış pafta
+ * (layout.entities) belge olarak kurulur (paperDoc), böylece değişiklik onun commit hattından geçer.
+ */
+export function syncAllChanges(model, names, o = {}) {
+  const out = new Map();
+  const list = [].concat(names), set = new Set(list);
+  const run = (d) => { const ch = list.flatMap((n) => syncChanges(d, n, o)); if (ch.length) out.set(d, ch); };
+  run(model);
+  for (const L of model.layouts || []) {
+    if (!L._doc && !(L.entities || []).some((e) => e?.type === 'INSERT' && set.has(e.name))) continue;
+    run(model.paperDoc(L));
+  }
+  return out;
+}
+/** Map(belge → değişiklikler) toplamı */
+export const changeCount = (per) => [...per.values()].reduce((s, c) => s + c.length, 0);
 
 // ---------------------------------------------------------------- EATTEDIT
 /** Eklemenin düzenlenebilir öznitelikleri: [{i, tag, prompt, value, height, rotation, layer, colorIndex, invisible}] */
@@ -385,6 +466,9 @@ export function editAttribs(e, edits) {
   }
   return after;
 }
+
+/** Öznitelik değerleri yalnız kendi bloğunda anımsanır: başka bloğa geçince boşalır (yanlış etiket yazılmasın) */
+export const insertValuesFor = (last, name) => (last && last.name === name ? { ...(last.values || {}) } : {});
 
 /** Tanım özellikleri değişikliği (BATTMAN / blok özellikleri): yeni tanım */
 export function withBlockProps(blk, o) {

@@ -5,14 +5,19 @@
 //   block     bir blok tanımı: nesneleri blok çerçevesinde (taban noktası → 0,0); ATTDEF'ler korunur, böylece dosya başka
 //             çizime blok olarak eklendiğinde öznitelikler gelir
 //   objects   seçili nesneler: seçilen baz noktası 0,0 olur
-//   all       tüm model (yalnız kullanılan bloklar / katmanlar / çizgi tipleri / yazı stilleri — AutoCAD "Entire drawing")
-// Yeni dosya yalnız gereken tanımları taşır (iç içe bloklar, katmanlar, çizgi tipleri, yazı stilleri). Nesnelerin UID ve
+//   all       tüm çizim: model + paftalar (pencereleriyle), gruplar, kısıtlar ve eklenti verisi; kullanılmayan blok / katman /
+//             çizgi tipi / yazı stili yazılmaz (AutoCAD "Entire drawing"). doc burada model belgesi olmalıdır.
+// block / objects: yeni dosya yalnız gereken tanımları taşır (iç içe bloklar, katmanlar, çizgi tipleri, yazı stilleri). Nesnelerin UID ve
 // tutamaçları atılır (yeni çizimde yeniden verilir); kaynak çizim değişmez.
 import { translate } from '../geometry.js';
 import { transformEntity, CadDocument } from '../document.js';
 import { VCAD_VERSION } from '../vcad-migrate.js';
 import { writeDxf2004 } from '../dxf2004.js';
 import { blockDeps } from './core.js';
+import { purgeScan } from '../hygiene.js';
+import { dimStyleNames } from './purge.js';
+import { newUid } from '../uid.js';
+import { registry } from '../ext-api.js';
 import { t } from '../i18n.js';
 
 const clone = (o) => structuredClone(o);
@@ -33,11 +38,38 @@ function topRefs(ents) {
   return names;
 }
 
+/** Tüm çizimde yazılmayacak (kullanılmayan) tanımlar */
+function unusedDefs(doc) {
+  const s = purgeScan(doc, { keepStyles: dimStyleNames(doc) });
+  return { blocks: new Set(s.blocks.filter((n) => !/^\*(model|paper)_space/i.test(n))), layers: new Set(s.layers), ltypes: new Set(s.linetypes), textStyles: new Set(s.textStyles) };
+}
+function wholeNative(doc) {
+  const u = unusedDefs(doc);
+  const n = doc.toNative();
+  const native = clone({ ...n, blocks: [...doc.blocks].filter(([k]) => !u.blocks.has(k)).map(([, b]) => b), layers: [...doc.layers].filter(([k]) => !u.layers.has(k)).map(([, L]) => L),
+    ltypes: n.ltypes.filter((x) => !u.ltypes.has(x.key)), textStyles: [...doc.textStyles].filter(([k]) => !u.textStyles.has(k)).map(([, s]) => s) });
+  native.uid = newUid(); // yeni belge; nesne UID'leri kalır (eklenti verisi ve kısıtlar onlara başvurur)
+  native.app = 'VoltCAD'; native.saved = new Date().toISOString();
+  const layouts = native.layouts || [];
+  const entities = native.entities.length + layouts.reduce((s, L) => s + (L.entities?.length || 0), 0);
+  if (!entities) return { error: t('Yazılacak nesne yok') };
+  return { native, stats: { entities, blocks: native.blocks.filter((b) => !/^\*/.test(b.name)).length, layers: native.layers.length, layouts: layouts.length } };
+}
+/** Tüm çizim → DXF: normal DXF kaydının aynısı, yalnız kullanılmayan tanımlar tablolardan geçici olarak çıkarılır */
+export function wblockAllDxf(doc) {
+  const u = unusedDefs(doc);
+  const keep = { blocks: doc.blocks, layers: doc.layers, ltypes: doc.ltypes, textStyles: doc.textStyles };
+  try {
+    for (const k of Object.keys(keep)) doc[k] = new Map([...keep[k]].filter(([n]) => !u[k].has(n)));
+    return writeDxf2004(doc);
+  } finally { Object.assign(doc, keep); }
+}
+
 /**
  * Yeni çizimin yerel (.vcad) nesnesi.
  * @param {object} doc
  * @param {{source:'block'|'objects'|'all', name?:string, ids?:any[], base?:number[], units?:number}} o
- * @returns {{error?:string, native?:object, stats?:{entities:number, blocks:number, layers:number}}}
+ * @returns {{error?:string, native?:object, stats?:{entities:number, blocks:number, layers:number, layouts:number}}}
  */
 export function wblockNative(doc, o) {
   let ents = [];
@@ -56,7 +88,7 @@ export function wblockNative(doc, o) {
     ids.sort((a, c) => (order.get(a) ?? 0) - (order.get(c) ?? 0));
     ents = ids.map((id) => { const c = strip(clone(doc.items.get(id).e)); if (b[0] || b[1]) transformEntity(c, m); return c; });
   } else if (o.source === 'all') {
-    ents = doc.order.map((id) => doc.items.get(id)?.e).filter(Boolean).map((e) => strip(clone(e)));
+    return wholeNative(doc);
   } else return { error: t('Bilinmeyen kaynak: {source}', { source: o.source }) };
   if (!ents.length) return { error: t('Yazılacak nesne yok') };
   // bağımlılıklar
@@ -82,18 +114,21 @@ export function wblockNative(doc, o) {
   }
   const ltypes = [...(doc.ltypes || new Map())].filter(([k]) => ltNames.has(U(k))).map(([key, def]) => ({ key, def: clone(def) }));
   const textStyles = [...(doc.textStyles || new Map())].filter(([k]) => styleNames.has(U(k)) || U(k) === 'STANDARD').map(([, s]) => clone(s));
-  const units = Number.isInteger(o.units) ? o.units : (o.source === 'block' && doc.blocks.get(o.name)?.units) || doc.units || 4;
+  const units = Number.isInteger(o.units) ? o.units : (o.source === 'block' && doc.blocks.get(o.name)?.units) || (doc.units ?? 4); // 0: birimsiz çizim birimsiz kalır
   const native = {
     format: 'voltcad', version: VCAD_VERSION, units, ltscale: doc.ltscale || 1, header: { INSUNITS: units }, layers, ltypes, textStyles, psltscale: doc.psltscale === 0 ? 0 : 1,
     blocks, entities: ents, constraints: [], idMap: [], layouts: [], app: 'VoltCAD', saved: new Date().toISOString(),
   };
-  return { native, stats: { entities: ents.length, blocks: blocks.length, layers: layers.length } };
+  return { native, stats: { entities: ents.length, blocks: blocks.length, layers: layers.length, layouts: 0 } };
 }
 
 /** Yerel nesneden geçici belge (DXF yazımı ya da test için) */
 export function docFromNative(native, name = 'wblock.dxf') {
   const d = new CadDocument();
-  d.loadNative(clone(native), name);
+  // eklenti kancaları çalıştırılmaz: bazıları açık çizimin oturum durumunu tutar (ör. KARŞILAŞTIR), geçici belge onu sıfırlardı
+  const hooks = registry.nativeHooks;
+  registry.nativeHooks = [];
+  try { d.loadNative(clone(native), name); } finally { registry.nativeHooks = hooks; }
   return d;
 }
 
