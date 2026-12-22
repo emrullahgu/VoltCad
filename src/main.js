@@ -41,6 +41,7 @@ import { isMod, undoRedoOf, isMacCtrlClick, isMac } from './platform.js';
 import { spaceSubmits, F_KEYS, exclusiveOrthoPolar } from './cmdkeys.js'; // Ü1.1
 import { POLAR_INCS, parseAddAng } from './tracking.js'; // Ü1.8
 import { SYSVARS } from './sysvars.js';
+import { loadPgp } from './cmdline/pgp.js'; // Ü1.3: acad.pgp takma adları (ALIASEDIT: src/ext/pgpedit.js)
 import { nfc, extOf, safeFileName, normalizeEol, nameKey } from './filename.js';
 import { installShortcutLabels } from './ui/shortcut-labels.js';
 import * as i18n from './i18n.js';
@@ -400,7 +401,7 @@ function acceptTyped() { return app.cmdline ? app.cmdline.accept() !== false : t
  */
 function escapeAll() {
   try { cmdEngine.abort(); } catch { /* yok say (betik motoru henüz yok) */ }
-  editor.cancel();
+  if (editor.cancel() === true) { $('#cmdInput').value = ''; app.cmdline?.hide(); return; } // Ü1.3: şeffaf komut iptal, dış komut sürer
   $('#cmdInput').value = ''; app.cmdline?.hide();
   document.querySelectorAll('.menu.open').forEach((m) => m.classList.remove('open'));
   if (document.activeElement && document.activeElement !== canvas && !$('#dlg').open) document.activeElement.blur?.();
@@ -1137,22 +1138,18 @@ app.xattach = async () => {
 };
 app.parseCad = (name, buffer) => parse(name, buffer); // gerçek XREF (src/ext/xref.js) aynı ayrıştırma işçisini kullanır
 
-// ---------- Komut takma adları (PGP benzeri) ----------
-app.aliases = (() => { try { return JSON.parse(localStorage.getItem('voltcad.aliases') || '{}'); } catch { return {}; } })();
-app.aliasDialog = () => openDlg((f, resolve, close) => {
-  const ta = h('textarea', { rows: 12, spellcheck: false, style: 'font-family:var(--font-mono)' });
-  ta.value = Object.entries(app.aliases).map(([a, c]) => `${a},*${c}`).join('\n') || t('; Örnek:\n; CC,*COPY\n; KK,*TRIM\n; SY,*BLOKSAY');
-  const ok = () => {
-    const map = {};
-    for (const line of ta.value.split(/\r\n|\r|\n/)) { const m = line.trim().match(/^([^;,\s]+)\s*,\s*\*?\s*([^\s;]+)/); if (m) map[m[1].toUpperCase()] = m[2].toUpperCase(); }
-    app.aliases = map;
-    try { localStorage.setItem('voltcad.aliases', JSON.stringify(map)); } catch { /* yok say */ }
-    toast(`${Object.keys(map).length} takma ad kaydedildi`);
-    resolve(true); close();
-  };
-  f.append(h('h2', {}, t('Komut takma adları (acad.pgp biçimi)')), h('p', { class: 'muted' }, t('Her satır: TAKMAAD,*KOMUT — LISP c: komutları da hedef olabilir. ; ile başlayan satırlar yorumdur.')), ta,
-    h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Kaydet'))));
-});
+// ---------- Komut takma adları (Ü1.3: acad.pgp — src/cmdline/pgp.js; ALIASEDIT diyaloğu src/ext/pgpedit.js) ----------
+app.aliases = loadPgp().user; // kullanıcı takma adları (varsayılan tabloyu örter); pgpState.user ile aynı nesne
+// Ü1.3 sarmalayıcı komutlar (src/ext/cmdwrap.js): LAYER, PROPERTIES, OPEN/NEW/QSAVE/SAVEAS/CLOSE, ADCENTER
+app.showTab = (name) => showTab(name);
+app.fileOps = { open: () => openDialog(), new: () => newDrawing(), qsave: () => saveDxf(false), saveas: () => saveDxf(true), close: () => closeDrawing() };
+function closeDrawing() {
+  doc.load({ layers: [{ name: '0', colorIndex: 7 }], blocks: [], entities: [], header: { INSUNITS: 4 } }, '');
+  app.fileName = null; app.filePath = null; app.savePath = null;
+  editor.cancel(); editor.currentLayer = '0';
+  $('#empty').classList.remove('hidden');
+  renderLayers(); renderProps(); updateStatus(); updateTitle(); renderer.request();
+}
 
 // ---------- Görünüm pencereleri ve yeni pafta ----------
 const unitMmModel = () => unitToMeter(doc.units) * 1000;
