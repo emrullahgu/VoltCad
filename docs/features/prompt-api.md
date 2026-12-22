@@ -19,7 +19,7 @@ Komutlar istemlerini AutoCAD biçiminde gösterir. Seçenekler hem AutoCAD harfl
 - **Tıklama.** Komut satırında köşeli parantez içindeki seçenekler tıklanabilir. Dokunmatik ekranda aynı seçenekler çip olarak görünür.
 - **Varsayılan.** `<…>` içindeki değer ya da seçenek **Enter** veya **Boşluk** ile kabul edilir. Örnek: `Dairenin yarıçapını belirtin veya [Çap] <10>:` isteminde Enter, 10 yarıçaplı daire çizer.
 - **Ayrı değer istemi.** Değer isteyen seçenek kendi istemini açar: YUVARLA'da `R` → `Yuvarlatma yarıçapını belirtin <0>:`. Eski tek satırlık yazım da çalışır (`R5`, DAİRE'de `D20` ya da `Ç20`).
-- **Sayılar.** Mesafe, açı ve çarpanda ondalık virgül ya da nokta olur (`2,5` = `2.5`). Bu istemlerde nokta da tıklanabilir.
+- **Sayılar.** Mesafe, açı ve çarpanda ondalık virgül ya da nokta olur (`2,5` = `2.5`). Bu istemlerde nokta da gösterilebilir. Yarıçap, açı ve çarpanda nokta baz noktasına göre ölçülür. YUVARLA yarıçapı ve DİKDÖRTGEN değerleri (pah, yuvarlatma, genişlik, Boyutlar) gibi baz noktası olmayan mesafe istemlerinde ilk noktadan sonra `İkinci noktayı belirtin` sorulur. İki nokta arasındaki uzaklık değer olur.
 
 ### Taşınan komutlar
 
@@ -33,7 +33,7 @@ Komutlar istemlerini AutoCAD biçiminde gösterir. Seçenekler hem AutoCAD harfl
 | ÖTELE (O) | Öteleme mesafesini belirtin veya [Noktadan geçen/Sil/Katman] <son> · Ötelenecek nesneyi seçin veya [Bitir/Geri al] <Bitir> · taraf noktası veya [Bitir/Çoklu/Geri al]. Eski harfler (T/N, E/S, L/K, B, M/Ç) sürer. |
 | YUVARLA (F) | İlk nesneyi seçin veya [Geri al/Polyline/Yarıçap/Çoklu] · İkinci nesneyi seçin ya da köşe uygulamak için Shift ile seçin veya [Yarıçap]. Shift ile seçim keskin köşe yapar. Çoklu'da komut sürer, Geri al son yuvarlatmayı geri alır. |
 | KIRP (TR) / UZAT (EX) | Kırpılacak nesneyi seçin ya da uzatmak için Shift ile seçin veya [Kenarlar/Çit/kenar Modu/Geri al]. AutoCAD harfleri: T (cuTting) ya da B (Boundary), F, E, U; eski K, Ç, E, G sürer. |
-| TAŞI (M) | Baz noktasını belirtin veya [Yer değiştirme] <Yer değiştirme> · İkinci noktayı belirtin <ilk noktayı yer değiştirme olarak kullan>. |
+| TAŞI (M) | Baz noktasını belirtin veya [Yer değiştirme] <Yer değiştirme> · İkinci noktayı belirtin <ilk noktayı yer değiştirme olarak kullan>. Yer değiştirme (yazılan `dx,dy` ya da Enter ile baz noktası) geçerli UCS'te bir vektör olarak okunur. |
 | KOPYALA (CO) | Baz noktasını belirtin veya [Yer değiştirme/Mod] · İkinci nokta (Enter: ilk noktayı yer değiştirme olarak kullan) · sonra İkinci noktayı belirtin veya [Bitir/Geri al] <Bitir>. Mod: [Tek/Çoklu], oturum boyunca hatırlanır. |
 | DÖNDÜR (RO) | Baz noktasını belirtin · Dönme açısını belirtin veya [Kopya/Referans] <son açı> · Referans: referans açı (sayı ya da iki nokta), Yeni açıyı belirtin veya [Noktalar]. |
 | ÖLÇEKLE (SC) | Baz noktasını belirtin · Ölçek çarpanını belirtin veya [Kopya/Referans] <son çarpan> · Referans: referans uzunluk (sayı ya da iki nokta), Yeni uzunluğu belirtin veya [Noktalar]. |
@@ -63,7 +63,7 @@ prompt(ed, tool, 'Sonraki noktayı belirtin', {
   keywords: [{ key: 'Close', tr: 'Kapat' }, { key: 'Undo', tr: 'Geri al', alias: ['GERI'] }],
   default: 'undo',                         // anahtar sözcük kimliği ya da değer (sayı/metin)
   defaultText: '…',                        // serbest <…> metni (ör. "ilk noktayı yer değiştirme olarak kullan")
-  inputKind: 'point',                      // 'point' | 'distance' | 'angle' | 'int' | 'real' | 'string' | 'keyword' | 'selection'
+  inputKind: 'point',                      // 'point' | 'distance' | 'angle' | 'int' | 'real' | 'string' | 'keyword'
   points: true,                            // distance/angle/real isteminde nokta da kabul edilir (onPoint)
   positive: true,                          // sayı > 0 olmalı
   or: false,                               // "veya" yazılmasın (AutoCAD: "Enter layer option … [Current/Source]")
@@ -71,6 +71,7 @@ prompt(ed, tool, 'Sonraki noktayı belirtin', {
 });
 ```
 
+- `inputKind: 'selection'` henüz yok. Seçim istemi (W/C/F/ALL… seçenekleri) ayrı bir birimde gelecek. O zamana kadar nesne seçen araçlar `'point'` kullanır.
 - `prompt()` `tool.spec` ve `tool.prompt`'u kurar, komut satırını günceller. Metin `Editor.setPrompt` → `app.prompt(text, spec)` yoluyla gider; `main.js` spec'teki seçenekleri tıklanabilir yapar.
 - `tool.prompt` sonradan düz metinle değişirse (eski `ed.setPrompt('…')`) spec etkisiz kalır (`activeSpec(tool)` null döner).
 - Anahtar sözcük alanları: `key` AutoCAD (İngilizce, evrensel) sözcüğü; büyük harfleri kısaltmadır (`Close`, `cuTting`, `mOde`, `3P`). `en` İngilizce görünen metin (varsayılan `key`, ör. `cuTting edges`). `tr` Türkçe karşılık; büyük harfi Türkçe kısaltmadır (`Kapat` → K, `kenar Modu` → M). `alias` ek tam eşleşmeler (eski VoltCAD harfleri). `id` işleyiciye gelen kimlik (varsayılan `key` küçük harf).

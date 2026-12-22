@@ -1320,22 +1320,22 @@ const TOOLS = {
       onPoint: (p) => { t.pts = [p]; second(); },
       onKeyword: (id) => {
         if (id === 'chamfer') {
-          askPrompt(ed, t, i18n.t('Dikdörtgenler için ilk pah mesafesini belirtin'), { title, inputKind: 'distance', default: o.ch1,
-            onValue: nonNeg((v) => { o.ch1 = v; }, () => askPrompt(ed, t, i18n.t('Dikdörtgenler için ikinci pah mesafesini belirtin'), { title, inputKind: 'distance', default: o.ch2 || o.ch1,
-              onValue: nonNeg((v) => { o.ch2 = v; o.fillet = 0; }, first) })) });
+          askPrompt(ed, t, i18n.t('Dikdörtgenler için ilk pah mesafesini belirtin'), distOpts(ed, t, { title, default: o.ch1,
+            onValue: nonNeg((v) => { o.ch1 = v; }, () => askPrompt(ed, t, i18n.t('Dikdörtgenler için ikinci pah mesafesini belirtin'), distOpts(ed, t, { title, default: o.ch2 || o.ch1,
+              onValue: nonNeg((v) => { o.ch2 = v; o.fillet = 0; }, first) }))) }));
         } else if (id === 'fillet') {
-          askPrompt(ed, t, i18n.t('Dikdörtgenler için yuvarlatma yarıçapını belirtin'), { title, inputKind: 'distance', default: o.fillet, onValue: nonNeg((v) => { o.fillet = v; if (v) { o.ch1 = 0; o.ch2 = 0; } }, first) });
+          askPrompt(ed, t, i18n.t('Dikdörtgenler için yuvarlatma yarıçapını belirtin'), distOpts(ed, t, { title, default: o.fillet, onValue: nonNeg((v) => { o.fillet = v; if (v) { o.ch1 = 0; o.ch2 = 0; } }, first) }));
         } else if (id === 'width') {
-          askPrompt(ed, t, i18n.t('Dikdörtgenler için çizgi genişliğini belirtin'), { title, inputKind: 'distance', default: o.width, onValue: nonNeg((v) => { o.width = v; }, first) });
+          askPrompt(ed, t, i18n.t('Dikdörtgenler için çizgi genişliğini belirtin'), distOpts(ed, t, { title, default: o.width, onValue: nonNeg((v) => { o.width = v; }, first) }));
         }
       },
     });
     const second = () => askPrompt(ed, t, i18n.t('Diğer köşe noktasını belirtin'), {
       title: ttl(), keywords: [KW.dimensions],
       onPoint: (p) => make(t.pts[0], p),
-      onKeyword: () => askPrompt(ed, t, i18n.t('Dikdörtgenlerin uzunluğunu belirtin'), { title, inputKind: 'distance', positive: true, default: o.len,
-        onValue: (L) => { o.len = L; askPrompt(ed, t, i18n.t('Dikdörtgenlerin genişliğini belirtin'), { title, inputKind: 'distance', positive: true, default: o.wid,
-          onValue: (W) => { o.wid = W; t.dim = true; askPrompt(ed, t, i18n.t('Diğer köşe noktasını belirtin'), { title: ttl(), onPoint: (p) => make(t.pts[0], dimCorner(p)) }); } }); } }),
+      onKeyword: () => askPrompt(ed, t, i18n.t('Dikdörtgenlerin uzunluğunu belirtin'), distOpts(ed, t, { title, positive: true, default: o.len,
+        onValue: (L) => { o.len = L; askPrompt(ed, t, i18n.t('Dikdörtgenlerin genişliğini belirtin'), distOpts(ed, t, { title, positive: true, default: o.wid,
+          onValue: (W) => { o.wid = W; t.dim = true; askPrompt(ed, t, i18n.t('Diğer köşe noktasını belirtin'), { title: ttl(), onPoint: (p) => make(t.pts[0], dimCorner(p)) }); } })); } })),
     });
     /** Boyutlar: köşe imlecin bulunduğu çeyreğe göre (UCS eksenlerinde) */
     function dimCorner(p) { const ua = ed.toU(t.pts[0]), up = ed.toU(p); return ed.toW([ua[0] + (up[0] < ua[0] ? -o.len : o.len), ua[1] + (up[1] < ua[1] ? -o.wid : o.wid)]); }
@@ -1817,10 +1817,10 @@ const TOOLS = {
     const ttl = () => (t.multiple ? i18n.t('YUVARLA (R={r}, çoklu)', { r: fmt(R()) }) : i18n.t('YUVARLA (R={r})', { r: fmt(R()) }));
     const clearSel = () => { ed.sel.clear(); ed.selectionChanged(); };
     const legacyR = (back) => (s) => { const m = s.match(/^[Rr]\s*([\d.,]+)$/); if (!m) return false; const v = parseVal(m[1]); if (!(v >= 0)) return false; ed.app.filletR = v; back(); return true; };
-    const askRadius = (back) => askPrompt(ed, t, i18n.t('Yuvarlatma yarıçapını belirtin'), {
-      title, inputKind: 'distance', default: R(),
+    const askRadius = (back) => askPrompt(ed, t, i18n.t('Yuvarlatma yarıçapını belirtin'), distOpts(ed, t, {
+      title, default: R(),
       onValue: (v) => { if (v < 0) { ed.app.message(i18n.t('Değer negatif olamaz.'), true); return true; } ed.app.filletR = v; back(); return true; },
-    });
+    }));
     const first = () => { t.first = null; t.poly = false; askPrompt(ed, t, i18n.t('İlk nesneyi seçin'), {
       title: ttl(), keywords: [KW.undo, KW.polyline, KW.radius, KW.multiple],
       onPoint: pickFirst,
@@ -2826,6 +2826,32 @@ const KW = {
 };
 export { KW as PROMPT_KEYWORDS };
 
+/**
+ * Ü1.2: mesafe istemi seçenekleri — sayı yazılabilir ya da iki nokta gösterilir (AutoCAD: ilk noktadan sonra
+ * "İkinci noktayı belirtin" sorulur, iki nokta arasındaki uzaklık değer olarak opts.onValue'ya gider).
+ * İkinci nokta isteminde lastik çizgi ve "@" göreli girdi ilk noktaya göredir.
+ */
+function distOpts(ed, t, opts) {
+  return {
+    ...opts, inputKind: 'distance', points: true,
+    onPoint: (p) => {
+      const prevBase = t.base, prevPreview = t.preview;
+      const restore = () => { t.base = prevBase; t.preview = prevPreview; };
+      t.base = () => p;
+      t.preview = (ctx, r, c) => { linePath(ctx, r, [p, c]); lenLabel(ctx, r, p, c, ed); };
+      askPrompt(ed, t, i18n.t('İkinci noktayı belirtin'), {
+        title: opts.title,
+        onPoint: (q) => {
+          const d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+          if (opts.positive && !(d > 0)) { ed.app.message(i18n.t('Değer sıfırdan büyük olmalı.'), true); return; }
+          restore();
+          opts.onValue(d);
+        },
+      });
+    },
+  };
+}
+
 /** Komut içi geri alma işareti: son belge işlemi (ve eklenen nesneler) */
 function markOp(doc, ids = []) { return { doc, op: doc.undoStack[doc.undoStack.length - 1], ids }; }
 /** İşaretli işlemi geri alır: hâlâ en üstteyse belge geri alması, değilse eklenen nesneleri siler. false: yapılamadı */
@@ -2874,8 +2900,15 @@ function transformTool(ed, copy) {
   const hist = []; // kopyalar (Geri al)
   let t;
   const single = () => copy && ed.app.copyMode === 'single';
+  // u: UCS'teki yer değiştirme vektörü (AutoCAD gibi geçerli UCS'te yorumlanır; lastDisp de UCS'te saklanır)
+  function applyU(u) {
+    ed.app.lastDisp = [u[0], u[1]];
+    const [dx, dy] = ed.rotU(u);
+    apply(dx, dy);
+  }
+  /** WCS noktası → UCS vektörü (orijine göre konum) */
+  const vecU = (p) => ed.toU(p);
   function apply(dx, dy) {
-    ed.app.lastDisp = [dx, dy];
     const m = translate(dx, dy);
     const newIds = ed.doc.transformIds(copy ? i18n.t('Kopyala') : i18n.t('Taşı'), ids, m, copy);
     if (!copy) { ed.selectionChanged(); ed.finishTool(i18n.t('{length} nesne taşındı', { length: ids.length })); return; }
@@ -2897,16 +2930,16 @@ function transformTool(ed, copy) {
       const d = ed.app.lastDisp || [0, 0];
       askPrompt(ed, t, i18n.t('Yer değiştirmeyi belirtin'), {
         title: name, defaultText: `${fmt(d[0])}; ${fmt(d[1])}`,
-        onPoint: (p) => apply(p[0], p[1]), // yazılan "dx,dy" ya da tıklanan noktanın koordinatları yer değiştirmedir (AutoCAD)
-        onEnter: () => apply(d[0], d[1]),
+        onPoint: (p) => applyU(vecU(p)), // yazılan "dx,dy" ya da tıklanan noktanın UCS koordinatları yer değiştirmedir (AutoCAD)
+        onEnter: () => applyU(d),
       });
     },
   }); };
   function second(firstTime) {
-    const opts = { title: name, onPoint: (p) => apply(p[0] - t.pts[0][0], p[1] - t.pts[0][1]) };
+    const opts = { title: name, onPoint: (p) => { const a = ed.toU(t.pts[0]), b = ed.toU(p); applyU([b[0] - a[0], b[1] - a[1]]); } };
     if (firstTime) {
       // Enter: baz noktası yer değiştirme olarak kullanılır (AutoCAD)
-      askPrompt(ed, t, i18n.t('İkinci noktayı belirtin'), { ...opts, defaultText: i18n.t('ilk noktayı yer değiştirme olarak kullan'), onEnter: () => { const [x, y] = t.pts[0]; if (copy && !single()) { apply(x, y); ed.finishTool(); } else apply(x, y); } });
+      askPrompt(ed, t, i18n.t('İkinci noktayı belirtin'), { ...opts, defaultText: i18n.t('ilk noktayı yer değiştirme olarak kullan'), onEnter: () => { const u = vecU(t.pts[0]); if (copy && !single()) { applyU(u); ed.finishTool(); } else applyU(u); } });
       return;
     }
     askPrompt(ed, t, i18n.t('İkinci noktayı belirtin'), {

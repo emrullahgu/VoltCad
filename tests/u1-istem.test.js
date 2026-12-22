@@ -241,6 +241,71 @@ test('TAŞI/KOPYALA: Yer değiştirme (Enter), "ilk noktayı yer değiştirme ol
   assert.equal(doc.items.size, 3);
 });
 
+test('TAŞI: UCS etkinken yer değiştirme UCS vektörüdür (Yer değiştirme, Enter ile baz noktası, <son> metni)', () => {
+  const doc = new CadDocument();
+  doc.addEntities('x', [line(0, 0, 1, 0)]);
+  const { ed, renderer, prompts } = mkEditor(doc);
+  const id = doc.order[0];
+  const sx = () => [doc.items.get(id).e.startPoint.x, doc.items.get(id).e.startPoint.y];
+  ed.ucs = { o: [100, 100], a: 0 };
+  renderer.selection.add(id);
+  ed.run('M'); ed.input('Y'); ed.input('10,0');
+  assert.deepEqual(sx(), [10, 0], 'Yer değiştirme "10,0": UCS orijini eklenmez');
+  renderer.selection.add(id);
+  ed.run('M'); ed.input('10,0'); ed.enter();
+  assert.deepEqual(sx(), [20, 0], 'Enter: baz noktası (UCS 10,0) yer değiştirmedir');
+  renderer.selection.add(id);
+  ed.run('M'); ed.input('Y');
+  assert.match(prompts.at(-1), /Yer değiştirmeyi belirtin <10; 0>:$/);
+  ed.enter();
+  assert.deepEqual(sx(), [30, 0]);
+  // döndürülmüş UCS: UCS X ekseni = WCS Y ekseni
+  ed.ucs = { o: [50, -50], a: Math.PI / 2 };
+  renderer.selection.add(id);
+  ed.run('M'); ed.input('Y'); ed.input('10,0');
+  assert.ok(near(sx()[0], 30) && near(sx()[1], 10), 'döndürülmüş UCS: (10,0) UCS → WCS (0,10)');
+  renderer.selection.add(id);
+  ed.run('M'); ed.input('0,0'); ed.input('5,0'); // iki nokta: UCS farkı (5,0) → WCS (0,5)
+  assert.ok(near(sx()[0], 30) && near(sx()[1], 15));
+  renderer.selection.add(id);
+  ed.run('M'); ed.input('Y');
+  assert.match(prompts.at(-1), /<5; 0>:$/, 'son yer değiştirme UCS cinsinden gösterilir');
+});
+
+test('mesafe istemleri iki nokta kabul eder: YUVARLA yarıçapı, DİKDÖRTGEN pah/yuvarla/genişlik/Boyutlar', () => {
+  const doc = new CadDocument();
+  doc.addEntities('x', [line(0, 0, 10, 0), line(10, 0, 10, 10)]);
+  const { ed, prompts, app } = mkEditor(doc);
+  app.filletR = 0;
+  ed.run('F'); ed.input('R');
+  ed.tool.onPoint([0, 0]); // tıklama
+  assert.match(prompts.at(-1), /İkinci noktayı belirtin:$/);
+  assert.deepEqual(ed.tool.base(), [0, 0], '"@" ve lastik çizgi ilk noktaya göre');
+  ed.input('@3,4');
+  assert.equal(app.filletR, 5);
+  assert.match(prompts.at(-1), /^YUVARLA \(R=5\) — İlk nesneyi seçin/);
+  ed.enter();
+  // DİKDÖRTGEN
+  // not: mesafe isteminde "0,2" ondalık virgüllü sayıdır (0,2 = 0.2); nokta tıklanır ya da "@" ile yazılır
+  ed.run('REC'); ed.input('F'); ed.tool.onPoint([0, 0]); ed.input('@0,2');
+  assert.equal(app.rectOpts.fillet, 2);
+  ed.input('W'); ed.tool.onPoint([1, 1]); ed.tool.onPoint([1, 1.5]);
+  assert.equal(app.rectOpts.width, 0.5);
+  ed.input('P'); ed.tool.onPoint([0, 0]); ed.tool.onPoint([1, 0]); ed.tool.onPoint([0, 0]); ed.tool.onPoint([0, 3]);
+  assert.deepEqual([app.rectOpts.ch1, app.rectOpts.ch2, app.rectOpts.fillet], [1, 3, 0]);
+  ed.input('P'); ed.input('0'); ed.input('0');
+  ed.input('10,10'); ed.input('B');
+  ed.tool.onPoint([10, 10]); ed.input('@6,0'); // uzunluk: iki nokta
+  ed.tool.onPoint([0, 0]);
+  assert.match(prompts.at(-1), /İkinci noktayı belirtin:$/);
+  ed.tool.onPoint([0, 0]); // sıfır uzunluk reddedilir (pozitif olmalı), istem sürer
+  assert.match(prompts.at(-1), /İkinci noktayı belirtin:$/);
+  ed.tool.onPoint([0, 2]);
+  ed.input('20,20');
+  const r = ents(doc, 'LWPOLYLINE').at(-1);
+  assert.deepEqual(r.vertices.map((v) => [v.x, v.y]), [[10, 10], [16, 10], [16, 12], [10, 12]]);
+});
+
 test('DÖNDÜR/ÖLÇEKLE: <son açı/çarpan>, [Kopya], [Referans] ve [Noktalar]', () => {
   const doc = new CadDocument();
   doc.addEntities('x', [line(1, 0, 2, 0)]);
