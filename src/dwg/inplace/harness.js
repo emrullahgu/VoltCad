@@ -1,9 +1,9 @@
-// DWG yerinde düzenleme PoC (Ü2.6) — sınama düzeneği: bir DWG için kap, boş yazım, düzenleme ve LibreDWG ile yeniden okuma denetimleri.
+// DWG yerinde kayıt (Ü2.6) — sınama düzeneği: bir DWG için kap, boş yazım, düzenleme ve LibreDWG ile yeniden okuma denetimleri.
 // Saf modül: LibreDWG örneği (lib, @mlightcad/libredwg-web) dışarıdan verilir. Araç: tools/dwg-inplace-poc.mjs, testler: tests/dwg-inplace.test.js
 import { dwgVersionOf, parseR2000, writeR2000 } from './r2000file.js';
 import { InplaceR2000, comparePreservation } from './edit.js';
 import { parseR2004, writeR2004 } from './r2004file.js';
-import { InplaceR2010, R2010_VERSIONS } from './r2010edit.js';
+import { InplaceR2010, R2010_VERSIONS, parseRecord2010 } from './r2010edit.js';
 import { rereadDwg } from '../pipeline.js';
 
 const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
@@ -79,19 +79,30 @@ export function runInplaceChecks(bytes, { lib = null, maxEdits = 1e9, level = 1 
       for (const h of lines.slice(0, maxEdits)) {
         try { s.modifyLine(h, (o) => { o.p2 = { x: o.p2.x + 10, y: o.p2.y + 5, z: o.p2.z }; }); modified++; touched.add(h); } catch { refused++; }
       }
+      // ekleme + silme (üretim adımı): model uzayına bir LINE, bir POINT (yoksa düzenlenmemiş LINE) sil
+      let added = 0, victim = 0;
+      try { added = s.addLine({ x: 0, y: 0, z: 0 }, { x: 100, y: 50, z: 0 }); } catch (err) { row.addError = String(err?.message || err); }
+      const ms = s.block(s.modelSpace());
+      const cands = ms.entities.map((e) => e.abs).filter((h) => h !== added && !touched.has(h));
+      for (const want of [27, 19]) {
+        for (const h of cands) { if (s.typeOf(h) !== want) continue; try { s.deleteEntity(h); victim = h; break; } catch { /* sonraki aday */ } }
+        if (victim) break;
+      }
       t = Date.now(); const res = s.save({ level }); row.ms.edit = Date.now() - t;
       // koruma: değişmeyen nesne kayıtları bayt bayt aynı mı?
       const s2 = new InplaceR2010(res.bytes);
       let preserved = 0, rewritten = 0, unexpected = 0, missing = 0;
       for (const [h, at] of s.loc) {
-        const at2 = s2.loc.get(h); if (at2 == null) { missing++; continue; }
-        const a = s.record(h), b = s2.record(h);
+        const at2 = s2.loc.get(h);
+        if (at2 == null) { if (h !== victim) missing++; continue; }
+        const a = parseRecord2010(s.objSec.data, at), b = s2.record(h);
         const ra = s.objSec.data.subarray(at, at + a.len), rb = s2.objSec.data.subarray(at2, at2 + b.len);
-        if (same(ra, rb)) preserved++; else { rewritten++; if (!touched.has(h)) unexpected++; }
+        if (same(ra, rb)) preserved++; else { rewritten++; if (!s.replace.has(h)) unexpected++; }
       }
-      row.edit = { lines: lines.length, modified, refused, added: 0, removed: 0, preserved, total: s.loc.size, rewritten, unexpected, missing, crcOk: s2.doc.header.crcOk && s2.doc.pageMap.sumOk && !s2.doc.pageSumBad && s2.mapCrcOk };
+      row.edit = { lines: lines.length, modified, refused, added: added ? 1 : 0, removed: victim ? 1 : 0, preserved, total: s.loc.size, rewritten, unexpected, missing,
+        crcOk: s2.doc.header.crcOk && s2.doc.pageMap.sumOk && !s2.doc.pageSumBad && s2.mapCrcOk, handseed: s2.handseedInfo?.value, auxOffset: s.auxOffset ?? -1 };
       row.out = res.bytes;
-      if (lib) row.reread = rereadCheck(lib, ref, res.bytes, { lineDelta: 0, editedLines: touched });
+      if (lib) row.reread = rereadCheck(lib, ref, res.bytes, { lineDelta: added ? 1 : 0, editedLines: touched, addedHandle: added, removedHandle: victim });
     } else {
       row.unsupported = true;
       try { if (version === 'AC1018') { const d = parseR2004(bytes); row.container = { ok: d.header.crcOk && !d.pageSumBad, sections: d.sections.length }; } } catch (err) { row.container = { ok: false, error: String(err.message || err) }; }

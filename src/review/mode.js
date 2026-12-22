@@ -128,6 +128,8 @@ export const REVIEW_DENY = Object.freeze([
   'dimdialog', 'dimcsv',
   // dwgout.js
   'dwgout',
+  // dwginplace.js (Ü2.6: özgün DWG sürümüyle yerinde kayıt — dosya yazar)
+  'dwgsaveback',
   // dxfcompat.js
   'dxfcompat',
   // dxfpass.js

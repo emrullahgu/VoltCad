@@ -6,6 +6,7 @@
 // Derleme betikleri: tools/libredwg-web-build/. Ayrıntı: docs/features/dwgwrite.md
 import { LibreDwg, Dwg_File_Type } from '@mlightcad/libredwg-web';
 import { writeDwgFromDxf, adaptFork } from './dwg/pipeline.js';
+import { saveInplace } from './dwg/inplace/save.js'; // Ü2.6: özgün DWG sürümüyle yerinde kayıt (+ LibreDWG doğrulaması)
 
 let libPromise = null;
 const getLib = () => (libPromise ||= LibreDwg.create());
@@ -49,6 +50,15 @@ async function freshFork(log) {
 self.onmessage = async (ev) => {
   const { id, dxf, backend = 'auto', probe } = ev.data || {};
   if (probe) { const f = await loadFork(); self.postMessage({ id, ok: true, probe: true, fork: !!f }); return; }
+  if (ev.data?.inplace) { // Ü2.6: {src: Uint8Array, ops} → {ok, bytes, …} | {ok:false, stage, reason, problems}
+    try {
+      const lib = await getLib();
+      const r = saveInplace(ev.data.inplace.src, ev.data.inplace.ops || [], { lib });
+      if (r.ok) { const bytes = r.bytes.slice(); self.postMessage({ id, ok: true, inplace: { ...r, bytes } }, [bytes.buffer]); }
+      else self.postMessage({ id, ok: true, inplace: r });
+    } catch (err) { self.postMessage({ id, ok: true, inplace: { ok: false, stage: 'worker', reason: String(err?.message || err) } }); }
+    return;
+  }
   const log = [];
   try {
     const lib = await getLib();

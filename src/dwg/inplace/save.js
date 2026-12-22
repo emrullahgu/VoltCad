@@ -6,31 +6,14 @@
 // çağıran mevcut yazıcıya (DXF 2004 → DWG R2000, src/ext/dwgout.js) düşer ve kullanıcıya nedenini bildirir.
 // LibreDWG örneği verilmezse yazım yapılmaz (doğrulanmamış DWG yazılmaz).
 // Saf modül (DOM yok): işçi (src/dwgwriter.worker.js) ve testler kullanır. Belge: docs/features/dwg-yerinde.md
-import { dwgVersionOf } from './r2000file.js';
 import { InplaceR2000, ENTITY_TYPES } from './edit.js';
-import { InplaceR2010, R2010_VERSIONS, R2010_DELETABLE } from './r2010edit.js';
+import { InplaceR2010, R2010_DELETABLE } from './r2010edit.js';
 import { verifyContainer, verifyWithLibredwg, libredwgSnapshot } from './verify.js';
 import { T } from '../r2000spec.js';
+import { VERSION_LABELS, INPLACE_VERSIONS, INPLACE_TESTED, inplaceSupport } from './source.js';
 import { N_, interpolate } from '../../i18n.js';
 
-/** Sürüm etiketleri */
-export const VERSION_LABELS = { AC1012: 'R13', AC1014: 'R14', AC1015: 'R2000', AC1018: 'R2004', AC1021: 'R2007', AC1024: 'R2010', AC1027: 'R2013', AC1032: 'R2018' };
-/** Yerinde kayıt desteklenen sürümler (üretim) */
-export const INPLACE_VERSIONS = ['AC1015', ...R2010_VERSIONS];
-/** Sınanmış sürümler (örnek dosyayla): diğerleri kod düzeyinde destekli, örnek yok */
-export const INPLACE_TESTED = ['AC1015', 'AC1032'];
-
-/** Sürüm desteği: {ok, version, label, reason?} */
-export function inplaceSupport(versionOrBytes) {
-  const v = typeof versionOrBytes === 'string' ? versionOrBytes : dwgVersionOf(versionOrBytes);
-  const label = VERSION_LABELS[v] || v;
-  if (INPLACE_VERSIONS.includes(v)) return { ok: true, version: v, label, tested: INPLACE_TESTED.includes(v) };
-  const reason = v === 'AC1021' ? N_('R2007 (AC1021) kabı desteklenmiyor')
-    : v === 'AC1018' ? N_('R2004 (AC1018) nesne biçimi için yerinde yazıcı yok')
-      : (v === 'AC1012' || v === 'AC1014') ? N_('R13/R14 için yerinde yazıcı yok')
-        : interpolate(N_('Tanınmayan DWG sürümü: {version}'), { version: v });
-  return { ok: false, version: v, label, reason };
-}
+export { VERSION_LABELS, INPLACE_VERSIONS, INPLACE_TESTED, inplaceSupport };
 
 /** R2000'de silinebilen basit varlık türleri (R2010 listesiyle aynı) */
 const R2000_DELETABLE = R2010_DELETABLE;
