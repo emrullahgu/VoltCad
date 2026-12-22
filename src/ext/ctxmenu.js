@@ -4,12 +4,12 @@
 // Editor.rightClick (Ü1.1) SHORTCUTMENU'ye göre Enter ya da app.canvasMenu(e, st) çağırır; bu dosya app.canvasMenu'yü
 // kurar: boşta varsayılan menü, seçimde düzenleme menüsü, komut içinde istem seçenekleri + Enter/İptal.
 // showMenu() alt menülü, klavyeyle gezilebilen genel menüdür; durum çubuğu (src/ext/statusbar.js) da kullanır.
-import { registerCommand, registerAction, registerInit, getHost } from '../ext-api.js';
-import { resolveCommand, isKnownCommand } from '../editor.js';
+import { registerCommand, registerAction, registerInit, getHost, registry } from '../ext-api.js';
+import { resolveCommand, isKnownCommand, COMMANDS } from '../editor.js';
 import { SYSVARS } from '../sysvars.js';
 import { t } from '../i18n.js';
 import { SHORTCUTMENU_DEFAULT, SHORTCUTMENUDURATION_DEFAULT } from '../cmdkeys.js';
-import { menuMode, buildCanvasMenu, rmbFromBits, bitsFromRmb } from '../cmdline/ctxmenu.js';
+import { menuMode, buildCanvasMenu, rmbFromBits, bitsFromRmb, commandDisplayName } from '../cmdline/ctxmenu.js';
 import { parsePromptOptions } from '../touch/palette.js';
 import { isAllowedInReview } from '../review/mode.js';
 
@@ -34,6 +34,7 @@ const el = (tag, attrs = {}, ...kids) => {
 };
 let stack = []; // açık menüler: [{el, items}] — 0 kök, sonrakiler alt menüler
 let onAct = null;
+let passKeys = false; // tuval menüsü: odaksız menüde Enter/Boşluk menüyü kapatıp çizime geçer
 let listeners = null;
 
 function injectStyle() {
@@ -143,7 +144,11 @@ function onKey(e) {
     case 'ArrowUp': stop(); (btns[(i - 1 + btns.length) % btns.length] || btns.at(-1))?.focus(); return;
     case 'ArrowRight': stop(); if (i >= 0 && btns[i]._item.items) activate(level, btns[i]); return;
     case 'ArrowLeft': stop(); if (level > 0) { const owner = stack[level].owner; closeFrom(level); owner?.focus(); } return;
-    case 'Enter': case ' ': stop(); if (i >= 0) activate(level, btns[i]); return;
+    case 'Enter': case ' ':
+      // öğe odakta değilken (menü odaksız açılır) tuş yutulmaz: menü kapanır, tuş çizime gider (AutoCAD: sağ tık sonrası
+      // Boşluk/Enter komutu sürdürür ya da son komutu tekrarlar). Diğer menülerde yalnız kapanır.
+      if (i < 0) { const pass = passKeys && level === 0; closeMenus(); if (!pass) stop(); return; }
+      stop(); activate(level, btns[i]); return;
     case 'Tab': stop(); return;
     default: if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) closeMenus(); // yazmaya başlamak menüyü kapatır
   }
@@ -160,11 +165,18 @@ export function showMenu(x, y, items, opts = {}) {
   injectStyle();
   closeMenus();
   onAct = opts.onAct || null;
+  passKeys = !!opts.passKeys;
   const m = openLevel(0, items, x, y, null, opts.title);
   if (opts.above) m.style.top = `${Math.max(4, Math.round(y - m.getBoundingClientRect().height))}px`; // durum çubuğu: düğmenin üstüne
   if (opts.focus) m.querySelector('button:not([disabled])')?.focus();
   listeners = {
-    down: (e) => { if (!stack.some((s) => s.el.contains(e.target))) closeMenus(); },
+    down: (e) => {
+      if (stack.some((s) => s.el.contains(e.target))) return;
+      closeMenus();
+      // AutoCAD: menüyü kapatan tık çizime ulaşmaz (yoksa komutta nokta alınır / boşta seçim başlar). Belge yakalama
+      // dinleyicisi tuvalin pointerdown'undan önce çalışır.
+      if (e.target?.closest?.('#canvasWrap')) { e.preventDefault(); e.stopPropagation(); }
+    },
     key: onKey,
     close: () => closeMenus(),
   };
@@ -182,6 +194,7 @@ function hasCommand(cmd) {
   if (HAS_DOM && document.body?.classList.contains('review-mode')) return isAllowedInReview(n); // salt okunur inceleme (src/ext/review.js)
   return true;
 }
+const cmdName = (id) => commandDisplayName(id, [COMMANDS, registry.commands]);
 function readHistory() {
   try { const a = JSON.parse(localStorage.getItem('voltcad.history') || '[]'); return Array.isArray(a) ? a.filter((x) => typeof x === 'string') : []; } catch { return []; }
 }
@@ -189,7 +202,7 @@ function readHistory() {
 export function menuContext(H) {
   const ed = H.editor, doc = ed.doc;
   const ctx = {
-    last: ed.lastCommand || null, history: readHistory(), has: hasCommand, selCount: ed.sel?.size || 0,
+    last: ed.lastCommand || null, history: readHistory(), has: hasCommand, cmdName, selCount: ed.sel?.size || 0,
     canUndo: !!doc?.undoStack?.length, undoLabel: doc?.undoStack?.at?.(-1)?.label || '', canRedo: !!doc?.redoStack?.length,
     options: [], pointPrompt: false,
   };
@@ -245,7 +258,7 @@ function canvasMenu(e, st) {
   const items = buildCanvasMenu(mode, menuContext(H));
   if (!items.length) return false;
   const x = e?.clientX ?? innerWidth / 2, y = e?.clientY ?? innerHeight / 2;
-  return showMenu(x + 2, y + 2, items, { onAct: (act) => runAct(act, H) });
+  return showMenu(x + 2, y + 2, items, { onAct: (act) => runAct(act, H), passKeys: true });
 }
 
 // ---------------- Seçenekler › Kullanıcı tercihleri › Sağ tık özelleştirme ----------------

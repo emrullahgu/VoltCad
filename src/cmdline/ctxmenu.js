@@ -5,7 +5,8 @@
 //   buildCanvasMenu(mode, ctx)    menü öğeleri (AutoCAD sırası). Öğe: {id, label, act?, items?, disabled?, checked?, bold?, kbd?}
 //                                 ya da '-' (ayraç). act: {type:'run', cmd} | {type:'input', text} | {type:'keyword', submit}
 //                                 | {type:'fill', text} | {type:'enter'} | {type:'cancel'} | {type:'ui', name}
-//   recentInputs(mode, history)   "Son girdiler" alt menüsü: boşta/seçimde komutlar, komut içinde değer ve noktalar
+//   recentInputs(mode, history, max, isCmd)  "Son girdiler" alt menüsü: boşta/seçimde komutlar, komut içinde değer ve noktalar
+//   commandDisplayName(id, tables)  iç eylem adından kullanıcının bildiği komut adı ("Tekrarla LINE", SNAPCMD değil)
 //   rmbFromBits / bitsFromRmb     Seçenekler › Sağ tık özelleştirme penceresi ↔ SHORTCUTMENU bitleri
 //
 // Etiketler AutoCAD'deki karşılıklarıdır; komut adları (COPYCLIP, ISOLATEOBJECTS…) AutoCAD'in İngilizce adlarıdır.
@@ -38,21 +39,43 @@ const NUMERIC = /^[-+#@*]?\s*[\d.,]|^[@#*]|^<|^\(/; // sayı, koordinat (1,2 · 
 
 /**
  * "Son girdiler": boşta ve seçimde son komutlar; komut içinde son yazılan değerler (nokta, mesafe, açı).
+ * Geçmişte istem yanıtları da durur (anahtar sözcük K/U, yazı içeriği, katman adı): boşta/seçimde yalnız isCmd'nin
+ * tanıdığı girdiler listelenir (AutoCAD Recent Input yalnız son komutları gösterir; "C" gibi bir yanıt CIRCLE çalıştırmasın).
  * @param {'default'|'edit'|'command'} mode
  * @param {string[]} history komut satırı geçmişi (en yeni önde)
+ * @param {number} [max]
+ * @param {(s:string)=>boolean} [isCmd] boşta/seçimde girdi bilinen bir komut mu (verilmezse süzülmez)
  */
-export function recentInputs(mode, history = [], max = 10) {
+export function recentInputs(mode, history = [], max = 10, isCmd = null) {
   const seen = new Set(), out = [];
   for (const raw of history || []) {
     const s = String(raw ?? '').trim();
     if (!s || seen.has(s.toUpperCase())) continue;
     const numeric = NUMERIC.test(s);
     if ((mode === 'command') !== numeric) continue;
+    if (mode !== 'command' && isCmd && !isCmd(s)) continue;
     seen.add(s.toUpperCase());
     out.push(s);
     if (out.length >= max) break;
   }
   return out;
+}
+
+/**
+ * İç eylem adından komut adı (AutoCAD "Repeat LINE" küresel adı gösterir). tables: takma ad → iç ad tabloları
+ * (COMMANDS, eklenti kayıtları; kayıt sırası korunur). Sıra: iç adın büyük harflisi kayıtlı takma adsa o (line → LINE);
+ * değilse 4+ harfli ilk takma ad (snapcmd → SNAP, cloud → REVCLOUD, agentChat → AJAN); o da yoksa ilk takma ad (zoomext → ZE);
+ * hiçbiri yoksa commandLabel (LISP C:FOO → FOO).
+ * @param {string} id @param {Array<Record<string,string>>} [tables]
+ */
+export function commandDisplayName(id, tables = []) {
+  const s = String(id ?? '').trim();
+  if (!s) return '';
+  const up = s.toUpperCase();
+  const aliases = [];
+  for (const tb of tables || []) for (const [a, v] of Object.entries(tb || {})) if (v === s) aliases.push(a);
+  if (aliases.includes(up)) return up;
+  return aliases.find((a) => /^[A-Z]{4,}$/.test(a)) || aliases[0] || commandLabel(s);
 }
 
 /** Komutun gösterim adı (AutoCAD "Repeat LINE"): iç ad büyük harfle; LISP C: öneki atılır */
@@ -95,11 +118,12 @@ function isolateMenu(ctx) {
 
 function repeatItem(ctx) {
   if (!ctx.last) return null;
-  return { id: 'repeat', label: t('Tekrarla {cmd}', { cmd: commandLabel(ctx.last) }), act: run(ctx.last), bold: true };
+  const name = typeof ctx.cmdName === 'function' ? ctx.cmdName(ctx.last) : commandLabel(ctx.last);
+  return { id: 'repeat', label: t('Tekrarla {cmd}', { cmd: name || commandLabel(ctx.last) }), act: run(ctx.last), bold: true };
 }
 
 function recentMenu(mode, ctx) {
-  const list = recentInputs(mode, ctx.history);
+  const list = recentInputs(mode, ctx.history, 10, mode === 'command' ? null : ctx.has || (() => false));
   return {
     id: 'recent', label: t('Son girdiler'), disabled: !list.length,
     items: list.map((s, i) => ({ id: 'recent:' + i, label: s, act: { type: 'input', text: s } })), // komut satırına yazılmış gibi
@@ -148,7 +172,7 @@ function snapOverrideMenu() {
 /**
  * Tuval bağlam menüsü.
  * @param {'default'|'edit'|'command'} mode
- * @param {{last?: string|null, history?: string[], has?: (cmd:string)=>boolean, selCount?: number, canUndo?: boolean,
+ * @param {{last?: string|null, history?: string[], has?: (cmd:string)=>boolean, cmdName?: (id:string)=>string, selCount?: number, canUndo?: boolean,
  *   undoLabel?: string, canRedo?: boolean, options?: Array, pointPrompt?: boolean}} ctx
  */
 export function buildCanvasMenu(mode, ctx = {}) {

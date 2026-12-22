@@ -6,10 +6,10 @@ import { CadDocument } from '../src/document.js';
 import { Editor } from '../src/editor.js';
 import { SYSVARS } from '../src/sysvars.js';
 import { SHORTCUTMENU_DEFAULT, SCM, rightClickAction } from '../src/cmdkeys.js';
-import { menuMode, buildCanvasMenu, recentInputs, tidy, commandLabel, rmbFromBits, bitsFromRmb, SNAP_OVERRIDES } from '../src/cmdline/ctxmenu.js';
+import { menuMode, buildCanvasMenu, recentInputs, tidy, commandLabel, commandDisplayName, rmbFromBits, bitsFromRmb, SNAP_OVERRIDES } from '../src/cmdline/ctxmenu.js';
 import { STATUS_ITEMS, orderStatus, loadStatusPrefs, saveStatusPrefs, isVisible, setVisible, osnapMenuModel, toggleOsnapBit, STATUS_PREF_KEY } from '../src/cmdline/statusbar.js';
 import { menuContext, runAct } from '../src/ext/ctxmenu.js';
-import { registry, setHost } from '../src/ext-api.js';
+import { registry, setHost, registerCommand, registerAction } from '../src/ext-api.js';
 import { parseOverride } from '../src/snaps.js';
 
 const line = (x1, y1, x2, y2) => ({ type: 'LINE', layer: '0', colorIndex: 256, startPoint: { x: x1, y: y1 }, endPoint: { x: x2, y: y2 } });
@@ -44,7 +44,7 @@ test('SHORTCUTMENU varsayılanı AutoCAD gibi 11; menü türü boşta/seçimde/k
 
 // ---------------------------------------------------------------- varsayılan kip
 test('varsayılan menü: Tekrarla <son>, Son girdiler, Pano/Yalıt, Geri al/Yinele, Kaydır/Yakınlaştır, Bul, Seçenekler', () => {
-  const has = (c) => ['PAN', 'ZOOM', 'QSELECT', 'OPTIONS', 'U', 'REDO'].includes(c);
+  const has = (c) => ['PAN', 'ZOOM', 'QSELECT', 'OPTIONS', 'U', 'REDO', 'L', 'CIRCLE'].includes(c.toUpperCase());
   const m = buildCanvasMenu('default', { last: 'line', history: ['L', '10,5', 'CIRCLE', 'l'], has, canUndo: true, undoLabel: 'Çizgi', canRedo: false });
   assert.deepEqual(ids(m), ['repeat', 'recent', '-', 'clipboard', 'isolate', '-', 'undo', 'redo', 'pan', 'zoom', '-', 'qselect', 'quickcalc', 'find', 'options']);
   assert.match(m[0].label, /LINE/);
@@ -115,6 +115,60 @@ test('yardımcılar: tidy ayraçları ve boş alt menüleri ayıklar; recentInpu
   assert.equal(recentInputs('default', Array.from({ length: 30 }, (_, i) => 'C' + i)).length, 10);
   assert.equal(commandLabel('pline'), 'PLINE');
   assert.equal(commandLabel('C:MYCMD'), 'MYCMD');
+});
+
+// ---------------------------------------------------------------- inceleme düzeltmeleri
+test('Son girdiler (boşta/seçimde) yalnız komutlar: istem yanıtları, yazı içeriği, katman adları listelenmez', () => {
+  const known = new Set(['LINE', 'L', 'ZOOM', 'MOVE']);
+  const has = (c) => known.has(String(c).toUpperCase());
+  const hist = ['K', 'NYY 3x2.5', 'Kapat', 'LINE', 'Aydınlatma', 'U', 'zoom', '10,5', 'MOVE'];
+  assert.deepEqual(recentInputs('default', hist, 10, has), ['LINE', 'zoom', 'MOVE']);
+  assert.deepEqual(recentInputs('default', hist).length, 8, 'süzgeç verilmezse eski davranış');
+  for (const mode of ['default', 'edit']) {
+    const m = buildCanvasMenu(mode, { last: 'line', history: hist, has, selCount: 1 });
+    assert.deepEqual(byId(m, 'recent').items.map((x) => x.label), ['LINE', 'zoom', 'MOVE'], mode);
+  }
+  // komut içinde değerler süzülmez (komut adı denetimi yok)
+  const c = buildCanvasMenu('command', { history: ['10,5', 'LINE', '@3<45'], has: () => false });
+  assert.deepEqual(byId(c, 'recent').items.map((x) => x.label), ['10,5', '@3<45']);
+});
+
+test('Tekrarla etiketi iç eylem adı değil komut adı gösterir (AutoCAD "Repeat LINE")', () => {
+  const builtin = { L: 'line', LINE: 'line', CIZGI: 'line', RC: 'cloud', REVCLOUD: 'cloud', BULUT: 'cloud', ZE: 'zoomext', U: 'undo', UNDO: 'undo' };
+  const ext = { SNAP: 'snapcmd', SN: 'snapcmd', ADIMYAKALAMA: 'snapcmd', AJAN: 'agentChat', AI: 'agentChat', ASISTAN: 'agentChat', YARDIMARA: 'helpsearch', HELPSEARCH: 'helpsearch' };
+  const tb = [builtin, ext];
+  assert.equal(commandDisplayName('line', tb), 'LINE');
+  assert.equal(commandDisplayName('snapcmd', tb), 'SNAP', 'SNAPCMD değil');
+  assert.equal(commandDisplayName('agentChat', tb), 'AJAN', 'AGENTCHAT değil');
+  assert.equal(commandDisplayName('cloud', tb), 'REVCLOUD', 'iki harfli kısaltma yerine tam ad');
+  assert.equal(commandDisplayName('zoomext', tb), 'ZE', 'tek takma ad');
+  assert.equal(commandDisplayName('helpsearch', tb), 'HELPSEARCH', 'kayıtlı komut adı');
+  assert.equal(commandDisplayName('U', tb), 'U');
+  assert.equal(commandDisplayName('C:MYCMD', tb), 'MYCMD', 'LISP komutu');
+  const m = buildCanvasMenu('default', { last: 'snapcmd', cmdName: (id) => commandDisplayName(id, tb), has: () => true });
+  assert.match(m[0].label, /SNAP\b/);
+  assert.doesNotMatch(m[0].label, /SNAPCMD/);
+  assert.deepEqual(m[0].act, { type: 'run', cmd: 'snapcmd' }, 'eylem değişmez');
+});
+
+test('menü bağlamı: gerçek kayıtlarla Tekrarla adı ve Son girdiler süzgeci', () => {
+  const { ed } = mkEditor();
+  const store = memStore();
+  registerCommand(['ORNEKKOMUT', 'OK2', 'ORNEKUZUNAD'], 'ornekKomutEylem');
+  registerAction('ornekKomutEylem', () => {});
+  store.setItem('voltcad.history', JSON.stringify(['K', 'NYY 3x2.5', 'ORNEKKOMUT', 'L']));
+  const old = globalThis.localStorage;
+  globalThis.localStorage = store;
+  try {
+    setHost({ editor: ed, app: ed.app });
+    ed.lastCommand = 'ornekKomutEylem';
+    const ctx = menuContext({ editor: ed });
+    assert.equal(ctx.cmdName('ornekKomutEylem'), 'ORNEKKOMUT', 'eklenti kaydı: ilk uzun takma ad');
+    assert.equal(ctx.cmdName('line'), 'LINE', 'yerleşik tablo');
+    const m = buildCanvasMenu('default', ctx);
+    assert.match(m[0].label, /ORNEKKOMUT$/);
+    assert.deepEqual(byId(m, 'recent').items.map((x) => x.label), ['ORNEKKOMUT', 'L']);
+  } finally { globalThis.localStorage = old; }
 });
 
 // ---------------------------------------------------------------- sağ tık özelleştirme

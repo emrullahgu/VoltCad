@@ -15,16 +15,19 @@ let bar = null;
 function injectStyle() {
   if (document.getElementById('vc-sb-css')) return;
   const css = `
-.bottom.vc-sb-on { grid-template-columns: 1fr; gap: 3px; }
-.bottom.vc-sb-on .status { align-items: center; min-width: 0; }
-.vc-sb { display: flex; align-items: center; gap: 2px; margin-left: auto; flex: none; overflow-x: auto; scrollbar-width: none; }
+/* dar/dokunmatik ekranda çubuk küçülür ve yatay kayar; ☰ hep görünür (yapışkan, sağda) */
+.bottom.vc-sb-on { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+.bottom.vc-sb-on .status { align-items: center; min-width: 0; overflow: hidden; }
+.vc-sb { display: flex; align-items: center; gap: 2px; margin-left: auto; flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .vc-sb::-webkit-scrollbar { display: none; }
+.vc-sb > * { flex: none; }
+.vc-sb .vc-sb-cfg { position: sticky; right: 0; z-index: 1; }
 .vc-sb .toggle { padding: 2px 7px; font-size: 10.5px; border-radius: 4px; }
 .vc-sb .vc-sb-co { padding: 0 8px; color: var(--fg); }
-.vc-sb .vc-sb-cfg { padding: 1px 8px; font-size: 14px; line-height: 1; color: var(--muted); background: none; border: 1px solid transparent; border-radius: 4px; cursor: pointer; }
+.vc-sb .vc-sb-cfg { padding: 1px 8px; font-size: 14px; line-height: 1; color: var(--muted); background: var(--bg2); border: 1px solid transparent; border-radius: 4px; cursor: pointer; }
 .vc-sb .vc-sb-cfg:hover { border-color: var(--line); color: var(--fg); }
 .vc-sb [hidden] { display: none !important; }
-@media (max-width: 900px) { .bottom.vc-sb-on .status { gap: 8px; } }
+@media (max-width: 900px) { .bottom.vc-sb-on .status { gap: 8px; } .bottom.vc-sb-on .status #stSel { display: none; } }
 `;
   document.head.append(Object.assign(document.createElement('style'), { id: 'vc-sb-css', textContent: css }));
 }
