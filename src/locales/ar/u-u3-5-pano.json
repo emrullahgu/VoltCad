@@ -1,0 +1,80 @@
+{
+  "Sistem panosuna yazılamadı; nesneler yalnız bu pencerede yapıştırılabilir": "تعذّرت الكتابة إلى حافظة النظام؛ يمكن لصق الكائنات في هذه النافذة فقط",
+  "Seçim çok büyük: yalnız bu pencerede yapıştırılabilir": "التحديد كبير جدًا: يمكن لصقه في هذه النافذة فقط",
+  "{n} nesne panoya kopyalandı": {
+    "zero": "تم نسخ {n} كائن إلى الحافظة",
+    "one": "تم نسخ كائن واحد ({n}) إلى الحافظة",
+    "two": "تم نسخ كائنين ({n}) إلى الحافظة",
+    "few": "تم نسخ {n} كائنات إلى الحافظة",
+    "many": "تم نسخ {n} كائنًا إلى الحافظة",
+    "other": "تم نسخ {n} كائن إلى الحافظة"
+  },
+  "Kes: {n} nesne": {
+    "zero": "قص: {n} كائن",
+    "one": "قص: كائن واحد ({n})",
+    "two": "قص: كائنين ({n})",
+    "few": "قص: {n} كائنات",
+    "many": "قص: {n} كائنًا",
+    "other": "قص: {n} كائن"
+  },
+  "{n} nesne panoya kesildi": {
+    "zero": "تم قص {n} كائن إلى الحافظة",
+    "one": "تم قص كائن واحد ({n}) إلى الحافظة",
+    "two": "تم قص كائنين ({n}) إلى الحافظة",
+    "few": "تم قص {n} كائنات إلى الحافظة",
+    "many": "تم قص {n} كائنًا إلى الحافظة",
+    "other": "تم قص {n} كائن إلى الحافظة"
+  },
+  "BAZ NOKTASIYLA KOPYALA": "COPYBASE",
+  " · birim ölçeği ×{f}": " · مقياس الوحدة ×{f}",
+  " · birim çevrilemedi (×1)": " · لم تُحوَّل الوحدات (×1)",
+  " · çizimdeki blok tanımı kullanıldı: {names}": " · استُخدم تعريف الكتلة الموجود في الرسم: {names}",
+  "YAPIŞTIR": "PASTECLIP",
+  "BLOK OLARAK YAPIŞTIR": "PASTEBLOCK",
+  "ASIL KOORDİNATLARA YAPIŞTIR": "PASTEORIG",
+  "Metin yapıştır": "لصق نص",
+  "Pano metni yazı olarak eklendi": "أُضيف نص الحافظة كنص متعدد الأسطر",
+  "{n} nesne \"{name}\" bloğu olarak yapıştırıldı": {
+    "zero": "تم لصق {n} كائن ككتلة \"{name}\"",
+    "one": "تم لصق كائن واحد ({n}) ككتلة \"{name}\"",
+    "two": "تم لصق كائنين ({n}) ككتلة \"{name}\"",
+    "few": "تم لصق {n} كائنات ككتلة \"{name}\"",
+    "many": "تم لصق {n} كائنًا ككتلة \"{name}\"",
+    "other": "تم لصق {n} كائن ككتلة \"{name}\""
+  },
+  "{n} nesne yapıştırıldı": {
+    "zero": "تم لصق {n} كائن",
+    "one": "تم لصق كائن واحد ({n})",
+    "two": "تم لصق كائنين ({n})",
+    "few": "تم لصق {n} كائنات",
+    "many": "تم لصق {n} كائنًا",
+    "other": "تم لصق {n} كائن"
+  },
+  "Panoda VoltCAD nesnesi yok": "لا توجد كائنات VoltCAD في الحافظة",
+  "Ekleme noktasını belirtin": "حدِّد نقطة الإدراج",
+  "Pano okunuyor…": "جارٍ قراءة الحافظة…",
+  "Yapıştırılamadı: {msg}": "تعذّر اللصق: {msg}",
+  "Sürükleyerek taşı": "نقل بالسحب",
+  "{n} nesne taşındı": {
+    "zero": "تم نقل {n} كائن",
+    "one": "تم نقل كائن واحد ({n})",
+    "two": "تم نقل كائنين ({n})",
+    "few": "تم نقل {n} كائنات",
+    "many": "تم نقل {n} كائنًا",
+    "other": "تم نقل {n} كائن"
+  },
+  "Sürükleyerek kopyala": "نسخ بالسحب",
+  "{n} nesne kopyalandı": {
+    "zero": "تم نسخ {n} كائن",
+    "one": "تم نسخ كائن واحد ({n})",
+    "two": "تم نسخ كائنين ({n})",
+    "few": "تم نسخ {n} كائنات",
+    "many": "تم نسخ {n} كائنًا",
+    "other": "تم نسخ {n} كائن"
+  },
+  "Buraya taşı": "نقل إلى هنا",
+  "Buraya kopyala": "نسخ إلى هنا",
+  "Kopyala, kes, yapıştır (çizimler ve pencereler arası; Ctrl+Shift+C: baz noktasıyla, Ctrl+Shift+V: blok olarak)": "نسخ وقص ولصق (بين الرسوم والنوافذ؛ Ctrl+Shift+C: مع نقطة الأساس، Ctrl+Shift+V: ككتلة)",
+  "Seçili nesneyi sürükle": "سحب كائن محدد",
+  "Taşı (Ctrl: kopyala; sağ tuş: menü)": "نقل (Ctrl: نسخ؛ الزر الأيمن: قائمة)"
+}
