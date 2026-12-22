@@ -90,7 +90,7 @@ export const DROPPABLE_HOOKS = Object.freeze([
   'weatherSources', 'lightResultHooks', 'lightReportParts', 'indirectSources', 'ugrBackgrounds',
   'formulaFunctionListeners', 'mfAssist', 'scriptHooks',
   // Ctrl+S kayıt işleyicisi (dwginplace.js) ve proje dosyası paketi parçaları (projpack.js, reactivepenalty.js)
-  'saveHandlers', 'packParts',
+  'saveHandlers', 'packParts', 'dwgSaveBack',
   // dışlanan özelliğin kendi sistem değişkenleri (SAVETIME, DWGYAZICI…): başka modül yalnız varsayılanlı getSysvar
   // ile okur; görüntüleyicide SETVAR zaten yasak (test, dışlanan modülün değişkenini başka modülün okumadığını denetler)
   'sysvars',
