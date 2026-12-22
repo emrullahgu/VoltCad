@@ -276,9 +276,11 @@ function ltOf(e, inherited) {
 }
 
 /** Bütçe aşıldı mı (n: bu açılımda gezilecek nesne sayısı ziyaret sayacına eklenir); aşıldıysa out.truncated = true */
+const tessVisits = new WeakMap(); // çıktı dizisi → ziyaret sayısı (diziye özellik eklenmez: işçi/ana yol birebir karşılaştırılır)
 function overBudget(out, n = 0) {
-  out.tessVisits = (out.tessVisits || 0) + n;
-  if (out.length < TESS_LIMITS.prims && out.tessVisits <= TESS_LIMITS.visits) return false;
+  const v = (tessVisits.get(out) || 0) + n;
+  if (n) tessVisits.set(out, v);
+  if (out.length < TESS_LIMITS.prims && v <= TESS_LIMITS.visits) return false;
   out.truncated = true;
   return true;
 }
