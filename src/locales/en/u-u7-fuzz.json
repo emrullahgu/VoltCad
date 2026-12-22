@@ -1,0 +1,6 @@
+{
+  "ifade çok derin iç içe (en çok {n} düzey)": "expression nested too deeply (at most {n} levels)",
+  "DWG nesne haritası tutarsız (çakışan nesne kayıtları)": "DWG object map is inconsistent (overlapping object records)",
+  "R2004 sıkıştırılmış veri bozuk (boy sınırı aşıldı)": "R2004 compressed data is corrupt (size limit exceeded)",
+  "R2004 bölüm haritası bozuk": "R2004 section map is corrupt"
+}
