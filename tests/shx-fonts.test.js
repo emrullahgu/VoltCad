@@ -1,6 +1,7 @@
 // Ü2.9 SHX yazı tipleri: ayrıştırıcı, şekil yorumlayıcı, yerleşik çizgi yazı tipi, çözümleme (FONTALT / eşleme),
-// TrueType aile adı XDATA gidiş-dönüşü ve SHX klasörü IPC deposu. Bütün SHX baytları bu testte üretilir
-// (src/shx/encode.js); üçüncü taraf SHX dosyası kullanılmaz.
+// TrueType aile adı XDATA gidiş-dönüşü ve SHX klasörü IPC deposu. Bütün SHX baytları bu testte üretilir: çoğu
+// src/shx/encode.js ile, biri kılavuz örneklerinden elle bayt bayt (derleyiciden bağımsız); üçüncü taraf SHX dosyası
+// kullanılmaz. Büyük yazı tipi dizin düzeni ve saat yönündeki kesirli yay gerçek bir dosyayla doğrulanmadı.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -152,6 +153,42 @@ test('güvenlik: glif önbelleği toplam nokta bütçesiyle sınırlı', async (
   assert.ok(g.paths[0].length > 100);
   assert.equal(f.cache.has(65), false, 'bütçeyi aşan glif önbelleğe girmez');
   assert.deepEqual(decodeShape(f, 65), g, 'yine de doğru çizilir');
+});
+
+test('elle dizilmiş baytlar (encodeShx kullanılmadan): AutoCAD Customization Guide belirtim örnekleri', () => {
+  // Yalnız ayrıştırıcıyı sınar; derleyiciyle ortak bir varsayım hatasını yakalamak için baytlar tek tek yazıldı.
+  // Belirtimler kılavuzdaki örneklerdir: DBOX "014,010,01C,018,012,0", sekizlik yay "10,(1,-032)",
+  // kesirli yay "11,(56,28,0,3,012)" (kılavuz: başlangıç ≈ 54,84°, bitiş ≈ 94,92°, r = 3).
+  const sig = [0x41, 0x75, 0x74, 0x6f, 0x43, 0x41, 0x44, 0x2d, 0x38, 0x36, 0x20, 0x73, 0x68, 0x61, 0x70, 0x65, 0x73, 0x20, 0x31, 0x2e, 0x30, 0x0d, 0x0a, 0x1a]; // "AutoCAD-86 shapes 1.0\r\n" + 0x1A
+  const bytes = Uint8Array.from([
+    ...sig,
+    0xe6, 0x00, 0xe8, 0x00, 0x03, 0x00, // ilk no 230, son no 232, adet 3 (u16 küçük-endian)
+    0xe6, 0x00, 0x0b, 0x00, // 230: 11 bayt
+    0xe7, 0x00, 0x08, 0x00, // 231: 8 bayt
+    0xe8, 0x00, 0x0b, 0x00, // 232: 11 bayt
+    0x44, 0x42, 0x4f, 0x58, 0x00, 0x14, 0x10, 0x1c, 0x18, 0x12, 0x00, // "DBOX\0" 014,010,01C,018,012,0
+    0x4f, 0x43, 0x00, 0x01, 0x0a, 0x01, 0xce, 0x00, // "OC\0" 1, 10,(1,-032), 0   (kılavuzda 0 ile başlayan sayı onaltılık: −0x32 = 0xCE)
+    0x46, 0x52, 0x00, 0x01, 0x0b, 0x38, 0x1c, 0x00, 0x03, 0x12, 0x00, // "FR\0" 1, 11,(56,28,0,3,012), 0
+  ]);
+  const f = parseShx(bytes);
+  assert.equal(f.kind, 'shapes');
+  assert.deepEqual([...f.names.entries()], [[230, 'DBOX'], [231, 'OC'], [232, 'FR']]);
+  assert.equal(f.isFont, false, 'yazı tipi bilgisi (kod 0) yok: şekil dosyası');
+  // DBOX: yukarı, sağa, aşağı, sola, çapraz (yön 2 = 45°, kutu köşesine)
+  assert.deepEqual(decodeShape(f, 230), { paths: [[0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 1, 1]], adv: [1, 1] });
+  // sekizlik yay: r 1, saat yönünde, 3. sekizlikten (135°) başlayıp 2 sekizlik (→ 45°)
+  const oc = decodeShape(f, 231);
+  const ocx = -Math.cos(135 * Math.PI / 180), ocy = -Math.sin(135 * Math.PI / 180);
+  near(oc.adv[0], ocx + Math.cos(Math.PI / 4), 1e-9, 'yay sonu x'); near(oc.adv[1], ocy + Math.sin(Math.PI / 4), 1e-9, 'yay sonu y');
+  for (let k = 0; k < oc.paths[0].length; k += 2) near(Math.hypot(oc.paths[0][k] - ocx, oc.paths[0][k + 1] - ocy), 1, 1e-9, 'yarıçap');
+  // kesirli yay: merkez çıkarılır, uç açıları kılavuzdaki değerlerle karşılaştırılır
+  const fr = decodeShape(f, 232).paths[0];
+  const a0 = (45 + (56 * 45) / 256) * Math.PI / 180;
+  const cx = -3 * Math.cos(a0), cy = -3 * Math.sin(a0);
+  const ang = (x, y) => (Math.atan2(y - cy, x - cx) * 180) / Math.PI;
+  near(ang(fr[0], fr[1]), 54.84, 0.01, 'başlangıç açısı');
+  near(ang(fr[fr.length - 2], fr[fr.length - 1]), 94.92, 0.01, 'bitiş açısı');
+  for (let k = 0; k < fr.length; k += 2) near(Math.hypot(fr[k] - cx, fr[k + 1] - cy), 3, 1e-9, 'yarıçap 3');
 });
 
 test('unifont: Unicode kodlar, iki baytlı alt şekil ve karakter eşlemesi', () => {
