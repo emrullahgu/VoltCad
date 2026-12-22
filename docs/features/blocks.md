@@ -2,7 +2,7 @@
 
 Blok tanımlama ve kullanma işlerinin tamamı tek bir eklentide toplanır: blok tanımlama diyaloğu, önizlemeli ekleme diyaloğu ve "Bloklar" paleti, öznitelik tanımı, öznitelik düzenleme ve yönetimi, blok düzenleyici (yerinde düzenleyip tanıma geri kaydetme), bloğu ya da seçimi yeni dosyaya yazma, kullanılmayanları önizleyerek temizleme ve çizim denetimi. Her belge değişikliği **tek geri alma adımıdır**.
 
-Kod: `src/block/core.js` (BLOCK planı, INSERT, ATTDEF, BATTMAN, ATTSYNC, EATTEDIT), `src/block/bedit.js`, `src/block/wblock.js`, `src/block/purge.js`, `src/block/audit.js` (saf mantık, DOM yok); `src/ext/blocks.js` (komutlar, diyaloglar, palet). Testler: `tests/block-core.test.js`, `tests/block-tools.test.js`, `tests/block-ext.test.js`.
+Kod: `src/block/core.js` (BLOCK planı, INSERT, ATTDEF, BATTMAN, ATTSYNC, EATTEDIT), `src/block/bedit.js`, `src/block/wblock.js`, `src/block/purge.js`, `src/block/audit.js` (saf mantık, DOM yok); `src/ext/blocks.js` (komutlar, diyaloglar, palet). Testler: `tests/block-core.test.js`, `tests/block-tools.test.js`, `tests/block-ext.test.js`, `tests/block-ext2.test.js`.
 
 ## Komutlar
 
@@ -23,11 +23,11 @@ Kod: `src/block/core.js` (BLOCK planı, INSERT, ATTDEF, BATTMAN, ATTSYNC, EATTED
 
 Çekirdekteki `B` / `BLOCK` (komut satırından hızlı blok), `I` / `INSERT` (Semboller sekmesi) ve `PU` / `PURGE` (onaylı toplu temizlik) değişmedi. Bunların diyaloğa bağlanması ayrı bir oturumun dosyasında yapılacak (bkz. Entegrasyon).
 
-Sağ panelde **Bloklar** sekmesi: tüm komutların düğmeleri ve çizimdeki blokların önizlemeli listesi. Son kullanılanlar ★ ile başta durur (yalnız bu cihazda, `localStorage` `voltcad.blocks.recent`). Bir bloğa tıklayınca son ayarlarla yerleştirme başlar, çift tıklayınca INSERT diyaloğu açılır. ✎ BEDIT'i, ⚙ blok özelliklerini açar.
+Sağ panelde **Bloklar** sekmesi: tüm komutların düğmeleri ve çizimdeki blokların önizlemeli listesi. Son kullanılanlar ★ ile başta durur (yalnız bu cihazda, `localStorage` `voltcad.blocks.recent`). Bir bloğa tıklayınca son ölçek ve açıyla, bloğun **varsayılan** öznitelik değerleriyle yerleştirme başlar; çift tıklayınca INSERT diyaloğu açılır. ✎ BEDIT'i, ⚙ blok özelliklerini açar.
 
 ## BLOCK diyaloğu (BLOCKDLG)
 
-- **Ad**: var olan bir ad yazılırsa yeniden tanımlama onayı istenir. Onaylanırsa bütün eklemeler yeni tanımla yeniden çizilir. Yasak karakterler: `< > / \ " : ; ? * | = ,` ve ters tırnak. `*` ile başlayan adlar sistem bloklarına ayrılmıştır.
+- **Ad**: var olan bir ad yazılırsa yeniden tanımlama onayı istenir. Onaylanırsa bütün eklemeler (model ve paftalar) yeni tanımla yeniden çizilir. Ad büyük/küçük harf duyarsızdır (AutoCAD gibi): `KAPI` varken `kapi` yazmak onu yeniden tanımlar; Türkçe `ı` ayrı harftir. Görünürlük durumlu (dinamik) blok yeniden tanımlanınca durumları kalkar, onay iletisi bunu söyler. Dış başvuru bloğu yeniden tanımlanamaz. Yasak karakterler: `< > / \ " : ; ? * | = ,` ve ters tırnak. `*` ile başlayan adlar sistem bloklarına ayrılmıştır.
 - **Baz noktası**: X/Y girilir ya da ekranda seçilir. Varsayılan, seçimin sınır kutusunun sol alt köşesidir. Tanımın nesneleri baz noktası 0,0 olacak biçimde taşınır (çekirdek BLOCK aracıyla aynı kabul).
 - **Nesneler**: *Koru* (çizimde kalır), *Bloğa dönüştür* (silinir, yerine tek ekleme gelir; ATTDEF varsa ekleme varsayılan değerli özniteliklerle gelir), *Sil*. Seçimde bu bloğa (dolaylı da olsa) başvuran bir ekleme varsa tanım reddedilir, çünkü döngüsel başvuru oluşurdu.
 - **Davranış**: *Açıklayıcı* (işaret), *Eşit ölçekle* (eklemede X = Y = Z), *Parçalanmaya izin ver*. Kapalıysa X / EXPLODE bu bloğun eklemelerini parçalamaz. Bunu `registerExploder('INSERT')` kancası boş liste döndürerek yapar, INSERT diyaloğundaki "Parçala" da reddedilir.
@@ -44,7 +44,7 @@ Tanım alanları (`doc.blocks` değerine eklenir, `.vcad`'e olduğu gibi yazıl�
 - **Parçala**: blok tek tek nesneler olarak eklenir. Görünür öznitelik değerleri yazı (TEXT) olarak kalır.
 - **Yinele**: Enter / Esc basılana kadar aynı blok tekrar tekrar yerleştirilir. Her yerleştirme ayrı geri alma adımıdır.
 - **Öznitelik değerleri**: sabit olmayan her ATTDEF için istem ve değer alanı (varsayılan değerle dolu).
-- Son ayarlar oturum boyunca hatırlanır (palet tıklaması bunları kullanır).
+- Son ayarlar oturum boyunca hatırlanır (palet tıklaması ölçek ve açıyı kullanır). Öznitelik değerleri yalnız aynı blok için hatırlanır, başka bloğa geçmez.
 
 ## ATTDEF
 
@@ -61,25 +61,27 @@ Eklemeyi seçin (önceden seçiliyse doğrudan açılır). Tabloda her özniteli
 - **Seçili öznitelik**: etiket (yeniden adlandırma; aynı etiket iki kez olamaz), istem, varsayılan, yükseklik, kipler. **Kaldır** tanımı siler.
 - **Değişiklikleri mevcut eklemelere uygula** (varsayılan açık): Tamam'da tanım değişikliği ve bütün eklemelerin eşitlenmesi tek geri alma adımıdır.
 - **Eşitle**: değişiklik yapmadan bu bloğun eklemelerini eşitler.
-- Eşitleme (ATTSYNC) şöyle çalışır: değerler korunur, yeniden adlandırılan etiketin değeri yeni etikete taşınır. Konum, yükseklik, açı, katman ve kip tanımdan gelir. Tanımı olmayan öznitelik kaldırılır, eksik olan varsayılan değerle eklenir. Sabit öznitelikler eklemeye girmez.
+- Eşitleme (ATTSYNC) şöyle çalışır: değerler korunur, yeniden adlandırılan etiketin değeri yeni etikete taşınır (aynı adlı eski etiket kaldırılmışsa onun değeri kullanılmaz). Konum, yükseklik, açı, katman ve kip tanımdan gelir. Tanımı olmayan öznitelik kaldırılır, eksik olan varsayılan değerle eklenir. Sabit öznitelikler eklemeye girmez.
+- Eşitleme modeldeki ve **bütün paftalardaki** eklemeleri kapsar, hangi sekmeden çalıştırılırsa çalıştırılsın (antet blokları çoğunlukla paftadadır). Geri alma etkin sekmede tek adımdır; başka bir sekmede sonradan yapılmış düzenleme varsa o sekmedeki eşitleme orada ayrıca geri alınır.
 - `ATTSYNC` komutu seçili eklemelerin bloklarını eşitler. Seçim yoksa öznitelikli bütün blokları eşitler.
 
 ## BEDIT (blok düzenleyici)
 
 1. Bir blok eklemesi seçiliyken `BEDIT` yazarsanız blok **yerinde**, yani eklemenin konumunda, açısında ve ölçeğinde açılır. Seçim yoksa önizlemeli listeden blok seçilir ve blok kendi koordinatlarında açılır. Eşit olmayan ölçekli ya da aynalı eklemede yalnız öteleme uygulanır, böylece geometri bozulmaz.
 2. Tanımın nesneleri çizime kopyalanır ve seçilir (tek geri alma adımı). Aynı bloğun eklemeleri oturum boyunca **gizlenir**. Bu yalnız çizim ilkelleri süzgecidir (`registerPrimFilter`), veri değişmez. Bloklar sekmesinde "Düzenleniyor" şeridi görünür.
-3. Olağan araçlarla düzenleyin. Oturumda çizilen yeni nesneler ve kopyalanan nesneler de bloğa katılır (AutoCAD REFEDIT çalışma kümesi gibi). ATTDEF'ler de düzenlenebilir.
+3. Olağan araçlarla düzenleyin. Oturumda çizilen yeni nesneler ve kopyalanan nesneler de bloğa katılır (AutoCAD REFEDIT çalışma kümesi gibi). Bloğun dışındaki bir nesneyi bölen, parçalayan ya da birleştiren işlemin (KOPAR, X…) sonuçları **çizimde kalır**, bloğa girmez. Seçimde hem blok hem çizim nesnesi varken tek adımda parçalanırsa, yeni parçalar çizimde kalır. Ortak çalışmada eşlerin çizdikleri bloğa girmez. ATTDEF'ler de düzenlenebilir.
 4. `BSAVE`: kopyalar ters dönüşümle blok çerçevesine alınır, tanım değiştirilir, kopyalar silinir; hepsi tek geri alma adımıdır. Öznitelik tanımları değiştiyse ATTSYNC önerilir. Blok kendisini içeremez: döngüsel başvuru reddedilir.
 5. `BCLOSE`: *Kaydet* / *Kaydetme* / *Vazgeç*. Kaydetmeden kapatınca kopyalar ve oturumda çizilenler silinir, tanım değişmez.
 6. Geri alma tutarlıdır: BSAVE geri alınınca oturum yeniden açılır; oturum başlangıcı geri alınınca oturum kapanır.
 
-Sınırlar: dinamik parametreler (esnetme, dizi, eylem) yoktur. Görünürlük durumlu bloklar BEDIT'te açılmaz (DYNBLOCK kullanın). Anonim (`*U`, `*D`…) ve dış başvuru blokları düzenlenmez. Oturum açıkken dosya kaydedilirse kopyalar da kaydedilir; önce BSAVE ya da BCLOSE yapın.
+Sınırlar: dinamik parametreler (esnetme, dizi, eylem) yoktur. Görünürlük durumlu bloklar BEDIT'te açılmaz (DYNBLOCK kullanın). Anonim (`*U`, `*D`…) ve dış başvuru blokları düzenlenmez. Oturum açıkken kaydedilen (ya da çökmeden sonra kurtarılan) `.vcad` açılınca oturum kaldığı yerden sürer. DXF'te oturum bilgisi yoktur, kopyalar olağan nesne olarak yazılır; DXF kaydından önce BSAVE ya da BCLOSE yapın. Başka bir çizim açılınca oturum sona erer. BSAVE / BCLOSE oturumun açıldığı sekmede çalışır.
 
 ## WBLOCK
 
 - **Kaynak**: *Blok* (nesneleri blok çerçevesinde, taban noktası 0,0; ATTDEF'ler korunur, böylece dosya başka çizime blok olarak eklenince öznitelikler gelir), *Nesneler* (seçim; seçilen baz noktası 0,0 olur; *Çizimde koru* ya da *Çizimden sil*), *Tüm çizim*.
-- Yeni dosya yalnız gereken tanımları taşır: iç içe bloklar, kullanılan katmanlar (katmanın çizgi tipi dahil), çizgi tipleri ve yazı stilleri. UID ve tutamaçlar atılır, yeni dosyada yeniden verilir.
-- **Biçim**: DXF 2004 (`src/dxf2004.js writeDxf2004`, değişmeden) ya da `.vcad`. Birim, bloğun birimi varsa odur, yoksa çizimin birimi.
+- *Tüm çizim* modeli ve bütün paftaları (pencereleriyle) yazar; gruplar, kısıtlar ve eklenti verisi (ör. MLEADER stilleri) de taşınır, yalnız kullanılmayan tanımlar yazılmaz. Pafta sekmesinden de aynı sonucu verir. BEDIT oturumu açıkken çalışmaz.
+- *Blok* ve *Nesneler*: yeni dosya yalnız gereken tanımları taşır: iç içe bloklar, kullanılan katmanlar (katmanın çizgi tipi dahil), çizgi tipleri ve yazı stilleri. UID ve tutamaçlar atılır, yeni dosyada yeniden verilir.
+- **Biçim**: DXF 2004 (`src/dxf2004.js writeDxf2004`, değişmeden) ya da `.vcad`. Birim, bloğun birimi varsa odur, yoksa çizimin birimi (birimsiz çizim birimsiz kalır).
 - Dosya yalnız bu cihaza kaydedilir, hiçbir veri ağa gönderilmez.
 
 ## PURGE diyaloğu (PURGEDLG)
@@ -87,6 +89,7 @@ Sınırlar: dinamik parametreler (esnetme, dizi, eylem) yoktur. Görünürlük d
 - Kullanılmayan bloklar, katmanlar, çizgi tipleri ve yazı stilleri ağaç olarak, kutucuklarla listelenir. Tarama `src/hygiene.js purgeScan` ile yapılır (HIJYEN ile aynı kurallar). Kullanım erişilebilirlikle bulunur: model, paftalar ve kullanılan blokların içi taranır. Bu yüzden yalnız kullanılmayan bir bloğun içinde kullanılan iç içe bloklar da ilk taramada listelenir.
 - *Sıfır uzunluklu geometri ve boş yazılar* seçeneği sayısıyla gösterilir.
 - *Temizlenemeyenleri göster*: bloklar için model / pafta / iç içe başvuru sayıları, katmanlar için neden (0 katmanı, DEFPOINTS, geçerli katman, dış başvuru, nesne sayısı) gösterilir.
+- Tarama hangi sekmede olursanız olun modeli ve bütün paftaları kapsar. BEDIT'te açık olan blok ve içindekiler temizlenmez.
 - *Seçileni temizle* / *Tümünü temizle*: tek geri alma adımıdır. Uygulamadan önce seçim yeniden doğrulanır, önizlemeden sonra kullanılmaya başlanan tanım silinmez.
 
 ## AUDIT
@@ -99,6 +102,7 @@ Sınırlar: dinamik parametreler (esnetme, dizi, eylem) yoktur. Görünürlük d
   - **Tanımı olmayan öznitelik**: yalnız raporlanır, veri silinmez.
   - **Yinelenen etiket**: yalnız raporlanır.
   - **Geçersiz blok adı**: yalnız raporlanır.
+- Nesne ve öznitelik denetimi etkin alandadır (model ya da açık pafta); blok tanımları her alanda ortaktır.
 - Rapor tablosu gösterilir; **Onar** tek geri alma adımıdır.
 
 ## İnceleme modu ve gizlilik
@@ -109,10 +113,12 @@ Bütün komutlar inceleme modunda **yasaktır** (`src/review/mode.js REVIEW_DENY
 
 - `src/editor.js` `COMMANDS`: `B` / `BLOCK` / `BLOK` → `blockdlg`, `I` / `INSERT` / `EKLE` → `insertdlg` yapılabilir. Komut satırından hızlı blok için `-BLOCK` → `block` eklenmeli. `case 'purge'` başına `if (EXT.actions.purgedlg) { EXT.actions.purgedlg(this, app); return; }` eklenebilir (OVERKILL kancası gibi).
 - `src/dxf2004.js` BLOCK_RECORD (satır ≈170) ve BLOCK (≈544): `units` → BLOCK_RECORD 70, `explodable` → 280 (1/0), `scaleUniform` → 281, `description` → BLOCK 4. Açıklayıcı blok için AcadAnnotative genişletilmiş verisi gerekir. DXF/DWG okuyucu (`src/dxf/**`, `src/dwg/**`) bu alanları aynı adlarla blok nesnesine koyarsa diyaloglar ve X kancası doğrudan çalışır.
+- Çekirdek `PURGE` taraması (`src/modify.js purgeInfo`) artık model + bütün paftalara bakar; önceden paftada kullanılan tanımları silebiliyordu. Bu komut hâlâ geri alınamaz; `purgedlg`'ye yönlendirme önerilir.
 - Çekirdek `PURGE`, BEDIT gizleme süzgecinden etkilenmez.
 
 ## Testler
 
 - `tests/block-core.test.js`: BLOCK kipleri, ad / döngü denetimi, yeniden tanımlama, INSERT ölçek / dönme / birim / eşit ölçek / öznitelik değeri, parçalama ve parçalanamaz blok, ATTDEF bayrakları, BATTMAN sıra / yeniden adlandırma / kaldırma ve ATTSYNC, EATTEDIT, kullanım sayımı.
 - `tests/block-tools.test.js`: BEDIT yerinde kaydetme (dönme + ölçek), eşit olmayan ölçek, kapatma, döngü; WBLOCK bağımlılıkları ve DXF; PURGE ağacı, seçerek temizleme, geri alma; AUDIT bulguları ve tek adım onarım.
+- `tests/block-ext2.test.js`: BEDIT sırasında başka çizim açma, oturumun `.vcad` ile sürmesi, BCLOSE, pafta sekmesinden PURGE ve BATTMAN diyalogları, BLOCK / INSERT diyalogları (sahte DOM).
 - `tests/block-ext.test.js`: komut kayıtları ve inceleme sınıfı, X kancası, BEDIT oturumu (gizleme, BSAVE, geri alma zinciri), yerleştirme.
