@@ -67,5 +67,12 @@
   "{count} eşleşme değiştirildi (Ctrl+Z ile geri alınabilir)": "{count} matches replaced (Ctrl+Z to undo)",
   "Bul ve değiştir": "Find and replace",
   "İşaretli eşleşmeleri değiştir": "Replace checked matches",
-  "İşaretlileri değiştir": "Replace checked"
+  "İşaretlileri değiştir": "Replace checked",
+  "Boş yazı silindi": "Empty text deleted",
+  "Nesne kilitli katmanda; düzenlenemez": "The object is on a locked layer and cannot be edited",
+  "İnceleme modu: yazılar düzenlenemez (çıkmak için INCELE)": "Review mode: text cannot be edited (INCELE to exit)",
+  "{n} eşleşme kilitli katmanda, değiştirilmedi": {
+    "one": "{n} match is on a locked layer and was not replaced",
+    "other": "{n} matches are on locked layers and were not replaced"
+  }
 }

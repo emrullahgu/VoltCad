@@ -37,7 +37,7 @@ class El {
 const body = new El('body'); body.isConnected = true;
 const docListeners = {};
 globalThis.document = {
-  createElement: (t) => new El(t), head: new El('head'), body, activeElement: null,
+  querySelector: () => null, querySelectorAll: () => [], createElement: (t) => new El(t), head: new El('head'), body, activeElement: null,
   addEventListener: (t, f) => { (docListeners[t] ||= []).push(f); }, removeEventListener: (t, f) => { docListeners[t] = (docListeners[t] || []).filter((x) => x !== f); },
 };
 globalThis.window = { innerWidth: 1200, innerHeight: 800, addEventListener() {}, removeEventListener() {} };
@@ -253,4 +253,27 @@ test('editableKind ve komut kayıtları', () => {
   doc.blocks.set('*D1', { name: '*D1', entities: [{ type: 'LINE' }] });
   assert.equal(TE.editableKind(doc, { type: 'DIMENSION', name: '*D1' }), null);
   for (const [k, v] of [['DTEXT', 'dtext'], ['MTEXT', 'mtextnew'], ['DDEDIT', 'textedit'], ['ED', 'textedit'], ['EATTEDIT', 'attedit'], ['FIND', 'findreplace'], ['BUL', 'findreplace']]) assert.equal(registry.commands[k], v);
+});
+
+test('boşaltılan yazı silinir (geri alınabilir); kilitli katmanda düzenleyici açılmaz', async () => {
+  const { doc, app, msgs } = setup();
+  const [t1, m1] = doc.addEntities('x', [
+    { type: 'TEXT', layer: '0', text: 'NYY', startPoint: { x: 0, y: 0 }, textHeight: 2.5, rotation: 0 },
+    { type: 'MTEXT', layer: '0', insertionPoint: { x: 0, y: 20, z: 0 }, textHeight: 2.5, text: '{\\C1;not}' },
+  ]);
+  let p = app.editEntity(t1); await tick();
+  const inp = overlay('vc-dt'); inp.value = ''; inp.fire('keydown', { key: 'Enter' });
+  assert.equal(await p, true);
+  assert.equal(doc.items.has(t1), false);
+  doc.undo();
+  assert.equal(doc.items.get(t1).e.text, 'NYY');
+  p = app.editEntity(m1); await tick();
+  const ta = overlay('vc-mte').querySelector('textarea'); ta.value = ''; ta.fire('input');
+  overlay('vc-mte').find('button', 'Tamam').fire('click');
+  assert.equal(await p, true);
+  assert.equal(doc.items.has(m1), false);
+  doc.layers.set('0', { ...(doc.layers.get('0') || { name: '0' }), locked: true });
+  assert.equal(await app.editEntity(t1), false);
+  assert.equal(overlay('vc-dt'), undefined);
+  assert.ok(msgs.some((m) => /kilitli/.test(m)));
 });

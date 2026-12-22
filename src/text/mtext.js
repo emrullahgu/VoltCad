@@ -19,6 +19,12 @@
 // "en uzun ortak önek / sonek" farkıyla uygulanır: değişmeyen karakterler biçimlerini korur, eklenen karakterler
 // yazıldıkları yerdeki biçimi alır. Hiç değişiklik yoksa kaynak dizge AYNEN korunur (yeniden yazılmaz).
 
+/** Satır içi gerçek renk (\c…;) → 0xRRGGBB. AutoCAD bu kodda COLORREF (BGR) yazar: \c255; kırmızıdır (DXF 420 ise RGB). */
+export function inlineColorRgb(v) {
+  const n = v == null || v === '' ? NaN : Number(v);
+  return Number.isFinite(n) ? ((n & 0xff) << 16) | (n & 0xff00) | ((n >> 16) & 0xff) : null;
+}
+
 export const FMT_KEYS = Object.freeze(['f', 'F', 'H', 'C', 'c', 'W', 'Q', 'T', 'A', 'L', 'O', 'K']);
 const VALUE_CODES = new Set(['f', 'F', 'H', 'C', 'c', 'W', 'Q', 'T', 'A']);
 const TOGGLES = { L: ['L', true], l: ['L', false], O: ['O', true], o: ['O', false], K: ['K', true], k: ['K', false] };

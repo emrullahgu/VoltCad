@@ -35,7 +35,7 @@ ortak önek / sonek farkıyla uygulanır:
 - BUL / DEĞİŞTİR'de yeni metin, değiştirilen ilk karakterin biçimini alır.
 
 Desteklenen kodlar: `\P` paragraf, `\N` sütun sonu, `\f…;` yazı tipi (`Ad|b1|i0|c162|p34`), `\F…;` SHX, `\H…;`
-yükseklik (`2.5` mutlak, `0.7x` göreli), `\C…;` ACI rengi, `\c…;` gerçek renk, `\W` genişlik, `\Q` eğiklik, `\T`
+yükseklik (`2.5` mutlak, `0.7x` göreli), `\C…;` ACI rengi, `\c…;` gerçek renk (BGR: `\c255;` kırmızı), `\W` genişlik, `\Q` eğiklik, `\T`
 harf aralığı, `\A` hizalama, `\L \l` alt çizgi, `\O \o` üst çizgi, `\K \k` üstü çizili, `\S…;` yığın (`/` kesir,
 `#` eğik, `^` tolerans), `\p…;` paragraf, `\~` bölünmez boşluk, `\U+XXXX`, `\\ \{ \}`, `{ }` gruplar. Bilinmeyen kodlar
 (`\M+…`, `\X` …) ham korunur.
@@ -48,7 +48,8 @@ aç, paragraf hizası (sol / orta / sağ; geçerli paragraf), sütun sonu, simge
 yazı yüksekliği, sütun sayısı ve aralığı. Canlı önizleme biçimi gösterir.
 
 Ctrl+Enter ya da Tamam kaydeder; Esc vazgeçer; düzenleyici dışına tıklamak kaydeder (AutoCAD). Kayıt tek geri alma
-adımıdır. Değişiklik yoksa belge değişmez.
+adımıdır. Değişiklik yoksa belge değişmez. Bütün metni silinen TEXT / MTEXT nesnesi silinir (görünmez artık kalmaz).
+Kilitli katmandaki yazı düzenlenmez; inceleme modunda düzenleyici açılmaz.
 
 **Sütunlar (basit):** statik sütunlar. Sütun sayısı > 1 ise nesneye `columnType = 1`, `columnCount`, `columnGutter`,
 `columnWidth` (= tanım genişliği) yazılır; metin `\N` ile sonraki sütuna geçer. Sütun yüksekliğine göre kendiliğinden
@@ -81,12 +82,15 @@ tablo (ACAD_TABLE hücreleri ve tablo bloğu yazıları). Seçenekler: büyük/k
 katlanır), tam sözcük, joker (`*` herhangi dizi, `?` tek karakter), düzenli ifade (`$1` grupları), yalnız seçim.
 Sonuç satırı tıklanınca nesne seçilir ve yakınlaştırılır. **İşaretlileri değiştir** yalnız işaretli eşleşmeleri,
 **Tümünü değiştir** hepsini değiştirir; tek geri alma adımıdır. Tablo bloğu değişince blok tanımı ve ona başvuran
-bütün eklemeler güncellenir; geri al blok tanımını da geri getirir. Biçim kodları korunur.
+bütün eklemeler güncellenir; geri al blok tanımını da geri getirir. Biçim kodları korunur. Kilitli katmandaki eşleşmeler
+değiştirilmez, sayısı pencerede yazılır.
 
 Seçenekler (arama metni dışında) bu cihazda `localStorage` `vc.find.opts` anahtarında tutulur; ağa bir şey gitmez.
 
 ## Sınırlamalar
 
+- Göreli yükseklik (`\H0.7x;`) çizimde nesnenin yazı yüksekliğine göre hesaplanır; iç içe göreli kodlar çarpılmaz.
+  Paragraf girintisi ve sekme (`\pi…,l…,t…`) korunur ama çizime uygulanmaz.
 - Blok grafikli (DXF'ten gelen `*D…` bloklu) ölçülerin metni çift tıkla düzenlenmez (blok yeniden üretilmez); Özellikler açılır.
 - Dinamik sütun (yüksekliğe göre akış), sütunların DXF/DWG'ye yazımı (DXF 75/76/48/49) bu birimde yok: değerler
   nesnede tutulur, yazıcı desteği dosya uyumluluğu işinin konusudur.
@@ -101,6 +105,8 @@ Seçenekler (arama metni dışında) bu cihazda `localStorage` `vc.find.opts` an
   TEXT/MTEXT'i önce yakalar. Eski dal kaldırılabilir.
 - `src/main.js renderFind` "Tümünü değiştir": `buildReplacePatch` + `applyTextPatch` (`src/text/findreplace.js`)
   kullanmalı ya da Ctrl+F `editor.run('FIND')` açmalı.
-- `src/editor.js COMMANDS`: `DT` → `dtext`, `MT` → `mtextnew` eşlenirse AutoCAD kısaltmaları yeni akışa gider
-  (şimdi `DT`/`MT` eski `text` aracına gider).
+- `src/editor.js COMMANDS`: `DT` ve `TEXT` → `dtext`, `T` ve `MT` → `mtextnew` eşlenirse AutoCAD kısaltmaları yeni akışa
+  gider (şimdi bunlar eski `text` aracına gider; çekirdek tablo `registerCommand`'dan önce geldiği için buradan
+  değiştirilemez).
+- `src/main.js` Özellikler panelinin MTEXT metin kutusu: `editMTextPlain(x.text, yeniMetin)` (`src/text/mtext.js`).
 - DXF yazıcı (`src/dxf2004.js` MTEXT): sütun alanları için 75/76/48/49 kodları.

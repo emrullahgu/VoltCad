@@ -86,6 +86,7 @@ Aşağıdaki modüller `src/ext/*.js` eklentileri olarak otomatik yüklenir (kay
 | Katman durumları, katman filtreleri, hazır elektrik durumları | `LAYERSTATE` | [layerstates](docs/features/layerstates.md) |
 | Bellek bütçeli sınırsız geri alma, UNDO seçenekleri | `UNDO`, `UNDOMEM` | [undo](docs/features/undo.md) |
 | Ek nesne yakalama (PER, TAN, NEA, APP, EXT, PAR, M2P, FROM), tutamaç mod döngüsü | OSNAP diyaloğu, istemde yazılı geçersiz kılma | [osnap](docs/features/osnap.md) |
+| Tuvalde sağ tık menüleri (AutoCAD SHORTCUTMENU), durum çubuğu ve özelleştirmesi | sağ tık, `OPTIONS` / `OP`, durum çubuğunda ☰ | [context-menus](docs/features/context-menus.md) |
 | Akıllı ölçü, taban/sürekli ölçü, hızlı ölçü | `DIM`, `DIMBASELINE`, `DIMCONTINUE`, `QDIM` | [smartdim](docs/features/smartdim.md) |
 | Canlı alanlar (tarih, dosya, pafta no, ölçek, proje, nesne özelliği) | `FIELD`, `UPDATEFIELD` | [fields](docs/features/fields.md) |
 | CAD standartları denetimi | `STANDARDS`, `CHECKSTANDARDS`, `LAYTRANS` | [standards](docs/features/standards.md) |
@@ -95,6 +96,9 @@ Aşağıdaki modüller `src/ext/*.js` eklentileri olarak otomatik yüklenir (kay
 | 3B dışa aktarma: glTF/GLB, STL, OBJ, 3MF | `3DEXPORT` | [export3d](docs/features/export3d.md) |
 | Dosya kilidi ve dış değişiklik algılama (masaüstü) | otomatik | [checkout](docs/features/checkout.md) |
 | Polar izleme ve nesne yakalama izleme (OTRACK), PolarSnap, F9 yakalama / F7 ızgara (Ü1.8) | F10, F11, F9, F7, F8, `SNAP`, `GRID`, `ORTHO`, `POLARANG`, `POLARMODE` | [polar-otrack](docs/features/polar-otrack.md) |
+| Komut satırı otomatik tamamlama (komut, LISP, değişken, blok, katman; orta-dize), AutoCorrect, Yukarı/Aşağı geçmişi, F2 geçmiş penceresi, komut günlüğü (Ü1.4) | F2, `INPUTSEARCHOPTIONS`, `COPYHIST`, `LOGFILEON`, `AUTOCOMPLETEMODE` | [komutsatiri-tamamlama](docs/features/komutsatiri-tamamlama.md) |
+| Dinamik giriş: imleç yanında istem, X/Y ve uzunluk/açı alanları, Tab kilidi, göreli ikinci nokta (`#` mutlak), `<45` açı geçersiz kılma, ↓ seçenek listesi (Ü1.5) | F12, `DYNMODE`, `DYNPROMPT`, `DYNPICOORDS`, `DYNPIFORMAT` | [dynamic-input](docs/features/dynamic-input.md) |
+| acad.pgp takma ad tablosu (≈ 340 AutoCAD varsayılanı), ALIASEDIT, önekler (`_` `.` `-`), şeffaf komutlar (`'Z`, `'CAL`, `'LA`), ZOOM seçenekleri, -LAYER, UNITS, dosya komutları (Ü1.3) | `ALIASEDIT`, `REINIT`, `LA`, `-LA`, `PR`, `Z`, `-P`, `CAL`, `QC`, `UN`, `OPEN`, `QSAVE`, `SAVEAS`, `CLOSE`, `UNDEFINE` | [pgp](docs/features/pgp.md) |
 | Yazı: yerinde MTEXT düzenleyicisi (biçim kaybı düzeltildi; kalın/italik, renk, yükseklik, yığın, paragraf hizası, sütun), çizimde biçimli MTEXT, DTEXT satır akışı, çift tıkla düzenleme (yazı, öznitelik, tablo, ölçü), bul / değiştir (Ü3.7) | `DTEXT`, `MTEXT`, `TEXTEDIT` (`ED`), `EATTEDIT`, `FIND` (`BUL`) | [text-editor](docs/features/text-editor.md) |
 
 ## Dalga 2 modülleri

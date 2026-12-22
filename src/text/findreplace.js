@@ -96,7 +96,8 @@ export function buildMatcher(query, { matchCase = false, wholeWord = false, wild
   const q = String(query ?? '');
   if (!q) return null;
   let src;
-  if (regex) src = matchCase ? q : foldCase(q);
+  // kaçışlar katlanmaz: \D küçültülürse \d olur ve anlam tersine döner
+  if (regex) src = matchCase ? q : q.replace(/\\(?:[pP]\{[^}]*\}|.)|[^\\]+/gs, (x) => (x[0] === '\\' ? x : foldCase(x)));
   else {
     const base = matchCase ? q : foldCase(q);
     const chars = [...base];
@@ -140,17 +141,20 @@ export function findInDoc(doc, query, opts = {}) {
 /** Değiştirme metni: düzenli ifadede $1… grupları açılır */
 function replacementFor(m, replacement, opts, matcher) {
   if (!opts.regex) return replacement;
-  const hay = opts.matchCase ? m.text : foldCase(m.text);
-  const re = new RegExp(matcher.source, 'ud');
+  // bütün metinde, eşleşme konumunda yeniden çalıştırılır: ileri / geri bakış ve sözcük sınırı bağlamı görür
+  const plain = m.entry.plain, hay = opts.matchCase ? plain : foldCase(plain);
+  const re = new RegExp(matcher.source, 'udy');
+  re.lastIndex = m.start;
   const mm = re.exec(hay);
   if (!mm) return replacement;
   // grup değerleri özgün (katlanmamış) metinden, konumlarıyla alınır (foldCase uzunluğu korur)
-  return replacement.replace(/\$(\d)/g, (_, d) => { const ix = mm.indices?.[+d]; return ix ? m.text.slice(ix[0], ix[1]) : ''; });
+  return replacement.replace(/\$(\d)/g, (_, d) => { const ix = mm.indices?.[+d]; return ix ? plain.slice(ix[0], ix[1]) : ''; });
 }
 
 /**
  * Değiştirme yaması. matches: findInDoc sonucunun (tamamı ya da seçilen alt kümesi).
- * @returns {{ entities: Map<id, newEntity>, blocks: Map<name, newEntities[]>, count }}
+ * Kilitli katmandaki ve aramadan sonra silinmiş nesneler atlanır (locked: kilit yüzünden atlanan eşleşme sayısı).
+ * @returns {{ entities: Map<id, newEntity>, blocks: Map<name, newEntities[]>, count, locked }}
  *   Giriş belgesi değişmez; dönen nesneler kopyadır.
  */
 export function buildReplacePatch(doc, matches, replacement, opts = {}) {
@@ -162,10 +166,13 @@ export function buildReplacePatch(doc, matches, replacement, opts = {}) {
     byEntry.get(key).list.push(m);
   }
   const entities = new Map(), blocks = new Map();
-  let count = 0;
+  let count = 0, locked = 0;
   const entOf = (id) => { if (!entities.has(id)) entities.set(id, structuredClone(doc.items.get(id).e)); return entities.get(id); };
   const blkOf = (name) => { if (!blocks.has(name)) blocks.set(name, structuredClone(doc.blocks.get(name).entities || [])); return blocks.get(name); };
   for (const { entry, list } of byEntry.values()) {
+    const item = doc.items.get(entry.id);
+    if (!item || (entry.path.block && !doc.blocks?.has(entry.path.block))) continue; // arama sonrası silinmiş
+    if (doc.isLocked?.(item)) { locked += list.length; continue; }
     const codec = codecs[entry.codec];
     // güncel ham metin (aynı girdide önceki yamalar varsa onların üstüne)
     const cur = readRaw(entry, entOf, blkOf);
@@ -181,7 +188,8 @@ export function buildReplacePatch(doc, matches, replacement, opts = {}) {
     }
     writeRaw(entry, codec.write(st), entOf, blkOf);
   }
-  return { entities, blocks, count };
+  if (!count) return { entities: new Map(), blocks: new Map(), count: 0, locked }; // boş geri alma adımı oluşmasın
+  return { entities, blocks, count, locked };
 }
 
 function readRaw(entry, entOf, blkOf) {

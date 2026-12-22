@@ -53,9 +53,10 @@ export function openFindDialog(H, { initial = '' } = {}) {
     if (cSel.checked) o.ids = selIds || [...ed.sel];
     return o;
   };
-  const save = () => { try { const o = opts(); delete o.ids; globalThis.localStorage?.setItem(PREFS_KEY, JSON.stringify({ ...o, selection: cSel.checked })); } catch { /* depolama yok */ } };
+  const save = () => { try { const o = opts(); delete o.ids; globalThis.localStorage?.setItem(PREFS_KEY, JSON.stringify(o)); } catch { /* depolama yok */ } };
   const zoomTo = (m) => {
     const id = m.entry.id;
+    if (!ed.doc.items.has(id)) return; // arama sonrası silinmiş
     ed.sel.clear(); ed.sel.add(id); ed.selectionChanged();
     const b = ed.doc.items.get(id)?.bbox;
     if (b && H.renderer?.zoomBox) { const w = Math.max(b[2] - b[0], b[3] - b[1], 1e-6) * 4; const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2; H.renderer.zoomBox([cx - w / 2, cy - w / 2, cx + w / 2, cy + w / 2]); }
@@ -87,6 +88,7 @@ export function openFindDialog(H, { initial = '' } = {}) {
     const n = applyTextPatch(ed.doc, patch, t('Değiştir: "{a}" → "{b}"', { a: q.value, b: rep.value }));
     H.toast?.(n ? t('{count} eşleşme değiştirildi (Ctrl+Z ile geri alınabilir)', { count: patch.count }) : t('Değiştirilecek eşleşme yok'));
     search();
+    if (patch.locked) info.textContent += ` — ${tn('{n} eşleşme kilitli katmanda, değiştirilmedi', '{n} eşleşme kilitli katmanda, değiştirilmedi', patch.locked)}`;
   };
   q.addEventListener('input', () => { matches = []; });
   q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); search(); if (matches[0]) zoomTo(matches[0]); } });

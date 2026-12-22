@@ -126,13 +126,7 @@ function init() {
     if (!ed.cycleSnap(e.shiftKey ? -1 : 1)) return;
     e.preventDefault(); e.stopPropagation();
   }, true);
-  // OSNAP düğmesi: sağ tık → ayarlar
-  document.addEventListener('contextmenu', (e) => {
-    if (!e.target.closest?.('[data-toggle="osnap"]')) return;
-    e.preventDefault(); openSettings('osnap');
-  });
-  const b = document.querySelector('[data-toggle="osnap"]');
-  if (b) b.title = t('Nesne yakalama (F3) — sağ tık: yakalama türleri (OSNAP)');
+  // OSNAP düğmesi sağ tık menüsü (türler + ayarlar): src/ext/statusbar.js (Ü1.9)
 }
 if (typeof window !== 'undefined' && typeof document !== 'undefined') setTimeout(init, 0);
 
@@ -557,6 +551,7 @@ function openSettings(tab) {
     const setAll = (fn) => { for (const k of S.SNAP_KINDS) boxes[k].checked = fn(k); };
     // --- Dinamik giriş
     const [dynOn, dynRow] = cb(AIDS.dyn.get(H), t('Dinamik girişi aç (F12)'));
+    const dynMore = H.app.dynSettingsPane?.({ h, cb, radio }) || null; // Ü1.5: src/ext/dyninput.js
     // --- AutoSnap (AutoCAD: Seçenekler › Çizim)
     const bits = ed.autosnapBits ?? 39;
     const [mk, mkRow] = cb(bits & 1, t('İşaret'), 'AUTOSNAP 1');
@@ -593,7 +588,7 @@ function openSettings(tab) {
           h('button', { class: 'btn', type: 'button', onclick: () => setAll(() => false) }, t('Tümünü temizle')),
           h('button', { class: 'btn', type: 'button', onclick: () => setAll((k) => !!(S.DEFAULT_OSMODE & S.OSMODE_BITS[k])) }, t('Varsayılan'))),
         h('p', { class: 'muted' }, t('Tek seferlik: nokta istenirken END, MID, CEN, GCEN, INT, PER, TAN, NEA, APP, EXT, PAR, TT, M2P, FROM, .X/.Y/.XY yazın ya da Shift+sağ tık menüsünü kullanın. Birden çok aday varsa Tab ile aralarında dolaşın. Uzantı ve paralel için uç noktada / çizgi üzerinde kısa süre bekleyin.'))),
-      dyn: h('div', {}, dynRow),
+      dyn: h('div', {}, dynRow, ...(dynMore?.els || [])),
       autosnap: h('div', {}, mkRow, mgRow, tpRow, abRow,
         h('label', { class: 'vc-osn-row' }, t('İşaret rengi'), color),
         h('label', { class: 'vc-osn-row' }, t('AutoSnap işaret boyutu'), ms, msOut),
@@ -613,6 +608,7 @@ function openSettings(tab) {
       // Ü1.8: değerler sistem değişkenleriyle doğrulanır (geçersiz değerde pencere açık kalır)
       const ctx = { editor: ed, app: H.app, doc: ed.doc };
       const sv = (n, v) => SYSVARS.set(n, v, { ctx, source: 'dsettings' });
+      let dynRes = null; // Ü1.5: iki DYN girişi de kapalıysa DYN kapanır
       try {
         sv('POLARANG', incSel.value);
         sv('POLARADDANG', formatAddAng([...addSel.options].map((o) => +o.value)));
@@ -621,8 +617,9 @@ function openSettings(tab) {
         sv('GRIDUNIT', `${gridX.value.replace(',', '.')},${gridY.value.replace(',', '.')}`);
         sv('POLARDIST', pdist.value);
         sv('SNAPTYPE', stPolar.checked ? 1 : 0);
+        dynRes = dynMore?.apply(sv) || null;
       } catch (err) { H.toast(err.message, true); return; }
-      setAid(H, 'osnap', osOn.checked); setAid(H, 'otrack', otOn.checked); setAid(H, 'grid', gridOn.checked); setAid(H, 'dyn', dynOn.checked);
+      setAid(H, 'osnap', osOn.checked); setAid(H, 'otrack', otOn.checked); setAid(H, 'grid', gridOn.checked); setAid(H, 'dyn', dynOn.checked && dynRes?.dyn !== false);
       setAid(H, 'snap', snapOn.checked);
       setAid(H, 'polar', polarOn.checked);
       ed.autosnapBits = (mk.checked ? 1 : 0) | (tp.checked ? 2 : 0) | (mg.checked ? 4 : 0) | ((ed.autosnapBits ?? 39) & 32);

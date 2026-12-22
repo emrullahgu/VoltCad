@@ -7,6 +7,7 @@
 import { registerCommand, registerTool, registerAction, registerInit, registerMenuItem, getHost } from '../ext-api.js';
 import { t } from '../i18n.js';
 import { isMod } from '../platform.js';
+import { isReviewActive } from './review.js';
 import { CAP } from '../geometry.js';
 import { openMTextEditor, openLineInput } from '../text/editorui.js';
 import { openFindDialog } from '../text/findui.js';
@@ -53,6 +54,13 @@ export function applyColumns(x, columns) {
 }
 
 // ------------------------------------------------------------------ düzenleyiciler
+/** Bütün metni silinen yazı çizimde görünmez bir artık bırakmasın: nesne silinir (tek geri alma adımı) */
+function eraseEmpty(H, id) {
+  H.editor.sel.delete(id);
+  H.editor.doc.deleteIds(t('Boş yazı silindi'), [id]);
+  H.editor.selectionChanged();
+}
+
 async function editMText(H, id) {
   const doc = H.editor.doc, it = doc.items.get(id), e = it?.e;
   if (!e) return false;
@@ -63,6 +71,7 @@ async function editMText(H, id) {
     columns: e.columnCount > 1 ? { count: e.columnCount, gutter: e.columnGutter ?? 0 } : null, title: t('Çok satırlı yazı düzenleyicisi'),
   });
   if (!res || !res.changed || !doc.items.has(id)) return false;
+  if (!mtextPlain(res.text).trim()) { eraseEmpty(H, id); return true; }
   doc.modifyIds(t('Yazı düzenle'), [id], (x) => { x.text = res.text; x.textHeight = res.height; applyColumns(x, res.columns); });
   return true;
 }
@@ -81,7 +90,8 @@ function editTextInPlace(H, id) {
       if (!ok || !doc.items.has(id)) { resolve(false); return; }
       const next = editTextPlain(doc.items.get(id).e.text, val);
       if (next === doc.items.get(id).e.text) { resolve(false); return; }
-      doc.modifyIds(t('Yazı düzenle'), [id], (x) => { x.text = next; });
+      if (!textPlain(next).trim()) eraseEmpty(H, id);
+      else doc.modifyIds(t('Yazı düzenle'), [id], (x) => { x.text = next; });
       resolve(true);
     };
     const box = openLineInput({ screen: screenOf(H, pos.x, pos.y), px: pxOf(H, e.textHeight || 2.5), deg, onEnter: (v) => end(true, v), onEscape: () => end(false) });
@@ -139,7 +149,8 @@ async function editDimText(H, id) {
 
 /** Çift tık / TEXTEDIT girişi: düzenlendiyse true; bu modülün türü değilse null */
 export async function editTextEntity(H, id) {
-  const doc = H.editor?.doc, e = doc?.items.get(id)?.e;
+  const doc = H.editor?.doc, it = doc?.items.get(id), e = it?.e;
+  if (editableKind(doc, e) && doc.isLocked?.(it)) { H.app?.message?.(t('Nesne kilitli katmanda; düzenlenemez'), true); return false; }
   switch (editableKind(doc, e)) {
     case 'mtext': return editMText(H, id);
     case 'text': return editTextInPlace(H, id);
@@ -355,6 +366,7 @@ registerInit((H) => {
   app.editEntity = async (id) => {
     const doc = H.editor?.doc, e = doc?.items.get(id)?.e;
     if (!editableKind(doc, e)) return prevEdit?.(id);
+    if (isReviewActive()) { app.message?.(t('İnceleme modu: yazılar düzenlenemez (çıkmak için INCELE)')); return false; } // yazılan metin boşa gitmesin
     H.editor.sel.clear(); H.editor.sel.add(id); H.editor.selectionChanged();
     return editTextEntity(H, id);
   };

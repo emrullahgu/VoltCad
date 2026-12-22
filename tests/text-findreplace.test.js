@@ -123,3 +123,28 @@ test('DTEXT: yaslama ayrıştırma, sonraki satır, oturum', () => {
   assert.ok(Math.abs(ea.rotation - Math.PI / 4) < 1e-12);
   assert.deepEqual(ea.endPoint, { x: 10, y: 10, z: 0 });
 });
+
+test('düzenli ifade: kaçış sınıfları harf duyarsız aramada bozulmaz; bakış ifadeli gruplar', () => {
+  const doc = new CadDocument();
+  const [id] = doc.addEntities('x', [{ type: 'TEXT', layer: '0', text: 'Kablo B16 C20', startPoint: { x: 0, y: 0 }, textHeight: 2.5 }]);
+  assert.deepEqual(findInDoc(doc, '\\D\\d+', { regex: true }).map((m) => m.text), ['B16', 'C20']); // \\D → \\d olmamalı
+  assert.equal(findInDoc(doc, '\\p{L}+', { regex: true }).length, 3); // \\p{L} geçerli kalır
+  const o = { regex: true, query: '(b)(?=16)' };
+  const p = buildReplacePatch(doc, findInDoc(doc, o.query, o), '$1-', o);
+  assert.equal(p.entities.get(id).text, 'Kablo B-16 C20');
+});
+
+test('değiştirme: kilitli katman ve aramadan sonra silinen nesne atlanır; boş yama', () => {
+  const doc = new CadDocument();
+  doc.layers.set('KILIT', { name: 'KILIT', locked: true });
+  const T = (layer, y) => ({ type: 'TEXT', layer, text: 'NYY', startPoint: { x: 0, y }, textHeight: 2.5 });
+  const [a, b, c] = doc.addEntities('x', [T('0', 0), T('KILIT', 5), T('0', 10)]);
+  const hits = findInDoc(doc, 'NYY');
+  assert.equal(hits.length, 3);
+  doc.deleteIds('sil', [c]);
+  const p = buildReplacePatch(doc, hits, 'NYM', { query: 'NYY' });
+  assert.deepEqual([...p.entities.keys()], [a]);
+  assert.deepEqual([p.count, p.locked], [1, 1]);
+  const q = buildReplacePatch(doc, hits.filter((m) => m.entry.id === b), 'NYM', { query: 'NYY' });
+  assert.deepEqual([q.entities.size, q.count, q.locked], [0, 0, 1]);
+});

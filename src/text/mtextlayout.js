@@ -4,7 +4,7 @@
 //
 // Çıktı MTEXT'in yerel çerçevesindedir (orijin ekleme noktası, x yazı yönü, y yukarı); ekleme noktası hizası
 // (attachmentPoint 1–9) uygulanmıştır. Ayrıntı: docs/features/text-editor.md
-import { parseMText } from './mtext.js';
+import { parseMText, inlineColorRgb } from './mtext.js';
 import { ACI, rgbIntToHex } from '../colors.js';
 
 export const LINE_FACTOR = 1.667; // geometry.js MTEXT satır aralığı ile aynı (5/3 yaklaşık)
@@ -18,7 +18,8 @@ function heightOf(H, baseH) {
   return /x$/i.test(s) ? baseH * v : v;
 }
 function colorOf(f) {
-  if (f.c != null && f.c !== '' && Number.isFinite(+f.c)) return rgbIntToHex(+f.c);
+  const rgb = inlineColorRgb(f.c);
+  if (rgb != null) return rgbIntToHex(rgb);
   const n = f.C != null ? +f.C : NaN;
   return Number.isFinite(n) && n >= 1 && n <= 255 ? ACI[n] : null; // 0 BYBLOCK / 256 BYLAYER: nesne rengi
 }

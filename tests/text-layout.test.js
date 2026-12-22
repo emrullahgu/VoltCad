@@ -49,3 +49,8 @@ test('geometry: biçimli MTEXT renk/kalın taşır; düz MTEXT eski yoldan', () 
   tess({ type: 'MTEXT', layer: '0', insertionPoint: { x: 0, y: 0, z: 0 }, textHeight: 2, attachmentPoint: 1, text: 'düz\\Pmetin' }, { m: I, blocks: new Map(), depth: 0, styles: new Map() }, out2);
   assert.deepEqual(out2.filter((p) => p.t === 'text').map((p) => p.str), ['düz', 'metin']);
 });
+
+test('satır içi gerçek renk BGR okunur (\\c255; kırmızı)', () => {
+  const L = layoutMText({ text: '{\\c255;K}{\\c16711680;M}' }, { measure: (s, h) => s.length * h, baseH: 1 });
+  assert.deepEqual(L.glyphs.map((g) => g.color), ['#ff0000', '#0000ff']);
+});

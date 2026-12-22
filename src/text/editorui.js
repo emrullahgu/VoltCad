@@ -7,12 +7,14 @@ import { t } from '../i18n.js';
 import { isMod } from '../platform.js';
 import { ACI, rgbIntToHex } from '../colors.js';
 import { MTextBuffer, parseFontSpec } from './buffer.js';
+import { inlineColorRgb } from './mtext.js';
 
 // ------------------------------------------------------------------ saf yardımcılar
 
 /** ACI / gerçek renk → CSS rengi (yoksa null: katman rengi) */
 export function cssColor(f) {
-  if (f?.c != null && f.c !== '' && Number.isFinite(+f.c)) return rgbIntToHex(+f.c);
+  const rgb = inlineColorRgb(f?.c);
+  if (rgb != null) return rgbIntToHex(rgb);
   const n = f?.C != null ? +f.C : NaN;
   if (Number.isFinite(n) && n >= 1 && n <= 255) return n === 7 ? null : ACI[n];
   return null;
