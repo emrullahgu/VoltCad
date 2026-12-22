@@ -17,6 +17,7 @@ import { t, tn, tOut, parseNum } from './i18n.js';
 import { SYSVARS, formatSysvar } from './sysvars.js';
 import { rightClickAction, SHORTCUTMENU_DEFAULT, SHORTCUTMENUDURATION_DEFAULT } from './cmdkeys.js';
 import * as S from './snaps.js';
+import * as TR from './tracking.js'; // Ü1.8: polar / OTRACK / PolarSnap / ızgara yakalaması
 
 const UNIT_NAMES = { 0: '', 1: 'in', 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm', 7: 'km' };
 const fmt = (v, d = 3) => (Math.abs(v) >= 1e6 ? v.toExponential(4) : (+v.toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
@@ -128,7 +129,16 @@ export class Editor {
     this.tool = null;
     this.osnap = true;
     this.ortho = false;
-    this.gridSnap = false;
+    // Ü1.8: F9 yakalama (SNAPMODE) ızgara görüntüsünden (F7, GRIDMODE) ayrıdır; AutoCAD varsayılanları
+    this.snapMode = false;    // SNAPMODE (F9)
+    this.snapType = 0;        // SNAPTYPE: 0 ızgara (dikdörtgen), 1 PolarSnap
+    this.snapUnit = [10, 10]; // SNAPUNIT
+    this.polarInc = 90;       // POLARANG
+    this.polarAdd = [];       // POLARADDANG (derece)
+    this.polarMode = 0;       // POLARMODE bitleri (tracking.js POLARMODE_BITS)
+    this.polarDist = 0;       // POLARDIST (0 → SNAPUNIT X)
+    this.shiftHeld = false;   // Shift basılı: geçici Ortho / Shift ile iz edinimi
+    this.alignHit = null;     // son hizalama çözümü (tracking.resolveAlignment)
     this.cursor = [0, 0];
     this.cursorScreen = null;
     this.snap = null;
@@ -199,6 +209,7 @@ export class Editor {
     }
     if (isSecondaryClick(e)) { this.rightClick(e, null); return; } // sağ tık = Enter (SHORTCUTMENU; macOS: Ctrl+tık da sağ tıktır)
     if (e.button !== 0) return;
+    this.shiftHeld = !!e.shiftKey;
     this.updateCursor(sx, sy);
     if (this.tool) {
       if (e.pointerType === 'touch') { this.drag = { kind: 'touchtool', start: [sx, sy], moved: false }; return; }
@@ -234,6 +245,7 @@ export class Editor {
       if (Math.hypot(sx - d.start[0], sy - d.start[1]) > 8) { d.moved = true; this.r.panBy(sx - (d.last?.[0] ?? d.start[0]), sy - (d.last?.[1] ?? d.start[1])); d.last = [sx, sy]; }
       return;
     }
+    this.shiftHeld = !!e.shiftKey; // Ü1.8: geçici Ortho / Shift ile iz edinimi
     this.updateCursor(sx, sy);
     if (d?.kind === 'select') d.cur = [sx, sy];
     if (!this.tool && !d) {
@@ -333,50 +345,85 @@ export class Editor {
       const s = this.findSnap(x, y, this.tol(this.aperture || 10)); // Ü1.7: APERTURE (piksel, AutoCAD varsayılanı 10)
       if (s) { this.snap = s; if (this.magnet()) { x = s.x; y = s.y; } } // mıknatıs kapalıysa imleç yerinde kalır, tıklama yine yakalanan noktayı verir
     } else this.snapCands = [];
-    if (!this.snap && this.gridSnap) {
-      const step = this.gridStep();
-      const u = this.toU([x, y]);
-      [x, y] = this.toW([Math.round(u[0] / step) * step, Math.round(u[1] / step) * step]);
-    }
-    // nesne izleme (OTRACK): beklenen yakalama noktaları edinilir, yatay/düşey hizaya kenetlenir
-    this.trackHit = null;
-    if ((this.otrack || this.tracks?.some((t) => t.tmp)) && this.tool) { // Ü1.7: TT geçici iz noktası OTRACK kapalıyken de hizalar
-      const now = performance.now();
-      if (this.snap) {
-        const k = `${this.snap.x},${this.snap.y}`;
-        if (!this.otrack) { /* yalnız TT: yeni edinim yok */ } else if (this._hoverSnap?.k === k) { if (now - this._hoverSnap.t > 350 && !(this.tracks || []).some((t) => t.k === k)) { const tr = [...(this.tracks || []), { k, x: this.snap.x, y: this.snap.y }], nt = tr.filter((t) => !t.tmp); this.tracks = tr.filter((t) => t.tmp || nt.indexOf(t) >= nt.length - 5); } }
-        else this._hoverSnap = { k, t: now };
-      } else if (this.tracks?.length) {
-        this._hoverSnap = null;
-        const tolW = 7 / this.r.view.s;
-        let bx = null, by = null;
-        for (const t of this.tracks) { if (bx == null && Math.abs(x - t.x) < tolW) bx = t; if (by == null && Math.abs(y - t.y) < tolW) by = t; }
-        if (bx || by) { if (bx) x = bx.x; if (by) y = by.y; this.trackHit = { bx, by }; }
+    // Ü1.8: F9 ızgara yakalaması (SNAPTYPE 0) — SNAPUNIT adımları, UCS'de; F7 ızgara görüntüsü yakalamaz
+    const gridSnapOn = this.snapMode && !this.snapType && !!(this.tool || this.drag?.kind === 'grip');
+    if (!this.snap && gridSnapOn) [x, y] = this.toW(TR.gridSnap(this.toU([x, y]), this.snapUnit));
+    // ---- Ü1.8: izleme — OTRACK iz yolları, polar ışınları ve Ortho birlikte çözülür (iki yolun kesişimi öncelikli)
+    this.trackHit = null; this.polarHit = null; this.alignHit = null;
+    const base = this.tool?.base?.() ?? (this.drag?.kind === 'grip' ? this.drag.grip.origin : null);
+    const ortho = TR.orthoActive(this.ortho, this.shiftHeld && !!base); // Shift: geçici Ortho (AutoCAD)
+    const polar = !!this.polar && !ortho;
+    const tracking = !!(this.otrack || this.tracks?.some((q) => q.tmp)) && !!this.tool; // Ü1.7: TT geçici iz noktası OTRACK kapalıyken de hizalar
+    if (tracking) this.acquireTrack();
+    if (!this.snap) {
+      const ua = this.ucs?.a || 0;
+      // ızgara yakalaması açıkken yollar yalnız tam hizada görünür (imleç ızgaradan koparılmaz)
+      const tol = gridSnapOn ? 1e-9 : 8 / this.r.view.s;
+      const lines = [];
+      if (tracking && this.tracks?.length) {
+        const ta = !ortho && (this.polarMode & TR.POLARMODE_BITS.OTRACK_POLAR) ? this.polarAngleList(null) : [ua, ua + Math.PI / 2];
+        lines.push(...TR.trackLines(this.tracks, ta));
       }
-    }
-    this.polarHit = null;
-    if (!this.snap && !this.trackHit && !this.ortho && this.polar) {
-      const base = this.tool?.base?.() ?? (this.drag?.kind === 'grip' ? this.drag.grip.origin : null);
-      if (base) {
-        const dx = x - base[0], dy = y - base[1], L = Math.hypot(dx, dy);
-        if (L > 0) {
-          const inc = (this.polarInc || 15) * Math.PI / 180;
-          const ua = this.ucs?.a || 0;
-          const a = Math.atan2(dy, dx), an = Math.round((a - ua) / inc) * inc + ua;
-          const perpPx = Math.abs(Math.sin(a - an)) * L * this.r.view.s;
-          if (perpPx < 9) { const d = Math.cos(a - an) * L; x = base[0] + d * Math.cos(an); y = base[1] + d * Math.sin(an); this.polarHit = { base, a: an, d }; }
+      if (ortho && base) {
+        // Ortho: tabandan yatay/düşey; iz yolu bu doğruyu keserse kesişime oturur
+        const ub = this.toU(base), uc = this.toU([x, y]);
+        const horiz = Math.abs(uc[0] - ub[0]) > Math.abs(uc[1] - ub[1]);
+        const ol = { o: [base[0], base[1]], a: ua + (horiz ? 0 : Math.PI / 2), src: 'ortho' };
+        if (horiz) uc[1] = ub[1]; else uc[0] = ub[0];
+        [x, y] = this.toW(uc);
+        const hit = lines.length ? TR.resolveAlignment([x, y], [ol, ...lines], tol) : null;
+        if (hit?.kind === 'int' && hit.paths.includes(ol)) { x = hit.x; y = hit.y; this.alignHit = hit; }
+      } else {
+        if (polar && base) lines.push(...TR.polarRays(base, this.polarAngleList(base)));
+        const hit = lines.length ? TR.resolveAlignment([x, y], lines, tol) : null;
+        if (hit) {
+          x = hit.x; y = hit.y;
+          // PolarSnap (F9, SNAPTYPE 1): yol boyunca POLARDIST adımları (0 → SNAPUNIT X)
+          if (hit.kind === 'path' && this.snapMode && this.snapType === 1) {
+            const step = this.polarDist > 0 ? this.polarDist : this.snapUnit?.[0] || 0;
+            [x, y] = TR.pointOnPath(hit.paths[0], hit.t[0], step);
+            hit.x = x; hit.y = y; hit.t = [TR.snapDist(hit.t[0], step)];
+          }
+          this.alignHit = hit;
+        }
+      }
+      const h = this.alignHit;
+      if (h) {
+        const pi = h.paths.findIndex((l) => l.src === 'polar');
+        if (pi >= 0) this.polarHit = { base, a: h.paths[pi].a, d: h.t[pi] };
+        const tr = h.paths.filter((l) => l.src === 'track');
+        if (tr.length) {
+          const vert = (l) => Math.abs(Math.sin(l.a - ua)) > 1 - 1e-9, hor = (l) => Math.abs(Math.sin(l.a - ua)) < 1e-9;
+          this.trackHit = { bx: tr.find(vert)?.pt || null, by: tr.find(hor)?.pt || null, paths: tr };
         }
       }
     }
-    if (!this.snap && this.ortho) {
-      const base = this.tool?.base?.() ?? (this.drag?.kind === 'grip' ? this.drag.grip.origin : null);
-      if (base) {
-        const ub = this.toU(base), uc = this.toU([x, y]);
-        if (Math.abs(uc[0] - ub[0]) > Math.abs(uc[1] - ub[1])) uc[1] = ub[1]; else uc[0] = ub[0];
-        [x, y] = this.toW(uc);
-      }
-    }
     this.cursor = [x, y];
+  }
+
+  /** Ü1.8: iz noktası edinimi — yakalama noktasında 350 ms bekleme (POLARMODE 8: Shift); yeniden bekleme bırakır */
+  acquireTrack() {
+    if (!this.snap) { this._hoverSnap = null; return; }
+    if (!this.otrack) return; // yalnız TT: yeni edinim yok
+    const k = `${this.snap.x},${this.snap.y}`, now = performance.now();
+    if (this._hoverSnap?.k !== k) this._hoverSnap = { k, t: now, done: false };
+    const h = this._hoverSnap;
+    if (h.done) return;
+    const byShift = !!(this.polarMode & TR.POLARMODE_BITS.SHIFT_ACQUIRE);
+    if (byShift ? this.shiftHeld : now - h.t > 350) {
+      this.tracks = TR.toggleTrack(this.tracks, { k, x: this.snap.x, y: this.snap.y, kind: this.snap.k });
+      h.done = true;
+    }
+  }
+
+  /** Ü1.8: polar açıları (radyan) — POLARANG katları + POLARADDANG (POLARMODE 4); POLARMODE 1: son parçaya göre */
+  polarAngleList(base) {
+    let ref = this.ucs?.a || 0;
+    if (base && (this.polarMode & TR.POLARMODE_BITS.RELATIVE)) {
+      const p = this.tool?.pts, a = p?.at?.(-2), b = p?.at?.(-1);
+      if (a && b && Math.abs(b[0] - base[0]) < 1e-12 && Math.abs(b[1] - base[1]) < 1e-12 && Math.hypot(b[0] - a[0], b[1] - a[1]) > 1e-12) ref = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    }
+    return TR.polarAngles({ inc: this.polarInc || 90, add: this.polarAdd, useAdd: !!(this.polarMode & TR.POLARMODE_BITS.ADDANG), ref });
   }
 
   /** UCS simgesi: orijin görünürse orijinde, değilse sol altta */
@@ -900,6 +947,7 @@ export class Editor {
   finishTool(msg) {
     this.tool = null;
     this.tracks = [];
+    this.alignHit = null; this.polarHit = null; this.trackHit = null;
     this.snapCycle = null;
     this.app.onTool?.(null);
     this.app.prompt(t('Komut:'));
@@ -999,8 +1047,11 @@ export class Editor {
     if ((m = ss.match(/^(-?[\d.]+)[,;](-?[\d.]+)[,;](-?[\d.]+)$/))) return [...A([+m[1], +m[2]]), +m[3]];
     if ((m = ss.match(/^(-?[\d.]+)<(-?[\d.]+)$/))) { const d = +m[1], a = (+m[2] * Math.PI) / 180; return A([d * Math.cos(a), d * Math.sin(a)]); }
     if ((m = s.match(/^([\d.]+)$/)) && base) {
-      // doğrudan mesafe girişi: imleç yönünde
-      const d = +m[1]; const a = Math.atan2(this.cursor[1] - base[1], this.cursor[0] - base[0]);
+      // doğrudan mesafe girişi: imleç yönünde; Ü1.8: iz/polar yolundaysa yol boyunca, iz yolunda edinilen noktadan (AutoCAD)
+      const d = +m[1];
+      const ah = this.alignHit;
+      if (ah?.kind === 'path' && ah.paths[0].src !== 'ortho') { const q = TR.alongPath(ah.paths[0], this.cursor, d); return [q[0], q[1], ...bz]; }
+      const a = Math.atan2(this.cursor[1] - base[1], this.cursor[0] - base[0]);
       return [base[0] + d * Math.cos(a), base[1] + d * Math.sin(a), ...bz];
     }
     return null;
@@ -1095,28 +1146,28 @@ export class Editor {
       }
       ctx.restore();
     }
-    // OTRACK edinilmiş noktalar ve hizalama çizgileri
-    if ((this.otrack || this.tracks?.some((t) => t.tmp)) && this.tool && this.tracks?.length) {
+    // Ü1.8: OTRACK edinilmiş noktalar (+) ve hizalama yolları (iz: sonsuz doğru, polar: tabandan ışın), AutoCAD ipucu
+    const tracking = (this.otrack || this.tracks?.some((q) => q.tmp)) && this.tool;
+    if (tracking && this.tracks?.length) {
       ctx.save(); ctx.strokeStyle = '#00e676'; ctx.lineWidth = 1;
-      for (const t of this.tracks) { const [x, y] = r.toScreen(t.x, t.y); ctx.beginPath(); ctx.moveTo(x - 4, y); ctx.lineTo(x + 4, y); ctx.moveTo(x, y - 4); ctx.lineTo(x, y + 4); ctx.stroke(); }
-      if (this.trackHit) {
-        ctx.setLineDash([2, 4]); ctx.strokeStyle = 'rgba(0,230,118,.8)';
-        const [cx, cy] = r.toScreen(this.cursor[0], this.cursor[1]);
-        const { bx, by } = this.trackHit;
-        if (bx) { const [x, y] = r.toScreen(bx.x, bx.y); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(cx, cy); ctx.stroke(); }
-        if (by) { const [x, y] = r.toScreen(by.x, by.y); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(cx, cy); ctx.stroke(); }
-        ctx.setLineDash([]);
-        label(ctx, r, this.cursor, bx && by ? t('İz kesişimi') : bx ? t('Düşey iz: X {x}', { x: fmt(bx.x) }) : t('Yatay iz: Y {y}', { y: fmt(by.y) }));
-      }
+      for (const q of this.tracks) { const [x, y] = r.toScreen(q.x, q.y); ctx.beginPath(); ctx.moveTo(x - 4, y); ctx.lineTo(x + 4, y); ctx.moveTo(x, y - 4); ctx.lineTo(x, y + 4); ctx.stroke(); }
       ctx.restore();
     }
-    // polar izleme ışını
-    if (this.polarHit && this.cursorScreen) {
-      const { base, a, d } = this.polarHit;
-      const [bx, by] = r.toScreen(base[0], base[1]);
-      const far = r.toScreen(base[0] + Math.cos(a) * 1e7, base[1] + Math.sin(a) * 1e7);
-      ctx.save(); ctx.strokeStyle = 'rgba(0,230,118,.7)'; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(far[0], far[1]); ctx.stroke(); ctx.restore();
-      label(ctx, r, this.cursor, `Polar: ${fmt(d)} < ${fmt(deg(a), 1)}°`);
+    const ah = this.alignHit;
+    if (ah && this.cursorScreen) {
+      ctx.save(); ctx.setLineDash([2, 4]); ctx.strokeStyle = 'rgba(0,230,118,.8)'; ctx.lineWidth = 1;
+      const far = 1e7 / Math.max(1e-12, r.view.s);
+      for (const l of ah.paths) {
+        if (l.src === 'ortho') continue;
+        const ux = Math.cos(l.a), uy = Math.sin(l.a);
+        const p0 = l.ray ? r.toScreen(l.o[0], l.o[1]) : r.toScreen(l.o[0] - ux * far, l.o[1] - uy * far);
+        const p1 = r.toScreen(l.o[0] + ux * far, l.o[1] + uy * far);
+        ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      if (ah.kind === 'int') { const [cx, cy] = r.toScreen(ah.x, ah.y); ctx.beginPath(); ctx.moveTo(cx - 4, cy - 4); ctx.lineTo(cx + 4, cy + 4); ctx.moveTo(cx + 4, cy - 4); ctx.lineTo(cx - 4, cy + 4); ctx.stroke(); }
+      ctx.restore();
+      if ((this.autosnapBits ?? 39) & 32) label(ctx, r, this.cursor, trackTip(ah));
     }
     // dinamik giriş (DYN): istem ve yazılan değer imlecin yanında
     if (this.dyn && this.cursorScreen && this.tool && this.tool.name !== 'pan') {
@@ -2716,6 +2767,15 @@ function previewPrims(ctx, r, ed, ids, m) {
   ctx.stroke(path); ctx.restore();
 }
 
+/** Ü1.8: izleme ipucu (AutoCAD: "Polar: 12 < 45°", "Uç nokta: 10 < 0°", kesişimde "… < 0°, Polar: < 90°") */
+function trackTip(h) {
+  const part = (l, tt, withD) => {
+    const a = fmt(TR.pathAngleDeg(l, tt), 2) + '°', d = withD ? `${fmt(Math.abs(tt))} ` : '';
+    const who = l.src === 'polar' ? t('Polar') : l.src === 'ortho' ? t('Dik') : S.SNAP_NAMES[l.pt?.kind] || t('İz');
+    return `${who}: ${d}< ${a}`;
+  };
+  return h.kind === 'int' ? h.paths.map((l, i) => part(l, h.t[i], false)).join(', ') : part(h.paths[0], h.t[0], true);
+}
 function label(ctx, r, p, s) {
   const [x, y] = r.toScreen(p[0], p[1]);
   ctx.save(); ctx.font = '12px system-ui, sans-serif';
