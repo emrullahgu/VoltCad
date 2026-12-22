@@ -52,6 +52,16 @@ export function extData(key, init = {}) {
 //     (model/pafta nesneleri). inBlocks: blok tanımındaki nesnelere de yazılır (geri okuması eklentinin işidir).
 registry.xdataFields = [];
 export function registerXdataField(f) { registry.xdataFields.push(f); }
+
+// Tutamaç sağlayıcısı (Ü3.3, src/grips.js; ör. ölçü nesnelerinin tutamaçları). Yerleşik kurala baskındır:
+//   registerGripProvider(['DIMENSION'], {
+//     grips(e, {bbox, mid, px, id, doc}) → [{k, x, y, mid?}]   dünya koordinatı; k 'move' ile başlarsa tutamaç nesneyi taşır; null: yerleşik kural
+//     stretch(e, grips, dx, dy) → true | false (bu noktayla olmaz) | null (yerleşik kural)   e kopyadır, yerinde değiştirilir
+//     options?(e, k) → [{id, label, prompt?, now?, disabled?, title?}]   çok işlevli menü; ilki {id:'stretch'} olmalı
+//     apply?(e, k, id, p) → boolean })                          seçeneği uygular (now: p null)
+registry.gripProviders = {};
+export function registerGripProvider(types, p) { for (const y of [].concat(types)) registry.gripProviders[String(y).toUpperCase()] = p; }
+
 // ---- Ek uzantı noktaları (sona eklenir) ----
 //   registerNativeHook({key, save: (doc) => data|undefined, load: (doc, data) => void})
 //       .vcad'de belge kapsamlı eklenti verisi (toNative → o.docExt[key]; loadNative → load(doc, o.docExt?.[key]); veri yoksa undefined)
@@ -775,8 +785,8 @@ export function filePlatform() { return registry.filePlatform || null; }
 // --- Ürünleşme Ü1.2: yapılandırılmış istem ---
 // AutoCAD biçimli komut istemi (src/prompt.js; docs/features/prompt-api.md). Eklenti araçları da kullanır:
 //   toolPrompt(ed, tool, text, {title, keywords:[{key:'Close', tr:'Kapat', alias:['C','K']}], default, defaultText,
-//       inputKind:'point'|'distance'|'angle'|'int'|'real'|'string'|'keyword', onPoint, onValue, onKeyword,
-//       onEnter, onText}) → spec ('selection' türü henüz yok; seçim istemi ayrı birimde gelecek) (tool.spec, tool.prompt kurulur; seçenekler komut satırında tıklanabilir)
+//       inputKind:'point'|'distance'|'angle'|'int'|'real'|'string'|'keyword'|'selection', onPoint, onValue, onKeyword,
+//       onEnter, onText, onSelection}) → spec ('selection': nesne seçimi motoru, src/selectobj.js) (tool.spec, tool.prompt kurulur; seçenekler komut satırında tıklanabilir)
 //   promptTool(ed, {start(tool), preview?, base?, cancel?…}) → onPoint/onValue/finish geçerli isteme giden araç
 //   matchKeyword(input, keywords) → ortak seçenek ayrıştırıcı (AutoCAD kısaltması/önek + Türkçe + takma ad + _evrensel)
 export { prompt as toolPrompt, promptTool, matchKeyword, readInput, makeSpec } from './prompt.js';
@@ -897,3 +907,10 @@ export async function runSaveHandlers(ctx = {}) {
   }
   return false;
 }
+// --- Ürünleşme Ü3.6: Özellikler paleti ---
+// Palet src/ext/propspalette.js'te çizilir (main.js renderProps yalnız çağırır); belge: docs/features/ozellikler.md
+//   registerPropsPalette((box: HTMLElement) => void)
+//   Türe özgü alan eklemek:         src/props/registry.js  registerEntityProps(TÜR, alanlar)
+//   MATCHPROP grubunu genişletmek:  src/matchprop.js       registerMatchHandler(anahtar, (src, dst) => bool)
+registry.propsPalette = registry.propsPalette || null;
+export function registerPropsPalette(fn) { registry.propsPalette = fn; }

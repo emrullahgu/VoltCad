@@ -17,6 +17,7 @@ import { stampRaw } from './dwg/inplace/audit.js'; // Ü2.6: okuyucunun bildirme
 import { applyDxfPlotProps } from './plot/layerprops.js'; // Ü4.6: katman 290, saydamlık 440 / 1071
 import { dxfUserInts, dxfHeaderNumbers, SYSVARS } from './sysvars.js'; // d2x/actrec
 import { DRAWING_HEADER_VARS } from './cmdvars.js'; // Ü1.10: FILLETRAD, PDMODE… (çizimde saklanan komut değişkenleri)
+import { dxfCurrentProps } from './props/dxfcel.js'; // Ü3.6
 import { N_ } from './i18n.js';
 import { fixLoneCr } from './filename.js';
 import { scanDxfTableProps, pageUnset } from './dxf/tableprops.js'; // blok birimi/açıklaması, sayfa ayarları
@@ -91,6 +92,7 @@ export function parseDrawing(lib, consts, name, buffer) {
   const srcDxf = text ? sourceDxf(text) : null; // u2-3-dxf-yama: kaynak belge (kayıtta değişmeyen her şey aynen yazılır)
   const dwgSource = isDxf ? null : dwgSourceOf(buffer); // Ü2.6: yerinde kayıt için özgün bayt kopyası (okumadan önce)
   const dwgVer = isDxf ? '' : dwgVersionOf(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer)) || '';
+  const cel = isDxf ? dxfCurrentProps(buffer) : null; // Ü3.6: $CELTYPE, $CELTSCALE, $CELWEIGHT
   const ptr = lib.dwg_read_data(buffer, isDxf ? Dwg_File_Type.DXF : Dwg_File_Type.DWG);
   if (ptr == null) throw new Error(N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).'));
   const cmdVars = isDxf ? dxfHeaderNumbers(buffer, DRAWING_HEADER_VARS) : dwgHeaderNumbers(lib, ptr);
@@ -166,6 +168,7 @@ export function parseDrawing(lib, consts, name, buffer) {
     if (dwgSource.bytes) { try { stampRaw(dwgSource.bytes, [out.entities, ...out.blocks.map((b) => b.entities)]); } catch { /* kap çözülemedi: yerinde kayıt da aynı nedenle reddedilir */ } }
   }
   for (const [k, v] of Object.entries(cmdVars)) { try { out.header[k] = SYSVARS.normalize(k, v); } catch { /* aralık dışı değer: varsayılan kullanılır */ } }
+  if (cel) Object.assign(out.header, cel);
   const cycles = blockCycles(out.blocks);
   if (cycles.length) out.warnings = cycles.map((c) => ({ code: 'blockCycle', blocks: c })); // ana taraf uyarı gösterir
   return out;

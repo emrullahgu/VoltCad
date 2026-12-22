@@ -349,6 +349,7 @@ const STATIC_IPC = [
   ['fonts.cjs', () => require('./ipc/fonts.cjs')], // Ü4.6 PUBLISH: sistem yazı tipi okuma (PDF'e Unicode font gömme)
   ['license.cjs', () => require('./ipc/license.cjs')], // Ü6: hesap ve yetki (şifreli önbellek, RFC 8252 loopback)
   ['update.cjs', () => require('./ipc/update.cjs')], // Ü7 imzalı güncelleme kanalı
+  ['clipboard.cjs', () => require('./ipc/clipboard.cjs')], // Ü3.5: yalnız VoltCAD pano biçimini okur
 ];
 for (const [file, load] of STATIC_IPC) {
   try {

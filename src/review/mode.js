@@ -63,6 +63,15 @@ export const REVIEW_ALLOW = Object.freeze([
   'legal', 'cookies',
   // Ü7 imzalı güncelleme penceresi (belgeye dokunmaz; ağ yalnız rıza ile, çizim verisi gönderilmez)
   'appupdate',
+  // Ü5.1 dock.js: palet düzeni, temiz ekran (yalnız arayüz; belgeyi değiştirmez)
+  'cleanscreenon', 'cleanscreenoff', 'cleanscreen', 'commandline', 'commandlinehide', 'hidepalettes', 'showpalettes', 'propertiesclose',
+  'layerclose', 'toolpalettesclose', 'adcclose', 'qcclose', 'modules', 'dockreset',
+  // Ü5.2 workspace.js: çalışma alanı (yalnız arayüz düzeni; profil dosyası çizim verisi içermez)
+  'workspace', 'wssave', 'wssavecl', 'wssettings', 'wsreset', 'wsexport', 'wsimport', 'sv_wscurrent', 'sv_wsautosave',
+  // Ü3.5: panoya kopyalama (belgeyi değiştirmez); kesme ve yapıştırma yasak listesinde
+  'copyclip', 'copybase',
+  // Ü3.6: seçim komutları (yalnız seçim kümesi değişir)
+  'selectsimilar', 'selectsimilarpick',
   // bu birim (VCREVIEW değişken adı yazılarak da moddan çıkılabilsin: VCREVIEW → 0)
   'reviewmode', 'sv_vcreview',
   // Ü6.9 cloud.js: kasayı kilitle (anahtarları bellekten siler), depo adresi ayarı (uygulama ayarı; veri göndermez)
@@ -310,6 +319,11 @@ export const REVIEW_DENY = Object.freeze([
   'publish',
   // Ü6 hesap-yetki (src/ext/license.js): hesap sunucusuna ağ isteği gönderir (giriş, ekip daveti) ya da ayar yazar
   'account', 'teamadmin', 'teamjoin', 'accountdev',
+  // clipboard.js (Ü3.5): kesme ve yapıştırma
+  'cutclip', 'pasteclip', 'pasteblock', 'pasteorig',
+  // laytools.js (Ü3.6): katman tablosu ve nesne katmanı değişir
+  'laymcur', 'layiso', 'layuniso', 'layoff', 'layfrz', 'laylck', 'layulk', 'layon', 'laythw', 'laymch', 'laycur', 'laydel', 'layisopick', 'laycurpick',
+  'laywalk', 'laywalkpick',
   // xref.js
   'xrefpalette', 'xrefreload', 'xrefunload', 'xrefdetach', 'xrefbind', 'xrefcmd', 'xclip',
   // plotstyles.js (Ü4.4: çizimin etkin çizim stili tablosu ve katman stilleri belge ayarıdır)

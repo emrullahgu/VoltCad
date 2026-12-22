@@ -13,6 +13,7 @@ import { mul, translate, rotate, scale, apply, tess, primsBBox } from './geometr
 import { LINYE_LAYER } from './electrical.js';
 import { CAD_SANS } from './fontstack.js';
 import { t } from './i18n.js';
+import { SHORTCUTS as DOCK_SHORTCUTS } from './ui/dock/model.js';
 
 export const PALETTE_FORMAT = 'voltcad-palettes';
 export const PALETTE_VERSION = 1;
@@ -535,13 +536,21 @@ export function describeMacro(text) {
 /**
  * Uygulamanın mevcut kısayolları (src/main.js, src/ext/gripsqp.js) — üzerine yazılamaz. main.js harfi büyük/küçük ayırmadan
  * (e.key.toLowerCase()) denetlediğinden Ctrl+Shift+O/P/Y/F da aynı işi yapar; bunlar da ayrılmıştır.
+ * Palet kısayolları src/ui/dock/model.js SHORTCUTS'tan gelir; Alt+rakam yalnız tarayıcıda ayrılmıştır (masaüstünde serbest).
  */
+const DOCK_KEYS = { clean: t('Temiz ekran'), props: t('Özellikler'), symbols: t('Semboller ve bloklar'), 'x-palettes': t('Araç paletleri'), 'x-quickcalc': t('Hızlı hesap'), cmd: t('Komut satırı') };
+export function dockShortcuts(web) {
+  const e = Object.entries(DOCK_SHORTCUTS);
+  return Object.fromEntries([['Ctrl+Shift+H', t('Tüm paletleri gizle')], ...e.map(([d, a]) => ['Ctrl+' + d, DOCK_KEYS[a]]), ...(web ? e.map(([d, a]) => ['Alt+' + d, DOCK_KEYS[a]]) : [])]);
+}
 export const RESERVED_SHORTCUTS = {
   'Ctrl+O': t('Dosya aç'), 'Ctrl+Shift+O': t('Dosya aç'), 'Ctrl+S': t('DXF kaydet'), 'Ctrl+Shift+S': t('Farklı kaydet (DXF)'), 'Ctrl+P': t('Ölçekli PDF / yazdır'), 'Ctrl+Shift+P': t('Ölçekli PDF / yazdır'),
   'Ctrl+Z': t('Geri al'), 'Ctrl+Shift+Z': t('Yinele'), 'Ctrl+Y': t('Yinele'), 'Ctrl+Shift+Y': t('Yinele'), 'Ctrl+A': t('Tümünü seç'), 'Ctrl+Shift+A': t('Grup seçimi aç/kapat (PICKSTYLE)'), 'Ctrl+F': t('Yazı bul'), 'Ctrl+Shift+F': t('Yazı bul'),
+  'Ctrl+Shift+C': t('Baz noktasıyla kopyala'), 'Ctrl+Shift+V': t('Blok olarak yapıştır'),
   Esc: t('İptal'), Del: t('Seçimi sil'), Backspace: t('Seçimi sil'), Enter: t('Komutu bitir / yinele'), Space: t('Enter · Boşluk+sürükle: kaydır'), Tab: t('Otomatik tamamlama'),
   Up: t('Komut geçmişi'), Down: t('Komut geçmişi'),
   F3: t('Nesne yakalama (OSNAP)'), F7: t('Izgara'), F8: 'ORTHO', F9: 'SNAP', F10: 'POLAR', F11: 'OTRACK', F12: t('Dinamik giriş (DYN)'),
+  ...dockShortcuts(typeof window !== 'undefined' && !window.desktop),
 };
 /** Tarayıcı / işletim sistemi ve metin düzenleme kısayolları — sayfa tarafından güvenle ele geçirilemez veya beklenen davranışı bozar */
 export const SYSTEM_SHORTCUTS = {

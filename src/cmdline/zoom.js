@@ -145,16 +145,10 @@ export function zoomTool(ed, { linePath = () => {} } = {}) {
     if (box) { done(() => r.zoomBox(box)); return; }
     z.mode = 'object';
     prompt(ed, z, t('Nesneleri seçin'), {
-      title: T, or: false,
-      onPoint: (p) => {
-        const id = ed.hitTest?.(p[0], p[1], ed.tol?.(6) ?? 1);
-        if (id == null) { ed.app.message?.(t('Nesne bulunamadı.')); return; }
-        ed.sel.add(id); ed.selectionChanged?.();
-      },
-      onEnter: () => {
-        const b = ed.selectionBox?.();
-        if (!b) { ed.finishTool(); return; }
-        done(() => r.zoomBox(b));
+      title: T, or: false, inputKind: 'selection', // Ü3.2: W/C/F/P/L… (src/selectobj.js)
+      onSelection: (ids) => {
+        const b = ids.length ? ed.selectionBox?.(ids) : null;
+        if (b) done(() => r.zoomBox(b)); else ed.finishTool();
       },
     });
   };

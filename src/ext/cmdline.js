@@ -14,6 +14,7 @@ import { registerCommand, registerAction, registerSysvar, getSysvar, registerIni
 import { SYSVARS } from '../sysvars.js';
 import { resolveCommand, isKnownCommand } from '../editor.js';
 import { t } from '../i18n.js';
+import { currentSpec, answersPrompt } from '../selectobj.js'; // Ü3.2
 import { foldTr } from '../touch/palette.js';
 import { currentEntries } from './touchpalette.js';
 import {
@@ -86,6 +87,8 @@ function setLogMode(v) {
   toast(v ? t('Komut günlüğü açık: {file}', { file: logLocation() }) : t('Komut günlüğü kapalı'));
 }
 function toast(msg, err = false) { getHost()?.toast?.(msg, err); }
+/** Komut yok ve seçim penceresi / çit / çokgen istemi de açık değil: yazılan metin komut adıdır (öneri ve AutoCorrect yalnız burada) */
+const isIdle = (ed) => !ed || !(ed.tool || ed.pendingCommand || ed.lispSelect || currentSpec(ed));
 const acMode = () => Number(getSysvar('AUTOCOMPLETEMODE', AUTOCOMPLETEMODE_DEFAULT)) | 0;
 
 // ------------------------------------------------------------------ öneri dizini
@@ -197,7 +200,7 @@ function onInput(e) {
   const v = el.value;
   const s = v.trim();
   S.navigated = false;
-  if (!(mode & AC.ON) || !s || (tool && !kinds) || ed?.pendingCommand || ed?.lispSelect || /^[(!]/.test(s)
+  if (!(mode & AC.ON) || !s || (!kinds && !isIdle(ed)) || /^[(!]/.test(s)
     || (!kinds && (/[\s,@<"]/.test(s) || /^[-+]?[\d.]/.test(s)))) { hide(); return; }
   clearTimeout(S.delayT);
   const deleting = typeof e?.inputType === 'string' && e.inputType.startsWith('delete');
@@ -240,7 +243,7 @@ function moveSel(d) {
 function historyKey(dir) {
   const el = $in();
   const ed = getHost()?.editor;
-  const list = ed?.tool || ed?.pendingCommand ? S.inHist : S.cmdHist;
+  const list = isIdle(ed) ? S.cmdHist : S.inHist;
   if (!el || !list.length) return false;
   if (S.histIdx === -1) S.histDraft = el.value;
   S.histIdx = historyStep(list, S.histIdx, dir);
@@ -294,7 +297,7 @@ export const api = {
     const items = S.shown && fresh ? S.items : [];
     hide();
     if (!s) return true;
-    const idle = !ed?.tool && !ed?.pendingCommand && !ed?.lispSelect;
+    const idle = isIdle(ed);
     const kinds = contextKinds(ed?.tool);
     let chosen = null;
     if (items.length && (navigated || (idle && !isKnownInput(index(), s)) || (kinds && items[0].tier <= TIER.prefix))) chosen = items[navigated ? sel : 0];
@@ -317,6 +320,10 @@ export const api = {
     return true;
   },
   hide,
+  /** F2 geçmiş penceresini aç/kapat */
+  openHistory: () => openWin(),
+  /** Etkin isteme düşen bilgi satırı: "Nesneleri seçin: 2 bulundu, toplam 5" (Ü3.2) */
+  answer(text) { logLine(S.answered ? text : promptLine(S.curPrompt || idlePrompt(), text)); S.answered = true; },
   /** Testler / öteki birimler için */
   state: () => ({ items: S.items.slice(), sel: S.sel, shown: S.shown, cmdHist: S.cmdHist.slice(), inHist: S.inHist.slice(), lines: S.lines.slice(), logOn: S.logOn }),
 };
@@ -335,6 +342,7 @@ function logLine(text, kind = 'line') {
   const s = String(text ?? '').replace(/\s+$/, '');
   if (!s) return;
   pushLine(S.lines, { text: s, kind, time: Date.now() });
+  api.onLine?.({ text: s, kind }); // Ü5.1: yapışık / yüzen komut satırı paleti
   if (S.logOn) queueLog(s);
   renderRecent(true);
   if (S.win && !S.win.hidden) appendWin({ text: s, kind });
@@ -354,7 +362,7 @@ function onSubmit(e) {
   const v = el.value;
   const s = v.trim();
   const ed = getHost()?.editor;
-  const inTool = !!(ed?.tool || ed?.pendingCommand || ed?.lispSelect);
+  const inTool = !!ed && answersPrompt(ed, s);
   logLine(promptLine(S.curPrompt || idlePrompt(), s), 'input');
   S.answered = true;
   if (!s) return;

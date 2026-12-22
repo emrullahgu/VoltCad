@@ -105,7 +105,7 @@ export class Renderer {
       // PSLTSCALE=1: pencere içindeki çizgi tipi desenleri kâğıt birimiyle (pencere ölçeğinden bağımsız)
       // anno/annoscale: ek açıklamalı nesneler pencere ölçeğinde (görüntü dönüşümü; belge değişmez)
       const annoView = annoViewOf(this.doc, { vpN: viewportN(vp, unitMmOf(this.doc)) });
-      this.drawTo(ctx, W, H, mv, { ...opts, noClear: true, noGrid: true, noSelection: true, darkBg: dark, ltK: this.doc.psltscale === 0 ? 1 : 1 / vs, annoView });
+      this.drawTo(ctx, W, H, mv, { ...opts, noClear: true, noGrid: true, noSelection: true, lockFade: !opts.noSelection, darkBg: dark, ltK: this.doc.psltscale === 0 ? 1 : 1 / vs, annoView });
       ctx.restore();
       ctx.save(); ctx.strokeStyle = dark ? 'rgba(255,255,255,.25)' : 'rgba(0,0,0,.3)'; ctx.setLineDash([4, 3]); ctx.strokeRect(sx0 + 0.5, sy0 + 0.5, sw, sh); ctx.restore();
     }
@@ -201,10 +201,11 @@ export class Renderer {
   layerColor(name) { return this.doc.layers.get(name)?.color || '#ffffff'; }
   colorOf(p) {
     const hex = p.tc || displayColor(p.color || this.layerColor(p.layer), this.darkBg); // u2-2-ole-onizleme: tc = OLE önizlemesinin gerçek rengi
-    const t = this.doc.layers.get(p.layer)?.transparency;
-    if (!t) return hex;
+    const L = this.doc.layers.get(p.layer);
+    const a = (this._entAlpha ?? 1 - Math.min(90, L?.transparency || 0) / 100) * (L?.locked ? this._lockAlpha ?? 1 : 1); // Ü3.6: nesne saydamlığı katmanınkini ezer; LAYLOCKFADECTL
+    if (a >= 1) return hex;
     const n = parseInt(hex.slice(1), 16);
-    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${(1 - Math.min(90, t) / 100).toFixed(2)})`;
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a.toFixed(2)})`;
   }
 
   viewRect() {
@@ -225,6 +226,8 @@ export class Renderer {
     if (!opts.noClear) { ctx.fillStyle = opts.bg ?? (dark ? '#1b1f24' : '#ffffff'); ctx.fillRect(0, 0, W, H); }
     if (this.showGrid && !opts.noGrid) this.drawGrid(ctx, W, H, view, dark);
 
+    // kilitli katman soldurması yalnız ekranda (dışa aktarım noSelection ile çizer; pafta pencereleri opts.lockFade taşır)
+    this._lockAlpha = opts.noSelection && !opts.lockFade ? 1 : this.lockAlpha ?? 1;
     const strokes = new Map();
     const texts = [];
     const sel = opts.noSelection ? null : this.selection;
@@ -262,6 +265,7 @@ export class Renderer {
       const b = it.bbox;
       if (b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1) continue;
       const isSel = sel?.has(id);
+      this._entAlpha = it.e.transparencyType === 3 ? Math.max(0.1, (it.e.transparency ?? 255) / 255) : null;
       // çok küçük varlıklar tek nokta olarak
       const pxSize = Math.max(b[2] - b[0], b[3] - b[1]) * s;
       for (const p of it.prims) {

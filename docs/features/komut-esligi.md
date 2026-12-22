@@ -122,7 +122,7 @@ Tek satırlık kısayollar sürer: DAİRE'de `D20`, YUVARLA'da `R5`, PAH'ta `U5/
 ## Geliştirici için
 
 - `polyPath` (`src/commands/polypath.js`) PLINE, AREA ve DIST'in ortak doğru/yay istem motorudur. Önizleme ile nokta kabulü aynı işlevi kullanır.
-- `askObjects` (`src/commands/util.js`) araç içindeki "Nesneleri seçin" istemidir: tıklama ekler, Shift+tık çıkarır, boş alanda iki köşe pencere açar.
+- `askObjects` (`src/commands/util.js`) araç içindeki "Nesneleri seçin" istemidir (BİRLEŞTİR, PEDIT): Ü3.2 seçim motorunu kullanır, W/C/F/P/L… seçenekleri çalışır; bkz. [secim](secim.md).
 - `inputKind: 'pick'` nesne seçme istemidir. Nokta kabul eder ama DYN X/Y alanlarını göstermez.
 - Yeni bir seçenek `KW` tablosuna ve `KW_SETS` kümesine eklenir. Test, AutoCAD harfinin iki arayüz dilinde de doğru seçeneği seçtiğini denetler.
 - PEDIT Fit ve Spline, POLYLINE2D köşe bayraklarını kullanır (1 uydurma, 8 spline, 16 kontrol çerçevesi). Çerçeve köşeleri nesneyle birlikte taşınır; çizim ve hesaplar onları atlar.

@@ -52,7 +52,7 @@ Bir komut çalışırken `'` önekli komut yazılabilir. Dış komut askıya al�
 
 Şeffaf komut "Nesneleri seçin:" isteminde de çalışır: `M` → `'Z` → `E` → TAŞI seçim istemiyle sürer. LISP `ssget` seçimi için de aynısı geçerlidir.
 
-- Şeffaf çalışan komutlar: ZOOM (`'Z`), PAN (`'P`, `'-P`), CAL, QUICKCALC (`'QC`), DIST, ID, LAYER (`'LA`, `'-LA`), OSNAP (`'OS`, `'-OS`), DSETTINGS, ORTHO, SNAP, GRID, UNITS, PROPERTIES, REDRAW, STYLE, LINETYPE, yardım ve sistem değişkenleri (`'OSMODE`, `'ORTHOMODE`).
+- Şeffaf çalışan komutlar: ZOOM (`'Z`), PAN (`'P`, `'-P`), CAL, QUICKCALC (`'QC`), DIST, ID, LAYER (`'LA`, `'-LA`), OSNAP (`'OS`, `'-OS`), DSETTINGS, ORTHO, SNAP, GRID, UNITS, PROPERTIES, REDRAW, STYLE, LINETYPE, palet komutları (`'HIDEPALETTES`, `'COMMANDLINE`, `'CLEANSCREENON`, `'ADC`, `'TP` …), yardım ve sistem değişkenleri (`'OSMODE`, `'ORTHOMODE`).
 - Öteki komutlar "** Bu komut şeffaf olarak kullanılamaz **" iletisi verir. Dış komut etkilenmez.
 - **Esc** yalnız şeffaf komutu kapatır. Dış komut sürer. İkinci Esc dış komutu da iptal eder.
 - Şeffaf komut içinde başka bir şeffaf komut açılabilir (en çok 4 düzey). Araç çubuğundan yeni bir komut başlatmak bütün yığını iptal eder.
@@ -65,7 +65,7 @@ Bir komut çalışırken `'` önekli komut yazılabilir. Dış komut askıya al�
 |---|---|---|
 | LAYER, KATMAN | `LA` | Katman panelini açar. |
 | -LAYER, -KATMAN | `-LA` | Komut satırı: `[?/Yap/Geçerli/yeNi/Ad değiştir/aÇ/Kapat/rEnk/çİzgi tipi/Hat kalınlığı/Şeffaflık/Baskı/Dondur/çÖz/KİLitle/Kilidi Kaldır]`. AutoCAD harfleri (M, S, N, R, ON, OFF, C, L, LW, TR, P, F, T, LO, U) de çalışır. Katman adlarında `*` ve `?` jokeri, virgülle birden çok ad. Ad istemlerinde Boşluk adın parçasıdır (Enter gönderir). Enter komutu bitirir. |
-| PROPERTIES | `PR`, `CH`, `MO`, `PROPS` | Özellik panelini açar. |
+| PROPERTIES | `PR`, `CH`, `MO`, `PROPS` | Özellikler paletini açar (Ctrl+1; ayrıntı [ozellikler](ozellikler.md)). |
 | ADCENTER | `ADC`, `DC` | Blok ve sembol panelini açar. |
 | ZOOM | `Z` | Seçenekli istem, Önceki yığını, gerçek zamanlı (bkz. [komut satırı](komutsatiri.md)). |
 | -PAN | `-P` | Baz noktası ya da yer değiştirme, ikinci nokta. Enter: ilk nokta yer değiştirmedir. |

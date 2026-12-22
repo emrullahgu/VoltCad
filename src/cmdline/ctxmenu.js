@@ -4,7 +4,7 @@
 //   menuMode(st)                  'default' (boşta) | 'edit' (seçim var) | 'command' (komut sürüyor)
 //   buildCanvasMenu(mode, ctx)    menü öğeleri (AutoCAD sırası). Öğe: {id, label, act?, items?, disabled?, checked?, bold?, kbd?}
 //                                 ya da '-' (ayraç). act: {type:'run', cmd} | {type:'input', text} | {type:'keyword', submit}
-//                                 | {type:'fill', text} | {type:'enter'} | {type:'cancel'} | {type:'ui', name}
+//                                 | {type:'fill', text} | {type:'enter'} | {type:'cancel'} | {type:'ui', name} | {type:'tool', fn}
 //   recentInputs(mode, history, max, isCmd)  "Son girdiler" alt menüsü: boşta/seçimde komutlar, komut içinde değer ve noktalar
 //   commandDisplayName(id, tables)  iç eylem adından kullanıcının bildiği komut adı ("Tekrarla LINE", SNAPCMD değil)
 //   rmbFromBits / bitsFromRmb     Seçenekler › Sağ tık özelleştirme penceresi ↔ SHORTCUTMENU bitleri
@@ -88,7 +88,7 @@ export function commandLabel(cmd) {
 const run = (cmd) => ({ type: 'run', cmd });
 const ui = (name) => ({ type: 'ui', name });
 
-/** AutoCAD "Clipboard" alt menüsü (komutlar Ü3.5'te; o zamana dek gri) */
+/** AutoCAD "Clipboard" alt menüsü (komutlar: src/ext/clipboard.js) */
 function clipboardMenu(ctx) {
   const sel = (ctx.selCount | 0) > 0, has = ctx.has || (() => false);
   const it = (id, label, cmd, kbd, needSel) => ({ id, label, kbd, act: run(cmd), disabled: !has(cmd) || (needSel && !sel) });
@@ -182,6 +182,8 @@ export function buildCanvasMenu(mode, ctx = {}) {
       { id: 'enter', label: t('Enter'), act: { type: 'enter' }, bold: true },
       { id: 'cancel', label: t('İptal'), kbd: 'Esc', act: { type: 'cancel' } },
       recentMenu('command', ctx),
+      '-',
+      ...(ctx.toolItems || []), // Ü3.3: aracın kendi öğeleri (sıcak tutamaç kipleri)
       '-',
       ...optionItems(ctx),
       '-',

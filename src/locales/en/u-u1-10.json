@@ -273,5 +273,6 @@
   "Örtük kenar uzatma modunu girin": "Enter an implied edge extension mode",
   "İzdüşüm seçeneğini girin": "Enter a projection option",
   "Uzatma modu seçeneğini girin": "Enter an extend mode option",
-  "Bu yönde sınır bulunamadı (E: kenar uzantısı Uzat ile sınırın uzantısı da kullanılır)": "No boundary found in this direction (E: with edge extension set to Extend, the extension of the boundary is also used)"
+  "Bu yönde sınır bulunamadı (E: kenar uzantısı Uzat ile sınırın uzantısı da kullanılır)": "No boundary found in this direction (E: with edge extension set to Extend, the extension of the boundary is also used)",
+  "{n} nesne uygun türde değil, atlandı": "{n} object(s) of an unsupported type skipped"
 }

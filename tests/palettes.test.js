@@ -264,9 +264,16 @@ test('kısayol: yazılı biçim ölçünlenir', () => {
 test('kısayol: mevcut VoltCAD / tarayıcı kısayolları, AltGr ve değiştiricisiz tuşlar reddedilir', () => {
   const bad = (c, re) => { const v = P.validateCombo(c); assert.equal(v.ok, false, c); assert.match(v.reason, re, c); };
   for (const c of ['Ctrl+S', 'Ctrl+Shift+S', 'Ctrl+O', 'Ctrl+P', 'Ctrl+Z', 'Ctrl+Shift+Z', 'Ctrl+Y', 'Ctrl+A', 'Ctrl+F', 'F3', 'F7', 'F8', 'F10', 'F11', 'F12', 'Esc', 'Enter', 'Space', 'Del']) bad(c, /VoltCAD kısayolu/);
-  for (const c of ['Ctrl+W', 'Ctrl+T', 'Ctrl+N', 'Ctrl+Tab', 'F5', 'Ctrl+R', 'Ctrl+C', 'Ctrl+V', 'Alt+F4', 'Alt+Left', 'Ctrl+1', 'Ctrl+Plus', 'Ctrl+-']) bad(c, /Tarayıcı/);
+  for (const c of ['Ctrl+W', 'Ctrl+T', 'Ctrl+N', 'Ctrl+Tab', 'F5', 'Ctrl+R', 'Ctrl+C', 'Ctrl+V', 'Alt+F4', 'Alt+Left', 'Ctrl+4', 'Ctrl+Plus', 'Ctrl+-']) bad(c, /Tarayıcı/);
   // main.js harfi büyük/küçük ayırmadan denetler; gripsqp Ctrl+Shift+A = grup seçimi
   for (const c of ['Ctrl+Shift+A', 'Ctrl+Shift+O', 'Ctrl+Shift+P', 'Ctrl+Shift+F', 'Ctrl+Shift+Y']) bad(c, /VoltCAD kısayolu/);
+  // Ü5.1 palet kısayolları: palet adıyla; Alt+rakam yalnız tarayıcıda ayrılmış (masaüstünde serbest)
+  for (const c of ['Ctrl+0', 'Ctrl+1', 'Ctrl+2', 'Ctrl+3', 'Ctrl+8', 'Ctrl+9', 'Ctrl+Shift+H']) bad(c, /VoltCAD kısayolu/);
+  assert.match(P.validateCombo('Ctrl+1').reason, /Özellikler/);
+  assert.equal(P.dockShortcuts(true)['Alt+3'], 'Araç paletleri'); assert.equal(P.dockShortcuts(false)['Alt+3'], undefined);
+  const lost = []; // önceden atanmış çakışan kısayol uyarıyla atlanır (sessizce değil)
+  assert.equal(P.sanitizeShortcuts([{ combo: 'Ctrl+Shift+H', macro: 'L' }], (m) => lost.push(m)).length, 0);
+  assert.match(lost[0], /Ctrl\+Shift\+H.*Tüm paletleri gizle/);
   assert.match(P.validateCombo('Ctrl+Shift+S').reason, /Farklı kaydet/);
   bad('Ctrl+Alt+Q', /AltGr/);
   bad('Shift+X', /Ctrl veya Alt/); bad('X', /Ctrl veya Alt/); bad('Shift+1', /Ctrl veya Alt/);

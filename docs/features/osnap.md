@@ -1,6 +1,6 @@
-# Nesne yakalama (OSNAP) türleri ve tutamaç mod döngüsü
+# Nesne yakalama (OSNAP) türleri
 
-**Dosyalar:** `src/snaps.js` (saf geometri: dik, teğet, en yakın, görünür kesişim, uzantı, paralel, ortak teğet, ertelenmiş çözüm, işaret çizimi), `src/gripedit.js` (tutamaç mod matrisleri, sona eklendi), `src/ext/osnap.js` (arayüz ve kayıtlar), `tests/snaps.test.js`, `tests/osnap-u17.test.js` (Ü1.7). Çekirdekte küçük kancalar: `editor.js` (`snapFilter`, `snapExtra`, `snapOverride`, `drawSnapGlyph`, `inputHook`, `onGripClick`), `lisp.js` (`OSMODE` sistem değişkeni gerçek maskeyi okur/yazar), `cmdengine.js` (betikte `OSNAP END,MID,PER`).
+**Dosyalar:** `src/snaps.js` (saf geometri: dik, teğet, en yakın, görünür kesişim, uzantı, paralel, ortak teğet, ertelenmiş çözüm, işaret çizimi), `src/ext/osnap.js` (arayüz ve kayıtlar), `tests/snaps.test.js`, `tests/osnap-u17.test.js` (Ü1.7). Çekirdekte küçük kancalar: `editor.js` (`snapFilter`, `snapExtra`, `snapOverride`, `drawSnapGlyph`, `inputHook`), `lisp.js` (`OSMODE` sistem değişkeni gerçek maskeyi okur/yazar), `cmdengine.js` (betikte `OSNAP END,MID,PER`).
 
 ## Ne yapar
 Önceden yalnız uç, orta, merkez, çeyrek, kesişim, ekleme ve düğüm yakalaması vardı. Şimdi AutoCAD'deki eksik türler de var:
@@ -50,11 +50,7 @@ Henüz son nokta yokken (`ÇİZGİ`'nin ilk noktası gibi) `TAN` veya `PER` ile 
 - `TAN` + `PER`: daireye teğet, doğruya dik çizgi. `PER` + `TAN`: doğruya dik, daireye teğet.
 - `TAN`/`PER` + herhangi bir nokta: o noktadan teğet / dik.
 
-### Tutamaç mod döngüsü
-Seçili bir nesnenin tutamacına sürüklemeden **tıklayın**: tutamaç "sıcak" olur (kırmızı) ve komut satırı `** ESNET **` der. **Boşluk / Enter / sağ tık** sırayla **ESNET → TAŞI → DÖNDÜR → ÖLÇEKLE → AYNALA → ESNET** modlarına geçer. Modlar seçimdeki tüm (kilitsiz) nesnelere uygulanır; ESNET yalnız sıcak tutamağa.
-- Seçenekler: `B` baz noktası (varsayılan sıcak tutamaç), `C`/`K` çoklu kopya (her tıklama bir kopya; Enter bitirir), `X` çıkış. Modu yazarak da seçebilirsiniz: `ST`, `MO`, `RO`, `SC`, `MI` (Türkçe `ESNET`, `TASI`, `DONDUR`, `OLCEKLE`, `AYNALA`).
-- DÖNDÜR'de açı (derece), ÖLÇEKLE'de çarpan yazılabilir. Tıklayınca: döndürme açısı = baz→imleç doğrultusunun açısı; ölçek çarpanı = baz–imleç uzaklığı (AutoCAD tutamaç davranışı).
-- Tutamacı sürüklemek eskisi gibi doğrudan esnetir; hepsi Ctrl+Z ile geri alınır.
+Tutamaç kipleri (ESNET → TAŞI → …) Ü3.3 ile ayrı modüle taşındı: [tutamac.md](tutamac.md).
 
 ## Algoritmalar ve bağıntılar
 - **Dik ayak (doğru):** `F = A + ((Q−A)·d)·d`, `d = (B−A)/|B−A|`. **Daire/yay:** `F = C ± r·(Q−C)/|Q−C|` (yayda kapsam içindekiler).
@@ -69,7 +65,6 @@ Seçili bir nesnenin tutamacına sürüklemeden **tıklayın**: tutamaç "sıcak
 - **Doğru–elips:** `w = P − C → (w·m/|m|², w·n/|n|²)` ile elips birim çembere, doğru doğruya gider; doğru–çember kökleri geri dönüştürülür.
 - **Elips–daire/elips:** `g₂(P₁(t)) = 0`, `g` örtük işlev (daire `(|p−c|²−r²)/r²`, elips `|yerel|²−1`).
 - **Geometrik merkez:** çokgen ağırlık merkezi `C = Σ(pᵢ+pᵢ₊₁)(pᵢ×pᵢ₊₁) / (3·Σ pᵢ×pᵢ₊₁)` (yaylı parçalar tessellate edilmiş ilkelden).
-- **Tutamaç matrisleri:** döndürme `T(b)·R(θ)·T(−b)`, ölçek `T(b)·S(f)·T(−b)`, ayna `R = [cos2a, sin2a; sin2a, −cos2a]` (eksen açısı `a`).
 
 ## Sınırlamalar
 - Teğet ve tam dik hesabı LINE, XLINE, RAY, CIRCLE, ARC, ELLIPSE ve bulge'lı 2B polyline için kesindir; Ü1.7'den beri blok içinde de. Spline, ölçü vb. için çizim parçaları (tessellate edilmiş doğrular) kullanılır: bunlarda NEA/PER/APP/INT yaklaşık çalışır, TAN çalışmaz. XCLIP'li bloklarda kırpılmış çizim parçaları kullanılır (yaklaşık). Blok içinde dondurulmuş katmandaki nesneler yakalamada yine görünür sayılır.
@@ -78,5 +73,4 @@ Seçili bir nesnenin tutamacına sürüklemeden **tıklayın**: tutamaç "sıcak
 - Nokta süzgeci FROM, M2P ya da TT sürerken kullanılamaz (AutoCAD iç içe izin verir). PolarSnap, F9 Snap ve iz yolunda mesafe girişi Ü1.8 kapsamındadır. 3B (Z) görünür kesişim yoktur — tüm hesaplar XY düzlemindedir.
 - Ertelenmiş dik/teğet yalnız tek seferlik geçersiz kılmayla başlar (sürekli modda son nokta yoksa PER/TAN önerilmez). Çözüm, noktayı aracın sakladığı diziyi yerinde güncelleyerek uygular; noktayı kopyalayan araçlarda ilk nokta seçilen yerde kalır. PER + PER çifti desteklenmez.
 - Uzantı/paralel edinimi imleç uç noktada / doğru üzerinde ≈0,3 sn bekleyince olur; aynı uca yeniden beklemek edinimi kaldırır. Edinimler araç bitince silinir.
-- Tutamaç modlarında birden çok sıcak tutamaç (Shift+tıklama) ve "Referans (R)" / "Geri al (U)" seçenekleri yoktur; çoklu kopyada ESNET yalnız sıcak tutamağın nesnesini kopyalar. Sıcak tutamaçtan çıkmak için Esc seçimi de temizler.
 - Ayarlar penceresindeki tür yerleşimi AutoCAD'in iki sütununu izler; OSMODE bit değerleri aynıdır (END 1, MID 2, CEN 4, NOD 8, QUA 16, INT 32, INS 64, PER 128, TAN 256, NEA 512, GCEN 1024, APP 2048, EXT 4096, PAR 8192, kapalı 16384). İşaret rengi ve boyutu AutoCAD'deki gibi sistem değişkeni değildir; tarayıcıda (`voltcad.osnap`) saklanır.

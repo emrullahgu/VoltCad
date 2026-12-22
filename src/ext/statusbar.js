@@ -41,6 +41,11 @@ function labelOf(id, el) {
   const s = STATUS_ITEMS.find((x) => x.id === id);
   return s ? t(s.label) : (el?.title || el?.textContent || id);
 }
+/** Ü5.2: çalışma alanı kaydeder / geri yükler */
+export const statusPrefs = {
+  get: () => ({ hidden: [...(bar ? prefs : loadStatusPrefs()).hidden] }),
+  set(p) { prefs = { hidden: [...(p?.hidden || [])] }; saveStatusPrefs(prefs); applyVisibility(); },
+};
 function applyVisibility() { for (const { id, el } of items()) el.hidden = !isVisible(prefs, id); }
 
 /** Üst çubuktaki (ve sonradan eklenen) data-toggle düğmelerini çubuğa AutoCAD sırasıyla dizer */

@@ -250,7 +250,7 @@ test('MA aracı: kaynak → tıklama ve pencere hedefleri; ayar kapalı özellik
   assert.equal(doc.items.get(a).e.colorIndex, 256); // renk ayarı kapalı
   // pencere (soldan sağa): iki daire
   t.onPoint([40, 40]);
-  assert.match(t.prompt, /Karşı köşeyi belirtin/);
+  assert.match(t.prompt, /Karşı köşeyi/);
   t.onPoint([70, 60]);
   assert.equal(doc.items.get(b).e.layer, 'E-KUVVET');
   assert.equal(doc.items.get(c).e.lineTypeScale, 3);

@@ -5,12 +5,13 @@ import { CAD_SANS } from './fontstack.js';
 import { isSecondaryClick, classifyWheel } from './platform.js';
 import { reverseEntity, donut, entityInfo } from './modify2.js';
 import { explodeEntity, overkillIds, purgeInfo } from './modify.js';
+import { currentProps, colorProps } from './props/common.js'; // Ü3.6
 import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS, DYNAMIC_SYMBOLS, ensureDynamicSymbol } from './symbols.js';
 import { CONSTRAINT_GLYPH, glyphAnchor } from './constraints.js';
 import { transformEntity } from './document.js';
 import { freshIdentity } from './dxfident.js';
 import { findBoundary } from './boundary.js';
-import { polyGrips, stretchPolyGrip, mleaderGrips, stretchGripEntity } from './gripedit.js';
+import * as GT from './griptool.js'; // Ü3.3: tutamaçlar ve sıcak tutamaç kipleri
 import { isNativeML, stretchMLeader } from './mleader.js'; // d3b/annot
 import * as i18n from './i18n.js';
 import { t, tn, tOut, parseNum } from './i18n.js';
@@ -28,6 +29,9 @@ import * as C3 from './commands/inquiry.js';
 import { peditTool } from './commands/pedit.js';
 import { lookupDefault, parseCommandWord, hasPrefix, pgpState } from './cmdline/pgp.js'; // Ü1.3: acad.pgp, önekler
 import { runTransparent, resumeTransparent, cancelTransparent, isTransparentInput } from './cmdline/transparent.js'; // Ü1.3: şeffaf komut yığını
+import * as SO from './selectobj.js'; // Ü3.2: "Nesneleri seçin" motoru
+import { inPoly } from './selectgeom.js';
+import * as SEL from './selection.js'; // Ü3.1: AutoCAD seçim modeli (PICKADD, tık-tık pencere, önizleme, döngü, PICKFIRST)
 import { zoomTool, parseZoomInput, ZOOM_KEYWORDS } from './cmdline/zoom.js'; // Ü1.3: ZOOM seçenekleri, gerçek zamanlı
 export { parseZoomInput, ZOOM_KEYWORDS };
 
@@ -88,7 +92,7 @@ export const COMMANDS = {
   LAYOUTNEW: 'layoutnew', PAFTA: 'layoutnew', YENIPAFTA: 'layoutnew',
   UCS: 'ucs', KKS: 'ucs',
   LENGTHEN: 'lengthen', LEN: 'lengthen', UZAT2: 'lengthen', ALIGN: 'align', AL: 'align', HIZALA: 'align', DIVIDE: 'divide', DIV: 'divide', BOL: 'divide', MEASURE: 'measure', ME: 'measure', OLCUBOL: 'measure',
-  REVERSE: 'reverse', TERSCEVIR: 'reverse', PEDIT: 'pedit', PE: 'pedit', ID: 'idpoint', LIST: 'list', LI: 'list', LS: 'list', XLINE: 'xline', XL: 'xline', RAY: 'ray', DONUT: 'donut', DO: 'donut', QSELECT: 'qselect', HIZLISEC: 'qselect', LAYMRG: 'laymrg', KATMANBIRLESTIR: 'laymrg',
+  REVERSE: 'reverse', TERSCEVIR: 'reverse', PEDIT: 'pedit', PE: 'pedit', ID: 'idpoint', LIST: 'list', LI: 'list', LS: 'list', XLINE: 'xline', XL: 'xline', RAY: 'ray', DONUT: 'donut', DO: 'donut', // QSELECT, LAYMRG: Ü3.6 (src/ext/qselect.js, laytools.js)
   DAR: 'dimarc', DIMARC: 'dimarc', DOR: 'dimord', DIMORDINATE: 'dimord',
   SPL: 'spline', SPLINE: 'spline', EGRI: 'spline',
   POL: 'polygon', POLYGON: 'polygon', COKGEN: 'polygon',
@@ -108,7 +112,7 @@ export const COMMANDS = {
 };
 
 // switch (Editor.run) içinde doğrudan işlenen iç komut adları
-const BUILTIN_RUN = new Set(['undo', 'redo', 'zoomext', 'erase', 'explode', 'insert', 'plot', 'panel', 'boq', 'circuit', 'elreport', 'titleblock', 'image', 'dimstyle', 'cshow', 'dynblock', 'view3d', 'layoutnew', 'table', 'xattach', 'aliasedit', 'reverse', 'list', 'qselect', 'laymrg', 'overkill', 'purge', 'draworder']);
+const BUILTIN_RUN = new Set(['undo', 'redo', 'zoomext', 'erase', 'explode', 'insert', 'plot', 'panel', 'boq', 'circuit', 'elreport', 'titleblock', 'image', 'dimstyle', 'cshow', 'dynblock', 'view3d', 'layoutnew', 'table', 'xattach', 'aliasedit', 'reverse', 'list', 'overkill', 'purge', 'draworder']);
 
 /** İç komut adı tanınıyor mu (yerleşik, araç, eklenti eylemi/aracı, kısıtlama, sembol) */
 export function isKnownCommand(name) {
@@ -170,6 +174,11 @@ export class Editor {
     this.pendingCommand = null;
     this.drag = null;
     this.pointers = new Map();
+    this.selWin = null;      // Ü3.1: tık-tık seçim penceresi (src/selection.js)
+    this.hoverCands = null; this.hoverCycle = null; // Ü3.1: imleç altındaki adaylar, Shift+Boşluk döngüsü
+    this.ss = null;          // Ü3.2: "Nesneleri seçin" oturumu (src/selectobj.js)
+    this.prevSel = null;     // Ü3.2: önceki seçim kümesi {doc, ids}
+    this.pickWindow = null;  // Ü3.1: son kesişen pencere (ESNET ön seçimi)
     this.pickExpand = null;  // (ids) => ids | null — grup seçimi (eklenti; toplu: pencere seçimi tek çağrı)
     this.onGripHover = null; // (grip | null, sx, sy) — çok işlevli tutamaç menüsü (eklenti)
     this.r.overlay = (ctx, r) => this.drawOverlay(ctx, r);
@@ -177,6 +186,9 @@ export class Editor {
   }
 
   get sel() { return this.r.selection; }
+  /** Nokta isteyen araç: araç nesne seçtiriyorsa (inputKind 'selection') null — tıklamalar seçim motoruna gider (Ü3.2) */
+  get ptTool() { return this.tool && !SO.isSelecting(this) ? this.tool : null; }
+  onToolPrompt(tool, spec) { SO.onPrompt(this, tool, spec); }
   /** Etkin doküman: modelde model, paftada kâğıt alanı */
   get doc() { return this.app.inLayout && this.r.layout?.paperDoc ? this.r.layout.paperDoc : this.app.doc; }
   unitName() { return UNIT_NAMES[this.doc.units] ?? ''; }
@@ -202,7 +214,7 @@ export class Editor {
     c.addEventListener('pointermove', pf('move', (e) => this.onMove(e)));
     c.addEventListener('pointerup', pf('up', (e) => this.onUp(e)));
     c.addEventListener('pointercancel', pf('cancel', (e) => { this.pointers.delete(e.pointerId); this.drag = null; }));
-    c.addEventListener('pointerleave', () => { this.cursorScreen = null; this.r.hover = null; this.r.request(); });
+    c.addEventListener('pointerleave', () => { this.cursorScreen = null; this.r.hover = null; this.hoverCycle = null; this.r.request(); });
     c.addEventListener('dblclick', (e) => this.onDblClick(e));
     let lastMid = 0;
     c.addEventListener('auxclick', (e) => { if (e.button === 1) { const t = performance.now(); if (t - lastMid < 400) { this.pushView(); this.r.zoomExtents(); } lastMid = t; } });
@@ -229,7 +241,7 @@ export class Editor {
     if (e.button !== 0) return;
     this.shiftHeld = !!e.shiftKey;
     this.updateCursor(sx, sy);
-    if (this.tool) {
+    if (this.ptTool) {
       if (e.pointerType === 'touch') { this.drag = { kind: 'touchtool', start: [sx, sy], moved: false }; return; }
       this.tool.onPoint?.(this.point(), e); // e: değiştirici tuşlar (ör. KIRP/UZAT'ta Shift+tık)
       this.pointDone();
@@ -237,10 +249,11 @@ export class Editor {
       this.r.request();
       return;
     }
+    if (SEL.pointerDown(this, [sx, sy], e)) { this.r.request(); return; } // Ü3.1: tık-tık pencerenin ikinci köşesi
     // seçim modu: tutamaç?
-    const g = this.gripAt(sx, sy);
-    if (g) { this.drag = { kind: 'grip', grip: g, start: [sx, sy] }; return; }
-    this.drag = { kind: 'select', start: [sx, sy], cur: [sx, sy], shift: e.shiftKey, touch: e.pointerType === 'touch' };
+    const g = this.gripAt(sx, sy, e.pointerType === 'touch');
+    if (g) { this.drag = { kind: 'grip', grip: g, start: [sx, sy], shift: !!e.shiftKey }; return; }
+    this.drag = SEL.beginDrag(this, [sx, sy], e);
   }
 
   onMove(e) {
@@ -270,12 +283,16 @@ export class Editor {
       return;
     }
     this.shiftHeld = !!e.shiftKey; // Ü1.8: geçici Ortho / Shift ile iz edinimi
+    if (d?.kind === 'grip' && !d.live && Math.hypot(sx - d.start[0], sy - d.start[1]) > SEL.CLICK_PX) { // Ü3.3: sürükleme de sıcak tutamaç aracını kullanır; bırakınca nokta verilir
+      d.live = GT.startGrip(this, d.grip) && this.tool;
+      this.drag = d.live ? d : null;
+    }
     this.updateCursor(sx, sy);
-    if (d?.kind === 'select') d.cur = [sx, sy];
-    if (!this.tool && !d) {
-      const id = this.hitTest(this.cursor[0], this.cursor[1], this.tol(6));
-      this.r.hover = id;
-      const gh = this.onGripHover && this.sel.size ? this.gripAt(sx, sy) : null;
+    SEL.pointerMove(this, [sx, sy]);
+    if (!this.ptTool && !d) {
+      SEL.updateHover(this, [sx, sy]); // Ü3.1: SELECTIONPREVIEW
+      const gh = this.sel.size ? this.gripAt(sx, sy) : null;
+      if (gh) this.r.hover = null; // tutamaç nesnenin önündedir
       if (gh?.id !== this._gh?.id || gh?.k !== this._gh?.k) { this._gh = gh; this.onGripHover?.(gh, sx, sy); }
     } else this.r.hover = null;
     this.app.onCursor?.(this.cursor, this.snap);
@@ -287,6 +304,7 @@ export class Editor {
    * Süreye bağlı kipte (bit 16) karar bırakınca verilir: SHORTCUTMENUDURATION'dan kısa = Enter, uzun = menü.
    */
   rightClick(e, pressMs) {
+    if (SO.isSelecting(this) || SO.methodOf(this) || (SEL.windowActive(this) && !this.tool)) { this.enter(); return; } // Ü3.2: seçim isteminde sağ tık = Enter
     const st = { tool: !!this.tool, options: /\[[^\]]+\]/.test(this.tool?.prompt || ''), selection: this.sel.size > 0, pressMs, duration: SYSVARS.get('SHORTCUTMENUDURATION') ?? SHORTCUTMENUDURATION_DEFAULT };
     const act = rightClickAction(SYSVARS.get('SHORTCUTMENU') ?? SHORTCUTMENU_DEFAULT, st);
     if (act === 'defer') { // Ü1.9: süre dolunca menü basılıyken açılır (AutoCAD); bırakınca ayrıca Enter olmaz
@@ -308,42 +326,13 @@ export class Editor {
     const d = this.drag;
     this.drag = null;
     if (!d) return;
-    if (d.kind === 'touchtool' && !d.moved) { this.updateCursor(sx, sy); this.tool?.onPoint?.(this.point()); this.pointDone(); }
+    if (d.kind === 'touchtool' && !d.moved) { this.updateCursor(sx, sy); this.tool?.onPoint?.(this.point(), e); this.pointDone(); }
     if (d.kind === 'grip') {
-      if (Math.hypot(sx - d.start[0], sy - d.start[1]) > 2) { this.updateCursor(sx, sy); this.applyGrip(d.grip, this.point()); }
-      else this.onGripClick?.(d.grip); // sürüklemeden tıklama: sıcak tutamaç / mod döngüsü (eklenti)
+      if (d.live) { if (this.tool === d.live) { this.updateCursor(sx, sy); this.tool.onPoint(this.point(), e); this.pointDone(); } }
+      else if (d.shift) GT.toggleHot(this, d.grip);
+      else { GT.startGrip(this, d.grip); this.refreshCursor(); }
     }
-    if (d.kind === 'select') {
-      const moved = Math.hypot(sx - d.start[0], sy - d.start[1]) > 4;
-      if (!moved) {
-        const cands = this.hitCandidates(this.cursor[0], this.cursor[1], this.tol(d.touch ? 14 : 6)).map((c) => c.id);
-        let id = cands[0] ?? null;
-        // seçim döngüsü: aynı noktaya yeniden tıklanınca üst üste binen sıradaki nesne
-        const lc = this._lastClick;
-        // grup seçimiyle genişleyen seçimde de döngü sürer (seçim önceki tıklamanın sonucuysa); seçimde zaten olan adaylar atlanır
-        if (!d.shift && lc && cands.length > 1 && Math.hypot(sx - lc.sx, sy - lc.sy) < 4 && this.sel.size === (lc.n ?? 1) && this.sel.has(lc.id) && cands.includes(lc.id)) {
-          const k0 = cands.indexOf(lc.id);
-          id = lc.id;
-          for (let j = 1; j < cands.length; j++) { const c = cands[(k0 + j) % cands.length]; if (!this.sel.has(c)) { id = c; break; } }
-          this.app.message(t('Seçim döngüsü {i}/{n}: {type} ({layer})', { i: cands.indexOf(id) + 1, n: cands.length, type: this.doc.items.get(id).e.type, layer: this.doc.items.get(id).e.layer }));
-        } else if (!d.shift && cands.length > 1) this.app.message(t('{length} nesne üst üste — sıradakini seçmek için aynı yere tekrar tıklayın', { length: cands.length }));
-        this._lastClick = { sx, sy, id };
-        this.lastCrossing = null; // ESNET ön seçimi: tek tek seçilen nesne bütün taşınır
-        if (!d.shift) this.sel.clear();
-        const grp = id != null ? this.pickExpand?.([id]) || [id] : [];
-        if (id != null) { if (d.shift && this.sel.has(id)) grp.forEach((x) => this.sel.delete(x)); else grp.forEach((x) => this.sel.add(x)); }
-        this._lastClick.n = d.shift ? -1 : this.sel.size; // bu tıklamanın ürettiği seçim boyu (grup genişletmesi dahil)
-      } else {
-        const [x0, y0] = this.r.toWorld(Math.min(d.start[0], sx), Math.max(d.start[1], sy));
-        const [x1, y1] = this.r.toWorld(Math.max(d.start[0], sx), Math.min(d.start[1], sy));
-        const crossing = sx < d.start[0];
-        if (!d.shift) this.sel.clear();
-        const hits = this.boxSelect([x0, y0, x1, y1], crossing);
-        for (const id of (hits.length && this.pickExpand?.(hits)) || hits) this.sel.add(id);
-        this.lastCrossing = crossing ? { box: [x0, y0, x1, y1], sel: new Map([...this.sel].map((id) => [id, this.doc.items.get(id)?.e])) } : null; // ESNET ön seçimi
-      }
-      this.selectionChanged();
-    }
+    if (d.kind === 'select') SEL.pointerUp(this, d, [sx, sy], e);
     this.r.request();
   }
 
@@ -373,19 +362,19 @@ export class Editor {
     // Ü1.7: Tab döngüsü imleç açıklıktan (APERTURE) uzaklaşınca biter
     const cy = this.snapCycle;
     if (cy && Math.hypot(sx - cy.at[0], sy - cy.at[1]) > (this.aperture || 10)) this.snapCycle = null;
-    if ((this.osnap || this.snapOverride) && (this.tool || this.drag?.kind === 'grip')) { // snapOverride: tek seferlik geçersiz kılma (eklenti; F3 kapalıyken de)
+    if ((this.osnap || this.snapOverride) && (this.ptTool || this.drag?.kind === 'grip')) { // snapOverride: tek seferlik geçersiz kılma (eklenti; F3 kapalıyken de)
       const s = this.findSnap(x, y, this.tol(this.aperture || 10)); // Ü1.7: APERTURE (piksel, AutoCAD varsayılanı 10)
       if (s) { this.snap = s; if (this.magnet()) { x = s.x; y = s.y; } } // mıknatıs kapalıysa imleç yerinde kalır, tıklama yine yakalanan noktayı verir
     } else this.snapCands = [];
     // Ü1.8: F9 ızgara yakalaması (SNAPTYPE 0) — SNAPUNIT adımları, UCS'de; F7 ızgara görüntüsü yakalamaz
-    const gridSnapOn = this.snapMode && !this.snapType && !!(this.tool || this.drag?.kind === 'grip');
+    const gridSnapOn = this.snapMode && !this.snapType && !!(this.ptTool || this.drag?.kind === 'grip');
     if (!this.snap && gridSnapOn) [x, y] = this.toW(TR.gridSnap(this.toU([x, y]), this.snapUnit));
     // ---- Ü1.8: izleme — OTRACK iz yolları, polar ışınları ve Ortho birlikte çözülür (iki yolun kesişimi öncelikli)
     this.trackHit = null; this.polarHit = null; this.alignHit = null;
-    const base = this.tool?.base?.() ?? (this.drag?.kind === 'grip' ? this.drag.grip.origin : null);
+    const base = this.ptTool?.base?.() ?? (this.drag?.kind === 'grip' ? this.drag.grip.origin : null);
     const ortho = TR.orthoActive(this.ortho, this.shiftHeld && !!base); // Shift: geçici Ortho (AutoCAD)
     const polar = !!this.polar && !ortho;
-    const tracking = !!(this.otrack || this.tracks?.some((q) => q.tmp)) && !!this.tool; // Ü1.7: TT geçici iz noktası OTRACK kapalıyken de hizalar
+    const tracking = !!(this.otrack || this.tracks?.some((q) => q.tmp)) && !!this.ptTool; // Ü1.7: TT geçici iz noktası OTRACK kapalıyken de hizalar
     if (tracking) this.acquireTrack();
     if (!this.snap) {
       const ua = this.ucs?.a || 0;
@@ -740,6 +729,7 @@ export class Editor {
           for (let i = 0; i + 3 < r.length && !hit; i += 2) if (segRect(r[i], r[i + 1], r[i + 2], r[i + 3], x0, y0, x1, y1)) hit = true;
           if (r.length === 2 || (r.length >= 2 && r[0] >= x0 && r[0] <= x1 && r[1] >= y0 && r[1] <= y1)) hit = true;
         }
+        if (p.t === 'img') { const c = SEL.imageCorners(p); if (c.some((a, i) => { const q = c[(i + 1) % 4]; return segRect(a[0], a[1], q[0], q[1], x0, y0, x1, y1); })) hit = true; } // Ü3.1: resim çerçevesi
         if (p.t === 'text') hit = true; // bbox kesişiyor
         if (hit) break;
       }
@@ -749,78 +739,25 @@ export class Editor {
   }
 
   selectionChanged() {
+    SEL.prunePickWindow(this);
+    GT.prune(this);
     this.app.onSelection?.();
     this.r.request();
   }
 
-  /** Seçimi üreten kesişen pencere [x0,y0,x1,y1]; seçim ya da seçili nesneler o zamandan beri değiştiyse null (ESNET) */
-  crossingOfSelection() {
-    const c = this.lastCrossing;
-    if (!c || !this.sel.size || c.sel.size !== this.sel.size) return null;
-    for (const id of this.sel) if (!c.sel.has(id) || c.sel.get(id) !== this.doc.items.get(id)?.e) return null;
-    return c.box;
-  }
-
   selectAll() {
-    this.lastCrossing = null;
-    this.sel.clear();
-    for (const [id, it] of this.doc.items) if (this.doc.isVisible(it) && !this.doc.isLocked(it)) this.sel.add(id);
-    this.selectionChanged();
+    if (this.ptTool || SO.methodOf(this)) return; // komutun nokta/seçenek isteminde seçim yapılmaz (Ü3.1)
+    SEL.dropWindow(this);
+    const ids = [];
+    for (const [id, it] of this.doc.items) if (this.doc.isVisible(it) && !this.doc.isLocked(it)) ids.push(id);
+    SO.applyIds(this, ids);
   }
 
-  // ---------------- Tutamaçlar (grip) ----------------
-  gripsOf(id) {
-    const it = this.doc.items.get(id);
-    if (!it) return [];
-    const e = it.e, g = [];
-    const flip = e.extrusionDirection?.z < -0.5 ? -1 : 1;
-    switch (e.type) {
-      case 'LINE': g.push({ id, k: 'start', x: e.startPoint.x, y: e.startPoint.y }, { id, k: 'end', x: e.endPoint.x, y: e.endPoint.y },
-        { id, k: 'move', x: (e.startPoint.x + e.endPoint.x) / 2, y: (e.startPoint.y + e.endPoint.y) / 2 }); break;
-      case 'LWPOLYLINE': case 'POLYLINE2D': case 'POLYLINE3D':
-        if (e.type !== 'POLYLINE3D') { g.push(...polyGrips(id, e, flip)); break; } // köşe + parça ortası (gripedit.js)
-        (e.vertices || []).slice(0, 500).forEach((v, i) => g.push({ id, k: 'v' + i, x: v.x * flip, y: v.y }));
-        break;
-      case 'CIRCLE': g.push({ id, k: 'move', x: e.center.x * flip, y: e.center.y }, { id, k: 'radius', x: e.center.x * flip + e.radius, y: e.center.y }); break;
-      case 'ARC': g.push({ id, k: 'move', x: e.center.x * flip, y: e.center.y }); break;
-      case 'TEXT': g.push({ id, k: 'move', x: e.startPoint.x, y: e.startPoint.y }); break;
-      case 'MTEXT': g.push({ id, k: 'move', x: e.insertionPoint.x, y: e.insertionPoint.y }); break;
-      case 'INSERT': g.push({ id, k: 'move', x: e.insertionPoint.x, y: e.insertionPoint.y }); break;
-      case 'POINT': g.push({ id, k: 'move', x: e.position.x, y: e.position.y }); break;
-      case 'MULTILEADER': case 'MLEADER': { const mg = mleaderGrips(id, e); if (mg.length) { g.push(...mg); break; } if (it.bbox) g.push({ id, k: 'move', x: (it.bbox[0] + it.bbox[2]) / 2, y: (it.bbox[1] + it.bbox[3]) / 2 }); break; } // d3b/annot: yerel MLEADER
-      default: if (it.bbox) g.push({ id, k: 'move', x: (it.bbox[0] + it.bbox[2]) / 2, y: (it.bbox[1] + it.bbox[3]) / 2 });
-    }
-    for (const x of g) x.origin = [x.x, x.y];
-    return g;
-  }
-
-  allGrips() {
-    if (this.sel.size === 0 || this.sel.size > 30) return [];
-    return [...this.sel].flatMap((id) => this.gripsOf(id));
-  }
-
-  gripAt(sx, sy) {
-    for (const g of this.allGrips()) {
-      const [x, y] = this.r.toScreen(g.x, g.y);
-      if (Math.abs(x - sx) <= 6 && Math.abs(y - sy) <= 6) return g;
-    }
-    return null;
-  }
-
-  applyGrip(g, [x, y]) {
-    const dx = x - g.x, dy = y - g.y;
-    if (g.k === 'move') { this.doc.transformIds(t('Tutamaç ile taşı'), [g.id], translate(dx, dy)); this.selectionChanged(); return; }
-    this.doc.modifyIds(t('Tutamaç düzenleme'), [g.id], (e) => {
-      const flip = e.extrusionDirection?.z < -0.5 ? -1 : 1;
-      if (g.k === 'start') { e.startPoint.x = x; e.startPoint.y = y; }
-      else if (g.k === 'end') { e.endPoint.x = x; e.endPoint.y = y; }
-      else if (g.k === 'radius') e.radius = Math.hypot(x - e.center.x * flip, y - e.center.y);
-      else if (/^m\d+$/.test(g.k)) stretchPolyGrip(e, g.k, [x * flip, y]);
-      else if (/^ml[vlt]/.test(g.k)) stretchGripEntity(e, g.k, [x, y]); // d3b/annot: yerel MLEADER
-      else if (g.k.startsWith('v')) { const v = e.vertices[+g.k.slice(1)]; v.x = x * flip; v.y = y; }
-    });
-    this.selectionChanged();
-  }
+  // ---------------- Tutamaçlar (grip): src/grips.js, src/griptool.js (Ü3.3) ----------------
+  gripsOf(id) { return GT.gripsOf(this, id); }
+  allGrips() { return GT.allGrips(this); }
+  gripAt(sx, sy, touch) { return GT.gripAt(this, sx, sy, touch); }
+  applyGrip(g, p) { return GT.applyGrip(this, g, p); }
 
   // ---------------- Komutlar ----------------
   run(cmdRaw) {
@@ -833,6 +770,7 @@ export class Editor {
     const name = resolveCommand(cmdRaw, up);
     const app = this.app;
     this.cmdFlags = pw; // -KOMUT: komut satırı sürümü (pw.dash)
+    if (!this._transRun) SEL.replaceCommand(this); // Ü3.1: yarıda kalan TAŞI/KOPYALA'nın seçimi yeni komuta geçmez
     const undef = !pw.builtin && pgpState.undefined.size ? [...pgpState.undefined].find((u) => u === up || resolveCommand(u) === name) : null;
     if (undef) { // UNDEFINE: takma ad (L) da gizlenen komuta (LINE) gider → yeniden tanımlayan c:LINE çalışır
       this.cancel(true);
@@ -846,15 +784,21 @@ export class Editor {
       return;
     }
     if (!app.inLayout && ['mview', 'vpscale'].includes(name)) { app.message(t('Görünüm penceresi komutları pafta sekmesinde çalışır'), true); return; }
-    const needsSel = ['move', 'copy', 'rotate', 'erase', 'scale', 'mirror', 'explode', 'array', 'block', 'join', 'arraypolar', 'align', 'reverse', 'list'];
-    if ((needsSel.includes(name) || EXT.needsSel.has(name)) && this.sel.size === 0) {
+    const needsSel = ['move', 'copy', 'rotate', 'erase', 'scale', 'mirror', 'explode', 'array', 'block', 'join', 'arraypolar', 'align', 'reverse', 'list', 'stretch'];
+    const wantsSel = needsSel.includes(name) || EXT.needsSel.has(name);
+    SEL.preparePickset(this, name, wantsSel, this._selDone); // Ü3.1: PICKFIRST
+    const pre = name === 'stretch' ? SEL.stretchPickset(this) : null; // ESNET: kesişen pencereler ve ön seçim (Ü3.1, Ü3.2)
+    if (name === 'stretch' && !pre) SEL.clearSelection(this);
+    if (wantsSel && this.sel.size === 0) {
       this.pendingCommand = name;
-      // AutoCAD: JOIN "Select source object or multiple objects to join at once"
-      app.prompt(name === 'join' ? t('Kaynak nesneyi ya da birlikte birleştirilecek nesneleri seçin, ardından Enter’a basın (Esc: iptal)') : t('Nesneleri seçin, ardından Enter’a basın (Esc: iptal)'));
+      if (name === 'stretch') app.message(t('Esnetilecek nesneleri kesişen pencere (sağdan sola) ya da kesişen çokgenle seçin.'));
+      SO.begin(this); // Ü3.2
       return;
     }
     // bilinmeyen ad son komutu bozmaz (boşta Enter/Boşluk onu tekrarlar). U/Ctrl+Z 'U' olarak saklanır: tekrarı tek adım
     // geri alır, UNDO seçenek istemini açmaz (AutoCAD: U'dan sonra Enter = U)
+    if (wantsSel && !this._selDone && !this._transRun) SO.sayPreselected(this); // Ü3.2: ön seçim — "n bulundu"
+    SEL.beginCommand(this, name, wantsSel); // Ü3.1: komut bitince seçim bırakılır (finishTool)
     if (isKnownCommand(name)) this.lastCommand = name === 'undo' && up !== 'UNDO' ? 'U' : name;
     switch (name) {
       case 'undo': { if (up === 'UNDO' && EXT.actions.undoopts) { EXT.actions.undoopts(this, app); return; } // UNDO: seçenekli istem (src/ext/undo.js); U, Ctrl+Z: tek adım
@@ -870,6 +814,7 @@ export class Editor {
       }
       case 'explode': {
         const ids = [...this.sel];
+        SEL.endCommand(this);
         const changes = [];
         const add = [];
         let n = 0;
@@ -881,7 +826,6 @@ export class Editor {
         }
         if (!n) { app.message(t('Parçalanabilecek nesne yok (blok, polyline, ölçü, MTEXT, tarama...)'), true); return; }
         this.doc.commit(t('{n} nesne parçalandı', { n }), [...changes.map((id) => ({ id, before: structuredClone(this.doc.items.get(id).e), after: null })), ...add.map((e) => ({ id: newId(), before: null, after: e }))]);
-        this.sel.clear(); this.selectionChanged();
         app.message(t('{n} nesne parçalandı → {length} nesne', { n, length: add.length }));
         return;
       }
@@ -904,17 +848,17 @@ export class Editor {
       case 'reverse': {
         const ch = [];
         for (const id of this.sel) { const e = this.doc.items.get(id)?.e; const r = e && reverseEntity(e); if (r) ch.push({ id, before: structuredClone(e), after: r }); }
+        SEL.endCommand(this);
         if (!ch.length) { app.message(t('Ters çevrilebilir nesne yok (LINE, POLYLINE, SPLINE)'), true); return; }
         this.doc.commit(t('Ters çevir'), ch); app.message(t('{length} nesnenin yönü ters çevrildi', { length: ch.length })); return;
       }
       case 'list': {
         const lines = [];
         for (const id of [...this.sel].slice(0, 50)) { const e = this.doc.items.get(id)?.e; if (e) lines.push(...entityInfo(e, (v) => fmt(v, 3)), ''); }
+        SEL.endCommand(this);
         app.showText?.(t('LIST — nesne bilgisi'), lines.join('\n')) ?? app.message(lines.join(' | '));
         return;
       }
-      case 'qselect': app.qselectDialog?.(); return;
-      case 'laymrg': app.layerMergeDialog?.(); return;
       case 'overkill': {
         if (EXT.actions.overkilldlg) { EXT.actions.overkilldlg(this, app); return; } // seçenekli OVERKILL (src/ext/hygiene.js)
         const ids = this.sel.size ? [...this.sel] : [...this.doc.order];
@@ -1003,8 +947,10 @@ export class Editor {
   askSelection(prompt) {
     return new Promise((resolve) => {
       this.cancel(true);
+      // Ü3.1: her istem yeni küme kurar (önceki istemin seçimi enter()'da bırakılır); komuttan önce yapılmış seçim PICKFIRST 1 ise ilk isteme girer
+      if (!SYSVARS.get('PICKFIRST')) SEL.clearSelection(this);
       this.lispSelect = { resolve, prompt }; // prompt: şeffaf komuttan dönünce yeniden gösterilir (Ü1.3)
-      this.app.prompt(prompt);
+      SO.begin(this); // Ü3.2
     });
   }
 
@@ -1018,10 +964,10 @@ export class Editor {
   prompt(text, opts = {}) { return this.tool ? askPrompt(this, this.tool, text, opts) : null; }
 
   /** Etkin istemin seçenekleri (komut satırı/dokunmatik çipler): [{label, short, submit, isDefault}] */
-  promptOptions() { return specOptions(activeSpec(this.tool)); }
+  promptOptions() { return SO.options(this) || specOptions(activeSpec(this.tool)); }
 
   /** Seçeneğe tıklanınca: evrensel anahtar sözcük (_Close) komut satırına yazılmış gibi işlenir */
-  chooseKeyword(submit) { if (this.tool && submit) { this.input(submit); this.r.request(); } }
+  chooseKeyword(submit) { if ((this.tool || SO.currentSpec(this)) && submit) { this.input(submit); this.r.request(); } }
 
   /** ZOOM Önceki için görünüm geçmişi (en çok 10) — Model ve her pafta ayrı listede (AutoCAD) */
   get viewStack() {
@@ -1039,9 +985,9 @@ export class Editor {
   }
 
   /** Seçili nesnelerin birleşik kutusu [x0, y0, x1, y1] | null */
-  selectionBox() {
+  selectionBox(ids = this.sel) {
     let b = null;
-    for (const id of this.sel) {
+    for (const id of ids) {
       const bb = this.doc.items.get(id)?.bbox;
       if (!bb) continue;
       b = b ? [Math.min(b[0], bb[0]), Math.min(b[1], bb[1]), Math.max(b[2], bb[2]), Math.max(b[3], bb[3])] : [...bb];
@@ -1050,6 +996,7 @@ export class Editor {
   }
 
   finishTool(msg) {
+    SO.abort(this); // Ü3.2: araç seçim istemindeyken bitti
     this.tool = null;
     this.tracks = [];
     this.alignHit = null; this.polarHit = null; this.trackHit = null;
@@ -1058,12 +1005,19 @@ export class Editor {
     if (this.transStack?.length && !this._transRun) { resumeTransparent(this, msg); return; } // Ü1.3: dış komut sürer
     this.app.onTool?.(null);
     this.app.prompt(t('Komut:'));
+    SEL.endCommand(this); // Ü3.1: seçim kullanan komut bitti
     if (msg) this.app.message(msg);
     this.r.request();
   }
 
   cancel(silent = false) {
     if (this.transStack?.length && !this._transRun && cancelTransparent(this, silent)) return true; // Ü1.3: Esc yalnız şeffaf komutu
+    if (!silent && !SEL.windowActive(this) && !this.drag?.lasso && GT.escape(this)) { this.drag = null; this.inputLock = null; this.r.request(); return true; } // Ü3.3: Esc önce tutamaç kipini bırakır, seçim kalır
+    // Ü3.1: boşta açık seçim penceresinde ilk Esc yalnız pencereyi bırakır, seçim kalır (ikinci Esc temizler)
+    if (SEL.dropWindow(this, { prompt: !silent }) && !silent && !SEL.isSelecting(this) && !this.tool) { this.r.request(); return true; }
+    this.hoverCycle = null;
+    if (!this._transRun) this._selCmd = false;
+    SO.abort(this);
     if (this.lispSelect && !silent) { const r = this.lispSelect.resolve; this.lispSelect = null; r(null); }
     if (this.tool) { this.tool.cancel?.(); this.tool = null; this.app.onTool?.(null); }
     this.clearHoverTimer(); this._hoverSnap = null;
@@ -1072,7 +1026,6 @@ export class Editor {
     this.pendingCommand = null;
     this.drag = null;
     if (!silent) {
-      this.lastCrossing = null;
       if (this.sel.size) { this.sel.clear(); this.selectionChanged(); }
       this.measure = null;
       this.app.prompt(t('Komut:'));
@@ -1081,11 +1034,13 @@ export class Editor {
   }
 
   enter() {
-    if (this.lispSelect) { const r = this.lispSelect.resolve; this.lispSelect = null; this.app.prompt(t('Komut:')); r([...this.sel]); return; }
+    if (SO.enter(this)) { this.r.request(); return; } // Ü3.2: çit/çokgen/çoklu biter ya da aracın seçim istemi tamamlanır
+    if (SEL.windowActive(this) && !this.tool) { SEL.dropWindow(this); this.r.request(); return; } // Ü3.1: açık pencerede Enter/sağ tık pencereyi bırakır
+    if (this.lispSelect) { const r = this.lispSelect.resolve; this.lispSelect = null; const ids = [...this.sel]; if (this.pickWindow) ids.areas = new Map(this.pickWindow.boxes); SO.savePrevious(this, ids); SO.abort(this); SEL.clearSelection(this); this.app.prompt(t('Komut:')); r(ids); return; }
     if (this.tool) { if (EXT.toolOptions?.[this.tool.name]?.onEnter?.(this, this.tool)) { this.r.request(); return; } if (this.tool.finish) this.tool.finish(); else this.finishTool(); this.r.request(); return; }
     if (this.pendingCommand) { // "Nesneleri seçin:" istemi: Enter seçimi bitirir; seçim boşsa komut biter (AutoCAD)
       const c = this.pendingCommand; this.pendingCommand = null;
-      if (this.sel.size) this.run(c); else this.app.prompt(t('Komut:'));
+      if (this.sel.size) { this._selDone = true; try { this.run(c); } finally { this._selDone = false; } } else this.app.prompt(t('Komut:'));
       return;
     }
     if (this.lastCommand) this.run(this.lastCommand); // Ü1.1: boşta Enter/Boşluk/sağ tık son komutu tekrarlar (U, ERASE, ZOOM dahil)
@@ -1120,9 +1075,10 @@ export class Editor {
     if (!str) { this.enter(); return; }
     // Ü1.3: şeffaf komut ('Z, 'CAL, 'LA …): dış komut askıya alınır, şeffaf komut bitince sürer. "Nesneleri seçin:"
     // isteminde (TAŞI/KOPYALA… pendingCommand, LISP ssget) de çalışır: seçim istemi şeffaf komuttan sonra sürer.
-    if (isTransparentInput(str) && (this.tool ? !(this.tool.name === 'lispask' && !this.tool.onPoint) : (this.pendingCommand || this.lispSelect))) {
+    if (isTransparentInput(str) && (this.tool ? !(this.tool.name === 'lispask' && !this.tool.onPoint) : (this.pendingCommand || this.lispSelect || SO.currentSpec(this)))) {
       runTransparent(this, str, (w) => this.resolveTyped(w)); this.r.request(); return;
     }
+    if (SO.input(this, str)) return; // Ü3.2: seçim istemi (W, C, F, P, L, ALL…, koordinat) ve pencerenin karşı köşesi
     if (this.tool) {
       if (this.tool.onValue?.(str) || EXT.toolOptions?.[this.tool.name]?.onValue?.(this, str, this.tool)) { this.r.request(); return; }
       if (this.inputHook?.(str)) { this.r.request(); return; } // nokta isteminde OSNAP geçersiz kılma (PER, TAN, FROM…) — eklenti
@@ -1162,7 +1118,7 @@ export class Editor {
   parsePoint(str) {
     // Ü1.5: # öneki mutlak koordinat (DYN'de ikinci nokta göreli varsayıldığında); burada zaten mutlaktır
     const s = str.replace(/\s+/g, '').replace(/^#(?=[-\d.*][^]*[,;<])/, '');
-    const base = this.tool?.base?.();
+    const base = this.ptTool ? this.tool.base?.() : this.selWin?.a ?? SO.methodOf(this)?.pts?.at(-1); // Ü3.1: seçim penceresinde @ ilk köşeye göre
     let m;
     // * öneki: dünya koordinatı (UCS yok sayılır), AutoCAD gibi
     const wcs = s.startsWith('*') || s.startsWith('@*');
@@ -1197,7 +1153,7 @@ export class Editor {
   newEntityProps() {
     const L = this.currentLayer;
     if (!this.doc.layers.has(L)) this.doc.addLayer(L);
-    return { layer: L, colorIndex: this.currentColor, lineType: '', isVisible: true };
+    return { layer: L, ...colorProps(this.currentColor), lineType: '', isVisible: true, ...currentProps(this.app.doc || this.doc) }; // Ü3.6: CELTYPE, CELTSCALE, CELWEIGHT, CETRANSPARENCY
   }
 
   /** Geçerli ölçü stili (DIMSTYLE) — yeni ölçülere uygulanır */
@@ -1223,29 +1179,9 @@ export class Editor {
   drawOverlay(ctx, r) {
     this.drawUcsIcon(ctx, r);
     const d = this.drag;
-    if (d?.kind === 'select' && d.cur && Math.hypot(d.cur[0] - d.start[0], d.cur[1] - d.start[1]) > 4) {
-      const crossing = d.cur[0] < d.start[0];
-      ctx.fillStyle = crossing ? 'rgba(60,200,90,.12)' : 'rgba(60,120,255,.12)';
-      ctx.strokeStyle = crossing ? '#3cc85a' : '#3c78ff';
-      if (crossing) ctx.setLineDash([5, 4]);
-      const x = Math.min(d.start[0], d.cur[0]), y = Math.min(d.start[1], d.cur[1]);
-      const w = Math.abs(d.cur[0] - d.start[0]), h = Math.abs(d.cur[1] - d.start[1]);
-      ctx.fillRect(x, y, w, h); ctx.strokeRect(x + 0.5, y + 0.5, w, h);
-      ctx.setLineDash([]);
-    }
+    SEL.drawSelectionOverlay(ctx, r, this);
     // tutamaçlar
-    if (!this.tool) {
-      ctx.fillStyle = '#2f7cf6'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
-      for (const g of this.allGrips()) {
-        const [x, y] = r.toScreen(g.x, g.y);
-        if (g.mid) { ctx.fillRect(x - 4, y - 2.5, 8, 5); ctx.strokeRect(x - 4.5, y - 3, 9, 6); continue; } // parça orta tutamacı
-        ctx.fillRect(x - 4, y - 4, 8, 8); ctx.strokeRect(x - 4.5, y - 4.5, 9, 9);
-      }
-    }
-    if (d?.kind === 'grip') {
-      const [ox, oy] = r.toScreen(d.grip.x, d.grip.y), [cx, cy] = r.toScreen(this.cursor[0], this.cursor[1]);
-      ctx.strokeStyle = '#ffb020'; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(cx, cy); ctx.stroke(); ctx.setLineDash([]);
-    }
+    if (!this.ptTool || this.tool.name === 'gripmode') GT.drawGrips(ctx, r, this);
     // araç önizlemesi
     if (this.tool?.preview) {
       ctx.strokeStyle = '#ffb020'; ctx.fillStyle = '#ffb020'; ctx.lineWidth = 1.5;
@@ -1321,7 +1257,7 @@ export class Editor {
       ctx.restore();
     }
     // artı imleci
-    if (this.cursorScreen && (this.tool && this.tool.name !== 'pan')) {
+    if (this.cursorScreen && (this.ptTool && this.tool.name !== 'pan')) {
       const [x, y] = r.toScreen(this.cursor[0], this.cursor[1]);
       ctx.strokeStyle = r.darkBg ? 'rgba(255,255,255,.7)' : 'rgba(0,0,0,.6)'; ctx.lineWidth = 1; ctx.beginPath();
       ctx.moveTo(x - 18, y + 0.5); ctx.lineTo(x + 18, y + 0.5); ctx.moveTo(x + 0.5, y - 18); ctx.lineTo(x + 0.5, y + 18); ctx.stroke();
@@ -1971,8 +1907,9 @@ function suggestBlockName(doc) {
 }
 
 /** STRETCH: pencere içindeki uç noktaları/köşeleri taşı; tamamen içindeki veya ekleme noktası içerdeki nesneyi bütün taşı */
-function stretchEntity(e, [x0, y0, x1, y1], dx, dy) {
-  const inw = (p) => p && p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1;
+function stretchEntity(e, win, dx, dy) {
+  const [x0, y0, x1, y1] = win;
+  const inw = (p) => p && p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1 && (!win.poly || inPoly(p.x, p.y, win.poly)); // Ü3.2: win.poly — kement / KÇokgen
   const mv = (p) => { p.x += dx; p.y += dy; };
   switch (e.type) {
     case 'LINE': if (inw(e.startPoint)) mv(e.startPoint); if (inw(e.endPoint)) mv(e.endPoint); return;
@@ -2110,7 +2047,7 @@ function symbolTool(ed, name) {
     ent(p) {
       const size = sym ? ed.app.symbolSize || +(ed.defaultTextHeight() * 3).toPrecision(2) : ed.app.blockScale || 1;
       const layer = ed.app.symbolAutoLayer !== false && sym ? SYMBOL_LAYERS[sym.cat] || ed.currentLayer : ed.currentLayer;
-      return { type: 'INSERT', layer, colorIndex: ed.currentColor === 256 ? 256 : ed.currentColor, name, insertionPoint: { x: p[0], y: p[1], z: 0 }, xScale: size, yScale: size, zScale: size, rotation: rot, columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } };
+      return { type: 'INSERT', layer, ...colorProps(ed.currentColor), name, insertionPoint: { x: p[0], y: p[1], z: 0 }, xScale: size, yScale: size, zScale: size, rotation: rot, columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } };
     },
     onValue(s) {
       const m = s.match(/^[Aa]\s*(-?\d+(?:[.,]\d+)?)$/) || s.match(/^(-?\d+(?:\.\d+)?)$/);

@@ -13,7 +13,7 @@ Tarayıcıda, Windows'ta, macOS'ta ve Linux'ta çalışan, elektrik projelerine 
 | Okuma | DWG (R14 – 2018+, LibreDWG/WASM), DXF (ASCII/binary) |
 | Görüntüleme | LINE, ARC, CIRCLE, ELLIPSE, LWPOLYLINE/POLYLINE (bulge), SPLINE (NURBS), TEXT, MTEXT (satır kaydırma), INSERT (iç içe blok, dizi, öznitelik), DIMENSION, HATCH (desen çizgileri / dolgu), SOLID, LEADER, MLEADER, POINT, WIPEOUT, 3DFACE |
 | Gezinme | Teker yakınlaştırma, orta tuş / Boşluk+sürükle kaydırma, dokunmatik iki parmak, tümünü göster |
-| Seçim | Tık, pencere (sol→sağ), kesişen (sağ→sol), Shift ile ekle/çıkar, **seçim döngüsü** (üst üste nesnelerde aynı yere tekrar tık), **QSELECT**, tutamaçla düzenleme |
+| Seçim | Tık, pencere (sol→sağ), kesişen (sağ→sol), Shift ile ekle/çıkar, **seçim döngüsü** (üst üste nesnelerde aynı yere tekrar tık), **QSELECT**, [tutamaçlar](docs/features/tutamac.md) (ESNET/TAŞI/DÖNDÜR/ÖLÇEKLE/AYNALA kipleri, Kopya, Referans) |
 | Çizim | Çizgi, polyline, dikdörtgen, çokgen (iç/dış), daire, yay (3 nokta), elips, spline (uydurma noktaları), yazı, tablo (Excel'den yapıştır) |
 | Ölçülendirme | Doğrusal, hizalı, yarıçap, çap, açısal (iç/dış açı), **yay uzunluğu (DAR)**, **koordinat (DOR, X/Y)**; DIMSTYLE: yazı/ok boyu, hane, ondalık ayırıcı, eğik çizgi, ölçek katsayısı (DIMLFAC), sonek; mevcut ölçülere toplu uygulama |
 | Dış referans | XATTACH: DWG/DXF dosyasını `dosya|katman` önekli katmanlarla referans blok olarak bağlama |
@@ -73,6 +73,8 @@ Aşağıdaki modüller `src/ext/*.js` eklentileri olarak otomatik yüklenir (kay
 | Topraklama ağı — IEEE Std 80-2013 adım/dokunma gerilimleri | `TOPRAKAG`, Hesap → IEEE 80 | [earthgrid](docs/features/earthgrid.md) |
 | KIRP/UZAT seçenekleri (kenarlar, çit, kenar modu, geri al, Shift) | `TR`, `EX` | [trimmodes](docs/features/trimmodes.md) |
 | Diziler (ilişkili dikdörtgen, yol boyunca) | `ARRAYRECT`, `ARRAYPATH`, `ARRAYEDIT` | [arrays](docs/features/arrays.md) |
+| Özellikler paleti, hızlı seçim, benzerini seç | `PROPERTIES` / `PR` / Ctrl+1, `QSELECT`, `SELECTSIMILAR`, `MATCHPROP` | [ozellikler](docs/features/ozellikler.md) |
+| Katman araçları: yalıt, kapat, dondur, birleştir, sil, gezgin | `LAYISO`, `LAYUNISO`, `LAYOFF`, `LAYFRZ`, `LAYMCH`, `LAYMRG`, `LAYDEL`, `LAYWALK` | [katman-araclari](docs/features/katman-araclari.md) |
 | Çok işlevli tutamaçlar, Hızlı Özellikler, gruplar | `QPROPS`, `GROUP`, `UNGROUP`, `PICKSTYLE` | [gripsqp](docs/features/gripsqp.md) |
 | Sınır, maske, geometri ölçümü, gelişmiş özellik eşleme | `BO`, `WIPEOUT`, `MEA`, `MA` → `A` | [geomtools](docs/features/geomtools.md) |
 | 3B: yükseklik/kalınlık, EXTRUDE, 3DFACE, görsel stiller, Z kesit, 3B ölçüm | `ELEV`, `EXTRUDE`, `3DFACE`, `VS` | [model3d](docs/features/model3d.md) |
@@ -86,8 +88,11 @@ Aşağıdaki modüller `src/ext/*.js` eklentileri olarak otomatik yüklenir (kay
 | Boşluk toleranslı sınır ve tarama | `BO`, `H` → `T`, `HPGAPTOL` | [gaptol](docs/features/gaptol.md) |
 | Katman durumları, katman filtreleri, hazır elektrik durumları | `LAYERSTATE` | [layerstates](docs/features/layerstates.md) |
 | Bellek bütçeli sınırsız geri alma, UNDO seçenekleri | `UNDO`, `UNDOMEM` | [undo](docs/features/undo.md) |
-| Ek nesne yakalama (PER, TAN, NEA, APP, EXT, PAR, M2P, FROM), tutamaç mod döngüsü | OSNAP diyaloğu, istemde yazılı geçersiz kılma | [osnap](docs/features/osnap.md) |
+| Ek nesne yakalama (PER, TAN, NEA, APP, EXT, PAR, M2P, FROM) | OSNAP diyaloğu, istemde yazılı geçersiz kılma | [osnap](docs/features/osnap.md) |
+| Tutamaçlar: bütün nesne türleri, sıcak tutamaç kipleri, çok işlevli seçenekler | `GRIPS`, `GRIPSIZE`, `GRIPOBJLIMIT`, `GRIPMULTIFUNCTIONAL` | [tutamac](docs/features/tutamac.md) |
 | Tuvalde sağ tık menüleri (AutoCAD SHORTCUTMENU), durum çubuğu ve özelleştirmesi | sağ tık, `OPTIONS` / `OP`, durum çubuğunda ☰ | [context-menus](docs/features/context-menus.md) |
+| Paletleri taşıma, yapıştırma, yüzdürme, sekmeyle yığma, otomatik gizleme; Modüller listesi; temiz ekran | palet başlığını sürükleyin, Ctrl+0/1/2/3/8/9, `MODULLER`, `PALETDUZENI` | [dock](docs/features/dock.md) |
+| Adlandırılmış çalışma alanları (palet düzeni ve durum çubuğu), varsayılana dönüş, profil dosyası | durum çubuğunda dişli, `WORKSPACE`, `WSSAVE`, `WSCURRENT`, `WSRESET` | [workspaces](docs/features/workspaces.md) |
 | Akıllı ölçü, taban/sürekli ölçü, hızlı ölçü | `DIM`, `DIMBASELINE`, `DIMCONTINUE`, `QDIM` | [smartdim](docs/features/smartdim.md) |
 | Canlı alanlar (tarih, dosya, pafta no, ölçek, proje, nesne özelliği) | `FIELD`, `UPDATEFIELD` | [fields](docs/features/fields.md) |
 | CAD standartları denetimi | `STANDARDS`, `CHECKSTANDARDS`, `LAYTRANS` | [standards](docs/features/standards.md) |
@@ -96,6 +101,8 @@ Aşağıdaki modüller `src/ext/*.js` eklentileri olarak otomatik yüklenir (kay
 | Görünüm küpü (3B) | `3B` görünümünde | [viewcube](docs/features/viewcube.md) |
 | 3B dışa aktarma: glTF/GLB, STL, OBJ, 3MF | `3DEXPORT` | [export3d](docs/features/export3d.md) |
 | Dosya kilidi ve dış değişiklik algılama (masaüstü) | otomatik | [checkout](docs/features/checkout.md) |
+| Nesne seçimi (AutoCAD modeli): tıklar birikir, Shift çıkarır; tık-tık ya da sürükleme penceresi, önizleme, seçim döngüsü (Ü3.1) | `PICKADD`, `PICKFIRST`, `PICKAUTO`, `PICKDRAG`, `SELECTIONPREVIEW`, `SELECTIONCYCLING`, Ctrl+A, Ctrl+W, Shift+Boşluk | [secim](docs/features/secim.md) |
+| `Nesneleri seçin` istemi: kement (Boşluk: Pencere/Kesişen/Çit), W/C/BOX/F/WP/CP/G/ALL/L/P/A/R/M/U/SI seçenekleri ve Türkçe karşılıkları, "n bulundu" (Ü3.2) | `W`, `C`, `F`, `WP`, `CP`, `P`, `L`, `ALL`, `R`, `U`, `?` | [secim](docs/features/secim.md) |
 | Polar izleme ve nesne yakalama izleme (OTRACK), PolarSnap, F9 yakalama / F7 ızgara (Ü1.8) | F10, F11, F9, F7, F8, `SNAP`, `GRID`, `ORTHO`, `POLARANG`, `POLARMODE` | [polar-otrack](docs/features/polar-otrack.md) |
 | AutoCAD tipi yazdırma: NoPlot/Defpoints katmanları basılmaz; cihaz (PDF, SVG, sistem yazıcıları, OS diyaloğu), ISO/ANSI/ARCH + özel kâğıt, Display/Extents/Limits/Window/Layout, ölçek listesi, ofset/ortala, ters çevirme, çizgi kalınlığı ölçekleme, stil tablosu seçici, kısmi ve tam önizleme, çizimde saklanan sayfa ayarları (Ü4.1–Ü4.3, Ü4.5) | `PLOT` / Ctrl+P, `-PLOT`, `PAGESETUP`, `PREVIEW`, `LIMITS` | [plot](docs/features/plot.md) |
 | Komut satırı otomatik tamamlama (komut, LISP, değişken, blok, katman; orta-dize), AutoCorrect, Yukarı/Aşağı geçmişi, F2 geçmiş penceresi, komut günlüğü (Ü1.4) | F2, `INPUTSEARCHOPTIONS`, `COPYHIST`, `LOGFILEON`, `AUTOCOMPLETEMODE` | [komutsatiri-tamamlama](docs/features/komutsatiri-tamamlama.md) |

@@ -135,6 +135,7 @@ registerTool('cal', (ed) => {
 registerCommand(['QUICKCALC', 'HIZLIHESAP', 'HIZLIHESAPLA'], 'quickcalc');
 registerAction('quickcalc', (ed) => {
   const h = H();
+  if (h?.app?.dock?.on) { h.app.dock.open('x-quickcalc', { focus: true }); return; } // Ü5.1: modsuz palet (Ctrl+8)
   if (!h?.openDlg || !h.h) { ed.run('CAL'); return; }
   const { h: el } = h;
   // şeffaf ('QC): runTransparent dış aracı yığına koyup ed.tool'u boşaltır → dış araç yığının üstündeki çerçevededir

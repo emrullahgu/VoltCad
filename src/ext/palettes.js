@@ -5,7 +5,8 @@ import { COMMANDS, previewEntity, fmt } from '../editor.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS, SYMBOL_LAYERS, symbolSvg } from '../symbols.js';
 import { tess } from '../geometry.js';
 import { isMod } from '../platform.js';
-import { ACI } from '../colors.js';
+import { ACI, nearestAci } from '../colors.js';
+import { colorProps } from '../props/common.js'; // Ü3.6: geçerli renk gerçek renk olabilir
 import { PAUSE } from '../lisp.js';
 import * as P from '../palettes.js';
 import { t, tn, N_ } from '../i18n.js';
@@ -54,6 +55,8 @@ function focusCanvas() { try { H().renderer.canvas.focus(); } catch { /* yok say
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Diyalog formuna ekleme (null / false öğeler atlanır; yerel append bunları "null" metni yapardı) */
 const put = (f, ...els) => f.append(...els.filter((x) => x != null && x !== false));
+/** Ön ayar yalnız ACI saklar: geçerli gerçek renk en yakın ACI'ye iner */
+const curAci = (ed) => (typeof ed.currentColor === 'string' ? nearestAci(ed.currentColor) : ed.currentColor);
 const colorLabel = (c) => COLOR_OPTS.find(([v]) => v === c)?.[1] || `ACI ${c}`;
 
 // ---------------------------------------------------------------- başlatma (uygulama hazır olduğunda)
@@ -199,7 +202,7 @@ registerTool('palblock', (ed) => {
   const tt = {
     prompt: prompt(),
     ent(p) {
-      const e = { type: 'INSERT', layer: spec.layer || ed.currentLayer, colorIndex: ed.currentColor, name: spec.name, insertionPoint: { x: p[0], y: p[1], z: 0 },
+      const e = { type: 'INSERT', layer: spec.layer || ed.currentLayer, ...colorProps(ed.currentColor), name: spec.name, insertionPoint: { x: p[0], y: p[1], z: 0 },
         xScale: sc, yScale: sc, zScale: sc, rotation: rot + (ed.ucs?.a || 0), columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } };
       const at = P.attribsFor(ed.doc.blocks.get(spec.name), e);
       if (at.length) e.attribs = at;
@@ -347,7 +350,7 @@ function renderTab(el) {
     h('button', { class: 'btn small', title: t('Komut dizisi / LISP / betik makrosu'), onclick: () => itemDialog(pal, { kind: 'macro', label: '', macro: '' }, true) }, t('+ Komut')),
     h('button', { class: 'btn small', title: t('VoltCAD sembolü'), onclick: () => itemDialog(pal, { kind: 'symbol', label: '', symbol: host.app.activeSymbol && P.isKnownSymbol(host.app.activeSymbol) ? host.app.activeSymbol : SYMBOLS[0].name }, true) }, t('+ Sembol')),
     h('button', { class: 'btn small', title: t('Seçili blok eklemesinden ya da çizimdeki blok listesinden'), onclick: () => addBlockItem(pal) }, t('+ Blok')),
-    h('button', { class: 'btn small', title: t('Geçerli katman / renk ön ayarı'), onclick: () => itemDialog(pal, { kind: 'preset', label: '', layer: host.editor.currentLayer, color: host.editor.currentColor, layerColor: host.editor.doc.layers.get(host.editor.currentLayer)?.color }, true) }, t('+ Katman/renk')));
+    h('button', { class: 'btn small', title: t('Geçerli katman / renk ön ayarı'), onclick: () => itemDialog(pal, { kind: 'preset', label: '', layer: host.editor.currentLayer, color: curAci(host.editor), layerColor: host.editor.doc.layers.get(host.editor.currentLayer)?.color }, true) }, t('+ Katman/renk')));
   const grid = h('div', { class: 'sym-grid' });
   if (!pal) grid.append(h('div', { class: 'muted', style: 'grid-column:1/-1' }, t('Palet yok. "+" ile yeni palet oluşturun ya da Palet işlemleri → Varsayılanları geri yükle.')));
   else if (!pal.items.length) grid.append(h('div', { class: 'muted', style: 'grid-column:1/-1' }, t('Palet boş. "Düzenle"yi işaretleyip öğe ekleyin.')));
@@ -615,7 +618,7 @@ function itemDialog(pal, item, isNew) {
       layer.addEventListener('change', fromLayer);
       row(t('Katman'), layer); row(t('Yeni nesne rengi'), color); row(t('Katman rengi'), h('div', { class: 'row' }, lc, h('span', { class: 'muted', style: 'font-size:11px' }, t('katman yoksa bu renkle oluşturulur'))));
       put(f, h('h2', {}, isNew ? t('Yeni katman / renk ön ayarı') : t('Katman / renk ön ayarı')), kv, dl,
-        h('button', { class: 'btn small', type: 'button', onclick: () => { layer.value = host.editor.currentLayer; color.value = String(host.editor.currentColor); if (![...color.options].some((o) => o.value === color.value)) { color.append(h('option', { value: color.value }, `ACI ${color.value}`)); color.value = String(host.editor.currentColor); } fromLayer(); } }, t('Geçerli katman / rengi al')), status);
+        h('button', { class: 'btn small', type: 'button', onclick: () => { const cur = String(curAci(host.editor)); layer.value = host.editor.currentLayer; if (![...color.options].some((o) => o.value === cur)) color.append(h('option', { value: cur }, `ACI ${cur}`)); color.value = cur; fromLayer(); } }, t('Geçerli katman / rengi al')), status);
       collect = () => ({ layer: layer.value.trim(), color: +color.value, layerColor: lc.value });
     }
     const cf = comboField(binding?.combo || '', bIndex);
