@@ -52,6 +52,8 @@ export const REVIEW_ALLOW = Object.freeze([
 export const REVIEW_DENY = Object.freeze([
   // yapay zekâ ayarları / elektrik araçları ve paylaşım: çizim verisini dışarı gönderebilir ya da öneri uygular
   'agentPrivacy', 'agentelec', 'sharefile',
+  // agent.js (ajan paneli: sohbet çizim özetini sağlayıcıya gönderebilir, öneri uygular)
+  'agentChat',
   // çekirdek (editor.js)
   'line', 'pline', 'rect', 'circle', 'text', 'cloud', 'note', 'move', 'copy', 'rotate', 'erase', 'arc', 'scale',
   'mirror', 'offset', 'trim', 'extend', 'fillet', 'explode', 'dimlin', 'dimal', 'matchprop', 'array', 'hatch',
