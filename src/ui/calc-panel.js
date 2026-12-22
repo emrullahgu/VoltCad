@@ -92,6 +92,14 @@ export function renderCalc() {
     h('p', { class: 'note' }, t("3F: ΔU = √3·I·L·(R'·cosφ + X'·sinφ), 1F: ΔU = 2·I·L·(R'·cosφ + X'·sinφ), R' = 1/(k·S). x'=0 için klasik %e = 100·P·L/(k·S·U²) (1F: 200·…). Elektrik İç Tesisleri Yönetmeliği: sayaçtan sonra aydınlatma ve priz %1,5, motor ve diğer güç %3; kendi trafosunun AG çıkışından aydınlatma/priz %6,5, motor/diğer %8 (proje şartnamesiyle doğrulayın). Pano cetvelinde sınırlar devre türüne göre otomatik uygulanır. Akım taşıma kapasitesi ve kısa devre kontrolü bu modülde yapılmaz.")));
 }
 const compState = { P: 100, c1: 0.75, c2: 0.98, n: 5, pat: '1:2:2', round: 2.5, Sk: '', Sr: '', uk: '', p: '0', Un: 400, Ur: '', ind: REACTIVE_LIMITS.ind, cap: REACTIVE_LIMITS.cap, Wa: '', Wri: '', Wrc: '' };
+/** Ü8A reaktif ceza: kompanzasyon hesabını verilen girdilerle açar (Hesap sekmesi). o: compState alanları (P, c1, c2, n, pat, round, ind, cap, Wa, Wri, Wrc) */
+export function openCompensation(o = {}) {
+  for (const k of Object.keys(compState)) if (o[k] !== undefined && o[k] !== null) compState[k] = o[k];
+  calcKind = 'comp';
+  const tab = typeof document !== 'undefined' ? document.querySelector('.tab[data-tab="calc"]') : null;
+  tab?.click();
+  renderCalc();
+}
 function renderComp() {
   const st = compState, res = h('div', { class: 'result' });
   const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), ...a, oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; upd(); } });

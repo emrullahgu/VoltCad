@@ -863,3 +863,15 @@ export async function cloudToken() {
 // fn(docs: CadDocument[], kind) → true: sür, false: vazgeç (src/pdf.js outputAllowed). Ör. src/ext/tesslimit.js: eksik açılmış çizim onayı.
 registry.outputGuards = [];
 export function registerOutputGuard(fn) { registry.outputGuards.push(fn); return () => { const i = registry.outputGuards.indexOf(fn); if (i >= 0) registry.outputGuards.splice(i, 1); }; }
+// --- Ürünleşme Ü8A: tek tık proje dosyası (PROJEPAKET) ---
+// Paket bölümü sağlayıcıları (src/projpack.js saf mantık, src/ext/projpack.js arayüz; docs/features/projpack.md).
+//   registerPackPart({key, label, section: 'drawing'|'sheets'|'calc'|'reports'|'boq'|'revisions'|'other', order?,
+//       defaultOn?: boolean, available(ctx) → true | false | 'neden metni', build(ctx) → Promise<[{name, data, mime?, title?}]>})
+//   ctx = {host, doc (model), project (pano projesi), meta: {project, location, owner, author, date, revision}, revisions}
+//   Aynı key ile ikinci kayıt öncekinin yerine geçer (ör. ön kontrol / revizyon etki raporu birimi kendi bölümünü ekler).
+registry.packParts = [];
+export function registerPackPart(p) {
+  if (!p || !p.key || typeof p.build !== 'function') return;
+  const i = registry.packParts.findIndex((x) => x.key === p.key);
+  if (i >= 0) registry.packParts[i] = p; else registry.packParts.push(p);
+}
