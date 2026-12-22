@@ -50,7 +50,7 @@ function rig(ents = []) {
 
 // ---------------------------------------------------------------- başlık değişkenleri
 const VALS = { FILLETRAD: 7, CHAMFERA: 2, CHAMFERB: 3, CHAMFERC: 4, CHAMFERD: 30, PLINEWID: 1.5, PDMODE: 35, PDSIZE: -3, MIRRTEXT: 1, PELLIPSE: 0, SPLINETYPE: 5, SPLINESEGS: 12 };
-// PELLIPSE'in DXF/DWG 2000+ başlığında karşılığı yoktur (yazılmaz); yalnız .vcad'de saklanır
+// PELLIPSE standart DXF başlığında yoktur ve yazılmaz (DWG de DXF çıktısından üretilir): .vcad'de saklanır
 const lib = await LibreDwg.create();
 const parse = (name, buf) => parseDrawing(lib, { Dwg_File_Type, Dwg_Object_Type }, name, buf);
 const withVals = () => { const d = new CadDocument(); d.addEntities('x', [line(0, 0, 1, 1)]); for (const [k, v] of Object.entries(VALS)) sv({ doc: d, app: {} }, k, v); return d; };
