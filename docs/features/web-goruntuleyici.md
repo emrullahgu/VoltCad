@@ -22,7 +22,10 @@ modudur ([review-mode](review-mode.md)).
   bağlantısı. *?* düğmesi yalnız görüntüleyicide çalışan işlemleri listeler; dar ekranda gizlilik ve lisans oradan açılır.
 
 Görüntüleyicide olmayanlar: kaydetme (DXF / VCAD / DWG), dışa aktarma menüsü, çizim ve değiştirme komutları, geri al /
-yinele, yeni pafta, LISP / betik yükleme, yapay zekâ ajanı, elektrik ve aydınlatma hesapları, otomatik kayıt (.sv$).
+yinele, yeni pafta, LISP / betik yükleme, yapay zekâ ajanı, elektrik ve aydınlatma hesapları, ön kontrol / revizyon etki
+raporu / proje dosyası paketi, hesap ve lisans, bulut depo, uygulama güncelleme penceresi, otomatik kayıt (.sv$).
+`GIZLILIK`, `YASAL` / `KVKK` ve `CEREZ` komutları görüntüleyicinin gizlilik bildirimini, `HAKKINDA` lisans penceresini açar.
+Çift tık düzenleme penceresi açmaz: nesneyi seçer ve Özellik sekmesini gösterir.
 
 ## Derleme
 
@@ -67,17 +70,27 @@ Ortam değişkenleri (derleme anında; gizli bilgi değildir):
 ### Düzenleme neden yapılamaz (iki katman)
 
 1. **Pakette yok.** `src/main.js` eklentileri `import.meta.glob('./ext/*.js', { eager: true })` ile yükler.
-   Görüntüleyici derlemesi bu satırı, dosyayı değiştirmeden, 45 eklentiyi dışlayan olumsuz desenli bir glob'a çevirir
-   (yapay zekâ ajanı, elektrik / aydınlatma / güneş hesapları, dizi / ötele / akıllı ölçü gibi çizim araçları, DWG ve
+   Görüntüleyici derlemesi bu satırı, dosyayı değiştirmeden, 68 eklentiyi dışlayan olumsuz desenli bir glob'a çevirir
+   (yapay zekâ ajanı, hesap / lisans / bulut / güncelleme, elektrik / aydınlatma / güneş hesapları, dizi / ötele / akıllı ölçü gibi çizim araçları, DWG ve
    3B dışa aktarma, otomatik kayıt…). Dışlama ölçütü testlidir (`tests/web-viewer.test.js`):
    - dışlanan modülün kaydettiği her komut inceleme modunda **yasaktır**; izinli (görüntüleme) komut taşıyan modül
-     dışlanamaz;
+     dışlanamaz. İstisna `VIEWER_DROPPED_ALLOWED`: tam düzenleyicinin inceleme modunda zararsız, ama görüntüleyicinin konusu
+     olmayan komutlar (lisans durumu, bulut ayarı / kilidi, güncelleme, ön kontrol, revizyon etkisi, reaktif ceza PDF'i);
    - dışlanan modül yalnız *düşürülebilir* kanca kaydeder (hesap sekmesi, rapor, dışa aktarma, DXF yazıcı, commit
      kancası…). Çizimin açılmasını ya da görünmesini etkileyen kanca (yükleme, varlık çizimi, tarama kurucu, 3B ekleri,
-     dosya içe aktarıcı, katman paneli) taşıyan modül pakette kalır;
+     dosya içe aktarıcı, katman paneli) taşıyan modül pakette kalır. İstisna `EXCLUDED_SAFE_HOOKS`: yalnız bulut bağını ya
+     da DWG kayıt baytlarını tutan yükleme kancaları;
    - pakette kalan hiçbir modül dışlanan modülü içe aktarmaz; derleme sonunda paket yeniden taranır ve dışlanan bir
-     modül pakete girmişse **derleme durur**.
-   Sonuç: ana parça 5,19 MB → yaklaşık 3,9 MB (ham), PWA çekirdeği 10,0 MB → 8,3 MB.
+     modül ya da `VIEWER_FORBIDDEN_DIRS` klasörlerinden (bulut, lisans, güncelleme, sözleşmeler, YZ sağlayıcıları) bir
+     dosya pakete girmişse **derleme durur**;
+   - `public/legal/` (ücretli ürünün satış sözleşmesi ve KVKK sayfaları) çıktıya ve çevrimdışı önbellek planına girmez
+     (`VIEWER_EXCLUDED_PUBLIC`): görüntüleyicinin gizlilik ve Hakkında metinleri kendisinindir.
+   Sonuç: ana parça yaklaşık 3,7 MB, PWA çekirdeği 8,6 MB (ham).
+
+   Pakette kalan yeni birimler (açma / görünüm / çıktı için gerekli): `plot.js` (pafta sayfa ayarı ve yazdırılmayan katman
+   bilgisi), `plotstyles.js` (CTB renkleri), `dimstyle.js`, `blocks.js` (iç içe blok koruması), `shxfonts.js`, `tesslimit.js`
+   (eksik çizim uyarısı), `cmdline.js`, `cmdwrap.js`, `draftaids.js`, `statusbar.js`, `ctxmenu.js`. Bunlardaki düzenleme
+   komutları çalışma anında reddedilir. `PUBLISH` yerine `REVIEWPUBLISH` kullanılır (yayın listesi projeye yazılır).
 2. **Çalışma anında kilitli.** Pakette kalan çekirdek düzenleyici (`src/editor.js`) ve görüntülemeye gereken
    eklentilerdeki düzenleme komutları kilitli inceleme moduyla engellenir: komut süzgeci (yasak ya da sınıflanmamış
    komut çalışmaz, "Ücretsiz görüntüleyicide bu komut yok" iletisi), belge düzeyinde commit / geri al / yinele
@@ -155,6 +168,7 @@ analitik aracına aktarmayın.
 
 - Çekirdek düzenleyici kodu (`src/editor.js`) uygulama kabuğunun parçası olduğu için pakettedir; çizim komutları
   çalışma anında reddedilir. Kabuğun ayrı bir salt görüntüleme sürümü bu birimin kapsamı dışındadır.
+- Tutamaçlar yalnız seçimi gösterir: tıklamak, sürüklemek ya da üzerinde beklemek düzenleme başlatmaz.
 - Özellikler sekmesi değerleri gösterir; alanlar tıklanamaz (değişiklik zaten belge korumasına takılır).
 - Görüntüleyicide yalnız DWG, DXF ve PDF açılır; `.vcad`, resim, CSV, LISP ve betik dosyaları reddedilir (dosya
   seçicide "Tüm dosyalar" seçilse, dosya paylaşılsa ya da son dosyalardan gelse de). Yüklenen uygulamanın (PWA) dosya

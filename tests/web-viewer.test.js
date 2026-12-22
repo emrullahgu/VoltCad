@@ -9,8 +9,8 @@ import zlib from 'node:zlib';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
-  VIEWER_EXCLUDED_EXT, DROPPABLE_HOOKS, VIEWER_OPEN_EXT, EXT_GLOB_SOURCE, viewerGlobPatterns, rewriteExtGlob, extFileOf,
-  bundleViolations, viewerWebManifest,
+  VIEWER_EXCLUDED_EXT, DROPPABLE_HOOKS, VIEWER_DROPPED_ALLOWED, EXCLUDED_SAFE_HOOKS, VIEWER_FORBIDDEN_DIRS, VIEWER_OPEN_EXT, EXT_GLOB_SOURCE, viewerGlobPatterns, rewriteExtGlob, extFileOf,
+  bundleViolations, viewerWebManifest, isExcludedPublic,
 } from '../src/viewer/manifest.js';
 import { VIEWER_CSP, cspString, securityHeaders, HSTS_VALUE, injectCsp, CSP_PLACEHOLDER } from '../src/viewer/csp.js';
 import { safeHttpsUrl, safeDomain, safeSourceUrl, makeViewerConfig, VIEWER_CONFIG, placeholdersInUse, DOMAIN_PLACEHOLDER, SOURCE_URL_PLACEHOLDER } from '../src/viewer/config.js';
@@ -45,7 +45,16 @@ const keptNames = new Set([...names(), ...Object.values(COMMANDS)]);
 const keptSizes = sizes();
 const keptSysvars = new Set(Object.keys(registry.sysvars));
 const excludedFrom = {};
-for (const f of VIEWER_EXCLUDED_EXT) {
+// Kayıtlar doğru modüle yazılsın: dışlanan modülün statik içe aktardığı dışlanan modül ÖNCE yüklenir (yoksa kaydı
+// içe aktarana sayılır ve kendisi "hiçbir şey kaydetmiyor" görünür)
+const order = [];
+const visitExcluded = (f) => {
+  if (order.includes(f) || !EXCLUDED.has(f)) return;
+  for (const m of rd('src/ext/' + f).matchAll(/^\s*(?:import|export)\s[^'";]*from\s*'\.\/([^'\/]+\.js)'/gm)) visitExcluded(m[1]);
+  order.push(f);
+};
+VIEWER_EXCLUDED_EXT.forEach(visitExcluded);
+for (const f of order) {
   const before = names(), sv = new Set(Object.keys(registry.sysvars)), s0 = sizes();
   await import(new URL(f, new URL('../src/ext/', import.meta.url)));
   const s1 = sizes();
@@ -68,21 +77,26 @@ test('dışlanan her eklenti var, alfabetik ve yinelenmiyor; görüntüleme ekle
 
 test('dışlanan eklentilerin kaydettiği her komut inceleme modunda yasak; görüntüleyici komutları pakette', () => {
   for (const [f, r] of Object.entries(excludedFrom)) {
-    for (const n of r.names) assert.equal(classifyCommand(n), 'deny', `${f}: ${n} izinli bir komut — dışlanamaz`);
+    for (const n of r.names) if (!VIEWER_DROPPED_ALLOWED.includes(n)) assert.equal(classifyCommand(n), 'deny', `${f}: ${n} izinli bir komut — dışlanamaz`);
     assert.ok(r.names.length > 0 || r.hooks.length > 0, `${f} hiçbir şey kaydetmiyor: dışlamak anlamsız`);
   }
   for (const n of ['zoom', 'zoomext', 'pan', 'dist', 'area', 'list', 'idpoint', 'view3d', 'navvcube', 'measuregeom',
-    'reviewmode', 'reviewpdf', 'reviewprint', 'reviewpublish', 'osnapdlg', 'compare'])
+    'reviewmode', 'reviewpdf', 'reviewprint', 'reviewpublish', 'osnapdlg', 'compare', 'privacy', 'legal', 'cookies', 'about', 'layer', 'missingfonts'])
     assert.ok(keptNames.has(n), `görüntüleyicide ${n} olmalı`);
   // izinli komutların hiçbiri dışlanan modülde değil
   const allowed = [...names()].filter((n) => classifyCommand(n) === 'allow');
-  for (const n of allowed) assert.ok(keptNames.has(n), `izinli komut ${n} yalnız dışlanan modülde`);
+  for (const n of allowed) assert.ok(keptNames.has(n) || VIEWER_DROPPED_ALLOWED.includes(n), `izinli komut ${n} yalnız dışlanan modülde`);
+  // istisna listesi güncel: her ad inceleme modunda izinli, dışlanan modülde kayıtlı ve pakette yok
+  const dropped = new Set(Object.values(excludedFrom).flatMap((r) => r.names));
+  for (const n of VIEWER_DROPPED_ALLOWED) assert.ok(classifyCommand(n) === 'allow' && dropped.has(n) && !keptNames.has(n), `gereksiz istisna: ${n}`);
 });
 
 test('dışlanan eklentiler yalnız düşürülebilir kanca kaydeder (açma / görüntüleme kancası yok)', () => {
   const drop = new Set(DROPPABLE_HOOKS);
   for (const [f, r] of Object.entries(excludedFrom)) {
-    const bad = r.hooks.filter((k) => !drop.has(k));
+    const safe = EXCLUDED_SAFE_HOOKS[f] || [];
+    for (const k of safe) assert.ok(r.hooks.includes(k), `gereksiz kanca istisnası: ${f} ${k}`);
+    const bad = r.hooks.filter((k) => !drop.has(k) && !safe.includes(k));
     assert.deepEqual(bad, [], `${f} görüntülemeyi etkileyebilecek kanca kaydediyor: ${bad.join(', ')}`);
   }
   for (const k of ['loadHooks', 'entityTess', 'exploders', 'fileImporters', 'view3dAddons', 'view3dProviders',
@@ -146,6 +160,11 @@ test('paket denetimi: dışlanan modül pakete girerse ihlal bildirilir', () => 
   assert.equal(extFileOf('/home/u/v/src/agent/core.js'), null);
   assert.equal(extFileOf('/home/u/v/src/ext/sub/x.js'), null);
   assert.deepEqual(bundleViolations(['/r/src/ext/review.js', '/r/src/main.js']), []);
+  for (const d of VIEWER_FORBIDDEN_DIRS) {
+    assert.ok(fs.existsSync(path.join(ROOT, 'src', d)), `src/${d} yok`);
+    assert.deepEqual(bundleViolations([`C:\\r\\src\\${d}\\x.js?worker`]), [`${d}/x.js`]);
+  }
+  assert.deepEqual(bundleViolations(['/r/node_modules/p/src/cloud/x.js', '/r/src/cloudy.js']), []);
   assert.deepEqual(bundleViolations(['/r/src/ext/undo.js', '/r/src/ext/agent.js', '/r/src/ext/agent.js?x']), ['agent.js', 'undo.js']);
 });
 
@@ -325,6 +344,8 @@ test('kilitli görüntüleyici: belge hiç kirlenmez (otomatik kurtarma, kapatma
   assert.match(main, /'beforeunload', \(e\) => \{ if \(doc\.dirty/);
   assert.match(main, /async function confirmDiscard\(\) \{\n\s*if \(!doc\.dirty\) return true;/);
   assert.match(rd('src/viewer/app.js'), /body\.voltcad-viewer #stAnno/);
+  // durum çubuğu düğmeleri #toggleGroup dışına taşır (src/ext/statusbar.js): gizleme kapsayıcıya bağlı olmamalı
+  for (const k of ['snap', 'polar', 'otrack', 'dyn', 'ortho']) assert.ok(rd('src/viewer/app.js').includes(`body.voltcad-viewer [data-toggle="${k}"]`), k);
 });
 
 test('eski kurtarma kaydı görüntüleyici açılırken silinir; hata ya da kilit açılışı durdurmaz', async () => {
@@ -347,6 +368,64 @@ test('eski kurtarma kaydı görüntüleyici açılırken silinir; hata ya da kil
   assert.equal(await clearRecovery(null), false);
   assert.equal(await clearRecovery({ open() { throw new Error('kapalı'); } }), false);
   assert.equal(await clearRecovery({ open: () => ({}) }, { timeoutMs: 5 }), false, 'yanıt gelmezse beklemez');
+});
+
+test('görüntüleyicide çift tık düzenleme penceresi açmaz: nesne seçilir, özellikler gösterilir', async () => {
+  const { installViewerEdit } = await import('../src/viewer/app.js');
+  const sel = new Set([9]), log = [];
+  const app = { editEntity: () => assert.fail('düzenleme penceresi açılmamalı'), showTab: (n) => log.push(n) };
+  const H = { app, editor: { sel, doc: { items: new Map([[1, {}]]) }, selectionChanged: () => log.push('sel') } };
+  installViewerEdit(H);
+  assert.equal(app.editEntity(1), true);
+  assert.deepEqual([[...sel], log], [[1], ['sel', 'props']]);
+  assert.equal(app.editEntity(5), false);
+  const f = app.editEntity;
+  installViewerEdit(H);
+  assert.equal(app.editEntity, f, 'ikinci kurulum sarmaz');
+});
+
+test('görüntüleyicide tutamaca tıklama, sürükleme ve çift tık araç başlatmaz; çift tık özellikleri açar', async () => {
+  const { installViewerEdit } = await import('../src/viewer/app.js');
+  const { Editor } = await import('../src/editor.js');
+  const make = (viewer) => {
+    const log = [], grip = { id: 1, k: 'start', x: 10, y: 10 };
+    const app = { editEntity: () => log.push('düzenle'), showTab: (n) => log.push(n), message() {} };
+    const ed = Object.assign(Object.create(Editor.prototype), {
+      app, tool: null, drag: null, pointers: new Map(), r: { selection: new Set([1]), toWorld: (x, y) => [x, y], toScreen: (x, y) => [x, y], request() {}, requestOverlay() {} },
+      cursor: [10, 10], canvas: { setPointerCapture() {}, focus() {} },
+      local: (e) => [e.x, e.y], updateCursor() {}, allGrips: () => [grip], tol: (n) => n, point: () => [10, 10],
+      hitTest: () => 1, hitCandidates: () => [{ id: 1 }], boxSelect: () => [], selectionChanged() {},
+      applyGrip: () => log.push('sürükle'), onGripClick: () => { log.push('ESNET'); ed.tool = {}; }, onGripHover: (g) => { if (g) log.push('menü'); },
+    });
+    Object.defineProperty(ed, 'doc', { value: { items: new Map([[1, { e: { type: 'LINE', layer: '0' } }]]) } });
+    if (viewer) installViewerEdit({ app, editor: ed });
+    const ev = (x, y) => ({ x, y, pointerId: 1, button: 0, buttons: 1, pointerType: 'mouse', preventDefault() {} });
+    return { ed, log, click: () => { ed.onDown(ev(10, 10)); ed.onUp(ev(10, 10)); }, ev };
+  };
+  const full = make(false); // denetim: tam düzenleyicide aynı hareket araç başlatır ve çift tık işlenmez
+  full.click(); full.ed.onDblClick(full.ev(10, 10));
+  assert.deepEqual(full.log, ['ESNET']);
+  const v = make(true);
+  v.ed.onMove(v.ev(10, 10));
+  v.click(); v.click(); v.ed.onDblClick(v.ev(10, 10));
+  assert.equal(v.ed.tool, null);
+  assert.deepEqual(v.log, ['props']);
+  v.ed.onDown(v.ev(10, 10)); v.ed.onUp(v.ev(60, 60));
+  assert.deepEqual(v.log, ['props'], 'sürükleme pencere seçimidir');
+});
+
+test('durum çubuğu özelleştirme menüsü görüntüleyicinin gizlediği düğmeleri listelemez', async () => {
+  const { HIDDEN_STATUS_ITEMS } = await import('../src/viewer/app.js');
+  const { customizable } = await import('../src/ext/statusbar.js');
+  const { STATUS_ITEMS } = await import('../src/cmdline/statusbar.js');
+  assert.deepEqual([...HIDDEN_STATUS_ITEMS].sort(), ['dyn', 'ortho', 'otrack', 'pick', 'polar', 'qp', 'snap']);
+  assert.deepEqual(customizable(STATUS_ITEMS, HIDDEN_STATUS_ITEMS).map((x) => x.id), ['coords', 'grid', 'osnap', 'lwt', 'bg']);
+  assert.equal(customizable(STATUS_ITEMS, undefined), STATUS_ITEMS, 'tam düzenleyicide hepsi');
+});
+
+test('public/ süzgeci: yalnız sözleşme klasörü dışarıda', () => {
+  for (const f of ['legal', 'legal/index.html', 'legal/en/kunye.html', './legal/kunye.html', 'legal\\en\\kunye.html']) assert.equal(isExcludedPublic(f), true, f);
+  for (const f of ['favicon.svg', 'wasm/legal.wasm', 'legality.txt', 'icons/a.png', '']) assert.equal(isExcludedPublic(f), false, f);
 });
 
 function pdfHost() {

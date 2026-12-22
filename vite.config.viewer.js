@@ -6,6 +6,7 @@
 //   - src/main.js'teki eklenti glob'u, dosya değiştirilmeden, düzenleme / hesap eklentilerini dışlayacak biçimde
 //     yeniden yazılır (src/viewer/manifest.js rewriteExtGlob); derleme sonunda paket içeriği denetlenir ve dışlanan
 //     bir modül pakete girmişse derleme DURUR (bundleViolations);
+//   - public/ altındaki sözleşme metinleri (legal/) çıktıya ve çevrimdışı önbellek planına girmez (VIEWER_EXCLUDED_PUBLIC);
 //   - dar CSP <meta> olarak eklenir (src/viewer/csp.js); özel alan adı yer tutucusu (%VIEWER_DOMAIN%) ortam
 //     değişkeninden doldurulur;
 //   - PWA bildirimi görüntüleyiciye uyarlanır (.vcad ilişkilendirmesi yok; viewerWebManifest);
@@ -19,7 +20,7 @@ import { execFileSync } from 'node:child_process';
 import { defineConfig, loadEnv } from 'vite';
 import preloadMain from './tools/vite-preload-main.mjs';
 import { serviceWorker } from './vite.config.js';
-import { rewriteExtGlob, bundleViolations, viewerWebManifest, VIEWER_EXCLUDED_EXT } from './src/viewer/manifest.js';
+import { rewriteExtGlob, bundleViolations, viewerWebManifest, isExcludedPublic, VIEWER_EXCLUDED_EXT, VIEWER_EXCLUDED_PUBLIC } from './src/viewer/manifest.js';
 import { removeEmbindCodegen, codegenViolations } from './src/viewer/noeval.js';
 import { injectCsp } from './src/viewer/csp.js';
 import { makeViewerConfig, placeholdersInUse } from './src/viewer/config.js';
@@ -87,6 +88,10 @@ export function viewerPlugin({ env = process.env } = {}) {
         if (ph.length) this.warn(`web görüntüleyici yer tutucularla derlendi; yayından önce ayarlayın: ${ph.join(', ')}`);
       },
     },
+    // Vite public/ klasörünü süzmeden kopyalar (paket yazılmadan önce): dışlananlar yazımdan sonra çıktıdan silinir
+    writeBundle(opts) {
+      if (opts?.dir) for (const d of VIEWER_EXCLUDED_PUBLIC) fs.rmSync(path.join(opts.dir, d), { recursive: true, force: true });
+    },
   };
 }
 
@@ -108,6 +113,6 @@ export default defineConfig(({ mode }) => {
     },
     optimizeDeps: { exclude: ['@mlightcad/libredwg-web'] },
     // sıra önemli: viewerPlugin generateBundle (post) viewer.html → index.html adını, serviceWorker'dan ÖNCE değiştirir
-    plugins: [noEvalPlugin(), viewerPlugin({ env }), serviceWorker(), preloadMain()],
+    plugins: [noEvalPlugin(), viewerPlugin({ env }), serviceWorker({ skipPublic: isExcludedPublic }), preloadMain()],
   };
 });

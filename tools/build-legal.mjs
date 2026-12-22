@@ -10,7 +10,7 @@
 //
 // Girdi: docs/legal/<dil>/<kimlik>.md (ön bilgi: id, title, version, status, kind, requires, effective, order) ve
 //        docs/legal/sirket.json ({{sirket.*}}, {{hizmet.*}} değerleri). {{siparis.*}} alanları sipariş anında doldurulur.
-// Çıktı: src/legal/texts.generated.js — uygulama içi gösterim (masaüstü + web); public/legal/ — web görüntüleyici ve web
+// Çıktı: src/legal/texts.generated.js — uygulama içi gösterim (masaüstü + web); public/legal/ — web
 //        sitesi için betiksiz, sıkı CSP'li statik sayfalar (Türkçe kökte, İngilizce en/ altında);
 //        src/legal/cookie-policy.generated.js — açılışta gereken tek değer (çerez politikası sürümü), metinler tembel kalır.
 // Belirlenimci: dosyalar kod noktası sırasıyla okunur, tarih/saat yazılmaz; aynı girdi → aynı bayt.

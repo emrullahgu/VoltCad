@@ -41,7 +41,8 @@ function publicFiles(dir) {
 // pwa-kabuk (Dalga 4B): derleme sonunda katmanlı önbellek planı çıkarılır (çekirdek: kurulumda; isteğe bağlı gruplar:
 // ilk kullanımda / "Çevrimdışı için indir"), sw.js ve ölçüm raporu pwa-plan.json üretilir. Bütçe aşılırsa uyarı verilir.
 // Electron SW kaydetmez (src/main.js `!desktop` koşulu), bu yüzden sw.js masaüstünde kullanılmaz.
-export function serviceWorker() { // Ü6.6: web görüntüleyici derlemesi de kullanır (vite.config.viewer.js)
+// skipPublic(göreli yol): çıktıya kopyalanmayan public/ dosyaları önbellek planına da girmez
+export function serviceWorker({ skipPublic = () => false } = {}) { // Ü6.6: web görüntüleyici derlemesi de kullanır (vite.config.viewer.js)
   let publicDir = 'public';
   return {
     name: 'voltcad-sw',
@@ -58,7 +59,7 @@ export function serviceWorker() { // Ü6.6: web görüntüleyici derlemesi de ku
           entries.push({ fileName, size, moduleIds: o.type === 'chunk' ? (o.moduleIds || Object.keys(o.modules || {})) : undefined });
           data.set(fileName, () => (typeof body === 'string' ? Buffer.from(body) : Buffer.from(body || [])));
         }
-        for (const p of publicFiles(publicDir)) if (!bundle[p.fileName]) { entries.push({ fileName: p.fileName, size: p.size }); data.set(p.fileName, () => fs.readFileSync(p.abs)); }
+        for (const p of publicFiles(publicDir)) if (!bundle[p.fileName] && !skipPublic(p.fileName)) { entries.push({ fileName: p.fileName, size: p.size }); data.set(p.fileName, () => fs.readFileSync(p.abs)); }
         const plan = buildPlan(entries);
         const gzipSizes = {};
         const gz = (f) => {

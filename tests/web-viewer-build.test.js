@@ -52,5 +52,11 @@ test('görüntüleyici gerçekten derlenir: giriş, CSP, dışlananlar, kod üre
   assert.match(rd('LICENSE.txt'), /GNU GENERAL PUBLIC LICENSE\s+Version 3/);
   assert.ok(rd('THIRD-PARTY.txt').includes(`https://ornek.com.tr/kaynak/${version}/${ENV.VITE_VIEWER_COMMIT}`));
   assert.ok(rd('sw.js').includes('index.html'));
+  // ücretli ürünün (taslak) sözleşme metinleri: ne dosya, ne çevrimdışı önbellek listesi
+  assert.ok(fs.existsSync(path.join(ROOT, 'public/legal/index.html')), 'denetim anlamlı: kaynakta var');
+  const files = fs.readdirSync(dir, { recursive: true }).map((f) => String(f).replace(/\\/g, '/'));
+  assert.deepEqual(files.filter((f) => /(^|\/)legal(\/|$)/.test(f)), []);
+  for (const f of ['sw.js', 'pwa-plan.json']) assert.ok(!rd(f).includes('legal/'), f);
+  for (const f of Object.values(JSON.parse(rd('pwa-plan.json')).groups).flatMap((g) => g.files)) assert.ok(files.includes(f), `önbellek planındaki dosya çıktıda yok: ${f}`);
   assert.ok(!/vcad"/.test(rd('manifest.webmanifest')));
 });

@@ -7,10 +7,13 @@
 //
 // Dışlama ölçütü (test her biri için ayrı ayrı denetler):
 //   1. modülün kaydettiği HER komut / eylem / araç inceleme modunda yasaktır (src/review/mode.js 'deny'); izinli
-//      (görüntüleme / ölçüm) komut kaydeden modül dışlanamaz;
+//      (görüntüleme / ölçüm) komut kaydeden modül dışlanamaz. Tek istisna VIEWER_DROPPED_ALLOWED: tam düzenleyicinin
+//      inceleme modunda zararsız olduğu için izinli, ama ücretsiz görüntüleyicinin konusu olmayan komutlar (hesap,
+//      lisans, bulut, güncelleme, hesap raporları). Görüntüleyicide bu adlar tanınmaz ve komut süzgecince reddedilir;
 //   2. modül yalnız "düşürülebilir" kancalar kaydeder (DROPPABLE_HOOKS: hesap / rapor / dışa aktarma / DXF yazma /
 //      işlem kancaları). Çizimin AÇILMASINI ya da GÖRÜNTÜLENMESİNİ etkileyen kanca (yükleme, varlık çizimi,
-//      patlatma, tarama kurucu, 3B ekleri, dosya içe aktarıcı, katman paneli…) kaydeden modül pakette kalır: o modüldeki
+//      patlatma, tarama kurucu, 3B ekleri, dosya içe aktarıcı, katman paneli…) kaydeden modül pakette kalır (gerekçeli
+//      istisna: EXCLUDED_SAFE_HOOKS, yalnız kendi kayıt / bulut durumunu tutan yükleme kancaları): o modüldeki
 //      düzenleme komutları çalışma anında kilitli inceleme modu ve belge korumasıyla engellenir;
 //   3. pakette kalan hiçbir modül dışlanan modülü (statik ya da dinamik) içe aktarmaz; derleme sonunda paket
 //      içeriği yeniden denetlenir (bundleViolations) ve ihlal derlemeyi durdurur.
@@ -20,19 +23,59 @@
 /** Görüntüleyici paketine girmeyen eklenti modülleri (src/ext/ altındaki dosya adları, alfabetik). */
 export const VIEWER_EXCLUDED_EXT = Object.freeze([
   // yapay zekâ ajanı ve araçları (çizim verisini sağlayıcıya gönderebilir; görüntüleyicide CSP de engeller)
-  'agent-settings.js', 'agent-tools-cad.js', 'agent-tools-elec.js', 'agent.js',
+  'agent-providers.js', 'agent-settings.js', 'agent-tools-cad.js', 'agent-tools-elec.js', 'agent.js',
+  // hesap, lisans, bulut deposu, uygulama güncellemesi ve bunların veri çıkışı / sözleşme pencereleri: görüntüleyici ağa
+  // çıkmaz; gizlilik ve Hakkında pencereleri kendisinindir (src/viewer/dialogs.js; komut adları src/viewer/app.js)
+  'appupdate.js', 'cloud.js', 'legal.js', 'license.js', 'privacy.js',
   // elektrik / aydınlatma / güneş hesapları ve raporları (sonucu çizime yazar ya da hesap sekmesi ekler)
-  'arcflash.js', 'autocircuit.js', 'boqcost.js', 'budget.js', 'busbar.js', 'datagrid.js', 'dcsys.js', 'demand.js',
-  'earthgrid.js', 'earthlp.js', 'faultsim.js', 'gridconn.js', 'harmflow.js', 'harmonics.js', 'impact.js',
-  'lightreport.js', 'losses.js', 'maint.js', 'motordyn.js', 'mvprot.js', 'outdoor.js', 'progress.js', 'pvyield.js',
+  'arcflash.js', 'autocircuit.js', 'boqcost.js', 'budget.js', 'busbar.js', 'cabcheck.js', 'datagrid.js', 'dcsys.js',
+  'demand.js', 'earthgrid.js', 'earthlp.js', 'faultsim.js', 'gridconn.js', 'harmflow.js', 'harmonics.js', 'impact.js',
+  'lightenergy.js', 'lightning.js', 'lightreport.js', 'loadflow.js', 'losses.js', 'maint.js', 'motordyn.js',
+  'motorstart.js', 'mvprot.js', 'outdoor.js', 'progress.js', 'pvcomm.js', 'pvelec.js', 'pvyield.js', 'reactivepenalty.js',
   'tccview.js', 'thermal.js', 'thermeq.js', 'ugr.js', 'unbal.js', 'vfdload.js',
+  // proje denetimi ve proje dosyası paketi (hesap / rapor çıktısı)
+  'precheck.js', 'projpack.js', 'revimpact.js',
   // çizim / düzenleme araçları
-  'arrays.js', 'offset2d.js', 'smartdim.js', 'textltype.js', 'trimmodes.js', 'undo.js',
-  // dışa aktarma (DWG yazıcı, 3B), ölçü motoru seçimi, ağ çözücü ve 3B katı modelleme çalışma zamanı
-  'brepruntime.js', 'dimension.js', 'dwgout.js', 'export3d.js', 'netsolver.js',
+  'arrays.js', 'hatch3.js', 'hygiene.js', 'mleadertools.js', 'offset2d.js', 'smartdim.js', 'textedit.js', 'textltype.js',
+  'trimmodes.js', 'undo.js',
+  // yayın listesi: listeyi projeye yazar; görüntüleyicide bütün paftaların PDF'i REVIEWPUBLISH iledir (reviewprint.js)
+  'publish.js',
+  // dışa aktarma ve kayıt (DWG yazıcı, DWG'yi yerinde kaydetme, 3B), ölçü motoru seçimi, ağ çözücü ve 3B katı modelleme çalışma zamanı
+  'brepruntime.js', 'dimension.js', 'dwginplace.js', 'dwgout.js', 'export3d.js', 'netsolver.js',
   // otomatik kayıt (.sv$) ve çizim kurtarma: görüntüleyicide düzenleme yok, çizim tarayıcıda saklanmamalı
   'savesafe.js',
 ]);
+
+/**
+ * İnceleme modunda (tam düzenleyici) izinli olduğu hâlde görüntüleyicide bilerek bulunmayan komutlar. Buraya yalnız
+ * görüntüleme / ölçüm / çıktı OLMAYAN komut eklenir; test, dışlanan bir modüldeki izinli komutun burada olmasını ister.
+ */
+export const VIEWER_DROPPED_ALLOWED = Object.freeze([
+  'appupdate', // masaüstü güncellemesi (görüntüleyiciyi service worker günceller)
+  'licensestatus', 'cloudConfig', 'cloudLock',
+  'precheck', 'precheckpdf', 'revimpact', 'revimpactpdf', 'reactivepenaltypdf', // hesap / denetim raporları
+]);
+
+/** Dışlanan modülün, düşürülebilir olmayan türden ama görüntülemeyi etkilemeyen kancaları (modül → kanca alanları). */
+export const EXCLUDED_SAFE_HOOKS = Object.freeze({
+  'cloud.js': ['loadHooks', 'nativeHooks'], // çizimin bulut bağını unutur / .vcad'e yazar
+  'dwginplace.js': ['loadHooks'], // yerinde kayıt için özgün DWG baytlarını saklar (görüntüleyicide gereksiz bellek)
+});
+
+/** Pakete hiç girmemesi gereken kaynak klasörleri (src/ altında): hesap, lisans, bulut, güncelleme, sözleşme metinleri. */
+export const VIEWER_FORBIDDEN_DIRS = Object.freeze(['agent/providers', 'cloud', 'legal', 'license', 'update']);
+
+/**
+ * public/ altından görüntüleyici çıktısına kopyalanmayan klasörler. legal/: ücretli ürünün satış sözleşmesi ve KVKK
+ * metinleri (docs/legal/, taslak); görüntüleyicinin gizlilik ve Hakkında metinleri kendisinindir (src/viewer/dialogs.js).
+ */
+export const VIEWER_EXCLUDED_PUBLIC = Object.freeze(['legal']);
+
+/** public/ köküne göreli yol görüntüleyici çıktısının dışında mı. */
+export function isExcludedPublic(rel) {
+  const s = String(rel ?? '').replace(/\\/g, '/').replace(/^(?:\.?\/)+/, '');
+  return VIEWER_EXCLUDED_PUBLIC.some((d) => s === d || s.startsWith(d + '/'));
+}
 
 /**
  * Dışlanan modülün kaydedebileceği kanca alanları (ext-api registry anahtarları). Bunların hiçbiri çizimin açılmasını
@@ -46,6 +89,8 @@ export const DROPPABLE_HOOKS = Object.freeze([
   'motorStartProviders', 'motorDynProviders', 'harmFlowProviders', 'unbalProviders', 'pvYieldProviders',
   'weatherSources', 'lightResultHooks', 'lightReportParts', 'indirectSources', 'ugrBackgrounds',
   'formulaFunctionListeners', 'mfAssist', 'scriptHooks',
+  // Ctrl+S kayıt işleyicisi (dwginplace.js) ve proje dosyası paketi parçaları (projpack.js, reactivepenalty.js)
+  'saveHandlers', 'packParts',
   // dışlanan özelliğin kendi sistem değişkenleri (SAVETIME, DWGYAZICI…): başka modül yalnız varsayılanlı getSysvar
   // ile okur; görüntüleyicide SETVAR zaten yasak (test, dışlanan modülün değişkenini başka modülün okumadığını denetler)
   'sysvars',
@@ -88,12 +133,17 @@ export function extFileOf(id) {
 /**
  * Derlenen paketteki modül kimliklerinden dışlanması gerekip pakete girmiş olanlar.
  * @param {Iterable<string>} moduleIds
- * @returns {string[]} dosya adları (boş: ihlal yok)
+ * @returns {string[]} dosya adları; yasak klasördeki modüller src/ altındaki yoluyla (boş: ihlal yok)
  */
 export function bundleViolations(moduleIds, excluded = VIEWER_EXCLUDED_EXT) {
   const ex = new Set(excluded);
   const out = new Set();
-  for (const id of moduleIds || []) { const f = extFileOf(id); if (f && ex.has(f)) out.add(f); }
+  for (const id of moduleIds || []) {
+    const f = extFileOf(id);
+    if (f && ex.has(f)) out.add(f);
+    const rel = String(id ?? '').replace(/\\/g, '/').replace(/[?#].*$/, '').match(/^(?!.*\/node_modules\/).*\/src\/(.+)$/)?.[1];
+    if (rel && VIEWER_FORBIDDEN_DIRS.some((d) => rel.startsWith(d + '/'))) out.add(rel);
+  }
   return [...out].sort();
 }
 

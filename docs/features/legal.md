@@ -77,7 +77,8 @@ Saf mantık `src/legal/model.js` içindedir (`checkoutGate`, `missingOrder`, `re
 
 `node tools/build-legal.mjs` her metin için `public/legal/<kimlik>.html` (Türkçe) ve `public/legal/en/<kimlik>.html`
 (İngilizce) üretir. Sayfalar betiksizdir, sıkı CSP taşır (`default-src 'none'`), taslakken `noindex` ve sarı TASLAK şeridi
-gösterir. Derlemede `dist/legal/` altına kopyalanır; web görüntüleyici ve web sitesi altbilgisi bu adreslere bağlanır.
+gösterir. Derlemede `dist/legal/` altına kopyalanır; web sitesi altbilgisi bu adreslere bağlanır. Ücretsiz web
+görüntüleyicinin çıktısına (`dist-viewer/`) girmez: onun gizlilik ve Hakkında metinleri kendisinindir.
 
 ## Üretici
 

@@ -56,8 +56,11 @@ function arrange() {
   applyVisibility();
 }
 
+/** Özelleştirme menüsünde listelenen öğeler: kabuğun hep gizlediği düğmeler (app.hiddenStatusItems, web görüntüleyici) çıkarılır */
+export function customizable(list, hidden) { return hidden?.length ? list.filter(({ id }) => !hidden.includes(id)) : list; }
+
 function customizeMenu(x, y) {
-  const list = items().map(({ id, el }) => ({
+  const list = customizable(items(), getHost()?.app?.hiddenStatusItems).map(({ id, el }) => ({
     id: 'sb:' + id, label: labelOf(id, el), checked: isVisible(prefs, id), keep: true,
     run: () => { const on = !isVisible(prefs, id); prefs = setVisible(prefs, id, on); saveStatusPrefs(prefs); applyVisibility(); return on; },
   }));

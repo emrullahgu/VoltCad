@@ -11,7 +11,7 @@
 //     "VoltCAD Pro" bağlantısı, gizlilik bildirimi, Hakkında / Lisans ve görüntüleyici yardımı ekler (dialogs.js);
 //   - çizimi cihazda saklamaz: belge hep "temiz"dir (lockReview → keepDocClean), eski kurtarma kaydı silinir (boot.js).
 // Ağa hiçbir şey gönderilmez; analitik yoktur. Dosyalar yalnız tarayıcıda işlenir.
-import { registerInit, registry, getHost } from '../ext-api.js';
+import { registerInit, registerCommand, registerAction, registry, getHost } from '../ext-api.js';
 import { lockReview } from '../ext/review.js';
 import { journal } from '../ext/journal.js';
 import { t } from '../i18n.js';
@@ -35,9 +35,10 @@ export function canOpenInViewer(name) {
 const CSS = `
 body.voltcad-viewer #editGroup, body.voltcad-viewer #downloadBtn, body.voltcad-viewer #emptyNew,
 body.voltcad-viewer #fileGroup > :not(:first-child),
-body.voltcad-viewer #toggleGroup [data-toggle="snap"], body.voltcad-viewer #toggleGroup [data-toggle="polar"],
-body.voltcad-viewer #toggleGroup [data-toggle="otrack"], body.voltcad-viewer #toggleGroup [data-toggle="dyn"],
-body.voltcad-viewer #toggleGroup [data-toggle="ortho"], body.voltcad-viewer #stAnno,
+body.voltcad-viewer [data-toggle="snap"], body.voltcad-viewer [data-toggle="polar"],
+body.voltcad-viewer [data-toggle="otrack"], body.voltcad-viewer [data-toggle="dyn"],
+body.voltcad-viewer [data-toggle="ortho"], body.voltcad-viewer [data-xtoggle="pick"], body.voltcad-viewer [data-xtoggle="qp"],
+body.voltcad-viewer .vc-qp, body.voltcad-viewer #stAnno,
 body.voltcad-viewer .tabs .tab:not([data-tab="layers"]):not([data-tab="props"]):not([data-tab="find"]) { display: none !important; }
 body.voltcad-viewer #tab-props input, body.voltcad-viewer #tab-props select, body.voltcad-viewer #tab-props textarea,
 body.voltcad-viewer #tab-props button { pointer-events: none; }
@@ -50,6 +51,9 @@ body.voltcad-viewer #tab-props button { pointer-events: none; }
 @media (max-width: 560px) { .vw-links .btn { display: none; } /* yardım penceresinden (?) ulaşılır */ .vw-pro { padding: 4px 6px; font-size: 12px; }
   body.voltcad-viewer .brand span { display: none; } body.voltcad-viewer .topbar { gap: 4px; padding: 6px; } body.voltcad-viewer .tb-group { padding: 0 2px; } }
 `;
+
+/** Yukarıdaki kuralın gizlediği durum çubuğu düğmeleri: özelleştirme menüsünde (src/ext/statusbar.js) de listelenmez. */
+export const HIDDEN_STATUS_ITEMS = Object.freeze([...CSS.matchAll(/\[data-x?toggle="(\w+)"\]/g)].map((m) => m[1]));
 
 function injectCss() {
   if (!HAS_DOM || document.getElementById('viewer-css')) return;
@@ -181,6 +185,34 @@ if (HAS_DOM) {
   window.addEventListener('change', onFileInput, true);
 }
 
+// Gizlilik / yasal metin / Hakkında komutları: tam düzenleyicideki modüller (privacy.js, legal.js, license.js) bu pakette
+// yoktur; aynı komut adları görüntüleyicinin kendi pencerelerini açar. İç adlar inceleme modunda izinlidir (mode.js).
+registerCommand(['GIZLILIK', 'GİZLİLİK', 'PRIVACY', 'EGRESS'], 'privacy');
+registerCommand(['YASAL', 'LEGAL', 'KUNYE', 'KÜNYE', 'KVKK'], 'legal');
+registerCommand(['CEREZ', 'ÇEREZ', 'COOKIES'], 'cookies');
+registerCommand(['HAKKINDA', 'ABOUT'], 'about');
+for (const k of ['privacy', 'legal', 'cookies']) registerAction(k, () => openPrivacy());
+registerAction('about', () => openAbout());
+
+/**
+ * Çift tık / dokunmatik "düzenle": nesne düzenleme penceresi yerine nesneyi seçer ve özelliklerini gösterir.
+ * Tutamaçlar yalnız seçimi gösterir: gripAt boş döner; tıklama (ESNET kipi, src/ext/osnap.js), sürükleme ve üzerine
+ * gelme menüsü (src/ext/gripsqp.js) başlamaz. Yoksa çift tığın ikinci tıklaması tutamaca denk gelip araç başlatırdı.
+ */
+export function installViewerEdit(H) {
+  const app = H?.app, ed = H?.editor;
+  if (!app || !ed || app.editEntity?.__viewer) return;
+  app.editEntity = (id) => {
+    if (!ed.doc?.items?.has?.(id)) return false;
+    ed.sel.clear(); ed.sel.add(id); ed.selectionChanged?.();
+    app.showTab?.('props');
+    return true;
+  };
+  app.editEntity.__viewer = true;
+  ed.gripAt = () => null;
+  app.hiddenStatusItems = HIDDEN_STATUS_ITEMS;
+}
+
 registerInit((H) => {
   lockReview(true);
   journal.enabled = false; // işlem günlüğü (IndexedDB) görüntüleyicide gereksiz: açılan dosya adları da yazılmaz
@@ -191,5 +223,6 @@ registerInit((H) => {
   (H?.modelDoc || H?.doc)?.on?.((kind) => { if (kind === 'load') { wrapPrompt(H); H.app?.prompt?.(t('Komut:')); } });
   buildChrome();
   // main.js üst çubuğu ve boş kartı setHost'tan sonra kurar: bir sonraki görevde yeniden uygula
-  if (HAS_DOM) setTimeout(() => { buildChrome(); lockReview(true); }, 0);
+  // (çift tık işleyicisi: açıklama / tarama eklentileri kendi düzenleme penceresini sarar, en dışa görüntüleyici gelir)
+  if (HAS_DOM) setTimeout(() => { buildChrome(); lockReview(true); installViewerEdit(H); }, 0);
 });
