@@ -20,6 +20,7 @@ import { pageToSvg } from '../plot/svg.js';
 import { deviceList, deviceKind, printSvg } from '../plot/devices.js';
 import { plotSteps, initialState, nextStep, stepSpec, applyAnswer } from '../plot/cmdline.js';
 import { scalePicker } from './scalelist.js';
+import { isMod } from '../platform.js';
 
 const docOf = (H = getHost()) => H?.modelDoc || H?.doc;
 const say = (m, bad = false) => { const H = getHost(); if (H?.app?.message) H.app.message(m, bad); else H?.toast?.(m, bad); };
@@ -471,7 +472,7 @@ registerInit((H) => {
   H.app.plotSetup = { current: (name) => currentPageSetup(docOf(H), name), set: (name, s) => setCurrentPageSetup(docOf(H), name, s), run: (s, name) => runPlot(s, plotContext(H, name), H) };
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('keydown', (e) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || String(e.key).toLowerCase() !== 'p') return;
+      if (!isMod(e) || e.altKey || e.shiftKey || String(e.key).toLowerCase() !== 'p') return;
       if (document.getElementById('dlg')?.open) return;
       e.preventDefault(); e.stopImmediatePropagation();
       H.app.plotDialog();
