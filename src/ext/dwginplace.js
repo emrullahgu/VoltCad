@@ -7,12 +7,13 @@
 // Komutlar: DWGSAVEBACK / DWGYERINDE / DWGGERIKAYDET · Dışa aktar menüsü · Sistem değişkeni DWGINPLACE (1 açık, 0 kapalı).
 // Ctrl+S bağlantısı: ext-api registerSaveHandler; main.js'te runSaveHandlers çağrısı (docs/features/dwg-yerinde.md §Bağlantı).
 // AutoCAD / ODA ile açma doğrulaması henüz SAHİP tarafından yapılmadı (docs/arastirma/2026-12-21-dwg-poc.md §7).
-import { registerCommand, registerAction, registerExportItem, registerSysvar, getSysvar, registerLoadHook, registerSaveHandler, getHost, extData } from '../ext-api.js';
+import { registerCommand, registerAction, registerExportItem, registerSysvar, getSysvar, registerLoadHook, registerSaveHandler, registerSavePathHook, getHost, extData } from '../ext-api.js';
 import { snapshotDoc, planInplace, bindFresh } from '../dwg/inplace/plan.js';
 import { inplaceSupport } from '../dwg/inplace/source.js';
 import { trInplaceMsg } from '../dwg/inplace/messages.js';
 import { normHandle, noteHandle } from '../dxfident.js';
 import { baseName } from '../filename.js';
+import { sha256Hex } from '../privacy/egress.js';
 import { runDwgOut } from './dwgout.js';
 import { t, tn } from '../i18n.js';
 
@@ -103,6 +104,19 @@ async function fallbackNotice(H, title, lines, { allowDxf = false, inplaceLabel 
   });
 }
 
+/** Diskteki DWG, açıldığından / son kaydından beri değişmiş: 'saveAs' (başka dosyaya yaz) | null (vazgeç). Üzerine yazma sunulmaz. */
+async function conflictNotice(H, path) {
+  const { h } = H;
+  return H.openDlg((f, resolve, close) => {
+    f.append(h('h2', {}, t('DWG dosyası diskte değişmiş')),
+      h('p', {}, t('{name} siz açtıktan ya da son kaydettikten sonra başka bir kullanıcı ya da program tarafından değiştirilmiş. Üzerine yazılmadı: yazılsaydı o değişiklikler kaybolurdu.', { name: baseName(path) })),
+      h('p', { class: 'muted' }, t('Çiziminizi farklı bir adla kaydedip iki dosyayı karşılaştırabilirsiniz.')),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
+        h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve('saveAs'); close(); } }, t('Farklı adla kaydet…'))));
+  });
+}
+
 /** Yedek yola geç: true → kayıt işlendi (ya da vazgeçildi), false → çağıran DXF yazsın, 'inplace' → kullanıcı yerinde kaydı seçti */
 async function fallback(H, title, lines, opts) {
   const st = extData(KEY, {}); st.last = { date: new Date().toISOString(), ok: false, reason: lines.slice(0, 5) };
@@ -180,12 +194,19 @@ async function saveBack(H, { saveAs = false, allowDxf = false } = {}) {
   // yazım: masaüstünde özgün yola (Farklı kaydet ya da yol yoksa diyalog), web'de kayıt / indirme
   const filters = [{ name: t('DWG (AutoCAD {label})', { label: st.label }), extensions: ['dwg'] }];
   const D = desktop();
-  const saved = D ? await D.saveFile({ defaultName: name, path, data: bytes, filters, backup: getSysvar('ISAVEBAK', 1) !== 0 })
+  const put = (to, expect) => D.saveFile({ defaultName: name, path: to, data: bytes, filters, backup: getSysvar('ISAVEBAK', 1) !== 0, ...(expect ? { expect } : {}) });
+  // penceresiz yazımda ana süreç diskteki dosyanın hâlâ bu çizimin dayandığı baytlar olduğunu denetler; içerik zaten aynıysa yazmaz
+  let saved = D ? await put(path, path ? { size: src.bytes.length, sha256: await sha256Hex(src.bytes) } : null)
     : await H.saveBlob(name, new Blob([bytes], { type: 'application/acad' }), 'application/acad', filters);
+  if (saved?.conflict) {
+    if (await conflictNotice(H, saved.path || path) !== 'saveAs') { H.toast(t('DWG kaydedilmedi: dosya diskte değişmiş'), true); return true; }
+    if (doc._dwgSrc !== src) throw new Error(t('Kayıt sırasında başka bir çizim açıldı; DWG yazılmadı'));
+    saved = await put(null);
+  }
   if (!saved) return true; // vazgeçildi
   if (D && !isDwgPath(saved)) throw new Error(t('dosya adı .dwg ile bitmeli: {path}', { path: saved }));
   if (doc._dwgSrc !== src) return true; // yazılan dosya önceki çizimindir; yeni açılan çizimin durumuna dokunulmaz
-  if (D) { app.filePath = saved; app.fileName = baseName(saved); } // Farklı kaydet AutoCAD'deki gibi belgeyi yeni dosyaya taşır
+  if (D) { app.filePath = saved; app.fileName = baseName(saved); app.dwgSaved = { path: saved, savePath: app.savePath || null }; } // Farklı kaydet AutoCAD'deki gibi belgeyi yeni dosyaya taşır; dwgSaved: kilit / izleme DWG'yi izlesin (checkout.js docPathOf)
   // yeni varlıklara DWG tutamaçları; sonraki kayıt bu dosyaya göre planlanır
   const byIndex = new Map((res?.added || []).map((a) => [a.index, a.h]));
   const pairs = plan.newItems.map((n) => [n.id, hexOf(byIndex.get(n.opIndex))]);
@@ -209,6 +230,9 @@ registerSaveHandler(async ({ saveAs = false, format } = {}) => {
   if (!/\.dwg$/i.test(String(H?.app?.fileName || ''))) return false;
   return saveBackDwg({ saveAs, allowDxf: true });
 });
+
+// DXF kaydı belgeyi yeniden DXF dosyasına taşır (kilit / izleme app.savePath'e döner)
+registerSavePathHook(() => { const app = getHost()?.app; if (app) app.dwgSaved = null; return false; });
 
 registerCommand(['DWGSAVEBACK', 'DWGYERINDE', 'DWGYERİNDE', 'DWGGERIKAYDET', 'DWGGERİKAYDET'], 'dwgsaveback');
 registerAction('dwgsaveback', () => { saveBackDwg(); });

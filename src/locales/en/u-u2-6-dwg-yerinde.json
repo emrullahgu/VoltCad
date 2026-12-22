@@ -117,6 +117,11 @@
   "Yerinde yazıcı {label} ({version}) biçiminde gerçek bir dosyayla sınanmadı; sonuç yalnız otomatik denetimlerden geçer. Yerinde kaydı seçerseniz dosya adı sorulur; özgün dosyanın üzerine yazmayın.": "The in-place writer has not been tested with a real {label} ({version}) file; the result only passes the automatic checks. If you choose in-place saving you will be asked for a file name; do not overwrite the original file.",
   "Yine de yerinde kaydet (farklı adla)…": "Save in place anyway (under another name)…",
   "Kayıt sırasında başka bir çizim açıldı; DWG yazılmadı": "Another drawing was opened during the save; the DWG was not written",
+  "DWG dosyası diskte değişmiş": "The DWG file changed on disk",
+  "{name} siz açtıktan ya da son kaydettikten sonra başka bir kullanıcı ya da program tarafından değiştirilmiş. Üzerine yazılmadı: yazılsaydı o değişiklikler kaybolurdu.": "{name} was changed by another user or program after you opened or last saved it. It was not overwritten: doing so would have lost those changes.",
+  "Çiziminizi farklı bir adla kaydedip iki dosyayı karşılaştırabilirsiniz.": "You can save your drawing under another name and compare the two files.",
+  "Farklı adla kaydet…": "Save under another name…",
+  "DWG kaydedilmedi: dosya diskte değişmiş": "DWG not saved: the file changed on disk",
   "dosya adı .dwg ile bitmeli: {path}": "the file name must end with .dwg: {path}",
   "Kayıt sürerken yapılan değişiklikler dosyada YOK; yeniden kaydedin.": "Changes made while saving are NOT in the file; save again.",
   "Dosya türü uzantıyla uyuşmuyor: {name}. DWG verisi yalnız .dwg, diğer veriler .dwg dışında bir uzantıyla kaydedilir; hiçbir şey yazılmadı.": "The file type does not match the extension: {name}. DWG data can only be saved as .dwg and other data only with a different extension; nothing was written."

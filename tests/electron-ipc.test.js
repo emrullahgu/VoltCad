@@ -65,6 +65,23 @@ test('save-file: güvenilmeyen yola pencere açmadan yazılmaz; open-path yalnı
   opened = dwg; await handlers['open-file']({}, null);
   assert.equal(await handlers['save-file']({}, { path: dwg, data: D2 }), dwg); assert.equal(calls.save.length, n + 1);
   assert.deepEqual([...fs.readFileSync(dwg)], [...D2]); assert.deepEqual([...fs.readFileSync(path.join(tmp, 'pano.bak'))], [...D1]);
+  // 5c) Ü2.6: expect verilirse penceresiz yazım yalnız diskte beklenen içerik varken yapılır; başkasının kaydı ve .bak ezilmez
+  const { createHash } = await import('node:crypto');
+  const ex = (d) => ({ size: d.length, sha256: createHash('sha256').update(d).digest('hex') });
+  const D3 = new Uint8Array([...Buffer.from('AC1032'), 0, 3]), bak = path.join(tmp, 'pano.bak'), read = (f) => [...fs.readFileSync(f)];
+  n = calls.save.length;
+  assert.deepEqual(await handlers['save-file']({}, { path: dwg, data: D3, expect: ex(D1) }), { conflict: true, path: dwg }); // aynı boy, başka içerik
+  assert.deepEqual(read(dwg), [...D2]); assert.deepEqual(read(bak), [...D1]);
+  assert.deepEqual(await handlers['save-file']({}, { path: dwg, data: D1, expect: ex(D1) }), { conflict: true, path: dwg }); // değişiklik yokken de
+  assert.deepEqual(read(dwg), [...D2]);
+  assert.deepEqual(await handlers['save-file']({}, { path: dwg, data: D3, expect: {} }), { conflict: true, path: dwg }); // bozuk beklenti: yazılmaz
+  const at = fs.statSync(dwg).mtimeMs;
+  assert.equal(await handlers['save-file']({}, { path: dwg, data: D2, expect: ex(D2) }), dwg); // içerik aynı: yazılmaz, .bak ezilmez
+  assert.equal(fs.statSync(dwg).mtimeMs, at); assert.deepEqual(read(bak), [...D1]);
+  assert.equal(await handlers['save-file']({}, { path: dwg, data: D3, expect: ex(D2) }), dwg);
+  assert.deepEqual(read(dwg), [...D3]); assert.deepEqual(read(bak), [...D2]);
+  fs.unlinkSync(dwg); assert.equal(await handlers['save-file']({}, { path: dwg, data: D2, expect: ex(D3) }), dwg); // silinmiş dosya yeniden yazılır
+  assert.equal(calls.save.length, n);
   n = calls.save.length;
   assert.equal(await handlers['save-file']({}, { path: dwg, defaultName: 'pano_rev.dxf', data: '0\nSECTION' }), null); // pencere açılır, önerilen ad .dwg değildir
   assert.equal(calls.save.length, n + 1); assert.equal(path.basename(calls.save.at(-1).defaultPath), 'pano_rev.dxf');

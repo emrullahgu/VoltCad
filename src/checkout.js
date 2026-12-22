@@ -11,10 +11,13 @@ export const LOCKABLE = /\.(dwg|dxf|vcad)$/i;
 
 /**
  * Açık belgenin diskteki yolu: kaydedilmişse kaydedilen yol (Farklı kaydet AutoCAD'deki gibi belgeyi o dosyaya taşır),
- * yoksa açılan yol. Yalnız DWG/DXF/VCAD; yeni (kaydedilmemiş) çizimde null.
+ * yoksa açılan yol. DXF kaydından sonra çizim yine DWG olarak yerinde kaydedildiyse (Ü2.6, app.dwgSaved: src/ext/dwginplace.js)
+ * belge DWG dosyasındadır; kilit ve izleme oraya döner. Yalnız DWG/DXF/VCAD; yeni (kaydedilmemiş) çizimde null.
  */
 export function docPathOf(app) {
-  const p = (app && (app.savePath || app.filePath)) || null;
+  const d = app?.dwgSaved;
+  const inDwg = !!d && !!app.filePath && d.savePath === (app.savePath || null) && samePath(d.path, app.filePath);
+  const p = (app && ((!inDwg && app.savePath) || app.filePath)) || null;
   return typeof p === 'string' && LOCKABLE.test(p) ? p : null;
 }
 

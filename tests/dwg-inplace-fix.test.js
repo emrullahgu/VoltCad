@@ -223,7 +223,7 @@ async function app0(bytes = R2018, { path = 'C:/x/a.dwg', choose = () => null, p
   const h = (tag, props, ...kids) => ({ tag, props, kids });
   const text = (n) => (n == null ? '' : typeof n === 'string' ? n : (n.kids || []).map(text).join(' '));
   const buttons = (n, out = []) => { if (n?.tag === 'button') out.push(n); (n?.kids || []).forEach((k) => buttons(k, out)); return out; };
-  globalThis.window = { desktop: { saveFile: async (o) => { A.saves.push(o); await onSave?.(A); return o.path || pick; } } };
+  globalThis.window = { desktop: { saveFile: async (o) => { A.saves.push(o); const r = await onSave?.(A, o); return r?.conflict ? r : o.path || pick; } } };
   const inits = registry.inits; registry.inits = []; // yalnız bu eklentinin akışı: diğer eklentilerin arayüz kurulumu çalışmaz
   setHost({ app: A.app, doc, modelDoc: doc, h, toast: (m, err) => A.toasts.push([m, !!err]), project: () => A.project,
     openDlg: (build) => new Promise((resolve) => {
@@ -305,4 +305,29 @@ test('6: denenmemiş sürüm (R2010/R2013): varsayılan yedek yazıcı, yerinde 
   assert.equal(A.doc.dirty, true);
   const B = await app0(R2018, { pick: 'C:/x/kopya.dwg', choose: (_t, bs) => bs.find((b) => /Yine de yerinde/.test(b)) }); mark(B); B.doc.addEntities('x', [LINE(1)]); await B.ui.saveBackDwg();
   assert.equal(B.saves.length, 1); assert.equal(B.saves[0].path, null, 'özgün dosyanın üzerine sessizce yazılmaz');
+});
+
+// ---------------------------------------------------------------- ikinci tur: diskte değişen DWG
+test('diskte değişen DWG: ana süreç çakışma bildirirse üzerine yazılmaz; yalnız farklı adla kaydedilebilir', async () => {
+  const { createHash } = await import('node:crypto'); const sha = (b) => createHash('sha256').update(b).digest('hex');
+  const clash = (_A, o) => (o.path ? { conflict: true, path: o.path } : null);
+  const A = await app0(R2018, { onSave: clash }); A.doc.addEntities('x', [LINE(1)]);
+  await A.ui.saveBackDwg();
+  assert.deepEqual(A.saves[0].expect, { size: R2018.length, sha256: sha(R2018) });
+  assert.equal(A.saves.length, 1); assert.match(A.dialogs[0].title, /diskte değişmiş/); assert.equal(A.dialogs[0].buttons.length, 2);
+  assert.equal(A.doc.dirty, true); assert.equal(planInplace(A.doc, A.doc._dwgInplace).counts.add, 1); assert.equal(A.app.dwgSaved, undefined);
+  const B = await app0(R2018, { onSave: clash, pick: 'C:/x/benim.dwg', choose: (_t, bs) => bs.find((b) => /Farklı adla/.test(b)) }); B.doc.addEntities('x', [LINE(1)]);
+  await B.ui.saveBackDwg();
+  assert.equal(B.saves.length, 2); assert.equal(B.saves[1].path, null); assert.equal(B.saves[1].expect, undefined);
+  assert.equal(B.app.filePath, 'C:/x/benim.dwg'); assert.equal(B.doc.dirty, false);
+  // sonraki kayıt yeni dosyanın baytlarını bekler
+  B.doc.addEntities('x', [LINE(2)]); await B.ui.saveBackDwg();
+  assert.equal(B.saves[2].expect.sha256, sha(B.saves[1].data));
+});
+
+test('DXF kaydından sonra DWGSAVEBACK: kilit / izleme yolu DWG\'ye, sonraki DXF kaydında yine DXF\'e döner', async () => {
+  const { docPathOf } = await import('../src/checkout.js'); const { savePathNeedsRewrite } = await import('../src/ext-api.js');
+  const A = await app0(); A.app.savePath = 'C:/x/a.dxf'; assert.equal(docPathOf(A.app), 'C:/x/a.dxf');
+  A.doc.addEntities('x', [LINE(1)]); await A.ui.saveBackDwg(); assert.equal(docPathOf(A.app), 'C:/x/a.dwg');
+  savePathNeedsRewrite(A.app.savePath); assert.equal(docPathOf(A.app), 'C:/x/a.dxf');
 });

@@ -373,8 +373,11 @@ ipcMain.handle('open-path', async (_e, p) => {
   return null;
 });
 
-ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters, backup }) => {
+ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters, backup, expect }) => {
   let target = typeof p === 'string' && p && isTrusted(p) && SAVE_EXT.test(p) && savesafe.typeMatches(p, data) ? p : null; // Ü2.6: .dwg'ye yalnız DWG baytları
+  // Ü2.6: expect {size, sha256} — oluşturucunun bildiği son disk içeriği. Penceresiz yazımda dosya bundan farklıysa (başkası
+  // kaydetmiş) hiçbir şey yazılmaz, {conflict: true} döner. Pencerede seçilen hedefte işletim sisteminin üzerine yazma onayı geçerlidir.
+  const guarded = target && expect && typeof expect === 'object' ? keyOf(target) : null;
   if (!target) {
     // yol verilmemiş veya güvenilir değil: kullanıcı onayı (kaydetme penceresi) olmadan yazılmaz
     const safeName = typeof defaultName === 'string' ? path.basename(defaultName) : undefined;
@@ -391,11 +394,15 @@ ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters, ba
     target = g.target;
     if (!savesafe.typeMatches(target, data)) throw new Error(t('Dosya türü uzantıyla uyuşmuyor: {name}. DWG verisi yalnız .dwg, diğer veriler .dwg dışında bir uzantıyla kaydedilir; hiçbir şey yazılmadı.', { name: path.basename(target) }));
     // Ü2.8: geçici dosya + fsync + yeniden adlandırma; çizimde önce .bak (ISAVEBAK, oluşturucu backup:false verebilir)
-    let w = null;
-    const r = vclock.guardedWrite(fs, target, ME, () => { w = savesafe.safeWrite(fs, target, typeof data === 'string' ? data : Buffer.from(data), { backup: backup !== false }); },
-      { approved: g.approved, seen: beatSeen, key: path.resolve(target) });
+    let w = null, disk = null;
+    const r = vclock.guardedWrite(fs, target, ME, () => {
+      disk = guarded && keyOf(target) === guarded ? savesafe.diskState(fs, target, expect, data) : null;
+      if (disk === 'conflict' || disk === 'same') return; // 'same': dosyada zaten bu içerik var (.bak da ezilmez)
+      w = savesafe.safeWrite(fs, target, typeof data === 'string' ? data : Buffer.from(data), { backup: backup !== false });
+    }, { approved: g.approved, seen: beatSeen, key: path.resolve(target) });
     if (r.status === 'error') throw new Error(t('Dosya kilidi denetlenemedi ({error}); kaydedilmedi.', { error: r.error }));
     if (r.status !== 'written') continue;
+    if (disk === 'conflict') return { conflict: true, path: target };
     trust(target);
     noteSelfWrite(target);
     // .bak alınamadı ama çizim kaydedildi: oluşturucu uyarı gösterir (src/ext/savesafe.js)

@@ -27,6 +27,10 @@ PoC raporu `docs/arastirma/2026-12-21-dwg-poc.md`.
   sonraki kayıt yeni dosyaya gider, özgün dosyaya dokunulmaz. Web'de kayıt/indirme.
 - DWG ve DXF yolları ayrıdır: DWG kaydı yalnız `app.filePath`'i (ve yalnız `.dwg` ise) kullanır, DXF'in `app.savePath`'ini okumaz ve
   değiştirmez. Ana süreç de içeriği denetler: DWG baytları yalnız `.dwg` adıyla, diğer veriler yalnız başka uzantıyla yazılır.
+- Masaüstünde pencere açılmadan yazmadan hemen önce diskteki dosya denetlenir (boy + SHA-256). Çizimin dayandığı sürümle aynı değilse
+  (başka kullanıcı ya da program kaydetmiş) **üzerine yazılmaz**; yalnız "Farklı adla kaydet" sunulur. İçerik zaten aynıysa (değişiklik
+  yok) dosyaya ve `.bak`'a dokunulmaz.
+- DXF kaydından sonra DWG'ye yerinde kaydedilirse dosya kilidi ve dış değişiklik izleme DWG'ye döner (sonraki DXF kaydında DXF'e).
 - Kayıt sürerken çizim düzenlenebilir. Yazılan içerik kaydın başladığı andaki çizimdir; sonraki düzenlemeler "kaydedilmemiş" kalır,
   kullanıcı uyarılır ve bir sonraki kayıtta yazılır. Aynı anda tek kayıt çalışır; işçi 2 dk + MB başına 6 sn içinde yanıt vermezse
   kayıt iptal edilir.
@@ -40,6 +44,11 @@ PoC raporu `docs/arastirma/2026-12-21-dwg-poc.md`.
 | Model uzayına yeni LINE | evet | Var olan katman; renk ByLayer / ByBlock / ACI; çizgi tipi, kalınlık, ölçek ByLayer; XDATA ve VoltCAD verisi (tel no, kablo, oda…) yok; var olan varlıkların üstünde |
 | Model uzayındaki basit varlığın silinmesi | evet | LINE, POINT, CIRCLE, ARC, LWPOLYLINE, ELLIPSE, SPLINE, RAY, XLINE, SOLID, TRACE, 3DFACE, TEXT, MTEXT; tepkisi / uzantı sözlüğü olmayan; sahip bloğunda çizim sırası tablosu olmayan |
 | Başka her şey | hayır | Diğer türlerde değişiklik, yeni (LINE dışı) varlık, XDATA ya da VoltCAD verisi (tel no, kesit, kablo, oda, çapraz başvuru…) değişikliği, katman/blok/pafta/stil/başlık değişikliği, çizim sırası değişikliği |
+
+DWG'den gelen bir çizginin kopyası (COPY, OFFSET, TRIM, EXPLODE…) ya da kayıttan sonra geri alınan silinmiş çizgi **yeni LINE** sayılır.
+Özgün kayıtta gerçek renk, kalınlık (thickness), ByBlock/Continuous çizgi tipi, çizim stili, malzeme, gölge, görsel stil, XDATA, tepki ya da
+uzantı sözlüğü varsa eklenmez, kayıt reddedilir. Bu özelliklerin çoğunu DWG okuyucusu bildirmediği için kayıtlar açılışta ayrıca okunur ve
+sade olmayan varlıklar `_dwgRaw` alanıyla damgalanır (`src/dwg/inplace/audit.js`). Damga, özelliği sonradan değiştirseniz de kalır (güvenli taraf).
 
 "Hayır" durumunda yerinde kayıt **yapılmaz**: kullanıcı verisi sessizce kaybolmasın diye bildirim penceresi nedenleri listeler
 ve şu seçenekleri sunar: **Yedek yazıcıyla DWG (R2000) kaydet** (`DWGOUT` akışı, `docs/features/dwgwrite.md`), Ctrl+S'den
@@ -70,7 +79,10 @@ düşülür (hasarlı DWG yazılmaz):
    kadar farklı; kaynaktaki varlık tutamaçları (silinenler hariç) duruyor; düzenlenmeyen varlıkların dökümü aynı; değiştirilen
    ve eklenen LINE uç noktaları doğru.
 
-Eklenen LINE'ın katmanı ve rengi, değiştirilen LINE'ın uç nokta dışındaki alanları da karşılaştırılır. LibreDWG yüklenemezse ya da
+LibreDWG, R2000'de XDATA uygulama adının sonuna değişken bellek kalıntısı ekler. Dökümü farklı çıkan varlığın kaydı kendi okuyucumuzla
+karşılaştırılır: kayıt aynıysa (ya da yalnız zincir bağı değişmiş ve fark yalnız bu addaysa) ret nedeni sayılmaz (`report.unstable`).
+
+Eklenen LINE'ın katmanı ve rengi (gerçek renk dahil), değiştirilen LINE'ın uç nokta dışındaki alanları da karşılaştırılır. LibreDWG yüklenemezse ya da
 varlık dökümünü çıkaramazsa yazım yapılmaz. Eklemede AuxHeader'daki `$HANDSEED` kopyası bulunamazsa yazım yapılmaz.
 
 ## Mimari
@@ -78,6 +90,7 @@ varlık dökümünü çıkaramazsa yazım yapılmaz. Eklemede AuxHeader'daki `$H
 | Dosya | Görev |
 |---|---|
 | `src/dwg/inplace/source.js` | Açılışta özgün baytların kopyası (yalnız desteklenen sürümler, ≤ 128 MB) ve sürüm desteği |
+| `src/dwg/inplace/audit.js` | Açılış denetimi: okuyucunun bildirmediği özellikleri taşıyan varlıkları damgalar (ayrıştırma işçisinde) |
 | `src/dwg/inplace/plan.js` | Açılış anlık görüntüsü (tutamaç + kayıpsız içerik imzası) ve kayıt planı: VoltCAD değişiklikleri → DWG işlemleri |
 | `src/dwg/inplace/save.js` | Üretim girişi `saveInplace(src, ops, {lib})`: hep-ya-hiç uygula → yaz → iki aşamalı doğrulama |
 | `src/dwg/inplace/verify.js` | Kap denetimi ve LibreDWG denetimi |
@@ -121,6 +134,7 @@ girer; kullanıcı yedek seçeneklerde "DXF 2004" seçerse `false` döner ve mev
 
 ## Sınırlar
 
+- Diskte değişiklik denetimi yalnız masaüstündedir; web kaydetme penceresi / indirme kullanır.
 - Kâğıt uzayına ve bloklara ekleme yok (R2007+ `$PAPER_SPACE` tutamacı çözülmüyor; R2000'de motor destekli, plan kapsamı dışı).
 - Silinen varlığı tepkisiz gösteren başvurular (XRECORD, IDBUFFER, dizinler) aranmaz; AutoCAD AUDIT bunları raporlayabilir.
 - `TDUPDATE` ve AcDb:ObjFreeSpace güncellenmez.

@@ -8,6 +8,12 @@ test('docPathOf: kaydedilen yol açılandan önce gelir; yalnız DWG/DXF/VCAD', 
   assert.equal(docPathOf({ filePath: 'C:\\a\\x.dwg', savePath: null }), 'C:\\a\\x.dwg');
   assert.equal(docPathOf({ filePath: 'C:\\a\\x.dwg', savePath: 'C:\\a\\x_rev.dxf' }), 'C:\\a\\x_rev.dxf');
   assert.equal(docPathOf({ filePath: 'C:\\a\\p.vcad' }), 'C:\\a\\p.vcad');
+  // Ü2.6: DXF kaydından sonra DWG'ye yerinde kaydedildi → kilit / izleme DWG'de; yeni DXF kaydı ya da başka çizim → eski kural
+  const dw = { filePath: 'C:\\a\\x.dwg', savePath: 'C:\\a\\x.dxf', dwgSaved: { path: 'C:\\a\\x.dwg', savePath: 'C:\\a\\x.dxf' } };
+  assert.equal(docPathOf(dw), 'C:\\a\\x.dwg');
+  assert.equal(docPathOf({ ...dw, savePath: 'C:\\a\\y.dxf' }), 'C:\\a\\y.dxf');
+  assert.equal(docPathOf({ ...dw, dwgSaved: null }), 'C:\\a\\x.dxf');
+  assert.equal(docPathOf({ ...dw, filePath: 'C:\\a\\z.dwg' }), 'C:\\a\\x.dxf');
   assert.equal(docPathOf({ filePath: null, savePath: null }), null);
   assert.equal(docPathOf({ filePath: 'C:\\a\\resim.png' }), null);
   assert.equal(docPathOf(null), null);
