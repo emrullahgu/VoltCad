@@ -127,14 +127,17 @@ test('R2018 kabı: yeniden sayfalama + sıkıştırma; bölümler aynı, LibreDW
   }
 });
 
-test('R2018 düzenleme: tüm LINE uç noktaları değişir, diğer nesneler bayt bayt korunur, LibreDWG doğru okur', async () => {
+test('R2018 düzenleme: tüm LINE uç noktaları değişir + LINE ekle + POINT sil, diğer nesneler bayt bayt korunur, LibreDWG doğru okur', async () => {
   const L = await getLib();
   const r = await quiet(() => runInplaceChecks(R2018, { lib: L }));
   assert.equal(r.error, undefined);
   assert.ok(r.noop.sectionsIdentical); assert.ok(r.noop.reread.sameInventory);
   assert.equal(r.edit.modified, 68); assert.equal(r.edit.refused, 0);
-  assert.equal(r.edit.preserved, 474 - 68); assert.equal(r.edit.unexpected, 0); assert.ok(r.edit.crcOk);
-  assert.deepEqual(r.reread.delta, {});
+  assert.equal(r.edit.added, 1); assert.equal(r.edit.removed, 1);
+  // yeniden yazılan: 68 LINE + model uzayı blok kaydı; 1 silindi
+  assert.equal(r.edit.rewritten, 69); assert.equal(r.edit.preserved, 474 - 69 - 1); assert.equal(r.edit.unexpected, 0); assert.equal(r.edit.missing, 0); assert.ok(r.edit.crcOk);
+  assert.equal(r.edit.handseed, 0x9BE); assert.equal(r.edit.auxOffset, 85);
+  assert.deepEqual(r.reread.delta, { LINE: 1, POINT: -1 }); assert.ok(r.reread.deltaAsExpected); assert.ok(r.reread.addedOk); assert.ok(r.reread.removedOk);
   assert.ok(r.reread.linesOk > 0); assert.equal(r.reread.linesBad, 0); assert.equal(r.reread.othersDiff, 0);
 });
 
@@ -144,17 +147,20 @@ test('R2018: LINE olmayan nesne LINE gibi düzenlenmez', () => {
   assert.throws(() => s.modifyLine(h, () => {}), /LINE değil/);
 });
 
-test('özellik bayrağı: kapalıyken openInplace reddeder; sürüm yetenek tablosu', () => {
-  assert.equal(inplaceEnabled({}), false);
+test('kapatma anahtarı: varsayılan açık, yalnız \'0\' kapatır; sürüm yetenek tablosu', () => {
+  assert.equal(inplaceEnabled({}), true);
   assert.equal(inplaceEnabled({ VOLTCAD_DWG_INPLACE: '1' }), true);
-  const prev = process.env.VOLTCAD_DWG_INPLACE; delete process.env.VOLTCAD_DWG_INPLACE;
-  try { assert.throws(() => openInplace(R2000), /kapalıdır/); } finally { if (prev != null) process.env.VOLTCAD_DWG_INPLACE = prev; }
+  assert.equal(inplaceEnabled({ VOLTCAD_DWG_INPLACE: '0' }), false);
+  const prev = process.env.VOLTCAD_DWG_INPLACE; process.env.VOLTCAD_DWG_INPLACE = '0';
+  try { assert.throws(() => openInplace(R2000), /kapatılmış/); } finally { if (prev != null) process.env.VOLTCAD_DWG_INPLACE = prev; else delete process.env.VOLTCAD_DWG_INPLACE; }
   assert.ok(openInplace(R2000, { force: true }) instanceof InplaceR2000);
   assert.ok(openInplace(R2018, { force: true }) instanceof InplaceR2010);
   const r2007 = R2000.slice(0, 64); r2007.set([0x41, 0x43, 0x31, 0x30, 0x32, 0x31]);
   assert.throws(() => openInplace(r2007, { force: true }), /Desteklenmeyen DWG sürümü/);
   assert.equal(CAPABILITIES.AC1015.add, true);
   assert.equal(CAPABILITIES.AC1032.edit, true);
+  assert.equal(CAPABILITIES.AC1032.add, true); assert.equal(CAPABILITIES.AC1032.remove, true); assert.equal(CAPABILITIES.AC1032.tested, true);
+  assert.equal(CAPABILITIES.AC1024.tested, false);
   assert.equal(CAPABILITIES.AC1021.container, null);
 });
 

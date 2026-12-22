@@ -875,4 +875,16 @@ export function registerPackPart(p) {
   if (!p || !p.key || typeof p.build !== 'function') return;
   const i = registry.packParts.findIndex((x) => x.key === p.key);
   if (i >= 0) registry.packParts[i] = p; else registry.packParts.push(p);
+// --- Ürünleşme Ü2.6: DWG yerinde kayıt — kayıt işleyicisi ---
+//   registerSaveHandler(fn)   fn({saveAs, format, doc, app}) → Promise<boolean>; true: kaydı işleyici yaptı (DXF yazılmaz).
+//       src/ext/dwginplace.js kaydeder: DWG'den açılan çizim özgün DWG sürümüyle yerinde kaydedilir; desteklenmezse yedek yazıcı.
+//   runSaveHandlers(ctx)      main.js kayıt girişinden çağrılır (tek satırlık bağlantı noktası, docs/features/dwg-yerinde.md);
+//       ilk true dönen işleyicide durur. Hatalı işleyici yok sayılır (false sayılır).
+registry.saveHandlers = registry.saveHandlers || [];
+export function registerSaveHandler(fn) { registry.saveHandlers.push(fn); return () => { const i = registry.saveHandlers.indexOf(fn); if (i >= 0) registry.saveHandlers.splice(i, 1); }; }
+export async function runSaveHandlers(ctx = {}) {
+  for (const fn of registry.saveHandlers) {
+    try { if (await fn(ctx)) return true; } catch (err) { console.warn('Kayıt işleyicisi hatası', err); }
+  }
+  return false;
 }

@@ -12,6 +12,8 @@ import { readDxfText, scanDxfPass, extractDwgAcis } from './dxfpass.js';
 import { sourceInfo, sourceRejectReason } from './dxf/sourcedoc.js'; // u2-3-dxf-yama
 import { gcFromLibredwg } from './gcdxf.js';
 import { xrefInfoFromLibredwg } from './xref.js';
+import { dwgSourceOf } from './dwg/inplace/source.js'; // Ü2.6: özgün DWG baytları (yerinde kayıt)
+import { stampRaw } from './dwg/inplace/audit.js'; // Ü2.6: okuyucunun bildirmediği özellikler
 import { dxfUserInts } from './sysvars.js'; // d2x/actrec
 import { applyDxfPlotProps } from './plot/layerprops.js'; // Ü4.6: katman 290, saydamlık 440 / 1071
 import { N_ } from './i18n.js';
@@ -76,6 +78,7 @@ export function parseDrawing(lib, consts, name, buffer) {
   let pass = null;
   if (text) { try { pass = scanDxfPass(text); } catch { pass = null; } } // d2/dxfpass: bilinmeyen veri (XDATA, uzantı sözlüğü, ham varlık)
   const srcDxf = text ? sourceDxf(text) : null; // u2-3-dxf-yama: kaynak belge (kayıtta değişmeyen her şey aynen yazılır)
+  const dwgSource = isDxf ? null : dwgSourceOf(buffer); // Ü2.6: yerinde kayıt için özgün bayt kopyası (okumadan önce)
   const ptr = lib.dwg_read_data(buffer, isDxf ? Dwg_File_Type.DXF : Dwg_File_Type.DWG);
   if (ptr == null) throw new Error(N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).'));
   let version = '';
@@ -118,6 +121,10 @@ export function parseDrawing(lib, consts, name, buffer) {
   if (userInts) Object.assign(out.header, userInts);
   // u2-9-shx-font: TrueType aile adı (STYLE XDATA) libredwg-web'den gelmez; DXF geçiş taramasından eklenir
   if (pass?.styleFonts) for (const s of out.styles) { const f = s?.name && pass.styleFonts[String(s.name).trim().toUpperCase()]; if (f) { s.ttfFamily = f.family; s.ttfFlags = f.flags; } }
+  if (dwgSource) {
+    out.dwgSource = dwgSource; // Ü2.6: src/ext/dwginplace.js yükleme kancası saklar
+    if (dwgSource.bytes) { try { stampRaw(dwgSource.bytes, [out.entities, ...out.blocks.map((b) => b.entities)]); } catch { /* kap çözülemedi: yerinde kayıt da aynı nedenle reddedilir */ } }
+  }
   const cycles = blockCycles(out.blocks);
   if (cycles.length) out.warnings = cycles.map((c) => ({ code: 'blockCycle', blocks: c })); // ana taraf uyarı gösterir
   return out;

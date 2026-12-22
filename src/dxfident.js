@@ -247,7 +247,7 @@ export function planHandles(doc, P, seed) {
 // ---------------------------------------------------------------- normalleştirilmiş içerik özeti
 
 // Kimlik/dosya düzenine ait, içerik sayılmayan alanlar (her düzeyde)
-const VOLATILE = new Set(['handle', 'uid', 'xdata', '_pass', '_vcx', 'ownerBlockRecordSoftId', 'ownerBlockRecordHardId', 'ownerDictionaryHardId',
+const VOLATILE = new Set(['handle', 'uid', 'xdata', '_pass', '_vcx', '_dwgRaw', 'ownerBlockRecordSoftId', 'ownerBlockRecordHardId', 'ownerDictionaryHardId',
   'ownerDictionarySoftId', 'ownerHandle', 'ownerSoftId', 'ownerHardId', 'reactors', 'softPointers', 'hardPointers', 'isInPaperSpace', 'acisSat']);
 // yalnız üst düzeyde atlanan alanlar (libredwg-web'in WASM işaretçisi 'data', VoltCAD öğe kimliği 'id')
 const VOLATILE_TOP = new Set(['data', 'id']);

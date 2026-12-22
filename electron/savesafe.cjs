@@ -28,6 +28,29 @@ function bakPathFor(file) {
   return /^\.dwg$/i.test(ext) ? file.slice(0, -ext.length) + '.bak' : file + '.bak';
 }
 
+/** Veri DWG mi (ilk 6 bayt sürüm dizgisi: AC1012 … AC1032) */
+function isDwgData(data) {
+  if (typeof data === 'string' || !data) return false;
+  const b = data instanceof ArrayBuffer ? new Uint8Array(data) : data;
+  return b.length > 6 && /^AC1\d{3}$/.test(String.fromCharCode(...Array.from({ length: 6 }, (_, i) => b[i])));
+}
+/** Uzantı ile içerik uyuyor mu: .dwg yalnız DWG baytları, DWG baytları yalnız .dwg (DXF metni DWG'nin, DWG DXF'in üzerine yazılmaz) */
+const typeMatches = (file, data) => /\.dwg$/i.test(String(file || '')) === isDwgData(data);
+
+/**
+ * Diskteki dosya beklenen içerikte mi (Ü2.6 DWG yerinde kayıt): 'missing' (dosya yok) | 'same' (yazılacak veriyle aynı) |
+ * 'known' (expect ile aynı: üzerine yazılabilir) | 'conflict' (başka içerik). Boy + SHA-256; dosya saatine güvenilmez
+ * (ağ sürücüsü, bulut eşitlemesi). Dosya var ama okunamıyorsa hata verir: denetlenemeyen dosyanın üzerine yazılmaz.
+ */
+function diskState(fsx, file, expect, data) {
+  let cur;
+  try { cur = fsx.readFileSync(file); } catch (e) { if (e && e.code === 'ENOENT') return 'missing'; throw e; }
+  const next = typeof data === 'string' ? Buffer.from(data) : Buffer.from(data.buffer || data, data.byteOffset || 0, data.byteLength);
+  const known = cur.length === expect.size && require('node:crypto').createHash('sha256').update(cur).digest('hex') === String(expect.sha256).toLowerCase();
+  if (cur.equals(next)) return 'same';
+  return known ? 'known' : 'conflict';
+}
+
 /** Yeniden adlandırma: Windows'ta virüs tarayıcısı / eşitleme kısa süre tutabilir — birkaç kez dener */
 function renameRetry(fsx, from, to, tries = 5) {
   for (let i = 0; ; i++) {
@@ -229,7 +252,7 @@ function dwlDrop(fsx, h) {
 }
 
 module.exports = {
-  isDrawing, bakPathFor, safeWrite, writeSynced, renameRetry,
+  isDrawing, isDwgData, typeMatches, diskState, bakPathFor, safeWrite, writeSynced, renameRetry,
   dwlPathFor, dwl2PathFor, formatDwl, formatDwl2, parseDwl, parseDwl2, dwlDate, encodeAnsi, decodeText,
   probeHeld, dwlStatus, dwlAsLockInfo, dwlHold, dwlDrop, UV_FS_O_EXLOCK,
 };

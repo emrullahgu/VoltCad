@@ -120,12 +120,13 @@ export class InplaceR2000 {
     this.replace = new Map(); this.add = []; this.remove = new Set();
     this.handseed = this.doc.handseed.value;
     this.log = [];
+    this._addIdx = new Map(); this._journal = []; this._depth = 0;
   }
   /** Geçerli (değişmiş olabilecek) kayıt */
   rec(h) {
     if (this.remove.has(h)) return null;
     if (this.replace.has(h)) return this.replace.get(h);
-    const added = this.add.find((a) => a.h === h); if (added) return added.rec;
+    const added = this._addIdx.get(h); if (added) return added.rec;
     return this.doc.objects.get(h)?.rec || null;
   }
   open(h) {
@@ -135,9 +136,13 @@ export class InplaceR2000 {
     const isEntity = p.type >= 500 ? !!this.doc.classes[p.type]?.entity : ENTITY_TYPES.has(p.type);
     return openRecord(rec, typeKey(this.doc, p.type), h, { isEntity });
   }
+  /** Geri alma günlüğü: her değişiklik tersini kaydeder; atomic hata alırsa yalnız kendi değişikliklerini geri sarar (tüm durumu kopyalamaz) */
+  _do(undo) { if (this._depth) this._journal.push(undo); }
   put(h, rec) {
-    const added = this.add.find((a) => a.h === h);
-    if (added) added.rec = rec; else this.replace.set(h, rec);
+    const a = this._addIdx.get(h);
+    if (a) { const old = a.rec; a.rec = rec; this._do(() => { a.rec = old; }); return; }
+    const had = this.replace.has(h), old = this.replace.get(h);
+    this.replace.set(h, rec); this._do(() => { if (had) this.replace.set(h, old); else this.replace.delete(h); });
   }
   /** Yalnız tutamaç başvurularını değiştir: {anahtar: yeni mutlak tutamaç} (ilk eşleşen anahtar) */
   setRefs(h, changes) {
@@ -228,11 +233,13 @@ export class InplaceR2000 {
   }
   /** Değişiklikleri hep-ya-hiç uygula: fn hata verirse oturum (replace/add/remove/handseed/log) önceki hâline döner */
   atomic(fn) {
-    const snap = { replace: new Map(this.replace), add: this.add.map((a) => ({ ...a })), remove: new Set(this.remove), handseed: this.handseed, log: this.log.length };
+    const mark = this._journal.length, seed = this.handseed, log = this.log.length;
+    this._depth++;
     try { return fn(); } catch (err) {
-      this.replace = snap.replace; this.add = snap.add; this.remove = snap.remove; this.handseed = snap.handseed; this.log.length = snap.log;
+      while (this._journal.length > mark) this._journal.pop()();
+      this.handseed = seed; this.log.length = log;
       throw err;
-    }
+    } finally { if (!--this._depth) this._journal.length = 0; }
   }
   /**
    * Yeni LINE ekle (blok kaydının — varsayılan model uzayı — zincirinin sonuna). layer: katman tutamacı (verilmezse son varlığın katmanı).
@@ -250,7 +257,7 @@ export class InplaceR2000 {
     const lastInfo = last ? this.open(last) : null;
     if (lastInfo && (!lastInfo.o || !(lastInfo.complete || lastInfo.partial) || (!lastInfo.o.nolinks && !lastInfo.refs.some((r) => r.key === 'next')))) throw new Error(N_('Son varlık çözülemiyor; ekleme yapılamadı'));
     const lay = layer || lastInfo?.o?.layer;
-    if (!lay) throw new Error(N_('Katman tutamacı belirlenemedi'));
+    if (!lay || !this.rec(lay) || parseRecord(this.rec(lay), 0).type !== T.LAYER) throw new Error(N_('Katman tutamacı belirlenemedi'));
     return this.atomic(() => {
       const h = this.handseed++;
       const o = { eed: [], picture: 0, entmode, numReactors: 0, nolinks: 0, color, ltscale: 1, ltflags: 0, psflags: 0, invisible: 0, lw: 29,
@@ -261,7 +268,8 @@ export class InplaceR2000 {
       const hw = new BitWriter(32);
       if (entmode === 0) hw.H(4, block);
       hw.H(3, 0); hw.H(4, o.prev); hw.H(4, 0); hw.H(5, lay);
-      this.add.push({ h, rec: finishRecord(w, rlPos, hw) });
+      const a = { h, rec: finishRecord(w, rlPos, hw) }; this.add.push(a); this._addIdx.set(h, a);
+      this._do(() => { this.add.splice(this.add.lastIndexOf(a), 1); this._addIdx.delete(h); });
       if (last) this.setRefs(last, { next: h });
       this.setRefs(block, { lastEnt: h, ...(last ? {} : { firstEnt: h }) });
       this.log.push({ op: 'add', h, type: 'LINE' });
@@ -288,8 +296,13 @@ export class InplaceR2000 {
       if (bh.o.firstEnt === h) bc.firstEnt = next || 0;
       if (bh.o.lastEnt === h) bc.lastEnt = prev || 0;
       if (Object.keys(bc).length) this.setRefs(owner, bc);
-      const added = this.add.findIndex((a) => a.h === h);
-      if (added >= 0) this.add.splice(added, 1); else { this.remove.add(h); this.replace.delete(h); }
+      const a = this._addIdx.get(h);
+      if (a) { const i = this.add.indexOf(a); this.add.splice(i, 1); this._addIdx.delete(h); this._do(() => { this.add.splice(i, 0, a); this._addIdx.set(h, a); }); }
+      else {
+        const had = this.replace.has(h), old = this.replace.get(h);
+        this.remove.add(h); this.replace.delete(h);
+        this._do(() => { this.remove.delete(h); if (had) this.replace.set(h, old); });
+      }
       this.log.push({ op: 'delete', h });
     });
   }
