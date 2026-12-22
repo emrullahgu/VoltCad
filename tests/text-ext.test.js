@@ -37,7 +37,7 @@ class El {
 const body = new El('body'); body.isConnected = true;
 const docListeners = {};
 globalThis.document = {
-  querySelector: () => null, querySelectorAll: () => [], createElement: (t) => new El(t), head: new El('head'), body, activeElement: null,
+  querySelector: () => null, getElementById: () => null, querySelectorAll: () => [], createElement: (t) => new El(t), head: new El('head'), body, activeElement: null,
   addEventListener: (t, f) => { (docListeners[t] ||= []).push(f); }, removeEventListener: (t, f) => { docListeners[t] = (docListeners[t] || []).filter((x) => x !== f); },
 };
 globalThis.window = { innerWidth: 1200, innerHeight: 800, addEventListener() {}, removeEventListener() {} };

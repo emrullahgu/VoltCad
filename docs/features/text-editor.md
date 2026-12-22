@@ -94,6 +94,7 @@ Seçenekler (arama metni dışında) bu cihazda `localStorage` `vc.find.opts` an
 - Blok grafikli (DXF'ten gelen `*D…` bloklu) ölçülerin metni çift tıkla düzenlenmez (blok yeniden üretilmez); Özellikler açılır.
 - Dinamik sütun (yüksekliğe göre akış), sütunların DXF/DWG'ye yazımı (DXF 75/76/48/49) bu birimde yok: değerler
   nesnede tutulur, yazıcı desteği dosya uyumluluğu işinin konusudur.
+- Tek satırlı TEXT içindeki `%%u` / `%%o` çizgileri düzenlemede korunur ama ekranda çizilmez (MTEXT `\L` `\O` çizilir).
 - Kalın yazı ekranda ve SVG'de gösterilir; PDF çıktısı kalın yazı tipini ayrıca seçmez.
 - Yazı tipi listesi çizimdeki TrueType stilleri ve birkaç yaygın yazı tipidir; sistem yazı tiplerini taramaz.
 - Ana pencerenin eski "Bul" sekmesi (`main.js renderFind`) MTEXT'te ham dizge üzerinde değiştirir; bağlantı noktası

@@ -62,7 +62,7 @@ const CSS = `
 .vc-mte-bar{display:flex;flex-wrap:wrap;gap:3px;align-items:center}
 .vc-mte-bar button{min-width:28px;height:28px;border:1px solid var(--line,#2e3542);background:var(--bg3,#232833);border-radius:5px;cursor:pointer;padding:0 6px}
 .vc-mte-bar button.on{background:var(--accent,#2f7cf6);color:#fff}
-.vc-mte-bar input,.vc-mte-bar select{height:28px;background:var(--bg,#14171c);color:inherit;border:1px solid var(--line,#2e3542);border-radius:5px}
+.vc-mte-bar input,.vc-mte-bar select{width:auto;padding:0 6px;font-size:12px;height:28px;background:var(--bg,#14171c);color:inherit;border:1px solid var(--line,#2e3542);border-radius:5px}
 .vc-mte-bar .sep{width:1px;height:22px;background:var(--line,#2e3542);margin:0 3px}
 .vc-mte textarea{width:100%;min-height:90px;resize:vertical;background:var(--bg,#14171c);color:inherit;border:1px solid var(--line,#2e3542);border-radius:6px;padding:6px;font:inherit;line-height:1.35}
 .vc-mte-prev{max-height:160px;overflow:auto;background:#fff;color:#000;border-radius:6px;padding:6px;line-height:1.4;white-space:pre-wrap;word-break:break-word}
