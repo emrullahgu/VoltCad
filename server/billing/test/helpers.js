@@ -41,7 +41,9 @@ export function fakeFetch(routes = {}) {
     const h = routes[key];
     if (!h) return new Response(JSON.stringify({ error: { code: 'not_found' }, status: 'failure', errorCode: 'NOT_FOUND' }), { status: 404 });
     const r = typeof h === 'function' ? await h({ body, url: u, headers: init.headers }) : h;
-    return new Response(JSON.stringify(r.json ?? r), { status: r.status ?? 200 });
+    // { status, json } sarmalayıcısı ya da doğrudan JSON gövdesi (iyzico gövdelerinde "status":"success" alanı vardır)
+    const wrapped = r && typeof r === 'object' && 'json' in r;
+    return new Response(JSON.stringify(wrapped ? r.json : r), { status: wrapped ? (r.status ?? 200) : 200 });
   };
   fn.calls = calls;
   fn.routes = routes;
