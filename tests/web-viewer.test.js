@@ -423,6 +423,13 @@ test('durum çubuğu özelleştirme menüsü görüntüleyicinin gizlediği dü�
   assert.equal(customizable(STATUS_ITEMS, undefined), STATUS_ITEMS, 'tam düzenleyicide hepsi');
 });
 
+test('görüntüleyici palet rayında yalnız görüntüleme panelleri kalır', () => {
+  const css = fs.readFileSync(new URL('../src/viewer/app.js', import.meta.url), 'utf8');
+  const rule = css.split('\n').find((l) => l.includes('.dock-rail'));
+  assert.ok(rule?.includes('display: none'));
+  assert.deepEqual([...rule.matchAll(/:not\(\[data-pid="([\w-]+)"\]\)/g)].map((m) => m[1]), ['layers', 'props', 'find', 'cmd']);
+});
+
 test('public/ süzgeci: yalnız sözleşme klasörü dışarıda', () => {
   for (const f of ['legal', 'legal/index.html', 'legal/en/kunye.html', './legal/kunye.html', 'legal\\en\\kunye.html']) assert.equal(isExcludedPublic(f), true, f);
   for (const f of ['favicon.svg', 'wasm/legal.wasm', 'legality.txt', 'icons/a.png', '']) assert.equal(isExcludedPublic(f), false, f);

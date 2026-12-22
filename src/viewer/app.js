@@ -40,7 +40,8 @@ body.voltcad-viewer [data-toggle="otrack"], body.voltcad-viewer [data-toggle="dy
 body.voltcad-viewer [data-toggle="ortho"], body.voltcad-viewer [data-xtoggle="pick"], body.voltcad-viewer [data-xtoggle="qp"],
 body.voltcad-viewer [data-xtoggle="ws"],
 body.voltcad-viewer .vc-qp, body.voltcad-viewer #stAnno,
-body.voltcad-viewer .tabs .tab:not([data-tab="layers"]):not([data-tab="props"]):not([data-tab="find"]) { display: none !important; }
+body.voltcad-viewer .tabs .tab:not([data-tab="layers"]):not([data-tab="props"]):not([data-tab="find"]),
+body.voltcad-viewer :is(.dock-rail, .dock-tabs, .dock-strip) [data-pid]:not([data-pid="layers"]):not([data-pid="props"]):not([data-pid="find"]):not([data-pid="cmd"]) { display: none !important; }
 body.voltcad-viewer #tab-props input, body.voltcad-viewer #tab-props select, body.voltcad-viewer #tab-props textarea,
 body.voltcad-viewer #tab-props button { pointer-events: none; }
 .vw-links { display: flex; gap: 8px; align-items: center; }
