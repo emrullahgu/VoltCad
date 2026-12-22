@@ -209,13 +209,13 @@ test('pdfOptions: model ve pafta, stil tablosu (yerleşik ve kayıtlı), PDF bay
   const pd = doc.paperDoc(L);
   const lim = layoutLimitsOf(L, pd);
   assert.deepEqual(lim, [0, 0, 420, 297]);
-  const PL = pdfOptions(doc, layoutDefault({ paper: 'A3' }), { layout: { name: 'P1', limits: lim, paperDoc: pd, viewports: L.viewports }, modelDoc: doc, unitMm: 1, layoutUnitMm: 1 });
+  const PL = pdfOptions(doc, layoutDefault({ paper: 'A3' }), { layout: { name: 'P1', limits: lim, paperDoc: pd, viewports: L.viewports }, modelDoc: doc, unitMm: 1 });
   assert.equal(PL.doc, pd); assert.equal(PL.opts.fitPad, 0); assert.equal(PL.opts.noFrame, true); assert.equal(PL.opts.title, null); assert.equal(PL.opts.margin, 0);
   assert.equal(PL.layout.clipped, false); assert.equal(PL.layout.N, 1);
   const pgL = await plotPage(PL.doc, PL.opts);
   assert.match(pgL.content, / re W n/); // pencere kırpması
   // paftada "Tümü": kâğıt belgesi + pencereler (model kapsamı değil); kâğıt alanını en son çiz
-  const ctxL = { layout: { name: 'P1', limits: lim, paperDoc: pd, viewports: L.viewports }, modelDoc: doc, unitMm: 1, layoutUnitMm: 1 };
+  const ctxL = { layout: { name: 'P1', limits: lim, paperDoc: pd, viewports: L.viewports }, modelDoc: doc, unitMm: 1 };
   const PE = pdfOptions(doc, normalizePageSetup({ area: 'extents', paperspaceLast: true }), ctxL);
   assert.equal(PE.doc, pd); assert.ok(PE.opts.layout); assert.equal(PE.opts.paperLast, true); assert.equal(PE.opts.title, null);
 });
@@ -265,18 +265,19 @@ function drive(answers, { setup = defaultPageSetup(), layoutName = null, ctx = {
 }
 
 test('-PLOT: kısa yol (Enter ile varsayılanlar) ve ayrıntılı yapılandırma', () => {
-  const short = drive(['', '', '', '']);
+  const short = drive(['', '', '', '', '', '', '']); // ayrıntı, pafta, sayfa ayarı, cihaz, dosya adı, kaydet, çizdir
   assert.equal(short.done, true);
   assert.equal(short.st.detailed, false); assert.equal(short.st.proceed, true); assert.equal(short.st.setup.device, 'pdf');
-  const d = drive(['E', '', 'HP', 'A1', 'M', 'D', 'H', 'P', [0, 0], [100, 50], '1:50', '5,7', 'E', 'grayscale.ctb', 'E', 'E', 'T', 'E', 'E']);
+  const d = drive(['E', '', 'HP', 'A1', 'M', 'D', 'H', 'P', [0, 0], [100, 50], '1:50', '5,7', 'E', 'grayscale.ctb', 'E', 'T', 'H', 'E', 'E']);
   assert.equal(d.done, true, JSON.stringify(d.log.filter((x) => !x.res.ok)));
   const s = d.st.setup;
   assert.equal(s.device, 'printer:HP'); assert.equal(s.paper, 'A1'); assert.equal(s.landscape, false); assert.equal(s.upsideDown, false);
   assert.equal(s.area, 'window'); assert.deepEqual(s.window, [0, 0, 100, 50]); assert.equal(s.scale, 50); assert.equal(s.center, false); assert.deepEqual(s.offset, [5, 7]);
-  assert.equal(s.styleTable, 'grayscale.ctb'); assert.equal(s.plotLw, true); assert.equal(s.lwScale, true); assert.equal(s.shade, 'wireframe');
+  assert.equal(s.styleTable, 'grayscale.ctb'); assert.equal(s.plotLw, true); assert.equal(s.shade, 'wireframe');
   assert.equal(d.st.save, true); assert.equal(d.st.proceed, true);
   // İngilizce (evrensel) anahtar sözcükler, özel kâğıt, Sığdır, Ortala, hata ve [?]
-  const e = drive(['_Yes', '?', 'Model', 'nope', 'svg', '?', '600x900', '_Millimeters', '_Landscape', '_No', '_Extents', '_Fit', '_Center', '_No', '_No', '_No', '_Wireframe', '_No', '_No']);
+  const e = drive(['_Yes', '?', 'Model', 'nope', 'svg', '?', '600x900', '_Millimeters', '_Landscape', '_No', '_Extents', '_Fit', '_Center', '_No', '_No', '_Wireframe', 'C:\\cikti\\kat 1', '_No', '_No']);
+  assert.equal(e.st.file, 'C:\\cikti\\kat 1.svg');
   assert.equal(e.done, true);
   assert.deepEqual(e.log.find((x) => x.key === 'layout').res.list, ['Model', 'P1']);
   assert.ok(e.log.find((x) => x.key === 'device' && x.res.error));
@@ -348,7 +349,7 @@ test('src/ext/plot.js: komut kayıtları, .vcad kancası, DWG katman yazdırma b
   hook.load(doc2, undefined);
   assert.equal(doc2._pageSetups, undefined);
   // yükleme kancası: libredwg plotFlag 0 → L.plot = false; okuyucu PLOTSETTINGS verirse pafta ayarı
-  const doc3 = sampleDoc();
+  const doc3 = sampleDoc(); doc3.name = 'a.dwg';
   doc3.addLayer('KAPALI', '#fff');
   const db = { layers: [{ name: 'KAPALI', plotFlag: 0 }, { name: 'GORUNUR', plotFlag: 1 }], layouts: [{ name: 'P1', pageName: '', printer: 'None', plotFlags: 16, paperSize: 'ISO_full_bleed_A1_(841.00_x_594.00_MM)', paperW: 841, paperH: 594, plotType: 5, scaleType: 16 }] };
   for (const fn of registry.loadHooks) fn(db, doc3);
