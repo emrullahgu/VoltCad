@@ -320,12 +320,18 @@ export const BUILTIN_SYSVARS = {
     set: (v, c) => { if (c.editor) c.editor.apbox = !!v; drafting(c); request(c); },
     normalize: (v) => (toNumber(v) ? 1 : 0),
   },
+  // Ü1.5: DYNMODE bitleri 1 işaretçi girişi, 2 boyut girişi (3 ikisi); eksi değer F12 ile geçici kapalı (AutoCAD).
+  // Bitler editor.dynBits'te, açık/kapalı editor.dyn'de (F12 düğmesi). 0 her şeyi kapatır; F12 yeniden 3 ile açar.
   DYNMODE: {
-    type: 'int', scope: 'registry', desc: t('Dinamik giriş (DYN): 0 kapalı, 1–3 açık; eksi değer geçici kapalı'), default: 3,
-    get: (c) => (c.editor ? (c.editor.dyn ? 3 : -3) : undefined),
-    set: (v, c) => { if (c.editor) c.editor.dyn = v > 0; drafting(c); },
+    type: 'int', scope: 'registry', desc: t('Dinamik giriş (DYN): 0 kapalı, 1 işaretçi girişi, 2 boyut girişi, 3 ikisi; eksi değer geçici kapalı (F12)'), default: 3,
+    get: (c) => { const ed = c.editor; if (!ed) return undefined; const b = ed.dynBits ?? 3; return ed.dyn ? b || 3 : b ? -b : 0; },
+    set: (v, c) => { const ed = c.editor; if (ed) { ed.dynBits = Math.abs(v); ed.dyn = v > 0; } drafting(c); request(c); },
     normalize: (v) => { const n = toNumber(v); if (!(Number.isInteger(n) && n >= -3 && n <= 3)) throw new Error(t('DYNMODE -3…3 arası tam sayı olmalı')); return n; },
   },
+  DYNPROMPT: { type: 'int', scope: 'registry', init: 1, values: [0, 1], desc: t('Dinamik girişte istem ve seçenekler imleç yanında (0 kapalı, 1 açık)') },
+  DYNPICOORDS: { type: 'int', scope: 'registry', init: 0, values: [0, 1], desc: t('İşaretçi girişinde ikinci nokta: 0 göreli (@ varsayılır), 1 mutlak') },
+  DYNPIFORMAT: { type: 'int', scope: 'registry', init: 0, values: [0, 1], desc: t('İşaretçi girişi biçimi (boyut girişi kapalıyken ikinci nokta): 0 kutupsal, 1 kartezyen') },
+  DYNDIGRIP: { type: 'int', scope: 'registry', init: 31, min: 0, max: 31, desc: t('Tutamaçla uzatmada gösterilen boyut alanları (bit maskesi: 1 sonuç boyutu, 2 uzunluk değişimi, 4 sonuç açısı, 8 açı değişimi, 16 yay yarıçapı)') },
   // Ü1.8: F7 yalnız ızgara görüntüsü (yakalama F9 / SNAPMODE)
   GRIDMODE: {
     type: 'int', scope: 'drawing', desc: t('Izgara görünümü (0 kapalı, 1 açık; F7)'), values: [0, 1],

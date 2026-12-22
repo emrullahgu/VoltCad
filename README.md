@@ -96,6 +96,7 @@ Aşağıdaki modüller `src/ext/*.js` eklentileri olarak otomatik yüklenir (kay
 | Dosya kilidi ve dış değişiklik algılama (masaüstü) | otomatik | [checkout](docs/features/checkout.md) |
 | Polar izleme ve nesne yakalama izleme (OTRACK), PolarSnap, F9 yakalama / F7 ızgara (Ü1.8) | F10, F11, F9, F7, F8, `SNAP`, `GRID`, `ORTHO`, `POLARANG`, `POLARMODE` | [polar-otrack](docs/features/polar-otrack.md) |
 | Komut satırı otomatik tamamlama (komut, LISP, değişken, blok, katman; orta-dize), AutoCorrect, Yukarı/Aşağı geçmişi, F2 geçmiş penceresi, komut günlüğü (Ü1.4) | F2, `INPUTSEARCHOPTIONS`, `COPYHIST`, `LOGFILEON`, `AUTOCOMPLETEMODE` | [komutsatiri-tamamlama](docs/features/komutsatiri-tamamlama.md) |
+| Dinamik giriş: imleç yanında istem, X/Y ve uzunluk/açı alanları, Tab kilidi, göreli ikinci nokta (`#` mutlak), `<45` açı geçersiz kılma, ↓ seçenek listesi (Ü1.5) | F12, `DYNMODE`, `DYNPROMPT`, `DYNPICOORDS`, `DYNPIFORMAT` | [dynamic-input](docs/features/dynamic-input.md) |
 
 ## Dalga 2 modülleri
 

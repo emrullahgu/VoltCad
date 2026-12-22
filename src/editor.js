@@ -19,6 +19,7 @@ import { rightClickAction, SHORTCUTMENU_DEFAULT, SHORTCUTMENUDURATION_DEFAULT } 
 import * as S from './snaps.js';
 import * as TR from './tracking.js'; // Ü1.8: polar / OTRACK / PolarSnap / ızgara yakalaması
 import { prompt as askPrompt, promptTool, activeSpec, specOptions } from './prompt.js'; // Ü1.2: yapılandırılmış istem
+import { parseAngleOverride, lockPoint, dynFlags, dynShowsLenAng } from './cmdline/dyn.js'; // Ü1.5: açı geçersiz kılma, DYN alan kilidi
 
 const UNIT_NAMES = { 0: '', 1: 'in', 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm', 7: 'km' };
 const fmt = (v, d = 3) => (Math.abs(v) >= 1e6 ? v.toExponential(4) : (+v.toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
@@ -215,6 +216,7 @@ export class Editor {
     if (this.tool) {
       if (e.pointerType === 'touch') { this.drag = { kind: 'touchtool', start: [sx, sy], moved: false }; return; }
       this.tool.onPoint?.(this.point(), e); // e: değiştirici tuşlar (ör. KIRP/UZAT'ta Shift+tık)
+      this.pointDone();
       this.refreshCursor();
       this.r.request();
       return;
@@ -280,7 +282,7 @@ export class Editor {
     const d = this.drag;
     this.drag = null;
     if (!d) return;
-    if (d.kind === 'touchtool' && !d.moved) { this.updateCursor(sx, sy); this.tool?.onPoint?.(this.point()); }
+    if (d.kind === 'touchtool' && !d.moved) { this.updateCursor(sx, sy); this.tool?.onPoint?.(this.point()); this.pointDone(); }
     if (d.kind === 'grip') {
       if (Math.hypot(sx - d.start[0], sy - d.start[1]) > 2) { this.updateCursor(sx, sy); this.applyGrip(d.grip, this.point()); }
       else this.onGripClick?.(d.grip); // sürüklemeden tıklama: sıcak tutamaç / mod döngüsü (eklenti)
@@ -401,7 +403,24 @@ export class Editor {
         }
       }
     }
+    // Ü1.5: açı geçersiz kılma (<45) ve DYN kilitli alanları — imleç kilide uyar, yakalama yok sayılır
+    const lk = this.inputLock;
+    const sameBase = lk && (lk.base == null ? !base : !!base && Math.abs(lk.base[0] - base[0]) < 1e-12 && Math.abs(lk.base[1] - base[1]) < 1e-12);
+    if (lk && lk.tool !== this.tool) this.inputLock = null;
+    else if (lk && sameBase) {
+      [x, y] = lockPoint(lk, base, [x, y], { toU: (v) => this.toU(v), toW: (v) => this.toW(v) });
+      this.snap = null; this.polarHit = null; this.trackHit = null; this.alignHit = null;
+      if (lk.a != null && base) { // doğrudan mesafe (parsePoint) ışın boyunca ölçülür
+        this.alignHit = { kind: 'path', paths: [{ o: [base[0], base[1]], a: lk.a, ray: true, src: 'lock' }], t: [Math.hypot(x - base[0], y - base[1])], x, y, base: [base[0], base[1]] };
+      }
+    }
     this.cursor = [x, y];
+  }
+
+  /** Ü1.5: nokta kabul edildi — tek seferlik kilitler (açı geçersiz kılma, DYN alanları) biter; pointSeq DYN alanlarını sıfırlar */
+  pointDone() {
+    this.inputLock = null;
+    this.pointSeq = (this.pointSeq || 0) + 1;
   }
 
   /** Ü1.8: nokta kabulünden sonra (fare kıpırdamadan) polar ışınları/hizalamayı yeni tabana göre yeniden çöz */
@@ -1019,6 +1038,7 @@ export class Editor {
     if (this.tool) { this.tool.cancel?.(); this.tool = null; this.app.onTool?.(null); }
     this.clearHoverTimer(); this._hoverSnap = null;
     this.snapCycle = null;
+    this.inputLock = null; // Ü1.5: açı geçersiz kılma / DYN kilitleri
     this.pendingCommand = null;
     this.drag = null;
     if (!silent) {
@@ -1070,8 +1090,18 @@ export class Editor {
     if (this.tool) {
       if (this.tool.onValue?.(str) || EXT.toolOptions?.[this.tool.name]?.onValue?.(this, str, this.tool)) { this.r.request(); return; }
       if (this.inputHook?.(str)) { this.r.request(); return; } // nokta isteminde OSNAP geçersiz kılma (PER, TAN, FROM…) — eklenti
+      // Ü1.5: "<45" açı geçersiz kılma — sonraki nokta tabandan 45° ışınında (AutoCAD "Açı geçersiz kılma: 45")
+      const ao = this.tool.onPoint ? parseAngleOverride(str) : null;
+      if (ao != null) {
+        const b = this.tool.base?.();
+        if (!b) { this.app.message(t('Açı geçersiz kılma için önce baz noktası gerekli.'), true); return; }
+        this.inputLock = { src: 'override', tool: this.tool, base: [b[0], b[1]], a: (ao * Math.PI) / 180 + (this.ucs?.a || 0) };
+        this.app.message(t('Açı geçersiz kılma: {a}°', { a: fmt(ao, 4) }));
+        this.refreshCursor(); this.r.request();
+        return;
+      }
       const p = this.parsePoint(str);
-      if (p && this.tool.onPoint) { this.tool.onPoint(p); this.refreshCursor(); this.r.request(); return; }
+      if (p && this.tool.onPoint) { this.tool.onPoint(p); this.pointDone(); this.refreshCursor(); this.r.request(); return; }
       // Ü1.1: istem içinde yazılan komut adı etkin komutu iptal edip başka komut çalıştırmaz (AutoCAD: "Z ↵ E ↵"
       // ya da ÇİZGİ'de "E" seçili nesneleri silmemeli). Komut değiştirmek için önce Esc.
       if (/^[a-zA-ZçğıöşüÇĞİÖŞÜ]+$/.test(str)) {
@@ -1086,7 +1116,8 @@ export class Editor {
   }
 
   parsePoint(str) {
-    const s = str.replace(/\s+/g, '');
+    // Ü1.5: # öneki mutlak koordinat (DYN'de ikinci nokta göreli varsayıldığında); burada zaten mutlaktır
+    const s = str.replace(/\s+/g, '').replace(/^#(?=[-\d.*][^]*[,;<])/, '');
     const base = this.tool?.base?.();
     let m;
     // * öneki: dünya koordinatı (UCS yok sayılır), AutoCAD gibi
@@ -1232,7 +1263,7 @@ export class Editor {
       if ((this.autosnapBits ?? 39) & 32) label(ctx, r, this.cursor, trackTip(ah));
     }
     // dinamik giriş (DYN): istem ve yazılan değer imlecin yanında
-    if (this.dyn && this.cursorScreen && this.tool && this.tool.name !== 'pan') {
+    if (this.dyn && !this.dynUi && this.cursorScreen && this.tool && this.tool.name !== 'pan') { // dynUi: src/ext/dyninput.js (Ü1.5)
       const [cx, cy] = this.cursorScreen;
       const p = (this.tool.prompt || '').replace(/^[^—]*—\s*/, '');
       const typed = this.app.cmdText?.() || '';
@@ -3163,7 +3194,7 @@ function previewPrims(ctx, r, ed, ids, m) {
 function trackTip(h) {
   const part = (l, tt, withD) => {
     const a = fmt(TR.pathAngleDeg(l, tt), 2) + '°', d = withD ? `${fmt(Math.abs(tt))} ` : '';
-    const who = l.src === 'polar' ? t('Polar') : l.src === 'ortho' ? t('Dik') : S.SNAP_NAMES[l.pt?.kind] || t('İz');
+    const who = l.src === 'polar' ? t('Polar') : l.src === 'ortho' ? t('Dik') : l.src === 'lock' ? t('Açı kilidi') : S.SNAP_NAMES[l.pt?.kind] || t('İz');
     return `${who}: ${d}< ${a}`;
   };
   return h.kind === 'int' ? h.paths.map((l, i) => part(l, h.t[i], false)).join(', ') : part(h.paths[0], h.t[0], true);
@@ -3176,6 +3207,7 @@ function label(ctx, r, p, s) {
   ctx.fillStyle = '#ffd27a'; ctx.fillText(s, x + 19, y + 23); ctx.restore();
 }
 function lenLabel(ctx, r, a, b, ed, pre = '') {
+  if (!pre && ed.dynUi && dynShowsLenAng(dynFlags(ed, (n) => SYSVARS.get(n)))) return; // Ü1.5: DYN uzunluk/açı alanları aynı bilgiyi gösterir
   const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
   label(ctx, r, b, `${pre}${fmt(d)} ${ed.unitName()}  ∠${fmt(deg(Math.atan2(b[1] - a[1], b[0] - a[0])), 1)}°`);
 }
