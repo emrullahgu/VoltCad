@@ -21,6 +21,8 @@ import {
   boundaryPathOf, isClosedBoundary, ringPath, pathRings, stripPaths, findRegionAt, makeAssoc, assocBeforeCommit, assocAfterCommit,
   ASSOC_XKEYS, assocXdataPart, assocXdataSet, dropAssoc, pathPline,
 } from '../hatchassoc.js';
+import { LIBRARY_PATTERNS, LIBRARY_PAT, lintPat } from '../hatchlib.js';
+import { buildPalette } from '../hatchpalette.js';
 import { newId } from '../editor.js';
 import { sysvarTool } from './gaptol.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
@@ -47,7 +49,8 @@ export function addPatText(text, unitFactor = 1) {
   saveLib();
   return { added: r.patterns.filter((p) => p.name !== 'SOLID').map((p) => p.name), errors: r.errors };
 }
-const lookup = (name) => findPattern(name, userPatterns);
+/** Desen ara: kullanıcı kütüphanesi → Ü4.7 kütüphanesi (ANSI/ISO/genel, src/hatchlib.js) → yerleşik */
+export const lookup = (name) => findPattern(name, userPatterns, LIBRARY_PATTERNS);
 
 // ================================================================ sistem değişkenleri
 const PREF_KEY = 'voltcad.hatch2';
@@ -150,7 +153,7 @@ export function fieldsFor(S, paths, keepOrigin = null) {
   const origin = S.originMode === 'current' ? keepOrigin : originFor(S.originMode, paths, S.origin);
   const pat = S.kind === 'pattern' ? (S.patternObj || lookup(S.patternName) || BUILTIN_PATTERNS.get('ANSI31')) : null;
   return hatchFields({
-    paths, kind: S.kind, pattern: pat, custom: !!pat && !BUILTIN_PATTERNS.has(pat.name), scale: S.scale, angle: S.angle,
+    paths, kind: S.kind, pattern: pat, custom: !!pat && !BUILTIN_PATTERNS.has(pat.name) && LIBRARY_PATTERNS.get(pat.name) !== pat, scale: S.scale, angle: S.angle,
     origin, double: S.double, style: S.style, gradient: S.gradient, assoc: S.assoc,
   });
 }
@@ -326,6 +329,7 @@ export function hatchDialog(init, o = {}) {
       const groups = [];
       const mk = (name, label) => h('option', { value: name, selected: !S.unknown && name === S.patternName }, label);
       groups.push(h('optgroup', { label: t('Yerleşik (VoltCAD)') }, ...[...BUILTIN_PATTERNS.values()].filter((p) => p.name !== 'SOLID').map((p) => mk(p.name, `${p.name}${p.desc ? ' — ' + p.desc : ''}`))));
+      groups.push(h('optgroup', { label: t('Kütüphane (ANSI / ISO / genel)') }, ...[...LIBRARY_PATTERNS.values()].filter((p) => !userPatterns.has(p.name)).map((p) => mk(p.name, `${p.name}${p.desc ? ' — ' + p.desc : ''}`))));
       if (userPatterns.size) groups.push(h('optgroup', { label: t('Yüklenen (.PAT)') }, ...[...userPatterns.values()].map((p) => mk(p.name, `${p.name}${p.desc ? ' — ' + p.desc : ''}`))));
       if (S.unknown) groups.unshift(h('optgroup', { label: t('Çizimden') }, h('option', { value: DRAWN, selected: S.patternName === S.unknown.name }, t('{name} (çizimdeki tanım)', { name: S.unknown.name }))));
       return groups;
@@ -359,7 +363,20 @@ export function hatchDialog(init, o = {}) {
     const assoc = h('input', { type: 'checkbox', checked: !!S.assoc, style: 'width:auto' });
     const sep = h('input', { type: 'checkbox', checked: !!S.separate, style: 'width:auto' });
     const cv = h('canvas', { width: 180, height: 110, style: 'border:1px solid #888;border-radius:4px;display:block' });
-    const secPat = h('div', {}, h('div', { class: 'row' }, h('label', {}, t('Desen'), pat), h('div', { style: 'display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap' }, loadBtn, h('label', { class: 'chk', title: t('acad.pat türü inç desen: uzunluklar 25,4 ile çarpılır') }, inchChk, t(' İnç → mm')), addLibBtn)));
+    // Ü4.7: küçük resimli desen paleti (iletişim kutusunun içinde açılır; ikinci diyalog açılmaz)
+    let palEl = null;
+    const palBox = h('div', { style: 'display:none;margin:4px 0' });
+    const palBtn = h('button', { class: 'btn small', type: 'button', title: t('Desenleri küçük resimlerle göster') }, t('Palet…'));
+    palBtn.onclick = () => {
+      const open = palBox.style.display === 'none';
+      if (open && !palEl) {
+        palEl = buildPalette(h, { user: userPatterns, current: () => (pat.value === DRAWN ? null : pat.value), onPick: (name) => { if (![...pat.options].some((o) => o.value === name)) pat.replaceChildren(...patOpts()); pat.value = name; upd(); } });
+        palBox.append(palEl);
+      }
+      palBox.style.display = open ? '' : 'none';
+      palEl?.refresh?.();
+    };
+    const secPat = h('div', {}, h('div', { class: 'row' }, h('label', {}, t('Desen'), pat), h('div', { style: 'display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap' }, palBtn, loadBtn, h('label', { class: 'chk', title: t('acad.pat türü inç desen: uzunluklar 25,4 ile çarpılır') }, inchChk, t(' İnç → mm')), addLibBtn)), palBox);
     const secUser = h('label', { class: 'chk' }, dbl, t(' Çift (90° ikinci aile)'));
     const secPU = h('div', {}, h('div', { class: 'row' }, h('label', {}, scaleLbl, scale), h('label', {}, t('Açı (°)'), angle)));
     const secGrad = h('div', {},
@@ -420,6 +437,8 @@ async function loadPatFile({ inch } = {}) {
   if (!file) return null;
   if (inch === undefined) inch = await H.confirm?.(t('Desen birimi'), t('{name}: desen uzunlukları inç ise (acad.pat türü) 25,4 ile çarpılarak mm\'ye çevrilsin mi? (mm desenler için Vazgeç)', { name: file.name }), t('İnç → mm'));
   const r = addPatText(file.text, inch ? 25.4 : 1);
+  const warn = lintPat(file.text);
+  if (warn.length) msg(tn('.PAT uyumluluk uyarısı ({n}): {v}', warn.length, { v: warn.slice(0, 3).map((w) => w.msg).join(' · ') }));
   if (r.added.length) H.toast?.(tn('{n} desen yüklendi: {v}{v2}{v3}', r.added.length, { v: r.added.slice(0, 8).join(', '), v2: r.added.length > 8 ? '…' : '', v3: r.errors.length ? tn(' — {n} satır atlandı', r.errors.length) : '' }));
   else H.toast?.(t('Desen yüklenemedi{v}', { v: r.errors.length ? ': ' + r.errors[0].msg : '' }), true);
   return r;
@@ -455,7 +474,7 @@ export async function hatchEdit(ed, ids) {
   const its = ids.map((id) => doc.items.get(id)).filter((it) => it?.e?.type === 'HATCH');
   if (!its.length) return;
   ed.sel.clear(); for (const it of its) ed.sel.add(it.id); ed.selectionChanged();
-  const cur = hatchSettingsOf(its[0].e, [userPatterns]);
+  const cur = hatchSettingsOf(its[0].e, [userPatterns, LIBRARY_PATTERNS]);
   const init = { ...cur, patternObj: cur.kind === 'pattern' ? cur.drawn || null : null, originMode: 'current', origin: cur.origin || { x: 0, y: 0 }, separate: false };
   const S = await hatchDialog(init, { title: t('Taramayı düzenle{v}', { v: its.length > 1 ? ` (${its.length})` : '' }), ok: t('Uygula'), edit: true });
   if (!S) return;
@@ -543,8 +562,8 @@ registerAction('patload', () => { loadPatFile(); });
 registerCommand(['PATSAVE', 'DESENKAYDET'], 'patsave');
 registerAction('patsave', async () => {
   const H = getHost();
-  const list = userPatterns.size ? [...userPatterns.values()] : [...BUILTIN_PATTERNS.values()];
-  await H.saveBlob(userPatterns.size ? 'voltcad-kullanici.pat' : 'voltcad.pat', formatPat(list), 'text/plain', [{ name: t('Tarama deseni'), extensions: ['pat'] }]);
+  const text = userPatterns.size ? formatPat([...userPatterns.values()]) : formatPat([...BUILTIN_PATTERNS.values()]) + LIBRARY_PAT;
+  await H.saveBlob(userPatterns.size ? 'voltcad-kullanici.pat' : 'voltcad.pat', text, 'text/plain', [{ name: t('Tarama deseni'), extensions: ['pat'] }]);
 });
 registerMenuItem({ label: t('Tarama / gradyan…'), kbd: 'HATCH', run: () => getHost().editor.run('HATCH') });
 registerMenuItem({ label: t('Taramayı düzenle'), kbd: 'HATCHEDIT', run: () => getHost().editor.run('HATCHEDIT') });
@@ -605,5 +624,9 @@ function repaint(ed, tool, prev) {
   ed.setPrompt(base + (registry.toolOptions.hatch?.hint?.(ed, tool) ?? ''));
   void prev;
 }
+
+/** Sistem değişkenlerinden geçerli tarama ayarları (Ü4.7 canlı önizleme, src/ext/hatch3.js) */
+export const currentHatchSettings = () => defaults();
+export { remember as rememberHatchSettings };
 
 export const _test = { normalizeRes, defaults, remember, dropAssoc, pathPline };

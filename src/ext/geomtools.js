@@ -555,7 +555,7 @@ export function matchPropTool(ed) {
         if (id === tool.srcId) continue;
         const it = ed.doc.items.get(id);
         if (!it || ed.doc.isLocked?.(it)) continue;
-        const { e, changed } = matchProps(tool.src, it.e, st);
+        const { e, changed } = matchProps(tool.src, it.e, { ...st, hpInherit: getSysvar('HPINHERIT', 0) });
         if (!changed.length || JSON.stringify(e) === JSON.stringify(it.e)) continue;
         changed.forEach((k) => used.add(k));
         changes.push({ id, before: clone(it.e), after: e });
