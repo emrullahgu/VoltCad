@@ -100,6 +100,22 @@ export function applySnapshot(sub, snap, { at, eventId = null, occurredAt = null
   }
   if (snap.trialEnd != null) sub.trialEnd = snap.trialEnd;
   if (snap.cancelAt != null) { sub.cancelAtPeriodEnd = true; sub.cancelRequestedAt ??= at; }
+  else if (snap.scheduleKnown && sub.cancelAtPeriodEnd && !sub.providerCancelPending && occurredAt != null && sub.cancelRequestedAt != null && occurredAt > sub.cancelRequestedAt) {
+    // Sağlayıcıda (ör. müşteri portalında) dönem sonu iptali geri alınmış; yalnız iptal isteğinden SONRAKİ olayla
+    sub.cancelAtPeriodEnd = false;
+    sub.cancelRequestedAt = null;
+    sub.cancelReason = null;
+    sub.history.push({ at, from: sub.status, to: sub.status, reason: 'cancel_undone_at_provider', eventId });
+    // Yenileme onayı yoksa/reddedildiyse, müşterinin sağlayıcıda iptali kendisinin geri alması açık irade olarak kanıta
+    // yazılır (md. 13) [AVUKAT]
+    const r = sub.renewal;
+    if (r && r.periodEnd === sub.periodEnd && r.decision !== 'granted') {
+      r.decision = 'granted';
+      r.decidedAt = at;
+      r.channel = 'provider_portal';
+      r.evidence.push({ at, kind: 'granted', channel: 'provider_portal', textVersion: r.textVersion, eventId });
+    }
+  }
   if (occurredAt != null) sub.lastEventAt = occurredAt;
   sub.updatedAt = at;
   if (snap.status && snap.status !== sub.status) {

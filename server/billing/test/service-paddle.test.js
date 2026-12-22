@@ -147,6 +147,21 @@ test('kullanıcı dönem sonunda iptal eder: Paddle next_billing_period, erişim
   assert.equal(s.cancelReason, 'user_canceled');
 });
 
+test('müşteri portalında iptali geri alırsa (iptalden sonraki olay) yerel kayıt güncellenir; eski olay geri almaz', async () => {
+  const routes = { 'POST /subscriptions/sub_01jvctest0000000000000001/cancel': { json: { data: {} } } };
+  const { service, store, clock, sub } = await activePaddle({ routes });
+  clock.t = Date.parse('2027-06-01T00:00:00Z');
+  await service.cancel({ actor: { userId: 'u_paddle_1' }, subscriptionId: sub.id });
+  const asUpdated = (id, occurred) => (o) => { o.event_id = id; o.event_type = 'subscription.updated'; o.occurred_at = occurred; };
+  await deliver(service, clock, 'subscription.created', { mutate: asUpdated('evt_old_upd', '2027-05-31T00:00:00.000Z') });
+  assert.equal((await store.getSubscription(sub.id)).cancelAtPeriodEnd, true, 'iptal isteğinden önceki olay');
+  clock.t = Date.parse('2027-06-02T00:00:00Z');
+  await deliver(service, clock, 'subscription.created', { mutate: asUpdated('evt_new_upd', '2027-06-02T00:00:00.000Z') });
+  const s = await store.getSubscription(sub.id);
+  assert.equal(s.cancelAtPeriodEnd, false);
+  assert.ok(s.history.some((h) => h.reason === 'cancel_undone_at_provider'));
+});
+
 test('başkasının aboneliği iptal edilemez', async () => {
   const { service, sub } = await activePaddle();
   await assert.rejects(service.cancel({ actor: { userId: 'baskasi' }, subscriptionId: sub.id }), code('E_NOT_FOUND'));

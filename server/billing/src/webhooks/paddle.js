@@ -70,6 +70,8 @@ export function paddleSubscriptionSnapshot(d, planRefs = {}) {
     periodEnd: toMs(d.current_billing_period?.ends_at),
     trialEnd: toMs(item?.trial_dates?.ends_at) ?? (d.status === 'trialing' ? toMs(d.next_billed_at) : null),
     cancelAt: d.scheduled_change?.action === 'cancel' ? toMs(d.scheduled_change.effective_at) : null,
+    // Paddle anlık görüntüsü planlı değişikliği her zaman taşır: null ise dönem sonu iptali kaldırılmıştır
+    scheduleKnown: d.status !== 'canceled',
     canceledAt: toMs(d.canceled_at),
   };
 }
