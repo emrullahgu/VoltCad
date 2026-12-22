@@ -1,0 +1,41 @@
+VoltCAD
+Copyright (C) 2024-2026 VoltCAD contributors
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later
+version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE file (GPL-3.0) for details.
+
+Complete corresponding source code: https://github.com/emrullahgu/VoltCad
+The source of every released build is the git tag named after its version (for example v0.9.0 -> /tree/v0.9.0).
+
+Subscriptions pay for services (signed official builds, updates, support, cloud and data services). They do not
+restrict the rights GPL-3.0 grants for this program. "VoltCAD" and its logo are trademarks of their owner;
+modified versions must not use them as if they were the official product (GPL-3.0 section 7(e)).
+
+Third-party components distributed with VoltCAD
+-------------------------------------------------
+
+@mlightcad/libredwg-web 0.9.4 - GPL-3.0 - https://github.com/mlightcad/libredwg-web
+  WebAssembly build of GNU LibreDWG (https://www.gnu.org/software/libredwg/), DWG reading.
+public/wasm/libredwg-write.* - GPL-3.0-or-later - https://github.com/LibreDWG/libredwg (tag 0.14, commit d9468ae9)
+  VoltCAD fork build for experimental DWG writing. Patches and build script: tools/libredwg-web-build/,
+  details: public/wasm/libredwg-write.SOURCE.txt
+@noble/ed25519 3.3.0 - MIT - https://github.com/paulmillr/noble-ed25519
+@salusoft89/planegcs 1.3.0 - LGPL-2.0-or-later - https://github.com/Salusoft89/planegcs
+  (FreeCAD PlaneGCS geometric constraint solver compiled to WebAssembly)
+pdfjs-dist 6.5.438 - Apache-2.0 - https://github.com/mozilla/pdf.js
+three 0.187.0 - MIT - https://github.com/mrdoob/three.js
+yjs 13.6.33 - MIT - https://github.com/yjs/yjs
+lib0 (yjs dependency) - MIT - https://github.com/dmonad/lib0
+occt-wasm 5.27.0 - (MIT OR Apache-2.0) AND LGPL-2.1-only WITH OCCT-exception-1.0 - https://github.com/andymai/occt-wasm
+  Open CASCADE Technology compiled to WebAssembly; downloaded on first use after confirmation, not bundled.
+
+electron - MIT - https://github.com/electron/electron (desktop builds only; Chromium and other bundled licenses are
+  shipped as LICENSES.chromium.html next to the desktop executable)
+
+Build tools (not distributed in the application): electron-builder, vite (MIT).
+
+The account server under server/ uses only Node.js built-in modules.
+
+Full license texts of third-party components are included in their package directories (node_modules/<name>/LICENSE*)
+of the source distribution and are available at the URLs above.

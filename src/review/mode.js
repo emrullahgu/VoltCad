@@ -50,6 +50,8 @@ export const REVIEW_ALLOW = Object.freeze([
   'options', // Ü1.9: OPTIONS — kullanıcı tercihleri (sağ tık özelleştirme; belgeyi değiştirmez)
   // Ü1.3 cmdwrap.js: paneller, gezinme, hesap (belgeyi değiştirmez; panelde yapılan değişiklik commit korumasına takılır)
   'layer', 'properties', 'pancl', 'redraw', 'cal', 'quickcalc', 'fileopen',
+  // Ü6 hesap-yetki: Hakkında (GPL bildirimi, kaynak bağlantısı) ve lisans durumu yalnız gösterir, ağa çıkmaz
+  'about', 'licensestatus',
   // bu birim (VCREVIEW değişken adı yazılarak da moddan çıkılabilsin: VCREVIEW → 0)
   'reviewmode', 'sv_vcreview',
 ]);
@@ -285,6 +287,8 @@ export const REVIEW_DENY = Object.freeze([
   'layercl', 'units', 'unitscl', 'filenew', 'qsave', 'saveas', 'fileclose', 'adcenter', 'undefine', 'redefine', 'reinit',
   // Ü4.6 publish.js: yayın listesini projeye yazar, dosya kaydeder (plot ile aynı sınıf)
   'publish',
+  // Ü6 hesap-yetki (src/ext/license.js): hesap sunucusuna ağ isteği gönderir (giriş, ekip daveti) ya da ayar yazar
+  'account', 'teamadmin', 'teamjoin', 'accountdev',
   // xref.js
   'xrefpalette', 'xrefreload', 'xrefunload', 'xrefdetach', 'xrefbind', 'xrefcmd', 'xclip',
   // plotstyles.js (Ü4.4: çizimin etkin çizim stili tablosu ve katman stilleri belge ayarıdır)

@@ -105,6 +105,7 @@ Aşağıdaki modüller `src/ext/*.js` eklentileri olarak otomatik yüklenir (kay
 | Yayınlama (PUBLISH, Ü4.6): sayfa listesi (paftalar, Model, eklenen DWG/DXF çizimleri), sayfa başına kâğıt / yön / ölçek, sıra, tek PDF ya da ayrı PDF'ler (ZIP), PDF katmanları (OCG), saydamlık, IMAGE çıktısı, Unicode yazı tipi gömme (TTF alt küme), yer imleri, PDF üst bilgisi, DSD listesi | `PUBLISH` / `YAYINLA` | [publish](docs/features/publish.md) |
 | Yazı: yerinde MTEXT düzenleyicisi (biçim kaybı düzeltildi; kalın/italik, renk, yükseklik, yığın, paragraf hizası, sütun), çizimde biçimli MTEXT, DTEXT satır akışı, çift tıkla düzenleme (yazı, öznitelik, tablo, ölçü), bul / değiştir (Ü3.7) | `DTEXT`, `MTEXT`, `TEXTEDIT` (`ED`), `EATTEDIT`, `FIND` (`BUL`) | [text-editor](docs/features/text-editor.md) |
 | Ölçü stili yöneticisi (oluştur / değiştir / geçersiz kıl / karşılaştır, çizimde ve DXF DIMSTYLE tablosunda saklanır), MLEADER hizala / topla (Ü3.8) | `DIMSTYLE`, `-DIMSTYLE`, `DIMOVERRIDE`, `MLEADERALIGN`, `MLEADERCOLLECT` | [dimstyle](docs/features/dimstyle.md) |
+| Hesap ve abonelik (Ü6): sistem tarayıcısında giriş (OAuth 2.1 + PKCE), Ed25519 imzalı yetki belirteci (14 gün çevrimdışı), Standard/Pro/Team bayrakları ve PRO rozeti, 30+14 gün kartsız deneme, cihaz sınırı, Team koltuk ve davet, KVKK döküm/silme, Hakkında + kaynak bağlantısı + NOTICE; hesap sunucusu `server/` (dağıtım yok) | `HESAP`, `LISANS`, `HAKKINDA`, `EKIP`, `EKIPKATIL` | [hesap-yetki](docs/features/hesap-yetki.md) |
 
 ## Dalga 2 modülleri
 
