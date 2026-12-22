@@ -9,6 +9,7 @@
 //   - Kaynak belgelerin katalog, /Pages ve /Info nesneleri atılır; kaynak ana hatları (yer imleri) yeni ana hatta alt düzey
 //     olarak KOPYALANMAZ (başlık + ilk sayfa yer imi eklenir). Yetim kalan eski ana hat nesneleri dosyada kalabilir (zararsız).
 //   - PDF/A uygunluğu İDDİA EDİLMEZ (gömülü yazı tipi, XMP ve OutputIntent yok).
+import { t } from './i18n.js';
 
 const latin1 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return s; };
 const enc = (s) => { const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 0xff; return u; };
@@ -53,7 +54,7 @@ export function rawValue(dict, key) {
 export function parsePdf(bytes) {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   const s = latin1(u8);
-  if (!s.startsWith('%PDF-')) throw new Error('PDF değil');
+  if (!s.startsWith('%PDF-')) throw new Error(t('PDF değil'));
   const version = (/^%PDF-(\d\.\d)/.exec(s) || [])[1] || '1.4';
   const objects = new Map();
   const pendingLen = [];
@@ -63,7 +64,7 @@ export function parsePdf(bytes) {
     const num = +m[1];
     const start = re.lastIndex;
     const sIdx = s.indexOf('stream', start), eIdx = s.indexOf('endobj', start);
-    if (eIdx < 0) throw new Error('Bozuk PDF: endobj yok');
+    if (eIdx < 0) throw new Error(t('Bozuk PDF: endobj yok'));
     if (sIdx >= 0 && sIdx < eIdx && /^stream\r?\n/.test(s.slice(sIdx, sIdx + 8))) {
       const dict = s.slice(start, sIdx).trim();
       let dataStart = sIdx + 6;
@@ -76,14 +77,14 @@ export function parsePdf(bytes) {
       else if (lenRef) {
         // dolaylı uzunluk: "endstream" araması (yalnız doğrudan uzunluk yoksa); sonra uzunluk nesnesiyle doğrulanır
         const es = s.indexOf('endstream', dataStart);
-        if (es < 0) throw new Error('Bozuk PDF: endstream yok');
+        if (es < 0) throw new Error(t('Bozuk PDF: endstream yok'));
         len = es - dataStart;
         if (s[dataStart + len - 1] === '\n') len--;
         if (s[dataStart + len - 1] === '\r') len--;
         pendingLen.push({ num, ref: +lenRef[1], dataStart });
-      } else throw new Error('Akış uzunluğu yok');
+      } else throw new Error(t('Akış uzunluğu yok'));
       const end = s.indexOf('endobj', dataStart + len);
-      if (end < 0) throw new Error('Bozuk PDF: endobj yok');
+      if (end < 0) throw new Error(t('Bozuk PDF: endobj yok'));
       objects.set(num, { dict, stream: u8.slice(dataStart, dataStart + len) });
       re.lastIndex = end + 6;
     } else {
@@ -96,19 +97,19 @@ export function parsePdf(bytes) {
     const n = L ? +L.dict : NaN;
     if (Number.isFinite(n) && n >= 0 && n <= u8.length - p.dataStart) objects.get(p.num).stream = u8.slice(p.dataStart, p.dataStart + n);
   }
-  if (/\/Encrypt\b/.test(s.slice(s.lastIndexOf('trailer') >= 0 ? s.lastIndexOf('trailer') : 0))) throw new Error('Şifreli PDF desteklenmez');
-  for (const o of objects.values()) if (/\/Type\s*\/(ObjStm|XRef)\b/.test(o.dict)) throw new Error('Nesne / xref akışlı PDF desteklenmez');
+  if (/\/Encrypt\b/.test(s.slice(s.lastIndexOf('trailer') >= 0 ? s.lastIndexOf('trailer') : 0))) throw new Error(t('Şifreli PDF desteklenmez'));
+  for (const o of objects.values()) if (/\/Type\s*\/(ObjStm|XRef)\b/.test(o.dict)) throw new Error(t('Nesne / xref akışlı PDF desteklenmez'));
   const tIdx = s.lastIndexOf('trailer');
   const trailer = tIdx >= 0 ? s.slice(tIdx, s.indexOf('startxref', tIdx) > 0 ? s.indexOf('startxref', tIdx) : undefined) : '';
   const root = refOf(trailer, 'Root');
   const info = refOf(trailer, 'Info');
-  if (root == null || !objects.has(root)) throw new Error('PDF kataloğu bulunamadı');
+  if (root == null || !objects.has(root)) throw new Error(t('PDF kataloğu bulunamadı'));
   const pagesRoot = refOf(objects.get(root).dict, 'Pages');
-  if (pagesRoot == null || !objects.has(pagesRoot)) throw new Error('PDF sayfa ağacı bulunamadı');
+  if (pagesRoot == null || !objects.has(pagesRoot)) throw new Error(t('PDF sayfa ağacı bulunamadı'));
   const pages = [], inherit = new Map(), treeNodes = new Set();
   const INH = ['Resources', 'MediaBox', 'CropBox', 'Rotate'];
   const walk = (no, inh, depth) => {
-    if (depth > 64) throw new Error('Sayfa ağacı çok derin');
+    if (depth > 64) throw new Error(t('Sayfa ağacı çok derin'));
     const o = objects.get(no);
     if (!o) return;
     if (/\/Type\s*\/Pages\b/.test(o.dict)) {
