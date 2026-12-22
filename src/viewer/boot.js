@@ -4,6 +4,7 @@
 import { initI18n, dir, htmlLang } from '../i18n.js';
 import '../locales/index.js';
 import { installDropGuard } from '../dropguard.js';
+import { clearRecovery } from './recovery.js';
 
 installDropGuard();
 
@@ -15,5 +16,6 @@ try {
 } catch (err) {
   console.warn('i18n başlatılamadı; Türkçe ile devam ediliyor', err);
 }
+await clearRecovery();
 await import('./app.js');
 await import('../main.js');

@@ -9,16 +9,22 @@
 //   - dar CSP <meta> olarak eklenir (src/viewer/csp.js); özel alan adı yer tutucusu (%VIEWER_DOMAIN%) ortam
 //     değişkeninden doldurulur;
 //   - PWA bildirimi görüntüleyiciye uyarlanır (.vcad ilişkilendirmesi yok; viewerWebManifest);
+//   - GPL-3 yükümlülükleri: LICENSE.txt ve THIRD-PARTY.txt pakete eklenir (tools/viewer-notices.mjs), Hakkında
+//     penceresi yayımlanan sürümün kaynak kodunu gösterir (VITE_VIEWER_SOURCE_URL);
+//   - yer tutucu ayar kalmışsa uyarı yazar; VITE_VIEWER_RELEASE=1 ile derleme DURUR (yayın derlemesi böyle yapılmalı);
 //   - çıktıdaki viewer.html, alan adının kökünde sunulmak üzere index.html adını alır.
 import fs from 'node:fs';
 import path from 'node:path';
-import { defineConfig } from 'vite';
+import { execFileSync } from 'node:child_process';
+import { defineConfig, loadEnv } from 'vite';
 import preloadMain from './tools/vite-preload-main.mjs';
 import { serviceWorker } from './vite.config.js';
 import { rewriteExtGlob, bundleViolations, viewerWebManifest, VIEWER_EXCLUDED_EXT } from './src/viewer/manifest.js';
 import { removeEmbindCodegen, codegenViolations } from './src/viewer/noeval.js';
 import { injectCsp } from './src/viewer/csp.js';
-import { safeDomain, safeHttpsUrl, DOMAIN_PLACEHOLDER, PRO_URL_PLACEHOLDER, CONTACT_PLACEHOLDER, placeholdersInUse } from './src/viewer/config.js';
+import { makeViewerConfig, placeholdersInUse } from './src/viewer/config.js';
+import { LICENSE_FILE, NOTICES_FILE } from './src/viewer/dialogs.js';
+import { thirdPartyNotices } from './tools/viewer-notices.mjs';
 
 const MAIN = path.resolve('src/main.js').replace(/\\/g, '/');
 
@@ -35,9 +41,17 @@ export function noEvalPlugin() {
   };
 }
 
+/** Sürüm (package.json) ve commit (git; yoksa boş) — ortamda verilmişse o kullanılır. */
+export function buildIdentity(env = process.env) {
+  let commit = env.VITE_VIEWER_COMMIT || '';
+  if (!commit) try { commit = execFileSync('git', ['rev-parse', '--short=12', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { /* git yok: arşivden derleme */ }
+  return { VITE_VIEWER_VERSION: env.VITE_VIEWER_VERSION || JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8')).version, VITE_VIEWER_COMMIT: commit };
+}
+
 /** Görüntüleyici derleme eklentisi (dışa açık: test sahte paketle çağırır). */
-export function viewerPlugin({ domain = process.env.VITE_VIEWER_DOMAIN } = {}) {
-  const host = safeDomain(domain, DOMAIN_PLACEHOLDER);
+export function viewerPlugin({ env = process.env } = {}) {
+  const cfg = makeViewerConfig(env);
+  const host = cfg.domain;
   return {
     name: 'voltcad-viewer',
     enforce: 'pre',
@@ -66,26 +80,34 @@ export function viewerPlugin({ domain = process.env.VITE_VIEWER_DOMAIN } = {}) {
         // public/ kopyasının yerine geçer (Vite public klasörünü paketten önce yazar)
         this.emitFile({ type: 'asset', fileName: 'manifest.webmanifest', source: viewerWebManifest(fs.readFileSync(path.resolve('public/manifest.webmanifest'), 'utf8')) });
         this.emitFile({ type: 'asset', fileName: 'viewer-report.json', source: JSON.stringify({ excluded: VIEWER_EXCLUDED_EXT, modules: ids.length, domain: host }, null, 1) });
-        const ph = placeholdersInUse({
-          domain: host, proUrl: safeHttpsUrl(process.env.VITE_VIEWER_PRO_URL, PRO_URL_PLACEHOLDER), contact: process.env.VITE_VIEWER_CONTACT || CONTACT_PLACEHOLDER,
-        });
+        this.emitFile({ type: 'asset', fileName: LICENSE_FILE, source: fs.readFileSync(path.resolve('LICENSE'), 'utf8') });
+        this.emitFile({ type: 'asset', fileName: NOTICES_FILE, source: thirdPartyNotices(path.resolve('.'), cfg) });
+        const ph = placeholdersInUse(cfg);
+        if (ph.length && env.VITE_VIEWER_RELEASE === '1') this.error(`web görüntüleyici yayın derlemesi: ayarlanmamış ya da geçersiz değişken: ${ph.join(', ')} (docs/features/web-goruntuleyici.md §Derleme)`);
         if (ph.length) this.warn(`web görüntüleyici yer tutucularla derlendi; yayından önce ayarlayın: ${ph.join(', ')}`);
       },
     },
   };
 }
 
-export default defineConfig({
-  base: './',
-  worker: { format: 'es', plugins: () => [noEvalPlugin()] },
-  build: {
-    target: 'es2022',
-    chunkSizeWarningLimit: 2000,
-    outDir: 'dist-viewer',
-    emptyOutDir: true,
-    rollupOptions: { input: { viewer: path.resolve('viewer.html') } },
-  },
-  optimizeDeps: { exclude: ['@mlightcad/libredwg-web'] },
-  // sıra önemli: viewerPlugin generateBundle (post) viewer.html → index.html adını, serviceWorker'dan ÖNCE değiştirir
-  plugins: [noEvalPlugin(), viewerPlugin(), serviceWorker(), preloadMain()],
+export default defineConfig(({ mode }) => {
+  // .env dosyaları + ortam değişkenleri: uygulama (import.meta.env) ve eklenti aynı değerleri görür
+  const fromEnv = loadEnv(mode, path.resolve('.'), 'VITE_');
+  const id = buildIdentity(fromEnv);
+  const env = { ...fromEnv, ...id };
+  return {
+    base: './',
+    define: Object.fromEntries(Object.entries(id).map(([k, v]) => [`import.meta.env.${k}`, JSON.stringify(v)])),
+    worker: { format: 'es', plugins: () => [noEvalPlugin()] },
+    build: {
+      target: 'es2022',
+      chunkSizeWarningLimit: 2000,
+      outDir: 'dist-viewer',
+      emptyOutDir: true,
+      rollupOptions: { input: { viewer: path.resolve('viewer.html') } },
+    },
+    optimizeDeps: { exclude: ['@mlightcad/libredwg-web'] },
+    // sıra önemli: viewerPlugin generateBundle (post) viewer.html → index.html adını, serviceWorker'dan ÖNCE değiştirir
+    plugins: [noEvalPlugin(), viewerPlugin({ env }), serviceWorker(), preloadMain()],
+  };
 });

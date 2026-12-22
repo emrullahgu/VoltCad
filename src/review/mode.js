@@ -13,6 +13,7 @@
 //                                   uygulanmış yan değişiklik (hooks.undo) hemen geri alınır
 //   snapshotLayers / restoreLayers  katman görünürlüğü (off / frozen) inceleme sırasında geçicidir: çıkışta eski
 //                                   hâline döner; başka alanlara ve eklenen katmanlara dokunulmaz
+//   keepDocClean(doc, isClean)      kilitli görüntüleyicide doc.dirty hiç true olmaz (otomatik kurtarma kaydı yazılmaz)
 //   layerPanelDecision(o)           katman panelinde hangi denetim inceleme modunda çalışır (göz, geçerli katman,
 //                                   arama, Tümünü aç, İzole et); gerisi engellenir
 //   detectDevice(env)               'phone' | 'tablet' | 'desktop' (kaba işaretçi + kısa kenar)
@@ -394,6 +395,24 @@ export function installCommitGuard(proto, { isActive, onBlocked = () => {} } = {
   };
   Object.defineProperty(proto, GUARD, { value: rec, configurable: true, enumerable: false, writable: true });
   return () => rec.uninstall();
+}
+
+/**
+ * Belgeyi "temiz" tutar: isClean() true iken doc.dirty her zaman false okunur ve true yazılamaz. Kilitli modda (ücretsiz
+ * web görüntüleyici) kaydetme yoktur; commit'ten geçmeden doc.dirty = true yazan arayüz yolları (durum çubuğu GÖR / OTO…)
+ * main.js otomatik kurtarma kaydını (IndexedDB 'recovery'), "kaydedilmemiş değişiklik" sorusunu ve beforeunload
+ * uyarısını tetiklemesin. Belge başına bir kez kurulur; isClean() false olunca olağan davranış geri gelir.
+ * @returns {boolean} yeni kurulduysa true
+ */
+export function keepDocClean(doc, isClean) {
+  if (!doc || typeof isClean !== 'function') return false;
+  const d = Object.getOwnPropertyDescriptor(doc, 'dirty');
+  if (d?.get?.__reviewClean || (d && !d.configurable)) return false;
+  let v = !!doc.dirty;
+  const get = () => { if (isClean()) v = false; return v; };
+  get.__reviewClean = true;
+  Object.defineProperty(doc, 'dirty', { configurable: true, enumerable: true, get, set: (x) => { v = isClean() ? false : x; } });
+  return true;
 }
 
 /** Koruma kurulu mu (tanılama). */

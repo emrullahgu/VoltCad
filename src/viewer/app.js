@@ -6,15 +6,18 @@
 //     kaydetme, düzenleme, geri al / yinele yoktur;
 //   - yalnız DWG / DXF / PDF açılır: sürükle-bırak, dosya seçici ("Tüm dosyalar" seçilse bile), paylaşım hedefi ve
 //     son dosyalar aynı süzgeçten geçer; PWA dosya ilişkilendirmesi derlemede daraltılır (manifest.js viewerWebManifest);
-//   - PDF "açma" yeni boş çizime yüklenir (mevcut çizime eklenmez; runAsOpen ile belge korumasından bir kez geçer);
+//   - PDF "açma" yeni çizim olarak yüklenir (mevcut çizime eklenmez, düzenleme seçeneği sorulmaz: pdfopen.js);
 //   - düzenleme arayüzünü gizler (kaydet / dışa aktar / araçlar menüsü, geri al, çizim sekmeleri, boş çizim),
-//     "VoltCAD Pro" bağlantısı ve gizlilik bildirimi ekler.
+//     "VoltCAD Pro" bağlantısı, gizlilik bildirimi, Hakkında / Lisans ve görüntüleyici yardımı ekler (dialogs.js);
+//   - çizimi cihazda saklamaz: belge hep "temiz"dir (lockReview → keepDocClean), eski kurtarma kaydı silinir (boot.js).
 // Ağa hiçbir şey gönderilmez; analitik yoktur. Dosyalar yalnız tarayıcıda işlenir.
 import { registerInit, registry, getHost } from '../ext-api.js';
-import { lockReview, runAsOpen } from '../ext/review.js';
+import { lockReview } from '../ext/review.js';
 import { t } from '../i18n.js';
 import { VIEWER_CONFIG } from './config.js';
 import { VIEWER_OPEN_EXT } from './manifest.js';
+import { installPdfOpen } from './pdfopen.js';
+import { openPrivacy, openAbout, openHelp } from './dialogs.js';
 
 const HAS_DOM = typeof document !== 'undefined' && typeof window !== 'undefined';
 
@@ -27,54 +30,13 @@ export function canOpenInViewer(name) {
   return !!m && VIEWER_OPEN_EXT.includes(m[1]);
 }
 
-const EMPTY_DB = Object.freeze({ layers: [{ name: '0', colorIndex: 7 }], blocks: [], entities: [], header: { INSUNITS: 4 } });
-
-/**
- * PDF içe aktarıcısını (src/ext/pdfimport2.js) "açma"ya çevirir: içerik boş bir çizime yüklenir ve tek seferlik
- * addEntities belge korumasından geçirilir. Dönen işlev özgün içe aktarıcıyı geri koyar (test için).
- */
-export function installPdfOpen(reg = registry, hostFn = getHost) {
-  const orig = reg.fileImporters?.pdf;
-  if (typeof orig !== 'function' || orig.__viewerOpen) return () => {};
-  const wrapped = async function viewerPdfOpen(name, buffer, ctx = {}) {
-    const H = hostFn();
-    const doc = H?.modelDoc || H?.doc;
-    if (!doc) return orig(name, buffer, ctx);
-    let fresh = false;
-    const ensureDrawing = () => {
-      if (fresh) return;
-      fresh = true;
-      doc.load(structuredClone(EMPTY_DB), name);
-      if (H.app) { H.app.fileName = name; H.app.filePath = null; H.app.savePath = null; }
-      if (HAS_DOM) document.getElementById('empty')?.classList.add('hidden');
-    };
-    // tek seferlik: yalnız bu açma işleminin eklemesi uygulanır; sonra prototip yöntemi geri gelir
-    const own = Object.prototype.hasOwnProperty.call(doc, 'addEntities');
-    const proto = doc.addEntities;
-    doc.addEntities = function viewerOpenAdd(label, ents) {
-      restore();
-      if (!fresh) ensureDrawing();
-      const ids = runAsOpen(() => proto.call(this, label, ents));
-      // açma işlemi: kaydedilmemiş değişiklik ve geri alma adımı sayılmaz
-      doc.dirty = false; doc.undoStack = []; doc.redoStack = [];
-      try { doc.emit?.('change'); } catch { /* yok say */ }
-      return ids;
-    };
-    function restore() { if (own) doc.addEntities = proto; else delete doc.addEntities; }
-    try { return await orig(name, buffer, { ...ctx, ensureDrawing }); } finally { if (doc.addEntities !== proto && Object.prototype.hasOwnProperty.call(doc, 'addEntities')) restore(); }
-  };
-  wrapped.__viewerOpen = true;
-  reg.fileImporters.pdf = wrapped;
-  return () => { if (reg.fileImporters.pdf === wrapped) reg.fileImporters.pdf = orig; };
-}
-
 // ---- arayüz ----
 const CSS = `
 body.voltcad-viewer #editGroup, body.voltcad-viewer #downloadBtn, body.voltcad-viewer #emptyNew,
 body.voltcad-viewer #fileGroup > :not(:first-child),
 body.voltcad-viewer #toggleGroup [data-toggle="snap"], body.voltcad-viewer #toggleGroup [data-toggle="polar"],
 body.voltcad-viewer #toggleGroup [data-toggle="otrack"], body.voltcad-viewer #toggleGroup [data-toggle="dyn"],
-body.voltcad-viewer #toggleGroup [data-toggle="ortho"],
+body.voltcad-viewer #toggleGroup [data-toggle="ortho"], body.voltcad-viewer #stAnno,
 body.voltcad-viewer .tabs .tab:not([data-tab="layers"]):not([data-tab="props"]):not([data-tab="find"]) { display: none !important; }
 body.voltcad-viewer #tab-props input, body.voltcad-viewer #tab-props select, body.voltcad-viewer #tab-props textarea,
 body.voltcad-viewer #tab-props button { pointer-events: none; }
@@ -82,9 +44,9 @@ body.voltcad-viewer #tab-props button { pointer-events: none; }
 .vw-links a, .vw-links button { white-space: nowrap; }
 .vw-pro { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--accent); color: var(--fg, inherit); text-decoration: none; font-weight: 600; }
 .vw-note { font-size: 12px; opacity: .8; }
-.vw-privacy p { max-width: 62ch; }
+.vw-dlg p, .vw-dlg li { max-width: 62ch; }
 @media (max-width: 1280px) { .vw-note { display: none; } }
-@media (max-width: 560px) { .vw-links .btn { display: none; } .vw-pro { padding: 4px 8px; } }
+@media (max-width: 560px) { .vw-links .btn { display: none; } /* yardım penceresinden (?) ulaşılır */ .vw-pro { padding: 4px 8px; } }
 `;
 
 function injectCss() {
@@ -93,29 +55,6 @@ function injectCss() {
   el.id = 'viewer-css';
   el.textContent = CSS;
   document.head.append(el);
-}
-
-/** Gizlilik bildirimi metni (paragraflar; KVKK aydınlatma özeti). */
-export function privacyParagraphs(cfg = VIEWER_CONFIG) {
-  return [
-    t('VoltCAD ücretsiz görüntüleyici dosyalarınızı yalnız bu tarayıcıda açar. Çizimleriniz hiçbir sunucuya yüklenmez, saklanmaz ya da paylaşılmaz.'),
-    t('Analitik, reklam, izleme çerezi ya da üçüncü taraf betik kullanılmaz. Sayfa yalnız kendi alan adından ({domain}) dosya yükler; tarayıcının içerik güvenliği politikası başka adreslere bağlantıyı engeller.', { domain: cfg.domain }),
-    t('Tarayıcınız son açılan dosyaların adlarını ve görünüm tercihlerinizi yalnız bu cihazda saklayabilir. Tarayıcı verilerini silerek bunları kaldırabilirsiniz.'),
-    t('Barındırma sunucusu, her web sunucusu gibi teknik bağlantı kayıtları (IP adresi, zaman, istenen dosya) tutabilir; bu kayıtlar yalnız güvenlik ve işletim amacıyla, yasal süre boyunca saklanır.'),
-    t('6698 sayılı KVKK kapsamındaki başvurularınız için: {contact}', { contact: cfg.contact }),
-  ];
-}
-
-function openPrivacy() {
-  const H = getHost();
-  if (!H?.openDlg || !H?.h) return;
-  const { h } = H;
-  H.openDlg((f, resolve, close) => {
-    f.classList.add('vw-privacy');
-    f.append(h('h2', {}, t('Gizlilik bildirimi')),
-      ...privacyParagraphs().map((p) => h('p', {}, p)),
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Tamam'))));
-  });
 }
 
 function buildChrome() {
@@ -142,7 +81,12 @@ function buildChrome() {
     pro.rel = 'noopener noreferrer';
     pro.textContent = t('VoltCAD Pro satın al');
     pro.title = t('Düzenleme, kaydetme ve elektrik hesapları için VoltCAD Pro');
-    links.append(note, priv, pro);
+    const about = document.createElement('button');
+    about.type = 'button';
+    about.className = 'btn small';
+    about.textContent = t('Hakkında / Lisans');
+    about.addEventListener('click', openAbout);
+    links.append(note, priv, about, pro);
     const help = document.getElementById('helpBtn');
     bar.insertBefore(links, help || null);
   }
@@ -206,7 +150,31 @@ function onDrop(e) {
   rejectNames(bad.map((f) => f.name));
 }
 
+/** "?" düğmesi: kabuğun düzenleyici kısayolları yerine görüntüleyici yardımı (main.js onclick'inden önce yakalanır). */
+function onHelpClick(e) {
+  if (!e.target?.closest?.('#helpBtn')) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  openHelp();
+}
+
+/** Pafta seçilince kabuğun yazdığı komut satırı iletisinden düzenleme ipucunu (MV, çift tık) çıkarır. */
+export function viewerPrompt(msg, app, doc) {
+  const L = app?.inLayout ? doc?.layouts?.[app.layoutIndex] : null;
+  if (!L) return msg;
+  const v = { name: L.name, n: L.viewports.length };
+  return msg === t('Pafta: {name} — {n} pencere (MV: yeni pencere, pencereye çift tık: ölçek/merkez)', v) ? t('Pafta: {name} — {n} pencere', v) : msg;
+}
+function wrapPrompt(H) {
+  const app = H?.app;
+  if (typeof app?.prompt !== 'function' || app.prompt.__viewer) return;
+  const prev = app.prompt;
+  app.prompt = function viewerAppPrompt(msg, ...a) { return prev.call(this, viewerPrompt(msg, app, H.modelDoc || H.doc), ...a); };
+  app.prompt.__viewer = true;
+}
+
 if (HAS_DOM) {
+  window.addEventListener('click', onHelpClick, true);
   window.addEventListener('drop', onDrop, true);
   window.addEventListener('change', onFileInput, true);
 }
@@ -215,8 +183,8 @@ registerInit((H) => {
   lockReview(true);
   installPdfOpen();
   filterFilePlatform(registry.filePlatform);
+  wrapPrompt(H);
   buildChrome();
   // main.js üst çubuğu ve boş kartı setHost'tan sonra kurar: bir sonraki görevde yeniden uygula
   if (HAS_DOM) setTimeout(() => { buildChrome(); lockReview(true); }, 0);
-  void H;
 });

@@ -5,7 +5,8 @@
 // Komutlar: REVIEWPDF / INCELEPDF (görünüm → PDF), REVIEWPRINT / INCELEYAZDIR (görünüm → yazıcı),
 //           REVIEWPUBLISH / INCELEPAFTALAR (bütün paftalar → çok sayfalı PDF).
 // Tam düzenleyicideki "Ölçekli PDF / yazdır" (PLOT) çizim ayarı yazdığı için inceleme modunda yasaktır; buradaki
-// komutlar ayarsızdır: kâğıt ve yön çizim alanına göre seçilir, ölçek "sığdır"dır.
+// komutlar ayarsızdır: kâğıt ve yön çizim alanına göre seçilir, ölçek "sığdır"dır (paftada kâğıda sığıyorsa 1:1).
+// Çizgi kalınlığı ve siyah-beyaz seçimi REVIEWPUBLISH / PLOT varsayılanlarıyla (main.js plotState) aynıdır.
 import { registerCommand, registerAction, getHost } from '../ext-api.js';
 import { plotPdf, PAPERS } from '../pdf.js';
 import { renderImage, printCanvas } from '../exporters.js';
@@ -27,9 +28,17 @@ export function paperFor(w, h) {
   return { paper: 'A0', landscape: land };
 }
 
+/** main.js plotState varsayılanları: ince çizgi 0,18 mm, nesne / katman kalınlıkları kullanılır, siyah-beyaz. */
+const PLOT_DEFAULTS = Object.freeze({ mono: true, lineMm: 0.18, useLw: true });
+
 /**
  * Görünümün PDF işi (DOM'suz karar). Paftadaysa pafta sınırları (1:1 sığıyorsa 1:1), modeldeyse ekrandaki görünüm
- * dikdörtgeni A3'e sığdırılır. Dönen nesne pdf.js plotPdf seçenekleridir; null: çizilecek alan yok.
+ * dikdörtgeni A3'e sığdırılır. Dönen nesne pdf.js plotPdf seçenekleridir (+ scaleText: 1:1 ise gösterilecek ölçek);
+ * null: çizilecek alan yok.
+ *
+ * Pafta sınırları kâğıt alanı birimindedir (mm), çizim birimine (INSUNITS → unitMm) bağlı DEĞİLDİR: metre çizimindeki
+ * 420×297 pafta da A3'tür. plotPdf kâğıt katsayısını unitMm / scaleN diye hesapladığı için 1:1 → scaleN = unitMm.
+ * İnç kâğıt (inç / fit çizimde 100'den küçük sınırlar, ör. 17×11; 100 mm'den küçük pafta yoktur) 25,4 ile çevrilir.
  * @param {{inLayout?: boolean, layout?: {limits?: number[], viewports?: any[]}|null, viewRect?: number[]|null,
  *          extents?: number[]|null, unitMm?: number, modelDoc?: any}} o
  */
@@ -37,17 +46,20 @@ export function viewPdfJob({ inLayout = false, layout = null, viewRect = null, e
   const ok = (r) => Array.isArray(r) && r.length === 4 && r.every(Number.isFinite) && r[2] > r[0] && r[3] > r[1];
   if (inLayout && layout && ok(layout.limits)) {
     const win = layout.limits;
-    const w = (win[2] - win[0]) * unitMm, h = (win[3] - win[1]) * unitMm;
+    const rw = win[2] - win[0], rh = win[3] - win[1];
+    const imperial = Math.abs(unitMm - 25.4) < 1e-6 || Math.abs(unitMm - 304.8) < 1e-6;
+    const paperMm = imperial && Math.max(rw, rh) < 100 ? 25.4 : 1; // pafta birimi → mm
+    const w = rw * paperMm, h = rh * paperMm;
     const pf = paperFor(w, h);
     const [PW, PH] = PAPERS[pf.paper];
     const fits = Math.max(w, h) <= PW + 0.5 && Math.min(w, h) <= PH + 0.5;
-    return { ...pf, window: win, scaleN: fits ? 1 : null, margin: 0, noFrame: true, title: null,
-      layout: { viewports: layout.viewports || [], modelDoc } };
+    return { ...pf, ...PLOT_DEFAULTS, window: win, scaleN: fits ? unitMm / paperMm : null, scaleText: fits ? '1:1' : null,
+      margin: 0, noFrame: true, title: null, layout: { viewports: layout.viewports || [], modelDoc } };
   }
   const win = ok(viewRect) ? viewRect : ok(extents) ? extents : null;
   if (!win) return null;
   const land = (win[2] - win[0]) >= (win[3] - win[1]);
-  return { paper: 'A3', landscape: land, window: win, scaleN: null, layout: null, title: null };
+  return { ...PLOT_DEFAULTS, paper: 'A3', landscape: land, window: win, scaleN: null, layout: null, title: null };
 }
 
 function host() { return getHost(); }
@@ -61,19 +73,19 @@ async function viewPdf() {
   const r = H?.renderer, doc = H?.modelDoc || H?.doc;
   if (!r || !doc) return;
   const inLayout = !!(H.app?.inLayout && r.layout);
+  const src = inLayout ? r.layout.paperDoc : doc;
   const job = viewPdfJob({
     inLayout, layout: inLayout ? r.layout : null,
     viewRect: typeof r.viewRect === 'function' ? r.viewRect() : null,
     extents: typeof doc.extents === 'function' ? doc.extents() : null,
-    unitMm: unitToMeter(doc.units) * 1000, modelDoc: doc,
+    unitMm: unitToMeter(src.units) * 1000, modelDoc: doc,
   });
   if (!job) { H.toast?.(t('PDF\'e aktarılacak çizim yok'), true); return; }
   try {
-    const src = inLayout ? r.layout.paperDoc : doc;
     const { bytes, scaleText } = await plotPdf(src, job);
     const name = `${baseName(H)}_${job.paper}.pdf`;
     await H.saveBlob?.(name, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
-    H.toast?.(t('PDF hazır: {paper} {scaleText}', { paper: job.paper, scaleText }));
+    H.toast?.(t('PDF hazır: {paper} {scaleText}', { paper: job.paper, scaleText: job.scaleText || scaleText }));
   } catch (err) {
     console.error(err);
     H.toast?.(t('PDF oluşturulamadı: {msg}', { msg: err.message }), true);
