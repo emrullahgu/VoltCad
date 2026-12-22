@@ -2,10 +2,10 @@
 
 **Dosyalar:** istemci `src/license/plans.js` (kademe tablosu, sunucuyla ortak), `src/license/token.js` (Ed25519 JWS doğrulama),
 `src/license/keys.js` (güven çapası, yapılandırma, kip), `src/license/manager.js` (lisans durumu, önbellek), `src/license/api.js`
-(hesap sunucusu istemcisi), `src/license/pkce.js` (OAuth 2.1 + PKCE), `src/license/features.js` (komut → özellik),
+(hesap sunucusu istemcisi), `src/license/pkce.js` (OAuth 2.1 + PKCE), `src/license/sync.js` (belirteç ve iptal listesi eşitleme), `src/license/features.js` (komut → özellik),
 `src/license/notice.js` (Hakkında verisi), `src/ext/license.js` (arayüz, komut kapısı, PRO rozeti); ana süreç
 `electron/ipc/license.cjs` (şifreli önbellek, cihaz kimliği, RFC 8252 loopback); sunucu `server/` (ayrı paket, bağımlılık yok,
-ayrıntı `server/README.md`); kökte `NOTICE`. Testler: `tests/license-client.test.js`, `tests/license-ipc.test.js`,
+ayrıntı `server/README.md`); kökte `NOTICE`. Testler: `tests/license-client.test.js`, `tests/license-ipc.test.js`, `tests/license-ui.test.js`,
 `server/tests/*.test.js` (`cd server && node --test tests/*.test.js`).
 
 Plan: `docs/arastirma/2026-12-21-urunlesme-plani.md` §2.1–2.2, §6.2 madde 12, §8.1 Ü6.1/Ü6.2/Ü6.5/Ü6.7, §9 karar 1, 2, 12.
@@ -47,7 +47,9 @@ gerilim düşümü ve kablo kesiti kilitlenmez. Kapı `editor.run`'ı sarar (inc
 ## Giriş (OAuth 2.1 + PKCE)
 - **Masaüstü (RFC 8252):** ana süreç 127.0.0.1 üzerinde rastgele portta geçici dinleyici açar (yalnız `GET /callback`), sistem
   tarayıcısında hesap sunucusunun `/oauth/authorize` sayfası açılır. Açılacak adresin kökeni, yolu, `redirect_uri` ve
-  `code_challenge_method=S256` denetlenir; başka adres açılmaz. Parola uygulamaya hiç girilmez.
+  `code_challenge_method=S256` denetlenir; başka adres açılmaz. Parola uygulamaya hiç girilmez: parola isteyen
+  işlemler (hesap silme, MFA kapatma, yeni kurtarma kodları) sunucunun `/account/delete` ve `/account/mfa` sayfalarındadır.
+  Çıkış izni tarayıcı açılmadan sorulur; yetkilendirme kodu 5 dakika geçerlidir. Bekleme penceresi kapatılırsa (Esc) giriş iptal olur.
 - **Web:** aynı sekmede yönlendirme; PKCE doğrulayıcısı `sessionStorage`'da, dönüşte kod adres çubuğundan hemen silinir.
 - Tarayıcıda açık oturum varsa masaüstüne kod sessizce verilmez: kullanıcı "Bu hesapla devam et" ya da "Başka hesapla giriş"
   seçer (RFC 8252 §8.6). Loopback dinleyicisi yalnız beklenen `state` değerini kabul eder.
@@ -72,6 +74,9 @@ donanım bilgisi okunmaz.
 Yenileme: belirteç kendiliğinden yenilenmez (her gönderimde çıkış kapısı önizlemesi açılacağı için). `HESAP → Yenile` ya da
 `LICAUTOREFRESH=1` (açılışta, yalnız süresi dolmuşsa). Çevrimdışı sınırına 3 gün kala uyarı verilir.
 
+Her yenilemede önce iptal listesi, sonra yeni belirteç istenir (iki önizleme). Sunucu cihazı tanımıyorsa (`device_inactive`)
+eldeki belirteç hemen düşer; çevrimdışı cihaz iptali en geç 14 gün içinde görür.
+
 Sınırların davranışı:
 - Deneme belirteci denemenin bittiği anı aşmaz; ücretli abonelikte 14 günlük tolerans abonelik bitişinden sonra da sürer.
 - İade ya da kademe düşüşünde sunucu eldeki belirteçleri iptal listesine ekler. İptal istemcide kalıcıdır (liste eskise de).
@@ -81,17 +86,23 @@ Sınırların davranışı:
 
 ## Deneme
 30 gün, kart istenmez, doğrulanmış e-posta, hesap başına bir kez; bir kez 14 gün uzatılır (deneme sürerken ya da bittikten
-sonraki 30 gün içinde). Deneme bitince sunucu hizmetleri ve Pro rozetli özellikler kapanır; GPL istemci çalışmaya devam eder.
+sonraki 30 gün içinde). Hesap silinip aynı e-postayla yeniden açılınca deneme tekrarlanamaz (aşağıda KVKK). Deneme bitince sunucu hizmetleri ve Pro rozetli özellikler kapanır; GPL istemci çalışmaya devam eder.
 
 ## Team
 Ekip kurma (`EKIP`), Team aboneliğiyle en az 3 koltuk, davet (e-posta, 7 gün, rol üye/yönetici), kabul (`EKIPKATIL`, davet
-edilen doğrulanmış e-postayla), davet iptali, çıkarma (üyenin cihaz belirteçleri iptal listesine girer), sahip devri. Bekleyen
+edilen doğrulanmış e-postayla), davet iptali, rol değiştirme, çıkarma ve ayrılma (üyenin cihaz belirteçleri iptal listesine
+girer), onaylı sahip devri. Ekip aboneliği erken biterse bütün üyelerin belirteçleri iptal edilir. Bekleyen
 davetler koltuk sayar. Toplu fatura ödeme birimindedir (Ü6.3).
 
 ## KVKK
-`HESAP → Verilerim (KVKK)`: kişisel veri dökümü (md. 11 b, JSON) ve hesap silme (md. 7; parola + MFA kodu + onay). Silmede
+`HESAP → Verilerim (KVKK)`: kişisel veri dökümü (md. 11 b, JSON) ve hesap silme (md. 7; tarayıcıda parola + MFA ya da kurtarma kodu + onay). Silmede
 hesap, cihazlar, oturumlar ve davetler silinir; denetim kaydında kimlik takma adla değişir (karma zinciri bozulmaz). Ticari ileti
-onayı kayıtta ayrı ve varsayılan kapalıdır (6563 / İYS).
+onayı kayıtta ayrı ve varsayılan kapalıdır (6563 / İYS); aynı pencereden geri alınır ya da verilir. Kayıt sayfası aydınlatma
+metni ve hizmet koşullarına bağlanır.
+
+**Silmeden sonra kalan veri:** deneme kullanılmışsa e-posta adresinin anahtarlı özeti (HMAC-SHA-256; anahtar veri dosyasında
+değildir) ve denemenin uzatılıp uzatılmadığı bilgisi 1 yıl saklanır, sonra kendiliğinden silinir. Amaç denemenin tekrarını
+önlemek, dayanak KVKK md. 5/2-f (meşru menfaat). Aydınlatma metnine eklenmelidir; hukukçu onayı alınmadı.
 
 ## Hakkında (GPL)
 `HAKKINDA`: sürüm, GPL-3.0-or-later bildirimi, sürüm etiketli kaynak bağlantısı (`…/tree/v<sürüm>`), marka notu ve üçüncü

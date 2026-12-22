@@ -11,9 +11,14 @@
 // önizlemesi gösterilir; bu yüzden varsayılan kapalı).
 //
 // Ağ: bütün istekler çıkış kapısından (egressSend, hedef 'voltcad-account'): rıza varsayılan KAPALI, her gönderimde önizleme.
-// Çizim verisi GÖNDERİLMEZ: yalnız OAuth kodu / belirteçler, cihaz özeti, cihaz adı (isteğe bağlı) ve ekip davetinde e-posta.
+// Çizim verisi ve PAROLA GÖNDERİLMEZ: yalnız OAuth kodu / belirteçler, cihaz özeti ve türü, MFA kurulumundaki tek kullanımlık
+// kod, ticari ileti tercihi ve ekip bilgileri (ad, rol, davet e-postası). Parola isteyen işlemler (hesap silme, MFA kapatma)
+// sistem tarayıcısındaki hesap sunucusu sayfasında yapılır.
+// Pencere kuralı: ağ çağrısı yapan her düğme ÖNCE kendi penceresini kapatır (tek #dlg; önizleme açık pencereyi bekler), sonucu
+// showDlg ile yeni pencerede gösterir.
 // Kip 'off' (hesap sunucusu yapılandırılmamış topluluk derlemesi): hiçbir özellik kilitlenmez, rozet gösterilmez.
-import { registerCommand, registerAction, registerInit, registerMenuItem, registerSysvar, getSysvar, getHost, registerEgressTarget, egressSend, setLicenseApi } from '../ext-api.js';
+import { registerCommand, registerAction, registerInit, registerMenuItem, registerSysvar, getSysvar, getHost, registerEgressTarget, egressSend, getEgressGate, setLicenseApi } from '../ext-api.js';
+import { queuedDlg } from './privacy.js';
 import { resolveCommand } from '../editor.js';
 import { resolveForReview } from '../review/mode.js';
 import { t, tn } from '../i18n.js';
@@ -21,6 +26,7 @@ import { platform } from '../platform.js';
 import { resolveConfig } from '../license/keys.js';
 import { createLicenseManager, memoryStorage } from '../license/manager.js';
 import { createAccountApi, ApiError } from '../license/api.js';
+import { syncEntitlement } from '../license/sync.js';
 import { createPkce, authorizeUrl, checkCallback, CLIENTS } from '../license/pkce.js';
 import { createFeatureMap } from '../license/features.js';
 import { APP_VERSION, sourceUrl, noticeUrl, THIRD_PARTY, LICENSE_ID, LICENSE_URL, SOURCE_REPO } from '../license/notice.js';
@@ -35,6 +41,8 @@ const WEB_PKCE_KEY = 'voltcad.license.pkce';
 const H = () => getHost();
 const desktop = () => (HAS_DOM && window.desktop && typeof window.desktop.call === 'function' ? window.desktop : null);
 const toast = (m, err = false) => H()?.toast?.(m, err);
+/** Ağ çağrısından sonra pencere aç: önceki pencerenin (önizleme) kapanma olayı bitmeden açılmaz */
+const showDlg = (build) => queuedDlg(build);
 
 // ---------------------------------------------------------------- etiketler
 export const PLAN_LABELS = () => ({ free: t('Ücretsiz'), trial: t('Deneme'), standard: 'Standard', pro: 'Pro', team: 'Team', edu: t('Eğitim') });
@@ -169,7 +177,7 @@ function ensureTarget() {
   if (!config.issuer) return false;
   registerEgressTarget({
     id: TARGET, label: t('VoltCAD hesap sunucusu'), origins: [config.issuer], kind: 'account',
-    purpose: t('Hesap girişi, abonelik ve cihaz etkinleştirme. Çizim verisi gönderilmez; yalnız giriş belirteçleri, cihaz özeti ve (ekip davetinde) e-posta adresi.'),
+    purpose: t('Hesap girişi, abonelik ve cihaz etkinleştirme. Çizim verisi gönderilmez. Gönderilenler: giriş belirteçleri, cihaz özeti ve türü (ör. Windows), iki adımlı doğrulama kurulumundaki kod, ticari ileti tercihiniz ve ekip bilgileri (ekip adı, rol, davet edilen e-posta). Parolanız uygulamaya girilmez ve gönderilmez.'),
   });
   return true;
 }
@@ -193,13 +201,8 @@ function errText(err) {
 /** Sunucudan yetki belirteci al (etkinleştir ya da yenile) ve doğrulayıp kaydet */
 async function fetchEntitlement({ activate = false } = {}) {
   const A = getApi();
-  const device = manager.state().device;
-  if (!A || !device) throw new Error(t('Cihaz kimliği alınamadı'));
-  const r = activate ? await A.activate({ device, deviceName: deviceName(), clientKind: D0 ? 'desktop' : 'web' }) : await A.refreshEntitlement({ device });
-  const v = await manager.setToken(r.token);
-  if (!v.ok) throw new Error(t('Sunucunun yetki belirteci doğrulanamadı ({reason}). Uygulama sürümünüz güncel mi?', { reason: v.reason }));
-  try { const rl = await A.revocations(); if (rl?.list) await manager.setRevocations(rl.list); } catch { /* iptal listesi isteğe bağlı */ }
-  return v;
+  if (!A) throw new Error(t('Giriş yapılmadı'));
+  return syncEntitlement({ api: A, manager, activate, deviceName: deviceName(), clientKind: D0 ? 'desktop' : 'web' });
 }
 function deviceName() {
   const p = { win: 'Windows', mac: 'macOS', linux: 'Linux', ios: 'iOS', android: 'Android' }[platform()];
@@ -215,8 +218,14 @@ async function afterLogin() {
 let signingIn = false;
 export async function signIn() {
   if (!config.issuer) { toast(t('Hesap sunucusu yapılandırılmamış (topluluk derlemesi).'), true); return false; }
-  if (signingIn) return false;
+  if (signingIn) { toast(t('Giriş zaten sürüyor: tarayıcıdaki sayfayı tamamlayın.')); return false; }
+  signingIn = true;
+  try { return await runSignIn(); } catch (err) { toast(errText(err), true); return false; } finally { signingIn = false; }
+}
+async function runSignIn() {
   ensureTarget();
+  // rıza tarayıcı açılmadan sorulur: yetkilendirme kodunun kısa ömrü rıza metnini okurken tükenmesin
+  if (!(await getEgressGate()?.requestConsent?.(TARGET))) { toast(t('Hesap sunucusuna gönderim izni verilmedi; giriş başlatılmadı.'), true); return false; }
   const A = getApi();
   const pkce = await createPkce();
   const D = desktop();
@@ -227,31 +236,32 @@ export async function signIn() {
     location.assign(authorizeUrl({ issuer: config.issuer, clientId: A.clientId, redirectUri, pkce }));
     return true;
   }
-  signingIn = true;
-  let flow = null, waitDlgClose = null;
+  const flow = await D.call('license', 'authStart', { issuer: config.issuer });
+  let pending = true, closeWait = null;
   try {
-    flow = await D.call('license', 'authStart', { issuer: config.issuer });
     await D.call('license', 'authOpen', { id: flow.id, url: authorizeUrl({ issuer: config.issuer, clientId: A.clientId, redirectUri: flow.redirectUri, pkce }) });
     const waitP = D.call('license', 'authWait', { id: flow.id });
-    H()?.openDlg?.((f, resolve, close) => {
-      const { h } = H();
-      waitDlgClose = close;
-      f.append(h('h2', {}, t('Tarayıcıda giriş')), h('p', {}, t('Sistem tarayıcınızda VoltCAD giriş sayfası açıldı. Girişi orada tamamlayın; bu pencere kendiliğinden kapanır.')),
-        h('p', { class: 'muted' }, t('Parolanız VoltCAD uygulamasına girilmez ve uygulamaya gönderilmez (RFC 8252).')),
-        h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { D.call('license', 'authCancel', { id: flow.id }).catch(() => {}); close(); } }, t('Vazgeç'))));
-    });
+    if (H()?.openDlg) {
+      showDlg((f, resolve, close) => {
+        const { h } = H();
+        closeWait = close;
+        if (!pending) queueMicrotask(close); // giriş, pencere açılmadan bitti
+        f.append(h('h2', {}, t('Tarayıcıda giriş')), h('p', {}, t('Sistem tarayıcınızda VoltCAD giriş sayfası açıldı. Girişi orada tamamlayın; bu pencere kendiliğinden kapanır.')),
+          h('p', { class: 'muted' }, t('Parolanız VoltCAD uygulamasına girilmez ve uygulamaya gönderilmez (RFC 8252).')),
+          h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: close }, t('Vazgeç'))));
+      }).then(() => { closeWait = null; if (pending) return D.call('license', 'authCancel', { id: flow.id }); }).catch(() => {}); // Vazgeç ya da Esc
+    }
     const res = await waitP;
-    try { waitDlgClose?.(); } catch { /* kapalı */ }
+    pending = false;
+    closeWait?.();
     const c = checkCallback(res, { state: pkce.state, issuer: config.issuer });
     if (!c.ok) { if (c.error !== 'cancelled') toast(t('Giriş tamamlanamadı: {error}', { error: c.description || c.error }), true); return false; }
     await A.exchangeCode({ code: c.code, redirectUri: flow.redirectUri, verifier: pkce.verifier });
     await afterLogin();
     return true;
-  } catch (err) {
-    try { waitDlgClose?.(); } catch { /* kapalı */ }
-    toast(errText(err), true);
-    return false;
-  } finally { signingIn = false; }
+  } finally {
+    if (pending) { pending = false; closeWait?.(); D.call('license', 'authCancel', { id: flow.id }).catch(() => {}); }
+  }
 }
 
 async function completeWebLogin() {
@@ -385,60 +395,92 @@ export function aboutDialog() {
   });
 }
 
+/**
+ * Pencere düğmesi: pencereyi kapatır, ağ işini yapar, sonra (hata olsa da) again() ile pencereyi yeniden gösterir. Girdi
+ * değerleri run çağrılmadan ÖNCE okunmalıdır.
+ */
+async function dlgCall(close, run, { ok = '', again = null } = {}) {
+  close();
+  let done = false;
+  try { await run(); done = true; if (ok) toast(ok); } catch (err) { toast(errText(err), true); }
+  again?.(done);
+  return done;
+}
+
 async function devicesDialog() {
+  try { showDevices(await getApi().devices()); } catch (err) { toast(errText(err), true); }
+}
+function showDevices(list) {
   const A = getApi();
-  let list;
-  try { list = await A.devices(); } catch (err) { toast(errText(err), true); return; }
   const mine = manager.state().device;
-  H().openDlg((f, resolve, close) => {
+  const remove = async (d) => {
+    await A.deactivateDevice(d.id);
+    d.active = false;
+    if (d.device && d.device === mine) await manager.revokeCurrent();
+  };
+  return showDlg((f, resolve, close) => {
     const { h } = H();
     f.append(h('h2', {}, t('Cihazlar')),
-      h('p', { class: 'muted' }, t('Etkin cihaz: {used} / {max}. Cihaz kaldırılınca o cihazdaki yetki belirteci iptal edilir.', { used: list.devices.filter((d) => d.active).length, max: list.devices_max })),
+      h('p', { class: 'muted' }, t('Etkin cihaz: {used} / {max}. Cihaz kaldırılınca o cihazdaki yetki belirteci iptal edilir; cihaz iptali bir sonraki yenilemede, çevrimdışıysa en geç {days} gün içinde görür.', { used: list.devices.filter((d) => d.active).length, max: list.devices_max, days: OFFLINE_GRACE_DAYS })),
       h('table', { style: 'border-collapse:collapse;font-size:12px;width:100%' }, h('tbody', {}, ...list.devices.map((d) => h('tr', {},
-        h('td', { style: 'padding:2px 8px 2px 0' }, d.name || d.id, d.active ? '' : ` (${t('kaldırıldı')})`),
+        h('td', { style: 'padding:2px 8px 2px 0' }, d.name || d.id, d.device && d.device === mine ? ` (${t('bu cihaz')})` : '', d.active ? '' : ` (${t('kaldırıldı')})`),
         h('td', {}, fmtDate(d.last_seen)),
-        h('td', {}, d.active ? h('button', { class: 'btn small', type: 'button', onclick: async () => {
-          try { await A.deactivateDevice(d.id); toast(t('Cihaz kaldırıldı')); close(); devicesDialog(); } catch (err) { toast(errText(err), true); }
-        } }, t('Kaldır')) : ''))))),
+        h('td', {}, d.active ? h('button', { class: 'btn small', type: 'button', onclick: () => dlgCall(close, () => remove(d), { ok: t('Cihaz kaldırıldı'), again: () => showDevices(list) }) }, t('Kaldır')) : ''))))),
       h('p', { class: 'muted', style: 'font-size:11px' }, t('Bu cihazın özeti: {device}', { device: mine ? mine.slice(0, 12) + '…' : '—' })),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: close }, t('Kapat'))));
   });
 }
 
+/** Hesap sunucusunun sayfası (sistem tarayıcısında açılır): parola isteyen işlemler uygulamada yapılmaz */
+const serverPage = (h, path, label, close) => h('a', { class: 'btn', href: new URL(path, config.issuer).toString(), target: '_blank', rel: 'noopener noreferrer', onclick: () => setTimeout(close, 0) }, label);
+
 async function mfaDialog() {
-  const A = getApi();
   let me;
-  try { me = await A.me(); } catch (err) { toast(errText(err), true); return; }
-  H().openDlg((f, resolve, close) => {
+  try { me = await getApi().me(); } catch (err) { toast(errText(err), true); return; }
+  showDlg((f, resolve, close) => {
     const { h } = H();
     f.append(h('h2', {}, t('İki adımlı doğrulama (TOTP)')));
     if (me.mfa) {
-      const pw = h('input', { type: 'password', autocomplete: 'current-password', placeholder: t('Parola') });
-      const code = h('input', { inputmode: 'numeric', autocomplete: 'one-time-code', placeholder: t('6 haneli kod') });
-      f.append(h('p', {}, t('İki adımlı doğrulama açık.')), pw, code,
-        h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: close }, t('Kapat')),
-          h('button', { class: 'btn', type: 'button', onclick: async () => { try { await A.mfaDisable({ password: pw.value, code: code.value }); toast(t('İki adımlı doğrulama kapatıldı')); close(); } catch (err) { toast(errText(err), true); } } }, t('Kapat (devre dışı bırak)'))));
+      f.append(h('p', {}, t('İki adımlı doğrulama açık.')),
+        h('p', { class: 'muted' }, tn('{n} kurtarma kodunuz kaldı.', '{n} kurtarma kodunuz kaldı.', me.recovery_codes_left ?? 0)),
+        h('p', { class: 'muted' }, t('Kapatma ve yeni kurtarma kodları parolanızı ister; bu işlem tarayıcınızda hesap sunucusunun sayfasında yapılır. Doğrulama uygulamanızı kaybettiyseniz kurtarma kodu kullanabilirsiniz.')),
+        h('div', { class: 'actions' }, serverPage(h, '/account/mfa', t('Tarayıcıda yönet'), close), h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: close }, t('Kapat'))));
       return;
     }
-    const out = h('div', {});
-    f.append(h('p', { class: 'muted' }, t('Kimlik doğrulayıcı uygulamanızla (ör. Aegis, Google Authenticator) giriş güvenliğini artırın.')), out,
+    f.append(h('p', { class: 'muted' }, t('Kimlik doğrulayıcı uygulamanızla (ör. Aegis, Google Authenticator) giriş güvenliğini artırın.')),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: close }, t('Vazgeç')),
-        h('button', { class: 'btn primary', type: 'button', onclick: async (ev) => {
-          ev.target.disabled = true;
-          try {
-            const r = await A.mfaEnroll();
-            const code = h('input', { inputmode: 'numeric', autocomplete: 'one-time-code', placeholder: t('6 haneli kod') });
-            out.replaceChildren(
-              h('p', {}, t('Uygulamanıza bu anahtarı ekleyin:')), h('pre', { style: 'user-select:all;white-space:pre-wrap;word-break:break-all' }, r.secret),
-              h('p', { class: 'muted', style: 'font-size:11px;word-break:break-all' }, r.otpauth_uri), code,
-              h('button', { class: 'btn primary', type: 'button', onclick: async () => {
-                try {
-                  const c = await A.mfaConfirm(code.value);
-                  out.replaceChildren(h('p', {}, t('Açıldı. Kurtarma kodlarını güvenli bir yere yazın; her biri bir kez kullanılır:')), h('pre', { style: 'user-select:all' }, c.recovery_codes.join('\n')));
-                } catch (err) { toast(errText(err), true); }
-              } }, t('Onayla')));
-          } catch (err) { toast(errText(err), true); ev.target.disabled = false; }
+        h('button', { class: 'btn primary', type: 'button', onclick: async () => {
+          let r = null;
+          if (await dlgCall(close, async () => { r = await getApi().mfaEnroll(); })) showMfaSecret(r);
         } }, t('Başlat'))));
+  });
+}
+/** 2. adım: anahtar ve ilk kod. Kod yanlışsa aynı anahtarla yeniden gösterilir. */
+function showMfaSecret(r) {
+  return showDlg((f, resolve, close) => {
+    const { h } = H();
+    const code = h('input', { inputmode: 'numeric', autocomplete: 'one-time-code', placeholder: t('6 haneli kod'), autofocus: true });
+    f.append(h('h2', {}, t('İki adımlı doğrulama (TOTP)')),
+      h('p', {}, t('Uygulamanıza bu anahtarı ekleyin:')), h('pre', { style: 'user-select:all;white-space:pre-wrap;word-break:break-all' }, r.secret),
+      h('p', { class: 'muted', style: 'font-size:11px;word-break:break-all' }, r.otpauth_uri),
+      h('p', {}, t('Sonra uygulamanın gösterdiği kodu girin:')), code,
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: close }, t('Vazgeç')),
+        h('button', { class: 'btn primary', type: 'button', onclick: async () => {
+          const v = code.value.replace(/\s/g, '');
+          if (!/^\d{6}$/.test(v)) { toast(t('6 haneli kod gerekli'), true); return; }
+          let c = null;
+          if (await dlgCall(close, async () => { c = await getApi().mfaConfirm(v); })) showRecoveryCodes(c.recovery_codes);
+          else showMfaSecret(r);
+        } }, t('Onayla'))));
+  });
+}
+function showRecoveryCodes(codes) {
+  return showDlg((f, resolve, close) => {
+    const { h } = H();
+    f.append(h('h2', {}, t('Kurtarma kodları')),
+      h('p', {}, t('Açıldı. Kurtarma kodlarını güvenli bir yere yazın; her biri bir kez kullanılır:')), h('pre', { style: 'user-select:all' }, codes.join('\n')),
+      h('p', { class: 'muted' }, t('Kodlar yeniden gösterilmez.')),
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: close }, t('Kodları kaydettim'))));
   });
 }
 
@@ -452,25 +494,27 @@ function saveJson(name, obj) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
-function privacyDialog() {
+async function privacyDialog() {
+  // ticari ileti tercihi için; gönderim onaylanmazsa pencere yine açılır (yalnız geri alma sunulur)
+  let granted = true;
+  try { granted = !!(await getApi().me()).marketing_consent; } catch { /* bilinmiyor */ }
+  showPrivacy({ granted });
+}
+function showPrivacy(st) {
   const A = getApi();
-  H().openDlg((f, resolve, close) => {
+  return showDlg((f, resolve, close) => {
     const { h } = H();
-    const pw = h('input', { type: 'password', autocomplete: 'current-password', placeholder: t('Parola') });
-    const code = h('input', { inputmode: 'numeric', autocomplete: 'one-time-code', placeholder: t('6 haneli kod (iki adımlı doğrulama açıksa)') });
     f.append(h('h2', {}, t('Verilerim (KVKK)')),
       h('p', { class: 'muted' }, t('6698 sayılı Kanun md. 11 kapsamında hesabınızda işlenen kişisel verilerin dökümünü indirebilir ya da hesabınızı silebilirsiniz. Çizimleriniz bilgisayarınızda kalır; hesap sunucusuna gönderilmez.')),
-      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: async () => {
-        try { saveJson(`voltcad-hesap-verilerim-${new Date().toISOString().slice(0, 10)}.json`, await A.exportData()); } catch (err) { toast(errText(err), true); }
-      } }, t('Dökümü indir'))),
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => dlgCall(close, async () => saveJson(`voltcad-hesap-verilerim-${new Date().toISOString().slice(0, 10)}.json`, await A.exportData())) }, t('Dökümü indir'))),
+      h('h3', { style: 'font-size:13px;margin:10px 0 4px' }, t('Kampanya ve duyuru e-postaları')),
+      h('p', { class: 'muted' }, t('İsteğe bağlıdır (6563 sayılı Kanun); onayınızı istediğiniz an geri alabilirsiniz.')),
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => dlgCall(close, async () => { st.granted = !!(await A.setMarketingConsent(!st.granted)).marketing_consent; }, { ok: t('Tercihiniz kaydedildi'), again: () => showPrivacy(st) }) },
+        st.granted ? t('Onayımı geri al') : t('Onay ver'))),
       h('h3', { style: 'font-size:13px;margin:10px 0 4px' }, t('Hesabı sil')),
       h('p', { class: 'muted' }, t('Hesap, cihazlar ve oturumlar silinir; abonelik iade koşulları ödeme sayfasındadır. Güvenlik kayıtlarında kimliğiniz takma adla değiştirilir. Bu işlem geri alınamaz.')),
-      pw, code,
-      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', autofocus: true, onclick: close }, t('Kapat')),
-        h('button', { class: 'btn', type: 'button', onclick: async () => {
-          if (!pw.value) { toast(t('Parola gerekli'), true); return; }
-          try { await A.deleteAccount({ password: pw.value, code: code.value }); await manager.signOut(); toast(t('Hesabınız silindi')); close(); } catch (err) { toast(errText(err), true); }
-        } }, t('Hesabımı kalıcı olarak sil'))));
+      h('p', { class: 'muted' }, t('Silme parolanızı ister; tarayıcınızda hesap sunucusunun sayfasında yapılır. Sildikten sonra burada çıkış yapın.')),
+      h('div', { class: 'actions' }, serverPage(h, '/account/delete', t('Tarayıcıda hesabımı sil'), close), h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: close }, t('Kapat'))));
   });
 }
 
@@ -479,54 +523,89 @@ async function teamDialog() {
   const st = manager.state();
   const id = st.seat?.team || st.account?.team?.id;
   if (!A || !st.signedIn) { accountDialog(); return; }
-  if (!id) {
-    H().openDlg((f, resolve, close) => {
-      const { h } = H();
-      const name = h('input', { placeholder: t('Ekip adı'), maxlength: 80 });
-      f.append(h('h2', {}, t('Team')), h('p', { class: 'muted' }, t('Ekip kurun; koltuklar (en az {n}) Team aboneliğiyle açılır. Davet edilen kişiler kendi hesaplarıyla katılır.', { n: PLANS.team.minSeats })), name,
-        h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: close }, t('Vazgeç')),
-          h('button', { class: 'btn primary', type: 'button', onclick: async () => {
-            try { const tm = await A.createTeam(name.value); await manager.setAccount({ ...(st.account || {}), team: { id: tm.id, name: tm.name, role: 'owner' } }); close(); teamDialog(); } catch (err) { toast(errText(err), true); }
-          } }, t('Ekip kur'))));
-    });
-    return;
-  }
-  let tm;
-  try { tm = await A.team(id); } catch (err) { toast(errText(err), true); return; }
-  const meRole = tm.members.find((m) => m.email === st.account?.email)?.role || st.seat?.role || 'member';
-  const admin = meRole === 'owner' || meRole === 'admin';
-  const roleText = (r) => ({ owner: t('Sahip'), admin: t('Yönetici'), member: t('Üye') })[r] || r;
-  H().openDlg((f, resolve, close) => {
+  if (!id) { newTeamDialog(); return; }
+  try { showTeam(await A.team(id)); } catch (err) { toast(errText(err), true); }
+}
+function newTeamDialog(value = '') {
+  return showDlg((f, resolve, close) => {
     const { h } = H();
-    const again = () => { close(); teamDialog(); };
+    const name = h('input', { placeholder: t('Ekip adı'), maxlength: 80, value });
+    f.append(h('h2', {}, t('Team')), h('p', { class: 'muted' }, t('Ekip kurun; koltuklar (en az {n}) Team aboneliğiyle açılır. Davet edilen kişiler kendi hesaplarıyla katılır.', { n: PLANS.team.minSeats })), name,
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: close }, t('Vazgeç')),
+        h('button', { class: 'btn primary', type: 'button', onclick: async () => {
+          const v = name.value;
+          let tm = null;
+          const ok = await dlgCall(close, async () => { tm = await getApi().createTeam(v); await manager.setAccount({ ...(manager.state().account || {}), team: { id: tm.id, name: tm.name, role: 'owner' } }); });
+          if (ok) showTeam(tm); else newTeamDialog(v);
+        } }, t('Ekip kur'))));
+  });
+}
+const roleText = (r) => ({ owner: t('Sahip'), admin: t('Yönetici'), member: t('Üye') })[r] || r;
+/** Ekip penceresi. tm: sunucunun ekip görünümü; işlem yanıtları görünümü günceller (yeniden sormadan gösterilir) */
+function showTeam(tm) {
+  const A = getApi();
+  const st = manager.state();
+  const meRole = tm.members.find((m) => m.email && m.email === st.account?.email)?.role || st.seat?.role || 'member';
+  const admin = meRole === 'owner' || meRole === 'admin';
+  const isMe = (m) => !!m.email && m.email === st.account?.email;
+  const canChange = (m) => m.role !== 'owner' && (meRole === 'owner' || (meRole === 'admin' && (m.role === 'member' || isMe(m))));
+  return showDlg((f, resolve, close) => {
+    const { h } = H();
+    const act = (run, ok = '') => dlgCall(close, async () => { tm = (await run()) || tm; }, { ok, again: () => showTeam(tm) });
     const email = h('input', { type: 'email', placeholder: t('E-posta') });
-    const role = h('select', {}, h('option', { value: 'member' }, roleText('member')), h('option', { value: 'admin' }, roleText('admin')));
+    const roleSelect = (cur, onchange = null) => { const s = h('select', { onchange }, h('option', { value: 'member' }, roleText('member')), h('option', { value: 'admin' }, roleText('admin'))); s.value = cur; return s; };
+    const role = roleSelect('member');
+    // ayrılınca sunucu bu cihazın belirtecini iptal eder: yerelde de hemen düşer, yenileyince kişisel plan alınır
+    const leave = (m) => dlgCall(close, async () => { await A.removeMember(tm.id, m.id); await manager.setAccount({ ...(manager.state().account || {}), team: null }); await manager.revokeCurrent(); }, { ok: t('Ekipten ayrıldınız; planınızı görmek için HESAP → Yenile kullanın') });
+    const transfer = async (m) => {
+      close();
+      const ok = await confirmDlg(t('Sahipliği devret'), t('{email} ekibin sahibi olacak, siz yönetici olarak kalacaksınız. Geri almak için yeni sahibin sahipliği size devretmesi gerekir.', { email: m.email || m.id }), t('Devret'));
+      if (!ok) { showTeam(tm); return; }
+      await act(() => A.setRole(tm.id, m.id, 'owner'), t('Sahiplik devredildi'));
+    };
     f.append(h('h2', {}, t('Team: {name}', { name: tm.name })),
       kv(h, [[t('Koltuk'), `${tm.seats_used} / ${tm.seats}`], [t('Durum'), tm.active ? t('Etkin (bitiş {date})', { date: fmtDate(tm.until) }) : t('Abonelik yok')], [t('Rolünüz'), roleText(meRole)]]),
       h('table', { style: 'border-collapse:collapse;font-size:12px;width:100%' }, h('tbody', {},
-        ...tm.members.map((m) => h('tr', {}, h('td', { style: 'padding:2px 8px 2px 0' }, m.email || m.id), h('td', {}, roleText(m.role)),
-          h('td', {}, admin && m.role !== 'owner' ? h('button', { class: 'btn small', type: 'button', onclick: async () => { try { await A.removeMember(tm.id, m.id); again(); } catch (err) { toast(errText(err), true); } } }, t('Çıkar')) : ''))),
+        ...tm.members.map((m) => h('tr', {}, h('td', { style: 'padding:2px 8px 2px 0' }, m.email || m.id),
+          h('td', {}, canChange(m) ? roleSelect(m.role, (ev) => { const v = ev.target.value; act(() => A.setRole(tm.id, m.id, v), t('Rol değiştirildi')); }) : roleText(m.role)),
+          h('td', {}, isMe(m) && m.role !== 'owner' ? h('button', { class: 'btn small', type: 'button', onclick: () => leave(m) }, t('Ayrıl')) : canChange(m) ? h('button', { class: 'btn small', type: 'button', onclick: () => act(() => A.removeMember(tm.id, m.id)) }, t('Çıkar')) : '',
+            meRole === 'owner' && m.role !== 'owner' ? h('button', { class: 'btn small', type: 'button', onclick: () => transfer(m) }, t('Sahipliği devret')) : ''))),
         ...tm.invites.map((i) => h('tr', {}, h('td', { style: 'padding:2px 8px 2px 0' }, i.email), h('td', {}, t('Davet bekliyor')),
-          h('td', {}, admin ? h('button', { class: 'btn small', type: 'button', onclick: async () => { try { await A.cancelInvite(tm.id, i.id); again(); } catch (err) { toast(errText(err), true); } } }, t('İptal')) : ''))))),
+          h('td', {}, admin ? h('button', { class: 'btn small', type: 'button', onclick: () => act(async () => { await A.cancelInvite(tm.id, i.id); return { ...tm, seats_used: tm.seats_used - 1, invites: tm.invites.filter((x) => x.id !== i.id) }; }) }, t('İptal')) : ''))))),
       ...(admin ? [h('div', { class: 'row', style: 'margin-top:8px' }, email, role,
-        h('button', { class: 'btn', type: 'button', onclick: async () => { try { await A.invite(tm.id, { email: email.value, role: role.value }); toast(t('Davet gönderildi')); again(); } catch (err) { toast(errText(err), true); } } }, t('Davet et')))] : []),
+        h('button', { class: 'btn', type: 'button', onclick: () => {
+          const v = { email: email.value, role: role.value };
+          act(async () => { const inv = await A.invite(tm.id, v); return { ...tm, seats_used: tm.seats_used + 1, invites: [...tm.invites, inv] }; }, t('Davet gönderildi'));
+        } }, t('Davet et')))] : []),
       h('p', { class: 'muted', style: 'font-size:11px' }, t('Davet edilen kişi e-postadaki bağlantıyla ya da EKIPKATIL komutuyla katılır. Toplu fatura ve koltuk sayısı ödeme sayfasından yönetilir.')),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: close }, t('Kapat'))));
   });
 }
+/** Onay penceresi (önceki pencerenin kapanma olayını bekleyerek) */
+const confirmDlg = (title, text, ok) => showDlg((f, resolve, close) => {
+  const { h } = H();
+  f.append(h('h2', {}, title), h('p', {}, text), h('div', { class: 'actions' },
+    h('button', { class: 'btn', type: 'button', autofocus: true, onclick: () => { resolve(false); close(); } }, t('Vazgeç')),
+    h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, ok)));
+}).then((v) => v === true);
 
-function joinTeamDialog() {
+function joinTeamDialog(value = '') {
   const A = getApi();
   if (!A || !manager.state().signedIn) { accountDialog(); return; }
-  H().openDlg((f, resolve, close) => {
+  showDlg((f, resolve, close) => {
     const { h } = H();
-    const tok = h('input', { placeholder: t('Davet kodu ya da bağlantısı') });
+    const tok = h('input', { placeholder: t('Davet kodu ya da bağlantısı'), value });
     f.append(h('h2', {}, t('Ekibe katıl')), tok,
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: close }, t('Vazgeç')),
         h('button', { class: 'btn primary', type: 'button', onclick: async () => {
-          let v = tok.value.trim();
+          const raw = tok.value.trim();
+          let v = raw;
           try { const u = new URL(v); v = u.searchParams.get('token') || v; } catch { /* düz kod */ }
-          try { const tm = await A.acceptInvite(v); await manager.setAccount({ ...(manager.state().account || {}), team: { id: tm.id, name: tm.name } }); await fetchEntitlement({ activate: true }); toast(t('Ekibe katıldınız: {name}', { name: tm.name })); close(); } catch (err) { toast(errText(err), true); }
+          let tm = null;
+          const joined = await dlgCall(close, async () => { tm = await A.acceptInvite(v); await manager.setAccount({ ...(manager.state().account || {}), team: { id: tm.id, name: tm.name } }); }, { again: (ok) => { if (!ok) joinTeamDialog(raw); } });
+          if (!joined) return;
+          toast(t('Ekibe katıldınız: {name}', { name: tm.name }));
+          try { await fetchEntitlement({ activate: true }); } catch (err) { toast(errText(err), true); }
         } }, t('Katıl'))));
   });
 }

@@ -56,15 +56,23 @@ export async function transport(req) {
 }
 
 // ---------------------------------------------------------------- diyalog sırası (#dlg tek; başka diyalog açıkken beklenir)
+// Diyalogdan başlatılan gönderimde ÖNCE o diyalog kapatılmalıdır: açık kaldığı sürece rıza / önizleme gösterilemez.
 let dlgChain = Promise.resolve();
-function queuedDlg(build) {
+export function queuedDlg(build) {
   const run = async () => {
     const dlg = HAS_DOM ? document.getElementById('dlg') : null;
     for (let i = 0; dlg?.open && i < 2000; i++) await new Promise((r) => setTimeout(r, 150));
     // önceki diyaloğun 'close' olayı görev kuyruğunda bekliyor olabilir: hemen açılırsa yeni diyaloğun onclose'u onu
     // yakalar ve yeni diyalog null ile çözülür (rıza → önizleme geçişinde gönderim kendiliğinden iptal olurdu)
     await new Promise((r) => setTimeout(r, 40));
-    return H()?.openDlg ? H().openDlg(build) : null;
+    if (!H()?.openDlg) return null;
+    let watch = null;
+    return H().openDlg((f, resolve, close) => {
+      build(f, resolve, close);
+      // başka bir pencere bunun yerine açılırsa (onclose değişir) vaat hiç çözülmez ve sıra KALICI tıkanırdı: iptal sayılır
+      if (dlg) watch = setInterval(() => { if (!dlg.open || f.isConnected === false) { clearInterval(watch); resolve(null); } }, 200);
+      watch?.unref?.(); // yalnız Node (testler)
+    }).finally(() => clearInterval(watch));
   };
   const p = dlgChain.then(run, run);
   dlgChain = p.catch(() => null);
@@ -90,7 +98,7 @@ export function askConsent(target, info) {
       kv(h, [
         [t('Amaç'), target.purpose || '—'],
         [t('İzinli adresler'), target.origins.join('  ')],
-        [t('İlk gönderim'), `${info.method} ${info.origin} · ${fmtSize(info.size)}`],
+        ...(info.size != null ? [[t('İlk gönderim'), `${info.method} ${info.origin} · ${fmtSize(info.size)}`]] : []),
         ...(target.scope === 'project' ? [[t('Kapsam'), t('Yalnız bu proje: {scope}', { scope: info.scope || '—' })]] : []),
       ]),
       h('p', { class: 'muted' }, t('Bu izin varsayılan olarak kapalıdır. İzin verseniz de her gönderimden önce neyin gideceği gösterilir ve onayınız istenir. İzni Gizlilik sekmesinden (GIZLILIK komutu) istediğiniz an geri alabilirsiniz.')),

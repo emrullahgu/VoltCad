@@ -91,10 +91,11 @@ export function createAccountApi({ issuer, send, client = 'desktop', now = () =>
     trialStart: () => authed('/v1/trial/start', { method: 'POST', summary: t('Deneme başlatma') }),
     trialExtend: () => authed('/v1/trial/extend', { method: 'POST', summary: t('Deneme uzatma') }),
     exportData: () => authed('/v1/account/export', { summary: t('KVKK: kişisel verilerin dökümü') }),
-    deleteAccount: ({ password, code }) => authed('/v1/account/delete', { method: 'POST', body: { password, code: code || undefined, confirm: 'DELETE' }, summary: t('KVKK: hesabın silinmesi') }),
+    // Hesap silme, MFA kapatma ve kurtarma kodu yenileme burada YOK: parola isterler ve parola uygulamaya girilmez; sunucunun
+    // /account/delete ve /account/mfa sayfalarında (sistem tarayıcısı) yapılır.
+    setMarketingConsent: (granted) => authed('/v1/account/consents/marketing', { method: 'POST', body: { granted: granted === true }, summary: t('Ticari ileti onayı') }),
     mfaEnroll: () => authed('/v1/mfa/totp/enroll', { method: 'POST', summary: t('İki adımlı doğrulama kaydı') }),
     mfaConfirm: (code) => authed('/v1/mfa/totp/confirm', { method: 'POST', body: { code }, summary: t('İki adımlı doğrulama onayı') }),
-    mfaDisable: ({ password, code }) => authed('/v1/mfa/totp/disable', { method: 'POST', body: { password, code }, summary: t('İki adımlı doğrulamayı kapatma') }),
     team: (id) => authed(`/v1/teams/${encodeURIComponent(id)}`, { summary: t('Ekip bilgisi') }),
     createTeam: (name) => authed('/v1/teams', { method: 'POST', body: { name }, summary: t('Ekip kurma') }),
     invite: (id, { email, role }) => authed(`/v1/teams/${encodeURIComponent(id)}/invites`, { method: 'POST', body: { email, role }, summary: t('Ekibe davet (davet edilen e-posta adresi gönderilir)') }),

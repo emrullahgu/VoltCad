@@ -421,3 +421,54 @@ test('önbellek yazımları sıralıdır: yavaş biten eski kayıt yenisini ezme
   await m.signOut();
   assert.equal(disk, null, 'çıkıştan sonra geç kayıt oturumu geri getirmez');
 });
+
+test('cihaz başka yerden kaldırılınca çevrimiçi yenileme yetkiyi düşürür; iptal listesi yenilemeden önce uygulanır', async () => {
+  const { startServer, registerAndVerify, loginDesktop } = await import('../server/tests/_helpers.js');
+  const { syncEntitlement } = await import('../src/license/sync.js');
+  const s = await startServer();
+  try {
+    const email = 'cihaz@ornek.com', pw = await registerAndVerify(s, email);
+    s.ctx.entitlements.applySubscription({ email, plan: 'pro', until: s.now() + 90 * DAY });
+    const device = 'B'.repeat(43);
+    const paths = [];
+    let stop = null; // {path, code}: bu yolun gönderimi durur
+    const send = async (rq) => {
+      const p = new URL(rq.url).pathname; paths.push(p);
+      if (stop?.path === p) throw Object.assign(new Error('dur'), { code: stop.code });
+      return fetch(rq.url, { method: rq.method, headers: rq.headers, body: rq.body });
+    };
+    const manager = createLicenseManager({ config: { issuer: s.base, keys: s.keys.map((k) => ({ kid: k.kid, x: k.x })), mode: 'strict' }, storage: memoryStorage(), deviceHash: async () => device, verifiers, now: () => s.now() });
+    await manager.init();
+    const api = createAccountApi({ issuer: s.base, send, now: () => s.now(), onSession: (x) => manager.setSession(x) });
+    api.setSession(await loginDesktop(s, email, pw));
+    const sync = (activate = false) => syncEntitlement({ api, manager, activate });
+    await sync(true);
+    assert.deepEqual(paths, ['/v1/entitlements/activate'], 'ilk etkinleştirmede fazladan gönderim yok');
+    assert.equal(manager.has('elec.calc'), true);
+    paths.length = 0;
+    await sync();
+    assert.deepEqual(paths, ['/v1/revocations', '/v1/entitlements/refresh']);
+    // kullanıcı liste gönderimini iptal ederse işlem durur
+    stop = { path: '/v1/revocations', code: 'CANCELLED' }; paths.length = 0;
+    await assert.rejects(sync(), (e) => e.code === 'CANCELLED');
+    assert.equal(paths.length, 1);
+    // cihaz kaldırıldı; liste alınamasa bile sunucunun reddi yetkiyi düşürür
+    s.ctx.entitlements.revokeDevice(s.ctx.store.find('devices', (d) => d.hash === device));
+    stop = { path: '/v1/revocations', code: 'NET' };
+    await assert.rejects(sync(), (e) => e.error === 'device_inactive');
+    assert.equal(manager.state().status, 'revoked');
+    assert.equal(manager.has('elec.calc'), false);
+    stop = null;
+    await sync(true);
+    assert.equal(manager.has('elec.calc'), true, 'yeniden etkinleştirme');
+    // oturum kapalı + cihaz iptal: liste yine uygulanır
+    s.ctx.entitlements.revokeDevice(s.ctx.store.find('devices', (d) => d.hash === device));
+    api.setSession({ access: 'x', refresh: 'y', accessExp: 1 });
+    await assert.rejects(sync());
+    assert.equal(manager.state().status, 'revoked');
+    // iptal kalıcı: kayıt listeden düşse de geri gelmez
+    s.ctx.store.t.revoked.clear();
+    await manager.setRevocations((await api.revocations()).list);
+    assert.equal(manager.state().status, 'revoked');
+  } finally { await s.close(); }
+});

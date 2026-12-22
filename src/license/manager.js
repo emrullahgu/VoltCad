@@ -128,7 +128,17 @@ export function createLicenseManager({ config, storage = memoryStorage(), device
       const r = await verifyRevocationList(listToken, { keys: config.keys, issuers: config.issuer ? [config.issuer] : [], now: now(), ...(verifiers ? { verifiers } : {}) });
       if (!r.ok) return false;
       const jti = result?.claims?.jti;
-      cache.revokedJti = jti && r.jti.has(jti) ? jti : null;
+      // iptal kalıcıdır: listede artık görünmese de (sunucu süresi geçen kaydı siler) geri alınmaz
+      if (jti && r.jti.has(jti)) cache.revokedJti = jti;
+      await persist();
+      await evaluate();
+      return true;
+    },
+    /** Sunucu bu cihazı artık tanımıyor (kaldırılmış): eldeki belirteç hemen iptal sayılır */
+    async revokeCurrent() {
+      const jti = result?.claims?.jti;
+      if (!jti) return false;
+      cache.revokedJti = jti;
       await persist();
       await evaluate();
       return true;
