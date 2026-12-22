@@ -5,7 +5,7 @@ import { unzipSync, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { PdfDoc } from '../src/pdfdoc.js';
 import { buildPdf } from '../src/pdf.js';
 import { parsePdf, mergePdfs, pdfPageCount, rawValue } from '../src/pdfmerge.js';
-import { buildProjectPackage, placeFiles, safeName, sectionDir, indexCsv, indexRows, sha256Hex, PACK_SCHEMA } from '../src/projpack.js';
+import { selectedParts, mergePartPref, buildProjectPackage, placeFiles, safeName, sectionDir, indexCsv, indexRows, sha256Hex, PACK_SCHEMA } from '../src/projpack.js';
 import { CadDocument } from '../src/document.js';
 import { newPanel } from '../src/panel.js';
 import { registry, setHost, registerPackPart } from '../src/ext-api.js';
@@ -68,9 +68,9 @@ test('mergePdfs: iç içe sayfa ağacından miras öznitelikler sayfaya kopyalan
   objs.forEach((o, i) => {
     off[i + 1] = s.length;
     if (o) s += `${i + 1} 0 obj\n${o}\nendobj\n`;
-    else { const st = 'BT /F1 12 Tf 10 10 Td (x) Tj ET'; s += `${i + 1} 0 obj\n<< /Length 7 0 R >>\nstream\n${st}\nendstream\nendobj\n7 0 obj\n${st.length}\nendobj\n`; }
+    else { const st = 'BT /F1 12 Tf 10 10 Td (x) Tj ET'; s += `${i + 1} 0 obj\n<< /Length 12 0 R >>\nstream\n${st}\nendstream\nendobj\n12 0 obj\n${st.length}\nendobj\n`; }
   });
-  s += `trailer\n<< /Size 8 /Root 1 0 R >>\nstartxref\n0\n%%EOF\n`;
+  s += `trailer\n<< /Size 13 /Root 1 0 R >>\nstartxref\n0\n%%EOF\n`;
   const m = mergePdfs([{ bytes: enc.encode(s), title: 'X' }]);
   const P = parsePdf(m.bytes);
   const pg = P.objects.get(P.pages[0]).dict;
@@ -214,4 +214,57 @@ test('buildPdf çıktısı ile birleşik PDF sürüm başlığı', async () => {
   const m = mergePdfs([{ bytes: buildPdf([pg], 'a') }, { bytes: buildPdf([pg, pg], 'b') }]);
   assert.match(latin(m.bytes.subarray(0, 9)), /^%PDF-1\.4/);
   assert.equal(parsePdf(m.bytes).pages.length, 3);
+});
+
+test('parsePdf: akış uzunluğundan sonra endstream gelmiyorsa reddedilir (doğrudan ve dolaylı)', () => {
+  const mk = (len, extra = '') => new TextEncoder().encode(`%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n3 0 obj\n<< /Length ${len} >>\nstream\nabcdef\nendstream\nendobj\n${extra}trailer\n<< /Root 1 0 R >>\nstartxref\n0\n%%EOF`);
+  assert.equal(latin(parsePdf(mk(6)).objects.get(3).stream), 'abcdef');
+  assert.throws(() => parsePdf(mk(2)), /uzunlu/);
+  assert.equal(latin(parsePdf(mk('123 0 R', '123 0 obj\n6\nendobj\n')).objects.get(3).stream), 'abcdef');
+  assert.throws(() => parsePdf(mk('123 0 R', '123 0 obj\n3\nendobj\n')), /uzunlu/);
+  assert.throws(() => parsePdf(mk('123 0 R')), /uzunlu/);
+});
+
+test('bölüm tercihi: sonradan uygun olan ve yeni kayıtlı bölüm varsayılanıyla gelir', () => {
+  const P = (key, ok, defaultOn) => ({ part: { key, defaultOn }, ok });
+  const first = [P('dxf', true, true), P('boq', true, true), P('book', true, false), P('revisions', false, true)];
+  assert.deepEqual([...selectedParts(first, {})], ['dxf', 'boq']);
+  const pref = mergePartPref(first, new Set(['dxf', 'book']), {});
+  assert.deepEqual(pref, { on: ['book'], off: ['boq'] });
+  const next = [P('dxf', true, true), P('boq', true, true), P('book', true, false), P('revisions', true, true), P('precheck', true, true)];
+  assert.deepEqual([...selectedParts(next, pref)], ['dxf', 'book', 'revisions', 'precheck']);
+  // o an uygun olmayan bölümün önceki tercihi korunur, uygun olanınki güncellenir
+  const p2 = mergePartPref([P('boq', false, true), P('book', true, false)], new Set(), pref);
+  assert.deepEqual(p2, { on: [], off: ['boq'] });
+});
+
+test('PROJEPAKET penceresi: tercih saklanır; kaydetme iptalinde başarı iletisi yok', async () => {
+  const { _run } = await import('../src/ext/projpack.js');
+  const doc = new CadDocument();
+  doc.addEntities('x', [{ type: 'LINE', layer: '0', startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 10, y: 5, z: 0 } }]);
+  const store = new Map(), msgs = [];
+  const old = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) } });
+  let ret = null, out = 'zip';
+  setHost({
+    modelDoc: doc, project: () => null, unitMm: () => 1, app: { fileName: 'test.dxf', message: (s, e) => msgs.push([s, e]) },
+    h: (tag, a, ...kids) => ({ tag, a, kids, value: tag === 'select' ? out : '', append() {} }),
+    openDlg: (fn) => new Promise((res) => {
+      let ok; const visit = (n) => { if (!n?.kids) return; if (n.tag === 'button' && /primary/.test(n.a.class)) ok = n; n.kids.forEach(visit); };
+      fn({ append: (...k) => k.forEach(visit) }, res, () => {}); ok.a.onclick();
+    }),
+    saveBlob: async (name) => (ret ? name : null),
+  });
+  try {
+    for (out of ['zip', 'pdf']) {
+      ret = null; msgs.length = 0; await _run();
+      assert.ok(!msgs.some(([s]) => /hazır:/.test(s)), out + ' iptal');
+      ret = true; msgs.length = 0; await _run();
+      assert.ok(msgs.some(([s]) => /hazır:/.test(s)), out + ' kayıt: ' + JSON.stringify(msgs));
+    }
+    assert.deepEqual(JSON.parse(store.get('voltcad.projpack')), { on: [], off: [], out: 'pdf' });
+  } finally {
+    setHost(null);
+    if (old) Object.defineProperty(globalThis, 'localStorage', old); else delete globalThis.localStorage;
+  }
 });

@@ -84,12 +84,18 @@ export function normalizeInvoice(r, i = 0) {
   };
 }
 
-/** Ondalık virgül / nokta ve binlik ayırıcı toleranslı sayı */
-export function parseLooseNum(s) {
+/**
+ * Ondalık virgül / nokta ve binlik ayırıcı toleranslı sayı (tr-TR öncelikli).
+ * Tek virgül her zaman ondalıktır ("845,250" = 845,25); virgül ancak birden çok grupta ya da ardından ondalık nokta gelirse binliktir.
+ * Tek noktalı üç hane ("1.234") varsayılan olarak binliktir; loneDot: 'decimal' (fiyat sütunları) ondalık okur. Baştaki "0" grubu
+ * hiçbir zaman binlik sayılmaz ("0.850" = 0,85).
+ */
+export function parseLooseNum(s, { loneDot = 'thousands' } = {}) {
   let x = String(s ?? '').trim().replace(/\s|\u00a0/g, '');
   if (!x) return null;
-  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(x)) x = x.replace(/\./g, '').replace(',', '.');
-  else if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(x)) x = x.replace(/,/g, '');
+  if (/^-?[1-9]\d{0,2}\.\d{3}$/.test(x)) { if (loneDot !== 'decimal') x = x.replace('.', ''); }
+  else if (/^-?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(x)) x = x.replace(/\./g, '').replace(',', '.');
+  else if (/^-?[1-9]\d{0,2}(,\d{3}){2,}$/.test(x) || /^-?[1-9]\d{0,2}(,\d{3})+\.\d+$/.test(x)) x = x.replace(/,/g, '');
   else x = x.replace(',', '.');
   return Number.isFinite(+x) ? +x : null;
 }
@@ -97,20 +103,25 @@ export function parseLooseNum(s) {
 /**
  * Fatura tablosu metni (CSV / TSV / yapıştırılan Excel aralığı). Sütunlar: dönem; aktif kWh; endüktif kVArh; kapasitif kVArh;
  * [endüktif birim fiyat; kapasitif birim fiyat; çalışma saati; demant kW]. Başlık satırı (sayı olmayan) atlanır.
- * @returns {{rows: object[], skipped: number}}
+ * Baştaki boş hücre (dönem adı yok) sütun olarak korunur. ambiguous: ayırıcısı iki türlü okunabilen (tek ayırıcı + üç hane;
+ * "1.234" binlik, "845,250" ondalık okundu) enerji / saat / demant değeri sayısı — arayüz kontrol etmesini ister.
+ * @returns {{rows: object[], skipped: number, ambiguous: number}}
  */
 export function parseInvoiceText(text) {
-  const lines = String(text ?? '').replace(/^\ufeff/, '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const lines = String(text ?? '').replace(/^\ufeff/, '').split(/\r?\n/).filter((l) => l.trim());
   const rows = [];
-  let skipped = 0;
+  let skipped = 0, ambiguous = 0;
   for (const ln of lines) {
-    const sep = ln.includes('\t') ? '\t' : ln.includes(';') ? ';' : ',';
+    const tl = ln.trim(); // ayraç kırpılmış metinden seçilir, sütunlar kırpılmamış satırdan bölünür (boş dönem hücresi kaymasın)
+    const sep = tl.includes('\t') ? '\t' : tl.includes(';') ? ';' : ln.startsWith('\t') ? '\t' : ',';
     const c = ln.split(sep).map((x) => x.trim().replace(/^"|"$/g, ''));
-    const n = c.slice(1).map(parseLooseNum);
+    const isPrice = (i) => i === 3 || i === 4;
+    const n = c.slice(1).map((x, i) => parseLooseNum(x, { loneDot: isPrice(i) ? 'decimal' : 'thousands' }));
     if (c.length < 3 || n[0] == null || n[1] == null) { skipped++; continue; }
+    ambiguous += c.slice(1, 8).filter((x, i) => !isPrice(i) && /^[1-9]\d{0,2}[.,]\d{3}$/.test(x)).length;
     rows.push(normalizeInvoice({ period: c[0], Wa: n[0], Wri: n[1], Wrc: n[2] ?? 0, priceInd: n[3], priceCap: n[4], hours: n[5], peakKw: n[6] }, rows.length));
   }
-  return { rows, skipped };
+  return { rows, skipped, ambiguous };
 }
 
 const groupOf = (tb, key) => tb.groups.find((g) => g.key === key) || tb.groups[0] || { key: '', label: '', priceInd: null, priceCap: null };
@@ -140,6 +151,9 @@ export const SIZING_DEFAULTS = Object.freeze({
   costPerKvar: null, // yatırım birim maliyeti (TL/kVAr), geri ödeme için; boşsa hesaplanmaz
 });
 
+/** Hedef cos φ alt sınırı: endüktif oran sınırının %90'ını sağlayan cos φ (yukarı yuvarlanır); altındaki hedefle ceza sürer ya da pay kalmaz */
+export const minTargetCos = (limInd) => Math.min(1, Math.ceil(cosForRatio(0.9 * limInd) * 1000 - 1e-9) / 1000);
+
 /**
  * Faturaların analizi ve kompanzasyon önerisi.
  * @param {{rows: object[], table?: object, group?: string, sizing?: object}} o
@@ -147,7 +161,11 @@ export const SIZING_DEFAULTS = Object.freeze({
 export function analyzeReactive({ rows = [], table = DEFAULT_TABLE, group = null, sizing = {} } = {}) {
   const tb = normalizeTable(table), g = groupOf(tb, group), L = limitsOf(tb, g);
   const S = { ...SIZING_DEFAULTS, ...Object.fromEntries(Object.entries(sizing || {}).filter(([, v]) => v !== '' && v != null)) };
-  const targetCos = Math.min(0.9999, Math.max(0.8, numOr(S.targetCos, SIZING_DEFAULTS.targetCos)));
+  const askedCos = Math.min(0.9999, Math.max(0.8, numOr(S.targetCos, SIZING_DEFAULTS.targetCos)));
+  // hedef uygulanan sınırdan gevşekse boyutlandırma sınırı sağlayan hedefle yapılır (yoksa önerilen panoyla ceza sürer)
+  const targetCos = Math.max(askedCos, minTargetCos(L.ind));
+  const hoursDef = +S.hoursPerPeriod > 0 ? +S.hoursPerPeriod : SIZING_DEFAULTS.hoursPerPeriod;
+  const marginK = +S.margin > 0 ? +S.margin : 1;
   const periods = (rows || []).map((r, i) => periodResult(normalizeInvoice(r, i), tb, g.key));
   const valid = periods.filter((p) => p.valid);
   const sum = (k) => valid.reduce((a, p) => a + (+p[k] || 0), 0);
@@ -167,10 +185,10 @@ export function analyzeReactive({ rows = [], table = DEFAULT_TABLE, group = null
   // ---- kompanzasyon önerisi (endüktif) ----
   const tan2 = tanOf(targetCos);
   const indNeeds = valid.map((p) => {
-    const hours = p.hours || +S.hoursPerPeriod || 720;
+    const hours = p.hours || hoursDef;
     const Pavg = p.Wa / hours;
     const c1 = cosForRatio(p.ri);
-    const P = p.peakKw > 0 ? p.peakKw : Pavg * (+S.margin || 1);
+    const P = p.peakKw > 0 ? p.peakKw : Pavg * marginK;
     const Qc = c1 < targetCos ? requiredQc(P, c1, targetCos) : 0;
     return { period: p.period, hours, Pavg, P, c1, Qc, fromPeak: p.peakKw > 0 };
   });
@@ -191,13 +209,14 @@ export function analyzeReactive({ rows = [], table = DEFAULT_TABLE, group = null
   let cap = null;
   const capP = valid.filter((p) => p.exCap);
   if (capP.length) {
-    const QL = Math.max(...capP.map((p) => (p.Wrc - (L.cap / 100) * p.Wa) / (p.hours || +S.hoursPerPeriod || 720)));
+    const QL = Math.max(...capP.map((p) => (p.Wrc - (L.cap / 100) * p.Wa) / (p.hours || hoursDef)));
     cap = { periods: capP.map((p) => p.period), QLavg: Math.max(0, QL) };
   }
   const advice = [];
   if (!valid.length) advice.push('noData');
-  if (exInd && ind) advice.push('addComp');
-  else if (!exInd && ind) advice.push('marginComp');
+  if (exInd) advice.push('addComp');
+  else if (ind) advice.push('marginComp');
+  if (ind && targetCos > askedCos) advice.push('targetTooLow');
   if (cap) advice.push('reduceCap');
   if (exInd && exCap) advice.push('controller');
   if (missing) advice.push('enterPrice');
@@ -209,6 +228,7 @@ export const ADVICE_TEXT = {
   noData: N_('Fatura verisi yok: en az bir dönem için aktif ve reaktif enerji girin.'),
   addComp: N_('Endüktif sınır aşılıyor: kompanzasyon panosu eklenmeli ya da mevcut pano büyütülmeli (önerilen güç ve kademe planı aşağıda).'),
   marginComp: N_('Endüktif oran sınırın altında, ancak hedef cos φ değerine göre pay az: kademe arızası ya da yük artışında sınır aşılabilir.'),
+  targetTooLow: N_('Girilen hedef cos φ uygulanan endüktif sınır için düşük (pay bırakmıyor ya da ceza sürer): boyutlandırma, sınırın %90 değerini sağlayan daha yüksek hedefle yapıldı.'),
   reduceCap: N_('Kapasitif sınır aşılıyor (aşırı kompanzasyon): düşük yükte devrede kalan sabit kondansatörleri azaltın, rölenin kademe çıkış ayarını kontrol edin; gerekirse şönt reaktör ekleyin.'),
   controller: N_('Hem endüktif hem kapasitif aşım var: reaktif güç rölesi ayarları (hedef cos φ, C/k, gecikme) ve kademe kontaktörleri kontrol edilmeli.'),
   enterPrice: N_('Bazı dönemlerde reaktif birim fiyat yok: tutar eksik hesaplandı; faturadaki birim fiyatı girin.'),

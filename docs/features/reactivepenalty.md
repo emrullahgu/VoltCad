@@ -15,7 +15,7 @@ hesaplar; kompanzasyon gücü ve kademe planı önerir, yönetici raporu (PDF) y
 | Komut | Takma adlar | İş |
 |---|---|---|
 | `REACTIVEPENALTY` | `REAKTIFCEZA`, `REAKTIFBEDEL` | Pencereyi açar. |
-| `REACTIVEPENALTYPDF` | `REAKTIFCEZAPDF` | Projede kayıtlı fatura verisinden PDF yazar (projeyi değiştirmez). |
+| `REACTIVEPENALTYPDF` | `REAKTIFCEZAPDF` | Açık projede kayıtlı fatura verisinden PDF yazar (projeyi değiştirmez; önceki projenin analizi kullanılmaz). |
 
 Hesap sekmesindeki "Reaktif ceza (fatura verisiyle)" girişi aynı pencereyi açar. Fatura verisi projeye (`project.ext.reactive`)
 kaydedilir, cihazdan çıkmaz. `REAKTIFCEZA` proje verisine yazdığı için inceleme modunda yasaktır; `REAKTIFCEZAPDF` çalışır.
@@ -35,13 +35,18 @@ kaydedilir, cihazdan çıkmaz. `REAKTIFCEZA` proje verisine yazdığı için inc
 
 ## Fatura verisi
 Sütunlar: dönem; aktif kWh; endüktif kVArh; kapasitif kVArh; [end. fiyat; kap. fiyat; saat; demant kW]. Elle girilir ya da
-Excel / CSV'den yapıştırılır. Başlık ve okunamayan satırlar atlanır; ondalık virgül ve binlik ayırıcı kabul edilir.
+Excel / CSV'den yapıştırılır. Başlık ve okunamayan satırlar atlanır; dönem hücresi boşsa satır "#n" adını alır.
+- Tek virgül her zaman ondalıktır: `845,250` = 845,25; `0,850` = 0,85. Virgül yalnız birden çok grupta (`1,234,567`) ya da ondalık
+  noktadan önce (`1,234.5`) binliktir.
+- Tek noktalı üç hane enerji, saat ve demant sütunlarında binlik (`1.234` = 1234), fiyat sütunlarında ondalık (`2.145` = 2,145) okunur.
+  `0.850` her sütunda 0,85'tir. Enerji sütunlarında iki anlamlı değer varsa pencere kontrol etmenizi ister.
 
 ## Hesap
 - Oran = 100 · reaktif / aktif. Tam sınır değerinde aşım sayılmaz.
 - Yıllık karşılık = toplam bedel · 12 / dönem sayısı (dönem bir ay kabul edilir).
 - Güç P = demant; demant yoksa aktif enerji / saat × pay (varsayılan 720 saat, ×1,25).
-- Qc = P · (tanφ₁ − tanφ₂), hedef cos φ₂ = 0,99. En büyük Qc isteyen dönem belirleyicidir. Kademe planı `src/compensation.js` ile aynıdır.
+- Qc = P · (tanφ₁ − tanφ₂), hedef cos φ₂ = 0,99. En büyük Qc isteyen dönem belirleyicidir. Girilen hedef, uygulanan endüktif sınırın %90'ını
+  sağlamıyorsa hesap bunu sağlayan daha yüksek hedefle yapılır ve öneride yazılır. Kademe planı `src/compensation.js` ile aynıdır.
 - Kapasitif aşımda fazla güç = (kapasitif − sınır · aktif) / saat; reaktör ya da kademe azaltma önerilir.
 - Yatırım birim maliyeti girilirse geri ödeme süresi yazılır.
 

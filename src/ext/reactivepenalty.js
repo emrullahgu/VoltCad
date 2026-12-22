@@ -1,6 +1,6 @@
 // Reaktif enerji ceza hesaplayıcısı (Ü8A): REAKTIFCEZA / REACTIVEPENALTY. Fatura dönemlerini (aktif, endüktif, kapasitif enerji ve
 // birim fiyat) alır; oran, sınır aşımı, tahmini reaktif bedel ve kompanzasyon önerisini gösterir; kompanzasyon hesabını (Hesap
-// sekmesi) önerilen değerlerle açar, PDF yönetici raporu / CSV yazar. REAKTIFCEZAPDF son analizden PDF yazar.
+// sekmesi) önerilen değerlerle açar, PDF yönetici raporu / CSV yazar. REAKTIFCEZAPDF projede kayıtlı veriden PDF yazar.
 // Saf mantık: src/reactivepenalty.js · Belge: docs/features/reactivepenalty.md
 // Fatura verisi ve tablo projeye yazılır (project.ext.reactive): REAKTIFCEZA inceleme modunda yasaktır. Hiçbir veri cihazdan çıkmaz.
 import { registerCommand, registerAction, registerMenuItem, registerCalc, registerPackPart, getHost, extData } from '../ext-api.js';
@@ -15,8 +15,6 @@ const KEY = 'reactive';
 const H = () => getHost();
 const msg = (s, err = false) => { const h = H(); if (h?.app?.message) h.app.message(s, err); else h?.toast?.(s, err); };
 const baseName = () => String(H()?.app?.fileName || 'proje').replace(/\.[^.]+$/, '') || 'proje';
-/** Oturumluk son analiz (PDF yeniden yazılabilsin) */
-export const RP = { last: null, meta: null };
 
 /** Proje verisi: {rows, table, group, sizing, meta} (yazılabilir; yalnız REAKTIFCEZA penceresi kullanır) */
 export function reactiveStore() {
@@ -45,14 +43,17 @@ export function analyzeStored(o = storedReactive()) {
   return analyzeReactive({ rows: o.rows, table: o.table, group: o.group, sizing: o.sizing });
 }
 
-async function exportPdf(A = RP.last, meta = RP.meta) {
+/**
+ * PDF yazar. A verilmezse (REAKTIFCEZAPDF) analiz her seferinde AÇIK projenin kayıtlı verisinden yapılır: oturumda analiz
+ * saklanmaz, yoksa proje değişince önceki müşterinin fatura verisi yeni projenin raporuna geçer (KVKK).
+ */
+async function exportPdf(A = null, meta = null) {
   if (!A) { const o = storedReactive(); if (o) { A = analyzeStored(o); meta = metaOf(o); } }
   if (!A) { msg(t('Önce reaktif ceza analizini çalıştırın (REAKTIFCEZA)'), true); return; }
   const bytes = await buildReactivePdf(A, meta || {});
   await H().saveBlob(`${baseName()}_reaktif_ceza.pdf`, bytes, 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
 }
-async function exportCsv(A = RP.last) {
-  if (!A) { msg(t('Önce reaktif ceza analizini çalıştırın (REAKTIFCEZA)'), true); return; }
+async function exportCsv(A) {
   await H().saveBlob(`${baseName()}_reaktif_ceza.csv`, reactiveCsv(A), 'text/csv;charset=utf-8', [{ name: 'CSV', extensions: ['csv'] }]);
 }
 function pickText(accept) {
@@ -75,6 +76,7 @@ function openDialog() {
   const money = (v) => (v == null ? '—' : `${(+v).toLocaleString(numLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${st.meta.currency || 'TL'}`);
   return h0.openDlg((f, resolve, close) => {
     let ready = false;
+    let last = null; // bu penceredeki son analiz (düğmelere açıkça verilir)
     const res = h('div', { class: 'result', style: 'margin-top:8px' });
     const grid = h('div');
     const tableBox = h('div');
@@ -127,9 +129,10 @@ function openDialog() {
         st.rows.push(...p.rows);
         closePaste(); renderGrid(); upd();
         msg(t('{n} dönem eklendi{s}', { n: p.rows.length, s: p.skipped ? t(' ({k} satır atlandı)', { k: p.skipped }) : '' }));
+        if (p.ambiguous) msg(t('{n} değerde ayırıcı iki anlamlı: nokta binlik ("1.234" = 1234), virgül ondalık ("845,250" = 845,25) okundu. Tabloyu kontrol edin.', { n: p.ambiguous }), true);
       };
       pasteBox.replaceChildren(h('h3', {}, t('Fatura tablosunu yapıştır')),
-        h('p', { class: 'muted' }, t('Excel\'den kopyalanan aralık, CSV ya da noktalı virgüllü metin. İlk sütun dönem adı; başlık satırı atlanır. Ondalık virgül kabul edilir.')),
+        h('p', { class: 'muted' }, t('Excel\'den kopyalanan aralık, CSV ya da noktalı virgüllü metin. İlk sütun dönem adı; başlık satırı atlanır. Tek virgül ondalık okunur; tek nokta enerji sütunlarında binlik, fiyat sütunlarında ondalık okunur.')),
         ta,
         h('div', { class: 'row', style: 'gap:6px;margin-top:4px' },
           h('button', { class: 'btn small', type: 'button', onclick: closePaste }, t('İptal')),
@@ -151,7 +154,7 @@ function openDialog() {
     // ---- sonuç ----
     function upd() {
       const A = analyzeReactive({ rows: st.rows, table: st.table, group: st.group, sizing: st.sizing });
-      RP.last = A; RP.meta = metaOf(st);
+      last = A;
       const T = A.totals;
       const out = [];
       if (T.n) {
@@ -177,7 +180,7 @@ function openDialog() {
     renderTable(); renderGrid(); upd();
     ready = true;
     const metaGrid = h('div', { class: 'prop-grid' },
-      h('label', {}, t('Tesis / proje')), h('input', { value: st.meta.project || '', placeholder: metaOf(st).project, oninput: (e) => { st.meta.project = e.target.value; RP.meta = metaOf(st); persist(); } }),
+      h('label', {}, t('Tesis / proje')), h('input', { value: st.meta.project || '', placeholder: metaOf(st).project, oninput: (e) => { st.meta.project = e.target.value; persist(); } }),
       h('label', {}, t('Para birimi')), h('input', { value: st.meta.currency || 'TL', style: 'width:6em', oninput: (e) => { st.meta.currency = e.target.value.slice(0, 8) || 'TL'; upd(); } }));
     f.append(h('h2', {}, t('Reaktif enerji ceza hesabı (REAKTIFCEZA)')),
       h('p', { class: 'muted' }, t('Faturalardaki aktif, endüktif ve kapasitif enerjiden reaktif oranları, sınır aşımını ve tahmini reaktif bedeli hesaplar; kompanzasyon önerir. Veriler projeye kaydedilir, cihazdan çıkmaz.')),
@@ -186,9 +189,9 @@ function openDialog() {
       sizing, res,
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')),
-        h('button', { class: 'btn', type: 'button', title: t('Hesap sekmesindeki kompanzasyon hesabını önerilen değerlerle açar (rezonans ve reaktörlü kademe kontrolü)'), onclick: () => { if (!RP.last?.ind) { msg(t('Önerilecek kompanzasyon yok'), true); return; } openCompensation(RP.last.ind.link); resolve(null); close(); } }, t('Kompanzasyon hesabında aç')),
-        h('button', { class: 'btn', type: 'button', onclick: () => exportCsv().catch((err) => msg(err.message, true)) }, 'CSV'),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => exportPdf().catch((err) => msg(t('Rapor yazılamadı: {msg}', { msg: err.message }), true)) }, t('PDF rapor'))));
+        h('button', { class: 'btn', type: 'button', title: t('Hesap sekmesindeki kompanzasyon hesabını önerilen değerlerle açar (rezonans ve reaktörlü kademe kontrolü)'), onclick: () => { if (!last?.ind) { msg(t('Önerilecek kompanzasyon yok'), true); return; } openCompensation(last.ind.link); resolve(null); close(); } }, t('Kompanzasyon hesabında aç')),
+        h('button', { class: 'btn', type: 'button', onclick: () => exportCsv(last).catch((err) => msg(err.message, true)) }, 'CSV'),
+        h('button', { class: 'btn primary', type: 'button', onclick: () => exportPdf(last, metaOf(st)).catch((err) => msg(t('Rapor yazılamadı: {msg}', { msg: err.message }), true)) }, t('PDF rapor'))));
   });
 }
 

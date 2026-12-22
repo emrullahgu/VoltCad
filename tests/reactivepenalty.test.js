@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   analyzeReactive, periodResult, normalizeTable, parseTable, tableText, parseInvoiceText, parseLooseNum, reactiveCsv, buildReactivePdf,
-  DEFAULT_TABLE, SIZING_DEFAULTS,
+  minTargetCos, DEFAULT_TABLE, SIZING_DEFAULTS,
 } from '../src/reactivepenalty.js';
 import { requiredQc, cosForRatio } from '../src/compensation.js';
 import { parsePdf } from '../src/pdfmerge.js';
@@ -168,4 +168,87 @@ test('REAKTIFCEZAPDF salt okunurdur: inceleme modunda proje verisine yazmaz', as
     assert.ok(parsePdf(saved[0][1]).pages.length >= 1);
     assert.equal(JSON.stringify(proj), before);
   } finally { setHost(null); }
+});
+
+test('sayı okuma: tek virgül ondalık, 0 grubu binlik değil, tek nokta sütuna göre', () => {
+  const eq = (s, v, o) => assert.equal(parseLooseNum(s, o), v, s);
+  eq('0,850', 0.85); eq('2,145', 2.145); eq('845,250', 845.25); eq('0.850', 0.85);
+  eq('1.234', 1234); eq('1.234', 1.234, { loneDot: 'decimal' }); eq('1.234.567', 1234567, { loneDot: 'decimal' });
+  eq('1,234,567', 1234567); eq('1,234,567.8', 1234567.8); eq('1.234.567,8', 1234567.8); eq('1.234,567', 1234.567);
+  eq('0,850,000', null); eq('0.850.000', null); eq('1 234,5', 1234.5);
+});
+
+test('fatura metni: üç haneli ondalıklar (Türkçe Excel) yanlış aşım ve fiyat üretmez', () => {
+  const p = parseInvoiceText('Ocak\t10000\t845,250\t0\t2,145\r\nŞubat\t10.000\t3.000\t0\t2.145\t0.850');
+  assert.deepEqual([p.rows[0].Wa, p.rows[0].Wri, p.rows[0].Wrc, p.rows[0].priceInd], [10000, 845.25, 0, 2.145]);
+  assert.deepEqual([p.rows[1].Wa, p.rows[1].Wri, p.rows[1].priceInd, p.rows[1].priceCap], [10000, 3000, 2.145, 0.85]);
+  assert.equal(p.ambiguous, 3, 'enerji sütunlarındaki iki anlamlı değerler bildirilir');
+  assert.equal(parseInvoiceText('Ocak;10000;2500;0;2,145').ambiguous, 0);
+  const A = analyzeReactive({ rows: p.rows });
+  assert.equal(A.periods[0].exInd, false);
+  assert.ok(Math.abs(A.periods[0].ri - 8.4525) < 1e-9);
+});
+
+test('fatura metni: boş dönem hücresi sütunları kaydırmaz', () => {
+  for (const s of ['\t10000\t3000\t50', ';10000;3000;50', ',10000,3000,50', '\t10000\t3000\t50\t\t\r\n\t\t\t\r\n']) {
+    const p = parseInvoiceText(s);
+    assert.equal(p.rows.length, 1); assert.equal(p.skipped, 0);
+    assert.deepEqual([p.rows[0].period, p.rows[0].Wa, p.rows[0].Wri, p.rows[0].Wrc], ['#1', 10000, 3000, 50]);
+  }
+  assert.equal(parseInvoiceText('  Ocak;1000;200;5\t').rows[0].period, 'Ocak');
+});
+
+test('öneri: hedef cos φ sınırdan gevşekse sınırı sağlayan hedefle boyutlanır ve uyarılır', () => {
+  for (const Wri of [2500, 6000]) {
+    const A = analyzeReactive({ rows: [{ period: 'A', Wa: 10000, Wri }], sizing: { targetCos: 0.95, margin: 1, round: 0 } });
+    assert.equal(A.totals.exInd, 1);
+    assert.ok(A.ind, `Wri=${Wri}`);
+    assert.ok(A.ind.ratioTarget <= 0.9 * A.limits.ind + 1e-9);
+    // önerilen güçle kalan oran sınırın altında
+    assert.ok((100 * (Wri - A.ind.plan.total * 720)) / 10000 < A.limits.ind);
+    assert.equal(A.ind.link.c2, A.ind.c2);
+    assert.ok(A.advice.includes('addComp')); assert.ok(A.advice.includes('targetTooLow'));
+  }
+  const ok = analyzeReactive({ rows: [{ period: 'A', Wa: 10000, Wri: 2500 }] });
+  assert.equal(ok.ind.c2, 0.99); assert.ok(!ok.advice.includes('targetTooLow'));
+  // gevşek sınırlı grup (%33) kendi sınırına göre
+  const small = analyzeReactive({ rows: [{ period: 'A', Wa: 10000, Wri: 4000 }], group: 'ag50', sizing: { targetCos: 0.97 } });
+  assert.equal(small.ind.c2, 0.97); assert.ok(!small.advice.includes('targetTooLow'));
+  assert.ok(minTargetCos(0) === 1 && minTargetCos(20) > 0.98);
+  // geçersiz pay / saat girişi aşım önerisini yok etmez
+  const neg = analyzeReactive({ rows: [{ period: 'A', Wa: 10000, Wri: 2500 }], sizing: { margin: -1, hoursPerPeriod: -5 } });
+  assert.ok(neg.ind && neg.advice.includes('addComp'));
+});
+
+test('REAKTIFCEZAPDF: pencere A projesinde açıldıktan sonra B projesinde A verisini yazmaz', async () => {
+  const { setHost, registry } = await import('../src/ext-api.js');
+  const { _openDialog, _exportPdf } = await import('../src/ext/reactivepenalty.js');
+  const el = () => ({ append() {}, replaceChildren() {}, focus() {}, value: '' });
+  const buttons = [];
+  const h = (tag, a, ...kids) => { if (tag === 'button') buttons.push({ label: kids.join(''), click: a.onclick }); return el(); };
+  const mk = (name, period) => ({ list: [], meta: { project: name }, ext: { reactive: { rows: [{ period, Wa: 1000, Wri: 300 }], group: 'ag' } } });
+  let proj = mk('MUSTERI-A', 'DONEM-A');
+  const app = { fileName: 'a.dxf', message() {} };
+  const saved = [], msgs = [];
+  app.message = (s) => msgs.push(s);
+  setHost({ h, project: () => proj, app, saveBlob: async (name, data) => { saved.push([name, Buffer.from(data)]); return name; }, saveProject() {}, openDlg: (fn) => { fn(el(), () => {}, () => {}); } });
+  const same = async (o) => { const { analyzeStored } = await import('../src/ext/reactivepenalty.js'); return buildReactivePdf(analyzeStored(o.ext.reactive), { project: o.meta.project, site: '', author: '', date: new Date().toISOString().slice(0, 10), currency: 'TL' }); };
+  const norm = (b) => Buffer.from(b).toString('latin1').replace(/D:\d+[^)]*/g, '');
+  try {
+    _openDialog();
+    buttons.find((b) => /PDF/.test(b.label)).click(); // pencere düğmesi kendi analizini yazar
+    for (let i = 0; i < 200 && !saved.length; i++) await new Promise((r) => setTimeout(r, 5));
+    const A = proj;
+    assert.equal(norm(saved[0][1]), norm(await same(A)));
+    proj = mk('MUSTERI-B', 'DONEM-B'); app.fileName = 'b.dxf';
+    await _exportPdf();
+    assert.equal(saved[1][0], 'b_reaktif_ceza.pdf');
+    assert.equal(norm(saved[1][1]), norm(await same(proj)));
+    assert.notEqual(norm(saved[1][1]), norm(await same(A)));
+    // kayıtlı verisi olmayan projede dosya yazılmaz
+    proj = { list: [], meta: {} };
+    await _exportPdf();
+    assert.equal(saved.length, 2); assert.equal(msgs.length, 1);
+  } finally { setHost(null); }
+  assert.ok(registry);
 });

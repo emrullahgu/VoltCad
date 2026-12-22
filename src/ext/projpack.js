@@ -4,7 +4,7 @@
 // Saf mantık: src/projpack.js, src/pdfmerge.js · Belge: docs/features/projpack.md
 // Paket çizimin kendisini içerdiği için (kayıt sayılır) inceleme modunda yasaktır. Hiçbir veri cihazdan çıkmaz.
 import { registerCommand, registerAction, registerMenuItem, registerExportItem, registerPackPart, registry, getHost, getSysvar } from '../ext-api.js';
-import { buildProjectPackage, PACK_SECTIONS } from '../projpack.js';
+import { buildProjectPackage, PACK_SECTIONS, selectedParts, mergePartPref } from '../projpack.js';
 import { writeDxf2004 } from '../dxf2004.js';
 import { encodeVcad } from '../vcadfile.js';
 import { plotPdfMulti, plotPdf } from '../pdf.js';
@@ -175,7 +175,7 @@ async function run() {
   const ctx = packContext(h0);
   const parts = packParts(ctx);
   const pref = loadPref();
-  const sel = new Set(parts.filter((x) => x.ok && (pref.keys ? pref.keys.includes(x.part.key) : x.part.defaultOn !== false)).map((x) => x.part.key));
+  const sel = selectedParts(parts, pref);
   const choice = await h0.openDlg((f, resolve, close) => {
     const M = { ...ctx.meta };
     const inp = (k, ph = '') => h('input', { value: M[k] || '', placeholder: ph, oninput: (e) => { M[k] = e.target.value; } });
@@ -204,18 +204,20 @@ async function run() {
         h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Paketi oluştur'))));
   });
   if (!choice) return;
-  savePref({ keys: choice.keys, out: choice.out });
+  savePref({ ...mergePartPref(parts, new Set(choice.keys), pref), out: choice.out });
   h0.busy?.(true, t('Proje dosyası hazırlanıyor…')); msg(t('Proje dosyası hazırlanıyor…'));
   let r;
   try {
     r = await makePackage({ keys: choice.keys, meta: choice.meta, zip: choice.out !== 'pdf', combined: choice.out !== 'zip' }, h0);
   } catch (err) { console.error(err); msg(t('Proje dosyası oluşturulamadı: {msg}', { msg: err.message }), true); return; } finally { h0.busy?.(false); }
+  let saved;
   try {
     if (choice.out === 'pdf') {
       if (!r.pdf) { msg(t('Birleştirilecek PDF yok'), true); return; }
-      await h0.saveBlob(r.pdfName, r.pdf, 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
-    } else await h0.saveBlob(r.zipName, r.zip, 'application/zip', [{ name: 'ZIP', extensions: ['zip'] }]);
+      saved = await h0.saveBlob(r.pdfName, r.pdf, 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
+    } else saved = await h0.saveBlob(r.zipName, r.zip, 'application/zip', [{ name: 'ZIP', extensions: ['zip'] }]);
   } catch (err) { msg(t('Dosya yazılamadı: {msg}', { msg: err.message }), true); return; }
+  if (!saved) return; // kaydetme penceresi iptal edildi: dosya yazılmadı
   msg(t('Proje dosyası hazır: {n} dosya{p}', { n: r.rows.length, p: r.pdf ? t(', birleşik PDF {pages} sayfa', { pages: r.manifest.combinedPdf?.pages ?? '?' }) : '' }));
   if (r.warnings.length) msg(r.warnings.join(' · '), true);
 }

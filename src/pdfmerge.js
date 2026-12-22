@@ -59,6 +59,7 @@ export function parsePdf(bytes) {
   const objects = new Map();
   const pendingLen = [];
   const re = /(\d+)\s+(\d+)\s+obj\b/g;
+  const endsAt = (i) => /^\s{0,4}endstream/.test(s.slice(i, i + 13)); // akış verisinden hemen sonra endstream gelmeli
   let m;
   while ((m = re.exec(s))) {
     const num = +m[1];
@@ -70,11 +71,13 @@ export function parsePdf(bytes) {
       let dataStart = sIdx + 6;
       if (s[dataStart] === '\r') dataStart++;
       if (s[dataStart] === '\n') dataStart++;
-      const lenDirect = /\/Length\s+(\d+)(?!\s+\d+\s+R)/.exec(dict);
-      const lenRef = /\/Length\s+(\d+)\s+(\d+)\s+R/.exec(dict);
+      const lenRef = /\/Length\s+(\d+)\s+(\d+)\s+R\b/.exec(dict); // önce dolaylı biçim ("12 0 R" doğrudan 12 sanılmasın)
+      const lenDirect = lenRef ? null : /\/Length\s+(\d+)/.exec(dict);
       let len;
-      if (lenDirect) len = +lenDirect[1];
-      else if (lenRef) {
+      if (lenDirect) {
+        len = +lenDirect[1];
+        if (!endsAt(dataStart + len)) throw new Error(t('Bozuk PDF: akış uzunluğu yanlış'));
+      } else if (lenRef) {
         // dolaylı uzunluk: "endstream" araması (yalnız doğrudan uzunluk yoksa); sonra uzunluk nesnesiyle doğrulanır
         const es = s.indexOf('endstream', dataStart);
         if (es < 0) throw new Error(t('Bozuk PDF: endstream yok'));
@@ -95,7 +98,8 @@ export function parsePdf(bytes) {
   for (const p of pendingLen) {
     const L = objects.get(p.ref);
     const n = L ? +L.dict : NaN;
-    if (Number.isFinite(n) && n >= 0 && n <= u8.length - p.dataStart) objects.get(p.num).stream = u8.slice(p.dataStart, p.dataStart + n);
+    if (!(Number.isFinite(n) && n >= 0 && endsAt(p.dataStart + n))) throw new Error(t('Bozuk PDF: akış uzunluğu yanlış'));
+    objects.get(p.num).stream = u8.slice(p.dataStart, p.dataStart + n);
   }
   if (/\/Encrypt\b/.test(s.slice(s.lastIndexOf('trailer') >= 0 ? s.lastIndexOf('trailer') : 0))) throw new Error(t('Şifreli PDF desteklenmez'));
   for (const o of objects.values()) if (/\/Type\s*\/(ObjStm|XRef)\b/.test(o.dict)) throw new Error(t('Nesne / xref akışlı PDF desteklenmez'));

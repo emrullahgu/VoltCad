@@ -250,3 +250,27 @@ export async function buildProjectPackage({ meta = {}, files = [], revisions = [
   }
   return { zip: zipBytes, pdf, rows, warnings, manifest: man, pdfName, zipName, index: idx.bytes, starts };
 }
+
+// ---------------------------------------------------------------- bölüm seçimi tercihi
+/**
+ * Kayıtlı tercihten başlangıç seçimi. Tercih yalnız varsayılandan sapmaları tutar ({on, off}); hiçbir listede olmayan bölüm
+ * (yeni kayıtlı ya da önceki pakette verisi olmadığı için kapalı olan) kendi defaultOn değerine uyar.
+ * @param {{part: {key, defaultOn?}, ok: boolean}[]} parts
+ * @returns {Set<string>}
+ */
+export function selectedParts(parts, pref = {}) {
+  const on = Array.isArray(pref?.on) ? pref.on : [], off = Array.isArray(pref?.off) ? pref.off : [];
+  return new Set(parts.filter((x) => x.ok && (on.includes(x.part.key) || (x.part.defaultOn !== false && !off.includes(x.part.key)))).map((x) => x.part.key));
+}
+/** Onaylanan seçimden yeni tercih: yalnız o an seçilebilen bölümler güncellenir, diğerlerinin önceki tercihi korunur */
+export function mergePartPref(parts, sel, pref = {}) {
+  const avail = new Set(parts.filter((x) => x.ok).map((x) => x.part.key));
+  const keep = (l) => (Array.isArray(l) ? l.filter((k) => !avail.has(k)) : []);
+  const on = keep(pref?.on), off = keep(pref?.off);
+  for (const { part, ok } of parts) {
+    if (!ok) continue;
+    const def = part.defaultOn !== false, cur = sel.has(part.key);
+    if (cur && !def) on.push(part.key); else if (!cur && def) off.push(part.key);
+  }
+  return { on, off };
+}

@@ -18,8 +18,8 @@ yer imli tek bir birleşik PDF'te toplar (ürünleşme planı §7.2 madde 3, Ü8
 | `PROJECTPACK` | `PROJEPAKET`, `PROJEDOSYASI`, `PROJEDOSYA`, `PROJEPAKETI` | Pencereyi açar, seçilen bölümlerden paketi yazar. |
 
 Menüde ve dışa aktarma listesinde de vardır. Proje adı, yer, yapı sahibi, hazırlayan ve tarih pano projesinin bilgisinden, son
-revizyon revizyon listesinden dolar; pencerede değiştirilebilir (değişiklik yalnız pakete yazılır). Seçilen bölümler ve çıktı
-türü hatırlanır. Verisi olmayan bölüm soluk görünür ve nedeni yazılır.
+revizyon revizyon listesinden dolar; pencerede değiştirilebilir (değişiklik yalnız pakete yazılır). Varsayılandan farklı seçtiğiniz
+bölümler ve çıktı türü hatırlanır; önceki pakette verisi olmayan ya da yeni eklenen bölüm varsayılanıyla gelir. Verisi olmayan bölüm soluk görünür ve nedeni yazılır.
 
 Paket çizimi DXF ve .vcad olarak içerdiği için inceleme modunda yasaktır. Dosyalar cihazda üretilir, hiçbir yere gönderilmez.
 
@@ -41,7 +41,7 @@ Paket çizimi DXF ve .vcad olarak içerdiği için inceleme modunda yasaktır. D
 Klasör adları çıktı dilindedir. Dosya adları ASCII'ye çevrilir; aynı ad ikinci kez gelirse `_2` eklenir. Birleşik PDF'te dizin
 satırına tıklayınca ilgili dosyanın ilk sayfasına gidilir.
 
-Bir bölüm üretilemezse paket yine yazılır ve uyarı gösterilir. PDF okunamazsa (şifreli, nesne akışlı) dosya yalnız ZIP'te kalır.
+Bir bölüm üretilemezse paket yine yazılır ve uyarı gösterilir. PDF okunamazsa (şifreli, nesne akışlı, akış uzunluğu yanlış) dosya yalnız ZIP'te kalır.
 
 ## Bölüm eklemek (`registerPackPart`)
 ```js
