@@ -1,0 +1,20 @@
+{
+  "ifade çok derin iç içe (en çok {n} düzey)": "식이 너무 깊게 내포됨(최대 {n}단계)",
+  "DWG nesne haritası tutarsız (çakışan nesne kayıtları)": "DWG 객체 맵이 일치하지 않습니다(겹치는 객체 레코드)",
+  "R2004 sıkıştırılmış veri bozuk (boy sınırı aşıldı)": "R2004 압축 데이터가 손상되었습니다(크기 한도 초과)",
+  "R2004 bölüm haritası bozuk": "R2004 섹션 맵이 손상되었습니다",
+  "Dosya bozuk olabilir: okuma çok uzun sürdüğü için durduruldu": "파일이 손상되었을 수 있음: 시간이 너무 오래 걸려 읽기를 중지했습니다",
+  "XLSX çok büyük ya da bozuk: sayfa hücre sınırı aşıldı": "XLSX가 너무 크거나 손상됨: 시트 셀 한도 초과",
+  "XML: geçersiz etiket <{tag}>": "XML: 유효하지 않은 태그 <{tag}>",
+  "Dosya bozuk: {n} nesne okunamadı ve atlandı. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.": {
+    "other": "파일 손상: 객체 {n}개를 읽을 수 없어 건너뛰었습니다. 원본 파일을 덮어쓰지 말고 다른 이름으로 저장하십시오."
+  },
+  "Dosya eksik okundu": "파일을 완전히 읽지 못했습니다",
+  "Dosya bozuk: {n} nesnenin geometrisi eksik ya da boş okundu. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.": {
+    "other": "파일 손상: 객체 {n}개의 형상이 불완전하거나 비어 있는 상태로 읽혔습니다. 원본 파일을 덮어쓰지 말고 다른 이름으로 저장하십시오."
+  },
+  "Dosya bozuk ya da aşırı karmaşık: {v} elemanın geometrisi kısaltıldı": {
+    "other": "파일이 손상되었거나 너무 복잡함: 요소 {v}개의 형상이 축약되었습니다"
+  },
+  "desen eşlemesi çok uzun sürdü — belirtim değerlendirilemedi": "패턴 일치에 시간이 너무 오래 걸림 — 사양을 평가하지 못함"
+}
