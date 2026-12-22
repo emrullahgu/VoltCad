@@ -169,7 +169,7 @@ offset, upsideDown, lwScale, colorMode ('color' | 'mono' | 'gray'), plotStyle(p,
 
 - DXF / DWG kaydında katmanın "Yazdırma" bayrağı (290) ve sayfa ayarları henüz yazılmaz; .vcad'de ikisi de korunur. DXF
   olarak kaydedilip yeniden açılan çizimde NoPlot katmanlar yazdırılır duruma döner.
-- PUBLISH (tüm paftalar) çekirdekteki eski hesabı kullanır; INSUNITS mm değilse pafta ölçeği yanlıştır (Ü4.6 birimi).
+- PUBLISH (tüm paftalar) çekirdekteki eski hesabı kullanır: pafta ölçülerini mm sayar, inç paftayı A4'e sığdırır (Ü4.6 birimi).
 - Gölgeli / gizli çizgi / tarama yazdırması yok; ayar saklanır, çizim tel kafes basılır (diyalog uyarır).
 - `view` alanı (adlandırılmış görünüm) henüz bağlı değil; ekran görünümü kullanılır.
 - CTB/STB dosyası okuma Ü4.4'te; şimdilik yalnız `monochrome.ctb` ve `grayscale.ctb` yerleşik.
