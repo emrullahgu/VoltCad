@@ -1,7 +1,7 @@
 // Tarayıcı sayfaları: kayıt, e-posta doğrulama, parola unuttum / sıfırlama, ekip daveti. E-postadaki bağlantılar buraya gelir.
 // GET hiçbir şeyi değiştirmez (e-posta tarayıcıları bağlantıyı açınca belirteç harcanmasın): işlem POST formuyla yapılır.
 // CSRF: POST'ta tarayıcının gönderdiği Origin sunucu kökeni olmalı; çerez kullanılmaz (oturum gerektirmeyen işlemler).
-import { HttpError, html, escapeHtml as e } from './http.js';
+import { HttpError, html, requireSameOrigin, escapeHtml as e } from './http.js';
 import * as accounts from './accounts.js';
 import { PASSWORD_MIN } from './passwords.js';
 
@@ -19,11 +19,6 @@ const msgFor = (err) => ({
   rate_limited: 'Çok fazla deneme; biraz sonra yeniden deneyin.',
 })[err.error] || err.description || 'İşlem tamamlanamadı.';
 
-function checkOrigin(ctx, req) {
-  const o = req.headers.origin;
-  if (o && o !== 'null' && o !== new URL(ctx.config.issuer).origin) throw new HttpError(403, 'csrf');
-}
-
 const signupForm = (err = '', email = '') => page('Hesap oluştur', `${err ? `<p class="err" role="alert">${e(err)}</p>` : ''}
 <form method="post" action="/signup"><label>E-posta<input name="email" type="email" autocomplete="email" value="${e(email)}" required></label>
 <label>Parola (en az ${PASSWORD_MIN} karakter)<input name="password" type="password" autocomplete="new-password" minlength="${PASSWORD_MIN}" required></label>
@@ -33,7 +28,7 @@ const signupForm = (err = '', email = '') => page('Hesap oluştur', `${err ? `<p
 
 export function registerPages(r, ctx) {
   const wrapErr = (fn, render) => async (req, res) => {
-    try { checkOrigin(ctx, req); await fn(req, res); } catch (err) {
+    try { requireSameOrigin(req, ctx.config.issuer); await fn(req, res); } catch (err) {
       if (err instanceof HttpError && err.status !== 403) return html(res, err.status === 429 ? 429 : 400, render(msgFor(err), req));
       throw err;
     }

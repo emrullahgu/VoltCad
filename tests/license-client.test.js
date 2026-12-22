@@ -343,3 +343,81 @@ test('uçtan uca: yerel hesap sunucusu + istemci API + lisans yöneticisi (dış
     assert.ok(!sent.some((x) => String(x.body || '').includes(password)));
   } finally { await s.close(); }
 });
+
+test('eşzamanlı çağrılar yenileme belirtecini bir kez kullanır (yeniden kullanım = oturum kapanır)', async () => {
+  let refreshes = 0, t = 0;
+  const send = async ({ url, headers }) => {
+    const j = (status, o) => ({ ok: status < 400, status, json: async () => o });
+    await new Promise((r) => setTimeout(r, 5));
+    if (url.endsWith('/oauth/token')) { refreshes++; return refreshes > 1 ? j(400, { error: 'invalid_grant' }) : j(200, { access_token: 'yeni', refresh_token: 'r2', expires_in: 900 }); }
+    return headers.authorization === 'Bearer yeni' ? j(200, { ok: 1 }) : j(401, { error: 'invalid_token' });
+  };
+  const api = createAccountApi({ issuer: 'https://hesap.test', send, now: () => t });
+  api.setSession({ access: 'eski', refresh: 'r1', accessExp: 10 });
+  t = 20; // süre doldu
+  await Promise.all([api.me(), api.devices(), api.trialStart()]);
+  api.setSession({ access: 'eski2', refresh: 'r3', accessExp: 1e9 });
+  refreshes = 0; // sunucu 401 verdi
+  await Promise.all([api.me(), api.devices()]);
+  assert.equal(refreshes, 1);
+  assert.equal(api.session.access, 'yeni');
+});
+
+test('iptal kalıcıdır: liste 24 saatte eskise de iptal edilmiş belirteç yeniden geçerli olmaz; büyük liste kabul edilir', async () => {
+  const kp = keypair();
+  const config = { issuer: 'https://hesap.test', keys: [{ kid: kp.kid, x: kp.x }], mode: 'strict' };
+  let now = NOW;
+  const storage = memoryStorage();
+  const mk = () => createLicenseManager({ config, storage, verifiers, now: () => now });
+  const m = mk();
+  await m.init();
+  await m.setToken(sign(kp, claims()));
+  const iat = Math.floor(now / 1000);
+  const jti = ['e_1', ...Array.from({ length: 3000 }, (_, i) => `e_${String(i).padStart(22, 'x')}`)];
+  assert.equal(await m.setRevocations(sign(kp, { v: 1, iss: 'https://hesap.test', iat, exp: iat + 86400, jti }, { typ: 'vc-revoc+jwt' })), true);
+  assert.equal(m.state().status, 'revoked');
+  assert.ok(JSON.stringify(await storage.load()).length < 32 * 1024, 'liste önbelleğe yazılmaz (IPC sınırı 32 KB)');
+  now += 2 * DAY;
+  const m2 = mk();
+  await m2.init();
+  assert.equal(m2.state().status, 'revoked');
+});
+
+test('açık kalan uygulamada süre dolar; ileri kaymış saat yeni belirteçle düzelir; deneme bitişi ayrı bildirilir', async () => {
+  const kp = keypair();
+  const config = { issuer: 'https://hesap.test', keys: [{ kid: kp.kid, x: kp.x }], mode: 'strict' };
+  let now = NOW;
+  const m = createLicenseManager({ config, storage: memoryStorage(), verifiers, now: () => now });
+  await m.init();
+  await m.setToken(sign(kp, claims()));
+  assert.equal(m.has('elec.calc'), true);
+  now = NOW + 2 * DAY; // evaluate() çağrılmadan
+  assert.equal(m.state().offline, true);
+  now = NOW + 15 * DAY;
+  assert.equal(m.decide('elec.calc').reason, 'expired');
+  // saat 10 gün ileriyken görüldü, sonra düzeltildi
+  now = NOW + 10 * DAY; await m.evaluate();
+  now = NOW + DAY; await m.evaluate();
+  assert.equal(m.state().status, 'clock');
+  const iat = Math.floor(now / 1000);
+  await m.setToken(sign(kp, claims({ iat, nbf: iat, exp: iat + 86400, grace: iat + 14 * 86400 })));
+  assert.equal(m.state().status, 'valid');
+  const end = iat + 3600;
+  await m.setToken(sign(kp, claims({ plan: 'trial', iat, nbf: iat, exp: end, grace: end, trial: { ends: end, extended: false } })));
+  now += 2 * 3600000;
+  assert.equal(m.decide('elec.calc').reason, 'trial_ended');
+});
+
+test('önbellek yazımları sıralıdır: yavaş biten eski kayıt yenisini ezmez', async () => {
+  const kp = keypair();
+  let disk = null, delay = 30;
+  const storage = { async load() { return null; }, async save(o) { const s = JSON.stringify(o); const d = delay; delay = 0; await new Promise((r) => setTimeout(r, d)); disk = s; }, async clear() { disk = null; } };
+  const m = createLicenseManager({ config: { issuer: 'https://hesap.test', keys: [{ kid: kp.kid, x: kp.x }], mode: 'strict' }, storage, verifiers, now: () => NOW });
+  await m.init();
+  await Promise.all([m.setSession({ access: 'a1', refresh: 'r1' }), m.setSession({ access: 'a2', refresh: 'r2' })]);
+  assert.equal(JSON.parse(disk).session.refresh, 'r2');
+  delay = 30;
+  m.setSession({ access: 'a3', refresh: 'r3' });
+  await m.signOut();
+  assert.equal(disk, null, 'çıkıştan sonra geç kayıt oturumu geri getirmez');
+});

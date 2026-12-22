@@ -124,12 +124,15 @@ function createLoopbackAuth({ openExternal, timeoutMs = AUTH_TIMEOUT_MS, httpMod
     const iss = normIssuer(issuer);
     if (!iss) throw err('SCHEMA', t('Hesap sunucusu adresi geçersiz'));
     const id = crypto.randomBytes(16).toString('hex');
-    const f = { id, issuer: iss, result: null, waiters: [], server: null, redirectUri: '', timer: null };
+    const f = { id, issuer: iss, result: null, waiters: [], server: null, redirectUri: '', state: '', timer: null };
     f.server = httpMod.createServer((req, res) => {
-      const u = new URL(req.url, 'http://127.0.0.1');
+      let u = null;
+      try { u = new URL(req.url, 'http://127.0.0.1'); } catch { /* bozuk istek satırı ana süreci düşürmesin */ }
       const headers = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'", 'Referrer-Policy': 'no-referrer' };
-      if (req.method !== 'GET' || u.pathname !== '/callback') { res.writeHead(404, headers); res.end(); return; }
+      if (req.method !== 'GET' || u?.pathname !== '/callback') { res.writeHead(404, headers); res.end(); return; }
       const q = u.searchParams;
+      // başka bir sayfanın / programın bu kapıya gönderdiği istek girişi bozmasın: yalnız beklenen state kabul edilir
+      if (f.state && q.get('state') !== f.state) { res.writeHead(400, headers); res.end(); return; }
       const result = { code: q.get('code') || '', state: q.get('state') || '', iss: q.get('iss') || '', error: q.get('error') || '', error_description: (q.get('error_description') || '').slice(0, 300) };
       const ok = !!result.code && !result.error;
       res.writeHead(200, headers);
@@ -154,6 +157,7 @@ function createLoopbackAuth({ openExternal, timeoutMs = AUTH_TIMEOUT_MS, httpMod
       || u.searchParams.get('code_challenge_method') !== 'S256' || !u.searchParams.get('code_challenge')) {
       throw err('SCHEMA', t('Giriş adresi hesap sunucusuyla eşleşmiyor'));
     }
+    f.state = u.searchParams.get('state') || '';
     await openExternal(u.toString());
     return { opened: true };
   }

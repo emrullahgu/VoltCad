@@ -58,13 +58,14 @@ test('veri dosyası: kapanıp açılınca hesap ve denetim kaydı korunur; gizli
   const file = path.join(dir, 'data.json');
   const keys = [generateKeySpec('k-1')];
   try {
-    const s = await startServer({ keys, config: { dataFile: file } });
+    const dataKey = Buffer.alloc(32, 7).toString('base64url');
+    const s = await startServer({ keys, config: { dataFile: file, dataKey } });
     await req(s.base, 'POST', '/v1/accounts', { body: { email: 'kalici@ornek.com', password: 'kalici-uzun-parola' } });
     s.ctx.store.flush(s.ctx.audit);
     await s.close();
     const raw = fs.readFileSync(file, 'utf8');
     assert.ok(!raw.includes('kalici-uzun-parola'));
-    const s2 = await startServer({ keys, config: { dataFile: file } });
+    const s2 = await startServer({ keys, config: { dataFile: file, dataKey } });
     try {
       assert.ok(s2.ctx.store.userByEmail('kalici@ornek.com'));
       assert.ok(s2.ctx.audit.list().some((e) => e.type === 'account.register'));

@@ -2,7 +2,7 @@
 // Koltuk sayısı ve süre ekip aboneliğinden gelir (ödeme birimi Ü6.3 ya da yönetici uç noktası applyTeamSubscription).
 // Koltuk denetimi: üye sayısı + bekleyen davet ≤ koltuk. Davet bağlantısı 7 gün geçerli, sunucuda yalnız özeti durur.
 import { HttpError } from './http.js';
-import { requireUser, teamOf } from './accounts.js';
+import { requireUser, teamOf, memberRole } from './accounts.js';
 import { newId, randomToken, sha256Hex, normEmail, DAY } from './util.js';
 import { PLANS } from '../../src/license/plans.js';
 
@@ -16,7 +16,7 @@ export function createTeams(ctx) {
   function loadTeam(req, { admin = false } = {}) {
     const { user } = requireUser(ctx, req);
     const tm = ctx.store.get('teams', req.params.id);
-    const role = tm?.members?.[user.id];
+    const role = memberRole(tm, user.id);
     if (!tm || !role) throw new HttpError(404, 'not_found');
     if (admin && role !== 'owner' && role !== 'admin') throw new HttpError(403, 'forbidden', 'Yalnız ekip yöneticisi');
     return { user, tm, role };
@@ -55,7 +55,7 @@ export function createTeams(ctx) {
     const role = ROLES.includes(req.body.role) ? req.body.role : 'member';
     if (seatsUsed(tm) >= tm.seats) throw new HttpError(409, 'no_seats', 'Boş koltuk yok', { seats: tm.seats, seats_used: seatsUsed(tm) });
     const existing = ctx.store.userByEmail(email);
-    if (existing && tm.members[existing.id]) throw new HttpError(409, 'already_member');
+    if (existing && memberRole(tm, existing.id)) throw new HttpError(409, 'already_member');
     if (pendingInvites(tm.id).some((i) => i.email === email)) throw new HttpError(409, 'already_invited');
     if (!ctx.limiter.hit('email_send', email).ok) throw new HttpError(429, 'rate_limited');
     const token = randomToken();
@@ -77,8 +77,8 @@ export function createTeams(ctx) {
     if (teamOf(ctx, user.id)) throw new HttpError(409, 'already_in_team');
     const tm = ctx.store.get('teams', inv.team);
     if (!tm) throw new HttpError(400, 'invalid_token');
+    if (Object.keys(tm.members).length >= tm.seats) throw new HttpError(409, 'no_seats', 'Boş koltuk yok'); // davet harcanmaz
     ctx.store.del('invites', id);
-    if (Object.keys(tm.members).length >= tm.seats) throw new HttpError(409, 'no_seats');
     tm.members[user.id] = inv.role;
     ctx.audit.append('team.joined', { actor: user.id, ip: req.ip, details: { team: tm.id, role: inv.role } });
     ctx.store.persist(ctx.audit);
@@ -95,12 +95,12 @@ export function createTeams(ctx) {
   function removeMember(req) {
     const { user: actor } = requireUser(ctx, req);
     const tm = ctx.store.get('teams', req.params.id);
-    const actorRole = tm?.members?.[actor.id];
+    const actorRole = memberRole(tm, actor.id);
     if (!tm || !actorRole) throw new HttpError(404, 'not_found');
     const target = req.params.userId;
     const self = target === actor.id;
     if (!self && actorRole !== 'owner' && actorRole !== 'admin') throw new HttpError(403, 'forbidden');
-    if (!tm.members[target]) throw new HttpError(404, 'not_found');
+    if (!memberRole(tm, target)) throw new HttpError(404, 'not_found');
     if (tm.members[target] === 'owner') throw new HttpError(409, 'owner', 'Sahip çıkarılamaz; önce sahipliği devredin');
     if (!self && actorRole === 'admin' && tm.members[target] === 'admin') throw new HttpError(403, 'forbidden', 'Yöneticiyi yalnız sahip çıkarabilir');
     delete tm.members[target];
@@ -114,7 +114,7 @@ export function createTeams(ctx) {
   function setRole(req) {
     const { user, tm, role } = loadTeam(req, { admin: true });
     const target = req.params.userId;
-    if (!tm.members[target]) throw new HttpError(404, 'not_found');
+    if (!memberRole(tm, target)) throw new HttpError(404, 'not_found');
     const want = req.body.role;
     if (want === 'owner') {
       if (role !== 'owner') throw new HttpError(403, 'forbidden');

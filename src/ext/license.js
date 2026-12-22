@@ -22,7 +22,7 @@ import { createLicenseManager, memoryStorage } from '../license/manager.js';
 import { createAccountApi, ApiError } from '../license/api.js';
 import { createPkce, authorizeUrl, checkCallback, CLIENTS } from '../license/pkce.js';
 import { createFeatureMap } from '../license/features.js';
-import { APP_VERSION, sourceUrl, THIRD_PARTY, LICENSE_ID, LICENSE_URL, SOURCE_REPO } from '../license/notice.js';
+import { APP_VERSION, sourceUrl, noticeUrl, THIRD_PARTY, LICENSE_ID, LICENSE_URL, SOURCE_REPO } from '../license/notice.js';
 import { PLANS, FEATURES, TRIAL_DAYS, TRIAL_EXTENSION_DAYS, OFFLINE_GRACE_DAYS } from '../license/plans.js';
 import { bytesToB64u } from '../license/token.js';
 
@@ -91,9 +91,8 @@ function getApi() {
       send: (rq) => egressSend({ target: TARGET, ...rq }),
       onSession: (s) => { manager.setSession(s); },
     });
-    const s = manager.session;
-    if (s) api.setSession(s);
   }
+  if (!api.signedIn() && manager.session) api.setSession(manager.session);
   return api;
 }
 
@@ -135,7 +134,8 @@ function reasonText(reason) {
     not_signed_in: t('Bu özellik için VoltCAD hesabınızla giriş yapın.'),
     no_entitlement: t('Bu özellik mevcut aboneliğinize dahil değil.'),
     expired: t('Yetki belirtecinin çevrimdışı süresi ({days} gün) doldu; internete bağlanıp yenileyin.', { days: OFFLINE_GRACE_DAYS }),
-    revoked: t('Bu cihazın yetkisi kaldırıldı.'),
+    trial_ended: t('Deneme süreniz bitti.'),
+    revoked: t('Bu cihazın yetkisi kaldırıldı ya da planınız değişti; HESAP penceresinden yenileyin.'),
     device: t('Yetki belirteci başka bir cihaza ait.'),
     clock: t('Sistem saati geri alınmış görünüyor; saati düzeltip yeniden deneyin.'),
     invalid: t('Yetki belirteci doğrulanamadı.'),
@@ -259,9 +259,10 @@ async function completeWebLogin() {
   if (!q.has('state') || !(q.has('code') || q.has('error'))) return;
   let saved = null;
   try { saved = JSON.parse(sessionStorage.getItem(WEB_PKCE_KEY) || 'null'); sessionStorage.removeItem(WEB_PKCE_KEY); } catch { saved = null; }
+  if (!saved) return; // bu giriş akışına ait değil (başka modülün OAuth dönüşü olabilir): adrese dokunma
   // kodu adres çubuğundan ve geçmişten hemen sil
   try { const u = new URL(location.href); for (const k of ['code', 'state', 'iss', 'error', 'error_description']) u.searchParams.delete(k); history.replaceState(null, '', u.toString()); } catch { /* yok */ }
-  if (!saved || Date.now() - saved.at > 15 * 60000) return;
+  if (Date.now() - saved.at > 15 * 60000) return;
   const c = checkCallback(Object.fromEntries(q), { state: saved.state, issuer: config.issuer });
   if (!c.ok) { toast(t('Giriş tamamlanamadı: {error}', { error: c.description || c.error }), true); return; }
   ensureTarget();
@@ -273,14 +274,21 @@ export async function signOut() {
   await manager.signOut();
   toast(t('Çıkış yapıldı'));
 }
-async function refreshNow() {
-  try { await fetchEntitlement(); toast(t('Yetki belirteci yenilendi')); } catch (err) { toast(errText(err), true); }
+async function refreshNow({ auto = false } = {}) {
+  try {
+    try { await fetchEntitlement(); } catch (err) {
+      // cihaz başka yerden kaldırılmış: yalnız kullanıcı "Yenile" dediyse yeniden etkinleştirilir (açılışta kendiliğinden değil)
+      if (auto || !(err instanceof ApiError) || err.error !== 'device_inactive') throw err;
+      await fetchEntitlement({ activate: true });
+    }
+    toast(t('Yetki belirteci yenilendi'));
+  } catch (err) { toast(errText(err), true); }
 }
 async function startTrial() {
-  try { await getApi().trialStart(); await fetchEntitlement(); toast(t('{days} günlük deneme başladı', { days: TRIAL_DAYS })); } catch (err) { toast(errText(err), true); }
+  try { await getApi().trialStart(); await fetchEntitlement({ activate: true }); toast(t('{days} günlük deneme başladı', { days: TRIAL_DAYS })); } catch (err) { toast(errText(err), true); }
 }
 async function extendTrial() {
-  try { await getApi().trialExtend(); await fetchEntitlement(); toast(t('Deneme {days} gün uzatıldı', { days: TRIAL_EXTENSION_DAYS })); } catch (err) { toast(errText(err), true); }
+  try { await getApi().trialExtend(); await fetchEntitlement({ activate: true }); toast(t('Deneme {days} gün uzatıldı', { days: TRIAL_EXTENSION_DAYS })); } catch (err) { toast(errText(err), true); }
 }
 
 // ---------------------------------------------------------------- pencereler
@@ -327,7 +335,7 @@ export function accountDialog() {
       : st.trial.canExtend ? act(t('Denemeyi {days} gün uzat', { days: TRIAL_EXTENSION_DAYS }), extendTrial) : null;
     f.append(kv(h, rows),
       h('div', { class: 'actions', style: 'flex-wrap:wrap' },
-        act(t('Yenile'), refreshNow), ...(trialBtn ? [trialBtn] : []),
+        act(t('Yenile'), () => refreshNow()), ...(trialBtn ? [trialBtn] : []),
         act(t('Cihazlar'), devicesDialog), act(t('İki adımlı doğrulama'), mfaDialog), act(t('Verilerim (KVKK)'), privacyDialog),
         ...(st.seat || st.account?.team ? [act(t('Ekip'), teamDialog)] : []),
         act(t('Çıkış yap'), signOut), h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: close }, t('Kapat'))));
@@ -363,6 +371,7 @@ export function aboutDialog() {
         [t('Sürüm'), APP_VERSION],
         [t('Lisans'), a(LICENSE_URL, LICENSE_ID)],
         [t('Kaynak kodu'), a(sourceUrl(), sourceUrl())],
+        ['NOTICE', a(noticeUrl(), noticeUrl())],
         [t('Plan'), config.issuer ? PLAN_LABELS()[st.plan] : t('Topluluk derlemesi')],
       ]),
       h('p', { class: 'muted' }, t('VoltCAD özgür yazılımdır: GNU Genel Kamu Lisansı sürüm 3 ya da (seçiminize göre) sonraki bir sürümün koşulları altında kopyalayabilir, değiştirebilir ve dağıtabilirsiniz. Program HİÇBİR GARANTİ olmaksızın dağıtılır.')),
@@ -516,7 +525,7 @@ function joinTeamDialog() {
         h('button', { class: 'btn primary', type: 'button', onclick: async () => {
           let v = tok.value.trim();
           try { const u = new URL(v); v = u.searchParams.get('token') || v; } catch { /* düz kod */ }
-          try { const tm = await A.acceptInvite(v); await manager.setAccount({ ...(manager.state().account || {}), team: { id: tm.id, name: tm.name } }); await fetchEntitlement(); toast(t('Ekibe katıldınız: {name}', { name: tm.name })); close(); } catch (err) { toast(errText(err), true); }
+          try { const tm = await A.acceptInvite(v); await manager.setAccount({ ...(manager.state().account || {}), team: { id: tm.id, name: tm.name } }); await fetchEntitlement({ activate: true }); toast(t('Ekibe katıldınız: {name}', { name: tm.name })); close(); } catch (err) { toast(errText(err), true); }
         } }, t('Katıl'))));
   });
 }
@@ -590,7 +599,7 @@ registerInit((host) => {
     if (!config.issuer) return;
     ensureTarget();
     await completeWebLogin();
-    if (getSysvar('LICAUTOREFRESH', 0) === 1 && st.signedIn && (st.status === 'offline' || st.status === 'expired')) refreshNow();
+    if (getSysvar('LICAUTOREFRESH', 0) === 1 && st.signedIn && (st.status === 'offline' || st.status === 'expired')) refreshNow({ auto: true });
     else if (st.status === 'offline' && st.offlineDaysLeft != null && st.offlineDaysLeft <= 3) toast(tn('Yetki belirteci {n} gün içinde çevrimdışı sınırına ulaşacak; HESAP penceresinden yenileyin.', 'Yetki belirteci {n} gün içinde çevrimdışı sınırına ulaşacak; HESAP penceresinden yenileyin.', st.offlineDaysLeft));
   }).catch((err) => console.warn('Lisans durumu yüklenemedi', err));
 });

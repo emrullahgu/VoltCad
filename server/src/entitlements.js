@@ -5,6 +5,8 @@
 //   v:1, iss, aud ('voltcad-desktop' | 'voltcad-web'), sub, jti, iat, nbf, exp (iat + TOKEN_TTL_HOURS),
 //   grace (iat + OFFLINE_GRACE_DAYS: ağ yokken bu ana kadar geçerli), plan, features[], limits{devicesPerSeat, cloudGb,
 //   watermark}, seat {team, role} | null, trial {ends, extended} | null, dev (cihaz özeti, base64url SHA-256), ev (e-posta doğrulandı)
+// Deneme belirteci denemenin bittiği anı AŞMAZ (çevrimdışı kalarak uzatılamaz). Ücretli aboneliklerde tolerans sürer:
+// çevrimdışı müşteri aboneliğini yenilemiş olabilir.
 // Cihaz kimliği istemcide üretilir; sunucuya yalnız özeti gelir (KVKK md. 4 veri en aza indirme).
 import { HttpError } from './http.js';
 import { requireUser, planOf, teamOf } from './accounts.js';
@@ -14,6 +16,9 @@ import { featuresFor, limitsFor, PLANS, isPlan, trialStatus, TRIAL_DAYS, TRIAL_E
 
 export const ENT_TYP = 'vc-ent+jwt';
 export const REVOC_TYP = 'vc-revoc+jwt';
+export const SERVICE_TYP = 'vc-svc+jwt';
+export const SERVICE_AUDIENCES = Object.freeze(['voltcad-storage']);
+const SERVICE_TTL_S = 600;
 const DEVICE_RE = /^[A-Za-z0-9_-]{43}$/;
 const AUDIENCES = { desktop: 'voltcad-desktop', web: 'voltcad-web' };
 
@@ -24,8 +29,9 @@ export function createEntitlements(ctx) {
     const iat = Math.floor(now / 1000);
     const tm = teamOf(ctx, user.id);
     const jti = newId('e_');
-    const exp = iat + TOKEN_TTL_HOURS * 3600;
-    const grace = iat + OFFLINE_GRACE_DAYS * 86400;
+    const cap = plan.source === 'trial' ? Math.max(iat + 1, Math.floor(plan.until / 1000)) : Infinity;
+    const exp = Math.min(iat + TOKEN_TTL_HOURS * 3600, cap);
+    const grace = Math.min(iat + OFFLINE_GRACE_DAYS * 86400, cap);
     const claims = {
       v: 1, iss: ctx.config.issuer, aud: AUDIENCES[device.client] || AUDIENCES.desktop, sub: user.id, jti, iat, nbf: iat - 60, exp, grace,
       plan: plan.plan, features: featuresFor(plan.plan, { role: plan.role }), limits: limitsFor(plan.plan),
@@ -38,12 +44,29 @@ export function createEntitlements(ctx) {
     return signJws(ctx.keyset, claims, { typ: ENT_TYP });
   }
 
+  function revokeTokens(match, reason) {
+    for (const [jti, rec] of ctx.store.t.issued) if (match(rec)) ctx.store.put('revoked', jti, { until: rec.until, reason });
+  }
   function revokeDevice(device, reason = 'deactivated') {
     device.active = false;
-    for (const [jti, rec] of ctx.store.t.issued) if (rec.device === device.id) ctx.store.put('revoked', jti, { until: rec.until, reason });
+    revokeTokens((rec) => rec.device === device.id, reason);
   }
 
   function devicesOf(userId) { return ctx.store.filter('devices', (d) => d.user === userId); }
+
+  /**
+   * Cihaz sınırı. Sınır her belirteçte denetlenir: ücretsizken (sınırsız) çok cihaz etkinleştirip sonra abone olan ya da
+   * kademesi düşen hesapta yalnız en önce etkinleştirilen devicesPerSeat cihaz belirteç alır; fazlası kaldırılmalıdır.
+   */
+  function checkDeviceLimit(user, plan, dev, ip) {
+    if (plan.plan === 'free') return;
+    const max = PLANS[plan.plan].devicesPerSeat;
+    const active = devicesOf(user.id).filter((d) => d.active).sort((a, b) => (a.activatedAt ?? a.createdAt) - (b.activatedAt ?? b.createdAt));
+    const at = dev && dev.active ? active.indexOf(dev) : active.length;
+    if (at < max) return;
+    ctx.audit.append('device.limit', { actor: user.id, ip, details: { used: active.length, max } });
+    throw new HttpError(409, 'device_limit', `Bu abonelikte en çok ${max} cihaz etkin olabilir`, { devices: listView(user.id), devices_max: max });
+  }
 
   /** POST /v1/entitlements/activate {device, device_name?, client?} */
   async function activate(req) {
@@ -55,17 +78,12 @@ export function createEntitlements(ctx) {
     const plan = planOf(ctx, user);
     if (plan.plan !== 'free' && !user.emailVerified) throw new HttpError(403, 'email_unverified', 'Önce e-posta adresinizi doğrulayın');
     let dev = ctx.store.find('devices', (d) => d.user === user.id && d.hash === hash);
+    checkDeviceLimit(user, plan, dev, req.ip);
     if (!dev || !dev.active) {
-      const max = PLANS[plan.plan].devicesPerSeat;
-      const used = devicesOf(user.id).filter((d) => d.active).length;
-      if (plan.plan !== 'free' && used >= max) {
-        ctx.audit.append('device.limit', { actor: user.id, ip: req.ip, details: { used, max } });
-        throw new HttpError(409, 'device_limit', `Bu abonelikte en çok ${max} cihaz etkin olabilir`, { devices: listView(user.id), devices_max: max });
-      }
-      if (dev) dev.active = true;
+      if (dev) { dev.active = true; dev.activatedAt = ctx.now(); }
       else {
         const id = newId('d_');
-        dev = ctx.store.put('devices', id, { id, user: user.id, hash, name: String(req.body.device_name || '').slice(0, 80), client, createdAt: ctx.now(), lastSeen: ctx.now(), active: true });
+        dev = ctx.store.put('devices', id, { id, user: user.id, hash, name: String(req.body.device_name || '').slice(0, 80), client, createdAt: ctx.now(), activatedAt: ctx.now(), lastSeen: ctx.now(), active: true });
       }
       ctx.audit.append('device.activated', { actor: user.id, ip: req.ip, details: { device: dev.id, client } });
     }
@@ -83,10 +101,34 @@ export function createEntitlements(ctx) {
     const hash = String(req.body.device || '');
     const dev = ctx.store.find('devices', (d) => d.user === user.id && d.hash === hash);
     if (!dev || !dev.active) throw new HttpError(403, 'device_inactive', 'Bu cihaz etkin değil; yeniden etkinleştirin');
+    checkDeviceLimit(user, planOf(ctx, user), dev, req.ip);
     dev.lastSeen = ctx.now();
     const token = await issue(user, dev);
     ctx.store.persist(ctx.audit);
     return { body: { token, device_id: dev.id } };
+  }
+
+  /**
+   * POST /v1/entitlements/service-token {audience, device} — diğer VoltCAD sunucuları (bulut depo Ü6.9) için 10 dakikalık
+   * belirteç. Uzun ömürlü yetki belirteci başka hizmete gönderilmez; hizmet yalnız kendi aud değerini kabul eder.
+   */
+  async function serviceToken(req) {
+    const { user } = requireUser(ctx, req);
+    if (!ctx.limiter.hit('entitlement', user.id).ok) throw new HttpError(429, 'rate_limited');
+    const audience = String(req.body.audience || '');
+    if (!SERVICE_AUDIENCES.includes(audience)) throw new HttpError(400, 'invalid_audience');
+    const dev = ctx.store.find('devices', (d) => d.user === user.id && d.hash === String(req.body.device || ''));
+    if (!dev || !dev.active) throw new HttpError(403, 'device_inactive', 'Bu cihaz etkin değil; yeniden etkinleştirin');
+    const plan = planOf(ctx, user);
+    checkDeviceLimit(user, plan, dev, req.ip);
+    const iat = Math.floor(ctx.now() / 1000);
+    const tm = plan.source === 'team' ? teamOf(ctx, user.id) : null;
+    const token = await signJws(ctx.keyset, {
+      iss: ctx.config.issuer, aud: audience, sub: user.id, jti: newId('s_'), iat, nbf: iat - 60, exp: iat + SERVICE_TTL_S,
+      plan: plan.plan, features: featuresFor(plan.plan, { role: plan.role }), limits: limitsFor(plan.plan),
+      team: tm ? { id: tm.team.id, role: tm.role } : null, dev: dev.hash,
+    }, { typ: SERVICE_TYP });
+    return { body: { token, expires_in: SERVICE_TTL_S } };
   }
 
   const listView = (userId) => devicesOf(userId).map((d) => ({ id: d.id, name: d.name, client: d.client, created_at: d.createdAt, last_seen: d.lastSeen, active: d.active }));
@@ -143,11 +185,14 @@ export function createEntitlements(ctx) {
     const user = userId ? ctx.store.get('users', userId) : ctx.store.userByEmail(normEmail(email));
     if (!user) throw new HttpError(404, 'not_found', 'Kullanıcı yok');
     if (!isPlan(plan) || plan === 'trial' || plan === 'team') throw new HttpError(400, 'invalid_plan');
+    const before = planOf(ctx, user).plan;
     user.subscription = plan === 'free' ? null : { plan, until: Number(until) || ctx.now() + 365 * DAY };
+    // iade / kademe düşüşü: eldeki belirteçler çevrimdışı tolerans boyunca eski kademeyi sürdürmesin (cihazlar etkin kalır)
+    if (PLANS[planOf(ctx, user).plan].rank < PLANS[before].rank) revokeTokens((rec) => rec.user === user.id, 'plan_changed');
     ctx.audit.append('subscription.applied', { actor: user.id, details: { plan, until: user.subscription?.until ?? null } });
     ctx.store.persist(ctx.audit);
     return user;
   }
 
-  return { issue, activate, refresh, listDevices, deactivate, revocations, trialStart, trialExtend, applySubscription, revokeDevice, HOUR };
+  return { issue, activate, refresh, serviceToken, listDevices, deactivate, revocations, trialStart, trialExtend, applySubscription, revokeDevice, HOUR };
 }

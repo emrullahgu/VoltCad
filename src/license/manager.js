@@ -3,7 +3,9 @@
 //
 // Önbellek (storage.load / save; masaüstünde electron/ipc/license.cjs ile işletim sistemi kasasında ŞİFRELİ, web'de yalnız
 // sayfa belleğinde):
-//   {v:1, token, session: {access, refresh, accessExp} | null, account: {email, name, team} | null, lastSeen, revocations}
+//   {v:1, token, session: {access, refresh, accessExp} | null, account: {email, name, team} | null, lastSeen, revokedJti}
+//   revokedJti: imzalı iptal listesinde görülen KENDİ belirtecimiz. Liste saklanmaz: büyüktür ve 24 saatte eskir; iptal ise
+//   kalıcıdır (liste eskidi diye iptal edilmiş belirteç yeniden geçerli olmaz).
 // Karar her zaman imzası doğrulanmış belirteçten verilir (verifyEntitlement); önbellekteki düz alanlar yalnız gösterim içindir.
 import { verifyEntitlement, verifyRevocationList } from './token.js';
 import { trialStatus, isFeature } from './plans.js';
@@ -22,22 +24,25 @@ export function memoryStorage() {
  * deviceHash: async () → base64url (masaüstü: license.deviceId; web: localStorage rastgele kimliğin özeti)
  */
 export function createLicenseManager({ config, storage = memoryStorage(), deviceHash = async () => null, audience = 'voltcad-desktop', verifiers = undefined, now = () => Date.now() }) {
-  let cache = { v: CACHE_VERSION, token: null, session: null, account: null, lastSeen: 0, revocations: null };
+  let cache = { v: CACHE_VERSION, token: null, session: null, account: null, lastSeen: 0, revokedJti: null };
   let device = null;
   let result = null; // son verifyEntitlement sonucu
-  let revoked = null;
   let persistedSeen = 0;
   const listeners = new Set();
   const fire = () => { const s = state(); for (const fn of listeners) { try { fn(s); } catch { /* yok say */ } } };
-  const vopts = () => ({ keys: config.keys, issuers: config.issuer ? [config.issuer] : [], audience, device, revoked, lastSeen: cache.lastSeen, now: now(), ...(verifiers ? { verifiers } : {}) });
+  const vopts = () => ({ keys: config.keys, issuers: config.issuer ? [config.issuer] : [], audience, device, revoked: cache.revokedJti ? new Set([cache.revokedJti]) : null, lastSeen: cache.lastSeen, now: now(), ...(verifiers ? { verifiers } : {}) });
 
-  async function persist() { try { await storage.save(cache); } catch { /* kalıcı değil: bellekte sürer (NO_KEYRING) */ } }
+  // Depolama işlemleri sıraya girer: şifreleme eşzamansız olduğundan sırasız bitseler eski oturum yenisinin üzerine yazılırdı
+  let queue = Promise.resolve();
+  const enqueue = (fn) => (queue = queue.then(fn).catch(() => { /* kalıcı değil: bellekte sürer (NO_KEYRING) */ }));
+  const persist = () => enqueue(() => storage.save(cache));
 
-  async function loadRevocations() {
-    revoked = null;
-    if (!cache.revocations) return;
-    const r = await verifyRevocationList(cache.revocations, { keys: config.keys, issuers: config.issuer ? [config.issuer] : [], now: now(), ...(verifiers ? { verifiers } : {}) });
-    if (r.ok) revoked = r.jti;
+  /** Son değerlendirme + geçen süre: uygulama günlerce açık kalsa da süresi dolan belirteç geçerli sayılmaz */
+  function current() {
+    if (!result?.ok) return result;
+    const t = now();
+    if (t >= result.graceUntil) return { ...result, ok: false, status: 'expired', reason: 'expired', offline: false };
+    return t >= result.expiresAt ? { ...result, status: 'offline', offline: true } : result;
   }
 
   async function evaluate() {
@@ -55,14 +60,14 @@ export function createLicenseManager({ config, storage = memoryStorage(), device
     try { device = await deviceHash(); } catch { device = null; }
     let c = null;
     try { c = await storage.load(); } catch { c = null; }
-    if (c && c.v === CACHE_VERSION) { cache = { ...cache, ...c }; persistedSeen = Number(cache.lastSeen) || 0; }
-    await loadRevocations();
+    if (c && c.v === CACHE_VERSION) { cache = Object.fromEntries(Object.keys(cache).map((k) => [k, c[k] ?? cache[k]])); persistedSeen = Number(cache.lastSeen) || 0; }
     await evaluate();
     return state();
   }
 
   function state() {
     const configured = !!config.issuer;
+    const result = current();
     const c = result?.claims || null;
     const ok = !!result?.ok;
     const t = now();
@@ -86,13 +91,15 @@ export function createLicenseManager({ config, storage = memoryStorage(), device
 
   /**
    * Özellik kararı. Dönüş {allowed, mode, reason}
-   *   reason: 'off' (kip kapalı) | 'ok' | 'not_signed_in' | 'no_entitlement' | 'expired' | 'revoked' | 'device' | 'clock' | 'invalid'
+   *   reason: 'off' (kip kapalı) | 'ok' | 'not_signed_in' | 'no_entitlement' | 'expired' | 'revoked' | 'device' | 'clock' | 'invalid' | 'trial_ended'
    *   honor kipinde allowed=false olsa da arayüz "yine de devam et" sunar; strict kipinde açılmaz.
    */
   function decide(feature) {
     if (config.mode === 'off' || !config.issuer) return { allowed: true, mode: 'off', reason: 'off' };
     if (!isFeature(feature)) return { allowed: true, mode: config.mode, reason: 'ok' }; // bilinmeyen özellik kilitlenmez
+    const result = current();
     if (!result) return { allowed: false, mode: config.mode, reason: cache.session ? 'no_entitlement' : 'not_signed_in' };
+    if (result.status === 'expired' && result.claims.plan === 'trial' && now() >= (result.claims.trial?.ends || 0) * 1000) return { allowed: false, mode: config.mode, reason: 'trial_ended' };
     if (!result.ok) return { allowed: false, mode: config.mode, reason: result.status === 'invalid' ? 'invalid' : result.status };
     return result.claims.features.includes(feature) ? { allowed: true, mode: config.mode, reason: 'ok' } : { allowed: false, mode: config.mode, reason: 'no_entitlement' };
   }
@@ -108,29 +115,30 @@ export function createLicenseManager({ config, storage = memoryStorage(), device
       const r = await verifyEntitlement(token, { ...vopts(), lastSeen: 0 });
       if (!r.ok) return r;
       cache.token = token;
-      cache.lastSeen = Math.max(cache.lastSeen, now());
+      // sunucunun yeni imzaladığı belirteç saatin doğru olduğunu gösterir: bir kez ileri kaymış saat uygulamayı kilitli bırakmasın
+      cache.lastSeen = now();
       await persist();
       await evaluate();
       return r;
     },
-    async setSession(session) { cache.session = session ? { ...session } : null; await persist(); fire(); },
+    async setSession(session) { cache.session = session ? { ...session } : null; fire(); await persist(); },
     async setAccount(account) { cache.account = account ? { email: String(account.email || ''), name: String(account.name || ''), team: account.team || null } : null; await persist(); fire(); },
     /** İmzalı iptal listesi (doğrulanırsa saklanır ve belirteç yeniden değerlendirilir). Dönüş: bool */
     async setRevocations(listToken) {
       const r = await verifyRevocationList(listToken, { keys: config.keys, issuers: config.issuer ? [config.issuer] : [], now: now(), ...(verifiers ? { verifiers } : {}) });
       if (!r.ok) return false;
-      cache.revocations = listToken;
-      revoked = r.jti;
+      const jti = result?.claims?.jti;
+      cache.revokedJti = jti && r.jti.has(jti) ? jti : null;
       await persist();
       await evaluate();
       return true;
     },
     /** Çıkış: önbellek ve oturum silinir (cihaz kimliği kalır) */
     async signOut() {
-      cache = { v: CACHE_VERSION, token: null, session: null, account: null, lastSeen: cache.lastSeen, revocations: cache.revocations };
-      try { await storage.clear(); } catch { /* yok */ }
+      cache = { v: CACHE_VERSION, token: null, session: null, account: null, lastSeen: cache.lastSeen, revokedJti: null };
       result = null;
       fire();
+      await enqueue(() => storage.clear());
     },
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   };

@@ -5,6 +5,7 @@
 //                         anahtar üretilir (yeniden başlatınca değişir) ve sunucu yalnız 127.0.0.1'e bağlanır.
 //   VOLTCAD_WEB_ORIGINS   virgülle ayrılmış CORS kökenleri · VOLTCAD_WEB_REDIRECTS virgülle ayrılmış web yönlendirme adresleri
 //   VOLTCAD_ADMIN_TOKEN   yönetici uç noktaları (yoksa kapalı) · VOLTCAD_DATA_FILE JSON anlık görüntü · VOLTCAD_PORT (8787)
+//   VOLTCAD_DATA_KEY      depodaki TOTP sırlarının şifreleme anahtarı (base64url 32 bayt; VOLTCAD_DATA_FILE varken zorunlu)
 //   VOLTCAD_TRUST_PROXY=1 ters vekil arkasında · VOLTCAD_SECURITY_CONTACT security.txt iletişim adresi
 import http from 'node:http';
 import { createApp, createOutboxMailer } from './app.js';
@@ -25,6 +26,7 @@ const { handler } = createApp({
   issuer, keyset,
   webOrigins: list(env.VOLTCAD_WEB_ORIGINS), webRedirects: list(env.VOLTCAD_WEB_REDIRECTS),
   secureCookies: !dev, trustProxy: env.VOLTCAD_TRUST_PROXY === '1',
+  dataKey: env.VOLTCAD_DATA_KEY || null,
   adminToken: env.VOLTCAD_ADMIN_TOKEN || null, dataFile: env.VOLTCAD_DATA_FILE || null,
   securityContact: env.VOLTCAD_SECURITY_CONTACT || undefined,
 }, { mailer: createOutboxMailer({ log: dev ? console.log : null }), log: console.error });

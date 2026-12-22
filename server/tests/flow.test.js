@@ -298,7 +298,7 @@ test('parola sıfırlama: bütün oturumlar kapanır; KVKK dışa aktarma ve sil
     assert.ok(!JSON.stringify(r.json).includes('passwordHash'));
     // silme: onay ve parola gerekir
     assert.equal((await req(s.base, 'POST', '/v1/account/delete', { token: t2.access_token, body: { password: 'yepyeni-guclu-parola' } })).status, 400);
-    assert.equal((await req(s.base, 'POST', '/v1/account/delete', { token: t2.access_token, body: { password: 'yanlis', confirm: 'DELETE' } })).status, 401);
+    assert.equal((await req(s.base, 'POST', '/v1/account/delete', { token: t2.access_token, body: { password: 'yanlis', confirm: 'DELETE' } })).status, 403, 'parola hatası oturum hatası (401) değildir');
     const uid = s.ctx.store.userByEmail('irem@ornek.com').id;
     r = await req(s.base, 'POST', '/v1/account/delete', { token: t2.access_token, body: { password: 'yepyeni-guclu-parola', confirm: 'DELETE' } });
     assert.equal(r.status, 200);

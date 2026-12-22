@@ -12,6 +12,9 @@ export function sourceUrl(version = APP_VERSION) {
   return /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(String(version)) ? `${SOURCE_REPO}/tree/v${version}` : SOURCE_REPO;
 }
 
+/** NOTICE dosyasının aynı sürümdeki adresi (web sürümünde kurulum klasörü yoktur) */
+export function noticeUrl(version = APP_VERSION) { return `${sourceUrl(version).replace('/tree/', '/blob/')}${sourceUrl(version) === SOURCE_REPO ? '' : '/NOTICE'}`; }
+
 /** Dağıtılan üçüncü taraf bileşenler (NOTICE ile aynı sıra) */
 export const THIRD_PARTY = Object.freeze([
   { name: '@mlightcad/libredwg-web', license: 'GPL-3.0', url: 'https://github.com/mlightcad/libredwg-web' },

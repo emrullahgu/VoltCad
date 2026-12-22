@@ -48,12 +48,13 @@ export const DEFAULT_RULES = Object.freeze({
 /**
  * Hesap kilidi: windowMs içinde maxFailures başarısız giriş → lockMs boyunca kilit. Başarılı girişte sayaç sıfırlanır.
  */
-export function createLockout({ maxFailures = 10, windowMs = 15 * MINUTE, lockMs = 15 * MINUTE, now = () => Date.now() } = {}) {
+export function createLockout({ maxFailures = 10, windowMs = 15 * MINUTE, lockMs = 15 * MINUTE, maxKeys = 100000, now = () => Date.now() } = {}) {
   const st = new Map();
   return {
     locked(key) { const s = st.get(key); return !!s && s.until > now(); },
     fail(key) {
       const t = now();
+      if (st.size >= maxKeys) for (const [k, v] of st) if (v.until <= t && !v.fails.some((x) => t - x < windowMs)) st.delete(k);
       const s = st.get(key) || { fails: [], until: 0 };
       s.fails = s.fails.filter((x) => t - x < windowMs);
       s.fails.push(t);

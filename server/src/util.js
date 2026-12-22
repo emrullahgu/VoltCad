@@ -55,6 +55,16 @@ export function truncateIp(ip) {
   return '';
 }
 
+/** Hız sınırı anahtarı: IPv4 tam adres; IPv6 /64 (bir aboneye verilen blok — adres değiştirerek sınır aşılmasın) */
+export function rateIp(ip) {
+  const s = String(ip || '').replace(/^::ffff:(?=\d+\.)/, '').replace(/%.*$/, '').toLowerCase();
+  if (!s.includes(':')) return s;
+  const [head, tail] = s.split('::');
+  const a = head ? head.split(':') : [], b = tail ? tail.split(':') : [];
+  const full = tail === undefined ? a : [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b];
+  return full.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, '')).join(':') + '::/64';
+}
+
 export const DAY = 86400000;
 export const HOUR = 3600000;
 export const MINUTE = 60000;

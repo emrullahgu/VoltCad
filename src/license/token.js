@@ -15,6 +15,7 @@ const B64U_RE = /^[A-Za-z0-9_-]*$/;
 const KID_RE = /^[A-Za-z0-9._-]{1,64}$/;
 const FORBIDDEN_HEADER = ['jku', 'jwk', 'x5u', 'x5c', 'crit', 'b64'];
 const MAX_TOKEN = 16384;
+const MAX_REVOCATION_LIST = 4 * 1024 * 1024; // bütün kullanıcıların iptalleri tek listede: yetki belirteci sınırı yetmez
 const SKEW_S = 300;
 
 export function b64uToBytes(s) {
@@ -43,8 +44,8 @@ export function keyMap(keys) {
 }
 
 /** JWS ayrıştır ve imzayı doğrula. Dönüş: {ok, header, payload, reason} */
-export async function verifyJws(token, { typ, keys, verifiers = DEFAULT_VERIFIERS }) {
-  if (typeof token !== 'string' || token.length > MAX_TOKEN) return { ok: false, reason: 'format' };
+export async function verifyJws(token, { typ, keys, verifiers = DEFAULT_VERIFIERS, max = MAX_TOKEN }) {
+  if (typeof token !== 'string' || token.length > max) return { ok: false, reason: 'format' };
   const parts = token.split('.');
   if (parts.length !== 3) return { ok: false, reason: 'format' };
   let header, payload, sig;
@@ -108,7 +109,7 @@ export async function verifyEntitlement(token, { keys = [], issuers = [], audien
 
 /** İmzalı iptal listesi (typ vc-revoc+jwt). Dönüş: {ok, jti: Set, iat, exp, reason} */
 export async function verifyRevocationList(token, { keys = [], issuers = [], now = Date.now(), verifiers = DEFAULT_VERIFIERS } = {}) {
-  const j = await verifyJws(token, { typ: REVOC_TYP, keys, verifiers });
+  const j = await verifyJws(token, { typ: REVOC_TYP, keys, verifiers, max: MAX_REVOCATION_LIST });
   if (!j.ok) return { ok: false, jti: new Set(), reason: j.reason };
   const c = j.payload;
   if (c.v !== 1 || !issuers.includes(c.iss) || !Number.isSafeInteger(c.iat) || !Number.isSafeInteger(c.exp) || !Array.isArray(c.jti)) return { ok: false, jti: new Set(), reason: 'claims' };

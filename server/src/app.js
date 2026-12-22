@@ -10,8 +10,10 @@ import { createEntitlements } from './entitlements.js';
 import { createTeams } from './teams.js';
 import * as accounts from './accounts.js';
 import * as oauth from './oauth.js';
+import crypto from 'node:crypto';
 import { registerPages } from './pages.js';
-import { safeEqual, sha256Hex } from './util.js';
+import { safeEqual, sha256Hex, rateIp } from './util.js';
+import { createSealer } from './seal.js';
 
 /** Geliştirme e-posta göndericisi: dış hizmete gitmez, kutuda tutar (testler ve VOLTCAD_DEV) */
 export function createOutboxMailer({ log = null } = {}) {
@@ -26,7 +28,9 @@ export function createOutboxMailer({ log = null } = {}) {
  *   webOrigins      CORS izinli web kökenleri (ör. ['https://app.voltcad.com'])
  *   webRedirects    voltcad-web istemcisinin yönlendirme adresleri
  *   secureCookies   true: __Host- önekli Secure çerez (üretim); false yalnız loopback geliştirme
- *   trustProxy      true: X-Forwarded-For'un ilk adresi istemci IP'si sayılır (yalnız güvenilir ters vekil arkasında)
+ *   trustProxy      true: X-Forwarded-For'un SON adresi (ters vekilin eklediği) istemci IP'si sayılır; öncekiler istemcinin
+ *                   uydurabileceği değerlerdir. Yalnız tek bir güvenilir ters vekil arkasında açın.
+ *   dataKey         depodaki gizli alanların (TOTP sırrı) şifreleme anahtarı, base64url 32 bayt. dataFile varken zorunlu.
  *   adminToken      yönetici uç noktaları için (yoksa kapalı). Ortam değişkeninden gelir; karşılaştırma özet üzerinden.
  *   dataFile        JSON anlık görüntü dosyası (yoksa yalnız bellek)
  *   passwordCost    'default' | 'test'
@@ -35,6 +39,7 @@ export function createOutboxMailer({ log = null } = {}) {
 export function createApp(config, { mailer = createOutboxMailer(), now = () => Date.now(), store = null, log = () => {} } = {}) {
   if (!config?.issuer || !/^https?:\/\/[^/]+$/.test(config.issuer)) throw new Error('issuer gerekli (ör. https://hesap.ornek.com, sonunda / olmadan)');
   if (!config.keyset) throw new Error('keyset gerekli');
+  if (config.dataFile && !config.dataKey) throw new Error('dataFile için dataKey gerekli (VOLTCAD_DATA_KEY): TOTP sırları düz metin saklanmaz');
   const st = store || createStore({ file: config.dataFile || null, now });
   const ctx = {
     config: { webOrigins: [], webRedirects: [], secureCookies: true, trustProxy: false, ...config },
@@ -42,6 +47,7 @@ export function createApp(config, { mailer = createOutboxMailer(), now = () => D
     audit: createAuditLog({ now, entries: st.auditEntries() }),
     hasher: createHasher({ cost: config.passwordCost || 'default' }),
     keyset: config.keyset,
+    sealer: createSealer(config.dataKey || crypto.randomBytes(32)),
     limiter: createRateLimiter({ ...DEFAULT_RULES, ...(config.rateRules || {}) }, { now }),
     lockout: createLockout({ now }),
     mailer, now, log,
@@ -84,6 +90,7 @@ export function createApp(config, { mailer = createOutboxMailer(), now = () => D
   // yetki
   r.post('/v1/entitlements/activate', wrap((c, req) => E.activate(req)));
   r.post('/v1/entitlements/refresh', wrap((c, req) => E.refresh(req)));
+  r.post('/v1/entitlements/service-token', wrap((c, req) => E.serviceToken(req)));
   r.get('/v1/devices', wrap((c, req) => E.listDevices(req)));
   r.del('/v1/devices/:id', wrap((c, req) => E.deactivate(req)));
   r.get('/v1/revocations', wrap(() => E.revocations()));
@@ -109,7 +116,7 @@ export function createApp(config, { mailer = createOutboxMailer(), now = () => D
   r.get('/v1/admin/audit/verify', wrap((c, req) => { requireAdmin(req); return { body: ctx.audit.verify() }; }));
 
   function clientIp(req) {
-    if (ctx.config.trustProxy) { const xf = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim(); if (xf) return xf; }
+    if (ctx.config.trustProxy) { const xf = String(req.headers['x-forwarded-for'] || '').split(',').at(-1).trim(); if (xf) return xf; }
     return req.socket?.remoteAddress || '';
   }
   function cors(req, res) {
@@ -127,11 +134,12 @@ export function createApp(config, { mailer = createOutboxMailer(), now = () => D
     const ip = clientIp(req);
     try {
       if (ctx.config.secureCookies) res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains');
-      const url = new URL(req.url, ctx.config.issuer);
+      let url;
+      try { url = new URL(req.url, ctx.config.issuer); } catch { throw new HttpError(400, 'invalid_request'); }
       const isApi = url.pathname.startsWith('/v1/') || url.pathname === '/oauth/token' || url.pathname === '/oauth/revoke' || url.pathname === '/oauth/userinfo' || url.pathname.startsWith('/.well-known/');
       if (isApi) cors(req, res);
       if (req.method === 'OPTIONS') { res.writeHead(204, SECURITY_HEADERS); res.end(); return; }
-      if (!ctx.limiter.hit('global', ip).ok) throw new HttpError(429, 'rate_limited');
+      if (!ctx.limiter.hit('global', rateIp(ip)).ok) throw new HttpError(429, 'rate_limited');
       const m = r.match(req.method, url.pathname);
       if (!m) throw new HttpError(404, 'not_found');
       if (m.methodNotAllowed) throw new HttpError(405, 'method_not_allowed');
@@ -153,5 +161,8 @@ export function createApp(config, { mailer = createOutboxMailer(), now = () => D
     }
   }
 
-  return { handler, ctx };
+  // süresi geçen kod / oturum / belirteç kayıtları birikmesin (süreci ayakta tutmaz)
+  const sweeper = setInterval(() => st.sweep(), 10 * 60000);
+  sweeper.unref?.();
+  return { handler, ctx, stop: () => clearInterval(sweeper) };
 }

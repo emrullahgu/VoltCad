@@ -117,3 +117,18 @@ test('hub kaydı: ad alanı ve şemalar', async () => {
     assert.equal(badId.ok, false);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('loopback: yabancı state girişi bozmaz, bozuk istek satırı süreci düşürmez', async () => {
+  const net = await import('node:net');
+  const auth = lic.createLoopbackAuth({ openExternal: async () => {} });
+  const f = await auth.start({ issuer: 'https://hesap.test' });
+  const u = new URL('https://hesap.test/oauth/authorize');
+  for (const [k, v] of Object.entries({ redirect_uri: f.redirectUri, state: 'dogru', code_challenge: 'x'.repeat(43), code_challenge_method: 'S256' })) u.searchParams.set(k, v);
+  await auth.open({ id: f.id, url: u.toString() });
+  const port = Number(new URL(f.redirectUri).port);
+  const raw = await new Promise((resolve, reject) => { const c = net.connect(port, '127.0.0.1', () => c.end('GET // HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n')); let b = ''; c.on('data', (d) => { b += d; }); c.on('close', () => resolve(b)); c.on('error', reject); });
+  assert.match(raw, /^HTTP\/1\.1 404/);
+  assert.equal((await fetch(`${f.redirectUri}?error=access_denied&state=sahte`)).status, 400);
+  assert.equal((await fetch(`${f.redirectUri}?code=k&state=dogru`)).status, 200);
+  assert.equal((await auth.wait({ id: f.id })).code, 'k');
+});

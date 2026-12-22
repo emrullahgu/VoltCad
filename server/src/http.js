@@ -19,7 +19,7 @@ export function createRouter() {
       pathHit = true;
       if (r.method !== method) continue;
       const params = {};
-      r.names.forEach((n, i) => { params[n] = decodeURIComponent(m[i + 1]); });
+      try { r.names.forEach((n, i) => { params[n] = decodeURIComponent(m[i + 1]); }); } catch { throw new HttpError(400, 'invalid_request'); }
       return { handler: r.handler, params };
     }
     return pathHit ? { methodNotAllowed: true } : null;
@@ -58,7 +58,9 @@ export function parseCookies(header) {
     const i = part.indexOf('=');
     if (i < 0) continue;
     const k = part.slice(0, i).trim();
-    if (k) out[k] = decodeURIComponent(part.slice(i + 1).trim());
+    if (!k) continue;
+    const v = part.slice(i + 1).trim();
+    try { out[k] = decodeURIComponent(v); } catch { out[k] = v; }
   }
   return out;
 }
@@ -84,7 +86,23 @@ export function send(res, status, body, headers = {}) {
   });
   res.end(isStr ? body : JSON.stringify(body));
 }
-export const html = (res, status, body, headers = {}) => send(res, status, body, { 'Content-Type': 'text/html; charset=utf-8', ...headers });
+// Sayfalarda Referrer-Policy "same-origin": "no-referrer" iken tarayıcı form POST'unda "Origin: null" gönderir ve köken
+// denetimi yapılamaz. Bağlantılardaki belirteçler yine başka kökene sızmaz.
+export const html = (res, status, body, headers = {}) => send(res, status, body, { 'Content-Type': 'text/html; charset=utf-8', 'Referrer-Policy': 'same-origin', ...headers });
+/** Form POST'unda köken denetimi: tarayıcı Origin gönderdiyse sunucunun kökeni olmalı ("null" da reddedilir) */
+export function requireSameOrigin(req, issuer) {
+  const o = req.headers.origin;
+  if (o && o !== new URL(issuer).origin) throw new HttpError(403, 'csrf');
+}
+/**
+ * Yönlendirmeyle biten formun CSP'si. Chromium form-action'ı form gönderiminden SONRAKİ yönlendirmeye de uygular: yalnız
+ * 'self' olursa http://127.0.0.1:{port}/callback dönüşü engellenir ve giriş tamamlanamaz. [::1] CSP'de yazılamadığından
+ * o durumda http: şeması açılır.
+ */
+export function formCsp(redirectUri) {
+  const u = new URL(redirectUri);
+  return SECURITY_HEADERS['Content-Security-Policy'].replace("form-action 'self'", `form-action 'self' ${u.hostname.startsWith('[') ? u.protocol : u.origin}`);
+}
 export const redirect = (res, location, headers = {}) => { if (res.headersSent) return; res.writeHead(302, { ...SECURITY_HEADERS, 'Cache-Control': 'no-store', Location: location, ...headers }); res.end(); };
 
 export const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

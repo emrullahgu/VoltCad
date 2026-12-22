@@ -37,7 +37,11 @@ export function createAccountApi({ issuer, send, client = 'desktop', now = () =>
     return session;
   }
 
-  async function refreshSession() {
+  // Eşzamanlı çağrılar TEK yenilemeyi paylaşır: aynı yenileme belirteci iki kez gönderilirse sunucu bunu çalınma sayar ve
+  // bütün oturumu kapatır (RFC 9700 §4.14.2)
+  let refreshing = null;
+  const refreshSession = () => (refreshing ||= doRefresh().finally(() => { refreshing = null; }));
+  async function doRefresh() {
     if (!session?.refresh) throw new ApiError(401, 'not_signed_in', t('Oturum süresi doldu; yeniden giriş yapın'));
     try {
       const tok = await call('/oauth/token', { method: 'POST', auth: false, form: { grant_type: 'refresh_token', refresh_token: session.refresh, client_id: clientId }, summary: t('Oturum yenileme') });
@@ -50,9 +54,13 @@ export function createAccountApi({ issuer, send, client = 'desktop', now = () =>
 
   /** Oturumlu çağrı: süresi dolmuşsa önce yenile; 401'de bir kez yenileyip yeniden dene */
   async function authed(path, opts = {}) {
-    if (session?.refresh && session.accessExp && now() >= session.accessExp) await refreshSession();
+    if (session?.refresh && (refreshing || (session.accessExp && now() >= session.accessExp))) await refreshSession();
+    const used = session?.access;
     try { return await call(path, opts); } catch (err) {
-      if (err instanceof ApiError && err.status === 401 && session?.refresh) { await refreshSession(); return call(path, opts); }
+      if (err instanceof ApiError && err.status === 401 && session?.refresh) {
+        if (session.access === used) await refreshSession(); // bu arada başka çağrı yenilediyse yalnız yeniden dene
+        return call(path, opts);
+      }
       throw err;
     }
   }
@@ -75,6 +83,8 @@ export function createAccountApi({ issuer, send, client = 'desktop', now = () =>
     me: () => authed('/v1/me', { summary: t('Hesap bilgisi') }),
     activate: ({ device, deviceName, clientKind }) => authed('/v1/entitlements/activate', { method: 'POST', body: { device, device_name: deviceName || '', client: clientKind || client }, summary: t('Cihaz etkinleştirme (yalnız cihaz özeti gönderilir)') }),
     refreshEntitlement: ({ device }) => authed('/v1/entitlements/refresh', { method: 'POST', body: { device }, summary: t('Yetki belirtecinin yenilenmesi') }),
+    /** Diğer VoltCAD sunucuları için kısa ömürlü belirteç (ör. audience 'voltcad-storage'); dönüş {token, expires_in} */
+    serviceToken: ({ audience, device }) => authed('/v1/entitlements/service-token', { method: 'POST', body: { audience, device }, summary: t('Bulut hizmeti için kısa ömürlü belirteç') }),
     devices: () => authed('/v1/devices', { summary: t('Cihaz listesi') }),
     deactivateDevice: (id) => authed(`/v1/devices/${encodeURIComponent(id)}`, { method: 'DELETE', summary: t('Cihazın kaldırılması') }),
     revocations: () => call('/v1/revocations', { auth: false, summary: t('İptal listesi') }),

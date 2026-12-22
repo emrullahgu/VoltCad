@@ -5,11 +5,13 @@
 //   - Kod tek kullanımlık (60 sn); ikinci kullanımda o koddan çıkan bütün belirteçler iptal edilir (RFC 6749 §4.1.2).
 //   - Yenileme belirteci her kullanımda döner; eskisi yeniden kullanılırsa aile toptan iptal edilir (OAuth 2.1 §4.3.1,
 //     RFC 9700 §4.14.2). Erişim belirteci opaktır (15 dk), sunucuda yalnız özeti durur.
+//   - Tarayıcıda açık oturum varken masaüstü istemcisine kod SESSİZCE verilmez (RFC 8252 §8.6: yerel bir program istemciyi
+//     taklit edebilir): kullanıcı "devam et" onayı verir ya da başka hesaba geçer.
 //   - Yetkilendirme yanıtında iss parametresi (RFC 9207). id_token EdDSA ile imzalanır (JWKS'teki anahtarla).
-import { HttpError, html, redirect, escapeHtml } from './http.js';
+import { HttpError, html, redirect, escapeHtml, requireSameOrigin, formCsp } from './http.js';
 import { authenticate, verifySecondFactor } from './accounts.js';
 import { signJws } from './keys.js';
-import { randomToken, sha256Hex, sha256, b64u, safeEqual, newId, MINUTE, DAY } from './util.js';
+import { randomToken, sha256Hex, sha256, b64u, safeEqual, newId, rateIp, MINUTE, DAY } from './util.js';
 
 export const CODE_TTL = 60 * 1000;
 export const ACCESS_TTL = 15 * MINUTE;
@@ -43,6 +45,8 @@ export function redirectAllowed(client, uri) {
   return Array.isArray(client.redirectUris) && client.redirectUris.includes(String(uri));
 }
 
+const clientOf = (ctx, id) => (Object.hasOwn(ctx.clients, String(id)) ? ctx.clients[id] : null);
+
 const s256 = (verifier) => b64u(sha256(Buffer.from(verifier, 'ascii')));
 
 function withParams(uri, params) {
@@ -68,7 +72,7 @@ function newSessionCookie(ctx, user) {
   return `${sessionCookieName(ctx)}=${sid}; ${attrs.join('; ')}`;
 }
 
-function loginPage(ctx, ar, { error = '', email = '', mfa = false } = {}) {
+function loginPage(ctx, ar, { error = '', email = '', mfa = false, known = null } = {}) {
   const e = escapeHtml;
   return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VoltCAD — Giriş</title><style>body{font:15px system-ui,sans-serif;max-width:360px;margin:8vh auto;padding:0 16px;color:#1d2430}
@@ -78,19 +82,23 @@ input{display:block;width:100%;box-sizing:border-box;margin:4px 0 12px;padding:8
 ${error ? `<p class="err" role="alert">${e(error)}</p>` : ''}
 <form method="post" action="/oauth/login" autocomplete="on">
 <input type="hidden" name="req" value="${e(ar.id)}"><input type="hidden" name="csrf" value="${e(ar.csrf)}">
-${mfa ? `<label>Doğrulama kodu / Authentication code<input name="otp" inputmode="numeric" autocomplete="one-time-code" required autofocus></label>
+${known ? `<p>Açık oturum / Signed in as: <b>${e(known.email)}</b></p>
+<p><button type="submit" name="action" value="continue">Bu hesapla devam et / Continue</button></p>
+<p><button type="submit" name="action" value="switch">Başka hesapla giriş / Use another account</button></p></form>` : `${mfa ? `<label>Doğrulama kodu / Authentication code<input name="otp" inputmode="numeric" autocomplete="one-time-code" required autofocus></label>
 <p class="muted">Kimlik doğrulayıcı uygulamadaki 6 haneli kod ya da bir kurtarma kodu.</p>`
     : `<label>E-posta / Email<input name="email" type="email" autocomplete="username" value="${e(email)}" required autofocus></label>
 <label>Parola / Password<input name="password" type="password" autocomplete="current-password" required></label>`}
-<button type="submit">Giriş / Sign in</button></form>
+<button type="submit">Giriş / Sign in</button></form>`}
 <p class="muted"><a href="/signup">Hesap oluştur</a> · <a href="/forgot">Parolamı unuttum</a></p>
 <p class="muted">Bu sayfa VoltCAD hesap sunucusundadır; parolanız uygulamaya gönderilmez.</p></body></html>`;
 }
 
+const showLogin = (ctx, res, status, ar, opts) => html(res, status, loginPage(ctx, ar, opts), { 'Content-Security-Policy': formCsp(ar.redirectUri) });
+
 /** GET /oauth/authorize */
 export function authorize(ctx, req, res) {
   const q = Object.fromEntries(req.query);
-  const client = ctx.clients[q.client_id];
+  const client = clientOf(ctx, q.client_id);
   // istemci ya da yönlendirme adresi geçersizse YÖNLENDİRİLMEZ (açık yönlendirici olmamak için)
   if (!client) throw new HttpError(400, 'invalid_client', 'Bilinmeyen istemci');
   if (!redirectAllowed(client, q.redirect_uri)) throw new HttpError(400, 'invalid_request', 'Yönlendirme adresi kayıtlı değil');
@@ -102,9 +110,10 @@ export function authorize(ctx, req, res) {
   if (q.state && String(q.state).length > 512) return back('invalid_request', 'state çok uzun');
   const ar = { id: randomToken(24), csrf: randomToken(24), client: client.id, redirectUri: q.redirect_uri, scope: scope.join(' '), state: q.state || '', nonce: String(q.nonce || '').slice(0, 256), challenge: q.code_challenge, exp: ctx.now() + AUTH_REQUEST_TTL, pendingUser: null };
   const user = q.prompt === 'login' ? null : sessionUser(ctx, req);
-  if (user) return finish(ctx, req, res, ar, user, null);
+  if (user && client.type !== 'native') return finish(ctx, req, res, ar, user, null);
+  if (user) ar.knownUser = user.id;
   ctx.store.put('authRequests', ar.id, ar);
-  return html(res, 200, loginPage(ctx, ar));
+  return showLogin(ctx, res, 200, ar, { known: user });
 }
 
 function finish(ctx, req, res, ar, user, cookie) {
@@ -120,27 +129,34 @@ export async function login(ctx, req, res) {
   const ar = ctx.store.get('authRequests', String(req.body.req || ''));
   if (!ar || ar.exp < ctx.now()) return html(res, 400, '<!doctype html><p>Oturum isteğinin süresi doldu; uygulamadan yeniden giriş yapın.</p>');
   if (!safeEqual(req.body.csrf, ar.csrf)) throw new HttpError(403, 'csrf');
-  // tarayıcı Origin gönderiyorsa sunucunun kökeni olmalı (CSRF ikinci savunma)
-  const origin = req.headers.origin;
-  if (origin && origin !== 'null' && origin !== new URL(ctx.config.issuer).origin) throw new HttpError(403, 'csrf');
+  // saldırganın kendi giriş isteğini kurbanın tarayıcısına göndertmesi (giriş CSRF'i) köken denetimiyle durur
+  requireSameOrigin(req, ctx.config.issuer);
+  if (ar.knownUser) {
+    const user = sessionUser(ctx, req);
+    const same = user && user.id === ar.knownUser;
+    ar.knownUser = null;
+    if (same && req.body.action === 'continue') return finish(ctx, req, res, ar, user, null);
+    if (same && req.body.action === 'switch') ctx.store.del('sessions', sha256Hex(req.cookies[sessionCookieName(ctx)]));
+    return showLogin(ctx, res, 200, ar);
+  }
   try {
     if (ar.pendingUser) {
       const user = ctx.store.get('users', ar.pendingUser);
-      if (!user || ar.pendingExp < ctx.now()) { ar.pendingUser = null; return html(res, 400, loginPage(ctx, ar, { error: 'Süre doldu; yeniden giriş yapın.' })); }
+      if (!user || ar.pendingExp < ctx.now()) { ar.pendingUser = null; return showLogin(ctx, res, 400, ar, { error: 'Süre doldu; yeniden giriş yapın.' }); }
       verifySecondFactor(ctx, user, req.body.otp, req.ip);
-      ctx.lockout.success(user.id);
+      ctx.lockout.success(user.email);
       ctx.audit.append('login.success', { actor: user.id, ip: req.ip, details: { mfa: true } });
       return finish(ctx, req, res, ar, user, newSessionCookie(ctx, user));
     }
     const r = await authenticate(ctx, { email: req.body.email, password: req.body.password, otp: req.body.otp, ip: req.ip });
     if (r.mfaRequired) {
       ar.pendingUser = r.pendingUserId; ar.pendingExp = ctx.now() + 5 * MINUTE;
-      return html(res, 200, loginPage(ctx, ar, { mfa: true }));
+      return showLogin(ctx, res, 200, ar, { mfa: true });
     }
     return finish(ctx, req, res, ar, r.user, newSessionCookie(ctx, r.user));
   } catch (err) {
     if (err instanceof HttpError && [401, 423, 429].includes(err.status)) {
-      return html(res, err.status === 401 ? 200 : err.status, loginPage(ctx, ar, { error: err.description || 'Giriş başarısız', email: String(req.body.email || '').slice(0, 254), mfa: !!ar.pendingUser }));
+      return showLogin(ctx, res, err.status === 401 ? 200 : err.status, ar, { error: err.description || 'Giriş başarısız', email: String(req.body.email || '').slice(0, 254), mfa: !!ar.pendingUser });
     }
     throw err;
   }
@@ -175,9 +191,9 @@ function revokeFamily(ctx, family) {
 /** POST /oauth/token */
 export async function token(ctx, req) {
   const b = req.body;
-  const client = ctx.clients[b.client_id];
+  const client = clientOf(ctx, b.client_id);
   if (!client) throw new HttpError(401, 'invalid_client');
-  if (!ctx.limiter.hit('token', `${client.id}|${req.ip}`).ok) throw new HttpError(429, 'rate_limited');
+  if (!ctx.limiter.hit('token', `${client.id}|${rateIp(req.ip)}`).ok) throw new HttpError(429, 'rate_limited');
   if (b.grant_type === 'authorization_code') {
     const id = sha256Hex(String(b.code || ''));
     const code = ctx.store.get('codes', id);
