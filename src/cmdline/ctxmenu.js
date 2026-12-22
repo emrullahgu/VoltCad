@@ -88,7 +88,7 @@ export function commandLabel(cmd) {
 const run = (cmd) => ({ type: 'run', cmd });
 const ui = (name) => ({ type: 'ui', name });
 
-/** AutoCAD "Clipboard" alt menüsü (komutlar Ü3.5'te; o zamana dek gri) */
+/** AutoCAD "Clipboard" alt menüsü (komutlar: src/ext/clipboard.js) */
 function clipboardMenu(ctx) {
   const sel = (ctx.selCount | 0) > 0, has = ctx.has || (() => false);
   const it = (id, label, cmd, kbd, needSel) => ({ id, label, kbd, act: run(cmd), disabled: !has(cmd) || (needSel && !sel) });

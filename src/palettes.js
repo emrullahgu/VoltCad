@@ -546,6 +546,7 @@ export function dockShortcuts(web) {
 export const RESERVED_SHORTCUTS = {
   'Ctrl+O': t('Dosya aç'), 'Ctrl+Shift+O': t('Dosya aç'), 'Ctrl+S': t('DXF kaydet'), 'Ctrl+Shift+S': t('Farklı kaydet (DXF)'), 'Ctrl+P': t('Ölçekli PDF / yazdır'), 'Ctrl+Shift+P': t('Ölçekli PDF / yazdır'),
   'Ctrl+Z': t('Geri al'), 'Ctrl+Shift+Z': t('Yinele'), 'Ctrl+Y': t('Yinele'), 'Ctrl+Shift+Y': t('Yinele'), 'Ctrl+A': t('Tümünü seç'), 'Ctrl+Shift+A': t('Grup seçimi aç/kapat (PICKSTYLE)'), 'Ctrl+F': t('Yazı bul'), 'Ctrl+Shift+F': t('Yazı bul'),
+  'Ctrl+Shift+C': t('Baz noktasıyla kopyala'), 'Ctrl+Shift+V': t('Blok olarak yapıştır'),
   Esc: t('İptal'), Del: t('Seçimi sil'), Backspace: t('Seçimi sil'), Enter: t('Komutu bitir / yinele'), Space: t('Enter · Boşluk+sürükle: kaydır'), Tab: t('Otomatik tamamlama'),
   Up: t('Komut geçmişi'), Down: t('Komut geçmişi'),
   F3: t('Nesne yakalama (OSNAP)'), F7: t('Izgara'), F8: 'ORTHO', F9: 'SNAP', F10: 'POLAR', F11: 'OTRACK', F12: t('Dinamik giriş (DYN)'),

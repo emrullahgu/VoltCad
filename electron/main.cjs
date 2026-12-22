@@ -344,6 +344,7 @@ const STATIC_IPC = [
   ['secrets.cjs', () => require('./ipc/secrets.cjs')],
   ['savesafe.cjs', () => require('./ipc/savesafe.cjs')],
   ['cmdlog.cjs', () => require('./ipc/cmdlog.cjs')], // Ü1.4: LOGFILEON komut günlüğü
+  ['clipboard.cjs', () => require('./ipc/clipboard.cjs')], // Ü3.5: yalnız VoltCAD pano biçimini okur
 ];
 for (const [file, load] of STATIC_IPC) {
   try {

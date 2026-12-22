@@ -358,6 +358,7 @@ export async function driveCommand(raw, eng) {
       if (eng.q !== myQ) { await tick(20); continue; } // LISP içi (command …) çalışıyor: kendi belirteçleri var
       const active = !!(ed.tool || ed.lispSelect || ed.pendingCommand);
       if (!active) { if (!lispDone) { await tick(10); continue; } break; }
+      if (ed.tool?.busy) { await tick(5); continue; } // araç eşzamansız hazırlanıyor (pano okuma): belirteçler bekler
       if (!eng.q.length) break; // betik bitti: komut kullanıcıya bırakılır (AutoCAD gibi)
       if (eng.peek() === CANCEL_TOKEN) { eng.q.shift(); ed.cancel(); continue; } // Esc: yalnız bu komut iptal
       state.feeding = false;
