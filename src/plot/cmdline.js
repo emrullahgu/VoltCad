@@ -101,7 +101,7 @@ export function plotSteps() {
       apply: (s, r) => { const v = yn(r, s.setup.plotLw); if (v == null) return bad(); s.setup.plotLw = v; return ok(); } },
     { key: 'lwScale', when: (s) => s.detailed, spec: (s) => ({ text: t('Çizgi kalınlıklarını ölçekle?'), keywords: YN, default: s.setup.lwScale ? 'yes' : 'no', inputKind: 'keyword' }),
       apply: (s, r) => { const v = yn(r, s.setup.lwScale); if (v == null) return bad(); s.setup.lwScale = v; return ok(); } },
-    { key: 'shade', when: (s) => s.detailed && (!s.layout || s.layout === 'Model'), spec: (s) => ({ text: t('Gölgeli yazdırma ayarı'), keywords: [{ key: 'As displayed', tr: 'Görüntülendiği gibi', alias: ['A'] }, { key: 'Wireframe', tr: 'Tel kafes' }, { key: 'Hidden', tr: 'Gizli' }, { key: 'Rendered', tr: 'Tarama' }], default: s.setup.shade.toLowerCase().replace('asdisplayed', 'asdisplayed'), inputKind: 'keyword' }),
+    { key: 'shade', when: (s) => s.detailed && (!s.layout || s.layout === 'Model'), spec: (s) => ({ text: t('Gölgeli yazdırma ayarı'), keywords: [{ key: 'As displayed', tr: 'Ekrandaki gibi' }, { key: 'Wireframe', tr: 'Tel kafes' }, { key: 'Hidden', tr: 'Gizli çizgi' }, { key: 'Rendered', tr: 'Render' }], default: s.setup.shade.toLowerCase(), inputKind: 'keyword' }),
       apply: (s, r) => { if (r.type === 'enter') return ok(); if (r.type !== 'keyword') return bad(); s.setup.shade = { asdisplayed: 'asDisplayed', wireframe: 'wireframe', hidden: 'hidden', rendered: 'rendered' }[r.id] || 'asDisplayed'; return ok(); } },
     { key: 'save', when: (s) => s.detailed, spec: () => ({ text: t('Sayfa ayarı değişiklikleri kaydedilsin mi?'), keywords: YN, default: 'no', inputKind: 'keyword' }),
       apply: (s, r) => { const v = yn(r, false); if (v == null) return bad(); s.save = v; return ok(); } },
@@ -115,7 +115,7 @@ const pointOf = (r) => (r.type === 'point' && Array.isArray(r.p) ? r.p : r.type 
 const parsePt = (s) => { const m = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/.exec(String(s ?? '')); return m ? [+m[1], +m[2]] : null; };
 function areaKw(s) {
   const k = [{ key: 'Display', tr: 'Ekran', id: 'display' }, { key: 'Extents', tr: 'Tümü', id: 'extents' }, { key: 'Limits', tr: 'Sınırlar', id: 'limits' }, { key: 'Window', tr: 'Pencere', id: 'window' }];
-  if (s.layout && s.layout !== 'Model') k.push({ key: 'Layout', tr: 'Pafta', id: 'layout' });
+  if (s.layout && s.layout !== 'Model') k.push({ key: 'lAyout', tr: 'pAfta', id: 'layout' });
   return k;
 }
 
