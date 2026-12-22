@@ -236,6 +236,7 @@ export class Editor {
       return;
     }
     if (e.button === 0 && this.tool?.realtime === 'zoom') { this.drag = { kind: 'zoomrt', last: [sx, sy] }; e.preventDefault(); return; } // Ü1.3: ZOOM gerçek zamanlı
+    if (e.button === 1 && SYSVARS.get('MBUTTONPAN') === 0) { e.preventDefault(); return; } // Ü5.5: orta düğme eylemi CUI'de
     if (e.button === 1 || (e.button === 0 && (this.app.spaceDown || this.tool?.name === 'pan'))) {
       this.drag = { kind: 'pan', last: [sx, sy], pushView: true }; // Ü1.3: ilk gerçek harekette ZOOM Önceki yığınına
       e.preventDefault();

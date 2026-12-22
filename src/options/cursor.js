@@ -19,7 +19,7 @@ export const crossHalf = (size, W, H) => (size >= 100 ? 2 * Math.hypot(W, H) : M
 export function drawCursor(ctx, r, ed, selecting) {
   if (!ed.cursorScreen) return;
   const parts = cursorParts({
-    tool: !!ed.tool, pan: ed.tool?.name === 'pan' || !!ed.app?.spaceDown, selecting: !!selecting,
+    tool: !!ed.tool, pan: ed.tool?.name === 'pan' || ed.drag?.kind === 'pan' || !!ed.app?.spaceDown, selecting: !!selecting,
     mouse: ed.pointerKind === 'mouse' || ed.pointerKind === 'pen', arrow: SYSVARS.get('CURSORTYPE') === 1,
   });
   if (!parts.cross && !parts.box) return;
