@@ -278,6 +278,9 @@ export const REVIEW_DENY = Object.freeze([
   'fieldpick', 'fieldplace', 'faultsimpick', 'harmonicsplace', 'impactpick', 'calcsurf_pick', 'lscene_area',
   'lvk_place', 'vmacplace', 'mvprotplace', 'obtrusive_pick', 'photometry_area', 'pvsldplace', 'pvlayout_target',
   'room_pick', 'tccplace', 'ugrpoint_pick', 'xrefplace',
+  // Ü3.9 bloklar (src/ext/blocks.js): tanım / ekleme / öznitelik / blok düzenleyici / temizleme / onarım belgeyi değiştirir;
+  // WBLOCK dış dosya yazar
+  'blockdlg', 'insertdlg', 'attdef', 'eattedit', 'battman', 'attsync', 'bedit', 'bsave', 'bclose', 'wblock', 'purgedlg', 'audit', 'blockprops',
 ]);
 
 /**
