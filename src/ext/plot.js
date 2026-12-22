@@ -1,11 +1,12 @@
 // Ü4.1–Ü4.3, Ü4.5 (u4-plot): AutoCAD tipi yazdırma. Saf mantık src/plot/*.js; belge docs/features/plot.md
 //   PLOT / PRINT / YAZDIR / Ctrl+P   yazdırma diyaloğu (cihaz, kâğıt, alan, ölçek, kaydırma, yön, stil, gölgeleme, kısmi önizleme)
-//   -PLOT / -YAZDIR                  komut satırı sırası (betik / LISP uyumlu)
+//   -PLOT / -YAZDIR                  komut satırı sırası (AutoCAD sırası; betik / LISP)
+//   LIMITS / SINIRLAR                çizim (model) ya da pafta sınırları — "Sınırlar" yazdırma alanı
 //   PAGESETUP / SAYFAAYARI           sayfa ayarı yöneticisi (adlandırılmış ayarlar, geçerli paftaya ata)
 //   PREVIEW / ONIZLEME / ÖNİZLEME    tam önizleme (kâğıda giden vektörel çizim)
 // Sayfa ayarları belgede saklanır (.vcad 'pagesetups'); DXF/DWG için src/plot/pagesetup.js eşleme işlevleri.
 // Çekirdekteki eski "Ölçekli PDF" diyaloğu (src/main.js plotDialog) app.plotDialog üzerinden devralınır.
-import { registerCommand, registerAction, registerTool, registerMenuItem, registerNativeHook, registerLoadHook, registerInit, getHost, plotStyleTables, toolPrompt, promptTool, readInput } from '../ext-api.js';
+import { registerCommand, registerAction, registerTool, registerMenuItem, registerNativeHook, registerLoadHook, registerInit, getHost, plotStyleTables, toolPrompt, promptTool, readInput, getSysvar } from '../ext-api.js';
 import { t, getOutLang, numLocale } from '../i18n.js';
 import { plotPdf, plotPage } from '../pdf.js';
 import { unitToMeter } from '../calc.js';
@@ -24,32 +25,61 @@ import { isMod } from '../platform.js';
 
 const docOf = (H = getHost()) => H?.modelDoc || H?.doc;
 const say = (m, bad = false) => { const H = getHost(); if (H?.app?.message) H.app.message(m, bad); else H?.toast?.(m, bad); };
+/** İnceleme modunda (salt okunur) yazdırma ve sayfa ayarı kapalıdır (src/ext/review.js ile aynı kural) */
+function readOnly() {
+  let on = false;
+  try { on = Number(getSysvar('VCREVIEW', 0)) === 1; } catch { /* değişken yok */ }
+  if (on) say(t('İnceleme modunda kaydetme ve yazdırma kapalı: önce moddan çıkın (INCELE)'), true);
+  return on;
+}
 const baseName = (H) => String(H?.app?.fileName || docOf(H)?.name || 'cizim').replace(/\.(dwg|dxf|vcad)$/i, '');
 
 // ---------------------------------------------------------------- belge kalıcılığı
 registerNativeHook({
   key: 'pagesetups',
   save: (doc) => (doc?._pageSetups ? sanitizeStore(doc._pageSetups) : undefined),
-  load: (doc, data) => { if (doc) { delete doc._pageSetups; if (data) setDocPageSetups(doc, data); } },
+  load: (doc, data) => { if (doc) { resetDoc(doc); if (data) setDocPageSetups(doc, data); } },
 });
+// LIMMIN / LIMMAX .vcad başlığında yazılmaz (toNative yalnız INSUNITS verir): "Sınırlar" alanı için ayrıca saklanır
+registerNativeHook({
+  key: 'limits',
+  save: (doc) => drawingLimits(doc) || undefined,
+  load: (doc, v) => { if (doc && Array.isArray(v) && v.length === 4 && v.every(Number.isFinite)) putLimits(doc, v); },
+});
+function putLimits(doc, v) {
+  doc.header = doc.header || {};
+  if (v) { doc.header.LIMMIN = { x: v[0], y: v[1] }; doc.header.LIMMAX = { x: v[2], y: v[3] }; } else { delete doc.header.LIMMIN; delete doc.header.LIMMAX; }
+}
+/** Yeni çizim yüklendi: aynı CadDocument yeniden kullanılır — önceki çizimin sayfa ayarları ve diyalog durumu taşınmaz */
+function resetDoc(doc) {
+  delete doc._pageSetups;
+  loadSeq++;
+  const cur = docOf();
+  if (!cur || cur === doc) { pendingWindow = null; pick = null; lastSetup = null; }
+}
 
 // DWG/DXF yükleme: katman "Yazdırma" bayrağı (libredwg plotFlag) ve — okuyucu verirse — pafta sayfa ayarları
 registerLoadHook((db, doc) => {
   if (!doc) return;
+  resetDoc(doc);
+  // LibreDWG DXF'te grup 290 yokken de plotFlag = 0 verir: yalnız src/plot/dxfplot.js düzelttiyse güvenilir
+  const trust = !/\.dxf$/i.test(String(doc.name || '')) || !!db?.dxfPlotFlags;
   for (const l of db?.layers || []) {
     const L = doc.layers.get(l?.name);
-    if (!L) continue;
+    if (!L || !trust) continue;
     if (l.plotFlag === 0 || l.plotFlag === false || l.plot === false) L.plot = false;
   }
   const unitMm = unitToMeter(doc.units) * 1000;
-  let st = null;
+  const st = docPageSetups(doc); // boş depo
+  let n = 0;
   for (const lay of db?.layouts || []) {
     const src = lay?.plotSettings || (lay && ('plotFlags' in lay || 'pageName' in lay) ? lay : null);
     if (!src || !lay.name) continue;
-    st = st || docPageSetups(doc);
-    st.current[/^model$/i.test(lay.name) ? 'Model' : lay.name] = pageSetupFromPlotSettings(src, { unitMm: /^model$/i.test(lay.name) ? unitMm : 1 });
+    const isModel = /^model$/i.test(lay.name);
+    st.current[isModel ? 'Model' : lay.name] = pageSetupFromPlotSettings(src, isModel ? { unitMm } : { paperSpace: true });
+    n++;
   }
-  if (st) setDocPageSetups(doc, st);
+  if (n) setDocPageSetups(doc, st);
 });
 
 // ---------------------------------------------------------------- bağlam
@@ -71,7 +101,6 @@ export function plotContext(H = getHost(), layoutName = undefined) {
   return {
     doc, layout, layoutName: layout?.name || null, modelDoc: doc, viewRect,
     unitMm: H?.unitMm ? H.unitMm() : unitToMeter(doc?.units) * 1000,
-    layoutUnitMm: layout ? unitToMeter(layout.paperDoc.units) * 1000 || 1 : 1,
     layouts: (doc?.layouts || []).map((l) => l.name),
     title: { date: new Date().toLocaleDateString(numLocale(getOutLang())) },
   };
@@ -81,19 +110,46 @@ const styleTableNames = () => ['monochrome.ctb', 'grayscale.ctb', ...plotStyleTa
 
 // ---------------------------------------------------------------- çizdirme
 let lastSetup = null; // "<Önceki çizim>"
-/** Ayara göre çizer: PDF/SVG dosyası ya da yazıcı. Dönüş Promise<boolean> */
-export async function runPlot(setup, ctx, H = getHost(), { copies = 1 } = {}) {
+/** İstenen alan / stil kullanılamadıysa uyarı metinleri (diyalog, -PLOT, PREVIEW ve app.plotSetup.run aynı metni verir) */
+export function plotNotes(P, s) {
+  const out = [];
+  const note = { 'limits-missing': () => t('⚠ Çizimde sınır (LIMITS) yok — tümü yazdırılır.'), 'window-missing': () => t('⚠ Pencere seçilmedi — tümü yazdırılır.'), 'display-missing': () => t('⚠ Bu pafta ekranda değil — tümü yazdırılır.') }[P.note];
+  if (note) out.push(note());
+  if (P.styleMissing) out.push(t('⚠ "{n}" çizim stili tablosu yüklü değil — renkli yazdırılır.', { n: s.styleTable }));
+  return out;
+}
+/**
+ * Dosyayı kaydeder. file: -PLOT'ta yazılan ad ya da yol. Masaüstünde daha önce onaylanmış yola diyalogsuz yazılır; yeni
+ * yolda kaydetme penceresi bu yolla açılır (electron/main.cjs güvenlik kuralı). Dönüş false: kullanıcı vazgeçti.
+ */
+async function savePlotFile(H, name, blob, type, filters, file) {
+  const own = file ? file.split(/[\\/]/).pop() : name;
+  const d = typeof window !== 'undefined' ? window.desktop : null;
+  if (file && file !== own && d?.isDesktop && typeof d.saveFile === 'function') {
+    const p = await d.saveFile({ defaultName: own, path: file, data: new Uint8Array(await blob.arrayBuffer()), filters, backup: false });
+    return p || false;
+  }
+  return (await H.saveBlob(own, blob, type, filters)) === null ? false : own;
+}
+/**
+ * Ayara göre çizer: PDF/SVG dosyası ya da yazıcı. toFile: yazıcı yerine dosyaya (PDF) yaz; file: dosya adı / yolu.
+ * Dönüş Promise<boolean>
+ */
+export async function runPlot(setup, ctx, H = getHost(), { copies = 1, toFile = false, file = null } = {}) {
+  if (readOnly()) return false;
   const s = normalizePageSetup(setup);
   if (!s.title.drawing) s.title.drawing = baseName(H);
   const P = pdfOptions(ctx.doc, s, ctx);
   if (!P.win) { say(t('Yazdırılacak alan yok'), true); return false; }
   lastSetup = s;
+  for (const m of plotNotes(P, s)) say(m, true);
+  const cancelled = () => { say(t('Yazdırma iptal edildi')); return false; };
   const base = s.title.drawing || baseName(H);
   try {
     say(t('Yazdırılıyor…'));
-    if (s.device === 'pdf') {
+    if (s.device === 'pdf' || (toFile && s.device !== 'svg')) {
       const { bytes, scaleText } = await plotPdf(P.doc, P.opts);
-      await H.saveBlob(outputName(base, s, 'pdf'), new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
+      if (!(await savePlotFile(H, outputName(base, s, 'pdf'), new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }], file))) return cancelled();
       say(t('PDF hazır: {paper} {scaleText}', { paper: paperById(s.paper, s.custom)?.label || s.paper, scaleText }));
       return true;
     }
@@ -101,7 +157,7 @@ export async function runPlot(setup, ctx, H = getHost(), { copies = 1 } = {}) {
     const wmm = (pg.W * 25.4) / 72, hmm = (pg.H * 25.4) / 72;
     const svg = pageToSvg(pg, { widthMm: wmm, heightMm: hmm });
     if (s.device === 'svg') {
-      await H.saveBlob(outputName(base, s, 'svg'), new Blob([svg], { type: 'image/svg+xml' }), 'image/svg+xml', [{ name: 'SVG', extensions: ['svg'] }]);
+      if (!(await savePlotFile(H, outputName(base, s, 'svg'), new Blob([svg], { type: 'image/svg+xml' }), 'image/svg+xml', [{ name: 'SVG', extensions: ['svg'] }], file))) return cancelled();
       say(t('SVG hazır: {scaleText}', { scaleText: pg.scaleText }));
       return true;
     }
@@ -140,9 +196,9 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
   const doc = docOf(H);
   if (!doc) { say(t('Açık çizim yok'), true); return Promise.resolve(null); }
   if (mode === 'plot' && !doc.items?.size && !(doc.layouts || []).length) { say(t('Yazdırılacak çizim yok'), true); return Promise.resolve(null); }
+  if (readOnly()) return Promise.resolve(null);
   const c = ctx || plotContext(H);
-  let s = normalizePageSetup(setup || pendingSetup || currentPageSetup(doc, c.layoutName));
-  pendingSetup = null;
+  let s = normalizePageSetup(setup || currentPageSetup(doc, c.layoutName));
   if (!c.layout && s.area === 'layout') s.area = 'extents';
   if (pendingWindow) { s.window = pendingWindow; s.area = 'window'; pendingWindow = null; }
   if (!s.title.drawing) s.title.drawing = baseName(H);
@@ -181,7 +237,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
     const areaOpts = () => [...(c.layout ? [['layout', t('Pafta')]] : []), ['extents', t('Tümü (extents)')], ['display', t('Ekran (display)')], ['limits', c.layout ? t('Sınırlar (kâğıt)') : t('Sınırlar (limits)')], ['window', s.window ? t('Pencere ✓') : t('Pencere')]];
     const area = sel(areaOpts(), s.area);
     const winBtn = h('button', { class: 'btn small', type: 'button', title: t('Çizimde iki köşe seçin') }, t('Pencere <'));
-    winBtn.addEventListener('click', () => { read(); pendingSetup = s; pendingMode = { mode, title, onResult }; resolve(null); close(); H.editor.run('plotwin'); });
+    winBtn.addEventListener('click', () => { read(); resolve(null); close(); pickWindow(H, { setup: s, mode, title, onResult, layoutName: c.layoutName }); });
     // --- kaydırma
     const center = chk(s.center, t('Çizimi ortala'));
     const ox = numIn(s.offset[0]), oy = numIn(s.offset[1]);
@@ -247,17 +303,15 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
       const P = pdfOptions(c.doc, s, c);
       const lay = P.layout;
       pv.replaceChildren(partialPreviewEl(lay));
-      const um = s.area === 'layout' ? c.layoutUnitMm : c.unitMm;
+      const um = P.unitMm;
       const lines = [];
       if (P.win) lines.push(t('Alan: {w} × {hh} mm (gerçek)', { w: fmtMm((P.win[2] - P.win[0]) * um), hh: fmtMm((P.win[3] - P.win[1]) * um) }));
       lines.push(t('Kâğıt: {w} × {hh} mm · yazdırılabilir {pw} × {ph} mm', { w: fmtMm(lay.W), hh: fmtMm(lay.H), pw: fmtMm(lay.printable[2] - lay.printable[0]), ph: fmtMm(lay.printable[3] - lay.printable[1]) }));
       if (Number.isFinite(lay.N)) lines.push(s.scale === 'fit' ? t('Sığdırma ölçeği ≈ {n}', { n: formatN(lay.N) }) : t('Ölçek {n} (sığdırma ≈ {f})', { n: formatN(s.scale), f: formatN(lay.fitN) }));
       if (lay.clipped) lines.push(t('⚠ Çizim yazdırılabilir alana sığmıyor; kenarlar kırpılır.'));
-      if (P.note === 'limits-missing') lines.push(t('⚠ Çizimde sınır (LIMITS) yok — tümü yazdırılır.'));
-      if (P.note === 'window-missing') lines.push(t('⚠ Pencere seçilmedi — tümü yazdırılır.'));
-      if (P.styleMissing) lines.push(t('⚠ "{n}" çizim stili tablosu yüklü değil — renkli yazdırılır.', { n: s.styleTable }));
+      lines.push(...plotNotes(P, s));
       if (s.shade !== 'asDisplayed' && s.shade !== 'wireframe') lines.push(t('Not: gölgeli / gizli çizgi yazdırması henüz yok; tel kafes yazdırılır.'));
-      if (lay.lwFactor !== 1) lines.push(t('Çizgi kalınlığı çarpanı: {k}', { k: fmtMm(lay.lwFactor) }));
+      if (lay.lwFactor !== 1) lines.push(t('Çizgi kalınlığı çarpanı: {k}', { k: fmtFactor(lay.lwFactor) }));
       info.textContent = lines.join(' · ');
     };
     for (const el of [paper, cw, chh, area, center.i, ox, oy, fitC.i, lwScale.i, fitPad, style, plotStyles.i, shade, quality, dpi, plotLw.i, lineMm, psLast.i, hidePs.i, frame.i, tblock.i, orient, upside.i])
@@ -276,7 +330,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
       say(t('"{n}" sayfa ayarı eklendi', { n: nm }));
     };
     const applyLayout = () => { read(); setCurrentPageSetup(doc, c.layoutName, s); say(t('Sayfa ayarı {name} için kaydedildi', { name: c.layoutName || 'Model' })); };
-    const preview = () => { read(); pendingSetup = s; pendingMode = { mode, title, onResult, reopen: true }; resolve(null); close(); fullPreview(H, s, c); };
+    const preview = () => { read(); resolve(null); close(); fullPreview(H, s, c, { mode, title, onResult }); };
     const okBtn = async () => {
       read();
       if (mode === 'setup') { resolve(s); close(); try { onResult?.(s); } catch (err) { console.warn(err); } return; }
@@ -311,8 +365,57 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
   });
 }
 const tick = () => new Promise((r) => setTimeout(r, 30));
-const fmtMm = (v) => String(+(+v).toFixed(1)).replace('.', ',');
-let pendingSetup = null, pendingWindow = null, pendingMode = null;
+export const fmtMm = (v) => (+v).toLocaleString(numLocale(), { maximumFractionDigits: 1, useGrouping: false });
+export const fmtFactor = (v) => (+v).toLocaleString(numLocale(), { maximumSignificantDigits: 3, useGrouping: false });
+
+// ---------------------------------------------------------------- "Pencere <"
+let pendingWindow = null; // çekirdek 'plotwin' (setPlotWindow → hemen plotDialog)
+let loadSeq = 0;          // yükleme sayacı: seçim sürerken başka çizim açıldı mı
+let pick = null;          // başlatılmakta olan pencere seçimi: yalnız 'plotwinpick' aracı devralır
+/** Diyaloğu kapatıp iki köşe sorar; bitince ya da Esc ile diyalog aynı ayarlarla yeniden açılır (AutoCAD) */
+function pickWindow(H, back) {
+  pick = back;
+  H.editor.run('plotwinpick');
+  pick = null; // araç başlamadıysa (ör. komut engellendi) durum geride kalmaz
+}
+registerTool('plotwinpick', (ed) => {
+  const H = getHost(), doc = docOf(H);
+  const back = pick || { setup: null, mode: 'plot', title: null, onResult: null, layoutName: plotContext(H).layoutName };
+  pick = null;
+  const seq = loadSeq;
+  let done = false, a = null;
+  const reopen = (win) => {
+    const c = plotContext(H);
+    const s = back.setup || currentPageSetup(doc, c.layoutName);
+    return plotDialog(H, { mode: back.mode, title: back.title, onResult: back.onResult, ctx: c, setup: win ? { ...s, window: win, area: 'window' } : s.area === 'window' && !s.window ? { ...s, area: c.layout ? 'layout' : 'extents' } : s });
+  };
+  const title = t('YAZDIRMA PENCERESİ');
+  return promptTool(ed, {
+    start: (tool) => toolPrompt(ed, tool, t('İlk köşeyi belirtin'), { title, inputKind: 'point', onPoint: (p) => {
+      a = p;
+      toolPrompt(ed, tool, t('Karşı köşeyi belirtin'), { title, inputKind: 'point', onPoint: (q) => {
+        const w = [Math.min(a[0], q[0]), Math.min(a[1], q[1]), Math.max(a[0], q[0]), Math.max(a[1], q[1])];
+        if (!(w[2] > w[0] && w[3] > w[1])) { say(t('Pencere boş olamaz.'), true); return true; }
+        done = true; ed.finishTool(); reopen(w); return true;
+      }, onEnter: () => true });
+      return true;
+    }, onEnter: () => { done = true; ed.finishTool(); reopen(null); return true; } }),
+    base: () => a,
+    cancel() { // Esc: diyalog geri gelir. Başka komut başladıysa, çizim ya da sekme değiştiyse seçim durumu atılır
+      if (done) return;
+      done = true;
+      setTimeout(() => {
+        if (ed.tool || docOf(H) !== doc || loadSeq !== seq || plotContext(H).layoutName !== back.layoutName || document.getElementById('dlg')?.open) return;
+        reopen(null);
+      }, 0);
+    },
+    preview(ctx, r, c) {
+      if (!a) return;
+      const pts = [a, [c[0], a[1]], c, [a[0], c[1]], a].map((p) => (r.toScreen ? r.toScreen(p[0], p[1]) : [0, 0]));
+      ctx.save(); ctx.setLineDash([6, 4]); ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.stroke(); ctx.restore();
+    },
+  });
+});
 
 /** Basit ad sorma (askName yoksa) */
 function askName(H, label, def) {
@@ -328,15 +431,26 @@ function askName(H, label, def) {
 
 // ---------------------------------------------------------------- tam önizleme
 /** Tam önizleme: kâğıda giden vektörel çizim (SVG; <img> içinde — betik çalışmaz) */
-export async function fullPreview(H = getHost(), setup = null, ctx = null) {
+export async function fullPreview(H = getHost(), setup = null, ctx = null, back = null) {
+  if (readOnly()) return null;
+  let res = null;
+  try { res = await previewDlg(H, setup, ctx, !!back); } finally {
+    // diyalogdan gelindiyse ona dönülür (önizleme açılamasa da); "Yazdır" PLOT diyaloğunu bitirir, sayfa ayarı düzenlemesini bitirmez
+    if (back && (res !== 'plot' || back.mode === 'setup')) plotDialog(H, { mode: back.mode, title: back.title, ctx, setup, onResult: back.onResult });
+  }
+  return res;
+}
+async function previewDlg(H, setup, ctx, wait) {
   const c = ctx || plotContext(H);
   const s = normalizePageSetup(setup || currentPageSetup(docOf(H), c.layoutName));
   if (!s.title.drawing) s.title.drawing = baseName(H);
   const P = pdfOptions(c.doc, s, c);
   if (!P.win) { say(t('Yazdırılacak alan yok'), true); return null; }
+  for (const m of plotNotes(P, s)) say(m, true);
   let svg;
   try { const pg = await plotPage(P.doc, P.opts); svg = pageToSvg(pg, { widthMm: (pg.W * 25.4) / 72, heightMm: (pg.H * 25.4) / 72 }); } catch (err) { console.error(err); say(t('Önizleme oluşturulamadı: {msg}', { msg: err.message }), true); return null; }
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  if (wait) await tick(); // kapanan diyaloğun 'close' olayı yeni diyaloğu çözmesin
   const { h } = H;
   const [Wmm, Hmm] = orientedSize(paperById(s.paper, s.custom) || paperById('A3'), s.landscape);
   const res = await H.openDlg((f, resolve, close) => {
@@ -356,10 +470,7 @@ export async function fullPreview(H = getHost(), setup = null, ctx = null) {
     setTimeout(apply, 0);
   });
   setTimeout(() => URL.revokeObjectURL(url), 30000);
-  const back = pendingMode?.reopen ? pendingMode : null;
-  pendingMode = null;
-  if (res === 'plot') { pendingSetup = null; await runPlot(s, c, H); return 'plot'; }
-  if (back) { pendingSetup = s; plotDialog(H, { mode: back.mode, title: back.title, ctx: c, onResult: back.onResult }); }
+  if (res === 'plot') await runPlot(s, c, H);
   return res;
 }
 
@@ -367,6 +478,7 @@ export async function fullPreview(H = getHost(), setup = null, ctx = null) {
 export function pageSetupManager(H = getHost()) {
   const doc = docOf(H);
   if (!doc) { say(t('Açık çizim yok'), true); return Promise.resolve(null); }
+  if (readOnly()) return Promise.resolve(null);
   const c = plotContext(H);
   const key = c.layoutName || 'Model';
   const { h } = H;
@@ -423,14 +535,15 @@ registerTool('-plot', (ed) => {
   let i = -1;
   let devices = [{ id: 'pdf' }, { id: 'svg' }, { id: 'system' }];
   deviceList().then((l) => { devices = l; }).catch(() => {});
-  const cctx = () => ({ layoutName: ctx.layoutName, layouts: ctx.layouts, devices, styleTables: styleTableNames() });
+  const cctx = () => ({ layoutName: ctx.layoutName, layouts: ctx.layouts, devices, styleTables: styleTableNames(), pageSetups: namedPageSetups(doc), unitMm: ctx.unitMm,
+    defaultFile: (s) => outputName(s.title.drawing || baseName(H), s, s.device === 'svg' ? 'svg' : 'pdf') });
   const title = '-PLOT';
   const ask = (tool) => {
     i = nextStep(steps, state, i + 1);
     if (i < 0) { finish(); return; }
     const sp = stepSpec(steps[i], state, cctx());
     toolPrompt(ed, tool, sp.text, {
-      title, keywords: sp.keywords, default: sp.default, defaultText: sp.defaultText, inputKind: sp.inputKind,
+      title, keywords: sp.keywords, default: sp.default, defaultText: sp.defaultText, inputKind: sp.inputKind, spaces: !!sp.spaces,
       onKeyword: (id, kw) => handle(tool, { type: 'keyword', id, kw }),
       onValue: (v) => handle(tool, { type: 'value', value: v }),
       onText: (s) => handle(tool, { type: 'other', text: s }),
@@ -450,10 +563,38 @@ registerTool('-plot', (ed) => {
     if (state.save) setCurrentPageSetup(doc, ctx.layoutName, state.setup);
     if (!state.proceed) { say(t('Yazdırma iptal edildi')); return; }
     if (state.setup.area === 'layout' && !ctx.layout) state.setup.area = 'extents';
-    runPlot(state.setup, ctx, H);
+    runPlot(state.setup, ctx, H, { toFile: state.toFile, file: state.file });
   };
   return promptTool(ed, { start: (tool) => ask(tool) });
 });
+
+// ---------------------------------------------------------------- LIMITS
+registerTool('limits', (ed) => {
+  const H = getHost(), doc = docOf(H);
+  const c = plotContext(H);
+  const L = c.layoutName ? (doc.layouts || []).find((x) => x.name === c.layoutName) : null;
+  const okL = L?.min && L?.max && L.max.x > L.min.x && L.max.y > L.min.y;
+  const cur = (L ? (okL ? [L.min.x, L.min.y, L.max.x, L.max.y] : null) : drawingLimits(doc)) || [0, 0, 420, 297];
+  const title = L ? t('PAFTA SINIRLARI') : t('ÇİZİM SINIRLARI');
+  const apply = (v) => {
+    const before = L ? { min: L.min, max: L.max } : drawingLimits(doc);
+    const show = () => { if (L && H.renderer?.layout?.name === L.name) H.renderer.layout.limits = layoutLimitsOf(L, doc.paperDoc(L)); };
+    const redo = () => { if (L) { L.min = { x: v[0], y: v[1] }; L.max = { x: v[2], y: v[3] }; } else putLimits(doc, v); show(); };
+    const undo = () => { if (L) Object.assign(L, before); else putLimits(doc, before); show(); };
+    redo();
+    doc.commit(t('Çizim sınırları'), [], { undo, redo });
+    ed.finishTool(t('Sınırlar: {a} – {b}', { a: `${v[0]},${v[1]}`, b: `${v[2]},${v[3]}` }));
+  };
+  return promptTool(ed, { start: (tool) => {
+    const second = (a) => {
+      const upper = (b) => { if (b[0] > a[0] && b[1] > a[1]) apply([a[0], a[1], b[0], b[1]]); else say(t('Sağ üst köşe sol alt köşeden büyük olmalı.'), true); return true; };
+      toolPrompt(ed, tool, t('Sağ üst köşeyi belirtin'), { title, inputKind: 'point', defaultText: `${cur[2]},${cur[3]}`, onPoint: upper, onEnter: () => upper([cur[2], cur[3]]) });
+      return true;
+    };
+    toolPrompt(ed, tool, t('Sol alt köşeyi belirtin'), { title, inputKind: 'point', defaultText: `${cur[0]},${cur[1]}`, onPoint: second, onEnter: () => second([cur[0], cur[1]]) });
+  } });
+});
+registerCommand(['LIMITS', 'SINIRLAR'], 'limits');
 
 // ---------------------------------------------------------------- kayıtlar
 registerAction('pagesetup', () => pageSetupManager());
@@ -461,22 +602,27 @@ registerAction('plotpreview', () => fullPreview());
 registerCommand(['-PLOT', '-PRINT', '-YAZDIR'], '-plot');
 registerCommand(['PAGESETUP', 'SAYFAAYARI', 'SAYFAYARI'], 'pagesetup');
 registerCommand(['PREVIEW', 'PRE', 'ONIZLEME', 'ÖNİZLEME'], 'plotpreview');
-registerMenuItem({ label: t('Sayfa ayarı yöneticisi (PAGESETUP)'), run: () => pageSetupManager() });
-registerMenuItem({ label: t('Yazdırma önizlemesi (PREVIEW)'), run: () => fullPreview() });
+registerMenuItem({ label: t('Sayfa ayarı yöneticisi (PAGESETUP)'), run: () => runCmd('PAGESETUP') });
+registerMenuItem({ label: t('Yazdırma önizlemesi (PREVIEW)'), run: () => runCmd('PREVIEW') });
+
+/** Arayüz yolları da komut süzgecinden (editor.run: inceleme modu, UNDEFINE) geçer */
+function runCmd(name) { getHost()?.editor?.run(name); }
+/** Ctrl/⌘+P (yakalama aşaması): çekirdekteki eski diyalog yerine PLOT komutu */
+export function onPlotKey(e) {
+  if (!isMod(e) || e.altKey || e.shiftKey || String(e.key).toLowerCase() !== 'p') return;
+  if (document.getElementById('dlg')?.open) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  runCmd('PLOT');
+}
 
 // PLOT komutu çekirdekte 'plot' → app.plotDialog(); Ctrl+P çekirdekte doğrudan eski diyaloğu açar: yakalama aşamasında devralınır.
 registerInit((H) => {
   if (!H?.app) return;
-  H.app.plotDialog = () => { const m = pendingMode; pendingMode = null; return plotDialog(H, m && !m.reopen ? { mode: m.mode, title: m.title, onResult: m.onResult } : {}); };
+  H.app.plotDialog = () => plotDialog(H);
   H.app.setPlotWindow = (w) => { pendingWindow = Array.isArray(w) ? w.slice(0, 4) : null; };
   H.app.plotSetup = { current: (name) => currentPageSetup(docOf(H), name), set: (name, s) => setCurrentPageSetup(docOf(H), name, s), run: (s, name) => runPlot(s, plotContext(H, name), H) };
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-    window.addEventListener('keydown', (e) => {
-      if (!isMod(e) || e.altKey || e.shiftKey || String(e.key).toLowerCase() !== 'p') return;
-      if (document.getElementById('dlg')?.open) return;
-      e.preventDefault(); e.stopImmediatePropagation();
-      H.app.plotDialog();
-    }, { capture: true });
+    window.addEventListener('keydown', onPlotKey, { capture: true });
   }
 });
 

@@ -59,7 +59,8 @@ export function tokenizeContent(src) {
   return out;
 }
 
-const esc = (s) => s.replace(/[&<>"'=()]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '=': '&#61;', '(': '&#40;', ')': '&#41;' }[c]));
+// XML 1.0'da geçersiz denetim karakterleri boşluk olur (yoksa SVG hiç açılmaz)
+const esc = (s) => s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ' ').replace(/[&<>"'=()]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '=': '&#61;', '(': '&#40;', ')': '&#41;' }[c]));
 const fx = (v) => (Math.abs(v) < 1e-9 ? '0' : (+v.toFixed(3)).toString());
 const rgbHex = (r, g, b) => '#' + [r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v * 255))).toString(16).padStart(2, '0')).join('');
 

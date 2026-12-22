@@ -1,10 +1,12 @@
 // Ü4.1 / Ü4.3 / Ü4.5 (u4-plot): yazdırma hesapları — saf mantık, DOM yok. Ayrıntı: docs/features/plot.md
 //   plotWindow(doc, setup, ctx)        çizim alanı penceresi (Display / Extents / Limits / Window / Layout / View)
 //   drawingLimits(doc)                 LIMMIN / LIMMAX (yoksa null)
+//   layoutExtents(pd, viewports)        pafta içeriği: kâğıt nesneleri ∪ görünüm pencereleri
 //   plotLayout(setup, win, unitMm)     kâğıt, yazdırılabilir alan, etkin çizim dikdörtgeni, ölçek, uyarılar (kısmi önizleme)
 //   pdfOptions(doc, setup, ctx)        pdf.js plotPdf / plotPage seçenekleri
 //   plotStyleFor(name)                 yerleşik / kayıtlı çizim stili tablosu → {colorMode, plotStyle}
 import { paperById, orientedSize } from './papers.js';
+import { paperUnitMm } from './pagesetup.js';
 import { registry as EXT } from '../ext-api.js';
 
 /** Cihazın yazdırılamayan kenar boşluğu (mm): dosya cihazları tam taşma (0), yazıcılar 5 mm */
@@ -23,11 +25,12 @@ export function drawingLimits(doc) {
 }
 
 /**
- * Çizim alanı penceresi. ctx: {viewRect?: [..], layout?: {limits, name}, views?: Map(ad → [x0,y0,x1,y1])}
+ * Çizim alanı penceresi. ctx: {viewRect?: [..], layout?: {limits, name, viewports}, views?: Map(ad → [x0,y0,x1,y1])}
+ * Paftada (ctx.layout) "Tümü" görünüm pencerelerini de kapsar (doc: kâğıt belgesi).
  * Dönüş {win, area, note?} — note: istenen alan kullanılamadı, yerine konan alan (ör. 'limits-missing').
  */
 export function plotWindow(doc, setup, ctx = {}) {
-  const ext = () => (typeof doc?.extents === 'function' ? doc.extents() : null);
+  const ext = () => (ctx.layout ? layoutExtents(doc, ctx.layout.viewports) : typeof doc?.extents === 'function' ? doc.extents() : null);
   switch (setup.area) {
     case 'layout': if (ctx.layout?.limits) return { win: ctx.layout.limits, area: 'layout' }; return { win: ext(), area: 'extents', note: 'layout-missing' };
     case 'display': if (ctx.viewRect) return { win: ctx.viewRect, area: 'display' }; return { win: ext(), area: 'extents', note: 'display-missing' };
@@ -45,15 +48,18 @@ export function plotMargins(setup) {
 }
 
 /**
- * Kâğıt yerleşimi (kısmi önizleme ve uyarılar). win: çizim penceresi; unitMm: 1 çizim biriminin mm karşılığı.
+ * Kâğıt yerleşimi (kısmi önizleme ve uyarılar). win: çizim penceresi; unitMm: 1 çizim biriminin mm karşılığı (paftada
+ * kâğıt birimi). inLayout: pafta yazdırılıyor (antet payı ayrılmaz).
+ * Alan "Pafta" ve ölçek sabitse AutoCAD gibi kâğıt (0,0) noktası yazdırılabilir alanın köşesine (+ kaydırma) oturur: AutoCAD
+ * pafta sınırları tüm kâğıttır ve −kenar boşluğundan başlar. "Ortala" açıksa pafta sınırları kâğıdın ortasına gelir.
  * Dönüş {W, H, printable: [x0,y0,x1,y1], area: [..] (antetsiz çizim alanı), rect: [..] (çizimin kâğıttaki yeri),
  *        k (kâğıt mm / çizim birimi), N (etkin 1:N), fitN, clipped, lwFactor, warnings: [kod]}
  */
-export function plotLayout(setup, win, unitMm = 1) {
+export function plotLayout(setup, win, unitMm = 1, inLayout = setup.area === 'layout') {
   const paper = paperById(setup.paper, setup.custom) || paperById('A3');
   const [W, H] = orientedSize(paper, setup.landscape);
   const m = plotMargins(setup);
-  const titleH = setup.titleBlock && setup.area !== 'layout' ? TITLE_H : 0;
+  const titleH = setup.titleBlock && !inLayout ? TITLE_H : 0;
   const printable = [m[0], m[1], W - m[2], H - m[3]];
   const area = [m[0], m[1] + titleH, W - m[2], H - m[3]];
   const warnings = [];
@@ -67,11 +73,13 @@ export function plotLayout(setup, win, unitMm = 1) {
   const fitN = um / kFit;
   const rw = w * k, rh = h * k;
   const off = setup.offset || [0, 0];
-  const cx = setup.center ? (area[0] + area[2]) / 2 : area[0] + off[0] + rw / 2;
-  const cy = setup.center ? (area[1] + area[3]) / 2 : area[1] + off[1] + rh / 2;
+  const sheet = setup.area === 'layout' && setup.scale !== 'fit'; // pafta kâğıda göre yerleşir, pencere köşesine göre değil
+  const cx = setup.center ? (sheet ? W / 2 : (area[0] + area[2]) / 2) : area[0] + off[0] + rw / 2 + (sheet ? win[0] * k : 0);
+  const cy = setup.center ? (sheet ? H / 2 : (area[1] + area[3]) / 2) : area[1] + off[1] + rh / 2 + (sheet ? win[1] * k : 0);
   const rect = [cx - rw / 2, cy - rh / 2, cx + rw / 2, cy + rh / 2];
   const eps = 0.01;
-  const clipped = rect[0] < area[0] - eps || rect[1] < area[1] - eps || rect[2] > area[2] + eps || rect[3] > area[3] + eps;
+  const lim = sheet ? [0, 0, W, H] : area; // pafta sınırları kenar boşluklarını da içerir: yalnız kâğıttan taşma uyarılır
+  const clipped = rect[0] < lim[0] - eps || rect[1] < lim[1] - eps || rect[2] > lim[2] + eps || rect[3] > lim[3] + eps;
   if (clipped) warnings.push('clipped');
   const N = um / k;
   const lwFactor = setup.lwScale ? Math.max(0.01, Math.min(100, 1 / N)) : 1;
@@ -92,7 +100,7 @@ export function plotStyleFor(name, setup = null) {
 
 /**
  * pdf.js seçenekleri. ctx: {viewRect, layout: {limits, paperDoc, viewports, name} | null, modelDoc, unitMm, title?: {date}}
- * Dönüş {doc (çizilecek belge), opts, layout (plotLayout çıktısı), win, area, note}
+ * Dönüş {doc (çizilecek belge), opts, layout (plotLayout çıktısı), win, area, note, unitMm (pencerenin birimi)}
  */
 export function pdfOptions(doc, setup, ctx = {}) {
   // paftadayken her alan (Tümü / Ekran / Pencere / Sınırlar) kâğıt alanında ölçülür ve pencereler birlikte çizilir (AutoCAD)
@@ -100,22 +108,23 @@ export function pdfOptions(doc, setup, ctx = {}) {
   const isLay = inLay && setup.area === 'layout';
   const drawDoc = inLay ? ctx.layout.paperDoc : doc;
   const { win, area, note } = plotWindow(drawDoc, setup, ctx);
-  const unitMm = (inLay ? ctx.layoutUnitMm : ctx.unitMm) || 1; // pafta: kâğıt belgesinin birimi
-  const lay = plotLayout(setup, win, unitMm);
+  const unitMm = inLay ? paperUnitMm(setup) : ctx.unitMm || 1; // pafta: sayfa ayarının kâğıt birimi (INSUNITS model içindir)
+  const lay = plotLayout(setup, win, unitMm, inLay);
+  const placed = isLay && setup.scale !== 'fit' && lay.rect; // pafta: köşe plotLayout'tan (kâğıt 0,0 kuralı)
   const paper = paperById(setup.paper, setup.custom) || paperById('A3');
   const st = plotStyleFor(setup.styleTable, setup);
   const showTitle = setup.titleBlock && !inLay;
   const opts = {
-    window: win, paper: paper.id, paperSize: [paper.w, paper.h], landscape: setup.landscape, upsideDown: setup.upsideDown,
+    window: win, unitMm, paper: paper.id, paperSize: [paper.w, paper.h], landscape: setup.landscape, upsideDown: setup.upsideDown,
     scaleN: setup.scale === 'fit' ? null : setup.scale, fitPad: isLay ? 0 : setup.fitPad,
-    margins: plotMargins(setup), noFrame: !setup.frame || isLay, center: setup.center, offset: setup.offset,
+    margins: plotMargins(setup), noFrame: !setup.frame || isLay, center: placed ? false : setup.center, offset: placed ? [lay.rect[0] - lay.area[0], lay.rect[1] - lay.area[1]] : setup.offset,
     mono: st.colorMode === 'mono', colorMode: st.colorMode, plotStyle: st.plotStyle, lineMm: setup.lineMm, useLw: setup.plotLw,
     lwScale: lay.lwFactor,
     layout: inLay ? { viewports: ctx.layout.viewports, modelDoc: ctx.modelDoc || doc } : null, paperLast: inLay && setup.paperspaceLast,
     title: showTitle ? { project: setup.title.project, drawing: setup.title.drawing, author: setup.title.author, date: ctx.title?.date || '' } : null,
   };
   if (isLay && !opts.margins.some((v) => v > 0)) opts.margin = 0;
-  return { doc: drawDoc, opts, layout: lay, win, area, note, styleMissing: !!st.missing };
+  return { doc: drawDoc, opts, layout: lay, win, area, note, unitMm, styleMissing: !!st.missing };
 }
 
 /** Çıktı dosyası adı: <çizim>_<kâğıt>_<ölçek>.<uzantı> (dosya sisteminde güvenli) */
@@ -125,14 +134,23 @@ export function outputName(base, setup, ext = 'pdf') {
   return `${safe(base) || 'cizim'}_${safe(setup.paper)}_${sc}.${ext}`;
 }
 
+/** Pafta içeriğinin kapsamı: kâğıt alanı nesneleri ∪ görünüm pencereleri (yoksa null) */
+export function layoutExtents(pd, viewports, onlyVisible = true) {
+  let b = pd?.extents ? pd.extents(onlyVisible) : null;
+  for (const vp of viewports || []) {
+    const { x, y } = vp.viewportCenter, w = vp.width / 2, h = vp.height / 2;
+    if (![x, y, w, h].every(Number.isFinite)) continue;
+    b = b ? [Math.min(b[0], x - w), Math.min(b[1], y - h), Math.max(b[2], x + w), Math.max(b[3], y + h)] : [x - w, y - h, x + w, y + h];
+  }
+  return b;
+}
+
 /**
  * Pafta kâğıt sınırları (src/main.js layoutLimits ile aynı kural): kâğıt nesneleri + görünüm pencereleri; pafta
  * sınırları (L.min/max) içeriği kapsıyorsa sınırlar. pd: doc.paperDoc(L).
  */
 export function layoutLimitsOf(L, pd) {
-  let b = pd?.extents ? pd.extents(false) : null;
-  const add = (x0, y0, x1, y1) => { b = b ? [Math.min(b[0], x0), Math.min(b[1], y0), Math.max(b[2], x1), Math.max(b[3], y1)] : [x0, y0, x1, y1]; };
-  for (const vp of L?.viewports || []) add(vp.viewportCenter.x - vp.width / 2, vp.viewportCenter.y - vp.height / 2, vp.viewportCenter.x + vp.width / 2, vp.viewportCenter.y + vp.height / 2);
+  const b = layoutExtents(pd, L?.viewports, false);
   if (L?.min && L?.max && L.max.x > L.min.x && L.max.y > L.min.y) {
     const lim = [L.min.x, L.min.y, L.max.x, L.max.y];
     if (!b || (lim[0] <= b[0] + 1e-6 && lim[1] <= b[1] + 1e-6 && lim[2] >= b[2] - 1e-6 && lim[3] >= b[3] - 1e-6)) return lim;

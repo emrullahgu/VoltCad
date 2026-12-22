@@ -80,6 +80,7 @@ export function grayOf(hex) {
  * @param {'color'|'mono'|'gray'} [o.colorMode] renk kipi (o.mono = 'mono')
  * @param {(p, ctx) => ({color?, lw?}|null)} [o.plotStyle] çizim stili kancası (Ü4.4 CTB/STB)
  * @param {boolean} [o.plotHidden] true: NoPlot/Defpoints katmanları da çizilir (yalnız tanı amaçlı)
+ * @param {number} [o.unitMm] 1 çizim biriminin mm karşılığı (verilmezse doc.units). Paftada kâğıt birimi: 1 ya da 25,4 (INSUNITS'ten bağımsız)
  * @param {boolean} [o.paperLast] pafta: kâğıt alanı nesneleri pencerelerden SONRA çizilir
  * @returns {Promise<{bytes:Uint8Array, scaleText:string}>}
  */
@@ -92,7 +93,7 @@ async function pageContent(doc, o) {
   const ax0 = mg[0], ay0 = mg[1] + titleH, ax1 = PW - mg[2], ay1 = PH - mg[3]; // çizim alanı (mm, alt-sol orijin)
   const [x0, y0, x1, y1] = o.window;
   const w = Math.max(1e-9, x1 - x0), h = Math.max(1e-9, y1 - y0);
-  const unitMm = unitToMeter(doc.units) * 1000;
+  const unitMm = o.unitMm > 0 ? +o.unitMm : unitToMeter(doc.units) * 1000;
   let k; // kâğıt mm / çizim birimi (pencere içinde yeniden atanır)
   if (o.scaleN) k = unitMm / o.scaleN;
   else k = Math.min((ax1 - ax0) / w, (ay1 - ay0) / h) * (1 - Math.max(0, Math.min(0.5, o.fitPad ?? (o.layout ? 0 : 0.04)))); // varsayılan %4 kenar payı
@@ -227,7 +228,7 @@ async function pageContent(doc, o) {
     const px0 = Xp(c.x - vp.width / 2), py0 = Yp(c.y - vp.height / 2), px1 = Xp(c.x + vp.width / 2), py1 = Yp(c.y + vp.height / 2);
     ops.push(`q ${n(px0)} ${n(py0)} ${n(px1 - px0)} ${n(py1 - py0)} re W n`);
     curStroke = ''; curFill = ''; curW = -1; curDash = '';
-    drawDoc(o.layout.modelDoc, annoViewOf(o.layout.modelDoc, { vpN: viewportN(vp, unitMmOf(o.layout.modelDoc)) }));
+    drawDoc(o.layout.modelDoc, annoViewOf(o.layout.modelDoc, { vpN: viewportN(vp, unitMmOf(o.layout.modelDoc) / (o.unitMm > 0 ? o.unitMm : 1)) }));
     ops.push('Q');
     curStroke = ''; curFill = ''; curW = -1; curDash = '';
     ({ X, Y, k, inWin } = save);

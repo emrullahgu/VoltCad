@@ -286,7 +286,7 @@ export const REVIEW_DENY = Object.freeze([
   'lvk_place', 'vmacplace', 'mvprotplace', 'obtrusive_pick', 'photometry_area', 'pvsldplace', 'pvlayout_target',
   'room_pick', 'tccplace', 'ugrpoint_pick', 'xrefplace',
   // plot.js (Ü4 u4-plot): çekirdek 'plot' ile aynı sınıf (yazdırma / dosya çıktısı; PAGESETUP belgeye yazar)
-  '-plot', 'pagesetup', 'plotpreview',
+  '-plot', 'pagesetup', 'plotpreview', 'plotwinpick', 'limits',
 ]);
 
 /**
