@@ -46,7 +46,7 @@ export function decodeStepString(s) {
       const w = s[i + 2] === '2' ? 4 : 8;
       const end = s.indexOf('\\X0\\', i + 4);
       const hex = s.slice(i + 4, end < 0 ? s.length : end);
-      for (let k = 0; k + w <= hex.length; k += w) { const cp = parseInt(hex.substr(k, w), 16); if (Number.isFinite(cp)) out += String.fromCodePoint(cp); }
+      for (let k = 0; k + w <= hex.length; k += w) { const cp = parseInt(hex.substr(k, w), 16); if (Number.isFinite(cp)) out += cp >= 0 && cp <= 0x10FFFF ? String.fromCodePoint(cp) : '\uFFFD'; } // Ü7 fuzz: > U+10FFFF RangeError atıyordu (örneğin tüm bağımsız değişkenleri düşüyordu)
       i = end < 0 ? s.length : end + 4;
       continue;
     }
