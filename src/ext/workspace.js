@@ -243,7 +243,7 @@ function settingsDialog() {
       const nm = h('input', { type: 'text', disabled: fixed, maxlength: String(W.MAX_NAME), 'aria-label': t('Ad'), oninput: (e) => { r.name = e.target.value; } });
       nm.value = r.name;
       const move = (d) => { [rows[i], rows[i + d]] = [rows[i + d], rows[i]]; render(); };
-      const small = (label, title, fn, off) => h('button', { type: 'button', class: 'btn small', title, 'aria-label': title, disabled: off, onclick: fn }, label);
+      const small = (label, title, fn, off) => h('button', { type: 'button', class: 'btn small', style: off ? 'opacity:.35;cursor:default' : null, title, 'aria-label': title, disabled: off, onclick: fn }, label);
       return h('tr', {}, h('td', {}, vis), h('td', { style: 'width:100%' }, nm), h('td', { class: 'muted' }, cur ? t('geçerli') : fixed ? t('yerleşik') : ''),
         h('td', { style: 'white-space:nowrap' }, small('↑', t('Yukarı taşı'), () => move(-1), i === 0), ' ', small('↓', t('Aşağı taşı'), () => move(1), i === rows.length - 1), ' ',
           small('×', t('Sil'), () => { rows = rows.filter((x) => x !== r); render(); }, fixed || cur)));
@@ -304,7 +304,7 @@ export async function importProfileText(text) {
     const rep = h('input', { type: 'radio', name: 'ws-clash' }), keep = h('input', { type: 'radio', name: 'ws-clash', checked: true });
     f.append(h('h2', {}, t('Profili içe aktar')),
       h('p', {}, mine.length ? tn('Dosyada {n} kayıtlı çalışma alanı var: {names}', mine.length, { n: mine.length, names: mine.map((w) => (w.id === W.DEFAULT_ID ? defaultName() : w.name)).join(', ') }) : t('Dosyada kayıtlı çalışma alanı yok; yalnız o anki düzen var.')),
-      P.dropped ? h('p', { class: 'muted' }, tn('{n} bozuk kayıt atlanacak.', P.dropped, { n: P.dropped })) : null,
+      ...(P.dropped ? [h('p', { class: 'muted' }, tn('{n} bozuk kayıt atlanacak.', P.dropped, { n: P.dropped }))] : []),
       ...(clash.length ? [h('div', { class: 'section-title' }, t('Aynı adlı çalışma alanları: {names}', { names: clash.map((c) => c.own.name).join(', ') })),
         h('label', { class: 'chk' }, keep, t('Benimkileri koru; dosyadakileri yeni adla ekle')), h('label', { class: 'chk' }, rep, t('Dosyadakilerle değiştir'))] : []),
       h('label', { class: 'chk' }, act, t('Dosyadaki düzene ve ayarlara geç')),

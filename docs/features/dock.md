@@ -51,7 +51,7 @@ Tüm paletler gizliyken açılan palet tek başına görünür (`Ctrl+9`: yalnı
 
 Kısayollar süren komutu kesmez; tablodaki komutlar şeffaf da çalışır (`'HIDEPALETTES`). Bu tuşlar `KISAYOL` ile başka işe atanamaz (Alt+rakam yalnız tarayıcıda ayrılmıştır). Tarayıcılar Ctrl+1…9'u sekme geçişine ayırdığından web'de Alt+rakam kullanın.
 
-`PALETDUZENI` (`DOCKRESET`) varsayılan düzeni yükler; `LAYERCLOSE` Katmanlar'ı kapatır.
+`PALETDUZENI` (`DOCKRESET`) yalnız paletleri varsayılan düzene döndürür. Durum çubuğuyla birlikte dönmek için `WSRESET`; düzeni adla saklamak için [workspaces](workspaces.md). `LAYERCLOSE` Katmanlar'ı kapatır.
 
 Durum değişkenleri (salt okunur): `CLEANSCREENSTATE`, `CLISTATE`, `OPMSTATE`, `LAYERMANAGERSTATE`, `TPSTATE`, `ADCSTATE`, `QCSTATE`.
 
@@ -72,7 +72,6 @@ Nesne seçilince, Katmanlar ya da Modüller öndeyse Özellikler öne gelir; **Y
 ## Sınırlar
 
 - Yüzen paletler uygulama penceresinin dışına (ikinci ekrana) çıkarılamaz.
-- Adlandırılmış çalışma alanları (WSSAVE, WSCURRENT) yok (Ü5.2).
 - Bağlamsal şerit ve yeni menü çubuğu yok (Ü5.4). Sol araç çubuğu ile üst çubuk palet değildir, taşınmaz.
 - Paletlerde saydamlık ayarı yok.
 - Komut geçmişi (F2) ayrı penceredir, palet değildir.
@@ -82,5 +81,5 @@ Nesne seçilince, Katmanlar ya da Modüller öndeyse Özellikler öne gelir; **Y
 - Yeni palet için `registerTab({key, label, render})` yeter; kimliği `x-<key>` olur ve Modüller'de "Diğer" grubunda görünür. Grup, simge ve arama sözcükleri için `palettes.js` ile `icons.js`'e ekleyin.
 - Paleti açmak için `app.showTab(kimlik)` kullanın. `.tab[data-tab]` düğmesine `.click()` da çalışır.
 - Gövde (`#tab-<kimlik>`) taşınır ama hep belgededir. Görünmüyorsa `.hidden` sınıfı vardır; görünür olunca `render` yeniden çağrılır. Birden çok palet aynı anda görünebilir.
-- `app.dock.manager`: `open`, `close`, `toggle`, `isOpen`, `setClean`, `setHideAll`, `reset`, `layout`.
+- `app.dock.manager`: `open`, `close`, `toggle`, `isOpen`, `setClean`, `setHideAll`, `reset`, `apply(yerleşim)`, `layout`.
 - Bilinmeyen paletler ve bozuk kayıt `normalizeLayout` ile ayıklanır.
