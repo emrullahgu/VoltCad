@@ -45,6 +45,7 @@ export const REVIEW_ALLOW = Object.freeze([
   'inputsearchoptions', 'textscr', 'graphscr', 'copyhist', 'logfileon', 'logfileoff',
   // uygulama (belge dışı)
   'vcversion', 'shortcuts', 'helpsearch', 'privacy', 'language', 'perfworkerinfo', 'pwastatus', 'pwainstall', 'pwaupdate',
+  'options', // Ü1.9: OPTIONS — kullanıcı tercihleri (sağ tık özelleştirme; belgeyi değiştirmez)
   // bu birim (VCREVIEW değişken adı yazılarak da moddan çıkılabilsin: VCREVIEW → 0)
   'reviewmode', 'sv_vcreview',
 ]);

@@ -8,7 +8,7 @@
   - Tutamacı sürüklemek her zaman "Esnet"tir. Düz parçanın orta tutamacı parçayı öteler (iki uç birlikte), yay parçanınki yayı yeni noktadan geçecek biçimde büker.
   - Nokta isteyen işlemlerde önizleme çizilir; OSNAP/ORTHO/POLAR ve komut satırına koordinat (`100,-50`, `@20<45`) çalışır. Hepsi Ctrl+Z ile geri alınır.
 - **Hızlı Özellikler (QPROPS):** Seçim yapılınca imlece yakın, seçimi örtmeyen yere küçük bir panel açılır (başlıktan sürüklenir, × ile o seçim için kapanır). Katman ve renk her seçimde; türe göre: çizgi uzunluk/açı, daire yarıçap/çap/çevre/alan, yay yarıçap/yay boyu, polyline uzunluk/alan/kapalı/genişlik, yazı metin/yükseklik/açı, blok açı/ölçek. Değişiklikler `modifyIds` ile tek adımda geri alınabilir. Blok açısı/ölçeği değiştirilince öznitelikler (ATTRIB) ekleme noktası çevresinde blokla birlikte döner/ölçeklenir (dizi aralıkları korunur). Karma seçimde doğrusal nesnelerin (LINE, ARC, 2B polyline) **toplam uzunluğu** (kablo/hat metrajı için) ve kapalı nesnelerin (CIRCLE, kapalı 2B polyline) toplam alanı gösterilir; mm/cm çizimde m / m² karşılığı da yazılır. Spline uydurmalı POLYLINE2D'nin çerçeve kontrol noktaları (köşe bayrağı 16) çizimde olduğu gibi uzunluk/alan/köşe sayısına katılmaz.
-- **GROUP / UNGROUP:** Adlandırılmış (veya adsız `*A1…`) gruplar belge düzeyindedir. Grup seçimi açıkken (PICKSTYLE=1, üst çubukta OSNAP/ORTHO düğmelerinin yanındaki **GRUP**) üyeye tıklamak veya pencereyle yakalamak grubun görünür ve kilitsiz tüm üyelerini seçer; "seçilebilir" bayrağı kapalı grup genişletilmez. Pencere seçiminde genişletme tek geçişte yapılır (üyelik Set ile aranır; Node ölçümü: 100 000 nesne / 50 000 grup üyesi ≈20 ms — önceki nesne başına tarama 20 000 nesnede ≈1,5 s sürüyordu).
+- **GROUP / UNGROUP:** Adlandırılmış (veya adsız `*A1…`) gruplar belge düzeyindedir. Grup seçimi açıkken (PICKSTYLE=1, durum çubuğundaki **GRUP** düğmesi) üyeye tıklamak veya pencereyle yakalamak grubun görünür ve kilitsiz tüm üyelerini seçer; "seçilebilir" bayrağı kapalı grup genişletilmez. Pencere seçiminde genişletme tek geçişte yapılır (üyelik Set ile aranır; Node ölçümü: 100 000 nesne / 50 000 grup üyesi ≈20 ms — önceki nesne başına tarama 20 000 nesnede ≈1,5 s sürüyordu).
 
 ## Komutlar
 | Komut | İş |
@@ -17,7 +17,7 @@
 | `UNGROUP`, `UG`, `GRUPCOZ` | Seçili nesnelerin gruplarını çözer; seçim yoksa grup yöneticisini açar |
 | `GRUPLAR`, `GROUPMANAGER`, `CLASSICGROUP` | Grup listesi: seç, yeniden adlandır, seçilebilir, çöz |
 | `PICKSTYLE`, `GRUPSECIM`, **Ctrl+Shift+A** | Grup seçimini aç/kapa |
-| `QPROPS`, `QP`, `QUICKPROPERTIES`, `QPMODE`, `HIZLIOZ` | Hızlı Özellikler panelini aç/kapa (üst çubukta **H.ÖZ** düğmesi) |
+| `QPROPS`, `QP`, `QUICKPROPERTIES`, `QPMODE`, `HIZLIOZ` | Hızlı Özellikler panelini aç/kapa (durum çubuğunda **H.ÖZ** düğmesi) |
 
 ## Bağıntılar
 - Bulge (DXF LWPOLYLINE grup kodu 42): `b = tan(θ/4)`, θ parçanın işaretli kapsam açısı (+ saat yönü tersi). Kiriş `c`, sehim `s = b·c/2`, yarıçap `r = c / (2·sin(θ/2))`, yay boyu `r·|θ|`.

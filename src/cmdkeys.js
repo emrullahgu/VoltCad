@@ -37,7 +37,7 @@ export function exclusiveOrthoPolar(state, key, on) {
 
 /** AutoCAD SHORTCUTMENU bitleri */
 export const SCM = Object.freeze({ DEFAULT: 1, EDIT: 2, COMMAND: 4, COMMAND_OPTIONS: 8, TIMED: 16 });
-export const SHORTCUTMENU_DEFAULT = 0; // bağlam menüleri gelene dek (Ü1.9) sağ tık = Enter, AutoCAD'in SHORTCUTMENU=0 davranışı
+export const SHORTCUTMENU_DEFAULT = 11; // AutoCAD varsayılanı (Ü1.9): boşta ve seçimde menü, komutta seçenek varsa menü, yoksa Enter
 export const SHORTCUTMENUDURATION_DEFAULT = 250;
 
 /**

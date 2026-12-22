@@ -289,7 +289,7 @@ const draftingSettings = (tab) => { if (app.openDraftingSettings) app.openDrafti
 document.addEventListener('contextmenu', (e) => {
   const b = e.target.closest?.('[data-toggle]');
   const k = b?.dataset.toggle;
-  if (!['polar', 'snap', 'grid', 'otrack', 'osnap'].includes(k)) return;
+  if (!['polar', 'snap', 'grid', 'otrack'].includes(k)) return; // OSNAP, DYN ve ☰: src/ext/statusbar.js (Ü1.9)
   e.preventDefault();
   const setSv = (n, v) => { try { SYSVARS.set(n, v, { source: 'status', ctx: { editor, app, doc: editor.doc } }); } catch (err) { toast(err.message, true); } };
   let items;
@@ -309,8 +309,7 @@ document.addEventListener('contextmenu', (e) => {
       '-', { label: t('Yakalama ayarları…'), run: () => draftingSettings('snap') },
     ];
   } else if (k === 'grid') items = [{ label: t('Izgara ayarları…'), run: () => draftingSettings('snap') }];
-  else if (k === 'otrack') items = [{ label: t('Nesne izleme ayarları…'), run: () => draftingSettings('polar') }];
-  else items = [{ label: t('Nesne yakalama ayarları…'), run: () => draftingSettings('osnap') }];
+  else items = [{ label: t('Nesne izleme ayarları…'), run: () => draftingSettings('polar') }];
   popMenu(e.clientX, e.clientY, items);
 });
 function refreshToggles() { document.querySelectorAll('[data-toggle]').forEach((b) => b.classList.toggle('on', toggles[b.dataset.toggle].get())); }
