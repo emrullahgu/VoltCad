@@ -46,6 +46,16 @@ function encText(s) {
 }
 
 const n = (v) => (Math.abs(v) < 1e-9 ? '0' : (+v.toFixed(3)).toString());
+/** Ü4.1 / u4-plot: SVG çevirici (src/plot/svg.js) metin kodlamasını geri çözmek için */
+export const PDF_ENC = Object.freeze({ TR, W1252, SYM, DING });
+/** Ü4.1: katman yazdırılır mı — "Yazdırma" bayrağı kapalı (L.plot === false) ya da Defpoints katmanı ÇİZİLMEZ (AutoCAD gibi) */
+export const isPlotLayer = (name, L) => !(L?.plot === false || /^defpoints$/i.test(String(name ?? '')));
+/** Ü4.1: gri tonlama (grayscale) — algısal parlaklık (Rec. 601) */
+export function grayOf(hex) {
+  const [r, g, b] = hexToRgb(hex);
+  const v = Math.max(0, Math.min(255, Math.round(0.299 * r + 0.587 * g + 0.114 * b)));
+  return '#' + v.toString(16).padStart(2, '0').repeat(3);
+}
 
 /**
  * @param {import('./document.js').CadDocument} doc
@@ -59,25 +69,41 @@ const n = (v) => (Math.abs(v) < 1e-9 ? '0' : (+v.toFixed(3)).toString());
  * @param {boolean} o.useLw nesne çizgi kalınlıklarını kullan
  * @param {object} [o.title] {project, drawing, author, date}
  * @param {(p)=>number[]|null} o.dashFor (renderer.dashFor benzeri, birim başına desen)
+ * Ü4.1 / Ü4.3 / Ü4.5 (u4-plot; hepsi isteğe bağlı, verilmezse eski çıktı — yalnız NoPlot/Defpoints artık çizilmez):
+ * @param {number[]} [o.paperSize] [a, b] mm özel kâğıt (PAPERS yerine; yön o.landscape ile)
+ * @param {number[]} [o.margins] [sol, alt, sağ, üst] mm (o.margin yerine; yazdırılabilir alan)
+ * @param {number} [o.fitPad] sığdırmada kenar payı oranı (varsayılan model 0.04, pafta 0)
+ * @param {boolean} [o.center] false: pencerenin sol-alt köşesi yazdırılabilir alanın köşesine + o.offset (mm)
+ * @param {number[]} [o.offset] [dx, dy] mm çizim kaydırma (center false iken)
+ * @param {boolean} [o.upsideDown] sayfayı 180° döndür
+ * @param {number} [o.lwScale] çizgi kalınlığı çarpanı (scale lineweights)
+ * @param {'color'|'mono'|'gray'} [o.colorMode] renk kipi (o.mono = 'mono')
+ * @param {(p, ctx) => ({color?, lw?}|null)} [o.plotStyle] çizim stili kancası (Ü4.4 CTB/STB)
+ * @param {boolean} [o.plotHidden] true: NoPlot/Defpoints katmanları da çizilir (yalnız tanı amaçlı)
  * @returns {Promise<{bytes:Uint8Array, scaleText:string}>}
  */
 async function pageContent(doc, o) {
   for (const fn of EXT.plotHooks || []) { try { fn(doc, o); } catch (err) { console.warn('Çizdirme kancası hatası', err); } } // ör. alanların (FIELD) güncellenmesi
-  let [PW, PH] = PAPERS[o.paper] || PAPERS.A3;
+  let [PW, PH] = Array.isArray(o.paperSize) && o.paperSize[0] > 0 && o.paperSize[1] > 0 ? [Math.max(o.paperSize[0], o.paperSize[1]), Math.min(o.paperSize[0], o.paperSize[1])] : PAPERS[o.paper] || PAPERS.A3;
   if (!o.landscape) [PW, PH] = [PH, PW];
   const margin = o.margin ?? 10, titleH = o.title ? 18 : 0;
-  const ax0 = margin, ay0 = margin + titleH, ax1 = PW - margin, ay1 = PH - margin; // çizim alanı (mm, alt-sol orijin)
+  const mg = Array.isArray(o.margins) && o.margins.length === 4 && o.margins.every(Number.isFinite) ? o.margins.map((v) => Math.max(0, v)) : [margin, margin, margin, margin];
+  const ax0 = mg[0], ay0 = mg[1] + titleH, ax1 = PW - mg[2], ay1 = PH - mg[3]; // çizim alanı (mm, alt-sol orijin)
   const [x0, y0, x1, y1] = o.window;
   const w = Math.max(1e-9, x1 - x0), h = Math.max(1e-9, y1 - y0);
   const unitMm = unitToMeter(doc.units) * 1000;
   let k; // kâğıt mm / çizim birimi (pencere içinde yeniden atanır)
   if (o.scaleN) k = unitMm / o.scaleN;
-  else k = Math.min((ax1 - ax0) / w, (ay1 - ay0) / h) * (o.layout ? 1 : 0.96); // %4 kenar payı
+  else k = Math.min((ax1 - ax0) / w, (ay1 - ay0) / h) * (1 - Math.max(0, Math.min(0.5, o.fitPad ?? (o.layout ? 0 : 0.04)))); // varsayılan %4 kenar payı
   const scaleText = o.scaleN ? formatN(o.scaleN) : `~1:${Math.round(unitMm / k)}`;
-  const cxp = (ax0 + ax1) / 2, cyp = (ay0 + ay1) / 2, cxw = (x0 + x1) / 2, cyw = (y0 + y1) / 2;
+  const off = Array.isArray(o.offset) ? [+o.offset[0] || 0, +o.offset[1] || 0] : [0, 0];
+  const cxw = (x0 + x1) / 2, cyw = (y0 + y1) / 2;
+  // center false: pencerenin sol-alt köşesi yazdırılabilir alanın köşesine (+ kaydırma) gelir (AutoCAD plot offset)
+  const cxp = o.center === false ? ax0 + off[0] + (w * k) / 2 : (ax0 + ax1) / 2, cyp = o.center === false ? ay0 + off[1] + (h * k) / 2 : (ay0 + ay1) / 2;
   let X = (x) => (cxp + (x - cxw) * k) * PT, Y = (y) => (cyp + (y - cyw) * k) * PT;
 
   const ops = [];
+  if (o.upsideDown) ops.push(`q -1 0 0 -1 ${n(PW * PT)} ${n(PH * PT)} cm`); // ters çevir (180°)
   ops.push('1 J 1 j');
   // kırpma: çizim alanı
   ops.push(`q ${n(ax0 * PT)} ${n(ay0 * PT)} ${n((ax1 - ax0) * PT)} ${n((ay1 - ay0) * PT)} re W n`);
@@ -85,18 +111,22 @@ async function pageContent(doc, o) {
   let curStroke = '', curFill = '', curW = -1, curDash = '';
   const shadings = []; // sayfa kaynakları: gradyan gölgelemeleri
   const rgb = (hex) => hexToRgb(hex).map((v) => n(v / 255)).join(' ');
-  const colorOf = (p) => (o.mono ? '#000000' : displayColor(p.color || layerCol(p.layer), false));
+  const cmode = o.colorMode || (o.mono ? 'mono' : 'color');
+  let sty = null; // geçerli ilkelin çizim stili (o.plotStyle)
+  const colorOf = (p) => (sty?.color ? sty.color : cmode === 'mono' ? '#000000' : cmode === 'gray' ? grayOf(displayColor(p.color || layerCol(p.layer), false)) : displayColor(p.color || layerCol(p.layer), false));
   const setStroke = (hex) => { if (hex !== curStroke) { ops.push(`${rgb(hex)} RG`); curStroke = hex; } };
   const setFill = (hex) => { if (hex !== curFill) { ops.push(`${rgb(hex)} rg`); curFill = hex; } };
   const setW = (mm) => { if (Math.abs(mm - curW) > 1e-6) { ops.push(`${n(mm * PT)} w`); curW = mm; } };
   const setDash = (arr) => { const s = arr ? `[${arr.map(n).join(' ')}] 0 d` : '[] 0 d'; if (s !== curDash) { ops.push(s); curDash = s; } };
   let inWin = (b) => !(b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1);
 
+  const lwk = o.lwScale > 0 ? o.lwScale : 1;
   const LWT = (p) => {
-    if (!o.useLw) return o.lineMm;
+    if (sty?.lw > 0) return sty.lw * lwk;
+    if (!o.useLw) return o.lineMm * lwk;
     const L = doc.layers.get(p.layer);
     const v = p.lw ?? L?.lw;
-    return v == null ? o.lineMm : Math.max(0.05, v / 100);
+    return (v == null ? o.lineMm : Math.max(0.05, v / 100)) * lwk;
   };
   let ltk = null; // PSLTSCALE=1 iken pafta penceresinde desen ölçeği: kâğıt k (pencere ölçeğinden bağımsız)
   const ltDef = (p) => { const name = p.lt ?? doc.layers.get(p.layer)?.lt; return name ? doc.ltypes.get(name) : null; };
@@ -129,6 +159,8 @@ async function pageContent(doc, o) {
     ops.push(`BT ${n(c * wf)} ${n(si * wf)} ${n(c * tk - si)} ${n(si * tk + c)} ${n(tx)} ${n(ty)} Tm ${textOps(p.str, fs)} ET`);
   };
   const drawDoc = (D, annoView = annoViewOf(D)) => { // anno/annoscale: ANNOALLVISIBLE / pencere ölçeği (görüntü dönüşümü)
+  const noPlot = new Set();
+  if (!o.plotHidden) for (const [name, L] of D.layers || []) if (!isPlotLayer(name, L)) noPlot.add(name);
   for (const id of D.order) {
     let it = D.items.get(id);
     if (!it?.bbox) continue;
@@ -136,6 +168,8 @@ async function pageContent(doc, o) {
     if (!inWin(it.bbox)) continue;
     for (const p of it.prims) {
       if (!D.primVisible(p) || p.infinite) continue;
+      if (noPlot.size && noPlot.has(p.layer)) continue; // Ü4.1: NoPlot / Defpoints
+      sty = o.plotStyle ? o.plotStyle(p, { doc: D, layer: D.layers.get(p.layer) || null }) || null : null;
       const col = colorOf(p);
       if (p.t === 'pl') {
         setStroke(col); setW(p.width ? Math.max(LWT(p), p.width * k) : LWT(p)); setDash(dashPt(p));
@@ -199,28 +233,34 @@ async function pageContent(doc, o) {
     ltk = null;
   }
   ops.push('Q');
+  sty = null;
   // çerçeve + antet
   ops.push('0 0 0 RG 0 0 0 rg [] 0 d');
-  if (!o.noFrame) ops.push(`${n(0.5 * PT)} w ${n(margin * PT)} ${n(margin * PT)} ${n((PW - 2 * margin) * PT)} ${n((PH - 2 * margin) * PT)} re S`);
+  const [ml, mb, mr, mt] = mg, fw = PW - ml - mr;
+  if (!o.noFrame) ops.push(`${n(0.5 * PT)} w ${n(ml * PT)} ${n(mb * PT)} ${n(fw * PT)} ${n((PH - mb - mt) * PT)} re S`);
   if (o.title) {
     const t = o.title;
-    ops.push(`${n(0.35 * PT)} w ${n(margin * PT)} ${n((margin + titleH) * PT)} m ${n((PW - margin) * PT)} ${n((margin + titleH) * PT)} l S`);
-    const cols = [[margin, tOut('PROJE'), t.project || ''], [margin + (PW - 2 * margin) * 0.38, tOut('PAFTA / ÇİZİM'), t.drawing || ''], [margin + (PW - 2 * margin) * 0.66, tOut('ÖLÇEK'), scaleText], [margin + (PW - 2 * margin) * 0.76, tOut('TARİH'), t.date || ''], [margin + (PW - 2 * margin) * 0.88, tOut('ÇİZEN'), t.author || '']];
+    ops.push(`${n(0.35 * PT)} w ${n(ml * PT)} ${n((mb + titleH) * PT)} m ${n((PW - mr) * PT)} ${n((mb + titleH) * PT)} l S`);
+    const cols = [[ml, tOut('PROJE'), t.project || ''], [ml + fw * 0.38, tOut('PAFTA / ÇİZİM'), t.drawing || ''], [ml + fw * 0.66, tOut('ÖLÇEK'), scaleText], [ml + fw * 0.76, tOut('TARİH'), t.date || ''], [ml + fw * 0.88, tOut('ÇİZEN'), t.author || '']];
     cols.forEach(([x, lab, val], i) => {
-      if (i) ops.push(`${n(x * PT)} ${n(margin * PT)} m ${n(x * PT)} ${n((margin + titleH) * PT)} l S`);
-      ops.push(`BT /F1 ${n(2.2 * PT / 0.72)} Tf ${n((x + 2) * PT)} ${n((margin + titleH - 5) * PT)} Td (${encText(lab)}) Tj ET`);
-      ops.push(`BT /F1 ${n(3.5 * PT / 0.72)} Tf ${n((x + 2) * PT)} ${n((margin + 4) * PT)} Td (${encText(String(val).slice(0, 60))}) Tj ET`);
+      if (i) ops.push(`${n(x * PT)} ${n(mb * PT)} m ${n(x * PT)} ${n((mb + titleH) * PT)} l S`);
+      ops.push(`BT /F1 ${n(2.2 * PT / 0.72)} Tf ${n((x + 2) * PT)} ${n((mb + titleH - 5) * PT)} Td (${encText(lab)}) Tj ET`);
+      ops.push(`BT /F1 ${n(3.5 * PT / 0.72)} Tf ${n((x + 2) * PT)} ${n((mb + 4) * PT)} Td (${encText(String(val).slice(0, 60))}) Tj ET`);
     });
   }
+  if (o.upsideDown) ops.push('Q');
   const content = ops.join('\n');
   const stream = await deflate(new TextEncoder().encode(latin1Safe(content)));
-  return { W: PW * PT, H: PH * PT, stream, scaleText, shadings };
+  return { W: PW * PT, H: PH * PT, stream, scaleText, shadings, content: o.keepContent ? latin1Safe(content) : undefined, k, scaleN: o.scaleN || unitMm / k };
 }
 
 export async function plotPdf(doc, o) {
   const pg = await pageContent(doc, o);
   return { bytes: buildPdf([pg], o.title?.drawing || 'VoltCAD'), scaleText: pg.scaleText };
 }
+
+/** Ü4.3 / Ü4.5 (u4-plot): tek sayfa + çözülmemiş içerik akışı (SVG önizleme / OS yazdırma için; src/plot/svg.js) */
+export async function plotPage(doc, o) { return pageContent(doc, { ...o, keepContent: true }); }
 
 /** Çok sayfalı PDF (PUBLISH): pages = [{doc, opts}] ; pdfOpts: buildPdf seçenekleri (outline) */
 export async function plotPdfMulti(pages, title = 'VoltCAD', pdfOpts = {}) {
