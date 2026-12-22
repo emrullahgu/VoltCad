@@ -84,6 +84,27 @@ export function ttfFamilyGuess(file) {
 /** Yol ve büyük harf atılmış dosya adı */
 const baseName = (f) => String(f || '').trim().toLowerCase().split(/[\\/]/).pop();
 
+/**
+ * u2-9-shx-font: stilin geçerli TrueType aile adı (XDATA) ya da null. Aile adı geldiği yazı tipi dosyasına bağlıdır
+ * (ttfFor = okunduğu andaki dosya adı): kullanıcı yazı tipini değiştirdiyse eski aile yeni dosyanın önüne geçmez,
+ * ekranda da DXF yazımında da kullanılmaz. SHX (ya da başka TrueType dışı) dosyalı stilde hiç kullanılmaz.
+ * ttfFor alanı olmayan eski kayıtlarda yalnız TrueType/boş dosya koşulu uygulanır.
+ */
+export function ttfFamilyOf(st) {
+  if (!st?.ttfFamily) return null;
+  const k = fontOf(st.font).kind;
+  if (k !== 'ttf' && k !== 'none') return null;
+  if (typeof st.ttfFor === 'string' && st.ttfFor !== baseName(st.font)) return null;
+  return String(st.ttfFamily);
+}
+
+/** Yazı tipi değişince eski TrueType aile adını atar (stil düzenleme diyaloğu, standartlar …); yeni nesne döner */
+export function withFont(st, font) {
+  const o = { ...st, font };
+  if (baseName(font) !== baseName(st?.font)) { delete o.ttfFamily; delete o.ttfFlags; delete o.ttfFor; }
+  return o;
+}
+
 const fontMemo = new Map();
 /** fontFor, dosya adına göre önbellekli (her yazı nesnesinde düzenli ifade çalıştırmamak için) */
 function fontOf(file) {
@@ -105,7 +126,7 @@ export function parseStyles(entries) {
       fixedHeight: s.fixedTextHeight > 0 ? s.fixedTextHeight : 0, lastHeight: s.lastHeight > 0 ? s.lastHeight : 2.5,
       generation: s.textGenerationFlag | 0, shape: !!(flags & 1 || s.isShape), vertical: !!(flags & 4 || s.isVertical),
       // u2-9-shx-font: TrueType aile adı ve bayrakları (DXF STYLE XDATA 'ACAD' 1000 / 1071; src/dxfpass.js)
-      ...(s.ttfFamily ? { ttfFamily: String(s.ttfFamily), ttfFlags: s.ttfFlags | 0 } : {}),
+      ...(s.ttfFamily ? { ttfFamily: String(s.ttfFamily), ttfFlags: s.ttfFlags | 0, ttfFor: baseName(s.font) } : {}),
     });
   }
   return map;
@@ -137,14 +158,15 @@ export function textProps(t, styles, mtext = false) {
     if (st.bigFont) out.bx = baseName(st.bigFont).replace(/\.shx$/, '');
   } else if (font?.kind === 'ttf') {
     out.tf = baseName(st.font);
-    const g = !st.ttfFamily && font.family.startsWith(`"${font.base}"`) ? ttfFamilyGuess(st.font) : null; // bilinmeyen dosya adı
+    const fam = ttfFamilyOf(st);
+    const g = !fam && font.family.startsWith(`"${font.base}"`) ? ttfFamilyGuess(st.font) : null; // bilinmeyen dosya adı
     if (g && g.family.toLowerCase() !== font.base) {
       out.ff = `"${g.family.replace(/["\\]/g, '')}", ${font.family}`;
       if (g.italic) out.fi = true;
       if (g.bold) out.fb = true;
     }
-    if (st.ttfFamily) {
-      out.ff = `"${String(st.ttfFamily).replace(/["\\]/g, '')}", ${font.family}`;
+    if (fam) {
+      out.ff = `"${fam.replace(/["\\]/g, '')}", ${font.family}`;
       if (st.ttfFlags & 0x1000000) out.fi = true;
       if (st.ttfFlags & 0x2000000) out.fb = true;
     }
@@ -262,7 +284,8 @@ export function styleTableSetup(doc, w) {
   const handles = new Map(); // BÜYÜKHARF ad → tutamaç
   const names = new Map();   // BÜYÜKHARF ad → yazılan ad
   // u2-9-shx-font: TrueType aile adı XDATA'sı (1001 ACAD, 1000 aile, 1071 bayraklar) — AutoCAD aileyi buradan okur
-  const ttfX = (st) => (st?.ttfFamily ? [[1001, 'ACAD'], [1000, enc(st.ttfFamily)], [1071, String(st.ttfFlags | 0)]] : []);
+  // yalnız aile adı hâlâ stilin yazı tipi dosyasına aitse (ttfFamilyOf: değiştirilmiş yazı tipi / SHX stili → yazılmaz)
+  const ttfX = (st) => { const fam = ttfFamilyOf(st); return fam ? [[1001, 'ACAD'], [1000, enc(fam)], [1071, String(st.ttfFlags | 0)]] : []; };
   const splices = [];
   // şablondaki kayıtlar
   for (let i = T.s + 1; i < T.e; i++) {
@@ -278,7 +301,7 @@ export function styleTableSetup(doc, w) {
       set(3, enc(st.font || 'txt')); set(4, enc(st.bigFont || ''));
       let hasX = false;
       for (let k = i + 1; k < j; k++) if (P[k][0] === 1001) hasX = true;
-      if (!hasX && st.ttfFamily) splices.push([j, ttfX(st)]);
+      if (!hasX && ttfFamilyOf(st)) splices.push([j, ttfX(st)]);
     }
   }
   for (const [at, x] of splices.reverse()) P.splice(at, 0, ...x);

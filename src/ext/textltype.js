@@ -1,7 +1,7 @@
 // Yazı stilleri (STYLE) ve çizgi tipleri (LTYPE, PSLTSCALE) — arayüz.
 // Hesap/ayrıştırma src/textltype.js içinde; burada yalnız kayıt ve diyaloglar.
 import { registerCommand, registerAction, registerMenuItem, getHost } from '../ext-api.js';
-import { fontFor, DEFAULT_FONT } from '../textltype.js';
+import { fontFor, DEFAULT_FONT, withFont } from '../textltype.js';
 import { t } from '../i18n.js';
 import { shxEnabled, resolveShx, mappedTtf, BUILTIN_KEY } from '../shx/registry.js'; // Ü2.9
 
@@ -72,7 +72,8 @@ registerAction('textstyle', async () => {
     const nm = (r.name ? r.name.value : r.st.name).trim();
     if (!nm || after.has(nm.toUpperCase())) continue;
     const wf = +r.wf.value, ob = +r.ob.value, fh = +r.fh.value;
-    after.set(nm.toUpperCase(), { ...r.st, name: nm, font: r.font.value.trim() || r.st.font || '', widthFactor: wf > 0 ? wf : 1,
+    // u2-9-shx-font: withFont — yazı tipi değiştiyse eski TrueType aile adı (XDATA) atılır
+    after.set(nm.toUpperCase(), { ...withFont(r.st, r.font.value.trim() || r.st.font || ''), name: nm, widthFactor: wf > 0 ? wf : 1,
       obliqueAngle: Math.abs(ob) <= 85 ? ob / R2D : (r.st.obliqueAngle || 0), fixedHeight: fh > 0 ? fh : 0 });
   }
   const set = (m) => { md.textStyles.clear(); for (const [k, v] of m) md.textStyles.set(k, { ...v }); rebuild(md, true); };

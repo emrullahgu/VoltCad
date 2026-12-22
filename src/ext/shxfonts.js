@@ -2,7 +2,7 @@
 // Ayrıştırma ve çözümleme src/shx/*; burada yalnız kayıt, depolar ve diyaloglar. Ayrıntı: docs/features/shx-fonts.md
 import { registerCommand, registerAction, registerSysvar, registerLoadHook, registerInit, getSysvar, setSysvar, getHost } from '../ext-api.js';
 import { t, tn } from '../i18n.js';
-import { fontFor, ttfFamilyGuess } from '../textltype.js';
+import { fontFor, ttfFamilyGuess, ttfFamilyOf } from '../textltype.js';
 import {
   registerShx, setFontAlt, setShxEnabled, setFontMap, getFontMap, getFontAlt, onShxChange, fontReport, loadedShx, hasShx,
   shxKey, ttfKey, BUILTIN_KEY,
@@ -93,7 +93,7 @@ function ttfFamilies(styles) {
     if (m.has(k)) continue;
     const known = fontFor(st.font);
     const guess = known.family.startsWith(`"${known.base}"`) ? ttfFamilyGuess(st.font)?.family : null;
-    const fam = st.ttfFamily || guess || known.family.split(',')[0].replace(/['"]/g, '').trim();
+    const fam = ttfFamilyOf(st) || guess || known.family.split(',')[0].replace(/['"]/g, '').trim();
     m.set(k, fam || 'Arial');
   }
   return m;

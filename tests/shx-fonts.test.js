@@ -327,6 +327,53 @@ test('DXF: STYLE XDATA aile adı okunur, belgeye taşınır ve DXF 2004 yazımı
   assert.deepEqual(again.styleFonts?.OS, { family: 'Open Sans Light', flags: 0x1000000 });
 });
 
+test('TrueType aile adı yazı tipi dosyasına bağlı: yazı tipi değişince eski aile ne ekranda ne DXF\'te kalır', async () => {
+  const { ttfFamilyOf, withFont } = await import('../src/textltype.js');
+  const S = parseStyles([{ name: 'Standard', font: 'txt' }, { name: 'A', font: 'arial.ttf', ttfFamily: 'Arial', ttfFlags: 0 }]);
+  const a = S.get('A');
+  assert.equal(a.ttfFor, 'arial.ttf');
+  assert.equal(ttfFamilyOf(a), 'Arial');
+  // (a) STYLE diyaloğu eskiden {...st, font} yapıyordu: ttfFamily kalsa bile artık kullanılmaz
+  const stale = { ...a, font: 'times.ttf' };
+  assert.equal(ttfFamilyOf(stale), null);
+  S.set('A', stale);
+  const tp = textProps({ styleName: 'A', textHeight: 2 }, S, true);
+  assert.doesNotMatch(tp.ff || '', /^"Arial"/, tp.ff);
+  assert.match(tp.ff || '', /Times New Roman/);
+  // (b) SHX'e geçiş: aile adı yok sayılır, SHX çizilir
+  const shx = { ...a, font: 'romans.shx' };
+  assert.equal(ttfFamilyOf(shx), null);
+  S.set('A', shx);
+  assert.equal(textProps({ styleName: 'A', textHeight: 2 }, S, true).sx, 'romans');
+  // withFont aileyi atar; aynı dosya (büyük/küçük harf, yol farkı) korur
+  assert.equal(withFont(a, 'times.ttf').ttfFamily, undefined);
+  assert.equal(withFont(a, 'C:\\Fonts\\ARIAL.TTF').ttfFamily, 'Arial');
+  // ttfFor alanı olmayan eski kayıt: TrueType dosyasında geçerli, SHX dosyasında değil
+  assert.equal(ttfFamilyOf({ font: 'x.ttf', ttfFamily: 'X' }), 'X');
+  assert.equal(ttfFamilyOf({ font: 'x.shx', ttfFamily: 'X' }), null);
+  // DXF 2004 yazımı: eski "Arial" XDATA'sı ne times.ttf ne romans.shx stiline yazılır
+  const { CadDocument } = await import('../src/document.js');
+  const { writeDxf2004 } = await import('../src/dxf2004.js');
+  for (const font of ['times.ttf', 'romans.shx']) {
+    const doc = new CadDocument();
+    doc.load({ header: {}, layers: [], ltypes: [], styles: [{ name: 'Standard', font: 'txt' }, { name: 'AR', font: 'arial.ttf', ttfFamily: 'Arial', ttfFlags: 0 }], blocks: [], entities: [] }, 'a.dxf');
+    doc.textStyles.set('AR', { ...doc.textStyles.get('AR'), font });
+    const out = writeDxf2004(doc);
+    const lines = (typeof out === 'string' ? out : new TextDecoder().decode(out)).split(/\r?\n/).map((x) => x.trim());
+    const i = lines.indexOf(font);
+    assert.ok(i > 0, font);
+    const rec = [];
+    for (let k = i; k < lines.length && !(lines[k] === '0' && k > i && k % 2 !== i % 2); k++) rec.push(lines[k]);
+    assert.ok(!rec.includes('Arial'), `${font}: ${rec.join('|')}`);
+    // değişmemiş arial.ttf stilinde XDATA yazılmaya devam eder
+    const doc2 = new CadDocument();
+    doc2.load({ header: {}, layers: [], ltypes: [], styles: [{ name: 'AR', font: 'arial.ttf', ttfFamily: 'Arial', ttfFlags: 0 }], blocks: [], entities: [] }, 'a.dxf');
+    const l2 = new TextDecoder().decode(typeof writeDxf2004(doc2) === 'string' ? new TextEncoder().encode(writeDxf2004(doc2)) : writeDxf2004(doc2)).split(/\r?\n/).map((x) => x.trim());
+    const j = l2.indexOf('arial.ttf');
+    assert.ok(l2.slice(j, j + 10).includes('Arial'));
+  }
+});
+
 test('tembel yükleyici: yalnız gereken yazı tipleri yüklenir; bozuk dosya atlanır', async () => {
   _resetShx();
   const st = memoryShxStore();
