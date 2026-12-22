@@ -817,11 +817,14 @@ export class Editor {
       return;
     }
     if (!app.inLayout && ['mview', 'vpscale'].includes(name)) { app.message(t('Görünüm penceresi komutları pafta sekmesinde çalışır'), true); return; }
-    const needsSel = ['move', 'copy', 'rotate', 'erase', 'scale', 'mirror', 'explode', 'array', 'block', 'join', 'arraypolar', 'align', 'reverse', 'list'];
+    const needsSel = ['move', 'copy', 'rotate', 'erase', 'scale', 'mirror', 'explode', 'array', 'block', 'join', 'arraypolar', 'align', 'reverse', 'list', 'stretch'];
     const wantsSel = needsSel.includes(name) || EXT.needsSel.has(name);
     SEL.preparePickset(this, name, wantsSel, this._selDone); // Ü3.1: PICKFIRST
+    const pre = name === 'stretch' ? SEL.stretchPickset(this) : null; // ESNET: kesişen pencereler ve ön seçim (Ü3.1, Ü3.2)
+    if (name === 'stretch' && !pre) SEL.clearSelection(this);
     if (wantsSel && this.sel.size === 0) {
       this.pendingCommand = name;
+      if (name === 'stretch') app.message(t('Esnetilecek nesneleri kesişen pencere (sağdan sola) ya da kesişen çokgenle seçin.'));
       SO.begin(this); // Ü3.2
       return;
     }
@@ -968,10 +971,9 @@ export class Editor {
       if (SYSVARS.has(up)) { this.sysvarPrompt(up); return; }
       app.message(t('Bilinmeyen komut: "{cmd}"', { cmd: up }), true); return;
     }
-    const pre = name === 'stretch' ? SEL.stretchPickset(this) : null;
     this.tool = factory(this);
     this.tool.name = name;
-    if (pre && this.tool.win === null && !this.tool.spec) { // Ü3.1: ESNET ön seçimi kullanır (PICKFIRST)
+    if (pre && this.tool.win === null && !this.tool.spec) {
       this.tool.win = pre.win; this.tool.ids = pre.ids; this.tool.winOf = pre.winOf;
       this.tool.prompt = t('UZAT-TAŞI — {length} nesne; baz noktası', { length: pre.ids.length });
     }
@@ -1100,7 +1102,7 @@ export class Editor {
   enter() {
     if (SO.enter(this)) { this.r.request(); return; } // Ü3.2: çit/çokgen/çoklu biter ya da aracın seçim istemi tamamlanır
     if (SEL.windowActive(this) && !this.tool) { SEL.dropWindow(this); this.r.request(); return; } // Ü3.1: açık pencerede Enter/sağ tık pencereyi bırakır
-    if (this.lispSelect) { const r = this.lispSelect.resolve; this.lispSelect = null; const ids = [...this.sel]; SO.savePrevious(this, ids); SO.abort(this); SEL.clearSelection(this); this.app.prompt(t('Komut:')); r(ids); return; }
+    if (this.lispSelect) { const r = this.lispSelect.resolve; this.lispSelect = null; const ids = [...this.sel]; if (this.pickWindow) ids.areas = new Map(this.pickWindow.boxes); SO.savePrevious(this, ids); SO.abort(this); SEL.clearSelection(this); this.app.prompt(t('Komut:')); r(ids); return; }
     if (this.tool) { if (EXT.toolOptions?.[this.tool.name]?.onEnter?.(this, this.tool)) { this.r.request(); return; } if (this.tool.finish) this.tool.finish(); else this.finishTool(); this.r.request(); return; }
     if (this.pendingCommand) { // "Nesneleri seçin:" istemi: Enter seçimi bitirir; seçim boşsa komut biter (AutoCAD)
       const c = this.pendingCommand; this.pendingCommand = null;
@@ -1139,7 +1141,7 @@ export class Editor {
     if (!str) { this.enter(); return; }
     // Ü1.3: şeffaf komut ('Z, 'CAL, 'LA …): dış komut askıya alınır, şeffaf komut bitince sürer. "Nesneleri seçin:"
     // isteminde (TAŞI/KOPYALA… pendingCommand, LISP ssget) de çalışır: seçim istemi şeffaf komuttan sonra sürer.
-    if (isTransparentInput(str) && (this.tool ? !(this.tool.name === 'lispask' && !this.tool.onPoint) : (this.pendingCommand || this.lispSelect || SEL.windowActive(this)))) {
+    if (isTransparentInput(str) && (this.tool ? !(this.tool.name === 'lispask' && !this.tool.onPoint) : (this.pendingCommand || this.lispSelect || SO.currentSpec(this)))) {
       runTransparent(this, str, (w) => this.resolveTyped(w)); this.r.request(); return;
     }
     if (SO.input(this, str)) return; // Ü3.2: seçim istemi (W, C, F, P, L, ALL…, koordinat) ve pencerenin karşı köşesi

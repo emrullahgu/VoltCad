@@ -5,6 +5,7 @@ import { registerCommand, registerAction, registerTool, registerMenuItem, getHos
 import { IGNORE_PROPS, OVERKILL_DEFAULTS, normalizeOverkillOptions, overkillSummary, parseOverkillOption, parseYesNo, parseIgnoreList, parseSelectWord } from '../overkill.js';
 import { HYGIENE_DEFAULTS, STEPS, normalizeHygieneOptions, runHygiene, commitHygiene, reportRows, reportTotal, hygieneSummary, hygieneCsv, mmToUnits } from '../hygiene.js';
 import { activeStandard } from './standards.js';
+import { lastId } from '../selectobj.js'; // Ü3.2
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 
 // ---------------- Kayıtlar (DOM'suz) ----------------
@@ -125,7 +126,7 @@ export function overkillTool(ed) {
         if (w === 'end') return back();
         if (w === 'all') { scope = null; app.message(tn('Tümü: {size} nesne bulundu', doc.items.size, { size: fmtN(doc.items.size) })); tool.refresh(); return true; }
         if (w === 'previous') { scope = scopeIds(ed, doc); tool.refresh(); return true; }
-        if (w === 'last') { const id = doc.order[doc.order.length - 1]; if (id != null) scope = [...new Set([...(scope || []), id])]; tool.refresh(); return true; }
+        if (w === 'last') { const id = lastId(doc); if (id != null) scope = [...new Set([...(scope || []), id])]; tool.refresh(); return true; }
         // seçim sözcüğü değil ama geçerli bir seçenekse: seçimi bitir, seçeneği işle (etkileşimli kullanım kolaylığı)
         const c = parseOverkillOption(s);
         if (!c || c === 'done') { app.message(t('Geçersiz seçim — ALL, P, L ya da Enter'), true); return true; }

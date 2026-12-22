@@ -22,5 +22,8 @@
   "Alt nesne (yüz, kenar, köşe) seçimi henüz yok; nesneler bütün olarak seçilir.": "Subobject (face, edge, vertex) selection is not available yet; whole objects are selected.",
   "Pencere kementi — türü değiştirmek için Boşluk’a basın": "Window Lasso — press Spacebar to cycle options",
   "Kesişen kement — türü değiştirmek için Boşluk’a basın": "Crossing Lasso — press Spacebar to cycle options",
-  "Çit kementi — türü değiştirmek için Boşluk’a basın": "Fence Lasso — press Spacebar to cycle options"
+  "Çit kementi — türü değiştirmek için Boşluk’a basın": "Fence Lasso — press Spacebar to cycle options",
+  "UZAT-TAŞI": "STRETCH",
+  "Esnetilecek nesneleri kesişen pencere (sağdan sola) ya da kesişen çokgenle seçin.": "Select objects to stretch by crossing window (right to left) or crossing polygon.",
+  "{n} kesişen pencere": { "one": "{n} crossing window", "other": "{n} crossing windows" }
 }

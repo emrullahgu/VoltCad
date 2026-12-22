@@ -2,7 +2,7 @@
 //
 // Editor (src/editor.js) işaretçi olaylarını buraya yönlendirir; buradaki işlevler yalnız Editor alanlarını kullanır:
 //   ed.sel       seçili kimlikler (renderer.selection)
-//   ed.drag      {kind:'select', start, cur, w (dünya), shift, touch, on (basılan yerde nesne var mı), box}
+//   ed.drag      {kind:'select', start, cur, w (dünya), shift, touch, on (basılan yerde nesne var mı), box, rect (W/C/BOX alt istemi), force}
 //   ed.selWin    tık-tık pencere: {a: [x, y] dünya, cur: [x, y] dünya, shift, doc}
 //   ed.pickWindow  kesişen pencereyle seçilenler {boxes: Map kimlik → kutu, doc, mark} — ESNET ön seçimle bunu kullanır
 //   ed._selCmd   süren komut seçimi tüketiyor (bitince seçim bırakılır)
@@ -78,6 +78,9 @@ export function pickCandidates(ed, x, y, tol) {
   }).map((c) => c.id);
 }
 
+/** Kesişen pencere kaydı. boxes: Map kimlik → kutu (kutu.poly: çokgen) */
+export function setPickWindow(ed, boxes) { ed.pickWindow = { boxes, doc: ed.doc, mark: ed.doc.undoStack?.at(-1) }; }
+
 const expand = (ed, ids) => (ids.length && ed.pickExpand?.(ids)) || ids;
 
 /** Bütün tık/pencere seçimlerinin ortak yolu: grup genişletme, PICKADD/Shift/Çıkar kipi, "n bulundu". Dönüş: eklenenler */
@@ -87,8 +90,8 @@ export function commitPick(ed, picked, { shift = false, pickadd = sv('PICKADD'),
   if (!pickadd && !shift && !removing) ed.pickWindow = null; // seçim yerine geçiyor: eski kesişen pencere geçersiz
   const added = applyPick(ed.sel, ids, removing ? { shift: true, pickadd: 2 } : { shift, pickadd });
   if (area && !shift && !removing && ids.length) {
-    if (ed.pickWindow?.doc !== ed.doc) ed.pickWindow = { boxes: new Map(), doc: ed.doc, mark: ed.doc.undoStack?.at(-1) };
-    for (const id of ids) ed.pickWindow.boxes.set(id, area);
+    if (ed.pickWindow?.doc !== ed.doc) setPickWindow(ed, new Map());
+    for (const id of ids) { ed.pickWindow.boxes.delete(id); ed.pickWindow.boxes.set(id, area); } // sıra: en son seçen pencere sonda
   }
   ed.selectionChanged();
   done();
@@ -161,14 +164,18 @@ export function pointerDown(ed, [sx, sy], e) {
     if (!touch) { finishWindow(ed, ed.r.toWorld(sx, sy), !!e.shiftKey); return true; }
     if (!ed.selWin.force) dropWindow(ed); // seçenekle istenen pencerenin karşı köşesi dokunuş bitince verilir (click)
   }
-  if (!touch && SO.methodClick(ed, ed.r.toWorld(sx, sy))) return true;
+  if (!touch && !dragRect(ed) && SO.methodClick(ed, ed.r.toWorld(sx, sy))) return true;
   return false;
 }
+/** W/C/BOX ilk köşe istemi: PICKDRAG 1/2'de basılı sürüklemek de pencereyi çizer; bırakınca karar verilir (pointerUp) */
+const dragRect = (ed) => { const m = sv('PICKDRAG') >= 1 ? SO.methodOf(ed) : null; return m?.k === 'rect' ? m : null; };
 export function beginDrag(ed, [sx, sy], e) {
   const touch = e.pointerType === 'touch';
   const w = ed.r.toWorld(sx, sy);
   const on = pickCandidates(ed, w[0], w[1], ed.tol(6)).length > 0;
   const pa = sv('PICKAUTO');
+  const rect = touch ? null : dragRect(ed);
+  if (rect) return { kind: 'select', start: [sx, sy], cur: [sx, sy], w: [w[0], w[1]], shift: !!e.shiftKey, touch, on, canBox: true, box: false, canLasso: false, rect, force: rect.force };
   const canBox = !touch && sv('PICKDRAG') >= 1 && !!(pa & 1) && (!on || !!(pa & 2));
   return {
     kind: 'select', start: [sx, sy], cur: [sx, sy], w: [w[0], w[1]], shift: !!e.shiftKey, touch, on,
@@ -217,6 +224,12 @@ export function cycleLasso(ed) {
 /** Sol tuş bırakıldı (d: biten 'select' sürüklemesi) */
 export function pointerUp(ed, d, p, e = {}) {
   const shift = d.shift || !!e.shiftKey;
+  if (d.rect) {
+    if (SO.methodOf(ed) !== d.rect) return; // sürüklerken istem değişti (Enter, seçenek)
+    if (d.box || movedPx(d, p)) { SO.dropMethod(ed); applyWindow(ed, d.w, ed.r.toWorld(p[0], p[1]), shift, d.force); }
+    else if (sv('PICKDRAG') === 2) SO.methodClick(ed, d.w); // yerinde tık: ilk köşe; PICKDRAG 1'de pencere yalnız sürüklenir
+    return;
+  }
   if (d.lasso) {
     lassoMove(ed, d, p, 0);
     SO.showPrompt(ed);
@@ -313,7 +326,7 @@ export const cyclingOn = () => sv('SELECTIONCYCLING') > 0;
 
 // ---------------------------------------------------------------- PICKFIRST
 /** Kendi "Nesneleri seçin" istemi olmayıp ön seçimi okuyan komutlar: PICKFIRST 0 iken ön seçim yok sayılır */
-const READS_PICKSET = new Set(['area', 'stretch', 'matchprop', 'overkill']);
+const READS_PICKSET = new Set(['area', 'matchprop', 'overkill']);
 /**
  * Ön seçimi kullanmayan çizim, düzenleme, ölçü ve sorgu komutları: başlayınca seçim bırakılır (AutoCAD). Liste açıktır:
  * burada olmayan komut seçime dokunmaz, çünkü eklenti komutlarının çoğu ön seçimi kendisi okur. Buraya ad eklemeden önce
@@ -363,10 +376,10 @@ const WHOLE = [-Infinity, -Infinity, Infinity, Infinity];
 /**
  * ESNET ön seçimle: kesişen pencereyle seçilen nesne kendi penceresiyle esnetilir (çizim o zamandan beri değişmediyse);
  * tek tek ya da soldan sağa pencereyle seçilen nesne bütün olarak taşınır (AutoCAD).
- * Dönüş: {win, ids, winOf(kimlik) → kutu} | null → normal istem
+ * Dönüş: {win, ids, winOf(kimlik) → kutu} | null → seçim yok ya da eskidi: komut nesneleri sorar
  */
 export function stretchPickset(ed) {
-  if (!ed.sel.size || !sv('PICKFIRST')) return null;
+  if (!ed.sel.size) return null;
   const ids = [...ed.sel], pw = ed.pickWindow;
   if (pw && pw.doc === ed.doc && ids.some((id) => pw.boxes.has(id))) {
     if (pw.mark !== ed.doc.undoStack?.at(-1)) return null; // geometri değişti: eski pencere güvenilmez
@@ -404,7 +417,7 @@ export function drawSelectionOverlay(ctx, r, ed) {
     for (const q of m.pts) { const [x, y] = r.toScreen(q[0], q[1]); ctx.strokeRect(x - 3.5, y - 3.5, 7, 7); }
     ctx.restore();
   } else if (m?.pts?.length) drawPoly(ctx, r, m.cur ? [...m.pts, m.cur] : m.pts, { wpoly: 'window', cpoly: 'crossing', fence: 'fence' }[m.k]);
-  else if (d?.kind === 'select' && d.box) { a = r.toScreen(d.w[0], d.w[1]); b = d.cur; }
+  else if (d?.kind === 'select' && d.box) { a = r.toScreen(d.w[0], d.w[1]); b = d.cur; force = d.force; }
   else if (idle && windowActive(ed)) { force = ed.selWin.force; a = r.toScreen(ed.selWin.a[0], ed.selWin.a[1]); b = r.toScreen(ed.selWin.cur[0], ed.selWin.cur[1]); }
   if (a) {
     const crossing = isCrossing(a, b, force), col = sv(crossing ? 'CROSSINGAREACOLOR' : 'WINDOWAREACOLOR');

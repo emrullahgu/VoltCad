@@ -5,7 +5,7 @@
 //   key     isteme bağlı anahtar (pendingCommand adı | lispSelect nesnesi | araç spec'i); eşleşmezse oturum geçersizdir
 //   spec    komut satırındaki istem (anahtar sözcükler gizli: AutoCAD "Select objects:" yazar, seçenekleri "?" listeler)
 //   mode    'add' | 'remove'  ·  single: SIngle  ·  hist: Undo için [{added, removed}]
-//   method  süren alt istem {k: 'rect'|'fence'|'wpoly'|'cpoly'|'group'|'multiple', pts, spec, force}
+//   method  süren alt istem {k: 'rect'|'fence'|'wpoly'|'cpoly'|'group'|'multiple', pts, spec, force, shift}
 //   outer   aracın seçim isteminden önceki seçim (istem bitince geri gelir)
 // Pencerenin karşı köşe isteminde Çit/PÇokgen/KÇokgen komut yokken de yazılabilir: o zaman oturum 'idle' anahtarlıdır.
 import { t } from './i18n.js';
@@ -29,7 +29,7 @@ const kw = (id) => SELECT_KW.find((k) => k.key.toLowerCase() === id);
 const CORNER_KW = [kw('fence'), kw('wpolygon'), kw('cpolygon')];
 const UNDO_KW = [{ key: 'Undo', tr: 'Geri al' }];
 /** Bilinen komutların istem başlığı (AutoCAD: "MOVE Select objects:") */
-const TITLES = { move: () => t('TAŞI'), copy: () => t('KOPYALA'), rotate: () => t('DÖNDÜR'), scale: () => t('ÖLÇEKLE'), mirror: () => t('AYNALA') };
+const TITLES = { stretch: () => t('UZAT-TAŞI'), move: () => t('TAŞI'), copy: () => t('KOPYALA'), rotate: () => t('DÖNDÜR'), scale: () => t('ÖLÇEKLE'), mirror: () => t('AYNALA') };
 
 // ---------------------------------------------------------------- oturum
 /** Aracın isteminde nesne seçiliyor mu (inputKind: 'selection') */
@@ -91,6 +91,12 @@ export function currentSpec(ed) {
   if (ss.mode !== 'remove') return ss.spec;
   return (ss.removeSpec ||= makeSpec(t('Seçimden çıkarılacak nesneleri seçin'), { keywords: ss.keywords, hideKeywords: true, inputKind: 'selection', title: ss.spec.title }));
 }
+/** Yazılan girdi komut adı değil, etkin istemin yanıtı mı. Boşta açık pencerede yalnız Çit/PÇokgen/KÇokgen ve köşe yanıttır */
+export function answersPrompt(ed, str) {
+  if (ed.tool || isSelecting(ed)) return true;
+  if (SEL.windowActive(ed)) return !!((!ed.selWin.force && matchKeyword(str, CORNER_KW)) || ed.parsePoint(str));
+  return !!methodOf(ed);
+}
 export function showPrompt(ed) {
   const s = currentSpec(ed);
   if (s) ed.app.prompt?.(s.text, s); else ed.app.prompt?.(t('Komut:'));
@@ -144,11 +150,13 @@ const editable = (doc, id) => { const it = doc.items.get(id); return !!it && doc
 export function savePrevious(ed, ids) { const a = [...(ids || [])]; if (a.length) ed.prevSel = { doc: ed.doc, ids: a }; }
 /** Önceki seçim kümesi (aynı uzayda, hâlâ var olanlar) */
 export const previousIds = (ed) => (ed.prevSel?.doc === ed.doc ? ed.prevSel.ids.filter((id) => ed.doc.items.has(id)) : []);
-/** En son oluşturulan görünür nesne */
-export function lastId(doc) {
-  const o = doc.order;
-  for (let i = o.length - 1; i >= 0; i--) if (editable(doc, o[i])) return o[i];
-  return null;
+/** Kimlikler artan sırayla verilir ve geri al/yinele'de korunur: en büyük kimlik en yeni nesnedir (doc.order çizim sırasıdır, DRAWORDER değiştirir) */
+export const byCreation = (doc) => [...doc.items.keys()].sort((a, b) => a - b);
+/** En son oluşturulan görünür nesne. locked: kilitli katmandakiler de sayılır (ssget "L") */
+export function lastId(doc, { locked = false } = {}) {
+  let best = null;
+  for (const [id, it] of doc.items) if ((best == null || id > best) && (locked ? doc.isVisible(it) : editable(doc, id))) best = id;
+  return best;
 }
 /** ALL: donuk ve kilitli katmanlardakiler dışında hepsi — kapalı katmandakiler dahil (AutoCAD) */
 export const allIds = (doc) => doc.order.filter((id) => { const L = doc.layers.get(doc.items.get(id)?.e.layer); return !(L?.frozen || L?.locked); });
@@ -200,7 +208,7 @@ function finishMethod(ed) {
     const ids = [...new Set(m.pts.flatMap(([x, y]) => SEL.pickCandidates(ed, x, y, ed.tol(6)).slice(0, 1)))];
     say(ed, t('{n} nokta seçildi, {found} nesne bulundu', { n: m.pts.length, found: ids.length }));
     if (ids.length) SEL.commitPick(ed, ids);
-  } else if (POLY[m.k] && m.pts.length > 1) SEL.applyPoly(ed, m.pts, POLY[m.k]);
+  } else if (POLY[m.k] && m.pts.length > 1) SEL.applyPoly(ed, m.pts, POLY[m.k], m.shift);
 }
 
 /** Tuval tıklaması alt isteme gider. Dönüş: işlendi mi */
@@ -240,9 +248,9 @@ export function input(ed, str) {
   if (SEL.windowActive(ed) && (!ed.tool || isSelecting(ed))) {
     const id = ed.selWin.force ? null : matchKeyword(str, CORNER_KW)?.id;
     if (id) { // örtük pencere çite/çokgene döner: ilk köşe ilk noktadır
-      const a = ed.selWin.a;
+      const { a, shift } = ed.selWin;
       ed.selWin = null;
-      setMethod(ed, { k: { fence: 'fence', wpolygon: 'wpoly', cpolygon: 'cpoly' }[id], pts: [a] });
+      setMethod(ed, { k: { fence: 'fence', wpolygon: 'wpoly', cpolygon: 'cpoly' }[id], pts: [a], shift });
       return true;
     }
     if (SEL.typedCorner(ed, str)) return true;

@@ -13,7 +13,7 @@ import { registry as EXT } from './ext-api.js';
 import { t } from './i18n.js';
 import { SELECT_KW, allIds, lastId, groupIds } from './selectobj.js'; // Ü3.2
 import { matchKeyword } from './prompt.js';
-import { polySelect } from './selectgeom.js';
+import { polySelect, ptsBox } from './selectgeom.js';
 import { pgpState, lookupDefault, upName } from './cmdline/pgp.js'; // Ü1.3
 
 const D2R = Math.PI / 180;
@@ -125,14 +125,21 @@ export class CommandEngine {
     return String(tk);
   }
 
-  /** Seçim istemi: etkileşimli istemle aynı seçenekler (src/selectobj.js) — W, C, BOX, F, WP, CP, G, ALL, L, P, A, R, U, SI… */
+  /**
+   * Seçim istemi: etkileşimli istemle aynı seçenekler (src/selectobj.js) — W, C, BOX, F, WP, CP, G, ALL, L, P, A, R, U, SI…
+   * Dönüş: kimlikler; .areas: kesişen pencere/çokgenle seçilenler (Map kimlik → kutu) — ESNET kullanır.
+   */
   async selection() {
-    const ids = new Set(), hist = [];
+    const ids = new Set(), hist = [], areas = new Map();
     let mode = 'add', single = false;
-    const put = (list) => {
+    const put = (list, area = null) => {
+      if (mode === 'add') {
+        if (area) for (const id of list) { areas.delete(id); areas.set(id, area); }
+        for (const [id, a] of list.areas || []) { areas.delete(id); areas.set(id, a); } // ekranda yapılan seçim
+      }
       const l = list.filter((id) => (mode === 'remove') === ids.has(id));
       if (l.length) hist.push({ l, mode });
-      for (const id of l) if (mode === 'remove') ids.delete(id); else ids.add(id);
+      for (const id of l) if (mode === 'remove') { ids.delete(id); areas.delete(id); } else ids.add(id);
       return list.length > 0;
     };
     const at = (p) => { const id = this.ed.hitTest(p[0], p[1], this.ed.tol(8)); return id == null ? [] : [id]; };
@@ -153,15 +160,15 @@ export class CommandEngine {
           case 'last': { const l = lastId(this.doc); got = put(l == null ? [] : [l]); break; }
           case 'previous': got = put(this.host.prevSelection || []); break;
           case 'all': got = put(allIds(this.doc)); break;
-          case 'window': got = put(await this.boxOf(() => false)); break;
-          case 'crossing': got = put(await this.boxOf(() => true)); break;
-          case 'box': got = put(await this.boxOf((p, q) => q[0] < p[0])); break;
+          case 'window': got = put(...await this.boxOf(() => false)); break;
+          case 'crossing': got = put(...await this.boxOf(() => true)); break;
+          case 'box': got = put(...await this.boxOf((p, q) => q[0] < p[0])); break;
           case 'fence': got = put(polySelect(this.doc, await path(), 'fence')); break;
           case 'wpolygon': got = put(polySelect(this.doc, await path(), 'window')); break;
-          case 'cpolygon': got = put(polySelect(this.doc, await path(), 'crossing')); break;
+          case 'cpolygon': { const poly = await path(); got = put(polySelect(this.doc, poly, 'crossing'), Object.assign(ptsBox(poly), { poly })); break; }
           case 'group': { const n = await this.text(t('Grup adını girin')), g = groupIds(this.doc, n); if (!g) throw new LispError(t('Grup bulunamadı: {name}', { name: n })); got = put(g); break; }
           case 'add': case 'remove': mode = id; break;
-          case 'undo': { const h = hist.pop(); for (const x of h?.l || []) if (h.mode === 'remove') ids.add(x); else ids.delete(x); break; }
+          case 'undo': { const h = hist.pop(); for (const x of h?.l || []) if (h.mode === 'remove') ids.add(x); else { ids.delete(x); areas.delete(x); } break; }
           case 'single': single = true; break;
           case 'auto': case 'multiple': case 'subobject': case 'object': break;
           default: got = put(at(this.parsePoint(tk)));
@@ -171,11 +178,13 @@ export class CommandEngine {
     }
     const out = [...ids].filter((id) => this.doc.items.has(id));
     this.host.prevSelection = out;
+    if (areas.size) out.areas = areas;
     return out;
   }
   async boxOf(crossing) {
     const p = await this.point(), q = await this.point(p);
-    return this.ed.boxSelect([Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])], crossing(p, q));
+    const box = [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])], c = crossing(p, q);
+    return [this.ed.boxSelect(box, c), c ? box : null];
   }
 
   props() { return this.ed.newEntityProps(); }

@@ -227,7 +227,9 @@ test('ESNET ön seçimle: kesişen pencere uçları esnetir; tek tek seçilen b�
   T.click(250, 120); T.click(150, 80);
   T.doc.addEntities('x', [line(0, 0, 1, 1)]);
   T.ed.run('S');
-  assert.equal(T.ed.tool.win, null);
+  assert.equal(T.ed.tool, null);
+  assert.equal(T.ed.pendingCommand, 'stretch');
+  assert.deepEqual(T.sel(), []);
 });
 
 test('SELECTIONPREVIEW: bit 1 boşta, bit 2 seçim isteminde', () => {
