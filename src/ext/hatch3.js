@@ -386,7 +386,8 @@ registerAction('hatchtoback', (ed) => { const n = hatchToBack(ed.doc); msg(ed, n
 registerMenuItem({ label: t('Çizim sırası…'), kbd: 'DRAWORDER', run: () => getHost().editor.run('CIZIMSIRASI') });
 
 // ================================================================ arayüz kurulumu
-registerInit((H) => {
+/** Arayüz kurulumu (registerInit; sınamalarda sahte ana makineyle çağrılır) */
+export function installHatch3(H) {
   const app = H.app, ed = H.editor;
   if (!app || !ed?.run) return;
   // araç çubuğundaki Alta / Üste düğmeleri: geri alınabilir sıra değişikliği
@@ -408,6 +409,7 @@ registerInit((H) => {
     if (name === 'hatch' && app.inLayout) { startTool(ed, 'hatch', hatchTool); return undefined; }
     return prevRun(cmdRaw);
   };
-});
+}
+registerInit(installHatch3);
 
 export const _test = { DO_KEYS, TF_KEYS, settingsKey };

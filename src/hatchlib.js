@@ -159,12 +159,13 @@ export function paletteEntries({ user = null, category = 'ALL', query = '' } = {
   for (const p of BUILTIN_PATTERNS.values()) m.set(p.name, p);
   for (const p of LIBRARY_PATTERNS.values()) if (!m.has(p.name)) m.set(p.name, p);
   for (const p of user?.values?.() || []) m.set(p.name, p);
-  const q = String(query || '').trim().toLocaleUpperCase('tr-TR');
+  const q0 = String(query || '').trim(), qs = [...new Set([q0.toUpperCase(), q0.toLocaleUpperCase('tr-TR')])];
   const out = [];
   for (const p of m.values()) {
     const cat = patternCategory(p.name, { user });
     if (category && category !== 'ALL' && cat !== category) continue;
-    if (q && !p.name.includes(q) && !String(p.desc || '').toLocaleUpperCase('tr-TR').includes(q)) continue;
+    const desc = String(p.desc || '').toLocaleUpperCase('tr-TR');
+    if (q0 && !qs.some((q) => p.name.includes(q) || desc.includes(q))) continue;
     out.push({ name: p.name, desc: p.desc || '', cat, pattern: p });
   }
   const order = { SOLID: 0, ANSI: 1, ISO: 2, GENEL: 3, VOLTCAD: 4, USER: 5 };
@@ -224,6 +225,12 @@ export function previewSegments(rings, f, { pxPerUnit = 1, minPx = 3, maxSegs = 
   if (!usable.length) return { segs: [], dense: lines.length > 0 };
   const segs = patternSegments(rr, usable, { maxLines: 4000, maxSegs: maxSegs + 1 });
   if (segs.length > maxSegs) return { segs: segs.slice(0, maxSegs), dense: true };
+  if (!segs.length) { // aile çizgi sınırını (4000) aştıysa çok sık: önizleme dolgu tonuyla; alan desenden küçükse boş
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const r of rr) for (let i = 0; i < r.length; i += 2) { x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); y0 = Math.min(y0, r[i + 1]); y1 = Math.max(y1, r[i + 1]); }
+    const step = Math.min(...usable.map((l) => { const a = l.angle || 0; return Math.abs(-Math.sin(a) * (l.offset?.x || 0) + Math.cos(a) * (l.offset?.y || 0)); }));
+    return { segs, dense: Math.hypot(x1 - x0, y1 - y0) / step > 4000 };
+  }
   return { segs, dense: usable.length < lines.length };
 }
 
