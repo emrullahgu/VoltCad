@@ -76,7 +76,7 @@ ayrı bir işçide bellek, yığın ve askı sınırıyla çalışır. Kullanıc
 | Bir blok eklemesi 1 milyondan çok çizim öğesi üretiyor (iç içe bloklar, dev MINSERT) | Yalnız görünüm ve çıktı kısalır, uyarı verilir. Nesne belgede ve DXF kaydında tamdır. PARÇALA (EXPLODE) böyle bir nesneyi değiştirmez. |
 | Belge toplamı 12 milyon çizim öğesini aşıyor | Sonraki blok eklemeleri en çok 200 öğeyle çizilir, uyarı verilir. |
 | XLSX sayfası çok seyrek ya da çok büyük | Excel sınırı (1 048 576 satır, 16 384 sütun) dışındaki hücre yok sayılır. 20 milyondan çok boş dolgu hücresi gerekiyorsa dosya hata iletisiyle reddedilir. |
-| Zip / .vcad / GLDF / L3D içinde bomba ya da özel ad | Girdi sayısı, girdi boyu ve toplam boy sınırlıdır. `__proto__` adlı girdi açılmaz. Girdiler diske yazılmadığından `../` yolları etkisizdir. |
+| Zip / .vcad / GLDF / L3D içinde bomba ya da özel ad | Girdi sayısı, girdi boyu ve toplam boy sınırlıdır. `__proto__` adlı girdi açılmaz. Bu arşivlerin girdileri diske yazılmadığından `../` yolları etkisizdir; eklenti kurulumu hedef klasörü ayrıca denetler. |
 
 Elle uzun koşu: `npm run fuzz -- --iters 20000 --seed 7` (seçenekler `tools/fuzz.mjs` başındadır). Bulgu çıkarsa ileti
 `hedef:tohum:sıra` üçlüsünü verir; `npm run fuzz -- --repro <üçlü>` aynı durumu yeniden çalıştırır. LibreDWG'nin (WASM) kendi

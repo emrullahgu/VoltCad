@@ -11,7 +11,7 @@ import { sampleIfc } from '../src/ifc/sample.js';
 import { unzipLimited } from '../src/zipsafe.js';
 import { decodeVcad } from '../src/vcadfile.js';
 import { parseR2000 } from '../src/dwg/inplace/r2000file.js';
-import { decompress2004, parseR2004, R2004_MAX_BYTES } from '../src/dwg/inplace/r2004file.js';
+import { decompress2004, parseR2004, pageChecksum, R2004_MAX_BYTES } from '../src/dwg/inplace/r2004file.js';
 import { crc16 } from '../src/dwg/bits.js';
 import { writeXlsx, readWorkbook } from '../src/xlsx.js';
 import { parseXml, readBmecat } from '../src/catalog-import.js';
@@ -108,6 +108,7 @@ test('DWG R2000: nesne kaydının MS boyu dev olsa da CRC denetimi dosya sonunda
 test('DWG R2004: açılmış boy alanı sınırı aşarsa decompress2004 ayırmadan önce hata verir', () => {
   assert.throws(() => decompress2004(new Uint8Array(8), 0xFFFFFFFF), /boy sınırı/);
   assert.throws(() => decompress2004(new Uint8Array(8), R2004_MAX_BYTES + 1), /boy sınırı/);
+  assert.equal(quick(200, () => pageChecksum(0, new Uint8Array(64), 0, 4e9)), pageChecksum(0, new Uint8Array(64))); // bozuk csize dosya sonunda durur
   assert.equal(parseR2004(sample('example_2018.dwg')).sections.length > 0, true); // gerçek dosya etkilenmez
 });
 
