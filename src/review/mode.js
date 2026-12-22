@@ -43,6 +43,8 @@ export const REVIEW_ALLOW = Object.freeze([
   'snapcmd', 'gridcmd', 'orthocmd', // Ü1.8: SNAP / GRID / ORTHO — imleç yardımcısı (geometriye dokunmaz)
   // uygulama (belge dışı)
   'vcversion', 'shortcuts', 'helpsearch', 'privacy', 'language', 'perfworkerinfo', 'pwastatus', 'pwainstall', 'pwaupdate',
+  // Ü6 hesap-yetki: Hakkında (GPL bildirimi, kaynak bağlantısı) ve lisans durumu yalnız gösterir, ağa çıkmaz
+  'about', 'licensestatus',
   // bu birim (VCREVIEW değişken adı yazılarak da moddan çıkılabilsin: VCREVIEW → 0)
   'reviewmode', 'sv_vcreview',
 ]);
@@ -270,6 +272,8 @@ export const REVIEW_DENY = Object.freeze([
   'dxfuid',
   // vfdload.js
   'vfdload', 'vfdloadcsv',
+  // Ü6 hesap-yetki (src/ext/license.js): hesap sunucusuna ağ isteği gönderir (giriş, ekip daveti) ya da ayar yazar
+  'account', 'teamadmin', 'teamjoin', 'accountdev',
   // xref.js
   'xrefpalette', 'xrefreload', 'xrefunload', 'xrefdetach', 'xrefbind', 'xrefcmd', 'xclip',
   // eklenti eylem/araçları (takma adsız)

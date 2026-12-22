@@ -58,6 +58,10 @@
     "asarUnpack": [
       "dist/wasm/occt/**"
     ],
+    "extraResources": [
+      "NOTICE",
+      "LICENSE"
+    ],
     "fileAssociations": [
       {
         "ext": "vcad",

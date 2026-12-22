@@ -775,3 +775,34 @@ export function filePlatform() { return registry.filePlatform || null; }
 //   promptTool(ed, {start(tool), preview?, base?, cancel?…}) → onPoint/onValue/finish geçerli isteme giden araç
 //   matchKeyword(input, keywords) → ortak seçenek ayrıştırıcı (AutoCAD kısaltması/önek + Türkçe + takma ad + _evrensel)
 export { prompt as toolPrompt, promptTool, matchKeyword, readInput, makeSpec } from './prompt.js';
+
+// --- Ürünleşme Ü6: hesap-yetki ---
+// Hesap, abonelik kademeleri ve özellik bayrakları (src/license/*, src/ext/license.js, electron/ipc/license.cjs, server/;
+// docs/features/hesap-yetki.md). Özellik anahtarları src/license/plans.js FEATURES ('elec.calc', 'data.catalog', 'ai.quota',
+// 'cloud.storage', 'team.cloud' …). Kip 'off' (hesap sunucusu yapılandırılmamış topluluk derlemesi) iken her özellik açıktır.
+//   hasFeature(f) → bool                       eşzamanlı karar (imzası doğrulanmış yetki belirtecinden)
+//   requireFeature(f, {label?}) → Promise<bool> yetkisizse yükseltme / deneme penceresi; strict kipte false, honor kipte
+//                                               kullanıcı "Yine de devam et" derse true
+//   proBadge(f) → HTMLElement | null           "PRO" / "TEAM" rozeti (özellik açıksa ya da kip kapalıysa null)
+//   licenseState() → {mode, plan, features, status, offline, trial, seat, watermark, …} | null
+//   onLicenseChange(fn) → çıkış işlevi
+//   registerFeatureCommand(f, ['ickomut', …]) → çıkış işlevi   komut satırı / araç çubuğu kapısı ve PRO rozeti için
+//   setLicenseApi(api)                         (src/ext/license.js kurar)
+let licenseApi = null;
+const pendingFeatureCommands = [];
+export function setLicenseApi(api) {
+  licenseApi = api || null;
+  if (licenseApi) for (const [f, names, box] of pendingFeatureCommands.splice(0)) box.off = licenseApi.registerFeatureCommand(f, names);
+}
+export function hasFeature(f) { return licenseApi ? licenseApi.hasFeature(f) : true; }
+export function requireFeature(f, opts = {}) { return licenseApi ? licenseApi.requireFeature(f, opts) : Promise.resolve(true); }
+export function proBadge(f) { return licenseApi ? licenseApi.proBadge(f) : null; }
+export function licenseState() { return licenseApi ? licenseApi.state() : null; }
+export function onLicenseChange(fn) { return licenseApi ? licenseApi.onChange(fn) : () => {}; }
+export function registerFeatureCommand(f, names) {
+  if (licenseApi) return licenseApi.registerFeatureCommand(f, names);
+  const box = { off: null };
+  const rec = [f, names, box];
+  pendingFeatureCommands.push(rec);
+  return () => { const i = pendingFeatureCommands.indexOf(rec); if (i >= 0) pendingFeatureCommands.splice(i, 1); box.off?.(); };
+}

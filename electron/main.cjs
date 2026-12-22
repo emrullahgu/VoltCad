@@ -343,6 +343,7 @@ const STATIC_IPC = [
   ['occt.cjs', () => require('./ipc/occt.cjs')],
   ['secrets.cjs', () => require('./ipc/secrets.cjs')],
   ['savesafe.cjs', () => require('./ipc/savesafe.cjs')],
+  ['license.cjs', () => require('./ipc/license.cjs')], // Ü6: hesap ve yetki (şifreli önbellek, RFC 8252 loopback)
 ];
 for (const [file, load] of STATIC_IPC) {
   try {
