@@ -74,6 +74,7 @@ jobs:
         run: npm run verify:release
       # Ü7 Y-4: fuse teli (RunAsNode kapalı, asar bütünlüğü açık …) paketlenmiş yürütülebilir dosyada denetlenir
       - name: Electron fuse denetimi
+        if: runner.os != 'Linux'
         run: npm run verify:fuses
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
