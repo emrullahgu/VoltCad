@@ -842,6 +842,7 @@ export function registerFeatureCommand(f, names) {
   const rec = [f, names, box];
   pendingFeatureCommands.push(rec);
   return () => { const i = pendingFeatureCommands.indexOf(rec); if (i >= 0) pendingFeatureCommands.splice(i, 1); box.off?.(); };
+}
 // --- Ürünleşme Ü6.9: bulut-depo ---
 // Bulut proje deposu (src/cloud/*, src/ext/cloud.js, server/storage; docs/features/cloud.md). Bulut istekleri çıkış
 // kapısından geçer (hedef 'voltcad-cloud'); yetki, hesap servisinin imzaladığı yetki belirteciyle (Ü6.2) sağlanır.
