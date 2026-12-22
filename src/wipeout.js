@@ -8,6 +8,9 @@
 // VoltCAD'de oluşturulan maskeler AutoCAD/ezdxf gibi 1×1 piksellik görüntüdür: u = (genişlik, 0), v = (0, yükseklik),
 // sınır noktaları −0,5…+0,5 aralığına normalleştirilir ve çokgen ilk noktası tekrarlanarak kapatılır.
 
+import { writeClip } from './raster/dxfimage.js';
+import { keyholePath } from './raster/image.js';
+
 /** Maskenin dünya koordinatlı kapalı halkası [x0,y0,x1,y1,...] (kapanış noktası tekrarlanmaz) veya null */
 export function wipeoutRing(e) {
   const o = e.position || e.insertionPoint, u = e.uPixel || e.uVector, v = e.vPixel || e.vVector;
@@ -22,6 +25,7 @@ export function wipeoutRing(e) {
   const last = path[path.length - 1];
   if (path.length > 3 && last[0] === path[0][0] && last[1] === path[0][1]) path = path.slice(0, -1);
   if (path.length < 3) return null;
+  if (e.clipMode === 1 && e.clipping !== 0 && e.clipping !== false) path = keyholePath(W, H, path); // Ü2.4: ters kırpma — sınırın dışı örtülür
   const out = [];
   for (const [px, py] of path) {
     const a = px + 0.5, b = H - py - 0.5;
@@ -67,18 +71,13 @@ export function wipeoutDxfWriter(e, owner, w) {
   if (e.type !== 'WIPEOUT') return false;
   const o = e.position || e.insertionPoint, u = e.uPixel || e.uVector, v = e.vPixel || e.vVector;
   if (!o || !u || !v || !wipeoutRing(e)) return false;
-  let path = (e.clippingBoundaryPath || []).map((p) => ({ x: p.x, y: p.y }));
-  let type = e.clippingBoundaryType === 1 || path.length === 2 ? 1 : 2;
-  if (e.clipping === 0 || e.clipping === false || path.length < 2) { const W = e.imageSize?.x || 1, H = e.imageSize?.y || 1; path = [{ x: -0.5, y: -0.5 }, { x: W - 0.5, y: H - 0.5 }]; type = 1; }
-  if (type === 2) { const a = path[0], b = path[path.length - 1]; if (a.x !== b.x || a.y !== b.y) path.push({ ...a }); }
-  const out = w.out;
+  const out = w.out, at = out.a.length;
   w.common('WIPEOUT', e, owner, 'AcDbWipeout');
   out.i(90, 0);
   out.pt(10, o); out.pt(11, u); out.pt(12, v);
   out.f(13, e.imageSize?.x || 1); out.f(23, e.imageSize?.y || 1);
-  out.raw(340, '0'); out.i(70, 7); out.i(280, 1); out.i(281, 50); out.i(282, 50); out.i(283, 0); out.raw(360, '0');
-  out.i(71, type); out.i(91, path.length);
-  for (const p of path) { out.f(14, p.x); out.f(24, p.y); }
+  out.raw(340, '0'); out.i(70, (e.flags ?? 7) | 4); out.i(280, 1); out.i(281, e.brightness ?? 50); out.i(282, e.contrast ?? 50); out.i(283, e.fade ?? 0); out.raw(360, '0');
+  writeClip(out, e, out.a[at], { always: true }); // Ü2.4: ters kırpma (290) görünümü de korunur
   const st = dxfState.get(w) || { count: 0, frame: false };
   st.count++; if (e._frame !== false) st.frame = true;
   dxfState.set(w, st);
