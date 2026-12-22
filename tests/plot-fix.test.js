@@ -242,10 +242,10 @@ test('adlandırılmış sayfa ayarı türü: eklenen ayar açık sekmenin türü
   const doc = new CadDocument(); doc.load(db(), 'a.dwg');
   const { dlg, host } = makeHost(doc);
   setDocPageSetups(doc, { named: { PT: { paper: 'A2', area: 'extents', model: false } }, current: {} });
-  host.app.plotDialog(); // model sekmesi: "Ekle…" iki tıklamalıdır (ad alanı açılır, sonra eklenir)
-  dlg().f.button('Ekle…').click(); dlg().f.button('Ekle…').click();
-  const added = Object.keys(doc._pageSetups.named).find((n) => n !== 'PT');
-  assert.equal(doc._pageSetups.named[added].model, true);
+  host.app.plotDialog(); // model sekmesi
+  dlg().f.find((e) => e.placeholder === 'Ayar adı').value = 'M1';
+  dlg().f.button('Ekle…').click();
+  assert.equal(doc._pageSetups.named.M1.model, true);
   dlg().f.button('İptal').click();
   plot.pageSetupManager(host);
   const list = dlg().f.find((e) => e.tag === 'select');
