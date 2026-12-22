@@ -153,3 +153,17 @@ test('4: kaydı aynı kalan varlığın değişken XDATA adı ret nedeni değild
   const ok = await quiet(() => saveInplace(src, mod, { lib: flakyLib(L, '8B', 3, junk) })); assert.ok(ok.ok, ok.problems?.join());
   const no = await quiet(() => saveInplace(src, mod, { lib: flakyLib(L, '8B', 3, (e) => { e.xdata = []; }) })); assert.equal(no.ok, false);
 });
+
+test('Ctrl+S işleyicisi varsayılan kapalıdır (DWGCTRLS = 0): penceresiz false döner; 1 iken DWG yoluna girer', async () => {
+  const { registry, runSaveHandlers, setHost, getSysvar, setSysvar } = await import('../src/ext-api.js');
+  await import('../src/ext/dwginplace.js');
+  const doc = new CadDocument(), dialogs = [];
+  doc._dwgSrc = { version: 'AC1032', bytes: new Uint8Array(8) };
+  const inits = registry.inits; registry.inits = [];
+  setHost({ app: { fileName: 'a.dwg', filePath: 'C:/x/a.dwg' }, doc, modelDoc: doc, h: () => ({}), toast() {}, project: () => ({}), openDlg: async () => { dialogs.push(1); return null; } });
+  registry.inits = inits;
+  assert.equal(getSysvar('DWGCTRLS'), 0);
+  assert.equal(await runSaveHandlers({ saveAs: false }), false); assert.equal(dialogs.length, 0);
+  setSysvar('DWGINPLACE', 0); setSysvar('DWGCTRLS', 1); // yerinde kayıt kapalı → yedek seçenekler penceresi: işleyici devrede demektir
+  try { assert.equal(await runSaveHandlers({ saveAs: false }), true); assert.equal(dialogs.length, 1); } finally { setSysvar('DWGCTRLS', 0); setSysvar('DWGINPLACE', 1); }
+});

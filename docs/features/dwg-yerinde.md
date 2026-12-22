@@ -19,8 +19,10 @@ PoC raporu `docs/arastirma/2026-12-21-dwg-poc.md`.
 | `DWGSAVEBACK` | `DWGYERINDE`, `DWGGERIKAYDET` | Çizimi özgün DWG sürümüyle yerinde kaydeder; yapılamazsa nedenini gösterir ve yedek yazıcıyı önerir |
 
 - Menü: **Dışa aktar ▾ → DWG — özgün sürümle kaydet (yerinde)…**
-- `Ctrl+S` / Farklı kaydet: DWG'den açılan çizimde bu yol varsayılandır (bağlantı noktası aşağıda, §Bağlantı).
-- Sistem değişkeni `DWGINPLACE` (kullanıcı kapsamı, varsayılan `1`): `0` yerinde kaydı kapatır, her zaman yedek yazıcı kullanılır.
+- `Ctrl+S` / Farklı kaydet: yalnız `DWGCTRLS = 1` iken bu yolu kullanır (kullanıcı kapsamı, varsayılan `0`; bağlantı noktası aşağıda, §Bağlantı).
+  Varsayılan, çıktılar AutoCAD / ODA'da denetlenene kadar kapalı kalır. `0` iken pencere açılmaz, mevcut DXF kaydı sürer.
+- Sistem değişkeni `DWGINPLACE` (kullanıcı kapsamı, varsayılan `1`): `0` yerinde kaydı kapatır, her zaman yedek yazıcı kullanılır
+  (`DWGSAVEBACK` yedek seçenekler penceresini açar).
 - Kapatma anahtarı (geliştirici): `localStorage['voltcad.dwgInplace'] = '0'` ya da Node'da `VOLTCAD_DWG_INPLACE=0`.
 - Masaüstünde dosya, kullanıcının açtığı `.dwg` yoluna pencere açılmadan yazılır (`ISAVEBAK` açıksa önce `.bak` yedeği alınır,
   yazım atomiktir). Sürükle-bırakla açılan çizimde yol bilinmez, dosya adı sorulur. Farklı kaydet belgeyi yeni dosyaya taşır:
@@ -128,7 +130,7 @@ kayda gitmesi için `src/main.js` `saveDxf()` başına tek satır eklenmelidir:
 if (format !== 'r12' && await runSaveHandlers({ saveAs, format })) return; // Ü2.6: DWG yerinde kayıt (src/ext/dwginplace.js)
 ```
 
-(`runSaveHandlers` `src/ext-api.js`'ten içe aktarılır.) İşleyici yalnız DWG'den açılmış ve adı `.dwg` olan çizimde devreye
+(`runSaveHandlers` `src/ext-api.js`'ten içe aktarılır.) İşleyici yalnız `DWGCTRLS = 1` iken, DWG'den açılmış ve adı `.dwg` olan çizimde devreye
 girer; kullanıcı yedek seçeneklerde "DXF 2004" seçerse `false` döner ve mevcut DXF kaydı sürer. Bu satır eklenene kadar yol
 `DWGSAVEBACK` komutu ve Dışa aktar menüsüyle kullanılır.
 

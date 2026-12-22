@@ -92,6 +92,7 @@
   "Yerinde kayıt desteklenen sürümler: R2000, R2010, R2013, R2018 (R2010/R2013 örnek dosyayla sınanmadı).": "Versions supported by in-place save: R2000, R2010, R2013, R2018 (R2010/R2013 not tested with a sample file).",
   "Yerinde DWG kaydı yapılamıyor": "In-place DWG save is not possible",
   "Yerinde DWG kaydı kapalı": "In-place DWG save is turned off",
+  "Ctrl+S, DWG'den açılan çizimi özgün DWG dosyasına kaydeder (1 açık; 0: DXF kaydı, DWG yalnız DWGSAVEBACK ile)": "Ctrl+S saves a drawing opened from DWG back to its original DWG file (1 on; 0: DXF save, DWG only through DWGSAVEBACK)",
   "DWGINPLACE = 0: özgün sürümle yerinde kayıt kapatılmış.": "DWGINPLACE = 0: in-place save with the original version is turned off.",
   "Bu değişiklikler yerinde kaydedilemiyor": "These changes cannot be saved in place",
   "Yerinde kayıt şimdilik yalnız şunları destekler: LINE uç noktası değişikliği, sade LINE ekleme, basit varlık silme (model uzayında).": "For now in-place save only supports: changing LINE end points, adding plain LINEs and deleting simple entities (in model space).",

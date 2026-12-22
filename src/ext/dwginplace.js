@@ -26,6 +26,12 @@ registerSysvar('DWGINPLACE', {
   desc: t('DWG\'den açılan çizimi özgün DWG sürümüyle yerinde kaydet (1 açık; 0: her zaman yedek yazıcı)'),
 });
 
+// Çıktılar AutoCAD / ODA'da denetlenene kadar Ctrl+S'in bu yolu kullanması açık tercihtir (DWGSAVEBACK komutu bundan etkilenmez).
+registerSysvar('DWGCTRLS', {
+  type: 'int', init: 0, values: [0, 1], scope: 'registry',
+  desc: t('Ctrl+S, DWG\'den açılan çizimi özgün DWG dosyasına kaydeder (1 açık; 0: DXF kaydı, DWG yalnız DWGSAVEBACK ile)'),
+});
+
 // ---------- açılış: özgün baytlar + anlık görüntü ----------
 const watched = new WeakSet(); // 'load' olayı dinlenen belgeler
 const fresh = new WeakSet();   // yükleme kancası çalışan (yani DWG/DXF'ten açılan) ama 'load' olayı henüz gelmeyen belgeler
@@ -225,6 +231,7 @@ async function saveBack(H, { saveAs = false, allowDxf = false } = {}) {
 
 // Ctrl+S / Farklı kaydet (main.js runSaveHandlers bağlantısıyla): yalnız DWG'den açılmış çizimde devreye girer
 registerSaveHandler(async ({ saveAs = false, format } = {}) => {
+  if ((getSysvar('DWGCTRLS', 0) | 0) !== 1) return false; // pencere açmadan mevcut DXF kaydına bırakır
   const H = getHost(); const doc = modelDoc(H);
   if (!doc?._dwgSrc || format === 'r12') return false;
   if (!/\.dwg$/i.test(String(H?.app?.fileName || ''))) return false;
