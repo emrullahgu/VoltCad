@@ -15,6 +15,7 @@
 //
 // Belge değişiklikleri tek geri alma adımıdır: blok tablosu değişikliği commit kancalarıyla (undo / redo) nesne
 // değişiklikleriyle aynı adıma bağlanır (commitBlocks).
+import { srcUnits, dstUnits } from '../options/sysvars.js';
 import { mul, translate, rotate, scale } from '../geometry.js';
 import { transformEntity } from '../document.js';
 import { freshIdentity } from '../dxfident.js';
@@ -238,9 +239,10 @@ export function planInsert(doc, name, o = {}) {
   let sz = Number.isFinite(o.sz) && o.sz !== 0 ? o.sz : sx;
   if (o.uniform || blk.scaleUniform) { sy = Math.sign(sy) * Math.abs(sx); sz = Math.abs(sx); }
   let factor = 1, unitNote = '';
-  if (o.unitScale !== false && blk.units) {
-    factor = unitFactor(blk.units, doc.units);
-    if (unitUnconverted(blk.units, doc.units)) unitNote = t('Blok birimi çevrilemedi, ölçek ×1');
+  const from = srcUnits(blk.units), to = dstUnits(doc.units); // Ü5.5: INSUNITSDEFSOURCE / INSUNITSDEFTARGET
+  if (o.unitScale !== false && from) {
+    factor = unitFactor(from, to);
+    if (unitUnconverted(from, to)) unitNote = t('Blok birimi çevrilemedi, ölçek ×1');
     sx *= factor; sy *= factor; sz *= factor;
   }
   const insert = { type: 'INSERT', layer: '0', colorIndex: 256, lineType: '', isVisible: true, ...(o.props || {}), name,

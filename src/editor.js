@@ -31,6 +31,8 @@ import { lookupDefault, parseCommandWord, hasPrefix, pgpState } from './cmdline/
 import { runTransparent, resumeTransparent, cancelTransparent, isTransparentInput } from './cmdline/transparent.js'; // Ü1.3: şeffaf komut yığını
 import * as SO from './selectobj.js'; // Ü3.2: "Nesneleri seçin" motoru
 import { inPoly } from './selectgeom.js';
+import { drawCursor } from './options/cursor.js'; // Ü5.5: CURSORSIZE, PICKBOX
+import { wheelFactor } from './options/sysvars.js'; // Ü5.5: ZOOMFACTOR, ZOOMWHEEL
 import * as SEL from './selection.js'; // Ü3.1: AutoCAD seçim modeli (PICKADD, tık-tık pencere, önizleme, döngü, PICKFIRST)
 import { zoomTool, parseZoomInput, ZOOM_KEYWORDS } from './cmdline/zoom.js'; // Ü1.3: ZOOM seçenekleri, gerçek zamanlı
 export { parseZoomInput, ZOOM_KEYWORDS };
@@ -208,7 +210,7 @@ export class Editor {
       if (!lastWheel || now - lastWheel.t > 600) this.pushView(); // Ü1.3: tekerlek dizisi ZOOM Önceki yığınına
       lastWheel = { kind: w.kind, t: now };
       if (w.kind === 'pan') this.r.panBy(w.dx, w.dy); // macOS iki parmak kaydırma
-      else this.r.zoomAt(e.clientX - rect.left, e.clientY - rect.top, w.f); // tekerlek / kıstırma (Ctrl+tekerlek)
+      else this.r.zoomAt(e.clientX - rect.left, e.clientY - rect.top, wheelFactor(w.f, w.pinch)); // tekerlek / kıstırma (Ctrl+tekerlek)
     }, { passive: false });
     c.addEventListener('contextmenu', (e) => e.preventDefault());
     const pf = (type, fn) => (e) => { if (!pointerFiltered(type, e, this)) fn(e); }; // işaretçi süzgeci (registerPointerFilter; src/ext/touchgest.js)
@@ -219,7 +221,7 @@ export class Editor {
     c.addEventListener('pointerleave', () => { this.cursorScreen = null; this.r.hover = null; this.hoverCycle = null; this.r.request(); });
     c.addEventListener('dblclick', (e) => this.onDblClick(e));
     let lastMid = 0;
-    c.addEventListener('auxclick', (e) => { if (e.button === 1) { const t = performance.now(); if (t - lastMid < 400) { this.pushView(); this.r.zoomExtents(); } lastMid = t; } });
+    c.addEventListener('auxclick', (e) => { if (e.button === 1) { const t = performance.now(); if (t - lastMid < 400 && !this.app.mouseAction?.('middle2', e)) { this.pushView(); this.r.zoomExtents(); } lastMid = t; } });
   }
 
   local(e) { const rect = this.canvas.getBoundingClientRect(); return [e.clientX - rect.left, e.clientY - rect.top]; }
@@ -347,6 +349,7 @@ export class Editor {
       if (this.app.inLayout) { const vp = this.viewportAt(wx, wy); if (vp) this.app.viewportDialog?.(vp); }
       return;
     }
+    if (SYSVARS.get('DBLCLKEDIT') === 0 || this.app.dblClickAction?.(id)) return; // Ü5.5: CUI çift tık eylemi
     this.app.editEntity?.(id);
   }
 
@@ -1232,19 +1235,21 @@ export class Editor {
     // Ü1.8: OTRACK edinilmiş noktalar (+) ve hizalama yolları (iz: sonsuz doğru, polar: tabandan ışın), AutoCAD ipucu
     const tracking = (this.otrack || this.tracks?.some((q) => q.tmp)) && this.tool;
     if (tracking && this.tracks?.length) {
-      ctx.save(); ctx.strokeStyle = '#00e676'; ctx.lineWidth = 1;
+      ctx.save(); ctx.strokeStyle = r.colors?.track || '#00e676'; ctx.lineWidth = 1;
       for (const q of this.tracks) { const [x, y] = r.toScreen(q.x, q.y); ctx.beginPath(); ctx.moveTo(x - 4, y); ctx.lineTo(x + 4, y); ctx.moveTo(x, y - 4); ctx.lineTo(x, y + 4); ctx.stroke(); }
       ctx.restore();
     }
     const ah = this.alignHit;
     if (ah && this.cursorScreen) {
-      ctx.save(); ctx.setLineDash([2, 4]); ctx.strokeStyle = 'rgba(0,230,118,.8)'; ctx.lineWidth = 1;
+      ctx.save(); ctx.setLineDash([2, 4]); ctx.strokeStyle = r.colors?.track || 'rgba(0,230,118,.8)'; ctx.lineWidth = 1;
+      const tp = SYSVARS.get('TRACKPATH') | 0; // Ü5.5: 1 iz yolu imlece kadar, 2 polar yolu gizli
       const far = 1e7 / Math.max(1e-12, r.view.s);
       for (const l of ah.paths) {
-        if (l.src === 'ortho') continue;
+        if (l.src === 'ortho' || (l.ray && (tp & 2))) continue;
         const ux = Math.cos(l.a), uy = Math.sin(l.a);
-        const p0 = l.ray ? r.toScreen(l.o[0], l.o[1]) : r.toScreen(l.o[0] - ux * far, l.o[1] - uy * far);
-        const p1 = r.toScreen(l.o[0] + ux * far, l.o[1] + uy * far);
+        const near = !l.ray && (tp & 1);
+        const p0 = l.ray || near ? r.toScreen(l.o[0], l.o[1]) : r.toScreen(l.o[0] - ux * far, l.o[1] - uy * far);
+        const p1 = near ? r.toScreen(ah.x ?? this.cursor[0], ah.y ?? this.cursor[1]) : r.toScreen(l.o[0] + ux * far, l.o[1] + uy * far);
         ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke();
       }
       ctx.setLineDash([]);
@@ -1267,11 +1272,7 @@ export class Editor {
       ctx.restore();
     }
     // artı imleci
-    if (this.cursorScreen && (this.ptTool && this.tool.name !== 'pan')) {
-      const [x, y] = r.toScreen(this.cursor[0], this.cursor[1]);
-      ctx.strokeStyle = r.darkBg ? 'rgba(255,255,255,.7)' : 'rgba(0,0,0,.6)'; ctx.lineWidth = 1; ctx.beginPath();
-      ctx.moveTo(x - 18, y + 0.5); ctx.lineTo(x + 18, y + 0.5); ctx.moveTo(x + 0.5, y - 18); ctx.lineTo(x + 0.5, y + 18); ctx.stroke();
-    }
+    drawCursor(ctx, r, this, SO.isSelecting(this)); // Ü5.5: artı ve seçim kutusu
   }
 }
 

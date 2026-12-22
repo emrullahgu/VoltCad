@@ -21,6 +21,7 @@ import {
 } from '../xref.js';
 import { applyXclip, makeClip, rectPts, worldClipPolygon, encodeClip, decodeClip, chunkString, spatialFilterPairs, insertMatrix, invertMatrix, CLIP_MAX_CHUNKS, clipFitsXdata } from '../xclip.js';
 import { tess, newTessPass, primsBBox, I, apply } from '../geometry.js';
+import { srcUnits as insSource, dstUnits } from '../options/sysvars.js';
 import { newId } from '../editor.js';
 import { t, tn, numLocale } from '../i18n.js';
 
@@ -331,7 +332,7 @@ async function attachFlow(prefile = null, { overlay = null } = {}) {
     if ((f.path && x.found && samePath(f.path, x.found)) || (!f.path && x.file && x.file.toUpperCase() === f.name.toUpperCase() && x.hash === parsed.hash)) { existing = n; break; }
   }
   const srcUnits = parsed.db.header?.INSUNITS ?? 0;
-  const k = unitFactor(srcUnits, doc.units);
+  const k = unitFactor(insSource(srcUnits), dstUnits(doc.units)); // Ü5.5: INSUNITSDEF*
   const opts = await attachDialog(doc, f, { existing, srcUnits, k, overlay });
   if (!opts) return;
   let prep = null;
