@@ -3,11 +3,13 @@
 Ürünleşme planı: `docs/arastirma/2026-12-21-urunlesme-plani.md` (§2 ticari model, §6 güvenlik, §8.1 Ü6). Masaüstü ve web
 istemcisi GPL-3.0-or-later olarak açık kalır. Gelir sunucuda çalışan hizmetlerden gelir: imzalı resmî sürüm, güncelleme,
 destek, bulut ve veri. Sunucu kodu da GPL-3.0-or-later lisanslıdır. Her alt dizinin kendi `package.json`'u ve testleri
-vardır. Testler dış hizmete bağlanmaz.
+vardır. Testler dış hizmete bağlanmaz. `tests/e2e.test.js` üç hizmeti aynı süreçte, sahte ödeme sağlayıcılarıyla çalıştırır:
+kayıt → deneme → şifreli yükleme → abonelik → iptal → hesap silme → veri yok.
 
 | Dizin | Birim | Ne yapar |
 |---|---|---|
 | `src/`, `tests/` | Ü6.1 + Ü6.2 + Ü6.5 + Ü6.7 | Hesap ve yetki sunucusu (OAuth 2.1, imzalı yetki belirteci, deneme, Team) |
+| `storage/` | Ü6.9 | Uçtan uca şifreli bulut proje deposu (`storage/README.md`) |
 | `billing/` | Ü6.3 + Ü6.4 | Ödeme ve abonelik: iyzico (TL) ve Paddle Billing (yurt dışı) **yalnız sandbox**, webhook imza doğrulama, tekrar koruması, abonelik yaşam döngüsü, yıllık planda yenileme onayı, tek adımlı iptal, kısmi iade, e-Arşiv/e-Fatura bağdaştırıcısı |
 
 ---
@@ -66,7 +68,7 @@ vardır. Testler dış hizmete bağlanmaz.
 | `BILLING_FULL_REFUND_DAYS` (0) | İlk ödemeden sonra tam iade penceresi |
 | `BILLING_RESYNC` (1) | Paddle abonelik olaylarında durumu API'den yeniden oku (`0` kapatır; iyzico her zaman API'den okur) |
 
-5. Yerel deneme: `cd server/billing && BILLING_DEV_AUTH=1 node src/serve.js`. Sunucu yalnız `127.0.0.1:8787`'ye
+5. Yerel deneme: `cd server/billing && BILLING_DEV_AUTH=1 node src/serve.js`. Sunucu yalnız `127.0.0.1:8789`'a
    bağlanır. Durum `.data/store.json`'a yazılır (depoya girmez). `BILLING_DEV_AUTH=1` açıkken kimlik `x-dev-user`
    başlığıyla verilir. **Bu yalnız yerel geliştirme içindir.** Sağlayıcı webhook'larını yerel makineye iletmek için bir
    tünel gerekir.
@@ -82,8 +84,10 @@ vardır. Testler dış hizmete bağlanmaz.
 | `POST /billing/webhooks/iyzico` | imza | iyzico olayları |
 | `POST /billing/iyzico/callback` | — | Ödeme formu dönüşü (`token`). `BILLING_RETURN_URL` varsa 303 ile o adrese yönlendirir. |
 | `GET /billing/me` | kullanıcı | Abonelikler, yetki özeti ve kurucu indirimi hakkı (`founderEligible`) |
-| `POST /billing/trial`, `/billing/trial/extend` | kullanıcı | Kartsız deneme başlatır ya da bir kez uzatır |
-| `POST /billing/checkout` | kullanıcı | Gövde: `{ plan, interval, currency, seats?, founder?, buyer? }`. iyzico için `buyer` gerekir (ad, soyad, e-posta, telefon, TCKN, fatura adresi). Bu bilgi saklanmaz. |
+| `POST /billing/trial`, `/billing/trial/extend` | kullanıcı | Yalnız ödeme birimi tek başına çalışırken. Hesap sunucusuna bağlıyken kapalıdır (404): deneme `/v1/trial/*` uçlarındadır |
+| `POST /billing/orders` | kullanıcı | Siparişi hazırlar: `{ plan, interval, currency, seats?, founder?, buyer }`. Fiyatı, KDV'yi ve sipariş numarasını sunucu yazar; dönen `order` yasal metinlere yerleştirilir. 1 saat geçerlidir. |
+| `POST /billing/checkout` | kullanıcı | Gövde: `{ orderNo, proof, buyer }`. `proof`: `requireAcceptance('checkout')` kanıtı. Sunucu metin özetlerini (`filledHash`) kendi sipariş kaydından yeniden hesaplar; uyuşmazsa ödeme sayfası açılmaz (`E_LEGAL_REQUIRED`, `E_LEGAL_MISMATCH` + `ids`). Sipariş bir kez kullanılır (`E_ORDER_USED`); alıcı, fiyat ya da süre değiştiyse `E_ORDER_STALE`. `buyer`: ad, soyad, fatura adresi; iyzico için ayrıca e-posta, telefon, TCKN. TCKN ve telefon saklanmaz. |
+| `GET /billing/orders/:no/documents` | sahibi | Onaylanan metinler (doldurulmuş Türkçe asıllar) ve onay kaydı |
 | `POST /billing/subscriptions/:id/cancel` | sahibi | `{ when: "period_end" \| "now", refund?: "none" }` |
 | `POST /billing/subscriptions/:id/resume` | sahibi | Dönem sonu iptalinden vazgeçer (yalnız Paddle). Yıllık planda onay penceresi açıksa `{ textVersion }` gerekir. |
 | `POST /billing/subscriptions/:id/renewal-consent` | sahibi | `{ decision: "grant" \| "decline", textVersion }` |
@@ -98,20 +102,33 @@ kendi dil dosyasıyla çevirir.
 
 ```js
 import { createBilling } from './billing/src/index.js';
+import { createBillingBridge } from './src/billing-bridge.js';
+const bridge = createBillingBridge(app);                 // app = createApp(...)
 const billing = createBilling({
   store,                       // MemoryStore ile aynı arayüzü uygulayan veritabanı bağdaştırıcısı
   invoiceProvider,             // seçilen e-Arşiv entegratörünün bağdaştırıcısı
-  authenticate: async (req) => ({ userId, isAdmin }),           // OIDC oturumundan
   billingProfile: async (userId) => ({ type, name, taxId, taxOffice, address, city, country, email }),
-  onEntitlementChange: async (userId, ent) => reissueEntitlementToken(userId, ent),
+  ...bridge.options,           // authenticate, onEntitlementChange, purchaseProblem, trials: false
 });
-server.on('request', async (req, res) => { if (await billing.handler(req, res)) return; /* diğer yollar */ });
-setInterval(() => billing.service.runDueJobs(), 3_600_000);
+bridge.attach(billing);        // /billing/* hesap sunucusunun kökeninde
+setInterval(() => billing.service.runDueJobs().then(bridge.reconcile), 3_600_000);
 ```
+
+`src/main.js` bunu `VOLTCAD_BILLING=1` ile kurar. Köprünün kuralları:
+
+- Abonelik değişince kullanıcının bütün abonelikleri yeniden okunur ve `applySubscription` / `applyTeamSubscription` çağrılır.
+  `until` pozitif milisaniyedir: süren abonelikte dönem sonu + 1 gün (gecikmiş yenileme bildirimi için), dönem sonu iptalinde
+  tam dönem sonu, gecikmiş ödemede 7 gün. Biten ekip aboneliğinde geçmiş bir an gönderilir.
+- Yöneticinin elle verdiği daha yüksek kademe (ör. Eğitim) ödeme birimince ezilmez.
+- Team aboneliği yalnız ekip sahibine satılır (`E_TEAM_REQUIRED`) ve ilk uygulamada o ekibe bağlanır; sahiplik devri bağı bozmaz.
+  Sağlayıcıda koltuk üye sayısının altına indirilirse üye atılmaz, denetime `billing.seats_below_members` yazılır.
+- Kaçırılan değişikliği `bridge.reconcile()` açılışta ve saatte bir yakalar.
+- Hesap silinince süren aboneliğin yenilenmesi durdurulur (dönem sonu iptali). Kendiliğinden iade yapılmaz. Silmeden sonra
+  tamamlanan bir ödeme görülürse o aboneliğin yenilenmesi de durdurulur.
 
 Bildirimler (`payment_receipt`, `payment_failed`, `cancel_confirmation`, `renewal_consent_request`,
 `renewal_consent_reminder`, `renewal_not_consented`, `renewal_consent_granted`/`declined`, `refund_issued`,
-`trial_expired`, `subscription_ended_unpaid`, `founder_discount_ending`, `invoice_issued`, `billing_profile_required`) `store.listOutbox()` kutusuna yazılır. E-posta gönderimi ve ticari ileti
+`trial_expired`, `subscription_ended_unpaid`, `contract_documents` (metinler: `service.orderDocuments`), `founder_discount_ending`, `invoice_issued`, `billing_profile_required`) `store.listOutbox()` kutusuna yazılır. E-posta gönderimi ve ticari ileti
 onayı (İYS) hesap sunucusunun işidir. Bu iletilerin hepsi işlem iletisidir, ticari ileti değildir.
 
 Veritabanı bağdaştırıcısında `claimEvent`, `claimIdempotent` ve `acquireLock` atomik olmalıdır (tek deyimle
@@ -150,10 +167,12 @@ Ayrıntılı belge: `docs/features/hesap-yetki.md`.
 | MFA | TOTP (RFC 6238), sır depoda AES-256-GCM ile şifreli (`VOLTCAD_DATA_KEY`), tekrar koruması, 10 tek kullanımlık kurtarma kodu (özetle saklanır). Kapatma, kod yenileme ve hesap silmede kurtarma kodu da kabul edilir. |
 | Kötüye kullanım | IP (IPv6'da /64) / hesap / istemci başına jeton kovası; 15 dk içinde 10 hatalı girişte 15 dk kilit; hesap var/yok bilgisi sızdırılmaz. |
 | E-posta | Doğrulama (24 saat; bağlantı o kaydın parolasıyla birlikte geçer, doğrulanmadan oturum açılmaz, doğrulanmayan hesap 7 günde silinir), parola sıfırlama (1 saat), ekip daveti (7 gün). Belirteçler yalnız özetle saklanır. Gönderici arayüzü: `createOutboxMailer` (yalnız geliştirme; dış hizmete gitmez) ya da `VOLTCAD_MAILER_MODULE`. |
+| Yasal onay | Kayıtta hizmet koşulları ve KVKK aydınlatması ayrı kutularla onaylanır; sunucu sürüm ve özeti kendi metinleriyle karşılaştırır (`src/legal.js`), kaydı hesapta tutar. Metnin büyük / küçük sürümü değişince `GET /v1/me` → `legal_pending`; deneme onaysız başlamaz (`legal_required`). |
+| Diğer hizmetler | Hesap silme ve ekipten çıkarma depoya, hesap silme ödeme birimine iş kutusuyla bildirilir (`src/outbox.js`): hizmet kapalıysa 1 dakikadan 6 saate artan aralıkla, ulaşana kadar yinelenir. |
 | Denetim kaydı | Yalnız eklenir, karma zinciri; gizli alanlar yazılmaz; IP /24 (IPv6 /48) kısaltılır; hesap silinince takma ad (zincir bozulmaz). |
 | KVKK | `GET /v1/account/export` (md. 11 b), `POST /v1/account/delete` (md. 7), ticari ileti onayı ayrı ve varsayılan kapalı. |
 | Yetki belirteci | JWS compact, `alg: EdDSA`, `typ: vc-ent+jwt`, `kid`; 24 saat çevrimiçi ömür, 14 gün çevrimdışı tolerans (`grace`), cihaz özeti (`dev`), plan, özellikler, sınırlar. |
-| Hizmet belirteci | `POST /v1/entitlements/service-token {audience, device}`: 10 dakika, `typ: vc-svc+jwt`, `aud: voltcad-storage`, talepler `plan, features, limits, team {id, role}, dev`. |
+| Hizmet belirteci | `POST /v1/entitlements/service-token {audience, device}`: 10 dakika, `typ: vc-svc+jwt`, `aud: voltcad-storage`, talepler `plan, features, limits, seat {team, role} (etkin koltuk), member {team, role} (üyelik), dev`. Sözleşme: `storage/README.md`. |
 | Cihaz | Koltuk başına etkin cihaz sınırı (Standard 2, Pro 3, Team 3, Deneme 2, Eğitim 2). Cihaz kaldırılınca belirteçleri iptal listesine girer. |
 | İptal listesi | `GET /v1/revocations`: imzalı (`typ: vc-revoc+jwt`), yalnız rastgele `jti` değerleri, 24 saat geçerli. |
 | Deneme | 30 gün, bir kez 14 gün uzatma, kart yok, doğrulanmış e-posta. Hesap silinince e-postanın HMAC özeti ve kullanım bilgisi 1 yıl kalır; silip yeniden açarak tekrarlanamaz. |
@@ -169,7 +188,9 @@ Hesap: `POST /v1/accounts`, `/v1/accounts/verify`, `/v1/accounts/verify/resend`,
 `/v1/accounts/password/reset`, `GET /v1/me`, `POST /v1/mfa/totp/{enroll,confirm,disable,recovery}`, `GET /v1/account/export`,
 `POST /v1/account/delete`, `POST /v1/account/consents/marketing`.
 
-Tarayıcı sayfaları: `/signup`, `/verify`, `/forgot`, `/reset`, `/invite`, `/account/mfa` (kapatma, yeni kurtarma kodları), `/account/delete`.
+`POST /v1/accounts` gövdesinde `legal` (onay kanıtı) zorunludur. `POST /v1/account/legal {proof}`: eksik onayı sonradan tamamlar.
+
+Tarayıcı sayfaları: `/legal/<kimlik>.html`, `/signup`, `/verify`, `/forgot`, `/reset`, `/invite`, `/account/mfa` (kapatma, yeni kurtarma kodları), `/account/delete`.
 
 Yetki: `POST /v1/entitlements/activate`, `POST /v1/entitlements/refresh`, `POST /v1/entitlements/service-token`, `GET /v1/devices`, `DELETE /v1/devices/:id`,
 `GET /v1/revocations`, `POST /v1/trial/start`, `POST /v1/trial/extend`.
@@ -178,8 +199,7 @@ Ekip: `POST /v1/teams`, `GET /v1/teams/:id`, `POST /v1/teams/:id/invites`, `DELE
 `POST /v1/teams/invites/accept`, `PATCH|DELETE /v1/teams/:id/members/:userId`.
 
 Yönetici (yalnız `VOLTCAD_ADMIN_TOKEN` tanımlıysa): `POST /v1/admin/subscriptions`, `POST /v1/admin/teams/:id/subscription`,
-`GET /v1/admin/audit/verify`. Ödeme birimi (Ü6.3) geldiğinde webhook'u `entitlements.applySubscription` ve
-`teams.applyTeamSubscription` işlevlerini çağırır.
+`GET /v1/admin/audit/verify`. Ödeme birimi bağlıysa abonelikler `src/billing-bridge.js` ile kendiliğinden işlenir.
 
 ## Çalıştırma (yalnız geliştirme)
 
@@ -190,10 +210,12 @@ node --test tests/*.test.js             # dış hizmet yok
 node tools/genkey.mjs ent-2027-01       # anahtar üretimi (özel anahtarı KMS'e koyun)
 ```
 
-Ortam değişkenleri: `VOLTCAD_ISSUER`, `VOLTCAD_ENT_KEYS`, `VOLTCAD_WEB_ORIGINS`, `VOLTCAD_WEB_REDIRECTS`, `VOLTCAD_ADMIN_TOKEN`,
+Ortam değişkenleri: `VOLTCAD_STORAGE_URL` + `VOLTCAD_STORAGE_SERVICE_TOKEN` (depodaki `STORAGE_SERVICE_TOKEN` ile aynı),
+`VOLTCAD_BILLING=1` + `VOLTCAD_BILLING_DATA_FILE`, `VOLTCAD_LEGAL_DRAFT` (yalnız kapalı sınama), `VOLTCAD_ISSUER`, `VOLTCAD_ENT_KEYS`, `VOLTCAD_WEB_ORIGINS`, `VOLTCAD_WEB_REDIRECTS`, `VOLTCAD_ADMIN_TOKEN`,
 `VOLTCAD_DATA_FILE`, `VOLTCAD_DATA_KEY` (base64url 32 bayt; `VOLTCAD_DATA_FILE` varken zorunlu), `VOLTCAD_PORT`, `VOLTCAD_TRUST_PROXY`, `VOLTCAD_SECURITY_CONTACT`. Gizli değerler yalnız ortamdan gelir.
 
-`VOLTCAD_DEV=1` dışında şunlar yoksa sunucu açılmaz (`src/config.js`): `VOLTCAD_ISSUER` (https), `VOLTCAD_ENT_KEYS`,
+`VOLTCAD_DEV=1` dışında yasal metinler taslak ya da eksikse sunucu açılmaz (`VOLTCAD_LEGAL_DRAFT=1` kapalı sınama ortamında izin
+verir). Ayrıca şunlar yoksa açılmaz (`src/config.js`): `VOLTCAD_ISSUER` (https), `VOLTCAD_ENT_KEYS`,
 `VOLTCAD_PRIVACY_URL` (KVKK aydınlatma metni), `VOLTCAD_TERMS_URL` (hizmet koşulları) ve `VOLTCAD_MAILER_MODULE`
 (`export function createMailer(env)` → `{ async send({to, kind, subject, text}) }`).
 

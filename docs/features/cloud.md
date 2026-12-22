@@ -32,7 +32,7 @@ menüsünde "Buluta kaydet (şifreli)…" vardır.
 
 ## Kullanım
 
-1. `BULUTAYAR` ile depo adresini girin (ör. `https://depo.ornek.com.tr`; yerel geliştirme için `http://127.0.0.1:8787`).
+1. `BULUTAYAR` ile depo adresini girin (ör. `https://depo.ornek.com.tr`; yerel geliştirme için `http://127.0.0.1:8788`).
 2. `BULUTDEPO`: ilk açılışta **bulut kasası** oluşturulur. Kasa parolası hesap parolanızdan ayrıdır ve sunucuya gitmez.
    **Parolayı unutursanız projeleriniz kurtarılamaz.** Kişisel "Projelerim" klasörü kendiliğinden açılır
    (kasa ücretsiz planda kurulduysa, kaydetme hakkı gelince açılır). "Yeni klasör…" ile başka klasör eklenir.
@@ -153,8 +153,8 @@ Ayrı paket: `server/storage/` (kendi `package.json`, bağımlılık yok, `node 
 
 - Nesne deposu: S3 uyumlu (AWS S3, MinIO, Cloudflare R2; AWS SigV4 imzası bağımlılıksız) ya da geliştirme için yerel dosya sistemi.
 - Üst veri: tek süreç için JSON dosyası (atomik yazma); çok örnekli kurulumda veritabanı bağdaştırıcısı gerekir.
-- Yetki: hesap servisinin Ed25519 ile imzaladığı yetki belirteci (Ü6.2). `alg` sabit `EdDSA`, `typ` sabit
-  `vc-ent+jwt` (aynı anahtarla imzalı OIDC `id_token` kabul edilmez), `kid` ile anahtar döndürme.
+- Yetki: hesap servisinin depoya özel verdiği 10 dakikalık hizmet belirteci. `alg` sabit `EdDSA`, `typ` sabit `vc-svc+jwt`,
+  `aud` yalnız `voltcad-storage`, `iss` zorunlu, `kid` ile anahtar döndürme. Genel yetki belirteci ve `id_token` kabul edilmez.
 - Hız sınırı, CORS izin listesi, güvenlik başlıkları, kota (plan başına), sürüm budama, denetim kaydı (içerik yok).
 - Gizli değerler (S3 anahtarı) yalnız ortam değişkenlerinden okunur.
 
@@ -174,12 +174,13 @@ Ayrı paket: `server/storage/` (kendi `package.json`, bağımlılık yok, `node 
 
 ## Bağlantı noktaları
 
-- **Hesap / yetki modülü (Ü6.1/Ü6.2):** `setCloudTokenProvider(async () => belirteç)` çağırır. Sağlayıcı yoksa kullanıcıdan
-  giriş istenir (geliştirmede `BULUTBELIRTEC`).
+- **Hesap / yetki modülü (Ü6.1/Ü6.2):** `src/ext/license.js` `setCloudTokenProvider(async ({refresh}) => belirteç)` çağırır; yalnız
+  depoya özel hizmet belirteci verir (`src/license/servicetoken.js`). Depo 401 / `TOKEN_STALE` döndürürse belirteç bir kez
+  yenilenip istek yinelenir. Giriş yapılmamışsa kullanıcıdan giriş istenir (geliştirmede `BULUTBELIRTEC`).
 - **Web görüntüleyici (Ü6.6):** `/s/<kimlik>#…` yolunu karşılayıp `openShareLink(client, location.href)` ile açabilir. Web
   derlemesinde depo kökeni CSP `connect-src` listesine eklenmelidir.
-- **Hesap servisi:** belirtece `member: {team, role}` talebini ekler (ekip aboneliği bitince okuma sürsün) ve üye çıkarma /
-  hesap silmede depo servis uçlarını çağırır (`server/storage/README.md`).
+- **Hesap servisi:** belirteçte `member: {team, role}` talebi vardır (ekip aboneliği bitince okuma sürer). Üye çıkarma ve hesap
+  silme depo servis uçlarına bildirilir; depo kapalıysa istek ulaşana kadar yinelenir (`server/src/outbox.js`).
 - **Kayıt komutları (Ü1.3 / Ü2.5):** `SAVE` / `SAVEAS` akışına "Buluta kaydet" seçeneği `BULUTKAYDET` komutuyla bağlanabilir.
 
 ## Sınırlar
