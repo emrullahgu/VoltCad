@@ -200,7 +200,7 @@ test('girdi doğrulama: kimlik biçimi, opak alan, prototip anahtarları, bozuk 
   assert.equal((await A.call('POST', '/v1/folders', { token: tok, body: { id: '__proto__', kind: 'personal', encName: 'x', members: { v: { wrappedKey: 'y' } } } })).status, 400);
   assert.equal((await A.call('POST', '/v1/folders', { token: tok, body: { id: newId(), kind: 'personal', encName: '<script>', members: { v: { wrappedKey: 'y' } } } })).status, 400);
   assert.equal((await A.call('POST', '/v1/folders', { token: tok, body: { id: newId(), kind: 'personal', encName: 'a', members: { v: { wrappedKey: 'y' }, w: { wrappedKey: 'z' } } } })).status, 400);
-  assert.equal((await A.call('PUT', '/v1/keys?replace=1', { token: tok, body: { v: 1, kdf: { alg: 'PBKDF2-SHA256', iter: 10, salt: 'a' }, pub: 'a', encPriv: 'b' } })).status, 400);
+  assert.equal((await A.call('PUT', '/v1/keys?replace=1', { token: tok, body: { v: 1, kdf: { alg: 'PBKDF2-SHA512', iter: 10, salt: 'a' }, pub: 'a', encPriv: 'b' } })).status, 400);
   assert.equal((await A.call('PUT', `/v1/projects/${newId()}`, { token: tok, body: new Uint8Array([1, 2, 3]) })).status, 400);
   assert.equal((await A.call('POST', '/v1/folders', { token: tok, body: new TextEncoder().encode('{bozuk') })).status, 400);
   assert.equal((await A.call('GET', '/v1/projects/%E0%A4%A/versions', { token: tok })).status, 400);

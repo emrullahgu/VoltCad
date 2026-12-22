@@ -22,7 +22,7 @@ export function makeSigner(kid = 'k1') {
 
 export const newId = () => randomBytes(16).toString('base64url');
 export const fakeOpaque = (n = 24) => randomBytes(n).toString('base64url');
-export const bundle = () => ({ v: 1, kdf: { alg: 'PBKDF2-SHA256', iter: 600000, salt: fakeOpaque(16) }, pub: fakeOpaque(91), encPriv: fakeOpaque(160) });
+export const bundle = () => ({ v: 1, kdf: { alg: 'PBKDF2-SHA512', iter: 600000, salt: fakeOpaque(16) }, pub: fakeOpaque(91), encPriv: fakeOpaque(160) });
 
 export async function makeApp({ limits = {}, quotas = {}, now, corsOrigins = ['https://app.example'], limiter } = {}) {
   const signer = makeSigner();

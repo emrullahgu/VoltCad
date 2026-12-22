@@ -25,7 +25,7 @@ const forbidden = (m = 'yetki yok') => new StorageError(403, 'FORBIDDEN', m);
 function validBundle(b) {
   if (!b || typeof b !== 'object' || b.v !== 1) fail(400, 'BAD_KEYS', 'anahtar demeti sürümü');
   const k = b.kdf;
-  if (!k || k.alg !== 'PBKDF2-SHA256' || !Number.isInteger(k.iter) || k.iter < 100000 || k.iter > 10000000) fail(400, 'BAD_KEYS', 'kdf');
+  if (!k || k.alg !== 'PBKDF2-SHA512' || !Number.isInteger(k.iter) || k.iter < 100000 || k.iter > 10000000) fail(400, 'BAD_KEYS', 'kdf');
   return { v: 1, kdf: { alg: k.alg, iter: k.iter, salt: opaque(k.salt, 64) }, pub: opaque(b.pub, 512), encPriv: opaque(b.encPriv, 1024) };
 }
 
