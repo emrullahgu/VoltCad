@@ -1,0 +1,135 @@
+# Ölçü stilleri ve MLEADER araçları (Ü3.8)
+
+Kod: `src/dimstyle.js` (saf model) · `src/ext/dimstyle.js` (iletişim kutusu, komutlar, kancalar) · `src/mleadertools.js` (saf hizalama /
+toplama) · `src/ext/mleadertools.js` (komutlar). Testler: `tests/dimstyle.test.js`, `tests/mleadertools.test.js`.
+İlgili: akıllı ölçü [smartdim](smartdim.md) (DIM nesneye göre doğrusal / hizalı / yarıçap / çap / açı seçer), ilişkisel ölçü ve MLEADER
+oluşturma [annot](annot.md).
+
+## Ölçü stili yöneticisi — DIMSTYLE (D, DDIM, OLCUSTILLERI)
+
+Çizimde **adlandırılmış ölçü stilleri** tutulur. Her yeni ölçü (DIM, DLI, DAL, DRA, DDI, DAN, DOR, DBA, DCO, QDIM) geçerli stilin
+değerlerini ve adını alır.
+
+İletişim kutusu:
+
+- **Liste**: stiller, her birini kullanan ölçü sayısı, geçerli stil işareti.
+- **Yeni**: seçili stilin kopyası (ad kutusuna yazılan adla). **Seçili ölçüden**: seçili bir VoltCAD ölçüsünün özelliklerinden stil.
+- **Yeniden adlandır**, **Sil** (Standard, geçerli stil ve çizimde kullanılan stil silinmez), **Geçerli yap**.
+- **Seçili stili değiştir**: alanlar seçili stile yazılır.
+- **Geçerli stili geçersiz kıl**: alanlar stile değil, geçerli stilin geçersiz kılmalarına yazılır (AutoCAD "stil geçersiz kılmaları").
+  Geçersiz kılınan alan turuncu çerçevelidir. **Stile kaydet** onları stile yazar, **Geçersiz kılmaları temizle** atar. Başka stil
+  geçerli yapılınca geçersiz kılmalar atılır.
+- **Karşılaştır**: iki stilin farklı değişkenleri tabloda.
+- **Örnek**: 1234,5678 değerinin stille nasıl yazılacağı.
+- **Değişen / yeniden adlandırılan stilleri kullanan ölçüleri güncelle** (varsayılan açık): Tamam'da bu ölçüler yeniden hesaplanır.
+  Model, blok tanımları ve bütün paftalardaki (açılmamış olanlar dahil) ölçüler güncellenir; kullanım sayısı da hepsini sayar.
+  İşlem, stil tablosuyla birlikte tek geri alma adımıdır. Adım bulunulan alandadır (model ya da pafta). Sonradan başka bir alanda
+  düzenleme yapıldıysa geri alma o alandaki ölçülere dokunmaz; orada ayrıca geri alın.
+- **Geçerli stili yeni çizimlerin varsayılanı yap** (varsayılan kapalı): geçerli değerleri kullanıcı tercihine yazar. Bu seçilmedikçe
+  açılan ya da düzenlenen çizimin stilleri tercihi değiştirmez.
+
+Stil adında `< > / \ " : ; ? * | , =`, ters tırnak ve denetim karakterleri kullanılamaz (AutoCAD kuralı); en çok 255 karakter. Geçersiz ad
+değiştirilmez, reddedilir.
+
+Eski tek ölçü stili tercihi (önceki DIMSTYLE iletişim kutusu) stil tablosu ilk kurulduğunda Standard'a taşınır. Eski basit iletişim
+kutusu `app.dimStyleDialogLegacy` olarak durur.
+
+### Değişkenler
+
+| Değişken | Anlam | Not |
+|---|---|---|
+| DIMSCALE | genel ölçek | yazı, ok, uzatma değerleriyle çarpılır |
+| DIMTXT | yazı yüksekliği | 0 = otomatik (geçerli ölçü yazı yüksekliği) |
+| DIMASZ | ok boyu | 0 = yazı kadar |
+| DIMEXO / DIMEXE | uzatma çizgisi kaçıklığı / taşması | 0 = otomatik (0,25 / 0,5 × yazı) |
+| DIMGAP | yazı boşluğu | 0 = otomatik; DXF'e yazılır, VoltCAD çiziminde henüz kullanılmıyor |
+| DIMDEC / DIMADEC | doğrusal / açısal ondalık hane | DIMDEC -1 = otomatik (mm çizimde 0, diğerlerinde 2) |
+| DIMDSEP | ondalık ayırıcı | `,` ya da `.` |
+| DIMLFAC | ölçek katsayısı | ör. mm çizim, metre yazı: 0,001 |
+| DIMPOST | önek / sonek | `<>` ölçülen değer; iletişim kutusunda sonek alanı |
+| DIMTSZ | eğik çizgi boyu | > 0 → ok yerine eğik çizgi |
+
+DIMDLI (taban çizgisi aralığı) stilde tutulmaz; `DIMDLI` komutu ayrı kalır.
+
+## -DIMSTYLE (komut satırı)
+
+`[Kaydet(S)/Geri yükle(R)/Durum(ST)/Uygula(A)/Liste(?)] <Geri yükle>`
+
+- `S` Kaydet: geçerli stil + geçersiz kılmalar yeni (ya da var olan) stil adıyla kaydedilir ve geçerli olur. Var olan
+  stil yeniden tanımlanırsa onu kullanan ölçüler güncellenir. Kaydet ve Geri yükle tek adımda geri alınır.
+- `R` Geri yükle: stil adı yazın ya da bir ölçü seçin (o ölçünün stili geçerli olur; stili tabloda yoksa özelliklerinden yeni stil
+  kurulur). `~ad` geçerli stille o stili karşılaştırır.
+- `ST` Durum: geçerli değerler, geçersiz kılınanlar `*` ile.
+- `A` Uygula: seçili (ya da tıklanan) ölçülere geçerli stil + geçersiz kılmalar.
+- `?` Liste: stiller ve kullanım sayıları.
+
+## DIMOVERRIDE (DOV)
+
+Seçili ölçülerde değişken geçersiz kılar: değişken adı → değer (tekrarlanabilir) → Enter. Seçim yoksa ölçüleri tıklayın, Enter ile
+uygulanır. `C` (Temizle) seçili ölçülerin geçersiz kılmalarını kaldırır. Ölçüye özgü geçersiz kılma (`_dovr`) stil güncellenince
+korunur.
+
+## Saklama ve dosya uyumluluğu
+
+- **.vcad**: tablo, geçerli stil ve geçersiz kılmalar `docExt.dimstyle` içinde. Yalnız varsayılan Standard varsa hiçbir şey yazılmaz.
+- **DXF 2004 yazımı**: her stil `DIMSTYLE` tablo kaydı olur (sonlandırıcı kancası, `writeDimStyleTable`). Aynı adlı kayıt (Standard)
+  yerinde düzeltilir; Standard'ın DIMSCALE'i yazılmaz (yazıcının içerik anahtarlı `VOLTCAD_n` kayıtları Standard'ı şablon olarak
+  kopyalar). Otomatik (0) değerler somut değere çevrilerek yazılır. Başlıkta `$DIMSTYLE` geçerli stilin adıdır (yalnız ASCII adlar).
+- Ölçünün stil adı ve geçersiz kılmaları VOLTCAD XDATA'sında `_dimstyle` alanında (ASCII JSON) saklanır; geri okumada `styleName` ve
+  `_dovr` geri gelir. Ölçünün DXF 3 grubu bugün yazıcının `VOLTCAD_n` adıdır (aşağıdaki bütünleştirme notu).
+- **DXF / DWG okuması**: `DIMSTYLE` tablosu stillere çevrilir. `VOLTCAD_n` ve dış başvuru (`|`) kayıtları atlanır. Adı geçersiz ya da
+  yinelenen kayıt alınmaz ve bildirilir. AutoCAD şablon
+  değerlerindeki Standard, VoltCAD otomatik Standard'ı sayılır. Dosyada yalnız böyle bir Standard varsa tablo kurulmamış kalır.
+- Bilinen sınır: otomatik değerler dosyaya somut yazıldığından DXF'ten geri okunan stilde "otomatik" bilgisi kalmaz (.vcad'de kalır).
+  Okumada geçerli stil `$DIMSTYLE` başlığından gelmez (parsecore başlığı bu değişkeni taşımıyor); Standard geçerli olur.
+
+### Bütünleştirme (dosya uyumluluğu çalışması için)
+
+`src/dimstyle.js` dışa açık arayüzü:
+
+- `dimStyleRecords(doc, {h0})` → çözülmüş değerli DIMSTYLE kayıtları `[{name, DIMSCALE, DIMTXT, …}]`.
+- `dimStylePairs(rec, tpl, {handle, num, enc, keepScale})` → şablon DIMSTYLE kaydından DXF çiftleri (`DXF_CODES` grup kodları).
+- `importDimStyles(doc, entries, {current})` ← `db.dimstyles` (libredwg alan adları).
+- `dimXdata(e)` / `setDimXdata(e, v)` → `_dimstyle` XDATA alanı.
+
+Önerilen tek satırlık bağlantılar (bu çalışmada yapılmadı, o dosyalar başka oturumda):
+
+1. `src/dxf2004.js` `dimStyleFor(e)`: `if (e._native && e.styleName && w.doc._dimStyles?.tbl[e.styleName]) return e.styleName;` —
+   ölçünün 3 grubu gerçek stil adını gösterir (AutoCAD'de ölçü doğru stile bağlı açılır).
+2. `src/parsecore.js` başlık: `DIMSTYLE: db.header?.DIMSTYLE` (ad olarak) — okumada geçerli stil korunur.
+3. DWG R2000 yazıcısı (`src/dwg/**`): `dimStyleRecords(doc)` ile DIMSTYLE nesneleri.
+
+## MLEADER araçları
+
+Oluşturma (`MLEADER`), kılavuz ekle / kaldır (`MLEADEREDIT`) ve stiller (`MLEADERSTYLE`) [annot](annot.md) belgesinde.
+
+### MLEADERALIGN (MLA, NOTHIZALA)
+
+MLEADER'ları seçin → başvuru MLEADER'ını seçin → yön noktası. İçerik noktaları (yazının sol üst köşesi, bloğun ekleme noktası)
+başvurudan geçen doğruya hizalanır. Ok uçları yerinde kalır, iniş noktası ve içerik birlikte taşınır. `O` seçenekleri:
+
+- `D` **Dağıt**: iki nokta arasında eşit aralıkla.
+- `P` **Paralel**: ilk kılavuzların son parçaları başvurununkine paralel olur (uzunluk korunur).
+- `S` **Aralık**: başvurudan başlayarak verilen aralıkla.
+- `U` **Hizala** (varsayılan).
+
+Tek geri alma adımıdır.
+
+### MLEADERCOLLECT (MLC, NOTTOPLA)
+
+Aynı tür içerikli MLEADER'ları tek MLEADER'da toplar. İlk seçilenin kılavuzu kalır, diğerleri silinir. Seçenekler: `V` düşey,
+`H` yatay (varsayılan), `W` sarmalı (sarma genişliği; 0 → üç öğe), `L` bütün kılavuzları toplanan MLEADER'a taşı. Tıklanan nokta
+içerik konumudur.
+
+- **Blok içerikli** (devre balonu vb.): bloklar yan yana / alt alta dizilir. İçerik, öznitelikli eklemelerden oluşan `VC_MLCOLLECT_n`
+  bloğudur. DXF'e yazılır ve geri okunur. Blok tablosu geri alma dışıdır; kullanılmayan blok PURGE ile temizlenir.
+- **Yazı içerikli**: yazılar birleşir (düşey: satır satır, yatay: boşlukla, sarmalı: yazı genişliğiyle).
+
+### AIMLEADEREDITREMOVE (KILAVUZKALDIR)
+
+Seçili MLEADER'dan tıklanan uca en yakın kılavuzu kaldırır (`MLEADEREDIT` `S` seçeneğinin kısayolu). Son kılavuz kaldırılamaz.
+
+## İnceleme modu
+
+`dimstylemgr`, `dimstylecl`, `dimoverride`, `mleaderalign`, `mleadercollect`, `mleaderremove` yasaktır (çizimi değiştirir).
+Çekirdek `DIMSTYLE` (`dimstyle`) sınıfı değişmedi.

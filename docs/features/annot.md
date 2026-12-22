@@ -16,6 +16,7 @@ Ortak dosyalara cerrahi eklemeler: `src/ext-api.js` (`// ---- d3b/annot ----` bl
 | **DEVREBALON** | BALON, CIRCUITBALLOON | Devre balonu: ok ucunun gösterdiği sembolün `PANO` / `DEVRE` özniteliği ya da güzergâhın devre anahtarı (`_circuit`) okunur; kesit pano cetvelindeki devre satırının kablo adından (`NYM 3x2,5` → `3x2,5`) ya da `S`'ten önerilir. İstemde Enter önerilen değeri kabul eder |
 | **MLEADEREDIT / MLE** | NOTDUZENLE, NOTDÜZENLE, AIMLEADEREDITADD | Yerel MLEADER'a kılavuz **E**kle (varsayılan) ya da **S**il (uca en yakın kılavuz; en az bir kılavuz kalır). Her ekleme / kaldırma tek adım |
 | **MLEADERSTYLE / MLS** | NOTSTILI, NOTSTİLİ | MLEADER stilleri iletişim kutusu: içerik (yazı / blok), yazı yüksekliği, ok boyu, kırılma boyu, yazı boşluğu, blok adı, balon yarıçapı, kırılma çizgisi; kopyala / sil / geçerli yap |
+| **MLEADERALIGN / MLA**, **MLEADERCOLLECT / MLC**, **AIMLEADEREDITREMOVE** | NOTHIZALA, NOTTOPLA, KILAVUZKALDIR | Hizala / dağıt / aralık / paralel, topla, kılavuz kaldır — ayrıntı: [dimstyle](dimstyle.md#mleader-araçları) (Ü3.8) |
 | **NOT / N / NOTE / LE / QLEADER** | — | Revizyon notu: NOTEMLEADER = 1 iken (varsayılan) işaretleme katmanında yerel MLEADER kurar; 0 ise eski polyline + ok + yazı |
 
 Çift tıklama: yerel MLEADER'da yazıyı (blok içerikte 1. satır devre no, 2. satır kesit) düzenler.
