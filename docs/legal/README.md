@@ -21,10 +21,11 @@ asılla aynı olmalıdır (üretici denetler).
 
 1. Şirket bilgilerini `sirket.json` dosyasına yazın (unvan, MERSİS, adres, KEP, ETBİS …). Boş alan metinde
    `[DOLDURULACAK: sirket.unvan]` olarak görünür. Bu dosyaya parola, API anahtarı gibi gizli bilgi yazılmaz.
-2. Avukat onayından sonra her metnin ön bilgisinde `status: taslak` → `status: yururlukte` yapın, `effective:` tarihini
-   yazın ve metnin başındaki TASLAK uyarısını kaldırın.
-3. `node tools/build-legal.mjs` ile uygulama modülünü (`src/legal/texts.generated.js`) ve web sayfalarını
-   (`public/legal/`) üretin, ikisini de commit edin.
+2. Avukat onayından sonra her metnin ön bilgisinde `status: taslak` → `status: yururlukte` yapın, `effective:` alanına
+   yürürlük tarihini `YYYY-AA-GG` biçiminde yazın, `[AVUKAT: …]` / `[LAWYER: …]` işaretlerini karara bağlayıp silin ve metnin
+   başındaki TASLAK uyarısını kaldırın. Bunlardan biri kalırsa canlı satış açılmaz.
+3. `node tools/build-legal.mjs` ile uygulama modüllerini (`src/legal/*.generated.js`) ve web sayfalarını
+   (`public/legal/`) üretin, hepsini commit edin.
 4. `node tools/build-legal.mjs --release` çıkış kodu 0 olmadan canlı ödeme açılmaz (ödeme ve yayın birimlerinin kapısı).
 
 ## Sürüm kuralı
@@ -41,5 +42,6 @@ Her metnin sonundaki "Sürüm geçmişi" satırını güncel tutun.
 
 Başlık (`#`, `##`, `###`; sonda isteğe bağlı `{#kimlik}`), paragraf, madde (`-`, `1.`), tablo, `>` alıntı, `---`,
 `**kalın**`, `*eğik*`, bağlantı `[metin](https://…)`, `[metin](mailto:…)` ve başka bir yasal metne `[metin](legal:kimlik)`.
-Ham HTML kullanılamaz (güvenlik gereği kaçışlanır). Rıza metninde her `## Başlık {#kimlik}` ayrı bir izin maddesidir.
+Ham HTML kullanılamaz (güvenlik gereği kaçışlanır). Rıza metninde her `## Başlık {#kimlik}` ayrı bir izin maddesidir;
+maddenin metni kutunun yanında gösterilir (sonraki kimlikli başlıkta ya da `---` çizgisinde biter).
 Yer tutucular: `{{sirket.*}}`, `{{hizmet.*}}` (üretimde `sirket.json`'dan), `{{siparis.*}}` (ödeme anında).

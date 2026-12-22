@@ -8,7 +8,7 @@ import path from 'node:path';
 import { renderMarkdown, inline, escapeMd, plainText, splitHeadingId } from '../src/legal/markdown.js';
 import {
   parseFrontMatter, parseVersion, compareVersion, needsReaccept, fillTemplate, fillOrder, orderFields, normDoc, pickDocs,
-  consentItems, readiness, createAcceptanceStore, pendingFor, checkoutGate, acceptanceProof, createCookieStore,
+  consentItems, readiness, createAcceptanceStore, pendingFor, checkoutGate, liveReadiness, missingOrder, isIsoDate, acceptanceProof, createCookieStore,
   COOKIE_CATEGORIES, HISTORY_MAX, STATUS_DRAFT,
 } from '../src/legal/model.js';
 import { loadDocs, outputs, run, DEFAULT_ROOT } from '../tools/build-legal.mjs';
@@ -18,7 +18,7 @@ import { REVIEW_ALLOW, REVIEW_DENY } from '../src/review/mode.js';
 
 const mem = () => { let v = null; return { get: () => v, set: (x) => { v = x === undefined ? null : JSON.parse(JSON.stringify(x)); } }; };
 const clock = (start = Date.UTC(2027, 0, 1)) => { let n = start; return { now: () => n, tick: (ms = 1000) => { n += ms; } }; };
-const doc = (o = {}) => normDoc({ id: 'kosul', title: 'Koşullar', version: '1.0.0', status: 'yururlukte', kind: 'contract', requires: ['checkout'], body: 'Metin', hash: 'h1', ...o });
+const doc = (o = {}) => normDoc({ id: 'kosul', title: 'Koşullar', version: '1.0.0', status: 'yururlukte', kind: 'contract', requires: ['checkout'], effective: '2027-01-01', body: 'Metin', hash: 'h1', ...o });
 
 // ---------------------------------------------------------------- Markdown
 test('markdown: ham HTML ve öznitelik kaçışlanır', () => {
@@ -117,7 +117,7 @@ test('aydınlatma kabul değil "okundu" olarak; rıza madde madde, geri alma da 
   const notice = doc({ id: 'kvkk', kind: 'notice' });
   assert.equal(st.acknowledge(notice).action, 'ack');
   const cons = doc({ id: 'riza', kind: 'consent', requires: [], body: '# R\n\n## Yurt dışı {#yurtdisi}\n\nx\n\n### İleti {#ileti}\n\ny\n\n## Kimliksiz\n' });
-  assert.deepEqual(consentItems(cons), [{ id: 'yurtdisi', title: 'Yurt dışı' }, { id: 'ileti', title: 'İleti' }]);
+  assert.deepEqual(consentItems(cons), [{ id: 'yurtdisi', title: 'Yurt dışı', body: 'x' }, { id: 'ileti', title: 'İleti', body: 'y' }]);
   assert.deepEqual(consentItems(notice), []);
   assert.equal(st.consentGranted(cons, 'yurtdisi'), false, 'varsayılan kapalı');
   st.setConsent(cons, 'yurtdisi', true); c.tick();
@@ -162,6 +162,95 @@ test('ödeme kapısı: bütün metinler + cayma istisnası; canlıda taslak redd
   assert.equal(proof.docs.length, 1);
   assert.ok(!JSON.stringify(proof).includes('GİZLİ METİN'));
   assert.deepEqual(Object.keys(proof.docs[0]).sort(), ['action', 'at', 'context', 'hash', 'id', 'lang', 'version']);
+});
+
+test('hazırlık: açık avukat kararı, TASLAK uyarısı ve geçersiz yürürlük tarihi canlı satışı engeller', () => {
+  const kinds = (o) => readiness([doc(o)]).issues.map((i) => i.kind);
+  assert.deepEqual(kinds({}), []);
+  for (const m of ['[AVUKAT: süre]', '[AVUKAT]', '[AVUKAT / MALİ MÜŞAVİR: iade kuralı]', '[MALİ MÜŞAVİR: KDV]', '[LAWYER: period]', '[LAWYER / ACCOUNTANT: x]', '[DOLDURULACAK: x]', '{{şirket.unvan}}']) assert.deepEqual(kinds({ body: 'Süre ' + m + '.' }), ['open'], m);
+  assert.deepEqual(kinds({ body: '[AVUKATLIK bürosu](https://ornek.tr) [AVUKAT](legal:kunye) {{siparis.no}}' }), [], 'bağlantı ve sipariş alanı karar değildir');
+  assert.deepEqual(kinds({ body: 'x [DOLDURULACAK: sirket.unvan]', missing: ['sirket.unvan'] }), ['missing'], 'aynı eksik iki kez bildirilmez');
+  assert.deepEqual(kinds({ body: '> **TASLAK — avukat onayı gerekli.**\n\nMetin' }), ['draftNotice']);
+  assert.deepEqual(kinds({ body: '> **DRAFT (TASLAK)** x' }), ['draftNotice']);
+  assert.deepEqual(kinds({ effective: '[avukat onayından sonra belirlenecek]' }), ['effective']);
+  assert.deepEqual(kinds({ effective: '' }), ['effective']);
+  assert.equal(isIsoDate('2027-02-28'), true);
+  for (const bad of ['2027-02-30', '2027-13-01', '01.01.2027', '2027-1-1', null]) assert.equal(isIsoDate(bad), false, String(bad));
+  // inceleme bulgusu: durum çevrilip alanlar doldurulsa da gerçek metinlerdeki açık kararlar kapıyı kapalı tutar
+  const flipped = loadDocs().map((d) => ({ ...d, status: 'yururlukte', missing: [] }));
+  const open = new Set(readiness(flipped).issues.filter((i) => i.kind === 'open').map((i) => i.lang + '/' + i.id));
+  for (const id of ['abonelik-kosullari', 'acik-riza', 'kvkk-aydinlatma', 'mesafeli-satis', 'on-bilgilendirme']) for (const l of ['tr', 'en']) assert.ok(open.has(`${l}/${id}`), l + '/' + id);
+});
+
+test('canlı hazırlık çeviriyle birlikte bağlayıcı Türkçe aslı da denetler', () => {
+  const en = doc({ lang: 'en', hash: 'e1' });
+  assert.equal(liveReadiness([en], [en, doc()]).ok, true);
+  assert.deepEqual(liveReadiness([en], [en, doc({ status: 'taslak' })]).issues, [{ id: 'kosul', lang: 'tr', kind: 'draft' }]);
+  assert.deepEqual(liveReadiness([en], [en]).issues, [{ id: 'kosul', lang: 'tr', kind: 'binding' }]);
+  const st = createAcceptanceStore(mem()); st.accept(en);
+  assert.equal(checkoutGate({ docs: [en], store: st, withdrawalWaiver: true, live: true }).ok, false);
+  assert.equal(checkoutGate({ docs: [en], bindingDocs: [doc()], store: st, withdrawalWaiver: true, live: true }).ok, true);
+});
+
+test('sipariş: eksik alan kapıyı kapatır; onay bu siparişe ait olmalı', () => {
+  const d = doc({ body: 'No {{siparis.no}} toplam {{siparis.toplam}} alıcı {{siparis.alici.ad}}' });
+  assert.deepEqual(missingOrder([d], null), ['alici.ad', 'no', 'toplam']);
+  assert.deepEqual(missingOrder([d], { no: 'S-1', toplam: 0, alici: { ad: ' ' } }), ['alici.ad'], 'sıfır tutar geçerli, boşluk eksik');
+  assert.deepEqual(missingOrder([d], { no: 'S-1', toplam: NaN, alici: 'Ali' }), ['alici.ad', 'toplam']);
+  const order = { no: 'S-1', toplam: '100', alici: { ad: 'Ali' } };
+  const st = createAcceptanceStore(mem());
+  st.accept(d, { order: 'S-1' });
+  assert.equal(checkoutGate({ docs: [d], store: st, order, withdrawalWaiver: true }).ok, true);
+  const g = checkoutGate({ docs: [d], store: st, order: { ...order, toplam: '' }, withdrawalWaiver: true });
+  assert.equal(g.ok, false); assert.deepEqual(g.missingOrder, ['toplam']);
+  assert.deepEqual(checkoutGate({ docs: [d], store: st, order: { ...order, no: 'S-2' }, withdrawalWaiver: true }).pending, ['kosul']);
+});
+
+test('cayma istisnası onayı geçmişe, dışa aktarmaya ve kanıta girer', () => {
+  const s = mem();
+  const st = createAcceptanceStore(s);
+  const d = doc({ id: 'mesafeli-satis' });
+  st.waive(d, { order: 'S-1', text: 'İfade', textHash: 'th', context: 'checkout' });
+  const again = createAcceptanceStore(s); // yeniden başlatma
+  const ex = JSON.parse(again.exportJson());
+  assert.equal(ex.waiver.text, 'İfade');
+  assert.deepEqual(ex.history.map((h) => [h.action, h.order]), [['waiver', 'S-1']]);
+  const w = acceptanceProof(again, [d]).withdrawalWaiver;
+  assert.deepEqual([w.doc, w.version, w.hash, w.order, w.textHash], ['mesafeli-satis', '1.0.0', 'h1', 'S-1', 'th']);
+  assert.ok(w.at);
+  assert.equal(acceptanceProof(again, [doc({ id: 'baska' })]).withdrawalWaiver, undefined);
+  again.clear();
+  assert.equal(again.waiver(), null);
+});
+
+test('depolama yazılamazsa kayıt oturum boyunca bellekte kalır ve persisted false olur', () => {
+  let full = true, v = null;
+  const st = createAcceptanceStore({ get: () => v, set: (x) => { if (full) throw new Error('dolu'); v = JSON.parse(JSON.stringify(x)); } });
+  assert.equal(st.persisted(), true);
+  st.accept(doc());
+  assert.equal(st.persisted(), false);
+  assert.equal(acceptanceProof(st, [doc()]).docs.length, 1, 'kanıt boş kalmaz');
+  full = false;
+  st.accept(doc({ id: 'b' }));
+  assert.equal(st.persisted(), true);
+  assert.deepEqual(Object.keys(v.docs), ['kosul', 'b'], 'bellekteki kayıt sonraki yazmada kalıcı olur');
+});
+
+test('durum: çevirinin farklı özeti "küçük düzeltme" sayılmaz', () => {
+  const st = createAcceptanceStore(mem());
+  st.accept(doc());
+  assert.equal(st.status(doc({ lang: 'en', hash: 'e1' })), 'current');
+  assert.equal(st.status(doc({ lang: 'en', hash: 'e1', version: '1.0.1' })), 'updated');
+  assert.equal(st.status(doc({ lang: 'en', hash: 'e1', version: '1.1.0' })), 'outdated');
+  st.accept(doc({ lang: 'en', hash: 'e1' }), { trHash: 'h1' });
+  assert.equal(st.status(doc()), 'current');
+  assert.equal(st.status(doc({ hash: 'h2' })), 'updated', 'Türkçe asıl değişti (trHash)');
+});
+
+test('rıza maddesi metni: alt başlık dahil, sonraki madde ve sürüm geçmişi hariç', () => {
+  const cons = doc({ kind: 'consent', body: '# R {#r}\n\nGiriş\n\n## A {#a}\n\nmetin a\n\n### Alt\n\nalt metin\n\n## B {#b}\n\nmetin b\n\n---\n\nSürüm geçmişi\n' });
+  assert.deepEqual(consentItems(cons).map((x) => x.body), ['metin a\n\n### Alt\n\nalt metin', 'metin b']);
+  for (const d of loadDocs().filter((x) => x.kind === 'consent')) for (const it of consentItems(d)) assert.ok(it.body.length > 100, d.lang + ' ' + it.id);
 });
 
 // ---------------------------------------------------------------- çerez
@@ -227,7 +316,7 @@ test('üretici: --release taslak ve eksik alanda 1, hazır kümede 0', () => {
   try {
     const w = (rel, s) => { fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), s); };
     w('docs/legal/sirket.json', JSON.stringify({ sirket: { unvan: '' } }));
-    w('docs/legal/tr/kunye.md', '---\nid: kunye\ntitle: Künye\nversion: 1.0.0\nstatus: yururlukte\nkind: info\n---\n# Künye\n\n{{sirket.unvan}}\n');
+    w('docs/legal/tr/kunye.md', '---\nid: kunye\ntitle: Künye\nversion: 1.0.0\nstatus: yururlukte\nkind: info\neffective: 2027-01-01\n---\n# Künye\n\n{{sirket.unvan}}\n');
     const log = console.log, err = console.error;
     console.log = () => {}; console.error = () => {};
     try {
@@ -235,6 +324,15 @@ test('üretici: --release taslak ve eksik alanda 1, hazır kümede 0', () => {
       w('docs/legal/sirket.json', JSON.stringify({ sirket: { unvan: 'Örnek A.Ş.' } }));
       assert.equal(run([`--root=${root}`, '--release']), 0);
       assert.equal(run([`--root=${root}`, '--check']), 1, 'üretilmemiş');
+      const keep = fs.readFileSync(path.join(root, 'docs/legal/tr/kunye.md'), 'utf8');
+      for (const [bad, re] of [[keep + '\n[AVUKAT: süre]\n', /açık karar.*\[AVUKAT: süre\]/], [keep + '\n> **TASLAK — avukat onayı gerekli.**\n', /TASLAK uyarısı kalmış/], [keep.replace('2027-01-01', '[avukat onayından sonra belirlenecek]'), /yürürlük tarihi/]]) {
+        const lines = []; console.error = (x) => lines.push(x);
+        w('docs/legal/tr/kunye.md', bad);
+        assert.equal(run([`--root=${root}`, '--release']), 1);
+        assert.match(lines.join('\n'), re);
+      }
+      console.error = () => {};
+      w('docs/legal/tr/kunye.md', keep);
       assert.equal(run([`--root=${root}`]), 0);
       assert.equal(run([`--root=${root}`, '--check']), 0);
       assert.match(fs.readFileSync(path.join(root, 'public/legal/kunye.html'), 'utf8'), /Örnek A\.Ş\./);

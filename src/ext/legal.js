@@ -9,18 +9,23 @@
 //
 // Diğer birimler için dışa açılanlar (Ü6.1 hesap, Ü6.3 ödeme, Ü6.6 web görüntüleyici):
 //   requireAcceptance(context, {order, live, ids})  'signup' | 'checkout' akışında bekleyen metinleri gösterir, onay alır,
-//                                                   kaydeder → {ok, waiver, proof}. proof sunucuya egressSend ile gönderilir.
+//                                                   kaydeder → {ok, waiver, proof, stored}. proof sunucuya egressSend ile
+//                                                   gönderilir. Sipariş alanı eksikse {ok:false, missingOrder:[…]}.
 //   legalProof(ids)                                 kabul kanıtı (sürüm + özet + zaman; metin ve kişisel veri yok)
-//   cookieAllowed(category)                         'necessary' | 'preferences' | 'analytics' | 'marketing'
+//   cookieAllowed(category)                         'necessary' | 'preferences' | 'analytics' | 'marketing' (eşzamanlı, açılıştan itibaren)
+//   onCookieChange(fn)                              tercih değişince çağrılır; dönüş aboneliği bırakır
 //   openLegalDoc(id), openLegalCenter(), openCookiePanel()
 // Kayıtlar yalnız bu cihazdadır (localStorage); çizime yazılmaz, ağa gönderilmez.
 import { registerCommand, registerAction, registerMenuItem, registerInit, getHost } from '../ext-api.js';
 import { t, getLang, numLocale } from '../i18n.js';
 import { renderMarkdown, escapeHtml } from '../legal/markdown.js';
 import {
-  createAcceptanceStore, createCookieStore, pickDocs, consentItems, pendingFor, readiness, acceptanceProof, fillOrder,
-  COOKIE_CATEGORIES, KEY_ACCEPT, KEY_COOKIES, STATUS_DRAFT, ORDER_PLACEHOLDER,
+  createAcceptanceStore, createCookieStore, pickDocs, consentItems, pendingFor, readiness, liveReadiness, acceptanceProof,
+  fillOrder, orderFields, missingOrder,
+  COOKIE_CATEGORIES, KEY_ACCEPT, KEY_COOKIES, STATUS_DRAFT, ORDER_PLACEHOLDER, WAIVER_TEXT, WAIVER_DOC,
 } from '../legal/model.js';
+import { COOKIE_POLICY_VERSION } from '../legal/cookie-policy.generated.js';
+import { sha256Hex } from '../plugin-host.js'; // saf JS: güvensiz bağlamda (http) da çalışır
 
 const HAS_DOM = typeof window !== 'undefined' && typeof document !== 'undefined';
 const H = () => getHost();
@@ -30,7 +35,8 @@ const desktop = () => (HAS_DOM && window.desktop && typeof window.desktop.call =
 function jsonStore(key) {
   return {
     get() { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } },
-    set(v) { try { if (v == null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(v)); } catch { /* depolama kapalı / dolu */ } },
+    // yazma hatası (depolama kapalı / dolu) yutulmaz: model kaydı bellekte tutar ve persisted() false olur
+    set(v) { if (v == null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(v)); },
   };
 }
 
@@ -43,19 +49,14 @@ export async function loadLegalDocs() {
 }
 /** Arayüz dili Türkçe değilse İngilizce çeviri (bağlayıcı metin Türkçedir) */
 export const docLang = (lang = getLang()) => (lang === 'tr' ? 'tr' : 'en');
-async function docs(lang = docLang()) { return pickDocs(await loadLegalDocs(), lang); }
-async function docById(id, lang = docLang()) { return (await docs(lang)).find((d) => d.id === id) || null; }
 
 // ---------------------------------------------------------------- depolar
 export const acceptance = createAcceptanceStore(HAS_DOM ? jsonStore(KEY_ACCEPT) : null);
-let cookies = createCookieStore(HAS_DOM ? jsonStore(KEY_COOKIES) : null);
-async function cookieStore() {
-  const pol = await docById('cerez-politikasi', 'tr');
-  if (pol && cookies.policyVersion !== pol.version) { cookies = createCookieStore(HAS_DOM ? jsonStore(KEY_COOKIES) : null, { policyVersion: pol.version }); cookies.policyVersion = pol.version; }
-  return cookies;
-}
-/** Kategori izinli mi (politika yüklenmeden önce yalnız 'necessary' true) */
-export function cookieAllowed(cat) { return cookies.policyVersion ? cookies.allowed(cat) : cat === 'necessary'; }
+// Politika sürümü küçük üretilmiş modülden eşzamanlı gelir: kayıtlı tercih açılıştan itibaren (masaüstünde de) geçerlidir.
+const cookies = createCookieStore(HAS_DOM ? jsonStore(KEY_COOKIES) : null, { policyVersion: COOKIE_POLICY_VERSION || '0.0.0' });
+/** Kategori izinli mi (güncel politika sürümü için açıkça verilmiş izin; 'necessary' her zaman true) */
+export function cookieAllowed(cat) { return COOKIE_POLICY_VERSION ? cookies.allowed(cat) : cat === 'necessary'; }
+export function onCookieChange(fn) { return cookies.onChange(fn); }
 
 // ---------------------------------------------------------------- yardımcılar
 const fmtTime = (iso) => { try { return new Date(iso).toLocaleString(numLocale()); } catch { return String(iso); } };
@@ -68,14 +69,17 @@ function ensureStyle() {
     + '.legal-doc h3,.legal-doc h4{margin:10px 0 4px}.legal-doc td:first-child{white-space:normal;color:inherit;font-family:inherit}'
     + '.legal-doc th,.legal-doc td{border:1px solid var(--line);padding:3px 6px;text-align:left}.legal-doc blockquote{margin:6px 0;padding:4px 10px;border-left:3px solid #e0b100}'
     + '.legal-ext{font-family:var(--font-mono);font-size:12px;word-break:break-all}.legal-draft{background:#5a4500;color:#fff;padding:6px 10px;border-radius:6px;font-weight:600}'
+    + '.legal-consent{max-height:min(30vh,240px);margin:0 0 6px 22px;padding:2px 10px;font-size:12.5px}'
     + '.legal-list td:first-child{white-space:normal;color:inherit;font-family:inherit}'
     + '#voltcad-cookie-bar{position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;background:var(--bg2,#222);color:var(--fg,#eee);border:1px solid var(--line,#555);border-radius:10px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;box-shadow:0 8px 30px rgba(0,0,0,.5);font-size:13px}'
     + '#voltcad-cookie-bar p{margin:0;flex:1 1 320px}';
   document.head.append(s);
 }
-function docHtmlNode(h, md) {
-  const el = h('div', { class: 'legal-doc' });
+/** Metin düğümü. onLink(id): legal:<kimlik> bağlantısına tıklanınca çağrılır (gezinme olmaz). */
+function docHtmlNode(h, md, onLink = null, cls = '') {
+  const el = h('div', { class: 'legal-doc' + (cls ? ' ' + cls : '') });
   el.innerHTML = renderMarkdown(md, { linkMode: 'app', headingOffset: 2 }); // renderMarkdown çıktısı kaçışlanmış, güvenli HTML'dir
+  el.addEventListener('click', (e) => { const a = e.target.closest?.('[data-legal]'); if (a) { e.preventDefault(); onLink?.(a.getAttribute('data-legal')); } });
   return el;
 }
 const statusLabel = (d) => (d.status === STATUS_DRAFT ? t('Taslak (avukat onayı gerekli)') : t('Yürürlükte'));
@@ -151,8 +155,7 @@ export async function openLegalCenter(startId = null) {
       if (!d) return;
       viewing = id;
       const body = fillOrder(d.body, null, { placeholder: t(ORDER_PLACEHOLDER) });
-      const docEl = docHtmlNode(h, body);
-      docEl.addEventListener('click', (e) => { const a = e.target.closest?.('[data-legal]'); if (a) { e.preventDefault(); showDoc(a.getAttribute('data-legal')); } });
+      const docEl = docHtmlNode(h, body, showDoc);
       const other = lang === 'tr' ? 'en' : 'tr';
       const hasOther = all.some((x) => x.id === id && x.lang === other);
       replaceAll(f, 
@@ -181,11 +184,12 @@ export async function openLegalCenter(startId = null) {
         cb.checked = acceptance.consentGranted(d, it.id);
         const rec = acceptance.consent(d.id, it.id);
         cb.addEventListener('change', () => {
-          acceptance.setConsent(d, it.id, cb.checked, { context: 'settings', lang: d.lang });
+          acceptance.setConsent(d, it.id, cb.checked, { context: 'settings', lang: d.lang, ...bindingHash(all, d) });
           toast(cb.checked ? t('İzin verildi: {item}', { item: it.title }) : t('İzin geri alındı: {item}', { item: it.title }));
         });
         consentRows.push(h('label', { style: 'display:flex;gap:6px;align-items:flex-start' }, cb,
-          h('span', {}, h('b', {}, it.title), ' ', h('span', { class: 'muted' }, rec ? (rec.granted ? t('(verildi {at})', { at: fmtTime(rec.at) }) : t('(geri alındı {at})', { at: fmtTime(rec.at) })) : t('(kapalı)')))));
+          h('span', {}, h('b', {}, it.title), ' ', h('span', { class: 'muted' }, rec ? (rec.granted ? t('(verildi {at})', { at: fmtTime(rec.at) }) : t('(geri alındı {at})', { at: fmtTime(rec.at) })) : t('(kapalı)')))),
+          docHtmlNode(h, it.body, showDoc, 'legal-consent')); // rıza bilgilendirilmiş olmalı: maddenin metni kutunun yanında
       }
       replaceAll(f, 
         h('h2', {}, t('Yasal metinler')),
@@ -213,71 +217,134 @@ export async function openLegalCenter(startId = null) {
     if (startId) showDoc(startId); else showList();
   });
 }
+/** Çeviri gösterildiğinde bağlayıcı Türkçe aslın özeti kayda girer */
+const trOriginal = (all, d) => (d.lang === 'tr' ? null : all.find((x) => x.id === d.id && x.lang === 'tr') || null);
+const bindingHash = (all, d) => { const tr = trOriginal(all, d); return tr ? { trHash: tr.hash } : {}; };
 export function openLegalDoc(id) { return openLegalCenter(id); }
 
 // ---------------------------------------------------------------- akış içinde onay (Ü6.1 hesap açma, Ü6.3 ödeme)
 /**
- * context: 'signup' | 'checkout'. opts: {order: sipariş alanları (ön bilgilendirme / mesafeli satış doldurulur),
- * live: canlı ödeme mi (taslak metinle reddedilir), ids: yalnız bu belgeler (varsayılan: akışın bekleyenleri)}.
- * Dönüş Promise<{ok, waiver, proof}>. Hiçbir kutu önceden işaretli değildir; sözleşme kabulü, aydınlatmanın okunması,
- * cayma hakkı istisnası ve isteğe bağlı rızalar AYRI kutulardır.
+ * context: 'signup' | 'checkout'. opts: {order: sipariş alanları (ön bilgilendirme / mesafeli satış doldurulur; no, toplam,
+ * alici.adres … — orderFields), live: canlı ödeme mi (taslak ya da eksik metinle reddedilir), ids: hesap akışında yalnız bu
+ * belgeler; ödemede zorunlu metinlere EKLENİR (zorunlu metin atlanamaz)}.
+ * Dönüş Promise<{ok, waiver, proof, stored?, notReady?, missingOrder?}>. stored false: kayıt bu cihaza yazılamadı, proof yine de
+ * tamdır (bellekten). Hiçbir kutu önceden işaretli değildir; sözleşme kabulü, aydınlatmanın okunması, cayma hakkı istisnası ve
+ * isteğe bağlı rızalar AYRI kutulardır. Çeviri gösteriliyorsa Türkçe aslı da diyalogdadır ve özeti kayda girer.
  */
 export async function requireAcceptance(context, { order = null, live = false, ids = null } = {}) {
+  const fail = (extra = {}) => ({ ok: false, waiver: false, proof: null, ...extra });
+  const checkout = context === 'checkout';
   const all = await loadLegalDocs();
   const ds = pickDocs(all, docLang());
   const flow = ds.filter((d) => d.requires.includes(context));
-  if (live) {
-    const r = readiness(flow);
-    if (!r.ok) { toast(t('Yasal metinler taslak ya da eksik: canlı satış yapılamaz (node tools/build-legal.mjs --release).'), true); return { ok: false, waiver: false, proof: null, notReady: r.issues }; }
-  }
+  const extra = ids ? ds.filter((d) => ids.includes(d.id)) : [];
+  const consents = ds.filter((d) => d.kind === 'consent');
   // ödeme: sipariş alanlı metinler her siparişte yeniden gösterilir (içerik siparişe özeldir)
-  const need = ids ? ds.filter((d) => ids.includes(d.id)) : (context === 'checkout' ? flow : pendingFor(context, ds, acceptance));
-  const optional = context === 'signup' ? ds.flatMap((d) => consentItems(d).filter((it) => !acceptance.consentGranted(d, it.id)).map((it) => ({ d, it }))) : [];
-  if (!need.length && context !== 'checkout' && !optional.length) return { ok: true, waiver: false, proof: acceptanceProof(acceptance, ds) };
-  if (!H()?.openDlg) return { ok: false, waiver: false, proof: null };
+  const need = checkout ? [...flow, ...extra.filter((d) => !flow.includes(d))] : ids ? extra : pendingFor(context, ds, acceptance);
+  if (live) {
+    const r = liveReadiness([...new Set([...flow, ...need, ...(context === 'signup' ? consents : [])])], all);
+    if (!r.ok) { toast(t('Yasal metinler taslak ya da eksik: canlı satış yapılamaz (node tools/build-legal.mjs --release).'), true); return fail({ notReady: r.issues }); }
+  }
+  if (checkout) {
+    // eksik fiyat ya da taraf bilgisiyle ön bilgilendirme yapılmış sayılmaz (Mesafeli Sözleşmeler Yön. md. 5)
+    const missing = missingOrder([...need, ...need.map((d) => trOriginal(all, d)).filter(Boolean)], order);
+    if (missing.length) { toast(t('Sipariş bilgileri eksik, onay istenemez: {fields}', { fields: missing.join(', ') }), true); return fail({ missingOrder: missing }); }
+  }
+  const optional = context === 'signup' ? consents.flatMap((d) => consentItems(d).filter((it) => !acceptance.consentGranted(d, it.id)).map((it) => ({ d, it }))) : [];
+  const makeProof = () => acceptanceProof(acceptance, ds, { ids: [...new Set([...flow, ...need, ...consents].map((d) => d.id))] });
+  if (!need.length && !checkout && !optional.length) return { ok: true, waiver: false, proof: makeProof(), stored: acceptance.persisted() };
+  if (!H()?.openDlg) return fail();
+  const fill = (d) => fillOrder(d.body, order, { placeholder: t(ORDER_PLACEHOLDER) });
+  // kanıt alanları: siparişe özel metinde sipariş no ve gösterilen metnin özeti; çeviride Türkçe aslın özetleri
+  const evidenceOf = (d) => {
+    const tr = trOriginal(all, d);
+    const ev = bindingHash(all, d);
+    if (checkout && orderFields(d.body).length) {
+      ev.order = String(order.no ?? '');
+      ev.filledHash = sha256Hex(fill(d));
+      if (tr) ev.trFilledHash = sha256Hex(fill(tr));
+    }
+    return ev;
+  };
+  const items = need.map((d) => ({ d, tr: trOriginal(all, d), ev: evidenceOf(d) }));
+  const waiverDoc = checkout ? ds.find((d) => d.id === WAIVER_DOC) : null;
+  if (checkout && !waiverDoc) return fail();
   ensureStyle();
   await settle();
   const res = await H().openDlg((f, resolve, close) => {
     const { h } = H();
     const req = [];
-    const okBtn = h('button', { class: 'btn primary', type: 'button', disabled: true }, context === 'checkout' ? t('Onayla ve ödemeye geç') : t('Onayla ve devam et'));
+    const okBtn = h('button', { class: 'btn primary', type: 'button', disabled: true }, checkout ? t('Onayla ve ödemeye geç') : t('Onayla ve devam et'));
     const upd = () => { okBtn.disabled = !req.every((x) => x.cb.checked); };
     const box = (label) => { const cb = h('input', { type: 'checkbox' }); cb.addEventListener('change', upd); return { cb, el: h('label', { style: 'display:flex;gap:6px;align-items:flex-start;font-weight:600' }, cb, h('span', {}, label)) }; };
-    const sections = need.map((d) => {
-      const body = fillOrder(d.body, order, { placeholder: t(ORDER_PLACEHOLDER) });
-      const b = box(d.kind === 'notice' ? t('Okudum: {title}', { title: d.title }) : t('Okudum ve kabul ediyorum: {title}', { title: d.title }));
-      req.push({ d, cb: b.cb, body });
-      const det = h('details', {}, h('summary', {}, `${d.title} · ${t('Sürüm')} ${d.version}${d.status === STATUS_DRAFT ? ' · ' + t('TASLAK') : ''}`), docHtmlNode(h, body));
-      return h('div', { style: 'display:flex;flex-direction:column;gap:4px;margin-bottom:6px' }, det, b.el);
-    });
-    let waiver = null;
-    if (context === 'checkout') {
-      waiver = box(t('Hizmetin hemen ifa edilmesini istiyorum. Anında ifa edilen dijital hizmette cayma hakkımın bulunmadığını biliyorum (Mesafeli Sözleşmeler Yönetmeliği md. 15).'));
-      req.push({ d: null, cb: waiver.cb });
+    // metin içi legal:<kimlik> bağlantıları: diyalogdaki metin açılır, diyalogda olmayan aynı pencerede eklenir (#dlg değişmez)
+    const opened = new Map();
+    const refs = h('div', { style: 'display:flex;flex-direction:column;gap:4px' });
+    const docDetails = (d, title) => h('details', {}, h('summary', {}, title), docHtmlNode(h, fill(d), openRef));
+    const docTitle = (d) => `${d.title} · ${t('Sürüm')} ${d.version}${d.status === STATUS_DRAFT ? ' · ' + t('TASLAK') : ''}`;
+    function openRef(id) {
+      let det = opened.get(id);
+      if (!det) {
+        const d = ds.find((x) => x.id === id);
+        if (!d) return;
+        det = docDetails(d, docTitle(d));
+        opened.set(id, det);
+        refs.append(det);
+      }
+      det.open = true;
+      det.scrollIntoView?.({ block: 'nearest' });
     }
-    const opt = optional.map(({ d, it }) => { const cb = h('input', { type: 'checkbox' }); return { d, it, cb, el: h('label', { style: 'display:flex;gap:6px;align-items:flex-start' }, cb, h('span', {}, it.title, ' ', h('span', { class: 'muted' }, t('(isteğe bağlı)')))) }; });
+    const sections = items.map(({ d, tr, ev }) => {
+      const b = box(d.kind === 'notice' ? t('Okudum: {title}', { title: d.title }) : t('Okudum ve kabul ediyorum: {title}', { title: d.title }));
+      req.push({ d, cb: b.cb, ev });
+      const det = docDetails(d, docTitle(d));
+      opened.set(d.id, det);
+      return h('div', { style: 'display:flex;flex-direction:column;gap:4px;margin-bottom:6px' }, ...kids([det, tr && docDetails(tr, `${t('Türkçe aslı')}: ${tr.title}`), b.el]));
+    });
+    const waiverText = checkout ? t(WAIVER_TEXT) : '';
+    const waiver = checkout ? box(waiverText) : null;
+    if (waiver) req.push({ d: null, cb: waiver.cb });
+    const opt = optional.map(({ d, it }) => {
+      const cb = h('input', { type: 'checkbox' });
+      const tr = trOriginal(all, d);
+      const trIt = tr && consentItems(tr).find((x) => x.id === it.id);
+      // rıza bilgilendirilmiş olmalı (KVKK md. 3): maddenin metni kutunun yanında, açık durur
+      return { d, it, cb, el: h('div', {}, ...kids([
+        h('label', { style: 'display:flex;gap:6px;align-items:flex-start' }, cb, h('span', {}, h('b', {}, it.title), ' ', h('span', { class: 'muted' }, t('(isteğe bağlı)')))),
+        docHtmlNode(h, it.body, openRef, 'legal-consent'),
+        trIt && h('details', {}, h('summary', {}, `${t('Türkçe aslı')}: ${trIt.title}`), docHtmlNode(h, trIt.body, openRef, 'legal-consent'))])) };
+    });
     okBtn.addEventListener('click', () => {
       if (!req.every((x) => x.cb.checked)) return;
-      for (const x of req) if (x.d) (x.d.kind === 'notice' ? acceptance.acknowledge : acceptance.accept)(x.d, { context, lang: x.d.lang });
-      for (const o of opt) if (o.cb.checked) acceptance.setConsent(o.d, o.it.id, true, { context, lang: o.d.lang });
-      resolve({ ok: true, waiver: !!waiver?.cb.checked, waiverAt: waiver ? new Date().toISOString() : null });
+      for (const x of req) if (x.d) (x.d.kind === 'notice' ? acceptance.acknowledge : acceptance.accept)(x.d, { context, lang: x.d.lang, ...x.ev });
+      if (waiver) acceptance.waive(waiverDoc, { context, lang: waiverDoc.lang, ...evidenceOf(waiverDoc), order: String(order?.no ?? ''), text: waiverText, textHash: sha256Hex(waiverText) });
+      for (const o of opt) if (o.cb.checked) acceptance.setConsent(o.d, o.it.id, true, { context, lang: o.d.lang, ...bindingHash(all, o.d) });
+      resolve({ ok: true });
       close();
     });
     widen(f);
-    appendAll(f, 
-      h('h2', {}, context === 'checkout' ? t('Satın almadan önce') : t('Hesap açmadan önce')),
-      need.some((d) => d.status === STATUS_DRAFT) ? h('div', { class: 'legal-draft' }, t('Bu metinler TASLAKTIR ve avukat onayı bekler; yürürlükte değildir.')) : null,
+    appendAll(f,
+      h('h2', {}, checkout ? t('Satın almadan önce') : t('Hesap açmadan önce')),
+      [...need, ...optional.map((o) => o.d)].some((d) => d.status === STATUS_DRAFT) ? h('div', { class: 'legal-draft' }, t('Bu metinler TASLAKTIR ve avukat onayı bekler; yürürlükte değildir.')) : null,
+      [...need, ...optional.map((o) => o.d)].some((d) => d.lang !== 'tr') ? h('p', { class: 'muted' }, t('Çeviri bilgi amaçlıdır; bağlayıcı metin Türkçedir.')) : null,
       ...sections,
+      refs,
       waiver ? waiver.el : null,
+      waiver && waiverText !== WAIVER_TEXT ? h('p', { class: 'muted', lang: 'tr' }, WAIVER_TEXT) : null,
       opt.length ? h('div', { class: 'section-title' }, t('İsteğe bağlı izinler (vermeseniz de devam edebilirsiniz)')) : null,
       ...opt.map((o) => o.el),
-      h('p', { class: 'muted' }, t('Onayınız metin sürümü, içerik özeti ve zamanla bu cihazda kaydedilir.')),
+      h('p', { class: 'muted' }, checkout ? t('Onayınız metin sürümü, içerik özeti, sipariş numarası ve zamanla bu cihazda kaydedilir.') : t('Onayınız metin sürümü, içerik özeti ve zamanla bu cihazda kaydedilir.')),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', autofocus: true, onclick: () => { resolve(null); close(); } }, t('Vazgeç')), okBtn));
   });
-  if (!res?.ok) return { ok: false, waiver: false, proof: null };
-  const proof = acceptanceProof(acceptance, ds, { ids: ids || flow.map((d) => d.id).concat(ds.filter((d) => d.kind === 'consent').map((d) => d.id)) });
-  if (res.waiver) proof.withdrawalWaiver = { at: res.waiverAt, doc: 'mesafeli-satis' };
-  return { ok: true, waiver: res.waiver, proof };
+  if (!res?.ok) return fail();
+  const proof = makeProof();
+  // kayıt gerçekten oluştu mu: her zorunlu metin güncel sürüm, özet ve (varsa) sipariş özetiyle kanıtta olmalı
+  const complete = items.every(({ d, ev }) => proof.docs.some((r) => r.id === d.id && r.version === d.version && r.hash === d.hash && (r.filledHash || '') === (ev.filledHash || '')))
+    && (!checkout || (proof.withdrawalWaiver?.version === waiverDoc.version && proof.withdrawalWaiver.order === String(order?.no ?? '')));
+  if (!complete) { toast(t('Onay kaydı oluşturulamadı; işlem durduruldu.'), true); return fail(); }
+  const stored = acceptance.persisted();
+  if (!stored) toast(t('Onay kaydı bu cihaza yazılamadı (depolama kapalı ya da dolu); yalnız bu oturumda tutuluyor.'), true);
+  return { ok: true, waiver: checkout, proof, stored };
 }
 
 /** Kabul kanıtı (Ü6.1 / Ü6.3 sunucuya egressSend ile gönderir) */
@@ -287,7 +354,7 @@ export async function legalProof(ids = null) { return acceptanceProof(acceptance
 export async function openCookiePanel() {
   if (!H()?.openDlg) return null;
   ensureStyle();
-  const store = await cookieStore();
+  const store = cookies;
   const cur = store.get();
   await settle();
   return H().openDlg((f, resolve, close) => {
@@ -318,7 +385,7 @@ function removeCookieBar() { if (HAS_DOM) document.getElementById('voltcad-cooki
 /** Web'de, tercih verilmemişse engellemeyen şerit. "Yalnız zorunlu" ve "Tümünü kabul et" eşit görünümdedir. */
 export async function showCookieBarIfNeeded({ force = false } = {}) {
   if (!HAS_DOM || (desktop() && !force)) return false;
-  const store = await cookieStore();
+  const store = cookies;
   if (store.decided() && !force) return false;
   if (document.getElementById('voltcad-cookie-bar')) return true;
   ensureStyle();

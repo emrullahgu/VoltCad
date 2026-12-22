@@ -36,7 +36,27 @@ VoltCAD bugün analitik ve pazarlama kaydı tutmaz. Bu kategoriler ileride eklen
   tarihiyle kaydedilir.
 - **Cayma hakkı istisnası** (Mesafeli Sözleşmeler Yön. md. 15): ödeme ekranında ayrı ve zorunlu kutu.
 - Hiçbir kutu önceden işaretli gelmez. Ödeme metinleri her siparişte, siparişe özel alanlarla yeniden gösterilir.
+- Açık rıza maddesinin kendi metni kutunun hemen yanında gösterilir (hesap açma ve YASAL merkezi).
+- Sipariş alanlarından biri (fiyat, KDV, taraf bilgisi …) eksikse onay istenmez; diyalog açılmaz.
+- Arayüz Türkçe değilse çeviriyle birlikte bağlayıcı Türkçe aslı da diyalogdadır; kayda Türkçe metnin özeti de girer.
+- Metin içindeki başka yasal metin bağlantıları aynı diyalogda açılır.
 - Yama sürümü (yazım düzeltmesi) yeniden onay istemez; küçük / büyük sürüm değişince yeniden sorulur.
+
+## Kayıtta ne var
+
+Her kayıt metin kimliği, sürüm, içerik özeti (SHA-256), zaman, akış ve dil taşır. Ek kanıt alanları:
+
+| Alan | Anlamı |
+|---|---|
+| `order` | Sipariş numarası (yalnız siparişe özel metinler ve cayma onayı) |
+| `filledHash` | Gösterilen, sipariş alanları doldurulmuş metnin SHA-256 özeti. Sunucu aynı şablon ve siparişle (`fillOrder`) yeniden hesaplayıp karşılaştırabilir; farklı fiyat farklı özet verir |
+| `trHash`, `trFilledHash` | Çeviri gösterildiyse bağlayıcı Türkçe metnin özetleri |
+
+Cayma hakkı istisnası onayı `waiver` eylemiyle ayrıca kaydedilir: gösterilen ifade, ifadenin özeti (`textHash`), sözleşme
+sürümü, sipariş numarası ve zaman. Dışa aktarılan JSON'da ve kanıtta (`withdrawalWaiver`) yer alır.
+
+Yerel depolama kapalı ya da doluysa kayıt oturum boyunca bellekte tutulur, uyarı gösterilir ve sonuç `stored: false` döner;
+kanıt yine tamdır. Zorunlu bir metin kanıta girmemişse sonuç `ok: false` olur.
 
 ## Diğer birimler için arayüz
 
@@ -45,12 +65,12 @@ VoltCAD bugün analitik ve pazarlama kaydı tutmaz. Bu kategoriler ileride eklen
 | İşlev | Kullanan | Açıklama |
 |---|---|---|
 | `requireAcceptance('signup')` | Ü6.1 hesap açma | Abonelik koşulları + KVKK aydınlatma; isteğe bağlı rıza maddeleri. Dönüş `{ok, proof}` |
-| `requireAcceptance('checkout', {order, live})` | Ü6.3 ödeme | Ödeme metinleri sipariş alanlarıyla, cayma istisnası kutusu. `live:true` iken taslak metinle reddeder. Dönüş `{ok, waiver, proof}` |
-| `legalProof(ids)` | Ü6.1 / Ü6.3 | Sunucuya gidecek kanıt: kimlik, sürüm, özet, zaman, bağlam. Metin ve kişisel veri içermez; çıkış kapısından (`egressSend`) gönderilir |
-| `cookieAllowed(kategori)` | Ü6.6 web sitesi, gelecekteki analitik | `necessary` her zaman true; diğerleri yalnız güncel izinle |
+| `requireAcceptance('checkout', {order, live})` | Ü6.3 ödeme | Ödeme metinleri sipariş alanlarıyla, cayma istisnası kutusu. Eksik sipariş alanında `{ok:false, missingOrder}`; `live:true` iken hazır olmayan metinle (Türkçe asıl dahil) `{ok:false, notReady}`. `ids` zorunlu metinleri azaltamaz. Dönüş `{ok, waiver, proof, stored}` |
+| `legalProof(ids)` | Ü6.1 / Ü6.3 | Sunucuya gidecek kanıt: kimlik, sürüm, özet, zaman, bağlam, sipariş no. Metin, ad ve adres içermez; çıkış kapısından (`egressSend`) gönderilir |
+| `cookieAllowed(kategori)` | Ü6.6 web sitesi, gelecekteki analitik | `necessary` her zaman true; diğerleri yalnız güncel izinle. Eşzamanlıdır ve açılıştan itibaren doğrudur. `onCookieChange(fn)` değişikliği bildirir |
 | `openLegalDoc(id)`, `openLegalCenter()`, `openCookiePanel()` | Hakkında penceresi, hesap sayfası | Diyaloglar |
 
-Saf mantık `src/legal/model.js` içindedir (`checkoutGate`, `readiness`, `acceptanceProof`, `createAcceptanceStore`,
+Saf mantık `src/legal/model.js` içindedir (`checkoutGate`, `missingOrder`, `readiness`, `liveReadiness`, `acceptanceProof`, `createAcceptanceStore`,
 `createCookieStore`); sunucu tarafı da aynı kuralları kullanabilir.
 
 ## Web görüntüleyici sayfaları
@@ -63,9 +83,9 @@ gösterir. Derlemede `dist/legal/` altına kopyalanır; web görüntüleyici ve 
 
 | Komut | Ne yapar |
 |---|---|
-| `node tools/build-legal.mjs` | `src/legal/texts.generated.js` ve `public/legal/**` üretir |
+| `node tools/build-legal.mjs` | `src/legal/texts.generated.js`, `src/legal/cookie-policy.generated.js` ve `public/legal/**` üretir |
 | `node tools/build-legal.mjs --check` | Üretilen dosyalar güncel değilse çıkış 1 |
-| `node tools/build-legal.mjs --release` | Taslak durum ya da doldurulmamış şirket bilgisi varsa çıkış 1 (canlı ödeme kapısı) |
+| `node tools/build-legal.mjs --release` | Taslak durum, doldurulmamış şirket bilgisi, açık `[AVUKAT: …]` kararı, kalmış TASLAK uyarısı ya da YYYY-AA-GG olmayan yürürlük tarihi varsa çıkış 1 (canlı ödeme kapısı) |
 
 ## Güvenlik
 

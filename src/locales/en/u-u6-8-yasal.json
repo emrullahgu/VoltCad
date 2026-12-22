@@ -63,5 +63,9 @@
   "Analitik": "Analytics",
   "Kullanım istatistikleri. VoltCAD bugün analitik toplamaz; ileride eklenirse bu izin olmadan çalışmaz.": "Usage statistics. VoltCAD collects no analytics today; if added later, it will not work without this permission.",
   "Pazarlama": "Marketing",
-  "Reklam ve kampanya ölçümü. VoltCAD bugün kullanmaz; bu izin olmadan çalışmaz.": "Advertising and campaign measurement. VoltCAD does not use it today; it will not work without this permission."
+  "Reklam ve kampanya ölçümü. VoltCAD bugün kullanmaz; bu izin olmadan çalışmaz.": "Advertising and campaign measurement. VoltCAD does not use it today; it will not work without this permission.",
+  "Sipariş bilgileri eksik, onay istenemez: {fields}": "Order details are missing, confirmation cannot be requested: {fields}",
+  "Onayınız metin sürümü, içerik özeti, sipariş numarası ve zamanla bu cihazda kaydedilir.": "Your confirmation is recorded on this device with the text version, content digest, order number and time.",
+  "Onay kaydı oluşturulamadı; işlem durduruldu.": "The confirmation record could not be created; the operation was stopped.",
+  "Onay kaydı bu cihaza yazılamadı (depolama kapalı ya da dolu); yalnız bu oturumda tutuluyor.": "The confirmation record could not be written to this device (storage blocked or full); it is kept only for this session."
 }
