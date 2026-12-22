@@ -100,5 +100,10 @@
   "Çizgi birleşimi": "Line join style",
   "Dolgu": "Fill style",
   "Stil açıklaması": "Style description",
-  "Kalınlık tablosu (mm)": "Lineweight table (mm)"
+  "Kalınlık tablosu (mm)": "Lineweight table (mm)",
+  "Çizime gömülü \"{name}\" tablosu yüklü olan aynı adlı tablodan farklı; bu çizim için \"{newName}\" adıyla eklendi.": "The embedded table \"{name}\" differs from the table of the same name already loaded; it was added as \"{newName}\" for this drawing.",
+  "Tablonun üzerine yazılsın mı?": "Overwrite the table?",
+  "{name} adlı bir tablo zaten var. Kaydedilirse o tablonun yerini alır.": "A table named {name} already exists. Saving will replace it.",
+  "Üzerine yaz": "Overwrite",
+  "Kaydedilmedi: {name} adlı tablo zaten var.": "Not saved: a table named {name} already exists."
 }

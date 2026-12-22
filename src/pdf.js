@@ -146,7 +146,7 @@ async function pageContent(doc, o) {
   };
   // Ü4.4: CTB araması için nesnenin ACI indeksi (renkten giden arama 10/50/…/255'i 1..7'den ayıramaz). İpucu yalnız
   // ilkelin rengiyle tutarlıysa kullanılır (makeStyler.resolve denetler): varlığın kendi colorIndex'i, ilkel katman
-  // rengindeyse katmanın aci/colorIndex alanı (katman kaydı bu alanı taşıyorsa).
+  // rengindeyse katmanın aci/colorIndex alanı (document.js load yalnız ikiz indekslerde yazar).
   const aciHint = (D, e, p) => {
     if (!PS || PS.kind !== 'ctb') return undefined;
     if (p.color) { const ci = e?.colorIndex; return ci >= 1 && ci <= 255 && e.type !== 'INSERT' ? ci : undefined; } // blok içi varlıkların indeksi bilinmez

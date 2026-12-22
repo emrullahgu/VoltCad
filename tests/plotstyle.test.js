@@ -9,7 +9,7 @@ import {
 } from '../src/plotstyle/format.js';
 import {
   OBJ, LINEWEIGHTS_MM, FIXED_LINETYPES, makeStyle, makeTable, builtinTables, rgbToColor, colorToHex, hexToColor, styledColor, styledLineweight,
-  styledDash, pdfCap, pdfJoin, styledFill, makeStyler, aciOf, pdfFillPattern, cloneTable,
+  styledDash, pdfCap, pdfJoin, styledFill, makeStyler, aciOf, pdfFillPattern, cloneTable, isObjColor, OBJ_COLOR2,
 } from '../src/plotstyle/model.js';
 import { CadDocument } from '../src/document.js';
 import { plotPdf } from '../src/pdf.js';
@@ -355,4 +355,118 @@ test('data/plotstyles: dağıtılan dosyalar yerleşik tablolarla aynı ve okuna
     const T = await readPlotStyleFile(bytes, { name: B.name });
     assert.deepEqual(strip(T), strip(B));
   }
+});
+
+// ---------------------------------------------------------------- inceleme düzeltmeleri
+async function withStore(fn) {
+  const mem = new Map();
+  globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  const { registry } = await import('../src/ext-api.js');
+  const X = await import('../src/ext/plotstyles.js');
+  X._resetPlotStyleStore();
+  try { await fn(X, registry.nativeHooks.find((hk) => hk.key === 'plotstyle')); } finally { X._resetPlotStyleStore(); delete globalThis.localStorage; }
+}
+const penTable = (name, lineweight) => { const T = makeTable({ kind: 'ctb', name }); T.styles[0] = makeStyle({ name: 'Color_1', lineweight }); return T; };
+const redPen = (X, doc) => { const S = X.plotStyleFor(doc, {}); return S.lineweight(S.resolve({ hex: '#ff0000' })); };
+
+test('0xC3FFFFFF (-1006632961) de nesne rengidir: dosyadan okuma, renk, gradyan', async () => {
+  assert.equal(OBJ_COLOR2, 0xc3ffffff | 0);
+  assert.ok(isObjColor(-1) && isObjColor(OBJ_COLOR2) && isObjColor(0xc3ffffff) && isObjColor(undefined));
+  assert.ok(!isObjColor(rgbToColor(255, 255, 255)) && !isObjColor(0xc3000001 | 0));
+  assert.equal(colorToHex(OBJ_COLOR2), null);
+  const text = sampleCtbText().replace('  color=-1\r\n', '  color=-1006632961\r\n  mode_color=-1006632961\r\n');
+  assert.match(text, /color=-1006632961/);
+  const T = readPlotStyleFileSync(packSync('ctb', text), { name: 'a.ctb', ...syncOpts });
+  assert.equal(T.styles[1].color, OBJ.COLOR);
+  assert.equal(styledColor({ ...T.styles[1], colorPolicy: 1 }, '#ffff00'), '#ffff00');
+  // normalize edilmemiş kayıtla da (pdf.js gradyan denetimi dahil) nesne rengi ve gölgeleme korunur
+  const raw = makeTable({ kind: 'ctb', name: 'r.ctb' });
+  for (const s of raw.styles) s.color = OBJ_COLOR2;
+  const doc = testDoc();
+  const fill = [...doc.items.values()].flatMap((it) => it.prims).find((p) => p.t === 'fill');
+  fill.gradient = { name: 'LINEAR', angle: 0, shift: 0, c1: [255, 0, 0], c2: [0, 0, 255] };
+  const c = contentOf((await plotPdf(doc, plotOpts({ plotStyle: raw }))).bytes);
+  assert.match(c, /1 0 0 RG/, 'kırmızı çizgi beyaz basılmaz');
+  assert.match(c, /\/Sh0 sh/, 'gradyan düz dolguya düşmez');
+});
+
+test('CTB: ikiz ACI indeksleri (10, 50, … 255) kendi stilini alır', async () => {
+  const T = penTable('p.ctb', 6); // 1 → 0,18
+  T.styles[9] = makeStyle({ name: 'Color_10', lineweight: 13 }); // 10 → 0,50
+  const S = makeStyler(T);
+  assert.equal(S.lineweight(S.resolve({ hex: '#ff0000' })), 0.18);
+  assert.equal(S.lineweight(S.resolve({ hex: '#ff0000', aci: 10 })), 0.5);
+  assert.equal(S.resolve({ hex: '#ff0000', aci: 5 }).name, 'Color_1', 'renkle çelişen ipucu yok sayılır');
+  const pen = makeStyler(builtinTables().find((b) => b.name === 'voltcad-kalem.ctb'));
+  assert.equal(pen.resolve({ hex: '#ffffff', aci: 255 }).screen, 15);
+  // PDF: nesne rengi 10 ve dosyadan gelen katman rengi 10
+  const line = (y, extra) => ({ type: 'LINE', layer: '0', startPoint: { x: 0, y, z: 0 }, endPoint: { x: 100, y, z: 0 }, ...extra });
+  const d1 = new CadDocument(); d1.addLayer('0', '#ffffff'); d1.addEntities('t', [line(5, { colorIndex: 10 })]);
+  assert.match(contentOf((await plotPdf(d1, plotOpts({ plotStyle: T }))).bytes), /1\.417 w/, '0,50 mm');
+  const d2 = new CadDocument();
+  d2.load({ layers: [{ name: 'K10', colorIndex: 10 }, { name: 'K1', colorIndex: 1 }], entities: [line(5, { layer: 'K10', colorIndex: 256 })] }, 'x');
+  assert.equal(d2.layers.get('K10').aci, 10);
+  assert.ok(!('aci' in d2.layers.get('K1')), 'tekil indekslerde alan yazılmaz');
+  assert.match(contentOf((await plotPdf(d2, plotOpts({ plotStyle: T }))).bytes), /1\.417 w/);
+});
+
+test('PDF: tablo etkinken nesne kalınlığı useLw kapalı olsa da çizdirilir', async () => {
+  const doc = testDoc(); doc.layers.get('KIRMIZI').lw = 100;
+  const V = builtinTables().find((b) => b.name === 'voltcad.ctb');
+  assert.match(contentOf((await plotPdf(doc, plotOpts({ plotStyle: V }))).bytes), /2\.835 w/, '1,00 mm');
+  assert.doesNotMatch(contentOf((await plotPdf(doc, plotOpts())).bytes), /2\.835 w/, 'tablo yokken eski davranış');
+});
+
+test('gömülü tablo: aynı adlı farklı tablolar karışmaz (iki çizim, kullanıcı tablosu, sonradan içe aktarma)', async () => {
+  await withStore(async (X, hook) => {
+    const data = (lw) => JSON.parse(JSON.stringify({ v: 1, table: 'ofis.ctb', layers: {}, embedded: penTable('ofis.ctb', lw) }));
+    const A = testDoc(), B = testDoc(), A2 = testDoc();
+    hook.load(A, data(6)); hook.load(B, data(13));
+    assert.deepEqual([redPen(X, A), redPen(X, B)], [0.18, 0.5]);
+    assert.equal(X.plotStyleSettings(B).table, 'ofis-1.ctb');
+    assert.equal(hook.save(B).embedded.name, 'ofis-1.ctb');
+    hook.load(A2, data(13)); // aynı içerik ikinci kez eklenmez
+    assert.equal(X.plotStyleSettings(A2).table, 'ofis-1.ctb');
+    // sonradan içe aktarılan aynı adlı kullanıcı tablosu açık çizimin tablosunu gölgelemez
+    assert.equal(X.putUserTable(penTable('ofis.ctb', 17)).name, 'ofis-2.ctb');
+    assert.equal(redPen(X, A), 0.18);
+  });
+  await withStore(async (X, hook) => {
+    X.putUserTable(penTable('ofis.ctb', 17)); // yerel tablo 0,70
+    const data = (lw) => JSON.parse(JSON.stringify({ v: 1, table: 'ofis.ctb', layers: {}, embedded: penTable('ofis.ctb', lw) }));
+    const A = testDoc(), S = testDoc();
+    hook.load(A, data(6));
+    assert.equal(redPen(X, A), 0.18, 'yerel tablo kazanmaz');
+    hook.load(S, data(17)); // yerel tabloyla aynı içerik
+    assert.equal(X.plotStyleSettings(S).table, 'ofis.ctb');
+    X.putUserTable(penTable('ofis.ctb', 8)); // yerel tablo düzenlendi (0,25)
+    const S2 = testDoc(); hook.load(S2, data(17));
+    assert.equal(redPen(X, S2), 0.7, 'gölgelenmiş eski kopyanın adına bağlanmaz');
+    X.deleteUserTable('ofis.ctb');
+    assert.equal(redPen(X, S), 0.7, 'yerel tablo silinince gömülü kopya sürer');
+  });
+});
+
+test('düzenleme: yerleşik etkin tablo kopyaya geçer; başka tablonun üzerine onaysız yazılmaz', async () => {
+  await withStore(async (X) => {
+    const doc = testDoc();
+    X.setActiveTable(doc, 'monochrome.ctb');
+    const S = await X.saveEditedTable(doc, X.findTable('monochrome.ctb'), penTable('monochrome-1.ctb', 13));
+    assert.equal(S.name, 'monochrome-1.ctb');
+    assert.equal(X.plotStyleSettings(doc).table, 'monochrome-1.ctb');
+    assert.equal(redPen(X, doc), 0.5);
+    X.setActiveTable(doc, 'grayscale.ctb');
+    await X.saveEditedTable(doc, S, penTable('monochrome-1.ctb', 6));
+    assert.equal(X.plotStyleSettings(doc).table, 'grayscale.ctb', 'etkin olmayan tablo düzenlenince çizim değişmez');
+    // yeniden adlandırma çakışması
+    const a = X.putUserTable(penTable('a.ctb', 6)); X.putUserTable(penTable('b.ctb', 17));
+    const asked = [];
+    assert.equal(await X.saveEditedTable(doc, a, penTable('b.ctb', 8), (n) => { asked.push(n); return false; }), null);
+    assert.deepEqual(asked, ['b.ctb']);
+    assert.ok(X.findTable('a.ctb'));
+    assert.equal(X.findTable('b.ctb').styles[0].lineweight, 17);
+    await X.saveEditedTable(doc, a, penTable('b.ctb', 8), async () => true);
+    assert.equal(X.findTable('a.ctb'), null);
+    assert.equal(X.findTable('b.ctb').styles[0].lineweight, 8);
+  });
 });

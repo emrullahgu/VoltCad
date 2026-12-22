@@ -46,10 +46,14 @@ export const findTable = (name) => (name ? allTables().find((T) => keyOf(T.name)
 const isBuiltin = (T) => !!T?.builtin || builtins().some((B) => keyOf(B.name) === keyOf(T?.name));
 const isUser = (T) => loadUser().some((U) => keyOf(U.name) === keyOf(T?.name));
 
-/** Kullanıcı tablosu ekler / günceller (aynı adlı yerleşik tablo varsa ad değiştirilir). Kaydedilen tabloyu döner. */
+/**
+ * Kullanıcı tablosu ekler / günceller. Kaydedilen tabloyu döner. Aynı adlı yerleşik tablo ya da açık bir çizimden gelen,
+ * içeriği farklı tablo varsa ad değiştirilir (yoksa o çizimin çıktısı sessizce değişirdi).
+ */
 export function putUserTable(T0) {
   let T = makeTable({ ...T0, builtin: false });
-  if (builtins().some((B) => keyOf(B.name) === keyOf(T.name))) T = makeTable({ ...T, name: uniqueName(T.name) });
+  const D = isUser(T) ? null : drawingTables.get(keyOf(T.name));
+  if (builtins().some((B) => keyOf(B.name) === keyOf(T.name)) || (D && contentKey(D) !== contentKey(T))) T = makeTable({ ...T, name: uniqueName(T.name) });
   const list = loadUser();
   const i = list.findIndex((U) => keyOf(U.name) === keyOf(T.name));
   if (i >= 0) list[i] = T; else { if (list.length >= MAX_USER) throw new Error(t('En çok {n} kullanıcı tablosu saklanabilir', { n: MAX_USER })); list.push(T); }
@@ -109,8 +113,11 @@ export function registerEmbedded(T) {
   const from = T.name, ex = findTable(from);
   if (!ex) { drawingTables.set(keyOf(from), T); return { name: from, from, renamed: false }; }
   const ck = contentKey(T);
-  if (contentKey(ex) === ck) return { name: ex.name, from, renamed: false };
-  const same = [...drawingTables.values(), ...loadUser()].find((U) => contentKey(U) === ck); // aynı içerik daha önce eklendiyse
+  if (contentKey(ex) === ck) {
+    if (isUser(ex)) drawingTables.set(keyOf(from), T); // kullanıcı tablosu silinirse çizim gömülü kopyayla sürer
+    return { name: ex.name, from, renamed: false };
+  }
+  const same = allTables().find((U) => !isBuiltin(U) && contentKey(U) === ck); // aynı içerik daha önce eklendiyse (yalnız adıyla erişilebilen tablolar)
   if (same) return { name: same.name, from, renamed: true };
   const C = makeTable({ ...T, name: uniqueName(from), builtin: false });
   drawingTables.set(keyOf(C.name), C);
@@ -134,7 +141,7 @@ registerNativeHook({
         const r = registerEmbedded(makeTable({ ...data.embedded, builtin: false }));
         if (r.renamed && keyOf(table) === keyOf(r.from)) {
           table = r.name;
-          say(t('Çizime gömülü "{name}" tablosu bu bilgisayardaki aynı adlı tablodan farklı; bu çizim için "{newName}" adıyla eklendi.', { name: r.from, newName: r.name }));
+          say(t('Çizime gömülü "{name}" tablosu yüklü olan aynı adlı tablodan farklı; bu çizim için "{newName}" adıyla eklendi.', { name: r.from, newName: r.name }));
         }
       } catch (err) { console.warn('Gömülü çizim stili tablosu', err); }
     }
@@ -286,14 +293,16 @@ export function plotStylesManager(H = getHost()) {
     const edit = async () => {
       const T = cur(); if (!T) return;
       const base = isUser(T) ? T : cloneTable(T, { name: uniqueName(T.name) });
-      const R = await plotStyleEditor(H, base);
-      if (!R) { plotStylesManager(H); return; } // editör aynı diyalog kutusunu kullanır: yöneticiye dön
+      const confirm = H.confirm ? (nm) => H.confirm(t('Tablonun üzerine yazılsın mı?'), t('{name} adlı bir tablo zaten var. Kaydedilirse o tablonun yerini alır.', { name: nm }), t('Üzerine yaz')) : null;
+      let R = base, S = null;
       try {
-        const confirm = H.confirm ? (nm) => H.confirm(t('Tablonun üzerine yazılsın mı?'), t('{name} adlı bir tablo zaten var. Kaydedilirse o tablonun yerini alır.', { name: nm }), t('Üzerine yaz')) : null;
-        const S = await saveEditedTable(doc, T, R, confirm);
-        if (!S) { say(t('Kaydedilmedi: {name} adlı tablo zaten var.', { name: R.name }), true); plotStylesManager(H); return; }
-        sel = S.name;
-        say(t('{name} kaydedildi', { name: S.name }));
+        while (!S) {
+          R = await plotStyleEditor(H, R);
+          if (!R) break; // editör aynı diyalog kutusunu kullanır: yöneticiye dön
+          S = await saveEditedTable(doc, T, R, confirm);
+          if (!S) say(t('Kaydedilmedi: {name} adlı tablo zaten var.', { name: R.name }), true); // düzenlemeler kaybolmaz: editör yeniden açılır
+        }
+        if (S) { sel = S.name; say(t('{name} kaydedildi', { name: S.name })); }
       } catch (err) { say(err.message, true); }
       plotStylesManager(H);
     };

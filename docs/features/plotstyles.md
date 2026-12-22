@@ -2,7 +2,7 @@
 
 AutoCAD'deki gibi, PDF çıktısında nesnelerin nasıl basılacağını bir **çizim stili tablosu** belirler. İki tür vardır:
 
-- **CTB (renge bağlı):** ACI 1–255 renklerinin her biri için bir stil. Kırmızı çizgi, tablonun 1 numaralı stilinin ayarlarıyla basılır.
+- **CTB (renge bağlı):** ACI 1–255 renklerinin her biri için bir stil. Kırmızı çizgi, tablonun 1 numaralı stilinin ayarlarıyla basılır. ACI dışı gerçek renkler en yakın ACI renginin stilini alır.
 - **STB (adlandırılmış):** adı olan stiller (`Normal`, `Kalın`…). Stil katmana ya da nesneye atanır.
 
 ## Komutlar
@@ -13,10 +13,10 @@ AutoCAD'deki gibi, PDF çıktısında nesnelerin nasıl basılacağını bir **�
 
 Yöneticide:
 
-- **Bu çizimin tablosu:** PDF çıktısına uygulanacak tablo. "Yok" seçiliyse eski davranış geçerlidir (yazdırma diyaloğundaki Siyah-beyaz seçeneği). Tablo seçiliyken Siyah-beyaz seçeneği yok sayılır.
+- **Bu çizimin tablosu:** PDF çıktısına uygulanacak tablo. "Yok" seçiliyse eski davranış geçerlidir (yazdırma diyaloğundaki Siyah-beyaz seçeneği). Tablo seçiliyken Siyah-beyaz seçeneği yok sayılır ve nesne kalınlıkları her zaman çizdirilir: stil "nesne kalınlığı" diyorsa, yazdırma diyaloğundaki çizgi kalınlığı seçeneği kapalı olsa bile nesnenin ya da katmanın kalınlığı kullanılır (AutoCAD gibi).
 - **İçe aktar…:** AutoCAD ya da başka bir programın `.ctb` / `.stb` dosyasını okur. Tablo bu bilgisayarda saklanır.
 - **Dışa aktar…:** seçili tabloyu `.ctb` / `.stb` olarak kaydeder (AutoCAD'e kopyalanabilir).
-- **Kopyala, Yeni CTB, Yeni STB, Sil:** kullanıcı tabloları. Yerleşik tablolar silinemez ve doğrudan değiştirilemez. Düzenlenince kopyası kaydedilir.
+- **Kopyala, Yeni CTB, Yeni STB, Sil:** kullanıcı tabloları. Yerleşik tablolar silinemez ve doğrudan değiştirilemez. Düzenlenince kopyası kaydedilir; düzenlenen tablo çizimin etkin tablosuysa çizim kopyaya geçer. Başka bir kullanıcı tablosunun adıyla kaydederken onay sorulur.
 - **Düzenle…** (ya da listede çift tık): tablo editörü.
 - **Katman çizim stilleri:** etkin tablo STB ise her katmana bir stil atanır. Atanmayan katmanlar `Normal` stiliyle basılır.
 
@@ -52,7 +52,7 @@ Dosyaları yeniden üretmek için: `node tools/build-plotstyles.mjs` (`--check` 
 
 ## Saklama
 
-- Çizimin etkin tablosu ve katman stilleri `.vcad` içinde `plotstyle` olarak saklanır. Etkin tablo bir kullanıcı tablosuysa tablonun kendisi de çizime gömülür: çizim başka bilgisayarda aynı çıktıyı verir.
+- Çizimin etkin tablosu ve katman stilleri `.vcad` içinde `plotstyle` olarak saklanır. Etkin tablo bir kullanıcı tablosuysa tablonun kendisi de çizime gömülür: çizim başka bilgisayarda aynı çıktıyı verir. O bilgisayarda (ya da aynı oturumda açık başka bir çizimde) aynı adlı ama içeriği farklı bir tablo varsa gömülü tablo yeni bir adla (ör. `ofis-1.ctb`) eklenir, çizim ona bağlanır ve bir ileti gösterilir.
 - Kullanıcı tabloları bu bilgisayarda tarayıcı deposunda (localStorage) tutulur, en çok 64 tablo. Hiçbir veri ağa gönderilmez.
 - Paftadan (layout) basılırken model belgesinin ayarı geçerlidir.
 - DXF/DWG'de sayfa ayarına bağlı tablo adı (PLOTSETTINGS) henüz okunup yazılmıyor. Bu iş Ü4.2'ye bağlıdır.
@@ -65,7 +65,11 @@ Dosyaları yeniden üretmek için: `node tools/build-plotstyles.mjs` (`--check` 
 2. 3 × uint32 (küçük uç): sıkıştırılmış gövdenin adler32 sağlaması, açılmış uzunluk, sıkıştırılmış uzunluk
 3. zlib akışı: `anahtar=değer` satırları ve `ad{ … }` blokları. Dizgiler `"` ile başlar ve satır sonuna dek sürer. Metin Windows kod sayfasındadır (VoltCAD cp1254 okur ve yazar).
 
-Renk `color=-1` ise nesne rengidir. Aksi hâlde işaretli 32 bit `0xC2RRGGBB` değeridir. `lineweight` kalınlık tablosu indeksidir (0 = nesne), `linetype=31`, `end_style=4`, `join_style=5` ve `fill_style=73` "nesneden" anlamına gelir. Sağlama tutmazsa dosya yine okunur, yönetici uyarı gösterir.
+Renk `color=-1` ya da `color=-1006632961` (`0xC3FFFFFF`, AutoCAD'in ikinci kodu) ise nesne rengidir. Aksi hâlde işaretli 32 bit `0xC2RRGGBB` değeridir. `lineweight` kalınlık tablosu indeksidir (0 = nesne), `linetype=31`, `end_style=4`, `join_style=5` ve `fill_style=73` "nesneden" anlamına gelir. Sağlama tutmazsa dosya yine okunur, yönetici uyarı gösterir.
+
+## Bilinen sınırlar
+
+ACI 10, 50, 90, 130, 170, 210 ve 255 ekranda sırasıyla 1, 2, 3, 4, 5, 6 ve 7 ile aynı renktir. Rengi nesnenin kendisinde ya da dosyadan okunan katmanında bu indekslerle verilmiş nesneler kendi stilini alır. İndeksin bilinmediği yerlerde düşük numaralı stil kullanılır: blok içindeki nesnelere doğrudan verilmiş renkler, dış referans (XREF) katmanları ve katman yöneticisinde sonradan seçilen katman renkleri.
 
 ## Geliştirici notları
 
