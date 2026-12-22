@@ -46,6 +46,14 @@ export const DEFAULT_POLICY = Object.freeze({
   refundPolicy: 'prorata',
   /** İlk ödemeden sonra bu kadar gün içinde iptalde tam iade (0 = yok; dijital hizmette cayma istisnası, md. 15) */
   fullRefundDays: 0,
+  /** Kurucu indirimi bitecek dönemde liste fiyatına geçişin dönem sonundan kaç gün önce deneneceği (onay isteğinden önce) */
+  founderSwitchDays: 35,
+  /** Satış belgesi bu kadar gün içinde düzenlenmiş olmalı; son günden önceki gün sayısında uyarı yazılır [MALİ MÜŞAVİR] */
+  invoiceDeadlineDays: 7,
+  invoiceWarnDays: 2,
+  /** Aynı abonelikte eşzamanlı işlem için en çok bekleme ve kilit kirası (ms) */
+  lockWaitMs: 5_000,
+  lockTtlMs: 120_000,
   /** Webhook sonrası durumu sağlayıcı API'sinden yeniden oku (plan §2.4) */
   resyncFromApi: true,
   /** İstek gövdesi üst sınırı (bayt) */
@@ -84,6 +92,7 @@ export function loadBillingConfig(env = process.env, overrides = {}) {
   if (env.BILLING_RESYNC != null && env.BILLING_RESYNC !== '' && !(overrides.policy && 'resyncFromApi' in overrides.policy)) {
     policy.resyncFromApi = !['0', 'false', 'no'].includes(String(env.BILLING_RESYNC).toLowerCase());
   }
+  if (policy.founderSwitchDays <= policy.consentRequestDays) policy.founderSwitchDays = policy.consentRequestDays + 5;
   if (policy.consentDeadlineDays >= policy.consentRequestDays) throw new BillingError('E_CONFIG', 'onay son günü istekten önce olamaz');
   const cfg = {
     mode,

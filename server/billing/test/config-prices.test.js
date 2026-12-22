@@ -105,5 +105,6 @@ test('iyzico fiyatlandırma planı gövdeleri tablodan üretilir', () => {
   assert.equal(proY.body.price, '48999.00');
   assert.equal(proY.body.paymentInterval, 'YEARLY');
   assert.equal(p.find((x) => x.env === 'IYZICO_PLAN_PRO_YEARLY_FOUNDER').body.price, '29399.00');
-  assert.equal(p.length, 12);
+  assert.equal(p.length, 8);
+  assert.ok(!p.some((x) => x.env.includes('TEAM')), 'koltuklu plan iyzico planı olarak üretilmez');
 });

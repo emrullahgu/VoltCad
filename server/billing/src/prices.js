@@ -1,6 +1,6 @@
 // Fiyat tablosu (config/prices.json, plan §2.3) — doğrulama, fiyat hesabı, KDV ayrımı.
 import { readFileSync } from 'node:fs';
-import { BillingError } from './util.js';
+import { BillingError, addMonths } from './util.js';
 
 export const INTERVALS = Object.freeze(['monthly', 'yearly']);
 export const PAID_PLANS = Object.freeze(['standard', 'pro', 'team']);
@@ -31,7 +31,8 @@ export function validatePriceTable(t) {
     }
   }
   const fd = t.founderDiscount;
-  if (fd && (fd.percent < 0 || fd.percent >= 100 || !Number.isInteger(fd.months))) fail('founderDiscount');
+  if (fd && (fd.percent < 0 || fd.percent >= 100 || !Number.isInteger(fd.months) || fd.months < 1 || !Number.isInteger(fd.offerMonths) || fd.offerMonths < 0)) fail('founderDiscount');
+  if (fd?.enabled && !Number.isFinite(Date.parse(t.effectiveFrom))) fail('effectiveFrom');
   if (!t.trial || !Number.isInteger(t.trial.days) || !Number.isInteger(t.trial.extensionDays)) fail('trial');
   return Object.freeze(t);
 }
@@ -59,6 +60,26 @@ export function quote(table, { plan, interval, currency, seats = 1, founder = fa
   return { amount: unit * n, unit, seats: n, currency, founder: useFounder, listAmount: unitList * n };
 }
 
+/**
+ * Kurucu indiriminin satışta olduğu pencere: [effectiveFrom, effectiveFrom + offerMonths). `months` ise indirimin bir
+ * müşteride ne kadar süreceğidir. Hak sunucuda belirlenir; istemcinin bayrağı tek başına indirim vermez.
+ */
+export function founderOffer(table, now) {
+  const fd = table.founderDiscount;
+  if (!fd?.enabled) return { open: false, from: null, until: null };
+  const from = Date.parse(table.effectiveFrom);
+  const until = addMonths(from, fd.offerMonths);
+  return { open: now >= from && now < until, from, until };
+}
+
+/**
+ * Plan bu sağlayıcıda satılabilir mi. iyzico aboneliğinde adet alanı yoktur: koltuk başına plan orada tek koltuk
+ * fiyatından çekilirdi, bu yüzden koltuklu planlar yalnız Paddle'da satılır.
+ */
+export function planSupportedByProvider(table, plan, providerName) {
+  return !(table.plans[plan]?.perSeat && providerName === 'iyzico');
+}
+
 /** Kurucu indirimi: yüzde düşülür, tam para birimine aşağı yuvarlanır (48.999 → 29.399 TL; $1.049 → $629). */
 export function founderPrice(minor, percent) {
   const discounted = Math.floor((minor * (100 - percent)) / 100);
@@ -76,7 +97,7 @@ export function splitVat(gross, rate) {
 export function publicPriceList(table) {
   const plans = {};
   for (const [id, p] of Object.entries(table.plans)) {
-    plans[id] = { seatsMin: p.seatsMin, perSeat: !!p.perSeat, free: !!p.free, prices: p.prices, ...(p.durationMonths ? { durationMonths: p.durationMonths } : {}) };
+    plans[id] = { seatsMin: p.seatsMin, perSeat: !!p.perSeat, free: !!p.free, prices: p.prices, checkoutCurrencies: Object.keys(p.prices || {}).filter((c) => planSupportedByProvider(table, id, table.currencies[c])), ...(p.durationMonths ? { durationMonths: p.durationMonths } : {}) };
   }
   return {
     schema: table.schema, version: table.version, effectiveFrom: table.effectiveFrom,

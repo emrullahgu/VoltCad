@@ -62,6 +62,7 @@ test('kimlik gerektiren uçlar 401; deneme, /me, iptal akışı', async () => {
     assert.ok(!('history' in subscription) && !('providerCustomerId' in subscription));
     const me = await (await fetch(`${base}/billing/me`, { headers: { 'x-test-user': 'u1' } })).json();
     assert.equal(me.entitlement.trial, true);
+    assert.equal(me.founderEligible, true);
     assert.equal((await post(`${base}/billing/subscriptions/${subscription.id}/cancel`, {}, { 'x-test-user': 'u2' })).status, 404);
     const c = await (await post(`${base}/billing/subscriptions/${subscription.id}/cancel`, { when: 'now' }, { 'x-test-user': 'u1' })).json();
     assert.equal(c.subscription.status, 'canceled');
@@ -78,6 +79,8 @@ test('iade yalnız yönetici ve Idempotency-Key ile; işler ucu yönetici', asyn
     assert.equal((await post(`${base}/billing/jobs/run`, {}, { 'x-test-user': 'u1' })).status, 403);
     const jobs = await post(`${base}/billing/jobs/run`, {}, { 'x-test-user': 'a', 'x-test-admin': '1' });
     assert.equal(jobs.status, 200);
+    assert.equal((await post(`${base}/billing/refunds/ref_yok1/resolve`, { outcome: 'failed' }, { 'x-test-user': 'u1' })).status, 403);
+    assert.equal((await post(`${base}/billing/refunds/ref_yok1/resolve`, { outcome: 'failed' }, { 'x-test-user': 'a', 'x-test-admin': '1' })).status, 404);
     assert.equal(typeof (await jobs.json()).trialExpired, 'number');
   });
 });

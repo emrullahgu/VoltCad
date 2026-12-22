@@ -194,7 +194,7 @@ test('belge türü seçimi: e-Fatura kayıtlı kurum, bireysel e-Arşiv, Paddle 
   const pay = { id: 'p1', amount: 4899900, currency: 'TRY', provider: 'iyzico', paidAt: T };
   const company = { type: 'company', name: 'Örnek Elektrik A.Ş.', taxId: '1234567890', taxOffice: 'Çankaya' };
   assert.equal((await issueInvoiceForPayment({ provider, payment: pay, sub, buyer: company, vatRate: 0.2 })).kind, 'e-fatura');
-  const ind = await issueInvoiceForPayment({ provider, payment: pay, sub, buyer: { type: 'individual', name: 'Ad Soyad' }, vatRate: 0.2 });
+  const ind = await issueInvoiceForPayment({ provider, payment: { ...pay, id: 'p2' }, sub, buyer: { type: 'individual', name: 'Ad Soyad' }, vatRate: 0.2 });
   assert.equal(ind.kind, 'e-arsiv');
   assert.match(ind.number, /^VCA2026\d{9}$/);
   assert.equal((await issueInvoiceForPayment({ provider, payment: { ...pay, provider: 'paddle', currency: 'USD' }, sub, buyer: company, vatRate: 0.2 })).status, 'skipped');

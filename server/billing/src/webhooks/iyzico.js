@@ -5,9 +5,10 @@
 //   abonelik : merchantId + secretKey + iyziEventType + subscriptionReferenceCode + orderReferenceCode + customerReferenceCode
 //   HPP/CF   : secretKey + iyziEventType + iyziPaymentId + token + paymentConversationId + status
 //   API      : secretKey + iyziEventType + paymentId + paymentConversationId + status
-// İmza zaman damgası kapsamadığından yakalanmış bir gövde yeniden gönderilebilir. Bu yüzden: (1) olay anahtarı tekrar
-// kaydına yazılır, (2) iyziEventTime yaş sınırı uygulanır, (3) durum webhook gövdesinden DEĞİL iyzico API'sinden yeniden
-// okunur (plan §2.4). Bu üçü birlikte tekrar gönderimi zararsız kılar.
+// İmza iyziEventTime ve iyziReferenceCode alanlarını KAPSAMAZ. Geçerli imzalı tek bir gövdeyi elinde tutan biri bu iki
+// alanı değiştirip hem tekrar kaydını hem yaş sınırını aşabilir; ikisi yalnız sıradan tekrarları eler, güvenlik sınırı
+// değildir. Asıl koruma: webhook yalnız "bu aboneliği yeniden oku" tetikleyicisidir. Durum, ödeme ve olay sırası
+// gövdeden değil yalnız iyzico API'sinden okunan anlık görüntüden alınır (service.js #syncIyzico; plan §2.4).
 import { BillingError, hmacHex, safeEqualHex, toMs } from '../util.js';
 
 export function iyzicoSignatureMessage(body, secretKey, merchantId) {
@@ -89,10 +90,17 @@ export function iyzicoSubscriptionSnapshot(d, { nowMs, planRefs = {} } = {}) {
   if (d.subscriptionStatus === 'PENDING' && trialEnd && nowMs != null && nowMs < trialEnd) status = 'trialing';
   const paid = orders.filter((o) => o.orderStatus === 'SUCCESS').sort((a, b) => (toMs(b.startPeriod) || 0) - (toMs(a.startPeriod) || 0));
   const last = paid[0] || null;
+  // Başlamış son dönemin siparişi: aynı ya da sonraki dönemde başarılı sipariş yoksa ve başarısızsa abonelik ödenmemiştir
+  const begun = orders.filter((o) => (toMs(o.startPeriod) ?? 0) <= (nowMs ?? Infinity));
+  const newest = Math.max(-Infinity, ...begun.map((o) => toMs(o.startPeriod) ?? 0));
+  const current = begun.filter((o) => (toMs(o.startPeriod) ?? 0) === newest);
+  const currentPaid = current.some((o) => o.orderStatus === 'SUCCESS');
+  if (status === 'active' && !currentPaid && current.some((o) => o.orderStatus === 'FAILED')) status = 'past_due';
   return {
     providerSubscriptionId: d.referenceCode,
     providerCustomerId: d.customerReferenceCode || null,
     status,
+    currentPaid,
     providerStatus: d.subscriptionStatus,
     plan: planInfo?.plan || null,
     interval: planInfo?.interval || null,

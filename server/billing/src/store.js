@@ -3,6 +3,7 @@
 // Kayıtlar kopyalanarak verilir/alınır: çağıranın nesnesi depodaki kaydı sessizce değiştiremez.
 import { readFileSync, writeFileSync, renameSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { randomId } from './util.js';
 
 const clone = (v) => (v === undefined ? undefined : structuredClone(v));
 
@@ -15,13 +16,28 @@ export class MemoryStore {
     this.idem = new Map();
     this.outbox = [];
     this.audit = [];
+    this.locks = new Map(); // kira kilitleri; dosyaya yazılmaz
   }
   _changed() {}
+
+  /**
+   * Süreli (kira) kilit: boştaysa ya da süresi dolmuşsa atomik alır ve bir belirteç döner, doluysa null.
+   * Birden çok süreç aynı veritabanını kullanıyorsa bağdaştırıcı bunu tek deyimle (insert-if-absent / koşullu update) yapmalıdır.
+   */
+  async acquireLock(key, ttlMs) {
+    const at = Date.now();
+    const cur = this.locks.get(key);
+    if (cur && cur.until > at) return null;
+    const token = randomId('lk_');
+    this.locks.set(key, { token, until: at + ttlMs });
+    return token;
+  }
+  async releaseLock(key, token) { if (this.locks.get(key)?.token === token) this.locks.delete(key); }
 
   async getSubscription(id) { return clone(this.subs.get(id)); }
   async saveSubscription(sub) { this.subs.set(sub.id, clone(sub)); this._changed(); return clone(sub); }
   async findSubscriptionByProviderId(provider, pid) {
-    for (const s of this.subs.values()) if (s.provider === provider && s.providerSubscriptionId === pid) return clone(s);
+    for (const s of this.subs.values()) if (s.provider === provider && (s.providerSubscriptionId === pid || s.supersededProviderIds?.includes(pid))) return clone(s);
     return undefined;
   }
   async findSubscriptionsByUser(userId) {
@@ -35,10 +51,18 @@ export class MemoryStore {
     for (const p of this.payments.values()) if (p.provider === provider && p.providerPaymentId === pid) return clone(p);
     return undefined;
   }
+  /** Belgesi bu durumlardan birinde bekleyen ödemeler (yeniden deneme işi) */
+  async listPaymentsByInvoiceStatus(statuses) {
+    return [...this.payments.values()].filter((p) => p.invoice && statuses.includes(p.invoice.status)).sort((a, b) => a.paidAt - b.paidAt).map(clone);
+  }
   async listPayments(subscriptionId) {
     return [...this.payments.values()].filter((p) => p.subscriptionId === subscriptionId).sort((a, b) => a.paidAt - b.paidAt).map(clone);
   }
 
+  async getRefund(id) { return clone(this.refunds.get(id)); }
+  async listRefundsByInvoiceStatus(statuses) {
+    return [...this.refunds.values()].filter((r) => r.invoice && statuses.includes(r.invoice.status)).map(clone);
+  }
   async saveRefund(r) { this.refunds.set(r.id, clone(r)); this._changed(); return clone(r); }
   async findRefundByProviderId(provider, pid) {
     for (const r of this.refunds.values()) if (r.provider === provider && r.providerRefundId === pid) return clone(r);
@@ -63,6 +87,14 @@ export class MemoryStore {
   }
 
   async getIdempotent(key) { return clone(this.idem.get(key)); }
+  /** Anahtarı atomik olarak ayırır (insert-if-absent). Daha önce varsa false; dış çağrıdan ÖNCE kullanılır. */
+  async claimIdempotent(key, value) {
+    if (this.idem.has(key)) return false;
+    this.idem.set(key, clone(value));
+    this._changed();
+    return true;
+  }
+  async releaseIdempotent(key) { this.idem.delete(key); this._changed(); }
   async putIdempotent(key, value) { this.idem.set(key, clone(value)); this._changed(); }
 
   async appendOutbox(msg) { this.outbox.push(clone(msg)); this._changed(); }

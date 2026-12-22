@@ -68,7 +68,7 @@ export function dueRenewalActions(sub, { now, policy, renewalPrice = null }) {
  * Kullanıcının kararı. Onay son günden sonra verilemez (abonelik dönem sonunda biter; yeniden abone olunur).
  * @param {'grant'|'decline'} decision
  */
-export function recordRenewalDecision(sub, { decision, now, policy, channel = 'account', textVersion }) {
+export function recordRenewalDecision(sub, { decision, now, policy, channel = 'account', textVersion, renewalPrice = null }) {
   if (sub.interval !== 'yearly') throw new BillingError('E_CONSENT', 'yalnız yıllık plan yenileme onayı ister', { status: 409 });
   if (sub.status === 'canceled') throw new BillingError('E_CONSENT', 'abonelik sona ermiş', { status: 409 });
   if (decision !== 'grant' && decision !== 'decline') throw new BillingError('E_CONSENT', 'karar grant ya da decline olmalı');
@@ -78,6 +78,7 @@ export function recordRenewalDecision(sub, { decision, now, policy, channel = 'a
   const r = ensureRenewal(sub, policy);
   if (r.decision === 'expired' || now >= s.deadline) throw new BillingError('E_CONSENT_LATE', 'onay süresi geçti', { status: 409 });
   if (textVersion && textVersion !== r.textVersion) throw new BillingError('E_CONSENT_TEXT', 'onay metni sürümü güncel değil', { status: 409 });
+  r.renewalPrice ??= renewalPrice; // istek gönderilmeden verilen kararda da kanıtta gerçek sonraki tahsilat bulunur
   r.decision = decision === 'grant' ? 'granted' : 'declined';
   r.decidedAt = now;
   r.channel = channel;

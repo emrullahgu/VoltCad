@@ -8,6 +8,8 @@
 //   name                                  : string
 //   isEInvoiceTaxpayer(taxId)             : Promise<boolean>   GİB kayıtlı kullanıcı sorgusu
 //   issue(draft)                          : Promise<{ documentId, number, kind, issuedAt }>
+//       draft.draftId ödeme başına SABİTTİR: aynı draftId ikinci kez gelirse (zaman aşımından sonraki yeniden deneme)
+//       yeni belge kesilmez, ilk belge döner. issueRefund için de aynısı geçerlidir (iade başına sabit).
 //   cancel(documentId, reason)            : Promise<{ ok:boolean }>
 //   issueRefund(original, refundDraft)    : Promise<{ documentId, number, kind, issuedAt }>
 // KVKK: alıcı bilgileri (TCKN/VKN, adres) yalnız belge düzenlenirken iletilir; ödeme deposunda yalnız belge kimliği,
@@ -77,7 +79,7 @@ export function buildInvoiceDraft({ payment, sub, buyer, vatRate, kind }) {
   const { net, vat, gross } = splitVat(payment.amount, vatRate);
   const label = `VoltCAD ${sub.plan} abonelik hizmeti (${sub.interval === 'yearly' ? 'yıllık' : 'aylık'})`;
   return {
-    draftId: randomId('inv_'),
+    draftId: `inv_${payment.id}`,
     kind,
     scenario: kind === 'e-fatura' ? 'TEMELFATURA' : 'EARSIVFATURA',
     type: 'SATIS',
@@ -97,7 +99,7 @@ export function buildInvoiceDraft({ payment, sub, buyer, vatRate, kind }) {
 export function buildRefundDraft({ original, refund, vatRate }) {
   const { net, vat, gross } = splitVat(refund.amount, vatRate);
   return {
-    draftId: randomId('inv_r_'),
+    draftId: `inv_r_${refund.id}`,
     kind: original.kind,
     type: 'IADE',
     currency: 'TRY',
@@ -123,7 +125,13 @@ export class MemoryInvoiceProvider {
     this.seq += 1;
     return `${kind === 'e-fatura' ? 'VCF' : 'VCA'}2026${String(this.seq).padStart(9, '0')}`;
   }
+  #existing(draft) {
+    for (const d of this.documents.values()) if (d.draft.draftId === draft.draftId) return { documentId: d.documentId, number: d.number, kind: d.kind, issuedAt: d.issuedAt };
+    return null;
+  }
   async issue(draft) {
+    const prior = this.#existing(draft);
+    if (prior) return prior;
     const doc = { documentId: randomId('doc_'), number: this.#number(draft.kind), kind: draft.kind, issuedAt: Date.now(), status: 'issued', draft };
     this.documents.set(doc.documentId, doc);
     return { documentId: doc.documentId, number: doc.number, kind: doc.kind, issuedAt: doc.issuedAt };
@@ -136,6 +144,8 @@ export class MemoryInvoiceProvider {
     return { ok: true };
   }
   async issueRefund(original, refundDraft) {
+    const prior = this.#existing(refundDraft);
+    if (prior) return prior;
     if (!this.documents.has(original.documentId)) throw new BillingError('E_INVOICE', 'özgün belge yok', { status: 404 });
     const doc = { documentId: randomId('doc_'), number: this.#number(original.kind), kind: original.kind, issuedAt: Date.now(), status: 'issued', draft: refundDraft };
     this.documents.set(doc.documentId, doc);
@@ -144,7 +154,8 @@ export class MemoryInvoiceProvider {
 }
 
 /**
- * Belge kesme akışı: tür seçimi + taslak + sağlayıcı. Alıcı profili yoksa `pending_profile` döner (sonra yeniden denenir).
+ * Belge kesme akışı: tür seçimi + taslak + sağlayıcı. Alıcı profili yoksa `pending_profile` döner; zamanlanmış iş (service.js runDueJobs)
+ * yeniden dener.
  * @returns {Promise<{ status:'issued'|'pending_profile'|'skipped', documentId?, number?, kind? }>}
  */
 export async function issueInvoiceForPayment({ provider, payment, sub, buyer, vatRate }) {

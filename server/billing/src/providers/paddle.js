@@ -57,6 +57,12 @@ export class PaddleClient {
     return this.#call('PATCH', `/subscriptions/${encodeURIComponent(id)}`, { scheduled_change: null });
   }
 
+  /** Fiyatı değiştirir ve indirimi kaldırır; o an tahsilat yapılmaz, sonraki yenilemeden geçerlidir. */
+  async changePlanNextPeriod(id, priceId, quantity = 1) {
+    await this.#call('PATCH', `/subscriptions/${encodeURIComponent(id)}`, { items: [{ price_id: priceId, quantity }], discount: null, proration_billing_mode: 'do_not_bill' });
+    return { providerSubscriptionId: id };
+  }
+
   /**
    * İade: Paddle'da "adjustment" (action=refund). Kısmi iadede satır kalemi ve tutar (en küçük birim, dizgi) verilir.
    * Paddle iadeyi önce `pending_approval` durumunda açar; sonuç adjustment.updated webhook'u ile gelir.

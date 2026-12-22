@@ -47,6 +47,9 @@ export function newSubscription({ userId, provider = 'none', plan, interval = nu
     currency,
     seats,
     founder,
+    founderUntil: null, // kurucu fiyatının son günü (ilk dönem başı + founderDiscount.months)
+    founderSwitchedAt: null, // sağlayıcıda liste fiyatına geçildiği an (sonraki tahsilattan geçerli)
+    supersededProviderIds: [], // plan geçişinde yerini yenisine bırakan sağlayıcı abonelik kimlikleri
     status,
     createdAt: at,
     updatedAt: at,

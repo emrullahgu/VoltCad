@@ -7,7 +7,7 @@
   "vat": { "TRY": { "rate": 0.2, "inclusive": true } },
   "currencies": { "TRY": "iyzico", "USD": "paddle" },
   "trial": { "days": 30, "extensionDays": 14, "maxExtensions": 1, "cardRequired": false, "plan": "pro" },
-  "founderDiscount": { "enabled": true, "percent": 40, "months": 12, "roundTo": "major-floor" },
+  "founderDiscount": { "enabled": true, "percent": 40, "months": 12, "offerMonths": 12, "roundTo": "major-floor" },
   "plans": {
     "standard": {
       "seatsMin": 1,

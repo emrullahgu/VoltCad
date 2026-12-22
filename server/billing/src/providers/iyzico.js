@@ -10,6 +10,7 @@
 import { randomBytes } from 'node:crypto';
 import { BillingError, hmacHex, minorToDecimal, randomId } from '../util.js';
 import { assertSandboxUrl } from '../config.js';
+import { planSupportedByProvider } from '../prices.js';
 import { requestJson } from './http.js';
 
 export function iyzicoAuthHeaders({ apiKey, secretKey, uriPath, body, randomKey }) {
@@ -73,6 +74,17 @@ export class IyzicoClient {
     return { ok: true };
   }
 
+  /**
+   * Sonraki dönemden geçerli plan değişikliği (kurucu fiyatından liste fiyatına). iyzico yeni bir abonelik referansı
+   * üretebilir; dönen kimlik yerel kayda yazılır. Aynı ürün ve aynı ödeme aralığındaki planlar arasında çalışır.
+   */
+  async changePlanNextPeriod(referenceCode, pricingPlanReferenceCode) {
+    const json = await this.#call('POST', `/v2/subscription/subscriptions/${encodeURIComponent(referenceCode)}/upgrade`, {
+      newPricingPlanReferenceCode: pricingPlanReferenceCode, upgradePeriod: 'NEXT_PERIOD', useTrial: false, resetRecurrenceCount: false,
+    });
+    return { providerSubscriptionId: json.data?.referenceCode || referenceCode };
+  }
+
   /** Ödeme kimliği üzerinden (kısmi) iade. Tutar en küçük birimde verilir. */
   async refund({ paymentId, amount, currency = 'TRY', ip = '127.0.0.1', conversationId = randomId('vc_r_') }) {
     if (!paymentId) throw new BillingError('E_REFUND', 'iyzico iadesi için ödeme kimliği gerekir');
@@ -86,12 +98,14 @@ export class IyzicoClient {
 /**
  * Fiyat tablosundan iyzico sandbox'ında oluşturulacak fiyatlandırma planı gövdeleri (ağ çağrısı yok).
  * Ürün: POST /v2/subscription/products; plan: POST /v2/subscription/products/{ürünRef}/pricing-plans.
- * Kurucu indirimi iyzico'da ayrı plan olarak tanımlanır (IYZICO_PLAN_<PLAN>_<DÖNEM>_FOUNDER).
+ * Kurucu indirimi iyzico'da ayrı plan olarak tanımlanır (IYZICO_PLAN_<PLAN>_<DÖNEM>_FOUNDER). Koltuk başına planlar
+ * (Team) üretilmez: iyzico aboneliğinde adet yoktur, plan tek koltuk fiyatından çekilirdi.
  */
 export function iyzicoPricingPlanPayloads(table, { founderPrice } = {}) {
   const out = [];
   for (const plan of ['standard', 'pro', 'team']) {
     const p = table.plans[plan];
+    if (!planSupportedByProvider(table, plan, 'iyzico')) continue;
     for (const interval of ['monthly', 'yearly']) {
       const amount = p.prices?.TRY?.[interval];
       if (!Number.isInteger(amount)) continue;

@@ -12,6 +12,7 @@
 //   POST /billing/subscriptions/:id/resume             dönem sonu iptalinden vazgeç (Paddle) (kimlik)
 //   POST /billing/subscriptions/:id/renewal-consent    yıllık yenileme onayı / reddi          (kimlik)
 //   POST /billing/subscriptions/:id/refund             kısmi/tam iade, Idempotency-Key       (yönetici)
+//   POST /billing/refunds/:id/resolve                  sonucu belirsiz iadeyi kapat          (yönetici)
 //   POST /billing/jobs/run                             zamanlanmış işleri elle çalıştır      (yönetici)
 import { BillingError } from './util.js';
 import { publicPriceList } from './prices.js';
@@ -60,6 +61,7 @@ function json(raw) {
 export function createBillingHandler(service, { authenticate = async () => null, prefix = '/billing', returnUrl = '' } = {}) {
   const maxBytes = service.policy.maxBodyBytes;
   const subRe = new RegExp(`^${prefix}/subscriptions/([A-Za-z0-9_]{4,64})/(cancel|resume|renewal-consent|refund)$`);
+  const refundRe = new RegExp(`^${prefix}/refunds/([A-Za-z0-9_]{4,64})/resolve$`);
 
   async function requireUser(req) {
     const u = await authenticate(req);
@@ -95,7 +97,7 @@ export function createBillingHandler(service, { authenticate = async () => null,
 
       if (m === 'GET' && path === `${prefix}/me`) {
         const u = await requireUser(req);
-        send(res, 200, { subscriptions: (await service.subscriptionsFor(u.userId)).map(publicSub), entitlement: await service.entitlement(u.userId) });
+        send(res, 200, { subscriptions: (await service.subscriptionsFor(u.userId)).map(publicSub), entitlement: await service.entitlement(u.userId), founderEligible: await service.founderEligible(u.userId) });
         return true;
       }
 
@@ -125,6 +127,14 @@ export function createBillingHandler(service, { authenticate = async () => null,
         return true;
       }
 
+      const rm = m === 'POST' ? refundRe.exec(path) : null;
+      if (rm) {
+        const u = await requireUser(req);
+        const b = json(await readBody(req, maxBytes));
+        send(res, 200, await service.resolveRefund({ actor: u, refundId: rm[1], outcome: b.outcome, providerRefundId: b.providerRefundId || null }));
+        return true;
+      }
+
       const sm = m === 'POST' ? subRe.exec(path) : null;
       if (sm) {
         const u = await requireUser(req);
@@ -134,7 +144,7 @@ export function createBillingHandler(service, { authenticate = async () => null,
           const r = await service.cancel({ actor: u, subscriptionId: id, when: b.when || 'period_end', refund: b.refund === 'none' ? 'none' : 'auto' });
           send(res, 200, { ...r, subscription: publicSub(r.subscription) });
         } else if (action === 'resume') {
-          send(res, 200, { subscription: publicSub(await service.resume({ actor: u, subscriptionId: id })) });
+          send(res, 200, { subscription: publicSub(await service.resume({ actor: u, subscriptionId: id, textVersion: b.textVersion })) });
         } else if (action === 'renewal-consent') {
           const r = await service.renewalDecision({ actor: u, subscriptionId: id, decision: b.decision, textVersion: b.textVersion, channel: 'account' });
           send(res, 200, { ...r, subscription: publicSub(r.subscription) });
@@ -152,7 +162,7 @@ export function createBillingHandler(service, { authenticate = async () => null,
       const status = err instanceof BillingError ? err.status : 500;
       const code = err instanceof BillingError ? err.code : 'E_INTERNAL';
       // Ayrıntı (sağlayıcı hata kodu) yalnız 5xx olmayan ya da sağlayıcı hatalarında döner; iç ileti sızdırılmaz
-      send(res, status, { error: code, ...(err?.detail?.code ? { providerCode: err.detail.code } : {}) });
+      send(res, status, { error: code, ...(err?.detail?.code ? { providerCode: err.detail.code } : {}), ...(err?.detail?.refundId ? { refundId: err.detail.refundId } : {}) });
       return true;
     }
   };
@@ -162,7 +172,7 @@ export function createBillingHandler(service, { authenticate = async () => null,
 export function publicSub(s) {
   if (!s) return null;
   return {
-    id: s.id, plan: s.plan, interval: s.interval, currency: s.currency, seats: s.seats, founder: !!s.founder, status: s.status,
+    id: s.id, plan: s.plan, interval: s.interval, currency: s.currency, seats: s.seats, founder: !!s.founder, founderUntil: s.founderUntil ?? null, status: s.status,
     provider: s.provider, trialEnd: s.trialEnd, trialExtensions: s.trialExtensions, periodStart: s.periodStart, periodEnd: s.periodEnd,
     cancelAtPeriodEnd: !!s.cancelAtPeriodEnd, canceledAt: s.canceledAt, cancelReason: s.cancelReason,
     renewal: s.renewal ? { periodEnd: s.renewal.periodEnd, deadline: s.renewal.deadline, requestedAt: s.renewal.requestedAt, decision: s.renewal.decision, textVersion: s.renewal.textVersion, renewalPrice: s.renewal.renewalPrice } : null,

@@ -11,7 +11,7 @@ import { createBillingHandler } from './http.js';
 import { MemoryStore } from './store.js';
 
 export { loadBillingConfig, providerReadiness, assertSandboxUrl, DEFAULT_POLICY, SANDBOX_HOSTS } from './config.js';
-export { loadPriceTable, validatePriceTable, quote, founderPrice, splitVat, publicPriceList, providerForCurrency } from './prices.js';
+export { loadPriceTable, validatePriceTable, quote, founderPrice, founderOffer, planSupportedByProvider, splitVat, publicPriceList, providerForCurrency } from './prices.js';
 export { verifyPaddleSignature, signPaddle, normalizePaddleEvent, paddleSubscriptionSnapshot } from './webhooks/paddle.js';
 export { verifyIyzicoSignature, signIyzico, normalizeIyzicoEvent, iyzicoSubscriptionSnapshot, iyzicoEventKey } from './webhooks/iyzico.js';
 export { PaddleClient } from './providers/paddle.js';
