@@ -299,6 +299,9 @@ export const REVIEW_DENY = Object.freeze([
   '-plot', 'pagesetup', 'plotpreview', 'plotwinpick', 'limits',
   // u3-7-yazi (textedit.js): yazı ekleme / düzenleme; BUL penceresi DEĞİŞTİR de içerir
   'dtext', 'mtextnew', 'textedit', 'attedit', 'findreplace',
+  // Ü3.9 bloklar (src/ext/blocks.js): tanım / ekleme / öznitelik / blok düzenleyici / temizleme / onarım belgeyi değiştirir;
+  // WBLOCK dış dosya yazar
+  'blockdlg', 'insertdlg', 'attdef', 'eattedit', 'battman', 'attsync', 'bedit', 'bsave', 'bclose', 'wblock', 'purgedlg', 'audit', 'blockprops',
 ]);
 
 /**

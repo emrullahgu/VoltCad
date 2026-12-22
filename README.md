@@ -260,6 +260,7 @@ Plan: `docs/arastirma/2026-12-13-dalga-4-plani.md`. Çizim verisi ve kişisel ve
 | Mobil bellek bütçesi ve büyük dosya koruması: açılıştan önce dosya boyutu + Device Memory ile üç kademeli uyarı (kritikte onay), ayrıştırma sonrası işçi sonlandırma (WASM belleği geri verilir), düşük bellek profili, ölçüm satırı (BELLEKBUTCE, MOBILBELLEK) (4C) | [mobil](docs/features/mobil.md) |
 | Salt okunur inceleme modu: katman görünürlüğü (çıkışta eski hâline döner), ölçüm, pafta seçimi, 3B gezinme; her komut izinli/yasak sınıflı, belge düzeyinde commit koruması, telefonda dosya açılınca kendiliğinden (INCELE, 4C) | [review-mode](docs/features/review-mode.md) |
 | Tarama 3 (Ü4.7): sınır seçerken canlı önizleme, küçük resimli desen paleti, özgün ANSI / ISO / genel desen kütüphanesi (acad.pat kullanılmadı), `.PAT` uyumluluk denetimi, çizim sırası ve HPDRAWORDER, paftada tarama, ÖZELLİK EŞLE tarama orijini (HPPALETTE, CIZIMSIRASI, TEXTTOFRONT, HATCHTOBACK) | [hatch3](docs/features/hatch3.md) |
+| Bloklar (Ü3.9): blok tanımla diyaloğu (baz noktası, koru / dönüştür / sil, açıklayıcı, birim, parçalanabilir), önizlemeli ekleme diyaloğu ve Bloklar paleti (ölçek / dönme, parçala, yinele), öznitelik tanımı ve düzenleme, öznitelik yöneticisi ve eşitleme, yerinde blok düzenleyici, bloğu / seçimi dosyaya yazma, önizlemeli temizleme, denetim ve onarım (BLOCKDLG, INSERTDLG, ATTDEF, EATTEDIT, BATTMAN, ATTSYNC, BEDIT, WBLOCK, PURGEDLG, AUDIT) | [blocks](docs/features/blocks.md) |
 
 ## Kurulum
 
