@@ -33,7 +33,7 @@
 - Varsayılanlar: Hızlı Özellikler açık, grup seçimi açık (AutoCAD PICKSTYLE=1 varsayılanı). Tercihler tarayıcıda saklanır.
 
 ## Sınırlamalar
-- AutoCAD'deki "sürüklerken Ctrl ile seçenek değiştirme" yoktur; seçenekler menüden seçilir. Çok işlevli menü yalnız eğri/spline uydurmasız LWPOLYLINE/2B POLYLINE içindir; 3B polyline, LINE, ARC klasik tutamaçla düzenlenir.
+- Çok işlevli tutamaçların bütün türleri, Ctrl ile seçenek değiştirme ve sistem değişkenleri: [tutamac.md](tutamac.md) (Ü3.3).
 - `PICKSTYLE` burada değer sormayan bir aç/kapa düğmesidir: AutoCAD'deki 0–3 değerlerinden yalnız 0 (grup seçimi kapalı) / 1 (açık) karşılanır; ilişkisel tarama seçimi (2, 3) yoktur.
 - Gruplar yalnız model alanındadır (paftada GROUP çalışmaz; DWG'deki pafta üyeleri atlanır). DXF R12 çıktısına grup yazılmaz (R12'de OBJECTS bölümü yoktur).
 - COPY/ARRAY kopyaları otomatik adsız grup oluşturmaz; EXPLODE/JOIN gibi yeni kimlik üreten işlemlerin sonucu gruptan düşer. Silinen üye listede tutulur ama sayılmaz (geri alınınca döner); `.vcad`/DXF'e yalnız var olan üyeler yazılır.
