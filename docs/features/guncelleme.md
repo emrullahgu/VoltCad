@@ -12,7 +12,7 @@ denetim, indirme ya da kurulum yoktur.
 | Oluşturucu yardımcıları (adres, çıkış hedefi, iletiler) | `src/update/client.js` |
 | Pencere ve komut | `src/ext/appupdate.js` |
 | Sürüm imzalama aracı | `tools/release-sign.mjs` |
-| Sınamalar | `tests/u7-sertlestirme.test.js` |
+| Sınamalar | `tests/u7-sertlestirme.test.js`, uçtan uca pencere akışı `tests/u7-guncelleme-akis.test.js` |
 
 ## Komut
 
@@ -25,6 +25,10 @@ Menüde: **Güncellemeleri denetle…**. Web sürümünde bu komut PWA güncelle
 
 ## Akış
 
+Pencere kendi `<dialog>` öğesindedir. Çıkış kapısının izin ve önizleme pencereleri onun üstünde açılır. Pencere
+kapatılıp yeniden açılabilir; süren indirme ve sonucu görünür. İndirme sürerken kanal değiştirilemez. Kanal
+değişince eski kanaldan indirilmiş kurulum dosyası silinir.
+
 1. **Denetle.** Pencere kanal dosyasını (`<besleme>/stable.json` ya da `beta.json`) çıkış kapısından ister
    ([privacy](privacy.md)). İlk kez izin sorulur, her istekte önizleme gösterilir, denetim kaydına yazılır.
    Gönderilen yalnız bir GET isteğidir. Çizim, kullanıcı adı, cihaz kimliği ya da telemetri gönderilmez. Sunucu IP
@@ -32,10 +36,12 @@ Menüde: **Güncellemeleri denetle…**. Web sürümünde bu komut PWA güncelle
 2. **Doğrula.** Gelen zarf ana sürece verilir. İmza ana süreçte, uygulamaya gömülü açık anahtarlarla doğrulanır.
    Oluşturucu imza kararı veremez ve indirme adresi gönderemez. Adres yalnız doğrulanmış manifestten gelir.
 3. **İndir** (düğmeyle). Önce dosya adresine çıkış kapısından bir HEAD isteği gider. Dosya başka bir kökendeyse
-   (ör. CDN) bu köken için yeniden izin sorulur. Asıl indirme ana süreçte yapılır. Adres ve her yönlendirme çıkış
-   izin listesinden geçmelidir. Bildirilen boyut aşılırsa indirme kesilir. Sonda SHA-256 özeti denetlenir. Hatalı
+   (ör. CDN) bu köken için yeniden izin sorulur. Manifestin `origins` alanındaki yönlendirme kökenleri de izin
+   penceresinde gösterilir. Asıl indirme ana süreçte yapılır. Adres ve her yönlendirme hem çıkış izin listesinde hem
+   de imzalı manifestin kökenlerinde olmalıdır. Bildirilen boyut aşılırsa indirme kesilir. Sonda SHA-256 özeti denetlenir. Hatalı
    dosya silinir. Dosya `userData/updates/` altına yazılır.
-4. **Kur** (düğmeyle). Ana süreç kendi onay penceresini gösterir. Açmadan önce özet yeniden denetlenir.
+4. **Kur** (düğmeyle). Ana süreç özeti denetler, kendi onay penceresini gösterir ve onaydan sonra, dosyayı açmadan
+   hemen önce özeti yeniden denetler. Değişen dosya açılmaz ve silinir.
    Windows kurulumunda (NSIS) kurulum programı açılır ve VoltCAD kapanır. Taşınabilir sürüm, macOS (dmg) ve Linux
    (AppImage / deb) için dosya klasöründe gösterilir; kurulumu kullanıcı başlatır.
 
@@ -54,9 +60,13 @@ Manifest:
 { "schema": "voltcad-update/1", "product": "voltcad-viewer", "channel": "stable", "version": "0.9.0",
   "released": "2027-01-10T09:00:00.000Z", "expires": "2027-02-09T09:00:00.000Z", "minVersion": "0.8.0",
   "notes": { "tr": "…", "en": "…" },
+  "origins": [ "https://release-assets.githubusercontent.com" ],
   "files": [ { "platform": "win32", "arch": "x64", "kind": "nsis", "name": "VoltCAD-Viewer-Setup-0.9.0-x64.exe",
                "url": "https://…/VoltCAD-Viewer-Setup-0.9.0-x64.exe", "size": 123456789, "sha256": "…" } ] }
 ```
+
+`origins` isteğe bağlıdır (en çok 8). Dosya adresinin yönlendirebileceği başka https kökenlerini bildirir. Burada
+olmayan bir kökene yönlendirme reddedilir (`NOT_ALLOWED`).
 
 ## Güvenlik kuralları
 
@@ -67,7 +77,7 @@ Manifest:
 | Anahtar sızıntısı | `kid` ile anahtar döndürme; eski anahtar `notAfter` ile süreli |
 | Dondurma (eski bildirimi sonsuza dek sunma) | `expires` zorunlu, en çok 90 gün |
 | Geri alma (eski sürüme indirme) | Yalnız kurulu sürümden yeni sürüm önerilir; daha önce kabul edilenden eski tarihli bildirim reddedilir (`userData/updates/state.json`) |
-| Dosya değiştirme | Boyut + SHA-256; kurmadan önce yeniden denetim |
+| Dosya değiştirme | Boyut + SHA-256; kurulum onayından sonra, açmadan hemen önce yeniden denetim |
 | Rızasız ağ erişimi | Çıkış kapısı: rıza, önizleme, denetim kaydı; ana süreç indirmesi izin listesine bağlı |
 | Anahtarsız derleme | `electron/update-keys.cjs` boşsa her bildirim reddedilir (kapalı başarısız) |
 
@@ -88,6 +98,9 @@ yapılandırması aşağıdaki gibi yapılır.
    `SHA256SUMS` üretilir. Ayrıca GitHub derleme kaynağı kanıtı (SLSA provenance) eklenir.
 5. Kanal dosyasını üretin ve beslemeye yükleyin:
    `node tools/release-sign.mjs manifest release --channel stable --base-url https://<indirme-kökü>/v0.9.0 --notes notlar.md`
+   Dosyalar GitHub Releases'teyse (`--base-url https://github.com/<sahip>/<depo>/releases/download/v0.9.0`) GitHub'ın
+   dosya kökenleri `origins` alanına kendiliğinden eklenir. Başka bir kökene yönlendiren sunucuda
+   `--origins https://a,https://b` verin; verilmezse indirme başarısız olur.
 
 Bağımsız doğrulama:
 

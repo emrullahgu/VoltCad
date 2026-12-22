@@ -10,7 +10,7 @@ sonra kalan kısmı. Ayrıştırıcı fuzzing ayrı birimdedir.
 | Y-4 imzalı güncelleme | Tamam | Ed25519 imzalı bildirim, onaylı indirme ve kurulum | [guncelleme](guncelleme.md) |
 | Y-4 kod imzalama | Yapılandırma bekliyor | Authenticode / Developer ID sertifikası gerekir; depoya sertifika yazılmaz | [guncelleme](guncelleme.md#resmî-sürüm-yapılandırması) |
 | O-1 prototip kirliliği | Tamam | Pano adı sözlükleri prototipsiz; `.vcad` JSON'unda `__proto__` atılır | `src/safeobj.js`, `src/ext/{cabinet,cabviews,thermal,busbar,vwire,cabcheck}.js`, `src/vcadfile.js` |
-| O-2 DoS | Kısmen | Blok açılımı ilkel bütçesi, MINSERT sınırı. Dosya boyutu sorusu [mobil](mobil.md) biriminde vardı | `src/geometry.js` |
+| O-2 DoS | Kısmen | Başvuru ve çizim düzeyinde blok açılımı bütçesi (2B, işçi, 3B), MINSERT sınırı, eksik çizim uyarısı. Dosya boyutu sorusu [mobil](mobil.md) biriminde vardı | `src/geometry.js`, `src/view3d.js`, `src/drawlimit.js`, `src/ext/tesslimit.js` |
 | O-6 CI | Tamam | En az yetki, SHA ile sabit action'lar, `npm ci --ignore-scripts`, sürümü sabit `pip`, audit kapısı, Dependabot | `.github/workflows/*.yml`, `.github/dependabot.yml` |
 | D-4 zip `hasOwn` | Tamam | Arşiv girdileri prototipsiz sözlük; `__proto__` adlı girdi atlanır | `src/zipsafe.js` |
 | Açık bildirme | Tamam | `SECURITY.md`, `/.well-known/security.txt` (RFC 9116) | kök dizin, `public/.well-known/` |
@@ -45,21 +45,39 @@ Pano adı kullanıcının yazdığı metindir. `"__proto__"` ya da `"constructor
 
 * Pano adıyla anahtarlanan bütün durum sözlükleri (`cabinet`, `cabviews`, `thermal`, `busbar`, `vwire`) prototipsizdir
   (`Object.create(null)`). Okumalar yalnız kendi alanına bakar (`own`).
-* `.vcad` dosyası okunurken JSON'daki `__proto__` anahtarları her düzeyde atılır.
+* `.vcad` dosyası okunurken JSON'daki `__proto__` anahtarları (kaçışlı yazılmış olsa da) her düzeyde atılır. Metin
+  bu anahtarı içeremiyorsa dosya yerel ayrıştırıcıyla, ek maliyet olmadan okunur (`mayHoldProtoKey`).
 * `.vcad` biçimi değişmedi: prototipsiz sözlük düz nesne gibi yazılır.
 
 ## Hizmet dışı bırakma (O-2)
 
-* Üst düzey her blok başvurusu (INSERT, ölçü, tablo) en çok 2.000.000 alt nesne çağrısı açabilir
-  (`TESS_BUDGET`). 16 düzey derinlik sınırı vardı ama her düzeyde çok sayıda başvuru üstel büyüyordu.
-* MINSERT dizisi en çok 100.000 kopya çizer (`MINSERT_MAX`). Fazla satır ve sütun çizilmez.
-* Sınıra takılma `tessStats` sayacına yazılır. Olağan çizimler etkilenmez.
+| Sınır | Değer | Kapsam |
+|---|---|---|
+| `TESS_BUDGET` | 2.000.000 birim | Üst düzey tek blok başvurusu (INSERT, ölçü, tablo) |
+| `TESS_DOC_BUDGET` | 6.000.000 birim | Bir belgedeki bütün başvuruların toplamı |
+| `MINSERT_MAX` | 1.000.000 kopya | Tek MINSERT dizisi (ilk satırlar çizilir) |
+| `VIEW3D_CALLS`, `VIEW3D_PRIMS` | 4.000.000 birim, 6.000.000 parça | 3B sahnedeki bütün blok açılımı |
+
+Birim, bir alt nesne çağrısı ya da bir MINSERT kopyasıdır. 16 düzey derinlik sınırı vardı ama her düzeyde çok sayıda
+başvuru üstel büyüyordu. Belge toplamı düzenlemede de tutulur: silinen ya da yeniden kurulan nesnenin harcaması geri
+verilir. İşçide hazırlanan geometri harcamayı ve kesilme durumunu ana iş parçacığına taşır.
+
+Sınıra takılan çizim sessizce eksik kalmaz:
+
+* Ekranda kalıcı bir şerit kesilen blokları adıyla bildirir; **Nesneleri seç** onları seçer.
+* PDF ve pafta yayımı önce onay ister. PDF, SVG ve PNG çıktısına "EKSİK ÇIKTI" notu basılır.
+* 3B görünümde ve 3B dışa aktarmada ayrı uyarı vardır.
+* Nesne verisi eksilmez. Çizim kaydedildiğinde bloklar aynen yazılır.
+
+Kötü niyetli blok silindikten sonra çizim yeniden kurulunca (`REGEN`) kalan başvurular tam çizilir.
+
 * Dosya açılmadan önce boyut ve bellek uyarısı [mobil](mobil.md) biriminde zaten vardı.
 
 ## CI sertleştirme (O-6)
 
 * İş akışı geneli `contents: read`. Yazma yetkisi yalnız gereken işte: sürüm yayımlama (`contents: write`,
-  provenance için `id-token` + `attestations`), Pages yayımlama (`pages`, `id-token`).
+  provenance için `id-token` + `attestations`), Pages yayımlama (`pages`, `id-token`). Pages derleme işinde yalnız
+  `pages: read` vardır (`configure-pages` site bilgisini okur).
 * Bütün üçüncü taraf action'lar 40 haneli commit SHA'sıyla sabitlendi (yanında sürüm yorumu). Dependabot haftalık
   güncelleme PR'ı açar.
 * `npm ci --ignore-scripts`: bağımlılıkların kurulum betikleri çalışmaz. Electron ikilisini electron-builder indirir.

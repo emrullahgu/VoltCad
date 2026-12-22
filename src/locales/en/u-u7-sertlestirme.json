@@ -12,7 +12,6 @@
   "Güncelleme yok.": "No update.",
   "İndirme başlıyor…": "Starting download…",
   "Kurulum dosyası indirme ({size})": "Installer download ({size})",
-  "İndirildi ve SHA-256 özeti doğrulandı.": "Downloaded and SHA-256 checksum verified.",
   "Kurulum başlatıldı; VoltCAD kapanıyor.": "Installer started; VoltCAD is closing.",
   "Kurulum dosyası klasöründe gösterildi.": "The installer is shown in its folder.",
   "Güncellemeler": "Updates",
@@ -56,5 +55,32 @@
   "Güncellemeyi kur": "Install update",
   "VoltCAD {version} kurulsun mu?": "Install VoltCAD {version}?",
   "Kurulum programı açılacak ve VoltCAD kapanacak. Kaydedilmemiş çiziminiz varsa önce kaydedin.": "The installer will open and VoltCAD will close. Save any unsaved drawing first.",
-  "İndirilen dosya klasöründe gösterilecek; kurulumu siz başlatırsınız.": "The downloaded file will be shown in its folder; you start the installation yourself."
+  "İndirilen dosya klasöründe gösterilecek; kurulumu siz başlatırsınız.": "The downloaded file will be shown in its folder; you start the installation yourself.",
+  "{version} indirildi ve SHA-256 özeti doğrulandı.": "{version} downloaded; SHA-256 checksum verified.",
+  "İndirme izni bekleniyor…": "Waiting for permission to download…",
+  "Kurulum onayı bekleniyor…": "Waiting for installation confirmation…",
+  "Kurulum onayı bekleniyor": "Waiting for installation confirmation",
+  "İndirme ya da kurulum sürüyor; bitmesini bekleyin.": "A download or installation is in progress; wait for it to finish.",
+  "Çizim EKSİK gösteriliyor: {n} blok başvurusu açılım sınırını aştı ({names}).": {
+    "one": "The drawing is shown INCOMPLETE: {n} block reference exceeded the expansion limit ({names}).",
+    "other": "The drawing is shown INCOMPLETE: {n} block references exceeded the expansion limit ({names})."
+  },
+  "EKSİK ÇIKTI: {n} blok başvurusu sınırda kesildi": "INCOMPLETE OUTPUT: {n} block reference(s) cut at the expansion limit",
+  "Çizdirme, resim ve 3B çıktıları da eksik olur. Nesne verisi eksilmez: çizim kaydedildiğinde bloklar aynen yazılır.": "Plots, images and 3D output will also be incomplete. No object data is lost: blocks are written unchanged when the drawing is saved.",
+  "{n} nesne seçildi": {
+    "one": "{n} object selected",
+    "other": "{n} objects selected"
+  },
+  "Çıktı eksik olacak": "The output will be incomplete",
+  "Eksik çıktı alınsın mı? Sayfaya \"eksik çıktı\" notu basılır.": "Create the incomplete output? An \"incomplete output\" note is printed on the page.",
+  "Yine de çıktı al": "Output anyway",
+  "3B görünüm EKSİK: {n} nesnenin blok içeriği açılım sınırında kesildi.": {
+    "one": "3D view is INCOMPLETE: block content of {n} object was cut at the expansion limit.",
+    "other": "3D view is INCOMPLETE: block content of {n} objects was cut at the expansion limit."
+  },
+  "Vazgeçildi: çizim eksik": "Cancelled: the drawing is incomplete",
+  "ÇIKTI EKSİK: {n} nesnenin blok içeriği açılım sınırında kesildi": {
+    "one": "OUTPUT INCOMPLETE: block content of {n} object was cut at the expansion limit",
+    "other": "OUTPUT INCOMPLETE: block content of {n} objects was cut at the expansion limit"
+  }
 }
