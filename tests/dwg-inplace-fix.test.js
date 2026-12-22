@@ -104,3 +104,55 @@ test('7: en alta gönderilen yeni LINE planı reddeder; yeni çizgilerin kendi s
   doc.reorder([a], 'back');
   refused(doc, snap, /çizim sırası/);
 });
+
+// ---------------------------------------------------------------- 5) ölçekleme ve geri sarma
+/** R2018 örneğine n LINE ekleyip büyük dosya üret */
+function bigR2018(n) {
+  const s = new InplaceR2010(R2018); const hs = [];
+  s.atomic(() => { for (let i = 0; i < n; i++) hs.push(s.addLine({ x: i, y: 0, z: 0 }, { x: i, y: 1, z: 0 }, { layer: 0x10 })); });
+  return { bytes: s.save().bytes, hs };
+}
+
+test('5: R2018 kayıt süresi işlem × nesne ile büyümez; toplu sahiplik listesi doğru yazılır', async () => {
+  const { bytes, hs } = bigR2018(3000);
+  const work = (n) => { let c = 0; const s = new InplaceR2010(bytes); const cur = s.cur.bind(s); s.cur = (h) => { c++; return cur(h); };
+    s.atomic(() => { for (const h of hs.slice(0, n)) s.deleteEntity(h); for (let i = 0; i < n; i++) s.addLine({ x: i, y: 5, z: 0 }, { x: i, y: 6, z: 0 }, { layer: 0x10 }); });
+    return { c, s }; };
+  const a = work(10), b = work(1000);
+  assert.ok(b.c - a.c < 990 * 12, `işlem başına kayıt okuma sabit olmalı (${a.c} → ${b.c})`); // eski kod: işlem başına ~3.500
+  const out = b.s.save().bytes;
+  const v = verifyContainer(bytes, out, b.s); assert.ok(v.ok, v.problems.slice(0, 3).join('; '));
+  const t = new InplaceR2010(out); const own = t.block(t.modelSpace()).entities.map((e) => e.abs);
+  assert.equal(own.length, 68 + 3000); assert.equal(new Set(own).size, own.length); assert.ok(own.every((h) => t.loc.has(h)));
+  assert.deepEqual(own.slice(-1000), b.s.add.map((x) => x.h), 'yeni çizgiler sırayla sonda');
+});
+
+test('5: atomic hata alırsa iç içe işlemler, bekleyen sahiplik listesi ve $HANDSEED geri sarılır', () => {
+  for (const [C, bytes] of [[InplaceR2010, R2018], [InplaceR2000, R2000]]) {
+    const s = new C(bytes); const ref = new C(bytes).save().bytes;
+    const seed = s.handseedInfo?.value ?? s.handseed;
+    assert.throws(() => s.atomic(() => {
+      const h = s.addLine({ x: 0, y: 0, z: 0 }, { x: 1, y: 1, z: 0 }, { layer: 0x10 }); s.deleteEntity(0x177);
+      if (s.block) assert.equal(s.block(s.modelSpace()).owned, 68); // bekleyen liste okununca yazılır
+      s.deleteEntity(h); s.addLine({ x: 0, y: 0, z: 0 }, { x: 1, y: 1, z: 0 }, { layer: 0x10 });
+      throw new Error('dur');
+    }), /dur/);
+    assert.equal(s.handseed, seed); assert.equal(s.add.length + s.replace.size + s.remove.size + s.log.length, 0);
+    assert.ok(same(s.save().bytes, ref));
+    // geri sarmadan sonra oturum kullanılabilir
+    s.deleteEntity(0x177); const v = verifyContainer(bytes, s.save().bytes, s); assert.ok(v.ok, v.problems.join('; '));
+  }
+});
+
+// ---------------------------------------------------------------- 6) AuxHeader kopyası
+test('6: AuxHeader\'daki $HANDSEED kopyası bulunamazsa ekleme reddedilir (bayat kopya bırakılmaz); silme etkilenmez', async () => {
+  const L = await getLib();
+  const s = new InplaceR2010(R2018); const aux = s.doc.section('AcDb:AuxHeader'); aux.data = aux.data.slice(); aux.data[85] ^= 0x55;
+  s.addLine({ x: 0, y: 0, z: 0 }, { x: 1, y: 1, z: 0 }, { layer: 0x10 });
+  assert.throws(() => s.save(), /AuxHeader/);
+  const d = new InplaceR2010(R2018); const ax = d.doc.section('AcDb:AuxHeader'); ax.data = ax.data.slice(); ax.data[85] ^= 0x55;
+  d.deleteEntity(0x177); assert.doesNotThrow(() => d.save());
+  const o = new InplaceR2000(R2000); const l = o.doc.locators.find((x) => x.nr === 5); const bad = R2000.slice(); bad[l.at + 79] ^= 0x55;
+  const r = await quiet(() => saveInplace(bad, [{ op: 'add', type: 'LINE', p1: { x: 0, y: 0 }, p2: { x: 1, y: 1 }, layer: 0x10 }], { lib: L }));
+  assert.equal(r.ok, false); assert.equal(r.bytes, undefined); assert.match(r.reason, /AuxHeader/);
+});

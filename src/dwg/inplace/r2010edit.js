@@ -40,7 +40,12 @@ export class InplaceR2010 {
     this.loc = m.map;
     this.replace = new Map(); this.add = []; this.remove = new Set();
     this.log = [];
-    this._hs = undefined; this._classes = undefined; this._blocks = null;
+    this._hs = undefined; this._classes = undefined; this._sortOwners = undefined;
+    this._journal = []; this._depth = 0;
+    this._addIdx = new Map(); // eklenen tutamaç → add girdisi
+    this._index = null;       // {blocks: [tutamaç], owner: Map(varlık → blok | -1 birden çok)} — bir kez kurulur, işlemlerle güncellenir
+    this._parsed = new Map(); // blok → çözülmüş geçerli kaydı (önbellek)
+    this._pend = new Map();   // blok → {add: Set, remove: Set}: sahiplik listesi değişiklikleri toplu yazılır (flush)
   }
   /** $HANDSEED (AcDb:Header); çözülemezse null (ekleme yapılamaz) */
   get handseedInfo() {
@@ -48,7 +53,7 @@ export class InplaceR2010 {
       try {
         const hdr = this.doc.section('AcDb:Header');
         this._hs = hdr ? locateHandseed2010(hdr.data, this.version, this.maint) : null;
-        const max = Math.max(0, ...this.loc.keys());
+        let max = 0; for (const h of this.loc.keys()) if (h > max) max = h; // (yayma sözdizimi büyük dosyada yığın taşırır)
         if (this._hs && this._hs.value <= max) this._hs = null; // tutarsız: en büyük tutamaçtan küçük
       } catch { this._hs = null; }
       this.handseed = this._hs ? this._hs.value : 0;
@@ -64,9 +69,10 @@ export class InplaceR2010 {
   }
   /** Geçerli kayıt konumu: {b, at} (değişmiş / eklenmiş kayıt ya da özgün bölüm) */
   cur(h) {
+    if (this._pend.has(h)) this.flush(h);
     if (this.remove.has(h)) return null;
     if (this.replace.has(h)) return { b: this.replace.get(h), at: 0 };
-    const a = this.add.find((x) => x.h === h); if (a) return { b: a.rec, at: 0 };
+    const a = this._addIdx.get(h); if (a) return { b: a.rec, at: 0 };
     const at = this.loc.get(h); return at == null ? null : { b: this.objSec.data, at };
   }
   /** Geçerli kayıt başlığı */
@@ -76,56 +82,96 @@ export class InplaceR2010 {
     return parseRecord2010(c.b, c.at);
   }
   typeOf(h) { const c = this.cur(h); return c ? parseRecord2010(c.b, c.at).type : -1; }
-  put(h, rec) { const a = this.add.find((x) => x.h === h); if (a) a.rec = rec; else this.replace.set(h, rec); this._blocks = null; }
-  /** Tüm blok kayıtları (geçerli durum): [{h, ...parseBlockHeader2010}] */
-  blocks() {
-    if (this._blocks) return this._blocks;
-    const out = []; const typeOf = (x) => this.typeOf(x);
-    const hs = [...this.loc.keys(), ...this.add.map((a) => a.h)].filter((h) => !this.remove.has(h));
-    for (const h of hs) {
-      const c = this.cur(h); if (!c) continue;
-      if (parseRecord2010(c.b, c.at).type !== T.BLOCK_HEADER) continue;
-      out.push({ h, ...parseBlockHeader2010(c.b, c.at, this.version, typeOf) });
-    }
-    this._blocks = out;
-    return out;
+  /** Geri alma günlüğü: her değişiklik tersini kaydeder; atomic hata alırsa yalnız kendi değişikliklerini geri sarar (tüm durumu kopyalamaz) */
+  _do(undo) { if (this._depth) this._journal.push(undo); }
+  put(h, rec) {
+    const a = this._addIdx.get(h);
+    if (a) { const old = a.rec; a.rec = rec; this._do(() => { a.rec = old; this._parsed.delete(h); }); }
+    else { const had = this.replace.has(h), old = this.replace.get(h); this.replace.set(h, rec); this._do(() => { if (had) this.replace.set(h, old); else this.replace.delete(h); this._parsed.delete(h); }); }
+    this._parsed.delete(h);
   }
-  block(h) { return this.blocks().find((x) => x.h === h) || null; }
+  _parseBlock(h) {
+    let p = this._parsed.get(h);
+    if (!p) { const c = this.cur(h); p = { h, ...parseBlockHeader2010(c.b, c.at, this.version, (x) => this.typeOf(x)) }; this._parsed.set(h, p); }
+    return p;
+  }
+  /** Blok dizini: tüm nesneler BİR kez taranır (blok kaydı eklenmez/silinmez; sahiplik işlemlerle güncellenir) */
+  index() {
+    if (this._index) return this._index;
+    const blocks = []; const owner = new Map();
+    for (const h of this.loc.keys()) if (this.typeOf(h) === T.BLOCK_HEADER) blocks.push(h);
+    for (const b of blocks) for (const e of this._parseBlock(b).entities) owner.set(e.abs, owner.has(e.abs) ? -1 : b);
+    this._index = { blocks, owner };
+    return this._index;
+  }
+  /** Tüm blok kayıtları (geçerli durum): [{h, ...parseBlockHeader2010}] */
+  blocks() { const { blocks } = this.index(); this.flush(); return blocks.map((h) => this._parseBlock(h)); }
+  block(h) { if (!this.index().blocks.includes(h)) return null; if (this._pend.has(h)) this.flush(h); return this._parseBlock(h); }
+  /** Bekleyen sahiplik listesi değişikliklerini blok kaydına tek yazımda uygula (yalnız h, verilmezse hepsi) */
+  flush(h) {
+    for (const b of h == null ? [...this._pend.keys()] : [h]) {
+      const d = this._pend.get(b); if (!d) continue;
+      this._pend.delete(b); this._do(() => this._pend.set(b, d));
+      if (!d.add.size && !d.remove.size) continue;
+      const bh = this._parseBlock(b); const c = this.cur(b);
+      this.put(b, rewriteBlockOwned2010(c.b, bh, { add: [...d.add], remove: new Set(d.remove) }));
+    }
+  }
+  _own(block, h, op) {
+    let d = this._pend.get(block);
+    if (!d) { d = { add: new Set(), remove: new Set() }; this._pend.set(block, d); this._do(() => this._pend.delete(block)); }
+    const { owner } = this.index();
+    if (op === 'add') { d.add.add(h); owner.set(h, block); this._do(() => { d.add.delete(h); owner.delete(h); }); }
+    else {
+      const wasPending = d.add.delete(h); if (!wasPending) d.remove.add(h);
+      owner.delete(h);
+      this._do(() => { if (wasPending) d.add.add(h); else d.remove.delete(h); owner.set(h, block); });
+    }
+  }
   /** Model uzayı blok kaydı (ada göre, tek olmalı) */
   modelSpace() {
-    const ms = this.blocks().filter((x) => x.name.toUpperCase() === '*MODEL_SPACE');
+    const ms = this.index().blocks.filter((h) => (this._parsed.get(h) || this._parseBlock(h)).name.toUpperCase() === '*MODEL_SPACE');
     if (ms.length !== 1) throw new Error(N_('Model uzayı blok kaydı belirlenemedi'));
-    return ms[0].h;
+    return ms[0];
   }
-  /** Varlığın sahibi olan blok: sahiplik listesinde onu taşıyan tek blok kaydı */
+  /** Varlığın sahibi olan blok kaydının tutamacı: sahiplik listesinde onu taşıyan tek blok kaydı */
   ownerBlock(h) {
-    const own = this.blocks().filter((x) => x.entities.some((e) => e.abs === h));
-    if (own.length !== 1) throw new Error(msg(N_('{h} varlığının sahibi olan blok kaydı bulunamadı'), { h: hex(h) }));
-    return own[0];
+    const b = this.index().owner.get(h);
+    if (b == null || b < 0) throw new Error(msg(N_('{h} varlığının sahibi olan blok kaydı bulunamadı'), { h: hex(h) }));
+    return b;
   }
-  /** Blok kaydının uzantı sözlüğüne bağlı çizim sırası tablosu (SORTENTSTABLE) var mı? Sınıflar çözülemezse güvenli yanıt: var. */
+  /** Çizim sırası tablolarının (SORTENTSTABLE) sahipleri: Set(sözlük tutamacı); çözülemezse null. Bir kez taranır (işlemler tablo eklemez/silmez). */
+  sortOwners() {
+    if (this._sortOwners !== undefined) return this._sortOwners;
+    this._sortOwners = null;
+    const cls = this.classes; if (!cls) return null;
+    const nums = new Set(Object.values(cls).filter((c) => String(c.dxf).toUpperCase() === 'SORTENTSTABLE').map((c) => c.num));
+    const out = new Set(); const ob = this.objSec.data;
+    if (nums.size) {
+      for (const [h, at] of this.loc) {
+        const p = parseRecord2010(ob, at);
+        if (!nums.has(p.type)) continue;
+        try { out.add(readRefs(ob, p.dataEnd, 1, h, p.end * 8).refs[0].abs); } catch { return null; }
+      }
+    }
+    return (this._sortOwners = out);
+  }
+  /** Blok kaydının uzantı sözlüğüne bağlı çizim sırası tablosu var mı? Çözülemezse güvenli yanıt: var. */
   hasSortents(bh) {
     if (!bh.xdic) return false;
-    const cls = this.classes;
-    if (!cls) return true;
-    const nums = new Set(Object.values(cls).filter((c) => String(c.dxf).toUpperCase() === 'SORTENTSTABLE').map((c) => c.num));
-    if (!nums.size) return false;
-    for (const h of this.loc.keys()) {
-      const c = this.cur(h); if (!c) continue;
-      const p = parseRecord2010(c.b, c.at);
-      if (!nums.has(p.type)) continue;
-      try { const { refs } = readRefs(c.b, p.dataEnd, 1, h, p.end * 8); if (refs[0].abs === bh.xdic) return true; } catch { return true; }
-    }
-    return false;
+    const o = this.sortOwners();
+    return o ? o.has(bh.xdic) : true;
   }
-  /** Değişiklikleri hep-ya-hiç uygula */
+  /** Değişiklikleri hep-ya-hiç uygula (iç içe çağrılabilir) */
   atomic(fn) {
     this.handseedInfo;
-    const snap = { replace: new Map(this.replace), add: this.add.map((a) => ({ ...a })), remove: new Set(this.remove), handseed: this.handseed, log: this.log.length };
+    const mark = this._journal.length, seed = this.handseed, log = this.log.length;
+    this._depth++;
     try { return fn(); } catch (err) {
-      this.replace = snap.replace; this.add = snap.add; this.remove = snap.remove; this.handseed = snap.handseed; this.log.length = snap.log; this._blocks = null;
+      while (this._journal.length > mark) this._journal.pop()();
+      this.handseed = seed; this.log.length = log;
       throw err;
-    }
+    } finally { if (!--this._depth) this._journal.length = 0; }
   }
   /** LINE uç noktalarını değiştir: veri yeniden kodlanır, ortak veri, tutamaç akışı ve dize bayrağı ham kopyalanır */
   modifyLine(h, mutate) {
@@ -169,13 +215,13 @@ export class InplaceR2010 {
     if (!this.handseedInfo) throw new Error(N_('$HANDSEED çözülemedi; ekleme yapılamaz'));
     const ms = this.modelSpace();
     const blk = block || ms;
-    const bh = this.block(blk);
+    const bh = this.index().blocks.includes(blk) ? this._parsed.get(blk) || this._parseBlock(blk) : null; // sahiplik listesi bekleyebilir: yalnız ad / bayrak okunur
     if (!bh) throw new Error(msg(N_('{h} bir blok kaydı (BLOCK_HEADER) değil; ekleme yapılamadı'), { h: hex(blk) }));
     if (blk !== ms && /^\*PAPER_SPACE/i.test(bh.name)) throw new Error(N_('Kâğıt uzayına ekleme bu sürümde yok'));
     if (bh.isXref || bh.overlaid) throw new Error(N_('Dış başvuru bloğuna ekleme yapılamaz'));
     let lay = layer;
     if (!lay) {
-      const last = bh.entities.at(-1)?.abs;
+      const last = this.block(blk).entities.at(-1)?.abs;
       if (last) { const c = this.cur(last); const p = parseRecord2010(c.b, c.at); const cc = entityCommon2010(new BitReader(c.b, p.afterHandleBit), this.version); lay = entityHandles2010(c.b, p, cc).layer; }
     }
     if (!lay || this.typeOf(lay) !== T.LAYER) throw new Error(N_('Katman tutamacı belirlenemedi'));
@@ -184,9 +230,9 @@ export class InplaceR2010 {
       const h = this.handseed++;
       if (this.cur(h) || this.loc.has(h)) throw new Error(msg(N_('Yeni tutamaç {h} zaten kullanılıyor'), { h: hex(h) }));
       const rec = encodeLine2010({ handle: h, version: this.version, entmode: blk === ms ? 2 : 0, owner: blk, layer: lay, color, p1, p2 });
-      this.add.push({ h, rec }); this._blocks = null;
-      const cb = this.cur(blk); const cur = parseBlockHeader2010(cb.b, cb.at, this.version, (x) => this.typeOf(x));
-      this.put(blk, rewriteBlockOwned2010(cb.b, cur, { add: [h] }));
+      const a = { h, rec }; this.add.push(a); this._addIdx.set(h, a);
+      this._do(() => { this.add.splice(this.add.lastIndexOf(a), 1); this._addIdx.delete(h); });
+      this._own(blk, h, 'add');
       this.log.push({ op: 'add', h, type: 'LINE' });
       return h;
     });
@@ -221,18 +267,22 @@ export class InplaceR2010 {
     const cc = entityCommon2010(new BitReader(c.b, p.afterHandleBit), this.version);
     if (cc.numReactors || !cc.noXdic) throw new Error(msg(N_('{h}: tepkisi ya da uzantı sözlüğü olan varlığın silinmesi desteklenmiyor'), { h: hex(h) }));
     const owner = this.ownerBlock(h);
-    if (this.hasSortents(owner)) throw new Error(msg(N_('{h}: sahip bloğunda çizim sırası tablosu (SORTENTSTABLE) var; silme desteklenmiyor'), { h: hex(h) }));
+    if (this.hasSortents(this._parsed.get(owner) || this._parseBlock(owner))) throw new Error(msg(N_('{h}: sahip bloğunda çizim sırası tablosu (SORTENTSTABLE) var; silme desteklenmiyor'), { h: hex(h) }));
     this.atomic(() => {
-      const cb = this.cur(owner.h); const cur = parseBlockHeader2010(cb.b, cb.at, this.version, (x) => this.typeOf(x));
-      this.put(owner.h, rewriteBlockOwned2010(cb.b, cur, { remove: new Set([h]) }));
-      const ai = this.add.findIndex((a) => a.h === h);
-      if (ai >= 0) this.add.splice(ai, 1); else { this.remove.add(h); this.replace.delete(h); }
-      this._blocks = null;
+      this._own(owner, h, 'remove');
+      const a = this._addIdx.get(h);
+      if (a) { const i = this.add.indexOf(a); this.add.splice(i, 1); this._addIdx.delete(h); this._do(() => { this.add.splice(i, 0, a); this._addIdx.set(h, a); }); }
+      else {
+        const had = this.replace.has(h), old = this.replace.get(h);
+        this.remove.add(h); this.replace.delete(h);
+        this._do(() => { this.remove.delete(h); if (had) this.replace.set(h, old); });
+      }
       this.log.push({ op: 'delete', h });
     });
   }
   /** AcDb:AcDbObjects ve AcDb:Handles bölümlerini yeniden kur; değişmeyen kayıtlar ve aradaki baytlar aynen, eklenenler sonda */
   buildSections() {
+    this.flush();
     const ob = this.objSec.data;
     const order = [...this.loc.entries()].sort((a, b) => a[1] - b[1]);
     const parts = []; let pos = 0; const newLoc = [];
@@ -259,7 +309,12 @@ export class InplaceR2010 {
     if (hs && this.handseed !== hs.value) {
       secs['AcDb:Header'] = spliceHandseed2010(this.doc.section('AcDb:Header').data, this.version, this.maint, this.handseed);
       const aux = this.doc.section('AcDb:AuxHeader');
-      if (aux) { const r = patchAuxHandseed(aux.data, hs.value, this.handseed); if (r.offset >= 0) secs['AcDb:AuxHeader'] = r.data; this.auxOffset = r.offset; }
+      if (aux) {
+        const r = patchAuxHandseed(aux.data, hs.value, this.handseed); this.auxOffset = r.offset;
+        // kopya bilinen konumlarda değilse eski değer dosyada kalırdı: bayat $HANDSEED ile yazılmaz
+        if (r.offset < 0) throw new Error(N_('AuxHeader içindeki $HANDSEED kopyası bulunamadı; ekleme yapılamaz'));
+        secs['AcDb:AuxHeader'] = r.data;
+      }
     }
     return secs;
   }

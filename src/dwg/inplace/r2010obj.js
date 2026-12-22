@@ -148,7 +148,7 @@ export function patchAuxHandseed(aux, oldValue, value, offsets = [85, 79]) {
 
 // ---------------------------------------------------------------- nesne kaydı
 
-/** Kayıt başlığı (R2010+) */
+/** Kayıt başlığı (R2010+). crcOk yalnız okununca hesaplanır (her ayrıştırmada kaydın tamamını taramak ölçeklemeyi bozar). */
 export function parseRecord2010(b, at) {
   const ms = readModularShort(b, at); const mc = readModularChar(b, ms.next, false);
   const body = mc.next; const size = ms.value; const end = body + size;
@@ -156,7 +156,7 @@ export function parseRecord2010(b, at) {
   const bot = r.BB(); const type = bot === 0 ? r.RC() : bot === 1 ? r.RC() + 0x1F0 : r.RS();
   const handle = r.H().value;
   return { at, body, size, hsize: mc.value, end, len: end + 2 - at, type, handle, afterHandleBit: r.pos,
-    dataEnd: end * 8 - mc.value, crcOk: (b[end] | (b[end + 1] << 8)) === crc16(b, 0xC0C1, at, end) };
+    dataEnd: end * 8 - mc.value, get crcOk() { return (b[end] | (b[end + 1] << 8)) === crc16(b, 0xC0C1, at, end); } };
 }
 
 /** Gövdeden kayıt kur: veri bitleri (tür, tutamaç, … dize akışı, bayrak) + tutamaç bitleri → MS + UMC + gövde + CRC */

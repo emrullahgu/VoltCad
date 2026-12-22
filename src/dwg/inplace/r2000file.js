@@ -279,7 +279,9 @@ export function writeR2000(doc, changes = {}) {
   const dv = new DataView(out.buffer);
   // AuxHeader (kayıt 5) HANDSEED kopyası: ODA düzeninde 79. bayttaki RL (TDCREATE/TDUPDATE'ten sonra); yalnız eski değere eşitse yazılır
   const aux = doc.locators.find((l) => l.nr === 5);
-  if (changes.handseed != null && doc.handseed && aux && aux.size >= 83 && aux.at < R.headerAt && u32(b, aux.at + 79) === doc.handseed.value) {
+  if (changes.handseed != null && doc.handseed && changes.handseed !== doc.handseed.value && aux?.size) {
+    // kopya beklenen yerde değilse eski değer dosyada kalırdı: bayat $HANDSEED ile yazılmaz
+    if (aux.size < 83 || aux.at >= R.headerAt || u32(b, aux.at + 79) !== doc.handseed.value) throw new Error(N_('AuxHeader içindeki $HANDSEED kopyası bulunamadı; ekleme yapılamaz'));
     dv.setUint32(aux.at + 79, changes.handseed >>> 0, true);
   }
   // 4) dosya başlığı konumlayıcıları + CRC
