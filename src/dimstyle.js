@@ -1,0 +1,417 @@
+// Adlandırılmış ölçü stilleri (DIMSTYLE yöneticisi) — saf mantık, DOM yok.
+// Arayüz / komutlar: src/ext/dimstyle.js (DIMSTYLE iletişim kutusu, -DIMSTYLE, DIMOVERRIDE) · belge: docs/features/dimstyle.md
+// Testler: tests/dimstyle.test.js
+//
+// Model
+//   doc._dimStyles = { tbl: {ad: stil}, cur: 'Standard', ovr: {DIMTXT: 5, …} }   (belge başına; .vcad docExt.dimstyle)
+//   stil = { name, desc, DIMSCALE, DIMTXT, DIMASZ, DIMEXO, DIMEXE, DIMGAP, DIMDEC, DIMADEC, DIMDSEP, DIMLFAC, DIMPOST, DIMTSZ }
+//     Değişken adları AutoCAD sistem değişkenleriyle (ve libredwg DIMSTYLE kayıt alanlarıyla) aynıdır.
+//     0 = otomatik: DIMTXT (geçerli ölçü yazı yüksekliği), DIMASZ (yazı kadar), DIMEXO (0,25 × yazı), DIMEXE (0,5 × yazı),
+//     DIMGAP (0,25 × yazı); DIMDEC = -1 otomatik (mm çizimde 0, diğerlerinde 2 hane).
+//   Yerel ölçü (DIMENSION _native) çizim özelliklerini kendinde taşır (_dimTxt, _dimAsz, _prec …; src/geometry.js çizer).
+//   styleName = stil adı; _dovr = o ölçüye özgü geçersiz kılmalar ({DIMTXT: 5}). Stil değişince "güncelle" ile
+//   styleName'i o stil olan ölçüler yeniden hesaplanır; _dovr'daki değişkenler korunur (AutoCAD ölçü geçersiz kılması gibi).
+//   Geçerli stilin geçersiz kılmaları (ovr, AutoCAD "<stil geçersiz kılmaları>") yeni ölçülere _dovr olarak geçer.
+//
+// Dosya uyumluluğu kancası (DXF/DWG gidiş-dönüş; dosya uyumluluğu çalışması için belgelenmiş arayüz):
+//   dimStyleRecords(doc)            → [{name, DIMSCALE, DIMTXT, …}] çözülmüş (0/otomatik değil) değerlerle DIMSTYLE tablo kayıtları
+//   dimStylePairs(rec, tpl, H, num, enc)  → DXF grup çiftleri (şablon DIMSTYLE kaydını kopyalayıp kodları değiştirir)
+//   importDimStyles(doc, entries)   ← libredwg / parsecore db.dimstyles (DXF ve DWG okuması) → belge tablosu
+//   dimXdata(e) / setDimXdata(e, s) VOLTCAD XDATA alanı "_dimstyle": ölçünün stil adı + geçersiz kılmaları (ASCII JSON)
+//   Yazıcı (src/dxf2004.js) ölçünün 3 grubuna bugün içerik anahtarlı VOLTCAD_n adını yazar; stil adını korumak için
+//   dimStyleFor(e) içinde e.styleName tabloda varsa o ad yazılabilir (bkz. docs/features/dimstyle.md "Bütünleştirme").
+import { t } from './i18n.js';
+
+const clone = (o) => (o == null ? o : structuredClone(o));
+const num = (v) => { const x = typeof v === 'number' ? v : +String(v ?? '').trim().replace(',', '.'); return Number.isFinite(x) ? x : NaN; };
+
+/** Değişken tanımları: tür, varsayılan, sınırlar, etiket */
+export const DS_VARS = Object.freeze({
+  DIMSCALE: { kind: 'num', def: 1, min: 1e-9, label: t('Genel ölçek (DIMSCALE)') },
+  DIMTXT: { kind: 'num', def: 0, min: 0, auto: true, label: t('Yazı yüksekliği (DIMTXT, 0 = otomatik)') },
+  DIMASZ: { kind: 'num', def: 0, min: 0, auto: true, label: t('Ok boyu (DIMASZ, 0 = yazı kadar)') },
+  DIMEXO: { kind: 'num', def: 0, min: 0, auto: true, label: t('Uzatma çizgisi kaçıklığı (DIMEXO, 0 = otomatik)') },
+  DIMEXE: { kind: 'num', def: 0, min: 0, auto: true, label: t('Uzatma çizgisi taşması (DIMEXE, 0 = otomatik)') },
+  DIMGAP: { kind: 'num', def: 0, min: 0, auto: true, label: t('Yazı boşluğu (DIMGAP, 0 = otomatik)') },
+  DIMDEC: { kind: 'int', def: -1, min: -1, max: 8, label: t('Ondalık hane (DIMDEC, -1 = otomatik)') },
+  DIMADEC: { kind: 'int', def: 0, min: 0, max: 8, label: t('Açısal ondalık hane (DIMADEC)') },
+  DIMDSEP: { kind: 'sep', def: ',', label: t('Ondalık ayırıcı (DIMDSEP)') },
+  DIMLFAC: { kind: 'num', def: 1, min: 1e-12, label: t('Ölçek katsayısı (DIMLFAC)') },
+  DIMPOST: { kind: 'str', def: '', label: t('Önek / sonek (DIMPOST, <> = değer)') },
+  DIMTSZ: { kind: 'num', def: 0, min: 0, label: t('Eğik çizgi boyu (DIMTSZ, 0 = ok)') },
+});
+export const VAR_NAMES = Object.keys(DS_VARS);
+export const STANDARD = 'Standard';
+/** Yazıcının içerik anahtarlı adları (VOLTCAD, VOLTCAD_2 …): okumada stil sayılmaz, kullanıcı adı olarak ayrılmış */
+export const RESERVED_RE = /^VOLTCAD(_\d+)?$/i;
+/** AutoCAD varsayılan şablonunun Standard kaydı (bu değerlerle okunan Standard = VoltCAD otomatik Standard) */
+const ACAD_STANDARD = { DIMSCALE: 1, DIMTXT: 2.5, DIMASZ: 2.5, DIMEXO: 0.625, DIMEXE: 1.25, DIMDEC: 2, DIMLFAC: 1, DIMPOST: '', DIMTSZ: 0 };
+
+export const defaultStyle = (name = STANDARD) => ({ name, desc: '', ...Object.fromEntries(VAR_NAMES.map((k) => [k, DS_VARS[k].def])) });
+
+/** Ad: harf, rakam, boşluk, - _ $ (AutoCAD sembol adı), en çok 64; '|' (dış başvuru) yok */
+export function cleanName(s) { return String(s ?? '').trim().replace(/[^\p{L}\p{N}_\-$ ]/gu, '').replace(/\s+/g, ' ').slice(0, 64); }
+/** Ad denetimi: null (geçerli) ya da hata kodu 'empty' | 'reserved' | 'exists' */
+export function nameError(tbl, name, { except = null } = {}) {
+  const n = cleanName(name);
+  if (!n) return 'empty';
+  if (RESERVED_RE.test(n)) return 'reserved';
+  const k = findName(tbl, n);
+  if (k && k !== except) return 'exists';
+  return null;
+}
+/** Büyük/küçük harf duyarsız ad araması (AutoCAD gibi) → tablodaki gerçek ad */
+export function findName(tbl, name) {
+  const u = String(name ?? '').toUpperCase();
+  return Object.keys(tbl || {}).find((k) => k.toUpperCase() === u) || null;
+}
+
+/** Tek değişkeni normalize eder (geçersiz → undefined) */
+export function normVar(k, v) {
+  const d = DS_VARS[k];
+  if (!d || v === undefined || v === null || v === '') return undefined;
+  if (d.kind === 'str') return String(v).slice(0, 255);
+  if (d.kind === 'sep') { const s = String(v); return s === '.' || s === '46' ? '.' : s === ',' || s === '44' ? ',' : undefined; }
+  let x = num(v);
+  if (!Number.isFinite(x)) return undefined;
+  if (d.kind === 'int') x = Math.round(x);
+  if (d.min != null && x < d.min) return undefined;
+  if (d.max != null && x > d.max) x = d.max;
+  return x;
+}
+/** Stil kaydı: eksik / geçersiz değişken varsayılana döner */
+export function normalizeStyle(s, name = s?.name) {
+  const o = defaultStyle(cleanName(name) || STANDARD);
+  o.desc = String(s?.desc ?? '').slice(0, 120);
+  for (const k of VAR_NAMES) { const v = normVar(k, s?.[k]); if (v !== undefined) o[k] = v; }
+  return o;
+}
+/** Geçersiz kılma nesnesi: yalnız tanımlı ve geçerli değişkenler */
+export function normalizeOverrides(o) {
+  const out = {};
+  for (const k of VAR_NAMES) { const v = normVar(k, o?.[k]); if (v !== undefined) out[k] = v; }
+  return out;
+}
+
+// ================================================================ belge durumu
+/** Belgenin stil durumu (yoksa kurulur; Standard her zaman vardır) */
+export function dsState(doc) {
+  const s = (doc._dimStyles ||= { tbl: {}, cur: STANDARD, ovr: {} });
+  if (!s.tbl || typeof s.tbl !== 'object') s.tbl = {};
+  if (!findName(s.tbl, STANDARD)) s.tbl[STANDARD] = defaultStyle();
+  if (!s.tbl[s.cur]) s.cur = findName(s.tbl, s.cur) || findName(s.tbl, STANDARD);
+  s.ovr ||= {};
+  return s;
+}
+export const styleTable = (doc) => dsState(doc).tbl;
+export const currentName = (doc) => dsState(doc).cur;
+export function getStyle(doc, name) { const tbl = styleTable(doc); return tbl[findName(tbl, name) || findName(tbl, STANDARD)]; }
+/** Geçerli stil + geçersiz kılmaları (yeni ölçülere uygulanan) */
+export function effectiveStyle(doc) { const s = dsState(doc); return { ...s.tbl[s.cur], ...s.ovr }; }
+export const hasOverrides = (doc) => Object.keys(dsState(doc).ovr).length > 0;
+
+export function setCurrent(doc, name) {
+  const s = dsState(doc), k = findName(s.tbl, name);
+  if (!k) return false;
+  if (k !== s.cur) s.ovr = {}; // AutoCAD: başka stil geçerli yapılınca geçersiz kılmalar atılır
+  s.cur = k;
+  return true;
+}
+export function setOverride(doc, k, v) {
+  const s = dsState(doc);
+  if (!DS_VARS[k]) return false;
+  if (v === undefined || v === null) { delete s.ovr[k]; return true; }
+  const x = normVar(k, v);
+  if (x === undefined) return false;
+  if (x === s.tbl[s.cur][k]) delete s.ovr[k]; else s.ovr[k] = x;
+  return true;
+}
+export function clearOverrides(doc) { dsState(doc).ovr = {}; }
+/** Geçersiz kılmaları geçerli stile yazar (AutoCAD "Stile kaydet") */
+export function saveOverridesToStyle(doc) {
+  const s = dsState(doc);
+  const n = Object.keys(s.ovr).length;
+  if (!n) return 0;
+  s.tbl[s.cur] = normalizeStyle({ ...s.tbl[s.cur], ...s.ovr }, s.cur);
+  s.ovr = {};
+  return n;
+}
+
+// ================================================================ tablo işlemleri (iletişim kutusu çalışma kopyasında)
+/** Yeni stil (base'ten kopya) → {ok, name} | {error} */
+export function createStyle(tbl, name, base = STANDARD) {
+  const err = nameError(tbl, name);
+  if (err) return { error: err };
+  const n = cleanName(name);
+  const src = tbl[findName(tbl, base) || findName(tbl, STANDARD)] || defaultStyle();
+  tbl[n] = normalizeStyle({ ...src, desc: '' }, n);
+  return { ok: true, name: n };
+}
+export function renameStyle(tbl, from, to) {
+  const k = findName(tbl, from);
+  if (!k) return { error: 'missing' };
+  if (k === STANDARD) return { error: 'builtin' };
+  const err = nameError(tbl, to, { except: k });
+  if (err) return { error: err };
+  const n = cleanName(to);
+  const rec = { ...tbl[k], name: n };
+  delete tbl[k];
+  tbl[n] = rec;
+  return { ok: true, name: n, from: k };
+}
+/** Silme: Standard, geçerli stil ve kullanılan stil silinmez */
+export function deleteStyle(tbl, name, { current = null, used = 0 } = {}) {
+  const k = findName(tbl, name);
+  if (!k) return { error: 'missing' };
+  if (k === STANDARD) return { error: 'builtin' };
+  if (k === current) return { error: 'current' };
+  if (used > 0) return { error: 'used' };
+  delete tbl[k];
+  return { ok: true };
+}
+/** Hata kodunun kullanıcı iletisi */
+export function errorText(code) {
+  return {
+    empty: t('Stil adı boş olamaz'), reserved: t('Bu ad VoltCAD yazıcısına ayrılmış (VOLTCAD, VOLTCAD_n)'), exists: t('Bu adda stil var'),
+    missing: t('Stil bulunamadı'), builtin: t('Standard stili silinemez ve yeniden adlandırılamaz'), current: t('Geçerli stil silinemez'),
+    used: t('Stil çizimde kullanılıyor'),
+  }[code] || String(code);
+}
+
+/** İki stilin farklı değişkenleri: [{k, label, a, b}] */
+export function compareStyles(a, b) {
+  const out = [];
+  for (const k of VAR_NAMES) {
+    const x = a?.[k] ?? DS_VARS[k].def, y = b?.[k] ?? DS_VARS[k].def;
+    const same = typeof x === 'number' && typeof y === 'number' ? Math.abs(x - y) <= 1e-9 * Math.max(1, Math.abs(x), Math.abs(y)) : x === y;
+    if (!same) out.push({ k, label: DS_VARS[k].label, a: x, b: y });
+  }
+  return out;
+}
+
+// ================================================================ ölçü özellikleri
+/** DIMPOST'tan sonek ('<> mm' → ' mm'; önekli biçimde '<>' sonrası) */
+export function suffixOf(post) { const s = String(post ?? ''); const i = s.indexOf('<>'); return i >= 0 ? s.slice(i + 2) : s; }
+/** Sonekten DIMPOST */
+export const postOf = (suffix) => (suffix ? `<>${suffix}` : '');
+/** Ölçü özellik anahtarları (stil uygulanırken önce silinir) */
+export const PROP_KEYS = ['_dimTxt', '_dimAsz', '_dimExo', '_dimExe', '_dimGap', '_prec', '_aprec', '_dsep', '_tick', '_lfac', '_suffix'];
+/**
+ * Stilden yerel ölçü özellikleri.
+ * @param {object} st stil (geçersiz kılmalar katılmış)
+ * @param {{h0?:number, units?:number}} o h0: otomatik yazı yüksekliği (DIMTXT = 0), units: çizim birimi (4 = mm)
+ */
+export function propsFromStyle(st, { h0 = 2.5, units = 4 } = {}) {
+  const s = normalizeStyle(st, st?.name);
+  const sc = s.DIMSCALE || 1;
+  const txt = s.DIMTXT > 0 ? s.DIMTXT * sc : h0 > 0 ? h0 : 2.5;
+  const p = {
+    _dimTxt: txt, _dimAsz: s.DIMASZ > 0 ? s.DIMASZ * sc : txt,
+    _prec: s.DIMDEC >= 0 ? s.DIMDEC : units === 4 ? 0 : 2, _aprec: s.DIMADEC, _dsep: s.DIMDSEP, _tick: s.DIMTSZ > 0,
+    _lfac: s.DIMLFAC, _suffix: suffixOf(s.DIMPOST), styleName: s.name,
+  };
+  if (s.DIMEXO > 0) p._dimExo = s.DIMEXO * sc;
+  if (s.DIMEXE > 0) p._dimExe = s.DIMEXE * sc;
+  if (s.DIMGAP > 0) p._dimGap = s.DIMGAP * sc;
+  return p;
+}
+/** Eski tek ölçü stili (app.dimStyle: txt, asz, prec, aprec, dsep, tick, lfac, suffix) → stil değişkenleri */
+export function fromLegacy(o = {}) {
+  return normalizeOverrides({
+    DIMTXT: o.txt > 0 ? o.txt : 0, DIMASZ: o.asz > 0 ? o.asz : 0, DIMDEC: o.prec ?? -1, DIMADEC: o.aprec ?? 0, DIMDSEP: o.dsep || ',',
+    DIMTSZ: o.tick ? (o.asz > 0 ? o.asz : o.txt > 0 ? o.txt : 2.5) : 0, DIMLFAC: o.lfac || 1, DIMPOST: postOf(o.suffix || ''),
+  });
+}
+/** Stil → eski app.dimStyle biçimi (editor.dimProps ve tercihler bununla çalışmaya devam eder) */
+export function toLegacy(st, units = 4) {
+  const s = normalizeStyle(st, st?.name), sc = s.DIMSCALE || 1;
+  return {
+    txt: s.DIMTXT > 0 ? s.DIMTXT * sc : 0, asz: s.DIMASZ > 0 ? s.DIMASZ * sc : 0, prec: s.DIMDEC >= 0 ? s.DIMDEC : units === 4 ? 0 : 2,
+    aprec: s.DIMADEC, dsep: s.DIMDSEP, tick: s.DIMTSZ > 0, lfac: s.DIMLFAC, suffix: suffixOf(s.DIMPOST),
+  };
+}
+/** Ölçüden stil değişkenleri (ölçeksiz; "ölçüden stil kaydet") */
+export function styleFromDim(e, name = 'Yeni') {
+  return normalizeStyle({
+    DIMTXT: e._dimTxt || 0, DIMASZ: e._dimAsz && e._dimAsz !== e._dimTxt ? e._dimAsz : 0, DIMEXO: e._dimExo || 0, DIMEXE: e._dimExe || 0,
+    DIMGAP: e._dimGap || 0, DIMDEC: e._prec ?? -1, DIMADEC: e._aprec ?? 0, DIMDSEP: e._dsep || ',', DIMLFAC: e._lfac || 1,
+    DIMPOST: postOf(e._suffix || ''), DIMTSZ: e._tick ? (e._dimAsz || e._dimTxt || 2.5) : 0,
+  }, name);
+}
+
+export const isStyledDim = (e) => e?.type === 'DIMENSION' && !!e._native && !e._xf;
+/** Ölçüye stil (ve geçersiz kılmaları) uygular; e değiştirilir */
+export function applyStyleToDim(e, st, ovr = e._dovr, o = {}) {
+  const o2 = normalizeOverrides(ovr);
+  for (const k of PROP_KEYS) delete e[k];
+  Object.assign(e, propsFromStyle({ ...st, ...o2 }, o));
+  if (Object.keys(o2).length) e._dovr = o2; else delete e._dovr;
+  return e;
+}
+/** Stili kullanan yerel ölçüler: [[id, e]] */
+export function dimsUsing(doc, name) {
+  const u = String(name).toUpperCase(), out = [];
+  for (const [id, it] of doc.items) if (isStyledDim(it.e) && String(it.e.styleName || '').toUpperCase() === u) out.push([id, it.e]);
+  return out;
+}
+export const usageCount = (doc, name) => dimsUsing(doc, name).length;
+/**
+ * Stilleri değişen ölçüleri günceller → commit değişiklikleri [{id, before, after}] (tek geri alma adımı için)
+ * @param {string[]} names stil adları (yoksa hepsi)
+ */
+export function updateDimsChanges(doc, names = null, o = {}) {
+  const tbl = styleTable(doc), want = names ? new Set(names.map((n) => String(n).toUpperCase())) : null;
+  const out = [];
+  for (const [id, it] of doc.items) {
+    const e = it.e;
+    if (!isStyledDim(e)) continue;
+    const k = findName(tbl, e.styleName);
+    if (!k || (want && !want.has(k.toUpperCase()))) continue;
+    const x = applyStyleToDim(clone(e), tbl[k], e._dovr, o);
+    if (PROP_KEYS.some((p) => x[p] !== e[p])) out.push({ id, before: clone(e), after: x });
+  }
+  return out;
+}
+/** Seçili ölçülere geçerli stil (+ geçersiz kılmalar) → değişiklikler */
+export function applyCurrentChanges(doc, ids, o = {}) {
+  const s = dsState(doc), out = [];
+  for (const id of ids) {
+    const e = doc.items.get(id)?.e;
+    if (!isStyledDim(e)) continue;
+    out.push({ id, before: clone(e), after: applyStyleToDim(clone(e), s.tbl[s.cur], s.ovr, o) });
+  }
+  return out;
+}
+/** Seçili ölçülerde geçersiz kılma (DIMOVERRIDE): vars = {DIMTXT: 5} ya da clear → değişiklikler */
+export function overrideDimsChanges(doc, ids, vars, { clear = false, ...o } = {}) {
+  const tbl = styleTable(doc), out = [];
+  for (const id of ids) {
+    const e = doc.items.get(id)?.e;
+    if (!isStyledDim(e)) continue;
+    const base = tbl[findName(tbl, e.styleName)] || styleFromDim(e, e.styleName || STANDARD);
+    const ovr = clear ? {} : { ...(e._dovr || {}), ...normalizeOverrides(vars) };
+    const x = applyStyleToDim(clone(e), base, ovr, o);
+    if (!tbl[findName(tbl, e.styleName)]) x.styleName = e.styleName; // tabloda olmayan (eski) stil adı korunur
+    out.push({ id, before: clone(e), after: x });
+  }
+  return out;
+}
+/** Stil yeniden adlandırılınca ölçülerin styleName'i → değişiklikler */
+export function renameDimsChanges(doc, from, to) {
+  return dimsUsing(doc, from).map(([id, e]) => ({ id, before: clone(e), after: { ...clone(e), styleName: to } }));
+}
+
+// ================================================================ .vcad
+export function serialize(doc) {
+  const s = doc._dimStyles;
+  if (!s) return undefined;
+  const st = dsState(doc);
+  const tbl = {};
+  for (const [k, v] of Object.entries(st.tbl)) tbl[k] = normalizeStyle(v, k);
+  const pristine = Object.keys(tbl).length === 1 && JSON.stringify(tbl[STANDARD]) === JSON.stringify(defaultStyle()) && !Object.keys(st.ovr).length;
+  if (pristine) return undefined;
+  return { v: 1, tbl, cur: st.cur, ovr: normalizeOverrides(st.ovr) };
+}
+export function load(doc, data) {
+  const tbl = {};
+  if (data?.tbl && typeof data.tbl === 'object') {
+    for (const [k, v] of Object.entries(data.tbl).slice(0, 500)) {
+      const n = cleanName(k);
+      if (n && !RESERVED_RE.test(n)) tbl[n] = normalizeStyle(v, n);
+    }
+  }
+  doc._dimStyles = { tbl, cur: String(data?.cur || STANDARD), ovr: normalizeOverrides(data?.ovr) };
+  return dsState(doc);
+}
+
+// ================================================================ DXF / DWG (dosya uyumluluğu kancası)
+/** libredwg DIMSTYLE kaydı → stil (DIMPOST/DIMDSEP/sayılar) */
+export function styleFromRecord(r) {
+  const o = { name: r?.name };
+  for (const k of VAR_NAMES) if (r?.[k] !== undefined) o[k] = r[k];
+  if (typeof r?.DIMDSEP === 'number') o.DIMDSEP = String.fromCharCode(r.DIMDSEP);
+  return normalizeStyle(o, r?.name);
+}
+/** Okunan Standard AutoCAD şablon değerlerinde mi (o zaman VoltCAD otomatik Standard'ı kalır) */
+export function isAcadDefaultStandard(r) {
+  return Object.entries(ACAD_STANDARD).every(([k, v]) => {
+    const x = k === 'DIMPOST' ? String(r?.[k] ?? '') : num(r?.[k] ?? v);
+    return typeof v === 'number' ? Math.abs(x - v) < 1e-9 : x === v;
+  });
+}
+/**
+ * DXF / DWG okumasında DIMSTYLE tablosu → belge stilleri. VOLTCAD_n (yazıcı ürünü) ve dış başvuru (|) kayıtları atlanır.
+ * @param {object[]} entries db.dimstyles
+ * @param {{current?:string}} o current: başlıktaki $DIMSTYLE (varsa)
+ */
+export function importDimStyles(doc, entries, { current = null } = {}) {
+  const tbl = {};
+  for (const r of entries || []) {
+    const n = cleanName(r?.name);
+    if (!n || n !== String(r.name).trim() || RESERVED_RE.test(n) || String(r.name).includes('|')) continue;
+    if (n.toUpperCase() === STANDARD.toUpperCase()) { tbl[STANDARD] = isAcadDefaultStandard(r) ? defaultStyle() : styleFromRecord({ ...r, name: STANDARD }); continue; }
+    tbl[n] = styleFromRecord(r);
+  }
+  doc._dimStyles = { tbl, cur: current || STANDARD, ovr: {} };
+  return dsState(doc);
+}
+/**
+ * Yazım için DIMSTYLE kayıtları: çözülmüş değerlerle (otomatik 0 → somut). Standard otomatikse (varsayılan) atlanır.
+ * @param {{h0?:number}} o h0: otomatik yazı yüksekliği
+ */
+export function dimStyleRecords(doc, { h0 = 2.5 } = {}) {
+  if (!doc._dimStyles) return [];
+  const st = dsState(doc), out = [];
+  for (const [k, v] of Object.entries(st.tbl)) {
+    const s = normalizeStyle(v, k);
+    if (k === STANDARD && JSON.stringify(s) === JSON.stringify(defaultStyle())) continue;
+    const p = propsFromStyle({ ...s, DIMSCALE: 1 }, { h0: h0 / (s.DIMSCALE || 1), units: doc.units });
+    out.push({
+      name: k, DIMSCALE: s.DIMSCALE, DIMTXT: p._dimTxt, DIMASZ: p._dimAsz, DIMEXO: s.DIMEXO > 0 ? s.DIMEXO : p._dimTxt * 0.25,
+      DIMEXE: s.DIMEXE > 0 ? s.DIMEXE : p._dimTxt * 0.5, DIMGAP: s.DIMGAP > 0 ? s.DIMGAP : p._dimTxt * 0.25, DIMDEC: p._prec, DIMADEC: s.DIMADEC,
+      DIMDSEP: s.DIMDSEP, DIMLFAC: s.DIMLFAC, DIMPOST: s.DIMPOST, DIMTSZ: s.DIMTSZ,
+    });
+  }
+  return out;
+}
+/** DXF grup kodları (AutoCAD DXF başvurusu, DIMSTYLE) */
+export const DXF_CODES = { DIMPOST: 3, DIMSCALE: 40, DIMASZ: 41, DIMEXO: 42, DIMEXE: 44, DIMTXT: 140, DIMTSZ: 142, DIMLFAC: 144, DIMGAP: 147, DIMADEC: 179, DIMDEC: 271, DIMDSEP: 278 };
+/**
+ * Kaydı DXF çiftlerine çevirir: tpl şablon DIMSTYLE kaydı (çift dizisi) kopyalanır, ad / tutamaç / değişkenler değiştirilir.
+ * @param {{handle?:string, keepScale?:boolean}} o handle: yeni kayıt tutamacı (105); verilmezse şablonunki kalır (yerinde düzeltme)
+ */
+export function dimStylePairs(rec, tpl, { handle = null, num: fmt = (v) => String(v), enc = (s) => s, keepScale = false } = {}) {
+  const r = tpl.map((x) => [...x]);
+  const set = (code, v) => { const i = r.findIndex((x) => x[0] === code); if (i >= 0) r[i][1] = v; else r.push([code, v]); };
+  if (handle) set(105, handle);
+  set(2, enc(rec.name));
+  for (const [k, code] of Object.entries(DXF_CODES)) {
+    if (rec[k] === undefined || (k === 'DIMSCALE' && keepScale)) continue;
+    if (k === 'DIMPOST') set(code, enc(String(rec[k] || '')));
+    else if (k === 'DIMDSEP') set(code, String(String(rec[k] || ',').charCodeAt(0)));
+    else if (k === 'DIMDEC' || k === 'DIMADEC') set(code, String(Math.round(rec[k])));
+    else set(code, fmt(rec[k]));
+  }
+  return r;
+}
+
+// ================================================================ XDATA (VOLTCAD "_dimstyle" alanı)
+const asciiJson = (o) => JSON.stringify(o).replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+/** Ölçünün stil adı + geçersiz kılmaları (ASCII JSON, ≤ 240 karakter; sığmazsa yalnız ad) */
+export function dimXdata(e) {
+  if (!isStyledDim(e) || !e.styleName || RESERVED_RE.test(e.styleName)) return '';
+  const o = normalizeOverrides(e._dovr);
+  let s = asciiJson(Object.keys(o).length ? { s: e.styleName, o } : { s: e.styleName });
+  if (s.length > 240) s = asciiJson({ s: e.styleName });
+  return s.length > 240 ? '' : s;
+}
+export function setDimXdata(e, v) {
+  let o;
+  try { o = JSON.parse(String(v)); } catch { return false; }
+  const n = cleanName(o?.s);
+  if (!n) return false;
+  e.styleName = n;
+  const ov = normalizeOverrides(o.o);
+  if (Object.keys(ov).length) e._dovr = ov; else delete e._dovr;
+  return true;
+}

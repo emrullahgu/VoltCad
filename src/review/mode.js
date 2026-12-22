@@ -83,6 +83,8 @@ export const REVIEW_DENY = Object.freeze([
   // annot.js
   'sv_dimassoc', 'sv_mleaderdxf', 'sv_notemleader', 'sv_cmleaderstyle', 'dimreassoc', 'dimdisassoc', 'dimassoclist',
   'mleader', 'devrebalon', 'mleaderedit', 'mleaderstyle',
+  // Ü3.8 ölçü / MLEADER (dimstyle.js, mleadertools.js): stil tablosu, ölçü ve MLEADER değiştirir
+  'dimstylemgr', 'dimstylecl', 'dimoverride', 'mleaderalign', 'mleadercollect', 'mleaderremove',
   // arcflash.js
   'arcflash', 'arclabel', 'arclabelpdf', 'arccsv',
   // arrays.js
