@@ -54,3 +54,28 @@ test('satır içi gerçek renk BGR okunur (\\c255; kırmızı)', () => {
   const L = layoutMText({ text: '{\\c255;K}{\\c16711680;M}' }, { measure: (s, h) => s.length * h, baseH: 1 });
   assert.deepEqual(L.glyphs.map((g) => g.color), ['#ff0000', '#0000ff']);
 });
+
+test('paragraf hizası sonraki paragraflarda ve sütunlarda sürer', () => {
+  const L = layoutMText({ text: '\\pxqc;AAAA\\PBB\\P\\pxqr;CC\\NDD', attachmentPoint: 1 }, { measure: (s) => s.length, baseH: 1, width: 100 });
+  assert.deepEqual(L.glyphs.map((g) => [g.str, g.x]), [['AAAA', 48], ['BB', 49], ['CC', 98], ['DD', 100 + 98]]);
+});
+
+test('geometry: hizalı (A) ve sığdır (F) yazı iki noktanın arasını doldurur', async () => {
+  const { textWidth } = await import('../src/geometry.js');
+  const { transformEntity } = await import('../src/document.js');
+  const run = (e) => { const out = []; tess({ type: 'TEXT', layer: '0', text: 'DENEME', textHeight: 2.5, rotation: 0, xScale: 1, valign: 0, startPoint: { x: 10, y: 10, z: 0 }, endPoint: { x: 110, y: 10, z: 0 }, ...e }, { m: I, blocks: new Map(), depth: 0, styles: new Map() }, out); return out.find((p) => p.t === 'text'); };
+  const f = run({ halign: 5 });
+  assert.deepEqual([f.x, f.y, f.h, f.ha], [10, 10, 2.5, 'left']);
+  assert.ok(close(textWidth('DENEME', f.h) * f.wf, 100, 1e-6));
+  const a = run({ halign: 3, xScale: 0.8 });
+  assert.deepEqual([a.x, a.wf], [10, 0.8]);
+  assert.ok(a.h > 2.5 && close(textWidth('DENEME', a.h) * a.wf, 100, 1e-6));
+  assert.ok(close(run({ halign: 5, endPoint: { x: 10, y: 60, z: 0 }, rotation: Math.PI / 2 }).rot, Math.PI / 2));
+  // ikinci nokta yok: başlangıçta, saklanan ölçülerle
+  assert.deepEqual([run({ halign: 5, endPoint: { x: 0, y: 0 } }).x, run({ halign: 5, endPoint: { x: 0, y: 0 } }).wf], [10, 1]);
+  // aynalama: yazı okunur kalır ve aynı aralığı doldurur
+  const e = { type: 'TEXT', text: 'DENEME', textHeight: 2.5, rotation: 0, xScale: 1, halign: 5, valign: 0, startPoint: { x: 10, y: 10, z: 0 }, endPoint: { x: 110, y: 10, z: 0 } };
+  transformEntity(e, [-1, 0, 0, 1, 0, 0]);
+  const g = run(e);
+  assert.ok(close(g.x, -110) && close(Math.cos(g.rot), 1) && close(textWidth('DENEME', g.h) * g.wf, 100, 1e-6));
+});

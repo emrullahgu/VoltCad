@@ -9,6 +9,7 @@ import { transformDefLines, defLinesOf, gradientSpec, selectRingsByStyle } from 
 import { isOle, oleInfo, olePlaceholder } from './ole.js'; // u2-1-ole: OLE2FRAME yer tutucu
 import { hasFormatting } from './text/mtext.js'; // Ü3.7: biçimli MTEXT yerleşimi
 import { layoutMText } from './text/mtextlayout.js';
+import { fitAligned } from './text/dtext.js';
 
 export const I = [1, 0, 0, 1, 0, 0];
 export const mul = (m, n) => [
@@ -405,6 +406,10 @@ export function tess(e, ctx, out) {
       const hmap = { 0: 'left', 1: 'center', 2: 'right', 3: 'left', 4: 'center', 5: 'left' };
       const vmap = { 0: 'alphabetic', 1: 'bottom', 2: 'middle', 3: 'top' };
       const sp = textProps(t, ctx.styles, false); // genişlik/eğiklik nesneden, yazı tipi ve sabit yükseklik stilden
+      if (ha === 3 || ha === 5) { // Ü3.7: hizalı (A) / sığdır (F) — iki noktanın arasını doldurur
+        const s = cleanText(str), ft = fitAligned(t, { h: sp.h, wf: sp.wf, w: sp.h > 0 && s ? textWidth(s, sp.h) : 0 });
+        if (ft) { text(ft.x, ft.y, ft.h, ft.rot, s, 'left', vmap[va] || 'alphabetic', t.extrusionDirection?.z < -0.5 ? mo : m, ft.wf, sp); break; }
+      }
       text(pos.x, pos.y, sp.h, t.rotation || 0, cleanText(str), hmap[ha] || 'left', ha === 4 ? 'middle' : vmap[va] || 'alphabetic', t.extrusionDirection?.z < -0.5 ? mo : m, sp.wf, sp);
       break;
     }

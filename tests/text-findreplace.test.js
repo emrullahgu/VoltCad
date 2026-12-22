@@ -1,9 +1,10 @@
 // Ü3.7 Yazı: BUL / DEĞİŞTİR (src/text/findreplace.js) ve DTEXT akışı (src/text/dtext.js)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { collectEntries, findInDoc, buildReplacePatch, buildEditPatch, buildMatcher, foldCase, findInPlain } from '../src/text/findreplace.js';
+import { collectEntries, findInDoc, buildReplacePatch, buildEditPatch, buildMatcher, applyTextPatch, foldCase, findInPlain } from '../src/text/findreplace.js';
 import { createDtextSession, parseJustify, nextLinePoint, makeTextEntity, JUSTIFY } from '../src/text/dtext.js';
 import { CadDocument } from '../src/document.js';
+import { tess, I } from '../src/geometry.js';
 
 function fixture() {
   const doc = new CadDocument();
@@ -43,7 +44,7 @@ test('findInDoc: büyük/küçük harf, Türkçe katlama, tam sözcük, joker, d
   assert.equal(findInDoc(doc, 'NYY').length, 8);
   assert.equal(findInDoc(doc, 'NYY', { matchCase: true }).length, 7);
   assert.equal(findInDoc(doc, 'izmir').length, 1); // İ → i (Türkçe)
-  assert.equal(foldCase('IİıiŞ'), 'ıiıiş');
+  assert.equal(foldCase('IİıiŞ'), 'iiiiş'); // I/İ/ı/i eş: Latin marka adları da bulunur
   assert.equal(findInDoc(doc, 'NY', { wholeWord: true }).length, 0);
   assert.equal(findInDoc(doc, '3x*', { wildcards: true }).filter((m) => m.entry.kind === 'TEXT')[0].text, '3x2,5');
   assert.equal(findInDoc(doc, '3x?,5', { wildcards: true }).length, 3);
@@ -147,4 +148,75 @@ test('değiştirme: kilitli katman ve aramadan sonra silinen nesne atlanır; bo�
   assert.deepEqual([p.count, p.locked], [1, 1]);
   const q = buildReplacePatch(doc, hits.filter((m) => m.entry.id === b), 'NYM', { query: 'NYY' });
   assert.deepEqual([q.entities.size, q.count, q.locked], [0, 0, 1]);
+});
+
+test('harf duyarsız arama: Latin büyük I ile küçük i eşleşir, Türkçe harfler de', () => {
+  const doc = new CadDocument();
+  const [id] = doc.addEntities('x', [{ type: 'TEXT', layer: '0', text: 'SIEMENS PIPE LIGHT İSTANBUL IŞIK', startPoint: { x: 0, y: 0 }, textHeight: 2.5 }]);
+  for (const q of ['siemens', 'light', 'pipe', 'istanbul', 'ışık']) {
+    assert.equal(findInDoc(doc, q).length, 1, q);
+    assert.equal(findInDoc(doc, q, { regex: true }).length, 1, q);
+  }
+  assert.equal(findInDoc(doc, 'siemens', { matchCase: true }).length, 0);
+  assert.equal(buildReplacePatch(doc, findInDoc(doc, 'light'), 'LAMP', { query: 'light' }).entities.get(id).text, 'SIEMENS PIPE LAMP İSTANBUL IŞIK');
+});
+
+test("ölçü metnindeki '<>' aranmaz ve bozulmaz", () => {
+  const doc = new CadDocument();
+  const [id] = doc.addEntities('x', [{ type: 'DIMENSION', _native: true, layer: '0', text: '<> mm' }]);
+  assert.equal(findInDoc(doc, '>').length, 0);
+  assert.equal(findInDoc(doc, '<>').length, 0);
+  assert.equal(findInDoc(doc, '<> mm').length, 0);
+  const o = { regex: true, query: '.+' };
+  assert.equal(buildReplacePatch(doc, findInDoc(doc, '.+', o), ' cm', o).entities.get(id).text, '<> cm');
+});
+
+const dimDoc = (text, blockText) => {
+  const doc = new CadDocument();
+  doc.blocks.set('*D1', { name: '*D1', handle: 'AB', basePoint: { x: 0, y: 0, z: 0 }, entities: [
+    { type: 'LINE', layer: '0', startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 10, y: 0, z: 0 } },
+    { type: 'MTEXT', layer: '0', insertionPoint: { x: 5, y: 1, z: 0 }, textHeight: 2, text: blockText }] });
+  const D = { type: 'DIMENSION', layer: '0', name: '*D1', text };
+  return { doc, ids: doc.addEntities('x', [D, D]) };
+};
+const drawn = (doc, id) => { const out = []; tess(doc.items.get(id).e, { m: I, blocks: doc.blocks, depth: 0, styles: new Map() }, out); return out.filter((p) => p.t === 'text').map((p) => p.str).join(''); };
+
+test('bloktan çizilen ölçü: çizimdeki yazı da değişir, bloğu paylaşan öteki ölçü değişmez, geri alınır', () => {
+  const { doc, ids: [a, b] } = dimDoc('<> ESKI', '\\A1;1250 ESKI');
+  const p = buildReplacePatch(doc, findInDoc(doc, 'ESKI', { ids: [a] }), 'YENI', { query: 'ESKI' });
+  assert.deepEqual([p.count, p.skipped], [1, 0]);
+  applyTextPatch(doc, p, 'değiştir');
+  assert.equal(doc.items.get(a).e.text, '<> YENI');
+  assert.equal(drawn(doc, a).trim(), '1250 YENI');
+  assert.equal(drawn(doc, b).trim(), '1250 ESKI');
+  const name = doc.items.get(a).e.name;
+  assert.equal(doc.blocks.get(name).handle, undefined);
+  doc.undo();
+  assert.equal(drawn(doc, a).trim(), '1250 ESKI');
+  assert.equal(doc.blocks.has(name), false);
+  doc.redo();
+  assert.equal(drawn(doc, a).trim(), '1250 YENI');
+  assert.equal(doc.items.get(a).e.name, name);
+});
+
+test('bloktan çizilen ölçü: bloktaki yazı eşleşmezse değiştirilmez ve sayılır', () => {
+  const { doc } = dimDoc('ESKI', 'başka');
+  const p = buildReplacePatch(doc, findInDoc(doc, 'ESKI'), 'YENI', { query: 'ESKI' });
+  assert.deepEqual([p.count, p.skipped, p.entities.size, p.addBlocks.size], [0, 2, 0, 0]);
+});
+
+test('DTEXT oturumu: A yüksekliği, F genişlik çarpanını hesaplar; stil genişlik / eğikliği kopyalanır', () => {
+  const measure = (s, h) => s.length * h;
+  const a = createDtextSession({ height: 2, just: 'A', measure }).start([10, 10]).setSecond([110, 10]);
+  const e1 = a.commitLine('12345');
+  assert.equal(e1.textHeight, 20);
+  assert.ok(Math.abs(a.point[1] - (10 - 20 * 5 / 3)) < 1e-9); // satır aralığı hesaplanan yükseklikten
+  a.relocate([0, 0]);
+  assert.deepEqual([a.p2[0], a.p2[1]], [100, 0]);
+  const e2 = createDtextSession({ height: 2, just: 'F', measure }).start([10, 10]).setSecond([0, 0]).commitLine('12345');
+  assert.equal(e2.textHeight, 2);
+  assert.ok(Math.abs(e2.xScale - Math.hypot(10, 10) / 10) < 1e-9);
+  assert.ok(e2.endPoint.x !== 0); // (0,0) "nokta yok" sayılmasın
+  const e3 = createDtextSession({ xScale: 0.7, obliqueAngle: 0.2 }).start([0, 0]).commitLine('x');
+  assert.deepEqual([e3.xScale, e3.obliqueAngle], [0.7, 0.2]);
 });

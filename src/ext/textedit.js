@@ -8,25 +8,25 @@ import { registerCommand, registerTool, registerAction, registerInit, registerMe
 import { t } from '../i18n.js';
 import { isMod } from '../platform.js';
 import { isReviewActive } from './review.js';
-import { CAP } from '../geometry.js';
+import { CAP, textWidth, cleanText } from '../geometry.js';
 import { openMTextEditor, openLineInput } from '../text/editorui.js';
 import { openFindDialog } from '../text/findui.js';
-import { createDtextSession, parseJustify, needsTwoPoints } from '../text/dtext.js';
-import { collectEntries, buildEditsPatch, applyTextPatch } from '../text/findreplace.js';
+import { createDtextSession, parseJustify, needsTwoPoints, refitText } from '../text/dtext.js';
+import { collectEntries, buildEditsPatch, applyTextPatch, isTableInsert, isBlockDim } from '../text/findreplace.js';
 import { editTextPlain, textPlain } from '../text/textcodes.js';
 import { mtextPlain, editMTextPlain } from '../text/mtext.js';
 
 const R2D = 180 / Math.PI;
 const DIM_TYPES = new Set(['DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION']);
-const isTableBlock = (n) => typeof n === 'string' && /^\*[TU]\d+$/i.test(n);
+const measureText = (s, h) => textWidth(cleanText(s), h);
 /** Çift tıkla / TEXTEDIT ile düzenlenebilir mi */
 export function editableKind(doc, e) {
   if (!e) return null;
   if (e.type === 'TEXT') return 'text';
   if (e.type === 'MTEXT') return 'mtext';
   if (e.type === 'INSERT' && (e.attribs || []).some((a) => a?.type === 'ATTRIB' || a?.text != null)) return 'attrib';
-  if ((e.type === 'INSERT' && isTableBlock(e.name)) || e.type === 'ACAD_TABLE') return 'table';
-  if (DIM_TYPES.has(e.type) && !(e.name && doc?.blocks?.get(e.name)?.entities?.length)) return 'dim'; // blok grafikli ölçü yeniden üretilmez
+  if (isTableInsert(doc, e) || e.type === 'ACAD_TABLE') return 'table';
+  if (DIM_TYPES.has(e.type) && !isBlockDim(doc, e)) return 'dim'; // blok grafikli ölçü yeniden üretilmez
   return null;
 }
 
@@ -68,7 +68,7 @@ async function editMText(H, id) {
   const res = await openMTextEditor({
     src: e.text || '', height: e.textHeight || 2.5, screen: screenOf(H, b[0], b[3]), pxPerUnit: H.renderer?.view?.s || 4,
     baseFont: styleFont(doc, e.styleName), fonts: fontNames(doc),
-    columns: e.columnCount > 1 ? { count: e.columnCount, gutter: e.columnGutter ?? 0 } : null, title: t('Çok satırlı yazı düzenleyicisi'),
+    columns: e.columnCount > 1 ? { count: e.columnCount, gutter: e.columnGutter ?? 0 } : null, attachmentPoint: e.attachmentPoint, title: t('Çok satırlı yazı düzenleyicisi'),
   });
   if (!res || !res.changed || !doc.items.has(id)) return false;
   if (!mtextPlain(res.text).trim()) { eraseEmpty(H, id); return true; }
@@ -79,7 +79,7 @@ async function editMText(H, id) {
 function editTextInPlace(H, id) {
   const doc = H.editor.doc, it = doc.items.get(id), e = it?.e;
   if (!e) return Promise.resolve(false);
-  const aligned = (e.halign || 0) !== 0 || (e.valign || 0) !== 0;
+  const aligned = ((e.halign || 0) !== 0 || (e.valign || 0) !== 0) && !(e.halign === 3 || e.halign === 5); // A / F: startPoint'ten başlar
   const pos = aligned && it.bbox ? { x: it.bbox[0], y: it.bbox[1] } : e.startPoint;
   const deg = aligned ? 0 : (e.rotation || 0) * R2D;
   return new Promise((resolve) => {
@@ -91,7 +91,7 @@ function editTextInPlace(H, id) {
       const next = editTextPlain(doc.items.get(id).e.text, val);
       if (next === doc.items.get(id).e.text) { resolve(false); return; }
       if (!textPlain(next).trim()) eraseEmpty(H, id);
-      else doc.modifyIds(t('Yazı düzenle'), [id], (x) => { x.text = next; });
+      else doc.modifyIds(t('Yazı düzenle'), [id], (x) => { x.text = next; refitText(x, measureText); });
       resolve(true);
     };
     const box = openLineInput({ screen: screenOf(H, pos.x, pos.y), px: pxOf(H, e.textHeight || 2.5), deg, onEnter: (v) => end(true, v), onEscape: () => end(false) });
@@ -124,8 +124,8 @@ function entryDialog(H, title, rows, note = '') {
 
 async function editEntries(H, id, kinds, title, note = '') {
   const doc = H.editor.doc;
-  const entries = collectEntries(doc, { kinds, ids: [id] });
-  if (!entries.length) { H.app?.message?.(t('Düzenlenecek metin yok')); return false; }
+  const entries = collectEntries(doc, { kinds, ids: [id], includeEmpty: true });
+  if (!entries.length) return null; // düzenlenecek metin yok: çağıran önceki işleyiciye (Özellikler) döner
   const e = doc.items.get(id).e;
   const rows = entries.map((en) => ({ entry: en, plain: en.plain, label: en.kind === 'ATTRIB' ? String(e.attribs?.[en.path.attr]?.tag ?? en.label) : en.label }));
   const vals = await entryDialog(H, title, rows, note);
@@ -165,11 +165,24 @@ export async function editTextEntity(H, id) {
 let lastJust = 'L';
 registerTool('dtext', (ed) => {
   const H = getHost();
-  const st = { phase: 'start', just: lastJust, height: ed.defaultTextHeight(), deg: +(((ed.ucs?.a || 0) * R2D).toFixed(6)), style: 'Standard', p: null, p2: null, session: null, box: null, raf: 0 };
+  const st = { phase: 'start', just: lastJust, height: ed.defaultTextHeight(), deg: +(((ed.ucs?.a || 0) * R2D).toFixed(6)), style: 'Standard', fixed: 0, wf: 1, obl: 0, p: null, p2: null, session: null, box: null, raf: 0 };
   const setPrompt = (s) => { tool.prompt = s; ed.app.prompt(s); };
   const promptStart = () => setPrompt(needsTwoPoints(st.just)
     ? t('DTEXT — Satırın ilk ucu ya da [Yasla (J) / Stil (S)] — yaslama {j}:', { j: st.just })
     : st.just === 'L' ? t('DTEXT — Başlangıç noktası ya da [Yasla (J) / Stil (S)]:') : t('DTEXT — Hizalama noktası ({j}) ya da [Yasla (J) / Stil (S)]:', { j: st.just }));
+  // TEXT genişlik ve eğikliği kendisinde taşır: oluşturulurken stilden kopyalanır (textltype.js)
+  const useStyle = (s) => {
+    if (!st.fixed) st.free = st.height;
+    st.style = s?.name || 'Standard'; st.fixed = s?.fixedHeight > 0 ? s.fixedHeight : 0;
+    st.wf = s?.widthFactor > 0 ? s.widthFactor : 1; st.obl = Number(s?.obliqueAngle) || 0;
+    st.height = st.fixed || st.free;
+  };
+  useStyle(ed.doc.textStyles?.get('STANDARD'));
+  /** Yükseklik sorulur; hizalı (A) yazıda iki noktadan hesaplanır, sabit yükseklikli stilde stilden gelir */
+  const afterPoint = () => {
+    if (st.just !== 'A' && !st.fixed) { promptHeight(); return; }
+    if (st.p2) startLines(); else promptRot();
+  };
   const promptHeight = () => { st.phase = 'height'; setPrompt(t('Yükseklik <{h}>:', { h: +st.height.toPrecision(6) })); };
   const promptRot = () => { st.phase = 'rot'; setPrompt(t('Yazı açısı <{a}>:', { a: +st.deg.toFixed(4) })); };
   const place = () => {
@@ -187,12 +200,12 @@ registerTool('dtext', (ed) => {
     if (st.raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(st.raf);
     st.raf = 0;
     if (st.box) { const v = st.box.value; st.box.close(); st.box = null; if (v && v.trim() && st.session) commit(v); }
-    if (st.session) { ed.app.textHeight = st.height; lastJust = st.just; }
+    if (st.session) { if (st.just !== 'A' && !st.fixed) ed.app.textHeight = st.height; lastJust = st.just; }
   };
   const end = () => { close(); st.phase = 'done'; ed.finishTool(st.session?.lines.length ? t('{n} satır yazı eklendi', { n: st.session.lines.length }) : undefined); };
   const startLines = () => {
     st.phase = 'lines';
-    st.session = createDtextSession({ height: st.height, rotation: st.deg / R2D, just: st.just, props: ed.newEntityProps(), styleName: st.style }).start(st.p);
+    st.session = createDtextSession({ height: st.height, rotation: st.deg / R2D, just: st.just, props: ed.newEntityProps(), styleName: st.style, xScale: st.wf, obliqueAngle: st.obl, measure: measureText }).start(st.p);
     if (st.p2) st.session.setSecond(st.p2);
     setPrompt(t('DTEXT — Yazın; Enter: sonraki satır, boş satırda Enter / Esc: bitir; tıklama: yeni satır yeri'));
     st.box = openLineInput({
@@ -223,7 +236,7 @@ registerTool('dtext', (ed) => {
       if (st.phase === 'style') {
         const s2 = ed.doc.textStyles?.get(up) || (up === 'STANDARD' ? { name: 'Standard' } : null);
         if (!s2) { ed.app.message(t('Yazı stili yok: {v}', { v }), true); return true; }
-        st.style = s2.name; if (s2.fixedHeight > 0) st.height = s2.fixedHeight;
+        useStyle(s2);
         st.phase = 'start'; promptStart(); return true;
       }
       if (st.phase === 'height') {
@@ -241,10 +254,13 @@ registerTool('dtext', (ed) => {
     onPoint(p) {
       if (st.phase === 'start') {
         st.p = [p[0], p[1]];
-        if (needsTwoPoints(st.just)) { st.phase = 'p2'; setPrompt(t('Satırın ikinci ucu:')); } else promptHeight();
+        if (needsTwoPoints(st.just)) { st.phase = 'p2'; setPrompt(t('Satırın ikinci ucu:')); } else afterPoint();
         return;
       }
-      if (st.phase === 'p2') { st.p2 = [p[0], p[1]]; promptHeight(); return; }
+      if (st.phase === 'p2') {
+        if (Math.hypot(p[0] - st.p[0], p[1] - st.p[1]) < 1e-9) { ed.app.message(t('İki uç aynı nokta olamaz'), true); return; }
+        st.p2 = [p[0], p[1]]; afterPoint(); return;
+      }
       if (st.phase === 'height') { const d = Math.hypot(p[0] - st.p[0], p[1] - st.p[1]); if (d > 0) { st.height = d; if (st.p2) startLines(); else promptRot(); } return; }
       if (st.phase === 'rot') { st.deg = Math.atan2(p[1] - st.p[1], p[0] - st.p[0]) * R2D; startLines(); return; }
       if (st.phase === 'lines' && st.session) {
@@ -328,7 +344,7 @@ function pickTool(ed, name, prompt, accept) {
       if (id == null) { ed.app.message(t('Bu noktada düzenlenebilir yazı yok')); return; }
       busy = true;
       ed.sel.clear(); ed.sel.add(id); ed.selectionChanged();
-      try { await editTextEntity(H, id); } finally { busy = false; }
+      try { if (await editTextEntity(H, id) === null) ed.app.message(t('Düzenlenecek metin yok')); } finally { busy = false; }
       if (ed.tool === tool) { ed.sel.clear(); ed.selectionChanged(); ed.app.prompt(tool.prompt); } // AutoCAD: çoklu mod, Enter/Esc bitirir
     },
   };
@@ -368,6 +384,7 @@ registerInit((H) => {
     if (!editableKind(doc, e)) return prevEdit?.(id);
     if (isReviewActive()) { app.message?.(t('İnceleme modu: yazılar düzenlenemez (çıkmak için INCELE)')); return false; } // yazılan metin boşa gitmesin
     H.editor.sel.clear(); H.editor.sel.add(id); H.editor.selectionChanged();
-    return editTextEntity(H, id);
+    const r = await editTextEntity(H, id);
+    return r === null ? prevEdit?.(id) : r;
   };
 });

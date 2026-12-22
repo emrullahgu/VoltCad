@@ -107,3 +107,66 @@ test('TEXT kodları: %%u, özel karakterler korunur', () => {
   assert.equal(editTextPlain('a\\Pb', 'a\\Pb'), 'a\\Pb'); // TEXT'te ters eğik çizgi düz karakter
   assert.equal(editTextPlain('x', 'satır1\nsatır2'), 'satır1 satır2');
 });
+
+const { MTextBuffer } = await import('../src/text/buffer.js');
+const { layoutMText } = await import('../src/text/mtextlayout.js');
+const colors = (s) => layoutMText({ text: s }, { measure: (x, h) => x.length * h, baseH: 1 }).glyphs.map((g) => [g.str, g.color, g.h]);
+
+test('çakışan kodlar: son yazılan geçerli (\\C ↔ \\c, \\f ↔ \\F), çizimde ve düzenlemede', () => {
+  assert.deepEqual(colors('\\c255;red\\C3;green').map((x) => x.slice(0, 2)), [['red', '#ff0000'], ['green', '#00ff00']]);
+  assert.deepEqual(colors('\\C3;green\\c255;red').map((x) => x.slice(0, 2)), [['green', '#00ff00'], ['red', '#ff0000']]);
+  assert.equal(editMTextPlain('\\c255;red\\C3;green', 'red green'), '{\\c255;red }{\\C3;green}');
+  assert.equal(editMTextPlain('\\C3;green\\c255;red', 'greenred!'), '{\\C3;green}{\\c255;red!}');
+  assert.equal(editMTextPlain('\\Ftxt;a\\fArial;b', 'abc'), '{\\Ftxt;a}{\\fArial;bc}');
+  assert.equal(editMTextPlain('\\fArial;a\\Ftxt;b', 'abc'), '{\\fArial;a}{\\Ftxt;bc}');
+});
+
+test('göreli yükseklik o anki yükseklikle çarpılır; düzenleme etkin yükseklikleri değiştirmez', () => {
+  assert.equal(editMTextPlain('\\H5;abc{\\H0.5x;def}', 'abcdefg'), '{\\H5;abc}{\\H2.5;defg}');
+  assert.equal(editMTextPlain('\\H0.7x;a{\\H0.5x;b}c', 'abcd'), '{\\H0.7x;a}{\\H0.35x;b}{\\H0.7x;cd}');
+  for (const s of ['\\H5;abc{\\H0.5x;def}', '\\H0.7x;a{\\H0.5x;b}c', 'x\\H2x;y\\H2x;z']) {
+    const hs = (q) => colors(q).flatMap(([str, , h]) => [...str].map((ch) => [ch, +h.toFixed(9)]));
+    assert.deepEqual(hs(editMTextPlain(s, mtextPlain(s) + '!')).slice(0, -1), hs(s));
+  }
+  assert.deepEqual(colors('x\\H2x;y\\H2x;z').map((x) => x[2]), [1, 2, 4]);
+});
+
+test('paragraf silinince sonraki paragrafın sürdürdüğü hiza korunur; \\N ardındaki \\p kodu yerinde', () => {
+  assert.equal(editMTextPlain('A\\P\\pxqc;B\\PC', 'AB\nC'), 'AB\\P\\pxqc;C');
+  assert.equal(editMTextPlain('A\\P\\pxqc;B\\P\\pxqr;C', 'AB\nC'), 'AB\\P\\pxqr;C');
+  assert.equal(editMTextPlain('\\pxqc;A\\N\\pxql;B', 'A\nB!'), '\\pxqc;A\\N\\pxql;B!');
+});
+
+test('arabellek: tek paragraf hizalama sonrakini etkilemez; varsayılana dönüş', () => {
+  const b = new MTextBuffer('A\\PB\\PC');
+  b.paraAlign(2, 'c');
+  assert.equal(b.toMText(), 'A\\P\\pxqc;B\\P\\pxql;C');
+  assert.deepEqual([0, 2, 4].map((p) => b.paraAlignAt(p)), [null, 'c', 'l']);
+  const d = new MTextBuffer('\\pxqc;A\\PB\\PC');
+  assert.deepEqual([0, 2, 4].map((p) => d.paraAlignAt(p)), ['c', 'c', 'c']);
+  d.paraAlign(2, null);
+  assert.equal(d.toMText(), '\\pxqc;A\\P\\pxql;B\\P\\pxqc;C');
+  const e = new MTextBuffer('A\\PB', { attachmentPoint: 3 });
+  e.paraAlign(0, 'l');
+  assert.equal(e.toMText(), '\\pxql;A\\P\\pxqr;B');
+});
+
+test('arabellek: seçim yokken biçim, sonra yazılana uygulanır (Enter ile sürer, imleç taşınınca bırakılır)', () => {
+  const b = new MTextBuffer('');
+  b.toggleFontFlag(0, 0, 'b');
+  assert.equal(b.dirty, false);
+  assert.equal(b.caretFormat(0).f, 'Arial|b1|i0');
+  for (const s of ['K', 'KA', 'KA\n', 'KA\nB']) b.setPlain(s);
+  assert.equal(b.toMText(), '{\\fArial|b1|i0;KA}\\P{\\fArial|b1|i0;B}');
+  const c = new MTextBuffer('aa');
+  c.format(1, 1, { C: '1' }); // yinelenen harf: fark konumu kayar ama biçim imlece uygulanır
+  c.setPlain('aaa');
+  assert.equal(c.toMText(), 'a{\\C1;a}a');
+  const d = new MTextBuffer('ab');
+  d.format(1, 1, { C: '1' }); d.caretMoved(2); d.setPlain('abc');
+  assert.equal(d.toMText(), 'abc');
+  // biçimli metinde kapatma
+  const e = new MTextBuffer('{\\Lab}');
+  e.format(2, 2, { L: false }); e.setPlain('abc');
+  assert.equal(e.toMText(), '{\\Lab}c');
+});

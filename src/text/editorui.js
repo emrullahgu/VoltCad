@@ -123,7 +123,7 @@ const COLORS = [[null, 'ByLayer'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'
  */
 export function openMTextEditor(opts = {}) {
   ensureCss();
-  const buf = new MTextBuffer(opts.src || '');
+  const buf = new MTextBuffer(opts.src || '', { attachmentPoint: opts.attachmentPoint });
   const baseH = opts.height > 0 ? opts.height : 2.5;
   const basePx = Math.max(12, Math.min(28, baseH * (opts.pxPerUnit || 4)));
   const baseFont = opts.baseFont || 'Arial';
@@ -134,6 +134,10 @@ export function openMTextEditor(opts = {}) {
     ta.style.fontSize = `${Math.min(18, Math.max(13, basePx))}px`;
     const prev = h('div', { class: 'vc-mte-prev', 'aria-hidden': 'true' });
     const sel = () => [ta.selectionStart, ta.selectionEnd];
+    /** Seçimin (seçim yoksa imlece yazılacak metnin) biçimi */
+    const fmtOf = (a, b) => (a === b ? buf.caretFormat(a) : buf.formatAt(Math.min(a, b)));
+    /** Seçim yokken alan / listeden biçim seçildi: imleç metne döner, yazılan bu biçimi alır */
+    const back = (a, b) => { if (a !== b) return; ta.focus(); ta.setSelectionRange(a, b); };
     const refresh = () => { renderPreview(prev, buf.cells, baseH, basePx); syncBar(); };
     const keepSel = (fn) => (e) => { e?.preventDefault?.(); const [a, b] = sel(); fn(a, b); const v = buf.plain(); if (ta.value !== v) ta.value = v; ta.focus(); ta.setSelectionRange(a, b); refresh(); };
     const btn = (label, title, fn, cls = '') => {
@@ -142,18 +146,18 @@ export function openMTextEditor(opts = {}) {
     };
     const bB = btn('B', t('Kalın (Ctrl+B)'), (a, b) => buf.toggleFontFlag(a, b, 'b', baseFont), 'b');
     const bI = btn('I', t('İtalik (Ctrl+I)'), (a, b) => buf.toggleFontFlag(a, b, 'i', baseFont));
-    const toggle = (key) => (a, b) => { const on = !buf.formatAt(Math.min(a, b))[key]; buf.format(a, b, { [key]: on }); };
+    const toggle = (key) => (a, b) => { const on = !fmtOf(a, b)[key]; buf.format(a, b, { [key]: on }); };
     const bU = btn('U', t('Alt çizgi (Ctrl+U)'), toggle('L'));
     const bO = btn('Ō', t('Üst çizgi'), toggle('O'));
     const bK = btn('S̶', t('Üstü çizili'), toggle('K'));
     bB.style.fontWeight = '700'; bI.style.fontStyle = 'italic'; bU.style.textDecoration = 'underline';
     const fontIn = h('input', { list: 'vc-mte-fonts', placeholder: t('Yazı tipi'), size: 10, title: t('Seçime yazı tipi uygula (Enter)') });
     const fontList = h('datalist', { id: 'vc-mte-fonts' }, ...[...new Set([baseFont, 'Arial', 'Times New Roman', 'Courier New', 'Calibri', ...(opts.fonts || [])])].filter(Boolean).map((f) => h('option', { value: f })));
-    fontIn.addEventListener('change', () => { const [a, b] = lastSel; if (a === b) return; buf.setFontName(a, b, fontIn.value.trim(), baseFont); refresh(); });
+    fontIn.addEventListener('change', () => { const [a, b] = lastSel; buf.setFontName(a, b, fontIn.value.trim(), baseFont); back(a, b); refresh(); });
     const hIn = h('input', { type: 'text', size: 5, placeholder: t('Yükseklik'), title: t('Seçime yükseklik: 3.5 (mutlak) ya da 0.7x (göreli)') });
-    hIn.addEventListener('change', () => { const [a, b] = lastSel; const v = hIn.value.trim().replace(',', '.'); if (a === b || (v && !/^\d*\.?\d+x?$/i.test(v))) return; buf.format(a, b, { H: v || null }); refresh(); });
+    hIn.addEventListener('change', () => { const [a, b] = lastSel; const v = hIn.value.trim().replace(',', '.'); if (v && !/^\d*\.?\d+x?$/i.test(v)) return; buf.format(a, b, { H: v || null }); back(a, b); refresh(); });
     const colSel = h('select', { title: t('Seçime renk uygula') }, ...COLORS.map(([v, l]) => h('option', { value: v ?? '' }, l === 'ByLayer' ? t('Katman rengi') : `ACI ${l}`)));
-    colSel.addEventListener('change', () => { const [a, b] = lastSel; if (a === b) return; buf.format(a, b, { C: colSel.value || null, c: null }); refresh(); });
+    colSel.addEventListener('change', () => { const [a, b] = lastSel; buf.format(a, b, { C: colSel.value || null, c: null }); back(a, b); refresh(); });
     const bStack = btn('a/b', t('Yığınla (seçili 1/2, x^y ya da a#b)'), (a, b) => { if (!buf.stack(a, b)) msg(t('Yığınlamak için "üst/alt" biçiminde metin seçin')); });
     const bUnstack = btn('a b', t('Yığını aç'), (a) => buf.unstack(a));
     const al = (x, label, title) => btn(label, title, (a) => buf.paraAlign(a, buf.paraAlignAt(a) === x ? null : x), 'al-' + x);
@@ -168,7 +172,8 @@ export function openMTextEditor(opts = {}) {
     let lastSel = [0, 0];
     const syncBar = () => {
       const [a, b] = sel(); lastSel = [a, b];
-      const f = buf.formatAt(Math.min(a, b));
+      buf.caretMoved(a, b);
+      const f = fmtOf(a, b);
       const fs = parseFontSpec(f.f || '');
       bB.classList.toggle('on', fs.b); bI.classList.toggle('on', fs.i);
       bU.classList.toggle('on', !!f.L); bO.classList.toggle('on', !!f.O); bK.classList.toggle('on', !!f.K);

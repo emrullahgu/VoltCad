@@ -277,3 +277,88 @@ test('boşaltılan yazı silinir (geri alınabilir); kilitli katmanda düzenleyi
   assert.equal(overlay('vc-dt'), undefined);
   assert.ok(msgs.some((m) => /kilitli/.test(m)));
 });
+
+test('boş öznitelikler listelenir ve doldurulur', async () => {
+  const { doc, app, dialogs } = setup();
+  const A = (tag, text) => ({ type: 'ATTRIB', tag, text });
+  const [x, y] = doc.addEntities('x', [
+    { type: 'INSERT', layer: '0', name: 'PANO', insertionPoint: { x: 0, y: 0, z: 0 }, attribs: [A('NO', ''), A('AD', 'x')] },
+    { type: 'INSERT', layer: '0', name: 'PANO', insertionPoint: { x: 9, y: 0, z: 0 }, attribs: [A('NO', ''), A('AD', { text: '' })] },
+  ]);
+  for (const [id, want] of [[x, ['', 'x']], [y, ['', '']]]) {
+    const p = app.editEntity(id); await tick();
+    const f = dialogs.at(-1), inputs = f.all().filter((e) => e.tagName === 'INPUT');
+    assert.deepEqual(inputs.map((i) => i.value), want);
+    inputs[0].value = '12';
+    f.find('button', 'Tamam').fire('click');
+    assert.equal(await p, true);
+    assert.equal(doc.items.get(id).e.attribs[0].text, '12');
+  }
+});
+
+test('*U bloğu: tablo görünümlüyse tablo, değilse önceki işleyici; yazısız *T de önceki işleyici', async () => {
+  const { doc, app, dialogs, prev } = setup();
+  const Ln = (x0, y0, x1, y1) => ({ type: 'LINE', layer: '0', startPoint: { x: x0, y: y0, z: 0 }, endPoint: { x: x1, y: y1, z: 0 } });
+  const M = (x, y, text) => ({ type: 'MTEXT', layer: '0', insertionPoint: { x, y, z: 0 }, textHeight: 1, text });
+  const set = (name, entities) => doc.blocks.set(name, { name, basePoint: { x: 0, y: 0, z: 0 }, entities });
+  set('*U5', [Ln(0, 0, 5, 0)]);
+  set('*U6', [Ln(0, 0, 5, 0), { type: 'TEXT', layer: '0', text: 'not', startPoint: { x: 1, y: 1 }, textHeight: 1 }]);
+  set('*U7', [Ln(0, 0, 10, 0), Ln(0, 5, 10, 5), Ln(0, 10, 10, 10), Ln(0, 0, 0, 10), Ln(10, 0, 10, 10), M(1, 4, 'A1')]);
+  set('*T8', [Ln(0, 0, 5, 0)]);
+  const ins = (name) => ({ type: 'INSERT', layer: '0', name, insertionPoint: { x: 0, y: 0, z: 0 } });
+  const [u5, u6, u7, t8] = doc.addEntities('x', ['*U5', '*U6', '*U7', '*T8'].map(ins));
+  assert.deepEqual([u5, u6, u7].map((id) => TE.editableKind(doc, doc.items.get(id).e)), [null, null, 'table']);
+  assert.equal(TE.editableKind(doc, { ...ins('*U6'), _table: true }), 'table');
+  for (const id of [u5, u6, t8]) { await app.editEntity(id); assert.equal(prev(), id); }
+  assert.equal(dialogs.length, 0);
+});
+
+test('DTEXT: stil genişlik / eğiklik kopyalanır, sabit yükseklik ve A yüksekliği sorulmaz', async () => {
+  const { doc, ed } = setup();
+  doc.textStyles = new Map([['DAR', { name: 'DAR', font: '', widthFactor: 0.7, obliqueAngle: 0.25, fixedHeight: 4 }]]);
+  ed.run('DTEXT');
+  let tool = ed.tool;
+  tool.onValue('L'); tool.onValue('S'); tool.onValue('DAR');
+  tool.onPoint([0, 0]); // yükseklik sorulmaz: doğrudan açı
+  assert.match(tool.prompt, /açı/i);
+  tool.finish(); await tick();
+  let inp = overlay('vc-dt'); inp.value = 'dar'; inp.fire('keydown', { key: 'Enter' }); inp.value = ''; inp.fire('keydown', { key: 'Enter' });
+  const e = [...doc.items.values()].at(-1).e;
+  assert.deepEqual([e.styleName, e.textHeight, e.xScale, e.obliqueAngle], ['DAR', 4, 0.7, 0.25]);
+  ed.run('DTEXT'); tool = ed.tool;
+  tool.onValue('A'); tool.onPoint([10, 10]); tool.onPoint([10, 10]); // aynı nokta reddedilir
+  tool.onPoint([110, 10]); await tick();
+  inp = overlay('vc-dt'); assert.ok(inp, 'yükseklik ve açı sorulmadan satır kutusu');
+  inp.value = 'HİZALI'; inp.fire('keydown', { key: 'Enter' }); inp.value = ''; inp.fire('keydown', { key: 'Enter' });
+  const a = [...doc.items.values()].at(-1).e;
+  assert.equal(a.halign, 3); assert.ok(a.textHeight > 2.5);
+});
+
+test('MTEXT düzenleyicisi: seçim yokken Kalın, sonra yazılan metin kalın', async () => {
+  const { doc, app } = setup();
+  const [id] = doc.addEntities('x', [{ type: 'MTEXT', layer: '0', insertionPoint: { x: 0, y: 0, z: 0 }, textHeight: 2.5, text: 'ab ' }]);
+  const p = app.editEntity(id); await tick();
+  const box = overlay('vc-mte'), ta = box.querySelector('textarea');
+  box.find('button', 'B').fire('click');
+  assert.ok(box.find('button', 'B').classList.contains('on'));
+  ta.value = 'ab c'; ta.setSelectionRange(4, 4); ta.fire('input');
+  box.find('button', 'Tamam').fire('click');
+  assert.equal(await p, true);
+  assert.equal(doc.items.get(id).e.text, 'ab {\\fArial|b1|i0;c}');
+});
+
+test('BUL penceresi: 1000 üstü eşleşmede işaretliler yalnız listelenenler', async () => {
+  const { doc, ed } = setup();
+  doc.addEntities('x', Array.from({ length: 1005 }, (_, i) => ({ type: 'TEXT', layer: '0', text: 'NYY', startPoint: { x: 0, y: i * 5 }, textHeight: 2.5 })));
+  ed.run('FIND');
+  const box = overlay('vc-mte');
+  const [q, rep] = box.all().filter((e) => e.tagName === 'INPUT' && !e.attrs.type);
+  q.value = 'NYY'; rep.value = 'NYM';
+  box.find('button', 'Bul').fire('click');
+  const cbs = box.all().filter((e) => e.className === 'vc-find-row').map((r) => r.all().find((e) => e.tagName === 'INPUT'));
+  assert.equal(cbs.length, 1000);
+  cbs.slice(1).forEach((c) => { c.checked = false; });
+  box.find('button', 'İşaretlileri değiştir').fire('click');
+  assert.equal([...doc.items.values()].filter((it) => it.e.text === 'NYM').length, 1);
+  box.fire('keydown', { key: 'Escape' });
+});

@@ -61,7 +61,8 @@
   "Düzenli ifade": "Regular expression",
   "Yalnız seçim": "Selection only",
   "Çift tık: yakınlaştır": "Double-click: zoom to",
-  "{n} sonuç (ilk {k} gösteriliyor)": "{n} results (showing first {k})",
+  "{n} sonuç; ilk {k} gösteriliyor, \"İşaretlileri değiştir\" yalnız bunları etkiler": "{n} results; showing first {k}, \"Replace checked\" affects only these",
+  "İki uç aynı nokta olamaz": "The two endpoints cannot be the same point",
   "Değiştirilecek eşleşme yok": "No matches to replace",
   "Değiştir: \"{a}\" → \"{b}\"": "Replace: \"{a}\" → \"{b}\"",
   "{count} eşleşme değiştirildi (Ctrl+Z ile geri alınabilir)": "{count} matches replaced (Ctrl+Z to undo)",
@@ -74,5 +75,9 @@
   "{n} eşleşme kilitli katmanda, değiştirilmedi": {
     "one": "{n} match is on a locked layer and was not replaced",
     "other": "{n} matches are on locked layers and were not replaced"
+  },
+  "{n} ölçü eşleşmesi değiştirilmedi (ölçü bloğundaki yazı farklı)": {
+    "one": "{n} dimension match was not replaced (the text in the dimension block differs)",
+    "other": "{n} dimension matches were not replaced (the text in the dimension block differs)"
   }
 }

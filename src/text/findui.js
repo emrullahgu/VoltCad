@@ -76,12 +76,12 @@ export function openFindDialog(H, { initial = '' } = {}) {
         cb, h('span', { style: 'flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis' }, m.context),
         h('small', { class: 'muted' }, labels[m.entry.kind] || m.entry.kind)));
     }
-    info.textContent = !q.value ? '' : matches.length > shown.length ? t('{n} sonuç (ilk {k} gösteriliyor)', { n: matches.length, k: shown.length }) : tn('{n} sonuç', '{n} sonuç', matches.length);
+    info.textContent = !q.value ? '' : matches.length > shown.length ? t('{n} sonuç; ilk {k} gösteriliyor, "İşaretlileri değiştir" yalnız bunları etkiler', { n: matches.length, k: shown.length }) : tn('{n} sonuç', '{n} sonuç', matches.length);
   };
   const replace = (onlyChecked) => {
     if (!q.value) { info.textContent = t('Önce arama yapın'); return; }
     if (!matches.length) search();
-    const pick = onlyChecked ? matches.filter((m) => !m._cb || m._cb.checked) : matches;
+    const pick = onlyChecked ? matches.filter((m) => m._cb?.checked) : matches;
     if (!pick.length) { info.textContent = t('Değiştirilecek eşleşme yok'); return; }
     const o = { ...opts(), query: q.value };
     const patch = buildReplacePatch(ed.doc, pick, rep.value, o);
@@ -89,6 +89,7 @@ export function openFindDialog(H, { initial = '' } = {}) {
     H.toast?.(n ? t('{count} eşleşme değiştirildi (Ctrl+Z ile geri alınabilir)', { count: patch.count }) : t('Değiştirilecek eşleşme yok'));
     search();
     if (patch.locked) info.textContent += ` — ${tn('{n} eşleşme kilitli katmanda, değiştirilmedi', '{n} eşleşme kilitli katmanda, değiştirilmedi', patch.locked)}`;
+    if (patch.skipped) info.textContent += ` — ${tn('{n} ölçü eşleşmesi değiştirilmedi (ölçü bloğundaki yazı farklı)', '{n} ölçü eşleşmesi değiştirilmedi (ölçü bloğundaki yazı farklı)', patch.skipped)}`;
   };
   q.addEventListener('input', () => { matches = []; });
   q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); search(); if (matches[0]) zoomTo(matches[0]); } });

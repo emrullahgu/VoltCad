@@ -6,7 +6,7 @@
 // Model: "hücre" dizisi. Her hücre düz metinde bir ya da birkaç karakter gösterir:
 //   { ch, f }                         normal karakter; f = biçim durumu (aşağıda)
 //   { ch: '\n', para: true, pp }      paragraf sonu (\P); pp = sonraki paragrafın paragraf kodları (\p…; ham)
-//   { ch: '\n', col: true }           sütun sonu (\N)
+//   { ch: '\n', col: true, pp }       sütun sonu (\N)
 //   { ch: 'üst/alt', stack, f }       yığın (\S…;) — stack = { top, bot, kind: '/', '#' ya da '^' }; tek hücre, bölünmez
 //   { ch: '', raw, f }                bilinmeyen / korunacak ham kod (ör. \M+…, alan %<…>%): olduğu gibi geri yazılır
 // Biçim durumu f (yalnız varsayılandan farklı anahtarlar bulunur; değerler kaynaktaki ham dizgidir):
@@ -42,6 +42,43 @@ export function cleanFmt(f) {
   return o;
 }
 
+/** Birbirini geçersiz kılan kodlar: son yazılan geçerlidir (ACI ↔ gerçek renk, TrueType ↔ SHX) */
+const RIVAL = { C: 'c', c: 'C', f: 'F', F: 'f' };
+const REL = /^\d*\.?\d+x$/i;
+/** Biçim durumuna değer kodu uygular (yeni nesne döner); boş değer anahtarı kaldırır */
+function setCode(st, k, arg) {
+  const o = { ...st };
+  if (RIVAL[k]) delete o[RIVAL[k]];
+  if (arg === '') { delete o[k]; return o; }
+  // göreli yükseklik / genişlik / aralık O ANKİ değerle çarpılır: parçalar bağımsız gruplara yazıldığından çarpım
+  // burada çözülür (\H5;…\H0.5x; → 2.5; \H0.7x;…\H0.5x; → 0.35x, nesne yüksekliğine göre)
+  if ((k === 'H' || k === 'W' || k === 'T') && REL.test(arg) && o[k] != null) {
+    const cur = String(o[k]).trim(), v = parseFloat(cur);
+    if (v > 0) { o[k] = `${+(v * parseFloat(arg)).toPrecision(10)}${/x$/i.test(cur) ? 'x' : ''}`; return o; }
+  }
+  o[k] = arg;
+  return o;
+}
+/** Biçim durumuna yama (araç çubuğu): null / false / '' anahtarı kaldırır; çakışan kod silinir */
+export function mergeFmt(f, patch) {
+  let o = { ...(f || {}) };
+  for (const [k, v] of Object.entries(patch || {})) {
+    if (v === null || v === false || v === undefined || v === '') delete o[k];
+    else { if (RIVAL[k]) delete o[RIVAL[k]]; o[k] = v; }
+  }
+  return o;
+}
+
+/**
+ * Paragraf kodlarındaki açık hizalama: 'l' | 'c' | 'r' | 'j' | 'd'; '*' (varsayılana dön) → null; hizalama kodu yoksa
+ * undefined. MTEXT'te paragraf ayarları değiştirilene kadar SONRAKİ paragraflarda da geçerlidir: undefined = öncekini sürdür.
+ */
+export function explicitAlign(pp) {
+  let r;
+  for (const m of String(pp || '').matchAll(/\\p([^;]*);/g)) for (const p of m[1].split(',')) { const q = /^x?q([lcrjd*])$/.exec(p.trim()); if (q) r = q[1] === '*' ? null : q[1]; }
+  return r;
+}
+
 function readArg(s, i) {
   // \X…; biçimli argüman: ';' ya da dizge sonuna kadar (kaçışlı ';' yok)
   const j = s.indexOf(';', i);
@@ -74,7 +111,7 @@ export function parseMText(src) {
   let pp0 = '';
   let st = {};
   const stack = [];
-  let lastPara = null; // paragraf kodları buraya bağlanır (null: ilk paragraf)
+  let lastPara = null; // paragraf kodları buraya (son \P ya da \N) bağlanır (null: ilk paragraf)
   const push = (c) => { cells.push(c); };
   const ch = (x) => push({ ch: x, f: { ...st } });
   const paraCodes = (raw) => { if (lastPara) lastPara.pp = (lastPara.pp || '') + raw; else pp0 += raw; };
@@ -85,13 +122,13 @@ export function parseMText(src) {
       const k = s[i + 1];
       if (k === '\\' || k === '{' || k === '}') { ch(k); i += 2; continue; }
       if (k === 'P') { lastPara = { ch: '\n', para: true }; push(lastPara); i += 2; continue; }
-      if (k === 'N') { push({ ch: '\n', col: true }); i += 2; continue; }
+      if (k === 'N') { lastPara = { ch: '\n', col: true }; push(lastPara); i += 2; continue; }
       if (k === 'X') { push({ ch: '\n', raw: '\\X', f: { ...st } }); i += 2; continue; }
       if (k === '~') { ch('\u00a0'); i += 2; continue; }
       if (TOGGLES[k]) { const [key, on] = TOGGLES[k]; st = { ...st }; if (on) st[key] = true; else delete st[key]; i += 2; continue; }
       if (k === 'U' && s[i + 2] === '+' && /^[0-9a-fA-F]{4}$/.test(s.slice(i + 3, i + 7))) { ch(String.fromCharCode(parseInt(s.slice(i + 3, i + 7), 16))); i += 7; continue; }
       if (k === 'M' && s[i + 2] === '+' && /^[0-9a-fA-F]{5}$/.test(s.slice(i + 3, i + 8))) { push({ ch: '', raw: s.slice(i, i + 8), f: { ...st } }); i += 8; continue; }
-      if (VALUE_CODES.has(k)) { const [arg, end] = readArg(s, i + 2); st = { ...st }; if (arg === '' ) delete st[k]; else st[k] = arg; i = end; continue; }
+      if (VALUE_CODES.has(k)) { const [arg, end] = readArg(s, i + 2); st = setCode(st, k, arg); i = end; continue; }
       if (k === 'p') { const [arg, end] = readArg(s, i + 2); paraCodes(`\\p${arg};`); i = end; continue; }
       if (k === 'S') { const r = readStack(s, i + 2); const stk = { top: r.top, bot: r.bot, kind: r.kind }; push({ ch: stackDisplay(stk), stack: stk, f: { ...st } }); i = r.end; continue; }
       // bilinmeyen kod: iki karakter ham korunur
@@ -153,7 +190,7 @@ export function serializeMText(cells, pp0 = '') {
   };
   for (const c of cells) {
     if (c.para) { flush(); out += '\\P' + (c.pp || ''); continue; }
-    if (c.col) { flush(); out += '\\N'; continue; }
+    if (c.col) { flush(); out += '\\N' + (c.pp || ''); continue; }
     const f = cleanFmt(c.f);
     if (run != null && fmtEqual(f, runF)) { run += cellText(c); continue; }
     flush(); run = cellText(c); runF = f;
@@ -197,9 +234,9 @@ function fmtAt(cells, i) {
 
 /**
  * Düz metin aralığını [a,b) str ile değiştirir; yeni hücre dizisi döner (giriş değişmez).
- * inherit 'prev': eklenen metin önceki karakterin biçimini alır (yazma); 'first': değiştirilen ilk karakterin (BUL/DEĞİŞTİR).
+ * fmt: eklenen metnin biçimi (verilirse); yoksa inherit 'prev': eklenen metin önceki karakterin biçimini alır (yazma); 'first': değiştirilen ilk karakterin (BUL/DEĞİŞTİR).
  */
-export function spliceCells(cells, a, b, str, { inherit = 'prev' } = {}) {
+export function spliceCells(cells, a, b, str, { inherit = 'prev', fmt = null } = {}) {
   const r = cellRange(cells, Math.min(a, b), Math.max(a, b));
   const { i0, i1 } = r;
   // yığın/alan kısmen değiştiyse kalan parçaları düz metin olarak koru
@@ -207,12 +244,20 @@ export function spliceCells(cells, a, b, str, { inherit = 'prev' } = {}) {
   const right = i1 > i0 && r.pb > Math.max(a, b) ? cells[i1 - 1].ch.slice(cells[i1 - 1].ch.length - (r.pb - Math.max(a, b))) : '';
   const first = cells[i0] && !cells[i0].para && !cells[i0].col ? cells[i0].f : null;
   const prev = fmtAt(cells, i0 - 1);
-  const f = inherit === 'first' ? (first || prev || fmtAt(cells, i0) || {}) : (i0 > 0 ? (prev ?? first ?? {}) : (first || {}));
+  const f = fmt ? fmt : inherit === 'first' ? (first || prev || fmtAt(cells, i0) || {}) : (i0 > 0 ? (prev ?? first ?? {}) : (first || {}));
   const mid = cellsFromText(left + str + right, f);
   // değiştirilen paragraf sonunun paragraf kodları, yerine gelen ilk paragraf sonuna taşınır
-  const lostPara = cells.slice(i0, i1).find((c) => c.para && c.pp);
-  if (lostPara) { const np = mid.find((c) => c.para); if (np) np.pp = lostPara.pp; }
-  return [...cells.slice(0, i0), ...mid, ...cells.slice(i1)];
+  const lost = cells.slice(i0, i1).filter((c) => (c.para || c.col) && c.pp);
+  const tail = cells.slice(i1);
+  if (lost.length) {
+    const np = mid.find((c) => c.para);
+    if (np) np.pp = lost.shift().pp;
+    // silinen paragraf sonunun kodları sonraki paragraflarda da geçerliydi: ilk kalan paragraf sonuna aktarılır
+    const codes = lost.map((c) => c.pp).join('');
+    const k = codes ? tail.findIndex((c) => c.para || c.col) : -1;
+    if (k >= 0 && !(explicitAlign(tail[k].pp) !== undefined && /^(\\px?q[lcrjd*];)+$/.test(codes))) tail[k] = { ...tail[k], pp: codes + (tail[k].pp || '') };
+  }
+  return [...cells.slice(0, i0), ...mid, ...tail];
 }
 
 /** En uzun ortak önek / sonek farkı: eski → yeni düz metinde değişen aralık */
@@ -256,9 +301,7 @@ export function applyFormat(cells, a, b, patch) {
     if (c.para || c.col) return c;
     const inside = c.ch.length ? s < hi && e > lo : s >= lo && s < hi;
     if (!inside) return c;
-    const f = { ...(c.f || {}) };
-    for (const [k, v] of Object.entries(patch || {})) { if (v === null || v === false || v === undefined || v === '') delete f[k]; else f[k] = v; }
-    return { ...c, f };
+    return { ...c, f: mergeFmt(c.f, patch) };
   });
 }
 

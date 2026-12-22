@@ -4,7 +4,7 @@
 //
 // Çıktı MTEXT'in yerel çerçevesindedir (orijin ekleme noktası, x yazı yönü, y yukarı); ekleme noktası hizası
 // (attachmentPoint 1–9) uygulanmıştır. Ayrıntı: docs/features/text-editor.md
-import { parseMText, inlineColorRgb } from './mtext.js';
+import { parseMText, inlineColorRgb, explicitAlign } from './mtext.js';
 import { ACI, rgbIntToHex } from '../colors.js';
 
 export const LINE_FACTOR = 1.667; // geometry.js MTEXT satır aralığı ile aynı (5/3 yaklaşık)
@@ -30,7 +30,6 @@ function fontOf(f) {
 }
 const keyOf = (f) => JSON.stringify([f.f, f.H, f.C, f.c, f.W, f.Q, f.L, f.O, f.K]);
 const unesc = (s) => String(s).replace(/\\(.)/g, '$1');
-const paraAlign = (pp) => { const m = /\\p[^;]*?q([lcrjd])/.exec(String(pp || '')); return m ? m[1] : null; };
 
 /**
  * @param e        MTEXT ({ text, attachmentPoint, rectWidth, lineSpacing, columnCount, columnGutter })
@@ -41,12 +40,15 @@ export function layoutMText(e, { measure, baseH = 2.5, wf = 1, width = 0 } = {})
   const { cells, pp0 } = parseMText(e.text || '');
   const spacing = e.lineSpacing || 1;
   // ---- sütun → paragraf → belirteç (sözcük + ardındaki boşluk; yığın tek belirteç)
-  const columns = [[{ pp: pp0, toks: [] }]];
+  // paragraf hizası, başka bir \p kodu değiştirene kadar sonraki paragraflarda da sürer
+  let al = explicitAlign(pp0) ?? null;
+  const next = (c) => { const x = explicitAlign(c.pp); if (x !== undefined) al = x; return { al, toks: [] }; };
+  const columns = [[{ al, toks: [] }]];
   let cur = null;
   const para = () => columns[columns.length - 1][columns[columns.length - 1].length - 1];
   for (const c of cells) {
-    if (c.para) { columns[columns.length - 1].push({ pp: c.pp || '', toks: [] }); cur = null; continue; }
-    if (c.col) { columns.push([{ pp: para().pp, toks: [] }]); cur = null; continue; }
+    if (c.para) { columns[columns.length - 1].push(next(c)); cur = null; continue; }
+    if (c.col) { columns.push([next(c)]); cur = null; continue; }
     const f = c.f || {};
     if (c.stack) { para().toks.push({ stack: c.stack, f }); cur = null; continue; }
     if (c.raw != null && !c.ch) continue;
@@ -69,8 +71,8 @@ export function layoutMText(e, { measure, baseH = 2.5, wf = 1, width = 0 } = {})
   const colLines = columns.map((paras) => {
     const lines = [];
     for (const p of paras) {
-      let line = { toks: [], w: 0, h: 0, pa: paraAlign(p.pp) };
-      const push = () => { lines.push(line); line = { toks: [], w: 0, h: 0, pa: paraAlign(p.pp) }; };
+      let line = { toks: [], w: 0, h: 0, pa: p.al };
+      const push = () => { lines.push(line); line = { toks: [], w: 0, h: 0, pa: p.al }; };
       for (const tok of p.toks) {
         const m = meas(tok);
         const wNoSpace = m.wTrim ?? m.w;
@@ -103,7 +105,7 @@ export function layoutMText(e, { measure, baseH = 2.5, wf = 1, width = 0 } = {})
   colLines.forEach((cl, ci) => {
     const cx = x0 + ci * (boxW + gutter);
     for (const ln of cl) {
-      const a = ln.pa === 'c' ? 0.5 : ln.pa === 'r' ? 1 : ln.pa === 'l' || ln.pa === 'j' ? 0 : [0, 0.5, 1][col];
+      const a = ln.pa === 'c' ? 0.5 : ln.pa === 'r' ? 1 : ln.pa ? 0 : [0, 0.5, 1][col];
       let x = cx + (boxW - ln.wVis) * a;
       const by = ln.base + yOff;
       let g = null;
