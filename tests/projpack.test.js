@@ -1,0 +1,217 @@
+// Ü8A tek tık proje dosyası: PDF birleştirici (src/pdfmerge.js), paketleyici (src/projpack.js) ve PROJEPAKET bölümleri (src/ext/projpack.js)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { unzipSync, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
+import { PdfDoc } from '../src/pdfdoc.js';
+import { buildPdf } from '../src/pdf.js';
+import { parsePdf, mergePdfs, pdfPageCount, rawValue } from '../src/pdfmerge.js';
+import { buildProjectPackage, placeFiles, safeName, sectionDir, indexCsv, indexRows, sha256Hex, PACK_SCHEMA } from '../src/projpack.js';
+import { CadDocument } from '../src/document.js';
+import { newPanel } from '../src/panel.js';
+import { registry, setHost, registerPackPart } from '../src/ext-api.js';
+
+const latin = (u8) => Buffer.from(u8).toString('latin1');
+async function mkPdf(n, title) {
+  const D = new PdfDoc({ title, header: title });
+  for (let i = 0; i < n; i++) { if (i) D.newPage(); D.bookmark(`${title} ${i + 1}`); D.heading(`${title} — ${i + 1}`); D.para('Çğış ÖÜ deneme'); }
+  return D.build();
+}
+
+test('parsePdf: VoltCAD PDF sayfaları, katalog ve sayfa ağacı', async () => {
+  const P = parsePdf(await mkPdf(3, 'A'));
+  assert.equal(P.pages.length, 3);
+  assert.ok(P.objects.has(P.root));
+  assert.equal(pdfPageCount(new Uint8Array([1, 2, 3])), null);
+  assert.throws(() => parsePdf(new TextEncoder().encode('merhaba')), /PDF/);
+});
+
+test('rawValue: sözlük, dizi, başvuru ve ad değerleri', () => {
+  const d = '<< /Type /Page /Resources << /Font << /F1 3 0 R >> >> /MediaBox [0 0 595 842] /Parent 2 0 R /Rotate 90 >>';
+  assert.equal(rawValue(d, 'Resources'), '<< /Font << /F1 3 0 R >> >>');
+  assert.equal(rawValue(d, 'MediaBox'), '[0 0 595 842]');
+  assert.equal(rawValue(d, 'Parent'), '2 0 R');
+  assert.equal(rawValue(d, 'Rotate'), '90');
+  assert.equal(rawValue(d, 'CropBox'), null);
+});
+
+test('mergePdfs: sayfa sırası, başlangıçlar, ana hat ve iç bağlantı', async () => {
+  const a = await mkPdf(2, 'A'), b = await mkPdf(3, 'B');
+  const m = mergePdfs([{ bytes: a, title: 'Birinci' }, { bytes: b, title: 'İkinci' }], { title: 'Birleşik', links: [{ page: 0, rect: [10, 10, 100, 30], dest: 4 }, { page: 0, rect: [0, 0, 1, 1], dest: 99 }] });
+  assert.deepEqual(m.starts, [0, 2]);
+  assert.equal(m.pageCount, 5);
+  const P = parsePdf(m.bytes);
+  assert.equal(P.pages.length, 5);
+  const s = latin(m.bytes);
+  assert.match(s, /\/Outlines \d+ 0 R \/PageMode \/UseOutlines/);
+  assert.equal((s.match(/\/Subtype \/Link/g) || []).length, 1, 'geçersiz hedefli bağlantı atlanır');
+  // her sayfanın üstü yeni sayfa ağacı
+  for (const no of P.pages) assert.match(P.objects.get(no).dict, /\/Parent 2 0 R/);
+  // bağlantı 5. sayfayı hedefler
+  const link = [...P.objects.values()].find((o) => /\/Subtype \/Link/.test(o.dict));
+  assert.match(link.dict, new RegExp(`/Dest \\[${P.pages[4]} 0 R`));
+  // içerik akışları bozulmadan taşınır (uzunluk doğru)
+  for (const no of P.pages) { const c = /\/Contents (\d+) 0 R/.exec(P.objects.get(no).dict); assert.ok(P.objects.get(+c[1]).stream.length > 0); }
+});
+
+test('mergePdfs: iç içe sayfa ağacından miras öznitelikler sayfaya kopyalanır', () => {
+  const enc = new TextEncoder();
+  const objs = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 100] >>',
+    '<< /Type /Pages /Parent 2 0 R /Kids [4 0 R] /Count 1 /Resources << /Font << /F1 6 0 R >> >> >>',
+    '<< /Type /Page /Parent 3 0 R /Contents 5 0 R >>',
+    null,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+  let s = '%PDF-1.4\n';
+  const off = [];
+  objs.forEach((o, i) => {
+    off[i + 1] = s.length;
+    if (o) s += `${i + 1} 0 obj\n${o}\nendobj\n`;
+    else { const st = 'BT /F1 12 Tf 10 10 Td (x) Tj ET'; s += `${i + 1} 0 obj\n<< /Length 7 0 R >>\nstream\n${st}\nendstream\nendobj\n7 0 obj\n${st.length}\nendobj\n`; }
+  });
+  s += `trailer\n<< /Size 8 /Root 1 0 R >>\nstartxref\n0\n%%EOF\n`;
+  const m = mergePdfs([{ bytes: enc.encode(s), title: 'X' }]);
+  const P = parsePdf(m.bytes);
+  const pg = P.objects.get(P.pages[0]).dict;
+  assert.match(pg, /\/MediaBox \[0 0 200 100\]/);
+  assert.match(pg, /\/Resources << \/Font << \/F1 \d+ 0 R >> >>/);
+  const c = /\/Contents (\d+) 0 R/.exec(pg);
+  assert.equal(latin(P.objects.get(+c[1]).stream), 'BT /F1 12 Tf 10 10 Td (x) Tj ET');
+});
+
+test('mergePdfs: şifreli ve nesne akışlı PDF reddedilir', () => {
+  const enc = new TextEncoder();
+  const base = '%PDF-1.5\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n';
+  assert.throws(() => parsePdf(enc.encode(base + 'trailer\n<< /Root 1 0 R /Encrypt 9 0 R >>\nstartxref\n0\n%%EOF')), /Şifreli/);
+  assert.throws(() => parsePdf(enc.encode(base + '3 0 obj\n<< /Type /ObjStm /N 1 /First 4 /Length 3 >>\nstream\nabc\nendstream\nendobj\ntrailer\n<< /Root 1 0 R >>\nstartxref\n0\n%%EOF')), /akışlı/);
+});
+
+test('safeName ve bölüm klasörleri ASCII', () => {
+  assert.equal(safeName('Yılmaz Konutu: Ğ/Ş*Ü.pdf'), 'Yilmaz_Konutu_G_S_U.pdf');
+  assert.equal(safeName('   '), 'dosya');
+  assert.equal(sectionDir('drawing'), '01_Cizim');
+  assert.equal(sectionDir('bilinmeyen'), '07_Diger');
+  for (const k of ['drawing', 'sheets', 'calc', 'reports', 'boq', 'revisions', 'other']) assert.match(sectionDir(k), /^0\d_[A-Za-z0-9_.-]+$/);
+});
+
+test('placeFiles: bölüm sırası, aynı ad çakışması, PDF tanıma', async () => {
+  const pdf = await mkPdf(1, 'P');
+  const pl = placeFiles([
+    { section: 'boq', name: 'metraj.csv', data: 'a' },
+    { section: 'drawing', name: 'çizim.dxf', data: '0\nEOF\n' },
+    { section: 'boq', name: 'metraj.csv', data: 'b' },
+    { section: 'xyz', name: 'rapor.pdf', data: pdf },
+    { section: 'calc', name: '', data: 'yok sayılır' },
+  ]);
+  assert.deepEqual(pl.map((p) => p.path), ['01_Cizim/cizim.dxf', '05_Metraj_ve_kesif/metraj.csv', '05_Metraj_ve_kesif/metraj_2.csv', '07_Diger/rapor.pdf']);
+  assert.deepEqual(pl.map((p) => p.isPdf), [false, false, false, true]);
+  assert.equal(pl[0].kind, 'DXF');
+});
+
+test('buildProjectPackage: ZIP yapısı, manifest SHA-256, dizin CSV ve birleşik PDF sayfa aralıkları', async () => {
+  const files = [
+    { section: 'calc', name: 'hesap.pdf', data: await mkPdf(3, 'Hesap'), title: 'Elektrik hesap raporu' },
+    { section: 'drawing', name: 'cizim.dxf', data: '0\nSECTION\n0\nEOF\n', title: 'Çizim' },
+    { section: 'sheets', name: 'paftalar.pdf', data: await mkPdf(2, 'Pafta'), title: 'Paftalar' },
+    { section: 'other', name: 'bozuk.pdf', data: new TextEncoder().encode('%PDF-1.4\nbozuk') },
+  ];
+  const r = await buildProjectPackage({ meta: { project: 'Yılmaz Konutu', date: '2026-12-22' }, files, revisions: [{ rev: 'A', date: '2026-12-01', desc: 'İlk' }, { rev: 'B', date: '2026-12-20', desc: 'Pano' }], mtime: new Date(2026, 11, 22) });
+  assert.equal(r.zipName, 'Yilmaz_Konutu_proje_dosyasi.zip');
+  assert.equal(r.warnings.length, 1, 'bozuk PDF birleşik PDF dışında kalır');
+  const z = unzipSync(r.zip);
+  for (const k of ['00_DIZIN.pdf', '00_DIZIN.csv', 'manifest.json', '01_Cizim/cizim.dxf', '02_Paftalar/paftalar.pdf', '03_Hesaplar/hesap.pdf', '07_Diger/bozuk.pdf', r.pdfName]) assert.ok(z[k], k);
+  const man = JSON.parse(strFromU8(z['manifest.json']));
+  assert.equal(man.schema, PACK_SCHEMA);
+  assert.equal(man.files.length, 4);
+  const dxf = man.files.find((f) => f.path === '01_Cizim/cizim.dxf');
+  assert.equal(dxf.sha256, await sha256Hex(z['01_Cizim/cizim.dxf']));
+  assert.equal(man.combinedPdf.name, r.pdfName);
+  // birleşik PDF: kapak + dizin (2 s.) + pafta (2) + hesap (3)
+  const P = parsePdf(r.pdf);
+  assert.equal(P.pages.length, 2 + 2 + 3);
+  const rows = Object.fromEntries(r.rows.map((x) => [x.path, x]));
+  assert.deepEqual([rows['02_Paftalar/paftalar.pdf'].from, rows['02_Paftalar/paftalar.pdf'].to], [3, 4]);
+  assert.deepEqual([rows['03_Hesaplar/hesap.pdf'].from, rows['03_Hesaplar/hesap.pdf'].to], [5, 7]);
+  assert.equal(rows['07_Diger/bozuk.pdf'].from, null);
+  // dizinden pafta ve hesap sayfalarına iki iç bağlantı
+  const s = latin(r.pdf);
+  assert.equal((s.match(/\/Subtype \/Link/g) || []).length, 2);
+  const csv = strFromU8(z['00_DIZIN.csv']);
+  assert.match(csv, /03_Hesaplar\/hesap\.pdf/);
+  assert.match(csv, /5–7/);
+});
+
+test('buildProjectPackage: yalnız ZIP (birleşik PDF yok) ve yalnız PDF', async () => {
+  const files = [{ section: 'calc', name: 'h.pdf', data: await mkPdf(1, 'H') }];
+  const a = await buildProjectPackage({ meta: { project: 'P' }, files, combined: false });
+  assert.equal(a.pdf, null);
+  assert.equal(a.rows[0].from, null);
+  assert.ok(!Object.keys(unzipSync(a.zip)).some((k) => /proje_dosyasi\.pdf$/.test(k)));
+  const b = await buildProjectPackage({ meta: { project: 'P' }, files, zip: false });
+  assert.equal(b.zip, null);
+  assert.equal(parsePdf(b.pdf).pages.length, 3);
+});
+
+test('dizin uzayınca sayfa numaraları kayar (çok dosyalı paket)', async () => {
+  const one = await mkPdf(1, 'X');
+  const files = Array.from({ length: 60 }, (_, i) => ({ section: 'reports', name: `r${i}.pdf`, data: one, title: `Rapor ${i}` }));
+  const r = await buildProjectPackage({ meta: { project: 'Büyük' }, files, zip: false });
+  const P = parsePdf(r.pdf);
+  const idxPages = P.pages.length - 60;
+  assert.ok(idxPages >= 3, 'kapak + çok sayfalı dizin');
+  assert.equal(r.rows[0].from, idxPages + 1);
+  assert.equal(r.rows[59].from, idxPages + 60);
+});
+
+test('indexCsv ve indexRows', () => {
+  const rows = indexRows([{ path: '01_Cizim/a.dxf', section: 'drawing', title: 'A; "b"', kind: 'DXF', bytes: new Uint8Array(3) }]);
+  const csv = indexCsv(rows, { project: 'P' });
+  assert.match(csv, /"A; ""b"""/);
+  assert.equal(rows[0].size, 3);
+});
+
+test('PROJEPAKET: yerleşik bölümler sahte uygulama nesnesiyle paket üretir', async () => {
+  const { makePackage, packParts, packContext } = await import('../src/ext/projpack.js');
+  const doc = new CadDocument();
+  doc.addEntities('x', [{ type: 'LINE', layer: '0', startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 1000, y: 500, z: 0 } }]);
+  const pn = newPanel(); pn.name = 'ADP';
+  pn.circuits = [{ no: 1, desc: 'Aydınlatma', P: 1000, phase: '1F', cable: 'NYM 3x1,5', L: 20, In: 10, curve: 'B', type: 'light' }];
+  const proj = { list: [pn], meta: { project: 'Test Konutu', author: 'Mühendis' } };
+  setHost({ modelDoc: doc, project: () => proj, vcadData: () => doc.toNative({ panels: proj, app: 'VoltCAD' }), unitMm: () => 1, app: { fileName: 'test.dxf' } });
+  try {
+    const ctx = packContext();
+    assert.equal(ctx.meta.project, 'Test Konutu');
+    const av = Object.fromEntries(packParts(ctx).map((x) => [x.part.key, x.ok]));
+    assert.equal(av.dxf, true); assert.equal(av.vcad, true); assert.equal(av.elreport, true); assert.equal(av.boq, true);
+    assert.equal(av.revisions, false, 'revizyon kaydı yok');
+    const r = await makePackage({ keys: ['dxf', 'vcad', 'sheets', 'elreport', 'boq'] });
+    assert.deepEqual(r.warnings, []);
+    const z = unzipSync(r.zip);
+    const names = Object.keys(z);
+    assert.ok(names.includes('01_Cizim/test.dxf'));
+    assert.ok(names.includes('01_Cizim/test.vcad'));
+    assert.ok(names.includes('02_Paftalar/test_paftalar.pdf'));
+    assert.ok(names.includes('03_Hesaplar/test_hesap_raporu.pdf'));
+    assert.ok(names.includes('05_Metraj_ve_kesif/test_metraj.csv'));
+    assert.ok(names.includes('05_Metraj_ve_kesif/test_metraj.xlsx'));
+    assert.match(strFromU8(z['01_Cizim/test.dxf']), /SECTION/);
+    assert.ok(parsePdf(r.pdf).pages.length >= 4);
+    // eklenti bölümü (ör. ön kontrol birimi) aynı anahtarla yerine geçer
+    registerPackPart({ key: 'zz-test', label: 'Test', section: 'other', build: async () => [{ name: 'not.txt', data: 'merhaba' }] });
+    registerPackPart({ key: 'zz-test', label: 'Test 2', section: 'other', build: async () => [{ name: 'not2.txt', data: 'merhaba' }] });
+    assert.equal(registry.packParts.filter((p) => p.key === 'zz-test').length, 1);
+    const r2 = await makePackage({ keys: ['zz-test'], combined: false });
+    assert.ok(unzipSync(r2.zip)['07_Diger/not2.txt']);
+  } finally {
+    registry.packParts = registry.packParts.filter((p) => p.key !== 'zz-test');
+    setHost(null);
+  }
+});
+
+test('buildPdf çıktısı ile birleşik PDF sürüm başlığı', async () => {
+  const pg = { W: 100, H: 100, stream: { data: new TextEncoder().encode('0 0 m 10 10 l S'), filter: '' } };
+  const m = mergePdfs([{ bytes: buildPdf([pg], 'a') }, { bytes: buildPdf([pg, pg], 'b') }]);
+  assert.match(latin(m.bytes.subarray(0, 9)), /^%PDF-1\.4/);
+  assert.equal(parsePdf(m.bytes).pages.length, 3);
+});
