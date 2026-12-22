@@ -59,6 +59,8 @@ export const REVIEW_ALLOW = Object.freeze([
   'legal', 'cookies',
   // bu birim (VCREVIEW değişken adı yazılarak da moddan çıkılabilsin: VCREVIEW → 0)
   'reviewmode', 'sv_vcreview',
+  // Ü6.9 cloud.js: kasayı kilitle (anahtarları bellekten siler), depo adresi ayarı (uygulama ayarı; veri göndermez)
+  'cloudLock', 'cloudConfig',
 ]);
 
 /**
@@ -311,6 +313,8 @@ export const REVIEW_DENY = Object.freeze([
   // Ü3.9 bloklar (src/ext/blocks.js): tanım / ekleme / öznitelik / blok düzenleyici / temizleme / onarım belgeyi değiştirir;
   // WBLOCK dış dosya yazar
   'blockdlg', 'insertdlg', 'attdef', 'eattedit', 'battman', 'attsync', 'bedit', 'bsave', 'bclose', 'wblock', 'purgedlg', 'audit', 'blockprops',
+  // Ü6.9 cloud.js (bulut depo: buluta veri gönderir, belgeyi değiştirir / başka çizim açar)
+  'cloudPanel', 'cloudSave', 'cloudSaveAs', 'cloudSync', 'cloudVersions', 'cloudShare', 'cloudOpenLink', 'cloudPassphrase', 'cloudErase', 'cloudToken',
 ]);
 
 /**

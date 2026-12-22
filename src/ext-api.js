@@ -842,4 +842,20 @@ export function registerFeatureCommand(f, names) {
   const rec = [f, names, box];
   pendingFeatureCommands.push(rec);
   return () => { const i = pendingFeatureCommands.indexOf(rec); if (i >= 0) pendingFeatureCommands.splice(i, 1); box.off?.(); };
+// --- Ürünleşme Ü6.9: bulut-depo ---
+// Bulut proje deposu (src/cloud/*, src/ext/cloud.js, server/storage; docs/features/cloud.md). Bulut istekleri çıkış
+// kapısından geçer (hedef 'voltcad-cloud'); yetki, hesap servisinin imzaladığı yetki belirteciyle (Ü6.2) sağlanır.
+//   setCloudTokenProvider(fn: async () => belirteç | null) → kaydı kaldıran işlev. Hesap / yetki modülü kurar; belirteç
+//       hesap servisinin yetki belirtecidir (typ vc-ent+jwt; server/storage/README.md sözleşme). Sağlayıcı
+//       belirteci gerektiğinde yeniler; null dönerse kullanıcıdan giriş istenir.
+//   cloudToken() → Promise<belirteç | null>   (sağlayıcı yoksa ya da hata verirse null)
+let cloudTokenProvider = null;
+export function setCloudTokenProvider(fn) {
+  cloudTokenProvider = typeof fn === 'function' ? fn : null;
+  const mine = cloudTokenProvider;
+  return () => { if (cloudTokenProvider === mine) cloudTokenProvider = null; };
+}
+export async function cloudToken() {
+  if (!cloudTokenProvider) return null;
+  try { const v = await cloudTokenProvider(); return typeof v === 'string' && v ? v : null; } catch (err) { console.warn('Bulut belirteci', err); return null; }
 }
