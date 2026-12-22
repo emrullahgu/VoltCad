@@ -79,5 +79,6 @@ Tek bir yay parçası olan polylinede ara köşeler artık **END** verir. **MID*
 ## Sınırlar
 - Bağlam menüleri, şeffaf komutlar (`'Z`) ve önekler (`_LINE`) sonraki birimlerde (Ü1.3, Ü1.9) gelecek.
 - Tıklanabilir seçenekler ve AutoCAD biçimli istemler (Ü1.2): [Komut istemleri ve seçenekler](prompt-api.md).
+- Otomatik tamamlama, AutoCorrect, geçmiş, F2 penceresi ve komut günlüğü (Ü1.4): [Komut satırı: otomatik tamamlama](komutsatiri-tamamlama.md).
 - ZOOM Dinamik ayrı bir görünüm kutusu açmaz.
 - ZOOM Önceki yalnız ZOOM ve ZE ile değişen görünümleri hatırlar; tekerlekle yakınlaştırma kaydedilmez.

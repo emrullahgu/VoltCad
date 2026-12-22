@@ -378,76 +378,23 @@ function renderPrompt(el, msg, spec) {
     }, p.s);
   }));
 }
-// ---- Komut geçmişi ve otomatik tamamlama ----
-const CMD_DESC = {
-  line: t('Çizgi'), pline: t('Polyline'), rect: t('Dikdörtgen'), circle: t('Daire'), arc: t('Yay (3 nokta)'), text: t('Yazı'), cloud: t('Revizyon bulutu'), note: t('Revizyon notu'),
-  move: t('Taşı'), copy: t('Kopyala'), rotate: t('Döndür'), scale: t('Ölçekle'), mirror: t('Aynala'), offset: t('Ötele'), trim: t('Kırp'), extend: t('Uzat'), fillet: t('Yuvarla / köşe'),
-  explode: t('Parçala'), array: t('Dizi'), matchprop: t('Özellik eşle'), erase: t('Sil'), dist: t('Mesafe'), area: t('Alan'), areapick: t('İç noktadan alan'), hatch: t('Tarama'),
-  block: t('Blok oluştur'), insert: t('Blok ekle'), plot: t('Ölçekli PDF'), panel: t('Pano cetveli / tek hat'), dimlin: t('Doğrusal ölçü'), dimal: t('Hizalı ölçü'),
-  'gc:HOR': t('Yatay kısıtlama'), 'gc:VER': t('Düşey kısıtlama'), 'gc:PAR': t('Paralel kısıtlama'), 'gc:PERP': t('Dik kısıtlama'), 'gc:EQ': t('Eşit kısıtlama'), 'gc:COIN': t('Çakışık kısıtlama'), 'gc:FIX': t('Sabit kısıtlama'), 'gc:CONC': t('Eşmerkezli kısıtlama'), 'gc:LEN': t('Uzunluk kısıtlaması'), 'gc:RAD': t('Yarıçap kısıtlaması'), delcon: t('Kısıtlama sil'), dynblock: t('Dinamik blok'), mview: t('Görünüm penceresi'), layoutnew: t('Yeni pafta'),
-  arraypolar: t('Dairesel dizi'), dimarc: t('Yay uzunluğu ölçüsü'), dimord: t('Koordinat ölçüsü'),
-  view3d: t('3B görünüm'), ellipse: t('Elips'), spline: t('Spline'), polygon: t('Çokgen'), chamfer: t('Pah kır'), dimrad: t('Yarıçap ölçüsü'), dimdia: t('Çap ölçüsü'), dimang: t('Açısal ölçü'), dimstyle: t('Ölçü stili'), table: t('Tablo'), xattach: t('Dış referans (XREF)'), aliasedit: t('Komut takma adları'),
-  zoomext: t('Tümünü göster'), zoom: t('Yakınlaştır (seçenekli)'), pan: t('Kaydır'), stretch: t('Uzat-taşı'), break: t('Kopar'), join: t('Birleştir'), overkill: t('Çift nesneleri sil'), purge: t('Kullanılmayanları temizle'), undo: t('Geri al'), redo: t('Yinele'), image: t('Resim / taranmış PDF altlık'), light: t('Aydınlatma hesabı'),
-};
-const EXTRA_CMDS = { APPLOAD: t('LISP yükle'), SCRIPT: t('Betik çalıştır'), PDFIMPORT: t('PDF içe aktar'), LISP: t('LISP konsolu') };
-let cmdHistory = []; try { cmdHistory = JSON.parse(localStorage.getItem('voltcad.history') || '[]'); } catch { /* yok say */ }
-let histIdx = -1;
-const acBox = h('div', { class: 'autocomplete hidden' });
-$('#cmdForm').append(acBox);
-function pushHistory(v) {
-  v = v.trim(); if (!v) return;
-  cmdHistory = [v, ...cmdHistory.filter((x) => x !== v)].slice(0, 100);
-  try { localStorage.setItem('voltcad.history', JSON.stringify(cmdHistory)); } catch { /* yok say */ }
-  histIdx = -1;
-}
-let acItems = [], acSel = 0;
-function updateAutocomplete() {
-  const v = $('#cmdInput').value.trim().toUpperCase();
-  if (!v || editor.tool || /[\s(,@<!]/.test(v) || /^-?[\d.]/.test(v)) { acBox.classList.add('hidden'); acItems = []; return; }
-  const seen = new Map();
-  for (const [alias, name] of Object.entries(COMMANDS)) if (alias.startsWith(v) && CMD_DESC[name]) { if (!seen.has(name) || alias.length < seen.get(name).alias.length) seen.set(name, { alias, desc: CMD_DESC[name] }); }
-  for (const [k, d] of Object.entries(EXTRA_CMDS)) if (k.startsWith(v)) seen.set(k, { alias: k, desc: d });
-  for (const s of lisp.globals.keys()) if (s.name.startsWith('C:' + v)) seen.set(s.name, { alias: s.name.slice(2), desc: t('LISP komutu') });
-  acItems = [...seen.values()].sort((a, b) => a.alias.length - b.alias.length || a.alias.localeCompare(b.alias)).slice(0, 8);
-  acSel = 0;
-  if (!acItems.length) { acBox.classList.add('hidden'); return; }
-  acBox.replaceChildren(...acItems.map((it, i) => h('div', { class: 'ac-item' + (i === acSel ? ' sel' : ''), onmousedown: (e) => { e.preventDefault(); $('#cmdInput').value = it.alias; acBox.classList.add('hidden'); $('#cmdForm').requestSubmit(); } }, h('b', {}, it.alias), h('span', {}, it.desc))));
-  acBox.classList.remove('hidden');
-}
-$('#cmdInput').addEventListener('input', updateAutocomplete);
-$('#cmdInput').addEventListener('blur', () => setTimeout(() => acBox.classList.add('hidden'), 150));
+// ---- Komut geçmişi ve otomatik tamamlama: Ü1.4, src/ext/cmdline.js (app.cmdline) ----
 $('#cmdInput').addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); escapeAll(); return; }
-  const acOpen = !acBox.classList.contains('hidden') && acItems.length;
+  if (app.cmdline?.keydown(e)) return; // öneri listesi, Tab, Yukarı/Aşağı geçmişi
   // Ü1.1: Boşluk = Enter (AutoCAD): "L" + Boşluk ÇİZGİ'yi çalıştırır; boşken son komutu tekrarlar / istemi bitirir.
   // LISP ifadesi ve boşluk kabul eden metin istemlerinde (getstring T) boşluk yazılır.
   if (e.key === ' ' && !e.ctrlKey && !e.altKey && !e.metaKey && spaceSubmits($('#cmdInput').value, editor.tool)) {
     e.preventDefault();
     if (!$('#cmdInput').value.trim()) { editor.enter(); return; }
-    acceptTyped(acOpen);
-    $('#cmdForm').requestSubmit();
+    if (acceptTyped()) $('#cmdForm').requestSubmit();
     return;
   }
-  if (acOpen && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-    e.preventDefault(); acSel = (acSel + (e.key === 'ArrowDown' ? 1 : acItems.length - 1)) % acItems.length;
-    [...acBox.children].forEach((c, i) => c.classList.toggle('sel', i === acSel)); return;
-  }
-  if (acOpen && e.key === 'Tab') { e.preventDefault(); $('#cmdInput').value = acItems[acSel].alias; acBox.classList.add('hidden'); return; }
-  if (!acOpen && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && cmdHistory.length) {
-    e.preventDefault();
-    histIdx = Math.max(-1, Math.min(cmdHistory.length - 1, histIdx + (e.key === 'ArrowUp' ? 1 : -1)));
-    $('#cmdInput').value = histIdx >= 0 ? cmdHistory[histIdx] : '';
-  }
-  if (e.key === 'Enter') acceptTyped(acOpen);
+  if (e.key === 'Enter' && !acceptTyped()) e.preventDefault();
 });
 function scriptRunning() { try { return !!cmdEngine.running; } catch { return false; } }
-/** Gönderilmeden önce: otomatik tamamlama önerisi (yazılan tam komut değilse) ve geçmiş */
-function acceptTyped(acOpen) {
-  const typed = $('#cmdInput').value.trim().toUpperCase();
-  if (acOpen && typed !== acItems[acSel].alias && !COMMANDS[typed] && !EXT.commands[typed]) $('#cmdInput').value = acItems[acSel].alias;
-  acBox.classList.add('hidden');
-  pushHistory($('#cmdInput').value);
-}
+/** Gönderilmeden önce: seçili öneri / AutoCorrect (src/ext/cmdline.js). false: öneri kendisi çalıştı, gönderme */
+function acceptTyped() { return app.cmdline ? app.cmdline.accept() !== false : true; }
 /**
  * Ü1.1: Esc her durumda temiz duruma döner — çalışan betik kesilir, etkin komut/istem iptal edilir, seçim temizlenir,
  * komut satırı ve açık menüler kapanır. Odak tuvale döner (sonraki tuşlar komut satırına yönlenir).
@@ -455,7 +402,7 @@ function acceptTyped(acOpen) {
 function escapeAll() {
   try { cmdEngine.abort(); } catch { /* yok say (betik motoru henüz yok) */ }
   editor.cancel();
-  $('#cmdInput').value = ''; acBox.classList.add('hidden'); acItems = [];
+  $('#cmdInput').value = ''; app.cmdline?.hide();
   document.querySelectorAll('.menu.open').forEach((m) => m.classList.remove('open'));
   if (document.activeElement && document.activeElement !== canvas && !$('#dlg').open) document.activeElement.blur?.();
   app.prompt(t('Komut:'));
