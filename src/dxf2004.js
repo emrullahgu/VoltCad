@@ -13,6 +13,7 @@ import { planHandles } from './dxfident.js';
 import { defLinesOf, gradientDxfPairs } from './hatchpat.js';
 import { decodeMesh, xfMesh, polyfaceChunks } from './kernel3d/mesh.js'; // d3a/kernel3d: VSOLID → POLYFACE MESH
 import { isOle, olePairsFromDwg } from './ole.js'; // u2-1-ole: DWG OLE2FRAME → DXF
+import { patchActive, patchDxf } from './dxf/patchwriter.js'; // u2-3-dxf-yama: kaynak belge + yama
 
 const R2D = 180 / Math.PI;
 const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
@@ -332,7 +333,19 @@ export function writeDxf2004(doc, opts = {}) {
   extW.late = []; // u2-1-ole: geç sonlandırıcılar (eklenti finalizer'ı ekler; sıra bağımsız)
   extW.opts = opts || {}; // u2-1-ole-fix: çağıranın seçenekleri (ör. DWG yolu mleaderNative: false)
 
+  // u2-3-dxf-yama: kaynak DXF'ten açılan çizimde her üst düzey varlığın yazdığı kayıtlar işaretlenir (kayıt başı çifti → nesne)
+  const marks = patchActive(doc, opts) ? new Map() : null;
+  let markDepth = 0, markBlock = null, markLayout = null;
   function writeEnt(e, owner) {
+    if (!marks || markDepth) return writeEnt0(e, owner);
+    const a = out.a, s0 = a.length;
+    markDepth++;
+    try { writeEnt0(e, owner); } finally { markDepth--; }
+    if (out.a !== a) return;
+    const m = { h: e?.handle, blk: inBlockDef ? markBlock : null, lay: inPaper ? markLayout : null };
+    for (let i = s0; i < a.length; i++) if (a[i][0] === 0) marks.set(a[i], m);
+  }
+  function writeEnt0(e, owner) {
     if (e._src) return; // altlık resim DXF'e gömülemez (.vcad ile saklanır)
     for (const fn of EXT.dxfWriters) if (fn(e, owner, extW)) return;
     if (e.type === 'DIMENSION' && !inBlockDef && !e._xf && writeDimension(e, owner)) return;
@@ -543,9 +556,9 @@ export function writeDxf2004(doc, opts = {}) {
     const bx = bwi(name);
     blk.s(2, name); blk.i(70, bx?.flags ?? (name.startsWith('*') ? 1 : (b.entities || []).some((x) => x.type === 'ATTDEF') ? 2 : 0)); blk.pt(10, bp); blk.s(3, name); if (bx?.path) blk.s(1, bx.path); else blk.raw(1, '');
     out.a = [];
-    inBlockDef = true;
+    inBlockDef = true; markBlock = name;
     for (const be of bx?.noEntities ? [] : b.entities || []) writeEnt(dyn(be), bh);
-    inBlockDef = false;
+    inBlockDef = false; markBlock = null;
     pushAll(blk.a, out.a);
     blk.raw(0, 'ENDBLK'); blk.raw(5, H()); blk.raw(330, bh); blk.raw(100, 'AcDbEntity'); blk.s(8, '0'); blk.raw(100, 'AcDbBlockEnd');
   }
@@ -594,12 +607,12 @@ export function writeDxf2004(doc, opts = {}) {
       out.f(110, 0); out.f(120, 0); out.f(130, 0); out.f(111, 1); out.f(121, 0); out.f(131, 0); out.f(112, 0); out.f(122, 1); out.f(132, 0); out.i(79, 0); out.f(146, 0);
     };
     const writeLayoutEnts = (L, owner, lim) => {
-      inPaper = true;
+      inPaper = true; markLayout = L.l.name;
       const cx = (lim[0] + lim[2]) / 2, cy = (lim[1] + lim[3]) / 2, w = lim[2] - lim[0], hh = lim[3] - lim[1];
       writeVp({ viewportCenter: { x: cx, y: cy }, width: w * 1.05, height: hh * 1.05, displayCenter: { x: cx, y: cy }, viewHeight: hh * 1.05 }, owner, 1, true);
       for (const vp of L.l.viewports || []) writeVp(vp, owner, vpId++, false);
       for (const e of L.ents) writeEnt(e, owner);
-      inPaper = false;
+      inPaper = false; markLayout = null;
     };
     const loDict = find((p, i) => p[0] === 0 && p[1] === 'DICTIONARY' && P[i + 1][0] === 5 && P[i + 1][1] === 'D');
     const dictAdds = [];
@@ -641,9 +654,9 @@ export function writeDxf2004(doc, opts = {}) {
     const save = out.a;
     for (const d of dimBlocks) {
       out.a = [];
-      inBlockDef = true;
+      inBlockDef = true; markBlock = d.name;
       for (const x of d.ents) writeEnt(x, d.br);
-      inBlockDef = false;
+      inBlockDef = false; markBlock = null;
       blk.a.push([0, 'BLOCK'], [5, H()], [330, d.br], [100, 'AcDbEntity'], [8, '0'], [100, 'AcDbBlockBegin'], [2, d.name], [70, '1'], [10, '0.0'], [20, '0.0'], [30, '0.0'], [3, d.name], [1, ''],
         ...out.a, [0, 'ENDBLK'], [5, H()], [330, d.br], [100, 'AcDbEntity'], [8, '0'], [100, 'AcDbBlockEnd']);
     }
@@ -678,6 +691,9 @@ export function writeDxf2004(doc, opts = {}) {
   insertAll(P, ee, out.a);
   const hs = find((p) => p[0] === 9 && p[1] === '$HANDSEED') + 1;
   P[hs][1] = (seed + 1).toString(16).toUpperCase();
+  // u2-3-dxf-yama: kaynak DXF'ten açılan çizim — değişmeyen her şey kaynaktan aynen, yalnız değişen/eklenen/silinen yeniden kodlanır
+  // (uygun değilse ya da hata olursa null → aşağıdaki tam yeniden yazım; neden patchwriter.lastPatchReport'ta)
+  if (marks) { const txt = patchDxf(doc, P, { marks, docBlocks: new Set(used) }); if (txt != null) return txt; }
   return P.map(([c, v]) => `${String(c).padStart(3, ' ')}\r\n${v}`).join('\r\n') + '\r\n';
 }
 
