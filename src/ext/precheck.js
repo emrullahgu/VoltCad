@@ -10,6 +10,7 @@ import { resolveRefs, parseIgnoreStore, mergeIgnoreStores, newIgnoreStore } from
 import { TB_TAGS } from '../titleblock.js';
 import { goTo } from './messages.js';
 import { docState } from './rules.js';
+import { docStamp, stampValid, onDocLoad } from '../docstamp.js';
 import { t, tn } from '../i18n.js';
 
 const KEY = 'precheck';
@@ -20,8 +21,8 @@ const msg = (s, err = false) => { const h = H(); if (h?.app?.message) h.app.mess
 const docName = () => H()?.app?.fileName || model()?.name || '';
 const baseName = (s) => String(s || 'cizim').replace(/\.[^.]+$/, '') || 'cizim';
 
-/** Oturum durumu: son sonuç, süzgeç */
-export const PC = { res: null, ctx: null, filter: 'open', cat: '', profile: 'edas' };
+/** Oturum durumu: son sonuç (stamp: ait olduğu belge yüklemesi), süzgeç; profile: uygulama tercihi, choice: bu çizimde seçilen profil */
+export const PC = { res: null, ctx: null, stamp: null, filter: 'open', cat: '', profile: 'edas', choice: null };
 try { const o = JSON.parse(globalThis.localStorage?.getItem(PREF) || 'null'); if (PROFILE_IDS.includes(o?.profile)) PC.profile = o.profile; } catch { /* yok say */ }
 const savePref = () => { try { globalThis.localStorage?.setItem(PREF, JSON.stringify({ profile: PC.profile })); } catch { /* yok say */ } };
 
@@ -31,11 +32,25 @@ function projectOverrides() {
   const o = P?.ext?.[KEY];
   return o && typeof o === 'object' ? o : {};
 }
+/** Etkin temel profil: bu çizimde listeden seçilen > projede kayıtlı > uygulama tercihi */
+function activeBase() {
+  const ov = projectOverrides();
+  return PC.choice || (PROFILE_IDS.includes(ov.base) ? ov.base : PC.profile);
+}
 /** Etkin profil (temel + projeye özel ayar) */
 export function activeProfile() {
-  const ov = projectOverrides();
-  const base = PROFILE_IDS.includes(ov.base) ? ov.base : PC.profile;
-  return customizeProfile(base, ov.profiles?.[base] || null);
+  const base = activeBase();
+  return customizeProfile(base, projectOverrides().profiles?.[base] || null);
+}
+
+/** Sonuç başka bir çizime aitse (dosya açıldı / yeni çizim) atar */
+function dropStale() {
+  if (PC.res && !stampValid(PC.stamp, model())) PC.res = PC.ctx = PC.stamp = null;
+}
+/** Çizim yüklenince: sonuç, süzgeç ve oturum profili sıfırlanır; sekme, proje verisi de değiştikten sonra yenilenir */
+function onLoad() {
+  PC.res = PC.ctx = PC.stamp = PC.choice = null; PC.cat = '';
+  queueMicrotask(() => { try { refresh(); } catch (err) { console.warn('Ön kontrol sekmesi', err); } });
 }
 
 /** Ön kontrolü çalıştırır (çizimi değiştirmez) */
@@ -53,26 +68,30 @@ export function runNow({ quiet = false } = {}) {
   const res = runPrecheck({ doc: model(), project: P ? { list: P.list || [], source: P.source || null, meta: P.meta || {} } : null, profile: activeProfile(), ignored }, { keepCtx: true });
   PC.ctx = res.ctx; delete res.ctx;
   PC.res = res;
+  PC.stamp = docStamp(model());
+  onDocLoad(model(), onLoad);
   if (!quiet) msg(`${t('Ön kontrol')}: ${statusText(res)}`, res.status === 'blocked');
   refresh();
   return res;
 }
 
+// Dışa aktarma her zaman yeniden denetler: eski bir sonuç ("temiz") güncel durum gibi yazılmaz
 async function exportPdf() {
-  const res = PC.res || runNow({ quiet: true });
+  const res = runNow({ quiet: true });
   if (!res) return;
   const P = H()?.project?.() || {};
   const bytes = await buildPrecheckPdf(res, { project: P.meta?.project || baseName(docName()), file: docName(), user: getSysvar('LOGINNAME', '') || '' });
   await H().saveBlob(`${baseName(docName())}_on_kontrol.pdf`, bytes, 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
 }
 async function exportCsv() {
-  const res = PC.res || runNow({ quiet: true });
+  const res = runNow({ quiet: true });
   if (!res) return;
   await H().saveBlob(`${baseName(docName())}_on_kontrol.csv`, precheckCsv(res), 'text/csv;charset=utf-8', [{ name: 'CSV', extensions: ['csv'] }]);
 }
 
 /** Bulguya git: başvurular tembel tamamlanır (devre → yük sembolleri + güzergâh), sonra MESAJLAR ile aynı seç / yakınlaş */
 function goFinding(f) {
+  if (!stampValid(PC.stamp, model())) { dropStale(); refresh(); return; } // başka çizimin nesne kimlikleri
   try { resolveRefs(f, PC.ctx?.rulesCtx?.() || null); } catch { /* başvuru yok */ }
   try { goTo(f); } catch (err) { msg(err.message, true); }
 }
@@ -95,8 +114,10 @@ function render(el) {
   if (!h0) return;
   const { h } = h0;
   el.textContent = '';
+  onDocLoad(model(), onLoad);
+  dropStale();
   const res = PC.res;
-  const prof = h('select', { title: t('Kontrol profili (uygulama tercihi)'), onchange: (e) => { PC.profile = e.target.value; savePref(); runNow({ quiet: true }); } },
+  const prof = h('select', { title: t('Kontrol profili (uygulama tercihi)'), onchange: (e) => { PC.choice = PC.profile = e.target.value; savePref(); runNow({ quiet: true }); } },
     ...PROFILE_IDS.map((id) => h('option', { value: id, selected: id === activeProfile().id }, t(PROFILES[id].name))));
   const btn = (label, title, onclick, cls = 'btn small') => h('button', { class: cls, type: 'button', title, onclick }, label);
   el.append(
@@ -141,9 +162,10 @@ async function settingsDialog() {
   const h0 = H();
   if (!h0?.project?.()) { msg(t('Pano projesi yok: ayarlar proje verisinde saklanır'), true); return; }
   const { h } = h0;
-  const st = extData(KEY, { base: PC.profile, profiles: {} });
+  // pencere kopya üzerinde çalışır; proje verisine yalnız Kaydet yazar (İptal ayarı oluşturmaz, silmez)
+  const st = structuredClone(projectOverrides());
   if (!st.profiles || typeof st.profiles !== 'object') st.profiles = {};
-  const base = PROFILE_IDS.includes(st.base) ? st.base : PC.profile;
+  const base = activeBase();
   const r = await h0.openDlg((f, resolve, close) => {
     const sel = h('select', {}, ...PROFILE_IDS.map((id) => h('option', { value: id, selected: id === base }, t(PROFILES[id].name))));
     const cur = () => customizeProfile(sel.value, st.profiles[sel.value] || null);
@@ -178,7 +200,7 @@ async function settingsDialog() {
       h('label', {}, t('Çizimde elektrik sembolü varsa zorunlu katmanlar'), layersElec),
       h('label', { class: 'chk' }, calcW, t('Hesap uyarılarını da listele (yalnız hatalar yerine)')),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { st.profiles[sel.value] = undefined; delete st.profiles[sel.value]; fill(); } }, t('Profil varsayılanına dön')),
+        h('button', { class: 'btn', type: 'button', onclick: () => { delete st.profiles[sel.value]; fill(); } }, t('Profil varsayılanına dön')),
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
         h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Kaydet'))));
     fill();
@@ -186,6 +208,8 @@ async function settingsDialog() {
   if (!r) return;
   st.base = r.base;
   st.profiles[r.base] = r.prof;
+  Object.assign(extData(KEY, {}), st);
+  PC.choice = null; // projede kaydedilen temel profil geçerli
   try { h0.saveProject?.(); } catch { /* yok say */ }
   msg(t('Ön kontrol ayarları projeye kaydedildi'));
   runNow({ quiet: true });

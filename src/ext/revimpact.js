@@ -10,6 +10,7 @@ import { revStateOf } from '../revisions.js';
 import { listVersionsFor, loadVersion } from '../versions.js';
 import { ensureUid } from '../uid.js';
 import { _otherFromFile, _versionStore } from './compare.js';
+import { docStamp, stampValid } from '../docstamp.js';
 import { t, tn, numLocale } from '../i18n.js';
 
 const H = () => getHost();
@@ -17,8 +18,8 @@ const model = () => H()?.modelDoc || H()?.doc || null;
 const msg = (s, err = false) => { const h = H(); if (h?.app?.message) h.app.message(s, err); else h?.toast?.(s, err); };
 const docName = () => H()?.app?.fileName || model()?.name || '';
 const baseName = (s) => String(s || 'cizim').replace(/\.[^.]+$/, '') || 'cizim';
-/** Son sonuç (oturumluk; PDF / CSV yeniden yazılabilsin) */
-export const RI = { last: null, meta: null };
+/** Son sonuç (oturumluk; PDF / CSV yeniden yazılabilsin). stamp: sonucun ait olduğu belge yüklemesi, file: o belgenin adı */
+export const RI = { last: null, meta: null, stamp: null, file: '' };
 
 async function pickFile() {
   const dk = typeof window !== 'undefined' ? window.desktop : null;
@@ -100,26 +101,33 @@ async function run() {
     }
     newSide = r.neu.kind === 'version' ? await sideFromVersion(versions.find((m) => m.id === r.neu.id)) : currentSide();
   } catch (err) { console.error(err); msg(t('Revizyon okunamadı: {msg}', { msg: err.message }), true); return; }
-  if (!oldSide.project && newSide.project) msg(t('Eski revizyonda pano projesi yok: pano ve metraj farkı yalnız yeni tarafı gösterir'));
   const revs = revStateOf(model()).list;
-  const meta = { old: oldSide.name, new: newSide.name, project: newSide.project?.meta?.project || baseName(docName()), user: getSysvar('LOGINNAME', '') || '', revNew: revs.length ? revs[revs.length - 1].rev : '' };
+  const meta = { old: oldSide.name, new: newSide.name, project: newSide.project?.meta?.project || baseName(docName()), user: getSysvar('LOGINNAME', '') || '', at: Date.now(), revNew: revs.length ? revs[revs.length - 1].rev : '' };
   let imp;
   try {
     imp = revisionImpact({ old: oldSide, new: newSide, cost: r.prices ? newSide.cost : null, meta });
   } catch (err) { console.error(err); msg(t('Revizyon etkisi hesaplanamadı: {msg}', { msg: err.message }), true); return; }
-  RI.last = imp; RI.meta = meta;
+  RI.last = imp; RI.meta = meta; RI.stamp = docStamp(model()); RI.file = baseName(docName());
   msg(t('Revizyon etkisi: {s}', { s: imp.summary }));
   await resultDialog(imp, meta);
 }
 
-async function exportPdf(imp = RI.last, meta = RI.meta) {
-  if (!imp) { msg(t('Önce revizyon etki raporunu çalıştırın (REVETKI)'), true); return; }
-  const bytes = await buildRevImpactPdf(imp, meta || {});
-  await H().saveBlob(`${baseName(docName())}_revizyon_etki.pdf`, bytes, 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
+/** Son sonuç geçerli çizime mi ait? Başka çizim açıldıysa eski rapor onun adıyla yazılmaz */
+function lastValid() {
+  if (RI.last && stampValid(RI.stamp, model())) return true;
+  RI.last = RI.meta = RI.stamp = null;
+  msg(t('Önce revizyon etki raporunu çalıştırın (REVETKI)'), true);
+  return false;
 }
-async function exportCsv(imp = RI.last) {
-  if (!imp) { msg(t('Önce revizyon etki raporunu çalıştırın (REVETKI)'), true); return; }
-  await H().saveBlob(`${baseName(docName())}_revizyon_etki.csv`, impactCsv(imp), 'text/csv;charset=utf-8', [{ name: 'CSV', extensions: ['csv'] }]);
+async function exportPdf() {
+  if (!lastValid()) return;
+  const file = RI.file;
+  const bytes = await buildRevImpactPdf(RI.last, RI.meta || {});
+  await H().saveBlob(`${file}_revizyon_etki.pdf`, bytes, 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
+}
+async function exportCsv() {
+  if (!lastValid()) return;
+  await H().saveBlob(`${RI.file}_revizyon_etki.csv`, impactCsv(RI.last), 'text/csv;charset=utf-8', [{ name: 'CSV', extensions: ['csv'] }]);
 }
 
 /** Sonuç penceresi */
@@ -155,8 +163,8 @@ async function resultDialog(imp, meta) {
         h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve('pdf'); close(); } }, t('PDF rapor'))));
   });
   try {
-    if (act === 'pdf') await exportPdf(imp, meta);
-    else if (act === 'csv') await exportCsv(imp);
+    if (act === 'pdf') await exportPdf();
+    else if (act === 'csv') await exportCsv();
   } catch (err) { msg(t('Rapor yazılamadı: {msg}', { msg: err.message }), true); }
 }
 

@@ -217,7 +217,6 @@
   "Metraj farkı MALIYET (keşif / maliyet) fiyat eşlemesiyle tutara çevrilir": "The quantity difference is converted to an amount with the MALIYET (cost estimate) price mapping",
   "Keşif farkını tutar olarak hesapla (MALIYET fiyatları)": "Calculate the cost difference as an amount (MALIYET prices)",
   "Revizyon okunamadı: {msg}": "Revision could not be read: {msg}",
-  "Eski revizyonda pano projesi yok: pano ve metraj farkı yalnız yeni tarafı gösterir": "The old revision has no panel project: panel and quantity differences show only the new side",
   "Revizyon etkisi hesaplanamadı: {msg}": "Revision impact could not be calculated: {msg}",
   "Revizyon etkisi: {s}": "Revision impact: {s}",
   "Önce revizyon etki raporunu çalıştırın (REVETKI)": "Run the revision impact report first (REVETKI)",
@@ -256,5 +255,11 @@
   "Hesap uyarılarını da listele (yalnız hatalar yerine)": "Also list calculation warnings (not only errors)",
   "Profil varsayılanına dön": "Back to profile default",
   "Ön kontrol ayarları projeye kaydedildi": "Pre-check settings saved to the project",
-  "Onaya göndermeden ön kontrol (antet, devre, hesap, katman, ölçek)…": "Pre-submission check (title block, circuits, calculations, layers, scale)…"
+  "Onaya göndermeden ön kontrol (antet, devre, hesap, katman, ölçek)…": "Pre-submission check (title block, circuits, calculations, layers, scale)…",
+  "Pafta \"{s}\": antet yok (VC_ANTET ya da PROJE / PAFTA_NO / ÖLÇEK öznitelikli blok)": "Sheet \"{s}\": no title block (VC_ANTET or a block with PROJE / PAFTA_NO / ÖLÇEK attributes)",
+  "Eski revizyonda pano projesi yok (DWG / DXF): pano, yük, uygunsuzluk ve cetvel metrajı karşılaştırılmadı": "The old revision has no panel project (DWG / DXF): panels, loads, violations and schedule quantities were not compared",
+  "Yeni revizyonda pano projesi yok: pano, yük, uygunsuzluk ve cetvel metrajı karşılaştırılmadı": "The new revision has no panel project: panels, loads, violations and schedule quantities were not compared",
+  "{panel}/{no}: In {a} → {b} A (otomatik)": "{panel}/{no}: In {a} → {b} A (automatic)",
+  "Çizimde fark bulunmadı; pano verisi karşılaştırılmadı.": "No difference in the drawing; panel data was not compared.",
+  "pano verisi karşılaştırılmadı": "panel data not compared"
 }

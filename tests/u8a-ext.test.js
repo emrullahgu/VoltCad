@@ -8,7 +8,7 @@ import { newPanel } from '../src/panel.js';
 import { saveVersion } from '../src/versions.js';
 import { ensureUid } from '../src/uid.js';
 import { RI, _run } from '../src/ext/revimpact.js';
-import { PC, runNow, _render } from '../src/ext/precheck.js';
+import { PC, runNow, _render, _settingsDialog } from '../src/ext/precheck.js';
 import { _versionStore } from '../src/ext/compare.js';
 
 /** Sahte DOM: öznitelikler düğüme de kopyalanır (checked / value okunabilsin) */
@@ -44,7 +44,7 @@ function setup(project) {
       build(f, resolve, () => {});
       dialogs.push(f);
       const re = choose.shift();
-      if (re) { const b = findButton(f, re); assert.ok(b, `düğme ${re}`); b.attrs.onclick(); }
+      for (const x of [re].flat().filter(Boolean)) { const b = findButton(f, x); assert.ok(b, `düğme ${x}`); b.attrs.onclick(); }
     }),
     project: () => project, saveProject() {}, saveBlob: async (...a) => { saved.push(a); return a[0]; },
   };
@@ -111,4 +111,87 @@ test('ONKONTROLAYAR: proje ayarı kaydedilir ve profile uygulanır', async () =>
   await waitFor(() => !!project.ext?.precheck);
   assert.ok(project.ext?.precheck, 'ayar proje verisinde');
   assert.ok(project.ext.precheck.profiles[project.ext.precheck.base].titleRequired.length > 0);
+});
+
+test('REVETKIPDF: başka çizim açıldıktan sonra eski rapor yazılmaz', async () => {
+  const S = setup({ list: [newPanel()], meta: {} });
+  S.H.app.fileName = 'A.dwg'; // önceki testin sürümleri listeye girmesin
+  const store = await _versionStore();
+  await saveVersion(store, S.doc.toNative(), { name: 'Rev 0', docKey: ensureUid(S.doc), fileName: 'A.dwg' });
+  S.choose.push(/^Karşılaştır$/, /^Kapat$/);
+  await _run();
+  assert.ok(RI.last);
+  assert.ok(RI.last.warnings.some((w) => /pano projesi yok/.test(w)), 'pano verisi olmayan sürüm: uyarı sonuçta');
+  registry.actions.revimpactpdf();
+  await waitFor(() => S.saved.length > 0);
+  assert.equal(S.saved[0][0], 'A_revizyon_etki.pdf');
+  // aynı belge nesnesine başka dosya yüklenir (uygulamadaki gibi)
+  S.doc.loadNative(new CadDocument().toNative(), 'B.vcad'); S.H.app.fileName = 'B.vcad';
+  registry.actions.revimpactpdf();
+  await waitFor(() => S.msgs.some((m) => /Önce revizyon etki/.test(m)));
+  assert.ok(S.msgs.some((m) => /Önce revizyon etki/.test(m)));
+  assert.equal(S.saved.length, 1);
+  assert.equal(RI.last, null);
+});
+
+test('ONKONTROLPDF: her zaman güncel çizimi denetler; çizim değişince eski bulgular atılır', async () => {
+  const p = newPanel(); p.circuits[0].desc = '';
+  const project = { list: [p], meta: {} };
+  const S = setup(project);
+  registry.actions.precheck();
+  const el = h('div');
+  _render(el);
+  const old = PC.res;
+  assert.ok(old.items.some((f) => f.code === 'PRE.CIR.LABEL'));
+  // aynı çizimde düzenleme: dışa aktarma yeniden denetler
+  p.circuits[0].desc = 'Salon';
+  registry.actions.precheckpdf();
+  await waitFor(() => S.saved.length > 0);
+  assert.notEqual(PC.res, old);
+  assert.ok(!PC.res.items.some((f) => f.code === 'PRE.CIR.LABEL'));
+  // başka çizim: sonuç ve sekme temizlenir
+  S.doc.loadNative(new CadDocument().toNative(), 'B.vcad'); S.H.app.fileName = 'B.vcad';
+  assert.equal(PC.res, null);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.match(textOf(el), /Projeyi onaya göndermeden önce/);
+  registry.actions.precheckpdf();
+  await waitFor(() => S.saved.length > 1);
+  assert.equal(S.saved[1][0], 'B_on_kontrol.pdf');
+  assert.ok(PC.res && PC.res !== old);
+});
+
+test('profil listesi projedeki temel profile rağmen çalışır; yeni çizimde proje profili geçerli olur', () => {
+  const project = { list: [newPanel()], meta: {}, ext: { precheck: { base: 'edas', profiles: {} } } };
+  const S = setup(project);
+  PC.choice = null;
+  const el = h('div');
+  _render(el);
+  const find = (n) => (n?.tag === 'select' ? n : (n?.kids || []).map(find).find(Boolean));
+  assert.equal(find(el).value, 'edas');
+  find(el).attrs.onchange({ target: { value: 'belediye' } });
+  assert.equal(PC.res.profile.id, 'belediye');
+  _render(el);
+  assert.equal(find(el).value, 'belediye');
+  assert.equal(project.ext.precheck.base, 'edas', 'proje verisi değişmez');
+  S.doc.loadNative(new CadDocument().toNative(), 'B.vcad');
+  assert.equal(runNow({ quiet: true }).profile.id, 'edas');
+});
+
+test('ONKONTROLAYAR: İptal proje verisini oluşturmaz, "varsayılana dön" + İptal ayarı silmez; Kaydet uygular', async () => {
+  const empty = { list: [newPanel()], meta: {} };
+  let S = setup(empty);
+  S.choose.push(/^İptal$/);
+  await _settingsDialog();
+  assert.equal(empty.ext, undefined);
+  const project = { list: [newPanel()], meta: {}, ext: { precheck: { base: 'edas', profiles: { edas: { titleRequired: ['PROJE'], layers: ['OFIS'] } } } } };
+  const before = JSON.stringify(project);
+  S = setup(project);
+  PC.choice = null;
+  S.choose.push([/varsayılanına dön/, /^İptal$/]);
+  await _settingsDialog();
+  assert.equal(JSON.stringify(project), before);
+  S.choose.push([/varsayılanına dön/, /^Kaydet$/]);
+  await _settingsDialog();
+  assert.ok(project.ext.precheck.profiles.edas.titleRequired.length > 1);
+  assert.ok(!project.ext.precheck.profiles.edas.layers.includes('OFIS'));
 });

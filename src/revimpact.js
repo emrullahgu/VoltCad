@@ -80,8 +80,11 @@ export const PANEL_CALCS = Object.freeze({
   groundTemp: ['iz', 'prot', 'report'], ksoil: ['iz', 'prot', 'report'], kgBuried: ['iz', 'prot', 'report'],
   limit: ['vd', 'report'], limitLight: ['vd', 'report'], limitSocket: ['vd', 'report'], limitMotor: ['vd', 'report'], limitTotal: ['vd', 'report'],
 });
-/** Devre / pano eklenip kaldırılınca etkilenen hesaplar */
-const ROW_ADD_CALCS = ['panel', 'demand', 'balance', 'sel', 'singleline', 'boq', 'cost', 'report'];
+/** Devre kaldırılınca etkilenen hesaplar (vd: besleme yükü ve Σ%e değişir) */
+const ROW_DEL_CALCS = ['panel', 'demand', 'vd', 'balance', 'sel', 'singleline', 'boq', 'cost', 'report'];
+/** Devre eklenince: ayrıca yeni devrenin kendi denetimleri (kesit, koruma, Zs; KAK'lıysa KAK, motorsa kalkış) */
+export const rowAddCalcs = (r) => [...ROW_DEL_CALCS, 'iz', 'prot', 'loop', ...(r?.rcd ? ['rcd'] : []), ...(r?.kind === 'motor' ? ['motor'] : [])];
+/** Pano eklenip kaldırılınca etkilenen hesaplar */
 const PANEL_ADD_CALCS = ['panel', 'demand', 'vd', 'iz', 'prot', 'loop', 'sc', 'sel', 'singleline', 'boq', 'cost', 'report'];
 
 /** Çizim katmanı kuralları: katman adı (büyük harf, Türkçe harfler sadeleştirilmiş) → hesaplar */
@@ -163,6 +166,14 @@ const changedNum = (a, b, tol = 1e-3) => (a == null) !== (b == null) || (a != nu
 
 const pathHead = (k) => String(k).split('.')[0];
 const calcsForCircuitField = (f) => FIELD_CALCS[f] || ['panel', 'report'];
+/** İç kayıt alanı (ör. AUTODEVRE'nin row._autoDesc'i): mühendislik verisi değildir, farka girmez */
+const isInternal = (f) => pathHead(f).startsWith('_');
+/** Pano farkı, iç kayıt alanları atılmış (geriye fark kalmayan pano listeden düşer) */
+function panelChanges(listN, listO) {
+  return comparePanels(listN, listO)
+    .map((d) => ({ ...d, props: d.props.filter((p) => !isInternal(p.key)), rows: { ...d.rows, changed: d.rows.changed.filter((c) => !isInternal(c.field)) } }))
+    .filter((d) => d.kind !== 'modified' || d.props.length || d.rows.added.length || d.rows.deleted.length || d.rows.changed.length);
+}
 const calcsForPanelField = (f) => PANEL_CALCS[pathHead(f)] || ['panel', 'report'];
 
 /** Gerekçe toplayıcı: calc → [{text, panel, circuit}] (yinelenen metin bir kez) */
@@ -202,9 +213,14 @@ export function revisionImpact(input = {}, opts = {}) {
   const t0 = Date.now();
   const O = input.old || {}, N = input.new || {};
   const projO = O.project || null, projN = N.project || null;
-  const listO = panelList(projO), listN = panelList(projN);
   const redo = makeRedo();
   const warnings = [];
+  // Pano projesi yalnız bir tarafta varsa (ör. eski revizyon DWG / DXF) karşılaştırma yapılamaz: tüm tesisat "eklendi" görünürdü.
+  // Boş pano listesi ({list: []}) "proje yok" değildir: orada panolar gerçekten eklenmiştir.
+  const panelsSkipped = !projO !== !projN;
+  if (panelsSkipped) warnings.push(projN ? tOut('Eski revizyonda pano projesi yok (DWG / DXF): pano, yük, uygunsuzluk ve cetvel metrajı karşılaştırılmadı')
+    : tOut('Yeni revizyonda pano projesi yok: pano, yük, uygunsuzluk ve cetvel metrajı karşılaştırılmadı'));
+  const listO = panelsSkipped ? [] : panelList(projO), listN = panelsSkipped ? [] : panelList(projN);
 
   // ---- çizim farkı
   let drawing = null;
@@ -236,7 +252,7 @@ export function revisionImpact(input = {}, opts = {}) {
   const cO = safeCompute(listO, projO?.source || null), cN = safeCompute(listN, projN?.source || null);
   if (cO.error) warnings.push(tOut('Eski revizyonda pano hesabı yapılamadı: {msg}', { msg: cO.error }));
   if (cN.error) warnings.push(tOut('Yeni revizyonda pano hesabı yapılamadı: {msg}', { msg: cN.error }));
-  const pdiff = comparePanels(listN, listO);
+  const pdiff = panelChanges(listN, listO);
   const byNameO = new Map(listO.map((p) => [String(p.name), p])), byNameN = new Map(listN.map((p) => [String(p.name), p]));
   const panels = [], cables = [];
   for (const d of pdiff) {
@@ -254,8 +270,8 @@ export function revisionImpact(input = {}, opts = {}) {
         if (String(a.cable ?? '') !== String(b.cable ?? '') || fin(a.S) !== fin(b.S)) cables.push({ panel: name, circuit: null, desc: tOut('Besleme hattı'), from: a.cable || (a.S != null ? `${a.S} mm²` : ''), to: b.cable || (b.S != null ? `${b.S} mm²` : ''), Sfrom: fin(a.S), Sto: fin(b.S), dir: sectionDir(a.S, b.S), feeder: true });
       }
     }
-    for (const r of d.rows.added) redo.add(ROW_ADD_CALCS, tOut('{panel}/{no}: devre eklendi ({desc}, {P} kW)', { panel: name, no: r.no ?? '?', desc: r.desc || '—', P: fmtNum(fin(r.P)) }), { panel: name, circuit: r.no });
-    for (const r of d.rows.deleted) redo.add(ROW_ADD_CALCS, tOut('{panel}/{no}: devre kaldırıldı ({desc}, {P} kW)', { panel: name, no: r.no ?? '?', desc: r.desc || '—', P: fmtNum(fin(r.P)) }), { panel: name, circuit: r.no });
+    for (const r of d.rows.added) redo.add(rowAddCalcs(r), tOut('{panel}/{no}: devre eklendi ({desc}, {P} kW)', { panel: name, no: r.no ?? '?', desc: r.desc || '—', P: fmtNum(fin(r.P)) }), { panel: name, circuit: r.no });
+    for (const r of d.rows.deleted) redo.add(ROW_DEL_CALCS, tOut('{panel}/{no}: devre kaldırıldı ({desc}, {P} kW)', { panel: name, no: r.no ?? '?', desc: r.desc || '—', P: fmtNum(fin(r.P)) }), { panel: name, circuit: r.no });
     // değişen satırlar: alan → hesap; kablo listesi
     const byNo = new Map();
     for (const c of d.rows.changed) { if (!byNo.has(c.no)) byNo.set(c.no, []); byNo.get(c.no).push(c); }
@@ -287,6 +303,19 @@ export function revisionImpact(input = {}, opts = {}) {
     redo.add(['vd', 'sc', 'loop', 'report'], tOut('{panel}: cetvel aynı, sonuçları üst pano / kaynak değişikliğiyle değişti', { panel: name }), { panel: name });
   }
 
+  // otomatik seçilen sigorta (In = 0) değiştiyse: cetvelde In alanı aynı kalır ama Zs sınırı, koruma ve seçicilik değişir
+  for (const pn of listN) {
+    const name = String(pn.name), rowsO = cO.res?.get?.(name)?.rows;
+    if (!rowsO) continue;
+    const typed = new Set((pdiff.find((d) => String(d.name) === name)?.rows.changed || []).filter((c) => c.field === 'In').map((c) => String(c.no)));
+    for (const row of cN.res?.get?.(name)?.rows || []) {
+      if (row.virtual || typed.has(String(row.no))) continue;
+      const old = rowsO.find((x) => !x.virtual && String(x.no) === String(row.no));
+      if (!old || fin(old.InUsed) === fin(row.InUsed)) continue;
+      redo.add(FIELD_CALCS.In, tOut('{panel}/{no}: In {a} → {b} A (otomatik)', { panel: name, no: row.no, a: fmtNum(fin(old.InUsed), 0), b: fmtNum(fin(row.InUsed), 0) }), { panel: name, circuit: row.no });
+    }
+  }
+
   // yük değişince kesiti yetersiz kalan devreler (yeni revizyonda S < Sgerekli)
   const undersized = [];
   for (const pn of listN) {
@@ -315,7 +344,7 @@ export function revisionImpact(input = {}, opts = {}) {
     }
     return { panels: list.length, circuits: n, Pinst: r3(Pinst), Pt: r3(Pt) };
   };
-  const loads = { before: totals(listO, cO), after: totals(listN, cN) };
+  const loads = panelsSkipped ? { before: null, after: null } : { before: totals(listO, cO), after: totals(listN, cN) };
   if (loads.before && loads.after) {
     loads.dPinst = r3(loads.after.Pinst - loads.before.Pinst);
     loads.dPt = r3(loads.after.Pt - loads.before.Pt);
@@ -327,10 +356,16 @@ export function revisionImpact(input = {}, opts = {}) {
   try {
     const cs = normalizeCost(input.cost ? JSON.parse(JSON.stringify(input.cost)) : null);
     const qo = { nested: cs.nested, linear: cs.linear, linearRules: cs.linearRules, extra: cs.extra };
-    const qO = costQuantities(listO, O.doc || null, projO?.source || null, qo);
-    const qN = costQuantities(listN, N.doc || null, projN?.source || null, qo);
+    const bothDocs = !!(O.doc && N.doc); // çizim yalnız bir taraftaysa sembol / kanal metrajı da karşılaştırılamaz
+    const qO = costQuantities(listO, bothDocs ? O.doc : null, projO?.source || null, qo);
+    const qN = costQuantities(listN, bothDocs ? N.doc : null, projN?.source || null, qo);
     let prices = input.prices instanceof Map ? new Map(input.prices) : new Map();
-    if (input.cost) { const cost = computeCost(qN.rows, cs); for (const [k, v] of pricesFromCost(cost)) if (!prices.has(k)) prices.set(k, v); }
+    if (input.cost) {
+      // yalnız eski revizyonda olan kalemler (kablo tipi değişti, devre kalktı) de fiyatlanır; yoksa eski tutar eksik kalırdı
+      const inNew = new Set(qN.rows.map((r) => r.key));
+      const cost = computeCost([...qN.rows, ...qO.rows.filter((r) => !inNew.has(r.key))], cs);
+      for (const [k, v] of pricesFromCost(cost)) if (!prices.has(k)) prices.set(k, v);
+    }
     boq = quantityDiff(qO.rows, qN.rows, { prices });
     boq.currency = cs.currency || '';
     boq.issues = [...new Set([...(qO.issues || []), ...(qN.issues || [])])].slice(0, 20);
@@ -360,7 +395,7 @@ export function revisionImpact(input = {}, opts = {}) {
   const out = {
     format: REVIMPACT_FORMAT, version: REVIMPACT_VERSION,
     meta: { ...(input.meta || {}) },
-    drawing, panels, cables, undersized, loads, boq, findings,
+    drawing, panelsSkipped, panels, cables, undersized, loads, boq, findings,
     redo: redo.list(), warnings,
     ms: 0,
   };
@@ -376,7 +411,7 @@ export function hasChanges(imp) {
 
 /** Tek satırlık özet (rapor dili) */
 export function impactSummary(imp) {
-  if (!hasChanges(imp)) return tOut('İki revizyon arasında fark bulunmadı.');
+  if (!hasChanges(imp)) return imp?.panelsSkipped ? tOut('Çizimde fark bulunmadı; pano verisi karşılaştırılmadı.') : tOut('İki revizyon arasında fark bulunmadı.');
   const parts = [];
   if (imp.drawing?.total) parts.push(tOut('{n} çizim nesnesi değişti', { n: imp.drawing.total }));
   const np = imp.panels.filter((p) => p.kind !== 'result').length;
@@ -389,6 +424,7 @@ export function impactSummary(imp) {
   if (imp.boq?.totals?.pct != null && Math.abs(imp.boq.totals.d) > 0.005) parts.push(tOut('keşif {sign}{d} {cur} (%{pct})', { sign: imp.boq.totals.d > 0 ? '+' : '', d: fmtNum(imp.boq.totals.d), cur: imp.boq.currency || '', pct: fmtNum(imp.boq.totals.pct) }));
   const nRedo = imp.redo.filter((r) => r.id !== 'sheets').length;
   if (nRedo) parts.push(tOut('{n} hesap / rapor yenilenmeli', { n: nRedo }));
+  if (imp.panelsSkipped) parts.push(tOut('pano verisi karşılaştırılmadı'));
   return parts.join(' · ') + '.';
 }
 

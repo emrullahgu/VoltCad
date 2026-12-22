@@ -9,6 +9,7 @@ import {
 } from '../src/revimpact.js';
 import { buildRevImpactPdf } from '../src/revimpactreport.js';
 import { registry } from '../src/ext-api.js';
+import { defaultState } from '../src/boqcost.js';
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const line = (x, y, layer = '0') => ({ type: 'LINE', layer, startPoint: { x, y, z: 0 }, endPoint: { x: x + 10, y, z: 0 } });
@@ -127,6 +128,81 @@ test('metraj farkı fiyatla tutara çevrilir (hazır fiyat haritası)', () => {
   assert.equal(imp.boq.totals.d, 250);
   assert.ok(reasonsOf(imp, 'cost').length);
   assert.match(imp.summary, /keşif \+250/);
+});
+
+/** Gerçek MALIYET durumu: NYM 3x2,5 = 10 TL/m, NYM 3x4 = 15 TL/m */
+function costState() {
+  const st = defaultState();
+  st.lists = [{ id: 'l1', name: 'Deneme', currency: st.currency, items: [
+    { poz: 'K25', desc: 'NYM 3x2,5', unit: 'm', price: 10, currency: st.currency }, { poz: 'K40', desc: 'NYM 3x4', unit: 'm', price: 15, currency: st.currency }] }];
+  st.map = { 'Kablolar|NYM 3x2,5': { poz: 'K25' }, 'Kablolar|NYM 3x4': { poz: 'K40' } };
+  return st;
+}
+const onlyCircuit2 = () => { const p = newPanel(); p.circuits = [p.circuits[1]]; return p; };
+
+test('keşif farkı: kablo tipi değişince eski kalem de fiyatlanır (250 → 375)', () => {
+  const a = onlyCircuit2(), b = clone(a);
+  b.circuits[0].cable = 'NYM 3x4'; b.circuits[0].S = 4;
+  const imp = revisionImpact({ old: { project: { list: [a] } }, new: { project: { list: [b] } }, cost: costState() });
+  assert.deepEqual([imp.boq.totals.old, imp.boq.totals.new, imp.boq.totals.d, imp.boq.totals.pct], [250, 375, 125, 50]);
+});
+
+test('keşif farkı: kaldırılan devre tutarı düşürür (250 → 0)', () => {
+  const a = onlyCircuit2(), b = clone(a);
+  b.circuits = [];
+  const imp = revisionImpact({ old: { project: { list: [a] } }, new: { project: { list: [b] } }, cost: costState() });
+  assert.deepEqual([imp.boq.totals.old, imp.boq.totals.new, imp.boq.totals.d, imp.boq.totals.pct], [250, 0, -250, -100]);
+  assert.ok(redoIds(imp).includes('vd'), 'besleme yükü ve Σ%e değişir');
+});
+
+test('eklenen devre: gerilim düşümü, Iz, koruma, Zs; KAK / motor yalnız gerekince', () => {
+  const a = newPanel(), b = clone(a);
+  const c = { no: '5', desc: 'Priz 2', kind: 'priz', phase: 'L1', P: 2, cos: 0.9, L: 20, cable: 'NYM 3x2,5', S: 2.5, curve: 'B', In: 0, rcd: true, rcdIdn: 30, rcdType: 'A' };
+  b.circuits.push(c);
+  const has5 = (imp, id) => reasonsOf(imp, id).some((r) => r.circuit === '5');
+  let imp = revisionImpact({ old: { project: { list: [a] } }, new: { project: { list: [b] } } });
+  for (const id of ['vd', 'iz', 'prot', 'loop', 'rcd']) assert.ok(has5(imp, id), id);
+  assert.ok(!has5(imp, 'motor'));
+  Object.assign(c, { kind: 'motor', rcd: false });
+  imp = revisionImpact({ old: { project: { list: [a] } }, new: { project: { list: [b] } } });
+  assert.ok(has5(imp, 'motor'));
+  assert.ok(!has5(imp, 'rcd'));
+});
+
+test('otomatik sigorta (In = 0) büyüyünce Zs, koruma ve seçicilik yenilenir', () => {
+  const a = newPanel(), b = clone(a);
+  assert.equal(a.circuits[1].In, 0);
+  b.circuits[1].P = 5;
+  const imp = revisionImpact({ old: { project: { list: [a] } }, new: { project: { list: [b] } } });
+  for (const id of ['loop', 'prot', 'sel']) assert.ok(reasonsOf(imp, id).some((r) => r.circuit === '2' && /In 10 → 25 A \(otomatik\)/.test(r.text)), id + JSON.stringify(reasonsOf(imp, id)));
+});
+
+test('eski revizyonda pano projesi yoksa (DWG / DXF) tesisat "eklendi" sayılmaz, uyarı rapora girer', async () => {
+  const d1 = docWith([line(0, 0)]), d2 = docWith([line(0, 0), line(0, 40)]);
+  const imp = revisionImpact({ old: { doc: d1, project: null }, new: { doc: d2, project: { list: [newPanel()] } }, cost: costState() });
+  assert.equal(imp.panels.length, 0);
+  assert.equal(imp.loads.after, null);
+  assert.equal(imp.findings, null);
+  assert.equal(imp.boq.rows.length, 0);
+  assert.ok(imp.warnings.some((w) => /pano projesi yok/.test(w)));
+  assert.deepEqual(redoIds(imp), ['sheets']);
+  assert.match(imp.summary, /1 çizim nesnesi.*pano verisi karşılaştırılmadı/);
+  assert.ok((await buildRevImpactPdf(imp, {})).length > 1000);
+  // boş liste "proje yok" değildir: panolar gerçekten eklendi
+  const e = revisionImpact({ old: { project: { list: [] } }, new: { project: { list: [newPanel()] } } });
+  assert.ok(e.panels.some((p) => p.kind === 'added'));
+});
+
+test('iç kayıt alanları (_autoDesc) farka ve gerekçelere girmez', () => {
+  const a = newPanel(), b = clone(a);
+  b.circuits[0]._autoDesc = '3 armatür'; b._x = 1;
+  let imp = revisionImpact({ old: { project: { list: [a] } }, new: { project: { list: [b] } } });
+  assert.equal(hasChanges(imp), false);
+  assert.deepEqual(imp.redo, []);
+  b.circuits[0].L = 30;
+  imp = revisionImpact({ old: { project: { list: [a] } }, new: { project: { list: [b] } } });
+  assert.deepEqual(imp.panels[0].rows.changed.map((c) => c.field), ['L']);
+  assert.ok(!JSON.stringify(imp.redo).includes('_autoDesc'));
 });
 
 test('hesap kataloğu ve eşlemeler tutarlı', () => {

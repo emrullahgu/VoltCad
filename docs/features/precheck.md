@@ -21,16 +21,18 @@ KURALDENETIM ile aynı bulgular), çizim ↔ cetvel uyumu `src/autocircuit.js au
 | Komut | Takma adlar | İş |
 |---|---|---|
 | `PRECHECK` | `ONKONTROL`, `ÖNKONTROL`, `ONAYKONTROL` | "Ön kontrol" sekmesini açar ve kontrolü çalıştırır. |
-| `PRECHECKPDF` | `ONKONTROLPDF` | Ön kontrol raporunu PDF olarak yazar. |
+| `PRECHECKPDF` | `ONKONTROLPDF` | Kontrolü yeniden çalıştırır ve raporu PDF olarak yazar. |
 | `PRECHECKSET` | `ONKONTROLAYAR` | Bu projeye özel profil ayarı (zorunlu / önerilen antet alanları, zorunlu katmanlar, hesap uyarıları). |
 
 `ONKONTROL` ve `ONKONTROLPDF` çizimi değiştirmez (inceleme modunda çalışır). Seçilen profil uygulama tercihidir (tarayıcıda
-saklanır). `ONKONTROLAYAR` proje verisine (`project.ext.precheck`) yazar, inceleme modunda yasaktır.
+saklanır). Projede kayıtlı temel profil varsa açılışta o geçerlidir; listeden yapılan seçim çizim açık kaldıkça önceliklidir.
+`ONKONTROLAYAR` yalnız Kaydet ile proje verisine (`project.ext.precheck`) yazar, inceleme modunda yasaktır.
 
 ## Sekme
 Profil seçimi, "Kontrol et", PDF, CSV ve Ayarlar düğmeleri; durum satırı (hazır / uyarılar var / hata var); kategori kategori
 kontrol listesi (uygun / hata / uyarı / bilgi / uygulanmadı / kapalı; tıklanınca o maddenin bulguları süzülür); bulgu listesi.
 Bulguya tıklamak ilgili nesneleri seçer ve yakınlaştırır (MESAJLAR ile aynı yol; devre bulgularında yük sembolleri ve güzergâh).
+PDF ve CSV her zaman güncel çizimi yeniden denetler; başka çizim açılınca eski bulgular silinir.
 MESAJLAR'da yok sayılan hesap bulguları ön kontrolde de atlanır.
 
 ## Profiller
@@ -45,7 +47,7 @@ MESAJLAR'da yok sayılan hesap bulguları ön kontrolde de atlanır.
 ## Maddeler
 | Kod | Kategori | Kontrol | Varsayılan şiddet |
 |---|---|---|---|
-| `PRE.TB.NONE` | Antet | Paftalarda antet var (VC_ANTET ya da PROJE / PAFTA_NO / OLCEK gibi en az 3 antet özniteliği taşıyan blok: DWG'den gelen antetler) | hata (genel: uyarı) |
+| `PRE.TB.NONE` | Antet | Her paftada antet var, eksik paftalar adıyla listelenir; pafta yoksa model alanına bakılır (VC_ANTET ya da PROJE / PAFTA_NO / OLCEK gibi en az 3 antet özniteliği taşıyan blok: DWG'den gelen antetler) | hata (genel: uyarı) |
 | `PRE.TB.FIELD` | Antet | Zorunlu alan boşsa hata, önerilen alan boşsa uyarı | hata |
 | `PRE.TB.SHEETNO` | Antet | Pafta numaraları tekil | uyarı |
 | `PRE.TB.REV` | Antet | Antetteki REV. son REVIZYON kaydıyla aynı | uyarı |
@@ -61,7 +63,7 @@ MESAJLAR'da yok sayılan hesap bulguları ön kontrolde de atlanır.
 | `PRE.LAY.ZERO` | Katmanlar | 0 katmanında model nesnesi | bilgi |
 | `PRE.UNIT` | Ölçek / birim | Çizim birimi tanımlı (birimsiz: hata) ve profilin izin verdiği birim | hata |
 | `PRE.SHEETS` | Ölçek / birim | Pafta var (profil zorunlu tutuyorsa hata); her paftada görünüm penceresi | uyarı |
-| `PRE.SCALE` | Ölçek / birim | Pencere ölçeği standart (ölçek listesi); antetteki ÖLÇEK pencereyle aynı | uyarı |
+| `PRE.SCALE` | Ölçek / birim | Pencere ölçeği standart (ölçek listesi); antetteki ÖLÇEK'te yazan her ölçek paftadaki bir pencerede var (serbest metin atlanır) | uyarı |
 | `PRE.PRJ.META` | Proje | Proje bilgileri (proje adı, yer, yapı sahibi, müellif) | bilgi (edas: uyarı) |
 | `PRE.PRJ.NOPANEL` | Proje | Çizimde yük sembolü var ama pano cetveli yok | uyarı (edas: hata) |
 

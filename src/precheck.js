@@ -16,7 +16,7 @@ import { getAttr, symbolInfo, LINYE_LAYER } from './electrical.js';
 import { TB_NAME, TB_TAGS, TB_LAYER, scaleText } from './titleblock.js';
 import { revStateOf } from './revisions.js';
 import { unitToMeter } from './calc.js';
-import { parseScale, scaleN, DEFAULT_SCALES } from './scalelist.js';
+import { scaleN, DEFAULT_SCALES } from './scalelist.js';
 import { validUid } from './uid.js';
 import { tOut, N_ } from './i18n.js';
 
@@ -101,6 +101,18 @@ export function isTitleBlock(e, extraNames = []) {
   const tags = new Set((e.attribs || []).map((a) => String(a.tag || '').toUpperCase()));
   return TB_TAGS.filter((t) => tags.has(t)).length >= 3;
 }
+/**
+ * Antet ÖLÇEK metninde yazan ölçekler → [N] (1:N). "1/100, 1/20", "1:33,3", "1/1.000", "50" okunur; ölçek içermeyen serbest metin
+ * ("Belirtildiği gibi") boş dizi verir. Virgül hem liste ayırıcı hem ondalık olabilir: ardından yeni bir oran başlıyorsa ayırıcıdır.
+ */
+export function statedScales(text) {
+  const s = String(text ?? '').trim();
+  const num = (x) => (/^\d{1,3}(\.\d{3})+$/.test(x) ? +x.replace(/\./g, '') : +x.replace(',', '.'));
+  const out = [];
+  for (const m of s.matchAll(/(\d+(?:[.,]\d+)?)\s*[:/=]\s*(\d{1,3}(?:\.\d{3})+(?!\d)|\d+(?:[.,]\d+(?![\d\s]*[:/=]))?)/g)) { const N = num(m[2]) / num(m[1]); if (N > 0 && Number.isFinite(N)) out.push(N); }
+  if (!out.length && /^\d+([.,]\d+)?$/.test(s) && num(s) > 0) out.push(num(s));
+  return [...new Set(out)];
+}
 const ref = (sheet, it) => ({ sheet, id: it.id ?? null, uid: validUid(it.e?.uid) ? it.e.uid : null });
 
 /**
@@ -157,8 +169,13 @@ export const CHECKS = [
     fix: N_('Paftaya çerçeve ve antet ekleyin (PAFTA / Pafta çerçevesi komutu)'),
     run(ctx) {
       if (!ctx.doc) return null;
-      if (ctx.antets().length) return [];
       const sev = ctx.profile.requireTitle ? 'error' : 'warning';
+      // pafta varsa her pafta ayrı denetlenir (model alanındaki antet paftanın yerine geçmez)
+      if (ctx.layouts.length) {
+        const has = new Set(ctx.antets().filter((a) => a.lay).map((a) => a.lay));
+        return ctx.layouts.filter((lay) => !has.has(lay)).map((lay) => ({ severity: sev, key: lay.name, message: tOut('Pafta "{s}": antet yok (VC_ANTET ya da PROJE / PAFTA_NO / ÖLÇEK öznitelikli blok)', { s: lay.name }) }));
+      }
+      if (ctx.antets().length) return [];
       return [{ severity: sev, message: tOut('Çizimde antet bulunamadı (VC_ANTET ya da PROJE / PAFTA_NO / ÖLÇEK öznitelikli blok)') }];
     },
   },
@@ -400,10 +417,9 @@ export const CHECKS = [
         for (const N of Ns) if (!isStd(N)) out.push({ key: `${lay.name}|${N}`, message: tOut('Pafta "{s}": pencere ölçeği 1:{N} standart değil', { s: lay.name, N: String(N).replace('.', ',') }) });
         const ant = ctx.antets().find((a) => a.sheet === lay.name);
         const ol = ant ? getAttr(ant.e, 'OLCEK') : null;
-        if (ant && ol && Ns.length === 1) {
-          const ps = parseScale(String(ol).split(',')[0]);
-          const N = ps ? scaleN(ps) : NaN;
-          if (Number.isFinite(N) && Math.abs(N - Ns[0]) > 1e-3 * Math.max(1, N)) out.push({ key: `${lay.name}|tb`, message: tOut('Pafta "{s}": antette ölçek {tb}, pencere {vp}', { s: lay.name, tb: String(ol), vp: scaleText(lay.viewports, ctx.unitMm) }), refs: { ents: [ref(lay.name, ant)] } });
+        if (ant && ol && Ns.length) {
+          // antette yazan her ölçek paftadaki bir pencerede bulunmalı
+          if (statedScales(ol).some((N) => !Ns.some((v) => Math.abs(N - v) <= 1e-3 * Math.max(1, N)))) out.push({ key: `${lay.name}|tb`, message: tOut('Pafta "{s}": antette ölçek {tb}, pencere {vp}', { s: lay.name, tb: String(ol), vp: scaleText(lay.viewports, ctx.unitMm) }), refs: { ents: [ref(lay.name, ant)] } });
         }
       }
       return out;

@@ -23,7 +23,7 @@ export async function buildRevImpactPdf(imp, meta = {}) {
     ...(meta.project ? [[tOut('Proje'), String(meta.project)]] : []),
     [tOut('Eski revizyon (referans)'), `${meta.old || '—'}${meta.revOld ? ` (Rev. ${meta.revOld})` : ''}`],
     [tOut('Yeni revizyon'), `${meta.new || '—'}${meta.revNew ? ` (Rev. ${meta.revNew})` : ''}`],
-    [tOut('Tarih'), String(meta.date || new Date().toLocaleString(numLocale(getOutLang())))],
+    [tOut('Tarih'), String(meta.date || new Date(meta.at || Date.now()).toLocaleString(numLocale(getOutLang())))],
     ...(meta.user ? [[tOut('Hazırlayan'), String(meta.user)]] : []),
   ]);
   D.para(imp.summary || '', 10.5, { bold: true });
@@ -53,7 +53,7 @@ export async function buildRevImpactPdf(imp, meta = {}) {
       imp.redo.map((c) => [c.label, c.cmd || '', `${c.reasons[0]?.text || ''}${c.reasons.length > 1 ? tOut(' (+{n} gerekçe)', { n: c.reasons.length - 1 }) : ''}`]), { pt: 8 });
   }
 
-  if (!hasChanges(imp)) { D.para(tOut('İki revizyon arasında fark bulunmadı.'), 10); return D.build(); }
+  if (!hasChanges(imp)) { return D.build(); }
 
   // ---- kablo / kesit değişiklikleri
   if (imp.cables.length || imp.undersized?.length) {

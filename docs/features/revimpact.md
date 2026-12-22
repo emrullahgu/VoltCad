@@ -17,14 +17,15 @@ hesaplar `src/panel.js computeProject`, metraj `src/boqcost.js costQuantities` (
 | Komut | Takma adlar | İş |
 |---|---|---|
 | `REVIMPACT` | `REVETKI`, `REVIZYONETKI` | Kaynak seçimi → karşılaştırma → sonuç penceresi (PDF / CSV). |
-| `REVIMPACTPDF` | `REVETKIPDF` | Son sonucu PDF olarak yeniden yazar. |
+| `REVIMPACTPDF` | `REVETKIPDF` | Bu çizimin son sonucunu PDF olarak yeniden yazar (başka çizim açıldıysa önce `REVETKI` ister). |
 
 Araçlar menüsünde "Revizyon etki raporu…" öğesi vardır. Komutlar çizimi ve proje verisini değiştirmez; inceleme modunda da
 çalışır. Karşı dosya yalnız okunur, hiçbir veri cihazdan çıkmaz.
 
 ## Kaynaklar
 - **Eski revizyon (referans):** bu çizimin adlandırılmış sürümü (`SURUM`; son REVIZYON kaydının taban sürümü varsayılan
-  seçilir) ya da dosya. `.vcad` dosyasında pano projesi de okunur; DWG / DXF yalnız çizim farkı verir.
+  seçilir) ya da dosya. `.vcad` dosyasında pano projesi de okunur; DWG / DXF yalnız çizim farkı verir:
+  pano projesi yalnız bir revizyonda varsa pano, yük, uygunsuzluk ve cetvel metrajı karşılaştırılmaz, rapora uyarı yazılır.
 - **Yeni revizyon:** geçerli çizim + pano projesi ya da başka bir adlandırılmış sürüm.
 - "Keşif farkını tutar olarak hesapla" işaretliyse yeni revizyonun MALIYET fiyat eşlemesi kullanılır.
 
@@ -50,7 +51,9 @@ Değişen her alan bir ya da daha çok hesabı "yeniden yapılacak" yapar (`FIEL
 | Sigorta In / eğri | Koruma, Zs, seçicilik, tek hat, metraj, keşif, rapor |
 | KAK alanları | KAK, Zs, tek hat, metraj, keşif, rapor |
 | Faz | Faz dengesi, gerilim düşümü, tek hat |
-| Devre ekle / kaldır | Pano cetveli, talep gücü, faz dengesi, seçicilik, tek hat, metraj, keşif, rapor |
+| Otomatik sigorta (In = 0) sonucu değişti | Sigorta In satırıyla aynı (ör. "TP-1/2: In 10 → 25 A (otomatik)") |
+| Devre ekle | Pano cetveli, talep gücü, gerilim düşümü, Iz′, koruma, Zs, faz dengesi, seçicilik, tek hat, metraj, keşif, rapor; KAK'lıysa KAK, motorsa motor kalkışı |
+| Devre kaldır | Pano cetveli, talep gücü, gerilim düşümü (besleme ve Σ%e), faz dengesi, seçicilik, tek hat, metraj, keşif, rapor |
 | Pano besleme hattı | Gerilim düşümü, Iz′, kısa devre, Zs, seçicilik, metraj, keşif, tek hat, rapor |
 | Ze, Ik3, Icn | Kısa devre, Zs, rapor |
 | Ana şalter | Talep / ana şalter, seçicilik, koruma, tek hat, metraj, keşif |
@@ -65,7 +68,9 @@ Bir hesap yeniden yapılacaksa iç tesisat hesap raporu da listeye eklenir.
 - Eşleme pano adıyla, devre satırı devre numarasıyla yapılır. Pano yeniden adlandırılırsa "kaldırıldı + eklendi" görünür.
 - Rapor hesapları yeniden yapmaz; hangi hesabın yenilenmesi gerektiğini ve sonuçların nasıl değiştiğini gösterir.
 - Aydınlatma, topraklama ve tek hat çizimleri katman adlarından tanınır (VoltCAD'in kendi katman adları ve yaygın eş adlar).
-- Tutar farkı yalnız fiyatı bilinen kalemleri kapsar; fiyatsız kalem sayısı raporda belirtilir.
+- Tutar farkı yalnız fiyatı bilinen kalemleri kapsar; fiyatsız kalem sayısı raporda belirtilir. İki
+  taraf da yeni revizyonun fiyatlarıyla değerlenir (yalnız eskide kalan kalemler dahil).
+- Adı `_` ile başlayan iç kayıt alanları (ör. AUTODEVRE'nin `_autoDesc` alanı) farka girmez.
 - Rapor metinleri çıktı dilindedir (`tOut`).
 
 ## Diğer oturumlar için

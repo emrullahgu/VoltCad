@@ -7,7 +7,7 @@ import { CadDocument } from '../src/document.js';
 import { newPanel } from '../src/panel.js';
 import { frameEntities, TB_LAYER } from '../src/titleblock.js';
 import {
-  runPrecheck, precheckContext, customizeProfile, registerPrecheckCheck, isTitleBlock, statusText, precheckCsv, PROFILES, PROFILE_IDS, CHECKS, CATEGORIES,
+  runPrecheck, precheckContext, statedScales, customizeProfile, registerPrecheckCheck, isTitleBlock, statusText, precheckCsv, PROFILES, PROFILE_IDS, CHECKS, CATEGORIES,
 } from '../src/precheck.js';
 import { buildPrecheckPdf } from '../src/precheckreport.js';
 import { newIgnoreStore, ignoreFinding, evaluate } from '../src/rules.js';
@@ -68,6 +68,45 @@ test('antet yok: EDAŞ profilinde hata, genelde uyarı; pafta yok', () => {
   const g = run({ doc: d, profile: 'genel' });
   assert.ok(g.items.some((f) => f.code === 'PRE.TB.NONE' && f.severity === 'warning'));
   assert.ok(g.items.some((f) => f.code === 'PRE.SHEETS' && f.severity === 'warning'));
+});
+
+test('antet: her pafta ayrı denetlenir; model alanındaki antet paftayı karşılamaz', () => {
+  const d = cleanDoc();
+  d.layouts.push({ name: 'P2', entities: [{ type: 'LINE', layer: TB_LAYER, startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 9, y: 0, z: 0 } }], viewports: [{ viewHeight: 10000, height: 100 }] });
+  const of = (res) => res.items.filter((f) => f.code === 'PRE.TB.NONE');
+  let L = of(run({ doc: d }));
+  assert.equal(L.length, 1);
+  assert.equal(L[0].severity, 'error');
+  assert.match(L[0].message, /"P2"/);
+  assert.equal(of(run({ doc: d, profile: 'genel' }))[0].severity, 'warning');
+  // antet yalnız modelde: iki pafta da eksik
+  d.addEntities('m', d.layouts[0].entities.filter((e) => e.type === 'INSERT').map((e) => clone(e)));
+  d.layouts[0].entities = d.layouts[0].entities.filter((e) => e.type !== 'INSERT');
+  L = of(run({ doc: d }));
+  assert.equal(L.length, 2);
+  // pafta yoksa modeldeki antet yeterli
+  d.layouts = [];
+  assert.equal(of(run({ doc: d })).length, 0);
+});
+
+test('antet ölçeği: çok pencereli paftada yazan her ölçek bir pencerede olmalı', () => {
+  assert.deepEqual(statedScales('1/100, 1/20'), [100, 20]);
+  assert.deepEqual(statedScales('1/50,1/100'), [50, 100]);
+  assert.deepEqual(statedScales('1:33,3'), [33.3]);
+  assert.deepEqual(statedScales('1/1.000'), [1000]);
+  assert.deepEqual(statedScales('2:1'), [0.5]);
+  assert.deepEqual(statedScales('50'), [50]);
+  assert.deepEqual(statedScales('Belirtildiği gibi'), []);
+  const tb = (olcek) => {
+    const d = cleanDoc({ ...FULL, OLCEK: olcek });
+    d.layouts[0].viewports = [{ viewHeight: 10000, height: 100 }, { viewHeight: 2000, height: 100 }]; // 1:100 ve 1:20
+    return run({ doc: d }).items.filter((f) => f.code === 'PRE.SCALE').length;
+  };
+  assert.equal(tb('1/50'), 1);
+  assert.equal(tb('1/100, 1/50'), 1);
+  assert.equal(tb('1/100'), 0);
+  assert.equal(tb('1/100, 1/20'), 0);
+  assert.equal(tb('Belirtildiği gibi'), 0);
 });
 
 test('DWG kökenli antet (öznitelik etiketleriyle) tanınır', () => {
