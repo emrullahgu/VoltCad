@@ -83,6 +83,7 @@ ${mfa ? `<label>Doğrulama kodu / Authentication code<input name="otp" inputmode
     : `<label>E-posta / Email<input name="email" type="email" autocomplete="username" value="${e(email)}" required autofocus></label>
 <label>Parola / Password<input name="password" type="password" autocomplete="current-password" required></label>`}
 <button type="submit">Giriş / Sign in</button></form>
+<p class="muted"><a href="/signup">Hesap oluştur</a> · <a href="/forgot">Parolamı unuttum</a></p>
 <p class="muted">Bu sayfa VoltCAD hesap sunucusundadır; parolanız uygulamaya gönderilmez.</p></body></html>`;
 }
 

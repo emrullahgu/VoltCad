@@ -10,6 +10,7 @@ import { createEntitlements } from './entitlements.js';
 import { createTeams } from './teams.js';
 import * as accounts from './accounts.js';
 import * as oauth from './oauth.js';
+import { registerPages } from './pages.js';
 import { safeEqual, sha256Hex } from './util.js';
 
 /** Geliştirme e-posta göndericisi: dış hizmete gitmez, kutuda tutar (testler ve VOLTCAD_DEV) */
@@ -62,6 +63,9 @@ export function createApp(config, { mailer = createOutboxMailer(), now = () => D
   r.post('/oauth/token', wrap(oauth.token));
   r.post('/oauth/revoke', wrap(oauth.revoke));
   r.get('/oauth/userinfo', wrap((c, req) => { const { user } = accounts.requireUser(c, req); return { body: { sub: user.id, email: user.email, email_verified: !!user.emailVerified, name: user.name || undefined } }; }));
+
+  // tarayıcı sayfaları (kayıt, doğrulama, parola sıfırlama, davet)
+  registerPages(r, ctx);
 
   // hesap
   r.post('/v1/accounts', wrap(accounts.register));
