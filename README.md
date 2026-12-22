@@ -77,6 +77,7 @@ Aşağıdaki modüller `src/ext/*.js` eklentileri olarak otomatik yüklenir (kay
 | Sınır, maske, geometri ölçümü, gelişmiş özellik eşleme | `BO`, `WIPEOUT`, `MEA`, `MA` → `A` | [geomtools](docs/features/geomtools.md) |
 | 3B: yükseklik/kalınlık, EXTRUDE, 3DFACE, görsel stiller, Z kesit, 3B ölçüm | `ELEV`, `EXTRUDE`, `3DFACE`, `VS` | [model3d](docs/features/model3d.md) |
 | Yazı stilleri (genişlik/eğiklik) ve karmaşık çizgi tipleri, PSLTSCALE | `STYLE`, `LINETYPE`, `PSLTSCALE` | [textltype](docs/features/textltype.md) |
+| SHX yazı tipleri (shapes/unifont/bigfont ayrıştırıcı, tek çizgili çizim, yerleşik çizgi yazı tipi), FONTALT, eksik yazı tipi eşlemesi, TrueType aile adı | `EKSIKFONT`, `SHXYUKLE`, `FONTALT`, `VCSHXDRAW` | [shx-fonts](docs/features/shx-fonts.md) |
 | DXF uyumluluğu: VOLTCAD XDATA, yerel ARC_DIMENSION, tablo | `XDLIST`, `DXFUYUM` | [dxfcompat](docs/features/dxfcompat.md) |
 | Visual LISP: `vlax-curve-*`, `vla-get/put-*`, `vlax-*` yardımcıları | LISP | [vlisp](docs/features/vlisp.md) |
 | Araç paletleri, CUI makroları, klavye kısayolları | `PALET`, `KISAYOL` | [palettes](docs/features/palettes.md) |
