@@ -8,8 +8,10 @@ import { CadDocument } from '../src/document.js';
 import { Editor, resolveCommand } from '../src/editor.js';
 import {
   DEFAULT_PGP, parsePgp, formatPgp, lookupDefault, parseCommandWord, pgpState, effectiveAliases, diffFromDefaults,
-  applyTable, resetPgp, loadPgp, savePgp, undefine, redefine, STORE_KEY, STORE_OFF,
+  applyTable, resetPgp, loadPgp, savePgp, undefine, redefine, STORE_KEY, STORE_OFF, STORE_UNDEF,
 } from '../src/cmdline/pgp.js';
+import { spaceSubmits } from '../src/cmdkeys.js';
+import { setHost, getHost } from '../src/ext-api.js';
 import { isTransparentName, MAX_DEPTH } from '../src/cmdline/transparent.js';
 import { ZOOM_KW } from '../src/cmdline/zoom.js';
 import { evalCal, calText } from '../src/cmdline/cal.js';
@@ -134,7 +136,7 @@ test('Editor.run: kullanıcı takma adı önce, "." onu atlar; varsayılan pgp e
   let lisp = null;
   app.lispCommand = (n) => { lisp = n; return true; };
   ed.run('LINE'); assert.equal(ed.tool, null); assert.equal(lisp, 'LINE', 'tanımsız komut: LISP C:LINE');
-  lisp = null; ed.run('L'); assert.equal(lisp, 'L', 'takma ad da tanımsız komuta gider');
+  lisp = null; ed.run('L'); assert.equal(lisp, 'LINE', 'takma ad da tanımsız komuta gider: c:LINE çalışır (c:L değil)');
   ed.run('.LINE'); assert.equal(ed.tool?.name, 'line', '.LINE yerleşik komutu çalıştırır');
   ed.cancel();
   app.lispCommand = () => false;
@@ -159,6 +161,9 @@ test('dosya ve panel sarmalayıcıları; değişiklik varsa onay', async () => {
   try {
     await ed.run('NEW'); await new Promise((r) => setTimeout(r, 0));
     assert.equal(asked, 1); assert.equal(files.length, 4, 'reddedilince yeni çizim yok');
+    ed.run('OPEN'); await new Promise((r) => setTimeout(r, 0));
+    assert.equal(asked, 1, 'OPEN kendisi sormaz: openBuffer dosya seçilince sorar (çift onay yok)');
+    assert.equal(files.at(-1), 'open');
     app.confirm = async () => true;
     ed.run('CLOSE'); await new Promise((r) => setTimeout(r, 0));
     assert.equal(files.at(-1), 'close');
@@ -189,7 +194,7 @@ test('ZOOM: tıklanabilir seçenekler, Türkçe kısaltmalar AutoCAD harfleriyle
   assert.equal(ed.tool.realtime, 'zoom');
   ed.enter(); assert.equal(ed.tool, null);
   // Önceki yığını en çok 10 görünüm tutar
-  for (let i = 0; i < 15; i++) ed.pushView();
+  for (let i = 0; i < 15; i++) { renderer.view = { cx: i, cy: 0, s: 1 }; ed.pushView(); }
   assert.equal(ed.viewStack.length, 10);
 });
 
@@ -347,4 +352,143 @@ test('inceleme modu sınıfları ve ALIASEDIT durum sütunu', () => {
   assert.equal(targetStatus('LTSCALE'), 'ok', 'sistem değişkeni komutu (sv_ltscale)');
   assert.equal(targetStatus('3DWALK'), 'missing');
   assert.equal(targetStatus('APPLOAD'), 'ok');
+});
+
+// ---------------------------------------------------------------- inceleme düzeltmeleri (u1-3-pgp-fix)
+test("şeffaf 'Z \"Nesneleri seçin:\" isteminde: TAŞI bekler, 'Z → E sonrası seçim istemi sürer; Esc de yalnız ZOOM'u kapatır", () => {
+  const { ed, prompts, calls } = mkEditor();
+  ed.run('M');
+  assert.equal(ed.pendingCommand, 'move');
+  ed.input("'Z");
+  assert.equal(ed.tool?.name, 'zoom'); assert.equal(ed.transStack.length, 1);
+  ed.input('E');
+  assert.deepEqual(calls.at(-1), ['ext']);
+  assert.equal(ed.pendingCommand, 'move', 'TAŞI hâlâ seçim bekliyor');
+  assert.equal(ed.tool, null); assert.equal(ed.transStack.length, 0);
+  assert.match(prompts.at(-1), /Nesneleri seçin/);
+  ed.input("'Z");
+  assert.equal(ed.cancel(), true, 'Esc: yalnız şeffaf ZOOM');
+  assert.equal(ed.pendingCommand, 'move');
+  ed.cancel();
+  assert.equal(ed.pendingCommand, null, 'ikinci Esc TAŞI\'yı iptal eder');
+});
+
+test("şeffaf 'Z LISP ssget seçiminde: Enter ZOOM'a gider, sonra seçim sürer", async () => {
+  const { ed, prompts } = mkEditor();
+  const p = ed.askSelection('Nesne seç:');
+  ed.input("'Z");
+  assert.equal(ed.lispSelect, null, 'seçim askıda');
+  ed.enter(); ed.enter(); // ZOOM: Enter gerçek zamanlı, ikinci Enter biter
+  assert.ok(ed.lispSelect, 'seçim geri geldi');
+  assert.equal(prompts.at(-1), 'Nesne seç:');
+  ed.enter();
+  assert.deepEqual(await p, []);
+});
+
+test("'QC: \"Komuta uygula\" sonucu dış komuta verir (ÇİZGİ ikinci nokta)", async () => {
+  const { ed, doc, app } = mkEditor();
+  const prev = getHost();
+  let built = 0;
+  setHost({ app, editor: ed, h: () => ({}), openDlg: () => { built++; return Promise.resolve([15, 25]); } });
+  try {
+    ed.run('L'); ed.input('0,0');
+    const line = ed.tool;
+    ed.input("'QC");
+    assert.equal(built, 1);
+    assert.equal(ed.tool, line, 'diyalog açıkken ÇİZGİ sürer');
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(doc.items.size, 1, 'sonuç ÇİZGİ\'ye girdi oldu');
+    const e = doc.items.get(doc.order[0]).e;
+    assert.deepEqual([e.endPoint.x, e.endPoint.y], [15, 25]);
+    ed.cancel();
+  } finally { setHost(prev); }
+});
+
+test('UNDEFINE: takma ad reddedilir, bilinmeyen ad reddedilir; liste kaydedilmez (yalnız oturum)', (tc) => {
+  const { ed, msgs, app } = mkEditor();
+  const prev = getHost(); setHost({ app, editor: ed }); tc.after(() => setHost(prev));
+  ed.run('UNDEFINE'); ed.input('Z');
+  assert.equal(pgpState.undefined.size, 0); assert.match(lastMsg(msgs), /takma ad/);
+  ed.run('Z'); assert.equal(ed.tool?.name, 'zoom', 'Z çalışmaya devam eder'); ed.cancel();
+  ed.run('UNDEFINE'); ed.input('YOKBOYLEKOMUT');
+  assert.equal(pgpState.undefined.size, 0); assert.match(lastMsg(msgs), /Bilinmeyen komut adı/);
+  ed.run('UNDEFINE'); ed.input('LINE');
+  assert.ok(pgpState.undefined.has('LINE'));
+  const store = new Map([[STORE_UNDEF, '["CIRCLE"]']]);
+  const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
+  savePgp(storage);
+  loadPgp(storage);
+  assert.equal(store.has(STORE_UNDEF), false, 'eski kayıt silinir, yenisi yazılmaz');
+  assert.deepEqual([...pgpState.undefined], ['LINE'], 'REINIT/yükleme oturumdaki listeye dokunmaz');
+  ed.run('REDEFINE'); ed.input('LINE');
+  assert.equal(pgpState.undefined.size, 0);
+});
+
+test('CAL ve -LAYER ad istemleri: Boşluk metnin parçası, Enter gönderir; seçenek isteminde Boşluk = Enter', (tc) => {
+  const { ed, msgs, doc, app } = mkEditor();
+  const prev = getHost(); setHost({ app, editor: ed }); tc.after(() => setHost(prev));
+  ed.run('CAL');
+  assert.equal(spaceSubmits('(2 ', ed.tool), false);
+  ed.input('(2 + 3) * 4');
+  assert.equal(lastMsg(msgs), '= 20');
+  ed.run('-LA');
+  assert.equal(spaceSubmits('M ', ed.tool), true, 'seçenek isteminde Boşluk gönderir');
+  ed.input('M');
+  assert.equal(spaceSubmits('Ana ', ed.tool), false, 'katman adında Boşluk');
+  ed.input('Ana Pano');
+  assert.equal(ed.currentLayer, 'Ana Pano'); assert.ok(doc.layers.has('Ana Pano'));
+  assert.equal(spaceSubmits('N ', ed.tool), true, 'ana isteme dönünce Boşluk yine Enter');
+  ed.enter();
+});
+
+test('ALIASEDIT "Varsayılana dön" yalnız diyalog tablosunu sıfırlar; İptal canlı takma adları korur', async () => {
+  const { app } = mkEditor();
+  pgpState.user.KK = 'TRIM'; pgpState.off.add('L');
+  const mk = (tag, attrs = {}, ...kids) => {
+    const el = { tag, attrs, kids: kids.flat(), value: '', style: {}, textContent: '', onclick: attrs.onclick };
+    el.append = (...c) => { el.kids.push(...c.flat()); }; el.replaceChildren = (...c) => { el.kids = c.flat(); }; el.focus = () => {}; el.addEventListener = () => {};
+    return el;
+  };
+  const all = (el) => (el && typeof el === 'object' ? [el, ...(el.kids || []).flatMap(all)] : []);
+  const btn = (root, label) => all(root).find((x) => x.tag === 'button' && x.kids.includes(label));
+  let root, done;
+  const H = { app, h: mk, toast() {}, confirm: async () => true, openDlg: (build) => new Promise((res) => { root = mk('form'); build(root, res, () => {}); done = res; }) };
+  const prev = getHost();
+  setHost(H);
+  try {
+    const p = app.aliasDialog();
+    await btn(root, 'Varsayılana dön').onclick();
+    assert.equal(pgpState.user.KK, 'TRIM', 'canlı tablo değişmedi'); assert.ok(pgpState.off.has('L'));
+    btn(root, 'İptal').onclick();
+    await p;
+    assert.equal(app.aliases.KK, 'TRIM');
+    void done;
+  } finally { setHost(prev); }
+});
+
+test('kaydırma: tıklama (sürüklemesiz) ZOOM Önceki yığınına yazmaz; ilk harekette bir kez yazar; aynı görünüm iki kez yazılmaz', () => {
+  const { ed, renderer } = mkEditor();
+  renderer.canvas.getBoundingClientRect = () => ({ left: 0, top: 0 });
+  renderer.panBy = (dx, dy) => { renderer.view = { ...renderer.view, cx: renderer.view.cx - dx, cy: renderer.view.cy + dy }; };
+  ed.canvas = renderer.canvas;
+  const ev = (x, y) => ({ button: 1, pointerId: 1, clientX: x, clientY: y, preventDefault() {} });
+  ed.onDown(ev(5, 5)); ed.onUp(ev(5, 5));
+  assert.equal(ed.viewStack.length, 0, 'tıklama yazmaz');
+  ed.onDown(ev(5, 5)); ed.onMove(ev(9, 5)); ed.onMove(ev(12, 5)); ed.onUp(ev(12, 5));
+  assert.equal(ed.viewStack.length, 1);
+  assert.deepEqual(ed.viewStack[0], { cx: 0, cy: 0, s: 1 });
+  ed.pushView(); ed.pushView();
+  assert.equal(ed.viewStack.length, 2, 'aynı görünüm bir kez');
+});
+
+test('varsayılan acad.pgp: AutoCAD 2025 stok dosyasındaki takma adlar eksiksiz', () => {
+  const m = new Map(DEFAULT_PGP);
+  const STOCK = {
+    DST: 'DIMSTYLE', VP: 'DDVPOINT', '-VP': 'VPOINT', PARTIALOPEN: '-PARTIALOPEN', LEAD: 'LEADER', TM: 'TILEMODE', GCON: 'GEOMCONSTRAINT',
+    CSETTINGS: 'CONSTRAINTSETTINGS', CONVTOMESH: 'MESHSMOOTH', SMOOTH: 'MESHSMOOTH', UNCREASE: 'MESHUNCREASE', REFINE: 'MESHREFINE',
+    EXTENDSRF: 'SURFEXTEND', FILLETSRF: 'SURFFILLET', CREATESOLID: 'SURFSCULPT', REBUILD: 'CVREBUILD', UNISOLATE: 'UNISOLATEOBJECTS',
+    SAVEURL: 'SAVE', OPENURL: 'OPEN', INSERTURL: 'INSERT', DDMODIFY: 'PROPERTIES', DDCHPROP: 'PROPERTIES', DDLMODES: 'LAYER', DDOSNAP: 'OSNAP',
+    AAD: 'DBCONNECT', ASE: 'DBCONNECT', DCENTER: 'ADCENTER', JOG: 'DIMJOGGED', LO: '-LAYOUT', ATTE: '-ATTEDIT',
+  };
+  for (const [a, c] of Object.entries(STOCK)) assert.equal(m.get(a), c, a);
 });

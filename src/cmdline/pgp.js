@@ -1,12 +1,12 @@
 // Ü1.3 — acad.pgp eşdeğeri komut takma adı tablosu (saf mantık, DOM yok). Ayrıntı: docs/features/pgp.md
 //
-//   DEFAULT_PGP            AutoCAD'in varsayılan takma adları (≈ 250): [takma ad, AutoCAD komutu]
+//   DEFAULT_PGP            AutoCAD'in varsayılan takma adları (≈ 340): [takma ad, AutoCAD komutu]
 //   parsePgp(text)         gerçek acad.pgp metnini okur → { aliases: {AD: 'KOMUT'}, external: [...], errors: [...] }
 //   formatPgp(map, o)      acad.pgp metni yazar (içe aktarılabilir; AutoCAD'e de kopyalanabilir)
 //   lookupDefault(up)      varsayılan tabloda takma ad (kullanıcının sildikleri hariç) → AutoCAD komut adı | null
 //   parseCommandWord(raw)  komut önekleri: "_" (İngilizce ad), "." (yerleşik; yeniden tanımı atlar), "-" (komut satırı
 //                          sürümü, adın parçası), "'" (şeffaf) → { word, global, builtin, transparent, dash }
-//   undefine/redefine      UNDEFINE / REDEFINE (yerleşik komut gizlenir; "." önekiyle yine çalışır)
+//   undefine/redefine      UNDEFINE / REDEFINE (yerleşik komut gizlenir; "." önekiyle yine çalışır; kaydedilmez)
 //   pgpState               kullanıcı tablosu: user (eklenen/değiştirilen), off (silinen varsayılanlar), undefined
 //
 // Çözüm sırası (Editor.run): kullanıcı takma adı (ALIASEDIT) → çekirdek/eklenti komut tablosu → varsayılan acad.pgp.
@@ -16,7 +16,7 @@
 export const DEFAULT_PGP = Object.freeze([
   // 3B
   ['3A', '3DARRAY'], ['3DMIRROR', 'MIRROR3D'], ['3DNAVIGATE', '3DWALK'], ['3DO', '3DORBIT'], ['3DP', '3DPRINT'], ['3DPLOT', '3DPRINT'],
-  ['3DW', '3DWALK'], ['3F', '3DFACE'], ['3M', '3DMOVE'], ['3P', '3DPOLY'], ['3R', '3DROTATE'], ['3S', '3DSCALE'], ['3AL', '3DALIGN'],
+  ['3DW', '3DWALK'], ['3F', '3DFACE'], ['3M', '3DMOVE'], ['3P', '3DPOLY'], ['3R', '3DROTATE'], ['3S', '3DSCALE'], ['3AL', '3DALIGN'], ['AECTOACAD', '-EXPORTTOAUTOCAD'],
   // A
   ['A', 'ARC'], ['AC', 'BACTION'], ['ADC', 'ADCENTER'], ['AA', 'AREA'], ['AL', 'ALIGN'], ['AP', 'APPLOAD'], ['APLAY', 'ALLPLAY'],
   ['AR', 'ARRAY'], ['-AR', '-ARRAY'], ['ARR', 'ACTRECORD'], ['ARM', 'ACTUSERMESSAGE'], ['-ARM', '-ACTUSERMESSAGE'], ['ARU', 'ACTUSERINPUT'],
@@ -29,23 +29,23 @@ export const DEFAULT_PGP = Object.freeze([
   ['C', 'CIRCLE'], ['CAM', 'CAMERA'], ['CBAR', 'CONSTRAINTBAR'], ['CH', 'PROPERTIES'], ['-CH', 'CHANGE'], ['CHA', 'CHAMFER'],
   ['CHK', 'CHECKSTANDARDS'], ['CLI', 'COMMANDLINE'], ['COL', 'COLOR'], ['COLOUR', 'COLOR'], ['CO', 'COPY'], ['CP', 'COPY'],
   ['CPARAM', 'BCPARAMETER'], ['CREASE', 'MESHCREASE'], ['CT', 'CTABLESTYLE'], ['CUBE', 'NAVVCUBE'], ['CURVATUREANALYSIS', 'ANALYSISCURVATURE'],
-  ['CYL', 'CYLINDER'],
+  ['CYL', 'CYLINDER'], ['CONVTOMESH', 'MESHSMOOTH'], ['CREATESOLID', 'SURFSCULPT'], ['CSETTINGS', 'CONSTRAINTSETTINGS'],
   // D
   ['D', 'DIMSTYLE'], ['DAL', 'DIMALIGNED'], ['DAN', 'DIMANGULAR'], ['DAR', 'DIMARC'], ['JOG', 'DIMJOGGED'], ['DBA', 'DIMBASELINE'],
   ['DBC', 'DBCONNECT'], ['DC', 'ADCENTER'], ['DCE', 'DIMCENTER'], ['DCENTER', 'ADCENTER'], ['DCO', 'DIMCONTINUE'], ['DCON', 'DIMCONSTRAINT'],
   ['DDA', 'DIMDISASSOCIATE'], ['DDI', 'DIMDIAMETER'], ['DED', 'DIMEDIT'], ['DELCON', 'DELCONSTRAINT'], ['DI', 'DIST'], ['DIV', 'DIVIDE'],
   ['DJL', 'DIMJOGLINE'], ['DJO', 'DIMJOGGED'], ['DL', 'DATALINK'], ['DLI', 'DIMLINEAR'], ['DLU', 'DATALINKUPDATE'], ['DO', 'DONUT'],
   ['DOR', 'DIMORDINATE'], ['DOV', 'DIMOVERRIDE'], ['DR', 'DRAWORDER'], ['DRA', 'DIMRADIUS'], ['DRE', 'DIMREASSOCIATE'], ['DRM', 'DRAWINGRECOVERY'],
-  ['DS', 'DSETTINGS'], ['DT', 'TEXT'], ['DV', 'DVIEW'], ['DX', 'DATAEXTRACTION'],
+  ['DS', 'DSETTINGS'], ['DST', 'DIMSTYLE'], ['DT', 'TEXT'], ['DV', 'DVIEW'], ['DX', 'DATAEXTRACTION'],
   // ölçü komutlarının eski kısaltmaları (acad.pgp "Dimensioning Commands")
   ['DIMALI', 'DIMALIGNED'], ['DIMANG', 'DIMANGULAR'], ['DIMBASE', 'DIMBASELINE'], ['DIMCONT', 'DIMCONTINUE'], ['DIMDIA', 'DIMDIAMETER'],
   ['DIMED', 'DIMEDIT'], ['DIMLIN', 'DIMLINEAR'], ['DIMORD', 'DIMORDINATE'], ['DIMOVER', 'DIMOVERRIDE'], ['DIMRAD', 'DIMRADIUS'],
-  ['DIMSTY', 'DIMSTYLE'], ['DIMTED', 'DIMTEDIT'],
+  ['DIMSTY', 'DIMSTYLE'], ['DIMTED', 'DIMTEDIT'], ['LEAD', 'LEADER'],
   // E
   ['E', 'ERASE'], ['ED', 'TEXTEDIT'], ['EL', 'ELLIPSE'], ['EPDF', 'EXPORTPDF'], ['ER', 'EXTERNALREFERENCES'], ['ESHOT', 'EDITSHOT'],
-  ['EX', 'EXTEND'], ['EXIT', 'QUIT'], ['EXP', 'EXPORT'], ['EXT', 'EXTRUDE'],
+  ['EX', 'EXTEND'], ['EXIT', 'QUIT'], ['EXP', 'EXPORT'], ['EXT', 'EXTRUDE'], ['EXTENDSRF', 'SURFEXTEND'],
   // F–G
-  ['F', 'FILLET'], ['FI', 'FILTER'], ['FSHOT', 'FLATSHOT'], ['G', 'GROUP'], ['-G', '-GROUP'], ['GCON', 'GEOCONSTRAINT'], ['GD', 'GRADIENT'],
+  ['F', 'FILLET'], ['FI', 'FILTER'], ['FILLETSRF', 'SURFFILLET'], ['FREEPOINT', 'POINTLIGHT'], ['FSHOT', 'FLATSHOT'], ['G', 'GROUP'], ['-G', '-GROUP'], ['GCON', 'GEOMCONSTRAINT'], ['GD', 'GRADIENT'],
   ['GENERATESECTION', 'SECTIONPLANETOBLOCK'], ['GEO', 'GEOGRAPHICLOCATION'],
   // H–I
   ['H', 'HATCH'], ['-H', '-HATCH'], ['HE', 'HATCHEDIT'], ['HB', 'HATCHTOBACK'], ['HI', 'HIDE'], ['I', 'INSERT'], ['-I', '-INSERT'],
@@ -66,7 +66,7 @@ export const DEFAULT_PGP = Object.freeze([
   ['NVIEW', 'NEWVIEW'], ['O', 'OFFSET'], ['OFFSETSRF', 'SURFOFFSET'], ['OP', 'OPTIONS'], ['ORBIT', '3DORBIT'], ['OS', 'OSNAP'],
   ['-OS', '-OSNAP'],
   // P
-  ['P', 'PAN'], ['-P', '-PAN'], ['PA', 'PASTESPEC'], ['PAR', 'PARAMETERS'], ['-PAR', '-PARAMETERS'], ['PARAM', 'BPARAMETER'],
+  ['P', 'PAN'], ['-P', '-PAN'], ['PA', 'PASTESPEC'], ['PAR', 'PARAMETERS'], ['-PAR', '-PARAMETERS'], ['PARAM', 'BPARAMETER'], ['PARTIALOPEN', '-PARTIALOPEN'],
   ['PATCH', 'SURFPATCH'], ['PC', 'POINTCLOUD'], ['PCATTACH', 'POINTCLOUDATTACH'], ['PCINDEX', 'POINTCLOUDINDEX'], ['PE', 'PEDIT'],
   ['PL', 'PLINE'], ['PO', 'POINT'], ['POFF', 'HIDEPALETTES'], ['POL', 'POLYGON'], ['PON', 'SHOWPALETTES'], ['PR', 'PROPERTIES'],
   ['PRCLOSE', 'PROPERTIESCLOSE'], ['PROPS', 'PROPERTIES'], ['PRE', 'PREVIEW'], ['PRINT', 'PLOT'], ['PS', 'PSPACE'], ['PSOLID', 'POLYSOLID'],
@@ -74,21 +74,27 @@ export const DEFAULT_PGP = Object.freeze([
   // Q–R
   ['QC', 'QUICKCALC'], ['QCUI', 'QUICKCUI'], ['QVD', 'QVDRAWING'], ['QVDC', 'QVDRAWINGCLOSE'], ['QVL', 'QVLAYOUT'], ['QVLC', 'QVLAYOUTCLOSE'],
   ['R', 'REDRAW'], ['RA', 'REDRAWALL'], ['RAPIDPROTOTYPE', '3DPRINT'], ['RC', 'RENDERCROP'], ['RE', 'REGEN'], ['REA', 'REGENALL'],
-  ['REC', 'RECTANG'], ['REG', 'REGION'], ['REN', 'RENAME'], ['-REN', '-RENAME'], ['REV', 'REVOLVE'], ['RO', 'ROTATE'],
+  ['REBUILD', 'CVREBUILD'], ['REC', 'RECTANG'], ['REFINE', 'MESHREFINE'], ['REG', 'REGION'], ['REN', 'RENAME'], ['-REN', '-RENAME'], ['REV', 'REVOLVE'], ['RO', 'ROTATE'],
   ['RP', 'RENDERPRESETS'], ['RPR', 'RPREF'], ['RR', 'RENDER'], ['RW', 'RENDERWIN'],
   // S
   ['S', 'STRETCH'], ['SC', 'SCALE'], ['SCR', 'SCRIPT'], ['SE', 'DSETTINGS'], ['SEC', 'SECTION'], ['SET', 'SETVAR'], ['SHA', 'SHADEMODE'],
-  ['SL', 'SLICE'], ['SN', 'SNAP'], ['SO', 'SOLID'], ['SP', 'SPELL'], ['SPE', 'SPLINEDIT'], ['SPL', 'SPLINE'], ['SPLANE', 'SECTIONPLANE'],
+  ['SL', 'SLICE'], ['SMOOTH', 'MESHSMOOTH'], ['SN', 'SNAP'], ['SO', 'SOLID'], ['SP', 'SPELL'], ['SPE', 'SPLINEDIT'], ['SPL', 'SPLINE'], ['SPLANE', 'SECTIONPLANE'],
   ['SPLAY', 'SEQUENCEPLAY'], ['SPLIT', 'MESHSPLIT'], ['SSM', 'SHEETSET'], ['ST', 'STYLE'], ['STA', 'STANDARDS'], ['SU', 'SUBTRACT'],
   // T
   ['T', 'MTEXT'], ['-T', '-MTEXT'], ['TA', 'TEXTALIGN'], ['TB', 'TABLE'], ['TEDIT', 'TEXTEDIT'], ['TH', 'THICKNESS'], ['TI', 'TILEMODE'],
-  ['TO', 'TOOLBAR'], ['TOL', 'TOLERANCE'], ['TOR', 'TORUS'], ['TP', 'TOOLPALETTES'], ['TR', 'TRIM'], ['TS', 'TABLESTYLE'],
+  ['TM', 'TILEMODE'], ['TO', 'TOOLBAR'], ['TOL', 'TOLERANCE'], ['TOR', 'TORUS'], ['TP', 'TOOLPALETTES'], ['TR', 'TRIM'], ['TS', 'TABLESTYLE'],
   // U–V
-  ['UC', 'UCSMAN'], ['UN', 'UNITS'], ['-UN', '-UNITS'], ['UNHIDE', 'UNISOLATEOBJECTS'], ['UNI', 'UNION'], ['V', 'VIEW'], ['-V', '-VIEW'],
-  ['VGO', 'VIEWGO'], ['VPLAY', 'VIEWPLAY'], ['VS', 'VSCURRENT'], ['VSM', 'VISUALSTYLES'], ['-VSM', '-VISUALSTYLES'],
+  ['UC', 'UCSMAN'], ['UN', 'UNITS'], ['-UN', '-UNITS'], ['UNCREASE', 'MESHUNCREASE'], ['UNHIDE', 'UNISOLATEOBJECTS'], ['UNI', 'UNION'], ['UNISOLATE', 'UNISOLATEOBJECTS'], ['V', 'VIEW'], ['-V', '-VIEW'],
+  ['VGO', 'VIEWGO'], ['VP', 'DDVPOINT'], ['-VP', 'VPOINT'], ['VPLAY', 'VIEWPLAY'], ['VS', 'VSCURRENT'], ['VSM', 'VISUALSTYLES'], ['-VSM', '-VISUALSTYLES'],
   // W–Z
   ['W', 'WBLOCK'], ['-W', '-WBLOCK'], ['WE', 'WEDGE'], ['WHEEL', 'NAVSWHEEL'], ['X', 'EXPLODE'], ['XA', 'XATTACH'], ['XB', 'XBIND'],
   ['-XB', '-XBIND'], ['XC', 'XCLIP'], ['XL', 'XLINE'], ['XR', 'XREF'], ['-XR', '-XREF'], ['Z', 'ZOOM'], ['ZEBRA', 'ANALYSISZEBRA'],
+  // acad.pgp "Aliases for Hyperlink/URL Release 14 compatibility"
+  ['SAVEURL', 'SAVE'], ['OPENURL', 'OPEN'], ['INSERTURL', 'INSERT'],
+  // acad.pgp "Aliases for commands discontinued in AutoCAD 2000"
+  ['AAD', 'DBCONNECT'], ['AEX', 'DBCONNECT'], ['ALI', 'DBCONNECT'], ['ASQ', 'DBCONNECT'], ['ARO', 'DBCONNECT'], ['ASE', 'DBCONNECT'],
+  ['DDATTDEF', 'ATTDEF'], ['DDATTEXT', 'ATTEXT'], ['DDCHPROP', 'PROPERTIES'], ['DDCOLOR', 'COLOR'], ['DDLMODES', 'LAYER'],
+  ['DDLTYPE', 'LINETYPE'], ['DDMODIFY', 'PROPERTIES'], ['DDOSNAP', 'OSNAP'], ['DDUCS', 'UCS'],
 ]);
 
 const DEFAULT_MAP = new Map(DEFAULT_PGP);
@@ -103,7 +109,7 @@ export const pgpState = {
   user: {},
   /** kullanıcının sildiği varsayılan takma adlar */
   off: new Set(),
-  /** UNDEFINE ile gizlenen komut adları (büyük harf; "." önekiyle yine çalışır) */
+  /** UNDEFINE ile gizlenen komut adları (büyük harf; "." önekiyle yine çalışır). Yalnız bellekte: AutoCAD'de de oturumluk */
   undefined: new Set(),
 };
 
@@ -208,22 +214,22 @@ export const isUndefined = (up) => pgpState.undefined.has(upName(up));
 // ------------------------------------------------------------------ kalıcılık (localStorage)
 export const STORE_KEY = 'voltcad.aliases';     // eski ALIASEDIT anahtarı: kullanıcı takma adları {AD: 'KOMUT'}
 export const STORE_OFF = 'voltcad.pgp.off';     // silinen varsayılanlar
+/** Eski sürümün UNDEFINE kaydı: artık okunmaz, yüklemede silinir (UNDEFINE AutoCAD'deki gibi yalnız oturumluk) */
 export const STORE_UNDEF = 'voltcad.pgp.undefined';
 
-/** Kayıttan yükler; app.aliases ile pgpState.user aynı nesne olur */
+/** Kayıttan yükler; app.aliases ile pgpState.user aynı nesne olur. UNDEFINE listesine dokunmaz (oturumluk; REINIT de korur) */
 export function loadPgp(storage = globalThis.localStorage) {
   const get = (k, d) => { try { const v = storage?.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
   const user = get(STORE_KEY, {});
   pgpState.user = user && typeof user === 'object' && !Array.isArray(user) ? Object.fromEntries(Object.entries(user).map(([a, c]) => [upName(a), upName(c)])) : {};
   pgpState.off = new Set((get(STORE_OFF, []) || []).map(upName));
-  pgpState.undefined = new Set((get(STORE_UNDEF, []) || []).map(upName));
+  try { storage?.removeItem?.(STORE_UNDEF); } catch { /* yok say */ }
   return pgpState;
 }
 export function savePgp(storage = globalThis.localStorage) {
   try {
     storage?.setItem(STORE_KEY, JSON.stringify(pgpState.user));
     storage?.setItem(STORE_OFF, JSON.stringify([...pgpState.off]));
-    storage?.setItem(STORE_UNDEF, JSON.stringify([...pgpState.undefined]));
     return true;
   } catch { return false; }
 }

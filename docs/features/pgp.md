@@ -6,7 +6,7 @@ AutoCAD kullanıcısı alıştığı kısaltmaları yazınca aynı komut çalı�
 
 ## Takma ad tablosu
 
-- AutoCAD'in varsayılan takma adlarının tamamı yüklüdür (≈ 300): `L`, `C`, `PL`, `REC`, `TR`, `EX`, `O`, `CO`/`CP`, `M`, `RO`, `SC`, `MI`, `F`, `CHA`, `H`, `DI`, `MA`, `LA`, `ST`, `Z`, `P`, `E`, `X`, `B`, `I`, `W`, `XR`, `PE`, `BR`, `J`, `AR`, `LEN`, `S`, `AL`, `DLI`, `DAL`, `DAN`, `DRA`, `DDI`, `DCO`, `DBA`, `MT`/`T`, `DT`, `LE`, `ME`, `DIV`, `POL`, `EL`, `SPL`, `XL`, `DO`, `RE`, `REA`, `UN`, `PU`, `AA`, `LI`, `QC`, `PR`, `CH`, `MO`, `ADC`, `TP` ve ötekiler.
+- AutoCAD'in varsayılan takma adlarının tamamı yüklüdür (≈ 340; R14 URL ve AutoCAD 2000 öncesi `DD…` uyumluluk adları dahil): `L`, `C`, `PL`, `REC`, `TR`, `EX`, `O`, `CO`/`CP`, `M`, `RO`, `SC`, `MI`, `F`, `CHA`, `H`, `DI`, `MA`, `LA`, `ST`, `Z`, `P`, `E`, `X`, `B`, `I`, `W`, `XR`, `PE`, `BR`, `J`, `AR`, `LEN`, `S`, `AL`, `DLI`, `DAL`, `DAN`, `DRA`, `DDI`, `DCO`, `DBA`, `MT`/`T`, `DT`, `LE`, `ME`, `DIV`, `POL`, `EL`, `SPL`, `XL`, `DO`, `RE`, `REA`, `UN`, `PU`, `AA`, `LI`, `QC`, `PR`, `CH`, `MO`, `ADC`, `TP` ve ötekiler.
 - Çözüm sırası: **kullanıcı takma adı** → VoltCAD komut tablosu (Türkçe adlar ve VoltCAD kısaltmaları dahil) → **varsayılan acad.pgp**. Varsayılan tablo, VoltCAD'in tanımadığı adları tamamlar. Böylece eski davranış değişmez.
 - Hedefi VoltCAD'de olmayan takma ad (ör. `3DW` → 3DWALK) "Bilinmeyen komut" iletisi verir. ALIASEDIT bu satırları "VoltCAD'de yok" diye gösterir.
 - VoltCAD kısaltması AutoCAD'den farklıysa VoltCAD'inki geçerlidir: `AP` dairesel dizi (AutoCAD'de APPLOAD), `RC` revizyon bulutu, `T` ve `MT` VoltCAD yazı komutu. İstenirse ALIASEDIT'te kullanıcı takma adıyla değiştirilebilir.
@@ -20,7 +20,7 @@ AutoCAD kullanıcısı alıştığı kısaltmaları yazınca aynı komut çalı�
 - **×**: satırı siler. Silinen varsayılan takma ad bir daha çalışmaz.
 - **İçe aktar…**: gerçek bir `acad.pgp` dosyası okunur. Dış komut satırları (`CATALOG, DIR /W, 8, …`) ve yorumlar yok sayılır. Okunamayan satır sayısı bildirilir.
 - **Dışa aktar…**: tablo `acad.pgp` biçiminde yazılır (`L,       *LINE`). AutoCAD'e kopyalanabilir.
-- **Varsayılana dön**: kullanıcı değişiklikleri silinir.
+- **Varsayılana dön**: diyalogdaki tablo AutoCAD varsayılanına döner. Değişiklik **Kaydet** ile uygulanır; **İptal** eski tabloyu korur.
 
 Kayıt bu cihazda tutulur (`voltcad.aliases`, `voltcad.pgp.off`). `REINIT` tabloyu kayıttan yeniden yükler. Eski ALIASEDIT takma adları olduğu gibi okunur.
 
@@ -39,7 +39,10 @@ Betiklerde (.scr) ve LISP `(command …)` çağrılarında da takma adlar çalı
 
 ### UNDEFINE ve REDEFINE
 
-`UNDEFINE` yerleşik bir komutu gizler. Ad yazılınca aynı adlı LISP komutu (`c:LINE`) varsa o çalışır, yoksa "Bilinmeyen komut" çıkar. Takma adlar da gizlenen komuta gider. `.LINE` yerleşik komutu yine çalıştırır. `REDEFINE` komutu geri getirir. Liste bu cihazda saklanır.
+`UNDEFINE` yerleşik bir komutu gizler. Ad yazılınca aynı adlı LISP komutu (`c:LINE`) varsa o çalışır, yoksa "Bilinmeyen komut" çıkar. Takma adlar da gizlenen komuta gider: `UNDEFINE LINE` ve `(defun c:LINE …)` sonrası `L` yazınca `c:LINE` çalışır. `.LINE` yerleşik komutu yine çalıştırır. `REDEFINE` komutu geri getirir.
+
+- Yalnız komut adı gizlenir. Takma ad (`Z`, `L`, `PR`) verilirse "bir takma ad; komut adı girin" iletisi çıkar (AutoCAD de takma adı kabul etmez).
+- Liste yalnız bu oturum için geçerlidir (AutoCAD gibi). Program yeniden açılınca bütün komutlar tanımlıdır. Kalıcı yeniden tanım için UNDEFINE'ı açılışta yüklenen bir LISP dosyasına yazın (AutoCAD'deki acaddoc.lsp gibi).
 
 ## Şeffaf komutlar
 
@@ -47,24 +50,26 @@ Bir komut çalışırken `'` önekli komut yazılabilir. Dış komut askıya al�
 
 Örnek: `L` → ilk nokta → `'Z` → `E` (Kapsam) → ÇİZGİ ikinci nokta istemiyle sürer.
 
+Şeffaf komut "Nesneleri seçin:" isteminde de çalışır: `M` → `'Z` → `E` → TAŞI seçim istemiyle sürer. LISP `ssget` seçimi için de aynısı geçerlidir.
+
 - Şeffaf çalışan komutlar: ZOOM (`'Z`), PAN (`'P`, `'-P`), CAL, QUICKCALC (`'QC`), DIST, ID, LAYER (`'LA`, `'-LA`), OSNAP (`'OS`, `'-OS`), DSETTINGS, ORTHO, SNAP, GRID, UNITS, PROPERTIES, REDRAW, STYLE, LINETYPE, yardım ve sistem değişkenleri (`'OSMODE`, `'ORTHOMODE`).
 - Öteki komutlar "** Bu komut şeffaf olarak kullanılamaz **" iletisi verir. Dış komut etkilenmez.
 - **Esc** yalnız şeffaf komutu kapatır. Dış komut sürer. İkinci Esc dış komutu da iptal eder.
 - Şeffaf komut içinde başka bir şeffaf komut açılabilir (en çok 4 düzey). Araç çubuğundan yeni bir komut başlatmak bütün yığını iptal eder.
 - Şeffaf komut "son komut" olmaz. Boşta Enter dış komutu tekrarlar.
-- **'CAL**: hesaplanan değer dış komutun istemine yazılmış gibi gider. ÇİZGİ'de `'CAL` → `[10,20]+[5,5]` ikinci noktayı (15,25) verir. Sayı sonucu mesafe olarak gider.
+- **'CAL**: ifade isteminde Boşluk ifadenin parçasıdır (`(2 + 3) * 4`); Enter hesaplar. Hesaplanan değer dış komutun istemine yazılmış gibi gider. ÇİZGİ'de `'CAL` → `[10,20]+[5,5]` ikinci noktayı (15,25) verir. Sayı sonucu mesafe olarak gider.
 
 ## Sarmalayıcı komutlar
 
 | Komut | Takma ad | Ne yapar |
 |---|---|---|
 | LAYER, KATMAN | `LA` | Katman panelini açar. |
-| -LAYER, -KATMAN | `-LA` | Komut satırı: `[?/Yap/Geçerli/yeNi/Ad değiştir/aÇ/Kapat/rEnk/çİzgi tipi/Hat kalınlığı/Şeffaflık/Baskı/Dondur/çÖz/KİLitle/Kilidi Kaldır]`. AutoCAD harfleri (M, S, N, R, ON, OFF, C, L, LW, TR, P, F, T, LO, U) de çalışır. Katman adlarında `*` ve `?` jokeri, virgülle birden çok ad. Enter komutu bitirir. |
+| -LAYER, -KATMAN | `-LA` | Komut satırı: `[?/Yap/Geçerli/yeNi/Ad değiştir/aÇ/Kapat/rEnk/çİzgi tipi/Hat kalınlığı/Şeffaflık/Baskı/Dondur/çÖz/KİLitle/Kilidi Kaldır]`. AutoCAD harfleri (M, S, N, R, ON, OFF, C, L, LW, TR, P, F, T, LO, U) de çalışır. Katman adlarında `*` ve `?` jokeri, virgülle birden çok ad. Ad istemlerinde Boşluk adın parçasıdır (Enter gönderir). Enter komutu bitirir. |
 | PROPERTIES | `PR`, `CH`, `MO`, `PROPS` | Özellik panelini açar. |
 | ADCENTER | `ADC`, `DC` | Blok ve sembol panelini açar. |
 | ZOOM | `Z` | Seçenekli istem, Önceki yığını, gerçek zamanlı (bkz. [komut satırı](komutsatiri.md)). |
 | -PAN | `-P` | Baz noktası ya da yer değiştirme, ikinci nokta. Enter: ilk nokta yer değiştirmedir. |
-| OPEN, NEW, CLOSE | — | Dosya aç, yeni çizim, çizimi kapat. Kaydedilmemiş değişiklik varsa onay sorulur. |
+| OPEN, NEW, CLOSE | — | Dosya aç, yeni çizim, çizimi kapat. Kaydedilmemiş değişiklik varsa bir kez onay sorulur (OPEN'da dosya seçildikten sonra). |
 | QSAVE, SAVE, SAVEAS | — | QSAVE kayıtlı yola yazar (Ctrl+S). SAVE ve SAVEAS AutoCAD'deki gibi farklı kaydet sorar. |
 | UNITS, BİRİMLER | `UN` | Birim diyaloğu (ekleme ölçeği birimi). |
 | -UNITS | `-UN` | Komut satırı: `[Birimsiz/İnç/Fit/Milimetre/Santimetre/meTre/Kilometre]`. |

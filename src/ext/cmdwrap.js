@@ -6,7 +6,7 @@
 //   -PAN (-P)             yer değiştirmeyle kaydırma
 //   CAL · QUICKCALC (QC)  ifade hesaplayıcı; şeffaf ('CAL) kullanımda sonuç dış komuta girdi olur
 //   REDRAW (R) · REDRAWALL (RA) · REGENALL (REA)
-//   UNDEFINE · REDEFINE   yerleşik komutu gizler / geri getirir (".KOMUT" ile yine çalışır)
+//   UNDEFINE · REDEFINE   yerleşik komutu gizler / geri getirir (".KOMUT" ile yine çalışır; yalnız bu oturum)
 //   REINIT                acad.pgp tablosunu kayıttan yeniden yükler
 import { registerCommand, registerAction, registerTool, getHost, registry } from '../ext-api.js';
 import { t, tn, getLang } from '../i18n.js';
@@ -16,7 +16,8 @@ import { LW_TABLE } from '../geometry.js';
 import { SYSVARS } from '../sysvars.js';
 import { panClTool } from '../cmdline/zoom.js';
 import { evalCal, calText } from '../cmdline/cal.js';
-import { undefine, redefine, pgpState, loadPgp, savePgp, upName } from '../cmdline/pgp.js';
+import { undefine, redefine, pgpState, loadPgp, upName, lookupDefault } from '../cmdline/pgp.js';
+import { resolveCommand, isKnownCommand } from '../editor.js';
 
 const H = () => getHost();
 const msg = (m, err = false) => { const h = H(); (h?.app?.message || h?.toast)?.call(h?.app || h, m, err); };
@@ -31,7 +32,7 @@ registerAction('adcenter', (ed, app) => { const a = app || H()?.app; if (a?.show
 
 // ---------------------------------------------------------------- dosya
 const file = (k) => (ed, app) => { const f = (app || H()?.app)?.fileOps?.[k]; if (f) f(); else msg(t('Bu ortamda dosya işlemi yok.'), true); };
-/** Kaydedilmemiş değişiklik varsa onay (NEW, OPEN, CLOSE) */
+/** Kaydedilmemiş değişiklik varsa onay (NEW, CLOSE). OPEN onayı main.js openBuffer/openVcad'de (dosya seçildikten sonra) */
 const guarded = (k) => async (ed, app) => {
   const a = app || H()?.app;
   const doc = H()?.modelDoc;
@@ -42,7 +43,7 @@ const guarded = (k) => async (ed, app) => {
   file(k)(ed, a);
 };
 registerCommand(['OPEN', 'DOSYAAC', 'DOSYAAÇ'], 'fileopen');
-registerAction('fileopen', guarded('open'));
+registerAction('fileopen', file('open')); // guarded değil: openBuffer confirmDiscard ile zaten sorar (çift onay olmasın)
 registerCommand(['NEW', 'YENI', 'YENİ', 'YENICIZIM', 'YENİÇİZİM'], 'filenew');
 registerAction('filenew', guarded('new'));
 registerCommand(['QSAVE', 'KAYDET'], 'qsave');
@@ -121,7 +122,7 @@ registerTool('cal', (ed) => {
     start(tool) {
       z = tool;
       prompt(ed, z, t('İfade'), {
-        title: 'CAL', inputKind: 'string', or: false,
+        title: 'CAL', inputKind: 'string', or: false, spaces: true, // "(2 + 3) * 4": Boşluk ifadenin parçası, Enter hesaplar
         onValue: (s) => {
           try { calResult(ed, z, evalCal(s)); } catch (err) { msg(t('Geçersiz ifade: {msg}', { msg: err.message }), true); }
           return true;
@@ -136,7 +137,8 @@ registerAction('quickcalc', (ed) => {
   const h = H();
   if (!h?.openDlg || !h.h) { ed.run('CAL'); return; }
   const { h: el } = h;
-  const outer = ed.tool && ed.transStack?.length ? ed.tool : null;
+  // şeffaf ('QC): runTransparent dış aracı yığına koyup ed.tool'u boşaltır → dış araç yığının üstündeki çerçevededir
+  const outer = ed.transStack?.length ? ed.transStack.at(-1).tool || null : null;
   h.openDlg((f, resolve, close) => {
     const inp = el('input', { autofocus: true, spellcheck: false, placeholder: '2*(3+4)  ·  sqrt(2)  ·  [10,20]+[5,0]' });
     const out = el('output', { class: 'mono' }, '');
@@ -170,11 +172,14 @@ const nameTool = (title, text, fn) => (ed) => {
 registerCommand(['UNDEFINE'], 'undefine');
 registerTool('undefine', nameTool('UNDEFINE', t('Komut adını girin'), (ed, n) => {
   if (!n || /^[._]/.test(n)) return;
-  undefine(n); savePgp(); msg(t('{cmd} tanımsız yapıldı. Yerleşik komut ".{cmd}" ile çalışır; REDEFINE geri getirir.', { cmd: n }));
+  // AutoCAD: yalnız gerçek komut adı gizlenir; acad.pgp takma adı (Z, L, PR) "Bilinmeyen komut adı" verir
+  if (pgpState.user[n] || lookupDefault(n)) { msg(t('{cmd} bir takma ad; komut adı girin.', { cmd: n }), true); return; }
+  if (!isKnownCommand(resolveCommand(n))) { msg(t('Bilinmeyen komut adı: {cmd}', { cmd: n }), true); return; }
+  undefine(n); msg(t('{cmd} tanımsız yapıldı. Yerleşik komut ".{cmd}" ile çalışır; REDEFINE geri getirir.', { cmd: n })); // yalnız bu oturum (AutoCAD)
 }));
 registerCommand(['REDEFINE'], 'redefine');
 registerTool('redefine', nameTool('REDEFINE', t('Komut adını girin'), (ed, n) => {
-  if (redefine(n)) { savePgp(); msg(t('{cmd} yeniden tanımlandı.', { cmd: n })); } else msg(t('{cmd} tanımsız değil.', { cmd: n }));
+  if (redefine(n)) { msg(t('{cmd} yeniden tanımlandı.', { cmd: n })); } else msg(t('{cmd} tanımsız değil.', { cmd: n }));
 }));
 registerCommand(['REINIT'], 'reinit');
 registerAction('reinit', (ed, app) => {
@@ -233,7 +238,7 @@ export function layerClTool(ed) {
   const names = (pat) => [...doc().layers.keys()].filter(layerMatcher(pat));
   /** katman adı kalıbı isteyip fn(katmanlar) uygular, sonra ana isteme döner */
   const ask = (text, fn, def = ed.currentLayer) => prompt(ed, z, text, {
-    title: T, inputKind: 'string', or: false, default: def,
+    title: T, inputKind: 'string', or: false, spaces: true, default: def,
     onValue: (s) => { const ls = names(s).map((n) => doc().layers.get(n)); if (!ls.length) msg(t('Eşleşen katman yok: {p}', { p: s }), true); else { fn(ls); refresh(); } main(); return true; },
     onEnter: () => { const L = doc().layers.get(def); if (L) { fn([L]); refresh(); } main(); return true; },
   });
@@ -245,31 +250,31 @@ export function layerClTool(ed) {
   const option = (id) => {
     switch (id) {
       case 'list': return prompt(ed, z, t('Listelenecek katman adlarını girin'), {
-        title: T, inputKind: 'string', or: false, default: '*',
+        title: T, inputKind: 'string', or: false, spaces: true, default: '*',
         onValue: (s) => { list(s); main(); return true; }, onEnter: () => { list('*'); main(); return true; },
       });
       case 'make': return prompt(ed, z, t('Yeni geçerli katmanın adını girin'), {
-        title: T, inputKind: 'string', or: false, default: ed.currentLayer,
+        title: T, inputKind: 'string', or: false, spaces: true, default: ed.currentLayer,
         onValue: (s) => { const n = s.trim(); if (!doc().layers.has(n)) doc().addLayer(n); ed.currentLayer = n; refresh(); main(); return true; },
         onEnter: () => { main(); return true; },
       });
       case 'set': return prompt(ed, z, t('Geçerli yapılacak katmanın adını girin'), {
-        title: T, inputKind: 'string', or: false, default: ed.currentLayer,
+        title: T, inputKind: 'string', or: false, spaces: true, default: ed.currentLayer,
         onValue: (s) => { const n = s.trim(); if (!doc().layers.has(n)) msg(t('"{name}" katmanı bulunamadı.', { name: n }), true); else { if (doc().layers.get(n).frozen) msg(t('Donmuş katman geçerli yapılamaz.'), true); else { ed.currentLayer = n; refresh(); } } main(); return true; },
         onEnter: () => { main(); return true; },
       });
       case 'new': return prompt(ed, z, t('Yeni katman adlarını girin (virgülle)'), {
-        title: T, inputKind: 'string', or: false,
+        title: T, inputKind: 'string', or: false, spaces: true,
         onValue: (s) => { for (const n of s.split(',').map((x) => x.trim()).filter(Boolean)) doc().addLayer(n); refresh(); main(); return true; },
         onEnter: () => { main(); return true; },
       });
       case 'rename': return prompt(ed, z, t('Yeniden adlandırılacak katmanı girin'), {
-        title: T, inputKind: 'string', or: false,
+        title: T, inputKind: 'string', or: false, spaces: true,
         onValue: (s) => {
           const old = s.trim();
           if (!doc().layers.has(old) || old === '0') { msg(t('Bu katman yeniden adlandırılamaz: {name}', { name: old }), true); main(); return true; }
           prompt(ed, z, t('Yeni katman adını girin'), {
-            title: T, inputKind: 'string', or: false,
+            title: T, inputKind: 'string', or: false, spaces: true,
             onValue: (s2) => { renameLayer(old, s2.trim()); main(); return true; }, onEnter: () => { main(); return true; },
           });
           return true;

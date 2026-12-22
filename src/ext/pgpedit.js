@@ -4,7 +4,7 @@
 //   Kayıt localStorage'da (voltcad.aliases, voltcad.pgp.off); REINIT kayıttan yeniden yükler.
 import { registerInit } from '../ext-api.js';
 import { t, tn } from '../i18n.js';
-import { pgpState, effectiveAliases, applyTable, savePgp, resetPgp, parsePgp, formatPgp, isDefaultAlias, defaultTarget, upName } from '../cmdline/pgp.js';
+import { pgpState, effectiveAliases, applyTable, savePgp, parsePgp, formatPgp, isDefaultAlias, defaultTarget, upName } from '../cmdline/pgp.js';
 import { resolveCommand, isKnownCommand } from '../editor.js';
 import { SYSVARS } from '../sysvars.js';
 
@@ -83,7 +83,8 @@ function aliasDialog(H) {
     const reset = async () => {
       const ok = await (H.confirm?.(t('Varsayılana dön'), t('Kullanıcı takma adları silinecek, AutoCAD varsayılan tablosu geri gelecek.'), t('Varsayılana dön')) ?? true);
       if (!ok) return;
-      resetPgp(); table = effectiveAliases(); render();
+      // yalnız diyalogdaki tablo: canlı takma adlar Kaydet'e kadar değişmez (İptal geri alır)
+      table = effectiveAliases({ user: {}, off: new Set() }); render();
     };
     f.append(
       h('h2', {}, t('Komut takma adları (acad.pgp)')),

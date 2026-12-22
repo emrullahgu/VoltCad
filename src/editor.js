@@ -20,7 +20,7 @@ import * as S from './snaps.js';
 import * as TR from './tracking.js'; // Ü1.8: polar / OTRACK / PolarSnap / ızgara yakalaması
 import { prompt as askPrompt, promptTool, activeSpec, specOptions } from './prompt.js'; // Ü1.2: yapılandırılmış istem
 import { lookupDefault, parseCommandWord, hasPrefix, pgpState } from './cmdline/pgp.js'; // Ü1.3: acad.pgp, önekler
-import { runTransparent, resumeTransparent, cancelTransparent } from './cmdline/transparent.js'; // Ü1.3: şeffaf komut yığını
+import { runTransparent, resumeTransparent, cancelTransparent, isTransparentInput } from './cmdline/transparent.js'; // Ü1.3: şeffaf komut yığını
 import { zoomTool, parseZoomInput, ZOOM_KEYWORDS } from './cmdline/zoom.js'; // Ü1.3: ZOOM seçenekleri, gerçek zamanlı
 export { parseZoomInput, ZOOM_KEYWORDS };
 
@@ -197,7 +197,7 @@ export class Editor {
     c.addEventListener('pointerleave', () => { this.cursorScreen = null; this.r.hover = null; this.r.request(); });
     c.addEventListener('dblclick', (e) => this.onDblClick(e));
     let lastMid = 0;
-    c.addEventListener('auxclick', (e) => { if (e.button === 1) { const t = performance.now(); if (t - lastMid < 400) this.r.zoomExtents(); lastMid = t; } });
+    c.addEventListener('auxclick', (e) => { if (e.button === 1) { const t = performance.now(); if (t - lastMid < 400) { this.pushView(); this.r.zoomExtents(); } lastMid = t; } });
   }
 
   local(e) { const rect = this.canvas.getBoundingClientRect(); return [e.clientX - rect.left, e.clientY - rect.top]; }
@@ -213,8 +213,7 @@ export class Editor {
     }
     if (e.button === 0 && this.tool?.realtime === 'zoom') { this.drag = { kind: 'zoomrt', last: [sx, sy] }; e.preventDefault(); return; } // Ü1.3: ZOOM gerçek zamanlı
     if (e.button === 1 || (e.button === 0 && (this.app.spaceDown || this.tool?.name === 'pan'))) {
-      this.pushView(); // Ü1.3: ZOOM Önceki kaydırmayı da geri alır
-      this.drag = { kind: 'pan', last: [sx, sy] };
+      this.drag = { kind: 'pan', last: [sx, sy], pushView: true }; // Ü1.3: ilk gerçek harekette ZOOM Önceki yığınına
       e.preventDefault();
       return;
     }
@@ -247,7 +246,10 @@ export class Editor {
       d.d = nd; d.m = m;
       return;
     }
-    if (d?.kind === 'pan') { this.r.panBy(sx - d.last[0], sy - d.last[1]); d.last = [sx, sy]; return; }
+    if (d?.kind === 'pan') {
+      if (d.pushView && (sx !== d.last[0] || sy !== d.last[1])) { d.pushView = false; this.pushView(); } // tıklama/çift tık yığını doldurmaz
+      this.r.panBy(sx - d.last[0], sy - d.last[1]); d.last = [sx, sy]; return;
+    }
     if (d?.kind === 'zoomrt') { this.r.zoomAt(this.r.W / 2, this.r.H / 2, Math.exp((d.last[1] - sy) * 0.01)); d.last = [sx, sy]; return; }
     if (d?.kind === 'select' && d.touch && Math.hypot(sx - d.start[0], sy - d.start[1]) > 6) {
       // dokunmatik: tek parmakla sürükleme = kaydırma
@@ -788,9 +790,10 @@ export class Editor {
     const name = resolveCommand(cmdRaw, up);
     const app = this.app;
     this.cmdFlags = pw; // -KOMUT: komut satırı sürümü (pw.dash)
-    if (!pw.builtin && pgpState.undefined.size && [...pgpState.undefined].some((u) => u === up || resolveCommand(u) === name)) { // UNDEFINE
+    const undef = !pw.builtin && pgpState.undefined.size ? [...pgpState.undefined].find((u) => u === up || resolveCommand(u) === name) : null;
+    if (undef) { // UNDEFINE: takma ad (L) da gizlenen komuta (LINE) gider → yeniden tanımlayan c:LINE çalışır
       this.cancel(true);
-      if (app.lispCommand?.(up)) { this.lastCommand = up; return; }
+      if (app.lispCommand?.(undef)) { this.lastCommand = undef; return; }
       app.message(t('Bilinmeyen komut: "{cmd}"', { cmd: up }), true); return;
     }
     this.cancel(true);
@@ -984,7 +987,7 @@ export class Editor {
   askSelection(prompt) {
     return new Promise((resolve) => {
       this.cancel(true);
-      this.lispSelect = { resolve };
+      this.lispSelect = { resolve, prompt }; // prompt: şeffaf komuttan dönünce yeniden gösterilir (Ü1.3)
       this.app.prompt(prompt);
     });
   }
@@ -1013,6 +1016,8 @@ export class Editor {
     const v = this.r.view;
     if (!v) return;
     const st = this.viewStack;
+    const top = st.at(-1);
+    if (top && top.cx === v.cx && top.cy === v.cy && top.s === v.s) return; // aynı görünüm iki kez yazılmaz
     st.push({ cx: v.cx, cy: v.cy, s: v.s });
     if (st.length > 10) st.shift();
   }
@@ -1095,9 +1100,12 @@ export class Editor {
   input(str) {
     str = str.trim();
     if (!str) { this.enter(); return; }
+    // Ü1.3: şeffaf komut ('Z, 'CAL, 'LA …): dış komut askıya alınır, şeffaf komut bitince sürer. "Nesneleri seçin:"
+    // isteminde (TAŞI/KOPYALA… pendingCommand, LISP ssget) de çalışır: seçim istemi şeffaf komuttan sonra sürer.
+    if (isTransparentInput(str) && (this.tool ? !(this.tool.name === 'lispask' && !this.tool.onPoint) : (this.pendingCommand || this.lispSelect))) {
+      runTransparent(this, str, (w) => this.resolveTyped(w)); this.r.request(); return;
+    }
     if (this.tool) {
-      // Ü1.3: şeffaf komut ('Z, 'CAL, 'LA …): dış komut askıya alınır, şeffaf komut bitince sürer
-      if (/^'[-_.]*[A-Za-z0-9$ÇĞİÖŞÜçğıöşü][-\w$ÇĞİÖŞÜçğıöşü]*$/.test(str) && !(this.tool.name === 'lispask' && !this.tool.onPoint)) { runTransparent(this, str, (w) => this.resolveTyped(w)); this.r.request(); return; }
       if (this.tool.onValue?.(str) || EXT.toolOptions?.[this.tool.name]?.onValue?.(this, str, this.tool)) { this.r.request(); return; }
       if (this.inputHook?.(str)) { this.r.request(); return; } // nokta isteminde OSNAP geçersiz kılma (PER, TAN, FROM…) — eklenti
       const p = this.parsePoint(str);

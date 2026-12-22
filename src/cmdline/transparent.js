@@ -21,6 +21,9 @@ export const TRANSPARENT = new Set([
 /** En çok iç içe şeffaf komut sayısı */
 export const MAX_DEPTH = 4;
 
+/** Komut satırı girdisi şeffaf komut sözdiziminde mi ("'Z", "'_ZOOM", "'-P", "'CAL") */
+export const isTransparentInput = (str) => /^'[-_.]*[A-Za-z0-9$ÇĞİÖŞÜçğıöşü][-\w$ÇĞİÖŞÜçğıöşü]*$/.test(String(str ?? '').trim());
+
 export function isTransparentName(name) {
   const n = String(name || '');
   return TRANSPARENT.has(n) || n.startsWith('sv_');
@@ -64,11 +67,13 @@ export function runTransparent(ed, raw, resolve) {
   ed.transStack ||= [];
   if (ed.transStack.length >= MAX_DEPTH) { app.message?.(t('** Şeffaf komutlar en çok {n} düzey iç içe kullanılabilir **', { n: MAX_DEPTH }), true); return true; }
   installPromptPrefix(ed);
-  const frame = { tool: ed.tool, pending: ed.pendingCommand || null, lastCommand: ed.lastCommand, sel: null };
+  // pending: TAŞI/KOPYALA… "Nesneleri seçin:" istemi; lispSelect: LISP ssget seçimi (Enter şeffaf komuta gitsin)
+  const frame = { tool: ed.tool, pending: ed.pendingCommand || null, lispSelect: ed.lispSelect || null, lastCommand: ed.lastCommand, sel: null };
   ed.transStack.push(frame);
   const depth = ed.transStack.length;
   ed.tool = null; // run() dış komutu iptal etmesin
   ed.pendingCommand = null;
+  ed.lispSelect = null;
   ed._transRun = true;
   try { ed.run(pw.word); } finally { ed._transRun = false; }
   ed.lastCommand = frame.lastCommand; // şeffaf komut "son komut" olmaz (Enter dış komutu tekrarlar)
@@ -91,13 +96,14 @@ export function resumeTransparent(ed, msg = null, { quiet = false } = {}) {
   if (msg) app.message?.(msg);
   ed.tool = f.tool || null;
   ed.pendingCommand = f.pending;
+  ed.lispSelect = f.lispSelect || null;
   if (ed.tool) {
     app.onTool?.(ed.tool.name);
     app.prompt?.(ed.tool.prompt, activeSpec(ed.tool));
     if (!quiet) app.message?.(t('{cmd} komutu sürdürülüyor.', { cmd: toolTitle(ed.tool) }));
   } else {
     app.onTool?.(null);
-    app.prompt?.(f.pending ? t('Nesneleri seçin, ardından Enter’a basın (Esc: iptal)') : t('Komut:'));
+    app.prompt?.(f.lispSelect?.prompt || (f.pending ? t('Nesneleri seçin, ardından Enter’a basın (Esc: iptal)') : t('Komut:')));
   }
   ed.r?.request?.();
   return true;
@@ -117,7 +123,9 @@ export function cancelTransparent(ed, silent = false) {
     return true;
   }
   try { ed.tool?.cancel?.(); } catch { /* yok say */ }
-  while (st.length) { const f = st.pop(); try { f.tool?.cancel?.(); } catch { /* yok say */ } }
+  let lispSel = null;
+  while (st.length) { const f = st.pop(); if (f.lispSelect) lispSel = f.lispSelect; try { f.tool?.cancel?.(); } catch { /* yok say */ } }
   ed.tool = null;
+  ed.lispSelect = lispSel; // şeffaf komut yokken olduğu gibi: yeni komut LISP seçimini kapatmaz
   return false;
 }

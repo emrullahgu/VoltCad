@@ -102,5 +102,7 @@
   "Kullanıcı takma adları silinecek, AutoCAD varsayılan tablosu geri gelecek.": "User aliases will be removed and the AutoCAD default table restored.",
   "Komut takma adları (acad.pgp)": "Command aliases (acad.pgp)",
   "AutoCAD varsayılan takma adları yüklüdür. Kullanıcı takma adı aynı adlı varsayılanı ve VoltCAD kısaltmasını örter. \".KOMUT\" her zaman yerleşik komutu çalıştırır.": "AutoCAD default aliases are loaded. A user alias overrides the default with the same name and the VoltCAD shortcut. \".COMMAND\" always runs the built-in command.",
-  "Ekle / güncelle": "Add / update"
+  "Ekle / güncelle": "Add / update",
+  "{cmd} bir takma ad; komut adı girin.": "{cmd} is a command alias; enter a command name.",
+  "Bilinmeyen komut adı: {cmd}": "Unknown command name: {cmd}"
 }
