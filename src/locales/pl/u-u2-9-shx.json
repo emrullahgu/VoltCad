@@ -2,10 +2,10 @@
   "Bulunamayan SHX yazı tipinin yerine kullanılacak yazı tipi (yüklü değilse yerleşik çizgi yazı tipi)": "Czcionka używana zamiast brakującej czcionki SHX (jeśli nie jest wczytana, wbudowana czcionka kreskowa)",
   "SHX stilli yazılar: 1 tek çizgili glif çizimi, 0 TrueType yaklaşımı (eski görünüm)": "Teksty ze stylami SHX: 1 rysowanie znaków jedną kreską, 0 przybliżenie TrueType (dawny wygląd)",
   "{n} yazı tipi dosyası bulunamadı; yedek yazı tipiyle gösteriliyor. Eşlemek için EKSIKFONT.": {
-    "one": "Nie znaleziono {n} pliku czcionki; użyto czcionki zapasowej. Aby przypisać zamiennik, użyj EKSIKFONT.",
-    "few": "Nie znaleziono {n} plików czcionek; użyto czcionki zapasowej. Aby przypisać zamiennik, użyj EKSIKFONT.",
-    "many": "Nie znaleziono {n} plików czcionek; użyto czcionki zapasowej. Aby przypisać zamiennik, użyj EKSIKFONT.",
-    "other": "Nie znaleziono {n} pliku czcionki; użyto czcionki zapasowej. Aby przypisać zamiennik, użyj EKSIKFONT."
+    "one": "Nie znaleziono {n} pliku czcionki; użyto czcionki zapasowej. Aby przypisać zamiennik, użyj MISSINGFONTS.",
+    "few": "Nie znaleziono {n} plików czcionek; użyto czcionki zapasowej. Aby przypisać zamiennik, użyj MISSINGFONTS.",
+    "many": "Nie znaleziono {n} plików czcionek; użyto czcionki zapasowej. Aby przypisać zamiennik, użyj MISSINGFONTS.",
+    "other": "Nie znaleziono {n} pliku czcionki; użyto czcionki zapasowej. Aby przypisać zamiennik, użyj MISSINGFONTS."
   },
   "{n} SHX yazı tipi yüklendi": {
     "one": "Wczytano {n} czcionkę SHX",
@@ -20,7 +20,7 @@
   "yerleşik çizgi yazı tipi": "wbudowana czcionka kreskowa",
   "büyük yazı tipi": "duża czcionka",
   "Yerleşik çizgi yazı tipi": "Wbudowana czcionka kreskowa",
-  "Yazı tipleri ve eşleme (EKSIKFONT)": "Czcionki i przypisania (EKSIKFONT)",
+  "Yazı tipleri ve eşleme (EKSIKFONT)": "Czcionki i przypisania (MISSINGFONTS)",
   "Stiller": "Style",
   "Eşle": "Przypisz",
   "Çizimde yazı stili yok.": "Rysunek nie zawiera stylów tekstu.",
@@ -37,6 +37,6 @@
   "SHX bulundu": "Znaleziono SHX",
   "eşleme": "przypisanie",
   "SHX bulunamadı": "Nie znaleziono SHX",
-  "Autodesk SHX dosyaları programla gelmez: yüklediğiniz SHX dosyası (EKSIKFONT / SHXYUKLE) yoksa SHX stilleri yerleşik tek çizgili yazı tipiyle çizilir (VCSHXDRAW 0: eski TrueType yaklaşımı). ": "Pliki Autodesk SHX nie są dołączone do programu: bez wczytanego pliku SHX (EKSIKFONT / SHXYUKLE) style SHX są rysowane wbudowaną czcionką jednokreskową (VCSHXDRAW 0: dawne przybliżenie TrueType). ",
+  "Autodesk SHX dosyaları programla gelmez: yüklediğiniz SHX dosyası (EKSIKFONT / SHXYUKLE) yoksa SHX stilleri yerleşik tek çizgili yazı tipiyle çizilir (VCSHXDRAW 0: eski TrueType yaklaşımı). ": "Pliki Autodesk SHX nie są dołączone do programu: bez wczytanego pliku SHX (MISSINGFONTS / SHXLOAD) style SHX są rysowane wbudowaną czcionką jednokreskową (VCSHXDRAW 0: dawne przybliżenie TrueType). ",
   "SHX yazı tipi klasörü": "Folder czcionek SHX"
 }
