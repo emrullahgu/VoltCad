@@ -1,7 +1,8 @@
 # Güvenlik acil düzeltmeleri (Ü0)
 
 Ürünleşme planındaki (`docs/arastirma/2026-12-21-urunlesme-plani.md` §6) ilk haftaya çekilen dört bulgu: Y-1, Y-2, Y-3 ve O-3.
-Kalan sertleştirme işleri (O-1, O-2, Y-4, O-4…O-7, D maddeleri) Ü7'dedir.
+Kalan sertleştirme işleri (O-1, Y-4, O-4…O-7, D maddeleri) Ü7'dedir. Ayrıştırıcı fuzzing ve O-2'nin çizim bütçesi
+aşağıda, "Bozuk ve kötü niyetli dosyalar (Ü7)" bölümündedir.
 
 | Bulgu | Sorun | Düzeltme | Kod |
 |---|---|---|---|
@@ -63,8 +64,28 @@ AutoCAD'in "Security - Unsigned Executable File" sorusunun karşılığıdır ve
 konum, bildirim, MIDI, işaretçi kilidi, pano okuma, HID / seri / USB aygıtları. Yalnız uygulamanın kendi sayfasına
 (`app://local/`) panoya yazma (`clipboard-sanitized-write`: "Kopyala" düğmeleri) ve tam ekran verilir.
 
+## Bozuk ve kötü niyetli dosyalar (Ü7)
+
+Dosya okuyucular belirlenimci fuzzing ile sınanır: örnek dosyalar ve üretilmiş yapılar sabit tohumla bozulur, her durum
+ayrı bir işçide bellek, yığın ve askı sınırıyla çalışır. Kullanıcının görebileceği sonuçlar:
+
+| Durum | Davranış |
+|---|---|
+| Dosya LibreDWG'yi sonsuz döngüye sokuyor | Ayrıştırma işçisi 180 sn + MB başına 20 sn sonra durdurulur ve "Dosya bozuk olabilir" iletisi çıkar. Açık çizim etkilenmez. |
+| Dosyadaki birkaç nesne okunamıyor | En çok 24 bozuk nesne atlanır, çizim açılır ve atlanan sayı bildirilir. Özgün dosyanın üzerine kaydetmeyin, farklı adla kaydedin. |
+| Bir blok eklemesi 1 milyondan çok çizim öğesi üretiyor (iç içe bloklar, dev MINSERT) | Yalnız görünüm ve çıktı kısalır, uyarı verilir. Nesne belgede ve DXF kaydında tamdır. PARÇALA (EXPLODE) böyle bir nesneyi değiştirmez. |
+| Belge toplamı 12 milyon çizim öğesini aşıyor | Sonraki blok eklemeleri en çok 200 öğeyle çizilir, uyarı verilir. |
+| XLSX sayfası çok seyrek ya da çok büyük | Excel sınırı (1 048 576 satır, 16 384 sütun) dışındaki hücre yok sayılır. 20 milyondan çok boş dolgu hücresi gerekiyorsa dosya hata iletisiyle reddedilir. |
+| Zip / .vcad / GLDF / L3D içinde bomba ya da özel ad | Girdi sayısı, girdi boyu ve toplam boy sınırlıdır. `__proto__` adlı girdi açılmaz. Girdiler diske yazılmadığından `../` yolları etkisizdir. |
+
+Elle uzun koşu: `npm run fuzz -- --iters 20000 --seed 7` (seçenekler `tools/fuzz.mjs` başındadır). Bulgu çıkarsa ileti
+`hedef:tohum:sıra` üçlüsünü verir; `npm run fuzz -- --repro <üçlü>` aynı durumu yeniden çalıştırır. LibreDWG'nin (WASM) kendi
+içindeki askılar `wasm-hang` olarak ayrı yazılır: kaynağı kitaplıktır, uygulamada işçi bekçisi keser.
+
 ## Sınamalar
 
+* `tests/fuzz.test.js`: 15 hedef, sabit tohum (her `npm test` koşusunda). `tests/fuzz-regress.test.js`: bulunan her hata için en
+  küçük yeniden üretici.
 * `tests/security-electron.test.js`: sahte electron modülüyle gezinme kilidi, `window.open`, gönderen denetimi, yük sınırları,
   izin işleyicisi ve `main.cjs` bütünleşmesi.
 * `tests/lispguard.test.js`: karar tablosu, betik önizlemesi, `autoload:false`, koruyucu varsayılanı, komut motorunun kayıt

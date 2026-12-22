@@ -4,7 +4,16 @@
 //      açılmıyordu. Son dönüştürülen varlık izlenir; hata olursa o varlık atlanıp dönüşüm yinelenir ve atlananlar bildirilir.
 //   2) Sahiplik zinciri (get_next_owned_entity) bozuk dosyada döngüsel olabilir: dizi bellek bitene dek büyür. Bir blokta
 //      gezilen varlık sayısı dosyadaki nesne sayısını aşarsa zincir kesilir.
+//   3) Dizi boyu dosyadan gelir (ör. SPLINE num_ctrl_pts = 1,7 milyar, işaretçi NULL): dizi okuyucular boş işaretçide ve
+//      WASM belleğine sığmayan boyda boş dizi döndürür (eskiden JS yığını bitip işçi çöküyordu).
 import { N_ } from '../i18n.js';
+
+/** dizi okuyucu → öğe başına en az bayt (WASM belleğindeki C yapısı; bilinmeyen yapılar için güvenli alt sınır 4) */
+const ELEM = { unsigned_char: 1, signed_char: 1, uint16_t: 2, int16_t: 2, uint32_t: 4, int32_t: 4, uint64_t: 8, int64_t: 8, double: 8, point2d: 16, point3d: 24, point4d: 32,
+  object_ref: 4, object_ref_ptr: 4, wchar_string: 4, ltype_dash: 4, table_cell: 4, hatch_defline: 4, hatch_path: 4, hatch_gradient_color: 4, mline_vertex: 4 };
+/** WASM belleğinin boyu okunamıyorsa üst sınır (bayt): bir dizinin gerçekçi en büyük boyu */
+const FALLBACK_HEAP = 256 * 1024 * 1024;
+const heapBytes = (lib) => lib.wasmInstance?.HEAPU8?.length || FALLBACK_HEAP;
 
 /** Atlanabilecek en çok bozuk varlık (her atlama dönüşümü baştan yapar; daha bozuk dosya anlamlı biçimde açılamaz) */
 export const MAX_BAD_ENTITIES = 24;
@@ -20,6 +29,10 @@ export function convertHardened(lib, ptr, { maxBad = MAX_BAD_ENTITIES } = {}) {
   L.dwg_object_to_entity = (p) => { if (bad.has(p)) return 0; last = p; return lib.dwg_object_to_entity(p); };
   L.get_first_owned_entity = (o) => { budget = nObj ??= Math.max(1, lib.dwg_get_num_objects(ptr) || 0); return lib.get_first_owned_entity(o); };
   L.get_next_owned_entity = (o, p) => { if (--budget < 0) { cut = true; return 0; } return lib.get_next_owned_entity(o, p); };
+  for (const [k, size] of Object.entries(ELEM)) {
+    const f = `dwg_ptr_to_${k}_array`;
+    if (typeof lib[f] === 'function') L[f] = (p, n) => (!p || !(n > 0) || n * size > heapBytes(lib) ? [] : lib[f](p, n) || []);
+  }
   for (;;) {
     last = null;
     try {
@@ -27,9 +40,8 @@ export function convertHardened(lib, ptr, { maxBad = MAX_BAD_ENTITIES } = {}) {
       if (L.decoder) lib.decoder = L.decoder; // convert() kod sayfası çözücüsünü örneğe yazar; sonraki lib çağrıları da onu kullanır
       return { db, skipped: bad.size + (cut ? 1 : 0) };
     } catch (err) {
-      // yalnız dönüştürücünün JS hataları: WASM kapanı (RuntimeError) sonrası bellek güvenilmez, yineleme yapılmaz
-      const js = err instanceof TypeError || err instanceof RangeError;
-      if (!js) throw err;
+      // dönüştürme WASM belleğini yalnız okur: okuma kapanı (RuntimeError) da o varlık atlanarak aşılabilir
+      if (!(err instanceof TypeError || err instanceof RangeError || err instanceof WebAssembly.RuntimeError)) throw err;
       if (last == null || bad.has(last) || bad.size >= maxBad) throw new Error(N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).'));
       bad.add(last);
     }

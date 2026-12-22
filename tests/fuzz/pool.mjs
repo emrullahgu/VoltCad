@@ -7,7 +7,7 @@ const WORKER = new URL('./worker.mjs', import.meta.url);
 function runOnce({ target, seed, from, count, maxCaseMs, hangMs, memMb, stackMb, sendInput }) {
   return new Promise((resolve) => {
     const findings = [];
-    let last = from - 1, done = null, timer = null, settled = false;
+    let last = from - 1, stage = '', done = null, timer = null, settled = false;
     const w = new Worker(WORKER, { workerData: { target, seed, from, count, maxCaseMs, sendInput }, resourceLimits: { maxOldGenerationSizeMb: memMb, stackSizeMb: stackMb } });
     const finish = (extra) => {
       if (settled) return;
@@ -17,10 +17,11 @@ function runOnce({ target, seed, from, count, maxCaseMs, hangMs, memMb, stackMb,
       w.terminate().catch(() => {});
       resolve({ findings, done, last });
     };
-    const arm = () => { clearTimeout(timer); timer = setTimeout(() => finish({ type: 'finding', kind: 'hang', i: last, message: `${hangMs} ms içinde ilerleme yok` }), hangMs); };
+    const arm = () => { clearTimeout(timer); timer = setTimeout(() => finish({ type: 'finding', kind: stage === 'libredwg' ? 'wasm-hang' : 'hang', i: last, message: `${hangMs} ms içinde ilerleme yok` }), hangMs); };
     arm();
     w.on('message', (m) => {
-      if (m.type === 'case') { last = m.i; arm(); } else if (m.type === 'finding') findings.push(m);
+      if (m.type === 'case') { last = m.i; stage = ''; arm(); } else if (m.type === 'stage') stage = m.s;
+      else if (m.type === 'finding') findings.push(m);
       else if (m.type === 'done') { done = m; finish(); }
     });
     w.on('error', (err) => finish({ type: 'finding', kind: err?.code === 'ERR_WORKER_OUT_OF_MEMORY' ? 'oom' : 'crash', i: last, message: String(err?.message || err) }));

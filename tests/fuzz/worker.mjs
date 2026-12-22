@@ -10,6 +10,7 @@ const post = (m) => parentPort.postMessage(m);
 if (!process.env.FUZZ_VERBOSE) for (const k of ['log', 'warn', 'info', 'debug', 'error']) console[k] = () => {}; // ayrıştırıcı uyarıları (pdf.js, LibreDWG, belge) çıktıyı boğmasın
 const T = targetByName(name);
 if (!T) throw new Error(`bilinmeyen hedef: ${name}`);
+globalThis.__fuzzStage = (s) => post({ type: 'stage', s });
 const ctx = await T.setup();
 const t0 = Date.now();
 let slowest = 0;

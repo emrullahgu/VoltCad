@@ -40,7 +40,7 @@ if (repro) {
 const names = (opt('target', '') || TARGETS.map((t) => t.name).join(',')).split(',').filter(Boolean);
 const iters = +opt('iters', 2000), from = +opt('from', 0), seed0 = +opt('seed', 1), time = +opt('time', 0), out = opt('out', null);
 const maxCaseMs = +opt('case-ms', 10000), hangMs = +opt('hang-ms', 60000), memMb = +opt('mem', 1024);
-let total = 0;
+let total = 0, wasm = 0; // wasm: LibreDWG içindeki askı — uygulamada ayrıştırma işçisi bekçisi (src/mobile/parserguard.js) keser
 for (const name of names) {
   if (!targetByName(name)) { console.error(`bilinmeyen hedef: ${name}`); process.exit(2); }
   const deadline = time ? Date.now() + time * 1000 : 0;
@@ -50,7 +50,7 @@ for (const name of names) {
     console.log(`${name} tohum ${seed}: ${r.cases} durum, ${(r.ms / 1000).toFixed(1)} s, en yavaş ${r.slowest.toFixed(0)} ms, ${r.findings.length} bulgu`);
     const seen = new Map();
     for (const f of r.findings) {
-      total++;
+      if (f.kind === 'wasm-hang') wasm++; else total++;
       const key = `${f.kind}|${String(f.message).replace(/\d+/g, 'N')}|${String(f.stack || '').split('\n')[1] || ''}`;
       seen.set(key, (seen.get(key) || 0) + 1);
       if (seen.get(key) > 1 && !out) continue; // aynı imza: yalnız ilki gösterilir
@@ -62,5 +62,6 @@ for (const name of names) {
     seed++;
   } while (deadline && Date.now() < deadline);
 }
+if (wasm) console.log(`${wasm} LibreDWG (WASM) içi askı — bilinen sınıf, çıkış kodunu etkilemez`);
 console.log(total ? `${total} bulgu` : 'bulgu yok');
 process.exit(total ? 1 : 0);

@@ -2,5 +2,16 @@
   "ifade çok derin iç içe (en çok {n} düzey)": "expression nested too deeply (at most {n} levels)",
   "DWG nesne haritası tutarsız (çakışan nesne kayıtları)": "DWG object map is inconsistent (overlapping object records)",
   "R2004 sıkıştırılmış veri bozuk (boy sınırı aşıldı)": "R2004 compressed data is corrupt (size limit exceeded)",
-  "R2004 bölüm haritası bozuk": "R2004 section map is corrupt"
+  "R2004 bölüm haritası bozuk": "R2004 section map is corrupt",
+  "Dosya bozuk olabilir: okuma çok uzun sürdüğü için durduruldu": "The file may be corrupt: reading was stopped because it took too long",
+  "XLSX çok büyük ya da bozuk: sayfa hücre sınırı aşıldı": "XLSX is too large or corrupt: sheet cell limit exceeded",
+  "XML: geçersiz etiket <{tag}>": "XML: invalid tag <{tag}>",
+  "Dosya bozuk: {n} nesne okunamadı ve atlandı. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.": {
+    "one": "The file is corrupt: {n} object could not be read and was skipped. Save under a different name instead of overwriting the original file.",
+    "other": "The file is corrupt: {n} objects could not be read and were skipped. Save under a different name instead of overwriting the original file."
+  },
+  "{n} blok eklemesi çok fazla çizim öğesi üretiyor; görünümü (ve çıktısı) kısaltıldı. Nesnenin kendisi değişmedi.": {
+    "one": "{n} block insertion produces too many drawing elements; its display (and plot) was shortened. The object itself is unchanged.",
+    "other": "{n} block insertions produce too many drawing elements; their display (and plot) was shortened. The objects themselves are unchanged."
+  }
 }

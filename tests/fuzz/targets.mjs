@@ -178,7 +178,10 @@ let libredwg = null;
 async function getLibreDwg() {
   if (!libredwg) {
     const m = await import('@mlightcad/libredwg-web');
-    const lib = await m.LibreDwg.create(fileURLToPath(new URL('../../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
+    const base = await m.LibreDwg.create(fileURLToPath(new URL('../../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
+    // okuma aşaması bildirilir: askı LibreDWG'nin (WASM) içindeyse 'wasm-hang' (uygulamada işçi bekçisi keser), değilse bizim hatamız
+    const lib = Object.create(base);
+    lib.dwg_read_data = (...a) => { globalThis.__fuzzStage?.('libredwg'); try { return base.dwg_read_data(...a); } finally { globalThis.__fuzzStage?.(''); } };
     libredwg = { lib, consts: { Dwg_File_Type: m.Dwg_File_Type, Dwg_Object_Type: m.Dwg_Object_Type } };
   }
   return libredwg;

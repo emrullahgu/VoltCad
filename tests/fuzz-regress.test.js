@@ -190,3 +190,165 @@ test('SpatialGrid: 1e20 mertebesinde koordinatlı nesne sonsuz döngü / bellek 
   quick(3000, () => doc.loadNative({ format: 'voltcad', version: 2, uid: 'u', units: 4, layers: [], blocks: [], entities: [{ type: 'LINE', layer: '0', startPoint: { x: 1e20, y: -3e21 }, endPoint: { x: 1e20 + 5, y: -3e21 } }] }, 'g.vcad'));
   assert.equal(doc.items.size, 1);
 });
+
+// ---------------------------------------------------------------- dev açı (bozuk DWG: dwg-wasm:101:205)
+
+test('açı: −3,3e22 bitiş açılı yay / elips hiçbir geometri yolunda sonsuz döngüye girmez; normal açı bit bit aynı', async () => {
+  const { tameAngle } = await import('../src/angle.js');
+  for (const a of [0, -1, 6.283185307179586, -999.5, 1000]) assert.equal(tameAngle(a), a);
+  assert.equal(tameAngle(-Infinity), 0);
+  assert.ok(Number.isNaN(tameAngle(NaN)));
+  assert.ok(Math.abs(tameAngle(-3.3e22)) < 7);
+  const arc = (endAngle, startAngle = 1) => ({ type: 'ARC', layer: '0', center: { x: 0, y: 0, z: 0 }, radius: 1, startAngle, endAngle });
+  const { curveOf } = await import('../src/curves.js');
+  const { arcSweep } = await import('../src/qprops.js');
+  const { piecesOf } = await import('../src/modify.js');
+  const { pathOfEntity } = await import('../src/model3d.js');
+  const { arcGeomOf } = await import('../src/offset2d.js').then((m) => ({ arcGeomOf: m._internal.arcGeom || m.arcGeom }));
+  for (const end of [-3.3059524784948504e22, 3.3e22, -Infinity, -1e300]) {
+    quick(1000, () => {
+      const doc = new CadDocument();
+      doc.loadNative({ format: 'voltcad', version: 2, uid: 'u', units: 4, layers: [], blocks: [], entities: [arc(end), { ...arc(1, end) }, { type: 'ELLIPSE', layer: '0', center: { x: 0, y: 0, z: 0 }, majorAxisEndPoint: { x: 2, y: 0, z: 0 }, axisRatio: 0.5, startAngle: 0, endAngle: end }] }, 'a.vcad');
+      for (const it of doc.items.values()) assert.ok(it.prims.length >= 1);
+      assert.ok(arcSweep(arc(end)) > 0);
+      piecesOf(arc(end)); arcGeomOf?.(arc(end));
+      assert.ok((pathOfEntity(arc(end))?.pts.length ?? 0) < 1000);
+      curveOf({ type: 'ELLIPSE', center: { x: 0, y: 0 }, majorAxisEndPoint: { x: 2, y: 0 }, axisRatio: 0.5, startAngle: 0, endAngle: end });
+    });
+  }
+});
+
+test('ızgara çizimi: 1e20 merkezli görünümde sonsuz döngü yok', async () => {
+  const { Renderer } = await import('../src/renderer.js');
+  let n = 0;
+  const ctx = new Proxy({}, { get: () => () => { if (++n > 5000) throw new Error('çok fazla çizgi'); }, set: () => true });
+  quick(1000, () => Renderer.prototype.drawGrid.call({}, ctx, 800, 600, { cx: 1e20, cy: 1e20, s: 10 }, true));
+  assert.equal(n, 0);
+  Renderer.prototype.drawGrid.call({}, ctx, 800, 600, { cx: 0, cy: 0, s: 1 }, true);
+  assert.ok(n > 10); // normal görünümde ızgara çizilir
+});
+
+// ---------------------------------------------------------------- LibreDWG sarmalayıcısı
+
+test('DWG sarmalayıcı: tek bozuk varlık açılışı düşürmez; döngüsel sahiplik zinciri ve dev dizi boyu sınırlanır', async () => {
+  const { convertHardened } = await import('../src/dwg/hardened.js');
+  const mk = (over = {}) => ({
+    dwg_get_num_objects: () => 5,
+    dwg_object_to_entity: (p) => p,
+    get_first_owned_entity: () => 1,
+    get_next_owned_entity: (o, p) => (p < 4 ? p + 1 : 0),
+    dwg_ptr_to_point4d_array: (p, n) => { assert.ok(n < 100, 'dev dizi WASM\'a iletilmemeli'); return Array.from({ length: n }, () => ({})); },
+    convert() {
+      const out = [];
+      for (let p = this.get_first_owned_entity(9); p; p = this.get_next_owned_entity(9, p)) { const e = this.dwg_object_to_entity(p); if (!e) continue; if (e === 3) undefined.map(); out.push(e); } // eslint-disable-line no-undef
+      return { entities: out };
+    },
+    ...over,
+  });
+  const a = convertHardened(mk(), 1);
+  assert.deepEqual(a, { db: { entities: [1, 2, 4] }, skipped: 1 });
+  const cyc = convertHardened(mk({ get_next_owned_entity: () => 2 }), 1); // 1 → 2 → 2 → 2 …
+  assert.ok(cyc.db.entities.length <= 6 && cyc.skipped === 1);
+  const big = convertHardened(mk({ convert() { return { a: this.dwg_ptr_to_point4d_array(0, 1744969730), b: this.dwg_ptr_to_point4d_array(8, 1744969730), c: this.dwg_ptr_to_point4d_array(8, 2).length }; } }), 1);
+  assert.deepEqual(big.db, { a: [], b: [], c: 2 });
+  assert.throws(() => convertHardened(mk({ convert() { throw new TypeError('x'); } }), 1), /okunamadı/); // varlık dışı hata: anlaşılır ileti
+});
+
+test('ayrıştırma işçisi bekçisi: yanıtsız işçi sonlandırılır, istek hata alır, sonraki açılış yeni işçiyle yürür', async () => {
+  const { createParserWorkerProxy, parseTimeoutSec } = await import('../src/mobile/parserguard.js');
+  assert.ok(parseTimeoutSec(0) >= 180 && parseTimeoutSec(100 * 1048576) >= 1800);
+  const workers = [];
+  const spawn = () => { const w = { sent: [], dead: false, postMessage(m) { this.sent.push(m); }, terminate() { this.dead = true; } }; workers.push(w); return w; };
+  const got = [];
+  const p = createParserWorkerProxy({ spawn, timeoutSec: () => 0.03, tickMs: 10, timeoutError: () => 'süre' });
+  p.onmessage = (ev) => got.push(ev.data);
+  const wait = async (f) => { for (let i = 0; i < 300 && !f(); i++) await new Promise((r) => setTimeout(r, 10)); assert.ok(f()); };
+  p.postMessage({ id: 1, name: 'a.dxf', buffer: new ArrayBuffer(4) });
+  p.postMessage({ id: 2, name: 'b.dxf', buffer: new ArrayBuffer(4) });
+  await wait(() => got.length === 2);
+  assert.deepEqual(got, [{ id: 1, ok: false, error: 'süre' }, { id: 2, ok: false, error: 'süre' }]);
+  assert.equal(workers[0].dead, true);
+  p.postMessage({ id: 3, name: 'c.dxf', buffer: new ArrayBuffer(4) });
+  await wait(() => workers.length === 2 && workers[1].sent.length === 1);
+  workers[1].onmessage({ data: { id: 3, ok: true, db: {} } });
+  await new Promise((r) => setTimeout(r, 120));
+  assert.equal(workers[1].dead, false); // yanıt verildi: bekçi durdu
+  assert.equal(got.at(-1).ok, true);
+  p.terminate();
+});
+
+// ---------------------------------------------------------------- blok bütçesi: veri kaybı yok
+
+test('blok bütçesi: belge toplamı aşılınca yalnız görünüm kısalır; EXPLODE dev diziyi olduğu gibi bırakır; DXF yazımı kesilmez', async () => {
+  const { explodeEntity } = await import('../src/modify.js');
+  const { tess, tessLimit, I } = await import('../src/geometry.js');
+  const { openGuardMessages } = await import('../src/ext/openguard.js');
+  const saved = { ...TESS_LIMITS };
+  const line = (k) => ({ type: 'LINE', layer: '0', startPoint: { x: k, y: 0 }, endPoint: { x: k + 1, y: 1 } });
+  const ins = (o = {}) => ({ type: 'INSERT', layer: '0', name: 'B', insertionPoint: { x: 0, y: 0 }, ...o });
+  try {
+    Object.assign(TESS_LIMITS, { prims: 1000, visits: 4000, doc: 150, rest: 20 });
+    const doc = new CadDocument();
+    doc.loadNative({ format: 'voltcad', version: 2, uid: 'u', units: 4, layers: [], blocks: [{ name: 'B', basePoint: { x: 0, y: 0 }, entities: Array.from({ length: 100 }, (_, k) => line(k)) }, { name: 'C', basePoint: { x: 0, y: 0 }, entities: [ins()] }], entities: [ins(), ins(), ins({ name: 'C' }), line(0), ins({ columnCount: 1, rowCount: 1 }), ins({ columnCount: 100, rowCount: 100, columnSpacing: 1 })] }, 'x.vcad');
+    const its = [...doc.items.values()];
+    assert.equal(its[1].prims.length, 100);
+    assert.equal(its[3].prims.length, 1); // blok olmayan nesne hiç kısaltılmaz
+    assert.equal(its[5].prims.truncated, true);
+    assert.ok(its[5].prims.length <= 120);
+    assert.equal(doc.toNative().entities.length, 6); // nesneler tam
+    assert.equal(openGuardMessages({ warnings: [{ code: 'badEntity', n: 3 }] }, doc).length, 2);
+    assert.equal(explodeEntity(doc, its[5].e), null);
+    assert.equal(explodeEntity(doc, { ...its[5].e, yScale: 2 }), null);
+    assert.equal(explodeEntity(doc, its[0].e).length, 100);
+    const all = tessLimit([], Infinity);
+    tess(its[5].e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0 }, all);
+    assert.equal(all.length, 1e6);
+    assert.equal(all.truncated, undefined);
+  } finally { Object.assign(TESS_LIMITS, saved); }
+});
+
+// ---------------------------------------------------------------- karesel süre / seyrek ayırma / ilerlemeyen döngü
+
+test('XLSX: her satırda yalnız XFD hücresi olan seyrek sayfa sütun dolgusuyla gigabaytlar ayırmaz', async () => {
+  const z = await xlsxWithSheet((s) => s.replace(/<sheetData>[\s\S]*<\/sheetData>/, '<sheetData>' + Array.from({ length: 20000 }, (_, i) => `<row r="${i + 1}"><c r="XFD${i + 1}"><v>1</v></c></row>`).join('') + '</sheetData>'));
+  assert.ok(z.length < 200000);
+  assert.throws(() => quick(8000, () => readWorkbook(z)), /çok büyük/);
+  const ok = await xlsxWithSheet((s) => s.replace('r="B2"', 'r="XFD2"'));
+  assert.equal(readWorkbook(ok).sheets[0].rows[1].length, 16384); // tek geniş satır geçerli
+});
+
+test('karesel süre: kapanmamış XML yorumu / CDATA / DOCTYPE, bozuk STEP satırı, tırnaklı CSV, boş satırlı fotometri', async () => {
+  const { parseStep: ps } = await import('../src/ifc/step.js');
+  const prices = await import('../src/prices.js');
+  const { parsePhotometry } = await import('../src/photometry.js');
+  for (const tok of ['<!--', '<![CDATA[', '<?', '<!DOCTYPE', '<!DOCTYPE [']) quick(3000, () => parseXml(tok.repeat(100000)));
+  quick(3000, () => ps("ISO-10303-21;\nHEADER;ENDSEC;\nDATA;\n" + '1;2;3\n'.repeat(60000)));
+  quick(3000, () => ps('ISO-10303-21;\n' + ' DATA('.repeat(60000)));
+  quick(3000, () => prices.parseCsv('<a b="'.repeat(60000)));
+  quick(3000, () => { try { parsePhotometry('\r'.repeat(200000)); } catch (e) { assert.match(e.message, /EULUMDAT/); } });
+  // davranış aynı kaldı
+  const x = parseXml('<?xml version="1.0"?><!DOCTYPE a [<!ENTITY b "c">]><a k="1"><!-- y --><b><![CDATA[<z>&]]></b>m&amp;n</a>');
+  assert.deepEqual([x.children[0].attrs.k, x.children[0].children[0].text, x.children[0].text], ['1', '<z>&', 'm&n']);
+  assert.deepEqual(prices.parseCsv('a; "x;y" ;"q""z"\n" ";b', ';'), [['a', 'x;y ', 'q"z'], [' ', 'b']]);
+});
+
+test('LISP: uzun tırnak zinciri yığını taşırmaz', () => {
+  assert.throws(() => read("'".repeat(100000) + 'a'), (e) => e instanceof LispError);
+  assert.equal(read("''a").length, 1);
+});
+
+test('IDS XML: "<a/b>" etiketi sonsuz döngü değil hata; aralık dışı karakter başvurusu RangeError atmaz', async () => {
+  const ids = await import('../src/ifc/ids.js');
+  assert.throws(() => ids.parseXml('<a><b/ue>x</b></a>'), /etiket/);
+  assert.equal(ids.parseXml('<a>&#x110000;&#65;</a>').children[0].text, '&#x110000;A');
+});
+
+test('L3D: faceIndexEnd = 2147483647 milyarlarca tur dönmez', async () => {
+  const { structureXml, boxObj } = await import('./gldf-fixtures.js');
+  const { readL3d, buildMesh } = await import('../src/light/l3d.js');
+  const xml = structureXml().replace('<FaceAssignment faceIndex="0"/>', '<FaceRangeAssignment faceIndexBegin="0" faceIndexEnd="2147483647"/>');
+  assert.match(xml, /2147483647/);
+  const id = /GeometryFileDefinition id="([^"]+)" filename="([^"]+)"/.exec(xml) || /id="([^"]+)"[^>]*filename="([^"]+)"/.exec(xml);
+  const z = zipSync({ 'structure.xml': strToU8(xml), [`${id[1]}/${id[2]}`]: strToU8(boxObj({ mtl: false })) });
+  quick(3000, () => buildMesh(readL3d(z)));
+});

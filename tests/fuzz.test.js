@@ -11,6 +11,7 @@ const SEED = 20261222;
 const PLAN = {
   'dxf-js': 300, 'points-csv': 500, 'lisp-scr': 500, ole: 500, ifc: 300, zip: 250, vcad: 250, xlsx: 250,
   'dwg-inplace': 150, pdf: 80, 'dxf-wasm': 80, 'dwg-wasm': 60,
+  acis: 150, light: 400, tekrar: 120,
 };
 
 test(`ayrıştırıcı fuzzing (tohum ${SEED})`, { concurrency: 4, timeout: 600000 }, async (t) => {
