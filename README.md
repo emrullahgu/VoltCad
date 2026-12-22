@@ -253,6 +253,7 @@ Plan: `docs/arastirma/2026-12-13-dalga-4-plani.md`. Çizim verisi ve kişisel ve
 | Dokunmatik komut paleti (Türkçe duyarlı arama, tutarlı sıralama, inceleme modu süzgeci) ve komut seçenek çipleri (KOMUTARA) | [touch-palette](docs/features/touch-palette.md) |
 | Mobil bellek bütçesi ve büyük dosya koruması: açılıştan önce dosya boyutu + Device Memory ile üç kademeli uyarı (kritikte onay), ayrıştırma sonrası işçi sonlandırma (WASM belleği geri verilir), düşük bellek profili, ölçüm satırı (BELLEKBUTCE, MOBILBELLEK) (4C) | [mobil](docs/features/mobil.md) |
 | Salt okunur inceleme modu: katman görünürlüğü (çıkışta eski hâline döner), ölçüm, pafta seçimi, 3B gezinme; her komut izinli/yasak sınıflı, belge düzeyinde commit koruması, telefonda dosya açılınca kendiliğinden (INCELE, 4C) | [review-mode](docs/features/review-mode.md) |
+| Ücretsiz web görüntüleyici (Ü6.6): ayrı derleme (`npm run build:viewer` → `dist-viewer/`), kalıcı inceleme modu, DWG / DXF / PDF açma, katman, ölçüm, pafta, görünümü PDF / yazıcıya (REVIEWPDF, REVIEWPRINT, REVIEWPUBLISH); düzenleme ve kaydetme yok, 45 düzenleme / hesap eklentisi pakete girmez; dar CSP ve HSTS (Caddy / nginx örnekleri), analitik yok, gizlilik bildirimi, özel alan adı ve "VoltCAD Pro satın al" bağlantısı yer tutucusu | [web-goruntuleyici](docs/features/web-goruntuleyici.md) |
 
 ## Kurulum
 
