@@ -107,7 +107,7 @@ export function verifyRelease(dir, pubRawB64) {
   return problems;
 }
 
-/** GitHub Releases dosya adresleri bu kökenlerden birine yönlendirir (docs.github.com "allow list" ana makineleri) */
+/** GitHub Releases dosya adresleri bu kökenlerden birine yönlendirir (yeni / eski ana makine) */
 export const GITHUB_ASSET_ORIGINS = ['https://release-assets.githubusercontent.com', 'https://objects.githubusercontent.com'];
 const redirectOrigins = (base, extra) => [...new Set([...extra, ...(base.hostname === 'github.com' && /\/releases\//.test(base.pathname + '/') ? GITHUB_ASSET_ORIGINS : [])])];
 
