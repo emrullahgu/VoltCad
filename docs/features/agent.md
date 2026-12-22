@@ -36,7 +36,10 @@ altındadır. `node --test` ile doğrudan sınanırlar.
    - **Uygula**: öneri tek geri alma adımı olarak uygulanır. İşlem günlüğünde `cmd='AGENT'` olarak görünür.
    - **Reddet**: isteğe bağlı gerekçe yazılabilir. Gerekçe bir sonraki iletinizle ajana iletilir.
    - **Geri al**: uygulanan öneri, adımı geri alma yığınının en üstündeyse buradan geri alınabilir. Sonrasında başka
-     değişiklik yaptıysanız Ctrl+Z ile adım adım dönün.
+     değişiklik yaptıysanız Ctrl+Z ile adım adım dönün. Ctrl+Z / Ctrl+Y ile geri alınan ya da yinelenen öneri de
+     tanınır: kart "geri alındı" / "uygulandı" gösterir ve durum bir sonraki iletinizle ajana bildirilir (adımın geri
+     alma ya da yineleme yığınında olup olmadığına bakılır).
+   - Belge değişikliği kabul etmezse (yeni geri alma adımı oluşmazsa) öneri uygulanmış sayılmaz, beklemeye döner.
 5. **Durdur** ajanı keser. Yarım kalan tur ve o turun önerileri atılır. Bekleyen yarım öneri kalmaz.
 6. **Yeni sohbet** geçmişi, sayacı ve bekleyen önerileri temizler. Başka bir çizim açılınca sohbet kendiliğinden sıfırlanır.
 
@@ -77,7 +80,9 @@ Kurallar:
   - gönderim yerel denetim kaydına yazılır (`GIZLILIK`).
 - Gizlilik katmanı yüklenmemişse panel ham sağlayıcıya (`agentProviders().provider`) **düşmez**; "sağlayıcı yok" der.
 - Bu birim kendisi ağa çıkmaz, yeni çıkış hedefi kaydetmez, Electron IPC modülü eklemez.
-- `AJAN` inceleme modunda (`VCREVIEW`) yasaktır: sohbet çizim özetini dışarı gönderebilir ve öneri uygular.
+- `AJAN` inceleme modunda (`VCREVIEW`) yasaktır: sohbet çizim özetini dışarı gönderebilir ve öneri uygular. Sekme
+  inceleme modunda açık kalabildiği için oturum da `VCREVIEW=1` iken gönderimi, Uygula'yı ve Geri al'ı reddeder
+  (`createAgentSession({blocked})`); geçmiş okunabilir, Reddet serbesttir (belgeyi değiştirmez, dışarı veri göndermez).
 - Telemetri yoktur.
 
 ## Maliyet sayacı ve bütçe
@@ -97,7 +102,11 @@ Kurallar:
   - **İstek başına token bütçesi**: varsayılan 200 000 (agent-core belgesindeki örnek değer). agent-core döngüsü tur
     aralarında denetler; aşılınca ajan `budget` ile durur. 0 sınırsızdır.
   - **Oturum token sınırı** ve **oturum harcama sınırı**: varsayılan kapalı. Sınıra ulaşılınca yeni ileti gönderilmez.
-    Harcama sınırı yalnız ücret tablosu girildiyse işler.
+    Harcama sınırı yalnız ücret tablosu girildiyse ve sınırın para birimi tabloda varsa işler (yoksa kayıtta uyarı
+    verilir). Para birimi üç harfli ISO kodudur; `₺ $ € £` simgeleri `TRY USD EUR GBP` koduna çevrilir.
+  - Oturum sınırları **sohbet başınadır**: "Yeni sohbet" (ya da başka çizim açılması) sayacı sıfırlar. Yeni sohbetten
+    önce başlamış bir çalıştırmanın kullanımı, çalıştırma bitince yine sayılır (sağlayıcı faturalamıştır) ve yeni
+    sohbetin sayacına eklenir.
   - **Tur sınırı**: varsayılan 8.
 - Token sayıları sağlayıcının bildirdiği `usage` değerleridir. Önbellek okuma / yazma tokenleri gibi ek kalemler
   ayrıca sayılmaz; gerçek fatura sağlayıcının hesabındadır (**doğrulanmalı**: sağlayıcı faturasıyla karşılaştırın).

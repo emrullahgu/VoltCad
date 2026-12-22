@@ -98,5 +98,10 @@
   "VoltCAD sağlayıcı fiyatlarını içermez ve tahmin etmez. Sağlayıcınızın güncel fiyat sayfasındaki 1 milyon token fiyatlarını girin. \"model\" tam ad ya da * ile biten önek olabilir; \"provider\" sağlayıcı kimliği ya da * olabilir. Tablo yoksa yalnız token sayılır.": "VoltCAD does not include or estimate provider prices. Enter the per-1-million-token prices from your provider's current pricing page. \"model\" may be a full name or a prefix ending in *; \"provider\" may be a provider id or *. Without a table only tokens are counted.",
   "Hata iletisini kapat": "Close the error message",
   "Ajan": "Agent",
-  "Yapay zekâ ajanı…": "AI agent…"
+  "Yapay zekâ ajanı…": "AI agent…",
+  "Satır {n}: para birimi üç harfli ISO kodu (TRY, USD, EUR…) ya da ₺ $ € £ olmalı": "Row {n}: currency must be a three-letter ISO code (TRY, USD, EUR…) or ₺ $ € £",
+  "Öneri uygulanamadı: çizim değişikliği kabul edilmedi (salt okunur olabilir)": "The proposal could not be applied: the drawing did not accept the change (it may be read-only)",
+  "İnceleme modunda ajan kullanılamaz: çizim salt okunur ve veri dışarı gönderilmez (çıkmak için INCELE)": "The agent cannot be used in review mode: the drawing is read-only and no data is sent out (INCELE to exit)",
+  "Para birimi üç harfli ISO kodu (TRY, USD, EUR…) ya da ₺ $ € £ olmalı": "Currency must be a three-letter ISO code (TRY, USD, EUR…) or ₺ $ € £",
+  "Harcama sınırının para birimi ({cur}) ücret tablosunda yok; bu sınır işlemez.": "The spending limit currency ({cur}) is not in the pricing table; this limit will not apply."
 }
