@@ -74,12 +74,13 @@ export function* parseStepSteps(input, { chunk = 1e6 } = {}) {
   if (!/ISO-10303-21/.test(text.slice(0, 2048))) throw new Error(N_('IFC/STEP dosyası değil (ISO-10303-21 başlığı yok)'));
   const header = parseHeader(text);
   let cap = 1024, n = 0;
-  let ids = new Int32Array(cap), tix = new Uint16Array(cap), st = new Int32Array(cap), en = new Int32Array(cap);
+  let ids = new Int32Array(cap), tix = new Uint32Array(cap), // Ü7 fuzz: Uint16 → 65536'dan çok tür adında tür kimliği taşıyordu (yanlış tür)
+     st = new Int32Array(cap), en = new Int32Array(cap);
   const typeNames = [], typeIndex = new Map();
   const grow = () => {
     cap *= 2;
     const a = new Int32Array(cap); a.set(ids); ids = a;
-    const b = new Uint16Array(cap); b.set(tix); tix = b;
+    const b = new Uint32Array(cap); b.set(tix); tix = b;
     const c = new Int32Array(cap); c.set(st); st = c;
     const d = new Int32Array(cap); d.set(en); en = d;
   };

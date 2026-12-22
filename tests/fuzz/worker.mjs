@@ -7,6 +7,7 @@ import { targetByName } from './targets.mjs';
 
 const { target: name, seed, from = 0, count, maxCaseMs = 5000, sendInput = false } = workerData;
 const post = (m) => parentPort.postMessage(m);
+if (!process.env.FUZZ_VERBOSE) for (const k of ['log', 'warn', 'info', 'debug', 'error']) console[k] = () => {}; // ayrıştırıcı uyarıları (pdf.js, LibreDWG, belge) çıktıyı boğmasın
 const T = targetByName(name);
 if (!T) throw new Error(`bilinmeyen hedef: ${name}`);
 const ctx = await T.setup();

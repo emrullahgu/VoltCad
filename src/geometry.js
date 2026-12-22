@@ -275,6 +275,20 @@ function ltOf(e, inherited) {
   return n;
 }
 
+/** Bütçe aşıldı mı (n: bu açılımda gezilecek nesne sayısı ziyaret sayacına eklenir); aşıldıysa out.truncated = true */
+function overBudget(out, n = 0) {
+  out.tessVisits = (out.tessVisits || 0) + n;
+  if (out.length < TESS_LIMITS.prims && out.tessVisits <= TESS_LIMITS.visits) return false;
+  out.truncated = true;
+  return true;
+}
+/**
+ * Ü7 (O-2) DoS bütçesi: tek bir tess() çağrısının (bir üst düzey nesne) üretebileceği ilkel ve gezebileceği blok içi nesne
+ * sayısı. Kötü niyetli çizim: her düzeyde 10 kez kendinden sonrakini ekleyen 16 düzey blok (10^16 ilkel) ya da 32767 × 32767
+ * MINSERT arayüzü donduruyor / belleği tüketiyordu. Sınır aşılınca açılım durur ve `out.truncated = true` işaretlenir.
+ */
+export const TESS_LIMITS = { prims: 1000000, visits: 4000000 };
+
 export function tess(e, ctx, out) {
   if (e.isVisible === false) return;
   const layer = e.layer === '0' && ctx.layer ? ctx.layer : e.layer || '0';
@@ -434,6 +448,7 @@ export function tess(e, ctx, out) {
         break;
       }
       if (blk && inBlockChain(ctx.chain, e.name)) break; // döngüsel blok başvurusu (A→…→A): bir kez çizilir, geri kenar atlanır
+      if (blk && overBudget(out)) break; // Ü7 (O-2): ilkel / ziyaret bütçesi
       if (blk) {
         const childCtx = { ...ctx, layer, color: color, lt, lw, lts, depth: ctx.depth + 1, chain: { name: e.name, up: ctx.chain } };
         if (e.type === 'INSERT') {
@@ -447,12 +462,13 @@ export function tess(e, ctx, out) {
             const keep = new Set(st.idx);
             ents = blk.entities.filter((_, i) => keep.has(i));
           }
-          for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+          grid: for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+            if (overBudget(out, ents.length)) break grid;
             const local = mul(translate(ip.x, ip.y), mul(rotate(e.rotation || 0), mul(translate(c * (e.columnSpacing || 0), r * (e.rowSpacing || 0)), mul(scale(e.xScale ?? 1, e.yScale ?? 1), translate(-bp.x, -bp.y)))));
             childCtx.m = mul(mo, local);
             for (const be of ents) tess(be, childCtx, out);
           }
-        } else {
+        } else if (!overBudget(out, blk.entities.length)) {
           childCtx.m = m;
           for (const be of blk.entities) tess(be, childCtx, out);
         }

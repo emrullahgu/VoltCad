@@ -301,7 +301,7 @@ const localName = (n) => n.slice(n.indexOf(':') + 1);
 export function parseXml(src) {
   const root = { name: '#doc', attrs: {}, children: [], text: '' };
   const stack = [root];
-  const rx = /<!--[\s\S]*?-->|<!\[CDATA\[([\s\S]*?)\]\]>|<\?[\s\S]*?\?>|<!DOCTYPE(?:[^[>]|\[[\s\S]*?\])*>|<(\/?)([A-Za-z_][\w:.-]*)((?:\s+[^\s=/>]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>|([^<]+)/g;
+  const rx = /<!--[\s\S]*?-->|<!\[CDATA\[([\s\S]*?)\]\]>|<\?[\s\S]*?\?>|<!DOCTYPE[^[>]*(?:\[[^\]]*\][^>]*)?>|<(\/?)([A-Za-z_][\w:.-]*)((?:\s+[^\s=/>]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>|([^<]+)/g;
   let m;
   while ((m = rx.exec(src))) {
     const top = stack[stack.length - 1];
@@ -323,11 +323,30 @@ export function parseXml(src) {
 }
 const kids = (n, name) => (n?.children || []).filter((c) => c.name === name);
 const kid = (n, name) => (n?.children || []).find((c) => c.name === name) || null;
-const txt = (n) => (n ? (n.text + n.children.map(txt).join('')).trim() : '');
-function findAll(n, name, out = []) { for (const c of n?.children || []) { if (c.name === name) out.push(c); else findAll(c, name, out); } return out; }
+// Ü7 fuzz: txt / findAll yinelemeli (özyineleme yok): derin iç içe XML işçi yığınını taşırıyordu
+function txt(n) { // her düğüm: (kendi metni + çocukların txt'si).trim() — eski özyinelemeli tanımla aynı, sonradan-sıra yığınla
+  if (!n) return '';
+  const st = [[n, 0, n.text]];
+  let last = '';
+  while (st.length) {
+    const f = st[st.length - 1];
+    if (f[1] > 0) f[2] += last;
+    if (f[1] < f[0].children.length) { const c = f[0].children[f[1]++]; st.push([c, 0, c.text]); continue; }
+    last = f[2].trim(); st.pop();
+  }
+  return last;
+}
+function findAll(n, name, out = []) {
+  const st = [];
+  for (let i = (n?.children || []).length - 1; i >= 0; i--) st.push(n.children[i]);
+  while (st.length) { const c = st.pop(); if (c.name === name) out.push(c); else for (let i = c.children.length - 1; i >= 0; i--) st.push(c.children[i]); }
+  return out;
+}
 
 // ---------------------------------------------------------------- XLSX
 
+/** Excel sayfa sınırları (dosyadaki satır/sütun başvurusu bunların dışındaysa hücre yok sayılır) */
+const XLSX_MAX = Object.freeze({ rows: 1048576, cols: 16384 });
 const colIndex = (ref) => { let n = 0; for (const ch of ref) { const c = ch.charCodeAt(0); if (c < 65 || c > 90) break; n = n * 26 + (c - 64); } return n - 1; };
 
 /** XLSX sınırları (zip bombasına karşı): girdi başına 256 MB, toplam 512 MB açılmış XML */
@@ -366,18 +385,20 @@ export function readXlsx(bytes, o = {}) {
   if (sst) for (const s of kids(kid(parseXml(sst), 'sst'), 'si')) shared.push(siText(s));
   // isteğe bağlı: yüzde biçimli sayısal hücre (Excel 0,05 saklar, "%5" gösterir) gösterilen değere (5) çevrilir
   const pctXf = o.percentScale ? percentStyles(get('xl/styles.xml')) : null;
-  const rows = [];
+  const byRow = new Map(); // Ü7 fuzz: satır numarası dosyadan gelir; r="1e9" boş satır doldururken belleği tüketiyordu (OOM)
   const sx = parseXml(sheetXml);
   let rAuto = 0;
   for (const row of findAll(sx, 'row')) {
     const ri = row.attrs.r ? +row.attrs.r - 1 : rAuto;
     rAuto = ri + 1;
+    if (!Number.isInteger(ri) || ri < 0 || ri >= XLSX_MAX.rows) continue; // Excel sınırı dışında satır yok sayılır
     const cells = [];
     let cAuto = 0;
     for (const c of kids(row, 'c')) {
       const ref = c.attrs.r ? String(c.attrs.r).toUpperCase() : '';
       const ci = ref ? colIndex(ref) : cAuto;
       cAuto = ci + 1;
+      if (!(ci >= 0 && ci < XLSX_MAX.cols)) continue; // Ü7 fuzz: "XFDXFDXFD1" gibi başvuru milyarlarca boş hücre ekliyordu
       const t = c.attrs.t || 'n', v = kid(c, 'v');
       let val = '';
       if (t === 's') val = shared[+txt(v)] ?? '';
@@ -390,10 +411,9 @@ export function readXlsx(bytes, o = {}) {
       while (cells.length < ci) cells.push('');
       cells[ci] = val;
     }
-    while (rows.length < ri) rows.push([]);
-    rows[ri] = cells;
+    byRow.set(ri, cells);
   }
-  while (rows.length && rows[rows.length - 1].every((c) => c === '' || c == null)) rows.pop();
+  const rows = [...byRow.keys()].sort((a, b) => a - b).map((k) => byRow.get(k)); // boş satırlar zaten süzülüyordu: konum dolgusu gereksiz
   return { sheets: sheets.map((s) => s.name), sheet: sheets[si]?.name || '', rows: rows.filter((r) => r.some((c) => c !== '' && c != null)) };
 }
 /** styles.xml → yüzde sayı biçimli hücre stili (cellXfs) indeksleri: yerleşik 9/10 ya da tırnak/kaçış dışında % içeren biçim kodu */
@@ -411,8 +431,9 @@ function siText(si) {
   if (!si) return '';
   // fonetik okuma (rPh) hariç tüm <t> metinleri
   const parts = [];
-  const walk = (n) => { for (const c of n.children) { if (c.name === 'rPh') continue; if (c.name === 't') parts.push(c.text); else walk(c); } };
-  walk(si);
+  const st = [];
+  for (let i = si.children.length - 1; i >= 0; i--) st.push(si.children[i]);
+  while (st.length) { const c = st.pop(); if (c.name === 'rPh') continue; if (c.name === 't') parts.push(c.text); else for (let i = c.children.length - 1; i >= 0; i--) st.push(c.children[i]); } // Ü7: yığınla (özyineleme yok)
   return parts.join('');
 }
 

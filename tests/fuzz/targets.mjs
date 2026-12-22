@@ -79,19 +79,22 @@ export function generateStep(r) {
 /** Rastgele PDF içerik akışı (yol işleçleri, uç sayılar, metin, dönüşüm, kesik çizgi) */
 export function generatePdfContent(r) {
   const ops = [];
-  const n = () => (r.chance(0.1) ? r.pick(['1e38', '-1e38', '0', '1e-30', '99999999', '-0']) : (r.next() * 600 - 50).toFixed(r.int(4)));
-  const cnt = r.int(r.chance(0.05) ? 3000 : 200);
+  const n = () => (r.chance(0.04) ? r.pick(['340282346638528859811704183484516925440', '-99999999999999999999', '0', '0.0000000001', '99999999', '-0']) : (r.next() * 600 - 50).toFixed(r.int(4)));
+  const cnt = r.int(r.chance(0.05) ? 400 : 40);
   for (let i = 0; i < cnt; i++) {
-    const k = r.int(16);
-    if (k < 3) ops.push(`${n()} ${n()} m`);
-    else if (k < 7) ops.push(`${n()} ${n()} l`);
-    else if (k < 9) ops.push(`${n()} ${n()} ${n()} ${n()} ${n()} ${n()} c`);
-    else if (k === 9) ops.push(`${n()} ${n()} ${n()} ${n()} re`);
-    else if (k === 10) ops.push(r.pick(['S', 's', 'f', 'F', 'f*', 'B', 'b', 'n', 'h', 'W n']));
-    else if (k === 11) ops.push(r.chance(0.5) ? 'q' : 'Q');
-    else if (k === 12) ops.push(`${n()} 0 0 ${n()} ${n()} ${n()} cm`);
-    else if (k === 13) ops.push(`[${Array.from({ length: r.int(6) }, n).join(' ')}] ${n()} d`);
-    else if (k === 14) ops.push(`${n()} w ${r.next().toFixed(2)} ${r.next().toFixed(2)} ${r.next().toFixed(2)} RG`);
+    const k = r.int(10);
+    if (k < 6) { // alt yol: m + (l | c | v | y | h)* + boyama (yay/daire uydurma, birleştirme ve tarama yollarını sürer)
+      const segs = [`${n()} ${n()} m`];
+      for (let j = 0, m = 1 + r.int(r.chance(0.05) ? 500 : 12); j < m; j++) {
+        const q = r.int(8);
+        segs.push(q < 4 ? `${n()} ${n()} l` : q < 7 ? `${n()} ${n()} ${n()} ${n()} ${n()} ${n()} c` : r.pick(['h', `${n()} ${n()} ${n()} ${n()} v`, `${n()} ${n()} ${n()} ${n()} y`]));
+      }
+      if (r.chance(0.2)) segs.push(`${n()} ${n()} ${n()} ${n()} re`);
+      segs.push(r.pick(['S', 'S', 's', 'f', 'F', 'f*', 'B', 'b', 'n', 'W n']));
+      ops.push(segs.join('\n'));
+    } else if (k === 6) ops.push(r.chance(0.5) ? 'q' : 'Q');
+    else if (k === 7) ops.push(r.chance(0.5) ? `${n()} 0 0 ${n()} ${n()} ${n()} cm` : `${(r.next() * 2 - 1).toFixed(3)} ${(r.next() * 2 - 1).toFixed(3)} ${(r.next() * 2 - 1).toFixed(3)} ${(r.next() * 2 - 1).toFixed(3)} 0 0 cm`);
+    else if (k === 8) ops.push(`[${Array.from({ length: r.int(6) }, n).join(' ')}] ${n()} d ${n()} w ${r.next().toFixed(2)} ${r.next().toFixed(2)} ${r.next().toFixed(2)} RG`);
     else ops.push(`BT /F1 ${n()} Tf ${n()} ${n()} Td (${r.pick(['A1', 'X', '\\(', 'Ç'])}) Tj ET`);
   }
   return ops.join('\n');
