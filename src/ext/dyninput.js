@@ -10,7 +10,7 @@ import { t } from '../i18n.js';
 import { SYSVARS } from '../sysvars.js';
 import { activeSpec, fmtNum } from '../prompt.js';
 import { spaceSubmits } from '../cmdkeys.js';
-import { DynFields, dynFlags, fieldKind } from '../cmdline/dyn.js';
+import { DynFields, dynFlags, fieldKind, isPolarKind } from '../cmdline/dyn.js';
 
 const PREF_KEY = 'voltcad.dyn';
 const st = {
@@ -23,10 +23,19 @@ const sv = (n) => SYSVARS.get(n);
 const flagsOf = (ed) => dynFlags(ed, sv);
 const typingEl = (a) => a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable);
 
-/** Etkin istem nokta istiyor mu? Yapılandırılmış istemde inputKind, eski araçta onPoint */
+/** Eski (spec'siz) araçta nokta istemi sayılan metin: nokta/köşe/merkez (TR) ya da point/corner/center (EN) */
+const POINT_WORDS = /nokta|köşe|merkez|\bpoints?\b|\bcorner|\bcent(?:er|re)\b/i;
+/**
+ * Etkin istem nokta istiyor mu? Yapılandırılmış istemde inputKind. Eski araçta onPoint tek başına yetmez (sayı ve
+ * nesne seçme istemleri de onPoint taşır: ÇOKGEN kenar sayısı, BÖL parça sayısı): taban noktası varsa ya da istem
+ * metni bir nokta istiyorsa. Öteki eski istemler tek alanlıdır (yazılan metin olduğu gibi gider).
+ */
 function pointPrompt(ed) {
-  const spec = activeSpec(ed.tool);
-  return spec ? spec.inputKind === 'point' : !!ed.tool?.onPoint;
+  const tool = ed.tool;
+  const spec = activeSpec(tool);
+  if (spec) return spec.inputKind === 'point';
+  if (!tool?.onPoint) return false;
+  return !!baseOf(ed) || POINT_WORDS.test(String(tool.prompt || ''));
 }
 function baseOf(ed) { try { return ed.tool?.base?.() || null; } catch { return null; } }
 function ctxOf(ed, f = flagsOf(ed)) {
@@ -36,6 +45,7 @@ function ctxOf(ed, f = flagsOf(ed)) {
 
 /** Alanları araç, taban ve nokta sırasına göre kurar (nokta kabul edilince ya da araç değişince sıfırlanır) */
 function sync(ed) {
+  if (ed.dyn && !ed.dynBits && ed.dynBits !== undefined) ed.dynBits = 3; // DYNMODE 0 sonrası F12: AutoCAD 3 ile açar
   const f = flagsOf(ed);
   const base = ed.tool ? baseOf(ed) : null;
   const kind = ed.tool && ed.tool.name !== 'pan' ? fieldKind(f, { pointPrompt: pointPrompt(ed), hasBase: !!base }) : null;
@@ -173,7 +183,7 @@ function fieldEl(F, i, buffer, live) {
   const f = F.f[i], act = i === F.active;
   let text, cls = 'vc-dyn-f';
   if (act) { text = buffer; cls += ' act'; if (!buffer) { text = live[i] != null ? fmtNum(live[i]) : ''; cls += ' sel'; } } else if (f.locked) { text = f.text; cls += ' lock'; } else { text = live[i] != null ? fmtNum(live[i]) : ''; cls += ' live'; }
-  if (F.kind === 'polar' && i === 1 && text !== '') text += '°';
+  if (isPolarKind(F.kind) && i === 1 && text !== '') text += '°';
   return { text, cls, locked: f.locked && !act };
 }
 function paintField(el, d, floating = false) {
@@ -206,10 +216,13 @@ function render(ctx, r, ed, input) {
   E.msg.classList.toggle('hidden', !msg);
   E.arrow.classList.toggle('hidden', !opts.length);
   E.arrow.title = opts.map((o) => o.label).join(' / ');
-  const inline = F && F.kind !== 'polar';
+  const inline = F && F.kind !== 'polar'; // ppolar (yalnız işaretçi girişi): uzunluk < açı imleç kutusunda
   E.inl.replaceChildren();
   if (inline) {
-    for (let i = 0; i < F.n; i++) { const s = document.createElement('span'); paintField(s, fieldEl(F, i, buffer, live)); E.inl.append(s); }
+    for (let i = 0; i < F.n; i++) {
+      if (i && F.kind === 'ppolar') { const sep = document.createElement('span'); sep.textContent = '<'; E.inl.append(sep); }
+      const s = document.createElement('span'); paintField(s, fieldEl(F, i, buffer, live)); E.inl.append(s);
+    }
   }
   E.inl.classList.toggle('hidden', !inline);
   const showBox = !!msg || inline || opts.length;
@@ -299,7 +312,8 @@ function savePrefs(ed) {
 
 /** DSETTINGS › Dinamik Giriş sekmesi ek denetimleri (src/ext/osnap.js çağırır) */
 function settingsPane(ed, { h, cb, radio }) {
-  const bits = ed.dynBits ?? 3;
+  // DYN açıkken 0 bit 3 sayılır (dynFlags); kapalıyken DYNMODE 0 → iki kutu da boş
+  const bits = ed.dyn ? (ed.dynBits || 3) : (ed.dynBits ?? 3);
   const [pi, piRow] = cb(bits & 1, t('İşaretçi girişini aç'), 'DYNMODE 1');
   const [di, diRow] = cb(bits & 2, t('Mümkünse boyut girişini aç'), 'DYNMODE 2');
   const [pr, prRow] = cb((sv('DYNPROMPT') ?? 1) !== 0, t('Komut istemlerini ve seçenekleri imleç yanında göster'), 'DYNPROMPT');
@@ -318,12 +332,16 @@ function settingsPane(ed, { h, cb, radio }) {
   ];
   return {
     els,
+    /** Dönüş {dyn:false}: iki giriş de kapalı → DYN kapandı (DYNMODE 0); çağıran ana DYN kutusuyla yeniden açmasın */
     apply(set) {
-      ed.dynBits = (pi.checked ? 1 : 0) | (di.checked ? 2 : 0);
+      const b = (pi.checked ? 1 : 0) | (di.checked ? 2 : 0);
+      if (b) ed.dynBits = b;
+      else set('DYNMODE', 0); // AutoCAD: iki kutu boş = DYNMODE 0 (DYN kapalı); F12 yeniden 3 ile açar
       set('DYNPROMPT', pr.checked ? 1 : 0);
       set('DYNPIFORMAT', car.checked ? 1 : 0);
       set('DYNPICOORDS', rel.checked ? 0 : 1);
       savePrefs(ed);
+      return b ? null : { dyn: false };
     },
   };
 }

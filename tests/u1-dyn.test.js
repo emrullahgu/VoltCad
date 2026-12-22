@@ -309,3 +309,127 @@ test('DYN istem metni: komut adı ve [seçenekler] imleçte gösterilmez, varsay
   assert.ok(ed.promptOptions().length >= 2, '↓ listesi için seçenekler');
   ed.cancel();
 });
+
+// ---------------------------------------------------------------- inceleme düzeltmeleri (u1-5-dyn-fix)
+test('X/Y alanında yalnız sayı: canlı Y eklenmez (eski sayı istemleri ve doğrudan mesafe metni olduğu gibi alır)', () => {
+  const ctx = { base: null, cursor: [37.25, 120], toU: (v) => v, hasBase: false, relative: true };
+  assert.deepEqual(new DynFields('xy').compose('5', ctx), { text: '5' });
+  assert.deepEqual(new DynFields('rxy').compose('5', { ...ctx, base: [0, 0], hasBase: true }), { text: '5' });
+  const F = new DynFields('xy');
+  F.tab('', ctx); // boş Tab: Y alanına geçiş, kilit yok
+  assert.deepEqual(F.compose('5', ctx), { text: '37.25,5' }, 'Y alanında yazılan sayı: X imleçten');
+});
+
+test('DYN açıkken eski araçların sayı istemleri: ÇOKGEN "5", BÖL "5", SEMBOL "45" bozulmaz', () => {
+  const { ed, doc } = mkEditor();
+  ed.dyn = true; ed.dynBits = 3;
+  const input = fakeInput();
+  // ÇOKGEN: kenar sayısı 5 → beşgen, merkez yazılan noktada
+  ed.run('POLYGON');
+  move(ed, 37.25, 120.3);
+  __dyninput.sync(ed);
+  assert.equal(__dyninput.st.kind, 'single', 'kenar sayısı istemi tek alanlı');
+  typeDyn(ed, input, '5'); assert.equal(enter(ed, input), '5');
+  __dyninput.sync(ed);
+  assert.equal(__dyninput.st.kind, 'xy', 'merkez noktası istemi X/Y');
+  typeDyn(ed, input, '0,0'); enter(ed, input);
+  typeDyn(ed, input, '10'); enter(ed, input);
+  const pg = ents(doc, 'LWPOLYLINE').at(-1);
+  assert.ok(pg, 'çokgen çizildi');
+  assert.equal(pg.vertices.length, 5, 'beşgen');
+  const cx = pg.vertices.reduce((s, v) => s + v.x, 0) / 5, cy = pg.vertices.reduce((s, v) => s + v.y, 0) / 5;
+  near(cx, 0, 1e-9); near(cy, 0, 1e-9);
+  // BÖL: parça sayısı 5 → 4 nokta
+  ed.run('L'); ed.input('0,0'); ed.input('100,0'); ed.cancel();
+  ed.run('DIVIDE');
+  __dyninput.sync(ed);
+  assert.equal(__dyninput.st.kind, 'single', 'nesne seçme istemi X/Y alanı göstermez');
+  ed.input('50,0');
+  move(ed, 37.25, 120);
+  __dyninput.sync(ed);
+  assert.equal(__dyninput.st.kind, 'single', 'parça sayısı istemi tek alanlı');
+  typeDyn(ed, input, '5'); assert.equal(enter(ed, input), '5');
+  assert.equal(ents(doc, 'POINT').length, 4);
+  // SEMBOL: yerleştirme noktası isteminde yalnız sayı açıdır, X koordinatı değil
+  ed.run('symbol:VC_PRIZ_TOPRAKLI');
+  move(ed, 37.25, 120);
+  __dyninput.sync(ed);
+  assert.equal(__dyninput.st.kind, 'xy', 'yerleştirme noktası X/Y');
+  const n = ents(doc, 'INSERT').length;
+  typeDyn(ed, input, '45'); assert.equal(enter(ed, input), '45');
+  assert.equal(ents(doc, 'INSERT').length, n, 'açı yazmak sembol yerleştirmez');
+  typeDyn(ed, input, '3,4'); enter(ed, input);
+  const ins = ents(doc, 'INSERT').at(-1);
+  assert.deepEqual([ins.insertionPoint.x, ins.insertionPoint.y], [3, 4]);
+  near(ins.rotation, Math.PI / 4);
+  ed.cancel();
+});
+
+test('DSETTINGS: iki DYN girişi de kapalı → DYNMODE 0 (DYN kapanır); F12 3 ile açar', () => {
+  const { ed, app } = mkEditor();
+  const ctx = { editor: ed, app, doc: app.doc };
+  SYSVARS.bindContext(ctx);
+  const set = (n, v) => SYSVARS.set(n, v, { ctx, source: 'test' });
+  const fake = () => {
+    const boxes = [];
+    const cb = (checked) => { const el = { checked: !!checked }; boxes.push(el); return [el, {}]; };
+    const radio = (_g, checked) => { const el = { checked: !!checked }; return [el, {}]; };
+    return { boxes, o: { h: () => ({}), cb, radio } };
+  };
+  try {
+    ed.dyn = true; ed.dynBits = 3;
+    let { boxes, o } = fake();
+    let pane = __dyninput.settingsPane(ed, o);
+    assert.deepEqual(boxes.slice(0, 2).map((b) => b.checked), [true, true]);
+    boxes[0].checked = false; boxes[1].checked = false;
+    assert.deepEqual(pane.apply(set), { dyn: false }, 'çağıran ana DYN kutusuyla yeniden açmasın');
+    assert.equal(ed.dyn, false);
+    assert.equal(SYSVARS.get('DYNMODE'), 0);
+    ({ boxes, o } = fake());
+    __dyninput.settingsPane(ed, o);
+    assert.deepEqual(boxes.slice(0, 2).map((b) => b.checked), [false, false], 'DYNMODE 0: iki kutu boş');
+    ed.dyn = true; // F12
+    __dyninput.sync(ed);
+    assert.equal(ed.dynBits, 3, 'F12 DYNMODE 0 sonrası 3 ile açar');
+    assert.equal(SYSVARS.get('DYNMODE'), 3);
+    ({ boxes, o } = fake());
+    pane = __dyninput.settingsPane(ed, o);
+    boxes[1].checked = false;
+    assert.equal(pane.apply(set), null);
+    assert.equal(ed.dynBits, 1); assert.equal(ed.dyn, true);
+    // DYN açık, bitler 0 (eski tercih): kutular etkin durumu (3) gösterir
+    ed.dynBits = 0;
+    ({ boxes, o } = fake());
+    __dyninput.settingsPane(ed, o);
+    assert.deepEqual(boxes.slice(0, 2).map((b) => b.checked), [true, true]);
+  } finally { SYSVARS.bindContext(null); ed.dynBits = 3; }
+});
+
+test('eski uzunluk/açı etiketi DYN uzunluk/açı alanlarıyla çift gösterilmez; DYNMODE 1 kutupsal: imleç kutusunda (ppolar)', () => {
+  const { ed, app } = mkEditor();
+  const texts = [];
+  const cx = new Proxy({}, { get: (_o, k) => (k === 'measureText' ? () => ({ width: 0 }) : k === 'fillText' ? (s) => texts.push(s) : () => {}), set: () => true });
+  const labelOn = () => { texts.length = 0; ed.tool.preview(cx, app.renderer, [5, 5]); return texts.some((s) => s.includes('∠')); };
+  SYSVARS.bindContext({ editor: ed, app, doc: app.doc });
+  try {
+    ed.dynUi = true; ed.dyn = true;
+    ed.run('L'); ed.input('0,0');
+    ed.dynBits = 3; assert.equal(labelOn(), false, 'boyut girişi');
+    ed.dynBits = 0; assert.equal(labelOn(), false, 'DYN açık, bit 0 = 3');
+    ed.dynBits = 1; assert.equal(labelOn(), false, 'yalnız işaretçi, kutupsal: alanlar imleç kutusunda');
+    __dyninput.sync(ed);
+    assert.equal(__dyninput.st.kind, 'ppolar');
+    assert.equal(__dyninput.st.fields.n, 2);
+    SYSVARS.set('DYNPIFORMAT', 1);
+    assert.equal(labelOn(), true, 'kartezyen işaretçi girişi uzunluk göstermez: eski etiket kalır');
+    ed.dyn = false; assert.equal(labelOn(), true, 'DYN kapalı');
+    ed.cancel();
+  } finally { SYSVARS.set('DYNPIFORMAT', 0); SYSVARS.bindContext(null); ed.dynBits = 3; ed.dynUi = false; }
+  assert.equal(fieldKind(dynFlags({ dyn: true, dynBits: 1 }, () => undefined), { pointPrompt: true, hasBase: true }), 'ppolar');
+  const P = new DynFields('ppolar');
+  const c = { base: [0, 0], cursor: [3, 4], toU: (v) => v, hasBase: true, relative: true };
+  near(P.live(c)[0], 5);
+  P.tab('10', c);
+  assert.deepEqual(P.lock(), { len: 10 });
+  assert.deepEqual(P.compose('30', c), { text: '@10<30' });
+});

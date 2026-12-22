@@ -614,6 +614,7 @@ function openSettings(tab) {
       // Ü1.8: değerler sistem değişkenleriyle doğrulanır (geçersiz değerde pencere açık kalır)
       const ctx = { editor: ed, app: H.app, doc: ed.doc };
       const sv = (n, v) => SYSVARS.set(n, v, { ctx, source: 'dsettings' });
+      let dynRes = null; // Ü1.5: iki DYN girişi de kapalıysa DYN kapanır
       try {
         sv('POLARANG', incSel.value);
         sv('POLARADDANG', formatAddAng([...addSel.options].map((o) => +o.value)));
@@ -622,9 +623,9 @@ function openSettings(tab) {
         sv('GRIDUNIT', `${gridX.value.replace(',', '.')},${gridY.value.replace(',', '.')}`);
         sv('POLARDIST', pdist.value);
         sv('SNAPTYPE', stPolar.checked ? 1 : 0);
-        dynMore?.apply(sv);
+        dynRes = dynMore?.apply(sv) || null;
       } catch (err) { H.toast(err.message, true); return; }
-      setAid(H, 'osnap', osOn.checked); setAid(H, 'otrack', otOn.checked); setAid(H, 'grid', gridOn.checked); setAid(H, 'dyn', dynOn.checked);
+      setAid(H, 'osnap', osOn.checked); setAid(H, 'otrack', otOn.checked); setAid(H, 'grid', gridOn.checked); setAid(H, 'dyn', dynOn.checked && dynRes?.dyn !== false);
       setAid(H, 'snap', snapOn.checked);
       setAid(H, 'polar', polarOn.checked);
       ed.autosnapBits = (mk.checked ? 1 : 0) | (tp.checked ? 2 : 0) | (mg.checked ? 4 : 0) | ((ed.autosnapBits ?? 39) & 32);

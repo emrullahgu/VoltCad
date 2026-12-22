@@ -14,6 +14,8 @@ AutoCAD'in dinamik girişi. F12 ya da durum çubuğundaki **DYN** düğmesi aça
 - İki alan görünür: **X** ve **Y**. Yazılan sayı X alanına gider.
 - **Tab** ya da **virgül** X'i kilitler ve Y alanına geçer. Kilitli alanda kilit simgesi görünür. İmleç kilitli değere uyar (X kilitliyken yalnız düşey kayar).
 - Enter: yazılan alanlar kullanılır, eksik alan imleçten alınır. `3,4,5` gibi 3B nokta da yazılabilir.
+- Yalnız X alanına sayı yazılıp Enter'a basılırsa (kilit yok) Y imleçten eklenmez: sayı olduğu gibi gider. Böylece sayı da kabul eden istemler (ör. SEMBOL yerleştirme noktasında açı) bozulmaz.
+- Yapılandırılmış istem kullanmayan eski komutlarda X/Y alanları yalnız gerçek nokta istemlerinde görünür (taban noktası varsa ya da istem bir nokta istiyorsa). Kenar sayısı (ÇOKGEN), parça sayısı (BÖL) ve nesne seçme istemleri tek alanlıdır.
 
 ### Boyut girişi (ikinci ve sonraki noktalar)
 - Tabandan imlece bir ölçü çizgisi ve açı yayı çizilir. İki alan görünür: **uzunluk** ve **açı**.
@@ -24,6 +26,10 @@ AutoCAD'in dinamik girişi. F12 ya da durum çubuğundaki **DYN** düğmesi aça
 - **Yalnız uzunluk yazıp Enter:** doğrudan mesafe girişi. Nokta imleç yönündedir; polar ya da iz yolundaysa yol boyunca (Ü1.8).
 - **Yalnız açı:** uzunluk imlecin ışın üzerindeki izdüşümüdür.
 - Kilitli alanlar nokta kabul edilince, Esc'te ya da komut değişince sıfırlanır.
+
+### Yalnız işaretçi girişi (DYNMODE 1)
+- Boyut girişi kapalıyken ikinci nokta alanları imleç kutusunda görünür: kutupsal biçimde `uzunluk < açı`, kartezyen biçimde X/Y farkı. Ölçü çizgisi ve açı yayı çizilmez.
+- Tab, kilit ve Enter boyut girişindeki gibi çalışır.
 
 ### Koordinat yazımı (AutoCAD kuralları)
 | Yazılan | DYN açık, ikinci nokta | DYN kapalı |
@@ -59,7 +65,7 @@ Esc etkin komutu iptal eder, alanları, kilitleri ve listeyi temizler. Komut sat
 | `DYNPIFORMAT` | Boyut girişi kapalıyken ikinci nokta alanları: 0 kutupsal (uzunluk/açı), 1 kartezyen (X/Y) | 0 |
 | `DYNDIGRIP` | Tutamaçla uzatmada gösterilecek alanlar (bit maskesi) | 31 |
 
-DSETTINGS › **Dinamik Giriş** sekmesi aynı ayarları gösterir: İşaretçi girişi (biçim, koordinatlar), Boyut girişi, Dinamik istemler.
+DSETTINGS › **Dinamik Giriş** sekmesi aynı ayarları gösterir: İşaretçi girişi (biçim, koordinatlar), Boyut girişi, Dinamik istemler. İşaretçi girişi ve boyut girişi kutularının ikisi de boşsa DYN kapanır (`DYNMODE` 0); F12 yeniden 3 ile açar.
 
 ### Henüz yapılmayanlar
 - Tutamaç düzenlemede boyut alanları (`DYNDIGRIP` yalnız saklanır).
@@ -68,7 +74,7 @@ DSETTINGS › **Dinamik Giriş** sekmesi aynı ayarları gösterir: İşaretçi 
 - Sayı alanında birim yazımı (`10'`, `3"`) yok.
 
 ## Geliştirici için
-- Alan türü `fieldKind(flags, {pointPrompt, hasBase})`: `xy`, `rxy`, `polar`, `single`. `DynFields` etkin alanın metnini komut satırından alır; `tab()`, `comma()`, `compose()`, `lock()` saf işlevlerdir.
+- Alan türü `fieldKind(flags, {pointPrompt, hasBase})`: `xy`, `rxy`, `polar` (boyut girişi, tuvalde), `ppolar` (yalnız işaretçi girişi, imleç kutusunda), `single`. `DynFields` etkin alanın metnini komut satırından alır; `tab()`, `comma()`, `compose()`, `lock()` saf işlevlerdir.
 - `src/ext/dyninput.js` komut satırı formunun `keydown` olayını yakalama aşamasında dinler. Tab, virgül ve ↓'yü main.js'ten önce işler. Enter'da `compose()` sonucunu komut satırına yazar; gönderimi main.js yapar.
 - `editor.inputLock = {src, tool, base, a?, len?, x?, y?, rel?}` imleci kilitler (`updateCursor` sonu, `lockPoint`). Açı kilidinde `alignHit` ışın yoludur (`src: 'lock'`); doğrudan mesafe onu kullanır. `editor.pointDone()` her nokta kabulünde kilidi kaldırır ve `pointSeq`'i artırır; eklenti alanları buna göre sıfırlar.
-- `editor.dynUi` true iken eski tuval ipucu çizilmez.
+- `editor.dynUi` true iken eski tuval ipucu çizilmez. DYN uzunluk/açı alanları gösterilirken (`dynShowsLenAng`) eski uzunluk/açı etiketi de çizilmez.

@@ -19,7 +19,7 @@ import { rightClickAction, SHORTCUTMENU_DEFAULT, SHORTCUTMENUDURATION_DEFAULT } 
 import * as S from './snaps.js';
 import * as TR from './tracking.js'; // Ü1.8: polar / OTRACK / PolarSnap / ızgara yakalaması
 import { prompt as askPrompt, promptTool, activeSpec, specOptions } from './prompt.js'; // Ü1.2: yapılandırılmış istem
-import { parseAngleOverride, lockPoint } from './cmdline/dyn.js'; // Ü1.5: açı geçersiz kılma, DYN alan kilidi
+import { parseAngleOverride, lockPoint, dynFlags, dynShowsLenAng } from './cmdline/dyn.js'; // Ü1.5: açı geçersiz kılma, DYN alan kilidi
 
 const UNIT_NAMES = { 0: '', 1: 'in', 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm', 7: 'km' };
 const fmt = (v, d = 3) => (Math.abs(v) >= 1e6 ? v.toExponential(4) : (+v.toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
@@ -3207,7 +3207,7 @@ function label(ctx, r, p, s) {
   ctx.fillStyle = '#ffd27a'; ctx.fillText(s, x + 19, y + 23); ctx.restore();
 }
 function lenLabel(ctx, r, a, b, ed, pre = '') {
-  if (!pre && ed.dyn && ed.dynUi && ((ed.dynBits ?? 3) & 2)) return; // Ü1.5: boyut girişi alanları aynı bilgiyi gösterir
+  if (!pre && ed.dynUi && dynShowsLenAng(dynFlags(ed, (n) => SYSVARS.get(n)))) return; // Ü1.5: DYN uzunluk/açı alanları aynı bilgiyi gösterir
   const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
   label(ctx, r, b, `${pre}${fmt(d)} ${ed.unitName()}  ∠${fmt(deg(Math.atan2(b[1] - a[1], b[0] - a[0])), 1)}°`);
 }

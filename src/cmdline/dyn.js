@@ -38,10 +38,20 @@ export function dynFlags(ed, get = () => undefined) {
 }
 
 /**
+ * İkinci noktada DYN uzunluk/açı alanları gösteriliyor mu (boyut girişi ya da kutupsal işaretçi girişi)? Doğruysa
+ * eski tuval uzunluk/açı etiketi (editor.js lenLabel) aynı bilgiyi ikinci kez yazmasın.
+ */
+export const dynShowsLenAng = (f) => !!f?.on && (f.dim || (f.pointer && !f.piformat));
+
+/** Kutupsal alan türleri: 'polar' boyut girişi (tuvalde ölçü çizgisi ve yay), 'ppolar' işaretçi girişi (imleç kutusunda) */
+export const isPolarKind = (k) => k === 'polar' || k === 'ppolar';
+
+/**
  * İstemin alan türü.
  *   'xy'     X ve Y (mutlak, UCS)            — işaretçi girişi, ilk nokta (ya da DYNPICOORDS=1, kartezyen)
  *   'rxy'    X ve Y farkı (göreli, UCS)      — boyut girişi kapalı, DYNPIFORMAT=1
- *   'polar'  uzunluk ve açı (tabana göre)    — boyut girişi ya da DYNPIFORMAT=0
+ *   'polar'  uzunluk ve açı (tabana göre)    — boyut girişi (tuvalde ölçü çizgisi ve açı yayıyla)
+ *   'ppolar' uzunluk < açı (tabana göre)     — yalnız işaretçi girişi, DYNPIFORMAT=0 (imleç kutusunda, ölçü çizgisiz)
  *   'single' tek alan (yazılan metin)        — mesafe/açı/sayı/seçenek istemleri
  *   null     DYN kapalı
  * @param {ReturnType<typeof dynFlags>} f
@@ -52,7 +62,7 @@ export function fieldKind(f, { pointPrompt, hasBase }) {
   if (!pointPrompt) return 'single';
   if (!hasBase) return f.pointer ? 'xy' : 'single';
   if (f.dim) return 'polar';
-  if (f.pointer) return f.piformat ? (f.picoords ? 'xy' : 'rxy') : 'polar';
+  if (f.pointer) return f.piformat ? (f.picoords ? 'xy' : 'rxy') : 'ppolar';
   return 'single';
 }
 
@@ -127,7 +137,7 @@ export function lockPoint(lock, base, p, { toU = (v) => v, toW = (v) => v } = {}
  * kilitliyse kendi değerini, değilse imleçten ölçülen canlı değeri gösterir.
  */
 export class DynFields {
-  /** @param {'xy'|'rxy'|'polar'|'single'} kind */
+  /** @param {'xy'|'rxy'|'polar'|'ppolar'|'single'} kind */
   constructor(kind) {
     this.kind = kind;
     this.n = kind === 'single' ? 1 : 2;
@@ -148,7 +158,7 @@ export class DynFields {
     if (!ctx.base) return [];
     const bu = toU([ctx.base[0], ctx.base[1]]), du = [cu[0] - bu[0], cu[1] - bu[1]];
     if (this.kind === 'rxy') return du;
-    if (this.kind === 'polar') return [Math.hypot(du[0], du[1]), displayAngle(du)];
+    if (isPolarKind(this.kind)) return [Math.hypot(du[0], du[1]), displayAngle(du)];
     return [];
   }
 
@@ -163,7 +173,7 @@ export class DynFields {
     if (b) {
       if (!isNum(b)) return null;
       f.text = b; f.locked = true;
-      if (this.kind === 'polar' && this.active === 1) f.abs = sideAngle(+b, ctx ? this.delta(ctx) : null);
+      if (isPolarKind(this.kind) && this.active === 1) f.abs = sideAngle(+b, ctx ? this.delta(ctx) : null);
     } else if (f.locked) { f.locked = false; f.text = ''; f.abs = null; } // boşaltılmış kilitli alan çözülür
     this.active = (this.active + (back ? this.n - 1 : 1)) % this.n;
     const g = this.f[this.active];
@@ -197,7 +207,7 @@ export class DynFields {
   lock(ua = 0) {
     const L = (i) => (this.f[i].locked && i !== this.active ? +this.f[i].text : null);
     const lk = {};
-    if (this.kind === 'polar') {
+    if (isPolarKind(this.kind)) {
       if (L(0) != null) lk.len = L(0);
       if (this.f[1].locked && this.active !== 1) lk.a = this.f[1].abs * D2R + ua;
     } else if (this.kind === 'xy' || this.kind === 'rxy') {
@@ -223,7 +233,7 @@ export class DynFields {
     if (this.kind === 'single') return b ? { text: b } : { enter: true };
     const v = this.values(b);
     if (v.every((x) => x == null)) return { enter: true };
-    if (this.kind === 'polar') {
+    if (isPolarKind(this.kind)) {
       const [len, ang] = v;
       if (ang == null) return { text: numText(len) }; // doğrudan mesafe: imleç yönünde (izleme/polar/açı kilidi yolu boyunca)
       const du = this.delta(ctx) || [1, 0];
@@ -232,6 +242,10 @@ export class DynFields {
       const L = len != null ? len : Math.max(0, du[0] * Math.cos(a) + du[1] * Math.sin(a));
       return { text: `@${numText(L)}<${numText(abs)}` };
     }
+    // Yalnız X alanında sayı, hiçbir alan kilitli değil: canlı Y eklenmez, metin olduğu gibi gider. Eski (spec'siz)
+    // araçların sayı istemleri (ÇOKGEN kenar sayısı, BÖL parça sayısı, SEMBOL açısı) ve doğrudan mesafe bunu okur;
+    // "5" → "5,<imleç Y>" olmamalı. Nokta isteyen yerde editör parsePoint ile doğrudan mesafe olarak yorumlar.
+    if (this.active === 0 && !this.anyLocked) return { text: b };
     const lv = this.live(ctx);
     const x = v[0] ?? lv[0], y = v[1] ?? lv[1];
     if (this.kind === 'rxy') return { text: `@${numText(x)},${numText(y)}` };
