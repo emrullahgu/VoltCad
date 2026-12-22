@@ -7,12 +7,14 @@
 // Ağ erişimi yok: her şey bu cihazda üretilir; sistem yazı tipi yalnız okunur (electron/ipc/fonts.cjs).
 import { registerCommand, registerAction, registerExportItem, getHost, extData, registry as EXT } from '../ext-api.js';
 import { t } from '../i18n.js';
-import { plotPdfMulti, needsUnicodeFont } from '../pdf.js';
+import { plotPdfMulti } from '../pdf.js';
 import { parseTTF, EmbeddedFont } from '../ttf.js';
 import { CadDocument } from '../document.js';
+import { contentLoadSteps, loadQuiet } from '../quietload.js';
+import { fnv1a, xrefBlocks } from '../xref.js';
 import {
-  sheetsForDoc, moveSheet, publishJob, toDsd, parseDsd, normalizeSetup, normalizeOptions, serializeList, restoreList,
-  imageFromDataUrl, PAPER_KEYS, DEFAULT_SETUP,
+  sheetsForDoc, moveSheet, publishJob, toDsd, parseDsd, parseDsdOptions, normalizeSetup, normalizeOptions, serializeList,
+  docIdentity, restoreForDoc, webFileKey, fileOfKey, uniqueGroups, jobChars, missingChars, pickFont, imageFromDataUrl, PAPER_KEYS, DEFAULT_SETUP,
 } from '../plot/publish.js';
 import { zipSync } from 'three/examples/jsm/libs/fflate.module.js';
 
@@ -20,8 +22,9 @@ const H = () => getHost();
 const desk = () => (typeof window !== 'undefined' && window.desktop ? window.desktop : null);
 const FONT_PREF = 'vc.publish.font';
 
-// oturum durumu: eklenen çizimler (dosya adı → CadDocument) ve seçilen yazı tipi
-const S = { docs: new Map(), font: null /* {font: TrueTypeFont, label} */, fontKey: null };
+// oturum durumu: eklenen çizimler (anahtar → {doc, hash?, path?, xrefs?: bulunamayan dış referanslar}; path'i olan her yayında
+// diskten yeniden okunur) ve yazı tipi (font: kullanıcının bu oturumda seçtiği; auto: otomatik seçilen)
+const S = { docs: new Map(), font: null /* {font: TrueTypeFont, label} */, fontKey: null, auto: null };
 
 registerCommand(['PUBLISH', 'YAYINLA'], 'publish');
 registerAction('publish', () => { openPublish(); });
@@ -29,11 +32,14 @@ registerExportItem({ label: t('Yayınla (PUBLISH): çok sayfalı PDF…'), kbd: 
 
 // ---------------------------------------------------------------- yardımcılar
 
-const baseOf = (n) => String(n || '').replace(/^.*[\\/]/, '').replace(/\.(dwg|dxf|vcad)$/i, '') || 'Drawing1';
+const baseOf = (n) => fileOfKey(n).replace(/^.*[\\/]/, '').replace(/\.(dwg|dxf|vcad)$/i, '') || 'Drawing1';
+// Proje verisi (panelProject.ext) DWG/DXF açılışında sıfırlanmaz: liste ve PDF bilgileri doc kimliğiyle saklanır
+// (plot/publish.js restoreForDoc). options / setup (çıktı türü, siyah-beyaz…) çizime değil kullanıcıya ait son tercihtir.
 function state() {
   const st = extData('publish', { list: [], options: {}, meta: {}, setup: {} });
   return st;
 }
+const curPath = () => H()?.app?.savePath || H()?.app?.filePath || null;
 async function pickFile(accept, filters) {
   const dk = desk();
   if (dk?.openFile) { const r = await dk.openFile(filters); return r ? { name: r.name, path: r.path || null, data: r.data } : null; }
@@ -47,24 +53,58 @@ async function pickFile(accept, filters) {
 }
 const toBytes = (d) => (d instanceof Uint8Array ? d : d instanceof ArrayBuffer ? new Uint8Array(d) : typeof d === 'string' ? new TextEncoder().encode(d) : new Uint8Array(0));
 
-/** DWG/DXF dosyasını ayrı belge olarak yükler (geçerli çizim değişmez) */
+/** Ek çizimin içerik adımları: ortak saf adımlar + yalnız belgeye dokunan geometri tamamlayıcıları */
+async function publishLoadSteps() {
+  const steps = await contentLoadSteps();
+  const opt = async (imp, pick) => { try { const fn = pick(await imp()); if (fn) steps.push(fn); } catch (err) { console.warn('PUBLISH: yükleme adımı', err?.message); } };
+  await opt(() => import('./solid3d.js'), (m) => (db, d) => m.restoreSolids(db, d));
+  await opt(() => import('./acis3d.js'), (m) => (db, d) => m.rebuildAcisPrims(d));
+  await opt(() => import('./annot.js'), (m) => (db, d) => { m.afterLoad(d); });
+  await opt(() => import('./annoscale.js'), (m) => (db, d) => { m.afterDxfLoad(d); });
+  return steps;
+}
+/**
+ * DWG/DXF dosyasını ayrı belge olarak yükler. Genel yükleme kancaları çalışmaz (src/quietload.js): geçerli çizim, standart
+ * izleyicisi ve son yükleme özetleri etkilenmez. Dış referanslar çizimin kendi klasörüne göre çözülür.
+ * @returns {Promise<{doc: CadDocument, xrefs: string[], hasXref: boolean}>} xrefs: bulunamayan dış referanslar
+ */
 async function loadDrawing(f) {
   const app = H()?.app;
   if (!app?.parseCad) throw new Error(t('DWG/DXF ayrıştırıcısı hazır değil'));
   const buf = f.data instanceof ArrayBuffer ? f.data.slice(0) : toBytes(f.data).slice().buffer;
   const res = await app.parseCad(f.name, buf);
   const d = new CadDocument();
-  d.load(res.db, f.name);
-  return d;
+  loadQuiet(d, res.db, f.name, await publishLoadSteps());
+  let xrefs = [];
+  try { const { resolveXrefsOf } = await import('./xref.js'); xrefs = await resolveXrefsOf(d, res.db, f.path || null); } catch (err) { console.warn('PUBLISH: dış referans', f.name, err); }
+  return { doc: d, xrefs, hasXref: xrefBlocks(d).size > 0 };
 }
-/** Kayıtlı listedeki başka çizimi bulur: oturum önbelleği, sonra (masaüstü) güvenilir yol */
-async function docForFile(file) {
-  if (S.docs.has(file)) return S.docs.get(file);
+/** Seçilen dosyayı oturum listesine koyar; dönüş: anahtar (masaüstü: yol, web: ad + içerik özeti) */
+async function addFile(fl) {
+  const hash = fnv1a(toBytes(fl.data));
+  const key = fl.path || webFileKey(fl.name, hash);
+  // dosya aynıysa yeniden ayrıştırılmaz; dış referanslı çizimde referans dosyaları değişmiş olabilir → her seferinde yüklenir
+  const old = S.docs.get(key);
+  if (!old || old.hash !== hash || old.hasXref) S.docs.set(key, { ...(await loadDrawing(fl)), hash, path: fl.path || null });
+  return key;
+}
+/**
+ * Listedeki başka çizim: {doc, xrefs, stale?} | null. fresh: diskteki dosya yeniden okunur (AutoCAD PUBLISH gibi kayıtlı son hâl
+ * basılır); içerik özeti aynıysa yeniden ayrıştırılmaz. Dosya artık okunamıyorsa oturumdaki kopya stale işaretiyle döner.
+ */
+async function docForFile(file, { fresh = false } = {}) {
+  const had = S.docs.get(file) || null;
+  if (had && (!fresh || had.live)) return had;
+  const path = had ? had.path : /[\\/]/.test(file) ? file : null;
   const dk = desk();
-  if (dk?.openPath && /[\\/]/.test(file)) {
-    try { const r = await dk.openPath(file); if (r?.data) { const d = await loadDrawing({ name: r.name || baseOf(file), data: r.data }); S.docs.set(file, d); return d; } } catch (err) { console.warn('PUBLISH: çizim okunamadı', file, err); }
+  if (dk?.openPath && path) {
+    try {
+      const r = await dk.openPath(path);
+      if (r?.data) { await addFile({ name: r.name || baseOf(file), path: file, data: r.data }); return S.docs.get(file); }
+    } catch (err) { console.warn('PUBLISH: çizim okunamadı', file, err); }
+    return had ? { ...had, stale: true } : null;
   }
-  return null;
+  return had;
 }
 
 // ---------------------------------------------------------------- yazı tipi (Unicode gömme)
@@ -75,27 +115,31 @@ async function systemFonts() {
   if (!dk?.call) return [];
   try { return (await dk.call('fonts', 'list', null)) || []; } catch { return []; }
 }
-function setFontFromBytes(bytes, label, key) {
+function fontFromBytes(bytes, label) {
   const f = parseTTF(bytes);
   if (!f.embeddable) throw new Error(t('{name} yazı tipinin lisansı PDF\'e gömmeye izin vermiyor', { name: f.family || label }));
-  S.font = { font: f, label: `${f.family || label}` }; S.fontKey = key;
-  return S.font;
+  return { font: f, label: `${f.family || label}` };
 }
-async function loadSystemFont(entry) {
+async function readSystemFont(entry) {
   const r = await desk().call('fonts', 'read', { id: entry.id });
   if (!r?.bytes) throw new Error(t('Yazı tipi okunamadı: {name}', { name: entry.name }));
-  return setFontFromBytes(r.bytes, entry.name, `sys:${entry.file}`);
+  return fontFromBytes(r.bytes, entry.name);
 }
-/** Otomatik seçim: önceki tercih, yoksa ilk gömülebilir öncelikli sistem yazı tipi */
-async function autoFont(list) {
-  if (S.font) return S.font;
+/**
+ * Otomatik seçim: çizimdeki Latin dışı karakterleri (needed) kapsayan ilk yazı tipi, yoksa en çoğunu kapsayan. Sıra: önceki
+ * kullanıcı tercihi, geniş kapsamlı bilinen dosyalar, diğerleri (en çok EXTRA_FONTS). needed boşsa ilk gömülebilir öncelikli.
+ */
+const EXTRA_FONTS = 60;
+async function autoFont(needed) {
+  if (S.auto && !missingChars(S.auto.font, needed).length) return S.auto;
+  const list = await systemFonts();
   let pref = null;
   try { pref = localStorage.getItem(FONT_PREF); } catch { /* yok */ }
-  const ordered = [...list.filter((x) => `sys:${x.file}` === pref), ...list.filter((x) => x.rank < 100)];
-  for (const e of ordered.slice(0, 6)) {
-    try { return await loadSystemFont(e); } catch (err) { console.warn('PUBLISH: yazı tipi atlandı', e.file, err.message); }
-  }
-  return null;
+  const isPref = (x) => `sys:${x.file}` === pref;
+  const rest = list.filter((x) => !isPref(x));
+  const got = await pickFont([...list.filter(isPref), ...rest.filter((x) => x.rank < 100), ...(needed.size ? rest.filter((x) => !(x.rank < 100)).slice(0, EXTRA_FONTS) : [])], needed, readSystemFont);
+  if (got) S.auto = got;
+  return got;
 }
 
 // ---------------------------------------------------------------- görüntü çözümleme (tarayıcı)
@@ -117,52 +161,62 @@ async function resolveImage(src) {
 
 // ---------------------------------------------------------------- yayınlama
 
-function textsNeedUnicode(docs) {
-  for (const d of docs) {
-    for (const it of d.items?.values?.() || []) for (const p of it.prims || []) if (p.t === 'text' && needsUnicodeFont(p.str)) return true;
-    for (const L of d.layouts || []) for (const e of L.entities || []) if (typeof e.text === 'string' && needsUnicodeFont(e.text)) return true;
-  }
-  return false;
-}
-
-/** Listeyi yayınlar. Dönüş: {pages, skipped, file} */
+/**
+ * Listeyi yayınlar. Dönüş: {pages, skipped, file, font: gömülen yazı tipi adı | null, missing: "?" basılan karakterler,
+ * xrefs: ek çizimlerde bulunamayan dış referanslar ["çizim: ad"], stale: diskten yeniden okunamayan çizimler}
+ */
 export async function runPublish(list, { options = {}, meta = {}, global = {}, title } = {}) {
   const host = H();
   const opt = normalizeOptions(options);
   const curName = host.app?.fileName || host.modelDoc?.name || 'Drawing1';
-  const entries = [];
-  for (const s of list) {
-    if (!s.include) continue;
-    const d = s.src === 'file' ? await docForFile(s.file) : host.modelDoc;
+  const inc = list.filter((s) => s.include);
+  if (!inc.length) throw new Error(t('Yayınlanacak sayfa yok'));
+  const keyOf = (s) => (s.src === 'file' ? s.file : `./${curName}`); // geçerli çizim, aynı adlı ek çizimden ayrı grup
+  const loaded = new Map(); // her çizim yayın başına bir kez okunur
+  for (const s of inc) if (s.src === 'file' && !loaded.has(s.file)) loaded.set(s.file, await docForFile(s.file, { fresh: true }));
+  const groups = uniqueGroups(inc.map(keyOf));
+  const entries = inc.map((s) => {
     const setup = normalizeSetup({ ...s.setup, mono: global.mono ?? DEFAULT_SETUP.mono, useLw: global.useLw ?? DEFAULT_SETUP.useLw, lineMm: global.lineMm ?? DEFAULT_SETUP.lineMm });
-    entries.push({ sheet: { ...s, setup }, doc: d, group: s.src === 'file' ? baseOf(s.file) : baseOf(curName) });
-  }
-  if (!entries.length) throw new Error(t('Yayınlanacak sayfa yok'));
-  let ef = null;
-  if (opt.fontMode !== 'off') {
-    if (!S.font && desk()?.call) await autoFont(await systemFonts());
-    if (S.font) ef = new EmbeddedFont(S.font.font, 'FU');
-  }
-  const job = publishJob(entries, { options: opt, font: ef, resolveImage, meta: { title: title || baseOf(curName), ...meta } });
+    return { sheet: { ...s, setup }, doc: s.src === 'file' ? loaded.get(s.file)?.doc || null : host.modelDoc, group: groups.get(keyOf(s)) };
+  });
+  const job = publishJob(entries, { options: opt, resolveImage, meta: { title: title || baseOf(curName), ...meta } });
   if (!job.pages.length) throw new Error(t('Hiçbir sayfa çizdirilemedi (paftalar bulunamadı)'));
+  // yazı tipi: sayfalar belli olduktan sonra, gerçekten gereken karakterlere göre seçilir
+  let chosen = null, missing = [];
+  if (opt.fontMode !== 'off') {
+    const needed = jobChars(job.pages);
+    chosen = S.font;
+    if (!chosen && desk()?.call && (needed.size || opt.fontMode === 'always')) chosen = await autoFont(needed);
+    missing = missingChars(chosen?.font, needed);
+  }
+  const newFont = () => (chosen ? new EmbeddedFont(chosen.font, 'FU') : null);
+  const ef = newFont();
+  let embedded = false;
   const docTitle = String(meta.title || title || baseOf(curName));
   const pdfMeta = { author: meta.author || '', subject: meta.subject || '', keywords: meta.keywords || '', creator: job.meta.creator, created: job.meta.created };
   let file;
   if (opt.output === 'single') {
+    for (const pg of job.pages) pg.opts.font = ef;
     const bytes = await plotPdfMulti(job.pages, docTitle, { outline: job.outline, meta: pdfMeta });
+    embedded = !!ef?.used.size;
     file = await host.saveBlob(`${baseOf(curName)}_yayin.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
   } else {
     const files = {};
     for (let i = 0; i < job.pages.length; i++) {
       const pg = job.pages[i];
-      const own = ef ? new EmbeddedFont(ef.font, 'FU') : null; // her PDF yalnız kendi gliflerini gömer
+      const own = newFont(); // her PDF yalnız kendi gliflerini gömer
       files[job.files[i]] = await plotPdfMulti([{ ...pg, opts: { ...pg.opts, font: own } }], job.files[i].replace(/\.pdf$/, ''), { meta: pdfMeta });
+      if (own?.used.size) embedded = true;
     }
     const zip = zipSync(files, { level: 0 });
     file = await host.saveBlob(`${baseOf(curName)}_yayin.zip`, new Blob([zip], { type: 'application/zip' }), 'application/zip', [{ name: 'ZIP', extensions: ['zip'] }]);
   }
-  const warnUnicode = !ef && opt.fontMode !== 'off' && textsNeedUnicode([...new Set(entries.map((e) => e.doc).filter(Boolean))]);
-  return { pages: job.pages.length, skipped: job.skipped, file, font: ef ? S.font.label : null, warnUnicode };
+  const xrefs = [], stale = [];
+  for (const [k, d] of loaded) {
+    if (d?.xrefs?.length) xrefs.push(...d.xrefs.map((n) => `${baseOf(k)}: ${n}`));
+    if (d?.stale) stale.push(baseOf(k));
+  }
+  return { pages: job.pages.length, skipped: job.skipped, file, font: embedded ? chosen.label : null, missing: missing.join(''), xrefs, stale };
 }
 
 // ---------------------------------------------------------------- diyalog
@@ -174,12 +228,11 @@ async function openPublish() {
   const cur = host.modelDoc;
   const curName = host.app?.fileName || cur?.name || 'Drawing1';
   let options = normalizeOptions(st.options);
-  let list = restoreList(st.list);
-  // kayıtlı liste yoksa (ya da geçerli çizimin sayfaları değiştiyse) geçerli çizimin paftaları
-  const curLayouts = new Set((cur?.layouts || []).map((L) => String(L.name)));
-  list = list.filter((s) => s.src !== 'current' || s.layout == null || curLayouts.has(s.layout));
-  if (!list.length) list = sheetsForDoc(cur, { includeModel: options.includeModel, name: curName });
-  const meta = { title: '', author: '', subject: '', keywords: '', ...(st.meta || {}) };
+  const ident = docIdentity(cur, { path: curPath(), name: curName });
+  const restored = restoreForDoc(st, ident, cur, { includeModel: options.includeModel, name: curName });
+  let list = restored.list;
+  const meta = { title: '', author: '', subject: '', keywords: '', ...restored.meta };
+  if (restored.added.length) host.toast(t('Listeye yeni paftalar eklendi: {list}', { list: restored.added.join(', ') }));
   const global = { mono: true, useLw: true, lineMm: 0.18, ...(st.setup || {}) };
   const sysFonts = await systemFonts();
   const { h } = host;
@@ -190,7 +243,7 @@ async function openPublish() {
     const body = h('tbody');
     const info = h('p', { class: 'muted', style: 'margin:4px 0' });
     const fontInfo = h('span', { class: 'muted' });
-    const persist = () => { st.list = serializeList(list); st.options = options; st.meta = { ...meta }; st.setup = { ...global }; };
+    const persist = () => { st.doc = ident; st.known = (cur?.layouts || []).map((L) => String(L.name)); st.list = serializeList(list); st.options = options; st.meta = { ...meta }; st.setup = { ...global }; };
     const refreshFont = () => { fontInfo.textContent = S.font ? t('Gömülecek: {name}', { name: S.font.label }) : desk()?.call ? t('Otomatik (sistem yazı tipi)') : t('Yazı tipi seçilmedi — Latin dışı karakterler "?" olur'); };
     const render = () => {
       body.replaceChildren(...list.map((s, i) => {
@@ -202,7 +255,7 @@ async function openPublish() {
         return h('tr', { style: missing ? 'opacity:.6' : '' },
           h('td', {}, h('input', { type: 'checkbox', checked: !!s.include, title: t('Yayınlanır'), onchange: (e) => { s.include = e.target.checked; } })),
           h('td', {}, h('input', { type: 'text', value: s.label, style: 'width:100%', 'aria-label': t('Sayfa adı'), oninput: (e) => { s.label = e.target.value.slice(0, 200); } })),
-          h('td', { title: s.src === 'file' ? s.file : curName }, `${s.src === 'file' ? baseOf(s.file) : baseOf(curName)}${missing ? ' ⚠' : ''} · ${s.layout == null ? t('Model') : s.layout}`),
+          h('td', { title: s.src === 'file' ? fileOfKey(s.file) : curName }, `${s.src === 'file' ? baseOf(s.file) : baseOf(curName)}${missing ? ' ⚠' : ''} · ${s.layout == null ? t('Model') : s.layout}`),
           h('td', {}, sel(PAPER_KEYS.map((k) => [k, k === 'auto' ? t('Otomatik') : k]), su.paper, (v) => { s.setup = { ...su, paper: v }; })),
           h('td', {}, sel([['auto', t('Otomatik')], ['landscape', t('Yatay')], ['portrait', t('Dikey')]], su.orient, (v) => { s.setup = { ...su, orient: v }; })),
           h('td', {}, scaleSel),
@@ -219,10 +272,10 @@ async function openPublish() {
       const fl = await pickFile('.dwg,.dxf', [{ name: 'DWG / DXF', extensions: ['dwg', 'dxf'] }]);
       if (!fl) return;
       try {
-        const d = await loadDrawing(fl);
-        const key = fl.path || fl.name;
-        S.docs.set(key, d);
-        list.push(...sheetsForDoc(d, { src: 'file', file: key, includeModel: options.includeModel, name: fl.name }));
+        const key = await addFile(fl);
+        const d = S.docs.get(key);
+        if (d.xrefs?.length) host.toast(t('{name}: bulunamayan dış referanslar içeriksiz basılır: {list}', { name: fl.name, list: d.xrefs.join(', ') }), true);
+        list.push(...sheetsForDoc(d.doc, { src: 'file', file: key, includeModel: options.includeModel, name: fl.name }));
         render();
       } catch (err) { console.error(err); host.toast(t('Çizim eklenemedi: {msg}', { msg: err.message }), true); }
     };
@@ -230,27 +283,33 @@ async function openPublish() {
       const fl = await pickFile('.dsd', [{ name: 'DSD', extensions: ['dsd'] }]);
       if (!fl) return;
       const txt = new TextDecoder().decode(toBytes(fl.data));
-      const got = parseDsd(txt, { currentPath: host.app?.filePath || curName });
+      const got = parseDsd(txt, { currentPath: curPath() || curName });
       if (!got.length) { host.toast(t('DSD dosyasında sayfa yok'), true); return; }
       for (const s of got) if (s.src === 'file') await docForFile(s.file);
+      options = normalizeOptions({ ...options, ...parseDsdOptions(txt) });
+      syncOut();
       list = got; render();
       const miss = got.filter((s) => s.src === 'file' && !S.docs.has(s.file)).length;
       if (miss) host.toast(t('{n} sayfanın çizimi açılamadı (⚠): "Çizim ekle…" ile yeniden ekleyin', { n: miss }), true);
     };
-    const saveDsd = () => host.saveBlob(`${baseOf(curName)}.dsd`, toDsd(list, { path: host.app?.filePath || curName, output: options.output }), 'text/plain', [{ name: 'DSD', extensions: ['dsd'] }]);
+    const saveDsd = () => host.saveBlob(`${baseOf(curName)}.dsd`, toDsd(list, { path: curPath() || curName, output: options.output, bookmarks: options.bookmarks }), 'text/plain', [{ name: 'DSD', extensions: ['dsd'] }]);
+    // çıktı türü ve yer imleri DSD'den de değişebilir (loadDsd → syncOut)
+    const radio = (v) => h('input', { type: 'radio', name: 'pubout', checked: options.output === v, onchange: () => { options = { ...options, output: v }; } });
+    const outEls = { single: radio('single'), separate: radio('separate'), bookmarks: h('input', { type: 'checkbox', checked: !!options.bookmarks, onchange: (e) => { options = { ...options, bookmarks: e.target.checked }; } }) };
+    const syncOut = () => { outEls.single.checked = options.output === 'single'; outEls.separate.checked = options.output === 'separate'; outEls.bookmarks.checked = !!options.bookmarks; };
     const chk = (key, label, title) => h('label', { title: title || '' }, h('input', { type: 'checkbox', checked: !!options[key], onchange: (e) => { options = { ...options, [key]: e.target.checked }; } }), ' ', label);
     const gchk = (key, label) => h('label', {}, h('input', { type: 'checkbox', checked: !!global[key], onchange: (e) => { global[key] = e.target.checked; } }), ' ', label);
     const fontSel = h('select', { onchange: async (e) => {
       const v = e.target.value;
-      if (v === '' ) { S.font = null; S.fontKey = null; refreshFont(); return; }
+      if (v === '') { S.font = null; S.fontKey = null; S.auto = null; try { localStorage.removeItem(FONT_PREF); } catch { /* yok */ } refreshFont(); return; }
       const ent = sysFonts.find((x) => x.id === v);
-      try { await loadSystemFont(ent); try { localStorage.setItem(FONT_PREF, S.fontKey); } catch { /* yok */ } } catch (err) { host.toast(err.message, true); S.font = null; e.target.value = ''; }
+      try { S.font = await readSystemFont(ent); S.fontKey = `sys:${ent.file}`; try { localStorage.setItem(FONT_PREF, S.fontKey); } catch { /* yok */ } } catch (err) { host.toast(err.message, true); S.font = null; S.fontKey = null; e.target.value = ''; }
       refreshFont();
     } }, h('option', { value: '' }, t('Otomatik')), ...sysFonts.map((x) => h('option', { value: x.id, selected: S.fontKey === `sys:${x.file}` }, x.name)));
     const fontFile = h('button', { class: 'btn small', type: 'button', onclick: async () => {
       const fl = await pickFile('.ttf,.ttc', [{ name: t('TrueType yazı tipi'), extensions: ['ttf', 'ttc'] }]);
       if (!fl) return;
-      try { setFontFromBytes(toBytes(fl.data), baseOf(fl.name), `file:${fl.name}`); } catch (err) { host.toast(err.message, true); }
+      try { S.font = fontFromBytes(toBytes(fl.data), baseOf(fl.name)); S.fontKey = `file:${fl.name}`; } catch (err) { host.toast(err.message, true); }
       refreshFont();
     } }, t('Yazı tipi dosyası…'));
     const metaIn = (key, label) => h('label', {}, label, h('input', { type: 'text', value: meta[key] || '', maxlength: '500', oninput: (e) => { meta[key] = e.target.value; } }));
@@ -274,7 +333,7 @@ async function openPublish() {
           try {
             for (const x of src.sheets(host) || []) {
               if (!x?.doc || !x.key) continue;
-              S.docs.set(String(x.key), x.doc);
+              S.docs.set(String(x.key), { doc: x.doc, live: true });
               list.push({ ...sheetsForDoc(x.doc, { src: 'file', file: String(x.key), includeModel: true, name: x.group || x.key }).find((s) => s.layout === (x.layout ?? null)) || {}, label: String(x.label || x.key) });
             }
           } catch (err) { console.warn('PUBLISH kaynağı', err); }
@@ -283,9 +342,9 @@ async function openPublish() {
         chk('includeModel', t('Sayfa eklerken Model\'i de ekle'))),
       h('fieldset', {}, h('legend', {}, t('Çıktı')),
         h('div', { class: 'row', style: 'flex-wrap:wrap;gap:10px' },
-          h('label', {}, h('input', { type: 'radio', name: 'pubout', checked: options.output === 'single', onchange: () => { options = { ...options, output: 'single' }; } }), ' ', t('Tek çok sayfalı PDF')),
-          h('label', {}, h('input', { type: 'radio', name: 'pubout', checked: options.output === 'separate', onchange: () => { options = { ...options, output: 'separate' }; } }), ' ', t('Sayfa başına ayrı PDF (ZIP)')),
-          chk('bookmarks', t('Yer imleri')),
+          h('label', {}, outEls.single, ' ', t('Tek çok sayfalı PDF')),
+          h('label', {}, outEls.separate, ' ', t('Sayfa başına ayrı PDF (ZIP)')),
+          h('label', {}, outEls.bookmarks, ' ', t('Yer imleri')),
           chk('ocg', t('PDF katmanları'), t('Her çizim katmanı PDF görüntüleyicide açılıp kapatılabilen bir katman olur')),
           chk('transparency', t('Saydamlığı çizdir')),
           chk('images', t('Görüntüleri çizdir')),
@@ -313,7 +372,9 @@ async function openPublish() {
             if (r.file == null) return; // kayıt iptal
             host.toast(t('{n} sayfa yayınlandı{font}', { n: r.pages, font: r.font ? t(' — gömülü yazı tipi: {name}', { name: r.font }) : '' }));
             if (r.skipped.length) host.toast(t('Atlanan sayfalar: {list}', { list: r.skipped.join(', ') }), true);
-            if (r.warnUnicode) host.toast(t('Çizimde Latin dışı yazı var ama gömülecek yazı tipi yok: bu karakterler "?" basıldı. Yazı tipi seçin.'), true);
+            if (r.missing) host.toast(t('Yazı tipinde bulunmayan karakterler "?" basıldı: {list}. Bu karakterleri içeren bir yazı tipi seçin.', { list: [...r.missing].slice(0, 20).join(' ') + ([...r.missing].length > 20 ? ' …' : '') }), true);
+            if (r.xrefs.length) host.toast(t('Bulunamayan dış referanslar içeriksiz basıldı: {list}', { list: r.xrefs.join(', ') }), true);
+            if (r.stale.length) host.toast(t('Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}', { list: r.stale.join(', ') }), true);
             resolve(r); close();
           } catch (err) { console.error(err); host.toast(t('PUBLISH başarısız: {msg}', { msg: err.message }), true); }
           finally { btn.disabled = false; }

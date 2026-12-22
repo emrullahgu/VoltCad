@@ -17,6 +17,7 @@ const FONT_RE = /\.(ttf|ttc)$/i;
 const PREFERRED = [
   'arialuni.ttf', 'Arial Unicode.ttf', 'NotoSans-Regular.ttf', 'DejaVuSans.ttf', 'segoeui.ttf', 'arial.ttf', 'Arial.ttf', 'tahoma.ttf',
   'calibri.ttf', 'LiberationSans-Regular.ttf', 'FreeSans.ttf', 'Verdana.ttf', 'verdana.ttf', 'msyh.ttc', 'simsun.ttc', 'NotoSansCJK-Regular.ttc',
+  'msjh.ttc', 'YuGothR.ttc', 'meiryo.ttc', 'msgothic.ttc', 'malgun.ttf', 'Nirmala.ttf', 'Nirmala.ttc', 'LeelawUI.ttf',
 ];
 
 /** Platformun yazı tipi klasörleri (var olmayanlar tarama sırasında atlanır) */

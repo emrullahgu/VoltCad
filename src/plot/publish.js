@@ -8,10 +8,13 @@
 //   moveSheet(list, i, d)        sıra değiştirme (yeni dizi)
 //   pageSpec(sheet, doc, o)      plotPdfMulti girdisi {doc, opts} (pafta: kâğıt alanı + görünüm pencereleri)
 //   publishJob(entries, o)       {pages, outline, meta, files} — tek PDF ya da sayfa başına ayrı PDF adları
-//   toDsd / parseDsd             AutoCAD DSD (yayın listesi) metni — sayfa listesinin taşınması
+//   docIdentity / restoreForDoc  kayıtlı liste yalnız kendi çiziminde kullanılır; sonradan eklenen paftalar listeye girer
+//   jobChars / pickFont          Helvetica'nın basamadığı karakterler ve onları kapsayan sistem yazı tipinin seçimi
+//   toDsd / parseDsd / parseDsdOptions   AutoCAD DSD (yayın listesi) metni — sayfa listesinin taşınması
 //   decodePng / jpegSize / imageFromDataUrl   IMAGE çıktısı için saf görüntü çözücüler (PNG 8 bit, JPEG olduğu gibi)
-import { PAPERS } from '../pdf.js';
+import { PAPERS, needsUnicodeFont } from '../pdf.js';
 import { unitToMeter } from '../calc.js';
+import { samePath, isAbsPath, joinPath, dirName } from '../xref.js';
 import { unzlibSync } from 'three/examples/jsm/libs/fflate.module.js';
 
 export const PAPER_KEYS = ['auto', 'A4', 'A3', 'A2', 'A1', 'A0'];
@@ -129,9 +132,93 @@ export function pageSpec(sheet, doc, o = {}) {
   const auto = paperFor(wMm, hMm);
   const paper = s.paper === 'auto' ? auto.paper : s.paper;
   const landscape = orient(auto.landscape);
-  let [PW] = PAPERS[paper]; if (!landscape) PW = PAPERS[paper][1];
-  const scaleN = typeof s.scale === 'number' ? s.scale : s.scale === 'fit' ? null : (wMm <= PW + 0.5 ? 1 : null);
+  let [PW, PH] = PAPERS[paper]; if (!landscape) [PW, PH] = [PH, PW];
+  const scaleN = typeof s.scale === 'number' ? s.scale : s.scale === 'fit' ? null : (wMm <= PW + 0.5 && hMm <= PH + 0.5 ? 1 : null);
   return { doc: pd, opts: { ...common, paper, landscape, window: lim, scaleN, margin: 0, noFrame: true, layout: { viewports: L.viewports, modelDoc: doc }, title: null } };
+}
+
+// ---------------------------------------------------------------- kayıtlı liste ↔ çizim
+
+/** Yolu olmayan (web) çizimin anahtarı: ad + içerik özeti — aynı adlı iki farklı dosya karışmaz */
+export const webFileKey = (name, hash) => `${name}#${String(hash).replace(/[^0-9a-f]/gi, '').slice(0, 16)}`;
+/** Anahtar → dosya adı / yolu (web anahtarının özet eki atılır) */
+export const fileOfKey = (key) => String(key ?? '').replace(/(\.(?:dwg|dxf))#[0-9a-f]{1,16}$/i, '$1');
+
+/** Çizim kimliği (kayıtlı durumla karşılaştırılır) */
+export const docIdentity = (doc, { path = null, name = null } = {}) => ({ path: path || null, name: String(name || doc?.name || ''), uid: doc?.uid || null });
+/**
+ * Kayıtlı durum bu çizime mi ait? İki yol da biliniyorsa yol belirler (şablondan türeyen DXF'ler aynı belge UID'sini taşıyabilir);
+ * .vcad'de durum dosyanın kendi içinden geldiği için taşınan / farklı kaydedilen proje UID ile de tanınır.
+ */
+export function sameIdentity(a, b) {
+  if (!a || !b) return false;
+  if (a.path && b.path && samePath(a.path, b.path)) return true;
+  if (!a.uid || a.uid !== b.uid) return false;
+  if (a.path && b.path) return /\.vcad$/i.test(b.path);
+  return a.name === b.name || (!a.path && !!b.path); // yolsuz çizim: aynı ad ya da ilk kez kaydedilmiş
+}
+/**
+ * Diyaloğun açılış durumu. st: kayıtlı {list, meta, doc, known}. Başka çizime aitse liste ve PDF bilgileri sıfırdan başlar;
+ * aynı çizimde silinmiş paftalar düşer, son yayından sonra eklenenler (known'da olmayanlar) listeye girer.
+ * @returns {{list: object[], meta: object, same: boolean, added: string[]}}
+ */
+export function restoreForDoc(st, ident, doc, { includeModel = false, name = null } = {}) {
+  const fresh = () => sheetsForDoc(doc, { includeModel, name });
+  if (!sameIdentity(st?.doc, ident)) return { list: fresh(), meta: {}, same: false, added: [] };
+  const cur = new Set((doc?.layouts || []).map((L) => String(L.name)));
+  const list = restoreList(st.list).filter((s) => s.src !== 'current' || s.layout == null || cur.has(s.layout));
+  const known = new Set([...(Array.isArray(st.known) ? st.known.map(String) : []), ...list.filter((s) => s.src === 'current' && s.layout != null).map((s) => s.layout)]);
+  const add = fresh().filter((s) => s.layout != null && !known.has(s.layout));
+  let at = -1;
+  list.forEach((s, i) => { if (s.src === 'current') at = i; });
+  list.splice(at + 1, 0, ...add); // geçerli çizimin son sayfasının ardına
+  return { list: list.length ? list : fresh(), meta: { ...(st.meta || {}) }, same: true, added: add.map((s) => s.layout) };
+}
+
+/** Çizim anahtarları → birbirinden farklı grup adları (PDF katman grubu, yer imi). Aynı adlı çizimler "plan", "plan (2)" olur */
+export function uniqueGroups(keys) {
+  const out = new Map(), used = new Set();
+  for (const k of keys) {
+    if (out.has(k)) continue;
+    const b = baseOf(fileOfKey(k));
+    let g = b, i = 2;
+    while (used.has(g.toLowerCase())) g = `${b} (${i++})`;
+    used.add(g.toLowerCase()); out.set(k, g);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- Unicode yazı tipi seçimi
+
+/** Yayın sayfalarında yerleşik yazı tiplerinin basamadığı karakterler (çizdirilmeyen / gizli katmanlar hariç) */
+export function jobChars(pages) {
+  const out = new Set(), seen = new Set();
+  const visit = (doc, skip) => {
+    if (!doc?.items || seen.has(doc)) return;
+    seen.add(doc);
+    for (const it of doc.items.values()) for (const p of it.prims || []) {
+      if (p.t !== 'text' || !needsUnicodeFont(p.str) || skip?.(p.layer) || (doc.primVisible && !doc.primVisible(p))) continue;
+      for (const ch of String(p.str)) if (needsUnicodeFont(ch) && !/\s/.test(ch)) out.add(ch);
+    }
+  };
+  for (const pg of pages || []) { visit(pg.doc, pg.opts?.skipLayer); visit(pg.opts?.layout?.modelDoc, pg.opts?.skipLayer); }
+  return out;
+}
+/** needed içinde yazı tipinde bulunmayan karakterler */
+export const missingChars = (font, needed) => [...needed].filter((ch) => !font?.gid(ch));
+/**
+ * Adayları sırayla yükler; needed karakterlerin tümünü kapsayan ilk yazı tipi, yoksa en çoğunu kapsayan (eşitlikte öndeki).
+ * @param {object[]} list  adaylar  @param {Set<string>} needed  @param {(entry) => Promise<{font, label}>} load gömülemeyende hata atar
+ */
+export async function pickFont(list, needed, load) {
+  let best = null, miss = Infinity;
+  for (const e of list) {
+    let f; try { f = await load(e); } catch (err) { console.warn('PUBLISH: yazı tipi atlandı', e?.file, err?.message); continue; }
+    const m = missingChars(f.font, needed).length;
+    if (m < miss) { best = f; miss = m; }
+    if (!m) break;
+  }
+  return best && (miss < needed.size || !needed.size) ? best : null;
 }
 
 const safeFile = (s) => String(s || 'sayfa').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/^\.+/, '').trim().slice(0, 100) || 'sayfa';
@@ -166,24 +253,56 @@ export function publishJob(entries, o = {}) {
 // ---------------------------------------------------------------- DSD (AutoCAD yayın listesi)
 
 /** Sayfa listesini AutoCAD DSD metnine çevirir (yalnız sayfa sırası, çizim ve pafta adı; ayarlar VoltCAD'e özgü alanlarda) */
-export function toDsd(list, { path = '', output = 'single', pdfName = '' } = {}) {
+export function toDsd(list, { path = '', output = 'single', bookmarks = true, pdfName = '' } = {}) {
   const L = ['[DWF6Version]', 'Ver=1', '[DWF6MinorVersion]', 'MinorVer=1'];
   for (const s of list) {
-    L.push(`[DWF6Sheet:${s.label}]`, `DWG=${s.src === 'file' ? s.file || '' : path}`, `Layout=${s.layout == null ? 'Model' : s.layout}`, 'Setup=', 'OriginalSheetPath=' + (s.src === 'file' ? s.file || '' : path), 'Has Plot Port=0', 'Has3DDWF=0',
+    L.push(`[DWF6Sheet:${s.label}]`, `DWG=${s.src === 'file' ? fileOfKey(s.file) : path}`, `Layout=${s.layout == null ? 'Model' : s.layout}`, 'Setup=', 'OriginalSheetPath=' + (s.src === 'file' ? fileOfKey(s.file) : path), 'Has Plot Port=0', 'Has3DDWF=0',
       `VoltCAD_Include=${s.include ? 1 : 0}`, `VoltCAD_Setup=${JSON.stringify(normalizeSetup(s.setup))}`);
   }
-  L.push('[Target]', 'Type=6', `DWF=${pdfName}`, `OUT=`, 'PWD=', '[PdfOptions]', 'IncludeHyperlinks=TRUE', 'CreateBookmarks=TRUE', '[AutoCAD Block Data]', 'IncludeBlockInfo=0', '[SheetSet Properties]',
+  L.push('[Target]', `Type=${output === 'separate' ? 5 : 6}`, `DWF=${pdfName}`, `OUT=`, 'PWD=', '[PdfOptions]', 'IncludeHyperlinks=TRUE', `CreateBookmarks=${bookmarks ? 'TRUE' : 'FALSE'}`, '[AutoCAD Block Data]', 'IncludeBlockInfo=0', '[SheetSet Properties]',
     `IsSheetSet=FALSE`, `IsHomogeneous=FALSE`, `SheetSet Name=`, `NoOfCopies=1`, `PlotStampOn=FALSE`, `ViewFile=FALSE`, `JobID=0`, `SelectionSetName=`, `AcadProfile=`, `CategoryName=`, `LogFilePath=`, `IncludeLayer=TRUE`,
     `LineMerge=FALSE`, `CurrentPrecision=`, `PromptForDwfName=TRUE`, `PwdProtectPublishedDWF=FALSE`, `PromptForPwd=FALSE`, `RepublishingMarkups=FALSE`, `PublishSheetSetMetadata=FALSE`,
     `PublishSheetMetadata=FALSE`, `3DDWFOptions=0 1`, `VoltCAD_Output=${output}`);
   return L.join('\r\n') + '\r\n';
 }
 
-/** DSD metni → sayfa listesi. currentPath: geçerli çizimin yolu/adı (eşleşen DWG= satırları 'current' olur) */
+/**
+ * DSD metnindeki yayın türü: {output?, bookmarks?} (yalnız dosyada yazanlar). [Target] Type: 5 = sayfa başına PDF, 6 = tek çok
+ * sayfalı PDF; başka türlerde (DWF, yazıcı) VoltCAD_Output varsa o kullanılır.
+ */
+export function parseDsdOptions(text) {
+  const o = {};
+  let sec = '', own = null;
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (/^\[.*\]$/.test(line)) { sec = line.toLowerCase(); continue; }
+    const m = /^([^=]+)=(.*)$/.exec(line);
+    if (!m) continue;
+    const k = m[1].trim(), v = m[2].trim();
+    if (sec === '[target]' && k === 'Type') { if (v === '5') o.output = 'separate'; else if (v === '6') o.output = 'single'; }
+    else if (sec === '[pdfoptions]' && k === 'CreateBookmarks' && /^(true|false)$/i.test(v)) o.bookmarks = /^true$/i.test(v);
+    else if (k === 'VoltCAD_Output' && (v === 'single' || v === 'separate')) own = v;
+  }
+  if (!o.output && own) o.output = own;
+  return o;
+}
+
+/**
+ * DSD metni → sayfa listesi. currentPath: geçerli çizimin yolu/adı (eşleşen DWG= satırları 'current' olur).
+ * İki tarafta da klasör varsa tam yol karşılaştırılır (göreli DWG= geçerli çizimin klasörüne göre çözülür); yalnız bir tarafta
+ * yol yoksa (web) dosya adı yeterlidir.
+ */
 export function parseDsd(text, { currentPath = '' } = {}) {
   const out = [];
   let cur = null;
   const base = (p) => baseOf(p).toLowerCase();
+  const hasDir = (p) => /[\\/]/.test(p);
+  const setDwg = (s, v) => {
+    if (!v) return;
+    if (currentPath && isAbsPath(currentPath) && hasDir(v) && !isAbsPath(v)) v = joinPath(dirName(currentPath), v);
+    const same = currentPath && (hasDir(v) && hasDir(currentPath) ? samePath(v, currentPath) : base(v) === base(currentPath));
+    if (!same) { s.src = 'file'; s.file = v.slice(0, 1000); }
+  };
   for (const raw of String(text || '').split(/\r?\n/)) {
     const line = raw.trim();
     const sec = /^\[DWF6Sheet:(.*)\]$/.exec(line);
@@ -193,7 +312,7 @@ export function parseDsd(text, { currentPath = '' } = {}) {
     const m = /^([^=]+)=(.*)$/.exec(line);
     if (!m) continue;
     const k = m[1].trim(), v = m[2];
-    if (k === 'DWG') { if (v && currentPath && base(v) !== base(currentPath)) { cur.src = 'file'; cur.file = v.slice(0, 1000); } else if (v && !currentPath) { cur.src = 'file'; cur.file = v.slice(0, 1000); } }
+    if (k === 'DWG') setDwg(cur, v.trim());
     else if (k === 'Layout') cur.layout = /^model$/i.test(v) ? null : v.slice(0, 255);
     else if (k === 'VoltCAD_Include') cur.include = v !== '0';
     else if (k === 'VoltCAD_Setup') { try { cur.setup = normalizeSetup(JSON.parse(v)); } catch { /* yok say */ } }
@@ -209,6 +328,33 @@ export function restoreList(arr) {
 }
 
 // ---------------------------------------------------------------- görüntü çözücüler (IMAGE çıktısı)
+
+/** JPEG EXIF yönü (APP1 "Exif", IFD0 etiketi 0x0112): 1..8; yoksa / okunamazsa 1 */
+export function jpegOrientation(b) {
+  if (!(b?.length > 4) || b[0] !== 0xff || b[1] !== 0xd8) return 1;
+  let p = 2;
+  while (p + 4 <= b.length && b[p] === 0xff) {
+    const m = b[p + 1];
+    if (m === 0xff) { p++; continue; }
+    if (m === 0xda || m === 0xd9) break; // tarama verisi
+    const len = (b[p + 2] << 8) | b[p + 3], s = p + 4, end = Math.min(b.length, p + 2 + len);
+    if (len < 2) break;
+    if (m === 0xe1 && end - s >= 14 && b[s] === 0x45 && b[s + 1] === 0x78 && b[s + 2] === 0x69 && b[s + 3] === 0x66 && !b[s + 4] && !b[s + 5]) {
+      const v = new DataView(b.buffer, b.byteOffset + s + 6, end - s - 6), le = v.getUint16(0) === 0x4949;
+      const ifd = v.getUint32(4, le);
+      if (ifd + 2 > v.byteLength) return 1;
+      const cnt = v.getUint16(ifd, le);
+      for (let i = 0; i < cnt; i++) {
+        const q = ifd + 2 + i * 12;
+        if (q + 12 > v.byteLength) break;
+        if (v.getUint16(q, le) === 0x0112) { const o = v.getUint16(q + 8, le); return o >= 1 && o <= 8 ? o : 1; }
+      }
+      return 1;
+    }
+    p += 2 + len;
+  }
+  return 1;
+}
 
 /** JPEG boyutu (SOFn işaretçisinden) ya da null */
 export function jpegSize(b) {
@@ -289,6 +435,7 @@ export function imageFromDataUrl(src) {
   let bytes;
   try { bytes = b64(m[3].replace(/\s/g, '')); } catch { return null; }
   if (/png/i.test(m[2])) return decodePng(bytes);
+  if (jpegOrientation(bytes) !== 1) return null; // PDF görüntüleyicileri EXIF yönünü uygulamaz: tuval döndürülmüş pikselleri verir
   const sz = jpegSize(bytes);
   return sz ? { ...sz, jpeg: bytes } : null;
 }

@@ -57,12 +57,15 @@ export function hasBuiltinGlyph(ch) {
 export const needsUnicodeFont = (s) => { for (const ch of String(s ?? '')) if (!hasBuiltinGlyph(ch)) return true; return false; };
 
 /**
- * Ü4.6: Saydamlık (0..1 örtücülük). Nesne saydamlığı DXF 440 biçiminde (0x02000000 | alfa) ise o; değilse katman
- * saydamlığı (%0..90, katman diyaloğu). ByLayer / ByBlock → katman.
+ * Ü4.6: Saydamlık (0..1 örtücülük). Nesne saydamlığı DXF 440 biçiminde (0x02000000 | alfa) ya da libredwg'nin DWG
+ * biçiminde (transparencyType 2/3 + alfa baytı) ise o; değilse katman saydamlığı (%0..90). ByLayer / ByBlock → katman.
+ * Paketlenmemiş küçük alfa (< 20; AutoCAD'in en düşüğü 25 = %90) alfa değil, eski ayrıştırıcının verdiği tür baytıdır
+ * (önceki sürümlerle kaydedilmiş .vcad'lerde 2 bulunur) → yok sayılır, nesne neredeyse görünmez basılmaz.
  */
 export function primAlpha(e, layer) {
   const et = e?.transparency;
   if (typeof et === 'number' && (et & 0x02000000)) return Math.max(0, Math.min(1, (et & 0xff) / 255));
+  if (typeof et === 'number' && (e.transparencyType === 3 || e.transparencyType === 2) && et >= 20 && et <= 255) return et / 255;
   const lt = +layer?.transparency || 0;
   return lt > 0 ? 1 - Math.min(90, lt) / 100 : 1;
 }

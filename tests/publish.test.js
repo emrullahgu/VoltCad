@@ -8,7 +8,8 @@ import { plotPdf, plotPdfMulti, buildPdf, needsUnicodeFont, primAlpha, pdfImageR
 import { parseTTF, EmbeddedFont, writeSfnt } from '../src/ttf.js';
 import {
   sheetsForDoc, moveSheet, pageSpec, publishJob, toDsd, parseDsd, normalizeSetup, normalizeOptions, serializeList, restoreList,
-  decodePng, jpegSize, imageFromDataUrl, paperFor,
+  decodePng, jpegSize, imageFromDataUrl, paperFor, jpegOrientation, parseDsdOptions, docIdentity, sameIdentity, restoreForDoc,
+  webFileKey, fileOfKey, uniqueGroups, jobChars, pickFont, missingChars,
 } from '../src/plot/publish.js';
 import { registry, registerPdfImageResolver, registerPdfPrimEmitter } from '../src/ext-api.js';
 import { makeTestFont } from './_ttf-fixture.js';
@@ -362,4 +363,132 @@ test('writeSfnt: tablo dizini sıralı, 4 bayt hizalı, arama alanları', () => 
   const tags = [0, 1, 2].map((i) => Buffer.from(out.subarray(12 + i * 16, 16 + i * 16)).toString('latin1'));
   assert.deepEqual(tags, ['aaaa', 'head', 'zzzz']);
   for (let i = 0; i < 3; i++) assert.equal(v.getUint32(12 + i * 16 + 8) % 4, 0);
+});
+
+// ---------------------------------------------------------------- inceleme düzeltmeleri (Ü4.6-fix)
+
+test('sığmayan pafta 1:1 basılmaz: zorlanmış yön ve kâğıttan yüksek sayfa sığdırılır', () => {
+  const doc = new CadDocument(); doc.name = 'P.dxf';
+  doc.layouts = [
+    { name: 'DIKEY', tab: 1, min: { x: 0, y: 0 }, max: { x: 297, y: 420 }, entities: [], viewports: [] },
+    { name: 'BUYUK', tab: 2, min: { x: 0, y: 0 }, max: { x: 1100, y: 1000 }, entities: [], viewports: [] },
+  ];
+  const [a, b] = sheetsForDoc(doc);
+  assert.equal(pageSpec(a, doc).opts.scaleN, 1); // otomatik: A3 dikey
+  const f = pageSpec({ ...a, setup: { orient: 'landscape' } }, doc).opts;
+  assert.deepEqual([f.paper, f.landscape, f.scaleN], ['A3', true, null]);
+  const g = pageSpec(b, doc).opts;
+  assert.deepEqual([g.paper, g.scaleN], ['A0', null]);
+});
+
+test('primAlpha: libredwg DWG biçimi (tür 3 + alfa baytı); eski .vcad\'lerdeki 2 değeri alfa sayılmaz', () => {
+  assert.equal(+primAlpha({ transparency: 127, transparencyType: 3 }, null).toFixed(3), 0.498);
+  assert.equal(primAlpha({ transparency: 2, transparencyType: 3 }, null), 1);
+  assert.equal(primAlpha({ transparency: 2, transparencyType: 3 }, { transparency: 50 }), 0.5);
+  assert.equal(primAlpha({ transparency: 0, transparencyType: 1 }, null), 1);
+});
+
+test('DSD: aynı adlı çizim başka klasörde → başka çizim; aynı yol (harf duyarsız) ve yolsuz ad → geçerli çizim; göreli yol', () => {
+  const mk = (dwg) => `[DWF6Sheet:S]\r\nDWG=${dwg}\r\nLayout=L1\r\n`;
+  const one = (dwg, currentPath) => { const [s] = parseDsd(mk(dwg), { currentPath }); return [s.src, s.file]; };
+  assert.deepEqual(one('D:\\B\\plan.dwg', 'C:\\A\\plan.dwg'), ['file', 'D:\\B\\plan.dwg']);
+  assert.deepEqual(one('c:\\a\\PLAN.dwg', 'C:\\A\\plan.dwg'), ['current', null]);
+  assert.deepEqual(one('C:/A/plan.dwg', 'C:\\A\\plan.dwg'), ['current', null]);
+  assert.deepEqual(one('D:\\B\\plan.dwg', 'plan.dwg'), ['current', null]); // web: yol bilinmiyor
+  assert.deepEqual(one('plan.dwg', 'C:\\A\\plan.dwg'), ['current', null]);
+  assert.deepEqual(one('alt\\plan.dwg', 'C:\\A\\plan.dwg'), ['file', 'C:\\A\\alt\\plan.dwg']);
+  assert.deepEqual(one('.\\plan.dwg', 'C:\\A\\plan.dwg'), ['current', null]);
+  assert.deepEqual(one('/ev/b/plan.dwg', '/ev/a/plan.dwg'), ['file', '/ev/b/plan.dwg']);
+});
+
+test('DSD: çıktı türü (Type 5 / 6) ve yer imi seçeneği gidiş-dönüş; AutoCAD dosyası', () => {
+  const list = sheetsForDoc(sampleDoc());
+  const sep = toDsd(list, { path: 'a.dwg', output: 'separate', bookmarks: false });
+  assert.match(sep, /\[Target\]\r\nType=5\r\n/);
+  assert.match(sep, /CreateBookmarks=FALSE/);
+  assert.deepEqual(parseDsdOptions(sep), { output: 'separate', bookmarks: false });
+  assert.deepEqual(parseDsdOptions(toDsd(list, { path: 'a.dwg' })), { output: 'single', bookmarks: true });
+  assert.deepEqual(parseDsdOptions('[DWF6Sheet:A]\nDWG=a.dwg\n[Target]\nType=5\n'), { output: 'separate' });
+  assert.deepEqual(parseDsdOptions('[Target]\nType=1\n'), {}); // DWF: seçili çıktı değişmez
+});
+
+test('kayıtlı liste yalnız kendi çiziminde: kimlik, başka çizimde sıfırdan, yeni pafta eklenir, bilerek çıkarılan geri gelmez', () => {
+  const doc = sampleDoc(); doc.uid = 'uidA';
+  const A = docIdentity(doc, { path: 'C:\\P\\A.dwg', name: 'A.dwg' });
+  const list = sheetsForDoc(doc, { name: 'A.dwg' }); list[0].label = 'Özel ad'; list.push({ ...list[0], src: 'file', file: 'C:\\P\\Ek.dwg', layout: 'X', label: 'Ek-X' });
+  const st = { doc: A, known: ['E-01', 'E-02'], list: serializeList(list), meta: { title: 'A başlığı', author: 'Ayşe' } };
+  const same = restoreForDoc(st, docIdentity(doc, { path: 'c:/p/a.dwg', name: 'a.dwg' }), doc);
+  assert.equal(same.same, true); assert.deepEqual(same.list.map((s) => s.label), ['Özel ad', 'A-E-02', 'Ek-X']); assert.equal(same.meta.author, 'Ayşe');
+  // başka çizim: aynı adlı pafta olsa da liste, ek çizimler ve PDF bilgileri taşınmaz (UID şablondan aynı gelse bile)
+  const other = sampleDoc(); other.uid = 'uidA'; other.layouts[0].name = 'E-01'; other.layouts.push({ name: 'E-03', tab: 3, entities: [], viewports: [] });
+  const o = restoreForDoc(st, docIdentity(other, { path: 'C:\\P\\B.dwg', name: 'B.dwg' }), other, { name: 'B.dwg' });
+  assert.equal(o.same, false); assert.deepEqual(o.meta, {}); assert.deepEqual(o.list.map((s) => s.label), ['B-E-01', 'B-E-02', 'B-E-03']);
+  assert.deepEqual(restoreForDoc({ list: st.list, meta: st.meta }, A, doc).meta, {}, 'kimliksiz eski kayıt kullanılmaz');
+  // aynı çizim: E-03 sonradan eklendi, E-02 önceki yayında listeden çıkarılmıştı
+  doc.layouts.push({ name: 'E-03', tab: 3, entities: [], viewports: [] });
+  const st2 = { ...st, list: serializeList([list[0], list[2]]) };
+  const r = restoreForDoc(st2, A, doc);
+  assert.deepEqual(r.added, ['E-03']); assert.deepEqual(r.list.map((s) => s.layout), ['E-01', 'E-03', 'X']);
+  // yolsuz çizimler
+  const n = (uid, name, path = null) => ({ uid, name, path });
+  assert.equal(sameIdentity(n('u', 'x.dxf'), n('u', 'x.dxf')), true);
+  assert.equal(sameIdentity(n('u', 'x.dxf'), n('v', 'x.dxf')), false);
+  assert.equal(sameIdentity(n('u', 'Yeni çizim.dxf'), n('u', 'p.dxf', 'C:\\p.dxf')), true); // ilk kayıt
+  assert.equal(sameIdentity(n('u', 'p.vcad', 'C:\\1\\p.vcad'), n('u', 'p.vcad', 'D:\\2\\p.vcad')), true); // taşınan proje
+});
+
+test('aynı adlı iki çizim: web anahtarı içerikten, PDF grubu ayrı', async () => {
+  const k1 = webFileKey('plan.dwg', '0011aabb:120'), k2 = webFileKey('plan.dwg', 'ffee0011:98');
+  assert.notEqual(k1, k2);
+  assert.deepEqual([fileOfKey(k1), fileOfKey('C:\\A\\plan.dwg'), fileOfKey(null)], ['plan.dwg', 'C:\\A\\plan.dwg', '']);
+  assert.match(toDsd([{ src: 'file', file: k1, layout: null, label: 'P' }]), /\r\nDWG=plan\.dwg\r\n/);
+  const g = uniqueGroups(['./plan.dwg', k1, k2, k1, 'C:\\B\\Diğer.dxf']);
+  assert.deepEqual([...g.values()], ['plan', 'plan (2)', 'plan (3)', 'Diğer']);
+  const a = sampleDoc(), b = sampleDoc();
+  const job = publishJob([{ sheet: sheetsForDoc(a)[1], doc: a, group: g.get(k1) }, { sheet: sheetsForDoc(b)[1], doc: b, group: g.get(k2) }]);
+  assert.equal(job.outline.length, 2);
+  const s = latin(await plotPdfMulti(job.pages, 'x', { outline: job.outline }));
+  assert.equal((s.match(/\/Type \/OCG /g) || []).length, 2); // DUVAR iki çizimde ayrı katman
+});
+
+test('yazı tipi seçimi: gereken karakterleri kapsayan ilk aday, yoksa en iyi; gömülemeyen atlanır; çizdirilmeyen katman sayılmaz', async () => {
+  const doc = sampleDoc();
+  const [s] = sheetsForDoc(doc, { includeModel: true });
+  assert.deepEqual([...jobChars(publishJob([{ sheet: s, doc, group: 'p' }]).pages)].sort(), ['Ж', '中'].sort());
+  doc.addEntities('x', [{ type: 'TEXT', layer: 'YARDIM', text: 'Ω漢', startPoint: { x: 0, y: 0 }, endPoint: { x: 0, y: 0 }, textHeight: 10, rotation: 0 }]);
+  assert.equal(jobChars(publishJob([{ sheet: s, doc }]).pages).has('漢'), false);
+  assert.equal(jobChars(publishJob([{ sheet: s, doc }], { options: { skipNoPlot: false } }).pages).has('漢'), true);
+  const fake = (chars) => ({ font: { gid: (c) => (chars.includes(c) ? 1 : 0) }, label: chars });
+  const need = new Set('中Ж');
+  const loaded = [];
+  const load = async (e) => { loaded.push(e); if (e === 'lisans') throw new Error('gömülemez'); return fake(e); };
+  const warn = console.warn; console.warn = () => {};
+  try {
+    assert.equal((await pickFont(['lisans', 'Ж', 'x中Ж', '中'], need, load)).label, 'x中Ж');
+    assert.deepEqual(loaded, ['lisans', 'Ж', 'x中Ж'], 'kapsayan bulununca durur');
+    assert.equal((await pickFont(['x', 'Ж', '中'], need, load)).label, 'Ж');
+    assert.equal(await pickFont(['x', 'y'], need, load), null);
+    assert.equal((await pickFont(['x', 'y'], new Set(), load)).label, 'x');
+  } finally { console.warn = warn; }
+  assert.deepEqual(missingChars(fake('Ж').font, need), ['中']);
+  assert.deepEqual(missingChars(null, need).length, 2);
+});
+
+test('JPEG EXIF yönü: 1 dışında doğrudan gömülmez (tuval yolu), 1 / EXIF yok → olduğu gibi', () => {
+  const sof = [0xff, 0xc0, 0, 17, 8, 0, 30, 0, 40, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1, 0xff, 0xd9];
+  const exif = (o, le) => {
+    const w = (v) => (le ? [v & 255, v >> 8] : [v >> 8, v & 255]), d = (v) => (le ? [...w(v), 0, 0] : [0, 0, ...w(v)]);
+    const tiff = [...(le ? [0x49, 0x49] : [0x4d, 0x4d]), ...w(42), ...d(8), ...w(2), ...w(0x0100), ...w(3), ...d(1), ...w(40), 0, 0, ...w(0x0112), ...w(3), ...d(1), ...w(o), 0, 0, ...d(0)];
+    const body = [0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff];
+    return new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xe1, 0, body.length + 2, ...body, ...sof]);
+  };
+  const url = (b) => 'data:image/jpeg;base64,' + Buffer.from(b).toString('base64');
+  for (const le of [true, false]) {
+    assert.equal(jpegOrientation(exif(6, le)), 6);
+    assert.equal(imageFromDataUrl(url(exif(6, le))), null);
+    assert.equal(jpegOrientation(exif(1, le)), 1);
+    assert.equal(imageFromDataUrl(url(exif(1, le))).w, 40);
+  }
+  assert.equal(jpegOrientation(new Uint8Array([0xff, 0xd8, ...sof])), 1);
+  assert.equal(jpegOrientation(exif(6, true).subarray(0, 30)), 1); // kesik dosya
 });

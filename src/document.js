@@ -2,6 +2,7 @@
 import { ACI, rgbIntToHex } from './colors.js';
 import { tess, primsBBox, I, apply, mul, rotate, translate, lwValue } from './geometry.js';
 import { registry as EXT, notifyCommit } from './ext-api.js';
+import { layerPlotProps } from './plot/layerprops.js'; // Ü4.6
 import { solve as solveConstraints } from './constraints.js';
 import { serializeGroups, restoreGroups } from './groups.js';
 import { parseStyles, ltypeDef } from './textltype.js';
@@ -112,7 +113,7 @@ export class CadDocument {
       let color = l.colorIndex >= 1 && l.colorIndex <= 255 ? ACI[l.colorIndex] : '#ffffff';
       if (l.color != null && l.color >= 0 && !(l.colorIndex >= 1 && l.colorIndex <= 255)) color = rgbIntToHex(l.color);
       this.layers.set(l.name, { name: l.name, color, off: !!l.off || l.colorIndex < 0, frozen: !!l.frozen, locked: !!l.locked,
-        lt: (l.lineType || '').toUpperCase(), lw: lwValue(l.lineweight) });
+        lt: (l.lineType || '').toUpperCase(), lw: lwValue(l.lineweight), ...layerPlotProps(l) });
     }
     this.addLayer('0', '#ffffff');
     for (const b of db.blocks || []) this.blocks.set(b.name, b);

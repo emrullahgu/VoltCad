@@ -1,0 +1,104 @@
+// Çizdirme özellikleri: katman çizdirme bayrağı (DXF 290) ve saydamlık (nesne 440, katman AcCmTransparency XDATA) — DOM yok.
+// Ayrıntı: docs/features/publish.md "Saydamlık ve çizdirme bayrağı"
+//
+// Neden ham DXF taraması: libredwg-web 0.9.4 DXF girişinde
+//   * 440 değerinin alfa baytını kaybeder (0x0200007F → transparency = 2, transparencyType = 3),
+//   * 290 grubu YAZILMAMIŞ katmanda da plotFlag = 0 verir (290'ın varsayılanı 1'dir; VoltCAD'in kendi DXF'i 290 yazmaz),
+//   * katman saydamlığını (1001 AcCmTransparency / 1071) hiç vermez.
+// DWG girişinde plotFlag doğrudur; nesne saydamlığı libredwg'nin verdiği kadarıyla kullanılır (primAlpha), katman
+// saydamlığı DWG'den okunamaz.
+
+const PACKED = 0x02000000; // DXF 440 / 1071: 0x02000000 | alfa (0..255); 0 = ByLayer, 0x01000000 = ByBlock
+const LF = 10, CR = 13, SP = 32, TAB = 9;
+
+/** 440 / 1071 değeri → saydamlık % (0..90); açık alfa değilse 0 */
+export function alphaToPercent(v) {
+  const n = Number(v) >>> 0;
+  if (!(n & PACKED)) return 0;
+  return Math.max(0, Math.min(90, Math.round((1 - (n & 0xff) / 255) * 100)));
+}
+
+/** Ayrıştırılmış katman kaydı (db.layers) → VoltCAD katmanına eklenecek alanlar ({plot: false}? {transparency: %}?) */
+export function layerPlotProps(l) {
+  const o = {};
+  if (l?.plotFlag === 0 || l?.plotFlag === false) o.plot = false;
+  if (l?.transparencyPct > 0) o.transparency = Math.min(90, l.transparencyPct);
+  return o;
+}
+
+const normH = (s) => String(s).trim().toUpperCase().replace(/^0+(?=.)/, '');
+
+/**
+ * ASCII DXF baytlarından yalnız çizdirme özelliklerini tarar (metin çözmeden; büyük dosyada ek dizge üretmez).
+ * @param {Uint8Array} u8
+ * @returns {{layers: Map<string, {plot: boolean, tr: number}>, ents: Map<string, number>}|null} tutamaç → değer; ikili DXF → null
+ */
+export function scanDxfPlotProps(u8) {
+  const n = u8.length;
+  const str = (a, b) => { let s = ''; for (let i = a; i < b; i++) s += String.fromCharCode(u8[i]); return s.trim(); };
+  if (str(0, Math.min(n, 18)) === 'AutoCAD Binary DXF') return null;
+  const layers = new Map(), ents = new Map();
+  let pos = n > 2 && u8[0] === 0xef && u8[1] === 0xbb && u8[2] === 0xbf ? 3 : 0;
+  let section = '', type = '', handle = null, sub = 0, group = false, app = null, plot = true, tr = null, code440 = null, wantSection = false;
+  const flush = () => {
+    if (!handle) return;
+    if (type === 'LAYER' && section === 'TABLES') layers.set(handle, { plot, tr: tr ?? 0 });
+    else if (code440 != null && (section === 'ENTITIES' || section === 'BLOCKS')) ents.set(handle, code440);
+  };
+  while (pos < n) {
+    // grup kodu satırı
+    let neg = false, code = 0, digits = 0;
+    while (pos < n && u8[pos] !== LF) {
+      const c = u8[pos++];
+      if (c >= 48 && c <= 57) { code = code * 10 + (c - 48); digits++; } else if (c === 45) neg = true; else if (c !== SP && c !== CR && c !== TAB) return { layers, ents }; // bozuk: o ana kadarki veri
+    }
+    pos++;
+    if (!digits) { if (pos >= n) break; return { layers, ents }; }
+    const a = pos;
+    let b = u8.indexOf(LF, pos); if (b < 0) b = n;
+    pos = b + 1;
+    if (neg) continue;
+    if (code === 0) {
+      flush();
+      type = str(a, b).toUpperCase(); handle = null; sub = 0; group = false; app = null; plot = true; tr = null; code440 = null;
+      wantSection = type === 'SECTION';
+      if (type === 'ENDSEC') section = '';
+      continue;
+    }
+    if (wantSection && code === 2) { section = str(a, b).toUpperCase(); wantSection = false; continue; }
+    if (section !== 'TABLES' && section !== 'ENTITIES' && section !== 'BLOCKS') continue;
+    if (code === 1001) { app = str(a, b).toUpperCase(); continue; }
+    if (app !== null) { if (code === 1071 && app === 'ACCMTRANSPARENCY') tr = alphaToPercent(parseInt(str(a, b), 10)); continue; }
+    if (code === 100) sub++;
+    else if (code === 102) group = u8[a] === 0x7b || str(a, b).startsWith('{');
+    else if (group) continue;
+    else if (code === 5 && handle == null && sub === 0) handle = normH(str(a, b));
+    else if (code === 290 && type === 'LAYER') plot = parseInt(str(a, b), 10) !== 0;
+    else if (code === 440 && sub <= 1) code440 = parseInt(str(a, b), 10) >>> 0; // yalnız AcDbEntity bölümü
+  }
+  flush();
+  return { layers, ents };
+}
+
+/** Ayrıştırıcı çıktısındaki (libredwg-web database) katman ve nesneleri DXF'in gerçek 290 / 440 / 1071 değerleriyle düzeltir */
+export function applyDxfPlotProps(db, buffer) {
+  const u8 = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+  let scan = null;
+  try { scan = scanDxfPlotProps(u8); } catch { /* taranamadı: katmanlar çizdirilir sayılır */ }
+  for (const L of db?.tables?.LAYER?.entries || []) {
+    const r = L?.handle != null ? scan?.layers.get(normH(L.handle)) : null;
+    L.plotFlag = r && !r.plot ? 0 : 1;
+    if (r?.tr) L.transparencyPct = r.tr;
+  }
+  const fix = (list) => {
+    for (const e of list || []) {
+      if (!e) continue;
+      const v = e.handle != null ? scan?.ents.get(normH(e.handle)) : undefined;
+      if (v !== undefined) { e.transparency = v & PACKED ? v : 0; e.transparencyType = v & PACKED ? 3 : v & 0x01000000 ? 1 : 0; }
+      else if (e.transparencyType) { e.transparency = 0; e.transparencyType = 0; } // alfa baytı bilinmiyor
+    }
+  };
+  fix(db?.entities);
+  for (const b of db?.tables?.BLOCK_RECORD?.entries || []) fix(b?.entities);
+  return db;
+}

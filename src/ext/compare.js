@@ -26,9 +26,7 @@ import { decodeVcad, isZip } from '../vcadfile.js';
 import { idbStore, memoryStore } from '../histstore.js';
 import { listVersionsFor, loadVersion } from '../versions.js';
 import { ensureUid } from '../uid.js';
-import { restoreFromDxf, parseXdataValues, voltcadXdata } from '../dxfcompat.js';
-import { applyPassthrough, tagsToXdataValues } from '../dxfpass.js';
-import { applyDxfUids } from '../uiddxf.js';
+import { contentLoadSteps, loadQuiet } from '../quietload.js';
 
 const H = () => getHost();
 const model = () => H()?.modelDoc || H()?.doc;
@@ -169,36 +167,8 @@ async function otherFromFile(f) {
   if (!app?.parseCad) throw new Error(t('DWG/DXF ayrıştırıcısı hazır değil'));
   const res = await app.parseCad(f.name, buf.slice(0));
   const d = new CadDocument();
-  loadQuiet(d, res.db, f.name, await compareLoadSteps());
+  loadQuiet(d, res.db, f.name, await contentLoadSteps()); // genel yükleme kancaları çalışmaz (src/quietload.js)
   return { doc: d, panels: null };
-}
-/**
- * Karşı belge için yükleme adımları: yalnız içeriği geri kuran saf işlevler (gerçek açılıştaki kanca sırasıyla: dxfcompat →
- * dxfpass → region → vcad2). Genel registerLoadHook kancaları ÇALIŞMAZ: onlar açılan çizimi "geçerli çizim" sayar (standart
- * denetimi izleme belgesi, dış başvuru çözümü, sayım tablosu yenileme, "DXF kayıpsızlığı / uyumluluğu" iletileri, son yükleme
- * özetleri); karşılaştırma belgesi salt okunurdur ve başka eklentilerin durumunu değiştirmemelidir.
- */
-async function compareLoadSteps() {
-  // bölge geri kurulumu eklenti modülünde; dinamik içe aktarım (main.js'teki eklenti yükleme sırası değişmesin)
-  let restoreRegions = null;
-  try { ({ restoreRegions } = await import('./region.js')); } catch { /* bölge eklentisi yok */ }
-  const voltcad = (doc) => (e, tags) => { // ext/dxfpass.js applyVoltcad ile aynı: VOLTCAD XDATA alanları nesneye
-    const v = parseXdataValues(tagsToXdataValues(tags));
-    for (const f of registry.xdataFields || []) if (v.has(f.key)) { try { f.set(e, v.get(f.key), doc); } catch { /* yok say */ } }
-    for (const k of ['_circuit', '_circuitLabel', '_autoScale', '_state']) if (typeof v.get(k) === 'string') e[k] = v.get(k);
-  };
-  return [
-    (db, doc) => restoreFromDxf(db, doc),
-    (db, doc) => applyPassthrough(db, doc, { voltcad: voltcad(doc) }),
-    (db, doc) => restoreRegions?.(db, doc),
-    (db, doc) => applyDxfUids(db, doc, (e) => voltcadXdata(e, false)),
-  ];
-}
-/** doc.load, genel yükleme kancaları yerine verilen adımlarla (eşzamanlı; kanca listesi hemen geri konur) */
-function loadQuiet(doc, db, name, steps) {
-  const saved = registry.loadHooks;
-  registry.loadHooks = steps;
-  try { doc.load(db, name); } finally { registry.loadHooks = saved; }
 }
 async function compareFile(f) {
   if (!f) return;
