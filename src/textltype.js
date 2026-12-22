@@ -57,6 +57,54 @@ export function fontFor(file) {
   return { family: `"${base.replace(/"/g, '')}", ${DEFAULT_FONT}`, italic: false, kind: 'ttf', base };
 }
 
+// u2-9-shx-font: TrueType dosya adından aile adı tahmini ("OpenSans-SemiBoldItalic.ttf" → Open Sans, kalın, italik)
+const TTF_STYLE_RE = /^(regular|normal|book|roman|bold|italic|oblique|light|thin|hairline|medium|semibold|demibold|extrabold|ultrabold|heavy|black|extralight|ultralight|bolditalic|boldoblique|lightitalic|mediumitalic|semibolditalic|extrabolditalic|blackitalic|thinitalic|it|bd|bi|lt|md|rg)$/i;
+/**
+ * TrueType dosya adı → {family, bold, italic} ya da null (bilinen dosya adları fontFor tablosunda). Biçem son ekleri
+ * (-Bold, _Italic, -SemiBoldItalic …) atılır, deve hörgücü yazım sözcüklere ayrılır (LiberationMono → Liberation Mono).
+ */
+export function ttfFamilyGuess(file) {
+  const raw = String(file || '').trim().split(/[\\/]/).pop().replace(/\.(ttf|ttc|otf|pfb)$/i, '');
+  if (!raw) return null;
+  const parts = raw.split(/[-_]/);
+  let style = '';
+  while (parts.length > 1 && TTF_STYLE_RE.test(parts[parts.length - 1])) style = parts.pop() + style;
+  let fam = parts.join(' ').trim();
+  if (!fam) return null;
+  if (!/\s/.test(fam) && /[a-z][A-Z]/.test(fam)) {
+    // deve hörgücü: 3 harften kısa parçalar öncekiyle birleşir (DejaVuSans → DejaVu Sans)
+    const tok = fam.match(/[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])/g) || [fam];
+    const words = [];
+    for (const w of tok) { if (words.length && w.length < 3) words[words.length - 1] += w; else words.push(w); }
+    fam = words.join(' ');
+  }
+  return { family: fam, bold: /bold|black|heavy|bd|bi/i.test(style), italic: /italic|oblique|it$|bi/i.test(style) };
+}
+
+/** Yol ve büyük harf atılmış dosya adı */
+const baseName = (f) => String(f || '').trim().toLowerCase().split(/[\\/]/).pop();
+
+/**
+ * u2-9-shx-font: stilin geçerli TrueType aile adı (XDATA) ya da null. Aile adı geldiği yazı tipi dosyasına bağlıdır
+ * (ttfFor = okunduğu andaki dosya adı): kullanıcı yazı tipini değiştirdiyse eski aile yeni dosyanın önüne geçmez,
+ * ekranda da DXF yazımında da kullanılmaz. SHX (ya da başka TrueType dışı) dosyalı stilde hiç kullanılmaz.
+ * ttfFor alanı olmayan eski kayıtlarda yalnız TrueType/boş dosya koşulu uygulanır.
+ */
+export function ttfFamilyOf(st) {
+  if (!st?.ttfFamily) return null;
+  const k = fontOf(st.font).kind;
+  if (k !== 'ttf' && k !== 'none') return null;
+  if (typeof st.ttfFor === 'string' && st.ttfFor !== baseName(st.font)) return null;
+  return String(st.ttfFamily);
+}
+
+/** Yazı tipi değişince eski TrueType aile adını atar (stil düzenleme diyaloğu, standartlar …); yeni nesne döner */
+export function withFont(st, font) {
+  const o = { ...st, font };
+  if (baseName(font) !== baseName(st?.font)) { delete o.ttfFamily; delete o.ttfFlags; delete o.ttfFor; }
+  return o;
+}
+
 const fontMemo = new Map();
 /** fontFor, dosya adına göre önbellekli (her yazı nesnesinde düzenli ifade çalıştırmamak için) */
 function fontOf(file) {
@@ -77,6 +125,8 @@ export function parseStyles(entries) {
       widthFactor: s.widthFactor > 0 ? s.widthFactor : 1, obliqueAngle: Number(s.obliqueAngle) || 0,
       fixedHeight: s.fixedTextHeight > 0 ? s.fixedTextHeight : 0, lastHeight: s.lastHeight > 0 ? s.lastHeight : 2.5,
       generation: s.textGenerationFlag | 0, shape: !!(flags & 1 || s.isShape), vertical: !!(flags & 4 || s.isVertical),
+      // u2-9-shx-font: TrueType aile adı ve bayrakları (DXF STYLE XDATA 'ACAD' 1000 / 1071; src/dxfpass.js)
+      ...(s.ttfFamily ? { ttfFamily: String(s.ttfFamily), ttfFlags: s.ttfFlags | 0, ttfFor: baseName(s.font) } : {}),
     });
   }
   return map;
@@ -101,6 +151,26 @@ export function textProps(t, styles, mtext = false) {
     : { h: t.textHeight > 0 ? t.textHeight : st?.fixedHeight || t.textHeight, wf: t.xScale > 0 ? t.xScale : 1, obl: Number(t.obliqueAngle) || 0 };
   if (font && font.family !== DEFAULT_FONT) out.ff = font.family;
   if (font?.italic) out.fi = true;
+  // u2-9-shx-font: SHX stilleri tek çizgili yazı tipiyle çizilir (çizici src/shx/registry.js ile çözümler); TrueType
+  // stillerinde dosya anahtarı (kullanıcı eşlemesi) ve XDATA aile adı (ttfFamily: CSS yığınının başına)
+  if (font && (font.kind === 'shx' || font.kind === 'shx?')) {
+    out.sx = font.base;
+    if (st.bigFont) out.bx = baseName(st.bigFont).replace(/\.shx$/, '');
+  } else if (font?.kind === 'ttf') {
+    out.tf = baseName(st.font);
+    const fam = ttfFamilyOf(st);
+    const g = !fam && font.family.startsWith(`"${font.base}"`) ? ttfFamilyGuess(st.font) : null; // bilinmeyen dosya adı
+    if (g && g.family.toLowerCase() !== font.base) {
+      out.ff = `"${g.family.replace(/["\\]/g, '')}", ${font.family}`;
+      if (g.italic) out.fi = true;
+      if (g.bold) out.fb = true;
+    }
+    if (fam) {
+      out.ff = `"${fam.replace(/["\\]/g, '')}", ${font.family}`;
+      if (st.ttfFlags & 0x1000000) out.fi = true;
+      if (st.ttfFlags & 0x2000000) out.fb = true;
+    }
+  }
   if (st) out.sn = st.name; // stil adı: patlatma (EXPLODE) / DXF parçalama sonrası TEXT'e taşınır
   return out;
 }
@@ -213,6 +283,10 @@ export function styleTableSetup(doc, w) {
   const T = tableRange('STYLE');
   const handles = new Map(); // BÜYÜKHARF ad → tutamaç
   const names = new Map();   // BÜYÜKHARF ad → yazılan ad
+  // u2-9-shx-font: TrueType aile adı XDATA'sı (1001 ACAD, 1000 aile, 1071 bayraklar) — AutoCAD aileyi buradan okur
+  // yalnız aile adı hâlâ stilin yazı tipi dosyasına aitse (ttfFamilyOf: değiştirilmiş yazı tipi / SHX stili → yazılmaz)
+  const ttfX = (st) => { const fam = ttfFamilyOf(st); return fam ? [[1001, 'ACAD'], [1000, enc(fam)], [1071, String(st.ttfFlags | 0)]] : []; };
+  const splices = [];
   // şablondaki kayıtlar
   for (let i = T.s + 1; i < T.e; i++) {
     if (P[i][0] !== 0 || P[i][1] !== 'STYLE') continue;
@@ -225,8 +299,12 @@ export function styleTableSetup(doc, w) {
       set(70, String((st.shape ? 1 : 0) | (st.vertical ? 4 : 0))); set(40, num(st.fixedHeight || 0)); set(41, num(st.widthFactor || 1));
       set(50, num((st.obliqueAngle || 0) * R2D)); set(71, String(st.generation | 0)); set(42, num(st.lastHeight || 2.5));
       set(3, enc(st.font || 'txt')); set(4, enc(st.bigFont || ''));
+      let hasX = false;
+      for (let k = i + 1; k < j; k++) if (P[k][0] === 1001) hasX = true;
+      if (!hasX && ttfFamilyOf(st)) splices.push([j, ttfX(st)]);
     }
   }
+  for (const [at, x] of splices.reverse()) P.splice(at, 0, ...x);
   const recs = [];
   for (const [key, st] of doc.textStyles || []) {
     if (handles.has(key) || !st?.name) continue;
@@ -235,7 +313,7 @@ export function styleTableSetup(doc, w) {
     recs.push([[0, 'STYLE'], [5, h], [330, T.h], [100, 'AcDbSymbolTableRecord'], [100, 'AcDbTextStyleTableRecord'], [2, enc(st.name)],
       [70, String((st.shape ? 1 : 0) | (st.vertical ? 4 : 0))], [40, num(st.fixedHeight || 0)], [41, num(st.widthFactor || 1)],
       [50, num((st.obliqueAngle || 0) * R2D)], [71, String(st.generation | 0)], [42, num(st.lastHeight || 2.5)],
-      [3, enc(st.font || (st.shape ? '' : 'txt'))], [4, enc(st.bigFont || '')]]);
+      [3, enc(st.font || (st.shape ? '' : 'txt'))], [4, enc(st.bigFont || '')], ...ttfX(st)]);
   }
   addRecords('STYLE', recs);
   const std = handles.get('STANDARD');

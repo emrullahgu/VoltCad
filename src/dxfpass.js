@@ -118,6 +118,24 @@ export function xdataGroups(tags) {
 }
 
 /**
+ * u2-9-shx-font: STYLE kaydındaki TrueType aile adı — XDATA 1001 'ACAD' ardından 1000 (aile) ve 1071 (bayraklar:
+ * 0x1000000 italik, 0x2000000 kalın). libredwg-web tablo kayıtlarının XDATA'sını aktarmadığı için buradan okunur.
+ * Dönüş: {family, flags} ya da null
+ */
+export function styleFamilyX(rec) {
+  for (let i = 1; i < rec.length; i++) {
+    if (rec[i][0] !== 1001 || up(rec[i][1]) !== 'ACAD') continue;
+    let family = null, flags = 0;
+    for (let k = i + 1; k < rec.length && rec[k][0] !== 1001; k++) {
+      if (rec[k][0] === 1000 && family == null) family = String(rec[k][1]).trim();
+      else if (rec[k][0] === 1071) flags = parseInt(rec[k][1], 10) || 0;
+    }
+    return family ? { family: family.slice(0, 120), flags } : null;
+  }
+  return null;
+}
+
+/**
  * DXF metninden geçiş verisi: {v, acadver, ms, ents: {tutamaç → bilgi}, objs: {tutamaç → çiftler}, classes: {AD → çiftler}, apps}
  * bilgi: {t: tür, own, blk?, ps?, xd? (yabancı XDATA), vx? (VOLTCAD XDATA, yalnız ham varlıkta), xdict?, raw?, sub?}
  * Yalnız işe yarar kayıtlar saklanır (ham tür, yabancı XDATA ya da uzantı sözlüğü olan varlıklar ve o sözlüklerin nesne ağacı).
@@ -179,6 +197,7 @@ export function scanDxfPass(text) {
       case 'TABLES':
         if (t === 'APPID') { const nm = String(val(r, 2) ?? '').trim(); if (nm) out.apps[up(nm)] = { name: nm, flags: parseInt(val(r, 70), 10) || 0 }; }
         else if (t === 'BLOCK_RECORD' && /^\*model_space$/i.test(String(val(r, 2) ?? '').trim())) out.ms = normH(val(r, 5));
+        else if (t === 'STYLE') { const nm = String(val(r, 2) ?? '').trim(), f = styleFamilyX(r); if (nm && f) (out.styleFonts ||= {})[up(nm)] = f; } // u2-9-shx-font
         break;
       case 'BLOCKS':
         if (t === 'BLOCK') { closeParent(); blk = String(val(r, 2) ?? '').trim(); }

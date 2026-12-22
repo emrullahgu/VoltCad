@@ -1,8 +1,9 @@
 // Yazı stilleri (STYLE) ve çizgi tipleri (LTYPE, PSLTSCALE) — arayüz.
 // Hesap/ayrıştırma src/textltype.js içinde; burada yalnız kayıt ve diyaloglar.
 import { registerCommand, registerAction, registerMenuItem, getHost } from '../ext-api.js';
-import { fontFor, DEFAULT_FONT } from '../textltype.js';
+import { fontFor, DEFAULT_FONT, withFont } from '../textltype.js';
 import { t } from '../i18n.js';
+import { shxEnabled, resolveShx, mappedTtf, BUILTIN_KEY } from '../shx/registry.js'; // Ü2.9
 
 const R2D = 180 / Math.PI;
 
@@ -15,6 +16,13 @@ function rebuild(md, full) {
 
 function fontLabel(file) {
   const f = fontFor(file);
+  // Ü2.9: SHX tek çizgili çizim açıkken gerçekte kullanılan yazı tipi (yüklü dosya, eşleme, FONTALT ya da yerleşik)
+  if ((f.kind === 'shx' || f.kind === 'shx?') && shxEnabled()) {
+    const r = resolveShx(file);
+    const used = r.key === BUILTIN_KEY ? t('yerleşik çizgi yazı tipi') : r.key + '.shx';
+    return `${used} · ${{ file: t('SHX bulundu'), map: t('eşleme'), alt: 'FONTALT', builtin: t('SHX bulunamadı') }[r.via]}`;
+  }
+  if (f.kind === 'ttf' && mappedTtf(file)) return `${mappedTtf(file)} · TrueType (${t('eşleme')})`;
   const fam = f.family === DEFAULT_FONT ? 'Arial' : f.family.split(',')[0].replace(/['"]/g, '').trim();
   const kind = { shx: t('SHX yaklaşımı'), 'shx?': t('bilinmeyen SHX'), ttf: 'TrueType', none: t('varsayılan') }[f.kind];
   // bilinmeyen TrueType: dosya adı aile adı olarak denenir; sistemde yoksa tarayıcı Arial'a düşer
@@ -51,7 +59,7 @@ registerAction('textstyle', async () => {
     f.append(h('h2', {}, t('Yazı stilleri (STYLE)')),
       h('div', { style: 'overflow:auto;max-height:50vh' }, h('table', { class: 'count-table panel-table' },
         h('thead', {}, h('tr', {}, ...[t('Stil'), t('Yazı tipi dosyası'), t('Ekranda kullanılan'), t('Sabit yük.'), t('Genişlik'), t('Eğiklik °')].map((tt) => h('th', {}, tt)))), body)),
-      h('p', { class: 'muted' }, t('SHX dosyaları programda yoktur: txt/simplex/romans/isocp… sans-serif, romanc/complex serif, monotxt eş aralıklı, scripts el yazısı ailesiyle YAKLAŞIK gösterilir (karakter genişlikleri farklı olabilir). '),
+      h('p', { class: 'muted' }, t('Autodesk SHX dosyaları programla gelmez: yüklediğiniz SHX dosyası (EKSIKFONT / SHXYUKLE) yoksa SHX stilleri yerleşik tek çizgili yazı tipiyle çizilir (VCSHXDRAW 0: eski TrueType yaklaşımı). '),
         t('Tek satırlı yazı (TEXT/ATTRIB) genişlik ve eğikliği nesnenin kendi değeridir; stili değiştirmek mevcut tek satırlı yazıları değiştirmez (yalnız yazı tipi). Çok satırlı yazı (MTEXT) stilin genişlik ve eğikliğini kullanır. Sabit yükseklik 0 ise yükseklik serbesttir. Bir yazının stili (ve TEXT için genişlik/eğiklik) Özellik panelinden değiştirilir.')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => body.append(addRow({ name: `Stil${rows.length + 1}`, font: 'romans.shx', widthFactor: 1, obliqueAngle: 0, fixedHeight: 0 }, true)) }, t('Yeni stil')),
@@ -64,7 +72,8 @@ registerAction('textstyle', async () => {
     const nm = (r.name ? r.name.value : r.st.name).trim();
     if (!nm || after.has(nm.toUpperCase())) continue;
     const wf = +r.wf.value, ob = +r.ob.value, fh = +r.fh.value;
-    after.set(nm.toUpperCase(), { ...r.st, name: nm, font: r.font.value.trim() || r.st.font || '', widthFactor: wf > 0 ? wf : 1,
+    // u2-9-shx-font: withFont — yazı tipi değiştiyse eski TrueType aile adı (XDATA) atılır
+    after.set(nm.toUpperCase(), { ...withFont(r.st, r.font.value.trim() || r.st.font || ''), name: nm, widthFactor: wf > 0 ? wf : 1,
       obliqueAngle: Math.abs(ob) <= 85 ? ob / R2D : (r.st.obliqueAngle || 0), fixedHeight: fh > 0 ? fh : 0 });
   }
   const set = (m) => { md.textStyles.clear(); for (const [k, v] of m) md.textStyles.set(k, { ...v }); rebuild(md, true); };

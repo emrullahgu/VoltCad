@@ -7,6 +7,32 @@ import { orderedCandidates } from './perf.js';
 import { hatchGradientStyle, drawHatchSegments } from './hatchdraw.js';
 import { annoViewOf, viewportN, unitMmOf } from './annoscale.js'; // anno/annoscale
 import { gridSpacing } from './tracking.js'; // Ü1.8: GRIDUNIT
+import { shxEnabled, layoutShx, mappedTtf } from './shx/registry.js'; // u2-9-shx-font: tek çizgili SHX yazısı
+
+/**
+ * u2-9-shx-font: SHX stilindeki yazıyı tek çizgili glif çizgileriyle çizer (src/shx/registry.js layoutShx).
+ * Tuval durumu çağırandan: konum, dönüş, genişlik faktörü ve eğiklik dönüşümü uygulanmış; px = büyük harf yüksekliği (piksel).
+ */
+function drawShxText(ctx, p, px, color) {
+  const L = layoutShx(p.sx, p.bx, p.str);
+  if (!L.paths.length) return;
+  const k = px / L.above;
+  const w = L.width * k;
+  const dx = p.ha === 'center' ? -w / 2 : p.ha === 'right' ? -w : 0;
+  // taban çizgisinin ekran kayması (y aşağı): bottom = alt uzantı, middle = yüksekliğin yarısı, top = tam yükseklik
+  const dy = p.va === 'top' || p.va === 'hanging' ? px : p.va === 'middle' ? px / 2 : p.va === 'bottom' || p.va === 'ideographic' ? -L.below * k : 0;
+  if (!L._p2d) {
+    const path = new Path2D();
+    for (const q of L.paths) { path.moveTo(q[0], q[1]); for (let i = 2; i < q.length; i += 2) path.lineTo(q[i], q[i + 1]); }
+    L._p2d = path;
+  }
+  ctx.translate(dx, dy);
+  ctx.scale(k, -k);
+  ctx.lineWidth = Math.min(1 / k, L.above); // ekranda ≈ 1 piksel
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = color;
+  ctx.stroke(L._p2d);
+}
 
 export class Renderer {
   constructor(canvas, doc) {
@@ -289,8 +315,11 @@ export class Renderer {
           ctx.fillStyle = col; ctx.globalAlpha = 0.35;
           const w = p.str.length * px * 0.75;
           ctx.fillRect(p.ha === 'center' ? -w / 2 : p.ha === 'right' ? -w : 0, -px, w, px);
+        } else if (p.sx && shxEnabled()) {
+          drawShxText(ctx, p, px, t.isSel ? '#4da3ff' : col);
         } else {
-          ctx.font = `${p.fi ? 'italic ' : ''}${(px / CAP).toFixed(1)}px ${withFallbacks(p.ff || DEFAULT_FONT)}`; // macOS/Linux yedekleri (Linux: Arial → Liberation Sans)
+          const fam = (p.tf && mappedTtf(p.tf)) || p.ff || DEFAULT_FONT; // u2-9-shx-font: TrueType aile eşlemesi
+          ctx.font = `${p.fi ? 'italic ' : ''}${p.fb ? 'bold ' : ''}${(px / CAP).toFixed(1)}px ${withFallbacks(fam)}`; // macOS/Linux yedekleri (Linux: Arial → Liberation Sans)
           ctx.textAlign = p.ha; ctx.textBaseline = p.va;
           ctx.fillStyle = t.isSel ? '#4da3ff' : col;
           ctx.fillText(p.str, 0, 0);

@@ -43,6 +43,8 @@ export const REVIEW_ALLOW = Object.freeze([
   'snapcmd', 'gridcmd', 'orthocmd', // Ü1.8: SNAP / GRID / ORTHO — imleç yardımcısı (geometriye dokunmaz)
   // Ü1.4: komut satırı ayarı, geçmiş penceresi, panoya kopyalama, yerel komut günlüğü (belgeyi değiştirmez, ağa göndermez)
   'inputsearchoptions', 'textscr', 'graphscr', 'copyhist', 'logfileon', 'logfileoff',
+  // Ü2.9: yazı tipi eşleme / SHX yükleme — uygulama tercihi ve yerel yazı tipi deposu (belgeyi değiştirmez, ağa çıkmaz)
+  'missingfonts', 'shxload',
   // uygulama (belge dışı)
   'vcversion', 'shortcuts', 'helpsearch', 'privacy', 'language', 'perfworkerinfo', 'pwastatus', 'pwainstall', 'pwaupdate',
   'options', // Ü1.9: OPTIONS — kullanıcı tercihleri (sağ tık özelleştirme; belgeyi değiştirmez)
