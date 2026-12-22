@@ -335,7 +335,7 @@ function logLine(text, kind = 'line') {
 
 function onPromptChange(p) {
   const prev = S.curPrompt;
-  if (p === prev) return;
+  if (p === prev) { S.answered = false; return; } // aynı istem yeniden soruldu (ÇİZGİ: sonraki nokta)
   if (prev && !S.answered && prev !== idlePrompt()) logLine(prev, 'prompt');
   S.curPrompt = p; S.answered = false;
 }
@@ -616,10 +616,13 @@ function attach(H) {
   el.addEventListener('input', onInput);
   el.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== el) hide(); }, 150));
   document.addEventListener('submit', onSubmit, true); // main.js gönderim işleyicisinden önce (yakalama evresi)
-  const pr = document.getElementById('cmdPrompt');
-  if (pr && typeof MutationObserver === 'function') {
-    S.curPrompt = pr.title || pr.textContent || idlePrompt();
-    new MutationObserver(() => onPromptChange(pr.title || pr.textContent || '')).observe(pr, { attributes: true, attributeFilter: ['title'] });
+  // istemler eşzamanlı izlenir (sıra korunur): app.prompt sarılır
+  S.curPrompt = document.getElementById('cmdPrompt')?.textContent || idlePrompt();
+  const op = H.app.prompt;
+  if (typeof op === 'function' && !op.__cmdline) {
+    const wrapped = function prompt(msg, ...rest) { try { onPromptChange(String(msg ?? '')); } catch { /* günlük hatası istemi bozmasın */ } return op.call(this, msg, ...rest); };
+    wrapped.__cmdline = true;
+    H.app.prompt = wrapped;
   }
   const toastEl = document.getElementById('toast');
   if (toastEl && typeof MutationObserver === 'function') {

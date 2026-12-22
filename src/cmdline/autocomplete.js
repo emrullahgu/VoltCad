@@ -98,6 +98,7 @@ export function buildIndex({ commands = [], sysvars = [], blocks = [], layers = 
   for (const v of sysvars) {
     if (!v?.name) continue;
     const n = String(v.name).toUpperCase();
+    if (known.has(foldTr(n))) continue; // aynı adlı komut önceliklidir (editor.run gibi)
     items.push({ kind: 'sysvar', name: n, texts: [n], folds: [foldTr(n)], label: String(v.desc || ''), labelFold: '', target: n, readOnly: !!v.readOnly });
     known.add(foldTr(n));
   }
