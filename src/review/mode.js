@@ -48,6 +48,8 @@ export const REVIEW_ALLOW = Object.freeze([
   'options', // Ü1.9: OPTIONS — kullanıcı tercihleri (sağ tık özelleştirme; belgeyi değiştirmez)
   // Ü1.3 cmdwrap.js: paneller, gezinme, hesap (belgeyi değiştirmez; panelde yapılan değişiklik commit korumasına takılır)
   'layer', 'properties', 'pancl', 'redraw', 'cal', 'quickcalc', 'fileopen',
+  // Ü6.6 görünüm çıktısı (src/ext/reviewprint.js): PDF / yazdır / bütün paftalar PDF — ayarsız, belgeye yazmaz
+  'reviewpdf', 'reviewprint', 'reviewpublish',
   // bu birim (VCREVIEW değişken adı yazılarak da moddan çıkılabilsin: VCREVIEW → 0)
   'reviewmode', 'sv_vcreview',
 ]);

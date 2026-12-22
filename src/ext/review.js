@@ -29,15 +29,42 @@ import { setPaletteReviewPolicy } from './touchpalette.js';
 
 const HAS_DOM = typeof document !== 'undefined' && typeof window !== 'undefined';
 
-const state = { active: false, layerSnap: null, syncing: false };
+// locked: ücretsiz web görüntüleyici (Ü6.6, src/viewer/app.js) modu kalıcı açar; çıkış reddedilir.
+// opening: dosya AÇMA işlemi (görüntüleyicide PDF açma) sürerken belge koruması bir kez geçirilir (runAsOpen).
+const state = { active: false, layerSnap: null, syncing: false, locked: false, opening: 0 };
 const throttle = createThrottle(1500);
 
 /** Mod açık mı (diğer modüller için). */
 export function isReviewActive() { return state.active; }
 
+/** Mod kilitli mi (ücretsiz web görüntüleyici). */
+export function isReviewLocked() { return state.locked; }
+
+/**
+ * Ü6.6 web görüntüleyici: inceleme modunu kalıcı açar. Kilitliyken moddan çıkış (Çık düğmesi, INCELE, VCREVIEW → 0)
+ * reddedilir ve "Çık" düğmesi gizlenir. Kilit yalnız aynı sayfa ömrü içindir (kalıcı ayar değildir).
+ * @param {boolean} [on]
+ */
+export function lockReview(on = true) {
+  state.locked = !!on;
+  if (state.locked && !state.active) setActive(true, { source: 'load', quiet: true });
+  if (HAS_DOM) document.body?.classList.toggle('review-locked', state.locked);
+  return state.locked;
+}
+
+/**
+ * Dosya AÇMA işlemini (düzenleme değil) belge korumasından geçirir: fn içinde yapılan commit'ler uygulanır.
+ * Yalnız eşzamanlı (senkron) gövde için: fn bir Promise döndürse bile koruma, fn döner dönmez yeniden etkinleşir.
+ * Görüntüleyicide PDF içeriğini boş çizime yüklemek için kullanılır (src/viewer/app.js).
+ */
+export function runAsOpen(fn) {
+  state.opening++;
+  try { return fn(); } finally { state.opening--; }
+}
+
 // ---- belge koruması: modül yüklenince bir kez (CadDocument bütün belgeler için ortak) ----
 installCommitGuard(CadDocument.prototype, {
-  isActive: () => state.active,
+  isActive: () => state.active && !state.opening,
   onBlocked: ({ method }) => {
     if (method === 'commit') { try { getHost()?.renderer?.request?.(); } catch { /* yok say */ } } // geri alınan yan değişiklik çizilsin
     if (!throttle('blocked')) return;
@@ -81,6 +108,12 @@ function syncSysvar(on) {
  */
 export function setActive(on, { source = 'user', quiet = false } = {}) {
   on = !!on;
+  if (!on && state.locked) {
+    // ücretsiz web görüntüleyici: düzenleme yok, moddan çıkılamaz
+    syncSysvar(true);
+    if (!quiet) readOnlyNotice(t('Bu ücretsiz görüntüleyicide düzenleme ve kaydetme yok. Düzenlemek için VoltCAD Pro kullanın.'));
+    return false;
+  }
   if (on === state.active) { syncSysvar(on); return false; }
   const H = getHost();
   const doc = modelDoc();
@@ -239,6 +272,7 @@ body.review-mode .rv-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items
 .rv-bar .rv-exit { border-color: var(--accent); }
 .rv-bar button:focus-visible, .rv-bar select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 body.review-mode #toolbar .rv-hide { display: none !important; }
+body.review-locked .rv-bar .rv-exit { display: none; }
 body.review-mode #tab-layers .layer .lbtn ~ .lbtn, body.review-mode #tab-layers .layer .swatch,
 body.review-mode #tab-layers > .layer-tools:first-child > button, body.review-mode #tab-layers > div:not(.layer-tools) select {
   opacity: .35; pointer-events: none; }
@@ -291,6 +325,9 @@ function buildBar() {
     button(t('Sığdır'), t('Tümünü göster'), () => runCmd('zoomext')),
     layoutSel,
     button(t('3B'), t('3B görünüm: döndür, hazır görünümler'), () => { try { getHost()?.app?.toggle3D?.(); } catch { /* yok say */ } }),
+    // Ü6.6: görünümü PDF'e / yazıcıya (src/ext/reviewprint.js; belgeyi değiştirmez)
+    ...(registry.actions.reviewpdf ? [button(t('PDF'), t('Görünümü PDF olarak indir (REVIEWPDF)'), () => runCmd('reviewpdf'))] : []),
+    ...(registry.actions.reviewprint ? [button(t('Yazdır'), t('Görünümü yazdır (REVIEWPRINT)'), () => runCmd('reviewprint'))] : []),
     button(t('Çık'), t('İnceleme modundan çık (düzenlemeye geç)'), () => setActive(false), 'rv-exit'),
   );
   document.body.append(bar);
