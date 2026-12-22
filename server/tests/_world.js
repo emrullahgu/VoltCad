@@ -37,7 +37,7 @@ const BILLING_ENV = {
 const listen = (server, port = 0) => new Promise((r) => { server.listen(port, '127.0.0.1', () => r(`http://127.0.0.1:${server.address().port}`)); });
 const close = (server) => new Promise((r) => { server.close(r); server.closeAllConnections?.(); });
 
-/** Sahte Paddle + iyzico: abonelik durumunu tutar, çağrıları kaydeder. state.down: bağlantıyı keser (hizmet kapalı) */
+/** Sahte Paddle + iyzico: abonelik durumunu tutar, çağrıları kaydeder. state.down: bağlantıyı keser (hizmet kapalı), state.pending: iyzico ödemeyi bekletir */
 async function fakeProviders(now) {
   const calls = [], subs = new Map(), iyzico = new Map(), tokens = new Map();
   const state = { down: false };
@@ -69,6 +69,7 @@ async function fakeProviders(now) {
       const referenceCode = `iyz-sub-${m[1]}`, t = now();
       iyzico.set(referenceCode, { referenceCode, pricingPlanReferenceCode: tokens.get(m[1]).pricingPlanReferenceCode, customerReferenceCode: 'c1', subscriptionStatus: 'ACTIVE', startDate: t,
         orders: [{ referenceCode: `ord-${n}`, price: 1649, currencyCode: 'TRY', startPeriod: t, endPeriod: t + 31 * DAY, orderStatus: 'SUCCESS', paymentAttempts: [{ paymentId: 21000000 + n, paymentStatus: 'SUCCESS' }] }] });
+      if (state.pending) { const d = iyzico.get(referenceCode); Object.assign(d, { subscriptionStatus: 'PENDING', later: d.orders, orders: [] }); }
       send({ status: 'success', data: { referenceCode } });
       return;
     }

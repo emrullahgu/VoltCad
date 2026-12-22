@@ -82,18 +82,23 @@ export function higherPlan(a, b) {
 
 /**
  * Etkin kademe (sunucu tarafı karar; istemci yalnız imzalı belirteçteki sonucu okur). Kaynaklar:
- *   subscription {plan, until}    kişisel abonelik (standard | pro | edu)
+ *   subscription {plan, until}    satın alınan kişisel abonelik (standard | pro | edu)
+ *   grant        {plan, until}    yöneticinin elle verdiği kişisel kademe; ayrı durur, satın alma onu silmez
  *   team         {plan:'team', until, role}  ekip üyeliği (ekip aboneliği etkinse)
  *   trial        {ends}           deneme
+ * En yüksek kademe kazanır; eşitse filigransız olan, o da eşitse geç biten.
  * Dönüş: {plan, source: 'subscription'|'team'|'trial'|'none', until, role}
  */
-export function effectivePlan({ subscription = null, team = null, trial = null } = {}, now = Date.now()) {
+export function effectivePlan({ subscription = null, grant = null, team = null, trial = null } = {}, now = Date.now()) {
   const cands = [];
-  if (subscription && isPlan(subscription.plan) && subscription.plan !== 'free' && subscription.plan !== 'trial' && subscription.plan !== 'team' && Number(subscription.until) > now) cands.push({ plan: subscription.plan, source: 'subscription', until: Number(subscription.until), role: null });
+  for (const s of [subscription, grant]) {
+    if (s && isPlan(s.plan) && s.plan !== 'free' && s.plan !== 'trial' && s.plan !== 'team' && Number(s.until) > now) cands.push({ plan: s.plan, source: 'subscription', until: Number(s.until), role: null });
+  }
   if (team && Number(team.until) > now) cands.push({ plan: 'team', source: 'team', until: Number(team.until), role: team.role || 'member' });
   if (trial && Number(trial.ends) > now) cands.push({ plan: 'trial', source: 'trial', until: Number(trial.ends), role: null });
   let best = { plan: 'free', source: 'none', until: null, role: null };
-  for (const c of cands) if (PLANS[c.plan].rank > PLANS[best.plan].rank) best = c;
+  const beats = (a, b) => PLANS[a.plan].rank - PLANS[b.plan].rank || !PLANS[a.plan].watermark - !PLANS[b.plan].watermark || a.until - b.until;
+  for (const c of cands) if (beats(c, best) > 0) best = c;
   return best;
 }
 

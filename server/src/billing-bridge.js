@@ -56,7 +56,7 @@ export function createBillingBridge(app) {
     const now = ctx.now();
     const live = (e) => !e.trial && e.accessUntil > now && e.active;
 
-    // kişisel abonelik: en yüksek kademe, eşitse en geç biten
+    // kişisel abonelik (yönetici ataması user.grant'ta ayrı durur, buna dokunulmaz): en yüksek kademe, eşitse en geç biten
     const mine = list.filter((e) => PLAN_OF[e.sourcePlan] && !e.trial);
     let best = null;
     for (const e of mine.filter(live)) {
@@ -64,12 +64,9 @@ export function createBillingBridge(app) {
       if (!best || PLANS[c.plan].rank > PLANS[best.plan].rank || (c.plan === best.plan && c.until > best.until)) best = c;
     }
     const cur = user.subscription;
-    const curLive = cur && cur.until > now;
-    const foreign = cur && cur.source !== 'billing'; // yönetici ataması (ör. Eğitim)
     if (best) {
-      const keep = foreign && curLive && PLANS[cur.plan].rank > PLANS[best.plan].rank;
-      if (!keep && !(cur && !foreign && cur.plan === best.plan && cur.until === best.until)) ctx.entitlements.applySubscription({ userId, ...best, source: 'billing' });
-    } else if (cur && !foreign) ctx.entitlements.applySubscription({ userId, plan: 'free', source: 'billing' });
+      if (!(cur?.source === 'billing' && cur.plan === best.plan && cur.until === best.until)) ctx.entitlements.applySubscription({ userId, ...best, source: 'billing' });
+    } else if (cur?.source === 'billing') ctx.entitlements.applySubscription({ userId, plan: 'free', source: 'billing' });
 
     // ekip aboneliği: ekip başına en geç biten; hepsi bittiyse bitmiş süre yazılır
     const byTeam = new Map();
@@ -84,17 +81,12 @@ export function createBillingBridge(app) {
     }
     for (const [tm, c] of byTeam) {
       const ended = c.until <= now;
-      if (ended && !(tm.until > now && tm.billing)) continue; // zaten kapalı ya da yönetici ataması sürüyor
+      if (ended && !(tm.paid && tm.billing?.userId === userId)) continue; // zaten kapalı ya da ekibi şimdi başkası ödüyor
       const members = Object.keys(tm.members).length;
-      let seats = Math.max(c.seats, PLANS.team.minSeats);
-      if (seats < members) {
-        // sağlayıcıda koltuk azaltılmış: üye kendiliğinden çıkarılmaz, süre işlenir, koltuk eski hâlinde kalır; yönetici uyarılır
-        if (!ended && tm.billing?.over !== c.seats) ctx.audit.append('billing.seats_below_members', { details: { team: tm.id, seats: c.seats, members } });
-        seats = Math.max(tm.seats, members);
-      }
-      const same = tm.billing?.subscriptionId === c.sub && tm.seats === seats && tm.until === c.until;
-      tm.billing = { userId, subscriptionId: c.sub, over: c.seats < members ? c.seats : null };
-      if (!same) ctx.teams.applyTeamSubscription({ teamId: tm.id, seats, until: c.until });
+      const over = c.seats < members ? c.seats : null; // sağlayıcıda koltuk azaltılmış: üye çıkarılmaz, yönetici uyarılır
+      if (over && !ended && tm.billing?.over !== over) ctx.audit.append('billing.seats_below_members', { details: { team: tm.id, seats: c.seats, members } });
+      ctx.teams.applyTeamSubscription({ teamId: tm.id, seats: Math.max(c.seats, PLANS.team.minSeats), until: c.until, source: 'billing' });
+      tm.billing = { userId, subscriptionId: c.sub, over };
     }
   }
 

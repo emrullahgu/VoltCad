@@ -464,6 +464,7 @@ export class BillingService {
   async #upsertFromSnapshot(provider, snap, e) {
     const at = this.now();
     let sub = await this.store.findSubscriptionByProviderId(provider, snap.providerSubscriptionId);
+    const isNew = !sub;
     if (!sub) {
       if (!snap.userId) {
         await this.#audit('orphan_subscription', { provider, providerSubscriptionId: snap.providerSubscriptionId });
@@ -479,10 +480,14 @@ export class BillingService {
       }
       sub.providerSubscriptionId = snap.providerSubscriptionId;
     }
+    // İlk ödemesi görülmemiş yeni abonelik yetki vermez. Bir kez ödenen kayıt bir daha bu duruma dönmez.
+    const awaiting = snap.awaitingPayment ?? snap.status == null;
+    if (!awaiting) sub.pendingPayment = false;
+    else if (isNew) sub.pendingPayment = true;
     // Dönem sonu iptali istenmiş abonelik sağlayıcıda erken "canceled" görünebilir (iyzico iptali anında etkilidir):
     // ödenmiş dönem bitene kadar yerel durum korunur.
     let s = snap;
-    if (snap.status === 'canceled' && sub.cancelAtPeriodEnd && sub.periodEnd != null && at < sub.periodEnd) s = { ...snap, status: null };
+    if (snap.status === 'canceled' && sub.cancelAtPeriodEnd && !sub.pendingPayment && at < (sub.periodEnd ?? snap.periodEnd ?? 0)) s = { ...snap, status: null };
     // Deneme sağlayıcıya bağlandıysa ve sağlayıcı ödeme bekliyorsa (PENDING → null) deneme olarak kalır
     const r = applySnapshot(sub, s, { at, eventId: e.eventId, occurredAt: e.occurredAt ?? null });
     if (!r.applied) await this.#audit('snapshot_skipped', { subscriptionId: sub.id, reason: r.reason, eventId: e.eventId });
@@ -583,6 +588,7 @@ export class BillingService {
     if (!sub) throw new BillingError('E_RETRY', 'abonelik henüz bilinmiyor; sağlayıcı yeniden denesin', { status: 503 });
     const { payment, created } = await this.#recordPayment(sub, e);
     sub = await this.store.getSubscription(sub.id);
+    sub.pendingPayment = false;
     if (e.periodEnd != null && (sub.periodEnd == null || e.periodEnd > sub.periodEnd)) {
       sub.renewal = sub.periodEnd != null && e.periodEnd > sub.periodEnd ? null : sub.renewal;
       sub.periodStart = e.periodStart ?? sub.periodStart;
@@ -917,7 +923,8 @@ export class BillingService {
     let changed = false;
     let resyncFailed = false;
     // iyzico durumu yalnız API'den alınır; webhook kaçtıysa ya da API o an geriden geldiyse burada düzelir
-    if (sub.provider === 'iyzico' && sub.providerSubscriptionId && !sub.cancelAtPeriodEnd && (sub.status === 'past_due' || (sub.status === 'active' && sub.periodEnd != null && now >= sub.periodEnd))) {
+    const unread = sub.pendingPayment || (!sub.cancelAtPeriodEnd && (sub.status === 'past_due' || (sub.status === 'active' && (sub.periodEnd == null || now >= sub.periodEnd))));
+    if (sub.provider === 'iyzico' && sub.providerSubscriptionId && unread) {
       try {
         sub = (await this.#syncIyzico(sub.providerSubscriptionId, { eventId: 'job:resync' })) || sub;
         summary.resynced++;

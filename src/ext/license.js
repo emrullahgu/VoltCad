@@ -192,7 +192,7 @@ function ensureTarget() {
   if (!config.issuer) return false;
   registerEgressTarget({
     id: TARGET, label: t('VoltCAD hesap sunucusu'), origins: [config.issuer], kind: 'account',
-    purpose: t('Hesap girişi, abonelik ve cihaz etkinleştirme. Çizim verisi gönderilmez. Gönderilenler: giriş belirteçleri, cihaz özeti ve türü (ör. Windows), iki adımlı doğrulama kurulumundaki kod, ticari ileti tercihiniz ekip bilgileri (ekip adı, rol, davet edilen e-posta) ve onayladığınız yasal metinlerin sürüm, özet ve zaman kaydı. Parolanız uygulamaya girilmez ve gönderilmez.'),
+    purpose: t('Hesap girişi, abonelik ve cihaz etkinleştirme. Çizim verisi gönderilmez. Gönderilenler: giriş belirteçleri, cihaz özeti ve türü (ör. Windows), iki adımlı doğrulama kurulumundaki kod, ticari ileti tercihiniz, ekip bilgileri (ekip adı, rol, davet edilen e-posta) ve onayladığınız yasal metinlerin sürüm, özet ve zaman kaydı. Parolanız uygulamaya girilmez ve gönderilmez.'),
   });
   return true;
 }

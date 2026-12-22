@@ -112,7 +112,7 @@ test('abonelik bitişi: eksik, 0, dizgi ve NaN reddedilir (süre vermez); geçmi
     assert.throws(() => E.applySubscription({ email: 'bitis@ornek.com', plan: 'pro', until: bad }), is, String(bad));
     assert.throws(() => T.applyTeamSubscription({ teamId, seats: 3, until: bad }), is, String(bad));
   }
-  assert.equal(s.ctx.store.userByEmail('bitis@ornek.com').subscription.until, until, 'hatalı istek kaydı değiştirmez');
+  assert.equal(s.ctx.store.userByEmail('bitis@ornek.com').grant.until, until, 'hatalı istek kaydı değiştirmez');
   assert.equal(s.ctx.store.get('teams', teamId).seats, 0);
   assert.equal((await req(s.base, 'POST', '/v1/admin/subscriptions', { token: 'admin-test-token', body: { email: 'bitis@ornek.com', plan: 'pro' } })).json.error, 'invalid_until');
   E.applySubscription({ email: 'bitis@ornek.com', plan: 'pro', until: s.now() - 1 });

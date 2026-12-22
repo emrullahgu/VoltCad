@@ -188,7 +188,7 @@ export function publicSub(s) {
   return {
     id: s.id, plan: s.plan, interval: s.interval, currency: s.currency, seats: s.seats, founder: !!s.founder, founderUntil: s.founderUntil ?? null, status: s.status,
     provider: s.provider, trialEnd: s.trialEnd, trialExtensions: s.trialExtensions, periodStart: s.periodStart, periodEnd: s.periodEnd,
-    cancelAtPeriodEnd: !!s.cancelAtPeriodEnd, canceledAt: s.canceledAt, cancelReason: s.cancelReason,
+    pendingPayment: !!s.pendingPayment, cancelAtPeriodEnd: !!s.cancelAtPeriodEnd, canceledAt: s.canceledAt, cancelReason: s.cancelReason,
     renewal: s.renewal ? { periodEnd: s.renewal.periodEnd, deadline: s.renewal.deadline, requestedAt: s.renewal.requestedAt, decision: s.renewal.decision, textVersion: s.renewal.textVersion, renewalPrice: s.renewal.renewalPrice } : null,
   };
 }

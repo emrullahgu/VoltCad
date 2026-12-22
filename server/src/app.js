@@ -127,7 +127,7 @@ export function createApp(config, { mailer = createOutboxMailer(), now = () => D
   // yönetici (elle abonelik atama; ödeme birimi bağlıysa abonelikler server/src/billing-bridge.js ile gelir; adminToken yoksa kapalı)
   ctx.isAdmin = (bearer) => { const want = ctx.config.adminToken; return !!want && !!bearer && safeEqual(sha256Hex(bearer), sha256Hex(want)); };
   const requireAdmin = (req) => { if (!ctx.isAdmin(req.bearer)) throw new HttpError(403, 'forbidden'); };
-  r.post('/v1/admin/subscriptions', wrap((c, req) => { requireAdmin(req); const u = E.applySubscription(req.body); return { body: { user: u.id, subscription: u.subscription } }; }));
+  r.post('/v1/admin/subscriptions', wrap((c, req) => { requireAdmin(req); const u = E.applySubscription(req.body); return { body: { user: u.id, subscription: u.grant } }; }));
   r.post('/v1/admin/teams/:id/subscription', wrap((c, req) => { requireAdmin(req); return { body: T.applyTeamSubscription({ teamId: req.params.id, seats: req.body.seats, until: req.body.until }) }; }));
   r.get('/v1/admin/audit/verify', wrap((c, req) => { requireAdmin(req); return { body: ctx.audit.verify() }; }));
 

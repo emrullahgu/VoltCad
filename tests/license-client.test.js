@@ -52,6 +52,8 @@ test('kademe tablosu: plan §2.2 (Standard ⊂ Pro ⊂ Team, deneme = Pro, eğit
   assert.equal(effectivePlan({ subscription: { plan: 'pro', until: NOW + DAY }, trial: { ends: NOW + DAY } }, NOW).plan, 'pro');
   assert.equal(effectivePlan({ subscription: { plan: 'pro', until: NOW - 1 } }, NOW).plan, 'free');
   assert.equal(effectivePlan({ team: { until: NOW + DAY, role: 'admin' } }, NOW).role, 'admin');
+  const both = (a, b) => { const e = effectivePlan({ subscription: { plan: a, until: NOW + DAY }, grant: { plan: b, until: NOW + 2 * DAY } }, NOW); return [e.plan, e.until - NOW]; };
+  assert.deepEqual([both('pro', 'standard'), both('standard', 'pro'), both('pro', 'pro'), both('pro', 'edu'), both('edu', 'pro')], [['pro', DAY], ['pro', 2 * DAY], ['pro', 2 * DAY], ['pro', DAY], ['pro', 2 * DAY]]);
   assert.equal(effectivePlan({ subscription: { plan: 'team', until: NOW + DAY } }, NOW).plan, 'free', 'team yalnız ekip üyeliğinden gelir');
   assert.deepEqual(trialStatus(null, NOW), { state: 'none', daysLeft: 0, canStart: true, canExtend: false });
   assert.equal(trialStatus({ ends: NOW + 2.5 * DAY }, NOW).daysLeft, 3);

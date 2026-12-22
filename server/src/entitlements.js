@@ -204,7 +204,8 @@ export function createEntitlements(ctx) {
 
   /**
    * Abonelik uygula (ödeme birimi Ü6.3'ün webhook'u ya da yönetici uç noktası çağırır). plan: standard | pro | edu | free.
-   * until: ms (free dışında zorunlu; geçmiş zaman = bitmiş). source: 'admin' | 'billing' (ödeme köprüsü yönetici atamasını ezmez).
+   * until: ms (free dışında zorunlu; geçmiş zaman = bitmiş). source: 'billing' → user.subscription,
+   * 'admin' → user.grant. İkisi ayrı durur: satın alma, iptal ya da iade yönetici atamasını silmez; planOf iyisini seçer.
    * Dönüş: kullanıcı.
    */
   function applySubscription({ email, userId, plan, until, source = 'admin' }) {
@@ -212,8 +213,12 @@ export function createEntitlements(ctx) {
     if (!user) throw new HttpError(404, 'not_found', 'Kullanıcı yok');
     if (!isPlan(plan) || plan === 'trial' || plan === 'team') throw new HttpError(400, 'invalid_plan');
     const subscription = plan === 'free' ? null : { plan, until: parseUntil(until), source: source === 'billing' ? 'billing' : 'admin' };
-    applyPlanChange([user.id], () => { user.subscription = subscription; });
-    ctx.audit.append('subscription.applied', { actor: user.id, details: { plan, until: user.subscription?.until ?? null, source } });
+    applyPlanChange([user.id], () => {
+      // eski kayıt: yönetici ataması subscription alanında duruyordu
+      if (user.subscription && user.subscription.source !== 'billing') { user.grant ??= user.subscription; user.subscription = null; }
+      user[source === 'billing' ? 'subscription' : 'grant'] = subscription;
+    });
+    ctx.audit.append('subscription.applied', { actor: user.id, details: { plan, until: subscription?.until ?? null, source } });
     ctx.store.persist(ctx.audit);
     return user;
   }

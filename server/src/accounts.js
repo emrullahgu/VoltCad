@@ -123,7 +123,7 @@ export async function register(ctx, req) {
     Object.assign(user, structuredClone(pending), { pendingAt: ctx.now() });
   } else {
     const id = newId('u_');
-    user = ctx.store.put('users', id, { id, email, emailVerified: false, createdAt: ctx.now(), pendingAt: ctx.now(), mfa: emptyMfa(), subscription: null, trial: null, ...structuredClone(pending) });
+    user = ctx.store.put('users', id, { id, email, emailVerified: false, createdAt: ctx.now(), pendingAt: ctx.now(), mfa: emptyMfa(), subscription: null, grant: null, trial: null, ...structuredClone(pending) });
   }
   if (mailAllowed(ctx, email)) sendVerification(ctx, user, pending);
   ctx.audit.append(existing ? 'account.register_again' : 'account.register', { actor: user.id, ip: req.ip });
@@ -159,7 +159,7 @@ export async function resendVerification(ctx, req) {
 export function purgeUnverified(ctx) {
   let n = 0;
   for (const [id, u] of ctx.store.t.users) {
-    if (u.emailVerified || u.subscription || (u.pendingAt ?? u.createdAt) > ctx.now() - UNVERIFIED_TTL) continue;
+    if (u.emailVerified || u.subscription || u.grant || (u.pendingAt ?? u.createdAt) > ctx.now() - UNVERIFIED_TTL) continue;
     removeUser(ctx, u, 'unverified_expired');
     n++;
   }
@@ -336,7 +336,7 @@ export function teamOf(ctx, userId) {
 
 export function planOf(ctx, user) {
   const tm = teamOf(ctx, user.id);
-  return effectivePlan({ subscription: user.subscription, team: tm && tm.active ? { until: tm.team.until, role: tm.role } : null, trial: user.trial }, ctx.now());
+  return effectivePlan({ subscription: user.subscription, grant: user.grant, team: tm && tm.active ? { until: tm.team.until, role: tm.role } : null, trial: user.trial }, ctx.now());
 }
 
 export function me(ctx, req) {
@@ -363,7 +363,7 @@ export async function exportData(ctx, req) {
   return { body: {
     format: 'voltcad.account-export/1', exported_at: new Date(ctx.now()).toISOString(),
     account: { id: user.id, email: user.email, email_verified: user.emailVerified, name: user.name, created_at: user.createdAt, mfa_enabled: user.mfa.enabled, consents: user.consents, legal: user.legal || [] },
-    subscription: user.subscription, trial: user.trial,
+    subscription: user.subscription, grant: user.grant ?? null, trial: user.trial,
     team: tm ? { id: tm.team.id, name: tm.team.name, role: tm.role } : null,
     billing, devices,
     sessions: ctx.store.filter('refreshTokens', (r) => r.user === user.id && !r.used).map((r) => ({ client: r.client, created_at: r.createdAt, expires_at: r.exp })),

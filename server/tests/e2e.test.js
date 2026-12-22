@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { startWorld, acceptAll, BUYER, DAY } from './_world.js';
 import { req, signupLegal, signupBoxes, lastMail } from './_helpers.js';
+import { planOf } from '../src/accounts.js';
 import { purchase } from '../../src/license/purchase.js';
 import { peekClaims } from '../../src/license/token.js';
 
@@ -273,7 +274,8 @@ test('köprü: yönetici ataması ezilmez; gecikmiş ödemede 7 gün; koltuk aza
     await buyAs(w, c, { plan: 'standard', interval: 'monthly', currency: 'USD' });
     const p = await w.paddlePay({ months: 1 });
     const u = s.ctx.store.userByEmail(c.email);
-    assert.deepEqual([u.subscription.plan, u.subscription.source], ['pro', 'admin']);
+    assert.deepEqual([u.grant.plan, u.grant.source, u.subscription.plan, planOf(s.ctx, u).plan], ['pro', 'admin', 'standard', 'pro']);
+    u.grant = null;
     u.subscription = null;
     await w.bridge.reconcile();
     assert.equal(u.subscription.plan, 'standard', 'kaçırılan değişiklik yakalanır');
@@ -293,10 +295,105 @@ test('köprü: yönetici ataması ezilmez; gecikmiş ödemede 7 gün; koltuk aza
     ts.current_billing_period = { ...ts.current_billing_period, ends_at: new Date(tp.end + 30 * DAY).toISOString() };
     await w.paddleHook('subscription.updated', ts);
     assert.deepEqual([team.seats, team.until, Object.keys(team.members).length], [4, tp.end + 31 * DAY, 4]);
+    delete team.members.c;
+    await w.bridge.reconcile();
+    assert.equal(team.seats, 3, 'üye ayrılınca ödenen koltuğa iner');
     assert.ok(s.ctx.audit.list().some((x) => x.type === 'billing.seats_below_members'));
 
     assert.equal((await req(s.base, 'GET', '/billing/me')).status, 401);
     assert.equal((await req(s.base, 'POST', '/billing/jobs/run', { token: c.api.session.access, body: {} })).status, 403);
     assert.equal((await req(s.base, 'POST', '/billing/jobs/run', { token: 'admin-test-token', body: {} })).status, 200);
+  } finally { await w.close(); }
+});
+
+test('köprü: yönetici ataması eşit ve düşük kademede de satın alma + iptalden sonra durur', async () => {
+  for (const [grant, during] of [['pro', 'pro'], ['edu', 'pro'], ['standard', 'pro']]) {
+    const w = await startWorld();
+    const { s, now } = w;
+    try {
+      const c = await w.client(`atama-${grant}@ornek.com`), until = now() + 800 * DAY;
+      const give = await req(s.base, 'POST', '/v1/admin/subscriptions', { token: 'admin-test-token', body: { userId: c.userId, plan: grant, until } });
+      assert.deepEqual(give.json.subscription, { plan: grant, until, source: 'admin' });
+      await buyAs(w, c, { plan: 'pro', interval: 'yearly', currency: 'USD' });
+      const p = await w.paddlePay();
+      const u = s.ctx.store.userByEmail(c.email), plan = () => { const e = planOf(s.ctx, u); return [e.plan, e.until]; };
+      // edu filigranlıdır: ödeyen kullanıcı Pro'yu filigransız kullanır
+      assert.deepEqual(plan(), [during, grant === 'pro' ? until : p.end + DAY], grant);
+      const [sub] = (await c.api.billingMe()).subscriptions;
+      await c.api.billingCancel(sub.id);
+      now.set(p.end + 60000);
+      await w.billing.service.runDueJobs();
+      await w.bridge.reconcile();
+      assert.equal(u.subscription, null);
+      assert.deepEqual(plan(), [grant, until], grant);
+    } finally { await w.close(); }
+  }
+});
+
+test('köprü: ekipte yönetici ataması biten ya da süren ödemeyle kısalmaz; ödeme düşünce koltuk eski hakta kalmaz', async () => {
+  const w = await startWorld();
+  const { s, now } = w;
+  try {
+    const o = await w.client('ekip-atama@ornek.com');
+    const { id } = await o.api.createTeam('Atama');
+    const team = s.ctx.store.get('teams', id), state = () => [team.seats, team.until];
+    const give = (seats, until) => req(s.base, 'POST', `/v1/admin/teams/${id}/subscription`, { token: 'admin-test-token', body: { seats, until } });
+    await buyAs(w, o, { plan: 'team', interval: 'yearly', currency: 'USD', seats: 50 });
+    const p = await w.paddlePay(), ps = w.providers.subs.get(p.id);
+    assert.deepEqual(state(), [50, p.end + DAY]);
+    for (const m of ['a', 'b', 'c']) team.members[m] = 'member';
+    ps.items[0].quantity = 3;
+    await w.paddleHook('subscription.updated', ps);
+    assert.deepEqual(state(), [4, p.end + DAY], 'koltuk üye sayısına iner, 50 kalmaz');
+    await assert.rejects(o.api.invite(id, { email: 'yeni@ornek.com', role: 'member' }), (e) => e.error === 'no_seats');
+
+    // süren ödeme + kısa ama büyük atama: atama sürerken koltuk, bitince ödenen koltuk
+    const short = now() + 30 * DAY;
+    assert.equal((await give(10, short)).json.seats, 10);
+    await w.bridge.reconcile();
+    assert.deepEqual(state(), [10, p.end + DAY]);
+    now.set(short + 60000);
+    await w.bridge.reconcile();
+    assert.deepEqual(state(), [4, p.end + DAY]);
+
+    // ödeme biter → atama → eşitleme atamaya dokunmaz
+    ps.status = 'canceled';
+    await w.paddleHook('subscription.canceled', ps);
+    assert.ok(team.until <= now());
+    const until = now() + 365 * DAY;
+    assert.equal((await give(10, until)).status, 200);
+    const audits = () => s.ctx.audit.list().filter((x) => x.type === 'team.subscription').length, n = audits();
+    await w.bridge.reconcile();
+    await w.bridge.reconcile();
+    assert.deepEqual([...state(), audits()], [10, until, n]);
+
+    // atama sürerken alınan ve biten yeni abonelik atamayı geri bırakır
+    await buyAs(w, await w.signedIn(o.email, o.password), { plan: 'team', interval: 'yearly', currency: 'USD', seats: 20 }); // ilk oturumun süresi doldu
+    const q = await w.paddlePay(), qs = w.providers.subs.get(q.id);
+    assert.deepEqual(state(), [20, Math.max(until, q.end + DAY)]);
+    qs.status = 'canceled';
+    await w.paddleHook('subscription.canceled', qs);
+    assert.deepEqual(state(), [10, until]);
+    // yöneticinin bitirdiği atama kapanır
+    await give(10, now() - 1);
+    assert.ok(team.until <= now());
+  } finally { await w.close(); }
+});
+
+test('köprü: iyzico PENDING ve siparişsiz abonelik ödeme görülene kadar yetki vermez', async () => {
+  const w = await startWorld();
+  const { s } = w;
+  try {
+    const c = await w.client('bekleyen@ornek.com');
+    const r = await buyAs(w, c, { plan: 'standard', interval: 'monthly', currency: 'TRY' });
+    w.providers.state.pending = true;
+    assert.equal((await w.iyzicoPay(r.checkout.token)).status, 200);
+    const u = s.ctx.store.userByEmail(c.email);
+    assert.equal(u.subscription, null);
+    assert.equal((await c.api.billingMe()).subscriptions[0].pendingPayment, true);
+    const rec = [...w.providers.iyzico.values()][0];
+    Object.assign(rec, { subscriptionStatus: 'ACTIVE', orders: rec.later });
+    await w.billing.service.runDueJobs();
+    assert.deepEqual([u.subscription.plan, u.subscription.until], ['standard', rec.orders[0].endPeriod + DAY]);
   } finally { await w.close(); }
 });

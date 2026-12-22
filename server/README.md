@@ -119,9 +119,12 @@ setInterval(() => billing.service.runDueJobs().then(bridge.reconcile), 3_600_000
 - Abonelik değişince kullanıcının bütün abonelikleri yeniden okunur ve `applySubscription` / `applyTeamSubscription` çağrılır.
   `until` pozitif milisaniyedir: süren abonelikte dönem sonu + 1 gün (gecikmiş yenileme bildirimi için), dönem sonu iptalinde
   tam dönem sonu, gecikmiş ödemede 7 gün. Biten ekip aboneliğinde geçmiş bir an gönderilir.
-- Yöneticinin elle verdiği daha yüksek kademe (ör. Eğitim) ödeme birimince ezilmez.
+- Yöneticinin elle verdiği kademe (`user.grant`) ve ekip ataması (`team.grant`) satın alınandan ayrı saklanır: satın alma, iptal
+  ya da iade onları silmez. Kişisel kademede iyi olan, ekipte uzun süre ve büyük koltuk sayısı geçerlidir.
+- iyzico aboneliği ilk başarılı siparişe kadar yetki vermez (`pendingPayment`); saatlik iş durumu yeniden okur.
 - Team aboneliği yalnız ekip sahibine satılır (`E_TEAM_REQUIRED`) ve ilk uygulamada o ekibe bağlanır; sahiplik devri bağı bozmaz.
-  Sağlayıcıda koltuk üye sayısının altına indirilirse üye atılmaz, denetime `billing.seats_below_members` yazılır.
+  Sağlayıcıda koltuk üye sayısının altına indirilirse üye atılmaz, koltuk üye sayısında kalır (yeni davet açılmaz),
+  denetime `billing.seats_below_members` yazılır.
 - Kaçırılan değişikliği `bridge.reconcile()` açılışta ve saatte bir yakalar.
 - Hesap silinince süren aboneliğin yenilenmesi durdurulur (dönem sonu iptali). Kendiliğinden iade yapılmaz. Silmeden sonra
   tamamlanan bir ödeme görülürse o aboneliğin yenilenmesi de durdurulur.
