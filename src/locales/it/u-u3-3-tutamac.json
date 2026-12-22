@@ -1,0 +1,69 @@
+{
+  "Uzunluğu değiştir": "Modifica lunghezza",
+  "Yarıçapı belirtin": "Specificare il raggio",
+  "Uydurma noktası ekle": "Aggiungi punto di adattamento",
+  "Yeni uydurma noktasını belirtin": "Specificare il nuovo punto di adattamento",
+  "Uydurma noktasını sil": "Rimuovi punto di adattamento",
+  "Denetim noktalarını göster": "Mostra vertici di controllo",
+  "Uydurma noktalarını göster": "Mostra punti di adattamento",
+  "Nesne kilitli katmanda: tutamaçla değiştirilemez": "L'oggetto è su un layer bloccato: non può essere modificato con i grip",
+  "Köşeyi böl (biçim korunur)": "Affina vertici (forma mantenuta)",
+  "En az 2 uydurma noktası kalmalı": "Devono rimanere almeno 2 punti di adattamento",
+  "Bu derece için denetim noktası sayısı en azda": "Numero minimo di vertici di controllo già raggiunto per questo grado",
+  "Tutamaçlar: 0 gizli, 1 açık, 2 açık ve polyline parçalarının ortasında da": "Grip: 0 nascosti, 1 visualizzati, 2 visualizzati, con grip anche a metà dei segmenti di polilinea",
+  "Tutamaç kutusunun boyu (piksel, merkezden kenara)": "Dimensione della casella del grip (pixel, dal centro al bordo)",
+  "Seçilmemiş tutamacın rengi (ACI)": "Colore dei grip non selezionati (ACI)",
+  "Sıcak (seçili) tutamacın rengi (ACI)": "Colore dei grip caldi (selezionati) (ACI)",
+  "İmleç altındaki tutamacın rengi (ACI)": "Colore del grip sotto il cursore (ACI)",
+  "Tutamaç çerçevesinin rengi (ACI)": "Colore del contorno dei grip (ACI)",
+  "Seçimde bundan çok nesne varsa tutamaç gösterilmez (0: sınır yok)": "I grip sono nascosti se la selezione contiene più oggetti di questo valore (0: nessun limite)",
+  "Çok işlevli tutamaç (bit maskesi): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "Grip multifunzionali (maschera di bit): 1 scorri le opzioni con Ctrl, 2 menu al passaggio del cursore",
+  "Tutamaç: esnet": "Grip: stira",
+  "Tutamaç seçeneği uygulanamadı": "Impossibile applicare l'opzione del grip",
+  "Esnetme noktasını belirtin": "Specificare il punto di stiramento",
+  "Taşıma noktasını belirtin": "Specificare il punto di spostamento",
+  "Tutamaç: taşı": "Grip: sposta",
+  "Tutamaç: döndür": "Grip: ruota",
+  "Tutamaç: ölçekle": "Grip: scala",
+  "Tutamaç: aynala": "Grip: specchio",
+  "** {mode} (çoklu) **": "** {mode} (multipla) **",
+  "{n}. kopya oluşturuldu — Enter: bitir": {
+    "one": "Copia {n} creata — Invio: termina",
+    "many": "Copia {n} creata — Invio: termina",
+    "other": "Copia {n} creata — Invio: termina"
+  },
+  "{label} (kopya)": "{label} (copia)",
+  "Bu tutamaç işleminde geri alınacak adım yok": "Nessun passaggio da annullare in questa operazione con grip",
+  "Referans açısını belirtin": "Specificare l'angolo di riferimento",
+  "Uygulamak için tıklayın": "Fare clic per applicare",
+  "{n} kopya oluşturuldu": {
+    "one": "{n} copia creata",
+    "many": "{n} copie create",
+    "other": "{n} copie create"
+  },
+  "{n} nesne esnetildi — geri almak için Ctrl+Z": {
+    "one": "{n} oggetto stirato — Ctrl+Z per annullare",
+    "many": "{n} oggetti stirati — Ctrl+Z per annullare",
+    "other": "{n} oggetti stirati — Ctrl+Z per annullare"
+  },
+  "{n} nesne taşındı — geri almak için Ctrl+Z": {
+    "one": "{n} oggetto spostato — Ctrl+Z per annullare",
+    "many": "{n} oggetti spostati — Ctrl+Z per annullare",
+    "other": "{n} oggetti spostati — Ctrl+Z per annullare"
+  },
+  "{n} nesne döndürüldü — geri almak için Ctrl+Z": {
+    "one": "{n} oggetto ruotato — Ctrl+Z per annullare",
+    "many": "{n} oggetti ruotati — Ctrl+Z per annullare",
+    "other": "{n} oggetti ruotati — Ctrl+Z per annullare"
+  },
+  "{n} nesne ölçeklendi — geri almak için Ctrl+Z": {
+    "one": "{n} oggetto scalato — Ctrl+Z per annullare",
+    "many": "{n} oggetti scalati — Ctrl+Z per annullare",
+    "other": "{n} oggetti scalati — Ctrl+Z per annullare"
+  },
+  "{n} nesne aynalandı — geri almak için Ctrl+Z": {
+    "one": "{n} oggetto specchiato — Ctrl+Z per annullare",
+    "many": "{n} oggetti specchiati — Ctrl+Z per annullare",
+    "other": "{n} oggetti specchiati — Ctrl+Z per annullare"
+  }
+}
