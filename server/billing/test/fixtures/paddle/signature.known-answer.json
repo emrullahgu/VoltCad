@@ -1,0 +1,7 @@
+{
+  "note": "Kendi ürettiğimiz bilinen-yanıt örneği: sır gerçek değil. h1 = HMAC-SHA256(secret, ts + \":\" + rawBody)",
+  "secret": "pdl_ntfset_vctest_not_a_real_secret",
+  "ts": 1799575200,
+  "rawBody": "{\"event_id\":\"evt_kat\",\"event_type\":\"subscription.updated\",\"occurred_at\":\"2027-01-10T10:00:00.000Z\",\"data\":{\"id\":\"sub_kat\",\"status\":\"active\"}}",
+  "header": "ts=1799575200;h1=2739fb957577bea0fe37d6e56b92f7b06711e557d39c08686b5f109a60bec29d"
+}

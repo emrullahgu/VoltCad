@@ -1,0 +1,7 @@
+{
+  "note": "Kendi ürettiğimiz bilinen-yanıt örneği: anahtar gerçek değil. İmza = HMAC-SHA256(secretKey, merchantId + secretKey + iyziEventType + subscriptionReferenceCode + orderReferenceCode + customerReferenceCode)",
+  "secretKey": "sandbox-vctest-secret-key-not-real",
+  "merchantId": "10000001",
+  "fixture": "subscription.order.success.json",
+  "signature": "88b3071c9b4bf1df507f90c21a92287c99976d266f581b2cfb1bc6200be22f45"
+}
