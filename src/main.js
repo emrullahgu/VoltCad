@@ -4,11 +4,11 @@ import { Editor, fmt, COMMANDS, newId as newEntityId } from './editor.js';
 import { writeDxf } from './dxfwriter.js';
 import { writeDxf2004 } from './dxf2004.js';
 import { exportSvg, renderImage, printCanvas } from './exporters.js';
-import { ACI, setLayerColor } from './colors.js';
+import { ACI } from './colors.js';
 import { cleanMText } from './geometry.js';
 import { DOWNLOAD_URL } from './config.js';
 import { SYMBOLS, symbolSvg, countBlocks, SYMBOL_LAYERS, ensureSymbolBlock, DYNAMIC_SYMBOLS, ensureDynamicSymbol, makeVisibilityBlock } from './symbols.js';
-import { tess, LW_TABLE, translate } from './geometry.js';
+import { tess, translate } from './geometry.js';
 import { unitToMeter } from './calc.js';
 import { piecesOf } from './modify.js';
 import { lumenCalc, LUX_PRESETS } from './lighting.js';
@@ -1577,6 +1577,7 @@ for (const t of EXT.tabs) {
 /** Sekme / palet içeriğini çizer (Ü5.1: dock yöneticisi palet görünür olunca çağırır) */
 function renderTab(name) {
   { const xt = EXT.tabs.find((t) => 'x-' + t.key === name); if (xt) xt.render($('#tab-' + name)); }
+  if (name === 'layers') renderLayers();
   if (name === 'lisp') renderLisp();
   if (name === 'symbols') renderSymbols();
   if (name === 'calc') renderCalc();
@@ -1589,87 +1590,9 @@ function showTab(name) {
   if (window.matchMedia('(max-width: 900px)').matches) $('#panel').classList.add('open');
 }
 
-// Katmanlar
-let layerFilter = '';
-function layerCounts() { const c = new Map(); for (const it of doc.items.values()) c.set(it.e.layer, (c.get(it.e.layer) || 0) + 1); return c; }
-function renderLayerCounts() { const c = layerCounts(); document.querySelectorAll('.layer').forEach((r) => { const el = r.querySelector('.cnt'); if (el) el.textContent = c.get(r.dataset.name) || ''; }); }
-function renderLayers() {
-  const box = $('#tab-layers');
-  const counts = layerCounts();
-  const filter = h('input', { placeholder: t('Katman ara…'), value: layerFilter, oninput: (e) => { layerFilter = e.target.value; renderList(); } });
-  const newBtn = h('button', { class: 'btn small', onclick: async () => {
-    const res = await openDlg((f, resolve, close) => {
-      const n = h('input', { autofocus: true, placeholder: t('Katman adı') });
-      const c = h('input', { type: 'color', value: '#ff0000' });
-      f.append(h('h2', {}, t('Yeni katman')), n, h('label', { class: 'chk' }, t('Renk '), c), h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
-        h('button', { class: 'btn primary', type: 'submit', onclick: (e) => { e.preventDefault(); resolve({ name: n.value.trim(), color: c.value }); close(); } }, t('Oluştur'))));
-    });
-    if (res?.name) { doc.addLayer(res.name, res.color); editor.currentLayer = res.name; renderLayers(); }
-  } }, t('+ Yeni'));
-  const list = h('div');
-  const allOn = h('button', { class: 'btn small', onclick: () => { for (const L of doc.layers.values()) { L.off = false; L.frozen = false; } renderLayers(); renderer.request(); } }, t('Tümünü aç'));
-  const isolate = h('button', { class: 'btn small', title: t('Seçili nesnelerin katmanları dışındakileri kapatır'), onclick: () => {
-    const keep = new Set([...editor.sel].map((id) => doc.items.get(id)?.e.layer));
-    if (!keep.size) { toast(t('Önce nesne seçin'), true); return; }
-    for (const L of doc.layers.values()) L.off = !keep.has(L.name);
-    renderLayers(); renderer.request();
-  } }, t('İzole et'));
-  function renderList() {
-    list.replaceChildren();
-    const names = [...doc.layers.keys()].sort((a, b) => a.localeCompare(b, 'tr', { numeric: true }));
-    for (const name of names) {
-      if (layerFilter && !name.toLocaleLowerCase('tr').includes(layerFilter.toLocaleLowerCase('tr'))) continue;
-      const L = doc.layers.get(name);
-      if (EXT.layerPanel?.some((p) => p.filter && !p.filter(L, lctx))) continue;
-      const color = h('input', { type: 'color', value: L.color === '#000000' ? '#000000' : L.color, class: 'swatch', title: t('Katman rengi'), oninput: (e) => { setLayerColor(L, e.target.value); renderer.request(); doc.dirty = true; updateTitle(); } });
-      list.append(h('div', { class: 'layer' + (L.off || L.frozen ? ' off' : '') + (editor.currentLayer === name ? ' current' : ''), 'data-name': name },
-        h('button', { class: 'lbtn' + (!L.off && !L.frozen ? ' on' : ''), title: t('Görünürlük'), html: !L.off && !L.frozen ? ICON.eye : ICON.eyeOff, onclick: () => { const vis = !L.off && !L.frozen; L.off = vis; if (!vis) L.frozen = false; for (const id of [...editor.sel]) if (doc.items.get(id)?.e.layer === name && L.off) editor.sel.delete(id); renderList(); renderer.request(); } }),
-        h('button', { class: 'lbtn' + (L.locked ? ' on' : ''), title: t('Kilit'), html: L.locked ? ICON.lock : ICON.unlock, onclick: () => { L.locked = !L.locked; renderList(); renderer.requestOverlay(); } }),
-        color,
-        h('span', { class: 'name', title: t('Tık: geçerli katman — çift tık: ayarlar (ad, renk, çizgi tipi, kalınlık, saydamlık)'), onclick: () => { editor.currentLayer = name; renderList(); toast(t('Geçerli katman: {name}', { name })); }, ondblclick: () => layerDialog(name) }, name + (L.transparency ? ` (%${L.transparency})` : '')),
-        h('span', { class: 'cnt' }, counts.get(name) || '')));
-    }
-  }
-  const lctx = { doc, counts, refresh: () => renderList() };
-  renderList();
-  box.replaceChildren(h('div', { class: 'layer-tools' }, filter, newBtn), h('div', { class: 'layer-tools' }, allOn, isolate), ...(EXT.layerPanel || []).map((p) => p.render?.(lctx)).filter(Boolean), list,
-    h('p', { class: 'muted', style: 'font-size:11px' }, t('Ada tıklayınca geçerli katman olur. Göz: aç/kapa, kilit: seçilemez.')));
-}
-
-// ---------- Katman ayarları (renk, çizgi tipi, kalınlık, saydamlık, yeniden adlandırma) ----------
-function layerDialog(name) {
-  const L = doc.layers.get(name);
-  if (!L) return;
-  openDlg((f, resolve, close) => {
-    const nm = h('input', { value: L.name, disabled: name === '0' });
-    const col = h('input', { type: 'color', value: L.color === '#000000' ? '#000000' : L.color });
-    const lt = h('select', {}, ...['CONTINUOUS', ...[...doc.ltypes.keys()].filter((k) => k !== 'CONTINUOUS').sort()].map((k) => h('option', { value: k, selected: (L.lt || 'CONTINUOUS') === k }, k)));
-    const lw = h('select', {}, h('option', { value: '', selected: L.lw == null }, t('Varsayılan')), ...LW_TABLE.map((v) => h('option', { value: String(v), selected: L.lw === v }, (v / 100).toFixed(2) + ' mm')));
-    const tr = h('input', { type: 'range', min: '0', max: '90', step: '5', value: String(L.transparency || 0) });
-    const trv = h('span', { class: 'muted' }, `%${L.transparency || 0}`);
-    tr.addEventListener('input', () => { trv.textContent = `%${tr.value}`; });
-    const ok = () => {
-      if (col.value.toLowerCase() !== String(L.color).toLowerCase()) setLayerColor(L, col.value); L.lt = lt.value === 'CONTINUOUS' ? '' : lt.value; L.lw = lw.value === '' ? null : +lw.value; L.transparency = +tr.value;
-      const nn = nm.value.trim();
-      if (nn && nn !== name) {
-        if (doc.layers.has(nn)) { toast(t('Bu adda katman var'), true); return; }
-        const ids = [...doc.items.entries()].filter(([, it]) => it.e.layer === name).map(([id]) => id);
-        const entries = [...doc.layers.entries()].map(([k, v]) => (k === name ? [nn, { ...v, name: nn }] : [k, v]));
-        doc.layers.clear(); for (const [k, v] of entries) doc.layers.set(k, v);
-        if (editor.currentLayer === name) editor.currentLayer = nn;
-        doc.modifyIds(t('Katman adı: {name} → {nn}', { name, nn }), ids, (e) => { e.layer = nn; });
-        for (const fn of EXT.layerRename || []) { try { fn(doc, name, nn); } catch (err) { console.warn('Eklenti katman adı kancası hatası', err); } }
-      }
-      doc.dirty = true; renderer.request(); renderLayers(); updateTitle();
-      resolve(true); close();
-    };
-    f.append(h('h2', {}, t('Katman: {name}', { name })), h('label', {}, t('Ad'), nm),
-      h('div', { class: 'row' }, h('label', {}, t('Renk'), col), h('label', {}, t('Çizgi tipi'), lt), h('label', {}, t('Kalınlık'), lw)),
-      h('label', {}, t('Saydamlık '), trv, tr),
-      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Uygula'))));
-  });
-}
+// Katmanlar: palet src/ext/layerpalette.js'te (registerLayersPalette, Ü5.3)
+function renderLayerCounts() { EXT.layersPalette?.counts(); }
+function renderLayers() { EXT.layersPalette?.render($('#tab-layers')); }
 
 // Özellikler
 const R2D = 180 / Math.PI;

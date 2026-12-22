@@ -523,12 +523,14 @@ export function restoreLayers(layers, snap) {
  * arama kutusu, "Tümünü aç", "İzole et" (yalnız görünürlük) ve etkileşimsiz alan. Engellenen: kilit, renk, çift
  * tıkla katman ayarları (ad, renk, çizgi tipi, kalınlık, saydamlık), "+ Yeni", eklenti panelleri (katman durumu
  * uygula, filtre yöneticisi…) ve sınıflanmamış her denetim.
- * @param {{role: 'eye'|'name'|'search'|'showAll'|'isolate'|'none'|'other', type: string}} o
+ * Rol satırdaki / düğmedeki data-lprole özniteliğinden okunur (src/ext/layerpalette.js); 'select': satır seçimi ve
+ * geçerli katman yapma (çift tık), sıralama, süzgeç seçimi.
+ * @param {{role: 'select'|'eye'|'name'|'search'|'showAll'|'isolate'|'none'|'other', type: string}} o
  * @returns {boolean}
  */
 export function layerPanelDecision({ role = 'other', type = 'click' } = {}) {
   if (role === 'none') return true;
-  if (role === 'search') return true;
+  if (role === 'search' || role === 'select') return true;
   if (role === 'eye' || role === 'showAll' || role === 'isolate') return type !== 'dblclick';
   if (role === 'name') return type !== 'dblclick';
   return false;

@@ -14,8 +14,8 @@ export function numText(v, d = 4) {
   return fmtNum(r, 12);
 }
 
-/** Renk seçici: 255 ACI rengi + gerçek renk → 0–256 | '#rrggbb' | null */
-export function pickColor(H, cur = 256) {
+/** Renk seçici: 255 ACI rengi + gerçek renk → 0–256 | '#rrggbb' | null. special: ByLayer/ByBlock düğmeleri (katman renginde yok) */
+export function pickColor(H, cur = 256, { special = true } = {}) {
   const { h } = H;
   return H.openDlg((f, resolve, close) => {
     const done = (v) => { resolve(v); close(); };
@@ -25,7 +25,7 @@ export function pickColor(H, cur = 256) {
       h('div', { style: 'display:grid;grid-template-columns:repeat(24,1fr);gap:1px' }, ...Array.from({ length: 240 }, (_, i) => cell(i + 10))),
       h('div', { style: 'display:grid;grid-template-columns:repeat(24,1fr);gap:1px' }, ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 250, 251, 252, 253, 254, 255].map(cell)),
       h('div', { class: 'row' }, h('label', {}, t('Gerçek renk'), tc), h('button', { class: 'btn small', type: 'button', onclick: () => done(tc.value) }, t('Gerçek rengi kullan'))),
-      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => done(0) }, 'ByBlock'), h('button', { class: 'btn', type: 'button', onclick: () => done(256) }, 'ByLayer'),
+      h('div', { class: 'actions' }, ...(special ? [h('button', { class: 'btn', type: 'button', onclick: () => done(0) }, 'ByBlock'), h('button', { class: 'btn', type: 'button', onclick: () => done(256) }, 'ByLayer')] : []),
         h('button', { class: 'btn', type: 'button', onclick: () => done(null) }, t('İptal'))));
   });
 }

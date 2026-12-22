@@ -8,7 +8,8 @@
 //   REDRAW (R) · REDRAWALL (RA) · REGENALL (REA)
 //   UNDEFINE · REDEFINE   yerleşik komutu gizler / geri getirir (".KOMUT" ile yine çalışır; yalnız bu oturum)
 //   REINIT                acad.pgp tablosunu kayıttan yeniden yükler
-import { registerCommand, registerAction, registerTool, getHost, registry } from '../ext-api.js';
+import { rename } from './layerpalette.js';
+import { registerCommand, registerAction, registerTool, getHost } from '../ext-api.js';
 import { t, tn, getLang } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
 import { ACI } from '../colors.js';
@@ -323,17 +324,7 @@ export function layerClTool(ed) {
     const text = [t('Geçerli katman: "{name}"', { name: ed.currentLayer }), '', ...rows].join('\n');
     if (ed.app?.showText) ed.app.showText(t('Katman listesi'), text); else msg(rows.join(' | '));
   };
-  const renameLayer = (old, nn) => {
-    const d = doc();
-    if (!nn || d.layers.has(nn)) { msg(t('Bu adda katman var'), true); return; }
-    const entries = [...d.layers.entries()].map(([k, v]) => (k === old ? [nn, { ...v, name: nn }] : [k, v]));
-    d.layers.clear(); for (const [k, v] of entries) d.layers.set(k, v);
-    if (ed.currentLayer === old) ed.currentLayer = nn;
-    const ids = [...d.items.entries()].filter(([, it]) => it.e.layer === old).map(([id]) => id);
-    if (ids.length) d.modifyIds(t('Katman adı: {name} → {nn}', { name: old, nn }), ids, (e) => { e.layer = nn; });
-    for (const fn of registry.layerRename || []) { try { fn(d, old, nn); } catch { /* yok say */ } }
-    refresh();
-  };
+  const renameLayer = (old, nn) => { if (rename(old, nn)) refresh(); }; // Ü5.3: paletle ortak (bloklar ve açılmamış paftalar dahil)
   z = promptTool(ed, { start(tool) { z = tool; main(); } });
   return z;
 }
