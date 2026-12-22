@@ -17,6 +17,7 @@ import { registerCommand, registerAction, registerInit, registerMenuItem, regist
 import { resolveCommand } from '../editor.js';
 import { resolveForReview } from '../review/mode.js';
 import { t, tn } from '../i18n.js';
+import { platform } from '../platform.js';
 import { resolveConfig } from '../license/keys.js';
 import { createLicenseManager, memoryStorage } from '../license/manager.js';
 import { createAccountApi, ApiError } from '../license/api.js';
@@ -201,8 +202,8 @@ async function fetchEntitlement({ activate = false } = {}) {
   return v;
 }
 function deviceName() {
-  const p = HAS_DOM ? String(navigator.userAgentData?.platform || navigator.platform || '') : '';
-  return (D0 ? t('Masaüstü') : t('Tarayıcı')) + (p ? ` (${p.slice(0, 30)})` : '');
+  const p = { win: 'Windows', mac: 'macOS', linux: 'Linux', ios: 'iOS', android: 'Android' }[platform()];
+  return (D0 ? t('Masaüstü') : t('Tarayıcı')) + (p ? ` (${p})` : '');
 }
 
 async function afterLogin() {

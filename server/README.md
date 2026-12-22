@@ -12,12 +12,13 @@ Ayrıntılı belge: `docs/features/hesap-yetki.md`.
 | Giriş | OAuth 2.1 yetkilendirme kodu + PKCE (yalnız S256), OpenID Connect (id_token EdDSA). Masaüstü RFC 8252 loopback (`http://127.0.0.1:{port}/callback`), web tam eşleşen yönlendirme. RFC 9207 `iss` yanıt parametresi. |
 | Belirteçler | Erişim belirteci opak (15 dk, sunucuda yalnız özeti). Yenileme belirteci her kullanımda döner; eskisi yeniden kullanılırsa aile iptal (RFC 9700). Kod ikinci kez kullanılırsa o koddan çıkan belirteçler iptal. RFC 7009 iptal uç noktası. |
 | Parola | Argon2id (Node ≥ 24.7 `crypto.argon2`, m=19 MiB, t=2, p=1), yoksa scrypt (N=2^17, r=8, p=1). Eski parametreli özet girişte yenilenir. |
-| MFA | TOTP (RFC 6238), tekrar koruması, 10 tek kullanımlık kurtarma kodu (özetle saklanır). |
-| Kötüye kullanım | IP / hesap / istemci başına jeton kovası; 15 dk içinde 10 hatalı girişte 15 dk kilit; hesap var/yok bilgisi sızdırılmaz. |
+| MFA | TOTP (RFC 6238), sır depoda AES-256-GCM ile şifreli (`VOLTCAD_DATA_KEY`), tekrar koruması, 10 tek kullanımlık kurtarma kodu (özetle saklanır). |
+| Kötüye kullanım | IP (IPv6'da /64) / hesap / istemci başına jeton kovası; 15 dk içinde 10 hatalı girişte 15 dk kilit; hesap var/yok bilgisi sızdırılmaz. |
 | E-posta | Doğrulama (24 saat), parola sıfırlama (1 saat), ekip daveti (7 gün). Belirteçler yalnız özetle saklanır. Gönderici arayüzü: `createOutboxMailer` (dış hizmete gitmez). |
 | Denetim kaydı | Yalnız eklenir, karma zinciri; gizli alanlar yazılmaz; IP /24 (IPv6 /48) kısaltılır; hesap silinince takma ad (zincir bozulmaz). |
 | KVKK | `GET /v1/account/export` (md. 11 b), `POST /v1/account/delete` (md. 7), ticari ileti onayı ayrı ve varsayılan kapalı. |
 | Yetki belirteci | JWS compact, `alg: EdDSA`, `typ: vc-ent+jwt`, `kid`; 24 saat çevrimiçi ömür, 14 gün çevrimdışı tolerans (`grace`), cihaz özeti (`dev`), plan, özellikler, sınırlar. |
+| Hizmet belirteci | `POST /v1/entitlements/service-token {audience, device}`: 10 dakika, `typ: vc-svc+jwt`, `aud: voltcad-storage`, talepler `plan, features, limits, team {id, role}, dev`. |
 | Cihaz | Koltuk başına etkin cihaz sınırı (Standard 2, Pro 3, Team 3, Deneme 2, Eğitim 2). Cihaz kaldırılınca belirteçleri iptal listesine girer. |
 | İptal listesi | `GET /v1/revocations`: imzalı (`typ: vc-revoc+jwt`), yalnız rastgele `jti` değerleri, 24 saat geçerli. |
 | Deneme | 30 gün, bir kez 14 gün uzatma, kart yok, doğrulanmış e-posta. |
@@ -32,7 +33,7 @@ Hesap: `POST /v1/accounts`, `/v1/accounts/verify`, `/v1/accounts/verify/resend`,
 `/v1/accounts/password/reset`, `GET /v1/me`, `POST /v1/mfa/totp/{enroll,confirm,disable}`, `GET /v1/account/export`,
 `POST /v1/account/delete`, `POST /v1/account/consents/marketing`.
 
-Yetki: `POST /v1/entitlements/activate`, `POST /v1/entitlements/refresh`, `GET /v1/devices`, `DELETE /v1/devices/:id`,
+Yetki: `POST /v1/entitlements/activate`, `POST /v1/entitlements/refresh`, `POST /v1/entitlements/service-token`, `GET /v1/devices`, `DELETE /v1/devices/:id`,
 `GET /v1/revocations`, `POST /v1/trial/start`, `POST /v1/trial/extend`.
 
 Ekip: `POST /v1/teams`, `GET /v1/teams/:id`, `POST /v1/teams/:id/invites`, `DELETE /v1/teams/:id/invites/:inviteId`,
@@ -52,7 +53,11 @@ node tools/genkey.mjs ent-2027-01       # anahtar üretimi (özel anahtarı KMS'
 ```
 
 Ortam değişkenleri: `VOLTCAD_ISSUER`, `VOLTCAD_ENT_KEYS`, `VOLTCAD_WEB_ORIGINS`, `VOLTCAD_WEB_REDIRECTS`, `VOLTCAD_ADMIN_TOKEN`,
-`VOLTCAD_DATA_FILE`, `VOLTCAD_PORT`, `VOLTCAD_TRUST_PROXY`, `VOLTCAD_SECURITY_CONTACT`. Gizli değerler yalnız ortamdan gelir.
+`VOLTCAD_DATA_FILE`, `VOLTCAD_DATA_KEY` (base64url 32 bayt; `VOLTCAD_DATA_FILE` varken zorunlu), `VOLTCAD_PORT`, `VOLTCAD_TRUST_PROXY`, `VOLTCAD_SECURITY_CONTACT`. Gizli değerler yalnız ortamdan gelir.
+
+`VOLTCAD_TRUST_PROXY=1` yalnız **tek** ters vekil arkasında açılır: istemci IP'si `X-Forwarded-For`'un son (vekilin eklediği)
+adresidir. `VOLTCAD_DATA_KEY` üretimi: `node -e "console.log(crypto.randomBytes(32).toString('base64url'))"`. Anahtar
+kaybolursa kullanıcılar iki adımlı doğrulamayı kurtarma koduyla geçemez (sır açılamaz); anahtarı kasada yedekleyin.
 
 ## Anahtar döndürme
 

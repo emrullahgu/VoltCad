@@ -49,6 +49,8 @@ gerilim düşümü ve kablo kesiti kilitlenmez. Kapı `editor.run`'ı sarar (inc
   tarayıcısında hesap sunucusunun `/oauth/authorize` sayfası açılır. Açılacak adresin kökeni, yolu, `redirect_uri` ve
   `code_challenge_method=S256` denetlenir; başka adres açılmaz. Parola uygulamaya hiç girilmez.
 - **Web:** aynı sekmede yönlendirme; PKCE doğrulayıcısı `sessionStorage`'da, dönüşte kod adres çubuğundan hemen silinir.
+- Tarayıcıda açık oturum varsa masaüstüne kod sessizce verilmez: kullanıcı "Bu hesapla devam et" ya da "Başka hesapla giriş"
+  seçer (RFC 8252 §8.6). Loopback dinleyicisi yalnız beklenen `state` değerini kabul eder.
 - `state` (CSRF) ve RFC 9207 `iss` denetlenir. Kod tek kullanımlık; yenileme belirteci her kullanımda döner, eskisi yeniden
   kullanılırsa sunucu bütün oturum ailesini kapatır.
 
@@ -69,6 +71,13 @@ donanım bilgisi okunmaz.
 
 Yenileme: belirteç kendiliğinden yenilenmez (her gönderimde çıkış kapısı önizlemesi açılacağı için). `HESAP → Yenile` ya da
 `LICAUTOREFRESH=1` (açılışta, yalnız süresi dolmuşsa). Çevrimdışı sınırına 3 gün kala uyarı verilir.
+
+Sınırların davranışı:
+- Deneme belirteci denemenin bittiği anı aşmaz; ücretli abonelikte 14 günlük tolerans abonelik bitişinden sonra da sürer.
+- İade ya da kademe düşüşünde sunucu eldeki belirteçleri iptal listesine ekler. İptal istemcide kalıcıdır (liste eskise de).
+- Cihaz sınırı her belirteçte denetlenir. Fazla cihaz varsa en önce etkinleştirilenler belirteç alır.
+- Sunucu başka VoltCAD hizmetleri için 10 dakikalık ayrı belirteç verir: `POST /v1/entitlements/service-token`
+  (`{audience: 'voltcad-storage', device}`), istemcide `createAccountApi().serviceToken`. Uzun ömürlü belirteç paylaşılmaz.
 
 ## Deneme
 30 gün, kart istenmez, doğrulanmış e-posta, hesap başına bir kez; bir kez 14 gün uzatılır (deneme sürerken ya da bittikten

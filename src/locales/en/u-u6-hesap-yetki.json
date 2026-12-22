@@ -26,7 +26,6 @@
   "Bu özellik için VoltCAD hesabınızla giriş yapın.": "Sign in with your VoltCAD account to use this feature.",
   "Bu özellik mevcut aboneliğinize dahil değil.": "This feature is not included in your current subscription.",
   "Yetki belirtecinin çevrimdışı süresi ({days} gün) doldu; internete bağlanıp yenileyin.": "The entitlement token's offline period ({days} days) has ended; connect to the internet and refresh it.",
-  "Bu cihazın yetkisi kaldırıldı.": "This device's entitlement has been removed.",
   "Yetki belirteci başka bir cihaza ait.": "The entitlement token belongs to another device.",
   "Sistem saati geri alınmış görünüyor; saati düzeltip yeniden deneyin.": "The system clock appears to have been set back; correct it and try again.",
   "Yetki belirteci doğrulanamadı.": "The entitlement token could not be verified.",
@@ -190,5 +189,8 @@
   "Giriş tamamlanamadı": "Sign-in could not be completed",
   "Giriş akışı bulunamadı": "Sign-in flow not found",
   "Giriş adresi geçersiz": "Invalid sign-in address",
-  "Giriş adresi hesap sunucusuyla eşleşmiyor": "The sign-in address does not match the account server"
+  "Giriş adresi hesap sunucusuyla eşleşmiyor": "The sign-in address does not match the account server",
+  "Bulut hizmeti için kısa ömürlü belirteç": "Short-lived token for the cloud service",
+  "Deneme süreniz bitti.": "Your trial has ended.",
+  "Bu cihazın yetkisi kaldırıldı ya da planınız değişti; HESAP penceresinden yenileyin.": "This device was deauthorized or your plan changed; refresh from the ACCOUNT window."
 }
