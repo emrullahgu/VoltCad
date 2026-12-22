@@ -1,0 +1,202 @@
+// Onaya göndermeden ön kontrol (Ü8A): ONKONTROL / PRECHECK. "Ön kontrol" sekmesi: profil seçimi, kontrol listesi (madde
+// durumu), bulgular (tıkla → nesneyi seç ve yakınlaş), PDF / CSV. ONKONTROLAYAR / PRECHECKSET: projeye özel profil ayarı.
+// Saf mantık: src/precheck.js · PDF: src/precheckreport.js · Belge: docs/features/precheck.md
+// ONKONTROL çizimi değiştirmez (inceleme modunda çalışır); seçilen profil uygulama tercihidir (tarayıcıda saklanır).
+// ONKONTROLAYAR proje verisine yazar (project.ext.precheck) — inceleme modunda yasaktır.
+import { registerCommand, registerAction, registerMenuItem, registerTab, getHost, getSysvar, extData } from '../ext-api.js';
+import { runPrecheck, customizeProfile, statusText, precheckCsv, PROFILES, PROFILE_IDS, CATEGORIES, catLabel, TB_LABELS } from '../precheck.js';
+import { buildPrecheckPdf } from '../precheckreport.js';
+import { resolveRefs, parseIgnoreStore, mergeIgnoreStores, newIgnoreStore } from '../rules.js';
+import { TB_TAGS } from '../titleblock.js';
+import { goTo } from './messages.js';
+import { docState } from './rules.js';
+import { t, tn } from '../i18n.js';
+
+const KEY = 'precheck';
+const PREF = 'voltcad.precheck';
+const H = () => getHost();
+const model = () => H()?.modelDoc || H()?.doc || null;
+const msg = (s, err = false) => { const h = H(); if (h?.app?.message) h.app.message(s, err); else h?.toast?.(s, err); };
+const docName = () => H()?.app?.fileName || model()?.name || '';
+const baseName = (s) => String(s || 'cizim').replace(/\.[^.]+$/, '') || 'cizim';
+
+/** Oturum durumu: son sonuç, süzgeç */
+export const PC = { res: null, ctx: null, filter: 'open', cat: '', profile: 'edas' };
+try { const o = JSON.parse(globalThis.localStorage?.getItem(PREF) || 'null'); if (PROFILE_IDS.includes(o?.profile)) PC.profile = o.profile; } catch { /* yok say */ }
+const savePref = () => { try { globalThis.localStorage?.setItem(PREF, JSON.stringify({ profile: PC.profile })); } catch { /* yok say */ } };
+
+/** Projeye özel profil ayarı (salt okunur erişim: yoksa boş nesne, proje verisine yazmaz) */
+function projectOverrides() {
+  const P = H()?.project?.();
+  const o = P?.ext?.[KEY];
+  return o && typeof o === 'object' ? o : {};
+}
+/** Etkin profil (temel + projeye özel ayar) */
+export function activeProfile() {
+  const ov = projectOverrides();
+  const base = PROFILE_IDS.includes(ov.base) ? ov.base : PC.profile;
+  return customizeProfile(base, ov.profiles?.[base] || null);
+}
+
+/** Ön kontrolü çalıştırır (çizimi değiştirmez) */
+export function runNow({ quiet = false } = {}) {
+  const h = H();
+  if (!h || !model()) return null;
+  const P = h.project?.() || null;
+  // yok sayılan kural bulguları (MESAJLAR): belge durumu + proje girdileri — salt okunur birleşim (proje verisine yazılmaz)
+  let ignored = null;
+  try {
+    ignored = mergeIgnoreStores(newIgnoreStore(), docState(model()).ignore);
+    const pi = P?.ext?.rules?.ignored;
+    if (pi && typeof pi === 'object') mergeIgnoreStores(ignored, parseIgnoreStore({ items: pi }));
+  } catch { ignored = null; }
+  const res = runPrecheck({ doc: model(), project: P ? { list: P.list || [], source: P.source || null, meta: P.meta || {} } : null, profile: activeProfile(), ignored }, { keepCtx: true });
+  PC.ctx = res.ctx; delete res.ctx;
+  PC.res = res;
+  if (!quiet) msg(`${t('Ön kontrol')}: ${statusText(res)}`, res.status === 'blocked');
+  refresh();
+  return res;
+}
+
+async function exportPdf() {
+  const res = PC.res || runNow({ quiet: true });
+  if (!res) return;
+  const P = H()?.project?.() || {};
+  const bytes = await buildPrecheckPdf(res, { project: P.meta?.project || baseName(docName()), file: docName(), user: getSysvar('LOGINNAME', '') || '' });
+  await H().saveBlob(`${baseName(docName())}_on_kontrol.pdf`, bytes, 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
+}
+async function exportCsv() {
+  const res = PC.res || runNow({ quiet: true });
+  if (!res) return;
+  await H().saveBlob(`${baseName(docName())}_on_kontrol.csv`, precheckCsv(res), 'text/csv;charset=utf-8', [{ name: 'CSV', extensions: ['csv'] }]);
+}
+
+/** Bulguya git: başvurular tembel tamamlanır (devre → yük sembolleri + güzergâh), sonra MESAJLAR ile aynı seç / yakınlaş */
+function goFinding(f) {
+  try { resolveRefs(f, PC.ctx?.rulesCtx?.() || null); } catch { /* başvuru yok */ }
+  try { goTo(f); } catch (err) { msg(err.message, true); }
+}
+
+// ---------------- sekme ----------------
+let panelEl = null;
+const visible = () => !!panelEl && panelEl.isConnected !== false;
+function refresh() { if (visible()) render(panelEl); }
+function showTab() {
+  const b = typeof document !== 'undefined' && document.querySelector(`.tab[data-tab="x-${KEY}"]`);
+  if (b) b.click(); else refresh();
+}
+const SEV_COLOR = { error: 'var(--danger, #d32f2f)', dimfail: '#c2410c', warning: '#e0a030', info: 'var(--muted, #888)', unchecked: '#7c6fd0' };
+const ST_TXT = () => ({ pass: t('uygun'), fail: t('hata'), warn: t('uyarı'), info: t('bilgi'), skip: t('uygulanmadı'), off: t('kapalı') });
+const ST_COLOR = { pass: '#2e9d4f', fail: 'var(--danger, #d32f2f)', warn: '#e0a030', info: 'var(--muted, #888)', skip: 'var(--muted, #888)', off: 'var(--muted, #888)' };
+
+function render(el) {
+  panelEl = el;
+  const h0 = H();
+  if (!h0) return;
+  const { h } = h0;
+  el.textContent = '';
+  const res = PC.res;
+  const prof = h('select', { title: t('Kontrol profili (uygulama tercihi)'), onchange: (e) => { PC.profile = e.target.value; savePref(); runNow({ quiet: true }); } },
+    ...PROFILE_IDS.map((id) => h('option', { value: id, selected: id === activeProfile().id }, t(PROFILES[id].name))));
+  const btn = (label, title, onclick, cls = 'btn small') => h('button', { class: cls, type: 'button', title, onclick }, label);
+  el.append(
+    h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px;margin-bottom:6px' }, prof,
+      btn(res ? t('Yeniden kontrol et') : t('Kontrol et'), 'ONKONTROL', () => runNow(), 'btn small primary'),
+      btn('PDF', t('Ön kontrol raporu (PDF)'), () => exportPdf().catch((err) => msg(err.message, true))),
+      btn('CSV', t('Bulgular (CSV)'), () => exportCsv().catch((err) => msg(err.message, true))),
+      btn(t('Ayarlar'), 'ONKONTROLAYAR', () => h0.editor.run('precheckset'))),
+    h('p', { class: 'muted', style: 'margin:0 0 6px' }, t(PROFILES[activeProfile().id]?.desc || '')));
+  if (!res) { el.append(h('p', { class: 'muted' }, t('Projeyi onaya göndermeden önce "Kontrol et" ile ön kontrolü çalıştırın.'))); return; }
+  el.append(h('div', { class: 'result', style: 'margin-top:0' }, h('b', { class: res.status === 'blocked' ? 'bad' : res.status === 'ready' ? 'ok' : '' }, statusText(res))));
+  // kontrol listesi
+  const ST = ST_TXT();
+  const list = h('table', { class: 'grid', style: 'width:100%' });
+  for (const cat of CATEGORIES) {
+    const cs = res.checks.filter((c) => c.cat === cat.id);
+    if (!cs.length) continue;
+    list.append(h('tr', {}, h('th', { colspan: '3', style: 'text-align:left' }, catLabel(cat.id))));
+    for (const c of cs) list.append(h('tr', { style: c.count ? 'cursor:pointer' : '', title: c.code, onclick: () => { if (c.count) { PC.cat = c.code; render(el); } } },
+      h('td', {}, c.title), h('td', { style: `color:${ST_COLOR[c.status]};white-space:nowrap` }, ST[c.status] || c.status), h('td', { style: 'text-align:right' }, c.count ? String(c.count) : '')));
+  }
+  el.append(h('details', { open: true }, h('summary', {}, t('Kontrol listesi')), list));
+  // bulgular
+  const items = res.items.filter((f) => (!PC.cat || f.code === PC.cat) && (PC.filter === 'all' || f.state === 'open'));
+  el.append(h('div', { class: 'row', style: 'gap:6px;margin:6px 0' },
+    h('b', {}, tn('{n} bulgu', items.length, { n: items.length })),
+    PC.cat ? btn(t('Tümünü göster ({code} süzgecini kaldır)', { code: PC.cat }), '', () => { PC.cat = ''; render(el); }) : null));
+  const ul = h('div', { style: 'max-height:46vh;overflow:auto' });
+  for (const f of items.slice(0, 400)) {
+    ul.append(h('div', { class: 'finding', style: 'padding:3px 2px;border-bottom:1px solid var(--line, #3334);cursor:pointer', title: f.fix || '', onclick: () => goFinding(f) },
+      h('span', { style: `color:${SEV_COLOR[f.severity] || 'inherit'};margin-right:4px` }, '●'),
+      h('span', {}, f.message),
+      f.fix ? h('div', { class: 'muted', style: 'font-size:90%;margin-left:14px' }, f.fix) : null));
+  }
+  if (items.length > 400) ul.append(h('p', { class: 'muted' }, t('… {n} bulgu daha (CSV / PDF)', { n: items.length - 400 })));
+  el.append(ul);
+}
+registerTab({ key: KEY, label: t('Ön kontrol'), render: (el) => { try { render(el); } catch (err) { console.warn('Ön kontrol sekmesi', err); el.textContent = t('Ön kontrol sekmesi çizilemedi: {message}', { message: err.message }); } } });
+
+// ---------------- projeye özel ayar (ONKONTROLAYAR) ----------------
+async function settingsDialog() {
+  const h0 = H();
+  if (!h0?.project?.()) { msg(t('Pano projesi yok: ayarlar proje verisinde saklanır'), true); return; }
+  const { h } = h0;
+  const st = extData(KEY, { base: PC.profile, profiles: {} });
+  if (!st.profiles || typeof st.profiles !== 'object') st.profiles = {};
+  const base = PROFILE_IDS.includes(st.base) ? st.base : PC.profile;
+  const r = await h0.openDlg((f, resolve, close) => {
+    const sel = h('select', {}, ...PROFILE_IDS.map((id) => h('option', { value: id, selected: id === base }, t(PROFILES[id].name))));
+    const cur = () => customizeProfile(sel.value, st.profiles[sel.value] || null);
+    const req = new Map(), rec = new Map();
+    const tagRow = (tag) => {
+      const a = h('input', { type: 'checkbox' }), b = h('input', { type: 'checkbox' });
+      req.set(tag, a); rec.set(tag, b);
+      return h('tr', {}, h('td', {}, t(TB_LABELS[tag] || tag)), h('td', {}, a), h('td', {}, b));
+    };
+    const layers = h('input', { type: 'text', style: 'width:100%', placeholder: 'PAFTA-CERCEVE, E-LINYE' });
+    const layersElec = h('input', { type: 'text', style: 'width:100%' });
+    const calcW = h('input', { type: 'checkbox' });
+    const fill = () => {
+      const p = cur();
+      for (const tag of TB_TAGS) { req.get(tag).checked = p.titleRequired.includes(tag); rec.get(tag).checked = p.titleRecommended.includes(tag); }
+      layers.value = p.layers.join(', '); layersElec.value = p.layersIfElec.join(', '); calcW.checked = !!p.calcWarnings;
+    };
+    sel.onchange = fill;
+    const tbl = h('table', { class: 'grid' }, h('tr', {}, h('th', {}, t('Antet alanı')), h('th', {}, t('Zorunlu')), h('th', {}, t('Önerilen'))), ...TB_TAGS.map(tagRow));
+    const split = (s) => String(s || '').split(/[,;]/).map((x) => x.trim()).filter(Boolean);
+    const ok = () => {
+      resolve({
+        base: sel.value,
+        prof: { titleRequired: TB_TAGS.filter((x) => req.get(x).checked), titleRecommended: TB_TAGS.filter((x) => rec.get(x).checked && !req.get(x).checked), layers: split(layers.value), layersIfElec: split(layersElec.value), calcWarnings: calcW.checked },
+      });
+      close();
+    };
+    f.append(h('h2', {}, t('Ön kontrol ayarları (bu proje)')),
+      h('p', { class: 'muted' }, t('Bu ayarlar proje dosyasında saklanır ve projeyi açan herkes için geçerlidir. Profil adları VoltCAD\'in önerdiği başlangıç listeleridir; kontrol masasının resmî listesi değildir.')),
+      h('label', {}, t('Temel profil'), sel), tbl,
+      h('label', {}, t('Zorunlu katmanlar (virgülle)'), layers),
+      h('label', {}, t('Çizimde elektrik sembolü varsa zorunlu katmanlar'), layersElec),
+      h('label', { class: 'chk' }, calcW, t('Hesap uyarılarını da listele (yalnız hatalar yerine)')),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn', type: 'button', onclick: () => { st.profiles[sel.value] = undefined; delete st.profiles[sel.value]; fill(); } }, t('Profil varsayılanına dön')),
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
+        h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Kaydet'))));
+    fill();
+  });
+  if (!r) return;
+  st.base = r.base;
+  st.profiles[r.base] = r.prof;
+  try { h0.saveProject?.(); } catch { /* yok say */ }
+  msg(t('Ön kontrol ayarları projeye kaydedildi'));
+  runNow({ quiet: true });
+}
+
+registerCommand(['PRECHECK', 'ONKONTROL', 'ÖNKONTROL', 'ONAYKONTROL'], 'precheck');
+registerAction('precheck', () => { showTab(); runNow(); });
+registerCommand(['PRECHECKPDF', 'ONKONTROLPDF', 'ÖNKONTROLPDF'], 'precheckpdf');
+registerAction('precheckpdf', () => { exportPdf().catch((err) => msg(t('PDF yazılamadı: {message}', { message: err.message }), true)); });
+registerCommand(['PRECHECKSET', 'ONKONTROLAYAR', 'ÖNKONTROLAYAR'], 'precheckset');
+registerAction('precheckset', () => { settingsDialog().catch((err) => msg(err.message, true)); });
+registerMenuItem({ label: t('Onaya göndermeden ön kontrol (antet, devre, hesap, katman, ölçek)…'), kbd: 'ONKONTROL', run: () => getHost()?.editor.run('precheck') });
+
+export { render as _render, settingsDialog as _settingsDialog };
