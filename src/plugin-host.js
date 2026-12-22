@@ -13,6 +13,7 @@
 import { unzipSync, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { API_VERSION } from './ext-api.js';
 import { t } from './i18n.js';
+import { parseManifestV2, askDecision, normAnswer, normAsk, cleanText } from './plugin/sandbox-policy.js';
 
 export const PROTOCOL_VERSION = 1;
 /** Uygulamanın desteklediği eklenti API sürümleri (manifest.apiVersion bunlardan biri olmalı) */
@@ -22,6 +23,8 @@ export const LIMITS = Object.freeze({
   messageBytes: 8 * 1024 * 1024, inboundBytes: 8 * 1024 * 1024, inboundFileBytes: 48 * 1024 * 1024, inboundDepth: 32, args: 8, opsPerCall: 20000, storageBytes: 1024 * 1024, storageKeys: 256,
   fetchBodyBytes: 1024 * 1024, fetchResponseBytes: 5 * 1024 * 1024, panelItems: 200, tableRows: 2000, tableCols: 20, text: 4000,
   modifyPerWindow: 30, callsPerWindow: 2000, toastPerWindow: 10, windowMs: 10000,
+  pendingCalls: 64, // aynı anda yanıt bekleyen çağrı (diyalog / ağ / depo kuyruğu şişmesin; plugin-sandbox-hardening)
+  askDenyCooldownMs: 10000, // "her seferinde sor" reddinden sonra aynı izin bu süre sorulmadan reddedilir (diyalog seli yok)
 });
 
 // ---------------------------------------------------------------- izinler
@@ -133,7 +136,8 @@ const SEMVER_RE = /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})(?:-[0-9
 export const CMD_RE = /^[A-Z][A-Z0-9_]{1,31}$/;
 const FILE_RE = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}\.js$/;
 const PANEL_ID_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
-const KNOWN_KEYS = new Set(['id', 'name', 'version', 'apiVersion', 'description', 'author', 'license', 'homepage', 'main', 'permissions', 'network', 'commands', 'panels', 'signature']);
+const KNOWN_KEYS = new Set(['id', 'name', 'version', 'apiVersion', 'description', 'author', 'license', 'homepage', 'main', 'permissions', 'network', 'commands', 'panels', 'signature',
+  'manifestVersion', 'permissionReasons', 'privacy']); // son üçü manifest v2 (src/plugin/sandbox-policy.js)
 
 /** HTTPS köken normalleştirme ('https://ornek.com[:port]'); geçersizse null */
 export function normOrigin(s) {
@@ -198,16 +202,34 @@ export function validateManifest(m) {
   out.permissions = PERMISSION_NAMES.filter((p) => perms.includes(p)); // sabit sıra
   if (perms.includes('modify-drawing') && !perms.includes('read-drawing')) warnings.push(t('"modify-drawing" var ama "read-drawing" yok: eklenti değiştirdiği nesneleri okuyamaz'));
 
-  // ağ
-  const net = [];
+  // ağ (v2: öğe {origin, purpose} da olabilir; normalleştirilmiş "network" her zaman köken dizgileri dizisidir)
+  const net = [], purposes = new Map();
   if (m.network != null) {
     if (!Array.isArray(m.network)) errors.push(t('"network" HTTPS köken dizisi olmalı'));
-    else for (const o of m.network) { const n = normOrigin(o); if (!n) errors.push(t('Geçersiz ağ kökeni: {origin} (yalnız https://alan[:port], yol ve joker olmadan)', { origin: JSON.stringify(o) })); else if (!net.includes(n)) net.push(n); }
+    else for (const o0 of m.network) {
+      const o = isObj(o0) ? o0.origin : o0;
+      const n = normOrigin(o);
+      if (!n) { errors.push(t('Geçersiz ağ kökeni: {origin} (yalnız https://alan[:port], yol ve joker olmadan)', { origin: JSON.stringify(o) })); continue; }
+      // amaç: izin gerekçeleriyle aynı temizlik (1–200 karakter, denetim / bidi karakteri yok). Geçersizse v2'de hata,
+      // v1'de uyarı (v1'de amaç zaten isteğe bağlı); sessizce kırpılmaz.
+      let pu = '';
+      if (isObj(o0) && o0.purpose != null) {
+        pu = cleanText(o0.purpose, 200) || '';
+        if (!pu) (m.manifestVersion === 2 ? errors : warnings).push(t('Ağ kökeni {origin} için "purpose" 1–200 karakter metin olmalı (denetim / yön karakteri yok)', { origin: n }));
+      }
+      if (!net.includes(n)) { net.push(n); purposes.set(n, pu); } else if (pu && !purposes.get(n)) purposes.set(n, pu);
+    }
     if (net.length > 16) errors.push(t('En çok 16 ağ kökeni bildirilebilir'));
   }
   if (perms.includes('network') && !net.length) errors.push(t('"network" izni için "network" alanında en az bir HTTPS kökeni bildirilmeli'));
   if (!perms.includes('network') && net.length) errors.push(t('"network" kökenleri bildirilmiş ama "network" izni istenmemiş'));
   out.network = net;
+  // manifest v2 (manifestVersion yoksa 1: eski manifestler aynen geçerli)
+  const v2 = parseManifestV2(m, { permissions: perms, networkPurposes: purposes, errors, warnings });
+  out.manifestVersion = v2.manifestVersion;
+  out.networkPurposes = v2.networkPurposes;
+  out.permissionReasons = v2.permissionReasons;
+  out.privacy = v2.privacy;
 
   // komutlar
   const cmds = [], seen = new Set();
@@ -609,6 +631,7 @@ export function checkMessage(msg) {
   if (!isObj(msg)) return t('İleti nesne değil');
   if (msg.vc !== PROTOCOL_VERSION) return t('Protokol sürümü uyumsuz');
   if (msg.t === 'ready') return null;
+  if (msg.t === 'pong') return typeof msg.n === 'string' && msg.n.length <= 64 ? null : t('Nabız yanıtı geçersiz');
   if (msg.t === 'error') return typeof msg.message === 'string' ? null : t('Hata iletisi metin içermeli');
   if (msg.t !== 'call') return t('Bilinmeyen ileti türü: {type}', { type: String(msg.t).slice(0, 20) });
   if (!Number.isSafeInteger(msg.id) || msg.id <= 0) return t('Geçersiz çağrı kimliği');
@@ -681,11 +704,26 @@ export function rateLimiter(limit, windowMs, now = () => Date.now()) {
  *   onError(msg), onReady(): eklenti olayları; now: saat (test).
  * Dönüş: {receive(msg), emit(event, data), state, dispose()}
  */
-export function createHostChannel({ manifest, grants = [], post, handlers = {}, onError, onReady, onLog, now = () => Date.now() } = {}) {
+/*
+ * plugin-sandbox-hardening (Dalga 4D) ekleri — hepsi isteğe bağlı, verilmezse eski davranış:
+ *   ask: ["modify-drawing"]   "her seferinde sor" kipindeki izinler (src/plugin/sandbox-policy.js ASKABLE)
+ *   confirm({method, permission, args, pluginId}) → 'allow' | 'session' | 'deny' (ya da true/false); yoksa sorulacak
+ *       çağrı reddedilir. Aynı anda tek soru: soru açıkken gelen ikinci sorulacak çağrı EBUSY alır (diyalog seli yok).
+ *   onPong(nonce)             nabız yanıtı (ping(nonce) ile gönderilen) — src/plugin/sandbox-policy.js createWatchdog
+ *   onNetAttempt({url, method, result: 'blocked', reason}) manifest / izin denetiminde kalan ağ denemesi (ağ günlüğü)
+ * Ek yöntemler: ping(nonce), allowSession(izin), state.pending (yanıt bekleyen çağrı sayısı; LIMITS.pendingCalls).
+ */
+export function createHostChannel({ manifest, grants = [], post, handlers = {}, onError, onReady, onLog, now = () => Date.now(),
+  ask = [], confirm = null, onPong = null, onNetAttempt = null } = {}) {
   const granted = new Set(grantedSubset(manifest?.permissions || [], grants));
   const declared = new Map();
   for (const c of manifest?.commands || []) for (const n of [c.name, ...c.aliases]) declared.set(n, c.name);
-  const state = { ready: false, closed: false, subscribed: false, commands: new Set(), panels: new Set(), calls: 0, denied: 0 };
+  const askList = normAsk(ask, [...granted]), sessionAllowed = [];
+  const state = { ready: false, closed: false, subscribed: false, commands: new Set(), panels: new Set(), calls: 0, denied: 0, pending: 0, asking: false, asked: 0, ask: askList };
+  // neden dile bağlı olmayan koddur (src/plugin/sandbox-policy.js NETLOG_REASONS); arayüz gösterirken çevirir
+  const fetchReason = (u) => { try { const o = new URL(String(u)); return o.protocol === 'https:' && !(manifest?.network || []).includes(o.origin) ? 'undeclared' : 'request'; } catch { return 'request'; } };
+  const denyUntil = new Map(); // izin → bu zamana dek sorulmadan ret (reddin ardından)
+  const netAttempt = (args, reason) => { try { onNetAttempt?.({ url: String(args?.[0] ?? '').slice(0, 2000), method: String(args?.[1]?.method || 'GET').toUpperCase().slice(0, 8), result: 'blocked', reason }); } catch { /* günlük hatası çağrıyı değiştirmez */ } };
   const lim = { all: rateLimiter(LIMITS.callsPerWindow, LIMITS.windowMs, now), mod: rateLimiter(LIMITS.modifyPerWindow, LIMITS.windowMs, now), toast: rateLimiter(LIMITS.toastPerWindow, LIMITS.windowMs, now) };
   const ctx = Object.freeze({ pluginId: manifest?.id, manifest, grants: Object.freeze([...granted]), state });
   const send = (m) => { if (state.closed) return; try { post({ vc: PROTOCOL_VERSION, ...m }); } catch (err) { onError?.(t('İleti gönderilemedi: {message}', { message: err?.message || err })); } };
@@ -696,28 +734,44 @@ export function createHostChannel({ manifest, grants = [], post, handlers = {}, 
     const bad = checkMessage(msg);
     if (bad) { if (Number.isSafeInteger(msg?.id) && msg.id > 0) fail(msg.id, ERR.EINVAL, bad); else onError?.(t('Geçersiz ileti: {message}', { message: bad })); return; }
     if (msg.t === 'ready') { state.ready = true; onReady?.(); return; }
+    if (msg.t === 'pong') { try { onPong?.(msg.n); } catch { /* yok say */ } return; }
     if (msg.t === 'error') { onError?.(msg.message.slice(0, 1000)); return; }
     const { id, method } = msg;
     const args = msg.args || [];
     state.calls++;
     if (!Object.prototype.hasOwnProperty.call(API_METHODS, method)) return fail(id, ERR.ENOSYS, t('Bilinmeyen yöntem: {method}', { method: String(method).slice(0, 60) }));
     const need = API_METHODS[method];
-    if (need && !granted.has(need)) { state.denied++; return fail(id, ERR.EPERM, t('İzin yok: {permission} ({label})', { permission: need, label: PERMISSIONS[need].label })); }
+    if (need && !granted.has(need)) { state.denied++; if (method === 'net.fetch') netAttempt(args, 'permission'); return fail(id, ERR.EPERM, t('İzin yok: {permission} ({label})', { permission: need, label: PERMISSIONS[need].label })); }
     if (!lim.all()) return fail(id, ERR.EBUSY, t('Çok fazla çağrı — yavaşlayın'));
     if (MODIFY_METHODS.has(method) && !lim.mod()) return fail(id, ERR.EBUSY, t('Çok sık çizim değişikliği — en çok 30 / 10 sn'));
     if (method === 'ui.toast' && !lim.toast()) return fail(id, ERR.EBUSY, t('Çok sık bildirim'));
+    if (state.pending >= LIMITS.pendingCalls) return fail(id, ERR.EBUSY, t('Yanıt bekleyen çok fazla çağrı (en çok {n})', { n: LIMITS.pendingCalls }));
+    state.pending++;
     try {
+      // değiştiren çağrıların bağımsız değişken denetimi onay sorusundan ÖNCE: geçersiz çağrı kullanıcıya hiç sorulmaz
+      preCheck(method, args);
+      // "her seferinde sor": izin bu kipteyse her çağrıdan önce kullanıcıya sorulur (bu oturumda serbest bırakılmadıysa).
+      // dryRun (belge değişmez, yalnız özet) sorulmaz.
+      const askPerm = isDryRun(method, args) ? null : askDecision(method, askList, sessionAllowed);
+      if (askPerm) {
+        if (state.asking) throw Object.assign(new Error(t('Önceki onay sorusu yanıtlanmadı')), { code: ERR.EBUSY });
+        if ((denyUntil.get(askPerm) || 0) > now()) { state.denied++; throw Object.assign(new Error(t('Kullanıcı az önce reddetti: {permission} (birkaç saniye sonra yeniden sorulur)', { permission: askPerm })), { code: ERR.EPERM }); }
+        state.asking = true; state.asked++;
+        let ans;
+        try { ans = normAnswer(typeof confirm === 'function' ? await confirm({ method, permission: askPerm, args, pluginId: manifest?.id }) : false); }
+        catch { ans = 'deny'; }
+        finally { state.asking = false; }
+        if (state.closed) return;
+        if (ans === 'deny') { state.denied++; denyUntil.set(askPerm, now() + LIMITS.askDenyCooldownMs); throw Object.assign(new Error(t('Kullanıcı onaylamadı: {permission}', { permission: askPerm })), { code: ERR.EPERM }); }
+        if (ans === 'session' && !sessionAllowed.includes(askPerm)) sessionAllowed.push(askPerm);
+      }
       let value;
       switch (method) {
         case 'host.info': value = { apiVersion: API_VERSION, protocol: PROTOCOL_VERSION, plugin: { id: manifest.id, name: manifest.name, version: manifest.version }, grants: [...granted] }; break;
         case 'log': onLog?.(clip(args[0], 2000)); value = true; break;
         case 'drawing.subscribe': state.subscribed = true; value = true; break;
         case 'drawing.unsubscribe': state.subscribed = false; value = true; break;
-        case 'drawing.applyOps': {
-          if (!Array.isArray(args[0])) throw Object.assign(new Error(t('applyOps bir işlem dizisi bekler')), { code: ERR.EINVAL });
-          if (args[0].length > LIMITS.opsPerCall) throw Object.assign(new Error(t('Bir çağrıda en çok {n} işlem', { n: LIMITS.opsPerCall })), { code: ERR.EINVAL });
-          value = await call(method, args); break;
-        }
+        case 'drawing.applyOps': value = await call(method, args); break; // denetim: preCheck
         case 'commands.register': {
           const n = String(args[0] ?? '').trim().toUpperCase();
           const main = declared.get(n);
@@ -737,14 +791,34 @@ export function createHostChannel({ manifest, grants = [], post, handlers = {}, 
         }
         case 'ui.closePanel': { const pid = String(args[0] ?? ''); if (state.panels.has(pid)) { await call(method, [pid]); state.panels.delete(pid); } value = true; break; }
         case 'ui.toast': value = await call(method, [clip(args[0], 300), !!args[1]]); break;
-        case 'net.fetch': { const req = checkFetch(args[0], args[1], manifest.network); value = await call(method, [req]); break; }
+        case 'net.fetch': {
+          let req;
+          try { req = checkFetch(args[0], args[1], manifest.network); } catch (err) { netAttempt(args, fetchReason(args[0])); throw err; }
+          value = await call(method, [req]); break;
+        }
         default: value = await call(method, args);
       }
       send({ t: 'result', id, ok: true, value: toPlain(value) });
     } catch (err) {
       fail(id, err?.code && ERR[err.code] ? err.code : ERR.EFAIL, err?.message || String(err));
+    } finally {
+      state.pending--;
     }
   }
+  function preCheck(method, args) {
+    const bad = (msg) => { throw Object.assign(new Error(msg), { code: ERR.EINVAL }); };
+    if (method === 'drawing.applyOps') {
+      if (!Array.isArray(args[0])) bad(t('applyOps bir işlem dizisi bekler'));
+      if (args[0].length > LIMITS.opsPerCall) bad(t('Bir çağrıda en çok {n} işlem', { n: LIMITS.opsPerCall }));
+    } else if (method === 'drawing.entmod') {
+      if ((typeof args[0] !== 'string' && typeof args[0] !== 'number') || String(args[0]) === '') bad(t('entmod bir nesne kimliği (uid) bekler'));
+      if (!isObj(args[1])) bad(t('entmod bir değişiklik nesnesi bekler'));
+    } else if (method === 'drawing.setvar') {
+      if (typeof args[0] !== 'string' || !args[0].trim()) bad(t('setvar bir sistem değişkeni adı bekler'));
+    }
+  }
+  const isDryRun = (method, args) => (method === 'drawing.applyOps' && isObj(args[1]) && args[1].dryRun === true)
+    || (method === 'drawing.entmod' && isObj(args[2]) && args[2].dryRun === true);
   async function call(method, args) {
     const fn = handlers[method];
     if (typeof fn !== 'function') throw Object.assign(new Error(t('Bu ortamda desteklenmiyor: {method}', { method })), { code: ERR.ENOSYS });
@@ -762,7 +836,11 @@ export function createHostChannel({ manifest, grants = [], post, handlers = {}, 
     return true;
   }
   function dispose() { state.closed = true; }
-  return { receive, emit, state, ctx, dispose };
+  /** Nabız: eklentiye ping gönderir (önyükleyici aynı nonce ile 'pong' döner). Dönüş: gönderildi mi */
+  function ping(nonce) { if (state.closed) return false; send({ t: 'ping', n: String(nonce).slice(0, 64) }); return true; }
+  /** "Her seferinde sor" iznini bu kanal (oturum) için serbest bırakır */
+  function allowSession(perm) { if (askList.includes(perm) && !sessionAllowed.includes(perm)) sessionAllowed.push(perm); }
+  return { receive, emit, state, ctx, dispose, ping, allowSession };
 }
 
 // ---------------------------------------------------------------- korumalı alan önyükleyicisi
@@ -797,6 +875,7 @@ export function sandboxWorkerSource(code, meta) {
   listen('message', (ev) => {
     const m = ev.data;
     if (!m || m.vc !== ${PROTOCOL_VERSION}) return;
+    if (m.t === 'ping') { post({ vc: ${PROTOCOL_VERSION}, t: 'pong', n: String(m.n) }); return; }
     if (m.t === 'result') { const p = pending.get(m.id); if (!p) return; pending.delete(m.id); if (m.ok) p.resolve(m.value); else { const e = new Error(m.error && m.error.message || 'Hata'); e.code = m.error && m.error.code; p.reject(e); } return; }
     if (m.t !== 'event') return;
     if (m.event === 'change') for (const cb of [...changes]) safe(cb, m.data);
