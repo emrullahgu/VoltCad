@@ -202,6 +202,7 @@ export function menuContext(H) {
 }
 
 function submitText(text) {
+  if (!HAS_DOM) { getHost()?.editor.input(text); return; }
   const inp = document.getElementById('cmdInput'), form = document.getElementById('cmdForm');
   if (inp && form?.requestSubmit) { inp.value = text; form.requestSubmit(); return; }
   getHost()?.editor.input(text);
@@ -214,6 +215,7 @@ function showTab(name) {
 /** Menü eylemini çalıştırır */
 export function runAct(act, H = getHost()) {
   if (!act || !H) return;
+  if (!HAS_DOM && (act.type === 'fill' || act.name === 'find' || act.name === 'properties')) return; // panel / komut satırı yok
   const ed = H.editor;
   switch (act.type) {
     case 'run': ed.run(act.cmd); break;
@@ -231,7 +233,7 @@ export function runAct(act, H = getHost()) {
     default:
   }
   ed.r?.request?.();
-  if (document.activeElement === document.body || !document.activeElement) ed.canvas?.focus?.();
+  if (HAS_DOM && (document.activeElement === document.body || !document.activeElement)) ed.canvas?.focus?.();
 }
 
 /** app.canvasMenu: Editor.rightClick menü kararı verince çağırır. false: menü yok (Enter yapılır) */
