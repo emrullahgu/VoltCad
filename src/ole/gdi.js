@@ -6,7 +6,8 @@
 //                                                          vOff: taban çizgisine em cinsinden aşağı kaydırma; adv: toplam ilerleme ya da 0)
 //   {k:'img', o:[x,y], u:[dx,dy], v:[dx,dy], img:{w,h,rgb}} resim (o sol üst köşe; u genişlik, v yükseklik vektörü)
 
-export const DEFAULT_LIMITS = { maxItems: 20000, maxRecords: 500000, maxPoints: 400000 };
+// maxImagePixels: bir metadosyadaki tüm resimlerin çözülmüş piksel toplamı (u2-2-ole-onizleme-fix: küçük kayıtlarla bellek şişirme)
+export const DEFAULT_LIMITS = { maxItems: 20000, maxRecords: 500000, maxPoints: 400000, maxImagePixels: 8 << 20 };
 
 /** COLORREF (küçük sonlu 0x00BBGGRR) → '#rrggbb' */
 export function colorRef(v) {
@@ -20,7 +21,18 @@ export class Sink {
     this.lim = { ...DEFAULT_LIMITS, ...limits };
     this.items = [];
     this.points = 0;
+    this.pixels = 0;
     this.truncated = false;
+  }
+  /** Öğe ya da nokta sınırı doldu mu (yorumlayıcı döngüsü durur) */
+  get full() { return this.items.length >= this.lim.maxItems || this.points >= this.lim.maxPoints; }
+  /**
+   * Resim çözmeden önce: yer varsa çözülebilecek en çok piksel (yoksa 0 ve truncated). Çağıran parseDib'e maxPixels olarak verir.
+   */
+  imageBudget() {
+    const left = this.lim.maxImagePixels - this.pixels;
+    if (this.items.length >= this.lim.maxItems || this.points + 4 > this.lim.maxPoints || left < 1) { this.truncated = true; return 0; }
+    return Math.min(left, 4 << 20);
   }
   _room(nPts) {
     if (this.items.length >= this.lim.maxItems || this.points + nPts > this.lim.maxPoints) { this.truncated = true; return false; }
@@ -42,6 +54,7 @@ export class Sink {
   }
   image(o, u, v, img) {
     if (!img || ![...o, ...u, ...v].every(Number.isFinite) || !this._room(4)) return;
+    this.pixels += (img.w * img.h) || 0;
     this.items.push({ k: 'img', o, u, v, img });
   }
   /** Öğelerin sınır kutusu [x0,y0,x1,y1] (boşsa null) */

@@ -89,6 +89,7 @@ async function pageContent(doc, o) {
   // u2-2-ole-onizleme: tc (OLE önizlemesinin gerçek rengi) dönüştürülmez; siyah-beyazda griye indirgenir (beyaz zemin siyah olmasın)
   const colorOf = (p) => (p.tc ? (o.mono ? grayOf(p.tc) : p.tc) : o.mono ? '#000000' : displayColor(p.color || layerCol(p.layer), false));
   const images = [], imgBySrc = new Map(); // u2-2-ole-onizleme: sayfa görüntü XObject'leri (buildPdf pages[i].images)
+  let monoGs = false; // u2-2-ole-onizleme-fix: siyah-beyaz JPEG örtüsü için /GSmono grafik durumu gerekli mi
   const setStroke = (hex) => { if (hex !== curStroke) { ops.push(`${rgb(hex)} RG`); curStroke = hex; } };
   const setFill = (hex) => { if (hex !== curFill) { ops.push(`${rgb(hex)} rg`); curFill = hex; } };
   const setW = (mm) => { if (Math.abs(mm - curW) > 1e-6) { ops.push(`${n(mm * PT)} w`); curW = mm; } };
@@ -142,10 +143,14 @@ async function pageContent(doc, o) {
       if (p.t === 'img') { // u2-2-ole-onizleme: yalnız OLE önizleme resimleri (altlık resimler eskisi gibi çizdirilmez)
         if (!p.ole) continue;
         let im = imgBySrc.get(p.src);
-        if (im === undefined) { im = pdfImageOf(p.src, `Im${images.length}`); imgBySrc.set(p.src, im); if (im) images.push(im); }
+        if (im === undefined) { im = pdfImageOf(p.src, `Im${images.length}`, { mono: o.mono }); imgBySrc.set(p.src, im); if (im) images.push(im); }
         if (!im) continue;
         const ox = X(p.o[0]), oy = Y(p.o[1]);
-        ops.push(`q ${n(X(p.o[0] + p.u[0] * p.W) - ox)} ${n(Y(p.o[1] + p.u[1] * p.W) - oy)} ${n(X(p.o[0] + p.v[0] * p.H) - ox)} ${n(Y(p.o[1] + p.v[1] * p.H) - oy)} ${n(ox)} ${n(oy)} cm /${im.name} Do Q`);
+        const cm = `${n(X(p.o[0] + p.u[0] * p.W) - ox)} ${n(Y(p.o[1] + p.u[1] * p.W) - oy)} ${n(X(p.o[0] + p.v[0] * p.H) - ox)} ${n(Y(p.o[1] + p.v[1] * p.H) - oy)} ${n(ox)} ${n(oy)} cm`;
+        ops.push(`q ${cm} /${im.name} Do Q`);
+        // u2-2-ole-onizleme-fix: siyah-beyazda renkli kalan JPEG (DCT) resmin üstüne Saturation karışımlı gri örtü: alttaki
+        // renkler aynı parlaklıkta griye iner (ISO 32000-1 §11.3.5.3). BMP zaten DeviceGray çıkar.
+        if (o.mono && im.filter === 'DCT') { monoGs = true; ops.push(`q ${cm} /GSmono gs 0.5 g 0 0 1 1 re f Q`); curFill = ''; }
         continue;
       }
       const col = colorOf(p);
@@ -227,7 +232,7 @@ async function pageContent(doc, o) {
   const content = ops.join('\n');
   const stream = await deflate(new TextEncoder().encode(latin1Safe(content)));
   for (const im of images) if (im.filter !== 'DCT') { const z = await deflate(im.data); im.data = z.data; im.filter = z.filter; } // u2-2-ole-onizleme
-  return { W: PW * PT, H: PH * PT, stream, scaleText, shadings, ...(images.length ? { images } : {}) };
+  return { W: PW * PT, H: PH * PT, stream, scaleText, shadings, ...(images.length ? { images } : {}), ...(monoGs ? { extGState: '/GSmono << /BM /Saturation >>' } : {}) };
 }
 
 export async function plotPdf(doc, o) {
@@ -278,6 +283,7 @@ const pdfAscii = (s) => `(${String(s ?? '').replace(/[^\x20-\x7e]/g, (c) => enco
  *       data: 8 bit DeviceRGB örnekleri (filter boşsa sıkıştırmasız; 'DCT': JPEG dosyası olduğu gibi), alpha: DeviceGray yumuşak maske.
  *       İçerik akışı görüntüyü "/<name> Do" ile çizer. pages[i].dingbats: /F4 ZapfDingbats kaynağı eklenir (textOps ding).
  *   Görüntü ve /F4 yoksa çıktı eskisiyle aynıdır.
+ *   pages[i].extGState: '/Ad << … >>' grafik durumu sözlükleri (sayfa /ExtGState kaynağı; u2-2-ole-onizleme-fix). images[i].gray: DeviceGray, 1 bileşen.
  */
 export function buildPdf(pages, title, opts = {}) {
   const enc = new TextEncoder();
@@ -320,7 +326,7 @@ export function buildPdf(pages, title, opts = {}) {
     const an = annots[i].length ? ` /Annots [${annots[i].map((a) => `${a.num} 0 R`).join(' ')}]` : '';
     const xo = imgs[i].length ? ` /XObject << ${imgs[i].map((x) => `/${x.im.name} ${x.num} 0 R`).join(' ')} >>` : '';
     const f4 = pg.dingbats && dingNum ? ` /F4 ${dingNum} 0 R` : '';
-    obj(pn, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(pg.W)} ${n(pg.H)}] /Resources << /Font << /F1 3 0 R /F2 5 0 R /F3 6 0 R${f4} >>${pg.shadings?.length ? ` /Shading << ${pg.shadings.join(' ')} >>` : ''}${xo} >> /Contents ${cn} 0 R${an} >>`);
+    obj(pn, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(pg.W)} ${n(pg.H)}] /Resources << /Font << /F1 3 0 R /F2 5 0 R /F3 6 0 R${f4} >>${pg.shadings?.length ? ` /Shading << ${pg.shadings.join(' ')} >>` : ''}${xo}${pg.extGState ? ` /ExtGState << ${pg.extGState} >>` : ''} >> /Contents ${cn} 0 R${an} >>`);
     obj(cn, () => { push(`<< /Length ${pg.stream.data.length} ${pg.stream.filter}>>\nstream\n`); push(pg.stream.data); push('\nendstream'); });
   });
   for (const list of annots) for (const { num, l } of list) {
@@ -340,7 +346,7 @@ export function buildPdf(pages, title, opts = {}) {
   for (const list of imgs) for (const { im, num, smask } of list) {
     const dct = im.filter === 'DCT';
     const filt = dct ? '/Filter /DCTDecode ' : String(im.filter || '');
-    obj(num, () => { push(`<< /Type /XObject /Subtype /Image /Width ${im.w | 0} /Height ${im.h | 0} /ColorSpace /DeviceRGB /BitsPerComponent 8${smask ? ` /SMask ${smask} 0 R` : ''} /Length ${im.data.length} ${filt}>>\nstream\n`); push(im.data); push('\nendstream'); });
+    obj(num, () => { push(`<< /Type /XObject /Subtype /Image /Width ${im.w | 0} /Height ${im.h | 0} /ColorSpace /${im.gray ? 'DeviceGray' : 'DeviceRGB'} /BitsPerComponent 8${smask ? ` /SMask ${smask} 0 R` : ''} /Length ${im.data.length} ${filt}>>\nstream\n`); push(im.data); push('\nendstream'); });
     if (smask) obj(smask, () => { push(`<< /Type /XObject /Subtype /Image /Width ${im.w | 0} /Height ${im.h | 0} /ColorSpace /DeviceGray /BitsPerComponent 8 /Length ${im.alpha.data.length} ${String(im.alpha.filter || '')}>>\nstream\n`); push(im.alpha.data); push('\nendstream'); });
   }
   if (dingNum) obj(dingNum, '<< /Type /Font /Subtype /Type1 /BaseFont /ZapfDingbats >>');

@@ -58,22 +58,29 @@ function decode(u8, bitsIn, maxPixels) {
   }
   const bitsOff = palOff + nPal * palEntry;
   const bits = bitsIn || u8.subarray(Math.min(bitsOff, u8.length));
+  const stride = ((w * bpp + 31) >> 5) * 4;
+  // u2-2-ole-onizleme-fix: çıktı boyu başlıktaki w×h'ye değil eldeki bitlere göre sınırlanır (bitsiz ya da kısa kayıtta 4096×4096
+  // başlık 12 MB ayırmasın). Sıkıştırmasız: hiç tam satır yoksa null; kısa veride seyreltme eldeki piksel sayısına göre artar
+  // (resim yine başlıktaki en-boy oranıyla çizilir, eksik satırlar siyah). RLE: en çok 255 piksel / 2 bayt.
+  if (comp !== 1 && comp !== 2) {
+    if (!bits.length) return null;
+    maxPixels = Math.min(maxPixels, Math.max(1 << 16, Math.ceil(bits.length / stride) * w));
+  } else {
+    if (bits.length < 2) return null;
+    maxPixels = Math.min(maxPixels, Math.max(1 << 16, bits.length * 128));
+  }
   // seyreltme adımı (kare piksel)
   const step = Math.max(1, Math.ceil(Math.sqrt((w * h) / maxPixels)));
   const ow = Math.max(1, Math.floor(w / step)), oh = Math.max(1, Math.floor(h / step));
   const rgb = new Uint8Array(ow * oh * 3);
 
-  if (comp === 1 || comp === 2) { // RLE: önce tam boy 8 bit indeks tamponu (boyut sınırı maxPixels × step² ile korunur)
-    if (w * h > 64 << 20) return null;
-    const idx = rle(bits, w, h, comp === 1 ? 8 : 4);
-    for (let oy = 0; oy < oh; oy++) {
-      const sy = oy * step, row = topDown ? sy : h - 1 - sy;
-      for (let ox = 0; ox < ow; ox++) { const c = pal[idx[row * w + ox * step]] || [0, 0, 0]; const d = (oy * ow + ox) * 3; rgb[d] = c[0]; rgb[d + 1] = c[1]; rgb[d + 2] = c[2]; }
-    }
+  if (comp === 1 || comp === 2) { // RLE: doğrudan seyreltilmiş indeks tamponuna (u2-2-ole-onizleme-fix: tam boy w×h tampon yok)
+    const idx = rle(bits, w, h, comp === 1 ? 8 : 4, step, ow, oh, topDown);
+    for (let i = 0, d = 0; i < idx.length; i++, d += 3) { const c = pal[idx[i]] || [0, 0, 0]; rgb[d] = c[0]; rgb[d + 1] = c[1]; rgb[d + 2] = c[2]; }
     return { w: ow, h: oh, rgb };
   }
-  const stride = ((w * bpp + 31) >> 5) * 4;
-  const shiftOf = (m) => { if (!m) return [0, 0]; let s = 0; while (!((m >>> s) & 1)) s++; let n = 0; while ((m >>> (s + n)) & 1) n++; return [s, n]; };
+  // u2-2-ole-onizleme-fix: döngüler 32 bitle sınırlı (JS kaydırma sayısı mod 32: 0xFFFFFFFF maskesinde sonsuz döngüydü)
+  const shiftOf = (m) => { if (!m) return [0, 0]; let s = 0; while (s < 32 && !((m >>> s) & 1)) s++; let n = 0; while (s + n < 32 && ((m >>> (s + n)) & 1)) n++; return [s, n]; };
   const ms = masks ? masks.map(shiftOf) : bpp === 16 ? [[10, 5], [5, 5], [0, 5]] : null;
   const mk = masks || (bpp === 16 ? [0x7c00, 0x03e0, 0x001f] : null);
   const ch = (v, i) => { const [s, n] = ms[i]; if (!n) return 0; const x = (v & mk[i]) >>> s; return n >= 8 ? x >>> (n - 8) : Math.round((x * 255) / ((1 << n) - 1)); };
@@ -97,11 +104,20 @@ function decode(u8, bitsIn, maxPixels) {
   return { w: ow, h: oh, rgb };
 }
 
-/** BI_RLE8 / BI_RLE4 → satır satır (alttan üste, dosya sırası) 8 bit indeks tamponu */
-function rle(src, w, h, bpp) {
-  const out = new Uint8Array(w * h);
+/**
+ * BI_RLE8 / BI_RLE4 → seyreltilmiş 8 bit indeks tamponu (ow×oh, üstten alta). Dosya satırı y (alttan üste; topDown'da üstten)
+ * görüntü satırına çevrilir; yalnız step katı satır/sütunlar saklanır.
+ */
+function rle(src, w, h, bpp, step, ow, oh, topDown) {
+  const out = new Uint8Array(ow * oh);
   let x = 0, y = 0, i = 0;
-  const put = (v) => { if (x < w && y < h) out[y * w + x] = v; x++; };
+  const put = (v) => {
+    if (x < w && y < h && x % step === 0) {
+      const dr = topDown ? y : h - 1 - y;
+      if (dr % step === 0) { const oy = dr / step, ox = x / step; if (oy < oh && ox < ow) out[oy * ow + ox] = v; }
+    }
+    x++;
+  };
   let guard = src.length + 8;
   while (i + 1 < src.length && y < h && guard-- > 0) {
     const n = src[i++], c = src[i++];

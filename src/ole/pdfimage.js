@@ -9,9 +9,12 @@ const fromBase64 = (b64) => { const s = atob(b64); const u8 = new Uint8Array(s.l
 /**
  * @param {string} src veri URL'si
  * @param {string} name XObject adı (ör. Im0)
- * @returns {{name:string, w:number, h:number, data:Uint8Array, filter:string}|null} buildPdf pages[i].images öğesi (filter: '' ya da 'DCT')
+ * @param {object} [o]
+ * @param {boolean} [o.mono] siyah-beyaz: BMP tek bileşenli gri (DeviceGray, gray: true) olur; JPEG renkli kalır, çağıran
+ *   desatüre örtüyle griye indirir (u2-2-ole-onizleme-fix)
+ * @returns {{name:string, w:number, h:number, data:Uint8Array, filter:string, gray?:boolean}|null} buildPdf pages[i].images öğesi (filter: '' ya da 'DCT')
  */
-export function pdfImageOf(src, name) {
+export function pdfImageOf(src, name, { mono = false } = {}) {
   try {
     const m = /^data:image\/(bmp|jpeg);base64,([A-Za-z0-9+/=]+)$/.exec(String(src ?? ''));
     if (!m) return null;
@@ -22,7 +25,11 @@ export function pdfImageOf(src, name) {
     }
     if (bytes[0] !== 0x42 || bytes[1] !== 0x4d) return null;
     const img = parseDib(bytes.subarray(14));
-    return img ? { name, w: img.w, h: img.h, data: img.rgb, filter: '' } : null;
+    if (!img) return null;
+    if (!mono) return { name, w: img.w, h: img.h, data: img.rgb, filter: '' };
+    const g = new Uint8Array(img.w * img.h), c = img.rgb;
+    for (let i = 0, j = 0; i < g.length; i++, j += 3) g[i] = Math.round(0.299 * c[j] + 0.587 * c[j + 1] + 0.114 * c[j + 2]);
+    return { name, w: img.w, h: img.h, data: g, filter: '', gray: true };
   } catch { return null; }
 }
 

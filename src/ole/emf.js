@@ -84,12 +84,13 @@ function run(u8, limits) {
     } else stroke([st.pos[0], st.pos[1], ...pts], false);
     if (pts.length >= 2) st.pos = [pts[pts.length - 2], pts[pts.length - 1]];
   };
-  const readPts = (o, n, small) => { const out = []; const sz = small ? 4 : 8; for (let k = 0; k < n && o + k * sz + sz <= u8.length; k++) out.push(small ? dv.getInt16(o + k * sz, true) : I32(o + k * sz), small ? dv.getInt16(o + k * sz + 2, true) : I32(o + k * sz + 4)); return out; };
+  // u2-2-ole-onizleme-fix: noktalar kaydın kendi sonunu (end) aşmaz — küçük kayıtta büyük sayı iddiası dosyanın geri kalanını okumasın
+  const readPts = (o, n, small, end) => { const sz = small ? 4 : 8; n = Math.min(n, Math.max(0, Math.floor((end - o) / sz))); const out = []; for (let k = 0; k < n; k++) out.push(small ? dv.getInt16(o + k * sz, true) : I32(o + k * sz), small ? dv.getInt16(o + k * sz + 2, true) : I32(o + k * sz + 4)); return out; };
   const bez = (x0, y0, pts) => { const out = []; for (let k = 0; k + 5 < pts.length; k += 6) { bezierTo(out, x0, y0, pts[k], pts[k + 1], pts[k + 2], pts[k + 3], pts[k + 4], pts[k + 5]); x0 = pts[k + 4]; y0 = pts[k + 5]; } return out; };
   const maxPts = sink.lim.maxPoints;
 
   let off = 0, recs = 0;
-  while (off + 8 <= u8.length && recs++ < sink.lim.maxRecords) {
+  while (off + 8 <= u8.length && recs++ < sink.lim.maxRecords && !sink.full) { // sınır dolunca dur (u2-2-ole-onizleme-fix)
     const type = U32(off), size = U32(off + 4);
     if (size < 8 || size % 4 || off + size > u8.length) break;
     const r = off, end = off + size;
@@ -138,7 +139,7 @@ function run(u8, limits) {
       case 54: lineTo([I32(r + 8), I32(r + 12)]); break; // LINETO
       case 2: case 3: case 4: case 5: case 6: case 85: case 86: case 87: case 88: case 89: { // POLYBEZIER/POLYGON/POLYLINE/…TO (32/16 bit)
         const small = type >= 85, n = Math.min(U32(r + 24), maxPts);
-        const pts = readPts(r + 28, n, small);
+        const pts = readPts(r + 28, n, small, end);
         const k = small ? type - 83 : type; // 2 bezier, 3 polygon, 4 polyline, 5 bezierto, 6 polylineto
         if (k === 3) shape(pts);
         else if (k === 4) { if (path) { path.cur = { pts, closed: false }; path.figs.push(path.cur); st.pos = pts.slice(-2); } else stroke(pts, false); }
@@ -148,9 +149,9 @@ function run(u8, limits) {
         break;
       }
       case 7: case 8: case 90: case 91: { // POLYPOLYLINE / POLYPOLYGON (32/16 bit)
-        const small = type >= 90, np = Math.min(U32(r + 24), 10000), tot = Math.min(U32(r + 28), maxPts);
+        const small = type >= 90, np = Math.min(U32(r + 24), 10000, Math.max(0, (end - r - 32) >> 2)), tot = Math.min(U32(r + 28), maxPts);
         const counts = []; for (let k = 0; k < np; k++) counts.push(U32(r + 32 + k * 4));
-        const all = readPts(r + 32 + np * 4, tot, small);
+        const all = readPts(r + 32 + np * 4, tot, small, end);
         const rings = []; let q = 0;
         for (const c of counts) { rings.push(all.slice(q, q + c * 2)); q += c * 2; if (q >= all.length) break; }
         const closed = type === 8 || type === 91;
@@ -222,6 +223,7 @@ function run(u8, limits) {
     }
     off = end;
   }
+  if (sink.full && off + 8 <= u8.length && U32(off) !== 14) sink.truncated = true; // sınırda durdu, kayıt kaldı
 
   function text(s, x, y, adv) {
     if (!s || !s.replace(/[\s\0]/g, '')) return;
@@ -236,7 +238,9 @@ function run(u8, limits) {
   }
   function image(x, y, cx, cy, r, end, offBmi, cbBmi, offBits, cbBits) {
     if (!cbBmi || !cx || !cy || r + offBmi + cbBmi > end || r + offBits + cbBits > end) return;
-    const img = parseDib(u8.subarray(r + offBmi, r + offBmi + cbBmi), { bits: u8.subarray(r + offBits, r + offBits + cbBits) });
+    const maxPixels = sink.imageBudget(); // u2-2-ole-onizleme-fix: yer/piksel bütçesi çözmeden önce denetlenir
+    if (!maxPixels) return;
+    const img = parseDib(u8.subarray(r + offBmi, r + offBmi + cbBmi), { bits: u8.subarray(r + offBits, r + offBits + cbBits), maxPixels });
     if (!img) return;
     const o = dev(x, y), a = dev(x + cx, y), b = dev(x, y + cy);
     sink.image(o, [a[0] - o[0], a[1] - o[1]], [b[0] - o[0], b[1] - o[1]], img);

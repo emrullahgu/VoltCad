@@ -96,6 +96,7 @@ function cuttingSegments(doc, excludeId, bbox) {
     const it = doc.items.get(id);
     if (!it?.bbox || !doc.isVisible(it)) continue;
     for (const p of it.prims) {
+      if (p.ph && p.tc) continue; // u2-2-ole-onizleme-fix: OLE önizleme içeriği (hücre çizgileri, dolgular, beyaz zemin) kesici kenar değil; çerçeve kalır
       if (p.t === 'pl') {
         const r = p.pts;
         for (let i = 0; i + 3 < r.length; i += 2) segs.push([r[i], r[i + 1], r[i + 2], r[i + 3]]);

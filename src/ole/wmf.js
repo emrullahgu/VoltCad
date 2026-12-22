@@ -36,11 +36,19 @@ function run(u8, limits) {
     off = 22;
   }
   const hdrWords = dv.getUint16(off + 2, true);
-  const nObj = dv.getUint16(off + 10, true);
   off += hdrWords * 2;
   const sink = new Sink(limits);
-  const objs = new Array(Math.min(Math.max(nObj, 16), 65535)).fill(null);
-  const addObj = (o) => { let i = objs.indexOf(null); if (i < 0) { if (objs.length >= 65535) return; i = objs.length; objs.push(null); } objs[i] = o; };
+  // Nesne tablosu: GDI gibi en küçük boş yuva. u2-2-ole-onizleme-fix: doğrusal indexOf yerine boşaltılan yuvalar için en küçük
+  // yığın + hiç kullanılmamış yuva sayacı (her CREATE*/DELETEOBJECT O(log n); dolu tabloda 500k kayıt karesel yavaşlamaz).
+  const objs = [], free = [];
+  let fresh = 0;
+  const heapPush = (v) => { let i = free.push(v) - 1; while (i > 0) { const q = (i - 1) >> 1; if (free[q] <= v) break; free[i] = free[q]; i = q; } free[i] = v; };
+  const heapPop = () => {
+    const top = free[0], last = free.pop();
+    if (free.length) { let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i, mv = last; if (l < free.length && free[l] < mv) { m = l; mv = free[l]; } if (r < free.length && free[r] < mv) m = r; if (m === i) break; free[i] = free[m]; i = m; } free[i] = last; }
+    return top;
+  };
+  const addObj = (o) => { let i; if (free.length) i = heapPop(); else if (fresh < 65535) i = fresh++; else return; objs[i] = o; };
   let st = { pen: { style: 0, w: 0, c: '#000000' }, brush: { style: 0, c: '#ffffff' }, font: null, tc: '#000000', bk: '#ffffff', bkMode: 2,
     align: 0, pos: [0, 0], win: { ox: 0, oy: 0, ex: 0, ey: 0 }, poly: 1 };
   const stack = [];
@@ -56,7 +64,7 @@ function run(u8, limits) {
 
   let recs = 0;
   const maxRec = sink.lim.maxRecords;
-  while (off + 6 <= u8.length && recs++ < maxRec) {
+  while (off + 6 <= u8.length && recs++ < maxRec && !sink.full) {
     const size = dv.getUint32(off, true) * 2, fn = dv.getUint16(off + 4, true);
     if (fn === 0 || size < 6 || off + size > u8.length) break; // META_EOF ya da bozuk kayıt
     const p = off + 6, end = off + size;
@@ -94,7 +102,7 @@ function run(u8, limits) {
         if (o?.t === 'pen') st.pen = o; else if (o?.t === 'brush') st.brush = o; else if (o?.t === 'font') st.font = o;
         break;
       }
-      case 0x01f0: { const k = u16(0); if (k < objs.length) objs[k] = null; break; } // DELETEOBJECT
+      case 0x01f0: { const k = u16(0); if (k < fresh && objs[k]) { objs[k] = null; heapPush(k); } break; } // DELETEOBJECT
       case 0x0214: st.pos = [i16(1), i16(0)]; break; // MOVETO
       case 0x0213: { const x = i16(1), y = i16(0); stroke([st.pos[0], st.pos[1], x, y], false); st.pos = [x, y]; break; } // LINETO
       case 0x0325: case 0x0324: { // POLYLINE / POLYGON
@@ -160,9 +168,9 @@ function run(u8, limits) {
         image(dx, dy, dw, dh, u8.subarray(p + 22, end));
         break;
       }
-      case 0x0b41: { // DIBSTRETCHBLT: rop, sh, sw, sy, sx, dh, dw, dy, dx, DIB (bit eşlemsiz sürümde fazladan alan var)
-        if (size / 2 <= 3 + 11) break;
-        image(i16(8), i16(7), i16(6), i16(5), u8.subarray(p + 20, end));
+      case 0x0b41: { // DIBSTRETCHBLT ([MS-WMF] 2.3.1.3): rop (32 bit, sözcük 0-1), sh 2, sw 3, sy 4, sx 5, dh 6, dw 7, dy 8, dx 9, DIB sözcük 10
+        if (size / 2 <= 3 + 11) break; // bit eşlemsiz sürüm (fazladan ayrılmış alan): resim yok
+        image(i16(9), i16(8), i16(7), i16(6), u8.subarray(p + 20, end));
         break;
       }
       case 0x0940: { // DIBBITBLT: rop, sy, sx, h, w, dy, dx, DIB
@@ -174,6 +182,7 @@ function run(u8, limits) {
     }
     off = end;
   }
+  if (sink.full && off + 6 <= u8.length && dv.getUint16(off + 4, true) !== 0) sink.truncated = true; // sınırda durdu, kayıt kaldı
 
   function text(s, x, y, adv) {
     if (!s || !s.replace(/[\s\0]/g, '')) return;
@@ -185,7 +194,9 @@ function run(u8, limits) {
       adv: Math.abs(adv) * SX() });
   }
   function image(dx, dy, dw, dh, dib) {
-    const img = parseDib(dib);
+    const maxPixels = sink.imageBudget(); // u2-2-ole-onizleme-fix: yer/piksel bütçesi çözmeden önce denetlenir
+    if (!maxPixels) return;
+    const img = parseDib(dib, { maxPixels });
     if (!img) return;
     sink.image([X(dx), Y(dy)], [X(dx + dw) - X(dx), 0], [0, Y(dy + dh) - Y(dy)], img);
   }

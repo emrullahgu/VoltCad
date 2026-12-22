@@ -99,25 +99,44 @@ export function findPreview(u8) {
   if (at >= 0) {
     try {
       const cfb = readCfb(u8.subarray(at));
-      const cands = [];
+      // u2-2-ole-onizleme-fix: önce aday girdiler okunmadan toplanır (depolama ve girdi kimliği tekil; aynı (başlangıç, boy)
+      // akışına işaret eden girdiler bir kez), sunum akışları önce olmak üzere sırayla okunur; yalnız en iyi aday tutulur ve
+      // toplam okunan bayt MAX_OLE_BYTES ile sınırlıdır (aynı akışa işaret eden binlerce girdi bellek şişirmesin).
+      const list = [], seenSt = new Set([cfb.root.id]), seenEnt = new Set(), seenData = new Set();
       const visit = (st, depth) => {
         for (const e of cfb.children(st)) {
-          if (e.type === 1 && depth < 2) { visit(e, depth + 1); continue; }
-          if (e.type !== 2) continue;
-          if (/^\x02OlePres\d{3}$/.test(e.name)) {
-            const p = parsePresStream(cfb.read(e));
-            const pl = p && presPayload(p);
-            if (pl) cands.push({ ...pl, from: e.name.slice(1), rank: RANK[pl.kind] * 10 - depth });
-          } else if (e.name === '\x01Ole10Native' || e.name === 'CONTENTS' || e.name === '\x03EPRINT') {
-            const d = cfb.read(e);
-            const pl = sniff(d) ? { kind: sniff(d), data: d } : scanPayload(d);
-            if (pl) cands.push({ ...pl, from: e.name.replace(/^[\x01-\x05]/, ''), rank: RANK[pl.kind] * 10 - depth - 5 });
-          }
+          if (e.type === 1) { if (depth < 2 && !seenSt.has(e.id)) { seenSt.add(e.id); visit(e, depth + 1); } continue; }
+          if (e.type !== 2 || seenEnt.has(e.id)) continue;
+          const pres = /^\x02OlePres\d{3}$/.test(e.name);
+          if (!pres && e.name !== '\x01Ole10Native' && e.name !== 'CONTENTS' && e.name !== '\x03EPRINT') continue;
+          seenEnt.add(e.id);
+          const dk = e.start + ':' + e.size;
+          if (seenData.has(dk)) continue;
+          seenData.add(dk);
+          list.push({ e, depth, pres });
         }
       };
       visit(cfb.root, 0);
-      cands.sort((a, b) => b.rank - a.rank);
-      if (cands.length) { const { kind, data, from } = cands[0]; return { kind, data, from }; }
+      list.sort((a, b) => (b.pres - a.pres) || (a.depth - b.depth) || (a.e.id - b.e.id));
+      let best = null, budget = MAX_OLE_BYTES;
+      const TOP = RANK.emf * 10; // derinlik 0'da EMF sunumu: daha iyisi olamaz
+      for (const { e, depth, pres } of list) {
+        if (best && best.rank >= (pres ? TOP - depth : TOP - depth - 5)) break; // kalanlar (derinlik artan) geçemez
+        if (!(e.size <= budget)) continue;
+        budget -= e.size;
+        const d = cfb.read(e);
+        let c = null;
+        if (pres) {
+          const p = parsePresStream(d);
+          const pl = p && presPayload(p);
+          if (pl) c = { ...pl, from: e.name.slice(1), rank: RANK[pl.kind] * 10 - depth };
+        } else {
+          const pl = sniff(d) ? { kind: sniff(d), data: d } : scanPayload(d);
+          if (pl) c = { ...pl, from: e.name.replace(/^[\x01-\x05]/, ''), rank: RANK[pl.kind] * 10 - depth - 5 };
+        }
+        if (c && (!best || c.rank > best.rank)) best = c; // eşitlikte ilk (dizin sırası) kalır
+      }
+      if (best) { const { kind, data, from } = best; return { kind, data, from }; }
     } catch { /* bozuk CFB: ham taramaya düş */ }
   }
   const raw = scanPayload(u8, 2, MAX_OLE_BYTES);
