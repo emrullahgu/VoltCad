@@ -152,6 +152,8 @@ function parseStrokes(src, ox = 0, oy = 0) {
   if (!src) return paths;
   for (const stroke of src.split('|')) {
     const pts = [];
+    // ardışık yinelenen nokta atılır (çizgi sonu = yay başı)
+    const push = (x, y) => { const n = pts.length; if (n >= 2 && Math.abs(pts[n - 2] - x) < 1e-9 && Math.abs(pts[n - 1] - y) < 1e-9) return; pts.push(x, y); };
     for (const tok of stroke.trim().split(/\s+/)) {
       if (!tok) continue;
       if (tok[0] === '@') {
@@ -160,11 +162,11 @@ function parseStrokes(src, ox = 0, oy = 0) {
         const n = Math.max(2, Math.ceil(Math.abs(sweep) / 15));
         for (let k = 0; k <= n; k++) {
           const a = (a0 + (sweep * k) / n) * D2R;
-          pts.push(ox + cx + rx * Math.cos(a), oy + cy + ry * Math.sin(a));
+          push(ox + cx + rx * Math.cos(a), oy + cy + ry * Math.sin(a));
         }
       } else {
         const [x, y] = tok.split(',').map(Number);
-        pts.push(ox + x, oy + y);
+        push(ox + x, oy + y);
       }
     }
     if (pts.length >= 4) paths.push(pts);
