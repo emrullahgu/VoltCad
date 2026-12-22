@@ -121,6 +121,13 @@ uygulama nesneleri olmadan çalışır), CPU / bellek tüketebilir (yönetici "D
 `read-drawing` izniyle okuduğunu `network` izni varsa bildirdiği kökene gönderebilir. Bu yüzden izin onayında riskler
 gösterilir ve imza / güvenilir konum mekanizması vardır.
 
+### Dalga 4D sertleştirmesi
+
+Nabız bekçisi (yanıt vermeyen eklenti uyarıyla durdurulur), eklenti ağ günlüğü (`PLUGINNETLOG`), eklenti başına ağ
+ilkesi (sor / kapalı), `modify-drawing` için "her seferinde sor", yanıt bekleyen çağrı sınırı ve manifest v2
+(`manifestVersion: 2`: izin gerekçeleri, köken amaçları, KVKK md. 10 aydınlatma bilgisi) eklendi. `apiVersion` 1
+değişmedi; v1 manifestler aynen geçerlidir. Ayrıntı: `docs/features/plugin-sandbox-hardening.md`.
+
 ## SECURELOAD, TRUSTEDPATHS ve imza
 
 ### SECURELOAD (0 / 1 / 2)

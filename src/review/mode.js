@@ -29,6 +29,8 @@ export const REVIEW_ALLOW = Object.freeze([
   'zoom', 'zoomext', 'pan', 'view3d', 'cshow', 'dist', 'area', 'areapick', 'idpoint', 'list', 'qselect', 'cancel',
   // durum / bilgi pencereleri (belgeyi değiştirmez, ağa veri göndermez)
   'membudget', 'fileplatform', 'recentfiles',
+  // eklenti ağ günlüğü (yalnız bu cihazdaki kaydı gösterir / temizler; belgeyi değiştirmez, ağa veri göndermez)
+  'pluginnetlog',
   // görünüm / 3B gezinme (eklenti)
   'navvcube', 'm3dVs', 'zoomin', 'zoomout', 'loupe', 'touchgest', 'touchpalette', 'touchui', 'touchaudit',
   // ölçüm ve sorgu (belgeye yazmaz)
