@@ -279,7 +279,9 @@ export function input(ed, str) {
   const p = ed.parsePoint(str);
   if (p) { pointInput(ed, p); ed.r.request(); return true; }
   if (m) { say(ed, t('Nokta ya da seçenek anahtar sözcüğü gerekli.'), true); return true; }
-  const k = matchKeyword(str, ss.keywords);
+  // aracın seçeneği motorunkiyle aynı harfi kullanabilir (BİRLEŞTİR cLose ↔ Last): önce kendi listesinde aranır
+  const own = ss.keywords.filter((x) => !SELECT_KW.includes(x));
+  const k = (own.length && matchKeyword(str, own)) || matchKeyword(str, ss.keywords);
   if (!k) invalid(ed);
   else if (SELECT_KW.includes(k.src)) keyword(ed, ss, k.id);
   else ss.key.onKeyword?.(k.id, k); // aracın kendi seçeneği

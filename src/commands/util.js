@@ -68,45 +68,17 @@ export function undoLast(ed, hist, label) {
 export const pickType = (ed, p, types) => ed.hitTest(p[0], p[1], ed.tol(8), types ? (it) => types.includes(it.e.type) : null);
 
 /**
- * "Nesneleri seçin:" alt istemi (araç içinde): tıklama ekler, Shift+tık çıkarır, boş alanda iki köşe pencere/kesişen.
- * opts: {title, text, keywords, onKeyword, defaultText, filter, preset, onDone(ids, windows)}
+ * Araç içindeki "Nesneleri seçin:" istemi — Ü3.2 seçim motoru (src/selectobj.js): tık, pencere, kement, W/C/F/P/L/R/U…
+ * Aracın kendi seçenekleri (keywords) motorunkilerden öncedir. preset sonuca her zaman girer; süzgece uymayanlar atılır.
+ * opts: {title, text, keywords, onKeyword, filter, preset, onDone(ids)}
  */
 export function askObjects(ed, tl, opts) {
-  const ids = new Set(opts.preset || []), windows = [];
-  let win = null;
-  const prevBase = tl.base, prevPreview = tl.preview;
-  tl.base = () => win;
-  tl.preview = (ctx, r, c) => { if (win) drawWindow(ctx, r, win, c); };
-  const ask = () => prompt(ed, tl, win ? t('Karşı köşeyi belirtin') : opts.text || t('Nesneleri seçin'), {
-    title: opts.title, inputKind: win ? 'point' : 'pick', ...(win ? {} : { keywords: opts.keywords, defaultText: opts.defaultText }),
-    onPoint: pick,
-    onKeyword: (id, kw) => { restore(); opts.onKeyword(id, kw, [...ids]); },
-    onEnter: () => { if (win) { win = null; ask(); return; } restore(); opts.onDone([...ids], windows); },
+  prompt(ed, tl, opts.text || t('Nesneleri seçin'), {
+    title: opts.title, inputKind: 'selection', keywords: opts.keywords || [], onKeyword: opts.onKeyword,
+    onSelection: (ids) => {
+      const ok = ids.filter((id) => !opts.filter || opts.filter(ed.doc.items.get(id)));
+      if (ok.length < ids.length) msg(ed, t('{n} nesne uygun türde değil, atlandı', { n: ids.length - ok.length }));
+      opts.onDone([...new Set([...(opts.preset || []), ...ok])]);
+    },
   });
-  function restore() { tl.base = prevBase; tl.preview = prevPreview; }
-  function pick(p, ev) {
-    if (win) {
-      const a = win, cross = p[0] < a[0], box = [Math.min(a[0], p[0]), Math.min(a[1], p[1]), Math.max(a[0], p[0]), Math.max(a[1], p[1])];
-      win = null;
-      const hit = ed.boxSelect(box, cross).filter((id) => !opts.filter || opts.filter(ed.doc.items.get(id)));
-      if (cross && hit.length) windows.push(box);
-      hit.forEach((id) => ids.add(id));
-      msg(ed, t('{n} bulundu, toplam {k}', { n: hit.length, k: ids.size }));
-    } else {
-      const id = ed.hitTest(p[0], p[1], ed.tol(8), opts.filter || null);
-      if (id == null) { win = p; ask(); return; }
-      if (ev?.shiftKey) ids.delete(id); else ids.add(id);
-      msg(ed, t('{n} bulundu, toplam {k}', { n: 1, k: ids.size }));
-    }
-    showSel(ed, ids);
-    ask();
-  }
-  if (ids.size) showSel(ed, ids);
-  ask();
-}
-export function drawWindow(ctx, r, a, c) {
-  const crossing = c[0] < a[0];
-  ctx.save(); ctx.strokeStyle = crossing ? '#3cc85a' : '#3c78ff'; if (crossing) ctx.setLineDash([5, 4]);
-  linePath(ctx, r, [a, [c[0], a[1]], c, [a[0], c[1]], a]);
-  ctx.restore();
 }
