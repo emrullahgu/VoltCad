@@ -1,0 +1,26 @@
+// VoltCAD bulut proje deposu — giriş noktası. Ayrıntı: server/storage/README.md
+import path from 'node:path';
+import { createMetaStore } from './meta.js';
+import { createFsStore, createMemoryStore } from './blobstore.js';
+import { createS3Store } from './s3.js';
+import { createStorageService } from './service.js';
+import { createStorageApp, createNodeServer } from './http.js';
+import { createEd25519Verifier } from './auth.js';
+
+export { createMetaStore, createFsStore, createMemoryStore, createS3Store, createStorageService, createStorageApp, createNodeServer, createEd25519Verifier };
+export { normalizeClaims, canWrite, bearer } from './auth.js';
+export { encodeFrame, decodeFrame } from './util.js';
+
+/**
+ * Yapılandırmadan hazır sunucu. verifier verilirse (hesap servisinin kendi doğrulayıcısı) STORAGE_TOKEN_KEYS gerekmez.
+ * → {server (node:http), app, service}
+ */
+export async function createFromConfig(cfg, { verifier = null, onAudit = null } = {}) {
+  const meta = await createMetaStore({ file: path.join(cfg.dataDir, 'meta.json') });
+  const blobs = cfg.backend === 's3' ? createS3Store(cfg.s3) : cfg.backend === 'memory' ? createMemoryStore() : createFsStore(path.join(cfg.dataDir, 'blobs'));
+  const service = createStorageService({ meta, blobs, limits: cfg.limits, onAudit });
+  const v = verifier || createEd25519Verifier({ keys: cfg.tokenKeys, issuer: cfg.tokenIssuer, audience: cfg.tokenAudience });
+  const app = createStorageApp({ service, verifier: v, corsOrigins: cfg.corsOrigins, hsts: cfg.hsts });
+  const server = createNodeServer(app, { maxBody: cfg.limits.maxBlobBytes + 1024 * 1024, trustProxy: cfg.trustProxy });
+  return { server, app, service };
+}
