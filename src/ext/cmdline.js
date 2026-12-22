@@ -601,6 +601,9 @@ const CSS = `
 .cmd-recent.faded { opacity: 0; }
 .cmd-recent .cr-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
 .cmd-recent .cr-err, .cmd-hist-win .chw-err { color: #e66; }
+/* Model/pafta sekmelerini ve sol araç çubuğunu örtmesin */
+body:has(#layoutTabs:not(.hidden)) .cmd-recent { bottom: calc(100% + 50px); }
+@media (min-width: 901px) { body:not(.clean-screen) .cmd-recent { left: 92px; max-width: min(760px, calc(100vw - 480px)); } }
 .cmd-hist-win { position: fixed; left: 8px; right: 8px; bottom: 64px; height: min(42vh, 420px); z-index: 60; display: flex; flex-direction: column;
   background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
 .cmd-hist-win[hidden] { display: none; }

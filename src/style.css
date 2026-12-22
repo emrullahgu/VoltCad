@@ -218,3 +218,5 @@ body.light .canvas-wrap { background: #fff; }
 .view3d-wrap { position: absolute; inset: 0; z-index: 6; background: #1b1f24; }
 .view3d-wrap .view3d { position: absolute; inset: 0; display: block; }
 .view3d-bar { position: absolute; top: 8px; left: 8px; z-index: 2; display: flex; gap: 4px; flex-wrap: wrap; background: rgba(20,23,28,.85); padding: 4px; border-radius: 8px; border: 1px solid var(--line); }
+/* Tuval odağı imleçle zaten belli; klavye kullanınca tüm çizimi çerçeveleme */
+#canvasWrap canvas:focus, #canvasWrap canvas:focus-visible { outline: none; }
