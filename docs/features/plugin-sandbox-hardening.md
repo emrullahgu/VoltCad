@@ -60,13 +60,19 @@ eklenti kendiliğinden yeniden başlatılmaz.
 İzin onayında `modify-drawing` izninin altında "Her seferinde sor" kutusu vardır. Seçilirse izin verilir ama
 eklentinin her değişiklik çağrısından önce (`applyOps`, `entmod`, `setvar`) kullanıcıya sorulur:
 
-- `applyOps` için çizimin kopyasında `dryRun` yapılır ve "eklenecek / değişecek / silinecek" sayıları gösterilir.
-  Belge bu sırada değişmez.
+- `applyOps` için çizimin kopyasında `dryRun` yapılır ve "eklenecek / değişecek / silinecek" nesne sayıları gösterilir.
+  Katman, sistem değişkeni ya da blok değişiyorsa adları (ilk 5, kısaltılmış) ve çizim sırası değişikliği de yazılır;
+  hiçbir şey değişmiyorsa "belgede değişiklik yok" denir. Belge bu sırada değişmez.
+- Bağımsız değişkenler sorudan önce denetlenir: dizi olmayan ya da `LIMITS.opsPerCall` sınırını aşan `applyOps`,
+  uid'siz `entmod`, adsız `setvar` soru açılmadan `EINVAL` alır.
+- Eklentinin kendi `dryRun` çağrısı (`applyOps(ops, {dryRun: true})`, `entmod(uid, d, {dryRun: true})`) belgeyi
+  değiştirmediği için sorulmaz.
 - Düğmeler: "Reddet" (varsayılan), "Uygula", "Bu oturumda sorma".
 - Reddedilen çağrı eklentiye `EPERM` hatasıyla döner ve belge değişmez.
 - "Bu oturumda sorma" yalnız o çalışma için geçerlidir. Eklenti yeniden başlayınca yine sorulur.
-- Aynı anda tek soru açılır. Soru açıkken gelen ikinci değişiklik `EBUSY` alır, böylece eklenti diyalog seli
-  yaratamaz.
+- Aynı anda tek soru açılır. Soru açıkken gelen ikinci değişiklik `EBUSY` alır.
+- Reddin ardından aynı izin `LIMITS.askDenyCooldownMs` (10 s) boyunca sorulmadan `EPERM` ile reddedilir. Ret
+  işleyicisinde yeniden deneyen eklenti böylece arka arkaya diyalog açamaz.
 - Arayüz yoksa (DOM'suz ortam) soru sorulamaz ve çağrı reddedilir.
 
 Seçim onay kaydına (`voltcad.plugins` → `ask`) yazılır. Bu kayıt bu cihazda tutulur, çizime yazılmaz.
@@ -88,12 +94,13 @@ Kullanıcı başka bir kural seçerse burada değiştirilir.
 Her eklenti ağ isteği şu sırayla geçer:
 
 1. **Kanal denetimi** (`createHostChannel`): izin verilmemişse ya da adres manifestte yoksa istek reddedilir.
-   Deneme günlüğe "engellendi" olarak yazılır (neden: `permission` ya da denetim iletisi).
+   Deneme günlüğe "engellendi" olarak yazılır (neden: `permission`, `undeclared` ya da `request`).
 2. **Eklenti başına ilke**: yöneticide "Ağ: kapalı" seçildiyse istek kapıya hiç gitmez (neden: `policy`). Varsayılan
    "sor"dur. "Her zaman izin ver" kipi bilerek yoktur.
 3. **Çıkış kapısı** (`egressSend`): hedef başına rıza, her istekte önizleme, yerel denetim kaydı. Önizlemede manifest
-   v2'deki köken amacı ("Amaç: …") ve gerekirse okuma + ağ uyarısı gösterilir. Kapı hedefinin amacı v2 `privacy.purpose`
-   alanından gelir.
+   v2'deki köken amacı (yoksa `privacy.purpose`) "Yayımcının beyanı: …" etiketiyle ve gerekirse okuma + ağ uyarısı
+   gösterilir. Kapının rıza diyaloğundaki "Amaç" satırı uygulamanın sabit metnidir; yayımcı metni oraya yazılmaz,
+   böylece yayımcı uygulamanın kendi beyanını taklit edemez.
 4. **Sonuç günlüğe yazılır**: `sent` (HTTP durumu ile), `denied` (rıza yok), `cancelled` (önizlemede vazgeçildi),
    `blocked` (köken, CSP, kapı yok), `error`.
 
@@ -103,7 +110,8 @@ temizleyebilir (tümü ya da eklenti başına).
 
 KVKK md. 4 ölçülülük ilkesi gereği şunlar **saklanmaz**: istek gövdesi, başlıklar (anahtarlar dâhil), adresin sorgu
 kısmı (`?…`) ve parçası (`#…`). Saklananlar şunlardır: zaman, eklenti kimliği, yöntem, köken, yol (en çok 200 karakter),
-gövde boyutu, HTTP durumu, sonuç ve kısa neden.
+gövde boyutu, HTTP durumu, sonuç ve kısa neden. Neden dile bağlı olmayan bir koddur (`SP.NETLOG_REASONS`) ve
+PLUGINNETLOG penceresinde etkin dile çevrilir; yalnız `error` sonucunun nedeni ağ katmanının serbest metnidir.
 
 Bu günlük çıkış kapısının denetim kaydından ayrıdır. Denetim kaydı kapıdan geçen her gönderimi (hedef, boyut, SHA-256)
 tutar. Ağ günlüğü kapıya ulaşmadan engellenen eklenti denemelerini de gösterir.
@@ -138,7 +146,7 @@ tutar. Ağ günlüğü kapıya ulaşmadan engellenen eklenti denemelerini de gö
 |---|---|
 | `manifestVersion` | `1` ya da `2`; başka değer hata |
 | `permissionReasons` | `{izin: gerekçe}`, gerekçe 1–300 karakter, denetim / yön karakteri yok. `modify-drawing` ve `network` istenirse zorunlu. İstenmeyen izne yazılan gerekçe uyarıyla yok sayılır. |
-| `network` | Öğe `{origin, purpose}` olmalı; `purpose` (≤ 200) zorunlu. Dizgi öğe v2'de amaçsız sayılır ve hata verir. Köken kuralları aynıdır (yalnız `https://alan[:port]`). |
+| `network` | Öğe `{origin, purpose}` olmalı; `purpose` (1–200, denetim / yön karakteri yok) zorunlu; geçersiz ya da uzun metin kırpılmaz, hata verir (v1'de uyarı ve amaç boş sayılır). Dizgi öğe v2'de amaçsız sayılır ve hata verir. Köken kuralları aynıdır (yalnız `https://alan[:port]`). |
 | `privacy` | KVKK 6698 md. 10 aydınlatma yükümlülüğünün başlıkları: `controller` (veri sorumlusu, ≤ 100), `purpose` (amaç, ≤ 500), `recipients` (aktarılan taraf, ≤ 300) zorunlu; `retention` (≤ 200) ve `contact` (≤ 200) isteğe bağlı. `network` izni istenirse zorunlu. Bilinmeyen alt alan uyarıdır. |
 
 v1 manifestte `permissionReasons` ya da `privacy` varsa uyarı verilir ve alanlar yok sayılır. `network` dizgi dizisi
@@ -191,7 +199,8 @@ teslim edilir ve senkron sonsuz döngüye giren "işçi" meşgul sayılır. `tes
 - Nabız: doğru ya da yanlış nonce, zaman aşımı, başlangıç payı, seyrek zamanlayıcı, sonsuz döngüde uçtan uca durdurma,
   uyarı ve durum.
 - "Her seferinde sor": ret (`EPERM`), onay, "bu oturumda sorma", eşzamanlı soru (`EBUSY`), onaylayıcı yokken ret,
-  eklenti tarafında hata.
+  eklenti tarafında hata, ret sonrası bekleme, geçersiz çağrının sorulmaması, `dryRun` çağrısının sorulmaması,
+  özet metni (sayılar, katman / değişken / blok adları, sıra).
 - Ağ günlüğü: sorgu dizgisinin saklanmaması, sınır, saklama süresi, temizleme, kanal denemeleri, kapı sonuçları,
   "ağ kapalı" ilkesi.
 - Manifest v2: geçerli ve geçersiz örnekler. apiVersion 1 uyumu: v1 manifestler, örnek eklenti ve paket özeti.
