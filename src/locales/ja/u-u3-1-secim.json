@@ -1,0 +1,17 @@
+{
+  "Seçime ekleme: 0 yeni seçim eskisinin yerine geçer (Shift ekler/çıkarır), 1 ve 2 seçim eklenir (Shift çıkarır)": "選択への追加: 0 新しい選択で以前の選択を置き換え（Shift で追加／除外）、1 と 2 選択を追加（Shift で除外）",
+  "Önce seç, sonra komut (0 kapalı: komut nesneleri yeniden sorar, 1 açık)": "オブジェクトの選択後にコマンドを実行（0 オフ: コマンドがオブジェクトを再度要求、1 オン）",
+  "Örtük pencere (bit maskesi): 1 boş alana tıklayınca pencere, 2 nesne üzerinden sürükleyince de pencere, 4 kement": "自動窓選択（ビットコード）: 1 何もない領域のクリックで窓、2 オブジェクト上からのドラッグでも窓、4 投げ縄",
+  "Seçim penceresi çizimi: 0 iki tık, 1 basılı sürükleme, 2 ikisi": "選択窓の描き方: 0 2 回クリック、1 ドラッグ、2 両方",
+  "İmleç altındaki nesneyi vurgula (bit maskesi): 1 komut yokken, 2 nesne seçimi istenirken": "カーソル下のオブジェクトをハイライト（ビットコード）: 1 コマンド未実行時、2 オブジェクトの選択を求められているとき",
+  "Seçim döngüsü: 0 kapalı, 1 aynı yere yeniden tıklama, 2 liste kutusu; eksi değer geçici kapalı (Ctrl+W)": "選択の循環: 0 オフ、1 同じ位置を再クリック、2 リスト ボックス、負の値は一時的にオフ（Ctrl+W）",
+  "Seçim penceresinin içini renklendir (0 kapalı, 1 açık)": "選択窓の内側を塗り潰す（0 オフ、1 オン）",
+  "Seçim penceresi dolgu opaklığı (0–100)": "選択窓の塗り潰しの不透明度（0–100）",
+  "Pencere seçimi (soldan sağa) rengi, ACI": "窓選択（左から右）の色、ACI",
+  "Kesişen seçim (sağdan sola) rengi, ACI": "交差選択（右から左）の色、ACI",
+  "Seçim döngüsü": "選択の循環",
+  "Seçim döngüsü açık": "選択の循環 オン",
+  "Seçim döngüsü kapalı": "選択の循環 オフ",
+  "Seçim döngüsü (Ctrl+W): üst üste nesnelerde seçim listesi; Shift+Boşluk ile de gezilir": "選択の循環（Ctrl+W）: 重なったオブジェクトの選択リスト。Shift+Space でも切り替えられます",
+  "DÖNGÜ": "循環"
+}

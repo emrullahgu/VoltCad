@@ -1,0 +1,23 @@
+{
+  "DXF'ten açılan çizimi DXF olarak kaydederken kaynak dosyaya yama yap (1: değişmeyen her şey aynen yazılır) / baştan yaz (0)": "DXF から開いた図面を DXF で保存するときに、元のファイルにパッチを適用（1: 変更のない部分はそのまま書き込み）／全体を書き直す（0）",
+  "DXFPATCH 0 ya da 1 olmalı": "DXFPATCH は 0 または 1 で指定する必要があります",
+  "kaynak dosya yeniden okunamadı": "元のファイルを再読み込みできませんでした",
+  "kaynak sürüm R2000 öncesi": "元のファイルのバージョンが R2000 より前です",
+  "paftalar eklendi, silindi ya da yeniden adlandırıldı": "レイアウトが追加、削除、または名前変更されました",
+  "kaynakta gerekli bölümler yok": "元のファイルに必要なセクションがありません",
+  "yama sırasında hata": "パッチ適用中のエラー",
+  "yazıcı çıktısı okunamadı": "ライターの出力を読み取れませんでした",
+  "DXF kaynak yaması kullanılamadı ({why}); çizim baştan yazıldı — kaynaktaki tanınmayan veri korunmamış olabilir.": "DXF ソース パッチを使用できませんでした（{why}）。図面全体を書き直しました — 元のファイルにある認識できないデータは保持されていない可能性があります。",
+  "DXF kaynak yaması: {n} nesnenin değişikliği yazılamadı, kaynaktaki özgün hali korundu (pafta penceresi: {vp}).": {
+    "other": "DXF ソース パッチ: {n} 個のオブジェクトの変更を書き込めなかったため、元のファイルの状態を保持しました（レイアウト ビューポート: {vp}）。"
+  },
+  "DXF kaynak yaması: {n} tanımın (kullanılmayan çizgi tipi, katman durumu, ölçü stili, sayfa ayarı) değişikliği yazılamadı.": {
+    "other": "DXF ソース パッチ: {n} 個の定義（未使用の線種、画層状態、寸法スタイル、ページ設定）の変更を書き込めませんでした。"
+  },
+  "DXF kaynak yaması: {n} tanım silinmedi, çünkü kaynaktan korunan nesneler kullanıyor: {list}.": {
+    "other": "DXF ソース パッチ: 元のファイルから保持されたオブジェクトが使用しているため、{n} 個の定義を削除しませんでした: {list}。"
+  },
+  "Kaynak yaması (son kayıt): {kept} nesne kaynaktan aynen, {changed} değişen, {added} yeni, {deleted} silinen; {foreign} tanınmayan kayıt aynen korundu.": "ソース パッチ（前回の保存）: 元のファイルからそのまま {kept} 個、変更 {changed} 個、新規 {added} 個、削除 {deleted} 個。認識できないレコード {foreign} 件をそのまま保持しました。",
+  "Bazı katman ya da nesne renk indeksleri ve çizdirme bayrakları DWG'ye yazılamadı": "一部の画層またはオブジェクトの色番号と印刷フラグを DWG に書き込めませんでした",
+  "Tablo işareti": "表のマーカー"
+}
