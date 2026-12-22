@@ -39,6 +39,8 @@ export const REVIEW_ALLOW = Object.freeze([
   'checkoutwhohas',
   // karşılaştırma görünümü (kabul / bulut ekleme yasak)
   'compare', 'comparecl', 'compareclose', 'compareexport',
+  // Ü8A: revizyon etki raporu ve ön kontrol (yalnız okur, rapor dosyası yazar; çizime ve proje verisine yazmaz)
+  'revimpact', 'revimpactpdf', 'precheck', 'precheckpdf',
   // nesne yakalama (ölçümde gerekli; kullanıcı tercihi)
   'osnapdlg', 'osnapcmd', 'dsettingsdlg', // Ü1.7: DSETTINGS çizim yardımcısı ayarı (belgeyi değiştirmez)
   'snapcmd', 'gridcmd', 'orthocmd', // Ü1.8: SNAP / GRID / ORTHO — imleç yardımcısı (geometriye dokunmaz)
@@ -75,6 +77,8 @@ export const REVIEW_DENY = Object.freeze([
   'agentPrivacy', 'agentelec', 'sharefile',
   // agent.js (ajan paneli: sohbet çizim özetini sağlayıcıya gönderebilir, öneri uygular)
   'agentChat',
+  // Ü8A ön kontrol ayarı: proje verisine (project.ext.precheck) yazar
+  'precheckset',
   // çekirdek (editor.js)
   'line', 'pline', 'rect', 'circle', 'text', 'cloud', 'note', 'move', 'copy', 'rotate', 'erase', 'arc', 'scale',
   'mirror', 'offset', 'trim', 'extend', 'fillet', 'explode', 'dimlin', 'dimal', 'matchprop', 'array', 'hatch',
