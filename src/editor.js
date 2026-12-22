@@ -22,6 +22,7 @@ import { prompt as askPrompt, promptTool, activeSpec, specOptions } from './prom
 import { parseAngleOverride, lockPoint, dynFlags, dynShowsLenAng } from './cmdline/dyn.js'; // Ü1.5: açı geçersiz kılma, DYN alan kilidi
 import { lookupDefault, parseCommandWord, hasPrefix, pgpState } from './cmdline/pgp.js'; // Ü1.3: acad.pgp, önekler
 import { runTransparent, resumeTransparent, cancelTransparent, isTransparentInput } from './cmdline/transparent.js'; // Ü1.3: şeffaf komut yığını
+import * as SEL from './selection.js'; // Ü3.1: AutoCAD seçim modeli (PICKADD, tık-tık pencere, önizleme, döngü, PICKFIRST)
 import { zoomTool, parseZoomInput, ZOOM_KEYWORDS } from './cmdline/zoom.js'; // Ü1.3: ZOOM seçenekleri, gerçek zamanlı
 export { parseZoomInput, ZOOM_KEYWORDS };
 
@@ -163,6 +164,9 @@ export class Editor {
     this.pendingCommand = null;
     this.drag = null;
     this.pointers = new Map();
+    this.selWin = null;      // Ü3.1: tık-tık seçim penceresi (src/selection.js)
+    this.hoverCands = null; this.hoverCycle = null; // Ü3.1: imleç altındaki adaylar, Shift+Boşluk döngüsü
+    this.pickWindow = null;  // Ü3.1: son kesişen pencere (ESNET ön seçimi)
     this.pickExpand = null;  // (ids) => ids | null — grup seçimi (eklenti; toplu: pencere seçimi tek çağrı)
     this.onGripHover = null; // (grip | null, sx, sy) — çok işlevli tutamaç menüsü (eklenti)
     this.r.overlay = (ctx, r) => this.drawOverlay(ctx, r);
@@ -195,7 +199,7 @@ export class Editor {
     c.addEventListener('pointermove', pf('move', (e) => this.onMove(e)));
     c.addEventListener('pointerup', pf('up', (e) => this.onUp(e)));
     c.addEventListener('pointercancel', pf('cancel', (e) => { this.pointers.delete(e.pointerId); this.drag = null; }));
-    c.addEventListener('pointerleave', () => { this.cursorScreen = null; this.r.hover = null; this.r.request(); });
+    c.addEventListener('pointerleave', () => { this.cursorScreen = null; this.r.hover = null; this.hoverCycle = null; this.r.request(); });
     c.addEventListener('dblclick', (e) => this.onDblClick(e));
     let lastMid = 0;
     c.addEventListener('auxclick', (e) => { if (e.button === 1) { const t = performance.now(); if (t - lastMid < 400) { this.pushView(); this.r.zoomExtents(); } lastMid = t; } });
@@ -230,10 +234,11 @@ export class Editor {
       this.r.request();
       return;
     }
+    if (SEL.pointerDown(this, [sx, sy], e)) { this.r.request(); return; } // Ü3.1: tık-tık pencerenin ikinci köşesi
     // seçim modu: tutamaç?
     const g = this.gripAt(sx, sy);
     if (g) { this.drag = { kind: 'grip', grip: g, start: [sx, sy] }; return; }
-    this.drag = { kind: 'select', start: [sx, sy], cur: [sx, sy], shift: e.shiftKey, touch: e.pointerType === 'touch' };
+    this.drag = SEL.beginDrag(this, [sx, sy], e);
   }
 
   onMove(e) {
@@ -264,10 +269,9 @@ export class Editor {
     }
     this.shiftHeld = !!e.shiftKey; // Ü1.8: geçici Ortho / Shift ile iz edinimi
     this.updateCursor(sx, sy);
-    if (d?.kind === 'select') d.cur = [sx, sy];
+    SEL.pointerMove(this, [sx, sy]);
     if (!this.tool && !d) {
-      const id = this.hitTest(this.cursor[0], this.cursor[1], this.tol(6));
-      this.r.hover = id;
+      SEL.updateHover(this, [sx, sy]); // Ü3.1: SELECTIONPREVIEW
       const gh = this.onGripHover && this.sel.size ? this.gripAt(sx, sy) : null;
       if (gh?.id !== this._gh?.id || gh?.k !== this._gh?.k) { this._gh = gh; this.onGripHover?.(gh, sx, sy); }
     } else this.r.hover = null;
@@ -280,6 +284,7 @@ export class Editor {
    * Süreye bağlı kipte (bit 16) karar bırakınca verilir: SHORTCUTMENUDURATION'dan kısa = Enter, uzun = menü.
    */
   rightClick(e, pressMs) {
+    if (SEL.windowActive(this) && !this.tool) { this.enter(); return; } // Ü3.1
     const st = { tool: !!this.tool, options: /\[[^\]]+\]/.test(this.tool?.prompt || ''), selection: this.sel.size > 0, pressMs, duration: SYSVARS.get('SHORTCUTMENUDURATION') ?? SHORTCUTMENUDURATION_DEFAULT };
     const act = rightClickAction(SYSVARS.get('SHORTCUTMENU') ?? SHORTCUTMENU_DEFAULT, st);
     if (act === 'defer') { // Ü1.9: süre dolunca menü basılıyken açılır (AutoCAD); bırakınca ayrıca Enter olmaz
@@ -306,35 +311,7 @@ export class Editor {
       if (Math.hypot(sx - d.start[0], sy - d.start[1]) > 2) { this.updateCursor(sx, sy); this.applyGrip(d.grip, this.point()); }
       else this.onGripClick?.(d.grip); // sürüklemeden tıklama: sıcak tutamaç / mod döngüsü (eklenti)
     }
-    if (d.kind === 'select') {
-      const moved = Math.hypot(sx - d.start[0], sy - d.start[1]) > 4;
-      if (!moved) {
-        const cands = this.hitCandidates(this.cursor[0], this.cursor[1], this.tol(d.touch ? 14 : 6)).map((c) => c.id);
-        let id = cands[0] ?? null;
-        // seçim döngüsü: aynı noktaya yeniden tıklanınca üst üste binen sıradaki nesne
-        const lc = this._lastClick;
-        // grup seçimiyle genişleyen seçimde de döngü sürer (seçim önceki tıklamanın sonucuysa); seçimde zaten olan adaylar atlanır
-        if (!d.shift && lc && cands.length > 1 && Math.hypot(sx - lc.sx, sy - lc.sy) < 4 && this.sel.size === (lc.n ?? 1) && this.sel.has(lc.id) && cands.includes(lc.id)) {
-          const k0 = cands.indexOf(lc.id);
-          id = lc.id;
-          for (let j = 1; j < cands.length; j++) { const c = cands[(k0 + j) % cands.length]; if (!this.sel.has(c)) { id = c; break; } }
-          this.app.message(t('Seçim döngüsü {i}/{n}: {type} ({layer})', { i: cands.indexOf(id) + 1, n: cands.length, type: this.doc.items.get(id).e.type, layer: this.doc.items.get(id).e.layer }));
-        } else if (!d.shift && cands.length > 1) this.app.message(t('{length} nesne üst üste — sıradakini seçmek için aynı yere tekrar tıklayın', { length: cands.length }));
-        this._lastClick = { sx, sy, id };
-        if (!d.shift) this.sel.clear();
-        const grp = id != null ? this.pickExpand?.([id]) || [id] : [];
-        if (id != null) { if (d.shift && this.sel.has(id)) grp.forEach((x) => this.sel.delete(x)); else grp.forEach((x) => this.sel.add(x)); }
-        this._lastClick.n = d.shift ? -1 : this.sel.size; // bu tıklamanın ürettiği seçim boyu (grup genişletmesi dahil)
-      } else {
-        const [x0, y0] = this.r.toWorld(Math.min(d.start[0], sx), Math.max(d.start[1], sy));
-        const [x1, y1] = this.r.toWorld(Math.max(d.start[0], sx), Math.min(d.start[1], sy));
-        const crossing = sx < d.start[0];
-        if (!d.shift) this.sel.clear();
-        const hits = this.boxSelect([x0, y0, x1, y1], crossing);
-        for (const id of (hits.length && this.pickExpand?.(hits)) || hits) this.sel.add(id);
-      }
-      this.selectionChanged();
-    }
+    if (d.kind === 'select') SEL.pointerUp(this, d, [sx, sy], e);
     this.r.request();
   }
 
@@ -731,6 +708,7 @@ export class Editor {
           for (let i = 0; i + 3 < r.length && !hit; i += 2) if (segRect(r[i], r[i + 1], r[i + 2], r[i + 3], x0, y0, x1, y1)) hit = true;
           if (r.length === 2 || (r.length >= 2 && r[0] >= x0 && r[0] <= x1 && r[1] >= y0 && r[1] <= y1)) hit = true;
         }
+        if (p.t === 'img') { const c = SEL.imageCorners(p); if (c.some((a, i) => { const q = c[(i + 1) % 4]; return segRect(a[0], a[1], q[0], q[1], x0, y0, x1, y1); })) hit = true; } // Ü3.1: resim çerçevesi
         if (p.t === 'text') hit = true; // bbox kesişiyor
         if (hit) break;
       }
@@ -745,7 +723,8 @@ export class Editor {
   }
 
   selectAll() {
-    this.sel.clear();
+    if (this.tool) return; // komutun nokta/seçenek isteminde seçim yapılmaz (Ü3.1)
+    SEL.dropWindow(this);
     for (const [id, it] of this.doc.items) if (this.doc.isVisible(it) && !this.doc.isLocked(it)) this.sel.add(id);
     this.selectionChanged();
   }
@@ -777,7 +756,7 @@ export class Editor {
   }
 
   allGrips() {
-    if (this.sel.size === 0 || this.sel.size > 30) return [];
+    if (this.sel.size === 0 || this.sel.size > 30 || SEL.isSelecting(this)) return []; // "Nesneleri seçin" isteminde tutamaç yok (tık nesneyi seçer)
     return [...this.sel].flatMap((id) => this.gripsOf(id));
   }
 
@@ -829,7 +808,9 @@ export class Editor {
     }
     if (!app.inLayout && ['mview', 'vpscale'].includes(name)) { app.message(t('Görünüm penceresi komutları pafta sekmesinde çalışır'), true); return; }
     const needsSel = ['move', 'copy', 'rotate', 'erase', 'scale', 'mirror', 'explode', 'array', 'block', 'join', 'arraypolar', 'align', 'reverse', 'list'];
-    if ((needsSel.includes(name) || EXT.needsSel.has(name)) && this.sel.size === 0) {
+    const wantsSel = needsSel.includes(name) || EXT.needsSel.has(name);
+    SEL.preparePickset(this, name, wantsSel, this._selDone); // Ü3.1: PICKFIRST
+    if (wantsSel && this.sel.size === 0) {
       this.pendingCommand = name;
       app.prompt(t('Nesneleri seçin, ardından Enter’a basın (Esc: iptal)'));
       return;
@@ -973,8 +954,13 @@ export class Editor {
       if (SYSVARS.has(up)) { this.sysvarPrompt(up); return; }
       app.message(t('Bilinmeyen komut: "{cmd}"', { cmd: up }), true); return;
     }
+    const pre = name === 'stretch' ? SEL.stretchPickset(this) : null;
     this.tool = factory(this);
     this.tool.name = name;
+    if (pre && this.tool.win === null && !this.tool.spec) { // Ü3.1: ESNET ön seçimi kullanır (PICKFIRST)
+      this.tool.win = pre.win; this.tool.ids = pre.ids;
+      this.tool.prompt = t('UZAT-TAŞI — {length} nesne; baz noktası', { length: pre.ids.length });
+    }
     app.prompt(this.tool.prompt, activeSpec(this.tool));
     app.onTool?.(name);
     this.r.request();
@@ -1073,6 +1059,9 @@ export class Editor {
 
   cancel(silent = false) {
     if (this.transStack?.length && !this._transRun && cancelTransparent(this, silent)) return true; // Ü1.3: Esc yalnız şeffaf komutu
+    // Ü3.1: boşta açık seçim penceresinde ilk Esc yalnız pencereyi bırakır, seçim kalır (ikinci Esc temizler)
+    if (SEL.dropWindow(this, { prompt: !silent }) && !silent && !SEL.isSelecting(this) && !this.tool) { this.r.request(); return true; }
+    this.hoverCycle = null;
     if (this.lispSelect && !silent) { const r = this.lispSelect.resolve; this.lispSelect = null; r(null); }
     if (this.tool) { this.tool.cancel?.(); this.tool = null; this.app.onTool?.(null); }
     this.clearHoverTimer(); this._hoverSnap = null;
@@ -1089,11 +1078,12 @@ export class Editor {
   }
 
   enter() {
+    if (SEL.windowActive(this) && !this.tool) { SEL.dropWindow(this); this.r.request(); return; } // Ü3.1: açık pencerede Enter/sağ tık pencereyi bırakır
     if (this.lispSelect) { const r = this.lispSelect.resolve; this.lispSelect = null; this.app.prompt(t('Komut:')); r([...this.sel]); return; }
     if (this.tool) { if (EXT.toolOptions?.[this.tool.name]?.onEnter?.(this, this.tool)) { this.r.request(); return; } if (this.tool.finish) this.tool.finish(); else this.finishTool(); this.r.request(); return; }
     if (this.pendingCommand) { // "Nesneleri seçin:" istemi: Enter seçimi bitirir; seçim boşsa komut biter (AutoCAD)
       const c = this.pendingCommand; this.pendingCommand = null;
-      if (this.sel.size) this.run(c); else this.app.prompt(t('Komut:'));
+      if (this.sel.size) { this._selDone = true; try { this.run(c); } finally { this._selDone = false; } } else this.app.prompt(t('Komut:'));
       return;
     }
     if (this.lastCommand) this.run(this.lastCommand); // Ü1.1: boşta Enter/Boşluk/sağ tık son komutu tekrarlar (U, ERASE, ZOOM dahil)
@@ -1126,6 +1116,7 @@ export class Editor {
   input(str) {
     str = str.trim();
     if (!str) { this.enter(); return; }
+    if (!this.tool && SEL.typedCorner(this, str)) return; // Ü3.1: pencerenin karşı köşesi yazılabilir
     // Ü1.3: şeffaf komut ('Z, 'CAL, 'LA …): dış komut askıya alınır, şeffaf komut bitince sürer. "Nesneleri seçin:"
     // isteminde (TAŞI/KOPYALA… pendingCommand, LISP ssget) de çalışır: seçim istemi şeffaf komuttan sonra sürer.
     if (isTransparentInput(str) && (this.tool ? !(this.tool.name === 'lispask' && !this.tool.onPoint) : (this.pendingCommand || this.lispSelect))) {
@@ -1170,7 +1161,7 @@ export class Editor {
   parsePoint(str) {
     // Ü1.5: # öneki mutlak koordinat (DYN'de ikinci nokta göreli varsayıldığında); burada zaten mutlaktır
     const s = str.replace(/\s+/g, '').replace(/^#(?=[-\d.*][^]*[,;<])/, '');
-    const base = this.tool?.base?.();
+    const base = this.tool ? this.tool.base?.() : this.selWin?.a; // Ü3.1: seçim penceresinde @ ilk köşeye göre
     let m;
     // * öneki: dünya koordinatı (UCS yok sayılır), AutoCAD gibi
     const wcs = s.startsWith('*') || s.startsWith('@*');
@@ -1231,16 +1222,7 @@ export class Editor {
   drawOverlay(ctx, r) {
     this.drawUcsIcon(ctx, r);
     const d = this.drag;
-    if (d?.kind === 'select' && d.cur && Math.hypot(d.cur[0] - d.start[0], d.cur[1] - d.start[1]) > 4) {
-      const crossing = d.cur[0] < d.start[0];
-      ctx.fillStyle = crossing ? 'rgba(60,200,90,.12)' : 'rgba(60,120,255,.12)';
-      ctx.strokeStyle = crossing ? '#3cc85a' : '#3c78ff';
-      if (crossing) ctx.setLineDash([5, 4]);
-      const x = Math.min(d.start[0], d.cur[0]), y = Math.min(d.start[1], d.cur[1]);
-      const w = Math.abs(d.cur[0] - d.start[0]), h = Math.abs(d.cur[1] - d.start[1]);
-      ctx.fillRect(x, y, w, h); ctx.strokeRect(x + 0.5, y + 0.5, w, h);
-      ctx.setLineDash([]);
-    }
+    SEL.drawSelectionOverlay(ctx, r, this);
     // tutamaçlar
     if (!this.tool) {
       ctx.fillStyle = '#2f7cf6'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;

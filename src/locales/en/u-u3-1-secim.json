@@ -1,0 +1,18 @@
+{
+  "Seçime ekleme: 0 yeni seçim eskisinin yerine geçer (Shift ekler/çıkarır), 1 ve 2 seçim eklenir (Shift çıkarır)": "Adding to the selection: 0 a new selection replaces the old one (Shift adds/removes), 1 and 2 selections are added (Shift removes)",
+  "Önce seç, sonra komut (0 kapalı: komut nesneleri yeniden sorar, 1 açık)": "Noun/verb selection (0 off: the command asks for objects again, 1 on)",
+  "Örtük pencere (bit maskesi): 1 boş alana tıklayınca pencere, 2 nesne üzerinden sürükleyince de pencere, 4 kement": "Implied windowing (bit mask): 1 window when clicking an empty area, 2 window also when dragging from an object, 4 lasso",
+  "Seçim penceresi çizimi: 0 iki tık, 1 basılı sürükleme, 2 ikisi": "Drawing the selection window: 0 two clicks, 1 press and drag, 2 both",
+  "İmleç altındaki nesneyi vurgula (bit maskesi): 1 komut yokken, 2 nesne seçimi istenirken": "Highlight the object under the cursor (bit mask): 1 when no command is active, 2 when a command prompts for object selection",
+  "Seçim döngüsü: 0 kapalı, 1 aynı yere yeniden tıklama, 2 liste kutusu; eksi değer geçici kapalı (Ctrl+W)": "Selection cycling: 0 off, 1 click the same spot again, 2 list box; a negative value is temporarily off (Ctrl+W)",
+  "Seçim penceresinin içini renklendir (0 kapalı, 1 açık)": "Shade the inside of the selection window (0 off, 1 on)",
+  "Seçim penceresi dolgu opaklığı (0–100)": "Selection window fill opacity (0–100)",
+  "Pencere seçimi (soldan sağa) rengi, ACI": "Window selection (left to right) color, ACI",
+  "Kesişen seçim (sağdan sola) rengi, ACI": "Crossing selection (right to left) color, ACI",
+  "Karşı köşeyi belirtin:": "Specify opposite corner:",
+  "Seçim döngüsü": "Selection cycling",
+  "Seçim döngüsü açık": "Selection cycling on",
+  "Seçim döngüsü kapalı": "Selection cycling off",
+  "Seçim döngüsü (Ctrl+W): üst üste nesnelerde seçim listesi; Shift+Boşluk ile de gezilir": "Selection cycling (Ctrl+W): selection list for overlapping objects; Shift+Space also cycles",
+  "DÖNGÜ": "CYCLE"
+}

@@ -98,6 +98,7 @@ function openLevel(level, items, x, y, anchor, title) {
     }, it.checked != null ? el('span', { class: 'ck', 'aria-hidden': 'true' }, it.checked ? '✓' : '') : null, el('span', { class: 'l' }, it.label), it.kbd ? el('kbd', {}, it.kbd) : null);
     b._item = it;
     b.addEventListener('pointerenter', () => { if (sub && !it.disabled) openSub(level, b); else closeFrom(level + 1); });
+    if (it.hover) for (const ev of ['pointerenter', 'focus']) b.addEventListener(ev, () => it.hover()); // seçim döngüsü listesi (Ü3.1)
     b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); activate(level, b); });
     menu.append(b);
   }

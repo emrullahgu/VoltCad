@@ -344,7 +344,8 @@ export async function driveCommand(raw, eng) {
         if (!ids.length) { ed.cancel(true); msg(t('{up}: seçim boş — komut atlandı', { up }), true); return true; }
         addSel(ed, ids);
         const c = ed.pendingCommand; ed.pendingCommand = null;
-        ed.run(c);
+        ed._selDone = true; // Ü3.1: seçim yapıldı, PICKFIRST 0 onu silmesin
+        try { ed.run(c); } finally { ed._selDone = false; }
       }
     } else if (!COMMANDS[up] && !registry.commands[up] && !ed.app?.aliases?.[up] && L.lisp?.commandFn?.(up)) {
       // LISP c:KOMUT: bitişi izlenebilsin diye doğrudan çalıştırılır (main.js runLispCmd'in yaptığı gibi)

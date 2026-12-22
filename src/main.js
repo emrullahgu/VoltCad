@@ -422,7 +422,7 @@ window.addEventListener('keydown', (e) => {
   // Esc: panel/alan odağındayken etkin komut varsa onu da iptal eder (alanın kendi Esc'i komut yokken korunur)
   if (e.key === 'Escape' && typing() && document.activeElement?.id !== 'cmdInput' && (editor.tool || editor.pendingCommand || editor.lispSelect || scriptRunning())) { escapeAll(); return; }
   const cmdEmpty = document.activeElement?.id === 'cmdInput' && !document.activeElement.value;
-  if (typing() && !(cmdEmpty && ctrl && ['z', 'y'].includes(e.key.toLowerCase()))) return;
+  if (typing() && !(cmdEmpty && ctrl && ['z', 'y', 'a'].includes(e.key.toLowerCase()))) return; // Ü3.1: Ctrl+A "Nesneleri seçin" isteminde de
   const ur = undoRedoOf(e); // Ctrl/⌘+Z geri al; Ctrl+Y, Ctrl/⌘+Shift+Z, ⌘Y yinele
   if (ur) { e.preventDefault(); editor.run(ur === 'redo' ? 'redo' : 'U'); return; }
   if (ctrl && e.key.toLowerCase() === 'a') { e.preventDefault(); editor.selectAll(); return; }
@@ -1146,7 +1146,7 @@ app.fileOps = { open: () => openDialog(), new: () => newDrawing(), qsave: () => 
 function closeDrawing() {
   doc.load({ layers: [{ name: '0', colorIndex: 7 }], blocks: [], entities: [], header: { INSUNITS: 4 } }, '');
   app.fileName = null; app.filePath = null; app.savePath = null;
-  editor.cancel(); editor.currentLayer = '0';
+  editor.selWin = null; editor.cancel(); editor.currentLayer = '0';
   $('#empty').classList.remove('hidden');
   renderLayers(); renderProps(); updateStatus(); updateTitle(); renderer.request();
 }
