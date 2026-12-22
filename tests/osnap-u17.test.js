@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   conicShape, transformShape, insertShapes, itemShapes, shapeBox, lineEllipse, ellipseCurve, extIntersectionsAll, onShape, shapeIntersections,
-  intersectionCands, quadPts, shapePointCands, polygonCentroid, gcenOf, snapCycleList, cycledSnap, parseFilter, filterTake, filterNeed, filterPoint,
+  intersectionCands, quadPts, shapePointCands, polygonCentroid, gcenOf, snapCycleList, cycledSnap, snapKey, snapKeyIndex, hoverD, parseFilter, filterTake, filterNeed, filterPoint,
   parseOverride, parseModeList, maskKinds, endpointsOf, entityShapes, closestOn, tangentPts, ellPoint, OSMODE_BITS, SNAP_KINDS, SNAP_NAMES, SNAP_ABBR, glyphPath,
 } from '../src/snaps.js';
 import { CadDocument } from '../src/document.js';
@@ -154,7 +154,7 @@ test('INT adayları: daire–doğru kesin (kiriş değil); aynı polyline köşe
 test('CEN imleç eğri üzerindeyken önerilir; QUA yay kapsamında; blok yayının ortası; GCEN çokgen ağırlık merkezi', () => {
   const c = circ([0, 0], 10), q = [0.2, 10.1];
   const cands = shapePointCands([{ sh: c, d: 0.1 }], q, 1);
-  const cen = cands.find((v) => v.k === 'center'); assert.ok(cen); near(cen.d, 0.55); nearP([cen.x, cen.y], [0, 0]);
+  const cen = cands.find((v) => v.k === 'center'); assert.ok(cen); assert.ok(cen.d < 1 && cen.d > 0.999); nearP([cen.x, cen.y], [0, 0]);
   const qua = cands.find((v) => v.k === 'quad'); nearP([qua.x, qua.y], [0, 10]); assert.ok(qua.d < cen.d, 'çeyrek merkezden önce');
   const arc = { t: 'arc', c: [0, 0], r: 1, a0: Math.PI / 4, a1: (3 * Math.PI) / 4, full: false };
   assert.deepEqual(quadPts(arc).map((p) => p.map((v) => +v.toFixed(12))), [[0, 1]]);
@@ -365,4 +365,132 @@ test('blok içi TAN: son noktadan bloktaki daireye teğet (şekiller çekirdekte
   assert.equal(best?.k, 'tan'); nearP([best.x, best.y], [7.5, 10 * Math.sqrt(3) / 4], 1e-9);
   assert.ok(all.some((c) => c.k === 'tan'));
   __osnap.reset(ed);
+});
+
+// ---------------- inceleme düzeltmeleri ----------------
+test('eğri üzerindeki CEN açıklıktaki uç/çeyrek/kesişimin gerisinde kalır (AutoCAD); merkez açıklıktaysa gerçek uzaklık', () => {
+  const tol = 1, arc = { t: 'arc', c: [0, 0], r: 10, a0: 0, a1: Math.PI / 2, full: false };
+  const a = Math.asin(0.7 / 10), q = [10 * Math.cos(a), 10 * Math.sin(a)]; // yay üzerinde, uca ~0,70
+  const cands = shapePointCands([{ sh: arc, d: 0 }], q, tol);
+  const cen = cands.find((v) => v.k === 'center'), qua = cands.find((v) => v.k === 'quad');
+  near(cen.d, hoverD(tol)); assert.ok(qua.d < cen.d, 'QUA önce');
+  const close = shapePointCands([{ sh: circ([0, 0], 0.5), d: 0 }], [0.5, 0], tol).find((v) => v.k === 'center');
+  near(close.d, 0.5);
+  // düzenleyici: yay ucu (END) 0,7·tol uzakta → END; doğru/daire kesişimi 0,6·tol uzakta → INT
+  const doc = new CadDocument();
+  doc.addEntities('x', [
+    { type: 'ARC', layer: '0', center: { x: 0, y: 0 }, radius: 10, startAngle: 0, endAngle: 90 },
+    { type: 'CIRCLE', layer: '0', center: { x: 100, y: 0 }, radius: 10 },
+    L(80, 0, 120, 0),
+  ]);
+  const { ed } = mkEditor(doc);
+  ed.tool = pointTool([]);
+  ed.snapFilter = (k) => ['end', 'center', 'int', 'ext'].includes(k); // OSMODE 4133
+  const e = ed.findSnap(q[0], q[1], tol);
+  assert.equal(e.k, 'end'); nearP([e.x, e.y], [10, 0], 1e-9);
+  const ia = Math.asin(0.6 / 10), iq = [100 + 10 * Math.cos(ia), 10 * Math.sin(ia)]; // dairede, (110,0) kesişimine ~0,6
+  const i = ed.findSnap(iq[0], iq[1], tol);
+  assert.equal(i.k, 'int'); nearP([i.x, i.y], [110, 0], 1e-9);
+  assert.ok(ed.snapCands.some((c) => c.k === 'center'), 'merkez Tab listesinde kalır');
+  const c = ed.findSnap(100 + 10 * Math.cos(1), 10 * Math.sin(1), tol); // eğride, açıklıkta başka nokta yok
+  assert.equal(c.k, 'center');
+  // GCEN de kenardayken köşe (END) gerisinde
+  const d2 = new CadDocument();
+  d2.addEntities('x', [{ type: 'LWPOLYLINE', layer: '0', flag: 1, vertices: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }] }]);
+  const { ed: e2 } = mkEditor(d2);
+  e2.tool = pointTool([]);
+  e2.snapFilter = (k) => k === 'end' || k === 'gcen';
+  assert.equal(e2.findSnap(10, 0.7, 1).k, 'end');
+  assert.equal(e2.findSnap(10, 5, 1).k, 'gcen');
+});
+
+test('5000 şekli aşan blok: şekiller kesilmez, yakalama tüm ilkellere döner (son çizgilerde de INT)', () => {
+  const ents = [];
+  for (let k = 0; k < 6000; k++) ents.push(L(k, 0, k, 10));
+  const B = new Map([['BIG', { name: 'BIG', basePoint: { x: 0, y: 0 }, entities: ents }]]);
+  const ins = { type: 'INSERT', layer: '0', name: 'BIG', insertionPoint: { x: 0, y: 0 } };
+  const sh = insertShapes(ins, B);
+  assert.equal(sh.length, 5000); assert.equal(sh.truncated, true);
+  assert.equal(itemShapes(ins, B), null, 'kesilmiş: tessellate edilmiş ilkeller kullanılır');
+  assert.equal(insertShapes(ins, B, { max: 7000 }).truncated, undefined);
+  const doc = new CadDocument();
+  doc.blocks.set('BIG', B.get('BIG'));
+  doc.addEntities('x', [ins, L(5000, 5, 6000, 5)]);
+  const { ed } = mkEditor(doc);
+  ed.tool = pointTool([]);
+  ed.snapFilter = (k) => k === 'int';
+  const i = ed.findSnap(5900.2, 5.1, 0.5);
+  assert.ok(i && i.k === 'int', JSON.stringify(i)); nearP([i.x, i.y], [5900, 5], 1e-9);
+});
+
+test('blok içi nesnenin katmanı kapalı/donuksa şekli yakalanmaz; 0 katmanı INSERT katmanını devralır', () => {
+  const B = new Map([
+    ['H', { name: 'H', basePoint: { x: 0, y: 0 }, entities: [
+      { type: 'CIRCLE', layer: 'HID', center: { x: 0, y: 0 }, radius: 1 },
+      { type: 'CIRCLE', layer: '0', center: { x: 10, y: 0 }, radius: 1 },
+      { type: 'INSERT', layer: 'HID', name: 'K', insertionPoint: { x: 20, y: 0 } },
+    ] }],
+    ['K', { name: 'K', basePoint: { x: 0, y: 0 }, entities: [{ type: 'CIRCLE', layer: '0', center: { x: 0, y: 0 }, radius: 1 }] }],
+  ]);
+  const sh = insertShapes({ type: 'INSERT', layer: 'A', name: 'H', insertionPoint: { x: 0, y: 0 } }, B);
+  assert.deepEqual(sh.map((s) => s.layer), ['HID', 'A', 'HID'], 'iç içe INSERT katmanı 0 katmanına geçer');
+  const doc = new CadDocument();
+  for (const [k, v] of B) doc.blocks.set(k, v);
+  doc.layers.set('HID', { name: 'HID', off: true });
+  doc.addEntities('x', [{ type: 'INSERT', layer: '0', name: 'H', insertionPoint: { x: 0, y: 0 } }]);
+  const { ed } = mkEditor(doc);
+  ed.tool = pointTool([]);
+  ed.snapFilter = (k) => k === 'center' || k === 'quad';
+  assert.equal(ed.findSnap(1, 0.1, 0.5), null, 'kapalı katmandaki daire');
+  assert.equal(ed.findSnap(21, 0.1, 0.5), null, 'kapalı katmandaki iç içe bloğun 0 katmanlı dairesi');
+  assert.equal(ed.findSnap(11, 0.1, 0.5)?.k, 'quad');
+  doc.layers.get('HID').off = false; doc.layers.get('HID').frozen = true;
+  ed._shq = null;
+  assert.equal(ed.findSnap(1, 0.1, 0.5), null, 'donuk katman');
+  doc.layers.get('HID').frozen = false;
+  assert.equal(ed.findSnap(1, 0.1, 0.5)?.k, 'quad', 'katman açılınca (önbellek yeniden kurulmadan) yakalanır');
+});
+
+test('TT yalnız sonraki nokta için geçerlidir; OTRACK edinimi TT noktasını düşürmez', () => {
+  const { ed } = mkEditor(new CadDocument());
+  const got = [];
+  ed.tool = pointTool(got);
+  ed.otrack = false; ed.polar = false;
+  __osnap.inputHook(ed, 'TT');
+  ed.tool.onPoint([10, 20]);
+  ed.updateCursor(13, 50);
+  ed.tool.onPoint(ed.point());
+  assert.deepEqual(got, [[10, 50]]);
+  assert.equal(ed.tracks.some((q) => q.tmp), false, 'TT kullanıldıktan sonra silinir');
+  ed.updateCursor(13, 70);
+  assert.equal(ed.cursor[0], 13, 'sonraki noktada eski TT hizası yok'); assert.equal(ed.trackHit, null);
+  // OTRACK açıkken 5'ten fazla edinim TT'yi düşürmez
+  ed.tracks = [{ k: 'tt', x: 1, y: 1, tmp: true }, ...[0, 1, 2, 3, 4].map((i) => ({ k: `p${i}`, x: i, y: i }))];
+  const doc = new CadDocument(); doc.addEntities('x', [{ type: 'POINT', layer: '0', position: { x: 50, y: 50 } }]);
+  const { ed: e2 } = mkEditor(doc);
+  e2.tool = pointTool([]); e2.otrack = true; e2.snapFilter = (k) => k === 'node';
+  e2.tracks = ed.tracks;
+  e2._hoverSnap = { k: '50,50', t: -1e9 };
+  e2.updateCursor(50.2, 50.1);
+  assert.ok(e2.tracks.some((q) => q.tmp), 'TT korunur');
+  assert.ok(e2.tracks.some((q) => q.x === 50 && q.y === 50), 'yeni edinim eklendi');
+  assert.equal(e2.tracks.filter((q) => !q.tmp).length, 5);
+});
+
+test('Tab ile seçilen aday fare açıklık içinde oynayınca değişmez', () => {
+  const list = [{ x: 0, y: 0, k: 'int', d: 0.1 }, { x: 5, y: 5, k: 'center', d: 0.5 }];
+  assert.equal(snapKeyIndex(list, snapKey(list[1])), 1);
+  assert.equal(snapKeyIndex(list, { k: 'end', x: 5, y: 5 }), 1, 'aynı yer, farklı tür');
+  assert.equal(snapKeyIndex(list, { k: 'end', x: 9, y: 9 }), -1);
+  const { ed } = mkEditor(blockDoc());
+  ed.tool = pointTool([]);
+  ed.updateCursor(15.2, 0.3);
+  ed.cycleSnap();
+  const chosen = { k: ed.snap.k, x: ed.snap.x, y: ed.snap.y };
+  for (const [dx, dy] of [[0.4, 0], [-0.6, 0.5], [0.2, -0.4], [1, 1]]) {
+    ed.updateCursor(15.2 + dx, 0.3 + dy);
+    assert.deepEqual({ k: ed.snap.k, x: ed.snap.x, y: ed.snap.y }, chosen);
+  }
+  ed.cycleSnap();
+  assert.notDeepEqual({ k: ed.snap.k, x: ed.snap.x, y: ed.snap.y }, chosen, 'Tab yine ilerler');
 });

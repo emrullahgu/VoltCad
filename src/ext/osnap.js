@@ -265,6 +265,8 @@ function onToolPoint(ed, tt, op, p, e) {
     d.ref[0] = a[0]; d.ref[1] = a[1];
   }
   ed.app.prompt(tt.prompt);
+  // TT geçici iz noktası yalnız sonraki nokta içindir (AutoCAD): araca nokta verilince silinir
+  if (ed.tracks?.some((q) => q.tmp)) ed.tracks = ed.tracks.filter((q) => !q.tmp);
   const r = op.call(tt, p, e);
   if (newDeferred && st.tool === ed.tool) ed.app.message(t('Ertelenmiş {v} — sonraki noktayla çözülecek', { v: S.SNAP_NAMES[st.deferred.k].toLowerCase() }));
   return r;

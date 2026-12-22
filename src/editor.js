@@ -136,7 +136,7 @@ export class Editor {
     this.autosnapBits = 39;   // Ü1.7: AUTOSNAP 1 işaret + 2 ipucu + 4 mıknatıs + 32 izleme ipucu
     this.apbox = false;       // Ü1.7: APBOX — açıklık kutusunu göster
     this.snapCands = [];      // Ü1.7: son yakalama adayları (Tab döngüsü)
-    this.snapCycle = null;    // Ü1.7: {n, at:[sx,sy]} — Tab ile seçilen aday sırası
+    this.snapCycle = null;    // Ü1.7: {key:{k,x,y}, n, at:[sx,sy]} — Tab ile seçilen aday (anahtarı) ve listedeki yeri
     this.currentLayer = '0';
     this.currentColor = 256;
     this.lastCommand = null;
@@ -344,7 +344,7 @@ export class Editor {
       const now = performance.now();
       if (this.snap) {
         const k = `${this.snap.x},${this.snap.y}`;
-        if (!this.otrack) { /* yalnız TT: yeni edinim yok */ } else if (this._hoverSnap?.k === k) { if (now - this._hoverSnap.t > 350 && !(this.tracks || []).some((t) => t.k === k)) { this.tracks = [...(this.tracks || []), { k, x: this.snap.x, y: this.snap.y }].slice(-5); } }
+        if (!this.otrack) { /* yalnız TT: yeni edinim yok */ } else if (this._hoverSnap?.k === k) { if (now - this._hoverSnap.t > 350 && !(this.tracks || []).some((t) => t.k === k)) { const tr = [...(this.tracks || []), { k, x: this.snap.x, y: this.snap.y }], nt = tr.filter((t) => !t.tmp); this.tracks = tr.filter((t) => t.tmp || nt.indexOf(t) >= nt.length - 5); } }
         else this._hoverSnap = { k, t: now };
       } else if (this.tracks?.length) {
         this._hoverSnap = null;
@@ -473,8 +473,10 @@ export class Editor {
       if (!doc.isVisible(it) || skip?.has(id)) continue;
       let shapes = it.prims ? SHAPE_CACHE.get(it.prims) : undefined;
       if (shapes === undefined) { shapes = S.itemShapes(it.e, doc.blocks); if (it.prims) SHAPE_CACHE.set(it.prims, shapes); }
-      const list = shapes || S.primSegsNear(it.prims, x, y, tol, [], 400).map((sh) => ({ sh }));
+      // şekil yoksa (desteklenmeyen tür, XCLIP, sınırı aşan blok) tessellate edilmiş parçalar — kapalı/donuk katmandakiler hariç
+      const list = shapes || S.primSegsNear(it.prims.filter((p) => doc.primVisible(p)), x, y, tol, [], 400).map((sh) => ({ sh }));
       for (const en of list) {
+        if (en.layer != null && !doc.primVisible(en)) continue; // blok içi nesnenin katmanı kapalı/donuk: görünmeyen geometri yakalanmaz
         const bb = S.shapeBox(en.sh);
         if (x < bb[0] - tol || x > bb[2] + tol || y < bb[1] - tol || y > bb[3] + tol) continue;
         const c = S.closestOn(en.sh, q);
@@ -518,7 +520,7 @@ export class Editor {
           if (n.blk || seen.has(n.id)) continue;
           seen.add(n.id);
           const s = this.snapsOf(this.doc.items.get(n.id)).find((v) => v.k === 'gcen');
-          if (s) { const d = Math.min(Math.hypot(s.x - x, s.y - y), Math.max(n.d, 0.55 * tol)); if (d < tol) cands.push({ x: s.x, y: s.y, k: 'gcen', d }); }
+          if (s) { const dc = Math.hypot(s.x - x, s.y - y); cands.push({ x: s.x, y: s.y, k: 'gcen', d: dc < tol ? dc : S.hoverD(tol) }); } // kenardayken: gerçek nokta adaylarının gerisinde
         }
       }
     }
@@ -528,7 +530,11 @@ export class Editor {
     if (this.snapExtra) best = this.snapExtra(x, y, tol, best, bd, cands); // ek türler: PER, TAN, NEA, APP, EXT, PAR (eklenti; adaylarını cands'e ekler)
     // Ü1.7: Tab ile adaylar arasında dolaşma (AutoCAD): sıra uzaklığa göre, aynı yerdekiler bir kez
     this.snapCands = S.snapCycleList(cands, tol * 1e-6);
-    if (this.snapCycle?.n && this.snapCands.length > 1) best = S.cycledSnap(this.snapCands, this.snapCycle.n);
+    const cy = this.snapCycle;
+    if (cy?.key && this.snapCands.length > 1) { // Tab ile seçilen aday, fare açıklık içinde oynadıkça da korunur
+      const i = S.snapKeyIndex(this.snapCands, cy.key, tol * 1e-6);
+      if (i >= 0) { cy.n = i; best = this.snapCands[i]; } else this.snapCycle = null;
+    }
     return best;
   }
 
@@ -536,8 +542,10 @@ export class Editor {
   cycleSnap(dir = 1) {
     const n = this.snapCands?.length || 0;
     if (n < 2 || !this.cursorScreen) return false;
-    const cy = this.snapCycle || { n: 0, at: [...this.cursorScreen] };
-    cy.n = (((cy.n + dir) % n) + n) % n;
+    const cy = this.snapCycle || { n: 0, key: null, at: [...this.cursorScreen] };
+    const cur = Math.max(0, S.snapKeyIndex(this.snapCands, cy.key ?? S.snapKey(this.snap), this.tol(this.aperture || 10) * 1e-6));
+    cy.n = (((cur + dir) % n) + n) % n;
+    cy.key = S.snapKey(this.snapCands[cy.n]);
     this.snapCycle = cy;
     this.updateCursor(...this.cursorScreen);
     this.app.onCursor?.(this.cursor, this.snap);

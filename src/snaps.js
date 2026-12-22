@@ -565,11 +565,15 @@ const NO_SHAPE = new Set(['HATCH', 'TEXT', 'MTEXT', 'ATTDEF', 'ATTRIB', 'IMAGE',
  * Dönüşüm geometry.js tess ile aynı: T(ip)·R(rot)·T(dizi)·S(sx,sy)·T(−taban), OCS aynası, görünürlük durumu.
  */
 export function insertShapes(e, blocks, opts = {}) {
-  const out = [];
-  walkInsert(e, blocks, e._xf || IDENT, 0, null, out, opts.max ?? 5000, '');
+  const out = [], acc = { out, max: opts.max ?? 5000, cut: false };
+  walkInsert(e, blocks, e._xf || IDENT, 0, null, acc, '', e.layer || '0');
+  // sınıra ulaşıldı: şekiller eksik — itemShapes null döner, çağıran tüm ilkelleri (yaklaşık parçalar) kullanır
+  if (acc.cut) Object.defineProperty(out, 'truncated', { value: true, enumerable: false });
   return out;
 }
-function walkInsert(e, blocks, M, depth, chain, out, max, sid) {
+/** lay: bu INSERT'in etkin katmanı — blok içinde '0' katmanındaki nesneler onu devralır (geometry.js tess ile aynı) */
+function walkInsert(e, blocks, M, depth, chain, acc, sid, lay) {
+  const { out, max } = acc;
   const blk = blocks?.get?.(e.name);
   if (!blk || depth > 16 || inBlockChain(chain, e.name)) return;
   const ch = { name: e.name, up: chain };
@@ -585,34 +589,43 @@ function walkInsert(e, blocks, M, depth, chain, out, max, sid) {
     const local = mul(translate(ip.x, ip.y), mul(rotate(e.rotation || 0), mul(translate(c * (e.columnSpacing || 0), r * (e.rowSpacing || 0)), mul(scaleM(e.xScale ?? 1, e.yScale ?? 1), translate(-bp.x, -bp.y)))));
     const Mi = mul(mo, local), cell = rows * cols > 1 ? `@${r},${c}` : '';
     for (const k of idx) {
-      if (out.length >= max) return;
+      if (out.length >= max) { acc.cut = true; return; }
       const be = blk.entities[k];
       if (!be || be.isVisible === false || NO_SHAPE.has(be.type)) continue;
       const id = `${sid}${sid ? '.' : ''}${k}${cell}`;
       const Mb = be._xf ? mul(Mi, be._xf) : Mi;
-      if (be.type === 'INSERT') { walkInsert(be, blocks, Mb, depth + 1, ch, out, max, id); continue; }
+      const el = be.layer === '0' && lay ? lay : be.layer || '0'; // etkin katman (yakalama anında görünürlük süzgeci)
+      if (be.type === 'INSERT') { walkInsert(be, blocks, Mb, depth + 1, ch, acc, id, el); if (acc.cut) return; continue; }
       const shapes = entityShapes(be._xf ? { ...be, _xf: undefined } : be);
       if (shapes) {
-        for (const s of shapes) { const ts = transformShape(s, Mb); if (ts) out.push({ sh: ts, sid: id }); }
+        for (const s of shapes) { const ts = transformShape(s, Mb); if (ts) out.push({ sh: ts, sid: id, layer: el }); }
         continue;
       }
       const prims = []; // spline, eğri uydurmalı polyline, ölçü…: yaklaşık parçalar
-      try { tess(be, { m: Mi, layer: null, color: null, blocks, depth: depth + 1, chain: ch }, prims); } catch { continue; }
+      try { tess(be, { m: Mi, layer: lay, color: null, blocks, depth: depth + 1, chain: ch }, prims); } catch { continue; }
       for (const p of prims) {
         if (p.t !== 'pl' || p.infinite || p.point) continue;
         const pts = p.pts, n = pts.length + (p.closed ? 2 : 0);
-        for (let i = 0; i + 3 < n && out.length < max; i += 2) {
+        for (let i = 0; i + 3 < n; i += 2) {
+          if (out.length >= max) { acc.cut = true; return; }
           const a = [pts[i], pts[i + 1]], b = [pts[(i + 2) % pts.length], pts[(i + 3) % pts.length]];
-          if (dist(a, b) > EPS) out.push({ sh: { t: 'seg', a, b, inf: 0, approx: true }, sid: id });
+          if (dist(a, b) > EPS) out.push({ sh: { t: 'seg', a, b, inf: 0, approx: true }, sid: id, layer: p.layer || el });
         }
       }
     }
   }
 }
 
-/** Yakalama için varlık şekilleri: [{sh, sid?}] ya da null (desteklenmeyen tür: çağıran tessellate edilmiş parçaları kullanır) */
-export function itemShapes(e, blocks) {
-  if (e?.type === 'INSERT') return !e._xclip && blocks?.get?.(e.name) ? insertShapes(e, blocks) : null; // XCLIP: kırpılmış ilkeller kullanılır
+/**
+ * Yakalama için varlık şekilleri: [{sh, sid?, layer?}] ya da null (desteklenmeyen tür, XCLIP ya da şekil sınırını aşan blok:
+ * çağıran tessellate edilmiş parçaları kullanır). layer: blok içi nesnenin etkin katmanı — çağıran kapalı/donuk katmanı atlar.
+ */
+export function itemShapes(e, blocks, opts) {
+  if (e?.type === 'INSERT') { // XCLIP: kırpılmış ilkeller kullanılır
+    if (e._xclip || !blocks?.get?.(e.name)) return null;
+    const out = insertShapes(e, blocks, opts);
+    return out.truncated ? null : out;
+  }
   const s = entityShapes(e);
   return s ? s.map((sh) => ({ sh })) : null;
 }
@@ -720,9 +733,16 @@ export function quadPts(sh) {
 }
 
 /**
+ * İmleç eğri/kenar üzerindeyken önerilen uzak merkezin (CEN, GCEN) skoru: açıklıktaki her gerçek nokta adayının
+ * (END, INT, QUA, MID…) gerisinde kalır ama açıklık içinde sayılır (Tab listesinde yer alır). AutoCAD: CEN işareti yalnız
+ * açıklıkta başka nokta yokken görünür.
+ */
+export const hoverD = (tol) => tol * (1 - 1e-6);
+
+/**
  * Şekil tabanlı nokta adayları (blok içi dahil):
- *   CEN — imleç yayın/dairenin/elipsin ÜZERİNDEYKEN de merkez önerilir (AutoCAD): d = min(|C−Q|, max(eğriye uzaklık, 0,55·tol))
- *         (eğri üzerindeki uç/çeyrek gibi yakın nokta yakalamaları merkezden önce gelir);
+ *   CEN — imleç yayın/dairenin/elipsin ÜZERİNDEYKEN de merkez önerilir (AutoCAD): merkez açıklıktaysa d = |C−Q|, değilse
+ *         d = hoverD(tol) — açıklıktaki tüm gerçek nokta yakalamaları (uç, kesişim, çeyrek…) merkezden önce gelir;
  *   QUA — çeyrek noktaları; MID — blok içi yayın ortası (blok dışı yaylarınki çizim parçalarından gelir).
  * near: [{sh, d, blk}], on(k) → tür etkin mi.
  */
@@ -732,7 +752,7 @@ export function shapePointCands(near, q, tol, on = () => true) {
   for (const n of near) {
     const sh = n.sh;
     if (sh.t === 'seg') continue;
-    if (on('center')) add(sh.c, 'center', Math.min(dist(sh.c, q), Math.max(n.d ?? dist(closestOn(sh, q).p, q), 0.55 * tol)));
+    if (on('center')) { const dc = dist(sh.c, q); add(sh.c, 'center', dc < tol ? dc : hoverD(tol)); }
     if (on('quad')) for (const p of quadPts(sh)) add(p, 'quad', dist(p, q));
     if (n.blk && on('mid') && sh.t === 'arc' && !sh.full) { const p = arcPoint(sh, (sh.a0 + sh.a1) / 2); add(p, 'mid', dist(p, q) * 1.15); }
   }
@@ -771,6 +791,14 @@ export function snapCycleList(cands, eps = 1e-9) {
 }
 /** Döngüdeki n. aday (negatif de olabilir) */
 export function cycledSnap(list, n) { return list.length ? list[((n % list.length) + list.length) % list.length] : null; }
+/** Tab ile seçilmiş adayın anahtarı ve listedeki yeri (fare oynadıkça liste yeniden sıralansa da aynı aday korunur) */
+export const snapKey = (c) => (c ? { k: c.k, x: c.x, y: c.y } : null);
+export function snapKeyIndex(list, key, eps = 1e-9) {
+  if (!key) return -1;
+  const at = (c) => Math.abs(c.x - key.x) <= eps && Math.abs(c.y - key.y) <= eps;
+  const i = list.findIndex((c) => c.k === key.k && at(c));
+  return i >= 0 ? i : list.findIndex(at); // aynı yerde tür değişmiş olabilir (snapCycleList yerdeşlerden birini tutar)
+}
 
 // ---------------- Nokta süzgeçleri ----------------
 const FILTERS = new Set(['X', 'Y', 'Z', 'XY', 'XZ', 'YZ']);
