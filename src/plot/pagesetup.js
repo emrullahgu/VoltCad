@@ -57,8 +57,13 @@ export function normalizePageSetup(s) {
     shade: pick(o.shade, SHADE, 'asDisplayed'), quality: pick(o.quality, QUALITY, 'normal'), dpi: Math.max(50, Math.min(2400, Math.round(num(o.dpi, 300)))),
     frame: o.frame !== false, titleBlock: o.titleBlock !== false, fitPad: Math.max(0, Math.min(0.25, num(o.fitPad, 0.04))), margins,
     title: { project: str(t.project, 120), drawing: str(t.drawing, 120), author: str(t.author, 120) },
+    ...(typeof o.model === 'boolean' ? { model: o.model } : {}), // yalnız adlandırılmış ayarda: model mi pafta mı (grup 70, bit 1024)
   };
 }
+/** Adlandırılmış ayar model ayarı mı; tür kayıtlı değilse (eski .vcad) çizim alanından tahmin edilir */
+export const isModelSetup = (s) => (typeof s?.model === 'boolean' ? s.model : s?.area !== 'layout');
+/** Geçerli (sekmeye ait) ayar: türü sekme belirler, işaret taşımaz */
+const currentOf = (s) => { const { model, ...o } = normalizePageSetup(s); return o; };
 
 /** Kâğıt birimi mm karşılığı: PLOTSETTINGS 72 = 0 (inç) → 25,4; 1 (mm) → 1 */
 export const paperUnitMm = (setup) => (setup?.units === 'in' ? 25.4 : 1);
@@ -102,7 +107,7 @@ export function sanitizeStore(data) {
   const d = data && typeof data === 'object' ? data : {};
   const keys = (o) => (o && typeof o === 'object' ? Object.keys(o).slice(0, 500) : []);
   for (const k of keys(d.named)) { const n = str(k, 255).trim(); if (n) out.named[n] = normalizePageSetup({ ...d.named[k], name: n }); }
-  for (const k of keys(d.current)) { const n = str(k, 255).trim(); if (n) out.current[n] = normalizePageSetup(d.current[k]); }
+  for (const k of keys(d.current)) { const n = str(k, 255).trim(); if (n) out.current[n] = currentOf(d.current[k]); }
   return out;
 }
 
@@ -118,7 +123,7 @@ export function currentPageSetup(doc, layoutName) {
 /** Geçerli sayfa ayarını yazar (belge kirli işaretlenir) */
 export function setCurrentPageSetup(doc, layoutName, setup) {
   const st = docPageSetups(doc);
-  st.current[layoutName || MODEL] = normalizePageSetup(setup);
+  st.current[layoutName || MODEL] = currentOf(setup);
   setDocPageSetups(doc, st);
   if (doc) doc.dirty = true;
   return st.current[layoutName || MODEL];

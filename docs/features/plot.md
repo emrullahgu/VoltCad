@@ -129,6 +129,9 @@ upsideDown, area ('display' | 'extents' | 'limits' | 'window' | 'layout' | 'view
 lwScale, center, offset [x, y] mm, styleTable, plotStyles, plotLw, lineMm, paperspaceLast, hidePaperspace, shade,
 quality, dpi, frame, titleBlock, fitPad, margins, title {project, drawing, author}`
 
+Adlandırılmış ayarda ayrıca `model` (true: model ayarı, false: pafta ayarı) bulunur. Dosyadan grup 70'in 1024 bitinden okunur, "Ekle…"
+ve "Yeni…" açık sekmenin türünü yazar, düzenleme türü değiştirmez. Alanı olmayan eski .vcad ayarında tür çizim alanından tahmin edilir.
+
 Paftanın kaydı yoksa varsayılan: alan = pafta, ölçek 1:1, çerçeve/antet/pay yok. Modelin varsayılanı eski çıktıdır.
 
 Paftada ölçü birimi çizimin INSUNITS değeri değil, sayfa ayarının kâğıt birimidir (`units`: mm → 1, inç → 25,4): 1:1, bir
@@ -139,7 +142,7 @@ görünüm pencerelerini de kapsar. Yeni çizim yüklenince önceki çizimin aya
 ### DXF / DWG bağlantısı
 
 Bağlı: `src/dxf2004.js` LAYOUT ve PLOTSETTINGS kayıtlarını bu işlevlerle yazar, `src/dxf/tableprops.js` DXF metninden okur, kaynak
-yaması (`src/dxf/patchwriter.js`) yalnız değişen grupları değiştirir. AutoCAD'de karşılığı olmayan alanlar (çerçeve, antet, başlık
+yaması (`src/dxf/patchwriter.js`) yalnız değişen grupları değiştirir. Çizim birimi değişince model ayarlarının ölçek grupları da yenilenir. AutoCAD'de karşılığı olmayan alanlar (çerçeve, antet, başlık
 metinleri, SVG çıktısı, çizgi kalınlığı) kaydın `VOLTCAD` XDATA'sındadır.
 
 

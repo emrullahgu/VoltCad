@@ -25,7 +25,7 @@ import { plcRecordPairs, PLC_XRECORD } from '../plcdxf.js';
 import { refdesRecordPairs, REFDES_XRECORD } from '../refdesdxf.js';
 import { INDEX_DICT } from '../layerstates.js';
 import { layerAci, layerColorPairs, layerTrPairs, TR_APP, blockProps, blockGroups, designCenterItems, blockXItems, BLOCK_X, BLOCK_GROUPS_VERSION, pagePlotPairs, pageXItems } from './tableprops.js';
-import { docPageSetups, normalizePageSetup } from '../plot/pagesetup.js';
+import { docPageSetups, normalizePageSetup, PS_FLAGS } from '../plot/pagesetup.js';
 import { unitToMeter } from '../calc.js';
 import { DXF_CODES, STANDARD, defaultStyle, normalizeStyle } from '../dimstyle.js';
 
@@ -273,7 +273,10 @@ function patchCore(doc, P, ctx) {
     const at = xdataAt(i, app);
     const rest = at && keep ? keep(at.k + 1, at.to) : [];
     const pairs = items.length || rest.length ? [[1001, app], ...items, ...rest] : [];
-    if (at) pe.set(at.k, { to: at.to, pairs: pairs.length ? [[S.cl[at.k], S.vl[at.k]], ...pairs.slice(1)] : [] });
+    if (at) { // aynı çiftin önüne eklenmiş alt sınıf grupları (addGroups) korunur
+      const q = pe.get(at.k)?.pairs || [], n = q.findIndex(([c]) => Number(c) >= 1000);
+      pe.set(at.k, { to: at.to, pairs: [...(n < 0 ? q : q.slice(0, n)), ...(pairs.length ? [[S.cl[at.k], S.vl[at.k]], ...pairs.slice(1)] : [])] });
+    }
     else if (pairs.length) { appendPairs(i, pairs); appNeed.add(app); }
   };
   const tabDelta = new Map();     // tablo adı → kayıt sayısı farkı
@@ -730,39 +733,49 @@ function patchCore(doc, P, ctx) {
 
   // ---------- sayfa ayarları: LAYOUT'un AcDbPlotSettings grupları (yalnız değişen gruplar), adlandırılmış PLOTSETTINGS nesneleri
   if (snap.pages) {
-    const cur = pageState(doc), mm = unitToMeter(doc.units) * 1000;
-    const patchPage = (si, a, b, isModel, name = null) => {
+    // model ölçeği (142/143) çizim birimine bağlıdır: önceki gruplar yükleme anındaki, yeniler bugünkü birimle kurulur
+    const cur = pageState(doc), mm = unitToMeter(doc.units) * 1000, mm0 = snap.unitMm || mm;
+    const unitDep = (s, isModel) => mm !== mm0 && isModel && s.scale !== 'fit';
+    const patchPage = (si, a, b, isModel, name = null, wasModel = isModel) => {
       const r = S.recs[si];
       let s0 = -1, s1 = -1;
       for (let k = r.s + 1; k < r.e; k++) { if (S.code[k] === 100 && s0 < 0 && S.vl[k].trim() === 'AcDbPlotSettings') s0 = k; else if (s0 >= 0 && (S.code[k] === 100 || S.code[k] >= 1000)) { s1 = k; break; } }
       if (s0 < 0) { stats.tabNotWritten++; return; }
       if (s1 < 0) s1 = r.e;
-      const mk = (s) => pagePlotPairs(name != null ? { ...s, name } : s, { unitMm: mm, isModel });
-      const before0 = a ? new Map(mk(a)) : null, miss = [];
-      for (const [c, v] of mk(b)) {
-        if (before0 && before0.get(c) === v) continue; // değişmeyen alan (ör. VoltCAD'in modellemediği yazıcı adı) kaynaktaki gibi kalır
+      const mk = (s, unitMm, model) => pagePlotPairs(name != null ? { ...s, name } : s, { unitMm, isModel: model });
+      const before0 = a ? new Map(mk(a, mm0, wasModel)) : null, miss = [], now = mk(b, mm, isModel);
+      // ölçek değişince kaynaktaki standart ölçek seçimi (70 bit 16 + 75, ör. 28 = 1:50) da geçersizdir
+      const scaled = !!before0 && now.some(([c, v]) => c === 143 && before0.get(c) !== v);
+      for (const [c, v] of now) {
+        if (before0 && before0.get(c) === v && !(scaled && SCALE_CODES.has(c))) continue; // değişmeyen alan (ör. VoltCAD'in modellemediği yazıcı adı) kaynaktaki gibi kalır
         let at = -1;
         for (let k = s0 + 1; k < s1 && at < 0; k++) if (S.code[k] === c) at = k;
         let val = v;
-        if (c === 70 && at >= 0) val = String(((parseInt(S.vl[at], 10) || 0) & ~PAGE_BITS) | Number(v)); // modellenmeyen bayraklar korunur
+        if (c === 70 && at >= 0) { // yalnız değişen bayraklar; modellenmeyenler ve model/pafta türü (1024) korunur
+          const bits = before0 ? (Number(before0.get(70)) ^ Number(v)) | (scaled ? PS_FLAGS.STD_SCALE : 0) : PAGE_BITS;
+          val = String(((parseInt(S.vl[at], 10) || 0) & ~bits) | (Number(v) & bits));
+        }
         if (at >= 0) pe.set(at, { to: at + 1, pairs: [[S.cl[at], val]] }); else miss.push([c, v]);
       }
       if (miss.length) { if (s1 < r.e) { const ed = pe.get(s1); if (ed) ed.pairs.unshift(...miss); else pe.set(s1, { to: s1 + 1, pairs: [...miss, [S.cl[s1], S.vl[s1]]] }); } else appendPairs(si, miss); }
-      setXdata(si, 'VOLTCAD', pageXItems(b));
+      if (!a || String(pageXItems(a)) !== String(pageXItems(b))) setXdata(si, 'VOLTCAD', pageXItems(b));
       stats.pages++;
     };
     for (const [nu, s] of cur.current) {
       const a = snap.pages.current.get(nu);
-      if (a && contentHash(a) === contentHash(s)) continue;
+      const isModel = nu === 'MODEL';
+      if (a && contentHash(a) === contentHash(s) && !unitDep(s, isModel)) continue;
       const sl = sLay.get(nu);
-      if (sl) patchPage(sl.rec, a, s, nu === 'MODEL');
+      if (sl) patchPage(sl.rec, a, s, isModel);
     }
     const pd = sNodI >= 0 ? dictEntries(S, S.recs[sNodI]).find((e) => up(e.key) === 'ACAD_PLOTSETTINGS') : null;
     const pdi = pd?.h ? S.byHandle.get(pd.h) : null;
     if (pdi != null) for (const e of dictEntries(S, S.recs[pdi])) {
       const k = up(e.key), a = snap.pages.named.get(k), b = cur.named.get(k), i = e.h ? S.byHandle.get(e.h) : null;
       if (i == null || !a) continue; // VoltCAD'in almadığı ayar aynen
-      if (!b) { dropRec(i); stats.pages++; } else if (contentHash(a) !== contentHash(b)) patchPage(i, a, b, b.area !== 'layout', b.name);
+      if (!b) { dropRec(i); stats.pages++; continue; }
+      const wasModel = !!((parseInt(recVal(S, S.recs[i], 70), 10) || 0) & PS_FLAGS.MODEL), isModel = typeof b.model === 'boolean' ? b.model : wasModel;
+      if (contentHash(a) !== contentHash(b) || unitDep(b, isModel)) patchPage(i, a, b, isModel, b.name, wasModel);
     }
   }
 
@@ -1294,6 +1307,8 @@ const foldName = (s) => String(s ?? '').trim().toUpperCase().replace(/İ/g, 'I')
 const DIM_REF_TYPES = /^(DIMENSION|LEADER|TOLERANCE|ARC_DIMENSION|LARGE_RADIAL_DIMENSION)$/;
 /** pageSetupToPlotSettings'in yönettiği 70 bayrakları (4, 8, 16, 32, 64, 128, 512, 1024) */
 const PAGE_BITS = 4 | 8 | 16 | 32 | 64 | 128 | 512 | 1024;
+/** Birlikte anlamlı ölçek grupları */
+const SCALE_CODES = new Set([70, 75, 142, 143, 147]);
 /** Kayıttaki ilk `c` kodlu değer (kırpılmamış) */
 const recRaw = (D, r, c) => { for (let k = r.s + 1; k < r.e; k++) if (D.code[k] === c) return D.vl[k]; return null; };
 const TEXT_TYPES = /^(TEXT|MTEXT|ATTDEF|ATTRIB)$/;

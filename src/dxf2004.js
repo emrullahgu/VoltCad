@@ -14,7 +14,7 @@ import { defLinesOf, gradientDxfPairs } from './hatchpat.js';
 import { decodeMesh, xfMesh, polyfaceChunks } from './kernel3d/mesh.js'; // d3a/kernel3d: VSOLID → POLYFACE MESH
 import { isOle, olePairsFromDwg } from './ole.js'; // u2-1-ole: DWG OLE2FRAME → DXF
 import { layerColorPairs, layerTrPairs, TR_APP, entityTrCode, blockProps, blockXdataPairs, pagePlotPairs, pageXItems } from './dxf/tableprops.js'; // katman / blok / sayfa ayarı kayıtları
-import { docPageSetups } from './plot/pagesetup.js';
+import { docPageSetups, isModelSetup } from './plot/pagesetup.js';
 import { unitToMeter } from './calc.js';
 import { patchActive, patchDxf } from './dxf/patchwriter.js'; // u2-3-dxf-yama: kaynak belge + yama
 
@@ -622,7 +622,7 @@ export function writeDxf2004(doc, opts = {}) {
         const h = H(), s = pages.named[n];
         adds.push([3, enc(n)], [350, h]);
         recs.push([0, 'PLOTSETTINGS'], [5, h], [102, '{ACAD_REACTORS'], [330, '11'], [102, '}'], [330, '11'], [100, 'AcDbPlotSettings'],
-          ...pagePlotPairs({ ...s, name: n }, { unitMm, isModel: s.area !== 'layout', enc }), [1001, 'VOLTCAD'], ...pageXItems(s));
+          ...pagePlotPairs({ ...s, name: n }, { unitMm, isModel: isModelSetup(s), enc }), [1001, 'VOLTCAD'], ...pageXItems(s));
       }
       let k = di + 1; while (P[k][0] !== 0) k++;
       P.splice(k, 0, ...adds);
@@ -739,7 +739,7 @@ export function writeDxf2004(doc, opts = {}) {
     for (const d of dimStyles.values()) {
       const r = tpl.map((x) => [...x]);
       const set = (code, v) => { const i = r.findIndex((x) => x[0] === code); if (i >= 0) r[i][1] = v; else r.push([code, v]); };
-      set(105, H()); set(2, d.name); set(41, num(d.asz)); set(42, num(d.exo)); set(44, num(d.exe)); set(140, num(d.txt)); set(144, num(d.lfac));
+      set(105, H()); set(2, d.name); set(40, num(1)); set(41, num(d.asz)); set(42, num(d.exo)); set(44, num(d.exe)); set(140, num(d.txt)); set(144, num(d.lfac));
       set(142, num(d.tick ? d.asz : 0)); set(271, String(d.prec)); set(179, String(d.aprec)); set(278, String(d.dsep.charCodeAt(0))); set(3, d.suffix ? enc('<>' + d.suffix) : '');
       set(147, num(d.txt * 0.25)); set(77, '1'); set(73, '0'); set(74, '0');
       recs.push(r);

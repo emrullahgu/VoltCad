@@ -123,12 +123,12 @@ registerDimStyleRef((e, w) => {
   if (!m) recCache.set(w, (m = new Map(dimStyleRecords(doc, { h0: autoH() }).map((r) => [r.name, r]))));
   const r = m.get(e.styleName) || m.get(findName(dsState(doc).tbl, e.styleName));
   if (!e._native) return r ? { name: r.name, xd: null } : null; // dosyadan gelen ölçü: stil adı kalır, kendi DSTYLE'ı dxfpass'te korunur
-  return r ? { name: r.name, xd: dimOverridePairs(e, r, r.name === STANDARD ? null : r.DIMSCALE) } : null;
+  return r ? { name: r.name, xd: dimOverridePairs(e, r) } : null;
 });
 
 /**
  * DIMSTYLE tablo kayıtlarını DXF çiftlerine yazar: aynı adlı kayıt (ör. Standard) yerinde düzeltilir, gerisi eklenir.
- * Standard'ın DIMSCALE'i yazılmaz (yazıcının VOLTCAD_n kayıtları Standard'ı şablon olarak kopyalar).
+ * (Yazıcının VOLTCAD_n kayıtları Standard'ı şablon alır ama DIMSCALE = 1'i kendisi yazar: Standard'ın gerçek DIMSCALE'i güvenle yazılır.)
  */
 export function writeDimStyleTable(w) {
   const doc = w?.doc;
@@ -153,7 +153,7 @@ export function writeDimStyleTable(w) {
   // yerinde düzeltmeler sondan başa (dizinler kaymasın)
   const inPlace = recs.filter((r) => existing.has(String(w.enc(r.name)).toUpperCase()) || existing.has(r.name.toUpperCase()));
   const spots = inPlace.map((r) => ({ r, at: existing.get(String(w.enc(r.name)).toUpperCase()) || existing.get(r.name.toUpperCase()) })).sort((a, b) => b.at.i - a.at.i);
-  for (const { r, at } of spots) P.splice(at.i, at.j - at.i, ...dimStylePairs(r, P.slice(at.i, at.j), { ...opts, keepScale: r.name === STANDARD }));
+  for (const { r, at } of spots) P.splice(at.i, at.j - at.i, ...dimStylePairs(r, P.slice(at.i, at.j), opts));
   for (const r of recs) if (!inPlace.includes(r)) adds.push(dimStylePairs(r, tpl, { ...opts, handle: w.H() }));
   w.addRecords('DIMSTYLE', adds);
   return recs.length;

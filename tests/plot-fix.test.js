@@ -9,7 +9,7 @@ import { writeDxf2004 } from '../src/dxf2004.js';
 import { parseDrawing } from '../src/parsecore.js';
 import { plotPage } from '../src/pdf.js';
 import { dxfNoPlotLayers, applyDxfPlotFlags } from '../src/plot/dxfplot.js';
-import { normalizePageSetup, layoutDefault, currentPageSetup, setCurrentPageSetup, putNamedPageSetup, namedPageSetups, pageSetupToPlotSettings, pageSetupFromPlotSettings, marginsFromMedia, marginsToMedia, layoutUnitsOf } from '../src/plot/pagesetup.js';
+import { normalizePageSetup, layoutDefault, currentPageSetup, setCurrentPageSetup, putNamedPageSetup, setDocPageSetups, namedPageSetups, pageSetupToPlotSettings, pageSetupFromPlotSettings, marginsFromMedia, marginsToMedia, layoutUnitsOf } from '../src/plot/pagesetup.js';
 import { pdfOptions, plotLayout, plotWindow, drawingLimits, layoutLimitsOf } from '../src/plot/plotcalc.js';
 import { pageToSvg } from '../src/plot/svg.js';
 import { plotSteps, initialState, nextStep, stepSpec, applyAnswer } from '../src/plot/cmdline.js';
@@ -236,6 +236,22 @@ test('"Pencere <": seçim ve Esc diyaloğu geri açar; başka komut / yeni çizi
   assert.equal(log.dlgs.length, n);
   host.app.plotDialog();
   assert.match(dlg().title, /^Yazdır \(PLOT\)/);
+});
+
+test('adlandırılmış sayfa ayarı türü: eklenen ayar açık sekmenin türünü alır, düzenlenen ayar türünü korur', async () => {
+  const doc = new CadDocument(); doc.load(db(), 'a.dwg');
+  const { dlg, host } = makeHost(doc);
+  setDocPageSetups(doc, { named: { PT: { paper: 'A2', area: 'extents', model: false } }, current: {} });
+  host.app.plotDialog(); // model sekmesi: "Ekle…" iki tıklamalıdır (ad alanı açılır, sonra eklenir)
+  dlg().f.button('Ekle…').click(); dlg().f.button('Ekle…').click();
+  const added = Object.keys(doc._pageSetups.named).find((n) => n !== 'PT');
+  assert.equal(doc._pageSetups.named[added].model, true);
+  dlg().f.button('İptal').click();
+  plot.pageSetupManager(host);
+  const list = dlg().f.find((e) => e.tag === 'select');
+  list.value = 'PT'; dlg().f.button('Değiştir…').click();
+  dlg().f.button('Tamam').click(); await tick(60);
+  assert.equal(doc._pageSetups.named.PT.model, false); assert.equal(doc._pageSetups.named.PT.paper, 'A2');
 });
 
 test('önizleme açılamazsa sayfa ayarı diyaloğuna aynı kiple dönülür', async () => {

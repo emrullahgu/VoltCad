@@ -305,6 +305,33 @@ test('ölçü stili (DWG R2000): adlandırılmış stiller ve geçerli stil iki 
   }
 });
 
+test('ölçü stili: Standard\'ın DIMSCALE\'i tam yazımda ve DWG\'de de kalır; VOLTCAD_n kayıtları 1 ölçeklidir', () => {
+  const d = new CadDocument(), s = dsState(d);
+  Object.assign(s.tbl.Standard, { DIMTXT: 3, DIMASZ: 2, DIMSCALE: 50 });
+  const p = propsFromStyle(s.tbl.Standard);
+  assert.equal(p._dimTxt, 150);
+  d.addEntities('x', [dim(p), dim({ ...p, _dimTxt: 200, _dovr: { DIMTXT: 4 }, definitionPoint: { x: 40, y: 400, z: 0 } }), dim({ _dimTxt: 7, styleName: 'yok', definitionPoint: { x: 40, y: 800, z: 0 } })]);
+  const txt = writeDxf2004(d);
+  audit(txt);
+  assert.equal(+val(tableRec(txt, 'DIMSTYLE', 'Standard'), 40), 50);
+  const v = tableRec(txt, 'DIMSTYLE', 'VOLTCAD');
+  assert.equal(+val(v, 40), 1); assert.equal(+val(v, 140), 7);
+  const R = dimRecs(txt);
+  assert.deepEqual(R.map((r) => val(r, 3)), ['Standard', 'Standard', 'VOLTCAD']);
+  assert.equal(R[0].some((q) => q[1] === 'DSTYLE'), false, 'stile uyan ölçüde fark yazılmaz');
+  const i = R[1].findIndex((q) => q[0] === 1070 && q[1] === '140');
+  assert.equal(+R[1][i + 1][1], 4, 'fark DIMSCALE\'e bölünür');
+  const o = open(txt), st = dsState(o).tbl.Standard;
+  assert.equal(st.DIMSCALE, 50); assert.equal(st.DIMTXT, 3); assert.equal(propsFromStyle(st)._dimTxt, 150, 'yeni ölçü aynı boyda');
+  // yama yolu aynı değeri verir
+  st.DIMSCALE = 100;
+  assert.equal(+val(tableRec(patch(o), 'DIMSTYLE', 'Standard'), 40), 100);
+  assert.equal(+val(tableRec(writeDxf2004(o, { patch: false }), 'DIMSTYLE', 'Standard'), 40), 100);
+  const r = writeDwgFromDxf(writeDxf2004(d, DWG_DXF_OPTS), { lib: env.lib, fork: null, backend: 'js', dwgType: env.consts.Dwg_File_Type.DWG });
+  assert.ok(r.check.ok, r.check.errors.join());
+  assert.equal(dsState(open(r.bytes, 'k.dwg')).tbl.Standard.DIMSCALE, 50);
+});
+
 // ---------------------------------------------------------------- sayfa ayarı
 
 const pageDoc = (store) => {
@@ -315,7 +342,7 @@ const pageDoc = (store) => {
   return d;
 };
 const STORE = {
-  named: { 'A1 çıktı': defaultPageSetup({ paper: 'A1', scale: 50, title: { project: 'Şalt', drawing: 'T-1', author: '' } }), Pafta: layoutDefault({ paper: 'A2', styleTable: 'grayscale.ctb' }) },
+  named: { 'A1 çıktı': defaultPageSetup({ paper: 'A1', scale: 50, title: { project: 'Şalt', drawing: 'T-1', author: '' }, model: true }), Pafta: layoutDefault({ paper: 'A2', styleTable: 'grayscale.ctb', model: false }) },
   current: {
     Model: defaultPageSetup({ paper: 'A4', scale: 100, area: 'window', window: [0, 0, 1000, 500], landscape: false, lineMm: 0.25 }),
     'Pafta Ş': layoutDefault({ paper: 'A3', landscape: false, upsideDown: true, margins: [1, 2, 3, 4], center: false, offset: [5, 6] }),
@@ -347,7 +374,7 @@ test('sayfa ayarı (yama): yalnız değişen gruplar yazılır; modellenmeyen ya
   assert.ok(decodeU(patch(o)) === decodeU(src), 'değişmeden aynen');
   const st = structuredClone(o._pageSetups);
   st.current.Model.scale = 200; st.current.P2.frame = true;
-  st.named['A1 çıktı'].paper = 'A0'; delete st.named.Pafta; st.named['Yeni ayar'] = defaultPageSetup({ paper: 'A2' });
+  st.named['A1 çıktı'].paper = 'A0'; delete st.named.Pafta; st.named['Yeni ayar'] = defaultPageSetup({ paper: 'A2', model: true });
   setDocPageSetups(o, st);
   const t1 = patch(o);
   assert.equal(PW.lastPatchReport.pages, 4);
@@ -358,6 +385,98 @@ test('sayfa ayarı (yama): yalnız değişen gruplar yazılır; modellenmeyen ya
   const p = open(writeDxf2004(pageDoc(null)));
   setDocPageSetups(p, STORE);
   same(STORE, open(patch(p))._pageSetups);
+});
+
+/** Kaynak: adlandırılmış ayar kaydının (PLOTSETTINGS) grupları */
+const namedRec = (txt, name) => { const S = parseSource(txt); for (let i = 0; i < S.recs.length; i++) if (S.recs[i].type === 'PLOTSETTINGS' && nameKey(decodeU(recVal(S, S.recs[i], 1) || '')) === nameKey(name)) return recPairs(S, i); return null; };
+const modelRec = (txt) => { const S = parseSource(txt); return recPairs(S, sourceLayouts(S).get('MODEL').rec); };
+
+test('sayfa ayarı (yama): çizim birimi değişince model ölçeği (143) yeni birimle yazılır; sığdır ve pafta ayarları aynen kalır', () => {
+  const src = writeDxf2004(pageDoc({
+    named: { M50: { ...defaultPageSetup({ scale: 50 }), model: true }, Sigdir: { ...defaultPageSetup(), model: true }, Pafta: { ...layoutDefault({ scale: 2 }), model: false } },
+    current: { Model: defaultPageSetup({ scale: 50 }), P2: layoutDefault({ scale: 5 }) },
+  }));
+  const o = open(src);
+  assert.equal(+val(modelRec(src), 143), 50);
+  const before = structuredClone(o._pageSetups);
+  o.units = 6; // mm → m
+  const t = patch(o);
+  assert.match(t, /\$INSUNITS\r\n\s*70\r\n\s*6\r\n/);
+  assert.equal(PW.lastPatchReport.pages, 2, 'yalnız ölçekli model ayarları');
+  for (const r of [modelRec(t), namedRec(t, 'M50')]) { assert.equal(+val(r, 143), 0.05); assert.equal(+val(r, 147), 20); }
+  for (const n of ['Sigdir', 'Pafta']) assert.deepEqual(namedRec(t, n), namedRec(src, n));
+  assert.deepEqual(open(t)._pageSetups, before, 'ölçekler 1:50 / 1:2 / 1:5 kalır');
+  assert.deepEqual(open(writeDxf2004(o, { patch: false }))._pageSetups, before, 'tam yazım aynı sonucu verir');
+  // birim ve ölçek birlikte
+  o._pageSetups.current.Model.scale = 200;
+  assert.equal(open(patch(o))._pageSetups.current.Model.scale, 200);
+});
+
+test('sayfa ayarı (yama): ölçek değişince kaynaktaki standart ölçek seçimi (70 bit 16, 75 = 28) kalkar; başka değişiklikte kalır', () => {
+  const src = writeDxf2004(pageDoc({ named: {}, current: { Model: defaultPageSetup({ scale: 50 }) } }))
+    .replace(/(\r\n143\r\n50(?:\.0)?\r\n 70\r\n)(\d+)([\s\S]*?\r\n 75\r\n)0/, (_, a, f, b) => `${a}${+f | 16}${b}28`);
+  assert.equal(val(modelRec(src), 75), '28');
+  const o = open(src);
+  assert.equal(o._pageSetups.current.Model.scale, 50);
+  o._pageSetups.current.Model.plotLw = false;
+  const a = modelRec(patch(o));
+  assert.equal(val(a, 75), '28'); assert.equal(+val(a, 70) & (16 | 128 | 1024), 16 | 1024);
+  o._pageSetups.current.Model.scale = 100;
+  const b = modelRec(patch(o));
+  assert.equal(val(b, 75), '0'); assert.equal(+val(b, 70) & 16, 0); assert.equal(+val(b, 143), 100);
+});
+
+test('adlandırılmış sayfa ayarı türü (bayrak 1024): "tümü" basan pafta ayarı iki yazıcıda da pafta ayarı kalır, ölçeği birimle çarpılmaz', () => {
+  const d = pageDoc({ named: { PT: { ...layoutDefault({ area: 'extents', scale: 2 }), model: false } }, current: {} });
+  d.units = 6;
+  const src = writeDxf2004(d);
+  assert.equal(+val(namedRec(src, 'PT'), 70) & 1024, 0); assert.equal(+val(namedRec(src, 'PT'), 143), 2);
+  const o = open(src);
+  assert.equal(o._pageSetups.named.PT.model, false);
+  o._pageSetups.named.PT.plotLw = false;
+  for (const t of [patch(o), writeDxf2004(o, { patch: false })]) {
+    const r = namedRec(t, 'PT');
+    assert.equal(+val(r, 70) & (1024 | 128), 0); assert.equal(+val(r, 143), 2);
+    assert.deepEqual(open(t)._pageSetups.named.PT, o._pageSetups.named.PT);
+  }
+  // tür işareti olmayan eski veri: kaynaktaki tür geçerlidir
+  delete o._pageSetups.named.PT.model;
+  assert.equal(+val(namedRec(patch(o), 'PT'), 70) & 1024, 0);
+  // aynı ad modelden yeniden kaydedildi: tür ve ölçek birlikte değişir
+  o._pageSetups.named.PT.model = true;
+  const m = namedRec(patch(o), 'PT');
+  assert.equal(+val(m, 70) & 1024, 1024); assert.equal(+val(m, 143), 0.002);
+  // geçerli ayar tür taşımaz (türü sekme belirler)
+  setDocPageSetups(o, { named: {}, current: { Model: { ...layoutDefault(), model: false } } });
+  assert.equal('model' in o._pageSetups.current.Model, false);
+});
+
+test('blok özellikleri (yama, R2007+): 70/280/281 grupları yoksa ACAD XDATA değişse de eklenir', () => {
+  const src = asVersion(writeDxf2004(blockDoc({ units: 4 })), 'AC1021');
+  const r0 = tableRec(src, 'BLOCK_RECORD', 'KUTU');
+  assert.equal(r0.find((p) => p[0] >= 1000)[1], 'ACAD'); assert.equal(val(r0, 70), undefined);
+  const o = open(src), b = o.blocks.get('KUTU');
+  Object.assign(b, { units: 6, explodable: false, scaleUniform: true });
+  const t = patch(o), r = tableRec(t, 'BLOCK_RECORD', 'KUTU');
+  assert.deepEqual([70, 280, 281].map((c) => val(r, c)), ['6', '0', '1']);
+  assert.ok(r.findIndex((p) => p[0] === 281) < r.findIndex((p) => p[0] >= 1000), 'gruplar XDATA\'dan önce');
+  const q = open(t).blocks.get('KUTU');
+  assert.deepEqual([q.units, q.explodable, q.scaleUniform], [6, false, true]);
+  // birim kaldırılınca ACAD XDATA'sı silinir, gruplar kalır
+  b.units = 0;
+  const z = tableRec(patch(o), 'BLOCK_RECORD', 'KUTU');
+  assert.deepEqual([70, 280, 281].map((c) => val(z, c)), ['0', '0', '1']); assert.equal(z.some((p) => p[1] === 'DesignCenter Data'), false);
+});
+
+test('sayfa ayarı (yama): PLOTSETTINGS\'te eksik gruplar ilk XDATA\'dan önce eklenir, XDATA değişikliği onları silmez', () => {
+  const src = writeDxf2004(pageDoc({ named: { N: { ...defaultPageSetup(), model: true } }, current: {} }))
+    .replace(/(\r\nPLOTSETTINGS\r\n[\s\S]*?)\r\n 78\r\n300/, '$1');
+  assert.equal(val(namedRec(src, 'N'), 78), undefined);
+  const o = open(src);
+  Object.assign(o._pageSetups.named.N, { dpi: 600, frame: false });
+  const t = patch(o);
+  assert.equal(val(namedRec(t, 'N'), 78), '600');
+  assert.deepEqual(open(t)._pageSetups.named.N, o._pageSetups.named.N);
 });
 
 test('scanDxfTableProps: kısmi / bozuk metinde hata vermez', () => {
