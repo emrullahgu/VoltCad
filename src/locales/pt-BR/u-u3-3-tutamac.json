@@ -1,0 +1,69 @@
+{
+  "Uzunluğu değiştir": "Alterar comprimento",
+  "Yarıçapı belirtin": "Especifique o raio",
+  "Uydurma noktası ekle": "Adicionar ponto de ajuste",
+  "Yeni uydurma noktasını belirtin": "Especifique o novo ponto de ajuste",
+  "Uydurma noktasını sil": "Remover ponto de ajuste",
+  "Denetim noktalarını göster": "Mostrar vértices de controle",
+  "Uydurma noktalarını göster": "Mostrar pontos de ajuste",
+  "Nesne kilitli katmanda: tutamaçla değiştirilemez": "O objeto está em uma camada bloqueada: não pode ser editado com alças",
+  "Köşeyi böl (biçim korunur)": "Refinar vértices (forma mantida)",
+  "En az 2 uydurma noktası kalmalı": "Devem restar pelo menos 2 pontos de ajuste",
+  "Bu derece için denetim noktası sayısı en azda": "Já está no número mínimo de vértices de controle para este grau",
+  "Tutamaçlar: 0 gizli, 1 açık, 2 açık ve polyline parçalarının ortasında da": "Alças: 0 ocultas, 1 exibidas, 2 exibidas também no ponto médio dos segmentos de polilinha",
+  "Tutamaç kutusunun boyu (piksel, merkezden kenara)": "Tamanho da caixa da alça (pixels, do centro à borda)",
+  "Seçilmemiş tutamacın rengi (ACI)": "Cor das alças não selecionadas (ACI)",
+  "Sıcak (seçili) tutamacın rengi (ACI)": "Cor das alças quentes (selecionadas) (ACI)",
+  "İmleç altındaki tutamacın rengi (ACI)": "Cor da alça sob o cursor (ACI)",
+  "Tutamaç çerçevesinin rengi (ACI)": "Cor do contorno da alça (ACI)",
+  "Seçimde bundan çok nesne varsa tutamaç gösterilmez (0: sınır yok)": "As alças ficam ocultas quando a seleção tem mais objetos que este valor (0: sem limite)",
+  "Çok işlevli tutamaç (bit maskesi): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "Alças multifuncionais (máscara de bits): 1 alternar opções com Ctrl, 2 menu ao pairar",
+  "Tutamaç: esnet": "Alça: esticar",
+  "Tutamaç seçeneği uygulanamadı": "Não foi possível aplicar a opção da alça",
+  "Esnetme noktasını belirtin": "Especifique o ponto de esticamento",
+  "Taşıma noktasını belirtin": "Especifique o ponto de movimento",
+  "Tutamaç: taşı": "Alça: mover",
+  "Tutamaç: döndür": "Alça: rotacionar",
+  "Tutamaç: ölçekle": "Alça: escala",
+  "Tutamaç: aynala": "Alça: espelhar",
+  "** {mode} (çoklu) **": "** {mode} (múltiplo) **",
+  "{n}. kopya oluşturuldu — Enter: bitir": {
+    "one": "Cópia {n} criada — Enter: concluir",
+    "many": "Cópia {n} criada — Enter: concluir",
+    "other": "Cópia {n} criada — Enter: concluir"
+  },
+  "{label} (kopya)": "{label} (cópia)",
+  "Bu tutamaç işleminde geri alınacak adım yok": "Nada para desfazer nesta operação de alça",
+  "Referans açısını belirtin": "Especifique o ângulo de referência",
+  "Uygulamak için tıklayın": "Clique para aplicar",
+  "{n} kopya oluşturuldu": {
+    "one": "{n} cópia criada",
+    "many": "{n} cópias criadas",
+    "other": "{n} cópias criadas"
+  },
+  "{n} nesne esnetildi — geri almak için Ctrl+Z": {
+    "one": "{n} objeto esticado — Ctrl+Z para desfazer",
+    "many": "{n} objetos esticados — Ctrl+Z para desfazer",
+    "other": "{n} objetos esticados — Ctrl+Z para desfazer"
+  },
+  "{n} nesne taşındı — geri almak için Ctrl+Z": {
+    "one": "{n} objeto movido — Ctrl+Z para desfazer",
+    "many": "{n} objetos movidos — Ctrl+Z para desfazer",
+    "other": "{n} objetos movidos — Ctrl+Z para desfazer"
+  },
+  "{n} nesne döndürüldü — geri almak için Ctrl+Z": {
+    "one": "{n} objeto rotacionado — Ctrl+Z para desfazer",
+    "many": "{n} objetos rotacionados — Ctrl+Z para desfazer",
+    "other": "{n} objetos rotacionados — Ctrl+Z para desfazer"
+  },
+  "{n} nesne ölçeklendi — geri almak için Ctrl+Z": {
+    "one": "{n} objeto redimensionado — Ctrl+Z para desfazer",
+    "many": "{n} objetos redimensionados — Ctrl+Z para desfazer",
+    "other": "{n} objetos redimensionados — Ctrl+Z para desfazer"
+  },
+  "{n} nesne aynalandı — geri almak için Ctrl+Z": {
+    "one": "{n} objeto espelhado — Ctrl+Z para desfazer",
+    "many": "{n} objetos espelhados — Ctrl+Z para desfazer",
+    "other": "{n} objetos espelhados — Ctrl+Z para desfazer"
+  }
+}

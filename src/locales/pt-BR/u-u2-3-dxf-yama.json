@@ -1,0 +1,29 @@
+{
+  "DXF'ten açılan çizimi DXF olarak kaydederken kaynak dosyaya yama yap (1: değişmeyen her şey aynen yazılır) / baştan yaz (0)": "Ao salvar novamente em DXF um desenho aberto de DXF, aplicar um patch ao arquivo de origem (1: tudo o que não mudou é gravado como está) / regravar do zero (0)",
+  "DXFPATCH 0 ya da 1 olmalı": "DXFPATCH deve ser 0 ou 1",
+  "kaynak dosya yeniden okunamadı": "não foi possível reler o arquivo de origem",
+  "kaynak sürüm R2000 öncesi": "a versão de origem é anterior à R2000",
+  "paftalar eklendi, silindi ya da yeniden adlandırıldı": "layouts foram adicionados, excluídos ou renomeados",
+  "kaynakta gerekli bölümler yok": "faltam seções necessárias na origem",
+  "yama sırasında hata": "erro ao aplicar o patch",
+  "yazıcı çıktısı okunamadı": "não foi possível ler a saída do gravador",
+  "DXF kaynak yaması kullanılamadı ({why}); çizim baştan yazıldı — kaynaktaki tanınmayan veri korunmamış olabilir.": "Não foi possível usar o patch da origem DXF ({why}); o desenho foi regravado do zero — dados não reconhecidos da origem podem não ter sido preservados.",
+  "DXF kaynak yaması: {n} nesnenin değişikliği yazılamadı, kaynaktaki özgün hali korundu (pafta penceresi: {vp}).": {
+    "one": "Patch da origem DXF: não foi possível gravar a alteração de {n} objeto; o estado original da origem foi mantido (viewports de layout: {vp}).",
+    "many": "Patch da origem DXF: não foi possível gravar as alterações de {n} objetos; o estado original da origem foi mantido (viewports de layout: {vp}).",
+    "other": "Patch da origem DXF: não foi possível gravar as alterações de {n} objetos; o estado original da origem foi mantido (viewports de layout: {vp})."
+  },
+  "DXF kaynak yaması: {n} tanımın (kullanılmayan çizgi tipi, katman durumu, ölçü stili, sayfa ayarı) değişikliği yazılamadı.": {
+    "one": "Patch da origem DXF: não foi possível gravar a alteração de {n} definição (tipo de linha não usado, estado de camada, estilo de cota, configuração de página).",
+    "many": "Patch da origem DXF: não foi possível gravar as alterações de {n} definições (tipo de linha não usado, estado de camada, estilo de cota, configuração de página).",
+    "other": "Patch da origem DXF: não foi possível gravar as alterações de {n} definições (tipo de linha não usado, estado de camada, estilo de cota, configuração de página)."
+  },
+  "DXF kaynak yaması: {n} tanım silinmedi, çünkü kaynaktan korunan nesneler kullanıyor: {list}.": {
+    "one": "Patch da origem DXF: {n} definição não foi excluída porque é usada por objetos preservados da origem: {list}.",
+    "many": "Patch da origem DXF: {n} definições não foram excluídas porque são usadas por objetos preservados da origem: {list}.",
+    "other": "Patch da origem DXF: {n} definições não foram excluídas porque são usadas por objetos preservados da origem: {list}."
+  },
+  "Kaynak yaması (son kayıt): {kept} nesne kaynaktan aynen, {changed} değişen, {added} yeni, {deleted} silinen; {foreign} tanınmayan kayıt aynen korundu.": "Patch da origem (último salvamento): {kept} objetos copiados da origem como estavam, {changed} alterados, {added} novos, {deleted} excluídos; {foreign} registros não reconhecidos preservados como estavam.",
+  "Bazı katman ya da nesne renk indeksleri ve çizdirme bayrakları DWG'ye yazılamadı": "Alguns índices de cor de camadas ou objetos e sinalizadores de plotagem não puderam ser gravados no DWG",
+  "Tablo işareti": "Marcador de tabela"
+}
