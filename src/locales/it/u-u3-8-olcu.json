@@ -101,5 +101,10 @@
     "many": "MLEADERCOLLECT: {n} multidirettrici raccolte",
     "other": "MLEADERCOLLECT: {n} multidirettrici raccolte"
   },
-  "MLEADERCOLLECT": "MLEADERCOLLECT"
+  "MLEADERCOLLECT": "MLEADERCOLLECT",
+  "Kılavuz kaldır — MLEADER seçin": "Rimuovi direttrice — Selezionare una multidirettrice",
+  "Yerel MLEADER bulunamadı": "Nessuna multidirettrice nativa trovata",
+  "MLEADER hizala (MLEADERALIGN)": "Allinea multidirettrici (MLEADERALIGN)",
+  "MLEADER topla (MLEADERCOLLECT)": "Raccogli multidirettrici (MLEADERCOLLECT)",
+  "Kılavuz kaldır — Kaldırılacak kılavuzun ucunu seçin <bitir>": "Rimuovi direttrice — Selezionare la punta della direttrice da rimuovere <termina>"
 }
