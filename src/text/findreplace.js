@@ -13,6 +13,7 @@
 //   TABLE    ACAD_TABLE.cells[i].text ve tablo bloğu (*T / *U anonim blok) içindeki TEXT/MTEXT
 import { parseMText, cellsPlain, spliceCells, serializeMText, editMTextPlain } from './mtext.js';
 import { parseText, serializeText, spliceTextCells, editTextPlain } from './textcodes.js';
+import { rebuildBlockRefs } from '../arrays.js';
 
 export const KINDS = Object.freeze(['TEXT', 'MTEXT', 'ATTRIB', 'DIM', 'MLEADER', 'TABLE']);
 
@@ -201,15 +202,48 @@ function writeRaw(entry, raw, entOf, blkOf) {
   else if (p.cell != null) { const c = e.cells?.[p.cell]; if (c) c.text = raw; }
 }
 
-/** Bir girdinin düz metnini yeni düz metinle değiştiren yama (fark tabanlı: değişmeyen kısımların biçimi korunur) */
-export function buildEditPatch(doc, entry, newPlain) {
+/**
+ * Girdi düzenlemeleri yaması (fark tabanlı: değişmeyen kısımların biçimi korunur). edits: [{ entry, plain }]
+ * Aynı nesnenin birden çok girdisi (ör. tablo hücreleri, öznitelikler) tek kopyada birleşir.
+ */
+export function buildEditsPatch(doc, edits) {
   const entities = new Map(), blocks = new Map();
   const entOf = (id) => { if (!entities.has(id)) entities.set(id, structuredClone(doc.items.get(id).e)); return entities.get(id); };
   const blkOf = (name) => { if (!blocks.has(name)) blocks.set(name, structuredClone(doc.blocks.get(name).entities || [])); return blocks.get(name); };
-  const cur = readRaw(entry, entOf, blkOf);
-  if (cur == null) return { entities: new Map(), blocks: new Map(), count: 0 };
-  const next = entry.codec === 'mtext' ? editMTextPlain(cur, newPlain) : editTextPlain(cur, newPlain);
-  if (next === cur) return { entities: new Map(), blocks: new Map(), count: 0 };
-  writeRaw(entry, next, entOf, blkOf);
-  return { entities, blocks, count: 1 };
+  let count = 0;
+  for (const { entry, plain } of edits) {
+    if (plain == null || plain === entry.plain) continue;
+    const cur = readRaw(entry, entOf, blkOf);
+    if (cur == null) continue;
+    const next = entry.codec === 'mtext' ? editMTextPlain(cur, plain) : editTextPlain(cur, plain);
+    if (next === cur) continue;
+    writeRaw(entry, next, entOf, blkOf);
+    count++;
+  }
+  if (!count) return { entities: new Map(), blocks: new Map(), count: 0 };
+  return { entities, blocks, count };
+}
+/** Tek girdi düzenlemesi */
+export const buildEditPatch = (doc, entry, newPlain) => buildEditsPatch(doc, [{ entry, plain: newPlain }]);
+
+/**
+ * Yamayı belgeye tek geri alma adımı olarak uygular (nesneler + tablo blokları).
+ * Blok yaması blok tanımını değiştirir ve ona başvuran INSERT'leri yeniden kurar; geri al / yinele blokları da döndürür.
+ * @returns {number} değişen nesne + blok sayısı
+ */
+export function applyTextPatch(doc, patch, label) {
+  const changes = [];
+  for (const [id, e] of patch.entities || []) if (doc.items.has(id)) changes.push({ id, before: structuredClone(doc.items.get(id).e), after: e });
+  let hooks = null;
+  const names = [...(patch.blocks?.keys() || [])].filter((n) => doc.blocks.has(n));
+  if (names.length) {
+    const olds = new Map(), news = new Map();
+    for (const n of names) { const b = doc.blocks.get(n); olds.set(n, b); news.set(n, { ...b, entities: patch.blocks.get(n) }); }
+    const put = (m) => { for (const [n, b] of m) doc.blocks.set(n, b); rebuildBlockRefs(doc, names); };
+    put(news);
+    hooks = { undo: () => put(olds), redo: () => put(news) };
+  }
+  if (!changes.length && !hooks) return 0;
+  doc.commit(label, changes, hooks);
+  return changes.length + names.length;
 }

@@ -278,6 +278,8 @@ export const REVIEW_DENY = Object.freeze([
   'fieldpick', 'fieldplace', 'faultsimpick', 'harmonicsplace', 'impactpick', 'calcsurf_pick', 'lscene_area',
   'lvk_place', 'vmacplace', 'mvprotplace', 'obtrusive_pick', 'photometry_area', 'pvsldplace', 'pvlayout_target',
   'room_pick', 'tccplace', 'ugrpoint_pick', 'xrefplace',
+  // u3-7-yazi (textedit.js): yazı ekleme / düzenleme; BUL penceresi DEĞİŞTİR de içerir
+  'dtext', 'mtextnew', 'textedit', 'attedit', 'findreplace',
 ]);
 
 /**

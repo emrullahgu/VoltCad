@@ -1,0 +1,258 @@
+// Ü3.7 Yazı — yerinde MTEXT düzenleyicisi ve DTEXT satır kutusu (DOM).
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Saf kısımlar (cellsToRuns, clampBox) DOM'suz sınanır; open* işlevleri tarayıcıda çalışır.
+// Biçim modeli: src/text/mtext.js, arabellek: src/text/buffer.js. Ayrıntı: docs/features/text-editor.md
+import { t } from '../i18n.js';
+import { ACI, rgbIntToHex } from '../colors.js';
+import { MTextBuffer, parseFontSpec } from './buffer.js';
+
+// ------------------------------------------------------------------ saf yardımcılar
+
+/** ACI / gerçek renk → CSS rengi (yoksa null: katman rengi) */
+export function cssColor(f) {
+  if (f?.c != null && f.c !== '' && Number.isFinite(+f.c)) return rgbIntToHex(+f.c);
+  const n = f?.C != null ? +f.C : NaN;
+  if (Number.isFinite(n) && n >= 1 && n <= 255) return n === 7 ? null : ACI[n];
+  return null;
+}
+
+/** Yükseklik kodu → taban yüksekliğe göre çarpan ('0.7x' göreli, '2.5' mutlak) */
+export function heightScale(H, baseH) {
+  if (H == null || H === '') return 1;
+  const s = String(H).trim();
+  if (/x$/i.test(s)) { const v = parseFloat(s); return v > 0 ? v : 1; }
+  const v = parseFloat(s);
+  return v > 0 && baseH > 0 ? v / baseH : 1;
+}
+
+/**
+ * Hücreleri önizleme parçalarına çevirir (DOM'suz). Her parça:
+ *   { text, font, bold, italic, underline, overline, strike, color, scale } | { br: true } | { col: true } | { stack, ... }
+ */
+export function cellsToRuns(cells, { baseH = 1 } = {}) {
+  const out = [];
+  let cur = null, key = '';
+  for (const c of cells) {
+    if (c.para) { cur = null; key = ''; out.push({ br: true }); continue; }
+    if (c.col) { cur = null; key = ''; out.push({ col: true }); continue; }
+    const f = c.f || {};
+    const fs = parseFontSpec(f.f || '');
+    const r = { font: fs.name || null, bold: fs.b, italic: fs.i, underline: !!f.L, overline: !!f.O, strike: !!f.K, color: cssColor(f), scale: heightScale(f.H, baseH) };
+    if (c.stack) { out.push({ ...r, stack: { top: c.stack.top.replace(/\\(.)/g, '$1'), bot: c.stack.bot.replace(/\\(.)/g, '$1'), kind: c.stack.kind } }); cur = null; key = ''; continue; }
+    const k = JSON.stringify(r);
+    if (cur && k === key) { cur.text += c.ch; continue; }
+    cur = { ...r, text: c.ch }; key = k; out.push(cur);
+  }
+  return out;
+}
+
+/** Kutuyu görünüm alanına sığdırır */
+export function clampBox(x, y, w, h, vw, vh, pad = 8) {
+  return [Math.max(pad, Math.min(x, vw - w - pad)), Math.max(pad, Math.min(y, vh - h - pad))];
+}
+
+// ------------------------------------------------------------------ DOM
+
+const CSS = `
+.vc-mte{position:fixed;z-index:60;background:var(--bg2,#1b1f26);color:var(--fg,#e6e9ef);border:1px solid var(--accent,#2f7cf6);border-radius:8px;box-shadow:0 12px 40px rgba(0,0,0,.55);padding:6px;display:flex;flex-direction:column;gap:6px;min-width:320px;max-width:min(720px,calc(100vw - 16px))}
+.vc-mte-bar{display:flex;flex-wrap:wrap;gap:3px;align-items:center}
+.vc-mte-bar button{min-width:28px;height:28px;border:1px solid var(--line,#2e3542);background:var(--bg3,#232833);border-radius:5px;cursor:pointer;padding:0 6px}
+.vc-mte-bar button.on{background:var(--accent,#2f7cf6);color:#fff}
+.vc-mte-bar input,.vc-mte-bar select{height:28px;background:var(--bg,#14171c);color:inherit;border:1px solid var(--line,#2e3542);border-radius:5px}
+.vc-mte-bar .sep{width:1px;height:22px;background:var(--line,#2e3542);margin:0 3px}
+.vc-mte textarea{width:100%;min-height:90px;resize:vertical;background:var(--bg,#14171c);color:inherit;border:1px solid var(--line,#2e3542);border-radius:6px;padding:6px;font:inherit;line-height:1.35}
+.vc-mte-prev{max-height:160px;overflow:auto;background:#fff;color:#000;border-radius:6px;padding:6px;line-height:1.4;white-space:pre-wrap;word-break:break-word}
+.vc-mte-prev .col{display:block;border-top:1px dashed #999;margin:4px 0;font-size:10px;color:#777}
+.vc-mte-prev .stk{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.7em;line-height:1}
+.vc-mte-prev .stk.frac>span:first-child{border-bottom:1px solid currentColor}
+.vc-mte-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;font-size:12px}
+.vc-mte-foot label{display:flex;gap:4px;align-items:center}
+.vc-mte-foot input{width:64px;height:26px;background:var(--bg,#14171c);color:inherit;border:1px solid var(--line,#2e3542);border-radius:5px}
+.vc-dt{position:fixed;z-index:60;transform-origin:0 100%;background:rgba(20,23,28,.85);color:#ffb020;border:1px dashed #ffb020;border-radius:3px;padding:0 3px;font:inherit;outline:none;min-width:4em}
+`;
+let cssDone = false;
+export function ensureCss() {
+  if (cssDone || typeof document === 'undefined') return;
+  cssDone = true;
+  const s = document.createElement('style'); s.dataset.vc = 'text-editor'; s.textContent = CSS; document.head.append(s);
+}
+function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'class') el.className = v;
+    else if (k in el && typeof v !== 'string') el[k] = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : String(c));
+  return el;
+}
+
+/** Önizleme DOM'u */
+function renderPreview(box, cells, baseH, basePx) {
+  box.replaceChildren();
+  for (const r of cellsToRuns(cells, { baseH })) {
+    if (r.br) { box.append('\n'); continue; }
+    if (r.col) { box.append(h('span', { class: 'col' }, t('— sütun sonu —'))); continue; }
+    const st = [`font-size:${Math.max(6, basePx * r.scale).toFixed(1)}px`];
+    if (r.font) st.push(`font-family:"${r.font.replace(/"/g, '')}",var(--font-ui)`);
+    if (r.bold) st.push('font-weight:700');
+    if (r.italic) st.push('font-style:italic');
+    const deco = [r.underline && 'underline', r.overline && 'overline', r.strike && 'line-through'].filter(Boolean);
+    if (deco.length) st.push(`text-decoration:${deco.join(' ')}`);
+    if (r.color) st.push(`color:${r.color};text-shadow:0 0 1px #000`);
+    if (r.stack) {
+      const cls = r.stack.kind === '/' ? 'stk frac' : 'stk';
+      box.append(h('span', { class: cls, style: st.join(';') }, h('span', {}, r.stack.top), h('span', {}, r.stack.bot)));
+    } else box.append(h('span', { style: st.join(';') }, r.text));
+  }
+}
+
+const COLORS = [[null, 'ByLayer'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['6', '6'], ['7', '7'], ['8', '8'], ['9', '9']];
+
+/**
+ * Yerinde MTEXT düzenleyicisi.
+ * opts: { src, height, screen: [x, y] (istemci koordinatı, yazının sol üstü), pxPerUnit, baseFont, fonts: [ad],
+ *         columns: { count, gutter } | null, title }
+ * @returns Promise<{ text, height, columns, changed } | null>  (null: vazgeçildi)
+ */
+export function openMTextEditor(opts = {}) {
+  ensureCss();
+  const buf = new MTextBuffer(opts.src || '');
+  const baseH = opts.height > 0 ? opts.height : 2.5;
+  const basePx = Math.max(12, Math.min(28, baseH * (opts.pxPerUnit || 4)));
+  const baseFont = opts.baseFont || 'Arial';
+  return new Promise((resolve) => {
+    let done = false;
+    const ta = h('textarea', { spellcheck: false, 'aria-label': t('Metin') });
+    ta.value = buf.plain();
+    ta.style.fontSize = `${Math.min(18, Math.max(13, basePx))}px`;
+    const prev = h('div', { class: 'vc-mte-prev', 'aria-hidden': 'true' });
+    const sel = () => [ta.selectionStart, ta.selectionEnd];
+    const refresh = () => { renderPreview(prev, buf.cells, baseH, basePx); syncBar(); };
+    const keepSel = (fn) => (e) => { e?.preventDefault?.(); const [a, b] = sel(); fn(a, b); const v = buf.plain(); if (ta.value !== v) ta.value = v; ta.focus(); ta.setSelectionRange(a, b); refresh(); };
+    const btn = (label, title, fn, cls = '') => {
+      const b = h('button', { type: 'button', title, class: cls, onmousedown: (e) => e.preventDefault(), onclick: keepSel(fn) }, label);
+      return b;
+    };
+    const bB = btn('B', t('Kalın (Ctrl+B)'), (a, b) => buf.toggleFontFlag(a, b, 'b', baseFont), 'b');
+    const bI = btn('I', t('İtalik (Ctrl+I)'), (a, b) => buf.toggleFontFlag(a, b, 'i', baseFont));
+    const toggle = (key) => (a, b) => { const on = !buf.formatAt(Math.min(a, b))[key]; buf.format(a, b, { [key]: on }); };
+    const bU = btn('U', t('Alt çizgi (Ctrl+U)'), toggle('L'));
+    const bO = btn('Ō', t('Üst çizgi'), toggle('O'));
+    const bK = btn('S̶', t('Üstü çizili'), toggle('K'));
+    bB.style.fontWeight = '700'; bI.style.fontStyle = 'italic'; bU.style.textDecoration = 'underline';
+    const fontIn = h('input', { list: 'vc-mte-fonts', placeholder: t('Yazı tipi'), size: 10, title: t('Seçime yazı tipi uygula (Enter)') });
+    const fontList = h('datalist', { id: 'vc-mte-fonts' }, ...[...new Set([baseFont, 'Arial', 'Times New Roman', 'Courier New', 'Calibri', ...(opts.fonts || [])])].filter(Boolean).map((f) => h('option', { value: f })));
+    fontIn.addEventListener('change', () => { const [a, b] = lastSel; if (a === b) return; buf.setFontName(a, b, fontIn.value.trim(), baseFont); refresh(); });
+    const hIn = h('input', { type: 'text', size: 5, placeholder: t('Yükseklik'), title: t('Seçime yükseklik: 3.5 (mutlak) ya da 0.7x (göreli)') });
+    hIn.addEventListener('change', () => { const [a, b] = lastSel; const v = hIn.value.trim().replace(',', '.'); if (a === b || (v && !/^\d*\.?\d+x?$/i.test(v))) return; buf.format(a, b, { H: v || null }); refresh(); });
+    const colSel = h('select', { title: t('Seçime renk uygula') }, ...COLORS.map(([v, l]) => h('option', { value: v ?? '' }, l === 'ByLayer' ? t('Katman rengi') : `ACI ${l}`)));
+    colSel.addEventListener('change', () => { const [a, b] = lastSel; if (a === b) return; buf.format(a, b, { C: colSel.value || null, c: null }); refresh(); });
+    const bStack = btn('a/b', t('Yığınla (seçili 1/2, x^y ya da a#b)'), (a, b) => { if (!buf.stack(a, b)) msg(t('Yığınlamak için "üst/alt" biçiminde metin seçin')); });
+    const bUnstack = btn('a b', t('Yığını aç'), (a) => buf.unstack(a));
+    const al = (x, label, title) => btn(label, title, (a) => buf.paraAlign(a, buf.paraAlignAt(a) === x ? null : x), 'al-' + x);
+    const bL = al('l', '⯇', t('Paragrafı sola hizala')), bC = al('c', '≡', t('Paragrafı ortala')), bR = al('r', '⯈', t('Paragrafı sağa hizala'));
+    const bCol = btn('⫼', t('Sütun sonu ekle (\\N)'), (a) => { buf.insertColumnBreak(a); });
+    const sym = h('select', { title: t('Simge ekle') }, h('option', { value: '' }, t('Simge')), ...['Ø', '°', '±', '≈', '≤', '≥', '²', '³', 'Ω', 'µ', '∆', '√'].map((s) => h('option', { value: s }, s)));
+    sym.addEventListener('change', () => { const [a, b] = lastSel; const s = sym.value; sym.value = ''; if (!s) return; buf.setPlain(ta.value.slice(0, a) + s + ta.value.slice(b)); ta.value = buf.plain(); ta.focus(); ta.setSelectionRange(a + s.length, a + s.length); refresh(); });
+    const info = h('span', { class: 'muted', style: 'font-size:11px;opacity:.8' });
+    const msg = (s) => { info.textContent = s; };
+    const sep = () => h('span', { class: 'sep' });
+    const bar = h('div', { class: 'vc-mte-bar' }, bB, bI, bU, bO, bK, sep(), fontIn, fontList, hIn, colSel, sep(), bStack, bUnstack, sep(), bL, bC, bR, sep(), bCol, sym);
+    let lastSel = [0, 0];
+    const syncBar = () => {
+      const [a, b] = sel(); lastSel = [a, b];
+      const f = buf.formatAt(Math.min(a, b));
+      const fs = parseFontSpec(f.f || '');
+      bB.classList.toggle('on', fs.b); bI.classList.toggle('on', fs.i);
+      bU.classList.toggle('on', !!f.L); bO.classList.toggle('on', !!f.O); bK.classList.toggle('on', !!f.K);
+      const pa = buf.paraAlignAt(a);
+      bL.classList.toggle('on', pa === 'l'); bC.classList.toggle('on', pa === 'c'); bR.classList.toggle('on', pa === 'r');
+      if (document.activeElement !== fontIn) fontIn.value = fs.name || '';
+      if (document.activeElement !== hIn) hIn.value = f.H || '';
+      if (document.activeElement !== colSel) colSel.value = f.C && COLORS.some(([v]) => v === f.C) ? f.C : '';
+    };
+    // alt satır: yükseklik, sütunlar, Tamam / İptal
+    const hgt = h('input', { type: 'number', step: 'any', min: '0', value: String(baseH) });
+    const cc = h('input', { type: 'number', min: '1', max: '20', step: '1', value: String(opts.columns?.count || 1), title: t('Sütun sayısı (1: sütunsuz)') });
+    const cg = h('input', { type: 'number', min: '0', step: 'any', value: String(opts.columns?.gutter ?? +(baseH * 1.25).toFixed(3)), title: t('Sütun aralığı') });
+    const finish = (ok) => {
+      if (done) return; done = true;
+      document.removeEventListener('pointerdown', outside, true);
+      box.remove();
+      if (!ok) { resolve(null); return; }
+      buf.setPlain(ta.value);
+      const count = Math.max(1, Math.round(+cc.value || 1));
+      const columns = count > 1 ? { count, gutter: Math.max(0, +cg.value || 0) } : null;
+      const height = +hgt.value > 0 ? +hgt.value : baseH;
+      const text = buf.toMText();
+      resolve({ text, height, columns, changed: text !== (opts.src || '') || height !== baseH || JSON.stringify(columns) !== JSON.stringify(opts.columns?.count > 1 ? { count: opts.columns.count, gutter: opts.columns.gutter } : null) });
+    };
+    const foot = h('div', { class: 'vc-mte-foot' },
+      h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, h('label', {}, t('Yükseklik'), hgt), h('label', {}, t('Sütun'), cc), h('label', {}, t('Aralık'), cg)),
+      info,
+      h('div', { style: 'display:flex;gap:6px' },
+        h('button', { type: 'button', class: 'btn', onclick: () => finish(false) }, t('İptal')),
+        h('button', { type: 'button', class: 'btn primary', onclick: () => finish(true) }, t('Tamam'))));
+    const box = h('div', { class: 'vc-mte', role: 'dialog', 'aria-label': opts.title || t('Çok satırlı yazı düzenleyicisi') }, bar, ta, prev, foot);
+    ta.addEventListener('input', () => { buf.setPlain(ta.value); refresh(); });
+    for (const ev of ['keyup', 'mouseup', 'select', 'focus']) ta.addEventListener(ev, syncBar);
+    box.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); return; }
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.stopPropagation(); finish(true); return; }
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.target === ta) {
+        const k = e.key.toLowerCase();
+        if (k === 'b') { e.preventDefault(); keepSel((a, b) => buf.toggleFontFlag(a, b, 'b', baseFont))(); }
+        else if (k === 'i') { e.preventDefault(); keepSel((a, b) => buf.toggleFontFlag(a, b, 'i', baseFont))(); }
+        else if (k === 'u') { e.preventDefault(); keepSel(toggle('L'))(); }
+      }
+      e.stopPropagation(); // çizim kısayolları (Sil, F tuşları dışı) yazarken çalışmasın
+    });
+    // AutoCAD gibi: düzenleyici dışına tıklamak değişikliği kaydeder
+    const outside = (e) => { if (!box.contains(e.target)) finish(true); };
+    document.body.append(box);
+    const [sx, sy] = opts.screen || [80, 80];
+    const r = box.getBoundingClientRect();
+    const [x, y] = clampBox(sx, sy - 40, r.width, r.height, window.innerWidth, window.innerHeight);
+    box.style.left = `${x}px`; box.style.top = `${y}px`;
+    setTimeout(() => document.addEventListener('pointerdown', outside, true), 0);
+    refresh();
+    ta.focus();
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+  });
+}
+
+/**
+ * DTEXT satır kutusu: yazının taban çizgisi başında, döndürülmüş. Enter → onEnter(text); Esc → onEscape(text).
+ * @returns { el, place(x, y, px, deg), get value, set value, focus(), close() }
+ */
+export function openLineInput({ screen = [100, 100], px = 14, deg = 0, onEnter, onEscape } = {}) {
+  ensureCss();
+  const el = h('input', { class: 'vc-dt', spellcheck: false, 'aria-label': t('Yazı satırı') });
+  const api = {
+    el,
+    place(x, y, p = px, d = deg) {
+      const fs = Math.max(11, Math.min(64, p));
+      el.style.fontSize = `${fs}px`; el.style.height = `${Math.round(fs * 1.35)}px`;
+      el.style.left = `${x}px`; el.style.top = `${y - Math.round(fs * 1.35)}px`;
+      el.style.transform = d ? `rotate(${-d}deg)` : '';
+    },
+    get value() { return el.value; },
+    set value(v) { el.value = v; },
+    focus() { el.focus(); },
+    close() { el.remove(); },
+  };
+  el.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); onEnter?.(el.value); return; }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onEscape?.(el.value); return; }
+    e.stopPropagation();
+  });
+  el.addEventListener('input', () => { el.style.width = `${Math.max(4, el.value.length + 2)}ch`; });
+  document.body.append(el);
+  api.place(screen[0], screen[1], px, deg);
+  setTimeout(() => el.focus(), 0);
+  return api;
+}
