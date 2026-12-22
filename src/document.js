@@ -178,6 +178,7 @@ export class CadDocument {
     const pd = new CadDocument();
     pd.layers = this.layers; pd.blocks = this.blocks; pd.ltypes = this.ltypes; pd.ltscale = this.ltscale; pd.units = this.units;
     pd.textStyles = this.textStyles; pd.psltscale = this.psltscale;
+    pd.header = this.header; // çizim değişkenleri (FILLETRAD, PDMODE…) model ve paftalarda ortaktır
     pd.isPaper = true; // anno/annoscale: kâğıt alanında ek açıklama ölçeği uygulanmaz
     for (const e of layout.entities) pd._insert(e);
     pd.reindex();

@@ -91,7 +91,9 @@ export const REVIEW_DENY = Object.freeze([
   // arcflash.js
   'arcflash', 'arclabel', 'arclabelpdf', 'arccsv',
   // arrays.js
-  'arrayrect', 'arraypath', 'arrayedit',
+  'arrayrect', 'arrayrectdlg', 'arraypath', 'arrayedit',
+  // commands/ (Ü1.10)
+  'point',
   // atex.js
   'atex_zone', 'atex_list', 'atex_mark', 'atex_est',
   // autocircuit.js

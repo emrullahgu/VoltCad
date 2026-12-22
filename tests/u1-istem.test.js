@@ -7,9 +7,12 @@ import assert from 'node:assert/strict';
 import { CadDocument } from '../src/document.js';
 import { Editor, PROMPT_KEYWORDS as KW, rectVertices } from '../src/editor.js';
 import { matchKeyword, keywordConflicts, kwAbbr, makeSpec, readInput, specOptions, prompt, promptTool, dispatchValue, dispatchEnter, activeSpec } from '../src/prompt.js';
+import { gv, sv } from '../src/cmdvars.js';
 import { offsetTool, offsetSettings } from '../src/ext/offset2d.js';
 import { trimExtendTool, trimSettings } from '../src/ext/trimmodes.js';
 
+/** FILLETRAD (Ü1.10: çizimde saklanan sistem değişkeni) */
+const fr = (ed, v) => (v == null ? gv(ed, 'FILLETRAD') : sv(ed, 'FILLETRAD', v));
 const near = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps;
 const line = (x1, y1, x2, y2) => ({ type: 'LINE', layer: '0', colorIndex: 256, startPoint: { x: x1, y: y1 }, endPoint: { x: x2, y: y2 } });
 
@@ -227,7 +230,7 @@ test('TAŞI/KOPYALA: Yer değiştirme (Enter), "ilk noktayı yer değiştirme ol
   // KOPYALA çoklu + Geri al + Bitir
   renderer.selection.add(id);
   ed.run('CO'); ed.input('0,0'); ed.input('10,0'); ed.input('20,0');
-  assert.match(prompts.at(-1), /\[Bitir\/Geri al\] <Bitir>:$/);
+  assert.match(prompts.at(-1), /\[Dizi\/Bitir\/Geri al\] <Bitir>:$/);
   ed.input('U');
   assert.equal(doc.items.size, 2);
   ed.enter();
@@ -276,13 +279,13 @@ test('mesafe istemleri iki nokta kabul eder: YUVARLA yarıçapı, DİKDÖRTGEN p
   const doc = new CadDocument();
   doc.addEntities('x', [line(0, 0, 10, 0), line(10, 0, 10, 10)]);
   const { ed, prompts, app } = mkEditor(doc);
-  app.filletR = 0;
+  fr(ed, 0);
   ed.run('F'); ed.input('R');
   ed.tool.onPoint([0, 0]); // tıklama
   assert.match(prompts.at(-1), /İkinci noktayı belirtin:$/);
   assert.deepEqual(ed.tool.base(), [0, 0], '"@" ve lastik çizgi ilk noktaya göre');
   ed.input('@3,4');
-  assert.equal(app.filletR, 5);
+  assert.equal(fr(ed), 5);
   assert.match(prompts.at(-1), /^YUVARLA \(R=5\) — İlk nesneyi seçin/);
   ed.enter();
   // DİKDÖRTGEN
@@ -351,15 +354,15 @@ test('YUVARLA: [Yarıçap] ayrı değer istemi, eski "R5", [Çoklu] ve [Geri al]
   const doc = new CadDocument();
   doc.addEntities('x', [line(0, 0, 10, 0), line(10, 0, 10, 10), line(0, 20, 10, 20), line(10, 20, 10, 30)]);
   const { ed, prompts, app } = mkEditor(doc);
-  app.filletR = 0;
+  fr(ed, 0);
   ed.run('F');
-  assert.match(prompts.at(-1), /^YUVARLA \(R=0\) — İlk nesneyi seçin veya \[Geri al\/Polyline\/Yarıçap\/Çoklu\]:$/);
+  assert.match(prompts.at(-1), /^YUVARLA \(R=0\) — İlk nesneyi seçin veya \[Geri al\/Polyline\/Yarıçap\/Kırp\/Çoklu\]:$/);
   ed.input('R');
   assert.match(prompts.at(-1), /Yuvarlatma yarıçapını belirtin <0>:$/);
   ed.input('2');
-  assert.equal(app.filletR, 2);
+  assert.equal(fr(ed), 2);
   ed.input('R1'); // eski tek satır
-  assert.equal(app.filletR, 1);
+  assert.equal(fr(ed), 1);
   ed.input('M'); // Çoklu
   ed.tool.onPoint([5, 0]); ed.tool.onPoint([10, 5]);
   assert.equal(ed.tool?.name, 'fillet', 'çoklu: komut sürer');
@@ -409,12 +412,12 @@ test('KIRP/UZAT: [Kenarlar/Çit/kenar Modu/Geri al]; AutoCAD (cuTting/Boundary, 
   try {
     const ed = fakeEd(new CadDocument());
     let t = (ed.tool = trimExtendTool(ed, 'trim'));
-    assert.match(t.prompt, /veya \[Kenarlar\/Çit\/kenar Modu\/Geri al\]:$/);
+    assert.match(t.prompt, /veya \[Kenarlar\/keSişen\/Mod\/İzdüşüm\/siL\]:$/);
     for (const w of ['T', 'K', 'Kenarlar', '_cuTting', 'B']) { t = ed.tool = trimExtendTool(ed, 'trim'); assert.equal(t.onValue(w), true, w); assert.equal(t.phase, 'edges', w); }
     for (const w of ['F', 'Ç', 'çit', 'fence']) { t = ed.tool = trimExtendTool(ed, 'trim'); t.onValue(w); assert.equal(t.phase, 'fence', w); }
     trimSettings.edgeExtend = false;
     t = ed.tool = trimExtendTool(ed, 'extend');
-    t.onValue('E'); t.onValue('M'); t.onValue('kenar modu'); t.onValue('_Edge');
+    for (const [w, a] of [['E', 'Uzat'], ['kenar uzantısı', 'uzatma'], ['_Edge', '_Extend'], ['KENARMODU', 'N']]) { assert.equal(t.onValue(w), true, w); assert.equal(t.phase, 'edge', w); assert.equal(t.onValue(a), true, a); assert.equal(t.phase, 'main'); }
     assert.equal(trimSettings.edgeExtend, false, 'dört kez değişti');
     t.onValue('B');
     assert.equal(t.phase, 'edges', 'UZAT: Boundary');

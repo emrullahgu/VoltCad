@@ -409,7 +409,7 @@ export function editRectArray(doc, id, p, { docs = [doc] } = {}) {
  * Yol dizisi: ayrı kopyalar (tek geri al adımı). İlk öğenin matrisi birim değilse kaynaklar o konuma dönüştürülür
  * (kaynak nesneler dizinin ilk öğesi olur). Dönüş: {ids (yeni), moved}
  */
-export function createPathArray(doc, ids, layout, { newId = defaultId } = {}) {
+export function createPathArray(doc, ids, layout, { newId = defaultId, label = null } = {}) {
   const src = ids.map((id) => [id, doc.items.get(id)?.e]).filter(([, e]) => e);
   if (!src.length || !layout?.items?.length) return { error: t('Dizilecek nesne yok') };
   if (layout.items.length * src.length > MAX_ARRAY_ENTITIES) return { error: t('Çok büyük dizi: {items} öğe × {n} nesne > {max}', { items: layout.items.length, n: src.length, max: fmtNum(MAX_ARRAY_ENTITIES, 0, { group: true }) }) };
@@ -420,6 +420,6 @@ export function createPathArray(doc, ids, layout, { newId = defaultId } = {}) {
   for (let k = 1; k < layout.items.length; k++) {
     for (const [, e] of src) { const x = clone(e); delete x.handle; transformEntity(x, layout.items[k].m); const nid = newId(); newIds.push(nid); changes.push({ id: nid, before: null, after: x }); }
   }
-  doc.commit(t('Yol dizisi ({n} öğe)', { n: layout.items.length }), changes);
+  doc.commit(label || t('Yol dizisi ({n} öğe)', { n: layout.items.length }), changes);
   return { ids: newIds, moved };
 }

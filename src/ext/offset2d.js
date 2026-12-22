@@ -10,9 +10,10 @@ import { linePath, previewEntity, newId, fmt } from '../editor.js';
 import { offsetEntities, entityDistance, plineFromEntity, plineSide, OFFSET_TYPES } from '../offset2d.js';
 import { t, tn } from '../i18n.js';
 import { prompt, matchKeyword } from '../prompt.js';
+import { offsetSettings, gv, sv } from '../cmdvars.js';
 
-/** Oturum boyunca geçerli ayarlar (AutoCAD: OFFSETDIST = −1 → Noktadan geçen, OFFSETERASE, Katman seçeneği, OFFSETGAPTYPE) */
-export const offsetSettings = { through: false, erase: false, layer: 'source', gapType: 0 };
+// Ayarlar ve OFFSETDIST / OFFSETGAPTYPE sistem değişkenleri: src/cmdvars.js
+export { offsetSettings };
 
 const clone = (o) => structuredClone(o);
 // Ü1.2: seçenekler AutoCAD anahtar sözcüğü + Türkçe karşılık; eski VoltCAD harfleri takma ad olarak sürer (src/prompt.js)
@@ -69,7 +70,7 @@ export function offsetTool(ed) {
         const n = num(s);
         if (n > 0) { setDist(n); return true; }
         if (tt.phase === 'dist2') return false;
-        if (kw === 'through') { S.through = true; tt.d = null; toPick(); return true; }
+        if (kw === 'through') { setThrough(); return true; }
         if (kw === 'erase') { tt.phase = 'erase'; refresh(); return true; }
         if (kw === 'layer') { tt.phase = 'layer'; refresh(); return true; }
         return false;
@@ -97,7 +98,7 @@ export function offsetTool(ed) {
     },
 
     finish() { // Enter
-      if (tt.phase === 'dist') { if (S.through) { tt.d = null; toPick(); } else setDist(ed.app.offsetDist || 1); return; }
+      if (tt.phase === 'dist') { const d = gv(ed, 'OFFSETDIST'); if (d > 0) setDist(d); else setThrough(); return; }
       if (tt.phase === 'dist2') { tt.phase = 'dist'; tt.p1 = null; refresh(); return; }
       if (tt.phase === 'erase' || tt.phase === 'layer') { tt.phase = 'dist'; refresh(); return; } // varsayılan: değişiklik yok
       if (tt.phase === 'side' && tt.multiple) { toPick(); return; } // AutoCAD: <sonraki nesne>
@@ -116,12 +117,13 @@ export function offsetTool(ed) {
     },
   };
 
-  function setDist(d) { tt.d = d; S.through = false; ed.app.offsetDist = d; toPick(); }
+  function setDist(d) { tt.d = d; sv(ed, 'OFFSETDIST', d); toPick(); }
+  function setThrough() { tt.d = null; sv(ed, 'OFFSETDIST', -1); toPick(); }
   function toPick() { tt.phase = 'pick'; tt.src = null; tt.cur = null; tt.multiple = false; tt.erased = false; tt.p1 = null; clearSel(); refresh(); }
   function done() { clearSel(); ed.finishTool(); }
   function clearSel() { if (ed.sel?.size) { ed.sel.clear(); ed.selectionChanged(); } }
   function srcEntity() { const id = tt.cur ?? tt.src; return id != null ? ed.doc.items.get(id)?.e || null : null; }
-  const distText = () => (S.through ? t('Noktadan geçen') : fmt(tt.d ?? ed.app.offsetDist ?? 1));
+  const distText = () => { const d = tt.d ?? gv(ed, 'OFFSETDIST'); return d > 0 ? fmt(d) : t('Noktadan geçen'); };
   const yn = (v) => (v ? t('Evet') : t('Hayır'));
   const layerText = () => (S.layer === 'current' ? t('Geçerli') : t('Kaynak'));
   // AutoCAD "Current settings: Erase source=No Layer=Source OFFSETGAPTYPE=0" — başlıkta parantez içinde

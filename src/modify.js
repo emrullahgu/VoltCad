@@ -534,9 +534,10 @@ export function chamferLines(e1, c1, e2, c2, d1, d2) {
 
 /**
  * Polyline'ın tüm (doğru–doğru) köşelerine yuvarlatma (mode 'fillet', a=r) veya pah (mode 'chamfer', a=d1, b=d2) uygular.
- * Kısa kenarlar nedeniyle sığmayan köşeler atlanır. @returns {{e, done, skipped}|null}
+ * Kısa kenarlar nedeniyle sığmayan köşeler atlanır. only: yalnız bu köşe (dizin). b işlev olabilir: iç açı → ikinci mesafe
+ * (PAH uzunluk + açı yöntemi; NaN dönerse köşe atlanır). @returns {{e, done, skipped}|null}
  */
-export function cornerPolyline(e0, mode, a, b = a) {
+export function cornerPolyline(e0, mode, a, b = a, only = null) {
   if (!(e0.type === 'LWPOLYLINE' || e0.type === 'POLYLINE2D')) return null;
   const e = clone(e0); delete e.handle;
   const v = (e.vertices || []).filter((q) => !(q.flag & 16)).map((q) => ({ x: q.x, y: q.y, bulge: q.bulge || 0 }));
@@ -550,6 +551,7 @@ export function cornerPolyline(e0, mode, a, b = a) {
   let skipped = 0;
   for (let i = 0; i < n; i++) {
     if (!closed && (i === 0 || i === n - 1)) continue;
+    if (only != null && i !== only) continue;
     const ip = (i - 1 + n) % n;
     if (Math.abs(v[ip].bulge) > 1e-12 || Math.abs(v[i].bulge) > 1e-12) continue;
     const P = v[i], A = v[ip], B = v[(i + 1) % n];
@@ -557,7 +559,8 @@ export function cornerPolyline(e0, mode, a, b = a) {
     if (uL < 1e-12 || vL < 1e-12) continue;
     const cosp = (ux * vx + uy * vy) / (uL * vL), phi = Math.acos(Math.max(-1, Math.min(1, cosp)));
     if (phi < 1e-6 || Math.PI - phi < 1e-6) continue; // doğrusal köşe
-    const tin = mode === 'fillet' ? a / Math.tan(phi / 2) : a, tout = mode === 'fillet' ? tin : b;
+    const tin = mode === 'fillet' ? a / Math.tan(phi / 2) : a, tout = mode === 'fillet' ? tin : typeof b === 'function' ? b(phi) : b;
+    if (!Number.isFinite(tout)) { skipped++; continue; }
     const turn = Math.sign((-ux) * vy - (-uy) * vx); // gelen yön × giden yön
     plan[i] = { tin, tout, u: [ux / uL, uy / uL], w: [vx / vL, vy / vL], bulge: mode === 'fillet' ? turn * Math.tan((Math.PI - phi) / 4) : 0 };
   }
