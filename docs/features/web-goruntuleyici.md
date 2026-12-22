@@ -82,7 +82,9 @@ Ortam değişkenleri (derleme anında; gizli bilgi değildir):
      da DWG kayıt baytlarını tutan yükleme kancaları;
    - pakette kalan hiçbir modül dışlanan modülü içe aktarmaz; derleme sonunda paket yeniden taranır ve dışlanan bir
      modül ya da `VIEWER_FORBIDDEN_DIRS` klasörlerinden (bulut, lisans, güncelleme, sözleşmeler, YZ sağlayıcıları) bir
-     dosya pakete girmişse **derleme durur**.
+     dosya pakete girmişse **derleme durur**;
+   - `public/legal/` (ücretli ürünün satış sözleşmesi ve KVKK sayfaları) çıktıya ve çevrimdışı önbellek planına girmez
+     (`VIEWER_EXCLUDED_PUBLIC`): görüntüleyicinin gizlilik ve Hakkında metinleri kendisinindir.
    Sonuç: ana parça yaklaşık 3,7 MB, PWA çekirdeği 8,6 MB (ham).
 
    Pakette kalan yeni birimler (açma / görünüm / çıktı için gerekli): `plot.js` (pafta sayfa ayarı ve yazdırılmayan katman
@@ -166,6 +168,7 @@ analitik aracına aktarmayın.
 
 - Çekirdek düzenleyici kodu (`src/editor.js`) uygulama kabuğunun parçası olduğu için pakettedir; çizim komutları
   çalışma anında reddedilir. Kabuğun ayrı bir salt görüntüleme sürümü bu birimin kapsamı dışındadır.
+- Tutamaçlar yalnız seçimi gösterir: tıklamak, sürüklemek ya da üzerinde beklemek düzenleme başlatmaz.
 - Özellikler sekmesi değerleri gösterir; alanlar tıklanamaz (değişiklik zaten belge korumasına takılır).
 - Görüntüleyicide yalnız DWG, DXF ve PDF açılır; `.vcad`, resim, CSV, LISP ve betik dosyaları reddedilir (dosya
   seçicide "Tüm dosyalar" seçilse, dosya paylaşılsa ya da son dosyalardan gelse de). Yüklenen uygulamanın (PWA) dosya

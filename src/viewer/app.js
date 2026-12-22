@@ -52,6 +52,9 @@ body.voltcad-viewer #tab-props button { pointer-events: none; }
   body.voltcad-viewer .brand span { display: none; } body.voltcad-viewer .topbar { gap: 4px; padding: 6px; } body.voltcad-viewer .tb-group { padding: 0 2px; } }
 `;
 
+/** Yukarıdaki kuralın gizlediği durum çubuğu düğmeleri: özelleştirme menüsünde (src/ext/statusbar.js) de listelenmez. */
+export const HIDDEN_STATUS_ITEMS = Object.freeze([...CSS.matchAll(/\[data-x?toggle="(\w+)"\]/g)].map((m) => m[1]));
+
 function injectCss() {
   if (!HAS_DOM || document.getElementById('viewer-css')) return;
   const el = document.createElement('style');
@@ -191,7 +194,11 @@ registerCommand(['HAKKINDA', 'ABOUT'], 'about');
 for (const k of ['privacy', 'legal', 'cookies']) registerAction(k, () => openPrivacy());
 registerAction('about', () => openAbout());
 
-/** Çift tık / dokunmatik "düzenle": nesne düzenleme penceresi yerine nesneyi seçer ve özelliklerini gösterir. */
+/**
+ * Çift tık / dokunmatik "düzenle": nesne düzenleme penceresi yerine nesneyi seçer ve özelliklerini gösterir.
+ * Tutamaçlar yalnız seçimi gösterir: gripAt boş döner; tıklama (ESNET kipi, src/ext/osnap.js), sürükleme ve üzerine
+ * gelme menüsü (src/ext/gripsqp.js) başlamaz. Yoksa çift tığın ikinci tıklaması tutamaca denk gelip araç başlatırdı.
+ */
 export function installViewerEdit(H) {
   const app = H?.app, ed = H?.editor;
   if (!app || !ed || app.editEntity?.__viewer) return;
@@ -202,6 +209,8 @@ export function installViewerEdit(H) {
     return true;
   };
   app.editEntity.__viewer = true;
+  ed.gripAt = () => null;
+  app.hiddenStatusItems = HIDDEN_STATUS_ITEMS;
 }
 
 registerInit((H) => {

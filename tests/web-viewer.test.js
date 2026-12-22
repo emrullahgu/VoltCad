@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   VIEWER_EXCLUDED_EXT, DROPPABLE_HOOKS, VIEWER_DROPPED_ALLOWED, EXCLUDED_SAFE_HOOKS, VIEWER_FORBIDDEN_DIRS, VIEWER_OPEN_EXT, EXT_GLOB_SOURCE, viewerGlobPatterns, rewriteExtGlob, extFileOf,
-  bundleViolations, viewerWebManifest,
+  bundleViolations, viewerWebManifest, isExcludedPublic,
 } from '../src/viewer/manifest.js';
 import { VIEWER_CSP, cspString, securityHeaders, HSTS_VALUE, injectCsp, CSP_PLACEHOLDER } from '../src/viewer/csp.js';
 import { safeHttpsUrl, safeDomain, safeSourceUrl, makeViewerConfig, VIEWER_CONFIG, placeholdersInUse, DOMAIN_PLACEHOLDER, SOURCE_URL_PLACEHOLDER } from '../src/viewer/config.js';
@@ -382,6 +382,50 @@ test('görüntüleyicide çift tık düzenleme penceresi açmaz: nesne seçilir,
   const f = app.editEntity;
   installViewerEdit(H);
   assert.equal(app.editEntity, f, 'ikinci kurulum sarmaz');
+});
+
+test('görüntüleyicide tutamaca tıklama, sürükleme ve çift tık araç başlatmaz; çift tık özellikleri açar', async () => {
+  const { installViewerEdit } = await import('../src/viewer/app.js');
+  const { Editor } = await import('../src/editor.js');
+  const make = (viewer) => {
+    const log = [], grip = { id: 1, k: 'start', x: 10, y: 10 };
+    const app = { editEntity: () => log.push('düzenle'), showTab: (n) => log.push(n), message() {} };
+    const ed = Object.assign(Object.create(Editor.prototype), {
+      app, tool: null, drag: null, pointers: new Map(), r: { selection: new Set([1]), toWorld: (x, y) => [x, y], toScreen: (x, y) => [x, y], request() {}, requestOverlay() {} },
+      cursor: [10, 10], canvas: { setPointerCapture() {}, focus() {} },
+      local: (e) => [e.x, e.y], updateCursor() {}, allGrips: () => [grip], tol: (n) => n, point: () => [10, 10],
+      hitTest: () => 1, hitCandidates: () => [{ id: 1 }], boxSelect: () => [], selectionChanged() {},
+      applyGrip: () => log.push('sürükle'), onGripClick: () => { log.push('ESNET'); ed.tool = {}; }, onGripHover: (g) => { if (g) log.push('menü'); },
+    });
+    Object.defineProperty(ed, 'doc', { value: { items: new Map([[1, { e: { type: 'LINE', layer: '0' } }]]) } });
+    if (viewer) installViewerEdit({ app, editor: ed });
+    const ev = (x, y) => ({ x, y, pointerId: 1, button: 0, buttons: 1, pointerType: 'mouse', preventDefault() {} });
+    return { ed, log, click: () => { ed.onDown(ev(10, 10)); ed.onUp(ev(10, 10)); }, ev };
+  };
+  const full = make(false); // denetim: tam düzenleyicide aynı hareket araç başlatır ve çift tık işlenmez
+  full.click(); full.ed.onDblClick(full.ev(10, 10));
+  assert.deepEqual(full.log, ['ESNET']);
+  const v = make(true);
+  v.ed.onMove(v.ev(10, 10));
+  v.click(); v.click(); v.ed.onDblClick(v.ev(10, 10));
+  assert.equal(v.ed.tool, null);
+  assert.deepEqual(v.log, ['props']);
+  v.ed.onDown(v.ev(10, 10)); v.ed.onUp(v.ev(60, 60));
+  assert.deepEqual(v.log, ['props'], 'sürükleme pencere seçimidir');
+});
+
+test('durum çubuğu özelleştirme menüsü görüntüleyicinin gizlediği düğmeleri listelemez', async () => {
+  const { HIDDEN_STATUS_ITEMS } = await import('../src/viewer/app.js');
+  const { customizable } = await import('../src/ext/statusbar.js');
+  const { STATUS_ITEMS } = await import('../src/cmdline/statusbar.js');
+  assert.deepEqual([...HIDDEN_STATUS_ITEMS].sort(), ['dyn', 'ortho', 'otrack', 'pick', 'polar', 'qp', 'snap']);
+  assert.deepEqual(customizable(STATUS_ITEMS, HIDDEN_STATUS_ITEMS).map((x) => x.id), ['coords', 'grid', 'osnap', 'lwt', 'bg']);
+  assert.equal(customizable(STATUS_ITEMS, undefined), STATUS_ITEMS, 'tam düzenleyicide hepsi');
+});
+
+test('public/ süzgeci: yalnız sözleşme klasörü dışarıda', () => {
+  for (const f of ['legal', 'legal/index.html', 'legal/en/kunye.html', './legal/kunye.html', 'legal\\en\\kunye.html']) assert.equal(isExcludedPublic(f), true, f);
+  for (const f of ['favicon.svg', 'wasm/legal.wasm', 'legality.txt', 'icons/a.png', '']) assert.equal(isExcludedPublic(f), false, f);
 });
 
 function pdfHost() {

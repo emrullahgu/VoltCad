@@ -66,6 +66,18 @@ export const EXCLUDED_SAFE_HOOKS = Object.freeze({
 export const VIEWER_FORBIDDEN_DIRS = Object.freeze(['agent/providers', 'cloud', 'legal', 'license', 'update']);
 
 /**
+ * public/ altından görüntüleyici çıktısına kopyalanmayan klasörler. legal/: ücretli ürünün satış sözleşmesi ve KVKK
+ * metinleri (docs/legal/, taslak); görüntüleyicinin gizlilik ve Hakkında metinleri kendisinindir (src/viewer/dialogs.js).
+ */
+export const VIEWER_EXCLUDED_PUBLIC = Object.freeze(['legal']);
+
+/** public/ köküne göreli yol görüntüleyici çıktısının dışında mı. */
+export function isExcludedPublic(rel) {
+  const s = String(rel ?? '').replace(/\\/g, '/').replace(/^(?:\.?\/)+/, '');
+  return VIEWER_EXCLUDED_PUBLIC.some((d) => s === d || s.startsWith(d + '/'));
+}
+
+/**
  * Dışlanan modülün kaydedebileceği kanca alanları (ext-api registry anahtarları). Bunların hiçbiri çizimin açılmasını
  * ya da ekranda görünmesini etkilemez: hesap sekmeleri ve raporlar, dışa aktarma menüsü, DXF yazıcıları, commit /
  * işlem kancaları (görüntüleyicide commit zaten yok), LISP kurucuları ve hesap sağlayıcıları.
