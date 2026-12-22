@@ -1,0 +1,129 @@
+# Yazdırma (PLOT, -PLOT, PAGESETUP, PREVIEW) — Ü4.1, Ü4.2, Ü4.3, Ü4.5
+
+AutoCAD tipi yazdırma çekirdeği. Kod: `src/plot/*.js` (saf mantık), `src/ext/plot.js` (arayüz ve komutlar),
+`src/pdf.js` (vektörel PDF sayfası), `electron/ipc/plot.cjs` (masaüstü yazdırma). Testler: `tests/plot-core.test.js`.
+
+## Komutlar
+
+| Komut | Takma adlar | Ne yapar |
+|---|---|---|
+| `PLOT` | `PRINT`, `YAZDIR`, Ctrl+P | Yazdırma diyaloğu |
+| `-PLOT` | `-PRINT`, `-YAZDIR` | Komut satırı sırası (betik ve LISP ile de çalışır) |
+| `PAGESETUP` | `SAYFAAYARI` | Sayfa ayarı yöneticisi |
+| `PREVIEW` | `PRE`, `ONIZLEME`, `ÖNİZLEME` | Tam önizleme |
+
+## Ne düzeldi (Ü4.1)
+
+- **NoPlot ve Defpoints katmanları artık basılmaz.** Katmanın "Yazdırma" bayrağı kapalıysa (`L.plot === false`) ya da
+  katman adı `Defpoints` ise, o katmandaki çizim kâğıda gitmez. DWG yüklemesinde bayrak libredwg `plotFlag`
+  alanından okunur. Kural tek yerde: `isPlotLayer(name, L)` (`src/pdf.js`). PUBLISH ve rapor paftaları da bu kuralı izler.
+- Model çıktısındaki 10 mm çerçeve, 18 mm antet ve sığdırmadaki %4 pay artık seçenek: diyalogda "Çerçeve", "Antet" ve
+  "Sığdırma payı (%)". Yeni sayfa ayarının varsayılanı eski çıktıyla aynıdır (çerçeve + antet + %4).
+- Ofset: "Çizimi ortala" kapalıyken çizimin sol alt köşesi yazdırılabilir alanın köşesine gelir ve X/Y (mm) kadar kayar.
+
+## Yazdırma diyaloğu (Ü4.3)
+
+| Bölüm | İçerik |
+|---|---|
+| Sayfa ayarı | Ad: `<Yok>`, `<Önceki çizim>`, adlandırılmış ayarlar; "Ekle…" geçerli ayarları adla saklar |
+| Yazıcı / çizici | VoltCAD PDF, VoltCAD SVG, sistem yazdırma diyaloğu (web'de tarayıcı ile yazdır), sistem yazıcıları (masaüstü) |
+| Kâğıt boyutu | ISO A0–A5, ISO B0–B5, ANSI A–E, ARCH A–E1, Letter, Legal, Tabloid, özel (10–50 000 mm); yön; ters çevir |
+| Yazdırma alanı | Pafta (paftadayken), Tümü (extents), Ekran (display), Sınırlar (LIMMIN/LIMMAX; paftada kâğıt sınırı), Pencere (`Pencere <` ile iki köşe) |
+| Kaydırma | Ortala ya da X/Y mm |
+| Ölçek | Kâğıda sığdır ya da çizimin ölçek listesi (`SCALELISTEDIT`) / özel 1:N; çizgi kalınlıklarını ölçekle |
+| Çizim stili tablosu | Yok (renkli), `monochrome.ctb`, `grayscale.ctb` ve `registerPlotStyleTable` ile eklenen tablolar |
+| Gölgeli görünüm | Görüntülendiği gibi, tel kafes, gizli çizgi, tarama; kalite ve DPI (ayar saklanır; bkz. sınırlar) |
+| Seçenekler | Nesne çizgi kalınlıkları, varsayılan kalınlık, kâğıt alanını en son çiz, kâğıt alanı nesnelerini gizle, çerçeve, antet (proje / pafta / çizen) |
+| Kısmi önizleme | Kâğıt, yazdırılabilir alan (kesikli) ve çizimin yeri (mavi; sığmıyorsa kırmızı); alan, kâğıt, ölçek ve uyarılar |
+
+"Sayfa ayarına kaydet" ayarları geçerli paftanın (ya da modelin) sayfa ayarı yapar. "Önizleme…" tam önizlemeyi açar ve
+kapatınca diyaloğa döner.
+
+### Vektörel yazdırma
+
+Kâğıda giden çizim, PDF dosyasıyla aynı içerik akışından üretilir. `src/plot/svg.js` bu akışı SVG'ye çevirir (yalnız
+`pdf.js`'nin kullandığı işleçler). Masaüstünde SVG, ana süreçte gizli ve betiksiz bir pencerede açılır ve
+`webContents.print` ile kâğıt ölçüsünde (mikron) yazdırılır. Yazıcı diyalogda seçildiyse sistem diyaloğu açılmaz.
+"Sistem yazdırma diyaloğu" seçilirse işletim sistemi diyaloğu gelir. Web sürümünde gizli bir iframe ile tarayıcı
+yazdırması başlar (`@page` kâğıt ölçüsü, kenar boşluğu sıfır). Ağ erişimi yoktur.
+
+Yazıcıların yazdırılamayan kenarı 5 mm kabul edilir. Dosya cihazlarında (PDF, SVG) kenar sıfırdır. Çerçeve ya da antet
+açıksa kenar en az 10 mm olur.
+
+## Tam ve kısmi önizleme (Ü4.5)
+
+`PREVIEW` geçerli sayfa ayarıyla kâğıda gidecek çizimi gösterir: yakınlaştır, uzaklaştır, sığdır, 1:1, Yazdır. SVG bir
+`<img>` içinde gösterilir (betik çalışmaz).
+
+## -PLOT
+
+```
+Ayrıntılı yazdırma yapılandırması? [Evet/Hayır] <Hayır>:
+Pafta adını girin ya da [?] <Model>:
+Çıktı cihazı adını girin ya da [?] <pdf>:
+Kâğıt boyutunu girin ya da [?] <A3>:            (A1, ANSI_B, ARCH_D, 600x900 …)
+Kâğıt birimi [İnç/Milimetre] <Milimetre>:
+Çizim yönü [Dikey/Yatay] <Yatay>:
+Ters çevrilmiş yazdır? [Evet/Hayır] <Hayır>:
+Yazdırma alanı [Ekran/Tümü/Sınırlar/Pencere(/pAfta)] <Tümü>:
+Sol alt köşeyi belirtin:  Sağ üst köşeyi belirtin:   (Pencere seçilince)
+Yazdırma ölçeği (kâğıt = çizim birimi, ör. 1:50) [Sığdır] <Sığdır>:
+Yazdırma kaydırması (x,y mm) [Ortala] <Ortala>:
+Çizim stilleriyle yazdır? [Evet/Hayır] <Evet>:
+Çizim stili tablosu adını girin ya da [?] (. = yok) <monochrome.ctb>:
+Çizgi kalınlıklarıyla yazdır? [Evet/Hayır] <Evet>:
+Çizgi kalınlıklarını ölçekle? [Evet/Hayır] <Hayır>:
+Gölgeli yazdırma ayarı [Ekrandaki gibi/Tel kafes/Gizli çizgi/Render] <Ekrandaki gibi>:   (modelde)
+Sayfa ayarı değişiklikleri kaydedilsin mi? [Evet/Hayır] <Hayır>:
+Yazdırma yapılsın mı? [Evet/Hayır] <Evet>:
+```
+
+"Hayır" ile kısa yol: pafta, cihaz ve onay sorulur, geri kalanı geçerli sayfa ayarından gelir. İngilizce anahtar
+sözcükler alt çizgiyle (`_Yes`, `_Extents`, `_Fit`, `_Center`) her dilde çalışır.
+
+## Sayfa ayarı modeli (Ü4.2)
+
+`src/plot/pagesetup.js`. Belgede `doc._pageSetups = {v: 1, named: {ad: ayar}, current: {'Model' | pafta adı: ayar}}`;
+.vcad'de `docExt.pagesetups` olarak saklanır. Ayar alanları:
+
+`name, device ('pdf' | 'svg' | 'system' | 'printer:<ad>'), paper, custom [w, h] mm, units ('mm' | 'in'), landscape,
+upsideDown, area ('display' | 'extents' | 'limits' | 'window' | 'layout' | 'view'), window, view, scale ('fit' | N),
+lwScale, center, offset [x, y] mm, styleTable, plotStyles, plotLw, lineMm, paperspaceLast, hidePaperspace, shade,
+quality, dpi, frame, titleBlock, fitPad, margins, title {project, drawing, author}`
+
+Paftanın kaydı yoksa varsayılan: alan = pafta, ölçek 1:1, çerçeve/antet/pay yok. Modelin varsayılanı eski çıktıdır.
+
+### DXF / DWG kancası (dosya uyumluluğu birimi bağlar)
+
+- `pageSetupToPlotSettings(ayar, {unitMm, isModel})` → `[[kod, değer], …]`: AcDbPlotSettings alt sınıf grupları
+  (1, 2, 4, 6, 40–49, 140–143, 70, 72–78, 7, 147–149). DXF yazarı her LAYOUT nesnesinde A3 şablonu yerine bunu yazmalı.
+- `pageSetupFromPlotSettings(gruplar | nesne, {unitMm})` → ayar. `[[kod, değer]]`, `{kod: değer}` ya da
+  `src/dwg/r2000.js` LAYOUT nesnesi (`pageName, printer, plotFlags, mLeft … plotOrigin, winMin, winMax, realUnits,
+  drawUnits, styleSheet, scaleType`) kabul edilir.
+- `docPageSetups(doc)` / `setDocPageSetups(doc, veri)`: belge deposu.
+- Yükleme kancası (`src/ext/plot.js`): `db.layouts[i]` PLOTSETTINGS alanları taşıyorsa (ya da `plotSettings`
+  nesnesi) o paftanın sayfa ayarı otomatik kurulur. libredwg bugün bu alanları vermiyor.
+- Kanonik ortam adı: `canonicalMediaName(kâğıt, {fullBleed, landscape})` / `paperFromMediaName(ad)` (`src/plot/papers.js`).
+- Döndürme (73): ISO ortamları yatay, ANSI/ARCH ortamları dikey kabul edilir; istenen yön buna göre 0/1, ters çevirme +2.
+
+## Eklenti API'si
+
+```js
+registerPlotStyleTable({ name: 'acad.ctb', kind: 'ctb', colorMode: 'color', styleFor: (p, { doc, layer }) => ({ color: '#000000', lw: 0.35 }) })
+```
+
+Ü4.4 (CTB/STB okuma) birimi tablolarını bununla ekler. `pdf.js` seçenekleri: `paperSize, margins, fitPad, center,
+offset, upsideDown, lwScale, colorMode ('color' | 'mono' | 'gray'), plotStyle(p, ctx), plotHidden`; hepsi isteğe bağlı.
+`plotPage(doc, opts)` sayfayı çözülmemiş içerik akışıyla (`content`) döndürür.
+
+`app.plotSetup = {current(name), set(name, ayar), run(ayar, name)}`: diğer birimler (PUBLISH) için.
+
+## Bilinen sınırlar
+
+- Gölgeli / gizli çizgi / tarama yazdırması yok; ayar saklanır, çizim tel kafes basılır (diyalog uyarır).
+- `view` alanı (adlandırılmış görünüm) henüz bağlı değil; ekran görünümü kullanılır.
+- CTB/STB dosyası okuma Ü4.4'te; şimdilik yalnız `monochrome.ctb` ve `grayscale.ctb` yerleşik.
+- Gradyan taramalar SVG yazdırmada düz gri tonla gösterilir (PDF dosyasında gradyan korunur).
+- Yazıcının gerçek yazdırılamayan kenarı sorgulanmaz (5 mm kabulü).
+- Çekirdekteki eski "Ölçekli PDF" diyaloğu `src/main.js` içinde duruyor; `PLOT` komutu ve Ctrl+P bu birime yönlenir.
+  "Araçlar ▾" menüsündeki eski "Ölçekli PDF / yazdır…" öğesi hâlâ eski diyaloğu açar (komut satırı birimi kaldıracak).
