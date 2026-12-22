@@ -12,6 +12,7 @@
 //  - OBJECTS: kaynak aynen; VoltCAD verisi (VOLTCAD_* kök sözlük girdileri) değiştiyse yenilenir; yeni grup / sözlük girdisi eklenir
 // Yeni kayıtların ihtiyaç duyduğu tablo kayıtları, bloklar, nesneler ve CLASS kayıtları "kapanış" ile çekilir (tutamaç ve ad başvuruları).
 // Uygun olmayan durumda (kaynak yok/bozuk, R12, DXFPASS = 0, pafta yapısı değişti, hata) null döner: çağıran tam yeniden yazar.
+import { isProxyType, proxyClassId, classKey, recodeBody } from '../proxy/data.js'; // Ü2.7
 import { contentHash, normHandle } from '../dxfident.js';
 import { passOptions } from '../dxfpass.js';
 import { registry as EXT } from '../ext-api.js';
@@ -947,6 +948,19 @@ function patchCore(doc, P, ctx) {
     const need = new Set([...imported].map((i) => F.recs[i].type));
     for (let i = fCls.a + 1; i < fCls.b; i++) { const nm = up(recVal(F, F.recs[i], 1)); if (nm && need.has(nm) && !have.has(nm)) importRec(i, 'cls'); }
   }
+  // Ü2.7: içe alınan proxy kaydı sınıfına CLASSES sırasıyla (91 = 500 + sıra) başvurur: kaynak sırasına yeniden eşlenir
+  const proxyCls = new Map(); // taze numara → kaynak numarası
+  if (fCls) {
+    const rec = (D, i) => { const x = D.recs[i], o = []; for (let k = x.s; k < x.e; k++) o.push([D.code[k], D.vl[k]]); return o; };
+    const num = new Map(); let n = 500;
+    if (sCls) for (let i = sCls.a + 1; i < sCls.b; i++) { if (S.recs[i].type !== 'CLASS') continue; const k = classKey(rec(S, i)); if (!num.has(k)) num.set(k, n); n++; }
+    const ids = new Set();
+    for (const fi of imported) if (isProxyType(F.recs[fi].type)) { const id = proxyClassId(rec(F, fi)); if (id) ids.add(id); }
+    const fresh = []; for (let i = fCls.a + 1; i < fCls.b; i++) if (F.recs[i].type === 'CLASS') fresh.push(i);
+    for (const id of ids) if (fresh[id - 500] != null && !num.has(classKey(rec(F, fresh[id - 500])))) importRec(fresh[id - 500], 'cls');
+    for (const fi of [...imported].filter((i) => placeOf.get(i) === 'cls').sort((a, b) => a - b)) { const k = classKey(rec(F, fi)); if (!num.has(k)) num.set(k, n); n++; } // yazım sırası (byPlace) ile aynı
+    for (const id of ids) if (fresh[id - 500] != null) proxyCls.set(id, num.get(classKey(rec(F, fresh[id - 500]))));
+  }
 
   // ---------- OBJECTS temizliği: silinen nesnelerin sahip olduğu nesneler, sözlük girdileri, grup üyeliği
   // (sahip → çocuk eşlemesi bir kez kurulur, silinen tutamaçlardan tek geçişte yürünür: kayıt sırası ne olursa olsun doğrusal)
@@ -1006,13 +1020,17 @@ function patchCore(doc, P, ctx) {
     M.set(h, n);
     return n;
   };
-  const freshPairs = (fi) => {
-    const r = F.recs[fi], o = [];
+  const freshPairs = (fi) => recodeBody(F.recs[fi].type, freshPairs0(fi), S.acadver); // Ü2.7: grafik/proxy grup kodları kaynağın sürümünde
+  const freshPairs0 = (fi) => {
+    const r = F.recs[fi], o = [], prox = proxyCls.size > 0 && isProxyType(r.type);
+    let inP = false;
     const ren = r.type === 'BLOCK_RECORD' || r.type === 'BLOCK' || r.type === 'INSERT' || r.type === 'DIMENSION';
     for (let k = r.s; k < r.e; k++) {
       const c = F.code[k];
       let v = F.vl[k];
       if ((c === 5 && r.type !== 'DIMSTYLE') || c === 105 || isPointerCode(c)) { const h = normH(v); if (h) v = mapH(h); }
+      else if (prox && c === 100) inP = /^AcDbProxy/i.test(String(v).trim());
+      else if (inP && c === 91 && proxyCls.has(parseInt(v, 10))) v = String(proxyCls.get(parseInt(v, 10)));
       else if (ren && (c === 2 || (c === 3 && r.type === 'BLOCK')) && renames.has(v)) v = renames.get(v);
       o.push([c, v]);
     }

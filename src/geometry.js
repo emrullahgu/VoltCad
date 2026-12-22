@@ -7,6 +7,7 @@ import { textProps, DEFAULT_FONT } from './textltype.js';
 import { withFallbacks } from './fontstack.js';
 import { registry as EXT } from './ext-api.js';
 import { transformDefLines, defLinesOf, gradientSpec, selectRingsByStyle } from './hatchpat.js';
+import { proxyPrims } from './proxy/display.js'; // Ü2.7: proxy / özel sınıf grafiği
 import { isOle, oleInfo, olePlaceholder } from './ole.js'; // u2-1-ole: OLE2FRAME yer tutucu
 import { olePreview, emitPreview } from './ole/preview.js'; // u2-2-ole-onizleme: gömülü önizleme (EMF/WMF/DIB)
 import { hasFormatting } from './text/mtext.js'; // Ü3.7: biçimli MTEXT yerleşimi
@@ -693,6 +694,7 @@ export function tess(e, ctx, out) {
     default: { // eklenti türleri (ext-api registerEntityTess, ör. yerel REGION)
       const f = EXT.entityTess?.[e.type];
       if (f) f(e, { pl, fill, m, ctx, out });
+      else if (e._pass?.raw) proxyPrims(e, ctx, out, m, tess, pl); // Ü2.7: ham varlığın kendi grafik metadosyası
       break;
     }
   }
