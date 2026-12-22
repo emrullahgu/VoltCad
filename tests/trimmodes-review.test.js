@@ -165,14 +165,14 @@ test('araç: komuttan önce seçili nesneler kenar kümesi olur; K + Enter ile t
   const [v1, v2] = doc.addEntities('x', [L(30, -10, 30, 10), L(70, -10, 70, 10), L(50, -10, 50, 10)]);
   const ed = fakeEditor(doc, [v1, v2]);
   const t = (ed.tool = trimExtendTool(ed, 'trim'));
-  assert.match(t.prompt, /^KIRP \[kenar: 2 seçili/);
+  assert.match(t.prompt, /^KIRP \(kenar: 2 seçili/);
   assert.match(ed.msgs.at(-1), /Önceden seçili 2 nesne kesici kenarı/);
   t.onPoint([40, 0]);
   assert.deepEqual(spans(doc, 0), [[0, 30], [70, 100]]); // x = 50 kesici değil
   t.onValue('G');
   assert.ok(doc.items.has(h));
   t.onValue('k'); t.finish(); // seçim yok → tümü
-  assert.match(t.prompt, /^KIRP \[kenar: tümü/);
+  assert.match(t.prompt, /^KIRP \(kenar: tümü/);
   t.onPoint([40, 0]);
   assert.deepEqual(spans(doc, 0), [[0, 30], [50, 100]]);
 });

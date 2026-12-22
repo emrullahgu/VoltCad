@@ -310,7 +310,7 @@ test('parsePromptOptions: virgül / boşlukla ayrılmış gerçek istemler (edit
     [['K', 'Kapat', 'value', false], ['A', 'Aç', 'value', false], ['G', 'genişlik', 'prefix', false], ['B', 'Birleştir (seçili+temas eden)', 'value', false], ['T', 'Ters çevir', 'value', false]]);
   // fikstür dizgileri kaynaktaki gerçek istemlerdir (istem değişirse bu test hatırlatır)
   const src = read('src/editor.js') + read('src/ext/geomtools.js') + read('src/ext/palettes.js');
-  for (const lit of ['[E=Evet H=Hayır] <Hayır>', '[P=Polyline Ç=Çerçeveler] <Polyline: Enter>', '[A=Açık K=Kapalı]', '[R=yarıçap, P=polyline, şu an R={filletR}]',
+  for (const lit of ['[E=Evet H=Hayır] <Hayır>', '[P=Polyline Ç=Çerçeveler] <Polyline: Enter>', '[A=Açık K=Kapalı]', // YUVARLA Ü1.2'de yapılandırılmış isteme geçti (çipler istemden, metin ayrıştırmadan)
     '[U=mesafeler, P=polyline, şu an {d1} / {d2}]', '[I=içten (varsayılan), C=dıştan]', '[D=Dünya, Ö=Önceki, N=Nesne, Z<açı>=Z ekseni etrafında döndür]',
     '[Y=yatay, D=düşey]', '[A=açı {v}°{v2}, Ö=ölçek {sc}]', '[N=Nesne E=Ekle Ç=Çıkar{v2}] <Nesne: Enter>', 'M=Mesafe Y=Yarıçap A=Açı L=Alan X=Çık',
     '[K=Kapat / A=Aç / G<genişlik> / B=Birleştir (seçili+temas eden) / T=Ters çevir]']) assert.ok(src.includes(lit), lit);
