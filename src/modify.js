@@ -400,6 +400,7 @@ export function primsToEntities(prims, base) {
   return out;
 }
 
+const KEEP_WHOLE = new Set(['OLE2FRAME', 'OLEFRAME', 'IMAGE', 'WIPEOUT']);
 /** Parçala (EXPLODE) */
 export function explodeEntity(doc, e) {
   const xp = EXT.exploders?.[e?.type]; // eklenti türleri (ext-api registerExploder, ör. yerel REGION)
@@ -426,7 +427,8 @@ export function explodeEntity(doc, e) {
       for (const be of bents) {
         if (be.type === 'ATTDEF') continue;
         let parts;
-        if (uniform) {
+        // OLE, resim ve maske çizim ilkellerine indirgenemez (OLE yer tutucusu ve resim ilkelleri düşer): eşit olmayan ölçekte de nesne kendisi dönüştürülür
+        if (uniform || KEEP_WHOLE.has(be.type)) {
           const x = clone(be); delete x.handle; transformEntity(x, m); parts = [x];
           // anno/annoscale: blok içindeki ek açıklamalı nesne görüntülendiği boyutta kalır — kâğıt boyutu commit'te modelden türetilir
           if (x._anno && typeof x._anno === 'object') { delete x._anno.paper; delete x._anno.k; }

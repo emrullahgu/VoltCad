@@ -5,6 +5,7 @@ import { dxfToDwgR2000, dwgMsg } from './r2000.js';
 import { scanDxf } from './dxfscan.js';
 import { expectedFromDxf, inventoryFromLibredwg, compareInventories } from './selfcheck.js';
 import { prepareDxfForDwg, dwgErrorNames } from './forkprep.js';
+import { fixForkColors } from './forkfix.js';
 import { N_ } from '../i18n.js';
 
 /**
@@ -131,6 +132,10 @@ export function writeDwgFromDxf(dxfText, { lib, fork = null, backend = 'auto', d
       // beklenen envanter ön-işlenmiş DXF'ten (tutamaç eşlemesi ve ARC_DIMENSION → INSERT dahil)
       scan = scanDxf(fw.prepared);
       report = { written: {}, skipped: {}, notes: prepNotes(fw.prep), remapped: 0, rc: fw.rc, errors: fw.errors };
+      // çatalın yitirdiği katman bayrağı / ikiz ACI indeksleri; düzeltme yapılamazsa çatal çıktısı olduğu gibi kalır
+      let fx = null;
+      try { fx = fixForkColors(bytes, scan); bytes = fx.bytes; } catch { /* kap çözülemedi */ }
+      if (!fx || fx.left) notes.push(N_('Bazı katman ya da nesne renk indeksleri ve çizdirme bayrakları DWG\'ye yazılamadı'));
       if (fw.rc) notes.push(dwgMsg(N_('LibreDWG yazma uyarı kodu {code} ({names}; kritik değil)'), { code: fw.rc, names: dwgErrorNames(fw.rc).join(', ') }));
     } catch (err) {
       if (backend === 'wasm') throw err;

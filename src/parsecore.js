@@ -107,6 +107,13 @@ export function parseDrawing(lib, consts, name, buffer) {
   // DXF: ham metinden (libredwg-web LAYOUT'un çizdirme alanlarını ve tablo XDATA'sını vermez). DWG: 70/280/281 karşılıkları yalnız R2007+
   let tprops = null;
   if (text) { try { tprops = scanDxfTableProps(text); } catch { tprops = null; } }
+  if (tprops) {
+    // LibreDWG, BLOCK_RECORD'un 70 grubunu (R2007+: blok BİRİMİ) blok bayrağına yazar: mm (4) birimli her blok dış referans, inç dışı
+    // birimler bindirme / bağımlı görünürdü. Gerçek bayrak BLOCK kaydının 70 grubudur.
+    const fl = (n) => tprops.blockFlags.get(nameKey(n));
+    for (const b of db.tables.BLOCK_RECORD.entries) { const f = fl(b.name); if (f !== undefined) b.flags = f; }
+    if (xref?.table) xref.table = xref.table.filter((x) => { const f = fl(x.name); if (f === undefined) return true; x.overlay = !!(f & 8); return f & 4; });
+  }
   const dwgBlk = !isDxf && dwgVer >= 'AC1021';
   const blockX = (b) => {
     if (isDxf) return tprops?.blocks.get(nameKey(b.name)) || {};

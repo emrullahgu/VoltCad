@@ -414,6 +414,8 @@ class Ctx {
         const bn = up(r.s(2));
         if (!bn || !this.brs.has(bn)) { this.skip('DIMENSION', N_('Blok geometrisi olmayan ölçüler atlandı')); return []; }
         Object.assign(o, { block: this.brs.get(bn).h, ins: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 }, rotation: 0, extrusion: ZAXIS, hasAttribs: 0 });
+        const acad = this.appids.get('ACAD')?.h; // DSTYLE (ölçü stili farkları) eklemede anlamsız
+        if (acad) o.eed = o.eed.filter((x) => x.app !== acad);
         this.note(N_('DIMENSION nesneleri blok eklemesi (patlatılmış ölçü) olarak yazıldı'));
         this.dimAsInsert = (this.dimAsInsert || 0) + 1;
         return [{ key: 'INSERT', handle: h, o, srcType: 'DIMENSION' }];

@@ -12,9 +12,9 @@
     "one": "DXF source patch: the change to {n} object could not be written; its original state from the source was kept (layout viewports: {vp}).",
     "other": "DXF source patch: changes to {n} objects could not be written; their original state from the source was kept (layout viewports: {vp})."
   },
-  "DXF kaynak yaması: {n} tanımın (katman saydamlığı, kullanılmayan çizgi tipi, katman durumu) değişikliği yazılamadı.": {
-    "one": "DXF source patch: the change to {n} definition (layer transparency, unused linetype, layer state) could not be written.",
-    "other": "DXF source patch: changes to {n} definitions (layer transparency, unused linetype, layer state) could not be written."
+  "DXF kaynak yaması: {n} tanımın (kullanılmayan çizgi tipi, katman durumu, ölçü stili, sayfa ayarı) değişikliği yazılamadı.": {
+    "one": "DXF source patch: the change to {n} definition (unused linetype, layer state, dimension style, page setup) could not be written.",
+    "other": "DXF source patch: changes to {n} definitions (unused linetype, layer state, dimension style, page setup) could not be written."
   },
   "DXF kaynak yaması: {n} tanım silinmedi, çünkü kaynaktan korunan nesneler kullanıyor: {list}.": {
     "one": "DXF source patch: {n} definition was not deleted because objects preserved from the source use it: {list}.",

@@ -175,10 +175,10 @@ const isPtr = (c) => c >= 320 && c <= 369;
 
 /**
  * DXF metninden blok özellikleri ve sayfa ayarları.
- * @returns {{blocks: Map<string, {units?, explodable?, scaleUniform?, description?}>, layouts: Map<string, {pairs, x}>, pages: {name, pairs, x}[]}} anahtar: nameKey(ad)
+ * @returns {{blocks: Map<string, {units?, explodable?, scaleUniform?, description?}>, blockFlags: Map<string, number> (BLOCK 70), layouts: Map<string, {pairs, x}>, pages: {name, pairs, x}[]}} anahtar: nameKey(ad)
  */
 export function scanDxfTableProps(text) {
-  const blocks = new Map(), layouts = new Map(), pages = [];
+  const blocks = new Map(), layouts = new Map(), pages = [], blockFlags = new Map();
   const sp = sectionSpans(text);
   const at = (n) => { const k = nameKey(n); let o = blocks.get(k); if (!o) blocks.set(k, (o = {})); return o; };
   const T = sp.get('TABLES'), B = sp.get('BLOCKS'), O = sp.get('OBJECTS');
@@ -196,6 +196,7 @@ export function scanDxfTableProps(text) {
   }
   if (B) for (const r of recordsOf(text, 'BLOCK', B[0], B[1])) {
     const nm = r.find((p) => p[0] === 2)?.[1], d = r.find((p) => p[0] === 4)?.[1];
+    if (nm != null && !blockFlags.has(nameKey(nm))) blockFlags.set(nameKey(nm), parseInt(r.find((p) => p[0] === 70)?.[1], 10) || 0);
     if (nm != null && d?.trim()) at(nm).description = decodeU(d).trim();
   }
   if (O) {
@@ -205,5 +206,5 @@ export function scanDxfTableProps(text) {
       if (name?.trim()) pages.push({ name, pairs: p.pairs, x: p.x });
     }
   }
-  return { blocks, layouts, pages };
+  return { blocks, blockFlags, layouts, pages };
 }

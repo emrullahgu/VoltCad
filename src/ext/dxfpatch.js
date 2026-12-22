@@ -55,7 +55,7 @@ export function patchMessage(r = lastPatchReport) {
   const n = (r.notWritten || 0) + (r.vpChanged || 0);
   if (n) out.push(tn('DXF kaynak yaması: {n} nesnenin değişikliği yazılamadı, kaynaktaki özgün hali korundu (pafta penceresi: {vp}).', n, { n, vp: r.vpChanged || 0 }));
   const k = r.tabNotWritten || 0;
-  if (k) out.push(tn('DXF kaynak yaması: {n} tanımın (katman saydamlığı, kullanılmayan çizgi tipi, katman durumu) değişikliği yazılamadı.', k, { n: k }));
+  if (k) out.push(tn('DXF kaynak yaması: {n} tanımın (kullanılmayan çizgi tipi, katman durumu, ölçü stili, sayfa ayarı) değişikliği yazılamadı.', k, { n: k }));
   const s = r.keptSymbols || [];
   if (s.length) out.push(tn('DXF kaynak yaması: {n} tanım silinmedi, çünkü kaynaktan korunan nesneler kullanıyor: {list}.', s.length, { n: s.length, list: s.slice(0, 5).join(', ') + (s.length > 5 ? '…' : '') }));
   return out.length ? out.join(' ') : null;

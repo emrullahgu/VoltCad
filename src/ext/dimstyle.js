@@ -118,10 +118,11 @@ registerDxfFinalizer((w) => writeDimStyleTable(w));
 const recCache = new WeakMap(); // yazım (extW) → Map(ad → kayıt)
 registerDimStyleRef((e, w) => {
   const doc = w?.doc;
-  if (!doc?._dimStyles || !e._native) return null;
+  if (!doc?._dimStyles) return null;
   let m = recCache.get(w);
   if (!m) recCache.set(w, (m = new Map(dimStyleRecords(doc, { h0: autoH() }).map((r) => [r.name, r]))));
   const r = m.get(e.styleName) || m.get(findName(dsState(doc).tbl, e.styleName));
+  if (!e._native) return r ? { name: r.name, xd: null } : null; // dosyadan gelen ölçü: stil adı kalır, kendi DSTYLE'ı dxfpass'te korunur
   return r ? { name: r.name, xd: dimOverridePairs(e, r, r.name === STANDARD ? null : r.DIMSCALE) } : null;
 });
 

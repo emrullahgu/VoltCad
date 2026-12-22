@@ -234,12 +234,12 @@ export function writeDxf2004(doc, opts = {}) {
 
   /** Adlandırılmış ölçü stili: {name, xd} (xd: ölçünün stilden farkları, ACAD "DSTYLE" XDATA'sı) ya da null — src/ext/dimstyle.js */
   const dimRef = (e) => { if (!e?.styleName || !doc._dimStyles) return null; try { return EXT.dimStyleRef?.(e, extW) || null; } catch (err) { console.warn('Ölçü stili kancası', err); return null; } };
-  const dimXdata = (e) => { const r = dimRef(e); if (!r) return; (extW.dstyled ||= new WeakSet()).add(e); for (const [c, v] of r.xd || []) out.a.push([c, c === 1000 ? enc(v) : String(v)]); };
+  const dimXdata = (e) => { const r = dimRef(e); if (!r) return; if (!r.xd) { (extW.dimKept ||= new WeakSet()).add(e); return; } (extW.dstyled ||= new WeakSet()).add(e); for (const [c, v] of r.xd || []) out.a.push([c, c === 1000 ? enc(v) : String(v)]); };
   /** Ölçü stili: ölçünün yazı/ok/hane özelliklerine göre DIMSTYLE kaydı (ortak değerler tek kayıt) */
   function dimStyleFor(e) {
-    if (!e._native) return 'Standard';
     const ref = dimRef(e); // adlandırılmış stil (DIMSTYLE tablosunda gerçek kaydı var)
     if (ref) return ref.name;
+    if (!e._native) return 'Standard';
     const txt = e._dimTxt || 2.5, asz = e._dimAsz || txt;
     const key = [txt, asz, e._dimExo ?? txt * 0.25, e._dimExe ?? txt * 0.5, e._prec ?? 2, e._dsep || ',', e._lfac || 1, e._suffix || '', e._tick ? 1 : 0, e._aprec ?? 0].join('|');
     if (dimStyles.has(key)) return dimStyles.get(key).name;
