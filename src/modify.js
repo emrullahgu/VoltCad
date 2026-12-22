@@ -47,7 +47,7 @@ const cutWidth = (w, ua, ub) => w && [w[0] + (w[1] - w[0]) * ua, w[0] + (w[1] - 
  * Parça genişliklerini ([başlangıç, bitiş] | undefined) köşelere yazar. Hepsi eşitse constantWidth'e indirger
  * (DXF yazıcısı yalnız sabit genişliği aktarır).
  */
-function writeWidths(e, ws) {
+export function writeWidths(e, ws) {
   for (const v of e.vertices) { delete v.startWidth; delete v.endWidth; }
   const c = ws[0]?.[0] || 0;
   if (ws.every((w) => Math.abs((w?.[0] || 0) - c) < 1e-9 && Math.abs((w?.[1] || 0) - c) < 1e-9)) { e.constantWidth = c; return e; }
