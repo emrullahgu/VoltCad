@@ -1,0 +1,14 @@
+{
+  "status": "success",
+  "systemTime": 1799575210000,
+  "data": {
+    "referenceCode": "a4f1b9d2-vctest-0000-0000-000000000001",
+    "parentReferenceCode": "f0e1d2c3-vctest-0000-0000-000000000001",
+    "pricingPlanReferenceCode": "9a8b7c6d-vctest-plan-standard-monthly",
+    "customerReferenceCode": "b2c3d4e5-vctest-0000-0000-000000000001",
+    "subscriptionStatus": "ACTIVE",
+    "trialDays": 0,
+    "createdDate": 1799575200000,
+    "startDate": 1799575200000
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "event_id": "evt_01jvctest0000000000000002",
+  "event_type": "transaction.completed",
+  "occurred_at": "2027-01-10T10:00:02.000Z",
+  "notification_id": "ntf_01jvctest0000000000000002",
+  "data": {
+    "id": "txn_01jvctest0000000000000001",
+    "status": "completed",
+    "customer_id": "ctm_01jvctest0000000000000001",
+    "subscription_id": "sub_01jvctest0000000000000001",
+    "currency_code": "USD",
+    "origin": "web",
+    "collection_mode": "automatic",
+    "billing_period": { "starts_at": "2027-01-10T10:00:00.000Z", "ends_at": "2028-01-10T10:00:00.000Z" },
+    "custom_data": { "voltcad": { "userId": "u_paddle_1", "plan": "pro", "interval": "yearly", "founder": false } },
+    "details": {
+      "totals": { "subtotal": "104900", "discount": "0", "tax": "0", "total": "104900", "grand_total": "104900", "currency_code": "USD" },
+      "line_items": [
+        { "id": "txnitm_01jvctest0000000000000001", "price_id": "pri_01jvctestproyearly000000001", "quantity": 1, "totals": { "subtotal": "104900", "tax": "0", "total": "104900" } }
+      ]
+    }
+  }
+}

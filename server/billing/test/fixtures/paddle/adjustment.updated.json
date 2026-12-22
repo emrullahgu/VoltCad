@@ -1,0 +1,18 @@
+{
+  "event_id": "evt_01jvctest0000000000000005",
+  "event_type": "adjustment.updated",
+  "occurred_at": "2027-03-01T09:00:00.000Z",
+  "notification_id": "ntf_01jvctest0000000000000005",
+  "data": {
+    "id": "adj_01jvctest0000000000000001",
+    "action": "refund",
+    "type": "partial",
+    "transaction_id": "txn_01jvctest0000000000000001",
+    "subscription_id": "sub_01jvctest0000000000000001",
+    "customer_id": "ctm_01jvctest0000000000000001",
+    "reason": "cancel_prorata",
+    "currency_code": "USD",
+    "status": "approved",
+    "totals": { "subtotal": "88000", "tax": "0", "total": "88000", "currency_code": "USD" }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "status": "success",
+  "systemTime": 1802253905000,
+  "data": {
+    "referenceCode": "a4f1b9d2-vctest-0000-0000-000000000001",
+    "pricingPlanReferenceCode": "9a8b7c6d-vctest-plan-standard-monthly",
+    "customerReferenceCode": "b2c3d4e5-vctest-0000-0000-000000000001",
+    "subscriptionStatus": "UNPAID",
+    "trialDays": 0,
+    "createdDate": 1799575200000,
+    "startDate": 1799575200000,
+    "orders": [
+      {
+        "referenceCode": "c7d2e8f3-vctest-0000-0000-000000000001",
+        "price": 1649.0, "currencyCode": "TRY", "startPeriod": 1799575200000, "endPeriod": 1802253600000, "orderStatus": "SUCCESS",
+        "paymentAttempts": [ { "paymentId": 21000001, "paymentStatus": "SUCCESS" } ]
+      },
+      {
+        "referenceCode": "c7d2e8f3-vctest-0000-0000-000000000002",
+        "price": 1649.0, "currencyCode": "TRY", "startPeriod": 1802253600000, "endPeriod": 1804672800000, "orderStatus": "FAILED",
+        "paymentAttempts": [ { "paymentId": null, "paymentStatus": "FAILURE" } ]
+      }
+    ]
+  }
+}
