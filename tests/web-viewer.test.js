@@ -5,13 +5,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   VIEWER_EXCLUDED_EXT, DROPPABLE_HOOKS, VIEWER_OPEN_EXT, EXT_GLOB_SOURCE, viewerGlobPatterns, rewriteExtGlob, extFileOf,
-  bundleViolations,
+  bundleViolations, viewerWebManifest,
 } from '../src/viewer/manifest.js';
 import { VIEWER_CSP, cspString, securityHeaders, HSTS_VALUE, injectCsp, CSP_PLACEHOLDER } from '../src/viewer/csp.js';
 import { safeHttpsUrl, safeDomain, VIEWER_CONFIG, placeholdersInUse, DOMAIN_PLACEHOLDER } from '../src/viewer/config.js';
+import { removeEmbindCodegen, codegenViolations, jsInvokerFactory, emvalInvoker } from '../src/viewer/noeval.js';
 import { registry, setHost, getSysvar, setSysvar } from '../src/ext-api.js';
 import { classifyCommand } from '../src/review/mode.js';
 import { COMMANDS } from '../src/editor.js';
@@ -317,4 +319,102 @@ test('REVIEWPDF işi: pafta 1:1 sığarsa 1:1, model görünümü A3 sığdır, 
   assert.deepEqual(viewPdfJob({ viewRect: null, extents: [0, 0, 10, 40] }).window, [0, 0, 10, 40]);
   assert.equal(viewPdfJob({ viewRect: [0, 0, 0, 0], extents: null }), null);
   assert.equal(viewPdfJob({}), null);
+});
+
+test('dosya platformu süzgeci: seçici, paylaşım hedefi ve son dosyalar yalnız DWG/DXF/PDF açar', async () => {
+  const { filterFilePlatform } = await import('../src/viewer/app.js');
+  let pick = null, fns = null;
+  const rejected = [], opened = [];
+  const fp = filterFilePlatform({ pickOpen: async () => pick, attach: (f) => { fns = f; } }, (n) => rejected.push(...n));
+  assert.equal(filterFilePlatform(fp), fp, 'ikinci kurulum sarmaz');
+  pick = { file: { name: 'zararli.lsp' } };
+  assert.equal(await fp.pickOpen({}), null);
+  pick = { file: { name: 'Plan.DWG' } };
+  assert.equal(await fp.pickOpen({}), pick);
+  pick = null;
+  assert.equal(await fp.pickOpen({}), null, 'iptal aynen döner');
+  const download = () => {};
+  fp.attach({ openAny: (n) => opened.push(n), download });
+  fns.openAny('a.vcad'); fns.openAny('b.scr'); fns.openAny('c.dxf');
+  assert.equal(fns.download, download);
+  assert.deepEqual(opened, ['c.dxf']);
+  assert.deepEqual(rejected, ['zararli.lsp', 'a.vcad', 'b.scr']);
+  assert.equal(filterFilePlatform(null), null);
+});
+
+test('PWA bildirimi görüntüleyiciye uyarlanır: .vcad ve düzenleyici ifadesi yok', () => {
+  const out = viewerWebManifest(rd('public/manifest.webmanifest'));
+  const m = JSON.parse(out);
+  assert.ok(!/vcad"|x-voltcad|Editör|kaydedin/.test(out));
+  assert.deepEqual(Object.values(m.file_handlers[0].accept).flat(), ['.dwg', '.dxf', '.pdf']);
+  assert.ok(m.share_target.params.files[0].accept.includes('.dxf'));
+  assert.equal(m.start_url, './');
+});
+
+test('CSP: WASM yapıştırıcılarındaki new Function derlemede kaldırılır; kalırsa derleme durur', async () => {
+  for (const f of ['node_modules/@mlightcad/libredwg-web/wasm/libredwg-web.js', 'node_modules/@salusoft89/planegcs/dist/planegcs_dist/planegcs.js']) {
+    const src = rd(f), out = removeEmbindCodegen(src);
+    assert.ok(codegenViolations(src).length > 0, `${f}: artık kod üretmiyor — dönüşüm gereksizleşti`);
+    assert.ok(out, f);
+    assert.deepEqual(codegenViolations(out), [], `${f}: kütüphane sürümü değişti, src/viewer/noeval.js desenleri güncellenmeli`);
+  }
+  assert.equal(removeEmbindCodegen('const a = 1;'), null);
+  assert.deepEqual(codegenViolations('class A { async eval(e) {} } b.eval(x); evalInfix(1); function Function2(){}'), []);
+  for (const bad of ['new Function("a")', 'x=Function(Object.keys(o),s)', ';eval(a)', '(0,eval)(a)']) assert.ok(codegenViolations(bad).length, bad);
+  const { viewerPlugin } = await import('../vite.config.viewer.js');
+  const b = { 'assets/w.js': { type: 'asset', source: 'self.x=new Function("return 1")' } };
+  assert.throws(() => viewerPlugin().generateBundle.handler.call({ error: (m) => { throw new Error(m); }, warn() {}, emitFile() {} }, {}, b), /unsafe-eval/);
+});
+
+test('CSP: dönüştürülmüş libredwg kod üretimi yasakken DWG açar ve özgün kütüphaneyle aynı sonucu verir', () => {
+  // kod üretimi (eval / new Function) V8 bayrağıyla kapatılır: tarayıcıdaki 'unsafe-eval'siz CSP'nin karşılığı
+  const run = (patch, flags) => {
+    const script = `
+      import { registerHooks } from 'node:module';
+      import fs from 'node:fs';
+      import { fileURLToPath } from 'node:url';
+      import { removeEmbindCodegen } from './src/viewer/noeval.js';
+      if (${patch}) registerHooks({ load(url, ctx, next) {
+        if (!/libredwg-web.*\\.js$/.test(url)) return next(url, ctx);
+        const src = fs.readFileSync(fileURLToPath(url), 'utf8');
+        return { format: 'module', source: removeEmbindCodegen(src) ?? src, shortCircuit: true };
+      } });
+      const { LibreDwg, Dwg_File_Type } = await import('@mlightcad/libredwg-web');
+      const lib = await LibreDwg.create(${JSON.stringify(path.join(ROOT, 'node_modules/@mlightcad/libredwg-web/wasm').replace(/\\/g, '/') + '/')});
+      const u8 = fs.readFileSync('samples/example_2018.dwg');
+      const dwg = lib.dwg_read_data(u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength), Dwg_File_Type.DWG);
+      const db = lib.convert(dwg);
+      fs.writeSync(1, '@@' + JSON.stringify([db.entities.length, db.entities, db.tables.LAYER], (k, v) => (typeof v === 'bigint' ? String(v) : v)));
+    `;
+    return spawnSync(process.execPath, [...flags, '--input-type=module', '-e', script], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 });
+  };
+  const NOEVAL = ['--disallow-code-generation-from-strings'];
+  const orig = run(false, []), patched = run(true, NOEVAL), broken = run(false, NOEVAL);
+  assert.equal(orig.status, 0, orig.stderr.slice(-800));
+  assert.equal(patched.status, 0, patched.stderr.slice(-800));
+  assert.notEqual(broken.status, 0, 'özgün kütüphane kod üretimi ister (dönüşümün gerekçesi)');
+  const body = (r) => r.stdout.slice(r.stdout.indexOf('@@') + 2);
+  assert.ok(JSON.parse(body(orig))[0] > 10);
+  assert.ok(body(patched) === body(orig), 'dönüştürülmüş kütüphane farklı sonuç verdi');
+});
+
+test('CSP: kapanış çağırıcıları — yöntem, yok ediciler, kurucu, dönüşsüz çağrı', () => {
+  const log = [];
+  const T = (name, d) => ({ name, destructorFunction: d });
+  const mk = (args, isM, ret, extra) => jsInvokerFactory(args, isM, ret)('ad', null, (...a) => { log.push(a); return 7; }, 'FN',
+    (d) => log.push(['run', ...d]), (v) => v * 2, (_d, self) => self.ptr, ...extra);
+  const m = mk([T('r', null), T('this', null), T('a', () => {})], true, true, [(d, v) => (assert.equal(d, null), v + 1), (w) => log.push(['yok', w])]);
+  assert.equal(m.length, 1);
+  assert.equal(m.call({ ptr: 99 }, 1), 14);
+  assert.deepEqual(log.splice(0), [['FN', 99, 2], ['yok', 2]]);
+  const s = mk([T('r', null), null, T('s', undefined)], false, false, [(d, v) => { d.push('serbest', v); return v; }]);
+  assert.equal(s(5), undefined);
+  assert.deepEqual(log.splice(0), [['FN', 5], ['run', 'serbest', 5]]);
+  const obj = { k: 3, topla(x) { return this.k + x; } };
+  const cap = { toValue: () => obj, argFromPtr0: (p) => p, getStringOrSymbol: () => 'topla', toReturnWire: 1, emval_returnValue: (_w, _d, v) => ['dön', v] };
+  assert.deepEqual(emvalInvoker(cap, '')(1, 2, 3, 40), ['dön', 43]);
+  const two = { argFromPtr0: (p) => p, argFromPtr1: (p) => p, toReturnWire: 1, emval_returnValue: (_w, _d, v) => v };
+  assert.deepEqual(emvalInvoker({ ...two, toValue: () => Array }, 'new (toValue(handle))(…)')(1, 0, 0, 16), [16, 24]);
+  assert.equal(emvalInvoker({ ...two, toValue: () => Math.max }, 'toValue(handle)(…)')(1, 0, 0, 16), 24);
+  assert.equal(emvalInvoker({ argFromPtr0: (p) => p, toValue: () => () => 5 }, 'toValue(handle)(…)')(1, 0, 0, 0), undefined);
 });

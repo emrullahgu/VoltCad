@@ -4,7 +4,8 @@
 // Ne yapar:
 //   - inceleme modunu (src/ext/review.js) KALICI açar (lockReview): komut süzgeci + belge koruması; moddan çıkış,
 //     kaydetme, düzenleme, geri al / yinele yoktur;
-//   - yalnız DWG / DXF / PDF açılır (sürükle-bırak süzgeci; dosya seçici viewer.html accept);
+//   - yalnız DWG / DXF / PDF açılır: sürükle-bırak, dosya seçici ("Tüm dosyalar" seçilse bile), paylaşım hedefi ve
+//     son dosyalar aynı süzgeçten geçer; PWA dosya ilişkilendirmesi derlemede daraltılır (manifest.js viewerWebManifest);
 //   - PDF "açma" yeni boş çizime yüklenir (mevcut çizime eklenmez; runAsOpen ile belge korumasından bir kez geçer);
 //   - düzenleme arayüzünü gizler (kaydet / dışa aktar / araçlar menüsü, geri al, çizim sekmeleri, boş çizim),
 //     "VoltCAD Pro" bağlantısı ve gizlilik bildirimi ekler.
@@ -161,6 +162,39 @@ function buildChrome() {
   if (input) input.placeholder = 'Z, ZE, P, DI, AA, LIST, REVIEWPDF…';
 }
 
+function rejectNames(names) {
+  getHost()?.toast?.(t('Görüntüleyici yalnız DWG, DXF ve PDF açar: {name}', { name: names.join(', ') }), true);
+}
+
+/**
+ * Dosya platformunu (src/ext/pwafiles.js) süzer: File System Access seçicisinden, paylaşım hedefinden ve son
+ * dosyalardan gelen DWG / DXF / PDF dışı dosya açılmaz. main.js attach çağrısından önce kurulmalıdır (registerInit).
+ */
+export function filterFilePlatform(fp, onReject = rejectNames) {
+  if (!fp || fp.__viewerFilter) return fp;
+  fp.__viewerFilter = true;
+  const { pickOpen, attach } = fp;
+  if (typeof pickOpen === 'function') fp.pickOpen = async (o) => {
+    const r = await pickOpen.call(fp, o);
+    if (r?.file && !canOpenInViewer(r.file.name)) { onReject([r.file.name]); return null; }
+    return r;
+  };
+  if (typeof attach === 'function') fp.attach = (fns) => attach.call(fp, fns?.openAny ? {
+    ...fns, openAny: (name, buffer) => (canOpenInViewer(name) ? fns.openAny(name, buffer) : onReject([name])),
+  } : fns);
+  return fp;
+}
+
+/** <input type=file> yolu (Firefox / Safari / iOS): accept yalnız öneridir, seçilen dosya burada denetlenir. */
+function onFileInput(e) {
+  if (e.target?.id !== 'fileInput') return;
+  const bad = [...(e.target.files || [])].filter((f) => !canOpenInViewer(f.name));
+  if (!bad.length) return;
+  e.stopImmediatePropagation();
+  e.target.value = '';
+  rejectNames(bad.map((f) => f.name));
+}
+
 function onDrop(e) {
   const files = [...(e.dataTransfer?.files || [])];
   if (!files.length) return;
@@ -169,15 +203,18 @@ function onDrop(e) {
   e.preventDefault();
   e.stopImmediatePropagation();
   document.getElementById('canvasWrap')?.classList.remove('dragover');
-  const H = getHost();
-  H?.toast?.(t('Görüntüleyici yalnız DWG, DXF ve PDF açar: {name}', { name: bad.map((f) => f.name).join(', ') }), true);
+  rejectNames(bad.map((f) => f.name));
 }
 
-if (HAS_DOM) window.addEventListener('drop', onDrop, true);
+if (HAS_DOM) {
+  window.addEventListener('drop', onDrop, true);
+  window.addEventListener('change', onFileInput, true);
+}
 
 registerInit((H) => {
   lockReview(true);
   installPdfOpen();
+  filterFilePlatform(registry.filePlatform);
   buildChrome();
   // main.js üst çubuğu ve boş kartı setHost'tan sonra kurar: bir sonraki görevde yeniden uygula
   if (HAS_DOM) setTimeout(() => { buildChrome(); lockReview(true); }, 0);

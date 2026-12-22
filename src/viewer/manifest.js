@@ -96,3 +96,20 @@ export function bundleViolations(moduleIds, excluded = VIEWER_EXCLUDED_EXT) {
   for (const id of moduleIds || []) { const f = extFileOf(id); if (f && ex.has(f)) out.add(f); }
   return [...out].sort();
 }
+
+/**
+ * public/manifest.webmanifest'ten görüntüleyici PWA bildirimi: ad / açıklama "görüntüleyici"dir ve dosya
+ * ilişkilendirmesi ile paylaşım hedefi .vcad (düzenleyici projesi) içermez.
+ * @param {string} json
+ * @returns {string}
+ */
+export function viewerWebManifest(json) {
+  const m = JSON.parse(json);
+  m.name = 'VoltCAD — Ücretsiz DWG / DXF / PDF Görüntüleyici';
+  m.short_name = 'VoltCAD Viewer';
+  m.description = 'DWG, DXF ve PDF çizimlerini görüntüleyin, ölçün, yazdırın. Dosyalar cihazınızdan çıkmaz. Çevrimdışı çalışır.';
+  for (const fh of m.file_handlers || []) fh.accept = { 'application/acad': ['.dwg'], 'application/dxf': ['.dxf'], 'application/pdf': ['.pdf'] };
+  // paylaşım hedefi alıcısı (src/platform/files.js OPEN_EXTS) PDF tanımaz: yalnız DWG / DXF
+  for (const f of m.share_target?.params?.files || []) f.accept = f.accept.filter((a) => a !== '.vcad' && a !== 'application/x-voltcad');
+  return JSON.stringify(m, null, 2);
+}

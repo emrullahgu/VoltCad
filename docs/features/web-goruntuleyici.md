@@ -49,6 +49,7 @@ Yer tutucularla derlenirse derleme bir uyarı yazar. `.invalid` alan adları hi�
 | CSP ve güvenlik başlıkları (tek kaynak) | `src/viewer/csp.js` |
 | Alan adı / Pro bağlantısı / iletişim ayarı | `src/viewer/config.js` |
 | Görünüm PDF / yazdır komutları | `src/ext/reviewprint.js` |
+| WASM yapıştırıcılarındaki `new Function` kullanımının kaldırılması | `src/viewer/noeval.js` |
 | Vite derleme hedefi | `vite.config.viewer.js` |
 
 ### Düzenleme neden yapılamaz (iki katman)
@@ -64,7 +65,7 @@ Yer tutucularla derlenirse derleme bir uyarı yazar. `.invalid` alan adları hi�
      dosya içe aktarıcı, katman paneli) taşıyan modül pakette kalır;
    - pakette kalan hiçbir modül dışlanan modülü içe aktarmaz; derleme sonunda paket yeniden taranır ve dışlanan bir
      modül pakete girmişse **derleme durur**.
-   Sonuç: ana parça 5,19 MB → 3,88 MB (ham), PWA çekirdeği 10,0 MB → 8,4 MB.
+   Sonuç: ana parça 5,19 MB → yaklaşık 3,9 MB (ham), PWA çekirdeği 10,0 MB → 8,3 MB.
 2. **Çalışma anında kilitli.** Pakette kalan çekirdek düzenleyici (`src/editor.js`) ve görüntülemeye gereken
    eklentilerdeki düzenleme komutları kilitli inceleme moduyla engellenir: komut süzgeci (yasak ya da sınıflanmamış
    komut çalışmaz, "Ücretsiz görüntüleyicide bu komut yok" iletisi), belge düzeyinde commit / geri al / yinele
@@ -83,10 +84,20 @@ sayılmaz ve geri alma adımı oluşmaz. Seçenek penceresi (sayfa, katman kipi,
   eklenti depoları, CDN'ler, yerel ağ ve `ws:` yoktur. `eval` yok (`'wasm-unsafe-eval'` yalnız DWG okuyucu
   WebAssembly derlemesi için). Görüntüleyici kodunda `fetch`, `sendBeacon`, analitik kitaplığı yoktur (test denetler).
 - Yerel saklama: tarayıcı son açılan dosya adlarını ve görünüm tercihlerini yalnız bu cihazda tutabilir. Otomatik kayıt
-  (.sv$) eklentisi görüntüleyici paketinde yoktur: çizim içeriği tarayıcıda saklanmaz.
+  (.sv$) eklentisi görüntüleyici paketinde yoktur. Çizim içeriğinin kopyası yalnız kullanıcı "son dosyalar" kopyasına
+  açıkça izin verirse bu cihazda tutulur (varsayılan kapalı; `docs/features/pwa-dosya.md`).
 - Gizlilik bildirimi (üst çubuk → *Gizlilik*): KVKK aydınlatma özeti; başvuru adresi `VITE_VIEWER_CONTACT`.
   Bildirim metni hukuki danışmanlık yerine geçmez; yayından önce veri sorumlusu bilgileriyle tamamlanmalıdır
   (plan §2 Türkiye yasal yükümlülükler).
+
+### İşçiler ve `unsafe-eval`
+
+Web işçileri CSP'yi sayfanın `<meta>` etiketinden değil, kendi HTTP yanıtlarının başlığından alır. DWG okuyucunun
+(libredwg) ve kısıt çözücünün (planegcs) emscripten yapıştırıcısı `new Function` kullanır; başlıkla sunulan sıkı CSP'de
+bu, hiçbir DWG / DXF'in açılmamasına yol açar. `'unsafe-eval'` eklemek yerine derleme bu üreteçleri aynı davranışlı
+kapanışlara çevirir (`src/viewer/noeval.js`) ve çıktıda kod üretimi kalmışsa durur. Kütüphane sürümü yükseltilince
+desenler tutmazsa test ve derleme hata verir. Bu yüzden siteyi yayına alırken başlıklarla birlikte deneyin:
+yalnız `<meta>` ile (ör. `npm run preview:viewer`) yapılan deneme bu tür sorunları göstermez.
 
 ## Barındırma
 
@@ -117,7 +128,9 @@ analitik aracına aktarmayın.
 - Çekirdek düzenleyici kodu (`src/editor.js`) uygulama kabuğunun parçası olduğu için pakettedir; çizim komutları
   çalışma anında reddedilir. Kabuğun ayrı bir salt görüntüleme sürümü bu birimin kapsamı dışındadır.
 - Özellikler sekmesi değerleri gösterir; alanlar tıklanamaz (değişiklik zaten belge korumasına takılır).
-- Görüntüleyicide yalnız DWG, DXF ve PDF açılır; `.vcad`, resim, CSV, LISP ve betik dosyaları reddedilir.
+- Görüntüleyicide yalnız DWG, DXF ve PDF açılır; `.vcad`, resim, CSV, LISP ve betik dosyaları reddedilir (dosya
+  seçicide "Tüm dosyalar" seçilse, dosya paylaşılsa ya da son dosyalardan gelse de). Yüklenen uygulamanın (PWA) dosya
+  ilişkilendirmesi de bu üç türdür; işletim sistemi paylaşım hedefi yalnız DWG / DXF alır.
 - PNG / SVG dışa aktarma menüsü gizlidir (yalnız PDF ve yazdırma).
 
 ## Testler
@@ -125,4 +138,5 @@ analitik aracına aktarmayın.
 `tests/web-viewer.test.js`: dışlama ölçütü (komut sınıfı, kanca türü, sistem değişkeni kullanımı), içe aktarma
 grafiği, glob dönüşümü, derleme eklentisi (CSP, alan adı, paket ihlali, `index.html`), CSP darlığı, barındırma
 örnekleriyle eşleşme, `viewer.html` kimlikleri ve dış kaynak / analitik yokluğu, yapılandırma doğrulaması, kilitli
-inceleme modu, PDF açma geçişi, REVIEWPDF işi. Komut sınıflandırması: `tests/review-mode.test.js`.
+inceleme modu, PDF açma geçişi, REVIEWPDF işi, dosya türü süzgeci, PWA bildirimi, kod üretimi yasakken gerçek
+libredwg ile DWG açma. Komut sınıflandırması: `tests/review-mode.test.js`.
