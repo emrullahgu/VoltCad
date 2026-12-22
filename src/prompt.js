@@ -1,6 +1,6 @@
 // Ü1.2 — Yapılandırılmış komut istemi API'si (AutoCAD biçimi). Ayrıntı: docs/features/prompt-api.md
 //
-//   prompt(ed, tool, text, { keywords, default, inputKind, title, onPoint, onValue, onKeyword, onEnter })
+//   prompt(ed, tool, text, { keywords, default, inputKind, title, spaces, onPoint, onValue, onKeyword, onEnter })
 //
 // İstem komut satırında AutoCAD gibi görünür:  "ÇİZGİ — Sonraki noktayı belirtin veya [Kapat/Geri al] <Bitir>:"
 // İngilizce arayüzde:                          "LINE — Specify next point or [Close/Undo] <Exit>:"
@@ -183,6 +183,9 @@ export function prompt(ed, tool, text, opts = {}) {
   const spec = makeSpec(text, opts);
   tool.spec = spec;
   tool.prompt = spec.text;
+  // spaces: Boşluk metnin parçası (CAL ifadesi, katman adı) — yalnız bu istem; sonraki istem vermezse kapanır (Ü1.3)
+  if (opts.spaces != null) { tool.spaces = !!opts.spaces; tool._promptSpaces = true; }
+  else if (tool._promptSpaces) { tool.spaces = false; tool._promptSpaces = false; }
   if (!ed.tool || ed.tool === tool) ed.setPrompt?.(spec.text);
   return spec;
 }

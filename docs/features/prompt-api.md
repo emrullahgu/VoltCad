@@ -67,12 +67,14 @@ prompt(ed, tool, 'Sonraki noktayı belirtin', {
   points: true,                            // distance/angle/real isteminde nokta da kabul edilir (onPoint)
   positive: true,                          // sayı > 0 olmalı
   or: false,                               // "veya" yazılmasın (AutoCAD: "Enter layer option … [Current/Source]")
+  spaces: true,                            // Boşluk metnin parçası, Enter gönderir (CAL ifadesi, katman adı); yalnız bu istem için
   onPoint(p, ev) {}, onValue(v) {}, onKeyword(id, kw) {}, onEnter() {}, onText(s) {},
 });
 ```
 
 - `inputKind: 'selection'` henüz yok. Seçim istemi (W/C/F/ALL… seçenekleri) ayrı bir birimde gelecek. O zamana kadar nesne seçen araçlar `'point'` kullanır.
 - `prompt()` `tool.spec` ve `tool.prompt`'u kurar, komut satırını günceller. Metin `Editor.setPrompt` → `app.prompt(text, spec)` yoluyla gider; `main.js` spec'teki seçenekleri tıklanabilir yapar.
+- `spaces: true` verilen istemde `tool.spaces` açılır (`spaceSubmits` Boşluğu Enter saymaz). Sonraki `prompt()` çağrısı `spaces` vermezse kapanır.
 - `tool.prompt` sonradan düz metinle değişirse (eski `ed.setPrompt('…')`) spec etkisiz kalır (`activeSpec(tool)` null döner).
 - Anahtar sözcük alanları: `key` AutoCAD (İngilizce, evrensel) sözcüğü; büyük harfleri kısaltmadır (`Close`, `cuTting`, `mOde`, `3P`). `en` İngilizce görünen metin (varsayılan `key`, ör. `cuTting edges`). `tr` Türkçe karşılık; büyük harfi Türkçe kısaltmadır (`Kapat` → K, `kenar Modu` → M). `alias` ek tam eşleşmeler (eski VoltCAD harfleri). `id` işleyiciye gelen kimlik (varsayılan `key` küçük harf).
 - Anahtar sözcük metinleri `t()` ile sarılmaz. Kullanıcı onları yazar; çeviri eşleşmeyi bozardı. Türkçe arayüzde `tr`, öteki dillerde AutoCAD'in İngilizce sözcüğü gösterilir. İstem metni (`text`, `title`) her zaman `t()` ile sarılır.

@@ -11,6 +11,7 @@ import { parseOnOff, parseSnapGridOpt } from './tracking.js'; // Ü1.8
 import { SYSVARS } from './sysvars.js';
 import { registry as EXT } from './ext-api.js';
 import { t } from './i18n.js';
+import { pgpState, lookupDefault, upName } from './cmdline/pgp.js'; // Ü1.3
 
 const D2R = Math.PI / 180;
 const COLOR_NAMES = { RED: 1, KIRMIZI: 1, YELLOW: 2, SARI: 2, GREEN: 3, YESIL: 3, 'YEŞİL': 3, CYAN: 4, BLUE: 5, MAVI: 5, 'MAVİ': 5, MAGENTA: 6, WHITE: 7, BEYAZ: 7, BYLAYER: 256, BYBLOCK: 0 };
@@ -340,6 +341,10 @@ export class CommandEngine {
       }
       case 'QSAVE': case 'SAVE': await this.host.app?.save?.(); return; // Ü0 Y-3: onay sorusu beklenir
       default: {
+        { // Ü1.3: acad.pgp takma adı (kullanıcı → varsayılan) → hedef komutla yeniden dene (bir düzey)
+          const pg = this._pgp ? null : (pgpState.user[name] || pgpState.user[n] || lookupDefault(name) || lookupDefault(n));
+          if (pg && upName(pg) !== name) { this._pgp = true; try { return await this.exec(pg); } finally { this._pgp = false; } }
+        }
         if (await this.host.runLispCommand?.(n)) return;
         for (const hk of EXT.scriptHooks || []) if (hk.fallback && await hk.fallback(raw, this)) return; // d2x/actrec: düzenleyici komutları
         throw new LispError(`bilinmeyen komut: ${raw}`);
