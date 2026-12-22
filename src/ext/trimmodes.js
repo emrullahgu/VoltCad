@@ -70,6 +70,7 @@ export function trimExtendTool(ed, kind) {
       if (trimSettings.quick && ed.hitTest(p[0], p[1], ed.tol(8)) == null) { tt.phase = 'seg'; tt.pts = [p]; refresh(); return; }
       const doTrim = isTrim !== !!ev?.shiftKey;
       if (doTrim) trimPick(p); else extendPick(p);
+      refresh();
     },
 
     onValue(s) {

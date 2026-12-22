@@ -1,12 +1,15 @@
 # KIRP (TRIM) / UZAT (EXTEND) — AutoCAD seçenekleri
 
-`TR`/`TRIM`/`KIRP` ve `EX`/`EXTEND`/`UZAT` komutları. Varsayılan **hızlı mod** korunur: tüm görünür nesneler kesici/sınır kenarıdır, hiçbir kesiciyle (iç noktada) kesişmeyen nesneye KIRP'ta tıklanırsa nesne tümden silinir.
+`TR`/`TRIM`/`KIRP` ve `EX`/`EXTEND`/`UZAT` komutları. İki kip vardır (TRIMEXTENDMODE; `O` Mod seçeneği): **Hızlı** (varsayılan) tüm görünür nesneleri kesici/sınır kenarı sayar; **Standart** önce kenarları sorar (Enter: tümü). Hiçbir kesiciyle (iç noktada) kesişmeyen nesneye KIRP'ta tıklanırsa nesne tümden silinir. Hızlı kipte boş alana iki tık, iki noktalı çittir. İstem sırası: [komut-esligi.md](komut-esligi.md).
 
 | Seçenek | Ne yapar |
 |---|---|
-| `K` (ya da `T`, `B`) Kenarlar | Kesici/sınır kenarlarını seçtirir: nesneye tıklama, boş alanda iki köşeyle pencere (sağdan sola: kesişen), Shift+tık: çıkar, `G`: son seçimi geri al. Enter ile biter; seçim yoksa yeniden tüm nesneler. Seçili kenarlarla kesişmeyen nesne kırpılmaz (AutoCAD standart modu); kırpılan kenarın parçaları kenar kümesinde kalır. Komuttan önce seçili nesneler varsa doğrudan kenar kümesi olur (istemde "N seçili" yazar; `K` + Enter ile tüm nesnelere dönülür). |
+| `K` (ya da `T`, `B`) Kenarlar | Kesici/sınır kenarlarını seçtirir: nesneye tıklama, boş alanda iki köşeyle pencere (sağdan sola: kesişen), Shift+tık: çıkar, `U`: son seçimi geri al. Enter ile biter; seçim yoksa yeniden tüm nesneler. Seçili kenarlarla kesişmeyen nesne kırpılmaz (AutoCAD standart modu); kırpılan kenarın parçaları kenar kümesinde kalır. Komuttan önce seçili nesneler varsa doğrudan kenar kümesi olur (istemde "N seçili" yazar; `K` + Enter ile tüm nesnelere dönülür). |
 | `Ç` (ya da `F`) Çit | Çoklu noktalı çit; Enter ile uygulanır, `G` son çit noktasını siler. KIRP: çitin kestiği her nesnede, kesişim noktasını içeren (iki kesişim arası) parçalar silinir. UZAT: çite değen her nesnenin kesişim noktasına yakın ucu uzar (her uç bir kez). Tüm çit işlemi tek geri alma adımıdır. |
-| `E` Kenar modu | Uzat ↔ Uzatma yok (AutoCAD EDGEMODE). "Uzat"ta sınır/kesici kısa olsa da sanal uzantısı kullanılır: çizgi → sonsuz doğru, yay → tam çember, açık polyline'ın uç parçaları kendi doğrultusunda/çemberinde, elips yayı → tam elips. Ayar oturum boyunca KIRP ve UZAT için ortaktır. |
+| `E` kenar uZantısı | [Uzat/uzatMa] sorar (EDGEMODE). "Uzat"ta sınır/kesici kısa olsa da sanal uzantısı kullanılır: çizgi → sonsuz doğru, yay → tam çember, açık polyline'ın uç parçaları kendi doğrultusunda/çemberinde, elips yayı → tam elips. Ayar KIRP ve UZAT için ortaktır ve kalıcıdır. |
+| `C` keSişen | İki köşeyle kesişen pencere: pencere kenarlarının kestiği parçalar kırpılır (UZAT'ta uçlar uzar). |
+| `R` siL | KIRP'tan çıkmadan seçilen nesneleri siler. |
+| `P` İzdüşüm | PROJMODE'u saklar; 2B çizimde etkisizdir. |
 | `G` (ya da `U`) Geri al | Komuttan çıkmadan bu komuttaki son kırpma/uzatma işlemini geri alır (araç dışında çizim değişmişse reddeder). Kırpılan kenarın parçaları kenar kümesinden çıkarılıp eski nesne geri konur; araya K ile yeni kenar seçimi girdiyse yeni küme korunur. |
 | Shift+tık | KIRP içinde uzatır, UZAT içinde kırpar (aynı kenar kümesiyle). |
 
@@ -26,6 +29,6 @@ UZAT artık **açık LWPOLYLINE'ın yay uç parçasını** kendi çemberi üzeri
 - Nesnenin kendisiyle kesişimi kesici sayılmaz (önceki davranış). Çakışık (üst üste) doğrular kesişim üretmez.
 - Kenar seçiminde (K) yalnız iç noktada kesişim sayılır; kenara yalnız ucuyla değen nesne kırpılmaz. Kilitli katmandaki nesneler tıklanarak kenar seçilemez ve çitle kırpılmaz/uzatılmaz; hızlı modda yine kesici/sınırdır.
 - Çitle kırpmada kenarlar işlem öncesi çizimden alınır: aynı çitle kırpılan nesneler birbirine ilk hâlleriyle kesicidir.
-- Kenar modu "Uzat"ta SPLINE kenarı uzatılmaz (yalnız çizgi, yay, açık polyline uç parçaları ve elips yayı). Tüm çizim taranır (sınır kutusuyla süzülmez); çok büyük çizimlerde tıklama başına süre artabilir.
+- Kenar uzantısı "Uzat"ta SPLINE kenarı uzatılmaz (yalnız çizgi, yay, açık polyline uç parçaları ve elips yayı). Tüm çizim taranır (sınır kutusuyla süzülmez); çok büyük çizimlerde tıklama başına süre artabilir.
 - Kırpılan nesne silinip kalan parçalar yeni nesne olarak eklenir (DXF tanıtıcısı yenilenir); POLYLINE2D kırpılınca LWPOLYLINE olur, köşe bazlı genişlikler korunmaz (önceki davranış).
 - Kod: `src/trimmodes.js` (saf geometri), `src/ext/trimmodes.js` (araçlar); testler `tests/trimmodes.test.js`, `tests/trimmodes-tool.test.js`.
