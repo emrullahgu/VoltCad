@@ -13,7 +13,7 @@
 // Öneriler çizimi ancak kullanıcı "Uygula"ya basınca, tek geri alma adımı olarak değiştirir (günlükte cmd='AGENT').
 import {
   registerCommand, registerAction, registerMenuItem, registerTab, registerInit, registerCommitHook, getHost,
-  agentToolRegistry, agentPrivacy, agentProviders, registry, setSysvar,
+  agentToolRegistry, agentPrivacy, agentProviders, registry, setSysvar, getSysvar,
 } from '../ext-api.js';
 import { t, tn, getLang, langInfo, fmtNum, numLocale } from '../i18n.js';
 import { createProposalStore } from '../agent/proposals.js';
@@ -21,7 +21,7 @@ import { summarizeDrawing, makeDocView } from '../agent/context.js';
 import { buildSystemPrompt, buildContextText } from '../agent/prompt-tr.js';
 import { makeVarAdapter } from '../ops.js';
 import { tess, primsBBox, I } from '../geometry.js';
-import { createAgentSession, createCostMeter, normalizePricing, isBusy } from '../ui/agent-panel.js';
+import { createAgentSession, createCostMeter, normalizePricing, normCurrency, isBusy } from '../ui/agent-panel.js';
 import { proposalCard, proposalDiff, previewEntities, unionBounds, formatValue } from '../ui/agent-proposal.js';
 
 const HAS_DOM = typeof window !== 'undefined' && typeof document !== 'undefined';
@@ -46,7 +46,7 @@ export function uiSettings() {
   out.pricing = normalizePricing(out.pricing).items;
   for (const k of ['maxRunTokens', 'maxSessionTokens', 'maxTurns']) out[k] = Math.max(0, Math.floor(Number(out[k]) || 0));
   if (!out.maxTurns) out.maxTurns = DEFAULT_SETTINGS.maxTurns;
-  out.maxCost = { amount: Math.max(0, Number(out.maxCost?.amount) || 0), currency: String(out.maxCost?.currency || 'USD').toUpperCase().slice(0, 8) };
+  out.maxCost = { amount: Math.max(0, Number(out.maxCost?.amount) || 0), currency: normCurrency(out.maxCost?.currency) || 'USD' };
   out.readOnly = !!out.readOnly;
   return out;
 }
@@ -72,6 +72,14 @@ function selectionUids(doc) {
 }
 const replyLanguage = () => { const c = getLang(); return c === 'tr' ? 'Türkçe' : (langInfo(c).english || langInfo(c).name || 'English'); };
 const toolFilter = () => (uiSettings().readOnly ? { kinds: ['read'] } : {});
+/**
+ * İnceleme modu (src/ext/review.js, VCREVIEW=1): çizim salt okunurdur ve veri dışarı gönderilmez. AJAN komutu
+ * REVIEW_DENY ile kapalıdır; sekme ise açık kalabildiği için gönderim / Uygula / Geri al burada da reddedilir.
+ * review.js içe aktarılmaz (yan etkili modül); durum VCREVIEW değişkeninden okunur.
+ */
+export function reviewBlock() {
+  return Number(getSysvar('VCREVIEW', 0)) === 1 ? t('İnceleme modunda ajan kullanılamaz: çizim salt okunur ve veri dışarı gönderilmez (çıkmak için INCELE)') : '';
+}
 
 /**
  * Oturumun sağlayıcısı: GİZLEYEN + KVKK önizlemeli sağlayıcı (agentPrivacy().provider). agent-keys-privacy kurulmamışsa
@@ -105,12 +113,14 @@ export const session = createAgentSession({
   maxTurns: () => uiSettings().maxTurns,
   budget: () => { const n = uiSettings().maxRunTokens; return n > 0 ? { maxTokens: n } : undefined; },
   limits: () => { const s = uiSettings(); return { maxSessionTokens: s.maxSessionTokens, maxCost: s.maxCost }; },
+  blocked: reviewBlock,
 });
 
 // ---------------------------------------------------------------- vurgu kaplaması
 let focusId = null;         // vurgulanan öneri
 let overlayOn = true;
-let cache = null;           // {id, status, prims: {added, modified, before, deleted}, bounds}
+let cache = null;           // {id, doc, rev, prims: {added, modified, before, deleted}, bounds}
+let docRev = 0;             // belge her değiştiğinde (commit / geri al / yinele / yükleme) artar: fark ve kaplama önbelleği anahtarı
 const COLORS = { added: '#2fbf71', modified: '#ff9f1c', before: '#ff9f1c', deleted: '#e5484d' };
 
 function tessAll(doc, ents) {
@@ -132,14 +142,14 @@ function overlayData() {
   const p = focusProposal();
   const doc = getDoc();
   if (!p || !doc || p.status !== 'pending') { cache = null; return null; }
-  if (cache && cache.id === p.id && cache.doc === doc) return cache;
+  if (cache && cache.id === p.id && cache.doc === doc && cache.rev === docRev) return cache;
   const pv = previewEntities(p, doc);
   const prims = {
     added: tessAll(doc, pv.added), modified: tessAll(doc, pv.modified.map((m) => m.after)),
     before: tessAll(doc, pv.modified.map((m) => m.before)), deleted: tessAll(doc, pv.deleted),
   };
   const bounds = unionBounds([primsBBox(prims.added), primsBBox(prims.modified), primsBBox(prims.before), primsBBox(prims.deleted)]);
-  cache = { id: p.id, doc, prims, bounds };
+  cache = { id: p.id, doc, rev: docRev, prims, bounds };
   return cache;
 }
 function strokePrims(ctx, r, prims) {
@@ -188,14 +198,17 @@ let tabEl = null;
 let ui = null;
 let paintTimer = null;
 const rejectDraft = new Map(); // öneri → yazılmakta olan ret gerekçesi
-const openDiffs = new Map();   // öneri → açıldığı andaki fark (karardan sonra da aynı fark gösterilir)
+const openDiffs = new Map();   // öneri → {diff, doc, rev}: açıldığı (bekleyen öneride: belgenin son değiştiği) andaki fark
+/**
+ * Kart farkı. Karara bağlanan öneri açılıştaki farkı gösterir; bekleyen öneri yalnız belge değişince (docRev) yeniden
+ * hesaplanır — her boyamada (akış sırasında her karede) hesaplanmaz.
+ */
 function diffOf(p, doc) {
-  if (p.status === 'pending' || !openDiffs.has(p.id)) {
-    const d = proposalDiff(p, doc);
-    if (p.status === 'pending') openDiffs.set(p.id, d);
-    return d;
-  }
-  return openDiffs.get(p.id);
+  const c = openDiffs.get(p.id);
+  if (c && (p.status !== 'pending' || (c.doc === doc && c.rev === docRev))) return c.diff;
+  const d = proposalDiff(p, doc);
+  if (p.status === 'pending' || !c) openDiffs.set(p.id, { diff: d, doc, rev: docRev });
+  return d;
 }
 const visible = () => tabEl && tabEl.isConnected && !tabEl.classList.contains('hidden');
 
@@ -250,7 +263,7 @@ function proposalView(h, p) {
   const doc = getDoc();
   const card = proposalCard(p, doc, { canUndo: session.canUndo(p.id), diff: diffOf(p, doc) });
   const focused = focusProposal()?.id === p.id && p.status === 'pending';
-  const busy = session.busy;
+  const busy = session.busy || !!session.blocked;
   const reason = h('input', { type: 'text', placeholder: t('Ret gerekçesi (isteğe bağlı; ajana iletilir)'), value: rejectDraft.get(p.id) || '', style: 'flex:1;min-width:8em', oninput: (e) => rejectDraft.set(p.id, e.target.value) });
   const doReject = () => { const r = session.reject(p.id, reason.value.trim()); if (!r.ok) toast(r.reason, true); else rejectDraft.delete(p.id); requestDraw(); };
   reason.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); doReject(); } });
@@ -298,9 +311,11 @@ function paint(force = false) {
   const items = session.transcript.map((e) => entryView(h, e)).filter(Boolean);
   if (!items.length) items.push(h('p', { class: 'muted', style: 'font-size:12px' }, t('Çizim hakkında soru sorun ya da bir değişiklik isteyin. Ajan çizimi doğrudan değiştirmez: önerileri burada görür, "Uygula" derseniz tek adımda uygulanır.')));
   if (session.live) items.push(h('div', { style: 'white-space:pre-wrap;word-break:break-word;font-size:12px;padding:4px 6px;border-radius:6px;margin:4px 16px 4px 0;background:rgba(128,128,128,.12)' }, session.live + ' ▍'));
+  const blk = session.blocked;
+  if (blk) items.push(h('div', { style: 'font-size:11px;margin:4px 0;color:var(--danger, #e5484d)' }, blk));
   ui.log.replaceChildren(...items);
   if (nearBottom || isBusy(st)) ui.log.scrollTop = ui.log.scrollHeight;
-  ui.send.disabled = session.busy;
+  ui.send.disabled = session.busy || !!blk;
   ui.stop.disabled = !session.busy;
   ui.dismiss.classList.toggle('hidden', st !== 'error');
   ui.readOnly.checked = uiSettings().readOnly;
@@ -313,6 +328,8 @@ function schedulePaint() {
 async function submit() {
   const text = ui.input.value;
   if (!text.trim()) return;
+  const blk = session.blocked;
+  if (blk) { toast(blk, true); schedulePaint(); return; }
   ui.input.value = '';
   const r = await session.send(text);
   // geçmişe girmeyen (sağlayıcı yok, bütçe, önizlemede vazgeçildi, ilerlemeden iptal / hata) ileti kutuya geri gelir
@@ -353,6 +370,8 @@ function renderPanel(el) {
 }
 function openPanel() {
   if (!HAS_DOM) return;
+  const blk = reviewBlock();
+  if (blk) toast(blk, true); // sekme açılır (geçmiş okunabilir) ama gönderim / uygulama kapalıdır
   const b = document.querySelector('.tab[data-tab="x-agent"]');
   if (b) b.click(); else schedulePaint();
   setTimeout(() => ui?.input?.focus?.(), 30);
@@ -388,17 +407,28 @@ function settingsDialog() {
         h('button', { class: 'btn primary', type: 'button', onclick: () => {
           const pr = normalizePricing(pricing.value);
           if (pr.errors.length) { err.textContent = pr.errors.join(' · '); return; }
-          saveUiSettings({ pricing: pr.items, maxRunTokens: Number(runTok.value) || 0, maxSessionTokens: Number(sesTok.value) || 0, maxTurns: Number(turns.value) || DEFAULT_SETTINGS.maxTurns, maxCost: { amount: Number(costAmt.value) || 0, currency: costCur.value } });
+          const cur = normCurrency(costCur.value);
+          if (!cur) { err.textContent = t('Para birimi üç harfli ISO kodu (TRY, USD, EUR…) ya da ₺ $ € £ olmalı'); return; }
+          const amt = Number(costAmt.value) || 0;
+          saveUiSettings({ pricing: pr.items, maxRunTokens: Number(runTok.value) || 0, maxSessionTokens: Number(sesTok.value) || 0, maxTurns: Number(turns.value) || DEFAULT_SETTINGS.maxTurns, maxCost: { amount: amt, currency: cur } });
+          if (amt > 0 && !pr.items.some((r) => r.currency === cur)) toast(t('Harcama sınırının para birimi ({cur}) ücret tablosunda yok; bu sınır işlemez.', { cur }), true);
           schedulePaint(); resolve(true); close();
         } }, t('Kaydet'))));
   });
 }
 
 // ---------------------------------------------------------------- kayıtlar
-session.subscribe(() => { cache = null; schedulePaint(); requestDraw(); });
+// Oturum her olayda (akıştaki her metin parçası dahil) bildirir: panel boyanır, ama çizim yalnız bekleyen öneriler
+// ya da durum değişince yeniden çizilir (kaplama önbelleği öneri / belge değişince düşer, burada değil).
+let drawKey = '';
+session.subscribe(() => {
+  schedulePaint();
+  const k = `${session.status}|${session.pending().map((p) => p.id).join(',')}`;
+  if (k !== drawKey) { drawKey = k; requestDraw(); }
+});
 proposals.onChange((p, kind) => {
   cache = null;
-  if (kind === 'create') { const doc = getDoc(); if (doc) { try { openDiffs.set(p.id, proposalDiff(p, doc)); } catch { /* yok */ } } }
+  if (kind === 'create') { const doc = getDoc(); if (doc) { try { openDiffs.set(p.id, { diff: proposalDiff(p, doc), doc, rev: docRev }); } catch { /* yok */ } } }
   if (openDiffs.size > 200) openDiffs.delete(openDiffs.keys().next().value);
 });
 
@@ -409,8 +439,12 @@ registerMenuItem({ label: t('Yapay zekâ ajanı…'), kbd: 'AJAN', run: () => op
 
 // belge değişince bekleyen öneriler bayatlayabilir (dokunduğu hedef değiştiyse) — gecikmeli tek tarama
 let refreshTimer = null;
-registerCommitHook(({ doc }) => {
-  if (!H() || doc !== getDoc() || !session.pending().length) return;
+registerCommitHook(({ doc, kind }) => {
+  if (!H() || doc !== getDoc()) return;
+  docRev++;
+  // Ctrl+Z / Ctrl+Y uygulanan önerinin adımını taşıdıysa kart ve modele dönecek geri bildirim güncellenir
+  if (kind === 'undo' || kind === 'redo' || kind === 'commit') session.syncUndo();
+  if (!session.pending().length) return;
   clearTimeout(refreshTimer);
   refreshTimer = setTimeout(() => { session.refresh(); cache = null; requestDraw(); }, 120);
 });
@@ -428,7 +462,7 @@ registerInit((host) => {
     const d = host.modelDoc || host.doc;
     if (!d?.on) { if (n < 400) setTimeout(() => attach(n + 1), 25); return; }
     // başka çizim açılınca öneriler eski belgeye aittir: sohbet sıfırlanır (bekleyen öneriler iptal)
-    d.on((k) => { if (k === 'load') { focusId = null; cache = null; rejectDraft.clear(); session.reset(); } });
+    d.on((k) => { if (k === 'load') { docRev++; focusId = null; cache = null; rejectDraft.clear(); openDiffs.clear(); session.reset(); } });
   };
   attach();
   try { agentProviders()?.onChange?.(() => schedulePaint()); } catch { /* yok */ }

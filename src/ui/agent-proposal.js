@@ -52,8 +52,25 @@ export function fieldChanges(before, after) {
  */
 export function simulateOps(doc, ops) {
   const out = new Map();
+  // Dokunulan UID'ler belgede tek geçişte bulunur (öneri başına UID sayısı × nesne sayısı tarama yapılmaz)
+  let index = null;
+  const lookup = (uid) => {
+    if (!doc?.items) return null;
+    if (!index) {
+      const want = new Set();
+      for (const o of Array.isArray(ops) ? ops : []) {
+        if (!isObj(o)) continue;
+        const u = o.op === 'add' && isObj(o.entity) ? String(o.uid ?? o.entity.uid ?? '') : typeof o.uid === 'string' ? o.uid : '';
+        if (u) want.add(u);
+      }
+      if (want.size <= 1) return entityByUid(doc, uid);
+      index = new Map();
+      for (const it of doc.items.values()) { const u = it.e?.uid; if (u && want.has(u) && !index.has(u)) index.set(u, it.e); }
+    }
+    return index.get(uid) ?? null;
+  };
   const cur = (uid) => {
-    if (!out.has(uid)) { const e = doc ? entityByUid(doc, uid) : null; out.set(uid, { before: clone(e), after: clone(e) }); }
+    if (!out.has(uid)) { const e = lookup(uid); out.set(uid, { before: clone(e), after: clone(e) }); }
     return out.get(uid);
   };
   for (const o of Array.isArray(ops) ? ops : []) {

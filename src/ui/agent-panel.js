@@ -48,6 +48,14 @@ export const isBusy = (s) => s === 'streaming' || s === 'tool';
 
 // ---------------------------------------------------------------- ücret tablosu ve sayaç
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
+/** Para birimi: simgeler ISO koduna çevrilir (₺→TRY, $→USD, €→EUR, £→GBP); sınır ve tablo aynı anahtarla karşılaştırılır */
+const CURRENCY_SYMBOLS = Object.freeze({ '₺': 'TRY', TL: 'TRY', $: 'USD', '€': 'EUR', '£': 'GBP' });
+export function normCurrency(c, def = 'USD') {
+  const s = typeof c === 'string' ? c.trim().toUpperCase() : '';
+  if (!s) return def;
+  if (CURRENCY_SYMBOLS[s]) return CURRENCY_SYMBOLS[s];
+  return /^[A-Z]{3}$/.test(s) ? s : null;
+}
 const num = (v) => { const n = typeof v === 'string' ? Number(v.replace(',', '.')) : Number(v); return Number.isFinite(n) && n >= 0 ? n : null; };
 
 /**
@@ -72,7 +80,8 @@ export function normalizePricing(input) {
     if (!model) { errors.push(t('Satır {n}: model adı gerekli', { n: i + 1 })); return; }
     if (inp == null || out == null) { errors.push(t('Satır {n}: girdi ve çıktı fiyatı sıfır ya da pozitif sayı olmalı', { n: i + 1 })); return; }
     const provider = typeof r.provider === 'string' && r.provider.trim() ? r.provider.trim() : '*';
-    const currency = typeof r.currency === 'string' && /^[A-Za-z₺$€£]{1,8}$/.test(r.currency.trim()) ? r.currency.trim().toUpperCase() : 'USD';
+    const currency = normCurrency(r.currency);
+    if (!currency) { errors.push(t('Satır {n}: para birimi üç harfli ISO kodu (TRY, USD, EUR…) ya da ₺ $ € £ olmalı', { n: i + 1 })); return; }
     items.push({ provider, model: model.slice(0, 200), input: inp, output: out, currency });
   });
   return { items, errors };
@@ -142,7 +151,7 @@ export function budgetBlock(meter, limits = {}) {
   if (mt > 0 && tot.tokens >= mt) return t('Oturum token sınırına ulaşıldı ({used} / {max}). Yeni sohbet başlatın ya da sınırı ayarlardan yükseltin.', { used: tot.tokens, max: mt });
   const mc = limits.maxCost;
   if (mc && Number(mc.amount) > 0) {
-    const cur = String(mc.currency || 'USD').toUpperCase();
+    const cur = normCurrency(mc.currency) || String(mc.currency).toUpperCase();
     const spent = tot.amounts[cur] || 0;
     if (spent >= Number(mc.amount)) return t('Oturum harcama sınırına ulaşıldı ({spent} / {max} {cur}).', { spent: spent.toFixed(4), max: Number(mc.amount), cur });
   }
@@ -169,8 +178,11 @@ export function decisionFeedback(p) {
  *   system?: () => dizgi, context?: (doc) => dizgi (çizim özeti bloğu; değişmedikçe yeniden gönderilmez),
  *   toolFilter?: () => {kinds?, names?}, makeView?: (doc) => görünüm, getVars?: (doc) => değişken bağdaştırıcısı,
  *   getCurrentLayer?: () => ad, maxTurns?: n | () => n, budget?: () => ({maxTokens}) (çalıştırma başına), limits?: () => budgetBlock sınırları,
- *   meter? (createCostMeter), runAgent? (testler), extra?: () => araç bağlamı
+ *   meter? (createCostMeter), runAgent? (testler), extra?: () => araç bağlamı,
+ *   blocked?: () => '' | gerekçe (doluysa gönderim / uygulama / geri alma reddedilir; uygulamada inceleme modu)
  * }
+ * Sınırlar (limits) sohbet başınadır: "Yeni sohbet" sayacı sıfırlar. Yeni sohbetten önce başlamış çalıştırmanın
+ * kullanımı bittiğinde yine sayılır (sağlayıcı faturalamıştır) ve yeni sohbetin sayacına eklenir.
  */
 export function createAgentSession(opts = {}) {
   const run = opts.runAgent || coreRunAgent;
@@ -189,6 +201,24 @@ export function createAgentSession(opts = {}) {
   let seq = 0;
   let gen = 0;                // yeni sohbette artar; süren çalıştırmanın sonucu eski sohbete aittir
 
+  const blockedReason = () => { try { return String(opts.blocked?.() || ''); } catch { return ''; } };
+  /**
+   * Uygulanan önerilerin geri alınmış / yeniden uygulanmış oluşunu belgeden çıkarır: adım yineleme yığınındaysa geri
+   * alınmış, geri alma yığınındaysa uygulanmıştır (Ctrl+Z / Ctrl+Y da sayılır). İkisinde de yoksa (yeni değişiklik
+   * yineleme yığınını sildi ya da adım bellek sınırıyla atıldı) son bilinen durum korunur. Değişen öneri modele bildirilir.
+   */
+  function syncUndo() {
+    const doc = opts.getDoc?.() || null;
+    if (!doc?.undoStack || !steps.size) return false;
+    let changed = false;
+    for (const [id, step] of steps) {
+      const p = store.get(id);
+      if (!p || p.status !== 'applied') continue;
+      const undone = doc.redoStack?.includes(step) ? true : doc.undoStack.includes(step) ? false : !!p.undone;
+      if (undone !== !!p.undone) { p.undone = undone; queueDecided(p); changed = true; }
+    }
+    return changed;
+  }
   const notify = () => { for (const fn of [...listeners]) { try { fn(api); } catch (err) { console.warn('Ajan paneli dinleyicisi', err); } } };
   const go = (ev, ctx) => {
     const n = nextState(S.status, ev, ctx);
@@ -213,6 +243,8 @@ export function createAgentSession(opts = {}) {
     const msg = String(text ?? '').trim();
     if (isBusy(S.status) || running) return { ok: false, reason: t('Ajan hâlâ çalışıyor; bitmesini bekleyin ya da durdurun') };
     if (!msg) return { ok: false, reason: t('İleti boş') };
+    const blk = blockedReason();
+    if (blk) { notice(blk, 'error'); notify(); return { ok: false, reason: 'blocked' }; }
     const provider = opts.getProvider?.() || null;
     if (!provider) { notice(t('Etkin yapay zekâ sağlayıcısı yok. AJANSAGLAYICI komutuyla bir sağlayıcı ekleyin.'), 'error'); notify(); return { ok: false, reason: 'no_provider' }; }
     const block = budgetBlock(meter, opts.limits?.() || {});
@@ -221,6 +253,7 @@ export function createAgentSession(opts = {}) {
     let context = '';
     try { context = doc && opts.context ? String(opts.context(doc) || '') : ''; } catch (err) { console.warn('Ajan bağlamı', err); }
     const sendContext = context && context !== lastContext ? context : '';
+    syncUndo();
     const message = buildMessage(msg, sendContext);
     const base = history.slice();
     const sentDecided = decided.slice();
@@ -267,11 +300,12 @@ export function createAgentSession(opts = {}) {
     };
     running = (async () => { try { return await run(body); } catch (err) { return { status: 'error', messages: body.messages, usage: null, error: { message: err?.message || String(err), code: err?.code || 'unknown' } }; } })();
     try { r = await running; } finally { running = null; abort = null; }
-    if (gen !== myGen) return { ok: false, status: 'reset', result: r, kept: false }; // bu arada yeni sohbet başlatıldı: eski sonuç atılır
+    // kullanım her durumda sayılır: sağlayıcı tamamlanan turları faturalamıştır (yeni sohbet başlatıldıysa yeni sayaca)
     if (r?.usage) {
       const who = opts.providerInfo ? opts.providerInfo() : { provider: provider.id || '', model: provider.model || '' };
       meter.add(r.usage, who);
     }
+    if (gen !== myGen) { notify(); return { ok: false, status: 'reset', result: r, kept: false }; } // bu arada yeni sohbet başlatıldı: eski sonuç atılır
     // yarım akış metni geçmişe girmez (iptal / hata); tamamlanmışsa 'assistant' olayıyla zaten yazıldı
     if (S.live.trim()) push({ kind: 'assistant', text: S.live, partial: true });
     S.live = '';
@@ -321,10 +355,22 @@ export function createAgentSession(opts = {}) {
   /** Kullanıcı "Uygula"ya bastı: tek geri alma adımı (günlükte cmd='AGENT') */
   function apply(id) {
     if (isBusy(S.status) || running) return { ok: false, reason: t('Ajan çalışırken öneri uygulanamaz; bitmesini bekleyin ya da durdurun') };
+    const blk = blockedReason();
+    if (blk) return { ok: false, reason: blk };
     const doc = opts.getDoc?.() || null;
-    const r = applyProposal(store, id, doc, { approved: true, vars: doc && opts.getVars ? opts.getVars(doc) : undefined, currentLayer: opts.getCurrentLayer ? opts.getCurrentLayer() : undefined });
+    const topBefore = doc?.undoStack ? doc.undoStack[doc.undoStack.length - 1] : undefined;
+    let r = applyProposal(store, id, doc, { approved: true, vars: doc && opts.getVars ? opts.getVars(doc) : undefined, currentLayer: opts.getCurrentLayer ? opts.getCurrentLayer() : undefined });
     const p = store.get(id);
-    if (r.ok && doc?.undoStack) steps.set(id, doc.undoStack[doc.undoStack.length - 1]);
+    if (r.ok) {
+      const top = doc?.undoStack ? doc.undoStack[doc.undoStack.length - 1] : undefined;
+      if (top && top !== topBefore) steps.set(id, top);
+      else {
+        // belge değişikliği kabul etmedi (ör. salt okunur koruma commit'i engelledi): yeni geri alma adımı yok.
+        // Öneri uygulanmış sayılmaz, "uygulandı" geri bildirimi gitmez, başka bir adım bu öneriye bağlanmaz.
+        if (p) { p.status = 'pending'; delete p.applied; p.decidedAt = null; store._mark?.(p, 'revert'); }
+        r = { ok: false, reason: t('Öneri uygulanamadı: çizim değişikliği kabul edilmedi (salt okunur olabilir)') };
+      }
+    }
     if (r.ok || p?.status === 'stale') decide(p);
     if (!r.ok) { notice(r.reason || t('Öneri uygulanamadı'), 'error'); notify(); }
     return r;
@@ -341,6 +387,7 @@ export function createAgentSession(opts = {}) {
 
   /** Uygulanan öneri geri alınabilir mi: adımı geri alma yığınının en üstünde olmalı */
   function canUndo(id) {
+    syncUndo();
     const p = store.get(id);
     const doc = opts.getDoc?.() || null;
     if (!p || p.status !== 'applied' || p.undone || !p.applied || !doc?.undoStack) return false;
@@ -351,6 +398,8 @@ export function createAgentSession(opts = {}) {
   /** Uygulanan öneriyi geri alır (belgenin geri al işlemiyle; yineleme yığınına düşer) */
   function undo(id) {
     if (isBusy(S.status) || running) return { ok: false, reason: t('Ajan çalışırken geri alınamaz') };
+    const blk = blockedReason();
+    if (blk) return { ok: false, reason: blk };
     if (!canUndo(id)) return { ok: false, reason: t('Bu öneri geri alınamaz: sonrasında başka değişiklik yapıldı. Geri al (Ctrl+Z) ile adım adım dönebilirsiniz.') };
     const doc = opts.getDoc();
     if (doc.undo() == null) return { ok: false, reason: t('Geri alınamadı') };
@@ -386,6 +435,9 @@ export function createAgentSession(opts = {}) {
 
   const api = {
     send, cancel, apply, reject, undo, canUndo, refresh, reset, dismiss,
+    /** Ctrl+Z / Ctrl+Y sonrası uygulanan önerilerin durumunu belgeyle eşitler; değişiklik varsa dinleyicilere bildirir */
+    syncUndo() { const c = syncUndo(); if (c) notify(); return c; },
+    get blocked() { return blockedReason(); },
     get status() { return S.status; },
     get busy() { return isBusy(S.status) || !!running; },
     get cancelling() { return S.cancelling; },

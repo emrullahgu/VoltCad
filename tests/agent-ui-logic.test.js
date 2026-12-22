@@ -11,10 +11,10 @@ import { docHash } from '../src/agent/context.js';
 import { createMockProvider } from '../src/agent/providers/mock.js';
 import { ProviderError } from '../src/agent/providers/common.js';
 import {
-  nextState, PANEL_STATES, createAgentSession, createCostMeter, normalizePricing, priceFor, costOf, budgetBlock, decisionFeedback,
+  nextState, PANEL_STATES, createAgentSession, createCostMeter, normalizePricing, priceFor, costOf, budgetBlock, decisionFeedback, normCurrency,
 } from '../src/ui/agent-panel.js';
 import { simulateOps, proposalDiff, previewEntities, proposalCard, unionBounds, formatValue, fieldChanges, statusText } from '../src/ui/agent-proposal.js';
-import { registerCommitHook, registry, setAgentPrivacy, setAgentProviders } from '../src/ext-api.js';
+import { registerCommitHook, registry, setAgentPrivacy, setAgentProviders, registerSysvar, getSysvar, setSysvar } from '../src/ext-api.js';
 import { REVIEW_DENY, classifyCommand } from '../src/review/mode.js';
 
 const line = (x, y, extra = {}) => ({ type: 'LINE', layer: '0', startPoint: { x, y, z: 0 }, endPoint: { x: x + 10, y, z: 0 }, ...extra });
@@ -191,6 +191,7 @@ test('çalışma sürerken yeni sohbet: eski sonuç yeni sohbete yazılmaz; çal
   s.reset();
   const r = await pr;
   assert.equal(r.status, 'reset');
+  assert.ok(s.meter.total().tokens > 0, 'yeni sohbetten önce başlamış çalıştırmanın faturalanan kullanımı sayılır');
   assert.equal(s.transcript.length, 0, 'eski çalıştırmanın olayları yeni sohbete düşmez');
   assert.deepEqual(s.history, []);
   assert.equal(store.pending().length, 0);
@@ -418,4 +419,117 @@ test('AJAN eklentisi: komutlar kayıtlı, inceleme modunda yasak, sağlayıcı y
   // varsayılan ayarlarda ücret tablosu boş
   assert.deepEqual(ext.DEFAULT_SETTINGS.pricing, []);
   assert.deepEqual(ext.uiSettings().pricing, []);
+});
+
+// ---------------------------------------------------------------- inceleme düzeltmeleri
+test('engel (inceleme modu): gönderim, Uygula ve Geri al reddedilir; sağlayıcı çağrılmaz, belge değişmez', async () => {
+  let block = '';
+  const { s, store, doc, prov } = mkSession({ replies: [reply([toolUse('t1', 'propose_line', { x: 3, y: 3 })]), say('hazır'), say('x')], blocked: () => block });
+  await s.send('ekle');
+  const [p] = s.pending();
+  block = 'İnceleme modu';
+  const h0 = docHash(doc);
+  const r = await s.send('bir daha');
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, 'blocked');
+  assert.equal(prov.calls.length, 2, 'engelliyken sağlayıcıya istek gitmez');
+  assert.equal(s.blocked, 'İnceleme modu');
+  const a = s.apply(p.id);
+  assert.equal(a.ok, false);
+  assert.equal(store.get(p.id).status, 'pending');
+  assert.equal(docHash(doc), h0);
+  assert.equal(doc.undoStack.length, 0);
+  block = '';
+  assert.equal(s.apply(p.id).ok, true);
+  block = 'İnceleme modu';
+  assert.equal(s.undo(p.id).ok, false);
+  assert.equal(doc.undoStack.length, 1, 'engelliyken geri alınmaz');
+});
+
+test('commit engellenirse (yeni geri alma adımı yok) öneri uygulanmış sayılmaz; kullanıcının önceki adımı öneriye bağlanmaz', async () => {
+  const { s, store, doc } = mkSession({ replies: [reply([toolUse('t1', 'propose_line', { x: 7, y: 7 })]), say('hazır')] });
+  doc.addEntities('kullanıcının adımı', [line(900, 900)]);
+  await s.send('ekle');
+  const [p] = s.pending();
+  const realCommit = doc.commit;
+  doc.commit = () => undefined; // salt okunur koruma gibi: değişiklik kabul edilmez
+  const a = s.apply(p.id);
+  doc.commit = realCommit;
+  assert.equal(a.ok, false);
+  assert.equal(store.get(p.id).status, 'pending', 'öneri beklemeye döner');
+  assert.equal(s.pendingFeedback.length, 0, '"uygulandı" geri bildirimi kuyruğa girmez');
+  assert.equal(s.canUndo(p.id), false);
+  assert.equal(doc.undoStack.length, 1);
+  assert.equal(s.undo(p.id).ok, false, 'Geri al kullanıcının önceki adımını geri almaz');
+  assert.equal(doc.undoStack.length, 1);
+});
+
+test('Ctrl+Z / Ctrl+Y: uygulanan önerinin durumu belgeden çıkarılır, kart ve modele dönen geri bildirim güncellenir', async () => {
+  const { s, store, doc, prov } = mkSession({ replies: [reply([toolUse('t1', 'propose_line', { x: 9, y: 9 })]), say('hazır'), say('a'), say('b'), say('c')] });
+  await s.send('ekle');
+  const [p] = s.pending();
+  assert.equal(s.apply(p.id).ok, true);
+  await s.send('tamam'); // "uygulandı" geri bildirimi gider
+  assert.match(lastUserText(prov.calls[2]), /uyguladı/);
+  doc.undo(); // panel düğmesi değil, Ctrl+Z
+  assert.equal(s.canUndo(p.id), false);
+  assert.equal(store.get(p.id).undone, true, 'Ctrl+Z ile geri alınan öneri "geri alındı" görünür');
+  assert.match(statusText(store.get(p.id)), /geri alındı/);
+  await s.send('şimdi');
+  assert.match(lastUserText(prov.calls[3]), /geri aldı/);
+  // panelden Geri al değil; Ctrl+Y ile yeniden uygulandı
+  doc.redo();
+  assert.equal(s.syncUndo(), true);
+  assert.equal(store.get(p.id).undone, false);
+  assert.equal(s.canUndo(p.id), true);
+  await s.send('ya şimdi');
+  const txt = lastUserText(prov.calls[4]);
+  assert.doesNotMatch(txt, /geri aldı/, 'yinelenen öneri için "önceki hâlinde" denmez');
+  assert.match(txt, /uyguladı/);
+  // panel Geri al + Ctrl+Y
+  assert.equal(s.undo(p.id).ok, true);
+  doc.redo();
+  s.syncUndo();
+  assert.equal(store.get(p.id).undone, false);
+  assert.doesNotMatch(decisionFeedback(store.get(p.id)), /geri aldı/);
+});
+
+test('para birimi: simgeler ISO koduna çevrilir; ₺ tablosu ile TRY sınırı birlikte işler', () => {
+  assert.equal(normCurrency('₺'), 'TRY');
+  assert.equal(normCurrency('$'), 'USD');
+  assert.equal(normCurrency('€'), 'EUR');
+  assert.equal(normCurrency('£'), 'GBP');
+  assert.equal(normCurrency('try'), 'TRY');
+  assert.equal(normCurrency(''), 'USD');
+  assert.equal(normCurrency('DOLAR'), null);
+  const { items, errors } = normalizePricing([{ model: 'm', input: 1e6, output: 0, currency: '₺' }, { model: 'n', input: 1, output: 1, currency: 'XX1' }]);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].currency, 'TRY');
+  assert.equal(errors.length, 1, 'geçersiz para birimi sessizce USD sayılmaz');
+  const m = createCostMeter({ pricing: items });
+  m.add({ input_tokens: 200, output_tokens: 0 }, { provider: 'p', model: 'm' });
+  assert.match(budgetBlock(m, { maxCost: { amount: 100, currency: 'TRY' } }), /harcama sınırı/);
+  assert.match(budgetBlock(m, { maxCost: { amount: 100, currency: '₺' } }), /harcama sınırı/);
+});
+
+test('fark tek geçişte: çok UID içeren öneri doğru fark verir', () => {
+  const doc = mkDoc(5);
+  const us = uids(doc);
+  const d = proposalDiff({ ops: [...us.slice(0, 4).map((u) => ({ op: 'mod', uid: u, patch: { colorIndex: 2 } })), { op: 'del', uid: us[4] }, { op: 'add', uid: 'yeni-1', entity: line(0, 300) }] }, doc);
+  assert.deepEqual(d.counts, { added: 1, modified: 4, deleted: 1, other: 0 });
+  assert.ok(d.rows.filter((r) => r.kind === 'mod').every((r) => r.fields.some((f) => f.key === 'colorIndex' && f.after === 2)));
+});
+
+test('AJAN eklentisi: VCREVIEW=1 iken oturum gönderimi reddeder', async () => {
+  const ext = await import('../src/ext/agent.js');
+  if (getSysvar('VCREVIEW') === undefined) registerSysvar('VCREVIEW', { type: 'int', init: 0, values: [0, 1], scope: 'session' });
+  assert.equal(ext.reviewBlock(), '');
+  setSysvar('VCREVIEW', 1);
+  try {
+    assert.match(ext.reviewBlock(), /İnceleme modunda/);
+    assert.equal(ext.session.blocked, ext.reviewBlock());
+    const r = await ext.session.send('merhaba');
+    assert.equal(r.reason, 'blocked');
+  } finally { setSysvar('VCREVIEW', 0); }
+  assert.equal(ext.session.blocked, '');
 });
