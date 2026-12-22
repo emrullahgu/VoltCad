@@ -3,7 +3,7 @@
 //
 //   node tools/fuzz.mjs                         tüm hedefler, hedef başına 2000 durum, tohum 1
 //   node tools/fuzz.mjs --target ifc,xlsx       yalnız seçilen hedefler (adlar: --list)
-//   node tools/fuzz.mjs --iters 20000 --seed 7  durum sayısı ve tohum
+//   node tools/fuzz.mjs --iters 20000 --seed 7  durum sayısı ve tohum (--from N: N. durumdan başla)
 //   node tools/fuzz.mjs --time 600              hedef başına en çok N saniye (tohum her turda artar)
 //   node tools/fuzz.mjs --out fuzz-out          bulguların girdilerini klasöre yaz (yeniden üretim için)
 //   node tools/fuzz.mjs --repro ifc:1:123       tek durumu (hedef:tohum:sıra) ana iş parçacığında çalıştır, yığını göster
@@ -38,7 +38,7 @@ if (repro) {
 }
 
 const names = (opt('target', '') || TARGETS.map((t) => t.name).join(',')).split(',').filter(Boolean);
-const iters = +opt('iters', 2000), seed0 = +opt('seed', 1), time = +opt('time', 0), out = opt('out', null);
+const iters = +opt('iters', 2000), from = +opt('from', 0), seed0 = +opt('seed', 1), time = +opt('time', 0), out = opt('out', null);
 const maxCaseMs = +opt('case-ms', 10000), hangMs = +opt('hang-ms', 60000), memMb = +opt('mem', 1024);
 let total = 0;
 for (const name of names) {
@@ -46,7 +46,7 @@ for (const name of names) {
   const deadline = time ? Date.now() + time * 1000 : 0;
   let seed = seed0;
   do {
-    const r = await runTarget({ target: name, seed, count: iters, maxCaseMs, hangMs, memMb, sendInput: !!out });
+    const r = await runTarget({ target: name, seed, from, count: iters, maxCaseMs, hangMs, memMb, sendInput: !!out });
     console.log(`${name} tohum ${seed}: ${r.cases} durum, ${(r.ms / 1000).toFixed(1)} s, en yavaş ${r.slowest.toFixed(0)} ms, ${r.findings.length} bulgu`);
     const seen = new Map();
     for (const f of r.findings) {

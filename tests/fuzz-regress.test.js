@@ -175,3 +175,18 @@ test('tess bütçesi: 10^15 ilkel üreten iç içe blok ve 32767 × 32767 MINSER
     assert.equal(items[2].prims.truncated, undefined);
   } finally { Object.assign(TESS_LIMITS, saved); }
 });
+
+// ---------------------------------------------------------------- uzamsal ızgara (bozuk DWG: dwg-wasm:9:79)
+
+test('SpatialGrid: 1e20 mertebesinde koordinatlı nesne sonsuz döngü / bellek taşması yapmaz ("big" kümesine gider)', async () => {
+  const { SpatialGrid } = await import('../src/document.js');
+  const g = new SpatialGrid(100);
+  const it = { id: 1, bbox: [1e20, 1e20, 1e20 + 1, 1e20 + 1] };
+  quick(500, () => g.add(it));
+  assert.equal(it.cells, 'big');
+  const items = new Map([[1, it], [2, { id: 2 }]]);
+  assert.equal(quick(500, () => g.query(1e20, 1e20, 1e20 + 10, 1e20 + 10, items)).size, 2);
+  const doc = new CadDocument();
+  quick(3000, () => doc.loadNative({ format: 'voltcad', version: 2, uid: 'u', units: 4, layers: [], blocks: [], entities: [{ type: 'LINE', layer: '0', startPoint: { x: 1e20, y: -3e21 }, endPoint: { x: 1e20 + 5, y: -3e21 } }] }, 'g.vcad'));
+  assert.equal(doc.items.size, 1);
+});

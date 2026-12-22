@@ -25,6 +25,14 @@ export const DEFAULT_LTYPES = {
   PHANTOM: [31.75, -6.35, 6.35, -6.35, 6.35, -6.35], DOT: [0, -6.35], DIVIDE: [12.7, -6.35, 0, -6.35, 0, -6.35], BORDER: [12.7, -6.35, 12.7, -6.35, 0, -6.35],
 };
 
+/**
+ * Ü7 fuzz: hücre dizini bu mutlak değeri aşarsa nesne "big" kümesine gider / sorgu tüm nesneleri döndürür. Çok büyük
+ * koordinatta (ör. 1e20 / ızgara) i++ sayıyı değiştirmiyordu: sonsuz döngü + bellek taşması (bozuk DWG'yi açınca çökme).
+ * Anahtar kodlaması (i·1e7 + j) da yalnız bu aralıkta çakışmasız.
+ */
+const GRID_MAX_INDEX = 1e6;
+const gridOut = (i0, j0, i1, j1) => !(Math.abs(i0) <= GRID_MAX_INDEX && Math.abs(j0) <= GRID_MAX_INDEX && Math.abs(i1) <= GRID_MAX_INDEX && Math.abs(j1) <= GRID_MAX_INDEX);
+
 /** Basit uzamsal ızgara: fare altı sorguları (seçim, yakalama) için O(1)'e yakın erişim */
 export class SpatialGrid {
   constructor(size) { this.size = size; this.cells = new Map(); this.big = new Set(); }
@@ -37,7 +45,7 @@ export class SpatialGrid {
     if (!b) return;
     const s = this.size;
     const i0 = Math.floor(b[0] / s), j0 = Math.floor(b[1] / s), i1 = Math.floor(b[2] / s), j1 = Math.floor(b[3] / s);
-    if ((i1 - i0 + 1) * (j1 - j0 + 1) > 256 || !isFinite(i0 + j0 + i1 + j1)) { this.big.add(it.id); it.cells = 'big'; return; }
+    if ((i1 - i0 + 1) * (j1 - j0 + 1) > 256 || !isFinite(i0 + j0 + i1 + j1) || gridOut(i0, j0, i1, j1)) { this.big.add(it.id); it.cells = 'big'; return; }
     const keys = [];
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
       const k = i * 1e7 + j;
@@ -54,7 +62,7 @@ export class SpatialGrid {
   query(x0, y0, x1, y1, items) {
     const out = new Set(this.big);
     const [i0, j0, i1, j1] = this._range([x0, y0, x1, y1]);
-    if ((i1 - i0 + 1) * (j1 - j0 + 1) > 20000) return new Set(items.keys());
+    if ((i1 - i0 + 1) * (j1 - j0 + 1) > 20000 || gridOut(i0, j0, i1, j1)) return new Set(items.keys());
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const c = this.cells.get(i * 1e7 + j); if (c) for (const id of c) out.add(id); }
     return out;
   }
