@@ -52,6 +52,16 @@ export function extData(key, init = {}) {
 //     (model/pafta nesneleri). inBlocks: blok tanımındaki nesnelere de yazılır (geri okuması eklentinin işidir).
 registry.xdataFields = [];
 export function registerXdataField(f) { registry.xdataFields.push(f); }
+
+// Tutamaç sağlayıcısı (Ü3.3, src/grips.js; ör. ölçü nesnelerinin tutamaçları). Yerleşik kurala baskındır:
+//   registerGripProvider(['DIMENSION'], {
+//     grips(e, {bbox, mid, px, id, doc}) → [{k, x, y, mid?}]   dünya koordinatı; k 'move' ile başlarsa tutamaç nesneyi taşır; null: yerleşik kural
+//     stretch(e, grips, dx, dy) → true | false (bu noktayla olmaz) | null (yerleşik kural)   e kopyadır, yerinde değiştirilir
+//     options?(e, k) → [{id, label, prompt?, now?, disabled?, title?}]   çok işlevli menü; ilki {id:'stretch'} olmalı
+//     apply?(e, k, id, p) → boolean })                          seçeneği uygular (now: p null)
+registry.gripProviders = {};
+export function registerGripProvider(types, p) { for (const y of [].concat(types)) registry.gripProviders[String(y).toUpperCase()] = p; }
+
 // ---- Ek uzantı noktaları (sona eklenir) ----
 //   registerNativeHook({key, save: (doc) => data|undefined, load: (doc, data) => void})
 //       .vcad'de belge kapsamlı eklenti verisi (toNative → o.docExt[key]; loadNative → load(doc, o.docExt?.[key]); veri yoksa undefined)

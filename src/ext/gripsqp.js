@@ -1,9 +1,10 @@
-// Çok işlevli tutamaçlar (polyline köşe/parça menüsü), Hızlı Özellikler (QPROPS) ve GROUP / UNGROUP.
-// Saf mantık: src/gripedit.js, src/qprops.js, src/groups.js. Bu dosya kayıt yapar; DOM'a yalnız çalışma anında
+// Çok işlevli tutamaç menüsü (üzerinde bekleyince) ve Ctrl tuşu, Hızlı Özellikler (QPROPS) ve GROUP / UNGROUP.
+// Saf mantık: src/grips.js, src/griptool.js (tutamaçlar, Ü3.3), src/qprops.js, src/groups.js. Bu dosya kayıt yapar; DOM'a yalnız çalışma anında
 // (getHost() hazır olunca) dokunur.
 import { registry, registerCommand, registerAction, registerMenuItem, registerDxfFinalizer, registerLoadHook, getHost } from '../ext-api.js';
-import { previewEntity } from '../editor.js';
-import { isEditablePoly, isArcSeg, insertVertex, removeVertex, segmentToArc, segmentToLine, stretchVertex, stretchSegment } from '../gripedit.js';
+import { startGrip, optionsOf, ctrlTap } from '../griptool.js';
+import { gripTitle } from '../grips.js';
+import { SYSVARS } from '../sysvars.js';
 import { qpModel } from '../qprops.js';
 import { groupsOf, createGroup, removeGroups, ungroupIds, renameGroup, setGroupSelectable, expandPicks, nextGroupName, liveIds, groupDxfObserver, groupDxfFinalizer, applyLoadedGroups } from '../groups.js';
 import { ACI } from '../colors.js';
@@ -144,28 +145,24 @@ function gripMenuInit(H) {
     clearTimeout(gm.hideTimer);
     gm.timer = setTimeout(() => showMenu(H, g, sx, sy), 300);
   };
+  // Ctrl'a basıp bırakmak (arada başka tuş ya da tık yoksa): sıradaki seçenek ya da çoklu kopya. Basılı tutup tıklamak kopyalar.
+  let armed = false;
+  const mod = (e) => e.key === 'Control' || e.key === 'Meta';
+  window.addEventListener('keydown', (e) => { if (!e.repeat || !mod(e)) armed = mod(e) && H.editor.tool?.name === 'gripmode' && !document.getElementById('dlg')?.open; }, true);
+  window.addEventListener('pointerdown', () => { armed = false; }, true);
+  window.addEventListener('wheel', () => { armed = false; }, { capture: true, passive: true });
+  window.addEventListener('blur', () => { armed = false; });
+  window.addEventListener('keyup', (e) => { if (mod(e) && armed) { armed = false; ctrlTap(H.editor); } }, true);
 }
 function scheduleHide(ms) { clearTimeout(gm.hideTimer); gm.hideTimer = setTimeout(hideMenu, ms); }
 function hideMenu() { clearTimeout(gm.timer); clearTimeout(gm.hideTimer); gm.el?.classList.add('hidden'); }
 
-/** Tutamağa göre menü (AutoCAD çok işlevli tutamaç): null = menü yok */
+/** Tutamaca göre menü (AutoCAD çok işlevli tutamaç); yalnız Esnet varsa ya da GRIPMULTIFUNCTIONAL 2 kapalıysa null */
 function menuItems(H, g) {
-  const e = H.editor.doc.items.get(g.id)?.e;
-  const m = /^([vm])(\d+)$/.exec(g.k || '');
-  if (!m || !isEditablePoly(e)) return null;
-  const i = +m[2];
-  if (m[1] === 'v') {
-    return { title: t('Köşe {n}', { n: i + 1 }), items: [
-      { label: t('Esnet'), run: () => gripTool(H, g, 'stretch', i) },
-      { label: t('Köşe ekle'), run: () => gripTool(H, g, 'addv', i) },
-      { label: t('Köşe sil'), disabled: e.vertices.length <= 2, title: e.vertices.length <= 2 ? t('Polyline en az 2 köşeli olmalı') : '', run: () => gripNow(H, g, 'remv', i) },
-    ] };
-  }
-  return { title: t('Parça {n}{arc}', { n: i + 1, arc: isArcSeg(e, i) ? t(' (yay)') : '' }), items: [
-    { label: t('Esnet'), run: () => gripTool(H, g, 'stretchm', i) },
-    { label: t('Köşe ekle'), run: () => gripTool(H, g, 'addm', i) },
-    isArcSeg(e, i) ? { label: t('Doğruya dönüştür'), run: () => gripNow(H, g, 'toline', i) } : { label: t('Yaya dönüştür'), run: () => gripTool(H, g, 'toarc', i) },
-  ] };
+  if (!((SYSVARS.get('GRIPMULTIFUNCTIONAL') ?? 3) & 2)) return null;
+  const opts = optionsOf(H.editor, g);
+  if (opts.length < 2) return null;
+  return { title: gripTitle(H.editor.doc.items.get(g.id)?.e, g.k), items: opts.map((o) => ({ label: o.label, disabled: o.disabled, title: o.title, run: () => startGrip(H.editor, g, { opt: o.id }) })) };
 }
 
 function showMenu(H, g, sx, sy) {
@@ -185,54 +182,6 @@ function showMenu(H, g, sx, sy) {
   if (x + w > wrap.clientWidth - 4) x = sx + cv.offsetLeft - w - 12;
   if (y + hh > wrap.clientHeight - 4) y = sy + cv.offsetTop - hh - 12;
   gm.el.style.left = Math.max(4, x) + 'px'; gm.el.style.top = Math.max(4, y) + 'px';
-}
-
-const OPS = {
-  stretch: { label: t('Köşe esnet'), prompt: t('Köşenin yeni konumunu belirtin'), fn: (e, i, p) => stretchVertex(e, i, p) },
-  stretchm: { label: t('Parça esnet'), prompt: t('Parçanın yeni konumunu belirtin (yay parçada: yayın geçeceği nokta)'), fn: (e, i, p) => stretchSegment(e, i, p) },
-  addv: { label: t('Köşe ekle'), prompt: t('Yeni köşenin konumunu belirtin'), fn: (e, i, p) => insertVertex(e, i, p) >= 0 },
-  addm: { label: t('Köşe ekle'), prompt: t('Yeni köşenin konumunu belirtin'), fn: (e, i, p) => insertVertex(e, i, p) >= 0 },
-  toarc: { label: t('Yaya dönüştür'), prompt: t('Yayın geçeceği noktayı belirtin'), fn: (e, i, p) => segmentToArc(e, i, p) },
-};
-
-/** Nokta isteyen tutamaç işlemi: geçici araç (önizlemeli, OSNAP/ORTHO/POLAR ve koordinat girişi çalışır) */
-function gripTool(H, g, op, i) {
-  const ed = H.editor, doc = ed.doc, id = g.id, O = OPS[op];
-  const it = doc.items.get(id);
-  if (!it || !O) return;
-  const e0 = structuredClone(it.e);
-  const flip = e0.extrusionDirection?.z < -0.5 ? -1 : 1;
-  const build = (p) => { const e = structuredClone(e0); return O.fn(e, i, [p[0] * flip, p[1]]) ? e : null; };
-  ed.cancel(true);
-  ed.tool = {
-    name: 'gripop', prompt: `${O.label}: ${O.prompt} (Esc: iptal)`,
-    base: () => [g.x, g.y],
-    onPoint: (p) => {
-      const e = build(p);
-      const cur = doc.items.get(id);
-      if (!e || !cur) { ed.app.message(t('Bu noktayla işlem yapılamaz (çakışık veya doğrusal nokta)'), true); return; }
-      doc.commit(t('Tutamaç: {label}', { label: O.label }), [{ id, before: structuredClone(cur.e), after: e }]);
-      ed.finishTool(t('{label} tamamlandı — geri almak için Ctrl+Z', { label: O.label }));
-      ed.selectionChanged();
-    },
-    preview: (ctx, r, c) => { const e = build(c); if (e) previewEntity(ctx, r, ed, e); },
-  };
-  ed.app.prompt(ed.tool.prompt);
-  ed.app.onTool?.('gripop');
-  ed.r.request();
-}
-
-/** Anında uygulanan tutamaç işlemi (köşe sil / doğruya dönüştür) */
-function gripNow(H, g, op, i) {
-  const ed = H.editor, doc = ed.doc, it = doc.items.get(g.id);
-  if (!it) return;
-  const e = structuredClone(it.e);
-  const ok = op === 'remv' ? removeVertex(e, i) : segmentToLine(e, i);
-  if (!ok) { ed.app.message(op === 'remv' ? t('Köşe silinemez: polyline en az 2 köşeli kalmalı') : t('Parça dönüştürülemedi'), true); return; }
-  const label = op === 'remv' ? t('Köşe sil') : t('Doğruya dönüştür');
-  doc.commit(t('Tutamaç: {label}', { label }), [{ id: g.id, before: structuredClone(it.e), after: e }]);
-  ed.selectionChanged();
-  ed.app.message(t('{label} tamamlandı — geri almak için Ctrl+Z', { label }));
 }
 
 // ---------------- Hızlı Özellikler paneli ----------------

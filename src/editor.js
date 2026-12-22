@@ -10,7 +10,7 @@ import { CONSTRAINT_GLYPH, glyphAnchor } from './constraints.js';
 import { transformEntity } from './document.js';
 import { freshIdentity } from './dxfident.js';
 import { findBoundary } from './boundary.js';
-import { polyGrips, stretchPolyGrip, mleaderGrips, stretchGripEntity } from './gripedit.js';
+import * as GT from './griptool.js'; // Ü3.3: tutamaçlar ve sıcak tutamaç kipleri
 import { isNativeML, stretchMLeader } from './mleader.js'; // d3b/annot
 import * as i18n from './i18n.js';
 import { t, tn, tOut, parseNum } from './i18n.js';
@@ -243,8 +243,8 @@ export class Editor {
     }
     if (SEL.pointerDown(this, [sx, sy], e)) { this.r.request(); return; } // Ü3.1: tık-tık pencerenin ikinci köşesi
     // seçim modu: tutamaç?
-    const g = this.gripAt(sx, sy);
-    if (g) { this.drag = { kind: 'grip', grip: g, start: [sx, sy] }; return; }
+    const g = this.gripAt(sx, sy, e.pointerType === 'touch');
+    if (g) { this.drag = { kind: 'grip', grip: g, start: [sx, sy], shift: !!e.shiftKey }; return; }
     this.drag = SEL.beginDrag(this, [sx, sy], e);
   }
 
@@ -275,11 +275,16 @@ export class Editor {
       return;
     }
     this.shiftHeld = !!e.shiftKey; // Ü1.8: geçici Ortho / Shift ile iz edinimi
+    if (d?.kind === 'grip' && !d.live && Math.hypot(sx - d.start[0], sy - d.start[1]) > SEL.CLICK_PX) { // Ü3.3: sürükleme de sıcak tutamaç aracını kullanır; bırakınca nokta verilir
+      d.live = GT.startGrip(this, d.grip) && this.tool;
+      this.drag = d.live ? d : null;
+    }
     this.updateCursor(sx, sy);
     SEL.pointerMove(this, [sx, sy]);
     if (!this.ptTool && !d) {
       SEL.updateHover(this, [sx, sy]); // Ü3.1: SELECTIONPREVIEW
-      const gh = this.onGripHover && this.sel.size ? this.gripAt(sx, sy) : null;
+      const gh = this.sel.size ? this.gripAt(sx, sy) : null;
+      if (gh) this.r.hover = null; // tutamaç nesnenin önündedir
       if (gh?.id !== this._gh?.id || gh?.k !== this._gh?.k) { this._gh = gh; this.onGripHover?.(gh, sx, sy); }
     } else this.r.hover = null;
     this.app.onCursor?.(this.cursor, this.snap);
@@ -315,8 +320,9 @@ export class Editor {
     if (!d) return;
     if (d.kind === 'touchtool' && !d.moved) { this.updateCursor(sx, sy); this.tool?.onPoint?.(this.point()); this.pointDone(); }
     if (d.kind === 'grip') {
-      if (Math.hypot(sx - d.start[0], sy - d.start[1]) > 2) { this.updateCursor(sx, sy); this.applyGrip(d.grip, this.point()); }
-      else this.onGripClick?.(d.grip); // sürüklemeden tıklama: sıcak tutamaç / mod döngüsü (eklenti)
+      if (d.live) { if (this.tool === d.live) { this.updateCursor(sx, sy); this.tool.onPoint(this.point(), e); this.pointDone(); } }
+      else if (d.shift) GT.toggleHot(this, d.grip);
+      else { GT.startGrip(this, d.grip); this.refreshCursor(); }
     }
     if (d.kind === 'select') SEL.pointerUp(this, d, [sx, sy], e);
     this.r.request();
@@ -726,6 +732,7 @@ export class Editor {
 
   selectionChanged() {
     SEL.prunePickWindow(this);
+    GT.prune(this);
     this.app.onSelection?.();
     this.r.request();
   }
@@ -738,59 +745,11 @@ export class Editor {
     SO.applyIds(this, ids);
   }
 
-  // ---------------- Tutamaçlar (grip) ----------------
-  gripsOf(id) {
-    const it = this.doc.items.get(id);
-    if (!it) return [];
-    const e = it.e, g = [];
-    const flip = e.extrusionDirection?.z < -0.5 ? -1 : 1;
-    switch (e.type) {
-      case 'LINE': g.push({ id, k: 'start', x: e.startPoint.x, y: e.startPoint.y }, { id, k: 'end', x: e.endPoint.x, y: e.endPoint.y },
-        { id, k: 'move', x: (e.startPoint.x + e.endPoint.x) / 2, y: (e.startPoint.y + e.endPoint.y) / 2 }); break;
-      case 'LWPOLYLINE': case 'POLYLINE2D': case 'POLYLINE3D':
-        if (e.type !== 'POLYLINE3D') { g.push(...polyGrips(id, e, flip)); break; } // köşe + parça ortası (gripedit.js)
-        (e.vertices || []).slice(0, 500).forEach((v, i) => g.push({ id, k: 'v' + i, x: v.x * flip, y: v.y }));
-        break;
-      case 'CIRCLE': g.push({ id, k: 'move', x: e.center.x * flip, y: e.center.y }, { id, k: 'radius', x: e.center.x * flip + e.radius, y: e.center.y }); break;
-      case 'ARC': g.push({ id, k: 'move', x: e.center.x * flip, y: e.center.y }); break;
-      case 'TEXT': g.push({ id, k: 'move', x: e.startPoint.x, y: e.startPoint.y }); break;
-      case 'MTEXT': g.push({ id, k: 'move', x: e.insertionPoint.x, y: e.insertionPoint.y }); break;
-      case 'INSERT': g.push({ id, k: 'move', x: e.insertionPoint.x, y: e.insertionPoint.y }); break;
-      case 'POINT': g.push({ id, k: 'move', x: e.position.x, y: e.position.y }); break;
-      case 'MULTILEADER': case 'MLEADER': { const mg = mleaderGrips(id, e); if (mg.length) { g.push(...mg); break; } if (it.bbox) g.push({ id, k: 'move', x: (it.bbox[0] + it.bbox[2]) / 2, y: (it.bbox[1] + it.bbox[3]) / 2 }); break; } // d3b/annot: yerel MLEADER
-      default: if (it.bbox) g.push({ id, k: 'move', x: (it.bbox[0] + it.bbox[2]) / 2, y: (it.bbox[1] + it.bbox[3]) / 2 });
-    }
-    for (const x of g) x.origin = [x.x, x.y];
-    return g;
-  }
-
-  allGrips() {
-    if (this.sel.size === 0 || this.sel.size > 30 || SEL.isSelecting(this)) return []; // "Nesneleri seçin" isteminde tutamaç yok (tık nesneyi seçer)
-    return [...this.sel].flatMap((id) => this.gripsOf(id));
-  }
-
-  gripAt(sx, sy) {
-    for (const g of this.allGrips()) {
-      const [x, y] = this.r.toScreen(g.x, g.y);
-      if (Math.abs(x - sx) <= 6 && Math.abs(y - sy) <= 6) return g;
-    }
-    return null;
-  }
-
-  applyGrip(g, [x, y]) {
-    const dx = x - g.x, dy = y - g.y;
-    if (g.k === 'move') { this.doc.transformIds(t('Tutamaç ile taşı'), [g.id], translate(dx, dy)); this.selectionChanged(); return; }
-    this.doc.modifyIds(t('Tutamaç düzenleme'), [g.id], (e) => {
-      const flip = e.extrusionDirection?.z < -0.5 ? -1 : 1;
-      if (g.k === 'start') { e.startPoint.x = x; e.startPoint.y = y; }
-      else if (g.k === 'end') { e.endPoint.x = x; e.endPoint.y = y; }
-      else if (g.k === 'radius') e.radius = Math.hypot(x - e.center.x * flip, y - e.center.y);
-      else if (/^m\d+$/.test(g.k)) stretchPolyGrip(e, g.k, [x * flip, y]);
-      else if (/^ml[vlt]/.test(g.k)) stretchGripEntity(e, g.k, [x, y]); // d3b/annot: yerel MLEADER
-      else if (g.k.startsWith('v')) { const v = e.vertices[+g.k.slice(1)]; v.x = x * flip; v.y = y; }
-    });
-    this.selectionChanged();
-  }
+  // ---------------- Tutamaçlar (grip): src/grips.js, src/griptool.js (Ü3.3) ----------------
+  gripsOf(id) { return GT.gripsOf(this, id); }
+  allGrips() { return GT.allGrips(this); }
+  gripAt(sx, sy, touch) { return GT.gripAt(this, sx, sy, touch); }
+  applyGrip(g, p) { return GT.applyGrip(this, g, p); }
 
   // ---------------- Komutlar ----------------
   run(cmdRaw) {
@@ -1079,6 +1038,7 @@ export class Editor {
 
   cancel(silent = false) {
     if (this.transStack?.length && !this._transRun && cancelTransparent(this, silent)) return true; // Ü1.3: Esc yalnız şeffaf komutu
+    if (!silent && !SEL.windowActive(this) && !this.drag?.lasso && GT.escape(this)) { this.drag = null; this.inputLock = null; this.r.request(); return true; } // Ü3.3: Esc önce tutamaç kipini bırakır, seçim kalır
     // Ü3.1: boşta açık seçim penceresinde ilk Esc yalnız pencereyi bırakır, seçim kalır (ikinci Esc temizler)
     if (SEL.dropWindow(this, { prompt: !silent }) && !silent && !SEL.isSelecting(this) && !this.tool) { this.r.request(); return true; }
     this.hoverCycle = null;
@@ -1247,18 +1207,7 @@ export class Editor {
     const d = this.drag;
     SEL.drawSelectionOverlay(ctx, r, this);
     // tutamaçlar
-    if (!this.ptTool) {
-      ctx.fillStyle = '#2f7cf6'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
-      for (const g of this.allGrips()) {
-        const [x, y] = r.toScreen(g.x, g.y);
-        if (g.mid) { ctx.fillRect(x - 4, y - 2.5, 8, 5); ctx.strokeRect(x - 4.5, y - 3, 9, 6); continue; } // parça orta tutamacı
-        ctx.fillRect(x - 4, y - 4, 8, 8); ctx.strokeRect(x - 4.5, y - 4.5, 9, 9);
-      }
-    }
-    if (d?.kind === 'grip') {
-      const [ox, oy] = r.toScreen(d.grip.x, d.grip.y), [cx, cy] = r.toScreen(this.cursor[0], this.cursor[1]);
-      ctx.strokeStyle = '#ffb020'; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(cx, cy); ctx.stroke(); ctx.setLineDash([]);
-    }
+    if (!this.ptTool || this.tool.name === 'gripmode') GT.drawGrips(ctx, r, this);
     // araç önizlemesi
     if (this.tool?.preview) {
       ctx.strokeStyle = '#ffb020'; ctx.fillStyle = '#ffb020'; ctx.lineWidth = 1.5;

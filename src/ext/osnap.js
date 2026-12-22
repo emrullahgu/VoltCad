@@ -1,16 +1,13 @@
 // Nesne yakalama eklentisi: PER, TAN, NEA, APPINT, EXT, PAR (sürekli ve tek seferlik), M2P/MTP, FROM, TT ve nokta
 // süzgeçleri (.X .Y .Z .XY .XZ .YZ), DSETTINGS penceresi (sekmeler + AutoSnap), Tab ile aday döngüsü,
-// Shift/Ctrl+sağ tık yakalama menüsü, AutoCAD benzeri işaretler ve tutamaç mod döngüsü
-// (sıcak tutamaçta Boşluk/Enter: ESNET → TAŞI → DÖNDÜR → ÖLÇEKLE → AYNALA).
-// Saf geometri: src/snaps.js ve src/gripedit.js. Çekirdek kancalar (editor.js): snapFilter, snapExtra, snapOverride,
-// drawSnapGlyph, inputHook, onGripClick. Bu dosya yüklenirken yalnız kayıt yapar; DOM'a çalışma anında dokunur.
+// Shift/Ctrl+sağ tık yakalama menüsü ve AutoCAD benzeri işaretler. (Tutamaç kipleri: src/griptool.js, Ü3.3.)
+// Saf geometri: src/snaps.js. Çekirdek kancalar (editor.js): snapFilter, snapExtra, snapOverride,
+// drawSnapGlyph, inputHook. Bu dosya yüklenirken yalnız kayıt yapar; DOM'a çalışma anında dokunur.
 import { registerCommand, registerAction, registerMenuItem, getHost } from '../ext-api.js';
-import { previewEntity, previewPrims, linePath, drawLabel } from '../editor.js';
-import { transformEntity } from '../document.js';
+import { linePath } from '../editor.js';
 import * as S from '../snaps.js';
 import { isSnapMenuClick } from '../platform.js';
-import { GRIP_MODE_NAMES, nextGripMode, gripModeOf, gripModeMatrix, stretchGripEntity } from '../gripedit.js';
-import { t, tn } from '../i18n.js';
+import { t } from '../i18n.js';
 import { SYSVARS } from '../sysvars.js';
 import { POLAR_INCS, POLARMODE_BITS, parseAddAng, formatAddAng, MAX_ADDANG } from '../tracking.js'; // Ü1.8
 
@@ -93,7 +90,6 @@ function init() {
   H.app.onDraftingChange = (...a) => { prevDraft?.(...a); savePrefs(ed); };
   ed.inputHook = (s) => inputHook(ed, s);
   H.app.openDraftingSettings = (tab) => openSettings(tab); // Ü1.8: durum düğmesi sağ tık menüsü
-  ed.onGripClick = (g) => startGripMode(H, g);
   // durum çubuğu + ertelenmiş noktanın canlı çözümü
   const prevCur = H.app.onCursor;
   H.app.onCursor = (c, snap) => {
@@ -658,106 +654,6 @@ async function osnapCmd(ed) {
   ed.osmode = m;
   setOsnapOn(H, true);
   ed.app.message(t('Sürekli yakalama: {v} (OSMODE {m})', { v: [...S.maskKinds(m)].map((k) => S.SNAP_ABBR[k]).join(', '), m }));
-}
-
-// ---------------- Tutamaç mod döngüsü ----------------
-const GRIP_ASK = { stretch: t('Esnetme noktası'), move: t('Taşıma noktası'), rotate: t('Dönme açısı (derece yazın veya nokta seçin)'), scale: t('Ölçek çarpanı (yazın veya nokta seçin)'), mirror: t('Ayna ekseninin ikinci noktası') };
-const GRIP_LABEL = { stretch: t('esnet'), move: t('taşı'), rotate: t('döndür'), scale: t('ölçekle'), mirror: t('aynala') };
-
-function startGripMode(H, g) {
-  const ed = H.editor, doc = ed.doc;
-  if (ed.tool || !ed.sel.has(g.id) || !doc.items.has(g.id)) return;
-  const ids = [...ed.sel].filter((id) => { const it = doc.items.get(id); return it && !doc.isLocked(it); });
-  if (!ids.length) return;
-  const gs = { mode: 'stretch', base: [g.x, g.y], copy: false, copies: 0, pickBase: false };
-  const moveSkip = new Set(ids);
-  const target = (p) => [g.x + p[0] - gs.base[0], g.y + p[1] - gs.base[1]];
-  const stretched = (p) => {
-    const it = doc.items.get(g.id);
-    if (!it) return null;
-    const e = structuredClone(it.e), q = target(p);
-    if (g.k === 'move') { transformEntity(e, [1, 0, 0, 1, q[0] - g.x, q[1] - g.y]); return e; }
-    return stretchGripEntity(e, g.k, q) ? e : null;
-  };
-  const upd = () => ed.setPrompt(t('** {v}{v2} ** {v3} [Baz nokta (B) / Kopya (C) / Çıkış (X)] — Boşluk/Enter: sonraki mod', { v: GRIP_MODE_NAMES[gs.mode], v2: gs.copy ? t(' (çoklu kopya)') : '', v3: gs.pickBase ? t('Baz noktası') : GRIP_ASK[gs.mode] }));
-  const exit = (msg) => { ed.finishTool(msg); ed.selectionChanged(); };
-  const apply = (p, opts) => {
-    if (gs.mode === 'stretch') {
-      if (!p) return;
-      if (gs.copy) {
-        const e = stretched(p);
-        if (!e) { ed.app.message(t('Bu noktayla esnetilemez'), true); return; }
-        delete e.handle;
-        doc.addEntities(t('Tutamaç: esnet (kopya)'), [e]); gs.copies++;
-        ed.app.message(t('{copies}. kopya oluşturuldu — Enter: bitir', { copies: gs.copies })); ed.r.request();
-        return;
-      }
-      ed.applyGrip(g, target(p));
-      exit(t('Tutamaç: esnetildi — geri almak için Ctrl+Z'));
-      return;
-    }
-    const M = gripModeMatrix(gs.mode, gs.base, p || gs.base, opts || {});
-    if (!M) { ed.app.message(t('Geçersiz nokta/değer (sıfır çarpan veya çakışık ayna ekseni)'), true); return; }
-    const label = t('Tutamaç: {v}', { v: GRIP_LABEL[gs.mode] });
-    if (gs.copy) {
-      doc.transformIds(`${label} (kopya)`, ids, M, true); gs.copies++;
-      ed.app.message(t('{copies}. kopya oluşturuldu — Enter: bitir', { copies: gs.copies })); ed.r.request();
-      return;
-    }
-    doc.transformIds(label, ids, M, false);
-    exit(tn('{n} nesne: {v} — geri almak için Ctrl+Z', ids.length, { v: GRIP_LABEL[gs.mode] }));
-  };
-  const tt = {
-    name: 'gripmode', prompt: '', pts: [],
-    base: () => (gs.pickBase ? null : gs.base),
-    get skipSnapIds() { return gs.mode === 'move' && !gs.copy ? moveSkip : null; },
-    onPoint(p) {
-      if (gs.pickBase) { gs.base = [p[0], p[1]]; gs.pickBase = false; upd(); return; }
-      apply(p, null);
-    },
-    onValue(s) {
-      const v = String(s).trim().toLocaleUpperCase('tr-TR');
-      if (v === 'B' || v === 'BAZ' || v === 'BASE') { gs.pickBase = true; upd(); return true; }
-      if (v === 'C' || v === 'K' || v === 'COPY' || v === 'KOPYA') { gs.copy = !gs.copy; upd(); return true; }
-      if (v === 'X' || v === 'EXIT' || v === 'ÇIKIŞ' || v === 'CIKIS') { exit(gs.copies ? t('{copies} kopya oluşturuldu', { copies: gs.copies }) : ''); return true; }
-      const m = gripModeOf(v);
-      if (m) { gs.mode = m; upd(); return true; }
-      if (!gs.pickBase && (gs.mode === 'rotate' || gs.mode === 'scale') && /^-?(\d+([.,]\d*)?|[.,]\d+)$/.test(v)) {
-        const n = +v.replace(',', '.');
-        if (!Number.isFinite(n)) return false;
-        apply(null, gs.mode === 'rotate' ? { angle: (n * Math.PI) / 180 } : { factor: n });
-        return true;
-      }
-      return false;
-    },
-    finish() { // Boşluk / Enter / sağ tık
-      if (gs.copy && gs.copies) { exit(t('{copies} kopya oluşturuldu', { copies: gs.copies })); return; }
-      gs.mode = nextGripMode(gs.mode); upd();
-    },
-    preview(ctx, r, c) {
-      ctx.save();
-      ctx.fillStyle = '#2f7cf6'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
-      for (const q of ed.allGrips()) { const [x, y] = r.toScreen(q.x, q.y); ctx.fillRect(x - 4, y - 4, 8, 8); ctx.strokeRect(x - 4.5, y - 4.5, 9, 9); }
-      const [hx, hy] = r.toScreen(g.x, g.y);
-      ctx.fillStyle = '#e5484d'; ctx.fillRect(hx - 5, hy - 5, 10, 10); ctx.strokeRect(hx - 5.5, hy - 5.5, 11, 11); // sıcak tutamaç
-      ctx.restore();
-      if (gs.pickBase) return;
-      ctx.save(); ctx.setLineDash([4, 3]); linePath(ctx, r, [gs.base, c]); ctx.restore();
-      if (gs.mode === 'stretch') { const e = stretched(c); if (e) previewEntity(ctx, r, ed, e); return; }
-      const M = gripModeMatrix(gs.mode, gs.base, c);
-      if (!M) return;
-      previewPrims(ctx, r, ed, ids, M);
-      const dx = c[0] - gs.base[0], dy = c[1] - gs.base[1];
-      if (gs.mode === 'rotate') drawLabel(ctx, r, c, `${H.fmt(((Math.atan2(dy, dx) * 180) / Math.PI + 360) % 360, 2)}°`);
-      else if (gs.mode === 'scale') drawLabel(ctx, r, c, `×${H.fmt(Math.hypot(dx, dy), 4)}`);
-      else if (gs.mode === 'move') drawLabel(ctx, r, c, `${H.fmt(Math.hypot(dx, dy))} ${ed.unitName()}`);
-    },
-  };
-  ed.cancel(true);
-  ed.tool = tt;
-  upd();
-  ed.app.onTool?.('gripmode');
-  ed.r.request();
 }
 
 /** Sınama erişimi (DOM'suz akışlar: geçersiz kılma, TT, nokta süzgeçleri, FROM/M2P) — uygulama kullanmaz */
