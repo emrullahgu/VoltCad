@@ -119,7 +119,7 @@ test('R2018: $HANDSEED bayt sayısı büyüyünce başlık bölümü bir bayt uz
   const s2 = new InplaceR2010(out);
   assert.equal(s2.handseedInfo.value, 0x10001);
   assert.equal(s2.doc.section('AcDb:Header').data.length, s.doc.section('AcDb:Header').data.length + 1);
-  const v = await quiet(() => verifyWithLibredwg(L, R2018, out, { added: [{ h, type: 'LINE', p1: { x: 0, y: 0, z: 0 }, p2: { x: 1, y: 1, z: 0 } }] }));
+  const v = await quiet(() => verifyWithLibredwg(L, R2018, out, { added: [{ h, type: 'LINE', p1: { x: 0, y: 0, z: 0 }, p2: { x: 1, y: 1, z: 0 }, layer: 0x10, color: 256 }] }));
   assert.ok(v.ok, v.problems.join('; '));
 });
 

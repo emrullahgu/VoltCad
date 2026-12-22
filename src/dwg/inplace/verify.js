@@ -3,8 +3,9 @@
 //   1) Kendi okuyucumuzla (kap düzeyi): CRC'ler / sayfa sağlamaları, değişmemesi gereken her nesne kaydı bayt bayt aynı,
 //      eklenenler var, silinenler yok, $HANDSEED beklenen değerde.
 //   2) LibreDWG ile (bağımsız okuyucu): ölümcül hata yok, hata kodu kaynakla aynı, nesne sayısı ve tür envanteri yalnız beklenen
-//      kadar farklı, kaynak varlık tutamaçları (silinenler hariç) duruyor, düzenlenmeyen varlıkların dökümü aynı, değiştirilen /
-//      eklenen LINE uç noktaları doğru.
+//      kadar farklı, kaynak varlık tutamaçları (silinenler hariç) duruyor, düzenlenmeyen varlıkların dökümü aynı, değiştirilen
+//      LINE'ın uç noktaları doğru ve diğer alanları kaynakla aynı, eklenen LINE'ın uç noktaları, katmanı ve rengi beklenen değerde.
+//      Dönüştürücü (lib.convert) kaynakta ya da çıktıda hata verirse içerik karşılaştırılamaz: doğrulama BAŞARISIZ sayılır.
 // Saf modül: LibreDWG örneği (lib, @mlightcad/libredwg-web) dışarıdan verilir. Testler: tests/dwg-inplace-prod.test.js
 import { rereadDwg } from '../pipeline.js';
 import { parseR2000, dwgVersionOf } from './r2000file.js';
@@ -20,23 +21,25 @@ const nearPt = (p, q) => !!p && !!q && near(+p.x || 0, +q.x || 0) && near(+p.y |
 /** LibreDWG convert çıktısında ACIS varlıklarının 'data' alanı WASM bellek adresidir (içerik değil): karşılaştırmada atlanır */
 const entKey = (e) => (e && /^(3DSOLID|REGION|BODY)$/.test(e.type) ? JSON.stringify({ ...e, data: undefined }) : JSON.stringify(e));
 
-/** LibreDWG ile oku → {inv, ents: Map(tutamaç → varlık; model/kâğıt uzayı + blok içi)} */
+/** LibreDWG ile oku → {inv, ents: Map(tutamaç → varlık; model/kâğıt uzayı + blok içi), layers: Map(tutamaç → katman adı), error: dönüştürme hatası | null} */
 export function libredwgSnapshot(lib, bytes) {
   const inv = rereadDwg(lib, bytes, 0);
-  const ents = new Map();
+  const ents = new Map(); const layers = new Map(); let error = null;
   if (!inv.fatal) {
     try {
       const ptr = lib.dwg_read_data(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), 0);
-      if (ptr) {
+      if (!ptr) error = 'dwg_read_data';
+      else {
         try {
           const db = lib.convert(ptr);
+          for (const l of db.tables?.LAYER?.entries || []) layers.set(String(l.handle).toUpperCase(), l.name);
           for (const e of db.entities || []) ents.set(String(e.handle).toUpperCase(), e);
           for (const b of db.tables?.BLOCK_RECORD?.entries || []) for (const e of b.entities || []) if (!ents.has(String(e.handle).toUpperCase())) ents.set(String(e.handle).toUpperCase(), e);
         } finally { lib.dwg_free(ptr); }
       }
-    } catch { /* dönüştürücü hatası: yalnız envanter */ }
+    } catch (err) { error = String(err?.message || err); }
   }
-  return { inv, ents };
+  return { inv, ents, layers, error };
 }
 
 /** İki envanter arasındaki tür sayısı farkları: {TÜR: fark} */
@@ -50,7 +53,7 @@ export function inventoryDelta(a, b) {
 }
 
 /**
- * Beklenen değişiklikler: {modified: [{h, type:'LINE', p1, p2}], added: [{h, type:'LINE', p1, p2}], removed: [h]}
+ * Beklenen değişiklikler: {modified: [{h, type:'LINE', p1, p2}], added: [{h, type:'LINE', p1, p2, layer: katman tutamacı, color}], removed: [h]}
  * @returns {{ok, problems: string[], delta, objects}}
  */
 export function verifyWithLibredwg(lib, srcBytes, outBytes, expect, { srcSnap = null } = {}) {
@@ -60,6 +63,7 @@ export function verifyWithLibredwg(lib, srcBytes, outBytes, expect, { srcSnap = 
   const got = libredwgSnapshot(lib, outBytes);
   if (ref.inv.fatal) { P(N_('Kaynak DWG LibreDWG ile okunamıyor; doğrulama yapılamaz')); return { ok: false, problems }; }
   if (got.inv.fatal) { P(N_('Yazılan DWG LibreDWG ile okunamadı (kod {code})'), { code: got.inv.error | 0 }); return { ok: false, problems }; }
+  if (ref.error || got.error) { P(N_('LibreDWG varlık dökümü alınamadı; doğrulama yapılamaz: {msg}'), { msg: ref.error || got.error }); return { ok: false, problems }; }
   if ((got.inv.error | 0) !== (ref.inv.error | 0)) P(N_('LibreDWG hata kodu değişti: {a} → {b}'), { a: ref.inv.error | 0, b: got.inv.error | 0 });
   const added = expect.added || [], removed = expect.removed || [], modified = expect.modified || [];
   const objects = got.inv.numObjects;
@@ -85,6 +89,14 @@ export function verifyWithLibredwg(lib, srcBytes, outBytes, expect, { srcSnap = 
     const e = got.ents.get(h);
     if (m.type === 'LINE' && !(e && nearPt(e.startPoint, m.p1) && nearPt(e.endPoint, m.p2))) P(N_('LINE {h} uç noktaları beklenen değerde değil'), { h });
   }
+  for (const a of added) {
+    const e = got.ents.get(hx(a.h)); if (!e) continue; // okunamadı: yukarıda bildirildi
+    const name = ref.layers.get(hx(a.layer || 0));
+    if (name == null || e.layer !== name) P(N_('Eklenen {h} beklenen katmanda değil: {got} (beklenen {exp})'), { h: hx(a.h), got: e.layer ?? '?', exp: name ?? '?' });
+    if (e.colorIndex !== (a.color ?? 256)) P(N_('Eklenen {h} beklenen renkte değil: {got} (beklenen {exp})'), { h: hx(a.h), got: e.colorIndex ?? '?', exp: a.color ?? 256 });
+  }
+  const rest = (e) => entKey({ ...e, startPoint: undefined, endPoint: undefined });
+  for (const m of modified) { const a = ref.ents.get(hx(m.h)), b = got.ents.get(hx(m.h)); if (a && b && rest(a) !== rest(b)) P(N_('Değiştirilen {h} varlığının uç noktaları dışındaki verisi de değişti'), { h: hx(m.h) }); }
   let diff = 0;
   for (const [h, e] of ref.ents) {
     if (touched.has(h) || rm.has(h)) continue;

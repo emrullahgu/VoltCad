@@ -156,3 +156,36 @@ test('6: AuxHeader\'daki $HANDSEED kopyası bulunamazsa ekleme reddedilir (bayat
   const r = await quiet(() => saveInplace(bad, [{ op: 'add', type: 'LINE', p1: { x: 0, y: 0 }, p2: { x: 1, y: 1 }, layer: 0x10 }], { lib: L }));
   assert.equal(r.ok, false); assert.equal(r.bytes, undefined); assert.match(r.reason, /AuxHeader/);
 });
+
+// ---------------------------------------------------------------- 8) LibreDWG denetimi
+test('8: LibreDWG dönüştürücüsü hata verirse (kaynak ya da çıktı) doğrulama başarısızdır', async () => {
+  const L = await getLib();
+  for (const failAt of [2, 4]) { // her okuma convert'i iki kez çağırır (envanter + varlık dökümü): 2 kaynağın, 4 çıktının dökümü
+    let n = 0;
+    const bad = new Proxy(L, { get(t, k) { if (k === 'convert') return (p) => { if (++n === failAt) throw new Error('convert bozuk'); return t.convert(p); }; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; } });
+    const r = await quiet(() => saveInplace(R2018, [{ op: 'delete', h: 0x177 }], { lib: bad }));
+    assert.equal(r.ok, false); assert.equal(r.bytes, undefined); assert.match(r.problems.join(), /convert bozuk/);
+  }
+});
+
+test('8: eklenen LINE\'ın katmanı ve rengi de denetlenir; modify yalnız uç noktayı değiştirmiş olmalı', async () => {
+  const L = await getLib();
+  for (const bytes of [R2018, R2000]) {
+    const add = { op: 'add', type: 'LINE', p1: { x: 0, y: 0 }, p2: { x: 1, y: 1 }, layer: 0x89, color: 3 };
+    const b = buildInplace(bytes, [add]); const ref = await quiet(() => libredwgSnapshot(L, bytes));
+    const v = (exp) => quiet(() => verifyWithLibredwg(L, bytes, b.bytes, { added: [{ ...b.expect.added[0], ...exp }] }, { srcSnap: ref }));
+    const ok = await v({}); assert.ok(ok.ok, ok.problems.join('; '));
+    assert.match((await v({ layer: 0x10 })).problems.join(), /beklenen katmanda değil/);
+    assert.match((await v({ color: 256 })).problems.join(), /beklenen renkte değil/);
+    const m = buildInplace(bytes, [{ op: 'modify', type: 'LINE', h: 0x8B, p1: { x: 1, y: 2 }, p2: { x: 3, y: 4 } }]);
+    const src = { ...ref, ents: new Map(ref.ents) }; src.ents.set('8B', { ...ref.ents.get('8B'), layer: 'başka' });
+    const w = await quiet(() => verifyWithLibredwg(L, bytes, m.bytes, m.expect, { srcSnap: src }));
+    assert.match(w.problems.join(), /uç noktaları dışındaki/);
+  }
+});
+
+test('8: katman yerine başka nesnenin tutamacı verilirse ekleme reddedilir (R2000 ve R2018)', () => {
+  for (const [C, bytes] of [[InplaceR2010, R2018], [InplaceR2000, R2000]]) {
+    for (const layer of [0x8B, 0x1F, 0xFFFFFF]) assert.throws(() => new C(bytes).addLine({ x: 0, y: 0, z: 0 }, { x: 1, y: 1, z: 0 }, { layer }), /Katman tutamacı/);
+  }
+});

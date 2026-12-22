@@ -41,11 +41,12 @@ export function buildInplace(srcBytes, ops) {
       } else if (op.op === 'add') {
         if (op.type !== 'LINE') throw new Error(interpolate(N_('Desteklenmeyen ekleme: {type}'), { type: op.type }));
         const color = op.color == null ? 256 : op.color;
+        if (!op.layer) throw new Error(N_('Katman tutamacı belirlenemedi')); // sessiz varsayılan katman yok
         const h = s instanceof InplaceR2000
-          ? s.addLine(pt(op.p1), pt(op.p2), { layer: op.layer || 0, color })
-          : s.addLine(pt(op.p1), pt(op.p2), { layer: op.layer || 0, color });
+          ? s.addLine(pt(op.p1), pt(op.p2), { layer: op.layer, color })
+          : s.addLine(pt(op.p1), pt(op.p2), { layer: op.layer, color });
         added.push({ index, h });
-        expect.added.push({ h, type: 'LINE', p1: pt(op.p1), p2: pt(op.p2) });
+        expect.added.push({ h, type: 'LINE', p1: pt(op.p1), p2: pt(op.p2), layer: op.layer, color });
       } else if (op.op === 'delete') {
         if (s instanceof InplaceR2000) {
           const i = s.open(op.h);
