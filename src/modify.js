@@ -1,4 +1,5 @@
 // Geometrik düzenleme işlemleri: kırp (TRIM), uzat (EXTEND), öteleme (OFFSET), parçala (EXPLODE), birleştir/yuvarlat (FILLET)
+import { explodeProxy } from './proxy/explode.js'; // Ü2.7
 import { tameAngle } from './angle.js'; // Ü7
 import { bulgePts, mul, translate, rotate, scale, I, tess, newTessPass, TESS_LIMITS } from './geometry.js';
 import { transformEntity, normalizeOcs } from './document.js';
@@ -406,6 +407,7 @@ const KEEP_WHOLE = new Set(['OLE2FRAME', 'OLEFRAME', 'IMAGE', 'WIPEOUT']);
 export function explodeEntity(doc, e) {
   const xp = EXT.exploders?.[e?.type]; // eklenti türleri (ext-api registerExploder, ör. yerel REGION)
   if (xp) { const r = xp(doc, e); if (r) return r; }
+  if (e?._pass?.raw && !xp) return explodeProxy(doc, e); // Ü2.7: özel sınıflı ham varlık — kendi grafiğinden (izin bayraklarıyla)
   const props = (x) => ({ ...x });
   if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') {
     const P = piecesOf(e);

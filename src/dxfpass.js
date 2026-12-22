@@ -21,6 +21,8 @@ import { acdsRecord } from './acis/decrypt.js'; // d3c/acis3d: R2013+ DXF ACIS (
 import { OLE_TYPES, transformRawOle } from './ole.js'; // u2-1-ole: taşınan OLE2FRAME bloğa sarılmadan yazılır
 import { isProxyType, proxyClassId, classKey, graphicsBytes, graphicNames, ltypeOrder, recodeBody } from './proxy/data.js'; // Ü2.7
 import { decodeMetafile } from './proxy/metafile.js';
+import { proxyEntities } from './proxy/display.js';
+import { customInfo } from './proxy/custom.js';
 
 export const PASS_VERSION = 1;
 export const passOptions = { enabled: true };
@@ -797,9 +799,15 @@ function writeWrapped(e, owner, w, st) {
   for (const g of xdataGroups(p.xd)) { const app = String(g[0][1]).trim(); if (app && up(app) !== 'VOLTCAD') st.apps.set(up(app), app); }
   for (const [t, c] of Object.entries(p.cls || {})) if (t === e.type) st.classes.set(t, c);
   reserveProxyClasses(p.pcls, st);
+  writeBlockRef(e, owner, w, st, [inner], e._xf);
+  st.stats.wrapped++;
+  return true;
+}
+/** Anonim blok + INSERT (m: benzerlik matrisi) */
+function writeBlockRef(e, owner, w, st, ents, m) {
   const name = anonName(w, st);
-  w.addBlock(name, [inner]);
-  const ins = matrixToInsert(e._xf);
+  w.addBlock(name, ents);
+  const ins = matrixToInsert(m);
   const o = w.out, R2D = 180 / Math.PI;
   w.common('INSERT', e, owner, 'AcDbBlockReference');
   o.s(2, name); o.pt(10, ins.insertionPoint);
@@ -807,8 +815,6 @@ function writeWrapped(e, owner, w, st) {
   if (Math.abs(ins.yScale - 1) > 1e-12) o.f(42, ins.yScale);
   if (Math.abs(ins.zScale - 1) > 1e-12) o.f(43, ins.zScale);
   if (Math.abs(ins.rotation) > 1e-12) o.f(50, ins.rotation * R2D);
-  st.stats.wrapped++;
-  return true;
 }
 
 /**
@@ -824,6 +830,10 @@ export function writePassEntity(e, owner, w) {
   const isRaw = !!(p.raw || p.sat);
   const arr = w.out.a, start = arr.length;
   if (isRaw && (p.noData || (p.raw && !rawHasData(e.type, p.raw)) || (p.sat && !p.raw && !satBody(e.type, p.sat)))) { st.stats.skipped++; st.stats.skippedTypes[e.type] = (st.stats.skippedTypes[e.type] || 0) + 1; return true; }
+  if (p.raw && w.opts?.proxyBlock && customInfo(e)) { // Ü2.7: DWG R2000 — özel nesne yerine grafiği (grafik yoksa ham kayıt: yazıcı atlar, rapora geçer)
+    const list = proxyEntities(e, w.doc?.textStyles || null);
+    if (list?.length) { writeBlockRef(e, owner, w, st, list.map((x) => structuredClone(x)), e._xf || [1, 0, 0, 1, 0, 0]); st.stats.proxyBlocks = (st.stats.proxyBlocks || 0) + 1; return true; }
+  }
   // u2-1-ole: taşınan OLE2FRAME bloğa sarılmaz: 10/11 ve ikili başlıktaki köşeler dönüştürülür (AutoCAD'de doğrudan OLE kalır)
   const moved = isRaw && e._xf && p.raw && OLE_TYPES.has(e.type) ? transformRawOle(p.raw, e._xf) : null;
   const wrapped = isRaw && e._xf && !moved;
