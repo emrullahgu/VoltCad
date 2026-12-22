@@ -95,24 +95,27 @@ export function plotStyleFor(name, setup = null) {
  * Dönüş {doc (çizilecek belge), opts, layout (plotLayout çıktısı), win, area, note}
  */
 export function pdfOptions(doc, setup, ctx = {}) {
-  const isLay = setup.area === 'layout' && ctx.layout;
-  const { win, area, note } = plotWindow(isLay ? ctx.layout.paperDoc : doc, setup, ctx);
-  const unitMm = (isLay ? ctx.layoutUnitMm : ctx.unitMm) || 1; // pafta: kâğıt belgesinin birimi
+  // paftadayken her alan (Tümü / Ekran / Pencere / Sınırlar) kâğıt alanında ölçülür ve pencereler birlikte çizilir (AutoCAD)
+  const inLay = !!ctx.layout;
+  const isLay = inLay && setup.area === 'layout';
+  const drawDoc = inLay ? ctx.layout.paperDoc : doc;
+  const { win, area, note } = plotWindow(drawDoc, setup, ctx);
+  const unitMm = (inLay ? ctx.layoutUnitMm : ctx.unitMm) || 1; // pafta: kâğıt belgesinin birimi
   const lay = plotLayout(setup, win, unitMm);
   const paper = paperById(setup.paper, setup.custom) || paperById('A3');
   const st = plotStyleFor(setup.styleTable, setup);
-  const showTitle = setup.titleBlock && !isLay;
+  const showTitle = setup.titleBlock && !inLay;
   const opts = {
     window: win, paper: paper.id, paperSize: [paper.w, paper.h], landscape: setup.landscape, upsideDown: setup.upsideDown,
     scaleN: setup.scale === 'fit' ? null : setup.scale, fitPad: isLay ? 0 : setup.fitPad,
-    margins: plotMargins(setup), noFrame: !setup.frame || !!isLay, center: setup.center, offset: setup.offset,
+    margins: plotMargins(setup), noFrame: !setup.frame || isLay, center: setup.center, offset: setup.offset,
     mono: st.colorMode === 'mono', colorMode: st.colorMode, plotStyle: st.plotStyle, lineMm: setup.lineMm, useLw: setup.plotLw,
     lwScale: lay.lwFactor,
-    layout: isLay ? { viewports: ctx.layout.viewports, modelDoc: ctx.modelDoc || doc } : null,
+    layout: inLay ? { viewports: ctx.layout.viewports, modelDoc: ctx.modelDoc || doc } : null, paperLast: inLay && setup.paperspaceLast,
     title: showTitle ? { project: setup.title.project, drawing: setup.title.drawing, author: setup.title.author, date: ctx.title?.date || '' } : null,
   };
   if (isLay && !opts.margins.some((v) => v > 0)) opts.margin = 0;
-  return { doc: isLay ? ctx.layout.paperDoc : doc, opts, layout: lay, win, area, note, styleMissing: !!st.missing };
+  return { doc: drawDoc, opts, layout: lay, win, area, note, styleMissing: !!st.missing };
 }
 
 /** Çıktı dosyası adı: <çizim>_<kâğıt>_<ölçek>.<uzantı> (dosya sisteminde güvenli) */

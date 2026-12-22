@@ -80,6 +80,7 @@ export function grayOf(hex) {
  * @param {'color'|'mono'|'gray'} [o.colorMode] renk kipi (o.mono = 'mono')
  * @param {(p, ctx) => ({color?, lw?}|null)} [o.plotStyle] çizim stili kancası (Ü4.4 CTB/STB)
  * @param {boolean} [o.plotHidden] true: NoPlot/Defpoints katmanları da çizilir (yalnız tanı amaçlı)
+ * @param {boolean} [o.paperLast] pafta: kâğıt alanı nesneleri pencerelerden SONRA çizilir
  * @returns {Promise<{bytes:Uint8Array, scaleText:string}>}
  */
 async function pageContent(doc, o) {
@@ -208,7 +209,7 @@ async function pageContent(doc, o) {
     }
   }
   };
-  drawDoc(doc);
+  if (!o.paperLast) drawDoc(doc);
   // pafta (layout): model pencereleri kırpılarak ölçekli çizilir
   for (const vp of o.layout?.viewports || []) {
     const vs = vp.height / vp.viewHeight;
@@ -232,6 +233,7 @@ async function pageContent(doc, o) {
     ({ X, Y, k, inWin } = save);
     ltk = null;
   }
+  if (o.paperLast) drawDoc(doc); // Ü4.3: "kâğıt alanını en son çiz"
   ops.push('Q');
   sty = null;
   // çerçeve + antet
