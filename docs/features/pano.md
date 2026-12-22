@@ -18,7 +18,8 @@ Komutlar sağ tık menüsündeki **Pano** alt menüsünde de vardır. macOS'ta C
 - Pano başka çizim açılınca silinmez. Nesneler başka bir VoltCAD penceresine ya da tarayıcı sekmesine de yapıştırılabilir.
 - Nesnelerin kullandığı katman, çizgi tipi, yazı stili ve bloklar da gelir. Çizimde aynı adlı tanım varsa **çizimdeki** kullanılır; blok içeriği farklıysa ileti bunu söyler.
 - Çizim birimleri (INSUNITS) farklıysa nesneler ölçeklenir (ör. metreden milimetreye ×1000). Biri birimsizse ölçeklenmez.
-- Yapıştırma tek geri alma adımıdır. Geri alınca eklenen katman ve blok tanımları kalır; `PURGE` temizler.
+- Yapıştırma tek geri alma adımıdır. Geri alınca yapıştırmayla gelen katman, blok, çizgi tipi ve yazı stili tanımları da silinir; bu arada başka yerde (ör. bir paftada) kullanılan tanım kalır. Yineleme tanımları geri koyar.
+- Betikte, makroda ve LISP `(command …)` içinde sonraki komut, pano okunup yapıştırma bitince çalışır.
 - Panoda düz metin varken çizimde Ctrl+V çok satırlı yazı (MTEXT) ekler. İmleç komut satırındaysa ya da bir komut sürüyorsa metin çizime eklenmez.
 - Komut satırında, bir panelde ya da pencerede yazı seçiliyse Ctrl+C o yazıyı kopyalar.
 - İnceleme modunda kopyalama çalışır, kesme ve yapıştırma çalışmaz.
@@ -29,6 +30,7 @@ Seçili bir nesnenin üstünde (tutamaçta değil) basıp sürükleyin:
 
 - **Sol düğme:** taşır. Bırakırken **Ctrl** (macOS: ⌘) basılıysa kopyalar.
 - **Sağ düğme:** bırakınca menü açılır: **Buraya taşı**, **Buraya kopyala**, **Blok olarak yapıştır**, **İptal**.
+- Sağ düğme sürüklenmeden bırakılırsa her zamanki sağ tıktır. Süreye bağlı sağ tık açıksa (`SHORTCUTMENU` 16) menü, `SHORTCUTMENUDURATION` dolunca düğme basılıyken açılır.
 - **Esc** ya da tuval dışına bırakmak iptal eder. Seçim kalır.
 
 Seçili olmayan nesneden ya da boş yerden başlayan sürükleme eskisi gibi seçim penceresidir. Dokunmatikte sürükleme kaydırmadır.
@@ -49,4 +51,7 @@ Seçili olmayan nesneden ya da boş yerden başlayan sürükleme eskisi gibi se�
 - Masaüstünde `clipboard-read` izni kapalı kalır (docs/features/security.md). `desktop.call('clipboard', 'read')` yalnız VoltCAD biçimindeki metni döndürür; panodaki başka içerik için `null` gelir.
 - `decodeClip` girdiyi güvenilmez sayar: tür ve ad denetimi yapar, `__proto__` benzeri anahtarları ve `data:image/` olmayan resim adreslerini atar.
 - `planPaste` belgeyi değiştirmez; önizleme bu plandan çizilir. `commitPaste` ve `commitPasteBlock` planı uygular. Yapıştırılan nesneler yeni UID ve tutamaç alır; ilişkili ölçü ve tarama panodaki nesnelerin kopyalarına bağlanır, dışarıdaki nesneye olan bağ kopar.
+- Anonim bloklar (`*U1`, `*D3`…) baz noktası ve içerikle karşılaştırılır; aynısı çizimde başka adla varsa o kullanılır, yeniden yapıştırma kopya biriktirmez.
+- Eklenen tablo kayıtları `doc.commit` kancalarıyla (`installTables`) geri alınır ve yinelenir. Tabloları paylaşan belgeler `opts.docs()` ile verilir.
+- Pano okunurken aracın `busy` alanı `true` olur; `driveCommand` (`src/ext/actrec.js`) bu sürede belirteç vermez. Eşzamansız hazırlanan başka araçlar da bunu kullanabilir.
 - Sürükle-bırak bir işaretçi süzgecidir (`registerPointerFilter`, `dragFilter`).

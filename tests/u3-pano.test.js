@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { CadDocument } from '../src/document.js';
 import { Editor } from '../src/editor.js';
-import { setHost } from '../src/ext-api.js';
+import { setHost, setSysvar } from '../src/ext-api.js';
 import { buildClip, encodeClip, decodeClip, isClipText, planPaste, commitPaste, commitPasteBlock, plainToMText, pasteBlockName } from '../src/clipboard/clip.js';
 import '../src/ext/clipboard.js';
 
@@ -97,6 +97,79 @@ test('ad çakışması: hedefteki katman ve blok korunur (harf duyarsız); anoni
   assert.equal(B.blocks.get('*U1').entities[0].endPoint.x, 4);
 });
 
+test('anonim blok: baz noktası farklıysa aynı sayılmaz; adlı blokta fark bildirilir', () => {
+  const A = new CadDocument(), B = new CadDocument();
+  const def = (name, x) => ({ name, basePoint: { x, y: 0, z: 0 }, entities: [line(0, 0, 3, 3)] });
+  A.blocks.set('*U1', def('*U1', 3)); B.blocks.set('*U1', def('*U1', 0));
+  A.blocks.set('K', def('K', 3)); B.blocks.set('K', def('K', 0));
+  A.blocks.set('*U2', def('*U2', 0)); B.blocks.set('*U2', { ...def('*U2', 0), basePoint: undefined }); // eksik baz = 0,0
+  const ids = A.addEntities('x', [insert('*U1', 0, 0), insert('K', 0, 0), insert('*U2', 0, 0)]);
+  const plan = planPaste(B, over(buildClip(A, ids)));
+  assert.deepEqual(plan.kept, ['K']);
+  const [u] = commitPaste(B, plan, [0, 0], 'x');
+  assert.deepEqual(B.items.get(u).bbox, A.items.get(ids[0]).bbox);
+  assert.deepEqual(B.items.get(u).bbox, [-3, 0, 0, 3]);
+  assert.equal(ents(B)[2].name, '*U2');
+});
+
+test('aynı pano yeniden yapıştırılınca anonim blok çoğalmaz (katman adı, ad çakışması, iç içe)', () => {
+  const A = new CadDocument(), B = new CadDocument();
+  A.addLayer('duvar', '#ff0000'); B.addLayer('DUVAR', '#00ff00');
+  A.blocks.set('*U1', { name: '*U1', basePoint: { x: 0, y: 0, z: 0 }, entities: [line(0, 0, 3, 3, { layer: 'duvar' }), line(0, 0, 1, 1, { layer: undefined })] });
+  A.blocks.set('*U2', { name: '*U2', basePoint: { x: 0, y: 0, z: 0 }, entities: [insert('*U1', 1, 1, { attribs: [{ type: 'ATTRIB', layer: 'duvar', tag: 'T', text: 'a' }] })] });
+  const clip = over(buildClip(A, A.addEntities('x', [insert('*U2', 0, 0), insert('*U1', 9, 0)])));
+  const paste = (D) => commitPaste(D, planPaste(D, clip), [0, 0], 'x').map((id) => D.items.get(id).e.name);
+  assert.deepEqual([paste(B), paste(B), paste(B)], [['*U2', '*U1'], ['*U2', '*U1'], ['*U2', '*U1']]);
+  assert.equal(B.blocks.size, 2);
+  const C = new CadDocument(); // *U1 ve *U2 başka içerikle dolu
+  for (const n of ['*U1', '*U2']) C.blocks.set(n, { name: n, basePoint: { x: 0, y: 0, z: 0 }, entities: [line(0, 0, 50, 50)] });
+  const first = paste(C);
+  assert.ok(first.every((n) => !['*U1', '*U2'].includes(n)));
+  assert.deepEqual(paste(C), first); assert.deepEqual(paste(C), first);
+  assert.equal(C.blocks.size, 4);
+  assert.equal(C.blocks.get(first[0]).entities[0].name, first[1], 'iç içe başvuru yeni ada bağlı');
+});
+
+test('geri al yapıştırmanın eklediği tanımları siler, yinele geri koyar (arada PURGE olsa da)', () => {
+  const A = new CadDocument(), B = new CadDocument();
+  A.addLayer('Duvar', '#ff0000', { lt: 'OZEL' }); A.addLayer('Ortak', '#0000ff'); B.addLayer('Ortak', '#00ff00');
+  A.ltypes.set('OZEL', { name: 'OZEL', pattern: [1, -1], total: 2 });
+  A.textStyles.set('BASLIK', { name: 'BASLIK' });
+  A.blocks.set('IC', { name: 'IC', basePoint: { x: 0, y: 0, z: 0 }, entities: [line(0, 0, 1, 1, { layer: 'Duvar' })] });
+  A.blocks.set('BB', { name: 'BB', basePoint: { x: 0, y: 0, z: 0 }, entities: [insert('IC', 0, 0, { layer: 'Ortak' })] });
+  const clip = over(buildClip(A, A.addEntities('x', [insert('BB', 5, 5, { layer: 'Duvar' }), { type: 'TEXT', layer: 'Ortak', text: 'a', startPoint: { x: 5, y: 5 }, textHeight: 1, rotation: 0, styleName: 'BASLIK' }])));
+  const tables = (d) => JSON.stringify([[...d.layers.keys()].sort(), [...d.blocks.keys()].sort(), [...d.ltypes.keys()].sort(), [...d.textStyles.keys()].sort()]);
+  const t0 = tables(B);
+  const [id] = commitPaste(B, planPaste(B, clip), [0, 0], 'x');
+  const t1 = tables(B), box = B.items.get(id).bbox, n = B.items.get(id).prims.length;
+  assert.notEqual(t1, t0); assert.ok(n);
+  assert.ok(B.undoStack.at(-1).hooks.bytes > 0, 'tanımlar geri alma belleğine sayılır');
+  for (let i = 0; i < 2; i++) {
+    B.undo(); assert.equal(tables(B), t0);
+    B.redo(); assert.equal(tables(B), t1);
+    assert.equal(B.items.get(id).prims.length, n); assert.deepEqual(B.items.get(id).bbox, box);
+    assert.equal(B.layers.get('Duvar').color, '#ff0000', 'yinelemede beyaz boş katman kalmaz'); assert.equal(B.layers.get('Duvar').lt, 'OZEL');
+    assert.equal(B.layers.get('Ortak').color, '#00ff00');
+  }
+  // tanım eklemeyen yapıştırma tabloya dokunmaz
+  commitPaste(B, planPaste(B, clip), [9, 9], 'x'); assert.equal(B.undoStack.at(-1).hooks, null);
+  B.undo(); assert.equal(tables(B), t1);
+});
+
+test('geri al: başka belgede (pafta) ya da sonradan tanımlanan blokta kullanılan tanım silinmez', () => {
+  const A = new CadDocument(), B = new CadDocument();
+  A.addLayer('Duvar', '#ff0000'); A.addLayer('Tek', '#ff00ff');
+  A.blocks.set('IC', { name: 'IC', basePoint: { x: 0, y: 0, z: 0 }, entities: [line(0, 0, 1, 1, { layer: 'Duvar' })] });
+  A.blocks.set('BB', { name: 'BB', basePoint: { x: 0, y: 0, z: 0 }, entities: [insert('IC', 0, 0)] });
+  const clip = over(buildClip(A, A.addEntities('x', [insert('BB', 5, 5), line(0, 0, 1, 1, { layer: 'Tek' })])));
+  const docs = () => [B, { entities: [insert('IC', 0, 0)] }];
+  commitPaste(B, planPaste(B, clip), [0, 0], 'x', { docs });
+  B.undo();
+  assert.deepEqual([...B.blocks.keys()], ['IC']); assert.ok(B.layers.has('Duvar'), 'kalan bloğun katmanı'); assert.ok(!B.layers.has('Tek'));
+  B.redo();
+  assert.deepEqual([...B.blocks.keys()].sort(), ['BB', 'IC']); assert.ok(B.layers.has('Tek'));
+});
+
 test('birimler farklıysa nesneler INSUNITS oranında ölçeklenir; birimsizde ölçek yok', () => {
   const A = new CadDocument(), B = new CadDocument();
   A.units = 6; B.units = 4; // m → mm
@@ -183,6 +256,22 @@ test('COPYBASE: seçim varken baz noktası; seçim yokken önce baz, sonra seçi
   assert.deepEqual(ents(doc)[2].startPoint, { x: 0, y: 5 });
 });
 
+test('PASTECLIP / PASTEBLOCK → U → REDO: katman listesi yenilenir, geçerli katman düşerse 0 olur', async () => {
+  const { ed, doc, app } = mkEditor();
+  let n = 0; app.onLayers = () => { n++; };
+  const A = new CadDocument(); A.addLayer('Duvar', '#ff0000');
+  const src = mkEditor(A); src.ed.sel.add(A.addEntities('x', [line(0, 0, 1, 1, { layer: 'Duvar' })])[0]); src.ed.run('COPYCLIP');
+  setHost({ app, editor: ed, renderer: app.renderer, doc, modelDoc: doc });
+  ed.run('PASTECLIP'); await tick(); ed.input('5,5');
+  assert.equal(n, 1); ed.currentLayer = 'Duvar';
+  ed.run('U'); assert.ok(!doc.layers.has('Duvar')); assert.equal(ed.currentLayer, '0'); assert.equal(n, 2);
+  ed.run('REDO'); assert.equal(doc.layers.get('Duvar').color, '#ff0000'); assert.equal(n, 3);
+  ed.run('U'); ed.run('PASTEBLOCK'); await tick(); ed.input('5,5');
+  const [name] = doc.blocks.keys(); assert.match(name, /^A\$C/);
+  ed.run('U'); assert.equal(doc.blocks.size, 0);
+  ed.run('REDO'); assert.ok(doc.blocks.has(name)); assert.deepEqual(doc.items.get(doc.order[0]).bbox, [5, 5, 6, 6]);
+});
+
 // ------------------------------------------------------------------ sürükle-bırak
 const ev = (type, x, y, o = {}) => ({ type, pointerId: 1, pointerType: 'mouse', button: 0, clientX: x, clientY: y, preventDefault() {}, ...o });
 const { pointerFiltered } = await import('../src/ext-api.js');
@@ -226,6 +315,28 @@ test('sağ düğmeyle sürükleme menü açar: taşı, kopyala, blok; sürüklem
   pick('drop:move'); assert.equal(doc.items.get(a).e.startPoint.y, 160);
   assert.equal(menus.at(-1).find((x) => x.id === 'drop:orig').disabled, true);
   assert.equal(ctx, 1);
+});
+
+test('süreye bağlı sağ tık (SHORTCUTMENU 16): seçili nesne üstünde menü düğme basılıyken açılır', async () => {
+  const { ed, doc, app, menus } = mkEditor();
+  const [a] = doc.addEntities('x', [line(100, 100, 200, 100)]);
+  let ctx = 0, enters = 0; app.canvasMenu = () => { ctx++; return true; }; ed.enter = () => { enters++; };
+  const R = { button: 2 }, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  setSysvar('SHORTCUTMENU', 27); setSysvar('SHORTCUTMENUDURATION', 100);
+  try {
+    ed.sel.add(a);
+    P.down(ed, ev('down', 130, 100, R)); assert.equal(ctx, 0);
+    await wait(160); assert.equal(ctx, 1, 'basılıyken');
+    P.up(ed, ev('up', 130, 100, R)); assert.deepEqual([ctx, enters], [1, 0], 'bırakınca ikinci eylem yok');
+    // kısa basış: Enter; zamanlayıcı kalmaz
+    P.down(ed, ev('down', 130, 100, R)); P.up(ed, ev('up', 130, 100, R)); assert.deepEqual([ctx, enters], [1, 1]);
+    // sürükleme zamanlayıcıyı iptal eder
+    P.down(ed, ev('down', 130, 100, R)); P.move(ed, ev('move', 150, 100, R)); await wait(160); assert.equal(ctx, 1);
+    P.up(ed, ev('up', 150, 120, R)); assert.equal(menus.length, 1); assert.ok(menus[0].some((x) => x.id === 'drop:move'));
+    // işaretçi iptali
+    P.down(ed, ev('down', 130, 100, R)); pointerFiltered('cancel', ev('cancel', 130, 100, R), ed); await wait(160);
+    assert.deepEqual([ctx, enters], [1, 1]);
+  } finally { setSysvar('SHORTCUTMENU', 11); setSysvar('SHORTCUTMENUDURATION', 250); }
 });
 
 // ------------------------------------------------------------------ Electron

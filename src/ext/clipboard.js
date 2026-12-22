@@ -7,7 +7,8 @@
 //     satırı (electron/ipc/clipboard.cjs) ve özel MIME'ı taşımayan programlar içindir.
 //   * Menü ve komut satırı: yazma execCommand('copy') ile aynı olaydan; okuma masaüstünde IPC, web'de
 //     navigator.clipboard.readText (tarayıcı izin sorabilir). İzin yoksa bu penceredeki son içerik kullanılır.
-import { registerCommand, registerAction, registerTool, registerInit, registerPointerFilter, registerMenuItem, getHost } from '../ext-api.js';
+import { registerCommand, registerAction, registerTool, registerInit, registerPointerFilter, registerMenuItem, getHost, getSysvar } from '../ext-api.js';
+import { rightClickAction, SHORTCUTMENU_DEFAULT, SHORTCUTMENUDURATION_DEFAULT } from '../cmdkeys.js';
 import { promptTool, prompt } from '../prompt.js';
 import { translate, apply, tess } from '../geometry.js';
 import { isMod, isModClick, isSecondaryClick } from '../platform.js';
@@ -128,7 +129,18 @@ function drawPrims(ctx, r, prims, m) {
   ctx.save(); ctx.strokeStyle = 'rgba(255,176,32,.85)'; ctx.lineWidth = 1; ctx.stroke(path); ctx.restore();
 }
 
-/** Yapıştırma sonrası: ortak tablolar model belgesindedir (pafta da onları paylaşır) */
+/** commitPaste seçenekleri. Ortak tablolar model belgesindedir (pafta da onları paylaşır) */
+function pasteOpts(ed) {
+  const doc = ed.doc, model = getHost()?.modelDoc || doc;
+  return {
+    docs: () => [model, ...(model.layouts || []).map((l) => l._doc || l)],
+    onTables: () => { // geri al / yinele
+      if (model !== doc) model.dirty = true;
+      if (ed.doc.layers === doc.layers && !doc.layers.has(ed.currentLayer)) ed.currentLayer = '0'; // geçerli katman yapıştırmayla gelmişti
+      ed.app.onLayers?.();
+    },
+  };
+}
 function afterPaste(ed, plan) {
   const H = getHost();
   if (H?.modelDoc && H.modelDoc !== ed.doc) H.modelDoc.dirty = true;
@@ -145,7 +157,7 @@ function notes(plan) {
 const TITLES = { clip: () => t('YAPIŞTIR'), block: () => t('BLOK OLARAK YAPIŞTIR'), orig: () => t('ASIL KOORDİNATLARA YAPIŞTIR') };
 function pasteTool(ed, kind) {
   const title = TITLES[kind]();
-  const early = []; // pano okunurken verilen noktalar (betik, hızlı tıklama)
+  const early = []; // pano okunurken verilen noktalar (hızlı tıklama)
   let tool, got = null, plan = null, planDoc = null, prims = null, base = [0, 0];
 
   function prepare() {
@@ -166,16 +178,17 @@ function pasteTool(ed, kind) {
     }
     const n = plan.ents.length, tail = notes(plan);
     if (kind === 'block') {
-      const r = commitPasteBlock(doc, plan, p, ed.newEntityProps(), t('Blok olarak yapıştır'));
+      const r = commitPasteBlock(doc, plan, p, ed.newEntityProps(), t('Blok olarak yapıştır'), pasteOpts(ed));
       afterPaste(ed, plan);
       ed.finishTool(tn('{n} nesne "{name}" bloğu olarak yapıştırıldı', n, { name: r.name }) + tail);
       return;
     }
-    commitPaste(doc, plan, kind === 'orig' ? [0, 0] : [p[0] - base[0], p[1] - base[1]], t('Yapıştır'));
+    commitPaste(doc, plan, kind === 'orig' ? [0, 0] : [p[0] - base[0], p[1] - base[1]], t('Yapıştır'), pasteOpts(ed));
     afterPaste(ed, plan);
     ed.finishTool(tn('{n} nesne yapıştırıldı', n) + tail);
   }
   function ready(v) {
+    tool.busy = false;
     if (ed.tool !== tool) return; // bu arada iptal edildi
     got = v;
     const text = kind === 'clip' && v?.text && plainToMText(v.text);
@@ -191,6 +204,7 @@ function pasteTool(ed, kind) {
     start(tt) { prompt(ed, tt, t('Pano okunuyor…'), { title, onPoint: (p) => { early.push(p); } }); },
     preview(ctx, r, c) { if (prims) drawPrims(ctx, r, prims, translate(c[0] - base[0], c[1] - base[1])); },
   });
+  tool.busy = true; // betik / makro / LISP: sürücü (actrec.js driveCommand) sıradaki belirteci okuma bitince verir
   // ready, ed.tool atandıktan sonra çalışmalı (araç üreticisi içinde komut bitirilemez)
   Promise.resolve(readSystem()).then(ready).catch((err) => { if (ed.tool === tool) ed.finishTool(); ed.app.message(t('Yapıştırılamadı: {msg}', { msg: err.message }), true); });
   return tool;
@@ -261,10 +275,11 @@ function onKey(e) {
 // Seçili nesnenin üstünde basıp sürüklemek (tutamaçta değil): sol düğme taşır, Ctrl (macOS ⌘) ile kopyalar; sağ düğme
 // bırakınca menü açar. Boş yerden ya da seçili olmayan nesneden başlayan sürükleme seçim penceresidir.
 const DRAG_PX = 4;
-let D = null; // {id, right, sx, sy, from:[x,y], to, ids, active, copy, t0, prims}
+let D = null; // {id, right, sx, sy, from:[x,y], to, ids, active, copy, t0, prims, timer}
 
 const inReview = () => HAS_DOM && !!document.body?.classList?.contains('review-mode');
 function endDrag(ed) {
+  clearTimeout(D?.timer);
   D = null;
   if (ed?.canvas?.style) ed.canvas.style.cursor = '';
   ed?.r?.requestOverlay?.();
@@ -278,7 +293,7 @@ export function dropAt(ed, ids, from, to, how) {
   else if (how === 'copy') { ed.doc.transformIds(t('Sürükleyerek kopyala'), ids, m, true); ed.app.message(tn('{n} nesne kopyalandı', ids.length)); }
   else if (how === 'block') { // sistem panosuna dokunulmaz
     const clip = buildClip(ed.doc, ids, { base: from });
-    const r = commitPasteBlock(ed.doc, planPaste(ed.doc, clip), to, ed.newEntityProps(), t('Blok olarak yapıştır'));
+    const r = commitPasteBlock(ed.doc, planPaste(ed.doc, clip), to, ed.newEntityProps(), t('Blok olarak yapıştır'), pasteOpts(ed));
     ed.app.message(tn('{n} nesne "{name}" bloğu olarak yapıştırıldı', clip.entities.length, { name: r.name }));
   }
   ed.selectionChanged();
@@ -308,7 +323,14 @@ export function dragFilter(type, e, ed) {
     const [x, y] = ed.r.toWorld(sx, sy);
     if (!ed.hitCandidates(x, y, ed.tol(6)).some((c) => ed.sel.has(c.id))) return false;
     D = { id: e.pointerId, right, sx, sy, from: [x, y], to: [x, y], ids: [...ed.sel], active: false, copy: false, t0: performance.now(), prims: null };
-    if (right) ed.canvas.setPointerCapture?.(e.pointerId);
+    if (right) {
+      ed.canvas.setPointerCapture?.(e.pointerId);
+      // süreye bağlı sağ tık (SHORTCUTMENU 16): sürüklenmeden beklenirse menü, boş yerdeki gibi (Editor.rightClick) düğme basılıyken açılır
+      const d = D, ms = getSysvar('SHORTCUTMENUDURATION', SHORTCUTMENUDURATION_DEFAULT);
+      if (ms > 0 && rightClickAction(getSysvar('SHORTCUTMENU', SHORTCUTMENU_DEFAULT), { selection: true, pressMs: null }) === 'defer') {
+        d.timer = setTimeout(() => { if (D === d && !d.active) { endDrag(ed); ed.rightClick(e, ms); } }, ms); // sonraki "up" editörde işlemsizdir
+      }
+    }
     return right; // sol: tıklama (seçim döngüsü) editörde; sürükleme başlayınca devralınır. Sağ: karar bırakınca
   }
   if (!D || e.pointerId !== D.id) return false;
@@ -316,8 +338,9 @@ export function dragFilter(type, e, ed) {
   if (type === 'move') {
     if (!d.active) {
       if (Math.hypot(sx - d.sx, sy - d.sy) <= DRAG_PX) return d.right;
-      if (!d.right && ed.drag?.kind !== 'select') { D = null; return false; } // başka bir hareket (kaydırma, kıstırma) başladı
-      if (ed.tool) { D = null; return false; }
+      if (!d.right && ed.drag?.kind !== 'select') { endDrag(ed); return false; } // başka bir hareket (kaydırma, kıstırma) başladı
+      if (ed.tool) { endDrag(ed); return false; }
+      clearTimeout(d.timer);
       ed.drag = null; d.active = true;
       d.prims = d.ids.slice(0, 3000).flatMap((id) => ed.doc.items.get(id)?.prims || []);
       ed.r.hover = null;

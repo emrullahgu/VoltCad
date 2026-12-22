@@ -13,6 +13,7 @@ import { freshIdentity } from '../dxfident.js';
 import { newUid } from '../uid.js';
 import { assocUids, dropAssoc } from '../hatchassoc.js';
 import { jsonSafe, unitFactor, unitUnconverted } from '../palettes.js';
+import { estimateBytes } from '../undomem.js';
 
 export const CLIP_MIME = 'application/x-voltcad-clip';
 export const CLIP_PREFIX = 'VOLTCAD-CLIP/1 ';
@@ -135,7 +136,36 @@ function ciFinder(map) {
   let idx = null;
   return (n) => { if (map.has(n)) return n; idx ||= new Map([...map.keys()].map((k) => [String(k).toUpperCase(), k])); return idx.get(String(n).toUpperCase()) ?? null; };
 }
-const blockKey = (b) => JSON.stringify((b?.entities || []).map((e) => { const c = cleanEnt(e) || {}; delete c.uid; delete c.handle; delete c._pass; for (const a of c.attribs || []) { delete a.uid; delete a.handle; } return c; }));
+const upper = (s) => String(s ?? '').toUpperCase();
+const basePt = (b) => ['x', 'y', 'z'].map((k) => Number(b?.basePoint?.[k]) || 0);
+/**
+ * Blok tanımı karşılaştırma anahtarı: baz noktası + nesneler (kimlikler hariç). Yapıştırırken adlar değişebildiği için
+ * katman ve blok adları harf duyarsızdır, anonim blok başvurusu adıyla değil içeriğiyle karşılaştırılır.
+ * @param {Map<string, object>} blocks  ad → tanım
+ * @param {Map<string, number>} intern  karşılaştırılacak anahtar üreticileri arasında ortak
+ * @returns {(name: string) => number}
+ */
+function defKeyer(blocks, intern) {
+  const memo = new Map();
+  const key = (name) => {
+    if (memo.has(name)) return memo.get(name);
+    memo.set(name, -1); // döngüsel başvuru
+    const b = blocks.get(name);
+    const ents = (b?.entities || []).map((e) => {
+      const c = cleanEnt(e) || {};
+      delete c._pass;
+      for (const o of [c, ...(Array.isArray(c.attribs) ? c.attribs.filter(isObj) : [])]) { delete o.uid; delete o.handle; }
+      eachLayered(c, (o) => { o.layer = typeof o.layer === 'string' && o.layer ? upper(o.layer) : '0'; });
+      eachBlockRef(c, (n) => (isAnon(n) && blocks.has(n) ? `*#${key(n)}` : upper(n)));
+      return c;
+    });
+    const s = JSON.stringify([basePt(b), ents]);
+    if (!intern.has(s)) intern.set(s, intern.size);
+    memo.set(name, intern.get(s));
+    return intern.get(s);
+  };
+  return key;
+}
 
 /** Nesneye yeni kimlik; eski → yeni UID eşlemesi map'e yazılır */
 function reidentify(doc, e, map) {
@@ -183,8 +213,17 @@ export function planPaste(doc, clip) {
     layerMap.set(n, hit ?? n);
     return hit ?? n;
   };
+  const anonKind = (n) => upper(/^\*([A-Za-z]+)/.exec(n)?.[1] || 'U');
+  const intern = new Map();
+  const srcKey = defKeyer(new Map(clip.blocks.map((b) => [b.name, b])), intern), dstKey = defKeyer(doc.blocks, intern); // clip: değişmemiş özgün
+  /** Çizimde aynı içerikli anonim blok (ör. önceki yapıştırmanın eklediği) */
+  const anonTwin = (n) => {
+    const L = anonKind(n), def = srcBlocks.get(n), base = String(basePt(def));
+    for (const [k, b] of doc.blocks) if (isAnon(k) && anonKind(k) === L && (b?.entities?.length || 0) === def.entities.length && String(basePt(b)) === base && dstKey(k) === srcKey(n)) return k;
+    return null;
+  };
   const freshAnon = (n) => {
-    const L = (/^\*([A-Za-z]+)/.exec(n)?.[1] || 'U').toUpperCase();
+    const L = anonKind(n);
     for (let i = 1; ; i++) { const x = `*${L}${i}`; if (findBlock(x) == null && !plan.blocks.has(x) && !srcBlocks.has(x)) return x; }
   };
   const mapBlock = (n) => {
@@ -193,8 +232,10 @@ export function planPaste(doc, clip) {
     if (!def) { blockMap.set(n, n); return n; } // blok başvurusu değil ya da tanımı yok
     let target = n;
     if (hit != null) {
-      const same = blockKey(doc.blocks.get(hit)) === blockKey(def);
+      const same = dstKey(hit) === srcKey(n);
       if (!isAnon(n) || same) { if (!same) plan.kept.push(hit); blockMap.set(n, hit); return hit; }
+      const twin = anonTwin(n);
+      if (twin != null) { blockMap.set(n, twin); return twin; }
       target = freshAnon(n);
     }
     blockMap.set(n, target); // önce kaydedilir (döngü)
@@ -223,22 +264,71 @@ export function planPaste(doc, clip) {
   return plan;
 }
 
-/** Plandaki tablo kayıtlarını (blok, katman, çizgi tipi, stil) çizime ekler */
-function installTables(doc, plan) {
-  for (const [k, v] of plan.ltypes) if (!doc.ltypes.has(k)) doc.ltypes.set(k, v);
-  for (const [k, v] of plan.textStyles) if (!doc.textStyles.has(k)) doc.textStyles.set(k, v);
-  for (const [k, v] of plan.layers) if (!doc.layers.has(k)) doc.layers.set(k, v);
-  for (const [k, v] of plan.blocks) if (!doc.blocks.has(k)) doc.blocks.set(k, v);
+const TABLES = ['ltypes', 'textStyles', 'layers', 'blocks'];
+/** document.js _ensureLayer'ın yinelemede kendiliğinden açtığı katman mı */
+const isBareLayer = (L) => JSON.stringify({ ...L, name: '' }) === '{"name":"","color":"#ffffff","off":false,"frozen":false,"locked":false}';
+
+/** Belgelerde ve added dışındaki tanımlarda kullanılan adlar (büyük harf). Eklenen blok yalnız kendisi kullanılıyorsa sayılır */
+function usedNames(doc, docs, added) {
+  const used = { layers: new Set(['0']), ltypes: new Set(), textStyles: new Set(), blocks: new Set() };
+  const cand = new Map([...added.blocks].map(([k, b]) => [upper(k), b]));
+  const visit = (e) => {
+    if (!isObj(e)) return;
+    eachLayered(e, (o) => {
+      used.layers.add(upper(o.layer)); used.ltypes.add(upper(o.lineType));
+      for (const s of [o.styleName, o.textStyle, o.text?.styleName]) used.textStyles.add(upper(s));
+    });
+    eachBlockRef(e, (n) => { const k = upper(n); if (!used.blocks.has(k)) { used.blocks.add(k); cand.get(k)?.entities?.forEach(visit); } });
+  };
+  for (const [k, b] of doc.blocks) if (!cand.has(upper(k))) (b?.entities || []).forEach(visit);
+  for (const d of new Set([doc, ...docs])) {
+    if (!d) continue;
+    if (d.items) for (const it of d.items.values()) visit(it.e); else (d.entities || []).forEach(visit);
+  }
+  for (const [k, L] of doc.layers) if (!added.layers.has(k) || used.layers.has(upper(k))) used.ltypes.add(upper(L.lt));
+  return used;
+}
+
+/**
+ * Plandaki tablo kayıtlarını (blok, katman, çizgi tipi, stil) çizime ekler; eklenenleri geri alan / yineleyen commit
+ * kancalarını döndürür (hiçbir şey eklenmediyse null).
+ * Geri alınca yalnız bu adımın eklediği ve başka yerde (ör. sonradan paftada) kullanılmayan kayıtlar silinir.
+ * opts.docs(): tabloları paylaşan öteki belgeler / paftalar ({items} ya da {entities}); opts.onTables(): kancadan sonra.
+ */
+function installTables(doc, plan, ids, { docs = () => [], onTables = () => {} } = {}) {
+  const added = {};
+  let n = 0;
+  for (const T of TABLES) { added[T] = new Map(); for (const [k, v] of plan[T]) if (!doc[T].has(k)) { doc[T].set(k, v); added[T].set(k, v); n++; } }
+  if (!n) return null;
+  return {
+    undo: () => {
+      const used = usedNames(doc, docs(), added);
+      for (const T of TABLES) {
+        for (const [k, v] of added[T]) {
+          const cur = doc[T].get(k);
+          // katman ayarları kopyalanarak değişebilir (ops.js): ad yeter. Ötekilerde yeniden tanımlanan kayıt kullanıcınındır
+          if (!cur || used[T].has(upper(k)) || (T !== 'layers' && cur !== v)) continue;
+          doc[T].delete(k); added[T].set(k, cur);
+        }
+      }
+      onTables();
+    },
+    redo: () => { // nesneler bu noktada eklenmiştir, ama tanımlar yokken çizildi
+      for (const T of TABLES) for (const [k, v] of added[T]) if (!doc[T].has(k) || (T === 'layers' && isBareLayer(doc.layers.get(k)))) doc[T].set(k, v);
+      for (const id of ids) { const it = doc.items.get(id); if (it) doc._build(it); }
+      onTables();
+    },
+    bytes: estimateBytes(TABLES.map((T) => added[T])), // geri alma bellek bütçesi (undomem.js)
+  };
 }
 const add = (e) => ({ id: newItemId(), before: null, after: e, keepUid: true });
 
-/** Planı (dx, dy) ötelemesiyle uygular; plan tek kullanımlıktır. Dönen: yeni nesne kimlikleri */
-export function commitPaste(doc, plan, [dx, dy], label) {
-  installTables(doc, plan);
+/** Planı (dx, dy) ötelemesiyle uygular; plan tek kullanımlıktır. opts: bkz. installTables. Dönen: yeni nesne kimlikleri */
+export function commitPaste(doc, plan, [dx, dy], label, opts) {
   if (dx || dy) { const m = translate(dx, dy); for (const e of plan.ents) transformEntity(e, m); }
-  const ch = plan.ents.map(add);
-  doc.commit(label, ch);
-  return ch.map((c) => c.id);
+  const ch = plan.ents.map(add), ids = ch.map((c) => c.id);
+  doc.commit(label, ch, installTables(doc, plan, ids, opts));
+  return ids;
 }
 
 /** AutoCAD PASTEBLOCK adı: A$C + 8 onaltılık hane */
@@ -246,15 +336,15 @@ export function pasteBlockName(doc, rnd = () => Math.floor(Math.random() * 0x100
   const has = ciFinder(doc.blocks);
   for (;;) { const n = 'A$C' + (rnd() >>> 0).toString(16).toUpperCase().padStart(8, '0'); if (has(n) == null) return n; }
 }
-/** Planı rastgele adlı blok olarak p noktasına ekler (props: ed.newEntityProps()). Dönen: {id, name} */
-export function commitPasteBlock(doc, plan, p, props, label, name = pasteBlockName(doc)) {
-  installTables(doc, plan);
+/** Planı rastgele adlı blok olarak p noktasına ekler (props: ed.newEntityProps()). opts: bkz. installTables. Dönen: {id, name} */
+export function commitPasteBlock(doc, plan, p, props, label, opts) {
+  const name = pasteBlockName(doc);
   const m = translate(-plan.base[0], -plan.base[1]);
   for (const e of plan.ents) { transformEntity(e, m); delete e._srcUid; }
-  doc.blocks.set(name, { name, basePoint: { x: 0, y: 0, z: 0 }, entities: plan.ents });
+  plan.blocks.set(name, { name, basePoint: { x: 0, y: 0, z: 0 }, entities: plan.ents });
   const c = add({ type: 'INSERT', ...props, name, insertionPoint: { x: p[0], y: p[1], z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0, columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } });
   delete c.keepUid; // yeni nesne: UID'yi commit verir
-  doc.commit(label, [c]);
+  doc.commit(label, [c], installTables(doc, plan, [c.id], opts));
   return { id: c.id, name };
 }
 
