@@ -13,6 +13,8 @@ button{padding:8px 16px;font:inherit}.err{color:#b00020}.muted{color:#5b6573;fon
 <body><h1>VoltCAD</h1><h2>${e(title)}</h2>${body}</body></html>`;
 }
 const msgFor = (err) => ({
+  legal_required: 'Hesap açmak için hizmet koşullarını kabul etmeniz ve aydınlatma metnini okuduğunuzu işaretlemeniz gerekir.',
+  legal_mismatch: 'Yasal metinler güncellendi; güncel metinleri okuyup yeniden işaretleyin.',
   weak_password: `Parola en az ${PASSWORD_MIN} karakter olmalı, e-posta adresiyle aynı ya da tek karakterin tekrarı olmamalı.`,
   invalid_email: 'Geçerli bir e-posta adresi girin.',
   invalid_token: 'Bağlantı geçersiz ya da süresi dolmuş.',
@@ -20,11 +22,15 @@ const msgFor = (err) => ({
 })[err.error] || err.description || 'İşlem tamamlanamadı.';
 
 const legalLink = (url, text) => (url ? `<a href="${e(url)}" target="_blank" rel="noopener noreferrer">${text}</a>` : `${text} (geliştirme: adres tanımlı değil)`);
-const signupForm = (cfg, err = '', email = '') => page('Hesap oluştur', `${err ? `<p class="err" role="alert">${e(err)}</p>` : ''}
+/** Kayıtta onaylanan metinler: her biri AYRI kutu, hiçbiri önceden işaretli değil; değer gösterilen metnin sürümü ve özetidir */
+const legalBoxes = (docs) => docs.map((d) => `<label class="cb"><input type="checkbox" name="legal_${e(d.id)}" value="${e(d.version)}:${e(d.hash)}" required> <span><a href="/legal/${e(d.id)}.html" target="_blank" rel="noopener noreferrer">${e(d.title)}</a>: ${d.kind === 'notice' ? 'okudum.' : 'okudum ve kabul ediyorum.'}</span></label>`).join('\n');
+
+const signupForm = (cfg, docs, err = '', email = '') => page('Hesap oluştur', `${err ? `<p class="err" role="alert">${e(err)}</p>` : ''}
 <form method="post" action="/signup"><label>E-posta<input name="email" type="email" autocomplete="email" value="${e(email)}" required></label>
 <label>Parola (en az ${PASSWORD_MIN} karakter)<input name="password" type="password" autocomplete="new-password" minlength="${PASSWORD_MIN}" required></label>
+${legalBoxes(docs)}
 <label class="cb"><input type="checkbox" name="marketing_consent" value="1"> <span class="muted">Kampanya ve duyuru e-postaları almak istiyorum (isteğe bağlı; 6563 sayılı Kanun, istediğiniz an VoltCAD'de HESAP → Verilerim bölümünden geri alınır).</span></label>
-<p class="muted">Hesap oluşturarak ${legalLink(cfg.termsUrl, 'hizmet koşullarını')} kabul etmiş olursunuz. Kişisel verileriniz ${legalLink(cfg.privacyUrl, 'KVKK aydınlatma metninde')} açıklandığı gibi işlenir. Deneme 30 gündür, kart istenmez.</p>
+<p class="muted">Metinlerin yayımlanan sürümleri: ${legalLink(cfg.termsUrl, 'hizmet koşulları')}, ${legalLink(cfg.privacyUrl, 'KVKK aydınlatma metni')}. Deneme 30 gündür, kart istenmez.</p>
 <button type="submit">Hesap oluştur</button></form><p class="muted"><a href="/forgot">Parolamı unuttum</a></p>`);
 
 export function registerPages(r, ctx) {
@@ -34,11 +40,17 @@ export function registerPages(r, ctx) {
       throw err;
     }
   };
-  r.get('/signup', (req, res) => html(res, 200, signupForm(ctx.config)));
+  const docs = () => ctx.legal.flow('signup');
+  r.get('/legal/:file', (req, res) => {
+    const d = ctx.legal.html(String(req.params.file).replace(/\.html$/, ''));
+    if (!d) throw new HttpError(404, 'not_found');
+    html(res, 200, page(d.doc.title, `${d.doc.status === 'taslak' ? '<p class="err">TASLAK: avukat onayı gerekli; bu metin yürürlükte değildir.</p>' : ''}<p class="muted">Sürüm ${e(d.doc.version)} · SHA-256 ${e(d.doc.hash)}</p>${d.html}`));
+  });
+  r.get('/signup', (req, res) => html(res, 200, signupForm(ctx.config, docs())));
   r.post('/signup', wrapErr(async (req, res) => {
-    await accounts.register(ctx, { ...req, body: { email: req.body.email, password: req.body.password, marketing_consent: req.body.marketing_consent === '1' } });
+    await accounts.register(ctx, { ...req, body: { email: req.body.email, password: req.body.password, marketing_consent: req.body.marketing_consent === '1', legal: ctx.legal.proofFromForm('signup', req.body) } });
     html(res, 200, page('E-postanızı doğrulayın', `<p>${e(String(req.body.email || ''))} adresine bir doğrulama bağlantısı gönderdik (24 saat geçerli). Bağlantıyı açıp parolanızı girdikten sonra VoltCAD'de giriş yapabilirsiniz.</p>`));
-  }, (m, req) => signupForm(ctx.config, m, String(req.body.email || '').slice(0, 254))));
+  }, (m, req) => signupForm(ctx.config, docs(), m, String(req.body.email || '').slice(0, 254))));
 
   const tokenForm = (action, title, token, extra = '', err = '') => page(title, `${err ? `<p class="err" role="alert">${e(err)}</p>` : ''}
 <form method="post" action="${action}"><input type="hidden" name="token" value="${e(token)}">${extra}<button type="submit">${e(title)}</button></form>`);
@@ -77,8 +89,9 @@ export function registerPages(r, ctx) {
   }
   const errP = (m) => (m ? `<p class="err" role="alert">${e(m)}</p>` : '');
 
-  const deleteForm = (m = '') => page('Hesabı sil', `${errP(m)}<p>Hesabınız, cihazlarınız ve oturumlarınız kalıcı olarak silinir; geri alınamaz. Çizimleriniz bilgisayarınızda kalır.</p>
-<p class="muted">Güvenlik kayıtlarında kimliğiniz takma adla değiştirilir. Deneme kullandıysanız, denemenin yeniden açılmasını önlemek için e-posta adresinizin geri döndürülemeyen anahtarlı özeti 1 yıl saklanır (KVKK md. 5/2-f).</p>
+  const deleteForm = (m = '') => page('Hesabı sil', `${errP(m)}<p>Hesabınız, cihazlarınız, oturumlarınız ve bulut depodaki kişisel projeleriniz (paylaşım bağlantılarıyla) kalıcı olarak silinir; geri alınamaz. Bilgisayarınızdaki çizimler kalır. Ekip klasörlerindeki projeler ekibindir ve silinmez.</p>
+<p>Süren aboneliğiniz varsa yenilenmesi durdurulur ve kalan süre kullanılamaz. İade istiyorsanız silmeden önce aboneliğinizi iptal edin.</p>
+<p class="muted">Güvenlik kayıtlarında kimliğiniz takma adla değiştirilir. Deneme kullandıysanız, denemenin yeniden açılmasını önlemek için e-posta adresinizin geri döndürülemeyen anahtarlı özeti 1 yıl saklanır (KVKK md. 5/2-f). Fatura ve sipariş onay kayıtları vergi ve tüketici mevzuatı gereği saklanır.</p>
 <form method="post" action="/account/delete">${cred}<label class="cb"><input type="checkbox" name="confirm" value="DELETE" required> <span>Hesabımın kalıcı olarak silinmesini istiyorum.</span></label><button type="submit">Hesabımı sil</button></form>`);
   r.get('/account/delete', (req, res) => html(res, 200, deleteForm()));
   r.post('/account/delete', wrapErr(async (req, res) => {

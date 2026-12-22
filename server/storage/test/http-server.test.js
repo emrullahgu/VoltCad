@@ -7,12 +7,12 @@ import path from 'node:path';
 import { createFromConfig } from '../src/index.js';
 import { readConfig } from '../src/config.js';
 import { encodeFrame, decodeFrame } from '../src/util.js';
-import { makeSigner, newId, fakeOpaque, bundle } from './helpers.js';
+import { ISSUER, makeSigner, newId, fakeOpaque, bundle } from './helpers.js';
 
 test('createFromConfig + fs deposu: gerçek HTTP üzerinden kayıt, indirme, gövde sınırı', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-http-'));
   const s = makeSigner('dev');
-  const cfg = readConfig({ STORAGE_DATA_DIR: dir, STORAGE_TOKEN_KEYS: JSON.stringify({ dev: s.pub }), STORAGE_MAX_BLOB_MB: '1' });
+  const cfg = readConfig({ STORAGE_DATA_DIR: dir, STORAGE_TOKEN_ISSUER: ISSUER, STORAGE_TOKEN_KEYS: JSON.stringify({ dev: s.pub }), STORAGE_MAX_BLOB_MB: '1' });
   const { server } = await createFromConfig(cfg);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;

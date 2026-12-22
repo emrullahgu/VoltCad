@@ -10,6 +10,7 @@ import { createCloudClient } from '../src/cloud/client.js';
 import { createCloudSession } from '../src/cloud/session.js';
 import { utf8, fromUtf8 } from '../src/cloud/format.js';
 
+const ISSUER = 'https://hesap.test';
 export const BASE = 'https://depo.test';
 
 // Masaüstü çıkış kapısının (electron/ipc/egress.cjs doRequest) ilettiği yanıt başlıkları — başka hiçbiri istemciye ulaşmaz
@@ -22,13 +23,13 @@ export async function world() {
   const tokenFor = (payload) => {
     const b = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
     const now = Math.floor(Date.now() / 1000);
-    const h = b({ alg: 'EdDSA', typ: 'vc-ent+jwt', kid }), p = b({ aud: 'voltcad-desktop', iat: now, exp: now + 600, plan: 'pro', ...payload });
+    const h = b({ alg: 'EdDSA', typ: 'vc-svc+jwt', kid }), p = b({ iss: ISSUER, aud: 'voltcad-storage', iat: now, exp: now + 600, plan: 'pro', ...payload });
     return `${h}.${p}.${sign(null, Buffer.from(`${h}.${p}`), privateKey).toString('base64url')}`;
   };
   const meta = await createMetaStore();
   const blobs = createMemoryStore();
   const service = createStorageService({ meta, blobs });
-  const app = createStorageApp({ service, verifier: createEd25519Verifier({ keys: { [kid]: pub } }), limiter: createRateLimiter({ capacity: 1e6, refillPerSec: 1e6 }) });
+  const app = createStorageApp({ service, verifier: createEd25519Verifier({ keys: { [kid]: pub }, issuer: ISSUER }), limiter: createRateLimiter({ capacity: 1e6, refillPerSec: 1e6 }) });
   const sent = [];
   const gate = { before: null }; // test kancası: isteği iptal et / geciktir
   const send = async (req) => {

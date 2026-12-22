@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { startServer, req, pkce, registerAndVerify, loginDesktop, lastMail, deviceHash, clock } from './_helpers.js';
+import { startServer, req, pkce, registerAndVerify, loginDesktop, lastMail, deviceHash, clock, signupLegal } from './_helpers.js';
 import { createSealer } from '../src/seal.js';
 import { rateIp } from '../src/util.js';
 import { formCsp } from '../src/http.js';
@@ -84,7 +84,7 @@ test('kilit hesabın var olduğunu göstermez', withServer({ config: { rateRules
 }));
 
 test('aynı adresle eşzamanlı kayıt tek hesap açar', withServer({}, async (s) => {
-  const body = { email: 'yaris@ornek.com', password: 'uzun-bir-parola-1' };
+  const body = { email: 'yaris@ornek.com', password: 'uzun-bir-parola-1', legal: signupLegal() };
   await Promise.all([1, 2, 3].map(() => req(s.base, 'POST', '/v1/accounts', { body })));
   assert.equal(s.ctx.store.filter('users', (u) => u.email === body.email).length, 1);
 }));

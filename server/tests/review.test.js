@@ -2,7 +2,7 @@
 // deneme tekrarı, kod süresi, kayıt sayfası yasal bağlantıları, hassas işlem sayfaları, üretim yapılandırması.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { startServer, req, lastMail, registerAndVerify, loginDesktop, deviceHash, pkce } from './_helpers.js';
+import { startServer, req, lastMail, registerAndVerify, loginDesktop, deviceHash, pkce, signupLegal } from './_helpers.js';
 import { totp } from '../src/totp.js';
 import { configFromEnv } from '../src/config.js';
 import { createApp, createOutboxMailer } from '../src/app.js';
@@ -14,7 +14,7 @@ const PW = 'saldirganin-uzun-parolasi', MINE = 'gercek-sahibin-parolasi';
 const RULES = { register_ip: { capacity: 100, perMs: 1000 }, email_send: { capacity: 100, perMs: 1000 }, mfa: { capacity: 100, perMs: 1000 }, login_account: { capacity: 100, perMs: 1000 } };
 const withServer = (config, fn) => async () => { const s = await startServer({ config: { rateRules: RULES, ...config } }); try { await fn(s); } finally { await s.close(); } };
 const claimsOf = (tok) => JSON.parse(Buffer.from(tok.split('.')[1], 'base64url').toString());
-const register = (s, email, password, extra = {}) => req(s.base, 'POST', '/v1/accounts', { body: { email, password, ...extra } });
+const register = (s, email, password, extra = {}) => req(s.base, 'POST', '/v1/accounts', { body: { email, password, legal: signupLegal(), ...extra } });
 const verify = (s, token, password) => req(s.base, 'POST', '/v1/accounts/verify', { body: { token, password } });
 async function enableMfa(s, email, pw) {
   const { access_token: token } = await loginDesktop(s, email, pw);

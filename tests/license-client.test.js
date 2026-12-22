@@ -289,11 +289,11 @@ test('NOTICE ve Hakkında: GPL kaynak bağlantısı, üçüncü taraf listesi pa
 });
 
 test('uçtan uca: yerel hesap sunucusu + istemci API + lisans yöneticisi (dış hizmet yok)', async () => {
-  const { startServer, req } = await import('../server/tests/_helpers.js');
+  const { startServer, req, signupLegal } = await import('../server/tests/_helpers.js');
   const s = await startServer();
   try {
     const email = 'istemci@ornek.com', password = 'istemci-uzun-parola';
-    await req(s.base, 'POST', '/v1/accounts', { body: { email, password } });
+    await req(s.base, 'POST', '/v1/accounts', { body: { email, password, legal: signupLegal() } });
     const vtok = [...s.mailer.outbox].reverse().find((m) => m.kind === 'verify').token;
     await req(s.base, 'POST', '/v1/accounts/verify', { body: { token: vtok, password } });
     const config = { issuer: s.base, keys: s.keys.map((k) => ({ kid: k.kid, x: k.x })), mode: 'strict' };

@@ -4,12 +4,12 @@
 // Belirteç talepleri (claims):
 //   v:1, iss, aud ('voltcad-desktop' | 'voltcad-web'), sub, jti, iat, nbf, exp (iat + TOKEN_TTL_HOURS),
 //   grace (iat + OFFLINE_GRACE_DAYS: ağ yokken bu ana kadar geçerli), plan, features[], limits{devicesPerSeat, cloudGb,
-//   watermark}, seat {team, role} | null, trial {ends, extended} | null, dev (cihaz özeti, base64url SHA-256), ev (e-posta doğrulandı)
+//   watermark}, seat {team, role} | null (etkin koltuk), member {team, role} | null (üyelik; ekip aboneliği bitse de), trial {ends, extended} | null, dev (cihaz özeti, base64url SHA-256), ev (e-posta doğrulandı)
 // Deneme belirteci denemenin bittiği anı AŞMAZ (çevrimdışı kalarak uzatılamaz). Ücretli aboneliklerde tolerans sürer:
 // çevrimdışı müşteri aboneliğini yenilemiş olabilir.
 // Cihaz kimliği istemcide üretilir; sunucuya yalnız özeti gelir (KVKK md. 4 veri en aza indirme).
 import { HttpError } from './http.js';
-import { requireUser, planOf, teamOf, trialMark } from './accounts.js';
+import { requireUser, planOf, teamOf, trialMark, legalPending } from './accounts.js';
 import { signJws } from './keys.js';
 import { newId, DAY, HOUR, normEmail } from './util.js';
 import { featuresFor, limitsFor, PLANS, isPlan, trialStatus, TRIAL_DAYS, TRIAL_EXTENSION_DAYS, OFFLINE_GRACE_DAYS, TOKEN_TTL_HOURS } from '../../src/license/plans.js';
@@ -29,11 +29,17 @@ export function parseUntil(v) {
 }
 
 export function createEntitlements(ctx) {
+  /** Ekip talepleri: seat yalnız etkin koltukta (yazma), member her üyede (abonelik bitse de ekip klasörünü okuma) */
+  function teamClaims(user, plan) {
+    const tm = teamOf(ctx, user.id);
+    const ref = tm ? { team: tm.team.id, role: tm.role } : null;
+    return { seat: plan.source === 'team' ? ref : null, member: ref };
+  }
+
   async function issue(user, device) {
     const plan = planOf(ctx, user);
     const now = ctx.now();
     const iat = Math.floor(now / 1000);
-    const tm = teamOf(ctx, user.id);
     const jti = newId('e_');
     const cap = plan.source === 'trial' ? Math.max(iat + 1, Math.floor(plan.until / 1000)) : Infinity;
     const exp = Math.min(iat + TOKEN_TTL_HOURS * 3600, cap);
@@ -41,7 +47,7 @@ export function createEntitlements(ctx) {
     const claims = {
       v: 1, iss: ctx.config.issuer, aud: AUDIENCES[device.client] || AUDIENCES.desktop, sub: user.id, jti, iat, nbf: iat - 60, exp, grace,
       plan: plan.plan, features: featuresFor(plan.plan, { role: plan.role }), limits: limitsFor(plan.plan),
-      seat: plan.source === 'team' && tm ? { team: tm.team.id, role: tm.role } : null,
+      ...teamClaims(user, plan),
       trial: user.trial ? { ends: Math.floor(user.trial.ends / 1000), extended: !!user.trial.extended } : null,
       plan_until: plan.until ? Math.floor(plan.until / 1000) : null,
       dev: device.hash, ev: !!user.emailVerified,
@@ -127,7 +133,8 @@ export function createEntitlements(ctx) {
 
   /**
    * POST /v1/entitlements/service-token {audience, device} — diğer VoltCAD sunucuları (bulut depo Ü6.9) için 10 dakikalık
-   * belirteç. Uzun ömürlü yetki belirteci başka hizmete gönderilmez; hizmet yalnız kendi aud değerini kabul eder.
+   * belirteç. Uzun ömürlü yetki belirteci başka hizmete gönderilmez; hizmet yalnız kendi aud değerini ve bu typ'i kabul eder.
+   * Sözleşme (server/storage/src/auth.js): typ, kid, iss, aud, sub, iat, nbf, exp, plan, features, limits, seat, member, dev.
    */
   async function serviceToken(req) {
     const { user } = requireUser(ctx, req);
@@ -139,11 +146,10 @@ export function createEntitlements(ctx) {
     const plan = planOf(ctx, user);
     checkDeviceLimit(user, plan, dev, req.ip);
     const iat = Math.floor(ctx.now() / 1000);
-    const tm = plan.source === 'team' ? teamOf(ctx, user.id) : null;
     const token = await signJws(ctx.keyset, {
-      iss: ctx.config.issuer, aud: audience, sub: user.id, jti: newId('s_'), iat, nbf: iat - 60, exp: iat + SERVICE_TTL_S,
+      v: 1, iss: ctx.config.issuer, aud: audience, sub: user.id, jti: newId('s_'), iat, nbf: iat - 60, exp: iat + SERVICE_TTL_S,
       plan: plan.plan, features: featuresFor(plan.plan, { role: plan.role }), limits: limitsFor(plan.plan),
-      team: tm ? { id: tm.team.id, role: tm.role } : null, dev: dev.hash,
+      ...teamClaims(user, plan), dev: dev.hash,
     }, { typ: SERVICE_TYP });
     return { body: { token, expires_in: SERVICE_TTL_S } };
   }
@@ -174,6 +180,8 @@ export function createEntitlements(ctx) {
   function trialStart(req) {
     const { user } = requireUser(ctx, req);
     if (!user.emailVerified) throw new HttpError(403, 'email_unverified', 'Deneme için e-posta adresinizi doğrulayın');
+    const legal = legalPending(ctx, user);
+    if (legal.length) throw new HttpError(403, 'legal_required', 'Önce güncel hizmet koşullarını ve aydınlatma metnini onaylayın', { ids: legal });
     if (user.trial || trialMark(ctx, user.email)) throw new HttpError(409, 'trial_used', 'Bu hesap denemeyi daha önce kullandı');
     const now = ctx.now();
     user.trial = { start: now, ends: now + TRIAL_DAYS * DAY, extended: false };
@@ -196,15 +204,16 @@ export function createEntitlements(ctx) {
 
   /**
    * Abonelik uygula (ödeme birimi Ü6.3'ün webhook'u ya da yönetici uç noktası çağırır). plan: standard | pro | edu | free.
-   * until: ms (free dışında zorunlu; geçmiş zaman = bitmiş). Dönüş: kullanıcı.
+   * until: ms (free dışında zorunlu; geçmiş zaman = bitmiş). source: 'admin' | 'billing' (ödeme köprüsü yönetici atamasını ezmez).
+   * Dönüş: kullanıcı.
    */
-  function applySubscription({ email, userId, plan, until }) {
+  function applySubscription({ email, userId, plan, until, source = 'admin' }) {
     const user = userId ? ctx.store.get('users', userId) : ctx.store.userByEmail(normEmail(email));
     if (!user) throw new HttpError(404, 'not_found', 'Kullanıcı yok');
     if (!isPlan(plan) || plan === 'trial' || plan === 'team') throw new HttpError(400, 'invalid_plan');
-    const subscription = plan === 'free' ? null : { plan, until: parseUntil(until) };
+    const subscription = plan === 'free' ? null : { plan, until: parseUntil(until), source: source === 'billing' ? 'billing' : 'admin' };
     applyPlanChange([user.id], () => { user.subscription = subscription; });
-    ctx.audit.append('subscription.applied', { actor: user.id, details: { plan, until: user.subscription?.until ?? null } });
+    ctx.audit.append('subscription.applied', { actor: user.id, details: { plan, until: user.subscription?.until ?? null, source } });
     ctx.store.persist(ctx.audit);
     return user;
   }

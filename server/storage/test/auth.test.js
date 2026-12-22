@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createEd25519Verifier, normalizeClaims, canWrite, bearer } from '../src/auth.js';
-import { makeSigner } from './helpers.js';
+import { readConfig } from '../src/config.js';
+import { makeSigner, ISSUER } from './helpers.js';
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 
@@ -20,7 +21,7 @@ test('geçerli EdDSA belirteci normalleştirilir', async () => {
 
 test('alg none / HS256 / bilinmeyen kid / bozuk imza / süre / aud reddedilir', async () => {
   const s = makeSigner('kA');
-  const v = createEd25519Verifier({ keys: { kA: s.pub } });
+  const v = createEd25519Verifier({ keys: { kA: s.pub }, issuer: ISSUER });
   const good = s.token({ sub: 'u1' });
   const [h, p] = good.split('.');
   await assert.rejects(v.verify(`${b64({ alg: 'none', kid: 'kA' })}.${p}.AA`), /alg/);
@@ -38,39 +39,54 @@ test('alg none / HS256 / bilinmeyen kid / bozuk imza / süre / aud reddedilir', 
 
 test('anahtar döndürme: iki kid birlikte geçerli', async () => {
   const a = makeSigner('old'), b = makeSigner('new');
-  const v = createEd25519Verifier({ keys: { old: a.pub, new: b.pub } });
+  const v = createEd25519Verifier({ keys: { old: a.pub, new: b.pub }, issuer: ISSUER });
   assert.equal((await v.verify(a.token({ sub: 'x' }))).userId, 'x');
   assert.equal((await v.verify(b.token({ sub: 'y' }))).userId, 'y');
 });
 
-// Hesap servisinin (server/src/entitlements.js issue()) ürettiği yük ve başlık biçimi
-const accountClaims = (over = {}) => {
+// Hesap servisinin (server/src/entitlements.js serviceToken()) ürettiği yük ve başlık biçimi
+const serviceClaims = (over = {}) => {
   const iat = Math.floor(Date.now() / 1000);
-  return { v: 1, iss: 'https://hesap.example', aud: 'voltcad-desktop', sub: 'u_abc', jti: 'e_1', iat, nbf: iat - 60, exp: iat + 86400, grace: iat + 14 * 86400,
+  return { v: 1, iss: ISSUER, aud: 'voltcad-storage', sub: 'u_abc', jti: 's_1', iat, nbf: iat - 60, exp: iat + 600,
     plan: 'team', features: ['cad.edit', 'cloud.storage', 'team.cloud'], limits: { devicesPerSeat: 3, cloudGb: 100, watermark: null },
-    seat: { team: 't_9', role: 'owner' }, trial: null, plan_until: iat + 9e6, dev: 'x'.repeat(43), ev: true, ...over };
+    seat: { team: 't_9', role: 'owner' }, member: { team: 't_9', role: 'owner' }, dev: 'x'.repeat(43), ...over };
 };
 
-test('sözleşme: hesap servisinin yetki belirteci kabul; aynı anahtarla imzalı id_token ve iptal listesi RET', async () => {
+test('sözleşme: depoya özel hizmet belirteci kabul; genel yetki belirteci, id_token ve iptal listesi RET', async () => {
   const s = makeSigner('ent-2027-01');
-  const v = createEd25519Verifier({ keys: { 'ent-2027-01': s.pub }, issuer: 'https://hesap.example' });
-  const c = await v.verify(s.token(accountClaims()));
+  const v = createEd25519Verifier({ keys: { 'ent-2027-01': s.pub }, issuer: ISSUER });
+  const c = await v.verify(s.token(serviceClaims()));
   assert.equal(c.teamId, 't_9');
   assert.equal(c.memberOf, 't_9');
   assert.equal(c.teamRole, 'owner');
   assert.equal(c.cloudGb, 100);
   assert.equal(canWrite(c), true);
-  assert.equal((await v.verify(s.token(accountClaims({ aud: 'voltcad-web', seat: null })))).teamId, null);
-  assert.equal((await v.verify(s.token(accountClaims({ aud: 'voltcad-storage' })))).userId, 'u_abc');
-  // id_token: aud istemci kimliği, typ JWT → depo yetkisi değildir
-  for (const typ of ['JWT', undefined, 'at+jwt', 'vc-revoc+jwt']) await assert.rejects(v.verify(s.token({ iss: 'https://hesap.example', aud: 'voltcad-desktop', sub: 'u_abc' }, { typ })), /typ/);
+  // aynı anahtarla imzalı öbür belirteçler: typ farklı → depo yetkisi değildir (içerik aynı olsa da)
+  for (const typ of ['vc-ent+jwt', 'JWT', undefined, 'at+jwt', 'vc-revoc+jwt', 'application/vc-svc+jwt']) await assert.rejects(v.verify(s.token(serviceClaims(), { typ })), /typ/);
+  for (const aud of ['voltcad-desktop', 'voltcad-web', undefined]) await assert.rejects(v.verify(s.token(serviceClaims({ aud }))), /aud/);
+  await assert.rejects(v.verify(s.token(serviceClaims({ iss: 'https://baska.example' }))), /iss/);
+  for (const k of ['jku', 'jwk', 'x5u', 'x5c', 'b64']) await assert.rejects(v.verify(s.token(serviceClaims(), { [k]: 'x' })), new RegExp(k));
+  // uzun ömürlü belirteç (24 saat) hizmet belirteci sayılmaz
+  const iat = Math.floor(Date.now() / 1000);
+  await assert.rejects(v.verify(s.token(serviceClaims({ exp: iat + 86400 }))), /ömrü/);
+  await assert.rejects(v.verify(s.token(serviceClaims({ iat: undefined }))), /ömrü/);
   // abonelik bitti ama hâlâ üye: yalnız memberOf
-  const lapsed = await v.verify(s.token(accountClaims({ plan: 'free', features: [], limits: { cloudGb: 0 }, seat: null, member: { team: 't_9', role: 'member' } })));
+  const lapsed = await v.verify(s.token(serviceClaims({ plan: 'free', features: [], limits: { cloudGb: 0 }, seat: null, member: { team: 't_9', role: 'member' } })));
   assert.equal(lapsed.teamId, null);
   assert.equal(lapsed.memberOf, 't_9');
-  // yapılandırmayla daraltılabilir
-  const strict = createEd25519Verifier({ keys: { 'ent-2027-01': s.pub }, audience: 'voltcad-storage' });
-  await assert.rejects(strict.verify(s.token(accountClaims())), /aud/);
+  assert.throws(() => createEd25519Verifier({ keys: { k: s.pub } }), /issuer/, 'iss denetimi kapatılamaz');
+});
+
+test('yapılandırma: anahtarlar JWKS / [{kid,x}] / {kid:x}; iss zorunlu; özel anahtar reddedilir; varsayılan aud yalnız depo', () => {
+  const s = makeSigner('k1');
+  const base = { STORAGE_TOKEN_ISSUER: ISSUER };
+  for (const v of [{ k1: s.pub }, [{ kid: 'k1', x: s.pub }], { keys: [{ kty: 'OKP', crv: 'Ed25519', kid: 'k1', x: s.pub }] }]) {
+    assert.deepEqual(readConfig({ ...base, STORAGE_TOKEN_KEYS: JSON.stringify(v) }).tokenKeys, { k1: s.pub });
+  }
+  assert.deepEqual(readConfig(base).tokenAudience, ['voltcad-storage']);
+  assert.throws(() => readConfig({ STORAGE_TOKEN_KEYS: JSON.stringify({ k1: s.pub }) }), /ISSUER/);
+  assert.throws(() => readConfig({ ...base, STORAGE_TOKEN_KEYS: JSON.stringify([{ kid: 'k1', x: s.pub, d: 'gizli' }]) }), /özel anahtar/);
+  assert.throws(() => readConfig({ ...base, STORAGE_TOKEN_KEYS: 'x' }), /JSON/);
 });
 
 test('yazma yetkisi ve sınır alanları', () => {

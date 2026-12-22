@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const TABLES = ['users', 'sessions', 'authRequests', 'codes', 'accessTokens', 'refreshTokens', 'emailTokens', 'devices', 'teams', 'invites', 'revoked', 'issued', 'trialMarks'];
+const TABLES = ['users', 'sessions', 'authRequests', 'codes', 'accessTokens', 'refreshTokens', 'emailTokens', 'devices', 'teams', 'invites', 'revoked', 'issued', 'trialMarks', 'outbox'];
 
 export function createStore({ file = null, now = () => Date.now() } = {}) {
   const db = Object.fromEntries(TABLES.map((t) => [t, new Map()]));

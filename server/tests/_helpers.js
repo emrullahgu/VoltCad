@@ -2,7 +2,14 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { createApp, createOutboxMailer } from '../src/app.js';
+import { createLegal } from '../src/legal.js';
 import { createKeyset, generateKeySpec } from '../src/keys.js';
+
+const legalKit = createLegal();
+/** Kayıt için geçerli kabul kanıtı (istemcideki requireAcceptance('signup') çıktısıyla aynı biçim) */
+export const signupLegal = (at = new Date(Date.UTC(2027, 0, 10)).toISOString()) => ({ format: 'voltcad-legal-proof', v: 1, docs: legalKit.flow('signup').map((d) => ({ id: d.id, version: d.version, hash: d.hash, at, action: d.kind === 'notice' ? 'ack' : 'accept', context: 'signup', lang: 'tr' })) });
+/** Kayıt sayfasındaki onay kutuları (işaretli) */
+export const signupBoxes = () => Object.fromEntries(legalKit.flow('signup').map((d) => [`legal_${d.id}`, `${d.version}:${d.hash}`]));
 
 export function clock(start = Date.UTC(2027, 0, 10, 9, 0, 0)) {
   let t = start;
@@ -12,17 +19,17 @@ export function clock(start = Date.UTC(2027, 0, 10, 9, 0, 0)) {
   return now;
 }
 
-export async function startServer({ now = clock(), keys = [generateKeySpec('test-1')], config = {} } = {}) {
+export async function startServer({ now = clock(), keys = [generateKeySpec('test-1')], config = {}, deps = {} } = {}) {
   const keyset = createKeyset(keys);
   const mailer = createOutboxMailer();
   const server = http.createServer();
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
-  const app = createApp({ issuer: base, keyset, secureCookies: false, passwordCost: 'test', adminToken: 'admin-test-token', webOrigins: ['https://app.test'], webRedirects: ['https://app.test/auth/callback'], ...config }, { mailer, now });
+  const app = createApp({ issuer: base, keyset, secureCookies: false, passwordCost: 'test', adminToken: 'admin-test-token', webOrigins: ['https://app.test'], webRedirects: ['https://app.test/auth/callback'], ...config }, { mailer, now, ...deps });
   server.on('request', app.handler);
   return {
     base, app, ctx: app.ctx, mailer, now, keys, keyset,
-    close: () => new Promise((r) => server.close(r)),
+    close: () => app.stop() || new Promise((r) => server.close(r)),
   };
 }
 
@@ -50,7 +57,7 @@ export const lastMail = (mailer, kind, to) => [...mailer.outbox].reverse().find(
 
 /** Kayıt + doğrulama + (isteğe bağlı) giriş → {access, refresh, id_token} */
 export async function registerAndVerify(s, email, password = 'dogru-at-pil-zımba-42') {
-  await req(s.base, 'POST', '/v1/accounts', { body: { email, password } });
+  await req(s.base, 'POST', '/v1/accounts', { body: { email, password, legal: signupLegal() } });
   const m = lastMail(s.mailer, 'verify', email);
   await req(s.base, 'POST', '/v1/accounts/verify', { body: { token: m.token, password } });
   return password;

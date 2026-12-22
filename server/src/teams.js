@@ -92,7 +92,10 @@ export function createTeams(ctx) {
     throw new HttpError(404, 'not_found');
   }
 
-  /** DELETE /v1/teams/:id/members/:userId — yönetici çıkarır ya da üye kendisi ayrılır; üyenin cihaz belirteçleri iptal edilir */
+  /**
+   * DELETE /v1/teams/:id/members/:userId — yönetici çıkarır ya da üye kendisi ayrılır; üyenin cihaz belirteçleri iptal edilir ve
+   * depo hizmeti üyelikleri, oluşturduğu bağlantıları ve eldeki hizmet belirtecini düşürür (iş kutusu: depo kapalıysa yinelenir)
+   */
   function removeMember(req) {
     const { user: actor } = requireUser(ctx, req);
     const tm = ctx.store.get('teams', req.params.id);
@@ -106,6 +109,7 @@ export function createTeams(ctx) {
     if (!self && actorRole === 'admin' && tm.members[target] === 'admin') throw new HttpError(403, 'forbidden', 'Yöneticiyi yalnız sahip çıkarabilir');
     delete tm.members[target];
     for (const d of ctx.store.filter('devices', (x) => x.user === target)) ctx.entitlements.revokeDevice(d, 'team_removed');
+    ctx.outbox.add('storage.removeTeamMember', { teamId: tm.id, userId: target });
     ctx.audit.append('team.member_removed', { actor: actor.id, ip: req.ip, details: { team: tm.id, member: target } });
     ctx.store.persist(ctx.audit);
     return { body: view(tm) };
