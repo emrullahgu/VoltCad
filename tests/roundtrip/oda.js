@@ -45,6 +45,8 @@ function safeList(d) { try { return fs.readdirSync(d); } catch { return []; } }
  * @param {Uint8Array} bytes VoltCAD çıktısı
  * @param {{exe: string, prefixArgs?: string[], name: string, outVersion?: string, outType?: 'DXF'|'DWG', audit?: boolean, timeout?: number}} opt
  *   prefixArgs: exe'den önce verilecek argümanlar (ör. Linux'ta xvfb-run sarmalayıcısı ya da testlerde node + sahte betik)
+ *   Başarı için üçü birden gerekir: çıkış kodu 0, çıktı dosyası, boş .err/.log. (Ardından harness.js çıktıyı LibreDWG ile
+ *   yeniden okuyup VoltCAD çıktısıyla karşılaştırır; kayıp varsa sonuç yine 'fail' olur.)
  * @returns {{status: 'pass'|'fail'|'skip', exitCode?: number|null, message?: string, errors?: {file: string, text: string}[], output?: Uint8Array, ms?: number}}
  */
 export function runOdaCheck(bytes, { exe, prefixArgs = [], name, outVersion = 'ACAD2018', outType = 'DXF', audit = true, timeout = 180000 } = {}) {
@@ -70,6 +72,8 @@ export function runOdaCheck(bytes, { exe, prefixArgs = [], name, outVersion = 'A
     const produced = files.find((f) => f.toLowerCase().endsWith(outExt) && f.toLowerCase().startsWith(base.replace(/\.[^.]+$/, '').toLowerCase()));
     if (!produced) return { status: 'fail', exitCode: r.status, message: 'ODA çıktı üretmedi', errors, ms, stderr: String(r.stderr || '').trim().slice(0, 500) };
     const output = new Uint8Array(fs.readFileSync(path.join(outDir, produced)));
+    // sıfır olmayan çıkış kodu (ya da sinyalle sonlanma: status null) çıktı olsa bile başarısızlıktır
+    if (r.status !== 0) return { status: 'fail', exitCode: r.status, message: r.status == null ? `ODA sinyalle sonlandı (${r.signal || '?'})` : `ODA sıfır olmayan çıkış kodu döndürdü (${r.status})`, errors, output, ms, stderr: String(r.stderr || '').trim().slice(0, 500) };
     if (errors.length) return { status: 'fail', exitCode: r.status, message: 'ODA denetimi hata bildirdi', errors, output, ms };
     return { status: 'pass', exitCode: r.status, errors, output, ms };
   } finally {

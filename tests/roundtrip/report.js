@@ -3,7 +3,7 @@
 const esc = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 const VERDICT_NOTE = {
   KAYIPSIZ: 'envanter aynı',
-  'DÖNÜŞÜMLÜ': 'kayıp yok; bazı nesneler başka türe çevrildi',
+  'DÖNÜŞÜMLÜ': 'kayıp yok; bazı nesneler başka türe çevrildi (temsil değişimi ya da biçimin zorunlu kıldığı indirgeme)',
   KAYIPLI: 'veri kaybı var',
   HATA: 'kayıt ya da yeniden açma başarısız',
   ATLANDI: 'çalıştırılmadı',
@@ -18,7 +18,8 @@ export function toMarkdown(report, { baseline = null, title = 'VoltCAD gidiş-d�
   L.push(`# ${title}`, '');
   L.push(`- Tarih: ${report.date}`);
   L.push(`- Dosya sayısı: ${report.results.length}; koşu: ${runs.length} (kayıpsız ${count('KAYIPSIZ')}, dönüşümlü ${count('DÖNÜŞÜMLÜ')}, kayıplı ${count('KAYIPLI')}, hata ${count('HATA')}, atlandı ${count('ATLANDI')})`);
-  L.push(`- Geometri toleransı: ${report.tol}${report.strict ? '; katı kip (dönüşüm de kayıp sayılır)' : ''}`);
+  L.push(`- Geometri toleransı: ${report.tol}${report.strict ? '; katı kip (dönüşüm de kayıp sayılır)' : ''}${report.allowConversions ? '; --allow-conversions: bütün indirgemeler dönüşüm sayıldı (kapı için kanıt değildir)' : ''}`);
+  L.push('- İndirgeme (ölçü → blok, LEADER → çizgi, öznitelik → metin, katı → çizgi…) kayıptır; yalnız hedef sürümün o türü hiç taşıyamadığı durumda dönüşüm sayılır.');
   L.push(`- ODA File Converter: ${report.oda?.exe ? `\`${report.oda.exe}\`` : (report.oda?.reason || 'kullanılmadı')}`);
   L.push('- Okuyucu: kaynak ve çıktı aynı LibreDWG ile okunur. LibreDWG\'nin göremediği kayıp bu raporda görünmez; bağımsız denetim için ODA sütununa bakın.');
   L.push('');
@@ -59,7 +60,7 @@ export function toMarkdown(report, { baseline = null, title = 'VoltCAD gidiş-d�
       const list = (name, arr) => {
         if (!arr || !arr.length) return;
         L.push(`- ${name}:`);
-        for (const l of arr.slice(0, 40)) L.push(`  - ${l.cat}: ${esc(l.subject)} ×${l.count}${l.detail ? ` (${esc(l.detail)})` : ''}`);
+        for (const l of arr.slice(0, 40)) L.push(`  - ${l.cat}${l.downgrade ? ' (biçim zorunlu indirgeme)' : ''}: ${esc(l.subject)} ×${l.count}${l.detail ? ` (${esc(l.detail)})` : ''}`);
         if (arr.length > 40) L.push(`  - … ${arr.length - 40} satır daha`);
       };
       list('Kayıplar', x.losses);

@@ -16,7 +16,8 @@ export const PROXY_OBJECTS = new Set(['ACAD_PROXY_OBJECT']);
 /** Sembol tabloları ve denetim nesneleri: ayrı (katman/blok) karşılaştırılır ya da DXF/DWG okumasında adı farklıdır */
 const TABLE_OBJECTS = /^(.*_CONTROL|BLOCK_HEADER|BLOCK_RECORD|LAYER|STYLE|LTYPE|APPID|DIMSTYLE|VPORT|VIEW|UCS|VX_TABLE_RECORD)$/;
 /** Geometri imzası türü → envanterdeki (dosya) tür adları: imza eşleşmesi tür sayısı farkından ayrılırken kullanılır */
-const GEOM_TYPES = { PLINE: ['LWPOLYLINE', 'POLYLINE'], PLINE3D: ['POLYLINE'] };
+// PLINE3D de LWPOLYLINE'ı sayar: 3B çoklu çizgi LWPOLYLINE'a (Z'si atılarak) çevrilirse tür toplamı değişmez, imza eşleşmez → geometri kaybı
+const GEOM_TYPES = { PLINE: ['LWPOLYLINE', 'POLYLINE'], PLINE3D: ['POLYLINE', 'LWPOLYLINE'] };
 /** Alt varlıklar: sayıları çoklu çizgi biçimi değişince doğal olarak değişir; geometri POLYLINE imzasıyla denetlenir (yalnız uyarı) */
 export const SUB_ENTITIES = new Set(['VERTEX', 'SEQEND']);
 /** Varsayılan geometri toleransı (çizim birimi; göreli kısım büyük koordinatlar için) */
@@ -237,16 +238,28 @@ export function inventorySummary(inv) {
 // ------------------------------------------------------------------ karşılaştırma
 
 /**
- * Bilinen tür dönüşümleri: kaynak türü kayıtta başka türe çevrilebilir (ör. R2000 yazıcısında DIMENSION → INSERT).
- * Bunlar "kayıp" değil "dönüşüm" olarak raporlanır (AutoCAD'de nesne artık o türden değildir; --strict ile kayıp sayılır).
+ * Temsil değişimleri: anlam korunur, yalnız kayıt biçimi değişir (2B çoklu çizgi LWPOLYLINE ↔ eski POLYLINE).
+ * Geometri ayrıca PLINE imzasıyla denetlenir; bu yüzden sayıya göre eşleştirme bir silmeyi gizleyemez.
+ * Raporda "dönüşüm" olur; yalnız --strict ile kayıp sayılır.
  */
-export const KNOWN_CONVERSIONS = {
+export const REPRESENTATION_CONVERSIONS = { POLYLINE: ['LWPOLYLINE'], LWPOLYLINE: ['POLYLINE'] };
+
+/**
+ * İndirgemeler: nesne başka türe çevrilirken anlamını yitirir (ölçü bloğa, katı/bölge çizgiye, öznitelik düz metne,
+ * tablo bloğa, kılavuz çizgiye, silme alanı dolguya patlatılır). AutoCAD'de artık o nesne değildir.
+ * Varsayılan olarak KAYIP sayılır ("indirgeme" kategorisi). Yalnız hedef biçimin o türü hiç taşıyamadığı durumda
+ * (kayıtçının `forcedDowngrades` listesi, ör. R12'de LEADER yok) "dönüşüm" sayılır; --allow-conversions hepsine izin verir.
+ * Eşleştirme sayıyadır (min(eksik, fazla)); bu türlerin çoğunun geometrisi denetlenmez — izinli olsa bile kanıt değildir.
+ */
+export const DOWNGRADE_CONVERSIONS = {
   DIMENSION: ['INSERT'], ARC_DIMENSION: ['INSERT', 'DIMENSION'], LARGE_RADIAL_DIMENSION: ['INSERT', 'DIMENSION'],
   MULTILEADER: ['LEADER', 'MTEXT', 'INSERT'], LEADER: ['LWPOLYLINE', 'POLYLINE', 'INSERT'], ACAD_TABLE: ['INSERT'], MLINE: ['LWPOLYLINE', 'LINE', 'INSERT'],
-  POLYLINE: ['LWPOLYLINE'], LWPOLYLINE: ['POLYLINE'],
   REGION: ['POLYLINE', 'LWPOLYLINE', '3DSOLID'], '3DSOLID': ['POLYLINE'], WIPEOUT: ['SOLID', 'HATCH'],
   ATTDEF: ['TEXT'], ATTRIB: ['TEXT'],
 };
+
+/** Bütün bilinen tür değişimleri (temsil + indirgeme); geriye dönük uyumluluk ve belge için */
+export const KNOWN_CONVERSIONS = { ...REPRESENTATION_CONVERSIONS, ...DOWNGRADE_CONVERSIONS };
 
 const closeTo = (a, b, tol) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(a), Math.abs(b));
 const qkey = (g, tol) => g.tag + '|' + g.nums.map((v) => Math.round(v / tol)).join(',');
@@ -282,11 +295,13 @@ export function matchGeometry(src, out, tol = DEFAULT_TOL, { fuzzyLimit = 4e6 } 
  * İki envanteri karşılaştırır.
  * @param {object} src kaynak envanteri
  * @param {object} out kaydedilip yeniden açılan dosyanın envanteri
- * @param {{tol?: number, conversions?: object, ignoreTypes?: string[]}} opt
+ * @param {{tol?: number, conversions?: object, downgrades?: object, allowDowngrades?: boolean|string[], ignoreTypes?: string[]}} opt
+ *   conversions: temsil değişimleri (her zaman "dönüşüm"); downgrades: indirgeme tablosu;
+ *   allowDowngrades: true → bütün indirgemeler "dönüşüm"; dizi → yalnız bu kaynak türleri (biçimin zorunlu kıldığı); false → hepsi kayıp
  * @returns {{losses: object[], conversions: object[], warnings: object[], rows: object[]}}
- *   kayıp/uyarı öğesi: {cat, subject, count, detail?}
+ *   kayıp/uyarı öğesi: {cat, subject, count, detail?}; izinli indirgeme dönüşüm öğesinde downgrade: true taşır
  */
-export function compareInventory(src, out, { tol = DEFAULT_TOL, conversions = KNOWN_CONVERSIONS, ignoreTypes = [] } = {}) {
+export function compareInventory(src, out, { tol = DEFAULT_TOL, conversions = REPRESENTATION_CONVERSIONS, downgrades = DOWNGRADE_CONVERSIONS, allowDowngrades = false, ignoreTypes = [] } = {}) {
   const losses = [], conv = [], warnings = [], rows = [];
   if (!out || out.fatal) { losses.push({ cat: 'okuma', subject: 'yeniden-acma', count: 1, detail: `LibreDWG yeniden okuyamadı (hata kodu ${out?.error | 0})` }); return { losses, conversions: conv, warnings, rows }; }
   const ignore = new Set(ignoreTypes);
@@ -299,12 +314,18 @@ export function compareInventory(src, out, { tol = DEFAULT_TOL, conversions = KN
     if (SUB_ENTITIES.has(t)) { if (a !== b) warnings.push({ cat: 'alt-varlık', subject: t, count: Math.abs(a - b), detail: `${a} → ${b}` }); continue; }
     if (a > b) deficit[t] = a - b; else if (b > a) surplus[t] = b - a;
   }
+  const pair = (from, to) => { const m = Math.min(deficit[from] || 0, surplus[to] || 0); if (m) { deficit[from] -= m; surplus[to] -= m; } return m; };
+  // önce temsil değişimleri (geometrisi ayrıca denetlenir), sonra indirgemeler
   for (const [from, tos] of Object.entries(conversions || {})) {
+    for (const to of tos) { const m = pair(from, to); if (m) conv.push({ cat: 'dönüşüm', subject: `${from}→${to}`, count: m }); }
+  }
+  const allowed = (t) => allowDowngrades === true || (Array.isArray(allowDowngrades) && allowDowngrades.includes(t));
+  for (const [from, tos] of Object.entries(downgrades || {})) {
     for (const to of tos) {
-      const m = Math.min(deficit[from] || 0, surplus[to] || 0);
+      const m = pair(from, to);
       if (!m) continue;
-      deficit[from] -= m; surplus[to] -= m;
-      conv.push({ cat: 'dönüşüm', subject: `${from}→${to}`, count: m });
+      if (allowed(from)) conv.push({ cat: 'dönüşüm', subject: `${from}→${to}`, count: m, downgrade: true });
+      else losses.push({ cat: 'indirgeme', subject: `${from}→${to}`, count: m, detail: `${from} ${src.types[from] || 0} → ${out.types[from] || 0}; nesne ${to} olarak yazıldı` });
     }
   }
   for (const t of Object.keys(deficit)) {
