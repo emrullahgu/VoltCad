@@ -1,0 +1,17 @@
+{
+  "Seçime ekleme: 0 yeni seçim eskisinin yerine geçer (Shift ekler/çıkarır), 1 ve 2 seçim eklenir (Shift çıkarır)": "Ajout à la sélection : 0 une nouvelle sélection remplace l’ancienne (Maj ajoute/retire), 1 et 2 les sélections s’ajoutent (Maj retire)",
+  "Önce seç, sonra komut (0 kapalı: komut nesneleri yeniden sorar, 1 açık)": "Sélection avant commande (0 désactivé : la commande redemande les objets, 1 activé)",
+  "Örtük pencere (bit maskesi): 1 boş alana tıklayınca pencere, 2 nesne üzerinden sürükleyince de pencere, 4 kement": "Fenêtre implicite (masque binaire) : 1 fenêtre en cliquant dans une zone vide, 2 fenêtre aussi en faisant glisser depuis un objet, 4 lasso",
+  "Seçim penceresi çizimi: 0 iki tık, 1 basılı sürükleme, 2 ikisi": "Tracé de la fenêtre de sélection : 0 deux clics, 1 cliquer-glisser, 2 les deux",
+  "İmleç altındaki nesneyi vurgula (bit maskesi): 1 komut yokken, 2 nesne seçimi istenirken": "Mettre en surbrillance l’objet sous le curseur (masque binaire) : 1 sans commande active, 2 lorsqu’une commande demande une sélection d’objets",
+  "Seçim döngüsü: 0 kapalı, 1 aynı yere yeniden tıklama, 2 liste kutusu; eksi değer geçici kapalı (Ctrl+W)": "Sélection cyclique : 0 désactivée, 1 nouveau clic au même endroit, 2 zone de liste ; une valeur négative la désactive temporairement (Ctrl+W)",
+  "Seçim penceresinin içini renklendir (0 kapalı, 1 açık)": "Colorer l’intérieur de la fenêtre de sélection (0 désactivé, 1 activé)",
+  "Seçim penceresi dolgu opaklığı (0–100)": "Opacité du remplissage de la fenêtre de sélection (0–100)",
+  "Pencere seçimi (soldan sağa) rengi, ACI": "Couleur de la sélection par fenêtre (de gauche à droite), ACI",
+  "Kesişen seçim (sağdan sola) rengi, ACI": "Couleur de la sélection par capture (de droite à gauche), ACI",
+  "Seçim döngüsü": "Sélection cyclique",
+  "Seçim döngüsü açık": "Sélection cyclique activée",
+  "Seçim döngüsü kapalı": "Sélection cyclique désactivée",
+  "Seçim döngüsü (Ctrl+W): üst üste nesnelerde seçim listesi; Shift+Boşluk ile de gezilir": "Sélection cyclique (Ctrl+W) : liste de sélection pour les objets superposés ; Maj+Espace permet aussi de les parcourir",
+  "DÖNGÜ": "CYCLE"
+}

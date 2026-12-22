@@ -1,0 +1,59 @@
+{
+  "Sistem panosuna yazılamadı; nesneler yalnız bu pencerede yapıştırılabilir": "Impossible d’écrire dans le Presse-papiers système ; les objets ne peuvent être collés que dans cette fenêtre",
+  "Seçim çok büyük: yalnız bu pencerede yapıştırılabilir": "Sélection trop volumineuse : elle ne peut être collée que dans cette fenêtre",
+  "{n} nesne panoya kopyalandı": {
+    "one": "{n} objet copié dans le Presse-papiers",
+    "many": "{n} objets copiés dans le Presse-papiers",
+    "other": "{n} objets copiés dans le Presse-papiers"
+  },
+  "Kes: {n} nesne": {
+    "one": "Couper : {n} objet",
+    "many": "Couper : {n} objets",
+    "other": "Couper : {n} objets"
+  },
+  "{n} nesne panoya kesildi": {
+    "one": "{n} objet coupé vers le Presse-papiers",
+    "many": "{n} objets coupés vers le Presse-papiers",
+    "other": "{n} objets coupés vers le Presse-papiers"
+  },
+  "BAZ NOKTASIYLA KOPYALA": "COPIER AVEC POINT DE BASE",
+  " · birim ölçeği ×{f}": " · échelle d’unité ×{f}",
+  " · birim çevrilemedi (×1)": " · unités non converties (×1)",
+  " · çizimdeki blok tanımı kullanıldı: {names}": " · définition de bloc existante utilisée : {names}",
+  "YAPIŞTIR": "COLLER",
+  "BLOK OLARAK YAPIŞTIR": "COLLER EN TANT QUE BLOC",
+  "ASIL KOORDİNATLARA YAPIŞTIR": "COLLER VERS LES COORDONNÉES D’ORIGINE",
+  "Metin yapıştır": "Coller du texte",
+  "Pano metni yazı olarak eklendi": "Texte du Presse-papiers ajouté en texte multiligne",
+  "{n} nesne \"{name}\" bloğu olarak yapıştırıldı": {
+    "one": "{n} objet collé en tant que bloc « {name} »",
+    "many": "{n} objets collés en tant que bloc « {name} »",
+    "other": "{n} objets collés en tant que bloc « {name} »"
+  },
+  "{n} nesne yapıştırıldı": {
+    "one": "{n} objet collé",
+    "many": "{n} objets collés",
+    "other": "{n} objets collés"
+  },
+  "Panoda VoltCAD nesnesi yok": "Le Presse-papiers ne contient aucun objet VoltCAD",
+  "Ekleme noktasını belirtin": "Spécifiez le point d’insertion",
+  "Pano okunuyor…": "Lecture du Presse-papiers…",
+  "Yapıştırılamadı: {msg}": "Collage impossible : {msg}",
+  "Sürükleyerek taşı": "Déplacer par glissement",
+  "{n} nesne taşındı": {
+    "one": "{n} objet déplacé",
+    "many": "{n} objets déplacés",
+    "other": "{n} objets déplacés"
+  },
+  "Sürükleyerek kopyala": "Copier par glissement",
+  "{n} nesne kopyalandı": {
+    "one": "{n} objet copié",
+    "many": "{n} objets copiés",
+    "other": "{n} objets copiés"
+  },
+  "Buraya taşı": "Déplacer ici",
+  "Buraya kopyala": "Copier ici",
+  "Kopyala, kes, yapıştır (çizimler ve pencereler arası; Ctrl+Shift+C: baz noktasıyla, Ctrl+Shift+V: blok olarak)": "Copier, couper, coller (entre dessins et fenêtres ; Ctrl+Shift+C : avec point de base, Ctrl+Shift+V : en tant que bloc)",
+  "Seçili nesneyi sürükle": "Faire glisser un objet sélectionné",
+  "Taşı (Ctrl: kopyala; sağ tuş: menü)": "Déplacer (Ctrl : copier ; bouton droit : menu)"
+}

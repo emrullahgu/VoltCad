@@ -1,0 +1,69 @@
+{
+  "Uzunluğu değiştir": "Modifier la longueur",
+  "Yarıçapı belirtin": "Spécifiez le rayon",
+  "Uydurma noktası ekle": "Ajouter un point de lissage",
+  "Yeni uydurma noktasını belirtin": "Spécifiez le nouveau point de lissage",
+  "Uydurma noktasını sil": "Supprimer le point de lissage",
+  "Denetim noktalarını göster": "Afficher les sommets de contrôle",
+  "Uydurma noktalarını göster": "Afficher les points de lissage",
+  "Nesne kilitli katmanda: tutamaçla değiştirilemez": "L’objet est sur un calque verrouillé : il ne peut pas être modifié avec les poignées",
+  "Köşeyi böl (biçim korunur)": "Affiner les sommets (forme conservée)",
+  "En az 2 uydurma noktası kalmalı": "Au moins 2 points de lissage doivent subsister",
+  "Bu derece için denetim noktası sayısı en azda": "Nombre minimal de sommets de contrôle déjà atteint pour ce degré",
+  "Tutamaçlar: 0 gizli, 1 açık, 2 açık ve polyline parçalarının ortasında da": "Poignées : 0 masquées, 1 affichées, 2 affichées, y compris au milieu des segments de polyligne",
+  "Tutamaç kutusunun boyu (piksel, merkezden kenara)": "Taille de la case de poignée (pixels, du centre au bord)",
+  "Seçilmemiş tutamacın rengi (ACI)": "Couleur des poignées non sélectionnées (ACI)",
+  "Sıcak (seçili) tutamacın rengi (ACI)": "Couleur des poignées actives (sélectionnées) (ACI)",
+  "İmleç altındaki tutamacın rengi (ACI)": "Couleur de la poignée sous le curseur (ACI)",
+  "Tutamaç çerçevesinin rengi (ACI)": "Couleur du contour des poignées (ACI)",
+  "Seçimde bundan çok nesne varsa tutamaç gösterilmez (0: sınır yok)": "Les poignées sont masquées lorsque la sélection contient plus d’objets que cette valeur (0 : pas de limite)",
+  "Çok işlevli tutamaç (bit maskesi): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "Poignées multifonctions (masque binaire) : 1 changement d’option avec Ctrl, 2 menu au survol",
+  "Tutamaç: esnet": "Poignée : étirer",
+  "Tutamaç seçeneği uygulanamadı": "L’option de poignée n’a pas pu être appliquée",
+  "Esnetme noktasını belirtin": "Spécifiez le point d’étirement",
+  "Taşıma noktasını belirtin": "Spécifiez le point de déplacement",
+  "Tutamaç: taşı": "Poignée : déplacer",
+  "Tutamaç: döndür": "Poignée : faire pivoter",
+  "Tutamaç: ölçekle": "Poignée : mettre à l’échelle",
+  "Tutamaç: aynala": "Poignée : miroir",
+  "** {mode} (çoklu) **": "** {mode} (multiple) **",
+  "{n}. kopya oluşturuldu — Enter: bitir": {
+    "one": "Copie {n} créée — Entrée : terminer",
+    "many": "Copie {n} créée — Entrée : terminer",
+    "other": "Copie {n} créée — Entrée : terminer"
+  },
+  "{label} (kopya)": "{label} (copie)",
+  "Bu tutamaç işleminde geri alınacak adım yok": "Rien à annuler dans cette opération de poignée",
+  "Referans açısını belirtin": "Spécifiez l’angle de référence",
+  "Uygulamak için tıklayın": "Cliquez pour appliquer",
+  "{n} kopya oluşturuldu": {
+    "one": "{n} copie créée",
+    "many": "{n} copies créées",
+    "other": "{n} copies créées"
+  },
+  "{n} nesne esnetildi — geri almak için Ctrl+Z": {
+    "one": "{n} objet étiré — Ctrl+Z pour annuler",
+    "many": "{n} objets étirés — Ctrl+Z pour annuler",
+    "other": "{n} objets étirés — Ctrl+Z pour annuler"
+  },
+  "{n} nesne taşındı — geri almak için Ctrl+Z": {
+    "one": "{n} objet déplacé — Ctrl+Z pour annuler",
+    "many": "{n} objets déplacés — Ctrl+Z pour annuler",
+    "other": "{n} objets déplacés — Ctrl+Z pour annuler"
+  },
+  "{n} nesne döndürüldü — geri almak için Ctrl+Z": {
+    "one": "{n} objet pivoté — Ctrl+Z pour annuler",
+    "many": "{n} objets pivotés — Ctrl+Z pour annuler",
+    "other": "{n} objets pivotés — Ctrl+Z pour annuler"
+  },
+  "{n} nesne ölçeklendi — geri almak için Ctrl+Z": {
+    "one": "{n} objet mis à l’échelle — Ctrl+Z pour annuler",
+    "many": "{n} objets mis à l’échelle — Ctrl+Z pour annuler",
+    "other": "{n} objets mis à l’échelle — Ctrl+Z pour annuler"
+  },
+  "{n} nesne aynalandı — geri almak için Ctrl+Z": {
+    "one": "{n} objet mis en miroir — Ctrl+Z pour annuler",
+    "many": "{n} objets mis en miroir — Ctrl+Z pour annuler",
+    "other": "{n} objets mis en miroir — Ctrl+Z pour annuler"
+  }
+}
