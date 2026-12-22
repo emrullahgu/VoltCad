@@ -163,7 +163,7 @@ export class Renderer {
 
   layerColor(name) { return this.doc.layers.get(name)?.color || '#ffffff'; }
   colorOf(p) {
-    const hex = displayColor(p.color || this.layerColor(p.layer), this.darkBg);
+    const hex = p.tc || displayColor(p.color || this.layerColor(p.layer), this.darkBg); // u2-2-ole-onizleme: tc = OLE önizlemesinin gerçek rengi
     const t = this.doc.layers.get(p.layer)?.transparency;
     if (!t) return hex;
     const n = parseInt(hex.slice(1), 16);

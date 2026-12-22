@@ -168,14 +168,23 @@ export function oleKind(client, hex) {
   return '';
 }
 
+/** OLE2FRAME ikili verisi (onaltılık): DXF ham gövdesi (310 satırları) ya da DWG binaryData; yoksa '' */
+export function oleHex(e) {
+  const raw = e?._pass?.raw;
+  if (raw) return rawOleHex(raw);
+  const b = String(e?.binaryData ?? '');
+  return isHex(b) ? b : '';
+}
+
 /**
- * Görüntü bilgisi: {corners: [4 nokta] (sol üst, sağ üst, sağ alt, sol alt), client, kind, bytes}; köşe yoksa null.
+ * Görüntü bilgisi: {corners: [4 nokta] (sol üst, sağ üst, sağ alt, sol alt), client, kind, bytes, hex}; köşe yoksa null.
+ * hex: ikili veri (u2-2-ole-onizleme önizlemesi için; src/ole/preview.js).
  * Sonuç nesne başına önbelleğe alınır (nesne değiştirildiğinde yeniden hesaplanır: anahtar = veri + köşeler).
  */
 export function oleInfo(e) {
   if (e?.type !== 'OLE2FRAME') return null; // u2-1-ole-fix: OLEFRAME (R13) başlığı OLE2 köşesi taşımaz — çöp koordinatta yer tutucu çizilmez
   const raw = e._pass?.raw;
-  const hex = raw ? rawOleHex(raw) : (isHex(String(e.binaryData ?? '')) ? String(e.binaryData) : '');
+  const hex = oleHex(e);
   const key = `${hex.length}:${hex.slice(0, 200)}:${JSON.stringify(e.leftUpPoint || null)}:${JSON.stringify(e.rightDownPoint || null)}`;
   const hit = infoCache.get(e);
   if (hit && hit.key === key) return hit.v;
@@ -187,7 +196,7 @@ export function oleInfo(e) {
     }
   }
   const client = raw ? String(rawVal(raw, 3) ?? '').trim() : String(e.oleClient ?? '').trim();
-  const v = corners ? { corners, client, kind: oleKind(client, hex), bytes: hex.length / 2 } : null;
+  const v = corners ? { corners, client, kind: oleKind(client, hex), bytes: hex.length / 2, hex } : null;
   infoCache.set(e, { key, v });
   return v;
 }

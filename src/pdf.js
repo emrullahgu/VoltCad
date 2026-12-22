@@ -9,6 +9,7 @@ import { patternSegments, gradientPaint, pdfShading } from './hatchpat.js';
 import { formatN } from './scalelist.js';
 import { tOut } from './i18n.js';
 import { annoViewOf, viewportN, unitMmOf } from './annoscale.js'; // anno/annoscale
+import { pdfImageOf, grayOf } from './ole/pdfimage.js'; // u2-2-ole-onizleme: OLE önizleme resimleri ve gerçek renkler
 
 export const PAPERS = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841] };
 const PT = 72 / 25.4; // mm -> pt
@@ -85,7 +86,9 @@ async function pageContent(doc, o) {
   let curStroke = '', curFill = '', curW = -1, curDash = '';
   const shadings = []; // sayfa kaynakları: gradyan gölgelemeleri
   const rgb = (hex) => hexToRgb(hex).map((v) => n(v / 255)).join(' ');
-  const colorOf = (p) => (o.mono ? '#000000' : displayColor(p.color || layerCol(p.layer), false));
+  // u2-2-ole-onizleme: tc (OLE önizlemesinin gerçek rengi) dönüştürülmez; siyah-beyazda griye indirgenir (beyaz zemin siyah olmasın)
+  const colorOf = (p) => (p.tc ? (o.mono ? grayOf(p.tc) : p.tc) : o.mono ? '#000000' : displayColor(p.color || layerCol(p.layer), false));
+  const images = [], imgBySrc = new Map(); // u2-2-ole-onizleme: sayfa görüntü XObject'leri (buildPdf pages[i].images)
   const setStroke = (hex) => { if (hex !== curStroke) { ops.push(`${rgb(hex)} RG`); curStroke = hex; } };
   const setFill = (hex) => { if (hex !== curFill) { ops.push(`${rgb(hex)} rg`); curFill = hex; } };
   const setW = (mm) => { if (Math.abs(mm - curW) > 1e-6) { ops.push(`${n(mm * PT)} w`); curW = mm; } };
@@ -135,7 +138,16 @@ async function pageContent(doc, o) {
     if (annoView && it.e?._anno) { const v = annoView(it); if (!v?.bbox) continue; if (v !== it) it = { id, e: it.e, prims: v.prims, bbox: v.bbox }; }
     if (!inWin(it.bbox)) continue;
     for (const p of it.prims) {
-      if (!D.primVisible(p) || p.infinite) continue;
+      if (!D.primVisible(p) || p.infinite || p.oleFrame) continue; // u2-2-ole-onizleme: OLE çerçevesi çizdirilmez (AutoCAD OLEFRAME=2)
+      if (p.t === 'img') { // u2-2-ole-onizleme: yalnız OLE önizleme resimleri (altlık resimler eskisi gibi çizdirilmez)
+        if (!p.ole) continue;
+        let im = imgBySrc.get(p.src);
+        if (im === undefined) { im = pdfImageOf(p.src, `Im${images.length}`); imgBySrc.set(p.src, im); if (im) images.push(im); }
+        if (!im) continue;
+        const ox = X(p.o[0]), oy = Y(p.o[1]);
+        ops.push(`q ${n(X(p.o[0] + p.u[0] * p.W) - ox)} ${n(Y(p.o[1] + p.u[1] * p.W) - oy)} ${n(X(p.o[0] + p.v[0] * p.H) - ox)} ${n(Y(p.o[1] + p.v[1] * p.H) - oy)} ${n(ox)} ${n(oy)} cm /${im.name} Do Q`);
+        continue;
+      }
       const col = colorOf(p);
       if (p.t === 'pl') {
         setStroke(col); setW(p.width ? Math.max(LWT(p), p.width * k) : LWT(p)); setDash(dashPt(p));
@@ -214,7 +226,8 @@ async function pageContent(doc, o) {
   }
   const content = ops.join('\n');
   const stream = await deflate(new TextEncoder().encode(latin1Safe(content)));
-  return { W: PW * PT, H: PH * PT, stream, scaleText, shadings };
+  for (const im of images) if (im.filter !== 'DCT') { const z = await deflate(im.data); im.data = z.data; im.filter = z.filter; } // u2-2-ole-onizleme
+  return { W: PW * PT, H: PH * PT, stream, scaleText, shadings, ...(images.length ? { images } : {}) };
 }
 
 export async function plotPdf(doc, o) {
