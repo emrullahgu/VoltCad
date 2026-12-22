@@ -5,6 +5,7 @@
 import { registerCommand, registerAction, registerExportItem, registerSysvar, getSysvar, extData, getHost } from '../ext-api.js';
 import { writeDxf2004 } from '../dxf2004.js';
 import { checkText } from '../dwg/selfcheck.js';
+import { DWG_DXF_OPTS } from '../dwg/pipeline.js';
 import { trDwgMsg } from '../dwg/r2000.js';
 import { t } from '../i18n.js';
 
@@ -68,7 +69,7 @@ export async function runDwgOut() {
   let res;
   try {
     H.toast(t('DWG (R2000) yazılıyor ve denetleniyor…'));
-    const dxf = writeDxf2004(H.doc, { mleaderNative: false, patch: false }); // R2000 MULTILEADER bilmez: LEADER + MTEXT (u2-1-ole-fix); DWG yolu kaynak yaması kullanmaz (u2-3-dxf-yama)
+    const dxf = writeDxf2004(H.doc, DWG_DXF_OPTS);
     res = (await call({ dxf, backend: backendOf() })).res;
   } catch (err) { console.error(err); H.toast(t('DWG yazılamadı: {msg}', { msg: err.message }), true); return; }
   const st = extData(KEY, {});

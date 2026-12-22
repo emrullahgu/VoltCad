@@ -73,31 +73,31 @@ korunur.
 
 - **.vcad**: tablo, geçerli stil ve geçersiz kılmalar `docExt.dimstyle` içinde. Yalnız varsayılan Standard varsa hiçbir şey yazılmaz.
 - **DXF 2004 yazımı**: her stil `DIMSTYLE` tablo kaydı olur (sonlandırıcı kancası, `writeDimStyleTable`). Aynı adlı kayıt (Standard)
-  yerinde düzeltilir; Standard'ın DIMSCALE'i yazılmaz (yazıcının içerik anahtarlı `VOLTCAD_n` kayıtları Standard'ı şablon olarak
-  kopyalar). Otomatik (0) değerler somut değere çevrilerek yazılır. Başlıkta `$DIMSTYLE` geçerli stilin adıdır (yalnız ASCII adlar).
+  yerinde düzeltilir (DIMSCALE dahil). Yazıcının içerik anahtarlı `VOLTCAD_n` kayıtları Standard'ı şablon alır, DIMSCALE = 1 yazar. Otomatik (0) değerler somut değere çevrilerek yazılır. Başlıkta `$DIMSTYLE` geçerli stilin adıdır.
 - Ölçünün stil adı ve geçersiz kılmaları VOLTCAD XDATA'sında `_dimstyle` alanında (ASCII JSON) saklanır; geri okumada `styleName` ve
-  `_dovr` geri gelir. Ölçünün DXF 3 grubu bugün yazıcının `VOLTCAD_n` adıdır (aşağıdaki bütünleştirme notu).
+  `_dovr` geri gelir. Ölçünün DXF 3 grubu gerçek stil adıdır; stilden farkları (`_dovr`, ek açıklama ölçeği) `ACAD` `DSTYLE`
+  XDATA'sıdır. Tabloda olmayan ya da kaydı yazılmayan (otomatik Standard) stilde yazıcının `VOLTCAD_n` kaydı kullanılır.
 - **DXF / DWG okuması**: `DIMSTYLE` tablosu stillere çevrilir. `VOLTCAD_n` ve dış başvuru (`|`) kayıtları atlanır. Adı geçersiz ya da
   yinelenen kayıt alınmaz ve bildirilir. AutoCAD şablon
   değerlerindeki Standard, VoltCAD otomatik Standard'ı sayılır. Dosyada yalnız böyle bir Standard varsa tablo kurulmamış kalır.
 - Bilinen sınır: otomatik değerler dosyaya somut yazıldığından DXF'ten geri okunan stilde "otomatik" bilgisi kalmaz (.vcad'de kalır).
-  Okumada geçerli stil `$DIMSTYLE` başlığından gelmez (parsecore başlığı bu değişkeni taşımıyor); Standard geçerli olur.
+  Geçerli stil `$DIMSTYLE` başlığından okunur (Türkçe adlar `\U+XXXX` kaçışıyla yazılır).
 
 ### Bütünleştirme (dosya uyumluluğu çalışması için)
 
 `src/dimstyle.js` dışa açık arayüzü:
 
 - `dimStyleRecords(doc, {h0})` → çözülmüş değerli DIMSTYLE kayıtları `[{name, DIMSCALE, DIMTXT, …}]`.
-- `dimStylePairs(rec, tpl, {handle, num, enc, keepScale})` → şablon DIMSTYLE kaydından DXF çiftleri (`DXF_CODES` grup kodları).
+- `dimStylePairs(rec, tpl, {handle, num, enc})` → şablon DIMSTYLE kaydından DXF çiftleri (`DXF_CODES` grup kodları).
 - `importDimStyles(doc, entries, {current})` ← `db.dimstyles` (libredwg alan adları).
 - `dimXdata(e)` / `setDimXdata(e, v)` → `_dimstyle` XDATA alanı.
 
-Önerilen tek satırlık bağlantılar (bu çalışmada yapılmadı, o dosyalar başka oturumda):
+Bağlantılar:
 
-1. `src/dxf2004.js` `dimStyleFor(e)`: `if (e._native && e.styleName && w.doc._dimStyles?.tbl[e.styleName]) return e.styleName;` —
-   ölçünün 3 grubu gerçek stil adını gösterir (AutoCAD'de ölçü doğru stile bağlı açılır).
-2. `src/parsecore.js` başlık: `DIMSTYLE: db.header?.DIMSTYLE` (ad olarak) — okumada geçerli stil korunur.
-3. DWG R2000 yazıcısı (`src/dwg/**`): `dimStyleRecords(doc)` ile DIMSTYLE nesneleri.
+1. `src/dxf2004.js` `dimStyleFor(e)` adı `registerDimStyleRef` kancasından (`src/ext/dimstyle.js`) alır; `dimOverridePairs` farkları verir.
+2. `src/parsecore.js` başlığı `DIMSTYLE` adını taşır.
+3. DWG R2000: iki yazıcı da DXF'teki DIMSTYLE kayıtlarını DWG nesnesine çevirir. JS yazıcıda ölçünün kendisi hâlâ blok eklemesidir.
+4. Kaynak yaması yalnız değişen değişkenleri değiştirir; VoltCAD'in modellemediği DIMSTYLE grupları aynen kalır.
 
 ## MLEADER araçları
 

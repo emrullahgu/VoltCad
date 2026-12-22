@@ -2,6 +2,7 @@
 // Doğal yazılan: LINE, CIRCLE, ARC, POLYLINE (bulge), TEXT, POINT, SOLID, 3DFACE, INSERT(+ATTRIB), ATTDEF
 // Patlatılarak (çizgi + yazı) yazılan: MTEXT, ELLIPSE, SPLINE, HATCH sınırı, DIMENSION, LEADER, MLEADER, TABLE
 import { nearestAci } from './colors.js';
+import { layerAci } from './dxf/tableprops.js';
 import { tess, I } from './geometry.js';
 import { hatchSegments } from './pdf.js';
 import { staticBlockFor } from './symbols.js';
@@ -252,7 +253,7 @@ export function writeDxf(doc) {
   w.g(0, 'ENDTAB');
   w.g(0, 'TABLE'); w.g(2, 'LAYER'); w.i(70, doc.layers.size);
   for (const L of doc.layers.values()) {
-    const aci = nearestAci(L.color === '#000000' ? '#ffffff' : L.color);
+    const aci = layerAci(L); // ikiz ACI indeksi (10, 50 …) korunur
     w.g(0, 'LAYER'); w.s(2, L.name); w.i(70, (L.frozen ? 1 : 0) | (L.locked ? 4 : 0));
     w.i(62, L.off ? -aci : aci); w.g(6, 'CONTINUOUS');
   }

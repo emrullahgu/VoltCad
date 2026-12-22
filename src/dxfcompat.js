@@ -222,6 +222,7 @@ export function tableToInsert(doc, e, referenced = new Set()) {
   Object.assign(ins, { name, insertionPoint: { x: ip.x || 0, y: ip.y || 0, z: ip.z || 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: tableRotation(e), columnCount: 1, rowCount: 1, columnSpacing: 0, rowSpacing: 0 });
   // taşınmış/döndürülmüş ACAD_TABLE (_xf): dönüşüm INSERT'e katlanır (taban noktası INSERT içinde uygulanır)
   if (e._xf) Object.assign(ins, matrixToInsert(mul(e._xf, mul(translate(ins.insertionPoint.x, ins.insertionPoint.y), rotate(ins.rotation)))));
+  ins._table = true; // tablo kökenli ekleme: Bul/Değiştir tablo hücresi sayar (src/text/findreplace.js isTableInsert)
   return ins;
 }
 
@@ -297,6 +298,7 @@ export function writeArcDimension(e, owner, w) {
   o.f(40, norm2pi(g.a1)); o.f(41, norm2pi(g.a2)); // yay başlangıç/bitiş parametresi (rad)
   o.i(70, 0); o.i(71, 0); // kısmi değil, kılavuz yok
   o.pt(16, { x: 0, y: 0, z: 0 }); o.pt(17, { x: 0, y: 0, z: 0 });
+  w.dimXdata?.(e);
   st.arcDims++;
   return true;
 }

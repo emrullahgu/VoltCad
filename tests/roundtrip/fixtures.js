@@ -6,7 +6,7 @@
 // 3. fikstur-temel-r2000.dwg: 1. fikstürün yerleşik JS R2000 yazıcısıyla DWG'si (DWG kaynak yolu ve yerinde kayıt için).
 import { CadDocument } from '../../src/document.js';
 import { writeDxf2004 } from '../../src/dxf2004.js';
-import { writeDwgFromDxf } from '../../src/dwg/pipeline.js';
+import { writeDwgFromDxf, DWG_DXF_OPTS } from '../../src/dwg/pipeline.js';
 import { fixtureDoc } from '../dwgwrite-fixture.js';
 
 const enc = new TextEncoder();
@@ -77,7 +77,7 @@ export function buildFixtures(env) {
     { label: 'fikstur/fikstur-acad.dxf', name: 'fikstur-acad.dxf', kind: 'dxf', origin: 'fixture', bytes: enc.encode(acadFixtureDxf()) },
   ];
   if (env?.lib) {
-    const r = writeDwgFromDxf(writeDxf2004(fixtureDoc(), { mleaderNative: false }), { lib: env.lib, backend: 'js', dwgType: env.consts.Dwg_File_Type.DWG });
+    const r = writeDwgFromDxf(writeDxf2004(fixtureDoc(), DWG_DXF_OPTS), { lib: env.lib, backend: 'js', dwgType: env.consts.Dwg_File_Type.DWG });
     out.push({ label: 'fikstur/fikstur-temel-r2000.dwg', name: 'fikstur-temel-r2000.dwg', kind: 'dwg', origin: 'fixture', bytes: r.bytes });
   }
   return out;

@@ -7,14 +7,15 @@
 // iletişim kutusu app.dimStyleDialogLegacy). Yeni ölçüler editor.dimProps üzerinden geçerli stil + geçersiz kılmaları alır.
 import {
   registerCommand, registerTool, registerAction, registerMenuItem, registerInit, registerNativeHook, registerLoadHook, registerXdataField,
-  registerDxfFinalizer, registerDxfHeaderHook, getHost,
+  registerDxfFinalizer, registerDxfHeaderHook, registerDimStyleRef, getHost,
 } from '../ext-api.js';
 import {
   DS_VARS, VAR_NAMES, STANDARD, dsState, effectiveStyle, setCurrent, setOverride, clearOverrides, saveOverridesToStyle, createStyle,
   renameStyle, deleteStyle, errorText, compareStyles, propsFromStyle, fromLegacy, toLegacy, normalizeStyle, normalizeOverrides,
   findName, styleUsage, renamedTo, restyleChanges, isStyledDim, applyCurrentChanges, overrideDimsChanges, serialize, load, importDimStyles,
-  dimStyleRecords, dimStylePairs, dimXdata, setDimXdata, suffixOf, postOf, nameError, styleFromDim, hasOverrides,
+  dimStyleRecords, dimStylePairs, dimOverridePairs, dimXdata, setDimXdata, suffixOf, postOf, nameError, styleFromDim, hasOverrides,
 } from '../dimstyle.js';
+import { asciiEscape, decodeU } from '../dxf/sourcedoc.js';
 import { commitAcross } from '../multicommit.js';
 import { t, numLocale, parseNum } from '../i18n.js';
 
@@ -100,7 +101,7 @@ registerNativeHook({ key: 'dimstyle', save: (doc) => serialize(doc), load: (doc,
 registerLoadHook((db, doc) => {
   if (!db?.dimstyles?.length) { delete doc._dimStyles; return; }
   const skipped = [];
-  importDimStyles(doc, db.dimstyles, { current: typeof db.header?.DIMSTYLE === 'string' ? db.header.DIMSTYLE : null, skipped });
+  importDimStyles(doc, db.dimstyles, { current: typeof db.header?.DIMSTYLE === 'string' ? decodeU(db.header.DIMSTYLE) : null, skipped });
   if (skipped.length && doc === styleDoc()) msg(t('Adı geçersiz ya da yinelenen {n} ölçü stili alınmadı: {names}', { n: skipped.length, names: skipped.slice(0, 10).join(' · ') }), true);
   // dosyada yalnız AutoCAD varsayılan Standard'ı varsa tablo "kurulmamış" sayılır (eski tek stil tercihi geçerli kalır)
   const s = doc._dimStyles;
@@ -109,13 +110,25 @@ registerLoadHook((db, doc) => {
 registerXdataField({ key: '_dimstyle', label: t('Ölçü stili'), get: (e) => dimXdata(e), set: (e, v) => { setDimXdata(e, v); } });
 registerDxfHeaderHook((doc) => {
   const n = doc?._dimStyles ? dsState(doc).cur : null;
-  return n && /^[\x20-\x7e]+$/.test(n) ? [['$DIMSTYLE', [[2, n]]]] : [];
+  return n ? [['$DIMSTYLE', [[2, asciiEscape(n)]]]] : []; // Türkçe ad \U+XXXX kaçışıyla
 });
 registerDxfFinalizer((w) => writeDimStyleTable(w));
+// ölçünün 3 grubu gerçek stil adını gösterir; stilden farkları (_dovr, ek açıklama ölçeği, elle verilen boylar) DSTYLE XDATA'sıdır.
+// Otomatik Standard'ın kaydı yazılmadığından (dimStyleRecords atlar) onu kullanan ölçü yazıcının VOLTCAD_n kaydında kalır.
+const recCache = new WeakMap(); // yazım (extW) → Map(ad → kayıt)
+registerDimStyleRef((e, w) => {
+  const doc = w?.doc;
+  if (!doc?._dimStyles) return null;
+  let m = recCache.get(w);
+  if (!m) recCache.set(w, (m = new Map(dimStyleRecords(doc, { h0: autoH() }).map((r) => [r.name, r]))));
+  const r = m.get(e.styleName) || m.get(findName(dsState(doc).tbl, e.styleName));
+  if (!e._native) return r ? { name: r.name, xd: null } : null; // dosyadan gelen ölçü: stil adı kalır, kendi DSTYLE'ı dxfpass'te korunur
+  return r ? { name: r.name, xd: dimOverridePairs(e, r) } : null;
+});
 
 /**
  * DIMSTYLE tablo kayıtlarını DXF çiftlerine yazar: aynı adlı kayıt (ör. Standard) yerinde düzeltilir, gerisi eklenir.
- * Standard'ın DIMSCALE'i yazılmaz (yazıcının VOLTCAD_n kayıtları Standard'ı şablon olarak kopyalar).
+ * (Yazıcının VOLTCAD_n kayıtları Standard'ı şablon alır ama DIMSCALE = 1'i kendisi yazar: Standard'ın gerçek DIMSCALE'i güvenle yazılır.)
  */
 export function writeDimStyleTable(w) {
   const doc = w?.doc;
@@ -140,7 +153,7 @@ export function writeDimStyleTable(w) {
   // yerinde düzeltmeler sondan başa (dizinler kaymasın)
   const inPlace = recs.filter((r) => existing.has(String(w.enc(r.name)).toUpperCase()) || existing.has(r.name.toUpperCase()));
   const spots = inPlace.map((r) => ({ r, at: existing.get(String(w.enc(r.name)).toUpperCase()) || existing.get(r.name.toUpperCase()) })).sort((a, b) => b.at.i - a.at.i);
-  for (const { r, at } of spots) P.splice(at.i, at.j - at.i, ...dimStylePairs(r, P.slice(at.i, at.j), { ...opts, keepScale: r.name === STANDARD }));
+  for (const { r, at } of spots) P.splice(at.i, at.j - at.i, ...dimStylePairs(r, P.slice(at.i, at.j), opts));
   for (const r of recs) if (!inPlace.includes(r)) adds.push(dimStylePairs(r, tpl, { ...opts, handle: w.H() }));
   w.addRecords('DIMSTYLE', adds);
   return recs.length;

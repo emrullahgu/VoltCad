@@ -14,8 +14,9 @@ import { formatN } from '../scalelist.js';
 import { PAPER_CATALOG, paperById, orientedSize, CUSTOM_MIN, CUSTOM_MAX } from '../plot/papers.js';
 import {
   normalizePageSetup, currentPageSetup, setCurrentPageSetup, namedPageSetups, putNamedPageSetup, docPageSetups, sanitizeStore, setDocPageSetups,
-  pageSetupFromPlotSettings, AREAS, SHADE, QUALITY,
+  pageSetupFromPlotSettings, AREAS, SHADE, QUALITY, PS_FLAGS,
 } from '../plot/pagesetup.js';
+import { pageFromRecord } from '../dxf/tableprops.js';
 import { pdfOptions, plotLayout, plotWindow, outputName, layoutLimitsOf, drawingLimits } from '../plot/plotcalc.js';
 import { pageToSvg } from '../plot/svg.js';
 import { deviceList, deviceKind, printSvg } from '../plot/devices.js';
@@ -76,7 +77,12 @@ registerLoadHook((db, doc) => {
     const src = lay?.plotSettings || (lay && ('plotFlags' in lay || 'pageName' in lay) ? lay : null);
     if (!src || !lay.name) continue;
     const isModel = /^model$/i.test(lay.name);
-    st.current[isModel ? 'Model' : lay.name] = pageSetupFromPlotSettings(src, isModel ? { unitMm } : { paperSpace: true });
+    st.current[isModel ? 'Model' : lay.name] = Array.isArray(src) ? pageFromRecord({ pairs: src, x: lay.plotX }, { unitMm, isModel }) : pageSetupFromPlotSettings(src, isModel ? { unitMm } : { paperSpace: true });
+    n++;
+  }
+  for (const p of db?.pageSetups || []) { // adlandırılmış ayarlar (bayrak 1024: model)
+    const isModel = !!((parseInt(p.pairs.find((x) => x[0] === 70)?.[1], 10) || 0) & PS_FLAGS.MODEL);
+    st.named[p.name] = { ...pageFromRecord(p, { unitMm, isModel }), model: isModel };
     n++;
   }
   if (n) setDocPageSetups(doc, st);
@@ -326,7 +332,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
       read();
       const nm = nameIn.value.trim();
       if (!nm) return;
-      const rec = putNamedPageSetup(doc, nm, s);
+      const rec = putNamedPageSetup(doc, nm, { ...s, model: !c.layoutName });
       named.splice(0, named.length, ...namedPageSetups(doc));
       psSel.append(h('option', { value: 'n:' + nm }, nm)); psSel.value = 'n:' + nm; s = normalizePageSetup({ ...s, name: rec?.name || nm });
       nameIn.style.display = 'none';
@@ -505,14 +511,14 @@ export function pageSetupManager(H = getHost()) {
       const name = list.value; const s = pick();
       close(); resolve(true);
       plotDialog(H, { mode: 'setup', setup: s, ctx: c, title: t('Sayfa ayarı: {n}', { n: name || key }),
-        onResult: (out) => { if (name) putNamedPageSetup(doc, name, out); else setCurrentPageSetup(doc, c.layoutName, out); reopen(); } });
+        onResult: (out) => { if (name) putNamedPageSetup(doc, name, { ...out, model: s.model }); else setCurrentPageSetup(doc, c.layoutName, out); reopen(); } });
     };
     const create = async () => {
       close(); resolve(true);
       await tick(); // eski diyaloğun kapanma olayı yeni diyaloğu çözmesin
       const nm = await askName(H, t('Yeni sayfa ayarı adı'), t('Ayar{n}', { n: namedPageSetups(doc).length + 1 }));
       if (!nm) { reopen(); return; }
-      plotDialog(H, { mode: 'setup', setup: { ...currentPageSetup(doc, c.layoutName), name: nm }, ctx: c, title: t('Yeni sayfa ayarı: {n}', { n: nm }), onResult: (out) => { putNamedPageSetup(doc, nm, out); reopen(); } });
+      plotDialog(H, { mode: 'setup', setup: { ...currentPageSetup(doc, c.layoutName), name: nm }, ctx: c, title: t('Yeni sayfa ayarı: {n}', { n: nm }), onResult: (out) => { putNamedPageSetup(doc, nm, { ...out, model: !c.layoutName }); reopen(); } });
     };
     const setCurrent = () => { const s = pick(); if (s && list.value) { setCurrentPageSetup(doc, c.layoutName, { ...s, name: list.value }); say(t('"{n}" {k} için geçerli', { n: list.value, k: key })); } };
     const del = () => { if (!list.value) return; putNamedPageSetup(doc, list.value, null); render(); };

@@ -185,8 +185,8 @@ test('DXF yazımı: kayıtlar ve çiftler (şablon kopyası, kodlar)', () => {
   const m = Object.fromEntries(pairs.map(([c, v]) => [c, v]));
   assert.equal(m[105], 'AA'); assert.equal(m[2], 'E'); assert.equal(m[3], '<> mm'); assert.equal(m[40], '2'); assert.equal(m[278], '46'); assert.equal(m[271], '0');
   assert.equal(tpl[1][1], '2B', 'şablon değişmez');
-  const keep = Object.fromEntries(dimStylePairs({ ...r, name: 'Standard' }, tpl, { keepScale: true }).map(([c, v]) => [c, v]));
-  assert.equal(keep[40], '1.0', 'Standard DIMSCALE yazılmaz'); assert.equal(keep[105], '2B');
+  const keep = Object.fromEntries(dimStylePairs({ ...r, name: 'Standard' }, tpl).map(([c, v]) => [c, v]));
+  assert.equal(keep[40], '2', 'Standard DIMSCALE yazılır'); assert.equal(keep[105], '2B', 'yerinde düzeltmede tutamaç kalır');
 });
 
 /** Gerçek açma yolu: DXF metni → parseDrawing (parsecore) → CadDocument.load */
@@ -225,7 +225,7 @@ test('DXF gidiş-dönüş (parsecore): stil tablosu ve ölçünün stil adı kor
   assert.deepEqual(de._dovr, { DIMTXT: 3.5 });
 });
 
-test('DXF gidiş-dönüş: geçerli stil okumada da korunur', { todo: 'src/parsecore.js out.header: DIMSTYLE: db.header?.DIMSTYLE (dosya uyumluluğu çalışması)' }, async () => {
+test('DXF gidiş-dönüş: geçerli stil okumada da korunur', async () => {
   const doc = new CadDocument();
   createStyle(dsState(doc).tbl, 'Elektrik'); setCurrent(doc, 'Elektrik');
   const { d } = await reopen(writeDxf2004(doc));

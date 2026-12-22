@@ -11,7 +11,7 @@ import { parseDrawing } from '../../src/parsecore.js';
 import { CadDocument } from '../../src/document.js';
 import { writeDxf2004 } from '../../src/dxf2004.js';
 import { writeDxf } from '../../src/dxfwriter.js';
-import { writeDwgFromDxf, adaptFork } from '../../src/dwg/pipeline.js';
+import { writeDwgFromDxf, adaptFork, DWG_DXF_OPTS } from '../../src/dwg/pipeline.js';
 import { dwgVersionOf, parseR2000, writeR2000 } from '../../src/dwg/inplace/r2000file.js';
 import { writeR2004 } from '../../src/dwg/inplace/r2004file.js';
 import { InplaceR2010, R2010_VERSIONS } from '../../src/dwg/inplace/r2010edit.js';
@@ -101,12 +101,12 @@ export const SAVERS = [
   },
   {
     id: 'dwg2000-js', label: 'DWG R2000 (AC1015) — yerleşik JS yazıcı (deneysel)', ext: 'dwg', forcedDowngrades: AFTER_R2000,
-    save: ({ env, doc }) => writeDwgFromDxf(writeDxf2004(doc, { mleaderNative: false }), { lib: env.lib, backend: 'js', dwgType: Dwg_File_Type.DWG }).bytes,
+    save: ({ env, doc }) => writeDwgFromDxf(writeDxf2004(doc, DWG_DXF_OPTS), { lib: env.lib, backend: 'js', dwgType: Dwg_File_Type.DWG }).bytes,
   },
   {
     id: 'dwg2000-wasm', label: 'DWG R2000 (AC1015) — çatal LibreDWG WASM (deneysel)', ext: 'dwg', forcedDowngrades: AFTER_R2000,
     available: (env) => env.hasFork,
-    save: async ({ env, doc }) => writeDwgFromDxf(writeDxf2004(doc, { mleaderNative: false }), { lib: env.lib, fork: await env.newFork(), backend: 'wasm', dwgType: Dwg_File_Type.DWG }).bytes,
+    save: async ({ env, doc }) => writeDwgFromDxf(writeDxf2004(doc, DWG_DXF_OPTS), { lib: env.lib, fork: await env.newFork(), backend: 'wasm', dwgType: Dwg_File_Type.DWG }).bytes,
   },
   {
     // Ü2.6 PoC: belge modelinden değil kaynak baytlardan; değişiklik olmadan yazılır (normal kayda bağlı değil)

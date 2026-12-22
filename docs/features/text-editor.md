@@ -127,6 +127,6 @@ Seçenekler (arama metni dışında) bu cihazda `localStorage` `vc.find.opts` an
   gider (şimdi bunlar eski `text` aracına gider; çekirdek tablo `registerCommand`'dan önce geldiği için buradan
   değiştirilemez).
 - `src/main.js` Özellikler panelinin MTEXT metin kutusu: `editMTextPlain(x.text, yeniMetin)` (`src/text/mtext.js`).
-- `src/dxfcompat.js tableToInsert`: dönen INSERT'e `_table: true` eklenirse *U tablosu görünümünden değil işaretinden
+- `src/dxfcompat.js tableToInsert` dönen INSERT'e `_table: true` koyar (bağlandı; DXF'te VOLTCAD XDATA ile kalır): *U tablosu görünümünden değil işaretinden
   tanınır (1 × 1 gibi 5'ten az çizgili tablolar da).
 - DXF yazıcı (`src/dxf2004.js` MTEXT): sütun alanları için 75/76/48/49 kodları.

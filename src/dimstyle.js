@@ -438,21 +438,41 @@ export function dimStyleRecords(doc, { h0 = 2.5 } = {}) {
 export const DXF_CODES = { DIMPOST: 3, DIMSCALE: 40, DIMASZ: 41, DIMEXO: 42, DIMEXE: 44, DIMTXT: 140, DIMTSZ: 142, DIMLFAC: 144, DIMGAP: 147, DIMADEC: 179, DIMDEC: 271, DIMDSEP: 278 };
 /**
  * Kaydı DXF çiftlerine çevirir: tpl şablon DIMSTYLE kaydı (çift dizisi) kopyalanır, ad / tutamaç / değişkenler değiştirilir.
- * @param {{handle?:string, keepScale?:boolean}} o handle: yeni kayıt tutamacı (105); verilmezse şablonunki kalır (yerinde düzeltme)
+ * @param {{handle?:string}} o handle: yeni kayıt tutamacı (105); verilmezse şablonunki kalır (yerinde düzeltme)
  */
-export function dimStylePairs(rec, tpl, { handle = null, num: fmt = (v) => String(v), enc = (s) => s, keepScale = false } = {}) {
+export function dimStylePairs(rec, tpl, { handle = null, num: fmt = (v) => String(v), enc = (s) => s } = {}) {
   const r = tpl.map((x) => [...x]);
   const set = (code, v) => { const i = r.findIndex((x) => x[0] === code); if (i >= 0) r[i][1] = v; else r.push([code, v]); };
   if (handle) set(105, handle);
   set(2, enc(rec.name));
   for (const [k, code] of Object.entries(DXF_CODES)) {
-    if (rec[k] === undefined || (k === 'DIMSCALE' && keepScale)) continue;
+    if (rec[k] === undefined) continue;
     if (k === 'DIMPOST') set(code, enc(String(rec[k] || '')));
     else if (k === 'DIMDSEP') set(code, String(String(rec[k] || ',').charCodeAt(0)));
     else if (k === 'DIMDEC' || k === 'DIMADEC') set(code, String(Math.round(rec[k])));
     else set(code, fmt(rec[k]));
   }
   return r;
+}
+
+/**
+ * Ölçünün, dosyaya yazılan DIMSTYLE kaydından farkları → ACAD "DSTYLE" XDATA çiftleri (AutoCAD ölçü geçersiz kılması); fark yoksa [].
+ * rec: dimStyleRecords kaydı (boylar kaydın DIMSCALE'ine bölünerek yazılır).
+ */
+export function dimOverridePairs(e, rec) {
+  const sc = rec.DIMSCALE || 1, h = e._dimTxt || 2.5, a = e._dimAsz || h;
+  const eq = (x, y) => Math.abs(x - y) <= 1e-9 * Math.max(1, Math.abs(x), Math.abs(y));
+  const out = [];
+  const real = (k, v) => out.push([1070, String(DXF_CODES[k])], [1040, String(v)]);
+  const int = (k, v) => out.push([1070, String(DXF_CODES[k])], [1070, String(v)]);
+  for (const [k, v] of [['DIMTXT', h], ['DIMASZ', a], ['DIMEXO', e._dimExo ?? h * 0.25], ['DIMEXE', e._dimExe ?? h * 0.5], ['DIMGAP', e._dimGap ?? h * 0.25]]) if (!eq(v, rec[k] * sc)) real(k, v / sc);
+  if (!!e._tick !== rec.DIMTSZ > 0) real('DIMTSZ', e._tick ? a / sc : 0);
+  if (!eq(e._lfac || 1, rec.DIMLFAC || 1)) real('DIMLFAC', e._lfac || 1);
+  if ((e._prec ?? 2) !== rec.DIMDEC) int('DIMDEC', e._prec ?? 2);
+  if ((e._aprec ?? 0) !== rec.DIMADEC) int('DIMADEC', e._aprec ?? 0);
+  if ((e._dsep || ',') !== (rec.DIMDSEP || ',')) int('DIMDSEP', (e._dsep || ',').charCodeAt(0));
+  if ((e._suffix || '') !== suffixOf(rec.DIMPOST)) out.push([1070, String(DXF_CODES.DIMPOST)], [1000, postOf(e._suffix || '')]);
+  return out.length ? [[1001, 'ACAD'], [1000, 'DSTYLE'], [1002, '{'], ...out, [1002, '}']] : [];
 }
 
 // ================================================================ XDATA (VOLTCAD "_dimstyle" alanı)
