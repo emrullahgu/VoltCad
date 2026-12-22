@@ -6,7 +6,7 @@
 import { registerCommand, registerAction, registerMenuItem, registerCalc, registerPackPart, getHost, extData } from '../ext-api.js';
 import {
   analyzeReactive, buildReactivePdf, reactiveCsv, normalizeTable, parseTable, tableText, normalizeInvoice, parseInvoiceText,
-  DEFAULT_TABLE, SIZING_DEFAULTS, BILLING, BILLING_LABEL, ADVICE_TEXT,
+  limitsOf, DEFAULT_TABLE, SIZING_DEFAULTS, BILLING, BILLING_LABEL, ADVICE_TEXT,
 } from '../reactivepenalty.js';
 import { openCompensation } from '../ui/calc-panel.js';
 import { t, tOut, fmtNum, numLocale } from '../i18n.js';
@@ -35,8 +35,9 @@ export function storedReactive(host = H()) {
 }
 const persist = () => { try { H()?.saveProject?.(); } catch { /* yok say */ } };
 function metaOf(st) {
+  const m = st?.meta && typeof st.meta === 'object' ? st.meta : {};
   const P = H()?.project?.()?.meta || {};
-  return { project: st.meta.project || P.project || baseName(), site: st.meta.site || P.location || '', author: st.meta.author || P.author || '', date: new Date().toISOString().slice(0, 10), currency: st.meta.currency || 'TL' };
+  return { project: m.project || P.project || baseName(), site: m.site || P.location || '', author: m.author || P.author || '', date: new Date().toISOString().slice(0, 10), currency: m.currency || 'TL' };
 }
 /** Saklanan veriden analiz (salt okunur) */
 export function analyzeStored(o = storedReactive()) {
@@ -45,7 +46,7 @@ export function analyzeStored(o = storedReactive()) {
 }
 
 async function exportPdf(A = RP.last, meta = RP.meta) {
-  if (!A) { const o = storedReactive(); if (o) { A = analyzeStored(o); meta = metaOf(reactiveStore()); } }
+  if (!A) { const o = storedReactive(); if (o) { A = analyzeStored(o); meta = metaOf(o); } }
   if (!A) { msg(t('Önce reaktif ceza analizini çalıştırın (REAKTIFCEZA)'), true); return; }
   const bytes = await buildReactivePdf(A, meta || {});
   await H().saveBlob(`${baseName()}_reaktif_ceza.pdf`, bytes, 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
@@ -73,6 +74,7 @@ function openDialog() {
   const nf = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : fmtNum(+v, d, { group: true }));
   const money = (v) => (v == null ? '—' : `${(+v).toLocaleString(numLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${st.meta.currency || 'TL'}`);
   return h0.openDlg((f, resolve, close) => {
+    let ready = false;
     const res = h('div', { class: 'result', style: 'margin-top:8px' });
     const grid = h('div');
     const tableBox = h('div');
@@ -88,7 +90,7 @@ function openDialog() {
         h('div', { class: tb.verified ? 'ok' : 'bad', style: 'margin:4px 0' }, tb.verified ? t('Tablo doğrulandı olarak işaretli: {name}', { name: t(tb.name) }) : t('DOĞRULANMALI: {name} — sınırları, bedellendirme kuralını ve birim fiyatı yürürlükteki EPDK düzenlemesi, tarife tablosu ve faturanızla karşılaştırın.', { name: t(tb.name) })),
         h('div', { class: 'prop-grid' },
           h('label', {}, t('Abone grubu')), grpSel,
-          h('label', {}, t('Sınır endüktif / kapasitif [%]')), h('div', { class: 'row' }, numIn(tb.limits, 'ind', { step: '0.5' }), numIn(tb.limits, 'cap', { step: '0.5' })),
+          h('label', {}, t('Sınır endüktif / kapasitif [%]')), h('div', { class: 'row' }, numIn(limitsOf(tb, g), 'ind', { step: '0.5' }), numIn(limitsOf(tb, g), 'cap', { step: '0.5' })),
           h('label', {}, t('Bedellendirme')), bill,
           h('label', { title: t('Faturadaki reaktif enerji birim fiyatı (fatura satırında ayrıca girilirse o kullanılır)') }, t('Birim fiyat endüktif / kapasitif [{cur}/kVArh]', { cur: st.meta.currency || 'TL' })),
           h('div', { class: 'row' }, numIn(g, 'priceInd', { placeholder: t('faturadan') }), numIn(g, 'priceCap', { placeholder: t('faturadan') }))),
@@ -149,9 +151,9 @@ function openDialog() {
       const T = A.totals;
       const out = [];
       if (T.n) {
-        out.push(h('div', {}, h('b', {}, T.exInd || T.exCap ? t('{n} dönemde sınır aşıldı — tahmini reaktif bedel {sum} (yıllık ≈ {annual})', { n: Math.max(T.exInd, T.exCap), sum: money(T.penalty), annual: money(T.annual) }) : t('Sınır aşılmadı'))));
+        out.push(h('div', {}, h('b', {}, T.exInd || T.exCap ? t('{n} dönemde sınır aşıldı — tahmini reaktif bedel {sum} (yıllık ≈ {annual})', { n: T.exAny, sum: money(T.penalty), annual: money(T.annual) }) : t('Sınır aşılmadı'))));
         if (!T.penaltyComplete) out.push(h('div', { class: 'bad' }, t('{n} dönemde birim fiyat yok: tutar eksik', { n: T.missingPricePeriods })));
-        out.push(h('div', {}, t('Ortalama oran: endüktif '), h('span', { class: T.ri <= A.table.limits.ind ? 'ok' : 'bad' }, `%${nf(T.ri)}`), ' · ' + t('kapasitif') + ' ', h('span', { class: T.rc <= A.table.limits.cap ? 'ok' : 'bad' }, `%${nf(T.rc)}`)));
+        out.push(h('div', {}, t('Ortalama oran: endüktif '), h('span', { class: T.ri <= A.limits.ind ? 'ok' : 'bad' }, `%${nf(T.ri)}`), ' · ' + t('kapasitif') + ' ', h('span', { class: T.rc <= A.limits.cap ? 'ok' : 'bad' }, `%${nf(T.rc)}`)));
         out.push(h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Dönem'), t('End. %'), t('Kap. %'), t('Bedellenen kVArh'), t('Bedel')].map((x) => h('th', {}, x)))),
           h('tbody', {}, ...A.periods.map((p) => h('tr', {}, h('td', {}, p.period),
             h('td', { class: 'n ' + (p.exInd ? 'bad' : 'ok') }, p.valid ? nf(p.ri) : '—'), h('td', { class: 'n ' + (p.exCap ? 'bad' : 'ok') }, p.valid ? nf(p.rc) : '—'),
@@ -165,10 +167,11 @@ function openDialog() {
           I.invest != null ? h('div', {}, t('Tahmini yatırım {inv}; geri ödeme ≈ {m} ay', { inv: money(I.invest), m: I.paybackMonths != null ? nf(I.paybackMonths, 1) : '—' })) : null);
       }
       if (A.cap) out.push(h('div', { class: 'bad' }, t('Kapasitif aşım ({list}): düşük yükte ortalama ≈ {q} kVAr fazla kapasitif güç', { list: A.cap.periods.join(', '), q: nf(A.cap.QLavg, 1) })));
-      res.replaceChildren(...out);
-      persist();
+      res.replaceChildren(...out.filter(Boolean));
+      if (ready) persist(); // açılışta projeyi değiştirilmiş saymaz
     }
     renderTable(); renderGrid(); upd();
+    ready = true;
     const metaGrid = h('div', { class: 'prop-grid' },
       h('label', {}, t('Tesis / proje')), h('input', { value: st.meta.project || '', placeholder: metaOf(st).project, oninput: (e) => { st.meta.project = e.target.value; RP.meta = metaOf(st); persist(); } }),
       h('label', {}, t('Para birimi')), h('input', { value: st.meta.currency || 'TL', style: 'width:6em', oninput: (e) => { st.meta.currency = e.target.value.slice(0, 8) || 'TL'; upd(); } }));

@@ -131,3 +131,41 @@ test('CSV ve PDF yönetici raporu üretilir', async () => {
   const pdf = await buildReactivePdf(A, { project: 'Fabrika' });
   assert.ok(parsePdf(pdf).pages.length >= 1);
 });
+
+test('50 kVA altı grup kendi sınırını kullanır (%33 / %20); grup sınırı yoksa tablo sınırı', () => {
+  const row = { period: 'A', Wa: 1000, Wri: 300, Wrc: 180 };
+  const big = analyzeReactive({ rows: [row], group: 'ag' }), small = analyzeReactive({ rows: [row], group: 'ag50' });
+  assert.deepEqual(big.limits, { ind: 20, cap: 15 });
+  assert.equal(big.periods[0].exInd, true); assert.equal(big.periods[0].exCap, true);
+  assert.deepEqual(small.limits, { ind: 33, cap: 20 });
+  assert.equal(small.totals.exAny, 0);
+  assert.equal(small.ind.link.ind, 33, 'kompanzasyon hesabına grubun sınırı gider');
+  // yalnız aşan kısım kuralında da grup sınırı
+  const tb = normalizeTable({ ...DEFAULT_TABLE, billing: 'excess' });
+  assert.equal(periodResult({ Wa: 1000, Wri: 400 }, tb, 'ag50').billInd, 70);
+  // geçersiz grup sınırı tablo sınırına döner; JSON gidiş-dönüşü korunur
+  const n = normalizeTable({ limits: { ind: 25, cap: 10 }, groups: [{ key: 'x', limits: { ind: 'a', cap: 12 } }] });
+  assert.deepEqual(n.groups[0].limits, { ind: 25, cap: 12 });
+  assert.deepEqual(parseTable(tableText(n)), n);
+});
+
+test('farklı dönemlerdeki endüktif ve kapasitif aşım birlikte sayılır', () => {
+  const A = analyzeReactive({ rows: [{ Wa: 1000, Wri: 300 }, { Wa: 1000, Wrc: 300 }, { Wa: 1000 }] });
+  assert.deepEqual([A.totals.exInd, A.totals.exCap, A.totals.exAny], [1, 1, 2]);
+});
+
+test('REAKTIFCEZAPDF salt okunurdur: inceleme modunda proje verisine yazmaz', async () => {
+  const { setHost } = await import('../src/ext-api.js');
+  const { _exportPdf, storedReactive } = await import('../src/ext/reactivepenalty.js');
+  const proj = { list: [], meta: { project: 'Fabrika' }, ext: { reactive: { rows: [{ period: 'Ocak', Wa: 1000, Wri: 300 }], group: 'ag' } } };
+  const before = JSON.stringify(proj);
+  const saved = [];
+  setHost({ project: () => proj, app: { fileName: 'tesis.dxf' }, saveBlob: async (name, data) => { saved.push([name, data]); }, saveProject: () => { throw new Error('yazmamalı'); } });
+  try {
+    assert.ok(storedReactive());
+    await _exportPdf();
+    assert.equal(saved[0][0], 'tesis_reaktif_ceza.pdf');
+    assert.ok(parsePdf(saved[0][1]).pages.length >= 1);
+    assert.equal(JSON.stringify(proj), before);
+  } finally { setHost(null); }
+});

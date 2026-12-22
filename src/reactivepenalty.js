@@ -3,7 +3,7 @@
 // PDF yönetici raporu buildReactivePdf. Belge: docs/features/reactivepenalty.md
 //
 // ÖNEMLİ: Sınırlar, bedellendirme kuralı ve birim fiyatlar DEĞİŞTİRİLEBİLİR TABLODUR ve "doğrulanmalı" işaretlidir. Varsayılanlar
-// EPDK tüketici mevzuatında yaygın olarak uygulanan değerlerdir (endüktif %20, kapasitif %15; sınır aşılınca dönemin TÜM reaktif
+// EPDK tüketici mevzuatında yaygın olarak uygulanan değerlerdir (50 kVA ve üstü endüktif %20 / kapasitif %15, 50 kVA altı %33 / %20; sınır aşılınca dönemin TÜM reaktif
 // enerjisi bedellenir); yürürlükteki yönetmelik, EPDK tarife tabloları ve dağıtım şirketinin uygulamasıyla doğrulanmalıdır.
 // Birim fiyat (TL/kVArh) varsayılan tabloda BOŞTUR: fiyat faturadan ya da yürürlükteki tarife tablosundan girilir; uydurma
 // fiyat verilmez. Fiyat yoksa tutar hesaplanmaz, yalnız bedellenecek kVArh gösterilir.
@@ -24,10 +24,11 @@ export const DEFAULT_TABLE = Object.freeze({
   source: N_('Elektrik Piyasası Tüketici Hizmetleri Yönetmeliği reaktif enerji hükümleri ve EPDK tarife tabloları — yürürlükteki metinle doğrulanmalı'),
   limits: Object.freeze({ ind: REACTIVE_LIMITS.ind, cap: REACTIVE_LIMITS.cap }),
   billing: 'all',
-  minPowerKw: null,
   groups: Object.freeze([
-    Object.freeze({ key: 'ag', label: N_('AG (alçak gerilim) abone'), priceInd: null, priceCap: null }),
-    Object.freeze({ key: 'og', label: N_('OG (orta gerilim) abone'), priceInd: null, priceCap: null }),
+    // limits: null → tablonun genel sınırı; kurulu gücü 50 kVA altındaki kullanıcıya yaygın olarak ayrı (gevşek) sınır uygulanır
+    Object.freeze({ key: 'ag', label: N_('AG abone, kurulu güç 50 kVA ve üstü'), limits: null, priceInd: null, priceCap: null }),
+    Object.freeze({ key: 'ag50', label: N_('AG abone, kurulu güç 50 kVA altı'), limits: Object.freeze({ ind: 33, cap: 20 }), priceInd: null, priceCap: null }),
+    Object.freeze({ key: 'og', label: N_('OG (orta gerilim) abone'), limits: null, priceInd: null, priceCap: null }),
   ]),
 });
 
@@ -36,26 +37,30 @@ const numOr = (v, d = null) => (fin(v) ? +v : d);
 const pos = (v, d = null) => (fin(v) && +v >= 0 ? +v : d);
 const str = (v, max = 200) => String(v ?? '').slice(0, max);
 
+const pct = (v, d) => { const x = pos(v); return x != null && x <= 100 ? x : d; };
+/** Gruba uygulanan sınırlar (grubun kendi sınırı yoksa tablonun genel sınırı) */
+export const limitsOf = (tb, g) => g?.limits || tb.limits;
+
 /** Tablo doğrulama / normalleştirme (bilinmeyen alanlar atılır; geçersiz değer varsayılana döner) */
 export function normalizeTable(o) {
   const src = o && typeof o === 'object' ? o : {};
   const D = DEFAULT_TABLE;
   const lim = src.limits && typeof src.limits === 'object' ? src.limits : {};
+  const baseLim = { ind: pct(lim.ind, D.limits.ind), cap: pct(lim.cap, D.limits.cap) };
   const groups = (Array.isArray(src.groups) && src.groups.length ? src.groups : D.groups).slice(0, 20).map((g, i) => ({
     key: str(g?.key || `g${i + 1}`, 30).replace(/[^\w-]/g, '_') || `g${i + 1}`,
     label: str(g?.label || g?.key || `#${i + 1}`, 80),
+    limits: g?.limits && typeof g.limits === 'object' ? { ind: pct(g.limits.ind, baseLim.ind), cap: pct(g.limits.cap, baseLim.cap) } : null,
     priceInd: pos(g?.priceInd),
     priceCap: pos(g?.priceCap),
   }));
-  const ind = pos(lim.ind), cap = pos(lim.cap);
   return {
     schema: TABLE_SCHEMA,
     name: str(src.name || D.name, 120),
     verified: src.verified === true || src.dogrulandi === true,
     source: str(src.source ?? D.source, 400),
-    limits: { ind: ind != null && ind <= 100 ? ind : D.limits.ind, cap: cap != null && cap <= 100 ? cap : D.limits.cap },
+    limits: baseLim,
     billing: BILLING.includes(src.billing) ? src.billing : D.billing,
-    minPowerKw: pos(src.minPowerKw),
     groups,
   };
 }
@@ -112,13 +117,13 @@ const groupOf = (tb, key) => tb.groups.find((g) => g.key === key) || tb.groups[0
 
 /** Bir dönemin oran, aşım ve bedel hesabı */
 export function periodResult(row, table = DEFAULT_TABLE, groupKey = null) {
-  const tb = normalizeTable(table), g = groupOf(tb, groupKey);
+  const tb = normalizeTable(table), g = groupOf(tb, groupKey), L = limitsOf(tb, g);
   const r = normalizeInvoice(row);
   if (!(r.Wa > 0)) return { ...r, valid: false, ri: null, rc: null, exInd: false, exCap: false, billInd: 0, billCap: 0, costInd: null, costCap: null, cost: null, missingPrice: false };
   const ri = (100 * r.Wri) / r.Wa, rc = (100 * r.Wrc) / r.Wa;
-  const exInd = ri > tb.limits.ind + 1e-9, exCap = rc > tb.limits.cap + 1e-9;
+  const exInd = ri > L.ind + 1e-9, exCap = rc > L.cap + 1e-9;
   const bill = (W, ex, lim) => (!ex ? 0 : tb.billing === 'excess' ? Math.max(0, W - (lim / 100) * r.Wa) : W);
-  const billInd = bill(r.Wri, exInd, tb.limits.ind), billCap = bill(r.Wrc, exCap, tb.limits.cap);
+  const billInd = bill(r.Wri, exInd, L.ind), billCap = bill(r.Wrc, exCap, L.cap);
   const pI = r.priceInd ?? g.priceInd, pC = r.priceCap ?? g.priceCap;
   const costInd = billInd > 0 ? (pI != null ? billInd * pI : null) : 0;
   const costCap = billCap > 0 ? (pC != null ? billCap * pC : null) : 0;
@@ -140,7 +145,7 @@ export const SIZING_DEFAULTS = Object.freeze({
  * @param {{rows: object[], table?: object, group?: string, sizing?: object}} o
  */
 export function analyzeReactive({ rows = [], table = DEFAULT_TABLE, group = null, sizing = {} } = {}) {
-  const tb = normalizeTable(table), g = groupOf(tb, group);
+  const tb = normalizeTable(table), g = groupOf(tb, group), L = limitsOf(tb, g);
   const S = { ...SIZING_DEFAULTS, ...Object.fromEntries(Object.entries(sizing || {}).filter(([, v]) => v !== '' && v != null)) };
   const targetCos = Math.min(0.9999, Math.max(0.8, numOr(S.targetCos, SIZING_DEFAULTS.targetCos)));
   const periods = (rows || []).map((r, i) => periodResult(normalizeInvoice(r, i), tb, g.key));
@@ -156,7 +161,7 @@ export function analyzeReactive({ rows = [], table = DEFAULT_TABLE, group = null
     ri: Wa > 0 ? (100 * Wri) / Wa : null, rc: Wa > 0 ? (100 * Wrc) / Wa : null,
     billInd: sum('billInd'), billCap: sum('billCap'),
     penalty, penaltyComplete: missing === 0, missingPricePeriods: missing,
-    exInd, exCap,
+    exInd, exCap, exAny: valid.filter((p) => p.exInd || p.exCap).length,
     annual: valid.length ? (penalty * 12) / valid.length : 0,
   };
   // ---- kompanzasyon önerisi (endüktif) ----
@@ -179,14 +184,14 @@ export function analyzeReactive({ rows = [], table = DEFAULT_TABLE, group = null
       Qc: worst.Qc, period: worst.period, P: worst.P, Pavg: worst.Pavg, c1: worst.c1, c2: targetCos, ratioTarget: 100 * tan2, fromPeak: worst.fromPeak,
       plan, invest, paybackMonths,
       // kompanzasyon hesabını (Hesap sekmesi) açmak için girdi
-      link: { P: +worst.P.toFixed(2), c1: +worst.c1.toFixed(3), c2: targetCos, n: plan.steps.length, pat: S.pattern, round: +S.round || 0, ind: tb.limits.ind, cap: tb.limits.cap, Wa: Wa || '', Wri: Wri || '', Wrc: Wrc || '' },
+      link: { P: +worst.P.toFixed(2), c1: +worst.c1.toFixed(3), c2: targetCos, n: plan.steps.length, pat: S.pattern, round: +S.round || 0, ind: L.ind, cap: L.cap, Wa: Wa || '', Wri: Wri || '', Wrc: Wrc || '' },
     };
   }
   // ---- kapasitif aşım: aşırı kompanzasyon ----
   let cap = null;
   const capP = valid.filter((p) => p.exCap);
   if (capP.length) {
-    const QL = Math.max(...capP.map((p) => (p.Wrc - (tb.limits.cap / 100) * p.Wa) / (p.hours || +S.hoursPerPeriod || 720)));
+    const QL = Math.max(...capP.map((p) => (p.Wrc - (L.cap / 100) * p.Wa) / (p.hours || +S.hoursPerPeriod || 720)));
     cap = { periods: capP.map((p) => p.period), QLavg: Math.max(0, QL) };
   }
   const advice = [];
@@ -197,7 +202,7 @@ export function analyzeReactive({ rows = [], table = DEFAULT_TABLE, group = null
   if (exInd && exCap) advice.push('controller');
   if (missing) advice.push('enterPrice');
   if (!tb.verified) advice.push('verifyTable');
-  return { table: tb, group: g, sizing: S, periods, totals, ind, cap, advice };
+  return { table: tb, group: g, limits: L, sizing: S, periods, totals, ind, cap, advice };
 }
 
 export const ADVICE_TEXT = {
@@ -238,14 +243,14 @@ export async function buildReactivePdf(A, meta = {}) {
     [tOut('Analiz edilen dönem'), tnOut('{n} dönem', '{n} dönem', T.n, { n: T.n })],
   ]);
   const head = T.exInd || T.exCap
-    ? tOut('{n} dönemde sınır aşıldı. Tahmini reaktif bedel: {sum} (yıllık karşılığı ≈ {annual}).', { n: Math.max(T.exInd, T.exCap), sum: money(T.penalty), annual: money(T.annual) })
+    ? tOut('{n} dönemde sınır aşıldı. Tahmini reaktif bedel: {sum} (yıllık karşılığı ≈ {annual}).', { n: T.exAny, sum: money(T.penalty), annual: money(T.annual) })
     : tOut('İncelenen dönemlerde reaktif sınır aşılmadı.');
   D.para(head, 11, { bold: true });
   if (!T.penaltyComplete) D.para(tOut('Uyarı: {n} dönemde birim fiyat girilmediği için tutar eksiktir.', { n: T.missingPricePeriods }), 9, { color: '0.75 0.1 0.1' });
   D.kv([
     [tOut('Toplam aktif enerji'), `${nf(T.Wa, 0)} kWh`],
-    [tOut('Endüktif oran (ortalama)'), `%${nf(T.ri)}  (${tOut('sınır')} %${nf(A.table.limits.ind)})`],
-    [tOut('Kapasitif oran (ortalama)'), `%${nf(T.rc)}  (${tOut('sınır')} %${nf(A.table.limits.cap)})`],
+    [tOut('Endüktif oran (ortalama)'), `%${nf(T.ri)}  (${tOut('sınır')} %${nf(A.limits.ind)})`],
+    [tOut('Kapasitif oran (ortalama)'), `%${nf(T.rc)}  (${tOut('sınır')} %${nf(A.limits.cap)})`],
     [tOut('Sınırı aşan dönem (endüktif / kapasitif)'), `${T.exInd} / ${T.exCap}`],
     [tOut('Bedellenen reaktif enerji'), `${nf(T.billInd, 0)} / ${nf(T.billCap, 0)} kVArh`],
   ]);
