@@ -23,17 +23,39 @@ import { t } from '../i18n.js';
 import { isMod } from '../platform.js';
 import {
   REVIEW_ALLOW, isAllowedInReview, resolveForReview, decideRun, installCommitGuard, snapshotLayers, restoreLayers,
-  detectDevice, shouldAutoStart, createThrottle, layerPanelDecision,
+  detectDevice, shouldAutoStart, createThrottle, layerPanelDecision, keepDocClean,
 } from '../review/mode.js';
 import { setPaletteReviewPolicy } from './touchpalette.js';
 
 const HAS_DOM = typeof document !== 'undefined' && typeof window !== 'undefined';
 
-const state = { active: false, layerSnap: null, syncing: false };
+// locked: ücretsiz web görüntüleyici (Ü6.6, src/viewer/app.js) modu kalıcı açar; çıkış reddedilir.
+// Kilitliyken belge "temiz" tutulur (keepDocClean): çizim, main.js otomatik kurtarma deposuna yazılmaz.
+const state = { active: false, layerSnap: null, syncing: false, locked: false };
 const throttle = createThrottle(1500);
 
 /** Mod açık mı (diğer modüller için). */
 export function isReviewActive() { return state.active; }
+
+/** Kilitli moddaki (ücretsiz web görüntüleyici) ret iletisi: "moddan çıkın" demez. */
+const lockedNotice = () => t('Bu ücretsiz görüntüleyicide düzenleme ve kaydetme yok. Düzenlemek için VoltCAD Pro kullanın.');
+
+/** Mod kilitli mi (ücretsiz web görüntüleyici). */
+export function isReviewLocked() { return state.locked; }
+
+/**
+ * Ü6.6 web görüntüleyici: inceleme modunu kalıcı açar. Kilitliyken moddan çıkış (Çık düğmesi, INCELE, VCREVIEW → 0)
+ * reddedilir ve "Çık" düğmesi gizlenir. Kilit yalnız aynı sayfa ömrü içindir (kalıcı ayar değildir).
+ * @param {boolean} [on]
+ */
+export function lockReview(on = true) {
+  state.locked = !!on;
+  if (state.locked) keepDocClean(modelDoc(), isReviewLocked);
+  if (state.locked && !state.active) setActive(true, { source: 'load', quiet: true });
+  else applyUi(); // araç çubuğu uygulama kurulduktan sonra oluşur: yeniden çağrı gizlemeyi tazeler
+  if (HAS_DOM) document.body?.classList.toggle('review-locked', state.locked);
+  return state.locked;
+}
 
 // ---- belge koruması: modül yüklenince bir kez (CadDocument bütün belgeler için ortak) ----
 installCommitGuard(CadDocument.prototype, {
@@ -42,7 +64,7 @@ installCommitGuard(CadDocument.prototype, {
     if (method === 'commit') { try { getHost()?.renderer?.request?.(); } catch { /* yok say */ } } // geri alınan yan değişiklik çizilsin
     if (!throttle('blocked')) return;
     const H = getHost();
-    const msg = method === 'commit'
+    const msg = state.locked ? lockedNotice() : method === 'commit'
       ? t('İnceleme modu: çizim salt okunur, değişiklik uygulanmadı (çıkmak için INCELE)')
       : t('İnceleme modu: geri al / yinele kullanılamaz');
     (H?.app?.message || H?.toast)?.call(H?.app || H, msg, true);
@@ -81,6 +103,12 @@ function syncSysvar(on) {
  */
 export function setActive(on, { source = 'user', quiet = false } = {}) {
   on = !!on;
+  if (!on && state.locked) {
+    // ücretsiz web görüntüleyici: düzenleme yok, moddan çıkılamaz
+    syncSysvar(true);
+    if (!quiet) readOnlyNotice(lockedNotice());
+    return false;
+  }
   if (on === state.active) { syncSysvar(on); return false; }
   const H = getHost();
   const doc = modelDoc();
@@ -183,7 +211,23 @@ function onLayerPanelEvent(e) {
   if (layerPanelDecision({ role: layerPanelRole(target), type: e.type })) return;
   e.preventDefault();
   e.stopImmediatePropagation();
-  if (e.type === 'click' || e.type === 'dblclick' || e.type === 'change') readOnlyNotice(t('İnceleme modunda katmanlar yalnız gösterilip gizlenir; ayarlar için moddan çıkın (INCELE)'));
+  if (e.type === 'click' || e.type === 'dblclick' || e.type === 'change') readOnlyNotice(state.locked ? t('Görüntüleyicide katmanlar yalnız gösterilip gizlenir') : t('İnceleme modunda katmanlar yalnız gösterilip gizlenir; ayarlar için moddan çıkın (INCELE)'));
+}
+
+/**
+ * Commit'ten geçmeden belgeye yazan diğer denetimler: durum çubuğundaki ek açıklama ölçeği (#stAnno: ölçek, GÖR, OTO —
+ * karşılık gelen CANNOSCALE / ANNOALLVISIBLE / ANNOAUTOSCALE komutları da yasaktır) ve kilitli görüntüleyicide
+ * Özellikler sekmesinin alanları (klavyeyle de ulaşılabilir).
+ */
+const EDIT_CONTROL_EVENTS = ['click', 'dblclick', 'input', 'change', 'mousedown', 'pointerdown', 'keydown'];
+function onEditControlEvent(e) {
+  if (!state.active) return;
+  const el = e.target?.closest?.('button, input, select, textarea, label, [contenteditable]');
+  if (!el || !(el.closest('#stAnno') || (state.locked && el.closest('#tab-props')))) return;
+  if (e.type === 'keydown' && (e.key === 'Tab' || e.key === 'Escape' || isMod(e))) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (e.type === 'click' || e.type === 'change') readOnlyNotice(state.locked ? lockedNotice() : undefined);
 }
 
 /** Kaydetme ve çıktı kısayolları / düğmeleri (main.js işlevleri dışa açık değil: olay yakalama aşamasında durdurulur). */
@@ -198,7 +242,7 @@ function saveControlLabels() {
     t('DXF R12 (eski yazılımlar için)…'), t('Ölçekli PDF / yazdır…'), t('Tüm paftalar → çok sayfalı PDF'),
   ]);
 }
-const saveNotice = () => t('İnceleme modunda kaydetme ve yazdırma kapalı: önce moddan çıkın (INCELE)');
+const saveNotice = () => (state.locked ? lockedNotice() : t('İnceleme modunda kaydetme ve yazdırma kapalı: önce moddan çıkın (INCELE)'));
 function onSaveKey(e) {
   if (!state.active || !isSaveShortcut(e)) return;
   e.preventDefault();
@@ -222,6 +266,7 @@ function installDomGuards() {
   if (!HAS_DOM || domGuards) return;
   domGuards = true;
   for (const ev of LAYER_EVENTS) document.addEventListener(ev, onLayerPanelEvent, true);
+  for (const ev of EDIT_CONTROL_EVENTS) document.addEventListener(ev, onEditControlEvent, true);
   window.addEventListener('keydown', onSaveKey, true);
   document.addEventListener('click', onSaveClick, true);
 }
@@ -229,20 +274,23 @@ function installDomGuards() {
 // ---- arayüz ----
 const CSS = `
 .rv-bar { display: none; }
-body.review-mode .rv-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; position: fixed; z-index: 40;
-  left: 50%; transform: translateX(-50%); top: calc(var(--tb-h, 48px) + env(safe-area-inset-top, 0px) + 6px);
-  max-width: calc(100vw - 16px); padding: 4px 6px; border: 1px solid var(--accent); border-radius: 12px;
+/* #canvasWrap içinde konumlanır: sağ paneli (katman sekmesi) örtmez; sığmayınca alt satıra inmez, yatay kayar.
+   z-index: 3B görünümün (6) üstünde, telefonda açılan panelin (20) ve araç çubuğunun (15) altında. */
+body.review-mode .rv-bar { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; position: absolute; z-index: 14;
+  left: 50%; transform: translateX(-50%); top: 6px; width: max-content; box-sizing: border-box;
+  max-width: calc(100% - 16px); overflow-x: auto; scrollbar-width: thin; touch-action: pan-x; padding: 4px 6px; border: 1px solid var(--accent); border-radius: 12px;
   background: var(--bg2); box-shadow: 0 2px 10px rgba(0,0,0,.25); }
 .rv-bar .rv-badge { font-weight: 600; padding: 0 6px; white-space: nowrap; }
-.rv-bar button, .rv-bar select { min-width: 44px; min-height: 44px; padding: 0 10px; border-radius: 8px; font: inherit; }
-.rv-bar select { max-width: 40vw; }
+.rv-bar button, .rv-bar select { flex: 0 0 auto; min-width: 44px; min-height: 44px; padding: 0 10px; border-radius: 8px; font: inherit; }
+.rv-bar select { width: auto; max-width: 160px; }
 .rv-bar .rv-exit { border-color: var(--accent); }
 .rv-bar button:focus-visible, .rv-bar select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 body.review-mode #toolbar .rv-hide { display: none !important; }
+body.review-locked .rv-bar .rv-exit, body.review-locked .rv-bar .rv-badge { display: none; }
+body.review-mode .layout-tabs > .ltab:last-child { display: none; }
 body.review-mode #tab-layers .layer .lbtn ~ .lbtn, body.review-mode #tab-layers .layer .swatch,
 body.review-mode #tab-layers > .layer-tools:first-child > button, body.review-mode #tab-layers > div:not(.layer-tools) select {
   opacity: .35; pointer-events: none; }
-@media (max-width: 560px) { body.review-mode .rv-bar { left: 8px; right: 8px; transform: none; justify-content: center; } }
 `;
 
 let bar = null;
@@ -291,9 +339,12 @@ function buildBar() {
     button(t('Sığdır'), t('Tümünü göster'), () => runCmd('zoomext')),
     layoutSel,
     button(t('3B'), t('3B görünüm: döndür, hazır görünümler'), () => { try { getHost()?.app?.toggle3D?.(); } catch { /* yok say */ } }),
+    // Ü6.6: görünümü PDF'e / yazıcıya (src/ext/reviewprint.js; belgeyi değiştirmez)
+    ...(registry.actions.reviewpdf ? [button(t('PDF'), t('Görünümü PDF olarak indir (REVIEWPDF)'), () => runCmd('reviewpdf'))] : []),
+    ...(registry.actions.reviewprint ? [button(t('Yazdır'), t('Görünümü yazdır (REVIEWPRINT)'), () => runCmd('reviewprint'))] : []),
     button(t('Çık'), t('İnceleme modundan çık (düzenlemeye geç)'), () => setActive(false), 'rv-exit'),
   );
-  document.body.append(bar);
+  (document.getElementById('canvasWrap') || document.body).append(bar);
 }
 
 function refreshLayouts() {
@@ -337,6 +388,8 @@ registerInit((H) => {
   guardLayerRenameHooks();
   // pafta penceresi diyaloğu (editor.onDblClick → app.viewportDialog): ölçek / merkez / sil commit'ten önce uygulanır
   guardAppFn(H?.app, 'viewportDialog', Promise.resolve(null));
+  // pafta sekmesindeki "+" (app.layoutNew): doc.layouts'a commit'siz ekler → inceleme modunda kapalı (Ü6.6'da bulundu)
+  guardAppFn(H?.app, 'layoutNew', Promise.resolve(null));
   // LISP / betik QSAVE (app.save): kaydetme kapalı
   guardAppFn(H?.app, 'save', Promise.resolve(false), saveNotice);
   const ed = H?.editor;
@@ -348,7 +401,10 @@ registerInit((H) => {
         const d = decideRun(name, true);
         if (!d.ok) {
           const shown = String(cmdRaw ?? '').trim().toUpperCase() || name;
-          (H.app?.message || H.toast)?.call(H.app || H, t('İnceleme modunda bu komut kullanılamaz: {cmd}', { cmd: shown }), true);
+          const msg = state.locked
+            ? t('Ücretsiz görüntüleyicide bu komut yok: {cmd} (düzenleme için VoltCAD Pro)', { cmd: shown })
+            : t('İnceleme modunda bu komut kullanılamaz: {cmd}', { cmd: shown });
+          (H.app?.message || H.toast)?.call(H.app || H, msg, true);
           return undefined;
         }
       }

@@ -1,0 +1,99 @@
+// Ü6.6 ücretsiz web görüntüleyici: PDF AÇMA (düzenleyicideki PDFIMPORT diyaloğunun yerine).
+//
+// - Seçenek sorulmaz: ölçek 1:1 (kâğıt mm), varsayılan süzgeç, PDF katmanları. Yalnız çok sayfalı PDF'te sayfa sorulur.
+// - PDF önce tümüyle çözümlenir; yalnız vektörel içerik varsa belge değiştirilir. Taranmış, bozuk ya da parolalı
+//   PDF'te açık çizim olduğu gibi kalır.
+// - İçerik doc.load ile tek adımda yüklenir (commit yok): belge koruması delinmez, geri alma adımı / "kaydedilmemiş"
+//   durumu oluşmaz ve işlem günlüğü (src/ext/journal.js, IndexedDB) çizim verisini görmez.
+import { registry, getHost } from '../ext-api.js';
+import { loadPdfjs } from '../pdfimport.js';
+import { openPdf, closePdf, inspectPdf, importPdfDoc, applyPdfImport, filterToOptions, DEFAULT_FILTER } from '../pdfimport2.js';
+import { t, tn } from '../i18n.js';
+
+const ENGINE = { loadPdfjs, openPdf, closePdf, inspectPdf, importPdfDoc };
+const HEADER = Object.freeze({ INSUNITS: 4 });
+
+/** Motor seçenekleri: görüntüleyicide hep aynı (kullanıcının düzenleyici tercihleri okunmaz). */
+export function viewerPdfOptions(pages) {
+  return { ...filterToOptions(DEFAULT_FILTER), pages: pages || '1', scale: 1, rotation: 0, origin: { x: 0, y: 0 }, layers: 'ocg', layer: 'PDF', currentLayer: '0', ocgPrefix: '', units: HEADER.INSUNITS, ltscale: 1 };
+}
+
+/** importPdfDoc sonucunu yeni çizim olarak yükler (tek adım). */
+export function loadPdfResult(doc, r, name) {
+  // çizgi tipleri: yalnız doc.ltypes'a eklenir (load bu tabloyu boşaltmaz) ve nesne başvuruları düzeltilir
+  applyPdfImport({ layers: new Map(), addLayer() {}, ltypes: doc.ltypes }, r);
+  doc.load({
+    header: { ...HEADER }, blocks: [], entities: r.entities,
+    layers: [{ name: '0', colorIndex: 7 }, ...(r.layers || []).filter((L) => L.name !== '0').map((L) => ({ name: L.name, color: parseInt(String(L.color || '#ffffff').slice(1), 16), off: !!L.off }))],
+  }, name);
+}
+
+/** Çok sayfalı PDF'te sayfa sorusu → sayfa aralığı | null (vazgeçildi). */
+function askPages(H, name, info) {
+  const { h } = H;
+  return H.openDlg((f, resolve, close) => {
+    const pages = h('input', { value: '1', autofocus: true, title: t('Örn. 1, 1-3, 2,5, * (tümü). Birden çok sayfa yan yana yerleştirilir.') });
+    const ok = () => { resolve(pages.value.trim() || '1'); close(); };
+    f.addEventListener('submit', (e) => { e.preventDefault(); ok(); });
+    f.append(h('h2', {}, t('PDF aç — {name}', { name })),
+      h('label', {}, t('Sayfa(lar) (1–{pages})', { pages: info.pages }), pages),
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
+        h('button', { class: 'btn primary', type: 'submit' }, t('Aç'))));
+  });
+}
+
+/** Dosya içe aktarıcısı imzasıyla PDF açıcı (registry.fileImporters.pdf). engine / ask test için değiştirilebilir. */
+export function createPdfOpener({ hostFn = getHost, engine = ENGINE, ask = askPages } = {}) {
+  const opener = async function viewerPdfOpen(name, buffer, ctx = {}) {
+    const H = hostFn();
+    const doc = H?.modelDoc || H?.doc;
+    if (!doc) return false;
+    let pdf = null;
+    try {
+      ctx.busy?.(true, t('PDF çözümleniyor…'));
+      const lib = await engine.loadPdfjs();
+      pdf = await engine.openPdf(buffer, lib);
+      const info = await engine.inspectPdf(pdf);
+      let pages = '1';
+      if (info.pages > 1) {
+        ctx.busy?.(false);
+        pages = await ask(H, name, info);
+        if (!pages) return false;
+        ctx.busy?.(true, t('PDF çözümleniyor…'));
+      }
+      const r = await engine.importPdfDoc(pdf, viewerPdfOptions(pages), lib);
+      if (!r.entities.length) { H.toast?.(t('PDF sayfasında vektörel çizim bulunamadı (taranmış PDF olabilir)'), true); return false; }
+      H.editor?.cancel?.(true);
+      H.editor?.sel?.clear?.();
+      // 'load' dinleyicileri (başlık, pafta sekmeleri) yeni adı görsün
+      if (H.app) { H.app.fileName = name; H.app.filePath = null; H.app.savePath = null; H.app.version = ''; }
+      loadPdfResult(doc, r, name);
+      if (H.editor) H.editor.currentLayer = '0';
+      if (typeof document !== 'undefined') document.getElementById('empty')?.classList.add('hidden');
+      H.renderer?.zoomExtents?.();
+      H.renderLayers?.();
+      doc.emit('change'); // başlık, durum çubuğu ve özellikler paneli
+      const page = r.pageList?.length > 1 ? r.pageList.join(',') : `${r.page ?? 1}/${r.pages ?? info.pages}`;
+      H.toast?.(tn('{name} açıldı — sayfa {page}, {n} nesne', r.entities.length, { name, page }));
+      return true;
+    } catch (err) {
+      console.error(err);
+      H.toast?.(t('PDF açılamadı: {message}', { message: err.message }), true);
+      return false;
+    } finally {
+      ctx.busy?.(false);
+      if (pdf) await engine.closePdf(pdf);
+    }
+  };
+  opener.__viewerOpen = true;
+  return opener;
+}
+
+/** Düzenleyicinin PDF içe aktarıcısını PDF açıcıyla değiştirir. Dönen işlev eskisini geri koyar (test için). */
+export function installPdfOpen(reg = registry, opts = {}) {
+  const orig = reg.fileImporters?.pdf;
+  if (!reg.fileImporters || orig?.__viewerOpen) return () => {};
+  const opener = createPdfOpener(opts);
+  reg.fileImporters.pdf = opener;
+  return () => { if (reg.fileImporters.pdf === opener) reg.fileImporters.pdf = orig; };
+}

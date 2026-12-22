@@ -49,6 +49,18 @@ Her komut ya **izinli** ya da **yasak** olarak sınıflanmıştır (`src/review/
 
 Ortak çalışmada başka eşten gelen değişiklikler (`commit(…, {remote: true})`) uygulanmaya devam eder. İnceleyen kişi canlı çizimi izleyebilir, kendisi değiştiremez. Çıkışta yalnız girişte var olan katmanların kapalı / donuk alanları geri yüklenir: eşin eklediği katmanlar ve eşten gelen renk, çizgi tipi gibi değişiklikler korunur. Eş inceleme sırasında bir katmanın görünürlüğünü değiştirdiyse bu değişiklik çıkışta yerelde geri alınır (sınır).
 
+## Ücretsiz web görüntüleyici ve görünüm çıktısı (Ü6.6)
+
+- `REVIEWPDF` / `INCELEPDF`, `REVIEWPRINT` / `INCELEYAZDIR`, `REVIEWPUBLISH` / `INCELEPAFTALAR` (`src/ext/reviewprint.js`):
+  görünümü PDF'e / yazıcıya, bütün paftaları çok sayfalı PDF'e gönderir. Ayarsızdır ve belgeye yazmaz; bu yüzden
+  inceleme modunda izinlidir (inceleme çubuğunda *PDF* ve *Yazdır* düğmeleri).
+- `lockReview(true)`: modu kalıcı açar (ücretsiz web görüntüleyici); Çık, `INCELE` ve `VCREVIEW` → 0 reddedilir.
+  Kilitliyken belge hep "temiz"dir (`keepDocClean`): `doc.dirty = true` yazılamaz, otomatik kurtarma kaydı oluşmaz.
+- Durum çubuğundaki ek açıklama ölçeği (ölçek listesi, GÖR, OTO) commit'siz yazdığı için inceleme modunda engellenir.
+- İnceleme çubuğu çizim alanının içindedir; sığmazsa alt satıra inmez, yatay kayar (sağ paneli örtmez).
+- Pafta sekmesindeki "+" (yeni pafta) commit'siz çalıştığı için inceleme modunda gizlenir ve engellenir.
+- Ayrıntı: [web-goruntuleyici](web-goruntuleyici.md).
+
 ## Cihaz algılama
 
 Telefon şöyle tanımlanır: birincil işaretçi kaba (`(pointer: coarse)`) ve ekranın **kısa kenarı ≤ 560 CSS px**. 560 px, dokunmatik kabuğun telefon eşiğidir (`src/touch/sheet.js` `layoutMode`). Burada genişlik yerine kısa kenar kullanılır. Böylece yatay tutulan telefon (ör. 844 × 390) da telefon sayılır. Fareyle kullanılan dar tarayıcı penceresi telefon sayılmaz. Dokunmatik ekranlı dizüstü bilgisayar da (fare birincil işaretçiyse) telefon sayılmaz.
