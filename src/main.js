@@ -38,6 +38,7 @@ import.meta.glob('./ext/*.js', { eager: true });
 import { scalePicker } from './ext/scalelist.js';
 import { formatN } from './scalelist.js';
 import { isMod, undoRedoOf, isMacCtrlClick, isMac } from './platform.js';
+import { previousIds, savePrevious, isSelecting } from './selectobj.js'; // Ü3.2
 import { spaceSubmits, F_KEYS, exclusiveOrthoPolar } from './cmdkeys.js'; // Ü1.1
 import { POLAR_INCS, parseAddAng } from './tracking.js'; // Ü1.8
 import { SYSVARS } from './sysvars.js';
@@ -428,7 +429,7 @@ window.addEventListener('keydown', (e) => {
   if (ctrl && e.key.toLowerCase() === 'a') { e.preventDefault(); editor.selectAll(); return; }
   if (ctrl && e.key.toLowerCase() === 'f') { e.preventDefault(); showTab('find'); $('#findInput')?.focus(); return; }
   if (e.key === 'Escape') { escapeAll(); return; }
-  if (e.key === 'Delete' || e.key === 'Backspace') { if (editor.sel.size) editor.run('erase'); e.preventDefault(); return; }
+  if (e.key === 'Delete' || e.key === 'Backspace') { if (editor.sel.size && !isSelecting(editor)) editor.run('erase'); e.preventDefault(); return; }
   if (e.key === 'Enter') { editor.enter(); return; }
   if (e.key === ' ') { e.preventDefault(); if (!app.spaceDown) { app.spaceDown = true; spaceUsedForPan = false; $('#canvasWrap').classList.add('panning'); } return; }
   if (!ctrl && !e.altKey && e.key.length === 1 && /[\p{L}\d@.,<\-]/u.test(e.key)) {
@@ -2168,6 +2169,7 @@ const lispHost = {
   getPoint: (prompt, base, ig, allowText) => editor.ask('point', prompt.replace(/^\n+/, ''), base, { allowText: allowText || !!ig?.kw?.length }),
   getString: (prompt, spaces) => editor.ask('string', prompt.replace(/^\n+/, ''), null, { spaces }),
   getSelection: (prompt) => editor.askSelection(prompt.replace(/^\n+/, '')),
+  get prevSelection() { return previousIds(editor); }, set prevSelection(v) { savePrevious(editor, v); }, // Ü3.2: komutlarla ortak "Önceki" küme
   command: (args) => cmdEngine.run(args),
   vfs: new Map(),
   onVfsChange: () => { clearTimeout(lispHost._vt); lispHost._vt = setTimeout(async () => { try { await IDB.put('lisp-vfs', [...lispHost.vfs.entries()]); } catch { /* yok say */ } if (!$('#tab-lisp').classList.contains('hidden')) renderLisp(); }, 200); },

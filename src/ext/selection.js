@@ -5,7 +5,7 @@ import { SYSVARS } from '../sysvars.js';
 import { t } from '../i18n.js';
 import { TYPE_TR } from '../qprops.js';
 import { showMenu } from './ctxmenu.js';
-import { cycleHover, toggleCycling, cyclingOn } from '../selection.js';
+import { cycleHover, cycleLasso, toggleCycling, cyclingOn } from '../selection.js';
 
 const HAS_DOM = typeof document !== 'undefined' && typeof window !== 'undefined';
 
@@ -29,6 +29,8 @@ registerInit((H) => {
     const r = ed.canvas.getBoundingClientRect();
     return showMenu(r.left + sx + 12, r.top + sy + 12, cycleItems(ed, ids, pick), { title: t('Seçim') });
   };
+  // Ü3.2: "n bulundu" komut geçmişine yazılır (AutoCAD); bildirim balonu her tıkta araya girmez
+  H.app.selectionMessage = (m) => { if (H.app.cmdline?.answer) H.app.cmdline.answer(m); else H.app.message?.(m); };
   const btn = H.h('button', { class: 'tbtn toggle', type: 'button', 'data-xtoggle': 'cycle', title: t('Seçim döngüsü (Ctrl+W): üst üste nesnelerde seçim listesi; Shift+Boşluk ile de gezilir'), onclick: () => { toggleCycling(); ed.canvas.focus(); } }, t('DÖNGÜ'));
   const sync = () => btn.classList.toggle('on', cyclingOn());
   sync();
@@ -40,6 +42,7 @@ registerInit((H) => {
     if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !(a.id === 'cmdInput' && !a.value)) return;
     if (a?.isContentEditable) return;
     const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    if (e.key === ' ' && cycleLasso(ed)) { stop(); return; } // kement: Pencere → Kesişen → Çit
     if (e.key === ' ' && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) { if (cycleHover(ed)) stop(); return; }
     if (e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'w') {
       stop(); // tarayıcı sekmesinde tuş tarayıcıya aittir ve buraya gelmez; masaüstü ve kurulu uygulamada çalışır

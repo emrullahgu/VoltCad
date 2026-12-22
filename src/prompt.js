@@ -160,7 +160,7 @@ export function makeSpec(text, opts = {}) {
   const parts = [];
   if (opts.title) parts.push({ s: `${opts.title} — ` });
   parts.push({ s: text });
-  if (list.length) {
+  if (list.length && !opts.hideKeywords) {
     parts.push({ s: opts.or === false || /[?:]$/.test(text) ? ' [' : ` ${t('veya')} [` });
     list.forEach((k, i) => { if (i) parts.push({ s: '/' }); parts.push({ s: kwLabel(k.src, lang), kw: k }); });
     parts.push({ s: ']' });
@@ -183,6 +183,7 @@ export function prompt(ed, tool, text, opts = {}) {
   const spec = makeSpec(text, opts);
   tool.spec = spec;
   tool.prompt = spec.text;
+  ed.onToolPrompt?.(tool, spec); // Ü3.2: inputKind 'selection' → src/selectobj.js
   // spaces: Boşluk metnin parçası (CAL ifadesi, katman adı) — yalnız bu istem; sonraki istem vermezse kapanır (Ü1.3)
   if (opts.spaces != null) { tool.spaces = !!opts.spaces; tool._promptSpaces = true; }
   else if (tool._promptSpaces) { tool.spaces = false; tool._promptSpaces = false; }

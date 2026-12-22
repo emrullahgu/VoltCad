@@ -317,6 +317,8 @@ export const api = {
     return true;
   },
   hide,
+  /** Etkin isteme düşen bilgi satırı: "Nesneleri seçin: 2 bulundu, toplam 5" (Ü3.2) */
+  answer(text) { logLine(S.answered ? text : promptLine(S.curPrompt || idlePrompt(), text)); S.answered = true; },
   /** Testler / öteki birimler için */
   state: () => ({ items: S.items.slice(), sel: S.sel, shown: S.shown, cmdHist: S.cmdHist.slice(), inHist: S.inHist.slice(), lines: S.lines.slice(), logOn: S.logOn }),
 };

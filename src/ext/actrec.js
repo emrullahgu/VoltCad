@@ -18,6 +18,7 @@ import {
 import { COMMANDS } from '../editor.js';
 import { PickSet, Ename, PAUSE, LispError, T as LISP_T } from '../lisp.js';
 import { parseScript } from '../cmdengine.js';
+import { isSelecting, inSubPrompt } from '../selectobj.js'; // Ü3.2
 import {
   SYSVARS, formatSysvar, dxfHeaderPairs, MONITOR_KEY, sanitizeMonitor, defaultMonitor, monitorStatus, resetMonitored,
 } from '../sysvars.js';
@@ -154,7 +155,7 @@ export function instrument(ed) {
     const s = String(str ?? '').trim();
     if (s) userEvent();
     const r = rec();
-    if (!r || !s || !ed.tool) return orig.input.call(this, str);
+    if (!r || !s || !ed.tool || isSelecting(ed)) return orig.input.call(this, str); // seçim istemi: yazılan seçenekler değil, sonuç kaydedilir (enter)
     if (/^(ACTSTOP|MAKRODURDUR)$/i.test(s)) { stopRecording(ed).catch((err) => msg(err.message, true)); return undefined; }
     if (/^(ACTUSERINPUT|KULLANICIGIRDISI)$/i.test(s)) { r.requestInput(); msg(t('Makro: sıradaki girdi oynatmada kullanıcıdan istenecek')); return undefined; }
     r.value(s);
@@ -166,8 +167,8 @@ export function instrument(ed) {
   ed.enter = function () {
     userEvent();
     const r = rec();
-    if (r) {
-      if (ed.lispSelect) { if (ed.sel.size) r.selection(critFor(ed, [...ed.sel])); else r.enter(); }
+    if (r && !inSubPrompt(ed)) { // çit/çokgen/pencere alt isteminde Enter seçimi bitirmez
+      if (ed.lispSelect || (ed.tool && isSelecting(ed))) { if (ed.sel.size) r.selection(critFor(ed, [...ed.sel])); else r.enter(); }
       else if (ed.tool) r.enter();
       else if (ed.pendingCommand && ed.sel.size) {
         r.selection(critFor(ed, [...ed.sel]));
@@ -296,14 +297,14 @@ function feed(ed, tv) {
   if (tv === CANCEL_TOKEN) { ed.cancel(); return; }
   if (Array.isArray(tv)) {
     const p = [Number(tv[0]), Number(tv[1]), Number(tv[2] ?? 0)];
-    if (ed.tool?.onPoint) ed.tool.onPoint(p);
-    else if (ed.lispSelect || ed.pendingCommand) { const id = ed.hitTest?.(p[0], p[1], ed.tol?.(8) ?? 1); if (id != null) addSel(ed, [id]); }
+    if (ed.tool?.onPoint && !isSelecting(ed)) ed.tool.onPoint(p);
+    else if (isSelecting(ed)) { const id = ed.hitTest?.(p[0], p[1], ed.tol?.(8) ?? 1); if (id != null) addSel(ed, [id]); }
     return;
   }
   if (tv instanceof PickSet) { addSel(ed, tv.ids); return; }
   if (tv instanceof Ename) { addSel(ed, [tv.id]); return; }
   const s = String(tv);
-  if (!ed.tool && (ed.lispSelect || ed.pendingCommand)) {
+  if (isSelecting(ed)) {
     const u = s.toUpperCase();
     if (u === 'ALL' || u === 'TÜMÜ') addSel(ed, ed.doc.order);
     else if (u === 'L' || u === 'LAST') { const o = ed.doc.order; if (o.length) addSel(ed, [o[o.length - 1]]); }

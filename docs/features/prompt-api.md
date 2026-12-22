@@ -49,7 +49,6 @@ Komutlar istemlerini AutoCAD biçiminde gösterir. Seçenekler hem AutoCAD harfl
 - YAY'da ikinci nokta isteminde [Bitiş] ve merkezli yolda [kiriş Uzunluğu] yok.
 - DİKDÖRTGEN'de [Yükseklik/Kalınlık] ve ikinci köşede [Alan/Döndürme] yok.
 - KOPYALA'da [Dizi], YUVARLA'da [Kırp] (kırpmasız mod) yok.
-- Seçim istemi seçenekleri (W/C/F/ALL/P/L/R/A/U) Ü1.x'te gelecek.
 
 ## Geliştirici için
 
@@ -63,7 +62,7 @@ prompt(ed, tool, 'Sonraki noktayı belirtin', {
   keywords: [{ key: 'Close', tr: 'Kapat' }, { key: 'Undo', tr: 'Geri al', alias: ['GERI'] }],
   default: 'undo',                         // anahtar sözcük kimliği ya da değer (sayı/metin)
   defaultText: '…',                        // serbest <…> metni (ör. "ilk noktayı yer değiştirme olarak kullan")
-  inputKind: 'point',                      // 'point' | 'distance' | 'angle' | 'int' | 'real' | 'string' | 'keyword'
+  inputKind: 'point',                      // 'point' | 'distance' | 'angle' | 'int' | 'real' | 'string' | 'keyword' | 'selection'
   points: true,                            // distance/angle/real isteminde nokta da kabul edilir (onPoint)
   positive: true,                          // sayı > 0 olmalı
   or: false,                               // "veya" yazılmasın (AutoCAD: "Enter layer option … [Current/Source]")
@@ -72,7 +71,8 @@ prompt(ed, tool, 'Sonraki noktayı belirtin', {
 });
 ```
 
-- `inputKind: 'selection'` henüz yok. Seçim istemi (W/C/F/ALL… seçenekleri) ayrı bir birimde gelecek. O zamana kadar nesne seçen araçlar `'point'` kullanır.
+- `inputKind: 'selection'`: `Nesneleri seçin` istemi (`src/selectobj.js`, bkz. `secim.md`). Tıklar, pencere, kement ve W/C/F/P/L… seçenekleri motora gider; Enter `onSelection(ids)` çağırır. İstem başlarken seçim boşalır, bitince önceki seçim geri gelir. Aracın kendi `keywords` seçenekleri motorunkilerden öncedir. `onSelection` yeni istem kurmalı ya da `ed.finishTool()` çağırmalıdır.
+- `hideKeywords: true`: seçenekler yazılabilir ama istem metninde görünmez.
 - `prompt()` `tool.spec` ve `tool.prompt`'u kurar, komut satırını günceller. Metin `Editor.setPrompt` → `app.prompt(text, spec)` yoluyla gider; `main.js` spec'teki seçenekleri tıklanabilir yapar.
 - `spaces: true` verilen istemde `tool.spaces` açılır (`spaceSubmits` Boşluğu Enter saymaz). Sonraki `prompt()` çağrısı `spaces` vermezse kapanır.
 - `tool.prompt` sonradan düz metinle değişirse (eski `ed.setPrompt('…')`) spec etkisiz kalır (`activeSpec(tool)` null döner).

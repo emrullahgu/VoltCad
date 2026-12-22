@@ -84,7 +84,7 @@ test('PICKADD=0: tık yerine geçer; boş pencere temizler', () => {
 test('tık-tık pencere: soldan sağa yalnız tümü içeridekiler, sağdan sola değenler', () => {
   const T = three();
   T.click(50, 50);
-  assert.equal(T.log.prompts.at(-1), 'Karşı köşeyi belirtin:');
+  assert.equal(T.log.prompts.at(-1), 'Karşı köşeyi belirtin veya [Çit/PÇokgen/KÇokgen]:');
   T.move(250, 350);
   T.click(250, 350);
   assert.deepEqual(T.sel(), [0, 1], 'uzun çizgi yalnız kısmen içeride');
@@ -97,7 +97,8 @@ test('tık-tık pencere: soldan sağa yalnız tümü içeridekiler, sağdan sola
   assert.deepEqual(T.sel(), [2], 'Shift+pencere çıkarır');
 });
 
-test('sürükleme penceresi: iki yön, Shift çıkarır, seçime ekler', () => {
+test('sürükleme penceresi (kement kapalı): iki yön, Shift çıkarır, seçime ekler', () => {
+  set('PICKAUTO', 1);
   const T = three();
   T.drag([50, 50], [250, 150]);
   assert.deepEqual(T.sel(), [0]);
@@ -140,7 +141,7 @@ test('PICKAUTO: 0 pencere yok; nesne üzerinden sürükleme bit 2 ile pencere, y
   let T = three();
   T.drag([150, 100], [90, 210]);
   assert.deepEqual(T.sel(), [0], 'varsayılan 5: basılan nesne');
-  set('PICKAUTO', 7);
+  set('PICKAUTO', 3);
   T = three();
   T.drag([150, 100], [90, 210]);
   assert.deepEqual(T.sel(), [0, 1]);
@@ -178,9 +179,9 @@ test('fiil-isim: TAŞI seçim ister, tıklar birikir, tutamaç araya girmez, Ent
   T.click(150, 100, SH); // çizginin orta tutamacı burada olurdu
   assert.deepEqual(T.sel(), [1]);
   T.click(50, 50);
-  assert.equal(T.log.prompts.at(-1), 'Karşı köşeyi belirtin:');
+  assert.equal(T.log.prompts.at(-1), 'Karşı köşeyi belirtin veya [Çit/PÇokgen/KÇokgen]:');
   T.click(250, 150);
-  assert.match(T.log.prompts.at(-1), /^Nesneleri seçin/);
+  assert.match(T.log.prompts.at(-1), /Nesneleri seçin/);
   T.ed.enter();
   assert.equal(T.ed.tool.name, 'move');
   assert.deepEqual(T.sel(), [0, 1]);
@@ -374,7 +375,7 @@ test('komut bitince seçim bırakılır: TAŞI A, B tık, TAŞI yalnız B; TAŞI
   T.ed.enter();
   assert.equal(T.ed.pendingCommand, 'move');
   assert.equal(T.ed.tool, null);
-  assert.match(T.log.prompts.at(-1), /^Nesneleri seçin/);
+  assert.match(T.log.prompts.at(-1), /Nesneleri seçin/);
 });
 
 test('KOPYALA Enter ve Esc ile, DÖNDÜR, ÖLÇEKLE, AYNALA, HİZALA, LIST, JOIN, REVERSE bitince seçim boş', () => {
@@ -483,7 +484,7 @@ test("şeffaf 'Z açık seçim penceresinin ilk köşesini korur (TAŞI istemind
     assert.equal(T.ed.tool.name, 'zoom');
     T.ed.cancel();
     assert.deepEqual(T.ed.selWin?.a, [50, 50]);
-    assert.equal(T.log.prompts.at(-1), 'Karşı köşeyi belirtin:');
+    assert.equal(T.log.prompts.at(-1), 'Karşı köşeyi belirtin veya [Çit/PÇokgen/KÇokgen]:');
     T.click(250, 150);
     assert.deepEqual(T.sel(), [0]);
     assert.equal(T.ed.pendingCommand, cmd ? 'move' : null);

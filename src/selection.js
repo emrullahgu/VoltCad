@@ -11,6 +11,8 @@
 import { t } from './i18n.js';
 import { SYSVARS } from './sysvars.js';
 import { ACI, hexToRgb } from './colors.js';
+import { polySelect, simplifyPath, ptsBox } from './selectgeom.js';
+import * as SO from './selectobj.js'; // Ü3.2: "Nesneleri seçin" oturumu
 
 const int = (init, extra, desc) => ({ type: 'int', scope: 'registry', init, ...extra, desc });
 export const SELECTION_SYSVARS = {
@@ -50,8 +52,8 @@ export function applyPick(sel, ids, { shift = false, pickadd = 2 } = {}) {
   return added;
 }
 
-/** "Nesneleri seçin" istemi sürüyor mu (fiil-isim: TAŞI ↵ ya da LISP ssget) */
-export const isSelecting = (ed) => !!(ed.pendingCommand || ed.lispSelect);
+/** "Nesneleri seçin" istemi sürüyor mu (fiil-isim: TAŞI ↵, LISP ssget ya da aracın inputKind 'selection' istemi) */
+export const isSelecting = (ed) => SO.isSelecting(ed);
 
 // ---------------------------------------------------------------- isabet
 const segDist = (x, y, a, b) => {
@@ -78,54 +80,68 @@ export function pickCandidates(ed, x, y, tol) {
 
 const expand = (ed, ids) => (ids.length && ed.pickExpand?.(ids)) || ids;
 
+/** Bütün tık/pencere seçimlerinin ortak yolu: grup genişletme, PICKADD/Shift/Çıkar kipi, "n bulundu". Dönüş: eklenenler */
+export function commitPick(ed, picked, { shift = false, pickadd = sv('PICKADD'), area = null } = {}) {
+  const ids = expand(ed, picked), done = SO.track(ed, ids, picked);
+  const removing = SO.session(ed)?.mode === 'remove';
+  if (!pickadd && !shift && !removing) ed.pickWindow = null; // seçim yerine geçiyor: eski kesişen pencere geçersiz
+  const added = applyPick(ed.sel, ids, removing ? { shift: true, pickadd: 2 } : { shift, pickadd });
+  if (area && !shift && !removing && ids.length) {
+    if (ed.pickWindow?.doc !== ed.doc) ed.pickWindow = { boxes: new Map(), doc: ed.doc, mark: ed.doc.undoStack?.at(-1) };
+    for (const id of ids) ed.pickWindow.boxes.set(id, area);
+  }
+  ed.selectionChanged();
+  done();
+  return added;
+}
+
 // ---------------------------------------------------------------- pencere
 const windowOn = () => !!(sv('PICKAUTO') & 1);
 export const windowActive = (ed) => { if (ed.selWin && ed.selWin.doc !== ed.doc) ed.selWin = null; return !!ed.selWin; };
 
-/** Seçim isteminin metnini geri yükler (pencere bitince) */
-export function basePrompt(ed) {
-  ed.app.prompt?.(ed.lispSelect?.prompt || (ed.pendingCommand ? t('Nesneleri seçin, ardından Enter’a basın (Esc: iptal)') : t('Komut:')));
-}
-export function startWindow(ed, a, { shift = false, cur = a } = {}) {
-  ed.selWin = { a: [a[0], a[1]], cur: [cur[0], cur[1]], shift, doc: ed.doc };
+/** force: 'window' | 'crossing' | 'box' — seçenekle istenen pencere (ilk ikisinde yön önemsiz) */
+export function startWindow(ed, a, { shift = false, cur = a, force = null } = {}) {
+  ed.selWin = { a: [a[0], a[1]], cur: [cur[0], cur[1]], shift, doc: ed.doc, force, spec: SO.cornerSpec(force) };
   ed.r.hover = null;
-  ed.app.prompt?.(t('Karşı köşeyi belirtin:'));
+  SO.showPrompt(ed);
 }
 /** Şeffaf komut ('Z, 'P) bitti: açık pencere ilk köşesiyle geri gelir (belge aynıysa) */
 export function restoreWindow(ed, w) {
   if (!w || w.doc !== ed.doc) return;
   ed.selWin = w;
-  ed.app.prompt?.(t('Karşı köşeyi belirtin:'));
+  SO.showPrompt(ed);
 }
-/** Pencereyi seçim yapmadan bırakır; dönüş: pencere var mıydı */
+/** Pencereyi, kementi ya da komut yokken başlatılan çit/çokgeni seçim yapmadan bırakır; dönüş: var mıydı */
 export function dropWindow(ed, { prompt = true } = {}) {
-  const had = !!ed.selWin || (ed.drag?.kind === 'select' && !!ed.drag.box);
-  if (ed.selWin && prompt) basePrompt(ed);
+  const d = ed.drag?.kind === 'select' ? ed.drag : null;
+  const idleMethod = !isSelecting(ed) && SO.dropMethod(ed, { prompt: false });
+  const shown = !!ed.selWin || !!d?.lasso || idleMethod;
   ed.selWin = null;
-  if (ed.drag?.kind === 'select') ed.drag = null;
-  return had;
+  if (d) ed.drag = null;
+  if (shown && prompt) SO.showPrompt(ed);
+  return shown || !!d?.box;
 }
 /** İkinci köşe: b dünya koordinatı. Soldan sağa: tümü içeride; sağdan sola: değen de. */
 export function finishWindow(ed, b, shift = false) {
   const w = ed.selWin;
   ed.selWin = null;
   if (!w) return;
-  basePrompt(ed);
-  applyWindow(ed, w.a, b, shift || w.shift);
+  SO.showPrompt(ed);
+  applyWindow(ed, w.a, b, shift || w.shift, w.force);
 }
-export function applyWindow(ed, a, b, shift = false) {
-  const crossing = b[0] < a[0];
+const isCrossing = (a, b, force) => (force === 'window' ? false : force === 'crossing' || b[0] < a[0]);
+export function applyWindow(ed, a, b, shift = false, force = null) {
+  const crossing = isCrossing(a, b, force);
   const box = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
-  const ids = expand(ed, ed.boxSelect(box, crossing));
-  const pickadd = sv('PICKADD');
-  if (!pickadd && !shift) ed.pickWindow = null; // seçim yerine geçiyor: eski kesişen pencere geçersiz
-  applyPick(ed.sel, ids, { shift, pickadd });
-  if (!shift && crossing && ids.length) {
-    if (ed.pickWindow?.doc !== ed.doc) ed.pickWindow = { boxes: new Map(), doc: ed.doc, mark: ed.doc.undoStack?.at(-1) };
-    for (const id of ids) ed.pickWindow.boxes.set(id, box);
-  }
   ed._lastClick = null;
-  ed.selectionChanged();
+  commitPick(ed, ed.boxSelect(box, crossing), { shift, area: crossing ? box : null });
+}
+/** Çokgen, çit ya da kement: mode 'window' | 'crossing' | 'fence' */
+export function applyPoly(ed, pts, mode, shift = false) {
+  let area = null;
+  if (mode === 'crossing') { area = ptsBox(pts); area.poly = pts; } // ESNET: yalnız çokgenin içindeki uçlar esner
+  ed._lastClick = null;
+  commitPick(ed, polySelect(ed.doc, pts, mode), { shift, area });
 }
 /** Pencere açıkken komut satırına yazılan koordinat ikinci köşedir (@ ilk köşeye göredir). Dönüş: işlendi mi */
 export function typedCorner(ed, str) {
@@ -143,8 +159,9 @@ export function pointerDown(ed, [sx, sy], e) {
   const touch = e.pointerType === 'touch';
   if (windowActive(ed)) {
     if (!touch) { finishWindow(ed, ed.r.toWorld(sx, sy), !!e.shiftKey); return true; }
-    dropWindow(ed);
+    if (!ed.selWin.force) dropWindow(ed); // seçenekle istenen pencerenin karşı köşesi dokunuş bitince verilir (click)
   }
+  if (!touch && SO.methodClick(ed, ed.r.toWorld(sx, sy))) return true;
   return false;
 }
 export function beginDrag(ed, [sx, sy], e) {
@@ -152,26 +169,71 @@ export function beginDrag(ed, [sx, sy], e) {
   const w = ed.r.toWorld(sx, sy);
   const on = pickCandidates(ed, w[0], w[1], ed.tol(6)).length > 0;
   const pa = sv('PICKAUTO');
+  const canBox = !touch && sv('PICKDRAG') >= 1 && !!(pa & 1) && (!on || !!(pa & 2));
   return {
     kind: 'select', start: [sx, sy], cur: [sx, sy], w: [w[0], w[1]], shift: !!e.shiftKey, touch, on,
-    canBox: !touch && sv('PICKDRAG') >= 1 && !!(pa & 1) && (!on || !!(pa & 2)), box: false,
+    canBox, box: false,
+    canLasso: canBox && !!(pa & 4) && sv('PICKDRAG') === 2, // AutoCAD: kement yalnız PICKDRAG 2 iken
   };
 }
 const movedPx = (d, [sx, sy]) => Math.hypot(sx - d.start[0], sy - d.start[1]) > CLICK_PX;
 export function pointerMove(ed, p) {
   const d = ed.drag;
-  if (d?.kind === 'select') { d.cur = p; if (d.canBox && movedPx(d, p)) d.box = true; }
+  if (d?.kind === 'select') {
+    d.cur = p;
+    if (d.canBox && movedPx(d, p)) d.box = true;
+    if (d.box && d.canLasso) lassoMove(ed, d, p);
+  }
   if (ed.selWin) ed.selWin.cur = ed.r.toWorld(p[0], p[1]);
 }
+// ---- kement: basılı sürükleme serbest çizgi çizer; ilk yön sağsa pencere, solsa kesişen; Boşluk türü değiştirir
+const LASSO = ['window', 'crossing', 'fence'];
+const lassoPrompt = (ed, mode) => ed.app.prompt?.({
+  window: t('Pencere kementi — türü değiştirmek için Boşluk’a basın'),
+  crossing: t('Kesişen kement — türü değiştirmek için Boşluk’a basın'),
+  fence: t('Çit kementi — türü değiştirmek için Boşluk’a basın'),
+}[mode]);
+function lassoMove(ed, d, p, gap = 3) {
+  const L = (d.lasso ||= { pts: [d.w], last: d.start, mode: null, fixed: false });
+  ed.r.hover = null;
+  if (!L.fixed) { // yön, imleç 12 piksel uzaklaşınca kesinleşir
+    const mode = p[0] < d.start[0] ? 'crossing' : 'window';
+    L.fixed = Math.hypot(p[0] - d.start[0], p[1] - d.start[1]) > 12;
+    if (mode !== L.mode) { L.mode = mode; lassoPrompt(ed, mode); }
+  }
+  if (Math.hypot(p[0] - L.last[0], p[1] - L.last[1]) > gap) { const w = ed.r.toWorld(p[0], p[1]); L.pts.push([w[0], w[1]]); L.last = [p[0], p[1]]; }
+}
+/** Boşluk (sürükleme sürerken): Pencere → Kesişen → Çit. Dönüş: işlendi mi */
+export function cycleLasso(ed) {
+  const L = ed.drag?.kind === 'select' && ed.drag.lasso;
+  if (!L) return false;
+  L.mode = LASSO[(LASSO.indexOf(L.mode) + 1) % 3];
+  L.fixed = true;
+  lassoPrompt(ed, L.mode);
+  ed.r.requestOverlay?.();
+  return true;
+}
+
 /** Sol tuş bırakıldı (d: biten 'select' sürüklemesi) */
 export function pointerUp(ed, d, p, e = {}) {
   const shift = d.shift || !!e.shiftKey;
+  if (d.lasso) {
+    lassoMove(ed, d, p, 0);
+    SO.showPrompt(ed);
+    applyPoly(ed, simplifyPath(d.lasso.pts, ed.tol(1)), d.lasso.mode, shift);
+    return;
+  }
   if (d.box || (d.canBox && movedPx(d, p))) { applyWindow(ed, d.w, ed.r.toWorld(p[0], p[1]), shift); return; }
   if (!movedPx(d, p) || d.on) { click(ed, d.w, d.start, { shift, touch: d.touch }); return; } // nesneden sürükleme: nesne seçilir (PICKAUTO 2 kapalı)
   if (!d.touch && windowOn() && sv('PICKDRAG') === 0) startWindow(ed, d.w, { shift, cur: ed.r.toWorld(p[0], p[1]) }); // iki tık kipi: bırakmak pencereyi bitirmez
 }
 
+/** Yazılan nokta: tıklama gibi — nesne varsa seçilir, yoksa pencerenin ilk köşesidir */
+export const pickAt = (ed, p) => click(ed, p, ed.r.toScreen(p[0], p[1]), { shift: false, touch: false });
+
 function click(ed, w, at, { shift, touch }) {
+  if (touch && windowActive(ed)) { finishWindow(ed, w, false); return; }
+  if (SO.methodClick(ed, w)) return;
   const solo = touch && !isSelecting(ed); // dokunmatikte Shift ve pencere yok: dokunuş seçimi değiştirir, boş yer temizler
   const cands = touch ? ed.hitCandidates(w[0], w[1], ed.tol(14)).map((c) => c.id) : pickCandidates(ed, w[0], w[1], ed.tol(6));
   if (!cands.length) {
@@ -184,7 +246,7 @@ function click(ed, w, at, { shift, touch }) {
   const cyc = sv('SELECTIONCYCLING');
   const hc = hoverCycleId(ed);
   if (hc != null && cands.includes(hc)) { pickId(ed, hc, opt); return; } // Shift+Boşluk ile vurgulanan aday
-  if (shift && opt.pickadd) { // çıkarma: yalnız seçili adaylar anlamlı (üstte seçili olmayan nesne dursa da)
+  if ((shift && opt.pickadd) || SO.session(ed)?.mode === 'remove') { // çıkarma: yalnız seçili adaylar anlamlı (üstte seçili olmayan nesne dursa da)
     const picked = cands.filter((id) => ed.sel.has(id));
     if (!picked.length) return;
     if (picked.length < cands.length) cands.splice(0, cands.length, ...picked);
@@ -197,7 +259,7 @@ function click(ed, w, at, { shift, touch }) {
       const k0 = cands.indexOf(lc.id);
       id = lc.id;
       for (let j = 1; j < cands.length; j++) { const c = cands[(k0 + j) % cands.length]; if (!ed.sel.has(c)) { id = c; break; } }
-      if (id !== lc.id) lc.added.forEach((x) => ed.sel.delete(x)); // önceki tıkın ekledikleri geri alınır
+      if (id !== lc.id) { lc.added.forEach((x) => ed.sel.delete(x)); if (lc.added.length) SO.session(ed)?.hist.pop(); } // önceki tıkın ekledikleri geri alınır
       const it = ed.doc.items.get(id);
       ed.app.message?.(t('Seçim döngüsü {i}/{n}: {type} ({layer})', { i: cands.indexOf(id) + 1, n: cands.length, type: it.e.type, layer: it.e.layer }));
     } else ed.app.message?.(t('{length} nesne üst üste — sıradakini seçmek için aynı yere tekrar tıklayın', { length: cands.length }));
@@ -209,13 +271,10 @@ function click(ed, w, at, { shift, touch }) {
 /** Tek nesneyi (grup seçimi açıksa grubuyla) seçer / çıkarır */
 export function pickId(ed, id, { shift = false, pickadd = sv('PICKADD') } = {}) {
   if (!ed.doc.items.has(id)) return [];
-  if (!pickadd && !shift) ed.pickWindow = null;
-  const added = applyPick(ed.sel, expand(ed, [id]), { shift, pickadd });
   ed.hoverCycle = null;
   ed._lastClick = null;
   ed.r.hover = null;
-  ed.selectionChanged();
-  return added;
+  return commitPick(ed, [id], { shift, pickadd });
 }
 
 // ---------------------------------------------------------------- önizleme ve döngü
@@ -223,9 +282,11 @@ export function pickId(ed, id, { shift = false, pickadd = sv('PICKADD') } = {}) 
 export function updateHover(ed, [sx, sy]) {
   const hc = ed.hoverCycle;
   if (hc && Math.hypot(sx - hc.at[0], sy - hc.at[1]) > CLICK_PX) ed.hoverCycle = null;
-  if (windowActive(ed)) { ed.r.hover = null; ed.hoverCands = null; return; }
+  const m = SO.methodOf(ed);
+  if (windowActive(ed) || (m && m.k !== 'multiple')) { ed.r.hover = null; ed.hoverCands = null; if (m) m.cur = ed.r.toWorld(sx, sy); return; }
   const [x, y] = ed.r.toWorld(sx, sy);
-  const cands = pickCandidates(ed, x, y, ed.tol(6));
+  let cands = pickCandidates(ed, x, y, ed.tol(6));
+  if (SO.session(ed)?.mode === 'remove') cands = cands.filter((id) => ed.sel.has(id)); // Çıkar: yalnız seçili nesneler vurgulanır
   ed.hoverCands = cands.length > 1 ? cands : null;
   const show = sv('SELECTIONPREVIEW') & (isSelecting(ed) ? 2 : 1);
   ed.r.hover = hoverCycleId(ed) ?? (show ? cands[0] ?? null : null);
@@ -234,7 +295,7 @@ const hoverCycleId = (ed) => (ed.hoverCycle && ed.hoverCycle.doc === ed.doc ? ed
 
 /** Shift+Boşluk: imleç altındaki üst üste nesneler arasında gezinir; sonraki tık vurgulananı seçer. Dönüş: işlendi mi */
 export function cycleHover(ed) {
-  if (ed.tool || ed.drag || windowActive(ed) || !ed.cursorScreen || !(ed.hoverCands?.length > 1)) return false;
+  if ((ed.tool && !isSelecting(ed)) || ed.drag || windowActive(ed) || !ed.cursorScreen || !(ed.hoverCands?.length > 1)) return false;
   const hc = ed.hoverCycle;
   if (hc) hc.i = (hc.i + 1) % hc.ids.length;
   else ed.hoverCycle = { ids: ed.hoverCands, i: 1, at: [...ed.cursorScreen], doc: ed.doc };
@@ -270,7 +331,11 @@ const dropsPickset = (name) => DROPS_PICKSET.has(name) || name.startsWith('gc:')
 export function clearSelection(ed) { if (ed.sel.size) { ed.sel.clear(); ed.selectionChanged(); } }
 
 /** Komut başladı: seçimi kullanıyorsa işaretle (şeffaf komut dış komutun işaretine dokunmaz) */
-export function beginCommand(ed, name, needsSel) { if (!ed._transRun) ed._selCmd = needsSel || READS_PICKSET.has(name); }
+export function beginCommand(ed, name, needsSel) {
+  if (ed._transRun) return;
+  ed._selCmd = needsSel || READS_PICKSET.has(name);
+  if (ed._selCmd) SO.savePrevious(ed, ed.sel); // Ü3.2: Önceki (P)
+}
 /** Komut bitti (araç açmayan LIST/REVERSE/JOIN/EXPLODE'da: nesneler okundu): kullandığı seçim bırakılır; sonraki komut yeniden sorar, sonraki tık yeni küme başlatır (AutoCAD) */
 export function endCommand(ed) {
   if (!ed._selCmd || ed._transRun) return;
@@ -313,13 +378,36 @@ export function stretchPickset(ed) {
 
 // ---------------------------------------------------------------- kaplama
 const rgba = (aci, a) => { const [r, g, b] = hexToRgb(ACI[aci] || '#ffffff'); return `rgba(${r},${g},${b},${a})`; };
+/** Kement / çokgen (kapalı, dolgulu) ve çit (açık, kesikli) */
+function drawPoly(ctx, r, pts, mode) {
+  const col = sv(mode === 'window' ? 'WINDOWAREACOLOR' : 'CROSSINGAREACOLOR');
+  ctx.save();
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  pts.forEach((p, i) => { const [x, y] = r.toScreen(p[0], p[1]); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+  if (mode !== 'fence') {
+    ctx.closePath();
+    if (sv('SELECTIONAREA')) { ctx.fillStyle = rgba(col, sv('SELECTIONAREAOPACITY') / 100); ctx.fill(); }
+  }
+  ctx.strokeStyle = rgba(col, 1);
+  if (mode !== 'window') ctx.setLineDash([5, 4]);
+  ctx.stroke();
+  ctx.restore();
+}
 export function drawSelectionOverlay(ctx, r, ed) {
   const d = ed.drag;
-  let a = null, b = null;
-  if (d?.kind === 'select' && d.box) { a = r.toScreen(d.w[0], d.w[1]); b = d.cur; }
-  else if (!ed.tool && windowActive(ed)) { a = r.toScreen(ed.selWin.a[0], ed.selWin.a[1]); b = r.toScreen(ed.selWin.cur[0], ed.selWin.cur[1]); }
+  const idle = !ed.tool || isSelecting(ed), m = idle ? SO.methodOf(ed) : null;
+  let a = null, b = null, force = null;
+  if (d?.kind === 'select' && d.lasso) drawPoly(ctx, r, d.lasso.pts, d.lasso.mode);
+  else if (m?.k === 'multiple') {
+    ctx.save(); ctx.strokeStyle = '#4da3ff'; ctx.lineWidth = 1;
+    for (const q of m.pts) { const [x, y] = r.toScreen(q[0], q[1]); ctx.strokeRect(x - 3.5, y - 3.5, 7, 7); }
+    ctx.restore();
+  } else if (m?.pts?.length) drawPoly(ctx, r, m.cur ? [...m.pts, m.cur] : m.pts, { wpoly: 'window', cpoly: 'crossing', fence: 'fence' }[m.k]);
+  else if (d?.kind === 'select' && d.box) { a = r.toScreen(d.w[0], d.w[1]); b = d.cur; }
+  else if (idle && windowActive(ed)) { force = ed.selWin.force; a = r.toScreen(ed.selWin.a[0], ed.selWin.a[1]); b = r.toScreen(ed.selWin.cur[0], ed.selWin.cur[1]); }
   if (a) {
-    const crossing = b[0] < a[0], col = sv(crossing ? 'CROSSINGAREACOLOR' : 'WINDOWAREACOLOR');
+    const crossing = isCrossing(a, b, force), col = sv(crossing ? 'CROSSINGAREACOLOR' : 'WINDOWAREACOLOR');
     const x = Math.min(a[0], b[0]), y = Math.min(a[1], b[1]), w = Math.abs(b[0] - a[0]), h = Math.abs(b[1] - a[1]);
     ctx.save();
     ctx.lineWidth = 1;
@@ -330,7 +418,7 @@ export function drawSelectionOverlay(ctx, r, ed) {
     ctx.restore();
   }
   // seçim döngüsü simgesi: imleç altında birden çok nesne var
-  if (!ed.tool && !d && !a && ed.cursorScreen && ed.hoverCands?.length > 1 && (cyclingOn() || ed.hoverCycle)) {
+  if (idle && !d && !a && !m && ed.cursorScreen && ed.hoverCands?.length > 1 && (cyclingOn() || ed.hoverCycle)) {
     const [x, y] = ed.cursorScreen;
     ctx.save();
     ctx.strokeStyle = '#4da3ff'; ctx.lineWidth = 1.5;
