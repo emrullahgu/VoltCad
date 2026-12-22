@@ -57,6 +57,9 @@ export function fontFor(file) {
   return { family: `"${base.replace(/"/g, '')}", ${DEFAULT_FONT}`, italic: false, kind: 'ttf', base };
 }
 
+/** Yol ve büyük harf atılmış dosya adı */
+const baseName = (f) => String(f || '').trim().toLowerCase().split(/[\\/]/).pop();
+
 const fontMemo = new Map();
 /** fontFor, dosya adına göre önbellekli (her yazı nesnesinde düzenli ifade çalıştırmamak için) */
 function fontOf(file) {
@@ -77,6 +80,8 @@ export function parseStyles(entries) {
       widthFactor: s.widthFactor > 0 ? s.widthFactor : 1, obliqueAngle: Number(s.obliqueAngle) || 0,
       fixedHeight: s.fixedTextHeight > 0 ? s.fixedTextHeight : 0, lastHeight: s.lastHeight > 0 ? s.lastHeight : 2.5,
       generation: s.textGenerationFlag | 0, shape: !!(flags & 1 || s.isShape), vertical: !!(flags & 4 || s.isVertical),
+      // u2-9-shx-font: TrueType aile adı ve bayrakları (DXF STYLE XDATA 'ACAD' 1000 / 1071; src/dxfpass.js)
+      ...(s.ttfFamily ? { ttfFamily: String(s.ttfFamily), ttfFlags: s.ttfFlags | 0 } : {}),
     });
   }
   return map;
@@ -101,6 +106,19 @@ export function textProps(t, styles, mtext = false) {
     : { h: t.textHeight > 0 ? t.textHeight : st?.fixedHeight || t.textHeight, wf: t.xScale > 0 ? t.xScale : 1, obl: Number(t.obliqueAngle) || 0 };
   if (font && font.family !== DEFAULT_FONT) out.ff = font.family;
   if (font?.italic) out.fi = true;
+  // u2-9-shx-font: SHX stilleri tek çizgili yazı tipiyle çizilir (çizici src/shx/registry.js ile çözümler); TrueType
+  // stillerinde dosya anahtarı (kullanıcı eşlemesi) ve XDATA aile adı (ttfFamily: CSS yığınının başına)
+  if (font && (font.kind === 'shx' || font.kind === 'shx?')) {
+    out.sx = font.base;
+    if (st.bigFont) out.bx = baseName(st.bigFont).replace(/\.shx$/, '');
+  } else if (font?.kind === 'ttf') {
+    out.tf = baseName(st.font);
+    if (st.ttfFamily) {
+      out.ff = `"${String(st.ttfFamily).replace(/["\\]/g, '')}", ${font.family}`;
+      if (st.ttfFlags & 0x1000000) out.fi = true;
+      if (st.ttfFlags & 0x2000000) out.fb = true;
+    }
+  }
   if (st) out.sn = st.name; // stil adı: patlatma (EXPLODE) / DXF parçalama sonrası TEXT'e taşınır
   return out;
 }
@@ -213,6 +231,9 @@ export function styleTableSetup(doc, w) {
   const T = tableRange('STYLE');
   const handles = new Map(); // BÜYÜKHARF ad → tutamaç
   const names = new Map();   // BÜYÜKHARF ad → yazılan ad
+  // u2-9-shx-font: TrueType aile adı XDATA'sı (1001 ACAD, 1000 aile, 1071 bayraklar) — AutoCAD aileyi buradan okur
+  const ttfX = (st) => (st?.ttfFamily ? [[1001, 'ACAD'], [1000, enc(st.ttfFamily)], [1071, String(st.ttfFlags | 0)]] : []);
+  const splices = [];
   // şablondaki kayıtlar
   for (let i = T.s + 1; i < T.e; i++) {
     if (P[i][0] !== 0 || P[i][1] !== 'STYLE') continue;
@@ -225,8 +246,12 @@ export function styleTableSetup(doc, w) {
       set(70, String((st.shape ? 1 : 0) | (st.vertical ? 4 : 0))); set(40, num(st.fixedHeight || 0)); set(41, num(st.widthFactor || 1));
       set(50, num((st.obliqueAngle || 0) * R2D)); set(71, String(st.generation | 0)); set(42, num(st.lastHeight || 2.5));
       set(3, enc(st.font || 'txt')); set(4, enc(st.bigFont || ''));
+      let hasX = false;
+      for (let k = i + 1; k < j; k++) if (P[k][0] === 1001) hasX = true;
+      if (!hasX && st.ttfFamily) splices.push([j, ttfX(st)]);
     }
   }
+  for (const [at, x] of splices.reverse()) P.splice(at, 0, ...x);
   const recs = [];
   for (const [key, st] of doc.textStyles || []) {
     if (handles.has(key) || !st?.name) continue;
@@ -235,7 +260,7 @@ export function styleTableSetup(doc, w) {
     recs.push([[0, 'STYLE'], [5, h], [330, T.h], [100, 'AcDbSymbolTableRecord'], [100, 'AcDbTextStyleTableRecord'], [2, enc(st.name)],
       [70, String((st.shape ? 1 : 0) | (st.vertical ? 4 : 0))], [40, num(st.fixedHeight || 0)], [41, num(st.widthFactor || 1)],
       [50, num((st.obliqueAngle || 0) * R2D)], [71, String(st.generation | 0)], [42, num(st.lastHeight || 2.5)],
-      [3, enc(st.font || (st.shape ? '' : 'txt'))], [4, enc(st.bigFont || '')]]);
+      [3, enc(st.font || (st.shape ? '' : 'txt'))], [4, enc(st.bigFont || '')], ...ttfX(st)]);
   }
   addRecords('STYLE', recs);
   const std = handles.get('STANDARD');

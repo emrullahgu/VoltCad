@@ -317,6 +317,9 @@ export function tess(e, ctx, out) {
     if (st?.ff) q.ff = st.ff;
     if (st?.fi) q.fi = true;
     if (st?.sn) q.sn = st.sn;
+    if (st?.sx) { q.sx = st.sx; if (st.bx) q.bx = st.bx; } // u2-9-shx-font: SHX ana / büyük yazı tipi (çizici çözümler)
+    if (st?.tf) q.tf = st.tf; // TrueType dosya anahtarı (kullanıcı aile eşlemesi)
+    if (st?.fb) q.fb = true;
     out.push(q);
   };
 
@@ -428,9 +431,12 @@ export function tess(e, ctx, out) {
     case 'INSERT': case 'DIMENSION': case 'ARC_DIMENSION': case 'LARGE_RADIAL_DIMENSION': case 'ACAD_TABLE': {
       if (ctx.depth > 16) break;
       const blk = e._native ? null : ctx.blocks.get(e.name);
-      if (e._native && e._kind && ['rad', 'dia', 'ang', 'arclen', 'ord'].includes(e._kind)) { dimSpecial(e, pl, fill, text); break; }
+      // u2-9-shx-font: bloksuz (VoltCAD) ölçü yazısı DIMTXSTY varsayılanı olan STANDARD stilinin yazı tipiyle çizilir
+      const dimFont = e.type !== 'INSERT' && ctx.styles?.size ? dimFontProps(ctx.styles) : null;
+      const dtext = dimFont ? (x, y, h, rot, str, ha, va, mm, wf, st) => text(x, y, h, rot, str, ha, va, mm, wf, st || dimFont) : text;
+      if (e._native && e._kind && ['rad', 'dia', 'ang', 'arclen', 'ord'].includes(e._kind)) { dimSpecial(e, pl, fill, dtext); break; }
       if (!blk && e.type !== 'INSERT' && e.subDefinitionPoint1 && e.subDefinitionPoint2) {
-        dimNative(e, ctx, pl, fill, text);
+        dimNative(e, ctx, pl, fill, dtext);
         break;
       }
       if (blk && inBlockChain(ctx.chain, e.name)) break; // döngüsel blok başvurusu (A→…→A): bir kez çizilir, geri kenar atlanır
@@ -459,7 +465,7 @@ export function tess(e, ctx, out) {
       } else if (e.type === 'ACAD_TABLE') {
         tableGrid(e, pl, text); // u2-1-ole: grafik bloğu çözülemeyen tablo hücre verisinden çizilir
       } else if (e.type !== 'INSERT' && e.textPoint) {
-        text(e.textPoint.x, e.textPoint.y, 2.5, e.textRotation || 0, e.text || String(+(e.measurement || 0).toFixed(2)), 'center', 'middle');
+        dtext(e.textPoint.x, e.textPoint.y, 2.5, e.textRotation || 0, e.text || String(+(e.measurement || 0).toFixed(2)), 'center', 'middle');
       }
       if (e.attribs) for (const a of e.attribs) tess(a, { ...ctx, layer: ctx.layer, depth: ctx.depth }, out);
       break;
@@ -728,6 +734,17 @@ function dimNative(e, ctx, pl, fill, text) {
   if (ang > Math.PI / 2 + 1e-9) ang -= Math.PI; else if (ang <= -Math.PI / 2 + 1e-9) ang += Math.PI;
   const tx = e.textPoint && e._textMoved ? e.textPoint : { x: (q1.x + q2.x) / 2 - Math.sin(ang) * txt * 0.35, y: (q1.y + q2.y) / 2 + Math.cos(ang) * txt * 0.35 };
   text(tx.x, tx.y, txt, ang, dimText(e, g.meas), 'center', 'bottom');
+}
+
+/** u2-9-shx-font: ölçü yazısı için STANDARD stilinin yalnız yazı tipi alanları (genişlik / eğiklik ölçünün kendisinde) */
+const dimFontMemo = new WeakMap();
+function dimFontProps(styles) {
+  if (dimFontMemo.has(styles)) { const m = dimFontMemo.get(styles); if (m.st === styles.get('STANDARD')) return m.v; }
+  const st = styles.get('STANDARD');
+  const p = st ? textProps({ styleName: 'STANDARD', textHeight: 1 }, styles, true) : null;
+  const v = p && (p.sx || p.ff || p.tf) ? { ff: p.ff, fi: p.fi, fb: p.fb, sx: p.sx, bx: p.bx, tf: p.tf } : null;
+  dimFontMemo.set(styles, { st, v });
+  return v;
 }
 
 function arrow(from, tip, size, pl) {

@@ -51,12 +51,12 @@ test('STYLE ayrıştırma ve yazı özellikleri: TEXT nesne değerleri, MTEXT st
   assert.equal(S.get('SABIT').fixedHeight, 5);
   assert.equal(S.get('SEKIL').shape, true);
   // TEXT: stil ROMANS olsa da nesnenin 41/51 değeri geçerli (AutoCAD stil değerlerini oluştururken kopyalar)
-  assert.deepEqual(textProps({ styleName: 'romans', textHeight: 2.5, xScale: 1, obliqueAngle: 0 }, S), { h: 2.5, wf: 1, obl: 0, sn: 'ROMANS' });
-  assert.deepEqual(textProps({ styleName: 'ROMANS', textHeight: 2.5, xScale: 0.8, obliqueAngle: 15 * D2R }, S), { h: 2.5, wf: 0.8, obl: 15 * D2R, sn: 'ROMANS' });
+  assert.deepEqual(textProps({ styleName: 'romans', textHeight: 2.5, xScale: 1, obliqueAngle: 0 }, S), { h: 2.5, wf: 1, obl: 0, sx: 'romans', sn: 'ROMANS' }); // u2-9-shx-font: sx = SHX yazı tipi
+  assert.deepEqual(textProps({ styleName: 'ROMANS', textHeight: 2.5, xScale: 0.8, obliqueAngle: 15 * D2R }, S), { h: 2.5, wf: 0.8, obl: 15 * D2R, sx: 'romans', sn: 'ROMANS' });
   // TEXT yüksekliği 0 → stilin sabit yüksekliği
   assert.equal(textProps({ styleName: 'SABIT', textHeight: 0 }, S).h, 5);
   // MTEXT: genişlik ve eğiklik stilden
-  assert.deepEqual(textProps({ styleName: 'ROMANS', textHeight: 3.5 }, S, true), { h: 3.5, wf: 0.8, obl: 15 * D2R, sn: 'ROMANS' });
+  assert.deepEqual(textProps({ styleName: 'ROMANS', textHeight: 3.5 }, S, true), { h: 3.5, wf: 0.8, obl: 15 * D2R, sx: 'romans', sn: 'ROMANS' });
   assert.equal(textProps({ styleName: 'SABIT', textHeight: 0 }, S, true).h, 5);
   // yazı tipi ailesi: serif stil → ff
   assert.match(textProps({ styleName: 'SERIF', textHeight: 1 }, S).ff, /serif$/);

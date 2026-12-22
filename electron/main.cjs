@@ -343,6 +343,7 @@ const STATIC_IPC = [
   ['occt.cjs', () => require('./ipc/occt.cjs')],
   ['secrets.cjs', () => require('./ipc/secrets.cjs')],
   ['savesafe.cjs', () => require('./ipc/savesafe.cjs')],
+  ['shxfonts.cjs', () => require('./ipc/shxfonts.cjs')], // u2-9-shx-font: kullanıcının SHX klasörü
 ];
 for (const [file, load] of STATIC_IPC) {
   try {
