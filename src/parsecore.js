@@ -67,9 +67,9 @@ export function parseDrawing(lib, consts, name, buffer) {
   if (ptr == null) throw new Error(N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).'));
   let version = '';
   try { version = String(lib.dwg_get_version_type(ptr)?.name ?? ''); } catch { /* yok say */ }
-  let db, skipped = 0, xref = null;
+  let db, skipped = 0, damaged = 0, xref = null;
   try {
-    ({ db, skipped } = convertHardened(lib, ptr)); // Ü7: tek bozuk varlık açılışı düşürmez
+    ({ db, skipped, damaged } = convertHardened(lib, ptr)); // Ü7: tek bozuk varlık açılışı düşürmez
     try { enrichTables(lib, ptr, db, Dwg_Object_Type); } catch { /* STYLE sabit yükseklik / LTYPE stil başvurusu okunamadı */ }
     if (!isDxf) { try { extractDwgAcis(lib, db); } catch { /* ACIS okunamadı */ } } // d2/dxfpass: 3DSOLID SAT (dwg_free öncesi)
     try { xref = xrefInfoFromLibredwg(lib, ptr, Dwg_Object_Type, db); } catch { /* dış referans tablosu okunamadı */ }
@@ -102,5 +102,6 @@ export function parseDrawing(lib, consts, name, buffer) {
   const cycles = blockCycles(out.blocks);
   if (cycles.length) out.warnings = cycles.map((c) => ({ code: 'blockCycle', blocks: c })); // ana taraf uyarı gösterir
   if (skipped) (out.warnings ||= []).push({ code: 'badEntity', n: skipped }); // src/ext/openguard.js
+  if (damaged) (out.warnings ||= []).push({ code: 'badArray', n: damaged });
   return out;
 }

@@ -76,6 +76,42 @@ export function generateStep(r) {
   return s + (r.chance(0.9) ? 'ENDSEC;\nEND-ISO-10303-21;\n' : '');
 }
 
+/**
+ * Üstel açılan IFC: her düzey bir sonrakini fan kez çağırır (kind: map IfcMappedItem, union IfcBooleanResult, profile
+ * IfcCompositeProfileDef, derived IfcDerivedProfileDef + bileşik, curve IfcCompositeCurve). products eleman aynı şekli
+ * paylaşır; son eleman tek IfcBlock'tur.
+ */
+export function nestedMappedIfc({ kind = 'map', levels = 16, fan = 10, products = 1 } = {}) {
+  let id = 20;
+  const L = ["#1=IFCCARTESIANPOINT((0.,0.,0.));", '#2=IFCAXIS2PLACEMENT3D(#1,$,$);', '#3=IFCBLOCK(#2,1.,1.,1.);', '#4=IFCCARTESIANTRANSFORMATIONOPERATOR3D($,$,#1,1.,$);', '#5=IFCLOCALPLACEMENT($,#2);',
+    '#6=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,1.,1.);', '#7=IFCCARTESIANPOINT((1.,0.));', '#8=IFCPOLYLINE((#1,#7));', '#9=IFCDIRECTION((0.,0.,1.));', '#10=IFCCARTESIANTRANSFORMATIONOPERATOR2D($,$,#1,1.);'];
+  const add = (s) => { L.push(`#${id}=${s};`); return `#${id++}`; };
+  const rep = (n, f) => Array.from({ length: n }, f);
+  let items;
+  if (kind === 'map') {
+    items = ['#3'];
+    for (let l = 0; l < levels; l++) { const m = add(`IFCREPRESENTATIONMAP(#2,${add(`IFCSHAPEREPRESENTATION($,'Body','Brep',(${items.join(',')}))`)})`); items = rep(fan, () => add(`IFCMAPPEDITEM(${m},#4)`)); }
+  } else if (kind === 'union') { // iki işlenenli: fan yerine fan/3 kat düzey (derinlik 16'da kesilir), bir düzeyde çok öğe
+    let x = '#3';
+    for (let l = 0; l < 15; l++) x = add(`IFCBOOLEANRESULT(.UNION.,${x},${x})`);
+    items = rep(fan * 10, () => x);
+  } else {
+    let p = kind === 'curve' ? '#8' : '#6';
+    for (let l = 0; l < levels; l++) {
+      if (kind === 'curve') { const c = p; p = add(`IFCCOMPOSITECURVE((${rep(fan, () => add(`IFCCOMPOSITECURVESEGMENT(.CONTINUOUS.,.T.,${c})`)).join(',')}),.F.)`); }
+      else if (kind === 'derived' && l % 2) p = add(`IFCDERIVEDPROFILEDEF(.AREA.,$,${p},#10,$)`);
+      else p = add(`IFCCOMPOSITEPROFILEDEF(.AREA.,$,(${rep(fan, () => p).join(',')}),$)`);
+    }
+    if (kind === 'curve') p = add(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,${p})`);
+    items = [add(`IFCEXTRUDEDAREASOLID(${p},#2,#9,1.)`)];
+  }
+  const shape = (its) => add(`IFCPRODUCTDEFINITIONSHAPE($,$,(${add(`IFCSHAPEREPRESENTATION($,'Body','MappedRepresentation',(${its.join(',')}))`)}))`);
+  const s1 = shape(items), s2 = shape(['#3']);
+  for (let k = 0; k < products; k++) add(`IFCWALL('g${k}',$,'w',$,$,#5,${s1},$,$)`);
+  add(`IFCWALL('son',$,'w',$,$,#5,${s2},$,$)`);
+  return `ISO-10303-21;\nHEADER;\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n${L.join('\n')}\nENDSEC;\nEND-ISO-10303-21;\n`;
+}
+
 /** Rastgele PDF içerik akışı (yol işleçleri, uç sayılar, metin, dönüşüm, kesik çizgi) */
 export function generatePdfContent(r) {
   const ops = [];
@@ -342,6 +378,7 @@ export const TARGETS = [
     },
     make: (r, c) => {
       if (r.chance(0.25)) return generateStep(r);
+      if (r.chance(0.01)) { const s = nestedMappedIfc({ kind: r.pick(['map', 'union', 'profile', 'derived', 'curve']), levels: 1 + r.int(17), fan: 1 + r.int(12), products: 1 + r.int(2) }); return r.chance(0.5) ? mutateText(s, r) : s; }
       let s = r.pick(c.seeds);
       if (r.chance(0.5)) { // başvuru mutasyonu: #a → #b (döngü ve tür karışıklığı üretir)
         const refs = s.match(/#\d+/g) || [];
@@ -421,14 +458,24 @@ export const TARGETS = [
     },
     make: (r, c) => {
       if (r.chance(0.35)) { const k = r.pick(['l3d', 'gldf']); return [k, r.chance(0.8) ? mutateZipEntry(c[k], r) : mutateBytes(c[k], r)]; }
-      const [k, s] = r.pick(c.texts); return [k, mutateText(s, r)];
+      const [k, s] = r.pick(c.texts);
+      if (k === 'ids' && r.chance(0.6)) { // desen: üstel geri izleme adayları
+        const p = Array.from({ length: 1 + r.int(5) }, () => r.pick(['(a+)+', '(.*)*', '(\\w|\\d)+', '([a-z]*)*x', 'W[0-9]+', '.{1,50}', '(a?){30}', '[^/]+/.+', '(', ')', '|', '\\i\\c*', '[a-z-[aeiou]]', '{3}'])).join('');
+        return [k, s.replace('W[0-9]+', p)];
+      }
+      return [k, mutateText(s, r)];
     },
-    async run([k, x]) {
+    async run([k, x], c) {
       const ok = (err) => err instanceof Error && !(err instanceof TypeError) && !(err instanceof RangeError);
       try {
         if (k === 'ldt' || k === 'ies') { const { parsePhotometry, luminousFlux } = await import('../../src/photometry.js'); luminousFlux(parsePhotometry(x, 'f.' + k)); }
         else if (k === 'pan') { const { readPanOnd } = await import('../../src/pv/import-panond.js'); readPanOnd(x, { fileName: 'f.pan' }); }
-        else if (k === 'ids') (await import('../../src/ifc/ids.js')).parseIds(x);
+        else if (k === 'ids') {
+          const I = await import('../../src/ifc/ids.js');
+          const D = I.parseIds(x);
+          c.view ||= I.ifcView((await import('../../src/ifc/sample.js')).sampleIfc().text);
+          I.validateIds(D, c.view, { patternBudget: 2e6 });
+        }
         else if (k === 'product') (await import('../../src/light/gldf.js')).parseProductXml(x);
         else if (k === 'gldf') (await import('../../src/light/gldf.js')).readGldf(x);
         else {

@@ -16,6 +16,7 @@ import {
   makePlane, zPlane, flipPlane, planeFromLine2D, planeFrom3Points, sanitizeState, SECTION_LAYER,
 } from '../section3d.js';
 import { t, numLocale, parseNum } from '../i18n.js';
+import { cutNote3D } from '../model3d.js'; // Ü7
 
 const num = (s) => { const v = parseNum(s); return Number.isFinite(v) ? v : null; };
 const f3 = (v, d = 3) => (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d });
@@ -120,17 +121,18 @@ export async function section2dCommand(doc, plane, { insert = null, hatch = getS
   return {
     ok: true, ids, res,
     msg: t('KESIT2B: {n} kesit çizgisi, {nFill} dolu bölge, alan {area}{v}', { n: res.loops.length, nFill, area: f3(res.area, 4), v: nOpen ? t(', {nOpen} açık çizgi (kapalı olmayan yüzey)', { nOpen }) : '' })
-      + `${res.stats.manifold ? t(' — {manifold} katı Manifold ile', { manifold: res.stats.manifold }) : ''} → ${SECTION_LAYER}`,
+      + `${res.stats.manifold ? t(' — {manifold} katı Manifold ile', { manifold: res.stats.manifold }) : ''} → ${SECTION_LAYER}${cutTail(res.stats)}`,
   };
 }
 
+const cutTail = (stats) => { const s = cutNote3D(stats); return s ? ` — ${s}` : ''; }; // Ü7
 let hlrClient = null;
 /** FLATSHOT girdi verisi: dünya üçgenleri ve tel parçaları */
 export async function flatshotInput(doc) {
   const V = await import('../view3d.js');
   const data = V.collect3D(doc, () => 'k');
   const cat = (m) => { const arrs = [...m.values()]; const out = new Float64Array(arrs.reduce((s, a) => s + a.length, 0)); let o = 0; for (const a of arrs) { out.set(a, o); o += a.length; } return out; };
-  return { tris: cat(data.faces), lines: cat(data.lines) };
+  return { tris: cat(data.faces), lines: cat(data.lines), stats: data.stats };
 }
 
 /**
@@ -150,7 +152,7 @@ export async function flatshotCommand(doc, view, { insert = null, hidden = getSy
   const ids = doc.addEntities('FLATSHOT', ents);
   return {
     ok: true, ids, res,
-    msg: t('FLATSHOT: {n} görünür{v} kenar parçası ({triangles} üçgen) → {FLAT_LAYER}{v1}', { n: res.visible.length, v: hidden ? t(', {n} gizli', { n: res.hidden.length }) : '', triangles: res.stats.triangles, FLAT_LAYER: H.FLAT_LAYER, v1: hidden ? ` / ${H.HIDDEN_LAYER}` : '' }),
+    msg: t('FLATSHOT: {n} görünür{v} kenar parçası ({triangles} üçgen) → {FLAT_LAYER}{v1}', { n: res.visible.length, v: hidden ? t(', {n} gizli', { n: res.hidden.length }) : '', triangles: res.stats.triangles, FLAT_LAYER: H.FLAT_LAYER, v1: hidden ? ` / ${H.HIDDEN_LAYER}` : '' }) + cutTail(input.stats),
   };
 }
 

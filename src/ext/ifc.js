@@ -235,6 +235,7 @@ function summaryLines(m) {
     t('{v} örnek · {v2} eleman ({cats}) · {v3} mahal · {v4} üçgen · motor: {v5}', { v: fmtN(c.entities), v2: fmtN(c.elements), cats: cats || '—', v3: fmtN(c.spaces), v4: fmtN(c.triangles), v5: m.engine === 'web-ifc' ? 'web-ifc' : t('yerleşik') }),
     un ? t('Desteklenmeyen geometri (atlandı): {un}', { un }) : '',
     ap ? t('Yaklaşık geometri: {ap}', { ap }) : '',
+    S.stats?.truncated ? tn('Dosya bozuk ya da aşırı karmaşık: {v} elemanın geometrisi kısaltıldı', S.stats.truncated, { v: fmtN(S.stats.truncated) }) : '',
     c.noGeom ? tn('{v} elemanın gövde geometrisi yok', c.noGeom, { v: fmtN(c.noGeom) }) : '',
   ].filter(Boolean);
 }

@@ -337,7 +337,7 @@ export function summarize(W) {
     spaces: W.spaces.map(({ id, ...s }) => s),
     apertures,
     counts: { entities: M.count, elements: W.elements.filter((e) => e.cat !== 'opening' && e.cat !== 'space').length, spaces: W.spaces.length, openings: W.elements.filter((e) => e.cat === 'opening').length, triangles: W.triangles, byCat, noGeom: W.noGeom },
-    stats: { items: W.stats.items, unsupported: obj(W.stats.unsupported), approx: obj(W.stats.approx), failed: W.stats.failed },
+    stats: { items: W.stats.items, unsupported: obj(W.stats.unsupported), approx: obj(W.stats.approx), failed: W.stats.failed, ...(W.stats.truncated ? { truncated: W.stats.truncated } : {}) },
   };
 }
 

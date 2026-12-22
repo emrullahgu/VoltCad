@@ -18,7 +18,7 @@ import { parseXml, readBmecat } from '../src/catalog-import.js';
 import { read, LispError, READ_MAX_DEPTH } from '../src/lisp.js';
 import { TESS_LIMITS } from '../src/geometry.js';
 import { CadDocument } from '../src/document.js';
-import { protoNames, lyingZip } from './fuzz/targets.mjs';
+import { protoNames, lyingZip, nestedMappedIfc } from './fuzz/targets.mjs';
 
 const sample = (n) => new Uint8Array(fs.readFileSync(new URL(`../samples/${n}`, import.meta.url)));
 const quick = (ms, fn) => { const t = performance.now(); const r = fn(); const dt = performance.now() - t; assert.ok(dt < ms, `${dt.toFixed(0)} ms ≥ ${ms} ms`); return r; };
@@ -247,11 +247,21 @@ test('DWG sarmalayıcı: tek bozuk varlık açılışı düşürmez; döngüsel 
     ...over,
   });
   const a = convertHardened(mk(), 1);
-  assert.deepEqual(a, { db: { entities: [1, 2, 4] }, skipped: 1 });
+  assert.deepEqual(a, { db: { entities: [1, 2, 4] }, skipped: 1, damaged: 0 });
   const cyc = convertHardened(mk({ get_next_owned_entity: () => 2 }), 1); // 1 → 2 → 2 → 2 …
   assert.ok(cyc.db.entities.length <= 6 && cyc.skipped === 1);
   const big = convertHardened(mk({ convert() { return { a: this.dwg_ptr_to_point4d_array(0, 1744969730), b: this.dwg_ptr_to_point4d_array(8, 1744969730), c: this.dwg_ptr_to_point4d_array(8, 2).length }; } }), 1);
   assert.deepEqual(big.db, { a: [], b: [], c: 2 });
+  assert.equal(big.skipped, 0);
+  assert.equal(big.damaged, 1); // varlık dışında okunan dizi: okuyucu başına bir
+  // iki varlığın dizisi okunamadı (dev boy / boş işaretçi) → ikisi de bildirilir; n = 0 ve gradyan / kırpma matrisi hasar değildir
+  const dmg = convertHardened(mk({ dwg_ptr_to_double_array: () => [1], dwg_ptr_to_hatch_gradient_color_array: () => [], convert() {
+    this.dwg_object_to_entity(1); this.dwg_ptr_to_point4d_array(8, 1744969730);
+    this.dwg_object_to_entity(2); this.dwg_ptr_to_double_array(0, 7);
+    this.dwg_object_to_entity(3); this.dwg_ptr_to_double_array(0, 0); this.dwg_ptr_to_double_array(0, 12); this.dwg_ptr_to_hatch_gradient_color_array(0, 2);
+    return {};
+  } }), 1);
+  assert.deepEqual([dmg.skipped, dmg.damaged], [0, 2]);
   assert.throws(() => convertHardened(mk({ convert() { throw new TypeError('x'); } }), 1), /okunamadı/); // varlık dışı hata: anlaşılır ileti
 });
 
@@ -283,7 +293,7 @@ test('ayrıştırma işçisi bekçisi: yanıtsız işçi sonlandırılır, istek
 test('blok bütçesi: belge toplamı aşılınca yalnız görünüm kısalır; EXPLODE dev diziyi olduğu gibi bırakır; DXF yazımı kesilmez', async () => {
   const { explodeEntity } = await import('../src/modify.js');
   const { tess, tessLimit, I } = await import('../src/geometry.js');
-  const { openGuardMessages } = await import('../src/ext/openguard.js');
+  const { openGuardMessages, showOpenGuard } = await import('../src/ext/openguard.js');
   const saved = { ...TESS_LIMITS };
   const line = (k) => ({ type: 'LINE', layer: '0', startPoint: { x: k, y: 0 }, endPoint: { x: k + 1, y: 1 } });
   const ins = (o = {}) => ({ type: 'INSERT', layer: '0', name: 'B', insertionPoint: { x: 0, y: 0 }, ...o });
@@ -297,7 +307,21 @@ test('blok bütçesi: belge toplamı aşılınca yalnız görünüm kısalır; E
     assert.equal(its[5].prims.truncated, true);
     assert.ok(its[5].prims.length <= 120);
     assert.equal(doc.toNative().entities.length, 6); // nesneler tam
-    assert.equal(openGuardMessages({ warnings: [{ code: 'badEntity', n: 3 }] }, doc).length, 2);
+    const msgs = openGuardMessages({ warnings: [{ code: 'badEntity', n: 3 }, { code: 'badArray', n: 2 }] }, doc);
+    assert.deepEqual([msgs.loss.length, msgs.display.length], [2, 1]);
+    // ileti kutusu tek yuvalı: bütün iletiler tek bildirimde, veri kaybı başta
+    let slot = null, n = 0;
+    showOpenGuard(msgs, { toast: (m) => { slot = m; n++; } });
+    assert.equal(n, 1);
+    assert.ok(slot.startsWith(msgs.loss[0]) && slot.includes(msgs.loss[1]) && slot.endsWith(msgs.display[0]));
+    // diyalog varsa veri kaybı diyalogda (kapatılana kadar durur); yalnız görünüm kısaldıysa ileti
+    const shown = [];
+    const H = { toast: (m) => shown.push(['toast', m]), h: (tag, a, ...c) => ({ tag, c }), openDlg: (b) => { const els = []; b({ append: (...x) => els.push(...x) }, () => {}, () => {}); shown.push(['dlg', els]); } };
+    showOpenGuard(msgs, H);
+    showOpenGuard({ loss: [], display: msgs.display }, H);
+    showOpenGuard({ loss: [], display: [] }, H);
+    assert.deepEqual(shown.map((x) => x[0]), ['dlg', 'toast']);
+    assert.deepEqual(shown[0][1].filter((x) => x.tag === 'p').map((x) => x.c[0]), [...msgs.loss, ...msgs.display]);
     assert.equal(explodeEntity(doc, its[5].e), null);
     assert.equal(explodeEntity(doc, { ...its[5].e, yScale: 2 }), null);
     assert.equal(explodeEntity(doc, its[0].e).length, 100);
@@ -352,4 +376,137 @@ test('L3D: faceIndexEnd = 2147483647 milyarlarca tur dönmez', async () => {
   const id = /GeometryFileDefinition id="([^"]+)" filename="([^"]+)"/.exec(xml) || /id="([^"]+)"[^>]*filename="([^"]+)"/.exec(xml);
   const z = zipSync({ 'structure.xml': strToU8(xml), [`${id[1]}/${id[2]}`]: strToU8(boxObj({ mtl: false })) });
   quick(3000, () => buildMesh(readL3d(z)));
+});
+
+// ---------------------------------------------------------------- inceleme bulguları (p2/u7-fuzz-fix)
+
+test('SpatialGrid: UTM / ITRF koordinatlı küçük saha dizinli kalır (metre ve mm; "big" boş, sorgu az aday döndürür)', () => {
+  for (const [k, w] of [[1, 100], [1, 300], [1000, 300]]) {
+    const doc = new CadDocument();
+    const N = 3000, entities = [];
+    for (let i = 0; i < N; i++) { const x = (500000 + ((i * 7919) % 1000) / 1000 * w) * k, y = (4500000 + ((i * 104729) % 997) / 997 * w) * k; entities.push({ type: 'LINE', layer: '0', startPoint: { x, y }, endPoint: { x: x + 0.5 * k, y: y + 0.5 * k } }); }
+    doc.loadNative({ format: 'voltcad', version: 2, uid: 'u', units: 6, layers: [], blocks: [], entities }, 'utm.vcad');
+    assert.equal(doc.grid.big.size, 0);
+    const p = entities[1234].startPoint, r = 0.2 * k;
+    const got = doc.query(p.x - r, p.y - r, p.x + r, p.y + r);
+    assert.ok(got.has(doc.order[1234]));
+    assert.ok(got.size < 60, `${got.size} aday`);
+  }
+});
+
+/** düzey × fan iç içe blok; en içteki blok leaf nesnelerini taşır */
+const nested = (levels, fan, leaf) => Array.from({ length: levels + 1 }, (_, b) => ({ name: `B${b}`, basePoint: { x: 0, y: 0 }, entities: b === levels ? leaf : Array.from({ length: fan }, (_, k) => ({ type: 'INSERT', layer: '0', name: `B${b + 1}`, insertionPoint: { x: k, y: 0 } })) }));
+const LINE = { type: 'LINE', layer: '0', startPoint: { x: 0, y: 0 }, endPoint: { x: 1, y: 1 } };
+
+test('blok bütçesi: hiç ilkel üretmeyen iç içe bloklar da belge genelinde sınırlanır (ana yol, işçi paketleyici, tek işlem)', async () => {
+  const { packGeometry } = await import('../src/perfworker.js');
+  const { tessVisits } = await import('../src/geometry.js');
+  const saved = { ...TESS_LIMITS };
+  Object.assign(TESS_LIMITS, { visits: 40000, docVisits: 120000 });
+  try {
+    for (const leaf of [[], [{ ...LINE, isVisible: false }]]) {
+      const blocks = nested(11, 10, leaf);
+      const entities = Array.from({ length: 3000 }, () => ({ type: 'INSERT', layer: '0', name: 'B0', insertionPoint: { x: 0, y: 0 } }));
+      entities.push({ ...LINE });
+      const doc = new CadDocument();
+      quick(5000, () => doc.loadNative({ format: 'voltcad', version: 2, uid: 'u', units: 4, layers: [], blocks, entities }, 'e.vcad')); // sınırsız: 3000 × 40 000 ziyaret
+      const its = [...doc.items.values()];
+      assert.ok(its.slice(0, 3000).every((it) => it.prims.truncated));
+      const v = its.slice(0, 3000).reduce((s, it) => s + tessVisits(it.prims), 0);
+      assert.ok(v < 120000 + 40010 + 3000 * 220, `${v} ziyaret`);
+      assert.equal(its[3000].prims.length, 1);
+      assert.equal(doc.toNative().entities.length, 3001);
+      quick(5000, () => doc.commit('taşı', its.slice(0, 3000).map((it) => ({ id: it.id, before: it.e, after: structuredClone(it.e) }))));
+      const { g } = quick(5000, () => packGeometry({ entities: entities.map((e) => ({ ...e })), blocks, layers: [] }));
+      assert.equal(g.failed, 3001); // bütçe dolunca kalan her şey (kesilenler dahil) ana iş parçacığında aynı bütçeyle kurulur
+    }
+  } finally { Object.assign(TESS_LIMITS, saved); }
+});
+
+test('3B: dev MINSERT, iç içe ve boş bloklar collect3D belleğini / süresini tüketmez; olağan nesneler tam kalır', async () => {
+  const { collect3D, VIEW3D_LIMITS } = await import('../src/view3d.js');
+  const { cutNote3D } = await import('../src/model3d.js');
+  const mk = (blocks, entities) => { const d = new CadDocument(); for (const b of blocks) d.blocks.set(b.name, b); entities.forEach((e, i) => { d.items.set(i + 1, { id: i + 1, e, prims: [], bbox: null }); d.order.push(i + 1); }); return d; };
+  const ins = (name, o = {}) => ({ type: 'INSERT', layer: '0', name, insertionPoint: { x: 0, y: 0, z: 0 }, ...o });
+  const col = () => 'k';
+  const saved = { ...VIEW3D_LIMITS };
+  Object.assign(VIEW3D_LIMITS, { visits: 50000, parts: 100000, docVisits: 200000, docParts: 300000 });
+  try {
+    const dim = { type: 'DIMENSION', layer: '0', name: 'B0', definitionPoint: { x: 0, y: 0 } };
+    const big = { columnCount: 32767, rowCount: 32767, columnSpacing: 1, rowSpacing: 1 };
+    for (const [blocks, e] of [[nested(0, 1, [LINE]), ins('B0', big)], [nested(0, 1, []), ins('B0', big)], [nested(11, 10, [LINE]), ins('B0')], [nested(11, 10, []), ins('B0', { zScale: 2 })], [nested(11, 10, [LINE]), dim]]) {
+      const d = mk(blocks, [e, LINE, ins('N')]);
+      d.blocks.set('N', { name: 'N', basePoint: { x: 0, y: 0 }, entities: [LINE, LINE, LINE] });
+      const r = quick(5000, () => collect3D(d, col));
+      assert.equal(r.stats.truncated, 1);
+      assert.ok(r.stats.segs >= 4 && r.stats.segs <= 100000 + 10, String(r.stats.segs));
+      assert.match(cutNote3D(r.stats), /1/);
+    }
+    // binlerce ekleme: belge toplamı da sınırlı
+    const many = quick(8000, () => collect3D(mk(nested(11, 10, []), Array.from({ length: 2000 }, () => ins('B0'))), col));
+    assert.equal(many.stats.truncated, 2000);
+  } finally { Object.assign(VIEW3D_LIMITS, saved); }
+  const ok = collect3D(mk(nested(2, 10, [LINE]), [ins('B0')]), col);
+  assert.equal(ok.stats.segs, 100);
+  assert.equal(ok.stats.truncated, undefined);
+  assert.equal(cutNote3D(ok.stats), '');
+});
+
+test('IFC: iç içe IfcMappedItem / UNION / bileşik profil bombası sınırlı sürede kesilir ve bildirilir; olağan eleman tam kalır', async () => {
+  const { GEOM_LIMITS } = await import('../src/ifc/geom.js');
+  const saved = { ...GEOM_LIMITS };
+  Object.assign(GEOM_LIMITS, { work: 400000, modelWork: 2000000, perEntity: 0 });
+  try {
+    for (const kind of ['map', 'union', 'profile', 'derived', 'curve']) {
+      const W = quick(6000, () => loadIfc(nestedMappedIfc({ kind, levels: 15, fan: 10, products: 30 })));
+      assert.equal(W.summary.stats.truncated, 30, kind);
+      const last = W.elements.at(-1); // tek IfcBlock taşıyan olağan eleman
+      assert.equal(last.n, 12, kind);
+    }
+  } finally { Object.assign(GEOM_LIMITS, saved); }
+  const W = quick(8000, () => loadIfc(nestedMappedIfc({ levels: 16, fan: 10 }))); // gerçek sınırlarla
+  assert.equal(W.summary.stats.truncated, 1);
+  const ok = loadIfc(nestedMappedIfc({ levels: 2, fan: 5 }));
+  assert.equal(ok.elements[0].n, 25 * 12);
+  assert.equal(ok.summary.stats.truncated, undefined);
+});
+
+test('IDS: üstel geri izlemeli desen askıda kalmaz; bütçe aşılırsa belirtim "değerlendirilemedi" olur', async () => {
+  const ids = await import('../src/ifc/ids.js');
+  const { compilePattern, PatternBudgetError } = await import('../src/ifc/xsdpattern.js');
+  quick(500, () => {
+    assert.equal(ids.matchValue({ pattern: ['(a+)+b'] }, 'a'.repeat(5000)), false);
+    assert.equal(ids.matchValue({ pattern: ['(a+)+b'] }, 'a'.repeat(5000) + 'b'), true);
+    assert.equal(ids.matchValue({ pattern: ['(a|a)*(a|aa)+c'] }, 'a'.repeat(2000)), false);
+  });
+  assert.throws(() => compilePattern('(a?){900}b').test('a'.repeat(5000), { steps: 100000 }), PatternBudgetError);
+  for (const p of ['((a{1000}){1000}){1000}', '((){1000}){1000}', '('.repeat(5000), 'a{2,1}', '[z-a]', '(?=a)b', '(a)\\1', 'a**', '[a', '\\', 'a)', '\\p{Yok}']) assert.equal(quick(500, () => compilePattern(p)), null, p.slice(0, 20));
+  const xml = (p) => `<ids xmlns:xs="http://www.w3.org/2001/XMLSchema"><info><title>t</title></info><specifications><specification name="a" ifcVersion="IFC4"><applicability minOccurs="1"><entity><name><simpleValue>IFCBUILDINGSTOREY</simpleValue></name></entity></applicability><requirements><attribute><name><simpleValue>Name</simpleValue></name><value><xs:restriction base="xs:string"><xs:pattern value="${p}"/></xs:restriction></value></attribute></requirements></specification></specifications></ids>`;
+  const { text } = sampleIfc();
+  assert.equal(ids.validateIds(xml('.*'), text).specs[0].status, 'pass');
+  assert.equal(ids.validateIds(xml('.{1,20}Q'), text).specs[0].status, 'fail');
+  assert.equal(ids.validateIds(xml('.{1,21}Q'), text, { patternBudget: 3 }).specs[0].status, 'skip'); // yarım sonuç verilmez
+  assert.equal(ids.validateIds(xml('(?=x)x'), text).specs[0].status, 'skip');
+});
+
+test('XSD deseni: JavaScript RegExp ile aynı sonuç (rastgele desen × metin); XSD\'ye özgü \\i \\c ve sınıf çıkarma', async () => {
+  const { compilePattern } = await import('../src/ifc/xsdpattern.js');
+  const { rng } = await import('./fuzz/lib.mjs');
+  const r = rng(20261223);
+  const atom = (d) => { const k = r.int(d > 2 ? 7 : 9); return k < 3 ? r.pick(['a', 'b', '1', '-', 'ç', '/']) : k === 3 ? '.' : k === 4 ? r.pick(['[ab]', '[^a]', '[a-c1]', '[-a]', '[a-]', '[\\]\\-b]', '[\\d_]', '[^\\s\\d]', '[.]']) : k === 5 ? r.pick(['\\d', '\\w', '\\D', '\\s', '\\.', '\\p{Lu}', '\\P{L}']) : k === 6 ? r.pick(['^', '$', 'A']) : `(${expr(d + 1)})`; };
+  const expr = (d) => Array.from({ length: 1 + r.int(2) }, () => Array.from({ length: r.int(4) }, () => { const a = atom(d); return a === '^' || a === '$' ? a : a + (r.chance(0.4) ? r.pick(['?', '*', '+', '{2}', '{1,}', '{0,2}', '+?']) : ''); }).join('')).join('|');
+  let n = 0;
+  for (let i = 0; i < 3000; i++) {
+    const p = expr(0);
+    let re = null;
+    try { re = new RegExp(`^(?:${p})$`, 'u'); } catch { /* geçersiz */ }
+    const c = compilePattern(p);
+    assert.equal(!!c, !!re, p);
+    if (!re) continue;
+    for (let j = 0; j < 6; j++) { const s = Array.from({ length: r.int(6) }, () => r.pick(['a', 'b', '1', '-', 'ç', '/', 'A', ' ', '.', '\n', '😀'])).join(''); assert.equal(c.test(s), re.test(s), `${p} × ${JSON.stringify(s)}`); n++; }
+  }
+  assert.ok(n > 10000);
+  const m = (p, s) => compilePattern(p).test(s);
+  assert.ok(m('\\i\\c*', 'Pset_a-1') && !m('\\i\\c*', '1a') && m('\\I', '1') && m('[\\i\\d]+', 'a1') && m('[\\C]', ' ') && !m('[\\C]', 'a'));
+  assert.ok(m('[a-z-[aeiou]]+', 'xyz') && !m('[a-z-[aeiou]]+', 'xaz') && m('TP\\-\\d+', 'TP-12'));
 });

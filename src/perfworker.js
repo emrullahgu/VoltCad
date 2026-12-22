@@ -13,7 +13,7 @@
 // düzeyinde korunur (−0 dahil), ilkel nesnelerinin anahtar sırası "biçim" tablosuyla aynen kurulur. Yazı
 // ölçümüne (measureText) bağlı nesneler yalnız ana iş parçacığı aynı dizeler için AYNI genişliği ölçerse
 // kabul edilir; aksi halde (ve işçide hata veren nesnelerde) ana iş parçacığında yeniden hesaplanır.
-import { tess, TESS_LIMITS, primsBBox, I, textMeasureTally, textMeasureLog, textMeasureRaw } from './geometry.js';
+import { tess, tessVisits, TESS_LIMITS, primsBBox, I, textMeasureTally, textMeasureLog, textMeasureRaw } from './geometry.js';
 import { parseStyles } from './textltype.js';
 import { robustExtents } from './perf.js';
 
@@ -175,7 +175,7 @@ export class GeomPacker {
     this.boxes = [];
     this.i = 0; this.seq = 0;
     this.sent = { shapes: 0, strs: 0, extras: 0, mstr: 0 };
-    this.primsTotal = 0;
+    this.primsTotal = 0; this.visitsTotal = 0;
     this.tot = { built: 0, failed: 0, measuredEnts: 0, tess: 0 };
   }
   get finished() { return this.i >= this.n; }
@@ -204,11 +204,11 @@ export class GeomPacker {
         if (timed && i > from && now() - t0 > maxMs) break;
         offs.push(S.n); flagsArr.push(0);
         if (!mask[i]) continue;
-        if (this.primsTotal > TESS_LIMITS.doc) { failed++; continue; } // Ü7: belge bütçesi doldu → ana iş parçacığı kısaltılmış çizer (CadDocument._build)
+        if (this.primsTotal > TESS_LIMITS.doc || this.visitsTotal > TESS_LIMITS.docVisits) { failed++; continue; } // Ü7: belge bütçesi doldu → ana iş parçacığı kısaltılmış çizer (CadDocument._build)
         const prims = [];
         const m0 = textMeasureTally();
         try { tess(ents[i], ctx(), prims); } catch { failed++; continue; } // hata: ana iş parçacığında (uyarısıyla) yeniden
-        this.primsTotal += prims.length;
+        this.primsTotal += prims.length; this.visitsTotal += tessVisits(prims);
         if (prims.truncated) { failed++; continue; } // kısaltma işareti pakette taşınmaz: ana iş parçacığında yeniden (uyarı için)
         const bbox = primsBBox(prims);
         let fl = F_PRIMS;

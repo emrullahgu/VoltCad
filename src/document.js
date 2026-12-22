@@ -1,6 +1,6 @@
 // Çizim dokümanı: katmanlar, bloklar, varlıklar, geri al / yinele
 import { ACI, rgbIntToHex } from './colors.js';
-import { tess, primsBBox, I, apply, mul, rotate, translate, lwValue, tessLimit, TESS_LIMITS } from './geometry.js';
+import { tess, primsBBox, I, apply, mul, rotate, translate, lwValue, tessLimit, tessVisits, TESS_LIMITS } from './geometry.js';
 import { registry as EXT, notifyCommit } from './ext-api.js';
 import { solve as solveConstraints } from './constraints.js';
 import { serializeGroups, restoreGroups } from './groups.js';
@@ -28,9 +28,11 @@ export const DEFAULT_LTYPES = {
 /**
  * Ü7 fuzz: hücre dizini bu mutlak değeri aşarsa nesne "big" kümesine gider / sorgu tüm nesneleri döndürür. Çok büyük
  * koordinatta (ör. 1e20 / ızgara) i++ sayıyı değiştirmiyordu: sonsuz döngü + bellek taşması (bozuk DWG'yi açınca çökme).
- * Anahtar kodlaması (i·1e7 + j) da yalnız bu aralıkta çakışmasız.
+ * Sınır, aritmetiğin gerçekten bozulduğu yerin altındadır: i·1e7 + j anahtarı |i| < ~9e8 iken tam sayıdır. Daha küçük sınır
+ * (1e6) koordinatları büyük küçük alanları (UTM / ITRF: 4,5 milyon m kuzey, 300 m saha) dizinsiz bırakıyordu. |j| ≥ 1e7 iken
+ * iki hücre aynı anahtarı alabilir; bu yalnız fazladan aday üretir.
  */
-const GRID_MAX_INDEX = 1e6;
+const GRID_MAX_INDEX = 5e8;
 const gridOut = (i0, j0, i1, j1) => !(Math.abs(i0) <= GRID_MAX_INDEX && Math.abs(j0) <= GRID_MAX_INDEX && Math.abs(i1) <= GRID_MAX_INDEX && Math.abs(j1) <= GRID_MAX_INDEX);
 
 /** Basit uzamsal ızgara: fare altı sorguları (seçim, yakalama) için O(1)'e yakın erişim */
@@ -67,6 +69,8 @@ export class SpatialGrid {
     return out;
   }
 }
+/** Toplu kurma bütçesi: n üretilen ilkel, v gezilen blok içi nesne */
+const newBulk = () => ({ n: 0, v: 0 });
 const clone = (o) => (o == null ? o : structuredClone(o));
 
 export class CadDocument {
@@ -131,7 +135,7 @@ export class CadDocument {
     const lays = new Map();
     for (const l of db.layouts || []) if (l.br && l.br !== ms) lays.set(l.br, { name: l.name, tab: l.tab ?? 0, min: l.min, max: l.max, entities: [], viewports: [] });
     this.layouts = [];
-    this._bulk = { n: 0 }; // Ü7: açılışta belge genelinde ilkel sayacı (_build)
+    this._bulk = newBulk(); // Ü7: açılışta belge genelinde ilkel ve ziyaret sayacı (_build)
     for (const e of db.entities || []) {
       const own = e.ownerBlockRecordSoftId;
       const L = own && lays.get(own);
@@ -208,7 +212,7 @@ export class CadDocument {
     for (const lt of o.ltypes || []) this.ltypes.set(lt.key, lt.def);
     this.textStyles = new Map((o.textStyles || []).filter((s) => s?.name).map((s) => [String(s.name).toUpperCase(), s])); this.psltscale = o.psltscale === 0 ? 0 : 1;
     for (const b of o.blocks || []) this.blocks.set(b.name, b);
-    this._bulk = { n: 0 };
+    this._bulk = newBulk();
     let newIds;
     try { newIds = (o.entities || []).map((e) => this._insert(e).id); } finally { this._bulk = null; }
     // kısıtlamaların kimliklerini yeni kimliklere eşle
@@ -271,17 +275,21 @@ export class CadDocument {
     const pre = takePrebuilt(it.e); // d2/perfworker: doc.load sırasında işçide hazırlanmış ilkeller (yoksa null)
     if (pre) { if (this._bulk) this._bulk.n += pre.prims.length; it.prims = pre.prims; it.snaps = null; it.bbox = pre.bbox; if (this.grid && this.items.has(it.id)) this.grid.add(it); return; }
     const prims = [];
-    if (this._bulk && this._bulk.n > TESS_LIMITS.doc) tessLimit(prims, TESS_LIMITS.rest); // Ü7 (O-2): belge bütçesi doldu
+    const bk = this._bulk;
+    // Ü7 (O-2): belge bütçesi doldu. Ziyaret bütçesi ayrıdır: yaprakları boş / görünmez iç içe bloklar hiç ilkel üretmeden
+    // her eklemede nesne başına ziyaret sınırına kadar geziliyordu.
+    if (bk && bk.v > TESS_LIMITS.docVisits) tessLimit(prims, TESS_LIMITS.rest, TESS_LIMITS.rest);
+    else if (bk && bk.n > TESS_LIMITS.doc) tessLimit(prims, TESS_LIMITS.rest);
     try { tess(it.e, { m: I, layer: null, color: null, blocks: this.blocks, depth: 0, styles: this.textStyles }, prims); } catch (err) { console.warn('Çizilemeyen varlık', it.e?.type, err); }
     for (const fn of EXT.primFilters || []) { try { const r = fn(it.e, prims, this); if (r && r !== prims) { prims.length = 0; for (const p of r) prims.push(p); } } catch (err) { console.warn('İlkel süzgeci', err); } } // ör. XCLIP (src/xclip.js)
-    if (this._bulk) this._bulk.n += prims.length;
+    if (bk) { bk.n += prims.length; bk.v += tessVisits(prims); }
     it.prims = prims;
     it.snaps = null;
     it.bbox = primsBBox(prims);
     if (this.grid && this.items.has(it.id)) this.grid.add(it);
   }
 
-  rebuildAll() { this._bulk = { n: 0 }; try { for (const it of this.items.values()) this._build(it); } finally { this._bulk = null; } this.emit('change'); }
+  rebuildAll() { this._bulk = newBulk(); try { for (const it of this.items.values()) this._build(it); } finally { this._bulk = null; } this.emit('change'); }
 
   extents(onlyVisible = true) {
     const boxes = [];
@@ -362,7 +370,14 @@ export class CadDocument {
     this.emit('change');
   }
 
+  /** Ü7: tek işlemde (taşı, yapıştır, geri al…) yeniden kurulan nesneler de ortak bütçeyle açılır */
   _applyChanges(changes, side) {
+    if (this._bulk) { this._applyChangeList(changes, side); return; }
+    this._bulk = newBulk();
+    try { this._applyChangeList(changes, side); } finally { this._bulk = null; }
+  }
+
+  _applyChangeList(changes, side) {
     let plain = 0, plainIns = 0; // bu konumlara kadarki silmeler / eklemeler tek tek yapılır
     for (let k = 0; k < changes.length; k++) {
       const c = changes[k];

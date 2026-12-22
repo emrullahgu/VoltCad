@@ -3,13 +3,16 @@
 // Kalınlık, DXF'te grup kodu 39 ile taşınır; 3DFACE görünmez kenar bayrakları grup kodu 70 (1,2,4,8).
 import { tameAngle } from './angle.js'; // Ü7
 import { bulgePts, splinePts } from './geometry.js';
-import { t } from './i18n.js';
+import { t, tn } from './i18n.js';
 
 /** 3B görsel stiller (AutoCAD VSCURRENT karşılıkları) */
 export const VISUAL_STYLES = { wire: t('Tel kafes'), shaded: t('Gölgeli'), shadedEdges: t('Gölgeli + kenar'), hidden: t('Gizli çizgi') };
 
 /** Kalınlık (DXF 39) yazılan / düzenlenen nesne türleri */
 export const THICK_TYPES = new Set(['LINE', 'CIRCLE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D']);
+
+/** collect3D stats.truncated bildirimi (3B görünüm, dışa aktarma, kesit) ya da '' */
+export const cutNote3D = (stats) => (stats?.truncated ? tn('{n} nesnenin blok içeriği çok büyük: 3B geometrisi eksik', stats.truncated, { n: stats.truncated }) : '');
 
 const zOf = (p) => (p && Number.isFinite(p.z) ? p.z : 0);
 const setZ = (p, z) => { if (p && typeof p === 'object') p.z = z; };

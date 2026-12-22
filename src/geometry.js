@@ -284,6 +284,8 @@ const stateOf = (out) => { let s = tessState.get(out); if (!s) tessState.set(out
  * açılım kaydedilirse veri kaybı olurdu. Dönüş: out.
  */
 export function tessLimit(out, prims, visits = prims * 4) { tessState.set(out, { visits: 0, prims, max: visits }); return out; }
+/** Bu çıktı dizisine yapılan açılımın gezdiği blok içi nesne sayısı (belge geneli bütçe: CadDocument._build, GeomPacker) */
+export const tessVisits = (out) => tessState.get(out)?.visits || 0;
 function overBudget(out, n = 0) {
   const s = stateOf(out);
   s.visits += n;
@@ -297,8 +299,9 @@ function overBudget(out, n = 0) {
  * MINSERT arayüzü donduruyor / belleği tüketiyordu. Sınır aşılınca açılım durur ve `out.truncated = true` işaretlenir.
  * doc: açılışta belgenin toplam ilkel sayısı bunu geçince her blok eklemesi en çok `rest` ilkelle çizilir (binlerce ayrı
  * eklemenin her biri tek nesne sınırının altında kalıp belleği yine tüketmesin).
+ * docVisits: aynı sınır gezilen nesne sayısı için (yaprağı boş bloklar ilkel üretmeden süre tüketir).
  */
-export const TESS_LIMITS = { prims: 1000000, visits: 4000000, doc: 12000000, rest: 200 };
+export const TESS_LIMITS = { prims: 1000000, visits: 4000000, doc: 12000000, rest: 200, docVisits: 12000000 };
 
 export function tess(e, ctx, out) {
   if (e.isVisible === false) return;
@@ -472,6 +475,7 @@ export function tess(e, ctx, out) {
             const st = blk._vis.states.find((s) => s.name === e._state) || blk._vis.states[0];
             const keep = new Set(st.idx);
             ents = blk.entities.filter((_, i) => keep.has(i));
+            if (overBudget(out, blk.entities.length - ents.length)) break; // elenenler de gezildi
           }
           grid: for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
             if (overBudget(out, ents.length)) break grid;
