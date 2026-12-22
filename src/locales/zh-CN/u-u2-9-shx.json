@@ -1,0 +1,36 @@
+{
+  "Bulunamayan SHX yazı tipinin yerine kullanılacak yazı tipi (yüklü değilse yerleşik çizgi yazı tipi)": "用于替代缺失 SHX 字体的字体（如果该字体也未加载，则使用内置笔画字体）",
+  "SHX stilli yazılar: 1 tek çizgili glif çizimi, 0 TrueType yaklaşımı (eski görünüm)": "使用 SHX 样式的文字：1 单线字形绘制，0 TrueType 近似（旧外观）",
+  "{n} yazı tipi dosyası bulunamadı; yedek yazı tipiyle gösteriliyor. Eşlemek için EKSIKFONT.": {
+    "other": "未找到 {n} 个字体文件；正以备用字体显示。使用 MISSINGFONTS 进行映射。"
+  },
+  "{n} SHX yazı tipi yüklendi": {
+    "other": "已加载 {n} 个 SHX 字体"
+  },
+  "SHX olarak okunamadı: {names}": "无法作为 SHX 读取：{names}",
+  "bulundu": "已找到",
+  "eşlendi": "已映射",
+  "FONTALT ile": "通过 FONTALT",
+  "yerleşik çizgi yazı tipi": "内置笔画字体",
+  "büyük yazı tipi": "大字体",
+  "Yerleşik çizgi yazı tipi": "内置笔画字体",
+  "Yazı tipleri ve eşleme (EKSIKFONT)": "字体和映射 (MISSINGFONTS)",
+  "Stiller": "样式",
+  "Eşle": "映射到",
+  "Çizimde yazı stili yok.": "图形中没有文字样式。",
+  "FONTALT (eksik SHX yerine): ": "FONTALT（替代缺失的 SHX）： ",
+  "Autodesk SHX dosyaları tescillidir ve VoltCAD ile dağıtılmaz. Kendi SHX dosyalarınızı yükleyin ya da (masaüstünde) SHX klasörünüzü seçin; bulunamayan SHX önce eşlemeye, sonra FONTALT'a, en son yerleşik tek çizgili yazı tipine düşer. TrueType satırında sistemde olmayan yazı tipi yerine kullanılacak aile adını yazın.": "Autodesk SHX 文件为专有文件，不随 VoltCAD 提供。请上传您自己的 SHX 文件，或（在桌面版中）选择您的 SHX 文件夹；缺失的 SHX 依次回退到映射、FONTALT，最后是内置单线字体。在 TrueType 行中，请键入用于替代未安装字体的字体系列名称。",
+  "Yüklü SHX: {list}": "已加载的 SHX：{list}",
+  "Yüklü SHX yok.": "未加载 SHX。",
+  "Klasör: {dir}": "文件夹：{dir}",
+  "SHX yükle…": "上传 SHX…",
+  "SHX klasörü seç…": "选择 SHX 文件夹…",
+  "Klasörü bırak": "取消文件夹",
+  "Klasör seçilemedi: {msg}": "无法选择文件夹：{msg}",
+  "Yazı tipi eşlemesi uygulandı": "已应用字体映射",
+  "SHX bulundu": "已找到 SHX",
+  "eşleme": "映射",
+  "SHX bulunamadı": "未找到 SHX",
+  "Autodesk SHX dosyaları programla gelmez: yüklediğiniz SHX dosyası (EKSIKFONT / SHXYUKLE) yoksa SHX stilleri yerleşik tek çizgili yazı tipiyle çizilir (VCSHXDRAW 0: eski TrueType yaklaşımı). ": "Autodesk SHX 文件不随程序提供：除非您加载了 SHX 文件（MISSINGFONTS / SHXLOAD），否则 SHX 样式将使用内置单线字体绘制（VCSHXDRAW 0：旧的 TrueType 近似）。 ",
+  "SHX yazı tipi klasörü": "SHX 字体文件夹"
+}
