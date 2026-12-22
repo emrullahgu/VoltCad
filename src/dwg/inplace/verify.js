@@ -7,11 +7,10 @@
 //      eklenen LINE uç noktaları doğru.
 // Saf modül: LibreDWG örneği (lib, @mlightcad/libredwg-web) dışarıdan verilir. Testler: tests/dwg-inplace-prod.test.js
 import { rereadDwg } from '../pipeline.js';
-import { parseR2000 } from './r2000file.js';
+import { parseR2000, dwgVersionOf } from './r2000file.js';
 import { comparePreservation } from './edit.js';
 import { InplaceR2010, R2010_VERSIONS } from './r2010edit.js';
 import { readLine2010 } from './r2010obj.js';
-import { dwgVersionOf } from './r2000file.js';
 import { N_, interpolate } from '../../i18n.js';
 
 const hx = (h) => Number(h).toString(16).toUpperCase();
