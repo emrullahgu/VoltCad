@@ -112,27 +112,31 @@ function openDialog() {
       grid.replaceChildren(h('div', { style: 'max-height:28vh;overflow:auto' }, h('table', { class: 'count-table' }, h('thead', {}, head), h('tbody', {}, ...body))),
         h('div', { class: 'row', style: 'gap:6px;margin-top:4px' },
           h('button', { class: 'btn small', type: 'button', onclick: () => { st.rows.push(normalizeInvoice({ period: t('Dönem {n}', { n: st.rows.length + 1 }) }, st.rows.length)); renderGrid(); upd(); } }, t('Dönem ekle')),
-          h('button', { class: 'btn small', type: 'button', onclick: pasteDlg }, t('Tablodan yapıştır…')),
+          h('button', { class: 'btn small', type: 'button', onclick: openPaste }, t('Tablodan yapıştır…')),
           st.rows.length ? h('button', { class: 'btn small', type: 'button', onclick: () => { st.rows.length = 0; renderGrid(); upd(); } }, t('Tümünü sil')) : null));
     };
-    const pasteDlg = () => h0.openDlg((f2, res2, close2) => {
-      const ta = h('textarea', { rows: 10, style: 'width:100%;font-family:ui-monospace,monospace', placeholder: t('Dönem;Aktif kWh;Endüktif kVArh;Kapasitif kVArh[;End. fiyat;Kap. fiyat;Saat;Demant kW]') });
+    // uygulamada tek pencere vardır (openDlg yenisini açınca eskisi kapanır): yapıştırma alanı aynı pencerede açılır
+    const pasteBox = h('div');
+    const closePaste = () => pasteBox.replaceChildren();
+    const openPaste = () => {
+      const ta = h('textarea', { rows: 8, style: 'width:100%;font-family:ui-monospace,monospace', placeholder: t('Dönem;Aktif kWh;Endüktif kVArh;Kapasitif kVArh[;End. fiyat;Kap. fiyat;Saat;Demant kW]') });
       const go = (replace) => {
         const p = parseInvoiceText(ta.value);
         if (!p.rows.length) { msg(t('Okunabilir satır yok'), true); return; }
         if (replace) st.rows.length = 0;
         st.rows.push(...p.rows);
-        renderGrid(); upd(); res2(true); close2();
+        closePaste(); renderGrid(); upd();
         msg(t('{n} dönem eklendi{s}', { n: p.rows.length, s: p.skipped ? t(' ({k} satır atlandı)', { k: p.skipped }) : '' }));
       };
-      f2.append(h('h2', {}, t('Fatura tablosunu yapıştır')),
+      pasteBox.replaceChildren(h('h3', {}, t('Fatura tablosunu yapıştır')),
         h('p', { class: 'muted' }, t('Excel\'den kopyalanan aralık, CSV ya da noktalı virgüllü metin. İlk sütun dönem adı; başlık satırı atlanır. Ondalık virgül kabul edilir.')),
         ta,
-        h('div', { class: 'actions' },
-          h('button', { class: 'btn', type: 'button', onclick: () => { res2(null); close2(); } }, t('İptal')),
-          h('button', { class: 'btn', type: 'button', onclick: () => go(false) }, t('Ekle')),
-          h('button', { class: 'btn primary', type: 'button', onclick: () => go(true) }, t('Yerine koy'))));
-    });
+        h('div', { class: 'row', style: 'gap:6px;margin-top:4px' },
+          h('button', { class: 'btn small', type: 'button', onclick: closePaste }, t('İptal')),
+          h('button', { class: 'btn small', type: 'button', onclick: () => go(false) }, t('Ekle')),
+          h('button', { class: 'btn small', type: 'button', onclick: () => go(true) }, t('Yerine koy'))));
+      ta.focus();
+    };
     // ---- öneri parametreleri ----
     const S = st.sizing;
     const pat = h('select', { onchange: (e) => { S.pattern = e.target.value; upd(); } }, ...[['1:1', '1:1:1:…'], ['1:2:2', '1:2:2:…'], ['1:2:4', '1:2:4:4:…']].map(([v, l]) => h('option', { value: v, selected: S.pattern === v }, l)));
@@ -178,7 +182,7 @@ function openDialog() {
     f.append(h('h2', {}, t('Reaktif enerji ceza hesabı (REAKTIFCEZA)')),
       h('p', { class: 'muted' }, t('Faturalardaki aktif, endüktif ve kapasitif enerjiden reaktif oranları, sınır aşımını ve tahmini reaktif bedeli hesaplar; kompanzasyon önerir. Veriler projeye kaydedilir, cihazdan çıkmaz.')),
       metaGrid, tableBox,
-      h('h3', {}, t('Fatura dönemleri')), grid,
+      h('h3', {}, t('Fatura dönemleri')), grid, pasteBox,
       sizing, res,
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')),
