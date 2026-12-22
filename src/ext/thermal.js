@@ -5,6 +5,7 @@ import { thermalAnalysis, calcSteps, advice, fillDefaults, ARRANGEMENTS, BAR_SIZ
 import { computeProject, computePanel } from '../panel.js';
 import { lookup as catLookup } from './catalog.js'; // d3c/cabcheck: katalog Pv ısıl hesaba otomatik girer
 import { t, tOut, N_, numLocale, getOutLang, decimalSep } from '../i18n.js';
+import { dict } from '../safeobj.js'; // Ü7 O-1
 const thOpts = { lookup: (id) => { try { return catLookup(id) || null; } catch { return null; } } };
 
 const KEY = 'thermal';
@@ -15,9 +16,9 @@ let curName = null;
 /** Proje kapsamlı durum: { panels: { [pano adı]: durum } } */
 function store() {
   const H = getHost();
-  if (!H?.project?.()) return (fallback ||= { panels: {} });
-  const s = extData(KEY, { panels: {} });
-  if (!s.panels || typeof s.panels !== 'object') s.panels = {};
+  if (!H?.project?.()) return (fallback ||= { panels: dict() });
+  const s = extData(KEY, { panels: dict() });
+  s.panels = dict(s.panels && typeof s.panels === 'object' ? s.panels : null); // Ü7 O-1: pano adı anahtarları prototipsiz
   return s;
 }
 function panelList() { return getHost()?.project?.()?.list || []; }

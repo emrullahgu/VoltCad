@@ -4,6 +4,7 @@
 // Aynı yaklaşım: src/light/gldf.js, src/plugin-host.js. DOM'suz.
 import { unzipSync } from 'three/examples/jsm/libs/fflate.module.js';
 import { t } from './i18n.js';
+import { isUnsafeKey, dict } from './safeobj.js';
 
 const MB = 1024 * 1024;
 /** Varsayılan sınırlar: girdi başına 512 MB (V8 dizgi sınırına yakın), toplam 1 GB, 20000 girdi */
@@ -20,10 +21,12 @@ export function unzipLimited(u8, o = {}) {
   const what = o.what || t('Arşiv');
   const maxEntries = o.maxEntries ?? ZIP_LIMITS.maxEntries, maxEntry = o.maxEntryBytes ?? ZIP_LIMITS.maxEntryBytes, maxTotal = o.maxTotalBytes ?? ZIP_LIMITS.maxTotalBytes;
   let n = 0, total = 0;
-  return unzipSync(u8, {
+  // Ü7 D-4: sonuç prototipsiz sözlük (files['constructor'] gibi aramalar kalıtılan üyeye düşmez)
+  return dict(unzipSync(u8, {
     filter: (f) => {
       if (++n > maxEntries) throw new ZipLimitError(t('{what}: çok fazla girdi (> {max})', { what, max: maxEntries }));
       if (f.name.endsWith('/')) return false;
+      if (isUnsafeKey(f.name)) return false; // Ü7 D-4: "__proto__" adlı girdi sonuç nesnesinin prototipini değiştiremez
       if (o.keep && !o.keep(f.name)) return false;
       const size = f.originalSize || 0;
       if (size > maxEntry) throw new ZipLimitError(t('{what}: "{name}" açılınca çok büyük ({size} MB > {max} MB)', { what, name: f.name, size: Math.ceil(size / MB), max: Math.round(maxEntry / MB) }));
@@ -31,7 +34,7 @@ export function unzipLimited(u8, o = {}) {
       if (total > maxTotal) throw new ZipLimitError(t('{what}: açılmış toplam boyut sınırı aşıldı (> {max} MB)', { what, max: Math.round(maxTotal / MB) }));
       return true;
     },
-  });
+  }));
 }
 /** Sınır aşımı (bozuk arşivden ayırt etmek için) */
 export class ZipLimitError extends Error { constructor(m) { super(m); this.name = 'ZipLimitError'; } }

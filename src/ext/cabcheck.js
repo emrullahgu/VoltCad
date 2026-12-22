@@ -40,7 +40,8 @@ export function routeFillFor(pn, C = null) {
 // ---------------- kural paketi (MESAJLAR) ----------------
 function panelsWithWiring(P) {
   const vs = P?.ext?.vwire?.panels || {};
-  return (P?.list || []).filter((p) => vs[p.name] && vs[p.name].enabled !== false);
+  const has = (k) => Object.prototype.hasOwnProperty.call(vs, k); // Ü7 O-1: "constructor" adlı pano kalıtılan üyeye düşmez
+  return (P?.list || []).filter((p) => has(p.name) && vs[p.name] && vs[p.name].enabled !== false);
 }
 try {
   registerPack(cabcheckRulePack((ctx) => {

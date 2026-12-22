@@ -275,8 +275,19 @@ function ltOf(e, inherited) {
   return n;
 }
 
+// Ü7 O-2: kötü niyetli çizime karşı ilkel bütçesi. Derinlik sınırı (16) tek başına yetmez: her düzeyde 10 INSERT içeren
+// 16 düzeylik blok zinciri 10^16 çağrı, rowCount × columnCount = 10^6 × 10^6 MINSERT de aynı biçimde arayüzü dondurur.
+// Üst düzey her INSERT / ölçü kendi bütçesini açar; bütçe bitince alt nesneler çizilmez ve tessStats.budgetHits artar.
+/** Üst düzey bir blok başvurusunun açabileceği en çok alt nesne çağrısı */
+export const TESS_BUDGET = 2_000_000;
+/** MINSERT (rowCount × columnCount) en çok kopya sayısı; fazlası çizilmez */
+export const MINSERT_MAX = 100_000;
+/** Bütçe / MINSERT sınırına takılma sayacı (arayüz uyarısı ve sınamalar için) */
+export const tessStats = { budgetHits: 0, minsertClamped: 0 };
+
 export function tess(e, ctx, out) {
   if (e.isVisible === false) return;
+  if (ctx.budget && --ctx.budget.left < 0) { if (!ctx.budget.hit) { ctx.budget.hit = true; tessStats.budgetHits++; } return; }
   const layer = e.layer === '0' && ctx.layer ? ctx.layer : e.layer || '0';
   const ownColor = entColor(e, ctx.color);
   const color = ownColor;
@@ -435,11 +446,16 @@ export function tess(e, ctx, out) {
       }
       if (blk && inBlockChain(ctx.chain, e.name)) break; // döngüsel blok başvurusu (A→…→A): bir kez çizilir, geri kenar atlanır
       if (blk) {
-        const childCtx = { ...ctx, layer, color: color, lt, lw, lts, depth: ctx.depth + 1, chain: { name: e.name, up: ctx.chain } };
+        const childCtx = { ...ctx, layer, color: color, lt, lw, lts, depth: ctx.depth + 1, chain: { name: e.name, up: ctx.chain }, budget: ctx.budget || { left: TESS_BUDGET, hit: false } };
         if (e.type === 'INSERT') {
           const bp = blk.basePoint || { x: 0, y: 0 };
           const ip = e.insertionPoint;
-          const cols = Math.max(1, e.columnCount || 1), rows = Math.max(1, e.rowCount || 1);
+          let cols = Math.max(1, Math.floor(e.columnCount) || 1), rows = Math.max(1, Math.floor(e.rowCount) || 1);
+          if (cols * rows > MINSERT_MAX) { // Ü7 O-2: dev MINSERT dizisi kırpılır (ilk satırlar / sütunlar çizilir)
+            tessStats.minsertClamped++;
+            cols = Math.min(cols, MINSERT_MAX);
+            rows = Math.max(1, Math.min(rows, Math.floor(MINSERT_MAX / cols)));
+          }
           // görünürlük durumlu (dinamik) blok: yalnız etkin duruma ait nesneler
           let ents = blk.entities;
           if (blk._vis?.states?.length) {
@@ -447,14 +463,14 @@ export function tess(e, ctx, out) {
             const keep = new Set(st.idx);
             ents = blk.entities.filter((_, i) => keep.has(i));
           }
-          for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+          for (let r = 0; r < rows && childCtx.budget.left >= 0; r++) for (let c = 0; c < cols && childCtx.budget.left >= 0; c++) {
             const local = mul(translate(ip.x, ip.y), mul(rotate(e.rotation || 0), mul(translate(c * (e.columnSpacing || 0), r * (e.rowSpacing || 0)), mul(scale(e.xScale ?? 1, e.yScale ?? 1), translate(-bp.x, -bp.y)))));
             childCtx.m = mul(mo, local);
-            for (const be of ents) tess(be, childCtx, out);
+            for (const be of ents) { if (childCtx.budget.left < 0) break; tess(be, childCtx, out); }
           }
         } else {
           childCtx.m = m;
-          for (const be of blk.entities) tess(be, childCtx, out);
+          for (const be of blk.entities) { if (childCtx.budget.left < 0) break; tess(be, childCtx, out); }
         }
       } else if (e.type === 'ACAD_TABLE') {
         tableGrid(e, pl, text); // u2-1-ole: grafik bloğu çözülemeyen tablo hücre verisinden çizilir
