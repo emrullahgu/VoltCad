@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { startServer, req, registerAndVerify, lastMail } from '../server/tests/_helpers.js';
 import { totp } from '../server/src/totp.js';
-import { setHost, registry } from '../src/ext-api.js';
+import { setHost, registry, cloudToken } from '../src/ext-api.js';
+import { peekClaims } from '../src/license/token.js';
 import { budget } from './_env.js';
 
 const wide = { capacity: 1000, perMs: 1000 };
@@ -15,7 +16,7 @@ after(() => s.close());
 
 class El {
   constructor(tag, attrs = {}, kids = []) {
-    this.tag = tag; this.attrs = {}; this.kids = []; this.style = {}; this.listeners = {}; this.value = ''; this.open = false;
+    this.tag = tag; this.attrs = {}; this.kids = []; this.style = {}; this.listeners = {}; this.value = ''; this.open = false; this.classList = { contains: () => false, add() {}, remove() {} };
     for (const [k, v] of Object.entries(attrs || {})) { if (v == null || v === false) continue; if (k.startsWith('on')) (this.listeners[k.slice(2)] ||= []).push(v); else if (k === 'value') this.value = v; else this.attrs[k] = v; }
     this.append(...kids);
   }
@@ -38,7 +39,7 @@ const openDlg = (build) => { dlg.replaceChildren(); return new Promise((resolve)
 const store = new Map([['voltcad.license.dev', JSON.stringify({ issuer: s.base, keys: s.keys.map((k) => ({ kid: k.kid, x: k.x })) })]]);
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
 globalThis.location = { origin: 'app://local', pathname: '/', search: '', hash: '', href: 'app://local/' };
-globalThis.document = { getElementById: (id) => (id === 'dlg' ? dlg : null), createElement: (tag) => new El(tag), head: { appendChild() {} } };
+globalThis.document = { getElementById: (id) => (id === 'dlg' ? dlg : null), createElement: (tag) => new El(tag), head: { appendChild() {}, append() {} } };
 // sahte masaüstü köprüsü: egress.fetch gerçek ağ (loopback), license.* sahte giriş akışı
 const ipc = [];
 let onAuthOpen = null, authDone = null;
@@ -126,6 +127,38 @@ test('giriş: rıza tarayıcıdan ÖNCE sorulur; Esc akışı iptal eder ve dü�
   assert.ok(seen.length >= 3, 'her gönderimde önizleme');
   await sleep(60);
   assert.equal(title(), null, 'bekleme penceresi açık kalmaz');
+});
+
+test('bulut belirteci: yalnız depoya özel hizmet belirteci verilir, önbellekten gelir, istenince yenilenir; iptal ayrı bildirilir', async () => {
+  const settle = async (p) => { let r = null; p.then((v) => { r = { v }; }, (e) => { r = { e }; }); await approveUntil(() => r); if (r.e) throw r.e; return r.v; };
+  const t1 = await settle(cloudToken());
+  const c = peekClaims(t1);
+  assert.deepEqual([c.aud, c.exp - c.iat, c.dev], ['voltcad-storage', 600, device]);
+  assert.notEqual(t1, manager.token);
+  const n = ipc.length;
+  assert.equal(await cloudToken(), t1, 'yeniden istenmez, önizleme açılmaz');
+  assert.equal(ipc.length, n);
+  assert.notEqual(await settle(cloudToken({ refresh: true })), t1);
+  const p = cloudToken({ refresh: true, strict: true });
+  p.catch(() => {});
+  await dialog(/Gönderim önizlemesi/);
+  await click(/Vazgeç/);
+  await assert.rejects(p, (e) => e.code === 'CANCELLED');
+});
+
+test('yasal onay sunucuda eksikse deneme başlatırken uygulamada istenir; vazgeçilirse deneme başlamaz', async () => {
+  const u = s.ctx.store.userByEmail(EMAIL);
+  u.legal = [];
+  const openTrial = async () => { accountDialog(); await click(/denemeyi başlat/); await approveUntil(/Hesap açmadan önce/); };
+  await openTrial();
+  await click(/^Vazgeç$/);
+  await until(() => /onaylanmadı/.test(toasts.at(-1)?.[0] || ''), 'vazgeçme iletisi');
+  assert.equal(u.trial, null);
+  await openTrial();
+  for (const b of dlg.all('input')) { b.checked = true; b.fire('change'); }
+  await click(/Onayla ve devam et/);
+  await approveUntil(() => u.trial && /deneme başladı/.test(toasts.at(-1)?.[0] || ''));
+  assert.deepEqual(u.legal.flatMap((r) => r.docs.map((d) => d.id)), ['abonelik-kosullari', 'kvkk-aydinlatma']);
 });
 
 test('MFA kurulumu pencereden yapılır: anahtar ve kurtarma kodları kullanıcıya gösterilir', async () => {

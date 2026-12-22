@@ -191,3 +191,53 @@ test('sahibi bilinmeyen iyzico aboneliği yetim olarak denetime yazılır, hata 
   assert.equal(r.status, 200);
   assert.ok((await store.listAudit()).some((a) => a.kind === 'orphan_subscription'));
 });
+
+/** Denemesiz satın alma; geri çağrı anında sağlayıcı `d` alanlarını döndürür */
+async function boughtWith(d) {
+  const active = fixture('iyzico/api.subscription.active.json');
+  const ctx = makeService({ now: T_PAID, routes: {
+    'POST /v2/subscription/checkoutform/initialize': { json: { status: 'success', token: 'tok-vctest-0001' } },
+    'GET /v2/subscription/checkoutform/tok-vctest-0001': fixture('iyzico/api.checkout.result.json'),
+    [`POST /v2/subscription/subscriptions/${REF}/cancel`]: { json: { status: 'success' } },
+    [SUB_PATH]: { ...active, data: { ...active.data, ...d } },
+  } });
+  await ctx.service.createCheckout({ userId: 'u_p', plan: 'standard', interval: 'monthly', currency: 'TRY', buyer });
+  const sub = await ctx.service.completeIyzicoCheckout('tok-vctest-0001');
+  const set = (x) => { ctx.fetch.routes[SUB_PATH] = { ...active, data: { ...active.data, ...x } }; };
+  const ent = async () => { const [e] = await ctx.service.entitlements('u_p'); return [e.active, e.plan, e.accessUntil]; };
+  return { ...ctx, sub, set, ent, order: active.data.orders[0] };
+}
+
+test('ödenmemiş yeni abonelik yetki vermez: PENDING, bekleyen ya da başarısız ilk sipariş; ödeme gelince açılır', async () => {
+  const { orders: [o] } = fixture('iyzico/api.subscription.active.json').data;
+  const cases = [
+    { subscriptionStatus: 'PENDING', orders: [] },
+    { subscriptionStatus: 'PENDING', orders: [], endDate: T_PAID + 365 * DAY_MS },
+    { subscriptionStatus: 'ACTIVE', orders: [{ ...o, orderStatus: 'WAITING', paymentAttempts: [] }] },
+    { subscriptionStatus: 'UNPAID', orders: [{ ...o, orderStatus: 'FAILED', paymentAttempts: [] }] },
+  ];
+  for (const d of cases) {
+    const c = await boughtWith(d);
+    assert.deepEqual(await c.ent(), [false, null, null], JSON.stringify(d));
+    assert.equal((await c.store.listPayments(c.sub.id)).length, 0);
+    await c.service.runDueJobs();
+    assert.deepEqual(await c.ent(), [false, null, null], 'saatlik iş de açmaz');
+    c.set({});
+    assert.equal((await c.service.runDueJobs()).resynced, 1, 'webhook kaçsa da saatlik iş yakalar');
+    const s = await c.store.getSubscription(c.sub.id);
+    assert.deepEqual(await c.ent(), [true, 'standard', s.periodEnd + DAY_MS]);
+    assert.deepEqual([s.status, s.pendingPayment, (await c.store.listPayments(s.id)).length], ['active', false, 1]);
+  }
+});
+
+test('ödenmemiş abonelikte iptal: sağlayıcı iptali görülünce kapanır; arada ödendiyse dönem sonuna kadar sürer', async () => {
+  for (const paid of [false, true]) {
+    const c = await boughtWith({ subscriptionStatus: 'PENDING', orders: [] });
+    await c.service.cancel({ actor: { userId: 'u_p' }, subscriptionId: c.sub.id });
+    c.set({ subscriptionStatus: 'CANCELED', orders: paid ? [c.order] : [] });
+    await c.service.runDueJobs();
+    const s = await c.store.getSubscription(c.sub.id);
+    assert.equal(s.status, paid ? 'active' : 'canceled');
+    assert.deepEqual(await c.ent(), paid ? [true, 'standard', s.periodEnd] : [false, null, null]);
+  }
+});

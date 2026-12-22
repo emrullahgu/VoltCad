@@ -6,6 +6,7 @@ import { newId, randomToken, sha256Hex, normEmail, rateIp, DAY, HOUR } from './u
 import { passwordProblem } from './passwords.js';
 import { newSecret, verifyTotp, otpauthUri, newRecoveryCodes, hashRecovery } from './totp.js';
 import { effectivePlan, trialStatus } from '../../src/license/plans.js';
+import { LegalError } from './legal.js';
 
 const VERIFY_TTL = 24 * HOUR;
 const RESET_TTL = 1 * HOUR;
@@ -52,7 +53,7 @@ const totpSecret = (ctx, user, field = 'secret') => ctx.sealer.open(user.mfa[fie
  * adres sahibi o bağlantıyı açsa bile kaydın parolasını bilmediği için hesap saldırganın parolasıyla doğrulanmaz.
  */
 function sendVerification(ctx, user, pending) {
-  const token = issueEmailToken(ctx, 'verify', user, VERIFY_TTL, { passwordHash: pending.passwordHash, name: pending.name || '', consents: structuredClone(pending.consents || {}) });
+  const token = issueEmailToken(ctx, 'verify', user, VERIFY_TTL, { passwordHash: pending.passwordHash, name: pending.name || '', consents: structuredClone(pending.consents || {}), legal: structuredClone(pending.legal || []) });
   sendMail(ctx, { to: user.email, kind: 'verify', token, subject: 'VoltCAD e-posta doğrulama', text: `E-posta adresinizi doğrulamak için bağlantıyı açıp kayıtta belirlediğiniz parolayı girin (24 saat geçerli): ${ctx.config.issuer}/verify?token=${token}\nBu kaydı siz açmadıysanız bağlantıyı kullanmayın; doğrulanmayan kayıt 7 gün içinde silinir.` });
 }
 
@@ -71,6 +72,27 @@ function dropDevices(ctx, userId, reason) {
   for (const [k, d] of ctx.store.t.devices) if (d.user === userId) { ctx.entitlements.revokeDevice(d, reason); ctx.store.del('devices', k); }
 }
 
+/** Kabul kanıtını doğrula; geçersizse 400 + ids (istemci o metinleri yeniden gösterir) */
+function verifyLegal(ctx, proof, ids = null) {
+  try { return ctx.legal.verify('signup', proof, { ids }); } catch (err) {
+    if (err instanceof LegalError) throw new HttpError(400, err.code, err.message, { ids: err.ids });
+    throw err;
+  }
+}
+/** Hesapta güncel sürümü onaylanmamış hizmet metinleri */
+export const legalPending = (ctx, user) => ctx.legal.pending('signup', user.legal);
+/** POST /v1/account/legal {proof}: metin değişince (ya da kayıtta alınamadıysa) uygulama içinden onay. Kayıt eklenir, silinmez. */
+export function acceptLegal(ctx, req) {
+  const { user } = requireUser(ctx, req);
+  const ids = legalPending(ctx, user);
+  if (ids.length) {
+    (user.legal ||= []).push(verifyLegal(ctx, req.body.proof, ids));
+    ctx.audit.append('legal.accepted', { actor: user.id, ip: req.ip, details: { ids } });
+    ctx.store.persist(ctx.audit);
+  }
+  return { body: { legal_pending: legalPending(ctx, user) } };
+}
+
 export async function register(ctx, req) {
   if (!ctx.limiter.hit('register_ip', rateIp(req.ip)).ok) throw new HttpError(429, 'rate_limited');
   const email = normEmail(req.body.email);
@@ -78,6 +100,8 @@ export async function register(ctx, req) {
   const pw = String(req.body.password ?? '');
   const prob = passwordProblem(pw, email);
   if (prob) throw new HttpError(400, 'weak_password', prob);
+  // hizmet koşulları kabulü ve KVKK aydınlatması (md. 10) olmadan hesap açılmaz; denetim hesabın varlığından bağımsızdır
+  const legal = [verifyLegal(ctx, req.body.legal)];
   // özet, var/yok denetiminden ÖNCE: yanıt süresi hesabı sızdırmaz ve eşzamanlı iki kayıt aynı adresle iki hesap açamaz
   const passwordHash = await ctx.hasher.hash(pw);
   const existing = ctx.store.userByEmail(email);
@@ -91,6 +115,7 @@ export async function register(ctx, req) {
     passwordHash, name: String(req.body.name ?? '').slice(0, 120),
     // ticari ileti onayı (6563 sayılı Kanun, İYS) hizmet koşullarından AYRI ve varsayılan kapalı
     consents: { marketing: { granted: req.body.marketing_consent === true, at: ctx.now() } },
+    legal,
   };
   let user = existing;
   if (user) {
@@ -98,7 +123,7 @@ export async function register(ctx, req) {
     Object.assign(user, structuredClone(pending), { pendingAt: ctx.now() });
   } else {
     const id = newId('u_');
-    user = ctx.store.put('users', id, { id, email, emailVerified: false, createdAt: ctx.now(), pendingAt: ctx.now(), mfa: emptyMfa(), subscription: null, trial: null, ...structuredClone(pending) });
+    user = ctx.store.put('users', id, { id, email, emailVerified: false, createdAt: ctx.now(), pendingAt: ctx.now(), mfa: emptyMfa(), subscription: null, grant: null, trial: null, ...structuredClone(pending) });
   }
   if (mailAllowed(ctx, email)) sendVerification(ctx, user, pending);
   ctx.audit.append(existing ? 'account.register_again' : 'account.register', { actor: user.id, ip: req.ip });
@@ -116,7 +141,7 @@ export async function verifyEmail(ctx, req) {
   // yanlış parola bağlantıyı HARCAMAZ
   if (!(await ctx.hasher.verify(String(req.body.password ?? ''), rec.passwordHash))) throw new HttpError(400, 'invalid_credentials', 'Parola bu kayıtta belirlenen parola değil. Kaydı siz açmadıysanız ya da parolayı unuttuysanız "Parolamı unuttum" bağlantısını kullanın.');
   if (!consumeEmailToken(ctx, 'verify', req.body.token)) throw bad();
-  Object.assign(user, { passwordHash: rec.passwordHash, name: rec.name, consents: rec.consents });
+  Object.assign(user, { passwordHash: rec.passwordHash, name: rec.name, consents: rec.consents, legal: rec.legal || [] });
   claimOwnership(ctx, user);
   ctx.audit.append('account.email_verified', { actor: user.id, ip: req.ip });
   ctx.store.persist(ctx.audit);
@@ -134,7 +159,7 @@ export async function resendVerification(ctx, req) {
 export function purgeUnverified(ctx) {
   let n = 0;
   for (const [id, u] of ctx.store.t.users) {
-    if (u.emailVerified || u.subscription || (u.pendingAt ?? u.createdAt) > ctx.now() - UNVERIFIED_TTL) continue;
+    if (u.emailVerified || u.subscription || u.grant || (u.pendingAt ?? u.createdAt) > ctx.now() - UNVERIFIED_TTL) continue;
     removeUser(ctx, u, 'unverified_expired');
     n++;
   }
@@ -164,8 +189,8 @@ export async function resetPassword(ctx, req) {
   consumeEmailToken(ctx, 'reset', req.body.token);
   user.passwordHash = await ctx.hasher.hash(String(req.body.password));
   // bağlantı e-postaya geldi: adres doğrulanmış sayılır. İlk kanıt buysa önceki kaydı açan başkası olabilir: MFA, cihaz,
-  // ad ve ticari ileti onayı ondan devralınmaz. Zaten doğrulanmış hesapta MFA korunur (e-posta tek başına MFA'yı aşamaz).
-  if (!user.emailVerified) { Object.assign(user, { name: '', consents: { marketing: { granted: false, at: ctx.now() } } }); claimOwnership(ctx, user); }
+  // ad, metin onayları ve ticari ileti onayı ondan devralınmaz (metinler ilk girişte sorulur). Zaten doğrulanmış hesapta MFA korunur (e-posta tek başına MFA'yı aşamaz).
+  if (!user.emailVerified) { Object.assign(user, { name: '', legal: [], consents: { marketing: { granted: false, at: ctx.now() } } }); claimOwnership(ctx, user); }
   // önceden istenmiş diğer sıfırlama bağlantıları da düşer
   for (const [k, v] of ctx.store.t.emailTokens) if (v.user === user.id && v.kind === 'reset') ctx.store.del('emailTokens', k);
   revokeAllSessions(ctx, user.id);
@@ -311,7 +336,7 @@ export function teamOf(ctx, userId) {
 
 export function planOf(ctx, user) {
   const tm = teamOf(ctx, user.id);
-  return effectivePlan({ subscription: user.subscription, team: tm && tm.active ? { until: tm.team.until, role: tm.role } : null, trial: user.trial }, ctx.now());
+  return effectivePlan({ subscription: user.subscription, grant: user.grant, team: tm && tm.active ? { until: tm.team.until, role: tm.role } : null, trial: user.trial }, ctx.now());
 }
 
 export function me(ctx, req) {
@@ -324,31 +349,34 @@ export function me(ctx, req) {
     trial: { ...trialStatus(user.trial, ctx.now()), ends: user.trial?.ends ?? null, extended: !!user.trial?.extended },
     team: tm ? { id: tm.team.id, name: tm.team.name, role: tm.role } : null,
     marketing_consent: !!user.consents?.marketing?.granted,
+    legal_pending: legalPending(ctx, user),
   } };
 }
 
 /** KVKK md. 11 (b): işlenen kişisel verilerin dökümü (makine okunur JSON) */
-export function exportData(ctx, req) {
+export async function exportData(ctx, req) {
   const { user } = requireUser(ctx, req);
   const devices = ctx.store.filter('devices', (d) => d.user === user.id).map((d) => ({ id: d.id, name: d.name, client: d.client, created_at: d.createdAt, last_seen: d.lastSeen, active: d.active }));
   const tm = teamOf(ctx, user.id);
+  const billing = (await ctx.billing?.exportUser(user.id)) ?? null;
   ctx.audit.append('account.export', { actor: user.id, ip: req.ip });
   return { body: {
     format: 'voltcad.account-export/1', exported_at: new Date(ctx.now()).toISOString(),
-    account: { id: user.id, email: user.email, email_verified: user.emailVerified, name: user.name, created_at: user.createdAt, mfa_enabled: user.mfa.enabled, consents: user.consents },
-    subscription: user.subscription, trial: user.trial,
+    account: { id: user.id, email: user.email, email_verified: user.emailVerified, name: user.name, created_at: user.createdAt, mfa_enabled: user.mfa.enabled, consents: user.consents, legal: user.legal || [] },
+    subscription: user.subscription, grant: user.grant ?? null, trial: user.trial,
     team: tm ? { id: tm.team.id, name: tm.team.name, role: tm.role } : null,
-    devices,
+    billing, devices,
     sessions: ctx.store.filter('refreshTokens', (r) => r.user === user.id && !r.used).map((r) => ({ client: r.client, created_at: r.createdAt, expires_at: r.exp })),
     audit: ctx.audit.forActor(user.id).map((r) => ({ at: r.at, type: r.type, ip: r.ip })),
-    notes: 'Parola, kurtarma kodları ve belirteçler yalnız tek yönlü özet olarak, iki adımlı doğrulama sırrı şifreli saklanır; bu dökümde yer almaz.',
+    notes: 'Parola, kurtarma kodları ve belirteçler yalnız tek yönlü özet olarak, iki adımlı doğrulama sırrı şifreli saklanır; bu dökümde yer almaz. Bulut depodaki projeleriniz uçtan uca şifrelidir; sunucu içeriklerini okuyamaz, dökümünü VoltCAD içinden (BULUTDEPO) indirebilirsiniz.',
   } };
 }
 
 /**
  * KVKK md. 7 / md. 11 (e): hesabın silinmesi. Parola (+ MFA açıksa kod) ve confirm:"DELETE" ister.
  * Ekip sahibi, ekipte başka üye varken silemez (önce sahipliği devretmeli). Fatura kayıtları ödeme birimine (Ü6.3) aittir
- * ve VUK 253 gereği saklanır; burada tutulmaz.
+ * ve VUK 253 gereği saklanır; burada tutulmaz. Depodaki veri ve süren aboneliğin yenilenmesi iş kutusuyla (server/src/outbox.js)
+ * kapatılır: o hizmet o an kapalıysa hesap yine silinir, silme isteği ulaşana kadar yinelenir.
  */
 export async function deleteAccount(ctx, req) {
   const { user } = requireUser(ctx, req);
@@ -384,6 +412,8 @@ export function eraseAccount(ctx, user, ip) {
   // süreli. Hukuki dayanak KVKK md. 5/2-f (meşru menfaat: kötüye kullanımın önlenmesi); docs/features/hesap-yetki.md
   if (user.trial) ctx.store.put('trialMarks', trialKey(ctx, user.email), { extended: !!user.trial.extended, until: ctx.now() + TRIAL_MARK_TTL });
   const alias = removeUser(ctx, user, 'account_deleted');
+  ctx.outbox.add('storage.eraseUser', { userId: user.id });
+  ctx.outbox.add('billing.closeUser', { userId: user.id });
   ctx.audit.append('account.deleted', { actor: alias, ip });
   ctx.store.persist(ctx.audit);
   return { deleted: true };

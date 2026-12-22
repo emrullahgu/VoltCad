@@ -15,7 +15,8 @@
 //   cookieAllowed(category)                         'necessary' | 'preferences' | 'analytics' | 'marketing' (eşzamanlı, açılıştan itibaren)
 //   onCookieChange(fn)                              tercih değişince çağrılır; dönüş aboneliği bırakır
 //   openLegalDoc(id), openLegalCenter(), openCookiePanel()
-// Kayıtlar yalnız bu cihazdadır (localStorage); çizime yazılmaz, ağa gönderilmez.
+// Kayıtlar bu cihazdadır (localStorage); çizime yazılmaz. Bu modül ağa göndermez; hesap ve ödeme akışı (src/ext/license.js,
+// src/license/purchase.js) yalnız kendi metinlerinin kanıtını hesap sunucusuna gönderir, sunucu yeniden doğrular.
 import { registerCommand, registerAction, registerMenuItem, registerInit, getHost } from '../ext-api.js';
 import { t, getLang, numLocale } from '../i18n.js';
 import { renderMarkdown, escapeHtml } from '../legal/markdown.js';
@@ -202,7 +203,7 @@ export async function openLegalCenter(startId = null) {
             h('td', { style: cell }, h('button', { class: 'btn small', type: 'button', onclick: () => showDoc(d.id) }, t('Aç'))))))),
         consentRows.length ? h('div', { class: 'section-title' }, t('Açık rıza (isteğe bağlı, her an geri alınabilir)')) : null,
         ...consentRows,
-        h('p', { class: 'muted' }, t('Kayıtlar yalnız bu cihazda tutulur: metin sürümü, içerik özeti ve zaman. Çizime yazılmaz, sunucuya gönderilmez.')),
+        h('p', { class: 'muted' }, t('Kayıtlar bu cihazda tutulur: metin sürümü, içerik özeti ve zaman. Çizime yazılmaz. Hesap açarken ya da satın alırken onayladığınız metinlerin kaydı VoltCAD hesabınıza da iletilir.')),
         h('div', { class: 'actions', style: 'flex-wrap:wrap' },
           h('button', { class: 'btn', type: 'button', onclick: () => { done(); openCookiePanel(); } }, t('Çerez tercihleri…')),
           h('button', { class: 'btn', type: 'button', onclick: () => downloadJson(`voltcad-yasal-kayitlar-${new Date().toISOString().slice(0, 10)}.json`, acceptance.exportJson()) }, t('Kayıtlarımı dışa aktar (JSON)')),
@@ -317,7 +318,7 @@ export async function requireAcceptance(context, { order = null, live = false, i
     okBtn.addEventListener('click', () => {
       if (!req.every((x) => x.cb.checked)) return;
       for (const x of req) if (x.d) (x.d.kind === 'notice' ? acceptance.acknowledge : acceptance.accept)(x.d, { context, lang: x.d.lang, ...x.ev });
-      if (waiver) acceptance.waive(waiverDoc, { context, lang: waiverDoc.lang, ...evidenceOf(waiverDoc), order: String(order?.no ?? ''), text: waiverText, textHash: sha256Hex(waiverText) });
+      if (waiver) acceptance.waive(waiverDoc, { context, lang: waiverDoc.lang, ...evidenceOf(waiverDoc), order: String(order?.no ?? ''), text: waiverText, textHash: sha256Hex(waiverText), ...(waiverText === WAIVER_TEXT ? {} : { trTextHash: sha256Hex(WAIVER_TEXT) }) });
       for (const o of opt) if (o.cb.checked) acceptance.setConsent(o.d, o.it.id, true, { context, lang: o.d.lang, ...bindingHash(all, o.d) });
       resolve({ ok: true });
       close();

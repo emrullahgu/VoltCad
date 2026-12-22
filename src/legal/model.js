@@ -3,8 +3,8 @@
 //
 // İlkeler (plan §2.5; metinler ŞABLONDUR, hukuki doğruluk avukat onayına bağlıdır):
 //   - Her metin sürümlüdür (semver) ve içerik özetiyle (SHA-256) birlikte kaydedilir: hangi kullanıcının hangi metni ne zaman
-//     kabul ettiği kanıtlanabilir. Kayıt YALNIZ bu cihazdadır (localStorage); sunucuya gönderim ayrı birimin işidir ve çıkış
-//     kapısından (egressSend) açık rızayla yapılır.
+//     kabul ettiği kanıtlanabilir. Kayıt bu cihazdadır (localStorage); hesap açma ve ödemede kanıt çıkış kapısından (egressSend)
+//     hesap sunucusuna gönderilir ve orada doğrulanır (server/src/legal.js).
 //   - Büyük ya da küçük sürüm değişince (1.2 → 1.3, 1.x → 2.0) kabul yeniden istenir; yama sürümü (yazım düzeltmesi) yalnız
 //     "güncellendi" bilgisidir.
 //   - KVKK: aydınlatma metni "kabul" edilmez, okunduğu kaydedilir (md. 10); açık rıza ayrı, madde madde, varsayılan KAPALI ve
@@ -217,7 +217,7 @@ function jsonState(storage) {
 }
 
 /** Kayda eklenen kanıt alanları (yalnız dolu olanlar): bkz. createAcceptanceStore */
-const EVIDENCE = ['order', 'filledHash', 'trHash', 'trFilledHash'];
+const EVIDENCE = ['order', 'filledHash', 'trHash', 'trFilledHash', 'trTextHash'];
 const evidence = (o) => Object.fromEntries(EVIDENCE.filter((k) => o?.[k]).map((k) => [k, String(o[k])]));
 
 /**
@@ -226,7 +226,8 @@ const evidence = (o) => Object.fromEntries(EVIDENCE.filter((k) => o?.[k]).map((k
  *          consents: {'belge#madde': {granted, version, hash, at, …}}, waiver: cayma istisnası onayı | null,
  *          history: [ … ekleme sırasıyla, en çok HISTORY_MAX ] }
  * Kanıt alanları: order (sipariş no), filledHash (gösterilen, sipariş alanları doldurulmuş metnin SHA-256'sı),
- * trHash / trFilledHash (çeviri gösterildiyse bağlayıcı Türkçe aslın şablon ve doldurulmuş özetleri).
+ * trHash / trFilledHash (çeviri gösterildiyse bağlayıcı Türkçe aslın şablon ve doldurulmuş özetleri), trTextHash (cayma ifadesi
+ * çeviriyle gösterildiyse, yanında gösterilen Türkçe ifadenin özeti).
  */
 export function createAcceptanceStore(storage = null, { now = () => Date.now() } = {}) {
   const st = jsonState(storage);

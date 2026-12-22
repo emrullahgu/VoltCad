@@ -192,5 +192,6 @@
   "İzleyici": "Viewer",
   "Şifre çözülemedi: veri bozulmuş ya da bu kasaya ait değil.": "Could not decrypt: the data is corrupted or does not belong to this vault.",
   "Şifreli proje dosyalarını saklama, sürümleme ve paylaşım. Çizim cihazınızda şifrelenir: içerik, proje adları ve anahtarlar sunucuya düz metin olarak gitmez. Sunucu hesap kimliğinizi, dosya boyutlarını, kayıt zamanlarını ve klasör üyeliklerini görür.": "Storing, versioning and sharing encrypted project files. Your drawing is encrypted on your device: content, project names and keys never reach the server in plain text. The server sees your account id, file sizes, save times and folder memberships.",
-  "Şu an açık olan çizim başka; buluta bağlanmadı.": "A different drawing is open now; it was not linked to the cloud."
+  "Şu an açık olan çizim başka; buluta bağlanmadı.": "A different drawing is open now; it was not linked to the cloud.",
+  "Bulut izni alınamadı: {reason}": "Could not get cloud access: {reason}"
 }

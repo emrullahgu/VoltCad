@@ -90,6 +90,15 @@ export function createAccountApi({ issuer, send, client = 'desktop', now = () =>
     revocations: () => call('/v1/revocations', { auth: false, summary: t('İptal listesi') }),
     trialStart: () => authed('/v1/trial/start', { method: 'POST', summary: t('Deneme başlatma') }),
     trialExtend: () => authed('/v1/trial/extend', { method: 'POST', summary: t('Deneme uzatma') }),
+    /** Hizmet metinlerinin onay kanıtı (src/ext/legal.js requireAcceptance('signup')); dönüş {legal_pending} */
+    acceptLegal: (proof) => authed('/v1/account/legal', { method: 'POST', body: { proof }, summary: t('Yasal metin onayı (metin sürümü, özeti ve zaman)') }),
+    // ödeme birimi (server/billing) hesap sunucusunun kökenindedir
+    billingPrices: () => call('/billing/prices', { auth: false, summary: t('Abonelik fiyatları') }),
+    billingMe: () => authed('/billing/me', { summary: t('Abonelik bilgisi') }),
+    billingOrder: (o) => authed('/billing/orders', { method: 'POST', body: o, summary: t('Sipariş hazırlama (plan ve fatura bilgileri)') }),
+    billingCheckout: (o) => authed('/billing/checkout', { method: 'POST', body: o, summary: t('Ödeme sayfasının açılması (sipariş no, yasal onay kanıtı, fatura bilgileri)') }),
+    billingCancel: (id, opts = {}) => authed(`/billing/subscriptions/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: opts, summary: t('Abonelik iptali') }),
+    billingResume: (id, { textVersion } = {}) => authed(`/billing/subscriptions/${encodeURIComponent(id)}/resume`, { method: 'POST', body: { textVersion }, summary: t('Abonelik iptalinden vazgeçme') }),
     exportData: () => authed('/v1/account/export', { summary: t('KVKK: kişisel verilerin dökümü') }),
     // Hesap silme, MFA kapatma ve kurtarma kodu yenileme burada YOK: parola isterler ve parola uygulamaya girilmez; sunucunun
     // /account/delete ve /account/mfa sayfalarında (sistem tarayıcısı) yapılır.

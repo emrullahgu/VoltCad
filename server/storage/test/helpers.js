@@ -7,14 +7,16 @@ import { createStorageApp, createRateLimiter } from '../src/http.js';
 import { createEd25519Verifier } from '../src/auth.js';
 import { encodeFrame } from '../src/util.js';
 
+export const ISSUER = 'https://hesap.example';
+
 export function makeSigner(kid = 'k1') {
   const { publicKey, privateKey } = generateKeyPairSync('ed25519');
   const pub = publicKey.export({ format: 'der', type: 'spki' }).subarray(12).toString('base64url');
   const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   function token(payload = {}, head = {}) {
     const now = Math.floor(Date.now() / 1000);
-    const h = b64({ alg: 'EdDSA', typ: 'vc-ent+jwt', kid, ...head });
-    const p = b64({ aud: 'voltcad-storage', iat: now, exp: now + 3600, plan: 'pro', features: [], ...payload });
+    const h = b64({ alg: 'EdDSA', typ: 'vc-svc+jwt', kid, ...head });
+    const p = b64({ iss: ISSUER, aud: 'voltcad-storage', iat: now, exp: now + 3600, plan: 'pro', features: [], ...payload });
     return `${h}.${p}.${sign(null, Buffer.from(`${h}.${p}`), privateKey).toString('base64url')}`;
   }
   return { kid, pub, token, privateKey };
@@ -30,7 +32,7 @@ export async function makeApp({ limits = {}, quotas = {}, now, corsOrigins = ['h
   const blobs = createMemoryStore();
   const audit = [];
   const service = createStorageService({ meta, blobs, limits, quotas, now, onAudit: (e) => audit.push(e) });
-  const verifier = createEd25519Verifier({ keys: { [signer.kid]: signer.pub } });
+  const verifier = createEd25519Verifier({ keys: { [signer.kid]: signer.pub }, issuer: ISSUER });
   const app = createStorageApp({ service, verifier, corsOrigins, serviceToken, limiter: limiter || createRateLimiter({ capacity: 10000, refillPerSec: 1000 }) });
   const call = async (method, path, { token, body, headers = {}, ip = '1.2.3.4' } = {}) => {
     const [p, q = ''] = path.split('?');

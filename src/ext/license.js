@@ -12,13 +12,14 @@
 //
 // Ağ: bütün istekler çıkış kapısından (egressSend, hedef 'voltcad-account'): rıza varsayılan KAPALI, her gönderimde önizleme.
 // Çizim verisi ve PAROLA GÖNDERİLMEZ: yalnız OAuth kodu / belirteçler, cihaz özeti ve türü, MFA kurulumundaki tek kullanımlık
-// kod, ticari ileti tercihi ve ekip bilgileri (ad, rol, davet e-postası). Parola isteyen işlemler (hesap silme, MFA kapatma)
+// kod, ticari ileti tercihi, yasal metin onay kaydı ve ekip bilgileri (ad, rol, davet e-postası). Parola isteyen işlemler (hesap silme, MFA kapatma)
 // sistem tarayıcısındaki hesap sunucusu sayfasında yapılır.
 // Pencere kuralı: ağ çağrısı yapan her düğme ÖNCE kendi penceresini kapatır (tek #dlg; önizleme açık pencereyi bekler), sonucu
 // showDlg ile yeni pencerede gösterir.
 // Kip 'off' (hesap sunucusu yapılandırılmamış topluluk derlemesi): hiçbir özellik kilitlenmez, rozet gösterilmez.
-import { registerCommand, registerAction, registerInit, registerMenuItem, registerSysvar, getSysvar, getHost, registerEgressTarget, egressSend, getEgressGate, setLicenseApi } from '../ext-api.js';
+import { registerCommand, registerAction, registerInit, registerMenuItem, registerSysvar, getSysvar, getHost, registerEgressTarget, egressSend, getEgressGate, setLicenseApi, setCloudTokenProvider } from '../ext-api.js';
 import { queuedDlg } from './privacy.js';
+import { requireAcceptance } from './legal.js';
 import { resolveCommand } from '../editor.js';
 import { resolveForReview } from '../review/mode.js';
 import { t, tn } from '../i18n.js';
@@ -27,6 +28,8 @@ import { resolveConfig } from '../license/keys.js';
 import { createLicenseManager, memoryStorage } from '../license/manager.js';
 import { createAccountApi, ApiError } from '../license/api.js';
 import { syncEntitlement } from '../license/sync.js';
+import { createServiceTokenSource } from '../license/servicetoken.js';
+import { flowProof } from '../license/purchase.js';
 import { createPkce, authorizeUrl, checkCallback, CLIENTS } from '../license/pkce.js';
 import { createFeatureMap } from '../license/features.js';
 import { APP_VERSION, sourceUrl, noticeUrl, THIRD_PARTY, LICENSE_ID, LICENSE_URL, SOURCE_REPO } from '../license/notice.js';
@@ -105,6 +108,18 @@ function getApi() {
   return api;
 }
 
+// ---------------------------------------------------------------- bulut hizmeti belirteci
+/** Bulut depoya giden belirteç (src/ext/cloud.js): yalnız depoya özel, 10 dakikalık hizmet belirteci */
+const cloudTokens = createServiceTokenSource({ getApi, manager });
+if (config.issuer) {
+  setCloudTokenProvider(async ({ refresh = false } = {}) => {
+    try { return await cloudTokens.get({ refresh }); } catch (err) {
+      if (err?.code === 'CANCELLED' || err?.code === 'NO_CONSENT') throw err; // kullanıcı gönderimi onaylamadı
+      throw Object.assign(new Error(errText(err)), { code: 'TOKEN_SERVICE' });
+    }
+  });
+}
+
 // ---------------------------------------------------------------- kip ve kapı
 /**
  * Özellik kapısı (diğer modüller ve komut sarmalayıcı). Dönüş: Promise<bool> — true: devam.
@@ -177,7 +192,7 @@ function ensureTarget() {
   if (!config.issuer) return false;
   registerEgressTarget({
     id: TARGET, label: t('VoltCAD hesap sunucusu'), origins: [config.issuer], kind: 'account',
-    purpose: t('Hesap girişi, abonelik ve cihaz etkinleştirme. Çizim verisi gönderilmez. Gönderilenler: giriş belirteçleri, cihaz özeti ve türü (ör. Windows), iki adımlı doğrulama kurulumundaki kod, ticari ileti tercihiniz ve ekip bilgileri (ekip adı, rol, davet edilen e-posta). Parolanız uygulamaya girilmez ve gönderilmez.'),
+    purpose: t('Hesap girişi, abonelik ve cihaz etkinleştirme. Çizim verisi gönderilmez. Gönderilenler: giriş belirteçleri, cihaz özeti ve türü (ör. Windows), iki adımlı doğrulama kurulumundaki kod, ticari ileti tercihiniz, ekip bilgileri (ekip adı, rol, davet edilen e-posta) ve onayladığınız yasal metinlerin sürüm, özet ve zaman kaydı. Parolanız uygulamaya girilmez ve gönderilmez.'),
   });
   return true;
 }
@@ -192,6 +207,9 @@ function errText(err) {
       not_signed_in: t('Giriş yapılmadı.'),
       rate_limited: t('Çok fazla istek; biraz sonra yeniden deneyin.'),
       no_seats: t('Boş koltuk yok.'),
+      device_inactive: t('Bu cihaz etkin değil; HESAP penceresinden "Yenile" ile yeniden etkinleştirin.'),
+      legal_required: t('Önce güncel hizmet koşullarını ve aydınlatma metnini onaylayın.'),
+      legal_mismatch: t('Yasal metinlerin sürümü sunucudakiyle aynı değil; uygulamayı güncelleyin.'),
     };
     return map[err.error] || err.message || err.error;
   }
@@ -209,10 +227,24 @@ function deviceName() {
   return (D0 ? t('Masaüstü') : t('Tarayıcı')) + (p ? ` (${p})` : '');
 }
 
+/**
+ * Hizmet koşulları ve KVKK aydınlatması: sunucuda güncel onay yoksa (metin değişti, parola sıfırlamayla doğrulanmış hesap) uygulamada
+ * istenir ve kanıtı sunucuya gönderilir. Vazgeçilirse oturum sürer; deneme başlatırken yeniden sorulur. Dönüş: onaylandı mı
+ */
+async function ensureLegal(ids) {
+  if (!ids?.length) return true;
+  const r = await requireAcceptance('signup', { ids, live: config.source === 'build' && config.mode === 'strict' });
+  if (!r.ok) return false;
+  await getApi().acceptLegal(flowProof(r.proof, ids));
+  return true;
+}
+
 async function afterLogin() {
   const A = getApi();
-  try { const me = await A.me(); await manager.setAccount({ email: me.email, name: me.name, team: me.team }); } catch { /* gösterim */ }
+  let legal = [];
+  try { const me = await A.me(); legal = me.legal_pending || []; await manager.setAccount({ email: me.email, name: me.name, team: me.team }); } catch { /* gösterim */ }
   try { await fetchEntitlement({ activate: true }); toast(t('Giriş yapıldı: {plan}', { plan: PLAN_LABELS()[manager.state().plan] })); } catch (err) { toast(errText(err), true); }
+  try { await ensureLegal(legal); } catch (err) { toast(errText(err), true); }
 }
 
 let signingIn = false;
@@ -296,7 +328,14 @@ async function refreshNow({ auto = false } = {}) {
   } catch (err) { toast(errText(err), true); }
 }
 async function startTrial() {
-  try { await getApi().trialStart(); await fetchEntitlement({ activate: true }); toast(t('{days} günlük deneme başladı', { days: TRIAL_DAYS })); } catch (err) { toast(errText(err), true); }
+  try {
+    try { await getApi().trialStart(); } catch (err) {
+      if (!(err instanceof ApiError) || err.error !== 'legal_required') throw err;
+      if (!(await ensureLegal(err.extra?.ids))) { toast(t('Deneme başlatılmadı: hizmet koşulları onaylanmadı.'), true); return; }
+      await getApi().trialStart();
+    }
+    await fetchEntitlement({ activate: true }); toast(t('{days} günlük deneme başladı', { days: TRIAL_DAYS }));
+  } catch (err) { toast(errText(err), true); }
 }
 async function extendTrial() {
   try { await getApi().trialExtend(); await fetchEntitlement({ activate: true }); toast(t('Deneme {days} gün uzatıldı', { days: TRIAL_EXTENSION_DAYS })); } catch (err) { toast(errText(err), true); }
@@ -505,14 +544,14 @@ function showPrivacy(st) {
   return showDlg((f, resolve, close) => {
     const { h } = H();
     f.append(h('h2', {}, t('Verilerim (KVKK)')),
-      h('p', { class: 'muted' }, t('6698 sayılı Kanun md. 11 kapsamında hesabınızda işlenen kişisel verilerin dökümünü indirebilir ya da hesabınızı silebilirsiniz. Çizimleriniz bilgisayarınızda kalır; hesap sunucusuna gönderilmez.')),
+      h('p', { class: 'muted' }, t('6698 sayılı Kanun md. 11 kapsamında hesabınızda işlenen kişisel verilerin dökümünü indirebilir ya da hesabınızı silebilirsiniz. Çizimleriniz hesap sunucusuna gönderilmez; buluta kaydettikleriniz bulut depoda şifreli durur.')),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => dlgCall(close, async () => saveJson(`voltcad-hesap-verilerim-${new Date().toISOString().slice(0, 10)}.json`, await A.exportData())) }, t('Dökümü indir'))),
       h('h3', { style: 'font-size:13px;margin:10px 0 4px' }, t('Kampanya ve duyuru e-postaları')),
       h('p', { class: 'muted' }, t('İsteğe bağlıdır (6563 sayılı Kanun); onayınızı istediğiniz an geri alabilirsiniz.')),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => dlgCall(close, async () => { st.granted = !!(await A.setMarketingConsent(!st.granted)).marketing_consent; }, { ok: t('Tercihiniz kaydedildi'), again: () => showPrivacy(st) }) },
         st.granted ? t('Onayımı geri al') : t('Onay ver'))),
       h('h3', { style: 'font-size:13px;margin:10px 0 4px' }, t('Hesabı sil')),
-      h('p', { class: 'muted' }, t('Hesap, cihazlar ve oturumlar silinir; abonelik iade koşulları ödeme sayfasındadır. Güvenlik kayıtlarında kimliğiniz takma adla değiştirilir. Bu işlem geri alınamaz.')),
+      h('p', { class: 'muted' }, t('Hesap, cihazlar, oturumlar ve bulut depodaki kişisel projeleriniz silinir. Süren aboneliğin yenilenmesi durdurulur; iade istiyorsanız silmeden önce aboneliği iptal edin. Güvenlik kayıtlarında kimliğiniz takma adla değiştirilir. Bu işlem geri alınamaz.')),
       h('p', { class: 'muted' }, t('Silme parolanızı ister; tarayıcınızda hesap sunucusunun sayfasında yapılır. Sildikten sonra burada çıkış yapın.')),
       h('div', { class: 'actions' }, serverPage(h, '/account/delete', t('Tarayıcıda hesabımı sil'), close), h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: close }, t('Kapat'))));
   });

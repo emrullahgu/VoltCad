@@ -82,7 +82,8 @@ Sınırların davranışı:
 - İade ya da kademe düşüşünde sunucu eldeki belirteçleri iptal listesine ekler. İptal istemcide kalıcıdır (liste eskise de).
 - Cihaz sınırı her belirteçte denetlenir. Fazla cihaz varsa en önce etkinleştirilenler belirteç alır.
 - Sunucu başka VoltCAD hizmetleri için 10 dakikalık ayrı belirteç verir: `POST /v1/entitlements/service-token`
-  (`{audience: 'voltcad-storage', device}`), istemcide `createAccountApi().serviceToken`. Uzun ömürlü belirteç paylaşılmaz.
+  (`{audience: 'voltcad-storage', device}`, `typ: vc-svc+jwt`). İstemcide `src/license/servicetoken.js` alır, imzasını, `typ`, `aud`,
+  `iss` ve cihazını denetler, yalnız bellekte tutar ve süresi dolmadan yeniler. Bulut depoya yalnız bu belirteç gider.
 
 ## Deneme
 30 gün, kart istenmez, doğrulanmış e-posta, hesap başına bir kez; bir kez 14 gün uzatılır (deneme sürerken ya da bittikten
@@ -102,7 +103,13 @@ metni ve hizmet koşullarına bağlanır.
 
 **Silmeden sonra kalan veri:** deneme kullanılmışsa e-posta adresinin anahtarlı özeti (HMAC-SHA-256; anahtar veri dosyasında
 değildir) ve denemenin uzatılıp uzatılmadığı bilgisi 1 yıl saklanır, sonra kendiliğinden silinir. Amaç denemenin tekrarını
-önlemek, dayanak KVKK md. 5/2-f (meşru menfaat). Aydınlatma metnine eklenmelidir; hukukçu onayı alınmadı.
+önlemek, dayanak KVKK md. 5/2-f (meşru menfaat). Aydınlatma metninde (0.2.0) yazılıdır; hukukçu onayı alınmadı.
+
+Silme, bulut depodaki kişisel projeleri de siler (depo kapalıysa ulaşana kadar yinelenir) ve süren aboneliğin yenilenmesini
+durdurur; iade kendiliğinden yapılmaz. Fatura, ödeme ve onaylı sipariş kayıtları yasal süre boyunca kalır.
+
+**Yasal onay:** kayıt sayfasında hizmet koşulları ve KVKK aydınlatması ayrı kutulardır; sunucu sürüm ve özeti doğrulayıp kaydeder.
+Metin değişince ya da kayıtta alınamadıysa uygulama girişten sonra ve deneme başlatırken sorar (`POST /v1/account/legal`).
 
 ## Hakkında (GPL)
 `HAKKINDA`: sürüm, GPL-3.0-or-later bildirimi, sürüm etiketli kaynak bağlantısı (`…/tree/v<sürüm>`), marka notu ve üçüncü
@@ -121,8 +128,8 @@ bağımlılıkları test ile eşleştirilir.
 
 ## Diğer birimler için
 `src/ext-api.js` "Ü6: hesap-yetki" bloğu: `hasFeature(f)`, `requireFeature(f, {label})`, `proBadge(f)`, `licenseState()`,
-`onLicenseChange(fn)`, `registerFeatureCommand(f, names)`. Ödeme birimi (Ü6.3) sunucuda `entitlements.applySubscription`
-ve `teams.applyTeamSubscription` çağırır. Eğitim filigranı için `licenseState().watermark === 'edu'` okunur (PDF tarafı bağlanmadı).
+`onLicenseChange(fn)`, `registerFeatureCommand(f, names)`. Ödeme birimi (Ü6.3) sunucuda `server/src/billing-bridge.js`
+ile `applySubscription` ve `applyTeamSubscription` çağırır. Satın alma mantığı `src/license/purchase.js` içindedir; penceresi yoktur. Eğitim filigranı için `licenseState().watermark === 'edu'` okunur (PDF tarafı bağlanmadı).
 
 ## Sınırlar ve açık kararlar
 - Üretim dağıtımı, alan adı, KMS, gerçek anahtar ve e-posta sağlayıcısı yok (plan §8.3).

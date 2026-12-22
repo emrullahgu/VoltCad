@@ -6,6 +6,7 @@ import { setHost } from '../src/ext-api.js';
 import { CadDocument } from '../src/document.js';
 import { encodeVcad, decodeVcad, isZip } from '../src/vcadfile.js';
 import { _test, localPins } from '../src/ext/cloud.js';
+import { createCloudClient } from '../src/cloud/client.js';
 import { utf8 } from '../src/cloud/format.js';
 import { BASE, world } from './_cloud-world.js';
 
@@ -151,4 +152,25 @@ test('doğrulanmış parmak izleri: depo + hesap kapsamında kalıcı, bozuk kay
   const off = localPins(() => 'x', { getItem() { throw new Error('kapalı'); }, setItem() { throw new Error('kapalı'); } });
   off.add('veli', 'CCCC');
   assert.deepEqual(off.all(), { veli: ['CCCC'] });
+});
+
+test('depo belirteci reddederse (TOKEN_STALE / süresi dolmuş) istek bir kez yeni belirteçle yinelenir; yenisi yoksa asıl hata', async () => {
+  const W = await world();
+  const { service } = W;
+  const old = W.tokenFor({ sub: 'ali' }), asked = [];
+  let next = () => W.tokenFor({ sub: 'ali', iat: Math.floor(Date.now() / 1000) + 2 });
+  const client = createCloudClient({ baseUrl: BASE, send: W.send, token: async ({ refresh }) => { asked.push(refresh); return refresh ? next() : old; } });
+  await client.bootstrap();
+  await new Promise((r) => { setTimeout(r, 1100 - (Date.now() % 1000)); }); // kesme anı belirteçten sonraki saniyede olsun
+  await service.serviceRemoveTeamMember('T1', 'ali');
+  W.sent.length = 0; asked.length = 0;
+  assert.equal((await client.bootstrap()).user.id, 'ali');
+  assert.deepEqual([asked, W.sent.length], [[false, true], 2]);
+  assert.notEqual(W.sent[0].headers.authorization, W.sent[1].headers.authorization);
+  // aynı (elle girilmiş) belirteç ya da boş yanıt: sonsuz deneme yok
+  for (const v of [old, null]) {
+    next = () => v; W.sent.length = 0;
+    await assert.rejects(client.bootstrap(), (e) => e.code === 'TOKEN_STALE');
+    assert.equal(W.sent.length, 1);
+  }
 });

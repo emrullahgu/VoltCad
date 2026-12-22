@@ -101,6 +101,8 @@ export function iyzicoSubscriptionSnapshot(d, { nowMs, planRefs = {} } = {}) {
     providerCustomerId: d.customerReferenceCode || null,
     status,
     currentPaid,
+    // Hiç tahsilat yok. ACTIVE dönüp sipariş listesi hiç gelmezse sağlayıcının "etkin" demesine güvenilir
+    awaitingPayment: !paid.length && (orders.length > 0 || d.subscriptionStatus === 'PENDING'),
     providerStatus: d.subscriptionStatus,
     plan: planInfo?.plan || null,
     interval: planInfo?.interval || null,

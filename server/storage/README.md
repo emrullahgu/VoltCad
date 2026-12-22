@@ -9,12 +9,12 @@ Sunucu **yalnız şifreli veri** saklar: içerik zarfları, şifreli adlar, sar�
 
 ```sh
 cd server/storage
-node bin/dev-token.mjs --sub gelistirici --plan pro      # yerel imza anahtarı + deneme belirteci yazdırır
-STORAGE_TOKEN_KEYS='{"dev-…":"…"}' node bin/server.mjs   # 127.0.0.1:8787, veri ./data
+node bin/dev-token.mjs --sub gelistirici --plan pro      # yerel imza anahtarı + 1 saatlik deneme belirteci yazdırır
+STORAGE_TOKEN_ISSUER=voltcad-dev STORAGE_TOKEN_KEYS='{"dev-…":"…"}' node bin/server.mjs   # 127.0.0.1:8788, veri ./data
 npm test                                                  # node --test test/*.test.js (dış hizmet yok)
 ```
 
-VoltCAD'de: `BULUTAYAR` → `http://127.0.0.1:8787`, `BULUTBELIRTEC` → yazdırılan belirteç, `BULUTDEPO`.
+VoltCAD'de: `BULUTAYAR` → `http://127.0.0.1:8788`, `BULUTBELIRTEC` → yazdırılan belirteç, `BULUTDEPO`.
 
 `dev-token.mjs` yalnız geliştirme içindir; gerçek belirteci hesap servisi (Ü6.1/Ü6.2) imzalar.
 
@@ -22,14 +22,14 @@ VoltCAD'de: `BULUTAYAR` → `http://127.0.0.1:8787`, `BULUTBELIRTEC` → yazdır
 
 | Değişken | Varsayılan | Açıklama |
 |---|---|---|
-| `STORAGE_PORT`, `STORAGE_HOST` | 8787, 127.0.0.1 | Dinleme (üretimde TLS sonlandıran ters vekil arkasında) |
+| `STORAGE_PORT`, `STORAGE_HOST` | 8788, 127.0.0.1 | Dinleme (üretimde TLS sonlandıran ters vekil arkasında) |
 | `STORAGE_DATA_DIR` | `./data` | Üst veri `meta.json` ve `fs` nesne deposu |
 | `STORAGE_BACKEND` | `fs` | `fs` ya da `s3` |
 | `STORAGE_S3_ENDPOINT`, `_REGION`, `_BUCKET`, `_PREFIX` | | S3 uyumlu depo (yol biçimi adresleme) |
 | `STORAGE_S3_ACCESS_KEY_ID`, `STORAGE_S3_SECRET_ACCESS_KEY`, `STORAGE_S3_SESSION_TOKEN` | | Gizli: yalnız ortamdan; günlüğe yazılmaz |
-| `STORAGE_TOKEN_KEYS` | | JSON `{"kid": "<Ed25519 açık anahtar, base64url>"}`; anahtar döndürmede birden çok kid |
-| `STORAGE_TOKEN_ISSUER` | (denetlenmez) | Beklenen `iss` |
-| `STORAGE_TOKEN_AUDIENCE` | `voltcad-storage,voltcad-desktop,voltcad-web` | Kabul edilen `aud` listesi (virgülle; biri yeter) |
+| `STORAGE_TOKEN_KEYS` | | Hesap servisinin açık anahtarları: `/.well-known/jwks.json` çıktısı, `[{kid, x}]` ya da `{"kid": "<base64url>"}`. Anahtar döndürmede birden çok kid. Özel anahtar (`d`) içeren girdi reddedilir |
+| `STORAGE_TOKEN_ISSUER` | (zorunlu) | Beklenen `iss`: hesap servisinin `VOLTCAD_ISSUER` değeri |
+| `STORAGE_TOKEN_AUDIENCE` | `voltcad-storage` | Kabul edilen `aud` listesi (virgülle; biri yeter) |
 | `STORAGE_SERVICE_TOKEN` | (kapalı) | Gizli, en az 32 karakter: hesap servisinin silme / ekipten çıkarma çağrıları |
 | `STORAGE_CORS_ORIGINS` | | Virgülle ayrılmış web kökenleri |
 | `STORAGE_HSTS` | 0 | `1`: HSTS başlığı |
@@ -38,18 +38,22 @@ VoltCAD'de: `BULUTAYAR` → `http://127.0.0.1:8787`, `BULUTBELIRTEC` → yazdır
 | `STORAGE_MAX_INFLIGHT_MB` | 512 | Aynı anda bellekteki yükleme gövdelerinin toplamı (aşılırsa 503) |
 | `STORAGE_TOMBSTONE_DAYS` | 90 | Silinen projenin kimlik kaydının saklanma süresi |
 
-## Yetki belirteci sözleşmesi (hesap servisi ile)
+## Hizmet belirteci sözleşmesi (hesap servisi ile)
 
 Kompakt JWS: `base64url(başlık).base64url(yük).base64url(imza)`.
 
-Bu, hesap servisinin (`server/src/entitlements.js`) verdiği yetki belirtecidir; ayrı bir depo belirteci gerekmez.
+Bu, hesap servisinin **depoya özel** verdiği 10 dakikalık belirteçtir (`POST /v1/entitlements/service-token`,
+`server/src/entitlements.js serviceToken()`). İstemcinin 24 saatlik genel yetki belirteci (`vc-ent+jwt`), erişim ve yenileme
+belirteçleri depoya gönderilmez; gönderilse de kabul edilmez.
 
-- Başlık: `{"alg":"EdDSA","typ":"vc-ent+jwt","kid":"…"}`. `alg` ve `typ` sabittir. `none`, `HS256`, başka `typ` reddedilir;
-  hesap servisi aynı anahtarla OIDC `id_token` (`typ: JWT`) da imzaladığı için `typ` denetimi zorunludur (RFC 8725 §3.11).
-- Yük: `iss`, `aud`, `sub`, `iat`, `nbf`, `exp`, `plan` (`trial|standard|pro|team|edu|free`), `features[]` (`cloud.storage`
+- Başlık: `{"alg":"EdDSA","typ":"vc-svc+jwt","kid":"…"}`. `alg` ve `typ` sabittir. `none`, `HS256`, başka `typ` reddedilir;
+  hesap servisi aynı anahtarla genel yetki belirtecini ve OIDC `id_token`'ı da imzaladığı için `typ` denetimi zorunludur
+  (RFC 8725 §3.11). `jku`, `jwk`, `x5u`, `x5c`, `crit`, `b64` başlıkları reddedilir.
+- Ömür: `exp - iat` en çok 1 saat; daha uzunu reddedilir.
+- Yük: `iss`, `aud` (`voltcad-storage`), `sub`, `iat`, `nbf`, `exp`, `plan` (`trial|standard|pro|team|edu|free`), `features[]` (`cloud.storage`
   yazma yetkisi verir), `limits.cloudGb` (kota), `dev` (cihaz özeti).
 - `seat: {team, role} | null`: **etkin** ekip koltuğu. Ekip klasöründe yazma, paylaşma ve yönetme için gerekir.
-- `member: {team, role}` (isteğe bağlı): kullanıcı ekibin üyesidir ama ekip aboneliği etkin değildir. Yalnız okuma ve silme
+- `member: {team, role} | null`: kullanıcı ekibin üyesidir (abonelik etkin olmasa da). Tek başına yalnız okuma ve silme
   hakkı verir. `seat` de `member` de yoksa kullanıcı ekipten çıkarılmış sayılır ve ekip klasörlerine erişemez.
 - Saat kayması toleransı 60 sn.
 
@@ -64,7 +68,8 @@ alan Pro kotasıdır. Alan yoksa `src/service.js DEFAULT_QUOTAS` (hesap servisin
 
 ### Hesap servisinin çağıracağı uçlar
 
-`Authorization: Bearer <STORAGE_SERVICE_TOKEN>`. İkisi de yinelenebilir (idempotent). Çağrıdan sonra o kullanıcının daha önce
+`Authorization: Bearer <STORAGE_SERVICE_TOKEN>`. Hesap servisi bunları iş kutusundan çağırır (`server/src/outbox.js`): depo
+kapalıysa istek kaybolmaz, yinelenir. İkisi de yinelenebilir (idempotent). Çağrıdan sonra o kullanıcının daha önce
 verilmiş belirteçleri reddedilir (`TOKEN_STALE`); istemci belirteci yeniler.
 
 | Yöntem ve yol | Ne zaman |

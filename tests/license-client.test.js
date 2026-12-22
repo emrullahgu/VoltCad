@@ -52,6 +52,8 @@ test('kademe tablosu: plan §2.2 (Standard ⊂ Pro ⊂ Team, deneme = Pro, eğit
   assert.equal(effectivePlan({ subscription: { plan: 'pro', until: NOW + DAY }, trial: { ends: NOW + DAY } }, NOW).plan, 'pro');
   assert.equal(effectivePlan({ subscription: { plan: 'pro', until: NOW - 1 } }, NOW).plan, 'free');
   assert.equal(effectivePlan({ team: { until: NOW + DAY, role: 'admin' } }, NOW).role, 'admin');
+  const both = (a, b) => { const e = effectivePlan({ subscription: { plan: a, until: NOW + DAY }, grant: { plan: b, until: NOW + 2 * DAY } }, NOW); return [e.plan, e.until - NOW]; };
+  assert.deepEqual([both('pro', 'standard'), both('standard', 'pro'), both('pro', 'pro'), both('pro', 'edu'), both('edu', 'pro')], [['pro', DAY], ['pro', 2 * DAY], ['pro', 2 * DAY], ['pro', DAY], ['pro', 2 * DAY]]);
   assert.equal(effectivePlan({ subscription: { plan: 'team', until: NOW + DAY } }, NOW).plan, 'free', 'team yalnız ekip üyeliğinden gelir');
   assert.deepEqual(trialStatus(null, NOW), { state: 'none', daysLeft: 0, canStart: true, canExtend: false });
   assert.equal(trialStatus({ ends: NOW + 2.5 * DAY }, NOW).daysLeft, 3);
@@ -289,11 +291,11 @@ test('NOTICE ve Hakkında: GPL kaynak bağlantısı, üçüncü taraf listesi pa
 });
 
 test('uçtan uca: yerel hesap sunucusu + istemci API + lisans yöneticisi (dış hizmet yok)', async () => {
-  const { startServer, req } = await import('../server/tests/_helpers.js');
+  const { startServer, req, signupLegal } = await import('../server/tests/_helpers.js');
   const s = await startServer();
   try {
     const email = 'istemci@ornek.com', password = 'istemci-uzun-parola';
-    await req(s.base, 'POST', '/v1/accounts', { body: { email, password } });
+    await req(s.base, 'POST', '/v1/accounts', { body: { email, password, legal: signupLegal() } });
     const vtok = [...s.mailer.outbox].reverse().find((m) => m.kind === 'verify').token;
     await req(s.base, 'POST', '/v1/accounts/verify', { body: { token: vtok, password } });
     const config = { issuer: s.base, keys: s.keys.map((k) => ({ kid: k.kid, x: k.x })), mode: 'strict' };

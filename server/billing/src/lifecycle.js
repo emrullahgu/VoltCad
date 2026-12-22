@@ -57,6 +57,7 @@ export function newSubscription({ userId, provider = 'none', plan, interval = nu
     trialExtensions: 0,
     periodStart: null,
     periodEnd: null,
+    pendingPayment: false, // sağlayıcıda açıldı ama hiç ödenmedi: erişim verilmez, saatlik iş yeniden okur
     cancelAtPeriodEnd: false,
     cancelRequestedAt: null,
     canceledAt: null,
@@ -129,6 +130,20 @@ export function applySnapshot(sub, snap, { at, eventId = null, occurredAt = null
 }
 
 /**
+ * Erişimin gerçekten bittiği an (ms) ya da null (abonelik bitmiş, süre yok). Hesap sunucusuna `until` olarak bu gider:
+ * süren abonelikte yenileme bildirimi gecikebileceği için bir gün pay vardır; dönem sonu iptali istenmişse pay yoktur.
+ */
+export function accessUntil(sub, { policy }) {
+  if (sub.status === 'trialing') return sub.trialEnd ?? sub.periodEnd ?? null;
+  if (sub.pendingPayment) return null;
+  if (sub.status === 'past_due') return (sub.pastDueSince ?? sub.updatedAt) + policy.pastDueGraceDays * DAY_MS;
+  if (sub.status !== 'active') return null;
+  // sağlayıcı ödemeyi bildirip dönemi henüz bildirmediyse adındaki dönem sayılır: ödeyen kullanıcı süresiz ya da yetkisiz kalmaz
+  const end = sub.periodEnd ?? nominalPeriodEnd(sub.periodStart ?? sub.createdAt, sub.interval);
+  return sub.cancelAtPeriodEnd ? end : end + DAY_MS;
+}
+
+/**
  * Yetki özeti: hesap/yetki sunucusu (Ü6.2) imzalı belirteci bundan üretir.
  * past_due'da ödemesiz erişim `pastDueGraceDays` kadar sürer; dönem sonu iptalinde erişim dönem sonuna kadar sürer.
  */
@@ -137,6 +152,7 @@ export function entitlementFor(sub, { now, policy }) {
   let validUntil = null;
   let active = false;
   if (sub.status === 'trialing') { validUntil = sub.trialEnd ?? sub.periodEnd; active = validUntil == null || now < validUntil; }
+  else if (sub.pendingPayment) active = false; // hiç ödenmemiş: past_due ek süresi de yok
   else if (sub.status === 'active') { validUntil = sub.periodEnd; active = validUntil == null || now < validUntil + DAY_MS; }
   else if (sub.status === 'past_due') { validUntil = (sub.pastDueSince ?? now) + policy.pastDueGraceDays * DAY_MS; active = now < validUntil; }
   const plan = sub.plan === 'team' || sub.plan === 'education' ? 'pro' : sub.plan;
@@ -147,6 +163,7 @@ export function entitlementFor(sub, { now, policy }) {
     seats: sub.seats,
     status: sub.status,
     validUntil,
+    accessUntil: accessUntil(sub, { policy }),
     cancelAtPeriodEnd: !!sub.cancelAtPeriodEnd,
     trial: sub.status === 'trialing',
     subscriptionId: sub.id,

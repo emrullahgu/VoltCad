@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { startServer, req, lastMail, loginDesktop } from './_helpers.js';
+import { startServer, req, lastMail, loginDesktop, signupLegal, signupBoxes } from './_helpers.js';
 import { keysetFromEnv, generateKeySpec } from '../src/keys.js';
 
 test('kayıt sayfası → doğrulama sayfası (GET değiştirmez, POST doğrular) → giriş; parola sıfırlama sayfası', async () => {
@@ -16,9 +16,9 @@ test('kayıt sayfası → doğrulama sayfası (GET değiştirmez, POST doğrular
     r = await req(s.base, 'POST', '/signup', { form: { email: 'kemal@ornek.com', password: 'kisa' } });
     assert.equal(r.status, 400);
     assert.match(r.text, /en az 10 karakter/);
-    r = await req(s.base, 'POST', '/signup', { form: { email: 'kemal@ornek.com', password: 'kemalin-uzun-parolasi', marketing_consent: '1' }, headers: { origin: 'https://evil.example' } });
+    r = await req(s.base, 'POST', '/signup', { form: { email: 'kemal@ornek.com', password: 'kemalin-uzun-parolasi', ...signupBoxes(), marketing_consent: '1' }, headers: { origin: 'https://evil.example' } });
     assert.equal(r.status, 403, 'başka kökenden form');
-    r = await req(s.base, 'POST', '/signup', { form: { email: 'kemal@ornek.com', password: 'kemalin-uzun-parolasi', marketing_consent: '1' }, headers: { origin: s.base } });
+    r = await req(s.base, 'POST', '/signup', { form: { email: 'kemal@ornek.com', password: 'kemalin-uzun-parolasi', ...signupBoxes(), marketing_consent: '1' }, headers: { origin: s.base } });
     assert.equal(r.status, 200);
     const u = s.ctx.store.userByEmail('kemal@ornek.com');
     assert.equal(u.consents.marketing.granted, true);
@@ -60,7 +60,7 @@ test('veri dosyası: kapanıp açılınca hesap ve denetim kaydı korunur; gizli
   try {
     const dataKey = Buffer.alloc(32, 7).toString('base64url');
     const s = await startServer({ keys, config: { dataFile: file, dataKey } });
-    await req(s.base, 'POST', '/v1/accounts', { body: { email: 'kalici@ornek.com', password: 'kalici-uzun-parola' } });
+    await req(s.base, 'POST', '/v1/accounts', { body: { email: 'kalici@ornek.com', password: 'kalici-uzun-parola', legal: signupLegal() } });
     s.ctx.store.flush(s.ctx.audit);
     await s.close();
     const raw = fs.readFileSync(file, 'utf8');

@@ -851,19 +851,22 @@ export function registerFeatureCommand(f, names) {
 // --- Ürünleşme Ü6.9: bulut-depo ---
 // Bulut proje deposu (src/cloud/*, src/ext/cloud.js, server/storage; docs/features/cloud.md). Bulut istekleri çıkış
 // kapısından geçer (hedef 'voltcad-cloud'); yetki, hesap servisinin imzaladığı yetki belirteciyle (Ü6.2) sağlanır.
-//   setCloudTokenProvider(fn: async () => belirteç | null) → kaydı kaldıran işlev. Hesap / yetki modülü kurar; belirteç
-//       hesap servisinin yetki belirtecidir (typ vc-ent+jwt; server/storage/README.md sözleşme). Sağlayıcı
-//       belirteci gerektiğinde yeniler; null dönerse kullanıcıdan giriş istenir.
-//   cloudToken() → Promise<belirteç | null>   (sağlayıcı yoksa ya da hata verirse null)
+//   setCloudTokenProvider(fn: async ({refresh}) => belirteç | null) → kaydı kaldıran işlev. Hesap / yetki modülü kurar
+//       (src/ext/license.js); belirteç hesap servisinin DEPOYA ÖZEL kısa ömürlü hizmet belirtecidir (typ vc-svc+jwt, aud
+//       voltcad-storage; server/storage/README.md sözleşme) — genel yetki ya da yenileme belirteci verilmez. refresh true:
+//       depo eldekini reddetti, yenisi alınır. null dönerse kullanıcıdan giriş istenir.
+//   cloudToken({refresh, strict}) → Promise<belirteç | null>   (sağlayıcı yoksa null; hata verirse null, strict ise hata fırlar)
 let cloudTokenProvider = null;
 export function setCloudTokenProvider(fn) {
   cloudTokenProvider = typeof fn === 'function' ? fn : null;
   const mine = cloudTokenProvider;
   return () => { if (cloudTokenProvider === mine) cloudTokenProvider = null; };
 }
-export async function cloudToken() {
+export async function cloudToken({ refresh = false, strict = false } = {}) {
   if (!cloudTokenProvider) return null;
-  try { const v = await cloudTokenProvider(); return typeof v === 'string' && v ? v : null; } catch (err) { console.warn('Bulut belirteci', err); return null; }
+  try { const v = await cloudTokenProvider({ refresh }); return typeof v === 'string' && v ? v : null; } catch (err) {
+    if (strict) throw err;
+    console.warn('Bulut belirteci', err); return null; }
 }
 // --- Ü7 O-2: çıktı öncesi denetim ---
 // fn(docs: CadDocument[], kind) → true: sür, false: vazgeç (src/pdf.js outputAllowed). Ör. src/ext/tesslimit.js: eksik açılmış çizim onayı.

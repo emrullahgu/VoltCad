@@ -14,6 +14,7 @@ export class MemoryStore {
     this.refunds = new Map();
     this.events = new Map();
     this.idem = new Map();
+    this.orders = new Map();
     this.outbox = [];
     this.audit = [];
     this.locks = new Map(); // kira kilitleri; dosyaya yazılmaz
@@ -44,6 +45,18 @@ export class MemoryStore {
     return [...this.subs.values()].filter((s) => s.userId === userId).sort((a, b) => b.createdAt - a.createdAt).map(clone);
   }
   async listSubscriptions() { return [...this.subs.values()].map(clone); }
+
+  /** Sipariş: hazırlanan alanlar, onay kanıtı, ödeme sayfası. Onaylanmış sipariş sözleşme kaydıdır, silinmez. */
+  async saveOrder(o) { this.orders.set(o.no, clone(o)); this._changed(); return clone(o); }
+  async getOrder(no) { return clone(this.orders.get(no)); }
+  async listOrdersByUser(userId) { return [...this.orders.values()].filter((o) => o.userId === userId).sort((a, b) => a.createdAt - b.createdAt).map(clone); }
+  /** Onaylanmamış ve süresi geçmiş siparişler (alıcı adı / adresi gereksiz durmasın) */
+  async pruneOrders(before) {
+    let n = 0;
+    for (const [no, o] of this.orders) if (o.status === 'draft' && o.expiresAt < before) { this.orders.delete(no); n++; }
+    if (n) this._changed();
+    return n;
+  }
 
   async savePayment(p) { this.payments.set(p.id, clone(p)); this._changed(); return clone(p); }
   async getPayment(id) { return clone(this.payments.get(id)); }
@@ -111,7 +124,7 @@ export class FileStore extends MemoryStore {
     this.path = path;
     if (existsSync(path)) {
       const j = JSON.parse(readFileSync(path, 'utf8'));
-      for (const [k, name] of [['subs', 'subs'], ['payments', 'payments'], ['refunds', 'refunds'], ['events', 'events'], ['idem', 'idem']]) {
+      for (const [k, name] of [['subs', 'subs'], ['payments', 'payments'], ['refunds', 'refunds'], ['events', 'events'], ['idem', 'idem'], ['orders', 'orders']]) {
         this[name] = new Map(Object.entries(j[k] || {}));
       }
       this.outbox = j.outbox || [];
@@ -122,7 +135,7 @@ export class FileStore extends MemoryStore {
     const j = {
       schema: 'voltcad.billing-store/1',
       subs: Object.fromEntries(this.subs), payments: Object.fromEntries(this.payments), refunds: Object.fromEntries(this.refunds),
-      events: Object.fromEntries(this.events), idem: Object.fromEntries(this.idem), outbox: this.outbox, audit: this.audit,
+      events: Object.fromEntries(this.events), idem: Object.fromEntries(this.idem), orders: Object.fromEntries(this.orders), outbox: this.outbox, audit: this.audit,
     };
     mkdirSync(dirname(this.path), { recursive: true });
     const tmp = `${this.path}.tmp`;

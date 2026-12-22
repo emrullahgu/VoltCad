@@ -1,10 +1,12 @@
-// Yetki belirteci doğrulama (Ü6.2 hesap servisiyle sözleşme; ayrıntı: server/storage/README.md).
+// Hizmet belirteci doğrulama (Ü6.2 hesap servisiyle sözleşme; ayrıntı: server/storage/README.md).
 //
 // Depo servisi belirteci kendisi ÜRETMEZ; yalnız doğrular. İki yol:
-//   1) createEd25519Verifier({keys, issuer, audience}) — hesap servisinin yetki belirteci (server/src/entitlements.js issue()):
-//      kompakt JWS, alg SABİT "EdDSA", typ SABİT "vc-ent+jwt" (RFC 8725 §3.1, §3.11), başlıkta kid; yük: iss, aud, sub, iat,
-//      nbf, exp, plan, features[], limits {cloudGb}, seat {team, role} | null, member? {team, role}, dev.
-//      typ denetimi zorunludur: aynı servis aynı anahtarla OIDC id_token da imzalar; o belirteç depo yetkisi DEĞİLDİR.
+//   1) createEd25519Verifier({keys, issuer, audience}) — hesap servisinin depoya özel, 10 dakikalık hizmet belirteci
+//      (server/src/entitlements.js serviceToken()): kompakt JWS, alg SABİT "EdDSA", typ SABİT "vc-svc+jwt" (RFC 8725 §3.1,
+//      §3.11), başlıkta kid; yük: iss, aud "voltcad-storage", sub, iat, nbf, exp, plan, features[], limits {cloudGb},
+//      seat {team, role} | null, member {team, role} | null, dev.
+//      typ ve aud denetimi zorunludur: aynı servis aynı anahtarla genel yetki belirtecini (vc-ent+jwt, 24 saat) ve OIDC
+//      id_token'ı da imzalar; ikisi de depo yetkisi DEĞİLDİR.
 //   2) Başka bir doğrulayıcı: {verify(token) → Promise<claims>} arayüzü createStorageApp({verifier}) seçeneğine verilir;
 //      dönen nesne normalizeClaims() ile aynı biçimde olmalıdır.
 //
@@ -17,9 +19,12 @@ import { StorageError, isSubject } from './util.js';
 
 const SPKI_ED25519 = Buffer.from('302a300506032b6570032100', 'hex');
 export const TOKEN_MAX = 8192;
-export const ENT_TYP = 'vc-ent+jwt';
-/** Kabul edilen aud: depoya özel ad ya da hesap servisinin bugün verdiği istemci adları */
-export const DEFAULT_AUDIENCES = Object.freeze(['voltcad-storage', 'voltcad-desktop', 'voltcad-web']);
+export const SERVICE_TYP = 'vc-svc+jwt';
+/** Kabul edilen aud: yalnız depoya özel ad (istemciye verilen genel yetki belirteci burada geçmez) */
+export const DEFAULT_AUDIENCES = Object.freeze(['voltcad-storage']);
+/** Hizmet belirtecinin en uzun ömrü (hesap servisi 600 sn verir). Uzun ömürlü belirteç, yanlış imzalanmış olsa da geçmez */
+export const TOKEN_MAX_LIFETIME_S = 3600;
+const FORBIDDEN_HEADER = ['jku', 'jwk', 'x5u', 'x5c', 'crit', 'b64'];
 const CLOCK_SKEW_S = 60;
 
 /** Ham 32 baytlık (base64url / base64) Ed25519 açık anahtarından KeyObject */
@@ -65,12 +70,13 @@ export function normalizeClaims(p, kid = null) {
 /**
  * Ed25519 (EdDSA) kompakt JWS doğrulayıcısı.
  *   keys: {kid: ham açık anahtar (base64url/base64) | KeyObject} — anahtar döndürme için birden çok kid
- *   issuer?: beklenen iss · audience?: kabul edilen aud (dizgi ya da dizi; belirteçteki aud'dan biri yeter) · now?: () => ms
+ *   issuer: beklenen iss (zorunlu) · audience?: kabul edilen aud (dizgi ya da dizi; belirteçteki aud'dan biri yeter) · now?: () => ms
  */
-export function createEd25519Verifier({ keys, issuer = null, audience = DEFAULT_AUDIENCES, now = () => Date.now() } = {}) {
+export function createEd25519Verifier({ keys, issuer, audience = DEFAULT_AUDIENCES, now = () => Date.now() } = {}) {
   const map = new Map();
   for (const [kid, k] of Object.entries(keys || {})) map.set(kid, typeof k === 'string' ? ed25519PublicKey(k) : k);
   const accepted = (Array.isArray(audience) ? audience : [audience]).filter(Boolean);
+  if (!issuer || typeof issuer !== 'string') throw new Error('createEd25519Verifier: issuer gerekli (hesap servisinin kökeni)');
   if (!accepted.length) throw new Error('createEd25519Verifier: audience gerekli');
   if (!map.size) throw new Error('createEd25519Verifier: en az bir açık anahtar gerekli');
   return {
@@ -81,8 +87,9 @@ export function createEd25519Verifier({ keys, issuer = null, audience = DEFAULT_
       const head = parseJson(parts[0]);
       // alg SABİT: "none", HS256 vb. ya da başlıktaki jwk/jku/x5u kesinlikle dikkate alınmaz (RFC 8725 §3.1)
       if (!head || head.alg !== 'EdDSA') throw unauthorized('desteklenmeyen alg');
-      if (String(head.typ ?? '').toLowerCase().replace(/^application\//, '') !== ENT_TYP) throw unauthorized('typ yetki belirteci değil');
-      if (head.crit !== undefined) throw unauthorized('crit desteklenmiyor');
+      if (head.typ !== SERVICE_TYP) throw unauthorized('typ hizmet belirteci değil');
+      const banned = FORBIDDEN_HEADER.find((k) => Object.hasOwn(head, k));
+      if (banned) throw unauthorized(`${banned} desteklenmiyor`);
       const key = map.get(String(head.kid ?? ''));
       if (!key) throw unauthorized('bilinmeyen kid');
       const ok = nodeVerify(null, Buffer.from(`${parts[0]}.${parts[1]}`, 'ascii'), key, Buffer.from(parts[2], 'base64url'));
@@ -91,8 +98,9 @@ export function createEd25519Verifier({ keys, issuer = null, audience = DEFAULT_
       if (!p) throw unauthorized('yük geçersiz');
       const t = Math.floor(now() / 1000);
       if (!Number.isFinite(p.exp) || p.exp + CLOCK_SKEW_S < t) throw unauthorized('belirtecin süresi dolmuş');
+      if (!Number.isFinite(p.iat) || p.iat - CLOCK_SKEW_S > t || p.exp - p.iat > TOKEN_MAX_LIFETIME_S) throw unauthorized('belirtecin ömrü geçersiz');
       if (p.nbf != null && (!Number.isFinite(p.nbf) || p.nbf - CLOCK_SKEW_S > t)) throw unauthorized('belirteç henüz geçerli değil');
-      if (issuer && p.iss !== issuer) throw unauthorized('iss uyuşmuyor');
+      if (p.iss !== issuer) throw unauthorized('iss uyuşmuyor');
       const aud = Array.isArray(p.aud) ? p.aud : [p.aud];
       if (!aud.some((a) => accepted.includes(a))) throw unauthorized('aud uyuşmuyor');
       return normalizeClaims(p, String(head.kid));

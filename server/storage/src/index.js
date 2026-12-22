@@ -15,11 +15,11 @@ export { encodeFrame, decodeFrame } from './util.js';
  * Yapılandırmadan hazır sunucu. verifier verilirse (hesap servisinin kendi doğrulayıcısı) STORAGE_TOKEN_KEYS gerekmez.
  * → {server (node:http), app, service}
  */
-export async function createFromConfig(cfg, { verifier = null, onAudit = null } = {}) {
+export async function createFromConfig(cfg, { verifier = null, onAudit = null, now = () => Date.now() } = {}) {
   const meta = await createMetaStore({ file: path.join(cfg.dataDir, 'meta.json') });
   const blobs = cfg.backend === 's3' ? createS3Store(cfg.s3) : cfg.backend === 'memory' ? createMemoryStore() : createFsStore(path.join(cfg.dataDir, 'blobs'));
-  const service = createStorageService({ meta, blobs, limits: cfg.limits, onAudit });
-  const v = verifier || createEd25519Verifier({ keys: cfg.tokenKeys, issuer: cfg.tokenIssuer, audience: cfg.tokenAudience });
+  const service = createStorageService({ meta, blobs, limits: cfg.limits, onAudit, now });
+  const v = verifier || createEd25519Verifier({ keys: cfg.tokenKeys, issuer: cfg.tokenIssuer, audience: cfg.tokenAudience, now });
   const app = createStorageApp({ service, verifier: v, corsOrigins: cfg.corsOrigins, hsts: cfg.hsts, serviceToken: cfg.serviceToken });
   const server = createNodeServer(app, { trustProxy: cfg.trustProxy, maxInflightBytes: cfg.maxInflightBytes });
   // saklama süresi temizliği: açılışta ve günde bir

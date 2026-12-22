@@ -92,7 +92,10 @@ export function createTeams(ctx) {
     throw new HttpError(404, 'not_found');
   }
 
-  /** DELETE /v1/teams/:id/members/:userId — yönetici çıkarır ya da üye kendisi ayrılır; üyenin cihaz belirteçleri iptal edilir */
+  /**
+   * DELETE /v1/teams/:id/members/:userId — yönetici çıkarır ya da üye kendisi ayrılır; üyenin cihaz belirteçleri iptal edilir ve
+   * depo hizmeti üyelikleri, oluşturduğu bağlantıları ve eldeki hizmet belirtecini düşürür (iş kutusu: depo kapalıysa yinelenir)
+   */
   function removeMember(req) {
     const { user: actor } = requireUser(ctx, req);
     const tm = ctx.store.get('teams', req.params.id);
@@ -106,6 +109,7 @@ export function createTeams(ctx) {
     if (!self && actorRole === 'admin' && tm.members[target] === 'admin') throw new HttpError(403, 'forbidden', 'Yöneticiyi yalnız sahip çıkarabilir');
     delete tm.members[target];
     for (const d of ctx.store.filter('devices', (x) => x.user === target)) ctx.entitlements.revokeDevice(d, 'team_removed');
+    ctx.outbox.add('storage.removeTeamMember', { teamId: tm.id, userId: target });
     ctx.audit.append('team.member_removed', { actor: actor.id, ip: req.ip, details: { team: tm.id, member: target } });
     ctx.store.persist(ctx.audit);
     return { body: view(tm) };
@@ -132,18 +136,31 @@ export function createTeams(ctx) {
   }
 
   /**
-   * Ekip aboneliği (ödeme birimi / yönetici): seats ≥ PLANS.team.minSeats, until ms (zorunlu; geçmiş zaman = bitmiş).
-   * Abonelik biterse kademesi düşen üyelerin eldeki belirteçleri iptal listesine girer.
+   * Ekip aboneliği: seats ≥ PLANS.team.minSeats, until ms (zorunlu; geçmiş zaman = bitmiş). Abonelik biterse kademesi düşen
+   * üyelerin eldeki belirteçleri iptal listesine girer.
+   * source: 'billing' → tm.paid, 'admin' → tm.grant. İkisi ayrı durur; tm.seats / tm.until süren kaynakların büyüğüdür (ödeme
+   * birimi yönetici atamasını kısaltmaz, koltuğunu azaltmaz). Biri bitince saatlik eşitleme kalanı yeniden işler.
+   * Ödenen koltuk üye sayısının altındaysa üye atılmaz: koltuk üye sayısında kalır, yeni davet açılmaz.
    */
-  function applyTeamSubscription({ teamId, seats, until }) {
+  function applyTeamSubscription({ teamId, seats, until, source = 'admin' }) {
     const tm = ctx.store.get('teams', teamId);
     if (!tm) throw new HttpError(404, 'not_found');
     const n = Math.floor(Number(seats));
     if (!(n >= PLANS.team.minSeats) || n > 10000) throw new HttpError(400, 'invalid_seats', `Team en az ${PLANS.team.minSeats} koltuk`);
-    if (n < Object.keys(tm.members).length) throw new HttpError(409, 'seats_below_members', 'Koltuk sayısı üye sayısından az olamaz');
-    const end = parseUntil(until);
-    ctx.entitlements.applyPlanChange(Object.keys(tm.members), () => { tm.seats = n; tm.until = end; });
-    ctx.audit.append('team.subscription', { details: { team: tm.id, seats: n, until: tm.until } });
+    const members = Object.keys(tm.members).length, billing = source === 'billing';
+    if (!billing && n < members) throw new HttpError(409, 'seats_below_members', 'Koltuk sayısı üye sayısından az olamaz');
+    const end = parseUntil(until), now = ctx.now();
+    const own = end > now ? { seats: n, until: end } : null;
+    // eski kayıt: yönetici ataması yalnız seats / until alanlarında duruyordu
+    const grant = billing ? tm.grant ?? (!tm.billing && tm.until > now ? { seats: tm.seats, until: tm.until } : null) : own;
+    const paid = billing ? own : tm.paid ?? null;
+    const live = [grant, paid].filter((x) => x && x.until > now);
+    const total = Math.max(members, ...(live.length ? live.map((x) => x.seats) : [n]));
+    const last = live.length ? Math.max(...live.map((x) => x.until)) : Math.min(tm.until || end, end);
+    const same = tm.seats === total && tm.until === last;
+    ctx.entitlements.applyPlanChange(Object.keys(tm.members), () => { Object.assign(tm, { grant, paid, seats: total, until: last }); });
+    // değişiklik yoksa yazılmaz: saatlik eşitleme denetim kaydını doldurmasın
+    if (!billing || !same) ctx.audit.append('team.subscription', { details: { team: tm.id, seats: tm.seats, until: tm.until, source: billing ? 'billing' : 'admin' } });
     ctx.store.persist(ctx.audit);
     return view(tm);
   }

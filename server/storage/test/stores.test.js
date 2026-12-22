@@ -77,7 +77,7 @@ test('üst veri: dosyaya kalıcı, yeniden yükleme, prototip kirliliği yok', a
 
 test('yapılandırma: ortamdan okunur, gizli değer özette maskeli', () => {
   const c = readConfig({ STORAGE_BACKEND: 's3', STORAGE_S3_ENDPOINT: 'https://s3.example', STORAGE_S3_BUCKET: 'b', STORAGE_S3_ACCESS_KEY_ID: 'AK', STORAGE_S3_SECRET_ACCESS_KEY: 'GIZLI',
-    STORAGE_TOKEN_KEYS: '{"k":"x"}', STORAGE_CORS_ORIGINS: 'https://a, https://b', STORAGE_MAX_VERSIONS: '5' });
+    STORAGE_TOKEN_ISSUER: 'https://hesap.example', STORAGE_TOKEN_KEYS: '{"k":"x"}', STORAGE_CORS_ORIGINS: 'https://a, https://b', STORAGE_MAX_VERSIONS: '5' });
   assert.equal(c.backend, 's3');
   assert.deepEqual(c.corsOrigins, ['https://a', 'https://b']);
   assert.equal(c.limits.maxVersions, 5);

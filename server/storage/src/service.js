@@ -23,7 +23,8 @@ export const DEFAULT_LIMITS = Object.freeze({
 //   (koltuk sayısıyla çarpılmaz); koltuk sahibinin kişisel alanı Pro kotasıdır ("koltuk başına Pro + ortak alan").
 export const DEFAULT_QUOTAS = Object.freeze({ default: 5 * GB, free: 0, trial: 5 * GB, standard: 5 * GB, edu: 10 * GB, pro: 50 * GB, electrical: 50 * GB, team: 100 * GB });
 const DAY = 86400000;
-const CUTOFF_KEEP_S = 48 * 3600; // yetki belirteci ömrü (24 sa) + pay
+const CUTOFF_KEEP_S = 48 * 3600; // hizmet belirteci ömründen (en çok 1 sa) çok uzun
+const ERASED_CUTOFF_S = 2 * 3600; // silinen hesap: aynı saniyede / saat farkıyla verilmiş belirteç de boş kayıt açamaz
 export const ROLES = Object.freeze(['viewer', 'editor', 'admin', 'owner']);
 const rank = (r) => ROLES.indexOf(r);
 
@@ -131,7 +132,7 @@ export function createStorageService({ meta, blobs, limits = {}, quotas = {}, wr
   }
   const cutoffKey = (uid) => sha256Hex(new TextEncoder().encode('vc-cutoff:' + uid));
   /** Hesap servisi bildirdiğinde: bu andan önce verilmiş belirteçler artık geçmez (yeniden alınan belirteç geçer) */
-  const cutTokens = (s, uid) => { s.cutoffs[cutoffKey(uid)] = Math.floor(now() / 1000); };
+  const cutTokens = (s, uid, ahead = 0) => { s.cutoffs[cutoffKey(uid)] = Math.floor(now() / 1000) + ahead; };
   function checkToken(claims) {
     const c = S().cutoffs[cutoffKey(claims.userId)];
     if (c != null && claims.iat < c) throw new StorageError(401, 'TOKEN_STALE', 'yetki değişti; belirteci yenileyin');
@@ -476,7 +477,7 @@ export function createStorageService({ meta, blobs, limits = {}, quotas = {}, wr
       for (const f of Object.values(s.folders)) for (const m of Object.values(f.members)) { if (m.addedBy === uid) m.addedBy = alias; if (m.wrappedBy === uid) m.wrappedBy = alias; }
       for (const p of Object.values(s.projects)) { if (p.createdBy === uid) p.createdBy = alias; for (const v of p.versions) if (v.by === uid) v.by = alias; }
       delete s.users[uid];
-      if (cut) cutTokens(s, uid);
+      if (cut) cutTokens(s, uid, ERASED_CUTOFF_S);
       try { onAudit?.({ at: new Date(now()).toISOString(), user: claims ? alias : null, action: 'account.erase', id: alias }); } catch { /* yok say */ }
       return r;
     });

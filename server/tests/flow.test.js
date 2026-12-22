@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { startServer, req, pkce, lastMail, registerAndVerify, loginDesktop, deviceHash } from './_helpers.js';
+import { startServer, req, pkce, lastMail, registerAndVerify, loginDesktop, deviceHash, signupLegal } from './_helpers.js';
 import { totp } from '../src/totp.js';
 import { verifyEntitlement, verifyRevocationList } from '../../src/license/token.js';
 import { nodeVerifier } from '../../src/store/trust.js';
@@ -14,10 +14,10 @@ const pinned = (s) => s.keys.map((k) => ({ kid: k.kid, x: k.x }));
 test('kayıt: zayıf parola reddedilir, var olan e-posta sızdırılmaz, doğrulama tek kullanımlık', async () => {
   const s = await startServer();
   try {
-    let r = await req(s.base, 'POST', '/v1/accounts', { body: { email: 'ayse@ornek.com', password: 'kisa' } });
+    let r = await req(s.base, 'POST', '/v1/accounts', { body: { email: 'ayse@ornek.com', password: 'kisa', legal: signupLegal() } });
     assert.equal(r.status, 400);
     assert.equal(r.json.error, 'weak_password');
-    r = await req(s.base, 'POST', '/v1/accounts', { body: { email: 'ayse@ornek.com', password: 'yeterince-uzun-parola' } });
+    r = await req(s.base, 'POST', '/v1/accounts', { body: { email: 'ayse@ornek.com', password: 'yeterince-uzun-parola', legal: signupLegal() } });
     assert.equal(r.status, 202);
     const m = lastMail(s.mailer, 'verify', 'ayse@ornek.com');
     assert.ok(m.token);
@@ -30,7 +30,7 @@ test('kayıt: zayıf parola reddedilir, var olan e-posta sızdırılmaz, doğrul
     assert.equal(user.emailVerified, true);
     r = await req(s.base, 'POST', '/v1/accounts/verify', { body: { token: m.token, password: 'yeterince-uzun-parola' } });
     assert.equal(r.status, 400, 'ikinci kullanım');
-    r = await req(s.base, 'POST', '/v1/accounts', { body: { email: 'AYSE@ornek.com', password: 'baska-bir-uzun-parola' } });
+    r = await req(s.base, 'POST', '/v1/accounts', { body: { email: 'AYSE@ornek.com', password: 'baska-bir-uzun-parola', legal: signupLegal() } });
     assert.equal(r.status, 202, 'var olan hesapta da aynı yanıt');
     assert.ok(lastMail(s.mailer, 'already_registered', 'ayse@ornek.com'));
     assert.equal(user.consents.marketing.granted, false, 'ticari ileti onayı varsayılan kapalı');
@@ -217,7 +217,7 @@ test('yetki belirteci: deneme, etkinleştirme, istemci doğrulaması, cihaz sın
 test('abonelik (yönetici) → Pro belirteci; doğrulanmamış e-posta ücretli belirteç alamaz; anahtar döndürme', async () => {
   const s = await startServer();
   try {
-    await req(s.base, 'POST', '/v1/accounts', { body: { email: 'gul@ornek.com', password: 'gul-icin-uzun-parola' } });
+    await req(s.base, 'POST', '/v1/accounts', { body: { email: 'gul@ornek.com', password: 'gul-icin-uzun-parola', legal: signupLegal() } });
     assert.equal((await req(s.base, 'POST', '/v1/admin/subscriptions', { body: { email: 'gul@ornek.com', plan: 'pro' } })).status, 403, 'yönetici belirteci gerekli');
     let r = await req(s.base, 'POST', '/v1/admin/subscriptions', { token: 'admin-test-token', body: { email: 'gul@ornek.com', plan: 'pro', until: s.now() + 365 * 86400e3 } });
     assert.equal(r.status, 200);

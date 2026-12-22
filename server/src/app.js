@@ -14,6 +14,9 @@ import crypto from 'node:crypto';
 import { registerPages } from './pages.js';
 import { safeEqual, sha256Hex, rateIp } from './util.js';
 import { createSealer } from './seal.js';
+import { createOutbox } from './outbox.js';
+import { createStorageClient } from './storage-client.js';
+import { createLegal } from './legal.js';
 
 /**
  * Geliştirme e-posta göndericisi: dış hizmete gitmez, son `max` iletiyi kutuda tutar (testler ve VOLTCAD_DEV).
@@ -39,9 +42,10 @@ export function createOutboxMailer({ log = null, max = 200 } = {}) {
  *   passwordCost    'default' | 'test'
  *   privacyUrl      KVKK aydınlatma metni, termsUrl hizmet koşulları (https). Kayıt sayfasında bağlanır; geliştirme dışında
  *                   zorunludur (server/src/config.js)
+ *   storage         {url, serviceToken}: bulut depo hizmetinin servis uçları (hesap silme, ekipten çıkarma). Yoksa depo bağlı değildir.
  *   securityContact security.txt "Contact" (RFC 9116)
  */
-export function createApp(config, { mailer = createOutboxMailer(), now = () => Date.now(), store = null, log = () => {} } = {}) {
+export function createApp(config, { mailer = createOutboxMailer(), now = () => Date.now(), store = null, log = () => {}, fetch = globalThis.fetch, legal = createLegal({ now }) } = {}) {
   if (!config?.issuer || !/^https?:\/\/[^/]+$/.test(config.issuer)) throw new Error('issuer gerekli (ör. https://hesap.ornek.com, sonunda / olmadan)');
   if (!config.keyset) throw new Error('keyset gerekli');
   if (config.dataFile && !config.dataKey) throw new Error('dataFile için dataKey gerekli (VOLTCAD_DATA_KEY): TOTP sırları düz metin saklanmaz');
@@ -55,8 +59,15 @@ export function createApp(config, { mailer = createOutboxMailer(), now = () => D
     sealer: createSealer(config.dataKey || crypto.randomBytes(32)),
     limiter: createRateLimiter({ ...DEFAULT_RULES, ...(config.rateRules || {}) }, { now }),
     lockout: createLockout({ now }),
-    mailer, now, log,
+    mailer, now, log, legal,
+    billing: null, // server/src/billing-bridge.js bağlar
   };
+  ctx.outbox = createOutbox(ctx);
+  if (config.storage) {
+    const depo = createStorageClient({ ...config.storage, fetch });
+    ctx.outbox.register('storage.eraseUser', (p) => depo.eraseUser(p.userId));
+    ctx.outbox.register('storage.removeTeamMember', (p) => depo.removeTeamMember(p.teamId, p.userId));
+  }
   ctx.clients = oauth.defaultClients(ctx.config.webRedirects);
   ctx.entitlements = createEntitlements(ctx);
   ctx.teams = createTeams(ctx);
@@ -90,6 +101,7 @@ export function createApp(config, { mailer = createOutboxMailer(), now = () => D
   r.post('/v1/mfa/totp/disable', wrap(accounts.mfaDisable));
   r.post('/v1/mfa/totp/recovery', wrap(accounts.mfaRecovery));
   r.get('/v1/account/export', wrap(accounts.exportData));
+  r.post('/v1/account/legal', wrap(accounts.acceptLegal));
   r.post('/v1/account/delete', wrap(accounts.deleteAccount));
   r.post('/v1/account/consents/marketing', wrap(accounts.setMarketingConsent));
 
@@ -112,12 +124,10 @@ export function createApp(config, { mailer = createOutboxMailer(), now = () => D
   r.del('/v1/teams/:id/members/:userId', wrap((c, req) => T.removeMember(req)));
   r.patch('/v1/teams/:id/members/:userId', wrap((c, req) => T.setRole(req)));
 
-  // yönetici (ödeme birimi Ü6.3 gelene kadar abonelik atama; adminToken yoksa kapalı)
-  const requireAdmin = (req) => {
-    const want = ctx.config.adminToken;
-    if (!want || !req.bearer || !safeEqual(sha256Hex(req.bearer), sha256Hex(want))) throw new HttpError(403, 'forbidden');
-  };
-  r.post('/v1/admin/subscriptions', wrap((c, req) => { requireAdmin(req); const u = E.applySubscription(req.body); return { body: { user: u.id, subscription: u.subscription } }; }));
+  // yönetici (elle abonelik atama; ödeme birimi bağlıysa abonelikler server/src/billing-bridge.js ile gelir; adminToken yoksa kapalı)
+  ctx.isAdmin = (bearer) => { const want = ctx.config.adminToken; return !!want && !!bearer && safeEqual(sha256Hex(bearer), sha256Hex(want)); };
+  const requireAdmin = (req) => { if (!ctx.isAdmin(req.bearer)) throw new HttpError(403, 'forbidden'); };
+  r.post('/v1/admin/subscriptions', wrap((c, req) => { requireAdmin(req); const u = E.applySubscription(req.body); return { body: { user: u.id, subscription: u.grant } }; }));
   r.post('/v1/admin/teams/:id/subscription', wrap((c, req) => { requireAdmin(req); return { body: T.applyTeamSubscription({ teamId: req.params.id, seats: req.body.seats, until: req.body.until }) }; }));
   r.get('/v1/admin/audit/verify', wrap((c, req) => { requireAdmin(req); return { body: ctx.audit.verify() }; }));
 
@@ -136,16 +146,23 @@ export function createApp(config, { mailer = createOutboxMailer(), now = () => D
     return true;
   }
 
+  const mounts = [];
+  /** Aynı kökende başka bir yönlendirici (ödeme): kendi gövdesini okur; hız sınırı, CORS ve HSTS burada uygulanır */
+  const mount = (prefix, fn) => { mounts.push({ prefix, fn }); };
+  const mountOf = (p) => mounts.find((x) => p === x.prefix || p.startsWith(x.prefix + '/'));
+
   async function handler(req, res) {
     const ip = clientIp(req);
     try {
       if (ctx.config.secureCookies) res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains');
       let url;
       try { url = new URL(req.url, ctx.config.issuer); } catch { throw new HttpError(400, 'invalid_request'); }
-      const isApi = url.pathname.startsWith('/v1/') || url.pathname === '/oauth/token' || url.pathname === '/oauth/revoke' || url.pathname === '/oauth/userinfo' || url.pathname.startsWith('/.well-known/');
+      const mounted = mountOf(url.pathname);
+      const isApi = !!mounted || url.pathname.startsWith('/v1/') || url.pathname === '/oauth/token' || url.pathname === '/oauth/revoke' || url.pathname === '/oauth/userinfo' || url.pathname.startsWith('/.well-known/');
       if (isApi) cors(req, res);
       if (req.method === 'OPTIONS') { res.writeHead(204, SECURITY_HEADERS); res.end(); return; }
       if (!ctx.limiter.hit('global', rateIp(ip)).ok) throw new HttpError(429, 'rate_limited');
+      if (mounted) { if (!(await mounted.fn(req, res))) throw new HttpError(404, 'not_found'); return; }
       const m = r.match(req.method, url.pathname);
       if (!m) throw new HttpError(404, 'not_found');
       if (m.methodNotAllowed) throw new HttpError(405, 'method_not_allowed');
@@ -171,5 +188,8 @@ export function createApp(config, { mailer = createOutboxMailer(), now = () => D
   const sweep = () => { st.sweep(); if (accounts.purgeUnverified(ctx)) st.persist(ctx.audit); };
   const sweeper = setInterval(sweep, 10 * 60000);
   sweeper.unref?.();
-  return { handler, ctx, sweep, stop: () => clearInterval(sweeper) };
+  // teslim edilemeyen işler (depo / ödeme kapalıydı) zamanı gelince yeniden denenir
+  const outboxTimer = setInterval(() => { ctx.outbox.flush().catch((err) => log('[iş kutusu]', err?.message || err)); }, 30000);
+  outboxTimer.unref?.();
+  return { handler, ctx, sweep, mount, stop: () => { clearInterval(sweeper); clearInterval(outboxTimer); } };
 }

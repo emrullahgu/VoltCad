@@ -7,7 +7,9 @@
 //   POST /billing/iyzico/callback                      iyzico ödeme formu dönüşü (token)
 //   GET  /billing/me                                   abonelikler + yetki özeti            (kimlik)
 //   POST /billing/trial | /billing/trial/extend        kartsız deneme                        (kimlik)
-//   POST /billing/checkout                             barındırılan ödeme başlat             (kimlik)
+//   POST /billing/orders                               siparişi hazırla (metin alanları)     (kimlik)
+//   GET  /billing/orders/:no/documents                 onaylanan metinler ve onay kaydı      (kimlik)
+//   POST /billing/checkout                             yasal onay kanıtıyla ödeme başlat     (kimlik)
 //   POST /billing/subscriptions/:id/cancel             tek adımlı iptal                      (kimlik)
 //   POST /billing/subscriptions/:id/resume             dönem sonu iptalinden vazgeç (Paddle) (kimlik)
 //   POST /billing/subscriptions/:id/renewal-consent    yıllık yenileme onayı / reddi          (kimlik)
@@ -55,13 +57,16 @@ function json(raw) {
 
 /**
  * @param {import('./service.js').BillingService} service
- * @param {{ authenticate?:(req)=>Promise<{userId:string,isAdmin?:boolean}|null>, prefix?:string, returnUrl?:string }} [opts]
+ * @param {{ authenticate?:(req)=>Promise<{userId:string,isAdmin?:boolean,email?:string}|null>, prefix?:string, returnUrl?:string, trials?:boolean }} [opts]
+ *   trials false: deneme hesap sunucusundadır (server/src/billing-bridge.js); buradaki deneme uçları 404
  * @returns {(req, res) => Promise<boolean>} istek bu yönlendiriciye aitse true
  */
-export function createBillingHandler(service, { authenticate = async () => null, prefix = '/billing', returnUrl = '' } = {}) {
+export function createBillingHandler(service, { authenticate = async () => null, prefix = '/billing', returnUrl = '', trials = true } = {}) {
   const maxBytes = service.policy.maxBodyBytes;
   const subRe = new RegExp(`^${prefix}/subscriptions/([A-Za-z0-9_]{4,64})/(cancel|resume|renewal-consent|refund)$`);
   const refundRe = new RegExp(`^${prefix}/refunds/([A-Za-z0-9_]{4,64})/resolve$`);
+
+  const orderRe = new RegExp(`^${prefix}/orders/([A-Z0-9-]{4,64})/documents$`);
 
   async function requireUser(req) {
     const u = await authenticate(req);
@@ -101,21 +106,30 @@ export function createBillingHandler(service, { authenticate = async () => null,
         return true;
       }
 
-      if (m === 'POST' && path === `${prefix}/trial`) {
+      if (trials && m === 'POST' && path === `${prefix}/trial`) {
         const u = await requireUser(req);
         send(res, 201, { subscription: publicSub(await service.startTrial(u.userId)) });
         return true;
       }
-      if (m === 'POST' && path === `${prefix}/trial/extend`) {
+      if (trials && m === 'POST' && path === `${prefix}/trial/extend`) {
         const u = await requireUser(req);
         send(res, 200, { subscription: publicSub(await service.extendTrial(u.userId)) });
         return true;
       }
 
+      if (m === 'POST' && path === `${prefix}/orders`) {
+        const u = await requireUser(req);
+        const b = json(await readBody(req, maxBytes));
+        send(res, 201, await service.createOrder({ userId: u.userId, email: u.email || '', plan: b.plan, interval: b.interval, currency: b.currency, seats: b.seats, founder: !!b.founder, buyer: b.buyer || null }));
+        return true;
+      }
+      const om = m === 'GET' ? orderRe.exec(path) : null;
+      if (om) { send(res, 200, await service.orderDocuments({ actor: await requireUser(req), orderNo: om[1] })); return true; }
+
       if (m === 'POST' && path === `${prefix}/checkout`) {
         const u = await requireUser(req);
         const b = json(await readBody(req, maxBytes));
-        const out = await service.createCheckout({ userId: u.userId, plan: b.plan, interval: b.interval, currency: b.currency, seats: b.seats, founder: !!b.founder, buyer: b.buyer || null });
+        const out = await service.startCheckout({ userId: u.userId, email: u.email || '', orderNo: b.orderNo, proof: b.proof, buyer: b.buyer || null });
         send(res, 201, out);
         return true;
       }
@@ -162,7 +176,7 @@ export function createBillingHandler(service, { authenticate = async () => null,
       const status = err instanceof BillingError ? err.status : 500;
       const code = err instanceof BillingError ? err.code : 'E_INTERNAL';
       // Ayrıntı (sağlayıcı hata kodu) yalnız 5xx olmayan ya da sağlayıcı hatalarında döner; iç ileti sızdırılmaz
-      send(res, status, { error: code, ...(err?.detail?.code ? { providerCode: err.detail.code } : {}), ...(err?.detail?.refundId ? { refundId: err.detail.refundId } : {}) });
+      send(res, status, { error: code, ...(err?.detail?.code ? { providerCode: err.detail.code } : {}), ...(Array.isArray(err?.detail?.ids) ? { ids: err.detail.ids } : {}), ...(Array.isArray(err?.detail?.fields) ? { fields: err.detail.fields } : {}), ...(err?.detail?.refundId ? { refundId: err.detail.refundId } : {}) });
       return true;
     }
   };
@@ -174,7 +188,7 @@ export function publicSub(s) {
   return {
     id: s.id, plan: s.plan, interval: s.interval, currency: s.currency, seats: s.seats, founder: !!s.founder, founderUntil: s.founderUntil ?? null, status: s.status,
     provider: s.provider, trialEnd: s.trialEnd, trialExtensions: s.trialExtensions, periodStart: s.periodStart, periodEnd: s.periodEnd,
-    cancelAtPeriodEnd: !!s.cancelAtPeriodEnd, canceledAt: s.canceledAt, cancelReason: s.cancelReason,
+    pendingPayment: !!s.pendingPayment, cancelAtPeriodEnd: !!s.cancelAtPeriodEnd, canceledAt: s.canceledAt, cancelReason: s.cancelReason,
     renewal: s.renewal ? { periodEnd: s.renewal.periodEnd, deadline: s.renewal.deadline, requestedAt: s.renewal.requestedAt, decision: s.renewal.decision, textVersion: s.renewal.textVersion, renewalPrice: s.renewal.renewalPrice } : null,
   };
 }
