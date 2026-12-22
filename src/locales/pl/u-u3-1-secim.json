@@ -1,0 +1,17 @@
+{
+  "Seçime ekleme: 0 yeni seçim eskisinin yerine geçer (Shift ekler/çıkarır), 1 ve 2 seçim eklenir (Shift çıkarır)": "Dodawanie do wyboru: 0 nowy wybór zastępuje poprzedni (Shift dodaje/usuwa), 1 i 2 wybory są dodawane (Shift usuwa)",
+  "Önce seç, sonra komut (0 kapalı: komut nesneleri yeniden sorar, 1 açık)": "Najpierw wybór, potem polecenie (0 wył.: polecenie ponownie pyta o obiekty, 1 wł.)",
+  "Örtük pencere (bit maskesi): 1 boş alana tıklayınca pencere, 2 nesne üzerinden sürükleyince de pencere, 4 kement": "Okno domyślne (maska bitowa): 1 okno po kliknięciu pustego obszaru, 2 okno także przy przeciąganiu od obiektu, 4 lasso",
+  "Seçim penceresi çizimi: 0 iki tık, 1 basılı sürükleme, 2 ikisi": "Rysowanie okna wyboru: 0 dwa kliknięcia, 1 przeciągnięcie z wciśniętym przyciskiem, 2 oba sposoby",
+  "İmleç altındaki nesneyi vurgula (bit maskesi): 1 komut yokken, 2 nesne seçimi istenirken": "Wyróżniaj obiekt pod kursorem (maska bitowa): 1 gdy nie działa żadne polecenie, 2 gdy polecenie prosi o wybór obiektów",
+  "Seçim döngüsü: 0 kapalı, 1 aynı yere yeniden tıklama, 2 liste kutusu; eksi değer geçici kapalı (Ctrl+W)": "Cykliczny wybór: 0 wył., 1 ponowne kliknięcie w tym samym miejscu, 2 lista; wartość ujemna oznacza czasowe wyłączenie (Ctrl+W)",
+  "Seçim penceresinin içini renklendir (0 kapalı, 1 açık)": "Wypełniaj kolorem wnętrze okna wyboru (0 wył., 1 wł.)",
+  "Seçim penceresi dolgu opaklığı (0–100)": "Krycie wypełnienia okna wyboru (0–100)",
+  "Pencere seçimi (soldan sağa) rengi, ACI": "Kolor okna wyboru (od lewej do prawej), ACI",
+  "Kesişen seçim (sağdan sola) rengi, ACI": "Kolor wyboru przecinającego (od prawej do lewej), ACI",
+  "Seçim döngüsü": "Cykliczny wybór",
+  "Seçim döngüsü açık": "Cykliczny wybór włączony",
+  "Seçim döngüsü kapalı": "Cykliczny wybór wyłączony",
+  "Seçim döngüsü (Ctrl+W): üst üste nesnelerde seçim listesi; Shift+Boşluk ile de gezilir": "Cykliczny wybór (Ctrl+W): lista wyboru dla nakładających się obiektów; można też przechodzić klawiszami Shift+Spacja",
+  "DÖNGÜ": "CYKL"
+}

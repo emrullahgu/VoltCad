@@ -1,0 +1,26 @@
+{
+  "ifade çok derin iç içe (en çok {n} düzey)": "espressione con nidificazione troppo profonda (al massimo {n} livelli)",
+  "DWG nesne haritası tutarsız (çakışan nesne kayıtları)": "La mappa degli oggetti DWG è incoerente (record di oggetti sovrapposti)",
+  "R2004 sıkıştırılmış veri bozuk (boy sınırı aşıldı)": "I dati compressi R2004 sono danneggiati (limite di dimensione superato)",
+  "R2004 bölüm haritası bozuk": "La mappa delle sezioni R2004 è danneggiata",
+  "Dosya bozuk olabilir: okuma çok uzun sürdüğü için durduruldu": "Il file potrebbe essere danneggiato: la lettura è stata interrotta perché troppo lunga",
+  "XLSX çok büyük ya da bozuk: sayfa hücre sınırı aşıldı": "XLSX troppo grande o danneggiato: limite di celle del foglio superato",
+  "XML: geçersiz etiket <{tag}>": "XML: tag non valido <{tag}>",
+  "Dosya bozuk: {n} nesne okunamadı ve atlandı. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.": {
+    "one": "Il file è danneggiato: {n} oggetto non è stato letto ed è stato saltato. Salvare con un altro nome invece di sovrascrivere il file originale.",
+    "many": "Il file è danneggiato: {n} oggetti non sono stati letti e sono stati saltati. Salvare con un altro nome invece di sovrascrivere il file originale.",
+    "other": "Il file è danneggiato: {n} oggetti non sono stati letti e sono stati saltati. Salvare con un altro nome invece di sovrascrivere il file originale."
+  },
+  "Dosya eksik okundu": "Il file è stato letto in modo incompleto",
+  "Dosya bozuk: {n} nesnenin geometrisi eksik ya da boş okundu. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.": {
+    "one": "Il file è danneggiato: la geometria di {n} oggetto è stata letta incompleta o vuota. Salvare con un altro nome invece di sovrascrivere il file originale.",
+    "many": "Il file è danneggiato: la geometria di {n} oggetti è stata letta incompleta o vuota. Salvare con un altro nome invece di sovrascrivere il file originale.",
+    "other": "Il file è danneggiato: la geometria di {n} oggetti è stata letta incompleta o vuota. Salvare con un altro nome invece di sovrascrivere il file originale."
+  },
+  "Dosya bozuk ya da aşırı karmaşık: {v} elemanın geometrisi kısaltıldı": {
+    "one": "Il file è danneggiato o troppo complesso: la geometria di {v} elemento è stata abbreviata",
+    "many": "Il file è danneggiato o troppo complesso: la geometria di {v} elementi è stata abbreviata",
+    "other": "Il file è danneggiato o troppo complesso: la geometria di {v} elementi è stata abbreviata"
+  },
+  "desen eşlemesi çok uzun sürdü — belirtim değerlendirilemedi": "la corrispondenza del modello ha richiesto troppo tempo — specifica non valutata"
+}

@@ -1,0 +1,30 @@
+{
+  "Seçimden çıkarılacak nesneleri seçin": "Selecione os objetos a remover da seleção",
+  "{n} bulundu, {rem} çıkarıldı, toplam {total}": "{n} encontrado(s), {rem} removido(s), {total} no total",
+  "{n} bulundu, {groups} grup, toplam {total}": "{n} encontrado(s), {groups} grupo(s), {total} no total",
+  "{n} bulundu ({dup} yinelenen), toplam {total}": "{n} encontrado(s) ({dup} duplicado(s)), {total} no total",
+  "{n} bulundu": "{n} encontrado(s)",
+  "{n} bulundu, toplam {total}": "{n} encontrado(s), {total} no total",
+  "Grup adını girin": "Digite o nome do grupo",
+  "İlk çokgen noktasını belirtin": "Especifique o primeiro ponto do polígono",
+  "Çizginin bitiş noktasını belirtin": "Especifique a extremidade da linha",
+  "Grup adı gerekli.": "É necessário um nome de grupo.",
+  "Geçersiz nokta: çokgen kenarları kesişemez.": "Ponto inválido: os segmentos do polígono não podem se cruzar.",
+  "{n} nokta seçildi, {found} nesne bulundu": "{n} ponto(s) selecionado(s), {found} objeto(s) encontrado(s)",
+  "*Geçersiz seçim* Bir nokta ya da şunlardan biri gerekli: {list}": "*Seleção inválida* É esperado um ponto ou {list}",
+  "Grup bulunamadı: {name}": "Grupo não encontrado: {name}",
+  "Çizimde seçilebilecek nesne yok.": "Não há objetos selecionáveis no desenho.",
+  "Önceki seçim kümesi yok.": "Nenhum conjunto de seleção anterior.",
+  "Geri alınacak seçim yok.": "Não há seleção para desfazer.",
+  "Alt nesne (yüz, kenar, köşe) seçimi henüz yok; nesneler bütün olarak seçilir.": "A seleção de subobjetos (face, aresta, vértice) ainda não está disponível; os objetos são selecionados inteiros.",
+  "Pencere kementi — türü değiştirmek için Boşluk’a basın": "Laço de janela — pressione Espaço para alternar o tipo",
+  "Kesişen kement — türü değiştirmek için Boşluk’a basın": "Laço de cruzamento — pressione Espaço para alternar o tipo",
+  "Çit kementi — türü değiştirmek için Boşluk’a basın": "Laço de cerca — pressione Espaço para alternar o tipo",
+  "UZAT-TAŞI": "ESTICAR",
+  "Esnetilecek nesneleri kesişen pencere (sağdan sola) ya da kesişen çokgenle seçin.": "Selecione os objetos a esticar com uma janela de cruzamento (da direita para a esquerda) ou um polígono de cruzamento.",
+  "{n} kesişen pencere": {
+    "one": "{n} janela de cruzamento",
+    "many": "{n} janelas de cruzamento",
+    "other": "{n} janelas de cruzamento"
+  }
+}

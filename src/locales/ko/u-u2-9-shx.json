@@ -1,0 +1,36 @@
+{
+  "Bulunamayan SHX yazı tipinin yerine kullanılacak yazı tipi (yüklü değilse yerleşik çizgi yazı tipi)": "누락된 SHX 글꼴 대신 사용할 글꼴(로드되지 않은 경우 내장 선 글꼴)",
+  "SHX stilli yazılar: 1 tek çizgili glif çizimi, 0 TrueType yaklaşımı (eski görünüm)": "SHX 스타일 문자: 1 단선 글리프로 그리기, 0 TrueType 근사(이전 모양)",
+  "{n} yazı tipi dosyası bulunamadı; yedek yazı tipiyle gösteriliyor. Eşlemek için EKSIKFONT.": {
+    "other": "글꼴 파일 {n}개를 찾을 수 없어 대체 글꼴로 표시합니다. 매핑하려면 MISSINGFONTS를 사용하십시오."
+  },
+  "{n} SHX yazı tipi yüklendi": {
+    "other": "SHX 글꼴 {n}개 로드됨"
+  },
+  "SHX olarak okunamadı: {names}": "SHX로 읽을 수 없음: {names}",
+  "bulundu": "찾음",
+  "eşlendi": "매핑됨",
+  "FONTALT ile": "FONTALT 사용",
+  "yerleşik çizgi yazı tipi": "내장 선 글꼴",
+  "büyük yazı tipi": "큰 글꼴",
+  "Yerleşik çizgi yazı tipi": "내장 선 글꼴",
+  "Yazı tipleri ve eşleme (EKSIKFONT)": "글꼴 및 매핑(MISSINGFONTS)",
+  "Stiller": "스타일",
+  "Eşle": "매핑 대상",
+  "Çizimde yazı stili yok.": "도면에 문자 스타일이 없습니다.",
+  "FONTALT (eksik SHX yerine): ": "FONTALT(누락된 SHX 대체): ",
+  "Autodesk SHX dosyaları tescillidir ve VoltCAD ile dağıtılmaz. Kendi SHX dosyalarınızı yükleyin ya da (masaüstünde) SHX klasörünüzü seçin; bulunamayan SHX önce eşlemeye, sonra FONTALT'a, en son yerleşik tek çizgili yazı tipine düşer. TrueType satırında sistemde olmayan yazı tipi yerine kullanılacak aile adını yazın.": "Autodesk SHX 파일은 독점 파일이며 VoltCAD와 함께 배포되지 않습니다. 보유한 SHX 파일을 업로드하거나 (데스크톱에서) SHX 폴더를 선택하십시오. 누락된 SHX는 먼저 매핑, 그다음 FONTALT, 마지막으로 내장 단선 글꼴로 대체됩니다. TrueType 행에는 설치되지 않은 글꼴 대신 사용할 글꼴 패밀리 이름을 입력하십시오.",
+  "Yüklü SHX: {list}": "로드된 SHX: {list}",
+  "Yüklü SHX yok.": "로드된 SHX가 없습니다.",
+  "Klasör: {dir}": "폴더: {dir}",
+  "SHX yükle…": "SHX 업로드…",
+  "SHX klasörü seç…": "SHX 폴더 선택…",
+  "Klasörü bırak": "폴더 해제",
+  "Klasör seçilemedi: {msg}": "폴더를 선택할 수 없습니다: {msg}",
+  "Yazı tipi eşlemesi uygulandı": "글꼴 매핑이 적용되었습니다",
+  "SHX bulundu": "SHX 찾음",
+  "eşleme": "매핑",
+  "SHX bulunamadı": "SHX를 찾을 수 없음",
+  "Autodesk SHX dosyaları programla gelmez: yüklediğiniz SHX dosyası (EKSIKFONT / SHXYUKLE) yoksa SHX stilleri yerleşik tek çizgili yazı tipiyle çizilir (VCSHXDRAW 0: eski TrueType yaklaşımı). ": "Autodesk SHX 파일은 프로그램에 포함되어 있지 않습니다. SHX 파일을 로드하지 않으면(MISSINGFONTS / SHXLOAD) SHX 스타일은 내장 단선 글꼴로 그려집니다(VCSHXDRAW 0: 이전 TrueType 근사). ",
+  "SHX yazı tipi klasörü": "SHX 글꼴 폴더"
+}

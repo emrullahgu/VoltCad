@@ -1,0 +1,32 @@
+{
+  "DXF'ten açılan çizimi DXF olarak kaydederken kaynak dosyaya yama yap (1: değişmeyen her şey aynen yazılır) / baştan yaz (0)": "Przy zapisie do DXF rysunku otwartego z DXF nakładaj poprawki na plik źródłowy (1: wszystko, co niezmienione, jest zapisywane bez zmian) / zapisuj od nowa (0)",
+  "DXFPATCH 0 ya da 1 olmalı": "DXFPATCH musi wynosić 0 lub 1",
+  "kaynak dosya yeniden okunamadı": "nie można było ponownie odczytać pliku źródłowego",
+  "kaynak sürüm R2000 öncesi": "wersja źródłowa jest starsza niż R2000",
+  "paftalar eklendi, silindi ya da yeniden adlandırıldı": "dodano, usunięto lub zmieniono nazwy arkuszy",
+  "kaynakta gerekli bölümler yok": "w źródle brakuje wymaganych sekcji",
+  "yama sırasında hata": "błąd podczas nakładania poprawek",
+  "yazıcı çıktısı okunamadı": "nie można było odczytać wyniku modułu zapisu",
+  "DXF kaynak yaması kullanılamadı ({why}); çizim baştan yazıldı — kaynaktaki tanınmayan veri korunmamış olabilir.": "Nie można było zastosować poprawek do źródłowego DXF ({why}); rysunek zapisano od nowa — nierozpoznane dane ze źródła mogły nie zostać zachowane.",
+  "DXF kaynak yaması: {n} nesnenin değişikliği yazılamadı, kaynaktaki özgün hali korundu (pafta penceresi: {vp}).": {
+    "one": "Poprawki źródłowego DXF: nie można było zapisać zmian {n} obiektu; zachowano pierwotny stan ze źródła (rzutnie arkusza: {vp}).",
+    "few": "Poprawki źródłowego DXF: nie można było zapisać zmian {n} obiektów; zachowano pierwotny stan ze źródła (rzutnie arkusza: {vp}).",
+    "many": "Poprawki źródłowego DXF: nie można było zapisać zmian {n} obiektów; zachowano pierwotny stan ze źródła (rzutnie arkusza: {vp}).",
+    "other": "Poprawki źródłowego DXF: nie można było zapisać zmian {n} obiektu; zachowano pierwotny stan ze źródła (rzutnie arkusza: {vp})."
+  },
+  "DXF kaynak yaması: {n} tanımın (kullanılmayan çizgi tipi, katman durumu, ölçü stili, sayfa ayarı) değişikliği yazılamadı.": {
+    "one": "Poprawki źródłowego DXF: nie można było zapisać zmian {n} definicji (nieużywany rodzaj linii, stan warstwy, styl wymiarowania, ustawienia strony).",
+    "few": "Poprawki źródłowego DXF: nie można było zapisać zmian {n} definicji (nieużywany rodzaj linii, stan warstwy, styl wymiarowania, ustawienia strony).",
+    "many": "Poprawki źródłowego DXF: nie można było zapisać zmian {n} definicji (nieużywany rodzaj linii, stan warstwy, styl wymiarowania, ustawienia strony).",
+    "other": "Poprawki źródłowego DXF: nie można było zapisać zmian {n} definicji (nieużywany rodzaj linii, stan warstwy, styl wymiarowania, ustawienia strony)."
+  },
+  "DXF kaynak yaması: {n} tanım silinmedi, çünkü kaynaktan korunan nesneler kullanıyor: {list}.": {
+    "one": "Poprawki źródłowego DXF: nie usunięto {n} definicji, ponieważ używają ich obiekty zachowane ze źródła: {list}.",
+    "few": "Poprawki źródłowego DXF: nie usunięto {n} definicji, ponieważ używają ich obiekty zachowane ze źródła: {list}.",
+    "many": "Poprawki źródłowego DXF: nie usunięto {n} definicji, ponieważ używają ich obiekty zachowane ze źródła: {list}.",
+    "other": "Poprawki źródłowego DXF: nie usunięto {n} definicji, ponieważ używają ich obiekty zachowane ze źródła: {list}."
+  },
+  "Kaynak yaması (son kayıt): {kept} nesne kaynaktan aynen, {changed} değişen, {added} yeni, {deleted} silinen; {foreign} tanınmayan kayıt aynen korundu.": "Poprawki źródła (ostatni zapis): obiekty skopiowane ze źródła bez zmian: {kept}, zmienione: {changed}, nowe: {added}, usunięte: {deleted}; nierozpoznane rekordy zachowane bez zmian: {foreign}.",
+  "Bazı katman ya da nesne renk indeksleri ve çizdirme bayrakları DWG'ye yazılamadı": "Niektórych indeksów kolorów warstw lub obiektów oraz flag kreślenia nie można było zapisać w DWG",
+  "Tablo işareti": "Znacznik tabeli"
+}

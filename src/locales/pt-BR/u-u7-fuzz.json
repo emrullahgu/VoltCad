@@ -1,0 +1,26 @@
+{
+  "ifade çok derin iç içe (en çok {n} düzey)": "expressão com aninhamento muito profundo (no máximo {n} níveis)",
+  "DWG nesne haritası tutarsız (çakışan nesne kayıtları)": "O mapa de objetos do DWG é inconsistente (registros de objetos sobrepostos)",
+  "R2004 sıkıştırılmış veri bozuk (boy sınırı aşıldı)": "Dados compactados R2004 corrompidos (limite de tamanho excedido)",
+  "R2004 bölüm haritası bozuk": "O mapa de seções R2004 está corrompido",
+  "Dosya bozuk olabilir: okuma çok uzun sürdüğü için durduruldu": "O arquivo pode estar corrompido: a leitura foi interrompida por demorar demais",
+  "XLSX çok büyük ya da bozuk: sayfa hücre sınırı aşıldı": "XLSX grande demais ou corrompido: limite de células da planilha excedido",
+  "XML: geçersiz etiket <{tag}>": "XML: tag inválida <{tag}>",
+  "Dosya bozuk: {n} nesne okunamadı ve atlandı. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.": {
+    "one": "O arquivo está corrompido: {n} objeto não pôde ser lido e foi ignorado. Salve com outro nome em vez de substituir o arquivo original.",
+    "many": "O arquivo está corrompido: {n} objetos não puderam ser lidos e foram ignorados. Salve com outro nome em vez de substituir o arquivo original.",
+    "other": "O arquivo está corrompido: {n} objetos não puderam ser lidos e foram ignorados. Salve com outro nome em vez de substituir o arquivo original."
+  },
+  "Dosya eksik okundu": "O arquivo foi lido de forma incompleta",
+  "Dosya bozuk: {n} nesnenin geometrisi eksik ya da boş okundu. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.": {
+    "one": "O arquivo está corrompido: a geometria de {n} objeto foi lida incompleta ou vazia. Salve com outro nome em vez de substituir o arquivo original.",
+    "many": "O arquivo está corrompido: a geometria de {n} objetos foi lida incompleta ou vazia. Salve com outro nome em vez de substituir o arquivo original.",
+    "other": "O arquivo está corrompido: a geometria de {n} objetos foi lida incompleta ou vazia. Salve com outro nome em vez de substituir o arquivo original."
+  },
+  "Dosya bozuk ya da aşırı karmaşık: {v} elemanın geometrisi kısaltıldı": {
+    "one": "O arquivo está corrompido ou é complexo demais: a geometria de {v} elemento foi reduzida",
+    "many": "O arquivo está corrompido ou é complexo demais: a geometria de {v} elementos foi reduzida",
+    "other": "O arquivo está corrompido ou é complexo demais: a geometria de {v} elementos foi reduzida"
+  },
+  "desen eşlemesi çok uzun sürdü — belirtim değerlendirilemedi": "a correspondência de padrão demorou demais — especificação não avaliada"
+}

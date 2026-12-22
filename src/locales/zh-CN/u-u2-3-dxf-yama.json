@@ -1,0 +1,23 @@
+{
+  "DXF'ten açılan çizimi DXF olarak kaydederken kaynak dosyaya yama yap (1: değişmeyen her şey aynen yazılır) / baştan yaz (0)": "将从 DXF 打开的图形保存回 DXF 时，修补源文件（1：所有未更改内容按原样写入）/ 从头重写 (0)",
+  "DXFPATCH 0 ya da 1 olmalı": "DXFPATCH 必须为 0 或 1",
+  "kaynak dosya yeniden okunamadı": "无法重新读取源文件",
+  "kaynak sürüm R2000 öncesi": "源版本早于 R2000",
+  "paftalar eklendi, silindi ya da yeniden adlandırıldı": "布局已添加、删除或重命名",
+  "kaynakta gerekli bölümler yok": "源文件缺少必需的段",
+  "yama sırasında hata": "修补时出错",
+  "yazıcı çıktısı okunamadı": "无法读取写入器的输出",
+  "DXF kaynak yaması kullanılamadı ({why}); çizim baştan yazıldı — kaynaktaki tanınmayan veri korunmamış olabilir.": "无法使用 DXF 源修补（{why}）；图形已从头重写 — 源文件中无法识别的数据可能未保留。",
+  "DXF kaynak yaması: {n} nesnenin değişikliği yazılamadı, kaynaktaki özgün hali korundu (pafta penceresi: {vp}).": {
+    "other": "DXF 源修补：{n} 个对象的更改无法写入，已保留源文件中的原始状态（布局视口：{vp}）。"
+  },
+  "DXF kaynak yaması: {n} tanımın (kullanılmayan çizgi tipi, katman durumu, ölçü stili, sayfa ayarı) değişikliği yazılamadı.": {
+    "other": "DXF 源修补：{n} 个定义（未使用的线型、图层状态、标注样式、页面设置）的更改无法写入。"
+  },
+  "DXF kaynak yaması: {n} tanım silinmedi, çünkü kaynaktan korunan nesneler kullanıyor: {list}.": {
+    "other": "DXF 源修补：{n} 个定义未删除，因为从源文件保留的对象正在使用它们：{list}。"
+  },
+  "Kaynak yaması (son kayıt): {kept} nesne kaynaktan aynen, {changed} değişen, {added} yeni, {deleted} silinen; {foreign} tanınmayan kayıt aynen korundu.": "源修补（上次保存）：{kept} 个对象按原样取自源文件，{changed} 个已更改，{added} 个新增，{deleted} 个已删除；{foreign} 条无法识别的记录按原样保留。",
+  "Bazı katman ya da nesne renk indeksleri ve çizdirme bayrakları DWG'ye yazılamadı": "部分图层或对象的颜色索引和打印标志无法写入 DWG",
+  "Tablo işareti": "表格标记"
+}

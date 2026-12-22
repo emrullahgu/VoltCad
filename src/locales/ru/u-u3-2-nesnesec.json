@@ -1,0 +1,31 @@
+{
+  "Seçimden çıkarılacak nesneleri seçin": "Выберите объекты для исключения из набора",
+  "{n} bulundu, {rem} çıkarıldı, toplam {total}": "Найдено: {n}, исключено: {rem}, всего: {total}",
+  "{n} bulundu, {groups} grup, toplam {total}": "Найдено: {n}, групп: {groups}, всего: {total}",
+  "{n} bulundu ({dup} yinelenen), toplam {total}": "Найдено: {n} (повторно: {dup}), всего: {total}",
+  "{n} bulundu": "Найдено: {n}",
+  "{n} bulundu, toplam {total}": "Найдено: {n}, всего: {total}",
+  "Grup adını girin": "Введите имя группы",
+  "İlk çokgen noktasını belirtin": "Укажите первую точку многоугольника",
+  "Çizginin bitiş noktasını belirtin": "Укажите конечную точку отрезка",
+  "Grup adı gerekli.": "Требуется имя группы.",
+  "Geçersiz nokta: çokgen kenarları kesişemez.": "Недопустимая точка: стороны многоугольника не могут пересекаться.",
+  "{n} nokta seçildi, {found} nesne bulundu": "Выбрано точек: {n}, найдено объектов: {found}",
+  "*Geçersiz seçim* Bir nokta ya da şunlardan biri gerekli: {list}": "*Неверный выбор* Требуется точка или {list}",
+  "Grup bulunamadı: {name}": "Группа не найдена: {name}",
+  "Çizimde seçilebilecek nesne yok.": "В чертеже нет объектов, доступных для выбора.",
+  "Önceki seçim kümesi yok.": "Нет предыдущего набора объектов.",
+  "Geri alınacak seçim yok.": "Нет выбора для отмены.",
+  "Alt nesne (yüz, kenar, köşe) seçimi henüz yok; nesneler bütün olarak seçilir.": "Выбор подобъектов (граней, рёбер, вершин) пока недоступен; объекты выбираются целиком.",
+  "Pencere kementi — türü değiştirmek için Boşluk’a basın": "Лассо «Рамка» — нажмите Пробел для смены типа",
+  "Kesişen kement — türü değiştirmek için Boşluk’a basın": "Лассо «Секущая» — нажмите Пробел для смены типа",
+  "Çit kementi — türü değiştirmek için Boşluk’a basın": "Лассо «Линия» — нажмите Пробел для смены типа",
+  "UZAT-TAŞI": "РАСТЯНУТЬ",
+  "Esnetilecek nesneleri kesişen pencere (sağdan sola) ya da kesişen çokgenle seçin.": "Выберите растягиваемые объекты секущей рамкой (справа налево) или секущим многоугольником.",
+  "{n} kesişen pencere": {
+    "one": "{n} секущая рамка",
+    "few": "{n} секущие рамки",
+    "many": "{n} секущих рамок",
+    "other": "{n} секущей рамки"
+  }
+}
