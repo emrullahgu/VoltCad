@@ -1,0 +1,23 @@
+{
+  "ifade çok derin iç içe (en çok {n} düzey)": "Ausdruck zu tief verschachtelt (höchstens {n} Ebenen)",
+  "DWG nesne haritası tutarsız (çakışan nesne kayıtları)": "DWG-Objektzuordnung inkonsistent (überlappende Objektdatensätze)",
+  "R2004 sıkıştırılmış veri bozuk (boy sınırı aşıldı)": "Komprimierte R2004-Daten beschädigt (Größenlimit überschritten)",
+  "R2004 bölüm haritası bozuk": "R2004-Abschnittszuordnung beschädigt",
+  "Dosya bozuk olabilir: okuma çok uzun sürdüğü için durduruldu": "Die Datei ist möglicherweise beschädigt: Das Lesen wurde angehalten, weil es zu lange dauerte",
+  "XLSX çok büyük ya da bozuk: sayfa hücre sınırı aşıldı": "XLSX zu groß oder beschädigt: Zellenlimit des Blatts überschritten",
+  "XML: geçersiz etiket <{tag}>": "XML: ungültiges Tag <{tag}>",
+  "Dosya bozuk: {n} nesne okunamadı ve atlandı. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.": {
+    "one": "Datei beschädigt: {n} Objekt konnte nicht gelesen werden und wurde übersprungen. Speichern Sie unter einem anderen Namen, statt die Originaldatei zu überschreiben.",
+    "other": "Datei beschädigt: {n} Objekte konnten nicht gelesen werden und wurden übersprungen. Speichern Sie unter einem anderen Namen, statt die Originaldatei zu überschreiben."
+  },
+  "Dosya eksik okundu": "Datei unvollständig gelesen",
+  "Dosya bozuk: {n} nesnenin geometrisi eksik ya da boş okundu. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.": {
+    "one": "Datei beschädigt: Die Geometrie von {n} Objekt wurde unvollständig oder leer gelesen. Speichern Sie unter einem anderen Namen, statt die Originaldatei zu überschreiben.",
+    "other": "Datei beschädigt: Die Geometrie von {n} Objekten wurde unvollständig oder leer gelesen. Speichern Sie unter einem anderen Namen, statt die Originaldatei zu überschreiben."
+  },
+  "Dosya bozuk ya da aşırı karmaşık: {v} elemanın geometrisi kısaltıldı": {
+    "one": "Datei beschädigt oder zu komplex: Die Geometrie von {v} Element wurde gekürzt",
+    "other": "Datei beschädigt oder zu komplex: Die Geometrie von {v} Elementen wurde gekürzt"
+  },
+  "desen eşlemesi çok uzun sürdü — belirtim değerlendirilemedi": "der Mustervergleich dauerte zu lange – Spezifikation konnte nicht ausgewertet werden"
+}
