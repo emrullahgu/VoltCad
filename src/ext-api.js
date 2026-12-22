@@ -775,3 +775,21 @@ export function filePlatform() { return registry.filePlatform || null; }
 //   promptTool(ed, {start(tool), preview?, base?, cancel?…}) → onPoint/onValue/finish geçerli isteme giden araç
 //   matchKeyword(input, keywords) → ortak seçenek ayrıştırıcı (AutoCAD kısaltması/önek + Türkçe + takma ad + _evrensel)
 export { prompt as toolPrompt, promptTool, matchKeyword, readInput, makeSpec } from './prompt.js';
+
+// --- Ürünleşme Ü6.9: bulut-depo ---
+// Bulut proje deposu (src/cloud/*, src/ext/cloud.js, server/storage; docs/features/cloud.md). Bulut istekleri çıkış
+// kapısından geçer (hedef 'voltcad-cloud'); yetki, hesap servisinin imzaladığı yetki belirteciyle (Ü6.2) sağlanır.
+//   setCloudTokenProvider(fn: async () => belirteç | null) → kaydı kaldıran işlev. Hesap / yetki modülü kurar; belirteç
+//       kompakt JWS (alg EdDSA, kid; sub, plan, features[], team {id, role}, exp, aud 'voltcad-storage'). Sağlayıcı
+//       belirteci gerektiğinde yeniler; null dönerse kullanıcıdan giriş istenir.
+//   cloudToken() → Promise<belirteç | null>   (sağlayıcı yoksa ya da hata verirse null)
+let cloudTokenProvider = null;
+export function setCloudTokenProvider(fn) {
+  cloudTokenProvider = typeof fn === 'function' ? fn : null;
+  const mine = cloudTokenProvider;
+  return () => { if (cloudTokenProvider === mine) cloudTokenProvider = null; };
+}
+export async function cloudToken() {
+  if (!cloudTokenProvider) return null;
+  try { const v = await cloudTokenProvider(); return typeof v === 'string' && v ? v : null; } catch (err) { console.warn('Bulut belirteci', err); return null; }
+}

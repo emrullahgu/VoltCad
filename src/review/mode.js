@@ -45,6 +45,8 @@ export const REVIEW_ALLOW = Object.freeze([
   'vcversion', 'shortcuts', 'helpsearch', 'privacy', 'language', 'perfworkerinfo', 'pwastatus', 'pwainstall', 'pwaupdate',
   // bu birim (VCREVIEW değişken adı yazılarak da moddan çıkılabilsin: VCREVIEW → 0)
   'reviewmode', 'sv_vcreview',
+  // Ü6.9 cloud.js: kasayı kilitle (anahtarları bellekten siler), depo adresi ayarı (uygulama ayarı; veri göndermez)
+  'cloudLock', 'cloudConfig',
 ]);
 
 /**
@@ -278,6 +280,8 @@ export const REVIEW_DENY = Object.freeze([
   'fieldpick', 'fieldplace', 'faultsimpick', 'harmonicsplace', 'impactpick', 'calcsurf_pick', 'lscene_area',
   'lvk_place', 'vmacplace', 'mvprotplace', 'obtrusive_pick', 'photometry_area', 'pvsldplace', 'pvlayout_target',
   'room_pick', 'tccplace', 'ugrpoint_pick', 'xrefplace',
+  // Ü6.9 cloud.js (bulut depo: buluta veri gönderir, belgeyi değiştirir / başka çizim açar)
+  'cloudPanel', 'cloudSave', 'cloudSaveAs', 'cloudSync', 'cloudVersions', 'cloudShare', 'cloudOpenLink', 'cloudPassphrase', 'cloudToken',
 ]);
 
 /**

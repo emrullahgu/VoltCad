@@ -48,7 +48,7 @@ export function createCloudSession({ client, now = () => Date.now() } = {}) {
       await client.putKeys(r.bundle);
       keys = r.keys;
       boot.keys = r.bundle;
-      if (boot.user.canWrite && !boot.folders.some((f) => f.kind === 'personal' && f.ownerId === boot.user.id)) await S.createFolder({ kind: 'personal', name: folderName });
+      if (boot.user.canWrite && !boot.folders.some((f) => f.kind === 'personal' && f.ownerId === boot.user.id)) await S.createFolder({ kind: 'personal', name: folderName, refresh: false });
       return S.refresh();
     },
     async unlock(passphrase) {
@@ -83,14 +83,14 @@ export function createCloudSession({ client, now = () => Date.now() } = {}) {
     },
 
     /** Klasör oluştur. members: [{userId, pub, role}] (ekip klasörü; oluşturan kendiliğinden sahip) */
-    async createFolder({ kind = 'personal', name, members = [] }) {
+    async createFolder({ kind = 'personal', name, members = [], refresh = true }) {
       const k = needKeys();
       const id = newId(), fk = newKey();
       const m = { [boot.user.id]: { role: 'owner', wrappedKey: await wrapForMember(fk, k.pub, aad.folder(id)) } };
       for (const x of members) if (x.userId !== boot.user.id) m[x.userId] = { role: x.role || 'editor', wrappedKey: await wrapForMember(fk, x.pub, aad.folder(id)) };
       await client.createFolder({ id, kind, encName: await sealJson(fk, { name: String(name || '').slice(0, 200) }, aad.folder(id)), members: m });
       folderKeys.set(id, { w: m[boot.user.id].wrappedKey, k: fk });
-      await S.refresh();
+      if (refresh) await S.refresh();
       return id;
     },
     async addMember(fid, { userId, pub, role = 'editor' }) {
