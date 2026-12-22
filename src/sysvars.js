@@ -487,7 +487,8 @@ function latin1(u8, a, b) {
   return s;
 }
 
-export function dxfUserInts(src) {
+/** DXF HEADER bölümündeki tek değerli sayısal değişkenler: {AD: sayı} (dosyada olmayan ad sonuçta da yoktur) */
+export function dxfHeaderNumbers(src, names) {
   let text = '';
   if (typeof src === 'string') text = src;
   else if (src) {
@@ -501,12 +502,13 @@ export function dxfUserInts(src) {
   }
   const end = text.indexOf('ENDSEC');
   if (end >= 0) text = text.slice(0, end);
-  const out = {};
-  const re = /\$USERI([1-5])\s*\r?\n\s*70\s*\r?\n\s*(-?\d+)/g;
+  const out = {}, want = new Set(names);
+  const re = /\$([A-Z0-9]+)[ \t]*\r?\n[ \t]*(?:40|50|70)[ \t]*\r?\n[ \t]*([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)/g;
   let m;
-  while ((m = re.exec(text))) out['USERI' + m[1]] = Number(m[2]);
+  while ((m = re.exec(text))) if (want.has(m[1])) out[m[1]] = Number(m[2]);
   return out;
 }
+export const dxfUserInts = (src) => dxfHeaderNumbers(src, ['USERI1', 'USERI2', 'USERI3', 'USERI4', 'USERI5']);
 
 /** DXF başlık çiftleri ($USERI1… — kaydında dxf: true olan çizim değişkenleri) */
 export function dxfHeaderPairs(table = SYSVARS, ctx = null) {

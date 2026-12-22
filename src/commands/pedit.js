@@ -86,7 +86,7 @@ export function peditTool(ed) {
       showSel(ed, ids);
       if (!r || r.joined < 2 || !r.used.includes(0)) { msg(ed, t('Polyline ile uç uca gelen nesne yok'), true); options(); return; }
       const pb = E(pid);
-      commit(t('PEDIT birleştir'), [{ id: pid, before: clone(pb), after: { ...r.entity, constantWidth: pb.constantWidth || 0 } }, ...r.used.filter((k) => k > 0).map((k) => ({ id: all[k], before: clone(E(all[k])), after: null }))]);
+      commit(t('PEDIT birleştir'), [{ id: pid, before: clone(pb), after: r.entity }, ...r.used.filter((k) => k > 0).map((k) => ({ id: all[k], before: clone(E(all[k])), after: null }))]);
       msg(ed, tn('{n} nesne polyline\'a eklendi', r.joined - 1));
       options();
     } });

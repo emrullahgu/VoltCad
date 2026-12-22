@@ -11,7 +11,8 @@ import { uidTableFromLibredwg } from './uiddxf.js';
 import { dxfPassFromBuffer, extractDwgAcis } from './dxfpass.js';
 import { gcFromLibredwg } from './gcdxf.js';
 import { xrefInfoFromLibredwg } from './xref.js';
-import { dxfUserInts } from './sysvars.js'; // d2x/actrec
+import { dxfUserInts, dxfHeaderNumbers, SYSVARS } from './sysvars.js'; // d2x/actrec
+import { DRAWING_HEADER_VARS } from './cmdvars.js'; // Ü1.10: FILLETRAD, PDMODE… (çizimde saklanan komut değişkenleri)
 import { N_ } from './i18n.js';
 import { fixLoneCr } from './filename.js';
 
@@ -52,6 +53,13 @@ export function blockCycles(blocks) {
   return cycles;
 }
 
+/** DWG başlığındaki komut değişkenleri; convert() bazılarını (PELLIPSE) aktarmadığından doğrudan okunur */
+function dwgHeaderNumbers(lib, ptr) {
+  const out = {};
+  for (const n of DRAWING_HEADER_VARS) { try { const r = lib.dwg_dynapi_header_value(ptr, n); if (r?.success && r.data != null) out[n] = Number(r.data); } catch { /* bu sürümde yok */ } }
+  return out;
+}
+
 /**
  * libredwg örneği (lib) ile DWG/DXF tamponunu ayrıştırır ve işçinin ana tarafa gönderdiği `db` nesnesini döndürür.
  * consts: { Dwg_File_Type, Dwg_Object_Type } (libredwg-web dışa aktarımları).
@@ -64,6 +72,7 @@ export function parseDrawing(lib, consts, name, buffer) {
   const pass = isDxf ? dxfPassFromBuffer(buffer) : null; // d2/dxfpass: bilinmeyen veri (XDATA, uzantı sözlüğü, ham varlık)
   const ptr = lib.dwg_read_data(buffer, isDxf ? Dwg_File_Type.DXF : Dwg_File_Type.DWG);
   if (ptr == null) throw new Error(N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).'));
+  const cmdVars = isDxf ? dxfHeaderNumbers(buffer, DRAWING_HEADER_VARS) : dwgHeaderNumbers(lib, ptr);
   let version = '';
   try { version = String(lib.dwg_get_version_type(ptr)?.name ?? ''); } catch { /* yok say */ }
   const db = lib.convert(ptr);
@@ -97,6 +106,7 @@ export function parseDrawing(lib, consts, name, buffer) {
   };
   for (const k of ['USERI1', 'USERI2', 'USERI3', 'USERI4', 'USERI5', 'USERR1', 'USERR2', 'USERR3', 'USERR4', 'USERR5']) if (db.header?.[k] != null) out.header[k] = db.header[k]; // d2x/actrec: kullanıcı değişkenleri (src/sysvars.js)
   if (userInts) Object.assign(out.header, userInts);
+  for (const [k, v] of Object.entries(cmdVars)) { try { out.header[k] = SYSVARS.normalize(k, v); } catch { /* aralık dışı değer: varsayılan kullanılır */ } }
   const cycles = blockCycles(out.blocks);
   if (cycles.length) out.warnings = cycles.map((c) => ({ code: 'blockCycle', blocks: c })); // ana taraf uyarı gösterir
   return out;

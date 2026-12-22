@@ -328,6 +328,7 @@ export class Editor {
           this.app.message(t('Seçim döngüsü {i}/{n}: {type} ({layer})', { i: cands.indexOf(id) + 1, n: cands.length, type: this.doc.items.get(id).e.type, layer: this.doc.items.get(id).e.layer }));
         } else if (!d.shift && cands.length > 1) this.app.message(t('{length} nesne üst üste — sıradakini seçmek için aynı yere tekrar tıklayın', { length: cands.length }));
         this._lastClick = { sx, sy, id };
+        this.lastCrossing = null; // ESNET ön seçimi: tek tek seçilen nesne bütün taşınır
         if (!d.shift) this.sel.clear();
         const grp = id != null ? this.pickExpand?.([id]) || [id] : [];
         if (id != null) { if (d.shift && this.sel.has(id)) grp.forEach((x) => this.sel.delete(x)); else grp.forEach((x) => this.sel.add(x)); }
@@ -338,8 +339,8 @@ export class Editor {
         const crossing = sx < d.start[0];
         if (!d.shift) this.sel.clear();
         const hits = this.boxSelect([x0, y0, x1, y1], crossing);
-        this.lastCrossing = crossing ? { box: [x0, y0, x1, y1], ids: hits } : null; // ESNET ön seçimi
         for (const id of (hits.length && this.pickExpand?.(hits)) || hits) this.sel.add(id);
+        this.lastCrossing = crossing ? { box: [x0, y0, x1, y1], sel: new Map([...this.sel].map((id) => [id, this.doc.items.get(id)?.e])) } : null; // ESNET ön seçimi
       }
       this.selectionChanged();
     }
@@ -752,7 +753,16 @@ export class Editor {
     this.r.request();
   }
 
+  /** Seçimi üreten kesişen pencere [x0,y0,x1,y1]; seçim ya da seçili nesneler o zamandan beri değiştiyse null (ESNET) */
+  crossingOfSelection() {
+    const c = this.lastCrossing;
+    if (!c || !this.sel.size || c.sel.size !== this.sel.size) return null;
+    for (const id of this.sel) if (!c.sel.has(id) || c.sel.get(id) !== this.doc.items.get(id)?.e) return null;
+    return c.box;
+  }
+
   selectAll() {
+    this.lastCrossing = null;
     this.sel.clear();
     for (const [id, it] of this.doc.items) if (this.doc.isVisible(it) && !this.doc.isLocked(it)) this.sel.add(id);
     this.selectionChanged();
@@ -1062,6 +1072,7 @@ export class Editor {
     this.pendingCommand = null;
     this.drag = null;
     if (!silent) {
+      this.lastCrossing = null;
       if (this.sel.size) { this.sel.clear(); this.selectionChanged(); }
       this.measure = null;
       this.app.prompt(t('Komut:'));

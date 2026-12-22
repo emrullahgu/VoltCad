@@ -58,6 +58,9 @@ hdrVar('PELLIPSE', 'int', 0, t('ELİPS türü (0 gerçek elips, 1 polyline)'), {
 hdrVar('SPLINETYPE', 'int', 6, t('PEDIT Spline türü (5 ikinci derece, 6 üçüncü derece B-spline)'), { check: (n) => { if (n !== 5 && n !== 6) throw new Error(t('{name}: geçerli değerler {values}', { name: 'SPLINETYPE', values: '5, 6' })); } });
 hdrVar('SPLINESEGS', 'int', 8, t('PEDIT Spline: kontrol parçası başına doğru parçası sayısı'), { check: (n) => { if (!(n >= 1 && n <= 200)) throw new Error(t('SPLINESEGS 1–200 arası olmalı')); } });
 
+/** Yukarıdaki değişkenlerin adları: DXF/DWG başlığından geri okunur (src/parsecore.js) */
+export const DRAWING_HEADER_VARS = Object.values(SYSVARS.entries).filter((e) => e.dxf && !e.builtin && e.scope === 'drawing').map((e) => e.name);
+
 // ---- kullanıcı
 const reg = (name, def, values, desc) => SYSVARS.define(name, { type: 'int', scope: 'registry', init: def, values, desc });
 reg('OFFSETGAPTYPE', 0, [0, 1, 2], t('ÖTELE’de polyline köşe boşlukları (0 uzat, 1 yay, 2 pah)'));

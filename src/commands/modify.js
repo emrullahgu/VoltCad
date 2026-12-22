@@ -10,7 +10,7 @@ import { transformEntity } from '../document.js';
 import { freshIdentity } from '../dxfident.js';
 import { filletCurves, filletLines, chamferLines, cornerPolyline, breakEntity } from '../modify.js';
 import { lengthenEntity, alignMatrix } from '../modify2.js';
-import { dist, filletParallel, chamferD2, nearestPiece, breakAt, breakCurve, joinSmart, lengthOf, lengthenArcAngle, lengthenDynamic } from '../cmdgeom.js';
+import { dist, filletParallel, chamferD2, nearestPiece, breakAt, breakCurve, joinSmart, joinGroups, lengthOf, lengthenArcAngle, lengthenDynamic } from '../cmdgeom.js';
 import { D2R, msg, clearSel, showSel, distOpts, nonNeg, markOp, undoMark, undoLast, pickType, askObjects } from './util.js';
 
 const clone = (o) => structuredClone(o);
@@ -270,7 +270,7 @@ export function stretchTool(ed) {
   const title = t('ESNET');
   let tl, ids = [];
   const winOf = new Map(); // nesne → kendisini seçen (son) kesişen pencere
-  const preset = [...ed.sel], presetWin = ed.lastCrossing?.ids && preset.length && preset.every((id) => ed.lastCrossing.ids.includes(id)) ? [ed.lastCrossing.box] : [];
+  const preset = [...ed.sel], cw = ed.crossingOfSelection(), presetWin = cw ? [cw] : [];
   const move = (e, id, dx, dy) => {
     stretchEntity(e, winOf.get(id) || [-Infinity, -Infinity, Infinity, Infinity], dx, dy);
   };
@@ -345,14 +345,20 @@ export function joinTool(ed) {
   const TYPES = ['LINE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D'];
   const ok = (it) => TYPES.includes(it.e.type);
   let tl;
-  function run(ids) {
-    const r = joinSmart(ids.map((id) => ed.doc.items.get(id).e), Math.max(1e-6, ed.tol(1) * 1e-3));
-    if (!r) { msg(ed, t('Uç uca gelen nesne bulunamadı'), true); ed.finishTool(); return; }
-    const nid = newId(), used = r.used.map((k) => ids[k]);
-    ed.doc.commit(t('Birleştir ({joined})', { joined: used.length }), [...used.map((id) => ({ id, before: clone(ed.doc.items.get(id).e), after: null })), { id: nid, before: null, after: r.entity }]);
-    showSel(ed, [nid]);
-    ed.finishTool(tn('{n} nesne {type} olarak birleştirildi', used.length, { type: r.entity.type === 'LWPOLYLINE' ? 'POLYLINE' : r.entity.type }) + (r.leftover ? ' — ' + t('{leftover} nesne zincire bağlanmadı ve yerinde bırakıldı', { leftover: r.leftover }) : ''));
+  /** groups: [{entity, used}] — used, ids dizinleri; hepsi tek geri alma adımı */
+  function run(ids, groups) {
+    if (!groups.length) { msg(ed, t('Uç uca gelen nesne bulunamadı'), true); ed.finishTool(); return; }
+    const made = groups.map((g) => ({ id: newId(), before: null, after: g.entity })), used = groups.flatMap((g) => g.used.map((k) => ids[k])), left = ids.length - used.length;
+    ed.doc.commit(t('Birleştir ({joined})', { joined: used.length }), [...used.map((id) => ({ id, before: clone(ed.doc.items.get(id).e), after: null })), ...made]);
+    showSel(ed, made.map((c) => c.id));
+    const type = groups[0].entity.type === 'LWPOLYLINE' ? 'POLYLINE' : groups[0].entity.type;
+    ed.finishTool((groups.length > 1 ? tn('{n} nesne birleştirildi → {k} nesne', used.length, { k: groups.length }) : tn('{n} nesne {type} olarak birleştirildi', used.length, { type }))
+      + (left ? ' — ' + t('{leftover} nesne zincire bağlanmadı ve yerinde bırakıldı', { leftover: left }) : ''));
   }
+  const ents = (ids) => ids.map((id) => ed.doc.items.get(id).e), tol = () => Math.max(1e-6, ed.tol(1) * 1e-3);
+  /** Tek kaynak: sonuç kaynağı içermeli. Birlikte seçilenler: seçim sırasından bağımsız, bağlanabilen her grup birleşir */
+  const runSource = (ids) => run(ids, [joinSmart(ents(ids), tol())].filter(Boolean));
+  const runAll = (ids) => run(ids, joinGroups(ents(ids), tol()));
   function more(src) {
     const e = ed.doc.items.get(src).e, arc = e.type === 'ARC';
     askObjects(ed, tl, {
@@ -361,7 +367,7 @@ export function joinTool(ed) {
         const { startAngle, endAngle, ...rest } = clone(e); void startAngle; void endAngle; delete rest.handle;
         ed.doc.commit(t('Yayı kapat'), [{ id: src, before: clone(e), after: { ...rest, type: 'CIRCLE' } }]); clearSel(ed); ed.finishTool();
       },
-      onDone: (ids) => { const list = [src, ...ids.filter((id) => id !== src)]; if (list.length < 2) { msg(ed, t('Birleştirmek için en az iki çizgi/yay/polyline seçin'), true); ed.finishTool(); return; } run(list); },
+      onDone: (ids) => { const list = [src, ...ids.filter((id) => id !== src)]; if (list.length < 2) { msg(ed, t('Birleştirmek için en az iki çizgi/yay/polyline seçin'), true); ed.finishTool(); return; } runSource(list); },
     });
   }
   return promptTool(ed, {
@@ -372,7 +378,7 @@ export function joinTool(ed) {
       tl.pending = pre; prompt(ed, tl, t('Nesneleri seçin'), { title }); // editor.run → autoRun: istem beklemeden çalışır
     },
     /** Önceden seçili nesneler: istem yok, komut hemen çalışır */
-    autoRun() { if (!tl.pending) return; if (tl.pending.length) run(tl.pending); else { msg(ed, t('Birleştirmek için en az iki çizgi/yay/polyline seçin'), true); ed.finishTool(); } },
+    autoRun() { if (!tl.pending) return; if (tl.pending.length) runAll(tl.pending); else { msg(ed, t('Birleştirmek için en az iki çizgi/yay/polyline seçin'), true); ed.finishTool(); } },
   });
 }
 

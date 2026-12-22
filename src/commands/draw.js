@@ -17,8 +17,12 @@ import { D2R, XY, UP, msg, ucsA, distOpts, angOpts, nonNeg, markOp, undoMark, pi
 const TAU = Math.PI * 2;
 const CURVES = ['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D'];
 /** Son çizilen çizgi/yay/polyline ucu (LINE, ARC, PLINE ilk istemde Enter: buradan sürer) */
-const setLast = (ed, p, dir, arc = false) => { ed.app.lastSeg = { doc: ed.doc, p: [p[0], p[1]], dir, arc }; };
-const getLast = (ed) => (ed.app.lastSeg?.doc === ed.doc ? ed.app.lastSeg : null);
+const setLast = (ed, ids, p, dir, arc = false) => { ed.app.lastSeg = { ...markOp(ed.doc, ids), p: [p[0], p[1]], dir, arc }; };
+/** Genel U ile geri alınan nesnenin ucu geçersizdir: adımı yığında yoksa ve nesnesi de kalmadıysa sayılmaz */
+const getLast = (ed) => {
+  const L = ed.app.lastSeg;
+  return L?.doc === ed.doc && (L.doc.undoStack.includes(L.op) || L.ids.some((id) => L.doc.items.has(id))) ? L : null;
+};
 const noLast = (ed) => { msg(ed, t('Devam edilecek çizgi ya da yay yok'), true); return true; };
 
 // ==================== LINE ====================
@@ -42,7 +46,7 @@ export function lineTool(ed) {
     onPoint: add,
     onKeyword: (id) => {
       if (id === 'close') { add(tl.pts[0]); ed.finishTool(); return; }
-      if (tl.pts.length > 1) { const s = segs.pop(); if (s) undoMark(ed, s, t('Çizgi geri al')); }
+      if (tl.pts.length > 1) { const s = segs.pop(); if (s && undoMark(ed, s, t('Çizgi geri al'))) ed.app.lastSeg = s.prev; }
       tl.pts.pop();
       if (tl.pts.length) next(); else first();
     },
@@ -52,8 +56,8 @@ export function lineTool(ed) {
     if (tl.pts.length) {
       const a = tl.pts.at(-1);
       const ids = ed.doc.addEntities(t('Çizgi'), [{ type: 'LINE', ...ed.newEntityProps(), startPoint: XY(a), endPoint: XY(p) }]);
-      segs.push(markOp(ed.doc, ids));
-      setLast(ed, p, ang(a, p));
+      segs.push({ ...markOp(ed.doc, ids), prev: ed.app.lastSeg });
+      setLast(ed, ids, p, ang(a, p));
     }
     tl.pts.push(p);
     next();
@@ -80,8 +84,8 @@ export function plineTool(ed) {
   function write(closed) {
     const v = E.S.v;
     if (v.length < 2) return false;
-    doc0.addEntities('Polyline', [polyEntity(v, closed, ed.newEntityProps())]);
-    if (doc0 === ed.doc && !closed) { const p = v.at(-2), q = v.at(-1); setLast(ed, [q.x, q.y], endDir([p.x, p.y], [q.x, q.y], p.bulge), !!p.bulge); }
+    const ids = doc0.addEntities('Polyline', [polyEntity(v, closed, ed.newEntityProps())]);
+    if (doc0 === ed.doc && !closed) { const p = v.at(-2), q = v.at(-1); setLast(ed, ids, [q.x, q.y], endDir([p.x, p.y], [q.x, q.y], p.bulge), !!p.bulge); }
     return true;
   }
   function commit(closed) { const ok = write(closed); ed.finishTool(ok ? t('Polyline oluşturuldu') : ''); }
@@ -126,11 +130,14 @@ export function circleTool(ed) {
     title, keywords: [KW.diameter], inputKind: 'distance', points: true, positive: true, default: lastR(),
     onValue: (v) => make(tl.pts[0], v),
     onPoint: (p) => make(tl.pts[0], dist(tl.pts[0], p)),
-    onKeyword: () => prompt(ed, tl, t('Dairenin çapını belirtin'), {
-      title, inputKind: 'distance', points: true, positive: true, default: lastR() && lastR() * 2,
-      onValue: (v) => make(tl.pts[0], v / 2),
-      onPoint: (p) => make(tl.pts[0], dist(tl.pts[0], p) / 2),
-    }),
+    onKeyword: () => {
+      tl.mode = 'dia';
+      prompt(ed, tl, t('Dairenin çapını belirtin'), {
+        title, inputKind: 'distance', points: true, positive: true, default: lastR() && lastR() * 2,
+        onValue: (v) => make(tl.pts[0], v / 2),
+        onPoint: (p) => make(tl.pts[0], dist(tl.pts[0], p) / 2),
+      });
+    },
     // eski kısayol: "D20" / "Ç20" (çap) tek satırda
     onText: (s) => { const m = s.match(/^[DdÇç]\s*([\d.,]+)$/); return m ? make(tl.pts[0], +m[1].replace(',', '.') / 2) : false; },
   });
@@ -166,11 +173,12 @@ export function circleTool(ed) {
   }
   return promptTool(ed, {
     pts: [], mode: 'cr', tan: null,
-    base: () => (tl.mode === 'cr' ? tl.pts[0] : tl.pts.at(-1)),
+    base: () => (tl.mode === 'cr' || tl.mode === 'dia' ? tl.pts[0] : tl.pts.at(-1)),
     start(tt) { tl = tt; center(); },
     preview(ctx, r, c) {
       let cc = null, rad = 0;
       if (tl.mode === 'cr' && tl.pts.length) { cc = tl.pts[0]; rad = dist(cc, c); }
+      else if (tl.mode === 'dia') { cc = tl.pts[0]; rad = dist(cc, c) / 2; } // imlecin uzaklığı çaptır
       else if (tl.mode === '2p' && tl.pts.length === 1) { cc = mid(tl.pts[0], c); rad = dist(tl.pts[0], c) / 2; }
       else if (tl.mode === '3p' && tl.pts.length === 2) { const k = circum(tl.pts[0], tl.pts[1], c); if (k) { cc = [k[0], k[1]]; rad = k[2]; } }
       else if (tl.mode === '3p' && tl.pts.length === 1) linePath(ctx, r, [tl.pts[0], c]);
@@ -178,6 +186,7 @@ export function circleTool(ed) {
       const [x, y] = r.toScreen(cc[0], cc[1]);
       ctx.beginPath(); ctx.arc(x, y, rad * r.view.s, 0, TAU); ctx.stroke();
       if (tl.mode === 'cr') lenLabel(ctx, r, cc, c, ed, 'R=');
+      else if (tl.mode === 'dia') lenLabel(ctx, r, cc, c, ed, 'Ø=');
     },
   });
 }
@@ -191,7 +200,7 @@ export function arcTool(ed) {
   /** Başlangıç tl.s, r = {q: bitiş, b: bulge} → ARC ekle */
   function done(r) {
     const a = r?.b ? arcFromBulge(tl.s, r.q, r.b) : null;
-    if (a) { ed.doc.addEntities('Yay', [ent(a)]); setLast(ed, r.q, endDir(tl.s, r.q, r.b), true); }
+    if (a) { const ids = ed.doc.addEntities('Yay', [ent(a)]); setLast(ed, ids, r.q, endDir(tl.s, r.q, r.b), true); }
     ed.finishTool(a ? t('Yay: R={r}', { r: fmt(a.r) }) : t('Noktalar doğrusal, yay çizilemez'));
   }
   /** Nokta istemi: fn(p, ev) → {q, b}; önizleme aynı işlevle */
@@ -418,10 +427,13 @@ export function rectTool(ed) {
   function byArea(A) {
     const corner = o.fillet ? (4 - Math.PI) * o.fillet ** 2 : 2 * o.ch1 * o.ch2;
     prompt(ed, tl, t('Dikdörtgen boyutları neye göre hesaplansın'), { title, or: false, keywords: [KW.recLength, KW.width], default: 'length', inputKind: 'keyword', onKeyword: (id) => {
-      if (id === 'length') pos(t('Dikdörtgenin uzunluğunu girin'), o.len, (L) => { o.len = L; o.wid = (A + corner) / L; place(); });
-      else pos(t('Dikdörtgenin genişliğini girin'), o.wid, (W) => { o.wid = W; o.len = (A + corner) / W; place(); });
+      if (id === 'length') pos(t('Dikdörtgenin uzunluğunu girin'), o.len, (L) => { o.len = L; o.wid = (A + corner) / L; drawNow(); });
+      else pos(t('Dikdörtgenin genişliğini girin'), o.wid, (W) => { o.wid = W; o.len = (A + corner) / W; drawNow(); });
     } });
   }
+  /** Alan: AutoCAD köşe sormaz, dikdörtgen ilk köşeden +X/+Y yönünde (döndürülmüş eksenlerde) çizilir */
+  const drawNow = () => make(tl.pts[0], fromF(tl.pts[0], [o.len, o.wid]));
+  /** Boyutlar: dört olası konumdan biri gösterilir */
   function place() { tl.dim = true; prompt(ed, tl, t('Diğer köşe noktasını belirtin'), { title: ttl(), onPoint: (p) => make(tl.pts[0], dimCorner(p)) }); }
   // Dikdörtgen eksenleri: UCS + döndürme
   const frame = () => ucsA(ed) + o.rot * D2R;

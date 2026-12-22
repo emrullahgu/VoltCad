@@ -79,23 +79,27 @@ Hepsi komut satırına adı yazılarak ya da SETVAR ile okunur ve değiştirilir
 
 | Saklandığı yer | Değişkenler |
 |---|---|
-| Çizim (`.vcad` ve DXF başlığı) | FILLETRAD, CHAMFERA, CHAMFERB, CHAMFERC, CHAMFERD, PLINEWID, PDMODE, PDSIZE, MIRRTEXT, PELLIPSE, SPLINESEGS, SPLINETYPE |
+| Çizim (`.vcad` ve DXF/DWG başlığı) | FILLETRAD, CHAMFERA, CHAMFERB, CHAMFERC, CHAMFERD, PLINEWID, PDMODE, PDSIZE, MIRRTEXT, SPLINESEGS, SPLINETYPE |
+| Çizim (yalnız `.vcad`) | PELLIPSE (DXF başlığında karşılığı yok) |
 | Kullanıcı (uygulama kapansa da kalır) | OFFSETGAPTYPE, TRIMMODE, TRIMEXTENDMODE, EDGEMODE, PROJMODE, ARRAYTYPE, ARRAYASSOCIATIVITY, PEDITACCEPT |
 | Oturum | OFFSETDIST (eksi: Noktadan geçen), CIRCLERAD, POLYSIDES, CHAMMODE, COPYMODE, SPLMETHOD, SPLKNOTS, SPLDEGREE; son dönme açısı, ölçek çarpanı, yer değiştirme, DİKDÖRTGEN ayarları, LENGTHEN değerleri, dizi adetleri |
 | Salt okunur sonuç | AREA, PERIMETER, DISTANCE |
+
+Çizimde saklanan değişkenler DXF ve DWG açılırken dosyanın başlığından okunur. Geçersiz bir değer (ör. PDMODE 7) yok sayılır ve varsayılan kullanılır.
 
 PDMODE nokta görünümünü seçer: 0 nokta, 1 yok, 2 artı, 3 çarpı, 4 çizgi; 32 eklenirse daire, 64 eklenirse kare çizilir. VoltCAD'de 0 küçük bir artı olarak görünür (tek piksel seçilemeyecek kadar küçüktür).
 
 ## Farklar ve eksikler
 
-- **PLINE, PEDIT genişliği.** Parça başına değişen genişlik ekranda çizilir ve `.vcad`'de saklanır. DXF yazıcısı yalnız sabit genişliği yazar; değişen genişlik DXF'e aktarılmaz.
+- **PLINE, PEDIT genişliği.** Parça başına değişen genişlik ekranda çizilir ve `.vcad`'de saklanır. JOIN, BREAK, TRIM, FILLET, CHAMFER ve REVERSE genişlikleri korur; kesilen parçada genişlik orantılı bölünür. Birleşen polyline'ların hepsi aynı sabit genişlikteyse çizgi ve yaylar da o genişliği alır, değilse 0 kalır. DXF yazıcısı yalnız sabit genişliği yazar; değişen genişlik DXF'e aktarılmaz.
+- **RECTANG.** Area'da uzunluk ya da genişlik girilince dikdörtgen hemen çizilir: ilk köşeden +X/+Y yönünde, döndürme açısı varsa döndürülmüş eksenlerde. Köşe noktasını yalnız Dimensions sorar.
 - **ELLIPSE.** [Isocircle] yok. Yazılan yay açıları ilk gösterilen eksen ucundan ölçülür. Bu başlangıç yönü AutoCAD'le karşılaştırılmadı; nokta gösterilirse fark olmaz.
 - **SPLINE.** Teğet verilmeyen uçlar doğal uçtur (ikinci türev sıfır). AutoCAD uçta çok az farklı bir eğri çizebilir. toLerance, eğriyi tolerans içinde tutarak gereksiz ara noktaları atar.
 - **TRIM, EXTEND.** PROJMODE saklanır ama 2B çizimde etkisizdir. İki kipte de öteki kipin seçenekleri istemde görünmese de yazılabilir (Hızlı'da `F` Çit ve `E` kenar uzantısı).
 - **FILLET, CHAMFER.** Polyline'da tek köşe (komşu iki parça) ve tüm köşeler işlenir. Polyline ile ayrı bir çizgi arasında çalışmaz; yaylı köşeler atlanır.
 - **MIRROR.** MIRRTEXT 1 (aynadaki gibi ters yazı) desteklenmez. Değer saklanır, komut uyarır ve yazı okunur kalır.
 - **ARRAY.** Yol ve polar diziler ayrı nesnelerdir; ilişkili dizi yalnız dikdörtgendir. Levels, Z direction, Axis of rotation ve Expression yok. ARRAYPATH yolun tıklanan uca yakın ucundan başlar. Eski diyalog ARRAYRECTDLG komutunda ve Araçlar menüsündedir.
-- **JOIN.** SPLINE, ELLIPSE ve 3B polyline birleştirilmez.
+- **JOIN.** Birlikte seçilen nesnelerde seçim sırası önemsizdir: önce uç uca zincirler, sonra kalan eşdoğrusal çizgiler ve aynı çemberdeki yaylar kendi içinde birleşir (tek geri alma adımı). SPLINE, ELLIPSE ve 3B polyline birleştirilmez.
 - **PEDIT.** 3B polyline ve ağ düzenlenmez. SPLINETYPE 5 ve 6 (B-spline) var, 8 (Bezier) yok. Fit ve Spline'ın özgün köşeleri DXF'e yazılmaz; DXF'e eğrinin kendisi gider ve Decurve o dosyada geri dönemez.
 - **ALIGN.** Üçüncü nokta çifti yalnız 3B'de anlamlıdır; istem sorulur, nokta kabul edilmez.
 - **Seçim istemi.** Select objects isteminde W/C/F/ALL/P/L/R/A/U seçenekleri henüz yok (planda ayrı birim).
@@ -110,6 +114,7 @@ Tek satırlık kısayollar sürer: DAİRE'de `D20`, YUVARLA'da `R5`, PAH'ta `U5/
 | ELLIPSE | ilk nokta merkezdi | ilk nokta eksen ucudur; merkez için `C` ya da `M` |
 | POLYGON | varsayılan 6 kenar | varsayılan 4; yazılan yarıçapta alt kenar yataydır |
 | PEDIT | `T` ters çevir, `G5` genişlik | `R` ters çevir, `W` ya da `GE` sonra değer |
+| RECTANG | Alan'dan sonra köşe noktası sorulurdu | dikdörtgen hemen çizilir |
 | STRETCH | pencereden sonra Enter gerekmezdi | seçim Enter ile biter; birden çok pencere verilebilir |
 | ARRAYPATH | `A5`, `M10`, `E`, `R` | `I` (öğeler), `M` (yöntem), `R` satırlar |
 | TRIM, EXTEND | `E` kenar kipini değiştirirdi | `E` sonra `E` (Uzat) ya da `N` (uzatma) |

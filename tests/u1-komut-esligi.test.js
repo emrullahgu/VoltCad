@@ -207,9 +207,9 @@ test('RECTANG: Pah/Kot/Yuvarla/Kalınlık/Genişlik, Alan, Boyutlar, Döndürme 
   assert.equal(opts(r.prompt), 'Pah/Kot/Yuvarla/kaLınlık/Genişlik');
   r.go('E', '3', 'T', '2', '0,0');
   assert.match(r.prompt, /Kot=3, Kalınlık=2/); assert.equal(opts(r.prompt), 'Alan/Boyutlar/döndüRme');
-  r.go('A', '50', 'L', '10', '1,1').idle();
+  r.go('A', '50', 'L', '10').idle();
   let e = r.last(); assert.deepEqual(xy(e), [[0, 0], [10, 0], [10, 5], [0, 5]]); assert.equal(e.elevation, 3); assert.equal(e.thickness, 2);
-  r.go('REC', 'E', '0', 'T', '0', 'F', '1', '0,0', 'A', '100', '', '20', '1,1').idle();
+  r.go('REC', 'E', '0', 'T', '0', 'F', '1', '0,0', 'A', '100', '', '20').idle();
   nr(bulgePolyInfo(r.last().vertices, true).area, 100, 'yuvarlatılmış köşeler alana katılır');
   r.go('REC', 'F', '0', '0,0', 'R', '30');
   assert.match(r.prompt, /Döndürme=30°/);
@@ -390,7 +390,7 @@ test('STRETCH: kesişen pencere → Enter → baz/ikinci nokta; tek tek seçilen
   r.go('0,0', '3,0').idle();
   assert.deepEqual(xy(r.e(r.ids[0])), [[0, 0], [13, 0], [13, 5], [0, 5]]); np(r.e(r.ids[1]).startPoint, 23, 0); np(r.e(r.ids[1]).endPoint, 33, 0);
   r.ed.doc.undo(); assert.deepEqual(xy(r.e(r.ids[0]))[1], [10, 0], 'tek geri alma adımı');
-  r = rig(E()); r.sel(r.ids[0]); r.ed.lastCrossing = { box: [8, -1, 12, 6], ids: [r.ids[0]] };
+  r = rig(E()); r.sel(r.ids[0]); r.ed.lastCrossing = { box: [8, -1, 12, 6], sel: new Map([[r.ids[0], r.e(r.ids[0])]]) };
   r.go('S', '', '0,2').idle(); assert.deepEqual(xy(r.e(r.ids[0])), [[0, 0], [10, 2], [10, 7], [0, 5]], 'ön seçimdeki kesişen pencere');
 });
 

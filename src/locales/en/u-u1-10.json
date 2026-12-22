@@ -195,6 +195,10 @@
   "İlk kopma noktasını belirtin": "Specify first break point",
   "Daire tek noktadan koparılamaz": "A circle cannot be broken at a single point",
   "BİRLEŞTİR": "JOIN",
+  "{n} nesne birleştirildi → {k} nesne": {
+    "one": "{n} object joined → {k} objects",
+    "other": "{n} objects joined → {k} objects"
+  },
   "{n} nesne {type} olarak birleştirildi": {
     "one": "{n} object joined into {type}",
     "other": "{n} objects joined into {type}"

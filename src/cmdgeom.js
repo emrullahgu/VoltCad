@@ -355,6 +355,48 @@ export function joinSmart(ents, tol = 1e-6) {
   return { entity: r.entity, used: r.used, leftover: r.leftover };
 }
 
+/**
+ * JOIN, birden çok nesne birlikte seçildiğinde: seçim sırasından bağımsız gruplar. Önce uç uca bağlı zincirler, sonra kalan
+ * (ve zincirden çıkan) çizgiler arasında eşdoğrusal olanlar, yaylar arasında aynı çember üzerinde olanlar birleşir.
+ * Dönüş: [{entity, used:[dizin…]}] (yalnız en az iki nesnenin birleştiği gruplar)
+ */
+export function joinGroups(ents, tol = 1e-6) {
+  // uç noktası çakışan nesneler (ızgara karması + birleşim-bul)
+  const up = ents.map((_, i) => i), root = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  const cell = Math.max(tol, 1e-9) * 2, grid = new Map();
+  ents.forEach((e, i) => {
+    const P = piecesOf(e);
+    if (!P || P.closed || !P.pieces.length) return;
+    const F = P.pieces[0], Z = P.pieces.at(-1), on = (pc, a) => [pc.c[0] + pc.r * Math.cos(a), pc.c[1] + pc.r * Math.sin(a)];
+    for (const p of [F.k === 'L' ? F.a : on(F, F.a0), Z.k === 'L' ? Z.b : on(Z, Z.a0 + Z.sw)]) {
+      const x = Math.round(p[0] / cell), y = Math.round(p[1] / cell);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [j, q] of grid.get(`${x + a},${y + b}`) || []) if (dist(p, q) <= tol) up[root(i)] = root(j);
+      const k = `${x},${y}`; if (!grid.has(k)) grid.set(k, []); grid.get(k).push([i, p]);
+    }
+  });
+  const comps = new Map();
+  ents.forEach((_, i) => { const r = root(i); if (!comps.has(r)) comps.set(r, []); comps.get(r).push(i); });
+  let atoms = []; // {entity, used}
+  const join = (list) => { // list: atomlar → {entity, used} | null; birleşmeyenler atoms'ta kalır
+    while (list.length > 1) {
+      const r = joinSmart(list.map((a) => a.entity), tol);
+      if (!r) { atoms.push(list.shift()); continue; }
+      atoms.push({ entity: r.entity, used: r.used.flatMap((k) => list[k].used) });
+      const u = new Set(r.used); list = list.filter((_, k) => !u.has(k));
+    }
+    atoms.push(...list);
+  };
+  for (const c of comps.values()) join(c.map((i) => ({ entity: ents[i], used: [i] })));
+  const merge = (type, same) => {
+    let rest = atoms.filter((a) => a.entity.type === type);
+    atoms = atoms.filter((a) => a.entity.type !== type);
+    while (rest.length) { const f = rest[0], g = [f], o = []; for (const a of rest.slice(1)) (same(f.entity, a.entity) ? g : o).push(a); join(g); rest = o; }
+  };
+  merge('LINE', (e, f) => { const [a, b] = seg(e), L = dist(a, b); return L > 0 && seg(f).every((p) => Math.abs((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])) / L <= Math.max(tol, 1e-9 * L)); });
+  merge('ARC', (e, f) => dist([e.center.x, e.center.y], [f.center.x, f.center.y]) <= tol && Math.abs(e.radius - f.radius) <= tol);
+  return atoms.filter((a) => a.used.length > 1).sort((a, b) => Math.min(...a.used) - Math.min(...b.used));
+}
+
 /** Nesnenin uzunluğu ve (yayda) kapsanan açısı derece: {length, angle} */
 export function lengthOf(e) {
   const P = piecesOf(e);
