@@ -24,6 +24,9 @@
 
 export const SHX_LIMITS = Object.freeze({ maxBytes: 16 << 20, maxShapes: 70000, maxSteps: 200000, maxPoints: 60000, maxDepth: 10, maxStack: 32 });
 
+/** decodeShape önbelleğinde yazı tipi başına tutulan en çok nokta (≈ 2M nokta, birkaç on MB) */
+export const SHX_CACHE_POINTS = 2000000;
+
 export class ShxError extends Error {
   constructor(code, message) { super(message || code); this.code = code; this.name = 'ShxError'; }
 }
@@ -56,12 +59,16 @@ export function shxSignature(bytes) {
   return m ? { kind: m[1].toLowerCase(), version: m[2], start: end + 1 } : null;
 }
 
+const NAME_MAX = 255;
+
 /** Tanım baytı dizisi → {name, spec} (ad \0 ile biter; adsız tanımda ad boş) */
 function splitDef(def) {
   let z = def.indexOf(0);
   if (z < 0) z = -1;
+  // Ad uzunluğu sınırlı: hasım dosyada aynı uzun (sıfırsız) baytlara işaret eden binlerce dizin girdisi her seferinde
+  // 64 KB'lık dize kurdurmasın. Gerçek şekil adları kısadır (AutoCAD birkaç on karakter).
   let name = '';
-  for (let i = 0; i < z; i++) name += String.fromCharCode(def[i]);
+  for (let i = 0, n = Math.min(z, NAME_MAX); i < n; i++) name += String.fromCharCode(def[i]);
   return { name, spec: def.subarray(z + 1) };
 }
 
@@ -73,8 +80,12 @@ function splitDef(def) {
  */
 export function parseShx(input, opts = {}) {
   const L = { ...SHX_LIMITS, ...opts };
-  const u = toU8(input);
-  if (u.length > L.maxBytes) throw new ShxError('TOO_LARGE', 'file too large');
+  const src = toU8(input);
+  if (src.length > L.maxBytes) throw new ShxError('TOO_LARGE', 'file too large');
+  // Girdi bir kez kopyalanır; tanımlar bu kopyanın alt görünümleri (subarray) olarak saklanır. Tanım başına kopya
+  // yapılmaz: büyük yazı tipi dizininde girdiler aynı baytlara işaret edebilir (65535 × 64 KB ≈ 4 GB bellek saldırısı).
+  // Tutulan bellek her durumda dosya boyutuyla sınırlıdır; çağıranın tamponu sonradan değişse de yazı tipi etkilenmez.
+  const u = Uint8Array.prototype.slice.call(src); // Buffer.slice görünüm döndürür; her zaman gerçek kopya
   const sig = shxSignature(u);
   if (!sig) throw new ShxError('NOT_SHX', 'not an SHX file');
   const dv = new DataView(u.buffer, u.byteOffset, u.byteLength);
@@ -83,11 +94,11 @@ export function parseShx(input, opts = {}) {
   const u16 = () => { need(2); const v = dv.getUint16(p, true); p += 2; return v; };
   const u32 = () => { need(4); const v = dv.getUint32(p, true); p += 4; return v; };
   const font = { kind: sig.kind, version: sig.version, name: '', above: 0, below: 0, modes: 0, encoding: 0, width: 0, ranges: [], defs: new Map(), names: new Map(), isFont: false, cache: new Map() };
-  const put = (code, def) => {
-    const { name, spec } = splitDef(def);
+  const put = (code, def, split) => {
+    const { name, spec } = split || splitDef(def);
     if (code === 0) return info(name, spec);
     if (font.defs.size >= L.maxShapes) throw new ShxError('TOO_MANY', 'too many shapes');
-    font.defs.set(code, spec.slice());
+    font.defs.set(code, spec); // görünüm, kopya değil (yukarıdaki not)
     if (name) font.names.set(code, name);
   };
   const info = (name, spec) => {
@@ -118,9 +129,13 @@ export function parseShx(input, opts = {}) {
     for (let i = 0; i < nr; i++) font.ranges.push([u16(), u16()]);
     const idx = [];
     for (let i = 0; i < n; i++) { const code = u16(), len = u16(), off = u32(); if (len) idx.push([code, len, off]); }
+    const seen = new Map(); // aynı (ofset, uzunluk) tanımı bir kez ayrıştırılır (örtüşen dizin girdileri)
     for (const [code, len, off] of idx) {
       if (off + len > u.length) throw new ShxError('TRUNCATED', 'truncated SHX file');
-      put(code, u.subarray(off, off + len));
+      const k = off * 65536 + len;
+      let sp = seen.get(k);
+      if (!sp) { sp = splitDef(u.subarray(off, off + len)); seen.set(k, sp); }
+      put(code, null, sp);
     }
   }
   if (!font.above) font.above = 1; // yazı tipi bilgisi yok: şekil dosyası (birim ölçek)
@@ -162,7 +177,9 @@ export function decodeShape(font, code, opts = {}) {
   try { run(font, spec, st, 0, opts); } catch (e) { if (!(e instanceof ShxError)) throw e; /* sınır aşıldı: o ana kadar çizilen korunur */ }
   endPath(st);
   const g = { paths: st.paths, adv: [st.x, st.y] };
-  if (font.cache.size < 20000) font.cache.set(key, g);
+  // Önbellek bütçesi: glif sayısı ve toplam nokta sınırlı (hasım yazı tipi + çok sayıda farklı karakter belleği şişirmesin)
+  const pts = st.points;
+  if (font.cache.size < 20000 && (font.cachePts || 0) + pts <= SHX_CACHE_POINTS) { font.cache.set(key, g); font.cachePts = (font.cachePts || 0) + pts; }
   return g;
 }
 

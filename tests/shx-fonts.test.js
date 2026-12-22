@@ -104,6 +104,56 @@ test('güvenlik: kendine başvuran alt şekil, kesik dosya ve aşırı büyük t
   for (const code of junk.defs.keys()) { const r = decodeShape(junk, code); assert.ok(r && Array.isArray(r.paths)); }
 });
 
+/** Örtüşen dizinli hasım büyük yazı tipi: n girdi, hepsi aynı uzun (sıfır baytsız) tanıma işaret eder */
+function overlappingBigfont(n, len) {
+  const sig = Array.from('AutoCAD-86 bigfont 1.0\r\n\x1a', (c) => c.charCodeAt(0));
+  const head = sig.length + 6 + n * 8;
+  const buf = new Uint8Array(head + len); // düz Uint8Array (tarayıcı yolu: File.arrayBuffer / IndexedDB / IPC)
+  buf.set(sig);
+  const dv = new DataView(buf.buffer);
+  let p = sig.length;
+  dv.setUint16(p, 8, true); dv.setUint16(p + 2, n, true); dv.setUint16(p + 4, 0, true); p += 6;
+  for (let i = 0; i < n; i++) { dv.setUint16(p, i + 1, true); dv.setUint16(p + 2, len, true); dv.setUint32(p + 4, head, true); p += 8; }
+  buf.fill(0x41, head);
+  return buf;
+}
+
+test('güvenlik: örtüşen büyük yazı tipi dizini belleği dosya boyutunun üstüne çıkaramaz (tanımlar görünüm, kopya değil)', () => {
+  const bytes = overlappingBigfont(4000, 8000); // eski kodla ≈ 32 MB kopya; dosya ≈ 40 KB
+  const t0 = Date.now();
+  const f = parseShx(bytes);
+  assert.equal(f.defs.size, 4000);
+  const buffers = new Set();
+  let viewBytes = 0;
+  for (const spec of f.defs.values()) { buffers.add(spec.buffer); viewBytes += spec.byteLength; }
+  assert.equal(buffers.size, 1, 'bütün tanımlar tek bir kopyanın görünümü');
+  const [own] = buffers;
+  assert.ok(own.byteLength <= bytes.length, `tutulan bayt ${own.byteLength} ≤ dosya ${bytes.length}`);
+  assert.notEqual(own, bytes.buffer, 'çağıranın tamponu tutulmaz (gerçek kopya)');
+  assert.ok(viewBytes > 30e6, 'görünümlerin toplam boyu büyük — ama paylaşılan bellek');
+  // ad dizesi sınırlı (sıfırsız 8000 baytlık tanım adı ≤ 255 karakter) ve aynı tanım bir kez ayrıştırılır
+  assert.ok([...f.names.values()].every((nm) => nm.length <= 255));
+  assert.ok(Date.now() - t0 < 2000, 'hızlı');
+  // çağıranın tamponunu sonradan değiştirmek yazı tipini etkilemez
+  const before = f.defs.get(1)[0];
+  bytes.fill(0x42);
+  assert.equal(f.defs.get(1)[0], before);
+  // Node Buffer girdisi de kopyalanır (Buffer.slice görünüm döndürür)
+  const b2 = Buffer.from(overlappingBigfont(10, 100));
+  const f2 = parseShx(b2);
+  assert.notEqual(f2.defs.get(1).buffer, b2.buffer);
+});
+
+test('güvenlik: glif önbelleği toplam nokta bütçesiyle sınırlı', async () => {
+  const { SHX_CACHE_POINTS } = await import('../src/shx/parse.js');
+  const f = parseShx(encodeShx({ kind: 'shapes', above: 1, shapes: [{ code: 65, spec: [1, 9, ...Array(5000).fill([1, 1]).flat(), 0, 0] }] }));
+  f.cachePts = SHX_CACHE_POINTS - 10; // bütçe neredeyse dolu
+  const g = decodeShape(f, 65);
+  assert.ok(g.paths[0].length > 100);
+  assert.equal(f.cache.has(65), false, 'bütçeyi aşan glif önbelleğe girmez');
+  assert.deepEqual(decodeShape(f, 65), g, 'yine de doğru çizilir');
+});
+
 test('unifont: Unicode kodlar, iki baytlı alt şekil ve karakter eşlemesi', () => {
   const f = parseShx(encodeShx({ kind: 'unifont', name: 'uni', above: 8, below: 2, shapes: [
     { code: 0x67, name: 'g', spec: [1, 0x40, 2, 0x10] },
