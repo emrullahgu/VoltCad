@@ -20,12 +20,16 @@ export function readBody(req, maxBytes) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
+    let over = false;
+    const declared = Number(req.headers?.['content-length']);
+    if (Number.isFinite(declared) && declared > maxBytes) over = true;
     req.on('data', (c) => {
+      if (over) return; // kalan gövde belleğe alınmadan akıtılır; 413 yanıtı gönderilebilsin
       size += c.length;
-      if (size > maxBytes) { reject(new BillingError('E_TOO_LARGE', 'gövde çok büyük', { status: 413 })); req.destroy(); return; }
+      if (size > maxBytes) { over = true; chunks.length = 0; return; }
       chunks.push(c);
     });
-    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('end', () => (over ? reject(new BillingError('E_TOO_LARGE', 'gövde çok büyük', { status: 413 })) : resolve(Buffer.concat(chunks))));
     req.on('error', reject);
   });
 }
