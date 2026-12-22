@@ -2,7 +2,7 @@
 // Ayrıştırma ve çözümleme src/shx/*; burada yalnız kayıt, depolar ve diyaloglar. Ayrıntı: docs/features/shx-fonts.md
 import { registerCommand, registerAction, registerSysvar, registerLoadHook, registerInit, getSysvar, setSysvar, getHost } from '../ext-api.js';
 import { t, tn } from '../i18n.js';
-import { fontFor } from '../textltype.js';
+import { fontFor, ttfFamilyGuess } from '../textltype.js';
 import {
   registerShx, setFontAlt, setShxEnabled, setFontMap, getFontMap, getFontAlt, onShxChange, fontReport, loadedShx, hasShx,
   shxKey, ttfKey, BUILTIN_KEY,
@@ -91,7 +91,9 @@ function ttfFamilies(styles) {
     if (!st?.font || !/\.(ttf|ttc|otf|pfb)$/i.test(st.font)) continue;
     const k = ttfKey(st.font);
     if (m.has(k)) continue;
-    const fam = st.ttfFamily || fontFor(st.font).family.split(',')[0].replace(/['"]/g, '').trim();
+    const known = fontFor(st.font);
+    const guess = known.family.startsWith(`"${known.base}"`) ? ttfFamilyGuess(st.font)?.family : null;
+    const fam = st.ttfFamily || guess || known.family.split(',')[0].replace(/['"]/g, '').trim();
     m.set(k, fam || 'Arial');
   }
   return m;
@@ -107,7 +109,11 @@ registerLoadHook((db, doc) => {
   if (!HAS_DOM || !doc?.textStyles?.size) return;
   setTimeout(async () => {
     await ensureNeeded(doc);
-    const miss = report(doc).filter(isMissing);
+    // SHX dosyası hiç sağlanmamışsa (yükleme / klasör yok) yerleşik yazı tipi beklenen durumdur: yalnız TrueType ve büyük
+    // yazı tipi eksikleri bildirilir; kullanıcı SHX sağladıysa eksik SHX'ler de sayılır
+    let haveShx = loadedShx().length > 0;
+    if (!haveShx) { try { haveShx = (await stores().available()).length > 0; } catch { haveShx = false; } }
+    const miss = report(doc).filter((r) => isMissing(r) && (r.kind !== 'shx' || haveShx));
     if (!miss.length) return;
     const H = getHost();
     if (H?.modelDoc && H.modelDoc !== doc) return; // karşılaştırma / dış başvuru belgesi

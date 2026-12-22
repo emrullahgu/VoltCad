@@ -57,6 +57,30 @@ export function fontFor(file) {
   return { family: `"${base.replace(/"/g, '')}", ${DEFAULT_FONT}`, italic: false, kind: 'ttf', base };
 }
 
+// u2-9-shx-font: TrueType dosya adından aile adı tahmini ("OpenSans-SemiBoldItalic.ttf" → Open Sans, kalın, italik)
+const TTF_STYLE_RE = /^(regular|normal|book|roman|bold|italic|oblique|light|thin|hairline|medium|semibold|demibold|extrabold|ultrabold|heavy|black|extralight|ultralight|bolditalic|boldoblique|lightitalic|mediumitalic|semibolditalic|extrabolditalic|blackitalic|thinitalic|it|bd|bi|lt|md|rg)$/i;
+/**
+ * TrueType dosya adı → {family, bold, italic} ya da null (bilinen dosya adları fontFor tablosunda). Biçem son ekleri
+ * (-Bold, _Italic, -SemiBoldItalic …) atılır, deve hörgücü yazım sözcüklere ayrılır (LiberationMono → Liberation Mono).
+ */
+export function ttfFamilyGuess(file) {
+  const raw = String(file || '').trim().split(/[\\/]/).pop().replace(/\.(ttf|ttc|otf|pfb)$/i, '');
+  if (!raw) return null;
+  const parts = raw.split(/[-_]/);
+  let style = '';
+  while (parts.length > 1 && TTF_STYLE_RE.test(parts[parts.length - 1])) style = parts.pop() + style;
+  let fam = parts.join(' ').trim();
+  if (!fam) return null;
+  if (!/\s/.test(fam) && /[a-z][A-Z]/.test(fam)) {
+    // deve hörgücü: 3 harften kısa parçalar öncekiyle birleşir (DejaVuSans → DejaVu Sans)
+    const tok = fam.match(/[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])/g) || [fam];
+    const words = [];
+    for (const w of tok) { if (words.length && w.length < 3) words[words.length - 1] += w; else words.push(w); }
+    fam = words.join(' ');
+  }
+  return { family: fam, bold: /bold|black|heavy|bd|bi/i.test(style), italic: /italic|oblique|it$|bi/i.test(style) };
+}
+
 /** Yol ve büyük harf atılmış dosya adı */
 const baseName = (f) => String(f || '').trim().toLowerCase().split(/[\\/]/).pop();
 
@@ -113,6 +137,12 @@ export function textProps(t, styles, mtext = false) {
     if (st.bigFont) out.bx = baseName(st.bigFont).replace(/\.shx$/, '');
   } else if (font?.kind === 'ttf') {
     out.tf = baseName(st.font);
+    const g = !st.ttfFamily && font.family.startsWith(`"${font.base}"`) ? ttfFamilyGuess(st.font) : null; // bilinmeyen dosya adı
+    if (g && g.family.toLowerCase() !== font.base) {
+      out.ff = `"${g.family.replace(/["\\]/g, '')}", ${font.family}`;
+      if (g.italic) out.fi = true;
+      if (g.bold) out.fb = true;
+    }
     if (st.ttfFamily) {
       out.ff = `"${String(st.ttfFamily).replace(/["\\]/g, '')}", ${font.family}`;
       if (st.ttfFlags & 0x1000000) out.fi = true;

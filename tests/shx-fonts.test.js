@@ -15,7 +15,7 @@ import {
   mappedTtf, _resetShx, BUILTIN_KEY, shxKey, onShxChange,
 } from '../src/shx/registry.js';
 import { memoryShxStore, createShxLoader, validShxName } from '../src/shx/store.js';
-import { parseStyles, textProps } from '../src/textltype.js';
+import { parseStyles, textProps, ttfFamilyGuess } from '../src/textltype.js';
 import { scanDxfPass, styleFamilyX } from '../src/dxfpass.js';
 import { tess } from '../src/geometry.js';
 
@@ -325,4 +325,18 @@ test('Electron SHX klasörü deposu: yalnız seçili klasördeki .shx dosyaları
     const bad = await hub.call({}, 'shxfonts', 'read', { name: 5 });
     assert.equal(bad.ok, false);
   } finally { fs.rmSync(ud, { recursive: true, force: true }); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('TrueType aile adı tahmini: biçem son ekleri ve deve hörgücü; bilinmeyen dosyada CSS yığınının başına', () => {
+  assert.deepEqual(ttfFamilyGuess('C:\\Fonts\\OpenSans-SemiBoldItalic.ttf'), { family: 'Open Sans', bold: true, italic: true });
+  assert.deepEqual(ttfFamilyGuess('LiberationMono-Bold.ttf'), { family: 'Liberation Mono', bold: true, italic: false });
+  assert.equal(ttfFamilyGuess('DejaVuSans.ttf').family, 'DejaVu Sans');
+  assert.equal(ttfFamilyGuess('Roboto_Regular.otf').family, 'Roboto');
+  assert.equal(ttfFamilyGuess('OpenSansCondensed-Light.ttf').family, 'Open Sans Condensed');
+  assert.equal(ttfFamilyGuess(''), null);
+  const S = parseStyles([{ name: 'a', font: 'OpenSans-SemiBoldItalic.ttf' }, { name: 'b', font: 'arial.ttf' }, { name: 'c', font: 'Bahnschrift.ttf' }]);
+  const a = textProps({ styleName: 'a', textHeight: 1 }, S, true);
+  assert.match(a.ff, /^"Open Sans", "opensans-semibolditalic", /); assert.equal(a.fb, true); assert.equal(a.fi, true);
+  assert.equal(textProps({ styleName: 'b', textHeight: 1 }, S, true).ff, undefined, 'bilinen Arial değişmez');
+  assert.match(textProps({ styleName: 'c', textHeight: 1 }, S, true).ff, /^"bahnschrift", /, 'tek sözcük: eski davranış');
 });
