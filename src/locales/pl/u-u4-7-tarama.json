@@ -1,0 +1,15 @@
+{
+  "Kütüphane (ANSI / ISO / genel)": "Biblioteka (ANSI / ISO / ogólna)",
+  "Desenleri küçük resimlerle göster": "Pokaż wzory jako miniatury",
+  "Palet…": "Paleta…",
+  ".PAT uyumluluk uyarısı ({n}): {v}": {
+    "one": "Ostrzeżenie o zgodności .PAT ({n}): {v}",
+    "few": "Ostrzeżenia o zgodności .PAT ({n}): {v}",
+    "many": "Ostrzeżenia o zgodności .PAT ({n}): {v}",
+    "other": "Ostrzeżenia o zgodności .PAT ({n}): {v}"
+  },
+  "Yeni taramanın çizim sırası: 0 Yok, 1 En alta, 2 En üste, 3 Sınırın arkasına, 4 Sınırın önüne": "Kolejność rysowania nowego kreskowania: 0 Brak, 1 Na spód, 2 Na wierzch, 3 Za obwiednię, 4 Przed obwiednię",
+  "Tarama sınırı seçerken canlı önizleme (1) / kapalı (0)": "Podgląd na żywo podczas wybierania obwiedni kreskowania (1) / wył. (0)",
+  "ÖZELLİK EŞLE taramada desen orijinini de aktarır (1) / hedefin orijini korunur (0)": "UZGODNIJ WŁAŚCIWOŚCI przenosi także początek wzoru kreskowania (1) / zachowuje początek obiektu docelowego (0)",
+  "Desen adı (SOLID, _USER, ANSI31 …) <{v}>:": "Nazwa wzoru (SOLID, _USER, ANSI31 …) <{v}>:"
+}
