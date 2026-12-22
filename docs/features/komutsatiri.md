@@ -1,6 +1,6 @@
 # Komut satırı, klavye ve çizim yardımcıları (AutoCAD davranışı)
 
-Kod: `src/cmdkeys.js` (saf kararlar: Boşluk, F tuşları, Ortho/Polar, sağ tık) · `src/editor.js` (`resolveCommand`, ZOOM aracı, son komutu tekrarlama, `sysvarPrompt`, sağ tık) · `src/main.js` (komut satırı ve klavye) · `src/sysvars.js` (çizim yardımcısı değişkenleri) · `src/cmdengine.js` (betik kesme) · `src/geometry.js` (`polySnapPts`) · testler `tests/u1-hizli.test.js`. Plan: `docs/arastirma/2026-12-21-urunlesme-plani.md` §8.1 Ü1.1 ve Ü1.6.
+Kod: `src/cmdkeys.js` (saf kararlar: Boşluk, F tuşları, Ortho/Polar, sağ tık) · `src/editor.js` (`resolveCommand`, son komutu tekrarlama, `sysvarPrompt`, sağ tık) · `src/main.js` (komut satırı ve klavye) · `src/sysvars.js` (çizim yardımcısı değişkenleri) · `src/cmdengine.js` (betik kesme) · `src/geometry.js` (`polySnapPts`) · `src/cmdline/zoom.js` (ZOOM, -PAN) · testler `tests/u1-hizli.test.js`. Plan: `docs/arastirma/2026-12-21-urunlesme-plani.md` §8.1 Ü1.1 ve Ü1.6.
 
 AutoCAD kullanıcısı aynı tuşlara basınca aynı sonucu almalı. Bu sayfa, komut satırı ve klavyede AutoCAD ile aynı çalışan davranışları anlatır.
 
@@ -20,16 +20,18 @@ AutoCAD kullanıcısı aynı tuşlara basınca aynı sonucu almalı. Bu sayfa, k
 - **P / PAN / KAYDIR**: kaydırma. **ZE**: doğrudan tüm çizimi göster.
 
 ## ZOOM (Z) ve "Z ↵ E ↵"
-`Z` artık AutoCAD istemini açar:
+`Z` AutoCAD istemini açar (Ü1.3'ten beri seçenekler tıklanabilir):
 
-`YAKINLAŞTIR — Pencere köşesi belirtin, ölçek faktörü girin (nX veya nXP) ya da [Tümü(A)/Merkez(C)/Dinamik(D)/Kapsam(E)/Önceki(P)/Ölçek(S)/Pencere(W)/Nesne(O)] <gerçek zamanlı>:`
+`YAKINLAŞTIR — Pencere köşesini belirtin, ölçek çarpanı girin (nX veya nXP) veya [Tümü/Merkez/Dinamik/Kapsam/Önceki/öLçek/penceRe/Nesne] <gerçek zamanlı>:`
 
-- Bu yüzden **Z ↵ E ↵** artık **Kapsam** yapar. Eskiden ikinci E, ERASE olup seçili nesneleri siliyordu.
-- Seçenek harfleri AutoCAD'deki gibidir. Türkçe karşılıklar tam sözcük olarak yazılır: `TUMU`, `MERKEZ`, `KAPSAM`, `ONCEKI`, `OLCEK`, `PENCERE`, `NESNE`.
+- **Z ↵ E ↵** **Kapsam** yapar. Eskiden ikinci E, ERASE olup seçili nesneleri siliyordu.
+- AutoCAD harfleri her dilde çalışır: `A`, `C`, `D`, `E`, `P`, `S`, `W`, `O`. Türkçe kısaltmalar bunlarla çakışmaz: Tümü `T`, Merkez `M`, Kapsam `K`, Önceki `Ö`, öLçek `L`, penceRe `R`, Nesne `N`. Tam sözcükler de olur (`KAPSAM`, `ONCEKI`).
 - Tıklanan iki köşe pencere yakınlaştırmasıdır. `2X` geçerli görünüme göre büyütür. `2` tam görünüme göre büyütür. Virgüllü ondalık yalnız X ile yazılır (`0,5X`); `1,5` tek başına nokta (x,y) sayılır.
-- **Önceki (P)** son 10 ZOOM görünümünü geri alır. Model ve her pafta kendi listesini tutar. **Nesne (O)** seçili nesnelere yakınlaştırır. **Dinamik (D)** şimdilik Kapsam gibi çalışır.
-- **Merkez (C)** yükseklik isteminde virgüllü ondalık (`2,5`) kabul edilir.
-- Enter (gerçek zamanlı) istemi kapatır. Gerçek zamanlı yakınlaştırma tekerlek ve orta tuşla yapılır.
+- **Önceki** son 10 görünümü geri alır. Tekerlekle yakınlaştırma ve sürükleyerek kaydırma da kaydedilir. Model ve her pafta kendi listesini tutar.
+- **Nesne** seçili nesnelere yakınlaştırır. Seçim yoksa nesneler tıklanarak seçilir, Enter ile yakınlaşılır.
+- **Dinamik** geçerli görünüm büyüklüğünde bir kutu gösterir. Tıklanan nokta yeni görünümün merkezi olur.
+- **Merkez** yükseklik isteminde virgüllü ondalık (`2,5`) kabul edilir.
+- **Enter** gerçek zamanlı yakınlaştırmayı açar: yukarı sürükleyince yakınlaşır, aşağı sürükleyince uzaklaşır. Esc ya da Enter çıkar.
 
 ## İstem içinde komut adı
 Bir komut nokta beklerken komut adı yazmak (ör. ÇİZGİ'de `E`) etkin komutu iptal etmez ve başka komut çalıştırmaz. AutoCAD gibi "Nokta ya da seçenek anahtar sözcüğü gerekli." iletisi çıkar. Komut değiştirmek için önce **Esc**.
@@ -77,7 +79,6 @@ Yeni değişkenler:
 Tek bir yay parçası olan polylinede ara köşeler artık **END** verir. **MID**, düz parçada parçanın ortasını, yay parçasında yayın orta noktasını verir. Blok içindeki polylinede de aynı kural geçerlidir.
 
 ## Sınırlar
-- Bağlam menüleri, şeffaf komutlar (`'Z`) ve önekler (`_LINE`) sonraki birimlerde (Ü1.3, Ü1.9) gelecek.
+- Bağlam menüleri Ü1.9'da gelecek. Takma ad tablosu, önekler (`_LINE`, `.LINE`, `-LAYER`) ve şeffaf komutlar (`'Z`): [Komut takma adları ve şeffaf komutlar](pgp.md).
 - Tıklanabilir seçenekler ve AutoCAD biçimli istemler (Ü1.2): [Komut istemleri ve seçenekler](prompt-api.md).
-- ZOOM Dinamik ayrı bir görünüm kutusu açmaz.
-- ZOOM Önceki yalnız ZOOM ve ZE ile değişen görünümleri hatırlar; tekerlekle yakınlaştırma kaydedilmez.
+- ZOOM Dinamik'te kutu büyüklüğü değiştirilemez (AutoCAD'de tıklama kutuyu büyütme kipine geçirir).

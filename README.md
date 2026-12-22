@@ -95,6 +95,7 @@ Aşağıdaki modüller `src/ext/*.js` eklentileri olarak otomatik yüklenir (kay
 | 3B dışa aktarma: glTF/GLB, STL, OBJ, 3MF | `3DEXPORT` | [export3d](docs/features/export3d.md) |
 | Dosya kilidi ve dış değişiklik algılama (masaüstü) | otomatik | [checkout](docs/features/checkout.md) |
 | Polar izleme ve nesne yakalama izleme (OTRACK), PolarSnap, F9 yakalama / F7 ızgara (Ü1.8) | F10, F11, F9, F7, F8, `SNAP`, `GRID`, `ORTHO`, `POLARANG`, `POLARMODE` | [polar-otrack](docs/features/polar-otrack.md) |
+| acad.pgp takma ad tablosu (≈ 300 AutoCAD varsayılanı), ALIASEDIT, önekler (`_` `.` `-`), şeffaf komutlar (`'Z`, `'CAL`, `'LA`), ZOOM seçenekleri, -LAYER, UNITS, dosya komutları (Ü1.3) | `ALIASEDIT`, `REINIT`, `LA`, `-LA`, `PR`, `Z`, `-P`, `CAL`, `QC`, `UN`, `OPEN`, `QSAVE`, `SAVEAS`, `CLOSE`, `UNDEFINE` | [pgp](docs/features/pgp.md) |
 
 ## Dalga 2 modülleri
 
