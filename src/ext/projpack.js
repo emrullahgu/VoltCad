@@ -1,0 +1,228 @@
+// Tek tık proje dosyası (Ü8A): PROJEPAKET / PROJECTPACK. Çizim (DXF 2004 + kayıpsız .vcad), paftalar (PDF), elektrik hesap
+// raporu, rapor kitabı, aydınlatma ve GES raporları, metraj / keşif (CSV / XLSX), revizyon listesi ve eklentilerin eklediği
+// bölümleri (registerPackPart) tek ZIP'te ve / veya dizinli, yer imli birleşik PDF'te toplar.
+// Saf mantık: src/projpack.js, src/pdfmerge.js · Belge: docs/features/projpack.md
+// Paket çizimin kendisini içerdiği için (kayıt sayılır) inceleme modunda yasaktır. Hiçbir veri cihazdan çıkmaz.
+import { registerCommand, registerAction, registerMenuItem, registerExportItem, registerPackPart, registry, getHost, getSysvar } from '../ext-api.js';
+import { buildProjectPackage, PACK_SECTIONS } from '../projpack.js';
+import { writeDxf2004 } from '../dxf2004.js';
+import { encodeVcad } from '../vcadfile.js';
+import { plotPdfMulti, plotPdf } from '../pdf.js';
+import { PAPERS } from '../pdf.js';
+import { paperFor, layoutWindow } from '../reports.js';
+import { electricalReport } from '../elreport.js';
+import { projectBoq, boqCsv } from '../boq.js';
+import { costCsv, COST_NOTES } from '../boqcost.js';
+import { writeXlsx } from '../xlsx.js';
+import { revStateOf, reportEntry, buildRevisionPdf, revisionChangeRows, CHANGE_FIELDS } from '../revisions.js';
+import { toCsv } from '../xlsx.js';
+import { makeBook, selectedForms } from './reports.js';
+import { compute as costCompute } from './boqcost.js';
+import { currentModel as lightModel, makeReport as lightReport } from './lightreport.js';
+import { currentPvDesign, buildTrReport } from './pvelec.js';
+import { t, tOut, numLocale, getOutLang } from '../i18n.js';
+
+const H = () => getHost();
+const model = () => H()?.modelDoc || H()?.doc || null;
+const msg = (s, err = false) => { const h = H(); if (h?.app?.message) h.app.message(s, err); else h?.toast?.(s, err); };
+const baseName = () => String(H()?.app?.fileName || model()?.name || 'cizim').replace(/\.[^.]+$/, '').replace(/_rev$/i, '') || 'cizim';
+const PREF = 'voltcad.projpack';
+const hasPanels = (P) => !!P?.list?.some((p) => p?.circuits?.length);
+
+// ---------------------------------------------------------------- yerleşik bölümler
+registerPackPart({
+  key: 'dxf', label: t('Çizim — DXF 2004'), section: 'drawing', order: 10, defaultOn: true,
+  available: (ctx) => (ctx.doc?.items?.size ? true : t('çizim boş')),
+  build: async (ctx) => [{ name: `${ctx.base}.dxf`, data: writeDxf2004(ctx.doc), mime: 'application/dxf', title: tOut('Çizim (DXF 2004)') }],
+});
+registerPackPart({
+  key: 'vcad', label: t('Çizim — VoltCAD projesi (.vcad, kayıpsız; pano ve hesap verisi dahil)'), section: 'drawing', order: 11, defaultOn: true,
+  available: (ctx) => (typeof ctx.host?.vcadData === 'function' ? true : t('bu sürümde yok')),
+  build: async (ctx) => { const p = encodeVcad(ctx.host.vcadData()); return [{ name: `${ctx.base}.vcad`, data: p.data, mime: p.mime, title: tOut('VoltCAD projesi (.vcad)') }]; },
+});
+registerPackPart({
+  key: 'sheets', label: t('Paftalar — tüm paftalar tek PDF (paftasız çizimde model, sığdırılmış A3)'), section: 'sheets', order: 20, defaultOn: true,
+  available: (ctx) => (ctx.doc?.items?.size || ctx.doc?.layouts?.length ? true : t('çizim boş')),
+  build: async (ctx) => {
+    const md = ctx.doc, ls = md.layouts || [];
+    const unitMm = typeof ctx.host?.unitMm === 'function' ? ctx.host.unitMm() : 1;
+    let bytes;
+    if (ls.length) {
+      const pages = ls.map((L) => {
+        const pd = md.paperDoc(L);
+        const lim = layoutWindow(L, pd);
+        const pf = paperFor(lim[2] - lim[0], lim[3] - lim[1]);
+        const fits = (lim[2] - lim[0]) * unitMm <= PAPERS[pf.paper][0] + 0.5;
+        return { doc: pd, opts: { ...pf, window: lim, scaleN: fits ? 1 : null, margin: 0, noFrame: true, mono: false, lineMm: 0.25, useLw: true, layout: { viewports: L.viewports, modelDoc: md }, title: null } };
+      });
+      bytes = await plotPdfMulti(pages, ctx.meta.project || ctx.base);
+    } else {
+      const ext = md.extents(false) || [0, 0, 420, 297];
+      bytes = (await plotPdf(md, { paper: 'A3', landscape: (ext[2] - ext[0]) >= (ext[3] - ext[1]), window: ext, scaleN: null, margin: 10, mono: false, lineMm: 0.25, useLw: true, title: null })).bytes;
+    }
+    return [{ name: `${ctx.base}_paftalar.pdf`, data: bytes, mime: 'application/pdf', title: ls.length ? tOut('Paftalar ({n})', { n: ls.length }) : tOut('Model çizimi (sığdırılmış)') }];
+  },
+});
+registerPackPart({
+  key: 'elreport', label: t('Elektrik hesap raporu (pano cetvelleri, Ib / In / Iz / %e / Zs)'), section: 'calc', order: 30, defaultOn: true,
+  available: (ctx) => (hasPanels(ctx.project) ? true : t('pano projesi yok')),
+  build: async (ctx) => {
+    const P = ctx.project;
+    const meta = { ...(P.meta || {}), project: ctx.meta.project, location: ctx.meta.location, owner: ctx.meta.owner, author: ctx.meta.author, date: ctx.meta.date };
+    return [{ name: `${ctx.base}_hesap_raporu.pdf`, data: await electricalReport(P.list, meta, P.source), mime: 'application/pdf', title: tOut('Elektrik hesap raporu') }];
+  },
+});
+registerPackPart({
+  key: 'light', label: t('Aydınlatma hesap raporu'), section: 'calc', order: 35, defaultOn: true,
+  available: (ctx) => { try { return lightModel(ctx.host).rooms?.length ? true : t('aydınlatma hesabı yok'); } catch { return t('aydınlatma hesabı yok'); } },
+  build: async (ctx) => [{ name: `${ctx.base}_aydinlatma_raporu.pdf`, data: (await lightReport(ctx.host)).bytes, mime: 'application/pdf', title: tOut('Aydınlatma hesap raporu') }],
+});
+registerPackPart({
+  key: 'pv', label: t('GES (lisanssız) proje raporu'), section: 'calc', order: 36, defaultOn: true,
+  available: () => { try { return currentPvDesign() ? true : t('FV tasarımı yok'); } catch { return t('FV tasarımı yok'); } },
+  build: async (ctx) => [{ name: `${ctx.base}_ges_raporu.pdf`, data: (await buildTrReport()).bytes, mime: 'application/pdf', title: tOut('GES proje raporu') }],
+});
+registerPackPart({
+  key: 'book', label: t('Rapor kitabı (RAPORLAR şablonları)'), section: 'reports', order: 40, defaultOn: false,
+  available: () => { try { return selectedForms().length ? true : t('rapor şablonu yok'); } catch { return t('rapor şablonu yok'); } },
+  build: async (ctx) => [{ name: `${ctx.base}_raporlar.pdf`, data: (await makeBook(ctx.host, { drawings: false })).bytes, mime: 'application/pdf', title: tOut('Rapor kitabı') }],
+});
+registerPackPart({
+  key: 'boq', label: t('Metraj (CSV + XLSX) ve keşif / maliyet (CSV)'), section: 'boq', order: 50, defaultOn: true,
+  available: (ctx) => (hasPanels(ctx.project) || ctx.doc?.items?.size ? true : t('metraj kalemi yok')),
+  build: async (ctx) => {
+    const P = ctx.project || { list: [] };
+    const b = projectBoq(P.list || [], ctx.doc, P.source || null);
+    const out = [];
+    if (b.rows.length) {
+      out.push({ name: `${ctx.base}_metraj.csv`, data: boqCsv(b), mime: 'text/csv', title: tOut('Metraj özeti (CSV)') });
+      out.push({ name: `${ctx.base}_metraj.xlsx`, data: writeXlsx([{ name: tOut('Metraj'), rows: [[tOut('Grup'), tOut('Kalem'), tOut('Miktar'), tOut('Birim'), tOut('Not')], ...b.rows.map((r) => [r.grp, r.item, r.qty, r.unit, r.note || '']), [], ...b.notes.map((n) => [tOut('Not'), n])], freeze: true, autoFilter: true }], { title: tOut('Metraj') }), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', title: tOut('Metraj özeti (Excel)') });
+    }
+    try {
+      const { cost } = costCompute();
+      if (cost?.lines?.length) out.push({ name: `${ctx.base}_kesif_maliyet.csv`, data: costCsv(cost, { title: tOut('{name} — keşif / maliyet özeti ({v})', { name: ctx.meta.project || ctx.base, v: ctx.meta.date }), notes: COST_NOTES }), mime: 'text/csv', title: tOut('Keşif / maliyet özeti (CSV)') });
+    } catch (err) { ctx.warn(tOut('Keşif / maliyet hesaplanamadı: {m}', { m: err.message })); }
+    return out;
+  },
+});
+registerPackPart({
+  key: 'revisions', label: t('Revizyon listesi (CSV) ve son revizyonun değişiklik raporu (PDF)'), section: 'revisions', order: 60, defaultOn: true,
+  available: (ctx) => (ctx.revisions.length ? true : t('revizyon kaydı yok')),
+  build: async (ctx) => {
+    const list = revStateOf(ctx.doc).list;
+    const head = [tOut('Rev.'), tOut('Tarih'), tOut('Açıklama'), tOut('Hazırlayan'), tOut('Kontrol'), tOut('Onay')];
+    const out = [{ name: `${ctx.base}_revizyon_listesi.csv`, data: toCsv([head, ...ctx.revisions.map((r) => [r.rev, r.date, r.desc, r.by, r.checked, r.approved])]), mime: 'text/csv', title: tOut('Revizyon listesi (CSV)') }];
+    const ch = revisionChangeRows(list);
+    if (ch.length) out.push({ name: `${ctx.base}_revizyon_degisiklikleri.csv`, data: toCsv([CHANGE_FIELDS.map(([, l]) => l), ...ch.map((r) => CHANGE_FIELDS.map(([k]) => r[k] ?? ''))]), mime: 'text/csv', title: tOut('Revizyon değişiklikleri (CSV)') });
+    const last = list[list.length - 1];
+    if (last) out.push({ name: `${ctx.base}_revizyon_${last.rev}.pdf`, data: await buildRevisionPdf(last, { project: ctx.meta.project, file: ctx.host?.app?.fileName || '', history: ctx.revisions }), mime: 'application/pdf', title: tOut('Revizyon {rev} — değişiklik raporu', { rev: last.rev }) });
+    return out;
+  },
+});
+
+// ---------------------------------------------------------------- bağlam ve çalıştırma
+/** Paket bağlamı (meta: pano projesi bilgisi + son revizyon) */
+export function packContext(host = H()) {
+  const doc = host?.modelDoc || host?.doc || null;
+  const project = host?.project?.() || null;
+  const pm = project?.meta || {};
+  const revisions = doc ? revStateOf(doc).list.map(reportEntry) : [];
+  const last = revisions[revisions.length - 1];
+  const warnings = [];
+  return {
+    host, doc, project, revisions, warnings, warn: (s) => warnings.push(s),
+    base: baseName(),
+    meta: { project: pm.project || baseName(), location: pm.location || '', owner: pm.owner || '', author: pm.author || getSysvar('LOGINNAME', '') || '', date: pm.date || new Date().toLocaleDateString(numLocale(getOutLang())), revision: last ? `${last.rev}${last.date ? ' — ' + last.date : ''}` : '', note: '' },
+  };
+}
+/** Kayıtlı bölümler (sıralı) ve uygunluk */
+export function packParts(ctx) {
+  return [...(registry.packParts || [])].sort((a, b) => (a.order ?? 100) - (b.order ?? 100)).map((p) => {
+    let av;
+    try { av = p.available ? p.available(ctx) : true; } catch (err) { av = err.message; }
+    return { part: p, ok: av === true, reason: av === true ? '' : typeof av === 'string' ? av : t('kullanılamıyor') };
+  });
+}
+
+/**
+ * Paketi üretir (arayüzsüz; test ve ajan araçları için).
+ * @param {{keys?: string[], zip?: boolean, combined?: boolean, meta?: object}} o keys verilmezse uygun ve varsayılan açık bölümler
+ */
+export async function makePackage(o = {}, host = H()) {
+  const ctx = packContext(host);
+  Object.assign(ctx.meta, o.meta || {});
+  const parts = packParts(ctx).filter((x) => x.ok && (o.keys ? o.keys.includes(x.part.key) : x.part.defaultOn !== false));
+  const files = [];
+  for (const { part } of parts) {
+    try {
+      const fs = await part.build(ctx);
+      for (const f of fs || []) files.push({ ...f, section: part.section || f.section || 'other' });
+    } catch (err) { console.error(err); ctx.warn(tOut('{p}: üretilemedi ({m})', { p: part.label || part.key, m: err.message })); }
+  }
+  const r = await buildProjectPackage({ meta: ctx.meta, files, revisions: ctx.revisions, zip: o.zip !== false, combined: o.combined !== false });
+  r.warnings = [...ctx.warnings, ...r.warnings];
+  r.parts = parts.map((x) => x.part.key);
+  return r;
+}
+
+function loadPref() { try { return JSON.parse(globalThis.localStorage?.getItem(PREF) || 'null') || {}; } catch { return {}; } }
+function savePref(o) { try { globalThis.localStorage?.setItem(PREF, JSON.stringify(o)); } catch { /* yok say */ } }
+
+async function run() {
+  const h0 = H();
+  if (!h0?.openDlg || !model()) return;
+  const { h } = h0;
+  const ctx = packContext(h0);
+  const parts = packParts(ctx);
+  const pref = loadPref();
+  const sel = new Set(parts.filter((x) => x.ok && (pref.keys ? pref.keys.includes(x.part.key) : x.part.defaultOn !== false)).map((x) => x.part.key));
+  const choice = await h0.openDlg((f, resolve, close) => {
+    const M = { ...ctx.meta };
+    const inp = (k, ph = '') => h('input', { value: M[k] || '', placeholder: ph, oninput: (e) => { M[k] = e.target.value; } });
+    const out = h('select', {},
+      h('option', { value: 'both', selected: (pref.out || 'both') === 'both' }, t('ZIP (klasörlü) + içinde birleşik PDF')),
+      h('option', { value: 'zip', selected: pref.out === 'zip' }, t('Yalnız ZIP (klasörlü dosyalar)')),
+      h('option', { value: 'pdf', selected: pref.out === 'pdf' }, t('Yalnız birleşik PDF (dizinli, yer imli)')));
+    const secLabel = new Map(PACK_SECTIONS.map((s) => [s.key, s.label]));
+    const list = h('div', { style: 'max-height:38vh;overflow:auto' }, ...parts.map((x) => h('label', { class: 'chk', title: x.reason, style: x.ok ? '' : 'opacity:.55' },
+      h('input', { type: 'checkbox', checked: sel.has(x.part.key), disabled: !x.ok, onchange: (e) => { if (e.target.checked) sel.add(x.part.key); else sel.delete(x.part.key); } }),
+      `${t(secLabel.get(x.part.section) || 'Diğer')} · ${x.part.label}`, x.ok ? null : h('span', { class: 'muted' }, ` — ${x.reason}`))));
+    const ok = () => {
+      if (!sel.size) { msg(t('En az bir bölüm seçin'), true); return; }
+      resolve({ meta: M, out: out.value, keys: [...sel] }); close();
+    };
+    f.append(h('h2', {}, t('Tek tık proje dosyası (PROJEPAKET)')),
+      h('p', { class: 'muted' }, t('Çizim, paftalar, hesap raporları, metraj / keşif ve revizyon listesi düzenli klasörlerle tek pakette toplanır. Kapakta dosya dizini ve revizyon listesi, manifest.json\'da her dosyanın SHA-256 özeti bulunur. Dosyalar cihazınızda üretilir.')),
+      h('div', { class: 'prop-grid' },
+        h('label', {}, t('Proje adı')), inp('project'), h('label', {}, t('Yer / ada-parsel')), inp('location'), h('label', {}, t('Yapı sahibi / işveren')), inp('owner'),
+        h('label', {}, t('Hazırlayan')), inp('author', t('Ad Soyad, Elk. Müh., EMO sicil')), h('label', {}, t('Tarih')), inp('date'), h('label', {}, t('Son revizyon')), inp('revision'),
+        h('label', {}, t('Çıktı')), out),
+      h('h3', {}, t('Bölümler')), list,
+      h('p', { class: 'muted' }, t('Birleşik PDF PDF/A değildir. Onay ve imza süreçleri için ilgili kurumun istediği biçimi kontrol edin.')),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
+        h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Paketi oluştur'))));
+  });
+  if (!choice) return;
+  savePref({ keys: choice.keys, out: choice.out });
+  h0.busy?.(true, t('Proje dosyası hazırlanıyor…')); msg(t('Proje dosyası hazırlanıyor…'));
+  let r;
+  try {
+    r = await makePackage({ keys: choice.keys, meta: choice.meta, zip: choice.out !== 'pdf', combined: choice.out !== 'zip' }, h0);
+  } catch (err) { console.error(err); msg(t('Proje dosyası oluşturulamadı: {msg}', { msg: err.message }), true); return; } finally { h0.busy?.(false); }
+  try {
+    if (choice.out === 'pdf') {
+      if (!r.pdf) { msg(t('Birleştirilecek PDF yok'), true); return; }
+      await h0.saveBlob(r.pdfName, r.pdf, 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
+    } else await h0.saveBlob(r.zipName, r.zip, 'application/zip', [{ name: 'ZIP', extensions: ['zip'] }]);
+  } catch (err) { msg(t('Dosya yazılamadı: {msg}', { msg: err.message }), true); return; }
+  msg(t('Proje dosyası hazır: {n} dosya{p}', { n: r.rows.length, p: r.pdf ? t(', birleşik PDF {pages} sayfa', { pages: r.manifest.combinedPdf?.pages ?? '?' }) : '' }));
+  if (r.warnings.length) msg(r.warnings.join(' · '), true);
+}
+
+registerCommand(['PROJECTPACK', 'PROJEPAKET', 'PROJEDOSYASI', 'PROJEDOSYA', 'PROJEPAKETI', 'PROJEPAKETİ'], 'projpack');
+registerAction('projpack', () => { run().catch((err) => msg(err.message, true)); });
+registerMenuItem({ label: t('Tek tık proje dosyası (ZIP + dizinli PDF)…'), kbd: 'PROJEPAKET', run: () => getHost()?.editor.run('projpack') });
+registerExportItem({ label: t('Proje dosyası paketi (ZIP / birleşik PDF)…'), kbd: 'PROJEPAKET', run: () => getHost()?.editor.run('projpack') });
+
+export { run as _run };

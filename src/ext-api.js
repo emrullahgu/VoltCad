@@ -775,3 +775,16 @@ export function filePlatform() { return registry.filePlatform || null; }
 //   promptTool(ed, {start(tool), preview?, base?, cancel?…}) → onPoint/onValue/finish geçerli isteme giden araç
 //   matchKeyword(input, keywords) → ortak seçenek ayrıştırıcı (AutoCAD kısaltması/önek + Türkçe + takma ad + _evrensel)
 export { prompt as toolPrompt, promptTool, matchKeyword, readInput, makeSpec } from './prompt.js';
+
+// --- Ürünleşme Ü8A: tek tık proje dosyası (PROJEPAKET) ---
+// Paket bölümü sağlayıcıları (src/projpack.js saf mantık, src/ext/projpack.js arayüz; docs/features/projpack.md).
+//   registerPackPart({key, label, section: 'drawing'|'sheets'|'calc'|'reports'|'boq'|'revisions'|'other', order?,
+//       defaultOn?: boolean, available(ctx) → true | false | 'neden metni', build(ctx) → Promise<[{name, data, mime?, title?}]>})
+//   ctx = {host, doc (model), project (pano projesi), meta: {project, location, owner, author, date, revision}, revisions}
+//   Aynı key ile ikinci kayıt öncekinin yerine geçer (ör. ön kontrol / revizyon etki raporu birimi kendi bölümünü ekler).
+registry.packParts = [];
+export function registerPackPart(p) {
+  if (!p || !p.key || typeof p.build !== 'function') return;
+  const i = registry.packParts.findIndex((x) => x.key === p.key);
+  if (i >= 0) registry.packParts[i] = p; else registry.packParts.push(p);
+}
