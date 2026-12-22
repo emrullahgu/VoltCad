@@ -322,6 +322,7 @@ export async function requireAcceptance(context, { order = null, live = false, i
       resolve({ ok: true });
       close();
     });
+    upd(); // zorunlu metin kalmadıysa (yalnız isteğe bağlı rızalar) düğme baştan etkindir
     widen(f);
     appendAll(f,
       h('h2', {}, checkout ? t('Satın almadan önce') : t('Hesap açmadan önce')),

@@ -147,6 +147,11 @@ test('hesap: açık rıza maddesinin metni kutunun yanında; metin bağlantılar
   assert.ok(checked); assert.equal(r.ok, true);
   assert.deepEqual(r.proof.consents.map((c) => [c.id, c.granted]), [['acik-riza#yurtdisi-aktarim', true]]);
   assert.equal(r.proof.withdrawalWaiver, undefined);
+  // ikinci kez: zorunlu metinler güncel, yalnız verilmemiş rıza sorulur; kutuya dokunmadan devam edilebilir
+  script = (f) => { assert.equal(boxes(f).length, 1); const ok = button(f, /Onayla/); assert.equal(ok.disabled, false); ok.fire('click'); };
+  const again = await legal.requireAcceptance('signup');
+  assert.equal(again.ok, true);
+  assert.equal(again.proof.docs.length, 2);
 });
 
 test('çeviri arayüzü: bağlayıcı Türkçe metin gösterilir ve özeti kaydedilir; canlıda Türkçe asıl da hazır olmalı', async () => {
