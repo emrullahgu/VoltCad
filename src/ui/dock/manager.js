@@ -40,7 +40,7 @@ export function createDock(o) {
   let L = M.normalizeLayout(o.load(), { known, rtl });
   let on = false, saveT = 0, sizes = null;
   let clean = false, hideAll = false;
-  const cleanShow = new Set(); // temiz ekranda sonradan açılan yığınlar
+  const shown = new Set(); // temiz ekranda / tüm paletler gizliyken açılan paletler (yığın taşınsa da görünür kalır)
   let fly = null; // {sid, by} kayarak açılan şerit yığını
   let unrolled = null; // başlığından açılmış otomatik gizli / küçük yüzen yığın
   let front = null;
@@ -135,6 +135,8 @@ export function createDock(o) {
       e.querySelectorAll(':scope > .dock-rs').forEach((x) => x.remove());
       if (!isFly) Object.assign(e.style, { left: '', top: '', width: '', height: '', right: '', bottom: '', flexGrow: String(s.weight) });
     }
+    const grip = e.querySelector(':scope > .dock-split');
+    if (isFly && grip?._z !== zone) { grip?.remove(); e.append(splitter(zone, () => stackEls.get(s.id)?.[M.isVertical(zone) ? 'offsetWidth' : 'offsetHeight'] || L.zones[zone].size)); } else if (!isFly) grip?.remove();
     const key = JSON.stringify([s.tabs, s.active, s.mode, !!zone]);
     if (e._.key === key) return e;
     e._.key = key;
@@ -157,9 +159,12 @@ export function createDock(o) {
   function syncFront() { for (const s of L.floats) stackEls.get(s.id)?.classList.toggle('front', s.id === front); }
 
   // ------------------------------------------------------------------ eşitleme
-  function hides(s) { return !cleanShow.has(s.id) && (hideAll || (clean && !s.tabs.includes(CMD))); }
+  const kept = (s) => s.tabs.some((p) => shown.has(p));
+  function hides(s) { return !kept(s) && (hideAll || (clean && !s.tabs.includes(CMD))); }
+  /** Sabit yerindeki komut satırı gizli mi */
+  const homeHidden = () => hideAll && !shown.has(CMD);
   /** Yığın bölgede yer kaplıyor mu (sabit ve gizlenmemiş) */
-  function inFlow(s, z) { return s.mode === 'pin' && (!L.zones[z].hidden || cleanShow.has(s.id)) && !hides(s); }
+  function inFlow(s, z) { return s.mode === 'pin' && (!L.zones[z].hidden || kept(s)) && !hides(s); }
   /** Yalnız gerekiyorsa taşır; kaydırma konumu ve odak korunur */
   function move(node, parent, before = null) {
     if (node.parentNode === parent && node.nextSibling === before) return;
@@ -174,7 +179,7 @@ export function createDock(o) {
 
   function sync({ force = null } = {}) {
     if (!on) return;
-    const shown = [];
+    const up = [];
     const alive = new Set(M.allStacks(L).map((s) => s.id));
     if (fly) { const f = M.findStack(L, fly.sid); if (!f?.zone || f.stack.mode === 'pin' || hides(f.stack)) fly = null; }
     // bölgeler
@@ -182,7 +187,7 @@ export function createDock(o) {
       const flow = L.zones[z].stacks.filter((s) => inFlow(s, z));
       zones[z].hidden = !flow.length;
       const want = [];
-      flow.forEach((s, i) => { if (i) want.push(pairSplit(z, flow[i - 1].id, s.id)); want.push(paintStack(s, z)); shown.push(s); });
+      flow.forEach((s, i) => { if (i) want.push(pairSplit(z, flow[i - 1].id, s.id)); want.push(paintStack(s, z)); up.push(s); });
       const edge = zones[z].firstElementChild;
       for (const c of [...zones[z].children]) if (c !== edge && !want.includes(c)) { if (c._) park(c); c.remove(); }
       want.forEach((n, i) => { const cur = zones[z].children[i + 1] ?? null; if (cur !== n) move(n, zones[z], cur); });
@@ -190,16 +195,16 @@ export function createDock(o) {
     }
     // kayan yığın
     for (const e of ws.querySelectorAll(':scope > .dock-stack')) if (e.dataset.sid !== fly?.sid) { park(e); e.remove(); }
-    if (fly) { const f = M.findStack(L, fly.sid), e = paintStack(f.stack, f.zone, true); if (e.parentNode !== ws) ws.append(e); shown.push(f.stack); }
+    if (fly) { const f = M.findStack(L, fly.sid), e = paintStack(f.stack, f.zone, true); if (e.parentNode !== ws) ws.append(e); up.push(f.stack); }
     // yüzenler
     const fl = L.floats.filter((s) => !hides(s)), feet = fl.map((s) => paintStack(s, null));
     for (const c of [...floats.children]) if (!feet.includes(c)) { park(c); c.remove(); }
     feet.forEach((e) => { if (e.parentNode !== floats) floats.append(e); });
     syncFront();
-    for (const s of fl) if (!stackEls.get(s.id).classList.contains('rolled')) shown.push(s);
+    for (const s of fl) if (!stackEls.get(s.id).classList.contains('rolled')) up.push(s);
     // gövdeler
     const now = new Set(), placed = new Set();
-    for (const s of shown) {
+    for (const s of up) {
       now.add(s.active);
       const host = stackEls.get(s.id)._.body;
       for (const pid of s.tabs) { placed.add(pid); const b = bodyOf(pid); if (b && b.parentNode !== host) move(b, host); }
@@ -219,6 +224,7 @@ export function createDock(o) {
     const fresh = [...now].filter((p) => !visible.has(p) || p === force);
     visible = now;
     for (const p of fresh) { if (p === CMD) fillLog(); else o.render(p); }
+    bodyOf('x-modules')?._mark?.(); // açık / raydaki işaretleri
   }
 
   function syncCmd() {
@@ -227,7 +233,7 @@ export function createDock(o) {
     // paleti gizliyse (küçük, otomatik gizli, tüm paletler gizli) de yazılan kaybolmasın: form park yerinde görünmez → alta alınır
     const buried = docked && cmdBody.classList.contains('hidden');
     if (buried) move(form, bottom, bottom.firstChild);
-    document.body.classList.toggle('cmd-closed', !f || buried || hideAll);
+    document.body.classList.toggle('cmd-closed', !f || buried || (!docked && homeHidden()));
     const r = docked && !buried ? cmdBody.getBoundingClientRect() : null;
     form.classList.toggle('ac-down', !!r && r.bottom < 330);
   }
@@ -249,7 +255,9 @@ export function createDock(o) {
     sizes = M.zoneSizes(L, { w, h }, (z) => !zones[z].hidden);
     for (const z of M.ZONES) zones[z].style[M.isVertical(z) ? 'width' : 'height'] = sizes[z] + 'px';
     if (!fly) return;
-    const f = M.findStack(L, fly.sid), e = stackEls.get(fly.sid), sr = strips[f.zone].getBoundingClientRect(), wr = ws.getBoundingClientRect();
+    const f = M.findStack(L, fly.sid), e = stackEls.get(fly.sid), wr = ws.getBoundingClientRect();
+    let sr = strips[f.zone].getBoundingClientRect();
+    if (!sr.width) { const x = f.zone === 'right' ? wr.right : wr.left, y = f.zone === 'bottom' ? wr.bottom : wr.top; sr = { left: x, right: x, top: y, bottom: y, width: wr.width }; } // temiz ekranda şerit yok: pencere kenarı
     const v = M.isVertical(f.zone), px = Math.min(L.zones[f.zone].size, (v ? w : h) - 40) + 'px';
     const st = { left: '', top: '', right: '', bottom: '', width: '', height: '', flexGrow: '' };
     if (v) { st.top = '0'; st.bottom = '0'; st.width = px; if (f.zone === 'left') st.left = sr.right - wr.left + 'px'; else st.right = wr.right - sr.left + 'px'; } else { st.left = sr.left - wr.left + 'px'; st.width = sr.width + 'px'; st.height = px; if (f.zone === 'top') st.top = sr.bottom - wr.top + 'px'; else st.bottom = wr.bottom - sr.top + 'px'; }
@@ -289,6 +297,7 @@ export function createDock(o) {
   /** İçinde yazılıyor ya da menü / diyalog açık: kapanmaz */
   function busyIn(e) {
     const a = document.activeElement;
+    if (e.querySelector(':scope > .dock-split.drag')) return true;
     return (a && e.contains(a) && a.matches('input, select, textarea, [contenteditable]')) || !!document.querySelector('.vc-cm, #dlg[open]');
   }
   /** İmleç yığından ayrıldı: otomatik gizliyse gecikmeyle kapanır */
@@ -415,14 +424,16 @@ export function createDock(o) {
   }
 
   // ------------------------------------------------------------------ ayırıcılar ve boyutlandırma
-  function splitter(z) {
+  /** Bölge kenarı; kayarak açılan yığının tuvale bakan kenarında da kullanılır (base: o anki ölçü) */
+  function splitter(z, base = () => sizes[z]) {
     const v = M.isVertical(z), sg = z === 'left' || z === 'top' ? 1 : -1;
     const s = el('div', { class: 'dock-split edge ' + (v ? 'v' : 'h'), role: 'separator', tabindex: '0', 'aria-orientation': v ? 'vertical' : 'horizontal', 'aria-label': t('Bölge boyutu (ok tuşları)') });
+    s._z = z; s.dataset.zone = z;
     const set = (px) => { M.setZoneSize(L, z, px); layoutSizes(); };
-    s.addEventListener('pointerdown', (e) => { if (e.button) return; const base = sizes[z]; trackPointer(e, (dx, dy) => set(base + sg * (v ? dx : dy)), save); });
+    s.addEventListener('pointerdown', (e) => { if (e.button) return; const b0 = base(); trackPointer(e, (dx, dy) => set(b0 + sg * (v ? dx : dy)), save); });
     s.addEventListener('keydown', (e) => {
       const d = v ? { ArrowLeft: -1, ArrowRight: 1 }[e.key] : { ArrowUp: -1, ArrowDown: 1 }[e.key];
-      if (d) { e.preventDefault(); set(sizes[z] + sg * d * 16); save(); }
+      if (d) { e.preventDefault(); set(base() + sg * d * 16); save(); }
     });
     s.addEventListener('dblclick', () => { set(M.DEFAULT_SIZE[z]); save(); });
     return s;
@@ -457,13 +468,12 @@ export function createDock(o) {
   function flush() { clearTimeout(saveT); saveT = 0; o.save(L); }
   function save() { clearTimeout(saveT); saveT = setTimeout(flush, 250); }
   function commit() { sync(); save(); }
-  function isOpen(pid) { return M.findPalette(L, pid)?.where === 'home' ? !hideAll : visible.has(pid); }
+  function isOpen(pid) { return M.findPalette(L, pid)?.where === 'home' ? !homeHidden() : visible.has(pid); }
   function open(pid, { focus = false } = {}) {
     if (!known.has(pid)) return false;
-    hideAll = false;
     const { sid } = M.openPalette(L, pid, { side });
     const f = sid ? M.findStack(L, sid) : null;
-    if (clean && sid) cleanShow.add(sid);
+    if (clean || hideAll) for (const p of f ? f.stack.tabs : [pid]) shown.add(p); // yalnız istenen açılır, ötekiler gizli kalır (AutoCAD)
     if (f && f.stack.mode !== 'pin') { if (f.zone) fly = { sid, by: 'click' }; else unrolled = sid; }
     if (f && !f.zone) front = sid;
     sync({ force: pid }); save();
@@ -472,6 +482,7 @@ export function createDock(o) {
   }
   function close(pid) {
     if (!M.closePalette(L, pid)) return false;
+    shown.delete(pid);
     commit();
     if (pid === CMD) o.toast(t('Komut satırı gizlendi. Yeniden göstermek için {key} ya da COMMANDLINE.', { key: M.shortcutLabel(CMD, { web: o.web }) }));
     return true;
@@ -485,9 +496,10 @@ export function createDock(o) {
     if (unrolled === sid) unrolled = null;
     commit();
   }
-  function setHideAll(v) { hideAll = !!v; cleanShow.clear(); fly = null; unrolled = null; sync(); }
+  function setHideAll(v) { hideAll = !!v; shown.clear(); fly = null; unrolled = null; sync(); }
+  /** Dar düzende (sökülüyken) de çağrılır: durum tek yerde tutulur, yeniden takılınca geçerli olur */
   function setClean(v) {
-    clean = !!v; cleanShow.clear(); fly = null; unrolled = null;
+    clean = !!v; shown.clear(); fly = null; unrolled = null;
     document.body.classList.toggle('clean-screen', clean);
     sync();
   }
@@ -499,7 +511,7 @@ export function createDock(o) {
     Z.hidden = !Z.hidden;
     commit();
   }
-  function reset() { L = M.defaultLayout({ rtl }); fly = null; unrolled = null; hideAll = false; if (clean) setClean(false); commit(); }
+  function reset() { L = M.defaultLayout({ rtl }); fly = null; unrolled = null; hideAll = false; shown.clear(); if (clean) setClean(false); commit(); }
 
   // ------------------------------------------------------------------ takma / sökme (≤ 900 px: main.js + touchui dar düzeni)
   function mount() {
@@ -523,6 +535,7 @@ export function createDock(o) {
     for (const s of Object.values(strips)) s._key = null;
     for (const e of [...Object.values(zones), ...Object.values(strips), rail, floats]) e.remove();
     if (form.parentNode !== bottom) move(form, bottom, bottom.firstChild);
+    cmdBody.classList.add('hidden'); // dar çekmecenin sekmesi değil
     form.classList.remove('ac-down');
     document.body.classList.remove('dock-on', 'cmd-closed');
     o.narrow(last);

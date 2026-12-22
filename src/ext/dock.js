@@ -45,11 +45,12 @@ registerTab({
 registerTab({
   key: 'quickcalc', label: t('Hızlı hesap'),
   render: (el) => renderQuickCalc(el, {
-    apply: (v) => { // etkin komut istem bekliyorsa ona girdi olur; yoksa komut satırına yazılır (AutoCAD)
-      const ed = getHost()?.editor;
-      if (ed?.tool) { ed.input(v); ed.canvas?.focus?.(); return; }
+    apply: (v) => { // yalnız yazılır, gönderilmez: süren komuta da kullanıcı Enter'la verir (AutoCAD "Paste value to command line")
       const i = document.getElementById('cmdInput');
-      if (i) { i.value = v; i.focus(); }
+      if (!i) return;
+      i.focus();
+      i.setRangeText(v, i.selectionStart, i.selectionEnd, 'end'); // imlecin yerine ("@" yazılmışsa korunur)
+      i.dispatchEvent(new Event('input', { bubbles: true }));
     },
   }),
 });
@@ -59,7 +60,7 @@ const need = (fn) => () => { if (D?.on) fn(D); else toast(t('Paletler dar ekrand
 const def = (names, id, fn) => { registerCommand(names, id); registerAction(id, fn); };
 const isClean = () => HAS_DOM && document.body.classList.contains('clean-screen');
 const setClean = (v) => {
-  if (D?.on) D.setClean(v); else if (HAS_DOM) document.body.classList.toggle('clean-screen', v);
+  if (D) D.setClean(v); else if (HAS_DOM) document.body.classList.toggle('clean-screen', v);
   if (v) toast(t('Temiz ekran açık. Çıkmak için Ctrl+0 ya da CLEANSCREENOFF.'));
 };
 def(['CLEANSCREENON'], 'cleanscreenon', () => setClean(true));
@@ -116,7 +117,7 @@ function mount({ render }) {
     load: () => { try { return JSON.parse(localStorage.getItem(DOCK_KEY) || 'null'); } catch { return null; } },
     save: (L) => { try { localStorage.setItem(DOCK_KEY, JSON.stringify(L)); } catch { /* yok say */ } },
     cmdLines: () => cmdline.state().lines, openHistory: () => cmdline.openHistory(),
-    narrow: (pid) => A.showTab(pid),
+    narrow: (pid) => { A.showTab(pid); document.getElementById('panel').classList.remove('open'); }, // sekme seçilir, çekmece kendiliğinden açılmaz
   });
   D.fit();
   cmdline.onLine = (l) => D.onCmdLine(l);

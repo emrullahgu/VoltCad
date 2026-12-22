@@ -1,6 +1,6 @@
 # Paletler: yapıştırma, yüzdürme, otomatik gizleme (dock) ve Modüller
 
-Kod: `src/ui/dock/model.js` (saf: yerleşim, bırakma hedefleri, kısayollar) · `src/ui/dock/manager.js` (DOM) · `src/ui/dock/drag.js` (sürükleme) · `src/ui/dock/palettes.js` (palet kataloğu, gruplar, arama) · `src/ui/dock/views.js` (Modüller, Hızlı hesap) · `src/ui/dock/dock.css` · `src/ext/dock.js` (komutlar, kısayollar, sistem değişkenleri) · testler `tests/u5-dock.test.js`. Plan: `docs/arastirma/2026-12-21-urunlesme-plani.md` §5 ve §8.1 Ü5.1.
+Kod: `src/ui/dock/model.js` (saf: yerleşim, bırakma hedefleri, kısayollar) · `src/ui/dock/manager.js` (DOM) · `src/ui/dock/drag.js` (sürükleme) · `src/ui/dock/palettes.js` (palet kataloğu, gruplar, arama) · `src/ui/dock/views.js` (Modüller, Hızlı hesap) · `src/ui/dock/dock.css` · `src/ext/dock.js` (komutlar, kısayollar, sistem değişkenleri) · testler `tests/u5-dock.test.js`, `tests/u5-dock-dom.test.js`. Plan: `docs/arastirma/2026-12-21-urunlesme-plani.md` §5 ve §8.1 Ü5.1.
 
 Bütün paneller AutoCAD'deki gibi palettir: Katmanlar, Özellikler, araç paletleri, bloklar, dış referanslar, hesap modülleri ve komut satırı.
 
@@ -31,7 +31,9 @@ Bütün paletler gruplu ve aramalı bir listededir: çizim paletleri, elektrik h
 | — | Küçült: şeride iner, yalnız tıklayınca açılır | Yalnız başlık kalır |
 | × | Etkin paleti kapatır; yeniden açılınca son yerine döner | aynı |
 
-Şeritten açılan palette yazı yazılıyorsa palet kapanmaz; dışarı tıklamak kapatır.
+Şeritten açılan palette yazı yazılıyorsa palet kapanmaz; dışarı tıklamak kapatır. Tuvale bakan kenarından boyutlandırılır.
+
+Bir yığının bütün paletleri kapatılıp yeniden açılırsa aynı yerde, aynı sekme sırasıyla ve aynı kiple (sabit, otomatik gizli, küçük) yine tek yığında toplanır.
 
 ### Kısayollar ve komutlar
 
@@ -45,7 +47,9 @@ Bütün paletler gruplu ve aramalı bir listededir: çizim paletleri, elektrik h
 | Ctrl+9 (Alt+9) | Komut satırı | `COMMANDLINE`, `COMMANDLINEHIDE` |
 | Ctrl+Shift+H | Tüm paletleri gizle / göster | `HIDEPALETTES`, `SHOWPALETTES` |
 
-Kısayollar süren komutu kesmez. Tarayıcılar Ctrl+1…9'u sekme geçişine ayırdığından web'de Alt+rakam kullanın.
+Tüm paletler gizliyken açılan palet tek başına görünür (`Ctrl+9`: yalnız komut satırı); ötekiler `SHOWPALETTES` ya da Ctrl+Shift+H ile döner. Temiz ekranda da böyledir.
+
+Kısayollar süren komutu kesmez; tablodaki komutlar şeffaf da çalışır (`'HIDEPALETTES`). Bu tuşlar `KISAYOL` ile başka işe atanamaz (Alt+rakam yalnız tarayıcıda ayrılmıştır). Tarayıcılar Ctrl+1…9'u sekme geçişine ayırdığından web'de Alt+rakam kullanın.
 
 `PALETDUZENI` (`DOCKRESET`) varsayılan düzeni yükler; `LAYERCLOSE` Katmanlar'ı kapatır.
 
@@ -57,7 +61,7 @@ Soldaki ⋮⋮ tutamağıyla sürüklenir; yüzen ya da yapışık durumda komut
 
 ### Hızlı hesap
 
-Kipsiz palettir. Enter hesaplar ve geçmişe ekler. **Komut satırına yapıştır** sonucu süren komuta girdi olarak verir; komut yoksa komut satırına yazar.
+Kipsiz palettir. Enter hesaplar ve geçmişe ekler. **Komut satırına yapıştır** sonucu komut satırında imlecin yerine yazar, göndermez; süren komuta vermek için Enter'a basın.
 
 ### Kalıcılık
 

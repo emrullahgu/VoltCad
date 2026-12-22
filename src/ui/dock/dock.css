@@ -42,6 +42,9 @@ body.dock-on .canvas-wrap { grid-area: cv; isolation: isolate; }
 .dock-split.h { height: 6px; left: 0; right: 0; cursor: row-resize; }
 .dock-zone[data-zone="left"] > .dock-split.edge { right: -4px; } .dock-zone[data-zone="right"] > .dock-split.edge { left: -4px; }
 .dock-zone[data-zone="top"] > .dock-split.edge { bottom: -4px; } .dock-zone[data-zone="bottom"] > .dock-split.edge { top: -4px; }
+/* kayarak açılan yığının tuvale bakan kenarı */
+.dock-stack.fly > .dock-split[data-zone="left"] { right: -4px; } .dock-stack.fly > .dock-split[data-zone="right"] { left: -4px; }
+.dock-stack.fly > .dock-split[data-zone="top"] { bottom: -4px; } .dock-stack.fly > .dock-split[data-zone="bottom"] { top: -4px; }
 .dock-split.pair { position: relative; flex: none; background: var(--line); }
 .dock-split.pair.h { height: 4px; } .dock-split.pair.v { width: 4px; top: auto; bottom: auto; }
 

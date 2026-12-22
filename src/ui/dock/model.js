@@ -22,6 +22,7 @@ const clamp = (v, lo, hi) => Math.min(Math.max(lo, hi), Math.max(lo, v));
 const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const strs = (a) => (Array.isArray(a) ? [...new Set(a.filter((x) => typeof x === 'string' && x))] : []);
 
+const SID = /^s\d{1,6}$/;
 const emptyZones = () => Object.fromEntries(ZONES.map((z) => [z, { size: DEFAULT_SIZE[z], hidden: false, stacks: [] }]));
 
 /** Yeni yığın kimliği (yerleşimde kullanılmayan en küçük numara) */
@@ -75,7 +76,7 @@ export function normalizeLayout(raw, { known = null, rtl = false } = {}) {
     const tabs = strs(s.tabs).filter((p) => ok(p) && !seen.has(p));
     if (!tabs.length) return null;
     tabs.forEach((p) => seen.add(p));
-    let id = typeof s.id === 'string' && /^s\d{1,6}$/.test(s.id) && !ids.has(s.id) ? s.id : null;
+    let id = typeof s.id === 'string' && SID.test(s.id) && !ids.has(s.id) ? s.id : null;
     if (!id) { let n = 1; while (ids.has('s' + n)) n++; id = 's' + n; }
     ids.add(id);
     const o = { id, tabs, active: tabs.includes(s.active) ? s.active : tabs[0], mode: MODES.includes(s.mode) ? s.mode : 'pin', weight: clamp(num(s.weight, 1), 0.05, 20) };
@@ -95,7 +96,7 @@ export function normalizeLayout(raw, { known = null, rtl = false } = {}) {
     const o = {};
     if (l.home) o.home = p === HOME_ID;
     if (ZONES.includes(l.zone)) { o.zone = l.zone; o.index = Math.max(0, num(l.index, 0) | 0); }
-    if (typeof l.sid === 'string') o.sid = l.sid;
+    if (typeof l.sid === 'string' && SID.test(l.sid)) o.sid = l.sid;
     if (Number.isFinite(l.tab)) o.tab = Math.max(0, l.tab | 0);
     if (l.rect) o.rect = normRect(l.rect);
     if (MODES.includes(l.mode)) o.mode = l.mode;
@@ -142,12 +143,21 @@ export function detach(L, pid, { remember = true } = {}) {
     return f;
   }
   const s = f.stack;
-  if (remember) L.last[pid] = f.where === 'zone' ? { zone: f.zone, index: f.index, sid: s.id, tab: f.tab, mode: s.mode } : { rect: { ...s.rect }, sid: s.id, tab: f.tab, mode: s.mode };
+  if (remember) {
+    // tab: kapatılmış kardeşler de sayılarak ilk sıra (yığın hangi sırayla kapatılıp açılırsa açılsın sekme sırası korunur)
+    const gone = new Set(closedTabs(L, s.id));
+    let tab = 0;
+    for (let left = f.tab; gone.has(tab) || left > 0; tab++) if (!gone.has(tab)) left--;
+    const at = { sid: s.id, tab, mode: s.mode };
+    L.last[pid] = f.where === 'zone' ? { zone: f.zone, index: f.index, ...at } : { rect: { ...s.rect }, ...at };
+  }
   s.tabs.splice(f.tab, 1);
   if (s.active === pid) s.active = s.tabs[Math.min(f.tab, s.tabs.length - 1)] ?? null;
   if (!s.tabs.length) (f.zone ? L.zones[f.zone].stacks : L.floats).splice(f.index, 1);
   return f;
 }
+/** Yığından kapatılmış paletlerin sekme sıraları */
+const closedTabs = (L, sid) => Object.values(L.last).filter((l) => l.sid === sid && Number.isFinite(l.tab)).map((l) => l.tab);
 export function closePalette(L, pid) { return !!detach(L, pid); }
 
 /**
@@ -228,12 +238,17 @@ export function openPalette(L, pid, { side = 'right' } = {}) {
   }
   const l = L.last[pid];
   if (l?.home || (!l && pid === HOME_ID)) { place(L, [pid], { type: 'home' }); return { sid: null, opened: true }; }
-  if (l?.sid && findStack(L, l.sid)) { const sid = place(L, [pid], { type: 'tab', sid: l.sid, index: l.tab }); unhide(L, sid); return { sid, opened: true }; }
-  if (l?.rect) { const sid = place(L, [pid], { type: 'float', rect: l.rect }); return { sid, opened: true }; }
-  if (l?.zone) {
-    const sid = place(L, [pid], { type: 'zone', zone: l.zone, index: l.index });
-    if (l.mode && l.mode !== 'pin') findStack(L, sid).stack.mode = l.mode;
+  if (l?.sid && findStack(L, l.sid)) {
+    const index = l.tab == null ? undefined : Math.max(0, l.tab - closedTabs(L, l.sid).filter((n) => n < l.tab).length);
+    const sid = place(L, [pid], { type: 'tab', sid: l.sid, index });
+    unhide(L, sid);
     return { sid, opened: true };
+  }
+  if (l?.rect || l?.zone) { // yığın kalmamış: eski yerinde, eski kimliği ve kipiyle yeniden kurulur; öteki kapalı sekmeleri de ona döner
+    const s = findStack(L, place(L, [pid], l.rect ? { type: 'float', rect: l.rect } : { type: 'zone', zone: l.zone, index: l.index })).stack;
+    if (l.sid) s.id = l.sid;
+    if (l.mode) s.mode = l.mode;
+    return { sid: s.id, opened: true };
   }
   const base = L.zones[side].stacks.find((s) => s.mode === 'pin');
   const sid = place(L, [pid], base ? { type: 'tab', sid: base.id } : { type: 'zone', zone: side });

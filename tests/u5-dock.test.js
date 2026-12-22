@@ -89,6 +89,31 @@ test('kapatılan palet son yerine açılır: sekme sırası, bölge (yığın si
   sane(L);
 });
 
+test('yığının tamamı kapatılıp açılınca yine tek yığında, aynı sekme sırasında toplanır (yapışık ve yüzen)', () => {
+  const T = ['layers', 'props', 'x-modules'];
+  for (const float of [false, true]) for (const off of [T, [...T].reverse(), ['props', 'layers', 'x-modules']]) for (const on of [T, [...T].reverse(), ['props', 'x-modules', 'layers']]) {
+    let L = M.defaultLayout();
+    if (float) M.place(L, T, { type: 'float', rect: { x: 10, y: 20, w: 300, h: 300 } });
+    off.forEach((p) => M.closePalette(L, p));
+    assert.equal(M.allStacks(L).length, 0);
+    M.openPalette(L, 'lisp'); M.place(L, ['lisp'], { type: 'zone', zone: 'left' }); // araya başka yığın girer
+    L = M.normalizeLayout(JSON.parse(JSON.stringify(L))); // yeniden başlatma
+    on.forEach((p) => M.openPalette(L, p));
+    assert.deepEqual((float ? L.floats : L.zones.right.stacks).map((s) => s.tabs), [T], `${off} / ${on}`);
+    sane(L);
+  }
+});
+
+test('otomatik gizli / küçük yüzen yığın kapatılıp açılınca kipini korur', () => {
+  for (const mode of ['auto', 'min']) {
+    const L = M.defaultLayout();
+    M.setMode(L, M.place(L, ['layers', 'props'], { type: 'float', rect: { x: 10, y: 20, w: 300, h: 300 } }), mode);
+    M.closePalette(L, 'layers'); M.closePalette(L, 'props');
+    M.openPalette(L, 'props'); M.openPalette(L, 'layers');
+    assert.deepEqual(L.floats.map((s) => [s.tabs, s.mode]), [[['layers', 'props'], mode]]);
+  }
+});
+
 test('normalizeLayout: gidiş-dönüş, bozuk / bilinmeyen / yinelenen kayıt', () => {
   const known = new Set(['layers', 'props', 'calc', 'cmd']);
   const L = M.defaultLayout();
@@ -214,6 +239,14 @@ test('Modüller: kayıtlı her sekme bir grupta ve simgeli; arama Türkçe harf 
   assert.deepEqual(g.at(-1).items.map((p) => p.id), ['x-yeni']);
   assert.equal(g.flatMap((x) => x.items).length, cat.size - 1); // Modüller kendini listelemez
   for (const p of RAIL) assert.ok(cat.has(p));
+});
+
+test('palet komutları şeffaftır (kısayolları gibi komut sürerken de çalışır)', async () => {
+  const { registry } = await import('../src/ext-api.js');
+  const { isTransparentName } = await import('../src/cmdline/transparent.js');
+  await import('../src/ext/dock.js'); await import('../src/ext/cmdwrap.js'); await import('../src/ext/palettes.js');
+  for (const c of ['CLEANSCREENON', 'CLEANSCREENOFF', 'TEMIZEKRAN', 'COMMANDLINE', 'COMMANDLINEHIDE', 'HIDEPALETTES', 'SHOWPALETTES', 'PROPERTIESCLOSE', 'LAYERCLOSE',
+    'TOOLPALETTESCLOSE', 'ADCCLOSE', 'QCCLOSE', 'MODULLER', 'PALETDUZENI', 'TOOLPALETTES', 'ADCENTER']) assert.ok(isTransparentName(registry.commands[c]), c);
 });
 
 test('komutlar kayıtlı; dock yokken (Node) hata vermez; durum değişkenleri salt okunur', async () => {

@@ -35,18 +35,29 @@ export function renderModules(box, o) {
     });
     box._fill = () => {
       const o2 = box._o;
-      const row = (p) => el('div', { class: 'dk-mod-row' + (o2.isOpen(p.id) ? ' on' : '') },
+      const row = (p) => el('div', { class: 'dk-mod-row' },
         el('button', { type: 'button', class: 'dk-mod', 'data-pid': p.id, icon: p.id, title: p.label, onclick: () => o2.open(p.id) }, el('span', { class: 'l' }, p.label), p.cmd ? el('kbd', {}, p.cmd) : null),
-        o2.canPin ? el('button', { type: 'button', class: 'dk-star' + (o2.isPinned(p.id) ? ' on' : ''), icon: 'star', 'aria-pressed': String(o2.isPinned(p.id)), title: o2.isPinned(p.id) ? t('Raydan kaldır') : t('Raya sabitle'), 'aria-label': `${o2.isPinned(p.id) ? t('Raydan kaldır') : t('Raya sabitle')}: ${p.label}`, onclick: () => { o2.togglePin(p.id); box._fill(); } }) : null);
+        o2.canPin ? el('button', { type: 'button', class: 'dk-star', icon: 'star', onclick: () => { o2.togglePin(p.id); box._mark(); } }) : null);
       const found = filterCatalog(o2.catalog, q.value);
       const searching = !!q.value.trim();
       const list = box.querySelector('.dk-mod-list');
-      if (searching) { list.replaceChildren(...(found.length ? found.map(row) : [el('p', { class: 'muted' }, t('Eşleşen modül yok'))])); return; }
+      if (searching) { list.replaceChildren(...(found.length ? found.map(row) : [el('p', { class: 'muted' }, t('Eşleşen modül yok'))])); box._mark(); return; }
       list.replaceChildren(...groupCatalog(found).map((g) => {
         const det = el('details', { class: 'dk-mod-group', open: !o2.closedGroups().includes(g.id) }, el('summary', {}, g.label, el('span', { class: 'n' }, String(g.items.length))), ...g.items.map(row));
         det.addEventListener('toggle', () => o2.setGroup(g.id, det.open));
         return det;
       }));
+      box._mark();
+    };
+    // açık / raya sabitli işaretleri yerinde güncellenir (liste yeniden kurulmaz: odak ve kaydırma korunur); dock her eşitlemede çağırır
+    box._mark = () => {
+      for (const r of box.querySelectorAll('.dk-mod-row')) {
+        const [b, star] = r.children, id = b.dataset.pid, pin = box._o.isPinned(id), lb = pin ? t('Raydan kaldır') : t('Raya sabitle');
+        r.classList.toggle('on', box._o.isOpen(id));
+        if (!star) continue;
+        star.classList.toggle('on', pin); star.title = lb;
+        star.setAttribute('aria-pressed', String(pin)); star.setAttribute('aria-label', `${lb}: ${b.title}`);
+      }
     };
   }
   box._o = o;
@@ -54,7 +65,7 @@ export function renderModules(box, o) {
 }
 
 const calc = { hist: [] };
-/** Hızlı hesap paleti: ifade, sonuç geçmişi, sonucu komut satırına / etkin komuta uygulama. apply(metin) → void */
+/** Hızlı hesap paleti: ifade, sonuç geçmişi, sonucu komut satırına yapıştırma. apply(metin) → void */
 export function renderQuickCalc(box, { apply }) {
   if (box.querySelector('.dk-qc')) return;
   const inp = el('input', { class: 'dk-qc', dir: 'ltr', spellcheck: 'false', autocomplete: 'off', 'aria-label': t('İfade'), placeholder: '2*(3+4)  ·  sqrt(2)  ·  [10,20]+[5,0]' });
