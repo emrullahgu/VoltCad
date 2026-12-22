@@ -195,7 +195,7 @@
   "Çizimde blok tanımı yok.": "図面にブロック定義がありません。",
   "Blok düzenleyici: {name}": "ブロック エディタ: {name}",
   "BLOK DÜZENLEYİCİ \"{name}\" açık{how} — olağan araçlarla düzenleyin; BSAVE: kaydet, BCLOSE: kapat": "ブロック エディタ「{name}」を開いています{how} — 通常のツールで編集します。BSAVE: 保存、BCLOSE: 閉じる",
-  " (yerinde)": "（インプレース）",
+  " (yerinde)": " （インプレース）",
   "Blok düzenleyici: \"{name}\" — bloğun eklemeleri düzenleme bitene kadar gizli. Oturumda çizilen yeni nesneler bloğa katılır.": "ブロック エディタ: 「{name}」 — 編集が終わるまで、ブロックの挿入は非表示になります。セッション中に作図した新しいオブジェクトはブロックに追加されます。",
   "\"{name}\" bir dış başvuru; blok olarak tanımlanamaz": "「{name}」は外部参照のため、ブロックとして定義できません",
   "Tüm çizim (model + paftalar; yalnız kullanılan tanımlar)": "図面全体（モデル + レイアウト、使用中の定義のみ）",
