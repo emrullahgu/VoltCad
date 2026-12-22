@@ -183,9 +183,10 @@ async function openPublish() {
   const global = { mono: true, useLw: true, lineMm: 0.18, ...(st.setup || {}) };
   const sysFonts = await systemFonts();
   const { h } = host;
+  const dlgEl = host.$?.('#dlg');
+  dlgEl?.classList.add('wide');
 
   await host.openDlg((f, resolve, close) => {
-    f.style.minWidth = 'min(940px, 94vw)';
     const body = h('tbody');
     const info = h('p', { class: 'muted', style: 'margin:4px 0' });
     const fontInfo = h('span', { class: 'muted' });
@@ -194,7 +195,7 @@ async function openPublish() {
     const render = () => {
       body.replaceChildren(...list.map((s, i) => {
         const su = normalizeSetup(s.setup);
-        const sel = (vals, cur, on) => h('select', { onchange: (e) => on(e.target.value) }, ...vals.map(([v, l]) => h('option', { value: v, selected: String(cur) === String(v) }, l)));
+        const sel = (vals, cur, on) => h('select', { style: 'width:auto', onchange: (e) => on(e.target.value) }, ...vals.map(([v, l]) => h('option', { value: v, selected: String(cur) === String(v) }, l)));
         const scaleSel = sel([['auto', t('Otomatik')], ['fit', t('Sığdır')], ['1', '1:1'], ['2', '1:2'], ['5', '1:5'], ['10', '1:10'], ['20', '1:20'], ['50', '1:50'], ['100', '1:100'], ['200', '1:200'], ['500', '1:500'], ['1000', '1:1000']]
           .concat(typeof su.scale === 'number' && ![1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].includes(su.scale) ? [[String(su.scale), `1:${su.scale}`]] : []), su.scale, (v) => { s.setup = { ...su, scale: v === 'auto' || v === 'fit' ? v : +v }; });
         const missing = s.src === 'file' && !S.docs.has(s.file);
@@ -318,7 +319,7 @@ async function openPublish() {
           finally { btn.disabled = false; }
         } }, t('Yayınla'))));
     render(); refreshFont();
-  });
+  }).finally(() => { dlgEl?.classList.remove('wide'); try { host.saveProject?.(); } catch { /* yok say */ } });
 }
 
 // başka birimlerin ek sayfa kaynakları (ör. çoklu çizim sekmesi geldiğinde açık diğer çizimler) — registerPublishSource
