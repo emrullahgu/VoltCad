@@ -158,7 +158,7 @@ export function dimStyleManager(ed) {
   const touched = new Set(); // değişen stil adları
   let sel = S().cur, target = 'style'; // 'style' | 'override'
   const counts = new Map();
-  const countOf = (n) => { const k = n.toUpperCase(); if (!counts.has(k)) counts.set(k, usageCount(doc, renames.reduce((a, [f, to]) => (a.toUpperCase() === to.toUpperCase() ? f : a), n))); return counts.get(k); };
+  const countOf = (n) => { const k = n.toUpperCase(); if (!counts.has(k)) counts.set(k, usageCount(doc, renames.reduceRight((a, [f, to]) => (a.toUpperCase() === to.toUpperCase() ? f : a), n))); return counts.get(k); };
   return H.openDlg((f, resolve, close) => {
     const list = h('select', { size: 9, style: 'min-width:190px' });
     const info = h('div', { class: 'muted', style: 'font-size:11px;margin-top:4px' });
