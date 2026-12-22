@@ -1,6 +1,6 @@
 # Nesne yakalama (OSNAP) türleri
 
-**Dosyalar:** `src/snaps.js` (saf geometri: dik, teğet, en yakın, görünür kesişim, uzantı, paralel, ortak teğet, ertelenmiş çözüm, işaret çizimi), `src/ext/osnap.js` (arayüz ve kayıtlar), `tests/snaps.test.js`, `tests/osnap-u17.test.js` (Ü1.7). Çekirdekte küçük kancalar: `editor.js` (`snapFilter`, `snapExtra`, `snapOverride`, `drawSnapGlyph`, `inputHook`, `onGripClick`), `lisp.js` (`OSMODE` sistem değişkeni gerçek maskeyi okur/yazar), `cmdengine.js` (betikte `OSNAP END,MID,PER`).
+**Dosyalar:** `src/snaps.js` (saf geometri: dik, teğet, en yakın, görünür kesişim, uzantı, paralel, ortak teğet, ertelenmiş çözüm, işaret çizimi), `src/ext/osnap.js` (arayüz ve kayıtlar), `tests/snaps.test.js`, `tests/osnap-u17.test.js` (Ü1.7). Çekirdekte küçük kancalar: `editor.js` (`snapFilter`, `snapExtra`, `snapOverride`, `drawSnapGlyph`, `inputHook`), `lisp.js` (`OSMODE` sistem değişkeni gerçek maskeyi okur/yazar), `cmdengine.js` (betikte `OSNAP END,MID,PER`).
 
 ## Ne yapar
 Önceden yalnız uç, orta, merkez, çeyrek, kesişim, ekleme ve düğüm yakalaması vardı. Şimdi AutoCAD'deki eksik türler de var:
