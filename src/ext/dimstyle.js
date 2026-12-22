@@ -12,9 +12,10 @@ import {
 import {
   DS_VARS, VAR_NAMES, STANDARD, dsState, effectiveStyle, setCurrent, setOverride, clearOverrides, saveOverridesToStyle, createStyle,
   renameStyle, deleteStyle, errorText, compareStyles, propsFromStyle, fromLegacy, toLegacy, normalizeStyle, normalizeOverrides,
-  findName, usageCount, isStyledDim, applyStyleToDim, applyCurrentChanges, overrideDimsChanges, serialize, load, importDimStyles,
+  findName, styleUsage, renamedTo, restyleChanges, isStyledDim, applyCurrentChanges, overrideDimsChanges, serialize, load, importDimStyles,
   dimStyleRecords, dimStylePairs, dimXdata, setDimXdata, suffixOf, postOf, nameError, styleFromDim, hasOverrides,
 } from '../dimstyle.js';
+import { commitAcross } from '../multicommit.js';
 import { t, numLocale, parseNum } from '../i18n.js';
 
 const clone = (o) => (o == null ? o : structuredClone(o));
@@ -48,11 +49,40 @@ export function ensureTable(doc, H = getHost()) {
   }
   return dsState(doc);
 }
-/** app.dimStyle'ı geçerli stil + geçersiz kılmalarla eşler (tercihler ve eski okuyucular; DIMDLI korunur) */
-export function syncLegacy(H = getHost()) {
+/**
+ * Geçerli stili + geçersiz kılmalarını yeni çizimlerin varsayılanı yapar (app.dimStyle kalıcı kullanıcı tercihidir; DIMDLI korunur).
+ * Yalnız kullanıcının açık isteğiyle çağrılır: açılan çizimin stil değerleri kullanıcının tercihine kendiliğinden yazılmaz.
+ */
+export function saveAsDefault(H = getHost()) {
   const doc = styleDoc(H), app = H?.app;
-  if (!doc?._dimStyles || !app) return;
-  app.dimStyle = { ...(app.dimStyle || {}), ...toLegacy(effectiveStyle(doc), doc.units) };
+  if (!doc?._dimStyles || !app) return false;
+  const st = effectiveStyle(doc);
+  app.dimStyle = { ...(app.dimStyle || {}), ...toLegacy(st, doc.units), ...(st.DIMDEC < 0 ? { prec: null } : {}) }; // otomatik hane otomatik kalır
+  app.onDraftingChange?.(); // main.js: tercihleri hemen kaydeder (savePrefs)
+  return true;
+}
+/**
+ * Stil tablosunu değiştirir ve ölçülere yansıtır (model, blok tanımları, bütün paftalar) — tek geri alma adımı. Adım bulunulan
+ * alanın belgesine yazılır (commitAcross); geri al / yinele tabloyu da değiştirir. Değişiklik yoksa adım açılmaz.
+ * @returns {number} güncellenen ölçü sayısı
+ */
+export function commitStyles(ed, doc, state, { label = t('Ölçü stilleri'), renames = [], touched = [], update = true } = {}) {
+  const H = getHost();
+  const before = clone(doc._dimStyles), after = clone(state);
+  const { per, blocks, n } = restyleChanges(doc, dsState({ _dimStyles: after }).tbl, { renames, touched, update, ...propOpts(doc, H) });
+  if (!n && JSON.stringify(before) === JSON.stringify(after)) return 0;
+  const set = (st, side) => {
+    doc._dimStyles = clone(st);
+    doc.dirty = true;
+    if (!blocks.length) return;
+    for (const x of blocks) x.b.entities = x[side];
+    doc.rebuildAll();
+    for (const L of doc.layouts || []) L._doc?.rebuildAll();
+  };
+  set(after, 'after');
+  commitAcross(ed?.doc || doc, per, label, { undo: () => set(before, 'before'), redo: () => set(after, 'after'), journal: { cmd: 'DIMSTYLE' } });
+  H?.renderer?.request?.();
+  return n;
 }
 
 /** Örnek değer yazısı (önizleme): 1234,5678 → stilin hane / ayırıcı / katsayı / sonekine göre */
@@ -66,14 +96,15 @@ export function sampleText(st, units = 4) {
 }
 
 // ================================================================ kalıcılık
-registerNativeHook({ key: 'dimstyle', save: (doc) => serialize(doc), load: (doc, data) => { if (data) load(doc, data); else delete doc._dimStyles; if (doc === styleDoc()) syncLegacy(); } });
+registerNativeHook({ key: 'dimstyle', save: (doc) => serialize(doc), load: (doc, data) => { if (data) load(doc, data); else delete doc._dimStyles; } });
 registerLoadHook((db, doc) => {
   if (!db?.dimstyles?.length) { delete doc._dimStyles; return; }
-  importDimStyles(doc, db.dimstyles, { current: typeof db.header?.DIMSTYLE === 'string' ? db.header.DIMSTYLE : null });
+  const skipped = [];
+  importDimStyles(doc, db.dimstyles, { current: typeof db.header?.DIMSTYLE === 'string' ? db.header.DIMSTYLE : null, skipped });
+  if (skipped.length && doc === styleDoc()) msg(t('Adı geçersiz ya da yinelenen {n} ölçü stili alınmadı: {names}', { n: skipped.length, names: skipped.slice(0, 10).join(' · ') }), true);
   // dosyada yalnız AutoCAD varsayılan Standard'ı varsa tablo "kurulmamış" sayılır (eski tek stil tercihi geçerli kalır)
   const s = doc._dimStyles;
   if (Object.keys(s.tbl).length === 1 && !serialize(doc)) delete doc._dimStyles;
-  if (doc === styleDoc()) syncLegacy();
 });
 registerXdataField({ key: '_dimstyle', label: t('Ölçü stili'), get: (e) => dimXdata(e), set: (e, v) => { setDimXdata(e, v); } });
 registerDxfHeaderHook((doc) => {
@@ -157,8 +188,8 @@ export function dimStyleManager(ed) {
   const renames = []; // [from, to]
   const touched = new Set(); // değişen stil adları
   let sel = S().cur, target = 'style'; // 'style' | 'override'
-  const counts = new Map();
-  const countOf = (n) => { const k = n.toUpperCase(); if (!counts.has(k)) counts.set(k, usageCount(doc, renames.reduceRight((a, [f, to]) => (a.toUpperCase() === to.toUpperCase() ? f : a), n))); return counts.get(k); };
+  const usage = styleUsage(doc); // belgedeki adlarla; yeniden adlandırılanlar renamedTo ile yeni ada sayılır
+  const countOf = (n) => { let c = 0; for (const [k, v] of usage) if (renamedTo(k, renames).toUpperCase() === n.toUpperCase()) c += v; return c; };
   return H.openDlg((f, resolve, close) => {
     const list = h('select', { size: 9, style: 'min-width:190px' });
     const info = h('div', { class: 'muted', style: 'font-size:11px;margin-top:4px' });
@@ -229,7 +260,7 @@ export function dimStyleManager(ed) {
       if (S().cur === r.from) S().cur = r.name;
       renames.push([r.from, r.name]);
       if (touched.delete(r.from)) touched.add(r.name);
-      counts.clear(); sel = r.name; nameIn.value = ''; fill(); show();
+      sel = r.name; nameIn.value = ''; fill(); show();
     });
     const bDel = btn(t('Sil'), () => {
       const r = deleteStyle(S().tbl, sel, { current: S().cur, used: countOf(sel) });
@@ -268,6 +299,7 @@ export function dimStyleManager(ed) {
     };
     cmpA.addEventListener('change', doCmp); cmpB.addEventListener('change', doCmp);
     const updDims = h('input', { type: 'checkbox', checked: true, style: 'width:auto' });
+    const asDef = h('input', { type: 'checkbox', style: 'width:auto' });
     const row = (label, el, hint) => h('label', { title: hint || '' }, label, el);
     f.append(h('h2', {}, t('Ölçü stili yöneticisi (DIMSTYLE)')),
       h('div', { style: 'display:flex;gap:14px;flex-wrap:wrap' },
@@ -282,46 +314,13 @@ export function dimStyleManager(ed) {
           row(t('Açıklama'), F.desc),
           h('details', { style: 'margin-top:8px', ontoggle: doCmp }, h('summary', {}, t('Karşılaştır')), h('div', { class: 'row' }, cmpA, cmpB), cmpOut))),
       h('label', { class: 'chk', style: 'margin-top:8px' }, updDims, t(' Değişen / yeniden adlandırılan stilleri kullanan ölçüleri güncelle')),
+      h('label', { class: 'chk', style: 'margin-top:4px' }, asDef, t(' Geçerli stili yeni çizimlerin varsayılanı yap')),
       h('p', { class: 'muted', style: 'font-size:11px;max-width:560px' }, t('Stiller çizimde saklanır (.vcad, DXF DIMSTYLE tablosu). Geçersiz kılmalar yalnız yeni ölçülere uygulanır; DIMOVERRIDE seçili ölçülere uygular.')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { const n = commitManager(ed, doc, work._dimStyles, { renames, touched: [...touched], update: updDims.checked }); resolve(work._dimStyles); close(); msg(n ? t('Ölçü stilleri kaydedildi · {n} ölçü güncellendi', { n }) : t('Ölçü stilleri kaydedildi')); } }, t('Tamam'))));
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { const n = commitStyles(ed, doc, work._dimStyles, { renames, touched: [...touched], update: updDims.checked }); if (asDef.checked) saveAsDefault(H); resolve(work._dimStyles); close(); msg(n ? t('Ölçü stilleri kaydedildi · {n} ölçü güncellendi', { n }) : t('Ölçü stilleri kaydedildi')); } }, t('Tamam'))));
     fill(); show();
   });
-}
-
-/**
- * Yönetici sonucunu uygular: tablo belgeye yazılır; yeniden adlandırılan stillerin ölçüleri yeni adı alır, değişen stillerin
- * ölçüleri (update) yeniden hesaplanır — hepsi tek geri alma adımı. Döner: güncellenen ölçü sayısı.
- */
-export function commitManager(ed, doc, state, { renames = [], touched = [], update = true } = {}) {
-  doc._dimStyles = clone(state);
-  const s = dsState(doc);
-  doc.dirty = true;
-  const H = getHost();
-  const docs = new Set([doc, ed?.doc].filter(Boolean));
-  let n = 0;
-  for (const d of docs) {
-    const changes = [];
-    for (const [id, it] of d.items) {
-      const e = it.e;
-      if (!isStyledDim(e)) continue;
-      let name = e.styleName;
-      for (const [from, to] of renames) if (String(name || '').toUpperCase() === from.toUpperCase()) name = to;
-      const k = findName(s.tbl, name);
-      const renamed = name !== e.styleName;
-      const upd = update && k && touched.some((x) => x.toUpperCase() === k.toUpperCase());
-      if (!renamed && !upd) continue;
-      const x = clone(e);
-      x.styleName = name;
-      if (upd) applyStyleToDim(x, s.tbl[k], e._dovr, propOpts(doc, H));
-      changes.push({ id, before: clone(e), after: x });
-    }
-    if (changes.length) { d.commit(t('Ölçü stilleri'), changes); n += changes.length; }
-  }
-  syncLegacy(H);
-  H?.renderer?.request?.();
-  return n;
 }
 
 // ================================================================ -DIMSTYLE (komut satırı)
@@ -347,7 +346,7 @@ export function dimStyleCl(ed) {
         if (v === 'S' || v === 'KAYDET' || v === 'SAVE') { tv.st = 'save'; ed.setPrompt(t('-DIMSTYLE Kaydet — Yeni stil adı (geçerli stil + geçersiz kılmalar)')); return true; }
         if (v === 'R' || v === 'GERI' || v === 'RESTORE' || v === '') { tv.st = 'restore'; ed.setPrompt(t('-DIMSTYLE Geri yükle — Stil adı, ~ad (karşılaştır) veya Enter: ölçü seçin')); return true; }
         if (v === 'ST' || v === 'DURUM' || v === 'STATUS') { for (const L of statusLines(doc)) msg(L); return true; }
-        if (v === '?' || v === 'L' || v === 'LISTE') { const s2 = dsState(doc); msg(Object.keys(s2.tbl).map((k) => `${k}${k === s2.cur ? ' *' : ''} (${usageCount(doc, k)})`).join(' · ')); return true; }
+        if (v === '?' || v === 'L' || v === 'LISTE') { const s2 = dsState(doc), use = styleUsage(doc); msg(Object.keys(s2.tbl).map((k) => `${k}${k === s2.cur ? ' *' : ''} (${use.get(k.toUpperCase()) || 0})`).join(' · ')); return true; }
         if (v === 'A' || v === 'UYGULA' || v === 'APPLY') {
           const ids = [...ed.sel].filter((id) => isStyledDim(ed.doc.items.get(id)?.e));
           if (ids.length) { applyIds(ids); return true; }
@@ -358,14 +357,16 @@ export function dimStyleCl(ed) {
       }
       if (tv.st === 'save') {
         if (!s) { tv.st = 'main'; ed.setPrompt(main()); return true; }
-        const S = ensureTable(doc, H);
+        ensureTable(doc, H);
+        const work = { _dimStyles: clone(doc._dimStyles) }, S = dsState(work);
         const exist = findName(S.tbl, s);
         const err = exist ? null : nameError(S.tbl, s);
         if (err) { msg(errorText(err), true); return true; }
-        const name = exist || s.trim();
+        const name = exist || s;
         S.tbl[name] = normalizeStyle({ ...effectiveStyle(doc), desc: S.tbl[exist]?.desc || '' }, name);
-        S.cur = name; S.ovr = {}; doc.dirty = true; syncLegacy(H);
-        ed.finishTool(exist ? t('Stil yeniden tanımlandı: {name} (geçerli)', { name }) : t('Stil kaydedildi: {name} (geçerli)', { name }));
+        S.cur = name; S.ovr = {};
+        const n = commitStyles(ed, doc, S, { label: t('Ölçü stilini kaydet'), touched: [name] }); // yeniden tanımlanan stilin ölçüleri güncellenir
+        ed.finishTool(exist ? t('Stil yeniden tanımlandı: {name} (geçerli) · {n} ölçü güncellendi', { name, n }) : t('Stil kaydedildi: {name} (geçerli)', { name }));
         return true;
       }
       if (tv.st === 'restore') {
@@ -377,8 +378,9 @@ export function dimStyleCl(ed) {
           msg(rows.length ? rows.map((r) => `${r.k}: ${JSON.stringify(r.a)} → ${JSON.stringify(r.b)}`).join(' · ') : t('Fark yok'));
           return true;
         }
-        if (!setCurrent(doc, s)) { msg(errorText('missing'), true); return true; }
-        doc.dirty = true; syncLegacy(H);
+        const work = { _dimStyles: clone(doc._dimStyles) };
+        if (!setCurrent(work, s)) { msg(errorText('missing'), true); return true; }
+        commitStyles(ed, doc, dsState(work), { label: t('Geçerli ölçü stili') });
         ed.finishTool(t('Geçerli ölçü stili: {cur}', { cur: dsState(doc).cur }));
         return true;
       }
@@ -389,15 +391,16 @@ export function dimStyleCl(ed) {
       if (id == null) { msg(t('Ölçü seçin')); return; }
       const e = ed.doc.items.get(id).e;
       if (tv.st === 'restore') {
-        if (!e.styleName || !setCurrent(doc, e.styleName)) {
+        ensureTable(doc, H);
+        const work = { _dimStyles: clone(doc._dimStyles) }, S = dsState(work);
+        if (!e.styleName || !setCurrent(work, e.styleName)) {
           // tabloda olmayan ölçüden: özellikleri yeni stile alınır
           if (!isStyledDim(e)) { msg(t('Bu ölçünün stili tabloda yok'), true); return; }
-          const S = ensureTable(doc, H);
           let name = t('Ölçüden'), k = 2;
           while (nameError(S.tbl, name)) name = `${t('Ölçüden')}_${k++}`;
           S.tbl[name] = styleFromDim(e, name); S.cur = name; S.ovr = {};
         }
-        doc.dirty = true; syncLegacy(H);
+        commitStyles(ed, doc, S, { label: t('Geçerli ölçü stili') });
         ed.finishTool(t('Geçerli ölçü stili: {cur}', { cur: dsState(doc).cur }));
         return;
       }

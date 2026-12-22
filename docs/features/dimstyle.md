@@ -22,7 +22,14 @@ değerlerini ve adını alır.
 - **Karşılaştır**: iki stilin farklı değişkenleri tabloda.
 - **Örnek**: 1234,5678 değerinin stille nasıl yazılacağı.
 - **Değişen / yeniden adlandırılan stilleri kullanan ölçüleri güncelle** (varsayılan açık): Tamam'da bu ölçüler yeniden hesaplanır.
-  İşlem tek geri alma adımıdır. Stil tablosunun kendisi geri alma dışındadır (MLEADER stilleri gibi).
+  Model, blok tanımları ve bütün paftalardaki (açılmamış olanlar dahil) ölçüler güncellenir; kullanım sayısı da hepsini sayar.
+  İşlem, stil tablosuyla birlikte tek geri alma adımıdır. Adım bulunulan alandadır (model ya da pafta). Sonradan başka bir alanda
+  düzenleme yapıldıysa geri alma o alandaki ölçülere dokunmaz; orada ayrıca geri alın.
+- **Geçerli stili yeni çizimlerin varsayılanı yap** (varsayılan kapalı): geçerli değerleri kullanıcı tercihine yazar. Bu seçilmedikçe
+  açılan ya da düzenlenen çizimin stilleri tercihi değiştirmez.
+
+Stil adında `< > / \ " : ; ? * | , =`, ters tırnak ve denetim karakterleri kullanılamaz (AutoCAD kuralı); en çok 255 karakter. Geçersiz ad
+değiştirilmez, reddedilir.
 
 Eski tek ölçü stili tercihi (önceki DIMSTYLE iletişim kutusu) stil tablosu ilk kurulduğunda Standard'a taşınır. Eski basit iletişim
 kutusu `app.dimStyleDialogLegacy` olarak durur.
@@ -48,7 +55,8 @@ DIMDLI (taban çizgisi aralığı) stilde tutulmaz; `DIMDLI` komutu ayrı kalır
 
 `[Kaydet(S)/Geri yükle(R)/Durum(ST)/Uygula(A)/Liste(?)] <Geri yükle>`
 
-- `S` Kaydet: geçerli stil + geçersiz kılmalar yeni (ya da var olan) stil adıyla kaydedilir ve geçerli olur.
+- `S` Kaydet: geçerli stil + geçersiz kılmalar yeni (ya da var olan) stil adıyla kaydedilir ve geçerli olur. Var olan
+  stil yeniden tanımlanırsa onu kullanan ölçüler güncellenir. Kaydet ve Geri yükle tek adımda geri alınır.
 - `R` Geri yükle: stil adı yazın ya da bir ölçü seçin (o ölçünün stili geçerli olur; stili tabloda yoksa özelliklerinden yeni stil
   kurulur). `~ad` geçerli stille o stili karşılaştırır.
 - `ST` Durum: geçerli değerler, geçersiz kılınanlar `*` ile.
@@ -69,7 +77,8 @@ korunur.
   kopyalar). Otomatik (0) değerler somut değere çevrilerek yazılır. Başlıkta `$DIMSTYLE` geçerli stilin adıdır (yalnız ASCII adlar).
 - Ölçünün stil adı ve geçersiz kılmaları VOLTCAD XDATA'sında `_dimstyle` alanında (ASCII JSON) saklanır; geri okumada `styleName` ve
   `_dovr` geri gelir. Ölçünün DXF 3 grubu bugün yazıcının `VOLTCAD_n` adıdır (aşağıdaki bütünleştirme notu).
-- **DXF / DWG okuması**: `DIMSTYLE` tablosu stillere çevrilir. `VOLTCAD_n` ve dış başvuru (`|`) kayıtları atlanır. AutoCAD şablon
+- **DXF / DWG okuması**: `DIMSTYLE` tablosu stillere çevrilir. `VOLTCAD_n` ve dış başvuru (`|`) kayıtları atlanır. Adı geçersiz ya da
+  yinelenen kayıt alınmaz ve bildirilir. AutoCAD şablon
   değerlerindeki Standard, VoltCAD otomatik Standard'ı sayılır. Dosyada yalnız böyle bir Standard varsa tablo kurulmamış kalır.
 - Bilinen sınır: otomatik değerler dosyaya somut yazıldığından DXF'ten geri okunan stilde "otomatik" bilgisi kalmaz (.vcad'de kalır).
   Okumada geçerli stil `$DIMSTYLE` başlığından gelmez (parsecore başlığı bu değişkeni taşımıyor); Standard geçerli olur.

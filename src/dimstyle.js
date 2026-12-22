@@ -21,6 +21,7 @@
 //   Yazıcı (src/dxf2004.js) ölçünün 3 grubuna bugün içerik anahtarlı VOLTCAD_n adını yazar; stil adını korumak için
 //   dimStyleFor(e) içinde e.styleName tabloda varsa o ad yazılabilir (bkz. docs/features/dimstyle.md "Bütünleştirme").
 import { t } from './i18n.js';
+import { forEachEntity } from './standards.js';
 
 const clone = (o) => (o == null ? o : structuredClone(o));
 const num = (v) => { const x = typeof v === 'number' ? v : +String(v ?? '').trim().replace(',', '.'); return Number.isFinite(x) ? x : NaN; };
@@ -49,12 +50,20 @@ const ACAD_STANDARD = { DIMSCALE: 1, DIMTXT: 2.5, DIMASZ: 2.5, DIMEXO: 0.625, DI
 
 export const defaultStyle = (name = STANDARD) => ({ name, desc: '', ...Object.fromEntries(VAR_NAMES.map((k) => [k, DS_VARS[k].def])) });
 
-/** Ad: harf, rakam, boşluk, - _ $ (AutoCAD sembol adı), en çok 64; '|' (dış başvuru) yok */
-export function cleanName(s) { return String(s ?? '').trim().replace(/[^\p{L}\p{N}_\-$ ]/gu, '').replace(/\s+/g, ' ').slice(0, 64); }
-/** Ad denetimi: null (geçerli) ya da hata kodu 'empty' | 'reserved' | 'exists' */
+/** AutoCAD sembol adında yasak karakterler ('|' dış başvuru ayırıcısıdır) ve denetim karakterleri; ad en çok 255 karakter */
+const BAD_CHARS = /[<>/\\":;?*|,=`\u0000-\u001f\u007f]/g;
+export const NAME_MAX = 255;
+/**
+ * Yasak karakterleri atar ve uzunluğu sınırlar. Yalnız güvenilmeyen dosya verisi içindir (.vcad, XDATA): kullanıcının yazdığı
+ * ad sessizce değiştirilmez, nameError ile reddedilir. Geçerli ad ('ISO-2.5', 'Mimari (1-50)') aynen kalır.
+ */
+export function cleanName(s) { return String(s ?? '').replace(BAD_CHARS, '').trim().slice(0, NAME_MAX).trim(); }
+/** Ad denetimi: null (geçerli) ya da hata kodu 'empty' | 'invalid' | 'long' | 'reserved' | 'exists' */
 export function nameError(tbl, name, { except = null } = {}) {
-  const n = cleanName(name);
+  const n = String(name ?? '').trim();
   if (!n) return 'empty';
+  if (n.length > NAME_MAX) return 'long';
+  if (cleanName(n) !== n) return 'invalid';
   if (RESERVED_RE.test(n)) return 'reserved';
   const k = findName(tbl, n);
   if (k && k !== except) return 'exists';
@@ -142,7 +151,7 @@ export function saveOverridesToStyle(doc) {
 export function createStyle(tbl, name, base = STANDARD) {
   const err = nameError(tbl, name);
   if (err) return { error: err };
-  const n = cleanName(name);
+  const n = String(name).trim();
   const src = tbl[findName(tbl, base) || findName(tbl, STANDARD)] || defaultStyle();
   tbl[n] = normalizeStyle({ ...src, desc: '' }, n);
   return { ok: true, name: n };
@@ -153,7 +162,7 @@ export function renameStyle(tbl, from, to) {
   if (k === STANDARD) return { error: 'builtin' };
   const err = nameError(tbl, to, { except: k });
   if (err) return { error: err };
-  const n = cleanName(to);
+  const n = String(to).trim();
   const rec = { ...tbl[k], name: n };
   delete tbl[k];
   tbl[n] = rec;
@@ -172,7 +181,8 @@ export function deleteStyle(tbl, name, { current = null, used = 0 } = {}) {
 /** Hata kodunun kullanıcı iletisi */
 export function errorText(code) {
   return {
-    empty: t('Stil adı boş olamaz'), reserved: t('Bu ad VoltCAD yazıcısına ayrılmış (VOLTCAD, VOLTCAD_n)'), exists: t('Bu adda stil var'),
+    empty: t('Stil adı boş olamaz'), invalid: t('Stil adında şu karakterler kullanılamaz: < > / \\ " : ; ? * | , = `'), long: t('Stil adı en çok 255 karakter olabilir'),
+    reserved: t('Bu ad VoltCAD yazıcısına ayrılmış (VOLTCAD, VOLTCAD_n)'), exists: t('Bu adda stil var'),
     missing: t('Stil bulunamadı'), builtin: t('Standard stili silinemez ve yeniden adlandırılamaz'), current: t('Geçerli stil silinemez'),
     used: t('Stil çizimde kullanılıyor'),
   }[code] || String(code);
@@ -254,7 +264,55 @@ export function dimsUsing(doc, name) {
   for (const [id, it] of doc.items) if (isStyledDim(it.e) && String(it.e.styleName || '').toUpperCase() === u) out.push([id, it.e]);
   return out;
 }
-export const usageCount = (doc, name) => dimsUsing(doc, name).length;
+/** Stil adı (büyük harf) → kullanan yerel ölçü sayısı: model, blok tanımları ve bütün paftalar (hiç açılmamış olanlar dahil) */
+export function styleUsage(doc) {
+  const m = new Map();
+  forEachEntity(doc, (e) => { if (isStyledDim(e) && e.styleName) { const k = String(e.styleName).toUpperCase(); m.set(k, (m.get(k) || 0) + 1); } });
+  return m;
+}
+export const usageCount = (doc, name) => styleUsage(doc).get(String(name).toUpperCase()) || 0;
+/** Sıralı yeniden adlandırmalardan ([[eski, yeni], …]) sonra adın son hâli */
+export function renamedTo(name, renames = []) {
+  let n = name;
+  for (const [from, to] of renames) if (String(n || '').toUpperCase() === from.toUpperCase()) n = to;
+  return n;
+}
+/**
+ * Stil tablosu değişince bütün belgedeki ölçülerin alacağı hâl: yeniden adlandırılan stilin ölçüleri yeni adı, değişen (touched)
+ * stilin ölçüleri yeni değerleri alır; ölçüye özgü geçersiz kılmalar (_dovr) korunur.
+ * Hiç açılmamış pafta, yalnız değişecek ölçüsü varsa belgeye çevrilir (doc.paperDoc).
+ * @param {object} tbl yeni tablo
+ * @returns {{per: Map<object, object[]>, blocks: {b, before, after}[], n: number}} per: belge → commit değişiklikleri (commitAcross)
+ */
+export function restyleChanges(doc, tbl, { renames = [], touched = [], update = true, ...o } = {}) {
+  const hot = new Set(update ? touched.map((x) => x.toUpperCase()) : []);
+  const next = (e) => {
+    if (!isStyledDim(e)) return null;
+    const name = renamedTo(e.styleName, renames), k = findName(tbl, name);
+    const x = { ...clone(e), styleName: name };
+    if (k && hot.has(k.toUpperCase())) applyStyleToDim(x, tbl[k], e._dovr, o);
+    return x.styleName !== e.styleName || PROP_KEYS.some((p) => x[p] !== e[p]) ? x : null;
+  };
+  const per = new Map(), blocks = [];
+  let n = 0;
+  const scan = (d) => {
+    const ch = [];
+    for (const [id, it] of d.items) { const x = next(it.e); if (x) ch.push({ id, before: clone(it.e), after: x }); }
+    if (ch.length) { per.set(d, ch); n += ch.length; }
+  };
+  scan(doc);
+  for (const L of doc.layouts || []) {
+    if (!L._doc && !(L.entities || []).some(next)) continue;
+    scan(L._doc || doc.paperDoc(L));
+  }
+  for (const b of doc.blocks?.values() || []) {
+    if (/^\*(model|paper)_space/i.test(b.name || '')) continue;
+    let m = 0;
+    const after = (b.entities || []).map((e) => { const x = next(e); if (x) m++; return x || e; });
+    if (m) { blocks.push({ b, before: b.entities, after }); n += m; }
+  }
+  return { per, blocks, n };
+}
 /**
  * Stilleri değişen ölçüleri günceller → commit değişiklikleri [{id, before, after}] (tek geri alma adımı için)
  * @param {string[]} names stil adları (yoksa hepsi)
@@ -342,13 +400,15 @@ export function isAcadDefaultStandard(r) {
 /**
  * DXF / DWG okumasında DIMSTYLE tablosu → belge stilleri. VOLTCAD_n (yazıcı ürünü) ve dış başvuru (|) kayıtları atlanır.
  * @param {object[]} entries db.dimstyles
- * @param {{current?:string}} o current: başlıktaki $DIMSTYLE (varsa)
+ * @param {{current?:string, skipped?:string[]}} o current: başlıktaki $DIMSTYLE (varsa); skipped: adı geçersiz ya da yinelenen
+ *   olduğu için alınamayan kayıtların adları buraya eklenir (çağıran kullanıcıya bildirir)
  */
-export function importDimStyles(doc, entries, { current = null } = {}) {
+export function importDimStyles(doc, entries, { current = null, skipped = [] } = {}) {
   const tbl = {};
   for (const r of entries || []) {
-    const n = cleanName(r?.name);
-    if (!n || n !== String(r.name).trim() || RESERVED_RE.test(n) || String(r.name).includes('|')) continue;
+    const n = String(r?.name ?? '').trim();
+    if (!n || RESERVED_RE.test(n) || n.includes('|')) continue;
+    if (nameError(tbl, n)) { skipped.push(n); continue; }
     if (n.toUpperCase() === STANDARD.toUpperCase()) { tbl[STANDARD] = isAcadDefaultStandard(r) ? defaultStyle() : styleFromRecord({ ...r, name: STANDARD }); continue; }
     tbl[n] = styleFromRecord(r);
   }

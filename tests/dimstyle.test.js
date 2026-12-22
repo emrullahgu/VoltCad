@@ -189,7 +189,19 @@ test('DXF yazımı: kayıtlar ve çiftler (şablon kopyası, kodlar)', () => {
   assert.equal(keep[40], '1.0', 'Standard DIMSCALE yazılmaz'); assert.equal(keep[105], '2B');
 });
 
-test('DXF gidiş-dönüş (libredwg-web): stil tablosu, geçerli stil ve ölçünün stil adı korunur', async () => {
+/** Gerçek açma yolu: DXF metni → parseDrawing (parsecore) → CadDocument.load */
+async function reopen(txt) {
+  const { LibreDwg, Dwg_File_Type, Dwg_Object_Type } = await import('@mlightcad/libredwg-web');
+  const { parseDrawing } = await import('../src/parsecore.js');
+  const lib = await LibreDwg.create(fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
+  const buf = Buffer.from(txt);
+  const db = parseDrawing(lib, { Dwg_File_Type, Dwg_Object_Type }, 'y.dxf', buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length));
+  const d = new CadDocument();
+  d.load(db, 'y');
+  return { db, d };
+}
+
+test('DXF gidiş-dönüş (parsecore): stil tablosu ve ölçünün stil adı korunur; geçerli stil başlığa yazılır', async () => {
   const doc = new CadDocument();
   const s = dsState(doc);
   createStyle(s.tbl, 'Elektrik'); Object.assign(s.tbl.Elektrik, { DIMTXT: 3.5, DIMASZ: 2, DIMDEC: 1, DIMPOST: '<> mm', DIMDSEP: '.' });
@@ -199,18 +211,11 @@ test('DXF gidiş-dönüş (libredwg-web): stil tablosu, geçerli stil ve ölçü
   const p = propsFromStyle({ ...s.tbl.Elektrik, DIMTXT: 3.5 }, { h0: 2.5 });
   doc.addEntities('ö', [dim({ ...p, _dovr: { DIMTXT: 3.5 } })]);
   const txt = writeDxf2004(doc);
-  const { LibreDwg, Dwg_File_Type } = await import('@mlightcad/libredwg-web');
-  const { normalizeLibredwg } = await import('../src/normalize.js');
-  const lib = await LibreDwg.create(fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
-  const buf = Buffer.from(txt);
-  const ptr = lib.dwg_read_data(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length), Dwg_File_Type.DXF);
-  const db = normalizeLibredwg(lib.convert(ptr)); lib.dwg_free(ptr);
-  const names = db.tables.DIMSTYLE.entries.map((x) => x.name);
+  const { db, d: d2 } = await reopen(txt);
+  const names = db.dimstyles.map((x) => x.name);
   assert.equal(names.filter((n) => n === 'Standard').length, 1, 'Standard yinelenmez');
   assert.ok(names.includes('Elektrik') && names.includes('Kesit'), names.join(','));
   assert.ok(/\$DIMSTYLE\s+2\s+Elektrik/.test(txt), 'başlıkta geçerli stil');
-  const d2 = new CadDocument();
-  d2.load({ header: db.header, layers: db.tables.LAYER.entries, ltypes: db.tables.LTYPE.entries, blocks: db.tables.BLOCK_RECORD.entries, entities: db.entities, dimstyles: db.tables.DIMSTYLE.entries }, 'y');
   const t2 = dsState(d2).tbl;
   assert.equal(t2.Elektrik.DIMTXT, 3.5); assert.equal(t2.Elektrik.DIMASZ, 2); assert.equal(t2.Elektrik.DIMDEC, 1);
   assert.equal(t2.Elektrik.DIMPOST, '<> mm'); assert.equal(t2.Elektrik.DIMDSEP, '.');
@@ -218,6 +223,30 @@ test('DXF gidiş-dönüş (libredwg-web): stil tablosu, geçerli stil ve ölçü
   const de = [...d2.items.values()].map((i) => i.e).find((e) => e.type === 'DIMENSION');
   assert.equal(de.styleName, 'Elektrik', 'XDATA ile stil adı');
   assert.deepEqual(de._dovr, { DIMTXT: 3.5 });
+});
+
+test('DXF gidiş-dönüş: geçerli stil okumada da korunur', { todo: 'src/parsecore.js out.header: DIMSTYLE: db.header?.DIMSTYLE (dosya uyumluluğu çalışması)' }, async () => {
+  const doc = new CadDocument();
+  createStyle(dsState(doc).tbl, 'Elektrik'); setCurrent(doc, 'Elektrik');
+  const { d } = await reopen(writeDxf2004(doc));
+  assert.equal(dsState(d).cur, 'Elektrik');
+});
+
+test('ad kuralları AutoCAD gibi: nokta, ayraç vb. geçerli; yasak karakter reddedilir (sessizce silinmez); içe alma ve DXF', async () => {
+  for (const n of ['ISO-2.5', 'ISO 2.5', 'Mimari (1-50)', 'A+B#1&2@3~!', 'Çatı  Planı', "D'X%[1]{2}^"]) {
+    assert.equal(nameError({}, n), null, n); assert.equal(cleanName(n), n);
+    const tbl = {}; assert.equal(createStyle(tbl, n).name, n); assert.equal(tbl[n].name, n);
+    const e = dim(); assert.ok(setDimXdata(e, dimXdata(dim({ styleName: n })))); assert.equal(e.styleName, n);
+  }
+  for (const c of '<>/\\":;?*|,=`\t\u0007') { assert.equal(nameError({}, `A${c}B`), 'invalid', JSON.stringify(c)); assert.equal(createStyle({}, `A${c}B`).error, 'invalid'); }
+  assert.equal(renameStyle({ A: defaultStyle('A') }, 'A', 'A|B').error, 'invalid');
+  assert.equal(nameError({}, 'x'.repeat(256)), 'long'); assert.equal(nameError({}, 'x'.repeat(255)), null);
+  const doc = new CadDocument(), skipped = [];
+  importDimStyles(doc, ['Standard', 'ISO-2.5', 'Mimari (1-50)', 'Plan', 'XR|ISO', 'VOLTCAD_2', 'KÖTÜ*AD', 'plan'].map((name) => ({ name, DIMTXT: 3 })), { skipped });
+  assert.deepEqual(Object.keys(dsState(doc).tbl), ['Standard', 'ISO-2.5', 'Mimari (1-50)', 'Plan']);
+  assert.deepEqual(skipped, ['KÖTÜ*AD', 'plan'], 'dış başvuru ve yazıcı kayıtları bildirilmez');
+  const { d } = await reopen(writeDxf2004(doc));
+  assert.deepEqual(Object.keys(dsState(d).tbl).sort(), ['ISO-2.5', 'Mimari (1-50)', 'Plan', 'Standard']);
 });
 
 // ---------------------------------------------------------------- komutlar (sahte düzenleyici)
@@ -252,7 +281,9 @@ test('başlatma: dimProps geçerli stili kullanır; tablo yoksa eski davranış;
   assert.notEqual(host.app.dimStyleDialog, legacyDlg);
   host.app.dimStyleDialog = () => 'yeni eski';
   assert.equal(host.app.dimStyleDialogLegacy(), 'yeni eski', 'main.js ataması eski sürüm olarak saklanır');
-  EXT.syncLegacy(host);
+  assert.deepEqual(host.app.dimStyle, { txt: 0, dli: 7 }, 'stil değişimi kullanıcı tercihine yazılmaz');
+  let saved = 0; host.app.onDraftingChange = () => { saved++; };
+  assert.ok(EXT.saveAsDefault(host)); assert.equal(saved, 1, 'tercih hemen kaydedilir');
   assert.equal(host.app.dimStyle.txt, 4); assert.equal(host.app.dimStyle.prec, 3); assert.equal(host.app.dimStyle.dli, 7, 'DIMDLI korunur');
 });
 
@@ -323,12 +354,94 @@ test('yönetici sonucu: yeniden adlandırma ve değişen stil tek geri alma adı
   const [x, y] = doc.addEntities('ö', [dim({ styleName: 'A', _dimTxt: 3 }), dim({ styleName: 'Standard' })]);
   const work = structuredClone(doc._dimStyles);
   renameStyle(work.tbl, 'A', 'B'); work.tbl.B.DIMTXT = 8;
-  const n = EXT.commitManager(ed, doc, work, { renames: [['A', 'B']], touched: ['B'], update: true });
+  const n = EXT.commitStyles(ed, doc, work, { renames: [['A', 'B']], touched: ['B'], update: true });
   assert.equal(n, 1);
   assert.equal(get(doc, x).styleName, 'B'); assert.equal(get(doc, x)._dimTxt, 8);
   assert.equal(get(doc, y)._dimTxt, 2.5, 'dokunulmayan stil');
   doc.undo();
-  assert.equal(get(doc, x).styleName, 'A');
+  assert.equal(get(doc, x).styleName, 'A'); assert.equal(get(doc, x)._dimTxt, 3);
+  assert.deepEqual(Object.keys(dsState(doc).tbl), ['Standard', 'A'], 'tablo da geri alınır'); assert.equal(dsState(doc).tbl.A.DIMTXT, 3);
+  assert.equal(usageCount(doc, 'A'), 1);
+  doc.redo();
+  assert.equal(get(doc, x).styleName, 'B'); assert.equal(dsState(doc).tbl.B.DIMTXT, 8); assert.equal(dsState(doc).tbl.A, undefined);
+  const depth = doc.undoStack.length;
+  assert.equal(EXT.commitStyles(ed, doc, structuredClone(doc._dimStyles)), 0);
+  assert.equal(doc.undoStack.length, depth, 'değişiklik yoksa adım açılmaz');
+});
+
+test('-DIMSTYLE: kaydet / geri yükle / ölçüden stil geri alınır; yeniden tanımlama ölçüleri günceller; geçersiz ad reddedilir', () => {
+  const doc = new CadDocument();
+  const { ed, host, msgs } = fake(doc);
+  setHost(host);
+  const s = EXT.ensureTable(doc, host);
+  createStyle(s.tbl, 'Elektrik'); s.tbl.Elektrik.DIMTXT = 3; setCurrent(doc, 'Elektrik'); setOverride(doc, 'DIMTXT', 5);
+  const [a, b, c] = doc.addEntities('ö', [dim({ styleName: 'Elektrik', _dimTxt: 3 }), dim({ styleName: 'Standard' }), dim({ styleName: 'Eski', _dimTxt: 9 })]);
+  const run = (...v) => { const tv = EXT.dimStyleCl(ed); for (const x of v) tv.onValue(x); return tv; };
+  run('S', 'A|B');
+  assert.match(msgs.at(-1), /karakter/); assert.deepEqual(Object.keys(dsState(doc).tbl), ['Standard', 'Elektrik']);
+  run('S', 'elektrik');
+  assert.equal(dsState(doc).tbl.Elektrik.DIMTXT, 5); assert.equal(get(doc, a)._dimTxt, 5, 'stili kullanan ölçü güncellenir'); assert.equal(get(doc, b)._dimTxt, 2.5);
+  assert.match(ed.finished, /1 ölçü/);
+  doc.undo();
+  assert.equal(get(doc, a)._dimTxt, 3); assert.equal(dsState(doc).tbl.Elektrik.DIMTXT, 3); assert.deepEqual(dsState(doc).ovr, { DIMTXT: 5 });
+  run('S', 'Yeni 2.5');
+  assert.equal(dsState(doc).cur, 'Yeni 2.5');
+  doc.undo();
+  assert.equal(dsState(doc).cur, 'Elektrik'); assert.equal(dsState(doc).tbl['Yeni 2.5'], undefined);
+  run('R', 'Standard');
+  assert.equal(dsState(doc).cur, 'Standard');
+  doc.undo();
+  assert.equal(dsState(doc).cur, 'Elektrik'); assert.deepEqual(dsState(doc).ovr, { DIMTXT: 5 });
+  ed.hitTest = () => c;
+  run('R').onPoint([0, 0]);
+  assert.equal(dsState(doc).tbl[dsState(doc).cur].DIMTXT, 9, 'tabloda olmayan stil: ölçüden');
+  doc.undo();
+  assert.equal(dsState(doc).cur, 'Elektrik'); assert.equal(Object.keys(dsState(doc).tbl).length, 2);
+});
+
+test('paftalar ve bloklar: kullanım sayılır; yeniden adlandırma / değişiklik açılmamış paftaya, açık paftaya ve bloğa işler; tek geri al', () => {
+  const doc = new CadDocument();
+  const { ed, host } = fake(doc);
+  setHost(host);
+  const s = EXT.ensureTable(doc, host);
+  createStyle(s.tbl, 'Kesit'); s.tbl.Kesit.DIMTXT = 3;
+  const K = () => dim({ styleName: 'Kesit', _dimTxt: 3 });
+  const lay = (name, entities) => ({ name, tab: 1, entities, viewports: [] });
+  doc.layouts = [lay('L1', [K()]), lay('L2', [K(), dim()]), lay('L3', [dim()])];
+  doc.blocks.set('B1', { name: 'B1', basePoint: P(0, 0), entities: [K(), { type: 'LINE', layer: '0', startPoint: P(0, 0), endPoint: P(1, 0) }] });
+  const p1 = doc.paperDoc(doc.layouts[0]);
+  assert.equal(usageCount(doc, 'kesit'), 3);
+  ed.doc = p1; // L1 açık
+  const work = structuredClone(doc._dimStyles);
+  renameStyle(work.tbl, 'Kesit', 'K2'); work.tbl.K2.DIMTXT = 7;
+  assert.equal(EXT.commitStyles(ed, doc, work, { renames: [['Kesit', 'K2']], touched: ['K2'] }), 3);
+  const first = (d) => d.items.get(d.order[0]).e;
+  const look = () => [first(p1), first(doc.layouts[1]._doc), doc.blocks.get('B1').entities[0]].map((e) => [e.styleName, e._dimTxt]);
+  assert.deepEqual(look(), Array(3).fill(['K2', 7]));
+  assert.equal(doc.layouts[2]._doc, undefined, 'ilgisiz pafta belgeye çevrilmez');
+  assert.equal(usageCount(doc, 'K2'), 3);
+  p1.undo(); // bulunulan sekmede tek adım
+  assert.deepEqual(look(), Array(3).fill(['Kesit', 3])); assert.ok(dsState(doc).tbl.Kesit && !dsState(doc).tbl.K2);
+  p1.redo();
+  assert.deepEqual(look(), Array(3).fill(['K2', 7])); assert.equal(dsState(doc).tbl.K2.DIMTXT, 7);
+});
+
+test('çizim açmak kullanıcının ölçü tercihini değiştirmez (DXF/DWG ve .vcad); yeni çizim tercihle başlar', () => {
+  const doc = new CadDocument();
+  const { ed, host, msgs } = fake(doc);
+  host.app.dimStyle = { txt: 3, prec: 1, dli: 7 };
+  setHost(host);
+  const pref = structuredClone(host.app.dimStyle);
+  const db = (dimstyles) => ({ header: {}, layers: [], ltypes: [], blocks: [], entities: [], dimstyles });
+  doc.load(db([{ name: 'Standard', DIMTXT: 0.18, DIMDEC: 4 }, { name: 'KÖTÜ*AD' }]), 'müşteri');
+  assert.equal(ed.doc._dimStyles.tbl.Standard.DIMTXT, 0.18);
+  assert.deepEqual(host.app.dimStyle, pref);
+  assert.match(msgs.at(-1), /KÖTÜ\*AD/, 'alınamayan kayıt bildirilir');
+  registry.nativeHooks.find((h) => h.key === 'dimstyle').load(doc, { tbl: { Standard: { DIMTXT: 0.2 } } });
+  assert.deepEqual(host.app.dimStyle, pref);
+  doc.load(db([]), 'yeni');
+  assert.equal(doc._dimStyles, undefined);
+  assert.equal(EXT.ensureTable(doc, host).tbl.Standard.DIMTXT, 3, 'kullanıcının kendi değeri');
 });
 
 test('kayıt: DIMSTYLE ve MLEADER araç komutları tanımlı ve inceleme modunda yasak', async () => {
