@@ -147,3 +147,20 @@ test('Modüller: açık ve raya sabitli işaretleri liste yeniden kurulmadan gü
   D.togglePin('calc'); assert.ok(!r0.children[1].classList.contains('on')); assert.equal(r0.children[1].getAttribute('aria-pressed'), 'false');
   D.close('calc'); assert.ok(!r0.classList.contains('on')); assert.equal(row(), r0);
 });
+
+test('Ü5.2 apply: çalışma alanı düzeni bütünüyle uygulanır; temiz ekran / gizli paletler kapanır, bilinmeyen palet atılır', () => {
+  const { D } = setup();
+  const first = JSON.parse(JSON.stringify(D.layout));
+  body.querySelector('.cmd-grip').fire('dblclick'); D.open('calc'); D.close('layers');
+  const other = JSON.parse(JSON.stringify(D.layout));
+  D.setClean(true); D.apply(first);
+  assert.ok(!body.classList.contains('clean-screen')); assert.ok(seen('layers') && !seen('calc') && cmdHome());
+  assert.equal(D.layout.floats.length, 0);
+  other.zones.right.stacks[0].tabs.push('x-yok');
+  D.setHideAll(true); D.apply(other);
+  assert.equal(D.hidden, false); assert.ok(seen('calc') && !seen('layers')); assert.equal(D.isOpen('cmd'), true);
+  assert.ok(!JSON.stringify(D.layout).includes('x-yok'));
+  assert.equal(document.getElementById('cmdForm').parentNode.classList.contains('dock-cmd'), true);
+  // gövdeler belgede kalır (eklenti sözleşmesi)
+  for (const id of IDS) assert.ok(document.getElementById('tab-' + id), id);
+});

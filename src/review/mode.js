@@ -51,6 +51,8 @@ export const REVIEW_ALLOW = Object.freeze([
   // Ü5.1 dock.js: palet düzeni, temiz ekran (yalnız arayüz; belgeyi değiştirmez)
   'cleanscreenon', 'cleanscreenoff', 'cleanscreen', 'commandline', 'commandlinehide', 'hidepalettes', 'showpalettes', 'propertiesclose',
   'layerclose', 'toolpalettesclose', 'adcclose', 'qcclose', 'modules', 'dockreset',
+  // Ü5.2 workspace.js: çalışma alanı (yalnız arayüz düzeni; profil dosyası çizim verisi içermez)
+  'workspace', 'wssave', 'wssavecl', 'wssettings', 'wsreset', 'wsexport', 'wsimport', 'sv_wscurrent', 'sv_wsautosave',
   'redraw', 'cal', 'quickcalc', 'fileopen',
   // bu birim (VCREVIEW değişken adı yazılarak da moddan çıkılabilsin: VCREVIEW → 0)
   'reviewmode', 'sv_vcreview',

@@ -511,7 +511,16 @@ export function createDock(o) {
     Z.hidden = !Z.hidden;
     commit();
   }
-  function reset() { L = M.defaultLayout({ rtl }); fly = null; unrolled = null; hideAll = false; shown.clear(); if (clean) setClean(false); commit(); }
+  function reset() { apply(M.defaultLayout({ rtl })); }
+  /** Yerleşimi bütünüyle değiştirir (Ü5.2 çalışma alanı); temiz ekran ve "tüm paletleri gizle" kapanır */
+  function apply(layout) {
+    drag.cancel();
+    keyMove?.(true);
+    L = M.normalizeLayout(layout, { known, rtl });
+    fly = null; unrolled = null; hideAll = false; shown.clear();
+    if (clean) setClean(false);
+    commit();
+  }
 
   // ------------------------------------------------------------------ takma / sökme (≤ 900 px: main.js + touchui dar düzeni)
   function mount() {
@@ -549,7 +558,7 @@ export function createDock(o) {
 
   return {
     fit, get on() { return on; }, get layout() { return L; }, get hidden() { return hideAll; },
-    open, close, toggle, isOpen, toggleSide, setClean, setHideAll, reset, onCmdLine,
+    open, close, toggle, isOpen, toggleSide, setClean, setHideAll, reset, apply, onCmdLine, rtl,
     togglePin(pid) { const r = M.togglePin(L, pid); commit(); return r; },
     setGroup(id, op) { if (op === !L.closedGroups.includes(id)) return; L.closedGroups = op ? L.closedGroups.filter((g) => g !== id) : [...L.closedGroups, id]; save(); },
     /** Nesne seçilince Özellikler öne gelir; yalnız sabit yığında Katmanlar / Modüller öndeyken (çalışılan modülü kapatmaz) */
