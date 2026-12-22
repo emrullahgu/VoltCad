@@ -718,6 +718,7 @@ export class Editor {
   }
 
   selectionChanged() {
+    SEL.prunePickWindow(this);
     this.app.onSelection?.();
     this.r.request();
   }
@@ -794,6 +795,7 @@ export class Editor {
     const name = resolveCommand(cmdRaw, up);
     const app = this.app;
     this.cmdFlags = pw; // -KOMUT: komut satırı sürümü (pw.dash)
+    if (!this._transRun) SEL.replaceCommand(this); // Ü3.1: yarıda kalan TAŞI/KOPYALA'nın seçimi yeni komuta geçmez
     const undef = !pw.builtin && pgpState.undefined.size ? [...pgpState.undefined].find((u) => u === up || resolveCommand(u) === name) : null;
     if (undef) { // UNDEFINE: takma ad (L) da gizlenen komuta (LINE) gider → yeniden tanımlayan c:LINE çalışır
       this.cancel(true);
@@ -817,6 +819,7 @@ export class Editor {
     }
     // bilinmeyen ad son komutu bozmaz (boşta Enter/Boşluk onu tekrarlar). U/Ctrl+Z 'U' olarak saklanır: tekrarı tek adım
     // geri alır, UNDO seçenek istemini açmaz (AutoCAD: U'dan sonra Enter = U)
+    SEL.beginCommand(this, name, wantsSel); // Ü3.1: komut bitince seçim bırakılır (finishTool)
     if (isKnownCommand(name)) this.lastCommand = name === 'undo' && up !== 'UNDO' ? 'U' : name;
     switch (name) {
       case 'undo': { if (up === 'UNDO' && EXT.actions.undoopts) { EXT.actions.undoopts(this, app); return; } // UNDO: seçenekli istem (src/ext/undo.js); U, Ctrl+Z: tek adım
@@ -832,6 +835,7 @@ export class Editor {
       }
       case 'explode': {
         const ids = [...this.sel];
+        SEL.endCommand(this);
         const changes = [];
         const add = [];
         let n = 0;
@@ -843,7 +847,6 @@ export class Editor {
         }
         if (!n) { app.message(t('Parçalanabilecek nesne yok (blok, polyline, ölçü, MTEXT, tarama...)'), true); return; }
         this.doc.commit(t('{n} nesne parçalandı', { n }), [...changes.map((id) => ({ id, before: structuredClone(this.doc.items.get(id).e), after: null })), ...add.map((e) => ({ id: newId(), before: null, after: e }))]);
-        this.sel.clear(); this.selectionChanged();
         app.message(t('{n} nesne parçalandı → {length} nesne', { n, length: add.length }));
         return;
       }
@@ -882,12 +885,14 @@ export class Editor {
       case 'reverse': {
         const ch = [];
         for (const id of this.sel) { const e = this.doc.items.get(id)?.e; const r = e && reverseEntity(e); if (r) ch.push({ id, before: structuredClone(e), after: r }); }
+        SEL.endCommand(this);
         if (!ch.length) { app.message(t('Ters çevrilebilir nesne yok (LINE, POLYLINE, SPLINE)'), true); return; }
         this.doc.commit(t('Ters çevir'), ch); app.message(t('{length} nesnenin yönü ters çevrildi', { length: ch.length })); return;
       }
       case 'list': {
         const lines = [];
         for (const id of [...this.sel].slice(0, 50)) { const e = this.doc.items.get(id)?.e; if (e) lines.push(...entityInfo(e, (v) => fmt(v, 3)), ''); }
+        SEL.endCommand(this);
         app.showText?.(t('LIST — nesne bilgisi'), lines.join('\n')) ?? app.message(lines.join(' | '));
         return;
       }
@@ -895,6 +900,7 @@ export class Editor {
       case 'laymrg': app.layerMergeDialog?.(); return;
       case 'join': {
         const ids = [...this.sel].filter((id) => ['LINE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D'].includes(this.doc.items.get(id)?.e.type));
+        SEL.endCommand(this);
         if (ids.length < 2) { app.message(t('Birleştirmek için en az iki çizgi/yay/polyline seçin'), true); return; }
         const r = joinEntities(ids.map((id) => this.doc.items.get(id).e), Math.max(1e-6, this.tol(1) * 1e-3));
         if (!r || r.joined < 2) { app.message(t('Uç uca gelen nesne bulunamadı'), true); return; }
@@ -902,7 +908,6 @@ export class Editor {
         const nid = newId();
         const joinedIds = r.used.map((k) => ids[k]);
         this.doc.commit(t('Birleştir ({joined})', { joined: r.joined }), [...joinedIds.map((id) => ({ id, before: structuredClone(this.doc.items.get(id).e), after: null })), { id: nid, before: null, after: r.entity }]);
-        this.sel.clear(); this.sel.add(nid); this.selectionChanged();
         app.message((r.entity.flag & 1 ? t('{joined} nesne tek polyline oldu (kapalı)', { joined: r.joined }) : t('{joined} nesne tek polyline oldu', { joined: r.joined })));
         return;
       }
@@ -958,7 +963,7 @@ export class Editor {
     this.tool = factory(this);
     this.tool.name = name;
     if (pre && this.tool.win === null && !this.tool.spec) { // Ü3.1: ESNET ön seçimi kullanır (PICKFIRST)
-      this.tool.win = pre.win; this.tool.ids = pre.ids;
+      this.tool.win = pre.win; this.tool.ids = pre.ids; this.tool.winOf = pre.winOf;
       this.tool.prompt = t('UZAT-TAŞI — {length} nesne; baz noktası', { length: pre.ids.length });
     }
     app.prompt(this.tool.prompt, activeSpec(this.tool));
@@ -998,6 +1003,8 @@ export class Editor {
   askSelection(prompt) {
     return new Promise((resolve) => {
       this.cancel(true);
+      // Ü3.1: her istem yeni küme kurar (önceki istemin seçimi enter()'da bırakılır); komuttan önce yapılmış seçim PICKFIRST 1 ise ilk isteme girer
+      if (!SYSVARS.get('PICKFIRST')) SEL.clearSelection(this);
       this.lispSelect = { resolve, prompt }; // prompt: şeffaf komuttan dönünce yeniden gösterilir (Ü1.3)
       this.app.prompt(prompt);
     });
@@ -1053,6 +1060,7 @@ export class Editor {
     if (this.transStack?.length && !this._transRun) { resumeTransparent(this, msg); return; } // Ü1.3: dış komut sürer
     this.app.onTool?.(null);
     this.app.prompt(t('Komut:'));
+    SEL.endCommand(this); // Ü3.1: seçim kullanan komut bitti
     if (msg) this.app.message(msg);
     this.r.request();
   }
@@ -1062,6 +1070,7 @@ export class Editor {
     // Ü3.1: boşta açık seçim penceresinde ilk Esc yalnız pencereyi bırakır, seçim kalır (ikinci Esc temizler)
     if (SEL.dropWindow(this, { prompt: !silent }) && !silent && !SEL.isSelecting(this) && !this.tool) { this.r.request(); return true; }
     this.hoverCycle = null;
+    if (!this._transRun) this._selCmd = false;
     if (this.lispSelect && !silent) { const r = this.lispSelect.resolve; this.lispSelect = null; r(null); }
     if (this.tool) { this.tool.cancel?.(); this.tool = null; this.app.onTool?.(null); }
     this.clearHoverTimer(); this._hoverSnap = null;
@@ -1079,7 +1088,7 @@ export class Editor {
 
   enter() {
     if (SEL.windowActive(this) && !this.tool) { SEL.dropWindow(this); this.r.request(); return; } // Ü3.1: açık pencerede Enter/sağ tık pencereyi bırakır
-    if (this.lispSelect) { const r = this.lispSelect.resolve; this.lispSelect = null; this.app.prompt(t('Komut:')); r([...this.sel]); return; }
+    if (this.lispSelect) { const r = this.lispSelect.resolve; this.lispSelect = null; const ids = [...this.sel]; SEL.clearSelection(this); this.app.prompt(t('Komut:')); r(ids); return; }
     if (this.tool) { if (EXT.toolOptions?.[this.tool.name]?.onEnter?.(this, this.tool)) { this.r.request(); return; } if (this.tool.finish) this.tool.finish(); else this.finishTool(); this.r.request(); return; }
     if (this.pendingCommand) { // "Nesneleri seçin:" istemi: Enter seçimi bitirir; seçim boşsa komut biter (AutoCAD)
       const c = this.pendingCommand; this.pendingCommand = null;
@@ -1119,7 +1128,7 @@ export class Editor {
     if (!this.tool && SEL.typedCorner(this, str)) return; // Ü3.1: pencerenin karşı köşesi yazılabilir
     // Ü1.3: şeffaf komut ('Z, 'CAL, 'LA …): dış komut askıya alınır, şeffaf komut bitince sürer. "Nesneleri seçin:"
     // isteminde (TAŞI/KOPYALA… pendingCommand, LISP ssget) de çalışır: seçim istemi şeffaf komuttan sonra sürer.
-    if (isTransparentInput(str) && (this.tool ? !(this.tool.name === 'lispask' && !this.tool.onPoint) : (this.pendingCommand || this.lispSelect))) {
+    if (isTransparentInput(str) && (this.tool ? !(this.tool.name === 'lispask' && !this.tool.onPoint) : (this.pendingCommand || this.lispSelect || SEL.windowActive(this)))) {
       runTransparent(this, str, (w) => this.resolveTyped(w)); this.r.request(); return;
     }
     if (this.tool) {
@@ -2212,7 +2221,7 @@ const TOOLS = {
         }
         if (!t.pts.length) { t.pts.push(p); ed.setPrompt(i18n.t('UZAT-TAŞI — Hedef nokta (@dx,dy)')); return; }
         const dx = p[0] - t.pts[0][0], dy = p[1] - t.pts[0][1];
-        ed.doc.modifyIds(i18n.t('Uzat-taşı'), t.ids, (e) => stretchEntity(e, t.win, dx, dy));
+        ed.doc.modifyIds(i18n.t('Uzat-taşı'), t.ids, (e, id) => stretchEntity(e, t.winOf?.(id) || t.win, dx, dy));
         ed.sel.clear(); ed.selectionChanged();
         ed.finishTool(i18n.t('{length} nesne uzatıldı/taşındı', { length: t.ids.length }));
       },
@@ -2221,7 +2230,7 @@ const TOOLS = {
         if (t.win && t.pts.length) {
           const dx = c[0] - t.pts[0][0], dy = c[1] - t.pts[0][1];
           linePath(ctx, r, [t.pts[0], c]);
-          for (const id of t.ids.slice(0, 500)) { const e = structuredClone(ed.doc.items.get(id).e); stretchEntity(e, t.win, dx, dy); previewEntity(ctx, r, ed, e); }
+          for (const id of t.ids.slice(0, 500)) { const e = structuredClone(ed.doc.items.get(id).e); stretchEntity(e, t.winOf?.(id) || t.win, dx, dy); previewEntity(ctx, r, ed, e); }
         }
       },
     };

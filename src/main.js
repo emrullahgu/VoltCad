@@ -1562,7 +1562,7 @@ async function pickRoute(i) {
   editor.sel.clear(); editor.selectionChanged();
   const ids = await editor.askSelection(t('{name}/{no} {desc}: kablo güzergâhını seçin (çizgi/polyline/yay), Enter: bitir', { name: panelData.name, no: c.no, desc: c.desc }));
   if (ids && ids.length) {
-    const r = selectionLengthM();
+    const r = selectionLengthM(ids);
     if (r) {
       const extra = +panelData.routeExtra || 0;
       c.L = +(r.m * (1 + extra / 100)).toFixed(1);

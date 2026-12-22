@@ -4,7 +4,8 @@
 //   ed.sel       seçili kimlikler (renderer.selection)
 //   ed.drag      {kind:'select', start, cur, w (dünya), shift, touch, on (basılan yerde nesne var mı), box}
 //   ed.selWin    tık-tık pencere: {a: [x, y] dünya, cur: [x, y] dünya, shift, doc}
-//   ed.pickWindow  son kesişen pencere {box, ids, doc, mark} — ESNET ön seçimle bunu kullanır
+//   ed.pickWindow  kesişen pencereyle seçilenler {boxes: Map kimlik → kutu, doc, mark} — ESNET ön seçimle bunu kullanır
+//   ed._selCmd   süren komut seçimi tüketiyor (bitince seçim bırakılır)
 //
 // Köşeler dünya koordinatında tutulur: pencere açıkken yakınlaştırma/kaydırma ilk köşeyi kaydırmaz (AutoCAD).
 import { t } from './i18n.js';
@@ -82,12 +83,18 @@ const windowOn = () => !!(sv('PICKAUTO') & 1);
 export const windowActive = (ed) => { if (ed.selWin && ed.selWin.doc !== ed.doc) ed.selWin = null; return !!ed.selWin; };
 
 /** Seçim isteminin metnini geri yükler (pencere bitince) */
-function basePrompt(ed) {
+export function basePrompt(ed) {
   ed.app.prompt?.(ed.lispSelect?.prompt || (ed.pendingCommand ? t('Nesneleri seçin, ardından Enter’a basın (Esc: iptal)') : t('Komut:')));
 }
 export function startWindow(ed, a, { shift = false, cur = a } = {}) {
   ed.selWin = { a: [a[0], a[1]], cur: [cur[0], cur[1]], shift, doc: ed.doc };
   ed.r.hover = null;
+  ed.app.prompt?.(t('Karşı köşeyi belirtin:'));
+}
+/** Şeffaf komut ('Z, 'P) bitti: açık pencere ilk köşesiyle geri gelir (belge aynıysa) */
+export function restoreWindow(ed, w) {
+  if (!w || w.doc !== ed.doc) return;
+  ed.selWin = w;
   ed.app.prompt?.(t('Karşı köşeyi belirtin:'));
 }
 /** Pencereyi seçim yapmadan bırakır; dönüş: pencere var mıydı */
@@ -111,8 +118,12 @@ export function applyWindow(ed, a, b, shift = false) {
   const box = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
   const ids = expand(ed, ed.boxSelect(box, crossing));
   const pickadd = sv('PICKADD');
+  if (!pickadd && !shift) ed.pickWindow = null; // seçim yerine geçiyor: eski kesişen pencere geçersiz
   applyPick(ed.sel, ids, { shift, pickadd });
-  if (!shift && crossing && ids.length) ed.pickWindow = { box, ids: new Set(ids), doc: ed.doc, mark: ed.doc.undoStack?.at(-1) };
+  if (!shift && crossing && ids.length) {
+    if (ed.pickWindow?.doc !== ed.doc) ed.pickWindow = { boxes: new Map(), doc: ed.doc, mark: ed.doc.undoStack?.at(-1) };
+    for (const id of ids) ed.pickWindow.boxes.set(id, box);
+  }
   ed._lastClick = null;
   ed.selectionChanged();
 }
@@ -198,6 +209,7 @@ function click(ed, w, at, { shift, touch }) {
 /** Tek nesneyi (grup seçimi açıksa grubuyla) seçer / çıkarır */
 export function pickId(ed, id, { shift = false, pickadd = sv('PICKADD') } = {}) {
   if (!ed.doc.items.has(id)) return [];
+  if (!pickadd && !shift) ed.pickWindow = null;
   const added = applyPick(ed.sel, expand(ed, [id]), { shift, pickadd });
   ed.hoverCycle = null;
   ed._lastClick = null;
@@ -241,27 +253,62 @@ export const cyclingOn = () => sv('SELECTIONCYCLING') > 0;
 // ---------------------------------------------------------------- PICKFIRST
 /** Kendi "Nesneleri seçin" istemi olmayıp ön seçimi okuyan komutlar: PICKFIRST 0 iken ön seçim yok sayılır */
 const READS_PICKSET = new Set(['area', 'stretch', 'matchprop', 'overkill']);
-/** Ön seçimi kullanmayan çizim komutları: başlayınca seçim bırakılır (AutoCAD'de tutamaçlar kaybolur) */
-const DROPS_PICKSET = new Set(['line', 'pline', 'rect', 'circle', 'arc', 'ellipse', 'spline', 'polygon', 'xline', 'ray', 'donut']);
+/**
+ * Ön seçimi kullanmayan çizim, düzenleme, ölçü ve sorgu komutları: başlayınca seçim bırakılır (AutoCAD). Liste açıktır:
+ * burada olmayan komut seçime dokunmaz, çünkü eklenti komutlarının çoğu ön seçimi kendisi okur. Buraya ad eklemeden önce
+ * komutun ed.sel'i okumadığını denetleyin.
+ */
+const DROPS_PICKSET = new Set([
+  'line', 'pline', 'rect', 'circle', 'arc', 'ellipse', 'spline', 'polygon', 'xline', 'ray', 'donut', 'cloud', 'boundary', 'wipeout',
+  'text', 'note', 'mleader', 'devrebalon',
+  'offset', 'fillet', 'chamfer', 'break', 'lengthen', 'pedit', 'divide', 'measure',
+  'dimlin', 'dimal', 'dimrad', 'dimdia', 'dimang', 'dimarc', 'dimord', 'smartdim', 'dimbaseline', 'dimcontinue',
+  'dist', 'idpoint', 'measuregeom',
+]);
+const dropsPickset = (name) => DROPS_PICKSET.has(name) || name.startsWith('gc:') || name.startsWith('symbol:');
+
+export function clearSelection(ed) { if (ed.sel.size) { ed.sel.clear(); ed.selectionChanged(); } }
+
+/** Komut başladı: seçimi kullanıyorsa işaretle (şeffaf komut dış komutun işaretine dokunmaz) */
+export function beginCommand(ed, name, needsSel) { if (!ed._transRun) ed._selCmd = needsSel || READS_PICKSET.has(name); }
+/** Komut bitti (araç açmayan LIST/REVERSE/JOIN/EXPLODE'da: nesneler okundu): kullandığı seçim bırakılır; sonraki komut yeniden sorar, sonraki tık yeni küme başlatır (AutoCAD) */
+export function endCommand(ed) {
+  if (!ed._selCmd || ed._transRun) return;
+  ed._selCmd = false;
+  clearSelection(ed);
+}
+/** Süren komutun yerine başka komut başlatıldı (araç çubuğu; AutoCAD ^C^C). DİZİ'nin tür seçimi seçimi devreder. */
+export function replaceCommand(ed) { if (ed.tool && ed.tool.name !== 'array') endCommand(ed); }
+
+/** Seçim değişti: artık seçili olmayan nesnenin kesişen pencere kaydı silinir (yeniden tek tek seçilirse bütün taşınır) */
+export function prunePickWindow(ed) {
+  const pw = ed.pickWindow;
+  if (!pw) return;
+  for (const id of pw.boxes.keys()) if (!ed.sel.has(id)) pw.boxes.delete(id);
+  if (!pw.boxes.size) ed.pickWindow = null;
+}
 /** Komut başlarken ön seçimi uygular. needsSel: komut nesne ister. fromEnter: seçim isteminden geliyor */
 export function preparePickset(ed, name, needsSel, fromEnter = false) {
   if (!ed.sel.size || fromEnter || ed._transRun) return;
-  const drop = DROPS_PICKSET.has(name) || (!sv('PICKFIRST') && (needsSel || READS_PICKSET.has(name)));
+  const drop = dropsPickset(name) || (!sv('PICKFIRST') && (needsSel || READS_PICKSET.has(name)));
   if (drop) { ed.sel.clear(); ed.selectionChanged(); }
 }
 
+const WHOLE = [-Infinity, -Infinity, Infinity, Infinity];
 /**
- * ESNET ön seçimle: son kesişen pencere (çizim o zamandan beri değişmediyse) esnetme penceresidir. Pencere seçimde
- * yoksa nesneler tek tek seçilmiştir ve bütün olarak taşınır (AutoCAD). Dönüş: {win, ids} | null → normal istem
+ * ESNET ön seçimle: kesişen pencereyle seçilen nesne kendi penceresiyle esnetilir (çizim o zamandan beri değişmediyse);
+ * tek tek ya da soldan sağa pencereyle seçilen nesne bütün olarak taşınır (AutoCAD).
+ * Dönüş: {win, ids, winOf(kimlik) → kutu} | null → normal istem
  */
 export function stretchPickset(ed) {
   if (!ed.sel.size || !sv('PICKFIRST')) return null;
   const ids = [...ed.sel], pw = ed.pickWindow;
-  if (pw && pw.doc === ed.doc && ids.some((id) => pw.ids.has(id))) {
+  if (pw && pw.doc === ed.doc && ids.some((id) => pw.boxes.has(id))) {
     if (pw.mark !== ed.doc.undoStack?.at(-1)) return null; // geometri değişti: eski pencere güvenilmez
-    return { win: pw.box, ids };
+    const boxes = new Map(pw.boxes);
+    return { win: WHOLE, ids, winOf: (id) => boxes.get(id) || WHOLE };
   }
-  return { win: [-Infinity, -Infinity, Infinity, Infinity], ids };
+  return { win: WHOLE, ids, winOf: () => WHOLE };
 }
 
 // ---------------------------------------------------------------- kaplama

@@ -22,9 +22,9 @@ const doc = proxy(() => H().modelDoc);
 
 // ---------- Gerilim düşümü ----------
 const calcState = { phase: 3, U: 400, P: 10, I: '', cosphi: 0.9, L: 50, S: 4, mat: 'Cu', x: 0.08, parallel: 1, limit: 3, extra: 0, cable: 'NYY', cores: '' };
-export function selectionLengthM() {
+export function selectionLengthM(ids = editor.sel) {
   let L = 0, n = 0;
-  for (const id of editor.sel) {
+  for (const id of ids) {
     const e = doc.items.get(id)?.e;
     const P = e && piecesOf(e);
     if (!P) continue;

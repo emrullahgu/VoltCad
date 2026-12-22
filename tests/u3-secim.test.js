@@ -358,3 +358,138 @@ test('kaplama: pencere düz, kesişen kesikli çizilir; SELECTIONAREA 0 dolguyu 
   updateHover(T.ed, [120, -100]);
   assert.equal(T.r.hover, null, 'pencere çizilirken önizleme yok');
 });
+
+// ---------------------------------------------------------------- inceleme düzeltmeleri
+const xs = (T, k) => { const e = T.doc.items.get(T.ids[k]).e; return [e.startPoint.x, e.endPoint.x]; };
+const step = (T, dx, dy = 0) => { T.ed.tool.onPoint([0, 0]); T.ed.tool.onPoint([dx, dy]); };
+
+test('komut bitince seçim bırakılır: TAŞI A, B tık, TAŞI yalnız B; TAŞI sonrası Enter yeniden sorar', () => {
+  const T = three();
+  T.click(120, 100); T.ed.run('M'); step(T, 10);
+  assert.deepEqual(T.sel(), []);
+  T.click(120, 200);
+  assert.deepEqual(T.sel(), [1]);
+  T.ed.run('M'); step(T, 10);
+  assert.deepEqual([xs(T, 0), xs(T, 1)], [[110, 210], [110, 210]], 'A ikinci kez taşınmadı');
+  T.ed.enter();
+  assert.equal(T.ed.pendingCommand, 'move');
+  assert.equal(T.ed.tool, null);
+  assert.match(T.log.prompts.at(-1), /^Nesneleri seçin/);
+});
+
+test('KOPYALA Enter ve Esc ile, DÖNDÜR, ÖLÇEKLE, AYNALA, HİZALA, LIST, JOIN, REVERSE bitince seçim boş', () => {
+  const run = (cmd, f) => { const T = three(); T.click(120, 100); T.ed.run(cmd); f?.(T); assert.equal(T.ed.tool, null, cmd); assert.deepEqual([...T.ed.sel], [], cmd); return T; };
+  run('CO', (T) => { step(T, 10); T.ed.enter(); });
+  run('CO', (T) => { step(T, 10); T.ed.cancel(); });
+  run('RO', (T) => { T.ed.tool.onPoint([0, 0]); T.ed.input('90'); });
+  run('SC', (T) => { T.ed.tool.onPoint([0, 0]); T.ed.input('2'); });
+  run('MI', (T) => { step(T, 0, 10); T.ed.enter(); });
+  run('AL', (T) => { step(T, 5); T.ed.enter(); });
+  run('LIST'); run('REVERSE');
+  const T = mk([line(0, 100, 100, 100), line(100, 100, 200, 100)]);
+  T.ed.selectAll(); T.ed.run('J');
+  assert.equal(T.doc.items.size, 1);
+  assert.equal(T.ed.sel.size, 0);
+});
+
+test('KOPYALA sürerken başka komut başlatılırsa eski seçim ona geçmez', () => {
+  const T = three();
+  T.click(120, 100); T.ed.run('CO'); step(T, 10);
+  T.ed.run('M');
+  assert.equal(T.ed.pendingCommand, 'move');
+  assert.deepEqual(T.sel(), []);
+});
+
+test("şeffaf 'Z ve 'ORTHO TAŞI'nın seçimini bırakmaz; TAŞI bitince bırakılır", () => {
+  const T = three();
+  T.click(120, 100); T.ed.run('M');
+  T.ed.input("'Z"); T.ed.cancel();
+  T.ed.input("'DIST"); step(T, 5);
+  assert.equal(T.ed.tool.name, 'move');
+  assert.deepEqual(T.sel(), [0]);
+  step(T, 10);
+  assert.deepEqual(T.sel(), []);
+});
+
+test('askSelection: her istem yeni küme; boş Enter boş küme; ön seçim yalnız ilk isteme girer', async () => {
+  const T = three(), ix = (a) => a.map((id) => T.ids.indexOf(id));
+  const ask = (f) => { const p = T.ed.askSelection('Seç:'); f?.(); T.ed.enter(); return p; };
+  assert.deepEqual(ix(await ask(() => T.click(120, 100))), [0]);
+  assert.deepEqual(T.sel(), []);
+  assert.deepEqual(ix(await ask(() => T.click(120, 200))), [1]);
+  assert.deepEqual(await ask(), []);
+  T.click(120, 300);
+  assert.deepEqual(ix(await ask()), [2], 'PICKFIRST 1: ön seçim');
+  assert.deepEqual(await ask(), []);
+  set('PICKFIRST', 0);
+  T.click(120, 300);
+  assert.deepEqual(await ask(), []);
+});
+
+test('ESNET: bırakılmış kesişen pencere yeniden kullanılmaz', () => {
+  const redo = [(T) => T.click(120, 100), (T) => { T.click(50, 50); T.click(250, 150); }];
+  for (const again of redo) {
+    const T = three();
+    T.click(250, 120); T.click(150, 80);
+    T.ed.cancel();
+    assert.equal(T.ed.pickWindow, null);
+    again(T);
+    T.ed.run('S'); step(T, 10);
+    assert.deepEqual(xs(T, 0), [110, 210]);
+  }
+  // Shift ile çıkarıp yeniden tıklamak ve PICKADD 0'da yerine seçmek de pencereyi düşürür
+  let T = three();
+  T.click(250, 120); T.click(150, 80);
+  T.click(120, 100, SH); T.click(120, 100);
+  T.ed.run('S'); step(T, 10);
+  assert.deepEqual(xs(T, 0), [110, 210]);
+  set('PICKADD', 0);
+  T = three();
+  T.click(250, 120); T.click(150, 80); T.click(120, 100);
+  T.ed.run('S'); step(T, 10);
+  assert.deepEqual(xs(T, 0), [110, 210]);
+});
+
+test('ESNET karışık seçim: kesişen esner, tek tek seçilen bütün taşınır; iki pencerenin her biri kendi nesnesini esnetir', () => {
+  let T = three();
+  T.click(250, 120); T.click(150, 80); T.click(120, 200);
+  T.ed.run('S'); step(T, 10);
+  assert.deepEqual([xs(T, 0), xs(T, 1)], [[100, 210], [110, 210]]);
+  T = three();
+  T.click(250, 120); T.click(150, 80); T.click(150, 220); T.click(50, 180);
+  T.ed.run('S'); step(T, 10);
+  assert.deepEqual([xs(T, 0), xs(T, 1)], [[100, 210], [110, 200]]);
+});
+
+test('ön seçimi kullanmayan düzenleme, yazı, ölçü ve sorgu komutları seçimi bırakır', () => {
+  for (const c of ['TEXT', 'OFFSET', 'FILLET', 'CHAMFER', 'BREAK', 'LENGTHEN', 'PEDIT', 'DIVIDE', 'DIMLINEAR', 'DIMALIGNED', 'DIMRADIUS', 'DIMANGULAR', 'DIST', 'ID', 'XLINE', 'REVCLOUD', 'GCHORIZONTAL']) {
+    const T = three();
+    T.click(120, 100); T.ed.run(c);
+    assert.ok(T.ed.tool, c);
+    assert.deepEqual(T.sel(), [], c);
+  }
+  const T = three();
+  T.click(120, 100); T.ed.run('ZE');
+  assert.deepEqual(T.sel(), [0], 'görünüm komutu seçime dokunmaz');
+});
+
+test("şeffaf 'Z açık seçim penceresinin ilk köşesini korur (TAŞI isteminde ve boşta)", () => {
+  for (const cmd of ['M', null]) {
+    const T = three();
+    if (cmd) T.ed.run(cmd);
+    T.click(50, 50);
+    T.ed.input("'Z");
+    assert.equal(T.ed.selWin, null, 'şeffaf komut sırasında askıda');
+    assert.equal(T.ed.tool.name, 'zoom');
+    T.ed.cancel();
+    assert.deepEqual(T.ed.selWin?.a, [50, 50]);
+    assert.equal(T.log.prompts.at(-1), 'Karşı köşeyi belirtin:');
+    T.click(250, 150);
+    assert.deepEqual(T.sel(), [0]);
+    assert.equal(T.ed.pendingCommand, cmd ? 'move' : null);
+  }
+  const T = three();
+  T.ed.run('M'); T.click(50, 50); T.ed.input("'Z"); T.ed.run('L');
+  assert.equal(T.ed.selWin, null, 'yeni komut askıdaki pencereyi de bırakır');
+  assert.equal(T.ed.tool.name, 'line');
+});

@@ -11,6 +11,7 @@ import { t } from '../i18n.js';
 import { activeSpec } from '../prompt.js';
 import { parseCommandWord } from './pgp.js';
 import { SYSVARS } from '../sysvars.js';
+import { restoreWindow } from '../selection.js';
 
 /** Şeffaf çalışabilen iç komut adları (görünüm, sorgu, çizim yardımcısı, ayar). Sistem değişkeni adları (sv_*) da olur. */
 export const TRANSPARENT = new Set([
@@ -68,12 +69,13 @@ export function runTransparent(ed, raw, resolve) {
   if (ed.transStack.length >= MAX_DEPTH) { app.message?.(t('** Şeffaf komutlar en çok {n} düzey iç içe kullanılabilir **', { n: MAX_DEPTH }), true); return true; }
   installPromptPrefix(ed);
   // pending: TAŞI/KOPYALA… "Nesneleri seçin:" istemi; lispSelect: LISP ssget seçimi (Enter şeffaf komuta gitsin)
-  const frame = { tool: ed.tool, pending: ed.pendingCommand || null, lispSelect: ed.lispSelect || null, lastCommand: ed.lastCommand, sel: null };
+  const frame = { tool: ed.tool, pending: ed.pendingCommand || null, lispSelect: ed.lispSelect || null, lastCommand: ed.lastCommand, selWin: ed.selWin || null };
   ed.transStack.push(frame);
   const depth = ed.transStack.length;
   ed.tool = null; // run() dış komutu iptal etmesin
   ed.pendingCommand = null;
   ed.lispSelect = null;
+  ed.selWin = null; // Ü3.1: açık seçim penceresi askıda (karşı köşe şeffaf komuttan sonra verilir)
   ed._transRun = true;
   try { ed.run(pw.word); } finally { ed._transRun = false; }
   ed.lastCommand = frame.lastCommand; // şeffaf komut "son komut" olmaz (Enter dış komutu tekrarlar)
@@ -104,6 +106,7 @@ export function resumeTransparent(ed, msg = null, { quiet = false } = {}) {
   } else {
     app.onTool?.(null);
     app.prompt?.(f.lispSelect?.prompt || (f.pending ? t('Nesneleri seçin, ardından Enter’a basın (Esc: iptal)') : t('Komut:')));
+    restoreWindow(ed, f.selWin);
   }
   ed.r?.request?.();
   return true;
