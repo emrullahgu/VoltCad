@@ -775,3 +775,10 @@ export function filePlatform() { return registry.filePlatform || null; }
 //   promptTool(ed, {start(tool), preview?, base?, cancel?…}) → onPoint/onValue/finish geçerli isteme giden araç
 //   matchKeyword(input, keywords) → ortak seçenek ayrıştırıcı (AutoCAD kısaltması/önek + Türkçe + takma ad + _evrensel)
 export { prompt as toolPrompt, promptTool, matchKeyword, readInput, makeSpec } from './prompt.js';
+
+// --- Ürünleşme Ü4.4: çizim stili tabloları (CTB/STB) ---
+// PDF çizdirme (src/pdf.js pageContent) o.plotStyle verilmezse registry.plotStyleFor(doc, o) sorar; dönen değer
+// src/plotstyle/model.js makeStyler sonucu, makeTable kaydı ya da null (tablo yok → eski davranış, o.mono geçerli).
+// Sağlayıcıyı src/ext/plotstyles.js kurar (çizimin etkin tablosu, .vcad 'plotstyle'; paftada model belgesinin ayarı).
+//   setPlotStyleProvider(fn)   fn(doc, o) → styler | table | null ; hata fırlatırsa tablo kapalı sayılır
+export function setPlotStyleProvider(fn) { registry.plotStyleFor = typeof fn === 'function' ? fn : null; }

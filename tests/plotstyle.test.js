@@ -281,3 +281,66 @@ test('PDF: EXT.plotStyleFor sağlayıcısı (plotStyle verilmezse)', async () =>
     assert.match(c2, /1 0 0 RG/, 'sağlayıcı hatası tabloyu kapatır');
   } finally { registry.plotStyleFor = prev; }
 });
+
+// ---------------------------------------------------------------- eklenti: depo, çizim ayarı, sağlayıcı
+test('eklenti: kullanıcı tablosu deposu, .vcad kancası (gömme) ve PDF sağlayıcısı', async () => {
+  const mem = new Map();
+  globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  try {
+    const { registry } = await import('../src/ext-api.js');
+    const X = await import('../src/ext/plotstyles.js');
+    X._resetPlotStyleStore();
+    assert.equal(registry.plotStyleFor, X.plotStyleFor);
+    assert.ok(X.findTable('MONOCHROME.CTB'), 'ad büyük/küçük harf duyarsız');
+    // yerleşik adla kaydedilen tablo yeniden adlandırılır
+    const u = X.putUserTable(makeTable({ kind: 'ctb', name: 'monochrome.ctb' }));
+    assert.equal(u.name, 'monochrome-1.ctb');
+    assert.ok(JSON.parse(mem.get('voltcad.plotstyles.v1')).some((x) => x.name === 'monochrome-1.ctb'));
+    // içe aktarma (akış API'si)
+    const imported = await X.importTableBytes('ofis.stb', await writePlotStyleFile(makeTable({ kind: 'stb', name: 'x', styles: [{ name: 'Normal' }, { name: 'Kalem2', lineweight: 8 }] })));
+    assert.equal(imported.name, 'ofis.stb');
+    // çizim ayarı + kanca
+    const doc = testDoc();
+    X.setActiveTable(doc, 'ofis.stb');
+    X.setLayerStyle(doc, 'KIRMIZI', 'Kalem2');
+    const hook = registry.nativeHooks.find((hk) => hk.key === 'plotstyle');
+    const saved = JSON.parse(JSON.stringify(hook.save(doc)));
+    assert.equal(saved.table, 'ofis.stb');
+    assert.equal(saved.layers.KIRMIZI, 'Kalem2');
+    assert.equal(saved.embedded.name, 'ofis.stb', 'kullanıcı tablosu çizime gömülür');
+    const S = X.plotStyleFor(doc, {});
+    assert.equal(S.lineweight(S.resolve({ layer: 'KIRMIZI' })), 0.25);
+    // başka makine: depo boş, tablo gömülü veriden gelir
+    mem.clear(); X._resetPlotStyleStore();
+    const doc2 = testDoc();
+    hook.load(doc2, saved);
+    assert.equal(X.plotStyleSettings(doc2).table, 'ofis.stb');
+    assert.ok(X.findTable('ofis.stb'));
+    const c = contentOf((await plotPdf(doc2, (() => { const o = plotOpts(); delete o.plotStyle; return o; })())).bytes);
+    assert.match(c, /0\.709 w/, 'KIRMIZI katmanı Kalem2: 0,25 mm');
+    // yerleşik tablo gömülmez; kapatınca ayar kalkar
+    X.setActiveTable(doc2, 'grayscale.ctb');
+    X.setLayerStyle(doc2, 'KIRMIZI', 'Normal');
+    assert.equal(hook.save(doc2).embedded, undefined);
+    X.setActiveTable(doc2, null);
+    assert.equal(hook.save(doc2), undefined);
+    assert.equal(X.plotStyleFor(doc2, {}), null);
+    // bozuk kanca verisi
+    hook.load(doc2, { table: 5, layers: { __proto__: { a: 1 }, A: 3 }, embedded: 'x' });
+    assert.equal(X.plotStyleSettings(doc2).table, null);
+    // pafta: model belgesinin ayarı geçerli
+    const paper = new CadDocument();
+    const model = testDoc(); X.setActiveTable(model, 'monochrome.ctb');
+    assert.equal(X.plotStyleFor(paper, { layout: { modelDoc: model } }).table.name, 'monochrome.ctb');
+    assert.equal(X.deleteUserTable('ofis.stb'), false, 'çizimden gelen tablo kullanıcı deposunda değil');
+  } finally { delete globalThis.localStorage; }
+});
+
+test('eklenti: komut ve inceleme modu sınıfı', async () => {
+  const { registry } = await import('../src/ext-api.js');
+  await import('../src/ext/plotstyles.js');
+  const { REVIEW_DENY } = await import('../src/review/mode.js');
+  assert.equal(registry.commands.STYLESMANAGER, 'plotStylesManager');
+  assert.equal(typeof registry.actions.plotStylesManager, 'function');
+  assert.ok(REVIEW_DENY.includes('plotStylesManager'));
+});
