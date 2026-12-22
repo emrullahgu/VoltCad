@@ -317,6 +317,8 @@ export const api = {
     return true;
   },
   hide,
+  /** F2 geçmiş penceresini aç/kapat */
+  openHistory: () => openWin(),
   /** Testler / öteki birimler için */
   state: () => ({ items: S.items.slice(), sel: S.sel, shown: S.shown, cmdHist: S.cmdHist.slice(), inHist: S.inHist.slice(), lines: S.lines.slice(), logOn: S.logOn }),
 };
@@ -335,6 +337,7 @@ function logLine(text, kind = 'line') {
   const s = String(text ?? '').replace(/\s+$/, '');
   if (!s) return;
   pushLine(S.lines, { text: s, kind, time: Date.now() });
+  api.onLine?.({ text: s, kind }); // Ü5.1: yapışık / yüzen komut satırı paleti
   if (S.logOn) queueLog(s);
   renderRecent(true);
   if (S.win && !S.win.hidden) appendWin({ text: s, kind });

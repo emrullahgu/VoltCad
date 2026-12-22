@@ -314,7 +314,7 @@ document.addEventListener('contextmenu', (e) => {
   popMenu(e.clientX, e.clientY, items);
 });
 function refreshToggles() { document.querySelectorAll('[data-toggle]').forEach((b) => b.classList.toggle('on', toggles[b.dataset.toggle].get())); }
-const panelBtn = h('button', { class: 'tbtn', title: t('Paneli aç/kapat'), html: ICON.panel, onclick: () => $('#panel').classList.toggle('open') });
+const panelBtn = h('button', { class: 'tbtn', title: t('Paneli aç/kapat'), html: ICON.panel, onclick: () => { if (app.dock?.on) app.dock.toggleSide(); else $('#panel').classList.toggle('open'); } });
 $('#toggleGroup').append(panelBtn);
 
 // İndirme düğmesi: masaüstü uygulamasında gizlenir
@@ -1657,11 +1657,16 @@ for (const t of EXT.tabs) {
   document.querySelector('.tab[data-tab="find"]')?.after(b);
   $('#tab-calc').after(h('div', { class: 'tab-body hidden', id: 'tab-x-' + t.key }));
 }
-function showTab(name) {
+/** Sekme / palet içeriğini çizer (Ü5.1: dock yöneticisi palet görünür olunca çağırır) */
+function renderTab(name) {
   { const xt = EXT.tabs.find((t) => 'x-' + t.key === name); if (xt) xt.render($('#tab-' + name)); }
   if (name === 'lisp') renderLisp();
   if (name === 'symbols') renderSymbols();
   if (name === 'calc') renderCalc();
+}
+function showTab(name) {
+  if (app.dock?.on) { app.dock.open(name); return; } // Ü5.1: src/ui/dock/manager.js; ≤ 900 px'te aşağıdaki sekme düzeni
+  renderTab(name);
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
   document.querySelectorAll('.tab-body').forEach((b) => b.classList.toggle('hidden', b.id !== 'tab-' + name));
   if (window.matchMedia('(max-width: 900px)').matches) $('#panel').classList.add('open');
@@ -2427,6 +2432,7 @@ function savePrefs() {
 refreshToggles();
 renderLayers(); renderProps(); renderFind(); updateStatus(); renderRecent();
 app.prompt(t('Komut:'));
+app.dock?.mount({ render: renderTab }); // Ü5.1: paletler (src/ext/dock.js)
 if (!qFile) setTimeout(checkRecovery, 600);
 autoloadLisp();
 // macOS: "Ctrl+S" gibi kısayol etiketleri "⌘S" olarak gösterilir (eklentilerin sonradan eklediği öğeler dahil; diğer platformlarda no-op)
