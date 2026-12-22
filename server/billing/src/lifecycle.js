@@ -1,0 +1,140 @@
+// Abonelik yaşam döngüsü: trialing → active → past_due → canceled. Saf mantık (ağ ve depo yok).
+//
+//   trialing ──ödeme──▶ active ──ödeme başarısız──▶ past_due ──ödeme düzeldi──▶ active
+//      │                  │                            │
+//      └──────────────────┴────────────────────────────┴──▶ canceled (son durum; yeniden abonelik = yeni kayıt)
+//
+// Deneme kartsızdır ve sağlayıcısızdır (provider 'none'); satın almada aynı kayıt sağlayıcıya bağlanıp active olur.
+import { BillingError, DAY_MS, addMonths, randomId } from './util.js';
+
+export const STATES = Object.freeze(['trialing', 'active', 'past_due', 'canceled']);
+
+export const TRANSITIONS = Object.freeze({
+  trialing: Object.freeze(['active', 'past_due', 'canceled']),
+  active: Object.freeze(['past_due', 'canceled']),
+  past_due: Object.freeze(['active', 'canceled']),
+  canceled: Object.freeze([]),
+});
+
+export function canTransition(from, to) {
+  return from === to || (TRANSITIONS[from] || []).includes(to);
+}
+
+/** Durum değiştirir ve geçmişe yazar. Geçersiz geçişte E_TRANSITION. Aynı duruma geçiş geçmişe yazılmaz. */
+export function transition(sub, to, { at, reason, eventId = null }) {
+  if (!STATES.includes(to)) throw new BillingError('E_TRANSITION', `bilinmeyen durum: ${to}`);
+  if (!canTransition(sub.status, to)) throw new BillingError('E_TRANSITION', `${sub.status} → ${to} geçişi yok`, { status: 409 });
+  if (sub.status === to) return sub;
+  sub.history.push({ at, from: sub.status, to, reason, eventId });
+  sub.status = to;
+  sub.updatedAt = at;
+  if (to === 'past_due') sub.pastDueSince = at;
+  if (to === 'active') sub.pastDueSince = null;
+  if (to === 'canceled') { sub.canceledAt = at; sub.cancelReason = reason; }
+  return sub;
+}
+
+export function newSubscription({ userId, provider = 'none', plan, interval = null, currency = null, seats = 1, status, at, trialEnd = null, founder = false }) {
+  if (!userId) throw new BillingError('E_USER', 'kullanıcı gerekli');
+  return {
+    id: randomId('sub_'),
+    userId,
+    provider,
+    providerSubscriptionId: null,
+    providerCustomerId: null,
+    plan,
+    interval,
+    currency,
+    seats,
+    founder,
+    status,
+    createdAt: at,
+    updatedAt: at,
+    trialEnd,
+    trialExtensions: 0,
+    periodStart: null,
+    periodEnd: null,
+    cancelAtPeriodEnd: false,
+    cancelRequestedAt: null,
+    canceledAt: null,
+    cancelReason: null,
+    pastDueSince: null,
+    lastEventAt: null,
+    renewal: null,
+    history: [{ at, from: null, to: status, reason: 'created', eventId: null }],
+  };
+}
+
+/** Kartsız deneme başlatır (plan tablosundaki gün sayısıyla). */
+export function startTrial({ userId, table, at }) {
+  const days = table.trial.days;
+  return newSubscription({ userId, plan: table.trial.plan || 'pro', status: 'trialing', at, trialEnd: at + days * DAY_MS });
+}
+
+/** Denemeyi bir kez uzatır (14 gün). */
+export function extendTrial(sub, { table, at }) {
+  if (sub.status !== 'trialing' || sub.provider !== 'none') throw new BillingError('E_TRIAL', 'yalnız süren kartsız deneme uzatılır', { status: 409 });
+  if (sub.trialExtensions >= (table.trial.maxExtensions ?? 1)) throw new BillingError('E_TRIAL', 'deneme zaten uzatıldı', { status: 409 });
+  sub.trialEnd = Math.max(sub.trialEnd || at, at) + table.trial.extensionDays * DAY_MS;
+  sub.trialExtensions += 1;
+  sub.history.push({ at, from: 'trialing', to: 'trialing', reason: 'trial_extended', eventId: null });
+  sub.updatedAt = at;
+  return sub;
+}
+
+/**
+ * Sağlayıcı anlık görüntüsünü yerel kayda uygular. Eski olay (lastEventAt'tan önce) yok sayılır.
+ * Geçersiz geçiş fırlatmaz; `{ applied:false, reason }` döner (webhook yolu sağlayıcıyı yeniden denemeye zorlamasın).
+ */
+export function applySnapshot(sub, snap, { at, eventId = null, occurredAt = null }) {
+  if (occurredAt != null && sub.lastEventAt != null && occurredAt < sub.lastEventAt) return { applied: false, reason: 'stale' };
+  if (snap.providerSubscriptionId) sub.providerSubscriptionId = snap.providerSubscriptionId;
+  if (snap.providerCustomerId) sub.providerCustomerId = snap.providerCustomerId;
+  for (const k of ['plan', 'interval', 'currency']) if (snap[k]) sub[k] = snap[k];
+  if (snap.seats) sub.seats = snap.seats;
+  if (snap.founder) sub.founder = true;
+  if (snap.periodStart != null) sub.periodStart = snap.periodStart;
+  if (snap.periodEnd != null) {
+    if (sub.periodEnd != null && snap.periodEnd > sub.periodEnd) sub.renewal = null; // yeni dönem: onay kaydı sıfırlanır
+    sub.periodEnd = snap.periodEnd;
+  }
+  if (snap.trialEnd != null) sub.trialEnd = snap.trialEnd;
+  if (snap.cancelAt != null) { sub.cancelAtPeriodEnd = true; sub.cancelRequestedAt ??= at; }
+  if (occurredAt != null) sub.lastEventAt = occurredAt;
+  sub.updatedAt = at;
+  if (snap.status && snap.status !== sub.status) {
+    if (!canTransition(sub.status, snap.status)) return { applied: false, reason: `${sub.status} → ${snap.status} geçişi yok` };
+    transition(sub, snap.status, { at, reason: `provider:${snap.providerStatus || snap.status}`, eventId });
+  }
+  return { applied: true };
+}
+
+/**
+ * Yetki özeti: hesap/yetki sunucusu (Ü6.2) imzalı belirteci bundan üretir.
+ * past_due'da ödemesiz erişim `pastDueGraceDays` kadar sürer; dönem sonu iptalinde erişim dönem sonuna kadar sürer.
+ */
+export function entitlementFor(sub, { now, policy }) {
+  if (!sub) return { active: false, plan: null, status: 'none', validUntil: null };
+  let validUntil = null;
+  let active = false;
+  if (sub.status === 'trialing') { validUntil = sub.trialEnd ?? sub.periodEnd; active = validUntil == null || now < validUntil; }
+  else if (sub.status === 'active') { validUntil = sub.periodEnd; active = validUntil == null || now < validUntil + DAY_MS; }
+  else if (sub.status === 'past_due') { validUntil = (sub.pastDueSince ?? now) + policy.pastDueGraceDays * DAY_MS; active = now < validUntil; }
+  const plan = sub.plan === 'team' || sub.plan === 'education' ? 'pro' : sub.plan;
+  return {
+    active,
+    plan: active ? plan : null,
+    sourcePlan: sub.plan,
+    seats: sub.seats,
+    status: sub.status,
+    validUntil,
+    cancelAtPeriodEnd: !!sub.cancelAtPeriodEnd,
+    trial: sub.status === 'trialing',
+    subscriptionId: sub.id,
+  };
+}
+
+/** Dönem uzunluğu (ms) — iade hesabında dönem bilgisi eksikse yedek */
+export function nominalPeriodEnd(start, interval) {
+  return addMonths(start, interval === 'yearly' ? 12 : 1);
+}

@@ -1,0 +1,16 @@
+{
+  "name": "@voltcad/billing",
+  "version": "0.1.0",
+  "private": true,
+  "description": "VoltCAD ödeme ve abonelik arka ucu (Ü6.3 + Ü6.4): iyzico + Paddle Billing sandbox, webhook doğrulama, abonelik yaşam döngüsü, yenileme onayı, iptal, kısmi iade, e-Arşiv/e-Fatura bağdaştırıcısı",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/",
+    "start": "node src/serve.js"
+  }
+}

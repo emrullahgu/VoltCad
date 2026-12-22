@@ -1,0 +1,47 @@
+{
+  "schema": "voltcad.prices/1",
+  "version": 1,
+  "effectiveFrom": "2026-12-21",
+  "source": "docs/arastirma/2026-12-21-urunlesme-plani.md §2.3 (sahip kararı 3, 2026-12-21)",
+  "note": "Tutarlar en küçük para biriminde (kuruş / sent) tamsayıdır. TRY tutarları %20 KDV dahil, USD tutarları vergi hariçtir (Paddle kayıtlı satıcı olarak vergiyi ekler). Liste her çeyrekte ya da USD/TRY %10'dan fazla oynadığında gözden geçirilir.",
+  "vat": { "TRY": { "rate": 0.2, "inclusive": true } },
+  "currencies": { "TRY": "iyzico", "USD": "paddle" },
+  "trial": { "days": 30, "extensionDays": 14, "maxExtensions": 1, "cardRequired": false, "plan": "pro" },
+  "founderDiscount": { "enabled": true, "percent": 40, "months": 12, "roundTo": "major-floor" },
+  "plans": {
+    "standard": {
+      "seatsMin": 1,
+      "perSeat": false,
+      "prices": {
+        "TRY": { "monthly": 164900, "yearly": 1299900 },
+        "USD": { "monthly": 3499, "yearly": 26900 }
+      }
+    },
+    "pro": {
+      "seatsMin": 1,
+      "perSeat": false,
+      "prices": {
+        "TRY": { "monthly": 639900, "yearly": 4899900 },
+        "USD": { "monthly": 12900, "yearly": 104900 }
+      }
+    },
+    "team": {
+      "seatsMin": 3,
+      "perSeat": true,
+      "basePlan": "pro",
+      "prices": {
+        "TRY": { "monthly": 549900, "yearly": 4199900 },
+        "USD": { "monthly": 10900, "yearly": 89900 }
+      }
+    },
+    "education": {
+      "seatsMin": 1,
+      "perSeat": false,
+      "free": true,
+      "basePlan": "pro",
+      "durationMonths": 12,
+      "verification": "edu.tr",
+      "prices": {}
+    }
+  }
+}
