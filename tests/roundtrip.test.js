@@ -257,19 +257,25 @@ test('fikstür (DWG R2000): yerinde kayıt (değişiklik yok) kayıpsız; DXF 20
   assert.equal(runOf(dx, 'dwg-inplace').verdict, 'ATLANDI');
 });
 
-test('aynı biçimde ikinci kayıt (dxf2004 → dxf2004): VoltCAD çıktısında dönüşüm yok; LEADER indirgemesi kapıyı kapatır', async () => {
+test('aynı biçimde ikinci kayıt (dxf2004 → dxf2004): kaynak yamasıyla kayıpsız; tam yeniden yazımda LEADER indirgemesi kapıyı kapatır', async () => {
   const dir = tmpDir('vc-rt-ikinci-');
   const only = pickSavers(env, ['dxf2004']);
   // LEADER içermeyen VoltCAD DXF 2004 çıktısı: ikinci kayıt kayıpsız, dönüşüm yok
   const acad = runOf(await runRoundtrip(env, fix('fikstur-acad.dxf'), { savers: only }), 'dxf2004');
   assert.deepEqual(acad.conversions, []); assert.deepEqual(acad.losses, []); assert.equal(acad.verdict, 'KAYIPSIZ');
-  // fikstur-temel.dxf (VoltCAD DXF 2004 çıktısı; MLEADER LEADER olarak yazılmış): ikinci kayıt LEADER'ı çizgiye çevirir.
-  // Bu sessiz "DÖNÜŞÜMLÜ" değil, kayıptır ve --gate kapanır.
+  // fikstur-temel.dxf (VoltCAD DXF 2004 çıktısı; MLEADER LEADER olarak yazılmış): Ü2.3 kaynak yaması değişmeyen LEADER'ı
+  // kaynaktan aynen yazar → uygulamanın Ctrl+S yolu kayıpsızdır, kapı açıktır (yamadan önce LEADER çizgiye dönüyordu)
   const temel = await runRoundtrip(env, fix('fikstur-temel.dxf'), { savers: only, keepDir: dir });
   const t = runOf(temel, 'dxf2004');
-  assert.deepEqual(t.conversions, []);
-  assert.deepEqual(cats(t), ['indirgeme:LEADER→LWPOLYLINE']);
-  assert.ok(gateFailures({ results: [temel] }).some((s) => /fikstur-temel\.dxf → dxf2004: KAYIPLI/.test(s)));
+  assert.deepEqual(t.conversions, []); assert.deepEqual(t.losses, [], cats(t).join()); assert.equal(t.verdict, 'KAYIPSIZ');
+  assert.deepEqual(gateFailures({ results: [temel] }), []);
+  // yama uygulanamadığında (DXFPATCH = 0, pafta yapısı değişti…) tam yeniden yazım LEADER'ı çizgiye çevirir:
+  // bu sessiz "DÖNÜŞÜMLÜ" değil, kayıptır ve --gate kapanır
+  const full = [{ ...only[0], save: ({ doc }) => new TextEncoder().encode(writeDxf2004(doc, { patch: false })) }];
+  const yeniden = await runRoundtrip(env, fix('fikstur-temel.dxf'), { savers: full });
+  assert.deepEqual(runOf(yeniden, 'dxf2004').conversions, []);
+  assert.deepEqual(cats(runOf(yeniden, 'dxf2004')), ['indirgeme:LEADER→LWPOLYLINE']);
+  assert.ok(gateFailures({ results: [yeniden] }).some((s) => /fikstur-temel\.dxf → dxf2004: KAYIPLI/.test(s)));
   // üçüncü kuşak: ikinci kaydın çıktısı yeniden dxf2004 ile kaydedilince değişmez (kararlı)
   const gen2 = collectSources([t.file], 'arg')[0];
   const g = runOf(await runRoundtrip(env, gen2, { savers: only }), 'dxf2004');
@@ -368,10 +374,11 @@ test('komut satırı aracı: fikstürlerle rapor yazar; --gate indirgemede kapal
   const dir = tmpDir('vc-rt-cli-');
   const out = path.join(dir, 'rapor.md');
   const base = [path.join(ROOT, 'tools', 'roundtrip-report.mjs'), '--no-samples', '--no-local', '--no-oda', '--no-keep', '--formats=dxf2004', `--out=${out}`, '--gate', '--json'];
-  // DXF 2004 yazıcısı fikstürlerdeki LEADER'ı patlatır: indirgeme kayıptır, kapı kapalı
+  // DWG kaynağında kaynak yaması yoktur: DXF 2004 yazıcısı LEADER'ı patlatır, indirgeme kayıptır, kapı kapalı
+  // (aynı içerikli DXF fikstürü yamayla kayıpsızdır)
   const r = spawnSync(process.execPath, base, { encoding: 'utf8', timeout: 120000 });
   assert.equal(r.status, 1, r.stdout + r.stderr);
-  assert.match(r.stdout, /KAPI KAPALI/); assert.match(r.stdout, /fikstur-temel\.dxf → dxf2004: KAYIPLI/);
+  assert.match(r.stdout, /KAPI KAPALI/); assert.match(r.stdout, /fikstur-temel-r2000\.dwg → dxf2004: KAYIPLI/); assert.doesNotMatch(r.stdout, /fikstur-temel\.dxf → dxf2004: KAYIPLI/);
   assert.match(fs.readFileSync(out, 'utf8'), /fikstur-acad\.dxf/);
   assert.match(fs.readFileSync(out, 'utf8'), /indirgeme: LEADER→LWPOLYLINE/);
   assert.ok(JSON.parse(fs.readFileSync(out.replace(/\.md$/, '.json'), 'utf8')).results.length === 3);
