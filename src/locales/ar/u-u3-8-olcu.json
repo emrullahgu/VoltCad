@@ -107,5 +107,10 @@
     "many": "MLEADERCOLLECT: تم تجميع {n} MLEADER",
     "other": "MLEADERCOLLECT: تم تجميع {n} MLEADER"
   },
-  "MLEADERCOLLECT": "MLEADERCOLLECT"
+  "MLEADERCOLLECT": "MLEADERCOLLECT",
+  "Kılavuz kaldır — MLEADER seçin": "إزالة خط إشارة — حدِّد MLEADER",
+  "Yerel MLEADER bulunamadı": "لم يُعثر على MLEADER أصلي",
+  "MLEADER hizala (MLEADERALIGN)": "محاذاة MLEADER (MLEADERALIGN)",
+  "MLEADER topla (MLEADERCOLLECT)": "تجميع MLEADER (MLEADERCOLLECT)",
+  "Kılavuz kaldır — Kaldırılacak kılavuzun ucunu seçin <bitir>": "إزالة خط إشارة — حدِّد طرف خط الإشارة المراد إزالته <finish>"
 }
