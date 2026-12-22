@@ -29,6 +29,7 @@ button { font: inherit; color: inherit; }
 .topbar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: var(--bg2); border-bottom: 1px solid var(--line); min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .brand { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 15px; margin-right: 8px; white-space: nowrap; }
 .brand-word { height: 21px; width: auto; }
+.brand small.brand-year { color: var(--fg); font-weight: 700; font-size: 15px; letter-spacing: .3px; }
 .brand small { color: var(--muted); font-weight: 500; font-size: 12px; }
 .tb-group { display: flex; gap: 2px; padding: 0 6px; border-left: 1px solid var(--line); }
 .spacer { flex: 1; }

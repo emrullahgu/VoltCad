@@ -78,7 +78,7 @@ jobs:
         run: npm run verify:fuses
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: VoltCAD-Viewer-${{ matrix.name }}
+          name: VoltCad-2026-${{ matrix.name }}
           path: ${{ matrix.files }}
           if-no-files-found: error
 
@@ -101,7 +101,7 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: paketler
-          pattern: VoltCAD-Viewer-*
+          pattern: VoltCad-2026-*
           merge-multiple: true
       - run: ls -la paketler
       # Ü7 Y-4: SHA256SUMS + ayrık Ed25519 imzası (SHA256SUMS.sig). Gizli anahtar yalnız depo gizli değişkeninden okunur;

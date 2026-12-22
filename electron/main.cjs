@@ -1,10 +1,11 @@
-// VoltCAD Viewer — masaüstü kabuğu (Electron): Windows, macOS ve Linux
+// VoltCad 2026 — masaüstü kabuğu (Electron): Windows, macOS ve Linux
 // İşletim sistemine bağlı kararlar (komut satırı / Finder ile dosya açma, menü, simge, app:// yol çözümü) electron/platform.cjs içinde.
 const { app, BrowserWindow, dialog, ipcMain: rawIpcMain, protocol, net, shell, Menu, session } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
 const plat = require('./platform.cjs');
+plat.pinUserData(app); // ad değişti, kullanıcı klasörü aynı kalır (profil denetimi ve tek örnek kilidinden önce)
 // Ana süreç metinleri: src/locales/<dil>/*.json ile aynı katalog (çıkarıcı işareti: from 'i18n')
 const i18n = require('./i18n.cjs');
 const { t } = i18n;
@@ -17,7 +18,7 @@ const PLATFORM = process.platform; // yüklemede bir kez okunur (testler platfor
 
 const DIST = path.join(__dirname, '..', 'dist');
 let win = null;
-let state = { dirty: false, title: 'VoltCAD Viewer' };
+let state = { dirty: false, title: 'VoltCad 2026' };
 let pendingFile = null;
 
 // app:// protokolü: WASM ve ES modüllerinin file:// kısıtlamalarına takılmadan yüklenmesi için
@@ -211,7 +212,7 @@ function createWindow() {
   win = new BrowserWindow({
     width: 1400, height: 900, minWidth: 800, minHeight: 500,
     backgroundColor: '#14171c',
-    title: 'VoltCAD Viewer',
+    title: 'VoltCad 2026',
     // Yalnız Linux'ta pencere simgesi açıkça verilir; Windows exe'ye gömülü .ico'yu, macOS uygulama paketinin .icns'ini kullanır
     icon: plat.iconPath(path.join(__dirname, '..'), { exists: (p) => fs.existsSync(p), platform: PLATFORM }),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
@@ -235,12 +236,12 @@ function createWindow() {
   win.on('closed', () => {
     if (win !== self) return;
     unwatch(); releaseAllLocks();
-    win = null; rendererReady = false; state = { dirty: false, title: 'VoltCAD Viewer' };
+    win = null; rendererReady = false; state = { dirty: false, title: 'VoltCad 2026' };
   });
 }
 
 function buildMenu() {
-  const tpl = plat.menuTemplate(PLATFORM, { appName: (typeof app.getName === 'function' && app.getName()) || 'VoltCAD Viewer', isPackaged: app.isPackaged });
+  const tpl = plat.menuTemplate(PLATFORM, { appName: (typeof app.getName === 'function' && app.getName()) || 'VoltCad 2026', isPackaged: app.isPackaged });
   Menu.setApplicationMenu(tpl && typeof Menu.buildFromTemplate === 'function' ? Menu.buildFromTemplate(tpl) : null);
 }
 

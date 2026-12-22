@@ -270,7 +270,7 @@ export function electronBinaryFor(asarPath, { exists = fs.existsSync, readdir = 
   const exe = names.find((n) => /\.exe$/i.test(n) && !/^(uninstall|elevate)/i.test(n));
   if (exe) return path.join(dir, exe);
   // Linux: build.linux.executableName
-  for (const n of ['voltcad-viewer', 'VoltCAD Viewer']) if (exists(path.join(dir, n))) return path.join(dir, n);
+  for (const n of ['voltcad-viewer', 'VoltCad 2026']) if (exists(path.join(dir, n))) return path.join(dir, n);
   return null;
 }
 

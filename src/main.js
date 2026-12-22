@@ -738,7 +738,7 @@ function updateStatus() {
 }
 function updateTitle() {
   if (typeof renderLayoutTabs === 'function' && layoutBar && layoutBar.classList.contains('hidden') === !!app.fileName) renderLayoutTabs();
-  const t = `${app.fileName ? app.fileName + (doc.dirty ? ' •' : '') + ' — ' : ''}VoltCAD Viewer`;
+  const t = `${app.fileName ? app.fileName + (doc.dirty ? ' •' : '') + ' — ' : ''}VoltCad 2026`;
   document.title = t;
   desktop?.setState?.({ title: t, dirty: doc.dirty });
   updateStatus();

@@ -87,7 +87,7 @@ function iconPath(appDir, { exists = () => true, platform = process.platform } =
  * en küçük menü kurulur (uygulama menüsü ilk sırada). Çizim kısayolları (Cmd+O/S/P/Z…) oluşturucuda karşılanır ve
  * preventDefault edilir; menü öğesi olarak tekrarlanmaz (çift çalışmasın).
  */
-function menuTemplate(platform = process.platform, { appName = 'VoltCAD Viewer', isPackaged = true } = {}) {
+function menuTemplate(platform = process.platform, { appName = 'VoltCad 2026', isPackaged = true } = {}) {
   if (platform !== 'darwin') return null;
   const view = [
     { role: 'resetZoom', label: t('Gerçek boyut') }, { role: 'zoomIn', label: t('Yakınlaştır') }, { role: 'zoomOut', label: t('Uzaklaştır') },
@@ -174,4 +174,19 @@ function dialogDefaultPath(dir, name, platform = process.platform) {
   return base ? P.join(dir, base) : dir;
 }
 
-module.exports = { ARG_EXT, fileFromArgv, pathKey, resolveAppPath, iconPath, menuTemplate, closePrompt, quitOnAllClosed, dialogDir, dirExists, dialogDefaultPath };
+/**
+ * Uygulamanın adı "VoltCAD Viewer" iken oluşan kullanıcı klasörü. Ad değişince (VoltCad 2026) Electron varsayılanı yeni bir
+ * boş klasör olurdu: ayarlar, kurtarma kopyaları ve eklentiler kaybolmuş görünürdü. Yalnız varsayılan klasör çevrilir;
+ * --user-data-dir ile verilen klasöre dokunulmaz.
+ */
+const DATA_DIR_NAME = 'VoltCAD Viewer';
+function pinUserData(app) {
+  try {
+    const cur = app.getPath('userData'), name = app.getName();
+    if (name === DATA_DIR_NAME || cur !== path.join(app.getPath('appData'), name)) return false;
+    app.setPath('userData', path.join(app.getPath('appData'), DATA_DIR_NAME));
+    return true;
+  } catch { return false; }
+}
+
+module.exports = { pinUserData, DATA_DIR_NAME, ARG_EXT, fileFromArgv, pathKey, resolveAppPath, iconPath, menuTemplate, closePrompt, quitOnAllClosed, dialogDir, dirExists, dialogDefaultPath };

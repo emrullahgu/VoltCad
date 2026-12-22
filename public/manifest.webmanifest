@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "VoltCAD — DWG/DXF Görüntüleyici ve Editör",
-  "short_name": "VoltCAD",
+  "name": "VoltCad 2026 — DWG/DXF Görüntüleyici ve Editör",
+  "short_name": "VoltCad 2026",
   "description": "DWG ve DXF projelerini açın, ölçün, revize edin, DXF olarak kaydedin. Çevrimdışı çalışır.",
   "start_url": "./",
   "scope": "./",

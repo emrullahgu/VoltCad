@@ -1,7 +1,7 @@
 {
   "name": "voltcad-viewer",
-  "productName": "VoltCAD Viewer",
-  "version": "0.8.1",
+  "productName": "VoltCad 2026",
+  "version": "0.9.0-rc.3",
   "description": "DWG/DXF görüntüleyici ve revizyon editörü (web + Windows)",
   "type": "module",
   "main": "dist-electron/main.cjs",
@@ -46,7 +46,7 @@
   },
   "build": {
     "appId": "tr.voltcad.viewer",
-    "productName": "VoltCAD Viewer",
+    "productName": "VoltCad 2026",
     "extraMetadata": {
       "homepage": "https://github.com/emrullahgu/VoltCad",
       "desktopName": "voltcad-viewer.desktop"
@@ -141,7 +141,7 @@
         }
       ],
       "icon": "build/icon.ico",
-      "artifactName": "VoltCAD-Viewer-${version}-${arch}-win.${ext}"
+      "artifactName": "VoltCad-2026-${version}-${arch}-win.${ext}"
     },
     "nsis": {
       "installerIcon": "build/icon.ico",
@@ -151,10 +151,10 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "language": "1055",
-      "artifactName": "VoltCAD-Viewer-Setup-${version}-${arch}.${ext}"
+      "artifactName": "VoltCad-2026-Setup-${version}-${arch}.${ext}"
     },
     "portable": {
-      "artifactName": "VoltCAD-Viewer-Portable-${version}-${arch}.${ext}"
+      "artifactName": "VoltCad-2026-Portable-${version}-${arch}.${ext}"
     },
     "mac": {
       "target": [
@@ -182,7 +182,7 @@
       "entitlementsInherit": "build/entitlements.mac.plist",
       "darkModeSupport": true,
       "minimumSystemVersion": "13.0",
-      "artifactName": "VoltCAD-Viewer-${version}-${arch}-mac.${ext}",
+      "artifactName": "VoltCad-2026-${version}-${arch}-mac.${ext}",
       "extendInfo": {
         "NSHumanReadableCopyright": "GPL-3.0-or-later",
         "NSLocalNetworkUsageDescription": "VoltCAD, yalnızca siz ortak çalışma oturumu açtığınızda yerel ağdaki çalışma arkadaşlarınızı bulmak ve çizimi paylaşmak için yerel ağı kullanır. / VoltCAD uses the local network only when you start a collaboration session, to find colleagues on your LAN and share the drawing.",
@@ -206,7 +206,7 @@
       }
     },
     "dmg": {
-      "title": "VoltCAD Viewer ${version}",
+      "title": "VoltCad 2026 ${version}",
       "writeUpdateInfo": false
     },
     "linux": {
@@ -234,8 +234,8 @@
       "maintainer": "VoltCAD <noreply@voltcad.invalid>",
       "vendor": "VoltCAD",
       "synopsis": "DWG/DXF görüntüleyici ve elektrik proje editörü",
-      "description": "Elektrik projelerine odaklı DWG / DXF çizim, revizyon ve hesap aracı (VoltCAD Viewer).",
-      "artifactName": "VoltCAD-Viewer-${version}-${arch}-linux.${ext}",
+      "description": "Elektrik projelerine odaklı DWG / DXF çizim, revizyon ve hesap aracı (VoltCad 2026).",
+      "artifactName": "VoltCad-2026-${version}-${arch}-linux.${ext}",
       "desktop": {
         "entry": {
           "GenericName": "CAD Viewer",
