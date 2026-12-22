@@ -333,6 +333,7 @@ test('DYN açıkken eski araçların sayı istemleri: ÇOKGEN "5", BÖL "5", SEM
   __dyninput.sync(ed);
   assert.equal(__dyninput.st.kind, 'xy', 'merkez noktası istemi X/Y');
   typeDyn(ed, input, '0,0'); enter(ed, input);
+  ed.input(''); // [İçten/Dıştan] <İçten>
   typeDyn(ed, input, '10'); enter(ed, input);
   const pg = ents(doc, 'LWPOLYLINE').at(-1);
   assert.ok(pg, 'çokgen çizildi');

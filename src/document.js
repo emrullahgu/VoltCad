@@ -178,6 +178,7 @@ export class CadDocument {
     const pd = new CadDocument();
     pd.layers = this.layers; pd.blocks = this.blocks; pd.ltypes = this.ltypes; pd.ltscale = this.ltscale; pd.units = this.units;
     pd.textStyles = this.textStyles; pd.psltscale = this.psltscale;
+    pd.header = this.header; // çizim değişkenleri (FILLETRAD, PDMODE…) model ve paftalarda ortaktır
     pd.isPaper = true; // anno/annoscale: kâğıt alanında ek açıklama ölçeği uygulanmaz
     for (const e of layout.entities) pd._insert(e);
     pd.reindex();
@@ -485,7 +486,7 @@ export function normalizeOcs(e) {
   if (!z || !(z.z < -0.5)) return;
   if (e.type === 'CIRCLE') { e.center.x = -e.center.x; if (e.center.z) e.center.z = -e.center.z; }
   else if (e.type === 'ARC') { e.center.x = -e.center.x; if (e.center.z) e.center.z = -e.center.z; const s = e.startAngle; e.startAngle = Math.PI - e.endAngle; e.endAngle = Math.PI - s; }
-  else if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') { for (const v of e.vertices || []) { v.x = -v.x; v.bulge = -(v.bulge || 0); } if (e.elevation) e.elevation = -e.elevation; }
+  else if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') { for (const v of e.vertices || []) { v.x = -v.x; v.bulge = -(v.bulge || 0); if (v._tan != null) v._tan = Math.PI - v._tan; } if (e.elevation) e.elevation = -e.elevation; }
   else return;
   if (e.thickness) e.thickness = -e.thickness;
   e.extrusionDirection = { x: 0, y: 0, z: 1 };
@@ -531,7 +532,7 @@ export function transformEntity(e, m) {
   }
   for (const k of POINT_KEYS) tp(e[k], mm);
   for (const k of VEC_KEYS) tv(e[k], mm);
-  if (e.vertices) for (const v of e.vertices) { if (v.vertex) tp(v.vertex, mm); else { tp(v, mm); if (mir && v.bulge) v.bulge = -v.bulge; } }
+  if (e.vertices) for (const v of e.vertices) { if (v.vertex) tp(v.vertex, mm); else { tp(v, mm); if (mir && v.bulge) v.bulge = -v.bulge; if (v._tan != null) v._tan = phi(v._tan); if (v.startWidth) v.startWidth *= sc; if (v.endWidth) v.endWidth *= sc; } } // _tan: PEDIT köşe teğeti (dünya açısı)
   if (e.fitPoints) for (const p of e.fitPoints) tp(p, mm);
   if (e.controlPoints) for (const p of e.controlPoints) tp(p, mm);
   if (e.startTangent && e.type === 'SPLINE') tv(e.startTangent, mm);
@@ -549,6 +550,7 @@ export function transformEntity(e, m) {
       break;
     case 'LWPOLYLINE': case 'POLYLINE2D':
       if (e.constantWidth) e.constantWidth *= sc;
+      if (e.startWidth) e.startWidth *= sc; if (e.endWidth) e.endWidth *= sc; // POLYLINE varsayılan genişlikleri
       break;
     case 'INSERT': {
       e.xScale = (e.xScale ?? 1) * sc; e.yScale = (e.yScale ?? 1) * sc; e.zScale = (e.zScale ?? 1) * sc;

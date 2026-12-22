@@ -26,16 +26,33 @@ export function piecesOf(e) {
       const n = v.length, segs = closed ? n : n - 1, out = [];
       for (let i = 0; i < segs; i++) {
         const p = v[i], q = v[(i + 1) % n], b = p.bulge || 0;
-        if (Math.abs(b) < 1e-12) { out.push({ k: 'L', a: [p.x, p.y], b: [q.x, q.y] }); continue; }
+        const w = p.startWidth || p.endWidth ? { w: [p.startWidth || 0, p.endWidth || 0] } : null; // parça genişliği (Ü1.10)
+        if (Math.abs(b) < 1e-12) { out.push({ k: 'L', a: [p.x, p.y], b: [q.x, q.y], ...w }); continue; }
         const th = 4 * Math.atan(b), dx = q.x - p.x, dy = q.y - p.y, ch = Math.hypot(dx, dy);
         const r = ch / (2 * Math.sin(th / 2)), h = r * Math.cos(th / 2);
         const cx = (p.x + q.x) / 2 - (h * dy) / ch, cy = (p.y + q.y) / 2 + (h * dx) / ch;
-        out.push({ k: 'A', c: [cx, cy], r: Math.abs(r), a0: Math.atan2(p.y - cy, p.x - cx), sw: th });
+        out.push({ k: 'A', c: [cx, cy], r: Math.abs(r), a0: Math.atan2(p.y - cy, p.x - cx), sw: th, ...w });
       }
       return { pieces: out, closed, poly: true };
     }
     default: return null;
   }
+}
+/** Tüm polyline için geçerli sabit genişlik (yoksa 0) */
+const uniformWidth = (e) => e.constantWidth || e.startWidth || 0;
+/** Doğrusal değişen genişliğin [ua, ub] aralığındaki uçları; genişlik yoksa undefined */
+const cutWidth = (w, ua, ub) => w && [w[0] + (w[1] - w[0]) * ua, w[0] + (w[1] - w[0]) * ub];
+/**
+ * Parça genişliklerini ([başlangıç, bitiş] | undefined) köşelere yazar. Hepsi eşitse constantWidth'e indirger
+ * (DXF yazıcısı yalnız sabit genişliği aktarır).
+ */
+function writeWidths(e, ws) {
+  for (const v of e.vertices) { delete v.startWidth; delete v.endWidth; }
+  const c = ws[0]?.[0] || 0;
+  if (ws.every((w) => Math.abs((w?.[0] || 0) - c) < 1e-9 && Math.abs((w?.[1] || 0) - c) < 1e-9)) { e.constantWidth = c; return e; }
+  e.constantWidth = 0;
+  ws.forEach((w, i) => { e.vertices[i].startWidth = w?.[0] || 0; e.vertices[i].endWidth = w?.[1] || 0; });
+  return e;
 }
 const pieceAt = (pc, u) => pc.k === 'L' ? [pc.a[0] + (pc.b[0] - pc.a[0]) * u, pc.a[1] + (pc.b[1] - pc.a[1]) * u] : [pc.c[0] + pc.r * Math.cos(pc.a0 + pc.sw * u), pc.c[1] + pc.r * Math.sin(pc.a0 + pc.sw * u)];
 
@@ -118,8 +135,8 @@ export function subEntity(e, P, t0, t1) {
     const pc = P.pieces[i];
     const ua = Math.max(0, t0 - i), ub = Math.min(1, t1 - i);
     if (ub - ua < 1e-12) continue;
-    if (pc.k === 'L') pcs.push({ k: 'L', a: pieceAt(pc, ua), b: pieceAt(pc, ub) });
-    else pcs.push({ k: 'A', c: pc.c, r: pc.r, a0: pc.a0 + pc.sw * ua, sw: pc.sw * (ub - ua) });
+    if (pc.k === 'L') pcs.push({ k: 'L', a: pieceAt(pc, ua), b: pieceAt(pc, ub), w: cutWidth(pc.w, ua, ub) });
+    else pcs.push({ k: 'A', c: pc.c, r: pc.r, a0: pc.a0 + pc.sw * ua, sw: pc.sw * (ub - ua), w: cutWidth(pc.w, ua, ub) });
   }
   if (!pcs.length) return null;
   if (!P.poly) {
@@ -133,7 +150,8 @@ export function subEntity(e, P, t0, t1) {
   const verts = pcs.map((pc) => { const p = pieceAt(pc, 0); return { x: p[0], y: p[1], bulge: pc.k === 'A' ? Math.tan(pc.sw / 4) : 0 }; });
   const last = pieceAt(pcs[pcs.length - 1], 1);
   verts.push({ x: last[0], y: last[1], bulge: 0 });
-  return { ...base, type: 'LWPOLYLINE', flag: (base.flag || 0) & ~1, vertices: verts, extrusionDirection: { x: 0, y: 0, z: 1 } };
+  const out = { ...base, type: 'LWPOLYLINE', flag: (base.flag || 0) & ~1, vertices: verts, extrusionDirection: { x: 0, y: 0, z: 1 } };
+  return uniformWidth(base) ? out : writeWidths(out, pcs.map((pc) => pc.w));
 }
 
 /**
@@ -463,11 +481,14 @@ export function breakEntity(e0, p1, p2) {
 // ---------- JOIN: uç uca gelen çizgi/yay/polyline'ları tek polyline yap ----------
 export function joinEntities(ents, tol = 1e-6) {
   const segs = [];
-  ents.forEach((e, idx) => { const P = piecesOf(e); if (!P || P.closed) return; const ps = P.pieces; ps.idx = idx; segs.push(ps); });
+  // çizgi ve yayın genişliği yoktur: birleşen polyline'ların hepsi aynı sabit genişlikteyse onu alırlar, değilse 0
+  const pw = ents.filter((e) => e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D').map((e) => ((e.vertices || []).some((v) => v.startWidth || v.endWidth) && !uniformWidth(e) ? NaN : uniformWidth(e)));
+  const common = pw.length && pw.every((w) => w === pw[0]) ? pw[0] : 0;
+  ents.forEach((e, idx) => { const P = piecesOf(e); if (!P || P.closed) return; segs.push(Object.assign(P.pieces.map((pc) => { const c = P.poly ? uniformWidth(e) : common; return c ? { ...pc, w: [c, c] } : pc; }), { idx })); });
   if (segs.length < 2) return null;
   const used = [segs[0].idx];
   const startOf = (ps) => pieceAt(ps[0], 0), endOf = (ps) => pieceAt(ps[ps.length - 1], 1);
-  const rev = (ps) => ps.slice().reverse().map((pc) => (pc.k === 'L' ? { k: 'L', a: pc.b, b: pc.a } : { k: 'A', c: pc.c, r: pc.r, a0: pc.a0 + pc.sw, sw: -pc.sw }));
+  const rev = (ps) => ps.slice().reverse().map((pc) => ({ ...(pc.k === 'L' ? { k: 'L', a: pc.b, b: pc.a } : { k: 'A', c: pc.c, r: pc.r, a0: pc.a0 + pc.sw, sw: -pc.sw }), ...(pc.w ? { w: [pc.w[1], pc.w[0]] } : {}) }));
   const eqp = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= tol;
   let chain = segs.shift();
   let progress = true;
@@ -487,7 +508,8 @@ export function joinEntities(ents, tol = 1e-6) {
   const verts = chain.map((pc) => { const p = pieceAt(pc, 0); return { x: p[0], y: p[1], bulge: pc.k === 'A' ? Math.tan(pc.sw / 4) : 0 }; });
   if (!closed) { const l = endOf(chain); verts.push({ x: l[0], y: l[1], bulge: 0 }); }
   const base = ents[0];
-  return { entity: { type: 'LWPOLYLINE', layer: base.layer, colorIndex: base.colorIndex ?? 256, lineType: base.lineType, flag: closed ? 1 : 0, constantWidth: 0, vertices: verts, extrusionDirection: { x: 0, y: 0, z: 1 } }, joined: used.length, used, leftover: ents.length - used.length };
+  const entity = writeWidths({ type: 'LWPOLYLINE', layer: base.layer, colorIndex: base.colorIndex ?? 256, lineType: base.lineType, flag: closed ? 1 : 0, constantWidth: 0, vertices: verts, extrusionDirection: { x: 0, y: 0, z: 1 } }, chain.map((pc) => pc.w));
+  return { entity, joined: used.length, used, leftover: ents.length - used.length };
 }
 
 // ---------- OVERKILL: çift ve sıfır uzunluklu nesneler ----------
@@ -534,12 +556,13 @@ export function chamferLines(e1, c1, e2, c2, d1, d2) {
 
 /**
  * Polyline'ın tüm (doğru–doğru) köşelerine yuvarlatma (mode 'fillet', a=r) veya pah (mode 'chamfer', a=d1, b=d2) uygular.
- * Kısa kenarlar nedeniyle sığmayan köşeler atlanır. @returns {{e, done, skipped}|null}
+ * Kısa kenarlar nedeniyle sığmayan köşeler atlanır. only: yalnız bu köşe (dizin). b işlev olabilir: iç açı → ikinci mesafe
+ * (PAH uzunluk + açı yöntemi; NaN dönerse köşe atlanır). @returns {{e, done, skipped}|null}
  */
-export function cornerPolyline(e0, mode, a, b = a) {
+export function cornerPolyline(e0, mode, a, b = a, only = null) {
   if (!(e0.type === 'LWPOLYLINE' || e0.type === 'POLYLINE2D')) return null;
   const e = clone(e0); delete e.handle;
-  const v = (e.vertices || []).filter((q) => !(q.flag & 16)).map((q) => ({ x: q.x, y: q.y, bulge: q.bulge || 0 }));
+  const v = (e.vertices || []).filter((q) => !(q.flag & 16)).map((q) => ({ x: q.x, y: q.y, bulge: q.bulge || 0, w: q.startWidth || q.endWidth ? [q.startWidth || 0, q.endWidth || 0] : undefined }));
   // kapalıysa yinelenen son noktayı at
   const closed = (e.flag & 1) === 1;
   if (closed && v.length > 2 && Math.hypot(v[0].x - v[v.length - 1].x, v[0].y - v[v.length - 1].y) < 1e-9) v.pop();
@@ -550,6 +573,7 @@ export function cornerPolyline(e0, mode, a, b = a) {
   let skipped = 0;
   for (let i = 0; i < n; i++) {
     if (!closed && (i === 0 || i === n - 1)) continue;
+    if (only != null && i !== only) continue;
     const ip = (i - 1 + n) % n;
     if (Math.abs(v[ip].bulge) > 1e-12 || Math.abs(v[i].bulge) > 1e-12) continue;
     const P = v[i], A = v[ip], B = v[(i + 1) % n];
@@ -557,7 +581,8 @@ export function cornerPolyline(e0, mode, a, b = a) {
     if (uL < 1e-12 || vL < 1e-12) continue;
     const cosp = (ux * vx + uy * vy) / (uL * vL), phi = Math.acos(Math.max(-1, Math.min(1, cosp)));
     if (phi < 1e-6 || Math.PI - phi < 1e-6) continue; // doğrusal köşe
-    const tin = mode === 'fillet' ? a / Math.tan(phi / 2) : a, tout = mode === 'fillet' ? tin : b;
+    const tin = mode === 'fillet' ? a / Math.tan(phi / 2) : a, tout = mode === 'fillet' ? tin : typeof b === 'function' ? b(phi) : b;
+    if (!Number.isFinite(tout)) { skipped++; continue; }
     const turn = Math.sign((-ux) * vy - (-uy) * vx); // gelen yön × giden yön
     plan[i] = { tin, tout, u: [ux / uL, uy / uL], w: [vx / vL, vy / vL], bulge: mode === 'fillet' ? turn * Math.tan((Math.PI - phi) / 4) : 0 };
   }
@@ -568,18 +593,23 @@ export function cornerPolyline(e0, mode, a, b = a) {
     const need = (plan[i]?.tout || 0) + (plan[j]?.tin || 0);
     if (need > segLen(i) + 1e-9) { if (plan[j]) { plan[j] = null; skipped++; } else if (plan[i]) { plan[i] = null; skipped++; } }
   }
-  const out = [];
+  // parça genişliği köşeden kesilen payla kısalır; araya giren yay/pah komşu genişlikleri birleştirir
+  const wAt = (i) => { const L = segLen(i) || 1; return cutWidth(v[i].w, (plan[i]?.tout || 0) / L, 1 - (plan[(i + 1) % n]?.tin || 0) / L); };
+  const out = [], ws = [];
   let done = 0;
   for (let i = 0; i < n; i++) {
     const p = plan[i], P = v[i];
-    if (!p) { out.push({ x: P.x, y: P.y, bulge: P.bulge }); continue; }
+    if (!p) { out.push({ x: P.x, y: P.y, bulge: P.bulge }); ws.push(wAt(i)); continue; }
     done++;
+    const wi = wAt((i - 1 + n) % n), wo = wAt(i);
+    ws.push(wi || wo ? [wi?.[1] || 0, wo?.[0] || 0] : undefined, wo);
     out.push({ x: P.x + p.u[0] * p.tin, y: P.y + p.u[1] * p.tin, bulge: p.bulge });
     out.push({ x: P.x + p.w[0] * p.tout, y: P.y + p.w[1] * p.tout, bulge: 0 });
   }
   e.type = 'LWPOLYLINE';
   e.vertices = out;
   e.flag = closed ? 1 : 0;
+  if (!uniformWidth(e)) writeWidths(e, closed ? ws : ws.slice(0, -1));
   return { e, done, skipped };
 }
 

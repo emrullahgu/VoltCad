@@ -8,6 +8,7 @@
 // için ROTATE). Bu yüzden blok içeriği −açı kadar ters döndürülerek saklanır: ilişkili ve ilişkisiz sonuç aynı geometriyi verir.
 import { mul, translate, rotate, apply, splinePts, tess, primsBBox, I } from './geometry.js';
 import { transformEntity, normalizeOcs } from './document.js';
+import { freshIdentity } from './dxfident.js';
 import { estimateBytes } from './undomem.js';
 import { t, fmtNum } from './i18n.js';
 
@@ -352,7 +353,7 @@ export function createRectArray(doc, ids, p, { assoc = false, base = null, layer
   }
   if (!assoc) {
     const ents = rectArrayCopies(src, p);
-    const changes = ents.map((e) => ({ id: newId(), before: null, after: e }));
+    const changes = ents.map((e) => ({ id: newId(), before: null, after: freshIdentity(doc, e) })); // KOPYALA gibi: öznitelikler de yeni kimlik alır
     doc.commit(t('Dikdörtgen dizi {rows}×{cols}', { rows: p.rows, cols: p.cols }), changes);
     return { ids: changes.map((c) => c.id) };
   }
@@ -409,7 +410,7 @@ export function editRectArray(doc, id, p, { docs = [doc] } = {}) {
  * Yol dizisi: ayrı kopyalar (tek geri al adımı). İlk öğenin matrisi birim değilse kaynaklar o konuma dönüştürülür
  * (kaynak nesneler dizinin ilk öğesi olur). Dönüş: {ids (yeni), moved}
  */
-export function createPathArray(doc, ids, layout, { newId = defaultId } = {}) {
+export function createPathArray(doc, ids, layout, { newId = defaultId, label = null } = {}) {
   const src = ids.map((id) => [id, doc.items.get(id)?.e]).filter(([, e]) => e);
   if (!src.length || !layout?.items?.length) return { error: t('Dizilecek nesne yok') };
   if (layout.items.length * src.length > MAX_ARRAY_ENTITIES) return { error: t('Çok büyük dizi: {items} öğe × {n} nesne > {max}', { items: layout.items.length, n: src.length, max: fmtNum(MAX_ARRAY_ENTITIES, 0, { group: true }) }) };
@@ -418,8 +419,8 @@ export function createPathArray(doc, ids, layout, { newId = defaultId } = {}) {
   if (moved) for (const [id, e] of src) { const a = clone(e); transformEntity(a, m0); changes.push({ id, before: clone(e), after: a }); }
   const newIds = [];
   for (let k = 1; k < layout.items.length; k++) {
-    for (const [, e] of src) { const x = clone(e); delete x.handle; transformEntity(x, layout.items[k].m); const nid = newId(); newIds.push(nid); changes.push({ id: nid, before: null, after: x }); }
+    for (const [, e] of src) { const x = clone(e); transformEntity(x, layout.items[k].m); freshIdentity(doc, x); const nid = newId(); newIds.push(nid); changes.push({ id: nid, before: null, after: x }); }
   }
-  doc.commit(t('Yol dizisi ({n} öğe)', { n: layout.items.length }), changes);
+  doc.commit(label || t('Yol dizisi ({n} öğe)', { n: layout.items.length }), changes);
   return { ids: newIds, moved };
 }

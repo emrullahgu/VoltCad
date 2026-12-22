@@ -8,6 +8,17 @@ import { hatchGradientStyle, drawHatchSegments } from './hatchdraw.js';
 import { annoViewOf, viewportN, unitMmOf } from './annoscale.js'; // anno/annoscale
 import { gridSpacing } from './tracking.js'; // Ü1.8: GRIDUNIT
 
+/** POINT işareti: PDMODE 0 nokta (küçük artı), 1 yok, 2 +, 3 ×, 4 yukarı çizgi; +32 daire, +64 kare. r: yarı boy (px) */
+export function pointMark(path, x, y, mode = 0, r = 10) {
+  const k = mode & 31, seg = (a, b, c, d) => { path.moveTo(x + a, y + b); path.lineTo(x + c, y + d); };
+  if (k === 0) { seg(-2, 0, 2, 0); seg(0, -2, 0, 2); }
+  else if (k === 2) { seg(-r, 0, r, 0); seg(0, -r, 0, r); }
+  else if (k === 3) { seg(-r, -r, r, r); seg(-r, r, r, -r); }
+  else if (k === 4) seg(0, 0, 0, -r / 2);
+  if (mode & 32) { path.moveTo(x + r / 2, y); path.arc(x, y, r / 2, 0, Math.PI * 2); }
+  if (mode & 64) path.rect(x - r / 2, y - r / 2, r, r);
+}
+
 export class Renderer {
   constructor(canvas, doc) {
     this.canvas = canvas;
@@ -200,9 +211,11 @@ export class Renderer {
       g.n += 8;
       return g.list[g.list.length - 1];
     };
+    const pdm = +doc.header?.PDMODE || 0, pdz = +doc.header?.PDSIZE || 0; // Ü1.10: nokta görünümü (AutoCAD)
+    const pdr = (pdz > 0 ? pdz * s : ((pdz < 0 ? -pdz : 5) / 100) * (this.H || 600)) / 2;
     const addPl = (path, p) => {
       const pts = p.pts;
-      if (p.point) { const x = X(pts[0]), y = Y(pts[1]); path.moveTo(x - 2, y); path.lineTo(x + 2, y); path.moveTo(x, y - 2); path.lineTo(x, y + 2); return; }
+      if (p.point) { pointMark(path, X(pts[0]), Y(pts[1]), pdm, pdr); return; }
       path.moveTo(X(pts[0]), Y(pts[1]));
       let lx = X(pts[0]), ly = Y(pts[1]);
       for (let i = 2; i < pts.length; i += 2) {

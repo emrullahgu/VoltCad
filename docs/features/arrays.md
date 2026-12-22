@@ -3,10 +3,12 @@
 Seçili nesneleri dikdörtgen ızgarada ya da bir yol boyunca çoğaltır. Kod: `src/arrays.js` (saf geometri ve geri alınabilir belge işlemleri), `src/ext/arrays.js` (komutlar, diyalog, önizleme). Testler: `tests/arrays.test.js`.
 
 ## Komutlar
-- `ARRAY` / `AR` / `DIZI`: dizi türünü sorar — `D` dikdörtgen (Enter), `Y` yol, `P` polar (mevcut ARRAYPOLAR). Seçim yoksa önce nesne seçimi istenir.
-- `ARRAYRECT` / `DIKDIZI`: diyalog (satır, sütun, satır/sütun aralığı, dizi açısı, **İlişkili** onay kutusu); değerler değiştikçe çizimde canlı önizleme. Esc ya da İptal hiçbir şey değiştirmez.
+- `ARRAY` / `AR` / `DIZI`: dizi türünü sorar — [Dikdörtgen/Yol/Polar]; son seçilen tür varsayılandır (ARRAYTYPE). Seçim yoksa önce nesne seçimi istenir.
+- `ARRAYRECT` / `DIKDIZI`: AutoCAD istemleriyle [ilişKili/Baz noktası/saYı/Aralık/SÜtunlar/SAtırlar/Çıkış], canlı önizleme; Enter oluşturur (`src/commands/array.js`, bkz. [komut-esligi.md](komut-esligi.md)).
+- `ARRAYRECTDLG` / `DIZIDIYALOG`: diyalog (satır, sütun, satır/sütun aralığı, dizi açısı, **İlişkili** onay kutusu); değerler değiştikçe çizimde canlı önizleme. Esc ya da İptal hiçbir şey değiştirmez.
 - `ARRAYEDIT` / `DIZIDUZENLE`: seçili (ya da tıklanan) ilişkili dizinin diyaloğunu açar; değişiklik tek adımda geri alınır. Özellik panelinde dizi satırındaki **Düzenle…** düğmesi de aynı komutu çalıştırır. İçe aktarılan MINSERT'ler (satır/sütun sayısı > 1 olan INSERT) de düzenlenebilir.
-- `ARRAYPATH` / `YOLDIZI`: yol seçimi (çizgi, yay, daire, LWPOLYLINE/POLYLINE, SPLINE, ELLIPSE, 3B polyline'ın XY izdüşümü), ardından komut satırı seçenekleri: `A<n>` adet (aralıkla yöntemde en çok adet; `A0`: yola sığan kadar), `M<d>` aralıkla yerleştir, `E` eşit böl, `H` hizalamayı aç/kapa, `B` baz noktası, `T` teğet yönü (iki nokta), `R` ters yön, Enter oluştur. Sonuç ayrı kopyalardır. Yalnız 1 öğe sığıyorsa oluşturulmaz, araç açık kalır.
+- `ARRAYPATH` / `YOLDIZI`: yol seçimi (çizgi, yay, daire, LWPOLYLINE/POLYLINE, SPLINE, ELLIPSE, 3B polyline'ın XY izdüşümü; dizi, tıklanan uca yakın uçtan başlar), ardından [ilişKili/Yöntem/Baz noktası/Teğet yönü/Öğeler/SAtırlar/Hizala/Çıkış]. Sonuç ayrı kopyalardır. Yalnız 1 öğe sığıyorsa oluşturulmaz, araç açık kalır.
+- `ARRAYPOLAR` / `AP`: merkez noktası, ardından [ilişKili/Baz noktası/Öğeler/Ara açı/Doldurma açısı/SAtırlar/öğeleri Yönlendir/Çıkış].
 - "Araçlar ▾" menüsünde: Dikdörtgen dizi…, Yol boyunca dizi, İlişkili diziyi düzenle….
 
 ## Bağıntılar
@@ -17,7 +19,7 @@ Seçili nesneleri dikdörtgen ızgarada ya da bir yol boyunca çoğaltır. Kod: 
   - **VC_ARRAY bloğu:** diğer durumlarda seçim `VC_ARRAY_n` bloğuna alınır ve bu bloğa tek INSERT eklenir. Öğe yönünün açıdan bağımsız kalması için blok içeriği `R(−α)` ile ters döndürülerek saklanır. Seçimde blok/sembol varsa diyalog uyarır: iç içe bloktaki semboller metraj, devre ve fotometri hesaplarına girmez (bkz. Sınırlamalar).
 - ARRAYEDIT'te açı değişirse içerik `R(sgn·(α_eski − α_yeni))` ile döndürülür (`sgn = işaret(xScale·yScale)`, aynalı eklemede −1). Açı alanına dokunulmadıysa INSERT açısı aynen korunur (gösterim yuvarlaması yeni blok doğurmaz); 10⁻⁹ rad'dan küçük farklar değişiklik sayılmaz.
 - Yol dizisi, eşit böl: açık yolda `s_k = L·k/(n−1)`, kapalı yolda `s_k = L·k/n`. Aralıkla: `s_k = k·d`, sığan öğe sayısı açık yolda `⌊L/d⌋+1`, kapalı yolda `⌈L/d⌉` (adet verilirse üst sınır).
-- Öğe matrisi: `M_k = T(P(s_k))·R(θ(s_k) − θ_ref)·T(−B)`; B baz noktası (varsayılan yol başlangıcı → ilk öğe yerinde kalır), θ yol teğeti, θ_ref varsayılan θ(0) ya da `T` ile seçilen kaynak doğrultusu. Hizalama kapalıyken dönüş 0.
+- Öğe matrisi: `M_k = T(P(s_k))·R(θ(s_k) − θ_ref)·T(−B)`; B baz noktası (varsayılan yol başlangıcı → ilk öğe yerinde kalır), θ yol teğeti, θ_ref varsayılan θ(0) ya da Teğet yönü ile seçilen kaynak doğrultusu. Hizalama kapalıyken dönüş 0.
 - Yay ve bulge parçalarında konum/teğet analitiktir (`θ = 4·atan(bulge)`, geometry.js ile aynı merkez bağıntısı).
 
 ## Kabuller
