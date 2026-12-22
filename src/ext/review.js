@@ -238,7 +238,7 @@ function isSaveShortcut(e) {
 }
 function saveControlLabels() {
   return new Set([
-    t('DXF olarak kaydet (Ctrl+S)'), t('DXF 2004 olarak kaydet…'), t('VoltCAD projesi (.vcad) — kayıpsız…'),
+    t('Farklı kaydet (biçim seç)…'), t('DXF 2004 olarak kaydet…'), t('VoltCAD projesi (.vcad) — kayıpsız…'),
     t('DXF R12 (eski yazılımlar için)…'), t('Ölçekli PDF / yazdır…'), t('Tüm paftalar → çok sayfalı PDF'),
   ]);
 }
@@ -255,7 +255,7 @@ function onSaveClick(e) {
   if (!b || !b.closest('#fileGroup')) return;
   const labels = saveControlLabels();
   const text = b.querySelector(':scope > span')?.textContent ?? '';
-  if (!labels.has(b.title) && !labels.has(text)) return;
+  if (b.dataset?.save !== '1' && !labels.has(b.title) && !labels.has(text)) return; // data-save: Kaydet düğmesi (ipucu hedefe göre değişir)
   e.preventDefault();
   e.stopImmediatePropagation();
   readOnlyNotice(saveNotice());
@@ -392,6 +392,7 @@ registerInit((H) => {
   guardAppFn(H?.app, 'layoutNew', Promise.resolve(null));
   // LISP / betik QSAVE (app.save): kaydetme kapalı
   guardAppFn(H?.app, 'save', Promise.resolve(false), saveNotice);
+  guardAppFn(H?.app, 'saveAsScript', Promise.resolve(false), saveNotice); // Ü2.5: betikten SAVEAS
   const ed = H?.editor;
   if (ed && !ed.__reviewWrapped) {
     const prev = ed.run.bind(ed);

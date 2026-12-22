@@ -15,6 +15,7 @@
 import { registerCommand, registerAction, registerMenuItem, registerInit, getHost, setFilePlatform } from '../ext-api.js';
 import { t, numLocale } from '../i18n.js';
 import { platform } from '../platform.js';
+import { showRecentDesktop } from '../ui/recentdlg.js';
 import {
   detectFileCaps, createFileService, createRecentStore, opfsBlobs, capabilityRows, shareTargetCount, stripShareParam,
   sharedFileName, extOfName, OPEN_EXTS, SHARE_CACHE, RECENT_MAX_FILE,
@@ -150,7 +151,7 @@ async function showPlatform() {
 async function showRecent() {
   const host = H();
   if (!host) return;
-  if (DESKTOP) { host.toast(t('Masaüstü sürümünde son dosyalar başlangıç ekranında listelenir (dosya yolu tutulur, kopya tutulmaz).')); return; }
+  if (DESKTOP) { await showRecentDesktop(host); return; } // Ü2.5: dosya yolu tutulur, kopya tutulmaz
   if (!recent) { host.toast(t('Bu tarayıcı cihaza özel depolama (OPFS) desteklemiyor; son dosyaların yerel kopyası tutulamaz.'), true); return; }
   const h = host.h;
   await host.openDlg((f, resolve, close) => {

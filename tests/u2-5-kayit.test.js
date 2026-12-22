@@ -1,0 +1,280 @@
+// Ü2.5: kayıt akışı (src/savefmt.js, src/savedrawing.js, src/ext/filecmds.js) — gerçek belge ve gerçek yazıcılar, sahte pencere / disk
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { CadDocument } from '../src/document.js';
+import { Editor, resolveCommand } from '../src/editor.js';
+import { registry as EXT, setHost, getSysvar, setSysvar, runSaveHandlers, savePathNeedsRewrite } from '../src/ext-api.js';
+import { writeDxf2004 } from '../src/dxf2004.js';
+import { writeDxf } from '../src/dxfwriter.js';
+import { encodeVcad } from '../src/vcadfile.js';
+import { createSaver } from '../src/savedrawing.js';
+import { defaultName, typedPath, normSaveFormat, acName, dxfVersion, dwgPrefix, r12Report, lossLines } from '../src/savefmt.js';
+import { CommandEngine } from '../src/cmdengine.js';
+import { fileURLToPath } from 'node:url';
+import { LibreDwg, Dwg_File_Type, Dwg_Object_Type } from '@mlightcad/libredwg-web';
+import { parseDrawing } from '../src/parsecore.js';
+
+const EXT_DIR = new URL('../src/ext/', import.meta.url);
+for (const f of fs.readdirSync(EXT_DIR).filter((x) => x.endsWith('.js')).sort()) await import(new URL(f, EXT_DIR));
+
+const LINE = (x = 10) => ({ type: 'LINE', layer: '0', startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x, y: 0, z: 0 } });
+
+/** Sahte öğe: yalnız akışın kullandığı kadar */
+function h(tag, attrs = {}, ...kids) {
+  const e = { tag, on: {}, kids: [], ...attrs, attrs };
+  for (const k of kids.flat()) if (k != null) e.kids.push(k);
+  e.addEventListener = (n, f) => { e.on[n] = f; };
+  e.append = (...a) => e.kids.push(...a.flat().filter((x) => x != null));
+  e.replaceChildren = (...a) => { e.kids = a.flat(); };
+  if (tag === 'select') e.value = (e.kids.find((k) => k.selected) || e.kids[0])?.value;
+  return e;
+}
+const walk = (e) => (typeof e === 'string' ? [] : [e, ...e.kids.flatMap(walk)]);
+const textOf = (e) => (typeof e === 'string' ? e : (e.textContent || '') + e.kids.map(textOf).join(' '));
+
+/** answers: her pencere için düğme metni ya da (form) => void */
+function mk({ desktop = true, disk = {}, answers = [], dialogPath = (o) => 'C:/is/' + o.defaultName, fileName = null, filePath = null, onSave = null, platform = null } = {}) {
+  const doc = new CadDocument();
+  const A = { doc, disk, answers, saves: [], toasts: [], dialogs: [], titles: 0, recent: [] };
+  A.app = { fileName, filePath, savePath: null, version: '', message: (m, e) => A.toasts.push([m, !!e]), prompt() {}, onTool() {}, aliases: {}, doc };
+  const openDlg = (build) => new Promise((resolve) => {
+    const f = h('form'); build(f, resolve, () => {});
+    A.dialogs.push(textOf(f));
+    const a = A.answers.shift();
+    if (a == null) { resolve(null); return; }
+    if (typeof a === 'function') { a(f, resolve); return; }
+    const b = walk(f).find((x) => x.tag === 'button' && textOf(x).trim() === a);
+    assert.ok(b, `"${a}" düğmesi yok: ${textOf(f)}`);
+    b.onclick();
+  });
+  const D = desktop ? {
+    async saveFile(o) {
+      A.saves.push(o);
+      if (onSave) { const r = await onSave(A, o); if (r !== undefined) return r; }
+      const p = o.path || dialogPath(o);
+      if (!p) return null;
+      if (/\.dwg$/i.test(p)) throw new Error('DWG adına DXF yazılamaz');
+      disk[p] = o.data;
+      return p;
+    },
+    async openPath(p) { return disk[p] != null ? { name: p, data: disk[p], path: p } : null; },
+  } : null;
+  const EX = desktop ? EXT : Object.assign(Object.create(EXT), { filePlatform: platform });
+  A.saver = createSaver({ doc, app: A.app, desktop: D, EXT: EX, h, openDlg, toast: (m, e) => A.toasts.push([m, !!e]), confirm: async (...a) => { A.dialogs.push(a.join(' ')); return A.answers.shift() === true; },
+    writeDxf2004, writeDxf, vcadPack: () => encodeVcad(doc.toNative({ app: 'VoltCAD' })), platformSave: (o) => platform.save(o), download: (n, d) => { disk[n] = d; },
+    getSysvar, setSysvar, runSaveHandlers, savePathNeedsRewrite, updateTitle: () => { A.titles++; }, pushRecent: (p) => A.recent.push(p), untitled: (n) => n === 'Yeni çizim.dxf' });
+  A.draw = (x) => { doc.addEntities('çizgi', [LINE(x)]); };
+  A.last = () => A.toasts.at(-1)[0];
+  A.host = { app: A.app, get doc() { return doc; }, get modelDoc() { return doc; }, h, openDlg, toast: A.app.message, confirm: async () => true };
+  setHost(A.host);
+  return A;
+}
+beforeEach(() => { setSysvar('SAVEFORMAT', 'DXF2004'); setSysvar('DWGSAVENOTICE', 1); setSysvar('FILEDIA', 1); setSysvar('DWGCTRLS', 0); setSysvar('ISAVEBAK', 1); });
+
+test('saf mantık: adlar, sürümler, yollar, SAVEFORMAT', () => {
+  assert.equal(defaultName('pano.dwg', 'dxf2004'), 'pano_rev.dxf');
+  assert.equal(defaultName('pano_rev.dxf', 'dxf2004'), 'pano_rev.dxf');
+  assert.equal(defaultName('Yeni çizim.dxf', 'dxf2004', { untitled: true }), 'Yeni çizim.dxf');
+  assert.equal(defaultName('pano.vcad', 'dxf2004'), 'pano.dxf');
+  assert.equal(defaultName('pano_rev.dxf', 'vcad'), 'pano.vcad');
+  assert.equal(defaultName('kat.1.dwg', 'dxf2004'), 'kat.1_rev.dxf');
+  assert.equal(acName('AC1032'), '2018');
+  assert.equal(typedPath('"C:\\is\\a.dwg"', 'dxf2004'), 'C:\\is\\a.dxf', '.dwg adına DXF yazılmaz');
+  assert.equal(typedPath('kat.1', 'vcad', 'C:\\is'), 'C:\\is\\kat.1.vcad');
+  assert.equal(typedPath('  ', 'vcad'), null);
+  assert.equal(dwgPrefix({ filePath: 'C:\\is\\a.dwg' }), 'C:\\is\\');
+  assert.equal(normSaveFormat('r12'), 'DXFR12'); assert.equal(normSaveFormat(25), 'DXF2004');
+  assert.throws(() => normSaveFormat('DWG2000'), /DXF2004, DXFR12, VCAD/);
+  assert.throws(() => setSysvar('SAVEFORMAT', '2018'));
+});
+
+test('DWG çizimde Ctrl+S: ilk kayıtta açıklama, DXF kopyası, kaynak DWG aynen; sonra aynı DXF, sorusuz', async () => {
+  const A = mk({ fileName: 'pano.dwg', filePath: 'C:/is/pano.dwg', disk: { 'C:/is/pano.dwg': 'KAYNAK' }, answers: ['DXF 2004 olarak kaydet'] });
+  A.draw();
+  assert.match(A.saver.describe(), /yeni dosya, ad sorulur — DXF 2004/);
+  assert.equal(await A.saver.save(), true);
+  assert.match(A.dialogs[0], /bir DWG dosyasıdır.*dokunulmaz/);
+  assert.equal(A.saves[0].path, null, 'ad penceresi açılır'); assert.equal(A.saves[0].defaultName, 'pano_rev.dxf');
+  assert.equal(A.disk['C:/is/pano.dwg'], 'KAYNAK');
+  assert.equal(dxfVersion(A.disk['C:/is/pano_rev.dxf']), 'AC1018');
+  assert.match(A.last(), /Kaydedildi: C:\/is\/pano_rev\.dxf — biçim: DXF 2004\. Özgün pano\.dwg değiştirilmedi/);
+  assert.equal(A.app.fileName, 'pano_rev.dxf'); assert.equal(A.doc.dirty, false); assert.deepEqual(A.recent, ['C:/is/pano_rev.dxf']);
+  A.draw(20);
+  assert.equal(await A.saver.save(), true);
+  assert.equal(A.saves.length, 2); assert.equal(A.saves[1].path, 'C:/is/pano_rev.dxf'); assert.equal(A.dialogs.length, 1);
+});
+
+test('DWG açıklaması: vazgeçilirse yazılmaz; "bir daha gösterme" DWGSAVENOTICE = 0 yapar', async () => {
+  const A = mk({ fileName: 'a.dwg', filePath: 'C:/a.dwg', answers: ['Vazgeç', (f) => { walk(f).find((x) => x.type === 'checkbox').checked = true; walk(f).find((x) => textOf(x).trim() === 'DXF 2004 olarak kaydet' && x.tag === 'button').onclick(); }] });
+  A.draw();
+  assert.equal(await A.saver.save(), false); assert.equal(A.saves.length, 0); assert.equal(A.doc.dirty, true);
+  assert.equal(await A.saver.save(), true); assert.equal(getSysvar('DWGSAVENOTICE'), 0);
+});
+
+test('DWGSAVEBACK sonrası Ctrl+S eski DXF yoluna sessizce yazmaz', () => {
+  const A = mk({ fileName: 'a.dwg', filePath: 'C:/a.dwg' });
+  A.app.savePath = 'C:/a_rev.dxf';
+  A.app.dwgSaved = { path: 'C:/a.dwg', savePath: 'C:/a_rev.dxf' };
+  const g = A.saver.target();
+  assert.equal(g.kind, 'ask'); assert.equal(g.path, null); assert.equal(g.dwg, true);
+});
+
+test('.vcad açılan çizim Ctrl+S ile aynı .vcad dosyasına kayıpsız yazılır', async () => {
+  const A = mk({ fileName: 'p.vcad', filePath: 'C:/p.vcad' });
+  A.draw();
+  assert.equal(await A.saver.save(), true);
+  assert.equal(A.saves[0].path, 'C:/p.vcad'); assert.equal(JSON.parse(A.disk['C:/p.vcad']).format, 'voltcad'); assert.equal(A.dialogs.length, 0);
+});
+
+test('R12 kaydından sonra Ctrl+S yine R12 yazar; kayıp yazmadan önce sorulur', async () => {
+  const A = mk({ fileName: 'Yeni çizim.dxf', answers: ['Vazgeç', 'DXF R12 olarak kaydet'] });
+  A.doc.addEntities('x', [LINE(), { type: 'XLINE', layer: '0', firstPoint: { x: 0, y: 0 }, unitDirection: { x: 1, y: 0 } }]);
+  assert.equal(await A.saver.save({ saveAs: true, format: 'dxfr12' }), false);
+  assert.match(A.dialogs[0], /Yazılmayan nesneler: XLINE×1/); assert.equal(A.saves.length, 0);
+  assert.equal(await A.saver.save({ saveAs: true, format: 'dxfr12' }), true);
+  assert.equal(A.toasts.at(-1)[1], true, 'kayıp uyarı olarak gösterilir'); assert.match(A.last(), /XLINE×1/);
+  A.draw(5);
+  assert.equal(await A.saver.save(), true);
+  assert.equal(dxfVersion(A.saves.at(-1).data), 'AC1009'); assert.equal(A.dialogs.length, 2, 'kabul edilen kayıp yeniden sorulmaz');
+});
+
+test('açılan DXF: kaynak yamasıyla aynı sürüm ve kayıpsızsa aynı dosyaya sorusuz (.bak ile); sürüm değişecekse sorulur', async () => {
+  const lib = await LibreDwg.create(fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
+  const s0 = new CadDocument(); s0.addEntities('x', [LINE(3)]);
+  // R2018 kaynağı: yama özgün sürümü korur, iletideki sürüm de dosyadakidir
+  const buf = Buffer.from(writeDxf2004(s0).replace('AC1018', 'AC1032'), 'utf8');
+  const A = mk({ fileName: 'k.dxf', filePath: 'C:/k.dxf', answers: [] });
+  const db = parseDrawing(lib, { Dwg_File_Type, Dwg_Object_Type }, 'k.dxf', buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length));
+  A.doc.load(db, 'k.dxf'); A.app.version = db.version || '';
+  A.draw(33);
+  assert.equal(await A.saver.save(), true, A.dialogs.join('|') + JSON.stringify(A.toasts));
+  assert.equal(A.dialogs.length, 0); assert.equal(A.saves[0].path, 'C:/k.dxf'); assert.equal(A.saves[0].backup, true);
+  assert.match(A.last(), /biçim: DXF 2018\./); assert.equal(dxfVersion(A.disk['C:/k.dxf']), 'AC1032');
+  // R12 kaynağı: DXF 2004 yazılacağı söylenir; "Vazgeç" dosyaya dokunmaz
+  const B = mk({ fileName: 'r.dxf', filePath: 'C:/r.dxf', disk: { 'C:/r.dxf': 'ESKI' }, answers: ['Vazgeç'] });
+  B.app.version = 'AC1009'; B.draw();
+  assert.equal(await B.saver.save(), false);
+  assert.match(B.dialogs[0], /üzerine DXF 2004 biçiminde yazılacak \(dosyanın şimdiki sürümü: R12\)/); assert.equal(B.disk['C:/r.dxf'], 'ESKI');
+});
+
+test('başarısız kayıt: çizim "değişti" kalır, başka ad önerilir; .dwg adına DXF yazılmaz', async () => {
+  const A = mk({ fileName: 'p.vcad', filePath: 'C:/p.vcad', answers: [true], onSave: (B, o) => { if (o.path) throw new Error('EACCES'); } });
+  A.draw();
+  assert.equal(await A.saver.save(), true); assert.equal(A.app.savePath, 'C:/is/p.vcad'); assert.match(A.dialogs[0], /EACCES/);
+  const B = mk({ fileName: 'Yeni çizim.dxf', dialogPath: () => 'C:/x.dwg' }); B.draw();
+  assert.equal(await B.saver.save(), false); assert.equal(B.doc.dirty, true); assert.equal(B.app.savePath, null); assert.equal(B.toasts.at(-1)[1], true);
+  const C = mk({ fileName: 'Yeni çizim.dxf', dialogPath: () => 'C:/x.txt' }); C.draw();
+  assert.equal(await C.saver.save(), false); assert.equal(C.doc.dirty, true); assert.match(C.last(), /uzantısı \.dxf değil/);
+});
+
+test('kayıt sürerken düzenleme: kaydedilmemiş kalır; aynı anda ikinci kayıt başlamaz', async () => {
+  let second;
+  const A = mk({ fileName: 'Yeni çizim.dxf', onSave: async (B) => { second = await B.saver.save(); B.draw(77); } });
+  A.draw();
+  assert.equal(await A.saver.save(), false); assert.equal(second, false); assert.equal(A.doc.dirty, true); assert.match(A.last(), /dosyada YOK/);
+});
+
+test('Farklı kaydet: yalnız yazılabilen biçimler; varsayılan yapma SAVEFORMAT\'ı değiştirir, yeni çizimde kullanılır', async () => {
+  const A = mk({ fileName: 'Yeni çizim.dxf', answers: [(f) => {
+    const s = walk(f).find((x) => x.tag === 'select');
+    assert.deepEqual(s.kids.map((o) => o.value), ['dxf2004', 'dxfr12', 'vcad', 'dwg2000']); // DWG'den açılmadı: özgün sürüm yok
+    s.value = 'vcad'; walk(f).find((x) => x.type === 'checkbox').checked = true; walk(f).find((x) => x.tag === 'button' && textOf(x) === 'Devam…').onclick();
+  }] });
+  A.draw();
+  assert.equal(await A.saver.save({ saveAs: true }), true);
+  assert.equal(A.app.fileName, 'Yeni çizim.vcad'); assert.equal(getSysvar('SAVEFORMAT'), 'VCAD');
+  const B = mk({ fileName: 'Yeni çizim.dxf' }); assert.equal(B.saver.target().fmt, 'vcad');
+});
+
+test('kaydedilmemiş değişiklik sorusu: Kaydet / Kaydetme / Vazgeç; kaydetme iptal edilirse çizim açık kalır', async () => {
+  const run = async (o, extra) => { const A = mk({ fileName: 'Yeni çizim.dxf', ...o }); A.draw(); return [await A.saver.confirmUnsaved(extra), A]; };
+  assert.equal((await run({ answers: ['Vazgeç'] }))[0], false);
+  const [ok, A] = await run({ answers: ['Kaydetme'] }); assert.equal(ok, true); assert.equal(A.saves.length, 0);
+  assert.equal((await run({ answers: ['Kaydet'] }))[0], true);
+  assert.equal((await run({ answers: ['Kaydet'], dialogPath: () => null }))[0], false);
+  // aynı dosya yeniden açılıyor (diskte değişti): üzerine yazma sunulmaz
+  const [r, B] = await run({ fileName: 'p.vcad', filePath: 'C:/p.vcad', answers: ['Farklı kaydet…', (f) => walk(f).find((x) => textOf(x) === 'Devam…').onclick()] }, { nextPath: 'C:/p.vcad' });
+  assert.equal(r, true); assert.equal(B.saves[0].path, null);
+});
+
+test('EXPORT kopyası çizimin adını, yolunu ve kayıt durumunu değiştirmez', async () => {
+  const A = mk({ fileName: 'p.vcad', filePath: 'C:/p.vcad' }); A.draw();
+  assert.equal(await A.saver.exportCopy('dxf2004'), true);
+  assert.equal(A.app.fileName, 'p.vcad'); assert.equal(A.app.savePath, null); assert.equal(A.doc.dirty, true); assert.match(A.last(), /Bu bir kopyadır/);
+  assert.equal(A.saver.target().path, 'C:/p.vcad');
+});
+
+test('web: FSA\'da ikinci Kaydet aynı dosyaya (reuse), kopya anahtarsız; başka biçim aynı tutamağa yazmaz', async () => {
+  const calls = [];
+  const A = mk({ desktop: false, fileName: 'a.dwg', answers: ['DXF 2004 olarak kaydet'], platform: { save: async (o) => { calls.push(o); return { how: 'fsa', name: o.name }; } } });
+  A.draw();
+  assert.equal(await A.saver.save(), true); A.draw(3); assert.equal(await A.saver.save(), true);
+  assert.deepEqual(calls.map((c) => [c.name, c.key, c.reuse]), [['a_rev.dxf', 'dxf', false], ['a_rev.dxf', 'dxf', true]]);
+  await A.saver.exportCopy('dxf2004'); assert.equal(calls[2].key, null);
+  await A.saver.save({ saveAs: true, format: 'dxfr12' }); assert.equal(calls[3].reuse, false);
+  A.draw(4); await A.saver.save(); assert.equal(calls[4].reuse, true); assert.equal(dxfVersion(calls[4].data), 'AC1009');
+});
+
+// ---------------------------------------------------------------- komutlar
+function withEditor(o) {
+  const A = mk(o);
+  const r = { canvas: { addEventListener() {} }, selection: new Set(), view: { s: 1, cx: 0, cy: 0 }, W: 800, H: 600, viewRect: () => [0, 0, 1, 1], toScreen: (x, y) => [x, y], toWorld: (x, y) => [x, y], request() {}, requestOverlay() {}, zoomExtents() {} };
+  A.app.renderer = r; A.prompts = []; A.app.prompt = (p) => A.prompts.push(p);
+  A.opened = []; A.app.fileOps = { saver: A.saver, open: () => A.opened.push('dialog'), openPath: async (p) => { A.opened.push(p); return A.disk[p] != null; }, new: () => A.opened.push('new'), saveas: () => A.saver.save({ saveAs: true }), confirmUnsaved: () => A.saver.confirmUnsaved() };
+  A.ed = new Editor(A.app); A.host.editor = A.ed;
+  A.type = async (s) => { A.ed.input(s); await new Promise((k) => setTimeout(k, 15)); };
+  return A;
+}
+
+test('FILEDIA = 0: SAVEAS komut satırından biçim ve yol; var olan dosyada soru, Hayır yazmaz', async () => {
+  setSysvar('FILEDIA', 0);
+  const A = withEditor({ fileName: 'a.vcad', filePath: 'C:/is/a.vcad', disk: { 'C:/is/var.dxf': 'ESKI' } });
+  A.draw();
+  A.ed.run('SAVEAS');
+  assert.match(A.prompts.at(-1), /Dosya biçimini girin.*\[2004\/R12\/Vcad\/2000\]/);
+  await A.type('2004'); assert.match(A.prompts.at(-1), /<a\.dxf>/);
+  await A.type('var.dwg'); // uzantı biçime çevrilir
+  assert.match(A.prompts.at(-1), /var\.dxf zaten var/);
+  await A.type('H'); assert.equal(A.disk['C:/is/var.dxf'], 'ESKI'); assert.equal(A.saves.length, 0);
+  A.ed.run('SAVEAS'); await A.type('2004'); await A.type('var'); await A.type('E');
+  assert.equal(A.saves[0].path, 'C:/is/var.dxf'); assert.equal(A.doc.dirty, false);
+  assert.equal(getSysvar('DWGPREFIX'), 'C:/is/'); assert.equal(getSysvar('SAVENAME'), 'C:/is/var.dxf');
+});
+
+test('DBMOD salt okunur ve belgeyi izler; komut adları ve inceleme sınıfları', async () => {
+  const A = withEditor({ fileName: 'Yeni çizim.dxf' });
+  assert.equal(getSysvar('DBMOD'), 0); assert.equal(getSysvar('DWGTITLED'), 0); A.draw(); assert.equal(getSysvar('DBMOD'), 1);
+  assert.throws(() => setSysvar('DBMOD', 0));
+  await A.saver.save(); assert.equal(getSysvar('DBMOD'), 0); assert.equal(getSysvar('DWGTITLED'), 1);
+  for (const [c, n] of [['EXPORT', 'export'], ['EXP', 'export'], ['EXIT', 'quit'], ['QNEW', 'filenew'], ['SAVEALL', 'saveall'], ['-SAVEAS', 'saveascl'], ['-OPEN', 'opencl']]) assert.equal(resolveCommand(c), n, c);
+});
+
+test('NEW: kaydedilmemiş değişiklikte üç seçenek; Vazgeç yeni çizim açmaz', async () => {
+  const A = withEditor({ fileName: 'Yeni çizim.dxf', answers: ['Vazgeç', 'Kaydetme'] }); A.draw();
+  A.ed.run('NEW'); await new Promise((k) => setTimeout(k, 10)); assert.deepEqual(A.opened, []);
+  A.ed.run('NEW'); await new Promise((k) => setTimeout(k, 10)); assert.deepEqual(A.opened, ['new']);
+});
+
+test('betik SAVEAS: onaydan geçer, DWG biçimi ve bilinmeyen sürüm reddedilir', async () => {
+  const A = withEditor({ fileName: 'a.vcad', filePath: 'C:/is/a.vcad' }); A.draw();
+  for (const fn of EXT.inits || []) { try { fn(A.host); } catch { /* DOM yok */ } }
+  assert.equal(typeof A.app.saveAsScript, 'function');
+  const prev = EXT.lispOpenAllowed; const asked = [];
+  EXT.lispOpenAllowed = async (r) => { asked.push(r); return asked.length > 1; };
+  try {
+    const eng = new CommandEngine({ doc: A.doc, editor: A.ed, app: A.app, getString: async () => '' });
+    await eng.run(['SAVEAS', '2004', 'C:/is/b.dxf']); assert.equal(A.saves.length, 0, 'onay verilmedi'); assert.equal(asked[0].path, 'C:/is/b.dxf');
+    await eng.run(['SAVEAS', '2004', 'C:/is/b.dxf']); assert.equal(A.saves[0].path, 'C:/is/b.dxf');
+    await eng.run(['SAVEAS', '2018', 'C:/is/c.dwg']); assert.equal(A.saves.length, 1); assert.match(A.last(), /2018/);
+  } finally { EXT.lispOpenAllowed = prev; }
+});
+
+test('kayıp özeti: R12 raporu paftaları, resimleri ve dönüştürülenleri sayar', () => {
+  const doc = new CadDocument();
+  doc.addEntities('x', [LINE(), { type: 'MTEXT', layer: '0', text: 'a', insertionPoint: { x: 0, y: 0 }, textHeight: 1 }, { type: 'IMAGE', layer: '0', _src: 'data:' }]);
+  doc.layouts = [{ name: 'A3', entities: [LINE()], viewports: [] }];
+  const r = r12Report(doc);
+  assert.deepEqual([r.converted, r.layouts, r.images, r.lost], [{ MTEXT: 1 }, 1, 1, {}]);
+  const L = lossLines(r); assert.equal(L.lost.length, 2); assert.equal(L.changed.length, 1);
+});

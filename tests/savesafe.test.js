@@ -276,7 +276,7 @@ test('savesafe IPC ad alanı: hub ile yüklenir, şema dışı yük reddedilir, 
   const handlers = {}, appEv = {};
   const hub = createHub({ handle: (n, f) => { handlers[n] = f; } }, { userData: () => ud, app: { on: (e, f) => { appEv[e] = f; } } }, { log: () => {}, isTrustedSender: () => true });
   assert.ok(hub.loadDir(path.join(HERE, '..', 'electron', 'ipc')).includes('savesafe'));
-  assert.deepEqual(hub.methods('savesafe').sort(), ['discard', 'info', 'list', 'read', 'remove', 'write']);
+  assert.deepEqual(hub.methods('savesafe').sort(), ['closeWindow', 'discard', 'info', 'list', 'read', 'remove', 'write']);
   hub.attach();
   const call = (m, p) => handlers['vc:call']({}, 'savesafe', m, p);
   const info = await call('info', null);

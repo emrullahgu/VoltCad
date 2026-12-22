@@ -30,7 +30,8 @@ import { renderCalc, selectionLengthM } from './ui/calc-panel.js';
 import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
 import { encodeVcad, decodeVcad, isZip } from './vcadfile.js';
 import { vcadVersionOf, VCAD_VERSION } from './vcad-migrate.js';
-import { registry as EXT, setHost, getHost, savePathNeedsRewrite, runSaveHandlers, getSysvar } from './ext-api.js';
+import { registry as EXT, setHost, getHost, savePathNeedsRewrite, runSaveHandlers, getSysvar, setSysvar } from './ext-api.js';
+import { createSaver } from './savedrawing.js'; // Ü2.5
 import { editMTextPlain, mtextPlain } from './text/mtext.js';
 import { libUpsert } from './lispguard.js';
 import { onGeometryMessage, failGeometry, adoptWorkerGeometry, geomWorkerEnabled } from './perfworker.js'; // d2/perfworker
@@ -215,6 +216,7 @@ if (isMac()) window.addEventListener('click', (e) => { if (isMacCtrlClick(e)) { 
 
 const btnOpen = setLbl(tbtn('open', t('Aç'), t('Dosya aç (Ctrl+O)'), () => openDialog()), t('Aç'));
 const btnSave = setLbl(tbtn('save', t('Kaydet'), t('DXF olarak kaydet (Ctrl+S)'), () => saveDxf(false)), t('Kaydet'));
+btnSave.dataset.save = '1'; // ipucu hedefe göre değişir (updateTitle); inceleme modu düğmeyi bununla tanır
 const btnExport = setLbl(tbtn('export', t('Dışa aktar'), t('Dışa aktar')), t('Dışa aktar ▾'));
 const btnImport = setLbl(tbtn('open', t('İçe aktar'), t('İçe aktar')), t('İçe aktar ▾'));
 const pickFile = (accept) => new Promise((res) => { const i = h('input', { type: 'file', accept }); i.onchange = () => res(i.files[0] || null); i.click(); });
@@ -230,9 +232,10 @@ $('#fileGroup').append(btnOpen, menu(btnImport, [
   { label: t('LISP / DCL yükle (.lsp, .dcl)…'), kbd: 'APPLOAD', run: () => importDialog('.lsp,.dcl', [{ name: 'AutoLISP / DCL', extensions: ['lsp', 'dcl'] }]) },
   { label: t('Script çalıştır (.scr)…'), kbd: 'SCRIPT', run: () => importDialog('.scr', [{ name: t('AutoCAD script'), extensions: ['scr'] }]) },
 ]), btnSave, menu(btnExport, [
-  { label: t('DXF 2004 olarak kaydet…'), kbd: 'Ctrl+Shift+S', run: () => saveDxf(true, '2004') },
-  { label: t('VoltCAD projesi (.vcad) — kayıpsız…'), run: () => saveVcad() },
-  { label: t('DXF R12 (eski yazılımlar için)…'), run: () => saveDxf(true, 'r12') },
+  { label: t('Farklı kaydet (biçim seç)…'), kbd: 'Ctrl+Shift+S', run: () => saveDxf(true) },
+  { label: t('DXF 2004 olarak kaydet…'), run: () => saveDxf(true, 'dxf2004') },
+  { label: t('VoltCAD projesi (.vcad) — kayıpsız…'), run: () => saveDxf(true, 'vcad') },
+  { label: t('DXF R12 (eski yazılımlar için)…'), run: () => saveDxf(true, 'dxfr12') },
   { label: t('SVG (vektörel)'), run: exportSvgFile },
   { label: t('PNG — tüm çizim'), run: () => exportPng(false) },
   { label: t('PNG — mevcut görünüm'), run: () => exportPng(true) },
@@ -418,6 +421,7 @@ window.addEventListener('keydown', (e) => {
   if ($('#dlg').open) return;
   const ctrl = isMod(e); // Windows/Linux: Ctrl, macOS: ⌘ (Ctrl da)
   if (ctrl && e.key.toLowerCase() === 'o') { e.preventDefault(); openDialog(); return; }
+  if (desktop && ctrl && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'n') { e.preventDefault(); editor.run('NEW'); return; } // Ü2.5 (tarayıcıda Ctrl+N tarayıcınındır)
   if (ctrl && e.key.toLowerCase() === 's') { e.preventDefault(); saveDxf(e.shiftKey); return; }
   if (ctrl && e.key.toLowerCase() === 'p') { e.preventDefault(); plotDialog(); return; }
   // Ü1.1: çizim yardımcısı F tuşları odak nerede olursa olsun çalışır (komut satırı, panel alanı)
@@ -491,14 +495,12 @@ function parse(name, buffer, geom = 0) { // geom: işçide geometri (yalnız ope
 
 function busy(on, text = t('Yükleniyor…')) { $('#busy').classList.toggle('on', on); $('#busyText').textContent = text; }
 
-async function confirmDiscard() {
-  if (!doc.dirty) return true;
-  return confirmDialog(t('Kaydedilmemiş değişiklikler var'), t('Mevcut çizimdeki değişiklikler kaybolacak. Devam edilsin mi?'), t('Devam et'));
-}
+/** Ü2.5: Kaydet / Kaydetme / Vazgeç. nextPath: açılacak dosya (aynı dosya yeniden açılıyorsa üzerine yazılmaz) */
+const confirmDiscard = (nextPath = null) => saver.confirmUnsaved({ nextPath });
 
 async function openBuffer(name, buffer, path = null) {
   if (!/\.(dwg|dxf)$/i.test(name)) { toast(t('Yalnızca .dwg ve .dxf dosyaları desteklenir'), true); return; }
-  if (!(await confirmDiscard())) return;
+  if (!(await confirmDiscard(path))) return;
   busy(true, t('{name} açılıyor… ({mb} MB)', { name, mb: (buffer.byteLength / 1048576).toLocaleString(numLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }));
   const t0 = performance.now();
   try {
@@ -680,34 +682,11 @@ async function saveBlob(name, data, type, filters) {
   download(name, data, type);
   return name;
 }
-async function saveDxf(saveAs, format = app.dxfFormat || '2004') {
-  // Ü2.6: DWG'yi özgün sürümüyle yerinde kaydetme yalnız DWGCTRLS = 1 iken devreye girer (varsayılan 0: DXF)
-  if (format !== 'r12' && await runSaveHandlers({ saveAs, format, doc, app })) return;
-  if (!doc.items.size && !doc.dirty) { toast(t('Kaydedilecek çizim yok'), true); return; }
-  let txt;
-  try { txt = format === 'r12' ? writeDxf(doc) : writeDxf2004(doc); }
-  catch (err) { console.error(err); toast(t('DXF 2004 yazılamadı, R12 ile kaydediliyor: {msg}', { msg: err.message }), true); txt = writeDxf(doc); }
-  const def = /_rev$/i.test(baseName()) ? baseName() + '.dxf' : baseName() + '_rev.dxf';
-  if (desktop) {
-    const p = await desktop.saveFile({ defaultName: def, path: saveAs ? null : app.savePath, data: txt, filters: [{ name: format === 'r12' ? 'DXF (AutoCAD R12)' : 'DXF (AutoCAD 2004)', extensions: ['dxf'] }], backup: getSysvar('ISAVEBAK', 1) !== 0 });
-    if (!p) return;
-    app.savePath = p; app.dwgSaved = null;
-    if (format !== 'r12' && savePathNeedsRewrite(p)) { // ör. DOSYA alanları: kaydedilen dosyanın adıyla yeniden yaz (diyalog yok)
-      try { await desktop.saveFile({ path: p, data: writeDxf2004(doc), backup: false }); } catch (err) { console.error(err); toast(t('DXF yeniden yazılamadı: {msg}', { msg: err.message }), true); }
-    }
-    toast(`Kaydedildi (DXF ${format === 'r12' ? 'R12' : '2004'}): ` + p);
-  } else if (EXT.filePlatform?.save) { // pwa-dosya: FSA'da "Kaydet" aynı dosyaya yazar (Farklı kaydet yeniden sorar); iOS'ta Paylaş
-    const fmtName = format === 'r12' ? 'R12' : '2004';
-    const r = await platformSave({ name: def, data: txt, type: 'application/dxf', key: 'dxf', reuse: !saveAs, filters: [{ name: 'DXF (AutoCAD ' + fmtName + ')', extensions: ['dxf'] }] });
-    if (!r) return;
-    toast(r.how === 'fsa' ? t('Kaydedildi (DXF {fmt}): {name}', { fmt: fmtName, name: r.name }) : r.how === 'share' ? t('DXF {fmt} paylaşıldı: {name}', { fmt: fmtName, name: r.name }) : t('DXF {fmt} indirildi: {name}', { fmt: fmtName, name: r.name }));
-  } else {
-    download(def, txt, 'application/dxf');
-    toast(`DXF ${format === 'r12' ? 'R12' : '2004'} indirildi: ` + def);
-  }
-  doc.dirty = false;
-  updateTitle();
-}
+// Ü2.5: kayıt akışı (biçim seçimi, uyarılar, kayıp özeti, başlık) src/savedrawing.js'tedir
+const saver = createSaver({ doc, app, desktop, EXT, h, openDlg, toast, writeDxf2004, writeDxf, getSysvar, setSysvar, runSaveHandlers, savePathNeedsRewrite,
+  confirm: (...a) => confirmDialog(...a), vcadPack: () => encodeVcad(vcadData()), platformSave: (o) => platformSave(o), download: (...a) => downloadRaw(...a),
+  updateTitle: () => updateTitle(), pushRecent: (p) => pushRecent(p), untitled: (n) => n === t('Yeni çizim.dxf') });
+const saveDxf = (saveAs = false, format = null) => saver.save({ saveAs, format });
 async function exportSvgFile() {
   const svg = exportSvg(doc, { darkBg: renderer.darkBg });
   if (desktop) { const p = await desktop.saveFile({ defaultName: baseName() + '.svg', data: svg, filters: [{ name: 'SVG', extensions: ['svg'] }] }); if (p) toast(t('Kaydedildi: {path}', { path: p })); }
@@ -741,6 +720,7 @@ function updateTitle() {
   const t = `${app.fileName ? app.fileName + (doc.dirty ? ' •' : '') + ' — ' : ''}VoltCad 2026`;
   document.title = t;
   desktop?.setState?.({ title: t, dirty: doc.dirty });
+  btnSave.title = saver.describe(); // Ü2.5: Ctrl+S'in nereye, hangi biçimde yazacağı
   updateStatus();
 }
 doc.on((kind) => {
@@ -799,14 +779,8 @@ function askHatch({ scale }) {
 // ---------- VoltCAD projesi (.vcad) ----------
 function vcadData() { return doc.toNative({ panel: panelData, panels: panelProject, ucs: editor.ucs || null, view: renderer.view, app: 'VoltCAD', saved: new Date().toISOString() }); }
 function vcadJson() { return JSON.stringify(vcadData()); }
-async function saveVcad() {
-  const name = baseName().replace(/_rev$/i, '') + '.vcad';
-  const pack = encodeVcad(vcadData()); // gömülü resim varsa zip kapsayıcı, yoksa JSON (vcadfile.js)
-  const p = await saveBlob(name, pack.data, pack.mime, [{ name: t('VoltCAD projesi'), extensions: ['vcad'] }]);
-  if (p) { doc.dirty = false; updateTitle(); toast(t('Proje kaydedildi: {path}', { path: p }) + (pack.zip ? t(' (zip, {media} gömülü resim)', { media: pack.media }) : '')); }
-}
 async function openVcad(name, buffer, path = null) {
-  if (!(await confirmDiscard())) return;
+  if (!(await confirmDiscard(path))) return;
   try {
     const pack = decodeVcad(isZip(buffer) ? buffer : decodeText(buffer)), o = pack.obj;
     if (o?.format !== 'voltcad') throw new Error(t('VoltCAD proje dosyası değil'));
@@ -1115,7 +1089,8 @@ app.parseCad = (name, buffer) => parse(name, buffer); // gerçek XREF (src/ext/x
 app.aliases = loadPgp().user; // kullanıcı takma adları (varsayılan tabloyu örter); pgpState.user ile aynı nesne
 // Ü1.3 sarmalayıcı komutlar (src/ext/cmdwrap.js): LAYER, PROPERTIES, OPEN/NEW/QSAVE/SAVEAS/CLOSE, ADCENTER
 app.showTab = (name) => showTab(name);
-app.fileOps = { open: () => openDialog(), new: () => newDrawing(), qsave: () => saveDxf(false), saveas: () => saveDxf(true), close: () => closeDrawing() };
+app.fileOps = { open: () => openDialog(), new: () => newDrawing(), qsave: () => saveDxf(false), saveas: () => saveDxf(true), close: () => closeDrawing(),
+  saver, confirmUnsaved: () => confirmDiscard(), openPath: (p) => openRecent(p), svg: () => exportSvgFile(), png: () => exportPng(false), exportItems: () => EXT.exportItems || [], refreshTitle: () => updateTitle() }; // Ü2.5: src/ext/filecmds.js
 function closeDrawing() {
   doc.load({ layers: [{ name: '0', colorIndex: 7 }], blocks: [], entities: [], header: { INSUNITS: 4 } }, '');
   app.fileName = null; app.filePath = null; app.savePath = null;
@@ -1878,12 +1853,20 @@ function pushRecent(path) {
   try { localStorage.setItem('voltcad.recent', JSON.stringify(list)); } catch { /* yok say */ }
   renderRecent();
 }
+/** Son dosyayı aç (.vcad dahil); açılamazsa false */
+async function openRecent(p) {
+  const f = await desktop?.openPath?.(p);
+  if (!f) { toast(t('Dosya bulunamadı veya erişim izni yok (bir kez "Aç" penceresinden açın): ') + p, true); return false; }
+  await openAny(f.name, f.data, f.path);
+  return true;
+}
+app.recentFiles = { list: recentFiles, open: (p) => openRecent(p), set: (l) => { try { localStorage.setItem('voltcad.recent', JSON.stringify(l)); } catch { /* yok say */ } renderRecent(); } }; // SONDOSYALAR (src/ui/recentdlg.js)
 function renderRecent() {
   const box = $('#recentList');
   if (!box) return;
   const list = desktop ? recentFiles() : [];
   box.replaceChildren(...(list.length ? [h('div', { class: 'section-title' }, t('Son açılanlar'))] : []),
-    ...list.map((p) => h('button', { class: 'link recent', title: p, onclick: async () => { const f = await desktop.openPath(p); if (f) openBuffer(f.name, f.data, f.path); else toast(t('Dosya bulunamadı veya erişim izni yok (bir kez "Aç" penceresinden açın): ') + p, true); } }, p.split(/[\\/]/).pop())));
+    ...list.map((p) => h('button', { class: 'link recent', title: p, onclick: () => openRecent(p) }, p.split(/[\\/]/).pop())));
 }
 
 // ---------- PWA (web sürümü çevrimdışı) ----------
@@ -1959,9 +1942,8 @@ $('#cmdInput').addEventListener('input', () => { if (editor.dyn) renderer.reques
 app.confirm = (t, s, ok) => confirmDialog(t, s, ok);
 // betik / LISP (command "QSAVE"): Ü0 Y-3 — sessiz kayıttan önce onay (src/ext/pluginhost.js lispOpenGuard 'save')
 app.save = async () => {
-  if (!(await EXT.lispOpenAllowed({ kind: 'save', name: app.fileName || '', path: (desktop && app.savePath) || null }))) { lispPrint('\n; ' + t('Kaydetme reddedildi.')); return false; }
-  await saveDxf(false);
-  return true;
+  if (!(await EXT.lispOpenAllowed({ kind: 'save', name: app.fileName || '', path: (desktop && saver.target().path) || null }))) { lispPrint('\n; ' + t('Kaydetme reddedildi.')); return false; }
+  return saver.save({ quiet: true });
 };
 
 // eklenti LISP fonksiyonları

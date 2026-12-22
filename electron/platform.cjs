@@ -127,9 +127,9 @@ function menuTemplate(platform = process.platform, { appName = 'VoltCad 2026', i
 function closePrompt(platform = process.platform) {
   const mac = platform === 'darwin';
   return {
-    type: 'warning', buttons: [mac ? t('Kaydetmeden kapat') : t('Kaydetmeden çık'), t('İptal')], defaultId: 1, cancelId: 1,
+    type: 'warning', buttons: [t('Kaydet'), mac ? t('Kaydetmeden kapat') : t('Kaydetmeden çık'), t('İptal')], defaultId: 0, cancelId: 2, noLink: true, // Ü2.5: yanıt 0 kaydet, 1 kaydetmeden, 2 iptal
     title: t('Kaydedilmemiş değişiklikler'),
-    message: mac ? t('Çizimde kaydedilmemiş değişiklikler var. Yine de pencere kapatılsın mı?') : t('Çizimde kaydedilmemiş değişiklikler var. Yine de çıkılsın mı?'),
+    message: mac ? t('Çizimde kaydedilmemiş değişiklikler var. Pencere kapanmadan önce kaydedilsin mi?') : t('Çizimde kaydedilmemiş değişiklikler var. Çıkmadan önce kaydedilsin mi?'),
   };
 }
 

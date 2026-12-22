@@ -182,6 +182,8 @@ function readForRenderer(p) {
   return { name: path.basename(p), path: p, data: buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) };
 }
 
+let quitting = false, closeAsQuit = false; // Ü2.5: "kaydet ve kapat" uygulamadan çıkışla başladıysa çıkış sürdürülür
+function closeWindow() { if (closeAsQuit) app.quit(); else if (hasWin()) win.close(); return true; }
 let rendererReady = false;
 let appReady = false;
 const hasWin = () => !!win && !(typeof win.isDestroyed === 'function' && win.isDestroyed());
@@ -227,8 +229,13 @@ function createWindow() {
   win.on('focus', () => { checkWatched(); if (heldLocks.size && Date.now() - lastBeat > 60000) heartbeat(); }); // odakta: dış değişiklik + kilit kaybı
   win.on('close', (e) => {
     if (!state.dirty) return;
+    const quit = quitting; quitting = false;
     const r = dialog.showMessageBoxSync(win, plat.closePrompt(PLATFORM));
-    if (r === 1) e.preventDefault();
+    if (r === 1) { quitting = quit; return; } // kaydetmeden
+    e.preventDefault();
+    // Ü2.5: önce kaydet — oluşturucu kaydı bitirince 'savesafe' ad alanından closeWindow çağırır (vazgeçerse pencere açık kalır)
+    closeAsQuit = r === 0 && quit;
+    if (r === 0) sendFileEvent({ kind: 'save-close' });
   });
   // Pencere kapandı (macOS'ta uygulama açık kalır): çizim artık açık değil — kilitler bırakılır, izleme durur,
   // sonraki 'open-file' / 'activate' yeni pencere açar
@@ -322,6 +329,7 @@ else {
     if (!pendingFile) pendingFile = fileArg(process.argv, process.cwd()); // macOS 'open-file' önceden geldiyse ezilmez
     createWindow();
   });
+  app.on('before-quit', () => { quitting = true; });
   app.on('window-all-closed', () => { if (plat.quitOnAllClosed(PLATFORM)) app.quit(); });
   app.on('will-quit', () => { unwatch(); releaseAllLocks(); });
   process.on('exit', releaseAllLocks);
@@ -332,7 +340,7 @@ else {
 // kabul edilir (electron/ipc/_hub.cjs). Aşağıdaki düz kanallar bundan bağımsızdır ve değişmez.
 const ipcHub = require('./ipc/_hub.cjs');
 const egressIpc = require('./ipc/egress.cjs');
-const hub = ipcHub.createHub(ipcMain.raw, { app, net, dialog, shell, t, getWin: () => win, userData: () => app.getPath('userData') }, { isTrustedSender: (e) => sec.isTrustedSender(e, () => win) });
+const hub = ipcHub.createHub(ipcMain.raw, { app, net, dialog, shell, t, getWin: () => win, userData: () => app.getPath('userData'), closeWindow }, { isTrustedSender: (e) => sec.isTrustedSender(e, () => win) });
 hub.loadDir(path.join(__dirname, 'ipc'));
 // Ü2.8: paketlenmiş uygulamada (dist-electron/main.cjs) ipc/ klasörü yok — .sv$ deposu statik require ile pakete girer
 // Paketlenmiş uygulamada (dist-electron/main.cjs) ipc/ klasörü yok: her modül statik require ile pakete girer ve

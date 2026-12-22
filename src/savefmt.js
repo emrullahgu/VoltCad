@@ -1,0 +1,109 @@
+// Ü2.5 — Kayıt biçimleri (saf mantık, DOM yok). Akış: src/savedrawing.js · komutlar: src/ext/filecmds.js · docs/features/kayit-akisi.md
+// Yalnız yazıcıların GERÇEKTEN ürettiği biçimler listelenir: DXF 2004 (src/dxf2004.js), DXF R12 (src/dxfwriter.js), .vcad (src/vcadfile.js),
+// DWG R2000 dönüşümü (src/ext/dwgout.js, deneysel) ve DWG'nin özgün sürümüyle yerinde kayıt (src/ext/dwginplace.js, koşullu).
+import { t } from './i18n.js';
+import { extOf, stemOf, baseName } from './filename.js';
+import { allEntities } from './lossreport.js';
+import { isOle } from './ole.js';
+
+/** kw: komut satırı seçeneği · code: AutoCAD AcSaveAsType numarası (SAVEFORMAT bunu da kabul eder) · def: varsayılan biçim olabilir mi */
+export const FORMATS = Object.freeze([
+  { id: 'dxf2004', ext: 'dxf', code: 25, def: true, kw: { key: '2004', id: 'dxf2004', alias: ['DXF', 'DXF2004', '2004DXF'] } },
+  { id: 'dxfr12', ext: 'dxf', code: 1, def: true, kw: { key: 'R12', id: 'dxfr12', alias: ['12', 'DXFR12', 'R12DXF'] } },
+  { id: 'vcad', ext: 'vcad', def: true, kw: { key: 'Vcad', id: 'vcad' } },
+  { id: 'dwgsrc', ext: 'dwg', kw: { key: 'Original', tr: 'Özgün', id: 'dwgsrc', alias: ['DWGSAVEBACK'] } },
+  { id: 'dwg2000', ext: 'dwg', code: 12, kw: { key: '2000', id: 'dwg2000', alias: ['DWG', 'DWG2000', 'R2000', '2000DWG'] } },
+]);
+export const formatOf = (id) => FORMATS.find((f) => f.id === id) || null;
+
+const AC = { AC1009: 'R12', AC1012: 'R13', AC1014: 'R14', AC1015: '2000', AC1018: '2004', AC1021: '2007', AC1024: '2010', AC1027: '2013', AC1032: '2018' };
+/** 'AC1032' → '2018' (bilinmeyen kod olduğu gibi) */
+export const acName = (v) => AC[String(v || '').toUpperCase()] || String(v || '');
+/** Yazılan DXF metninin gerçek sürümü: kaynak yaması özgün sürümü korur, etiket buradan gelir (tahmin edilmez) */
+export function dxfVersion(text) { return /\$ACADVER\s*\r?\n\s*1\s*\r?\n\s*(AC\d{4})/.exec(String(text || '').slice(0, 8192))?.[1] || ''; }
+
+/** Biçim adı (kullanıcıya). ver: yazılan DXF'in gerçek $ACADVER'i */
+export function formatLabel(id, ver = '') {
+  switch (id) {
+    case 'dxf2004': return t('DXF {ver}', { ver: ver ? acName(ver) : '2004' });
+    case 'dxfr12': return 'DXF R12';
+    case 'vcad': return t('VoltCAD projesi (.vcad)');
+    case 'dwgsrc': return t('DWG (özgün sürüm)');
+    case 'dwg2000': return t('DWG R2000 (deneysel)');
+    default: return String(id || '');
+  }
+}
+
+/** SAVEFORMAT değeri → 'DXF2004' | 'DXFR12' | 'VCAD'. DWG varsayılan biçim olamaz (AutoCAD'de henüz denetlenmedi). */
+export function normSaveFormat(v) {
+  const s = String(v ?? '').trim().toUpperCase();
+  const f = FORMATS.find((x) => x.def && (x.id.toUpperCase() === s || (x.code != null && String(x.code) === s) || x.kw.key.toUpperCase() === s || x.kw.alias?.includes(s)));
+  if (!f) throw new Error(t('SAVEFORMAT şunlardan biri olmalı: DXF2004, DXFR12, VCAD'));
+  return f.id.toUpperCase();
+}
+export const idOfSaveFormat = (v) => { try { return normSaveFormat(v).toLowerCase(); } catch { return 'dxf2004'; } };
+
+/**
+ * Önerilen dosya adı. DWG / DXF'ten gelen çizimin DXF kopyası "_rev" alır (kaynak dosyanın üzerine yazılmasın);
+ * adsız yeni çizim ve .vcad almaz.
+ */
+export function defaultName(fileName, id, { untitled = false } = {}) {
+  const src = extOf(fileName);
+  const stem = fileName ? (['dwg', 'dxf', 'vcad'].includes(src) ? stemOf(fileName) : fileName) : 'cizim';
+  if (id === 'vcad') return stem.replace(/_rev$/i, '') + '.vcad';
+  if (id === 'dwg2000') return stem + '_r2000.dwg';
+  if (id === 'dwgsrc') return stem + '.dwg';
+  if (untitled || src === 'vcad' || !fileName || /_rev$/i.test(stem)) return stem + '.dxf';
+  return stem + '_rev.dxf';
+}
+
+/** Komut satırında yazılan yol: tırnaklar atılır, uzantı biçiminkiyle değiştirilir, göreli ad geçerli klasöre eklenir. */
+export function typedPath(input, id, dir = '') {
+  let p = String(input ?? '').trim().replace(/^"(.*)"$/, '$1').trim();
+  if (!p) return null;
+  const ext = formatOf(id)?.ext || 'dxf', name = baseName(p);
+  if (!name) return null;
+  const cur = extOf(name);
+  if (cur !== ext) p = (['dwg', 'dxf', 'vcad'].includes(cur) ? p.slice(0, -(cur.length + 1)) : p) + '.' + ext;
+  if (!/^([a-z]:[\\/]|[\\/])/i.test(p) && dir) p = dir.replace(/[\\/]+$/, '') + (dir.includes('\\') ? '\\' : '/') + p;
+  return p;
+}
+
+/** Klasör (sondaki ayraçla; AutoCAD DWGPREFIX gibi). Yol yoksa '' */
+export function dwgPrefix(app) {
+  const p = String(app?.savePath || app?.filePath || '');
+  const i = Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\'));
+  return i >= 0 ? p.slice(0, i + 1) : '';
+}
+
+// ---------------------------------------------------------------- kayıp özeti
+/** src/dxfwriter.js'in aynı türle yazdığı türler; XLINE / RAY / katı / OLE yazılmaz, kalanı patlatılır */
+const R12_SAME = new Set(['LINE', 'CIRCLE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D', 'POLYLINE3D', 'POINT', 'SOLID', 'TRACE', '3DFACE', 'TEXT', 'ATTDEF', 'ATTRIB', 'INSERT']);
+const R12_LOST = new Set(['XLINE', 'RAY', '3DSOLID', 'REGION', 'BODY']);
+/** R12 kayıp raporu: {lost, converted, layouts, images} */
+export function r12Report(doc) {
+  const r = { lost: {}, converted: {}, layouts: 0, images: 0 };
+  const inc = (o, k) => { o[k] = (o[k] || 0) + 1; };
+  for (const e of allEntities(doc)) {
+    if (!e.type || e.type === 'VIEWPORT') continue;
+    if (e._src) { r.images++; continue; }
+    if (isOle(e) || (R12_LOST.has(e.type) && !(e.type === 'REGION' && Array.isArray(e.loops)))) inc(r.lost, e.type);
+    else if (!R12_SAME.has(e.type)) inc(r.converted, e.type);
+  }
+  r.layouts = (doc?.layouts || []).filter((L) => (L?._doc?.items?.size ?? L?.entities?.length ?? 0) > 0).length;
+  return r;
+}
+export const countImages = (doc) => { let n = 0; for (const e of allEntities(doc)) if (e._src) n++; return n; };
+
+const list = (o, max = 6) => { const e = Object.entries(o || {}); return e.slice(0, max).map(([k, n]) => `${k}×${n}`).join(', ') + (e.length > max ? '…' : ''); };
+/** Rapor → {lost: [satır], changed: [satır]} (boşsa kayıp yok) */
+export function lossLines(rep = {}) {
+  const lost = [], changed = [];
+  if (Object.keys(rep.lost || {}).length) lost.push(t('Yazılmayan nesneler: {list}', { list: list(rep.lost) }));
+  if (rep.layouts) lost.push(t('Paftalar bu biçimde yazılmaz (yalnız model uzayı): {n}', { n: rep.layouts }));
+  if (rep.images) lost.push(t('Altlık resimler yalnız .vcad dosyasında saklanır: {n}', { n: rep.images }));
+  if (Object.keys(rep.converted || {}).length) changed.push(t('Başka nesneye dönüştürülenler: {list}', { list: list(rep.converted) }));
+  if (rep.xdict) changed.push(t('Atılan uzantı sözlüğü: {n}', { n: rep.xdict }));
+  if (rep.xdata) changed.push(t('Yazılmayan XDATA: {n} nesne', { n: rep.xdata }));
+  return { lost, changed };
+}

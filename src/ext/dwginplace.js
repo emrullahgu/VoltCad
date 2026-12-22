@@ -7,7 +7,7 @@
 // Komutlar: DWGSAVEBACK / DWGYERINDE / DWGGERIKAYDET · Dışa aktar menüsü · Sistem değişkeni DWGINPLACE (1 açık, 0 kapalı).
 // Ctrl+S bağlantısı: ext-api registerSaveHandler; main.js'te runSaveHandlers çağrısı (docs/features/dwg-yerinde.md §Bağlantı).
 // AutoCAD / ODA ile açma doğrulaması henüz SAHİP tarafından yapılmadı (docs/arastirma/2026-12-21-dwg-poc.md §7).
-import { registerCommand, registerAction, registerExportItem, registerSysvar, getSysvar, registerLoadHook, registerSaveHandler, registerSavePathHook, getHost, extData } from '../ext-api.js';
+import { registerCommand, registerAction, registerExportItem, registerSysvar, getSysvar, registerLoadHook, registerSaveHandler, registerSavePathHook, getHost, extData, registry } from '../ext-api.js';
 import { snapshotDoc, planInplace, bindFresh } from '../dwg/inplace/plan.js';
 import { inplaceSupport } from '../dwg/inplace/source.js';
 import { trInplaceMsg } from '../dwg/inplace/messages.js';
@@ -240,6 +240,9 @@ registerSaveHandler(async ({ saveAs = false, format } = {}) => {
 
 // DXF kaydı belgeyi yeniden DXF dosyasına taşır (kilit / izleme app.savePath'e döner)
 registerSavePathHook(() => { const app = getHost()?.app; if (app) app.dwgSaved = null; return false; });
+
+// Ü2.5: Farklı kaydet biçim listesi (src/savedrawing.js) bu modülü içe aktarmaz; görüntüleyicide modül yoktur
+registry.dwgSaveBack = { state: inplaceState, save: saveBackDwg };
 
 registerCommand(['DWGSAVEBACK', 'DWGYERINDE', 'DWGYERİNDE', 'DWGGERIKAYDET', 'DWGGERİKAYDET'], 'dwgsaveback');
 registerAction('dwgsaveback', () => { saveBackDwg(); });

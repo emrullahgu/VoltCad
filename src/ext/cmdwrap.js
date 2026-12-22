@@ -8,7 +8,7 @@
 //   REDRAW (R) · REDRAWALL (RA) · REGENALL (REA)
 //   UNDEFINE · REDEFINE   yerleşik komutu gizler / geri getirir (".KOMUT" ile yine çalışır; yalnız bu oturum)
 //   REINIT                acad.pgp tablosunu kayıttan yeniden yükler
-import { registerCommand, registerAction, registerTool, getHost, registry } from '../ext-api.js';
+import { registerCommand, registerAction, registerTool, getHost, getSysvar, registry } from '../ext-api.js';
 import { t, tn, getLang } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
 import { ACI } from '../colors.js';
@@ -36,20 +36,21 @@ const file = (k) => (ed, app) => { const f = (app || H()?.app)?.fileOps?.[k]; if
 const guarded = (k) => async (ed, app) => {
   const a = app || H()?.app;
   const doc = H()?.modelDoc;
-  if (doc?.dirty && a?.confirm) {
+  if (doc?.dirty && a?.fileOps?.confirmUnsaved) { if (!(await a.fileOps.confirmUnsaved())) return; } // Ü2.5: Kaydet / Kaydetme / Vazgeç
+  else if (doc?.dirty && a?.confirm) {
     const ok = await a.confirm(t('Kaydedilmemiş değişiklikler'), t('Çizimdeki değişiklikler kaydedilmedi. Kaydetmeden devam edilsin mi?'), t('Kaydetmeden devam et'));
     if (!ok) return;
   }
   file(k)(ed, a);
 };
 registerCommand(['OPEN', 'DOSYAAC', 'DOSYAAÇ'], 'fileopen');
-registerAction('fileopen', file('open')); // guarded değil: openBuffer confirmDiscard ile zaten sorar (çift onay olmasın)
+registerAction('fileopen', (ed, app) => ((app || H()?.app)?.fileOps?.saver && Number(getSysvar('FILEDIA', 1)) === 0 ? ed.run('OPENCL') : file('open')(ed, app))); // guarded değil: openBuffer confirmDiscard ile zaten sorar (çift onay olmasın)
 registerCommand(['NEW', 'YENI', 'YENİ', 'YENICIZIM', 'YENİÇİZİM'], 'filenew');
 registerAction('filenew', guarded('new'));
 registerCommand(['QSAVE', 'KAYDET'], 'qsave');
 registerAction('qsave', file('qsave'));
 registerCommand(['SAVE', 'SAVEAS', 'FARKLIKAYDET'], 'saveas'); // AutoCAD: SAVE komutu da "farklı kaydet" sorar; Ctrl+S = QSAVE
-registerAction('saveas', file('saveas'));
+registerAction('saveas', (ed, app) => ((app || H()?.app)?.fileOps?.saver && Number(getSysvar('FILEDIA', 1)) === 0 ? ed.run('SAVEASCL') : file('saveas')(ed, app))); // FILEDIA 0: komut satırı (src/ext/filecmds.js)
 registerCommand(['CLOSE', 'KAPAT', 'CIZIMKAPAT', 'ÇİZİMKAPAT'], 'fileclose');
 registerAction('fileclose', guarded('close'));
 
