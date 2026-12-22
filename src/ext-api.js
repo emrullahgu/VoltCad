@@ -775,3 +775,19 @@ export function filePlatform() { return registry.filePlatform || null; }
 //   promptTool(ed, {start(tool), preview?, base?, cancel?…}) → onPoint/onValue/finish geçerli isteme giden araç
 //   matchKeyword(input, keywords) → ortak seçenek ayrıştırıcı (AutoCAD kısaltması/önek + Türkçe + takma ad + _evrensel)
 export { prompt as toolPrompt, promptTool, matchKeyword, readInput, makeSpec } from './prompt.js';
+
+// --- Ürünleşme Ü4 (u4-plot): yazdırma çekirdeği ---
+// PLOT / -PLOT / PAGESETUP / PREVIEW (src/plot/*.js, src/ext/plot.js; docs/features/plot.md).
+//   registerPlotStyleTable({name: 'acad.ctb', kind?: 'ctb'|'stb', colorMode?: 'color'|'mono'|'gray',
+//                           styleFor(p, {doc, layer}) => ({color?: '#rrggbb', lw?: mm}) | null}) → çıkış işlevi
+//       PLOT / PAGESETUP diyaloğunun "çizim stili tablosu" listesine tablo ekler (Ü4.4 CTB/STB birimi bağlar).
+//       styleFor her çizim ilkeli (p.color, p.layer, p.lw …) için çağrılır; hata = stil yok. monochrome.ctb ve
+//       grayscale.ctb yerleşiktir (kayıt gerekmez).
+//   plotStyleTables() → kayıtlı tabloların kopyası
+registry.plotStyleTables = registry.plotStyleTables || [];
+export function registerPlotStyleTable(tbl) {
+  if (!tbl || typeof tbl.name !== 'string' || !tbl.name.trim()) throw new Error('registerPlotStyleTable: name gerekli');
+  registry.plotStyleTables.push(tbl);
+  return () => { const i = registry.plotStyleTables.indexOf(tbl); if (i >= 0) registry.plotStyleTables.splice(i, 1); };
+}
+export function plotStyleTables() { return registry.plotStyleTables.slice(); }

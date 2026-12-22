@@ -343,6 +343,7 @@ const STATIC_IPC = [
   ['occt.cjs', () => require('./ipc/occt.cjs')],
   ['secrets.cjs', () => require('./ipc/secrets.cjs')],
   ['savesafe.cjs', () => require('./ipc/savesafe.cjs')],
+  ['plot.cjs', () => require('./ipc/plot.cjs')], // Ü4.3 u4-plot: vektörel yazdırma
   ['cmdlog.cjs', () => require('./ipc/cmdlog.cjs')], // Ü1.4: LOGFILEON komut günlüğü
   ['shxfonts.cjs', () => require('./ipc/shxfonts.cjs')], // u2-9-shx-font: kullanıcının SHX klasörü
 ];
