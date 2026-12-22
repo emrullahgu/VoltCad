@@ -1,17 +1,25 @@
-// Yetki belirteci doğrulama arayüzü (Ü6.2 hesap servisiyle sözleşme; ayrıntı: server/storage/README.md).
+// Yetki belirteci doğrulama (Ü6.2 hesap servisiyle sözleşme; ayrıntı: server/storage/README.md).
 //
 // Depo servisi belirteci kendisi ÜRETMEZ; yalnız doğrular. İki yol:
-//   1) createEd25519Verifier({keys, issuer, audience}) — plan §2.2'deki biçim: kompakt JWS, alg SABİT "EdDSA" (RFC 8725),
-//      başlıkta kid; yük: sub, plan, features[], team {id, role}, dev, iat, nbf?, exp, iss, aud.
-//   2) Hesap servisinin kendi doğrulayıcısı: {verify(token) → Promise<claims>} arayüzüne uyan herhangi bir nesne
-//      createStorageApp({verifier}) seçeneğine verilir. Dönen nesne normalizeClaims() ile aynı biçimde olmalıdır.
+//   1) createEd25519Verifier({keys, issuer, audience}) — hesap servisinin yetki belirteci (server/src/entitlements.js issue()):
+//      kompakt JWS, alg SABİT "EdDSA", typ SABİT "vc-ent+jwt" (RFC 8725 §3.1, §3.11), başlıkta kid; yük: iss, aud, sub, iat,
+//      nbf, exp, plan, features[], limits {cloudGb}, seat {team, role} | null, member? {team, role}, dev.
+//      typ denetimi zorunludur: aynı servis aynı anahtarla OIDC id_token da imzalar; o belirteç depo yetkisi DEĞİLDİR.
+//   2) Başka bir doğrulayıcı: {verify(token) → Promise<claims>} arayüzü createStorageApp({verifier}) seçeneğine verilir;
+//      dönen nesne normalizeClaims() ile aynı biçimde olmalıdır.
 //
-// Normalleştirilmiş kimlik: {userId, plan, features: string[], teamId|null, teamRole|null, exp (ms), kid, device|null}
+// Normalleştirilmiş kimlik: {userId, plan, features, teamId|null, teamRole|null, memberOf|null, cloudGb|null, iat, exp (ms), kid, device|null}
+//   teamId    ETKİN ekip koltuğu (seat): ekip klasöründe yazma / paylaşma / yönetme için gerekir
+//   memberOf  kullanıcının hâlâ üyesi olduğu ekip: koltuk etkinken seat ile aynıdır; ekip aboneliği bittiyse member talebinden
+//             gelir (okuma sürer). İkisi de yoksa kullanıcı ekipten çıkarılmış sayılır ve ekip klasörlerine hiç erişemez.
 import { createPublicKey, verify as nodeVerify } from 'node:crypto';
 import { StorageError, isSubject } from './util.js';
 
 const SPKI_ED25519 = Buffer.from('302a300506032b6570032100', 'hex');
 export const TOKEN_MAX = 8192;
+export const ENT_TYP = 'vc-ent+jwt';
+/** Kabul edilen aud: depoya özel ad ya da hesap servisinin bugün verdiği istemci adları */
+export const DEFAULT_AUDIENCES = Object.freeze(['voltcad-storage', 'voltcad-desktop', 'voltcad-web']);
 const CLOCK_SKEW_S = 60;
 
 /** Ham 32 baytlık (base64url / base64) Ed25519 açık anahtarından KeyObject */
@@ -30,19 +38,24 @@ function parseJson(part) {
   } catch { return null; }
 }
 
-/** Hesap servisinin yük alanlarını depo kimliğine çevirir (eş anlamlı alanlar: feat/features, tid/team) */
+const teamRef = (o) => (o && typeof o === 'object' && isSubject(o.team) ? { id: o.team, role: String(o.role ?? 'member').toLowerCase().slice(0, 16) } : null);
+
+/** Hesap servisinin yük alanlarını depo kimliğine çevirir */
 export function normalizeClaims(p, kid = null) {
-  const team = p.team && typeof p.team === 'object' ? p.team : (p.tid ? { id: p.tid, role: p.trole } : null);
-  const features = Array.isArray(p.features) ? p.features : Array.isArray(p.feat) ? p.feat : [];
+  const seat = teamRef(p.seat), member = teamRef(p.member);
+  const features = Array.isArray(p.features) ? p.features : [];
   const userId = String(p.sub ?? '');
   if (!isSubject(userId)) throw unauthorized('belirteçte geçerli sub yok');
-  const teamId = team && isSubject(String(team.id ?? '')) ? String(team.id) : null;
+  const gb = p.limits && typeof p.limits === 'object' ? p.limits.cloudGb : null;
   return Object.freeze({
     userId,
     plan: String(p.plan ?? 'free').toLowerCase().slice(0, 32),
     features: Object.freeze(features.filter((f) => typeof f === 'string').map((f) => f.slice(0, 64)).slice(0, 64)),
-    teamId,
-    teamRole: teamId ? String(team.role ?? 'member').toLowerCase().slice(0, 16) : null,
+    teamId: seat ? seat.id : null,
+    teamRole: (seat || member)?.role ?? null,
+    memberOf: (seat || member)?.id ?? null,
+    cloudGb: typeof gb === 'number' && Number.isFinite(gb) && gb >= 0 && gb <= 1e6 ? gb : null,
+    iat: Number.isFinite(p.iat) ? p.iat : 0,
     exp: Number(p.exp) * 1000,
     kid,
     device: typeof p.dev === 'string' ? p.dev.slice(0, 128) : null,
@@ -52,11 +65,13 @@ export function normalizeClaims(p, kid = null) {
 /**
  * Ed25519 (EdDSA) kompakt JWS doğrulayıcısı.
  *   keys: {kid: ham açık anahtar (base64url/base64) | KeyObject} — anahtar döndürme için birden çok kid
- *   issuer?: beklenen iss · audience?: beklenen aud (dizgi ya da dizi içinde) · now?: () => ms
+ *   issuer?: beklenen iss · audience?: kabul edilen aud (dizgi ya da dizi; belirteçteki aud'dan biri yeter) · now?: () => ms
  */
-export function createEd25519Verifier({ keys, issuer = null, audience = 'voltcad-storage', now = () => Date.now() } = {}) {
+export function createEd25519Verifier({ keys, issuer = null, audience = DEFAULT_AUDIENCES, now = () => Date.now() } = {}) {
   const map = new Map();
   for (const [kid, k] of Object.entries(keys || {})) map.set(kid, typeof k === 'string' ? ed25519PublicKey(k) : k);
+  const accepted = (Array.isArray(audience) ? audience : [audience]).filter(Boolean);
+  if (!accepted.length) throw new Error('createEd25519Verifier: audience gerekli');
   if (!map.size) throw new Error('createEd25519Verifier: en az bir açık anahtar gerekli');
   return {
     async verify(token) {
@@ -66,6 +81,7 @@ export function createEd25519Verifier({ keys, issuer = null, audience = 'voltcad
       const head = parseJson(parts[0]);
       // alg SABİT: "none", HS256 vb. ya da başlıktaki jwk/jku/x5u kesinlikle dikkate alınmaz (RFC 8725 §3.1)
       if (!head || head.alg !== 'EdDSA') throw unauthorized('desteklenmeyen alg');
+      if (String(head.typ ?? '').toLowerCase().replace(/^application\//, '') !== ENT_TYP) throw unauthorized('typ yetki belirteci değil');
       if (head.crit !== undefined) throw unauthorized('crit desteklenmiyor');
       const key = map.get(String(head.kid ?? ''));
       if (!key) throw unauthorized('bilinmeyen kid');
@@ -77,10 +93,8 @@ export function createEd25519Verifier({ keys, issuer = null, audience = 'voltcad
       if (!Number.isFinite(p.exp) || p.exp + CLOCK_SKEW_S < t) throw unauthorized('belirtecin süresi dolmuş');
       if (p.nbf != null && (!Number.isFinite(p.nbf) || p.nbf - CLOCK_SKEW_S > t)) throw unauthorized('belirteç henüz geçerli değil');
       if (issuer && p.iss !== issuer) throw unauthorized('iss uyuşmuyor');
-      if (audience) {
-        const aud = Array.isArray(p.aud) ? p.aud : [p.aud];
-        if (!aud.includes(audience)) throw unauthorized('aud uyuşmuyor');
-      }
+      const aud = Array.isArray(p.aud) ? p.aud : [p.aud];
+      if (!aud.some((a) => accepted.includes(a))) throw unauthorized('aud uyuşmuyor');
       return normalizeClaims(p, String(head.kid));
     },
   };
@@ -94,10 +108,10 @@ export function bearer(headers) {
 }
 
 /**
- * Yetki kararları (plan §2.2): bulut depoya YAZMA ücretli/deneme planlarında ya da 'cloud' özelliğinde açıktır.
+ * Yetki kararları (plan §2.2): bulut depoya YAZMA ücretli/deneme planlarında ya da 'cloud.storage' özelliğinde açıktır.
  * Abonelik bitse de kullanıcı kendi verisini okuyabilir, indirebilir ve silebilir (veri taşınabilirliği, KVKK md. 11).
  */
 export const DEFAULT_WRITE_PLANS = Object.freeze(['trial', 'standard', 'pro', 'electrical', 'team', 'edu']);
 export function canWrite(claims, writePlans = DEFAULT_WRITE_PLANS) {
-  return writePlans.includes(claims.plan) || claims.features.includes('cloud') || claims.features.includes('cloud.storage');
+  return writePlans.includes(claims.plan) || claims.features.includes('cloud.storage');
 }

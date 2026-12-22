@@ -3,7 +3,8 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 
 export class StorageError extends Error {
-  constructor(status, code, message) { super(message || code); this.status = status; this.code = code; }
+  /** extra: yanıt gövdesine eklenen alanlar (ör. {head}); retryAfter (sn) ayrıca Retry-After başlığı olur */
+  constructor(status, code, message, extra = null) { super(message || code); this.status = status; this.code = code; if (extra) this.extra = extra; }
 }
 export const fail = (status, code, message) => { throw new StorageError(status, code, message); };
 
@@ -19,6 +20,9 @@ export function safeEqualHex(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length || !/^[0-9a-f]*$/.test(a + b)) return false;
   return timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));
 }
+
+/** Sabit zamanlı gizli değer karşılaştırması (uzunluk da sızmaz) */
+export const safeEqualSecret = (a, b) => timingSafeEqual(createHash('sha256').update(String(a)).digest(), createHash('sha256').update(String(b)).digest());
 
 // İstemcinin ürettiği kimlikler: 16 bayt rastgele → 22 karakter base64url. Sunucu biçimi ve benzersizliği denetler.
 export const ID_RE = /^[A-Za-z0-9_-]{22}$/;

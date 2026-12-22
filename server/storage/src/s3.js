@@ -58,7 +58,7 @@ export function createS3Store({ endpoint, region = 'us-east-1', bucket, prefix =
   }
   return {
     kind: 's3',
-    async put(key, bytes) { const r = await req('PUT', key, Buffer.from(bytes)); if (!r.ok) throw new Error(`S3 PUT ${r.status}`); },
+    async put(key, bytes) { const r = await req('PUT', key, Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)); if (!r.ok) throw new Error(`S3 PUT ${r.status}`); },
     async get(key) {
       const r = await req('GET', key);
       if (r.status === 404) return null;

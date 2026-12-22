@@ -52,8 +52,10 @@ test('anahtar demeti, kişisel klasör, sürüm, çakışma, indirme, sürüm li
   // indirme
   const g = await A.call('GET', `/v1/projects/${pid}/blob?rev=1`, { token: tok });
   assert.equal(g.status, 200);
-  assert.deepEqual([...g.body], [...c1]);
-  assert.equal(g.headers['x-rev'], '1');
+  const gf = decodeFrame(g.body);
+  assert.deepEqual([...gf.blob], [...c1]);
+  assert.equal(gf.head.rev, 1);
+  assert.equal(gf.head.sha256, createHash('sha256').update(c1).digest('hex'));
   const v = await A.call('GET', `/v1/projects/${pid}/versions`, { token: tok });
   assert.deepEqual(v.json.versions.map((x) => x.rev), [1, 2]);
   const bs = (await A.call('GET', '/v1/bootstrap', { token: tok })).json;
@@ -151,10 +153,10 @@ test('paylaşım bağlantısı: yetki, süre, indirme sınırı, sabitlenmiş s�
 
 test('ekip klasörü: üyelik aynı ekiple sınırlı, roller, çıkarma anahtar dönemini artırır', async () => {
   const A = await makeApp();
-  const own = A.signer.token({ sub: 'sahip', plan: 'team', team: { id: 'T1', role: 'admin' } });
-  const ed = A.signer.token({ sub: 'editor1', plan: 'team', team: { id: 'T1' } });
-  const vw = A.signer.token({ sub: 'izleyici', plan: 'team', team: { id: 'T1' } });
-  const out = A.signer.token({ sub: 'yabanci', plan: 'team', team: { id: 'T2' } });
+  const own = A.signer.token({ sub: 'sahip', plan: 'team', seat: { team: 'T1', role: 'admin' } });
+  const ed = A.signer.token({ sub: 'editor1', plan: 'team', seat: { team: 'T1' } });
+  const vw = A.signer.token({ sub: 'izleyici', plan: 'team', seat: { team: 'T1' } });
+  const out = A.signer.token({ sub: 'yabanci', plan: 'team', seat: { team: 'T2' } });
   for (const t of [own, ed, vw, out]) await A.call('PUT', '/v1/keys', { token: t, body: bundle() });
   const boot = (await A.call('GET', '/v1/bootstrap', { token: own })).json;
   assert.deepEqual(boot.teamMembers.map((m) => m.userId).sort(), ['editor1', 'izleyici', 'sahip']);
@@ -200,7 +202,7 @@ test('girdi doğrulama: kimlik biçimi, opak alan, prototip anahtarları, bozuk 
   assert.equal((await A.call('POST', '/v1/folders', { token: tok, body: { id: '__proto__', kind: 'personal', encName: 'x', members: { v: { wrappedKey: 'y' } } } })).status, 400);
   assert.equal((await A.call('POST', '/v1/folders', { token: tok, body: { id: newId(), kind: 'personal', encName: '<script>', members: { v: { wrappedKey: 'y' } } } })).status, 400);
   assert.equal((await A.call('POST', '/v1/folders', { token: tok, body: { id: newId(), kind: 'personal', encName: 'a', members: { v: { wrappedKey: 'y' }, w: { wrappedKey: 'z' } } } })).status, 400);
-  assert.equal((await A.call('PUT', '/v1/keys?replace=1', { token: tok, body: { v: 1, kdf: { alg: 'PBKDF2-SHA512', iter: 10, salt: 'a' }, pub: 'a', encPriv: 'b' } })).status, 400);
+  assert.equal((await A.call('PUT', '/v1/keys?replace=1', { token: tok, body: { v: 2, kdf: { alg: 'PBKDF2-SHA512', iter: 10, salt: 'a' }, pub: 'a', encPriv: 'b' } })).status, 400);
   assert.equal((await A.call('PUT', `/v1/projects/${newId()}`, { token: tok, body: new Uint8Array([1, 2, 3]) })).status, 400);
   assert.equal((await A.call('POST', '/v1/folders', { token: tok, body: new TextEncoder().encode('{bozuk') })).status, 400);
   assert.equal((await A.call('GET', '/v1/projects/%E0%A4%A/versions', { token: tok })).status, 400);

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // YALNIZ YEREL GELİŞTİRME: Ed25519 geliştirme anahtarı ve deneme yetki belirteci üretir (gerçek hesap servisi Ü6.1/Ü6.2).
 // Anahtar STORAGE_DATA_DIR/dev-signing-key.json dosyasında (0600) tutulur; üretimde ASLA kullanılmaz.
-//   node bin/dev-token.mjs [--sub kullanici1] [--plan pro] [--team ekip1] [--role admin] [--hours 12]
+//   node bin/dev-token.mjs [--sub kullanici1] [--plan pro|team] [--team ekip1] [--role admin] [--hours 12]
 import fs from 'node:fs';
 import path from 'node:path';
 import { generateKeyPairSync, createPrivateKey, sign } from 'node:crypto';
@@ -19,9 +19,9 @@ else {
 }
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const now = Math.floor(Date.now() / 1000);
-const payload = { iss: 'voltcad-dev', aud: ['voltcad-storage'], sub: args.sub || 'gelistirici', plan: args.plan || 'pro', features: ['cloud'], iat: now, exp: now + Number(args.hours || 12) * 3600 };
-if (args.team) payload.team = { id: args.team, role: args.role || 'member' };
-const head = b64({ alg: 'EdDSA', typ: 'JWT', kid: rec.kid });
+const payload = { iss: 'voltcad-dev', aud: ['voltcad-storage'], sub: args.sub || 'gelistirici', plan: args.plan || 'pro', features: ['cloud.storage'], iat: now, exp: now + Number(args.hours || 12) * 3600 };
+if (args.team) payload.seat = { team: args.team, role: args.role || 'member' };
+const head = b64({ alg: 'EdDSA', typ: 'vc-ent+jwt', kid: rec.kid });
 const body = b64(payload);
 const sig = sign(null, Buffer.from(`${head}.${body}`), createPrivateKey(rec.priv)).toString('base64url');
 console.log('# Sunucu için:');

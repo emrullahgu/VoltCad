@@ -20,7 +20,13 @@ export async function createFromConfig(cfg, { verifier = null, onAudit = null } 
   const blobs = cfg.backend === 's3' ? createS3Store(cfg.s3) : cfg.backend === 'memory' ? createMemoryStore() : createFsStore(path.join(cfg.dataDir, 'blobs'));
   const service = createStorageService({ meta, blobs, limits: cfg.limits, onAudit });
   const v = verifier || createEd25519Verifier({ keys: cfg.tokenKeys, issuer: cfg.tokenIssuer, audience: cfg.tokenAudience });
-  const app = createStorageApp({ service, verifier: v, corsOrigins: cfg.corsOrigins, hsts: cfg.hsts });
-  const server = createNodeServer(app, { maxBody: cfg.limits.maxBlobBytes + 1024 * 1024, trustProxy: cfg.trustProxy });
+  const app = createStorageApp({ service, verifier: v, corsOrigins: cfg.corsOrigins, hsts: cfg.hsts, serviceToken: cfg.serviceToken });
+  const server = createNodeServer(app, { trustProxy: cfg.trustProxy, maxInflightBytes: cfg.maxInflightBytes });
+  // saklama süresi temizliği: açılışta ve günde bir
+  const clean = () => service.purge().catch((e) => console.error('[voltcad-storage] temizlik', e?.message || e));
+  await clean();
+  const timer = setInterval(clean, 86400000);
+  timer.unref();
+  server.on('close', () => clearInterval(timer));
   return { server, app, service };
 }

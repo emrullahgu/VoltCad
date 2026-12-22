@@ -13,7 +13,7 @@ export function makeSigner(kid = 'k1') {
   const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   function token(payload = {}, head = {}) {
     const now = Math.floor(Date.now() / 1000);
-    const h = b64({ alg: 'EdDSA', typ: 'JWT', kid, ...head });
+    const h = b64({ alg: 'EdDSA', typ: 'vc-ent+jwt', kid, ...head });
     const p = b64({ aud: 'voltcad-storage', iat: now, exp: now + 3600, plan: 'pro', features: [], ...payload });
     return `${h}.${p}.${sign(null, Buffer.from(`${h}.${p}`), privateKey).toString('base64url')}`;
   }
@@ -22,16 +22,16 @@ export function makeSigner(kid = 'k1') {
 
 export const newId = () => randomBytes(16).toString('base64url');
 export const fakeOpaque = (n = 24) => randomBytes(n).toString('base64url');
-export const bundle = () => ({ v: 1, kdf: { alg: 'PBKDF2-SHA512', iter: 600000, salt: fakeOpaque(16) }, pub: fakeOpaque(91), encPriv: fakeOpaque(160) });
+export const bundle = () => ({ v: 2, kdf: { alg: 'PBKDF2-SHA512', iter: 600000, salt: fakeOpaque(16) }, pub: fakeOpaque(91), encPriv: fakeOpaque(160) });
 
-export async function makeApp({ limits = {}, quotas = {}, now, corsOrigins = ['https://app.example'], limiter } = {}) {
+export async function makeApp({ limits = {}, quotas = {}, now, corsOrigins = ['https://app.example'], limiter, serviceToken = null } = {}) {
   const signer = makeSigner();
   const meta = await createMetaStore();
   const blobs = createMemoryStore();
   const audit = [];
   const service = createStorageService({ meta, blobs, limits, quotas, now, onAudit: (e) => audit.push(e) });
   const verifier = createEd25519Verifier({ keys: { [signer.kid]: signer.pub } });
-  const app = createStorageApp({ service, verifier, corsOrigins, limiter: limiter || createRateLimiter({ capacity: 10000, refillPerSec: 1000 }) });
+  const app = createStorageApp({ service, verifier, corsOrigins, serviceToken, limiter: limiter || createRateLimiter({ capacity: 10000, refillPerSec: 1000 }) });
   const call = async (method, path, { token, body, headers = {}, ip = '1.2.3.4' } = {}) => {
     const [p, q = ''] = path.split('?');
     let raw = body;

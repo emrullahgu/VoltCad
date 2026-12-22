@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createFromConfig } from '../src/index.js';
 import { readConfig } from '../src/config.js';
-import { encodeFrame } from '../src/util.js';
+import { encodeFrame, decodeFrame } from '../src/util.js';
 import { makeSigner, newId, fakeOpaque, bundle } from './helpers.js';
 
 test('createFromConfig + fs deposu: gerçek HTTP üzerinden kayıt, indirme, gövde sınırı', async () => {
@@ -26,7 +26,7 @@ test('createFromConfig + fs deposu: gerçek HTTP üzerinden kayıt, indirme, gö
     const r = await fetch(`${base}/v1/projects/${pid}`, { method: 'PUT', headers: H, body: encodeFrame({ baseRev: 0, folderId: fid, encMeta: fakeOpaque(), wrappedDek: fakeOpaque() }, data) });
     assert.equal(r.status, 200);
     const g = await fetch(`${base}/v1/projects/${pid}/blob`, { headers: H });
-    assert.deepEqual(new Uint8Array(await g.arrayBuffer()), data);
+    assert.deepEqual(new Uint8Array(decodeFrame(await g.arrayBuffer()).blob), data);
     assert.ok(fs.existsSync(path.join(dir, 'meta.json')));
     const big = await fetch(`${base}/v1/projects/${newId()}`, { method: 'PUT', headers: H, body: new Uint8Array(3 * 1024 * 1024) }).catch((e) => ({ status: 'kesildi', e }));
     assert.ok(big.status === 413 || big.status === 'kesildi', String(big.status));
