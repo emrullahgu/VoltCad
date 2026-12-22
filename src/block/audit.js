@@ -112,7 +112,7 @@ export function auditFix(doc, o = {}) {
   const changes = [];
   const missing = new Map();
   for (const i of issues) if (i.code === 'missingAttrib') { if (!missing.has(i.block)) missing.set(i.block, []); missing.get(i.block).push(i.id); }
-  for (const [n, ids] of missing) changes.push(...syncChanges(doc, n, { ids, blk: defOf(n) }));
+  for (const [n, ids] of missing) changes.push(...syncChanges(doc, n, { ids, blk: defOf(n), keepOrphans: true }));
   if (blockChanges.size || changes.length) {
     const top = st[st.length - 1];
     commitBlocks(doc, label, [...blockChanges.values()], changes, { onRestore: o.onRestore });

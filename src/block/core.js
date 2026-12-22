@@ -327,7 +327,8 @@ export function removeAttdef(blk, tag) {
  * tanımdan gelir; tanımı olmayan öznitelik kaldırılır, eksik olan varsayılan değerle eklenir).
  * @param {object} doc
  * @param {string} name
- * @param {{renames?: Object<string,string>, blk?: object, ids?: any[]}} [o]  renames: ESKİ → YENİ etiket; blk: henüz uygulanmamış yeni tanım
+ * @param {{renames?: Object<string,string>, blk?: object, ids?: any[], keepOrphans?: boolean}} [o]  renames: ESKİ → YENİ etiket; blk: henüz uygulanmamış
+ *   yeni tanım; keepOrphans: tanımı olmayan öznitelikler silinmez, sona eklenir (AUDIT onarımı)
  * @returns {{id, before, after}[]}
  */
 export function syncChanges(doc, name, o = {}) {
@@ -346,6 +347,7 @@ export function syncChanges(doc, name, o = {}) {
       const old = vals.get(U(a.tag));
       if (old) { a.text = attValue(old); if (old.handle) a.handle = old.handle; if (old.uid) a.uid = old.uid; }
     }
+    if (o.keepOrphans) { const tags = new Set(fresh.map((a) => U(a.tag))); for (const a of e.attribs || []) if (a && a.type !== 'ATTDEF' && !tags.has(ren.get(U(a.tag)) || U(a.tag))) fresh.push(clone(a)); }
     const after = { ...clone(e), attribs: fresh };
     if (!fresh.length) delete after.attribs;
     if (JSON.stringify(after.attribs || []) === JSON.stringify(e.attribs || [])) continue;
