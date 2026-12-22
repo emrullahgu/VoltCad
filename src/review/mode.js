@@ -170,6 +170,8 @@ export const REVIEW_DENY = Object.freeze([
   'sv_hpname', 'sv_hpscale', 'sv_hpang', 'sv_hpassoc', 'sv_hpdouble', 'sv_hpspace', 'sv_hpislanddetection',
   'sv_hpseparate', 'sv_gfname', 'sv_gfang', 'sv_gfshift', 'sv_gfclrstate', 'sv_gfclr1', 'sv_gfclr2', 'sv_gfclrlum',
   'gradient', 'hatchedit', 'hatchpath', 'patload', 'patsave',
+  // hatch3.js (Ü4.7: palet HPNAME yazar; çizim sırası belgeyi değiştirir)
+  'sv_hpdraworder', 'sv_hpquickpreview', 'sv_hpinherit', 'hppalette', 'draworder2', 'texttofront', 'hatchtoback', 'hatchpaper',
   // hygiene.js
   'checkstandards', 'standards', 'standardsviolation', 'laytrans', 'overkillcl', 'hygiene', 'hygienecl',
   // ifc.js

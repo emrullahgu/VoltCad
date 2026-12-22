@@ -257,6 +257,7 @@ Plan: `docs/arastirma/2026-12-13-dalga-4-plani.md`. Çizim verisi ve kişisel ve
 | Dokunmatik komut paleti (Türkçe duyarlı arama, tutarlı sıralama, inceleme modu süzgeci) ve komut seçenek çipleri (KOMUTARA) | [touch-palette](docs/features/touch-palette.md) |
 | Mobil bellek bütçesi ve büyük dosya koruması: açılıştan önce dosya boyutu + Device Memory ile üç kademeli uyarı (kritikte onay), ayrıştırma sonrası işçi sonlandırma (WASM belleği geri verilir), düşük bellek profili, ölçüm satırı (BELLEKBUTCE, MOBILBELLEK) (4C) | [mobil](docs/features/mobil.md) |
 | Salt okunur inceleme modu: katman görünürlüğü (çıkışta eski hâline döner), ölçüm, pafta seçimi, 3B gezinme; her komut izinli/yasak sınıflı, belge düzeyinde commit koruması, telefonda dosya açılınca kendiliğinden (INCELE, 4C) | [review-mode](docs/features/review-mode.md) |
+| Tarama 3 (Ü4.7): sınır seçerken canlı önizleme, küçük resimli desen paleti, özgün ANSI / ISO / genel desen kütüphanesi (acad.pat kullanılmadı), `.PAT` uyumluluk denetimi, çizim sırası ve HPDRAWORDER, paftada tarama, ÖZELLİK EŞLE tarama orijini (HPPALETTE, CIZIMSIRASI, TEXTTOFRONT, HATCHTOBACK) | [hatch3](docs/features/hatch3.md) |
 
 ## Kurulum
 
