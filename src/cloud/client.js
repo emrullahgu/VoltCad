@@ -1,7 +1,9 @@
 // Bulut depo (Ü6.9) — HTTP API istemcisi (DOM yok). Ağ çağrısı DOĞRUDAN yapılmaz: send(req) enjekte edilir.
 // Uygulamada send = egressSend (src/ext-api.js çıkış kapısı: rıza + her gönderimde önizleme + denetim kaydı);
 // testlerde sunucunun app.handle işleyicisine bağlanan sahte bir taşıyıcı verilir.
-//   createCloudClient({baseUrl, send, token: async () => belirteç, target: 'voltcad-cloud'})
+//   createCloudClient({baseUrl, send, token: async ({refresh}) => belirteç, target: 'voltcad-cloud'})
+//   token: depoya özel kısa ömürlü hizmet belirteci. Depo 401 döndürürse (süresi dolmuş, TOKEN_STALE: üyelik ya da hesap değişti)
+//   token({refresh: true}) ile BİR kez yenilenip istek yinelenir; yeni belirteç gelmezse asıl hata bildirilir.
 // Sunucu API'si: server/storage/src/http.js
 import { encodeFrame, decodeFrame } from './format.js';
 
@@ -17,14 +19,22 @@ export function createCloudClient({ baseUrl, send, token, target = 'voltcad-clou
   const root = String(baseUrl || '').replace(/\/+$/, '');
   async function call(method, path, { body = null, json = undefined, auth = true, headers = {}, summary = '', raw = false } = {}) {
     const h = { ...headers };
+    const getToken = async (opts) => (typeof token === 'function' ? await token(opts) : token);
+    let tok = null;
     if (auth) {
-      const tok = typeof token === 'function' ? await token() : token;
+      tok = await getToken({ refresh: false });
       if (!tok) throw new CloudError(401, 'NO_TOKEN', 'hesap girişi gerekli');
       h.authorization = `Bearer ${tok}`;
     }
     let payload = body;
     if (json !== undefined) { payload = JSON.stringify(json); h['content-type'] = 'application/json'; } else if (body) h['content-type'] = 'application/octet-stream';
-    const res = await send({ target, url: root + path, method, headers: h, body: payload, summary, redirect: 'error' });
+    const go = () => send({ target, url: root + path, method, headers: { ...h }, body: payload, summary, redirect: 'error' });
+    let res = await go();
+    if (auth && res.status === 401) {
+      // 401 gövde işlenmeden döner (server/storage/src/http.js begin): yinelemek kaydı ikilemez
+      const next = await getToken({ refresh: true });
+      if (next && next !== tok) { h.authorization = `Bearer ${next}`; res = await go(); }
+    }
     if (!res.ok) {
       let j = null;
       try { j = await res.json(); } catch { /* gövde yok */ }

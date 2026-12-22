@@ -11,6 +11,7 @@ import { isPlan, isFeature, CLOCK_ROLLBACK_TOLERANCE_MS } from './plans.js';
 
 export const ENT_TYP = 'vc-ent+jwt';
 export const REVOC_TYP = 'vc-revoc+jwt';
+export const SERVICE_TYP = 'vc-svc+jwt';
 const B64U_RE = /^[A-Za-z0-9_-]*$/;
 const KID_RE = /^[A-Za-z0-9._-]{1,64}$/;
 const FORBIDDEN_HEADER = ['jku', 'jwk', 'x5u', 'x5c', 'crit', 'b64'];
@@ -105,6 +106,19 @@ export async function verifyEntitlement(token, { keys = [], issuers = [], audien
   if (nowS < c.exp) return { ok: true, status: 'valid', offline: false, ...base };
   if (nowS < c.grace) return { ok: true, status: 'offline', offline: true, ...base };
   return { ok: false, status: 'expired', offline: false, ...base, reason: 'expired' };
+}
+
+/**
+ * Başka VoltCAD hizmetine gönderilecek kısa ömürlü belirteç (typ vc-svc+jwt). Gönderilmeden ÖNCE denetlenir: yanlış türde ya da
+ * başka hedefe verilmiş (ör. genel yetki) belirteç dışarı çıkmaz. Süre denetimi alıcı sunucudadır. Dönüş: {ok, claims, reason}
+ */
+export async function verifyServiceToken(token, { keys = [], issuers = [], audience, device = null, verifiers = DEFAULT_VERIFIERS } = {}) {
+  const j = await verifyJws(token, { typ: SERVICE_TYP, keys, verifiers });
+  if (!j.ok) return { ok: false, claims: null, reason: j.reason };
+  const c = j.payload;
+  const bad = c.v !== 1 || typeof c.sub !== 'string' || !Number.isSafeInteger(c.iat) || !Number.isSafeInteger(c.exp) || c.exp <= c.iat || c.exp - c.iat > 3600 ? 'claims'
+    : !issuers.includes(c.iss) ? 'iss' : !audience || c.aud !== audience ? 'aud' : device && c.dev !== device ? 'device' : '';
+  return bad ? { ok: false, claims: null, reason: bad } : { ok: true, claims: c, reason: '' };
 }
 
 /** İmzalı iptal listesi (typ vc-revoc+jwt). Dönüş: {ok, jti: Set, iat, exp, reason} */

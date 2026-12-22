@@ -44,5 +44,5 @@ export async function world() {
     return { ok: r.status < 400, status: r.status, headers: { get: (n) => (DESKTOP_HEADERS.includes(n.toLowerCase()) ? r.headers[n.toLowerCase()] ?? null : null) }, json: async () => JSON.parse(fromUtf8(bytes)), arrayBuffer: async () => bytes.slice().buffer };
   };
   const sessionFor = (payload, opts = {}) => { const client = createCloudClient({ baseUrl: BASE, send, token: async () => tokenFor(payload) }); return { client, s: createCloudSession({ client, ...opts }) }; };
-  return { gate, meta, blobs, sent, send, sessionFor, tokenFor };
+  return { gate, service, meta, blobs, sent, send, sessionFor, tokenFor };
 }

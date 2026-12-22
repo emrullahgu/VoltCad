@@ -78,7 +78,7 @@ function ensureTarget(origin) {
 }
 function clientFor(origin) {
   ensureTarget(origin);
-  return createCloudClient({ baseUrl: origin, send: (req) => egressSend(req), token: async () => (await cloudToken()) || S.manualToken, target: TARGET });
+  return createCloudClient({ baseUrl: origin, send: (req) => egressSend(req), token: async ({ refresh = false } = {}) => (await cloudToken({ refresh, strict: true })) || S.manualToken, target: TARGET });
 }
 
 // ---------------------------------------------------------------- belge ↔ bulut bağı
@@ -147,6 +147,7 @@ const ROLE = () => ({ owner: t('Sahip'), admin: t('Yönetici'), editor: t('Düze
 export function errorText(e) {
   const c = e?.code, st = e?.status;
   if (c === 'NO_TOKEN') return t('Bulut depo için hesabınızla giriş yapın. (Geliştirme: BULUTBELIRTEC komutuyla belirteç girilebilir.)');
+  if (c === 'TOKEN_SERVICE') return t('Bulut izni alınamadı: {reason}', { reason: e.message });
   if (c === 'NO_CONSENT' || c === 'CANCELLED') return t('Gönderim iptal edildi; buluta bir şey gönderilmedi.');
   if (c === 'NO_GATE') return t('Gizlilik çıkış kapısı kurulmamış; bulut depo kullanılamıyor.');
   if (c === 'CSP') return t('Bu depo adresi web sürümünün güvenlik ilkesinde yok; masaüstü sürümünü kullanın ya da yöneticinize bildirin.');

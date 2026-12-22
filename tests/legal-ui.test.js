@@ -7,6 +7,7 @@ import { LEGAL_DOCS } from '../src/legal/texts.generated.js';
 import { COOKIE_POLICY_VERSION } from '../src/legal/cookie-policy.generated.js';
 import { fillOrder, pickDocs, WAIVER_TEXT } from '../src/legal/model.js';
 import { sha256Hex } from '../src/plugin-host.js';
+import { createLegal } from '../server/src/legal.js';
 
 class El {
   constructor(tag, attrs = {}, kids = []) {
@@ -93,6 +94,25 @@ test('ödeme: kanıt siparişe bağlı; cayma onayı kayıtta; zorunlu metin ids
   assert.deepEqual(ex.history.filter((x) => x.action === 'waiver').map((x) => x.order), ['S-1', 'S-2']);
   assert.equal((await legal.legalProof()).withdrawalWaiver.order, 'S-2');
   assert.ok(!JSON.stringify(a.proof).includes('Örnek'), 'kanıtta kişisel sipariş alanı yok');
+});
+
+test('sözleşme: gerçek pencerenin kanıtını sunucu doğrular (Türkçe, İngilizce ve yalnız arayüzü çevrili dil); başka siparişle geçmez', async () => {
+  const L = createLegal();
+  for (const lang of ['tr', 'en', 'de']) {
+    reset();
+    setLang(lang);
+    script = (f) => { for (const b of boxes(f)) { b.checked = true; b.fire('change'); } f.all((e) => e.tag === 'button').at(-1).fire('click'); };
+    const a = await legal.requireAcceptance('checkout', { order: ORDER });
+    assert.equal(a.ok, true, lang);
+    const rec = L.verify('checkout', a.proof, { order: ORDER });
+    assert.equal(rec.docs.length, 4);
+    assert.equal(rec.docs[0].lang, lang === 'tr' ? 'tr' : 'en');
+    assert.throws(() => L.verify('checkout', a.proof, { order: { ...ORDER, toplam: '1' } }), /uyuşmuyor/);
+    const s = await legal.requireAcceptance('signup', { ids: ['abonelik-kosullari', 'kvkk-aydinlatma'] });
+    assert.equal(s.ok, true);
+    assert.equal(L.verify('signup', s.proof).docs.length, 2);
+  }
+  reset();
 });
 
 test('kutular önceden işaretli değil; biri eksikken onay geçmez', async () => {

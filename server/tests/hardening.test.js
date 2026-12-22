@@ -174,6 +174,7 @@ test('hizmet belirteci: kısa ömür, yalnız bilinen hedef, etkin cihaz', withS
   assert.equal(v.payload.aud, 'voltcad-storage');
   assert.equal(v.payload.exp - v.payload.iat, 600);
   assert.ok(v.payload.features.includes('cloud.storage'));
+  assert.deepEqual([v.payload.v, v.payload.iss, v.payload.seat, v.payload.member], [1, s.base, null, null]);
 }));
 
 test('ekip: nesne prototipindeki adlar üye sayılmaz; dolu ekipte davet harcanmaz; bozuk istek 400', withServer({}, async (s) => {
