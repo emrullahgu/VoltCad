@@ -86,6 +86,7 @@ export function entityEdges(it, extend = false, out = []) {
   }
   // diğerleri (blok, yazı, ölçü, katı dolgu…): çizim ilkelleri — modify.js cuttingSegments ile aynı kural
   for (const p of it.prims || []) {
+    if (p.ph && p.tc) continue; // u2-2-ole-onizleme-fix: OLE önizleme içeriği kenar değil (yalnız çerçeve)
     if (p.t === 'pl') {
       const r = p.pts;
       for (let i = 0; i + 3 < r.length; i += 2) out.push(segEdge(r[i], r[i + 1], r[i + 2], r[i + 3]));

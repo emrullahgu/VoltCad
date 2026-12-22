@@ -7,6 +7,7 @@ import { withFallbacks } from './fontstack.js';
 import { registry as EXT } from './ext-api.js';
 import { transformDefLines, defLinesOf, gradientSpec, selectRingsByStyle } from './hatchpat.js';
 import { isOle, oleInfo, olePlaceholder } from './ole.js'; // u2-1-ole: OLE2FRAME yer tutucu
+import { olePreview, emitPreview } from './ole/preview.js'; // u2-2-ole-onizleme: gömülü önizleme (EMF/WMF/DIB)
 
 export const I = [1, 0, 0, 1, 0, 0];
 export const mul = (m, n) => [
@@ -557,7 +558,11 @@ export function tess(e, ctx, out) {
       const info = isOle(e) ? oleInfo(e) : null;
       if (!info) break;
       const n0 = out.length;
-      olePlaceholder(info, pl, text);
+      // u2-2-ole-onizleme: gömülü önizleme (EMF/WMF vektör, DIB/PNG/JPEG resim) çözülebiliyorsa çerçevenin içine çizilir;
+      // çözülemezse (bozuk/büyük/tanınmayan veri) Ü2.1 yer tutucusu kalır. Veri hiç değiştirilmez.
+      const pv = info.hex ? olePreview(info.hex) : null;
+      if (pv) olePreviewPrims(pv, info.corners, m, out, pl, fill, text, layer, color);
+      else olePlaceholder(info, pl, text);
       for (let k = n0; k < out.length; k++) out[k].ph = true;
       break;
     }
@@ -567,6 +572,34 @@ export function tess(e, ctx, out) {
       break;
     }
   }
+}
+
+/**
+ * u2-2-ole-onizleme: OLE önizleme öğelerini ilkellere çevirir. Renkler gerçek renktir (tc: ekran/PDF görüntü rengi dönüşümü
+ * uygulanmaz — beyaz hücre zemini açık arka planda siyaha dönmesin), çizgi tipi sürekli, ince kalem. Çerçeve çizgisi oleFrame
+ * işaretlidir (AutoCAD OLEFRAME=2: ekranda görünür, çizdirilmez). Metadosya önizlemesinin altına beyaz zemin konur (AutoCAD gibi
+ * opak; koyu arka planda siyah yazı okunur, içine tıklayınca nesne seçilir).
+ */
+function olePreviewPrims(pv, corners, m, out, pl, fill, text, layer, color) {
+  const det = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1;
+  const mark = (n0, extra) => { for (let k = n0; k < out.length; k++) Object.assign(out[k], extra); };
+  if (pv.kind === 'emf' || pv.kind === 'wmf') { const n0 = out.length; fill([corners.flatMap((p) => [p.x, p.y])]); mark(n0, { tc: '#ffffff', oleBg: true }); }
+  emitPreview(pv, corners, {
+    pl: (pts, closed, c, w) => { const n0 = out.length; pl(pts, closed); mark(n0, { tc: c, lt: 'CONTINUOUS', lw: 9, ...(w > 0 ? { width: w * det } : {}) }); },
+    fill: (rings, c) => { const n0 = out.length; fill(rings); mark(n0, { tc: c }); },
+    text: (q) => {
+      const wf = q.adv > 0 ? Math.max(0.3, Math.min(3, q.adv / (textWidth(q.str, q.h) || q.adv))) : 1;
+      const n0 = out.length; text(q.x, q.y, q.h, q.rot, q.str, q.ha, 'alphabetic', m, wf, { ff: q.ff || null, fi: !!q.it }); mark(n0, { tc: q.color });
+    },
+    img: (q) => {
+      const oo = apply(m, q.o[0], q.o[1]), uu = [m[0] * q.u[0] + m[2] * q.u[1], m[1] * q.u[0] + m[3] * q.u[1]], vv = [m[0] * q.v[0] + m[2] * q.v[1], m[1] * q.v[0] + m[3] * q.v[1]];
+      out.push({ t: 'img', src: q.src, o: oo, u: uu, v: vv, W: q.W, H: q.H, alpha: 1, layer, color, ole: true });
+    },
+  });
+  const c = corners;
+  const n0 = out.length;
+  pl(c.flatMap((p) => [p.x, p.y]), true);
+  mark(n0, { oleFrame: true });
 }
 
 /**

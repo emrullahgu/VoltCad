@@ -1,4 +1,4 @@
-# OLE nesneleri (gömülü Excel/Word) ve kayıp raporu (Ü2.1)
+# OLE nesneleri (gömülü Excel/Word), önizleme ve kayıp raporu (Ü2.1, Ü2.2)
 
 AutoCAD'den gelen çizimlerde Excel tabloları çoğunlukla **OLE2FRAME** nesnesidir: nesne Excel'in verisini ve bir önizleme resmini taşır. Eskiden VoltCAD bu nesneyi çizmiyordu ve DWG'den açılan dosyada kayıtta sessizce siliyordu. Kullanıcı "Excel tabloları boş geliyor" diye görüyordu. Ü2.1 bu sorunun hızlı düzeltmesidir (plan: `docs/arastirma/2026-12-21-urunlesme-plani.md` §4.1 ve §8.1).
 
@@ -17,6 +17,18 @@ AutoCAD'den gelen çizimlerde Excel tabloları çoğunlukla **OLE2FRAME** nesnes
 
 Yer tutucu çizgileri gerçek geometri değildir. DXF'e yazılmazlar ve `EXPLODE` ile parçalanmazlar. Seçim, yakalama dışı kapsama ve yazdırma için kullanılırlar.
 
+## OLE önizlemesi (Ü2.2)
+
+OLE2FRAME artık AutoCAD'in gösterdiği önizleme resmiyle çizilir. Excel tablosu ekranda, PDF'te ve baskıda hücreleri, çizgileri ve yazılarıyla görünür.
+
+- VoltCAD önizlemeyi nesnenin verisinden okur. Excel ya da Office gerekmez; Windows, macOS ve Linux'ta aynı çalışır.
+- Önizleme biçimleri: **EMF** (Office'in olağan biçimi), **WMF** (eski Office), **DIB/BMP**. Paketlenmiş nesnede (`Ole10Native`) BMP, PNG ve JPEG de okunur.
+- EMF ve WMF resme çevrilmez; çizgi, dolgu ve yazı olarak çizilir. Bu yüzden yakınlaştırınca bulanıklaşmaz, PDF'te vektör kalır.
+- Renkler nesnenin kendi renkleridir. Koyu arka planda da beyaz zemin üzerinde görünür (AutoCAD gibi). Siyah-beyaz PDF'te renkler gri tonlara çevrilir.
+- Çerçeve çizgisi ekranda görünür ama çizdirilmez (AutoCAD `OLEFRAME = 2` gibi).
+- Önizleme okunamazsa (bozuk, çok büyük ya da tanınmayan veri) eski yer tutucu çizilir.
+- Önizleme yalnız görüntüdür. OLE verisi hiç değiştirilmez, kayıtta bayt bayt aynı yazılır. Önizleme çizgileri DXF'e yazılmaz, `EXPLODE` ile parçalanmaz.
+
 ## Komutlar ve sistem değişkenleri
 
 | Ad | Tür | Varsayılan | İşlev |
@@ -34,11 +46,14 @@ DXF kaydında kaybolan ya da dönüştürülen nesne varsa kayıttan sonra tek s
 - **DWG → DXF kodları:** `100 AcDbOle2Frame`, `70` sürüm, `3` program adı, `10/20/30` sol üst, `11/21/31` sağ alt, `71` tür (1 bağlantı, 2 gömülü, 3 statik), `72` alan (0 model, 1 kâğıt), `90` bayt sayısı, `310` satırları (en çok 127 bayt), `1 "OLE"`. Kayıt `ENTITIES` sonuna taşınır, çünkü libredwg-web tanımadığı varlıkta okumayı keser.
 - **Etiket:** program adı ya da verideki "Excel" / "Word" adıyla seçilir. Etiket çizime yazılan dilde çıkar (`tOut`).
 - **Kök sözlük:** Tarama ilk `OBJECTS` nesnesini kök sözlük kabul eder. VoltCAD'in kendi kurduğu girdiler dışındaki girdilerin alt ağaçları saklanır. Yazımın başında tutamaçları ayrılır, tüm sonlandırıcılardan sonra (`extW.late`) yazılır. O ana kadar aynı adla eklenmiş bir girdi varsa atlanır. `.vcad` projesinde de taşınır.
-- Dosyalar: `src/ole.js` (OLE mantığı), `src/lossreport.js` (rapor mantığı), `src/ext/lossreport.js` (arayüz), `src/dxfpass.js`, `src/dxf2004.js`, `src/geometry.js`.
+- **Önizleme yolu (Ü2.2):** OLE başlığından sonra gömülü CFB aranır (`D0 CF 11 E0…`, [MS-CFB]). Kök depolamada ve bir alt düzeyde `\x02OlePresNNN` sunum akışları okunur ([MS-OLEDS] 2.3.4: pano biçimi, hedef aygıt, boyut, veri). Seçim sırası EMF > WMF > DIB. Sunum akışı yoksa `\x01Ole10Native` ve `CONTENTS` taranır; CFB yoksa ham veride EMF/WMF/BMP/PNG/JPEG imzası aranır. Önizleme çerçevesi (EMF: `rclFrame`; WMF: ilk pencere, yoksa yerleştirilebilir başlık) OLE'nin dört köşesine eşlenir; döndürülmüş ve taşınmış OLE'de de doğru durur.
+- **Güvenlik sınırları:** en çok 48 MB OLE verisi, akış başına 32 MB, 8192 dizin girdisi; sektör zincirinde döngü denetimi; metadosyada en çok 500 000 kayıt, 20 000 öğe, 400 000 nokta; resim en çok 4 M piksele seyreltilir. Bozuk veri hata atmaz, yer tutucuya döner. Sonuç OLE verisine göre önbelleğe alınır (taşımada yeniden çözülmez).
+- **Desteklenmeyenler:** kırpma bölgeleri, taramalı/desenli fırçalar (dolgu çizilmez), EMF+ yalnız dosyalar (EMF+ kayıtları yok sayılır; Office çift kip yazdığı için GDI kayıtları yeterlidir), PNG önizlemenin PDF'e aktarılması (ekranda görünür).
+- Dosyalar: `src/ole/cfb.js` (CFB okuyucu), `src/ole/wmf.js`, `src/ole/emf.js`, `src/ole/gdi.js` (ortak çizim parçaları), `src/ole/dib.js` (bit eşlem), `src/ole/preview.js` (arama, önbellek, çerçeveye yerleştirme), `src/ole/pdfimage.js` (PDF resmi), `src/ole.js` (OLE mantığı), `src/lossreport.js` (rapor mantığı), `src/ext/lossreport.js` (arayüz), `src/dxfpass.js`, `src/dxf2004.js`, `src/geometry.js`.
 
 ## Sınırlar
 
-- OLE içeriği (Excel hücreleri, önizleme resmi) henüz çizilmez. CFB + WMF/EMF/DIB önizlemesi Ü2.2'dedir.
+- Önizleme AutoCAD'in sakladığı son görüntüdür. Excel verisi düzenlenemez; Excel'de değiştirilen tablo AutoCAD'de güncellenmeden VoltCAD'de de güncellenmez.
 - DWG'den gelen proxy varlıklar (`ACAD_PROXY_ENTITY`) ve ACIS SAB verisi yazılamaz; raporda "kaybolur" görünür (Ü2.7). DXF'ten gelen proxy ham olarak korunur.
 - `ACAD_TABLE` hâlâ düzenlenebilir tablo olarak yazılmaz: bloklu tablo `INSERT` + anonim blok, bloksuz tablo çizgi + yazı olur. `TABLESTYLE` ve tablo–`DATALINK` bağı Ü2.3'tedir.
 - DWG (R2000) kaydı OLE, proxy ve ACIS nesnelerini korumayabilir. AutoCAD'e DXF ile dönmek daha güvenlidir. DWG kaydında yerel MLEADER, `MLEADERDXF` ne olursa olsun LEADER + MTEXT olarak yazılır (R2000'de MULTILEADER yok).
@@ -49,5 +64,8 @@ DXF kaydında kaybolan ya da dönüştürülen nesne varsa kayıttan sonra tek s
 - OLE2FRAME DXF kod sırası AutoCAD DXF başvurusuna göre yazıldı. AutoCAD ve ODA FileConverter ile doğrulama yapılmadı (Ü2.11).
 
 ## Testler
+
+`tests/u2-2-ole-onizleme.test.js`: CFB (mini ve normal akış, alt depolama, döngülü/kesik/yanlış imzalı dosya); DIB (24/8/1/32 bit, RLE8, seyreltme); WMF ve EMF yorumlama (eşleme, kalem/fırça/yazı tipi, opak zeminli yazı, Bezier yolu, StretchDIBits); sunum akışı seçimi ve yedekler; rastgele bozulmuş veriyle bulanık deneme; OLE2FRAME tesselasyonu (çerçeveye yerleştirme, taşıma, yer tutucuya dönüş); kayıtta OLE baytlarının korunması; PDF'te resim XObject'i. Örneklerin tümü `tests/ole-fixtures.js` ile test içinde üretilir.
+
 
 `tests/u2-1-ole.test.js`: OLE başlığı ve dönüşümü; içerik türü ve etiket; sentetik DXF (OLE2FRAME, TOLERANCE, PDFUNDERLAY + tanım, proxy, özel varlığın 360 nesnesi, yabancı XDATA, NOD sözlükleri) için iki kuşak gidiş-dönüş; taşınan OLE'nin bloğa sarılmaması; DWG OLE2FRAME → DXF ve LibreDWG ile geri okuma; bloksuz ve bloklu ACAD_TABLE; açılış ve kayıt raporu; `DXFPASS = 0` (çizilebilen ham tür "dönüştürülür"); `MLEADERDXF` varsayılanı; `.vcad` ile NOD taşıma; DWGOUT yolunda yerel MLEADER → LEADER + MTEXT (R2000 öz denetimi); DXF R12'de taşınan OLE yer tutucusunun yazılmaması; DWG `OLEFRAME`'in kayıp sayılması.
