@@ -199,12 +199,14 @@ test('ZOOM seçenekleri: pencere, nX, Önceki, Merkez, Nesne, Enter; girdi ayrı
   ed.run('Z'); ed.input('W'); ed.input('1,1'); ed.input('3,5');
   assert.deepEqual(calls.at(-1), ['box', [1, 1, 3, 5], 0]);
   ed.run('Z'); ed.input('O');
-  assert.equal(ed.tool?.name, 'zoom', 'seçim yokken Nesne: istem sürer');
-  renderer.selection.add(doc.order[0]);
-  ed.input('O');
+  assert.equal(ed.tool?.name, 'zoom', 'seçim yokken Nesne: nesne seçme istemi');
+  renderer.selection.add(doc.order[0]); // Ü1.3: nesne seçilir, Enter ile yakınlaşılır (AutoCAD)
+  ed.enter();
   assert.deepEqual(calls.at(-1), ['box', [10, 10, 20, 30], undefined]);
   ed.run('Z'); ed.enter();
-  assert.equal(ed.tool, null, 'Enter: gerçek zamanlı (istem kapanır)');
+  assert.equal(ed.tool?.realtime, 'zoom', 'Enter: gerçek zamanlı yakınlaştırma');
+  ed.enter();
+  assert.equal(ed.tool, null, 'gerçek zamanlıdan Enter ile çıkılır');
 });
 
 // ---------------------------------------------------------------- son komutu tekrarlama
