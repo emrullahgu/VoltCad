@@ -343,6 +343,7 @@ const STATIC_IPC = [
   ['occt.cjs', () => require('./ipc/occt.cjs')],
   ['secrets.cjs', () => require('./ipc/secrets.cjs')],
   ['savesafe.cjs', () => require('./ipc/savesafe.cjs')],
+  ['fonts.cjs', () => require('./ipc/fonts.cjs')], // Ü4.6 PUBLISH: sistem yazı tipi okuma (PDF'e Unicode font gömme)
 ];
 for (const [file, load] of STATIC_IPC) {
   try {
