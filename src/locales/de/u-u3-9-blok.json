@@ -200,5 +200,22 @@
   "Öznitelik…": "Attribut…",
   "Yönetici…": "Manager…",
   "Dosyaya yaz…": "In Datei schreiben…",
-  "Temizle…": "Bereinigen…"
+  "Temizle…": "Bereinigen…",
+  "Çizimde blok tanımı yok.": "Keine Blockdefinitionen in der Zeichnung.",
+  "Blok düzenleyici: {name}": "Blockeditor: {name}",
+  "BLOK DÜZENLEYİCİ \"{name}\" açık{how} — olağan araçlarla düzenleyin; BSAVE: kaydet, BCLOSE: kapat": "BLOCKEDITOR „{name}“ geöffnet{how} – mit den üblichen Werkzeugen bearbeiten; BSAVE: speichern, BCLOSE: schließen",
+  " (yerinde)": " (direkt)",
+  "Blok düzenleyici: \"{name}\" — bloğun eklemeleri düzenleme bitene kadar gizli. Oturumda çizilen yeni nesneler bloğa katılır.": "Blockeditor: „{name}“ – die Einfügungen des Blocks sind bis zum Ende der Bearbeitung ausgeblendet. In der Sitzung gezeichnete neue Objekte werden dem Block hinzugefügt.",
+  "\"{name}\" bir dış başvuru; blok olarak tanımlanamaz": "„{name}“ ist eine externe Referenz und kann nicht als Block definiert werden",
+  "Tüm çizim (model + paftalar; yalnız kullanılan tanımlar)": "Gesamte Zeichnung (Modell + Layouts; nur verwendete Definitionen)",
+  "Blok düzenleyici başka bir alanda (model / pafta) açık — o sekmeye geçin": "Der Blockeditor ist in einem anderen Bereich (Modell / Layout) geöffnet – wechseln Sie zu dieser Registerkarte",
+  "{name} — {n} ekleme. Tık: yerleştir (son ölçek / açı, varsayılan öznitelikler) · Çift tık: INSERT diyaloğu": "{name} – {n} Einfügungen. Klick: platzieren (letzte Skalierung / letzter Winkel, Vorgabeattribute) · Doppelklick: Dialogfeld INSERT",
+  "Dosya blok düzenleyici açıkken kaydedilmiş: \"{name}\" düzenlemesi sürüyor — BSAVE ya da BCLOSE ile bitirin": "Die Datei wurde bei geöffnetem Blockeditor gespeichert: Die Bearbeitung von „{name}“ läuft weiter – beenden Sie sie mit BSAVE oder BCLOSE",
+  "Blok dinamik: görünürlük durumları kaldırılır.": "Der Block ist dynamisch: Seine Sichtbarkeitszustände werden entfernt.",
+  "Blok düzenleyici açık: önce BSAVE ya da BCLOSE yapın (düzenleme kopyaları dosyaya yazılmasın)": "Der Blockeditor ist geöffnet: Führen Sie zuerst BSAVE oder BCLOSE aus (damit keine Bearbeitungskopien in die Datei geschrieben werden)",
+  "blok düzenleyicide açık": "im Blockeditor geöffnet",
+  "{n} pafta": {
+    "one": "{n} Layout",
+    "other": "{n} Layouts"
+  }
 }
