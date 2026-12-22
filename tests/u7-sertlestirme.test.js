@@ -171,14 +171,14 @@ test('downloadVerified: boyut + SHA-256 denetimi, izin listesi dışı yönlendi
 });
 
 // ------------------------------------------------------------------ IPC hizmeti (hub üzerinden)
-function service({ allow = true, dialogResponse = 0, version = '0.8.1', keys = [{ kid: K.kid, publicKey: K.raw }] } = {}) {
+function service({ allow = true, dialogResponse = 0, onDialog = null, version = '0.8.1', keys = [{ kid: K.kid, publicKey: K.raw }] } = {}) {
   const dir = tmpdir();
   const opened = [], shown = [], events = [];
   let quit = false;
   const url = manifest().files[0].url;
   const svc = updateIpc.createUpdateService({
     crypto, fs, net: fakeNet({ [url]: { body: BODY } }),
-    dialog: { showMessageBox: async () => ({ response: dialogResponse }) }, shell: { openPath: async (p) => { opened.push(p); return ''; }, showItemInFolder: (p) => shown.push(p) },
+    dialog: { showMessageBox: async (_w, o) => { await onDialog?.(o, dir); return { response: dialogResponse }; } }, shell: { openPath: async (p) => { opened.push(p); return ''; }, showItemInFolder: (p) => shown.push(p) },
     app: { getVersion: () => version, quit: () => { quit = true; } }, getWin: () => null, keys, feed: 'https://updates.example.test/desktop',
     userData: dir, platform: 'win32', arch: 'x64', env: {}, allowedUrl: () => allow, emit: (ev, d) => events.push([ev, d]), now: () => NOW,
   });
@@ -225,6 +225,53 @@ test('güncelleme hizmeti: kullanıcı vazgeçerse kurulmaz; değişen dosya aç
   } finally { n.done(); }
   const z = service({ keys: [] });
   try { assert.throws(() => z.svc.verify({ envelope: envelope() }), (e) => e.code === 'NO_KEYS'); } finally { z.done(); }
+});
+
+test('kurulum onayı açıkken değiştirilen dosya açılmaz; onay penceresinde indirilen sürümün adı var', async () => {
+  let msg = '';
+  const s = service({ onDialog: (o, dir) => { msg = o.message; fs.appendFileSync(path.join(dir, 'updates', 'VoltCAD-Viewer-Setup-0.9.0-x64.exe'), 'kötü'); } });
+  try {
+    s.svc.verify({ envelope: envelope() });
+    await s.svc.download();
+    await assert.rejects(() => s.svc.install(), (e) => e.code === 'HASH');
+    assert.match(msg, /0\.9\.0/);
+    assert.equal(s.opened.length, 0);
+    assert.equal(s.svc.status().downloaded, null);
+  } finally { s.done(); }
+});
+
+test('güncelleme hizmeti: indirme sürerken kanal değişmez / yeniden denetlenmez; kanal değişince eski dosya sunulmaz', async () => {
+  const s = service();
+  try {
+    s.svc.verify({ envelope: envelope() });
+    const p = s.svc.download();
+    for (const fn of [() => s.svc.setChannel({ channel: 'beta' }), () => s.svc.verify({ envelope: envelope() }), () => s.svc.discard()]) assert.throws(fn, (e) => e.code === 'BUSY');
+    await p;
+    assert.equal(s.svc.status().downloaded.version, '0.9.0');
+    assert.equal(s.svc.status().downloaded.channel, 'stable');
+    assert.ok(s.events.some(([ev, d]) => ev === 'state' && d.downloading) && s.events.filter(([ev]) => ev === 'state').at(-1)[1].downloaded);
+    s.svc.setChannel({ channel: 'beta' });
+    assert.deepEqual(s.svc.status(), { pending: null, downloaded: null, downloading: false });
+    await assert.rejects(() => s.svc.install(), (e) => e.code === 'NOT_DOWNLOADED');
+  } finally { s.done(); }
+});
+
+test('imzalı yönlendirme kökenleri: yalın https kökeni zorunlu; listede olmayan kökene izin listesinde olsa bile gidilmez', async () => {
+  const code = (origins) => { try { U.validateManifest(manifest({ origins }), { now: NOW }); } catch (e) { return e.code; } return 'OK'; };
+  assert.equal(code(['https://cdn.example.test']), 'OK');
+  for (const bad of [['http://cdn.example.test'], ['https://cdn.example.test/yol'], ['https://*.example.test'], 'https://x.test', [5], Array(9).fill('https://a.test')]) assert.equal(code(bad), 'BAD_MANIFEST', JSON.stringify(bad));
+  const url = manifest().files[0].url;
+  const run = async (origins) => {
+    const dir = tmpdir();
+    try {
+      const svc = updateIpc.createUpdateService({ crypto, fs, net: fakeNet({ [url]: { redirect: 'https://cdn.example.test/a' }, 'https://cdn.example.test/a': { body: BODY } }), dialog: {}, shell: {},
+        app: { getVersion: () => '0.8.1' }, keys: [{ kid: K.kid, publicKey: K.raw }], feed: '', userData: dir, platform: 'win32', arch: 'x64', env: {}, allowedUrl: () => true, emit() {}, now: () => NOW });
+      svc.verify({ envelope: envelope(manifest({ origins })) });
+      return await svc.download().then(() => 'OK', (e) => e.code);
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  };
+  assert.equal(await run([]), 'NOT_ALLOWED');
+  assert.equal(await run(['https://cdn.example.test']), 'OK');
 });
 
 test('update IPC modülü: hub şemaları; oluşturucu indirme adresi veremez', async () => {
@@ -299,6 +346,9 @@ test('tools/release-sign.mjs: SHA256SUMS, ayrık imza, doğrulama ve imzalı man
     assert.equal(m.files.find((f) => f.kind === 'nsis').url, 'https://dl.example.test/v0.9.0/VoltCAD-Viewer-Setup-0.9.0-x64.exe');
     const env = U.signEnvelope(crypto, m, key, K.kid);
     assert.equal(U.verifyEnvelope(crypto, env, trusted(), { now: NOW }).manifest.version, '0.9.0-beta.1');
+    assert.deepEqual(m.origins, []);
+    const gh = R.buildManifest(dir, { channel: 'stable', baseUrl: 'https://github.com/o/r/releases/download/v0.9.0', version: '0.9.0', now: NOW, origins: ['https://ayna.example.test'] });
+    assert.deepEqual(gh.origins, ['https://ayna.example.test', ...R.GITHUB_ASSET_ORIGINS], 'GitHub Releases yönlendirme kökenleri kendiliğinden');
     assert.throws(() => R.buildManifest(dir, { channel: 'stable', baseUrl: 'http://x.example', version: '1.0.0' }), /https/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
@@ -363,6 +413,22 @@ test('.vcad: JSON\'daki "__proto__" anahtarı atılır; zip\'te "__proto__" gird
   assert.deepEqual(Object.keys(files), ['a.json']);
 });
 
+test('.vcad: kaçışlı "__proto__" da atılır; canlandırıcı yalnız gerektiğinde çalışır', async () => {
+  const { mayHoldProtoKey } = await import('../src/safeobj.js');
+  const { decodeVcad } = await import('../src/vcadfile.js');
+  const U4 = (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0');
+  const forms = ['__proto__', [...'__proto__'].map(U4).join(''), ...[...'__proto__'].map((c, i, a) => a.slice(0, i).join('') + U4(c) + a.slice(i + 1).join('')), '__p' + U4('r').toUpperCase().replace('U', 'u') + 'o' + U4('t').toUpperCase().replace('U', 'u') + 'o__', '__pr' + U4('o').toUpperCase().replace('\\U', '\\u') + 'to__'];
+  for (const f of forms) {
+    const txt = `{"v":2,"ext":{"a":{"${f}":{"polluted":true},"b":1}}}`;
+    assert.ok(Object.hasOwn(JSON.parse(txt).ext.a, '__proto__'), f + ' gerçekten bu anahtar');
+    assert.equal(mayHoldProtoKey(txt), true, f);
+    const { obj } = decodeVcad(txt);
+    assert.equal(Object.hasOwn(obj.ext.a, '__proto__'), false, f);
+    assert.equal(obj.ext.a.b, 1);
+  }
+  assert.equal(mayHoldProtoKey('{"ad":"Pano \\u011f \\n proto _x_","t":"\\u0041"}'), false, 'olağan metin hızlı yoldan');
+});
+
 test('pano yerleşimi: "__proto__" ve "constructor" adlı pano Object.prototype\'u kirletmez (O-1)', async () => {
   const { setHost } = await import('../src/ext-api.js');
   const { newPanel } = await import('../src/panel.js');
@@ -413,6 +479,110 @@ test('tess: üstel blok dallanması ve dev MINSERT bütçeyle sınırlı (O-2)',
   assert.equal(out3.length, 64);
 });
 
+/** 8 dallı, 12 düzeyli blok zinciri + boş blok */
+function bombBlocks() {
+  const list = [{ name: 'BOS', basePoint: { x: 0, y: 0 }, entities: [] }, { name: 'B0', basePoint: { x: 0, y: 0 }, entities: [{ type: 'LINE', layer: '0', startPoint: { x: 0, y: 0 }, endPoint: { x: 1, y: 0 } }] }];
+  for (let i = 1; i <= 12; i++) list.push({ name: 'B' + i, basePoint: { x: 0, y: 0 }, entities: Array.from({ length: 8 }, (_, k) => ({ type: 'INSERT', name: 'B' + (i - 1), layer: '0', insertionPoint: { x: k, y: 0 } })) });
+  return list;
+}
+const ins = (name, over = {}) => ({ type: 'INSERT', name, layer: '0', insertionPoint: { x: 0, y: 0 }, ...over });
+const primsOf = (doc) => { let n = 0; for (const it of doc.items.values()) n += it.prims.length; return n; };
+
+test('çizim düzeyi bütçe: çok sayıda üst düzey INSERT toplamda sınırlı, kesilenler bildirilir (O-2)', async () => {
+  const G = await import('../src/geometry.js');
+  const { CadDocument } = await import('../src/document.js');
+  const db = { header: {}, layers: [], blocks: bombBlocks(), entities: [{ type: 'LINE', layer: '0', startPoint: { x: 0, y: 0 }, endPoint: { x: 5, y: 5 } }, ins('B1'), ...Array.from({ length: 100 }, () => ins('B12')), ins('B2')] };
+  const doc = new CadDocument();
+  const t0 = Date.now();
+  doc.load(db, 'bomba.dxf');
+  assert.ok(Date.now() - t0 < 60000);
+  assert.ok(doc.tessUsed <= G.TESS_DOC_BUDGET);
+  assert.ok(primsOf(doc) <= G.TESS_DOC_BUDGET, 'başvuru başına değil toplam sınır');
+  const items = [...doc.items.values()];
+  assert.equal(doc.truncated.has(items[1]), false, 'bütçe bitmeden açılan başvuru tam');
+  assert.equal(items[1].prims.length, 8);
+  assert.equal(doc.truncated.size, 101, 'kesilen her başvuru işaretli (sonraki masum başvuru dahil)');
+  // bomba silinip yeniden kurulunca (REGEN) kalan başvurular tam çizilir
+  doc.commit('sil', items.filter((it) => it.e.name === 'B12').map((it) => ({ id: it.id, before: it.e, after: null })));
+  doc.rebuildAll();
+  assert.equal(doc.truncated.size, 0);
+  assert.equal(items.at(-1).prims.length, 64);
+  assert.equal(doc.tessUsed, items[1].cost + items.at(-1).cost);
+  // içi boş blokların dev dizileri de bütçeden düşer (kopya başına)
+  const e = new CadDocument();
+  const t1 = Date.now();
+  e.load({ header: {}, layers: [], blocks: bombBlocks(), entities: Array.from({ length: 2000 }, () => ins('BOS', { rowCount: 1000, columnCount: 1000 })) }, 'bos.dxf');
+  assert.ok(Date.now() - t1 < 60000);
+  assert.ok(e.truncated.size > 1900);
+  // olağan büyük dizi (400 × 500 modül) artık eksiksiz
+  const g = new CadDocument();
+  g.load({ header: {}, layers: [], blocks: bombBlocks(), entities: [ins('B0', { rowCount: 400, columnCount: 500, rowSpacing: 2, columnSpacing: 2 })] }, 'ges.dxf');
+  assert.equal(primsOf(g), 200000);
+  assert.equal(g.truncated.size, 0);
+});
+
+test('işçi geometrisi: kesilme durumu ve harcama ana tarafa taşınır, sonuç işçisiz yükleme ile aynı', async () => {
+  const { packGeometry, attachPrebuilt, geomStats } = await import('../src/perfworker.js');
+  const { CadDocument } = await import('../src/document.js');
+  const db = () => ({ header: {}, layers: [], blocks: bombBlocks(), entities: [ins('B2'), ins('B12'), ins('B12'), ins('B12'), ins('B12'), ins('B1')] });
+  const a = new CadDocument(); a.load(db(), 'a.dxf');
+  const d = db();
+  assert.ok(attachPrebuilt(d, packGeometry(db()).g));
+  const b = new CadDocument(); b.load(d, 'a.dxf');
+  assert.equal(geomStats().taken, 6);
+  const sum = (x) => [...x.items.values()].map((it) => [it.prims.length, it.cost || 0, x.truncated.has(it)]);
+  assert.deepEqual(sum(b), sum(a));
+  assert.equal(b.tessUsed, a.tessUsed);
+  assert.ok(b.truncated.size >= 2);
+});
+
+test('3B sahne: dev MINSERT ve çok sayıda dallanan başvuru bütçeyle sınırlı; Z ölçekli kopya paylaşılır (O-2)', async () => {
+  const { collect3D, VIEW3D_PRIMS } = await import('../src/view3d.js');
+  const blocks = new Map(bombBlocks().map((b) => [b.name, b]));
+  const mini = (ents) => { const items = new Map(ents.map((e, i) => [i, { id: i, e }])); return { items, order: [...items.keys()], blocks, layers: new Map() }; };
+  const t0 = Date.now();
+  const r = collect3D(mini([ins('B0', { rowCount: 1e6, columnCount: 1e6, rowSpacing: 1, columnSpacing: 1 }), ...Array.from({ length: 100 }, () => ins('B12', { zScale: 2 })), { type: 'LINE', layer: '0', startPoint: { x: 0, y: 0 }, endPoint: { x: 1, y: 1 } }]), () => '#fff');
+  assert.ok(Date.now() - t0 < 60000);
+  assert.ok(r.stats.segs + r.stats.faces <= VIEW3D_PRIMS + 1);
+  assert.ok(r.stats.truncated >= 100);
+  const ok = collect3D(mini([ins('B2', { zScale: 3 }), ins('B0', { rowCount: 20, columnCount: 30, rowSpacing: 1, columnSpacing: 1 })]), () => '#fff');
+  assert.equal(ok.stats.segs, 64 + 600);
+  assert.equal(ok.stats.truncated, 0);
+});
+
+test('eksik çizim sessiz kalmaz: uyarı metni, PDF onayı ve çıktı üzerindeki not', async () => {
+  const { CadDocument } = await import('../src/document.js');
+  const { truncationInfo, truncationMessage } = await import('../src/drawlimit.js');
+  const { exportSvg } = await import('../src/exporters.js');
+  const { plotPdf } = await import('../src/pdf.js');
+  const { setHost } = await import('../src/ext-api.js');
+  await import('../src/ext/tesslimit.js');
+  const doc = new CadDocument();
+  // açılım sınırı aşımı az ilkelle: içi boş bloğun dizisi + bir çizgi
+  doc.load({ header: {}, layers: [], blocks: bombBlocks(), entities: [{ type: 'LINE', layer: '0', startPoint: { x: 0, y: 0 }, endPoint: { x: 100, y: 100 } }, ins('BOS', { rowCount: 3000, columnCount: 1000 })] }, 'x.dxf');
+  const info = truncationInfo([doc, null, doc]);
+  assert.deepEqual(info, { n: 1, names: ['BOS'], more: 0 });
+  assert.match(truncationMessage(info), /EKSİK.*BOS/);
+  assert.match(exportSvg(doc), /vc-eksik-cikti.*EKSİK ÇIKTI/);
+  const asked = [];
+  let answer = false;
+  setHost({ modelDoc: doc, doc, h: () => ({}), toast() {}, confirm: async (title, text) => { asked.push(title + ' ' + text); return answer; } });
+  try {
+    const o = { window: [0, 0, 100, 100], paper: 'A4', landscape: true, scaleN: null, mono: true, lineMm: 0.25, useLw: false };
+    await assert.rejects(() => plotPdf(doc, o), /çizim eksik/);
+    answer = true;
+    assert.ok((await plotPdf(doc, o)).bytes.length > 500);
+    assert.equal(asked.length, 2);
+    assert.match(asked[0], /BOS/);
+    // eksiksiz çizimde soru ve not yok
+    const full = new CadDocument();
+    full.load({ header: {}, layers: [], blocks: bombBlocks(), entities: [ins('B2')] }, 'y.dxf');
+    await plotPdf(full, o);
+    assert.equal(asked.length, 2);
+    assert.ok(!/vc-eksik-cikti/.test(exportSvg(full)));
+  } finally { setHost(null); }
+});
+
 // ------------------------------------------------------------------ O-6: CI
 test('CI: action\'lar SHA ile sabit, en az yetki, kurulum betikleri kapalı, sürüm imzası ve fuse denetimi', () => {
   for (const f of ['ci.yml', 'release.yml', 'pages.yml']) {
@@ -424,6 +594,14 @@ test('CI: action\'lar SHA ile sabit, en az yetki, kurulum betikleri kapalı, sü
     assert.ok(!/npm ci\s*$/m.test(s), `${f}: npm ci --ignore-scripts`);
     assert.match(s, /^permissions:\n {2}contents: read$/m, `${f}: iş akışı geneli salt okunur`);
   }
+  // configure-pages Pages API'sini okur: çalıştığı iş pages: read taşır; yazma yetkisi yalnız deploy-pages işinde
+  const jobs = Object.fromEntries(read('.github/workflows/pages.yml').replace(/\r\n/g, '\n').split(/^jobs:\n/m)[1].split(/^(?= {2}[a-z-]+:\n)/m).map((b) => [/^ {2}([a-z-]+):/.exec(b)?.[1], b]));
+  const cfgJob = Object.values(jobs).find((b) => b.includes('actions/configure-pages@'));
+  assert.match(cfgJob, /^ {4}permissions:\n(?: {6}.*\n)*? {6}pages: read$/m);
+  assert.match(cfgJob, /^ {6}contents: read$/m, 'iş düzeyi yetki geneli ezer: checkout için contents: read');
+  assert.ok(!/pages: write|id-token/.test(cfgJob));
+  assert.match(jobs.deploy, /pages: write/);
+  assert.match(jobs.deploy, /id-token: write/);
   const rel = read('.github/workflows/release.yml');
   assert.match(rel, /release-sign\.mjs sign/);
   assert.match(rel, /secrets\.VOLTCAD_RELEASE_SIGNING_KEY/);

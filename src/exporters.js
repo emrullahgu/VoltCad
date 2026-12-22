@@ -1,6 +1,7 @@
 // SVG / PNG / yazdırma dışa aktarımı
 import { displayColor } from './colors.js';
 import { CAD_SANS } from './fontstack.js';
+import { outputNote } from './drawlimit.js'; // Ü7 O-2: sınırda kesilmiş çizimin çıktısına not basılır
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -44,6 +45,8 @@ export function exportSvg(doc, { darkBg = false } = {}) {
     }
     out.push('</g>');
   }
+  const note = outputNote([doc]);
+  if (note) out.push(`<text id="vc-eksik-cikti" x="${f(x0 + sw * 10)}" y="${f(-y1 + sw * 30)}" font-size="${f(sw * 24)}" font-family="sans-serif" fill="#d1242f">${esc(note)}</text>`);
   out.push('</svg>');
   return out.join('\n');
 }
@@ -67,6 +70,13 @@ export function renderImage(renderer, { maxPx = 4000, view = null, darkBg = fals
   c.width = W; c.height = H;
   const ctx = c.getContext('2d');
   renderer.drawTo(ctx, W, H, v, { darkBg, noSelection: true, noGrid: true, lineWidth: Math.max(1, Math.round(maxPx / 2500)) });
+  const note = outputNote([doc, renderer.layout?.paperDoc]);
+  if (note) {
+    const px = Math.max(12, Math.round(Math.max(W, H) / 70));
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.font = `bold ${px}px ${CAD_SANS}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = '#d1242f';
+    ctx.fillText(note, px, px);
+  }
   return c;
 }
 

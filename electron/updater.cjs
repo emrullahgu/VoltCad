@@ -6,6 +6,8 @@
 //     "payload": "<manifest JSON'unun base64'ü>", "sig": "<payload BAYTLARI üzerinde Ed25519 imzası, base64>" }
 // Manifest (payload):
 //   { "schema": "voltcad-update/1", "product": "voltcad-viewer", "channel": "stable" | "beta", "version": "0.9.0",
+//     "origins"?: ["https://…"],   dosya adreslerinin kökenleri dışında YÖNLENDİRİLEBİLECEK indirme kökenleri (ör. GitHub Releases
+//                                  → release-assets.githubusercontent.com); imzalıdır ve rıza penceresinde gösterilir
 //     "released": ISO, "expires": ISO, "minVersion"?: "0.8.0", "notes"?: metin | {tr, en, …},
 //     "files": [{ "platform": "win32"|"darwin"|"linux", "arch": "x64"|"arm64", "kind": "nsis"|"portable"|"zip"|"dmg"|"AppImage"|"deb",
 //                 "name": "VoltCAD-Viewer-Setup-0.9.0-x64.exe", "url": "https://…", "size": bayt, "sha256": "hex" }] }
@@ -31,6 +33,7 @@ const ARCHS = Object.freeze(['x64', 'arm64']);
 const MAX_ENVELOPE_BYTES = 256 * 1024;
 const MAX_FILE_BYTES = 2 * 1024 * 1024 * 1024; // 2 GB
 const MAX_VALID_DAYS = 90;
+const MAX_ORIGINS = 8;
 const DAY = 86400000;
 /** Ed25519 SubjectPublicKeyInfo DER öneki (RFC 8410): ham 32 bayt açık anahtarın önüne eklenir */
 const ED25519_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
@@ -161,11 +164,37 @@ function validateManifest(m, { now = Date.now() } = {}) {
     if (u.protocol !== 'https:' || u.username || u.password) fail('BAD_MANIFEST', 'İndirme adresi https olmalı');
     return { platform: f.platform, arch: f.arch, kind: f.kind, name: f.name, url: u.href, size: f.size, sha256: f.sha256 };
   });
+  const origins = [];
+  if (m.origins != null) {
+    if (!Array.isArray(m.origins) || m.origins.length > MAX_ORIGINS) fail('BAD_MANIFEST', 'İndirme kökenleri geçersiz');
+    for (const o of m.origins) {
+      let u = null;
+      try { u = new URL(String(o)); } catch { /* aşağıda reddedilir */ }
+      if (typeof o !== 'string' || !u || u.protocol !== 'https:' || u.origin !== o || o.includes('*')) fail('BAD_MANIFEST', 'İndirme kökeni yalın https kökeni olmalı');
+      if (!origins.includes(o)) origins.push(o);
+    }
+  }
   let notes = '';
   if (typeof m.notes === 'string') notes = m.notes.slice(0, 20000);
   else if (m.notes && typeof m.notes === 'object') { notes = {}; for (const [k, v] of Object.entries(m.notes)) if (/^[a-z]{2}(-[A-Z]{2})?$/.test(k) && typeof v === 'string') notes[k] = v.slice(0, 20000); }
   return { schema: m.schema, product: m.product, channel: m.channel, version: m.version, minVersion: m.minVersion || null,
-    released: new Date(released).toISOString(), expires: new Date(expires).toISOString(), notes, files };
+    released: new Date(released).toISOString(), expires: new Date(expires).toISOString(), notes, origins, files };
+}
+
+/** Bir dosyanın indirilebileceği kökenler: kendi adresi + manifestin imzalı yönlendirme kökenleri */
+function downloadOrigins(manifest, file) {
+  return [...new Set([new URL(file.url).origin, ...(manifest.origins || [])])];
+}
+
+/** Dosyanın SHA-256 özeti (akışla; ana süreci kilitlemez, dosyayı belleğe almaz) */
+function hashFile(fs, crypto, file) {
+  return new Promise((resolve, reject) => {
+    const h = crypto.createHash('sha256');
+    const s = fs.createReadStream(file);
+    s.on('error', reject);
+    s.on('data', (c) => h.update(c));
+    s.on('end', () => resolve(h.digest('hex')));
+  });
 }
 
 // ---------------------------------------------------------------- karar
@@ -284,6 +313,6 @@ module.exports = {
   ENVELOPE_SCHEMA, MANIFEST_SCHEMA, PRODUCT, CHANNELS, KINDS, PLATFORMS, ARCHS, MAX_ENVELOPE_BYTES, MAX_FILE_BYTES, MAX_VALID_DAYS,
   UpdateError, parseVersion, compareVersions,
   publicKeyFromRaw, rawPublicKey, keyIdOf, loadTrustedKeys,
-  signEnvelope, verifyEnvelope, validateManifest, selectFile, decide, downloadVerified,
+  signEnvelope, verifyEnvelope, validateManifest, selectFile, decide, downloadVerified, downloadOrigins, hashFile,
   formatSums, parseSums, classifyArtifact,
 };

@@ -5,8 +5,9 @@
 //   2. 'verify' {envelope}: imza ana süreçte, gömülü açık anahtarlarla doğrulanır (electron/update-keys.cjs). Oluşturucu
 //      imza kararı veremez ve indirme adresi gönderemez; adres yalnız doğrulanmış manifestten gelir.
 //   3. 'download': yalnız doğrulanmış manifestteki dosya; adres çıkış kapısının izin listesinde olmalı (rıza verilmiş
-//      kaynak); boyut + SHA-256 denetimi; userData/updates/ altına.
-//   4. 'install': ana süreç kendi onay penceresini gösterir; onaylanırsa kurulum dosyası işletim sistemiyle açılır.
+//      kaynak) ve manifestin imzalı kökenlerinden biri olmalı; boyut + SHA-256 denetimi; userData/updates/ altına.
+//   4. 'install': ana süreç kendi onay penceresini gösterir; onaylanırsa özet YENİDEN denetlenir ve kurulum dosyası açılır.
+// Durum her değişiminde 'state' olayıyla (status() biçimi) yayımlanır: yeniden açılan pencere süren indirmeyi izleyebilir.
 // Ana süreç metinleri src/locales kataloğundan (çıkarıcı işareti: from 'i18n')
 'use strict';
 const path = require('node:path');
@@ -34,22 +35,40 @@ function createUpdateService(deps) {
   const stateFile = path.join(dir, 'state.json');
   const keys = U.loadTrustedKeys(crypto, deps.keys);
   let pending = null;     // {manifest, file}
-  let downloaded = null;  // {path, file}
+  let downloaded = null;  // {path, file, version, channel} — pending değişse de hangi sürümün indirildiği bilinir
   let downloading = false;
+  let installing = false;
+  const busy = () => { if (downloading || installing) throw new U.UpdateError('BUSY', downloading ? t('İndirme sürüyor') : t('Kurulum onayı bekleniyor')); };
+  const changed = () => { try { deps.emit('state', status()); } catch { /* pencere yok */ } };
+  const dropFile = () => { if (downloaded) { try { fs.rmSync(downloaded.path, { force: true }); } catch { /* yok */ } } downloaded = null; };
 
   const readState = () => { try { const s = JSON.parse(fs.readFileSync(stateFile, 'utf8')); return s && typeof s === 'object' ? s : {}; } catch { return {}; } };
   const writeState = (s) => { try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(stateFile + '.tmp', JSON.stringify(s)); fs.renameSync(stateFile + '.tmp', stateFile); } catch { /* yazılamazsa geri alma koruması bu oturumla sınırlı kalır */ } };
   const channelOf = (s = readState()) => (U.CHANNELS.includes(s.channel) ? s.channel : 'stable');
   const fileInfo = (f) => (f ? { name: f.name, size: f.size, kind: f.kind, sha256: f.sha256, url: f.url } : null);
+  function status() {
+    return {
+      pending: pending ? { version: pending.manifest.version, channel: pending.manifest.channel, notes: pending.manifest.notes, origins: U.downloadOrigins(pending.manifest, pending.file), file: fileInfo(pending.file) } : null,
+      downloaded: downloaded ? { ...fileInfo(downloaded.file), version: downloaded.version, channel: downloaded.channel } : null,
+      downloading,
+    };
+  }
 
   return {
     info() {
       return { version: deps.app.getVersion(), platform: deps.platform, arch: deps.arch, channel: channelOf(), feed: deps.feed,
         keys: keys.size, portable: !!(deps.env && deps.env.PORTABLE_EXECUTABLE_DIR), appImage: !!(deps.env && deps.env.APPIMAGE) };
     },
-    status() { return { pending: pending ? { version: pending.manifest.version, file: fileInfo(pending.file) } : null, downloaded: downloaded ? fileInfo(downloaded.file) : null, downloading }; },
-    setChannel({ channel }) { const s = readState(); s.channel = channel; writeState(s); pending = null; return { channel }; },
+    status,
+    setChannel({ channel }) {
+      busy(); // süren indirme eski kanalındır: önce bitmeli
+      const s = readState();
+      if (channelOf(s) !== channel) dropFile(); // eski kanalın kurulum dosyası sunulmaz
+      s.channel = channel; writeState(s); pending = null; changed();
+      return { channel };
+    },
     verify({ envelope }) {
+      busy();
       const { manifest, kid } = U.verifyEnvelope(crypto, envelope, keys, { now: now() });
       const s = readState();
       const channel = channelOf(s);
@@ -59,55 +78,65 @@ function createUpdateService(deps) {
         if (!Number.isFinite(prev) || Date.parse(manifest.released) >= prev) { s[channel] = { released: manifest.released, version: manifest.version }; writeState(s); }
       }
       pending = d.available ? { manifest, file: d.file } : null;
-      if (downloaded && (!pending || downloaded.file.sha256 !== pending.file.sha256)) downloaded = null;
+      if (downloaded && (!pending || downloaded.file.sha256 !== pending.file.sha256)) dropFile();
+      changed();
       return { available: !!d.available, reason: d.reason || null, current: deps.app.getVersion(), version: manifest.version, channel: manifest.channel,
-        released: manifest.released, expires: manifest.expires, notes: manifest.notes, kid, file: fileInfo(d.file) };
+        released: manifest.released, expires: manifest.expires, notes: manifest.notes, kid, file: fileInfo(d.file), origins: d.file ? U.downloadOrigins(manifest, d.file) : [] };
     },
     async download() {
       if (!pending) throw new U.UpdateError('NO_PENDING', t('Önce güncelleme denetlenmeli'));
-      if (downloading) throw new U.UpdateError('BUSY', t('İndirme sürüyor'));
-      const f = pending.file;
+      busy();
+      const { file: f, manifest } = pending;
+      const origins = U.downloadOrigins(manifest, f);
+      const allowed = (u) => { let o = null; try { o = new URL(String(u)).origin; } catch { /* geçersiz */ } return origins.includes(o) && deps.allowedUrl(u); };
       fs.mkdirSync(dir, { recursive: true });
       const dest = path.join(dir, path.basename(f.name));
       if (path.dirname(dest) !== dir) throw new U.UpdateError('BAD_NAME', 'dosya adı');
-      downloading = true;
+      downloading = true; downloaded = null; changed();
       let last = 0;
       try {
-        const r = await U.downloadVerified({ net: deps.net, fs, crypto, url: f.url, dest, size: f.size, sha256: f.sha256, allowedUrl: deps.allowedUrl,
+        const r = await U.downloadVerified({ net: deps.net, fs, crypto, url: f.url, dest, size: f.size, sha256: f.sha256, allowedUrl: allowed,
           onProgress: (p) => { const tNow = now(); if (tNow - last > 250 || p.received === p.total) { last = tNow; try { deps.emit('progress', p); } catch { /* pencere yok */ } } } });
-        downloaded = { path: r.path, file: f };
+        downloaded = { path: r.path, file: f, version: manifest.version, channel: manifest.channel };
         return fileInfo(f);
-      } finally { downloading = false; }
+      } finally { downloading = false; changed(); }
     },
     async install() {
       if (!downloaded) throw new U.UpdateError('NOT_DOWNLOADED', t('Önce güncelleme indirilmeli'));
-      // dosya indirildikten sonra değişmiş olabilir: açmadan önce özet yeniden denetlenir
-      const sum = crypto.createHash('sha256').update(fs.readFileSync(downloaded.path)).digest('hex');
-      if (sum !== downloaded.file.sha256) { try { fs.rmSync(downloaded.path, { force: true }); } catch { /* yok */ } downloaded = null; throw new U.UpdateError('HASH', t('Kurulum dosyası değişmiş; yeniden indirin')); }
-      const f = downloaded.file;
-      const win = deps.getWin && deps.getWin();
-      const r = await deps.dialog.showMessageBox(win || undefined, {
-        type: 'question', buttons: [t('Kur'), t('Vazgeç')], defaultId: 0, cancelId: 1, noLink: true,
-        title: t('Güncellemeyi kur'),
-        message: t('VoltCAD {version} kurulsun mu?', { version: pending ? pending.manifest.version : '' }),
-        detail: f.kind === 'nsis' ? t('Kurulum programı açılacak ve VoltCAD kapanacak. Kaydedilmemiş çiziminiz varsa önce kaydedin.') : t('İndirilen dosya klasöründe gösterilecek; kurulumu siz başlatırsınız.'),
-      });
-      if (r.response !== 0) return { started: false };
-      if (f.kind === 'nsis') {
-        const err = await deps.shell.openPath(downloaded.path);
-        if (err) throw new U.UpdateError('OPEN', String(err));
-        setTimeout(() => { try { deps.app.quit(); } catch { /* yok */ } }, 1500);
-        return { started: true, quitting: true };
-      }
-      deps.shell.showItemInFolder(downloaded.path);
-      return { started: true, quitting: false };
+      busy();
+      installing = true;
+      try { return await installNow(downloaded); } finally { installing = false; }
     },
-    discard() {
-      if (downloaded) { try { fs.rmSync(downloaded.path, { force: true }); } catch { /* yok */ } }
-      downloaded = null; pending = null;
-      return true;
-    },
+    discard() { busy(); dropFile(); pending = null; changed(); return true; },
   };
+
+  /** Dosya indirildikten sonra değişmiş olabilir: özet uyuşmazsa dosya silinir */
+  async function recheck(d) {
+    let sum = '';
+    try { sum = await U.hashFile(fs, crypto, d.path); } catch { /* okunamadı / silinmiş: uyuşmaz sayılır */ }
+    if (sum !== d.file.sha256) { dropFile(); changed(); throw new U.UpdateError('HASH', t('Kurulum dosyası değişmiş; yeniden indirin')); }
+  }
+  async function installNow(d) {
+    await recheck(d); // bozuk dosya için onay sorulmaz
+    const f = d.file;
+    const win = deps.getWin && deps.getWin();
+    const r = await deps.dialog.showMessageBox(win || undefined, {
+      type: 'question', buttons: [t('Kur'), t('Vazgeç')], defaultId: 0, cancelId: 1, noLink: true,
+      title: t('Güncellemeyi kur'),
+      message: t('VoltCAD {version} kurulsun mu?', { version: d.version }),
+      detail: f.kind === 'nsis' ? t('Kurulum programı açılacak ve VoltCAD kapanacak. Kaydedilmemiş çiziminiz varsa önce kaydedin.') : t('İndirilen dosya klasöründe gösterilecek; kurulumu siz başlatırsınız.'),
+    });
+    if (r.response !== 0) return { started: false };
+    await recheck(d); // pencere açıkken dosya değiştirilmiş olabilir: açmadan hemen önce yeniden
+    if (f.kind === 'nsis') {
+      const err = await deps.shell.openPath(d.path);
+      if (err) throw new U.UpdateError('OPEN', String(err));
+      setTimeout(() => { try { deps.app.quit(); } catch { /* yok */ } }, 1500);
+      return { started: true, quitting: true };
+    }
+    deps.shell.showItemInFolder(d.path);
+    return { started: true, quitting: false };
+  }
 }
 
 module.exports = {

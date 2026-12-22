@@ -48,7 +48,7 @@ export function errorMessage(code, fallback = '') {
     TIMEOUT: t('İndirme zaman aşımına uğradı.'),
     NO_PENDING: t('Önce güncelleme denetlenmeli.'),
     NOT_DOWNLOADED: t('Önce güncelleme indirilmeli.'),
-    BUSY: t('İndirme sürüyor.'),
+    BUSY: t('İndirme ya da kurulum sürüyor; bitmesini bekleyin.'),
     NO_CONSENT: t('Güncelleme denetimi için izin verilmedi; hiçbir şey gönderilmedi.'),
     CANCELLED: t('İptal edildi.'),
   };

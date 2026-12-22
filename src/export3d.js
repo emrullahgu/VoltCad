@@ -13,7 +13,7 @@
 // ZIP sıkıştırma: fflate (MIT, 101arrowz) — three.js ile birlikte gelen three/examples/jsm/libs/fflate.module.js.
 import { zipSync, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { collect3D } from './view3d.js';
-import { t } from './i18n.js';
+import { t, tn } from './i18n.js';
 
 /** DXF $INSUNITS → metre (AutoCAD DXF Reference, HEADER $INSUNITS). 0 (birimsiz) → null */
 export const INSUNITS_M = {
@@ -411,6 +411,7 @@ export function export3D(doc, format, opts = {}) {
   const boxAll = groupsBox(groups, { lines: true });
   const box = withLines ? boxAll : groupsBox(groups, { lines: false });
   const stats = { tris: 0, segs: 0, layers: 0, colors: 0, dropped: 0, solids: cs.solids || 0, unit: U.label, scale, box: null };
+  if (cs.truncated) warnings.push(tn('ÇIKTI EKSİK: {n} nesnenin blok içeriği açılım sınırında kesildi', cs.truncated)); // Ü7 O-2
   if (cs.solids) warnings.push(t('{n} 3DSOLID/REGION/BODY atlandı (ACIS verisi okunamıyor)', { n: cs.solids }));
   const noFaces = () => ({ error: opts.ids ? t('{fmt} yalnız yüz (üçgen) taşır; seçimde yüz yok (3DFACE, kalınlık veya EXTRUDE gerekir)', { fmt: F.label }) : t('{fmt} yalnız yüz (üçgen) taşır; çizimde yüz yok (3DFACE, kalınlık veya EXTRUDE gerekir)', { fmt: F.label }), stats, warnings });
   if (!boxAll || (!box && F.lines)) return { error: opts.ids ? t('Seçimde dışa aktarılabilir 3B geometri yok') : t('Dışa aktarılabilir 3B geometri yok'), stats, warnings };

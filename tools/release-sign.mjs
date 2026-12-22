@@ -9,8 +9,10 @@
 //   node tools/release-sign.mjs sign <klasör>                 SHA256SUMS yoksa üretir; SHA256SUMS.sig (64 bayt ham Ed25519 imzası)
 //                                                             ve SHA256SUMS.sig.json ({kid, alg, sig: base64}) yazar
 //   node tools/release-sign.mjs manifest <klasör> --channel stable|beta --base-url https://… [--version X] [--notes dosya]
-//                                        [--expires-days 30] [--out <klasör>/<kanal>.json]
-//                                                             imzalı güncelleme zarfı (electron/updater.cjs biçimi)
+//                                        [--origins https://a,https://b] [--expires-days 30] [--out <klasör>/<kanal>.json]
+//                                                             imzalı güncelleme zarfı (electron/updater.cjs biçimi). --origins: indirme
+//                                                             adresinin YÖNLENDİREBİLECEĞİ başka kökenler; github.com/…/releases/
+//                                                             adreslerinde GitHub'ın dosya kökenleri kendiliğinden eklenir
 //   node tools/release-sign.mjs verify <klasör> --pubkey <ham base64> [--kid K]
 //                                                             SHA256SUMS imzası ve dosya özetleri denetlenir
 //
@@ -105,8 +107,12 @@ export function verifyRelease(dir, pubRawB64) {
   return problems;
 }
 
+/** GitHub Releases dosya adresleri bu kökenlerden birine yönlendirir (docs.github.com "allow list" ana makineleri) */
+export const GITHUB_ASSET_ORIGINS = ['https://release-assets.githubusercontent.com', 'https://objects.githubusercontent.com'];
+const redirectOrigins = (base, extra) => [...new Set([...extra, ...(base.hostname === 'github.com' && /\/releases\//.test(base.pathname + '/') ? GITHUB_ASSET_ORIGINS : [])])];
+
 /** Sürüm klasöründen manifest nesnesi (imzasız) */
-export function buildManifest(dir, { channel, baseUrl, version, notes = '', expiresDays = 30, now = Date.now() }) {
+export function buildManifest(dir, { channel, baseUrl, version, notes = '', origins = [], expiresDays = 30, now = Date.now() }) {
   if (!U.CHANNELS.includes(channel)) throw new Error(`kanal: ${U.CHANNELS.join(' | ')}`);
   const base = new URL(String(baseUrl || ''));
   if (base.protocol !== 'https:') throw new Error('--base-url https:// olmalı');
@@ -121,6 +127,8 @@ export function buildManifest(dir, { channel, baseUrl, version, notes = '', expi
   }
   if (!files.length) throw new Error(`${dir}: manifest için sürüm dosyası yok`);
   const m = { schema: U.MANIFEST_SCHEMA, product: U.PRODUCT, channel, version, released: new Date(now).toISOString(), expires: new Date(now + days * 86400000).toISOString(), notes, files };
+  const redir = redirectOrigins(base, origins);
+  if (redir.length) m.origins = redir;
   return U.validateManifest(m, { now });
 }
 
@@ -166,7 +174,8 @@ function main(argv) {
       const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
       const notesFile = argOf(args, '--notes');
       const m = buildManifest(dir, { channel, baseUrl: argOf(args, '--base-url'), version: argOf(args, '--version', pkg.version),
-        notes: notesFile ? fs.readFileSync(notesFile, 'utf8') : '', expiresDays: argOf(args, '--expires-days', 30) });
+        notes: notesFile ? fs.readFileSync(notesFile, 'utf8') : '', expiresDays: argOf(args, '--expires-days', 30),
+        origins: String(argOf(args, '--origins', '')).split(',').map((s) => s.trim()).filter(Boolean) });
       const env = U.signEnvelope(crypto, m, key, keyIdFor(key));
       const out = argOf(args, '--out', path.join(dir, `${channel}.json`));
       fs.writeFileSync(out, JSON.stringify(env, null, 2) + '\n');

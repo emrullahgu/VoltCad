@@ -775,3 +775,8 @@ export function filePlatform() { return registry.filePlatform || null; }
 //   promptTool(ed, {start(tool), preview?, base?, cancel?…}) → onPoint/onValue/finish geçerli isteme giden araç
 //   matchKeyword(input, keywords) → ortak seçenek ayrıştırıcı (AutoCAD kısaltması/önek + Türkçe + takma ad + _evrensel)
 export { prompt as toolPrompt, promptTool, matchKeyword, readInput, makeSpec } from './prompt.js';
+
+// --- Ü7 O-2: çıktı öncesi denetim ---
+// fn(docs: CadDocument[], kind) → true: sür, false: vazgeç (src/pdf.js outputAllowed). Ör. src/ext/tesslimit.js: eksik açılmış çizim onayı.
+registry.outputGuards = [];
+export function registerOutputGuard(fn) { registry.outputGuards.push(fn); return () => { const i = registry.outputGuards.indexOf(fn); if (i >= 0) registry.outputGuards.splice(i, 1); }; }
