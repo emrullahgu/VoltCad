@@ -30,7 +30,7 @@ import { purgePreview, purgeApply, PURGE_KINDS } from '../block/purge.js';
 import { auditReport, auditFix, ISSUE_LABELS } from '../block/audit.js';
 import { blockPreviewSvg, UNIT_NAMES } from '../palettes.js';
 import { rebuildBlockRefs } from '../arrays.js';
-import { tess, I, translate, apply } from '../geometry.js';
+import { tess, newTessPass, I, translate, apply } from '../geometry.js';
 import { encodeVcad } from '../vcadfile.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 
@@ -300,8 +300,8 @@ function placeTool(ed, st) {
   const doc = ed.doc;
   const proto = planInsert(doc, st.name, insOpts(ed, st, [0, 0]));
   if (proto.error) { msg(proto.error, true); return; }
-  const prims = [];
-  try { for (const e of proto.entities) tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles }, prims); } catch { /* önizleme yok */ }
+  const prims = [], pass = newTessPass();
+  try { for (const e of proto.entities) tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles, pass }, prims); } catch { /* önizleme yok */ }
   let n = 0;
   const prompt = () => (st.repeat ? t('INSERT "{name}" — ekleme noktası (Enter: bitir) [{n} eklendi]', { name: st.name, n }) : t('INSERT "{name}" — ekleme noktası', { name: st.name }));
   ed.tool = {

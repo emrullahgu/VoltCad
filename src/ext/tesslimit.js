@@ -3,6 +3,7 @@
 // sessizce tam çizimmiş gibi gösterilmez: şerit nesneleri adıyla bildirir, PDF öncesi onay sorulur, çıktıya not basılır.
 import { registerInit, registerOutputGuard, registerView3DAddon, getHost } from '../ext-api.js';
 import { t, tn } from '../i18n.js';
+import { cutNote3D } from '../model3d.js';
 import { truncatedItems, truncationInfo, truncationMessage, namesText } from '../drawlimit.js';
 
 const HAS_DOM = typeof document !== 'undefined';
@@ -70,10 +71,9 @@ registerView3DAddon((viewer) => {
   return {
     onBuild() {
       note?.remove?.(); note = null;
-      const n = viewer.stats?.truncated || 0;
-      if (!n || !H()?.h) return;
-      note = H().h('div', { class: 'bad', role: 'alert', style: 'position:absolute;z-index:5;left:12px;bottom:12px;max-width:60%;background:var(--bg2,#1b1f26);border:1px solid var(--bad,#d1242f);border-radius:8px;padding:6px 10px' },
-        tn('3B görünüm EKSİK: {n} nesnenin blok içeriği açılım sınırında kesildi.', n));
+      const text = cutNote3D(viewer.stats);
+      if (!text || !H()?.h) return;
+      note = H().h('div', { class: 'bad', role: 'alert', style: 'position:absolute;z-index:5;left:12px;bottom:12px;max-width:60%;background:var(--bg2,#1b1f26);border:1px solid var(--bad,#d1242f);border-radius:8px;padding:6px 10px' }, text);
       viewer.container?.append?.(note);
     },
     dispose() { note?.remove?.(); note = null; },

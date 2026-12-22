@@ -214,7 +214,7 @@ function finish(ph) {
 /** Biçimi içerikten (yoksa uzantıdan) belirler */
 export function parsePhotometry(text, name = '') {
   const s = String(text).replace(/^\uFEFF/, '');
-  if (/^\s*IES(NA)?\s*[:\d]/i.test(s) || /^\s*TILT\s*=/im.test(s) || /\.ies$/i.test(name)) return parseIes(s, name);
+  if (/^\s*IES(NA)?\s*[:\d]/i.test(s) || /^[ \t]*TILT[ \t]*=/im.test(s) || /\.ies$/i.test(name)) return parseIes(s, name);
   return parseLdt(s, name);
 }
 

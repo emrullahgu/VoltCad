@@ -20,7 +20,7 @@ import {
   referencesOf, isBindable, xrefBlocks, isXrefBlock,
 } from '../xref.js';
 import { applyXclip, makeClip, rectPts, worldClipPolygon, encodeClip, decodeClip, chunkString, spatialFilterPairs, insertMatrix, invertMatrix, CLIP_MAX_CHUNKS, clipFitsXdata } from '../xclip.js';
-import { tess, primsBBox, I, apply } from '../geometry.js';
+import { tess, newTessPass, primsBBox, I, apply } from '../geometry.js';
 import { newId } from '../editor.js';
 import { t, tn, numLocale } from '../i18n.js';
 
@@ -349,8 +349,8 @@ async function attachFlow(prefile = null, { overlay = null } = {}) {
     try {
       const r = blockForBox();
       const blocks = r.blocks || doc.blocks, blk = r.block || r;
-      const prims = [];
-      for (const e of blk?.entities || []) tess(e, { m: I, layer: null, color: null, blocks, depth: 1, styles: doc.textStyles }, prims);
+      const prims = [], pass = newTessPass();
+      for (const e of blk?.entities || []) tess(e, { m: I, layer: null, color: null, blocks, depth: 1, styles: doc.textStyles, pass }, prims);
       return primsBBox(prims);
     } catch { return null; }
   })();
@@ -669,8 +669,8 @@ function attachExisting(name) {
   const h = H(), ed = h.editor, doc = model();
   const b = doc.blocks.get(name);
   if (!isXrefBlock(b)) return;
-  const prims = [];
-  try { for (const e of b.entities || []) tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 1, styles: doc.textStyles }, prims); } catch { /* yok say */ }
+  const prims = [], pass = newTessPass();
+  try { for (const e of b.entities || []) tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 1, styles: doc.textStyles, pass }, prims); } catch { /* yok say */ }
   const opts = { name, sx: 1, sy: 1, rot: 0 };
   S.pendingAttach = {
     opts, bb: primsBBox(prims),

@@ -10,10 +10,23 @@
 // Yaklaşımlar (docs/features/ifcin.md §4): IfcBooleanResult / IfcBooleanClippingResult'ta FARK ve KESİŞİM işleminin
 // yalnız ilk işleneni alınır (yarım uzay kırpması ve boşluk çıkarma 3B'de yapılmaz; kat kesitinde duvar boşlukları 2B fark
 // ile uygulanır); eğriler (yay, çember, elips) sabit adımla çokgene çevrilir; profil köşe yuvarlatmaları yok sayılır.
+import { tameAngle } from '../angle.js'; // Ü7
 import { isRef, num, str, enumOf } from './step.js';
+/** Ü7 fuzz: STEP değeri liste değilse (sayı, nesne, $) boş liste — bozuk tek örnek tüm içe aktarmayı TypeError ile düşürüyordu */
+const arr = (v) => (Array.isArray(v) ? v : []);
 
 export const IDENT = Object.freeze([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]);
 const ARC_SEG = 24;
+/**
+ * Ü7 fuzz: açılım bütçesi. Eşlenmiş öğe (IfcMappedItem), UNION ve bileşik profil / eğri birbirini çağırarak üstel büyür:
+ * her düzeyi bir sonrakini 10 kez eşleyen 16 düzeylik 28 KB dosya hiç bitmiyordu (yalnız derinlik sınırlıydı).
+ *   work  bir elemanın iş birimi (gezilen öğe `visit`, okunan nokta / yüz ve üst düzeye kopyalanan üçgen 1 birim), tris bir elemanın üçgeni
+ *   modelWork / modelTris  modelin toplamı; modelWork dosyadaki örnek sayısıyla da büyür (perEntity)
+ *   rest  toplam dolduktan sonra eleman başına kalan pay: olağan elemanlar yine görünür
+ * Aşılınca o elemanın açılımı durur (o ana kadarki üçgenler kalır) ve stats.truncated artar. Tek bir yaprak ağ (ör. 5 milyon
+ * üçgenli arazi) kesilmez: sınır yalnız yeni öğe açılırken denetlenir.
+ */
+export const GEOM_LIMITS = { depth: 16, visit: 20, work: 8e6, tris: 2e6, modelWork: 6e7, perEntity: 40, modelTris: 2e7, restWork: 4000, restTris: 2000 };
 
 // ------------------------------------------------------------------ matris yardımcıları
 
@@ -46,7 +59,26 @@ const fromAxes = (X, Y, Z, O) => [X[0], Y[0], Z[0], O[0], X[1], Y[1], Z[1], O[1]
 export function createGeometry(M, { scale = 1, angle = 1, arcSeg = ARC_SEG } = {}) {
   const placeCache = new Map();
   const itemCache = new Map();
-  const stats = { items: 0, unsupported: new Map(), approx: new Map(), failed: 0 };
+  const stats = { items: 0, unsupported: new Map(), approx: new Map(), failed: 0, truncated: 0 };
+  const L = GEOM_LIMITS;
+  let modelWork = Math.max(L.modelWork, (M.count || 0) * L.perEntity), modelTris = L.modelTris;
+  let work = L.work, tris = L.tris, cut = false; // etkin elemanın kalan payı; cut: açılımı kesildi (bir kez sayılır)
+  const begin = () => {
+    cut = false;
+    const rest = modelWork <= 0 || modelTris <= 0;
+    work = rest ? L.restWork : L.work; tris = rest ? L.restTris : L.tris;
+  };
+  const charge = (n) => { work -= n; modelWork -= n; };
+  const chargeTris = (n) => { tris -= n; modelTris -= n; };
+  /** Pay bittiyse true: çağıran açılımı durdurur */
+  const over = () => { if (work >= 0 && tris >= 0) return false; if (!cut) { cut = true; stats.truncated++; } return true; };
+  const spend = (n) => { charge(n); return over(); };
+  /** flatMap'in bütçe dolunca duran ve ara kopya yapmayan eşi */
+  const gather = (list, fn) => {
+    const out = [];
+    for (const x of arr(list)) { if (over()) break; const t = fn(x); for (let i = 0; i < t.length; i++) out.push(t[i]); charge(t.length / 9); }
+    return out;
+  };
   const note = (map, t) => map.set(t, (map.get(t) || 0) + 1);
   const ent = (v) => (isRef(v) ? M.get(v.ref) : null);
 
@@ -125,16 +157,17 @@ export function createGeometry(M, { scale = 1, angle = 1, arcSeg = ARC_SEG } = {
   // ---------------------------------------------------------------- eğriler ve profiller (2B halkalar, model birimi)
 
   /** Eğri → 2B nokta listesi [[x, y], …] (kapalı eğride son nokta tekrarlanmaz) */
-  function curve2D(v) {
+  function curve2D(v, depth = 0) {
     const e = ent(v);
-    if (!e) return [];
+    if (!e || depth > L.depth || spend(L.visit)) return [];
     const a = e.args;
     switch (e.type) {
-      case 'IFCPOLYLINE': return dedupe((a[0] || []).map((p) => { const q = point(p); return [q[0], q[1]]; }));
+      case 'IFCPOLYLINE': charge(arr(a[0]).length); return dedupe(arr(a[0]).map((p) => { const q = point(p); return [q[0], q[1]]; }));
       case 'IFCINDEXEDPOLYCURVE': {
         const pl = ent(a[0]);
-        const coords = (pl?.args?.[0] || []).map((c) => [num(c[0], 0), num(c[1], 0)]);
+        const coords = arr(pl?.args?.[0]).map((c) => [num(c?.[0], 0), num(c?.[1], 0)]);
         const segs = a[1];
+        charge(coords.length + arr(segs).length);
         if (!Array.isArray(segs) || !segs.length) return dedupe(coords);
         const out = [];
         for (const s of segs) {
@@ -146,30 +179,32 @@ export function createGeometry(M, { scale = 1, angle = 1, arcSeg = ARC_SEG } = {
       }
       case 'IFCCOMPOSITECURVE': case 'IFCCOMPOSITECURVEONSURFACE': {
         const out = [];
-        for (const sv of a[0] || []) {
+        for (const sv of arr(a[0])) {
+          if (over()) break;
           const s = ent(sv);
           if (!s) continue;
           const sense = enumOf(s.args[1]) !== 'F';
-          let pts = curve2D(s.args[2]);
+          let pts = curve2D(s.args[2], depth + 1);
+          charge(pts.length);
           if (!sense) pts = pts.slice().reverse();
           if (out.length && pts.length && near2(out[out.length - 1], pts[0])) pts = pts.slice(1);
-          out.push(...pts);
+          for (const p of pts) out.push(p);
         }
         return dedupe(out);
       }
-      case 'IFCTRIMMEDCURVE': return trimmed(e);
+      case 'IFCTRIMMEDCURVE': return trimmed(e, depth);
       case 'IFCCIRCLE': { const P = axisPlacement(a[0]); const r = num(a[1], 0); return circlePts(P, r, r, 0, 2 * Math.PI, arcSeg, true); }
       case 'IFCELLIPSE': { const P = axisPlacement(a[0]); return circlePts(P, num(a[1], 0), num(a[2], 0), 0, 2 * Math.PI, arcSeg, true); }
       case 'IFCLINE': return [];
       default: note(stats.unsupported, e.type); return [];
     }
   }
-  function trimmed(e) {
+  function trimmed(e, depth) {
     const a = e.args;
     const basis = ent(a[0]);
     const sense = enumOf(a[3]) !== 'F';
-    const trimPt = (lst) => (lst || []).find((x) => isRef(x) && M.typeOf(x.ref) === 'IFCCARTESIANPOINT');
-    const trimPar = (lst) => { const p = (lst || []).find((x) => x && typeof x === 'object' && x.type === 'IFCPARAMETERVALUE'); return p ? num(p) : null; };
+    const trimPt = (lst) => arr(lst).find((x) => isRef(x) && M.typeOf(x.ref) === 'IFCCARTESIANPOINT');
+    const trimPar = (lst) => { const p = arr(lst).find((x) => x && typeof x === 'object' && x.type === 'IFCPARAMETERVALUE'); return p ? num(p) : null; };
     if (!basis) return [];
     if (basis.type === 'IFCLINE') {
       const p1 = trimPt(a[1]), p2 = trimPt(a[2]);
@@ -195,18 +230,19 @@ export function createGeometry(M, { scale = 1, angle = 1, arcSeg = ARC_SEG } = {
         return Math.atan2(ly / (r2 || 1), lx / (r1 || 1));
       };
       let t1 = ang(a[1]), t2 = ang(a[2]);
+      if (t1 != null && t2 != null) { t1 = tameAngle(t1); t2 = tameAngle(t2); }
       if (t1 == null || t2 == null) { note(stats.approx, 'IFCTRIMMEDCURVE'); return []; }
       if (sense) { while (t2 <= t1) t2 += 2 * Math.PI; return circlePts(P, r1, r2, t1, t2, arcSeg, false); }
       while (t1 <= t2) t1 += 2 * Math.PI;
       return circlePts(P, r1, r2, t1, t2, arcSeg, false);
     }
-    return curve2D(a[0]);
+    return curve2D(a[0], depth + 1);
   }
 
   /** Profil → [{outer: [[x,y]…], holes: [[[x,y]…]]}] (Position uygulanmış, model birimi) */
-  function profile(v) {
+  function profile(v, depth = 0) {
     const e = ent(v);
-    if (!e) return [];
+    if (!e || depth > L.depth || spend(L.visit)) return [];
     const a = e.args;
     const pos = () => (isRef(a[2]) ? axisPlacement(a[2]) : IDENT);
     const xf = (P, pts) => pts.map(([x, y]) => { const q = mapply(P, x, y, 0); return [q[0], q[1]]; });
@@ -251,14 +287,14 @@ export function createGeometry(M, { scale = 1, angle = 1, arcSeg = ARC_SEG } = {
       }
       case 'IFCARBITRARYCLOSEDPROFILEDEF': case 'IFCARBITRARYPROFILEDEFWITHVOIDS': {
         const outer = curve2D(a[2]);
-        const holes = e.type === 'IFCARBITRARYPROFILEDEFWITHVOIDS' ? (a[3] || []).map(curve2D).filter((h) => h.length >= 3) : [];
+        const holes = e.type === 'IFCARBITRARYPROFILEDEFWITHVOIDS' ? gather(a[3], (c) => [curve2D(c)]).filter((h) => h.length >= 3) : [];
         return outer.length >= 3 ? [{ outer, holes }] : [];
       }
       case 'IFCDERIVEDPROFILEDEF': {
         const P = cartesianOperator(a[3]);
-        return profile(a[2]).map((p) => ({ outer: xf(P, p.outer), holes: p.holes.map((h) => xf(P, h)) }));
+        return profile(a[2], depth + 1).map((p) => ({ outer: xf(P, p.outer), holes: p.holes.map((h) => xf(P, h)) }));
       }
-      case 'IFCCOMPOSITEPROFILEDEF': return (a[2] || []).flatMap((p) => profile(p));
+      case 'IFCCOMPOSITEPROFILEDEF': return gather(a[2], (p) => profile(p, depth + 1));
       default: note(stats.unsupported, e.type); return [];
     }
   }
@@ -268,7 +304,7 @@ export function createGeometry(M, { scale = 1, angle = 1, arcSeg = ARC_SEG } = {
   /** Temsil öğesi → üçgen dizisi (düz [x,y,z ×3 …], model biriminde, T dönüşümüyle) */
   function item(v, T = IDENT, depth = 0) {
     const e = ent(v);
-    if (!e || depth > 16) return [];
+    if (!e || depth > L.depth || spend(L.visit)) return [];
     stats.items++;
     const a = e.args;
     try {
@@ -279,26 +315,28 @@ export function createGeometry(M, { scale = 1, angle = 1, arcSeg = ARC_SEG } = {
           const d = unit(direction(a[2], [0, 0, 1]), [0, 0, 1]);
           const depthV = num(a[3], 0);
           const out = [];
-          for (const pr of profile(a[0])) extrude(pr, P, [d[0] * depthV, d[1] * depthV, d[2] * depthV], out);
+          for (const pr of profile(a[0])) { if (over()) break; const n0 = out.length; extrude(pr, P, [d[0] * depthV, d[1] * depthV, d[2] * depthV], out); chargeTris((out.length - n0) / 9); }
           return out;
         }
-        case 'IFCFACETEDBREP': case 'IFCFACETEDBREPWITHVOIDS': return shell(a[0], T);
+        case 'IFCFACETEDBREP': case 'IFCFACETEDBREPWITHVOIDS': return shell(a[0], T, depth + 1);
         case 'IFCCLOSEDSHELL': case 'IFCOPENSHELL': case 'IFCCONNECTEDFACESET': return faces(a[0], T);
-        case 'IFCSHELLBASEDSURFACEMODEL': return (a[0] || []).flatMap((s) => shell(s, T));
-        case 'IFCFACEBASEDSURFACEMODEL': return (a[0] || []).flatMap((s) => shell(s, T));
+        case 'IFCSHELLBASEDSURFACEMODEL': return gather(a[0], (s) => shell(s, T, depth + 1));
+        case 'IFCFACEBASEDSURFACEMODEL': return gather(a[0], (s) => shell(s, T, depth + 1));
         case 'IFCTRIANGULATEDFACESET': case 'IFCTRIANGULATEDIRREGULARNETWORK': {
           const coords = pointList3(a[0]);
           const ci = a[3];
+          charge(arr(ci).length);
           const pn = Array.isArray(a[4]) && a[4].length && typeof a[4][0] === 'number' ? a[4] : null;
           const vx = (k) => { const i = (pn ? pn[(k | 0) - 1] : k) | 0; return coords[i - 1]; };
           const out = [];
           const W = coords.map((c) => (c ? mapply(T, c[0], c[1], c[2]) : null));
           const wv = (k) => { const i = (pn ? pn[(k | 0) - 1] : k) | 0; return W[i - 1]; };
-          for (const t of ci || []) {
+          for (const t of arr(ci)) {
             if (!Array.isArray(t) || t.length < 3) continue;
             const A = wv(t[0]), B = wv(t[1]), C = wv(t[2]);
             if (A && B && C && vx(t[0])) out.push(...A, ...B, ...C);
           }
+          chargeTris(out.length / 9);
           return out;
         }
         case 'IFCPOLYGONALFACESET': {
@@ -307,12 +345,15 @@ export function createGeometry(M, { scale = 1, angle = 1, arcSeg = ARC_SEG } = {
           const pn = Array.isArray(a[3]) && a[3].length && typeof a[3][0] === 'number' ? a[3] : null;
           const wv = (k) => W[((pn ? pn[(k | 0) - 1] : k) | 0) - 1];
           const out = [];
-          for (const fv of a[2] || []) {
+          for (const fv of arr(a[2])) {
+            charge(1);
             const f = ent(fv);
             if (!f) continue;
-            const outer = (f.args[0] || []).map(wv).filter(Boolean);
-            const holes = f.type === 'IFCINDEXEDPOLYGONALFACEWITHVOIDS' ? (f.args[1] || []).map((h) => (h || []).map(wv).filter(Boolean)) : [];
+            const outer = arr(f.args[0]).map(wv).filter(Boolean);
+            const holes = f.type === 'IFCINDEXEDPOLYGONALFACEWITHVOIDS' ? arr(f.args[1]).map((h) => arr(h).map(wv).filter(Boolean)) : [];
+            const n0 = out.length;
             polygon3(outer, holes, out);
+            charge(outer.length + holes.length); chargeTris((out.length - n0) / 9);
           }
           return out;
         }
@@ -321,11 +362,11 @@ export function createGeometry(M, { scale = 1, angle = 1, arcSeg = ARC_SEG } = {
           if (!src) return [];
           const T2 = mmul(mmul(T, cartesianOperator(a[1])), axisPlacement(src.args[0]));
           const rep = ent(src.args[1]);
-          return (rep?.args?.[3] || []).flatMap((it) => item(it, T2, depth + 1));
+          return gather(rep?.args?.[3], (it) => item(it, T2, depth + 1));
         }
         case 'IFCBOOLEANRESULT': case 'IFCBOOLEANCLIPPINGRESULT': {
           const op = enumOf(a[0]);
-          if (op === 'UNION') return [...item(a[1], T, depth + 1), ...item(a[2], T, depth + 1)];
+          if (op === 'UNION') return gather([a[1], a[2]], (q) => item(q, T, depth + 1));
           note(stats.approx, `${e.type}/${op || '?'}`);
           return item(a[1], T, depth + 1);
         }
@@ -355,13 +396,14 @@ export function createGeometry(M, { scale = 1, angle = 1, arcSeg = ARC_SEG } = {
 
   function pointList3(v) {
     const e = ent(v);
-    return (e?.args?.[0] || []).map((c) => (Array.isArray(c) ? [num(c[0], 0), num(c[1], 0), num(c[2], 0)] : null));
+    charge(arr(e?.args?.[0]).length);
+    return arr(e?.args?.[0]).map((c) => (Array.isArray(c) ? [num(c[0], 0), num(c[1], 0), num(c[2], 0)] : null));
   }
-  function shell(v, T) {
+  function shell(v, T, depth) {
     const e = ent(v);
     if (!e) return [];
     if (e.type === 'IFCCLOSEDSHELL' || e.type === 'IFCOPENSHELL' || e.type === 'IFCCONNECTEDFACESET') return faces(e.args[0], T);
-    return item(v, T);
+    return item(v, T, depth);
   }
   function faces(list, T) {
     const out = [];
@@ -372,22 +414,24 @@ export function createGeometry(M, { scale = 1, angle = 1, arcSeg = ARC_SEG } = {
       if (!q) { const p = point(pv); q = mapply(T, p[0], p[1], p[2]); W.set(pv.ref, q); }
       return q;
     };
-    for (const fv of list || []) {
+    for (const fv of arr(list)) {
+      charge(1);
       const f = ent(fv);
       if (!f) continue;
       let outer = null;
       const holes = [];
-      for (const bv of f.args[0] || []) {
+      for (const bv of arr(f.args[0])) {
         const b = ent(bv);
         if (!b) continue;
         const loop = ent(b.args[0]);
         if (!loop || loop.type !== 'IFCPOLYLOOP') { if (loop) note(stats.unsupported, loop.type); continue; }
-        let pts = (loop.args[0] || []).map(wp).filter(Boolean);
+        charge(arr(loop.args[0]).length);
+        let pts = arr(loop.args[0]).map(wp).filter(Boolean);
         if (enumOf(b.args[1]) === 'F') pts = pts.slice().reverse();
         if (b.type === 'IFCFACEOUTERBOUND' && !outer) outer = pts; else holes.push(pts);
       }
       if (!outer && holes.length) outer = holes.shift();
-      if (outer) polygon3(outer, holes, out);
+      if (outer) { const n0 = out.length; polygon3(outer, holes, out); chargeTris((out.length - n0) / 9); }
     }
     return out;
   }
@@ -396,14 +440,14 @@ export function createGeometry(M, { scale = 1, angle = 1, arcSeg = ARC_SEG } = {
   function productShape(shapeRef, placeRef) {
     const ps = ent(shapeRef);
     if (!ps) return null;
-    const reps = (ps.args[2] || []).map(ent).filter(Boolean);
+    const reps = arr(ps.args[2]).map(ent).filter(Boolean);
     const pick = pickBody(reps);
     if (!pick) return null;
     const P = placement(placeRef);
-    const tris = [];
-    for (const it of pick.args[3] || []) { const t = item(it, P); for (let i = 0; i < t.length; i++) tris.push(t[i]); }
-    if (scale !== 1) for (let i = 0; i < tris.length; i++) tris[i] *= scale;
-    return { tris, rep: str(pick.args[1]), repType: str(pick.args[2]) };
+    begin();
+    const soup = gather(pick.args[3], (it) => item(it, P));
+    if (scale !== 1) for (let i = 0; i < soup.length; i++) soup[i] *= scale;
+    return { tris: soup, rep: str(pick.args[1]), repType: str(pick.args[2]) };
   }
 
   /** Gövde temsili seçimi */
@@ -424,9 +468,9 @@ export function createGeometry(M, { scale = 1, angle = 1, arcSeg = ARC_SEG } = {
   function extrusionFootprint(shapeRef, placeRef) {
     const ps = ent(shapeRef);
     if (!ps) return null;
-    const body = pickBody((ps.args[2] || []).map(ent).filter(Boolean));
+    const body = pickBody(arr(ps.args[2]).map(ent).filter(Boolean));
     if (!body) return null;
-    const items = (body.args[3] || []).map(ent).filter(Boolean);
+    const items = arr(body.args[3]).map(ent).filter(Boolean);
     if (items.length !== 1) return null;
     let T = placement(placeRef);
     let x = items[0];
@@ -434,7 +478,7 @@ export function createGeometry(M, { scale = 1, angle = 1, arcSeg = ARC_SEG } = {
     for (let k = 0; k < 4 && x?.type === 'IFCMAPPEDITEM'; k++) {
       const src = ent(x.args[0]);
       const rep = ent(src?.args?.[1]);
-      const its = (rep?.args?.[3] || []).map(ent).filter(Boolean);
+      const its = arr(rep?.args?.[3]).map(ent).filter(Boolean);
       if (!src || its.length !== 1) return null;
       T = mmul(mmul(T, cartesianOperator(x.args[1])), axisPlacement(src.args[0]));
       x = its[0];
@@ -446,7 +490,9 @@ export function createGeometry(M, { scale = 1, angle = 1, arcSeg = ARC_SEG } = {
     const n = unit(mdir(P, 0, 0, 1), [0, 0, 1]); // profil düzlemi normali
     if (Math.abs(n[2]) < 0.999 || Math.abs(d[2]) < 0.999) return null; // düşey değil
     const dep = num(x.args[3], 0) * Math.abs(d[2]) * scale;
+    begin();
     const prs = profile(x.args[0]);
+    if (cut) return null; // eksik profil ayak izi sayılmaz: ağ kesitine geçilir
     if (prs.length !== 1) return null;
     const w = (pts) => { const o = []; for (const [px, py] of pts) { const q = mapply(P, px, py, 0); o.push(q[0] * scale, q[1] * scale); } return o; };
     const z0 = mapply(P, 0, 0, 0)[2] * scale;

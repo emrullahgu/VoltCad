@@ -19,6 +19,7 @@
     "build:electron": "node tools/build-electron.mjs",
     "preview": "vite preview",
     "test": "node --test tests/*.test.js",
+    "fuzz": "node tools/fuzz.mjs",
     "electron": "npm run build && electron .",
     "dist:win": "npm run build && electron-builder --win --x64 --publish never",
     "dist:mac": "npm run build && electron-builder --mac --publish never",

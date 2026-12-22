@@ -1,0 +1,23 @@
+{
+  "ifade çok derin iç içe (en çok {n} düzey)": "expression nested too deeply (at most {n} levels)",
+  "DWG nesne haritası tutarsız (çakışan nesne kayıtları)": "DWG object map is inconsistent (overlapping object records)",
+  "R2004 sıkıştırılmış veri bozuk (boy sınırı aşıldı)": "R2004 compressed data is corrupt (size limit exceeded)",
+  "R2004 bölüm haritası bozuk": "R2004 section map is corrupt",
+  "Dosya bozuk olabilir: okuma çok uzun sürdüğü için durduruldu": "The file may be corrupt: reading was stopped because it took too long",
+  "XLSX çok büyük ya da bozuk: sayfa hücre sınırı aşıldı": "XLSX is too large or corrupt: sheet cell limit exceeded",
+  "XML: geçersiz etiket <{tag}>": "XML: invalid tag <{tag}>",
+  "Dosya bozuk: {n} nesne okunamadı ve atlandı. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.": {
+    "one": "The file is corrupt: {n} object could not be read and was skipped. Save under a different name instead of overwriting the original file.",
+    "other": "The file is corrupt: {n} objects could not be read and were skipped. Save under a different name instead of overwriting the original file."
+  },
+  "Dosya eksik okundu": "The file was read incompletely",
+  "Dosya bozuk: {n} nesnenin geometrisi eksik ya da boş okundu. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.": {
+    "one": "The file is corrupt: the geometry of {n} object was read incomplete or empty. Save under a different name instead of overwriting the original file.",
+    "other": "The file is corrupt: the geometry of {n} objects was read incomplete or empty. Save under a different name instead of overwriting the original file."
+  },
+  "Dosya bozuk ya da aşırı karmaşık: {v} elemanın geometrisi kısaltıldı": {
+    "one": "The file is corrupt or too complex: the geometry of {v} element was shortened",
+    "other": "The file is corrupt or too complex: the geometry of {v} elements was shortened"
+  },
+  "desen eşlemesi çok uzun sürdü — belirtim değerlendirilemedi": "pattern matching took too long — specification not evaluated"
+}

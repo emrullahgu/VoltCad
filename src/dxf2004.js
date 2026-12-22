@@ -3,7 +3,7 @@
 // Ölçü (DIMENSION), MLEADER, TABLE, LEADER blok/ilkel geometri olarak patlatılarak yazılır.
 import { DXF2004_TEMPLATE } from './dxf-template.js';
 import { nearestAci, hexToRgb, ACI } from './colors.js';
-import { tess, I, dimGeometry } from './geometry.js';
+import { tess, I, dimGeometry, fullTessPass } from './geometry.js';
 import { primsToEntities } from './modify.js';
 import { staticBlockFor } from './symbols.js';
 import { lwValue, LW_TABLE } from './geometry.js';
@@ -240,7 +240,7 @@ export function writeDxf2004(doc, opts = {}) {
     if (src?.entities?.length) ents = structuredClone(src.entities); // DWG'den gelen ölçü: özgün blok görünümü korunur
     else {
       const prims = [];
-      tess({ ...e, layer: '0', colorIndex: 0, name: undefined, _native: true }, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0 }, prims);
+      tess({ ...e, layer: '0', colorIndex: 0, name: undefined, _native: true }, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, pass: fullTessPass() }, prims);
       ents = primsToEntities(prims).map((x) => ({ ...x, layer: '0', colorIndex: 0, lineType: '' }));
     }
     if (!ents.length) return false;
@@ -538,7 +538,7 @@ export function writeDxf2004(doc, opts = {}) {
 
   function writeExploded(e, owner) {
     const prims = [];
-    tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles }, prims);
+    tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles, pass: fullTessPass() }, prims); // Ü7: kayıtta açılım kesilmez
     for (const x of primsToEntities(prims)) {
       if (x.colorIndex === undefined && x.color == null) x.colorIndex = 256;
       writeEnt(x, owner);

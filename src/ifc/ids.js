@@ -21,12 +21,13 @@
 // (minOccurs ≥ 1: en az bir uygulanabilir nesne olmalı; maxOccurs = 0: uygulanabilir nesne olmamalı).
 import { parseStep, isRef, num, str, enumOf } from './step.js';
 import { unitsOf } from './model.js';
+import { compilePattern, PatternBudgetError } from './xsdpattern.js'; // Ü7
 import { t, tOut } from '../i18n.js'; // XML hataları arayüz (t); doğrulama nedenleri / notları rapora ve CSV'ye yazılır (tOut)
 
 // ---------------------------------------------------------------- küçük XML okuyucu
 
 const ENT = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
-const unesc = (s) => s.replace(/&(#x[0-9a-fA-F]+|#\d+|lt|gt|amp|quot|apos);/g, (m, k) => (k[0] === '#' ? String.fromCodePoint(k[1] === 'x' ? parseInt(k.slice(2), 16) : parseInt(k.slice(1), 10)) : ENT[k]));
+const unesc = (s) => s.replace(/&(#x[0-9a-fA-F]+|#\d+|lt|gt|amp|quot|apos);/g, (m, k) => { if (k[0] !== '#') return ENT[k]; const c = k[1] === 'x' ? parseInt(k.slice(2), 16) : parseInt(k.slice(1), 10); return c <= 0x10FFFF ? String.fromCodePoint(c) : m; });
 const local = (n) => { const i = n.indexOf(':'); return i >= 0 ? n.slice(i + 1) : n; };
 
 /**
@@ -67,6 +68,7 @@ export function parseXml(xml) {
       if (j >= N) throw new Error(t('XML: kapanmamış etiket'));
       let k = j;
       while (k < N && !/[\s=/>]/.test(s[k])) k++;
+      if (k === j) throw new Error(t('XML: geçersiz etiket <{tag}>', { tag: el.name })); // Ü7 fuzz: "<a/b>" ya da "<a =" ilerlemeden sonsuz döngüdeydi
       const an = s.slice(j, k);
       while (k < N && /\s/.test(s[k])) k++;
       if (s[k] !== '=') { el.attrs[local(an)] = ''; j = k; continue; }
@@ -101,7 +103,7 @@ function parseValue(el) {
   for (const c of r.children) {
     const val = c.attrs.value ?? '';
     if (c.name === 'enumeration') (v.enumeration ||= []).push(val);
-    else if (c.name === 'pattern') (v.pattern ||= []).push(val);
+    else if (c.name === 'pattern') { (v.pattern ||= []).push(val); if (!patternOf(val)) (v.unsupported ||= []).push('pattern'); } // Ü7: derlenemeyen desen "uymadı" değil "değerlendirilemedi"
     else if (['minInclusive', 'maxInclusive', 'minExclusive', 'maxExclusive'].includes(c.name)) v[c.name] = +val;
     else if (['length', 'minLength', 'maxLength'].includes(c.name)) v[c.name] = parseInt(val, 10);
     else if (c.name !== 'annotation') (v.unsupported ||= []).push(c.name); // ör. totalDigits / fractionDigits: değerlendirilemez
@@ -156,13 +158,30 @@ export function parseIds(xml) {
 const isNumStr = (s) => /^\s*[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?\s*$/.test(String(s));
 const numEq = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b));
 const patCache = new Map();
-function patternRe(p) {
-  let re = patCache.get(p);
-  if (re === undefined) {
-    try { re = new RegExp(`^(?:${p.replace(/\\i/g, '[A-Za-z_:]').replace(/\\c/g, '[-A-Za-z0-9_:.]')})$`, 'u'); } catch { re = null; }
-    patCache.set(p, re);
+/** Derlenmiş xs:pattern (src/ifc/xsdpattern.js: geri izlemesiz, süresi sınırlı) ya da null */
+function patternOf(p) {
+  let c = patCache.get(p);
+  if (c === undefined) {
+    if (patCache.size > 500) patCache.clear();
+    const P = compilePattern(p);
+    c = P && { P, memo: new Map() };
+    patCache.set(p, c);
   }
-  return re;
+  return c;
+}
+/** Bir doğrulamadaki bütün desen eşlemelerinin toplam adımı (≈ 10 sn); aşılırsa belirtim "değerlendirilemedi" olur */
+export const PATTERN_BUDGET = 5e8;
+let budget = null; // validateIds sırasında ortak bütçe
+function patternTest(p, v) {
+  const c = patternOf(p);
+  if (!c) return false;
+  const s = String(v);
+  let r = s.length <= 200 ? c.memo.get(s) : undefined; // aynı ad binlerce nesnede yinelenir
+  if (r === undefined) {
+    r = c.P.test(s, budget || undefined);
+    if (s.length <= 200) { if (c.memo.size > 5000) c.memo.clear(); c.memo.set(s, r); }
+  }
+  return r;
 }
 function eqOne(expect, v) {
   if (typeof v === 'boolean') return String(expect).toLowerCase() === String(v);
@@ -175,7 +194,7 @@ export function matchValue(V, v) {
   if (v == null || v === '') return false;
   if ('simple' in V) return eqOne(V.simple, v);
   if (V.enumeration && !V.enumeration.some((x) => eqOne(x, v))) return false;
-  if (V.pattern && !V.pattern.every((p) => patternRe(p)?.test(String(v)))) return false;
+  if (V.pattern && !V.pattern.every((p) => patternTest(p, v))) return false;
   const n = typeof v === 'number' ? v : isNumStr(v) ? +v : NaN;
   if (V.minInclusive != null && !(n >= V.minInclusive - 1e-9 * Math.abs(V.minInclusive))) return false;
   if (V.maxInclusive != null && !(n <= V.maxInclusive + 1e-9 * Math.abs(V.maxInclusive))) return false;
@@ -492,7 +511,11 @@ export function evalFacet(V, f, o) {
  * @returns {{ok: boolean, title, schema, specs: [{name, status: 'pass'|'fail'|'skip', applicable, passed, failed: number,
  *   failures: [{id, guid, type, name, reasons}], note}]}}
  */
-export function validateIds(ids, ifc, { maxFailures = 200 } = {}) {
+export function validateIds(ids, ifc, opts = {}) {
+  budget = { steps: opts.patternBudget ?? PATTERN_BUDGET };
+  try { return validateAll(ids, ifc, opts); } finally { budget = null; }
+}
+function validateAll(ids, ifc, { maxFailures = 200 }) {
   const D = typeof ids === 'string' ? parseIds(ids) : ids;
   const V = ifc?.obj && ifc?.roots ? ifc : ifcView(ifc);
   const schema = String(V.schema || '').toUpperCase();
@@ -506,7 +529,7 @@ export function validateIds(ids, ifc, { maxFailures = 200 } = {}) {
     // "geçti" ya da yok sayılan kısıt yüzünden uymayan değer "geçerli" görünebilirdi): ATLANDI + gerekçe.
     const unsup = unsupportedOf([...sp.applicability, ...sp.requirements]);
     if (unsup.length) { r.status = 'skip'; r.note = tOut('desteklenmeyen {list} — belirtim değerlendirilemedi', { list: unsup.join(', ') }); specs.push(r); continue; }
-    for (const id of V.roots) {
+    try { for (const id of V.roots) {
       const o = V.obj(id);
       if (!sp.applicability.length || !sp.applicability.every((f) => evalFacet(V, f, o).ok)) continue;
       r.applicable++;
@@ -514,6 +537,10 @@ export function validateIds(ids, ifc, { maxFailures = 200 } = {}) {
       const reasons = [];
       for (const f of sp.requirements) { const e = evalFacet(V, f, o); if (!e.ok) reasons.push(e.why); }
       if (reasons.length) { r.failed++; if (r.failures.length < maxFailures) r.failures.push(failRec(o, reasons)); } else r.passed++;
+    } } catch (err) {
+      if (!(err instanceof PatternBudgetError)) throw err;
+      Object.assign(r, { status: 'skip', applicable: 0, passed: 0, failed: 0, failures: [], note: tOut('desen eşlemesi çok uzun sürdü — belirtim değerlendirilemedi') });
+      specs.push(r); continue;
     }
     if (r.failed) r.status = 'fail';
     if (Number.isFinite(sp.maxOccurs) && sp.maxOccurs > 0 && r.applicable > sp.maxOccurs) { r.status = 'fail'; r.note = [r.note, tOut('en çok {max} uygulanabilir nesne bekleniyordu, {n} bulundu', { max: sp.maxOccurs, n: r.applicable })].filter(Boolean).join('; '); }

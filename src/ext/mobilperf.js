@@ -122,6 +122,7 @@ function installWorkerGuard() {
       beforeParse,
       onReply,
       shouldPreload: () => shouldPreload(device(), pref()),
+      timeoutError: () => N_('Dosya bozuk olabilir: okuma çok uzun sürdüğü için durduruldu'), // Ü7: işçi bekçisi (main.js iletiyi t() ile gösterir)
       onReclaim: () => { state.reclaimed++; },
       onDecisionError: (err) => console.warn('mobil-bellek: karar hatası', err),
       onSpawn: () => { state.proxies.add(proxy); },   // çöktükten sonra yeniden kullanılırsa geri eklenir

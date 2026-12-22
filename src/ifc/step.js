@@ -17,9 +17,13 @@ const isWs = (c) => c === 32 || c === 10 || c === 13 || c === 9;
 /** Bozuk satırdan kurtulma: sonraki ';' ya da satır başındaki '#' (hangisi önce gelirse) */
 function recover(text, pos) {
   if (text.charCodeAt(pos) === 35) return pos; // sonraki örnek zaten başlıyor
-  const semi = text.indexOf(';', pos), nl = text.indexOf('\n#', pos);
-  if (nl >= 0 && (semi < 0 || nl < semi)) return nl + 1;
-  return semi < 0 ? text.length : semi + 1;
+  // Ü7 fuzz: iki ayrı indexOf (';' ve '\n#') bozuk her satırda dosyanın sonuna dek tarıyordu (karesel); tek ileri tarama
+  for (let i = pos; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c === 59) return i + 1;
+    if (c === 10 && text.charCodeAt(i + 1) === 35) return i + 1;
+  }
+  return text.length;
 }
 
 /** Bayt dizisini metne çevirir: geçerli UTF-8 ise UTF-8, değilse Latin-1 (IFC standart olarak 7 bit ASCII'dir) */
@@ -46,7 +50,7 @@ export function decodeStepString(s) {
       const w = s[i + 2] === '2' ? 4 : 8;
       const end = s.indexOf('\\X0\\', i + 4);
       const hex = s.slice(i + 4, end < 0 ? s.length : end);
-      for (let k = 0; k + w <= hex.length; k += w) { const cp = parseInt(hex.substr(k, w), 16); if (Number.isFinite(cp)) out += String.fromCodePoint(cp); }
+      for (let k = 0; k + w <= hex.length; k += w) { const cp = parseInt(hex.substr(k, w), 16); if (Number.isFinite(cp)) out += cp >= 0 && cp <= 0x10FFFF ? String.fromCodePoint(cp) : '\uFFFD'; } // Ü7 fuzz: > U+10FFFF RangeError atıyordu (örneğin tüm bağımsız değişkenleri düşüyordu)
       i = end < 0 ? s.length : end + 4;
       continue;
     }
@@ -74,12 +78,13 @@ export function* parseStepSteps(input, { chunk = 1e6 } = {}) {
   if (!/ISO-10303-21/.test(text.slice(0, 2048))) throw new Error(N_('IFC/STEP dosyası değil (ISO-10303-21 başlığı yok)'));
   const header = parseHeader(text);
   let cap = 1024, n = 0;
-  let ids = new Int32Array(cap), tix = new Uint16Array(cap), st = new Int32Array(cap), en = new Int32Array(cap);
+  let ids = new Int32Array(cap), tix = new Uint32Array(cap), // Ü7 fuzz: Uint16 → 65536'dan çok tür adında tür kimliği taşıyordu (yanlış tür)
+     st = new Int32Array(cap), en = new Int32Array(cap);
   const typeNames = [], typeIndex = new Map();
   const grow = () => {
     cap *= 2;
     const a = new Int32Array(cap); a.set(ids); ids = a;
-    const b = new Uint16Array(cap); b.set(tix); tix = b;
+    const b = new Uint32Array(cap); b.set(tix); tix = b;
     const c = new Int32Array(cap); c.set(st); st = c;
     const d = new Int32Array(cap); d.set(en); en = d;
   };
@@ -170,7 +175,7 @@ export function* parseStepSteps(input, { chunk = 1e6 } = {}) {
 
 function findKeyword(text, kw, from) {
   // satır başında (boşluktan sonra) "DATA" ve ardından ';' ya da '(' (2. basım: DATA('ad', (şema));)
-  let p = from;
+  let p = from, open = 0; // open: eşleşmeyen '(' sayısı (Ü7: 'DATA(' yinelenen bozuk dosyada karesel tarama sınırı)
   for (;;) {
     p = text.indexOf(kw, p);
     if (p < 0) return -1;
@@ -179,7 +184,7 @@ function findKeyword(text, kw, from) {
     while (isWs(text.charCodeAt(q))) q++;
     const nc = text.charCodeAt(q);
     if ((isWs(prev) || prev === 59) && (nc === 59 || nc === 40)) {
-      if (nc === 40) { const e = matchParen(text, q); q = e < 0 ? q : e + 1; while (isWs(text.charCodeAt(q))) q++; }
+      if (nc === 40) { const e = matchParen(text, q); if (e < 0 && ++open > 32) return -1; q = e < 0 ? q : e + 1; while (isWs(text.charCodeAt(q))) q++; }
       return text.charCodeAt(q) === 59 ? q + 1 : q;
     }
     p += kw.length;

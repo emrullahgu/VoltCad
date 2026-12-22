@@ -424,6 +424,8 @@ export class Renderer {
     const x0 = Math.floor(((0 - W / 2) / s + cx) / step) * step, x1 = (W / 2) / s + cx;
     const y0 = Math.floor(((-H / 2) / s + cy) / stepY) * stepY, y1 = (H / 2) / s + cy;
     if ((x1 - x0) / step > 400 || (y1 - y0) / stepY > 400) return;
+    // Ü7 fuzz: 1e20 mertebesinde koordinatta x += step sayıyı değiştirmez (sonsuz döngü): ızgara çizilmez
+    if (!(x0 + step > x0 && x1 + step > x1 && y0 + stepY > y0 && y1 + stepY > y1)) return;
     ctx.save(); ctx.strokeStyle = dark ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.07)'; ctx.lineWidth = 1;
     ctx.beginPath();
     const u = this.ucs;
@@ -435,7 +437,7 @@ export class Renderer {
       const cs = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => toU(x, y));
       const ua0 = Math.floor(Math.min(...cs.map((c) => c[0])) / step) * step, ua1 = Math.max(...cs.map((c) => c[0]));
       const ub0 = Math.floor(Math.min(...cs.map((c) => c[1])) / stepY) * stepY, ub1 = Math.max(...cs.map((c) => c[1]));
-      if ((ua1 - ua0) / step > 600 || (ub1 - ub0) / stepY > 600) { ctx.restore(); return; }
+      if ((ua1 - ua0) / step > 600 || (ub1 - ub0) / stepY > 600 || !(ua0 + step > ua0 && ua1 + step > ua1 && ub0 + stepY > ub0 && ub1 + stepY > ub1)) { ctx.restore(); return; }
       for (let a = ua0; a <= ua1; a += step) { const p = toS(a, ub0), q = toS(a, ub1); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); }
       for (let b = ub0; b <= ub1; b += stepY) { const p = toS(ua0, b), q = toS(ua1, b); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); }
       ctx.stroke(); ctx.restore(); return;

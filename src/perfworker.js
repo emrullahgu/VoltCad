@@ -207,9 +207,11 @@ export class GeomPacker {
         if (!mask[i]) continue;
         const prims = [];
         const m0 = textMeasureTally();
-        const u0 = this.pass.used, l0 = this.pass.left; this.pass.truncated = false;
-        const undo = () => { this.pass.used = u0; this.pass.left = l0; }; // ana tarafta yeniden kurulacak: harcaması orada sayılır
-        try { tess(ents[i], ctx(), prims); } catch { undo(); failed++; continue; } // hata: ana iş parçacığında (uyarısıyla) yeniden
+        this.pass.truncated = false;
+        const u0 = this.pass.used;
+        // hata: ana iş parçacığında (uyarısıyla) yeniden. Harcama geri ALINMAZ: ana taraf aynı nesne için aynı harcamayı yazar,
+        // sonraki nesnelerin payı işçisiz yüklemeyle aynı kalır.
+        try { tess(ents[i], ctx(), prims); } catch { failed++; continue; }
         const bbox = primsBBox(prims);
         let fl = F_PRIMS;
         const measured = textMeasureTally() !== m0;
@@ -220,7 +222,7 @@ export class GeomPacker {
         if (bbox) { S.need(5); S.push(1); S.push(bbox[0]); S.push(bbox[1]); S.push(bbox[2]); S.push(bbox[3]); } else S.push(0);
         const x0 = E.extras.length;
         for (let k = 0; ok && k < prims.length; k++) ok = E.encode(prims[k]);
-        if (!ok) { S.n = start; E.extras.length = x0; undo(); failed++; continue; }
+        if (!ok) { S.n = start; E.extras.length = x0; failed++; continue; }
         if (bbox) this.boxes.push(bbox);
         if (measured) { fl |= F_MEASURE; measuredEnts++; }
         if (this.pass.truncated) fl |= F_TRUNC;

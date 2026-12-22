@@ -29,6 +29,7 @@ export function headerMask(n = 0x6C) {
 export function pageChecksum(seed, data, from = 0, to = data.length) {
   let s1 = seed & 0xFFFF, s2 = (seed >>> 16) & 0xFFFF;
   let i = from;
+  if (to > data.length) to = data.length; // Ü7 fuzz: bozuk csize (4 GB) dosyanın ötesinde milyarlarca tur dönüyordu
   while (i < to) {
     const n = Math.min(0x15B0, to - i);
     for (let k = 0; k < n; k++) { s1 += data[i++]; s2 += s1; }
@@ -48,7 +49,11 @@ export function crc32(data, seed = 0) {
 // ---------------------------------------------------------------- R2004 LZ77 sıkıştırma
 
 /** R2004 sıkıştırılmış akışı aç (ODA §4.7) */
+/** Ü7 fuzz: açılmış sayfa / bölüm boyu üst sınırı (bozuk boy alanı 4 GB ayırmaya çalışıyordu); gerçek dosyada sayfa ≈ 29 KB */
+export const R2004_MAX_BYTES = 256 * 1024 * 1024;
+
 export function decompress2004(src, outSize, from = 0, to = src.length) {
+  if (!(outSize >= 0 && outSize <= R2004_MAX_BYTES)) throw new Error(N_('R2004 sıkıştırılmış veri bozuk (boy sınırı aşıldı)'));
   const dst = new Uint8Array(outSize); let d = 0; let s = from;
   const litLen = () => {
     const b = src[s++];
@@ -217,14 +222,17 @@ export function parseR2004(input) {
   const d = sm.data;
   const numDesc = rl(d, 0); const smHead = d.slice(0, 20);
   let p = 20; const sections = [];
-  let pageSumBad = 0;
+  let pageSumBad = 0, work = 0;
+  if (numDesc > (d.length - 20) / 96) throw new Error(N_('R2004 bölüm haritası bozuk')); // Ü7 fuzz: 4 milyar turluk döngü
   for (let i = 0; i < numDesc; i++) {
     const s = { size: rll(d, p), pageCount: rl(d, p + 8), maxSize: rl(d, p + 12), unk: rl(d, p + 16), compressed: rl(d, p + 20), id: rl(d, p + 24), encrypted: rl(d, p + 28) };
     let name = ''; for (let k = 0; k < 64 && d[p + 32 + k]; k++) name += String.fromCharCode(d[p + 32 + k]);
     s.name = name; p += 96;
     s.pages = [];
+    if (s.pageCount > (d.length - p) / 16 || !(s.size >= 0 && s.size <= R2004_MAX_BYTES)) throw new Error(N_('R2004 bölüm haritası bozuk')); // Ü7 fuzz
     for (let k = 0; k < s.pageCount; k++) { s.pages.push({ num: rl(d, p), dataSize: rl(d, p + 4), offset: rll(d, p + 8) }); p += 16; }
-    // veri
+    // veri. Ü7 fuzz: bölüm boyları ve sayfa açma tamponları toplamı da sınırlı (her biri sınırın altında binlerce kayıt)
+    if ((work += s.size + (s.compressed === 2 ? s.pageCount * s.maxSize : 0)) > 4 * R2004_MAX_BYTES) throw new Error(N_('R2004 bölüm haritası bozuk'));
     const out = new Uint8Array(s.size);
     for (const pg of s.pages) {
       const loc = pages.get(pg.num); if (!loc) throw new Error(N_('R2004 sayfası bulunamadı'));

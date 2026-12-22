@@ -186,24 +186,26 @@ export function parseCsv(text, delim = null) {
   const s = s0.replace(/^sep=.[ \t]*(?:\r\n?|\n)/i, ''); // Excel ayraç satırı
   const rows = [];
   let row = [], cell = '', q = false, i = 0, atStart = true;
+  let blank = true; // hücrede boşluk dışı karakter yok (Ü7: her tırnakta cell.trim() uzun hücrede karesel süre alıyordu)
+  const add = (ch) => { cell += ch; if (blank && ch.trim()) blank = false; };
   const pushRow = () => {
-    row.push(cell); cell = '';
+    row.push(cell); cell = ''; blank = true;
     const first = row[0]?.trim() || '';
-    const blank = row.every((c) => !c.trim());
-    if (!blank && !(row.length === 1 && /^sep=.$/i.test(first)) && !(atStart && first.startsWith('#'))) rows.push(row);
+    const empty = row.every((c) => !c.trim());
+    if (!empty && !(row.length === 1 && /^sep=.$/i.test(first)) && !(atStart && first.startsWith('#'))) rows.push(row);
     row = []; atStart = true;
   };
   while (i < s.length) {
     const ch = s[i];
     if (q) {
-      if (ch === '"') { if (s[i + 1] === '"') { cell += '"'; i += 2; continue; } q = false; i++; continue; }
-      cell += ch; i++; continue;
+      if (ch === '"') { if (s[i + 1] === '"') { add('"'); i += 2; continue; } q = false; i++; continue; }
+      add(ch); i++; continue;
     }
-    if (ch === '"' && !cell.trim()) { q = true; cell = ''; i++; continue; }
-    if (ch === d) { row.push(cell); cell = ''; atStart = false; i++; continue; }
+    if (ch === '"' && blank) { q = true; cell = ''; i++; continue; }
+    if (ch === d) { row.push(cell); cell = ''; blank = true; atStart = false; i++; continue; }
     if (ch === '\r') { if (s[i + 1] === '\n') i++; pushRow(); i++; continue; } // \r\n ya da tek \r (eski Mac)
     if (ch === '\n') { pushRow(); i++; continue; }
-    cell += ch; i++;
+    add(ch); i++;
   }
   if (cell || row.length) pushRow();
   return rows;

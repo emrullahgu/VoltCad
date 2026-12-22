@@ -4,6 +4,7 @@
 //   value: tüm seçimde ortaksa değer, farklıysa undefined ("*Farklı*")
 //   unit: 'L' (uzunluk), 'A' (alan), 'deg' (açı, °) — biçimlendirme arayüzde
 //   set(e, v): varlığı yerinde değiştirir (doc.modifyIds içinde çağrılır → geri alınabilir)
+import { tameAngle } from './angle.js'; // Ü7
 import { polyLength, polyArea, isClosed } from './gripedit.js';
 import { cleanMText, mul, rotate, translate, scale } from './geometry.js';
 import { transformEntity } from './document.js';
@@ -18,7 +19,7 @@ export const TYPE_TR = {
 };
 
 const POLY = new Set(['LWPOLYLINE', 'POLYLINE2D']);
-export const arcSweep = (e) => { let s = e.endAngle - e.startAngle; while (s <= 0) s += TAU; while (s > TAU) s -= TAU; return s; };
+export const arcSweep = (e) => { let s = tameAngle(e.endAngle - e.startAngle); while (s <= 0) s += TAU; while (s > TAU) s -= TAU; return s; };
 const lineLen = (e) => Math.hypot(e.endPoint.x - e.startPoint.x, e.endPoint.y - e.startPoint.y);
 const lineAng = (e) => ((Math.atan2(e.endPoint.y - e.startPoint.y, e.endPoint.x - e.startPoint.x) * R2D) % 360 + 360) % 360;
 

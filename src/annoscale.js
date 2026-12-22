@@ -373,6 +373,7 @@ function scaledPrims(doc, it, N) {
   if (!m) { m = new Map(); viewCache.set(it, m); }
   const hit = m.get(key);
   if (hit && hit.src === it.prims && hit.e === it.e) return hit.r;
+  if (doc.truncated?.has(it)) return { prims: it.prims, bbox: it.bbox }; // Ü7: sınırda kesilen başvuru her ölçekte yeniden açılmaz
   const e2 = displayEntity(doc, it.e, N);
   const prims = [];
   try { tess(e2, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles }, prims); } catch { return { prims: it.prims, bbox: it.bbox }; }

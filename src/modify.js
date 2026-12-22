@@ -1,5 +1,6 @@
 // Geometrik düzenleme işlemleri: kırp (TRIM), uzat (EXTEND), öteleme (OFFSET), parçala (EXPLODE), birleştir/yuvarlat (FILLET)
-import { bulgePts, mul, translate, rotate, scale, I, tess } from './geometry.js';
+import { tameAngle } from './angle.js'; // Ü7
+import { bulgePts, mul, translate, rotate, scale, I, tess, newTessPass, TESS_LIMITS } from './geometry.js';
 import { transformEntity, normalizeOcs } from './document.js';
 import { curveOf, nearestParam, intersectCurveSegs, offsetCurve } from './curves.js';
 import { offsetEntities } from './offset2d.js';
@@ -18,7 +19,7 @@ export function piecesOf(e) {
   normalizeOcs(ee);
   switch (ee.type) {
     case 'LINE': return { pieces: [{ k: 'L', a: [ee.startPoint.x, ee.startPoint.y], b: [ee.endPoint.x, ee.endPoint.y] }], closed: false };
-    case 'ARC': { let sw = ee.endAngle - ee.startAngle; while (sw <= EPS) sw += TAU; return { pieces: [{ k: 'A', c: [ee.center.x, ee.center.y], r: ee.radius, a0: ee.startAngle, sw }], closed: false }; }
+    case 'ARC': { let sw = tameAngle(ee.endAngle - ee.startAngle); while (sw <= EPS) sw += TAU; return { pieces: [{ k: 'A', c: [ee.center.x, ee.center.y], r: ee.radius, a0: ee.startAngle, sw }], closed: false }; }
     case 'CIRCLE': return { pieces: [{ k: 'A', c: [ee.center.x, ee.center.y], r: ee.radius, a0: 0, sw: TAU }], closed: true, circle: true };
     case 'LWPOLYLINE': case 'POLYLINE2D': {
       const v = (ee.vertices || []).filter((x) => !(x.flag & 16));
@@ -290,7 +291,7 @@ export function extendEntity(doc, id, x, y) {
     const ps = [c[0] + e.radius * Math.cos(e.startAngle), c[1] + e.radius * Math.sin(e.startAngle)];
     const pe = [c[0] + e.radius * Math.cos(e.endAngle), c[1] + e.radius * Math.sin(e.endAngle)];
     const atEnd = Math.hypot(x - pe[0], y - pe[1]) <= Math.hypot(x - ps[0], y - ps[1]);
-    let sw = e.endAngle - e.startAngle; while (sw <= EPS) sw += TAU;
+    let sw = tameAngle(e.endAngle - e.startAngle); while (sw <= EPS) sw += TAU;
     const rest = TAU - sw;
     const pc = atEnd ? { k: 'A', c, r: e.radius, a0: e.endAngle, sw: rest } : { k: 'A', c, r: e.radius, a0: e.startAngle, sw: -rest };
     let bestU = Infinity;
@@ -421,6 +422,8 @@ export function explodeEntity(doc, e) {
     const out = [];
     const bp = blk.basePoint || { x: 0, y: 0 };
     const cols = Math.max(1, e.columnCount || 1), rows = Math.max(1, e.rowCount || 1);
+    if (cols * rows * bents.length > TESS_LIMITS.explode) return null; // Ü7: 32767 × 32767 MINSERT belleği tüketirdi; nesne olduğu gibi kalır
+    const pass = newTessPass();
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       const m = mul(translate(e.insertionPoint.x, e.insertionPoint.y), mul(rotate(e.rotation || 0), mul(translate(c * (e.columnSpacing || 0), r * (e.rowSpacing || 0)), mul(scale(xs, ys), translate(-bp.x, -bp.y)))));
       for (const be of bents) {
@@ -431,7 +434,7 @@ export function explodeEntity(doc, e) {
           // anno/annoscale: blok içindeki ek açıklamalı nesne görüntülendiği boyutta kalır — kâğıt boyutu commit'te modelden türetilir
           if (x._anno && typeof x._anno === 'object') { delete x._anno.paper; delete x._anno.k; }
         }
-        else { const prims = []; tess(be, { m, layer: null, color: null, blocks: doc.blocks, depth: 1, styles: doc.textStyles }, prims); parts = primsToEntities(prims); }
+        else { const prims = []; tess(be, { m, layer: null, color: null, blocks: doc.blocks, depth: 1, styles: doc.textStyles, pass }, prims); if (pass.truncated || out.length + prims.length > TESS_LIMITS.explode * 2) return null; parts = primsToEntities(prims); } // kesik açılımla değiştirme: veri kaybı
         for (const x of parts) {
           if (!x.layer || x.layer === '0') x.layer = e.layer;
           if (x.colorIndex === 0) x.colorIndex = e.colorIndex ?? 256;
@@ -447,8 +450,9 @@ export function explodeEntity(doc, e) {
     return out;
   }
   if (['DIMENSION', 'MTEXT', 'HATCH', 'MULTILEADER', 'MLEADER', 'LEADER', 'ACAD_TABLE', 'SPLINE', 'ELLIPSE', 'MLINE', 'ARC_DIMENSION'].includes(e.type)) {
-    const prims = [];
-    tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles }, prims); // MTEXT genişlik/eğiklik stilden
+    const prims = [], pass = newTessPass();
+    tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles, pass }, prims); // MTEXT genişlik/eğiklik stilden
+    if (pass.truncated) return null; // Ü7: kesik açılımla değiştirilmez
     return primsToEntities(prims);
   }
   return null;
