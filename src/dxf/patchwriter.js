@@ -62,9 +62,14 @@ export function takeSnapshot(doc) {
   for (const [k, e] of stateKeys(doc)) ents.set(k, contentHash(e));
   const blocks = new Map();
   for (const [name, b] of doc?.blocks || []) if (!SPACE_RE.test(name)) blocks.set(up(name), blockSig(b));
-  const layers = new Map();
-  for (const L of doc?.layers?.values?.() || []) layers.set(up(L.name), layerState(L));
-  return { ents, blocks, layers, layouts: layoutSig(doc), hdr: { units: doc?.units, ltscale: doc?.ltscale, psltscale: doc?.psltscale } };
+  const layers = new Map(), luid = new Map();
+  for (const L of doc?.layers?.values?.() || []) { layers.set(up(L.name), layerState(L)); if (L.uid) luid.set(L.uid, up(L.name)); }
+  // VoltCAD'in kendi modeliyle düzenlediği tablo/sözlük verisi: yazı stilleri, çizgi tipleri, katman durumları (kayıt bazında fark için)
+  const styles = new Map(), ltypes = new Map(), lstates = new Map();
+  for (const [k, st] of doc?.textStyles || []) styles.set(up(k), contentHash(st));
+  for (const [k, def] of doc?.ltypes || []) ltypes.set(up(k), contentHash(def));
+  if (doc?.layerStates instanceof Map) for (const [k, s] of doc.layerStates) lstates.set(k, contentHash(s));
+  return { ents, blocks, layers, luid, styles, ltypes, lstates, layouts: layoutSig(doc), hdr: { units: doc?.units, ltscale: doc?.ltscale, psltscale: doc?.psltscale } };
 }
 
 /** Bu yazımda yama yolu denenecek mi */
@@ -182,7 +187,9 @@ function patchCore(doc, P, ctx) {
   const cur = stateKeys(doc);
   const tpl = templateHandles();
   const stats = { kept: 0, foreign: 0, changed: 0, added: 0, deleted: 0, notWritten: 0, vpChanged: 0, layersPatched: 0, layersAdded: 0, layersDropped: 0,
-    blocksDropped: 0, objAdded: 0, objReplaced: 0, objDropped: 0, tabAdded: 0, uidAdded: 0, hdr: 0, handlesNew: 0 };
+    blocksDropped: 0, objAdded: 0, objReplaced: 0, objDropped: 0, tabAdded: 0, uidAdded: 0, hdr: 0, handlesNew: 0,
+    layersRenamed: 0, tabPatched: 0, tabDropped: 0, tabNotWritten: 0, symKept: 0, lsChanged: 0 };
+  const keptSymbols = []; // silinmek istenen ama korunan kaynak kayıtlarının başvurduğu semboller: 'LAYER:AD' …
 
   // ---------- kaynak yapısı
   const sT = sourceTables(S), fT = sourceTables(F);
@@ -232,17 +239,15 @@ function patchCore(doc, P, ctx) {
     if (!fg.has(g.key)) fg.set(g.key, g);
   }
 
-  // ---------- silinen bloklar
+  // ---------- silinen bloklar (aday): korunan kaynak kayıtları başvurmuyorsa varlık döngüsünden sonra çıkarılır
   const curBlocks = new Set([...(doc.blocks?.keys?.() || [])].map(up));
-  const droppedBlocks = new Set();
+  const droppedBlocks = new Set(); // çıkarılan ya da çıkarılmak üzere olan (içerikleri varlık döngüsünde işlenmez)
+  const blockCand = [];
   for (const b of sB) {
     const nu = up(b.name);
     if (SPACE_RE.test(b.name) || !snap.blocks.has(nu) || curBlocks.has(nu)) continue;
-    for (let i = b.begin; i <= b.end; i++) dropRec(i);
-    const bri = sTab.get('BLOCK_RECORD')?.byName.get(nu);
-    if (bri != null) { dropRec(bri); tabDelta.set('BLOCK_RECORD', (tabDelta.get('BLOCK_RECORD') || 0) - 1); }
+    blockCand.push(b);
     droppedBlocks.add(b);
-    stats.blocksDropped++;
   }
   // blok taban noktası değişti → BLOCK kaydının 10/20/30 grupları
   for (const b of sB) {
@@ -292,6 +297,44 @@ function patchCore(doc, P, ctx) {
     }
   }
 
+  // ---------- kaynakta kalan kayıtların sembol başvuruları (silinen katman/blok/stil/çizgi tipi hâlâ kullanılıyor mu)
+  // ad (8 katman, 6 çizgi tipi, 7 yazı stili, INSERT/DIMENSION 2 blok) ve tutamaç (330 sahip/reaktör dışı işaretçiler) başvuruları;
+  // VoltCAD'in yeniden ürettiği VOLTCAD_* kök sözlük ağaçları sayılmaz.
+  const refs = buildRefs(S);
+  const refAlive = (list, skip) => (list || []).some((i) => !drop.has(i) && !repl.has(i) && !(skip && skip(i)));
+  const referenced = (table, name, h, skip = null) => refAlive(refs.name.get(table + '|' + up(name)), skip) || (h ? refAlive(refs.h.get(h), skip) : false);
+  for (const b of blockCand) {
+    const nu = up(b.name);
+    const bri = sTab.get('BLOCK_RECORD')?.byName.get(nu);
+    const inBlock = (i) => (i >= b.begin && i <= b.end) || i === bri;
+    if (referenced('BLOCK', b.name, bri != null ? S.recs[bri].h : null, inBlock)) {
+      droppedBlocks.delete(b); stats.symKept++; keptSymbols.push('BLOCK:' + b.name); // kaynak blok aynen kalır
+      continue;
+    }
+    for (let i = b.begin; i <= b.end; i++) dropRec(i);
+    if (bri != null) { dropRec(bri); tabDelta.set('BLOCK_RECORD', (tabDelta.get('BLOCK_RECORD') || 0) - 1); }
+    stats.blocksDropped++;
+  }
+  /** Silinmek istenen sembol tablosu kaydı: başvuran korunan kayıt varsa kalır (rapor), yoksa çıkarılır */
+  const dropSymbol = (table, si, name) => {
+    if (referenced(table, name, S.recs[si].h)) { stats.symKept++; keptSymbols.push(table + ':' + name); return false; }
+    dropRec(si); tabDelta.set(table, (tabDelta.get(table) || 0) - 1);
+    return true;
+  };
+
+  // ---------- katman adı değişikliği (UID ile): kaynak kayıt yerinde yeniden adlandırılır (tutamaç, XDATA, uzantı sözlüğü kalır)
+  const sLayer = sTab.get('LAYER'), fLayer = fTab.get('LAYER');
+  const curLayers = new Map();
+  for (const L of doc.layers?.values?.() || []) curLayers.set(up(L.name), L);
+  const layerRenames = new Map(); // yeni AD → {si, old}
+  for (const [nu, L] of curLayers) {
+    if (snap.layers.has(nu) || sLayer?.byName.has(nu) || !L.uid) continue;
+    const old = snap.luid?.get(L.uid);
+    const si = old != null ? sLayer?.byName.get(old) : null;
+    if (si == null || curLayers.has(old) || old === '0') continue;
+    layerRenames.set(nu, { si, old });
+  }
+
   // ---------- tutamaç eşlemesi (taze → çıktı)
   const M = new Map();
   const usedOut = new Set(S.byHandle.keys());
@@ -311,7 +354,7 @@ function patchCore(doc, P, ctx) {
     setM(F.recs[ft.head].h, S.recs[st.head].h);
     for (const fi of ft.recs) {
       const nm = up(recVal(F, F.recs[fi], 2));
-      const si = nm ? st.byName.get(nm) : null;
+      const si = nm ? st.byName.get(nm) ?? (ft.name === 'LAYER' ? layerRenames.get(nm)?.si : null) : null;
       if (si == null || drop.has(si)) continue;
       setM(F.recs[fi].h, S.recs[si].h);
       align(fi, si);
@@ -415,10 +458,26 @@ function patchCore(doc, P, ctx) {
   }
 
   // ---------- katmanlar (belge durumu)
-  const sLayer = sTab.get('LAYER'), fLayer = fTab.get('LAYER');
-  const curLayers = new Map();
-  for (const L of doc.layers?.values?.() || []) curLayers.set(up(L.name), L);
+  const ltNeed = []; // yamalanan katmanların kaynakta olmayabilecek çizgi tipleri (kapanışta LTYPE kaydı çekilir)
+  const renamedOld = new Set();
   for (const [nu, L] of curLayers) {
+    const rn = layerRenames.get(nu);
+    if (rn) {
+      const r = S.recs[rn.si];
+      for (let k = r.s + 1; k < r.e; k++) if (S.code[k] === 2) { pe.set(k, { to: k + 1, pairs: [[S.cl[k], L.name]] }); break; }
+      // kaynakta kalan kayıtlar (VoltCAD'in yüklemediği varlıklar, $CLAYER …) yeni adı izler
+      for (const i of refs.name.get('LAYER|' + rn.old) || []) {
+        if (drop.has(i) || repl.has(i)) continue;
+        const ri = S.recs[i];
+        for (let k = ri.s + 1; k < ri.e; k++) if (S.code[k] === 8 && up(S.vl[k]) === rn.old && !pe.has(k)) pe.set(k, { to: k + 1, pairs: [[S.cl[k], L.name]] });
+      }
+      renamedOld.add(rn.old);
+      const was = snap.layers.get(rn.old), now = layerState(L);
+      patchLayer(S, rn.si, was, now, pe);
+      if (was.lt !== now.lt) ltNeed.push(now.lt);
+      stats.layersRenamed++;
+      continue;
+    }
     const was = snap.layers.get(nu);
     const si = sLayer?.byName.get(nu);
     if (!was || si == null) {
@@ -427,12 +486,82 @@ function patchCore(doc, P, ctx) {
       if (fi != null) { seeds.push([fi, 'tab']); stats.layersAdded++; }
       continue;
     }
-    if (patchLayer(S, si, was, layerState(L), pe)) stats.layersPatched++;
+    const now = layerState(L);
+    if (patchLayer(S, si, was, now, pe)) stats.layersPatched++;
+    if (was.lt !== now.lt) ltNeed.push(now.lt);
   }
   for (const nu of snap.layers.keys()) {
-    if (curLayers.has(nu) || nu === '0') continue;
+    if (curLayers.has(nu) || nu === '0' || renamedOld.has(nu)) continue;
     const si = sLayer?.byName.get(nu);
-    if (si != null) { dropRec(si); tabDelta.set('LAYER', (tabDelta.get('LAYER') || 0) - 1); stats.layersDropped++; }
+    if (si != null && dropSymbol('LAYER', si, nu)) stats.layersDropped++;
+  }
+
+  // ---------- yazı stilleri ve çizgi tipleri (belge durumu): değişen kayıt yerinde yenilenir, yeni kayıt eklenir, silinen çıkarılır
+  const tabRepl = new Map(); // kaynak tablo kaydı → taze kayıt (kaynak tutamaç, 102 grupları ve XDATA korunur)
+  const tableDiff = (table, cur, was, protect) => {
+    const st = sTab.get(table), ft = fTab.get(table);
+    if (!st || !was) return;
+    for (const [k, v] of cur || []) {
+      const nu = up(k), si = st.byName.get(nu), fi = ft?.byName.get(nu);
+      if (si == null) { if (!was.has(nu) && fi != null && table === 'STYLE') seeds.push([fi, 'tab']); continue; } // yeni stil (kullanılmasa da)
+      if (!was.has(nu) || was.get(nu) === contentHash(v) || drop.has(si)) continue;
+      if (fi == null) { stats.tabNotWritten++; continue; } // yazıcı kaydı üretmedi (ör. kullanılmayan çizgi tipi): kaynak korunur, raporlanır
+      tabRepl.set(si, fi); stats.tabPatched++;
+    }
+    const curU = new Set([...(cur?.keys?.() || [])].map(up));
+    for (const nu of was.keys()) {
+      if (curU.has(nu) || protect.has(nu)) continue;
+      const si = st.byName.get(nu);
+      if (si != null && !drop.has(si) && dropSymbol(table, si, nu)) stats.tabDropped++;
+    }
+  };
+  tableDiff('STYLE', doc.textStyles, snap.styles, new Set(['STANDARD']));
+  tableDiff('LTYPE', doc.ltypes, snap.ltypes, new Set(['BYLAYER', 'BYBLOCK', 'CONTINUOUS']));
+
+  // ---------- katman durumları (LAYER tablo başlığının uzantı sözlüğü → ACAD_LAYERSTATES): durum bazında fark
+  const deferred = []; // eşleme (mapH) hazır olunca yapılacak kaynak düzenlemeleri
+  const replImports = []; // yerinde yenilenen nesnelerin taze kayıtları (kapanış için)
+  if (snap.lstates) {
+    const curS = doc.layerStates instanceof Map ? doc.layerStates : new Map();
+    const stHash = new Map([...curS].map(([k, v]) => [k, contentHash(v)]));
+    const lsChanged = stHash.size !== snap.lstates.size || [...stHash].some(([k, v]) => snap.lstates.get(k) !== v);
+    if (lsChanged && sLayer && fLayer) {
+      stats.lsChanged++;
+      const sHeadI = sLayer.head, fHeadI = fLayer.head;
+      const sXd = xdictOf(S, sHeadI), fXd = xdictOf(F, fHeadI);
+      const keyOf = (k) => foldName(decU(k));
+      const lsdOf = (D, xd) => { const i = xd ? D.byHandle.get(xd) : null; if (i == null || !DICT_TYPES.has(D.recs[i].type)) return null; const e = dictEntries(D, D.recs[i]).find((x) => up(x.key) === 'ACAD_LAYERSTATES'); return e?.h && D.byHandle.has(e.h) ? e.h : null; };
+      const sLsd = lsdOf(S, sXd), fLsd = lsdOf(F, fXd);
+      const sXdI = sXd ? S.byHandle.get(sXd) : null;
+      if (sLsd) { // kaynakta durum sözlüğü var: durum bazında
+        const sLsdI = S.byHandle.get(sLsd);
+        const sEnt = new Map(dictEntries(S, S.recs[sLsdI]).map((e) => [keyOf(e.key), e]));
+        const fEnt = fLsd ? dictEntries(F, F.recs[F.byHandle.get(fLsd)]) : [];
+        if (fXd && sXdI != null) setM(fXd, sXd);
+        if (fLsd) setM(fLsd, sLsd);
+        for (const fe of fEnt) {
+          const k = keyOf(fe.key), se = sEnt.get(k);
+          const fci = fe.h != null ? F.byHandle.get(fe.h) : null;
+          if (fci == null) continue;
+          const sci = se?.h != null ? S.byHandle.get(se.h) : null;
+          if (sci == null) { for (const i of subtree(F, fe.h)) seeds.push([i, 'obj']); continue; } // yeni durum
+          if (snap.lstates.get(k) === stHash.get(k)) { setM(fe.h, se.h); continue; } // değişmeyen durum: kaynak kaydı aynen
+          objRepl.set(sci, fci); setM(fe.h, se.h); replImports.push(fci); stats.objReplaced++;
+        }
+        for (const [k, se] of sEnt) { // silinen durum (yüklenmişti, artık yok)
+          if (!snap.lstates.has(k) || stHash.has(k) || se.h == null) continue;
+          for (const i of subtree(S, se.h)) dropRec(i);
+        }
+      } else if (fLsd) { // kaynakta durum sözlüğü yok: taze ağaç eklenir
+        if (sXdI != null && DICT_TYPES.has(S.recs[sXdI].type)) { setM(fXd, sXd); for (const i of subtree(F, fLsd)) seeds.push([i, 'obj']); }
+        else if (!sXd && fXd) {
+          for (const i of subtree(F, fXd)) seeds.push([i, 'obj']);
+          const r = S.recs[sHeadI];
+          let k5 = -1; for (let k = r.s + 1; k < r.e; k++) if (S.code[k] === 5) { k5 = k; break; }
+          if (k5 >= 0) deferred.push(() => peInsertAfter(pe, S, k5, [[102, '{ACAD_XDICTIONARY'], [360, mapH(fXd)], [102, '}']]));
+        } else stats.tabNotWritten++; // kaynak başlığın uzantı sözlüğü okunamadı: durumlar yazılamadı (rapor)
+      }
+    }
   }
 
   // ---------- değişen / yeni varlık grupları
@@ -454,6 +583,7 @@ function patchCore(doc, P, ctx) {
   const queue = [];
   const importRec = (fi, place) => { if (imported.has(fi)) return; imported.add(fi); placeOf.set(fi, place); queue.push(fi); };
   for (const { f } of repl.values()) for (const fi of f.recs) importRec(fi, 'ent');
+  for (const fi of [...tabRepl.values(), ...replImports]) importRec(fi, 'repl'); // yerinde yazılır; işaretçileri kapanışa girer
   for (const g of markOrder) {
     if (g.used) continue;
     const end = containerEnd(g.m);
@@ -479,6 +609,7 @@ function patchCore(doc, P, ctx) {
     const nu = up(name);
     if (!nu || nu === 'BYLAYER' || nu === 'BYBLOCK') return;
     if (table === 'BLOCK_RECORD') { importBlock(up(renameOf(String(name).trim()))); return; }
+    if (table === 'LAYER' && layerRenames.has(nu)) return; // kaynak kayıt yerinde yeniden adlandırıldı
     const st = sTab.get(table);
     if (st?.byName.has(nu) && !drop.has(st.byName.get(nu))) return;
     const fi = fTab.get(table)?.byName.get(nu);
@@ -515,8 +646,10 @@ function patchCore(doc, P, ctx) {
       }
     }
   };
+  for (const lt of ltNeed) nameRef('LTYPE', lt || 'CONTINUOUS'); // katmana kaynakta olmayan çizgi tipi verildi → LTYPE kaydı eklenir
   closure();
-  const modified = () => stats.changed + stats.added + stats.deleted + stats.layersPatched + stats.layersAdded + stats.layersDropped + stats.blocksDropped + stats.objReplaced > 0
+  const modified = () => stats.changed + stats.added + stats.deleted + stats.layersPatched + stats.layersAdded + stats.layersDropped + stats.blocksDropped + stats.objReplaced
+    + stats.layersRenamed + stats.tabPatched + stats.tabDropped + stats.lsChanged > 0
     || [...imported].some((i) => placeOf.get(i) === 'obj');
   if ((uidNod || uidRepl) && modified()) { for (const fi of uidNod || uidRepl()) importRec(fi, 'obj'); closure(); }
 
@@ -552,12 +685,18 @@ function patchCore(doc, P, ctx) {
   }
 
   // ---------- OBJECTS temizliği: silinen nesnelerin sahip olduğu nesneler, sözlük girdileri, grup üyeliği
-  for (let changed = true; changed;) {
-    changed = false;
-    for (let i = sObj.a + 1; i < sObj.b; i++) {
-      const r = S.recs[i];
-      if (drop.has(i) || !r.own || !deleted.has(r.own)) continue;
-      dropRec(i); stats.objDropped++; changed = true;
+  // (sahip → çocuk eşlemesi bir kez kurulur, silinen tutamaçlardan tek geçişte yürünür: kayıt sırası ne olursa olsun doğrusal)
+  {
+    const kids = new Map();
+    for (let i = sObj.a + 1; i < sObj.b; i++) { const o = S.recs[i].own; if (o) { if (!kids.has(o)) kids.set(o, []); kids.get(o).push(i); } }
+    const stack = [...deleted], seen = new Set(stack);
+    while (stack.length) {
+      for (const i of kids.get(stack.pop()) || []) {
+        const h = S.recs[i].h;
+        if (drop.has(i)) continue;
+        dropRec(i); stats.objDropped++;
+        if (h && !seen.has(h)) { seen.add(h); stack.push(h); }
+      }
     }
   }
   const gone = (h) => h && deleted.has(h) && !replacedRoots.has(h);
@@ -629,6 +768,15 @@ function patchCore(doc, P, ctx) {
     if (norm(F, fi, true) === norm(S, si, false)) continue;
     objRepl.set(si, fi);
     stats.objReplaced++;
+  }
+  for (const fn of deferred) fn();
+  // korunan pafta pencerelerinin donmuş katman listesinden (341) silinen katmanlar çıkarılır
+  if (deleted.size) {
+    for (let i = 0; i < S.recs.length; i++) {
+      const r = S.recs[i];
+      if (r.type !== 'VIEWPORT' || drop.has(i) || repl.has(i)) continue;
+      for (let k = r.s + 1; k < r.e; k++) if (S.code[k] === 341 && gone(normH(S.vl[k])) && !pe.has(k)) pe.set(k, { to: k + 1, pairs: [] });
+    }
   }
 
   // ---------- içe alınan nesnenin sahibi kaynakta korunan bir sözlükse o sözlüğe girdi eklenir (ör. yeni grup, VOLTCAD_* verisi)
@@ -716,6 +864,27 @@ function patchCore(doc, P, ctx) {
     return o;
   };
   const hasGroup = (fi, name) => { const r = F.recs[fi]; for (let k = r.s + 1; k < r.e; k++) { if (F.code[k] === 100) break; if (F.code[k] === 102 && F.vl[k].trim() === name) return true; } return false; };
+  /** Yerinde yenilenen tablo kaydı: taze içerik + kaynağın 102 grupları ve tazede olmayan uygulamaların XDATA'sı */
+  const tableReplPairs = (si, fi) => {
+    const pairs = freshPairs(fi);
+    const extra = [];
+    for (const name of ['{ACAD_XDICTIONARY', '{ACAD_REACTORS']) {
+      if (hasGroup(fi, name)) continue;
+      let on = false;
+      for (const p of appGroups(si)) { const v = String(p[1]).trim(); if (v === name) on = true; if (on) extra.push(p); if (on && v === '}') on = false; }
+    }
+    if (extra.length) { const at = pairs.findIndex((p) => p[0] === 5); pairs.splice(at >= 0 ? at + 1 : 1, 0, ...extra); }
+    const fApps = new Set(pairs.filter((p) => p[0] === 1001).map((p) => up(p[1])));
+    const sr = S.recs[si];
+    const fontChanged = sr.type === 'STYLE' && up(recVal(S, sr, 3)) !== up(recVal(F, F.recs[fi], 3));
+    let app = null;
+    for (let k = sr.s + 1; k < sr.e; k++) {
+      if (S.code[k] === 1001) app = up(S.vl[k]);
+      // TrueType ailesi (ACAD XDATA) yazı tipi değişince eskir: atılır
+      if (app && !fApps.has(app) && !(fontChanged && app === 'ACAD')) pairs.push([S.cl[k], S.vl[k]]);
+    }
+    return pairs;
+  };
   const byPlace = (place) => [...imported].filter((i) => placeOf.get(i) === place).sort((a, b) => a - b);
   const tabImports = new Map();
   for (const fi of byPlace('tab')) { const t = fTabOf.get(fi); if (!tabImports.has(t)) tabImports.set(t, []); tabImports.get(t).push(fi); }
@@ -754,6 +923,8 @@ function patchCore(doc, P, ctx) {
     if (drop.has(i)) continue;
     const orp = objRepl.get(i);
     if (orp != null) { M.set(F.recs[orp].h, S.recs[i].h); emitFreshRec(orp); continue; }
+    const trp = tabRepl.get(i);
+    if (trp != null) { emitFresh(tableReplPairs(i, trp)); continue; }
     emitSrcRec(i);
   }
   // $HANDSEED: korunan ve yeni tutamaçların üstünde
@@ -761,7 +932,7 @@ function patchCore(doc, P, ctx) {
   for (const h of usedOut) { const v = parseInt(h, 16); if (v > maxOut && v < 2 ** 52) maxOut = v; }
   const newSeed = Math.max(S.handseed || 0, maxOut + 1);
   if (seedLine >= 0 && newSeed !== S.handseed) out[seedLine] = newSeed.toString(16).toUpperCase();
-  lastPatchReport = { mode: 'patch', version: S.acadver, ...stats, objAdded: byPlace('obj').length, modified: isMod };
+  lastPatchReport = { mode: 'patch', version: S.acadver, ...stats, objAdded: byPlace('obj').length, modified: isMod, keptSymbols };
   return out.join(S.eol) + S.eol;
 }
 
@@ -812,11 +983,76 @@ function patchLayer(S, si, was, now, pe) {
     if (colorChanged) aci = nearestAci(hex);
     const pairs = [[k62 >= 0 ? S.cl[k62] : ' 62', String(now.off ? -aci : aci)]];
     if (colorChanged && ACI[aci].toLowerCase() !== String(hex).toLowerCase()) { const [rr, gg, bb] = hexToRgb(hex); pairs.push([420, String((rr << 16) | (gg << 8) | bb)]); }
-    if (k62 >= 0) pe.set(k62, { to: k62 + 1, pairs }); else if (k70 >= 0 && !pe.has(k70)) pe.set(k70, { to: k70 + 1, pairs: [[S.cl[k70], S.vl[k70]], ...pairs] });
+    if (k62 >= 0) pe.set(k62, { to: k62 + 1, pairs }); else if (k70 >= 0) peInsertAfter(pe, S, k70, pairs);
     if (colorChanged && k420 >= 0) pe.set(k420, { to: k420 + 1, pairs: [] });
     changed = true;
   }
-  if (was.lt !== now.lt && k6 >= 0) set(k6, ltName(now.lt || 'CONTINUOUS'));
-  if (was.lw !== now.lw) { if (k370 >= 0) set(k370, String(now.lw != null ? now.lw : -3)); }
+  // kaynakta grup yoksa (isteğe bağlı) bayrak grubunun ardına eklenir
+  const anchor = () => (k62 >= 0 ? k62 : k70);
+  if (was.lt !== now.lt) {
+    const v = ltName(now.lt || 'CONTINUOUS');
+    if (k6 >= 0) set(k6, v); else if (anchor() >= 0) { peInsertAfter(pe, S, anchor(), [[6, v]]); changed = true; }
+  }
+  if (was.lw !== now.lw) {
+    const v = String(now.lw != null ? now.lw : -3);
+    if (k370 >= 0) set(k370, v); else if (anchor() >= 0) { peInsertAfter(pe, S, anchor(), [[370, v]]); changed = true; }
+  }
   return changed;
+}
+
+/** Kaynak çiftinin ardına çift ekler (aynı çiftteki önceki düzenlemeyle birleşir) */
+function peInsertAfter(pe, S, k, pairs) {
+  const ed = pe.get(k);
+  if (ed) ed.pairs.push(...pairs);
+  else pe.set(k, { to: k + 1, pairs: [[S.cl[k], S.vl[k]], ...pairs] });
+}
+
+/** Kaydın uzantı sözlüğü tutamacı (102 {ACAD_XDICTIONARY → 360) */
+function xdictOf(D, i) {
+  const r = D.recs[i];
+  let on = false;
+  for (let k = r.s + 1; k < r.e; k++) {
+    const c = D.code[k];
+    if (c === 102) { on = D.vl[k].trim() === '{ACAD_XDICTIONARY'; continue; }
+    if (on && c === 360) return normH(D.vl[k]);
+  }
+  return null;
+}
+const decU = (s) => String(s ?? '').replace(/\\U\+([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+/** Katman durumu anahtarı (src/layerstates.js fold ile aynı) */
+const foldName = (s) => String(s ?? '').trim().toUpperCase().replace(/İ/g, 'I');
+
+const TEXT_TYPES = /^(TEXT|MTEXT|ATTDEF|ATTRIB)$/;
+/**
+ * Kaynak kayıtların sembol başvuruları: {name: Map('TABLO|AD' → [kayıt]), h: Map(tutamaç → [kayıt])}.
+ * Ad: 8 → LAYER, 6 → LTYPE, 7 (yazı türleri) → STYLE, INSERT/DIMENSION 2 → BLOCK; başlıkta $CLAYER/$CELTYPE/$TEXTSTYLE.
+ * Tutamaç: 330 (sahip/reaktör) ve pafta penceresinin donmuş katman listesi (341) dışındaki işaretçiler.
+ * VoltCAD'in her kayıtta yeniden ürettiği VOLTCAD_* kök sözlük ağaçları sayılmaz.
+ */
+function buildRefs(S) {
+  const name = new Map(), h = new Map();
+  const add = (m, k, i) => { let l = m.get(k); if (!l) m.set(k, (l = [])); if (l[l.length - 1] !== i) l.push(i); };
+  const skip = new Set();
+  const nod = nodIndex(S);
+  if (nod >= 0) {
+    for (const e of dictEntries(S, S.recs[nod])) if (/^VOLTCAD/i.test(e.key) && e.h) for (const i of subtree(S, e.h)) skip.add(i);
+  }
+  const hdr = sectionOf(S, 'HEADER');
+  for (let i = 0; i < S.recs.length; i++) {
+    if (skip.has(i)) continue;
+    const r = S.recs[i];
+    const isHdr = hdr && i === hdr.a;
+    if (r.type === 'SECTION' && !isHdr) continue;
+    const ent = r.sec === 'ENTITIES' || r.sec === 'BLOCKS';
+    for (let k = r.s + 1; k < r.e; k++) {
+      const c = S.code[k];
+      if (c >= 1000) break; // XDATA
+      if (c === 8 && (ent || isHdr || r.sec === 'OBJECTS')) add(name, 'LAYER|' + up(S.vl[k]), i);
+      else if (c === 6 && r.type !== 'BLOCK' && (ent || isHdr || r.type === 'LAYER')) add(name, 'LTYPE|' + up(S.vl[k]), i);
+      else if (c === 7 && (isHdr || TEXT_TYPES.test(r.type))) add(name, 'STYLE|' + up(S.vl[k]), i);
+      else if (c === 2 && (r.type === 'INSERT' || r.type === 'DIMENSION')) add(name, 'BLOCK|' + up(S.vl[k]), i);
+      else if (!isHdr && c !== 330 && !(c === 341 && r.type === 'VIEWPORT') && isPointerCode(c)) { const v = normH(S.vl[k]); if (v && v !== r.h) add(h, v, i); }
+    }
+  }
+  return { name, h };
 }
