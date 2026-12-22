@@ -3,14 +3,16 @@
 // Kullanım:
 //   node tools/build-legal.mjs              src/legal/texts.generated.js ve public/legal/**.html dosyalarını yeniden üretir
 //   node tools/build-legal.mjs --check      üretilen dosyalar güncel değilse çıkış kodu 1 (metin değişti ama üretilmedi)
-//   node tools/build-legal.mjs --release    canlı satışa hazır değilse çıkış kodu 1: taslak durum ya da doldurulmamış
-//                                           şirket bilgisi ([DOLDURULACAK: …]). Yayın / ödeme canlıya alma kapısı.
+//   node tools/build-legal.mjs --release    canlı satışa hazır değilse çıkış kodu 1: taslak durum, doldurulmamış şirket bilgisi
+//                                           ([DOLDURULACAK: …]), açık [AVUKAT: …] kararı, kalmış TASLAK uyarısı ya da
+//                                           YYYY-AA-GG olmayan yürürlük tarihi. Yayın / ödeme canlıya alma kapısı.
 //   --root=<dizin>                          başka kök (sınama fikstürleri)
 //
 // Girdi: docs/legal/<dil>/<kimlik>.md (ön bilgi: id, title, version, status, kind, requires, effective, order) ve
 //        docs/legal/sirket.json ({{sirket.*}}, {{hizmet.*}} değerleri). {{siparis.*}} alanları sipariş anında doldurulur.
 // Çıktı: src/legal/texts.generated.js — uygulama içi gösterim (masaüstü + web); public/legal/ — web görüntüleyici ve web
-//        sitesi için betiksiz, sıkı CSP'li statik sayfalar (Türkçe kökte, İngilizce en/ altında).
+//        sitesi için betiksiz, sıkı CSP'li statik sayfalar (Türkçe kökte, İngilizce en/ altında);
+//        src/legal/cookie-policy.generated.js — açılışta gereken tek değer (çerez politikası sürümü), metinler tembel kalır.
 // Belirlenimci: dosyalar kod noktası sırasıyla okunur, tarih/saat yazılmaz; aynı girdi → aynı bayt.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,6 +25,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_ROOT = path.resolve(HERE, '..');
 export const SRC_REL = 'docs/legal';
 export const OUT_JS = 'src/legal/texts.generated.js';
+export const OUT_COOKIE_JS = 'src/legal/cookie-policy.generated.js';
 export const OUT_HTML = 'public/legal';
 export const LANGS = ['tr', 'en'];
 
@@ -60,6 +63,25 @@ export function jsModule(docs) {
   return '// OTOMATİK ÜRETİLDİ — elle düzenlemeyin. Kaynak: docs/legal/ · Üretici: node tools/build-legal.mjs\n'
     + '// Metinler TASLAKTIR (avukat onayı gerekli); readiness() canlı satışa hazırlığı denetler.\n'
     + 'export const LEGAL_DOCS = ' + JSON.stringify(docs, null, 1) + ';\n';
+}
+
+/** Çerez politikası sürümü ayrı küçük modülde: cookieAllowed() metin paketi yüklenmeden, eşzamanlı ve doğru yanıt verir */
+export function cookieModule(docs) {
+  const d = docs.find((x) => x.id === 'cerez-politikasi' && x.lang === 'tr');
+  return '// OTOMATİK ÜRETİLDİ — elle düzenlemeyin. Kaynak: docs/legal/tr/cerez-politikasi.md · Üretici: node tools/build-legal.mjs\n'
+    + 'export const COOKIE_POLICY_VERSION = ' + JSON.stringify(d ? d.version : null) + ';\n';
+}
+
+/** --release çıktısında bir hazırlık sorununun açıklaması */
+export function issueText(i) {
+  switch (i.kind) {
+    case 'draft': return 'durum taslak (avukat onayı gerekli)';
+    case 'missing': return 'doldurulmamış alan ' + i.key;
+    case 'open': return 'açık karar / çözülmemiş yer tutucu: ' + i.key;
+    case 'draftNotice': return 'durum yürürlükte ama metinde TASLAK uyarısı kalmış';
+    case 'effective': return `yürürlük tarihi YYYY-AA-GG değil: ${i.key || '(boş)'}`;
+    default: return i.kind;
+  }
 }
 
 const UI = {
@@ -114,7 +136,7 @@ function indexPage(lang, docs) {
 
 /** Üretilecek dosyalar: {göreli yol: içerik} */
 export function outputs(docs) {
-  const out = { [OUT_JS]: jsModule(docs) };
+  const out = { [OUT_JS]: jsModule(docs), [OUT_COOKIE_JS]: cookieModule(docs) };
   for (const lang of LANGS) {
     const list = pickDocs(docs.filter((d) => d.lang === lang), lang);
     if (!list.length) continue;
@@ -132,7 +154,7 @@ export function run(argv = process.argv.slice(2)) {
   if (argv.includes('--release')) {
     const r = readiness(docs);
     if (!r.ok) {
-      for (const i of r.issues) console.error(`${i.lang}/${i.id}: ${i.kind === 'draft' ? 'durum taslak (avukat onayı gerekli)' : 'doldurulmamış alan ' + i.key}`);
+      for (const i of r.issues) console.error(`${i.lang}/${i.id}: ${issueText(i)}`);
       console.error(`Yasal metinler canlı satışa hazır değil (${r.issues.length} sorun).`);
       return 1;
     }
@@ -156,7 +178,7 @@ export function run(argv = process.argv.slice(2)) {
     fs.writeFileSync(p, txt);
   }
   const r = readiness(docs);
-  console.log(`${docs.length} belge üretildi (${Object.keys(out).length} dosya). Canlı satışa hazırlık: ${r.ok ? 'hazır' : r.issues.length + ' sorun (taslak / eksik alan)'}.`);
+  console.log(`${docs.length} belge üretildi (${Object.keys(out).length} dosya). Canlı satışa hazırlık: ${r.ok ? 'hazır' : r.issues.length + ' sorun (ayrıntı: --release)'}.`);
   return 0;
 }
 
