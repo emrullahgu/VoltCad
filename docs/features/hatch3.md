@@ -1,0 +1,58 @@
+# Tarama 3 (Ü4.7): canlı önizleme, desen kütüphanesi ve paleti, çizim sırası, paftada tarama, MATCHPROP
+
+Kod: `src/hatchlib.js` (saf: kütüphane desenleri, kategori, palet listesi, küçük resim parçaları, canlı önizleme parçaları, `.PAT` uyumluluk denetimi) · `src/draworder.js` (saf: çizim sırası) · `src/hatchpalette.js` (küçük resimli palet öğesi) · `src/ext/hatch3.js` (komutlar, TARA aracı, sistem değişkenleri) · `src/matchprop.js` (tarama özellikleri) · testler `tests/hatch3.test.js`. Önceki adım: [hatch2](hatch2.md).
+
+## Komutlar
+| Komut (AutoCAD) | Türkçe takma ad | İş |
+|---|---|---|
+| **H / BH / HATCH** | TARA | Sınır seçerken desen **canlı** çizilir. İmleç bir alanın içinde bekleyince o alanın önizlemesi kesikli çizgiyle gösterilir (HPQUICKPREVIEW). Pafta sekmesinde (kâğıt alanı) de çalışır |
+| **HPPALETTE** | TARAMAPALETI, DESENPALETI | Küçük resimli desen paleti: kategori (ANSI, ISO, Genel, VoltCAD, Yüklenen), arama. Seçilen desen HPNAME olur; çift tık ya da **Seç ve tara** TARA'yı başlatır. Seçili taramalar varsa **Seçili taramalara uygula** (ölçek, açı, orijin, ilişki korunur) |
+| **DRAWORDER / DR** | CIZIMSIRASI | Nesnelerin üstüne (Ü / A), altına (AL / U), en üste (ÖN / F), en alta (AR / B; Enter). Geri alınabilir |
+| **TEXTTOFRONT** | METNIONE, YAZIONE | Yazı (M / T), ölçü (OL / D), gösterge (G / L) ya da hepsini (H / A; Enter) öne alır |
+| **HATCHTOBACK** | TARAMAARKA | Bütün taramaları en alta gönderir |
+
+### TARA istem seçenekleri (hatch2'ye ek)
+- **DE** desen adı (SOLID, _USER, ANSI31 …) · **PL** palet · **OL** ölçek · **AC** açı · **G** son seçilen sınırı geri al.
+- AS (ilişkili), AD (ada algılama) ve T (boşluk toleransı) eskisi gibi. Enter tarama iletişim kutusunu açar; kutu seçeneklerle ayarlanan değerlerle dolu gelir.
+- İletişim kutusunda **Palet…** düğmesi desenleri küçük resimlerle kutunun içinde açar (ikinci pencere açılmaz).
+
+### Canlı önizleme
+- Seçilen sınırlar (kapalı nesneler ve iç noktalar, adalarıyla) geçerli ayarlarla (HPNAME, HPSCALE, HPANG, kullanıcı tanımlı aralık, ada algılama, orijin) çizilir. Kesin tarama ile aynı alanlar (`fieldsFor`) ve aynı çizgi üreticisi kullanılır.
+- Ekranda 3 pikselden sık aileler atlanır; bütün aileler çok sıksa ya da parça bütçesi (25 000) aşılırsa alan renk tonuyla doldurulur. Dolu ve gradyan taramalar tonla gösterilir.
+- Hızlı önizleme imleç 350 ms bekleyince hesaplanır; imleç seçilmiş bir alanda ya da sınır nesnesinin üstündeyse hesaplanmaz.
+
+### Çizim sırası
+- Belgenin çizim sırası `doc.order` dizisidir. Sıra değişiklikleri tek geri alma adımıdır (`commit(label, [], {undo, redo})`); değişiklik yoksa adım açılmaz.
+- Araç çubuğundaki **Alta / Üste** düğmeleri de artık geri alınabilir.
+- **HPDRAWORDER** (yeni tarama): 0 Yok, 1 En alta, 2 En üste, 3 Sınırın arkasına (varsayılan, AutoCAD gibi), 4 Sınırın önüne. Sınır nesneleri: seçilen kapalı nesneler, ilişki kaydındaki nesneler ve iç nokta bölgesinin kenarına oturan nesneler. Tarama tek geri alma adımında doğru konuma eklenir; yinelemede de aynı konuma döner.
+
+### Paftada tarama
+Çekirdek, pafta sekmesinde TARA'yı reddediyordu. `hatch3` komut yönlendirmesi paftada bu aracı başlatır; tarama kâğıt alanı belgesine (`paperDoc`) yazılır. GRADIENT de aynı yoldan çalışır.
+
+### MATCHPROP (ÖZELLİK EŞLE) tarama ayarı
+- Aktarılanlar: desen adı, tür, ölçek, açı, desen çizgileri, çift tarama, gradyan alanları (ad, açı, kayma, renkler, ton).
+- **HPINHERIT** = 0 (varsayılan): hedefin desen orijini korunur; kaynağın desen çizgileri hedef orijinine göre yeniden kurulur. 1: kaynağın orijini de aktarılır.
+
+## Desen kütüphanesi
+- Yerleşik VoltCAD desenlerine (hatch2) ek 31 desen: **ANSI33–ANSI36, ANSI38**, **ISO02W100–ISO15W100**, **BRICK, CROSS, DASH, DOTS, EARTH, HEX, INSUL, NET3, SQUARE, TRIANG, AR-SAND, AR-CONC**.
+- Autodesk `acad.pat` / `acadiso.pat` içeriği kullanılmadı. Desenler geometrik tanımlardan üretilir: ISO 128-20 çizgi tiplerinin öğe dizileri (24 / 12 / 6 çizgi, 3 boşluk, 0,5 nokta; satır aralığı 5 mm), düzgün altıgen ve eşkenar üçgen döşeme, koşu bağı tuğla, sepet örgüsü, ANSI malzeme taramalarının sözlü tarifleri. Ad uyumluluğu için yaygın adlar kullanıldı; aralık ve kesik uzunlukları VoltCAD'e özgüdür. AR-SAND / AR-CONC sabit tohumlu sözde rastgele üretimdir.
+- 6'dan fazla kesik öğeli ISO satırları aynı doğruda evre kaydırmalı satırlara bölünür; dışa aktarılan `.PAT` eski AutoCAD sürümlerinde de okunur, görünüm değişmez.
+- Kütüphane desenleri DXF'te öntanımlı (76 = 1) yazılır; yüklenen `.PAT` desenleri özel (76 = 2).
+- PATSAVE, kullanıcı kütüphanesi boşken yerleşik + kütüphane desenlerini yazar.
+
+### `.PAT` uyumluluk denetimi (PATLOAD)
+Ayrıştırma hataları eskisi gibi. Ek uyarılar: desen adı 31 karakteri, başlık satırı 80 karakteri aşıyor; bir satırda 6'dan fazla kesik öğesi; aynı ad birden çok kez (son tanım geçerli); kesik döngüsü sıfır uzunlukta.
+
+## Sistem değişkenleri
+| Ad | Değer | Varsayılan |
+|---|---|---|
+| HPDRAWORDER | 0–4 (yukarıda) | 3 |
+| HPQUICKPREVIEW | 0 kapalı, 1 açık | 1 |
+| HPINHERIT | 0 hedef orijini, 1 kaynak orijini | 0 |
+
+## Bütünleştirme notları
+- `src/editor.js` dokunulmadı. TARA, `registerAction('hatch')` ile canlı önizlemeli araca geçer. Paftada TARA ve DRAWORDER yönlendirmesi `editor.run` sarmalayıcısıyla yapılır. Çekirdekte iki değişiklikten sonra sarmalayıcı kaldırılabilir: `'hatch'` pafta yasak listesinden, `'draworder'` `BUILTIN_RUN` ve `switch`'ten çıkarılmalı.
+- `src/main.js` içindeki `app.drawOrder` başlangıçta geri alınabilir sürümle değiştirilir.
+
+## Sınamalar
+`tests/hatch3.test.js`: kütüphanenin ayrıştırılması ve uyarısızlığı, HEX geometrisi (kenar boyu, köşede üç kenar), tuğla ve sepet örgüsü düzeni, ISO bölme denkliği, palet listesi ve küçük resim sınırları, önizleme (adalar, dolu, gradyan, aşırı sık), çizim sırası, TARA aracı akışı (seçenekler, HPDRAWORDER, tek geri alma), hızlı önizleme, DRAWORDER aracı, komut yönlendirmesi, desen uygulama, MATCHPROP orijin davranışı, inceleme modu sınıfları.

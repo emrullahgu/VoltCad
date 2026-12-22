@@ -1,0 +1,60 @@
+{
+  "Kütüphane (ANSI / ISO / genel)": "Library (ANSI / ISO / general)",
+  "Desenleri küçük resimlerle göster": "Show patterns as thumbnails",
+  "Palet…": "Palette…",
+  ".PAT uyumluluk uyarısı ({n}): {v}": {
+    "one": ".PAT compatibility warning ({n}): {v}",
+    "other": ".PAT compatibility warnings ({n}): {v}"
+  },
+  "Yeni taramanın çizim sırası: 0 Yok, 1 En alta, 2 En üste, 3 Sınırın arkasına, 4 Sınırın önüne": "Draw order of new hatches: 0 None, 1 Send to back, 2 Bring to front, 3 Behind boundary, 4 In front of boundary",
+  "Tarama sınırı seçerken canlı önizleme (1) / kapalı (0)": "Live preview while picking hatch boundaries (1) / off (0)",
+  "ÖZELLİK EŞLE taramada desen orijinini de aktarır (1) / hedefin orijini korunur (0)": "MATCHPROP also copies the hatch origin (1) / keeps the destination origin (0)",
+  "Desen adı (SOLID, _USER, ANSI31 …) <{v}>:": "Pattern name (SOLID, _USER, ANSI31 …) <{v}>:",
+  "Desen ölçeği <{v}>:": "Pattern scale <{v}>:",
+  "Desen açısı (°) <{v}>:": "Pattern angle (°) <{v}>:",
+  "TARAMA [{s}] — {n} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: uygula · DE=Desen PL=Palet OL=Ölçek AC=Açı G=Geri al{hint}": "HATCH [{s}] — {n} boundaries; click an internal point or select a closed object; Enter: apply · DE=Pattern PL=Palette OL=Scale AC=Angle G=Undo{hint}",
+  "Tarama oluşturulamadı": "Could not create the hatch",
+  "Seçili {n} taramaya uygula": {
+    "one": "Apply to {n} selected hatch",
+    "other": "Apply to {n} selected hatches"
+  },
+  "Tarama desen paleti": "Hatch pattern palette",
+  "Seç ve tara": "Select and hatch",
+  "Tarama deseni: {name}": "Hatch pattern: {name}",
+  "{n} taramaya {name} deseni uygulandı": {
+    "one": "Pattern {name} applied to {n} hatch",
+    "other": "Pattern {name} applied to {n} hatches"
+  },
+  "Tarama desen paleti…": "Hatch pattern palette…",
+  "nesnelerin üstüne alındı": "moved above the objects",
+  "nesnelerin altına alındı": "moved under the objects",
+  "en üste getirildi": "brought to front",
+  "en alta gönderildi": "sent to back",
+  "Çizim sırası": "Draw order",
+  "Çizim sırası değişmedi": "Draw order unchanged",
+  "ÇİZİM SIRASI — {n} nesne. Seçenek [Nesnelerin üstüne (Ü) / Nesnelerin altına (AL) / En üste (ÖN) / En alta (AR)] <En alta>:": "DRAWORDER — {n} objects. Option [Above objects (A) / Under objects (U) / Front (F) / Back (B)] <Back>:",
+  "Başvuru nesnelerini seçin (tıklayın), ardından Enter:": "Select reference objects (click), then press Enter:",
+  "Başvuru nesnesi seçilmedi": "No reference object selected",
+  "Yazıları öne al": "Bring text to front",
+  "Taramaları arkaya gönder": "Send hatches to back",
+  "YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Göstergeler (G) / Hepsi (H)] <Hepsi>:": "TEXTTOFRONT — [Text (T) / Dimensions (D) / Leaders (L) / All (A)] <All>:",
+  "{n} nesne öne alındı": {
+    "one": "{n} object brought to front",
+    "other": "{n} objects brought to front"
+  },
+  "Öne alınacak nesne yok": "Nothing to bring to front",
+  "{n} tarama arkaya gönderildi": {
+    "one": "{n} hatch sent to back",
+    "other": "{n} hatches sent to back"
+  },
+  "Arkaya gönderilecek tarama yok": "No hatches to send to back",
+  "Çizim sırası…": "Draw order…",
+  "Yüklenen": "Loaded",
+  "Dolu": "Solid",
+  "Desen adı 31 karakterden uzun: {name}": "Pattern name longer than 31 characters: {name}",
+  "Başlık satırı 80 karakterden uzun: {name}": "Header line longer than 80 characters: {name}",
+  "{name} deseni birden çok kez tanımlı (satır {first}); son tanım geçerli": "Pattern {name} is defined more than once (line {first}); the last definition wins",
+  "{name}: satırda {n} kesik öğesi var (eski AutoCAD sürümleri en çok 6 okur)": "{name}: line has {n} dash items (older AutoCAD releases read at most 6)",
+  "{name}: kesik döngüsü sıfır uzunlukta": "{name}: dash cycle has zero length",
+  "Desen ara (ad / açıklama)": "Search patterns (name / description)"
+}
