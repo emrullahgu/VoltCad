@@ -577,11 +577,13 @@ export function tess(e, ctx, out) {
 /**
  * u2-2-ole-onizleme: OLE önizleme öğelerini ilkellere çevirir. Renkler gerçek renktir (tc: ekran/PDF görüntü rengi dönüşümü
  * uygulanmaz — beyaz hücre zemini açık arka planda siyaha dönmesin), çizgi tipi sürekli, ince kalem. Çerçeve çizgisi oleFrame
- * işaretlidir (AutoCAD OLEFRAME=2: ekranda görünür, çizdirilmez).
+ * işaretlidir (AutoCAD OLEFRAME=2: ekranda görünür, çizdirilmez). Metadosya önizlemesinin altına beyaz zemin konur (AutoCAD gibi
+ * opak; koyu arka planda siyah yazı okunur, içine tıklayınca nesne seçilir).
  */
 function olePreviewPrims(pv, corners, m, out, pl, fill, text, layer, color) {
   const det = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1;
   const mark = (n0, extra) => { for (let k = n0; k < out.length; k++) Object.assign(out[k], extra); };
+  if (pv.kind === 'emf' || pv.kind === 'wmf') { const n0 = out.length; fill([corners.flatMap((p) => [p.x, p.y])]); mark(n0, { tc: '#ffffff', oleBg: true }); }
   emitPreview(pv, corners, {
     pl: (pts, closed, c, w) => { const n0 = out.length; pl(pts, closed); mark(n0, { tc: c, lt: 'CONTINUOUS', lw: 9, ...(w > 0 ? { width: w * det } : {}) }); },
     fill: (rings, c) => { const n0 = out.length; fill(rings); mark(n0, { tc: c }); },

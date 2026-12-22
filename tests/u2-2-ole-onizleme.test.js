@@ -270,6 +270,7 @@ test('OLE2FRAME: önizleme çerçevenin içine çizilir (gerçek renk, sürekli 
   assert.deepEqual(frame[0].pts, [10, 50, 60, 50, 60, 20, 10, 20]);
   const fill = ps.find((p) => p.t === 'fill' && p.tc === '#ffff00');
   assert.ok(fill, 'sarı hücre');
+  assert.ok(ps.find((p) => p.oleBg && p.t === 'fill' && p.tc === '#ffffff'), 'beyaz zemin');
   assert.deepEqual(fill.rings[0].map((v) => +v.toFixed(6)), [10, 50, 35, 50, 35, 35, 10, 35], 'WMF (0..1000, 0..500) → çerçeve (10..60, 50..20)');
   const texts = ps.filter((p) => p.t === 'text');
   assert.deepEqual(texts.map((p) => p.str), ['Güç', 'D1-A']);
