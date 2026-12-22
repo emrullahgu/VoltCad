@@ -142,7 +142,7 @@
   "Dosyalar ZIP paketinde yukarıdaki klasörlerdedir.": "В пакете ZIP файлы находятся в указанных выше папках.",
   "Revizyon kaydı yok (REVIZYON komutuyla eklenir).": "Записей о ревизиях нет (добавляются командой REVIZYON).",
   "{f}: birleşik PDF'e eklenemedi ({m}); yalnız ZIP'te": "{f}: не удалось добавить в объединённый PDF ({m}); есть только в ZIP",
-  "proje_dosyasi": "файл_проекта",
+  "proje_dosyasi": "fail_proekta",
   "Kapak ve dizin": "Обложка и оглавление",
   "Birleşik PDF oluşturulamadı: {m}": "Не удалось создать объединённый PDF: {m}",
   "Sınır aşılırsa dönemin tüm reaktif enerjisi": "При превышении предела — вся реактивная энергия периода",
