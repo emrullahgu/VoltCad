@@ -78,7 +78,8 @@ const isWordish = (s) => /^[\p{L}\p{N}_\-.$*+'?]+$/u.test(s);
  * @param {Array<{name:string, desc?:string, readOnly?:boolean}>} [src.sysvars]
  * @param {string[]} [src.blocks]  çizimdeki blok adları (anonim * ve VC_ iç bloklar ayıklanmış olmalı)
  * @param {string[]} [src.layers]
- * @returns {{items: Array<Item>, known: Set<string>}}  Item = {kind, name, texts[], folds[], label, labelFold, target}
+ * @returns {{items: Array<Item>, known: Set<string>}}  Item = {kind, name, texts[], folds[], label, labelFold, target, full}
+ *   target: kullanım sayısı anahtarı — komutta iç ad ('line', 'lisp:ZZTOP'), değişkende ad, 'block:AD', 'layer:AD'
  *   known: tam yazılınca bilinen girdiler (katlanmış): komut takma adları, LISP komutları, değişkenler
  */
 export function buildIndex({ commands = [], sysvars = [], blocks = [], layers = [] } = {}) {
@@ -103,12 +104,12 @@ export function buildIndex({ commands = [], sysvars = [], blocks = [], layers = 
   for (const b of blocks) {
     const n = String(b ?? '');
     if (!n) continue;
-    items.push({ kind: 'block', name: n, texts: [n], folds: [foldTr(n)], label: '', labelFold: '', target: n });
+    items.push({ kind: 'block', name: n, texts: [n], folds: [foldTr(n)], label: '', labelFold: '', target: 'block:' + n });
   }
   for (const l of layers) {
     const n = String(l ?? '');
     if (!n) continue;
-    items.push({ kind: 'layer', name: n, texts: [n], folds: [foldTr(n)], label: '', labelFold: '', target: n });
+    items.push({ kind: 'layer', name: n, texts: [n], folds: [foldTr(n)], label: '', labelFold: '', target: 'layer:' + n });
   }
   return { items, known };
 }
