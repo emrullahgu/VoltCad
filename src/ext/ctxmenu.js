@@ -153,7 +153,7 @@ function onKey(e) {
  * Menü gösterir. items: src/cmdline/ctxmenu.js öğe biçimi; öğede run() varsa o, yoksa opts.onAct(act, item) çağrılır.
  * @param {number} x @param {number} y istemci koordinatları
  * @param {Array} items
- * @param {{onAct?: Function, title?: string, focus?: boolean}} [opts]
+ * @param {{onAct?: Function, title?: string, focus?: boolean, above?: boolean}} [opts]  above: menü (x, y)'nin üstüne açılır
  */
 export function showMenu(x, y, items, opts = {}) {
   if (!HAS_DOM || !items?.length) return false;
@@ -161,6 +161,7 @@ export function showMenu(x, y, items, opts = {}) {
   closeMenus();
   onAct = opts.onAct || null;
   const m = openLevel(0, items, x, y, null, opts.title);
+  if (opts.above) m.style.top = `${Math.max(4, Math.round(y - m.getBoundingClientRect().height))}px`; // durum çubuğu: düğmenin üstüne
   if (opts.focus) m.querySelector('button:not([disabled])')?.focus();
   listeners = {
     down: (e) => { if (!stack.some((s) => s.el.contains(e.target))) closeMenus(); },

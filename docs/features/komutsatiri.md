@@ -50,12 +50,12 @@ Panel alanı odaktayken de bir komut çalışıyorsa Esc onu iptal eder. **PLINE
 POLAR ve OTRACK açık, ORTHO kapalı, polar artım açısı (POLARANG) 90°, sürekli nesne yakalama OSMODE = 4133 (uç, merkez, kesişim, uzantı). Kayıtlı tercihi olan kullanıcıda kendi ayarı korunur. Eski bir hatayla hem Ortho hem Polar açık kaydedildiyse Ortho öncelikli olur.
 
 ## Sağ tık
-Varsayılan: sağ tık her yerde **Enter**. Boşta son komutu tekrarlar, komutta istemi bitirir. **SHORTCUTMENU** ile değişir:
-- `0`: her yerde Enter (varsayılan).
-- `1`, `2`, `4`, `8`: boşta, seçimde, komutta ve seçenekli komutta bağlam menüsü (AutoCAD bitleri).
+Sağ tık **SHORTCUTMENU** değişkenine göre Enter ya da bağlam menüsüdür. Varsayılan AutoCAD'deki gibi `11`'dir:
+- `0`: her yerde Enter. Boşta son komutu tekrarlar, komutta istemi bitirir.
+- `1`, `2`, `4`, `8`: boşta, seçimde, komutta ve seçenekli komutta bağlam menüsü (AutoCAD bitleri). `11` = 1 + 2 + 8: boşta ve seçimde menü, komutta yalnız istemde `[seçenek]` varsa menü, yoksa Enter.
 - `16`: süreye bağlı. Hızlı tık Enter, **SHORTCUTMENUDURATION** (ms, varsayılan 250) kadar basılı tutmak menü.
 
-Bağlam menüleri henüz yok (Ü1.9). Menü istenen durumda menü gösterilemezse sağ tık Enter olarak çalışır.
+Menüler ve **Seçenekler › Sağ tık özelleştirme** penceresi için bkz. [context-menus](context-menus.md). Menü gösterilemezse sağ tık Enter olarak çalışır.
 
 ## Sistem değişkeni adını yazma
 Komut satırına değişken adı yazmak (`OSMODE`, `POLARANG`, `SHORTCUTMENU` …) `… için yeni değer girin <geçerli>:` istemini açar. Enter değeri korur. Geçersiz değer reddedilir ve istem açık kalır. Salt okunur değişkenlerde (`DWGNAME`) yalnız değer gösterilir. Aynı adlı komut ya da LISP komutu varsa o önceliklidir.
@@ -68,7 +68,7 @@ Yeni değişkenler:
 | AUTOSNAP | 8: polar izleme, 16: nesne izleme (OTRACK) | 63 |
 | DYNMODE | Dinamik giriş: ≤ 0 kapalı, 1–3 açık | 3 |
 | GRIDMODE | Izgara görüntüsü (F7; Ü1.8'den beri yakalamaz) | 0 |
-| SHORTCUTMENU | Sağ tık davranışı (yukarı bakın) | 0 |
+| SHORTCUTMENU | Sağ tık davranışı (yukarı bakın) | 11 |
 | SHORTCUTMENUDURATION | Süreye bağlı sağ tık süresi (ms) | 250 |
 
 `ORTHOMODE = 1` Polar'ı kapatır. `AUTOSNAP`'ta 8 biti açılınca Ortho kapanır. Bu değişkenler durum düğmelerini hemen günceller. Ü1.8 ile eklenen `SNAPMODE`, `SNAPTYPE`, `SNAPUNIT`, `GRIDUNIT`, `POLARADDANG`, `POLARMODE`, `POLARDIST` ve F9 / SNAP / GRID / ORTHO için bkz. [polar-otrack](polar-otrack.md).

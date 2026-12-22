@@ -27,7 +27,7 @@ export function tidy(items) {
   for (const it of items) {
     if (!it) continue;
     if (it === '-') { if (out.length && out.at(-1) !== '-') out.push('-'); continue; }
-    if (it.items) { const sub = tidy(it.items); if (!sub.length) continue; out.push({ ...it, items: sub }); continue; }
+    if (it.items) { const sub = tidy(it.items); if (!sub.length) continue; out.push({ ...it, items: sub, disabled: !!it.disabled || sub.every((x) => x === '-' || x.disabled) }); continue; }
     out.push(it);
   }
   while (out.at(-1) === '-') out.pop();

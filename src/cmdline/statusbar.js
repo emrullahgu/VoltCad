@@ -2,7 +2,7 @@
 // Arayüz: src/ext/statusbar.js. Testler: tests/u1-menu.test.js.
 //
 //   STATUS_ITEMS                 AutoCAD sırasıyla durum çubuğu öğeleri (koordinat, ızgara, yakalama, DYN, Ortho, Polar,
-//                                OTRACK, OSNAP, LWT; VoltCAD'e özgü açık zemin en sonda)
+//                                OTRACK, OSNAP, LWT, grup seçimi, hızlı özellikler; VoltCAD'e özgü açık zemin en sonda)
 //   orderStatus(keys)            var olan düğme anahtarlarını AutoCAD sırasına dizer (bilinmeyenler sonda, gelen sırayla)
 //   loadStatusPrefs / saveStatusPrefs   özelleştirme menüsünde (☰) gizlenen öğeler; localStorage 'voltcad.statusbar'
 //   osnapMenuModel(mask)         OSNAP düğmesi sağ tık listesi (AutoCAD sırası), işaretli olanlar OSMODE'da açık
@@ -23,6 +23,8 @@ export const STATUS_ITEMS = Object.freeze([
   { id: 'otrack', label: N_('Nesne yakalama izleme') },
   { id: 'osnap', label: N_('2B nesne yakalama') },
   { id: 'lwt', label: N_('Çizgi kalınlığı') },
+  { id: 'pick', label: N_('Grup seçimi') },
+  { id: 'qp', label: N_('Hızlı özellikler') },
   { id: 'bg', label: N_('Açık zemin') },
 ]);
 const ORDER = new Map(STATUS_ITEMS.map((it, i) => [it.id, i]));

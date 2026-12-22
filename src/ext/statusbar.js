@@ -43,10 +43,10 @@ function applyVisibility() { for (const { id, el } of items()) el.hidden = !isVi
 /** Üst çubuktaki (ve sonradan eklenen) data-toggle düğmelerini çubuğa AutoCAD sırasıyla dizer */
 function arrange() {
   if (!bar) return;
-  const btns = [...document.querySelectorAll('[data-toggle]')];
-  for (const b of btns) b.dataset.sb = b.dataset.toggle;
+  const btns = [...document.querySelectorAll('[data-toggle], [data-xtoggle]')]; // xtoggle: eklenti düğmeleri (H.ÖZ, GRUP)
+  for (const b of btns) b.dataset.sb = b.dataset.toggle || b.dataset.xtoggle;
   const co = bar.querySelector('[data-sb="coords"]');
-  const all = new Map(btns.map((b) => [b.dataset.toggle, b]));
+  const all = new Map(btns.map((b) => [b.dataset.sb, b]));
   if (co) all.set('coords', co);
   const cfg = bar.querySelector('.vc-sb-cfg');
   for (const k of orderStatus([...all.keys()])) bar.insertBefore(all.get(k), cfg);
@@ -58,7 +58,7 @@ function customizeMenu(x, y) {
     id: 'sb:' + id, label: labelOf(id, el), checked: isVisible(prefs, id), keep: true,
     run: () => { const on = !isVisible(prefs, id); prefs = setVisible(prefs, id, on); saveStatusPrefs(prefs); applyVisibility(); return on; },
   }));
-  showMenu(x, y, list, { title: t('Durum çubuğunu özelleştir') });
+  showMenu(x, y, list, { title: t('Durum çubuğunu özelleştir'), above: true });
 }
 
 function osnapMenu(H, x, y) {
@@ -74,7 +74,7 @@ function osnapMenu(H, x, y) {
     ...model.map((m) => ({ id: 'os:' + m.kind, label: m.label, checked: m.on, run: () => set(toggleOsnapBit(ed.osmode, m.kind)) })),
     '-',
     { id: 'os:settings', label: t('Nesne yakalama ayarları…'), run: () => (H.app.openDraftingSettings ? H.app.openDraftingSettings('osnap') : ed.run('OSNAP')) },
-  ], {});
+  ], { above: true });
 }
 
 function init() {
@@ -92,18 +92,18 @@ function init() {
   if (coords) { coords.dataset.sb = 'coords'; coords.classList.add('vc-sb-co'); bar.append(coords); }
   const cfg = Object.assign(document.createElement('button'), { type: 'button', className: 'vc-sb-cfg', textContent: '☰', title: t('Özelleştirme: durum çubuğunda görünecek düğmeler') });
   cfg.setAttribute('aria-haspopup', 'menu');
-  cfg.addEventListener('click', (e) => { e.stopPropagation(); const r = cfg.getBoundingClientRect(); customizeMenu(r.right, r.top - 4); });
+  cfg.addEventListener('click', (e) => { e.stopPropagation(); const r = cfg.getBoundingClientRect(); customizeMenu(r.right, r.top - 2); });
   bar.append(cfg);
   status.append(bar);
   arrange();
   // sonradan eklenen eklenti düğmeleri de çubuğa gelir
   const top = document.getElementById('toggleGroup');
-  if (top && typeof MutationObserver === 'function') new MutationObserver(() => { if (top.querySelector('[data-toggle]')) arrange(); }).observe(top, { childList: true });
+  if (top && typeof MutationObserver === 'function') new MutationObserver(() => { if (top.querySelector('[data-toggle], [data-xtoggle]')) arrange(); }).observe(top, { childList: true });
   // sağ tık: OSNAP türleri, DYN ayarları; ☰ ve koordinat alanı da özelleştirme menüsü (POLAR/SNAP/GRID/OTRACK main.js)
   bar.addEventListener('contextmenu', (e) => {
     const k = e.target.closest?.('[data-sb]')?.dataset.sb;
     if (k === 'osnap') { e.preventDefault(); osnapMenu(H, e.clientX, e.clientY); return; }
-    if (k === 'dyn') { e.preventDefault(); showMenu(e.clientX, e.clientY, [{ id: 'dyn:settings', label: t('Dinamik giriş ayarları…'), run: () => (H.app.openDraftingSettings ? H.app.openDraftingSettings('dyn') : H.editor.run('DSETTINGS')) }]); return; }
+    if (k === 'dyn') { e.preventDefault(); showMenu(e.clientX, e.clientY, [{ id: 'dyn:settings', label: t('Dinamik giriş ayarları…'), run: () => (H.app.openDraftingSettings ? H.app.openDraftingSettings('dyn') : H.editor.run('DSETTINGS')) }], { above: true }); return; }
     if (['polar', 'snap', 'grid', 'otrack'].includes(k)) return; // main.js
     e.preventDefault();
     customizeMenu(e.clientX, e.clientY);
