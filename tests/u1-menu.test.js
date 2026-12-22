@@ -56,7 +56,7 @@ test('varsayılan menü: Tekrarla <son>, Son girdiler, Pano/Yalıt, Geri al/Yine
   assert.match(byId(m, 'undo').label, /Çizgi/);
   assert.equal(byId(m, 'redo').disabled, true);
   assert.equal(byId(m, 'copyclip').disabled, true, 'seçim yok: Kopyala gri');
-  assert.equal(byId(m, 'pasteclip').disabled, true, 'PASTECLIP henüz yok (Ü3.5): gri');
+  assert.equal(byId(m, 'pasteclip').disabled, true, 'komut kayıtlı değilse gri');
   assert.equal(byId(m, 'quickcalc').disabled, true);
   assert.equal(byId(m, 'options').disabled, false);
   assert.deepEqual(byId(m, 'find').act, { type: 'ui', name: 'find' });

@@ -12,7 +12,7 @@ Tuvalde sağ tık AutoCAD'deki gibi çalışır. Ne olacağını **SHORTCUTMENU*
 - **Seçim varken (düzenleme kipi).** **Tekrarla**, **Son girdiler**, **Pano**, **Yalıt**, **Sil**, **Taşı**, **Seçimi kopyala**, **Ölçekle**, **Döndür**, **Çizim sırası** (en üste / en alta), **Grup** (grup / grubu çöz), **Seçileni ekle**, **Benzerini seç**, **Tümünün seçimini kaldır**, **Hızlı seçim…**, **Hızlı hesap**, **Bul…**, **Özellikler**, **Hızlı özellikler**.
 - **Komut sürerken (komut kipi).** **Enter**, **İptal**, **Son girdiler** (son yazılan nokta ve değerler), istemdeki seçenekler (ör. ÇİZGİ'de **Kapat**, **Geri al**; varsayılan seçenek kalın) ve nokta isteminde **Yakalama geçersiz kılmaları** (Geçici iz noktası, Bazdan, Uç nokta, Orta nokta … Yok).
 
-Henüz olmayan komutların öğeleri gri görünür: Pano (Ü3.5), Yalıt, Hızlı hesap, Seçileni ekle, Benzerini seç (Ü3.6). Komut eklenince öğe kendiliğinden etkinleşir.
+Henüz olmayan komutların öğeleri gri görünür: Yalıt, Hızlı hesap, Seçileni ekle, Benzerini seç (Ü3.6). Komut eklenince öğe kendiliğinden etkinleşir.
 
 **Tekrarla** komutun adını gösterir (ör. **Tekrarla LINE**, **Tekrarla SNAP**). Boşta ve seçim varken **Son girdiler** yalnız son komutları listeler. İstem yanıtları (K, Kapat), yazı içerikleri ve katman adları listelenmez.
 
@@ -60,7 +60,7 @@ Dar ve dokunmatik ekranda çubuk sığmazsa yatay kaydırılır. **☰** her zam
 ### Henüz yapılmayanlar
 
 - Komut kipinde şeffaf **Kaydır**, **Yakınlaştır** ve **Hızlı hesap** yok (şeffaf komut yığını Ü1.3'te).
-- **Pano**, **Yalıt**, **Hızlı hesap**, **Seçileni ekle**, **Benzerini seç** komutları yok; öğeleri gri.
+- **Yalıt**, **Hızlı hesap**, **Seçileni ekle**, **Benzerini seç** komutları yok; öğeleri gri.
 - Durum çubuğunda AutoCAD'deki MODEL düğmesi, saydamlık, seçim döngüsü, ek açıklama ölçeği, çalışma alanı, birimler ve temiz ekran düğmeleri yok.
 - Koordinat alanına sağ tıkla gösterim türü (mutlak / göreli) seçilemiyor. LWT ve ORTHO'nun sağ tık menüsü yok.
 
