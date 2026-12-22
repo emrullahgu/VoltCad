@@ -65,7 +65,7 @@ Bir komut çalışırken `'` önekli komut yazılabilir. Dış komut askıya al�
 |---|---|---|
 | LAYER, KATMAN | `LA` | Katman panelini açar. |
 | -LAYER, -KATMAN | `-LA` | Komut satırı: `[?/Yap/Geçerli/yeNi/Ad değiştir/aÇ/Kapat/rEnk/çİzgi tipi/Hat kalınlığı/Şeffaflık/Baskı/Dondur/çÖz/KİLitle/Kilidi Kaldır]`. AutoCAD harfleri (M, S, N, R, ON, OFF, C, L, LW, TR, P, F, T, LO, U) de çalışır. Katman adlarında `*` ve `?` jokeri, virgülle birden çok ad. Ad istemlerinde Boşluk adın parçasıdır (Enter gönderir). Enter komutu bitirir. |
-| PROPERTIES | `PR`, `CH`, `MO`, `PROPS` | Özellik panelini açar. |
+| PROPERTIES | `PR`, `CH`, `MO`, `PROPS` | Özellikler paletini açar (Ctrl+1; ayrıntı [ozellikler](ozellikler.md)). |
 | ADCENTER | `ADC`, `DC` | Blok ve sembol panelini açar. |
 | ZOOM | `Z` | Seçenekli istem, Önceki yığını, gerçek zamanlı (bkz. [komut satırı](komutsatiri.md)). |
 | -PAN | `-P` | Baz noktası ya da yer değiştirme, ikinci nokta. Enter: ilk nokta yer değiştirmedir. |

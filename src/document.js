@@ -282,14 +282,12 @@ export class CadDocument {
   }
 
   isVisible(it) {
-    const L = this.layers.get(it.e.layer);
-    if (L && (L.off || L.frozen)) return false;
+    if (!layerShown(this.layers, it.e.layer)) return false;
     return !(it.e?._anno && annoHidden(this, it.e)); // anno/annoscale: ANNOALLVISIBLE = 0 iken geçerli ölçeği desteklemeyen
   }
 
   primVisible(p) {
-    const L = this.layers.get(p.layer);
-    return !L || (!L.off && !L.frozen);
+    return layerShown(this.layers, p.layer);
   }
 
   isLocked(it) { return !!this.layers.get(it.e.layer)?.locked; }
@@ -490,6 +488,17 @@ export function normalizeOcs(e) {
   else return;
   if (e.thickness) e.thickness = -e.thickness;
   e.extrusionDirection = { x: 0, y: 0, z: 1 };
+}
+
+/**
+ * Katman ekranda görünür mü. layers.walk (Map ad → görünür mü; src/laytools.js walkView): LAYWALK'ın geçici görünümü.
+ * Katman kayıtlarını değiştirmez (kayıt, geri alma, katman paneli etkilenmez); içinde olmayan katman kendi durumunu kullanır.
+ */
+export function layerShown(layers, name) {
+  const w = layers.walk?.get(name);
+  if (w !== undefined) return w;
+  const L = layers.get(name);
+  return !L || (!L.off && !L.frozen);
 }
 
 /** Okunabilir yazı açısı (AutoCAD MIRRTEXT=0 davranışı) */

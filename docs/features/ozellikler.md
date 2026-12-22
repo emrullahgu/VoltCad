@@ -1,0 +1,86 @@
+# Özellikler paleti, QSELECT, SELECTSIMILAR ve özellik eşleme (Ü3.6)
+
+Kod: `src/props/common.js` (renk, kalınlık, saydamlık, geçerli özellikler) · `src/props/registry.js` (türlerin alan tanımları) · `src/props/model.js` (palet modeli) · `src/props/qselect.js` (seçim ölçütleri) · `src/props/picker.js` (komut içi nesne seçme) · `src/props/ui.js` (denetimler) · `src/matchprop.js` · arayüz: `src/ext/propspalette.js`, `src/ext/qselect.js`, `src/ext/geomtools.js` (MA) · testler: `tests/u3-ozellik.test.js`. Katman komutları ayrı belgededir: [katman-araclari](katman-araclari.md).
+
+## Kullanıcı için
+
+### Özellikler paleti
+
+`PROPERTIES` (`PR`, `CH`, `MO`, `PROPS`) ya da **Ctrl+1** ile açılır. Ctrl+1 ikinci kez basılınca kapanır; `PROPERTIESCLOSE` (`PRCLOSE`) da kapatır. Tarayıcı Ctrl+1'i sekme değiştirmeye ayırdıysa tuş uygulamaya ulaşmaz; masaüstü uygulamasında çalışır.
+
+- **Üstteki liste** seçimdeki türleri ve sayılarını gösterir. Bir tür seçilince palet yalnız o türü gösterir ve değiştirir. Yanında **Hızlı seç** (QSELECT) ve **Benzer** (SELECTSIMILAR) düğmeleri vardır.
+- **Kategoriler:** Genel (renk, katman, çizgi tipi, çizgi tipi ölçeği, çizdirme stili, çizgi kalınlığı, saydamlık, kalınlık), 3B görselleştirme (malzeme), Yazı, Desen, Çizgiler-oklar-metin, Geometri, Öznitelikler, Özel (dinamik blok görünürlüğü), Diğer. Başlığa tıklayınca kategori katlanır; bu durum saklanır.
+- **\*FARKLI\*:** seçili nesnelerin değeri aynı değilse görünür. Yeni değer yazılınca hepsine uygulanır (tek geri alma adımı).
+- Karışık türler seçiliyken yalnız ortak alanlar (Genel, 3B görselleştirme) görünür.
+- **Seçim yokken** yeni nesnelerin özellikleri düzenlenir (renk, katman, çizgi tipi, ölçeği, kalınlığı, saydamlık, yazı yüksekliği); görünüm ve çizim bilgisi de burada görünür.
+
+AutoCAD'deki gibi salt okunur olanlar: çizginin boyu, açısı ve Delta değerleri; yayın uçları, toplam açısı, boyu ve alanı; polyline'ın boyu ve alanı; elips ve taramanın alanı; normal ve yön vektörleri. Dairede yarıçap, çap, çevre ve **alan** düzenlenir. Çizginin boyu Hızlı Özellikler panelinden değiştirilebilir (VoltCAD eki).
+
+Polyline, 3B polyline, spline, 2B katı ve 3B yüzde **köşe gezgini** (◀ n ▶) geçerli köşeyi seçer; X/Y/Z alanları o köşeyi düzenler.
+
+Klavye: **Enter** uygular ve alanda kalır, **Tab** uygular ve sıradaki alana geçer, **Esc** yazılanı bırakıp çizime döner. Ondalık ayırıcı virgül ya da nokta olabilir. Konum ve açılar etkin UCS'ye göredir. Kilitli katmandaki nesneler değiştirilmez ve kaç tane atlandığı bildirilir. Özelliği taşımayan nesneler (ör. ölçek yazılırken seçimdeki dolu tarama) atlanır.
+
+Bloğun X/Y ölçeği değişince öznitelikleri de blok eksenlerinde birlikte ölçeklenir: yazı yüksekliği Y, genişlik faktörü X/Y oranını izler; eksi ölçekte konum aynalanır, yazı okunur kalır.
+
+### Hızlı Özellikler
+
+Ayrıntı: [gripsqp](gripsqp.md). `QPMODE` (0/1) paneli açar kapatır; `QPLOCATION` 0 iken panel imlecin yanında, 1 iken son yerinde açılır.
+
+### QSELECT
+
+1. **Uygulanacak yer:** bütün çizim ya da geçerli seçim (seçim varsa varsayılan). **Nesne seç…** pencereyi geçici kapatıp seçim ister.
+2. **Nesne türü:** Çoklu ya da çizimdeki türlerden biri. Çokluda yalnız genel özellikler listelenir.
+3. **Özellik, işleç, değer:** `=`, `<>`; sayılarda `>` ve `<`; metin, katman ve stilde `*` joker eşleştirme (`E-*`, `?`, `#`, `~`); **Tümünü seç** değer istemez.
+4. **Dahil et / hariç tut:** hariç tut, kapsamda ölçüte uymayan **bütün** nesneleri seçer.
+5. **Geçerli seçim kümesine ekle:** sonuç seçime eklenir; kapsam bütün çizim olur.
+
+Kapalı, donuk ve kilitli katmandaki nesneler seçilmez (VoltCAD'de kilitli katman hiçbir yolla seçilemez; AutoCAD kilitlileri seçer). Çok satırlı yazıda biçim kodları karşılaştırmaya girmez.
+
+### SELECTSIMILAR
+
+Önceden seçim varsa hemen çalışır; yoksa **Nesneleri seçin veya [Ayarlar]:** sorar. Aynı türden, `SELECTSIMILARMODE` bitleri de eşleşen nesneleri seçer: 1 renk, 2 katman, 4 çizgi tipi, 8 çizgi tipi ölçeği, 16 çizgi kalınlığı, 32 çizdirme stili, 64 nesne stili (yazı, ölçü, çoklu kılavuz), 128 ad (blok, dış referans, resim). 0 yalnız türe bakar. Varsayılan 130'dur (katman + ad).
+
+### MATCHPROP (MA)
+
+Kaynak nesne (önceden tek nesne seçiliyse o), sonra hedefler: tık ya da boş alandan iki tıkla pencere. **Ayarlar** penceresi iki grup gösterir; temel özelliklerin yanında kaynağın değeri yazar.
+
+- **Temel:** renk, katman, çizgi tipi, çizgi tipi ölçeği, çizgi kalınlığı, saydamlık, kalınlık, çizdirme stili.
+- **Özel:** ölçü, yazı (çok satırlıda arka plan maskesi de), tarama (gradyan dahil), polyline (genel genişlik ve çizgi tipi üretimi; değişken genişlik aktarılmaz), görünüm penceresi, tablo, malzeme, çoklu kılavuz.
+
+### Yeni nesnelerin özellikleri
+
+| Değişken | Anlamı | Varsayılan |
+|---|---|---|
+| `CELTYPE` | Çizgi tipi (yüklü olmalı) | ByLayer |
+| `CELTSCALE` | Çizgi tipi ölçeği | 1 |
+| `CELWEIGHT` | Çizgi kalınlığı: −1 ByLayer, −2 ByBlock, −3 varsayılan, 0–211 (mm/100) | −1 |
+| `CETRANSPARENCY` | Saydamlık: ByLayer, ByBlock, 0–90 | ByLayer |
+
+Çizimle birlikte `.vcad`'de saklanırlar. DXF 2004 başlığında `$CELTYPE`, `$CELTSCALE` ve `$CELWEIGHT` olarak yazılır ve DXF açılınca geri okunur (`src/props/dxfcel.js`); `CETRANSPARENCY` DXF'e yazılmaz. LibreDWG başlıkta bu değerleri vermediği için DWG açılınca varsayılana dönerler. Gömülü yazı ya da şekil içeren bir çizgi tipi çizimde hiç kullanılmıyorsa `$CELTYPE` ByLayer yazılır. Geçerli renk gerçek renk de olabilir (**Renk seç…**); renk çizimle saklanmaz. `SELECTSIMILARMODE`, `QPMODE`, `QPLOCATION`, `LAYLOCKFADECTL` kullanıcı tercihidir. `OPMSTATE` paletin açık olup olmadığını verir (salt okunur).
+
+## Geliştirici için
+
+Başka birimler kendi türlerinin alanlarını palet ve QSELECT'e, uygulayıcılarını MATCHPROP'a ekler:
+
+```js
+import { registerEntityProps } from '../props/registry.js';
+import { registerMatchHandler } from '../matchprop.js';
+
+registerEntityProps('ACAD_TABLE', [
+  { key: 'tablestyle', cat: 'misc', label: t('Tablo stili'), kind: 'enum', get: (e) => e.styleName, set: (e, v) => { e.styleName = v; }, opts: (c) => [[…]] },
+]);
+registerMatchHandler('table', (src, dst) => { if (src.type !== 'ACAD_TABLE' || dst.type !== 'ACAD_TABLE') return false; /* dst'yi değiştir */ return true; });
+```
+
+- Aynı `key` yerleşik alanın yerine geçer; `set` yoksa alan salt okunurdur; `get` NaN dönerse o nesnede özellik yoktur (—).
+- `registerMatchHandler` anahtarları: `MATCH_PROPS` içindeki `key` değerleri. `true` dönen uygulayıcı yerleşik kuralı atlar. `table` için yerleşik kural yoktur: tablo grafiği yeniden üretilmelidir.
+- Saydamlık LibreDWG alanlarıyla tutulur (`transparencyType` 3, `transparency` alfa 0–255) ve nesnede katmanınkini ezer. DXF yazıcısı 440 kodunu henüz yazmaz: değer VoltCAD XDATA'sıyla (`transp`) korunur, AutoCAD görmez.
+
+## Sınırlamalar
+
+- Parça başlangıç/bitiş genişlikleri gösterilir ama düzenlenmez: çizim ve DXF yazıcısı değişken genişliği işlemez.
+- Çizdirme stili ve malzeme salt okunurdur. Köprü (hyperlink) alanı yoktur. Geçerli köşe çizimde X ile işaretlenmez.
+- Dosyadan gelen (blok tabanlı) ölçülerde yalnız stil adı ve ölçülen değer görünür; VoltCAD ölçülerinde ok boyu, yazı yüksekliği, duyarlık, ölçek, son ek ve metin düzenlenir.
+- Desen adı yalnız yerleşik desenler arasında değişir; .PAT ve gradyan için `HATCHEDIT`.
+- Görünüm pencereleri tıklanarak seçilemediği için palet ve MA'da görünmez; MATCHPROP kuralı hazırdır.
+- PDF çıktısı nesne ve katman saydamlığını uygulamaz.

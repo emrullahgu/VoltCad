@@ -5,6 +5,7 @@ import { CAD_SANS } from './fontstack.js';
 import { isSecondaryClick, classifyWheel } from './platform.js';
 import { reverseEntity, donut, entityInfo } from './modify2.js';
 import { explodeEntity, overkillIds, purgeInfo } from './modify.js';
+import { currentProps, colorProps } from './props/common.js'; // Ü3.6
 import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS, DYNAMIC_SYMBOLS, ensureDynamicSymbol } from './symbols.js';
 import { CONSTRAINT_GLYPH, glyphAnchor } from './constraints.js';
 import { transformEntity } from './document.js';
@@ -88,7 +89,7 @@ export const COMMANDS = {
   LAYOUTNEW: 'layoutnew', PAFTA: 'layoutnew', YENIPAFTA: 'layoutnew',
   UCS: 'ucs', KKS: 'ucs',
   LENGTHEN: 'lengthen', LEN: 'lengthen', UZAT2: 'lengthen', ALIGN: 'align', AL: 'align', HIZALA: 'align', DIVIDE: 'divide', DIV: 'divide', BOL: 'divide', MEASURE: 'measure', ME: 'measure', OLCUBOL: 'measure',
-  REVERSE: 'reverse', TERSCEVIR: 'reverse', PEDIT: 'pedit', PE: 'pedit', ID: 'idpoint', LIST: 'list', LI: 'list', LS: 'list', XLINE: 'xline', XL: 'xline', RAY: 'ray', DONUT: 'donut', DO: 'donut', QSELECT: 'qselect', HIZLISEC: 'qselect', LAYMRG: 'laymrg', KATMANBIRLESTIR: 'laymrg',
+  REVERSE: 'reverse', TERSCEVIR: 'reverse', PEDIT: 'pedit', PE: 'pedit', ID: 'idpoint', LIST: 'list', LI: 'list', LS: 'list', XLINE: 'xline', XL: 'xline', RAY: 'ray', DONUT: 'donut', DO: 'donut', // QSELECT, LAYMRG: Ü3.6 (src/ext/qselect.js, laytools.js)
   DAR: 'dimarc', DIMARC: 'dimarc', DOR: 'dimord', DIMORDINATE: 'dimord',
   SPL: 'spline', SPLINE: 'spline', EGRI: 'spline',
   POL: 'polygon', POLYGON: 'polygon', COKGEN: 'polygon',
@@ -108,7 +109,7 @@ export const COMMANDS = {
 };
 
 // switch (Editor.run) içinde doğrudan işlenen iç komut adları
-const BUILTIN_RUN = new Set(['undo', 'redo', 'zoomext', 'erase', 'explode', 'insert', 'plot', 'panel', 'boq', 'circuit', 'elreport', 'titleblock', 'image', 'dimstyle', 'cshow', 'dynblock', 'view3d', 'layoutnew', 'table', 'xattach', 'aliasedit', 'reverse', 'list', 'qselect', 'laymrg', 'overkill', 'purge', 'draworder']);
+const BUILTIN_RUN = new Set(['undo', 'redo', 'zoomext', 'erase', 'explode', 'insert', 'plot', 'panel', 'boq', 'circuit', 'elreport', 'titleblock', 'image', 'dimstyle', 'cshow', 'dynblock', 'view3d', 'layoutnew', 'table', 'xattach', 'aliasedit', 'reverse', 'list', 'overkill', 'purge', 'draworder']);
 
 /** İç komut adı tanınıyor mu (yerleşik, araç, eklenti eylemi/aracı, kısıtlama, sembol) */
 export function isKnownCommand(name) {
@@ -913,8 +914,6 @@ export class Editor {
         app.showText?.(t('LIST — nesne bilgisi'), lines.join('\n')) ?? app.message(lines.join(' | '));
         return;
       }
-      case 'qselect': app.qselectDialog?.(); return;
-      case 'laymrg': app.layerMergeDialog?.(); return;
       case 'overkill': {
         if (EXT.actions.overkilldlg) { EXT.actions.overkilldlg(this, app); return; } // seçenekli OVERKILL (src/ext/hygiene.js)
         const ids = this.sel.size ? [...this.sel] : [...this.doc.order];
@@ -1197,7 +1196,7 @@ export class Editor {
   newEntityProps() {
     const L = this.currentLayer;
     if (!this.doc.layers.has(L)) this.doc.addLayer(L);
-    return { layer: L, colorIndex: this.currentColor, lineType: '', isVisible: true };
+    return { layer: L, ...colorProps(this.currentColor), lineType: '', isVisible: true, ...currentProps(this.app.doc || this.doc) }; // Ü3.6: CELTYPE, CELTSCALE, CELWEIGHT, CETRANSPARENCY
   }
 
   /** Geçerli ölçü stili (DIMSTYLE) — yeni ölçülere uygulanır */
@@ -2110,7 +2109,7 @@ function symbolTool(ed, name) {
     ent(p) {
       const size = sym ? ed.app.symbolSize || +(ed.defaultTextHeight() * 3).toPrecision(2) : ed.app.blockScale || 1;
       const layer = ed.app.symbolAutoLayer !== false && sym ? SYMBOL_LAYERS[sym.cat] || ed.currentLayer : ed.currentLayer;
-      return { type: 'INSERT', layer, colorIndex: ed.currentColor === 256 ? 256 : ed.currentColor, name, insertionPoint: { x: p[0], y: p[1], z: 0 }, xScale: size, yScale: size, zScale: size, rotation: rot, columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } };
+      return { type: 'INSERT', layer, ...colorProps(ed.currentColor), name, insertionPoint: { x: p[0], y: p[1], z: 0 }, xScale: size, yScale: size, zScale: size, rotation: rot, columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } };
     },
     onValue(s) {
       const m = s.match(/^[Aa]\s*(-?\d+(?:[.,]\d+)?)$/) || s.match(/^(-?\d+(?:\.\d+)?)$/);

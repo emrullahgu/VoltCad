@@ -5,7 +5,7 @@ import { writeDxf } from './dxfwriter.js';
 import { writeDxf2004 } from './dxf2004.js';
 import { exportSvg, renderImage, printCanvas } from './exporters.js';
 import { ACI } from './colors.js';
-import { cleanMText, bulgePts } from './geometry.js';
+import { cleanMText } from './geometry.js';
 import { DOWNLOAD_URL } from './config.js';
 import { SYMBOLS, symbolSvg, countBlocks, SYMBOL_LAYERS, ensureSymbolBlock, DYNAMIC_SYMBOLS, ensureDynamicSymbol, makeVisibilityBlock } from './symbols.js';
 import { tess, LW_TABLE, translate } from './geometry.js';
@@ -30,7 +30,7 @@ import { renderCalc, selectionLengthM } from './ui/calc-panel.js';
 import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
 import { encodeVcad, decodeVcad, isZip } from './vcadfile.js';
 import { vcadVersionOf, VCAD_VERSION } from './vcad-migrate.js';
-import { registry as EXT, setHost, getHost, savePathNeedsRewrite, propsSections, getSysvar } from './ext-api.js';
+import { registry as EXT, setHost, getHost, savePathNeedsRewrite, getSysvar } from './ext-api.js';
 import { libUpsert } from './lispguard.js';
 import { onGeometryMessage, failGeometry, adoptWorkerGeometry, geomWorkerEnabled } from './perfworker.js'; // d2/perfworker
 // eklentiler: yalnız kayıt yapar (bkz. ext-api.js)
@@ -1470,62 +1470,6 @@ app.showText = (title, text) => openDlg((f, resolve, close) => {
   f.append(h('h2', {}, title), ta, h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { navigator.clipboard?.writeText(text); toast(t('Panoya kopyalandı')); } }, t('Kopyala')), h('span', { style: 'flex:1' }), h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat'))));
 });
 
-/** QSELECT: tür / katman / renk / blok adı / yazı içeriği ölçütüyle seçim (mevcut seçime ekle, içinden süz veya yeni) */
-app.qselectDialog = () => openDlg((f, resolve, close) => {
-  const d = editor.doc;
-  const types = [...new Set([...d.items.values()].map((i) => i.e.type))].sort();
-  const typ = h('select', {}, h('option', { value: '' }, t('(tümü)')), ...types.map((t) => h('option', { value: t }, t)));
-  const lay = h('select', {}, h('option', { value: '' }, t('(tümü)')), ...[...d.layers.keys()].sort((a, b) => a.localeCompare(b, 'tr')).map((n) => h('option', { value: n }, n)));
-  const color = h('input', { type: 'number', placeholder: t('ACI renk no (boş: tümü)'), min: '0', max: '256' });
-  const blk = h('input', { placeholder: t('blok adı (* joker)') });
-  const txt = h('input', { placeholder: t('yazı/öznitelik içeriği (içerir)') });
-  const mode = h('select', {}, h('option', { value: 'new' }, t('Yeni seçim')), h('option', { value: 'add' }, t('Mevcut seçime ekle')), h('option', { value: 'within' }, t('Mevcut seçimin içinden süz')));
-  const wild = (pat, s) => new RegExp('^' + pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i').test(s);
-  const ok = () => {
-    const base = mode.value === 'within' ? [...editor.sel] : [...d.items.keys()];
-    const out = base.filter((id) => {
-      const e = d.items.get(id)?.e; if (!e) return false;
-      if (typ.value && e.type !== typ.value) return false;
-      if (lay.value && e.layer !== lay.value) return false;
-      if (color.value !== '' && (e.colorIndex ?? 256) !== +color.value) return false;
-      if (blk.value && !(e.type === 'INSERT' && wild(blk.value, e.name))) return false;
-      if (txt.value) { const q = txt.value.toLocaleLowerCase('tr'); const all = [e.text, ...(e.attribs || []).map((a) => (typeof a.text === 'object' ? a.text.text : a.text))].filter(Boolean).join(' ').toLocaleLowerCase('tr'); if (!all.includes(q)) return false; }
-      return true;
-    });
-    if (mode.value !== 'add') editor.sel.clear();
-    for (const id of out) editor.sel.add(id);
-    editor.selectionChanged(); renderer.request();
-    toast(t('{length} nesne seçildi', { length: out.length }));
-    resolve(true); close();
-  };
-  f.append(h('h2', {}, t('Hızlı seçim (QSELECT)')), h('div', { class: 'prop-grid' }, h('label', {}, t('Nesne türü')), typ, h('label', {}, t('Katman')), lay, h('label', {}, t('Renk')), color, h('label', {}, t('Blok adı')), blk, h('label', {}, t('İçerik')), txt, h('label', {}, t('Uygulama')), mode),
-    h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Seç'))));
-});
-
-/** LAYMRG: seçilen katmanlardaki nesneleri hedef katmana taşır ve kaynak katmanları siler (geri alınabilir nesne değişikliği) */
-app.layerMergeDialog = () => openDlg((f, resolve, close) => {
-  const d = editor.doc;
-  const names = [...doc.layers.keys()].sort((a, b) => a.localeCompare(b, 'tr'));
-  const box = h('div', { style: 'max-height:40vh;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:2px 12px' });
-  const checks = names.map((n) => { const c = h('input', { type: 'checkbox', value: n }); box.append(h('label', { class: 'check' }, c, ' ' + n)); return c; });
-  const tgt = h('select', {}, ...names.map((n) => h('option', { value: n, selected: n === '0' }, n)));
-  const ok = () => {
-    const src = checks.filter((c) => c.checked && c.value !== tgt.value).map((c) => c.value);
-    if (!src.length) { toast(t('Kaynak katman seçin'), true); return; }
-    const set = new Set(src), ch = [];
-    for (const [id, it] of d.items) if (set.has(it.e.layer)) { const a = structuredClone(it.e); a.layer = tgt.value; ch.push({ id, before: structuredClone(it.e), after: a }); }
-    // bloklardaki nesneler de hedefe taşınır
-    for (const b of doc.blocks.values()) for (const be of b.entities || []) if (set.has(be.layer)) be.layer = tgt.value;
-    if (ch.length) d.commit(t('Katman birleştir → {value}', { value: tgt.value }), ch);
-    for (const n of src) if (n !== '0' && n !== 'Defpoints') doc.layers.delete(n);
-    doc.rebuildAll?.(); renderLayers(); renderer.request();
-    toast(t('{length} katman {value} katmanına birleştirildi ({length2} nesne)', { length: src.length, value: tgt.value, length2: ch.length }));
-    resolve(true); close();
-  };
-  f.append(h('h2', {}, t('Katman birleştir (LAYMRG)')), h('p', { class: 'muted' }, t('İşaretli katmanlardaki tüm nesneler (bloklar dahil) hedef katmana taşınır, kaynak katmanlar silinir.')), box, h('label', {}, t('Hedef katman'), tgt),
-    h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Birleştir'))));
-});
-
 async function pickRoute(i) {
   const c = panelData.circuits[i];
   editor.sel.clear(); editor.selectionChanged();
@@ -1724,184 +1668,10 @@ function layerDialog(name) {
 }
 
 // Özellikler
-const COLOR_OPTS = [[256, 'ByLayer'], [0, 'ByBlock'], [1, t('1 Kırmızı')], [2, t('2 Sarı')], [3, t('3 Yeşil')], [4, t('4 Camgöbeği')], [5, t('5 Mavi')], [6, t('6 Eflatun')], [7, t('7 Beyaz/Siyah')], [8, t('8 Gri')], [9, t('9 Açık gri')]];
-function colorSelect(value, onchange) {
-  const s = h('select', { onchange: (e) => onchange(+e.target.value) });
-  const opts = [...COLOR_OPTS];
-  if (value != null && !opts.some(([v]) => v === value)) opts.push([value, `ACI ${value}`]);
-  if (value === undefined) s.append(h('option', { value: '', selected: true }, t('*Farklı*')));
-  for (const [v, l] of opts) s.append(h('option', { value: String(v), selected: v === value }, l));
-  s.style.borderLeft = `6px solid ${value >= 1 && value <= 255 ? ACI[value] : 'transparent'}`;
-  return s;
-}
-function layerSelect(value, onchange) {
-  const s = h('select', { onchange: (e) => onchange(e.target.value) });
-  if (value === undefined) s.append(h('option', { value: '', selected: true }, t('*Farklı*')));
-  for (const n of [...doc.layers.keys()].sort((a, b) => a.localeCompare(b, 'tr', { numeric: true }))) s.append(h('option', { value: n, selected: n === value }, n));
-  return s;
-}
-const numIn = (v, on, step = 'any') => h('input', { type: 'number', step, value: String(+(+v).toFixed(6)), onchange: (e) => on(+e.target.value) });
-const ro = (t) => h('div', { class: 'ro' }, t);
 const R2D = 180 / Math.PI;
 
-function renderProps() {
-  const doc = editor.doc; // modelde model, paftada kâğıt alanı
-  const box = $('#tab-props');
-  const ids = [...editor.sel];
-  const grid = h('div', { class: 'prop-grid' });
-  const add = (label, el) => grid.append(h('label', {}, label), el);
-  const mod = (label, fn) => doc.modifyIds(label, ids, fn);
-  if (!ids.length) {
-    const ext = doc.extents();
-    add(t('Dosya'), ro(app.fileName || '—'));
-    add(t('Nesne'), ro(doc.items.size.toLocaleString(numLocale())));
-    add(t('Birim'), h('select', { onchange: (e) => { doc.units = +e.target.value; toast(t('Ölçüm birimi: {unit}', { unit: editor.unitName() })); } },
-      ...[[4, 'mm'], [5, 'cm'], [6, 'm'], [1, t('inç')], [0, t('birimsiz')]].map(([v, l]) => h('option', { value: String(v), selected: doc.units === v }, l))));
-    if (ext) add(t('Boyut'), ro(`${fmt(ext[2] - ext[0], 1)} × ${fmt(ext[3] - ext[1], 1)}`));
-    add(t('Geçerli katman'), layerSelect(editor.currentLayer, (v) => { editor.currentLayer = v; renderLayers(); }));
-    add(t('Yeni nesne rengi'), colorSelect(editor.currentColor, (v) => { editor.currentColor = v; }));
-    add(t('Yazı yüksekliği'), numIn(app.textHeight || editor.defaultTextHeight(), (v) => { app.textHeight = v; }));
-    box.replaceChildren(h('div', { class: 'section-title' }, t('Çizim')), grid, ...propsSections({ doc, ids, ents: [], h, refresh: () => renderProps() }), h('p', { class: 'muted', style: 'margin-top:12px' }, t('Bir nesne seçtiğinizde özellikleri burada düzenlenir.')));
-    return;
-  }
-  const ents = ids.map((id) => doc.items.get(id)?.e).filter(Boolean);
-  const same = (f) => { const v = f(ents[0]); return ents.every((e) => f(e) === v) ? v : undefined; };
-  const types = {}; for (const e of ents) types[e.type] = (types[e.type] || 0) + 1;
-  add(t('Seçim'), ro(Object.entries(types).map(([k, v]) => `${v}× ${k}`).join(', ')));
-  add(t('Katman'), layerSelect(same((e) => e.layer), (v) => mod(t('Katman değiştir'), (e) => { e.layer = v; })));
-  add(t('Renk'), colorSelect(same((e) => (e.colorIndex >= 0 && e.colorIndex <= 256 ? e.colorIndex : 256)), (v) => mod(t('Renk değiştir'), (e) => { e.colorIndex = v; delete e.color; })));
-  const ltCur = same((e) => (e.lineType || 'BYLAYER').toUpperCase());
-  const ltSel = h('select', { onchange: (ev) => mod(t('Çizgi tipi'), (e) => { e.lineType = ev.target.value; }) });
-  if (ltCur === undefined) ltSel.append(h('option', { value: '', selected: true }, t('*Farklı*')));
-  for (const n of ['BYLAYER', 'BYBLOCK', 'CONTINUOUS', ...[...doc.ltypes.keys()].filter((k) => !['BYLAYER', 'BYBLOCK', 'CONTINUOUS'].includes(k)).sort()]) ltSel.append(h('option', { value: n, selected: n === ltCur }, n === 'BYLAYER' ? 'ByLayer' : n === 'BYBLOCK' ? 'ByBlock' : n));
-  add(t('Çizgi tipi'), ltSel);
-  add(t('Tip ölçeği'), numIn(same((e) => e.lineTypeScale || 1) ?? 1, (v) => v > 0 && mod(t('Çizgi tipi ölçeği'), (e) => { e.lineTypeScale = v; })));
-  const lwCur = same((e) => e.lineweight ?? 29);
-  const lwSel = h('select', { onchange: (ev) => mod(t('Çizgi kalınlığı'), (e) => { e.lineweight = +ev.target.value; }) });
-  if (lwCur === undefined) lwSel.append(h('option', { value: '', selected: true }, t('*Farklı*')));
-  lwSel.append(h('option', { value: '29', selected: lwCur === 29 || lwCur === 31 || lwCur < 0 }, 'ByLayer'));
-  LW_TABLE.forEach((v, i) => lwSel.append(h('option', { value: String(i), selected: lwCur === i }, (v / 100).toFixed(2) + ' mm')));
-  add(t('Kalınlık'), lwSel);
-  const extra = h('div');
-  if (ents.length === 1) {
-    const e = ents[0];
-    const g2 = h('div', { class: 'prop-grid' });
-    const a2 = (l, el) => g2.append(h('label', {}, l), el);
-    const set = (label, fn) => doc.modifyIds(label, ids, fn);
-    // yazı stili seçimi (STYLE tablosu; şekil dosyası stilleri yazıya verilmez)
-    const styleSel = (cur) => {
-      const names = new Map([['STANDARD', 'Standard']]);
-      for (const st of doc.textStyles?.values() || []) if (!st.shape) names.set(st.name.toUpperCase(), st.name);
-      if (cur && !names.has(cur.toUpperCase())) names.set(cur.toUpperCase(), cur);
-      return h('select', { onchange: (ev) => set(t('Yazı stili'), (x) => { x.styleName = ev.target.value; }) },
-        ...[...names].map(([k, n]) => h('option', { value: n, selected: k === String(cur || 'Standard').toUpperCase() }, n)));
-    };
-    switch (e.type) {
-      case 'LINE': {
-        const dx = e.endPoint.x - e.startPoint.x, dy = e.endPoint.y - e.startPoint.y;
-        a2(t('Başlangıç X'), numIn(e.startPoint.x, (v) => set(t('Düzenle'), (x) => { x.startPoint.x = v; })));
-        a2(t('Başlangıç Y'), numIn(e.startPoint.y, (v) => set(t('Düzenle'), (x) => { x.startPoint.y = v; })));
-        a2(t('Bitiş X'), numIn(e.endPoint.x, (v) => set(t('Düzenle'), (x) => { x.endPoint.x = v; })));
-        a2(t('Bitiş Y'), numIn(e.endPoint.y, (v) => set(t('Düzenle'), (x) => { x.endPoint.y = v; })));
-        a2(t('Uzunluk'), numIn(Math.hypot(dx, dy), (v) => set(t('Uzunluk'), (x) => { const L = Math.hypot(dx, dy) || 1; x.endPoint.x = x.startPoint.x + (dx / L) * v; x.endPoint.y = x.startPoint.y + (dy / L) * v; })));
-        a2(t('Açı'), ro(`${fmt((Math.atan2(dy, dx) * R2D + 360) % 360, 3)}°`));
-        break;
-      }
-      case 'CIRCLE': case 'ARC': {
-        a2(t('Merkez'), ro(`${fmt(e.center.x)}, ${fmt(e.center.y)}`));
-        a2(t('Yarıçap'), numIn(e.radius, (v) => v > 0 && set(t('Yarıçap'), (x) => { x.radius = v; })));
-        a2(t('Çap'), numIn(e.radius * 2, (v) => v > 0 && set(t('Çap'), (x) => { x.radius = v / 2; })));
-        if (e.type === 'ARC') {
-          let sw = e.endAngle - e.startAngle; while (sw <= 0) sw += Math.PI * 2;
-          a2(t('Açılar'), ro(`${fmt(e.startAngle * R2D, 2)}° → ${fmt(e.endAngle * R2D, 2)}°`));
-          a2(t('Yay boyu'), ro(fmt(e.radius * sw)));
-        } else { a2(t('Alan'), ro(fmt(Math.PI * e.radius ** 2))); a2(t('Çevre'), ro(fmt(2 * Math.PI * e.radius))); }
-        break;
-      }
-      case 'LWPOLYLINE': case 'POLYLINE2D': case 'POLYLINE3D': {
-        const closed = (e.flag & 1) === 1;
-        const pts = bulgePts(e.vertices || [], closed); let L = 0, A = 0;
-        for (let i = 2; i < pts.length; i += 2) L += Math.hypot(pts[i] - pts[i - 2], pts[i + 1] - pts[i - 1]);
-        for (let i = 0; i < pts.length; i += 2) { const j = (i + 2) % pts.length; A += pts[i] * pts[j + 1] - pts[j] * pts[i + 1]; }
-        a2(t('Köşe sayısı'), ro(String(e.vertices?.length || 0)));
-        a2(t('Kapalı'), h('input', { type: 'checkbox', checked: closed, style: 'width:auto', onchange: (ev) => set(t('Kapalı'), (x) => { x.flag = ev.target.checked ? (x.flag | 1) : (x.flag & ~1); }) }));
-        a2(t('Uzunluk'), ro(`${fmt(L)} ${editor.unitName()}`));
-        if (closed) a2(t('Alan'), ro(`${fmt(Math.abs(A) / 2)} ${editor.unitName()}²`));
-        if (e.type === 'LWPOLYLINE') a2(t('Genişlik'), numIn(e.constantWidth || 0, (v) => set(t('Genişlik'), (x) => { x.constantWidth = v; })));
-        break;
-      }
-      case 'TEXT': {
-        a2(t('Metin'), h('input', { value: e.text, onchange: (ev) => set(t('Yazı'), (x) => { x.text = ev.target.value; }) }));
-        a2(t('Yükseklik'), numIn(e.textHeight, (v) => v > 0 && set(t('Yükseklik'), (x) => { x.textHeight = v; })));
-        a2(t('Açı (°)'), numIn((e.rotation || 0) * R2D, (v) => set(t('Açı'), (x) => { x.rotation = v / R2D; })));
-        a2(t('Stil'), styleSel(e.styleName));
-        a2(t('Genişlik faktörü'), numIn(e.xScale || 1, (v) => v > 0 && set(t('Genişlik faktörü'), (x) => { x.xScale = v; })));
-        a2(t('Eğiklik (°)'), numIn((e.obliqueAngle || 0) * R2D, (v) => Math.abs(v) <= 85 && set(t('Eğiklik'), (x) => { x.obliqueAngle = v / R2D; })));
-        a2(t('Konum'), ro(`${fmt(e.startPoint.x)}, ${fmt(e.startPoint.y)}`));
-        break;
-      }
-      case 'MTEXT': {
-        const ta = h('textarea', { rows: 4, onchange: (ev) => set(t('Yazı'), (x) => { x.text = ev.target.value.replace(/\n/g, '\\P'); }) });
-        ta.value = /\\[^P]|[{}]/.test(e.text.replace(/\\P/g, '')) ? e.text.replace(/\\P/g, '\n') : cleanMText(e.text);
-        a2(t('Metin'), ta);
-        a2(t('Yükseklik'), numIn(e.textHeight, (v) => v > 0 && set(t('Yükseklik'), (x) => { x.textHeight = v; })));
-        a2(t('Genişlik'), numIn(e.rectWidth || 0, (v) => set(t('Genişlik'), (x) => { x.rectWidth = v; })));
-        a2(t('Stil'), styleSel(e.styleName));
-        break;
-      }
-      case 'INSERT': {
-        a2(t('Blok'), ro(e.name));
-        const vb = doc.blocks.get(e.name)?._vis;
-        if (vb?.states?.length) a2(t('Görünürlük'), h('select', { onchange: (ev) => set(t('Görünürlük durumu'), (x) => { x._state = ev.target.value; }) }, ...vb.states.map((s) => h('option', { value: s.name, selected: (e._state || vb.states[0].name) === s.name }, s.name))));
-        a2(t('Konum'), ro(`${fmt(e.insertionPoint.x)}, ${fmt(e.insertionPoint.y)}`));
-        a2(t('Açı (°)'), numIn((e.rotation || 0) * R2D, (v) => set(t('Blok açısı'), (x) => { x.rotation = v / R2D; })));
-        a2(t('Ölçek X/Y'), ro(`${fmt(e.xScale ?? 1, 4)} / ${fmt(e.yScale ?? 1, 4)}`));
-        if (EXT.commands.ARRAYEDIT && ((e.rowCount || 1) > 1 || (e.columnCount || 1) > 1)) a2(t('Dizi'), h('div', { class: 'row' }, ro(t('{rowCount} satır × {columnCount} sütun', { rowCount: e.rowCount || 1, columnCount: e.columnCount || 1 })), h('button', { class: 'btn small', type: 'button', onclick: () => editor.run('ARRAYEDIT') }, t('Düzenle…'))));
-        for (const [i, a] of (e.attribs || []).entries()) {
-          const t = typeof a.text === 'object' ? a.text : a;
-          a2(a.tag || i18n.t('ÖZN{n}', { n: i + 1 }), h('input', { value: t.text || '', onchange: (ev) => set(i18n.t('Öznitelik'), (x) => { const at = x.attribs[i]; if (typeof at.text === 'object') at.text.text = ev.target.value; else at.text = ev.target.value; }) }));
-        }
-        break;
-      }
-      case 'DIMENSION':
-        a2(t('Ölçülen'), ro(fmt(e.measurement ?? 0, 4)));
-        a2(t('Metin'), ro(e.text || '<>'));
-        a2(t('Stil'), ro(e.styleName || ''));
-        break;
-      case 'IMAGE':
-        if (e._src) {
-          a2(t('Dosya'), ro(e._name || '-'));
-          a2(t('Boyut (px)'), ro(`${e.imageSize.x} × ${e.imageSize.y}`));
-          a2(t('Genişlik'), ro(`${fmt(Math.hypot(e.uPixel.x, e.uPixel.y) * e.imageSize.x, 2)} ${editor.unitName()}`));
-          a2(t('Saydamlık'), h('input', { type: 'range', min: '0.05', max: '1', step: '0.05', value: String(e._opacity ?? 0.6), onchange: (ev) => set(t('Saydamlık'), (x) => { x._opacity = +ev.target.value; }) }));
-          a2(t('Çerçeve'), h('input', { type: 'checkbox', checked: e._frame !== false, style: 'width:auto', onchange: (ev) => set(t('Çerçeve'), (x) => { x._frame = ev.target.checked; }) }));
-        }
-        break;
-      case 'HATCH':
-        a2(t('Desen'), ro(`${e.patternName || ''}${e.solidFill === 1 ? ' (dolu)' : ''}`));
-        break;
-      default: break;
-    }
-    if (g2.childNodes.length) extra.append(h('div', { class: 'section-title' }, e.type), g2);
-  }
-  box.replaceChildren(h('div', { class: 'section-title' }, t('Genel')), grid, extra, ...propsSections({ doc, ids, ents, h, refresh: () => renderProps() }),
-    h('div', { class: 'row', style: 'margin-top:14px' },
-      h('button', { class: 'btn small', onclick: () => { const b = selBox(); if (b) renderer.zoomBox(b, 0.3); } }, t('Seçime yakınlaş')),
-      h('button', { class: 'btn small', title: t('Aynı tür + katman (blokta aynı blok adı) olan tüm nesneleri seçer'), onclick: () => selectSimilar() }, t('Benzerlerini seç')),
-      h('button', { class: 'btn small', title: t('Çizim sırası: en alta gönder'), onclick: () => app.drawOrder('back') }, t('Alta')),
-      h('button', { class: 'btn small', title: t('Çizim sırası: en üste getir'), onclick: () => app.drawOrder('front') }, t('Üste')),
-      h('button', { class: 'btn small danger', onclick: () => editor.run('erase') }, t('Sil'))));
-}
-function selectSimilar() {
-  const doc = editor.doc;
-  const keys = new Set([...editor.sel].map((id) => { const e = doc.items.get(id)?.e; return e ? `${e.type}|${e.layer}|${e.type === 'INSERT' ? e.name : ''}` : ''; }));
-  for (const [id, it] of doc.items) {
-    const e = it.e;
-    if (keys.has(`${e.type}|${e.layer}|${e.type === 'INSERT' ? e.name : ''}`) && doc.isVisible(it) && !doc.isLocked(it)) editor.sel.add(id);
-  }
-  editor.selectionChanged();
-  toast(t('{size} nesne seçildi', { size: editor.sel.size }));
-}
+/** Özellikler sekmesi: palet src/ext/propspalette.js'te (registerPropsPalette) */
+function renderProps() { EXT.propsPalette?.($('#tab-props')); }
 function selBox() {
   const doc = editor.doc;
   let b = null;

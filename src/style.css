@@ -113,6 +113,10 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #2c5596; outline-
 .prop-grid label { color: var(--muted); font-size: 12px; }
 .prop-grid .ro { font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; }
 .section-title { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin: 12px 0 6px; font-weight: 700; }
+.props-cat > summary { cursor: pointer; user-select: none; }
+.props-cat .ro { opacity: .75; }
+.props-head select { flex: 1; min-width: 0; } .props-head .btn { white-space: nowrap; }
+.props-nav { gap: 4px; align-items: center; } .props-nav input { flex: 1; min-width: 0; text-align: center; }
 .muted { color: var(--muted); }
 .find-results { margin-top: 8px; display: flex; flex-direction: column; gap: 2px; }
 .find-results button { text-align: left; background: none; border: 0; padding: 5px 6px; border-radius: 5px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

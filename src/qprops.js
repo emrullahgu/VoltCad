@@ -5,7 +5,7 @@
 //   unit: 'L' (uzunluk), 'A' (alan), 'deg' (açı, °) — biçimlendirme arayüzde
 //   set(e, v): varlığı yerinde değiştirir (doc.modifyIds içinde çağrılır → geri alınabilir)
 import { polyLength, polyArea, isClosed } from './gripedit.js';
-import { cleanMText, mul, rotate, translate, scale } from './geometry.js';
+import { cleanMText, mul, rotate, translate, scale, apply } from './geometry.js';
 import { transformEntity } from './document.js';
 import { t, tn } from './i18n.js';
 
@@ -86,6 +86,41 @@ export function setInsertScale(e, s) {
   const k = s / (Math.abs(e.xScale ?? 1) || 1);
   if (e.attribs?.length && Number.isFinite(k) && k > 0 && Math.abs(k - 1) > 1e-15) aboutInsert(e, scale(k, k));
   e.xScale = sg(e.xScale) * s; e.yScale = sg(e.yScale) * s; e.zScale = sg(e.zScale) * s;
+}
+/**
+ * Blok ölçeğinin tek ekseni (axis: 'xScale' | 'yScale' | 'zScale') → v; öznitelikler ekleme noktası çevresinde blok eksenlerinde
+ * birlikte ölçeklenir (AutoCAD). Eşit olmayan ölçekte yazı yüksekliği Y, genişlik faktörü X/Y oranıyla değişir; işaret değişince
+ * konum aynalanır, yazı okunur kalır (transformEntity / MIRRTEXT 0 ile aynı). Z ölçeği 2B öznitelikleri etkilemez.
+ */
+export function setInsertAxisScale(e, axis, v) {
+  const k = v / (e[axis] || 1);
+  e[axis] = v;
+  if (axis === 'zScale' || !e.attribs?.length || !Number.isFinite(k) || k === 0 || Math.abs(k - 1) <= 1e-15) return;
+  const ip = e.insertionPoint, r = e.rotation || 0, flip = (x) => x.extrusionDirection?.z < -0.5;
+  const about = (x, m) => mul(translate(x, ip.y), mul(m, translate(-x, -ip.y)));
+  const local = mul(rotate(r), mul(axis === 'xScale' ? scale(k, 1) : scale(1, k), rotate(-r)));
+  for (const a of e.attribs) {
+    const x = a.text && typeof a.text === 'object' ? a.text : a;
+    // blok OCS'si ile özniteliğin OCS'si farklı yöndeyse dönüşüm x'te aynalanarak uygulanır
+    const m = flip(x) === flip(e) ? about(ip.x, local) : about(-ip.x, [local[0], -local[1], -local[2], local[3], 0, 0]);
+    scaleAttText(a, x, m);
+  }
+}
+/** Öznitelik yazısına genel doğrusal dönüşüm: konumlar, açı, yükseklik ve genişlik faktörü (kayma bileşeni atılır) */
+function scaleAttText(a, x, m) {
+  const tp = (p) => { if (p) [p.x, p.y] = apply(m, p.x, p.y); };
+  const end = x.endPoint && (x.endPoint.x !== 0 || x.endPoint.y !== 0);
+  tp(x.startPoint);
+  if (end) tp(x.endPoint);
+  if (x !== a) tp(a.alignmentPoint);
+  const r = x.rotation || 0, ux = m[0] * Math.cos(r) + m[2] * Math.sin(r), uy = m[1] * Math.cos(r) + m[3] * Math.sin(r);
+  const w = Math.hypot(ux, uy), det = m[0] * m[3] - m[1] * m[2], h = Math.abs(det) / w;
+  let to = Math.atan2(uy, ux);
+  if (det < 0 && Math.cos(to - r) < 0) to += Math.PI; // aynada okunur yön
+  const d = Math.atan2(Math.sin(to - r), Math.cos(to - r));
+  if (Math.abs(d) > 1e-12) x.rotation = r + d;
+  x.textHeight = (x.textHeight || 2.5) * h;
+  if (Math.abs(w / h - 1) > 1e-12) x.xScale = (x.xScale > 0 ? x.xScale : 1) * (w / h);
 }
 const mtextPlain = (t) => !/\\[^P]|[{}]/.test(String(t || '').replace(/\\P/g, ''));
 

@@ -71,7 +71,7 @@ def(['COMMANDLINEHIDE', 'KOMUTSATIRIGIZLE', 'KOMUTSATIRIGİZLE'], 'commandlinehi
 def(['HIDEPALETTES', 'PALETGIZLE', 'PALETGİZLE'], 'hidepalettes', need((d) => d.setHideAll(true)));
 def(['SHOWPALETTES', 'PALETGOSTER', 'PALETGÖSTER'], 'showpalettes', need((d) => d.setHideAll(false)));
 def(['PROPERTIESCLOSE', 'OZELLIKLERKAPAT', 'ÖZELLİKLERKAPAT'], 'propertiesclose', need((d) => d.close('props')));
-def(['LAYERCLOSE', 'KATMANKAPAT'], 'layerclose', need((d) => d.close('layers')));
+def(['LAYERCLOSE', 'KATMANPALETIKAPAT', 'KATMANPALETİKAPAT'], 'layerclose', need((d) => d.close('layers')));
 def(['TOOLPALETTESCLOSE', 'PALETKAPAT'], 'toolpalettesclose', need((d) => d.close('x-palettes')));
 def(['ADCCLOSE', 'TASARIMMERKEZIKAPAT', 'TASARIMMERKEZİKAPAT'], 'adcclose', need((d) => d.close('symbols')));
 def(['QCCLOSE', 'HIZLIHESAPKAPAT'], 'qcclose', need((d) => d.close('x-quickcalc')));

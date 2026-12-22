@@ -1,7 +1,7 @@
 // Çok işlevli tutamaçlar (polyline köşe/parça menüsü), Hızlı Özellikler (QPROPS) ve GROUP / UNGROUP.
 // Saf mantık: src/gripedit.js, src/qprops.js, src/groups.js. Bu dosya kayıt yapar; DOM'a yalnız çalışma anında
 // (getHost() hazır olunca) dokunur.
-import { registry, registerCommand, registerAction, registerMenuItem, registerDxfFinalizer, registerLoadHook, getHost } from '../ext-api.js';
+import { registry, registerCommand, registerAction, registerMenuItem, registerDxfFinalizer, registerLoadHook, registerSysvar, getHost } from '../ext-api.js';
 import { previewEntity } from '../editor.js';
 import { isEditablePoly, isArcSeg, insertVertex, removeVertex, segmentToArc, segmentToLine, stretchVertex, stretchSegment } from '../gripedit.js';
 import { qpModel } from '../qprops.js';
@@ -24,7 +24,7 @@ registerCommand(['GROUPMANAGER', 'CLASSICGROUP', 'GRUPLAR'], 'groupmgr');
 registerAction('groupmgr', (ed) => groupManager(ed));
 registerCommand(['PICKSTYLE', 'GRUPSECIM'], 'pickstyle');
 registerAction('pickstyle', () => togglePick());
-registerCommand(['QPROPS', 'QP', 'QUICKPROPERTIES', 'QPMODE', 'HIZLIOZ'], 'qprops');
+registerCommand(['QPROPS', 'QP', 'QUICKPROPERTIES', 'HIZLIOZ'], 'qprops');
 registerAction('qprops', () => toggleQp());
 
 registerMenuItem({ label: t('Grup oluştur'), kbd: 'GROUP', run: () => getHost()?.editor.run('group') });
@@ -35,9 +35,13 @@ registerMenuItem({ label: t('Hızlı özellikler aç/kapa'), kbd: 'QPROPS', run:
 
 // ---------------- Durum / tercihler ----------------
 const PREF_KEY = 'voltcad.gripsqp';
-const state = { qp: true, pick: true }; // AutoCAD PICKSTYLE=1 varsayılanı; QP varsayılan açık
+const state = { qp: true, pick: true, loc: 0 }; // loc: QPLOCATION; AutoCAD PICKSTYLE=1 varsayılanı; QP varsayılan açık
 function loadPrefs() { try { Object.assign(state, JSON.parse(localStorage.getItem(PREF_KEY) || '{}')); } catch { /* yok say */ } }
 function savePrefs() { try { localStorage.setItem(PREF_KEY, JSON.stringify(state)); } catch { /* yok say */ } }
+
+// Ü3.6: AutoCAD sistem değişkenleri (değer bu dosyanın tercihinde)
+registerSysvar('QPMODE', { type: 'int', scope: 'registry', default: 1, values: [0, 1], desc: t('Hızlı Özellikler paneli (0 kapalı, 1 açık)'), get: () => (state.qp ? 1 : 0), set: (v) => { if (!!v !== state.qp) toggleQp(!!v); } });
+registerSysvar('QPLOCATION', { type: 'int', scope: 'registry', default: 0, values: [0, 1], desc: t('Hızlı Özellikler panelinin yeri (0 imlecin yanında, 1 sabit)'), get: () => state.loc, set: (v) => { state.loc = v; savePrefs(); } });
 
 let toggleBtns = {};
 function syncToggles() {
@@ -281,6 +285,7 @@ function qpRefresh(force = false) {
 
 /** Konum: imlece en yakın, seçimin ekran kutusunu (ve tutamaçlarını) örtmeyen yer; sığmazsa imlecin yanı */
 function qpPlace(H, ids, keep = false) {
+  if (state.loc === 1 && qp.el.style.left) return; // QPLOCATION 1: son yerinde kalır
   const wrap = H.$('#canvasWrap'), cv = H.editor.canvas, r = H.renderer, doc = H.editor.doc;
   const ox = cv.offsetLeft, oy = cv.offsetTop;
   const c0 = H.editor.cursorScreen || qp.last || [wrap.clientWidth - 300, 10];
@@ -339,7 +344,7 @@ function qpRender(H, ids, model) {
     switch (f.kind) {
       case 'layer': {
         const s = h('select', { ...common, onchange: (e) => e.target.value && apply(f, e.target.value) });
-        if (vary) s.append(h('option', { value: '', selected: true }, t('*Farklı*')));
+        if (vary) s.append(h('option', { value: '', selected: true }, t('*FARKLI*')));
         for (const n of [...doc.layers.keys()].sort((a, b) => a.localeCompare(b, 'tr', { numeric: true }))) s.append(h('option', { value: n, selected: n === f.value }, n));
         return s;
       }
@@ -347,17 +352,17 @@ function qpRender(H, ids, model) {
         const opts = [...COLOR_OPTS];
         if (!vary && !opts.some(([v]) => v === f.value)) opts.push([f.value, `ACI ${f.value}`]);
         const s = h('select', { ...common, onchange: (e) => e.target.value !== '' && apply(f, +e.target.value) });
-        if (vary) s.append(h('option', { value: '', selected: true }, t('*Farklı*')));
+        if (vary) s.append(h('option', { value: '', selected: true }, t('*FARKLI*')));
         for (const [v, l] of opts) s.append(h('option', { value: String(v), selected: v === f.value }, l));
         s.style.borderLeft = `6px solid ${f.value >= 1 && f.value <= 255 ? ACI[f.value] : 'transparent'}`;
         return s;
       }
-      case 'num': return h('input', { ...common, type: 'number', step: 'any', value: vary ? '' : R(f.value, f.unit === 'deg' ? 4 : 6), placeholder: vary ? t('*Farklı*') : null,
+      case 'num': return h('input', { ...common, type: 'number', step: 'any', value: vary ? '' : R(f.value, f.unit === 'deg' ? 4 : 6), placeholder: vary ? t('*FARKLI*') : null,
         onchange: (e) => { const tl = String(e.target.value).trim(); if (tl !== '') apply(f, parseNum(tl)); } });
-      case 'text': return h('input', { ...common, type: 'text', value: vary ? '' : f.value, placeholder: vary ? t('*Farklı*') : null, onchange: (e) => apply(f, e.target.value) });
-      case 'mtext': { const tl = h('textarea', { ...common, rows: 2, placeholder: vary ? t('*Farklı*') : null, onchange: (e) => apply(f, e.target.value) }); tl.value = vary ? '' : f.value; return tl; }
+      case 'text': return h('input', { ...common, type: 'text', value: vary ? '' : f.value, placeholder: vary ? t('*FARKLI*') : null, onchange: (e) => apply(f, e.target.value) });
+      case 'mtext': { const tl = h('textarea', { ...common, rows: 2, placeholder: vary ? t('*FARKLI*') : null, onchange: (e) => apply(f, e.target.value) }); tl.value = vary ? '' : f.value; return tl; }
       case 'bool': { const c = h('input', { ...common, type: 'checkbox', checked: f.value === true, onchange: (e) => apply(f, e.target.checked) }); c.indeterminate = vary; return c; }
-      default: return h('div', { class: 'ro', 'data-key': f.key }, vary ? t('*Farklı*') : unitTxt(H, f, f.value));
+      default: return h('div', { class: 'ro', 'data-key': f.key }, vary ? t('*FARKLI*') : unitTxt(H, f, f.value));
     }
   };
   const grid = h('div', { class: 'vc-qp-grid' });

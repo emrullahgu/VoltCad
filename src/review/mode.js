@@ -56,6 +56,8 @@ export const REVIEW_ALLOW = Object.freeze([
   'redraw', 'cal', 'quickcalc', 'fileopen',
   // Ü3.5: panoya kopyalama (belgeyi değiştirmez); kesme ve yapıştırma yasak listesinde
   'copyclip', 'copybase',
+  // Ü3.6: seçim komutları (yalnız seçim kümesi değişir)
+  'selectsimilar', 'selectsimilarpick',
   // bu birim (VCREVIEW değişken adı yazılarak da moddan çıkılabilsin: VCREVIEW → 0)
   'reviewmode', 'sv_vcreview',
 ]);
@@ -289,6 +291,9 @@ export const REVIEW_DENY = Object.freeze([
   'layercl', 'units', 'unitscl', 'filenew', 'qsave', 'saveas', 'fileclose', 'adcenter', 'undefine', 'redefine', 'reinit',
   // clipboard.js (Ü3.5): kesme ve yapıştırma
   'cutclip', 'pasteclip', 'pasteblock', 'pasteorig',
+  // laytools.js (Ü3.6): katman tablosu ve nesne katmanı değişir
+  'laymcur', 'layiso', 'layuniso', 'layoff', 'layfrz', 'laylck', 'layulk', 'layon', 'laythw', 'laymch', 'laycur', 'laydel', 'layisopick', 'laycurpick',
+  'laywalk', 'laywalkpick',
   // xref.js
   'xrefpalette', 'xrefreload', 'xrefunload', 'xrefdetach', 'xrefbind', 'xrefcmd', 'xclip',
   // eklenti eylem/araçları (takma adsız)

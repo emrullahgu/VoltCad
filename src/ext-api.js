@@ -775,3 +775,11 @@ export function filePlatform() { return registry.filePlatform || null; }
 //   promptTool(ed, {start(tool), preview?, base?, cancel?…}) → onPoint/onValue/finish geçerli isteme giden araç
 //   matchKeyword(input, keywords) → ortak seçenek ayrıştırıcı (AutoCAD kısaltması/önek + Türkçe + takma ad + _evrensel)
 export { prompt as toolPrompt, promptTool, matchKeyword, readInput, makeSpec } from './prompt.js';
+
+// --- Ürünleşme Ü3.6: Özellikler paleti ---
+// Palet src/ext/propspalette.js'te çizilir (main.js renderProps yalnız çağırır); belge: docs/features/ozellikler.md
+//   registerPropsPalette((box: HTMLElement) => void)
+//   Türe özgü alan eklemek:         src/props/registry.js  registerEntityProps(TÜR, alanlar)
+//   MATCHPROP grubunu genişletmek:  src/matchprop.js       registerMatchHandler(anahtar, (src, dst) => bool)
+registry.propsPalette = registry.propsPalette || null;
+export function registerPropsPalette(fn) { registry.propsPalette = fn; }

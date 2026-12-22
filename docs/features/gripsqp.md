@@ -17,7 +17,8 @@
 | `UNGROUP`, `UG`, `GRUPCOZ` | Seçili nesnelerin gruplarını çözer; seçim yoksa grup yöneticisini açar |
 | `GRUPLAR`, `GROUPMANAGER`, `CLASSICGROUP` | Grup listesi: seç, yeniden adlandır, seçilebilir, çöz |
 | `PICKSTYLE`, `GRUPSECIM`, **Ctrl+Shift+A** | Grup seçimini aç/kapa |
-| `QPROPS`, `QP`, `QUICKPROPERTIES`, `QPMODE`, `HIZLIOZ` | Hızlı Özellikler panelini aç/kapa (durum çubuğunda **H.ÖZ** düğmesi) |
+| `QPROPS`, `QP`, `QUICKPROPERTIES`, `HIZLIOZ` | Hızlı Özellikler panelini aç/kapa (durum çubuğunda **H.ÖZ** düğmesi) |
+| `QPMODE`, `QPLOCATION` | Sistem değişkenleri: panel kapalı/açık (0/1); panel imlecin yanında (0) ya da son yerinde (1) |
 
 ## Bağıntılar
 - Bulge (DXF LWPOLYLINE grup kodu 42): `b = tan(θ/4)`, θ parçanın işaretli kapsam açısı (+ saat yönü tersi). Kiriş `c`, sehim `s = b·c/2`, yarıçap `r = c / (2·sin(θ/2))`, yay boyu `r·|θ|`.
@@ -38,5 +39,5 @@
 - Gruplar yalnız model alanındadır (paftada GROUP çalışmaz; DWG'deki pafta üyeleri atlanır). DXF R12 çıktısına grup yazılmaz (R12'de OBJECTS bölümü yoktur).
 - COPY/ARRAY kopyaları otomatik adsız grup oluşturmaz; EXPLODE/JOIN gibi yeni kimlik üreten işlemlerin sonucu gruptan düşer. Silinen üye listede tutulur ama sayılmaz (geri alınınca döner); `.vcad`/DXF'e yalnız var olan üyeler yazılır.
 - QP'de türe özgü alanlar yalnız seçimin tamamı aynı türdeyse gösterilir; biçim kodlu MTEXT metni salt okunur gösterilir.
-- QP'deki açılar (çizgi, yazı, blok) dünya koordinat sistemine (WCS) göredir — Özellikler paneliyle aynı; etkin UCS'ye göre değildir. Çizgi uzunluğu XY düzlemindedir (z farkı katılmaz).
+- QP'deki açılar (çizgi, yazı, blok) dünya koordinat sistemine (WCS) göredir — etkin UCS'ye göre değildir (Özellikler paleti UCS'yi izler). Çizgi uzunluğu XY düzlemindedir (z farkı katılmaz).
 - Kayan panel imlecin yanında açıldığı için yakındaki başka bir nesnenin üzerine gelebilir; başlıktan sürüklenir ya da × ile o seçim için kapatılır.
