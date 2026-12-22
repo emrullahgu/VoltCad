@@ -6,7 +6,7 @@ import { normalizeServer, errorText, _test } from '../src/ext/cloud.js';
 import { COMMANDS } from '../src/editor.js';
 import { classifyCommand } from '../src/review/mode.js';
 
-const ACTIONS = ['cloudPanel', 'cloudSave', 'cloudSaveAs', 'cloudSync', 'cloudVersions', 'cloudShare', 'cloudOpenLink', 'cloudConfig', 'cloudLock', 'cloudPassphrase', 'cloudToken'];
+const ACTIONS = ['cloudPanel', 'cloudSave', 'cloudSaveAs', 'cloudSync', 'cloudVersions', 'cloudShare', 'cloudOpenLink', 'cloudConfig', 'cloudLock', 'cloudPassphrase', 'cloudErase', 'cloudToken'];
 
 test('komutlar ve eylemler kayıtlı; çekirdek BULUT (REVCLOUD) ezilmez; inceleme modu sınıfı', () => {
   for (const a of ACTIONS) assert.equal(typeof registry.actions[a], 'function', a);
@@ -63,6 +63,9 @@ test('hata iletileri kullanıcı diliyle; belirteç sağlayıcısı', async () =
   assert.match(errorText({ code: 'CANCELLED' }), /gönderilmedi/);
   assert.match(errorText({ status: 402 }), /abonelik/);
   assert.match(errorText({ status: 507 }), /kota/);
+  assert.match(errorText({ status: 413, code: 'TOO_LARGE_FOR_CLIENT', extra: { size: 40 * 1048576, limit: 32 * 1048576 } }), /40 MB.*32 MB/);
+  assert.match(errorText({ code: 'KEY_CHANGED' }), /farklı/);
+  assert.match(errorText({ status: 409, code: 'CONFLICT' }), /daha yeni/);
   assert.match(errorText({ code: 'BAD_PASSPHRASE' }), /parola/i);
   assert.match(errorText(new Error('xyz')), /xyz/);
   assert.equal(await cloudToken(), null);

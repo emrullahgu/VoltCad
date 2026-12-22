@@ -104,20 +104,35 @@ function setLink(l) { const d = H()?.modelDoc; if (d) { if (l) LINKS.set(d, l); 
 
 // ---------------------------------------------------------------- diyalog yardımcıları
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-/** #dlg kapanana kadar bekle (çıkış kapısının önizlemesi vb.), sonra aç. Başka diyalog formumuzu değiştirirse null. */
+/**
+ * #dlg kapanana kadar bekle (çıkış kapısının önizlemesi vb.), sonra aç. Başka diyalog formumuzu değiştirirse null.
+ * #dlg tek öğedir ve 'close' olayı gecikmeli gelir: önceki diyaloğun geç gelen olayı yenisini "vazgeçildi" sayabilir.
+ * Bu yüzden (1) form hâlâ ekrandayken gelen null yok sayılır, (2) sonuç, kendi 'close' olayımız geldikten sonra döner.
+ */
 async function dlg(build) {
   const el = HAS_DOM ? document.getElementById('dlg') : null;
   for (let i = 0; el?.open && i < 2000; i++) await sleep(150);
   await sleep(40);
-  let form = null, settle = null;
-  const p = H().openDlg((f, resolve, close) => {
-    form = f; settle = resolve;
-    const append = f.append.bind(f); // DOM append(null) ekrana "null" yazar: koşullu satırlar için ele
-    f.append = (...kids) => append(...kids.filter((k) => k != null && k !== false));
-    build(f, resolve, close);
+  return new Promise((done) => {
+    let form = null, picked = false, timer = null;
+    const finish = (v) => { clearInterval(timer); done(v); };
+    const onScreen = () => !!el?.open && form?.isConnected === true;
+    const pick = (resolve) => (v) => {
+      if (picked) return;
+      picked = true;
+      resolve(v);
+      if (!el) { finish(v); return; }
+      el.addEventListener('close', () => finish(v), { once: true });
+      setTimeout(() => finish(v), 1000); // olay hiç gelmezse
+    };
+    Promise.resolve(H().openDlg((f, resolve, close) => {
+      form = f;
+      const append = f.append.bind(f); // DOM append(null) ekrana "null" yazar: koşullu satırlar için ele
+      f.append = (...kids) => append(...kids.filter((k) => k != null && k !== false));
+      build(f, pick(resolve), close);
+    })).then((v) => { if (!picked && !onScreen()) finish(v); }, () => finish(null));
+    timer = setInterval(() => { if (form && !picked && !onScreen()) finish(null); }, 250);
   });
-  const tv = setInterval(() => { if (form && form.isConnected === false) settle(null); }, 250);
-  return Promise.resolve(p).finally(() => clearInterval(tv));
 }
 const fmtSize = (n) => { const p = sizeParts(n || 0); return `${p.v.toLocaleString(numLocale())} ${p.u}`; };
 const fmtTime = (ms) => { try { return new Date(ms).toLocaleString(numLocale()); } catch { return String(ms); } };
