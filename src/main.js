@@ -1641,7 +1641,7 @@ $('#helpBtn').onclick = () => openDlg((f, resolve, close) => {
     ['X, AR, MA, E / Del', t('Parçala, dizi, özellik eşle, sil')], ['S, BR, J', t('Uzat-taşı (kesişen pencere), kopar (2 nokta), birleştir (polyline)')], ['OVERKILL, PU', t('Çift/sıfır uzunluklu nesneleri sil, kullanılmayan katman/blokları temizle')], ['H, B, I', t('Tarama, blok oluştur, blok ekle')], ['Ctrl+P / PLOT', t('Ölçekli PDF (kâğıt, ölçek, pencere, antet)')], ['DI, AA', t('Mesafe, alan/çevre (seçili kapalı nesne varsa doğrudan)')],
     [t('Sembol sekmesi'), t('Elektrik sembolleri (otomatik E-… katmanı), blok metrajı → CSV')], [t('Hesap sekmesi'), t('Seçili güzergâhtan gerilim düşümü, en küçük uygun kesit, çizime not')],
     [t('@dx,dy · @L<açı · x,y · sayı'), t('Koordinat girişi (sayı: imleç yönünde mesafe)')], [t('Enter / Boşluk / sağ tık'), t('Komutu bitir veya son komutu tekrarla')],
-    ['F3 · F7 · F8', t('Nesne yakalama (uç, orta, merkez, çeyrek, kesişim) · ızgara · ORTHO')], ['Ctrl+Z / Ctrl+Y', t('Geri al / yinele')], ['Ctrl+S · Ctrl+P · Ctrl+F', t('DXF kaydet · yazdır/PDF · yazı bul')],
+    ['F3 · F7 · F8', t('Nesne yakalama (uç, orta, merkez, çeyrek, kesişim) · ızgara · ORTHO')], ['Ctrl+Z / Ctrl+Y', t('Geri al / yinele')], ['Ctrl+C · Ctrl+X · Ctrl+V', t('Kopyala, kes, yapıştır (çizimler ve pencereler arası; Ctrl+Shift+C: baz noktasıyla, Ctrl+Shift+V: blok olarak)')], [t('Seçili nesneyi sürükle'), t('Taşı (Ctrl: kopyala; sağ tuş: menü)')], ['Ctrl+S · Ctrl+P · Ctrl+F', t('DXF kaydet · yazdır/PDF · yazı bul')],
   ];
   const tb = h('table'); for (const [a, b] of rows) tb.append(h('tr', {}, h('td', {}, a), h('td', {}, b)));
   f.append(h('h2', {}, t('Kısayollar')), tb,
