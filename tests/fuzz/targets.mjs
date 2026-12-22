@@ -144,8 +144,17 @@ function mutateZipEntry(zipBytes, r, pickName = () => true) {
   if (!names.length) return mutateBytes(zipBytes, r);
   const n = r.pick(names);
   files[n] = strToU8(mutateText(strFromU8(files[n]), r));
-  if (r.chance(0.15)) files[r.pick(['__proto__', '../../evil.txt', '/abs/path', 'C:\\x', 'a/../../b', 'constructor', 'toString'])] = strToU8('x');
-  return zipSync(files);
+  if (r.chance(0.15)) files[r.pick(['../../evil.txt', '/abs/path', 'C:\\x', 'a/../../b', 'constructor', 'toString', PROTO_PLACEHOLDER])] = strToU8('x');
+  return protoNames(zipSync(files));
+}
+
+// fflate zipSync düz nesne alır; '__proto__' anahtarı orada kurulamaz. Aynı uzunlukta yer tutucu ad yazılır ve baytlarda
+// '__proto__' ile değiştirilir (yerel başlık + merkezi dizin). Okuyucuların prototip kirliliğine karşı sınanması için.
+const PROTO_PLACEHOLDER = 'XXPROTOXX';
+export function protoNames(z) {
+  const out = new Uint8Array(z), a = strToU8(PROTO_PLACEHOLDER), b = strToU8('__proto__');
+  for (let i = 0; i + a.length <= out.length; i++) { let m = true; for (let j = 0; m && j < a.length; j++) m = out[i + j] === a[j]; if (m) out.set(b, i); }
+  return out;
 }
 
 /** Yerel başlık + merkezi dizinde boyutları yalan söyleyen (zip bombası benzeri) arşiv: deflate verisi `realSize` bayt açılır */
@@ -302,7 +311,7 @@ export const TARGETS = [
     },
     make: (r, c) => {
       const k = r.int(5);
-      if (k === 0) return lyingZip(r.pick(['project.json', '__proto__', '../x', 'a.xml']), r.pick([1, 100, 4096, 1 << 20]), r.pick([0, 1, 10, 0xffffffff, 0x7fffffff]), { compress: r.chance(0.7) });
+      if (k === 0) return protoNames(lyingZip(r.pick(['project.json', PROTO_PLACEHOLDER, '../x', 'a.xml']), r.pick([1, 100, 4096, 1 << 20]), r.pick([0, 1, 10, 0xffffffff, 0x7fffffff]), { compress: r.chance(0.7) }));
       return r.chance(0.5) ? mutateZipEntry(c.base, r) : mutateBytes(c.base, r);
     },
     async run(u8) {
@@ -323,7 +332,7 @@ export const TARGETS = [
     name: 'ifc', // IFC STEP okuyucu + anlamsal model (yerleşim zinciri, geometri, mahaller)
     async setup() {
       const { sampleIfc } = await import('../../src/ifc/sample.js');
-      return { seeds: [sampleIfc(), sampleIfc({ schema: 'IFC2X3', unit: 'm' }), latin1(readSample('ornek-ofis.ifc'))] };
+      return { seeds: [sampleIfc().text, sampleIfc({ schema: 'IFC2X3', unit: 'm' }).text, latin1(readSample('ornek-ofis.ifc'))] };
     },
     make: (r, c) => {
       if (r.chance(0.25)) return generateStep(r);

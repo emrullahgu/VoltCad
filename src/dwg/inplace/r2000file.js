@@ -75,7 +75,7 @@ export function encodeObjectMap(locs) {
 
 /** Sınıf bölümü: {num → {dxf, cpp, app, proxyFlags, entity}} + CRC */
 export function readClasses(b, at) {
-  const size = u32(b, at + 16); const r = new BitReader(b, (at + 20) * 8); const end = (at + 20 + size) * 8; const map = {};
+  const size = u32(b, at + 16); const r = new BitReader(b, (at + 20) * 8); const end = Math.min(at + 20 + size, b.length) * 8; const map = {}; // Ü7 fuzz: boy dosya sonuna kırpılır (askı)
   while (r.pos < end - 8) {
     const num = r.BS(); const proxyFlags = r.BS(); const app = r.TV(); const cpp = r.TV(); const dxf = r.TV(); const wasZombie = r.B(); const itemClassId = r.BS();
     map[num] = { num, proxyFlags, app, cpp, dxf, wasZombie, entity: itemClassId === 0x1F2 };
@@ -190,9 +190,12 @@ export function parseR2000(input, { headerFields = HEADER_R2000 } = {}) {
   const classes = readClasses(b, cls.at);
   const omap = readObjectMap(b, om.at);
   const objects = new Map();
-  let crcBad = 0;
+  let crcBad = 0, work = 0;
   for (const [h, at] of omap.map) {
     const p = parseRecord(b, at);
+    // Ü7 fuzz: geçerli dosyada kayıtlar çakışmaz (toplam boy ≤ dosya boyu); bozuk harita aynı büyük aralığı binlerce kez
+    // gösterirse CRC denetimi karesel büyüyordu (askı)
+    if ((work += Math.min(p.len, b.length)) > 2 * b.length + 65536) throw new Error(N_('DWG nesne haritası tutarsız (çakışan nesne kayıtları)'));
     if (!p.crcOk) crcBad++;
     objects.set(h, { h, at, len: p.len, type: p.type, bitsize: p.bitsize, crcOk: p.crcOk, rec: b.subarray(at, at + p.len) });
   }

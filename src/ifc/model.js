@@ -19,6 +19,8 @@ import { parseStepSteps, isRef, num, str, enumOf } from './step.js';
 import { createGeometry } from './geom.js';
 import { buildBVH, intersectPlane, ringArea2D } from '../geom/bvh.js';
 import { N_ } from '../i18n.js'; // işçide çalışır: etiketler yalnız işaretlenir, arayüz gösterirken t() ile çevirir
+/** Ü7 fuzz: STEP değeri liste değilse (sayı, nesne, $) boş liste — bozuk tek örnek tüm içe aktarmayı TypeError ile düşürüyordu */
+const arr = (v) => (Array.isArray(v) ? v : []);
 
 /** Eleman kategorileri: çizim katmanı, 3B rengi, Türkçe etiket (ileti kimliği; gösterimde t(label)) */
 export const CATEGORIES = Object.freeze({
@@ -79,7 +81,7 @@ export function unitsOf(M) {
     }
     return { f: 1, type: null };
   };
-  for (const r of ua?.args?.[0] || []) {
+  for (const r of arr(ua?.args?.[0])) {
     if (!isRef(r)) continue;
     const { f, type, name } = factor(M.get(r.ref));
     if (type === 'LENGTHUNIT') { U.length = f; U.lengthName = name || ''; U.found = true; }
@@ -168,12 +170,12 @@ export function* loadModelSteps(input, { name = '', geometry = null, arcSeg = 24
   for (const rid of M.byType('IFCRELAGGREGATES').concat(M.byType('IFCRELNESTS'))) {
     const r = M.get(rid);
     const p = r?.args?.[4];
-    for (const c of r?.args?.[5] || []) if (isRef(c) && isRef(p)) { parent.set(c.ref, p.ref); candidates.add(c.ref); }
+    for (const c of arr(r?.args?.[5])) if (isRef(c) && isRef(p)) { parent.set(c.ref, p.ref); candidates.add(c.ref); }
   }
   for (const rid of M.byType('IFCRELCONTAINEDINSPATIALSTRUCTURE')) {
     const r = M.get(rid);
     const s = r?.args?.[5];
-    for (const c of r?.args?.[4] || []) if (isRef(c) && isRef(s)) { contained.set(c.ref, s.ref); candidates.add(c.ref); }
+    for (const c of arr(r?.args?.[4])) if (isRef(c) && isRef(s)) { contained.set(c.ref, s.ref); candidates.add(c.ref); }
   }
   for (const rid of M.byType('IFCRELVOIDSELEMENT')) {
     const r = M.get(rid);
@@ -184,7 +186,7 @@ export function* loadModelSteps(input, { name = '', geometry = null, arcSeg = 24
     const r = M.get(rid);
     const d = r?.args?.[5];
     if (!isRef(d) || M.typeOf(d.ref) !== 'IFCELEMENTQUANTITY') continue; // yalnız miktar kümeleri (mahal alanı / yüksekliği)
-    for (const c of r?.args?.[4] || []) if (isRef(c) && M.typeOf(c.ref) === 'IFCSPACE') { let a = props.get(c.ref); if (!a) props.set(c.ref, (a = [])); a.push(d.ref); }
+    for (const c of arr(r?.args?.[4])) if (isRef(c) && M.typeOf(c.ref) === 'IFCSPACE') { let a = props.get(c.ref); if (!a) props.set(c.ref, (a = [])); a.push(d.ref); }
   }
   for (const t of ELEMENT_TYPES) for (const id of M.byType(t)) candidates.add(id);
   yield { phase: 'rel', frac: 1 };
@@ -220,7 +222,7 @@ export function* loadModelSteps(input, { name = '', geometry = null, arcSeg = 24
     for (const pd of props.get(id) || []) {
       const d = M.get(pd);
       if (d?.type !== 'IFCELEMENTQUANTITY') continue;
-      for (const qr of d.args[5] || []) {
+      for (const qr of arr(d.args[5])) {
         const x = get(qr);
         if (!x) continue;
         const nm = str(x.args[0]);
