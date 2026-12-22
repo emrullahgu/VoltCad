@@ -20,6 +20,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Ü7 O-6: dağıtılan koddaki (dependencies) bilinen yüksek / kritik açıklar CI'ı durdurur. Derleme zinciri
+  # (devDependencies) ayrı raporlanır ve durdurmaz (plan §6.1: dağıtılan kod ile derleme zinciri ayrılır).
+  audit:
+    name: Bağımlılık denetimi (npm audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Dağıtılan bağımlılıklar (yüksek ve kritik açıkta durur)
+        run: npm audit --omit=dev --audit-level=high
+      - name: Derleme zinciri (yalnız rapor)
+        run: npm audit --audit-level=critical || true
+
   test:
     name: Test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -32,8 +48,8 @@ jobs:
     env:
       VC_TEST_TIME_FACTOR: "4"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -58,15 +74,16 @@ jobs:
         run: |
           C:\msys64\usr\bin\pacman.exe -Sy --noconfirm --needed mingw-w64-x86_64-poppler
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         if: runner.os != 'Windows'
         with:
           python-version: "3.12"
       - name: ezdxf (DXF doğrulama)
         if: runner.os != 'Windows'
-        run: python3 -m pip install --disable-pip-version-check ezdxf
+        run: python3 -m pip install --disable-pip-version-check "ezdxf==1.4.5"
 
-      - run: npm ci
+      # Ü7 O-6: kurulum betikleri çalıştırılmaz (tedarik zinciri); electron ikilisi electron-builder tarafından indirilir
+      - run: npm ci --ignore-scripts
       - name: npm test
         shell: bash
         run: |
@@ -97,18 +114,23 @@ jobs:
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      # Ü7 O-6: kurulum betikleri çalıştırılmaz (tedarik zinciri); electron ikilisi electron-builder tarafından indirilir
+      - run: npm ci --ignore-scripts
       - run: npm run build
       - name: electron-builder ${{ matrix.args }}
         run: npx electron-builder ${{ matrix.args }} --publish never
       # app.asar: dist-electron/main.cjs + preload.cjs var, electron/ kaynakları ve node_modules yok
       - name: Paket içeriği (app.asar)
         run: npm run verify:release
+      # Ü7 Y-4: Electron fuse teli (RunAsNode / NODE_OPTIONS / --inspect kapalı, asar bütünlüğü + yalnız asar açık)
+      - name: Electron fuse denetimi
+        if: runner.os != 'Linux'
+        run: npm run verify:fuses
       - name: Linux paket içeriği
         if: runner.os == 'Linux'
         run: |

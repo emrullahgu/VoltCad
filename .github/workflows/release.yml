@@ -8,8 +8,9 @@ on:
     tags: ["v*"]
   workflow_dispatch:
 
+# Ü7 O-6: en az yetki — iş akışı geneli salt okunur; yazma yetkisi yalnız sürümü yayımlayan işte
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -54,12 +55,13 @@ jobs:
               release/*.AppImage
               release/*.deb
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      # Ü7 O-6: kurulum betikleri çalıştırılmaz (tedarik zinciri); electron ikilisi electron-builder tarafından indirilir
+      - run: npm ci --ignore-scripts
       - run: npm run build
       - name: ${{ matrix.name }} paketlerini derle
         run: npx electron-builder ${{ matrix.args }} --publish never
@@ -70,7 +72,10 @@ jobs:
       # electron-builder'ın bıraktığı *-unpacked / .app klasörlerindeki app.asar denetlenir
       - name: Paket içeriği (app.asar)
         run: npm run verify:release
-      - uses: actions/upload-artifact@v4
+      # Ü7 Y-4: fuse teli (RunAsNode kapalı, asar bütünlüğü açık …) paketlenmiş yürütülebilir dosyada denetlenir
+      - name: Electron fuse denetimi
+        run: npm run verify:fuses
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: VoltCAD-Viewer-${{ matrix.name }}
           path: ${{ matrix.files }}
@@ -81,14 +86,40 @@ jobs:
     needs: build
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write        # sürümü yayımla
+      id-token: write        # derleme kaynağı kanıtı (provenance) için OIDC
+      attestations: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: paketler
           pattern: VoltCAD-Viewer-*
           merge-multiple: true
       - run: ls -la paketler
-      - uses: softprops/action-gh-release@v2
+      # Ü7 Y-4: SHA256SUMS + ayrık Ed25519 imzası (SHA256SUMS.sig). Gizli anahtar yalnız depo gizli değişkeninden okunur;
+      # tanımlı değilse yalnız SHA256SUMS üretilir (imzasız uyarısıyla). Ayrıntı: docs/features/guncelleme.md
+      - name: SHA256SUMS ve imza
+        run: node tools/release-sign.mjs sign paketler
+        env:
+          VOLTCAD_RELEASE_SIGNING_KEY: ${{ secrets.VOLTCAD_RELEASE_SIGNING_KEY }}
+          VOLTCAD_RELEASE_KEY_ID: ${{ vars.VOLTCAD_RELEASE_KEY_ID }}
+      - name: Derleme kaynağı kanıtı (SLSA provenance)
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: |
+            paketler/*.exe
+            paketler/*.zip
+            paketler/*.dmg
+            paketler/*.AppImage
+            paketler/*.deb
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           files: paketler/*
           generate_release_notes: true
