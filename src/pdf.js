@@ -9,6 +9,7 @@ import { patternSegments, gradientPaint, pdfShading } from './hatchpat.js';
 import { formatN } from './scalelist.js';
 import { tOut } from './i18n.js';
 import { annoViewOf, viewportN, unitMmOf } from './annoscale.js'; // anno/annoscale
+import { makeStyler, pdfFillPattern } from './plotstyle/model.js'; // Ü4.4 çizim stili tablosu (CTB/STB)
 
 export const PAPERS = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841] };
 const PT = 72 / 25.4; // mm -> pt
@@ -59,6 +60,9 @@ const n = (v) => (Math.abs(v) < 1e-9 ? '0' : (+v.toFixed(3)).toString());
  * @param {boolean} o.useLw nesne çizgi kalınlıklarını kullan
  * @param {object} [o.title] {project, drawing, author, date}
  * @param {(p)=>number[]|null} o.dashFor (renderer.dashFor benzeri, birim başına desen)
+ * @param {object|null} [o.plotStyle] Ü4.4 çizim stili tablosu (src/plotstyle/model.js makeTable kaydı ya da makeStyler sonucu).
+ *        Verilmezse (undefined) EXT.plotStyleFor(doc, o) sorulur (src/ext/plotstyles.js: çizimin etkin tablosu); null = tablo yok.
+ *        Tablo varken o.mono yok sayılır: renk, yoğunluk, gri ton, kalınlık, sabit çizgi tipi, uç/birleşim ve dolgu tablodan gelir.
  * @returns {Promise<{bytes:Uint8Array, scaleText:string}>}
  */
 async function pageContent(doc, o) {
@@ -82,10 +86,20 @@ async function pageContent(doc, o) {
   // kırpma: çizim alanı
   ops.push(`q ${n(ax0 * PT)} ${n(ay0 * PT)} ${n((ax1 - ax0) * PT)} ${n((ay1 - ay0) * PT)} re W n`);
   const layerCol = (name) => doc.layers.get(name)?.color || '#ffffff';
-  let curStroke = '', curFill = '', curW = -1, curDash = '';
+  let curStroke = '', curFill = '', curW = -1, curDash = '', curCap = 1, curJoin = 1;
+  // Ü4.4: çizim stili tablosu (CTB/STB) — st: geçerli ilkelin stili (drawDoc döngüsünde atanır)
+  let PS = o.plotStyle;
+  if (PS === undefined) { try { PS = EXT.plotStyleFor ? EXT.plotStyleFor(doc, o) : null; } catch (err) { console.warn('Çizim stili tablosu', err); PS = null; } }
+  if (PS && typeof PS.resolve !== 'function') PS = PS.styles ? makeStyler(PS) : null;
+  let st = null;
+  const setCapJoin = () => {
+    const J = (st && PS.cap(st)) ?? 1, jn = (st && PS.join(st)) ?? 1;
+    if (J !== curCap) { ops.push(`${J} J`); curCap = J; }
+    if (jn !== curJoin) { ops.push(`${jn} j`); curJoin = jn; }
+  };
   const shadings = []; // sayfa kaynakları: gradyan gölgelemeleri
   const rgb = (hex) => hexToRgb(hex).map((v) => n(v / 255)).join(' ');
-  const colorOf = (p) => (o.mono ? '#000000' : displayColor(p.color || layerCol(p.layer), false));
+  const colorOf = (p) => (st ? PS.color(st, displayColor(p.color || layerCol(p.layer), false)) : o.mono ? '#000000' : displayColor(p.color || layerCol(p.layer), false));
   const setStroke = (hex) => { if (hex !== curStroke) { ops.push(`${rgb(hex)} RG`); curStroke = hex; } };
   const setFill = (hex) => { if (hex !== curFill) { ops.push(`${rgb(hex)} rg`); curFill = hex; } };
   const setW = (mm) => { if (Math.abs(mm - curW) > 1e-6) { ops.push(`${n(mm * PT)} w`); curW = mm; } };
@@ -93,6 +107,7 @@ async function pageContent(doc, o) {
   let inWin = (b) => !(b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1);
 
   const LWT = (p) => {
+    if (st) { const v = PS.lineweight(st); if (v != null) return v; }
     if (!o.useLw) return o.lineMm;
     const L = doc.layers.get(p.layer);
     const v = p.lw ?? L?.lw;
@@ -101,6 +116,7 @@ async function pageContent(doc, o) {
   let ltk = null; // PSLTSCALE=1 iken pafta penceresinde desen ölçeği: kâğıt k (pencere ölçeğinden bağımsız)
   const ltDef = (p) => { const name = p.lt ?? doc.layers.get(p.layer)?.lt; return name ? doc.ltypes.get(name) : null; };
   const dashPt = (p) => {
+    if (st) { const d = PS.dash(st); if (d !== undefined) return d && d.map((v) => v * PT); } // sabit (kâğıt) çizgi tipi
     const L = doc.layers.get(p.layer);
     const name = p.lt ?? L?.lt;
     if (!name || name === 'CONTINUOUS' || name === 'BYLAYER' || name === 'BYBLOCK') return null;
@@ -136,9 +152,10 @@ async function pageContent(doc, o) {
     if (!inWin(it.bbox)) continue;
     for (const p of it.prims) {
       if (!D.primVisible(p) || p.infinite) continue;
+      st = PS ? PS.resolve({ hex: p.color || (D.layers.get(p.layer)?.color || '#ffffff'), layer: p.layer, styleName: p.plotStyle ?? it.e?.plotStyle }) : null;
       const col = colorOf(p);
       if (p.t === 'pl') {
-        setStroke(col); setW(p.width ? Math.max(LWT(p), p.width * k) : LWT(p)); setDash(dashPt(p));
+        setStroke(col); setW(p.width ? Math.max(LWT(p), p.width * k) : LWT(p)); setDash(dashPt(p)); if (PS) setCapJoin();
         const s = [];
         if (p.point) { s.push(`${n(X(p.pts[0]))} ${n(Y(p.pts[1]))} m ${n(X(p.pts[0]) + 0.2)} ${n(Y(p.pts[1]))} l`); }
         else {
@@ -156,9 +173,17 @@ async function pageContent(doc, o) {
       } else if (p.t === 'fill' || p.t === 'wipe') {
         const path = p.rings.map((r) => { const s = []; for (let i = 0; i < r.length; i += 2) s.push(`${n(X(r[i]))} ${n(Y(r[i + 1]))} ${i ? 'l' : 'm'}`); return s.join(' ') + ' h'; }).join(' ');
         if (p.t === 'wipe') { setFill('#ffffff'); ops.push(path + ' f'); continue; } // WIPEOUT: kâğıt rengiyle örter (çizim sırası korunur)
-        if (p.gradient) { // gradyan: sınırla kırpılmış PDF gölgelemesi (ShadingType 2/3, src/hatchpat.js pdfShading)
-          const sh = pdfShading(gradientPaint(p.rings, p.gradient), X, Y, o.mono);
+        if (p.gradient && !(st && st.color !== -1)) { // gradyan: sınırla kırpılmış PDF gölgelemesi (ShadingType 2/3, src/hatchpat.js pdfShading); tablo sabit renk verirse düz dolgu
+          const sh = pdfShading(gradientPaint(p.rings, p.gradient), X, Y, st ? !!(st.colorPolicy & 2) : o.mono);
           if (sh) { const nm = `Sh${shadings.length}`; shadings.push(`/${nm} ${sh}`); ops.push(`q ${path} W* n /${nm} sh Q`); continue; }
+        }
+        const pat = !p.hatch && st ? PS.fill(st) : null;
+        if (pat) { // Ü4.4: tablo dolgu deseni (kâğıt ölçekli), sınırla kırpılır
+          let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+          for (const r of p.rings) for (let i = 0; i < r.length; i += 2) { const x = X(r[i]), y = Y(r[i + 1]); if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
+          const body = Number.isFinite(bx0) ? pdfFillPattern(pat, [bx0, by0, bx1, by1], PT, n) : '';
+          if (body) { ops.push(`q ${path} W* n ${rgb(col)} RG`, body, 'Q'); curStroke = ''; curW = -1; curDash = ''; curFill = ''; curCap = null; curJoin = null; }
+          continue;
         }
         if (!p.hatch) { setFill(col); ops.push(path + ' f*'); continue; }
         // desen: sınır içine kırpılmış çizgiler
@@ -169,7 +194,7 @@ async function pageContent(doc, o) {
         const s = [];
         for (const [ax, ay, bx, by] of lines) s.push(`${n(X(ax))} ${n(Y(ay))} m ${n(X(bx))} ${n(Y(by))} l`);
         ops.push(s.join(' ') + ' S Q');
-        curStroke = ''; curW = -1; curDash = ''; curFill = '';
+        curStroke = ''; curW = -1; curDash = ''; curFill = ''; curCap = null; curJoin = null;
       } else if (p.t === 'text') emitText(p, col);
     }
   }
@@ -191,14 +216,15 @@ async function pageContent(doc, o) {
     inWin = (b) => !(b[2] < mx0 || b[0] > mx1 || b[3] < my0 || b[1] > my1);
     const px0 = Xp(c.x - vp.width / 2), py0 = Yp(c.y - vp.height / 2), px1 = Xp(c.x + vp.width / 2), py1 = Yp(c.y + vp.height / 2);
     ops.push(`q ${n(px0)} ${n(py0)} ${n(px1 - px0)} ${n(py1 - py0)} re W n`);
-    curStroke = ''; curFill = ''; curW = -1; curDash = '';
+    curStroke = ''; curFill = ''; curW = -1; curDash = ''; curCap = null; curJoin = null;
     drawDoc(o.layout.modelDoc, annoViewOf(o.layout.modelDoc, { vpN: viewportN(vp, unitMmOf(o.layout.modelDoc)) }));
     ops.push('Q');
-    curStroke = ''; curFill = ''; curW = -1; curDash = '';
+    curStroke = ''; curFill = ''; curW = -1; curDash = ''; curCap = null; curJoin = null;
     ({ X, Y, k, inWin } = save);
     ltk = null;
   }
   ops.push('Q');
+  st = null;
   // çerçeve + antet
   ops.push('0 0 0 RG 0 0 0 rg [] 0 d');
   if (!o.noFrame) ops.push(`${n(0.5 * PT)} w ${n(margin * PT)} ${n(margin * PT)} ${n((PW - 2 * margin) * PT)} ${n((PH - 2 * margin) * PT)} re S`);
