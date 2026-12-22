@@ -26,6 +26,7 @@ export function createLicenseManager({ config, storage = memoryStorage(), device
   let device = null;
   let result = null; // son verifyEntitlement sonucu
   let revoked = null;
+  let persistedSeen = 0;
   const listeners = new Set();
   const fire = () => { const s = state(); for (const fn of listeners) { try { fn(s); } catch { /* yok say */ } } };
   const vopts = () => ({ keys: config.keys, issuers: config.issuer ? [config.issuer] : [], audience, device, revoked, lastSeen: cache.lastSeen, now: now(), ...(verifiers ? { verifiers } : {}) });
@@ -41,7 +42,11 @@ export function createLicenseManager({ config, storage = memoryStorage(), device
 
   async function evaluate() {
     result = cache.token ? await verifyEntitlement(cache.token, vopts()) : null;
-    if (result?.ok && now() > cache.lastSeen) { cache.lastSeen = now(); }
+    if (result?.ok && now() > cache.lastSeen) {
+      cache.lastSeen = now();
+      // saat geri alma koruması kalıcı olsun: son görülen zaman en çok saatte bir diske yazılır
+      if (cache.lastSeen - persistedSeen > 3600000) { persistedSeen = cache.lastSeen; await persist(); }
+    }
     fire();
     return result;
   }
@@ -50,10 +55,9 @@ export function createLicenseManager({ config, storage = memoryStorage(), device
     try { device = await deviceHash(); } catch { device = null; }
     let c = null;
     try { c = await storage.load(); } catch { c = null; }
-    if (c && c.v === CACHE_VERSION) cache = { ...cache, ...c };
+    if (c && c.v === CACHE_VERSION) { cache = { ...cache, ...c }; persistedSeen = Number(cache.lastSeen) || 0; }
     await loadRevocations();
     await evaluate();
-    if (result?.ok) await persist(); // lastSeen
     return state();
   }
 
