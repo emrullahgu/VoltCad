@@ -3207,6 +3207,7 @@ function label(ctx, r, p, s) {
   ctx.fillStyle = '#ffd27a'; ctx.fillText(s, x + 19, y + 23); ctx.restore();
 }
 function lenLabel(ctx, r, a, b, ed, pre = '') {
+  if (!pre && ed.dyn && ed.dynUi && ((ed.dynBits ?? 3) & 2)) return; // Ü1.5: boyut girişi alanları aynı bilgiyi gösterir
   const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
   label(ctx, r, b, `${pre}${fmt(d)} ${ed.unitName()}  ∠${fmt(deg(Math.atan2(b[1] - a[1], b[0] - a[0])), 1)}°`);
 }

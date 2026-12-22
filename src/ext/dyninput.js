@@ -51,6 +51,7 @@ function reset(ed) {
   st.tool = null; st.key = ''; st.fields = null; st.kind = null;
   if (ed?.inputLock?.src === 'dyn') ed.inputLock = null;
   hideMenu();
+  if (!ed?.tool) hideAll(); // Esc / komut bitti: ipucu bir sonraki çizimi beklemeden kalkar
 }
 
 /** Kilitli alanları editöre bildirir (imleç kilide uyar) */
@@ -175,8 +176,8 @@ function fieldEl(F, i, buffer, live) {
   if (F.kind === 'polar' && i === 1 && text !== '') text += '°';
   return { text, cls, locked: f.locked && !act };
 }
-function paintField(el, d) {
-  el.className = d.cls;
+function paintField(el, d, floating = false) {
+  el.className = (floating ? 'vc-dyn ' : '') + d.cls; // floating: tuval üzerinde mutlak konumlu (uzunluk/açı)
   el.innerHTML = '';
   el.append(document.createTextNode(d.text || '\u00a0'));
   if (d.locked) el.insertAdjacentHTML('beforeend', LOCK_SVG);
@@ -226,8 +227,8 @@ function render(ctx, r, ed, input) {
   if (!polar) return;
   const B = r.toScreen(c.base[0], c.base[1]), C = r.toScreen(ed.cursor[0], ed.cursor[1]);
   const dx = C[0] - B[0], dy = C[1] - B[1], L = Math.hypot(dx, dy);
-  paintField(E.len, fieldEl(F, 0, buffer, live));
-  paintField(E.ang, fieldEl(F, 1, buffer, live));
+  paintField(E.len, fieldEl(F, 0, buffer, live), true);
+  paintField(E.ang, fieldEl(F, 1, buffer, live), true);
   if (L < 2) { E.len.classList.add('hidden'); E.ang.classList.add('hidden'); return; }
   const nx = dy / L, ny = -dx / L, off = 26; // ölçü çizgisi lastik çizginin solunda (ekran)
   const P0 = [B[0] + nx * off, B[1] + ny * off], P1 = [C[0] + nx * off, C[1] + ny * off];
