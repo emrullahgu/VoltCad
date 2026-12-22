@@ -1040,7 +1040,12 @@ export class Editor {
     if (this.tool) { if (EXT.toolOptions?.[this.tool.name]?.onEnter?.(this, this.tool)) { this.r.request(); return; } if (this.tool.finish) this.tool.finish(); else this.finishTool(); this.r.request(); return; }
     if (this.pendingCommand) { // "Nesneleri seçin:" istemi: Enter seçimi bitirir; seçim boşsa komut biter (AutoCAD)
       const c = this.pendingCommand; this.pendingCommand = null;
-      if (this.sel.size) { this._selDone = true; try { this.run(c); } finally { this._selDone = false; } } else this.app.prompt(t('Komut:'));
+      if (this.sel.size) {
+        this._selDone = true;
+        try { this.run(c); } finally { this._selDone = false; }
+        if (this.tool || this.pendingCommand || this.lispSelect) return;
+      }
+      this.app.prompt(t('Komut:')); // SİL, PATLAT gibi araç açmayan komut: seçim istemi ekranda kalmasın
       return;
     }
     if (this.lastCommand) this.run(this.lastCommand); // Ü1.1: boşta Enter/Boşluk/sağ tık son komutu tekrarlar (U, ERASE, ZOOM dahil)
