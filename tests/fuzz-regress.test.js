@@ -561,3 +561,39 @@ test('XSD deseni: JavaScript RegExp ile aynı sonuç (rastgele desen × metin); 
   assert.ok(m('\\i\\c*', 'Pset_a-1') && !m('\\i\\c*', '1a') && m('\\I', '1') && m('[\\i\\d]+', 'a1') && m('[\\C]', ' ') && !m('[\\C]', 'a'));
   assert.ok(m('[a-z-[aeiou]]+', 'xyz') && !m('[a-z-[aeiou]]+', 'xaz') && m('TP\\-\\d+', 'TP-12'));
 });
+
+// ---------------------------------------------------------------- ikinci hedef kümesi (tests/fuzz/targets2.mjs)
+
+test('SHX: ardışık 14 (dikey koşul) dizisi yığını taşırmaz; çok noktalı glif × uzun yazı bellek tüketmez', async () => {
+  const { encodeShx } = await import('../src/shx/encode.js');
+  const { parseShx, decodeShape } = await import('../src/shx/parse.js');
+  const { layoutWith, LAYOUT_MAX_POINTS } = await import('../src/shx/registry.js');
+  const f = parseShx(encodeShx({ kind: 'shapes', name: 'F', above: 6, shapes: [
+    { code: 65, spec: new Array(65000).fill(14) },
+    { code: 66, spec: [14, 14, 8, 5, 5, 0x20] }, // iki 14 + (8 dx dy) atlanır, sonra 2 birim sağa
+    { code: 67, spec: new Array(50000).fill(0x10) }] }));
+  assert.deepEqual(quick(2000, () => decodeShape(f, 65)).paths, []);
+  assert.deepEqual(decodeShape(f, 66).adv, [2, 0]);
+  const L = quick(5000, () => layoutWith(f, null, 'C'.repeat(20000)));
+  assert.ok(L.paths.reduce((s, p) => s + p.length / 2, 0) <= LAYOUT_MAX_POINTS);
+  assert.equal(L.width, 20000 * decodeShape(f, 67).adv[0]); // ilerleme (hizalama) doğru kalır
+});
+
+test('TTF: çakışan cmap aralıkları askıda kalmaz; aynı baytları gösteren glifler gigabayt ayırmaz', async () => {
+  const { parseTTF, writeSfnt } = await import('../src/ttf.js');
+  const { makeTestFont } = await import('./_ttf-fixture.js');
+  const src = parseTTF(makeTestFont());
+  const T = Object.fromEntries(Object.entries(src.tables).map(([k, t]) => [k, src.bytes.slice(t.offset, t.offset + t.length)]));
+  const cmap = (fmt, n) => { // n adet tam aralıklı grup
+    const b = new Uint8Array(fmt === 12 ? 28 + n * 12 : 12 + 16 + n * 8), v = new DataView(b.buffer);
+    v.setUint16(2, 1); v.setUint16(4, 3); v.setUint16(6, fmt === 12 ? 10 : 1); v.setUint32(8, 12); v.setUint16(12, fmt);
+    if (fmt === 12) { v.setUint32(24, n); for (let i = 0; i < n; i++) { v.setUint32(28 + i * 12, 0); v.setUint32(32 + i * 12, 0xffffffff); v.setUint32(36 + i * 12, 1); } } else { v.setUint16(18, n * 2); for (let i = 0; i < n; i++) v.setUint16(26 + i * 2, 0xfffe); }
+    return b;
+  };
+  for (const [fmt, n] of [[12, 20000], [4, 20000]]) quick(3000, () => parseTTF(writeSfnt({ ...T, cmap: cmap(fmt, n) })));
+  const N = 65000, big = new Uint8Array(1 << 20), loca = new Uint8Array((N + 1) * 4), lv = new DataView(loca.buffer), head = T.head.slice(), maxp = T.maxp.slice();
+  for (let i = 1; i <= N; i += 2) lv.setUint32(i * 4, big.length); // 0, 1 MB, 0, 1 MB … → her ikinci glif tüm tablo
+  new DataView(head.buffer).setInt16(50, 1); new DataView(maxp.buffer).setUint16(4, N);
+  const f = parseTTF(writeSfnt({ ...T, head, maxp, loca, glyf: big }));
+  assert.throws(() => quick(3000, () => f.subset(new Set(Array.from({ length: N }, (_, i) => i)))), /tutarsız/);
+});

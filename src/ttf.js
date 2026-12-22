@@ -47,6 +47,7 @@ export class TrueTypeFont {
       this.tables[t.tag] = t;
     }
     for (const need of ['head', 'hhea', 'maxp', 'hmtx', 'cmap', 'loca', 'glyf']) if (!this.tables[need]) throw new Error(`TTF: ${need} tablosu yok`);
+    for (const [k, n] of [['head', 54], ['hhea', 36], ['maxp', 6]]) if (this.tables[k].length < n) throw new Error(`TTF: ${k} tablosu kısa`); // Ü7 fuzz
     const head = this.tables.head.offset;
     this.unitsPerEm = r.u16(head + 18) || 1000;
     this.bbox = [r.i16(head + 36), r.i16(head + 38), r.i16(head + 40), r.i16(head + 42)];
@@ -108,13 +109,14 @@ export class TrueTypeFont {
       if (sc > score) { score = sc; best = so; }
     }
     const map = new Map();
+    let work = 0x120000; // Ü7 fuzz: geçerli cmap'te aralıklar ayrıktır (≤ U+10FFFF); çakışan aralıklar milyarlarca tur dönüyordu
     if (best == null) return map;
     const fmt = r.u16(best);
     if (fmt === 4) {
       const segX2 = r.u16(best + 6), ends = best + 14, starts = ends + segX2 + 2, deltas = starts + segX2, ranges = deltas + segX2;
       for (let s = 0; s < segX2; s += 2) {
         const end = r.u16(ends + s), start = r.u16(starts + s), delta = r.i16(deltas + s), ro = r.u16(ranges + s);
-        for (let c = start; c <= end && c !== 0xffff; c++) {
+        for (let c = start; c <= end && c !== 0xffff && work-- > 0; c++) {
           let g;
           if (!ro) g = (c + delta) & 0xffff;
           else { const gp = ranges + s + ro + (c - start) * 2; if (gp + 2 > this.bytes.length) break; g = r.u16(gp); if (g) g = (g + delta) & 0xffff; }
@@ -123,10 +125,10 @@ export class TrueTypeFont {
       }
     } else if (fmt === 12) {
       const ng = r.u32(best + 12);
-      for (let i = 0; i < ng; i++) {
+      for (let i = 0; i < ng && work > 0; i++) {
         const p = best + 16 + i * 12;
         const a = r.u32(p), z = Math.min(r.u32(p + 4), a + 0x20000), g0 = r.u32(p + 8);
-        for (let c = a; c <= z; c++) { const g = g0 + (c - a); if (g && g < this.numGlyphs) map.set(c, g); }
+        for (let c = a; c <= z && work-- > 0; c++) { const g = g0 + (c - a); if (g && g < this.numGlyphs) map.set(c, g); }
       }
     }
     return map;
@@ -145,8 +147,9 @@ export class TrueTypeFont {
   _glyphRange(gid) {
     const r = this.r, lo = this.tables.loca.offset;
     const a = this.locFormat ? r.u32(lo + gid * 4) : r.u16(lo + gid * 2) * 2;
-    const z = this.locFormat ? r.u32(lo + gid * 4 + 4) : r.u16(lo + gid * 2 + 2) * 2;
-    return [a, Math.max(a, z)];
+    // Ü7 fuzz: aralık tabloya kırpılır (bazı yazı tipleri son glifin dolgusunu tablo boyuna katmaz); ters aralık boş sayılır
+    const z = Math.min(this.locFormat ? r.u32(lo + gid * 4 + 4) : r.u16(lo + gid * 2 + 2) * 2, this.tables.glyf.length);
+    return z > a ? [a, z] : [0, 0];
   }
 
   /** Bileşik gliflerin parçaları dahil alt küme glif kümesi */
@@ -187,6 +190,8 @@ export class TrueTypeFont {
       parts.push(this.bytes.subarray(go + a, go + z));
       if (pad) parts.push(new Uint8Array(pad));
       len += z - a + pad;
+      // Ü7 fuzz: glifler glyf tablosunu paylaşmaz; aynı büyük aralığı gösteren binlerce glif gigabaytlar ayırıyordu
+      if (len > 2 * this.tables.glyf.length + 4 * this.numGlyphs) throw new Error('TTF: glif dizini tutarsız');
     }
     loca[this.numGlyphs] = len;
     const glyf = new Uint8Array(len);

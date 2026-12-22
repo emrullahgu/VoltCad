@@ -1,7 +1,7 @@
 # Güvenlik sertleştirme (Ü7)
 
 Ürünleşme planı (`docs/arastirma/2026-12-21-urunlesme-plani.md`) §6.1 bulgularının Ü0'dan ([security](security.md))
-sonra kalan kısmı. Ayrıştırıcı fuzzing ayrı birimdedir.
+sonra kalan kısmı. Ayrıştırıcı fuzzing: [security](security.md).
 
 | Bulgu | Durum | Ne yapıldı | Kod |
 |---|---|---|---|

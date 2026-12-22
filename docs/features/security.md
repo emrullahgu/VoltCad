@@ -79,6 +79,7 @@ ayrı bir işçide bellek, yığın ve askı sınırıyla çalışır. Kullanıc
 | IFC'de üstel açılan eşlenmiş öğe, UNION, bileşik profil ya da eğri | Eleman ve model başına iş bütçesi vardır. Aşan elemanın geometrisi kısalır, sayısı IFC özetinde yazar; öteki elemanlar tam okunur (`GEOM_LIMITS`, `src/ifc/geom.js`). |
 | IDS dosyasında üstel geri izlemeli desen (`(a+)+b`) | Desen geri izlemesiz eşlenir (`src/ifc/xsdpattern.js`). Desteklenmeyen desen ya da aşılan süre bütçesi belirtimi ATLANDI yapar; "geçti" ya da "kaldı" denmez. |
 | XLSX sayfası çok seyrek ya da çok büyük | Excel sınırı (1 048 576 satır, 16 384 sütun) dışındaki hücre yok sayılır. 20 milyondan çok boş dolgu hücresi gerekiyorsa dosya hata iletisiyle reddedilir. |
+| Bozuk SHX ya da TrueType yazı tipi | Tek yazıda en çok 1 000 000 çizgi noktası çizilir; aşan karakterler çizilmez ama yazı genişliği korunur. Glif dizini tutarsız bir TTF, PDF'e gömülürken hata verir; çakışan karakter eşlemesi sınırlı sürede kesilir. |
 | Zip / .vcad / GLDF / L3D içinde bomba ya da özel ad | Girdi sayısı, girdi boyu ve toplam boy sınırlıdır. `__proto__` adlı girdi açılmaz. Bu arşivlerin girdileri diske yazılmadığından `../` yolları etkisizdir; eklenti kurulumu hedef klasörü ayrıca denetler. |
 
 Elle uzun koşu: `npm run fuzz -- --iters 20000 --seed 7` (seçenekler `tools/fuzz.mjs` başındadır). Bulgu çıkarsa ileti
@@ -91,7 +92,7 @@ yayda hâlâ sonsuz döngüye girebilir. Düzeltme bu iki dosyada `e.endAngle - 
 
 ## Sınamalar
 
-* `tests/fuzz.test.js`: 15 hedef, sabit tohum (her `npm test` koşusunda). `tests/fuzz-regress.test.js`: bulunan her hata için en
+* `tests/fuzz.test.js`: 20 hedef (`tests/fuzz/targets.mjs`, `tests/fuzz/targets2.mjs`), sabit tohum (her `npm test` koşusunda). `tests/fuzz-regress.test.js`: bulunan her hata için en
   küçük yeniden üretici.
 * `tests/security-electron.test.js`: sahte electron modülüyle gezinme kilidi, `window.open`, gönderen denetimi, yük sınırları,
   izin işleyicisi ve `main.cjs` bütünleşmesi.

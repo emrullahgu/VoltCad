@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { zipSync, strToU8, strFromU8, unzipSync } from 'three/examples/jsm/libs/fflate.module.js';
 import { mutateBytes, mutateText, concat } from './lib.mjs';
+import { MORE_TARGETS } from './targets2.mjs';
 
 const SAMPLES = new URL('../../samples/', import.meta.url);
 const readSample = (n) => new Uint8Array(fs.readFileSync(new URL(n, SAMPLES)));
@@ -223,7 +224,10 @@ async function getLibreDwg() {
   return libredwg;
 }
 
+export { getLibreDwg as fuzzLibreDwg };
+
 export const TARGETS = [
+  ...MORE_TARGETS,
   {
     name: 'dxf-js', // saf JS DXF tarayıcıları: dxfscan, dxfpass (geçiş verisi), $USERI, tek CR düzeltme
     async setup() { return { seeds: ['test3d.dxf', 'layout_test.dxf'].map((n) => latin1(readSample(n))) }; },
