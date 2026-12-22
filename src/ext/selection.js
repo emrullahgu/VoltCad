@@ -15,7 +15,7 @@ export function cycleItems(ed, ids, pick) {
   return [
     ...ids.slice(0, 30).map((id) => {
       const e = ed.doc.items.get(id).e;
-      return { id: 'cyc:' + id, label: `${TYPE_TR[e.type] || e.type} — ${e.layer ?? '0'}`, hover: () => mark(id), run: () => pick(id) };
+      return { id: 'cyc:' + id, label: `${TYPE_TR[e.type] || e.type} — ${e.layer ?? '0'}`, hover: () => mark(id), run: () => { pick(id); ed.canvas?.focus?.(); } };
     }),
     '-',
     { id: 'cyc:none', label: t('Hiçbiri'), hover: () => mark(null), run: () => mark(null) },
