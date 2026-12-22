@@ -1,5 +1,6 @@
 // Varlıkları (entity) çizilebilir ilkel öğelere (primitive) dönüştürür.
 // Matris: [a, b, c, d, e, f]  =>  x' = a*x + c*y + e ; y' = b*x + d*y + f
+import { tameAngle } from './angle.js'; // Ü7
 import { ACI, rgbIntToHex } from './colors.js';
 import { wipeoutRing } from './wipeout.js';
 import { textProps, DEFAULT_FONT } from './textltype.js';
@@ -23,7 +24,7 @@ const TAU = Math.PI * 2;
 
 // ---------- Yardımcılar ----------
 function arcPts(cx, cy, r, a0, a1, ccw = true) {
-  let sweep = ccw ? a1 - a0 : a0 - a1;
+  let sweep = tameAngle(ccw ? a1 - a0 : a0 - a1);
   while (sweep <= 1e-9) sweep += TAU;
   if (sweep > TAU) sweep = TAU;
   const n = Math.max(6, Math.ceil((sweep / TAU) * 96));
@@ -36,7 +37,7 @@ function arcPts(cx, cy, r, a0, a1, ccw = true) {
 }
 
 function ellipsePts(cx, cy, mx, my, ratio, t0, t1, ccw = true) {
-  let sweep = ccw ? t1 - t0 : t0 - t1;
+  let sweep = tameAngle(ccw ? t1 - t0 : t0 - t1);
   while (sweep <= 1e-9) sweep += TAU;
   if (sweep > TAU + 1e-9) sweep = TAU;
   const n = Math.max(8, Math.ceil((sweep / TAU) * 128));
@@ -276,11 +277,17 @@ function ltOf(e, inherited) {
 }
 
 /** Bütçe aşıldı mı (n: bu açılımda gezilecek nesne sayısı ziyaret sayacına eklenir); aşıldıysa out.truncated = true */
-const tessVisits = new WeakMap(); // çıktı dizisi → ziyaret sayısı (diziye özellik eklenmez: işçi/ana yol birebir karşılaştırılır)
+const tessState = new WeakMap(); // çıktı dizisi → {visits, prims, max} (diziye özellik eklenmez: işçi/ana yol birebir karşılaştırılır)
+const stateOf = (out) => { let s = tessState.get(out); if (!s) tessState.set(out, s = { visits: 0, prims: TESS_LIMITS.prims, max: TESS_LIMITS.visits }); return s; };
+/**
+ * Bu çıktı dizisi için bütçeyi değiştir (tess çağrısından önce). Infinity: sınırsız — dosyaya yazım yolları kullanır; kesilmiş
+ * açılım kaydedilirse veri kaybı olurdu. Dönüş: out.
+ */
+export function tessLimit(out, prims, visits = prims * 4) { tessState.set(out, { visits: 0, prims, max: visits }); return out; }
 function overBudget(out, n = 0) {
-  const v = (tessVisits.get(out) || 0) + n;
-  if (n) tessVisits.set(out, v);
-  if (out.length < TESS_LIMITS.prims && v <= TESS_LIMITS.visits) return false;
+  const s = stateOf(out);
+  s.visits += n;
+  if (out.length < s.prims && s.visits <= s.max) return false;
   out.truncated = true;
   return true;
 }
@@ -288,8 +295,10 @@ function overBudget(out, n = 0) {
  * Ü7 (O-2) DoS bütçesi: tek bir tess() çağrısının (bir üst düzey nesne) üretebileceği ilkel ve gezebileceği blok içi nesne
  * sayısı. Kötü niyetli çizim: her düzeyde 10 kez kendinden sonrakini ekleyen 16 düzey blok (10^16 ilkel) ya da 32767 × 32767
  * MINSERT arayüzü donduruyor / belleği tüketiyordu. Sınır aşılınca açılım durur ve `out.truncated = true` işaretlenir.
+ * doc: açılışta belgenin toplam ilkel sayısı bunu geçince her blok eklemesi en çok `rest` ilkelle çizilir (binlerce ayrı
+ * eklemenin her biri tek nesne sınırının altında kalıp belleği yine tüketmesin).
  */
-export const TESS_LIMITS = { prims: 1000000, visits: 4000000 };
+export const TESS_LIMITS = { prims: 1000000, visits: 4000000, doc: 12000000, rest: 200 };
 
 export function tess(e, ctx, out) {
   if (e.isVisible === false) return;

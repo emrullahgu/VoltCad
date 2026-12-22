@@ -2,6 +2,7 @@
 // değerlendirme, alt eğri çıkarma (NURBS düğüm ekleme — Boehm), doğru parçasıyla kesişim (örnekleme + ikiye bölme),
 // öteleme (fit noktalı SPLINE olarak).
 
+import { tameAngle } from './angle.js'; // Ü7
 const TAU = Math.PI * 2;
 const norm = (a) => ((a % TAU) + TAU) % TAU;
 
@@ -92,7 +93,7 @@ export function curveOf(e) {
     const flip = e.extrusionDirection?.z < -0.5;
     const s = flip ? -1 : 1;
     const ev = (t) => [c.x + M.x * Math.cos(t) - s * r * M.y * Math.sin(t), c.y + M.y * Math.cos(t) + s * r * M.x * Math.sin(t)];
-    let t0 = e.startAngle ?? 0, t1 = e.endAngle ?? TAU;
+    let t0 = tameAngle(e.startAngle ?? 0), t1 = tameAngle(e.endAngle ?? TAU);
     while (t1 <= t0 + 1e-12) t1 += TAU;
     const full = t1 - t0 >= TAU - 1e-9;
     return { t0, t1, ev, closed: full, periodic: full, make: (ta, tb) => ({ ...e, startAngle: norm(ta), endAngle: norm(tb) === norm(ta) ? norm(ta) + TAU : norm(tb), handle: undefined }) };

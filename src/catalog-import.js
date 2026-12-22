@@ -301,23 +301,46 @@ const localName = (n) => n.slice(n.indexOf(':') + 1);
 export function parseXml(src) {
   const root = { name: '#doc', attrs: {}, children: [], text: '' };
   const stack = [root];
-  const rx = /<!--[\s\S]*?-->|<!\[CDATA\[([\s\S]*?)\]\]>|<\?[\s\S]*?\?>|<!DOCTYPE[^[>]*(?:\[[^\]]*\][^>]*)?>|<(\/?)([A-Za-z_][\w:.-]*)((?:\s+[^\s=/>]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>|([^<]+)/g;
-  let m;
-  while ((m = rx.exec(src))) {
+  src = String(src ?? '');
+  // Ü7 fuzz: yorum / CDATA / PI / DOCTYPE indexOf ile atlanır. Eskiden hepsi tek düzenli ifadedeydi: kapanmamış "<!--" (ya da
+  // CDATA, PI, DOCTYPE) yinelenirse her biri belgenin sonuna dek taranıyordu (karesel süre: 400 KB dosya dakikalar).
+  const rx = /<(\/?)([A-Za-z_][\w:.-]*)((?:\s+[^\s=/>]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>/y;
+  const closes = new Map(); // kapanış dizgisi bir kez bulunamadıysa sonrasında da yoktur
+  const until = (s, from) => { if (closes.has(s)) return -1; const i = src.indexOf(s, from); if (i < 0) closes.set(s, true); return i; };
+  let m, pos = 0;
+  while (pos < src.length) {
     const top = stack[stack.length - 1];
-    if (m[1] != null) { top.text += m[1]; continue; }
-    if (m[6] != null) { top.text += xmlUnescape(m[6]); continue; }
-    if (!m[3]) continue; // yorum, PI, DOCTYPE
-    const name = localName(m[3]);
-    if (m[2]) { // kapanış: eşleşen açılışa kadar çık (bozuk iç içelikte hoşgörü)
+    if (src.charCodeAt(pos) !== 60) { // metin: sonraki '<' işaretine kadar
+      let e = src.indexOf('<', pos); if (e < 0) e = src.length;
+      top.text += xmlUnescape(src.slice(pos, e)); pos = e; continue;
+    }
+    const c = src[pos + 1];
+    if (c === '!' || c === '?') {
+      let e = -1, len = 0;
+      if (src.startsWith('<!--', pos)) { e = until('-->', pos + 4); len = 3; }
+      else if (src.startsWith('<![CDATA[', pos)) { e = until(']]>', pos + 9); len = 3; if (e >= 0) top.text += src.slice(pos + 9, e); }
+      else if (c === '?') { e = until('?>', pos + 2); len = 2; }
+      else if (src.startsWith('<!DOCTYPE', pos)) { // iç alt küme [ … ] olabilir
+        const g = until('>', pos + 9), b = g < 0 ? -1 : src.slice(pos + 9, g).indexOf('[');
+        if (b < 0) e = g; else { const k = until(']', pos + 10 + b); e = k < 0 ? -1 : until('>', k + 1); }
+        len = 1;
+      }
+      pos = e < 0 ? pos + 1 : e + len; continue; // kapanmamış: yalnız '<' atlanır (hoşgörü)
+    }
+    rx.lastIndex = pos;
+    m = rx.exec(src);
+    if (!m) { pos++; continue; }
+    pos = rx.lastIndex;
+    const name = localName(m[2]);
+    if (m[1]) { // kapanış: eşleşen açılışa kadar çık (bozuk iç içelikte hoşgörü)
       for (let i = stack.length - 1; i > 0; i--) if (stack[i].name === name) { stack.length = i; break; }
       continue;
     }
     const attrs = {};
-    for (const a of (m[4] || '').matchAll(/([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) attrs[localName(a[1])] = xmlUnescape(a[2] ?? a[3]);
+    for (const a of (m[3] || '').matchAll(/([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) attrs[localName(a[1])] = xmlUnescape(a[2] ?? a[3]);
     const node = { name, attrs, children: [], text: '' };
     top.children.push(node);
-    if (!m[5]) stack.push(node);
+    if (!m[4]) stack.push(node);
   }
   return root;
 }
@@ -348,6 +371,14 @@ function findAll(n, name, out = []) {
 /** Excel sayfa sınırları (dosyadaki satır/sütun başvurusu bunların dışındaysa hücre yok sayılır) */
 const XLSX_MAX = Object.freeze({ rows: 1048576, cols: 16384 });
 const colIndex = (ref) => { let n = 0; for (const ch of ref) { const c = ch.charCodeAt(0); if (c < 65 || c > 90) break; n = n * 26 + (c - 64); } return n - 1; };
+
+/**
+ * Ü7 fuzz: seyrek sayfa bütçesi. Her satırda yalnız XFD sütununda hücre olan 400 KB'lık dosya, sütun dolgusuyla gigabaytlarca
+ * boş hücre ayırıyordu. pad: çalışma kitabı başına en çok boş dolgu hücresi; xml: okunan sayfa XML'i toplamı (aynı büyük
+ * sayfaya binlerce <sheet> başvurusu).
+ */
+export const XLSX_BUDGET = { pad: 20e6, xml: 1024 * 1024 * 1024 };
+const bookState = new WeakMap(); // açılmış arşiv → {pad, xml, shared}
 
 /** XLSX sınırları (zip bombasına karşı): girdi başına 256 MB, toplam 512 MB açılmış XML */
 export const XLSX_LIMITS = Object.freeze({ maxEntries: 20000, maxEntryBytes: 256 * 1024 * 1024, maxTotalBytes: 512 * 1024 * 1024 });
@@ -380,9 +411,16 @@ export function readXlsx(bytes, o = {}) {
   const path = target.startsWith('/') ? target.slice(1) : `xl/${target}`.replace(/\/\.\//g, '/');
   const sheetXml = get(path);
   if (sheetXml == null) throw new Error(t('XLSX sayfası bulunamadı: {path}', { path }));
-  const shared = [];
-  const sst = get('xl/sharedStrings.xml');
-  if (sst) for (const s of kids(kid(parseXml(sst), 'sst'), 'si')) shared.push(siText(s));
+  let st = bookState.get(files);
+  if (!st) bookState.set(files, st = { pad: 0, xml: 0, shared: null });
+  const tooBig = () => new Error(t('XLSX çok büyük ya da bozuk: sayfa hücre sınırı aşıldı'));
+  if ((st.xml += sheetXml.length) > XLSX_BUDGET.xml) throw tooBig();
+  if (!st.shared) { // çalışma kitabı başına bir kez ayrıştırılır
+    st.shared = [];
+    const sst = get('xl/sharedStrings.xml');
+    if (sst) for (const s of kids(kid(parseXml(sst), 'sst'), 'si')) st.shared.push(siText(s));
+  }
+  const shared = st.shared;
   // isteğe bağlı: yüzde biçimli sayısal hücre (Excel 0,05 saklar, "%5" gösterir) gösterilen değere (5) çevrilir
   const pctXf = o.percentScale ? percentStyles(get('xl/styles.xml')) : null;
   const byRow = new Map(); // Ü7 fuzz: satır numarası dosyadan gelir; r="1e9" boş satır doldururken belleği tüketiyordu (OOM)
@@ -408,6 +446,7 @@ export function readXlsx(bytes, o = {}) {
       else if (t === 'e') val = '';
       else { const s = txt(v); val = s === '' ? '' : Number.isFinite(+s) ? +s : s; }
       if (pctXf && typeof val === 'number' && pctXf.has(+(c.attrs.s || 0))) val = Math.round(val * 100 * 1e9) / 1e9;
+      if (ci > cells.length && (st.pad += ci - cells.length) > XLSX_BUDGET.pad) throw tooBig();
       while (cells.length < ci) cells.push('');
       cells[ci] = val;
     }

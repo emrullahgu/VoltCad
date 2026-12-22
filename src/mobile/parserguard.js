@@ -52,6 +52,14 @@ export function bufferBytes(buf) {
 }
 
 /**
+ * Ü7 fuzz: bir ayrıştırma isteğinin en uzun süresi (sn). LibreDWG (WASM) bazı bozuk DXF'lerde sonsuz döngüye giriyor; işçi
+ * hiç yanıt vermediğinden "açılıyor" göstergesi sonsuza dek kalıyordu. Sınır bilerek geniştir (yavaş telefon + büyük
+ * çizim): 180 sn + MB başına 20 sn.
+ */
+export const parseTimeoutSec = (bytes) => 180 + 20 * Math.max(0, bytes || 0) / 1048576;
+const TICK_MS = 5000;
+
+/**
  * Worker benzeri vekil. `spawn()` her çağrıda yeni bir gerçek işçi (ya da test sahtesi) döndürür.
  * @param {{
  *   spawn: () => any,
@@ -62,7 +70,13 @@ export function bufferBytes(buf) {
  *   onReply?: (data: {id: number, ok: boolean, db?: any, error?: string}) => void,
  *   onSpawn?: () => void,
  *   onDead?: () => void,
+ *   timeoutSec?: (bytes: number) => number,
+ *   timeoutError?: () => string,
+ *   tickMs?: number,
  * }} opts
+ *   timeoutSec / timeoutError: bekçi. Sıradaki istek süresini aşarsa işçi sonlandırılır, bekleyen her istek
+ *   `{id, ok: false, error}` yanıtı alır; sonraki istek yeni bir işçi kurar. Süre, duvar saatiyle değil sayılan vuruşlarla
+ *   ölçülür: bilgisayar uykudan uyanınca süren açılış kesilmez.
  *   onReply: bir ayrıştırma isteğinin ilk yanıtı (`{id, ok}`; geometri parçaları değil) çağırana iletilmeden hemen önce.
  *   onSpawn / onDead: gerçek işçi kuruldu / çöktü (onerror). Çöken vekili src/main.js bırakıp yenisini kurar;
  *   izleyen taraf (BELLEKBUTCE) eski vekili listeden bu bildirimle çıkarır.
@@ -77,6 +91,25 @@ export function createParserWorkerProxy(opts) {
   let lastSentId = null; // işçiye en son gönderilen ayrıştırma isteğinin kimliği
   let guarding = 0;     // karar bekleyen (henüz işçiye gitmemiş) ayrıştırma isteği sayısı
   let terminated = false;
+  const timeoutSec = opts.timeoutSec || parseTimeoutSec, tickMs = opts.tickMs || TICK_MS;
+  const waiting = []; // işçideki yanıtlanmamış ayrıştırmalar (sırayla): {id, left (ms)}
+  let ticker = null;
+  const stopTicker = () => { if (ticker) { clearInterval(ticker); ticker = null; } };
+  const settle = (id) => { const i = waiting.findIndex((w) => w.id === id); if (i >= 0) waiting.splice(i, 1); if (!waiting.length) stopTicker(); };
+  function tick() {
+    const w = waiting[0]; // işçi istekleri sırayla işler: yalnız baştaki sayılır
+    if (!w) { stopTicker(); return; }
+    if ((w.left -= tickMs) > 0) return;
+    const dead = waiting.splice(0);
+    stopTicker();
+    if (inner) { try { inner.terminate(); } catch { /* yok say */ } inner = null; }
+    const error = opts.timeoutError?.() || 'parse timeout';
+    for (const d of dead) { const data = { id: d.id, ok: false, error }; try { opts.onReply?.(data); } catch { /* yok say */ } emit('message', { data }); }
+  }
+  function watch(msg, bytes) {
+    waiting.push({ id: msg.id, left: timeoutSec(bytes) * 1000 });
+    if (!ticker) { ticker = setInterval(tick, tickMs); ticker?.unref?.(); }
+  }
   const listeners = { message: new Set(), error: new Set(), messageerror: new Set() };
 
   const proxy = {
@@ -84,7 +117,7 @@ export function createParserWorkerProxy(opts) {
     onerror: null,
     onmessageerror: null,
     postMessage(msg, transfer) { post(msg, transfer); },
-    terminate() { terminated = true; if (inner) { try { inner.terminate(); } catch { /* yok say */ } } inner = null; },
+    terminate() { terminated = true; waiting.length = 0; stopTicker(); if (inner) { try { inner.terminate(); } catch { /* yok say */ } } inner = null; },
     addEventListener(type, fn) { listeners[type]?.add(fn); },
     removeEventListener(type, fn) { listeners[type]?.delete(fn); },
     dispatchEvent() { return true; },
@@ -115,12 +148,13 @@ export function createParserWorkerProxy(opts) {
         return; // iç ileti: çağırana iletilmez
       }
       if (w !== inner) return; // sonlandırılmış eski işçiden gecikmiş ileti
+      if (d && typeof d.id === 'number' && typeof d.ok === 'boolean') settle(d.id);
       if (d && typeof d.id === 'number' && typeof d.ok === 'boolean') { try { opts.onReply?.(d); } catch { /* yok say */ } }
       emit('message', ev);
     };
     w.onerror = (ev) => {
       if (w !== inner) return;
-      inner = null;
+      inner = null; waiting.length = 0; stopTicker();
       try { opts.onDead?.(); } catch { /* yok say */ }
       emit('error', ev);
     };
@@ -151,7 +185,9 @@ export function createParserWorkerProxy(opts) {
         if (dec.proceed === false) { reply({ id: msg.id, ok: false, error: dec.error || 'cancelled', params: dec.params }); return; }
         const out = dec.reclaim ? { ...msg, reclaim: true } : msg;
         lastSentId = msg.id;
+        const bytes = bufferBytes(msg.buffer); // aktarımdan önce (sonra 0 olur)
         ensure().postMessage(out, transfer);
+        watch(msg, bytes);
       });
   }
 

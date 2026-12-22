@@ -24,7 +24,8 @@ for (let i = from; i < from + count; i++) {
   }
   const dt = performance.now() - ts;
   slowest = Math.max(slowest, dt);
-  if (!finding && dt > maxCaseMs) finding = { kind: 'slow', message: `${dt.toFixed(0)} ms > ${maxCaseMs} ms` };
+  const limit = Math.min(maxCaseMs, (T.maxCaseMs || Infinity) * (+process.env.VC_TEST_TIME_FACTOR || 1));
+  if (!finding && dt > limit) finding = { kind: 'slow', message: `${dt.toFixed(0)} ms > ${limit} ms` };
   if (finding) post({ type: 'finding', i, ...finding, input: sendInput ? input : undefined });
 }
 post({ type: 'done', cases: count, ms: Date.now() - t0, slowest });

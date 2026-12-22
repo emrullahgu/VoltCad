@@ -247,7 +247,8 @@ export function buildMesh(l3d, { jointAngles = {} } = {}) {
       let byGroup = null;
       for (const s of node.surfaces) {
         for (const f of s.faces) {
-          for (let x = f.begin; x <= f.end; x++) {
+          const end = Math.min(f.end, obj.faces.length - 1); // Ü7 fuzz: faceIndexEnd="2147483647" milyarlarca tur
+          for (let x = f.begin; x <= end; x++) {
             if (f.group == null) { if (x < obj.faces.length) emit.add(x); continue; }
             if (!byGroup) { byGroup = new Map(); obj.faces.forEach((q, i) => byGroup.set(`${q.group}:${q.gi}`, i)); }
             const gi = byGroup.get(`${f.group}:${x}`);

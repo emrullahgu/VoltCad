@@ -10,6 +10,7 @@
 // Yaklaşımlar (docs/features/ifcin.md §4): IfcBooleanResult / IfcBooleanClippingResult'ta FARK ve KESİŞİM işleminin
 // yalnız ilk işleneni alınır (yarım uzay kırpması ve boşluk çıkarma 3B'de yapılmaz; kat kesitinde duvar boşlukları 2B fark
 // ile uygulanır); eğriler (yay, çember, elips) sabit adımla çokgene çevrilir; profil köşe yuvarlatmaları yok sayılır.
+import { tameAngle } from '../angle.js'; // Ü7
 import { isRef, num, str, enumOf } from './step.js';
 /** Ü7 fuzz: STEP değeri liste değilse (sayı, nesne, $) boş liste — bozuk tek örnek tüm içe aktarmayı TypeError ile düşürüyordu */
 const arr = (v) => (Array.isArray(v) ? v : []);
@@ -197,6 +198,7 @@ export function createGeometry(M, { scale = 1, angle = 1, arcSeg = ARC_SEG } = {
         return Math.atan2(ly / (r2 || 1), lx / (r1 || 1));
       };
       let t1 = ang(a[1]), t2 = ang(a[2]);
+      if (t1 != null && t2 != null) { t1 = tameAngle(t1); t2 = tameAngle(t2); }
       if (t1 == null || t2 == null) { note(stats.approx, 'IFCTRIMMEDCURVE'); return []; }
       if (sense) { while (t2 <= t1) t2 += 2 * Math.PI; return circlePts(P, r1, r2, t1, t2, arcSeg, false); }
       while (t1 <= t2) t1 += 2 * Math.PI;

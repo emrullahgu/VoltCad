@@ -1,6 +1,6 @@
 // Çizim dokümanı: katmanlar, bloklar, varlıklar, geri al / yinele
 import { ACI, rgbIntToHex } from './colors.js';
-import { tess, primsBBox, I, apply, mul, rotate, translate, lwValue } from './geometry.js';
+import { tess, primsBBox, I, apply, mul, rotate, translate, lwValue, tessLimit, TESS_LIMITS } from './geometry.js';
 import { registry as EXT, notifyCommit } from './ext-api.js';
 import { solve as solveConstraints } from './constraints.js';
 import { serializeGroups, restoreGroups } from './groups.js';
@@ -131,6 +131,7 @@ export class CadDocument {
     const lays = new Map();
     for (const l of db.layouts || []) if (l.br && l.br !== ms) lays.set(l.br, { name: l.name, tab: l.tab ?? 0, min: l.min, max: l.max, entities: [], viewports: [] });
     this.layouts = [];
+    this._bulk = { n: 0 }; // Ü7: açılışta belge genelinde ilkel sayacı (_build)
     for (const e of db.entities || []) {
       const own = e.ownerBlockRecordSoftId;
       const L = own && lays.get(own);
@@ -149,6 +150,7 @@ export class CadDocument {
       if (e.type === 'VIEWPORT') continue;
       this._insert(e);
     }
+    this._bulk = null;
     for (const l of lays.values()) delete l._vpSeen;
     this.layouts = [...lays.values()].filter((l) => l.entities.length || l.viewports.length).sort((a, b) => a.tab - b.tab);
     for (const fn of EXT.loadHooks) { try { fn(db, this); } catch (err) { console.warn('Eklenti yükleme kancası hatası', err); } }
@@ -206,7 +208,9 @@ export class CadDocument {
     for (const lt of o.ltypes || []) this.ltypes.set(lt.key, lt.def);
     this.textStyles = new Map((o.textStyles || []).filter((s) => s?.name).map((s) => [String(s.name).toUpperCase(), s])); this.psltscale = o.psltscale === 0 ? 0 : 1;
     for (const b of o.blocks || []) this.blocks.set(b.name, b);
-    const newIds = (o.entities || []).map((e) => this._insert(e).id);
+    this._bulk = { n: 0 };
+    let newIds;
+    try { newIds = (o.entities || []).map((e) => this._insert(e).id); } finally { this._bulk = null; }
     // kısıtlamaların kimliklerini yeni kimliklere eşle
     const map = new Map((o.idMap || []).map((old, i) => [old, newIds[i]]));
     this.constraints = (o.constraints || []).map((c) => ({ ...c, a: { ...c.a, id: map.get(c.a.id) }, b: c.b ? { ...c.b, id: map.get(c.b.id) } : undefined })).filter((c) => c.a.id != null && (!c.b || c.b.id != null));
@@ -265,17 +269,19 @@ export class CadDocument {
   _build(it) {
     if (this.grid && it.cells) this.grid.remove(it);
     const pre = takePrebuilt(it.e); // d2/perfworker: doc.load sırasında işçide hazırlanmış ilkeller (yoksa null)
-    if (pre) { it.prims = pre.prims; it.snaps = null; it.bbox = pre.bbox; if (this.grid && this.items.has(it.id)) this.grid.add(it); return; }
+    if (pre) { if (this._bulk) this._bulk.n += pre.prims.length; it.prims = pre.prims; it.snaps = null; it.bbox = pre.bbox; if (this.grid && this.items.has(it.id)) this.grid.add(it); return; }
     const prims = [];
+    if (this._bulk && this._bulk.n > TESS_LIMITS.doc) tessLimit(prims, TESS_LIMITS.rest); // Ü7 (O-2): belge bütçesi doldu
     try { tess(it.e, { m: I, layer: null, color: null, blocks: this.blocks, depth: 0, styles: this.textStyles }, prims); } catch (err) { console.warn('Çizilemeyen varlık', it.e?.type, err); }
     for (const fn of EXT.primFilters || []) { try { const r = fn(it.e, prims, this); if (r && r !== prims) { prims.length = 0; for (const p of r) prims.push(p); } } catch (err) { console.warn('İlkel süzgeci', err); } } // ör. XCLIP (src/xclip.js)
+    if (this._bulk) this._bulk.n += prims.length;
     it.prims = prims;
     it.snaps = null;
     it.bbox = primsBBox(prims);
     if (this.grid && this.items.has(it.id)) this.grid.add(it);
   }
 
-  rebuildAll() { for (const it of this.items.values()) this._build(it); this.emit('change'); }
+  rebuildAll() { this._bulk = { n: 0 }; try { for (const it of this.items.values()) this._build(it); } finally { this._bulk = null; } this.emit('change'); }
 
   extents(onlyVisible = true) {
     const boxes = [];

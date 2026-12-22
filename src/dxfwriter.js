@@ -2,7 +2,7 @@
 // Doğal yazılan: LINE, CIRCLE, ARC, POLYLINE (bulge), TEXT, POINT, SOLID, 3DFACE, INSERT(+ATTRIB), ATTDEF
 // Patlatılarak (çizgi + yazı) yazılan: MTEXT, ELLIPSE, SPLINE, HATCH sınırı, DIMENSION, LEADER, MLEADER, TABLE
 import { nearestAci } from './colors.js';
-import { tess, I } from './geometry.js';
+import { tess, I, tessLimit } from './geometry.js';
 import { hatchSegments } from './pdf.js';
 import { staticBlockFor } from './symbols.js';
 
@@ -75,7 +75,7 @@ function writeText(w, e, t, layer) {
 
 /** İlkel öğelerden (tesselasyon) yazım — karmaşık varlıklar için */
 function writeExploded(w, e, blocks) {
-  const prims = [];
+  const prims = tessLimit([], Infinity); // Ü7: kayıtta açılım kesilmez
   tess(e, { m: I, layer: null, color: null, blocks, depth: 0 }, prims);
   for (const p of prims) {
     if (p.ph) continue; // u2-1-ole-fix: OLE yer tutucusu (çerçeve/etiket) gerçek geometri değil — dosyaya yazılmaz

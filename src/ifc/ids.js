@@ -26,7 +26,7 @@ import { t, tOut } from '../i18n.js'; // XML hataları arayüz (t); doğrulama n
 // ---------------------------------------------------------------- küçük XML okuyucu
 
 const ENT = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
-const unesc = (s) => s.replace(/&(#x[0-9a-fA-F]+|#\d+|lt|gt|amp|quot|apos);/g, (m, k) => (k[0] === '#' ? String.fromCodePoint(k[1] === 'x' ? parseInt(k.slice(2), 16) : parseInt(k.slice(1), 10)) : ENT[k]));
+const unesc = (s) => s.replace(/&(#x[0-9a-fA-F]+|#\d+|lt|gt|amp|quot|apos);/g, (m, k) => { if (k[0] !== '#') return ENT[k]; const c = k[1] === 'x' ? parseInt(k.slice(2), 16) : parseInt(k.slice(1), 10); return c <= 0x10FFFF ? String.fromCodePoint(c) : m; });
 const local = (n) => { const i = n.indexOf(':'); return i >= 0 ? n.slice(i + 1) : n; };
 
 /**
@@ -67,6 +67,7 @@ export function parseXml(xml) {
       if (j >= N) throw new Error(t('XML: kapanmamış etiket'));
       let k = j;
       while (k < N && !/[\s=/>]/.test(s[k])) k++;
+      if (k === j) throw new Error(t('XML: geçersiz etiket <{tag}>', { tag: el.name })); // Ü7 fuzz: "<a/b>" ya da "<a =" ilerlemeden sonsuz döngüdeydi
       const an = s.slice(j, k);
       while (k < N && /\s/.test(s[k])) k++;
       if (s[k] !== '=') { el.attrs[local(an)] = ''; j = k; continue; }

@@ -89,7 +89,10 @@ export function read(src) {
       }
     }
     if (tk === ')') throw new LispError(t('fazla ")"'));
-    if (tk === "'") return [QUOTE, form()];
+    if (tk === "'") { // Ü7: ''''… zinciri de derinlik sayılır (yığın taşması)
+      if (++depth > READ_MAX_DEPTH) throw new LispError(t('ifade çok derin iç içe (en çok {n} düzey)', { n: READ_MAX_DEPTH }));
+      const q = [QUOTE, form()]; depth--; return q;
+    }
     return atom(tk);
   };
   const out = [];

@@ -392,7 +392,62 @@ export const TARGETS = [
       oleLabel(oleInfo(e)); oleLabel(oleInfo({ type: 'OLE2FRAME', _pass: { raw: body } }));
     },
   },
+  {
+    name: 'acis', // 3DSOLID / REGION SAT metni ve SAB ikili (DXF/DWG içinden) → topoloji → üçgenleme
+    async setup() {
+      const F = await import('../acis3d-fixtures.js');
+      const sat = [F.cube(), F.cylinder(), F.sphere(), F.plateWithHole(), F.cone(), F.torus(), F.withSpline()].map((x) => x.B.sat(700));
+      return { sat, sab: sat.map((s) => F.satToSab(s)) };
+    },
+    make: (r, c) => (r.chance(0.6) ? mutateText(r.pick(c.sat), r) : mutateBytes(r.pick(c.sab), r)),
+    async run(input) {
+      const { loadAcis } = await import('../../src/acis/sat.js');
+      const { tessellateModel } = await import('../../src/acis/tess.js');
+      let m;
+      try { m = loadAcis(input); } catch (err) { if (/^SA[TB]:|bounds of the DataView/.test(err?.message)) return; throw err; }
+      tessellateModel(m, { angle: 15, maxTris: 200000 });
+    },
+  },
+  {
+    name: 'light', // fotometri (LDT, IES), L3D / GLDF (XML + OBJ + MTL), IDS XML, PVsyst PAN/OND
+    async setup() {
+      const G = await import('../gldf-fixtures.js');
+      const pan = 'PVObject_=pvModule\n  Version=7.2\n  PVObject_Commercial=pvCommercial\n    Manufacturer=ORNEK\n    Model=X-500\n  End of PVObject pvCommercial\n  Technol=mtSiMono\n  PNom=500.0\n  Isc=13.9\n  Voc=45.5\n  Imp=13.1\n  Vmp=38.2\n  muISC=6.9\n  NCelS=66\nEnd of PVObject pvModule\n';
+      const ids = '<ids xmlns:xs="http://www.w3.org/2001/XMLSchema"><info><title>t</title></info><specifications><specification name="a" ifcVersion="IFC4"><applicability minOccurs="1"><entity><name><simpleValue>IFCWALL</simpleValue></name></entity></applicability><requirements><attribute><name><simpleValue>Name</simpleValue></name><value><xs:restriction base="xs:string"><xs:pattern value="W[0-9]+"/></xs:restriction></value></attribute></requirements></specification></specifications></ids>';
+      return { texts: [['ldt', G.isoLdt()], ['ies', G.spotIes()], ['pan', pan], ['ids', ids], ['structure', G.structureXml({ joint: true })], ['product', G.productXml()], ['obj', G.boxObj()], ['mtl', G.BOX_MTL]], l3d: G.l3dBytes(), gldf: G.gldfBytes() };
+    },
+    make: (r, c) => {
+      if (r.chance(0.35)) { const k = r.pick(['l3d', 'gldf']); return [k, r.chance(0.8) ? mutateZipEntry(c[k], r) : mutateBytes(c[k], r)]; }
+      const [k, s] = r.pick(c.texts); return [k, mutateText(s, r)];
+    },
+    async run([k, x]) {
+      const ok = (err) => err instanceof Error && !(err instanceof TypeError) && !(err instanceof RangeError);
+      try {
+        if (k === 'ldt' || k === 'ies') { const { parsePhotometry, luminousFlux } = await import('../../src/photometry.js'); luminousFlux(parsePhotometry(x, 'f.' + k)); }
+        else if (k === 'pan') { const { readPanOnd } = await import('../../src/pv/import-panond.js'); readPanOnd(x, { fileName: 'f.pan' }); }
+        else if (k === 'ids') (await import('../../src/ifc/ids.js')).parseIds(x);
+        else if (k === 'product') (await import('../../src/light/gldf.js')).parseProductXml(x);
+        else if (k === 'gldf') (await import('../../src/light/gldf.js')).readGldf(x);
+        else {
+          const L = await import('../../src/light/l3d.js');
+          if (k === 'structure') L.parseStructureXml(x); else if (k === 'obj') L.parseObj(x); else if (k === 'mtl') L.parseMtl(x); else L.buildMesh(L.readL3d(x));
+        }
+      } catch (err) { if (!ok(err)) throw err; }
+    },
+  },
+  {
+    name: 'tekrar', // tek belirtecin on binlerce kez yinelenmesi: karesel / üstel süre ve derin özyineleme arar
+    maxCaseMs: 4000,
+    async setup() { const c = {}; for (const [k] of REPEAT) c[k] ||= k === 'light' ? null : await targetByName(k).setup(); return c; },
+    make: (r) => { const [k, pre, wrap] = r.pick(REPEAT); const tok = r.pick(REPEAT_TOKENS) + (r.chance(0.2) ? r.pick(REPEAT_TOKENS) : ''); return [k, wrap, (r.chance(0.7) ? pre : '') + tok.repeat(Math.ceil(120000 / tok.length))]; },
+    async run([k, wrap, s], c) { await targetByName(k).run(wrap ? [wrap, s] : s, c[k]); },
+  },
 ];
+
+// yineleme hedefi: [hedef, önek, light türü?]
+const REPEAT = [['dxf-js', '  0\nSECTION\n  2\nENTITIES\n  0\nLINE\n'], ['points-csv', ''], ['lisp-scr', ''], ['vcad', '{"format":"voltcad","version":2,"entities":['], ['ifc', 'ISO-10303-21;\nHEADER;ENDSEC;\nDATA;\n'], ['xlsx', '<BMECAT>'], ['acis', '700 0 1 0\n@5 VCAD1 @4 ACIS @3 Sat\n1 1e-6 1e-10\n'],
+  ['light', '', 'ldt'], ['light', 'IES:LM-63-2019\n', 'ies'], ['light', 'PVObject_=pvModule\n', 'pan'], ['light', '<ids>', 'ids'], ['light', '<Luminaire>', 'structure'], ['light', '<Root>', 'product'], ['light', '', 'obj'], ['light', '', 'mtl']];
+const REPEAT_TOKENS = ['<', '<!--', '<![CDATA[', '<?', '<!DOCTYPE', '<!DOCTYPE [', '<a ', '<a b="', "<a b='", '</a', '<a>', '<a/b', '<a>x</a>', '&', '&#', '&a;', '&amp;', '"', "'", '""', '(', ')', '()', ';|', '|;', ';', '\\', '\\X2\\', '\\X4\\', "'\\S\\", '/*', '*/', '#1=', '#1=A(', '#1=A();\n', '#1\n', 'DATA(', '1;2;3\n', '\n', '\r', '\r\n', ' ', '\t', '  0\nLINE\n', '102\n{A\n', '1001\nA\n', '1002\n{\n', '310\nAB\n', '  0\nVERTEX\n', '9\n$USERI1\n', '{', '}', '[', ']', '{"a":', '1', '1.', '-', '.', "'(", '(setq a ', '(command "', '^', '_LINE ', '%%d', '@9 ', '$1 ', 'face $1 #\n', 'f 1 2 3\n', 'g a\n', 'v 1 2 3\n', 'newmtl a\n', 'PVObject_=a\n', ' PVObject_X=a\n', 'TILT=', '[MORE] a\n', '<sheet name="a" id="b"/>', '<row><c><v>1</v></c></row>'];
 
 export const targetByName = (n) => TARGETS.find((t) => t.name === n);
 export { concat };

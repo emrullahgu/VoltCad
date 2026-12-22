@@ -1,6 +1,7 @@
 // 3B modelleme yardımcıları (DOM'suz, three.js'siz): yükseklik (elevation) / kalınlık (thickness),
 // EXTRUDE profil ağı, 3DFACE, kulak kırpma (ear clipping) üçgenlemesi ve 3B ölçüm için köşe yakalama.
 // Kalınlık, DXF'te grup kodu 39 ile taşınır; 3DFACE görünmez kenar bayrakları grup kodu 70 (1,2,4,8).
+import { tameAngle } from './angle.js'; // Ü7
 import { bulgePts, splinePts } from './geometry.js';
 import { t } from './i18n.js';
 
@@ -646,7 +647,7 @@ export function pathOfEntity(e, { segments = 64 } = {}) {
   if (!e) return null;
   const fx = ocsSign(e) < 0 ? -1 : 1;
   const arcPts = (cx, cy, r, a0, a1, z) => {
-    let sweep = a1 - a0;
+    let sweep = tameAngle(a1 - a0);
     while (sweep <= 0) sweep += 2 * Math.PI;
     const k = Math.max(2, Math.ceil((sweep / (2 * Math.PI)) * segments));
     const out = [];

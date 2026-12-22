@@ -5,11 +5,12 @@
 // Bulge (DXF grup kodu 42): b = tan(θ/4); θ, i. köşeden (i+1). köşeye giden parçanın işaretli kapsam açısıdır
 // (+: saat yönü tersi). Kiriş c, sehim (sagitta) s = b·c/2, yarıçap r = c / (2·sin(θ/2)).
 
+import { tameAngle } from './angle.js'; // Ü7
 import { mleaderGrips as mlGrips, moveMLeaderGrip, isNativeML } from './mleader.js'; // d3b/annot
 
 const TAU = Math.PI * 2;
 const TINY = 1e-12;
-const wrapPi = (a) => { while (a <= -Math.PI) a += TAU; while (a > Math.PI) a -= TAU; return a; };
+const wrapPi = (v) => { let a = tameAngle(v); while (a <= -Math.PI) a += TAU; while (a > Math.PI) a -= TAU; return a; };
 
 export const POLY_TYPES = new Set(['LWPOLYLINE', 'POLYLINE2D']);
 

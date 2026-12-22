@@ -43,6 +43,7 @@ export async function runTarget(o) {
     const r = await runOnce({ ...opt, from, count: end - from });
     findings.push(...r.findings);
     if (r.done) { slowest = Math.max(slowest, r.done.slowest); break; }
+    if (r.last < from) break; // hiç durum başlamadı: hedefin kurulumu hata verdi (bulgu yukarıda); yinelemek sonsuz döngü olurdu
     if (!opt.resume) break;
     from = Math.max(from, r.last + 1);
   }

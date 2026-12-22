@@ -34,6 +34,7 @@ self.onmessage = async (ev) => {
     self.postMessage({ id, ok: true, db: out, geom: geom ? 'pending' : undefined, geomMode: geom || undefined });
     if (geom) await streamGeometry(id, out, (g, transfer) => self.postMessage({ id, geom: g }, transfer), { wait: geom === 2, ser: performance.now() - ts });
   } catch (err) {
+    if (err instanceof WebAssembly.RuntimeError) libPromise = null; // Ü7: WASM kapanından sonra örnek güvenilmez; sonraki açılış yenisini kurar
     self.postMessage({ id, ok: false, error: String(err?.message || err) });
   } finally {
     done(id, reclaim);

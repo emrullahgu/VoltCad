@@ -56,7 +56,7 @@ for (const name of names) {
       if (seen.get(key) > 1 && !out) continue; // aynı imza: yalnız ilki gösterilir
       console.log(`  [${f.kind}] ${name}:${seed}:${f.i} — ${String(f.message).slice(0, 200)}`);
       if (f.stack) console.log('    ' + f.stack.split('\n').slice(1, 4).join('\n    '));
-      if (out && f.input != null && seen.get(key) <= 3) { fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, `${name}-${seed}-${f.i}.bin`), typeof f.input === 'string' ? Buffer.from(f.input, 'latin1') : Buffer.from(f.input)); }
+      if (out && f.input != null && !Array.isArray(f.input) && seen.get(key) <= 3) { fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, `${name}-${seed}-${f.i}.bin`), typeof f.input === 'string' ? Buffer.from(f.input, 'latin1') : Buffer.from(f.input)); }
     }
     for (const [k, n] of seen) if (n > 1) console.log(`  (${n}× aynı imza: ${k.split('|')[0]})`);
     seed++;

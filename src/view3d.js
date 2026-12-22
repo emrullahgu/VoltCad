@@ -1,6 +1,7 @@
 // 3B görüntüleyici (three.js): 3DFACE, 3B çizgi/polyline, kalınlık (thickness) ile yükseltilmiş 2B nesneler, yükseklik (elevation)
 // Görsel stiller (tel kafes / gölgeli / gölgeli+kenar / gizli çizgi yaklaşımı), dik/perspektif izdüşüm, Z / keyfi kesit düzlemi (kapaklı; src/section3d.js), 3B ölçüm.
 // Not: 3DSOLID/REGION/BODY (ACIS) geometrisi DWG içinde şifreli SAT olarak tutulur; okunamaz, sayılıp bildirilir.
+import { tameAngle } from './angle.js'; // Ü7
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { mul, translate, rotate, scale, apply, bulgePts, tess, I, entColor, FLIP_OCS, inBlockChain } from './geometry.js';
@@ -12,7 +13,7 @@ import { activePlane, clipPlaneParams, makePlane, sectionBasis, sectionCaps, tri
 import { buildBVH } from './geom/bvh.js'; // d3b/section3d
 
 const TAU = Math.PI * 2;
-const arcPts = (cx, cy, r, a0, a1) => { let sw = a1 - a0; while (sw <= 1e-9) sw += TAU; if (sw > TAU) sw = TAU; const n = Math.max(12, Math.ceil((sw / TAU) * 64)); const o = []; for (let i = 0; i <= n; i++) { const a = a0 + (sw * i) / n; o.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } return o; };
+const arcPts = (cx, cy, r, a0, a1) => { let sw = tameAngle(a1 - a0); while (sw <= 1e-9) sw += TAU; if (sw > TAU) sw = TAU; const n = Math.max(12, Math.ceil((sw / TAU) * 64)); const o = []; for (let i = 0; i <= n; i++) { const a = a0 + (sw * i) / n; o.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } return o; };
 const same = (p, q) => Math.abs(p[0] - q[0]) < 1e-9 && Math.abs(p[1] - q[1]) < 1e-9 && Math.abs(p[2] - q[2]) < 1e-9;
 
 /**
