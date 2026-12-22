@@ -15,6 +15,7 @@ const path = require('node:path');
 const nodeFs = require('node:fs');
 const http = require('node:http');
 const crypto = require('node:crypto');
+// Ana süreç metinleri src/locales kataloğundan (çıkarıcı işareti: from 'i18n')
 const { t } = require('../i18n.cjs');
 
 const CACHE_FILE = 'license-cache.json';
