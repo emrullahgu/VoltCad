@@ -20,6 +20,9 @@ export function targetStatus(cmd) {
 
 function aliasDialog(H) {
   const { h, openDlg, toast } = H;
+  const dlg = H.$?.('#dlg');
+  const prevW = dlg?.style?.width;
+  if (dlg?.style) dlg.style.width = 'min(760px, 96vw)';
   return openDlg((f, resolve, close) => {
     let table = effectiveAliases();
     let filter = '';
@@ -38,8 +41,8 @@ function aliasDialog(H) {
           h('td', { class: 'mono' }, a),
           h('td', { class: 'mono' }, '*' + c),
           h('td', { class: 'muted' }, user ? t('kullanıcı') : t('varsayılan')),
-          h('td', { class: st === 'missing' ? 'muted' : '' }, status[st]),
-          h('td', {},
+          h('td', { class: st === 'missing' ? 'muted' : '', style: 'white-space:nowrap' }, status[st]),
+          h('td', { style: 'white-space:nowrap' },
             h('button', { class: 'btn small', type: 'button', title: t('Düzenle'), onclick: () => { na.value = a; nc.value = c; nc.focus(); } }, '✎'),
             h('button', { class: 'btn small danger', type: 'button', title: t('Sil'), onclick: () => { delete table[a]; render(); } }, '×')));
       }));
@@ -95,7 +98,7 @@ function aliasDialog(H) {
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
         h('button', { class: 'btn primary', type: 'button', onclick: save }, t('Kaydet'))));
     render();
-  });
+  }).finally(() => { if (dlg?.style) dlg.style.width = prevW; });
 }
 
 // main.js gövdesinden sonra (setHost) bağlanır: ALIASEDIT / PGP → app.aliasDialog
