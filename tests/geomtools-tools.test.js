@@ -241,7 +241,7 @@ test('MA aracı: kaynak → tıklama ve pencere hedefleri; ayar kapalı özellik
   const ed = fakeEditor(doc);
   geomSettings.matchprop.layer = true; geomSettings.matchprop.color = false;
   const t = start(ed, matchPropTool);
-  assert.match(t.prompt, /Kaynak nesneyi seçin .*\[Ayarlar\]/);
+  assert.match(t.prompt, /Kaynak nesneyi seçin:$/);
   t.onPoint([5, 0]);
   assert.match(t.prompt, /Hedef nesneleri seçin/);
   t.onPoint([5, 10]);

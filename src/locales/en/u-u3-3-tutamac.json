@@ -1,0 +1,65 @@
+{
+  "Uzunluğu değiştir": "Lengthen",
+  "Yeni uç noktayı belirtin": "Specify new endpoint",
+  "Yarıçapı belirtin": "Specify radius",
+  "Uydurma noktası ekle": "Add Fit Point",
+  "Yeni uydurma noktasını belirtin": "Specify new fit point",
+  "Uydurma noktasını sil": "Remove Fit Point",
+  "Denetim noktalarını göster": "Show Control Vertices",
+  "Uydurma noktalarını göster": "Show Fit Points",
+  "Nesne kilitli katmanda: tutamaçla değiştirilemez": "The object is on a locked layer: it cannot be edited with grips",
+  "Köşeyi böl (biçim korunur)": "Refine Vertices (shape kept)",
+  "En az 2 uydurma noktası kalmalı": "At least 2 fit points must remain",
+  "Bu derece için denetim noktası sayısı en azda": "Already at the minimum number of control vertices for this degree",
+  "Tutamaçlar: 0 gizli, 1 açık, 2 açık ve polyline parçalarının ortasında da": "Grips: 0 hidden, 1 shown, 2 shown, plus midpoint grips on polyline segments",
+  "Tutamaç kutusunun boyu (piksel, merkezden kenara)": "Size of the grip box (pixels, center to edge)",
+  "Seçilmemiş tutamacın rengi (ACI)": "Color of unselected grips (ACI)",
+  "Sıcak (seçili) tutamacın rengi (ACI)": "Color of hot (selected) grips (ACI)",
+  "İmleç altındaki tutamacın rengi (ACI)": "Color of the grip under the cursor (ACI)",
+  "Tutamaç çerçevesinin rengi (ACI)": "Color of the grip contour (ACI)",
+  "Seçimde bundan çok nesne varsa tutamaç gösterilmez (0: sınır yok)": "Grips are hidden when the selection has more objects than this (0: no limit)",
+  "Çok işlevli tutamaç (bit maskesi): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "Multi-functional grips (bitmask): 1 cycle options with Ctrl, 2 menu on hover",
+  "Tutamaç: esnet": "Grip: stretch",
+  "Tutamaç seçeneği uygulanamadı": "The grip option could not be applied",
+  "ESNET": "STRETCH",
+  "Esnetme noktasını belirtin": "Specify stretch point",
+  "Taşıma noktasını belirtin": "Specify move point",
+  "Tutamaç: taşı": "Grip: move",
+  "Tutamaç: döndür": "Grip: rotate",
+  "Tutamaç: ölçekle": "Grip: scale",
+  "Tutamaç: aynala": "Grip: mirror",
+  "** {mode} (çoklu) **": "** {mode} (multiple) **",
+  "{n}. kopya oluşturuldu — Enter: bitir": {
+    "one": "Copy {n} created — Enter: finish",
+    "other": "Copy {n} created — Enter: finish"
+  },
+  "{label} (kopya)": "{label} (copy)",
+  "Bu tutamaç işleminde geri alınacak adım yok": "Nothing to undo in this grip operation",
+  "Referans açısını belirtin": "Specify reference angle",
+  "Noktalar çakışık": "The points are coincident",
+  "Uygulamak için tıklayın": "Click to apply",
+  "{n} kopya oluşturuldu": {
+    "one": "{n} copy created",
+    "other": "{n} copies created"
+  },
+  "{n} nesne esnetildi — geri almak için Ctrl+Z": {
+    "one": "{n} object stretched — Ctrl+Z to undo",
+    "other": "{n} objects stretched — Ctrl+Z to undo"
+  },
+  "{n} nesne taşındı — geri almak için Ctrl+Z": {
+    "one": "{n} object moved — Ctrl+Z to undo",
+    "other": "{n} objects moved — Ctrl+Z to undo"
+  },
+  "{n} nesne döndürüldü — geri almak için Ctrl+Z": {
+    "one": "{n} object rotated — Ctrl+Z to undo",
+    "other": "{n} objects rotated — Ctrl+Z to undo"
+  },
+  "{n} nesne ölçeklendi — geri almak için Ctrl+Z": {
+    "one": "{n} object scaled — Ctrl+Z to undo",
+    "other": "{n} objects scaled — Ctrl+Z to undo"
+  },
+  "{n} nesne aynalandı — geri almak için Ctrl+Z": {
+    "one": "{n} object mirrored — Ctrl+Z to undo",
+    "other": "{n} objects mirrored — Ctrl+Z to undo"
+  }
+}

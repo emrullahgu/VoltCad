@@ -10,6 +10,7 @@ import { matchKeyword, keywordConflicts, normKw } from '../src/prompt.js';
 import { gv, sv, cmdCtx, trimSettings, offsetSettings } from '../src/cmdvars.js';
 import { SYSVARS, dxfHeaderPairs } from '../src/sysvars.js';
 import { TRIM_KW_SETS } from '../src/ext/trimmodes.js';
+import { setPickWindow } from '../src/selection.js';
 import '../src/ext/offset2d.js';
 import '../src/ext/arrays.js';
 import '../src/ext/geomtools.js';
@@ -385,12 +386,12 @@ test('ROTATE / SCALE / MIRROR: Kopya, Referans, <son değer>, kaynak silme', () 
 
 test('STRETCH: kesişen pencere → Enter → baz/ikinci nokta; tek tek seçilen bütün taşınır; Yer değiştirme; ön seçim', () => {
   const E = () => [poly([[0, 0], [10, 0], [10, 5], [0, 5]], true), line(20, 0, 30, 0)];
-  let r = rig(E()).go('S', '12,6', '8,-1', [25, 0], '');
+  let r = rig(E()).go('S', 'C', '12,6', '8,-1', '25,0', '');
   assert.match(r.prompt, /Baz noktasını belirtin veya \[Yer değiştirme\] <Yer değiştirme>:$/);
   r.go('0,0', '3,0').idle();
   assert.deepEqual(xy(r.e(r.ids[0])), [[0, 0], [13, 0], [13, 5], [0, 5]]); np(r.e(r.ids[1]).startPoint, 23, 0); np(r.e(r.ids[1]).endPoint, 33, 0);
   r.ed.doc.undo(); assert.deepEqual(xy(r.e(r.ids[0]))[1], [10, 0], 'tek geri alma adımı');
-  r = rig(E()); r.sel(r.ids[0]); r.ed.lastCrossing = { box: [8, -1, 12, 6], sel: new Map([[r.ids[0], r.e(r.ids[0])]]) };
+  r = rig(E()); r.sel(r.ids[0]); setPickWindow(r.ed, new Map([[r.ids[0], [8, -1, 12, 6]]]));
   r.go('S', '', '0,2').idle(); assert.deepEqual(xy(r.e(r.ids[0])), [[0, 0], [10, 2], [10, 7], [0, 5]], 'ön seçimdeki kesişen pencere');
 });
 

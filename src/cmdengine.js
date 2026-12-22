@@ -11,6 +11,9 @@ import { parseOnOff, parseSnapGridOpt } from './tracking.js'; // Ü1.8
 import { SYSVARS } from './sysvars.js';
 import { registry as EXT } from './ext-api.js';
 import { t } from './i18n.js';
+import { SELECT_KW, allIds, lastId, groupIds } from './selectobj.js'; // Ü3.2
+import { matchKeyword } from './prompt.js';
+import { polySelect, ptsBox } from './selectgeom.js';
 import { pgpState, lookupDefault, upName } from './cmdline/pgp.js'; // Ü1.3
 
 const D2R = Math.PI / 180;
@@ -122,28 +125,66 @@ export class CommandEngine {
     return String(tk);
   }
 
+  /**
+   * Seçim istemi: etkileşimli istemle aynı seçenekler (src/selectobj.js) — W, C, BOX, F, WP, CP, G, ALL, L, P, A, R, U, SI…
+   * Dönüş: kimlikler; .areas: kesişen pencere/çokgenle seçilenler (Map kimlik → kutu) — ESNET kullanır.
+   */
   async selection() {
-    const ids = new Set();
+    const ids = new Set(), hist = [], areas = new Map();
+    let mode = 'add', single = false;
+    const put = (list, area = null) => {
+      if (mode === 'add') {
+        if (area) for (const id of list) { areas.delete(id); areas.set(id, area); }
+        for (const [id, a] of list.areas || []) { areas.delete(id); areas.set(id, a); } // ekranda yapılan seçim
+      }
+      const l = list.filter((id) => (mode === 'remove') === ids.has(id));
+      if (l.length) hist.push({ l, mode });
+      for (const id of l) if (mode === 'remove') { ids.delete(id); areas.delete(id); } else ids.add(id);
+      return list.length > 0;
+    };
+    const at = (p) => { const id = this.ed.hitTest(p[0], p[1], this.ed.tol(8)); return id == null ? [] : [id]; };
+    const ask = async () => (await this.host.getSelection(t('Nesneleri seçin (Enter: bitir): '))) || [];
+    const path = async () => { const pts = []; while (!this.isEnd(this.peek())) pts.push(await this.point(pts.at(-1))); this.q.shift(); return pts; };
     for (;;) {
       const tk = this.q.length ? await this.next() : undefined;
-      if (tk === undefined) { if (!ids.size) { const s = await this.host.getSelection(t('Nesneleri seçin (Enter: bitir): ')); for (const id of s || []) ids.add(id); } break; }
+      let got = false;
+      if (tk === undefined) { if (!ids.size) put(await ask()); break; }
       if (tk === '' || tk === null) break;
-      if (tk === PAUSE) { const s = await this.host.getSelection(t('Nesneleri seçin (Enter: bitir): ')); for (const id of s || []) ids.add(id); continue; }
-      if (tk instanceof PickSet) tk.ids.forEach((id) => ids.add(id));
-      else if (tk instanceof Ename) ids.add(tk.id);
-      else if (Array.isArray(tk)) { const p = toPoint(tk); const id = this.ed.hitTest(p[0], p[1], this.ed.tol(8)); if (id != null) ids.add(id); }
+      if (tk === PAUSE) got = put(await ask());
+      else if (tk instanceof PickSet) got = put(tk.ids);
+      else if (tk instanceof Ename) got = put([tk.id]);
+      else if (Array.isArray(tk)) got = put(at(toPoint(tk)));
       else if (typeof tk === 'string') {
-        const u = tk.toUpperCase();
-        if (u === 'L' || u === 'LAST') { const o = this.doc.order; if (o.length) ids.add(o[o.length - 1]); }
-        else if (u === 'P' || u === 'PREVIOUS') (this.host.prevSelection || []).forEach((id) => ids.add(id));
-        else if (u === 'ALL' || u === 'TÜMÜ') this.doc.order.forEach((id) => ids.add(id));
-        else if (u === 'W' || u === 'C') { const p = await this.point(), q = await this.point(); this.ed.boxSelect([Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])], u === 'C').forEach((id) => ids.add(id)); }
-        else { const p = this.parsePoint(tk); const id = this.ed.hitTest(p[0], p[1], this.ed.tol(8)); if (id != null) ids.add(id); }
+        const id = matchKeyword(tk, SELECT_KW)?.id;
+        switch (id) {
+          case 'last': { const l = lastId(this.doc); got = put(l == null ? [] : [l]); break; }
+          case 'previous': got = put(this.host.prevSelection || []); break;
+          case 'all': got = put(allIds(this.doc)); break;
+          case 'window': got = put(...await this.boxOf(() => false)); break;
+          case 'crossing': got = put(...await this.boxOf(() => true)); break;
+          case 'box': got = put(...await this.boxOf((p, q) => q[0] < p[0])); break;
+          case 'fence': got = put(polySelect(this.doc, await path(), 'fence')); break;
+          case 'wpolygon': got = put(polySelect(this.doc, await path(), 'window')); break;
+          case 'cpolygon': { const poly = await path(); got = put(polySelect(this.doc, poly, 'crossing'), Object.assign(ptsBox(poly), { poly })); break; }
+          case 'group': { const n = await this.text(t('Grup adını girin')), g = groupIds(this.doc, n); if (!g) throw new LispError(t('Grup bulunamadı: {name}', { name: n })); got = put(g); break; }
+          case 'add': case 'remove': mode = id; break;
+          case 'undo': { const h = hist.pop(); for (const x of h?.l || []) if (h.mode === 'remove') ids.add(x); else { ids.delete(x); areas.delete(x); } break; }
+          case 'single': single = true; break;
+          case 'auto': case 'multiple': case 'subobject': case 'object': break;
+          default: got = put(at(this.parsePoint(tk)));
+        }
       }
+      if (single && got) break;
     }
     const out = [...ids].filter((id) => this.doc.items.has(id));
     this.host.prevSelection = out;
+    if (areas.size) out.areas = areas;
     return out;
+  }
+  async boxOf(crossing) {
+    const p = await this.point(), q = await this.point(p);
+    const box = [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])], c = crossing(p, q);
+    return [this.ed.boxSelect(box, c), c ? box : null];
   }
 
   props() { return this.ed.newEntityProps(); }

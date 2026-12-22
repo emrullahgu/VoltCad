@@ -42,8 +42,6 @@ function rig(ents = []) {
     sel(...l) { ed.sel.clear(); for (const i of l) ed.sel.add(i); return R; },
     all: (type) => doc.order.map((id) => doc.items.get(id).e).filter((e) => !type || e.type === type),
     e: (id) => doc.items.get(id)?.e,
-    /** Boşta seçim hareketi (dünya koordinatı): a → b sürükleme ya da tıklama */
-    pick(a, b = a) { ed.local = (e) => e.p; ed.pointers ||= new Map(); ed.cursor = b; ed.drag = { kind: 'select', start: [a[0], -a[1]], cur: b, shift: false }; ed.onUp({ p: [b[0], -b[1]], pointerId: 1, button: 0 }); return R; },
   };
   return R;
 }
@@ -121,18 +119,7 @@ test('REVERSE genişlikleri parçalarıyla taşır; ölçekleme değişen geniş
   transformEntity(o, scale(2, 2)); assert.deepEqual(ws(o), [[0, 8], [4, 4], [0, 0]]);
 });
 
-// ---------------------------------------------------------------- ESNET ön seçimi
-test('STRETCH: kesişen pencere yalnız ürettiği seçim değişmediyse geçerlidir', () => {
-  const E = [line(0, 0, 10, 0), line(0, 5, 10, 5)], ends = (r) => [r.e(r.ids[0]).startPoint.y, r.e(r.ids[0]).endPoint.y];
-  let r = rig(E).pick([12, 6], [8, -1]); assert.equal(r.ed.sel.size, 2);
-  r.go('S', '0,0', '0,3'); assert.deepEqual(ends(r), [0, 3], 'pencere seçimi esner');
-  r = rig(E).pick([12, 6], [8, -1]).pick([5, 0]); assert.deepEqual([...r.ed.sel], [r.ids[0]]);
-  r.go('S', '0,0', '0,3'); assert.deepEqual(ends(r), [3, 3], 'sonradan tıklanan bütün taşınır');
-  r = rig(E).pick([12, 6], [8, -1]); r.doc.transformIds('x', r.ids, [1, 0, 0, 1, 1, 0]);
-  r.go('S', '0,0', '0,3'); assert.deepEqual(ends(r), [3, 3], 'pencereden sonra değişen nesne');
-  r = rig(E).pick([12, 6], [8, -1]); r.ed.cancel(); r.sel(...r.ids);
-  r.go('S', '0,0', '0,3'); assert.deepEqual(ends(r), [3, 3], 'Esc pencereyi unutturur');
-});
+// ESNET ön seçimi (pencere yalnız ürettiği seçimde geçerli, Esc unutturur, değişen geometride yeniden sorar): tests/u3-secim.test.js
 
 // ---------------------------------------------------------------- BİRLEŞTİR
 test('JOIN: birlikte seçilen nesnelerde sonuç seçim sırasına bağlı değil; gruplar tek adımda birleşir', () => {

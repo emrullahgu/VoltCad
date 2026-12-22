@@ -556,7 +556,7 @@ export function matchPropTool(ed) {
     base: () => tool.win,
     refresh() {
       const o = { title: t('ÖZELLİK EŞLE'), keywords: [SETTINGS_KW], onKeyword: () => tool.onValue('S') };
-      if (!tool.src) prompt(ed, tool, t('Kaynak nesneyi seçin'), o);
+      if (!tool.src) prompt(ed, tool, t('Kaynak nesneyi seçin'), { ...o, hideKeywords: true });
       else if (tool.win) prompt(ed, tool, t('Karşı köşeyi belirtin'), { title: o.title });
       else prompt(ed, tool, t('Hedef nesneleri seçin'), o);
     },

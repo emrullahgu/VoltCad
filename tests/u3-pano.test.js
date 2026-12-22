@@ -251,8 +251,8 @@ test('COPYBASE: seçim varken baz noktası; seçim yokken önce baz, sonra seçi
   const ins = ents(doc)[1];
   assert.equal(ins.type, 'INSERT'); assert.deepEqual(ins.insertionPoint, { x: 50, y: 50, z: 0 });
   assert.deepEqual(doc.blocks.get(ins.name).entities[0].startPoint, { x: -10, y: 0 });
-  assert.equal(ed.sel.size, 1);
-  ed.run('COPYBASE'); ed.input('5,0'); ed.run('PASTECLIP'); await tick(); ed.input('5,5');
+  assert.equal(ed.sel.size, 0, 'istemde seçilenler komutla birlikte bırakılır (Ü3.1)');
+  ed.sel.add(a); ed.run('COPYBASE'); ed.input('5,0'); ed.run('PASTECLIP'); await tick(); ed.input('5,5');
   assert.deepEqual(ents(doc)[2].startPoint, { x: 0, y: 5 });
 });
 

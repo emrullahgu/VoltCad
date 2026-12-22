@@ -3,6 +3,8 @@
 import { cleanMText } from './geometry.js';
 import { SYSVARS, sysvarToLisp } from './sysvars.js';
 import { t } from './i18n.js';
+import { lastId } from './selectobj.js'; // Ü3.2
+import { polySelect } from './selectgeom.js'; // Ü3.2: ssget F / WP / CP
 
 export class Sym { constructor(name) { this.name = name; } toString() { return this.name; } }
 const SYMS = new Map();
@@ -517,7 +519,8 @@ function installEntityFns(ip) {
     let ids;
     if (mode === 'X' || mode === 'A') ids = [...doc().order];
     else if (mode === 'I') ids = [...ed.sel];
-    else if (mode === 'L') ids = doc().order.length ? [doc().order.at(-1)] : [];
+    else if (mode === 'L') { const l = lastId(doc(), { locked: true }); ids = l == null ? [] : [l]; }
+    else if ((mode === 'F' || mode === 'WP' || mode === 'CP') && Array.isArray(rest[0])) ids = polySelect(doc(), asList(rest[0]).map(pt), { F: 'fence', WP: 'window', CP: 'crossing' }[mode]);
     else if (mode === 'P') ids = [...(host.prevSelection || [])];
     else if (mode === 'W' || mode === 'C') { const p = pt(rest[0]), q = pt(rest[1]); ids = ed.boxSelect([Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])], mode === 'C'); }
     else if (mode == null && rest.length && Array.isArray(rest[0]) && isNum(rest[0][0])) { const p = pt(rest[0]); const id = ed.hitTest(p[0], p[1], ed.tol(8)); ids = id == null ? [] : [id]; }

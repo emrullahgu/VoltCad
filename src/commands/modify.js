@@ -4,6 +4,7 @@ import { t, tn } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
 import { KW } from './kw.js';
 import { gv, sv } from '../cmdvars.js';
+import { stretchPickset } from '../selection.js'; // Ü3.1
 import { linePath, previewEntity, previewPrims, drawLabel, lenLabel, fmt, newId, stretchEntity } from '../editor.js';
 import { translate } from '../geometry.js';
 import { transformEntity } from '../document.js';
@@ -268,12 +269,9 @@ function copyMany(doc, label, ids, mats) {
  */
 export function stretchTool(ed) {
   const title = t('ESNET');
-  let tl, ids = [];
-  const winOf = new Map(); // nesne → kendisini seçen (son) kesişen pencere
-  const preset = [...ed.sel], cw = ed.crossingOfSelection(), presetWin = cw ? [cw] : [];
-  const move = (e, id, dx, dy) => {
-    stretchEntity(e, winOf.get(id) || [-Infinity, -Infinity, Infinity, Infinity], dx, dy);
-  };
+  let tl;
+  const { ids, winOf } = stretchPickset(ed) || { ids: [], winOf: () => null }; // editor.run seçimi hazırlar (yoksa "Nesneleri seçin" motoru: selectobj.js)
+  const move = (e, id, dx, dy) => stretchEntity(e, winOf(id), dx, dy);
   function apply(dx, dy) {
     const n = ids.length, plan = new Map(ids.map((id) => { const e = clone(ed.doc.items.get(id).e); move(e, id, dx, dy); return [id, e]; }));
     ed.doc.commit(t('Esnet'), ids.map((id) => ({ id, before: clone(ed.doc.items.get(id).e), after: plan.get(id) })));
@@ -286,20 +284,15 @@ export function stretchTool(ed) {
     onPoint: (p) => { tl.pts = [p]; prompt(ed, tl, t('İkinci noktayı belirtin'), { title, defaultText: t('ilk noktayı yer değiştirme olarak kullan'), onPoint: (q) => { const a = ed.toU(p), b = ed.toU(q); applyU([b[0] - a[0], b[1] - a[1]]); }, onEnter: () => applyU(ed.toU(p)) }); },
     onKeyword: () => { const d = ed.app.lastDisp || [0, 0]; prompt(ed, tl, t('Yer değiştirmeyi belirtin'), { title, defaultText: `${fmt(d[0])}; ${fmt(d[1])}`, onPoint: (p) => applyU(ed.toU(p)), onEnter: () => applyU(d) }); },
   });
-  const got = (list, w) => { if (!list.length) { ed.finishTool(); return; } ids = list; for (const b of w) for (const id of ed.boxSelect(b, true)) winOf.set(id, b); tl.base = () => tl.pts[0]; tl.preview = preview; base(); };
   function preview(ctx, r, c) {
     if (!tl.pts.length) return;
     linePath(ctx, r, [tl.pts[0], c]);
     for (const id of ids.slice(0, 500)) { const e = clone(ed.doc.items.get(id).e); move(e, id, c[0] - tl.pts[0][0], c[1] - tl.pts[0][1]); previewEntity(ctx, r, ed, e); }
   }
   return promptTool(ed, {
-    pts: [], base: () => null, preview() {},
-    start(tt) {
-      tl = tt;
-      if (preset.length) { got(preset, presetWin); return; }
-      msg(ed, t('Esnetilecek nesneleri kesişen pencereyle (sağdan sola) seçin'));
-      askObjects(ed, tl, { title, onDone: got });
-    },
+    pts: [], base: () => tl.pts[0], preview,
+    start(tt) { tl = tt; if (ids.length) base(); },
+    autoRun() { if (!ids.length) ed.finishTool(); },
   });
 }
 

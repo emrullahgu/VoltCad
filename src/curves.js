@@ -52,7 +52,7 @@ function evalNurbs(N, t) {
 }
 
 /** Boehm düğüm ekleme (homojen koordinatlarda) */
-function insertKnot(H, U, deg, u) {
+export function insertKnot(H, U, deg, u) {
   const n = H.length;
   let k = deg; while (k < n - 1 && u >= U[k + 1]) k++;
   const Q = [];

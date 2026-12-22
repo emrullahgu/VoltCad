@@ -24,7 +24,7 @@ export const BASE_VAR = 'actbase';
 export const CANCEL_TOKEN = '^C';
 
 /** Önceden seçim isteyen yerleşik komutlar (editor.js run ile aynı liste) */
-export const NEEDS_SEL = new Set(['move', 'copy', 'rotate', 'erase', 'scale', 'mirror', 'explode', 'array', 'block', 'join', 'arraypolar', 'align', 'reverse', 'list']);
+export const NEEDS_SEL = new Set(['move', 'copy', 'rotate', 'erase', 'scale', 'mirror', 'explode', 'array', 'block', 'join', 'arraypolar', 'align', 'reverse', 'list', 'stretch']);
 /** Görünüm komutları (kayıtta yorum satırı olur) */
 export const VIEW_TOOLS = new Set(['zoomext', 'pan', 'view3d', 'zoom', 'zoomwin', 'zoomprev', 'regen', 'redraw', 'regenall', 'viewcube', 'orbit', '3dorbit']);
 export const isViewCommand = (name) => VIEW_TOOLS.has(String(name ?? '')) || /^(zoom|pan|regen|redraw|view3d|3dorbit|orbit)/i.test(String(name ?? ''));
@@ -55,7 +55,7 @@ export function wcEscape(name) {
 
 /**
  * Seçimi oynatmada yeniden üretilebilir ölçüte çevirir (AutoCAD ssget mantığı).
- * all: [{id, type (DXF adı), layer, uid}] çizim sırasıyla; sel: seçili id'ler; created: kayıt sırasında oluşturulan UID kümesi
+ * all: [{id, type (DXF adı), layer, uid}] oluşturulma sırasıyla; sel: seçili id'ler; created: kayıt sırasında oluşturulan UID kümesi
  * Öncelik: tümü → son (oluşturulan son N nesne) → katman / tür süzgeci (yalnız bu nesneleri seçiyorsa) → UID listesi.
  * Dönüş: null | {mode:'all'} | {mode:'last', n} | {mode:'filter', types?, layers?} | {mode:'uids', uids}
  */
@@ -101,6 +101,10 @@ export function critTokens(crit) {
       return [{ lisp: `(ssget "X" '(${parts.join(' ')}))` }];
     }
     case 'uids': return [{ lisp: `(vc-uidsel ${crit.uids.map(lispStr).join(' ')})` }];
+    // ESNET: bütün taşınanlar, sonra kesişen pencereler (son pencere geçerli), sonra pencereye girip seçimden çıkarılanlar
+    case 'cross': return [...critTokens(crit.rest),
+      ...crit.areas.flatMap((a) => (a.poly ? ['CP', ...a.pts.map(pointToken), ''] : ['C', ...a.pts.map(pointToken)])),
+      ...(crit.remove ? ['R', ...critTokens(crit.remove)] : [])];
     default: return [];
   }
 }
@@ -112,6 +116,7 @@ export function critText(crit) {
   if (crit.mode === 'last') return crit.n === 1 ? t('son nesne') : t('son {n} nesne', { n: crit.n });
   if (crit.mode === 'filter') return [crit.types?.length ? t('tür {list}', { list: crit.types.join(',') }) : '', crit.layers?.length ? t('katman {list}', { list: crit.layers.join(',') }) : ''].filter(Boolean).join(` ${t('ve')} `);
   if (crit.mode === 'uids') return tn('{n} nesne (UID — yalnız bu çizimde)', crit.uids.length);
+  if (crit.mode === 'cross') return tn('{n} kesişen pencere', crit.areas.length) + (crit.rest ? ` + ${critText(crit.rest)}` : '');
   return '?';
 }
 
@@ -144,12 +149,15 @@ export class Recorder {
   }
   /** needsSel komutunda sonradan yapılan seçim (Enter ile onaylanınca) ya da LISP ssget istemi */
   selection(crit) { this.push({ k: 'sel', crit: crit || { mode: 'pause' } }); this.awaitSel = false; }
+  /** Noktanın kaydı: mutlak {p} ya da göreli kipte tabana göre {d} */
+  pt(p) {
+    const z = p[2] || 0;
+    return this.base ? { d: [p[0] - this.base[0], p[1] - this.base[1], z - this.base[2]] } : { p: [p[0], p[1], z] };
+  }
   point(p) {
     if (this.inView) return;
     if (this.pauseNext) { this.pauseNext = false; this.push({ k: 'pause' }); return; }
-    const z = p[2] || 0;
-    if (this.base) this.push({ k: 'pt', d: [p[0] - this.base[0], p[1] - this.base[1], z - this.base[2]] });
-    else this.push({ k: 'pt', p: [p[0], p[1], z] });
+    this.push({ k: 'pt', ...this.pt(p) });
   }
   value(s) {
     if (this.inView) return;
@@ -348,6 +356,12 @@ function sanitizeEvent(e) {
         if (!f.types?.length) delete f.types;
         if (!f.layers?.length) delete f.layers;
         return f.types || f.layers ? { k: 'sel', crit: f } : null;
+      }
+      if (c.mode === 'cross' && Array.isArray(c.areas)) {
+        const pt = (p) => { const s = p && sanitizeEvent({ ...p, k: 'pt' }); if (!s) return null; delete s.k; return s; };
+        const areas = c.areas.slice(0, 500).map((a) => ({ poly: !!a?.poly, pts: (Array.isArray(a?.pts) ? a.pts : []).slice(0, 5000).map(pt).filter(Boolean) })).filter((a) => (a.poly ? a.pts.length > 1 : a.pts.length === 2));
+        const sub = (x) => (x && x.mode !== 'cross' ? sanitizeEvent({ k: 'sel', crit: x })?.crit ?? null : null);
+        return areas.length ? { k: 'sel', crit: { mode: 'cross', areas, rest: sub(c.rest), remove: sub(c.remove) } } : null;
       }
       if (c.mode === 'uids' && Array.isArray(c.uids)) { const uids = c.uids.filter((u) => typeof u === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(u)).slice(0, LIMITS.uids); return uids.length ? { k: 'sel', crit: { mode: 'uids', uids } } : null; }
       return null;

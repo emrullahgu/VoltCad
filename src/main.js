@@ -38,6 +38,7 @@ import.meta.glob('./ext/*.js', { eager: true });
 import { scalePicker } from './ext/scalelist.js';
 import { formatN } from './scalelist.js';
 import { isMod, undoRedoOf, isMacCtrlClick, isMac } from './platform.js';
+import { previousIds, savePrevious, isSelecting } from './selectobj.js'; // Ü3.2
 import { spaceSubmits, F_KEYS, exclusiveOrthoPolar } from './cmdkeys.js'; // Ü1.1
 import { POLAR_INCS, parseAddAng } from './tracking.js'; // Ü1.8
 import { SYSVARS } from './sysvars.js';
@@ -423,13 +424,13 @@ window.addEventListener('keydown', (e) => {
   // Esc: panel/alan odağındayken etkin komut varsa onu da iptal eder (alanın kendi Esc'i komut yokken korunur)
   if (e.key === 'Escape' && typing() && document.activeElement?.id !== 'cmdInput' && (editor.tool || editor.pendingCommand || editor.lispSelect || scriptRunning())) { escapeAll(); return; }
   const cmdEmpty = document.activeElement?.id === 'cmdInput' && !document.activeElement.value;
-  if (typing() && !(cmdEmpty && ctrl && ['z', 'y'].includes(e.key.toLowerCase()))) return;
+  if (typing() && !(cmdEmpty && ctrl && ['z', 'y', 'a'].includes(e.key.toLowerCase()))) return; // Ü3.1: Ctrl+A "Nesneleri seçin" isteminde de
   const ur = undoRedoOf(e); // Ctrl/⌘+Z geri al; Ctrl+Y, Ctrl/⌘+Shift+Z, ⌘Y yinele
   if (ur) { e.preventDefault(); editor.run(ur === 'redo' ? 'redo' : 'U'); return; }
   if (ctrl && e.key.toLowerCase() === 'a') { e.preventDefault(); editor.selectAll(); return; }
   if (ctrl && e.key.toLowerCase() === 'f') { e.preventDefault(); showTab('find'); $('#findInput')?.focus(); return; }
   if (e.key === 'Escape') { escapeAll(); return; }
-  if (e.key === 'Delete' || e.key === 'Backspace') { if (editor.sel.size) editor.run('erase'); e.preventDefault(); return; }
+  if (e.key === 'Delete' || e.key === 'Backspace') { if (editor.sel.size && !isSelecting(editor)) editor.run('erase'); e.preventDefault(); return; }
   if (e.key === 'Enter') { editor.enter(); return; }
   if (e.key === ' ') { e.preventDefault(); if (!app.spaceDown) { app.spaceDown = true; spaceUsedForPan = false; $('#canvasWrap').classList.add('panning'); } return; }
   if (!ctrl && !e.altKey && e.key.length === 1 && /[\p{L}\d@.,<\-]/u.test(e.key)) {
@@ -1115,7 +1116,7 @@ app.fileOps = { open: () => openDialog(), new: () => newDrawing(), qsave: () => 
 function closeDrawing() {
   doc.load({ layers: [{ name: '0', colorIndex: 7 }], blocks: [], entities: [], header: { INSUNITS: 4 } }, '');
   app.fileName = null; app.filePath = null; app.savePath = null;
-  editor.cancel(); editor.currentLayer = '0';
+  editor.selWin = null; editor.cancel(); editor.currentLayer = '0';
   $('#empty').classList.remove('hidden');
   renderLayers(); renderProps(); updateStatus(); updateTitle(); renderer.request();
 }
@@ -1475,7 +1476,7 @@ async function pickRoute(i) {
   editor.sel.clear(); editor.selectionChanged();
   const ids = await editor.askSelection(t('{name}/{no} {desc}: kablo güzergâhını seçin (çizgi/polyline/yay), Enter: bitir', { name: panelData.name, no: c.no, desc: c.desc }));
   if (ids && ids.length) {
-    const r = selectionLengthM();
+    const r = selectionLengthM(ids);
     if (r) {
       const extra = +panelData.routeExtra || 0;
       c.L = +(r.m * (1 + extra / 100)).toFixed(1);
@@ -1621,7 +1622,7 @@ function renderLayers() {
       const color = h('input', { type: 'color', value: L.color === '#000000' ? '#000000' : L.color, class: 'swatch', title: t('Katman rengi'), oninput: (e) => { L.color = e.target.value; renderer.request(); doc.dirty = true; updateTitle(); } });
       list.append(h('div', { class: 'layer' + (L.off || L.frozen ? ' off' : '') + (editor.currentLayer === name ? ' current' : ''), 'data-name': name },
         h('button', { class: 'lbtn' + (!L.off && !L.frozen ? ' on' : ''), title: t('Görünürlük'), html: !L.off && !L.frozen ? ICON.eye : ICON.eyeOff, onclick: () => { const vis = !L.off && !L.frozen; L.off = vis; if (!vis) L.frozen = false; for (const id of [...editor.sel]) if (doc.items.get(id)?.e.layer === name && L.off) editor.sel.delete(id); renderList(); renderer.request(); } }),
-        h('button', { class: 'lbtn' + (L.locked ? ' on' : ''), title: t('Kilit'), html: L.locked ? ICON.lock : ICON.unlock, onclick: () => { L.locked = !L.locked; renderList(); } }),
+        h('button', { class: 'lbtn' + (L.locked ? ' on' : ''), title: t('Kilit'), html: L.locked ? ICON.lock : ICON.unlock, onclick: () => { L.locked = !L.locked; renderList(); renderer.requestOverlay(); } }),
         color,
         h('span', { class: 'name', title: t('Tık: geçerli katman — çift tık: ayarlar (ad, renk, çizgi tipi, kalınlık, saydamlık)'), onclick: () => { editor.currentLayer = name; renderList(); toast(t('Geçerli katman: {name}', { name })); }, ondblclick: () => layerDialog(name) }, name + (L.transparency ? ` (%${L.transparency})` : '')),
         h('span', { class: 'cnt' }, counts.get(name) || '')));
@@ -1912,6 +1913,7 @@ const lispHost = {
   getPoint: (prompt, base, ig, allowText) => editor.ask('point', prompt.replace(/^\n+/, ''), base, { allowText: allowText || !!ig?.kw?.length }),
   getString: (prompt, spaces) => editor.ask('string', prompt.replace(/^\n+/, ''), null, { spaces }),
   getSelection: (prompt) => editor.askSelection(prompt.replace(/^\n+/, '')),
+  get prevSelection() { return previousIds(editor); }, set prevSelection(v) { savePrevious(editor, v); }, // Ü3.2: komutlarla ortak "Önceki" küme
   command: (args) => cmdEngine.run(args),
   vfs: new Map(),
   onVfsChange: () => { clearTimeout(lispHost._vt); lispHost._vt = setTimeout(async () => { try { await IDB.put('lisp-vfs', [...lispHost.vfs.entries()]); } catch { /* yok say */ } if (!$('#tab-lisp').classList.contains('hidden')) renderLisp(); }, 200); },

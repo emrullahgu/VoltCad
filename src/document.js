@@ -446,7 +446,7 @@ export class CadDocument {
       const it = this.items.get(id);
       if (!it) continue;
       const before = clone(it.e), after = clone(it.e);
-      fn(after);
+      fn(after, id);
       changes.push({ id, before, after });
     }
     this.commit(label, changes);

@@ -18,6 +18,9 @@ import {
 import { COMMANDS } from '../editor.js';
 import { PickSet, Ename, PAUSE, LispError, T as LISP_T } from '../lisp.js';
 import { parseScript } from '../cmdengine.js';
+import { isSelecting, inSubPrompt, lastId, byCreation } from '../selectobj.js'; // Ü3.2
+import { setPickWindow } from '../selection.js';
+import { polySelect } from '../selectgeom.js';
 import {
   SYSVARS, formatSysvar, dxfHeaderPairs, MONITOR_KEY, sanitizeMonitor, defaultMonitor, monitorStatus, resetMonitored,
 } from '../sysvars.js';
@@ -86,9 +89,19 @@ const needsSel = (name) => NEEDS_SEL.has(name) || registry.needsSel.has(name);
 /** Seçimin ssget benzeri ölçütü (geçerli uzayda) */
 export function critFor(ed, ids) {
   const d = ed.doc;
-  const all = d.order.map((id) => { const e = d.items.get(id)?.e || {}; return { id, type: DXF_TYPE[e.type] || e.type, layer: e.layer ?? '0', uid: e.uid }; });
+  const all = byCreation(d).map((id) => { const e = d.items.get(id)?.e || {}; return { id, type: DXF_TYPE[e.type] || e.type, layer: e.layer ?? '0', uid: e.uid }; });
   return selectionCriteria(all, ids, { created: state.rec?.created });
 }
+/** ESNET seçimi: kesişen pencereler köşeleriyle kaydedilir (oynatmada da uçlar esnesin); pencere yoksa critFor */
+function stretchCrit(ed) {
+  const ids = [...ed.sel], pw = ed.pickWindow;
+  if (!pw || pw.doc !== ed.doc || pw.mark !== ed.doc.undoStack?.at(-1)) return critFor(ed, ids);
+  const boxes = [...new Set(pw.boxes.values())], rest = ids.filter((id) => !pw.boxes.has(id)), S = new Set(ids);
+  const out = [...new Set(boxes.flatMap((b) => (b.poly ? polySelect(ed.doc, b.poly, 'crossing') : ed.boxSelect(b, true))))].filter((id) => !S.has(id));
+  const crit = { mode: 'cross', rest: critFor(ed, rest), remove: critFor(ed, out), areas: boxes.map((b) => ({ poly: !!b.poly, pts: (b.poly || [[b[0], b[1]], [b[2], b[3]]]).map((p) => state.rec.pt(p)) })) };
+  return (rest.length && !crit.rest) || (out.length && !crit.remove) ? null : crit;
+}
+const selCrit = (ed, name) => (name === 'stretch' ? stretchCrit(ed) : critFor(ed, [...ed.sel]));
 /**
  * Çıplak sayı + taban noktalı araç: düzenleyici bunu imleç yönünde doğrudan mesafe girişi olarak çözer (editor.js parsePoint).
  * Dönüş: çözülen nokta ya da null (sayı değil / taban yok / parsePoint yok).
@@ -144,7 +157,7 @@ export function instrument(ed) {
       if (!RECORDER_TOOLS.has(name) && isKnownCommand(ed, cmdRaw)) {
         const ns = needsSel(name);
         // ölçütle ifade edilemeyen önceden seçim (UID'siz nesne, çok büyük seçim): Enter yolundaki gibi oynatmada kullanıcıya sorulur ("\")
-        const sel = ns && ed.sel.size ? critFor(ed, [...ed.sel]) || { mode: 'pause' } : null;
+        const sel = ns && ed.sel.size ? selCrit(ed, name) || { mode: 'pause' } : null;
         r.command(String(cmdRaw).trim(), name, { sel, pending: ns && !ed.sel.size });
       }
     }
@@ -154,7 +167,7 @@ export function instrument(ed) {
     const s = String(str ?? '').trim();
     if (s) userEvent();
     const r = rec();
-    if (!r || !s || !ed.tool) return orig.input.call(this, str);
+    if (!r || !s || !ed.tool || isSelecting(ed)) return orig.input.call(this, str); // seçim istemi: yazılan seçenekler değil, sonuç kaydedilir (enter)
     if (/^(ACTSTOP|MAKRODURDUR)$/i.test(s)) { stopRecording(ed).catch((err) => msg(err.message, true)); return undefined; }
     if (/^(ACTUSERINPUT|KULLANICIGIRDISI)$/i.test(s)) { r.requestInput(); msg(t('Makro: sıradaki girdi oynatmada kullanıcıdan istenecek')); return undefined; }
     r.value(s);
@@ -166,11 +179,11 @@ export function instrument(ed) {
   ed.enter = function () {
     userEvent();
     const r = rec();
-    if (r) {
-      if (ed.lispSelect) { if (ed.sel.size) r.selection(critFor(ed, [...ed.sel])); else r.enter(); }
+    if (r && !inSubPrompt(ed)) { // çit/çokgen/pencere alt isteminde Enter seçimi bitirmez
+      if (ed.lispSelect || (ed.tool && isSelecting(ed))) { if (ed.sel.size) r.selection(critFor(ed, [...ed.sel])); else r.enter(); }
       else if (ed.tool) r.enter();
       else if (ed.pendingCommand && ed.sel.size) {
-        r.selection(critFor(ed, [...ed.sel]));
+        r.selection(selCrit(ed, ed.pendingCommand));
         suppressCmd++;
         try { return orig.enter.call(this); } finally { suppressCmd--; }
       }
@@ -296,17 +309,17 @@ function feed(ed, tv) {
   if (tv === CANCEL_TOKEN) { ed.cancel(); return; }
   if (Array.isArray(tv)) {
     const p = [Number(tv[0]), Number(tv[1]), Number(tv[2] ?? 0)];
-    if (ed.tool?.onPoint) ed.tool.onPoint(p);
-    else if (ed.lispSelect || ed.pendingCommand) { const id = ed.hitTest?.(p[0], p[1], ed.tol?.(8) ?? 1); if (id != null) addSel(ed, [id]); }
+    if (ed.tool?.onPoint && !isSelecting(ed)) ed.tool.onPoint(p);
+    else if (isSelecting(ed)) { const id = ed.hitTest?.(p[0], p[1], ed.tol?.(8) ?? 1); if (id != null) addSel(ed, [id]); }
     return;
   }
   if (tv instanceof PickSet) { addSel(ed, tv.ids); return; }
   if (tv instanceof Ename) { addSel(ed, [tv.id]); return; }
   const s = String(tv);
-  if (!ed.tool && (ed.lispSelect || ed.pendingCommand)) {
+  if (isSelecting(ed)) {
     const u = s.toUpperCase();
     if (u === 'ALL' || u === 'TÜMÜ') addSel(ed, ed.doc.order);
-    else if (u === 'L' || u === 'LAST') { const o = ed.doc.order; if (o.length) addSel(ed, [o[o.length - 1]]); }
+    else if (u === 'L' || u === 'LAST') { const id = lastId(ed.doc); if (id != null) addSel(ed, [id]); }
     else { const m = s.replace(/^\*/, '').match(/^(-?[\d.]+),(-?[\d.]+)/); if (m) feed(ed, [+m[1], +m[2], 0]); }
     return;
   }
@@ -338,13 +351,16 @@ export async function driveCommand(raw, eng) {
       ed.cancel(true); ed.sel.clear(); ed.selectionChanged?.();
       ed.run(name0);
       if (ed.pendingCommand) {
+        const c = ed.pendingCommand; // seçim ekranda yapılırsa (PAUSE) askSelection pendingCommand'ı kapatır
         state.feeding = false;
         const ids = await eng.selection();
         state.feeding = true;
         if (!ids.length) { ed.cancel(true); msg(t('{up}: seçim boş — komut atlandı', { up }), true); return true; }
+        if (ids.areas) setPickWindow(ed, ids.areas); // ESNET: betikteki C / CP pencereleri
         addSel(ed, ids);
-        const c = ed.pendingCommand; ed.pendingCommand = null;
-        ed.run(c);
+        ed.pendingCommand = null;
+        ed._selDone = true; // Ü3.1: seçim yapıldı, PICKFIRST 0 onu silmesin
+        try { ed.run(c); } finally { ed._selDone = false; }
       }
     } else if (!COMMANDS[up] && !registry.commands[up] && !ed.app?.aliases?.[up] && L.lisp?.commandFn?.(up)) {
       // LISP c:KOMUT: bitişi izlenebilsin diye doğrudan çalıştırılır (main.js runLispCmd'in yaptığı gibi)
@@ -432,7 +448,7 @@ registerLispInstaller((lisp, host) => {
   if (host) SYSVARS.bindContext(host);
   const docOf = (ip) => ip?.host?.doc || host?.doc;
   // (vc-sonn N): çizimdeki son N nesne (makroda kayıt sırasında oluşturulan nesnelerin seçimi)
-  lisp.def('VC-SONN', ([n], ip) => { const d = docOf(ip); const k = Math.max(0, Number(n) | 0); const ids = d ? d.order.slice(-k) : []; return k && ids.length ? new PickSet(ids) : null; });
+  lisp.def('VC-SONN', ([n], ip) => { const d = docOf(ip); const k = Math.max(0, Number(n) | 0); const ids = d && k ? byCreation(d).slice(-k) : []; return k && ids.length ? new PickSet(ids) : null; });
   // (vc-uidsel "uid" …): kalıcı UID'lerle seçim kümesi
   lisp.def('VC-UIDSEL', (a, ip) => {
     const d = docOf(ip); if (!d) return null;

@@ -98,6 +98,7 @@ function openLevel(level, items, x, y, anchor, title) {
     }, it.checked != null ? el('span', { class: 'ck', 'aria-hidden': 'true' }, it.checked ? '✓' : '') : null, el('span', { class: 'l' }, it.label), it.kbd ? el('kbd', {}, it.kbd) : null);
     b._item = it;
     b.addEventListener('pointerenter', () => { if (sub && !it.disabled) openSub(level, b); else closeFrom(level + 1); });
+    if (it.hover) for (const ev of ['pointerenter', 'focus']) b.addEventListener(ev, () => it.hover()); // seçim döngüsü listesi (Ü3.1)
     b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); activate(level, b); });
     menu.append(b);
   }
@@ -210,7 +211,8 @@ export function menuContext(H) {
     const structured = typeof ed.promptOptions === 'function' ? ed.promptOptions() : [];
     ctx.options = structured.length ? structured
       : parsePromptOptions(ed.tool.prompt || '', { defaultWords: [t('varsayılan')] }).options.map((o) => ({ label: o.label || o.key, short: o.key, key: o.key, kind: o.kind, isDefault: o.isDefault }));
-    ctx.pointPrompt = typeof ed.tool.onPoint === 'function' && !['keyword', 'int', 'string'].includes(ed.tool.spec?.inputKind);
+    ctx.toolItems = ed.tool.menuItems?.() || [];
+    ctx.pointPrompt = typeof ed.tool.onPoint === 'function' && !['keyword', 'int', 'string', 'selection'].includes(ed.tool.spec?.inputKind);
   }
   return ctx;
 }
@@ -238,6 +240,7 @@ export function runAct(act, H = getHost()) {
     case 'fill': { const inp = document.getElementById('cmdInput'); if (inp) { inp.value = act.text; inp.focus(); } return; }
     case 'enter': ed.enter(); break;
     case 'cancel': ed.cancel(); break;
+    case 'tool': act.fn(); break;
     case 'ui':
       if (act.name === 'find') { showTab('find'); setTimeout(() => document.getElementById('findInput')?.focus(), 0); return; }
       if (act.name === 'properties') { showTab('props'); return; }
