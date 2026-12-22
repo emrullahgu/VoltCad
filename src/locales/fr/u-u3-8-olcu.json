@@ -101,5 +101,9 @@
     "many": "MLEADERCOLLECT : {n} lignes de repère multiples regroupées",
     "other": "MLEADERCOLLECT : {n} lignes de repère multiples regroupées"
   },
-  "MLEADERCOLLECT": "MLEADERCOLLECT"
+  "MLEADERCOLLECT": "MLEADERCOLLECT",
+  "Kılavuz kaldır — MLEADER seçin": "Supprimer une ligne de repère — Sélectionnez une ligne de repère multiple",
+  "Yerel MLEADER bulunamadı": "Aucune ligne de repère multiple native trouvée",
+  "MLEADER hizala (MLEADERALIGN)": "Aligner les lignes de repère multiples (MLEADERALIGN)",
+  "MLEADER topla (MLEADERCOLLECT)": "Regrouper les lignes de repère multiples (MLEADERCOLLECT)"
 }

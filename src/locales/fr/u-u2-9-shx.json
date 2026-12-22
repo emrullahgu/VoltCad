@@ -2,9 +2,9 @@
   "Bulunamayan SHX yazı tipinin yerine kullanılacak yazı tipi (yüklü değilse yerleşik çizgi yazı tipi)": "Police utilisée à la place d’une police SHX manquante (la police filaire intégrée si elle n’est pas chargée non plus)",
   "SHX stilli yazılar: 1 tek çizgili glif çizimi, 0 TrueType yaklaşımı (eski görünüm)": "Textes à style SHX : 1 dessin des glyphes en trait simple, 0 approximation TrueType (ancien aspect)",
   "{n} yazı tipi dosyası bulunamadı; yedek yazı tipiyle gösteriliyor. Eşlemek için EKSIKFONT.": {
-    "one": "{n} fichier de police est introuvable ; il est affiché avec une police de remplacement. Utilisez EKSIKFONT pour l’associer.",
-    "many": "{n} fichiers de police sont introuvables ; ils sont affichés avec une police de remplacement. Utilisez EKSIKFONT pour les associer.",
-    "other": "{n} fichiers de police sont introuvables ; ils sont affichés avec une police de remplacement. Utilisez EKSIKFONT pour les associer."
+    "one": "{n} fichier de police est introuvable ; il est affiché avec une police de remplacement. Utilisez MISSINGFONTS pour l’associer.",
+    "many": "{n} fichiers de police sont introuvables ; ils sont affichés avec une police de remplacement. Utilisez MISSINGFONTS pour les associer.",
+    "other": "{n} fichiers de police sont introuvables ; ils sont affichés avec une police de remplacement. Utilisez MISSINGFONTS pour les associer."
   },
   "{n} SHX yazı tipi yüklendi": {
     "one": "{n} police SHX chargée",
@@ -18,7 +18,7 @@
   "yerleşik çizgi yazı tipi": "police filaire intégrée",
   "büyük yazı tipi": "grande police",
   "Yerleşik çizgi yazı tipi": "Police filaire intégrée",
-  "Yazı tipleri ve eşleme (EKSIKFONT)": "Polices et correspondances (EKSIKFONT)",
+  "Yazı tipleri ve eşleme (EKSIKFONT)": "Polices et correspondances (MISSINGFONTS)",
   "Stiller": "Styles",
   "Eşle": "Associer à",
   "Çizimde yazı stili yok.": "Le dessin ne contient aucun style de texte.",
@@ -35,6 +35,6 @@
   "SHX bulundu": "SHX trouvée",
   "eşleme": "correspondance",
   "SHX bulunamadı": "SHX introuvable",
-  "Autodesk SHX dosyaları programla gelmez: yüklediğiniz SHX dosyası (EKSIKFONT / SHXYUKLE) yoksa SHX stilleri yerleşik tek çizgili yazı tipiyle çizilir (VCSHXDRAW 0: eski TrueType yaklaşımı). ": "Les fichiers SHX d’Autodesk ne sont pas fournis avec le programme : sans fichier SHX chargé par vos soins (EKSIKFONT / SHXYUKLE), les styles SHX sont dessinés avec la police intégrée en trait simple (VCSHXDRAW 0 : ancienne approximation TrueType). ",
+  "Autodesk SHX dosyaları programla gelmez: yüklediğiniz SHX dosyası (EKSIKFONT / SHXYUKLE) yoksa SHX stilleri yerleşik tek çizgili yazı tipiyle çizilir (VCSHXDRAW 0: eski TrueType yaklaşımı). ": "Les fichiers SHX d’Autodesk ne sont pas fournis avec le programme : sans fichier SHX chargé par vos soins (MISSINGFONTS / SHXLOAD), les styles SHX sont dessinés avec la police intégrée en trait simple (VCSHXDRAW 0 : ancienne approximation TrueType). ",
   "SHX yazı tipi klasörü": "Dossier des polices SHX"
 }
