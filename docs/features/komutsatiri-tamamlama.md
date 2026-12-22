@@ -17,7 +17,7 @@ Eşleşme sırası:
 
 1. Tam ad (`L` → ÇİZGİ).
 2. Başı tutan ad (`CI` → CIRCLE, CIZGI).
-3. Ortada geçen ad (`SPACE` → PSPACE, MSPACE). Bu arama AUTOCOMPLETEMODE 32 bitiyle açılır.
+3. Ortada geçen ad (`SPACE` → PSPACE, MSPACE). Bu arama AutoCAD'deki gibi INPUTSEARCHOPTIONS'taki "Orta-dize araması" ayarıyla açılır/kapanır (varsayılan açık).
 4. Açıklamada geçen sözcük (`kopyala` → COPY).
 5. Yazım düzeltmesi (aşağıya bakın).
 
@@ -38,7 +38,7 @@ Komut içindeyken (nokta, mesafe istemi) liste açılmaz. Yalnız ad bekleyen is
 
 Yazılan ad hiçbir şeyle eşleşmezse liste **"Bunu mu demek istediniz?"** başlığıyla düzeltmeleri gösterir. Uzaklık Damerau-Levenshtein ile ölçülür. İki harfin yer değiştirmesi tek hatadır: `LIEN` → LINE, `CIRLCE` → CIRCLE. Üç harften kısa girdiye düzeltme önerilmez. 3–5 harfte bir, daha uzunda iki hataya izin verilir.
 
-Aynı yazım hatası için aynı düzeltme **3 kez** seçilince VoltCAD bunu öğrenir. Sonra o yazım hatası Enter ile kendiliğinden düzelir ve `LIEN → LINE (otomatik düzeltme)` iletisi çıkar. Eşik INPUTSEARCHOPTIONS'ta değişir.
+Aynı yazım hatası için aynı düzeltme **3 kez** seçilince VoltCAD bunu öğrenir. Sonra öğrenilen düzeltme listede en üste gelir (en yakın aday başka olsa da: `LIEN` için LEN öğrenildiyse LINE'dan önce) ve Enter onu çalıştırır. Liste kapalıyken yazım hatası Enter ile kendiliğinden düzelir ve `LIEN → LEN (otomatik düzeltme)` iletisi çıkar. Eşik INPUTSEARCHOPTIONS'ta değişir.
 
 Liste kapalıyken (AUTOCOMPLETEMODE = 0) bilinmeyen komut iletisine öneriler eklenir: `Bilinmeyen komut: "LIEN". Bunu mu demek istediniz: LINE?`
 
@@ -46,10 +46,11 @@ Liste kapalıyken (AUTOCOMPLETEMODE = 0) bilinmeyen komut iletisine öneriler ek
 
 `INPUTSEARCHOPTIONS` (`TAMAMLAMAAYAR`) AutoCAD'deki "Input Search Options" penceresini açar:
 
-- Otomatik tamamlama açık/kapalı, satır içi tamamlama, öneri listesi, tür etiketi, orta-dize araması, gecikme (AUTOCOMPLETEMODE ve AUTOCOMPLETEDELAY'i değiştirir).
+- Otomatik tamamlama açık/kapalı, satır içi tamamlama, öneri listesi, tür etiketi, gecikme (AUTOCOMPLETEMODE ve AUTOCOMPLETEDELAY'i değiştirir).
+- Orta-dize araması (AutoCAD'deki gibi AUTOCOMPLETEMODE biti değil, bu pencerenin ayarı).
 - Kullanım sıklığına göre sıralama.
 - AutoCorrect açık/kapalı ve "kaç kez seçilince kendiliğinden düzeltilsin" (1–10, varsayılan 3).
-- Aranacak kaynaklar: sistem değişkenleri, bloklar, katmanlar.
+- Aranacak kaynaklar: sistem değişkenleri (AUTOCOMPLETEMODE 16 bitiyle eşlenir), bloklar, katmanlar.
 - Öğrenilen düzeltmelerin listesi. Her biri ayrı silinebilir.
 - Kullanım sayılarını ve geçmişi sıfırlama.
 
@@ -84,8 +85,8 @@ Komut satırının hemen üstünde son **3 satır** görünür (CLIPROMPTLINES; 
 
 | Değişken | Anlamı | Varsayılan |
 |---|---|---|
-| AUTOCOMPLETEMODE | 1 açık, 2 satır içi tamamlama, 4 liste, 8 tür etiketi, 16 gecikmeli, 32 orta-dize | 47 |
-| AUTOCOMPLETEDELAY | Liste gecikmesi (sn, 16 biti açıkken) | 0,3 |
+| AUTOCOMPLETEMODE | AutoCAD bitleri: 1 açık, 2 satır içi tamamlama, 4 liste, 8 tür etiketi, 16 sistem değişkenleri hariç, 32 gecikmeli | 15 |
+| AUTOCOMPLETEDELAY | Liste gecikmesi (sn, 32 biti açıkken). Liste görünmeden Enter yazılanı olduğu gibi çalıştırır | 0,3 |
 | CLIPROMPTLINES | Komut satırının üstündeki geçmiş satırı | 3 |
 | CMDINPUTHISTORYMAX | Komut içi girdi geçmişi | 20 |
 | LOGFILEMODE | Komut günlüğü (1 açık) | 0 |

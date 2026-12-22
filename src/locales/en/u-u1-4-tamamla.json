@@ -1,6 +1,6 @@
 {
-  "Otomatik tamamlama: 1 açık, 2 satır içi tamamla, 4 öneri listesi, 8 simgeler, 16 gecikmeli, 32 orta-dize araması": "AutoComplete: 1 on, 2 append inline, 4 suggestion list, 8 icons, 16 delayed, 32 mid-string search",
-  "Öneri listesi gecikmesi (sn; AUTOCOMPLETEMODE 16 biti açıkken)": "Suggestion list delay (s; when AUTOCOMPLETEMODE bit 16 is on)",
+  "Otomatik tamamlama: 1 açık, 2 satır içi tamamla, 4 öneri listesi, 8 simgeler, 16 sistem değişkenleri hariç, 32 gecikmeli": "AutoComplete: 1 on, 2 append inline, 4 suggestion list, 8 icons, 16 exclude system variables, 32 delayed",
+  "Öneri listesi gecikmesi (sn; AUTOCOMPLETEMODE 32 biti açıkken)": "Suggestion list delay (s; when AUTOCOMPLETEMODE bit 32 is on)",
   "Komut satırının üstünde gösterilen son geçmiş satırı sayısı (0 kapalı)": "Number of recent history lines shown above the command line (0 off)",
   "Komut içinde saklanan önceki girdi sayısı (Yukarı/Aşağı ok)": "Number of previous inputs kept within a command (Up/Down arrow)",
   "Komut geçmişi günlük dosyasına yazılsın (1 açık; LOGFILEON / LOGFILEOFF)": "Write the command history to a log file (1 on; LOGFILEON / LOGFILEOFF)",

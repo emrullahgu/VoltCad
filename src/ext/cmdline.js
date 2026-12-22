@@ -14,10 +14,11 @@ import { registerCommand, registerAction, registerSysvar, getSysvar, registerIni
 import { SYSVARS } from '../sysvars.js';
 import { resolveCommand, isKnownCommand } from '../editor.js';
 import { t } from '../i18n.js';
+import { foldTr } from '../touch/palette.js';
 import { currentEntries } from './touchpalette.js';
 import {
   AC, AUTOCOMPLETEMODE_DEFAULT, AUTOCOMPLETEDELAY_DEFAULT, CMDINPUTHISTORYMAX_DEFAULT, CLIPROMPTLINES_DEFAULT, COMMAND_HISTORY_MAX, TIER,
-  normalizeSearchOptions, buildIndex, suggest, isKnownInput, corrections, parseCorrections, learnCorrection, autoCorrected,
+  normalizeSearchOptions, buildIndex, suggest, preferLearned, typedPart, isKnownInput, corrections, parseCorrections, learnCorrection, autoCorrected,
   parseUsage, bumpUsage, parseHistory, pushHistory, historyStep, pushLine, searchLines, promptLine, logHeader, logBaseName,
 } from '../cmdline/autocomplete.js';
 
@@ -53,9 +54,9 @@ registerLispInstaller((l) => { lispRef = l; S.index = null; });
 
 // ------------------------------------------------------------------ sistem değişkenleri
 registerSysvar('AUTOCOMPLETEMODE', { type: 'int', init: AUTOCOMPLETEMODE_DEFAULT, min: 0, max: 63, scope: 'registry',
-  desc: t('Otomatik tamamlama: 1 açık, 2 satır içi tamamla, 4 öneri listesi, 8 simgeler, 16 gecikmeli, 32 orta-dize araması') });
+  desc: t('Otomatik tamamlama: 1 açık, 2 satır içi tamamla, 4 öneri listesi, 8 simgeler, 16 sistem değişkenleri hariç, 32 gecikmeli') });
 registerSysvar('AUTOCOMPLETEDELAY', { type: 'real', init: AUTOCOMPLETEDELAY_DEFAULT, min: 0, max: 10, scope: 'registry',
-  desc: t('Öneri listesi gecikmesi (sn; AUTOCOMPLETEMODE 16 biti açıkken)') });
+  desc: t('Öneri listesi gecikmesi (sn; AUTOCOMPLETEMODE 32 biti açıkken)') });
 registerSysvar('CLIPROMPTLINES', { type: 'int', init: CLIPROMPTLINES_DEFAULT, min: 0, max: 50, scope: 'registry',
   desc: t('Komut satırının üstünde gösterilen son geçmiş satırı sayısı (0 kapalı)'), onChange: () => renderRecent(true) });
 registerSysvar('CMDINPUTHISTORYMAX', { type: 'int', init: CMDINPUTHISTORYMAX_DEFAULT, min: 0, max: 100, scope: 'registry',
@@ -203,7 +204,10 @@ function onInput(e) {
   const go = () => {
     if (el.value !== v) return; // gecikmede metin değişti
     S.query = s;
-    S.items = suggest(index(), s, { mode, options: S.opts, usage: S.usage, kinds });
+    const idx = index();
+    S.items = suggest(idx, s, { mode, options: S.opts, usage: S.usage, kinds });
+    // öğrenilmiş düzeltme (AutoCorrect) en yakın adaydan önce gelir; Enter onu çalıştırır
+    if (!kinds && S.opts.autocorrect) S.items = preferLearned(S.items, idx, s, S.mem, { threshold: S.opts.correctAfter, options: S.opts, mode });
     S.sel = 0;
     renderList();
     // satır içi tamamlama: ilk öneri yazılanla başlıyorsa kalan harfler seçili olarak eklenir (Enter/Boşluk kabul eder)
@@ -216,7 +220,8 @@ function onInput(e) {
       }
     }
   };
-  if ((mode & AC.DELAY) && !kinds) S.delayT = setTimeout(go, Math.max(0, Number(getSysvar('AUTOCOMPLETEDELAY', AUTOCOMPLETEDELAY_DEFAULT)) || 0) * 1000);
+  // gecikmede eski liste kalmasın: liste görünmeden Enter yazılanı olduğu gibi çalıştırır (AutoCAD)
+  if ((mode & AC.DELAY) && !kinds) { hide(); S.delayT = setTimeout(go, Math.max(0, Number(getSysvar('AUTOCOMPLETEDELAY', AUTOCOMPLETEDELAY_DEFAULT)) || 0) * 1000); }
   else go();
 }
 
@@ -283,8 +288,10 @@ export const api = {
     const H = getHost();
     const ed = H?.editor;
     const s = el.value.trim();
-    const items = S.shown ? S.items : [];
     const sel = S.sel, navigated = S.navigated, query = S.query;
+    // liste başka bir metin için kurulduysa (yazılan sonradan değişti) kullanılmaz
+    const fresh = navigated || foldTr(typedPart(el.value, el.selectionStart, el.selectionEnd)) === foldTr(query);
+    const items = S.shown && fresh ? S.items : [];
     hide();
     if (!s) return true;
     const idle = !ed?.tool && !ed?.pendingCommand && !ed?.lispSelect;
@@ -378,7 +385,7 @@ function wrapRun(ed) {
       const up = String(raw ?? '').trim().toUpperCase();
       const shown = String(app?.aliases?.[up] || up).toUpperCase();
       if (last.m === t('Bilinmeyen komut: "{cmd}"', { cmd: shown })) {
-        const c = corrections(index(), shown, { options: S.opts, usage: S.usage, limit: 3 });
+        const c = corrections(index(), shown, { options: acMode() & AC.NOSYSVARS ? { ...S.opts, sysvars: false } : S.opts, usage: S.usage, limit: 3 });
         if (c.length) toast(t('Bilinmeyen komut: "{cmd}". Bunu mu demek istediniz: {list}?', { cmd: shown, list: c.map((x) => x.text).join(', ') }), true);
       }
     }
@@ -523,13 +530,13 @@ async function optionsDialog() {
     const app = cb(t('Satır içinde tamamla (önerinin kalanını seçili ekle)'), mode & AC.APPEND);
     const list = cb(t('Öneri listesini göster'), mode & AC.LIST);
     const icons = cb(t('Türü göster (komut, değişken, blok, katman)'), mode & AC.ICONS);
-    const mid = cb(t('Orta-dize araması (ör. "SPACE" → PSPACE, MSPACE)'), mode & AC.MIDSTRING);
+    const mid = cb(t('Orta-dize araması (ör. "SPACE" → PSPACE, MSPACE)'), o.midstring);
     const delay = cb(t('Öneri listesini geciktir'), mode & AC.DELAY);
     const delaySec = num(t('Gecikme (sn)'), Number(getSysvar('AUTOCOMPLETEDELAY', AUTOCOMPLETEDELAY_DEFAULT)), 0, 10, 0.1);
     const usage = cb(t('Önerileri kullanım sıklığına göre sırala'), o.usageSort);
     const corr = cb(t('Yazım hatalarını düzelt (AutoCorrect)'), o.autocorrect);
     const after = num(t('Aynı düzeltme kaç kez seçilince kendiliğinden düzeltilsin'), o.correctAfter, 1, 10);
-    const sv = cb(t('Sistem değişkenlerini ara'), o.sysvars);
+    const sv = cb(t('Sistem değişkenlerini ara'), o.sysvars && !(mode & AC.NOSYSVARS));
     const content = cb(t('İçerik ara: bloklar (seçince eklenir)'), o.content && o.blocks);
     const layers = cb(t('İçerik ara: katmanlar (seçince geçerli olur)'), o.content && o.layers);
     const learned = Object.entries(S.mem);
@@ -551,9 +558,9 @@ async function optionsDialog() {
     const cancel = mk('button', { class: 'btn', type: 'button' }, t('Vazgeç'));
     ok.addEventListener('click', () => {
       resolve({
-        mode: (on.get() ? AC.ON : 0) | (app.get() ? AC.APPEND : 0) | (list.get() ? AC.LIST : 0) | (icons.get() ? AC.ICONS : 0) | (delay.get() ? AC.DELAY : 0) | (mid.get() ? AC.MIDSTRING : 0),
+        mode: (on.get() ? AC.ON : 0) | (app.get() ? AC.APPEND : 0) | (list.get() ? AC.LIST : 0) | (icons.get() ? AC.ICONS : 0) | (sv.get() ? 0 : AC.NOSYSVARS) | (delay.get() ? AC.DELAY : 0),
         delay: delaySec.get(),
-        opts: normalizeSearchOptions({ ...o, usageSort: usage.get(), autocorrect: corr.get(), correctAfter: after.get(), sysvars: sv.get(), content: content.get() || layers.get(), blocks: content.get(), layers: layers.get() }),
+        opts: normalizeSearchOptions({ ...o, usageSort: usage.get(), autocorrect: corr.get(), correctAfter: after.get(), sysvars: sv.get(), midstring: mid.get(), content: content.get() || layers.get(), blocks: content.get(), layers: layers.get() }),
       });
       close();
     });

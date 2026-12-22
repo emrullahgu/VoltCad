@@ -13,7 +13,7 @@ import { COMMANDS } from '../src/editor.js';
 import {
   AC, AUTOCOMPLETEMODE_DEFAULT, TIER, defaultSearchOptions, normalizeSearchOptions, buildIndex, suggest, isKnownInput, damerau,
   maxTypoDistance, corrections, parseCorrections, learnCorrection, autoCorrected, parseUsage, bumpUsage, parseHistory, pushHistory,
-  historyStep, pushLine, searchLines, promptLine, logHeader, logBaseName,
+  historyStep, preferLearned, typedPart, pushLine, searchLines, promptLine, logHeader, logBaseName,
 } from '../src/cmdline/autocomplete.js';
 
 const require = createRequire(import.meta.url);
@@ -51,12 +51,17 @@ test('öneriler: Türkçe katlama (çizgi = CIZGI = ÇİZGİ), açıklamadan ara
   assert.ok(!isKnownInput(IDX, 'LIEN')); assert.ok(!isKnownInput(IDX, 'PRIZ')); // blok adı komut değildir
 });
 
-test('orta-dize araması AUTOCOMPLETEMODE 32 bitine bağlı; sistem değişkenleri ve içerik ayarla kapanır', () => {
+test('orta-dize araması INPUTSEARCHOPTIONS ayarı; sistem değişkenleri ayarla ve AUTOCOMPLETEMODE 16 bitiyle kapanır', () => {
   assert.ok(texts('SPACE').includes('command:PSPACE') && texts('SPACE').includes('command:MSPACE'));
-  const noMid = suggest(IDX, 'SPACE', { mode: AUTOCOMPLETEMODE_DEFAULT & ~AC.MIDSTRING });
+  const noMid = suggest(IDX, 'SPACE', { options: { ...defaultSearchOptions(), midstring: false } });
   assert.ok(!noMid.some((s) => s.tier === TIER.mid)); // yalnız yazım düzeltmesi olarak (PSPACE 1 harf uzakta) kalabilir
+  // AutoCAD bit anlamları: 16 değişkenleri hariç tutar, 32 gecikmedir (orta-dize değil)
+  assert.ok(suggest(IDX, 'SPACE', { mode: AUTOCOMPLETEMODE_DEFAULT | AC.DELAY }).some((s) => s.tier === TIER.mid));
   assert.ok(texts('MODE').includes('sysvar:OSMODE'));
   assert.ok(!texts('MODE', { options: { ...defaultSearchOptions(), sysvars: false } }).some((s) => s.startsWith('sysvar:')));
+  assert.ok(!texts('MODE', { mode: AUTOCOMPLETEMODE_DEFAULT | AC.NOSYSVARS }).some((s) => s.startsWith('sysvar:'))); // (setvar "AUTOCOMPLETEMODE" 31)
+  assert.ok(!texts('OSMODD', { mode: 31 }).some((s) => s.startsWith('sysvar:'))); // düzeltme adayı olarak da yok
+  assert.ok(texts('OSMODD').includes('sysvar:OSMODE'));
   const p = texts('PRIZ');
   assert.ok(p.indexOf('lisp:PRIZSAY') < p.indexOf('block:ANAHTAR_PRIZ')); // önek, orta-dizeden önce
   assert.equal(p[0], 'block:PRIZ'); // tam ad
@@ -116,13 +121,48 @@ test('AutoCorrect belleği: aynı düzeltme eşik kadar seçilince kendiliğinde
   assert.deepEqual(parseCorrections(JSON.stringify({ lien: { to: 'LINE', n: 4 } })), { LIEN: { to: 'LINE', n: 4 } });
 });
 
+test('AutoCorrect belleği listede: öğrenilen hedef en yakın aday olmasa da ilk sırada (LIEN → LEN, LINE değil)', () => {
+  const base = suggest(IDX, 'LIEN');
+  assert.equal(base[0].text, 'LINE'); // uzaklık 1, aynı uzunluk
+  assert.ok(base.some((s) => s.text === 'LEN'));
+  const mem = { LIEN: { to: 'LEN', n: 3 } };
+  const r = preferLearned(base, IDX, 'LIEN', mem);
+  assert.equal(r[0].text, 'LEN'); assert.equal(r[0].learned, true); assert.equal(r[0].tier, TIER.correct);
+  assert.equal(r.filter((s) => s.target === r[0].target).length, 1);
+  assert.equal(r.length, base.length);
+  // seçilince sayaç LEN için artar (LINE'a sıfırlanmaz)
+  assert.deepEqual(learnCorrection(mem, 'LIEN', r[0].text).mem.LIEN, { to: 'LEN', n: 4 });
+  // öneki korur; eşik altında / AutoCorrect kapalı / bilinen girdi: liste değişmez
+  assert.equal(preferLearned(suggest(IDX, '_LIEN'), IDX, '_LIEN', mem)[0].text, '_LEN');
+  assert.equal(preferLearned(base, IDX, 'LIEN', { LIEN: { to: 'LEN', n: 2 } }), base);
+  assert.equal(preferLearned(base, IDX, 'LIEN', mem, { options: { ...defaultSearchOptions(), autocorrect: false } }), base);
+  const l = suggest(IDX, 'LINE');
+  assert.equal(preferLearned(l, IDX, 'LINE', { LINE: { to: 'LEN', n: 9 } }), l);
+  // hedef listede yoksa dizinden eklenir; dizinde de yoksa liste aynı kalır
+  const far = preferLearned(base, IDX, 'LIEN', { LIEN: { to: 'ZZTOP', n: 3 } });
+  assert.equal(far[0].target, 'lisp:ZZTOP'); assert.equal(far[0].text, 'ZZTOP');
+  assert.equal(preferLearned(base, IDX, 'LIEN', { LIEN: { to: 'YOKKOMUT', n: 3 } }), base);
+  assert.equal(preferLearned(base, IDX, 'LIEN', { LIEN: { to: 'OSMODE', n: 3 } }, { mode: 31 }), base); // değişkenler hariç
+});
+
+test('gecikmeli liste: satır içi eklenen seçili kuyruk çıkarılınca yazılan karşılaştırılır', () => {
+  assert.equal(typedPart('LINE', 2, 4), 'LI'); // LI|NE
+  assert.equal(typedPart('LIM', 3, 3), 'LIM'); // eski "LI" listesi LIM için kullanılmaz
+  assert.equal(typedPart('  LIM ', 0, 0), 'LIM');
+  assert.equal(typedPart('LINE', 1, 2), 'LINE'); // seçim sonda değil
+  assert.equal(typedPart(undefined), '');
+});
+
 test('ayarlar: INPUTSEARCHOPTIONS kaydı doğrulanır, eksik alan varsayılan', () => {
   const d = defaultSearchOptions();
   assert.deepEqual(normalizeSearchOptions(null), d);
   assert.deepEqual(normalizeSearchOptions({ autocorrect: 'evet', correctAfter: 99, limit: 1 }), d);
   const o = normalizeSearchOptions({ autocorrect: false, correctAfter: 5, layers: false, limit: 20 });
   assert.equal(o.autocorrect, false); assert.equal(o.correctAfter, 5); assert.equal(o.layers, false); assert.equal(o.limit, 20); assert.equal(o.blocks, true);
-  assert.equal(AUTOCOMPLETEMODE_DEFAULT, 47);
+  assert.equal(AUTOCOMPLETEMODE_DEFAULT, 15); // AutoCAD ilk değeri
+  assert.deepEqual({ ...AC }, { ON: 1, APPEND: 2, LIST: 4, ICONS: 8, NOSYSVARS: 16, DELAY: 32 });
+  assert.equal(d.midstring, true);
+  assert.equal(normalizeSearchOptions({ midstring: false }).midstring, false);
 });
 
 test('kullanım sayıları ve geçmiş: kayıt doğrulama, en yeni başta, tekrarı başa taşı, sınır', () => {
@@ -208,7 +248,7 @@ test('arayüz modülü: komutlar ve değişkenler kayıtlı, main.js eski otomat
     assert.equal(registry.commands[a], n); assert.equal(typeof registry.actions[n], 'function');
   }
   for (const v of ['AUTOCOMPLETEMODE', 'AUTOCOMPLETEDELAY', 'CLIPROMPTLINES', 'CMDINPUTHISTORYMAX', 'LOGFILEMODE', 'LOGFILEPATH', 'LOGFILENAME']) assert.ok(SYSVARS.has(v), v);
-  assert.equal(SYSVARS.get('AUTOCOMPLETEMODE'), 47);
+  assert.equal(SYSVARS.get('AUTOCOMPLETEMODE'), 15);
   assert.throws(() => SYSVARS.set('AUTOCOMPLETEMODE', 64));
   assert.throws(() => SYSVARS.set('LOGFILEPATH', 'C:\\Windows'));
   const main = fs.readFileSync(path.join(HERE, '..', 'src', 'main.js'), 'utf8');

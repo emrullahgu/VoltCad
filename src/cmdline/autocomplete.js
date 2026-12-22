@@ -4,7 +4,8 @@
 //
 // İçerik:
 //   AC, AUTOCOMPLETEMODE_DEFAULT       AutoCAD AUTOCOMPLETEMODE bitleri (1 açık, 2 satır içi tamamla, 4 liste, 8 simge,
-//                                      16 gecikmeli, 32 orta-dize araması)
+//                                      16 sistem değişkenleri hariç, 32 AUTOCOMPLETEDELAY kadar gecikmeli); varsayılan 15.
+//                                      Orta-dize araması AutoCAD'deki gibi bit değil, INPUTSEARCHOPTIONS ayarıdır (midstring).
 //   defaultSearchOptions(), normalizeSearchOptions(o)   INPUTSEARCHOPTIONS karşılığı ayarlar
 //   buildIndex(src)                    komut (çekirdek, eklenti, takma ad, LISP C:), sistem değişkeni, blok, katman girdileri
 //   suggest(index, input, o)           sıralı öneriler: tam > önek > orta-dize > açıklama > düzeltme; aynı basamakta
@@ -12,6 +13,8 @@
 //   damerau(a, b)                      Damerau-Levenshtein (bitişik harf yer değiştirme 1 adım) uzaklığı
 //   corrections(index, input, o)       yazım hatası adayları ("Bunu mu demek istediniz")
 //   learnCorrection / autoCorrected    AutoCorrect belleği: aynı düzeltme N kez seçilince yazım hatası kendiliğinden düzelir
+//   preferLearned(items, index, input, mem, o)   öğrenilmiş düzeltme öneri listesinin başına (en yakın aday değilse de)
+//   typedPart(value, selStart, selEnd) satır içi tamamlamayla eklenen seçili kuyruk çıkarılınca kullanıcının yazdığı
 //   bumpUsage / parseUsage             komut kullanım sayıları (sıralama için)
 //   pushHistory / historyStep          Yukarı/Aşağı geçmişi (komutlar ve istem girdileri ayrı)
 //   pushLine / searchLines / logHeader komut geçmişi penceresi (F2) ve günlük dosyası (LOGFILEON) satırları
@@ -20,10 +23,11 @@
 
 import { foldTr, cmpStr } from '../touch/palette.js';
 
-export const AC = Object.freeze({ ON: 1, APPEND: 2, LIST: 4, ICONS: 8, DELAY: 16, MIDSTRING: 32 });
-/** AutoCAD 2015+ varsayılanı gibi: açık, satır içi tamamlama, liste, simge, orta-dize araması (gecikmesiz) */
-export const AUTOCOMPLETEMODE_DEFAULT = AC.ON | AC.APPEND | AC.LIST | AC.ICONS | AC.MIDSTRING; // 47
-export const AUTOCOMPLETEDELAY_DEFAULT = 0.3; // sn (yalnız 16 biti açıkken)
+/** AutoCAD AUTOCOMPLETEMODE bitleri: 16 sistem değişkenlerini önerilerden çıkarır, 32 listeyi AUTOCOMPLETEDELAY kadar geciktirir */
+export const AC = Object.freeze({ ON: 1, APPEND: 2, LIST: 4, ICONS: 8, NOSYSVARS: 16, DELAY: 32 });
+/** AutoCAD ilk değeri: açık, satır içi tamamlama, liste, simge; değişkenler dahil, gecikmesiz */
+export const AUTOCOMPLETEMODE_DEFAULT = AC.ON | AC.APPEND | AC.LIST | AC.ICONS; // 15
+export const AUTOCOMPLETEDELAY_DEFAULT = 0.3; // sn (yalnız 32 biti açıkken)
 export const CMDINPUTHISTORYMAX_DEFAULT = 20; // AutoCAD: istem başına saklanan girdi sayısı
 export const CLIPROMPTLINES_DEFAULT = 3; // komut satırının üstünde gösterilen geçici satır sayısı
 export const COMMAND_HISTORY_MAX = 100;
@@ -40,7 +44,8 @@ export function defaultSearchOptions() {
   return {
     autocorrect: true, // yazım hatasında düzeltme önerisi
     correctAfter: 3, // aynı düzeltme bu kadar seçilince yazım hatası kendiliğinden düzelir (AutoCAD: 3)
-    sysvars: true, // sistem değişkenlerini ara
+    sysvars: true, // sistem değişkenlerini ara (AUTOCOMPLETEMODE 16 biti de kapatır)
+    midstring: true, // orta-dize araması (AutoCAD INPUTSEARCHOPTIONS "Enable mid-string search")
     content: true, // içerik: bloklar ve katmanlar
     blocks: true,
     layers: true,
@@ -54,7 +59,7 @@ export function normalizeSearchOptions(o) {
   const d = defaultSearchOptions();
   if (!o || typeof o !== 'object') return d;
   const out = { ...d };
-  for (const k of ['autocorrect', 'sysvars', 'content', 'blocks', 'layers', 'usageSort']) if (typeof o[k] === 'boolean') out[k] = o[k];
+  for (const k of ['autocorrect', 'sysvars', 'midstring', 'content', 'blocks', 'layers', 'usageSort']) if (typeof o[k] === 'boolean') out[k] = o[k];
   const n = Math.round(Number(o.correctAfter));
   if (Number.isFinite(n) && n >= 1 && n <= 10) out.correctAfter = n;
   const l = Math.round(Number(o.limit));
@@ -151,8 +156,8 @@ function matchItem(it, q, { mid, label }) {
  * @param {{items: Item[]}} index
  * @param {string} input  yazılan metin (baştaki _ ve . önekleri yok sayılır: _LINE, .LINE)
  * @param {object} [o]
- * @param {number} [o.mode]  AUTOCOMPLETEMODE (32 biti yoksa orta-dize araması yapılmaz)
- * @param {object} [o.options]  normalizeSearchOptions sonucu
+ * @param {number} [o.mode]  AUTOCOMPLETEMODE (16 biti açıksa sistem değişkeni önerilmez)
+ * @param {object} [o.options]  normalizeSearchOptions sonucu (midstring kapalıysa orta-dize araması yapılmaz)
  * @param {Record<string, number>} [o.usage]  hedef → kullanım sayısı
  * @param {string[]} [o.kinds]  yalnız bu türler (ör. istemde ['layer'])
  * @param {number} [o.limit]
@@ -164,10 +169,11 @@ export function suggest(index, input, { mode = AUTOCOMPLETEMODE_DEFAULT, options
   const q = foldTr(raw.slice(prefix.length));
   if (!q) return [];
   const lim = limit ?? options.limit ?? 12;
-  const mid = !!(mode & AC.MIDSTRING);
+  const mid = options.midstring !== false;
+  const noSys = !!(mode & AC.NOSYSVARS);
   const allow = (k) => {
     if (kinds) return kinds.includes(k);
-    if (k === 'sysvar') return options.sysvars !== false;
+    if (k === 'sysvar') return options.sysvars !== false && !noSys;
     if (k === 'block') return options.content !== false && options.blocks !== false;
     if (k === 'layer') return options.content !== false && options.layers !== false;
     return true;
@@ -181,7 +187,7 @@ export function suggest(index, input, { mode = AUTOCOMPLETEMODE_DEFAULT, options
     out.push({ kind: it.kind, name: it.name, text: (it.kind === 'command' || it.kind === 'lisp' || it.kind === 'sysvar' ? prefix : '') + m.text, full: it.full || it.name, label: it.label, target: it.target, tier: m.tier, readOnly: it.readOnly });
   }
   if (!out.some((s) => s.tier <= TIER.mid) && options.autocorrect !== false && !kinds) {
-    for (const c of corrections(index, q, { options, usage })) out.push({ ...c, text: prefix + c.text });
+    for (const c of corrections(index, q, { options: noSys ? { ...options, sysvars: false } : options, usage })) out.push({ ...c, text: prefix + c.text });
   }
   const use = (s) => (options.usageSort !== false ? Number(usage[s.target]) || 0 : 0);
   out.sort((a, b) => a.tier - b.tier || (a.tier === TIER.correct ? a.dist - b.dist || a.lenDiff - b.lenDiff : 0) || use(b) - use(a)
@@ -292,6 +298,53 @@ export function learnCorrection(mem, typo, to, threshold = 3) {
 export function autoCorrected(mem, typo, threshold = 3) {
   const e = mem?.[keyOf(typo)];
   return e && e.n >= threshold ? e.to : null;
+}
+
+/**
+ * Öğrenilmiş düzeltmeyi öneri listesinin başına alır (AutoCAD: AutoCorrect girdisi listede ilk sıradadır).
+ * En yakın uzaklıktaki aday başka olsa da (LIEN → LINE 1 uzakta, öğrenilen LEN) Enter öğrenileni çalıştırır.
+ * Hedef listede yoksa dizinden eklenir; dizinde de yoksa (komut kaldırılmış) liste değişmez.
+ * @param {Array} items  suggest sonucu
+ * @param {{items: Item[]}} index
+ * @param {string} input  yazılan metin (_ / . öneki korunur)
+ * @param {object} mem  AutoCorrect belleği
+ * @param {{threshold?: number, options?: object, mode?: number, limit?: number}} [o]
+ * @returns {Array} yeni dizi; ilk öğe learned: true
+ */
+export function preferLearned(items, index, input, mem, { threshold = 3, options = defaultSearchOptions(), mode = AUTOCOMPLETEMODE_DEFAULT, limit } = {}) {
+  const raw = String(input ?? '').trim();
+  const prefix = (raw.match(/^[_.]+/) || [''])[0];
+  const typo = raw.slice(prefix.length);
+  if (!typo || options.autocorrect === false || isKnownInput(index, raw)) return items;
+  const to = autoCorrected(mem, typo, threshold);
+  if (!to) return items;
+  const f = foldTr(to);
+  const bare = (s) => foldTr(String(s.text).replace(/^[_.]+/, ''));
+  const i = items.findIndex((s) => (s.kind === 'command' || s.kind === 'lisp' || s.kind === 'sysvar') && bare(s) === f);
+  let hit;
+  if (i >= 0) hit = items[i];
+  else {
+    const sysOk = options.sysvars !== false && !(mode & AC.NOSYSVARS);
+    const it = index.items.find((x) => (x.kind === 'command' || x.kind === 'lisp' || (x.kind === 'sysvar' && sysOk)) && x.folds.includes(f));
+    if (!it) return items;
+    const text = it.texts[it.folds.indexOf(f)];
+    hit = { kind: it.kind, name: it.name, text: prefix + text, full: it.full || it.name, label: it.label, target: it.target, tier: TIER.correct, dist: 0, lenDiff: 0, readOnly: it.readOnly };
+  }
+  const rest = items.filter((s, k) => k !== i && !(s.kind === hit.kind && s.target === hit.target));
+  const out = [{ ...hit, learned: true }, ...rest];
+  const lim = limit ?? options.limit ?? 12;
+  return out.slice(0, lim);
+}
+
+/**
+ * Kullanıcının gerçekten yazdığı metin: satır içi tamamlama sonuna seçili kuyruk eklediyse o kısım çıkarılır.
+ * (Gecikmeli listede Enter'a basıldığında eski önerinin yeni metne uygulanmaması için karşılaştırılır.)
+ */
+export function typedPart(value, selStart, selEnd) {
+  const v = String(value ?? '');
+  const a = Number(selStart), b = Number(selEnd);
+  const head = Number.isInteger(a) && Number.isInteger(b) && a < b && b === v.length ? v.slice(0, a) : v;
+  return head.trim();
 }
 
 // ------------------------------------------------------------------ kullanım sıklığı
