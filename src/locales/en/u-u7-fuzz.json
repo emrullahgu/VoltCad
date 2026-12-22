@@ -13,5 +13,19 @@
   "{n} blok eklemesi çok fazla çizim öğesi üretiyor; görünümü (ve çıktısı) kısaltıldı. Nesnenin kendisi değişmedi.": {
     "one": "{n} block insertion produces too many drawing elements; its display (and plot) was shortened. The object itself is unchanged.",
     "other": "{n} block insertions produce too many drawing elements; their display (and plot) was shortened. The objects themselves are unchanged."
-  }
+  },
+  "Dosya eksik okundu": "The file was read incompletely",
+  "Dosya bozuk: {n} nesnenin geometrisi eksik ya da boş okundu. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.": {
+    "one": "The file is corrupt: the geometry of {n} object was read incomplete or empty. Save under a different name instead of overwriting the original file.",
+    "other": "The file is corrupt: the geometry of {n} objects was read incomplete or empty. Save under a different name instead of overwriting the original file."
+  },
+  "{n} nesnenin blok içeriği çok büyük: 3B geometrisi eksik": {
+    "one": "The block content of {n} object is too large: its 3D geometry is incomplete",
+    "other": "The block content of {n} objects is too large: their 3D geometry is incomplete"
+  },
+  "Dosya bozuk ya da aşırı karmaşık: {v} elemanın geometrisi kısaltıldı": {
+    "one": "The file is corrupt or too complex: the geometry of {v} element was shortened",
+    "other": "The file is corrupt or too complex: the geometry of {v} elements was shortened"
+  },
+  "desen eşlemesi çok uzun sürdü — belirtim değerlendirilemedi": "pattern matching took too long — specification not evaluated"
 }

@@ -72,15 +72,23 @@ ayrı bir işçide bellek, yığın ve askı sınırıyla çalışır. Kullanıc
 | Durum | Davranış |
 |---|---|
 | Dosya LibreDWG'yi sonsuz döngüye sokuyor | Ayrıştırma işçisi 180 sn + MB başına 20 sn sonra durdurulur ve "Dosya bozuk olabilir" iletisi çıkar. Açık çizim etkilenmez. |
-| Dosyadaki birkaç nesne okunamıyor | En çok 24 bozuk nesne atlanır, çizim açılır ve atlanan sayı bildirilir. Özgün dosyanın üzerine kaydetmeyin, farklı adla kaydedin. |
+| Dosyadaki birkaç nesne okunamıyor | En çok 24 bozuk nesne atlanır, çizim açılır ve atlanan sayı kapatılana kadar duran bir pencerede bildirilir. Özgün dosyanın üzerine kaydetmeyin, farklı adla kaydedin. |
+| Bir nesnenin köşe, denetim noktası ya da hücre dizisi okunamıyor | Nesne boş ya da eksik geometriyle açılır; sayısı aynı pencerede ayrı satırla bildirilir. |
 | Bir blok eklemesi 1 milyondan çok çizim öğesi üretiyor (iç içe bloklar, dev MINSERT) | Yalnız görünüm ve çıktı kısalır, uyarı verilir. Nesne belgede ve DXF kaydında tamdır. PARÇALA (EXPLODE) böyle bir nesneyi değiştirmez. |
-| Belge toplamı 12 milyon çizim öğesini aşıyor | Sonraki blok eklemeleri en çok 200 öğeyle çizilir, uyarı verilir. |
+| Belge toplamı 12 milyon çizim öğesini ya da gezilen 12 milyon blok içi nesneyi aşıyor (boş yapraklı bloklar dahil) | Sonraki blok eklemeleri en çok 200 öğeyle çizilir, uyarı verilir. |
+| Aynı bloklar 3B görünümde, 3B dışa aktarmada, KESIT2B ve FLATSHOT'ta | Nesne başına 5 milyon, belge başına 9 milyon parçada durur; eksik nesne sayısı bildirilir (`VIEW3D_LIMITS`, `src/view3d.js`). |
+| IFC'de üstel açılan eşlenmiş öğe, UNION, bileşik profil ya da eğri | Eleman ve model başına iş bütçesi vardır. Aşan elemanın geometrisi kısalır, sayısı IFC özetinde yazar; öteki elemanlar tam okunur (`GEOM_LIMITS`, `src/ifc/geom.js`). |
+| IDS dosyasında üstel geri izlemeli desen (`(a+)+b`) | Desen geri izlemesiz eşlenir (`src/ifc/xsdpattern.js`). Desteklenmeyen desen ya da aşılan süre bütçesi belirtimi ATLANDI yapar; "geçti" ya da "kaldı" denmez. |
 | XLSX sayfası çok seyrek ya da çok büyük | Excel sınırı (1 048 576 satır, 16 384 sütun) dışındaki hücre yok sayılır. 20 milyondan çok boş dolgu hücresi gerekiyorsa dosya hata iletisiyle reddedilir. |
 | Zip / .vcad / GLDF / L3D içinde bomba ya da özel ad | Girdi sayısı, girdi boyu ve toplam boy sınırlıdır. `__proto__` adlı girdi açılmaz. Bu arşivlerin girdileri diske yazılmadığından `../` yolları etkisizdir; eklenti kurulumu hedef klasörü ayrıca denetler. |
 
 Elle uzun koşu: `npm run fuzz -- --iters 20000 --seed 7` (seçenekler `tools/fuzz.mjs` başındadır). Bulgu çıkarsa ileti
 `hedef:tohum:sıra` üçlüsünü verir; `npm run fuzz -- --repro <üçlü>` aynı durumu yeniden çalıştırır. LibreDWG'nin (WASM) kendi
 içindeki askılar `wasm-hang` olarak ayrı yazılır: kaynağı kitaplıktır, uygulamada işçi bekçisi keser.
+
+Açık kalan nokta: `src/editor.js` (PEDIT ile yayı polyline'a çevirme) ve `src/main.js` (yay özellikleri) dev açılı bozuk
+yayda hâlâ sonsuz döngüye girebilir. Düzeltme bu iki dosyada `e.endAngle - e.startAngle` farkını `tameAngle(…)`
+(`src/angle.js`) ile sarmaktır.
 
 ## Sınamalar
 
