@@ -1,0 +1,30 @@
+{
+  "Seçimden çıkarılacak nesneleri seçin": "Designe los objetos que desea quitar",
+  "{n} bulundu, {rem} çıkarıldı, toplam {total}": "{n} encontrados, {rem} quitados, {total} en total",
+  "{n} bulundu, {groups} grup, toplam {total}": "{n} encontrados, {groups} grupos, {total} en total",
+  "{n} bulundu ({dup} yinelenen), toplam {total}": "{n} encontrados ({dup} duplicados), {total} en total",
+  "{n} bulundu": "{n} encontrados",
+  "{n} bulundu, toplam {total}": "{n} encontrados, {total} en total",
+  "Grup adını girin": "Indique el nombre del grupo",
+  "İlk çokgen noktasını belirtin": "Precise el primer punto del polígono",
+  "Çizginin bitiş noktasını belirtin": "Precise el punto final de la línea",
+  "Grup adı gerekli.": "Se requiere un nombre de grupo.",
+  "Geçersiz nokta: çokgen kenarları kesişemez.": "Punto no válido: los segmentos del polígono no se pueden cortar.",
+  "{n} nokta seçildi, {found} nesne bulundu": "{n} designados, {found} encontrados",
+  "*Geçersiz seçim* Bir nokta ya da şunlardan biri gerekli: {list}": "*Selección no válida* Se requiere un punto o {list}",
+  "Grup bulunamadı: {name}": "Grupo no encontrado: {name}",
+  "Çizimde seçilebilecek nesne yok.": "No hay objetos seleccionables en el dibujo.",
+  "Önceki seçim kümesi yok.": "No hay conjunto de selección previo.",
+  "Geri alınacak seçim yok.": "No hay ninguna selección que deshacer.",
+  "Alt nesne (yüz, kenar, köşe) seçimi henüz yok; nesneler bütün olarak seçilir.": "La selección de subobjetos (cara, arista, vértice) aún no está disponible; se seleccionan objetos completos.",
+  "Pencere kementi — türü değiştirmek için Boşluk’a basın": "Lazo de ventana — pulse la barra espaciadora para cambiar de tipo",
+  "Kesişen kement — türü değiştirmek için Boşluk’a basın": "Lazo de captura — pulse la barra espaciadora para cambiar de tipo",
+  "Çit kementi — türü değiştirmek için Boşluk’a basın": "Lazo de borde — pulse la barra espaciadora para cambiar de tipo",
+  "UZAT-TAŞI": "ESTIRAR",
+  "Esnetilecek nesneleri kesişen pencere (sağdan sola) ya da kesişen çokgenle seçin.": "Designe los objetos que desea estirar mediante ventana de captura (de derecha a izquierda) o polígono de captura.",
+  "{n} kesişen pencere": {
+    "one": "{n} ventana de captura",
+    "many": "{n} ventanas de captura",
+    "other": "{n} ventanas de captura"
+  }
+}
