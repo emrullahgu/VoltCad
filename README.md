@@ -95,6 +95,7 @@ Aşağıdaki modüller `src/ext/*.js` eklentileri olarak otomatik yüklenir (kay
 | 3B dışa aktarma: glTF/GLB, STL, OBJ, 3MF | `3DEXPORT` | [export3d](docs/features/export3d.md) |
 | Dosya kilidi ve dış değişiklik algılama (masaüstü) | otomatik | [checkout](docs/features/checkout.md) |
 | Polar izleme ve nesne yakalama izleme (OTRACK), PolarSnap, F9 yakalama / F7 ızgara (Ü1.8) | F10, F11, F9, F7, F8, `SNAP`, `GRID`, `ORTHO`, `POLARANG`, `POLARMODE` | [polar-otrack](docs/features/polar-otrack.md) |
+| Hesap ve abonelik (Ü6): sistem tarayıcısında giriş (OAuth 2.1 + PKCE), Ed25519 imzalı yetki belirteci (14 gün çevrimdışı), Standard/Pro/Team bayrakları ve PRO rozeti, 30+14 gün kartsız deneme, cihaz sınırı, Team koltuk ve davet, KVKK döküm/silme, Hakkında + kaynak bağlantısı + NOTICE; hesap sunucusu `server/` (dağıtım yok) | `HESAP`, `LISANS`, `HAKKINDA`, `EKIP`, `EKIPKATIL` | [hesap-yetki](docs/features/hesap-yetki.md) |
 
 ## Dalga 2 modülleri
 
