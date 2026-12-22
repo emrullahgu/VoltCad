@@ -5,6 +5,10 @@ değişim biçimi **DXF 2004** olarak kalır: `Ctrl+S` ve "Kaydet" davranışı 
 `package.json` değiştirilmemiştir. DWG yazıcı VoltCAD'in DXF 2004 çıktısını girdi olarak alır; böylece yeni varlık
 türlerinin (ölçü, MLEADER, VSOLID…) DXF eşlemesi tek yerde kalır.
 
+> DWG'den açılan çizimler için birincil yol artık **özgün sürümle yerinde kayıttır** (`docs/features/dwg-yerinde.md`,
+> komut `DWGSAVEBACK`). Bu sayfadaki R2000 yazıcısı onun **yedeğidir**: sürüm ya da değişiklik yerinde kaydedilemediğinde
+> kullanıcıya nedeni gösterilir ve bu yazıcı önerilir.
+
 Kaynak: Dalga 3 planı (`docs/arastirma/2026-12-02-dalga-3-plani.md`) "dwgwrite", §2.1 ve risk 1; genel yol haritası
 §4 Dalga 3 "DWG yazma (deneysel, r2000)", §5 DWG satırı, §6-4.
 
