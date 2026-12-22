@@ -106,6 +106,7 @@ Aşağıdaki modüller `src/ext/*.js` eklentileri olarak otomatik yüklenir (kay
 | Yazı: yerinde MTEXT düzenleyicisi (biçim kaybı düzeltildi; kalın/italik, renk, yükseklik, yığın, paragraf hizası, sütun), çizimde biçimli MTEXT, DTEXT satır akışı, çift tıkla düzenleme (yazı, öznitelik, tablo, ölçü), bul / değiştir (Ü3.7) | `DTEXT`, `MTEXT`, `TEXTEDIT` (`ED`), `EATTEDIT`, `FIND` (`BUL`) | [text-editor](docs/features/text-editor.md) |
 | Ölçü stili yöneticisi (oluştur / değiştir / geçersiz kıl / karşılaştır, çizimde ve DXF DIMSTYLE tablosunda saklanır), MLEADER hizala / topla (Ü3.8) | `DIMSTYLE`, `-DIMSTYLE`, `DIMOVERRIDE`, `MLEADERALIGN`, `MLEADERCOLLECT` | [dimstyle](docs/features/dimstyle.md) |
 | Hesap ve abonelik (Ü6): sistem tarayıcısında giriş (OAuth 2.1 + PKCE), Ed25519 imzalı yetki belirteci (14 gün çevrimdışı), Standard/Pro/Team bayrakları ve PRO rozeti, 30+14 gün kartsız deneme, cihaz sınırı, Team koltuk ve davet, KVKK döküm/silme, Hakkında + kaynak bağlantısı + NOTICE; hesap sunucusu `server/` (dağıtım yok) | `HESAP`, `LISANS`, `HAKKINDA`, `EKIP`, `EKIPKATIL` | [hesap-yetki](docs/features/hesap-yetki.md) |
+| Yasal metinler (TASLAK, avukat onayı gerekli): ön bilgilendirme, mesafeli satış, abonelik koşulları, KVKK aydınlatma ve madde madde açık rıza, künye; sürümlü, kabul kaydı cihazda; çerez paneli (zorunlu dışı varsayılan kapalı), web görüntüleyici için statik sayfalar (Ü6.8) | `YASAL`, `CEREZ` | [legal](docs/features/legal.md) |
 
 ## Dalga 2 modülleri
 

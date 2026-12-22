@@ -55,6 +55,8 @@ export const REVIEW_ALLOW = Object.freeze([
   'about', 'licensestatus',
   // Ü6.6 görünüm çıktısı (src/ext/reviewprint.js): PDF / yazdır / bütün paftalar PDF — ayarsız, belgeye yazmaz
   'reviewpdf', 'reviewprint', 'reviewpublish',
+  // Ü6.8 yasal metinler ve çerez paneli (yalnız bu cihazdaki kabul / tercih kaydına yazar; belgeye dokunmaz, ağa gönderim yok)
+  'legal', 'cookies',
   // bu birim (VCREVIEW değişken adı yazılarak da moddan çıkılabilsin: VCREVIEW → 0)
   'reviewmode', 'sv_vcreview',
 ]);
