@@ -8,7 +8,9 @@ import { t, tn, parseNum } from '../i18n.js';
 
 const clone = (o) => (o == null ? o : structuredClone(o));
 const msg = (ed, s, err = false) => ed.app?.message?.(s, err);
-const up = (s) => String(s).trim().toLocaleUpperCase('tr-TR');
+const FOLD = { İ: 'I', Ç: 'C', Ş: 'S', Ğ: 'G', Ü: 'U', Ö: 'O' };
+/** Seçenek girişi: büyük harf, Türkçe harfler ASCII karşılığına (dimtxt → DIMTXT, sil → SIL) */
+const up = (s) => String(s).trim().toLocaleUpperCase('tr-TR').replace(/[İÇŞĞÜÖ]/g, (c) => FOLD[c]);
 const selML = (ed) => [...ed.sel].filter((id) => isNativeML(ed.doc.items.get(id)?.e));
 const pickML = (ed, p) => ed.hitTest(p[0], p[1], ed.tol(8), (it) => isNativeML(it?.e));
 

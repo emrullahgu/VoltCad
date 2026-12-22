@@ -19,7 +19,9 @@ import { t, numLocale, parseNum } from '../i18n.js';
 
 const clone = (o) => (o == null ? o : structuredClone(o));
 const msg = (s, err = false) => getHost()?.app?.message?.(s, err);
-const up = (s) => String(s).trim().toLocaleUpperCase('tr-TR');
+const FOLD = { İ: 'I', Ç: 'C', Ş: 'S', Ğ: 'G', Ü: 'U', Ö: 'O' };
+/** Seçenek girişi: büyük harf, Türkçe harfler ASCII karşılığına (dimtxt → DIMTXT, sil → SIL) */
+const up = (s) => String(s).trim().toLocaleUpperCase('tr-TR').replace(/[İÇŞĞÜÖ]/g, (c) => FOLD[c]);
 
 /** Stil tablosunun sahibi: model belgesi (pafta belgesindeki ölçüler de aynı tabloyu kullanır) */
 export function styleDoc(H = getHost()) { return H?.modelDoc || H?.editor?.doc || null; }
@@ -431,7 +433,7 @@ export function dimOverrideTool(ed) {
     onValue(raw) {
       const s = String(raw).trim(), v = up(s);
       if (tv.st === 'var') {
-        if (v === 'C' || v === 'TEMIZLE' || v === 'TEMİZLE' || v === 'CLEAR') { tv.clear = true; return tv.toPick(); }
+        if (v === 'C' || v === 'TEMIZLE' || v === 'CLEAR') { tv.clear = true; return tv.toPick(); }
         if (!s) return false;
         const k = VAR_NAMES.find((x) => x === v);
         if (!k) { msg(t('Bilinmeyen ölçü değişkeni: {s} ({list})', { s, list: VAR_NAMES.join(', ') }), true); return true; }
