@@ -119,7 +119,7 @@ Veritabanı bağdaştırıcısında `claimEvent`, `claimIdempotent` ve `acquireL
 ### Doğrulanmadı (sandbox'ta denenmeli)
 
 - Kurucu fiyatından liste fiyatına geçiş: iyzico `/upgrade` ucunun `NEXT_PERIOD` değeri, dönen yeni abonelik referansı
-  ve Paddle `PATCH /subscriptions/{id}` gövdesi (`do_not_bill`, `discount: null`) belgelere göre yazıldı.
+  ve Paddle `PATCH /subscriptions/{id}` gövdesi (`do_not_bill`, `discount: null`) belgeye bakılmadan yazıldı; sağlayıcı belgesiyle ve sandbox çağrısıyla doğrulanmalı.
 - iyzico başarısız siparişte abonelik durumunun `UNPAID` mi `ACTIVE` + `FAILED` sipariş mi olduğu. İkisi de gecikmiş sayılır.
 - iyzico `X-IYZ-SIGNATURE-V3` alan sırası ve IYZWSv2 `uriPath` biçimi (sorgu dizgisi hariç) iyzico belgelerine göre
   yazıldı. Gerçek sandbox çağrısıyla denenmedi.
