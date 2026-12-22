@@ -9,7 +9,7 @@ import { patternSegments, gradientPaint, pdfShading } from './hatchpat.js';
 import { formatN } from './scalelist.js';
 import { tOut } from './i18n.js';
 import { annoViewOf, viewportN, unitMmOf } from './annoscale.js'; // anno/annoscale
-import { makeStyler, pdfFillPattern } from './plotstyle/model.js'; // Ü4.4 çizim stili tablosu (CTB/STB)
+import { makeStyler, pdfFillPattern, isObjColor } from './plotstyle/model.js'; // Ü4.4 çizim stili tablosu (CTB/STB)
 
 export const PAPERS = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841] };
 const PT = 72 / 25.4; // mm -> pt
@@ -108,7 +108,7 @@ async function pageContent(doc, o) {
 
   const LWT = (p) => {
     if (st) { const v = PS.lineweight(st); if (v != null) return v; }
-    if (!o.useLw) return o.lineMm;
+    if (!o.useLw && !st) return o.lineMm; // tablo uygulanırken nesne kalınlıkları her zaman çizdirilir (AutoCAD gibi)
     const L = doc.layers.get(p.layer);
     const v = p.lw ?? L?.lw;
     return v == null ? o.lineMm : Math.max(0.05, v / 100);
@@ -144,6 +144,15 @@ async function pageContent(doc, o) {
     // Tm = döndürme · [wf tan(eğiklik); 0 1] — genişlik faktörü ve eğiklik (eğim açısı genişlikten bağımsız)
     ops.push(`BT ${n(c * wf)} ${n(si * wf)} ${n(c * tk - si)} ${n(si * tk + c)} ${n(tx)} ${n(ty)} Tm ${textOps(p.str, fs)} ET`);
   };
+  // Ü4.4: CTB araması için nesnenin ACI indeksi (renkten giden arama 10/50/…/255'i 1..7'den ayıramaz). İpucu yalnız
+  // ilkelin rengiyle tutarlıysa kullanılır (makeStyler.resolve denetler): varlığın kendi colorIndex'i, ilkel katman
+  // rengindeyse katmanın aci/colorIndex alanı (katman kaydı bu alanı taşıyorsa).
+  const aciHint = (D, e, p) => {
+    if (!PS || PS.kind !== 'ctb') return undefined;
+    if (p.color) { const ci = e?.colorIndex; return ci >= 1 && ci <= 255 && e.type !== 'INSERT' ? ci : undefined; } // blok içi varlıkların indeksi bilinmez
+    const L = D.layers.get(p.layer);
+    return L?.aci ?? L?.colorIndex;
+  };
   const drawDoc = (D, annoView = annoViewOf(D)) => { // anno/annoscale: ANNOALLVISIBLE / pencere ölçeği (görüntü dönüşümü)
   for (const id of D.order) {
     let it = D.items.get(id);
@@ -152,7 +161,7 @@ async function pageContent(doc, o) {
     if (!inWin(it.bbox)) continue;
     for (const p of it.prims) {
       if (!D.primVisible(p) || p.infinite) continue;
-      st = PS ? PS.resolve({ hex: p.color || (D.layers.get(p.layer)?.color || '#ffffff'), layer: p.layer, styleName: p.plotStyle ?? it.e?.plotStyle }) : null;
+      st = PS ? PS.resolve({ hex: p.color || (D.layers.get(p.layer)?.color || '#ffffff'), aci: aciHint(D, it.e, p), layer: p.layer, styleName: p.plotStyle ?? it.e?.plotStyle }) : null;
       const col = colorOf(p);
       if (p.t === 'pl') {
         setStroke(col); setW(p.width ? Math.max(LWT(p), p.width * k) : LWT(p)); setDash(dashPt(p)); if (PS) setCapJoin();
@@ -173,7 +182,7 @@ async function pageContent(doc, o) {
       } else if (p.t === 'fill' || p.t === 'wipe') {
         const path = p.rings.map((r) => { const s = []; for (let i = 0; i < r.length; i += 2) s.push(`${n(X(r[i]))} ${n(Y(r[i + 1]))} ${i ? 'l' : 'm'}`); return s.join(' ') + ' h'; }).join(' ');
         if (p.t === 'wipe') { setFill('#ffffff'); ops.push(path + ' f'); continue; } // WIPEOUT: kâğıt rengiyle örter (çizim sırası korunur)
-        if (p.gradient && !(st && st.color !== -1)) { // gradyan: sınırla kırpılmış PDF gölgelemesi (ShadingType 2/3, src/hatchpat.js pdfShading); tablo sabit renk verirse düz dolgu
+        if (p.gradient && !(st && !isObjColor(st.color))) { // gradyan: sınırla kırpılmış PDF gölgelemesi (ShadingType 2/3, src/hatchpat.js pdfShading); tablo sabit renk verirse düz dolgu
           const sh = pdfShading(gradientPaint(p.rings, p.gradient), X, Y, st ? !!(st.colorPolicy & 2) : o.mono);
           if (sh) { const nm = `Sh${shadings.length}`; shadings.push(`/${nm} ${sh}`); ops.push(`q ${path} W* n /${nm} sh Q`); continue; }
         }

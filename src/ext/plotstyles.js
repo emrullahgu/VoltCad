@@ -97,6 +97,25 @@ const safeLayers = (o) => {
   if (o && typeof o === 'object') for (const [k, v] of Object.entries(o).slice(0, 10000)) if (typeof v === 'string' && k !== '__proto__') out[String(k).slice(0, 255)] = v.slice(0, 255);
   return out;
 };
+/** İki tablonun adı dışında aynı içerikte olup olmadığı */
+const contentKey = (T) => JSON.stringify({ ...makeTable({ ...T, builtin: false }), name: '' });
+/**
+ * Çizime gömülü tabloyu oturuma ekler. Aynı adlı ama içeriği farklı bir tablo zaten varsa (başka bir çizimin gömülü
+ * tablosu ya da bu bilgisayardaki kullanıcı tablosu) gömülü kopya benzersiz bir adla eklenir; çizim o ada yönlendirilir.
+ * Böylece gömülü tablo başka bilgisayarda / başka çizimle aynı oturumda da aynı çıktıyı verir.
+ * @returns {{name: string, from: string, renamed: boolean}}
+ */
+export function registerEmbedded(T) {
+  const from = T.name, ex = findTable(from);
+  if (!ex) { drawingTables.set(keyOf(from), T); return { name: from, from, renamed: false }; }
+  const ck = contentKey(T);
+  if (contentKey(ex) === ck) return { name: ex.name, from, renamed: false };
+  const same = [...drawingTables.values(), ...loadUser()].find((U) => contentKey(U) === ck); // aynı içerik daha önce eklendiyse
+  if (same) return { name: same.name, from, renamed: true };
+  const C = makeTable({ ...T, name: uniqueName(from), builtin: false });
+  drawingTables.set(keyOf(C.name), C);
+  return { name: C.name, from, renamed: true };
+}
 registerNativeHook({
   key: 'plotstyle',
   save: (doc) => {
@@ -109,10 +128,16 @@ registerNativeHook({
     if (!doc) return;
     delete doc._plotStyle;
     if (!data || typeof data !== 'object') return;
+    let table = typeof data.table === 'string' ? data.table.slice(0, 120) : null;
     if (data.embedded && typeof data.embedded === 'object') {
-      try { const T = makeTable({ ...data.embedded, builtin: false }); if (!findTable(T.name)) drawingTables.set(keyOf(T.name), T); } catch (err) { console.warn('Gömülü çizim stili tablosu', err); }
+      try {
+        const r = registerEmbedded(makeTable({ ...data.embedded, builtin: false }));
+        if (r.renamed && keyOf(table) === keyOf(r.from)) {
+          table = r.name;
+          say(t('Çizime gömülü "{name}" tablosu bu bilgisayardaki aynı adlı tablodan farklı; bu çizim için "{newName}" adıyla eklendi.', { name: r.from, newName: r.name }));
+        }
+      } catch (err) { console.warn('Gömülü çizim stili tablosu', err); }
     }
-    const table = typeof data.table === 'string' ? data.table.slice(0, 120) : null;
     const layers = safeLayers(data.layers);
     if (table || Object.keys(layers).length) doc._plotStyle = { table, layers };
   },
@@ -181,6 +206,23 @@ function tableInfo(T) {
 }
 
 // ------------------------------------------------------------------ yönetici
+/**
+ * Editörden dönen R'yi T'nin yerine kaydeder. Yerleşik / çizimden gelen T için R bir kullanıcı kopyasıdır.
+ * R başka bir kullanıcı tablosunun adını taşıyorsa confirm(ad) onayı gerekir (yoksa ya da reddedilirse null döner).
+ * T çizimin etkin tablosuysa çizim kaydedilen tabloya geçer.
+ */
+export async function saveEditedTable(doc, T, R, confirm = null) {
+  const wasUser = isUser(T), wasActive = !!doc && keyOf(plotStyleSettings(doc).table) === keyOf(T.name);
+  if (keyOf(R.name) !== keyOf(T.name) && isUser(R)) { // başka bir kullanıcı tablosunu ezer
+    if (!confirm || !(await confirm(R.name))) return null;
+  }
+  if (wasUser && keyOf(R.name) !== keyOf(T.name)) deleteUserTable(T.name);
+  const S = putUserTable(R);
+  invalidate(T);
+  if (wasActive) setActiveTable(doc, S.name);
+  return S;
+}
+
 export function plotStylesManager(H = getHost()) {
   const doc = docOf(H);
   if (!H?.openDlg) return null;
@@ -247,9 +289,9 @@ export function plotStylesManager(H = getHost()) {
       const R = await plotStyleEditor(H, base);
       if (!R) { plotStylesManager(H); return; } // editör aynı diyalog kutusunu kullanır: yöneticiye dön
       try {
-        if (isUser(T) && keyOf(R.name) !== keyOf(T.name)) deleteUserTable(T.name);
-        const S = putUserTable(R); invalidate(T);
-        if (keyOf(plotStyleSettings(doc).table) === keyOf(T.name) && isUser(T)) setActiveTable(doc, S.name);
+        const confirm = H.confirm ? (nm) => H.confirm(t('Tablonun üzerine yazılsın mı?'), t('{name} adlı bir tablo zaten var. Kaydedilirse o tablonun yerini alır.', { name: nm }), t('Üzerine yaz')) : null;
+        const S = await saveEditedTable(doc, T, R, confirm);
+        if (!S) { say(t('Kaydedilmedi: {name} adlı tablo zaten var.', { name: R.name }), true); plotStylesManager(H); return; }
         sel = S.name;
         say(t('{name} kaydedildi', { name: S.name }));
       } catch (err) { say(err.message, true); }

@@ -4,7 +4,7 @@
 // Belge: docs/features/plotstyles.md — dosya biçimi src/plotstyle/format.js
 //
 // Stil alanları (CTB/STB dosyasındaki adlarla):
-//   color        int32; -1 = nesne rengi, aksi hâlde 0xC2RRGGBB (gerçek renk). 0xC3……II biçimi ACI indeksi olarak okunur.
+//   color        int32; -1 ya da 0xC3FFFFFF (AutoCAD'in ikinci "nesne rengi" kodu, ezdxf OBJECT_COLOR2) = nesne rengi, aksi hâlde 0xC2RRGGBB (gerçek renk). 0xC3……II biçimi ACI indeksi olarak okunur.
 //   colorPolicy  bit 0: titreme (dither; vektör çıktıda etkisiz), bit 1: gri tona çevir
 //   screen       0..100 mürekkep yoğunluğu (100 = tam renk, 0 = beyaz)
 //   linetype     0..30 sabit (kâğıt ölçekli) çizgi tipi, 31 = nesne çizgi tipi
@@ -61,9 +61,13 @@ export const FILL_STYLES = Object.freeze({ 64: 'solid', 65: 'checkerboard', 66: 
 /** RGB → dosyadaki int32 (0xC2RRGGBB, işaretli) */
 export const rgbToColor = (r, g, b) => (((0xc2 << 24) | ((r & 255) << 16) | ((g & 255) << 8) | (b & 255)) | 0);
 export const hexToColor = (hex) => { const [r, g, b] = hexToRgb(hex); return rgbToColor(r, g, b); };
+/** AutoCAD'in ikinci "nesne rengi" kodu: 0xC3FFFFFF (işaretli int32). acad.ctb / monochrome.ctb'de görülür. */
+export const OBJ_COLOR2 = -1006632961;
+/** Renk değeri "nesne rengini kullan" mı? (-1 ya da 0xC3FFFFFF; eksik değer de nesne rengidir) */
+export const isObjColor = (c) => c == null || !Number.isFinite(+c) || (+c | 0) === OBJ.COLOR || (+c | 0) === OBJ_COLOR2;
 /** int32 → '#rrggbb' ya da null (nesne rengi) */
 export function colorToHex(c) {
-  if (c == null || (c | 0) === -1) return null;
+  if (isObjColor(c)) return null;
   const v = c >>> 0, type = v >>> 24;
   if (type === 0xc3) return ACI[v & 255] || '#000000'; // ACI indeksli
   return '#' + (v & 0xffffff).toString(16).padStart(6, '0');
@@ -74,7 +78,7 @@ const clampInt = (v, a, b, d) => Math.trunc(clamp(v, a, b, d));
 
 /** Stil kaydını doğrular / tamamlar (eksik alan = "nesne") */
 export function makeStyle(o = {}) {
-  const color = Number.isFinite(+o.color) ? (+o.color | 0) : OBJ.COLOR;
+  const color = isObjColor(o.color) ? OBJ.COLOR : (+o.color | 0);
   const lt = clampInt(o.linetype, 0, 31, OBJ.LINETYPE);
   const end = clampInt(o.endStyle, 0, 4, OBJ.END);
   const join = clampInt(o.joinStyle, 0, 5, OBJ.JOIN);
@@ -165,6 +169,13 @@ export function aciOf(hex) {
   return v;
 }
 
+/** CTB stil indeksi (1..255): tutarlı ACI ipucu varsa o, yoksa renkten en yakın ACI */
+export function ctbIndex(hex, aci) {
+  const a = +aci;
+  if (Number.isInteger(a) && a >= 1 && a <= 255 && (hex == null || String(ACI[a]).toLowerCase() === String(hex).toLowerCase())) return a;
+  return aciOf(hex);
+}
+
 const toHex = (r, g, b) => '#' + [r, g, b].map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('');
 /** Stilin renk kuralını uygular. hex: nesnenin (kâğıt için uyarlanmış) rengi */
 export function styledColor(st, hex) {
@@ -203,7 +214,10 @@ export const styledFill = (st) => (!st || st.fill === OBJ.FILL || st.fill === 64
 
 /**
  * Çizdirici: tablo + (STB için) katman → stil adı eşlemesi.
- * resolve({hex, layer, styleName}) → stil kaydı (CTB: ACI'ye göre; STB: nesne stili > katman stili > "Normal")
+ * resolve({hex, aci, layer, styleName}) → stil kaydı (CTB: ACI'ye göre; STB: nesne stili > katman stili > "Normal")
+ * aci: nesnenin bilinen ACI indeksi (1..255). Yedi indeks (10, 50, 90, 130, 170, 210, 255) daha küçük bir indeksle
+ * aynı RGB'yi paylaşır (1..7); yalnız renkten giden arama bunlara ulaşamaz. aci, hex ile tutarlıysa (ACI[aci] === hex)
+ * kullanılır; tutarsız ya da eksikse renkten en yakın ACI aranır (gerçek renkler).
  */
 export function makeStyler(table, { layerStyles = null } = {}) {
   const T = table && table.styles ? table : makeTable(table || {});
@@ -211,8 +225,8 @@ export function makeStyler(table, { layerStyles = null } = {}) {
   if (T.kind === 'stb') for (const s of T.styles) byName.set(s.name.toLocaleUpperCase('tr'), s);
   const normal = T.styles[0];
   const ls = layerStyles && typeof layerStyles === 'object' ? layerStyles : {};
-  const resolve = ({ hex, layer, styleName } = {}) => {
-    if (T.kind === 'ctb') return T.styles[aciOf(hex) - 1] || normal;
+  const resolve = ({ hex, aci, layer, styleName } = {}) => {
+    if (T.kind === 'ctb') return T.styles[ctbIndex(hex, aci) - 1] || normal;
     const nm = styleName && !/^BY(LAYER|BLOCK)$/i.test(styleName) ? styleName : ls[layer];
     return (nm && byName.get(String(nm).toLocaleUpperCase('tr'))) || normal;
   };
