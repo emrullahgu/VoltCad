@@ -135,7 +135,7 @@ test('cihaz sınırı: ücretsizken etkinleştirilen fazla cihaz abonelikten son
   const { access_token: token } = await loginDesktop(s, 'cihaz@ornek.com', pw);
   const ids = [];
   for (let i = 0; i < 4; i++) { ids.push((await req(s.base, 'POST', '/v1/entitlements/activate', { token, body: { device: deviceHash(i) } })).json.device_id); s.now.advance(1000); }
-  s.ctx.entitlements.applySubscription({ email: 'cihaz@ornek.com', plan: 'standard' });
+  s.ctx.entitlements.applySubscription({ email: 'cihaz@ornek.com', plan: 'standard', until: s.now() + 365 * DAY });
   const st = async (ep, i) => (await req(s.base, 'POST', `/v1/entitlements/${ep}`, { token, body: { device: deviceHash(i) } })).status;
   assert.deepEqual([await st('refresh', 0), await st('refresh', 1), await st('refresh', 2), await st('activate', 3)], [200, 200, 409, 409]);
   await req(s.base, 'DELETE', `/v1/devices/${ids[0]}`, { token });
@@ -164,7 +164,7 @@ test('deneme belirteci deneme bitişini aşmaz; kademe düşünce eski belirteç
 test('hizmet belirteci: kısa ömür, yalnız bilinen hedef, etkin cihaz', withServer({}, async (s) => {
   const pw = await registerAndVerify(s, 'svc@ornek.com');
   const { access_token: token } = await loginDesktop(s, 'svc@ornek.com', pw);
-  s.ctx.entitlements.applySubscription({ email: 'svc@ornek.com', plan: 'pro' });
+  s.ctx.entitlements.applySubscription({ email: 'svc@ornek.com', plan: 'pro', until: s.now() + 365 * DAY });
   const call = (body) => req(s.base, 'POST', '/v1/entitlements/service-token', { token, body });
   assert.equal((await call({ audience: 'voltcad-storage', device: deviceHash('x') })).status, 403);
   await req(s.base, 'POST', '/v1/entitlements/activate', { token, body: { device: deviceHash('x') } });
@@ -188,7 +188,7 @@ test('ekip: nesne prototipindeki adlar üye sayılmaz; dolu ekipte davet harcanm
   assert.equal((await req(s.base, 'GET', '/v1/teams/%E0%A4%A', { token })).status, 400);
   assert.equal((await req(s.base, 'GET', authUrl({ client_id: 'constructor' }))).json.error, 'invalid_client');
   assert.equal((await req(s.base, 'GET', authUrl(), { cookie: 'vc_sid=%E0%A4%A' })).status, 200);
-  s.ctx.teams.applyTeamSubscription({ teamId: tm.id, seats: 3 });
+  s.ctx.teams.applyTeamSubscription({ teamId: tm.id, seats: 3, until: s.now() + 365 * DAY });
   await req(s.base, 'POST', `/v1/teams/${tm.id}/invites`, { token, body: { email: 'uye@ornek.com' } });
   const inv = lastMail(s.mailer, 'invite').token;
   const pw2 = await registerAndVerify(s, 'uye@ornek.com');

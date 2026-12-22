@@ -27,10 +27,10 @@ test('kayıt sayfası → doğrulama sayfası (GET değiştirmez, POST doğrular
     assert.equal(r.status, 200);
     assert.equal(u.emailVerified, false, 'GET belirteci harcamaz');
     assert.match(r.text, new RegExp(`value="${tok}"`));
-    r = await req(s.base, 'POST', '/verify', { form: { token: tok } });
+    r = await req(s.base, 'POST', '/verify', { form: { token: tok, password: 'kemalin-uzun-parolasi' } });
     assert.equal(r.status, 200);
     assert.equal(u.emailVerified, true);
-    r = await req(s.base, 'POST', '/verify', { form: { token: tok } });
+    r = await req(s.base, 'POST', '/verify', { form: { token: tok, password: 'kemalin-uzun-parolasi' } });
     assert.equal(r.status, 400);
     assert.match(r.text, /geçersiz/);
     // giriş sayfasında kayıt ve parola bağlantıları

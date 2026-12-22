@@ -15,10 +15,13 @@ import { registerPages } from './pages.js';
 import { safeEqual, sha256Hex, rateIp } from './util.js';
 import { createSealer } from './seal.js';
 
-/** Geliştirme e-posta göndericisi: dış hizmete gitmez, kutuda tutar (testler ve VOLTCAD_DEV) */
-export function createOutboxMailer({ log = null } = {}) {
+/**
+ * Geliştirme e-posta göndericisi: dış hizmete gitmez, son `max` iletiyi kutuda tutar (testler ve VOLTCAD_DEV).
+ * log: iletinin tamamını (bağlantı dâhil) yazar; yalnız loopback geliştirme kipinde verilir (server/src/main.js).
+ */
+export function createOutboxMailer({ log = null, max = 200 } = {}) {
   const outbox = [];
-  return { outbox, async send(m) { outbox.push({ ...m, at: Date.now() }); log?.(`[e-posta] ${m.kind} → ${m.to}: ${m.subject}`); } };
+  return { outbox, async send(m) { outbox.push({ ...m, at: Date.now() }); if (outbox.length > max) outbox.splice(0, outbox.length - max); log?.(`[e-posta] ${m.kind} → ${m.to}: ${m.subject}\n${m.text || ''}`); } };
 }
 
 /**
@@ -34,6 +37,8 @@ export function createOutboxMailer({ log = null } = {}) {
  *   adminToken      yönetici uç noktaları için (yoksa kapalı). Ortam değişkeninden gelir; karşılaştırma özet üzerinden.
  *   dataFile        JSON anlık görüntü dosyası (yoksa yalnız bellek)
  *   passwordCost    'default' | 'test'
+ *   privacyUrl      KVKK aydınlatma metni, termsUrl hizmet koşulları (https). Kayıt sayfasında bağlanır; geliştirme dışında
+ *                   zorunludur (server/src/config.js)
  *   securityContact security.txt "Contact" (RFC 9116)
  */
 export function createApp(config, { mailer = createOutboxMailer(), now = () => Date.now(), store = null, log = () => {} } = {}) {
@@ -83,6 +88,7 @@ export function createApp(config, { mailer = createOutboxMailer(), now = () => D
   r.post('/v1/mfa/totp/enroll', wrap(accounts.mfaEnroll));
   r.post('/v1/mfa/totp/confirm', wrap(accounts.mfaConfirm));
   r.post('/v1/mfa/totp/disable', wrap(accounts.mfaDisable));
+  r.post('/v1/mfa/totp/recovery', wrap(accounts.mfaRecovery));
   r.get('/v1/account/export', wrap(accounts.exportData));
   r.post('/v1/account/delete', wrap(accounts.deleteAccount));
   r.post('/v1/account/consents/marketing', wrap(accounts.setMarketingConsent));
@@ -162,7 +168,8 @@ export function createApp(config, { mailer = createOutboxMailer(), now = () => D
   }
 
   // süresi geçen kod / oturum / belirteç kayıtları birikmesin (süreci ayakta tutmaz)
-  const sweeper = setInterval(() => st.sweep(), 10 * 60000);
+  const sweep = () => { st.sweep(); if (accounts.purgeUnverified(ctx)) st.persist(ctx.audit); };
+  const sweeper = setInterval(sweep, 10 * 60000);
   sweeper.unref?.();
-  return { handler, ctx, stop: () => clearInterval(sweeper) };
+  return { handler, ctx, sweep, stop: () => clearInterval(sweeper) };
 }

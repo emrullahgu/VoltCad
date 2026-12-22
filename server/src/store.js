@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const TABLES = ['users', 'sessions', 'authRequests', 'codes', 'accessTokens', 'refreshTokens', 'emailTokens', 'devices', 'teams', 'invites', 'revoked', 'issued'];
+const TABLES = ['users', 'sessions', 'authRequests', 'codes', 'accessTokens', 'refreshTokens', 'emailTokens', 'devices', 'teams', 'invites', 'revoked', 'issued', 'trialMarks'];
 
 export function createStore({ file = null, now = () => Date.now() } = {}) {
   const db = Object.fromEntries(TABLES.map((t) => [t, new Map()]));
@@ -41,6 +41,7 @@ export function createStore({ file = null, now = () => Date.now() } = {}) {
       for (const [k, v] of db[name]) if (v && Number(v.exp) && v.exp < t) db[name].delete(k);
     }
     for (const [k, v] of db.revoked) if (v && Number(v.until) < t) db.revoked.delete(k);
+    for (const [k, v] of db.trialMarks) if (v && Number(v.until) < t) db.trialMarks.delete(k);
     for (const [k, v] of db.issued) if (v && Number(v.until) < t) db.issued.delete(k);
   }
 

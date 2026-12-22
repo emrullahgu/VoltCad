@@ -6,7 +6,10 @@ import { b64u, fromB64u } from './util.js';
 export function createSealer(key) {
   const k = Buffer.isBuffer(key) ? key : fromB64u(key);
   if (k.length !== 32) throw new Error('VOLTCAD_DATA_KEY 32 bayt (base64url) olmalı');
+  const macKey = crypto.createHmac('sha256', k).update('voltcad-mac-v1').digest(); // şifreleme anahtarından ayrı alt anahtar
   return {
+    /** Anahtarlı özet (HMAC-SHA-256): depo tek başına ele geçse de değer (ör. e-posta) sözlükle bulunamaz */
+    mac: (purpose, text) => crypto.createHmac('sha256', macKey).update(`${purpose}:${text}`).digest('hex'),
     /** aad: kaydın sahibi (kullanıcı kimliği) — şifreli değer başka kayda taşınamaz */
     seal(text, aad = '') {
       const iv = crypto.randomBytes(12);

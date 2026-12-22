@@ -295,7 +295,7 @@ test('uçtan uca: yerel hesap sunucusu + istemci API + lisans yöneticisi (dış
     const email = 'istemci@ornek.com', password = 'istemci-uzun-parola';
     await req(s.base, 'POST', '/v1/accounts', { body: { email, password } });
     const vtok = [...s.mailer.outbox].reverse().find((m) => m.kind === 'verify').token;
-    await req(s.base, 'POST', '/v1/accounts/verify', { body: { token: vtok } });
+    await req(s.base, 'POST', '/v1/accounts/verify', { body: { token: vtok, password } });
     const config = { issuer: s.base, keys: s.keys.map((k) => ({ kid: k.kid, x: k.x })), mode: 'strict' };
     const device = crypto.createHash('sha256').update('voltcad-device-v1:test').digest('base64url');
     const storage = memoryStorage();

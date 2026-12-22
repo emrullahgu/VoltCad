@@ -89,7 +89,7 @@ test('ekip: kur, koltuk aboneliği, davet, kabul, rol, çıkarma (cihaz belirte�
     v = await verifyEntitlement(r.json.token, { keys: s.keys, issuers: [s.base], now: s.now(), verifiers });
     assert.equal(v.claims.plan, 'free');
     // koltuk sayısı üyelerin altına düşürülemez
-    assert.equal((await req(s.base, 'POST', `/v1/admin/teams/${teamId}/subscription`, { token: 'admin-test-token', body: { seats: 3 } })).status, 200);
+    assert.equal((await req(s.base, 'POST', `/v1/admin/teams/${teamId}/subscription`, { token: 'admin-test-token', body: { seats: 3, until: s.now() + 365 * 86400e3 } })).status, 200);
     // sahip devri
     const m1Id = s.ctx.store.userByEmail('uye1@firma.com').id;
     r = await req(s.base, 'PATCH', `/v1/teams/${teamId}/members/${m1Id}`, { token: owner.access_token, body: { role: 'owner' } });
@@ -115,7 +115,7 @@ test('davet süresi 7 gün', async () => {
     const pw = await registerAndVerify(s, 's@f.com');
     const o = await loginDesktop(s, 's@f.com', pw);
     const id = (await req(s.base, 'POST', '/v1/teams', { token: o.access_token, body: { name: 'T' } })).json.id;
-    await req(s.base, 'POST', `/v1/admin/teams/${id}/subscription`, { token: 'admin-test-token', body: { seats: 3 } });
+    await req(s.base, 'POST', `/v1/admin/teams/${id}/subscription`, { token: 'admin-test-token', body: { seats: 3, until: s.now() + 365 * 86400e3 } });
     await req(s.base, 'POST', `/v1/teams/${id}/invites`, { token: o.access_token, body: { email: 'u@f.com' } });
     s.now.advance(8 * 86400e3);
     const pwU = await registerAndVerify(s, 'u@f.com');

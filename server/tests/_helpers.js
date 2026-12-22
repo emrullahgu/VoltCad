@@ -52,7 +52,7 @@ export const lastMail = (mailer, kind, to) => [...mailer.outbox].reverse().find(
 export async function registerAndVerify(s, email, password = 'dogru-at-pil-zımba-42') {
   await req(s.base, 'POST', '/v1/accounts', { body: { email, password } });
   const m = lastMail(s.mailer, 'verify', email);
-  await req(s.base, 'POST', '/v1/accounts/verify', { body: { token: m.token } });
+  await req(s.base, 'POST', '/v1/accounts/verify', { body: { token: m.token, password } });
   return password;
 }
 

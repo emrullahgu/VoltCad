@@ -9,7 +9,7 @@
 // çevrimdışı müşteri aboneliğini yenilemiş olabilir.
 // Cihaz kimliği istemcide üretilir; sunucuya yalnız özeti gelir (KVKK md. 4 veri en aza indirme).
 import { HttpError } from './http.js';
-import { requireUser, planOf, teamOf } from './accounts.js';
+import { requireUser, planOf, teamOf, trialMark } from './accounts.js';
 import { signJws } from './keys.js';
 import { newId, DAY, HOUR, normEmail } from './util.js';
 import { featuresFor, limitsFor, PLANS, isPlan, trialStatus, TRIAL_DAYS, TRIAL_EXTENSION_DAYS, OFFLINE_GRACE_DAYS, TOKEN_TTL_HOURS } from '../../src/license/plans.js';
@@ -21,6 +21,12 @@ export const SERVICE_AUDIENCES = Object.freeze(['voltcad-storage']);
 const SERVICE_TTL_S = 600;
 const DEVICE_RE = /^[A-Za-z0-9_-]{43}$/;
 const AUDIENCES = { desktop: 'voltcad-desktop', web: 'voltcad-web' };
+
+/** Abonelik bitişi: sonlu, pozitif ms zaman damgası (geçmiş = bitmiş). Eksik / 0 / dizgi reddedilir: sessizce süre VERİLMEZ */
+export function parseUntil(v) {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0) throw new HttpError(400, 'invalid_until', 'until: milisaniye cinsinden zaman damgası gerekli');
+  return v;
+}
 
 export function createEntitlements(ctx) {
   async function issue(user, device) {
@@ -50,6 +56,17 @@ export function createEntitlements(ctx) {
   function revokeDevice(device, reason = 'deactivated') {
     device.active = false;
     revokeTokens((rec) => rec.device === device.id, reason);
+  }
+
+  /**
+   * Kademe değiştiren işlem: kademesi düşen kullanıcıların eldeki belirteçleri iptal edilir (iade / iptal sonrası çevrimdışı
+   * tolerans boyunca eski kademe sürmesin; cihazlar etkin kalır).
+   */
+  function applyPlanChange(userIds, change) {
+    const rank = (id) => { const u = ctx.store.get('users', id); return u ? PLANS[planOf(ctx, u).plan].rank : 0; };
+    const before = new Map(userIds.map((id) => [id, rank(id)]));
+    change();
+    for (const [id, r] of before) if (rank(id) < r) revokeTokens((rec) => rec.user === id, 'plan_changed');
   }
 
   function devicesOf(userId) { return ctx.store.filter('devices', (d) => d.user === userId); }
@@ -131,7 +148,7 @@ export function createEntitlements(ctx) {
     return { body: { token, expires_in: SERVICE_TTL_S } };
   }
 
-  const listView = (userId) => devicesOf(userId).map((d) => ({ id: d.id, name: d.name, client: d.client, created_at: d.createdAt, last_seen: d.lastSeen, active: d.active }));
+  const listView = (userId) => devicesOf(userId).map((d) => ({ id: d.id, device: d.hash, name: d.name, client: d.client, created_at: d.createdAt, last_seen: d.lastSeen, active: d.active }));
 
   function listDevices(req) { const { user } = requireUser(ctx, req); return { body: { devices: listView(user.id), devices_max: PLANS[planOf(ctx, user).plan].devicesPerSeat } }; }
 
@@ -157,7 +174,7 @@ export function createEntitlements(ctx) {
   function trialStart(req) {
     const { user } = requireUser(ctx, req);
     if (!user.emailVerified) throw new HttpError(403, 'email_unverified', 'Deneme için e-posta adresinizi doğrulayın');
-    if (user.trial) throw new HttpError(409, 'trial_used', 'Bu hesap denemeyi daha önce kullandı');
+    if (user.trial || trialMark(ctx, user.email)) throw new HttpError(409, 'trial_used', 'Bu hesap denemeyi daha önce kullandı');
     const now = ctx.now();
     user.trial = { start: now, ends: now + TRIAL_DAYS * DAY, extended: false };
     ctx.audit.append('trial.started', { actor: user.id, ip: req.ip });
@@ -179,20 +196,18 @@ export function createEntitlements(ctx) {
 
   /**
    * Abonelik uygula (ödeme birimi Ü6.3'ün webhook'u ya da yönetici uç noktası çağırır). plan: standard | pro | edu | free.
-   * until: ms. Dönüş: kullanıcı.
+   * until: ms (free dışında zorunlu; geçmiş zaman = bitmiş). Dönüş: kullanıcı.
    */
   function applySubscription({ email, userId, plan, until }) {
     const user = userId ? ctx.store.get('users', userId) : ctx.store.userByEmail(normEmail(email));
     if (!user) throw new HttpError(404, 'not_found', 'Kullanıcı yok');
     if (!isPlan(plan) || plan === 'trial' || plan === 'team') throw new HttpError(400, 'invalid_plan');
-    const before = planOf(ctx, user).plan;
-    user.subscription = plan === 'free' ? null : { plan, until: Number(until) || ctx.now() + 365 * DAY };
-    // iade / kademe düşüşü: eldeki belirteçler çevrimdışı tolerans boyunca eski kademeyi sürdürmesin (cihazlar etkin kalır)
-    if (PLANS[planOf(ctx, user).plan].rank < PLANS[before].rank) revokeTokens((rec) => rec.user === user.id, 'plan_changed');
+    const subscription = plan === 'free' ? null : { plan, until: parseUntil(until) };
+    applyPlanChange([user.id], () => { user.subscription = subscription; });
     ctx.audit.append('subscription.applied', { actor: user.id, details: { plan, until: user.subscription?.until ?? null } });
     ctx.store.persist(ctx.audit);
     return user;
   }
 
-  return { issue, activate, refresh, serviceToken, listDevices, deactivate, revocations, trialStart, trialExtend, applySubscription, revokeDevice, HOUR };
+  return { issue, activate, refresh, serviceToken, listDevices, deactivate, revocations, trialStart, trialExtend, applySubscription, applyPlanChange, revokeDevice, HOUR };
 }

@@ -9,6 +9,10 @@ import { effectivePlan, trialStatus } from '../../src/license/plans.js';
 
 const VERIFY_TTL = 24 * HOUR;
 const RESET_TTL = 1 * HOUR;
+/** Doğrulanmamış hesap bu süre sonunda silinir (başkasının adresiyle açılmış kayıt birikmesin) */
+export const UNVERIFIED_TTL = 7 * DAY;
+/** Silinen hesabın "deneme kullanıldı" işareti (e-postanın anahtarlı özeti) bu süre saklanır */
+export const TRIAL_MARK_TTL = 365 * DAY;
 
 /** Bearer erişim belirteci → {user, token} (yoksa 401) */
 export function requireUser(ctx, req) {
@@ -43,6 +47,30 @@ function sendMail(ctx, m) { Promise.resolve().then(() => ctx.mailer.send(m)).cat
 /** Kullanıcının TOTP sırrı (depoda şifreli durur: server/src/seal.js) */
 const totpSecret = (ctx, user, field = 'secret') => ctx.sealer.open(user.mfa[field], user.id);
 
+/**
+ * Doğrulama e-postası. Bağlantı, O KAYDIN parolasına (özet), adına ve onayına bağlıdır: başkası aynı adresle kayıt açmışsa
+ * adres sahibi o bağlantıyı açsa bile kaydın parolasını bilmediği için hesap saldırganın parolasıyla doğrulanmaz.
+ */
+function sendVerification(ctx, user, pending) {
+  const token = issueEmailToken(ctx, 'verify', user, VERIFY_TTL, { passwordHash: pending.passwordHash, name: pending.name || '', consents: structuredClone(pending.consents || {}) });
+  sendMail(ctx, { to: user.email, kind: 'verify', token, subject: 'VoltCAD e-posta doğrulama', text: `E-posta adresinizi doğrulamak için bağlantıyı açıp kayıtta belirlediğiniz parolayı girin (24 saat geçerli): ${ctx.config.issuer}/verify?token=${token}\nBu kaydı siz açmadıysanız bağlantıyı kullanmayın; doğrulanmayan kayıt 7 gün içinde silinir.` });
+}
+
+const emptyMfa = () => ({ enabled: false, secret: null, pending: null, lastStep: -1, recovery: [] });
+
+/** Adresin gerçek sahibi ilk kez kanıtlandı: kanıttan ÖNCE kurulan her şey (MFA, oturum, cihaz, eski bağlantılar) düşer */
+function claimOwnership(ctx, user) {
+  user.emailVerified = true;
+  user.mfa = emptyMfa();
+  delete user.pendingAt;
+  revokeAllSessions(ctx, user.id);
+  dropDevices(ctx, user.id, 'ownership_claimed');
+  for (const [k, v] of ctx.store.t.emailTokens) if (v.user === user.id) ctx.store.del('emailTokens', k);
+}
+function dropDevices(ctx, userId, reason) {
+  for (const [k, d] of ctx.store.t.devices) if (d.user === userId) { ctx.entitlements.revokeDevice(d, reason); ctx.store.del('devices', k); }
+}
+
 export async function register(ctx, req) {
   if (!ctx.limiter.hit('register_ip', rateIp(req.ip)).ok) throw new HttpError(429, 'rate_limited');
   const email = normEmail(req.body.email);
@@ -53,34 +81,43 @@ export async function register(ctx, req) {
   // özet, var/yok denetiminden ÖNCE: yanıt süresi hesabı sızdırmaz ve eşzamanlı iki kayıt aynı adresle iki hesap açamaz
   const passwordHash = await ctx.hasher.hash(pw);
   const existing = ctx.store.userByEmail(email);
-  if (existing) {
+  if (existing?.emailVerified) {
     // hesap var: sızdırmamak için aynı yanıt; sahibine bilgilendirme e-postası
     if (mailAllowed(ctx, email)) sendMail(ctx, { to: email, kind: 'already_registered', subject: 'VoltCAD hesabı', text: 'Bu adresle zaten bir VoltCAD hesabı var. Parolanızı unuttuysanız "Parolamı unuttum" bağlantısını kullanın.' });
     ctx.audit.append('account.register_existing', { actor: existing.id, ip: req.ip });
     return { status: 202, body: { ok: true } };
   }
-  const user = {
-    id: newId('u_'), email, emailVerified: false, name: String(req.body.name ?? '').slice(0, 120),
-    passwordHash, createdAt: ctx.now(),
-    mfa: { enabled: false, secret: null, pending: null, lastStep: -1, recovery: [] },
-    subscription: null, trial: null,
+  const pending = {
+    passwordHash, name: String(req.body.name ?? '').slice(0, 120),
     // ticari ileti onayı (6563 sayılı Kanun, İYS) hizmet koşullarından AYRI ve varsayılan kapalı
     consents: { marketing: { granted: req.body.marketing_consent === true, at: ctx.now() } },
   };
-  ctx.store.put('users', user.id, user);
-  const token = issueEmailToken(ctx, 'verify', user, VERIFY_TTL);
-  if (mailAllowed(ctx, email)) sendMail(ctx, { to: email, kind: 'verify', token, subject: 'VoltCAD e-posta doğrulama', text: `E-posta adresinizi doğrulamak için: ${ctx.config.issuer}/verify?token=${token}` });
-  ctx.audit.append('account.register', { actor: user.id, ip: req.ip });
+  let user = existing;
+  if (user) {
+    // doğrulanmamış kayıt kimseye ait sayılmaz: yeni kayıt parolayı değiştirir ve yeni doğrulama bağlantısı alır
+    Object.assign(user, structuredClone(pending), { pendingAt: ctx.now() });
+  } else {
+    const id = newId('u_');
+    user = ctx.store.put('users', id, { id, email, emailVerified: false, createdAt: ctx.now(), pendingAt: ctx.now(), mfa: emptyMfa(), subscription: null, trial: null, ...structuredClone(pending) });
+  }
+  if (mailAllowed(ctx, email)) sendVerification(ctx, user, pending);
+  ctx.audit.append(existing ? 'account.register_again' : 'account.register', { actor: user.id, ip: req.ip });
   ctx.store.persist(ctx.audit);
   return { status: 202, body: { ok: true } };
 }
 
+/** {token, password}: bağlantı e-posta sahipliğini, parola kaydı açanın aynı kişi olduğunu gösterir */
 export async function verifyEmail(ctx, req) {
-  const rec = consumeEmailToken(ctx, 'verify', req.body.token);
-  if (!rec) throw new HttpError(400, 'invalid_token', 'Doğrulama bağlantısı geçersiz ya da süresi dolmuş');
-  const user = ctx.store.get('users', rec.user);
-  if (!user) throw new HttpError(400, 'invalid_token');
-  user.emailVerified = true;
+  const bad = () => new HttpError(400, 'invalid_token', 'Doğrulama bağlantısı geçersiz ya da süresi dolmuş');
+  const rec = peekEmailToken(ctx, 'verify', req.body.token);
+  const user = rec && ctx.store.get('users', rec.user);
+  if (!user) throw bad();
+  if (!ctx.limiter.hit('mfa', user.id).ok) throw new HttpError(429, 'rate_limited', 'Çok fazla deneme; biraz sonra yeniden deneyin');
+  // yanlış parola bağlantıyı HARCAMAZ
+  if (!(await ctx.hasher.verify(String(req.body.password ?? ''), rec.passwordHash))) throw new HttpError(400, 'invalid_credentials', 'Parola bu kayıtta belirlenen parola değil. Kaydı siz açmadıysanız ya da parolayı unuttuysanız "Parolamı unuttum" bağlantısını kullanın.');
+  if (!consumeEmailToken(ctx, 'verify', req.body.token)) throw bad();
+  Object.assign(user, { passwordHash: rec.passwordHash, name: rec.name, consents: rec.consents });
+  claimOwnership(ctx, user);
   ctx.audit.append('account.email_verified', { actor: user.id, ip: req.ip });
   ctx.store.persist(ctx.audit);
   return { body: { ok: true } };
@@ -89,11 +126,20 @@ export async function verifyEmail(ctx, req) {
 export async function resendVerification(ctx, req) {
   const email = normEmail(req.body.email);
   const user = email && ctx.store.userByEmail(email);
-  if (user && !user.emailVerified && mailAllowed(ctx, email)) {
-    const token = issueEmailToken(ctx, 'verify', user, VERIFY_TTL);
-    sendMail(ctx, { to: email, kind: 'verify', token, subject: 'VoltCAD e-posta doğrulama', text: `E-posta adresinizi doğrulamak için: ${ctx.config.issuer}/verify?token=${token}` });
-  }
+  if (user && !user.emailVerified && mailAllowed(ctx, email)) sendVerification(ctx, user, user);
   return { status: 202, body: { ok: true } };
+}
+
+/** Süresi geçen doğrulanmamış hesapları sil (server/src/app.js zamanlayıcısı). Abonelik atanmış kayıt silinmez. */
+export function purgeUnverified(ctx) {
+  let n = 0;
+  for (const [id, u] of ctx.store.t.users) {
+    if (u.emailVerified || u.subscription || (u.pendingAt ?? u.createdAt) > ctx.now() - UNVERIFIED_TTL) continue;
+    removeUser(ctx, u, 'unverified_expired');
+    n++;
+  }
+  if (n) ctx.audit.append('account.unverified_purged', { details: { count: n } });
+  return n;
 }
 
 export async function forgotPassword(ctx, req) {
@@ -117,9 +163,11 @@ export async function resetPassword(ctx, req) {
   if (prob) throw new HttpError(400, 'weak_password', prob);
   consumeEmailToken(ctx, 'reset', req.body.token);
   user.passwordHash = await ctx.hasher.hash(String(req.body.password));
+  // bağlantı e-postaya geldi: adres doğrulanmış sayılır. İlk kanıt buysa önceki kaydı açan başkası olabilir: MFA, cihaz,
+  // ad ve ticari ileti onayı ondan devralınmaz. Zaten doğrulanmış hesapta MFA korunur (e-posta tek başına MFA'yı aşamaz).
+  if (!user.emailVerified) { Object.assign(user, { name: '', consents: { marketing: { granted: false, at: ctx.now() } } }); claimOwnership(ctx, user); }
   // önceden istenmiş diğer sıfırlama bağlantıları da düşer
   for (const [k, v] of ctx.store.t.emailTokens) if (v.user === user.id && v.kind === 'reset') ctx.store.del('emailTokens', k);
-  user.emailVerified = true; // bağlantı e-postaya geldi: adres doğrulanmış sayılır
   revokeAllSessions(ctx, user.id);
   ctx.audit.append('account.password_reset', { actor: user.id, ip: req.ip });
   ctx.store.persist(ctx.audit);
@@ -150,6 +198,12 @@ export async function authenticate(ctx, { email: rawEmail, password, otp, ip }) 
     if (user) ctx.audit.append('login.failed', { actor: user.id, ip, details: { reason: 'password' } });
     throw new HttpError(401, 'invalid_credentials', 'E-posta ya da parola hatalı');
   }
+  if (!user.emailVerified) {
+    // doğrulanmamış adresle oturum açılmaz (başkasının adresini önceden kapma); yeni bağlantı gönderilir
+    if (mailAllowed(ctx, email)) sendVerification(ctx, user, user);
+    ctx.audit.append('login.unverified', { actor: user.id, ip });
+    throw new HttpError(403, 'email_unverified', 'E-posta adresiniz doğrulanmamış; gelen kutunuzdaki bağlantıyı açın (yeni bir bağlantı gönderildi)');
+  }
   if (user.mfa?.enabled) {
     // parola doğru ama ikinci adım eksik: çağıran oturum AÇMAZ, yalnız bekleyen kullanıcı kimliğini saklar
     if (!otp) return { mfaRequired: true, pendingUserId: user.id, user: null };
@@ -166,6 +220,9 @@ export async function authenticate(ctx, { email: rawEmail, password, otp, ip }) 
 export function verifySecondFactor(ctx, user, otp, ip) {
   if (ctx.lockout.locked(user.email)) throw new HttpError(423, 'account_locked', 'Hesap geçici olarak kilitlendi; 15 dakika sonra yeniden deneyin');
   if (!ctx.limiter.hit('mfa', user.id).ok) throw new HttpError(429, 'rate_limited');
+  return checkSecondFactor(ctx, user, otp, ip);
+}
+function checkSecondFactor(ctx, user, otp, ip) {
   const step = verifyTotp(totpSecret(ctx, user), otp, { now: ctx.now(), lastStep: user.mfa.lastStep });
   if (step != null) { user.mfa.lastStep = step; return true; }
   const h = hashRecovery(otp);
@@ -179,6 +236,7 @@ export function verifySecondFactor(ctx, user, otp, ip) {
 // ---------------------------------------------------------------- MFA (TOTP)
 export function mfaEnroll(ctx, req) {
   const { user } = requireUser(ctx, req);
+  if (!user.emailVerified) throw new HttpError(403, 'email_unverified', 'Önce e-posta adresinizi doğrulayın');
   if (user.mfa.enabled) throw new HttpError(409, 'mfa_already_enabled');
   const secret = newSecret();
   user.mfa.pending = ctx.sealer.seal(secret, user.id);
@@ -197,20 +255,46 @@ export function mfaConfirm(ctx, req) {
   ctx.store.persist(ctx.audit);
   return { body: { enabled: true, recovery_codes: codes } };
 }
-/** Hassas işlemden önce parola (hız sınırlı: ele geçmiş erişim belirteciyle parola / kod denenemesin). 401 değil 403: istemci oturumu yenilemesin */
+/**
+ * Hassas işlemden önce parola ve (MFA açıksa) ikinci adım: TOTP ya da kurtarma kodu — kimlik doğrulayıcısını kaybeden kullanıcı
+ * da MFA'yı kapatabilsin ve hesabını silebilsin (KVKK md. 7 / 11). Hız sınırlı: ele geçmiş erişim belirteciyle parola / kod
+ * denenemesin. 401 yerine 403 / 400: istemci oturumu yenilemesin.
+ */
 async function reauth(ctx, req, user) {
+  if (ctx.lockout.locked(user.email)) throw new HttpError(423, 'account_locked', 'Hesap geçici olarak kilitlendi; 15 dakika sonra yeniden deneyin');
   if (!ctx.limiter.hit('mfa', user.id).ok) throw new HttpError(429, 'rate_limited', 'Çok fazla deneme; biraz sonra yeniden deneyin');
   if (!(await ctx.hasher.verify(String(req.body.password ?? ''), user.passwordHash))) throw new HttpError(403, 'invalid_credentials', 'Parola hatalı');
+  if (!user.mfa.enabled) return;
+  try { checkSecondFactor(ctx, user, req.body.code, req.ip); } catch (err) {
+    if (err instanceof HttpError && err.status === 401) throw new HttpError(400, err.error, err.description);
+    throw err;
+  }
 }
 export async function mfaDisable(ctx, req) {
   const { user } = requireUser(ctx, req);
   if (!user.mfa.enabled) return { body: { enabled: false } };
   await reauth(ctx, req, user);
-  if (verifyTotp(totpSecret(ctx, user), req.body.code, { now: ctx.now(), lastStep: user.mfa.lastStep }) == null) throw new HttpError(400, 'invalid_otp', 'Doğrulama kodu hatalı');
-  user.mfa = { enabled: false, secret: null, pending: null, lastStep: -1, recovery: [] };
-  ctx.audit.append('mfa.disabled', { actor: user.id, ip: req.ip });
+  return { body: disableMfa(ctx, user, req.ip) };
+}
+export function disableMfa(ctx, user, ip) {
+  user.mfa = emptyMfa();
+  ctx.audit.append('mfa.disabled', { actor: user.id, ip });
   ctx.store.persist(ctx.audit);
-  return { body: { enabled: false } };
+  return { enabled: false };
+}
+/** POST /v1/mfa/totp/recovery {password, code}: yeni kurtarma kodları (eskiler geçersizleşir) */
+export async function mfaRecovery(ctx, req) {
+  const { user } = requireUser(ctx, req);
+  if (!user.mfa.enabled) throw new HttpError(409, 'mfa_not_enabled', 'İki adımlı doğrulama açık değil');
+  await reauth(ctx, req, user);
+  return { body: { recovery_codes: renewRecoveryCodes(ctx, user, req.ip) } };
+}
+export function renewRecoveryCodes(ctx, user, ip) {
+  const codes = newRecoveryCodes();
+  user.mfa.recovery = codes.map(hashRecovery);
+  ctx.audit.append('mfa.recovery_renewed', { actor: user.id, ip });
+  ctx.store.persist(ctx.audit);
+  return codes;
 }
 
 // ---------------------------------------------------------------- profil, KVKK
@@ -235,7 +319,7 @@ export function me(ctx, req) {
   const plan = planOf(ctx, user);
   const tm = teamOf(ctx, user.id);
   return { body: {
-    sub: user.id, email: user.email, email_verified: user.emailVerified, name: user.name, mfa: user.mfa.enabled,
+    sub: user.id, email: user.email, email_verified: user.emailVerified, name: user.name, mfa: user.mfa.enabled, recovery_codes_left: user.mfa.recovery.length,
     plan: plan.plan, plan_source: plan.source, plan_until: plan.until,
     trial: { ...trialStatus(user.trial, ctx.now()), ends: user.trial?.ends ?? null, extended: !!user.trial?.extended },
     team: tm ? { id: tm.team.id, name: tm.team.name, role: tm.role } : null,
@@ -269,27 +353,52 @@ export function exportData(ctx, req) {
 export async function deleteAccount(ctx, req) {
   const { user } = requireUser(ctx, req);
   if (req.body.confirm !== 'DELETE') throw new HttpError(400, 'confirmation_required', 'confirm: "DELETE" gerekli');
+  assertDeletable(ctx, user); // kurtarma kodu boşa harcanmasın diye kimlik denetiminden önce
   await reauth(ctx, req, user);
-  if (user.mfa.enabled && verifyTotp(totpSecret(ctx, user), req.body.code, { now: ctx.now(), lastStep: user.mfa.lastStep }) == null) throw new HttpError(400, 'invalid_otp', 'Doğrulama kodu hatalı');
+  return { body: eraseAccount(ctx, user, req.ip) };
+}
+
+function assertDeletable(ctx, user) {
   const tm = teamOf(ctx, user.id);
-  if (tm && tm.team.owner === user.id && Object.keys(tm.team.members).length > 1) throw new HttpError(409, 'team_owner', 'Ekipte başka üyeler var; önce sahipliği devredin');
+  if (tm && tm.team.owner === user.id && Object.keys(tm.team.members).length > 1) throw new HttpError(409, 'team_owner', 'Ekipte başka üyeler var; önce sahipliği devredin (VoltCAD: EKIP komutu)');
+  return tm;
+}
+
+const trialKey = (ctx, email) => ctx.sealer.mac('trial-mark', email);
+/** Bu e-posta silinmiş bir hesapta denemeyi kullanmış mı */
+export function trialMark(ctx, email) {
+  const m = ctx.store.get('trialMarks', trialKey(ctx, email));
+  return m && m.until > ctx.now() ? m : null;
+}
+
+/** Kimliği doğrulanmış kullanıcının hesabını sil (API ve /account/delete sayfası) */
+export function eraseAccount(ctx, user, ip) {
+  const tm = assertDeletable(ctx, user);
   if (tm) {
     if (tm.team.owner === user.id) {
       ctx.store.del('teams', tm.team.id);
       for (const [k, v] of ctx.store.t.invites) if (v.team === tm.team.id) ctx.store.del('invites', k);
     } else delete tm.team.members[user.id];
   }
+  // Denemenin silip yeniden açarak tekrarlanmaması için en az veri: e-postanın anahtarlı özeti (HMAC) ve kullanım bilgisi,
+  // süreli. Hukuki dayanak KVKK md. 5/2-f (meşru menfaat: kötüye kullanımın önlenmesi); docs/features/hesap-yetki.md
+  if (user.trial) ctx.store.put('trialMarks', trialKey(ctx, user.email), { extended: !!user.trial.extended, until: ctx.now() + TRIAL_MARK_TTL });
+  const alias = removeUser(ctx, user, 'account_deleted');
+  ctx.audit.append('account.deleted', { actor: alias, ip });
+  ctx.store.persist(ctx.audit);
+  return { deleted: true };
+}
+
+/** Kullanıcı kaydı ve ona bağlı her şey; denetim kaydında takma ad. Dönüş: takma ad */
+function removeUser(ctx, user, reason) {
   revokeAllSessions(ctx, user.id);
-  for (const d of ctx.store.filter('devices', (x) => x.user === user.id)) ctx.entitlements.revokeDevice(d, 'account_deleted');
-  for (const [k, d] of ctx.store.t.devices) if (d.user === user.id) ctx.store.del('devices', k);
+  dropDevices(ctx, user.id, reason);
   for (const [k, v] of ctx.store.t.emailTokens) if (v.user === user.id) ctx.store.del('emailTokens', k);
-  for (const [k, v] of ctx.store.t.invites) if (v.email === user.email) ctx.store.del('invites', k);
+  if (reason === 'account_deleted') for (const [k, v] of ctx.store.t.invites) if (v.email === user.email) ctx.store.del('invites', k);
   const alias = 'deleted_' + sha256Hex('vc-del:' + user.id).slice(0, 16);
   ctx.store.del('users', user.id);
   ctx.audit.pseudonymize(user.id, alias);
-  ctx.audit.append('account.deleted', { actor: alias, ip: req.ip });
-  ctx.store.persist(ctx.audit);
-  return { body: { deleted: true } };
+  return alias;
 }
 
 export function setMarketingConsent(ctx, req) {

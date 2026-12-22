@@ -8,7 +8,7 @@ import { PASSWORD_MIN } from './passwords.js';
 function page(title, body) {
   return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VoltCAD — ${e(title)}</title><style>body{font:15px system-ui,sans-serif;max-width:400px;margin:8vh auto;padding:0 16px;color:#1d2430}
-input[type=email],input[type=password]{display:block;width:100%;box-sizing:border-box;margin:4px 0 12px;padding:8px;font:inherit}
+input[type=email],input[type=password],input[name=otp]{display:block;width:100%;box-sizing:border-box;margin:4px 0 12px;padding:8px;font:inherit}
 button{padding:8px 16px;font:inherit}.err{color:#b00020}.muted{color:#5b6573;font-size:13px}label.cb{display:flex;gap:8px;align-items:flex-start;margin:8px 0}</style></head>
 <body><h1>VoltCAD</h1><h2>${e(title)}</h2>${body}</body></html>`;
 }
@@ -19,34 +19,37 @@ const msgFor = (err) => ({
   rate_limited: 'Çok fazla deneme; biraz sonra yeniden deneyin.',
 })[err.error] || err.description || 'İşlem tamamlanamadı.';
 
-const signupForm = (err = '', email = '') => page('Hesap oluştur', `${err ? `<p class="err" role="alert">${e(err)}</p>` : ''}
+const legalLink = (url, text) => (url ? `<a href="${e(url)}" target="_blank" rel="noopener noreferrer">${text}</a>` : `${text} (geliştirme: adres tanımlı değil)`);
+const signupForm = (cfg, err = '', email = '') => page('Hesap oluştur', `${err ? `<p class="err" role="alert">${e(err)}</p>` : ''}
 <form method="post" action="/signup"><label>E-posta<input name="email" type="email" autocomplete="email" value="${e(email)}" required></label>
 <label>Parola (en az ${PASSWORD_MIN} karakter)<input name="password" type="password" autocomplete="new-password" minlength="${PASSWORD_MIN}" required></label>
-<label class="cb"><input type="checkbox" name="marketing_consent" value="1"> <span class="muted">Kampanya ve duyuru e-postaları almak istiyorum (isteğe bağlı; 6563 sayılı Kanun, istediğiniz an geri alınır).</span></label>
-<p class="muted">Hesap oluşturarak hizmet koşullarını kabul etmiş olursunuz; kişisel verileriniz KVKK aydınlatma metnine göre işlenir. Deneme 30 gündür, kart istenmez.</p>
+<label class="cb"><input type="checkbox" name="marketing_consent" value="1"> <span class="muted">Kampanya ve duyuru e-postaları almak istiyorum (isteğe bağlı; 6563 sayılı Kanun, istediğiniz an VoltCAD'de HESAP → Verilerim bölümünden geri alınır).</span></label>
+<p class="muted">Hesap oluşturarak ${legalLink(cfg.termsUrl, 'hizmet koşullarını')} kabul etmiş olursunuz. Kişisel verileriniz ${legalLink(cfg.privacyUrl, 'KVKK aydınlatma metninde')} açıklandığı gibi işlenir. Deneme 30 gündür, kart istenmez.</p>
 <button type="submit">Hesap oluştur</button></form><p class="muted"><a href="/forgot">Parolamı unuttum</a></p>`);
 
 export function registerPages(r, ctx) {
   const wrapErr = (fn, render) => async (req, res) => {
     try { requireSameOrigin(req, ctx.config.issuer); await fn(req, res); } catch (err) {
-      if (err instanceof HttpError && err.status !== 403) return html(res, err.status === 429 ? 429 : 400, render(msgFor(err), req));
+      if (err instanceof HttpError && err.error !== 'csrf') return html(res, err.status === 429 ? 429 : 400, render(msgFor(err), req));
       throw err;
     }
   };
-  r.get('/signup', (req, res) => html(res, 200, signupForm()));
+  r.get('/signup', (req, res) => html(res, 200, signupForm(ctx.config)));
   r.post('/signup', wrapErr(async (req, res) => {
     await accounts.register(ctx, { ...req, body: { email: req.body.email, password: req.body.password, marketing_consent: req.body.marketing_consent === '1' } });
-    html(res, 200, page('E-postanızı doğrulayın', `<p>${e(String(req.body.email || ''))} adresine bir doğrulama bağlantısı gönderdik (24 saat geçerli). Bağlantıyı açtıktan sonra VoltCAD'de giriş yapabilirsiniz.</p>`));
-  }, (m, req) => signupForm(m, String(req.body.email || '').slice(0, 254))));
+    html(res, 200, page('E-postanızı doğrulayın', `<p>${e(String(req.body.email || ''))} adresine bir doğrulama bağlantısı gönderdik (24 saat geçerli). Bağlantıyı açıp parolanızı girdikten sonra VoltCAD'de giriş yapabilirsiniz.</p>`));
+  }, (m, req) => signupForm(ctx.config, m, String(req.body.email || '').slice(0, 254))));
 
   const tokenForm = (action, title, token, extra = '', err = '') => page(title, `${err ? `<p class="err" role="alert">${e(err)}</p>` : ''}
 <form method="post" action="${action}"><input type="hidden" name="token" value="${e(token)}">${extra}<button type="submit">${e(title)}</button></form>`);
 
-  r.get('/verify', (req, res) => html(res, 200, tokenForm('/verify', 'E-postayı doğrula', req.query.get('token') || '')));
+  const verifyPw = `<label>Kayıtta belirlediğiniz parola<input name="password" type="password" autocomplete="current-password" required></label>
+<p class="muted">Bu kaydı siz açmadıysanız sayfayı kapatın. Parolayı unuttuysanız: <a href="/forgot">Parolamı unuttum</a></p>`;
+  r.get('/verify', (req, res) => html(res, 200, tokenForm('/verify', 'E-postayı doğrula', req.query.get('token') || '', verifyPw)));
   r.post('/verify', wrapErr(async (req, res) => {
     await accounts.verifyEmail(ctx, req);
     html(res, 200, page('E-posta doğrulandı', '<p>Teşekkürler. VoltCAD uygulamasına dönüp giriş yapabilirsiniz.</p>'));
-  }, (m, req) => tokenForm('/verify', 'E-postayı doğrula', String(req.body.token || ''), '', m)));
+  }, (m, req) => tokenForm('/verify', 'E-postayı doğrula', String(req.body.token || ''), verifyPw, m)));
 
   const forgotForm = (err = '') => page('Parolamı unuttum', `${err ? `<p class="err">${e(err)}</p>` : ''}<form method="post" action="/forgot"><label>E-posta<input name="email" type="email" autocomplete="email" required></label><button type="submit">Sıfırlama bağlantısı gönder</button></form>`);
   r.get('/forgot', (req, res) => html(res, 200, forgotForm()));
@@ -61,6 +64,43 @@ export function registerPages(r, ctx) {
     await accounts.resetPassword(ctx, req);
     html(res, 200, page('Parola değiştirildi', '<p>Bütün cihazlardaki oturumlar kapatıldı. VoltCAD uygulamasında yeni parolanızla giriş yapın.</p>'));
   }, (m, req) => tokenForm('/reset', 'Parolayı değiştir', String(req.body.token || ''), pwField, m)));
+
+  // Hassas hesap işlemleri: parola ve doğrulama kodu masaüstü uygulamasına HİÇ girilmesin diye yalnız bu sayfalarda istenir.
+  // Oturum çerezi kullanılmaz; her işlem parolayla (ve MFA açıksa TOTP ya da kurtarma koduyla) doğrulanır.
+  const cred = `<label>E-posta<input name="email" type="email" autocomplete="username" required></label>
+<label>Parola<input name="password" type="password" autocomplete="current-password" required></label>
+<label>Doğrulama kodu ya da kurtarma kodu (iki adımlı doğrulama açıksa)<input name="otp" autocomplete="one-time-code"></label>`;
+  async function authed(req) {
+    const r1 = await accounts.authenticate(ctx, { email: req.body.email, password: req.body.password, otp: String(req.body.otp || '').trim(), ip: req.ip });
+    if (r1.mfaRequired) throw new HttpError(400, 'invalid_otp', 'Bu hesapta iki adımlı doğrulama açık: doğrulama kodunu ya da bir kurtarma kodunu girin.');
+    return r1.user;
+  }
+  const errP = (m) => (m ? `<p class="err" role="alert">${e(m)}</p>` : '');
+
+  const deleteForm = (m = '') => page('Hesabı sil', `${errP(m)}<p>Hesabınız, cihazlarınız ve oturumlarınız kalıcı olarak silinir; geri alınamaz. Çizimleriniz bilgisayarınızda kalır.</p>
+<p class="muted">Güvenlik kayıtlarında kimliğiniz takma adla değiştirilir. Deneme kullandıysanız, denemenin yeniden açılmasını önlemek için e-posta adresinizin geri döndürülemeyen anahtarlı özeti 1 yıl saklanır (KVKK md. 5/2-f).</p>
+<form method="post" action="/account/delete">${cred}<label class="cb"><input type="checkbox" name="confirm" value="DELETE" required> <span>Hesabımın kalıcı olarak silinmesini istiyorum.</span></label><button type="submit">Hesabımı sil</button></form>`);
+  r.get('/account/delete', (req, res) => html(res, 200, deleteForm()));
+  r.post('/account/delete', wrapErr(async (req, res) => {
+    if (req.body.confirm !== 'DELETE') throw new HttpError(400, 'confirmation_required', 'Silme onay kutusunu işaretleyin.');
+    accounts.eraseAccount(ctx, await authed(req), req.ip);
+    html(res, 200, page('Hesap silindi', '<p>Hesabınız silindi. VoltCAD uygulamasında HESAP penceresinden çıkış yapabilirsiniz.</p>'));
+  }, (m) => deleteForm(m)));
+
+  const mfaForm = (m = '') => page('İki adımlı doğrulama', `${errP(m)}<p>Kurtarma kodlarınızı yenileyebilir ya da iki adımlı doğrulamayı kapatabilirsiniz.</p>
+<form method="post" action="/account/mfa">${cred}<p><button type="submit" name="action" value="renew">Yeni kurtarma kodları üret</button></p>
+<p><button type="submit" name="action" value="disable">İki adımlı doğrulamayı kapat</button></p></form>`);
+  r.get('/account/mfa', (req, res) => html(res, 200, mfaForm()));
+  r.post('/account/mfa', wrapErr(async (req, res) => {
+    if (!['renew', 'disable'].includes(req.body.action)) throw new HttpError(400, 'invalid_request', 'Bir işlem seçin.');
+    const user = await authed(req);
+    if (!user.mfa.enabled) throw new HttpError(409, 'mfa_not_enabled', 'Bu hesapta iki adımlı doğrulama açık değil.');
+    if (req.body.action === 'disable') {
+      accounts.disableMfa(ctx, user, req.ip);
+      return html(res, 200, page('İki adımlı doğrulama kapatıldı', '<p>Artık yalnız parolanızla giriş yapılır. VoltCAD\'de HESAP penceresinden yeniden açabilirsiniz.</p>'));
+    }
+    return html(res, 200, page('Yeni kurtarma kodları', `<p>Bu kodları güvenli bir yere yazın; her biri bir kez kullanılır ve yeniden gösterilmez. Eski kodlar geçersizdir.</p><pre>${accounts.renewRecoveryCodes(ctx, user, req.ip).map(e).join('\n')}</pre>`));
+  }, (m) => mfaForm(m)));
 
   r.get('/invite', (req, res) => html(res, 200, page('Ekip daveti', `<p>VoltCAD'de davet edilen e-posta adresinizle giriş yapın, ardından <b>EKIPKATIL</b> komutunu çalıştırıp bu sayfanın adresini yapıştırın.</p>
 <p class="muted">Hesabınız yoksa önce <a href="/signup">hesap oluşturun</a>. Davet 7 gün geçerlidir.</p>`)));

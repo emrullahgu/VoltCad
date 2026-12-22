@@ -3,6 +3,7 @@
 // Koltuk denetimi: üye sayısı + bekleyen davet ≤ koltuk. Davet bağlantısı 7 gün geçerli, sunucuda yalnız özeti durur.
 import { HttpError } from './http.js';
 import { requireUser, teamOf, memberRole } from './accounts.js';
+import { parseUntil } from './entitlements.js';
 import { newId, randomToken, sha256Hex, normEmail, DAY } from './util.js';
 import { PLANS } from '../../src/license/plans.js';
 
@@ -130,14 +131,18 @@ export function createTeams(ctx) {
     return { body: view(tm) };
   }
 
-  /** Ekip aboneliği (ödeme birimi / yönetici): seats ≥ PLANS.team.minSeats */
+  /**
+   * Ekip aboneliği (ödeme birimi / yönetici): seats ≥ PLANS.team.minSeats, until ms (zorunlu; geçmiş zaman = bitmiş).
+   * Abonelik biterse kademesi düşen üyelerin eldeki belirteçleri iptal listesine girer.
+   */
   function applyTeamSubscription({ teamId, seats, until }) {
     const tm = ctx.store.get('teams', teamId);
     if (!tm) throw new HttpError(404, 'not_found');
     const n = Math.floor(Number(seats));
     if (!(n >= PLANS.team.minSeats) || n > 10000) throw new HttpError(400, 'invalid_seats', `Team en az ${PLANS.team.minSeats} koltuk`);
     if (n < Object.keys(tm.members).length) throw new HttpError(409, 'seats_below_members', 'Koltuk sayısı üye sayısından az olamaz');
-    tm.seats = n; tm.until = Number(until) || ctx.now() + 365 * DAY;
+    const end = parseUntil(until);
+    ctx.entitlements.applyPlanChange(Object.keys(tm.members), () => { tm.seats = n; tm.until = end; });
     ctx.audit.append('team.subscription', { details: { team: tm.id, seats: n, until: tm.until } });
     ctx.store.persist(ctx.audit);
     return view(tm);

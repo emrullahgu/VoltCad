@@ -2,7 +2,7 @@
 //   - Masaüstü uygulaması: "native" genel istemci, RFC 8252 loopback yönlendirme: http://127.0.0.1:{port}/callback ya da
 //     http://[::1]:{port}/callback; port her seferinde değişebilir (§7.3), "localhost" adı kabul edilmez (§8.3).
 //   - Web uygulaması: "web" genel istemci, yönlendirme adresleri TAM eşleşir (OAuth 2.1 §2.3.1).
-//   - Kod tek kullanımlık (60 sn); ikinci kullanımda o koddan çıkan bütün belirteçler iptal edilir (RFC 6749 §4.1.2).
+//   - Kod tek kullanımlık (5 dk: masaüstünde kullanıcı gönderim önizlemesini onaylayana kadar; RFC 6749 en çok 10 dk); ikinci kullanımda o koddan çıkan bütün belirteçler iptal edilir (RFC 6749 §4.1.2).
 //   - Yenileme belirteci her kullanımda döner; eskisi yeniden kullanılırsa aile toptan iptal edilir (OAuth 2.1 §4.3.1,
 //     RFC 9700 §4.14.2). Erişim belirteci opaktır (15 dk), sunucuda yalnız özeti durur.
 //   - Tarayıcıda açık oturum varken masaüstü istemcisine kod SESSİZCE verilmez (RFC 8252 §8.6: yerel bir program istemciyi
@@ -13,7 +13,7 @@ import { authenticate, verifySecondFactor } from './accounts.js';
 import { signJws } from './keys.js';
 import { randomToken, sha256Hex, sha256, b64u, safeEqual, newId, rateIp, MINUTE, DAY } from './util.js';
 
-export const CODE_TTL = 60 * 1000;
+export const CODE_TTL = 5 * MINUTE;
 export const ACCESS_TTL = 15 * MINUTE;
 export const REFRESH_TTL = 30 * DAY;
 export const REFRESH_ABSOLUTE = 90 * DAY;
@@ -62,7 +62,7 @@ function sessionUser(ctx, req) {
   const s = ctx.store.get('sessions', sha256Hex(sid));
   if (!s || s.exp < ctx.now()) return null;
   const user = ctx.store.get('users', s.user);
-  return user && !user.deletedAt ? user : null;
+  return user && !user.deletedAt && user.emailVerified ? user : null;
 }
 function newSessionCookie(ctx, user) {
   const sid = randomToken();
@@ -117,6 +117,7 @@ export function authorize(ctx, req, res) {
 }
 
 function finish(ctx, req, res, ar, user, cookie) {
+  if (!user.emailVerified) throw new HttpError(403, 'email_unverified', 'Önce e-posta adresinizi doğrulayın');
   const code = randomToken();
   ctx.store.put('codes', sha256Hex(code), { client: ar.client, redirectUri: ar.redirectUri, user: user.id, scope: ar.scope, nonce: ar.nonce, challenge: ar.challenge, exp: ctx.now() + CODE_TTL, used: false, family: newId('f_'), authTime: Math.floor(ctx.now() / 1000) });
   ctx.store.del('authRequests', ar.id);
@@ -155,7 +156,7 @@ export async function login(ctx, req, res) {
     }
     return finish(ctx, req, res, ar, r.user, newSessionCookie(ctx, r.user));
   } catch (err) {
-    if (err instanceof HttpError && [401, 423, 429].includes(err.status)) {
+    if (err instanceof HttpError && ([401, 423, 429].includes(err.status) || err.error === 'email_unverified')) {
       return showLogin(ctx, res, err.status === 401 ? 200 : err.status, ar, { error: err.description || 'Giriş başarısız', email: String(req.body.email || '').slice(0, 254), mfa: !!ar.pendingUser });
     }
     throw err;
