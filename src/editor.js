@@ -956,7 +956,13 @@ export class Editor {
   ask(kind, prompt, base = null, { spaces = false, allowText = false } = {}) {
     return new Promise((resolve, reject) => {
       const prev = this.tool;
-      const done = (v) => { this.tool = prev && prev.name !== 'lispask' ? prev : null; this.app.onTool?.(this.tool?.name || null); this.app.prompt(this.tool?.prompt || t('Komut:')); this.r.request(); resolve(v); };
+      const done = (v) => {
+        const trans = this.tool?._transparent && this.transStack?.length; // Ü1.3: şeffaf komutun sorusu bitti → dış komut sürer
+        this.tool = prev && prev.name !== 'lispask' ? prev : null;
+        if (trans && !this.tool) resumeTransparent(this, null, { quiet: true });
+        else { this.app.onTool?.(this.tool?.name || null); this.app.prompt(this.tool?.prompt || t('Komut:')); }
+        this.r.request(); resolve(v);
+      };
       this.tool = {
         name: 'lispask', prompt, pts: base ? [base] : [], spaces: kind === 'string' && !!spaces, // getstring T: Boşluk metne girer
         base: () => base,
