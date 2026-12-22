@@ -1,0 +1,15 @@
+{
+  "Bu ücretsiz görüntüleyicide düzenleme ve kaydetme yok. Düzenlemek için VoltCAD Pro kullanın.": "В этой бесплатной программе просмотра нельзя редактировать и сохранять. Для редактирования используйте VoltCAD Pro.",
+  "Görüntüleyicide katmanlar yalnız gösterilip gizlenir": "В программе просмотра слои можно только показывать и скрывать",
+  "PDF": "PDF",
+  "Görünümü PDF olarak indir (REVIEWPDF)": "Скачать вид в PDF (REVIEWPDF)",
+  "Görünümü yazdır (REVIEWPRINT)": "Печать вида (REVIEWPRINT)",
+  "Ücretsiz görüntüleyicide bu komut yok: {cmd} (düzenleme için VoltCAD Pro)": "В бесплатной программе просмотра нет этой команды: {cmd} (для редактирования — VoltCAD Pro)",
+  "PDF'e aktarılacak çizim yok": "Нет чертежа для экспорта в PDF",
+  "Çizimde pafta (layout) yok — görünümü PDF'e aktarmak için REVIEWPDF": "В чертеже нет листов (layout) — для экспорта вида в PDF используйте REVIEWPDF",
+  "Analitik, reklam, izleme çerezi ya da üçüncü taraf betik kullanılmaz. Sayfa yalnız kendi alan adından ({domain}) dosya yükler; tarayıcının içerik güvenliği politikası başka adreslere bağlantıyı engeller.": "Аналитика, реклама, файлы cookie для отслеживания и сторонние скрипты не используются. Страница загружает файлы только со своего домена ({domain}); политика безопасности содержимого браузера блокирует подключения к другим адресам.",
+  "Gizlilik bildirimi": "Уведомление о конфиденциальности",
+  "Ücretsiz görüntüleyici — dosyalar cihazınızdan çıkmaz": "Бесплатная программа просмотра — файлы не покидают ваше устройство",
+  "VoltCAD Pro satın al": "Купить VoltCAD Pro",
+  "Düzenleme, kaydetme ve elektrik hesapları için VoltCAD Pro": "VoltCAD Pro для редактирования, сохранения и электротехнических расчётов"
+}

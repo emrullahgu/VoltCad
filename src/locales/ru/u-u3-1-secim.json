@@ -1,0 +1,17 @@
+{
+  "Seçime ekleme: 0 yeni seçim eskisinin yerine geçer (Shift ekler/çıkarır), 1 ve 2 seçim eklenir (Shift çıkarır)": "Добавление к набору: 0 — новый выбор заменяет прежний (Shift добавляет/исключает), 1 и 2 — выбор добавляется (Shift исключает)",
+  "Önce seç, sonra komut (0 kapalı: komut nesneleri yeniden sorar, 1 açık)": "Предварительный выбор объектов (0 — выкл.: команда запрашивает объекты заново, 1 — вкл.)",
+  "Örtük pencere (bit maskesi): 1 boş alana tıklayınca pencere, 2 nesne üzerinden sürükleyince de pencere, 4 kement": "Неявная рамка (битовая маска): 1 — рамка при щелчке на пустом месте, 2 — рамка и при перетаскивании от объекта, 4 — лассо",
+  "Seçim penceresi çizimi: 0 iki tık, 1 basılı sürükleme, 2 ikisi": "Построение рамки выбора: 0 — двумя щелчками, 1 — перетаскиванием, 2 — оба способа",
+  "İmleç altındaki nesneyi vurgula (bit maskesi): 1 komut yokken, 2 nesne seçimi istenirken": "Подсветка объекта под курсором (битовая маска): 1 — когда команда не активна, 2 — при запросе выбора объектов",
+  "Seçim döngüsü: 0 kapalı, 1 aynı yere yeniden tıklama, 2 liste kutusu; eksi değer geçici kapalı (Ctrl+W)": "Циклический выбор: 0 — выкл., 1 — повторный щелчок в том же месте, 2 — окно списка; отрицательное значение — временно отключён (Ctrl+W)",
+  "Seçim penceresinin içini renklendir (0 kapalı, 1 açık)": "Заливка области рамки выбора (0 — выкл., 1 — вкл.)",
+  "Seçim penceresi dolgu opaklığı (0–100)": "Непрозрачность заливки рамки выбора (0–100)",
+  "Pencere seçimi (soldan sağa) rengi, ACI": "Цвет обычной рамки (слева направо), ACI",
+  "Kesişen seçim (sağdan sola) rengi, ACI": "Цвет секущей рамки (справа налево), ACI",
+  "Seçim döngüsü": "Циклический выбор",
+  "Seçim döngüsü açık": "Циклический выбор включён",
+  "Seçim döngüsü kapalı": "Циклический выбор отключён",
+  "Seçim döngüsü (Ctrl+W): üst üste nesnelerde seçim listesi; Shift+Boşluk ile de gezilir": "Циклический выбор (Ctrl+W): список для перекрывающихся объектов; перебор также клавишами Shift+Пробел",
+  "DÖNGÜ": "ЦИКЛ"
+}
