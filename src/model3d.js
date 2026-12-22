@@ -1,14 +1,18 @@
 // 3B modelleme yardımcıları (DOM'suz, three.js'siz): yükseklik (elevation) / kalınlık (thickness),
 // EXTRUDE profil ağı, 3DFACE, kulak kırpma (ear clipping) üçgenlemesi ve 3B ölçüm için köşe yakalama.
 // Kalınlık, DXF'te grup kodu 39 ile taşınır; 3DFACE görünmez kenar bayrakları grup kodu 70 (1,2,4,8).
+import { tameAngle } from './angle.js'; // Ü7
 import { bulgePts, splinePts } from './geometry.js';
-import { t } from './i18n.js';
+import { t, tn } from './i18n.js';
 
 /** 3B görsel stiller (AutoCAD VSCURRENT karşılıkları) */
 export const VISUAL_STYLES = { wire: t('Tel kafes'), shaded: t('Gölgeli'), shadedEdges: t('Gölgeli + kenar'), hidden: t('Gizli çizgi') };
 
 /** Kalınlık (DXF 39) yazılan / düzenlenen nesne türleri */
 export const THICK_TYPES = new Set(['LINE', 'CIRCLE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D']);
+
+/** collect3D stats.truncated bildirimi (3B görünüm, dışa aktarma, kesit) ya da '' */
+export const cutNote3D = (stats) => (stats?.truncated ? tn('3B geometri EKSİK: {n} nesnenin blok içeriği açılım sınırında kesildi', stats.truncated) : '');
 
 const zOf = (p) => (p && Number.isFinite(p.z) ? p.z : 0);
 const setZ = (p, z) => { if (p && typeof p === 'object') p.z = z; };
@@ -646,7 +650,7 @@ export function pathOfEntity(e, { segments = 64 } = {}) {
   if (!e) return null;
   const fx = ocsSign(e) < 0 ? -1 : 1;
   const arcPts = (cx, cy, r, a0, a1, z) => {
-    let sweep = a1 - a0;
+    let sweep = tameAngle(a1 - a0);
     while (sweep <= 0) sweep += 2 * Math.PI;
     const k = Math.max(2, Math.ceil((sweep / (2 * Math.PI)) * segments));
     const out = [];

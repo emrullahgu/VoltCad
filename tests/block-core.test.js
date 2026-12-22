@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CadDocument } from '../src/document.js';
 import { parseNum, setLang, getLang } from '../src/i18n.js';
+import { TESS_LIMITS } from '../src/geometry.js';
 import {
   planBlock, planInsert, commitBlocks, makeAttdef, tagError, attdefList, reorderAttdefs, updateAttdef, removeAttdef, syncChanges,
   insertAttribs, editAttribs, blockNameError, suggestName, blockUsage, blockContains, explodeGuard, withBlockProps, belowPoint,
@@ -277,4 +278,23 @@ test('Düzenlenebilir sayı metni gidiş-dönüş (tr / en / fr): 1000 ve üstü
 test('Öznitelik değerleri yalnız aynı blokta anımsanır', () => {
   assert.deepEqual(insertValuesFor({ name: 'PANO', values: { NO: 'P1' } }, 'PRIZ'), {});
   assert.deepEqual(insertValuesFor({ name: 'PANO', values: { NO: 'P1' } }, 'PANO'), { NO: 'P1' });
+});
+
+test('planInsert parçala: sınırı aşan blok sessizce boş dönmez, hata verir; boş blok hatasızdır', () => {
+  const saved = { ...TESS_LIMITS };
+  const d = new CadDocument();
+  const L = (x) => ({ type: 'LINE', layer: '0', startPoint: { x, y: 0 }, endPoint: { x, y: 1 } });
+  d.blocks.set('BUYUK', { name: 'BUYUK', basePoint: { x: 0, y: 0 }, entities: [0, 1, 2].map(L) });
+  d.blocks.set('BOS', { name: 'BOS', basePoint: { x: 0, y: 0 }, entities: [] });
+  try {
+    TESS_LIMITS.explode = 2;
+    const r = planInsert(d, 'BUYUK', { pt: [0, 0], explode: true });
+    assert.match(r.error || '', /BUYUK/);
+    assert.equal(r.entities, undefined);
+    assert.equal(planInsert(d, 'BUYUK', { pt: [0, 0] }).entities.length, 1);
+    const e = planInsert(d, 'BOS', { pt: [0, 0], explode: true });
+    assert.equal(e.error, undefined);
+    assert.deepEqual(e.entities, []);
+  } finally { Object.assign(TESS_LIMITS, saved); }
+  assert.equal(planInsert(d, 'BUYUK', { pt: [0, 0], explode: true }).entities.length, 3);
 });

@@ -5,7 +5,7 @@
 //      libredwg-web ARC_DIMENSION nesnesini okumadığından *D bloğuna 'Defpoints' katmanında bir işaret noktası (POINT) konur;
 //      XDATA'sındaki tanımla ölçü yeniden yüklemede düzenlenebilir VoltCAD ölçüsü olarak geri kurulur.
 //  (c) ACAD_TABLE nesneleri anonim blok (*U) + INSERT olarak taşınır (yerel ACAD_TABLE ezdxf ile doğrulanamıyor; bkz. docs).
-import { tess, I, mul, translate, rotate } from './geometry.js';
+import { tess, fullTessPass, I, mul, translate, rotate } from './geometry.js';
 import { primsToEntities } from './modify.js';
 import { DYNAMIC_SYMBOLS, ensureDynamicSymbol } from './symbols.js';
 import { registry as EXT } from './ext-api.js';
@@ -278,7 +278,7 @@ export function writeArcDimension(e, owner, w) {
   if (!g) return false;
   const st = stateOf(w), doc = w.doc;
   const prims = [];
-  tess({ ...e, layer: '0', colorIndex: 0, name: undefined, _native: true }, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0 }, prims);
+  tess({ ...e, layer: '0', colorIndex: 0, name: undefined, _native: true }, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, pass: fullTessPass() }, prims);
   const ents = primsToEntities(prims).map((x) => ({ ...x, layer: '0', colorIndex: 0, lineType: '' }));
   if (!ents.length) return false;
   // geri kurma işareti: AutoCAD'in ölçü bloklarındaki tanım noktaları gibi 'Defpoints' katmanında (çizdirilmez)

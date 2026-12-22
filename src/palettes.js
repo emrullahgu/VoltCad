@@ -9,7 +9,7 @@
 //   preset { layer, color, layerColor }                geçerli katman / renk ön ayarı
 // Kısayollar (localStorage 'voltcad.shortcuts'): [{ combo: 'Ctrl+Shift+X', label, macro | itemId }]
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
-import { mul, translate, rotate, scale, apply, tess, primsBBox } from './geometry.js';
+import { mul, translate, rotate, scale, apply, tess, newTessPass, primsBBox } from './geometry.js';
 import { LINYE_LAYER } from './electrical.js';
 import { CAD_SANS } from './fontstack.js';
 import { t } from './i18n.js';
@@ -240,7 +240,7 @@ export function blockPreviewSvg(payload, size = 40) {
   const blocks = new Map();
   for (const b of [payload, ...(payload.deps || [])]) blocks.set(b.name, b);
   const prims = [];
-  const ctx = { m: [1, 0, 0, 1, 0, 0], layer: null, color: null, blocks, depth: 1 };
+  const ctx = { m: [1, 0, 0, 1, 0, 0], layer: null, color: null, blocks, depth: 1, pass: newTessPass() };
   for (const e of payload.entities || []) { try { tess(e, ctx, prims); } catch { /* çizilemeyen nesne atlanır */ } }
   const bb = primsBBox(prims);
   if (!bb) return `<svg viewBox="0 0 1 1" width="${size}" height="${size}"></svg>`;

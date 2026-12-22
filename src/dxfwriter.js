@@ -3,7 +3,7 @@
 // Patlatılarak (çizgi + yazı) yazılan: MTEXT, ELLIPSE, SPLINE, HATCH sınırı, DIMENSION, LEADER, MLEADER, TABLE
 import { nearestAci } from './colors.js';
 import { layerAci } from './dxf/tableprops.js';
-import { tess, I } from './geometry.js';
+import { tess, I, fullTessPass } from './geometry.js';
 import { hatchSegments } from './pdf.js';
 import { staticBlockFor } from './symbols.js';
 
@@ -77,7 +77,7 @@ function writeText(w, e, t, layer) {
 /** İlkel öğelerden (tesselasyon) yazım — karmaşık varlıklar için */
 function writeExploded(w, e, blocks) {
   const prims = [];
-  tess(e, { m: I, layer: null, color: null, blocks, depth: 0 }, prims);
+  tess(e, { m: I, layer: null, color: null, blocks, depth: 0, pass: fullTessPass() }, prims); // Ü7: kayıtta açılım kesilmez
   for (const p of prims) {
     if (p.ph) continue; // u2-1-ole-fix: OLE yer tutucusu (çerçeve/etiket) gerçek geometri değil — dosyaya yazılmaz
     const pe = { layer: p.layer, colorIndex: p.color ? undefined : 256, _hex: p.color };

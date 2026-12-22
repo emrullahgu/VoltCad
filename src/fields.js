@@ -8,6 +8,7 @@
 // Varlık üzerinde: _fld (alan şablonu = alan kodlu özgün metin), _fldv (son değerlendirilen metin), _fldc (alan başına önbellek:
 // kayıt/çizdirme tarihi), hedef nesnede _fid (kalıcı alan kimliği). Yazının kendisi (text) her zaman değerlendirilmiş metindir:
 // ekran, PDF ve DXF/DWG okuyucuları değeri görür; şablon DXF'te VOLTCAD_FIELD XDATA'sı ile taşınır.
+import { tameAngle } from './angle.js'; // Ü7
 import { entityAreaInfo, bulgePolyInfo, ellipseArcLength } from './measuregeom.js';
 import { unitToMeter } from './calc.js';
 import { decodeAppName } from './dxfcompat.js';
@@ -378,7 +379,7 @@ export function objectProperty(e, prop, { blocks = new Map(), tag = '' } = {}) {
     case 'DIAMETER': return e.type === 'CIRCLE' || e.type === 'ARC' ? 2 * e.radius : null;
     case 'ANGLE': {
       if (e.type === 'LINE') { let a = Math.atan2(e.endPoint.y - e.startPoint.y, e.endPoint.x - e.startPoint.x) * 180 / Math.PI; if (a < 0) a += 360; return a; }
-      if (e.type === 'ARC') { let a = (e.endAngle - e.startAngle) * 180 / Math.PI; while (a <= 0) a += 360; return a; }
+      if (e.type === 'ARC') { let a = tameAngle(e.endAngle - e.startAngle) * 180 / Math.PI; while (a <= 0) a += 360; return a; }
       const r = e.rotation ?? (typeof e.text === 'object' ? e.text?.rotation : null);
       return r != null ? ((r * 180 / Math.PI) % 360 + 360) % 360 : null;
     }

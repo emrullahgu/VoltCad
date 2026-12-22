@@ -174,13 +174,15 @@ export function layoutShx(sx, bx, str, opts = {}) {
   return res;
 }
 
+/** Tek dizenin en çok çizgi noktası (Ü7 fuzz: 60 000 noktalı glif × uzun yazı belleği tüketiyordu); aşan karakterler yalnız ilerler */
+export const LAYOUT_MAX_POINTS = 1000000;
 /** layoutShx'in önbelleksiz çekirdeği (testler doğrudan yazı tipi nesneleriyle çağırır) */
 export function layoutWith(main, big, str, opts = {}) {
   const A = main.above || 1;
   const paths = [];
-  let x = 0, y = 0, missing = 0;
+  let x = 0, y = 0, missing = 0, left = LAYOUT_MAX_POINTS;
   const place = (g, k) => {
-    for (const p of g.paths) { const q = new Array(p.length); for (let i = 0; i < p.length; i += 2) { q[i] = x + p[i] * k; q[i + 1] = y + p[i + 1] * k; } paths.push(q); }
+    for (const p of g.paths) { if ((left -= p.length / 2) < 0) break; const q = new Array(p.length); for (let i = 0; i < p.length; i += 2) { q[i] = x + p[i] * k; q[i + 1] = y + p[i + 1] * k; } paths.push(q); }
     x += g.adv[0] * k; y += g.adv[1] * k;
   };
   for (const ch of String(str ?? '')) {

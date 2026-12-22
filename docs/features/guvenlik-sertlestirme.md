@@ -1,7 +1,7 @@
 # Güvenlik sertleştirme (Ü7)
 
 Ürünleşme planı (`docs/arastirma/2026-12-21-urunlesme-plani.md`) §6.1 bulgularının Ü0'dan ([security](security.md))
-sonra kalan kısmı. Ayrıştırıcı fuzzing ayrı birimdedir.
+sonra kalan kısmı. Ayrıştırıcı fuzzing: [security](security.md).
 
 | Bulgu | Durum | Ne yapıldı | Kod |
 |---|---|---|---|
@@ -51,20 +51,32 @@ Pano adı kullanıcının yazdığı metindir. `"__proto__"` ya da `"constructor
 
 ## Hizmet dışı bırakma (O-2)
 
+2B çizim, ayrıştırma işçisi, PARÇALA ve dosya yazımı tek bütçe düzenini kullanır (`src/geometry.js`, `TESS_LIMITS`):
+
 | Sınır | Değer | Kapsam |
 |---|---|---|
-| `TESS_BUDGET` | 2.000.000 birim | Üst düzey tek blok başvurusu (INSERT, ölçü, tablo) |
-| `TESS_DOC_BUDGET` | 6.000.000 birim | Bir belgedeki bütün başvuruların toplamı |
-| `MINSERT_MAX` | 1.000.000 kopya | Tek MINSERT dizisi (ilk satırlar çizilir) |
-| `VIEW3D_CALLS`, `VIEW3D_PRIMS` | 4.000.000 birim, 6.000.000 parça | 3B sahnedeki bütün blok açılımı |
+| `ref` | 2.000.000 birim | Üst düzey tek blok başvurusu (INSERT, ölçü, tablo) |
+| `doc` | 6.000.000 birim | Bir belgedeki bütün başvuruların toplamı |
+| `rest` | 200 birim | Belge bütçesinin son onda birine girilince başvuru başına pay (nesne tümden kaybolmasın) |
+| `minsert` | 1.000.000 kopya | Tek MINSERT dizisi (ilk satırlar çizilir) |
+| `explode` | 1.000.000 nesne | PARÇALA; aşan başvuru olduğu gibi kalır. "Parçala" işaretli blok ekleme hata iletisi verir |
 
-Birim, bir alt nesne çağrısı ya da bir MINSERT kopyasıdır. 16 düzey derinlik sınırı vardı ama her düzeyde çok sayıda
-başvuru üstel büyüyordu. Belge toplamı düzenlemede de tutulur: silinen ya da yeniden kurulan nesnenin harcaması geri
-verilir. İşçide hazırlanan geometri harcamayı ve kesilme durumunu ana iş parçacığına taşır.
+Birim: gezilen her alt nesne ve her MINSERT kopyası 1 (boş ya da görünmez içerik de sayılır), bir alt nesnenin ilk ilkelinden
+sonraki her ilkel 1, ilkellerin her 12 noktası 1 (küsurat birikir; her ilkelin ilk 5 noktası ücretsizdir, uzun yazının 16
+karakteri bir nokta sayılır). Böylece harcama hem süreyi hem belleği sınırlar: nokta belleği belge başına en çok yaklaşık
+1,2 GB, tek başvuruda 0,4 GB olur.
+
+3B sahnenin parça sayısı farklı olduğundan kendi sınırları vardır, pay kuralı aynıdır (`src/view3d.js`, `VIEW3D_LIMITS`):
+nesne başına 1.500.000 ziyaret ve 5.000.000 parça, belge toplamı 4.000.000 ziyaret ve 6.000.000 parça. Blok içerikli çoklu gösterge (MLEADER) de bu sınırlara girer.
+
+16 düzey derinlik sınırı vardı ama her düzeyde çok sayıda başvuru üstel büyüyordu. Belge toplamı düzenlemede de tutulur:
+silinen ya da yeniden kurulan nesnenin harcaması geri verilir. İşçide hazırlanan geometri harcamayı ve kesilme durumunu ana
+iş parçacığına taşır; iki yol aynı sonucu verir. DXF yazımı ölçüyü patlatırken sınırsız açar (`fullTessPass`): kesilmiş açılım
+dosyaya yazılmaz.
 
 Sınıra takılan çizim sessizce eksik kalmaz:
 
-* Ekranda kalıcı bir şerit kesilen blokları adıyla bildirir; **Nesneleri seç** onları seçer.
+* Ekranda tek kalıcı bir şerit kesilen blokları adıyla bildirir; **Nesneleri seç** onları seçer.
 * PDF ve pafta yayımı önce onay ister. PDF, SVG ve PNG çıktısına "EKSİK ÇIKTI" notu basılır.
 * 3B görünümde ve 3B dışa aktarmada ayrı uyarı vardır.
 * Nesne verisi eksilmez. Çizim kaydedildiğinde bloklar aynen yazılır.

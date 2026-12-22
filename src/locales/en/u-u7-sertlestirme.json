@@ -74,13 +74,9 @@
   "Çıktı eksik olacak": "The output will be incomplete",
   "Eksik çıktı alınsın mı? Sayfaya \"eksik çıktı\" notu basılır.": "Create the incomplete output? An \"incomplete output\" note is printed on the page.",
   "Yine de çıktı al": "Output anyway",
-  "3B görünüm EKSİK: {n} nesnenin blok içeriği açılım sınırında kesildi.": {
-    "one": "3D view is INCOMPLETE: block content of {n} object was cut at the expansion limit.",
-    "other": "3D view is INCOMPLETE: block content of {n} objects was cut at the expansion limit."
-  },
   "Vazgeçildi: çizim eksik": "Cancelled: the drawing is incomplete",
-  "ÇIKTI EKSİK: {n} nesnenin blok içeriği açılım sınırında kesildi": {
-    "one": "OUTPUT INCOMPLETE: block content of {n} object was cut at the expansion limit",
-    "other": "OUTPUT INCOMPLETE: block content of {n} objects was cut at the expansion limit"
+  "3B geometri EKSİK: {n} nesnenin blok içeriği açılım sınırında kesildi": {
+    "one": "3D geometry is INCOMPLETE: block content of {n} object was cut at the expansion limit",
+    "other": "3D geometry is INCOMPLETE: block content of {n} objects was cut at the expansion limit"
   }
 }

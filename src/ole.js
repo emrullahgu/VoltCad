@@ -89,6 +89,7 @@ export function transformRawOle(body, m) {
   const moved = u8 && transformHeader(u8, m);
   if (!moved) return null;
   const c = headerCorners(moved);
+  if (!c) return null; // Ü7 fuzz: dönüşüm sonrası köşe sınır dışı (≥ 1e15) ya da sonlu değil → blok + INSERT yolu
   const hex = bytesToHex(moved);
   const out = body.slice(0, i + 1);
   let wroteData = false;

@@ -461,18 +461,24 @@ test('tess: üstel blok dallanması ve dev MINSERT bütçeyle sınırlı (O-2)',
   const blocks = new Map();
   blocks.set('B0', { basePoint: { x: 0, y: 0 }, entities: [{ type: 'LINE', layer: '0', vertices: [{ x: 0, y: 0 }, { x: 1, y: 0 }], startPoint: { x: 0, y: 0 }, endPoint: { x: 1, y: 0 } }] });
   for (let i = 1; i <= 12; i++) blocks.set('B' + i, { basePoint: { x: 0, y: 0 }, entities: Array.from({ length: 8 }, (_, k) => ({ type: 'INSERT', name: 'B' + (i - 1), layer: '0', insertionPoint: { x: k, y: 0 } })) });
-  const before = G.tessStats.budgetHits;
+  const pass = G.newTessPass();
   const out = [];
   const t0 = Date.now();
-  G.tess({ type: 'INSERT', name: 'B12', layer: '0', insertionPoint: { x: 0, y: 0 } }, { m: I, layer: null, color: null, blocks, depth: 0 }, out); // 8^12 ≈ 6,9e10 çağrı olurdu
+  G.tess({ type: 'INSERT', name: 'B12', layer: '0', insertionPoint: { x: 0, y: 0 } }, { m: I, layer: null, color: null, blocks, depth: 0, pass }, out); // 8^12 ≈ 6,9e10 çağrı olurdu
   assert.ok(Date.now() - t0 < 20000, 'bütçe olmadan bitmezdi');
-  assert.ok(out.length <= G.TESS_BUDGET);
-  assert.equal(G.tessStats.budgetHits, before + 1);
-  const c0 = G.tessStats.minsertClamped;
+  assert.ok(out.length <= G.TESS_LIMITS.ref);
+  assert.ok(pass.used <= G.TESS_LIMITS.ref);
+  assert.equal(pass.truncated, true);
+  // kayıt verilmese de başvuru sınırı geçerli
+  const out1 = [];
+  G.tess({ type: 'INSERT', name: 'B12', layer: '0', insertionPoint: { x: 0, y: 0 } }, { m: I, layer: null, color: null, blocks, depth: 0 }, out1);
+  assert.equal(out1.length, out.length);
+  const grid = G.newTessPass();
   const out2 = [];
-  G.tess({ type: 'INSERT', name: 'B0', layer: '0', insertionPoint: { x: 0, y: 0 }, rowCount: 1e6, columnCount: 1e6, rowSpacing: 1, columnSpacing: 1 }, { m: I, layer: null, color: null, blocks, depth: 0 }, out2);
-  assert.equal(G.tessStats.minsertClamped, c0 + 1);
-  assert.ok(out2.length <= G.MINSERT_MAX);
+  G.tess({ type: 'INSERT', name: 'B0', layer: '0', insertionPoint: { x: 0, y: 0 }, rowCount: 1e6, columnCount: 1e6, rowSpacing: 1, columnSpacing: 1 }, { m: I, layer: null, color: null, blocks, depth: 0, pass: grid }, out2);
+  assert.equal(grid.truncated, true);
+  assert.equal(G.minsertGrid({ rowCount: 1e6, columnCount: 1e6 }).clamped, true);
+  assert.ok(out2.length <= G.TESS_LIMITS.minsert);
   // olağan çizim etkilenmez
   const out3 = [];
   G.tess({ type: 'INSERT', name: 'B2', layer: '0', insertionPoint: { x: 0, y: 0 } }, { m: I, layer: null, color: null, blocks, depth: 0 }, out3);
@@ -496,8 +502,8 @@ test('çizim düzeyi bütçe: çok sayıda üst düzey INSERT toplamda sınırl�
   const t0 = Date.now();
   doc.load(db, 'bomba.dxf');
   assert.ok(Date.now() - t0 < 60000);
-  assert.ok(doc.tessUsed <= G.TESS_DOC_BUDGET);
-  assert.ok(primsOf(doc) <= G.TESS_DOC_BUDGET, 'başvuru başına değil toplam sınır');
+  assert.ok(doc.tessUsed <= G.TESS_LIMITS.doc);
+  assert.ok(primsOf(doc) <= G.TESS_LIMITS.doc, 'başvuru başına değil toplam sınır');
   const items = [...doc.items.values()];
   assert.equal(doc.truncated.has(items[1]), false, 'bütçe bitmeden açılan başvuru tam');
   assert.equal(items[1].prims.length, 8);
@@ -537,13 +543,13 @@ test('işçi geometrisi: kesilme durumu ve harcama ana tarafa taşınır, sonuç
 });
 
 test('3B sahne: dev MINSERT ve çok sayıda dallanan başvuru bütçeyle sınırlı; Z ölçekli kopya paylaşılır (O-2)', async () => {
-  const { collect3D, VIEW3D_PRIMS } = await import('../src/view3d.js');
+  const { collect3D, VIEW3D_LIMITS } = await import('../src/view3d.js');
   const blocks = new Map(bombBlocks().map((b) => [b.name, b]));
   const mini = (ents) => { const items = new Map(ents.map((e, i) => [i, { id: i, e }])); return { items, order: [...items.keys()], blocks, layers: new Map() }; };
   const t0 = Date.now();
   const r = collect3D(mini([ins('B0', { rowCount: 1e6, columnCount: 1e6, rowSpacing: 1, columnSpacing: 1 }), ...Array.from({ length: 100 }, () => ins('B12', { zScale: 2 })), { type: 'LINE', layer: '0', startPoint: { x: 0, y: 0 }, endPoint: { x: 1, y: 1 } }]), () => '#fff');
   assert.ok(Date.now() - t0 < 60000);
-  assert.ok(r.stats.segs + r.stats.faces <= VIEW3D_PRIMS + 1);
+  assert.ok(r.stats.segs + r.stats.faces <= VIEW3D_LIMITS.docParts + 1);
   assert.ok(r.stats.truncated >= 100);
   const ok = collect3D(mini([ins('B2', { zScale: 3 }), ins('B0', { rowCount: 20, columnCount: 30, rowSpacing: 1, columnSpacing: 1 })]), () => '#fff');
   assert.equal(ok.stats.segs, 64 + 600);

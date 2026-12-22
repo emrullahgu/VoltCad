@@ -1,6 +1,6 @@
 // Çizim dokümanı: katmanlar, bloklar, varlıklar, geri al / yinele
 import { ACI, ACI_TWIN, rgbIntToHex } from './colors.js';
-import { tess, primsBBox, I, apply, mul, rotate, translate, lwValue, newTessPass, TESS_DOC_BUDGET } from './geometry.js';
+import { tess, primsBBox, I, apply, mul, rotate, translate, lwValue, newTessPass, TESS_LIMITS } from './geometry.js';
 import { registry as EXT, notifyCommit } from './ext-api.js';
 import { layerPlotProps } from './plot/layerprops.js'; // Ü4.6
 import { solve as solveConstraints } from './constraints.js';
@@ -26,6 +26,16 @@ export const DEFAULT_LTYPES = {
   PHANTOM: [31.75, -6.35, 6.35, -6.35, 6.35, -6.35], DOT: [0, -6.35], DIVIDE: [12.7, -6.35, 0, -6.35, 0, -6.35], BORDER: [12.7, -6.35, 12.7, -6.35, 0, -6.35],
 };
 
+/**
+ * Ü7 fuzz: hücre dizini bu mutlak değeri aşarsa nesne "big" kümesine gider / sorgu tüm nesneleri döndürür. Çok büyük
+ * koordinatta (ör. 1e20 / ızgara) i++ sayıyı değiştirmiyordu: sonsuz döngü + bellek taşması (bozuk DWG'yi açınca çökme).
+ * Sınır, aritmetiğin gerçekten bozulduğu yerin altındadır: i·1e7 + j anahtarı |i| < ~9e8 iken tam sayıdır. Daha küçük sınır
+ * (1e6) koordinatları büyük küçük alanları (UTM / ITRF: 4,5 milyon m kuzey, 300 m saha) dizinsiz bırakıyordu. |j| ≥ 1e7 iken
+ * iki hücre aynı anahtarı alabilir; bu yalnız fazladan aday üretir.
+ */
+const GRID_MAX_INDEX = 5e8;
+const gridOut = (i0, j0, i1, j1) => !(Math.abs(i0) <= GRID_MAX_INDEX && Math.abs(j0) <= GRID_MAX_INDEX && Math.abs(i1) <= GRID_MAX_INDEX && Math.abs(j1) <= GRID_MAX_INDEX);
+
 /** Basit uzamsal ızgara: fare altı sorguları (seçim, yakalama) için O(1)'e yakın erişim */
 export class SpatialGrid {
   constructor(size) { this.size = size; this.cells = new Map(); this.big = new Set(); }
@@ -38,7 +48,7 @@ export class SpatialGrid {
     if (!b) return;
     const s = this.size;
     const i0 = Math.floor(b[0] / s), j0 = Math.floor(b[1] / s), i1 = Math.floor(b[2] / s), j1 = Math.floor(b[3] / s);
-    if ((i1 - i0 + 1) * (j1 - j0 + 1) > 256 || !isFinite(i0 + j0 + i1 + j1)) { this.big.add(it.id); it.cells = 'big'; return; }
+    if ((i1 - i0 + 1) * (j1 - j0 + 1) > 256 || !isFinite(i0 + j0 + i1 + j1) || gridOut(i0, j0, i1, j1)) { this.big.add(it.id); it.cells = 'big'; return; }
     const keys = [];
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
       const k = i * 1e7 + j;
@@ -55,7 +65,7 @@ export class SpatialGrid {
   query(x0, y0, x1, y1, items) {
     const out = new Set(this.big);
     const [i0, j0, i1, j1] = this._range([x0, y0, x1, y1]);
-    if ((i1 - i0 + 1) * (j1 - j0 + 1) > 20000) return new Set(items.keys());
+    if ((i1 - i0 + 1) * (j1 - j0 + 1) > 20000 || gridOut(i0, j0, i1, j1)) return new Set(items.keys());
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const c = this.cells.get(i * 1e7 + j); if (c) for (const id of c) out.add(id); }
     return out;
   }
@@ -68,7 +78,7 @@ export class CadDocument {
     this.layers = new Map(); // name -> {name,color,off,frozen,locked}
     this.blocks = new Map(); // name -> {name,basePoint,entities}
     this.items = new Map();  // id -> {id,e,prims,bbox}
-    this.tessUsed = 0;         // Ü7 O-2: bütün blok başvurularının açılım harcaması (sınır: geometry.js TESS_DOC_BUDGET)
+    this.tessUsed = 0;         // Ü7 O-2: bütün blok başvurularının açılım harcaması (sınır: geometry.js TESS_LIMITS.doc)
     this.truncated = new Set(); // Ü7 O-2: açılımı sınırda kesilen öğeler — ekranda ve çıktıda EKSİK (src/ext/tesslimit.js uyarır)
     this.layouts = [];       // [{name, tab, min, max, entities, viewports}]
     this.constraints = [];   // [{id, type, a:{id,k}, b?:{id,k}, value?}]
@@ -267,7 +277,7 @@ export class CadDocument {
     if (it.cost) this._uncost(it);
     if (pre) { this._cost(it, pre.cost, pre.trunc); it.prims = pre.prims; it.snaps = null; it.bbox = pre.bbox; if (this.grid && this.items.has(it.id)) this.grid.add(it); return; }
     const prims = [];
-    const pass = newTessPass(TESS_DOC_BUDGET - this.tessUsed);
+    const pass = newTessPass(TESS_LIMITS.doc - this.tessUsed);
     try { tess(it.e, { m: I, layer: null, color: null, blocks: this.blocks, depth: 0, styles: this.textStyles, pass }, prims); } catch (err) { console.warn('Çizilemeyen varlık', it.e?.type, err); }
     this._cost(it, pass.used, pass.truncated);
     for (const fn of EXT.primFilters || []) { try { const r = fn(it.e, prims, this); if (r && r !== prims) { prims.length = 0; for (const p of r) prims.push(p); } } catch (err) { console.warn('İlkel süzgeci', err); } } // ör. XCLIP (src/xclip.js)

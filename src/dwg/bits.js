@@ -23,6 +23,7 @@ export const CRC_TABLE = (() => {
 /** DWG CRC-16: tohum (0 veya 0xC0C1) ile [from, to) aralığı. */
 export function crc16(bytes, seed = 0xC0C1, from = 0, to = bytes.length) {
   let crc = seed & 0xFFFF;
+  if (to > bytes.length) to = bytes.length; // Ü7 fuzz: bozuk boy alanı (ör. 4 GB) arabelleğin ötesinde milyarlarca tur dönüyordu
   for (let i = from; i < to; i++) crc = ((crc >>> 8) ^ CRC_TABLE[(crc ^ bytes[i]) & 0xFF]) & 0xFFFF;
   return crc;
 }

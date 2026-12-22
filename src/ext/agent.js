@@ -20,7 +20,7 @@ import { createProposalStore } from '../agent/proposals.js';
 import { summarizeDrawing, makeDocView } from '../agent/context.js';
 import { buildSystemPrompt, buildContextText } from '../agent/prompt-tr.js';
 import { makeVarAdapter } from '../ops.js';
-import { tess, primsBBox, I } from '../geometry.js';
+import { tess, newTessPass, primsBBox, I } from '../geometry.js';
 import { createAgentSession, createCostMeter, normalizePricing, normCurrency, isBusy } from '../ui/agent-panel.js';
 import { proposalCard, proposalDiff, previewEntities, unionBounds, formatValue } from '../ui/agent-proposal.js';
 
@@ -124,11 +124,11 @@ let docRev = 0;             // belge her değiştiğinde (commit / geri al / yin
 const COLORS = { added: '#2fbf71', modified: '#ff9f1c', before: '#ff9f1c', deleted: '#e5484d' };
 
 function tessAll(doc, ents) {
-  const out = [];
+  const out = [], pass = newTessPass();
   for (const e of ents) {
     const prims = [];
-    try { tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles }, prims); } catch { /* çizilemeyen nesne */ }
-    out.push(...prims);
+    try { tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles, pass }, prims); } catch { /* çizilemeyen nesne */ }
+    for (const p of prims) out.push(p);
   }
   return out;
 }

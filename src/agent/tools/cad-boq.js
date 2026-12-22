@@ -10,6 +10,7 @@
 //                koruma elemanları, panolar, sembol adetleri ve metraj notları. Hesap boq.js'tedir; bu araç yalnız okur.
 // Boylar çizim birimindedir; INSUNITS biliniyorsa metre karşılığı da verilir. Bu araç yeni mühendislik sayısı üretmez:
 // geometri toplamı ve mevcut metraj modülünün çıktısını döndürür.
+import { tameAngle } from '../../angle.js'; // Ü7
 import { projectBoq } from '../../boq.js';
 import { pathOf } from '../../modify2.js';
 import { collectInstances, insertCount } from '../../count.js';
@@ -34,7 +35,7 @@ export function entityLength(e, blocks) {
     case 'LINE': return Math.hypot((e.endPoint?.x ?? 0) - (e.startPoint?.x ?? 0), (e.endPoint?.y ?? 0) - (e.startPoint?.y ?? 0), (e.endPoint?.z ?? 0) - (e.startPoint?.z ?? 0));
     case 'CIRCLE': return 2 * Math.PI * (+e.radius || 0);
     case 'ARC': {
-      let sw = (+e.endAngle || 0) - (+e.startAngle || 0);
+      let sw = tameAngle((+e.endAngle || 0) - (+e.startAngle || 0));
       while (sw <= 1e-12) sw += 2 * Math.PI;
       if (sw > 2 * Math.PI) sw = 2 * Math.PI;
       return (+e.radius || 0) * sw;

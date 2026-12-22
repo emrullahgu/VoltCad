@@ -1,5 +1,6 @@
 // Varlıkları (entity) çizilebilir ilkel öğelere (primitive) dönüştürür.
 // Matris: [a, b, c, d, e, f]  =>  x' = a*x + c*y + e ; y' = b*x + d*y + f
+import { tameAngle } from './angle.js'; // Ü7
 import { ACI, rgbIntToHex } from './colors.js';
 import { wipeoutRing } from './wipeout.js';
 import { textProps, DEFAULT_FONT } from './textltype.js';
@@ -27,7 +28,7 @@ const TAU = Math.PI * 2;
 
 // ---------- Yardımcılar ----------
 function arcPts(cx, cy, r, a0, a1, ccw = true) {
-  let sweep = ccw ? a1 - a0 : a0 - a1;
+  let sweep = tameAngle(ccw ? a1 - a0 : a0 - a1);
   while (sweep <= 1e-9) sweep += TAU;
   if (sweep > TAU) sweep = TAU;
   const n = Math.max(6, Math.ceil((sweep / TAU) * 96));
@@ -40,7 +41,7 @@ function arcPts(cx, cy, r, a0, a1, ccw = true) {
 }
 
 function ellipsePts(cx, cy, mx, my, ratio, t0, t1, ccw = true) {
-  let sweep = ccw ? t1 - t0 : t0 - t1;
+  let sweep = tameAngle(ccw ? t1 - t0 : t0 - t1);
   while (sweep <= 1e-9) sweep += TAU;
   if (sweep > TAU + 1e-9) sweep = TAU;
   const n = Math.max(8, Math.ceil((sweep / TAU) * 128));
@@ -278,7 +279,7 @@ export function inBlockChain(chain, name) {
 }
 /**
  * @param e ham varlık
- * @param ctx { m, layer, color, blocks, depth }
+ * @param ctx { m, layer, color, blocks, depth, styles?, pass? } — pass: açılım bütçesi (newTessPass / fullTessPass)
  * @param out ilkel listesi
  */
 // DWG çizgi kalınlığı indeksleri (mm x 100); 29=ByLayer, 30=ByBlock, 31=Default
@@ -296,46 +297,70 @@ function ltOf(e, inherited) {
   return n;
 }
 
-// Ü7 O-2: kötü niyetli çizime karşı ilkel bütçesi. Derinlik sınırı (16) tek başına yetmez: her düzeyde 10 INSERT içeren
-// 16 düzeylik blok zinciri 10^16 çağrı, rowCount × columnCount = 10^6 × 10^6 MINSERT de aynı biçimde arayüzü dondurur.
-// Üst düzey her INSERT / ölçü kendi bütçesini açar; bütün bütçeler ayrıca ÇİZİM düzeyindeki ortak bütçeden (ctx.pass, bkz.
-// newTessPass) düşer: tek başına sınırın altında kalan çok sayıda başvuru da toplamda sınırlıdır. Harcama birimi: bir alt
-// nesne çağrısı ya da bir MINSERT kopyası (içi boş bloğun dev dizisi de sayılır). Bütçe bitince kalan alt nesneler çizilmez;
-// sonuç SESSİZCE eksik kalmaz: ctx.pass.truncated çağırana bildirilir (document.js it.trunc → src/ext/tesslimit.js uyarısı).
-/** Üst düzey bir blok başvurusunun harcayabileceği en çok birim */
-export const TESS_BUDGET = 2_000_000;
-/** Bir çizimdeki (belgedeki) bütün blok başvurularının toplam harcama sınırı */
-export const TESS_DOC_BUDGET = 6_000_000;
-/** MINSERT (rowCount × columnCount) en çok kopya sayısı; fazlası çizilmez */
-export const MINSERT_MAX = 1_000_000;
-/** Bütçe / MINSERT sınırına takılma sayacı (bu iş parçacığı; sınamalar ve tanılama için) */
-export const tessStats = { budgetHits: 0, minsertClamped: 0 };
+// Ü7 O-2: kötü niyetli çizime karşı açılım bütçesi (TEK düzen: 2B, işçi, 3B, dosya yazımı). Derinlik sınırı (16) tek başına
+// yetmez: her düzeyde 10 INSERT içeren 16 düzeylik blok zinciri 10^16 çağrı, 10^6 × 10^6 MINSERT de aynı biçimde arayüzü
+// dondurur. Üst düzey her blok başvurusu kendi payını açar; paylar çizim düzeyindeki ortak bütçeden (ctx.pass) düşer.
+// Harcama birimi: gezilen her alt nesne ve her MINSERT kopyası 1 (boş ya da görünmez içerik de sayılır), bir alt nesnenin ilk
+// ilkelinden sonraki her ilkel 1, ilkellerin veri yükünün her POINTS_PER_UNIT noktası 1 (küsurat başvuru içinde birikir; her
+// ilkelin ilk 5 noktası — çizgi, kapalı dikdörtgen — ilkelin içindedir). Yani harcama hem süreyi hem belleği sınırlar: bir nokta
+// 16 bayttır, belge toplamının (6M birim) nokta belleği en çok ~1,2 GB, tek başvurununki ~0,4 GB olur.
+// Bütçe bitince kalan alt nesneler çizilmez ve sonuç SESSİZCE eksik kalmaz: pass.truncated (document.js truncated →
+// src/ext/tesslimit.js uyarısı; perfworker.js F_TRUNC).
 /**
- * Çizim düzeyi bütçe kaydı; tess bağlamında ctx.pass olarak verilir ve çağrılar arasında paylaşılabilir.
+ * Birim cinsinden sınırlar (sınamalar değiştirebilir). ref: tek üst düzey başvuru · doc: belge toplamı · rest: belge bütçesinin
+ * son onda birine girilince başvuru başına pay (görünüm tümden boş kalmasın) · minsert: tek dizide en çok kopya (ilk satırlar) ·
+ * explode: PARÇALA'nın üretebileceği en çok nesne (aşan başvuru olduğu gibi kalır)
+ */
+export const TESS_LIMITS = { ref: 2_000_000, doc: 6_000_000, rest: 200, minsert: 1_000_000, explode: 1_000_000 };
+/** Bir harcama birimine karşılık gelen nokta (belleğin üst sınırını belirler: birim başına 192 bayt) */
+const POINTS_PER_UNIT = 12, FREE_POINTS = 5;
+/** Kalan bütçeden bir başvurunun payı: olağan durumda en çok ref; son onda birlik yedekten en çok rest (view3d.js de kullanır) */
+export const budgetShare = (left, ref, rest, total) => Math.max(0, Math.min(ref, Math.max(left - Math.floor(total / 10), Math.min(rest, left))));
+/**
+ * Bütçe kaydı; tess bağlamında ctx.pass olarak verilir ve çağrılar arasında paylaşılabilir. Verilmezse her başvuru TESS_LIMITS.ref
+ * ile sınırlıdır ama kesilme bildirilemez: sonucu SAKLAYAN çağıran pass vermeli ve truncated'a bakmalıdır.
  * left: kalan birim · used: bu kayıtla harcanan · truncated: en az bir başvuru kısaltıldı (çağıran sıfırlar)
  */
-export const newTessPass = (left = TESS_DOC_BUDGET) => ({ left: Math.max(0, left), used: 0, truncated: false });
-/** Bütçeden bir birim harcar; bittiyse false (ilk kezinde sayaç artar) */
+export const newTessPass = (left = TESS_LIMITS.doc) => ({ left: Math.max(0, left), used: 0, truncated: false });
+/** Pay kuralı çağıranda (3B): kalan bütçenin tamamı tek başvuruya verilir */
+export const wholeTessPass = (left) => ({ ...newTessPass(left), whole: true });
+/** Sınırsız açılım: DOSYAYA YAZIM yolları kullanır; kesilmiş açılım kaydedilirse veri kaybı olurdu */
+export const fullTessPass = () => ({ ...wholeTessPass(Number.MAX_SAFE_INTEGER), full: true });
+/** Bütçeden bir birim harcar; bittiyse false */
 function spend(b) {
-  if (--b.left >= 0) return true;
-  if (!b.hit) { b.hit = true; tessStats.budgetHits++; }
+  if (b.left > 0) { b.left--; return true; }
+  b.hit = true;
   return false;
 }
-/** MINSERT satır / sütun sayısı: tam sayı ve en çok MINSERT_MAX kopya (ilk satırlar). view3d.js de kullanır. */
-export function minsertGrid(e) {
+/** Son sayımdan beri out'a eklenen ilkelleri bütçeye yazar (yeni nesnenin ilk ilkeli ziyaret biriminin içindedir) */
+function charge(b, out) {
+  let w = -1;
+  for (let i = b.seen; i < out.length; i++) {
+    const p = out[i];
+    w++;
+    let n = 0; // nokta (iki sayı) cinsinden veri yükü
+    if (p.pts) n = (p.pts.length + (p.sn ? p.sn.length : 0)) >> 1;
+    else if (p.rings) for (const r of p.rings) n += r.length >> 1;
+    else if (p.str) n = p.str.length >> 4;
+    if (n > FREE_POINTS) b.pts += n - FREE_POINTS;
+  }
+  b.seen = out.length;
+  if (b.pts >= POINTS_PER_UNIT) { const u = Math.floor(b.pts / POINTS_PER_UNIT); w = Math.max(w, 0) + u; b.pts -= u * POINTS_PER_UNIT; }
+  if (w > 0) b.left -= w;
+}
+/** MINSERT satır / sütun sayısı: tam sayı ve en çok max kopya (ilk satırlar). view3d.js de kullanır. */
+export function minsertGrid(e, max = TESS_LIMITS.minsert) {
   let cols = Math.max(1, Math.floor(e.columnCount) || 1), rows = Math.max(1, Math.floor(e.rowCount) || 1);
-  const clamped = cols * rows > MINSERT_MAX;
+  const clamped = cols * rows > max;
   if (clamped) {
-    tessStats.minsertClamped++;
-    cols = Math.min(cols, MINSERT_MAX);
-    rows = Math.max(1, Math.min(rows, Math.floor(MINSERT_MAX / cols)));
+    cols = Math.min(cols, max);
+    rows = Math.max(1, Math.min(rows, Math.floor(max / cols)));
   }
   return { cols, rows, clamped };
 }
 
 export function tess(e, ctx, out) {
   if (e.isVisible === false) return;
-  if (ctx.budget && !spend(ctx.budget)) return;
   const layer = e.layer === '0' && ctx.layer ? ctx.layer : e.layer || '0';
   const ownColor = entColor(e, ctx.color);
   const color = ownColor;
@@ -357,8 +382,8 @@ export function tess(e, ctx, out) {
   };
   const fill = (rings, mm = m, extra = {}) => {
     const rr = rings.filter((r) => r.length >= 6).map((r) => {
-      const t = [];
-      for (let i = 0; i < r.length; i += 2) { const p = apply(mm, r[i], r[i + 1]); t.push(p[0], p[1]); }
+      const t = new Array(r.length);
+      for (let i = 0; i < r.length; i += 2) { const p = apply(mm, r[i], r[i + 1]); t[i] = p[0]; t[i + 1] = p[1]; }
       return t;
     });
     if (rr.length) out.push({ t: 'fill', rings: rr, layer, color, ...extra });
@@ -519,21 +544,23 @@ export function tess(e, ctx, out) {
       if (blk && inBlockChain(ctx.chain, e.name)) break; // döngüsel blok başvurusu (A→…→A): bir kez çizilir, geri kenar atlanır
       if (blk) {
         const pass = ctx.pass || null;
-        const start = Math.min(TESS_BUDGET, pass ? pass.left : TESS_BUDGET);
-        const budget = ctx.budget || { left: start, hit: false, clamped: false };
+        const start = ctx.budget ? 0 : pass?.whole ? pass.left : budgetShare(pass ? pass.left : TESS_LIMITS.doc, TESS_LIMITS.ref, TESS_LIMITS.rest, TESS_LIMITS.doc);
+        const budget = ctx.budget || { left: start, hit: false, seen: out.length, pts: 0 };
         const childCtx = { ...ctx, layer, color: color, lt, lw, lts, depth: ctx.depth + 1, chain: { name: e.name, up: ctx.chain }, budget };
+        const children = (ents) => { for (const be of ents) { if (!spend(budget)) break; tess(be, childCtx, out); charge(budget, out); } };
         try {
           if (e.type === 'INSERT') {
             const bp = blk.basePoint || { x: 0, y: 0 };
             const ip = e.insertionPoint;
-            const { cols, rows, clamped } = minsertGrid(e); // Ü7 O-2: dev MINSERT dizisi kırpılır (ilk satırlar çizilir)
-            if (clamped) budget.clamped = true;
+            const { cols, rows, clamped } = minsertGrid(e, pass?.full ? Infinity : undefined); // dev dizi kırpılır (ilk satırlar çizilir)
+            if (clamped) budget.hit = true;
             // görünürlük durumlu (dinamik) blok: yalnız etkin duruma ait nesneler
             let ents = blk.entities;
             if (blk._vis?.states?.length) {
               const st = blk._vis.states.find((s) => s.name === e._state) || blk._vis.states[0];
               const keep = new Set(st.idx);
               ents = blk.entities.filter((_, i) => keep.has(i));
+              budget.left -= blk.entities.length - ents.length; // elenenler de gezildi
             }
             const n = cols * rows;
             for (let k = 0; k < n; k++) {
@@ -541,17 +568,17 @@ export function tess(e, ctx, out) {
               const c = k % cols, r = (k - c) / cols;
               const local = mul(translate(ip.x, ip.y), mul(rotate(e.rotation || 0), mul(translate(c * (e.columnSpacing || 0), r * (e.rowSpacing || 0)), mul(scale(e.xScale ?? 1, e.yScale ?? 1), translate(-bp.x, -bp.y)))));
               childCtx.m = mul(mo, local);
-              for (const be of ents) { if (budget.left < 0) break; tess(be, childCtx, out); }
+              children(ents);
             }
           } else {
             childCtx.m = m;
-            for (const be of blk.entities) { if (budget.left < 0) break; tess(be, childCtx, out); }
+            children(blk.entities);
           }
         } finally {
-          if (!ctx.budget && pass) { // üst düzey başvuru bitti: harcama çizim bütçesine yazılır
+          if (!ctx.budget && pass) { // üst düzey başvuru bitti: harcama ortak bütçeye yazılır
             const used = start - Math.max(0, budget.left);
             pass.left -= used; pass.used += used;
-            if (budget.hit || budget.clamped) pass.truncated = true;
+            if (budget.hit) pass.truncated = true;
           }
         }
       } else if (e.type === 'ACAD_TABLE') {
@@ -559,7 +586,7 @@ export function tess(e, ctx, out) {
       } else if (e.type !== 'INSERT' && e.textPoint) {
         dtext(e.textPoint.x, e.textPoint.y, 2.5, e.textRotation || 0, e.text || String(+(e.measurement || 0).toFixed(2)), 'center', 'middle');
       }
-      if (e.attribs) for (const a of e.attribs) tess(a, { ...ctx, layer: ctx.layer, depth: ctx.depth }, out);
+      if (e.attribs) for (const a of e.attribs) { if (ctx.budget && !spend(ctx.budget)) break; tess(a, { ...ctx, layer: ctx.layer, depth: ctx.depth }, out); }
       break;
     }
     case 'HATCH': {

@@ -143,7 +143,12 @@ export function parseShx(input, opts = {}) {
 }
 
 /** Bir sonraki komutun bayt uzunluğu (14 koşullu komutu atlamak için) */
-function cmdLength(font, spec, i) {
+function cmdLength(font, spec, i0) {
+  let i = i0;
+  while (spec[i] === 14) i++; // ardışık 14'ler (Ü7 fuzz: özyineleme 64 KB'lık 14 dizisinde yığını taşırıyordu)
+  return i - i0 + plainLength(font, spec, i);
+}
+function plainLength(font, spec, i) {
   const b = spec[i];
   if (b === undefined) return 0;
   if (b >= 0x10) return 1;
@@ -156,7 +161,6 @@ function cmdLength(font, spec, i) {
     case 11: return 6;
     case 12: return 4;
     case 13: { let j = i + 1; while (j + 1 < spec.length && (spec[j] || spec[j + 1])) j += 3; return j + 2 - i; }
-    case 14: return 1 + cmdLength(font, spec, i + 1);
     default: return 1;
   }
 }

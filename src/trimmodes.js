@@ -5,6 +5,7 @@
 //  - Çit (fence): çite kesen her nesnenin kesilen parçası kırpılır / çite değen ucu uzatılır
 // Çizgi–çizgi, çizgi–çember ve çember–çember kesişimleri analitik çözülür; ELLIPSE/SPLINE gerçek eğri denklemi üzerinde
 // (örnekleme + ikiye bölme, eğri–eğri için Newton) çözülür; bloklar, yazılar gibi diğer nesneler çizim ilkelleriyle temsil edilir.
+import { tameAngle } from './angle.js'; // Ü7
 import { normalizeOcs } from './document.js';
 import { piecesOf, nearestOnPiece, subEntity } from './modify.js';
 import { curveOf, nearestParam, intersectCurveSegs } from './curves.js';
@@ -479,7 +480,7 @@ export function extendAt(e0, x, y, edges, force = null) {
     const ps = { x: c[0] + r * Math.cos(e.startAngle), y: c[1] + r * Math.sin(e.startAngle) };
     const pe = { x: c[0] + r * Math.cos(e.endAngle), y: c[1] + r * Math.sin(e.endAngle) };
     const atEnd = pickEnd(d2(pe), d2(ps));
-    let sw = e.endAngle - e.startAngle; while (sw <= 1e-9) sw += TAU;
+    let sw = tameAngle(e.endAngle - e.startAngle); while (sw <= 1e-9) sw += TAU;
     const delta = arcExtend(c, r, atEnd ? e.endAngle : e.startAngle, atEnd ? 1 : -1, TAU - sw, edges);
     if (delta == null) return null;
     if (atEnd) e.endAngle = norm(e.endAngle + delta); else e.startAngle = norm(e.startAngle - delta);
