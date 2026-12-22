@@ -35,7 +35,7 @@ function fileArg(argv, cwd) {
 // kullanıcıya kaydetme penceresi gösterilir.
 const TRUST_MAX = 200;
 const OPEN_EXT = /\.(dwg|dxf|vcad|pdf|lsp|dcl|scr|csv|txt|png|jpe?g|webp|bmp)$/i;
-const SAVE_EXT = /\.(dxf|vcad|svg|png|pdf|csv|lsp|scr|txt|json)$/i;
+const SAVE_EXT = /\.(dwg|dxf|vcad|svg|png|pdf|csv|lsp|scr|txt|json)$/i;
 const keyOf = (p) => plat.pathKey(p, PLATFORM);
 let trusted = null;
 const trustFile = () => path.join(app.getPath('userData'), 'trusted-paths.json');
@@ -374,11 +374,11 @@ ipcMain.handle('open-path', async (_e, p) => {
 });
 
 ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters, backup }) => {
-  let target = typeof p === 'string' && p && isTrusted(p) && SAVE_EXT.test(p) ? p : null;
+  let target = typeof p === 'string' && p && isTrusted(p) && SAVE_EXT.test(p) && savesafe.typeMatches(p, data) ? p : null; // Ü2.6: .dwg'ye yalnız DWG baytları
   if (!target) {
     // yol verilmemiş veya güvenilir değil: kullanıcı onayı (kaydetme penceresi) olmadan yazılmaz
     const safeName = typeof defaultName === 'string' ? path.basename(defaultName) : undefined;
-    const def = typeof p === 'string' && p ? path.join(path.dirname(path.resolve(p)), path.basename(p)) : plat.dialogDefaultPath(await startDir(), safeName, PLATFORM);
+    const def = typeof p === 'string' && p ? path.join(path.dirname(path.resolve(p)), (!savesafe.typeMatches(p, data) && safeName) || path.basename(p)) : plat.dialogDefaultPath(await startDir(), safeName, PLATFORM);
     const r = await dialog.showSaveDialog(win, { title: t('Kaydet'), defaultPath: def, filters: Array.isArray(filters) ? filters : undefined });
     if (r.canceled || !r.filePath) return null;
     target = r.filePath;
@@ -389,6 +389,7 @@ ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters, ba
     const g = await checkoutGuard(target, filters);
     if (!g) return null;
     target = g.target;
+    if (!savesafe.typeMatches(target, data)) throw new Error(t('Dosya türü uzantıyla uyuşmuyor: {name}. DWG verisi yalnız .dwg, diğer veriler .dwg dışında bir uzantıyla kaydedilir; hiçbir şey yazılmadı.', { name: path.basename(target) }));
     // Ü2.8: geçici dosya + fsync + yeniden adlandırma; çizimde önce .bak (ISAVEBAK, oluşturucu backup:false verebilir)
     let w = null;
     const r = vclock.guardedWrite(fs, target, ME, () => { w = savesafe.safeWrite(fs, target, typeof data === 'string' ? data : Buffer.from(data), { backup: backup !== false }); },

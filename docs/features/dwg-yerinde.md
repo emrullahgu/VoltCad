@@ -22,7 +22,14 @@ PoC raporu `docs/arastirma/2026-12-21-dwg-poc.md`.
 - `Ctrl+S` / Farklı kaydet: DWG'den açılan çizimde bu yol varsayılandır (bağlantı noktası aşağıda, §Bağlantı).
 - Sistem değişkeni `DWGINPLACE` (kullanıcı kapsamı, varsayılan `1`): `0` yerinde kaydı kapatır, her zaman yedek yazıcı kullanılır.
 - Kapatma anahtarı (geliştirici): `localStorage['voltcad.dwgInplace'] = '0'` ya da Node'da `VOLTCAD_DWG_INPLACE=0`.
-- Masaüstünde dosya özgün yoluna yazılır (`ISAVEBAK` açıksa önce `.bak` yedeği alınır, yazım atomiktir). Web'de kayıt/indirme.
+- Masaüstünde dosya, kullanıcının açtığı `.dwg` yoluna pencere açılmadan yazılır (`ISAVEBAK` açıksa önce `.bak` yedeği alınır,
+  yazım atomiktir). Sürükle-bırakla açılan çizimde yol bilinmez, dosya adı sorulur. Farklı kaydet belgeyi yeni dosyaya taşır:
+  sonraki kayıt yeni dosyaya gider, özgün dosyaya dokunulmaz. Web'de kayıt/indirme.
+- DWG ve DXF yolları ayrıdır: DWG kaydı yalnız `app.filePath`'i (ve yalnız `.dwg` ise) kullanır, DXF'in `app.savePath`'ini okumaz ve
+  değiştirmez. Ana süreç de içeriği denetler: DWG baytları yalnız `.dwg` adıyla, diğer veriler yalnız başka uzantıyla yazılır.
+- Kayıt sürerken çizim düzenlenebilir. Yazılan içerik kaydın başladığı andaki çizimdir; sonraki düzenlemeler "kaydedilmemiş" kalır,
+  kullanıcı uyarılır ve bir sonraki kayıtta yazılır. Aynı anda tek kayıt çalışır; işçi 2 dk + MB başına 6 sn içinde yanıt vermezse
+  kayıt iptal edilir.
 - Proje verisi (`ext.dwginplace.last`): son kaydın tarihi, sürümü, işlem sayıları ya da yerinde kaydın neden yapılmadığı.
 
 ## Ne yerinde kaydedilir
@@ -30,9 +37,9 @@ PoC raporu `docs/arastirma/2026-12-21-dwg-poc.md`.
 | Değişiklik | Yerinde | Not |
 |---|---|---|
 | Model uzayındaki LINE'ın uç noktaları | evet | Diğer özellikler (katman, renk…) değişmemiş olmalı |
-| Model uzayına yeni LINE | evet | Var olan katman; renk ByLayer / ByBlock / ACI; çizgi tipi, kalınlık, ölçek ByLayer; XDATA yok |
+| Model uzayına yeni LINE | evet | Var olan katman; renk ByLayer / ByBlock / ACI; çizgi tipi, kalınlık, ölçek ByLayer; XDATA ve VoltCAD verisi (tel no, kablo, oda…) yok; var olan varlıkların üstünde |
 | Model uzayındaki basit varlığın silinmesi | evet | LINE, POINT, CIRCLE, ARC, LWPOLYLINE, ELLIPSE, SPLINE, RAY, XLINE, SOLID, TRACE, 3DFACE, TEXT, MTEXT; tepkisi / uzantı sözlüğü olmayan; sahip bloğunda çizim sırası tablosu olmayan |
-| Başka her şey | hayır | Diğer türlerde değişiklik, yeni (LINE dışı) varlık, katman/blok/pafta/stil/başlık değişikliği, çizim sırası değişikliği |
+| Başka her şey | hayır | Diğer türlerde değişiklik, yeni (LINE dışı) varlık, XDATA ya da VoltCAD verisi (tel no, kesit, kablo, oda, çapraz başvuru…) değişikliği, katman/blok/pafta/stil/başlık değişikliği, çizim sırası değişikliği |
 
 "Hayır" durumunda yerinde kayıt **yapılmaz**: kullanıcı verisi sessizce kaybolmasın diye bildirim penceresi nedenleri listeler
 ve şu seçenekleri sunar: **Yedek yazıcıyla DWG (R2000) kaydet** (`DWGOUT` akışı, `docs/features/dwgwrite.md`), Ctrl+S'den
@@ -44,8 +51,11 @@ gelindiyse **DXF 2004 olarak kaydet**, ya da **Vazgeç**. Özgün dosyaya dokunu
 |---|---|---|
 | R2000 (AC1015) | değiştir / ekle / sil | `samples/example_2000.dwg` |
 | R2018 (AC1032) | değiştir / ekle / sil | `samples/example_2018.dwg` |
-| R2010 (AC1024), R2013 (AC1027) | değiştir / ekle / sil (kod düzeyinde) | **örnek dosya yok, sınanmadı** |
+| R2010 (AC1024), R2013 (AC1027) | değiştir / ekle / sil (kod düzeyinde, açık onayla) | **örnek dosya yok, sınanmadı** |
 | R13/R14, R2004 (AC1018), R2007 (AC1021) | hayır | Kullanıcıya "bu sürüm desteklenmiyor" bildirimi + yedek yazıcı |
+
+R2010 ve R2013'te varsayılan seçenek yedek yazıcıdır. Kullanıcı uyarı penceresinde "Yine de yerinde kaydet (farklı adla)" seçerse
+yerinde kayıt yapılır ve dosya adı her seferinde sorulur; özgün dosyanın üzerine sessizce yazılmaz.
 
 Desteklenmeyen sürümde bildirim dosya sürümünü, nedenini ve desteklenen sürümleri gösterir.
 
@@ -60,14 +70,15 @@ düşülür (hasarlı DWG yazılmaz):
    kadar farklı; kaynaktaki varlık tutamaçları (silinenler hariç) duruyor; düzenlenmeyen varlıkların dökümü aynı; değiştirilen
    ve eklenen LINE uç noktaları doğru.
 
-LibreDWG yüklenemezse yazım yapılmaz.
+Eklenen LINE'ın katmanı ve rengi, değiştirilen LINE'ın uç nokta dışındaki alanları da karşılaştırılır. LibreDWG yüklenemezse ya da
+varlık dökümünü çıkaramazsa yazım yapılmaz. Eklemede AuxHeader'daki `$HANDSEED` kopyası bulunamazsa yazım yapılmaz.
 
 ## Mimari
 
 | Dosya | Görev |
 |---|---|
 | `src/dwg/inplace/source.js` | Açılışta özgün baytların kopyası (yalnız desteklenen sürümler, ≤ 128 MB) ve sürüm desteği |
-| `src/dwg/inplace/plan.js` | Açılış anlık görüntüsü (tutamaç + içerik özeti) ve kayıt planı: VoltCAD değişiklikleri → DWG işlemleri |
+| `src/dwg/inplace/plan.js` | Açılış anlık görüntüsü (tutamaç + kayıpsız içerik imzası) ve kayıt planı: VoltCAD değişiklikleri → DWG işlemleri |
 | `src/dwg/inplace/save.js` | Üretim girişi `saveInplace(src, ops, {lib})`: hep-ya-hiç uygula → yaz → iki aşamalı doğrulama |
 | `src/dwg/inplace/verify.js` | Kap denetimi ve LibreDWG denetimi |
 | `src/dwg/inplace/r2000file.js`, `edit.js` | R2000 kabı ve nesne düzenleme (PoC'den) |
@@ -79,6 +90,10 @@ LibreDWG yüklenemezse yazım yapılmaz.
 | `src/dwgwriter.worker.js` | `inplace` iletisi: yerinde yazım + doğrulama işçide (arayüz kilitlenmez) |
 | `src/parsecore.js` | DWG açılışında `db.dwgSource` (özgün baytlar) |
 
+İçerik imzası tam duyarlıklı sayıları, `xdata`, `_pass` ve `_` önekli bütün alanları (`_wire`, `_wno`, `_room`…) ve eklentilerin
+`registerXdataField` ile bildirdiği alanları kapsar. Yalnız `plan.js` `TRANSIENT` listesindeki geçici alanlar atlanır. Nesneye yeni bir
+önbellek alanı ekleyen kod bu listeyi güncellemezse sonuç gereksiz bir ret olur, veri kaybı olmaz.
+
 R2010+ ekleme/silmenin ayrıntıları:
 
 - Tutamaç ayırma: yeni tutamaç `$HANDSEED`'den alınır; `$HANDSEED` (AcDb:Header ana akışı) ve AuxHeader kopyası (R2018'de
@@ -87,6 +102,8 @@ R2010+ ekleme/silmenin ayrıntıları:
   sonrası ENDBLK nesnesi olmalıdır; değilse düzen tanınmamış sayılır ve işlem reddedilir.
 - Yeni LINE kaydı AutoCAD'in varsayılanlarıyla kodlanır. Kodlayıcı kapısı: dosyadaki sade bir LINE önce aynı kodlayıcıyla bayt
   bayt yeniden üretilmelidir (örnek dosyadaki 5 sade LINE'ın 5'i birebir).
+- Blok dizini dosya başına bir kez kurulur; sahiplik listesi değişiklikleri toplanıp blok başına tek yazımda uygulanır (süre işlem
+  sayısı × nesne sayısı ile büyümez).
 - Nesne haritası (AcDb:Handles) yeniden üretilir; eklenen kayıtlar nesne bölümünün sonuna yazılır.
 
 ## Bağlantı (komut satırı oturumu için)

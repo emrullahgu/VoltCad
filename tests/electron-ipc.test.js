@@ -56,6 +56,23 @@ test('save-file: güvenilmeyen yola pencere açmadan yazılmaz; open-path yalnı
   chosen = null;
   assert.equal(await handlers['save-file']({}, { path: exe, data: 'x' }), null);
   assert.equal(fs.existsSync(exe), false);
+  // 5b) Ü2.6: güvenilir .dwg'ye DWG baytları penceresiz yazılır (.bak ile); DXF metni .dwg'nin, DWG baytları .dxf'in üzerine yazılmaz
+  const dwg = path.join(tmp, 'pano.dwg'), D1 = new Uint8Array([...Buffer.from('AC1032'), 0, 1]), D2 = new Uint8Array([...Buffer.from('AC1032'), 0, 2]);
+  fs.writeFileSync(dwg, D1);
+  let n = calls.save.length;
+  assert.equal(await handlers['save-file']({}, { path: dwg, data: D2 }), null, 'güvenilmeyen .dwg: pencere (iptal)');
+  assert.equal(calls.save.length, n + 1); assert.deepEqual([...fs.readFileSync(dwg)], [...D1]);
+  opened = dwg; await handlers['open-file']({}, null);
+  assert.equal(await handlers['save-file']({}, { path: dwg, data: D2 }), dwg); assert.equal(calls.save.length, n + 1);
+  assert.deepEqual([...fs.readFileSync(dwg)], [...D2]); assert.deepEqual([...fs.readFileSync(path.join(tmp, 'pano.bak'))], [...D1]);
+  n = calls.save.length;
+  assert.equal(await handlers['save-file']({}, { path: dwg, defaultName: 'pano_rev.dxf', data: '0\nSECTION' }), null); // pencere açılır, önerilen ad .dwg değildir
+  assert.equal(calls.save.length, n + 1); assert.equal(path.basename(calls.save.at(-1).defaultPath), 'pano_rev.dxf');
+  chosen = dwg; await assert.rejects(handlers['save-file']({}, { path: dwg, data: '0\nSECTION' }), /pano\.dwg/);
+  assert.deepEqual([...fs.readFileSync(dwg)], [...D2]);
+  chosen = null; assert.equal(await handlers['save-file']({}, { path: mine, defaultName: 'proje.dwg', data: D2 }), null);
+  chosen = mine; await assert.rejects(handlers['save-file']({}, { data: D2 }), /proje\.dxf/);
+  assert.equal(fs.readFileSync(mine, 'utf8'), 'B');
   // 6) pencerede seçilen yeni yol yazılır ve güvenilir olur
   chosen = path.join(tmp, 'yeni.vcad');
   assert.equal(await handlers['save-file']({}, { defaultName: '../../yeni.vcad', data: '{}' }), chosen);

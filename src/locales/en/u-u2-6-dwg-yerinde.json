@@ -102,5 +102,21 @@
   "{n} nesne işlemi yerinde kaydedilecek": {
     "one": "{n} object operation will be saved in place",
     "other": "{n} object operations will be saved in place"
-  }
+  },
+  "çizimde tutamaçsız ya da aynı tutamaçlı varlıklar var; DWG nesneleriyle güvenle eşlenemiyor": "the drawing has entities without a handle or with duplicate handles; they cannot be matched safely to DWG objects",
+  "AuxHeader içindeki $HANDSEED kopyası bulunamadı; ekleme yapılamaz": "The $HANDSEED copy in AuxHeader was not found; nothing can be added",
+  "LibreDWG varlık dökümü alınamadı; doğrulama yapılamaz: {msg}": "LibreDWG could not list the entities; verification is not possible: {msg}",
+  "Eklenen {h} beklenen katmanda değil: {got} (beklenen {exp})": "Added {h} is not on the expected layer: {got} (expected {exp})",
+  "Eklenen {h} beklenen renkte değil: {got} (beklenen {exp})": "Added {h} does not have the expected colour: {got} (expected {exp})",
+  "Değiştirilen {h} varlığının uç noktaları dışındaki verisi de değişti": "Data other than the end points of modified entity {h} also changed",
+  "DWG işçisi süresi içinde yanıt vermedi": "The DWG worker did not respond in time",
+  "Önceki DWG kaydı sürüyor; bitince yeniden kaydedin": "The previous DWG save is still running; save again when it finishes",
+  "DWG kaydedilemedi: {msg}": "DWG could not be saved: {msg}",
+  "{label} için yerinde kayıt denenmedi": "In-place saving is untested for {label}",
+  "Yerinde yazıcı {label} ({version}) biçiminde gerçek bir dosyayla sınanmadı; sonuç yalnız otomatik denetimlerden geçer. Yerinde kaydı seçerseniz dosya adı sorulur; özgün dosyanın üzerine yazmayın.": "The in-place writer has not been tested with a real {label} ({version}) file; the result only passes the automatic checks. If you choose in-place saving you will be asked for a file name; do not overwrite the original file.",
+  "Yine de yerinde kaydet (farklı adla)…": "Save in place anyway (under another name)…",
+  "Kayıt sırasında başka bir çizim açıldı; DWG yazılmadı": "Another drawing was opened during the save; the DWG was not written",
+  "dosya adı .dwg ile bitmeli: {path}": "the file name must end with .dwg: {path}",
+  "Kayıt sürerken yapılan değişiklikler dosyada YOK; yeniden kaydedin.": "Changes made while saving are NOT in the file; save again.",
+  "Dosya türü uzantıyla uyuşmuyor: {name}. DWG verisi yalnız .dwg, diğer veriler .dwg dışında bir uzantıyla kaydedilir; hiçbir şey yazılmadı.": "The file type does not match the extension: {name}. DWG data can only be saved as .dwg and other data only with a different extension; nothing was written."
 }
