@@ -218,7 +218,7 @@ test('MATCHPROP: tarama deseni/ölçek/açı ve ölçü özellikleri derin kopya
   const off = defaultMatchSettings(); off.dim = false; off.hatch = false;
   assert.equal(matchProps(ds, dd, off).e._dimTxt, 2.5);
   assert.equal(matchProps(hs, hd, off).e.patternName, 'SOLID');
-  assert.equal(MATCH_PROPS.length, 9);
+  assert.equal(MATCH_PROPS.length, 16); // Ü3.6: AutoCAD'in temel + özel grupları
   assert.equal(settingsSummary(Object.fromEntries(MATCH_PROPS.map((p) => [p.key, false]))), 'hiçbiri');
 });
 

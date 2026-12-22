@@ -5,6 +5,7 @@ import { CAD_SANS } from './fontstack.js';
 import { isSecondaryClick, classifyWheel } from './platform.js';
 import { divideMeasure, lengthenEntity, alignMatrix, reverseEntity, donut, entityInfo } from './modify2.js';
 import { filletCurves, trimEntity, extendEntity, offsetEntity, filletLines, chamferLines, cornerPolyline, explodeEntity, breakEntity, joinEntities, overkillIds, purgeInfo } from './modify.js';
+import { currentProps } from './props/common.js'; // Ü3.6
 import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS, DYNAMIC_SYMBOLS, ensureDynamicSymbol } from './symbols.js';
 import { CONSTRAINT_GLYPH, glyphAnchor } from './constraints.js';
 import { transformEntity } from './document.js';
@@ -101,7 +102,7 @@ export const COMMANDS = {
 };
 
 // switch (Editor.run) içinde doğrudan işlenen iç komut adları
-const BUILTIN_RUN = new Set(['undo', 'redo', 'zoomext', 'erase', 'explode', 'array', 'insert', 'plot', 'panel', 'boq', 'circuit', 'elreport', 'titleblock', 'image', 'dimstyle', 'cshow', 'dynblock', 'view3d', 'layoutnew', 'table', 'xattach', 'aliasedit', 'reverse', 'list', 'qselect', 'laymrg', 'join', 'overkill', 'purge', 'draworder']);
+const BUILTIN_RUN = new Set(['undo', 'redo', 'zoomext', 'erase', 'explode', 'array', 'insert', 'plot', 'panel', 'boq', 'circuit', 'elreport', 'titleblock', 'image', 'dimstyle', 'cshow', 'dynblock', 'view3d', 'layoutnew', 'table', 'xattach', 'aliasedit', 'reverse', 'list', 'join', 'overkill', 'purge', 'draworder']);
 
 /** İç komut adı tanınıyor mu (yerleşik, araç, eklenti eylemi/aracı, kısıtlama, sembol) */
 export function isKnownCommand(name) {
@@ -910,8 +911,6 @@ export class Editor {
         app.showText?.(t('LIST — nesne bilgisi'), lines.join('\n')) ?? app.message(lines.join(' | '));
         return;
       }
-      case 'qselect': app.qselectDialog?.(); return;
-      case 'laymrg': app.layerMergeDialog?.(); return;
       case 'join': {
         const ids = [...this.sel].filter((id) => ['LINE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D'].includes(this.doc.items.get(id)?.e.type));
         if (ids.length < 2) { app.message(t('Birleştirmek için en az iki çizgi/yay/polyline seçin'), true); return; }
@@ -1205,7 +1204,7 @@ export class Editor {
   newEntityProps() {
     const L = this.currentLayer;
     if (!this.doc.layers.has(L)) this.doc.addLayer(L);
-    return { layer: L, colorIndex: this.currentColor, lineType: '', isVisible: true };
+    return { layer: L, colorIndex: this.currentColor, lineType: '', isVisible: true, ...currentProps(this.app.doc || this.doc) }; // Ü3.6: CELTYPE, CELTSCALE, CELWEIGHT, CETRANSPARENCY
   }
 
   /** Geçerli ölçü stili (DIMSTYLE) — yeni ölçülere uygulanır */

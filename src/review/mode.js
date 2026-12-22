@@ -47,7 +47,9 @@ export const REVIEW_ALLOW = Object.freeze([
   'vcversion', 'shortcuts', 'helpsearch', 'privacy', 'language', 'perfworkerinfo', 'pwastatus', 'pwainstall', 'pwaupdate',
   'options', // Ü1.9: OPTIONS — kullanıcı tercihleri (sağ tık özelleştirme; belgeyi değiştirmez)
   // Ü1.3 cmdwrap.js: paneller, gezinme, hesap (belgeyi değiştirmez; panelde yapılan değişiklik commit korumasına takılır)
-  'layer', 'properties', 'pancl', 'redraw', 'cal', 'quickcalc', 'fileopen',
+  'layer', 'properties', 'propertiesclose', 'pancl', 'redraw', 'cal', 'quickcalc', 'fileopen',
+  // Ü3.6: seçim komutları (yalnız seçim kümesi değişir)
+  'selectsimilar', 'selectsimilarpick',
   // bu birim (VCREVIEW değişken adı yazılarak da moddan çıkılabilsin: VCREVIEW → 0)
   'reviewmode', 'sv_vcreview',
 ]);
@@ -277,6 +279,9 @@ export const REVIEW_DENY = Object.freeze([
   'vfdload', 'vfdloadcsv',
   // cmdwrap.js (Ü1.3): katman komut satırı, birimler, dosya yazma/kapatma, blok merkezi (ekleme), UNDEFINE/REDEFINE/REINIT
   'layercl', 'units', 'unitscl', 'filenew', 'qsave', 'saveas', 'fileclose', 'adcenter', 'undefine', 'redefine', 'reinit',
+  // laytools.js (Ü3.6): katman tablosu ve nesne katmanı değişir
+  'laymcur', 'layiso', 'layuniso', 'layoff', 'layfrz', 'laylck', 'layulk', 'layon', 'laythw', 'laymch', 'laycur', 'laydel',
+  'laywalk', 'laywalkpick',
   // xref.js
   'xrefpalette', 'xrefreload', 'xrefunload', 'xrefdetach', 'xrefbind', 'xrefcmd', 'xclip',
   // eklenti eylem/araçları (takma adsız)
