@@ -191,3 +191,42 @@ export function toggleTrack(tracks, pt) {
   const all = [...list, pt], perm = all.filter((q) => !q.tmp);
   return all.filter((q) => q.tmp || perm.indexOf(q) >= perm.length - MAX_TRACKS);
 }
+
+// ---------------------------------------------------------------- komut seçenekleri (SNAP / GRID / ORTHO)
+const fold = (s) => String(s ?? '').trim().toLocaleUpperCase('tr-TR').replace(/Ç/g, 'C').replace(/Ğ/g, 'G').replace(/[İI]/g, 'I').replace(/Ö/g, 'O').replace(/Ş/g, 'S').replace(/Ü/g, 'U').replace(/^_/, '');
+/** ON/OFF ve Türkçe karşılıkları (AÇ/KAPAT); tanınmazsa null */
+export function parseOnOff(s) {
+  const k = fold(s);
+  if (['ON', 'AC', 'ACIK', '1'].includes(k)) return true;
+  if (['OFF', 'KAPAT', 'KAPALI', 'KAP', 'K', '0'].includes(k)) return false;
+  return null;
+}
+/**
+ * SNAP / GRID istemi yanıtı: {kind: 'on'|'off'|'spacing'|'aspect'|'type'|'snap'|'unsupported'|'bad', value?, times?}
+ * GRID'de "2X" yakalama aralığının katıdır (times). Türkçe: AÇ, KAPAT, ENBOY (E), TÜR (T), YAKALAMA (Y).
+ */
+export function parseSnapGridOpt(s, cmd = 'SNAP') {
+  const raw = String(s ?? '').trim();
+  const oo = parseOnOff(raw);
+  if (oo != null && !/^[01]$/.test(raw)) return { kind: oo ? 'on' : 'off' };
+  const m = raw.replace(',', '.').match(/^(\d+(?:\.\d*)?|\.\d+)\s*(X)?$/i);
+  if (m) {
+    const v = +m[1];
+    if (m[2]) return cmd === 'GRID' && v >= 0 ? { kind: 'spacing', times: v } : { kind: 'bad' };
+    return cmd === 'GRID' ? (v >= 0 ? { kind: 'spacing', value: v } : { kind: 'bad' }) : v > 0 ? { kind: 'spacing', value: v } : { kind: 'bad' };
+  }
+  const k = fold(raw);
+  if (['A', 'ASPECT', 'E', 'ENBOY', 'EN-BOY'].includes(k)) return { kind: 'aspect' };
+  if (cmd === 'SNAP' && ['T', 'TYPE', 'TUR'].includes(k)) return { kind: 'type' };
+  if (cmd === 'GRID' && ['S', 'SNAP', 'Y', 'YAKALAMA'].includes(k)) return { kind: 'snap' };
+  if (cmd === 'SNAP' && ['S', 'STYLE', 'STIL', 'L', 'LEGACY', 'ESKI'].includes(k)) return { kind: 'unsupported' };
+  if (cmd === 'GRID' && ['M', 'MAJOR', 'ANA', 'D', 'ADAPTIVE', 'UYARLAMALI', 'L', 'LIMITS', 'SINIRLAR', 'F', 'FOLLOW', 'IZLE'].includes(k)) return { kind: 'unsupported' };
+  return { kind: 'bad' };
+}
+/** SNAP Tür seçeneği: Polar (P/KUTUPSAL) → 1, Grid (G/IZGARA) → 0, tanınmazsa null */
+export function parseSnapType(s) {
+  const k = fold(s);
+  if (['P', 'POLAR', 'KUTUPSAL', 'PS', 'POLARSNAP'].includes(k)) return 1;
+  if (['G', 'GRID', 'I', 'IZGARA', 'R', 'RECTANGULAR', 'DIKDORTGEN'].includes(k)) return 0;
+  return null;
+}

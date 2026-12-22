@@ -11,6 +11,8 @@ import * as S from '../snaps.js';
 import { isSnapMenuClick } from '../platform.js';
 import { GRIP_MODE_NAMES, nextGripMode, gripModeOf, gripModeMatrix, stretchGripEntity } from '../gripedit.js';
 import { t, tn } from '../i18n.js';
+import { SYSVARS } from '../sysvars.js';
+import { POLAR_INCS, POLARMODE_BITS, parseAddAng, formatAddAng, MAX_ADDANG } from '../tracking.js'; // Ü1.8
 
 // ---------------- Kayıtlar (DOM'suz) ----------------
 registerCommand(['OSNAP', 'OS', 'DDOSNAP', 'NESNEYAKALAMA', 'YAKALAMA'], 'osnapdlg');
@@ -90,6 +92,7 @@ function init() {
   const prevDraft = H.app.onDraftingChange;
   H.app.onDraftingChange = (...a) => { prevDraft?.(...a); savePrefs(ed); };
   ed.inputHook = (s) => inputHook(ed, s);
+  H.app.openDraftingSettings = (tab) => openSettings(tab); // Ü1.8: durum düğmesi sağ tık menüsü
   ed.onGripClick = (g) => startGripMode(H, g);
   // durum çubuğu + ertelenmiş noktanın canlı çözümü
   const prevCur = H.app.onCursor;
@@ -486,7 +489,8 @@ const AIDS = {
   otrack: { get: (H) => !!H.editor.otrack, set: (H, v) => { H.editor.otrack = v; } },
   polar: { get: (H) => !!H.editor.polar, set: (H, v) => { H.editor.polar = v; if (v) H.editor.ortho = false; } },
   dyn: { get: (H) => !!H.editor.dyn, set: (H, v) => { H.editor.dyn = v; } },
-  grid: { get: (H) => !!H.renderer?.showGrid, set: (H, v) => { if (H.renderer) { H.renderer.showGrid = v; H.renderer.request?.(); } H.editor.gridSnap = v; } },
+  grid: { get: (H) => !!H.renderer?.showGrid, set: (H, v) => { if (H.renderer) { H.renderer.showGrid = v; H.renderer.request?.(); } } }, // Ü1.8: F7 yalnız görüntü
+  snap: { get: (H) => !!H.editor.snapMode, set: (H, v) => { H.editor.snapMode = v; } }, // Ü1.8: F9
 };
 function setAid(H, k, v) {
   const a = AIDS[k];
@@ -499,7 +503,6 @@ function setOsnapOn(H, v) { setAid(H, 'osnap', v); }
 
 // AutoCAD DSETTINGS › Nesne Yakalama sekmesindeki iki sütun
 const OSNAP_COLS = [['end', 'mid', 'center', 'gcen', 'node', 'quad', 'int', 'ext'], ['ins', 'per', 'tan', 'nea', 'app', 'par']];
-const POLAR_INCS = [5, 10, 15, 18, 22.5, 30, 45, 90];
 const DS_TABS = [['snap', t('Yakalama ve Izgara')], ['polar', t('Kutupsal İzleme')], ['osnap', t('Nesne Yakalama')], ['dyn', t('Dinamik Giriş')], ['autosnap', t('AutoSnap')]];
 
 /** DSETTINGS penceresi (AutoCAD sekmeleri) — tab: açılacak sekme (yoksa son kullanılan) */
@@ -510,12 +513,37 @@ function openSettings(tab) {
   const cur = DS_TABS.some(([k]) => k === tab) ? tab : DS_TABS.some(([k]) => k === st.tab) ? st.tab : 'osnap';
   H.openDlg((f, resolve, close) => {
     const cb = (checked, label, title) => { const i = h('input', { type: 'checkbox', checked: !!checked }); return [i, h('label', { class: 'vc-osn-on', title: title || '' }, i, label)]; };
-    // --- Yakalama ve Izgara
-    const [gridOn, gridRow] = cb(AIDS.grid.get(H), t('Izgara açık (F7)'));
-    // --- Kutupsal izleme
+    const numIn = (v, title) => h('input', { type: 'text', inputmode: 'decimal', size: '8', value: String(+(+v).toFixed(6)).replace('.', ','), title: title || '' });
+    const radio = (name, checked, label, title) => { const i = h('input', { type: 'radio', name, checked: !!checked }); return [i, h('label', { class: 'vc-osn-on', title: title || '' }, i, label)]; };
+    // --- Yakalama ve Izgara (Ü1.8: F9 yakalama F7 ızgara görüntüsünden ayrı)
+    const [gridOn, gridRow] = cb(AIDS.grid.get(H), t('Izgara açık (F7)'), 'GRIDMODE');
+    const [snapOn, snapRow] = cb(AIDS.snap.get(H), t('Yakalama açık (F9)'), 'SNAPMODE');
+    const su = ed.snapUnit || [10, 10], gu = H.renderer?.gridUnit || [10, 10];
+    const snapX = numIn(su[0], 'SNAPUNIT X'), snapY = numIn(su[1], 'SNAPUNIT Y');
+    const gridX = numIn(gu[0], 'GRIDUNIT X'), gridY = numIn(gu[1], 'GRIDUNIT Y');
+    const pdist = numIn(ed.polarDist || 0, 'POLARDIST');
+    const [, stGridRow] = radio('vc-snaptype', ed.snapType !== 1, t('Izgara yakalaması (dikdörtgen)'), 'SNAPTYPE 0');
+    const [stPolar, stPolarRow] = radio('vc-snaptype', ed.snapType === 1, t('Polar yakalama (PolarSnap)'), 'SNAPTYPE 1');
+    // --- Kutupsal izleme (Ü1.8: POLARANG listesi/yazma, POLARADDANG, POLARMODE)
     const [polarOn, polarRow] = cb(AIDS.polar.get(H), t('Kutupsal izleme açık (F10)'));
     const inc = ed.polarInc || 90;
-    const incSel = h('select', {}, ...[...new Set([...POLAR_INCS, inc])].sort((a, b) => a - b).map((v) => h('option', { value: String(v), selected: v === inc }, `${v}°`)));
+    const incSel = h('input', { type: 'text', inputmode: 'decimal', size: '6', list: 'vc-polar-incs', value: String(inc).replace('.', ','), title: 'POLARANG' });
+    const incList = h('datalist', { id: 'vc-polar-incs' }, ...POLAR_INCS.map((v) => h('option', { value: String(v).replace('.', ',') })));
+    const pm = ed.polarMode | 0;
+    const [addOn, addRow] = cb(pm & POLARMODE_BITS.ADDANG, t('Ek açılar'), 'POLARMODE 4');
+    const addSel = h('select', { size: '5', class: 'vc-ds-addang' }, ...(ed.polarAdd || []).map((a) => h('option', { value: String(a) }, `${String(a).replace('.', ',')}°`)));
+    const addNew = numIn('', t('Ek açı (derece)')); addNew.value = '';
+    const addAng = () => {
+      let list;
+      try { list = parseAddAng([...[...addSel.options].map((o) => +o.value), addNew.value]); } catch { H.toast(t('POLARADDANG: ";" ile ayrılmış en çok 10 açı (derece)'), true); return; }
+      addSel.replaceChildren(...list.map((a) => h('option', { value: String(a) }, `${String(a).replace('.', ',')}°`)));
+      addNew.value = ''; addOn.checked = true;
+    };
+    const [, otOrthoRow] = radio('vc-otrack', !(pm & POLARMODE_BITS.OTRACK_POLAR), t('Yalnız dik izleme'), 'POLARMODE 2 = 0');
+    const [otPolar, otPolarRow] = radio('vc-otrack', pm & POLARMODE_BITS.OTRACK_POLAR, t('Tüm polar açı ayarlarıyla izle'), 'POLARMODE 2');
+    const [, amAbsRow] = radio('vc-polarmeas', !(pm & POLARMODE_BITS.RELATIVE), t('Mutlak'), 'POLARMODE 1 = 0');
+    const [amRel, amRelRow] = radio('vc-polarmeas', pm & POLARMODE_BITS.RELATIVE, t('Son parçaya göre'), 'POLARMODE 1');
+    const [shAcq, shAcqRow] = cb(pm & POLARMODE_BITS.SHIFT_ACQUIRE, t('İz noktasını Shift ile edin'), 'POLARMODE 8');
     // --- Nesne yakalama
     const [osOn, osRow] = cb(AIDS.osnap.get(H), t('Nesne yakalama açık (F3)'));
     const [otOn, otRow] = cb(AIDS.otrack.get(H), t('Nesne yakalama izleme açık (F11)'));
@@ -540,8 +568,25 @@ function openSettings(tab) {
     const ms = h('input', { type: 'range', min: '1', max: '20', step: '1', value: String(st.msize), oninput: () => { msOut.value = ms.value; } });
     const ap = h('input', { type: 'range', min: '1', max: '50', step: '1', value: String(ed.aperture ?? 10), oninput: () => { apOut.value = ap.value; } });
     const panes = {
-      snap: h('div', {}, gridRow, h('p', { class: 'muted' }, t('Izgara yakalaması ızgara açıkken çalışır. Ayrı yakalama (F9, SNAP) ve kutupsal yakalama sonraki sürümde.'))),
-      polar: h('div', {}, polarRow, h('label', { class: 'vc-osn-row' }, t('Artım açısı (POLARANG)'), incSel), h('p', { class: 'muted' }, t('Kutupsal izleme açılınca dik mod (F8) kapanır.'))),
+      snap: h('div', {}, h('div', { class: 'vc-osn-two' }, snapRow, gridRow),
+        h('div', { class: 'vc-osn-two' },
+          h('fieldset', {}, h('legend', {}, t('Yakalama aralığı')),
+            h('label', { class: 'vc-osn-row' }, t('X aralığı'), snapX), h('label', { class: 'vc-osn-row' }, t('Y aralığı'), snapY)),
+          h('fieldset', {}, h('legend', {}, t('Izgara aralığı')),
+            h('label', { class: 'vc-osn-row' }, t('X aralığı'), gridX), h('label', { class: 'vc-osn-row' }, t('Y aralığı'), gridY))),
+        h('fieldset', {}, h('legend', {}, t('Yakalama türü')), stGridRow, stPolarRow,
+          h('label', { class: 'vc-osn-row' }, t('Polar uzaklık (POLARDIST; 0: X aralığı)'), pdist)),
+        h('p', { class: 'muted' }, t('F7 yalnız ızgarayı gösterir; imleci ızgaraya ya da polar adımlarına F9 yakalaması kenetler. Izgara aralığı 0 ise yakalama aralığı kullanılır.'))),
+      polar: h('div', {}, polarRow, incList,
+        h('label', { class: 'vc-osn-row' }, t('Artım açısı (POLARANG)'), incSel),
+        h('div', { class: 'vc-osn-row' }, addRow, addSel,
+          h('div', {}, addNew,
+            h('button', { class: 'btn', type: 'button', onclick: addAng }, t('Yeni')),
+            h('button', { class: 'btn', type: 'button', onclick: () => { addSel.selectedOptions[0]?.remove(); } }, t('Sil')))),
+        h('div', { class: 'vc-osn-two' },
+          h('fieldset', {}, h('legend', {}, t('Nesne yakalama izleme ayarları')), otOrthoRow, otPolarRow, shAcqRow),
+          h('fieldset', {}, h('legend', {}, t('Polar açı ölçümü')), amAbsRow, amRelRow)),
+        h('p', { class: 'muted' }, t('Kutupsal izleme açılınca dik mod (F8) kapanır; Shift basılıyken dik mod geçici olarak tersine döner. Ek açılar artım katı değildir, yalnız kendileri izlenir (en çok {n}).', { n: MAX_ADDANG }))),
       osnap: h('div', {}, h('div', { class: 'vc-osn-two' }, osRow, otRow), grid,
         h('div', { class: 'actions vc-osn-sel' },
           h('button', { class: 'btn', type: 'button', onclick: () => setAll(() => true) }, t('Tümünü seç')),
@@ -565,9 +610,21 @@ function openSettings(tab) {
       let m = 0;
       for (const k of S.SNAP_KINDS) if (boxes[k].checked) m |= S.OSMODE_BITS[k];
       ed.osmode = m;
+      // Ü1.8: değerler sistem değişkenleriyle doğrulanır (geçersiz değerde pencere açık kalır)
+      const ctx = { editor: ed, app: H.app, doc: ed.doc };
+      const sv = (n, v) => SYSVARS.set(n, v, { ctx, source: 'dsettings' });
+      try {
+        sv('POLARANG', incSel.value);
+        sv('POLARADDANG', formatAddAng([...addSel.options].map((o) => +o.value)));
+        sv('POLARMODE', (amRel.checked ? POLARMODE_BITS.RELATIVE : 0) | (otPolar.checked ? POLARMODE_BITS.OTRACK_POLAR : 0) | (addOn.checked ? POLARMODE_BITS.ADDANG : 0) | (shAcq.checked ? POLARMODE_BITS.SHIFT_ACQUIRE : 0));
+        sv('SNAPUNIT', `${snapX.value.replace(',', '.')},${snapY.value.replace(',', '.')}`);
+        sv('GRIDUNIT', `${gridX.value.replace(',', '.')},${gridY.value.replace(',', '.')}`);
+        sv('POLARDIST', pdist.value);
+        sv('SNAPTYPE', stPolar.checked ? 1 : 0);
+      } catch (err) { H.toast(err.message, true); return; }
       setAid(H, 'osnap', osOn.checked); setAid(H, 'otrack', otOn.checked); setAid(H, 'grid', gridOn.checked); setAid(H, 'dyn', dynOn.checked);
+      setAid(H, 'snap', snapOn.checked);
       setAid(H, 'polar', polarOn.checked);
-      ed.polarInc = +incSel.value || 90;
       ed.autosnapBits = (mk.checked ? 1 : 0) | (tp.checked ? 2 : 0) | (mg.checked ? 4 : 0) | ((ed.autosnapBits ?? 39) & 32);
       ed.apbox = ab.checked;
       ed.aperture = clampInt(ap.value, 1, 50, 10);

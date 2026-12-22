@@ -541,7 +541,7 @@ export const RESERVED_SHORTCUTS = {
   'Ctrl+Z': t('Geri al'), 'Ctrl+Shift+Z': t('Yinele'), 'Ctrl+Y': t('Yinele'), 'Ctrl+Shift+Y': t('Yinele'), 'Ctrl+A': t('Tümünü seç'), 'Ctrl+Shift+A': t('Grup seçimi aç/kapat (PICKSTYLE)'), 'Ctrl+F': t('Yazı bul'), 'Ctrl+Shift+F': t('Yazı bul'),
   Esc: t('İptal'), Del: t('Seçimi sil'), Backspace: t('Seçimi sil'), Enter: t('Komutu bitir / yinele'), Space: t('Enter · Boşluk+sürükle: kaydır'), Tab: t('Otomatik tamamlama'),
   Up: t('Komut geçmişi'), Down: t('Komut geçmişi'),
-  F3: t('Nesne yakalama (OSNAP)'), F7: t('Izgara'), F8: 'ORTHO', F10: 'POLAR', F11: 'OTRACK', F12: t('Dinamik giriş (DYN)'),
+  F3: t('Nesne yakalama (OSNAP)'), F7: t('Izgara'), F8: 'ORTHO', F9: 'SNAP', F10: 'POLAR', F11: 'OTRACK', F12: t('Dinamik giriş (DYN)'),
 };
 /** Tarayıcı / işletim sistemi ve metin düzenleme kısayolları — sayfa tarafından güvenle ele geçirilemez veya beklenen davranışı bozar */
 export const SYSTEM_SHORTCUTS = {

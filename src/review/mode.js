@@ -38,6 +38,7 @@ export const REVIEW_ALLOW = Object.freeze([
   'compare', 'comparecl', 'compareclose', 'compareexport',
   // nesne yakalama (ölçümde gerekli; kullanıcı tercihi)
   'osnapdlg', 'osnapcmd', 'dsettingsdlg', // Ü1.7: DSETTINGS çizim yardımcısı ayarı (belgeyi değiştirmez)
+  'snapcmd', 'gridcmd', 'orthocmd', // Ü1.8: SNAP / GRID / ORTHO — imleç yardımcısı (geometriye dokunmaz)
   // uygulama (belge dışı)
   'vcversion', 'shortcuts', 'helpsearch', 'privacy', 'language', 'perfworkerinfo', 'pwastatus', 'pwainstall', 'pwaupdate',
   // bu birim (VCREVIEW değişken adı yazılarak da moddan çıkılabilsin: VCREVIEW → 0)
