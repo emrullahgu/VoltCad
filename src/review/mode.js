@@ -326,6 +326,7 @@ export const REVIEW_DENY = Object.freeze([
   'laywalk', 'laywalkpick',
   // xref.js
   'xrefpalette', 'xrefreload', 'xrefunload', 'xrefdetach', 'xrefbind', 'xrefcmd', 'xclip',
+  'imageclip', 'imageadjust', 'imageattachref', 'imagerefplace', // Ü2.4: images.js
   // plotstyles.js (Ü4.4: çizimin etkin çizim stili tablosu ve katman stilleri belge ayarıdır)
   'plotStylesManager',
   // eklenti eylem/araçları (takma adsız)

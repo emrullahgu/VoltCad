@@ -341,11 +341,14 @@ const DIMENSION = [
 ];
 const px = (v) => (v ? Math.hypot(v.x, v.y) : NaN);
 const IMAGE = [
-  { key: 'iname', cat: 'misc', label: t('Dosya'), kind: 'text', get: (e) => e._name || '' },
+  { key: 'iname', cat: 'misc', label: t('Dosya'), kind: 'text', get: (e) => e._name || e._idef?.path || '' },
   { key: 'iwidth', cat: 'geometry', label: t('Genişlik'), kind: 'num', unit: 'L', get: (e) => px(e.uPixel) * (e.imageSize?.x || 0) },
   { key: 'iheight', cat: 'geometry', label: t('Yükseklik'), kind: 'num', unit: 'L', get: (e) => px(e.vPixel) * (e.imageSize?.y || 0) },
   { key: 'ipx', cat: 'geometry', label: t('Boyut (px)'), kind: 'text', q: false, get: (e) => `${e.imageSize?.x ?? 0} × ${e.imageSize?.y ?? 0}` },
   { key: 'iopacity', cat: 'misc', label: t('Soldurma (%)'), kind: 'num', q: false, get: (e) => (e._src ? Math.round((1 - (e._opacity ?? 0.6)) * 100) : NaN), set: (e, v) => { e._opacity = 1 - v / 100; }, valid: (v, e) => !!e._src && v >= 0 && v <= 95 },
+  // Ü2.4: dosya başvurulu resim (0–100)
+  ...[['ibright', t('Parlaklık'), 'brightness', 50], ['icontrast', t('Karşıtlık'), 'contrast', 50], ['ifade', t('Soldurma'), 'fade', 0]].map(([key, label, k, d]) => ({ key, cat: 'misc', label, kind: 'int', q: false, get: (e) => (e._src ? NaN : e[k] ?? d), set: (e, v) => { e[k] = v; }, valid: (v, e) => !e._src && Number.isInteger(v) && v >= 0 && v <= 100 })),
+  { key: 'iclip', cat: 'misc', label: t('Kırpma'), kind: 'bool', q: false, get: (e) => (e._src ? NaN : !!e.clipping), set: (e, v) => { e.clipping = v ? 1 : 0; if (v) e.flags = (e.flags ?? 3) | 4; }, valid: (v, e) => !e._src },
   { key: 'iframe', cat: 'misc', label: t('Çerçeve'), kind: 'bool', q: false, get: (e) => (e._src ? e._frame !== false : NaN), set: (e, v) => { e._frame = v; }, valid: (v, e) => !!e._src },
   ...pt('pos', t('Konum'), (e) => e.insertionPoint || e.position, moves),
 ];
