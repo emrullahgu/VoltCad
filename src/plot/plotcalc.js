@@ -121,3 +121,18 @@ export function outputName(base, setup, ext = 'pdf') {
   const sc = setup.scale === 'fit' ? 'sigdir' : (setup.scale >= 1 ? `1-${+(+setup.scale).toPrecision(6)}` : `${+(1 / setup.scale).toPrecision(6)}-1`);
   return `${safe(base) || 'cizim'}_${safe(setup.paper)}_${sc}.${ext}`;
 }
+
+/**
+ * Pafta kâğıt sınırları (src/main.js layoutLimits ile aynı kural): kâğıt nesneleri + görünüm pencereleri; pafta
+ * sınırları (L.min/max) içeriği kapsıyorsa sınırlar. pd: doc.paperDoc(L).
+ */
+export function layoutLimitsOf(L, pd) {
+  let b = pd?.extents ? pd.extents(false) : null;
+  const add = (x0, y0, x1, y1) => { b = b ? [Math.min(b[0], x0), Math.min(b[1], y0), Math.max(b[2], x1), Math.max(b[3], y1)] : [x0, y0, x1, y1]; };
+  for (const vp of L?.viewports || []) add(vp.viewportCenter.x - vp.width / 2, vp.viewportCenter.y - vp.height / 2, vp.viewportCenter.x + vp.width / 2, vp.viewportCenter.y + vp.height / 2);
+  if (L?.min && L?.max && L.max.x > L.min.x && L.max.y > L.min.y) {
+    const lim = [L.min.x, L.min.y, L.max.x, L.max.y];
+    if (!b || (lim[0] <= b[0] + 1e-6 && lim[1] <= b[1] + 1e-6 && lim[2] >= b[2] - 1e-6 && lim[3] >= b[3] - 1e-6)) return lim;
+  }
+  return b || [0, 0, 420, 297];
+}

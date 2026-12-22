@@ -5,8 +5,8 @@
 // .vcad'de registerNativeHook('pagesetups') ile (src/ext/plot.js); DXF/DWG'de dosya uyumluluğu birimi aşağıdaki
 // belgelenmiş kancayla bağlar:
 //   pageSetupToPlotSettings(ayar, {unitMm, layoutName}) → [[kod, değer], …]  AcDbPlotSettings alt sınıf grupları
-//   pageSetupFromPlotSettings(gruplar | nesne, {unitMm}) → ayar                 (DWG okuyucunun {pageName, printer,
-//                                                                                plotFlags, mLeft …} nesnesi de olur)
+//   pageSetupFromPlotSettings(gruplar | nesne, {unitMm}) → ayar                 (src/dwg/r2000.js LAYOUT nesnesi
+//                                                                                {pageName, printer, plotFlags, mLeft, plotOrigin …} de olur)
 //   docPageSetups(doc) / setDocPageSetups(doc, veri)                            belge kapsamı (yükleme / yazma)
 
 import { paperById, canonicalMediaName, paperFromMediaName, orientedSize } from './papers.js';
@@ -218,9 +218,12 @@ function toMap(src) {
   if (Array.isArray(src)) { for (const it of src) if (Array.isArray(it) && it.length >= 2 && !(it[0] in g)) g[it[0]] = it[1]; return g; }
   if (!src || typeof src !== 'object') return g;
   if ('pageName' in src || 'printer' in src || 'plotFlags' in src) { // DWG okuyucu (src/dwg/r2000.js) alan adları
-    const map = { pageName: 1, printer: 2, paperSize: 4, plotView: 6, mLeft: 40, mBottom: 41, mRight: 42, mTop: 43, paperW: 44, paperH: 45, originX: 46, originY: 47,
-      winX0: 48, winY0: 49, winX1: 140, winY1: 141, num: 142, den: 143, plotFlags: 70, paperUnits: 72, rotation: 73, plotType: 74, styleSheet: 7, stdScale: 75, shadeMode: 76, shadeRes: 77, shadeDpi: 78 };
+    const map = { pageName: 1, printer: 2, paperSize: 4, plotView: 6, mLeft: 40, mBottom: 41, mRight: 42, mTop: 43, paperW: 44, paperH: 45,
+      realUnits: 142, drawUnits: 143, plotFlags: 70, paperUnits: 72, plotRotation: 73, plotType: 74, styleSheet: 7, scaleType: 75, shadePlotMode: 76, shadePlotResLevel: 77, shadePlotCustomDpi: 78, scaleFactor: 147 };
     for (const [k, c] of Object.entries(map)) if (src[k] !== undefined) g[c] = src[k];
+    if (src.plotOrigin) { g[46] = src.plotOrigin.x; g[47] = src.plotOrigin.y; }
+    if (src.winMin) { g[48] = src.winMin.x; g[49] = src.winMin.y; }
+    if (src.winMax) { g[140] = src.winMax.x; g[141] = src.winMax.y; }
     return g;
   }
   for (const [k, v] of Object.entries(src)) if (/^\d+$/.test(k)) g[+k] = v;
