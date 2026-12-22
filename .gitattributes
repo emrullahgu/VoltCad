@@ -28,3 +28,7 @@
 *.otf binary
 *.woff binary
 *.woff2 binary
+
+# Ü4.4 çizim stili tabloları (zlib sıkıştırılmış ikili)
+*.ctb binary
+*.stb binary

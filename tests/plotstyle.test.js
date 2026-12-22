@@ -344,3 +344,15 @@ test('eklenti: komut ve inceleme modu sınıfı', async () => {
   assert.equal(typeof registry.actions.plotStylesManager, 'function');
   assert.ok(REVIEW_DENY.includes('plotStylesManager'));
 });
+
+test('data/plotstyles: dağıtılan dosyalar yerleşik tablolarla aynı ve okunabilir', async () => {
+  const fs = await import('node:fs');
+  for (const B of builtinTables()) {
+    const file = new URL(`../data/plotstyles/${B.name}`, import.meta.url);
+    const bytes = new Uint8Array(fs.readFileSync(file));
+    const exp = writePlotStyleFileSync(B, { deflate: (b) => new Uint8Array(zlib.deflateSync(b, { level: 9 })) });
+    assert.deepEqual(bytes, exp, `${B.name} güncel değil: node tools/build-plotstyles.mjs`);
+    const T = await readPlotStyleFile(bytes, { name: B.name });
+    assert.deepEqual(strip(T), strip(B));
+  }
+});

@@ -95,6 +95,7 @@ Aşağıdaki modüller `src/ext/*.js` eklentileri olarak otomatik yüklenir (kay
 | 3B dışa aktarma: glTF/GLB, STL, OBJ, 3MF | `3DEXPORT` | [export3d](docs/features/export3d.md) |
 | Dosya kilidi ve dış değişiklik algılama (masaüstü) | otomatik | [checkout](docs/features/checkout.md) |
 | Polar izleme ve nesne yakalama izleme (OTRACK), PolarSnap, F9 yakalama / F7 ızgara (Ü1.8) | F10, F11, F9, F7, F8, `SNAP`, `GRID`, `ORTHO`, `POLARANG`, `POLARMODE` | [polar-otrack](docs/features/polar-otrack.md) |
+| Çizim stili tabloları: CTB/STB okuma-yazma, PDF çıktısında uygulama, tablo editörü, varsayılan tablolar (Ü4.4) | `STYLESMANAGER` / `CTB` | [plotstyles](docs/features/plotstyles.md) |
 
 ## Dalga 2 modülleri
 
