@@ -99,6 +99,7 @@ Aşağıdaki modüller `src/ext/*.js` eklentileri olarak otomatik yüklenir (kay
 | Komut satırı otomatik tamamlama (komut, LISP, değişken, blok, katman; orta-dize), AutoCorrect, Yukarı/Aşağı geçmişi, F2 geçmiş penceresi, komut günlüğü (Ü1.4) | F2, `INPUTSEARCHOPTIONS`, `COPYHIST`, `LOGFILEON`, `AUTOCOMPLETEMODE` | [komutsatiri-tamamlama](docs/features/komutsatiri-tamamlama.md) |
 | Dinamik giriş: imleç yanında istem, X/Y ve uzunluk/açı alanları, Tab kilidi, göreli ikinci nokta (`#` mutlak), `<45` açı geçersiz kılma, ↓ seçenek listesi (Ü1.5) | F12, `DYNMODE`, `DYNPROMPT`, `DYNPICOORDS`, `DYNPIFORMAT` | [dynamic-input](docs/features/dynamic-input.md) |
 | acad.pgp takma ad tablosu (≈ 340 AutoCAD varsayılanı), ALIASEDIT, önekler (`_` `.` `-`), şeffaf komutlar (`'Z`, `'CAL`, `'LA`), ZOOM seçenekleri, -LAYER, UNITS, dosya komutları (Ü1.3) | `ALIASEDIT`, `REINIT`, `LA`, `-LA`, `PR`, `Z`, `-P`, `CAL`, `QC`, `UN`, `OPEN`, `QSAVE`, `SAVEAS`, `CLOSE`, `UNDEFINE` | [pgp](docs/features/pgp.md) |
+| Tek tık proje dosyası (çizim + paftalar + hesaplar + metraj + revizyon listesi; dizinli ZIP / birleşik PDF) ve faturadan reaktif ceza hesabı, kompanzasyon önerisi (Ü8A) | `PROJEPAKET`, `REAKTIFCEZA`, `REAKTIFCEZAPDF` | [projpack](docs/features/projpack.md), [reactivepenalty](docs/features/reactivepenalty.md) |
 
 ## Dalga 2 modülleri
 

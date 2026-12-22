@@ -1,0 +1,54 @@
+# REAKTIFCEZA / REACTIVEPENALTY: reaktif enerji ceza hesaplayıcısı
+
+Elektrik faturasındaki aktif, endüktif ve kapasitif enerjiden reaktif oranları, sınır aşımını ve tahmini reaktif bedeli
+hesaplar; kompanzasyon gücü ve kademe planı önerir, yönetici raporu (PDF) yazar (ürünleşme planı §7.2 madde 4, Ü8A).
+
+> **Doğrulanmalı.** Sınırlar ve bedellendirme kuralı yaygın olarak uygulanan değerlerdir, yürürlükteki resmî metinden
+> denetlenmemiştir. EPDK düzenlemesi, tarife tablosu ve dağıtım şirketinin uygulamasıyla karşılaştırın. Sonuç tahmindir.
+
+**Dosyalar:**
+- `src/reactivepenalty.js`: saf mantık (DOM yok). Tablo, fatura okuma, analiz, CSV, PDF.
+- `src/ext/reactivepenalty.js`: komutlar, pencere, Hesap sekmesi girişi, PROJEPAKET bölümü.
+- Testler: `tests/reactivepenalty.test.js`.
+
+## Komutlar
+| Komut | Takma adlar | İş |
+|---|---|---|
+| `REACTIVEPENALTY` | `REAKTIFCEZA`, `REAKTIFBEDEL` | Pencereyi açar. |
+| `REACTIVEPENALTYPDF` | `REAKTIFCEZAPDF` | Projede kayıtlı fatura verisinden PDF yazar (projeyi değiştirmez). |
+
+Hesap sekmesindeki "Reaktif ceza (fatura verisiyle)" girişi aynı pencereyi açar. Fatura verisi projeye (`project.ext.reactive`)
+kaydedilir, cihazdan çıkmaz. `REAKTIFCEZA` proje verisine yazdığı için inceleme modunda yasaktır; `REAKTIFCEZAPDF` çalışır.
+
+## Tablo (değiştirilebilir)
+| Abone grubu | Endüktif sınır | Kapasitif sınır | Birim fiyat |
+|---|---|---|---|
+| AG, kurulu güç 50 kVA ve üstü | %20 | %15 | boş |
+| AG, kurulu güç 50 kVA altı | %33 | %20 | boş |
+| OG | %20 | %15 | boş |
+
+- **Fiyat verilmez.** Birim fiyat (TL/kVArh) faturadan ya da tarife tablosundan girilir. Fiyat yoksa tutar hesaplanmaz, yalnız
+  bedellenecek kVArh gösterilir. Fatura satırındaki fiyat, grup fiyatının yerine geçer.
+- **Bedellendirme:** sınır aşılınca dönemin tüm reaktif enerjisi (varsayılan) ya da yalnız aşan kısım.
+- Tablo JSON olarak yüklenir ve kaydedilir (`voltcad.reaktifceza/1`). Grubun `limits` alanı `null` ise tablonun genel sınırı geçerlidir.
+- "Doğruladım" kutusu işaretlenene kadar pencere ve rapor "DOĞRULANMALI" yazar.
+
+## Fatura verisi
+Sütunlar: dönem; aktif kWh; endüktif kVArh; kapasitif kVArh; [end. fiyat; kap. fiyat; saat; demant kW]. Elle girilir ya da
+Excel / CSV'den yapıştırılır. Başlık ve okunamayan satırlar atlanır; ondalık virgül ve binlik ayırıcı kabul edilir.
+
+## Hesap
+- Oran = 100 · reaktif / aktif. Tam sınır değerinde aşım sayılmaz.
+- Yıllık karşılık = toplam bedel · 12 / dönem sayısı (dönem bir ay kabul edilir).
+- Güç P = demant; demant yoksa aktif enerji / saat × pay (varsayılan 720 saat, ×1,25).
+- Qc = P · (tanφ₁ − tanφ₂), hedef cos φ₂ = 0,99. En büyük Qc isteyen dönem belirleyicidir. Kademe planı `src/compensation.js` ile aynıdır.
+- Kapasitif aşımda fazla güç = (kapasitif − sınır · aktif) / saat; reaktör ya da kademe azaltma önerilir.
+- Yatırım birim maliyeti girilirse geri ödeme süresi yazılır.
+
+"Kompanzasyon hesabında aç" düğmesi Hesap sekmesindeki kompanzasyon hesabını bu değerlerle doldurur; rezonans ve reaktörlü kademe
+kontrolü orada yapılır.
+
+## Sınırlar
+- Ortalama güçle hesap, yükün gün içindeki değişimini görmez. Pano boyutlandırması ölçümle doğrulanmalıdır.
+- KDV, fon ve vergi eklenmez. Reaktif bedelden muaf abone (küçük güç, tek faz) denetlenmez.
+- Fatura PDF'i ya da sayaç verisi otomatik okunmaz. Aydınlatma tasarrufu (LENI) bu hesapta yoktur.
