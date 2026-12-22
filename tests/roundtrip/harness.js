@@ -170,9 +170,12 @@ export async function runRoundtrip(env, source, { savers = pickSavers(env), tol 
     if (sv.skip) { run.verdict = 'ATLANDI'; run.note = sv.skip; continue; }
     if (sv.applies && !sv.applies(source)) { run.verdict = 'ATLANDI'; run.note = 'bu kaynağa uygulanmaz'; continue; }
     if (!opened && sv.id !== 'dwg-inplace') { run.verdict = 'HATA'; run.error = 'kaynak VoltCAD\'de açılamadı'; continue; }
+    // her kayıtçı yeni açılmış belgeyle çalışır: bir yazıcının belgede bıraktığı durum diğerini etkilemez
+    let doc = null;
+    if (opened) { try { doc = openDocument(env, source.name, source.bytes).doc; } catch { doc = null; } }
     const ts = Date.now();
     let bytes;
-    try { bytes = await sv.save({ env, doc: opened?.doc, source }); }
+    try { bytes = await sv.save({ env, doc, source }); }
     catch (err) { run.verdict = 'HATA'; run.error = `kayıt: ${err?.message || err}`; continue; }
     run.ms = Date.now() - ts; run.size = bytes.length;
     const outName = source.name.replace(/\.(dwg|dxf)$/i, '') + '__' + sv.id + '.' + sv.ext;
