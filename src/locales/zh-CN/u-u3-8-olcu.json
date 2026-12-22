@@ -97,5 +97,10 @@
   "MLEADERCOLLECT: {n} MLEADER toplandı": {
     "other": "MLEADERCOLLECT：已合并 {n} 个多重引线"
   },
-  "MLEADERCOLLECT": "MLEADERCOLLECT"
+  "MLEADERCOLLECT": "MLEADERCOLLECT",
+  "Kılavuz kaldır — MLEADER seçin": "删除引线 — 选择多重引线",
+  "Yerel MLEADER bulunamadı": "未找到原生多重引线",
+  "MLEADER hizala (MLEADERALIGN)": "对齐多重引线 (MLEADERALIGN)",
+  "MLEADER topla (MLEADERCOLLECT)": "合并多重引线 (MLEADERCOLLECT)",
+  "Kılavuz kaldır — Kaldırılacak kılavuzun ucunu seçin <bitir>": "删除引线 — 拾取要删除的引线的尖端 <finish>"
 }
