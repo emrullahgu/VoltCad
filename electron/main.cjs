@@ -343,6 +343,7 @@ const STATIC_IPC = [
   ['occt.cjs', () => require('./ipc/occt.cjs')],
   ['secrets.cjs', () => require('./ipc/secrets.cjs')],
   ['savesafe.cjs', () => require('./ipc/savesafe.cjs')],
+  ['update.cjs', () => require('./ipc/update.cjs')], // Ü7 imzalı güncelleme kanalı
 ];
 for (const [file, load] of STATIC_IPC) {
   try {
