@@ -8,7 +8,8 @@ import { plcFromLibredwg } from './plcdxf.js'; // d2z/plc
 import { layerStatesFromLibredwg } from './layerstates.js';
 import { enrichTables } from './textltype.js';
 import { uidTableFromLibredwg } from './uiddxf.js';
-import { dxfPassFromBuffer, extractDwgAcis } from './dxfpass.js';
+import { readDxfText, scanDxfPass, extractDwgAcis } from './dxfpass.js';
+import { sourceInfo, sourceRejectReason } from './dxf/sourcedoc.js'; // u2-3-dxf-yama
 import { gcFromLibredwg } from './gcdxf.js';
 import { xrefInfoFromLibredwg } from './xref.js';
 import { dxfUserInts } from './sysvars.js'; // d2x/actrec
@@ -52,6 +53,13 @@ export function blockCycles(blocks) {
   return cycles;
 }
 
+/** u2-3-dxf-yama: kaynak DXF metni (uygunsa) ya da reddetme nedeni — ana tarafta src/ext/dxfpatch.js belgeye bağlar */
+export function sourceDxf(text) {
+  const info = sourceInfo(text);
+  const reject = sourceRejectReason(text, info);
+  return reject ? { reject, acadver: info?.acadver || '' } : { text, acadver: info.acadver, handseed: info.handseed };
+}
+
 /**
  * libredwg örneği (lib) ile DWG/DXF tamponunu ayrıştırır ve işçinin ana tarafa gönderdiği `db` nesnesini döndürür.
  * consts: { Dwg_File_Type, Dwg_Object_Type } (libredwg-web dışa aktarımları).
@@ -61,7 +69,11 @@ export function parseDrawing(lib, consts, name, buffer) {
   const isDxf = /\.dxf$/i.test(name);
   if (isDxf) buffer = fixLoneCr(buffer); // tek CR (eski Mac) satır sonları → LF; \r\n ve \n aynen
   const userInts = isDxf ? dxfUserInts(buffer) : null; // d2x/actrec: $USERI1…5 (LibreDWG DXF okuyucusu aktarmıyor)
-  const pass = isDxf ? dxfPassFromBuffer(buffer) : null; // d2/dxfpass: bilinmeyen veri (XDATA, uzantı sözlüğü, ham varlık)
+  let text = null;
+  if (isDxf) { try { text = readDxfText(buffer); } catch { text = null; } }
+  let pass = null;
+  if (text) { try { pass = scanDxfPass(text); } catch { pass = null; } } // d2/dxfpass: bilinmeyen veri (XDATA, uzantı sözlüğü, ham varlık)
+  const srcDxf = text ? sourceDxf(text) : null; // u2-3-dxf-yama: kaynak belge (kayıtta değişmeyen her şey aynen yazılır)
   const ptr = lib.dwg_read_data(buffer, isDxf ? Dwg_File_Type.DXF : Dwg_File_Type.DWG);
   if (ptr == null) throw new Error(N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).'));
   let version = '';
@@ -91,6 +103,7 @@ export function parseDrawing(lib, consts, name, buffer) {
     plc: plcFromLibredwg(db.objects), // d2z/plc: PLC modeli (VOLTCAD_PLC XRECORD)
     layerStates: layerStatesFromLibredwg(db.objects, db.tables), // katman durumları (ACAD_LAYERSTATES)
     pass, // d2/dxfpass: DXF geçiş verisi (src/dxfpass.js scanDxfPass)
+    srcDxf, // u2-3-dxf-yama: {text, acadver, handseed} ya da {reject} (src/dxf/sourcedoc.js)
     gc: gcFromLibredwg(db.objects), // kısıtlar + parametre tablosu (VOLTCAD_GC XRECORD)
     version,
     xref, // dış referans blokları: ad, yol (BLOCK 1), bindirme bayrağı ve $INSBASE (src/xref.js)

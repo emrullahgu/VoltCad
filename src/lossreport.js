@@ -63,12 +63,14 @@ export function openReport(doc) {
 /**
  * Kayıt raporu (DXF 2004): {kept, converted, lost: {tür: adet}, xdict, xdata, nod}.
  * pass: DXFPASS (bilinmeyen veri yazılsın mı). mleaderNative: MLEADERDXF = 1.
+ * keep: kaynak yamasında aynen yazılacak nesneler (Set; src/dxf/patchwriter.js patchUnchanged) — korunmuş sayılır.
  */
-export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = true } = {}) {
+export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = true, keep = null } = {}) {
   const r = { kept: {}, converted: {}, lost: {}, xdict: 0, xdata: 0, nod: 0 };
   for (const e of allEntities(doc)) {
     const t = e.type, p = e._pass;
     if (!t || t === 'VIEWPORT' || e._src) continue; // altlık resim .vcad ile saklanır (DXF'e gömülemez — ayrı uyarı)
+    if (keep?.has(e)) { if (!SAME.has(t)) bump(r.kept, t); continue; } // u2-3-dxf-yama: değişmeyen nesne kaynaktan aynen yazılır
     if (p && typeof p === 'object') {
       if (p.objs && (!pass || !passUnmodified(e) || (e._xf && (p.raw || p.sat)))) r.xdict++;
       if (p.xd?.length && !pass) r.xdata++;

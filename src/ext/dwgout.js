@@ -68,7 +68,7 @@ export async function runDwgOut() {
   let res;
   try {
     H.toast(t('DWG (R2000) yazılıyor ve denetleniyor…'));
-    const dxf = writeDxf2004(H.doc, { mleaderNative: false }); // R2000 MULTILEADER bilmez: LEADER + MTEXT (u2-1-ole-fix)
+    const dxf = writeDxf2004(H.doc, { mleaderNative: false, patch: false }); // R2000 MULTILEADER bilmez: LEADER + MTEXT (u2-1-ole-fix); DWG yolu kaynak yaması kullanmaz (u2-3-dxf-yama)
     res = (await call({ dxf, backend: backendOf() })).res;
   } catch (err) { console.error(err); H.toast(t('DWG yazılamadı: {msg}', { msg: err.message }), true); return; }
   const st = extData(KEY, {});

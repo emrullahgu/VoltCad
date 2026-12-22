@@ -6,6 +6,8 @@
 import { registerCommand, registerAction, registerMenuItem, registerLoadHook, registerDxfFinalizer, registerSysvar, getHost, getSysvar } from '../ext-api.js';
 import { openReport, saveReport, openHasIssues, saveHasIssues, totalOf } from '../lossreport.js';
 import { passOptions } from '../dxfpass.js';
+import { patchUnchanged, lastPatchReport } from '../dxf/patchwriter.js'; // u2-3-dxf-yama
+import { patchMessage } from './dxfpatch.js';
 import { t, tn } from '../i18n.js';
 
 registerSysvar('PROXYNOTICE', {
@@ -39,7 +41,7 @@ registerLoadHook((db, doc) => {
 
 registerDxfFinalizer((w) => {
   try {
-    const r = saveReport(w.doc, { pass: passOptions.enabled, mleaderNative: getSysvar('MLEADERDXF', 1) === 1 });
+    const r = saveReport(w.doc, { pass: passOptions.enabled, mleaderNative: getSysvar('MLEADERDXF', 1) === 1, keep: patchUnchanged(w.doc, w.opts) });
     lastSave = r;
     const H = getHost();
     if (!H?.app?.message || !saveHasIssues(r)) return;
@@ -58,7 +60,8 @@ registerDxfFinalizer((w) => {
 function showReport() {
   const H = getHost(), { h } = H;
   const doc = H.modelDoc || H.doc;
-  const o = openReport(doc), s = lastSave || saveReport(doc, { pass: passOptions.enabled, mleaderNative: getSysvar('MLEADERDXF', 1) === 1 });
+  const o = openReport(doc), s = lastSave || saveReport(doc, { pass: passOptions.enabled, mleaderNative: getSysvar('MLEADERDXF', 1) === 1, keep: patchUnchanged(doc) });
+  const pr = lastPatchReport;
   const how = HOW();
   const row = (...c) => h('tr', {}, ...c.map((x, i) => h('td', i ? { style: 'text-align:right' } : {}, String(x))));
   const types = new Set([...Object.keys(s.kept), ...Object.keys(s.converted), ...Object.keys(s.lost)]);
@@ -74,6 +77,8 @@ function showReport() {
         h('thead', {}, h('tr', {}, ...[t('Nesne türü'), t('Korunur'), t('Dönüştürülür'), t('Kaybolur')].map((x) => h('th', {}, x)))),
         h('tbody', {}, ...[...types].sort().map((k) => row(k, s.kept[k] || 0, s.converted[k] || 0, s.lost[k] || 0))))
         : h('p', { class: 'muted' }, t('Özel nesne yok: tüm nesneler aynı türle yazılır.')),
+      pr?.mode === 'patch' ? h('p', {}, t('Kaynak yaması (son kayıt): {kept} nesne kaynaktan aynen, {changed} değişen, {added} yeni, {deleted} silinen; {foreign} tanınmayan kayıt aynen korundu.', { kept: pr.kept, changed: pr.changed, added: pr.added, deleted: pr.deleted, foreign: pr.foreign })) : null,
+      patchMessage(pr) ? h('p', {}, patchMessage(pr)) : null,
       s.nod ? h('p', {}, tn('{n} kök sözlük girdisi (başka uygulama verisi, DATALINK, alt kayıt tanımları) korunur.', s.nod, { n: s.nod })) : null,
       s.xdict ? h('p', {}, tn('{n} nesnenin uzantı sözlüğü atılır (nesne değişti).', s.xdict, { n: s.xdict })) : null,
       s.xdata ? h('p', {}, tn('{n} nesnenin XDATA\'sı yazılmaz (DXFPASS = 0).', s.xdata, { n: s.xdata })) : null,
