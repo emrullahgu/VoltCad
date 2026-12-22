@@ -235,7 +235,7 @@ test('BUL penceresi: arama, işaretli eşleşmeleri değiştirme, tümünü değ
   assert.equal(rows.length, 2);
   rows[1].all().find((e) => e.tagName === 'INPUT').checked = false; // ikinci eşleşmeyi değiştirme
   rep.value = 'NYM';
-  box.find('button', 'Değiştir').fire('click');
+  box.find('button', 'İşaretlileri değiştir').fire('click');
   assert.equal(doc.items.get(a).e.text, '{\\C1;NYM} 3x2,5');
   assert.equal(doc.items.get(b).e.text, 'nyy');
   box.find('button', 'Tümünü değiştir').fire('click');

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Arama/değiştirme mantığı src/text/findreplace.js'tedir; bu dosya yalnız arayüzdür. Ayrıntı: docs/features/text-editor.md
-import { t } from '../i18n.js';
+import { t, tn } from '../i18n.js';
 import { findInDoc, buildReplacePatch, applyTextPatch, KINDS } from './findreplace.js';
 import { clampBox, ensureCss } from './editorui.js';
 
@@ -75,7 +75,7 @@ export function openFindDialog(H, { initial = '' } = {}) {
         cb, h('span', { style: 'flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis' }, m.context),
         h('small', { class: 'muted' }, labels[m.entry.kind] || m.entry.kind)));
     }
-    info.textContent = !q.value ? '' : matches.length > shown.length ? t('{n} sonuç (ilk {k} gösteriliyor)', { n: matches.length, k: shown.length }) : t('{n} sonuç', { n: matches.length });
+    info.textContent = !q.value ? '' : matches.length > shown.length ? t('{n} sonuç (ilk {k} gösteriliyor)', { n: matches.length, k: shown.length }) : tn('{n} sonuç', '{n} sonuç', matches.length);
   };
   const replace = (onlyChecked) => {
     if (!q.value) { info.textContent = t('Önce arama yapın'); return; }
@@ -98,7 +98,7 @@ export function openFindDialog(H, { initial = '' } = {}) {
     head,
     h('div', { class: 'row', style: 'display:flex;gap:6px' }, q, h('button', { type: 'button', class: 'btn', onclick: search }, t('Bul'))),
     h('div', { class: 'row', style: 'display:flex;gap:6px' }, rep,
-      h('button', { type: 'button', class: 'btn', title: t('İşaretli eşleşmeleri değiştir'), onclick: () => replace(true) }, t('Değiştir')),
+      h('button', { type: 'button', class: 'btn', title: t('İşaretli eşleşmeleri değiştir'), onclick: () => replace(true) }, t('İşaretlileri değiştir')),
       h('button', { type: 'button', class: 'btn primary', onclick: () => replace(false) }, t('Tümünü değiştir'))),
     h('div', { style: 'display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px' }, lCase, lWord, lWild, lRe, lSel),
     h('div', { style: 'display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px' }, ...kindBoxes.map(([, l]) => l)),
