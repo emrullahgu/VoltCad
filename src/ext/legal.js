@@ -112,6 +112,17 @@ function downloadJson(name, text) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
+// form.append / replaceChildren null'u "null" metni olarak ekler: koşullu öğeler süzülür
+const kids = (a) => a.filter((x) => x != null && x !== false);
+const appendAll = (el, ...a) => el.append(...kids(a));
+const replaceAll = (el, ...a) => el.replaceChildren(...kids(a));
+
+/**
+ * Önceki diyaloğun 'close' olayı görev kuyruğunda bekliyor olabilir: hemen açılan yeni diyaloğun onclose'u onu yakalar ve
+ * yeni diyalog null ile çözülür (src/ext/privacy.js queuedDlg ile aynı önlem). Açmadan önce kısa bekleme.
+ */
+const settle = () => new Promise((r) => setTimeout(r, HAS_DOM ? 40 : 0));
+
 /** Diyalog açıkken #dlg'yi geniş yapar; kapanınca eski hâline döner */
 function widen(form) {
   const dlg = form.closest?.('dialog') || (HAS_DOM ? document.getElementById('dlg') : null);
@@ -127,6 +138,7 @@ export async function openLegalCenter(startId = null) {
   ensureStyle();
   const all = await loadLegalDocs();
   let lang = docLang();
+  await settle();
   return H().openDlg((f, resolve, close) => {
     const { h } = H();
     const list = () => pickDocs(all, lang);
@@ -143,7 +155,7 @@ export async function openLegalCenter(startId = null) {
       docEl.addEventListener('click', (e) => { const a = e.target.closest?.('[data-legal]'); if (a) { e.preventDefault(); showDoc(a.getAttribute('data-legal')); } });
       const other = lang === 'tr' ? 'en' : 'tr';
       const hasOther = all.some((x) => x.id === id && x.lang === other);
-      f.replaceChildren(
+      replaceAll(f, 
         h('h2', {}, d.title),
         d.status === STATUS_DRAFT ? h('div', { class: 'legal-draft' }, t('TASLAK — avukat onayı gerekli. Bu metin yürürlükte değildir.')) : null,
         d.lang !== 'tr' ? h('p', { class: 'muted' }, t('Çeviri bilgi amaçlıdır; bağlayıcı metin Türkçedir.')) : null,
@@ -175,7 +187,7 @@ export async function openLegalCenter(startId = null) {
         consentRows.push(h('label', { style: 'display:flex;gap:6px;align-items:flex-start' }, cb,
           h('span', {}, h('b', {}, it.title), ' ', h('span', { class: 'muted' }, rec ? (rec.granted ? t('(verildi {at})', { at: fmtTime(rec.at) }) : t('(geri alındı {at})', { at: fmtTime(rec.at) })) : t('(kapalı)')))));
       }
-      f.replaceChildren(
+      replaceAll(f, 
         h('h2', {}, t('Yasal metinler')),
         ready.issues.some((i) => i.kind === 'draft') ? h('div', { class: 'legal-draft' }, t('Bu metinler TASLAKTIR ve avukat onayı bekler; yürürlükte değildir.')) : null,
         h('table', { class: 'legal-list', style: 'border-collapse:collapse;font-size:12.5px;width:100%' },
@@ -224,6 +236,7 @@ export async function requireAcceptance(context, { order = null, live = false, i
   if (!need.length && context !== 'checkout' && !optional.length) return { ok: true, waiver: false, proof: acceptanceProof(acceptance, ds) };
   if (!H()?.openDlg) return { ok: false, waiver: false, proof: null };
   ensureStyle();
+  await settle();
   const res = await H().openDlg((f, resolve, close) => {
     const { h } = H();
     const req = [];
@@ -232,7 +245,7 @@ export async function requireAcceptance(context, { order = null, live = false, i
     const box = (label) => { const cb = h('input', { type: 'checkbox' }); cb.addEventListener('change', upd); return { cb, el: h('label', { style: 'display:flex;gap:6px;align-items:flex-start;font-weight:600' }, cb, h('span', {}, label)) }; };
     const sections = need.map((d) => {
       const body = fillOrder(d.body, order, { placeholder: t(ORDER_PLACEHOLDER) });
-      const b = box(d.kind === 'notice' ? t('{title} metnini okudum.', { title: d.title }) : t('{title} metnini okudum ve kabul ediyorum.', { title: d.title }));
+      const b = box(d.kind === 'notice' ? t('Okudum: {title}', { title: d.title }) : t('Okudum ve kabul ediyorum: {title}', { title: d.title }));
       req.push({ d, cb: b.cb, body });
       const det = h('details', {}, h('summary', {}, `${d.title} · ${t('Sürüm')} ${d.version}${d.status === STATUS_DRAFT ? ' · ' + t('TASLAK') : ''}`), docHtmlNode(h, body));
       return h('div', { style: 'display:flex;flex-direction:column;gap:4px;margin-bottom:6px' }, det, b.el);
@@ -251,7 +264,7 @@ export async function requireAcceptance(context, { order = null, live = false, i
       close();
     });
     widen(f);
-    f.append(
+    appendAll(f, 
       h('h2', {}, context === 'checkout' ? t('Satın almadan önce') : t('Hesap açmadan önce')),
       need.some((d) => d.status === STATUS_DRAFT) ? h('div', { class: 'legal-draft' }, t('Bu metinler TASLAKTIR ve avukat onayı bekler; yürürlükte değildir.')) : null,
       ...sections,
@@ -276,6 +289,7 @@ export async function openCookiePanel() {
   ensureStyle();
   const store = await cookieStore();
   const cur = store.get();
+  await settle();
   return H().openDlg((f, resolve, close) => {
     const { h } = H();
     const boxes = new Map();
@@ -287,7 +301,7 @@ export async function openCookiePanel() {
       return h('label', { style: 'display:flex;gap:8px;align-items:flex-start' }, cb, h('span', {}, h('b', {}, t(c.label)), h('div', { class: 'muted' }, t(c.desc))));
     });
     const finish = (fn, msg) => { fn(); removeCookieBar(); toast(msg); resolve(true); close(); };
-    f.append(
+    appendAll(f, 
       h('h2', {}, t('Çerez tercihleri')),
       h('p', {}, t('Zorunlu kayıtlar dışındaki her kategori siz izin vermedikçe kapalıdır. Seçiminizi istediğiniz an değiştirebilirsiniz (CEREZ komutu).')),
       ...rows,
