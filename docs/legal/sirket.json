@@ -1,0 +1,26 @@
+{
+  "_aciklama": "TASLAK — avukat ve mali müşavir onayı gerekli. Boş alanlar metinlerde [DOLDURULACAK: ...] olarak görünür ve canlı satışı engeller (node tools/build-legal.mjs --release). Gizli bilgi (API anahtarı, parola) bu dosyaya YAZILMAZ.",
+  "sirket": {
+    "unvan": "",
+    "kisaAd": "VoltCAD",
+    "mersis": "",
+    "ticaretSicilNo": "",
+    "vergiDairesi": "",
+    "vergiNo": "",
+    "adres": "",
+    "eposta": "",
+    "telefon": "",
+    "kep": "",
+    "etbis": "",
+    "web": "",
+    "meslekOdasi": ""
+  },
+  "hizmet": {
+    "destekEposta": "",
+    "kvkkBasvuruEposta": "",
+    "kaynakKodu": "https://github.com/emrullahgu/VoltCad",
+    "odemeTr": "iyzico (İyzi Ödeme ve Elektronik Para Hizmetleri A.Ş.)",
+    "odemeYurtdisi": "Paddle.com Market Ltd",
+    "saklamaYil": "10"
+  }
+}
