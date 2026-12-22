@@ -27,6 +27,8 @@ export const OUT_HTML = 'public/legal';
 export const LANGS = ['tr', 'en'];
 
 const sha256 = (s) => crypto.createHash('sha256').update(s, 'utf8').digest('hex');
+/** git core.autocrlf=true çalışma kopyasında CRLF olabilir; karşılaştırma satır sonundan bağımsızdır */
+const lf = (s) => s.replace(/\r\n/g, '\n');
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** Kaynakları okur ve belge listesini döndürür (doldurulmuş gövde, özet, eksik alanlar) */
@@ -139,7 +141,7 @@ export function run(argv = process.argv.slice(2)) {
   }
   const out = outputs(docs);
   if (argv.includes('--check')) {
-    const stale = Object.entries(out).filter(([rel, txt]) => { const p = path.join(root, rel); return !fs.existsSync(p) || fs.readFileSync(p, 'utf8') !== txt; }).map(([rel]) => rel);
+    const stale = Object.entries(out).filter(([rel, txt]) => { const p = path.join(root, rel); return !fs.existsSync(p) || lf(fs.readFileSync(p, 'utf8')) !== txt; }).map(([rel]) => rel);
     // kaynağı silinmiş eski sayfa
     const htmlDir = path.join(root, OUT_HTML);
     const walk = (d) => (fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)])) : []);

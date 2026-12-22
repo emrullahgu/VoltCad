@@ -212,7 +212,7 @@ test('metinler: hepsi TASLAK işaretli, Türkçe + İngilizce, beklenen akışla
 
 test('üretilen dosyalar güncel (node tools/build-legal.mjs --check) ve uygulama modülüyle aynı', () => {
   const out = outputs(loadDocs());
-  for (const [rel, txt] of Object.entries(out)) assert.equal(fs.readFileSync(path.join(DEFAULT_ROOT, rel), 'utf8'), txt, rel + ' güncel değil: node tools/build-legal.mjs');
+  for (const [rel, txt] of Object.entries(out)) assert.equal(fs.readFileSync(path.join(DEFAULT_ROOT, rel), 'utf8').replace(/\r\n/g, '\n'), txt, rel + ' güncel değil: node tools/build-legal.mjs');
   assert.deepEqual(LEGAL_DOCS, loadDocs());
   for (const [rel, txt] of Object.entries(out)) {
     if (!rel.endsWith('.html')) continue;
