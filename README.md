@@ -95,6 +95,7 @@ Aşağıdaki modüller `src/ext/*.js` eklentileri olarak otomatik yüklenir (kay
 | 3B dışa aktarma: glTF/GLB, STL, OBJ, 3MF | `3DEXPORT` | [export3d](docs/features/export3d.md) |
 | Dosya kilidi ve dış değişiklik algılama (masaüstü) | otomatik | [checkout](docs/features/checkout.md) |
 | Polar izleme ve nesne yakalama izleme (OTRACK), PolarSnap, F9 yakalama / F7 ızgara (Ü1.8) | F10, F11, F9, F7, F8, `SNAP`, `GRID`, `ORTHO`, `POLARANG`, `POLARMODE` | [polar-otrack](docs/features/polar-otrack.md) |
+| Yayınlama (PUBLISH, Ü4.6): sayfa listesi (paftalar, Model, eklenen DWG/DXF çizimleri), sayfa başına kâğıt / yön / ölçek, sıra, tek PDF ya da ayrı PDF'ler (ZIP), PDF katmanları (OCG), saydamlık, IMAGE çıktısı, Unicode yazı tipi gömme (TTF alt küme), yer imleri, PDF üst bilgisi, DSD listesi | `PUBLISH` / `YAYINLA` | [publish](docs/features/publish.md) |
 
 ## Dalga 2 modülleri
 

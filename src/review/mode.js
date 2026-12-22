@@ -270,6 +270,8 @@ export const REVIEW_DENY = Object.freeze([
   'dxfuid',
   // vfdload.js
   'vfdload', 'vfdloadcsv',
+  // Ü4.6 publish.js: yayın listesini projeye yazar, dosya kaydeder (plot ile aynı sınıf)
+  'publish',
   // xref.js
   'xrefpalette', 'xrefreload', 'xrefunload', 'xrefdetach', 'xrefbind', 'xrefcmd', 'xclip',
   // eklenti eylem/araçları (takma adsız)
