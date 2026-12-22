@@ -46,6 +46,9 @@ button { font: inherit; color: inherit; }
 .menu-list button { display: flex; width: 100%; justify-content: space-between; gap: 16px; padding: 7px 10px; background: none; border: 0; border-radius: 5px; cursor: pointer; text-align: left; }
 .menu-list button:hover { background: var(--bg3); }
 .menu-list kbd, .kbd { color: var(--muted); font: 11px var(--font-mono); }
+.menu-list.vc-pop { position: fixed; display: block; z-index: 60; min-width: 200px; }
+.menu-list .menu-sep { height: 1px; background: var(--line); margin: 4px 2px; }
+.menu-list.vc-pop button.on { color: var(--accent, inherit); }
 
 /* Çalışma alanı */
 .workspace { display: grid; grid-template-columns: auto 1fr 310px; min-height: 0; }

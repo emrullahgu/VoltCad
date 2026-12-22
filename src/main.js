@@ -39,6 +39,8 @@ import { scalePicker } from './ext/scalelist.js';
 import { formatN } from './scalelist.js';
 import { isMod, undoRedoOf, isMacCtrlClick, isMac } from './platform.js';
 import { spaceSubmits, F_KEYS, exclusiveOrthoPolar } from './cmdkeys.js'; // Ü1.1
+import { POLAR_INCS, parseAddAng } from './tracking.js'; // Ü1.8
+import { SYSVARS } from './sysvars.js';
 import { nfc, extOf, safeFileName, normalizeEol, nameKey } from './filename.js';
 import { installShortcutLabels } from './ui/shortcut-labels.js';
 import * as i18n from './i18n.js';
@@ -253,9 +255,11 @@ const btnRedo = tbtn('redo', '', t('Yinele (Ctrl+Y)'), () => editor.run('redo'))
 $('#editGroup').append(btnUndo, btnRedo);
 
 const toggles = {
-  grid: { label: 'IZGARA', title: t('Izgara (F7)'), get: () => renderer.showGrid, set: (v) => { renderer.showGrid = v; editor.gridSnap = v; renderer.request(); } },
+  // Ü1.8: F7 yalnız ızgara görüntüsü; F9 ayrı yakalama (ızgara ya da PolarSnap) — sağ tık: tür ve ayarlar
+  grid: { label: 'IZGARA', title: t('Izgara görüntüsü (F7) — sağ tık: ayarlar'), get: () => renderer.showGrid, set: (v) => { renderer.showGrid = v; renderer.request(); } },
+  snap: { label: 'SNAP', title: t('Yakalama (F9): ızgara ya da PolarSnap — sağ tık: tür ve ayarlar'), get: () => !!editor.snapMode, set: (v) => { editor.snapMode = v; } },
   osnap: { label: 'OSNAP', title: t('Nesne yakalama (F3)'), get: () => editor.osnap, set: (v) => { editor.osnap = v; } },
-  polar: { label: 'POLAR', title: t('Polar izleme (F10) — artım: sağ tık'), get: () => !!editor.polar, set: (v) => { const s = exclusiveOrthoPolar(editor, 'polar', v); editor.ortho = s.ortho; editor.polar = s.polar; } },
+  polar: { label: 'POLAR', title: t('Polar izleme (F10) — sağ tık: artım açısı ve izleme ayarları'), get: () => !!editor.polar, set: (v) => { const s = exclusiveOrthoPolar(editor, 'polar', v); editor.ortho = s.ortho; editor.polar = s.polar; } },
   otrack: { label: 'OTRACK', title: t('Nesne izleme (F11): yakalama noktasında bekleyin, hizaya kenetlenir'), get: () => !!editor.otrack, set: (v) => { editor.otrack = v; } },
   dyn: { label: 'DYN', title: t('Dinamik giriş (F12)'), get: () => !!editor.dyn, set: (v) => { editor.dyn = v; } },
   ortho: { label: 'ORTHO', title: t('Dik mod (F8)'), get: () => editor.ortho, set: (v) => { const s = exclusiveOrthoPolar(editor, 'ortho', v); editor.ortho = s.ortho; editor.polar = s.polar; } },
@@ -266,14 +270,48 @@ for (const [k, t] of Object.entries(toggles)) {
   const b = h('button', { class: 'tbtn toggle', title: t.title, 'data-toggle': k, onclick: () => { t.set(!t.get()); refreshToggles(); savePrefs(); } }, t.label);
   $('#toggleGroup').append(b);
 }
+// Ü1.8: durum düğmesi sağ tık menüleri (AutoCAD): POLAR artım listesi + ek açılar, SNAP türü, ızgara/izleme ayarları
+function popMenu(x, y, items) {
+  document.querySelector('.vc-pop')?.remove();
+  const list = h('div', { class: 'menu-list vc-pop', role: 'menu' });
+  for (const it of items) {
+    if (it === '-') { list.append(h('div', { class: 'menu-sep' })); continue; }
+    list.append(h('button', { role: 'menuitemradio', 'aria-checked': it.on ? 'true' : 'false', class: it.on ? 'on' : '', onclick: (e) => { e.stopPropagation(); list.remove(); it.run(); refreshToggles(); savePrefs(); } }, h('span', {}, (it.on ? '✓ ' : '\u2003') + it.label)));
+  }
+  document.body.append(list);
+  const r = list.getBoundingClientRect();
+  list.style.left = `${Math.max(4, Math.min(x, innerWidth - r.width - 4))}px`;
+  list.style.top = `${Math.max(4, Math.min(y - r.height, innerHeight - r.height - 4))}px`; // düğmenin üstüne açılır
+  const off = (ev) => { if (!list.contains(ev.target)) { list.remove(); document.removeEventListener('pointerdown', off, true); } };
+  setTimeout(() => document.addEventListener('pointerdown', off, true), 0);
+}
+const draftingSettings = (tab) => { if (app.openDraftingSettings) app.openDraftingSettings(tab); else editor.run('DSETTINGS'); };
 document.addEventListener('contextmenu', (e) => {
-  const b = e.target.closest?.('[data-toggle="polar"]');
-  if (!b) return;
+  const b = e.target.closest?.('[data-toggle]');
+  const k = b?.dataset.toggle;
+  if (!['polar', 'snap', 'grid', 'otrack', 'osnap'].includes(k)) return;
   e.preventDefault();
-  const list = [5, 10, 15, 22.5, 30, 45, 90];
-  const cur = editor.polarInc || 15;
-  editor.polarInc = list[(list.indexOf(cur) + 1) % list.length];
-  toast(t('Polar artım açısı: {deg}°', { deg: editor.polarInc })); savePrefs();
+  const setSv = (n, v) => { try { SYSVARS.set(n, v, { source: 'status', ctx: { editor, app, doc: editor.doc } }); } catch (err) { toast(err.message, true); } };
+  let items;
+  if (k === 'polar') {
+    const cur = editor.polarInc || 90;
+    const add = !!(editor.polarMode & 4) && editor.polarAdd?.length ? editor.polarAdd : [];
+    items = [
+      ...POLAR_INCS.map((v) => ({ label: `${fmt(v)}, ${fmt(v * 2)}, ${fmt(v * 3)}, ${fmt(v * 4)}…`, on: v === cur, run: () => { setSv('POLARANG', v); if (!editor.polar) toggles.polar.set(true); } })),
+      ...(POLAR_INCS.includes(cur) ? [] : [{ label: t('{deg}° (POLARANG)', { deg: fmt(cur) }), on: true, run: () => {} }]),
+      ...(add.length ? ['-', ...add.map((a) => ({ label: t('{deg}° (ek açı)', { deg: fmt(a) }), on: true, run: () => draftingSettings('polar') }))] : []),
+      '-', { label: t('İzleme ayarları…'), run: () => draftingSettings('polar') },
+    ];
+  } else if (k === 'snap') {
+    items = [
+      { label: t('Polar yakalama (PolarSnap)'), on: editor.snapType === 1, run: () => { setSv('SNAPTYPE', 1); if (!editor.snapMode) setSv('SNAPMODE', 1); } },
+      { label: t('Izgara yakalaması'), on: editor.snapType !== 1, run: () => { setSv('SNAPTYPE', 0); if (!editor.snapMode) setSv('SNAPMODE', 1); } },
+      '-', { label: t('Yakalama ayarları…'), run: () => draftingSettings('snap') },
+    ];
+  } else if (k === 'grid') items = [{ label: t('Izgara ayarları…'), run: () => draftingSettings('snap') }];
+  else if (k === 'otrack') items = [{ label: t('Nesne izleme ayarları…'), run: () => draftingSettings('polar') }];
+  else items = [{ label: t('Nesne yakalama ayarları…'), run: () => draftingSettings('osnap') }];
+  popMenu(e.clientX, e.clientY, items);
 });
 function refreshToggles() { document.querySelectorAll('[data-toggle]').forEach((b) => b.classList.toggle('on', toggles[b.dataset.toggle].get())); }
 const panelBtn = h('button', { class: 'tbtn', title: t('Paneli aç/kapat'), html: ICON.panel, onclick: () => $('#panel').classList.toggle('open') });
@@ -436,15 +474,26 @@ window.addEventListener('keydown', (e) => {
 /** F tuşu ile çizim yardımcısını aç/kapat (Ü1.1: odaktan bağımsız) */
 function toggleAid(k) {
   toggles[k].set(!toggles[k].get()); refreshToggles(); savePrefs();
-  const inc = editor.polarInc || 15;
+  const inc = editor.polarInc || 90;
   const msg = {
     osnap: () => (editor.osnap ? t('OSNAP açık') : t('OSNAP kapalı')),
+    grid: () => (renderer.showGrid ? t('Izgara açık') : t('Izgara kapalı')),
+    snap: () => (editor.snapMode ? (editor.snapType === 1 ? t('Yakalama açık (PolarSnap)') : t('Yakalama açık')) : t('Yakalama kapalı')),
     polar: () => (editor.polar ? t('POLAR açık (artım {inc}°)', { inc }) : t('POLAR kapalı (artım {inc}°)', { inc })),
     otrack: () => (editor.otrack ? t('OTRACK açık') : t('OTRACK kapalı')),
     ortho: () => (editor.ortho ? t('ORTHO açık') : t('ORTHO kapalı')),
   }[k];
   if (msg) toast(msg());
 }
+// Ü1.8: Shift basılıyken Ortho geçici tersine döner (fare kıpırdamadan da güncellenir)
+function shiftAid(on) {
+  if (editor.shiftHeld === on) return;
+  editor.shiftHeld = on;
+  if (editor.tool && editor.cursorScreen) { editor.updateCursor(...editor.cursorScreen); app.onCursor?.(editor.cursor, editor.snap); renderer.requestOverlay?.(); renderer.request(); }
+}
+window.addEventListener('keydown', (e) => { if (e.key === 'Shift') shiftAid(true); }, true);
+window.addEventListener('keyup', (e) => { if (e.key === 'Shift') shiftAid(false); }, true);
+window.addEventListener('blur', () => shiftAid(false));
 window.addEventListener('keyup', (e) => {
   if (e.key === ' ' && app.spaceDown) {
     app.spaceDown = false;
@@ -2379,7 +2428,14 @@ async function autoloadLisp() {
 
 // ---------- Tercihler ----------
 function savePrefs() {
-  try { localStorage.setItem('voltcad.prefs', JSON.stringify({ dark: renderer.darkBg, osnap: editor.osnap, ortho: editor.ortho, polar: !!editor.polar, polarInc: editor.polarInc || 15, otrack: !!editor.otrack, dyn: !!editor.dyn, dimStyle: app.dimStyle || null })); } catch { /* yok say */ }
+  try {
+    localStorage.setItem('voltcad.prefs', JSON.stringify({
+      dark: renderer.darkBg, osnap: editor.osnap, ortho: editor.ortho, polar: !!editor.polar, polarInc: editor.polarInc || 90, otrack: !!editor.otrack, dyn: !!editor.dyn, dimStyle: app.dimStyle || null,
+      // Ü1.8: izleme / yakalama / ızgara
+      polarAdd: editor.polarAdd || [], polarMode: editor.polarMode | 0, polarDist: +editor.polarDist || 0,
+      snapMode: !!editor.snapMode, snapType: editor.snapType === 1 ? 1 : 0, snapUnit: editor.snapUnit, grid: !!renderer.showGrid, gridUnit: renderer.gridUnit,
+    }));
+  } catch { /* yok say */ }
 }
 (function loadPrefs() {
   try {
@@ -2392,6 +2448,17 @@ function savePrefs() {
     editor.otrack = p.otrack ?? true;
     editor.polarInc = p.polarInc || 90;
     editor.dyn = p.dyn !== false;
+    // Ü1.8: AutoCAD varsayılanları — SNAPMODE 0, SNAPTYPE 0, SNAPUNIT/GRIDUNIT 10,10, POLARMODE 0, POLARDIST 0
+    const pt2 = (v, d, min0) => (Array.isArray(v) && v.length >= 2 && v.slice(0, 2).every((n) => Number.isFinite(n) && (min0 ? n >= 0 : n > 0)) ? [v[0], v[1]] : d);
+    try { editor.polarAdd = parseAddAng(p.polarAdd || []); } catch { editor.polarAdd = []; }
+    editor.polarMode = Number.isInteger(p.polarMode) ? p.polarMode & 15 : 0;
+    editor.polarDist = Number.isFinite(p.polarDist) && p.polarDist >= 0 ? p.polarDist : 0;
+    editor.snapMode = !!p.snapMode;
+    editor.snapType = p.snapType === 1 ? 1 : 0;
+    editor.snapUnit = pt2(p.snapUnit, [10, 10], false);
+    renderer.gridUnit = pt2(p.gridUnit, [10, 10], true);
+    renderer.gridSnapUnit = () => editor.snapUnit;
+    if (p.grid) renderer.showGrid = true;
     if (p.dimStyle) app.dimStyle = p.dimStyle;
   } catch { /* yok say */ }
 })();

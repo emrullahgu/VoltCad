@@ -16,6 +16,7 @@
 // Değişiklik olayları uygulamada işlem günlüğüne (journal) yazılır (src/ext/actrec.js).
 import { DOC_VARS, wcmatch } from './ops.js';
 import { t, tn, numLocale } from './i18n.js';
+import { parseAddAng, formatAddAng } from './tracking.js';
 
 export const SYSVAR_SCOPES = ['session', 'drawing', 'registry'];
 export const SYSVAR_TYPES = ['int', 'real', 'string', 'point'];
@@ -297,15 +298,27 @@ export const BUILTIN_SYSVARS = {
   // ---- Ü1.6: komut satırı ve çizim yardımcısı değişkenleri (değerler düzenleyicide; tercihlere main.js yazar)
   POLARANG: {
     type: 'real', scope: 'registry', desc: t('Polar izleme artım açısı (derece)'), default: 90,
-    get: (c) => (c.editor ? c.editor.polarInc || 15 : undefined),
+    get: (c) => (c.editor ? c.editor.polarInc || 90 : undefined),
     set: (v, c) => { if (c.editor) c.editor.polarInc = v; drafting(c); },
     normalize: (v) => { const n = toNumber(v); if (!(n > 0 && n <= 180)) throw new Error(t('POLARANG 0 ile 180 derece arasında olmalı')); return n; },
   },
   AUTOSNAP: {
     type: 'int', scope: 'registry', desc: t('AutoSnap ve izleme (8: polar izleme, 16: nesne izleme; 1+2+4+32 işaret/ipucu/mıknatıs)'), default: 63,
-    get: (c) => (c.editor ? 39 | (c.editor.polar ? 8 : 0) | (c.editor.otrack ? 16 : 0) : undefined),
-    set: (v, c) => { const ed = c.editor; if (!ed) return; ed.polar = !!(v & 8); if (ed.polar) ed.ortho = false; ed.otrack = !!(v & 16); drafting(c); },
+    get: (c) => (c.editor ? ((c.editor.autosnapBits ?? 39) & 39) | (c.editor.polar ? 8 : 0) | (c.editor.otrack ? 16 : 0) : undefined), // Ü1.7: 1/2/4/32 düzenleyicide
+    set: (v, c) => { const ed = c.editor; if (!ed) return; ed.autosnapBits = v & 39; ed.polar = !!(v & 8); if (ed.polar) ed.ortho = false; ed.otrack = !!(v & 16); drafting(c); request(c); },
     normalize: (v) => { const n = toNumber(v); if (!(Number.isInteger(n) && n >= 0 && n <= 63)) throw new Error(t('AUTOSNAP 0–63 arası tam sayı olmalı')); return n; },
+  },
+  // ---- Ü1.7: AutoSnap açıklığı (DSETTINGS › Nesne yakalama / Seçenekler › Çizim)
+  APERTURE: {
+    type: 'int', scope: 'registry', desc: t('Nesne yakalama açıklığı (piksel, 1–50)'), default: 10, min: 1, max: 50,
+    get: (c) => (c.editor ? c.editor.aperture ?? 10 : undefined),
+    set: (v, c) => { if (c.editor) c.editor.aperture = v; drafting(c); request(c); },
+  },
+  APBOX: {
+    type: 'int', scope: 'registry', desc: t('AutoSnap açıklık kutusunu göster (0 kapalı, 1 açık)'), default: 0, values: [0, 1],
+    get: (c) => (c.editor ? (c.editor.apbox ? 1 : 0) : undefined),
+    set: (v, c) => { if (c.editor) c.editor.apbox = !!v; drafting(c); request(c); },
+    normalize: (v) => (toNumber(v) ? 1 : 0),
   },
   DYNMODE: {
     type: 'int', scope: 'registry', desc: t('Dinamik giriş (DYN): 0 kapalı, 1–3 açık; eksi değer geçici kapalı'), default: 3,
@@ -313,11 +326,54 @@ export const BUILTIN_SYSVARS = {
     set: (v, c) => { if (c.editor) c.editor.dyn = v > 0; drafting(c); },
     normalize: (v) => { const n = toNumber(v); if (!(Number.isInteger(n) && n >= -3 && n <= 3)) throw new Error(t('DYNMODE -3…3 arası tam sayı olmalı')); return n; },
   },
+  // Ü1.8: F7 yalnız ızgara görüntüsü (yakalama F9 / SNAPMODE)
   GRIDMODE: {
     type: 'int', scope: 'drawing', desc: t('Izgara görünümü (0 kapalı, 1 açık; F7)'), values: [0, 1],
     get: (c) => (c.app?.renderer ? (c.app.renderer.showGrid ? 1 : 0) : undefined),
-    set: (v, c) => { const r = c.app?.renderer; if (r) { r.showGrid = !!v; if (c.editor) c.editor.gridSnap = !!v; request(c); } drafting(c); },
+    set: (v, c) => { const r = c.app?.renderer; if (r) { r.showGrid = !!v; request(c); } drafting(c); },
     normalize: (v) => (toNumber(v) ? 1 : 0),
+  },
+  GRIDUNIT: {
+    type: 'point', scope: 'drawing', desc: t('Izgara aralığı X,Y (0: yakalama aralığını izler)'), default: [10, 10, 0],
+    get: (c) => { const g = c.app?.renderer?.gridUnit; return g ? [g[0], g[1], 0] : c.app?.renderer ? [0, 0, 0] : undefined; },
+    set: (v, c) => { const r = c.app?.renderer; if (r) { r.gridUnit = [v[0], v[1]]; request(c); } drafting(c); },
+    normalize: (v) => { const p = normalizeTyped({ name: 'GRIDUNIT', type: 'point' }, v); if (p[0] < 0 || p[1] < 0) throw new Error(t('GRIDUNIT negatif olamaz')); return [p[0], p[1] || p[0], 0]; },
+  },
+  // ---- Ü1.8: yakalama (F9) ve polar izleme ayrıntıları
+  SNAPMODE: {
+    type: 'int', scope: 'drawing', desc: t('Yakalama (0 kapalı, 1 açık; F9)'), values: [0, 1], default: 0,
+    get: (c) => (c.editor ? (c.editor.snapMode ? 1 : 0) : undefined),
+    set: (v, c) => { if (c.editor) c.editor.snapMode = !!v; drafting(c); },
+    normalize: (v) => (toNumber(v) ? 1 : 0),
+  },
+  SNAPTYPE: {
+    type: 'int', scope: 'registry', desc: t('Yakalama türü (0 ızgara yakalaması, 1 PolarSnap)'), values: [0, 1], default: 0,
+    get: (c) => (c.editor ? (c.editor.snapType === 1 ? 1 : 0) : undefined),
+    set: (v, c) => { if (c.editor) c.editor.snapType = v ? 1 : 0; drafting(c); },
+    normalize: (v) => (toNumber(v) ? 1 : 0),
+  },
+  SNAPUNIT: {
+    type: 'point', scope: 'drawing', desc: t('Yakalama aralığı X,Y'), default: [10, 10, 0],
+    get: (c) => { const u = c.editor?.snapUnit; return u ? [u[0], u[1], 0] : undefined; },
+    set: (v, c) => { if (c.editor) c.editor.snapUnit = [v[0], v[1]]; drafting(c); request(c); },
+    normalize: (v) => { const p = normalizeTyped({ name: 'SNAPUNIT', type: 'point' }, v); if (!(p[0] > 0) || !(p[1] > 0)) throw new Error(t('SNAPUNIT sıfırdan büyük olmalı')); return [p[0], p[1], 0]; },
+  },
+  POLARADDANG: {
+    type: 'string', scope: 'registry', desc: t('Polar izleme ek açıları (";" ile ayrılmış, en çok 10; POLARMODE 4 ile etkin)'), default: '',
+    get: (c) => (c.editor ? formatAddAng(c.editor.polarAdd) : undefined),
+    set: (v, c) => { if (c.editor) c.editor.polarAdd = parseAddAng(v); drafting(c); },
+    normalize: (v) => { try { return formatAddAng(parseAddAng(v)); } catch { throw new Error(t('POLARADDANG: ";" ile ayrılmış en çok 10 açı (derece)')); } },
+  },
+  POLARMODE: {
+    type: 'int', scope: 'registry', default: 0, min: 0, max: 15,
+    desc: t('Polar ve nesne izleme: 1 son parçaya göre açı, 2 OTRACK tüm polar açılarla, 4 ek açılar, 8 iz noktası Shift ile edinilir'),
+    get: (c) => (c.editor ? c.editor.polarMode | 0 : undefined),
+    set: (v, c) => { if (c.editor) c.editor.polarMode = v | 0; drafting(c); },
+  },
+  POLARDIST: {
+    type: 'real', scope: 'registry', default: 0, min: 0, desc: t('PolarSnap adımı (0: yakalama aralığı X)'),
+    get: (c) => (c.editor ? +c.editor.polarDist || 0 : undefined),
+    set: (v, c) => { if (c.editor) c.editor.polarDist = v; drafting(c); },
   },
   SHORTCUTMENU: {
     type: 'int', scope: 'registry', init: 0, min: 0, max: 31,

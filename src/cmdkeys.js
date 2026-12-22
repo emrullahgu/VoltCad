@@ -2,7 +2,7 @@
 //   spaceSubmits      Boşluk = Enter: komut satırında yazılan komut/değer Boşlukla gönderilir (AutoCAD). İstisnalar:
 //                     LISP ifadesi "(…", kapanmamış çift tırnak ("C:\Program Files\…), boşluk kabul eden metin istemi
 //                     (getstring T, ad/yol adımları: araç .spaces — adıma göre değişebilir, getter olabilir).
-//   F_KEYS            F3/F7/F8/F10/F11/F12 → çizim yardımcısı; komut satırı ya da panel odaktayken de çalışır.
+//   F_KEYS            F3/F7/F8/F9/F10/F11/F12 → çizim yardımcısı; komut satırı ya da panel odaktayken de çalışır.
 //   rightClickAction  SHORTCUTMENU / SHORTCUTMENUDURATION ile sağ tık: Enter (tekrar) | menü | süreye bağlı (bırakınca karar).
 
 /**
@@ -21,7 +21,7 @@ export function spaceSubmits(value, tool = null) {
 }
 
 /** Çizim yardımcısı F tuşları → durum düğmesi anahtarı (main.js toggles) */
-export const F_KEYS = Object.freeze({ F3: 'osnap', F7: 'grid', F8: 'ortho', F10: 'polar', F11: 'otrack', F12: 'dyn' });
+export const F_KEYS = Object.freeze({ F3: 'osnap', F7: 'grid', F8: 'ortho', F9: 'snap', F10: 'polar', F11: 'otrack', F12: 'dyn' }); // Ü1.8: F9 yakalama
 
 /**
  * Ortho ve Polar birlikte açık kalamaz (AutoCAD: F8 Polar'ı, F10 Ortho'yu kapatır).

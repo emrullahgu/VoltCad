@@ -308,7 +308,8 @@ test('kısayol: QWERTY dışı yerleşimde (Türkçe F) yazılan karaktere göre
   assert.equal(P.reservedFor({ key: 'A', code: 'KeyU', ctrlKey: true, shiftKey: true }).combo, 'Ctrl+Shift+A');
   assert.equal(P.reservedFor({ key: 'w', code: 'Comma', ctrlKey: true }).combo, 'Ctrl+W');
   assert.equal(P.reservedFor({ key: 'X', code: 'KeyX', ctrlKey: true, shiftKey: true }), null);
-  assert.equal(P.reservedFor({ key: 'F9', code: 'F9' }), null);
+  assert.equal(P.reservedFor({ key: 'F4', code: 'F4' }), null);
+  assert.equal(P.reservedFor({ key: 'F9', code: 'F9' }).combo, 'F9', 'Ü1.8: F9 yakalama (SNAP)');
   assert.equal(P.reservedFor({ key: 'F5', code: 'F5' }).combo, 'F5');
   assert.equal(P.typedComboFromEvent({ key: 'Shift', code: 'ShiftLeft', shiftKey: true }), null);
 });

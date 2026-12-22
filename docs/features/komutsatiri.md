@@ -44,7 +44,7 @@ Esc her durumda temiz duruma döner:
 Panel alanı odaktayken de bir komut çalışıyorsa Esc onu iptal eder. **PLINE**'da Esc, o ana kadar çizilen parçaları silmez; polyline oluşur (AutoCAD gibi). Çizim sırasında pafta sekmesi değişse de polyline başladığı alana (Model ya da pafta) yazılır; sekme değişimi etkin komutu önce bitirir.
 
 ## F tuşları
-**F3** OSNAP, **F7** ızgara, **F8** ORTHO, **F10** POLAR, **F11** OTRACK, **F12** DYN. Bu tuşlar komut satırı ya da panel alanı odaktayken de çalışır. Ortho ve Polar birlikte açık kalamaz: biri açılınca diğeri kapanır.
+**F3** OSNAP, **F7** ızgara (yalnız görüntü), **F8** ORTHO, **F9** yakalama (SNAP, Ü1.8), **F10** POLAR, **F11** OTRACK, **F12** DYN. Bu tuşlar komut satırı ya da panel alanı odaktayken de çalışır. Ortho ve Polar birlikte açık kalamaz: biri açılınca diğeri kapanır.
 
 ## Varsayılanlar (yeni kurulum)
 POLAR ve OTRACK açık, ORTHO kapalı, polar artım açısı (POLARANG) 90°, sürekli nesne yakalama OSMODE = 4133 (uç, merkez, kesişim, uzantı). Kayıtlı tercihi olan kullanıcıda kendi ayarı korunur. Eski bir hatayla hem Ortho hem Polar açık kaydedildiyse Ortho öncelikli olur.
@@ -67,11 +67,11 @@ Yeni değişkenler:
 | POLARANG | Polar artım açısı (°, 0–180) | 90 |
 | AUTOSNAP | 8: polar izleme, 16: nesne izleme (OTRACK) | 63 |
 | DYNMODE | Dinamik giriş: ≤ 0 kapalı, 1–3 açık | 3 |
-| GRIDMODE | Izgara (F7) | 0 |
+| GRIDMODE | Izgara görüntüsü (F7; Ü1.8'den beri yakalamaz) | 0 |
 | SHORTCUTMENU | Sağ tık davranışı (yukarı bakın) | 0 |
 | SHORTCUTMENUDURATION | Süreye bağlı sağ tık süresi (ms) | 250 |
 
-`ORTHOMODE = 1` Polar'ı kapatır. `AUTOSNAP`'ta 8 biti açılınca Ortho kapanır. Bu değişkenler durum düğmelerini hemen günceller.
+`ORTHOMODE = 1` Polar'ı kapatır. `AUTOSNAP`'ta 8 biti açılınca Ortho kapanır. Bu değişkenler durum düğmelerini hemen günceller. Ü1.8 ile eklenen `SNAPMODE`, `SNAPTYPE`, `SNAPUNIT`, `GRIDUNIT`, `POLARADDANG`, `POLARMODE`, `POLARDIST` ve F9 / SNAP / GRID / ORTHO için bkz. [polar-otrack](polar-otrack.md).
 
 ## Yaylı polylinede END/MID
 Tek bir yay parçası olan polylinede ara köşeler artık **END** verir. **MID**, düz parçada parçanın ortasını, yay parçasında yayın orta noktasını verir. Blok içindeki polylinede de aynı kural geçerlidir.

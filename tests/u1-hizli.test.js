@@ -60,7 +60,7 @@ test('getstring T istemi aracı .spaces taşır; düz istem taşımaz', async ()
 
 // ---------------------------------------------------------------- F tuşları, Ortho/Polar
 test('F tuşları: AutoCAD eşlemesi; Ortho ve Polar birbirini kapatır', () => {
-  assert.deepEqual({ ...F_KEYS }, { F3: 'osnap', F7: 'grid', F8: 'ortho', F10: 'polar', F11: 'otrack', F12: 'dyn' });
+  assert.deepEqual({ ...F_KEYS }, { F3: 'osnap', F7: 'grid', F8: 'ortho', F9: 'snap', F10: 'polar', F11: 'otrack', F12: 'dyn' });
   assert.deepEqual(exclusiveOrthoPolar({ ortho: false, polar: true }, 'ortho', true), { ortho: true, polar: false });
   assert.deepEqual(exclusiveOrthoPolar({ ortho: true, polar: false }, 'polar', true), { ortho: false, polar: true });
   assert.deepEqual(exclusiveOrthoPolar({ ortho: true, polar: false }, 'ortho', false), { ortho: false, polar: false });
@@ -368,7 +368,7 @@ test('çizim yardımcısı değişkenleri: POLARANG, ORTHOMODE ↔ Polar, AUTOSN
     assert.equal(ed.dyn, true);
     SYSVARS.set('GRIDMODE', 1);
     assert.equal(renderer.showGrid, true);
-    assert.equal(ed.gridSnap, true);
+    assert.equal(ed.snapMode, false, 'Ü1.8: F7/GRIDMODE yalnız görüntü; yakalama F9/SNAPMODE');
     assert.equal(SYSVARS.get('GRIDMODE'), 1);
     assert.ok(changed >= 6, `durum düğmeleri yenilendi (${changed})`);
   } finally { SYSVARS.bindContext(null); }

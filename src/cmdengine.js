@@ -7,6 +7,8 @@ import { explodeEntity } from './modify.js';
 import { ACI } from './colors.js';
 import { runUndoTokens } from './undomem.js';
 import { parseModeList } from './snaps.js';
+import { parseOnOff, parseSnapGridOpt } from './tracking.js'; // Ü1.8
+import { SYSVARS } from './sysvars.js';
 import { registry as EXT } from './ext-api.js';
 import { t } from './i18n.js';
 
@@ -326,7 +328,16 @@ export class CommandEngine {
         ed.osnap = !/^(NONE|OFF|0)$/i.test(String(tk ?? ''));
         return;
       }
-      case 'ORTHO': { const tk = await this.next(); ed.ortho = /^(ON|1)$/i.test(String(tk)); return; }
+      case 'ORTHO': { const tk = await this.next(); ed.ortho = parseOnOff(tk) === true; if (ed.ortho) ed.polar = false; return; } // Ü1.8: Ortho açılınca Polar kapanır
+      case 'SNAP': case 'GRID': { // Ü1.8: betikte tek belirteçli biçim (SNAP 10 / SNAP ON / GRID OFF / GRID 2X)
+        const tk = await this.next(), o = parseSnapGridOpt(tk, n), on = n === 'SNAP' ? 'SNAPMODE' : 'GRIDMODE', un = n === 'SNAP' ? 'SNAPUNIT' : 'GRIDUNIT';
+        const c = { editor: ed, app: this.host.app, doc: this.doc };
+        if (o.kind === 'on' || o.kind === 'off') SYSVARS.set(on, o.kind === 'on' ? 1 : 0, { ctx: c, source: 'script' });
+        else if (o.kind === 'spacing') { const su = SYSVARS.get('SNAPUNIT', c) || [10, 10]; SYSVARS.set(un, o.times != null ? [su[0] * o.times, su[1] * o.times] : [o.value, o.value], { ctx: c, source: 'script' }); SYSVARS.set(on, 1, { ctx: c, source: 'script' }); }
+        else if (o.kind === 'snap' && n === 'GRID') SYSVARS.set('GRIDUNIT', [0, 0], { ctx: c, source: 'script' });
+        else throw new LispError(`${n}: ${tk}`);
+        return;
+      }
       case 'QSAVE': case 'SAVE': await this.host.app?.save?.(); return; // Ü0 Y-3: onay sorusu beklenir
       default: {
         if (await this.host.runLispCommand?.(n)) return;
