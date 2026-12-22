@@ -35,6 +35,8 @@ test('plan referansları ortamdan okunur; politika ortamdan ayarlanır ve denetl
   assert.equal(cfg.planRefs.paddle['standard:monthly'], 'pri_01jvcteststdmonthly00000001');
   assert.equal(cfg.policy.fullRefundDays, 3);
   assert.equal(cfg.paddle.webhookSecrets.length, 2);
+  assert.equal(cfg.policy.resyncFromApi, true);
+  assert.equal(loadBillingConfig({ BILLING_RESYNC: '0' }).policy.resyncFromApi, false);
   assert.throws(() => loadBillingConfig({ BILLING_PAST_DUE_GRACE_DAYS: '-1' }), code('E_CONFIG'));
   assert.throws(() => loadBillingConfig({ BILLING_CONSENT_DEADLINE_DAYS: '40' }), code('E_CONFIG'));
 });

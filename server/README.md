@@ -1,0 +1,123 @@
+# VoltCAD sunucu tarafı
+
+Ürünleşme planı: `docs/arastirma/2026-12-21-urunlesme-plani.md` (§2 ticari model, §6 güvenlik, §8.1 Ü6). Masaüstü ve web
+istemcisi GPL-3.0-or-later olarak açık kalır. Gelir sunucuda çalışan hizmetlerden gelir: imzalı resmî sürüm, güncelleme,
+destek, bulut ve veri. Sunucu kodu da GPL-3.0-or-later lisanslıdır. Her alt dizinin kendi `package.json`'u ve testleri
+vardır. Testler dış hizmete bağlanmaz.
+
+| Dizin | Birim | Ne yapar |
+|---|---|---|
+| `billing/` | Ü6.3 + Ü6.4 | Ödeme ve abonelik: iyzico (TL) ve Paddle Billing (yurt dışı) **yalnız sandbox**, webhook imza doğrulama, tekrar koruması, abonelik yaşam döngüsü, yıllık planda yenileme onayı, tek adımlı iptal, kısmi iade, e-Arşiv/e-Fatura bağdaştırıcısı |
+
+---
+
+## billing — ödeme ve abonelik (Ü6.3 + Ü6.4)
+
+### Ne yapar
+
+| Konu | Uygulama |
+|---|---|
+| Fiyatlar | `billing/config/prices.json` (plan §2.3; sahip kararı 3). Tutarlar kuruş/sent cinsinden tamsayıdır. TL fiyatlarına %20 KDV dahildir. USD fiyatları vergi hariçtir, vergiyi Paddle ekler. Kurucu indirimi %40, ilk 12 ay; tutar tam liraya ya da dolara aşağı yuvarlanır (Pro yıllık 29.399 TL / $629). Deneme 30 gün, bir kez 14 gün uzar, kart istenmez. |
+| Sağlayıcı seçimi | TRY → iyzico, USD → Paddle. Stripe ve Lemon Squeezy yok (sahip kararı 5). |
+| Kart verisi | Sunucumuza hiç gelmez. Ödeme sağlayıcının barındırdığı sayfada alınır (iyzico abonelik ödeme formu, Paddle checkout). Bu PCI DSS SAQ-A düzeyidir. |
+| Webhook doğrulama | **Paddle:** `Paddle-Signature: ts=…;h1=…` başlığı. HMAC-SHA256, ham gövde üzerinde, `ts:gövde` iletisiyle doğrulanır. Gövde önce doğrulanır, sonra ayrıştırılır. Sır döndürülürken birden çok `h1` ve birden çok sır kabul edilir. Zaman farkı en çok 300 sn olabilir. **iyzico:** `X-IYZ-SIGNATURE-V3` başlığı. HMAC-SHA256, alan birleşimi üzerinde hesaplanır (abonelik, HPP ve API biçimleri). Üye işyeri kimliği de denetlenir. |
+| Tekrar ve yeniden oynatma koruması | Her olay anahtarı (`paddle:<event_id>`, `iyzico:<iyziReferenceCode>`) işlenmeden önce atomik olarak alınır. Aynı olay ikinci kez gelirse `200 duplicate` döner ve işlenmez. İşleme sırasında hata olursa anahtar bırakılır, böylece sağlayıcının yeniden denemesi işlenir. Ödemeler sağlayıcı ödeme kimliğiyle de tekilleştirilir. Anahtarlar 90 gün saklanır. iyzico imzası zamanı kapsamaz. Bu yüzden iyzico'da durum webhook gövdesinden değil, iyzico API'sinden yeniden okunur. Yakalanmış bir gövde yeniden gönderilse de zarar vermez. |
+| Sıra dışı olaylar | Paddle `occurred_at` değeri son olaydan eskiyse anlık görüntü uygulanmaz. Abonelik henüz bilinmiyorsa API'den okunur. Okunamazsa `503` döner ve sağlayıcı yeniden dener. `BILLING_RESYNC` açıkken (varsayılan) abonelik olaylarında durum Paddle API'sinden de okunur. |
+| Yaşam döngüsü | Durumlar: `trialing → active → past_due → canceled`. `canceled` son durumdur. Yeniden abone olmak yeni kayıt açar. Ödeme başarısız olunca abonelik `past_due` olur. Erişim 7 gün sürer. 14 gün içinde ödeme düzelmezse abonelik sağlayıcıda ve yerelde iptal edilir. Kartsız deneme sağlayıcısızdır (`provider: none`). Satın alınca aynı kayıt sağlayıcıya bağlanır. |
+| Yenileme onayı (Abonelik Sözleşmeleri Yön. md. 13, sahip kararı 4) | Aylık plan belirsiz sürelidir, yenileme onayı gerekmez. Yıllık planda takvim şöyledir: dönem sonundan 30 gün önce onay isteği gider (yeni dönem fiyatı ve metin sürümüyle). 7 gün önce hatırlatma gider. **2 gün önce son gündür.** Bu tarihe kadar açık onay yoksa, sağlayıcıda dönem sonu iptali istenir. Böylece sağlayıcı yeni dönemi tahsil etmez. Sessizlik onay sayılmaz. Onay kanıtı (zaman, metin sürümü, fiyat, kanal) kayıtta kalır. Süreler ortam değişkeniyle değişir. **[AVUKAT]** |
+| İptal (md. 22–24) | `POST /billing/subscriptions/:id/cancel` tek adımdır. Kullanıcıyı elde tutma adımı yoktur. Varsayılan seçenek dönem sonunda iptaldir, erişim ödenmiş dönemin sonuna kadar sürer. `when: "now"` hemen iptal eder ve politika gereği orantılı iade yapar. Teyit iletisi bildirim kutusuna yazılır, kalıcı veri saklayıcıyla (e-posta) gönderilir. Sağlayıcıya o an ulaşılamazsa iptal yine kabul edilir. Zamanlanmış iş sağlayıcı iptalini yeniden dener, böylece iptal kullanıcı için zorlaşmaz. Paddle'da dönem sonu iptali geri alınabilir (`/resume`). iyzico'da iptal anında etkilidir ve geri alınamaz. |
+| Kısmi iade | Varsayılan kural `prorata`dır: dönemin kullanılmayan **tam** günleri iade edilir. Başlamış gün kullanılmış sayılır. Kuruş yuvarlaması müşteri lehinedir. Önceki iadeler düşülür. İade yönetici işlemidir. `Idempotency-Key` başlığı zorunludur: aynı anahtar ikinci kez gelirse sağlayıcı yeniden çağrılmaz. `BILLING_FULL_REFUND_DAYS` ile ilk ödemeden sonra tam iade penceresi açılabilir. Varsayılan 0'dır, çünkü dijital hizmette cayma istisnası vardır (md. 15) **[AVUKAT]**. Paddle'da iade bir `adjustment` olarak açılır ve `adjustment.updated` olayıyla tamamlanır. iyzico'da iade `/v2/payment/refund` ile anında yapılır. |
+| e-Arşiv / e-Fatura | `billing/src/invoice/adapter.js` entegratörden bağımsız bir arayüzdür: `isEInvoiceTaxpayer`, `issue`, `cancel`, `issueRefund`. Gerçek entegratör kimliği yoktur. Testlerde ve yerelde `MemoryInvoiceProvider` kullanılır. Belgeler yalnız iyzico TL satışlarında düzenlenir. Alıcı GİB e-Fatura kayıtlı kullanıcısıysa e-Fatura, değilse e-Arşiv düzenlenir; e-Arşivde internet satışı bilgisi de yazılır. KDV dahil tutar net + KDV olarak ayrılır. Paddle kayıtlı satıcıdır (MoR): Paddle satışlarında belgeyi Paddle keser **[MALİ MÜŞAVİR]**. Alıcı bilgisini (TCKN/VKN, adres) hesap sunucusu `billingProfile(userId)` ile verir. Ödeme deposunda bu bilgi tutulmaz, yalnız belge kimliği, numarası ve türü tutulur. Profil yoksa belge `pending_profile` durumunda bekler. |
+| Yetki özeti | `service.entitlement(userId)` şunları döner: `{ active, plan, sourcePlan, seats, status, validUntil, trial, cancelAtPeriodEnd }`. Team ve Eğitim kademeleri `pro` yetkisi verir. Bu özet her değişiklikte `onEntitlementChange(userId, ent)` ile bildirilir. Hesap/yetki sunucusu (Ü6.2) imzalı belirteci bu özetle yeniler. |
+| Gizlilik ve sırlar | Sırlar yalnız ortam değişkenlerinden okunur. `Secret` sarmalayıcısı JSON'a, günlüğe ve `inspect` çıktısına düz metin yazmaz. HTTP hata yanıtında yalnız makine kodu döner; iç ileti ve anahtar dönmez. İstemciye giden abonelik görünümünde sağlayıcı müşteri kimliği ve iç geçmiş yoktur. |
+| Yalnız sandbox | `BILLING_MODE` yalnız `sandbox` olabilir (`live` → `E_LIVE_DISABLED`). Sağlayıcı istemcileri yalnız `sandbox-api.paddle.com`, `sandbox-api.iyzipay.com` ve yerel test adreslerine bağlanır. Canlıya geçiş için önce şirket kurulmalı, sözleşmeler imzalanmalı, avukat ve mali müşavir onay vermeli, sonra **ayrı bir kod değişikliği** yapılmalı. |
+
+### Kurulum (sandbox)
+
+1. Sandbox hesaplarını açın: iyzico (sandbox-merchant.iyzipay.com) ve Paddle (sandbox-vendors.paddle.com). Gerçek kart
+   ya da gerçek anahtar kullanmayın.
+2. **iyzico:** Bir abonelik ürünü ve fiyatlandırma planları oluşturun. Plan gövdelerini fiyat tablosundan üretmek
+   için (ağ çağrısı yapmaz):
+   ```
+   node -e "import('./src/index.js').then(m=>console.log(JSON.stringify(m.iyzicoPricingPlanPayloads(m.loadPriceTable(),{founderPrice:m.founderPrice}),null,2)))"
+   ```
+   Paneldeki webhook adresi: `https://<sunucu>/billing/webhooks/iyzico`. Ödeme formu dönüş adresi:
+   `https://<sunucu>/billing/iyzico/callback`.
+3. **Paddle:** Ürün ve fiyatları (`pri_…`) oluşturun. Kurucu indirimi için ayrı fiyat ya da indirim (`dsc_…`) tanımlayın.
+   Varsayılan ödeme bağlantısını ayarlayın. Bildirim hedefi: `https://<sunucu>/billing/webhooks/paddle`. Olaylar:
+   `subscription.*`, `transaction.completed`, `transaction.payment_failed`, `adjustment.created`, `adjustment.updated`.
+4. Ortam değişkenlerini tanımlayın. Bir `.env` dosyası kullanıyorsanız depoya koymayın.
+
+| Değişken | Açıklama |
+|---|---|
+| `BILLING_MODE` | `sandbox` (tek geçerli değer) |
+| `PADDLE_API_KEY` | Paddle sandbox API anahtarı |
+| `PADDLE_WEBHOOK_SECRET` | Bildirim hedefinin sırrı. Döndürme sırasında virgülle birden çok sır verilebilir. |
+| `PADDLE_PRICE_<PLAN>_<DÖNEM>[_FOUNDER]` | Örnek: `PADDLE_PRICE_PRO_YEARLY=pri_…`. PLAN: `STANDARD`/`PRO`/`TEAM`, DÖNEM: `MONTHLY`/`YEARLY` |
+| `PADDLE_DISCOUNT_FOUNDER` | İsteğe bağlı. Kurucu fiyatı yoksa normal fiyat bu indirimle kullanılır. |
+| `IYZICO_API_KEY`, `IYZICO_SECRET_KEY`, `IYZICO_MERCHANT_ID` | iyzico sandbox kimlikleri |
+| `IYZICO_CALLBACK_URL` | Ödeme formu dönüş adresi |
+| `IYZICO_PLAN_<PLAN>_<DÖNEM>[_FOUNDER]` | iyzico fiyatlandırma planı referans kodu |
+| `BILLING_RETURN_URL` | İsteğe bağlı. iyzico dönüşünden sonra kullanıcının yönlendirileceği hesap sayfası |
+| `BILLING_PAST_DUE_GRACE_DAYS` (7), `BILLING_PAST_DUE_CANCEL_DAYS` (14) | Ödeme gecikmesinde erişim süresi ve iptal günü |
+| `BILLING_CONSENT_REQUEST_DAYS` (30), `BILLING_CONSENT_DEADLINE_DAYS` (2) | Yenileme onayı isteği ve son gün (dönem sonundan önce) |
+| `BILLING_FULL_REFUND_DAYS` (0) | İlk ödemeden sonra tam iade penceresi |
+| `BILLING_RESYNC` (1) | Paddle abonelik olaylarında durumu API'den yeniden oku (`0` kapatır; iyzico her zaman API'den okur) |
+
+5. Yerel deneme: `cd server/billing && BILLING_DEV_AUTH=1 node src/serve.js`. Sunucu yalnız `127.0.0.1:8787`'ye
+   bağlanır. Durum `.data/store.json`'a yazılır (depoya girmez). `BILLING_DEV_AUTH=1` açıkken kimlik `x-dev-user`
+   başlığıyla verilir. **Bu yalnız yerel geliştirme içindir.** Sağlayıcı webhook'larını yerel makineye iletmek için bir
+   tünel gerekir.
+6. Testler: `cd server/billing && npm test` (ya da `node --test test/*.test.js`). Dış ağ kullanılmaz. Sağlayıcı API'leri
+   sahte `fetch` ile, webhook'lar `test/fixtures/` altındaki kendi ürettiğimiz örnek yüklerle sınanır.
+
+### HTTP uçları
+
+| Yöntem ve yol | Kimlik | Açıklama |
+|---|---|---|
+| `GET /billing/prices` | — | Kamuya açık fiyat listesi (sağlayıcı kimliği içermez) |
+| `POST /billing/webhooks/paddle` | imza | Paddle olayları |
+| `POST /billing/webhooks/iyzico` | imza | iyzico olayları |
+| `POST /billing/iyzico/callback` | — | Ödeme formu dönüşü (`token`). `BILLING_RETURN_URL` varsa 303 ile o adrese yönlendirir. |
+| `GET /billing/me` | kullanıcı | Abonelikler ve yetki özeti |
+| `POST /billing/trial`, `/billing/trial/extend` | kullanıcı | Kartsız deneme başlatır ya da bir kez uzatır |
+| `POST /billing/checkout` | kullanıcı | Gövde: `{ plan, interval, currency, seats?, founder?, buyer? }`. iyzico için `buyer` gerekir (ad, soyad, e-posta, telefon, TCKN, fatura adresi). Bu bilgi saklanmaz. |
+| `POST /billing/subscriptions/:id/cancel` | sahibi | `{ when: "period_end" \| "now", refund?: "none" }` |
+| `POST /billing/subscriptions/:id/resume` | sahibi | Dönem sonu iptalinden vazgeçer (yalnız Paddle) |
+| `POST /billing/subscriptions/:id/renewal-consent` | sahibi | `{ decision: "grant" \| "decline", textVersion }` |
+| `POST /billing/subscriptions/:id/refund` | yönetici | `Idempotency-Key` başlığı ve `{ mode: "policy" \| "amount" \| "full", amount?, paymentId?, reason? }` |
+| `POST /billing/jobs/run` | yönetici | Zamanlanmış işleri elle çalıştırır. Bu işler normalde saatte bir çalışır: deneme bitişi, dönem sonu, ödeme gecikmesi, yenileme onayı, bekleyen sağlayıcı iptalleri, eski olay anahtarlarının budanması. |
+
+Hata yanıtı `{ "error": "E_…" }` biçimindedir. Sağlayıcı hatasında ek olarak `providerCode` döner. İstemci bu kodları
+kendi dil dosyasıyla çevirir.
+
+### Hesap sunucusuyla bağlantı (Ü6.1 / Ü6.2)
+
+```js
+import { createBilling } from './billing/src/index.js';
+const billing = createBilling({
+  store,                       // MemoryStore ile aynı arayüzü uygulayan veritabanı bağdaştırıcısı
+  invoiceProvider,             // seçilen e-Arşiv entegratörünün bağdaştırıcısı
+  authenticate: async (req) => ({ userId, isAdmin }),           // OIDC oturumundan
+  billingProfile: async (userId) => ({ type, name, taxId, taxOffice, address, city, country, email }),
+  onEntitlementChange: async (userId, ent) => reissueEntitlementToken(userId, ent),
+});
+server.on('request', async (req, res) => { if (await billing.handler(req, res)) return; /* diğer yollar */ });
+setInterval(() => billing.service.runDueJobs(), 3_600_000);
+```
+
+Bildirimler (`payment_receipt`, `payment_failed`, `cancel_confirmation`, `renewal_consent_request`,
+`renewal_consent_reminder`, `renewal_not_consented`, `renewal_consent_granted`/`declined`, `refund_issued`,
+`trial_expired`, `subscription_ended_unpaid`) `store.listOutbox()` kutusuna yazılır. E-posta gönderimi ve ticari ileti
+onayı (İYS) hesap sunucusunun işidir. Bu iletilerin hepsi işlem iletisidir, ticari ileti değildir.
+
+### Doğrulanmadı (sandbox'ta denenmeli)
+
+- iyzico `X-IYZ-SIGNATURE-V3` alan sırası ve IYZWSv2 `uriPath` biçimi (sorgu dizgisi hariç) iyzico belgelerine göre
+  yazıldı. Gerçek sandbox çağrısıyla denenmedi.
+- iyzico abonelik siparişinin iadesi için `/v2/payment/refund` ucunun abonelik ödeme kimliğini kabul ettiği ve
+  `REFUND` webhook türü doğrulanmalı.
+- Paddle `adjustments` kısmi iade gövdesi (`type: "partial"`, satır kalemi kimliği) ve `transaction.completed`
+  toplamlarının alan adları sandbox'ta doğrulanmalı.
+- Yenileme onayı süreleri, metin sürümü ve "belirli süreli yıllık plan" kurgusu **[AVUKAT]** onayına bağlı.
+- e-Arşiv iade/iptal kurgusu ve Paddle satışlarının muhasebeleştirilmesi **[MALİ MÜŞAVİR]**.

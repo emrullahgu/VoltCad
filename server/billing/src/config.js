@@ -81,6 +81,9 @@ export function loadBillingConfig(env = process.env, overrides = {}) {
       policy[polKey] = n;
     }
   }
+  if (env.BILLING_RESYNC != null && env.BILLING_RESYNC !== '' && !(overrides.policy && 'resyncFromApi' in overrides.policy)) {
+    policy.resyncFromApi = !['0', 'false', 'no'].includes(String(env.BILLING_RESYNC).toLowerCase());
+  }
   if (policy.consentDeadlineDays >= policy.consentRequestDays) throw new BillingError('E_CONFIG', 'onay son günü istekten önce olamaz');
   const cfg = {
     mode,
