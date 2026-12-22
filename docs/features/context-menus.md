@@ -61,7 +61,7 @@ Dar ve dokunmatik ekranda çubuk sığmazsa yatay kaydırılır. **☰** her zam
 
 - Komut kipinde şeffaf **Kaydır**, **Yakınlaştır** ve **Hızlı hesap** yok (şeffaf komut yığını Ü1.3'te).
 - **Pano**, **Yalıt**, **Hızlı hesap**, **Seçileni ekle**, **Benzerini seç** komutları yok; öğeleri gri.
-- Durum çubuğunda AutoCAD'deki MODEL düğmesi, saydamlık, seçim döngüsü, ek açıklama ölçeği, çalışma alanı, birimler ve temiz ekran düğmeleri yok.
+- Durum çubuğunda AutoCAD'deki MODEL düğmesi, saydamlık, seçim döngüsü, ek açıklama ölçeği ve birimler düğmeleri yok (temiz ekran: [dock](dock.md), çalışma alanı: [workspaces](workspaces.md)).
 - Koordinat alanına sağ tıkla gösterim türü (mutlak / göreli) seçilemiyor. LWT ve ORTHO'nun sağ tık menüsü yok.
 
 ## Geliştirici için

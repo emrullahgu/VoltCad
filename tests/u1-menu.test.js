@@ -273,7 +273,7 @@ test('OPTIONS komutu kayıtlı (eklenti) ve inceleme modunda izinli', async () =
 
 // ---------------------------------------------------------------- durum çubuğu
 test('durum çubuğu: AutoCAD sırası, özelleştirme tercihi kalıcı, OSNAP sağ tık listesi', () => {
-  assert.deepEqual(STATUS_ITEMS.map((x) => x.id), ['coords', 'grid', 'snap', 'dyn', 'ortho', 'polar', 'otrack', 'osnap', 'lwt', 'pick', 'qp', 'bg']);
+  assert.deepEqual(STATUS_ITEMS.map((x) => x.id), ['coords', 'grid', 'snap', 'dyn', 'ortho', 'polar', 'otrack', 'osnap', 'lwt', 'pick', 'ws', 'qp', 'bg']);
   // main.js düğme sırası (grid, snap, osnap, polar, otrack, dyn, ortho, lwt, bg) + eklenti düğmesi
   assert.deepEqual(orderStatus(['grid', 'snap', 'osnap', 'polar', 'otrack', 'dyn', 'ortho', 'lwt', 'bg', 'xyz', 'qp', 'pick', 'coords']),
     ['coords', 'grid', 'snap', 'dyn', 'ortho', 'polar', 'otrack', 'osnap', 'lwt', 'pick', 'qp', 'bg', 'xyz']);

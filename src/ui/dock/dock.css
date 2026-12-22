@@ -1,0 +1,143 @@
+/* Ü5.1 — dock yöneticisi (src/ui/dock/manager.js). Yalnız body.dock-on (> 900 px) iken etkin; dar düzen style.css / touch.css. */
+body.dock-on .panel { display: none; }
+body.dock-on .workspace {
+  position: relative; direction: ltr;
+  grid-template-columns: auto auto auto minmax(0, 1fr) auto auto auto; grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "tool sl zl st zr sr rail" "tool sl zl zt zr sr rail" "tool sl zl cv zr sr rail" "tool sl zl zb zr sr rail" "tool sl zl sb zr sr rail";
+}
+[dir="rtl"] body.dock-on .workspace { grid-template-areas: "rail sl zl st zr sr tool" "rail sl zl zt zr sr tool" "rail sl zl cv zr sr tool" "rail sl zl zb zr sr tool" "rail sl zl sb zr sr tool"; }
+body.dock-on .toolbar { grid-area: tool; }
+body.dock-on .canvas-wrap { grid-area: cv; isolation: isolate; }
+
+.dock-zone { display: flex; min-width: 0; min-height: 0; position: relative; z-index: 4; background: var(--bg2); }
+.dock-zone[data-zone="left"] { grid-area: zl; flex-direction: column; border-right: 1px solid var(--line); }
+.dock-zone[data-zone="right"] { grid-area: zr; flex-direction: column; border-left: 1px solid var(--line); }
+.dock-zone[data-zone="top"] { grid-area: zt; border-bottom: 1px solid var(--line); }
+.dock-zone[data-zone="bottom"] { grid-area: zb; border-top: 1px solid var(--line); }
+.dock-zone[hidden], .dock-strip[hidden], .dock-rail[hidden] { display: none; }
+
+/* yığın */
+.dock-stack { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg2); }
+[dir="rtl"] .dock-stack, [dir="rtl"] .dock-rail { direction: rtl; }
+.dock-zone > .dock-stack { flex: 1 1 0; }
+.dock-title { display: flex; align-items: center; gap: 2px; height: 28px; padding: 0 3px 0 8px; background: var(--bg3); user-select: none; -webkit-user-select: none; touch-action: none; cursor: grab; flex: none; }
+.dock-title svg { width: 15px; height: 15px; flex: none; color: var(--muted); }
+.dock-title .dock-name { flex: 1; min-width: 0; margin-inline-start: 5px; font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock-ctl { width: 22px; height: 22px; padding: 0; display: grid; place-items: center; background: none; border: 0; border-radius: 4px; cursor: pointer; flex: none; }
+.dock-ctl:hover { background: var(--line); }
+.dock-ctl:hover svg, .dock-ctl.on svg { color: var(--fg); }
+.dock-tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px 4px 0; border-bottom: 1px solid var(--line); flex: none; max-height: 92px; overflow-y: auto; scrollbar-width: thin; }
+.dock-tab { display: inline-flex; align-items: center; gap: 5px; max-width: 160px; padding: 4px 8px; font-size: 11.5px; font-weight: 600; color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 5px 5px 0 0; cursor: pointer; touch-action: none; }
+.dock-tab span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock-tab svg { width: 14px; height: 14px; flex: none; }
+.dock-tab:hover { background: var(--bg3); }
+.dock-tab.active { color: var(--fg); border-bottom-color: var(--accent); }
+.dock-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.dock-title:focus-visible, .dock-tab:focus-visible, .dock-ctl:focus-visible, .dock-rail button:focus-visible, .dock-strip button:focus-visible, .dock-split:focus-visible, .dk-mod:focus-visible, .dk-star:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* ayırıcılar */
+.dock-split { position: absolute; z-index: 6; touch-action: none; background: transparent; }
+.dock-split:hover, .dock-split.drag { background: var(--accent); }
+.dock-split.v { width: 6px; top: 0; bottom: 0; cursor: col-resize; }
+.dock-split.h { height: 6px; left: 0; right: 0; cursor: row-resize; }
+.dock-zone[data-zone="left"] > .dock-split.edge { right: -4px; } .dock-zone[data-zone="right"] > .dock-split.edge { left: -4px; }
+.dock-zone[data-zone="top"] > .dock-split.edge { bottom: -4px; } .dock-zone[data-zone="bottom"] > .dock-split.edge { top: -4px; }
+/* kayarak açılan yığının tuvale bakan kenarı */
+.dock-stack.fly > .dock-split[data-zone="left"] { right: -4px; } .dock-stack.fly > .dock-split[data-zone="right"] { left: -4px; }
+.dock-stack.fly > .dock-split[data-zone="top"] { bottom: -4px; } .dock-stack.fly > .dock-split[data-zone="bottom"] { top: -4px; }
+.dock-split.pair { position: relative; flex: none; background: var(--line); }
+.dock-split.pair.h { height: 4px; } .dock-split.pair.v { width: 4px; top: auto; bottom: auto; }
+
+/* kenar şeridi (otomatik gizlenen / küçültülen paletler) */
+.dock-strip { display: flex; gap: 3px; background: var(--bg2); z-index: 8; overflow: hidden; }
+.dock-strip[data-zone="left"] { grid-area: sl; flex-direction: column; border-right: 1px solid var(--line); padding: 4px 2px; }
+.dock-strip[data-zone="right"] { grid-area: sr; flex-direction: column; border-left: 1px solid var(--line); padding: 4px 2px; }
+.dock-strip[data-zone="top"] { grid-area: st; border-bottom: 1px solid var(--line); padding: 2px 4px; }
+.dock-strip[data-zone="bottom"] { grid-area: sb; border-top: 1px solid var(--line); padding: 2px 4px; }
+.dock-strip button { display: flex; align-items: center; gap: 5px; padding: 8px 4px; font-size: 11.5px; color: var(--muted); background: none; border: 0; border-radius: 4px; cursor: pointer; white-space: nowrap; }
+.dock-strip[data-zone="left"] button, .dock-strip[data-zone="right"] button { writing-mode: vertical-rl; }
+.dock-strip[data-zone="top"] button, .dock-strip[data-zone="bottom"] button { padding: 3px 8px; }
+.dock-strip button svg { width: 15px; height: 15px; }
+.dock-strip button:hover, .dock-strip button.on { background: var(--bg3); color: var(--fg); }
+.dock-strip i { flex: none; background: var(--line); width: 100%; height: 1px; } .dock-strip[data-zone="top"] i, .dock-strip[data-zone="bottom"] i { width: 1px; height: auto; }
+
+/* kayarak açılan palet */
+.dock-stack.fly { position: absolute; z-index: 20; border: 1px solid var(--line); box-shadow: 0 0 26px rgba(0,0,0,.5); animation: dock-fly .14s ease-out; }
+@keyframes dock-fly { from { opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { .dock-stack.fly { animation: none; } }
+
+/* yüzen pencere */
+.dock-stack.float { position: fixed; z-index: 25; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 10px 34px rgba(0,0,0,.5); }
+.dock-stack.float > .dock-title { border-radius: 5px 5px 0 0; }
+.dock-stack.float.front { z-index: 26; }
+.dock-stack.rolled { height: auto !important; }
+.dock-stack.rolled > .dock-tabs, .dock-stack.rolled > .dock-body, .dock-stack.rolled > .dock-rs { display: none; }
+.dock-rs { position: absolute; z-index: 2; touch-action: none; }
+.dock-rs.n, .dock-rs.s { left: 8px; right: 8px; height: 6px; cursor: ns-resize; } .dock-rs.n { top: -3px; } .dock-rs.s { bottom: -3px; }
+.dock-rs.e, .dock-rs.w { top: 8px; bottom: 8px; width: 6px; cursor: ew-resize; } .dock-rs.e { right: -3px; } .dock-rs.w { left: -3px; }
+.dock-rs.ne, .dock-rs.nw, .dock-rs.se, .dock-rs.sw { width: 12px; height: 12px; }
+.dock-rs.ne { top: -3px; right: -3px; cursor: nesw-resize; } .dock-rs.sw { bottom: -3px; left: -3px; cursor: nesw-resize; }
+.dock-rs.nw { top: -3px; left: -3px; cursor: nwse-resize; } .dock-rs.se { bottom: -3px; right: -3px; cursor: nwse-resize; }
+.dock-stack.keymove { outline: 2px dashed var(--accent2); }
+
+/* simge rayı */
+.dock-rail { grid-area: rail; display: flex; flex-direction: column; gap: 2px; padding: 4px 3px; background: var(--bg2); border-left: 1px solid var(--line); overflow-y: auto; scrollbar-width: none; z-index: 8; }
+[dir="rtl"] .dock-rail { border-left: 0; border-right: 1px solid var(--line); }
+.dock-rail button { width: 58px; padding: 6px 2px 5px; display: flex; flex-direction: column; align-items: center; gap: 3px; background: none; border: 0; border-radius: 6px; color: var(--muted); font-size: 10px; line-height: 1.15; cursor: pointer; flex: none; }
+.dock-rail button span { max-width: 54px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock-rail button:hover { background: var(--bg3); color: var(--fg); }
+.dock-rail button.on { color: #fff; background: #1f3d6e; }
+.dock-rail.icons button { width: 32px; height: 32px; justify-content: center; } .dock-rail.icons button span { display: none; }
+.dock-rail hr { width: 80%; height: 1px; border: 0; background: var(--line); margin: 4px auto; flex: none; }
+.dock-rail .sp { flex: 1; }
+
+/* sürükleme hedefleri */
+.dock-drag { position: fixed; inset: 0; z-index: 70; cursor: grabbing; }
+.dock-guide { position: fixed; display: grid; place-items: center; background: var(--bg2); border: 1px solid var(--accent); border-radius: 6px; color: var(--accent); box-shadow: 0 2px 10px rgba(0,0,0,.5); }
+.dock-guide.on { background: var(--accent); color: #fff; }
+.dock-guide.home { background: transparent; border-style: dashed; }
+.dock-guide.home.on { background: rgba(47,124,246,.25); }
+.dock-preview { position: fixed; background: rgba(47,124,246,.22); border: 2px solid var(--accent); border-radius: 4px; }
+.dock-ghost { position: fixed; padding: 5px 10px; background: var(--bg3); border: 1px solid var(--line); border-radius: 6px; font-size: 12px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
+
+/* komut satırı: sabit yerinde tutamak; palet olarak geçmiş + giriş */
+.cmd-grip, .cmd-x { display: none; }
+body.dock-on .bottom .cmd-grip { display: grid; place-items: center; width: 14px; align-self: stretch; cursor: grab; color: var(--muted); touch-action: none; flex: none; font-size: 12px; line-height: 1; user-select: none; -webkit-user-select: none; }
+body.dock-on .bottom .cmd-x { display: grid; }
+.dock-cmd { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.dock-cmd .dock-cmd-log { flex: 1; min-height: 0; margin: 0; padding: 4px 8px; overflow: auto; font: 12px var(--font-mono); color: var(--muted); white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
+.dock-cmd .dock-cmd-log .err { color: #e66; }
+.dock-cmd .cmdline { padding: 4px 6px; border-top: 1px solid var(--line); }
+.dock-cmd .cmd-recent { display: none; }
+.cmdline.ac-down .autocomplete { bottom: auto; top: calc(100% + 6px); }
+/* kapalı komut satırı: odak alabilir kalır; yazılınca altta geçici görünür (yazılan kaybolmaz) */
+body.cmd-closed .bottom > #cmdForm { position: fixed; left: 50%; bottom: 40px; width: min(560px, 80vw); transform: translateX(-50%); z-index: 28; padding: 6px 8px; background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+body.cmd-closed .bottom > #cmdForm:not(:has(#cmdInput:focus:not(:placeholder-shown))) { opacity: 0; pointer-events: none; }
+body.cmd-closed .cmd-recent, body.cmd-closed .bottom .cmd-grip, body.cmd-closed .bottom .cmd-x { display: none; }
+
+/* temiz ekran (CLEANSCREENON): üst çubuk, araç çubuğu ve paletler gizlenir; komut satırı ve durum çubuğu kalır */
+body.clean-screen .topbar, body.clean-screen .toolbar { display: none; }
+body.clean-screen > .workspace { grid-row: 2; } body.clean-screen > .bottom { grid-row: 3; }
+body.clean-screen:not(.dock-on) .workspace { grid-template-columns: minmax(0, 1fr); }
+body.clean-screen .dock-rail, body.clean-screen .dock-strip { display: none; }
+
+/* Modüller başlatıcısı ve Hızlı hesap */
+.dk-mod-q { width: 100%; margin-bottom: 6px; padding: 6px 8px; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+.dk-mod-group { margin-bottom: 4px; }
+.dk-mod-group > summary { cursor: pointer; padding: 6px 2px; font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.dk-mod-group > summary .n { margin-inline-start: 6px; font-weight: 500; }
+.dk-mod-row { display: flex; align-items: center; border-radius: 6px; }
+.dk-mod-row:hover { background: var(--bg3); }
+.dk-mod-row.on .dk-mod { color: #9cc3ff; }
+.dk-mod { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 6px; background: none; border: 0; cursor: pointer; text-align: start; }
+.dk-mod svg { flex: none; color: var(--accent); }
+.dk-mod .l { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dk-mod kbd { font: 10.5px var(--font-mono); color: var(--muted); }
+.dk-star { flex: none; width: 26px; height: 26px; display: grid; place-items: center; padding: 0; background: none; border: 0; cursor: pointer; color: var(--muted); opacity: .45; }
+.dk-star svg { width: 15px; height: 15px; }
+.dk-star:hover { opacity: 1; } .dk-star.on { opacity: 1; color: var(--accent2); } .dk-star.on svg { fill: currentColor; }
+.dk-qc, .dk-qc-out, .dk-qc-hist { font-family: var(--font-mono) !important; }
+.dk-qc-out { display: block; min-height: 22px; padding: 6px 2px; font-size: 14px; } .dk-qc-out.bad { color: var(--danger); font-size: 12px; }
+.dk-qc-btns { flex-wrap: wrap; } .dk-qc-btns > * { flex: 0 1 auto; }
+.dk-qc-hist { margin-top: 8px; } .dk-qc-row { display: flex; width: 100%; justify-content: space-between; gap: 10px; padding: 4px 6px; background: none; border: 0; border-radius: 4px; cursor: pointer; font-size: 12px; } .dk-qc-row:hover { background: var(--bg3); }
+.dk-qc-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
