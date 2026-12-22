@@ -282,11 +282,11 @@ body.review-mode .rv-bar { display: flex; flex-wrap: nowrap; gap: 6px; align-ite
   background: var(--bg2); box-shadow: 0 2px 10px rgba(0,0,0,.25); }
 .rv-bar .rv-badge { font-weight: 600; padding: 0 6px; white-space: nowrap; }
 .rv-bar button, .rv-bar select { flex: 0 0 auto; min-width: 44px; min-height: 44px; padding: 0 10px; border-radius: 8px; font: inherit; }
-.rv-bar select { max-width: 160px; }
+.rv-bar select { width: auto; max-width: 160px; }
 .rv-bar .rv-exit { border-color: var(--accent); }
 .rv-bar button:focus-visible, .rv-bar select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 body.review-mode #toolbar .rv-hide { display: none !important; }
-body.review-locked .rv-bar .rv-exit { display: none; }
+body.review-locked .rv-bar .rv-exit, body.review-locked .rv-bar .rv-badge { display: none; }
 body.review-mode .layout-tabs > .ltab:last-child { display: none; }
 body.review-mode #tab-layers .layer .lbtn ~ .lbtn, body.review-mode #tab-layers .layer .swatch,
 body.review-mode #tab-layers > .layer-tools:first-child > button, body.review-mode #tab-layers > div:not(.layer-tools) select {

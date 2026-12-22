@@ -106,7 +106,7 @@ yayında kaldıkça açık kalmalıdır; değiştirilmiş, commit'lenmemiş ağa
   WebAssembly derlemesi için). Görüntüleyici kodunda `fetch`, `sendBeacon`, analitik kitaplığı yoktur (test denetler).
 - Yerel saklama: tarayıcı son açılan dosya adlarını ve görünüm tercihlerini yalnız bu cihazda tutabilir. Otomatik kayıt
   (.sv$) eklentisi görüntüleyici paketinde yoktur; uygulama kabuğunun kendi kurtarma kaydı da oluşmaz (belge hiç
-  "kaydedilmemiş" olmaz) ve varsa eskisi başlangıçta silinir. Bu yüzden görüntüleyiciyi tam düzenleyiciyle aynı kaynakta
+  "kaydedilmemiş" olmaz), varsa eskisi başlangıçta silinir ve işlem günlüğü kapalıdır. Bu yüzden görüntüleyiciyi tam düzenleyiciyle aynı kaynakta
   (origin) yayımlamayın: düzenleyicinin kurtarma kaydı da silinir. Çizim içeriğinin kopyası yalnız kullanıcı "son dosyalar" kopyasına
   açıkça izin verirse bu cihazda tutulur (varsayılan kapalı; `docs/features/pwa-dosya.md`).
 - Gizlilik bildirimi (üst çubuk → *Gizlilik*): KVKK m. 10 öğeleri — veri sorumlusu, işlenen veri ve amaç, hukuki sebep,

@@ -299,6 +299,7 @@ test('kilitli görüntüleyici: belge hiç kirlenmez (otomatik kurtarma, kapatma
   doc.load({ layers: [], blocks: [], entities: [LINE(5, 5)], header: {} }, 'a.dxf');
   setHost({ app: { message() {}, aliases: {} }, editor: { run: (c) => c, cancel() {} }, renderer: { request() {} }, doc, modelDoc: doc, toast() {} });
   await tick();
+  assert.equal((await import('../src/ext/journal.js')).journal.enabled, false, 'işlem günlüğü kapalı');
   doc.dirty = true;
   review.lockReview(true);
   try {
@@ -504,6 +505,7 @@ test('inceleme çubuğu çizim alanının içinde, sarmadan kayar; ek açıklama
   assert.match(bar, /position: absolute/); assert.match(bar, /flex-wrap: nowrap/); assert.match(bar, /overflow-x: auto/); assert.match(bar, /max-width: calc\(100% - 16px\)/);
   assert.match(s, /getElementById\('canvasWrap'\) \|\| document\.body\)\.append\(bar\)/);
   assert.match(s, /el\.closest\('#stAnno'\)/);
+  assert.match(s, /body\.review-locked \.rv-bar \.rv-badge \{ display: none; \}/);
 });
 
 test('dosya platformu süzgeci: seçici, paylaşım hedefi ve son dosyalar yalnız DWG/DXF/PDF açar', async () => {

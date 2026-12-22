@@ -13,6 +13,7 @@
 // Ağa hiçbir şey gönderilmez; analitik yoktur. Dosyalar yalnız tarayıcıda işlenir.
 import { registerInit, registry, getHost } from '../ext-api.js';
 import { lockReview } from '../ext/review.js';
+import { journal } from '../ext/journal.js';
 import { t } from '../i18n.js';
 import { VIEWER_CONFIG } from './config.js';
 import { VIEWER_OPEN_EXT } from './manifest.js';
@@ -46,7 +47,8 @@ body.voltcad-viewer #tab-props button { pointer-events: none; }
 .vw-note { font-size: 12px; opacity: .8; }
 .vw-dlg p, .vw-dlg li { max-width: 62ch; }
 @media (max-width: 1280px) { .vw-note { display: none; } }
-@media (max-width: 560px) { .vw-links .btn { display: none; } /* yardım penceresinden (?) ulaşılır */ .vw-pro { padding: 4px 8px; } }
+@media (max-width: 560px) { .vw-links .btn { display: none; } /* yardım penceresinden (?) ulaşılır */ .vw-pro { padding: 4px 6px; font-size: 12px; }
+  body.voltcad-viewer .brand span { display: none; } body.voltcad-viewer .topbar { gap: 4px; padding: 6px; } body.voltcad-viewer .tb-group { padding: 0 2px; } }
 `;
 
 function injectCss() {
@@ -181,9 +183,12 @@ if (HAS_DOM) {
 
 registerInit((H) => {
   lockReview(true);
+  journal.enabled = false; // işlem günlüğü (IndexedDB) görüntüleyicide gereksiz: açılan dosya adları da yazılmaz
   installPdfOpen();
   filterFilePlatform(registry.filePlatform);
-  wrapPrompt(H);
+  // komut satırı eklentileri app.prompt'u daha sonra sarar (geçmişe ham ileti yazar): sarma her açılışta en dışa alınır;
+  // önceki dosyanın pafta istemi de sıfırlanır
+  (H?.modelDoc || H?.doc)?.on?.((kind) => { if (kind === 'load') { wrapPrompt(H); H.app?.prompt?.(t('Komut:')); } });
   buildChrome();
   // main.js üst çubuğu ve boş kartı setHost'tan sonra kurar: bir sonraki görevde yeniden uygula
   if (HAS_DOM) setTimeout(() => { buildChrome(); lockReview(true); }, 0);
