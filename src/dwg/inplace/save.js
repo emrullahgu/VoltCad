@@ -8,7 +8,7 @@
 // Saf modül (DOM yok): işçi (src/dwgwriter.worker.js) ve testler kullanır. Belge: docs/features/dwg-yerinde.md
 import { InplaceR2000, ENTITY_TYPES } from './edit.js';
 import { InplaceR2010, R2010_DELETABLE } from './r2010edit.js';
-import { verifyContainer, verifyWithLibredwg, libredwgSnapshot } from './verify.js';
+import { verifyContainer, verifyWithLibredwg, libredwgSnapshot, recordComparer } from './verify.js';
 import { T } from '../r2000spec.js';
 import { VERSION_LABELS, INPLACE_VERSIONS, INPLACE_TESTED, inplaceSupport } from './source.js';
 import { N_, interpolate } from '../../i18n.js';
@@ -85,10 +85,10 @@ export function saveInplace(srcBytes, ops, { lib } = {}) {
   const cont = verifyContainer(srcBytes, built.bytes, built.session);
   if (!cont.ok) return { ok: false, stage: 'container', version: sup.version, label: sup.label, reason: N_('Kap denetimi tutmadı; yerinde yazım iptal edildi'), problems: cont.problems };
   let lv;
-  try { lv = verifyWithLibredwg(lib, srcBytes, built.bytes, built.expect, { srcSnap: libredwgSnapshot(lib, srcBytes) }); } catch (err) { return { ok: false, stage: 'libredwg', version: sup.version, label: sup.label, reason: String(err?.message || err) }; }
+  try { lv = verifyWithLibredwg(lib, srcBytes, built.bytes, built.expect, { srcSnap: libredwgSnapshot(lib, srcBytes), compare: recordComparer(srcBytes, built.bytes) }); } catch (err) { return { ok: false, stage: 'libredwg', version: sup.version, label: sup.label, reason: String(err?.message || err) }; }
   if (!lv.ok) return { ok: false, stage: 'libredwg', version: sup.version, label: sup.label, reason: N_('LibreDWG yeniden okuması beklenenle uyuşmadı; yerinde yazım iptal edildi'), problems: lv.problems };
   return {
     ok: true, bytes: built.bytes, version: sup.version, label: sup.label, tested: sup.tested, added: built.added,
-    report: { modified: built.expect.modified.length, added: built.expect.added.length, removed: built.expect.removed.length, preserved: cont.preserved, total: cont.total, objects: lv.objects, delta: lv.delta, ms: Date.now() - t0 },
+    report: { modified: built.expect.modified.length, added: built.expect.added.length, removed: built.expect.removed.length, preserved: cont.preserved, total: cont.total, objects: lv.objects, delta: lv.delta, unstable: lv.unstable, ms: Date.now() - t0 },
   };
 }

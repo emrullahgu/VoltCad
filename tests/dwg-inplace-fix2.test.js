@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { LibreDwg, Dwg_File_Type, Dwg_Object_Type } from '@mlightcad/libredwg-web';
 import { snapshotDoc, planInplace, bindFresh } from '../src/dwg/inplace/plan.js';
 import { saveInplace, buildInplace } from '../src/dwg/inplace/save.js';
-import { verifyWithLibredwg, libredwgSnapshot } from '../src/dwg/inplace/verify.js';
+import { verifyWithLibredwg, recordComparer } from '../src/dwg/inplace/verify.js';
 import { InplaceR2010 } from '../src/dwg/inplace/r2010edit.js';
 import { InplaceR2000 } from '../src/dwg/inplace/edit.js';
 import { assembleRecord2010, readLine2010 } from '../src/dwg/inplace/r2010obj.js';
@@ -117,4 +117,39 @@ test('2: patlatılan LWPOLYLINE\'dan ve blok tanımından gelen çizgiler de dam
   doc.addEntities('patlat', parts); refused(doc, snap, /linetype/);
   const inner = [...doc.blocks.values()].flatMap((b) => b.entities || []).find((e) => String(e.handle).toUpperCase() === '4F4');
   assert.match(inner[RAW_KEY], /linetype/);
+});
+
+// ---------------------------------------------------------------- 4) R2000 dökümünün kararsızlığı
+/** LibreDWG taklidi: h varlığının dökümünü yalnız n. ve sonraki okumada değiştirir */
+const flakyLib = (L, h, from, fn) => { let n = 0; return new Proxy(L, { get(t, k) { const v = t[k]; if (k === 'convert') return (p) => { const db = t.convert(p); if (++n >= from) for (const e of db.entities) if (String(e.handle).toUpperCase() === h) fn(e); return db; }; return typeof v === 'function' ? v.bind(t) : v; } }); };
+
+test('4: example_2000.dwg üzerinde 8F ve 179 silme her seferinde kaydedilir', async () => {
+  const L = await getLib();
+  for (const h of [0x8F, 0x179]) for (let i = 0; i < 3; i++) { const r = await quiet(() => saveInplace(R2000, [{ op: 'delete', h }], { lib: L })); assert.ok(r.ok, r.problems?.join()); }
+});
+
+test('4: kaydı aynı kalan varlığın değişken XDATA adı ret nedeni değildir (komşu ve değiştirilen LINE dahil); gerçek fark reddedilir', async () => {
+  const L = await getLib(); const junk = (e) => { for (const x of e.xdata || []) x.appName += '搀'; };
+  // 2E1 düzenlenmez; 8F, 8E silinince zincir komşusudur (kaydındaki bağ değişir)
+  for (const [h, del] of [['2E1', 0x8F], ['8F', 0x90], ['8F', 0x8D]]) {
+    const r = await quiet(() => saveInplace(R2000, [{ op: 'delete', h: del }], { lib: flakyLib(L, h, 3, junk) }));
+    assert.ok(r.ok, r.problems?.join()); assert.ok(r.report.unstable.includes(h));
+  }
+  // tanımı olmayan komşu (DIMENSION, MULTILEADER…): ham bitlerle karşılaştırılır
+  { const s = new InplaceR2000(R2000); const own = s.chain(s.modelSpace()); let n = 0;
+    for (let i = 1; i < own.length; i++) {
+      const a = s.open(own[i - 1]); if (!a.partial || a.o.nolinks || s.open(own[i]).key !== T.LINE && s.open(own[i]).key !== T.LWPOLYLINE) continue;
+      let out; try { out = buildInplace(R2000, [{ op: 'delete', h: own[i] }]); } catch { continue; }
+      const cmp = recordComparer(R2000, out.bytes); assert.equal(cmp(own[i - 1]), 'links'); assert.equal(cmp(own[i]), null); n++;
+    }
+    assert.ok(n > 0, 'sınanacak komşu bulunamadı'); }
+  // zincir komşusunda uygulama adı dışındaki fark kabul edilmez
+  const bad = await quiet(() => saveInplace(R2000, [{ op: 'delete', h: 0x90 }], { lib: flakyLib(L, '8F', 3, (e) => { e.layer = 'başka'; }) }));
+  assert.equal(bad.ok, false); assert.match(bad.problems.join(), /8F/);
+  // XDATA'lı LINE'ın uç noktası değişince adındaki kalıntı ret nedeni değildir; XDATA değeri değişirse reddedilir
+  const app = new InplaceR2000(R2000).open(0x8F).o.eed[0];
+  const s = new InplaceR2000(R2000); s.modify(0x8B, (o) => { o.eed = [structuredClone(app)]; }); const src = s.save().bytes;
+  const mod = [{ op: 'modify', type: 'LINE', h: 0x8B, p1: { x: 1, y: 2 }, p2: { x: 3, y: 4 } }];
+  const ok = await quiet(() => saveInplace(src, mod, { lib: flakyLib(L, '8B', 3, junk) })); assert.ok(ok.ok, ok.problems?.join());
+  const no = await quiet(() => saveInplace(src, mod, { lib: flakyLib(L, '8B', 3, (e) => { e.xdata = []; }) })); assert.equal(no.ok, false);
 });

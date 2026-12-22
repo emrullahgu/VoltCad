@@ -7,9 +7,10 @@
 //      LINE'ın uç noktaları doğru ve diğer alanları kaynakla aynı, eklenen LINE'ın uç noktaları, katmanı ve rengi beklenen değerde.
 //      Dönüştürücü (lib.convert) kaynakta ya da çıktıda hata verirse içerik karşılaştırılamaz: doğrulama BAŞARISIZ sayılır.
 // Saf modül: LibreDWG örneği (lib, @mlightcad/libredwg-web) dışarıdan verilir. Testler: tests/dwg-inplace-prod.test.js
+import { BitReader } from '../bits.js';
 import { rereadDwg } from '../pipeline.js';
 import { parseR2000, dwgVersionOf } from './r2000file.js';
-import { comparePreservation } from './edit.js';
+import { comparePreservation, InplaceR2000 } from './edit.js';
 import { InplaceR2010, R2010_VERSIONS } from './r2010edit.js';
 import { readLine2010 } from './r2010obj.js';
 import { N_, interpolate } from '../../i18n.js';
@@ -20,6 +21,54 @@ const near = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.a
 const nearPt = (p, q) => !!p && !!q && near(+p.x || 0, +q.x || 0) && near(+p.y || 0, +q.y || 0) && near(+p.z || 0, +q.z || 0);
 /** LibreDWG convert çıktısında ACIS varlıklarının 'data' alanı WASM bellek adresidir (içerik değil): karşılaştırmada atlanır */
 const entKey = (e) => (e && /^(3DSOLID|REGION|BODY)$/.test(e.type) ? JSON.stringify({ ...e, data: undefined }) : JSON.stringify(e));
+
+/**
+ * R2000'de LibreDWG XDATA uygulama adını sonlandırmadan UTF-16 sanıp taşarak okur: adın sonu her okumada değişen bellek kalıntısıdır.
+ * Ad karşılaştırma dışında bırakılır; XDATA değerleri kalır. Yalnız kaydı kendi okuyucumuzla da doğrulanan varlıkta kullanılır.
+ */
+const noAppName = (e) => (Array.isArray(e?.xdata) ? { ...e, xdata: e.xdata.map((x) => ({ ...x, appName: undefined })) } : e);
+
+/** Tanımı olmayan R2000 varlığı: veri bitleri (nolinks biti hariç), zincir dışı başvurular ve türe özgü tutamaç bitleri aynı mı */
+function sameButLinks(i, j) {
+  if (i.bitsize !== j.bitsize) return false;
+  const bits = (x, from, n) => { const r = new BitReader(x.rec, x.base + from); const out = []; for (let k = 0; k < n; k++) out.push(r.B()); return out; };
+  const a = bits(i, 0, i.bitsize), b = bits(j, 0, j.bitsize);
+  if (!a.every((x, k) => x === b[k] || k === i.nolinksBit)) return false;
+  const refs = (x) => JSON.stringify(x.refs.filter((r) => r.key !== 'prev' && r.key !== 'next').map((r) => [r.key, r.abs]));
+  if (refs(i) !== refs(j)) return false;
+  const n = i.size * 8 - i.handleEnd, m = j.size * 8 - j.handleEnd; // çıktı en çok bir bayt dolgu kadar uzundur
+  if (m < n || m >= n + 8) return false;
+  return same(bits(i, i.handleEnd, n), bits(j, j.handleEnd, n));
+}
+
+/**
+ * Kaynak ve çıktı kayıtlarını kendi okuyucumuzla karşılaştıran işlev: h → 'raw' (bayt bayt aynı) | 'links' (R2000: yalnız varlık
+ * zinciri bağları ve izin verilen alanlar farklı) | null. LibreDWG dökümü iki okumada farklı çıkan varlıkta gerçek değişiklikle
+ * okuyucu kararsızlığını ayırmak için kullanılır.
+ */
+export function recordComparer(srcBytes, outBytes) {
+  const v = dwgVersionOf(srcBytes);
+  if (v === 'AC1015') {
+    const a = new InplaceR2000(srcBytes), b = new InplaceR2000(outBytes);
+    return (h, ignore = []) => {
+      const x = a.rec(h), y = b.rec(h); if (!x || !y) return null;
+      if (same(x, y)) return 'raw';
+      const i = a.open(h), j = b.open(h);
+      if (!i.o || !j.o || i.type !== j.type) return null;
+      if (i.partial && j.partial) return sameButLinks(i, j) ? 'links' : null; // tanımı olmayan tür: ham bitler
+      if (!i.complete || !j.complete) return null;
+      const skip = new Set(['prev', 'next', 'nolinks', ...ignore]);
+      const flat = (o) => JSON.stringify(o, (k, val) => (skip.has(k) ? undefined : val));
+      return flat(i.o) === flat(j.o) ? 'links' : null;
+    };
+  }
+  if (R2010_VERSIONS.includes(v)) {
+    const a = new InplaceR2010(srcBytes), b = new InplaceR2010(outBytes);
+    const rec = (s, h) => { const c = s.cur(h); return c ? c.b.subarray(c.at, c.at + s.record(h).len) : null; };
+    return (h) => { const x = rec(a, h), y = rec(b, h); return x && y && same(x, y) ? 'raw' : null; };
+  }
+  return () => null;
+}
 
 /** LibreDWG ile oku → {inv, ents: Map(tutamaç → varlık; model/kâğıt uzayı + blok içi), layers: Map(tutamaç → katman adı), error: dönüştürme hatası | null} */
 export function libredwgSnapshot(lib, bytes) {
@@ -54,9 +103,18 @@ export function inventoryDelta(a, b) {
 
 /**
  * Beklenen değişiklikler: {modified: [{h, type:'LINE', p1, p2}], added: [{h, type:'LINE', p1, p2, layer: katman tutamacı, color}], removed: [h]}
- * @returns {{ok, problems: string[], delta, objects}}
+ * compare: recordComparer işlevi. Verilirse dökümü farklı ama kaydı bayt bayt aynı olan (ya da R2000'de yalnız zincir bağı değişen ve
+ * fark yalnız XDATA uygulama adındaki okuma kalıntısı olan) varlık hata değil 'unstable' (okuyucu kararsızlığı) sayılır.
+ * @returns {{ok, problems: string[], delta, objects, unstable: string[]}}
  */
-export function verifyWithLibredwg(lib, srcBytes, outBytes, expect, { srcSnap = null } = {}) {
+export function verifyWithLibredwg(lib, srcBytes, outBytes, expect, { srcSnap = null, compare = null } = {}) {
+  const unstable = [];
+  const flaky = (h, a, b, key, ignore) => {
+    const r = compare?.(parseInt(h, 16), ignore);
+    const ok = r === 'raw' || (r === 'links' && key(noAppName(a)) === key(noAppName(b)));
+    if (ok) unstable.push(h);
+    return ok;
+  };
   const problems = [];
   const P = (tpl, p) => problems.push(p ? interpolate(tpl, p) : tpl);
   const ref = srcSnap || libredwgSnapshot(lib, srcBytes);
@@ -97,15 +155,15 @@ export function verifyWithLibredwg(lib, srcBytes, outBytes, expect, { srcSnap = 
     if (e.color != null || (e.colorName && String(e.colorName).trim())) P(N_('Eklenen {h} beklenen renkte değil: {got} (beklenen {exp})'), { h: hx(a.h), got: e.color != null ? '#' + (e.color >>> 0).toString(16).padStart(6, '0') : e.colorName, exp: a.color ?? 256 });
   }
   const rest = (e) => entKey({ ...e, startPoint: undefined, endPoint: undefined });
-  for (const m of modified) { const a = ref.ents.get(hx(m.h)), b = got.ents.get(hx(m.h)); if (a && b && rest(a) !== rest(b)) P(N_('Değiştirilen {h} varlığının uç noktaları dışındaki verisi de değişti'), { h: hx(m.h) }); }
+  for (const m of modified) { const a = ref.ents.get(hx(m.h)), b = got.ents.get(hx(m.h)); if (a && b && rest(a) !== rest(b) && !flaky(hx(m.h), a, b, rest, ['p1', 'p2'])) P(N_('Değiştirilen {h} varlığının uç noktaları dışındaki verisi de değişti'), { h: hx(m.h) }); }
   let diff = 0;
   for (const [h, e] of ref.ents) {
     if (touched.has(h) || rm.has(h)) continue;
     const o = got.ents.get(h);
-    if (!o || entKey(o) !== entKey(e)) { if (diff++ < 5) P(N_('Düzenlenmeyen varlık değişti: {h}'), { h }); }
+    if (!o || (entKey(o) !== entKey(e) && !flaky(h, e, o, entKey))) { if (diff++ < 5) P(N_('Düzenlenmeyen varlık değişti: {h}'), { h }); }
   }
   if (diff > 5) P(N_('… toplam {n} varlık değişti'), { n: diff });
-  return { ok: !problems.length, problems, delta, objects };
+  return { ok: !problems.length, problems, delta, objects, unstable };
 }
 
 /**
