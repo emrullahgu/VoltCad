@@ -101,5 +101,6 @@
   "Kılavuz kaldır — MLEADER seçin": "引出線を削除 — マルチ引出線を選択",
   "Yerel MLEADER bulunamadı": "ネイティブのマルチ引出線が見つかりません",
   "MLEADER hizala (MLEADERALIGN)": "マルチ引出線を位置合わせ（MLEADERALIGN）",
-  "MLEADER topla (MLEADERCOLLECT)": "マルチ引出線をまとめる（MLEADERCOLLECT）"
+  "MLEADER topla (MLEADERCOLLECT)": "マルチ引出線をまとめる（MLEADERCOLLECT）",
+  "Kılavuz kaldır — Kaldırılacak kılavuzun ucunu seçin <bitir>": "引出線を削除 — 削除する引出線の先端を指定 <終了>"
 }
