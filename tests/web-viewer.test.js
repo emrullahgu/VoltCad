@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
@@ -12,7 +13,7 @@ import {
   bundleViolations, viewerWebManifest,
 } from '../src/viewer/manifest.js';
 import { VIEWER_CSP, cspString, securityHeaders, HSTS_VALUE, injectCsp, CSP_PLACEHOLDER } from '../src/viewer/csp.js';
-import { safeHttpsUrl, safeDomain, VIEWER_CONFIG, placeholdersInUse, DOMAIN_PLACEHOLDER } from '../src/viewer/config.js';
+import { safeHttpsUrl, safeDomain, safeSourceUrl, makeViewerConfig, VIEWER_CONFIG, placeholdersInUse, DOMAIN_PLACEHOLDER, SOURCE_URL_PLACEHOLDER } from '../src/viewer/config.js';
 import { removeEmbindCodegen, codegenViolations, jsInvokerFactory, emvalInvoker } from '../src/viewer/noeval.js';
 import { registry, setHost, getSysvar, setSysvar } from '../src/ext-api.js';
 import { classifyCommand } from '../src/review/mode.js';
@@ -150,7 +151,7 @@ test('paket denetimi: dışlanan modül pakete girerse ihlal bildirilir', () => 
 
 test('vite.config.viewer.js eklentisi: glob dönüşümü, CSP + alan adı, paket denetimi, index.html', async () => {
   const { viewerPlugin } = await import('../vite.config.viewer.js');
-  const p = viewerPlugin({ domain: 'goruntuleyici.ornek.com.tr' });
+  const p = viewerPlugin({ env: { VITE_VIEWER_DOMAIN: 'goruntuleyici.ornek.com.tr' } });
   const mainId = path.join(ROOT, 'src/main.js');
   assert.ok(p.transform(rd('src/main.js'), mainId).code.includes('"!./ext/agent.js"'));
   assert.equal(p.transform('x', path.join(ROOT, 'src/editor.js')), null);
@@ -159,7 +160,7 @@ test('vite.config.viewer.js eklentisi: glob dönüşümü, CSP + alan adı, pake
   assert.ok(html.includes('href="https://goruntuleyici.ornek.com.tr/"'));
   assert.ok(!html.includes('%VIEWER_'));
   // geçersiz alan adı yer tutucuya düşer
-  assert.ok(viewerPlugin({ domain: 'kötü alan"><script>' }).transformIndexHtml.handler(rd('viewer.html')).includes(DOMAIN_PLACEHOLDER));
+  assert.ok(viewerPlugin({ env: { VITE_VIEWER_DOMAIN: 'kötü alan"><script>' } }).transformIndexHtml.handler(rd('viewer.html')).includes(DOMAIN_PLACEHOLDER));
   const ctx = (bundle) => {
     const c = { errors: [], warnings: [], emitted: [] };
     c.error = (m) => { c.errors.push(m); throw new Error(m); };
@@ -172,6 +173,19 @@ test('vite.config.viewer.js eklentisi: glob dönüşümü, CSP + alan adı, pake
   p.generateBundle.handler.call(c1, {}, ok);
   assert.ok(ok['index.html'] && !ok['viewer.html'], 'viewer.html → index.html');
   assert.ok(c1.emitted.some((f) => f.fileName === 'viewer-report.json'));
+  // GPL-3: lisans metni ve üçüncü taraf bildirimleri pakette
+  assert.match(ok['LICENSE.txt'].source, /GNU GENERAL PUBLIC LICENSE\s+Version 3/);
+  const notices = ok['THIRD-PARTY.txt'].source;
+  for (const d of Object.keys(JSON.parse(rd('package.json')).dependencies)) assert.ok(notices.includes(d), `bildirim: ${d}`);
+  assert.ok(notices.includes('LibreDWG') && notices.includes('Apache License') && notices.includes(SOURCE_URL_PLACEHOLDER));
+  assert.match(c1.warnings.join(), /VITE_VIEWER_SOURCE_URL/);
+  // yayın derlemesi yer tutucuyla durur; bütün değerler verilince uyarısız geçer
+  const FULL = { VITE_VIEWER_RELEASE: '1', VITE_VIEWER_DOMAIN: 'g.ornek.com.tr', VITE_VIEWER_PRO_URL: 'https://ornek.com.tr/pro', VITE_VIEWER_CONTACT: 'kvkk@ornek.com.tr', VITE_VIEWER_CONTROLLER: 'Örnek Yazılım Ltd. Şti., Ankara', VITE_VIEWER_SOURCE_URL: 'https://ornek.com.tr/kaynak/v{version}', VITE_VIEWER_VERSION: '1.2.3' };
+  const gen = (env) => { const b = { 'main.js': { type: 'chunk', moduleIds: [mainId], code: '' } }, c = ctx(b); viewerPlugin({ env }).generateBundle.handler.call(c, {}, b); return { b, c }; };
+  const full = gen(FULL);
+  assert.deepEqual(full.c.warnings, []);
+  assert.ok(full.b['THIRD-PARTY.txt'].source.includes('https://ornek.com.tr/kaynak/v1.2.3'));
+  for (const k of ['VITE_VIEWER_SOURCE_URL', 'VITE_VIEWER_CONTROLLER']) assert.throws(() => gen({ ...FULL, [k]: '' }), new RegExp(k));
   const bad = { 'main.js': { type: 'chunk', moduleIds: [mainId, path.join(EXT_DIR, 'agent.js')] } };
   assert.throws(() => p.generateBundle.handler.call(ctx(bad), {}, bad), /agent\.js/);
   // npm betiği
@@ -207,7 +221,11 @@ test('barındırma örnekleri (Caddy, nginx) src/viewer/csp.js ile birebir aynı
       assert.ok(s.includes(`"${v}"`), `${f}: ${k} değeri src/viewer/csp.js ile aynı değil`);
     }
     assert.ok(s.includes(DOMAIN_PLACEHOLDER), `${f}: alan adı yer tutucusu`);
+    assert.match(s, /EN SON index\.html/, `${f}: yükleme sırası`);
   }
+  // hash'li varlığın uzun önbelleği 404 yanıtına verilmez
+  assert.match(rd('docs/hosting/viewer/nginx.conf'), /"public, max-age=31536000, immutable";/);
+  assert.match(rd('docs/hosting/viewer/Caddyfile'), /@hashed \{\s+path \/assets\/\*\s+file\s+\}/);
 });
 
 test('viewer.html: index.html kimlikleri korunur, yer tutucular, yalnız yerel kaynak, analitik yok', () => {
@@ -233,7 +251,15 @@ test('yapılandırma: yalnız https bağlantı ve geçerli alan adı; yer tutucu
   assert.equal(safeDomain('Goruntuleyici.Ornek.com.tr', 'F'), 'goruntuleyici.ornek.com.tr');
   for (const bad of ['ornek', 'a b.com', 'x.com/yol', '"><x>.com', '-a.com']) assert.equal(safeDomain(bad, 'F'), 'F');
   assert.ok(VIEWER_CONFIG.domain.endsWith('.invalid') && VIEWER_CONFIG.proUrl.startsWith('https://') && VIEWER_CONFIG.proUrl.includes('.invalid'));
-  assert.deepEqual(placeholdersInUse().sort(), ['VITE_VIEWER_CONTACT', 'VITE_VIEWER_DOMAIN', 'VITE_VIEWER_PRO_URL']);
+  assert.deepEqual(placeholdersInUse().sort(), ['VITE_VIEWER_CONTACT', 'VITE_VIEWER_CONTROLLER', 'VITE_VIEWER_DOMAIN', 'VITE_VIEWER_PRO_URL', 'VITE_VIEWER_SOURCE_URL']);
+  const id = { version: '1.2.3', commit: 'abc123' };
+  assert.equal(safeSourceUrl('https://o.tr/tree/v{version}?c={commit}', id, 'F'), 'https://o.tr/tree/v1.2.3?c=abc123');
+  for (const bad of ['http://o.tr/{version}', 'javascript:x', '', 'https://o.tr/{surum}']) assert.equal(safeSourceUrl(bad, id, 'F'), 'F');
+  assert.equal(safeSourceUrl('https://o.tr/{commit}', { version: '1' }, 'F'), 'F', 'bilinmeyen commit ile bağlantı kurulmaz');
+  const c = makeViewerConfig({ VITE_VIEWER_LOG_DAYS: '90', VITE_VIEWER_CONTROLLER: '  Örnek   A.Ş.,\n İzmir ' });
+  assert.deepEqual([c.logDays, c.controller], [90, 'Örnek A.Ş., İzmir']);
+  for (const bad of ['0', '-1', '1.5', 'x', undefined]) assert.equal(makeViewerConfig({ VITE_VIEWER_LOG_DAYS: bad }).logDays, null);
+  assert.ok(makeViewerConfig({ VITE_VIEWER_CONTROLLER: '<b>X Ltd</b>' }).controller.startsWith('['));
 });
 
 test('kilitli inceleme modu: moddan çıkılamaz, VCREVIEW 0 reddedilir, commit / undo uygulanmaz', async () => {
@@ -252,11 +278,6 @@ test('kilitli inceleme modu: moddan çıkılamaz, VCREVIEW 0 reddedilir, commit 
   doc.addEntities('dene', [{ type: 'LINE', layer: '0', startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 1, y: 1, z: 0 } }]);
   assert.equal(doc.items.size, 0, 'kilitli modda commit uygulanmamalı');
   assert.equal(doc.undo(), null);
-  // açma geçişi yalnız gövde süresince
-  review.runAsOpen(() => doc.addEntities('aç', [{ type: 'LINE', layer: '0', startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 2, y: 0, z: 0 } }]));
-  assert.equal(doc.items.size, 1);
-  doc.addEntities('dene2', [{ type: 'LINE', layer: '0', startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 3, y: 0, z: 0 } }]);
-  assert.equal(doc.items.size, 1, 'geçiş kalıcı olmamalı');
   // komut süzgeci: düzenleme komutu çalışmaz, ölçüm çalışır
   const H = { app: { message() {}, aliases: {} }, editor: { run: (c) => `ran:${c}`, cancel() {} }, renderer: { request() {} }, doc, modelDoc: doc, toast() {} };
   setHost(H);
@@ -269,38 +290,153 @@ test('kilitli inceleme modu: moddan çıkılamaz, VCREVIEW 0 reddedilir, commit 
   assert.equal(review.setActive(false, { quiet: true }), true);
 });
 
-test('PDF açma: içerik boş çizime yüklenir, tek seferlik geçiş, kirli sayılmaz; yalnız DWG/DXF/PDF', async () => {
-  const { installPdfOpen, canOpenInViewer, privacyParagraphs } = await import('../src/viewer/app.js');
+const LINE = (x1, y1, o = {}) => ({ type: 'LINE', layer: '0', startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: x1, y: y1, z: 0 }, ...o });
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+test('kilitli görüntüleyici: belge hiç kirlenmez (otomatik kurtarma, kapatma uyarısı, "kaydedilmemiş" sorusu yok)', async () => {
   const review = await import('../src/ext/review.js');
   const doc = new CadDocument();
-  doc.load({ layers: [{ name: '0', colorIndex: 7 }], blocks: [], entities: [{ type: 'LINE', layer: '0', startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 5, y: 5, z: 0 } }], header: {} }, 'eski.dxf');
-  const before = doc.items.size;
-  const app = { fileName: 'eski.dxf' };
-  const reg = { fileImporters: {} };
-  reg.fileImporters.pdf = async (name, buf, ctx) => {
-    ctx.ensureDrawing();
-    doc.addEntities('PDF', [{ type: 'LINE', layer: '0', startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 1, y: 0, z: 0 } }, { type: 'LINE', layer: '0', startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 0, y: 1, z: 0 } }]);
-    doc.addEntities('ikinci', [{ type: 'LINE', layer: '0', startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 9, y: 9, z: 0 } }]); // geçişsiz: reddedilir
-    return 'ok';
-  };
+  doc.load({ layers: [], blocks: [], entities: [LINE(5, 5)], header: {} }, 'a.dxf');
+  setHost({ app: { message() {}, aliases: {} }, editor: { run: (c) => c, cancel() {} }, renderer: { request() {} }, doc, modelDoc: doc, toast() {} });
+  await tick();
+  doc.dirty = true;
   review.lockReview(true);
-  const undo = installPdfOpen(reg, () => ({ modelDoc: doc, app }));
-  assert.equal(reg.fileImporters.pdf.__viewerOpen, true);
-  assert.equal(await reg.fileImporters.pdf('kutu.pdf', new ArrayBuffer(0), {}), 'ok');
-  assert.ok(before === 1 && doc.items.size === 2, `yalnız PDF içeriği kalmalı (${doc.items.size})`);
-  assert.equal(doc.name, 'kutu.pdf');
-  assert.equal(app.fileName, 'kutu.pdf');
-  assert.equal(doc.dirty, false);
-  assert.equal(doc.undoStack.length, 0);
-  assert.ok(!Object.prototype.hasOwnProperty.call(doc, 'addEntities'), 'prototip yöntemi geri gelmeli');
+  try {
+    assert.equal(doc.dirty, false, 'kilitlenince temizlenir');
+    doc.dirty = true;
+    assert.equal(doc.dirty, false);
+    // durum çubuğu GÖR / OTO ve özellikler panelinin yazdığı ek açıklama değişkenleri commit'ten geçmez
+    for (const v of ['ANNOAUTOSCALE', 'ANNOALLVISIBLE', 'VCANNONEW']) { setSysvar(v, Number(getSysvar(v)) ? 0 : 1); assert.equal(doc.dirty, false, v); }
+    doc.reorder([...doc.order], 'back');
+    assert.equal(doc.dirty, false, 'reorder');
+    doc.commit('uzak', [], null, { remote: true });
+    assert.equal(doc.dirty, false, 'uzak değişiklik');
+    doc.load({ layers: [], blocks: [], entities: [LINE(1, 1)], header: {} }, 'b.dxf');
+    doc.dirty = true;
+    assert.equal(doc.dirty, false, 'yeni dosyada da geçerli');
+  } finally { review.lockReview(false); review.setActive(false, { quiet: true }); }
+  doc.dirty = true;
+  assert.equal(doc.dirty, true, 'kilit kalkınca olağan davranış');
+  // kabuğun saklama / uyarı yollarının hepsi doc.dirty'ye bağlı: bağlantı koparsa bu test kırılır
+  const main = rd('src/main.js');
+  assert.deepEqual([...main.matchAll(/IDB\.put\('([^']+)'/g)].map((m) => m[1]).sort(), ['lisp-lib', 'lisp-vfs', 'recovery'], 'çizim yalnız recovery kaydında (LISP kayıtları çizim değildir)');
+  assert.match(main, /if \(!doc\.dirty \|\| [^\n]*\) return;\n\s*try \{ await IDB\.put\('recovery'/);
+  assert.match(main, /'beforeunload', \(e\) => \{ if \(doc\.dirty/);
+  assert.match(main, /async function confirmDiscard\(\) \{\n\s*if \(!doc\.dirty\) return true;/);
+  assert.match(rd('src/viewer/app.js'), /body\.voltcad-viewer #stAnno/);
+});
+
+test('eski kurtarma kaydı görüntüleyici açılırken silinir; hata ya da kilit açılışı durdurmaz', async () => {
+  const { clearRecovery } = await import('../src/viewer/recovery.js');
+  const boot = rd('src/viewer/boot.js');
+  assert.ok(boot.indexOf('await clearRecovery()') > 0 && boot.indexOf('await clearRecovery()') < boot.indexOf("import('../main.js')"));
+  const kv = new Map([['recovery', 'çizim'], ['baska', 1]]);
+  let created = 0, closed = 0;
+  const later = (o, k) => queueMicrotask(() => o[k]?.());
+  const fake = (fresh) => ({ open(name, v) {
+    assert.deepEqual([name, v], ['voltcad', 1]);
+    const r = { result: { createObjectStore: () => { created++; }, close: () => { closed++; }, transaction: () => { const tx = { objectStore: () => ({ delete: (k) => kv.delete(k) }) }; later(tx, 'oncomplete'); return tx; } } };
+    queueMicrotask(() => { if (fresh) r.onupgradeneeded(); r.onsuccess(); });
+    return r;
+  } });
+  assert.equal(await clearRecovery(fake(true)), true);
+  assert.deepEqual([[...kv.keys()], created, closed], [['baska'], 1, 1]);
+  assert.equal(await clearRecovery(fake(false)), true);
+  assert.equal(created, 1);
+  assert.equal(await clearRecovery(null), false);
+  assert.equal(await clearRecovery({ open() { throw new Error('kapalı'); } }), false);
+  assert.equal(await clearRecovery({ open: () => ({}) }, { timeoutMs: 5 }), false, 'yanıt gelmezse beklemez');
+});
+
+function pdfHost() {
+  const doc = new CadDocument();
+  doc.load({ layers: [{ name: 'ESKI', colorIndex: 1 }], blocks: [], entities: [LINE(5, 5)], header: { INSUNITS: 6 } }, 'eski.dxf');
+  const toasts = [], busy = [];
+  const H = { modelDoc: doc, app: { fileName: 'eski.dxf' }, toast: (m, err) => toasts.push([m, !!err]), renderer: { zoomExtents() {} }, editor: { cancel() {}, sel: new Set([1]), currentLayer: 'ESKI' } };
+  return { doc, H, toasts, busy, ctx: { busy: (on) => busy.push(on), ensureDrawing: () => assert.fail('ensureDrawing çağrılmamalı') } };
+}
+const fakeEngine = (o = {}) => ({ closed: 0, loadPdfjs: async () => ({}), openPdf: async () => ({}), inspectPdf: async () => ({ pages: o.pages || 1, ocgs: [] }),
+  async closePdf() { this.closed++; }, importPdfDoc: async (_pdf, opts) => { o.seen?.push(opts); if (o.fail) throw new Error('bozuk'); return o.result; } });
+
+test('PDF açma: yeni çizim olarak tek adımda yüklenir; commit, geri alma, günlük kaydı yok; seçenek sorulmaz', async () => {
+  const { installPdfOpen } = await import('../src/viewer/pdfopen.js');
+  const { canOpenInViewer } = await import('../src/viewer/app.js');
+  const review = await import('../src/ext/review.js');
+  const { doc, H, toasts, ctx, busy } = pdfHost();
+  const reg = { fileImporters: { pdf: async () => assert.fail('düzenleyici içe aktarıcısı çalışmamalı') } };
+  const orig = reg.fileImporters.pdf;
+  const seen = [], commits = [];
+  const engine = fakeEngine({ seen, result: { entities: [LINE(1, 0, { layer: 'Duvar', lineType: 'PDF_1' }), LINE(0, 1)], layers: [{ name: 'Duvar', color: '#ff8000' }, { name: 'Gizli', color: '#ffffff', off: true }], linetypes: [{ name: 'PDF_1', pattern: [3, -2], desc: '' }], page: 1, pages: 1, pageList: [1] } });
+  const hook = ({ op }) => commits.push(op);
+  registry.commitHooks.push(hook);
+  review.lockReview(true);
+  const undo = installPdfOpen(reg, { hostFn: () => H, engine, ask: () => assert.fail('tek sayfada sorulmamalı') });
+  try {
+    assert.equal(await reg.fileImporters.pdf('kutu.pdf', new ArrayBuffer(0), ctx), true);
+  } finally { review.lockReview(false); review.setActive(false, { quiet: true }); registry.commitHooks.splice(registry.commitHooks.indexOf(hook), 1); }
+  assert.equal(doc.items.size, 2, 'yalnız PDF içeriği');
+  assert.deepEqual([doc.name, H.app.fileName, doc.units, H.editor.currentLayer], ['kutu.pdf', 'kutu.pdf', 4, '0']);
+  assert.ok(!doc.layers.has('ESKI'));
+  assert.equal(doc.layers.get('Duvar').color.toLowerCase(), '#ff8000');
+  assert.equal(doc.layers.get('Gizli').off, true);
+  assert.ok(doc.ltypes.has('PDF_1'));
+  assert.deepEqual([doc.dirty, doc.undoStack.length, commits.length], [false, 0, 0], 'commit kancaları (işlem günlüğü) çalışmaz');
+  assert.deepEqual([seen[0].units, seen[0].scale, seen[0].rotation, seen[0].pages], [4, 1, 0, '1']);
+  assert.deepEqual([engine.closed, busy.at(-1), toasts.length, toasts[0][1]], [1, false, 1, false]);
+  assert.equal(installPdfOpen(reg)(), undefined, 'ikinci kurulum sarmaz');
   undo();
-  assert.equal(reg.fileImporters.pdf.__viewerOpen, undefined);
-  review.lockReview(false);
-  review.setActive(false, { quiet: true });
+  assert.equal(reg.fileImporters.pdf, orig);
   for (const n of ['a.dwg', 'B.DXF', 'c.pdf']) assert.ok(canOpenInViewer(n), n);
   for (const n of ['a.lsp', 'b.scr', 'c.vcad', 'd.csv', 'e.png', 'dwg', '']) assert.ok(!canOpenInViewer(n), n);
-  const p = privacyParagraphs({ domain: 'g.ornek.com.tr', contact: 'kvkk@ornek.com.tr' }).join(' ');
-  assert.ok(p.includes('g.ornek.com.tr') && p.includes('kvkk@ornek.com.tr') && p.includes('KVKK'));
+});
+
+test('PDF açma: vektörsüz ya da bozuk PDF ve vazgeçme açık çizime dokunmaz; çok sayfada yalnız sayfa sorulur', async () => {
+  const { createPdfOpener } = await import('../src/viewer/pdfopen.js');
+  const err = console.error; console.error = () => {};
+  try {
+    for (const [ad, o, ask, hata] of [['taranmış', { result: { entities: [], layers: [{ name: 'X' }] } }, null, true], ['bozuk', { fail: true }, null, true], ['vazgeç', { pages: 3 }, async () => null, false]]) {
+      const { doc, H, toasts, ctx, busy } = pdfHost();
+      const engine = fakeEngine(o), before = [...doc.order];
+      assert.equal(await createPdfOpener({ hostFn: () => H, engine, ask })('yeni.pdf', new ArrayBuffer(0), ctx), false, ad);
+      assert.deepEqual([[...doc.order], doc.name, H.app.fileName, doc.units], [before, 'eski.dxf', 'eski.dxf', 6], ad);
+      assert.ok(doc.layers.has('ESKI') && !doc.layers.has('X'), ad);
+      assert.equal(toasts.some((x) => x[1]), hata, ad);
+      assert.deepEqual([engine.closed, busy.at(-1)], [1, false], ad);
+    }
+  } finally { console.error = err; }
+  const { H, ctx } = pdfHost();
+  const seen = [];
+  const engine = fakeEngine({ pages: 3, seen, result: { entities: [LINE(1, 0)], pageList: [2], page: 2, pages: 3 } });
+  assert.equal(await createPdfOpener({ hostFn: () => H, engine, ask: async (_H, _n, info) => (assert.equal(info.pages, 3), '2') })('c.pdf', new ArrayBuffer(0), ctx), true);
+  assert.equal(seen[0].pages, '2');
+});
+
+test('gizlilik (KVKK m. 10), Hakkında / Lisans (GPL-3) ve yardım metinleri', async () => {
+  const { privacyParagraphs, aboutParagraphs, aboutLinks, helpRows } = await import('../src/viewer/dialogs.js');
+  const cfg = makeViewerConfig({ VITE_VIEWER_DOMAIN: 'g.ornek.com.tr', VITE_VIEWER_CONTACT: 'kvkk@ornek.com.tr', VITE_VIEWER_CONTROLLER: 'Örnek Yazılım Ltd. Şti., Ankara', VITE_VIEWER_LOG_DAYS: '365', VITE_VIEWER_VERSION: '1.2.3', VITE_VIEWER_COMMIT: 'abc123', VITE_VIEWER_SOURCE_URL: 'https://ornek.com.tr/v{version}' });
+  const p = privacyParagraphs(cfg).join('\n');
+  for (const [ad, re] of Object.entries({ sorumlu: /Veri sorumlusu.*Örnek Yazılım Ltd\. Şti\., Ankara/, amaç: /İşlenen veri ve amaç:.*IP adresi/, sebep: /Hukuki sebep: KVKK m\. 5\/2\(f\)/, toplama: /Toplama yöntemi:/, aktarım: /Aktarım:.*barındıran hizmet sağlayıcı/, saklama: /Saklama süresi:.*365 gün/, haklar: /m\. 11\):.*öğrenme.*düzelttirme.*silinmesini.*itiraz.*zararın giderilmesini/, başvuru: /kvkk@ornek\.com\.tr/, alan: /g\.ornek\.com\.tr/ })) assert.match(p, re, ad);
+  assert.doesNotMatch(privacyParagraphs(makeViewerConfig({})).join('\n'), /null|undefined|NaN/);
+  const a = aboutParagraphs(cfg).join('\n');
+  for (const x of ['1.2.3', 'abc123', 'Copyright (C)', 'GPL-3.0-or-later', 'GARANTİ', 'LibreDWG']) assert.ok(a.includes(x), x);
+  assert.deepEqual(aboutLinks(cfg).map((l) => l[1]), ['https://ornek.com.tr/v1.2.3', './LICENSE.txt', './THIRD-PARTY.txt']);
+  // yardımda yalnız izinli komutlar; düzenleme / kaydetme kısayolu yok
+  const rows = helpRows();
+  for (const [k, , cmd] of rows) if (cmd) { assert.equal(classifyCommand(cmd), 'allow', k); assert.ok(keptNames.has(cmd), k); }
+  assert.doesNotMatch(rows.map((r) => r[0]).join(' '), /Ctrl|PL\b|ERASE|PLOT/);
+  for (const c of ['dist', 'area', 'list', 'pan', 'zoomext', 'reviewpdf', 'reviewprint', 'reviewpublish']) assert.ok(rows.some((r) => r[2] === c), c);
+  const en = JSON.parse(rd('src/locales/en/u-u6-6-web-goruntuleyici.json'));
+  for (const s of privacyParagraphs(VIEWER_CONFIG).slice(4, 8)) assert.ok(en[s], `İngilizce çeviri: ${s}`);
+});
+
+test('pafta iletisi görüntüleyicide düzenleme ipucu (MV, çift tık) içermez', async () => {
+  const { viewerPrompt } = await import('../src/viewer/app.js');
+  const doc = { layouts: [{ name: 'A3', viewports: [1, 2] }] }, app = { inLayout: true, layoutIndex: 0 };
+  const tpl = rd('src/main.js').match(/t\('(Pafta: \{name\} — \{n\} pencere \(MV[^']*)'/)[1];
+  const msg = tpl.replace('{name}', 'A3').replace('{n}', '2');
+  assert.equal(viewerPrompt(msg, app, doc), 'Pafta: A3 — 2 pencere');
+  assert.equal(viewerPrompt('Komut:', app, doc), 'Komut:');
+  assert.equal(viewerPrompt(msg, { inLayout: false }, doc), msg);
 });
 
 test('REVIEWPDF işi: pafta 1:1 sığarsa 1:1, model görünümü A3 sığdır, alan yoksa null', async () => {
@@ -313,12 +449,61 @@ test('REVIEWPDF işi: pafta 1:1 sığarsa 1:1, model görünümü A3 sığdır, 
   assert.equal(lay.paper, 'A3'); assert.equal(lay.scaleN, 1); assert.equal(lay.noFrame, true);
   assert.deepEqual(lay.layout, { viewports: [1], modelDoc: 'M' });
   const big = viewPdfJob({ inLayout: true, layout: { limits: [0, 0, 2000, 1000] }, unitMm: 1 });
-  assert.equal(big.paper, 'A0'); assert.equal(big.scaleN, null);
+  assert.equal(big.paper, 'A0'); assert.equal(big.scaleN, null); assert.equal(big.scaleText, null);
   const model = viewPdfJob({ viewRect: [0, 0, 100, 50], extents: [0, 0, 1, 1] });
   assert.deepEqual([model.paper, model.landscape, model.scaleN, model.window], ['A3', true, null, [0, 0, 100, 50]]);
   assert.deepEqual(viewPdfJob({ viewRect: null, extents: [0, 0, 10, 40] }).window, [0, 0, 10, 40]);
   assert.equal(viewPdfJob({ viewRect: [0, 0, 0, 0], extents: null }), null);
   assert.equal(viewPdfJob({}), null);
+  // kalınlık ve siyah-beyaz: PUBLISH'in kullandığı plotState varsayılanlarıyla aynı
+  const st = rd('src/main.js').match(/const plotState = \{[^}]*mono: (\w+), lineMm: ([\d.]+), useLw: (\w+)/);
+  for (const j of [lay, model]) assert.deepEqual([String(j.mono), String(j.lineMm), String(j.useLw)], st.slice(1));
+});
+
+/** PDF'in ilk sayfasının kutusu ve açılmış içerik akışları. */
+function pdfContent(bytes) {
+  const b = Buffer.from(bytes), s = b.toString('latin1');
+  const out = [];
+  for (const m of s.matchAll(/stream\r?\n/g)) { if (s.slice(m.index - 3, m.index) === 'end') continue; try { out.push(zlib.inflateSync(b.subarray(m.index + m[0].length)).toString('latin1')); } catch { /* sıkıştırılmamış */ } }
+  return { box: s.match(/\/MediaBox\s*\[([^\]]+)\]/)[1].trim().split(/\s+/).map(Number), text: out.join('\n') };
+}
+
+test('REVIEWPDF çıktısı: pafta kâğıdı çizim biriminden bağımsız (inç, cm, m), 1:1; kalınlıklar PDF içeriğinde', async () => {
+  const { viewPdfJob } = await import('../src/ext/reviewprint.js');
+  const { plotPdf } = await import('../src/pdf.js');
+  const { unitToMeter } = await import('../src/calc.js');
+  const MM = 72 / 25.4;
+  for (const [units, limits, box, boyu] of [[4, [0, 0, 420, 297], [420, 297], 100], [1, [0, 0, 420, 297], [420, 297], 100], [5, [0, 0, 420, 297], [420, 297], 100], [6, [0, 0, 420, 297], [420, 297], 100], [1, [0, 0, 11, 8.5], [420, 297], 0], [1, [0, 0, 17, 11], [594, 420], 5]]) {
+    const doc = new CadDocument();
+    doc.load({ layers: [], blocks: [], entities: [], header: { INSUNITS: units } }, 'p.dxf');
+    const paperDoc = doc.paperDoc({ name: 'P', entities: [{ type: 'LINE', layer: '0', startPoint: { x: 1, y: 1, z: 0 }, endPoint: { x: 1 + (boyu || 5), y: 1, z: 0 } }], viewports: [] });
+    const job = viewPdfJob({ inLayout: true, layout: { limits, viewports: [] }, unitMm: unitToMeter(units) * 1000, modelDoc: doc });
+    const ad = `INSUNITS ${units}, ${limits}`;
+    const { box: mb, text } = pdfContent((await plotPdf(paperDoc, job)).bytes);
+    assert.ok(Math.abs(mb[2] - box[0] * MM) < 1 && Math.abs(mb[3] - box[1] * MM) < 1, `${ad}: kutu ${mb}, iş ${job.paper}`);
+    assert.equal(job.scaleText, '1:1', ad);
+    const m = text.match(/([\d.]+) ([\d.]+) m\s+([\d.]+) ([\d.]+) l/);
+    const beklenen = (boyu || 5) * (Math.max(limits[2], limits[3]) < 100 ? 25.4 : 1);
+    assert.ok(Math.abs((m[3] - m[1]) / MM - beklenen) < 0.05, `${ad}: çizgi ${(m[3] - m[1]) / MM} mm, beklenen ${beklenen}`);
+  }
+  // kalınlıklar: nesne 2,00 mm · katman 1,00 mm · polyline genişliği · varsayılan 0,18 mm
+  const doc = new CadDocument();
+  doc.load({ layers: [{ name: 'K', colorIndex: 1, lineweight: 100 }], blocks: [], header: { INSUNITS: 4 },
+    entities: [LINE(100, 0, { lineweight: 200 }), LINE(0, 100, { layer: 'K' }), LINE(100, 100),
+      { type: 'LWPOLYLINE', layer: '0', constantWidth: 5, vertices: [{ x: 0, y: 50 }, { x: 100, y: 50 }] }] }, 'k.dxf');
+  const job = viewPdfJob({ viewRect: [-10, -10, 200, 130], unitMm: 1, modelDoc: doc });
+  const { text } = pdfContent((await plotPdf(doc, job)).bytes);
+  const ws = [...text.matchAll(/(?:^|\s)([\d.]+) w(?=\s|$)/g)].map((m) => +m[1] / MM);
+  for (const mm of [2, 1, 0.18]) assert.ok(ws.some((w) => Math.abs(w - mm) < 0.01), `${mm} mm yok: ${ws}`);
+  assert.ok(ws.some((w) => w > 5), `polyline genişliği yok: ${ws}`);
+});
+
+test('inceleme çubuğu çizim alanının içinde, sarmadan kayar; ek açıklama ölçeği denetimleri engellenir', () => {
+  const s = rd('src/ext/review.js');
+  const bar = s.slice(s.indexOf('body.review-mode .rv-bar {'), s.indexOf('.rv-bar .rv-badge'));
+  assert.match(bar, /position: absolute/); assert.match(bar, /flex-wrap: nowrap/); assert.match(bar, /overflow-x: auto/); assert.match(bar, /max-width: calc\(100% - 16px\)/);
+  assert.match(s, /getElementById\('canvasWrap'\) \|\| document\.body\)\.append\(bar\)/);
+  assert.match(s, /el\.closest\('#stAnno'\)/);
 });
 
 test('dosya platformu süzgeci: seçici, paylaşım hedefi ve son dosyalar yalnız DWG/DXF/PDF açar', async () => {

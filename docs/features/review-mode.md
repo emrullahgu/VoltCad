@@ -55,7 +55,9 @@ Ortak çalışmada başka eşten gelen değişiklikler (`commit(…, {remote: tr
   görünümü PDF'e / yazıcıya, bütün paftaları çok sayfalı PDF'e gönderir. Ayarsızdır ve belgeye yazmaz; bu yüzden
   inceleme modunda izinlidir (inceleme çubuğunda *PDF* ve *Yazdır* düğmeleri).
 - `lockReview(true)`: modu kalıcı açar (ücretsiz web görüntüleyici); Çık, `INCELE` ve `VCREVIEW` → 0 reddedilir.
-  `runAsOpen(fn)`: dosya *açma* işlemini (görüntüleyicide PDF) belge korumasından bir kez geçirir.
+  Kilitliyken belge hep "temiz"dir (`keepDocClean`): `doc.dirty = true` yazılamaz, otomatik kurtarma kaydı oluşmaz.
+- Durum çubuğundaki ek açıklama ölçeği (ölçek listesi, GÖR, OTO) commit'siz yazdığı için inceleme modunda engellenir.
+- İnceleme çubuğu çizim alanının içindedir; sığmazsa alt satıra inmez, yatay kayar (sağ paneli örtmez).
 - Pafta sekmesindeki "+" (yeni pafta) commit'siz çalıştığı için inceleme modunda gizlenir ve engellenir.
 - Ayrıntı: [web-goruntuleyici](web-goruntuleyici.md).
 

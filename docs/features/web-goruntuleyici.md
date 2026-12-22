@@ -11,12 +11,15 @@ modudur ([review-mode](review-mode.md)).
 - Katman görünürlüğü, mesafe ve alan ölçümü, nesne bilgisi (LIST), pafta (layout) seçimi, 3B gezinme.
 - **PDF / yazdır**: inceleme çubuğundaki *PDF* ve *Yazdır* düğmeleri ya da komutlar:
   - `REVIEWPDF` / `INCELEPDF`: ekrandaki görünüm PDF olarak iner. Modelde görünüm A3'e sığdırılır; paftadayken pafta
-    sınırları kullanılır, pafta kâğıda 1:1 sığıyorsa ölçek 1:1'dir.
+    sınırları kullanılır, pafta kâğıda 1:1 sığıyorsa ölçek 1:1'dir. Pafta sınırları kâğıt mm'sidir: çizim birimi metre,
+    santimetre ya da inç de olsa 420 × 297 pafta A3'tür. İnç çizimde 100'den küçük sınırlar (ör. 17 × 11) inç sayılır.
+    Çizgi ve polyline kalınlıkları uygulanır, çıktı siyah-beyazdır (`REVIEWPUBLISH` ile aynı).
   - `REVIEWPRINT` / `INCELEYAZDIR`: görünüm tarayıcının yazdırma penceresine gider.
   - `REVIEWPUBLISH` / `INCELEPAFTALAR`: bütün paftalar tek, çok sayfalı PDF.
   Bu komutlar tam düzenleyicinin inceleme modunda da çalışır (belgeye yazmazlar; `PLOT` ise çizim ayarı yazdığı için
   inceleme modunda yasaktır).
-- Üst çubukta *Gizlilik* (KVKK aydınlatma özeti) ve *VoltCAD Pro satın al* bağlantısı.
+- Üst çubukta *Gizlilik* (KVKK aydınlatma), *Hakkında / Lisans* (sürüm, GPL-3, kaynak kodu) ve *VoltCAD Pro satın al*
+  bağlantısı. *?* düğmesi yalnız görüntüleyicide çalışan işlemleri listeler; dar ekranda gizlilik ve lisans oradan açılır.
 
 Görüntüleyicide olmayanlar: kaydetme (DXF / VCAD / DWG), dışa aktarma menüsü, çizim ve değiştirme komutları, geri al /
 yinele, yeni pafta, LISP / betik yükleme, yapay zekâ ajanı, elektrik ve aydınlatma hesapları, otomatik kayıt (.sv$).
@@ -35,8 +38,13 @@ Ortam değişkenleri (derleme anında; gizli bilgi değildir):
 | `VITE_VIEWER_DOMAIN` | özel alan adı (kanonik bağlantı, gizlilik metni) | `goruntuleyici.voltcad.invalid` |
 | `VITE_VIEWER_PRO_URL` | "VoltCAD Pro satın al" bağlantısı (yalnız `https://`) | `https://voltcad.invalid/pro` |
 | `VITE_VIEWER_CONTACT` | KVKK başvuru adresi (e-posta ya da `https://` sayfa) | `kvkk@voltcad.invalid` |
+| `VITE_VIEWER_CONTROLLER` | KVKK veri sorumlusu: ünvan ve açık adres | `[VITE_VIEWER_CONTROLLER]` |
+| `VITE_VIEWER_SOURCE_URL` | yayımlanan sürümün kaynak kodu (`https://`; `{version}` ve `{commit}` doldurulur, ör. `https://…/tree/v{version}`) | `https://voltcad.invalid/kaynak` |
+| `VITE_VIEWER_LOG_DAYS` | isteğe bağlı: erişim günlüğünün saklama süresi (gün). Sunucu ayarıyla aynı olmalı | süre belirtmeyen genel ifade |
+| `VITE_VIEWER_COMMIT` | isteğe bağlı: git olmayan ortamda commit | `git rev-parse` |
+| `VITE_VIEWER_RELEASE` | `1`: yer tutucu ya da geçersiz değer kalmışsa derleme durur | yalnız uyarı |
 
-Yer tutucularla derlenirse derleme bir uyarı yazar. `.invalid` alan adları hiçbir zaman gerçek bir adrese çözümlenmez.
+**Yayın derlemesini `VITE_VIEWER_RELEASE=1` ile yapın.** Yer tutucularla derlenirse derleme bir uyarı yazar. `.invalid` alan adları hiçbir zaman gerçek bir adrese çözümlenmez.
 
 ## Nasıl çalışır
 
@@ -44,10 +52,14 @@ Yer tutucularla derlenirse derleme bir uyarı yazar. `.invalid` alan adları hi�
 |---|---|
 | Giriş sayfası (kimlikler `index.html` ile aynı; test denetler) | `viewer.html` |
 | Giriş betiği: dil kataloğu → görüntüleyici kilidi → uygulama kabuğu | `src/viewer/boot.js` |
-| Kalıcı inceleme modu, PDF açma, arayüz sadeleştirme, gizlilik bildirimi, sürükle-bırak süzgeci | `src/viewer/app.js` |
+| Kalıcı inceleme modu, arayüz sadeleştirme, sürükle-bırak süzgeci | `src/viewer/app.js` |
+| PDF açma | `src/viewer/pdfopen.js` |
+| Gizlilik, Hakkında / Lisans ve yardım pencereleri | `src/viewer/dialogs.js` |
+| Eski kurtarma kaydının silinmesi | `src/viewer/recovery.js` |
+| `THIRD-PARTY.txt` üretimi | `tools/viewer-notices.mjs` |
 | Pakete girmeyen eklentiler ve glob dönüşümü | `src/viewer/manifest.js` |
 | CSP ve güvenlik başlıkları (tek kaynak) | `src/viewer/csp.js` |
-| Alan adı / Pro bağlantısı / iletişim ayarı | `src/viewer/config.js` |
+| Alan adı, bağlantılar, veri sorumlusu, kaynak kodu ayarı | `src/viewer/config.js` |
 | Görünüm PDF / yazdır komutları | `src/ext/reviewprint.js` |
 | WASM yapıştırıcılarındaki `new Function` kullanımının kaldırılması | `src/viewer/noeval.js` |
 | Vite derleme hedefi | `vite.config.viewer.js` |
@@ -74,9 +86,18 @@ Yer tutucularla derlenirse derleme bir uyarı yazar. `.invalid` alan adları hi�
 
 ### PDF açma
 
-Tam düzenleyicide PDF *içe aktarma*, içeriği geçerli çizime ekler (commit). Görüntüleyicide PDF *açma*dır: içerik
-yeni boş bir çizime yüklenir; yalnız bu tek ekleme belge korumasından geçirilir (`runAsOpen`), çizim "kaydedilmemiş"
-sayılmaz ve geri alma adımı oluşmaz. Seçenek penceresi (sayfa, katman kipi, süzgeç) aynıdır.
+Tam düzenleyicide PDF *içe aktarma*, içeriği geçerli çizime ekler (commit). Görüntüleyicide PDF *açma*dır: içerik yeni
+bir çizim olarak tek adımda yüklenir (`doc.load`; commit yok), bu yüzden belge koruması delinmez, geri alma adımı ve
+işlem günlüğü kaydı oluşmaz. Ekleme noktası, dönme, katman kipi gibi düzenleme seçenekleri sorulmaz; yalnız çok sayfalı
+PDF'te sayfa sorulur. PDF önce tümüyle çözümlenir: taranmış (vektörsüz), bozuk ya da açılamayan PDF'te açık çizim olduğu
+gibi kalır.
+
+### Lisans yükümlülüğü (GPL-3)
+
+Paketi web'de yayımlamak "conveying" sayılır (plan §2.2). Derleme `LICENSE.txt` ve `THIRD-PARTY.txt` dosyalarını pakete
+koyar; *Hakkında / Lisans* penceresi sürümü, commit'i, garanti reddini ve kaynak kodu bağlantısını gösterir.
+`VITE_VIEWER_SOURCE_URL`, yayımlanan pakete **karşılık gelen** kaynağa (sürüm etiketi ya da commit) gitmeli ve paket
+yayında kaldıkça açık kalmalıdır; değiştirilmiş, commit'lenmemiş ağaçtan yayın yapmayın.
 
 ## Gizlilik ve güvenlik
 
@@ -84,11 +105,14 @@ sayılmaz ve geri alma adımı oluşmaz. Seçenek penceresi (sayfa, katman kipi,
   eklenti depoları, CDN'ler, yerel ağ ve `ws:` yoktur. `eval` yok (`'wasm-unsafe-eval'` yalnız DWG okuyucu
   WebAssembly derlemesi için). Görüntüleyici kodunda `fetch`, `sendBeacon`, analitik kitaplığı yoktur (test denetler).
 - Yerel saklama: tarayıcı son açılan dosya adlarını ve görünüm tercihlerini yalnız bu cihazda tutabilir. Otomatik kayıt
-  (.sv$) eklentisi görüntüleyici paketinde yoktur. Çizim içeriğinin kopyası yalnız kullanıcı "son dosyalar" kopyasına
+  (.sv$) eklentisi görüntüleyici paketinde yoktur; uygulama kabuğunun kendi kurtarma kaydı da oluşmaz (belge hiç
+  "kaydedilmemiş" olmaz) ve varsa eskisi başlangıçta silinir. Bu yüzden görüntüleyiciyi tam düzenleyiciyle aynı kaynakta
+  (origin) yayımlamayın: düzenleyicinin kurtarma kaydı da silinir. Çizim içeriğinin kopyası yalnız kullanıcı "son dosyalar" kopyasına
   açıkça izin verirse bu cihazda tutulur (varsayılan kapalı; `docs/features/pwa-dosya.md`).
-- Gizlilik bildirimi (üst çubuk → *Gizlilik*): KVKK aydınlatma özeti; başvuru adresi `VITE_VIEWER_CONTACT`.
-  Bildirim metni hukuki danışmanlık yerine geçmez; yayından önce veri sorumlusu bilgileriyle tamamlanmalıdır
-  (plan §2 Türkiye yasal yükümlülükler).
+- Gizlilik bildirimi (üst çubuk → *Gizlilik*): KVKK m. 10 öğeleri — veri sorumlusu, işlenen veri ve amaç, hukuki sebep,
+  toplama yöntemi, aktarım, saklama süresi, m. 11 hakları ve başvuru adresi. Bildirim metni hukuki danışmanlık yerine
+  geçmez; hukuki sebep ve aktarım bölümünü (özellikle sunucu yurt dışındaysa KVKK m. 9) yayından önce hukukçunuza
+  denetletin (plan §2 Türkiye yasal yükümlülükler).
 
 ### İşçiler ve `unsafe-eval`
 
@@ -115,6 +139,10 @@ başlıkları gönderir (test sapmayı yakalar):
 | `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy` | `same-origin` |
 | `Permissions-Policy` | kamera, mikrofon, konum, ödeme, USB, seri, HID, Bluetooth, konu reklamcılığı kapalı |
 
+Yükleme sırası: önce `assets/` (eski dosyaları silmeden), sonra diğer dosyalar, en son `index.html` ve `sw.js`. Aksi
+hâlde yeni `index.html`'i alan ziyaretçi henüz kopyalanmamış bir parçada 404 alır. Örnekler 404 yanıtını uzun süreli
+önbelleğe aldırmaz.
+
 Önbellek: `assets/` altındaki adları hash'li dosyalar bir yıl ve `immutable`; `index.html`, `sw.js` ve
 `manifest.webmanifest` her istekte yeniden doğrulanır (`no-cache`). Çevrimdışı önbellek (service worker) tam
 düzenleyiciyle aynı katmanlı plandır (`docs/features/pwa.md`).
@@ -135,8 +163,12 @@ analitik aracına aktarmayın.
 
 ## Testler
 
+`tests/web-viewer-build.test.js`: gerçek Vite derlemesi (geçici klasöre): `index.html` ve CSP, dışlanan modüller, kod
+üretimi, lisans dosyaları, sürüm / kaynak bağlantısı, yayın derlemesinin yer tutucuda durması.
+
 `tests/web-viewer.test.js`: dışlama ölçütü (komut sınıfı, kanca türü, sistem değişkeni kullanımı), içe aktarma
 grafiği, glob dönüşümü, derleme eklentisi (CSP, alan adı, paket ihlali, `index.html`), CSP darlığı, barındırma
 örnekleriyle eşleşme, `viewer.html` kimlikleri ve dış kaynak / analitik yokluğu, yapılandırma doğrulaması, kilitli
-inceleme modu, PDF açma geçişi, REVIEWPDF işi, dosya türü süzgeci, PWA bildirimi, kod üretimi yasakken gerçek
+inceleme modu, belgenin hep temiz kalması ve kurtarma kaydı, PDF açma (vektörsüz / bozuk PDF dâhil), REVIEWPDF işi
+(birimler, PDF içeriğindeki kalınlıklar), KVKK ve lisans metinleri, dosya türü süzgeci, PWA bildirimi, kod üretimi yasakken gerçek
 libredwg ile DWG açma. Komut sınıflandırması: `tests/review-mode.test.js`.
