@@ -283,7 +283,7 @@ export function writeArcDimension(e, owner, w) {
   if (!ents.length) return false;
   // geri kurma işareti: AutoCAD'in ölçü bloklarındaki tanım noktaları gibi 'Defpoints' katmanında (çizdirilmez)
   ents.push({ type: 'POINT', layer: 'Defpoints', colorIndex: 0, position: { ...g.c }, _vcx: [[1000, '_restore'], [1000, 'DIMENSION'], [1000, '_space'], [1000, spaceOf(st, doc, e)], ...propsXdataItems(e)] });
-  let name; do name = `*D${st.dimNext++}`; while (doc.blocks.has(name));
+  let name; do name = w.dimName ? w.dimName() : `*D${st.dimNext++}`; while (doc.blocks.has(name));
   w.addBlock(name, ents);
   const style = w.dimStyleFor(e);
   const o = w.out;

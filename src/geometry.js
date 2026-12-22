@@ -1,5 +1,7 @@
 // Varlıkları (entity) çizilebilir ilkel öğelere (primitive) dönüştürür.
 // Matris: [a, b, c, d, e, f]  =>  x' = a*x + c*y + e ; y' = b*x + d*y + f
+import { mlinePaths } from './mline.js';
+import { dimDisplayBlock } from './dimblock.js'; // Ü2.10b
 import { tameAngle } from './angle.js'; // Ü7
 import { ACI, rgbIntToHex } from './colors.js';
 import { wipeoutRing } from './wipeout.js';
@@ -532,7 +534,8 @@ export function tess(e, ctx, out) {
     }
     case 'INSERT': case 'DIMENSION': case 'ARC_DIMENSION': case 'LARGE_RADIAL_DIMENSION': case 'ACAD_TABLE': {
       if (ctx.depth > 16) break;
-      const blk = e._native ? null : ctx.blocks.get(e.name);
+      let blk = e._native ? null : ctx.blocks.get(e.name);
+      if (blk && e._pass?.snap) blk = dimDisplayBlock(e, blk); // Ü2.10b: ölçeklenen / metni değişen ölçünün değeri güncel çizilir
       // u2-9-shx-font: bloksuz (VoltCAD) ölçü yazısı DIMTXSTY varsayılanı olan STANDARD stilinin yazı tipiyle çizilir
       const dimFont = e.type !== 'INSERT' && ctx.styles?.size ? dimFontProps(ctx.styles) : null;
       const dtext = dimFont ? (x, y, h, rot, str, ha, va, mm, wf, st) => text(x, y, h, rot, str, ha, va, mm, wf, st || dimFont) : text;
@@ -674,8 +677,14 @@ export function tess(e, ctx, out) {
       break;
     }
     case 'MLINE': {
-      const verts = e.vertices || [];
-      pl(verts.flatMap((v) => [(v.vertex || v).x, (v.vertex || v).y]), (e.flags & 2) === 2);
+      for (const q of mlinePaths(e)) { // Ü2.10b: elemanlar, kapaklar, gönye, dolgu (src/mline.js)
+        const n0 = out.length;
+        if (q.fill) fill([q.fill]); else pl(q.pts, q.closed);
+        if (out.length === n0) continue;
+        const o = out[n0], s = q.fill ? { c: q.c, tc: q.tc } : q.el;
+        if (s?.tc != null || (s?.c > 0 && s.c < 256)) o.color = entColor(s.tc != null ? { colorIndex: 257, color: s.tc } : { colorIndex: s.c }, ctx.color);
+        if (!q.fill && q.el?.lt && !/^BY(LAYER|BLOCK)$/i.test(q.el.lt)) o.lt = q.el.lt.toUpperCase();
+      }
       break;
     }
     case 'OLE2FRAME': case 'OLEFRAME': { // u2-1-ole: içerik çizilemez → çerçeve + etiketli yer tutucu (ilkeller ph: DXF'e yazılmaz)

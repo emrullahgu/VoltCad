@@ -17,6 +17,7 @@ import { isOle, olePairsFromDwg } from './ole.js'; // u2-1-ole: DWG OLE2FRAME �
 import { layerColorPairs, layerTrPairs, TR_APP, entityTrCode, blockProps, blockXdataPairs, pagePlotPairs, pageXItems } from './dxf/tableprops.js'; // katman / blok / sayfa ayarı kayıtları
 import { docPageSetups, isModelSetup } from './plot/pagesetup.js';
 import { unitToMeter } from './calc.js';
+import { isNativeDim, nativeBlockRefs } from './dxf/nativerec.js'; // Ü2.10b
 import { patchActive, patchDxf } from './dxf/patchwriter.js'; // u2-3-dxf-yama: kaynak belge + yama
 
 const R2D = 180 / Math.PI;
@@ -132,12 +133,14 @@ export function writeDxf2004(doc, opts = {}) {
         if (!bwi(e.name)?.noEntities) visit((doc.blocks.get(e.name).entities || []).map(dyn));
         used.push(e.name);
       }
+      if (isNativeDim(e.type) && !e._native && e.name && !usedSet.has(e.name) && doc.blocks.has(e.name)) { usedSet.add(e.name); visit((doc.blocks.get(e.name).entities || []).map(dyn)); } // Ü2.10b: ölçü bloğunun içindeki eklemeler (ok blokları) tanımsız kalmasın
       const mb = (e.type === 'MULTILEADER' || e.type === 'MLEADER') && !e._xf && e._ml?.ins?.name; // d3b/annot: yerel MLEADER blok içeriği (LEADER + INSERT)
       if (mb && doc.blocks.has(mb) && !usedSet.has(mb)) { usedSet.add(mb); visit((doc.blocks.get(mb).entities || []).map(dyn)); used.push(mb); }
     }
   };
   visit(ents);
   for (const L of lays) visit(L.ents);
+  visit(nativeBlockRefs(doc).map((name) => ({ type: 'INSERT', name }))); // Ü2.10b: DIMSTYLE / DSTYLE'ın başvurduğu ok blokları
   for (const n of usedLt) {
     if (haveLt.has(n)) continue;
     ltRecs.push(ltypeDxfRecord(n, doc.ltypes.get(n), { H, owner: ltT.h, num, enc, styleHandle: styles.handle, isShape: styles.isShape }));
@@ -199,6 +202,8 @@ export function writeDxf2004(doc, opts = {}) {
   const dimBlocks = []; // anonim ölçü blokları [{name, br, ents}]
   const dimStyles = new Map(); // anahtar → ad
   let dimN = 0;
+  const anonNames = new Set();
+  const dimName = (pre = 'D') => { let n; do n = pre === 'D' ? `*D${++dimN}` : `*${pre}${200000 + ++dimN}`; while (doc.blocks.has(n) || anonNames.has(n)); anonNames.add(n); return n; }; // Ü2.10b: kaynağın blok adlarıyla çakışmaz
   const common = (type, e, owner, sub) => {
     const h = HP.handleFor(e, H, inBlockDef);
     out.raw(0, type); out.raw(5, h); out.raw(330, owner); out.raw(100, 'AcDbEntity');
@@ -272,7 +277,7 @@ export function writeDxf2004(doc, opts = {}) {
       ents = primsToEntities(prims).map((x) => ({ ...x, layer: '0', colorIndex: 0, lineType: '' }));
     }
     if (!ents.length) return false;
-    const name = `*D${++dimN}`, br = H();
+    const name = dimName(), br = H();
     dimBlocks.push({ name, br, ents });
     const P3 = (p) => ({ x: p?.x || 0, y: p?.y || 0, z: 0 });
     let type, def, mid = e.textPoint, sub = [];
@@ -359,6 +364,8 @@ export function writeDxf2004(doc, opts = {}) {
     addBlock: (name, ents) => { const br = H(); dimBlocks.push({ name, br, ents }); return br; },
   };
   extW.handles = HP; // d2/dxfpass: tutamaç planı (handleFor / keep / written / note)
+  extW.dimName = dimName; // Ü2.10b
+  extW.last = []; // Ü2.10b: ölçü stilleri yazıldıktan sonra
   extW.late = []; // u2-1-ole: geç sonlandırıcılar (eklenti finalizer'ı ekler; sıra bağımsız)
   extW.opts = opts || {}; // u2-1-ole-fix: çağıranın seçenekleri (ör. DWG yolu mleaderNative: false)
 
@@ -749,6 +756,8 @@ export function writeDxf2004(doc, opts = {}) {
     addRecords('DIMSTYLE', recs);
   }
 
+  for (const fn of extW.last) fn();
+
   // d2/dxfpass: extW.tail (kayıt başı çiftleri) ENTITIES sonuna — libredwg-web tanımadığı varlıkta ENTITIES okumasını keser
   if (extW.tail) { const hd = [], tl = []; let cur = hd; for (const p of out.a) { if (p[0] === 0) cur = extW.tail.has(p) ? tl : hd; cur.push(p); } out.a = hd.concat(tl); }
 
@@ -763,7 +772,7 @@ export function writeDxf2004(doc, opts = {}) {
   P[hs][1] = (seed + 1).toString(16).toUpperCase();
   // u2-3-dxf-yama: kaynak DXF'ten açılan çizim — değişmeyen her şey kaynaktan aynen, yalnız değişen/eklenen/silinen yeniden kodlanır
   // (uygun değilse ya da hata olursa null → aşağıdaki tam yeniden yazım; neden patchwriter.lastPatchReport'ta)
-  if (marks) { const txt = patchDxf(doc, P, { marks, docBlocks: new Set(used) }); if (txt != null) return txt; }
+  if (marks) { const txt = patchDxf(doc, P, { marks, docBlocks: new Set([...used, ...(extW.dimReuse || [])]) }); if (txt != null) return txt; }
   return P.map(([c, v]) => `${String(c).padStart(3, ' ')}\r\n${v}`).join('\r\n') + '\r\n';
 }
 

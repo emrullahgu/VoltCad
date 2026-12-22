@@ -14,7 +14,7 @@ import { N_ } from '../i18n.js';
  *  - patch: false → kaynak yaması yok: yama çıktısı kaynağın yeni sürüm kayıtlarını (MLINE, REGION, MULTILEADER, ARC_DIMENSION…) aynen
  *    taşır, R2000 yazıcıları bunları atlar ya da bozar; tam yeniden yazım onları R2000'in bildiği türlere çevirir (u2-3-dxf-yama)
  */
-export const DWG_DXF_OPTS = Object.freeze({ mleaderNative: false, patch: false });
+export const DWG_DXF_OPTS = Object.freeze({ mleaderNative: false, patch: false, dwg: true });
 
 export const DWG_VERSION_LABEL = 'R2000 (AC1015)';
 /** LibreDWG hata kodlarında "kritik" eşiği (DWG_ERR_CRITICAL = 128) */

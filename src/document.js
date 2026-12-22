@@ -1,4 +1,5 @@
 // Çizim dokümanı: katmanlar, bloklar, varlıklar, geri al / yinele
+import { transformMLine } from './mline.js';
 import { ACI, ACI_TWIN, rgbIntToHex } from './colors.js';
 import { tess, primsBBox, I, apply, mul, rotate, translate, lwValue, newTessPass, TESS_LIMITS } from './geometry.js';
 import { registry as EXT, notifyCommit } from './ext-api.js';
@@ -612,6 +613,7 @@ export function transformEntity(e, m) {
       e._dimTxt = (e._dimTxt || 2.5) * sc; if (e._dimAsz) e._dimAsz *= sc;
       if (e.radius) e.radius *= sc;
       break;
+    case 'MLINE': transformMLine(e, m); break; // Ü2.10b
     case 'XLINE': case 'RAY': {
       const d = e.unitDirection || e.direction; if (d) { const L = Math.hypot(d.x, d.y) || 1; d.x /= L; d.y /= L; }
       break;

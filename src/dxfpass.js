@@ -17,6 +17,7 @@
 //     DWG girişinde yalnız 3DSOLID'in SAT (ACIS sürüm 1) metni okunabiliyor: AutoCAD'in DXF şifrelemesiyle (159 − c) yazılır.
 // Sınırlar: docs/features/dxfpass.md.
 import { contentHash } from './dxfident.js';
+import { NATIVE_TYPES, isNativeDim, nativeFields, attachNative, sealNative, natFromScan, dimStyleBody, dimStyleValues, symbolHandle } from './dxf/nativerec.js'; // Ü2.10b: yerel ölçü / LEADER / MLINE kaydı
 import { acdsRecord } from './acis/decrypt.js'; // d3c/acis3d: R2013+ DXF ACIS (SAB) verisi
 import { OLE_TYPES, transformRawOle } from './ole.js'; // u2-1-ole: taşınan OLE2FRAME bloğa sarılmadan yazılır
 
@@ -140,6 +141,8 @@ export function styleFamilyX(rec) {
  * bilgi: {t: tür, own, blk?, ps?, xd? (yabancı XDATA), vx? (VOLTCAD XDATA, yalnız ham varlıkta), xdict?, raw?, sub?}
  * Yalnız işe yarar kayıtlar saklanır (ham tür, yabancı XDATA ya da uzantı sözlüğü olan varlıklar ve o sözlüklerin nesne ağacı).
  */
+const SYM_TABLES = new Set(['BLOCK_RECORD', 'STYLE', 'LTYPE', 'LAYER', 'DIMSTYLE']);
+const decodeDxfU = (s) => s.replace(/\\U\+([0-9A-Fa-f]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
 export function scanDxfPass(text) {
   if (typeof text !== 'string' || !text) return null;
   const n = text.length;
@@ -155,6 +158,7 @@ export function scanDxfPass(text) {
   const allObjs = new Map();
   const acds = new Map(); // d3c/acis3d: ACDSDATA tutamaç → SAB onaltılık
   let section = null, rec = null, blk = null, parent = null, any = false, nodH = null;
+  const syms = {}, dstyles = {}; // Ü2.10b: tablo kaydı tutamaçları, DIMSTYLE değişkenleri
 
   const closeParent = () => { parent = null; };
   const entity = (r) => {
@@ -168,14 +172,15 @@ export function scanDxfPass(text) {
     const xd = [], vx = [];
     for (const g of xdataGroups(s.xdata)) (up(g[0][1]) === 'VOLTCAD' ? vx : xd).push(...g);
     let info = null;
-    if (s.handle && (raw || xd.length || s.xdict)) {
+    const nat = NATIVE_TYPES.has(t);
+    if (s.handle && (raw || nat || xd.length || s.xdict)) {
       info = { t };
       if (s.own) info.own = s.own;
       if (blk) info.blk = blk;
       if (val(r, 67) != null && String(val(r, 67)).trim() === '1') info.ps = 1;
       if (xd.length) info.xd = xd;
       if (s.xdict) info.xdict = s.xdict;
-      if (raw) { info.raw = s.body; if (vx.length) info.vx = vx; }
+      if (raw) { info.raw = s.body; if (vx.length) info.vx = vx; } else if (nat) info.rec = s.body;
       out.ents[s.handle] = info; any = true;
     }
     const follows = t === 'POLYLINE' || String(val(r, 66) ?? '').trim() === '1';
@@ -195,6 +200,7 @@ export function scanDxfPass(text) {
     switch (section) {
       case 'CLASSES': if (t === 'CLASS') { const nm = up(val(r, 1)); if (nm) out.classes[nm] = r; } break;
       case 'TABLES':
+        if (SYM_TABLES.has(t)) { const h = normH(val(r, t === 'DIMSTYLE' ? 105 : 5)), nm = decodeDxfU(String(val(r, 2) ?? '').trim()); if (h && nm) syms[h] = [t, nm]; if (nm && t === 'DIMSTYLE') dstyles[up(nm)] = dimStyleBody(r); }
         if (t === 'APPID') { const nm = String(val(r, 2) ?? '').trim(); if (nm) out.apps[up(nm)] = { name: nm, flags: parseInt(val(r, 70), 10) || 0 }; }
         else if (t === 'BLOCK_RECORD' && /^\*model_space$/i.test(String(val(r, 2) ?? '').trim())) out.ms = normH(val(r, 5));
         else if (t === 'STYLE') { const nm = String(val(r, 2) ?? '').trim(), f = styleFamilyX(r); if (nm && f) (out.styleFonts ||= {})[up(nm)] = f; } // u2-9-shx-font
@@ -261,6 +267,7 @@ export function scanDxfPass(text) {
     }
     if (Object.keys(nod).length) { out.nod = nod; any = true; }
   }
+  out.nat = natFromScan(allObjs, syms, dstyles, nodH);
   if (!any) return { ...out, ents: {}, objs: {} };
   return out;
 }
@@ -517,6 +524,9 @@ export function applyPassthrough(db, doc, opts = {}) {
   const rep = { entities: 0, xdata: 0, xdict: 0, raw: 0, created: 0, sat: 0, noData: 0, apps: new Set(), types: {} };
   const pass = db?.pass && typeof db.pass === 'object' && db.pass.ents ? db.pass : null;
   const touched = [];
+  const nat = pass?.nat || db?.nat || null; // Ü2.10b
+  if (nat) doc._nat = { syms: nat.syms, ds: nat.ds || {}, ml: nat.ml, scales: nat.scales, canno: nat.canno }; else delete doc._nat;
+  const natCtx = nat && { nat, styles: new Map((db.dimstyles || []).filter((d) => d?.name).map((d) => [up(d.name), d])) };
   doc._passNod = null; // u2-1-ole: kök sözlük girdileri (yalnız DXF kaynağı)
   if (pass?.nod && pass.objs) {
     const keys = {}, objs = {}, cls = {};
@@ -545,8 +555,10 @@ export function applyPassthrough(db, doc, opts = {}) {
       if (!info || typeof info !== 'object') continue;
       let e = idx.get(h);
       if (!e) {
-        if (!info.raw) continue;
-        e = entityFromRaw(info.t, h, info.raw);
+        const nf = info.rec && nativeFields(info.t, info.rec, doc.blocks); // Ü2.10b: libredwg-web'in vermediği yay uzunluğu / kırıklı yarıçap ölçüsü
+        if (!info.raw && !nf) continue;
+        e = entityFromRaw(info.t, h, info.raw || info.rec);
+        if (nf) Object.assign(e, nf);
         const inBlock = info.blk && !/^\*(model|paper)_space/i.test(info.blk);
         if (inBlock) {
           const b = doc.blocks.get(info.blk);
@@ -580,11 +592,13 @@ export function applyPassthrough(db, doc, opts = {}) {
       const need = [info.t, ...Object.values(p.objs || {}).map((r) => up(r?.[0]?.[1])), ...Object.values(p.own?.objs || {}).map((r) => up(r?.[0]?.[1]))];
       for (const t of need) if (pass.classes?.[t]) cls[t] = pass.classes[t];
       if (Object.keys(cls).length) p.cls = cls;
-      if (!p.xd && !p.objs && !p.raw) continue;
+      if (!p.xd && !p.objs && !p.raw && !info.rec) continue;
       e._pass = p;
+      if (info.rec && !attachNative(e, info.rec, natCtx) && !p.xd && !p.objs) { delete e._pass; continue; }
       touched.push(e);
     }
   } else {
+    addDwgNative(db, doc, nat);
     // DWG: libredwg-web'in verdiği XDATA ve 3DSOLID SAT metni
     const done = new Set(); // *Model_Space blok kaydı aynı nesneleri yeniden listeler
     const visit = (e) => {
@@ -600,7 +614,8 @@ export function applyPassthrough(db, doc, opts = {}) {
         delete e.acisSat;
       }
       if (typeof e.data === 'number') delete e.data;
-      if (p.xd || p.sat) { e._pass = p; touched.push(e); }
+      const nr = NATIVE_TYPES.has(e.type) ? nat?.ents?.[normH(e.handle)] : null; // Ü2.10b (src/dwg/nativeread.js)
+      if (p.xd || p.sat || nr) { e._pass = p; if (!nr || attachNative(e, nr.rec, natCtx) || p.xd || p.sat) touched.push(e); else delete e._pass; }
     };
     for (const it of doc.items.values()) visit(it.e);
     for (const L of doc.layouts || []) for (const e of L.entities || []) visit(e);
@@ -608,6 +623,7 @@ export function applyPassthrough(db, doc, opts = {}) {
   }
   for (const e of touched) {
     const p = e._pass;
+    if (p.rec && !p.xd && !p.objs) continue; // yalnız yerel kayıt: VoltCAD'in kendi okuduğu nesne
     rep.entities++;
     if (p.xd) rep.xdata++;
     if (p.objs) rep.xdict++;
@@ -615,13 +631,31 @@ export function applyPassthrough(db, doc, opts = {}) {
     if (p.noData) rep.noData++;
   }
   // içerik özeti: tüm yükleme kancaları bittikten sonra ('load' olayı)
-  if (touched.length) {
-    const seal = () => { for (const e of touched) if (e._pass) e._pass.sig = contentHash(e); };
+  if (touched.length || doc._nat) {
+    const seal = () => { for (const e of touched) if (e._pass) { sealNative(e); if (!Object.keys(e._pass).length) { delete e._pass; continue; } e._pass.sig = contentHash(e); } if (doc._nat) doc._nat.dsRec = dimStyleValues(doc); };
     if (typeof doc.on === 'function') { const off = doc.on((k) => { if (k === 'load') { off(); seal(); } }); }
     else seal();
   }
   rep.apps = [...rep.apps];
   return rep;
+}
+
+/** Ü2.10b: DWG'de libredwg-web dönüştürücüsünün hiç vermediği ölçü türleri (yay uzunluğu, kırıklı yarıçap) belgeye eklenir */
+function addDwgNative(db, doc, nat) {
+  const miss = Object.entries(nat?.ents || {}).filter(([, x]) => x?.common && isNativeDim(x.t));
+  if (!miss.length) return;
+  const idx = handleIndex(doc);
+  for (const [h, x] of miss) {
+    const nf = idx.has(h) ? null : nativeFields(x.t, x.rec, doc.blocks);
+    if (!nf) continue;
+    const e = { type: x.t, ...x.common, ...nf, handle: h };
+    const own = nat.syms?.[x.own], br = own?.[0] === 'BLOCK_RECORD' ? own[1] : null;
+    if (x.mode === 2 || /^\*model_space$/i.test(br || '')) { doc._insert(e); continue; }
+    const L = (db.layouts || []).find((l) => normH(l?.br) === x.own), dl = L && doc.layouts.find((l) => l.name === L.name);
+    if (dl || x.mode === 1) { const t = dl || doc.layouts[0]; if (t) t.entities.push(e); continue; }
+    const b = br && doc.blocks.get(br);
+    if (b) (b.entities ||= []).push(e);
+  }
 }
 
 /** Yükleme sonrası değişmedi mi (özet yoksa: değişmiş sayılır — güvenli taraf) */
@@ -678,12 +712,17 @@ function resolveEntityPtr(v, w, st) {
   planNod(w, st);
   const h = normH(v);
   if (!h) return null;
+  const sy = symbolHandle(h, w); // Ü2.10b: kaynağın tablo kaydı (stil, blok, çizgi tipi …) yazılan aynı adlı kayda bağlanır
+  if (sy !== undefined) return sy;
   const hp = w.handles;
   const wr = hp?.written?.(h);
   if (wr) return wr;
   if (docHandleSet(w, st).has(h) && !hp?.isTemplate?.(h)) return h;
   return null;
 }
+
+/** src/dxf/nativerec.js yazıcısı için: kaynak tutamaç → yazılan tutamaç ya da null */
+export const resolvePtr = (v, w) => resolveEntityPtr(v, w, stateOf(w));
 
 const enc = (w, v) => (w.enc ? w.enc(v) : String(v ?? ''));
 
@@ -698,7 +737,13 @@ function xdataOut(xd, e, w, st, modified) {
     let ok = true;
     for (let i = 1; i < g.length; i++) {
       const [c, v] = g[i];
-      if (c === 1005) { const r = resolveEntityPtr(v, w, st); if (!r) { ok = false; break; } pairs.push([1005, r]); }
+      if (c === 1005) {
+        const r = resolveEntityPtr(v, w, st);
+        if (r) { pairs.push([1005, r]); continue; }
+        // Ü2.10b: ölçü geçersiz kılmasında 0 = varsayılan ok; çözülemeyen blok yalnız kendi değişkenini düşürür
+        if (up(app) === 'ACAD' && DIM_TYPES.has(e.type) && pairs[pairs.length - 1][0] === 1070) { if (!normH(v)) pairs.push([1005, '0']); else pairs.pop(); continue; }
+        ok = false; break;
+      }
       else pairs.push([c, enc(w, v)]);
     }
     if (!ok) continue;
@@ -815,8 +860,9 @@ export function writePassEntity(e, owner, w) {
   if (wh && e.handle != null) w.handles?.note?.(e.handle, wh);
   st.stats.entities++;
   const modified = !passUnmodified(e);
-  if (p.xd?.length && !wrapped) {
-    const xd = xdataOut(p.xd, e, w, st, modified);
+  const xdSrc = w.dimXd?.get(e) || p.xd; // Ü2.10b: ölçeklenen ölçünün DIMSCALE geçersiz kılması
+  if (xdSrc?.length && !wrapped) {
+    const xd = xdataOut(xdSrc, e, w, st, modified);
     if (xd.length) { arr.splice(j, 0, ...xd); st.stats.xdata++; }
   }
   if (p.objs && p.xdict && !wrapped && !modified && hi >= 0) {
@@ -1000,6 +1046,7 @@ export function passSummary(doc) {
   const s = { entities: 0, xdata: 0, xdict: 0, objects: 0, raw: 0, noData: 0, apps: {}, types: {}, modified: 0 };
   for (const e of passEntities(doc)) {
     const p = e._pass;
+    if (p.rec && !p.xd && !p.objs) continue;
     s.entities++;
     if (p.xd?.length) { s.xdata++; for (const g of xdataGroups(p.xd)) { const a = String(g[0][1]); s.apps[a] = (s.apps[a] || 0) + 1; } }
     if (p.objs) { s.xdict++; s.objects += Object.keys(p.objs).length; }
