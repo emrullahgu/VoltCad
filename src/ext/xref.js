@@ -237,14 +237,14 @@ function applyPrepared(doc, prep, { attach = false } = {}) {
 }
 
 /** Çözülmemiş (içeriksiz) üst düzey referansları bulup yükler */
-async function resolveAll(doc, { silent = true } = {}) {
+async function resolveAll(doc, { silent = true, host = hostPath() } = {}) {
   let loaded = 0;
   for (const r of listXrefs(doc)) {
     if (r.status !== XREF_STATUS.UNRESOLVED && r.status !== XREF_STATUS.NOTFOUND) continue;
     const b = doc.blocks.get(r.name);
     if (!isXrefBlock(b) || (b.entities || []).length) continue;
     if (r.nestedIn.length && !r.count) continue; // iç içe: üstüyle birlikte yüklenir
-    const f = (await readCandidates(candidatePaths(b._xref.path, hostPath(), b._xref.found))) || (!desk() ? S.cache.get(baseName(b._xref.path).toUpperCase()) : null);
+    const f = (await readCandidates(candidatePaths(b._xref.path, host, b._xref.found))) || (!desk() ? S.cache.get(baseName(b._xref.path).toUpperCase()) : null);
     if (!f) { if (b._xref.status !== XREF_STATUS.NOTFOUND) applySilently(doc, () => setXrefMeta(doc, r.name, { status: XREF_STATUS.NOTFOUND })); continue; }
     try {
       const prep = await prepare(doc, r.name, f);
@@ -253,6 +253,18 @@ async function resolveAll(doc, { silent = true } = {}) {
     } catch (err) { console.warn('XREF', r.name, err); applySilently(doc, () => setXrefMeta(doc, r.name, { status: XREF_STATUS.NOTFOUND, note: err.message })); }
   }
   return { loaded };
+}
+
+/**
+ * Geçerli çizim OLMAYAN bir belgenin (ör. PUBLISH'e eklenen çizim) dış referanslarını işaretler ve yükler. path: o çizimin
+ * kendi yolu (göreli yollar buna göre çözülür). Palete, görünüme ve iletilere dokunmaz.
+ * @returns {Promise<string[]>} bulunamayan dış referans adları
+ */
+export async function resolveXrefsOf(doc, db, path = null) {
+  if (!markXrefsFromDb(doc, db).length) return [];
+  applyUnloadMarks(doc);
+  await resolveAll(doc, { silent: true, host: path });
+  return listXrefs(doc).filter((x) => x.status === XREF_STATUS.NOTFOUND || x.status === XREF_STATUS.UNRESOLVED).map((x) => x.name);
 }
 
 /** Diskteki dosyalar değişti mi (FNV-1a özeti) — masaüstü */

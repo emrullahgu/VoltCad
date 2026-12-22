@@ -346,6 +346,7 @@ const STATIC_IPC = [
   ['plot.cjs', () => require('./ipc/plot.cjs')], // Ü4.3 u4-plot: vektörel yazdırma
   ['cmdlog.cjs', () => require('./ipc/cmdlog.cjs')], // Ü1.4: LOGFILEON komut günlüğü
   ['shxfonts.cjs', () => require('./ipc/shxfonts.cjs')], // u2-9-shx-font: kullanıcının SHX klasörü
+  ['fonts.cjs', () => require('./ipc/fonts.cjs')], // Ü4.6 PUBLISH: sistem yazı tipi okuma (PDF'e Unicode font gömme)
 ];
 for (const [file, load] of STATIC_IPC) {
   try {

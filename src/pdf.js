@@ -59,6 +59,29 @@ export function grayOf(hex) {
   return '#' + v.toString(16).padStart(2, '0').repeat(3);
 }
 
+/** Karakter Helvetica (cp1254 + Türkçe farkları) ya da Symbol ile yazılabiliyor mu (yoksa encText "?" basar) */
+export function hasBuiltinGlyph(ch) {
+  if (TR[ch] !== undefined || W1252[ch] !== undefined || SYM[ch] !== undefined) return true;
+  const u = ch.codePointAt(0);
+  return u < 256 && !(u >= 0x80 && u < 0xa0) && ![0xd0, 0xdd, 0xde, 0xf0, 0xfd, 0xfe].includes(u);
+}
+/** Dizgide yerleşik yazı tiplerinin basamadığı (gömülü Unicode yazı tipi gerektiren) karakter var mı */
+export const needsUnicodeFont = (s) => { for (const ch of String(s ?? '')) if (!hasBuiltinGlyph(ch)) return true; return false; };
+
+/**
+ * Ü4.6: Saydamlık (0..1 örtücülük). Nesne saydamlığı DXF 440 biçiminde (0x02000000 | alfa) ya da libredwg'nin DWG
+ * biçiminde (transparencyType 2/3 + alfa baytı) ise o; değilse katman saydamlığı (%0..90). ByLayer / ByBlock → katman.
+ * Paketlenmemiş küçük alfa (< 20; AutoCAD'in en düşüğü 25 = %90) alfa değil, eski ayrıştırıcının verdiği tür baytıdır
+ * (önceki sürümlerle kaydedilmiş .vcad'lerde 2 bulunur) → yok sayılır, nesne neredeyse görünmez basılmaz.
+ */
+export function primAlpha(e, layer) {
+  const et = e?.transparency;
+  if (typeof et === 'number' && (et & 0x02000000)) return Math.max(0, Math.min(1, (et & 0xff) / 255));
+  if (typeof et === 'number' && (e.transparencyType === 3 || e.transparencyType === 2) && et >= 20 && et <= 255) return et / 255;
+  const lt = +layer?.transparency || 0;
+  return lt > 0 ? 1 - Math.min(90, lt) / 100 : 1;
+}
+
 /**
  * @param {import('./document.js').CadDocument} doc
  * @param {object} o
@@ -127,6 +150,27 @@ async function pageContent(doc, o) {
     if (jn !== curJoin) { ops.push(`${jn} j`); curJoin = jn; }
   };
   const shadings = []; // sayfa kaynakları: gradyan gölgelemeleri
+  // Ü4.6: PDF katmanları (OCG, katman başına), saydamlık (ExtGState), raster görüntü (IMAGE / OLE önizlemesi) ve gömülü font
+  const ocgs = [], ocByKey = new Map(), extG = new Map(), imgReq = [], fontRes = new Set();
+  let curOc = null, curAlpha = 1;
+  const closeOc = () => { if (curOc) { ops.push('EMC'); curOc = null; } };
+  const setOc = (layer) => {
+    if (!o.ocg) return;
+    const key = `${o.ocgGroup ?? ''}\u0000${layer ?? '0'}`;
+    let res = ocByKey.get(key);
+    if (!res) { res = `OC${ocgs.length}`; ocByKey.set(key, res); ocgs.push({ res, key, name: String(layer ?? '0'), group: o.ocgGroup ?? '' }); }
+    if (res === curOc) return;
+    closeOc(); ops.push(`/OC /${res} BDC`); curOc = res;
+  };
+  const setAlpha = (a) => {
+    if (!o.transparency) return;
+    a = Math.round(Math.max(0, Math.min(1, a)) * 100);
+    if (a === curAlpha) return;
+    const nm = `GA${a}`;
+    if (!extG.has(nm)) extG.set(nm, `/${nm} << /Type /ExtGState /CA ${n(a / 100)} /ca ${n(a / 100)} >>`);
+    ops.push(`/${nm} gs`); curAlpha = a;
+  };
+  curAlpha = 100;
   const rgb = (hex) => hexToRgb(hex).map((v) => n(v / 255)).join(' ');
   const cmode = o.colorMode || (o.mono ? 'mono' : 'color');
   let sty = null; // geçerli ilkelin çizim stili (o.plotStyle işlev ise)
@@ -167,18 +211,32 @@ async function pageContent(doc, o) {
     return arr.map((a) => a.v);
   };
 
+  const EF = o.font && typeof o.font.encode === 'function' ? o.font : null; // Ü4.6: gömülü Unicode yazı tipi (src/ttf.js EmbeddedFont)
   const emitText = (p, col) => {
     const size = p.h * k * PT * 1.0; // yazı yüksekliği ≈ büyük harf yüksekliği
     if (size < 0.8) return;
     setFill(col);
     const fs = size / 0.718; // Helvetica büyük harf yüksekliği ≈ 0.718 em
-    const wdt = textWidth(p.str, size) * (p.wf || 1);
+    const useEF = EF && (o.fontMode === 'always' || needsUnicodeFont(p.str));
+    let runs = null;
+    if (useEF) { // gömülü fontta olan karakterler bir koşu, olmayanlar Helvetica / Symbol koşusu
+      runs = [];
+      for (const ch of String(p.str)) {
+        const e = EF.has(ch) || (/\s/.test(ch) && EF.has(' '));
+        const last = runs[runs.length - 1];
+        if (last && last.e === e) last.s += ch; else runs.push({ e, s: ch });
+      }
+    }
+    const efs = useEF ? size / EF.capRatio : fs;
+    const wdt = (runs ? runs.reduce((a, r) => a + (r.e ? EF.widthEm(r.s) * efs : textWidth(r.s, size)), 0) : textWidth(p.str, size)) * (p.wf || 1);
     let dx = p.ha === 'center' ? -wdt / 2 : p.ha === 'right' ? -wdt : 0;
     let dy = p.va === 'middle' ? -size / 2 : p.va === 'top' ? -size : p.va === 'bottom' ? size * 0.25 : 0;
     const c = Math.cos(p.rot), si = Math.sin(p.rot), wf = p.wf || 1, tk = Math.tan(p.obl || 0);
     const tx = X(p.x) + dx * c - dy * si, ty = Y(p.y) + dx * si + dy * c;
     // Tm = döndürme · [wf tan(eğiklik); 0 1] — genişlik faktörü ve eğiklik (eğim açısı genişlikten bağımsız)
-    ops.push(`BT ${n(c * wf)} ${n(si * wf)} ${n(c * tk - si)} ${n(si * tk + c)} ${n(tx)} ${n(ty)} Tm ${textOps(p.str, fs)} ET`);
+    const body = runs ? runs.map((r) => (r.e ? `/${EF.res} ${n(efs)} Tf ${EF.encode(r.s.replace(/\s/g, ' '))} Tj` : textOps(r.s, fs))).join(' ') : textOps(p.str, fs);
+    if (runs) fontRes.add(EF.res);
+    ops.push(`BT ${n(c * wf)} ${n(si * wf)} ${n(c * tk - si)} ${n(si * tk + c)} ${n(tx)} ${n(ty)} Tm ${body} ET`);
   };
   // Ü4.4: CTB araması için nesnenin ACI indeksi (renkten giden arama 10/50/…/255'i 1..7'den ayıramaz). İpucu yalnız
   // ilkelin rengiyle tutarlıysa kullanılır (makeStyler.resolve denetler): varlığın kendi colorIndex'i, ilkel katman
@@ -200,8 +258,13 @@ async function pageContent(doc, o) {
     for (const p of it.prims) {
       if (!D.primVisible(p) || p.infinite || p.oleFrame) continue; // u2-2-ole-onizleme: OLE çerçevesi çizdirilmez (AutoCAD OLEFRAME=2)
       if (noPlot.size && noPlot.has(p.layer)) continue; // Ü4.1: NoPlot / Defpoints
-      if (p.t === 'img') { // u2-2-ole-onizleme: yalnız OLE önizleme resimleri (altlık resimler eskisi gibi çizdirilmez)
-        if (!p.ole) continue;
+      if (o.skipLayer?.(p.layer, D)) continue; // Ü4.6: yayınlama süzgeci (ör. çizdirilmeyen katmanlar)
+      sty = styleHook ? styleHook(p, { doc: D, layer: D.layers.get(p.layer) || null }) || null : null;
+      st = PS ? PS.resolve({ hex: p.color || (D.layers.get(p.layer)?.color || '#ffffff'), aci: aciHint(D, it.e, p), layer: p.layer, styleName: p.plotStyle ?? it.e?.plotStyle }) : null;
+      const col = colorOf(p);
+      setOc(p.layer);
+      if (o.transparency) setAlpha(p.t === 'img' ? Math.min(primAlpha(it.e, D.layers.get(p.layer)), p.alpha ?? 1) : primAlpha(it.e, D.layers.get(p.layer)));
+      if (p.t === 'img' && p.ole) { // u2-2-ole-onizleme: OLE önizleme resimleri
         let im = imgBySrc.get(p.src);
         if (im === undefined) { im = pdfImageOf(p.src, `Im${images.length}`, { mono: cmode !== 'color' }); imgBySrc.set(p.src, im); if (im) images.push(im); }
         if (!im) continue;
@@ -213,9 +276,15 @@ async function pageContent(doc, o) {
         if (cmode !== 'color' && im.filter === 'DCT') { monoGs = true; ops.push(`q ${cm} /GSmono gs 0.5 g 0 0 1 1 re f Q`); curFill = ''; }
         continue;
       }
-      sty = styleHook ? styleHook(p, { doc: D, layer: D.layers.get(p.layer) || null }) || null : null;
-      st = PS ? PS.resolve({ hex: p.color || (D.layers.get(p.layer)?.color || '#ffffff'), aci: aciHint(D, it.e, p), layer: p.layer, styleName: p.plotStyle ?? it.e?.plotStyle }) : null;
-      const col = colorOf(p);
+      if (p.t === 'img') { // raster görüntü: birim kare → piksel eksenleri (çözümleme sayfa sonunda; olmazsa yalnız çerçeve kalır)
+        if (!o.images || !p.src) continue;
+        const { o: q0, u, v, W, H } = p;
+        const x0 = X(q0[0]), y0 = Y(q0[1]);
+        const nm = `Px${imgReq.length}`;
+        imgReq.push({ name: nm, src: p.src, prim: p, at: ops.length });
+        ops.push(`q ${n(X(q0[0] + u[0] * W) - x0)} ${n(Y(q0[1] + u[1] * W) - y0)} ${n(X(q0[0] + v[0] * H) - x0)} ${n(Y(q0[1] + v[1] * H) - y0)} ${n(x0)} ${n(y0)} cm /${nm} Do Q`);
+        continue;
+      }
       if (p.t === 'pl') {
         setStroke(col); setW(p.width ? Math.max(LWT(p), p.width * k) : LWT(p)); setDash(dashPt(p)); if (PS) setCapJoin();
         const s = [];
@@ -258,10 +327,14 @@ async function pageContent(doc, o) {
         ops.push(s.join(' ') + ' S Q');
         curStroke = ''; curW = -1; curDash = ''; curFill = ''; curCap = null; curJoin = null;
       } else if (p.t === 'text') emitText(p, col);
+      else if (p.t && EXT.pdfPrimEmitters?.[p.t]) { // Ü4.6: eklenti ilkel türü (ör. OLE nesnesi) — işlev PDF işleçleri döndürür
+        try { const r = EXT.pdfPrimEmitters[p.t](p, { X, Y, k, PT, n, color: col, mono: o.mono }); if (typeof r === 'string' && r) { ops.push(r); curStroke = ''; curW = -1; curDash = ''; curFill = ''; } } catch (err) { console.warn('PDF ilkel kancası hatası', err); }
+      }
     }
   }
   };
   if (!o.paperLast) drawDoc(doc);
+  closeOc();
   // pafta (layout): model pencereleri kırpılarak ölçekli çizilir
   for (const vp of o.layout?.viewports || []) {
     const vs = vp.height / vp.viewHeight;
@@ -280,12 +353,14 @@ async function pageContent(doc, o) {
     ops.push(`q ${n(px0)} ${n(py0)} ${n(px1 - px0)} ${n(py1 - py0)} re W n`);
     curStroke = ''; curFill = ''; curW = -1; curDash = ''; curCap = null; curJoin = null;
     drawDoc(o.layout.modelDoc, annoViewOf(o.layout.modelDoc, { vpN: viewportN(vp, unitMmOf(o.layout.modelDoc) / (o.unitMm > 0 ? o.unitMm : 1)) }));
+    closeOc();
     ops.push('Q');
-    curStroke = ''; curFill = ''; curW = -1; curDash = ''; curCap = null; curJoin = null;
+    curStroke = ''; curFill = ''; curW = -1; curDash = ''; curCap = null; curJoin = null; curAlpha = -1;
     ({ X, Y, k, inWin } = save);
     ltk = null;
   }
   if (o.paperLast) drawDoc(doc); // Ü4.3: "kâğıt alanını en son çiz"
+  closeOc();
   ops.push('Q');
   sty = null;
   st = null;
@@ -304,15 +379,71 @@ async function pageContent(doc, o) {
     });
   }
   if (o.upsideDown) ops.push('Q');
-  const content = ops.join('\n');
-  const stream = await deflate(new TextEncoder().encode(latin1Safe(content)));
   for (const im of images) if (im.filter !== 'DCT') { const z = await deflate(im.data); im.data = z.data; im.filter = z.filter; } // u2-2-ole-onizleme
-  return { W: PW * PT, H: PH * PT, stream, scaleText, shadings, content: o.keepContent ? latin1Safe(content) : undefined, k, scaleN: o.scaleN || unitMm / k, ...(images.length ? { images } : {}), ...(monoGs ? { extGState: '/GSmono << /BM /Saturation >>' } : {}) };
+  if (imgReq.length) { // Ü4.6: görüntü çözümleme (src → {w, h, rgb|rgba|jpeg}); aynı kaynak bir kez gömülür
+    const bySrc = new Map();
+    for (const r of imgReq) {
+      if (!bySrc.has(r.src)) {
+        let img = null;
+        for (const fn of [o.resolveImage, ...(EXT.pdfImageResolvers || [])]) {
+          if (typeof fn !== 'function') continue;
+          try { img = await fn(r.src, r.prim); } catch (err) { console.warn('PDF görüntü çözümleme hatası', err); img = null; }
+          if (img) break;
+        }
+        const rec = img ? await pdfImageRecord(`Pi${bySrc.size}`, img) : null;
+        bySrc.set(r.src, rec);
+        if (rec) images.push(rec);
+      }
+      const rec = bySrc.get(r.src);
+      ops[r.at] = rec ? ops[r.at].replace(`/${r.name} Do`, `/${rec.name} Do`) : '';
+    }
+  }
+  const content = ops.filter((x) => x !== '').join('\n');
+  const stream = await deflate(new TextEncoder().encode(latin1Safe(content)));
+  const pg = { W: PW * PT, H: PH * PT, stream, scaleText, shadings, content: o.keepContent ? latin1Safe(content) : undefined, k, scaleN: o.scaleN || unitMm / k };
+  if (monoGs) pg.extGState = '/GSmono << /BM /Saturation >>';
+  if (ocgs.length) pg.ocgs = ocgs;
+  if (extG.size) pg.extG = [...extG.values()];
+  if (images.length) pg.images = images;
+  if (fontRes.size) pg.fontRes = [...fontRes];
+  return pg;
+}
+
+/**
+ * Raster görüntü → buildPdf görüntü kaydı. img: {w, h, rgb: Uint8Array (w·h·3)} | {w, h, rgba} | {w, h, jpeg: Uint8Array}.
+ * RGBA'da saydamlık yumuşak maske (SMask) olur; tamamen opaksa maske yazılmaz. Geçersiz girdi → null.
+ */
+export async function pdfImageRecord(name, img) {
+  if (!img || !(img.w > 0 && img.h > 0)) return null;
+  if (img.jpeg?.length) return { name, w: img.w, h: img.h, data: img.jpeg, filter: 'DCT' };
+  const n0 = img.w * img.h;
+  let rgb = img.rgb?.length === n0 * 3 ? img.rgb : null, a = null;
+  if (!rgb) {
+    if (img.rgba?.length !== n0 * 4) return null;
+    rgb = new Uint8Array(n0 * 3); a = new Uint8Array(n0);
+    let opaque = true;
+    for (let i = 0; i < n0; i++) { rgb[i * 3] = img.rgba[i * 4]; rgb[i * 3 + 1] = img.rgba[i * 4 + 1]; rgb[i * 3 + 2] = img.rgba[i * 4 + 2]; a[i] = img.rgba[i * 4 + 3]; if (a[i] !== 255) opaque = false; }
+    if (opaque) a = null;
+  }
+  const z = await deflate(rgb);
+  const out = { name, w: img.w, h: img.h, data: z.data, filter: z.filter };
+  if (a) { const za = await deflate(a); out.alpha = { data: za.data, filter: za.filter }; }
+  return out;
+}
+
+/** Sayfalarda kullanılan gömülü fontların buildPdf parçaları (src/ttf.js EmbeddedFont) */
+async function fontParts(pageOpts) {
+  const out = [];
+  for (const f of new Set(pageOpts.map((o) => o?.font).filter((f) => f && typeof f.pdfParts === 'function'))) {
+    if (f.used?.size) out.push(await f.pdfParts(deflate));
+  }
+  return out;
 }
 
 export async function plotPdf(doc, o) {
   const pg = await pageContent(doc, o);
-  return { bytes: buildPdf([pg], o.title?.drawing || 'VoltCAD'), scaleText: pg.scaleText };
+  const fonts = await fontParts([o]);
+  return { bytes: buildPdf([pg], o.title?.drawing || 'VoltCAD', fonts.length ? { fonts } : {}), scaleText: pg.scaleText };
 }
 
 /** Ü4.3 / Ü4.5 (u4-plot): tek sayfa + çözülmemiş içerik akışı (SVG önizleme / OS yazdırma için; src/plot/svg.js) */
@@ -320,7 +451,9 @@ export async function plotPage(doc, o) { return pageContent(doc, { ...o, keepCon
 
 /** Çok sayfalı PDF (PUBLISH): pages = [{doc, opts}] ; pdfOpts: buildPdf seçenekleri (outline) */
 export async function plotPdfMulti(pages, title = 'VoltCAD', pdfOpts = {}) {
-  return buildPdf(await plotPages(pages), title, pdfOpts);
+  const pgs = await plotPages(pages);
+  const fonts = await fontParts(pages.map((p) => p.opts));
+  return buildPdf(pgs, title, fonts.length ? { ...pdfOpts, fonts: [...(pdfOpts.fonts || []), ...fonts] } : pdfOpts);
 }
 /** Çizdirilmiş sayfa nesneleri (buildPdf girdisi) — rapor kitabında rapor sayfalarıyla birleştirmek için */
 export async function plotPages(pages) {
@@ -347,6 +480,12 @@ export async function deflate(bytes) {
 
 /** PDF metin dizgisi (UTF-16BE, BOM'lu onaltılık) — yer imi başlığı */
 const pdfUtf16 = (s) => `<FEFF${[...String(s ?? '')].flatMap((c) => { const u = c.codePointAt(0); return u > 0xffff ? [0xd800 + ((u - 0x10000) >> 10), 0xdc00 + ((u - 0x10000) & 0x3ff)] : [u]; }).map((u) => u.toString(16).padStart(4, '0')).join('').toUpperCase()}>`;
+/** PDF tarih dizgisi (ISO 32000-1 §7.9.4): (D:YYYYMMDDHHmmSS+HH'mm') — yerel saat dilimiyle */
+export function pdfDate(d) {
+  const p = (v) => String(v).padStart(2, '0');
+  const tz = -d.getTimezoneOffset(), sg = tz >= 0 ? '+' : '-', a = Math.abs(tz);
+  return `(D:${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}${sg}${p(Math.floor(a / 60))}'${p(a % 60)}')`;
+}
 /** URI dizgisi: ASCII dışı yüzde kodlanır; ( ) \ kaçışlanır */
 const pdfAscii = (s) => `(${String(s ?? '').replace(/[^\x20-\x7e]/g, (c) => encodeURIComponent(c)).replace(/[()\\]/g, (c) => '\\' + c)})`;
 
@@ -362,6 +501,14 @@ const pdfAscii = (s) => `(${String(s ?? '').replace(/[^\x20-\x7e]/g, (c) => enco
  *       İçerik akışı görüntüyü "/<name> Do" ile çizer. pages[i].dingbats: /F4 ZapfDingbats kaynağı eklenir (textOps ding).
  *   Görüntü ve /F4 yoksa çıktı eskisiyle aynıdır.
  *   pages[i].extGState: '/Ad << … >>' grafik durumu sözlükleri (sayfa /ExtGState kaynağı; u2-2-ole-onizleme-fix). images[i].gray: DeviceGray, 1 bileşen.
+ * Ü4.6 PUBLISH:
+ *   pages[i].ocgs  = [{res, key, name, group}]  → PDF katmanları (ISO 32000-1 §8.11 isteğe bağlı içerik; PDF 1.5). Aynı key
+ *       bütün sayfalarda tek OCG'dir; katalogda /OCProperties, gruplar (çizim adı) /Order'da etiketli alt dizi olur.
+ *   pages[i].extG  = ['/GA50 << /Type /ExtGState /CA 0.5 /ca 0.5 >>']  → saydamlık grafik durumları
+ *   opts.fonts     = [EmbeddedFont.pdfParts()]   → Type0 / CIDFontType2 (Identity-H) + FontFile2 alt kümesi + ToUnicode;
+ *       her sayfanın /Font sözlüğüne /<res> olarak eklenir.
+ *   opts.meta      = {author, subject, keywords, creator, created: Date}  → belge bilgi sözlüğü
+ *   Bunlar yoksa çıktı eskisiyle aynıdır.
  */
 export function buildPdf(pages, title, opts = {}) {
   const enc = new TextEncoder();
@@ -369,7 +516,8 @@ export function buildPdf(pages, title, opts = {}) {
   const offsets = [];
   let pos = 0;
   const push = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); pos += b.length; };
-  push('%PDF-1.4\n%VoltCAD\n');
+  const anyOc = pages.some((pg) => pg.ocgs?.length);
+  push(anyOc ? '%PDF-1.5\n%VoltCAD\n' : '%PDF-1.4\n%VoltCAD\n');
   const obj = (num, body) => { offsets[num] = pos; push(`${num} 0 obj\n`); if (typeof body === 'function') body(); else push(body); push('\nendobj\n'); };
   // 1 katalog, 2 sayfalar, 3 font F1, 4 bilgi, 5 font F2 (Symbol), 6 font F3 (kalın), 7.. sayfa/içerik çiftleri
   const first = 7;
@@ -392,19 +540,39 @@ export function buildPdf(pages, title, opts = {}) {
   const okImg = (im) => im && /^[A-Za-z][A-Za-z0-9]{0,15}$/.test(String(im.name)) && im.w > 0 && im.h > 0 && im.data?.length;
   const imgs = pages.map((pg) => (Array.isArray(pg.images) ? pg.images.filter(okImg) : []).map((im) => ({ im, num: next++, smask: im.alpha?.data?.length ? next++ : 0 })));
   const dingNum = pages.some((pg) => pg.dingbats) ? next++ : 0;
+  // Ü4.6: OCG'ler (key → nesne no), gömülü fontlar (5 nesne: Type0, CIDFont, tanımlayıcı, FontFile2, ToUnicode)
+  const ocNum = new Map(), ocList = [];
+  for (const pg of pages) for (const g of pg.ocgs || []) if (g?.key != null && !ocNum.has(g.key)) { ocNum.set(g.key, next++); ocList.push(g); }
+  const fonts = (Array.isArray(opts.fonts) ? opts.fonts : []).filter((f) => f && /^[A-Za-z][A-Za-z0-9]{0,15}$/.test(String(f.res)) && f.fontFile?.data?.length)
+    .map((f) => ({ f, num: next, cid: next + 1, fd: next + 2, ff: next + 3, tu: next + 4, _: (next += 5) }));
   const visible = (nodes) => nodes.reduce((c, x) => c + 1 + (x.o.open !== false ? visible(x.kids) : 0), 0);
-  obj(1, `<< /Type /Catalog /Pages 2 0 R${olRoot ? ` /Outlines ${olRoot} 0 R /PageMode /UseOutlines` : ''} >>`);
+  let ocProps = '';
+  if (ocList.length) {
+    const ref = (g) => `${ocNum.get(g.key)} 0 R`;
+    const groups = [...new Set(ocList.map((g) => g.group || ''))];
+    const order = groups.length > 1 || groups[0]
+      ? groups.map((gr) => `[${pdfUtf16(gr)} ${ocList.filter((g) => (g.group || '') === gr).map(ref).join(' ')}]`).join(' ')
+      : ocList.map(ref).join(' ');
+    ocProps = ` /OCProperties << /OCGs [${ocList.map(ref).join(' ')}] /D << /Name ${pdfUtf16('VoltCAD')} /BaseState /ON /Order [${order}] /ListMode /AllPages >> >>`;
+  }
+  obj(1, `<< /Type /Catalog /Pages 2 0 R${olRoot ? ` /Outlines ${olRoot} 0 R /PageMode /UseOutlines` : ocList.length ? ' /PageMode /UseOC' : ''}${ocProps} >>`);
   obj(2, `<< /Type /Pages /Kids [${kids}] /Count ${pages.length} >>`);
   obj(3, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [208 /Gbreve 221 /Idotaccent 222 /Scedilla 240 /gbreve 253 /dotlessi 254 /scedilla] >> >>');
-  obj(4, `<< /Title <FEFF${[...title].map((c) => c.charCodeAt(0).toString(16).padStart(4, '0')).join('').toUpperCase()}> /Creator (VoltCAD) /Producer (VoltCAD) >>`);
+  const m = opts.meta && typeof opts.meta === 'object' ? opts.meta : null;
+  const metaStr = m ? ['author', 'subject', 'keywords'].filter((k) => m[k]).map((k) => ` /${k[0].toUpperCase() + k.slice(1)} ${pdfUtf16(String(m[k]).slice(0, 1000))}`).join('')
+    + (m.created instanceof Date && Number.isFinite(+m.created) ? ` /CreationDate ${pdfDate(m.created)} /ModDate ${pdfDate(m.created)}` : '') : '';
+  obj(4, `<< /Title <FEFF${[...title].map((c) => c.charCodeAt(0).toString(16).padStart(4, '0')).join('').toUpperCase()}>${metaStr} /Creator ${m?.creator ? pdfUtf16(String(m.creator).slice(0, 200)) : '(VoltCAD)'} /Producer (VoltCAD) >>`);
   obj(5, '<< /Type /Font /Subtype /Type1 /BaseFont /Symbol >>');
   obj(6, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [208 /Gbreve 221 /Idotaccent 222 /Scedilla 240 /gbreve 253 /dotlessi 254 /scedilla] >> >>');
   pages.forEach((pg, i) => {
     const pn = first + i * 2, cn = pn + 1;
     const an = annots[i].length ? ` /Annots [${annots[i].map((a) => `${a.num} 0 R`).join(' ')}]` : '';
     const xo = imgs[i].length ? ` /XObject << ${imgs[i].map((x) => `/${x.im.name} ${x.num} 0 R`).join(' ')} >>` : '';
-    const f4 = pg.dingbats && dingNum ? ` /F4 ${dingNum} 0 R` : '';
-    obj(pn, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(pg.W)} ${n(pg.H)}] /Resources << /Font << /F1 3 0 R /F2 5 0 R /F3 6 0 R${f4} >>${pg.shadings?.length ? ` /Shading << ${pg.shadings.join(' ')} >>` : ''}${xo}${pg.extGState ? ` /ExtGState << ${pg.extGState} >>` : ''} >> /Contents ${cn} 0 R${an} >>`);
+    const f4 = (pg.dingbats && dingNum ? ` /F4 ${dingNum} 0 R` : '') + fonts.map((x) => ` /${x.f.res} ${x.num} 0 R`).join('');
+    const props = pg.ocgs?.length ? ` /Properties << ${pg.ocgs.filter((g) => ocNum.has(g.key)).map((g) => `/${g.res} ${ocNum.get(g.key)} 0 R`).join(' ')} >>` : '';
+    const gsd = [...(pg.extG || []), ...(pg.extGState ? [pg.extGState] : [])];
+    const gs = gsd.length ? ` /ExtGState << ${gsd.join(' ')} >>` : '';
+    obj(pn, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(pg.W)} ${n(pg.H)}] /Resources << /Font << /F1 3 0 R /F2 5 0 R /F3 6 0 R${f4} >>${pg.shadings?.length ? ` /Shading << ${pg.shadings.join(' ')} >>` : ''}${xo}${props}${gs} >> /Contents ${cn} 0 R${an} >>`);
     obj(cn, () => { push(`<< /Length ${pg.stream.data.length} ${pg.stream.filter}>>\nstream\n`); push(pg.stream.data); push('\nendstream'); });
   });
   for (const list of annots) for (const { num, l } of list) {
@@ -428,6 +596,14 @@ export function buildPdf(pages, title, opts = {}) {
     if (smask) obj(smask, () => { push(`<< /Type /XObject /Subtype /Image /Width ${im.w | 0} /Height ${im.h | 0} /ColorSpace /DeviceGray /BitsPerComponent 8 /Length ${im.alpha.data.length} ${String(im.alpha.filter || '')}>>\nstream\n`); push(im.alpha.data); push('\nendstream'); });
   }
   if (dingNum) obj(dingNum, '<< /Type /Font /Subtype /Type1 /BaseFont /ZapfDingbats >>');
+  for (const g of ocList) obj(ocNum.get(g.key), `<< /Type /OCG /Name ${pdfUtf16(g.group ? `${g.group} / ${g.name}` : g.name)} /Usage << /View << /ViewState /ON >> /Print << /PrintState /ON >> >> >>`);
+  for (const { f, num, cid, fd, ff, tu } of fonts) {
+    obj(num, `<< /Type /Font /Subtype /Type0 /BaseFont /${f.baseFont} /Encoding /Identity-H /DescendantFonts [${cid} 0 R] /ToUnicode ${tu} 0 R >>`);
+    obj(cid, `<< /Type /Font /Subtype /CIDFontType2 /BaseFont /${f.baseFont} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor ${fd} 0 R /DW 1000 /W ${f.widths} /CIDToGIDMap /Identity >>`);
+    obj(fd, `<< /Type /FontDescriptor ${f.descriptor} /FontFile2 ${ff} 0 R >>`);
+    obj(ff, () => { push(`<< /Length ${f.fontFile.data.length} /Length1 ${f.fontFile.length1 | 0} ${f.fontFile.filter || ''}>>\nstream\n`); push(f.fontFile.data); push('\nendstream'); });
+    obj(tu, () => { push(`<< /Length ${f.toUnicode.data.length} ${f.toUnicode.filter || ''}>>\nstream\n`); push(f.toUnicode.data); push('\nendstream'); });
+  }
   const total = next;
   const xref = pos;
   let x = `xref\n0 ${total}\n0000000000 65535 f \n`;

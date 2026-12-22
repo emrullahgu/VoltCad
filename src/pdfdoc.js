@@ -1,6 +1,6 @@
 // Basit belge (rapor) PDF düzen motoru: A4 sayfalar, başlık, paragraf (satır kaydırma), sayfa bölünmeli tablo,
 // üst/alt bilgi ve "Sayfa n / N". Ölçüler mm; yazı boyutu pt. Yazı tipleri: Helvetica / Helvetica-Bold / Symbol.
-import { textOps, buildPdf, deflate, DING } from './pdf.js';
+import { textOps, buildPdf, deflate, DING, pdfImageRecord } from './pdf.js';
 import { tOut } from './i18n.js';
 
 const PT = 72 / 25.4;
@@ -204,22 +204,8 @@ export class PdfDoc {
   }
 }
 
-/** PdfDoc.image girdisi → buildPdf görüntü kaydı (RGB / RGBA → Flate; JPEG olduğu gibi) */
-async function pdfImage(name, img) {
-  if (img.jpeg?.length) return { name, w: img.w, h: img.h, data: img.jpeg, filter: 'DCT' };
-  const n0 = img.w * img.h;
-  let rgb = img.rgb, a = null;
-  if (!rgb) {
-    rgb = new Uint8Array(n0 * 3); a = new Uint8Array(n0);
-    let opaque = true;
-    for (let i = 0; i < n0; i++) { rgb[i * 3] = img.rgba[i * 4]; rgb[i * 3 + 1] = img.rgba[i * 4 + 1]; rgb[i * 3 + 2] = img.rgba[i * 4 + 2]; a[i] = img.rgba[i * 4 + 3]; if (a[i] !== 255) opaque = false; }
-    if (opaque) a = null;
-  }
-  const z = await deflate(rgb);
-  const out = { name, w: img.w, h: img.h, data: z.data, filter: z.filter };
-  if (a) { const za = await deflate(a); out.alpha = { data: za.data, filter: za.filter }; }
-  return out;
-}
+/** PdfDoc.image girdisi → buildPdf görüntü kaydı (RGB / RGBA → Flate; JPEG olduğu gibi) — ortak kod: pdf.js pdfImageRecord */
+const pdfImage = (name, img) => pdfImageRecord(name, img);
 
 /** Düz yer imi listesi ({title, level, page, y mm}) → iç içe ana hat ({title, page, y pt, children}) */
 export function outlineTree(marks, pageOffset = 0) {

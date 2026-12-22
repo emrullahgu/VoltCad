@@ -799,3 +799,17 @@ export function plotStyleTables() { return registry.plotStyleTables.slice(); }
 export function setPlotStyleProvider(fn, names) { registry.plotStyleFor = typeof fn === 'function' ? fn : null; registry.plotStyleNames = typeof names === 'function' ? names : null; }
 //   plotStyleNames() → sağlayıcının tablo adları (PLOT penceresinin listesi)
 export function plotStyleNames() { try { return registry.plotStyleNames ? registry.plotStyleNames() : []; } catch { return []; } }
+// --- Ürünleşme Ü4.6: PUBLISH / PDF çıktı kancaları ---
+// PDF çıktısında raster ve özel ilkel türleri (src/pdf.js pageContent; docs/features/publish.md).
+//   registerPdfImageResolver(async (src, prim) => {w, h, rgb|rgba|jpeg} | null)   'img' ilkelinin kaynağını piksele çevirir
+//       (ör. OLE2FRAME önizleme bitmap'i, harici IMAGE dosyası). Sırayla denenir; ilk dolu sonuç kullanılır.
+//   registerPdfPrimEmitter(type, (prim, {X, Y, k, PT, n, color, mono}) => 'PDF işleçleri' | '')   eklentinin ilkel türü
+//       (prim.t === type) için içerik akışı parçası; X/Y çizim → pt dönüşümü.
+//   registerPublishSource({id, label, sheets(host) → [{key, label, doc, layout|null, group}]})  PUBLISH sayfa listesine ek kaynak
+//       (ör. çoklu çizim sekmesi geldiğinde açık diğer çizimler). src/ext/publish.js okur.
+registry.pdfImageResolvers = [];
+registry.pdfPrimEmitters = {};
+registry.publishSources = [];
+export function registerPdfImageResolver(fn) { if (typeof fn === 'function') registry.pdfImageResolvers.push(fn); }
+export function registerPdfPrimEmitter(type, fn) { if (type && typeof fn === 'function') registry.pdfPrimEmitters[String(type)] = fn; }
+export function registerPublishSource(src) { if (src && typeof src.sheets === 'function') registry.publishSources.push(src); }

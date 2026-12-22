@@ -51,14 +51,16 @@ wrapRegionTess();
 registerInit(() => wrapRegionTess());
 
 // DWG: işçide (perfworker) eklentisiz hazırlanan plan ilkelleri ACIS katılarında boştur → yükleme sonunda yeniden kurulur
-registerLoadHook((db, doc) => {
+registerLoadHook((db, doc) => rebuildAcisPrims(doc));
+/** ACIS katılarının / çokgen ağlarının boş plan ilkellerini kurar (yalnız doc'a dokunur; PUBLISH ek çizimleri de kullanır) */
+export function rebuildAcisPrims(doc) {
   wrapRegionTess();
   if (!doc?.items) return;
   for (const it of doc.items.values()) {
     const e = it.e;
     if ((isAcisEntity(e) || isPolyMeshEntity(e)) && !(it.prims && it.prims.length)) { try { doc._build(it); } catch { /* çizilemedi */ } }
   }
-});
+}
 
 // ---------------------------------------------------------------- rapor
 const FIELDS = [

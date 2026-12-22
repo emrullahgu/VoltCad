@@ -84,7 +84,10 @@ test('scanCommands: src/ext kayıtları + çekirdek komut tablosu + app.lispComm
   // 3 harften kısa takma adlar alınmaz (PE iletkeni, TR … düz metinde geçer); ESC komut değil
   for (const n of ['L', 'TR', 'CO', 'PE', 'ESC']) assert.ok(!cmds.has(n), n);
   // src/main.js app.lispCommand
-  for (const n of ['PUBLISH', 'APPLOAD', 'PDFIMPORT']) assert.equal(cmds.get(n), 'main', n);
+  for (const n of ['APPLOAD', 'PDFIMPORT']) assert.equal(cmds.get(n), 'main', n);
+  // Ü4.6: PUBLISH artık src/ext/publish.js diyaloğu (eklenti takma adı app.lispCommand'dan önce çözülür)
+  assert.equal(cmds.get('PUBLISH'), 'publish');
+  assert.equal(cmds.get('YAYINLA'), 'publish');
 });
 
 function writeFixture(dir, { order = 'ab' } = {}) {

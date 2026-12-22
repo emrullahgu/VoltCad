@@ -102,6 +102,7 @@ Aşağıdaki modüller `src/ext/*.js` eklentileri olarak otomatik yüklenir (kay
 | Dinamik giriş: imleç yanında istem, X/Y ve uzunluk/açı alanları, Tab kilidi, göreli ikinci nokta (`#` mutlak), `<45` açı geçersiz kılma, ↓ seçenek listesi (Ü1.5) | F12, `DYNMODE`, `DYNPROMPT`, `DYNPICOORDS`, `DYNPIFORMAT` | [dynamic-input](docs/features/dynamic-input.md) |
 | acad.pgp takma ad tablosu (≈ 340 AutoCAD varsayılanı), ALIASEDIT, önekler (`_` `.` `-`), şeffaf komutlar (`'Z`, `'CAL`, `'LA`), ZOOM seçenekleri, -LAYER, UNITS, dosya komutları (Ü1.3) | `ALIASEDIT`, `REINIT`, `LA`, `-LA`, `PR`, `Z`, `-P`, `CAL`, `QC`, `UN`, `OPEN`, `QSAVE`, `SAVEAS`, `CLOSE`, `UNDEFINE` | [pgp](docs/features/pgp.md) |
 | Çizim stili tabloları: CTB/STB okuma-yazma, PDF çıktısında uygulama, tablo editörü, varsayılan tablolar (Ü4.4) | `STYLESMANAGER` / `CTB` | [plotstyles](docs/features/plotstyles.md) |
+| Yayınlama (PUBLISH, Ü4.6): sayfa listesi (paftalar, Model, eklenen DWG/DXF çizimleri), sayfa başına kâğıt / yön / ölçek, sıra, tek PDF ya da ayrı PDF'ler (ZIP), PDF katmanları (OCG), saydamlık, IMAGE çıktısı, Unicode yazı tipi gömme (TTF alt küme), yer imleri, PDF üst bilgisi, DSD listesi | `PUBLISH` / `YAYINLA` | [publish](docs/features/publish.md) |
 
 ## Dalga 2 modülleri
 
