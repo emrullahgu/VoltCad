@@ -7,6 +7,7 @@ export const INPLACE_MSG_TEMPLATES = [
   // plan.js
   N_('yeni çizgide desteklenmeyen özellik: {key}'),
   N_('yeni çizginin katmanı DWG\'de yok: {layer}'),
+  N_('yeni çizgi DWG\'deki bir nesneden geliyor ve o nesnede yerinde yazılamayan özellik var: {list}'),
   N_('{type} {h} değişti (yerinde yalnız LINE uç noktaları değiştirilebilir)'),
   N_('yeni {type} (yerinde yalnız LINE eklenebilir)'),
   N_('{type} {h} silindi (bu türün yerinde silinmesi desteklenmiyor)'),

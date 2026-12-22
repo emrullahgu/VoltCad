@@ -13,6 +13,7 @@
 // Saf modül (DOM yok). Testler: tests/dwg-inplace-prod.test.js, tests/dwg-inplace-fix.test.js
 import { normHandle } from '../../dxfident.js';
 import { registry as EXT } from '../../ext-api.js';
+import { RAW_KEY } from './source.js';
 import { N_, interpolate } from '../../i18n.js';
 
 export const PLAN_VERSION = 2;
@@ -142,12 +143,15 @@ const pt = (p) => ({ x: +p.x, y: +p.y, z: +(p.z || 0) });
 
 /** Yeni LINE yerinde eklenebilir mi → {ok, op?, reason?} */
 function newLineOp(e, snap, doc) {
+  // DWG kaydında yerinde yazıcının üretemediği özellik olan varlığın kopyası / geri alınan silinmişi (audit.js damgası)
+  if (e[RAW_KEY]) return { ok: false, reason: interpolate(N_('yeni çizgi DWG\'deki bir nesneden geliyor ve o nesnede yerinde yazılamayan özellik var: {list}'), { list: e[RAW_KEY] }) };
   for (const k of Object.keys(e)) if (!NEW_LINE_OK.has(k) && e[k] != null && !TRANSIENT.has(k)) return { ok: false, reason: interpolate(N_('yeni çizgide desteklenmeyen özellik: {key}'), { key: k }) };
   const layer = snap.layers.get(up(e.layer || '0'));
   if (!layer) return { ok: false, reason: interpolate(N_('yeni çizginin katmanı DWG\'de yok: {layer}'), { layer: e.layer }) };
   const ci = e.colorIndex == null ? 256 : e.colorIndex;
   if (!(Number.isInteger(ci) && ci >= 0 && ci <= 256)) return { ok: false, reason: N_('yeni çizgide gerçek renk / renk kitabı') };
-  if ((e.color != null && e.color !== -1 && e.colorIndex == null) || (e.colorName && String(e.colorName).trim())) return { ok: false, reason: N_('yeni çizgide gerçek renk / renk kitabı') };
+  // gerçek renkli DWG varlığında LibreDWG hem color (RGB) hem sıradan bir colorIndex verir: RGB varsa indeks yeterli değildir
+  if ((e.color != null && e.color !== -1) || (e.colorName && String(e.colorName).trim())) return { ok: false, reason: N_('yeni çizgide gerçek renk / renk kitabı') };
   if (e.lineType && !/^(BYLAYER)?$/i.test(String(e.lineType).trim())) return { ok: false, reason: N_('yeni çizgide çizgi tipi (yalnız ByLayer desteklenir)') };
   if (e.lineweight != null && ![29, -1].includes(e.lineweight)) return { ok: false, reason: N_('yeni çizgide çizgi kalınlığı (yalnız ByLayer desteklenir)') };
   if (e.lineTypeScale != null && e.lineTypeScale !== 1) return { ok: false, reason: N_('yeni çizgide çizgi tipi ölçeği') };

@@ -94,6 +94,7 @@ export function verifyWithLibredwg(lib, srcBytes, outBytes, expect, { srcSnap = 
     const name = ref.layers.get(hx(a.layer || 0));
     if (name == null || e.layer !== name) P(N_('Eklenen {h} beklenen katmanda değil: {got} (beklenen {exp})'), { h: hx(a.h), got: e.layer ?? '?', exp: name ?? '?' });
     if (e.colorIndex !== (a.color ?? 256)) P(N_('Eklenen {h} beklenen renkte değil: {got} (beklenen {exp})'), { h: hx(a.h), got: e.colorIndex ?? '?', exp: a.color ?? 256 });
+    if (e.color != null || (e.colorName && String(e.colorName).trim())) P(N_('Eklenen {h} beklenen renkte değil: {got} (beklenen {exp})'), { h: hx(a.h), got: e.color != null ? '#' + (e.color >>> 0).toString(16).padStart(6, '0') : e.colorName, exp: a.color ?? 256 });
   }
   const rest = (e) => entKey({ ...e, startPoint: undefined, endPoint: undefined });
   for (const m of modified) { const a = ref.ents.get(hx(m.h)), b = got.ents.get(hx(m.h)); if (a && b && rest(a) !== rest(b)) P(N_('Değiştirilen {h} varlığının uç noktaları dışındaki verisi de değişti'), { h: hx(m.h) }); }

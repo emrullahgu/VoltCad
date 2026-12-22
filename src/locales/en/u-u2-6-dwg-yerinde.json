@@ -53,6 +53,7 @@
   "Kap denetimi tutmadı; yerinde yazım iptal edildi": "The container check did not pass; the in-place write was cancelled",
   "LibreDWG yeniden okuması beklenenle uyuşmadı; yerinde yazım iptal edildi": "Re-reading with LibreDWG did not match the expected result; the in-place write was cancelled",
   "yeni çizgide desteklenmeyen özellik: {key}": "unsupported property on a new line: {key}",
+  "yeni çizgi DWG'deki bir nesneden geliyor ve o nesnede yerinde yazılamayan özellik var: {list}": "the new line comes from an object in the DWG that has properties in-place save cannot write: {list}",
   "yeni çizginin katmanı DWG'de yok: {layer}": "the new line's layer does not exist in the DWG: {layer}",
   "yeni çizgide gerçek renk / renk kitabı": "true colour / colour book on a new line",
   "yeni çizgide çizgi tipi (yalnız ByLayer desteklenir)": "linetype on a new line (only ByLayer is supported)",

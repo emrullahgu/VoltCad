@@ -4,6 +4,9 @@
 
 import { N_, interpolate } from '../../i18n.js';
 
+/** Damga alanı (audit.js): DWG kaydında yerinde yazıcının üretemediği özellik bulunan varlık; değer: özellik adları */
+export const RAW_KEY = '_dwgRaw';
+
 /** Sürüm etiketleri */
 export const VERSION_LABELS = { AC1012: 'R13', AC1014: 'R14', AC1015: 'R2000', AC1018: 'R2004', AC1021: 'R2007', AC1024: 'R2010', AC1027: 'R2013', AC1032: 'R2018' };
 /** Yerinde kayıt desteklenen sürümler (üretim) */
