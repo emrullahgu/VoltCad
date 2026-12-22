@@ -344,6 +344,7 @@ const STATIC_IPC = [
   ['secrets.cjs', () => require('./ipc/secrets.cjs')],
   ['savesafe.cjs', () => require('./ipc/savesafe.cjs')],
   ['plot.cjs', () => require('./ipc/plot.cjs')], // Ü4.3 u4-plot: vektörel yazdırma
+  ['cmdlog.cjs', () => require('./ipc/cmdlog.cjs')], // Ü1.4: LOGFILEON komut günlüğü
 ];
 for (const [file, load] of STATIC_IPC) {
   try {

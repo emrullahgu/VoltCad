@@ -31,8 +31,8 @@ Var olan türler de AutoCAD benzeri işaret ve küçük bir ipucu etiketiyle (so
 - **Sistem değişkenleri:** `APERTURE` (1–50 piksel, varsayılan 10; yakalama toleransı), `APBOX` (0/1), `AUTOSNAP` 1 işaret, 2 ipucu, 4 mıknatıs bitleri artık gerçekten çalışır (8 polar, 16 OTRACK eskisi gibi). Mıknatıs kapalıyken imleç yerinde kalır, tıklama yine yakalanan noktayı verir.
 
 ### Sürekli yakalama ve ayarlar
-- **F3** ve üst çubuktaki **OSNAP** düğmesi eskisi gibi yakalamayı açıp kapatır.
-- **OSNAP** düğmesine sağ tık, `OSNAP` / `OS` / `DSETTINGS` / `DS` / `SE` / `DDOSNAP` / `NESNEYAKALAMA` / `YAKALAMA` komutu veya **Araçlar ▾ → Nesne yakalama ayarları** pencereyi açar. Pencerede her tür için onay kutusu (işaretiyle birlikte), "Tümünü seç / Tümünü temizle / Varsayılan" düğmeleri ve OSNAP aç/kapa kutusu vardır.
+- **F3** ve durum çubuğundaki **OSNAP** düğmesi eskisi gibi yakalamayı açıp kapatır.
+- **OSNAP** düğmesine sağ tık yakalama türlerinin listesini açar (işaretliler açık; tıklamak türü açar/kapatır, listenin sonunda **Nesne yakalama ayarları…**; Ü1.9, bkz. [context-menus](context-menus.md)). `OSNAP` / `OS` / `DSETTINGS` / `DS` / `SE` / `DDOSNAP` / `NESNEYAKALAMA` / `YAKALAMA` komutu veya **Araçlar ▾ → Nesne yakalama ayarları** pencereyi açar. Pencerede her tür için onay kutusu (işaretiyle birlikte), "Tümünü seç / Tümünü temizle / Varsayılan" düğmeleri ve OSNAP aç/kapa kutusu vardır.
 - `-OSNAP` (`-OS`, `-YAKALAMA`): komut satırından tür listesi, örneğin `END,MID,INT,PER` ya da `NONE` (kapatır).
 - Varsayılan sürekli türler AutoCAD ile aynıdır: uç, merkez, kesişim, uzantı (OSMODE 4133). Seçim tarayıcıda (`voltcad.osnap`) saklanır; kayıtlı seçimi olan kullanıcının seçimi korunur.
 - LISP `(getvar "OSMODE")` gerçek maskeyi döndürür, F3 kapalıyken 16384 biti eklenir; `(setvar "OSMODE" n)` maskeyi ve aç/kapa durumunu ayarlar. Betikte `OSNAP END,MID,PER` sürekli türleri ayarlar.
