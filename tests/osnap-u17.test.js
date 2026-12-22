@@ -464,8 +464,8 @@ test('TT yalnız sonraki nokta için geçerlidir; OTRACK edinimi TT noktasını 
   assert.equal(ed.tracks.some((q) => q.tmp), false, 'TT kullanıldıktan sonra silinir');
   ed.updateCursor(13, 70);
   assert.equal(ed.cursor[0], 13, 'sonraki noktada eski TT hizası yok'); assert.equal(ed.trackHit, null);
-  // OTRACK açıkken 5'ten fazla edinim TT'yi düşürmez
-  ed.tracks = [{ k: 'tt', x: 1, y: 1, tmp: true }, ...[0, 1, 2, 3, 4].map((i) => ({ k: `p${i}`, x: i, y: i }))];
+  // OTRACK açıkken 7'den fazla edinim (Ü1.8: AutoCAD sınırı yedi) TT'yi düşürmez
+  ed.tracks = [{ k: 'tt', x: 1, y: 1, tmp: true }, ...[0, 1, 2, 3, 4, 5, 6].map((i) => ({ k: `p${i}`, x: i, y: i }))];
   const doc = new CadDocument(); doc.addEntities('x', [{ type: 'POINT', layer: '0', position: { x: 50, y: 50 } }]);
   const { ed: e2 } = mkEditor(doc);
   e2.tool = pointTool([]); e2.otrack = true; e2.snapFilter = (k) => k === 'node';
@@ -474,7 +474,8 @@ test('TT yalnız sonraki nokta için geçerlidir; OTRACK edinimi TT noktasını 
   e2.updateCursor(50.2, 50.1);
   assert.ok(e2.tracks.some((q) => q.tmp), 'TT korunur');
   assert.ok(e2.tracks.some((q) => q.x === 50 && q.y === 50), 'yeni edinim eklendi');
-  assert.equal(e2.tracks.filter((q) => !q.tmp).length, 5);
+  assert.equal(e2.tracks.filter((q) => !q.tmp).length, 7);
+  assert.equal(e2.tracks.some((q) => q.k === 'p0'), false, 'en eski edinim düşer');
 });
 
 test('Tab ile seçilen aday fare açıklık içinde oynayınca değişmez', () => {

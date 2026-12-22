@@ -19,6 +19,12 @@ export const GRID_MAJOR = 5;   // GRIDMAJOR varsayılanı
 const TAU = Math.PI * 2, D2R = Math.PI / 180, EPS = 1e-9;
 
 export const normAng = (a) => { const r = a % TAU; return r < 0 ? r + TAU : r; };
+/** Birim yön; eksen doğrultularında tam 0/±1 (iz yolundaki x/y kayan nokta artığı taşımasın: 10, 10.000000000000002 değil) */
+export function dir(a) {
+  let c = Math.cos(a), s = Math.sin(a);
+  if (Math.abs(c) < 1e-12) { c = 0; s = s > 0 ? 1 : -1; } else if (Math.abs(s) < 1e-12) { s = 0; c = c > 0 ? 1 : -1; }
+  return [c, s];
+}
 const num = (s) => Number(String(s).trim().replace(',', '.'));
 
 /**
@@ -59,7 +65,7 @@ export function polarTrack(base, p, angles, tol) {
   if (Math.hypot(dx, dy) < EPS) return null;
   let best = null;
   for (const a of angles) {
-    const ux = Math.cos(a), uy = Math.sin(a), d = dx * ux + dy * uy;
+    const [ux, uy] = dir(a), d = dx * ux + dy * uy;
     if (d <= 0) continue;
     const perp = Math.abs(dx * uy - dy * ux);
     if (perp <= tol && (!best || perp < best.perp)) best = { a, d, perp, x: base[0] + d * ux, y: base[1] + d * uy };
@@ -114,12 +120,16 @@ export const polarRays = (base, angles) => (base ? angles.map((a) => ({ o: [base
 
 /** İki doğrunun (o + t·u) kesişimi; paralelse null. Dönüş: {x, y, t1, t2} */
 export function lineX(l1, l2) {
-  const u1 = [Math.cos(l1.a), Math.sin(l1.a)], u2 = [Math.cos(l2.a), Math.sin(l2.a)];
+  const u1 = dir(l1.a), u2 = dir(l2.a);
   const den = u1[0] * u2[1] - u1[1] * u2[0];
   if (Math.abs(den) < 1e-9) return null;
   const dx = l2.o[0] - l1.o[0], dy = l2.o[1] - l1.o[1];
   const t1 = (dx * u2[1] - dy * u2[0]) / den, t2 = (dx * u1[1] - dy * u1[0]) / den;
-  return { x: l1.o[0] + t1 * u1[0], y: l1.o[1] + t1 * u1[1], t1, t2 };
+  let x = l1.o[0] + t1 * u1[0], y = l1.o[1] + t1 * u1[1];
+  // eksen doğrultulu yolda koordinat tam kökeninkidir
+  if (u1[0] === 0) x = l1.o[0]; else if (u2[0] === 0) x = l2.o[0];
+  if (u1[1] === 0) y = l1.o[1]; else if (u2[1] === 0) y = l2.o[1];
+  return { x, y, t1, t2 };
 }
 const samePt = (a, b) => Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
 
@@ -133,7 +143,7 @@ const samePt = (a, b) => Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) <
 export function resolveAlignment(p, lines, tol) {
   const near = [];
   for (const l of lines) {
-    const ux = Math.cos(l.a), uy = Math.sin(l.a), dx = p[0] - l.o[0], dy = p[1] - l.o[1];
+    const [ux, uy] = dir(l.a), dx = p[0] - l.o[0], dy = p[1] - l.o[1];
     const t = dx * ux + dy * uy;
     if (l.ray && t <= EPS) continue;
     const perp = Math.abs(dx * uy - dy * ux);
@@ -153,7 +163,7 @@ export function resolveAlignment(p, lines, tol) {
   }
   if (best) return { x: best.X.x, y: best.X.y, kind: 'int', paths: [best.A, best.B], t: [best.X.t1, best.X.t2] };
   near.sort((a, b) => a.perp - b.perp || (a.l.src === 'polar' ? -1 : 1));
-  const n = near[0], ux = Math.cos(n.l.a), uy = Math.sin(n.l.a);
+  const n = near[0], [ux, uy] = dir(n.l.a);
   return { x: n.l.o[0] + n.t * ux, y: n.l.o[1] + n.t * uy, kind: 'path', paths: [n.l], t: [n.t] };
 }
 
@@ -162,8 +172,8 @@ export function resolveAlignment(p, lines, tol) {
  * @returns {number[]}
  */
 export function pointOnPath(l, t, step = 0) {
-  const d = step > 0 ? snapDist(t, step) : t;
-  return [l.o[0] + d * Math.cos(l.a), l.o[1] + d * Math.sin(l.a)];
+  const d = step > 0 ? snapDist(t, step) : t, [ux, uy] = dir(l.a);
+  return [l.o[0] + d * ux, l.o[1] + d * uy];
 }
 
 /**
@@ -171,7 +181,7 @@ export function pointOnPath(l, t, step = 0) {
  * imlecin bulunduğu yöne ölçer.
  */
 export function alongPath(l, cursor, dist) {
-  const ux = Math.cos(l.a), uy = Math.sin(l.a);
+  const [ux, uy] = dir(l.a);
   const t = (cursor[0] - l.o[0]) * ux + (cursor[1] - l.o[1]) * uy;
   const sg = l.ray || t >= 0 ? 1 : -1;
   return [l.o[0] + sg * dist * ux, l.o[1] + sg * dist * uy];
