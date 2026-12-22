@@ -104,9 +104,9 @@ function entryDialog(H, title, rows, note = '') {
     f.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || e.target.tagName === 'INPUT')) { e.preventDefault(); ok(); } });
     const list = H.h('div', { style: 'display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;max-height:60vh;overflow:auto' },
       ...rows.flatMap((r, i) => [H.h('label', { class: 'muted', style: 'font-size:12px' }, r.label), inputs[i]]));
-    f.append(H.h('h2', {}, title), note ? H.h('p', { class: 'muted', style: 'margin:0;font-size:12px' }, note) : null, list,
+    f.append(...[H.h('h2', {}, title), note ? H.h('p', { class: 'muted', style: 'margin:0;font-size:12px' }, note) : null, list,
       H.h('div', { class: 'actions' }, H.h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
-        H.h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Tamam'))));
+        H.h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Tamam')))].filter(Boolean)); // append(null) "null" yazar
     setTimeout(() => inputs[0]?.focus(), 0);
   });
 }
