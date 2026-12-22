@@ -214,6 +214,10 @@ test('pdfOptions: model ve pafta, stil tablosu (yerleşik ve kayıtlı), PDF bay
   assert.equal(PL.layout.clipped, false); assert.equal(PL.layout.N, 1);
   const pgL = await plotPage(PL.doc, PL.opts);
   assert.match(pgL.content, / re W n/); // pencere kırpması
+  // paftada "Tümü": kâğıt belgesi + pencereler (model kapsamı değil); kâğıt alanını en son çiz
+  const ctxL = { layout: { name: 'P1', limits: lim, paperDoc: pd, viewports: L.viewports }, modelDoc: doc, unitMm: 1, layoutUnitMm: 1 };
+  const PE = pdfOptions(doc, normalizePageSetup({ area: 'extents', paperspaceLast: true }), ctxL);
+  assert.equal(PE.doc, pd); assert.ok(PE.opts.layout); assert.equal(PE.opts.paperLast, true); assert.equal(PE.opts.title, null);
 });
 
 test('PDF → SVG: belirteçler, metin kodlaması, kırpma, ters çevirme, güvenlik denetimi', async () => {
