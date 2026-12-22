@@ -105,5 +105,6 @@
   "Kılavuz kaldır — MLEADER seçin": "Remover linha de chamada — Selecione o MLEADER",
   "Yerel MLEADER bulunamadı": "Nenhum MLEADER nativo encontrado",
   "MLEADER hizala (MLEADERALIGN)": "Alinhar MLEADERs (MLEADERALIGN)",
-  "MLEADER topla (MLEADERCOLLECT)": "Agrupar MLEADERs (MLEADERCOLLECT)"
+  "MLEADER topla (MLEADERCOLLECT)": "Agrupar MLEADERs (MLEADERCOLLECT)",
+  "Kılavuz kaldır — Kaldırılacak kılavuzun ucunu seçin <bitir>": "Remover linha de chamada — Selecione a ponta da linha de chamada a remover <concluir>"
 }
