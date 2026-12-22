@@ -696,6 +696,8 @@ function patchCore(doc, P, ctx) {
     if (fi != null) importRec(fi, 'tab');
   };
   const NAME_REFS = { 8: 'LAYER', 6: 'LTYPE', 1001: 'APPID' };
+  const fKids = new Map(); // taze sahip tutamacı → OBJECTS kayıtları (tek geçiş)
+  { const os = sectionOf(F, 'OBJECTS'); if (os) for (let i = os.a + 1; i < os.b; i++) { const o = F.recs[i].own; if (o) { if (!fKids.has(o)) fKids.set(o, []); fKids.get(o).push(i); } } }
   const closure = () => {
     while (queue.length) {
       const fi = queue.pop();
@@ -719,11 +721,7 @@ function patchCore(doc, P, ctx) {
         else if (c === 3 && /^(DIMENSION|LEADER|TOLERANCE|ARC_DIMENSION)$/.test(r.type)) nameRef('DIMSTYLE', F.vl[k]);
         else if (c === 2 && (r.type === 'INSERT' || r.type === 'DIMENSION')) nameRef('BLOCK_RECORD', F.vl[k]);
       }
-      if (!queue.length) { // içe alınan kayıtların sahip olduğu nesneler (uzantı sözlüğü ağacı vb.)
-        const have = new Set([...imported].map((i) => F.recs[i].h).filter(Boolean));
-        const os = sectionOf(F, 'OBJECTS');
-        if (os) for (let i = os.a + 1; i < os.b; i++) { const o = F.recs[i]; if (!imported.has(i) && o.own && have.has(o.own) && !M.has(o.h)) importRec(i, 'obj'); }
-      }
+      for (const i of r.h ? fKids.get(r.h) || [] : []) if (!imported.has(i) && !M.has(F.recs[i].h)) importRec(i, 'obj'); // sahip olduğu nesneler (uzantı sözlüğü ağacı vb.)
     }
   };
   for (const lt of ltNeed) nameRef('LTYPE', lt || 'CONTINUOUS'); // katmana kaynakta olmayan çizgi tipi verildi → LTYPE kaydı eklenir
