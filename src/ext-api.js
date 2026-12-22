@@ -875,6 +875,7 @@ export function registerPackPart(p) {
   if (!p || !p.key || typeof p.build !== 'function') return;
   const i = registry.packParts.findIndex((x) => x.key === p.key);
   if (i >= 0) registry.packParts[i] = p; else registry.packParts.push(p);
+}
 // --- Ürünleşme Ü2.6: DWG yerinde kayıt — kayıt işleyicisi ---
 //   registerSaveHandler(fn)   fn({saveAs, format, doc, app}) → Promise<boolean>; true: kaydı işleyici yaptı (DXF yazılmaz).
 //       src/ext/dwginplace.js kaydeder: DWG'den açılan çizim özgün DWG sürümüyle yerinde kaydedilir; desteklenmezse yedek yazıcı.
