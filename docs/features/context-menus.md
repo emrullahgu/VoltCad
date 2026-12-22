@@ -1,6 +1,6 @@
 # Sağ tık menüleri ve durum çubuğu (AutoCAD SHORTCUTMENU)
 
-Kod: `src/cmdline/ctxmenu.js` (saf: menü içerikleri, sağ tık özelleştirme bitleri) · `src/ext/ctxmenu.js` (menü çizimi, eylemler, `OPTIONS` penceresi) · `src/cmdline/statusbar.js` (saf: düğme sırası, özelleştirme tercihi, OSNAP listesi) · `src/ext/statusbar.js` (durum çubuğu) · `src/cmdkeys.js` (`rightClickAction`) · `src/editor.js` (`rightClick`, süreye bağlı sağ tık) · testler `tests/u1-menu.test.js`. Plan: `docs/arastirma/2026-12-21-urunlesme-plani.md` §3.1, §3.2 ve §8.1 Ü1.9.
+Kod: `src/cmdline/ctxmenu.js` (saf: menü içerikleri, sağ tık özelleştirme bitleri) · `src/ext/ctxmenu.js` (menü çizimi, eylemler, `OPTIONS` penceresi) · `src/cmdline/statusbar.js` (saf: düğme sırası, özelleştirme tercihi, OSNAP listesi) · `src/ext/statusbar.js` (durum çubuğu) · `src/cmdkeys.js` (`rightClickAction`) · `src/editor.js` (`rightClick`, süreye bağlı sağ tık) · testler `tests/u1-menu.test.js`, `tests/u1-menu-dom.test.js`. Plan: `docs/arastirma/2026-12-21-urunlesme-plani.md` §3.1, §3.2 ve §8.1 Ü1.9.
 
 Tuvalde sağ tık AutoCAD'deki gibi çalışır. Ne olacağını **SHORTCUTMENU** belirler. Varsayılan AutoCAD'deki gibi `11`'dir.
 
@@ -14,7 +14,13 @@ Tuvalde sağ tık AutoCAD'deki gibi çalışır. Ne olacağını **SHORTCUTMENU*
 
 Henüz olmayan komutların öğeleri gri görünür: Pano (Ü3.5), Yalıt, Hızlı hesap, Seçileni ekle, Benzerini seç (Ü3.6). Komut eklenince öğe kendiliğinden etkinleşir.
 
+**Tekrarla** komutun adını gösterir (ör. **Tekrarla LINE**, **Tekrarla SNAP**). Boşta ve seçim varken **Son girdiler** yalnız son komutları listeler. İstem yanıtları (K, Kapat), yazı içerikleri ve katman adları listelenmez.
+
 Menüde fare ya da klavye kullanılır: oklar gezinir, sağ ok alt menüyü açar, sol ok kapatır, Enter seçer, Esc kapatır. Esc açık komutu iptal etmez, yalnız menüyü kapatır. Bir harf yazmaya başlamak menüyü kapatır.
+
+Menü açılınca hiçbir öğe seçili değildir. Bu durumda Enter ya da Boşluk menüyü kapatır ve tuş çizime gider: komut sürüyorsa Enter olur, boştaysa son komut tekrarlanır.
+
+Menünün dışına tıklamak menüyü yalnız kapatır. Bu tık çizime ulaşmaz: komut sürüyorsa nokta alınmaz, boştaysa seçim başlamaz.
 
 ### SHORTCUTMENU
 
@@ -49,6 +55,8 @@ Süreye bağlı kipte menü, düğme **SHORTCUTMENUDURATION** (ms, varsayılan 2
 - **POLAR**'a sağ tık: artım açıları ve izleme ayarları. **SNAP**'e sağ tık: PolarSnap / ızgara yakalaması ve ayarlar. **IZGARA** ve **OTRACK**: ayarlar (Ü1.8).
 - **DYN**'e sağ tık: **Dinamik giriş ayarları…**
 
+Dar ve dokunmatik ekranda çubuk sığmazsa yatay kaydırılır. **☰** her zaman sağda görünür. 900 piksel altında seçim sayısı ve dosya adı gizlenir.
+
 ### Henüz yapılmayanlar
 
 - Komut kipinde şeffaf **Kaydır**, **Yakınlaştır** ve **Hızlı hesap** yok (şeffaf komut yığını Ü1.3'te).
@@ -62,6 +70,7 @@ Süreye bağlı kipte menü, düğme **SHORTCUTMENUDURATION** (ms, varsayılan 2
 - `buildCanvasMenu(mode, ctx)` öğe dizisi döner. Öğe: `{id, label, act, items?, disabled?, bold?, kbd?, checked?}` ya da `'-'`. `act` türleri: `run` (komut), `input` (komut satırına yazılmış gibi), `keyword` (`Editor.chooseKeyword`), `fill` (komut satırına önek), `enter`, `cancel`, `ui` (`find`, `properties`, `deselect`, `draworder:front|back`).
 - `ctx.has(cmd)` komutun tanınıp tanınmadığını söyler. Arayüz bunu `resolveCommand` + `isKnownCommand` ile verir; inceleme modunda yalnız izinli komutlar etkindir.
 - `menuContext(H)` (src/ext/ctxmenu.js) bağlamı kurar: son komut, komut satırı geçmişi, geri al/yinele durumu, Ü1.2 yapılandırılmış istemin seçenekleri (`Editor.promptOptions()`); yoksa eski istem metni `parsePromptOptions` ile ayrıştırılır.
-- `showMenu(x, y, items, {onAct, title, above})` alt menülü genel menüdür; eklentiler `app.showMenu` ile kullanabilir. Öğede `run()` varsa o çağrılır. `keep: true` olan onay kutulu öğe menüyü kapatmaz.
+- `showMenu(x, y, items, {onAct, title, above, focus, passKeys})` alt menülü genel menüdür; eklentiler `app.showMenu` ile kullanabilir. Öğede `run()` varsa o çağrılır. `keep: true` olan onay kutulu öğe menüyü kapatmaz. `passKeys: true` (tuval menüsü): odakta öğe yokken Enter/Boşluk menüyü kapatır ve tuşu yutmaz. Menü açıkken `#canvasWrap` içine yapılan `pointerdown` belge yakalama dinleyicisinde durdurulur.
+- `ctx.cmdName(id)` Tekrarla etiketindeki adı verir: `commandDisplayName(id, [COMMANDS, registry.commands])`. İç adın büyük harflisi kayıtlı takma adsa o, değilse 4+ harfli ilk takma ad, o da yoksa ilk takma ad. `recentInputs(mode, history, max, isCmd)` boşta/seçimde `isCmd` (= `ctx.has`) ile süzer.
 - `rmbFromBits(bits)` / `bitsFromRmb(o)` pencere ile SHORTCUTMENU arasında çevirir. 4 ve 8 birlikteyse 4 (her zaman) geçerlidir.
 - Durum çubuğu `[data-toggle]` (main.js) ve `[data-xtoggle]` (eklenti) düğmelerini toplar, `orderStatus` ile dizer. Sonradan üst çubuğa eklenen düğme de çubuğa taşınır. Yeni bir düğmenin özelleştirme listesindeki adı için `STATUS_ITEMS`'a ekleyin; yoksa düğmenin `title` metni kullanılır.
