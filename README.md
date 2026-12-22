@@ -73,6 +73,8 @@ Aşağıdaki modüller `src/ext/*.js` eklentileri olarak otomatik yüklenir (kay
 | Topraklama ağı — IEEE Std 80-2013 adım/dokunma gerilimleri | `TOPRAKAG`, Hesap → IEEE 80 | [earthgrid](docs/features/earthgrid.md) |
 | KIRP/UZAT seçenekleri (kenarlar, çit, kenar modu, geri al, Shift) | `TR`, `EX` | [trimmodes](docs/features/trimmodes.md) |
 | Diziler (ilişkili dikdörtgen, yol boyunca) | `ARRAYRECT`, `ARRAYPATH`, `ARRAYEDIT` | [arrays](docs/features/arrays.md) |
+| Özellikler paleti, hızlı seçim, benzerini seç | `PROPERTIES` / `PR` / Ctrl+1, `QSELECT`, `SELECTSIMILAR`, `MATCHPROP` | [ozellikler](docs/features/ozellikler.md) |
+| Katman araçları: yalıt, kapat, dondur, birleştir, sil, gezgin | `LAYISO`, `LAYUNISO`, `LAYOFF`, `LAYFRZ`, `LAYMCH`, `LAYMRG`, `LAYDEL`, `LAYWALK` | [katman-araclari](docs/features/katman-araclari.md) |
 | Çok işlevli tutamaçlar, Hızlı Özellikler, gruplar | `QPROPS`, `GROUP`, `UNGROUP`, `PICKSTYLE` | [gripsqp](docs/features/gripsqp.md) |
 | Sınır, maske, geometri ölçümü, gelişmiş özellik eşleme | `BO`, `WIPEOUT`, `MEA`, `MA` → `A` | [geomtools](docs/features/geomtools.md) |
 | 3B: yükseklik/kalınlık, EXTRUDE, 3DFACE, görsel stiller, Z kesit, 3B ölçüm | `ELEV`, `EXTRUDE`, `3DFACE`, `VS` | [model3d](docs/features/model3d.md) |

@@ -344,7 +344,7 @@ function qpRender(H, ids, model) {
     switch (f.kind) {
       case 'layer': {
         const s = h('select', { ...common, onchange: (e) => e.target.value && apply(f, e.target.value) });
-        if (vary) s.append(h('option', { value: '', selected: true }, t('*Farklı*')));
+        if (vary) s.append(h('option', { value: '', selected: true }, t('*FARKLI*')));
         for (const n of [...doc.layers.keys()].sort((a, b) => a.localeCompare(b, 'tr', { numeric: true }))) s.append(h('option', { value: n, selected: n === f.value }, n));
         return s;
       }
@@ -352,17 +352,17 @@ function qpRender(H, ids, model) {
         const opts = [...COLOR_OPTS];
         if (!vary && !opts.some(([v]) => v === f.value)) opts.push([f.value, `ACI ${f.value}`]);
         const s = h('select', { ...common, onchange: (e) => e.target.value !== '' && apply(f, +e.target.value) });
-        if (vary) s.append(h('option', { value: '', selected: true }, t('*Farklı*')));
+        if (vary) s.append(h('option', { value: '', selected: true }, t('*FARKLI*')));
         for (const [v, l] of opts) s.append(h('option', { value: String(v), selected: v === f.value }, l));
         s.style.borderLeft = `6px solid ${f.value >= 1 && f.value <= 255 ? ACI[f.value] : 'transparent'}`;
         return s;
       }
-      case 'num': return h('input', { ...common, type: 'number', step: 'any', value: vary ? '' : R(f.value, f.unit === 'deg' ? 4 : 6), placeholder: vary ? t('*Farklı*') : null,
+      case 'num': return h('input', { ...common, type: 'number', step: 'any', value: vary ? '' : R(f.value, f.unit === 'deg' ? 4 : 6), placeholder: vary ? t('*FARKLI*') : null,
         onchange: (e) => { const tl = String(e.target.value).trim(); if (tl !== '') apply(f, parseNum(tl)); } });
-      case 'text': return h('input', { ...common, type: 'text', value: vary ? '' : f.value, placeholder: vary ? t('*Farklı*') : null, onchange: (e) => apply(f, e.target.value) });
-      case 'mtext': { const tl = h('textarea', { ...common, rows: 2, placeholder: vary ? t('*Farklı*') : null, onchange: (e) => apply(f, e.target.value) }); tl.value = vary ? '' : f.value; return tl; }
+      case 'text': return h('input', { ...common, type: 'text', value: vary ? '' : f.value, placeholder: vary ? t('*FARKLI*') : null, onchange: (e) => apply(f, e.target.value) });
+      case 'mtext': { const tl = h('textarea', { ...common, rows: 2, placeholder: vary ? t('*FARKLI*') : null, onchange: (e) => apply(f, e.target.value) }); tl.value = vary ? '' : f.value; return tl; }
       case 'bool': { const c = h('input', { ...common, type: 'checkbox', checked: f.value === true, onchange: (e) => apply(f, e.target.checked) }); c.indeterminate = vary; return c; }
-      default: return h('div', { class: 'ro', 'data-key': f.key }, vary ? t('*Farklı*') : unitTxt(H, f, f.value));
+      default: return h('div', { class: 'ro', 'data-key': f.key }, vary ? t('*FARKLI*') : unitTxt(H, f, f.value));
     }
   };
   const grid = h('div', { class: 'vc-qp-grid' });

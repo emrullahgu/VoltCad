@@ -157,7 +157,7 @@ export function renderPalette(box, force = false) {
   }
   const sel = h('select', { 'data-key': '_type', 'aria-label': t('Nesne türü'), disabled: options.length < 2, onchange: () => { pal.type = options[sel.selectedIndex][0]; pal.vi = 0; redraw(); } }, ...options.map(([k, l]) => h('option', { selected: k === pal.type }, l)));
   const tool = (label, cmd, title) => h('button', { type: 'button', class: 'btn small', title, onclick: () => ed.run(cmd) }, label);
-  box.replaceChildren(h('div', { class: 'layer-tools' }, sel, tool(t('Hızlı seç'), 'QSELECT', t('Hızlı seçim (QSELECT)')), ids.length ? tool(t('Benzer'), 'SELECTSIMILAR', t('Benzerini seç (SELECTSIMILAR)')) : null), ...nodes);
+  box.replaceChildren(h('div', { class: 'layer-tools props-head' }, sel, tool(t('Hızlı seç'), 'QSELECT', t('Hızlı seçim (QSELECT)')), ids.length ? tool(t('Benzer'), 'SELECTSIMILAR', t('Benzerini seç (SELECTSIMILAR)')) : null), ...nodes);
   box.scrollTop = top;
   if (focusKey) { const el = byKey(box, focusKey); el?.focus?.({ preventScroll: true }); el?.select?.(); }
 }

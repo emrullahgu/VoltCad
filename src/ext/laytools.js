@@ -6,7 +6,7 @@
 //   LAYMRG · LAYDEL  katmanları birleştir / sil    LAYWALK            katman gezgini
 //   LAYLOCKFADECTL  kilitli katman soldurması (sistem değişkeni)
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerSysvar, registerInit, getHost, getSysvar, setSysvar } from '../ext-api.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, tc } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
 import { wcmatch } from '../ops.js';
 import { pickMany, pickPreview, hitAt, rawPoint } from '../props/picker.js';
@@ -201,7 +201,7 @@ function askNames(ed, z, o, done) {
   if (h0?.openDlg && !ed.cmdFlags?.dash) {
     const { h } = h0;
     h0.openDlg((f, resolve, close) => {
-      const q = h('input', { type: 'search', placeholder: t('Süz (* ? joker)'), autofocus: true });
+      const q = h('input', { type: 'text', placeholder: t('Süz (* ? joker)'), autofocus: true });
       const list = h('select', { multiple: !!o.multi, size: '14', style: 'width:100%' });
       const fill = () => { const p = q.value.trim(); list.replaceChildren(...sorted(ed.doc).filter((n) => !p || wcmatch(n, /[*?#@~,]/.test(p) ? p : `*${p}*`)).map((n) => { const why = o.blocked?.(n); return h('option', { value: n, disabled: !!why, title: why || null }, n); })); };
       q.addEventListener('input', fill); fill();
@@ -316,10 +316,10 @@ registerAction('laywalk', (ed) => {
   const paint = () => { env(ed).refresh(); };
   const show = () => { for (const x of walkEdits(model, shown, always)) Object.assign(model.layers.get(x.name), x.after); info(); paint(); };
   const list = h('select', { multiple: true, size: '14', style: 'width:100%', 'aria-label': t('Katmanlar') });
-  const q = h('input', { type: 'search', placeholder: t('Süz (* ? joker)') });
+  const q = h('input', { type: 'text', placeholder: t('Süz (* ? joker)') });
   const st = h('div', { class: 'muted' });
   const keep = h('input', { type: 'checkbox', checked: true, style: 'width:auto' });
-  const purge = h('button', { class: 'btn small', type: 'button', onclick: () => purgeEmpty() }, t('Temizle'));
+  const purge = h('button', { class: 'btn small', type: 'button', onclick: () => purgeEmpty() }, tc('katman', 'Temizle'));
   const info = () => {
     const sel = [...shown];
     st.textContent = sel.length === 1 ? tn('{n} nesne', counts.get(sel[0]) || 0) : t('{n} / {m} katman gösteriliyor', { n: new Set([...sel, ...always]).size, m: model.layers.size });

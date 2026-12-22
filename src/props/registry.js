@@ -14,7 +14,7 @@
 // Başka birimler kendi türleri için alan ekler (ölçü, tablo, çoklu kılavuz, görünüm penceresi …):
 //   registerEntityProps('ACAD_TABLE', [alan, …] | (e, c) => [alan, …])  → kaydı silen işlev
 //   aynı key'li alan yerleşik tanımın yerine geçer.
-import { t } from '../i18n.js';
+import { t, tc } from '../i18n.js';
 import { BUILTIN_PATTERNS, patternToDefLines, userDefLines } from '../hatchpat.js';
 import { transformEntity, normalizeOcs } from '../document.js';
 import { translate, cleanMText } from '../geometry.js';
@@ -31,11 +31,11 @@ const deg360 = (a) => { const d = (((a * R2D) % 360) + 360) % 360; return 360 - 
 
 export const CATEGORIES = [
   ['general', t('Genel')], ['v3d', t('3B görselleştirme')], ['text', t('Yazı')], ['pattern', t('Desen')], ['dim', t('Çizgiler, oklar ve metin')],
-  ['geometry', t('Geometri')], ['attr', t('Öznitelikler')], ['custom', t('Özel')], ['misc', t('Diğer')],
+  ['geometry', t('Geometri')], ['attr', t('Öznitelikler')], ['custom', t('Özel')], ['misc', tc('özellik', 'Diğer')],
 ];
 /** Tür adları (qprops.js TYPE_TR'ye ek) */
 const MORE_TYPES = {
-  RAY: t('Işın'), XLINE: t('Yapı çizgisi'), SOLID: t('2B katı'), TRACE: t('İz'), '3DFACE': t('3B yüz'), LEADER: t('Kılavuz'), MULTILEADER: t('Çoklu kılavuz'), MLEADER: t('Çoklu kılavuz'),
+  RAY: t('Işın'), XLINE: t('Yapı çizgisi'), SOLID: t('2B katı'), TRACE: tc('özellik', 'İz'), '3DFACE': t('3B yüz'), LEADER: t('Kılavuz'), MULTILEADER: t('Çoklu kılavuz'), MLEADER: t('Çoklu kılavuz'),
   ACAD_TABLE: t('Tablo'), IMAGE: t('Resim'), WIPEOUT: t('Maske'), ATTDEF: t('Öznitelik tanımı'), MLINE: t('Çoklu çizgi'), REGION: t('Bölge'), '3DSOLID': t('3B katı'), VSOLID: t('3B katı'),
   VIEWPORT: t('Görünüm penceresi'), TOLERANCE: t('Tolerans'), OLE2FRAME: 'OLE', OLEFRAME: 'OLE',
 };
@@ -69,7 +69,7 @@ const GENERAL = [
   { key: 'lweight', cat: 'general', label: t('Çizgi kalınlığı'), kind: 'lw', get: lwIndex, set: (e, v) => { e.lineweight = v; }, opts: LW_OPTIONS },
   { key: 'transp', cat: 'general', label: t('Saydamlık'), kind: 'transp', get: transValue, set: setTrans, valid: transOk },
 ];
-const THICKNESS = { key: 'thickness', cat: 'general', label: t('Kalınlık'), kind: 'num', unit: 'L', get: (e) => e.thickness || 0, set: (e, v) => { e.thickness = v; }, valid: fin };
+const THICKNESS = { key: 'thickness', cat: 'general', label: tc('özellik', 'Kalınlık'), kind: 'num', unit: 'L', get: (e) => e.thickness || 0, set: (e, v) => { e.thickness = v; }, valid: fin };
 const MATERIAL = { key: 'material', cat: 'v3d', label: t('Malzeme'), kind: 'text', get: (e) => e.materialName || 'ByLayer', q: false };
 
 // ------------------------------------------------------------------ nokta alanları
@@ -125,7 +125,7 @@ const areaF = { key: 'area', cat: 'geometry', label: t('Alan'), kind: 'num', uni
 
 // ------------------------------------------------------------------ eğriler
 const LINE = [
-  ...pt('start', t('Başlangıç'), (e) => e.startPoint), ...pt('end', t('Bitiş'), (e) => e.endPoint),
+  ...pt('start', tc('özellik', 'Başlangıç'), (e) => e.startPoint), ...pt('end', tc('özellik', 'Bitiş'), (e) => e.endPoint),
   ...['X', 'Y', 'Z'].map((k, i) => ({ key: 'd' + k, cat: 'geometry', label: `Delta ${k}`, kind: 'num', unit: 'L',
     get: (e, c) => (i === 2 ? (e.endPoint.z || 0) - (e.startPoint.z || 0) : c.toU([e.endPoint.x, e.endPoint.y])[i] - c.toU([e.startPoint.x, e.startPoint.y])[i]) })),
   { key: 'length', cat: 'geometry', label: t('Uzunluk'), kind: 'num', unit: 'L', get: (e) => Math.hypot(e.endPoint.x - e.startPoint.x, e.endPoint.y - e.startPoint.y, (e.endPoint.z || 0) - (e.startPoint.z || 0)) },
@@ -143,7 +143,7 @@ const CIRCLE = [
 const arcPt = (k) => (e) => ({ x: e.center.x + e.radius * Math.cos(e[k]), y: e.center.y + e.radius * Math.sin(e[k]), z: e.center.z || 0 });
 const arcAng = (k, label) => ({ key: k, cat: 'geometry', label, kind: 'num', unit: 'deg', get: (e, c) => deg360(wcsOf(e)[k] - c.ua), set: (e, v, c) => { normalizeOcs(e); e[k] = v / R2D + c.ua; }, valid: fin });
 const ARC = [
-  ...pt('start', t('Başlangıç'), arcPt('startAngle'), { ro: true }), ...pt('center', t('Merkez'), (e) => e.center), ...pt('end', t('Bitiş'), arcPt('endAngle'), { ro: true }),
+  ...pt('start', tc('özellik', 'Başlangıç'), arcPt('startAngle'), { ro: true }), ...pt('center', t('Merkez'), (e) => e.center), ...pt('end', tc('özellik', 'Bitiş'), arcPt('endAngle'), { ro: true }),
   radius, arcAng('startAngle', t('Başlangıç açısı')), arcAng('endAngle', t('Bitiş açısı')),
   { key: 'totalAngle', cat: 'geometry', label: t('Toplam açı'), kind: 'num', unit: 'deg', get: (e) => arcSweep(e) * R2D },
   { key: 'arcLength', cat: 'geometry', label: t('Yay boyu'), kind: 'num', unit: 'L', get: (e) => e.radius * arcSweep(e) }, areaF, ...normal,
@@ -197,7 +197,7 @@ const ellPt = (k, def) => (e) => {
   return { x: e.center.x + m.x * c - m.y * r * s, y: e.center.y + m.y * c + m.x * r * s, z: e.center.z || 0 };
 };
 const ELLIPSE = [
-  ...pt('start', t('Başlangıç'), ellPt('startAngle', 0), { ro: true }), ...pt('center', t('Merkez'), (e) => e.center), ...pt('end', t('Bitiş'), ellPt('endAngle', TAU), { ro: true }),
+  ...pt('start', tc('özellik', 'Başlangıç'), ellPt('startAngle', 0), { ro: true }), ...pt('center', t('Merkez'), (e) => e.center), ...pt('end', tc('özellik', 'Bitiş'), ellPt('endAngle', TAU), { ro: true }),
   // büyük yarıçap değişince küçük yarıçap korunur (oran değişir); oran 1'i geçemez
   { key: 'majorR', cat: 'geometry', label: t('Büyük yarıçap'), kind: 'num', unit: 'L', get: major, valid: (v, e) => pos(v) && v >= major(e) * e.axisRatio * (1 - 1e-12),
     set: (e, v) => { const M = major(e), k = v / M, m = e.majorAxisEndPoint; e.axisRatio = Math.min(1, e.axisRatio / k); m.x *= k; m.y *= k; if (m.z) m.z *= k; } },
@@ -224,7 +224,7 @@ const corners = (e) => ['corner1', 'corner2', 'corner3', 'corner4'].map((k) => e
 const SOLID2 = [nav(t('Köşe'), (e) => corners(e).length), ...pt('vertex', t('Köşe'), (e, c) => pick(corners(e), c), { single: true, q: false })];
 
 // ------------------------------------------------------------------ yazı
-const JUST = [['0,0', t('Sol')], ['1,0', t('Merkez')], ['2,0', t('Sağ')], ['3,0', t('Hizalı')], ['4,0', t('Orta')], ['5,0', t('Sığdır')],
+const JUST = [['0,0', t('Sol')], ['1,0', t('Merkez')], ['2,0', t('Sağ')], ['3,0', t('Hizalı')], ['4,0', tc('özellik', 'Orta')], ['5,0', tc('özellik', 'Sığdır')],
   ['0,3', t('Üst sol')], ['1,3', t('Üst orta')], ['2,3', t('Üst sağ')], ['0,2', t('Orta sol')], ['1,2', t('Orta merkez')], ['2,2', t('Orta sağ')], ['0,1', t('Alt sol')], ['1,1', t('Alt orta')], ['2,1', t('Alt sağ')]];
 const justKey = (e) => `${e.halign || 0},${e.valign || 0}`;
 /** Yazının çizildiği nokta: hizalı yazıda hizalama noktası, sola dayalıda başlangıç noktası */
@@ -232,7 +232,7 @@ const textAnchor = (e) => ((e.halign || e.valign) && e.endPoint && (e.endPoint.x
 const TSTYLE = { key: 'tstyle', cat: 'text', label: t('Stil'), kind: 'tstyle', get: (e) => String(e.styleName || 'Standard').toUpperCase(), set: (e, v) => { e.styleName = v; } };
 const TEXT = [
   { key: 'contents', cat: 'text', label: t('İçerik'), kind: 'text', get: (e) => e.text ?? '', set: (e, v) => { e.text = v; } }, TSTYLE,
-  { key: 'justify', cat: 'text', label: t('Hizalama'), kind: 'enum', get: justKey, opts: (c, e) => JUST.filter(([k]) => !/^[35],/.test(k) || (e && justKey(e) === k)),
+  { key: 'justify', cat: 'text', label: tc('özellik', 'Hizalama'), kind: 'enum', get: justKey, opts: (c, e) => JUST.filter(([k]) => !/^[35],/.test(k) || (e && justKey(e) === k)),
     // hizalama noktası yerinde kalır, yazı kayar (AutoCAD paleti)
     set: (e, v) => { const [ha, va] = v.split(',').map(Number), p = { ...textAnchor(e) }; e.halign = ha; e.valign = va; e.startPoint = p; e.endPoint = ha || va ? { ...p } : { x: 0, y: 0 }; } },
   { key: 'height', cat: 'text', label: t('Yükseklik'), kind: 'num', unit: 'L', get: (e) => e.textHeight, set: (e, v) => { e.textHeight = v; }, valid: pos },
@@ -248,7 +248,7 @@ const hasDir = (e) => !!(e.direction && (e.direction.x || e.direction.y));
 const MTEXT = [
   // biçim kodları (\f…; {…}) AutoCAD'deki gibi görünür: düzenleme biçimi bozmaz. qget: QSELECT düz metinle karşılaştırır
   { key: 'contents', cat: 'text', label: t('İçerik'), kind: 'mtext', get: (e) => String(e.text ?? '').replace(/\\P/g, '\n'), qget: (e) => cleanMText(e.text), set: (e, v) => { e.text = String(v).replace(/\r?\n/g, '\\P'); } }, TSTYLE,
-  { key: 'justify', cat: 'text', label: t('Hizalama'), kind: 'enum', get: (e) => e.attachmentPoint || 1, opts: () => MJUST, set: (e, v) => { e.attachmentPoint = v; } },
+  { key: 'justify', cat: 'text', label: tc('özellik', 'Hizalama'), kind: 'enum', get: (e) => e.attachmentPoint || 1, opts: () => MJUST, set: (e, v) => { e.attachmentPoint = v; } },
   { key: 'height', cat: 'text', label: t('Yükseklik'), kind: 'num', unit: 'L', get: (e) => e.textHeight, set: (e, v) => { e.textHeight = v; }, valid: pos },
   { key: 'rotation', cat: 'text', label: t('Dönme açısı'), kind: 'num', unit: 'deg', valid: fin, get: (e, c) => deg360((hasDir(e) ? Math.atan2(e.direction.y, e.direction.x) : e.rotation || 0) - c.ua),
     set: (e, v, c) => { const a = v / R2D + c.ua; e.rotation = a; if (hasDir(e)) { e.direction.x = Math.cos(a); e.direction.y = Math.sin(a); } } },
@@ -321,7 +321,7 @@ const HATCH = [
   { key: 'pdouble', cat: 'pattern', label: t('Çift'), kind: 'bool', get: (e) => !!e.patternDouble, valid: (v, e) => hKind(e) === 'user',
     set: (e, v) => { e.patternDouble = !!v; e.definitionLines = userDefLines({ spacing: e.patternScale, angle: e.patternAngle || 0, origin: e._hatchOrigin, double: !!v }); e.numberOfDefinitionLines = e.definitionLines.length; } },
   { key: 'assoc', cat: 'pattern', label: t('İlişkili'), kind: 'bool', get: (e) => !!(e._hassoc || e.associativity === 1) },
-  { key: 'island', cat: 'pattern', label: t('Ada algılama stili'), kind: 'enum', get: (e) => e.hatchStyle || 0, opts: () => [[0, t('Normal')], [1, t('Dış')], [2, t('Yok say')]], set: (e, v) => { e.hatchStyle = v; } },
+  { key: 'island', cat: 'pattern', label: t('Ada algılama stili'), kind: 'enum', get: (e) => e.hatchStyle || 0, opts: () => [[0, t('Normal')], [1, tc('özellik', 'Dış')], [2, t('Yok say')]], set: (e, v) => { e.hatchStyle = v; } },
   { key: 'elevation', cat: 'geometry', label: t('Yükselti'), kind: 'num', unit: 'L', get: (e) => e.elevationPoint?.z || 0 }, areaF,
 ];
 

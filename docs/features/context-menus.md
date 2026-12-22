@@ -12,7 +12,7 @@ Tuvalde sağ tık AutoCAD'deki gibi çalışır. Ne olacağını **SHORTCUTMENU*
 - **Seçim varken (düzenleme kipi).** **Tekrarla**, **Son girdiler**, **Pano**, **Yalıt**, **Sil**, **Taşı**, **Seçimi kopyala**, **Ölçekle**, **Döndür**, **Çizim sırası** (en üste / en alta), **Grup** (grup / grubu çöz), **Seçileni ekle**, **Benzerini seç**, **Tümünün seçimini kaldır**, **Hızlı seçim…**, **Hızlı hesap**, **Bul…**, **Özellikler**, **Hızlı özellikler**.
 - **Komut sürerken (komut kipi).** **Enter**, **İptal**, **Son girdiler** (son yazılan nokta ve değerler), istemdeki seçenekler (ör. ÇİZGİ'de **Kapat**, **Geri al**; varsayılan seçenek kalın) ve nokta isteminde **Yakalama geçersiz kılmaları** (Geçici iz noktası, Bazdan, Uç nokta, Orta nokta … Yok).
 
-Henüz olmayan komutların öğeleri gri görünür: Pano (Ü3.5), Yalıt, Hızlı hesap, Seçileni ekle, Benzerini seç (Ü3.6). Komut eklenince öğe kendiliğinden etkinleşir.
+Henüz olmayan komutların öğeleri gri görünür: Pano (Ü3.5), Yalıt, Seçileni ekle. Komut eklenince öğe kendiliğinden etkinleşir.
 
 **Tekrarla** komutun adını gösterir (ör. **Tekrarla LINE**, **Tekrarla SNAP**). Boşta ve seçim varken **Son girdiler** yalnız son komutları listeler. İstem yanıtları (K, Kapat), yazı içerikleri ve katman adları listelenmez.
 
