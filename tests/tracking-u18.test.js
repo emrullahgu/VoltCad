@@ -335,3 +335,71 @@ test('SNAP / GRID / ORTHO komutları: AutoCAD istemleri, Türkçe seçenekler, d
   await run(__draftaids.orthoCmd, 'off');
   assert.equal(ed.ortho, false);
 });
+
+// ---------------------------------------------------------------- inceleme düzeltmeleri
+test('doğrudan mesafe: nokta kabulünden sonra (fare kıpırdamadan) yeni tabandan ölçülür', () => {
+  const { ed } = mkEditor();
+  const got = [];
+  const pts = [[0, 0]];
+  ed.tool = { name: 'test', prompt: 'Nokta:', pts, base: () => pts.at(-1), onPoint(p) { pts.push(p); got.push(p); } };
+  ed.polar = true; ed.polarInc = 90;
+  ed.updateCursor(50, 0.3); // 0° polar ışınında
+  assert.equal(ed.polarHit?.a, 0);
+  ed.input('@0,20');
+  ed.input('10');
+  nearP(got[0], [0, 20]);
+  near(Math.hypot(got[1][0] - 0, got[1][1] - 20), 10, 1e-9);
+  // eski hizalama (başka tabanda çözülmüş) parsePoint'te yok sayılır
+  ed.alignHit = { kind: 'path', paths: [{ o: [0, 0], a: 0, ray: true, src: 'polar' }], t: [50], x: 50, y: 0, base: [0, 0] };
+  const q = ed.parsePoint('5');
+  near(Math.hypot(q[0] - got[1][0], q[1] - got[1][1]), 5, 1e-9);
+});
+
+test('iz noktası edinimi: fare durunca zamanlayıcıyla (ikinci updateCursor olmadan); Esc/bitiş zamanlayıcıyı temizler', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const doc = new CadDocument();
+  doc.addEntities('x', [{ type: 'POINT', layer: '0', position: { x: 50, y: 50 } }]);
+  const { ed, app } = mkEditor(doc);
+  let cursorCalls = 0; app.onCursor = () => cursorCalls++;
+  ed.tool = { name: 'test', prompt: '', pts: [], base: () => null, onPoint() {} };
+  ed.otrack = true; ed.snapFilter = (k) => k === 'node';
+  ed.updateCursor(50.2, 50.1);
+  assert.equal((ed.tracks?.length ?? 0), 0, 'hemen edinilmez');
+  t.mock.timers.tick(349);
+  assert.equal((ed.tracks?.length ?? 0), 0);
+  t.mock.timers.tick(2);
+  assert.equal((ed.tracks?.length ?? 0), 1, 'kıpırdamadan bekleme yeter');
+  assert.ok(cursorCalls >= 1);
+  t.mock.timers.tick(1000);
+  assert.equal((ed.tracks?.length ?? 0), 1, 'tek kez');
+  // ayrılıp geri gel: yeniden bekleme bırakır
+  ed.updateCursor(70, 80); ed.updateCursor(50.2, 50.1);
+  t.mock.timers.tick(400);
+  assert.equal((ed.tracks?.length ?? 0), 0, 'yeniden bekleme bırakır');
+  // ayrılınca zamanlayıcı iptal
+  ed.updateCursor(70, 80); ed.updateCursor(50.2, 50.1); ed.updateCursor(70, 80);
+  t.mock.timers.tick(400);
+  assert.equal((ed.tracks?.length ?? 0), 0, 'nokta bırakıldıysa edinilmez');
+  ed.updateCursor(50.2, 50.1);
+  ed.finishTool();
+  assert.equal(ed._hoverTimer, null);
+  t.mock.timers.tick(400);
+  assert.equal((ed.tracks?.length ?? 0), 0, 'bitişten sonra edinim yok');
+});
+
+test('POLARMODE 8: aynı noktada Shift bırakılıp yeniden basılınca iz noktası bırakılır', () => {
+  const doc = new CadDocument();
+  doc.addEntities('x', [{ type: 'POINT', layer: '0', position: { x: 50, y: 50 } }]);
+  const { ed } = mkEditor(doc);
+  ed.tool = { name: 'test', prompt: '', pts: [], base: () => null, onPoint() {} };
+  ed.otrack = true; ed.snapFilter = (k) => k === 'node'; ed.polarMode = POLARMODE_BITS.SHIFT_ACQUIRE;
+  ed.shiftHeld = true; ed.updateCursor(50.2, 50.1);
+  assert.equal((ed.tracks?.length ?? 0), 1);
+  ed.updateCursor(50.3, 50.1);
+  assert.equal((ed.tracks?.length ?? 0), 1, 'basılı tutmak yeniden değiştirmez');
+  ed.shiftHeld = false; ed.updateCursor(50.3, 50.1);
+  assert.equal((ed.tracks?.length ?? 0), 1);
+  ed.shiftHeld = true; ed.updateCursor(50.3, 50.1);
+  assert.equal((ed.tracks?.length ?? 0), 0, 'ikinci basış bırakır');
+  assert.equal(ed._hoverTimer ?? null, null, 'Shift kipinde zamanlayıcı yok');
+});

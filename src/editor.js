@@ -214,6 +214,7 @@ export class Editor {
     if (this.tool) {
       if (e.pointerType === 'touch') { this.drag = { kind: 'touchtool', start: [sx, sy], moved: false }; return; }
       this.tool.onPoint?.(this.point(), e); // e: değiştirici tuşlar (ör. KIRP/UZAT'ta Shift+tık)
+      this.refreshCursor();
       this.r.request();
       return;
     }
@@ -389,6 +390,7 @@ export class Editor {
       }
       const h = this.alignHit;
       if (h) {
+        h.base = base ? [base[0], base[1]] : null; // parsePoint: yalnız aynı tabanda geçerli
         const pi = h.paths.findIndex((l) => l.src === 'polar');
         if (pi >= 0) this.polarHit = { base, a: h.paths[pi].a, d: h.t[pi] };
         const tr = h.paths.filter((l) => l.src === 'track');
@@ -401,19 +403,61 @@ export class Editor {
     this.cursor = [x, y];
   }
 
+  /** Ü1.8: nokta kabulünden sonra (fare kıpırdamadan) polar ışınları/hizalamayı yeni tabana göre yeniden çöz */
+  refreshCursor() {
+    if (!this.cursorScreen) return;
+    if (!this.tool) { this.alignHit = null; this.polarHit = null; this.trackHit = null; return; }
+    this.updateCursor(...this.cursorScreen);
+    this.app.onCursor?.(this.cursor, this.snap);
+    this.r.requestOverlay?.();
+  }
+
   /** Ü1.8: iz noktası edinimi — yakalama noktasında 350 ms bekleme (POLARMODE 8: Shift); yeniden bekleme bırakır */
   acquireTrack() {
-    if (!this.snap) { this._hoverSnap = null; return; }
+    if (!this.snap) { this.clearHoverTimer(); this._hoverSnap = null; return; }
     if (!this.otrack) return; // yalnız TT: yeni edinim yok
     const k = `${this.snap.x},${this.snap.y}`, now = performance.now();
-    if (this._hoverSnap?.k !== k) this._hoverSnap = { k, t: now, done: false };
-    const h = this._hoverSnap;
-    if (h.done) return;
     const byShift = !!(this.polarMode & TR.POLARMODE_BITS.SHIFT_ACQUIRE);
-    if (byShift ? this.shiftHeld : now - h.t > 350) {
+    if (this._hoverSnap?.k !== k) {
+      this.clearHoverTimer();
+      this._hoverSnap = { k, t: now, done: false, shift: false };
+      // fare durduğunda da edinilsin (AutoCAD: kıpırdamadan bekleme yeter) — pointermove gelmese de yeniden denetle
+      if (!byShift) this.startHoverTimer(this._hoverSnap);
+    }
+    const h = this._hoverSnap;
+    if (byShift) {
+      // POLARMODE 8: Shift'e her basış (kenar) bir kez değiştirir; aynı noktada yeniden basmak bırakır
+      const press = this.shiftHeld && !h.shift;
+      h.shift = this.shiftHeld;
+      if (press) this.tracks = TR.toggleTrack(this.tracks, { k, x: this.snap.x, y: this.snap.y, kind: this.snap.k });
+      return;
+    }
+    if (h.done) return;
+    if (h.due || now - h.t > 350) {
       this.tracks = TR.toggleTrack(this.tracks, { k, x: this.snap.x, y: this.snap.y, kind: this.snap.k });
       h.done = true;
+      this.clearHoverTimer();
     }
+  }
+
+  /** Ü1.8: bekleme zamanlayıcısı — 350 ms sonra aynı yakalama noktasındaysa imleci yeniden çözer (edinim) */
+  startHoverTimer(h) {
+    const id = setTimeout(() => {
+      if (this._hoverTimer !== id) return;
+      this._hoverTimer = null;
+      if (this._hoverSnap !== h || h.done || !this.tool || !this.cursorScreen) return;
+      h.due = true;
+      this.updateCursor(...this.cursorScreen);
+      this.app.onCursor?.(this.cursor, this.snap);
+      this.r.requestOverlay?.();
+    }, 350);
+    id?.unref?.();
+    this._hoverTimer = id;
+  }
+
+  clearHoverTimer() {
+    if (this._hoverTimer != null) clearTimeout(this._hoverTimer);
+    this._hoverTimer = null;
   }
 
   /** Ü1.8: polar açıları (radyan) — POLARANG katları + POLARADDANG (POLARMODE 4); POLARMODE 1: son parçaya göre */
@@ -948,6 +992,7 @@ export class Editor {
     this.tool = null;
     this.tracks = [];
     this.alignHit = null; this.polarHit = null; this.trackHit = null;
+    this.clearHoverTimer(); this._hoverSnap = null;
     this.snapCycle = null;
     this.app.onTool?.(null);
     this.app.prompt(t('Komut:'));
@@ -958,6 +1003,7 @@ export class Editor {
   cancel(silent = false) {
     if (this.lispSelect && !silent) { const r = this.lispSelect.resolve; this.lispSelect = null; r(null); }
     if (this.tool) { this.tool.cancel?.(); this.tool = null; this.app.onTool?.(null); }
+    this.clearHoverTimer(); this._hoverSnap = null;
     this.snapCycle = null;
     this.pendingCommand = null;
     this.drag = null;
@@ -1011,7 +1057,7 @@ export class Editor {
       if (this.tool.onValue?.(str) || EXT.toolOptions?.[this.tool.name]?.onValue?.(this, str, this.tool)) { this.r.request(); return; }
       if (this.inputHook?.(str)) { this.r.request(); return; } // nokta isteminde OSNAP geçersiz kılma (PER, TAN, FROM…) — eklenti
       const p = this.parsePoint(str);
-      if (p && this.tool.onPoint) { this.tool.onPoint(p); this.r.request(); return; }
+      if (p && this.tool.onPoint) { this.tool.onPoint(p); this.refreshCursor(); this.r.request(); return; }
       // Ü1.1: istem içinde yazılan komut adı etkin komutu iptal edip başka komut çalıştırmaz (AutoCAD: "Z ↵ E ↵"
       // ya da ÇİZGİ'de "E" seçili nesneleri silmemeli). Komut değiştirmek için önce Esc.
       if (/^[a-zA-ZçğıöşüÇĞİÖŞÜ]+$/.test(str)) {
@@ -1049,7 +1095,9 @@ export class Editor {
     if ((m = s.match(/^([\d.]+)$/)) && base) {
       // doğrudan mesafe girişi: imleç yönünde; Ü1.8: iz/polar yolundaysa yol boyunca, iz yolunda edinilen noktadan (AutoCAD)
       const d = +m[1];
-      const ah = this.alignHit;
+      let ah = this.alignHit;
+      // eski tabanda çözülmüş hizalama kullanılmaz (nokta kabulünden sonra fare kıpırdamadıysa) — AutoCAD hep geçerli tabandan ölçer
+      if (ah && !(ah.base && Math.abs(ah.base[0] - base[0]) < 1e-12 && Math.abs(ah.base[1] - base[1]) < 1e-12)) ah = null;
       if (ah?.kind === 'path' && ah.paths[0].src !== 'ortho') { const q = TR.alongPath(ah.paths[0], this.cursor, d); return [q[0], q[1], ...bz]; }
       const a = Math.atan2(this.cursor[1] - base[1], this.cursor[0] - base[0]);
       return [base[0] + d * Math.cos(a), base[1] + d * Math.sin(a), ...bz];

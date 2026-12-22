@@ -23,11 +23,11 @@ AutoCAD'deki çizim yardımcılarının davranışı, tuşları, istemleri, vars
 - İmleç bir polar ışınına 8 piksel yaklaşınca ışına oturur ve ipucu `Polar: 12,5 < 45°` gösterir.
 
 ### Nesne yakalama izleme (OTRACK)
-- **Edinim:** bir yakalama noktası üzerinde ≈0,35 sn bekleyin; küçük yeşil **+** belirir. Aynı noktada yeniden beklemek noktayı bırakır. En çok **yedi** nokta tutulur (en eskisi düşer). `POLARMODE 8` ile edinim yalnız **Shift** basılıyken olur (beklemek yetmez).
+- **Edinim:** bir yakalama noktası üzerinde ≈0,35 sn bekleyin (fareyi kıpırdatmanız gerekmez); küçük yeşil **+** belirir. Aynı noktada yeniden beklemek noktayı bırakır. En çok **yedi** nokta tutulur (en eskisi düşer). `POLARMODE 8` ile edinim yalnız **Shift** ile olur (beklemek yetmez); aynı noktada Shift'i bırakıp yeniden basmak noktayı bırakır.
 - **Yollar:** edinilen noktadan geçen sonsuz doğrular. Varsayılan yalnız dik (yatay/düşey, UCS'ye göre). `POLARMODE 2` ("Tüm polar açı ayarlarıyla izle") ile polar açıların tümü (ek açılar dahil) kullanılır.
 - **Kesişim:** iki farklı noktanın yolları ya da bir iz yolu ile tabandan çıkan polar ışını imlecin yakınında kesişiyorsa imleç kesişime oturur (küçük ✕ işareti). İpucu: `Uç nokta: < 90°, Polar: < 0°`.
 - **Ortho ile:** Ortho açıkken iz yolları yalnız diktir; Ortho doğrusunu kesen iz yolu varsa imleç kesişime oturur.
-- **Doğrudan mesafe:** imleç bir iz yolundayken yazılan sayı **edinilen noktadan** yol boyunca, imlecin bulunduğu yöne ölçülür (AutoCAD). Polar ışınında mesafe tabandan ve tam polar açısındadır.
+- **Doğrudan mesafe:** imleç bir iz yolundayken yazılan sayı **edinilen noktadan** yol boyunca, imlecin bulunduğu yöne ölçülür (AutoCAD). Polar ışınında mesafe tabandan ve tam polar açısındadır. Bir nokta kabul edildikten sonra fare kıpırdamasa da ışınlar yeni tabandan yeniden kurulur; mesafe hep geçerli tabandan ölçülür.
 - TT (Ü1.7 geçici iz noktası) OTRACK kapalıyken de aynı yolları verir.
 
 ### F9 yakalama: ızgara ve PolarSnap
