@@ -322,7 +322,7 @@ export function createDock(o) {
       ...RAIL.filter((p) => catalog.has(p)).map(pal), btn('history', t('Geçmiş'), t('Komut geçmişi (F2)'), () => o.openHistory()), el('hr'),
       ...pins.map((p) => { const b = pal(p); b.addEventListener('contextmenu', (e) => { e.preventDefault(); o.showMenu(e.clientX, e.clientY, [{ label: t('Raydan kaldır'), run: () => { M.togglePin(L, p); commit(); } }]); }); return b; }),
       ...(pins.length ? [el('hr')] : []), pal('x-modules'), el('div', { class: 'sp' }),
-      btn('menu', t('Düzen'), t('Palet düzeni seçenekleri'), (e) => { const r = e.currentTarget.getBoundingClientRect(); railMenu(rtl ? r.right : r.left, r.top); }));
+      btn('menu', t('Yerleşim'), t('Palet düzeni seçenekleri'), (e) => { const r = e.currentTarget.getBoundingClientRect(); railMenu(rtl ? r.right : r.left, r.top); }));
   }
   function railMenu(x, y) {
     o.showMenu(x, y, [

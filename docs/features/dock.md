@@ -8,7 +8,7 @@ Bütün paneller AutoCAD'deki gibi palettir: Katmanlar, Özellikler, araç palet
 
 ### Sağdaki simge rayı
 
-Eski 34 sekmelik şeridin yerini ray aldı. Üstte çizim paletleri (Özellik, Katman, Paletler, Bloklar, Dış ref., Geçmiş), ortada raya sabitlenen modüller, altta **Modüller** ve **Düzen** vardır. Simgeye tıklamak paleti açar; görünen paletin simgesi onu kapatır. **Düzen** menüsünden etiketler gizlenir, tüm paletler gizlenir, temiz ekrana geçilir ya da **Varsayılan düzene dön** seçilir.
+Eski 34 sekmelik şeridin yerini ray aldı. Üstte çizim paletleri (Özellik, Katman, Paletler, Bloklar, Dış ref., Geçmiş), ortada raya sabitlenen modüller, altta **Modüller** ve **Yerleşim** vardır. Simgeye tıklamak paleti açar; görünen paletin simgesi onu kapatır. **Yerleşim** menüsünden etiketler gizlenir, tüm paletler gizlenir, temiz ekrana geçilir ya da **Varsayılan düzene dön** seçilir.
 
 ### Modüller (`MODULLER`)
 
@@ -63,7 +63,7 @@ Kipsiz palettir. Enter hesaplar ve geçmişe ekler. **Komut satırına yapışt�
 
 Düzen bu cihazda saklanır (`voltcad.dock`). Pencere küçülürse paletler geçici olarak daralır, kayıtlı ölçü değişmez. 900 px ve altında eski dar düzen (yan çekmece / alt sayfa) kullanılır; ayrıntı [touch-shell](touch-shell.md).
 
-Nesne seçilince, Katmanlar ya da Modüller öndeyse Özellikler öne gelir; **Düzen** menüsünden kapatılır.
+Nesne seçilince, Katmanlar ya da Modüller öndeyse Özellikler öne gelir; **Yerleşim** menüsünden kapatılır.
 
 ## Sınırlar
 
