@@ -37,6 +37,9 @@ const throttle = createThrottle(1500);
 /** Mod açık mı (diğer modüller için). */
 export function isReviewActive() { return state.active; }
 
+/** Kilitli moddaki (ücretsiz web görüntüleyici) ret iletisi: "moddan çıkın" demez. */
+const lockedNotice = () => t('Bu ücretsiz görüntüleyicide düzenleme ve kaydetme yok. Düzenlemek için VoltCAD Pro kullanın.');
+
 /** Mod kilitli mi (ücretsiz web görüntüleyici). */
 export function isReviewLocked() { return state.locked; }
 
@@ -48,6 +51,7 @@ export function isReviewLocked() { return state.locked; }
 export function lockReview(on = true) {
   state.locked = !!on;
   if (state.locked && !state.active) setActive(true, { source: 'load', quiet: true });
+  else applyUi(); // araç çubuğu uygulama kurulduktan sonra oluşur: yeniden çağrı gizlemeyi tazeler
   if (HAS_DOM) document.body?.classList.toggle('review-locked', state.locked);
   return state.locked;
 }
@@ -69,7 +73,7 @@ installCommitGuard(CadDocument.prototype, {
     if (method === 'commit') { try { getHost()?.renderer?.request?.(); } catch { /* yok say */ } } // geri alınan yan değişiklik çizilsin
     if (!throttle('blocked')) return;
     const H = getHost();
-    const msg = method === 'commit'
+    const msg = state.locked ? lockedNotice() : method === 'commit'
       ? t('İnceleme modu: çizim salt okunur, değişiklik uygulanmadı (çıkmak için INCELE)')
       : t('İnceleme modu: geri al / yinele kullanılamaz');
     (H?.app?.message || H?.toast)?.call(H?.app || H, msg, true);
@@ -111,7 +115,7 @@ export function setActive(on, { source = 'user', quiet = false } = {}) {
   if (!on && state.locked) {
     // ücretsiz web görüntüleyici: düzenleme yok, moddan çıkılamaz
     syncSysvar(true);
-    if (!quiet) readOnlyNotice(t('Bu ücretsiz görüntüleyicide düzenleme ve kaydetme yok. Düzenlemek için VoltCAD Pro kullanın.'));
+    if (!quiet) readOnlyNotice(lockedNotice());
     return false;
   }
   if (on === state.active) { syncSysvar(on); return false; }
@@ -216,7 +220,7 @@ function onLayerPanelEvent(e) {
   if (layerPanelDecision({ role: layerPanelRole(target), type: e.type })) return;
   e.preventDefault();
   e.stopImmediatePropagation();
-  if (e.type === 'click' || e.type === 'dblclick' || e.type === 'change') readOnlyNotice(t('İnceleme modunda katmanlar yalnız gösterilip gizlenir; ayarlar için moddan çıkın (INCELE)'));
+  if (e.type === 'click' || e.type === 'dblclick' || e.type === 'change') readOnlyNotice(state.locked ? t('Görüntüleyicide katmanlar yalnız gösterilip gizlenir') : t('İnceleme modunda katmanlar yalnız gösterilip gizlenir; ayarlar için moddan çıkın (INCELE)'));
 }
 
 /** Kaydetme ve çıktı kısayolları / düğmeleri (main.js işlevleri dışa açık değil: olay yakalama aşamasında durdurulur). */
@@ -231,7 +235,7 @@ function saveControlLabels() {
     t('DXF R12 (eski yazılımlar için)…'), t('Ölçekli PDF / yazdır…'), t('Tüm paftalar → çok sayfalı PDF'),
   ]);
 }
-const saveNotice = () => t('İnceleme modunda kaydetme ve yazdırma kapalı: önce moddan çıkın (INCELE)');
+const saveNotice = () => (state.locked ? lockedNotice() : t('İnceleme modunda kaydetme ve yazdırma kapalı: önce moddan çıkın (INCELE)'));
 function onSaveKey(e) {
   if (!state.active || !isSaveShortcut(e)) return;
   e.preventDefault();
@@ -273,6 +277,7 @@ body.review-mode .rv-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items
 .rv-bar button:focus-visible, .rv-bar select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 body.review-mode #toolbar .rv-hide { display: none !important; }
 body.review-locked .rv-bar .rv-exit { display: none; }
+body.review-mode .layout-tabs > .ltab:last-child { display: none; }
 body.review-mode #tab-layers .layer .lbtn ~ .lbtn, body.review-mode #tab-layers .layer .swatch,
 body.review-mode #tab-layers > .layer-tools:first-child > button, body.review-mode #tab-layers > div:not(.layer-tools) select {
   opacity: .35; pointer-events: none; }
@@ -374,6 +379,8 @@ registerInit((H) => {
   guardLayerRenameHooks();
   // pafta penceresi diyaloğu (editor.onDblClick → app.viewportDialog): ölçek / merkez / sil commit'ten önce uygulanır
   guardAppFn(H?.app, 'viewportDialog', Promise.resolve(null));
+  // pafta sekmesindeki "+" (app.layoutNew): doc.layouts'a commit'siz ekler → inceleme modunda kapalı (Ü6.6'da bulundu)
+  guardAppFn(H?.app, 'layoutNew', Promise.resolve(null));
   // LISP / betik QSAVE (app.save): kaydetme kapalı
   guardAppFn(H?.app, 'save', Promise.resolve(false), saveNotice);
   const ed = H?.editor;
@@ -385,7 +392,10 @@ registerInit((H) => {
         const d = decideRun(name, true);
         if (!d.ok) {
           const shown = String(cmdRaw ?? '').trim().toUpperCase() || name;
-          (H.app?.message || H.toast)?.call(H.app || H, t('İnceleme modunda bu komut kullanılamaz: {cmd}', { cmd: shown }), true);
+          const msg = state.locked
+            ? t('Ücretsiz görüntüleyicide bu komut yok: {cmd} (düzenleme için VoltCAD Pro)', { cmd: shown })
+            : t('İnceleme modunda bu komut kullanılamaz: {cmd}', { cmd: shown });
+          (H.app?.message || H.toast)?.call(H.app || H, msg, true);
           return undefined;
         }
       }

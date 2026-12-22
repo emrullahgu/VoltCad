@@ -1,0 +1,98 @@
+// Ü6.6 ücretsiz web görüntüleyici: hangi eklenti modülleri pakete GİRMEZ (saf mantık, DOM yok).
+// Ayrıntı: docs/features/web-goruntuleyici.md. Testler: tests/web-viewer.test.js. Derleme: vite.config.viewer.js.
+//
+// Görüntüleyici aynı uygulama kabuğunu (src/main.js) kullanır, ancak src/main.js eklentileri
+// import.meta.glob('./ext/*.js', { eager: true }) ile yükler. Görüntüleyici derlemesi bu satırı derleme anında,
+// dosyayı değiştirmeden, aşağıdaki modülleri dışlayan olumsuz desenli bir glob'a çevirir (rewriteExtGlob).
+//
+// Dışlama ölçütü (test her biri için ayrı ayrı denetler):
+//   1. modülün kaydettiği HER komut / eylem / araç inceleme modunda yasaktır (src/review/mode.js 'deny'); izinli
+//      (görüntüleme / ölçüm) komut kaydeden modül dışlanamaz;
+//   2. modül yalnız "düşürülebilir" kancalar kaydeder (DROPPABLE_HOOKS: hesap / rapor / dışa aktarma / DXF yazma /
+//      işlem kancaları). Çizimin AÇILMASINI ya da GÖRÜNTÜLENMESİNİ etkileyen kanca (yükleme, varlık çizimi,
+//      patlatma, tarama kurucu, 3B ekleri, dosya içe aktarıcı, katman paneli…) kaydeden modül pakette kalır: o modüldeki
+//      düzenleme komutları çalışma anında kilitli inceleme modu ve belge korumasıyla engellenir;
+//   3. pakette kalan hiçbir modül dışlanan modülü (statik ya da dinamik) içe aktarmaz; derleme sonunda paket
+//      içeriği yeniden denetlenir (bundleViolations) ve ihlal derlemeyi durdurur.
+// Çekirdek düzenleyici (src/editor.js) uygulama kabuğunun parçası olduğu için pakette kalır; çizim komutları
+// çalışma anında reddedilir (kilitli inceleme modu: komut süzgeci + belge koruması).
+
+/** Görüntüleyici paketine girmeyen eklenti modülleri (src/ext/ altındaki dosya adları, alfabetik). */
+export const VIEWER_EXCLUDED_EXT = Object.freeze([
+  // yapay zekâ ajanı ve araçları (çizim verisini sağlayıcıya gönderebilir; görüntüleyicide CSP de engeller)
+  'agent-settings.js', 'agent-tools-cad.js', 'agent-tools-elec.js', 'agent.js',
+  // elektrik / aydınlatma / güneş hesapları ve raporları (sonucu çizime yazar ya da hesap sekmesi ekler)
+  'arcflash.js', 'autocircuit.js', 'boqcost.js', 'budget.js', 'busbar.js', 'datagrid.js', 'dcsys.js', 'demand.js',
+  'earthgrid.js', 'earthlp.js', 'faultsim.js', 'gridconn.js', 'harmflow.js', 'harmonics.js', 'impact.js',
+  'lightreport.js', 'losses.js', 'maint.js', 'motordyn.js', 'mvprot.js', 'outdoor.js', 'progress.js', 'pvyield.js',
+  'tccview.js', 'thermal.js', 'thermeq.js', 'ugr.js', 'unbal.js', 'vfdload.js',
+  // çizim / düzenleme araçları
+  'arrays.js', 'offset2d.js', 'smartdim.js', 'textltype.js', 'trimmodes.js', 'undo.js',
+  // dışa aktarma (DWG yazıcı, 3B), ölçü motoru seçimi, ağ çözücü ve 3B katı modelleme çalışma zamanı
+  'brepruntime.js', 'dimension.js', 'dwgout.js', 'export3d.js', 'netsolver.js',
+  // otomatik kayıt (.sv$) ve çizim kurtarma: görüntüleyicide düzenleme yok, çizim tarayıcıda saklanmamalı
+  'savesafe.js',
+]);
+
+/**
+ * Dışlanan modülün kaydedebileceği kanca alanları (ext-api registry anahtarları). Bunların hiçbiri çizimin açılmasını
+ * ya da ekranda görünmesini etkilemez: hesap sekmeleri ve raporlar, dışa aktarma menüsü, DXF yazıcıları, commit /
+ * işlem kancaları (görüntüleyicide commit zaten yok), LISP kurucuları ve hesap sağlayıcıları.
+ */
+export const DROPPABLE_HOOKS = Object.freeze([
+  'tabs', 'calcs', 'reportSections', 'reportSources', 'exportItems', 'lispInstallers', 'commitHooks', 'txHooks',
+  'dxfWriters', 'dxfFinalizers', 'dxfHeaderHooks', 'savePathHooks', 'plotHooks', 'boqSections', 'harmonicSources',
+  'lossLoadSources', 'loadFlowProviders', 'gridConnSources', 'demandSummarySources', 'shortCircuitSources',
+  'motorStartProviders', 'motorDynProviders', 'harmFlowProviders', 'unbalProviders', 'pvYieldProviders',
+  'weatherSources', 'lightResultHooks', 'lightReportParts', 'indirectSources', 'ugrBackgrounds',
+  'formulaFunctionListeners', 'mfAssist', 'scriptHooks',
+  // dışlanan özelliğin kendi sistem değişkenleri (SAVETIME, DWGYAZICI…): başka modül yalnız varsayılanlı getSysvar
+  // ile okur; görüntüleyicide SETVAR zaten yasak (test, dışlanan modülün değişkenini başka modülün okumadığını denetler)
+  'sysvars',
+  // komut tablosu alanları (içerikleri ayrıca 'deny' diye denetlenir)
+  'commands', 'actions', 'tools', 'needsSel', 'menu', 'toolOptions', 'inits',
+]);
+
+/** Görüntüleyicide açılabilen dosya türleri (sürükle-bırak ve dosya seçici). */
+export const VIEWER_OPEN_EXT = Object.freeze(['dwg', 'dxf', 'pdf']);
+
+/** src/main.js içindeki eklenti glob'u (birebir). Bulunamazsa derleme durur: sessizce bütün eklentiler girmesin. */
+export const EXT_GLOB_SOURCE = "import.meta.glob('./ext/*.js', { eager: true })";
+
+/** Görüntüleyici glob desenleri: bütün eklentiler, dışlananlar hariç (Vite olumsuz desen sözdizimi). */
+export function viewerGlobPatterns(excluded = VIEWER_EXCLUDED_EXT) {
+  return ['./ext/*.js', ...excluded.map((f) => '!./ext/' + f)];
+}
+
+/**
+ * src/main.js kaynağındaki eklenti glob'unu görüntüleyici glob'una çevirir. Glob tam olarak bir kez bulunmalıdır.
+ * @param {string} code
+ * @returns {string}
+ */
+export function rewriteExtGlob(code, excluded = VIEWER_EXCLUDED_EXT) {
+  const src = String(code ?? '');
+  const first = src.indexOf(EXT_GLOB_SOURCE);
+  if (first < 0) throw new Error('web görüntüleyici: src/main.js eklenti glob\'u bulunamadı (' + EXT_GLOB_SOURCE + ')');
+  if (src.indexOf(EXT_GLOB_SOURCE, first + 1) >= 0) throw new Error('web görüntüleyici: eklenti glob\'u birden çok kez geçiyor');
+  const repl = `import.meta.glob(${JSON.stringify(viewerGlobPatterns(excluded))}, { eager: true })`;
+  return src.slice(0, first) + repl + src.slice(first + EXT_GLOB_SOURCE.length);
+}
+
+/** Modül kimliği (mutlak yol, ?sorgu olabilir) src/ext/<dosya> ise dosya adını döndürür. */
+export function extFileOf(id) {
+  const s = String(id ?? '').replace(/\\/g, '/').replace(/[?#].*$/, '');
+  const m = s.match(/\/src\/ext\/([^/]+\.js)$/);
+  return m ? m[1] : null;
+}
+
+/**
+ * Derlenen paketteki modül kimliklerinden dışlanması gerekip pakete girmiş olanlar.
+ * @param {Iterable<string>} moduleIds
+ * @returns {string[]} dosya adları (boş: ihlal yok)
+ */
+export function bundleViolations(moduleIds, excluded = VIEWER_EXCLUDED_EXT) {
+  const ex = new Set(excluded);
+  const out = new Set();
+  for (const id of moduleIds || []) { const f = extFileOf(id); if (f && ex.has(f)) out.add(f); }
+  return [...out].sort();
+}

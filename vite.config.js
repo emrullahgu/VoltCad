@@ -41,7 +41,7 @@ function publicFiles(dir) {
 // pwa-kabuk (Dalga 4B): derleme sonunda katmanlı önbellek planı çıkarılır (çekirdek: kurulumda; isteğe bağlı gruplar:
 // ilk kullanımda / "Çevrimdışı için indir"), sw.js ve ölçüm raporu pwa-plan.json üretilir. Bütçe aşılırsa uyarı verilir.
 // Electron SW kaydetmez (src/main.js `!desktop` koşulu), bu yüzden sw.js masaüstünde kullanılmaz.
-function serviceWorker() {
+export function serviceWorker() { // Ü6.6: web görüntüleyici derlemesi de kullanır (vite.config.viewer.js)
   let publicDir = 'public';
   return {
     name: 'voltcad-sw',

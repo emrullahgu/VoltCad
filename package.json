@@ -14,6 +14,8 @@
     "dev": "vite",
     "build": "vite build && node tools/build-electron.mjs",
     "build:web": "vite build",
+    "build:viewer": "vite build --config vite.config.viewer.js",
+    "preview:viewer": "vite preview --config vite.config.viewer.js",
     "build:electron": "node tools/build-electron.mjs",
     "preview": "vite preview",
     "test": "node --test tests/*.test.js",
