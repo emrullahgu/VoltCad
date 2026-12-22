@@ -157,7 +157,7 @@ export function deviceToPc3(device) {
 }
 export function pc3ToDevice(pc3) {
   const s = String(pc3 || '').trim();
-  if (!s || /^none$/i.test(s)) return 'pdf';
+  if (!s || /^none(_device)?$/i.test(s)) return 'pdf'; // none_device: AutoCAD'in "hiç seçilmemiş" değeri
   if (/pdf/i.test(s)) return 'pdf';
   if (/\.pc3$/i.test(s)) return 'pdf'; // bilinmeyen çizici yapılandırması → PDF (cihaz listesinde yok)
   return 'printer:' + s.slice(0, 280);

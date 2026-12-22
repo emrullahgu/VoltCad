@@ -19,7 +19,7 @@
 // Bağlama türleri (AutoCAD -XREF Bind / XBIND iletişim kutusu): 'bind' (Bağla) varsayılan XREF_PREFIX,
 // 'insert' (Ekle — sıradan blok gibi) varsayılan KEEP.
 
-import { ACI, rgbIntToHex } from './colors.js';
+import { ACI, ACI_TWIN, rgbIntToHex } from './colors.js';
 import { lwValue } from './geometry.js';
 import { ltypeDef } from './textltype.js';
 import { layerPlotProps } from './plot/layerprops.js'; // Ü4.6
@@ -254,13 +254,13 @@ export function listUnderlays(doc) {
 
 // ---------------------------------------------------------------- içerik kurma
 
-const LAYER_KEYS = ['color', 'off', 'frozen', 'locked', 'lt', 'lw', 'transparency', 'plot'];
+const LAYER_KEYS = ['color', 'aci', 'off', 'frozen', 'locked', 'lt', 'lw', 'transparency', 'plot'];
 export const pickLayerProps = (L) => { const o = {}; for (const k of LAYER_KEYS) if (L && L[k] !== undefined) o[k] = L[k]; return o; };
 /** libredwg katman kaydı → VoltCAD katman özellikleri (document.load ile aynı kural) */
 export function layerFromDb(l) {
   let color = l.colorIndex >= 1 && l.colorIndex <= 255 ? ACI[l.colorIndex] : '#ffffff';
   if (l.color != null && l.color >= 0 && !(l.colorIndex >= 1 && l.colorIndex <= 255)) color = rgbIntToHex(l.color);
-  return { color, off: !!l.off || l.colorIndex < 0, frozen: !!l.frozen, locked: !!l.locked, lt: (l.lineType || '').toUpperCase(), lw: lwValue(l.lineweight), ...layerPlotProps(l) };
+  return { color, off: !!l.off || l.colorIndex < 0, frozen: !!l.frozen, locked: !!l.locked, lt: (l.lineType || '').toUpperCase(), lw: lwValue(l.lineweight), ...layerPlotProps(l), ...(ACI_TWIN.has(l.colorIndex) ? { aci: l.colorIndex } : {}) }; // aci: ikiz ACI (CTB araması)
 }
 const KEEP_LAYER = (n) => n === '0' || String(n).toUpperCase() === 'DEFPOINTS';
 const MS_RE = /^\*model_space$/i, SPACE_RE = /^\*(model|paper)_space/i;

@@ -16,6 +16,7 @@ import {
   normalizePageSetup, currentPageSetup, setCurrentPageSetup, namedPageSetups, putNamedPageSetup, docPageSetups, sanitizeStore, setDocPageSetups,
   pageSetupFromPlotSettings, AREAS, SHADE, QUALITY,
 } from '../plot/pagesetup.js';
+import { pageFromRecord } from '../dxf/tableprops.js';
 import { pdfOptions, plotLayout, plotWindow, outputName, layoutLimitsOf, drawingLimits } from '../plot/plotcalc.js';
 import { pageToSvg } from '../plot/svg.js';
 import { deviceList, deviceKind, printSvg } from '../plot/devices.js';
@@ -76,7 +77,11 @@ registerLoadHook((db, doc) => {
     const src = lay?.plotSettings || (lay && ('plotFlags' in lay || 'pageName' in lay) ? lay : null);
     if (!src || !lay.name) continue;
     const isModel = /^model$/i.test(lay.name);
-    st.current[isModel ? 'Model' : lay.name] = pageSetupFromPlotSettings(src, isModel ? { unitMm } : { paperSpace: true });
+    st.current[isModel ? 'Model' : lay.name] = Array.isArray(src) ? pageFromRecord({ pairs: src, x: lay.plotX }, { unitMm, isModel }) : pageSetupFromPlotSettings(src, isModel ? { unitMm } : { paperSpace: true });
+    n++;
+  }
+  for (const p of db?.pageSetups || []) { // adlandırılmış ayarlar (bayrak 1024: model)
+    st.named[p.name] = pageFromRecord(p, { unitMm, isModel: !!((parseInt(p.pairs.find((x) => x[0] === 70)?.[1], 10) || 0) & 1024) });
     n++;
   }
   if (n) setDocPageSetups(doc, st);

@@ -19,6 +19,9 @@ import { dxfUserInts, dxfHeaderNumbers, SYSVARS } from './sysvars.js'; // d2x/ac
 import { DRAWING_HEADER_VARS } from './cmdvars.js'; // Ü1.10: FILLETRAD, PDMODE… (çizimde saklanan komut değişkenleri)
 import { N_ } from './i18n.js';
 import { fixLoneCr } from './filename.js';
+import { scanDxfTableProps, pageUnset } from './dxf/tableprops.js'; // blok birimi/açıklaması, sayfa ayarları
+import { nameKey } from './dxf/sourcedoc.js';
+import { dwgVersionOf } from './dwg/inplace/r2000file.js';
 import { applyDxfPlotFlags } from './plot/dxfplot.js'; // Ü4.1 u4-plot
 
 /**
@@ -87,6 +90,7 @@ export function parseDrawing(lib, consts, name, buffer) {
   if (text) { try { pass = scanDxfPass(text); } catch { pass = null; } } // d2/dxfpass: bilinmeyen veri (XDATA, uzantı sözlüğü, ham varlık)
   const srcDxf = text ? sourceDxf(text) : null; // u2-3-dxf-yama: kaynak belge (kayıtta değişmeyen her şey aynen yazılır)
   const dwgSource = isDxf ? null : dwgSourceOf(buffer); // Ü2.6: yerinde kayıt için özgün bayt kopyası (okumadan önce)
+  const dwgVer = isDxf ? '' : dwgVersionOf(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer)) || '';
   const ptr = lib.dwg_read_data(buffer, isDxf ? Dwg_File_Type.DXF : Dwg_File_Type.DWG);
   if (ptr == null) throw new Error(N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).'));
   const cmdVars = isDxf ? dxfHeaderNumbers(buffer, DRAWING_HEADER_VARS) : dwgHeaderNumbers(lib, ptr);
@@ -100,9 +104,27 @@ export function parseDrawing(lib, consts, name, buffer) {
   lib.dwg_free(ptr);
   if (isDxf) applyDxfPlotProps(db, buffer); // Ü4.6: libredwg DXF girişinde çizdirme bayrağı ve alfa baytı güvenilmez
   normalizeLibredwg(db); // LWPOLYLINE kapalı bayrağı: DWG 512 -> DXF 1
+  // DXF: ham metinden (libredwg-web LAYOUT'un çizdirme alanlarını ve tablo XDATA'sını vermez). DWG: 70/280/281 karşılıkları yalnız R2007+
+  let tprops = null;
+  if (text) { try { tprops = scanDxfTableProps(text); } catch { tprops = null; } }
+  const dwgBlk = !isDxf && dwgVer >= 'AC1021';
+  const blockX = (b) => {
+    if (isDxf) return tprops?.blocks.get(nameKey(b.name)) || {};
+    const o = {};
+    if (b.description?.trim?.()) o.description = b.description.trim();
+    if (dwgBlk && !/^\*(model|paper)_space/i.test(b.name)) {
+      if (b.insertionUnits > 0 && b.insertionUnits <= 20) o.units = b.insertionUnits;
+      if (b.explodability === 0) o.explodable = false;
+      if (b.scalability === 1) o.scaleUniform = true;
+    }
+    return o;
+  };
+  /** LAYOUT'un kayıtlı sayfa ayarı (hiç ayarlanmamışsa yok sayılır: VoltCAD varsayılanı geçerli kalır) */
+  const pageX = (n) => { const p = tprops?.layouts.get(nameKey(n)); return p && !pageUnset(p.pairs, /^model$/i.test(n)) ? { plotSettings: p.pairs, plotX: p.x } : {}; };
   const out = {
     header: { INSUNITS: db.header?.INSUNITS, ACADVER: db.header?.ACADVER, LTSCALE: db.header?.LTSCALE, DIMSCALE: db.header?.DIMSCALE, DIMTXT: db.header?.DIMTXT, DIMASZ: db.header?.DIMASZ, PSLTSCALE: db.header?.PSLTSCALE,
-      LIMMIN: db.header?.LIMMIN, LIMMAX: db.header?.LIMMAX }, // Ü4.5 u4-plot: çizim sınırları (LIMITS)
+      LIMMIN: db.header?.LIMMIN, LIMMAX: db.header?.LIMMAX, // Ü4.5 u4-plot: çizim sınırları (LIMITS)
+      DIMSTYLE: typeof db.header?.DIMSTYLE === 'string' ? db.header.DIMSTYLE : undefined }, // Ü3.8: geçerli ölçü stilinin adı
     layers: db.tables.LAYER.entries,
     ltypes: db.tables.LTYPE.entries,
     styles: db.tables.STYLE?.entries || [],
@@ -110,8 +132,10 @@ export function parseDrawing(lib, consts, name, buffer) {
     blocks: db.tables.BLOCK_RECORD.entries.map((b) => ({
       name: b.name, basePoint: b.basePoint, entities: b.entities || [], handle: b.handle,
       flags: Number.isInteger(b.flags) ? b.flags : undefined, // BLOCK_RECORD 70: 4 xref, 8 overlay (HIJYEN XREF koruması)
+      ...blockX(b), // Ü3.9: units, explodable, scaleUniform, description (yalnız varsayılandan farklıysa)
     })),
-    layouts: (db.objects?.LAYOUT || []).map((l) => ({ name: l.layoutName, br: l.paperSpaceTableId, tab: l.tabOrder, min: l.minLimit, max: l.maxLimit })),
+    layouts: (db.objects?.LAYOUT || []).map((l) => ({ name: l.layoutName, br: l.paperSpaceTableId, tab: l.tabOrder, min: l.minLimit, max: l.maxLimit, ...pageX(l.layoutName) })),
+    pageSetups: tprops?.pages || [], // Ü4.2: adlandırılmış sayfa ayarları (PLOTSETTINGS nesneleri)
     entities: db.entities,
     groups: groupsFromLibredwg(db.objects), // adlandırılmış gruplar (ACAD_GROUP)
     uids: uidTableFromLibredwg(db.objects), // katman/blok/belge kalıcı UID'leri (VOLTCAD_UID XRECORD)

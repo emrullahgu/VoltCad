@@ -693,7 +693,7 @@ function xdataOut(xd, e, w, st, modified) {
   for (const g of xdataGroups(xd)) {
     const app = String(g[0][1]).trim();
     if (!app || up(app) === 'VOLTCAD') continue;
-    if (modified && up(app) === 'ACAD' && DIM_TYPES.has(e.type)) continue; // DSTYLE geçersiz kılmaları yeni ölçü stilini ezmesin
+    if ((modified || w.dstyled?.has(e)) && up(app) === 'ACAD' && DIM_TYPES.has(e.type)) continue; // (yerel ölçü DSTYLE'ı kendisi yazar) DSTYLE geçersiz kılmaları yeni ölçü stilini ezmesin
     const pairs = [[1001, enc(w, app)]];
     let ok = true;
     for (let i = 1; i < g.length; i++) {

@@ -299,6 +299,11 @@ export function mfAssist(input, ctx, onPick) {
 registry.scriptHooks = registry.scriptHooks || [];
 registry.dxfHeaderHooks = registry.dxfHeaderHooks || [];
 export function registerScriptHook(h) { registry.scriptHooks.push(h); return () => { const i = registry.scriptHooks.indexOf(h); if (i >= 0) registry.scriptHooks.splice(i, 1); }; }
+// Ölçü stili başvurusu (src/ext/dimstyle.js): DXF 2004 yazıcısı yerel ölçünün 3 grubuna yazılacak stil adını sorar.
+//   registerDimStyleRef((e, w) => ({name, xd: [[kod, değer], …]}) | null)   xd: stilden farklar (ACAD "DSTYLE" XDATA'sı)
+//   null → yazıcının içerik anahtarlı VOLTCAD_n kaydı. Dönen adın DIMSTYLE kaydını kancayı kuran eklenti yazar.
+registry.dimStyleRef = registry.dimStyleRef || null;
+export function registerDimStyleRef(fn) { registry.dimStyleRef = fn; }
 export function registerDxfHeaderHook(fn) { registry.dxfHeaderHooks.push(fn); }
 // ---- d2x/pluginhost ----
 // Çalışma anında eklenti yükleme ve SECURELOAD (src/plugin-host.js, src/ext/pluginhost.js; docs/features/pluginhost.md)
