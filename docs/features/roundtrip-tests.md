@@ -20,19 +20,35 @@ Plandaki karşılığı: `docs/arastirma/2026-12-21-urunlesme-plani.md` §3.6 ("
 | geometri | Ana geometri: uç noktalar, merkez, yarıçap, ekleme noktası, köşeler, çoklu çizgi köşeleri (toleranslı) | Evet |
 | xdata | Uygulama adına göre XDATA taşıyan varlık sayısı | Evet |
 | ole / proxy | OLE2FRAME, ACAD_PROXY_ENTITY, ACAD_PROXY_OBJECT sayıları | Evet |
-| dönüşüm | Bilinen tür değişimleri: DIMENSION → INSERT, ACAD_TABLE → INSERT, MULTILEADER → LEADER, POLYLINE ↔ LWPOLYLINE… | Hayır (`--strict` ile evet) |
+| dönüşüm | Temsil değişimi: POLYLINE ↔ LWPOLYLINE (geometri ayrıca denetlenir) | Hayır (`--strict` ile evet) |
+| indirgeme | Nesnenin anlamını yitirdiği tür değişimi: DIMENSION → INSERT, LEADER / MULTILEADER → çizgi ya da MTEXT, ACAD_TABLE → INSERT, MLINE → çizgi, 3DSOLID / REGION → POLYLINE, ATTRIB / ATTDEF → TEXT, WIPEOUT → SOLID / HATCH | **Evet.** Yalnız hedef sürüm o türü hiç taşıyamıyorsa dönüşüm sayılır (aşağıda). `--allow-conversions` hepsini dönüşüm sayar |
 | nesne | Sözlük ve nesne sayıları (XRECORD, DICTIONARY, VISUALSTYLE…) | Hayır, uyarı |
 | alt-varlık | VERTEX, SEQEND sayıları (çoklu çizgi biçimi değişince doğal olarak değişir) | Hayır, uyarı |
 
 Her koşunun sonucu şunlardan biridir:
 
 - **KAYIPSIZ:** envanter aynı.
-- **DÖNÜŞÜMLÜ:** kayıp yok, bazı nesneler başka türe çevrildi.
+- **DÖNÜŞÜMLÜ:** kayıp yok; bazı nesneler başka türe çevrildi (temsil değişimi ya da biçimin zorunlu kıldığı indirgeme).
 - **KAYIPLI:** veri kaybı var.
 - **HATA:** kayıt ya da yeniden açma başarısız.
 - **ATLANDI:** biçim bu kaynağa uygulanmıyor ya da ortamda yok.
 
 Geometri toleransı varsayılan olarak `1e-6`'dır. Büyük koordinatlarda tolerans değerin büyüklüğüyle ölçeklenir.
+
+### İndirgeme ne zaman dönüşüm sayılır
+
+Her kayıt biçiminin `forcedDowngrades` listesi vardır. Bu liste yalnız hedef sürümün hiç taşıyamadığı türleri içerir:
+
+| Biçim | Zorunlu indirgemeler |
+|---|---|
+| `dxf2004` | MULTILEADER (AC1021'de geldi) |
+| `dxf-r12` | R13 ve sonrası türler: LEADER, MLINE, REGION, 3DSOLID, WIPEOUT, ACAD_TABLE, ARC_DIMENSION, LARGE_RADIAL_DIMENSION, MULTILEADER |
+| `dwg2000-js`, `dwg2000-wasm` | ACAD_TABLE, ARC_DIMENSION, LARGE_RADIAL_DIMENSION, MULTILEADER |
+| `dwg-inplace` | yok |
+
+Yazıcının kendi tercihiyle yaptığı patlatma bu listeye girmez. Örnek: DXF 2004 yazıcısı LEADER'ı çizgiye patlatır. AC1018 LEADER'ı taşıyabildiği için bu bir kayıptır ve kapıyı kapatır. VoltCAD'in kendi DXF 2004 çıktısı (`fikstur-temel.dxf`, MLEADER'ı LEADER olarak yazar) yeniden kaydedilince bu kayıp görünür.
+
+İndirgemeler sayıya göre eşleştirilir. Bu türlerin çoğunun geometrisi denetlenmez. Bu yüzden izin verilmiş bir indirgeme de veri korunduğunun kanıtı değildir.
 
 **Sınır:** kaynak da çıktı da aynı LibreDWG okuyucusuyla okunur. LibreDWG'nin hiç göremediği bir kayıp bu karşılaştırmada görünmez. Bağımsız denetim için ODA kapısı vardır (aşağıda).
 
@@ -80,7 +96,9 @@ Gerçek proje dosyaları gizli ya da telifli olabilir. Bu yüzden depoya girmezl
    node tools/roundtrip-report.mjs D:\proje\dwg
    ```
 
-4. Rapor `tools/.work/roundtrip/rapor.md` dosyasına yazılır. Kaydedilen çıktı dosyaları `tools/.work/roundtrip/cikti/` altındadır. Bu klasör de git dışıdır. Çıktıları AutoCAD'de elle açıp `AUDIT` çalıştırabilirsiniz.
+4. Rapor `tools/.work/roundtrip/rapor.md` dosyasına yazılır. Kaydedilen çıktı dosyaları `tools/.work/roundtrip/cikti/` altındadır. Bu klasör de git dışıdır ve her koşuda temizlenir. Çıktıları AutoCAD'de elle açıp `AUDIT` çalıştırabilirsiniz.
+
+   **Uyarı:** çıktıları başka bir klasöre almak için `--keep=klasör` verirseniz araç o klasörde hiçbir şey silmez. Klasör yeni ya da boş olmalıdır; ya da yalnız aracın önceki çıktılarını (`…__dxf2004.dxf` gibi) içermelidir. Depo kökü ya da üst klasörü, `tests/roundtrip/local/`, `samples/` ve girdi klasörleri reddedilir. Böylece kendi dosyalarınız silinmez.
 
 Rapor dosya adlarını içerir. Paylaşmadan önce gözden geçirin.
 
@@ -113,20 +131,23 @@ Her çıktı dosyası için şunlar yapılır:
 
 Sonuç şöyle değerlendirilir:
 
-- ODA çıktı üretmezse ya da `.err`/`.log` dosyasına hata yazarsa sonuç **KALDI** olur.
-- Çıktı üretilirse LibreDWG ile yeniden okunur ve VoltCAD çıktısıyla karşılaştırılır. Fark raporda bilgi olarak görünür.
+- ODA sıfır olmayan çıkış koduyla biterse, çıktı üretmezse ya da `.err`/`.log` dosyasına hata yazarsa sonuç **KALDI** olur.
+- Çıktı üretilirse LibreDWG ile yeniden okunur ve VoltCAD çıktısıyla karşılaştırılır. Kayıp varsa (ör. denetim bozuk bir nesneyi `.err` yazmadan attıysa) sonuç yine **KALDI** olur. Yalnız POLYLINE ↔ LWPOLYLINE temsil değişimine izin verilir.
 
 Linux'ta ODA bir ekran ister. Gerekirse `xvfb-run` ile çalıştırın: `xvfb-run node tools/roundtrip-report.mjs`.
 
 ## Kapı ve taban çizgisi
 
-- `--gate`: kayıplı ya da hatalı koşu ya da ODA başarısızlığı varsa çıkış kodu 1 olur. `--strict` ile dönüşümler de kayıp sayılır.
+- `--gate`: kayıplı ya da hatalı koşu ya da ODA başarısızlığı varsa çıkış kodu 1 olur. İndirgemeler kayıptır. `--allow-conversions` onları dönüşüm sayar; bu kip karar 13 için kanıt değildir. `--strict` ile dönüşümler de kayıp sayılır.
 - `tests/roundtrip/baseline.json`: depo örnekleri ve fikstürler için bugünkü kayıp imzası. `npm test` içindeki `tests/roundtrip.test.js` bütün biçimleri çalıştırır. Bir kayıp yeni çıkarsa ya da sayısı artarsa test **başarısız** olur.
+- Taban çizgisinde olup bu koşuda sonucu olmayan anahtar da gerilemedir: kayıt hata verdi, kaynak okunamadı, biçim ortamda olmadığı için atlandı ya da örnek silindi. `--formats`, `--no-samples` ve `--no-fixtures` ile bilerek dışarıda bırakılanlar sayılmaz.
 - Bir birim kaybı azaltırsa test geçer ve iyileşmeyi yazar. Taban çizgisini şöyle güncelleyin:
 
   ```
   node tools/roundtrip-report.mjs --write-baseline
   ```
+
+  Bu komut yalnız tam koşuda çalışır: dosya girdisi, `--formats`, `--no-samples`, `--no-fixtures`, `--tol` ya da `--allow-conversions` verilirse reddeder. Hata veren ya da ortamda olmayan biçim varsa da yazmaz. Böylece kısmi bir koşu taban çizgisinin diğer anahtarlarını silmez.
 
   Güncellenen `baseline.json` dosyasını aynı committe gönderin.
 - `--baseline`: komut satırında taban çizgisiyle karşılaştırır. Gerileme varsa çıkış kodu 1 olur.
@@ -145,8 +166,9 @@ Her dosya birimi (Ü2.x) bu kapıyla kapanır: `npm test` yeşil olmalı ve taba
 | `--no-samples`, `--no-fixtures`, `--no-local` | Girdi gruplarını kapatır |
 | `--tol=1e-4` | Geometri toleransı |
 | `--strict` | Dönüşümleri kayıp say |
+| `--allow-conversions` | Biçimin zorunlu kılmadığı indirgemeleri de dönüşüm say (kapı için kanıt değildir) |
 | `--out=yol.md`, `--json` | Rapor yolu; ayrıca JSON |
-| `--keep=dizin`, `--no-keep` | Çıktı dosyalarının yeri; saklama |
+| `--keep=dizin`, `--no-keep` | Çıktı dosyalarının yeri (yeni ya da boş klasör; hiçbir şey silinmez); saklama |
 | `--oda=yol`, `--no-oda`, `--oda-version=ACAD2018` | ODA kapısı |
 | `--gate`, `--baseline`, `--write-baseline` | Kapı ve taban çizgisi |
 
@@ -166,5 +188,5 @@ Her dosya birimi (Ü2.x) bu kapıyla kapanır: `npm test` yeşil olmalı ve taba
 ## Doğrulanmayanlar
 
 - Gerçek ODA File Converter ile çalıştırma denenmedi; geliştirme makinesinde kurulu değil. Testler sahte bir dönüştürücü kullanır.
-- ODA'nın hata dosyası adları (`.err`) ve çıkış kodu anlamı ODA belgesine göre varsayıldı.
+- ODA'nın hata dosyası adları (`.err`) ve çıkış kodu anlamı (başarıda 0) ODA belgesine göre varsayıldı. Bu yüzden kapı tek bir sinyale dayanmaz: çıkış kodu, hata dosyası ve bağımsız yeniden okuma birlikte değerlendirilir.
 - Depoda AutoCAD üretimi yalnız iki DWG (2000, 2018) ve bir DXF var. R2004, R2007, R2010, R2013 örnekleri yok.
