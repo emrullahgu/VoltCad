@@ -1,0 +1,109 @@
+// Ü3.9 WBLOCK — blok, seçim ya da tüm çizimi yeni bir çizim dosyasına (.dxf / .vcad) yazma. Saf mantık, DOM yok.
+// Arayüz: src/ext/blocks.js · Belge: docs/features/blocks.md · Testler: tests/block-wblock.test.js
+//
+// Kaynak:
+//   block     bir blok tanımı: nesneleri blok çerçevesinde (taban noktası → 0,0); ATTDEF'ler korunur, böylece dosya başka
+//             çizime blok olarak eklendiğinde öznitelikler gelir
+//   objects   seçili nesneler: seçilen baz noktası 0,0 olur
+//   all       tüm model (yalnız kullanılan bloklar / katmanlar / çizgi tipleri / yazı stilleri — AutoCAD "Entire drawing")
+// Yeni dosya yalnız gereken tanımları taşır (iç içe bloklar, katmanlar, çizgi tipleri, yazı stilleri). Nesnelerin UID ve
+// tutamaçları atılır (yeni çizimde yeniden verilir); kaynak çizim değişmez.
+import { translate } from '../geometry.js';
+import { transformEntity, CadDocument } from '../document.js';
+import { VCAD_VERSION } from '../vcad-migrate.js';
+import { writeDxf2004 } from '../dxf2004.js';
+import { blockDeps } from './core.js';
+import { t } from '../i18n.js';
+
+const clone = (o) => structuredClone(o);
+const U = (s) => String(s ?? '').toUpperCase();
+const TEXTY = new Set(['TEXT', 'MTEXT', 'ATTDEF', 'ATTRIB', 'DIMENSION', 'LEADER', 'MULTILEADER', 'MLEADER']);
+
+function strip(e) {
+  delete e.uid; delete e.handle; delete e._bedit; delete e.ownerBlockRecordSoftId; delete e.ownerHandle;
+  for (const a of Array.isArray(e.attribs) ? e.attribs : []) { delete a.uid; delete a.handle; }
+  return e;
+}
+function topRefs(ents) {
+  const names = new Set();
+  for (const e of ents) {
+    if ((e?.type === 'INSERT' || e?.type === 'DIMENSION') && typeof e.name === 'string') names.add(e.name);
+    if ((e?.type === 'MULTILEADER' || e?.type === 'MLEADER') && e._ml) { if (e._ml.ins?.name) names.add(e._ml.ins.name); if (e._ml.block) names.add(e._ml.block); }
+  }
+  return names;
+}
+
+/**
+ * Yeni çizimin yerel (.vcad) nesnesi.
+ * @param {object} doc
+ * @param {{source:'block'|'objects'|'all', name?:string, ids?:any[], base?:number[], units?:number}} o
+ * @returns {{error?:string, native?:object, stats?:{entities:number, blocks:number, layers:number}}}
+ */
+export function wblockNative(doc, o) {
+  let ents = [];
+  if (o.source === 'block') {
+    const blk = doc.blocks.get(o.name);
+    if (!blk) return { error: t('Blok yok: {name}', { name: o.name }) };
+    const bp = blk.basePoint || { x: 0, y: 0 };
+    const m = translate(-(bp.x || 0), -(bp.y || 0));
+    ents = (blk.entities || []).map((e) => { const c = strip(clone(e)); if (bp.x || bp.y) transformEntity(c, m); return c; });
+  } else if (o.source === 'objects') {
+    const ids = (o.ids || []).filter((id) => doc.items.has(id));
+    if (!ids.length) return { error: t('Nesne seçilmedi') };
+    const b = o.base || [0, 0];
+    const m = translate(-b[0], -b[1]);
+    const order = new Map(doc.order.map((id, i) => [id, i]));
+    ids.sort((a, c) => (order.get(a) ?? 0) - (order.get(c) ?? 0));
+    ents = ids.map((id) => { const c = strip(clone(doc.items.get(id).e)); if (b[0] || b[1]) transformEntity(c, m); return c; });
+  } else if (o.source === 'all') {
+    ents = doc.order.map((id) => doc.items.get(id)?.e).filter(Boolean).map((e) => strip(clone(e)));
+  } else return { error: t('Bilinmeyen kaynak: {source}', { source: o.source }) };
+  if (!ents.length) return { error: t('Yazılacak nesne yok') };
+  // bağımlılıklar
+  const deps = blockDeps(doc.blocks, topRefs(ents));
+  if (o.source === 'block') deps.delete(o.name); // tanımın kendisi dosyanın modelidir
+  const blocks = [...deps].map((n) => { const b = clone(doc.blocks.get(n)); for (const e of b.entities || []) strip(e); delete b.handle; return b; });
+  const all = [...ents, ...blocks.flatMap((b) => b.entities || [])];
+  const layerNames = new Set(['0']), ltNames = new Set(), styleNames = new Set();
+  const visit = (e) => {
+    if (!e || typeof e !== 'object') return;
+    layerNames.add(e.layer || '0');
+    if (e.lineType) ltNames.add(U(e.lineType));
+    const tx = e.text && typeof e.text === 'object' ? e.text : e;
+    if (TEXTY.has(e.type) && tx.styleName) styleNames.add(U(tx.styleName));
+    for (const a of e.attribs || []) visit(a);
+  };
+  for (const e of all) visit(e);
+  const layers = [];
+  for (const n of layerNames) {
+    const L = doc.layers.get(n);
+    layers.push(L ? clone(L) : { name: n, color: '#ffffff', off: false, frozen: false, locked: false });
+    if (L?.lt) ltNames.add(U(L.lt));
+  }
+  const ltypes = [...(doc.ltypes || new Map())].filter(([k]) => ltNames.has(U(k))).map(([key, def]) => ({ key, def: clone(def) }));
+  const textStyles = [...(doc.textStyles || new Map())].filter(([k]) => styleNames.has(U(k)) || U(k) === 'STANDARD').map(([, s]) => clone(s));
+  const units = Number.isInteger(o.units) ? o.units : (o.source === 'block' && doc.blocks.get(o.name)?.units) || doc.units || 4;
+  const native = {
+    format: 'voltcad', version: VCAD_VERSION, units, ltscale: doc.ltscale || 1, header: { INSUNITS: units }, layers, ltypes, textStyles, psltscale: doc.psltscale === 0 ? 0 : 1,
+    blocks, entities: ents, constraints: [], idMap: [], layouts: [], app: 'VoltCAD', saved: new Date().toISOString(),
+  };
+  return { native, stats: { entities: ents.length, blocks: blocks.length, layers: layers.length } };
+}
+
+/** Yerel nesneden geçici belge (DXF yazımı ya da test için) */
+export function docFromNative(native, name = 'wblock.dxf') {
+  const d = new CadDocument();
+  d.loadNative(clone(native), name);
+  return d;
+}
+
+/** Yerel nesneden DXF 2004 metni */
+export function wblockDxf(native, name = 'wblock.dxf') {
+  return writeDxf2004(docFromNative(native, name));
+}
+
+/** Önerilen dosya adı (geçersiz karakterler _) */
+export function wblockFileName(o, docName = 'cizim') {
+  const base = o.source === 'block' ? String(o.name || 'blok') : `${String(docName).replace(/\.[^.]+$/, '')}_${o.source === 'all' ? 'tum' : 'secim'}`;
+  return base.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').slice(0, 120) || 'blok';
+}
