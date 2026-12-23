@@ -223,8 +223,10 @@ export function clipPrims(prims, poly, invert = false) {
     } else if (p.t === 'text') {
       if (pointInPolygon(p.x, p.y, poly) !== invert) out.push(p);
     } else if (p.t === 'img') {
-      const cx = p.o[0] + (p.u[0] * p.W + p.v[0] * p.H) / 2, cy = p.o[1] + (p.u[1] * p.W + p.v[1] * p.H) / 2;
-      if (pointInPolygon(cx, cy, poly) !== invert) out.push(p);
+      // Ü2.4: resim gerçekten kırpılır (clips: her öğe tek–çift kuralıyla bir bölge, hepsinin kesişimi görünür)
+      const c = [[0, 0], [p.W, 0], [p.W, p.H], [0, p.H]].flatMap(([i, j]) => [p.o[0] + i * p.u[0] + j * p.v[0], p.o[1] + i * p.u[1] + j * p.v[1]]);
+      if (!boxesOverlap(bboxOf(c), pb)) { if (invert) out.push(p); continue; }
+      out.push({ ...p, clips: [...(p.clips || []), invert ? [c, poly] : [poly]] });
     } else out.push(p);
   }
   return out;

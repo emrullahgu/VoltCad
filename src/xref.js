@@ -305,7 +305,7 @@ export function buildXrefContent(db, name, { doc = null, takenNames = new Set() 
   const usedLayers = new Set();
   const ren = (e) => {
     const x = structuredClone(e);
-    delete x.ownerBlockRecordSoftId;
+    delete x.ownerBlockRecordSoftId; delete x.imageDefReactorHandle; if (x._idef) delete x._idef.h0; // Ü2.4: başka dosyanın tutamaçları
     x.layer = layerName(x.layer);
     usedLayers.add(x.layer);
     if ((x.type === 'INSERT' || x.type === 'DIMENSION') && x.name) {

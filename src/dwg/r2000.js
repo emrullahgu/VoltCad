@@ -102,8 +102,9 @@ export function lwIndex(v) {
 }
 /** Desteklenen DXF varlık türleri (diğerleri raporda "atlandı") */
 export const SUPPORTED_ENTITIES = ['LINE', 'CIRCLE', 'ARC', 'POINT', 'ELLIPSE', 'SPLINE', 'LWPOLYLINE', 'POLYLINE', 'TEXT', 'MTEXT', 'ATTDEF', 'INSERT',
-  'SOLID', 'TRACE', '3DFACE', 'HATCH', 'XLINE', 'RAY', 'LEADER', 'DIMENSION', 'VIEWPORT'];
-export const SUPPORTED_OBJECTS = ['DICTIONARY', 'ACDBDICTIONARYWDFLT', 'ACDBPLACEHOLDER', 'LAYOUT', 'DICTIONARYVAR', 'XRECORD'];
+  'SOLID', 'TRACE', '3DFACE', 'HATCH', 'XLINE', 'RAY', 'LEADER', 'DIMENSION', 'VIEWPORT', 'IMAGE', 'WIPEOUT'];
+export const SUPPORTED_OBJECTS = ['DICTIONARY', 'ACDBDICTIONARYWDFLT', 'ACDBPLACEHOLDER', 'LAYOUT', 'DICTIONARYVAR', 'XRECORD',
+  'IMAGEDEF', 'IMAGEDEF_REACTOR', 'RASTERVARIABLES', 'WIPEOUTVARIABLES']; // Ü2.4
 
 const up = (s) => String(s ?? '').trim().toUpperCase();
 const pt3 = (p) => ({ x: +p?.x || 0, y: +p?.y || 0, z: +p?.z || 0 });
@@ -441,6 +442,14 @@ class Ctx {
           hookOnX: r.i(74), arrowOn: r.i(71, 1), unknownShort: 0, unknownBit2: 0, unknownBit3: 0, annotation: this.ref(r.s(340)), dimstyle: (this.dimstyles.get(up(r.s(3))) || this.dimstyles.get('STANDARD')).h });
         return one('LEADER');
       }
+      case 'IMAGE': case 'WIPEOUT': { // Ü2.4
+        const verts = [];
+        for (const [c, v] of r.body) { if (c === 14) verts.push({ p: { x: Number(v) || 0, y: 0 } }); else if (c === 24 && verts.length) verts[verts.length - 1].p.y = Number(v) || 0; }
+        const clipType = r.i(71, 1) === 1 && verts.length === 2 ? 1 : 2;
+        Object.assign(o, { classVersion: 0, ins: r.pt(10), u: r.pt(11), v: r.pt(12), size: { x: r.n(13), y: r.n(23) }, props: r.i(70), clipping: r.i(280), brightness: r.i(281, 50), contrast: r.i(282, 50), fade: r.i(283),
+          clipType, numVerts: verts.length, verts, def: this.ref(r.s(340)), reactor: this.ref(r.s(360)) });
+        return one(r.type);
+      }
       default:
         this.skip(r.type, dwgMsg(N_('{type} varlıkları R2000 yazıcısında desteklenmiyor (atlandı)'), { type: r.type }));
         return [];
@@ -675,6 +684,13 @@ class Ctx {
           break;
         }
         case 'ACDBPLACEHOLDER': this.add('ACDBPLACEHOLDER', r._h, o); break;
+        case 'IMAGEDEF': // Ü2.4
+          Object.assign(o, { classVersion: 0, size: { x: r.n(10), y: r.n(20) }, path: r.s(1, ''), loaded: r.i(280), units: r.i(281), pixel: { x: r.n(11), y: r.n(21) } });
+          o.reactors = r.reactors.map((x) => ({ h: this.ref(x) })).filter((x) => x.h); o.numReactors = o.reactors.length; // sözlük + IMAGEDEF_REACTOR'lar
+          this.add('IMAGEDEF', r._h, o); break;
+        case 'IMAGEDEF_REACTOR': Object.assign(o, { classVersion: 2 }); this.add('IMAGEDEF_REACTOR', r._h, o); break;
+        case 'RASTERVARIABLES': Object.assign(o, { classVersion: 0, frame: r.i(70), quality: r.i(71), units: r.i(72) }); this.add('RASTERVARIABLES', r._h, o); break;
+        case 'WIPEOUTVARIABLES': Object.assign(o, { frame: r.i(70) }); this.add('WIPEOUTVARIABLES', r._h, o); break;
         case 'DICTIONARYVAR': Object.assign(o, { schema: r.i(280), value: r.s(1, '') }); this.add('DICTIONARYVAR', r._h, o); break;
         case 'XRECORD': {
           const { data, objids } = this.xrecordData(r);
@@ -776,7 +792,7 @@ class Ctx {
     const hw = new BitWriter(4096); writeHeaderVars(hw, this.headerVals, this.headerHandles);
     const headerSec = section(SENTINELS.HEADER_BEGIN, hw.toBytes(), SENTINELS.HEADER_END);
     const cw = new BitWriter(512);
-    for (const n of classNames) { const d = CLASS_DEFS[n]; cw.BS(classNum.get(n)); cw.BS(0); cw.TV('ObjectDBX Classes'); cw.TV(d.cpp); cw.TV(n); cw.B(0); cw.BS(d.entity ? 0x1F2 : 0x1F3); }
+    for (const n of classNames) { const d = CLASS_DEFS[n]; cw.BS(classNum.get(n)); cw.BS(0); cw.TV(d.app || 'ObjectDBX Classes'); cw.TV(d.cpp); cw.TV(n); cw.B(0); cw.BS(d.entity ? 0x1F2 : 0x1F3); }
     const classSec = section(SENTINELS.CLASSES_BEGIN, cw.toBytes(), SENTINELS.CLASSES_END);
     // nesneler
     const NREC = 5;

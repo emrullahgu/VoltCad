@@ -208,6 +208,7 @@ export function planHandles(doc, P, seed) {
     }
     for (const b of doc?.blocks?.values?.() || []) for (const e of b?.entities || []) walk(e, 'b');
   } catch { /* plan eksik kalırsa yazımda yeni tutamaç verilir */ }
+  let top = 0;
   const free = (h) => h && !tpl.has(h) && !used.has(h) && handleValue(h) > 0;
   return {
     seed: s,
@@ -232,9 +233,11 @@ export function planHandles(doc, P, seed) {
     keep(h) {
       const n = normHandle(h);
       if (!free(n)) return null;
-      used.add(n);
+      used.add(n); top = Math.max(top, handleValue(n));
       return n;
     },
+    /** keep ile korunan en büyük tutamaç: $HANDSEED bunun üstünde olmalı (Ü2.4) */
+    top: () => top,
     /** Özgün tutamaç → bu yazımda kullanılan tutamaç (yazılmadıysa null) */
     written(h) { const n = normHandle(h); return n ? map.get(n) ?? null : null; },
     /** Özgün → yazılan eşlemesine kayıt (geçiş verisi alt varlıkları) */

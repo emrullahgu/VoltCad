@@ -82,6 +82,13 @@ export const CLASS_DEFS = {
   ACDBPLACEHOLDER: { cpp: 'AcDbPlaceHolder', entity: false },
   LAYOUT: { cpp: 'AcDbLayout', entity: false },
   DICTIONARYVAR: { cpp: 'AcDbDictionaryVar', entity: false },
+  // Ü2.4: raster resim (ISM = AutoCAD'in resim uygulaması adı, DXF CLASSES 3 grubu)
+  IMAGE: { cpp: 'AcDbRasterImage', app: 'ISM', entity: true },
+  WIPEOUT: { cpp: 'AcDbWipeout', app: 'WipeOut', entity: true },
+  IMAGEDEF: { cpp: 'AcDbRasterImageDef', app: 'ISM', entity: false },
+  IMAGEDEF_REACTOR: { cpp: 'AcDbRasterImageDefReactor', app: 'ISM', entity: false },
+  RASTERVARIABLES: { cpp: 'AcDbRasterVariables', app: 'ISM', entity: false },
+  WIPEOUTVARIABLES: { cpp: 'AcDbWipeoutVariables', app: 'WipeOut', entity: false },
 };
 
 // ---------------------------------------------------------------- ortak bölümler
@@ -421,6 +428,17 @@ function dictHandles(io, o) { objectHandles(io, o); for (const it of o.items || 
 obj(T.DICTIONARY, dictData, dictHandles);
 obj('ACDBDICTIONARYWDFLT', dictData, (io, o) => { dictHandles(io, o); io.H(5, o, 'default'); });
 obj('ACDBPLACEHOLDER');
+// Ü2.4: IMAGE ve WIPEOUT aynı yapıdadır (WIPEOUT'ta tanım / reaktör tutamacı 0)
+for (const t of ['IMAGE', 'WIPEOUT']) ent(t, (io, o) => {
+  io.BL(o, 'classVersion'); io.P3BD(o, 'ins'); io.P3BD(o, 'u'); io.P3BD(o, 'v'); io.P2RD(o, 'size'); io.BS(o, 'props'); io.B(o, 'clipping');
+  io.RC(o, 'brightness'); io.RC(o, 'contrast'); io.RC(o, 'fade'); io.BS(o, 'clipType');
+  if ((o.clipType | 0) !== 1) io.BL(o, 'numVerts'); else o.numVerts = 2;
+  io.arr(o, 'verts', o.numVerts | 0, (p) => io.P2RD(p, 'p'));
+}, (io, o) => { io.H(5, o, 'def'); io.H(3, o, 'reactor'); });
+obj('IMAGEDEF', (io, o) => { io.BL(o, 'classVersion'); io.P2RD(o, 'size'); io.TV(o, 'path'); io.B(o, 'loaded'); io.RC(o, 'units'); io.P2RD(o, 'pixel'); });
+obj('IMAGEDEF_REACTOR', (io, o) => { io.BL(o, 'classVersion'); });
+obj('RASTERVARIABLES', (io, o) => { io.BL(o, 'classVersion'); io.BS(o, 'frame'); io.BS(o, 'quality'); io.BS(o, 'units'); });
+obj('WIPEOUTVARIABLES', (io, o) => { io.BS(o, 'frame'); });
 obj('DICTIONARYVAR', (io, o) => { io.RC(o, 'schema'); io.TV(o, 'value'); });
 obj(T.XRECORD, (io, o) => {
   io.BL(o, 'numBytes'); io.bytes(o, 'data', o.numBytes | 0); io.BS(o, 'cloning');

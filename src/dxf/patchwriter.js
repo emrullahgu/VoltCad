@@ -27,6 +27,8 @@ import { INDEX_DICT } from '../layerstates.js';
 import { layerAci, layerColorPairs, layerTrPairs, TR_APP, blockProps, blockGroups, designCenterItems, blockXItems, BLOCK_X, BLOCK_GROUPS_VERSION, pagePlotPairs, pageXItems } from './tableprops.js';
 import { docPageSetups, normalizePageSetup, PS_FLAGS } from '../plot/pagesetup.js';
 import { unitToMeter } from '../calc.js';
+import { invertedClip } from '../raster/dxfimage.js'; // Ü2.4
+import { RASTER_OBJ, patchRasterObj, linkImageReactors, relinkImages, defInUse } from '../raster/dxfpatch.js'; // Ü2.4
 import { DXF_CODES, STANDARD, defaultStyle, normalizeStyle } from '../dimstyle.js';
 
 export const patchOptions = { enabled: true };
@@ -536,7 +538,11 @@ function patchCore(doc, P, ctx) {
     if (!g.h) continue;
     const fh = F.recs[g.recs[0]].h;
     if (!fh) continue;
-    if (srcKeys.has(g.key) && g.used) { M.set(fh, g.h); continue; }
+    if (srcKeys.has(g.key) && g.used) {
+      M.set(fh, g.h);
+      if (F.recs[g.recs[0]].type === 'IMAGE') { const a = normH(recVal(F, F.recs[g.recs[0]], 360)), b = normH(recVal(S, S.recs[S.byHandle.get(g.h)], 360)); if (a && b && S.byHandle.has(b)) setM(a, b); } // Ü2.4: reaktör nesnesi kaynaktaki
+      continue;
+    }
     if (!S.byHandle.has(g.h) && !usedOut.has(g.h)) { M.set(fh, g.h); usedOut.add(g.h); }
   }
 
@@ -559,7 +565,7 @@ function patchCore(doc, P, ctx) {
         if (sci == null) continue;
         setM(fe.h, se.h);
         if (DICT_TYPES.has(F.recs[fci].type)) matchDict(fci, sci, depth + 1);
-        else { align(fci, sci); if (F.recs[fci].type === 'GROUP' && S.recs[sci].type === 'GROUP') groupCmp.push([fci, sci, se, fe]); }
+        else { align(fci, sci); if (F.recs[fci].type === 'GROUP' && S.recs[sci].type === 'GROUP') groupCmp.push([fci, sci, se, fe]); if (RASTER_OBJ.has(F.recs[fci].type) && patchRasterObj(S, sci, F, fci, pe)) stats.objReplaced++; }
       } else if (!tpl.has(fe.h)) {
         for (const i of subtree(F, fe.h)) seeds.push([i, 'obj']);
       }
@@ -615,6 +621,8 @@ function patchCore(doc, P, ctx) {
       }
     }
   }
+
+  for (const h of doc._raster?.removed || []) { const i = S.byHandle.get(normH(h)); if (i != null && S.recs[i].type === 'IMAGEDEF' && !drop.has(i) && !defInUse(F, M, normH(h))) { dropRec(i); stats.objReplaced++; } } // Ü2.4: çizimden ayrılan resim tanımı
 
   // ---------- katmanlar (belge durumu)
   const ltNeed = []; // yamalanan katmanların kaynakta olmayabilecek çizgi tipleri (kapanışta LTYPE kaydı çekilir)
@@ -1022,6 +1030,10 @@ function patchCore(doc, P, ctx) {
       const at = o.findIndex((p) => p[0] >= 1000), nm = o.find((p) => p[0] === 2)?.[1];
       o.splice(at < 0 ? o.length : at, 0, ...blockGroups(blockProps([...(doc.blocks || [])].find(([k]) => up(k) === up(nm))?.[1])));
     }
+    if ((r.type === 'IMAGE' || r.type === 'WIPEOUT') && S.acadver >= 'AC1024' && invertedClip.has(P[r.s])) { // Ü2.4: ters kırpma R2010+ belgede kendi grubuyla (290)
+      const a = o.findIndex((p) => p[0] === 71); let b = a; while (b < o.length && [71, 91, 14, 24].includes(o[b][0])) b++;
+      if (a >= 0) o.splice(a, b - a, ...invertedClip.get(P[r.s]).map(([c, v]) => [c, v]));
+    }
     // yazıcının içerik anahtarlı VOLTCAD_n ölçü stili kaynakta aynı adla başka değerler taşıyorsa yeni adla eklenir
     if (dsNames.size) for (const p of o) if (((p[0] === 2 && r.type === 'DIMSTYLE') || (p[0] === 3 && DIM_REF_TYPES.test(r.type))) && dsNames.has(up(p[1]))) { p[1] = dsNames.get(up(p[1])); break; }
     return o;
@@ -1043,6 +1055,8 @@ function patchCore(doc, P, ctx) {
     stats.objReplaced++;
   }
   for (const fn of deferred) fn();
+  relinkImages({ S, F, M, mapH, pe, drop, repl });
+  linkImageReactors({ S, F, imported, M, mapH, pe, drop }); // Ü2.4: yeni resmin IMAGEDEF_REACTOR'ı korunan IMAGEDEF'in reaktör listesine
   // korunan pafta pencerelerinin donmuş katman listesinden (341) silinen katmanlar çıkarılır
   if (deleted.size) {
     for (let i = 0; i < S.recs.length; i++) {

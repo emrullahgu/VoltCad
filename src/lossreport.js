@@ -6,6 +6,7 @@
 import { tess, I } from './geometry.js';
 import { registry as EXT } from './ext-api.js';
 import { passOptions, rawHasData, passUnmodified, satBody } from './dxfpass.js';
+import { imageWritable, invertedLoss } from './raster/dxfimage.js'; // Ü2.4
 import { isOle, oleHasData, oleInfo } from './ole.js';
 
 const ACIS = new Set(['3DSOLID', 'REGION', 'BODY', 'SURFACE', 'EXTRUDEDSURFACE', 'LOFTEDSURFACE', 'REVOLVEDSURFACE', 'SWEPTSURFACE', 'PLANESURFACE', 'NURBSURFACE']);
@@ -51,7 +52,7 @@ export function openReport(doc) {
     const t = e.type;
     if (!t) continue;
     if (isOle(e)) { add(t, oleInfo(e) ? 'placeholder' : 'hidden'); continue; }
-    if (t === 'IMAGE') { if (!e._src) add(t, 'frame'); continue; }
+    if (t === 'IMAGE') { if (!e._src && !imageWritable(e)) add(t, 'frame'); continue; } // Ü2.4: dosyası bulunamayan resimler ayrı listelenir (src/ext/images.js)
     if (t === 'ACAD_TABLE') { add(t, tableDrawable(e) ? 'grid' : 'hidden'); continue; } // bloğu çözülemeyen tablo (çözülen INSERT olur)
     if (DRAWN.has(t) || t === 'VIEWPORT') continue;
     const n = drawCount(e, doc);
@@ -85,6 +86,7 @@ export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = tr
     if (t === 'ACAD_PROXY_ENTITY') { bump(r.lost, t); continue; } // DWG kaynağı: proxy verisi yazılamıyor (Ü2.7)
     if (t === 'ACAD_TABLE') { tableDrawable(e) ? bump(r.converted, t) : bump(r.lost, t); continue; }
     if ((t === 'MULTILEADER' || t === 'MLEADER') && !(mleaderNative && e._ml && !e._xf)) { bump(r.converted, t); continue; }
+    if (t === 'IMAGE' && imageWritable(e)) { bump(invertedLoss(e) ? r.converted : r.kept, t); continue; } // Ü2.4: ters kırpma R2010 öncesinde eşdeğer çokgen olur
     if (t === 'IMAGE' || t === 'WIPEOUT' || t === 'MLINE' || t === 'LEADER' || t === 'LARGE_RADIAL_DIMENSION') { bump(r.converted, t); continue; }
     if (SAME.has(t) || t === 'VSOLID' || (t === 'MULTILEADER' || t === 'MLEADER')) continue;
     if (EXT.entityTess?.[t] || DRAWN.has(t)) { bump(r.converted, t); continue; }

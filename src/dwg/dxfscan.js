@@ -43,6 +43,12 @@ export class Rec {
     }
     return out;
   }
+  /** {ACAD_REACTORS 330 …} içindeki tutamaçlar (Ü2.4) */
+  get reactors() {
+    const out = []; let on = false;
+    for (const [c, v] of this.pairs) { if (c === 102) on = v === '{ACAD_REACTORS'; else if (on && c === 330) out.push(v); }
+    return out;
+  }
   /** {ACAD_XDICTIONARY 360 …} içindeki sözlük tutamacı */
   get xdic() {
     let inX = false;

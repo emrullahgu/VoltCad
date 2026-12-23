@@ -1,5 +1,6 @@
 // Varlıkları (entity) çizilebilir ilkel öğelere (primitive) dönüştürür.
 // Matris: [a, b, c, d, e, f]  =>  x' = a*x + c*y + e ; y' = b*x + d*y + f
+import { tessRaster, imgBox } from './raster/prims.js'; // Ü2.4
 import { tameAngle } from './angle.js'; // Ü7
 import { ACI, rgbIntToHex } from './colors.js';
 import { wipeoutRing } from './wipeout.js';
@@ -661,6 +662,7 @@ export function tess(e, ctx, out) {
         break;
       }
       const o = e.position || e.insertionPoint, u = e.uPixel || e.uVector, v = e.vPixel || e.vVector, s = e.imageSize;
+      if (!e._src && e._idef) { tessRaster(e, { m, apply, pl, text, out, layer, color, blocks: ctx.blocks, full: !!ctx.pass?.full }); break; } // Ü2.4: dosyadan resim
       if (o && u && v && s) {
         const W = s.x, H = s.y;
         if (e._src) {
@@ -911,7 +913,7 @@ export function primsBBox(prims) {
     if (p.infinite) continue;
     if (p.t === 'pl') for (let i = 0; i < p.pts.length; i += 2) add(p.pts[i], p.pts[i + 1]);
     else if (p.t === 'fill' || p.t === 'wipe') for (const r of p.rings) for (let i = 0; i < r.length; i += 2) add(r[i], r[i + 1]);
-    else if (p.t === 'img') { const { o, u, v, W, H } = p; add(o[0], o[1]); add(o[0] + u[0] * W, o[1] + u[1] * W); add(o[0] + v[0] * H, o[1] + v[1] * H); add(o[0] + u[0] * W + v[0] * H, o[1] + u[1] * W + v[1] * H); }
+    else if (p.t === 'img') { const b = imgBox(p); add(b[0], b[1]); add(b[2], b[3]); }
     else if (p.t === 'text') {
       const w = textWidth(p.str, p.h) * (p.wf || 1);
       const c = Math.cos(p.rot), s = Math.sin(p.rot), k = Math.tan(p.obl || 0); // eğiklik: üst kenar k·h kayar

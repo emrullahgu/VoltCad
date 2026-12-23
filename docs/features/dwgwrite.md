@@ -151,7 +151,7 @@ Her kayıtta: yazılan DWG, LibreDWG `dwg_read_file` ile yeniden okunur (hata ko
   adları yanlışlıkla "eksik" raporlanmaz.
 - **Tutamaçlar**: kaynak DXF'teki her varlık tutamacı yeniden okunan dosyada aynı türle bulunmalı.
 - LibreDWG hata kodu ≥ 128 (kritik) ya da nesne sayısı 0 ise denetim **ölümcül** sayılır.
-- R2000'e yazılamayan varlıklar (ör. MLINE, IMAGE, 3DSOLID ACIS) "yazılmadı" satırı ve uyarı olarak listelenir.
+- R2000'e yazılamayan varlıklar (ör. MLINE, 3DSOLID ACIS) "yazılmadı" satırı ve uyarı olarak listelenir.
 
 Fikstür sınaması (`tests/dwgwrite.test.js`, her iki yazıcıyla): çizgi, yay, daire, LWPOLYLINE + 3B polyline, blok + ATTDEF/ATTRIB,
 katmanlar (Türkçe adlı katman `Ğ-ŞALT` ve blok `Ş-Blok` dahil), MTEXT/TEXT (Türkçe), patlatılmış ölçü, HATCH (desen + dolu), patlatılmış MLEADER (LEADER + MTEXT),

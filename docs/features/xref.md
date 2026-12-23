@@ -1,5 +1,7 @@
 # Dış referanslar: XREF paleti, XATTACH, XRELOAD / UNLOAD / DETACH / BIND, XCLIP
 
+Dosya başvurulu resimler (IMAGE, eksik resim listesi) aynı palettedir: `docs/features/resimler.md`.
+
 DWG/DXF dosyaları artık **gerçek dış referans** olarak bağlanır: çizime kopyalanmaz, dosyanın yolu saklanır ve içerik dosyadan okunur. DXF 2004 çıktısında AutoCAD'in tanıdığı xref bloğu yazılır (BLOCK 70 bayrağı 4/8, yol grup kodu 1). DWG/DXF açılırken dış referans blokları tanınır, dosyalar bulunup yüklenir. Önceki XATTACH, DWG/DXF'i önekli bir blok olarak çizime kopyalıyordu. Bu davranış `app.xattachLegacy` olarak yedekte durur ve ayrıştırıcı hazır değilse kullanılır.
 
 Kod:

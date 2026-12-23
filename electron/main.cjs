@@ -340,7 +340,7 @@ else {
 // kabul edilir (electron/ipc/_hub.cjs). Aşağıdaki düz kanallar bundan bağımsızdır ve değişmez.
 const ipcHub = require('./ipc/_hub.cjs');
 const egressIpc = require('./ipc/egress.cjs');
-const hub = ipcHub.createHub(ipcMain.raw, { app, net, dialog, shell, t, getWin: () => win, userData: () => app.getPath('userData'), closeWindow }, { isTrustedSender: (e) => sec.isTrustedSender(e, () => win) });
+const hub = ipcHub.createHub(ipcMain.raw, { app, net, dialog, shell, t, getWin: () => win, userData: () => app.getPath('userData'), closeWindow, isTrusted: (p) => isTrusted(p) }, { isTrustedSender: (e) => sec.isTrustedSender(e, () => win) });
 hub.loadDir(path.join(__dirname, 'ipc'));
 // Ü2.8: paketlenmiş uygulamada (dist-electron/main.cjs) ipc/ klasörü yok — .sv$ deposu statik require ile pakete girer
 // Paketlenmiş uygulamada (dist-electron/main.cjs) ipc/ klasörü yok: her modül statik require ile pakete girer ve
@@ -359,6 +359,7 @@ const STATIC_IPC = [
   ['license.cjs', () => require('./ipc/license.cjs')], // Ü6: hesap ve yetki (şifreli önbellek, RFC 8252 loopback)
   ['update.cjs', () => require('./ipc/update.cjs')], // Ü7 imzalı güncelleme kanalı
   ['clipboard.cjs', () => require('./ipc/clipboard.cjs')], // Ü3.5: yalnız VoltCAD pano biçimini okur
+  ['images.cjs', () => require('./ipc/images.cjs')], // Ü2.4: çizimin başvurduğu resim dosyaları (yalnız okuma)
 ];
 for (const [file, load] of STATIC_IPC) {
   try {

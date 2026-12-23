@@ -257,7 +257,7 @@ async function pageContent(doc, o) {
     if (annoView && it.e?._anno) { const v = annoView(it); if (!v?.bbox) continue; if (v !== it) it = { id, e: it.e, prims: v.prims, bbox: v.bbox }; }
     if (!inWin(it.bbox)) continue;
     for (const p of it.prims) {
-      if (!D.primVisible(p) || p.infinite || p.oleFrame) continue; // u2-2-ole-onizleme: OLE çerçevesi çizdirilmez (AutoCAD OLEFRAME=2)
+      if (!D.primVisible(p) || p.infinite || p.oleFrame || p.noplot) continue; // u2-2-ole-onizleme: OLE çerçevesi çizdirilmez (AutoCAD OLEFRAME=2)
       if (noPlot.size && noPlot.has(p.layer)) continue; // Ü4.1: NoPlot / Defpoints
       if (o.skipLayer?.(p.layer, D)) continue; // Ü4.6: yayınlama süzgeci (ör. çizdirilmeyen katmanlar)
       sty = styleHook ? styleHook(p, { doc: D, layer: D.layers.get(p.layer) || null }) || null : null;
@@ -278,12 +278,14 @@ async function pageContent(doc, o) {
         continue;
       }
       if (p.t === 'img') { // raster görüntü: birim kare → piksel eksenleri (çözümleme sayfa sonunda; olmazsa yalnız çerçeve kalır)
-        if (!o.images || !p.src) continue;
+        if (!(p.raster ? o.images !== false : o.images) || !p.src) continue; // Ü2.4: dosya başvurulu resim varsayılan olarak çizdirilir
         const { o: q0, u, v, W, H } = p;
         const x0 = X(q0[0]), y0 = Y(q0[1]);
         const nm = `Px${imgReq.length}`;
         imgReq.push({ name: nm, src: p.src, prim: p, at: ops.length });
-        ops.push(`q ${n(X(q0[0] + u[0] * W) - x0)} ${n(Y(q0[1] + u[1] * W) - y0)} ${n(X(q0[0] + v[0] * H) - x0)} ${n(Y(q0[1] + v[1] * H) - y0)} ${n(x0)} ${n(y0)} cm /${nm} Do Q`);
+        let cl = ''; // Ü2.4: kırpma bölgeleri (tek–çift, kesişim)
+        for (const rings of p.clips || []) cl += rings.map((r) => { let s = ''; for (let i = 0; i < r.length; i += 2) s += `${n(X(r[i]))} ${n(Y(r[i + 1]))} ${i ? 'l' : 'm'} `; return `${s}h `; }).join('') + 'W* n ';
+        ops.push(`q ${cl}${n(X(q0[0] + u[0] * W) - x0)} ${n(Y(q0[1] + u[1] * W) - y0)} ${n(X(q0[0] + v[0] * H) - x0)} ${n(Y(q0[1] + v[1] * H) - y0)} ${n(x0)} ${n(y0)} cm /${nm} Do Q`);
         continue;
       }
       if (p.t === 'pl') {
@@ -386,18 +388,19 @@ async function pageContent(doc, o) {
   if (imgReq.length) { // Ü4.6: görüntü çözümleme (src → {w, h, rgb|rgba|jpeg}); aynı kaynak bir kez gömülür
     const bySrc = new Map();
     for (const r of imgReq) {
-      if (!bySrc.has(r.src)) {
+      const ik = r.prim.adj ? `${r.src}|${r.prim.adj.b}|${r.prim.adj.c}|${r.prim.adj.f}` : r.src; // Ü2.4: aynı dosya, farklı parlaklık
+      if (!bySrc.has(ik)) {
         let img = null;
-        for (const fn of [o.resolveImage, ...(EXT.pdfImageResolvers || [])]) {
+        for (const fn of r.prim.raster ? [...(EXT.pdfImageResolvers || []), o.resolveImage] : [o.resolveImage, ...(EXT.pdfImageResolvers || [])]) {
           if (typeof fn !== 'function') continue;
           try { img = await fn(r.src, r.prim); } catch (err) { console.warn('PDF görüntü çözümleme hatası', err); img = null; }
           if (img) break;
         }
         const rec = img ? await pdfImageRecord(`Pi${bySrc.size}`, img) : null;
-        bySrc.set(r.src, rec);
+        bySrc.set(ik, rec);
         if (rec) images.push(rec);
       }
-      const rec = bySrc.get(r.src);
+      const rec = bySrc.get(ik);
       ops[r.at] = rec ? ops[r.at].replace(`/${r.name} Do`, `/${rec.name} Do`) : '';
     }
   }
