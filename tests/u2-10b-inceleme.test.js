@@ -53,8 +53,8 @@ test('İnceleme: DIMASSOC — geometrisi silinen ya da tek başına taşınan ö
     del(d, isH('398', '419', '41A')); t = writeDxf2004(d, o); audit(t); assert.deepEqual(assoc(t), []);
     assert.equal(recs(t).filter((r) => r.sec === 'ENTITIES' && isDim(r)).length, items(d, isDim).length, 'ölçüler kalır');
     d = open(S0); move(d, isDim); t = writeDxf2004(d, o); audit(t); assert.deepEqual(assoc(t), []);
-    // yeniden yazılan 3B çoklu çizginin köşesine bağlı ilişki (42F) gider, ötekiler kalır
-    d = open(S0); move(d, isH('398', '419', '41A')); t = writeDxf2004(d, o); audit(t); assert.deepEqual(assoc(t), src.filter((h) => h !== '42F'));
+    // tam yazımda 3B çoklu çizginin köşesine bağlı ilişki (42F) gider; yamada köşeler tutamacını korur, ilişki kalır
+    d = open(S0); move(d, isH('398', '419', '41A')); t = writeDxf2004(d, o); audit(t); assert.deepEqual(assoc(t), src.filter((h) => o.patch !== false || h !== '42F'));
   }
 });
 

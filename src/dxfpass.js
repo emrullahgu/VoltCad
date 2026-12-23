@@ -153,6 +153,28 @@ export function styleFamilyX(rec) {
  */
 const SYM_TABLES = new Set(['BLOCK_RECORD', 'STYLE', 'LTYPE', 'LAYER', 'DIMSTYLE']);
 const decodeDxfU = (s) => s.replace(/\\U\+([0-9A-Fa-f]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+// Grup kodu türleri (DXF başvurusu): 0 = tanımsız aralık, 1 = metin / tutamaç, 2 = gerçek, 3 = tamsayı
+const CODE_KIND = (() => {
+  const k = new Uint8Array(1072), set = (a, b, v) => k.fill(v, a, b + 1);
+  set(0, 9, 1); set(10, 59, 2); set(60, 79, 3); set(90, 99, 3); set(100, 105, 1); set(110, 149, 2); set(160, 179, 3); set(210, 239, 2); set(270, 299, 3); set(300, 369, 1);
+  set(370, 389, 3); set(390, 399, 1); set(400, 409, 3); set(410, 419, 1); set(420, 429, 3); set(430, 439, 1); set(440, 459, 3); set(460, 469, 2); set(470, 481, 1);
+  set(1000, 1009, 1); set(1010, 1059, 2); set(1060, 1071, 3);
+  return k;
+})();
+const isDigit = (c) => c >= 48 && c <= 57;
+/** Sayısal grubun değeri: geçerliyse aynen (baştaki / sondaki boşluk serbest), değilse en yakın geçerli sayı */
+function numeric(s, int) {
+  let i = 0, c = s.charCodeAt(0);
+  while (c === 32 || c === 9) c = s.charCodeAt(++i);
+  if (c === 43 || c === 45) c = s.charCodeAt(++i);
+  const i0 = i;
+  while (isDigit(c)) c = s.charCodeAt(++i);
+  if (i > i0 && i - i0 < 19 && (i === s.length || c === 32 || c === 9)) return s;
+  const v = Number(s);
+  if (!Number.isFinite(v) || !s.trim()) return '0';
+  return int ? (Number.isSafeInteger(Math.trunc(v)) ? String(Math.trunc(v) + 0) : '0') : s;
+}
+
 export function scanDxfPass(text) {
   if (typeof text !== 'string' || !text) return null;
   const n = text.length;
@@ -174,9 +196,14 @@ export function scanDxfPass(text) {
   const x2 = new X2Collector(splitRecord, xdataGroups, objectSubtree), x2ins = [];
 
   const closeParent = () => { parent = null; };
+  /** Özniteliğin kendi uzantı sözlüğü ve yabancı XDATA'sı */
+  const attrib = (r) => {
+    const s = splitRecord(r), xd = s.xdata.length ? xdataGroups(s.xdata).filter((g) => up(g[0][1]) !== 'VOLTCAD').flat() : [];
+    if (s.handle && (xd.length || s.xdict)) { out.ents[s.handle] = { t: 'ATTRIB', ...(xd.length ? { xd } : {}), ...(s.xdict ? { xdict: s.xdict } : {}) }; any = true; }
+  };
   const entity = (r) => {
     const t = up(r[0][1]);
-    if (parent && SUB_TYPES.has(t)) { if (parent.sub) parent.sub.push(r); if (t === 'SEQEND') closeParent(); return; }
+    if (parent && SUB_TYPES.has(t)) { if (parent.sub) parent.sub.push(r); else if (t === 'ATTRIB') attrib(r); if (t === 'SEQEND') closeParent(); return; }
     closeParent();
     const s = splitRecord(r);
     // d3a/kernel3d: POLYFACE (70 & 64) ve çokgen ağı (70 & 16) POLYLINE'ları libredwg-web hiç okumuyor → ham saklanır
@@ -232,13 +259,19 @@ export function scanDxfPass(text) {
       default: break;
     }
   };
+  let inXd = false;
   for (;;) {
     const cl = line(); if (cl === null) break;
     const vl = line(); if (vl === null) break;
     const code = parseInt(cl, 10);
     if (!Number.isFinite(code)) break; // bozuk dosya: o ana kadarki veri kullanılır
     if (code === 999) continue;
-    if (code === 0) { flush(); rec = [[0, vl.trim()]]; } else if (rec) rec.push([code, vl]);
+    if (code === 0) { flush(); rec = [[0, vl.trim()]]; inXd = false; } else if (rec) {
+      // bozuk grup saklanıp yeniden yazılırsa okuyucular (LibreDWG, AutoCAD) dosyanın kalanını atar: tanımsız kod alınmaz, sayı olmayan sayı 0 olur
+      const kind = code > 0 && code < 1072 ? CODE_KIND[code] : 0;
+      if (code === 1001) inXd = true;
+      if (kind && (code < 1000 || inXd)) rec.push([code, kind === 1 ? vl : numeric(vl, kind === 3)]); // 1001'siz XDATA da okumayı keser
+    }
   }
   flush();
   for (const [h, hex] of acds) if (out.ents[h]?.raw) out.ents[h].sab = hex; // d3c/acis3d: R2013+ 3DSOLID/REGION/BODY SAB verisi
@@ -535,7 +568,8 @@ export function entityFromRaw(type, handle, body) {
 /** Belgedeki varlıklar: tutamaç → {e} (model, paftalar, blok tanımları) */
 function handleIndex(doc) {
   const m = new Map();
-  const add = (e) => { const h = normH(e?.handle); if (h && !m.has(h)) m.set(h, e); };
+  const one = (e) => { const h = normH(e?.handle); if (h && !m.has(h)) m.set(h, e); };
+  const add = (e) => { one(e); if (Array.isArray(e?.attribs)) for (const a of e.attribs) one(a); };
   for (const it of doc.items.values()) add(it.e);
   for (const L of doc.layouts || []) for (const e of (L._doc ? [...L._doc.items.values()].map((x) => x.e) : L.entities || [])) add(e);
   for (const b of doc.blocks.values()) for (const e of b?.entities || []) add(e);
@@ -661,6 +695,7 @@ export function applyPassthrough(db, doc, opts = {}) {
       if (typeof e.data === 'number') delete e.data;
       const nr = NATIVE_TYPES.has(e.type) ? nat?.ents?.[normH(e.handle)] : null; // Ü2.10b (src/dwg/nativeread.js)
       if (natRaw.has(e)) return; // addDwgNative kurdu ve listeye ekledi
+      if (Array.isArray(e.attribs)) for (const a of e.attribs) visit(a);
       if (p.xd || p.sat || p.raw || nr) { e._pass = p; if (!nr || attachNative(e, nr.rec, natCtx) || p.xd || p.sat || p.raw) touched.push(e); else delete e._pass; } // p.raw: Ü2.7 DWG proxy'si (src/proxy/dwgproxy.js) ham gövdeyle gelir
     };
     for (const it of doc.items.values()) visit(it.e);
@@ -743,11 +778,12 @@ export let lastWriteStats = null;
 function docHandleSet(w, st) {
   if (st.docH) return st.docH;
   st.docH = new Set();
-  const add = (h) => { const n = normH(h); if (n) st.docH.add(n); };
+  const one = (h) => { const n = normH(h); if (n) st.docH.add(n); };
+  const add = (e) => { one(e?.handle); if (Array.isArray(e?.attribs)) for (const a of e.attribs) one(a?.handle); };
   const doc = w.doc;
-  for (const it of doc.items.values()) add(it.e?.handle);
-  for (const L of doc.layouts || []) for (const e of (L._doc ? [...L._doc.items.values()].map((x) => x.e) : L.entities || [])) add(e?.handle);
-  for (const [n, b] of doc.blocks) if (!/^\*(model|paper)_space/i.test(n)) for (const e of b?.entities || []) add(e?.handle); // uzay bloklarının listesi yükleme anınındır (silineni içerir)
+  for (const it of doc.items.values()) add(it.e);
+  for (const L of doc.layouts || []) for (const e of (L._doc ? [...L._doc.items.values()].map((x) => x.e) : L.entities || [])) add(e);
+  for (const [n, b] of doc.blocks) if (!/^\*(model|paper)_space/i.test(n)) for (const e of b?.entities || []) add(e); // uzay bloklarının listesi yükleme anınındır (silineni içerir)
   return st.docH;
 }
 
@@ -1009,6 +1045,29 @@ function writePass(e, owner, w, st) {
   return true;
 }
 
+/**
+ * Yazılan ATTRIB kaydına (w.out.a[start…]) kendi yabancı XDATA'sı ve uzantı sözlüğü. Sözlük, varlıklardaki gibi yalnız değişmeyen özgünle yazılır.
+ * Kaynak yamasında özgünün verisi kaynaktan taşınır (patchwriter.js alt kayıt eşlemesi) — burada yazılmaz.
+ */
+export function writePassAttrib(a, start, w) {
+  const p = a?._pass, arr = w.out.a;
+  if (!p || typeof p !== 'object' || !passOptions.enabled) return;
+  if (w.srcPtr && p.sig) { w.attrSrc = true; return; }
+  const st = stateOf(w), was = st.foreign;
+  st.foreign = isForeignPass(a, w.doc);
+  try {
+    let hi = -1; for (let k = start + 1; k < arr.length; k++) if (arr[k][0] === 5) { hi = k; break; }
+    if (p.xd?.length) { const xd = xdataOut(p.xd, a, w, st, false); if (xd.length) { arr.push(...xd); st.stats.xdata++; } }
+    if (hi < 0) return;
+    if (a.handle != null) w.handles?.note?.(a.handle, arr[hi][1]);
+    if (!p.objs || !p.xdict || st.foreign || !passUnmodified(a)) return;
+    const root = w.handles?.keep?.(p.xdict) || w.H();
+    st.pending.push({ e: a, p, root, owner: arr[hi][1] });
+    arr.splice(hi + 1, 0, [102, '{ACAD_XDICTIONARY'], [360, root], [102, '}']);
+    st.stats.xdict++;
+  } finally { st.foreign = was; }
+}
+
 /** Nesne kaydını yeniden eşlenmiş tutamaçlarla yaz */
 function emitObject(rec, newH, ownerH, map, w, st, out) {
   const r = splitRecord(rec);
@@ -1040,7 +1099,10 @@ function emitObject(rec, newH, ownerH, map, w, st, out) {
       // sözlük girdisi (3 ad + 350/360): çözülemeyen girdi tümüyle atlanır; diğer işaretçi boş tutamaç (0) olur
       if ((c === 350 || c === 360) && out.length && out[out.length - 1][0] === 3) { out.pop(); continue; }
       const pair = [c, '0'];
-      if (w.doc?._x2?.objs?.[normH(v)]) st.x2Late.push([pair, normH(v)]); // tablo sözlüğünün nesnesi: tutamacı x2Full'da belli olur
+      if (w.doc?._x2?.objs?.[normH(v)]) { // tablo sözlüğünün nesnesi: tutamacı x2Full'da belli olur; yamada kaynaktaki kayıttır (srcPtr: geçici → kaynak tutamaç)
+        st.x2Late.push([pair, normH(v)]);
+        if (w.srcPtr) { pair[1] = w.H(); w.srcPtr.set(pair[1], normH(v)); }
+      }
       out.push(pair);
       continue;
     }
@@ -1202,7 +1264,7 @@ function nullDangling(w) {
   for (const q of P) {
     if (q[0] === 0) { t = q[1]; sub = false; } else if (t !== 'XRECORD') continue;
     else if (q[0] === 100) sub = true;
-    else if (sub && q[0] >= 320 && q[0] <= 369) { const h = normH(q[1]); if (h && !have.has(h)) { was.push([q, q[1]]); q[1] = '0'; } }
+    else if (sub && q[0] >= 320 && q[0] <= 369) { const h = normH(q[1]); if (h && !have.has(h) && !w.srcPtr?.has(h)) { was.push([q, q[1]]); q[1] = '0'; } }
   }
   return () => { for (const [q, v] of was) q[1] = v; };
 }
@@ -1231,7 +1293,7 @@ export function x2Emitter(w) {
       return n;
     },
     emit(root, sub, ownerH, cls) { const out = []; emitTree(sub, [root], map, () => ownerH, cls, w, st, out); return { root: map.get(normH(root)), pairs: out }; },
-    finish() { for (const [pair, h] of st.x2Late) { const n = map.get(h); if (n) pair[1] = n; } addApps(w, st); addClasses(w, st); },
+    finish() { for (const [pair, h] of st.x2Late) { pair[1] = map.get(h) || '0'; } addApps(w, st); addClasses(w, st); },
   };
 }
 

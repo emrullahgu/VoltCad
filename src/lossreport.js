@@ -92,9 +92,13 @@ export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = tr
   for (const e of allEntities(doc)) {
     const t = e.type, p = e._pass;
     if (!t || t === 'VIEWPORT' || e._src) continue; // altlık resim .vcad ile saklanır (DXF'e gömülemez — ayrı uyarı)
+    if (!keep?.has(e) && !patch && Array.isArray(e.attribs)) for (const a of e.attribs) { // özniteliğin kendi sözlüğü / XDATA'sı (dxfpass.js writePassAttrib)
+      if (a?._pass?.objs && (!pass || isForeignPass(a, doc) || !passUnmodified(a))) r.xdict++;
+      if (a?._pass?.xd?.length && !pass) r.xdata++;
+    }
     if (keep?.has(e)) { if (!SAME.has(t)) bump(r.kept, t); continue; } // u2-3-dxf-yama: değişmeyen nesne kaynaktan aynen yazılır
     if (p && typeof p === 'object') {
-      if (p.objs && (!pass || !xdictKept(e, doc) || (e._xf && (p.raw || p.sat)))) r.xdict++;
+      if (p.objs && (!pass || !xdictKept(e, doc) || (e._xf && (p.raw || p.sat)))) if (!(patch && pass && p.sig && !isForeignPass(e, doc)) || contextsLost(e, doc)) r.xdict++; // yamada değişen özgünün sözlüğü kaynakta kalır; yalnız geçersizleşen ölçek bağlamı düşer
       if (p.xd?.length && !pass) r.xdata++;
     }
     if (isOle(e)) { (p?.raw ? pass && hasRaw(e) : oleHasData(e)) ? bump(r.kept, t) : bump(r.lost, t); continue; } // ham: dxfpass, değilse DWG verisi
@@ -112,6 +116,7 @@ export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = tr
     if (dwg && t === 'ARC_DIMENSION') { bump(r.converted, t); continue; }
     if (t === 'IMAGE' && imageWritable(e)) { bump(invertedLoss(e) ? r.converted : r.kept, t); continue; } // Ü2.4: ters kırpma R2010 öncesinde eşdeğer çokgen olur
     if (t === 'IMAGE' || t === 'WIPEOUT' || t === 'MLINE' || t === 'LEADER' || t === 'LARGE_RADIAL_DIMENSION') { bump(r.converted, t); continue; }
+    if (t === 'INSERT' && !doc.blocks?.has?.(e.name)) { bump(drawCount(e, doc).real ? r.converted : r.lost, t); continue; } // tanımı okunamayan blok (dxf2004.js patlatır)
     if (SAME.has(t) || t === 'VSOLID' || (t === 'MULTILEADER' || t === 'MLEADER')) continue;
     if (EXT.entityTess?.[t] || DRAWN.has(t)) { bump(r.converted, t); continue; }
     if (drawCount(e, doc).real) bump(r.converted, t); else bump(r.lost, t);

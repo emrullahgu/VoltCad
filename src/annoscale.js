@@ -557,6 +557,8 @@ export function finishDxfLoad(doc) {
     }
     delete a._c; delete a._n; delete a._m;
     if (!hasPaper) { a.paper = scaleSizes(readSizes(e), 1 / k); a.k = k; count++; continue; }
+    // geçerli ölçeği desteklemeyen nesne yazıldığı ölçekte kalır (reconcileChanges ile aynı kural): kaydet-aç boyunu değiştirmez
+    if (okN(nW) && !near(nW, N0) && !supportsN(doc, e, N0) && supportsN(doc, e, nW)) { a.k = nW / uMm; count++; continue; }
     // geometri yazıldığı ölçekte; geçerli ölçekten farklıysa (ya da bilinmiyorsa) kâğıt boyutundan yeniden kurulur
     if (okN(nW) && near(nW, N0)) a.k = k; else { applyK(e, k, doc.blocks); it.__annoRebuild = 1; }
     count++;
