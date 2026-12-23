@@ -81,7 +81,7 @@ export function createTabs(o) {
     delRec(tab);
     changed('close');
   }
-  const addTab = () => { const x = mk(core.newDoc()); tabs.splice(tabs.indexOf(active) + 1, 0, x); return x; };
+  const addTab = () => { const x = mk(core.newDoc()); tabs.push(x); return x; };
 
   async function switchTo(tab) {
     if (!tabs.includes(tab)) return false;

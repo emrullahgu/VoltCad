@@ -5,6 +5,7 @@
   "description": "DWG ve DXF projelerini açın, ölçün, revize edin, DXF olarak kaydedin. Çevrimdışı çalışır.",
   "start_url": "./",
   "scope": "./",
+  "launch_handler": { "client_mode": ["focus-existing", "auto"] },
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",

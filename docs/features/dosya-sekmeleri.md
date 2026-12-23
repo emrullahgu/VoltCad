@@ -1,0 +1,67 @@
+# Çizim sekmeleri (Ü5.9)
+
+Birden çok çizim aynı pencerede, her biri kendi sekmesinde açılır. NEW ve OPEN yeni sekme açar; aynı dosya ikinci kez açılmaz,
+sekmesine geçilir. Her sekmenin belgesi, geri alma yığını, görünümü, paftası, geçerli özellikleri, seçimi, kayıt yolu, dosya
+kilidi, kurtarma kaydı ve pano / hesap projesi ayrıdır.
+
+## Kullanım
+
+| İşlem | Masaüstü | Tarayıcı |
+|---|---|---|
+| Yeni çizim | Ctrl+N, çubukta + | Alt+N |
+| Sonraki / önceki çizim | Ctrl+Tab / Ctrl+Shift+Tab | Alt+PageDown / Alt+PageUp |
+| Kapat | Ctrl+F4, orta tık, × | Alt+W, orta tık, × |
+
+- Kaydedilmemiş çizimin adının yanında * görünür. Kapatırken Kaydet / Kaydetme / Vazgeç sorulur.
+- Sağ tık menüsü: kaydet, tümünü kaydet, kapat, diğerlerini / tümünü kapat, tam dosya yolunu kopyala, sola / sağa taşı.
+- Sekmeler sürüklenerek sıralanır. Üzerinde beklenince önizleme ve tam yol çıkar.
+- Klavye: çubukta oklar, Home / End, Enter, Delete, Shift+F10.
+- Nesneler çizimler arasında Ctrl+C / Ctrl+V ile kopyalanır.
+
+| Komut | Türkçe | İş |
+|---|---|---|
+| FILETAB / FILETABCLOSE | SEKMECUBUGU / SEKMECUBUGUGIZLE | Çubuğu göster / gizle |
+| NEXTDRAWING / PREVDRAWING | SONRAKICIZIM / ONCEKICIZIM | Çizim değiştir |
+| CLOSEALL / CLOSEALLOTHER | TUMUNUKAPAT / DIGERLERINIKAPAT | Toplu kapat |
+| SAVEALL | TUMUNUKAYDET | Kirli çizimleri sırayla kaydet |
+| RESTORESESSION | SONOTURUM | Son oturumdaki çizimleri aç |
+
+Değişkenler: `FILETABSTATE` (salt okunur), `FILETABPREVIEW` (0/1), `TABRESTORE` (0/1; 1 ise son oturum açılışta kendiliğinden açılır).
+
+## Dosyalar
+
+| Dosya | Görev |
+|---|---|
+| `src/tabs/model.js` | Saf liste mantığı, kısayollar, bellek uyarısı eşikleri |
+| `src/tabs/manager.js` | Sekme yöneticisi: açma, geçiş, kapatma, kurtarma kaydı |
+| `src/tabs/state.js` | Geçişte taşınan app / editör / görünüm alanları |
+| `src/tabs/session.js` | Kurtarma kayıtlarının anahtarları, pencere kilidi, son oturum listesi |
+| `src/tabs/projects.js` | DWG / DXF başına pano projesi (bu cihazda, en çok 60 dosya) |
+| `src/ext/filetabs.js` | Çubuk, komutlar, pencereler |
+| `tests/u5-sekme.test.js` | Testler |
+
+## Geçiş kuralları
+
+- Geçiş eşzamanlı tek bloktur: süren komut kendi çizimi etkinken iptal edilir, durum saklanır, belge değişir, durum geri yüklenir.
+- Süren kayıt beklenir (`holdTabs(söz, {hard: true})`). Bitmeyen işlem varken ya da kalıcı pencere açıkken geçilmez.
+- Kurtarma kaydı: değişen her çizim ayrı kayda yazılır (etkin çizim en çok dakikada bir). Kaydedince ve kapatınca silinir.
+  Açılışta yalnız sahipsiz kayıtlar tek pencerede listelenir; başka açık pencerenin kayıtları listelenmez.
+
+## Yeni durum eklemek
+
+Bir eklenti çizime bağlı veriyi modül değişkeninde tutuyorsa sekme değişince başka çizime sızar. Sırayla:
+
+1. Veriyi belge nesnesinde ya da `WeakMap(doc)` içinde tutun. Ek iş gerekmez.
+2. Olmuyorsa `registerDocState({ key, save(doc), restore(doc, durum | undefined), forget? })` ekleyin. `restore` tanımsız durumda sıfırlamalıdır.
+3. Belge olaylarını `modelDoc.on` yerine `onActiveDoc(fn)` ile dinleyin; geçişte `('load', { switch: true }, doc)` gelir.
+4. Belgeye geç yazan eşzamansız işi `holdTabs(söz)` ile bildirin ya da sonunda `H.modelDoc === doc` olduğunu denetleyin.
+
+## Sınırlar
+
+- Sekme değişince sıfırlananlar: ajan sohbeti, sayım / bloklaştırma önizlemesi, arıza benzetimi, etki analizi, çizim öncesi
+  denetim ve revizyon etkisi sonuçları. Karşılaştırma ve 3B görünüm kapanır.
+- LISP değişkenleri ile ORTHO, SNAP, ızgara gibi yardımcılar bütün çizimlerde ortaktır.
+- Belgeler bellekte tam tutulur; arka plandaki çizim boşaltılmaz. Bellek azalınca uyarı verilir.
+- Masaüstünde diskteki değişiklik yalnız etkin çizim için anında izlenir; diğerleri sekmesine geçince denetlenir.
+- Arka plandayken yeni adla kaydedilen çizimin kilidi sekmesine dönünce yenilenir.
+- Web görüntüleyicide çizim sekmesi yoktur.

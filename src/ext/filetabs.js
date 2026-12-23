@@ -168,7 +168,7 @@ function showPreview(tab, el) {
   hidePreview();
   if (!el.isConnected || !getSysvar('FILETABPREVIEW', 1)) return;
   const { h } = host, i = M.info(tab), r = el.getBoundingClientRect();
-  prev = h('div', { class: 'ft-prev', role: 'tooltip' }, (tab === M.active ? thumb() : tab.thumb) || null, h('b', { dir: 'auto' }, i.name), h('div', { class: 'p', dir: 'ltr' }, i.path || t('Henüz kaydedilmedi')), h('div', { class: 'p' }, tn('{n} nesne', tab.doc.items.size)));
+  prev = h('div', { class: 'ft-prev', role: 'tooltip' }, (tab === M.active ? thumb() : tab.thumb) || null, h('b', { dir: 'auto' }, i.name), h('div', { class: 'p', dir: 'ltr' }, i.path || (desktop() ? t('Henüz kaydedilmedi') : '')), h('div', { class: 'p' }, tn('{n} nesne', tab.doc.items.size)));
   document.body.append(prev);
   const w = prev.offsetWidth || 260;
   prev.style.left = `${Math.max(4, Math.min(r.left, innerWidth - w - 4))}px`;

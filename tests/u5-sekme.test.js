@@ -214,3 +214,12 @@ test('Ü5.7 diskState: açtıktan sonra değişen / silinen dosya; izin yoksa en
   assert.equal(await diskState(h(f(1, 10)), st), 'same'); assert.equal(await diskState(h(f(2, 10)), st), 'changed');
   assert.equal(await diskState(h(Object.assign(new Error(), { name: 'NotFoundError' })), st), 'missing'); assert.equal(await diskState(h(Object.assign(new Error(), { name: 'NotAllowedError' })), st), 'same');
 });
+
+test('kaynak bağları: yenileme / dil değişimi bütün sekmelere bakar; kurulu uygulama tek pencerede açar; masaüstü çoklu seçim', async () => {
+  const { readFileSync } = await import('node:fs');
+  const rd = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+  assert.match(rd('src/ext/pwa.js'), /registry\.fileTabs\?\.anyDirty\(\)/); assert.match(rd('src/ext/language.js'), /registry\.fileTabs\?\.anyDirty\(\)/);
+  const m = JSON.parse(rd('public/manifest.webmanifest'));
+  assert.ok(m.file_handlers.every((f) => f.launch_type === 'single-client')); assert.ok(m.launch_handler.client_mode.includes('focus-existing'));
+  assert.match(rd('electron/main.cjs'), /multi \? \['openFile', 'multiSelections'\]/); assert.match(rd('src/main.js'), /openFile\(undefined, \{ multi: !!EXT\.fileTabs \}\)/);
+});

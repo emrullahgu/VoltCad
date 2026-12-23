@@ -681,7 +681,7 @@ desktop?.onOpenFile?.((f) => openAny(f.name, f.data, f.path));
 desktop?.rendererReady?.();
 
 // ---------- Kaydetme / dışa aktarma ----------
-function baseName() { return (app.fileName || 'cizim').replace(/\.(dwg|dxf)$/i, ''); }
+function baseName() { return (app.fileName || 'cizim').replace(/\.(dwg|dxf|vcad)$/i, ''); }
 function download(name, data, type) {
   if (EXT.filePlatform?.save) { platformSave({ name, data, type }); return; } // pwa-dosya: FSA kaydet / iOS Paylaş / indirme
   downloadRaw(name, data, type);

@@ -9,7 +9,7 @@
 //   dış hedef yoktur, bu yüzden çıkış kapısına (egress) kayıt gerekmez.
 //
 // Komutlar: PWADURUM / PWASTATUS (çevrimdışı önbellek ve depolama), UYGULAMAYUKLE / PWAINSTALL, GUNCELLEMEDENETLE / PWAUPDATE.
-import { registerCommand, registerAction, registerMenuItem, registerInit, getHost } from '../ext-api.js';
+import { registerCommand, registerAction, registerMenuItem, registerInit, getHost, registry } from '../ext-api.js';
 import { t, getLang, langInfo, onLangChange } from '../i18n.js';
 import { platform } from '../platform.js';
 import { shouldNotifyUpdate, shouldCheckUpdate, shouldReloadOnControllerChange, installMode, warmGroups, statusRows, fmtMB, sortGroupIds } from '../pwa/plan.js';
@@ -90,7 +90,7 @@ function showUpdateBanner(worker) {
 
 async function applyUpdate(worker) {
   const host = H();
-  if (host?.modelDoc?.dirty || host?.doc?.dirty) {
+  if (registry.fileTabs?.anyDirty() || host?.modelDoc?.dirty || host?.doc?.dirty) { // Ü5.9: arka plandaki sekmeler de
     const ok = await host.confirm?.(t('Yeni sürüm'), t('Kaydedilmemiş değişiklikler var. Yenilemeden önce çizimi kaydetmeniz önerilir; yenilerseniz kaydedilmemiş değişiklikler kaybolabilir.'), t('Yine de yenile'));
     if (!ok) return;
   }
