@@ -202,7 +202,7 @@ test('kısayollar: Ctrl+rakam, web Alt+rakam, AltGr / Shift / tekrar yok, AZERTY
   assert.equal(M.shortcutAction(k({ ctrlKey: true })), 'props');
   assert.equal(M.shortcutAction(k({ ctrlKey: true, code: 'Digit0', key: '0' })), 'clean');
   assert.equal(M.shortcutAction(k({ ctrlKey: true, code: 'Digit9', key: '9' })), 'cmd');
-  assert.equal(M.shortcutAction(k({ ctrlKey: true, code: 'Digit2', key: 'é' })), 'symbols');
+  assert.equal(M.shortcutAction(k({ ctrlKey: true, code: 'Digit2', key: 'é' })), 'x-dc');
   assert.equal(M.shortcutAction(k({ ctrlKey: true, code: 'Digit3', key: '3' })), 'x-palettes');
   assert.equal(M.shortcutAction(k({ ctrlKey: true, code: 'Digit8', key: '8' })), 'x-quickcalc');
   assert.equal(M.shortcutAction(k({ ctrlKey: true, code: 'Digit5', key: '5' })), null);
@@ -244,7 +244,7 @@ test('Modüller: kayıtlı her sekme bir grupta ve simgeli; arama Türkçe harf 
 test('palet komutları şeffaftır (kısayolları gibi komut sürerken de çalışır)', async () => {
   const { registry } = await import('../src/ext-api.js');
   const { isTransparentName } = await import('../src/cmdline/transparent.js');
-  await import('../src/ext/dock.js'); await import('../src/ext/cmdwrap.js'); await import('../src/ext/palettes.js');
+  await import('../src/ext/dock.js'); await import('../src/ext/cmdwrap.js'); await import('../src/ext/palettes.js'); await import('../src/ext/designcenter.js');
   for (const c of ['CLEANSCREENON', 'CLEANSCREENOFF', 'TEMIZEKRAN', 'COMMANDLINE', 'COMMANDLINEHIDE', 'HIDEPALETTES', 'SHOWPALETTES', 'PROPERTIESCLOSE', 'LAYERCLOSE',
     'TOOLPALETTESCLOSE', 'ADCCLOSE', 'QCCLOSE', 'MODULLER', 'PALETDUZENI', 'TOOLPALETTES', 'ADCENTER']) assert.ok(isTransparentName(registry.commands[c]), c);
 });

@@ -914,3 +914,12 @@ export async function runSaveHandlers(ctx = {}) {
 //   MATCHPROP grubunu genişletmek:  src/matchprop.js       registerMatchHandler(anahtar, (src, dst) => bool)
 registry.propsPalette = registry.propsPalette || null;
 export function registerPropsPalette(fn) { registry.propsPalette = fn; }
+// --- Ürünleşme Ü5.3: Katman Özellikleri Yöneticisi ---
+//   registerLayersPalette({render: (box) => void, counts: () => void})   src/ext/layerpalette.js; main.js renderLayers yalnız çağırır
+registry.layersPalette = registry.layersPalette || null;
+export function registerLayersPalette(p) { registry.layersPalette = p; }
+//   registerXrefSource({key, rows: (doc) => satır[]})   Dış referanslar paletine başka referans türleri ekler
+//     (görüntü, PDF, nokta bulutu…). satır: {id, name, status, type, count?, bad?: bool, title?, details: [[etiket, değer]],
+//     actions: [{label, title?, danger?, run}], select?: () => void (çift tık)}. id kaynağı içinde tekildir.
+registry.xrefSources = registry.xrefSources || [];
+export function registerXrefSource(s) { registry.xrefSources.push(s); registry.xrefPalette?.(); return () => { const i = registry.xrefSources.indexOf(s); if (i >= 0) registry.xrefSources.splice(i, 1); }; }

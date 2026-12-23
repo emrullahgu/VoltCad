@@ -21,7 +21,7 @@ export const TRANSPARENT = new Set([
   'properties', 'setvar', 'helpsearch', 'shortcuts', 'measuregeom', 'navvcube', 'loupe', 'textstyle', 'ltypeinfo',
   // Ü5.1 paletler (src/ext/dock.js, cmdwrap.js, palettes.js): yalnız arayüzü değiştirir; kısayolları da komut sürerken çalışır
   'cleanscreenon', 'cleanscreenoff', 'cleanscreen', 'commandline', 'commandlinehide', 'hidepalettes', 'showpalettes', 'propertiesclose',
-  'layerclose', 'toolpalettesclose', 'adcclose', 'qcclose', 'modules', 'dockreset', 'palettes', 'adcenter',
+  'layerclose', 'toolpalettesclose', 'adcclose', 'qcclose', 'modules', 'dockreset', 'palettes', 'adcenter', 'blockspalette', 'blockspaletteclose',
 ]);
 /** En çok iç içe şeffaf komut sayısı */
 export const MAX_DEPTH = 4;

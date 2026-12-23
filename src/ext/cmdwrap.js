@@ -1,6 +1,6 @@
 // Ü1.3 — AutoCAD sarmalayıcı komutları (acad.pgp hedefleri). Ayrıntı: docs/features/pgp.md
 //   LAYER (LA)            katman paneli          · -LAYER (-LA)  komut satırı: [?/Yap/Geçerli/yeNi/Ad değiştir/Aç/Kapat/…]
-//   PROPERTIES (PR CH MO) özellik paneli          · ADCENTER (ADC DC) blok/sembol paneli
+//   PROPERTIES (PR CH MO) özellik paneli          (ADCENTER: Ü5.3 designcenter.js)
 //   OPEN · NEW · QSAVE · SAVE · SAVEAS · CLOSE  dosya işlemleri (SAVE AutoCAD'deki gibi farklı kaydet sorar)
 //   UNITS (UN)            birim diyaloğu          · -UNITS (-UN) komut satırı
 //   -PAN (-P)             yer değiştirmeyle kaydırma
@@ -8,7 +8,8 @@
 //   REDRAW (R) · REDRAWALL (RA) · REGENALL (REA)
 //   UNDEFINE · REDEFINE   yerleşik komutu gizler / geri getirir (".KOMUT" ile yine çalışır; yalnız bu oturum)
 //   REINIT                acad.pgp tablosunu kayıttan yeniden yükler
-import { registerCommand, registerAction, registerTool, getHost, registry } from '../ext-api.js';
+import { rename } from './layerpalette.js';
+import { registerCommand, registerAction, registerTool, getHost } from '../ext-api.js';
 import { t, tn, getLang } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
 import { ACI } from '../colors.js';
@@ -27,8 +28,6 @@ registerCommand(['LAYER', 'KATMAN', 'KATMANLAR'], 'layer');
 registerAction('layer', (ed, app) => { const a = app || H()?.app; if (a?.showTab) a.showTab('layers'); else startLayerCl(ed); });
 registerCommand(['PROPERTIES', 'PROPS', 'OZELLIKLER', 'ÖZELLİKLER'], 'properties');
 registerAction('properties', (ed, app) => { (app || H()?.app)?.showTab?.('props'); });
-registerCommand(['ADCENTER', 'TASARIMMERKEZI', 'TASARIMMERKEZİ'], 'adcenter');
-registerAction('adcenter', (ed, app) => { const a = app || H()?.app; if (a?.showBlocks) a.showBlocks(); else a?.showTab?.('symbols'); });
 
 // ---------------------------------------------------------------- dosya
 const file = (k) => (ed, app) => { const f = (app || H()?.app)?.fileOps?.[k]; if (f) f(); else msg(t('Bu ortamda dosya işlemi yok.'), true); };
@@ -323,17 +322,7 @@ export function layerClTool(ed) {
     const text = [t('Geçerli katman: "{name}"', { name: ed.currentLayer }), '', ...rows].join('\n');
     if (ed.app?.showText) ed.app.showText(t('Katman listesi'), text); else msg(rows.join(' | '));
   };
-  const renameLayer = (old, nn) => {
-    const d = doc();
-    if (!nn || d.layers.has(nn)) { msg(t('Bu adda katman var'), true); return; }
-    const entries = [...d.layers.entries()].map(([k, v]) => (k === old ? [nn, { ...v, name: nn }] : [k, v]));
-    d.layers.clear(); for (const [k, v] of entries) d.layers.set(k, v);
-    if (ed.currentLayer === old) ed.currentLayer = nn;
-    const ids = [...d.items.entries()].filter(([, it]) => it.e.layer === old).map(([id]) => id);
-    if (ids.length) d.modifyIds(t('Katman adı: {name} → {nn}', { name: old, nn }), ids, (e) => { e.layer = nn; });
-    for (const fn of registry.layerRename || []) { try { fn(d, old, nn); } catch { /* yok say */ } }
-    refresh();
-  };
+  const renameLayer = (old, nn) => { if (rename(old, nn, ed)) refresh(); }; // Ü5.3: paletle ortak (bloklar ve açılmamış paftalar dahil)
   z = promptTool(ed, { start(tool) { z = tool; main(); } });
   return z;
 }

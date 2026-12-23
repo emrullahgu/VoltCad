@@ -368,7 +368,7 @@ export function previewRect(target, env, sizeOf = (z) => DEFAULT_SIZE[z]) {
 
 // ---------------------------------------------------------------- klavye
 /** AutoCAD palet kısayolları → eylem */
-export const SHORTCUTS = Object.freeze({ 0: 'clean', 1: 'props', 2: 'symbols', 3: 'x-palettes', 8: 'x-quickcalc', 9: 'cmd' });
+export const SHORTCUTS = Object.freeze({ 0: 'clean', 1: 'props', 2: 'x-dc', 3: 'x-palettes', 8: 'x-quickcalc', 9: 'cmd' });
 /**
  * Klavye olayı → eylem | null. Ctrl+rakam (macOS'ta ⌘ de); web'de tarayıcı Ctrl+1…9'u sekme geçişine ayırdığından
  * Alt+rakam da kabul edilir. Rakam fiziksel tuştan okunur (AZERTY'de Shift gerekmez). AltGr (Ctrl+Alt) sayılmaz.

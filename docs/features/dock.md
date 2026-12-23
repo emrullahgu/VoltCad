@@ -41,7 +41,7 @@ Bir yığının bütün paletleri kapatılıp yeniden açılırsa aynı yerde, a
 |---|---|---|
 | Ctrl+0 | Temiz ekran: üst çubuk, araç çubuğu ve paletler gizlenir; komut satırı ve durum çubuğu kalır | `CLEANSCREENON`, `CLEANSCREENOFF`, `TEMIZEKRAN` |
 | Ctrl+1 (Alt+1) | Özellikler | `PROPERTIES`, `PROPERTIESCLOSE` |
-| Ctrl+2 (Alt+2) | Semboller ve bloklar | `ADCENTER`, `ADCCLOSE` |
+| Ctrl+2 (Alt+2) | Tasarım Merkezi | `ADCENTER`, `ADCCLOSE` |
 | Ctrl+3 (Alt+3) | Araç paletleri | `TOOLPALETTES`, `TOOLPALETTESCLOSE` |
 | Ctrl+8 (Alt+8) | Hızlı hesap | `QUICKCALC`, `QCCLOSE` |
 | Ctrl+9 (Alt+9) | Komut satırı | `COMMANDLINE`, `COMMANDLINEHIDE` |

@@ -1,0 +1,150 @@
+// Ü5.3 — Başka bir çizimin tanımları (blok, katman, çizgi tipi, yazı/ölçü stili, pafta) ve bunların geçerli çizime
+// kopyalanması. DesignCenter ve Bloklar paletinin (Kitaplıklar) ortak saf mantığı; DOM yok.
+// Bağımlılıklar (iç bloklar, katmanlar, çizgi tipleri, yazı stilleri) pano planlayıcısıyla (clipboard/clip.js) taşınır.
+import { buildClip, planPaste } from './clipboard/clip.js';
+import { userBlocks, blockDeps } from './block/core.js';
+import { dsState } from './dimstyle.js';
+import { isXrefBlock } from './xref.js';
+import { t, N_ } from './i18n.js';
+
+/** İçerik türleri (DesignCenter ağacındaki sıra) */
+export const KINDS = Object.freeze([
+  { id: 'blocks', label: N_('Bloklar') }, { id: 'layers', label: N_('Katmanlar') }, { id: 'layouts', label: N_('Paftalar') },
+  { id: 'ltypes', label: N_('Çizgi tipleri') }, { id: 'textStyles', label: N_('Yazı stilleri') }, { id: 'dimStyles', label: N_('Ölçü stilleri') }, { id: 'xrefs', label: N_('Dış referanslar') },
+].map(Object.freeze));
+
+const cmp = new Intl.Collator('tr', { numeric: true, sensitivity: 'base' }).compare;
+const up = (s) => String(s ?? '').replace(/İ/g, 'I').toUpperCase();
+const findCi = (keys, n) => { const k = up(n); for (const x of keys) if (up(x) === k) return x; return null; };
+
+/** Belgedeki tanım adları, tür → sıralı liste. Bağımlı (dış referanstan gelen "x|y") kayıtlar gösterilmez */
+export function contentOf(doc) {
+  const own = (l) => l.filter((n) => n && !String(n).includes('|')).sort(cmp);
+  return {
+    blocks: userBlocks(doc).filter((n) => !n.includes('|')).sort(cmp),
+    layers: own([...doc.layers.keys()]),
+    layouts: (doc.layouts || []).map((L) => L.name),
+    ltypes: own([...doc.ltypes.keys()].filter((k) => !['BYLAYER', 'BYBLOCK'].includes(k))),
+    textStyles: own([...doc.textStyles.values()].filter((s) => s?.name && !s.shape).map((s) => s.name)),
+    dimStyles: own(Object.keys(doc._dimStyles?.tbl || {})),
+    xrefs: [...doc.blocks].filter(([, b]) => isXrefBlock(b)).map(([n]) => n).sort(cmp),
+  };
+}
+
+/** Seçili varlıkların tek kullanımlık pano kırpması (kaynak belgeye dokunmaz) */
+function clipOf(src, ents) {
+  const items = new Map(ents.map((e, i) => [i, { e }]));
+  return buildClip({ order: [...items.keys()], items, layers: src.layers, blocks: src.blocks, ltypes: src.ltypes, textStyles: src.textStyles, units: src.units }, [...items.keys()], { base: [0, 0] });
+}
+const put = (map, from) => { let n = 0; for (const [k, v] of from) if (!map.has(k)) { map.set(k, v); n++; } return n; };
+
+/**
+ * Kaynaktaki bloğun tanımını çizime kurar (tablolar DOĞRUDAN değişir; geri alma: tabletx.js). Çizimde aynı adlı blok varsa
+ * çizimdeki tanım korunur (AutoCAD); redefine: kaynaktaki tanımla değiştirilir.
+ * @returns {{name: string, kept: boolean}}
+ */
+export function installFrom(dst, src, name, { redefine = false } = {}) {
+  const def = src.blocks.get(name);
+  if (!def) throw new Error(t('Blok yok: {name}', { name }));
+  if (isXrefBlock(def)) throw new Error(t('Dış referans bloğu kopyalanamaz: {name}', { name }));
+  const have = findCi(dst.blocks.keys(), name);
+  if (src === dst || (have != null && !redefine)) return { name: have ?? name, kept: true };
+  if (have != null && isXrefBlock(dst.blocks.get(have))) throw new Error(t('Bu adda dış referans var: {name}', { name: have }));
+  // yeniden tanımlamada planlayıcı eski tanımı görmez; iç bloklar yine korunur
+  const view = have == null ? dst : Object.create(dst, { blocks: { value: new Map([...dst.blocks].filter(([k]) => k !== have)) } });
+  const plan = planPaste(view, clipOf(src, [{ type: 'INSERT', layer: '0', name, insertionPoint: { x: 0, y: 0, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0 }]));
+  if (have != null) { // korunan iç blok yeniden tanımlanan bloğu içeriyorsa tanım kendini içerirdi
+    const defs = new Map([...view.blocks, ...plan.blocks].map(([k, b]) => [k === name ? have : k, b])), inner = new Set();
+    for (const e of defs.get(have)?.entities || []) if (e?.type === 'INSERT' && e.name) inner.add(e.name === name ? have : e.name);
+    if (blockDeps(defs, [...inner]).has(have)) throw new Error(t('"{name}" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)', { name: have }));
+  }
+  put(dst.ltypes, plan.ltypes); put(dst.textStyles, plan.textStyles); put(dst.layers, plan.layers);
+  for (const [k, b] of plan.blocks) {
+    const n = k === name && have != null ? have : k;
+    // birimi yazılmamış blok kaynak çizimin birimindedir: eklerken doğru ölçeklensin
+    dst.blocks.set(n, { ...b, name: n, ...(k === name && !b.units && src.units ? { units: src.units } : {}) });
+  }
+  return { name: have ?? name, kept: false };
+}
+
+const noun = { layers: N_('Katman'), ltypes: N_('Çizgi tipi'), textStyles: N_('Yazı stili'), dimStyles: N_('Ölçü stili'), layouts: N_('Pafta'), blocks: N_('Blok') };
+export const kindNoun = (kind) => t(noun[kind] || kind);
+
+/** Pafta adını çizimde tekil yapar: "A1" → "A1 (2)" */
+function layoutName(dst, name) {
+  let n = name, i = 2;
+  while (findCi((dst.layouts || []).map((L) => L.name), n) != null) n = `${name} (${i++})`;
+  return n;
+}
+function addLtype(dst, src, key) { const k = up(key), d = src.ltypes.get(k); if (d && !dst.ltypes.has(k)) dst.ltypes.set(k, structuredClone(d)); }
+function addStyle(dst, src, name) { const k = up(name), s = src.textStyles.get(k); if (s && !dst.textStyles.has(k)) { dst.textStyles.set(k, structuredClone(s)); return true; } return false; }
+
+/**
+ * Tanımları kopyalar; aynı adlı kayıt çizimde varsa atlanır (AutoCAD: "yinelenen tanımlar yok sayılır").
+ * @returns {{added: string[], kept: string[]}}
+ */
+export function importDefs(dst, src, kind, names) {
+  const added = [], kept = [];
+  const strip = (o) => { const c = structuredClone(o); delete c.uid; delete c.handle; return c; };
+  for (const n of names) {
+    let ok = false, as = n;
+    if (kind === 'blocks') ok = !installFrom(dst, src, n).kept;
+    else if (kind === 'layers') {
+      const L = src.layers.get(n);
+      if (L && findCi(dst.layers.keys(), n) == null) { dst.layers.set(n, strip(L)); if (L.lt) addLtype(dst, src, L.lt); ok = true; }
+    } else if (kind === 'ltypes') { ok = !dst.ltypes.has(up(n)) && src.ltypes.has(up(n)); addLtype(dst, src, n); }
+    else if (kind === 'textStyles') ok = addStyle(dst, src, n);
+    else if (kind === 'dimStyles') {
+      const s = src._dimStyles?.tbl?.[n], D = dsState(dst);
+      if (s && findCi(Object.keys(D.tbl), n) == null) { D.tbl[n] = structuredClone(s); if (s.DIMTXSTY) addStyle(dst, src, s.DIMTXSTY); ok = true; }
+    } else if (kind === 'layouts') {
+      const L = (src.layouts || []).find((x) => x.name === n);
+      if (L) { as = layoutName(dst, n); copyLayout(dst, src, L, as); ok = true; }
+    }
+    (ok ? added : kept).push(as);
+  }
+  return { added, kept };
+}
+function copyLayout(dst, src, L, name) {
+  const ents = L._doc ? L._doc.order.map((id) => L._doc.items.get(id)?.e).filter(Boolean) : L.entities || [];
+  const clip = ents.length ? clipOf(src, ents) : null;
+  let list = [];
+  if (clip) {
+    const plan = planPaste(dst, { ...clip, units: dst.units }); // kâğıt mm'dir: çizim birimine göre ölçeklenmez
+    put(dst.ltypes, plan.ltypes); put(dst.textStyles, plan.textStyles); put(dst.layers, plan.layers); put(dst.blocks, plan.blocks);
+    for (const e of plan.ents) delete e._srcUid;
+    list = plan.ents;
+  }
+  const extra = structuredClone(Object.fromEntries(Object.entries(L).filter(([k]) => !['name', 'tab', 'entities', 'viewports', '_doc', 'uid', 'handle', 'br', '_vcReport'].includes(k))));
+  const vps = structuredClone(L.viewports || []).map((v) => { for (const k of ['uid', 'handle', 'ownerBlockRecordSoftId', 'frozenLayers']) delete v[k]; return v; });
+  dst.layouts = [...(dst.layouts || []), { ...extra, name, tab: (dst.layouts || []).length + 1, entities: list, viewports: vps }];
+  for (const v of vps) if (v.layer && findCi(dst.layers.keys(), v.layer) == null) dst.layers.set(v.layer, structuredClone(src.layers.get(v.layer) || { name: v.layer, color: '#ffffff', off: false, frozen: false, locked: false }));
+}
+
+// ---------------- son dosyalar, sık kullanılanlar (yalnız yol ve ad; içerik saklanmaz) ----------------
+/** Kitaplık listesi [{name, path}] doğrulaması; yol yoksa kayıt tutulmaz (web'de dosya yeniden seçilir) */
+export function normalizeFiles(v, max = 30) {
+  const out = [], seen = new Set();
+  for (const f of Array.isArray(v) ? v : []) {
+    if (typeof f?.path !== 'string' || !f.path || f.path.length > 2000) continue;
+    const k = f.path.replace(/\\/g, '/').toLowerCase();
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push({ name: String(f.name || f.path.split(/[\\/]/).pop()).slice(0, 255), path: f.path });
+    if (out.length >= max) break;
+  }
+  return out;
+}
+/** Blok sık kullanılanları: [{name, path|null}]; path null: geçerli çizimdeki bu adlı blok */
+export function normalizeFavs(v, max = 200) {
+  const out = [], seen = new Set();
+  for (const f of Array.isArray(v) ? v : []) {
+    if (typeof f?.name !== 'string' || !f.name) continue;
+    const o = { name: f.name.slice(0, 255), path: typeof f.path === 'string' && f.path ? f.path : null, file: typeof f.file === 'string' ? f.file.slice(0, 255) : '' };
+    const k = `${o.path || ''}\n${up(o.name)}`;
+    if (!seen.has(k)) { seen.add(k); out.push(o); }
+    if (out.length >= max) break;
+  }
+  return out;
+}
+export const isDrawingFile = (n) => /\.(dwg|dxf|dwt|vcad)$/i.test(String(n || ''));

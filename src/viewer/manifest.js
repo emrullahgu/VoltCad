@@ -38,6 +38,8 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
   // çizim / düzenleme araçları
   'arrays.js', 'hatch3.js', 'hygiene.js', 'mleadertools.js', 'offset2d.js', 'smartdim.js', 'textedit.js', 'textltype.js',
   'trimmodes.js', 'undo.js',
+  // Tasarım Merkezi (başka çizimden içerik alma) ve araç paletinden tarama (Ü5.3)
+  'designcenter.js', 'palhatch.js',
   // yayın listesi: listeyi projeye yazar; görüntüleyicide bütün paftaların PDF'i REVIEWPUBLISH iledir (reviewprint.js)
   'publish.js',
   // dışa aktarma ve kayıt (DWG yazıcı, DWG'yi yerinde kaydetme, 3B), ölçü motoru seçimi, ağ çözücü ve 3B katı modelleme çalışma zamanı

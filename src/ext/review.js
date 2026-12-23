@@ -180,26 +180,13 @@ function guardLayerRenameHooks() {
 }
 
 /**
- * Katman paneli denetiminin rolü (layerPanelDecision için). Seçiciler main.js renderLayers yapısına dayanır:
- * #tab-layers > .layer-tools (1: arama + "+ Yeni", 2: Tümünü aç + İzole et), eklenti panelleri, liste (.layer satırı:
- * göz .lbtn, kilit .lbtn, renk .swatch, ad .name).
+ * Katman paneli denetiminin rolü (layerPanelDecision için): palet her denetimi data-lprole ile işaretler
+ * (src/ext/layerpalette.js). İşaretsiz etkileşimli öğe 'other' (yasak), etkileşimsiz alan 'none'.
  */
 function layerPanelRole(target) {
-  const el = target?.closest?.('button, input, select, textarea, option, optgroup, label, .name, [contenteditable]');
+  const el = target?.closest?.('[data-lprole], button, input, select, textarea, option, optgroup, label, [contenteditable]');
   if (!el) return 'none';
-  const row = el.closest('.layer');
-  if (row) {
-    if (el.matches('.name')) return 'name';
-    if (el.matches('button.lbtn') && row.querySelector('button.lbtn') === el) return 'eye';
-    return 'other';
-  }
-  const tools = el.closest('#tab-layers > .layer-tools');
-  if (tools) {
-    const idx = [...tools.parentElement.children].filter((c) => c.matches('.layer-tools')).indexOf(tools);
-    if (idx === 0 && el.matches('input:not([type]), input[type="text"], input[type="search"]')) return 'search';
-    if (idx === 1 && el.matches('button')) return [...tools.querySelectorAll('button')].indexOf(el) === 0 ? 'showAll' : 'isolate';
-  }
-  return 'other';
+  return el.getAttribute('data-lprole') || el.closest('label[data-lprole], select[data-lprole]')?.getAttribute('data-lprole') || 'other';
 }
 
 const LAYER_EVENTS = ['click', 'dblclick', 'input', 'change', 'mousedown', 'pointerdown', 'keydown'];
@@ -288,8 +275,7 @@ body.review-mode .rv-bar { display: flex; flex-wrap: nowrap; gap: 6px; align-ite
 body.review-mode #toolbar .rv-hide { display: none !important; }
 body.review-locked .rv-bar .rv-exit, body.review-locked .rv-bar .rv-badge { display: none; }
 body.review-mode .layout-tabs > .ltab:last-child { display: none; }
-body.review-mode #tab-layers .layer .lbtn ~ .lbtn, body.review-mode #tab-layers .layer .swatch,
-body.review-mode #tab-layers > .layer-tools:first-child > button, body.review-mode #tab-layers > div:not(.layer-tools) select {
+body.review-mode #tab-layers [data-lprole="edit"], body.review-mode #tab-layers .lp-ext select {
   opacity: .35; pointer-events: none; }
 `;
 

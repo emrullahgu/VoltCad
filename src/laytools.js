@@ -93,8 +93,9 @@ function spaces(model) {
 /**
  * Katmanları kaldırır: target verilirse nesneler (bloklar, paftalar dahil) hedefe taşınır (LAYMRG), yoksa silinir (LAYDEL).
  * Tek geri alma adımı active belgesine yazılır; öteki alanlar kancalarla değişir. → {n: etkilenen nesne}
+ * rename: hedef katmanın yeni kaydı (renameLayer); onSide(ileri mi): ek durum kancası (katman adı izleyenler).
  */
-export function removeLayers({ model, active, ed, refresh = () => {} }, names, target, label) {
+export function removeLayers({ model, active, ed, refresh = () => {}, rename = null, onSide = () => {} }, names, target, label) {
   const set = new Set(names);
   const map = (n) => (set.has(n) ? target : null);
   const changesFor = (d) => {
@@ -141,8 +142,14 @@ export function removeLayers({ model, active, ed, refresh = () => {} }, names, t
   const order = [...model.layers.keys()], gone = names.filter((nm) => model.layers.has(nm)).map((nm) => [nm, model.layers.get(nm)]);
   const prevCur = ed.currentLayer, nextCur = set.has(prevCur) ? target ?? '0' : prevCur;
   const tables = (fwd) => {
-    if (fwd) for (const [nm] of gone) model.layers.delete(nm);
+    if (fwd && rename) {
+      const live = new Map(model.layers); // yinelemede tablo yeniden okunur (kayıtlar o arada yenilenmiş olabilir)
+      model.layers.clear();
+      for (const nm of order) if (nm === names[0]) model.layers.set(target, rename); else if (live.has(nm)) model.layers.set(nm, live.get(nm));
+      for (const [nm, L] of live) if (!model.layers.has(nm) && nm !== names[0]) model.layers.set(nm, L);
+    } else if (fwd) for (const [nm] of gone) model.layers.delete(nm);
     else {
+      if (rename) model.layers.delete(target);
       const all = new Map([...model.layers, ...gone]);
       const list = [...order.filter((nm) => all.has(nm)), ...[...all.keys()].filter((nm) => !order.includes(nm))];
       model.layers.clear();
@@ -155,6 +162,7 @@ export function removeLayers({ model, active, ed, refresh = () => {} }, names, t
     if (!fwd) tables(false); // geri alırken katmanlar önce gelir (nesne eklenirken varsayılan katman üretilmesin)
     for (const f of side) f(fwd);
     if (fwd) tables(true);
+    onSide(fwd);
     if (blocks.length) for (const s of spaces(model)) s.doc?.rebuildAll();
     refresh();
   };
@@ -162,6 +170,21 @@ export function removeLayers({ model, active, ed, refresh = () => {} }, names, t
   run(true);
   active.commit(label, own, { undo: () => run(false), redo: () => run(true) });
   return { n };
+}
+/** Katman yeniden adlandırılabilir mi → hata metni | null (AutoCAD: 0, Defpoints ve dış referans katmanları olmaz) */
+export function layerRenamable(doc, name, to) {
+  if (!doc.layers.has(name)) return t('"{name}" katmanı bulunamadı.', { name });
+  if (name === '0' || fold(name) === 'DEFPOINTS' || name.includes('|')) return t('Bu katman yeniden adlandırılamaz: {name}', { name });
+  for (const n of doc.layers.keys()) if (n !== name && fold(n) === fold(to)) return t('Bu adda katman var');
+  return null;
+}
+/**
+ * Katmanı yeniden adlandırır: model, paftalar (açılmamışlar dahil), bloklar ve öznitelikler birlikte; kilitli katman da olur.
+ * Kimlik (uid) ve tablo sırası korunur. Tek geri alma adımı. onSide(ileri mi): ada bağlı ek durumlar (filtre, malzeme…).
+ */
+export function renameLayer(ctx, name, to, label, onSide = () => {}) {
+  const L = ctx.model.layers.get(name);
+  return removeLayers({ ...ctx, rename: { ...L, name: to }, onSide }, [name], to, label);
 }
 /** Silinen katmandaki öznitelikler düşer; yoksa null */
 function dropAttribs(e, set) {
