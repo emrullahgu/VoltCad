@@ -39,7 +39,7 @@ export const recsOf = (txt) => { const o = []; for (const p of pairsOf(txt)) { i
 const typ = (r) => r[0][1].trim(), g = (r, c) => r.find((p) => p[0] === c)?.[1], hOf = (r) => g(r, 5);
 
 /** Tutamaç denetimi: yinelenen yok, işaretçiler tanımlı, $HANDSEED üstte */
-function audit(txt) {
+export function audit(txt) {
   const S = parseSource(txt), defs = new Set(), dup = [], bad = []; let max = 0;
   for (const r of S.recs) if (r.h) { if (defs.has(r.h)) dup.push(r.h); defs.add(r.h); max = Math.max(max, parseInt(r.h, 16)); }
   for (const r of S.recs) for (let k = r.s + 1; k < r.e; k++) { const c = S.code[k]; if ((c >= 320 && c <= 369) || (c >= 390 && c <= 399)) { const h = normHandle(S.vl[k]); if (h && !defs.has(h)) bad.push(`${r.type}:${c}:${h}`); } }

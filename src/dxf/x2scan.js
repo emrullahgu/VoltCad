@@ -179,7 +179,11 @@ function xrecPairs(data) {
       out.push([c, p[0]], [c + 10, p[1]], [c + 20, p[2]]);
     } else if ((c >= 320 && c <= 369) || (c >= 390 && c <= 399) || c === 480 || c === 481) { const h = typeof v === 'string' ? normH(v) : hex(v); out.push([c, h || '0']); }
     else if (c <= 9 || c === 100 || c === 102 || (c >= 300 && c <= 309) || (c >= 410 && c <= 419) || (c >= 430 && c <= 439) || (c >= 470 && c <= 479)) { if (typeof v !== 'string' || /[\r\n]/.test(v)) return null; out.push([c, v]); }
-    else if (c >= 310 && c <= 319) { if (typeof v !== 'string' || !/^([0-9A-Fa-f]{2})*$/.test(v)) return null; out.push([c, v.toUpperCase()]); }
+    else if (c >= 310 && c <= 319) {
+      const h = v && typeof v === 'object' ? Array.from(v.length != null ? v : Object.values(v)).map((b) => (b & 255).toString(16).padStart(2, '0')).join('') : v;
+      if (typeof h !== 'string' || !/^([0-9A-Fa-f]{2})*$/.test(h)) return null;
+      out.push([c, h.toUpperCase()]);
+    }
     else { const s = num(typeof v === 'bigint' || typeof v === 'boolean' ? Number(v) : v); if (s == null) return null; out.push([c, s]); }
   }
   return out;

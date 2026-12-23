@@ -179,6 +179,7 @@ export function planHandles(doc, P, seed) {
   let max = 0;
   try { max = maxHandle(doc); } catch { max = 0; }
   for (const L of doc?.layouts || []) for (const vp of L?.viewports || []) { const v = handleValue(normHandle(vp?.handle)); if (v > max) max = v; } // u2-10a: pencereler de tutamacını korur
+  for (const h of Object.keys(doc?._x2?.objs || {})) { const v = handleValue(normHandle(h)); if (v > max) max = v; } // u2-10a: tabloların uzantı sözlüğü nesneleri
   let s = Math.max(Number(seed) || 1, max + 1);
   const used = new Set(), map = new Map();
   const stats = { kept: 0, fresh: 0 };
