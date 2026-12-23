@@ -333,7 +333,7 @@ test('FILLET: Yarıçap (FILLETRAD), Kırp/kırpMa (TRIMMODE), Çoklu, Geri al, 
   r.go('F', 'T', 'N', [5, 0], [10, 5]).idle(); assert.equal(r.v('TRIMMODE'), 0); np(r.e(r.ids[0]).endPoint, 10, 0, 'kırpılmaz'); assert.equal(r.all('ARC').length, 1);
   SYSVARS.set('TRIMMODE', 1);
   r = rig([line(0, 0, 8, 0), line(10, 3, 10, 10)]); sv(r.ed, 'FILLETRAD', 2);
-  r.go('F', [5, 0], { p: [10, 5], shift: true }).idle(); assert.equal(r.all('ARC').length, 0); assert.ok(r.all('LINE').every((e) => near(e.startPoint.x, 10) && near(e.startPoint.y, 0)), 'Shift: keskin köşe');
+  r.go('F', [5, 0], { p: [10, 5], shift: true }).idle(); assert.equal(r.all('ARC').length, 0); np(r.e(r.ids[0]).endPoint, 10, 0, 'Shift: keskin köşe'); np(r.e(r.ids[1]).startPoint, 10, 0, 'Shift: keskin köşe'); np(r.e(r.ids[0]).startPoint, 0, 0, 'çizginin yönü korunur');
   r = rig([poly([[0, 0], [10, 0], [10, 10], [0, 10]], true)]);
   r.go('F', 'R', '1', 'P', [5, 0]).idle(); assert.equal(r.last().vertices.length, 8);
   r = rig([poly([[0, 0], [10, 0], [10, 10], [0, 10]], true)]); sv(r.ed, 'FILLETRAD', 1);

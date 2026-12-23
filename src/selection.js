@@ -8,7 +8,7 @@
 //   ed._selCmd   süren komut seçimi tüketiyor (bitince seçim bırakılır)
 //
 // Köşeler dünya koordinatında tutulur: pencere açıkken yakınlaştırma/kaydırma ilk köşeyi kaydırmaz (AutoCAD).
-import { t } from './i18n.js';
+import { t, tn } from './i18n.js';
 import { SYSVARS } from './sysvars.js';
 import { ACI, hexToRgb } from './colors.js';
 import { polySelect, simplifyPath, ptsBox } from './selectgeom.js';
@@ -78,8 +78,21 @@ export function pickCandidates(ed, x, y, tol) {
   }).map((c) => c.id);
 }
 
+/** Nesneye kesişen pencere ekler; aynı nesneyi kesen önceki pencereler kutu.more'da kalır (Ü3.4: ESNET hepsindeki uçları esnetir). Sıra: en son seçen pencere sonda */
+export function addArea(boxes, id, area) {
+  const old = boxes.get(id);
+  boxes.delete(id);
+  boxes.set(id, !old || old === area ? area : Object.assign([...area], area.poly ? { poly: area.poly } : {}, { more: [old, ...(old.more || [])] }));
+}
 /** Kesişen pencere kaydı. boxes: Map kimlik → kutu (kutu.poly: çokgen) */
 export function setPickWindow(ed, boxes) { ed.pickWindow = { boxes, doc: ed.doc, mark: ed.doc.undoStack?.at(-1) }; }
+
+/** Seçim adımı geri alınınca nesnelerin önceki kesişen pencereleri: [[kimlik, kutu | undefined]] */
+export function restoreAreas(ed, areas = []) {
+  if (!areas.length) return;
+  if (ed.pickWindow?.doc !== ed.doc) setPickWindow(ed, new Map());
+  for (const [id, a] of areas) if (a) ed.pickWindow.boxes.set(id, a); else ed.pickWindow.boxes.delete(id);
+}
 
 const expand = (ed, ids) => (ids.length && ed.pickExpand?.(ids)) || ids;
 
@@ -91,7 +104,7 @@ export function commitPick(ed, picked, { shift = false, pickadd = sv('PICKADD'),
   const added = applyPick(ed.sel, ids, removing ? { shift: true, pickadd: 2 } : { shift, pickadd });
   if (area && !shift && !removing && ids.length) {
     if (ed.pickWindow?.doc !== ed.doc) setPickWindow(ed, new Map());
-    for (const id of ids) { ed.pickWindow.boxes.delete(id); ed.pickWindow.boxes.set(id, area); } // sıra: en son seçen pencere sonda
+    for (const id of ids) addArea(ed.pickWindow.boxes, id, area);
   }
   ed.selectionChanged();
   done();
@@ -335,7 +348,7 @@ const READS_PICKSET = new Set(['area', 'matchprop', 'overkill']);
 const DROPS_PICKSET = new Set([
   'line', 'pline', 'rect', 'circle', 'arc', 'ellipse', 'spline', 'polygon', 'xline', 'ray', 'donut', 'cloud', 'boundary', 'wipeout',
   'text', 'note', 'mleader', 'devrebalon',
-  'offset', 'fillet', 'chamfer', 'break', 'lengthen', 'pedit', 'divide', 'measure',
+  'offset', 'fillet', 'chamfer', 'break', 'breakatpoint', 'blend', 'lengthen', 'pedit', 'divide', 'measure',
   'dimlin', 'dimal', 'dimrad', 'dimdia', 'dimang', 'dimarc', 'dimord', 'smartdim', 'dimbaseline', 'dimcontinue',
   'dist', 'idpoint', 'measuregeom',
 ]);
@@ -365,8 +378,13 @@ export function prunePickWindow(ed) {
   for (const id of pw.boxes.keys()) if (!ed.sel.has(id)) pw.boxes.delete(id);
   if (!pw.boxes.size) ed.pickWindow = null;
 }
+const CHANGES_PICKSET = new Set(['move', 'rotate', 'scale', 'stretch', 'mirror', 'erase', 'explode', 'burst', 'join', 'align', 'reverse', 'array', 'arraypolar', 'pedit', 'lengthen']);
 /** Komut başlarken ön seçimi uygular. needsSel: komut nesne ister. fromEnter: seçim isteminden geliyor */
 export function preparePickset(ed, name, needsSel, fromEnter = false) {
+  if (CHANGES_PICKSET.has(name) && ed.sel.size) { // seçildikten sonra katmanı kilitlenen nesne değiştirilmez (AutoCAD)
+    const locked = [...ed.sel].filter((id) => { const it = ed.doc.items.get(id); return it && ed.doc.isLocked?.(it); });
+    if (locked.length) { for (const id of locked) ed.sel.delete(id); ed.selectionChanged(); ed.app.message?.(tn('{n} nesne kilitli katmanda', locked.length), true); }
+  }
   if (!ed.sel.size || fromEnter || ed._transRun) return;
   const drop = dropsPickset(name) || (!sv('PICKFIRST') && (needsSel || READS_PICKSET.has(name)));
   if (drop) { ed.sel.clear(); ed.selectionChanged(); }

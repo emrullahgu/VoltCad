@@ -137,6 +137,8 @@ export function reverseEntity(e0) {
       if (e.knots?.length) { const k = e.knots, a = k[0], b = k[k.length - 1]; e.knots = [...k].reverse().map((x) => a + b - x); }
     }
     if (e.fitPoints?.length) e.fitPoints = [...e.fitPoints].reverse();
+    const neg = (v) => v && { x: -v.x, y: -v.y, z: -(v.z || 0) }, a = neg(e.endTangent), b = neg(e.startTangent); // Ü3.4: uç teğetleri yer ve yön değiştirir
+    if (a || b) { delete e.startTangent; delete e.endTangent; if (a) e.startTangent = a; if (b) e.endTangent = b; }
     return e;
   }
   if (e.type === 'POLYLINE3D') { e.vertices = [...(e.vertices || [])].reverse(); return e; }

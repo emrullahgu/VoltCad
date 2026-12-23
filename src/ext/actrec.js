@@ -96,7 +96,7 @@ export function critFor(ed, ids) {
 function stretchCrit(ed) {
   const ids = [...ed.sel], pw = ed.pickWindow;
   if (!pw || pw.doc !== ed.doc || pw.mark !== ed.doc.undoStack?.at(-1)) return critFor(ed, ids);
-  const boxes = [...new Set(pw.boxes.values())], rest = ids.filter((id) => !pw.boxes.has(id)), S = new Set(ids);
+  const boxes = [...new Map([...pw.boxes.values()].flatMap((b) => [...(b.more || []), b]).map((b) => [JSON.stringify([[...b], b.poly]), b])).values()], rest = ids.filter((id) => !pw.boxes.has(id)), S = new Set(ids);
   const out = [...new Set(boxes.flatMap((b) => (b.poly ? polySelect(ed.doc, b.poly, 'crossing') : ed.boxSelect(b, true))))].filter((id) => !S.has(id));
   const crit = { mode: 'cross', rest: critFor(ed, rest), remove: critFor(ed, out), areas: boxes.map((b) => ({ poly: !!b.poly, pts: (b.poly || [[b[0], b[1]], [b[2], b[3]]]).map((p) => state.rec.pt(p)) })) };
   return (rest.length && !crit.rest) || (out.length && !crit.remove) ? null : crit;

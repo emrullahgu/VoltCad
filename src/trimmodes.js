@@ -17,7 +17,7 @@ const cross = (ax, ay, bx, by) => ax * by - ay * bx;
 const A_TOL = 1e-9; // açı toleransı (rad)
 
 export const TRIM_TYPES = ['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE', 'SPLINE'];
-export const EXTEND_TYPES = ['LINE', 'ARC', 'LWPOLYLINE', 'ELLIPSE'];
+export const EXTEND_TYPES = ['LINE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE'];
 
 // ---------------- Kenarlar ----------------
 // {k:'L', a, b, lo, hi}: a + v·(b−a), v ∈ [lo, hi]  (lo/hi = ±Infinity → sanal uzantı)
@@ -443,7 +443,10 @@ export function extendAt(e0, x, y, edges, force = null) {
     B.x = q[0]; B.y = q[1];
     return { e, end: atEnd ? 'end' : 'start' };
   }
-  if (e.type === 'LWPOLYLINE') {
+  if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') {
+    if (e.type === 'POLYLINE2D' && e.flag & 6) { // Ü3.4: yay/spline uydurulmuş: çizilen eğri uzar, uydurma çerçevesi düşer
+      e.vertices = (e.vertices || []).filter((q) => !(q.flag & 16)); e.vertices.forEach((q) => { if (q.flag) q.flag &= ~9; }); e.flag &= ~6;
+    }
     const v = e.vertices || [];
     if ((e.flag & 1) || v.length < 2) return null;
     const atEnd = pickEnd(d2(v[v.length - 1]), d2(v[0]));

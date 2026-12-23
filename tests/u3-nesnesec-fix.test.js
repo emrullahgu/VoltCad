@@ -133,11 +133,11 @@ test('ESNET: "Nesneleri seçin" ile başlar; C, CP, tek tık, Geri al ve "n bulu
   T.click(250, 150); T.click(150, 50);
   typed(T, '', '0,0', '10,0');
   assert.deepEqual(T.xs(0), [100, 210]);
-  // iki kesişen pencere aynı nesneyi alırsa son pencere geçerlidir
+  // Ü3.4: iki kesişen pencere aynı nesneyi alırsa iki penceredeki uçlar da esner (AutoCAD)
   set('PICKFIRST', 1);
   T = three();
   T.ed.run('S'); typed(T, 'C', '150,50', '250,150', 'C', '50,50', '150,150', '', '0,0', '10,0');
-  assert.deepEqual(T.xs(0), [110, 200]);
+  assert.deepEqual(T.xs(0), [110, 210]);
 });
 
 /** Gerçek Editor'la betik (src/ext/actrec.js driveCommand) */

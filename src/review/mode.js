@@ -188,6 +188,8 @@ export const REVIEW_DENY = Object.freeze([
   'export3d', 'export3dcmd', 'stlout',
   // faultsim.js
   'faultsim', 'faultscan', 'faultclear',
+  // editcmds.js (Ü3.4)
+  'breakatpoint', 'blend', 'burst',
   // geomtools.js
   'boundary', 'wipeout', 'matchpropset',
   // gldf.js
