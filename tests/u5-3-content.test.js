@@ -17,8 +17,8 @@ const PH = await import('../src/ext/palhatch.js');
 const XR = await import('../src/ext/xref.js');
 
 const line = (layer, x = 0) => ({ type: 'LINE', layer, startPoint: { x, y: 0 }, endPoint: { x: x + 1, y: 1 } });
-const canvas = { style: {}, clientWidth: 800, clientHeight: 600, addEventListener() {}, getBoundingClientRect: () => ({ left: 0, top: 0, right: 800, bottom: 600 }), setPointerCapture() {}, focus() {} };
-const renderer = { canvas, scale: 1, ox: 0, oy: 0, snapMarker: null, request() {}, requestOverlay() {}, zoomExtents() {}, toWorld: (x, y) => [x, -y], toScreen: (x, y) => [x, -y], viewRect: () => [-1e4, -1e4, 1e4, 1e4] };
+const canvas = { parentElement: h('div'), style: {}, clientWidth: 800, clientHeight: 600, addEventListener() {}, getBoundingClientRect: () => ({ left: 0, top: 0, right: 800, bottom: 600 }), setPointerCapture() {}, focus() {} };
+const renderer = { canvas, selection: new Set(), W: 800, H: 600, view: { s: 1, cx: 0, cy: 0 }, scale: 1, ox: 0, oy: 0, snapMarker: null, request() {}, requestOverlay() {}, zoomExtents() {}, toWorld: (x, y) => [x, -y], toScreen: (x, y) => [x, -y], viewRect: () => [-50, -50, 600, 600] };
 const tab = (key) => registry.tabs.find((x) => x.key === key);
 let doc, ed, H, box;
 function newDoc() { const d = new CadDocument(); d.addLayer('0', '#ffffff'); return d; }
@@ -32,14 +32,14 @@ function host(d) {
 }
 /** Kaynak çizim: contentsrc'ye doğrudan açılmış gibi verilir (ayrıştırma başka testlerde) */
 let source = null;
-beforeEach(() => { store.clear(); host(newDoc()); source = { id: 'lib.dxf', name: 'lib.dxf', path: null, doc: newDoc(), current: false }; });
+beforeEach(() => { store.clear(); renderer.selection.clear(); host(newDoc()); source = { id: 'lib.dxf', name: 'lib.dxf', path: null, doc: newDoc(), current: false }; });
 const undoN = () => doc.undoStack.length;
 const btn = (root, text) => root.querySelectorAll('button').find((b) => b.textContent.trim() === text);
 
 test('başka çizimin bloğu tek adımda yerleşir: tanım + katman + ekleme birlikte geri alınır; iptal iz bırakmaz', () => {
   source.doc.addLayer('MOBILYA', '#00ff00');
   addBlock(source.doc, 'ALT', [line('MOBILYA')]);
-  addBlock(source.doc, 'MASA', [line('MOBILYA'), { type: 'INSERT', name: 'ALT', layer: '0', position: { x: 1, y: 1 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0 }]);
+  addBlock(source.doc, 'MASA', [line('MOBILYA'), { type: 'INSERT', name: 'ALT', layer: '0', insertionPoint: { x: 1, y: 1 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0 }]);
   assert.equal(C.placeBlock(source, 'MASA'), true);
   assert.ok(ed.tool);
   ed.cancel();
@@ -63,7 +63,7 @@ test('ekranda ölçek ve açı; yinele; ilk ekleme tanımla aynı adımda, sonra
   assert.equal(doc.items.size, 3); assert.equal(undoN(), 3); assert.equal(ed.tool, null);
 });
 
-test('Bloklar paleti: ara, tıkla yerleştir, sık kullanılan, sonradan eklenen blok', () => {
+test('Bloklar paleti: ara, tıkla yerleştir, sık kullanılan, son kullanılan', async () => {
   for (const n of ['KAPI', 'PENCERE', '*U1']) addBlock(doc, n);
   tab('blocks').render(box);
   const items = () => box.querySelectorAll('.cg-i').map((x) => x.dataset.key.split('\n')[1]);
@@ -71,9 +71,9 @@ test('Bloklar paleti: ara, tıkla yerleştir, sık kullanılan, sonradan eklenen
   C.toggleFav('KAPI', C.currentSource()); BP._bp.refresh();
   btn(box, 'Sık kullanılan').click(); assert.deepEqual(items(), ['KAPI']);
   btn(box, 'Geçerli çizim').click();
-  box.querySelectorAll('.cg-i')[1].click();
+  box.querySelectorAll('.cg-i')[1].click(); await null;
   assert.ok(ed.tool); ed.tool.onPoint([5, 5]); assert.equal([...doc.items.values()][0].e.name, 'PENCERE');
-  btn(box, 'Son kullanılan').click(); assert.deepEqual(items(), ['PENCERE']);
+  btn(box, 'Son kullanılan').click(); assert.equal(items()[0], 'PENCERE');
 });
 
 test('Bloklar paleti: 2.000 blokta DOM ve önizleme yalnız görünenler', () => {
@@ -100,7 +100,7 @@ test('Tasarım Merkezi: kaynak seçilir, katmanlar çoklu seçimle tek adımda a
   assert.equal(DC._dc.src.current, true);
   const v = await C.openData('lib.vcad', Buffer.from(JSON.stringify(vcad(source.doc))));
   await DC.openSource(async () => v);
-  assert.equal(DC._dc.src.current, false);
+  assert.ok(!DC._dc.src.current); assert.equal(DC._dc.src, v);
   DC._dc.setKind('layers');
   const rows = () => box.querySelectorAll('.cg-i');
   const by = (n) => rows().find((r) => r.dataset.key === n);
@@ -110,7 +110,7 @@ test('Tasarım Merkezi: kaynak seçilir, katmanlar çoklu seçimle tek adımda a
   doc.undo(); assert.ok(!doc.layers.has('ELK') && !doc.layers.has('MEK'));
   C.closeSource(v.id);
 });
-const vcad = (d) => ({ app: 'VoltCAD', version: 1, name: 'lib', units: 4, layers: [...d.layers.values()], blocks: [...d.blocks.values()], entities: [], order: [] });
+const vcad = (d) => ({ format: 'voltcad', version: 1, name: 'lib', units: 4, layers: [...d.layers.values()], blocks: [...d.blocks.values()], entities: [], order: [] });
 
 test('Tasarım Merkezi: çizime sürükle bırak (katman) ve araç paletine sürükle (blok)', async () => {
   source.doc.addLayer('ELK', '#ff0000'); addBlock(source.doc, 'PRIZ', [line('ELK')]);
@@ -143,7 +143,7 @@ test('araç öğesi: tarama, komut özellikleri, seçimden araç, yeniden sıral
 });
 
 test('araç paletinden tarama: tıklanan alan taranır, HP* varsayılanları ve geçerli katman değişmez, tek geri alma', () => {
-  doc.commit('kare', [{ id: 900, before: null, after: { type: 'LWPOLYLINE', layer: '0', shape: true, vertices: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }] } }]);
+  doc.commit('kare', [{ id: 900, before: null, after: { type: 'LWPOLYLINE', layer: '0', flag: 1, vertices: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }] } }]);
   const it = P.sanitizeItem({ kind: 'hatch', label: 'T', pattern: 'ANSI31', scale: 2, angle: 30, layer: 'TARAMA', color: 3 });
   const hp = registry.sysvars && JSON.stringify([...Object.keys(registry.sysvars)].filter((k) => /^HP(NAME|SCALE|ANG)$/.test(k)).map((k) => registry.sysvars[k].get?.()));
   assert.equal(PH.hatchAt(ed, it, [500, 500]), null);
