@@ -278,7 +278,7 @@ async function pageContent(doc, o) {
         continue;
       }
       if (p.t === 'img') { // raster görüntü: birim kare → piksel eksenleri (çözümleme sayfa sonunda; olmazsa yalnız çerçeve kalır)
-        if (!o.images || !p.src) continue;
+        if (!(p.raster ? o.images !== false : o.images) || !p.src) continue; // Ü2.4: dosya başvurulu resim varsayılan olarak çizdirilir
         const { o: q0, u, v, W, H } = p;
         const x0 = X(q0[0]), y0 = Y(q0[1]);
         const nm = `Px${imgReq.length}`;

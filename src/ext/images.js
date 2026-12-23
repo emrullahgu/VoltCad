@@ -11,7 +11,7 @@ import {
 } from '../ext-api.js';
 import { isRaster, clipPatch, clipPixels, adjustOf, makeImage, freeDefKey, fileOf, IMG_CLIP } from '../raster/image.js';
 import { createImageLoader, imageList, sniffImage, resolveRasterPdf, rebuildImages, MAX_FILE } from '../raster/store.js';
-import { rasterState } from '../raster/state.js';
+import { rasterState, BLOBS } from '../raster/state.js';
 import { setDefPath, detachDef, rewritePaths } from '../raster/edit.js';
 import { pathKind, IMAGE_EXT, uncAllowed } from '../raster/paths.js';
 import { makeStoredPath } from '../xref.js';
@@ -28,8 +28,14 @@ const listeners = new Set();
 export const onImages = (fn) => { listeners.add(fn); };
 const changed = () => {
   for (const f of listeners) { try { f(); } catch (e) { console.warn('Resim listesi', e); } }
+  dropStale(H()?.renderer);
   H()?.renderer?.request?.();
 };
+/** Bırakılan resimlerin (kapanan çizim, yeniden yükleme) çözülmüş kopyaları çizici önbelleğinde kalmasın */
+export function dropStale(r) {
+  for (const k of r?.imgCache?.keys() || []) if (/^blob:/.test(k) && !BLOBS.has(k)) r.imgCache.delete(k);
+  for (const k of r?.adjCache?.keys() || []) { const src = k.split('|').slice(2).join('|'); if (/^blob:/.test(src) && !BLOBS.has(src)) r.adjCache.delete(k); }
+}
 
 export const IMAGE_STATUS = { ok: N_('Bulundu'), missing: N_('Bulunamadı'), blocked: N_('Engellendi (ağ yolu)'), bad: N_('Okunamadı'), big: N_('Çok büyük'), want: N_('Aranıyor…') };
 
@@ -67,7 +73,7 @@ registerInit(() => {
     },
   });
 });
-const opened = (doc) => { rasterState(doc.blocks).notify = true; loader?.reset(doc); };
+const opened = (doc) => { rasterState(doc.blocks).notify = true; loader?.reset(doc); dropStale(H()?.renderer); };
 registerLoadHook((_db, doc) => opened(doc));
 registerNativeHook({ key: 'rasterui', save: () => undefined, load: (doc) => opened(doc) });
 registerPdfImageResolver(resolveRasterPdf);

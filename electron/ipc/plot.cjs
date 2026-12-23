@@ -2,7 +2,7 @@
 // Oluşturucu (src/plot/devices.js): desktop.call('plot', yöntem, yük)
 //   printers null                                         → [{name, displayName, isDefault, description}]
 //   print    {svg, widthMm, heightMm, printer?, copies?, title?}  → {ok: true} | hata
-// SVG, src/plot/svg.js'nin ürettiği biçimde olmalıdır (betik / dış bağlantı / gömülü resim reddedilir). Belge geçici
+// SVG, src/plot/svg.js'nin ürettiği biçimde olmalıdır (betik / dış bağlantı reddedilir; gömülü resim yalnız src/raster/svgimage.js'nin data: biçiminde). Belge geçici
 // klasöre yazılan HTML olarak gizli, betiksiz (javascript:false, sandbox) bir pencerede açılır ve kâğıt ölçüsü
 // (pageSize, mikron) ile yazdırılır; yazıcı adı verilmişse sistem diyaloğu açılmaz (kullanıcı VoltCAD PLOT
 // diyaloğunda seçti), verilmemişse işletim sistemi yazdırma diyaloğu gösterilir. Ağ erişimi YOK.
@@ -12,6 +12,20 @@ const nodePath = require('node:path');
 const MAX_SVG = 128 * 1024 * 1024;
 const SVG_HEAD = '<svg xmlns="http://www.w3.org/2000/svg"';
 const BAD = /<script|<foreignObject|\bon[a-z]+\s*=|href\s*=|<image|<iframe|url\((?!#c\d+\))/i;
+
+/** src/raster/svgimage.js stripPlotImages ile aynı: bizim biçimimizdeki data: görüntüleri denetimden önce çıkarılır (Ü2.4) */
+const IMG_HEAD = '<image width="1" height="1" preserveAspectRatio="none" transform="matrix(1 0 0 -1 0 1)" href="data:image/', IMG_TAIL = '"/>';
+function stripImages(s) {
+  let out = '', at = 0;
+  for (;;) {
+    const i = s.indexOf(IMG_HEAD, at);
+    if (i < 0) return out + s.slice(at);
+    const m = /^(png|jpeg);base64,/.exec(s.slice(i + IMG_HEAD.length, i + IMG_HEAD.length + 16)), b = m ? i + IMG_HEAD.length + m[0].length : -1, e = m ? s.indexOf('"', b) : -1;
+    let ok = e > 0 && s.startsWith(IMG_TAIL, e);
+    for (let k = b; ok && k < e; k += 65536) ok = /^[A-Za-z0-9+/=]*$/.test(s.slice(k, Math.min(e, k + 65536)));
+    if (ok) { out += s.slice(at, i); at = e + IMG_TAIL.length; } else { out += s.slice(at, i + IMG_HEAD.length); at = i + IMG_HEAD.length; }
+  }
+}
 
 const SCHEMAS = {
   printers: { type: 'null' },
@@ -31,7 +45,7 @@ const fx = (v) => String(+(+v).toFixed(3));
 function validatePrint(p) {
   if (!p || typeof p !== 'object') throw new Error('plot: geçersiz istek');
   const svg = String(p.svg || '');
-  if (!svg.startsWith(SVG_HEAD) || BAD.test(svg)) throw new Error('plot: SVG kabul edilmedi');
+  if (!svg.startsWith(SVG_HEAD) || BAD.test(stripImages(svg))) throw new Error('plot: SVG kabul edilmedi');
   const w = +p.widthMm, h = +p.heightMm;
   if (!(w >= 10 && h >= 10 && w <= 50000 && h <= 50000)) throw new Error('plot: kâğıt ölçüsü geçersiz');
   const printer = typeof p.printer === 'string' && p.printer.trim() ? p.printer.replace(/[\u0000-\u001f]/g, '').slice(0, 300) : null;
@@ -43,7 +57,7 @@ function validatePrint(p) {
 /** Yazdırma HTML'i (CSP: betik yok, yalnız satır içi stil) */
 function printDoc(req) {
   const w = fx(req.widthMm), h = fx(req.heightMm);
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>${escHtml(req.title)}</title>` +
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><title>${escHtml(req.title)}</title>` +
     `<style>@page{size:${w}mm ${h}mm;margin:0}html,body{margin:0;padding:0;background:#fff}svg{display:block;width:${w}mm;height:${h}mm}</style></head><body>${req.svg}</body></html>`;
 }
 
