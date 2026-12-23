@@ -888,6 +888,9 @@ export function objectMap(locs) {
   return out;
 }
 
+/** XRECORD kaydının DWG veri baytları (src/dwg/forkfix.js; tutamaçlar DXF'tekilerle aynı) */
+export const encodeXrecord = (rec, codepage = 30) => Ctx.prototype.xrecordData.call({ ref: (v) => parseInt(v, 16) || 0, codepage }, rec).data;
+
 /** XRECORD / XDATA grup kodunun değer türü (DXF grup kodu aralıkları, DXF Başvurusu "Group code value types") */
 export function valueType(c) {
   if ((c >= 0 && c <= 9) || c === 100 || c === 102 || (c >= 300 && c <= 309) || (c >= 410 && c <= 419) || (c >= 430 && c <= 439) || (c >= 470 && c <= 479) || c === 999 || (c >= 1000 && c <= 1009)) return 'str';

@@ -17,9 +17,9 @@ import { isOle, olePairsFromDwg } from './ole.js'; // u2-1-ole: DWG OLE2FRAME �
 import { layerColorPairs, layerTrPairs, TR_APP, entityTrCode, blockProps, blockXdataPairs, pagePlotPairs, pageXItems } from './dxf/tableprops.js'; // katman / blok / sayfa ayarı kayıtları
 import { docPageSetups, isModelSetup } from './plot/pagesetup.js';
 import { unitToMeter } from './calc.js';
-import { x2ExtraBlocks, x2Note, x2Full } from './dxf/x2write.js'; // u2-10a
+import { x2ExtraBlocks, x2Note, x2Full, ensureClass } from './dxf/x2write.js'; // u2-10a
 import { mergePagePairs } from './dxf/x2model.js'; // u2-10a
-import { x2Emitter } from './dxfpass.js'; // u2-10a
+import { x2Emitter, dwgTarget } from './dxfpass.js'; // u2-10a
 import { patchActive, patchDxf } from './dxf/patchwriter.js'; // u2-3-dxf-yama: kaynak belge + yama
 
 const R2D = 180 / Math.PI;
@@ -776,9 +776,10 @@ export function writeDxf2004(doc, opts = {}) {
   P[hs][1] = (seed + 1).toString(16).toUpperCase();
   // u2-3-dxf-yama: kaynak DXF'ten açılan çizim — değişmeyen her şey kaynaktan aynen, yalnız değişen/eklenen/silinen yeniden kodlanır
   // (uygun değilse ya da hata olursa null → aşağıdaki tam yeniden yazım; neden patchwriter.lastPatchReport'ta)
+  if (Object.keys(pages.named).length) ensureClass(P, 'PLOTSETTINGS', 'AcDbPlotSettings'); // u2-10a
   if (marks) { const txt = patchDxf(doc, P, { marks, docBlocks: new Set(used) }); if (txt != null) return txt; }
   // u2-10a: pencere katmanları, çizim sırası, uzantı sözlükleri ve dinamik blok verisi (kayıt düzeyinde; yeni tutamaçlar → tohum yenilenir)
-  x2Full({ doc, P, H, vpH, order: drawOrder, em: x2Emitter(extW), dwg: opts?.patch === false && opts?.mleaderNative === false });
+  x2Full({ doc, P, H, vpH, order: drawOrder, em: x2Emitter(extW), dwg: dwgTarget(opts) });
   P[find((p) => p[0] === 9 && p[1] === '$HANDSEED') + 1][1] = (seed + 1).toString(16).toUpperCase();
   return P.map(([c, v]) => `${String(c).padStart(3, ' ')}\r\n${v}`).join('\r\n') + '\r\n';
 }

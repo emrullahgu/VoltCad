@@ -789,6 +789,16 @@ function writeWrapped(e, owner, w, st) {
  * yabancı XDATA nesnenin kendi kodlarının sonuna, uzantı sözlüğü (değişmediyse) tutamaçtan hemen sonra eklenir.
  * Ham türde gövde aynen yazılır.
  */
+/** u2-10a: DWG R2000 yazıcıları dinamik blok nesnelerini bilmez: INSERT'in temsil verisi çıkarılır, sözlüğün kalanı yazılır */
+function withoutRep(p) {
+  const objs = { ...p.objs }, root = objs[p.xdict]; if (!root) return p;
+  const i = root.findIndex((q) => q[0] === 3 && up(q[1]) === 'ACDBBLOCKREPRESENTATION'); if (i < 0) return p;
+  for (const h of Object.keys(objectSubtree(objs, root[i + 1]?.[1]) || {})) delete objs[h];
+  objs[p.xdict] = root.filter((_, k) => k !== i && k !== i + 1);
+  return Object.keys(objs).length > 1 ? { ...p, objs } : null;
+}
+export const dwgTarget = (opts) => opts?.patch === false && opts?.mleaderNative === false;
+
 export function writePassEntity(e, owner, w) {
   const p = e?._pass;
   if (!p || typeof p !== 'object' || !passOptions.enabled) return false;
@@ -830,10 +840,11 @@ export function writePassEntity(e, owner, w) {
   if (p.objs && p.xdict && !wrapped && (!modified || dynInsertKept(e)) && hi >= 0) {
     let has = false;
     for (let k = start + 1; k < j; k++) if (arr[k][0] === 102 && String(arr[k][1]) === '{ACAD_XDICTIONARY') has = true;
-    if (!has) {
+    const pw = p.dynName && dwgTarget(w.opts) ? withoutRep(p) : p;
+    if (!has && pw) {
       const root = w.handles?.keep?.(p.xdict) || w.H();
       arr.splice(hi + 1, 0, [102, '{ACAD_XDICTIONARY'], [360, root], [102, '}']);
-      st.pending.push({ e, p, root, owner: wh });
+      st.pending.push({ e, p: pw, root, owner: wh });
       st.stats.xdict++;
     }
   }

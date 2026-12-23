@@ -135,7 +135,11 @@ export class X2Collector {
     for (const [k, x] of Object.entries(o.brs)) { if (x.xdict) take(x, null); if (x.dyn) o.dyn.push(k); }
     for (const x of Object.values(o.lays)) if (x.xdict) take(x, null);
     for (const x of Object.values(o.vps)) if (x.xdict) take(x, null);
-    // anonim blok → kaynak dinamik blok: blok kaydı XDATA'sı (AcDbBlockRepBTag 1005 / AcDbDynamicBlockTrueName 1000)
+    this.trueNames(o);
+    return o;
+  }
+  /** Anonim blok → kaynak dinamik blok: blok kaydı XDATA'sı (AcDbBlockRepBTag 1005 / AcDbDynamicBlockTrueName 1000) */
+  trueNames(o) {
     for (const [k, x] of Object.entries(o.brs)) {
       if (!k.startsWith('*')) continue;
       for (const g of this.groups(x.xd || [])) {
@@ -145,7 +149,6 @@ export class X2Collector {
         if (nm && !o.eff[k]) o.eff[k] = nm;
       }
     }
-    return o;
   }
   /** INSERT'in uzantı sözlüğünden (AcDbBlockRepresentation → AcDbRepData 340) kaynak blok — XDATA yoksa */
   insert(blockName, rep) { const k = up(blockName), nm = this.o.bh[rep]; if (k.startsWith('*') && nm && !this.o.eff[k]) this.o.eff[k] = nm; }
@@ -164,6 +167,58 @@ export function repBlockHandle(objs, xdict) {
 
 const hex = (v) => { if (v == null) return null; try { return normH((typeof v === 'object' && 'value' in v ? BigInt(v.value) : BigInt(v)).toString(16)); } catch { return null; } };
 const MAX_SORT = 5e6;
+
+/** XRECORD verisi (libredwg [{code, value}]) → DXF grup çiftleri; tanınmayan değer türünde null (kayıt taşınmaz, sayılır) */
+function xrecPairs(data) {
+  const out = [], num = (v) => (Number.isFinite(Number(v)) && v !== '' && typeof v !== 'object' ? String(Number(v)) : null);
+  for (const q of data || []) {
+    const c = Number(q?.code), v = q?.value;
+    if (!Number.isInteger(c) || c < 0) return null;
+    if (v && typeof v === 'object' && 'x' in v && ((c >= 10 && c <= 19) || (c >= 110 && c <= 119) || (c >= 210 && c <= 219))) {
+      const p = [v.x, v.y, v.z ?? 0].map(num); if (p.includes(null)) return null;
+      out.push([c, p[0]], [c + 10, p[1]], [c + 20, p[2]]);
+    } else if ((c >= 320 && c <= 369) || (c >= 390 && c <= 399) || c === 480 || c === 481) { const h = typeof v === 'string' ? normH(v) : hex(v); out.push([c, h || '0']); }
+    else if (c <= 9 || c === 100 || c === 102 || (c >= 300 && c <= 309) || (c >= 410 && c <= 419) || (c >= 430 && c <= 439) || (c >= 470 && c <= 479)) { if (typeof v !== 'string' || /[\r\n]/.test(v)) return null; out.push([c, v]); }
+    else if (c >= 310 && c <= 319) { if (typeof v !== 'string' || !/^([0-9A-Fa-f]{2})*$/.test(v)) return null; out.push([c, v.toUpperCase()]); }
+    else { const s = num(typeof v === 'bigint' || typeof v === 'boolean' ? Number(v) : v); if (s == null) return null; out.push([c, s]); }
+  }
+  return out;
+}
+const MAX_TREE = 20000;
+/** DWG: katman / blok kaydı / LAYOUT uzantı sözlüklerinin DICTIONARY + XRECORD ağaçları (başka tür nesne: atlanır, o.dwgLost sayar) */
+function dwgTrees(o, dicts, xrecs, lays) {
+  o.dwgLost = 0;
+  let left = MAX_TREE;
+  const seen = new Set();
+  const take = (h, owner, top) => {
+    if (!h || seen.has(h) || left-- <= 0) return false;
+    seen.add(h);
+    const x = xrecs.get(h);
+    if (x) {
+      const p = xrecPairs(x.data); if (!p) { o.dwgLost++; return false; }
+      o.objs[h] = [[0, 'XRECORD'], [5, h], [330, owner], [100, 'AcDbXrecord'], [280, String(Number(x.cloning) || 0)], ...p];
+      return true;
+    }
+    const d = dicts.get(h); if (!d) { o.dwgLost++; return false; }
+    const own = [];
+    for (const [key, v] of Object.entries(d.entries || {})) {
+      const k = up(key);
+      if (top && (k === SORT_KEY || (top === 'layer' && OVR_KIND.has(k)))) continue; // modelden yeniden üretilir
+      if (top === 'br' && k === 'ACAD_ENHANCEDBLOCK') continue; // dynObjs sayımında
+      const c = normH(v);
+      if (take(c, h, null)) own.push([3, key], [d.isHardOwner ? 360 : 350, c]);
+    }
+    if (top && !own.length) return false;
+    o.objs[h] = [[0, 'DICTIONARY'], [5, h], [330, owner], [100, 'AcDbDictionary'], [280, d.isHardOwner ? '1' : '0'], [281, String(Number(d.cloningFlag) || 1)], ...own];
+    return true;
+  };
+  for (const [h, d] of dicts) {
+    const own = normH(d.ownerHandle), kind = o.lh[own] != null ? 'layer' : o.bh[own] != null ? 'br' : lays[own] != null ? 'lay' : null;
+    if (!kind || !take(h, own, kind)) continue;
+    const m = kind === 'layer' ? o.layers : kind === 'br' ? o.brs : o.lays, nm = up(kind === 'layer' ? o.lh[own] : kind === 'br' ? o.bh[own] : lays[own]);
+    (m[nm] ||= { h: own }).xdict = h;
+  }
+}
 
 /** PLOTSETTINGS yapısının (LibreDWG C yapısı, wasm32) alan yerleri: [bayt, tür, DXF kodu] — t: metin, s: uint16, d: double */
 const PS_FIELDS = [[4, 't', 1], [8, 't', 2], [12, 't', 4], [24, 't', 6], [32, 'd', 40], [40, 'd', 41], [48, 'd', 42], [56, 'd', 43], [64, 'd', 44], [72, 'd', 45],
@@ -197,7 +252,7 @@ const DYN_TYPE = /^DWG_TYPE_(DYNAMICBLOCK|BLOCK(VISIBILITY|LINEAR|POLAR|XY|ROTAT
  * libredwg örneğinden x2 yapısı. db: convert() çıktısı. Her nesne ayrı ayrı korunur: okunamayan atlanır.
  * Dönüş: {layers…} + plots: AD → çiftler, pages: [{name, pairs, x}], dynObjs: sayı
  */
-export function x2FromLibredwg(lib, ptr, db, T, version = '') {
+export function x2FromLibredwg(lib, ptr, db, T, version = '', xd = null) {
   const o = { layers: {}, brs: {}, lays: {}, vps: {}, lh: {}, lt: {}, bh: {}, objs: {}, cls: {}, ovr: [], sort: {}, eff: {}, dyn: [], plots: {}, pages: [], dynObjs: 0, dwg: true };
   const ent = (n) => db?.tables?.[n]?.entries || [];
   for (const [n, k] of [['LAYER', 'lh'], ['LTYPE', 'lt'], ['BLOCK_RECORD', 'bh']]) for (const l of ent(n)) { const h = normH(l?.handle); if (h && l.name != null) o[k][h] = String(l.name); }
@@ -222,9 +277,23 @@ export function x2FromLibredwg(lib, ptr, db, T, version = '') {
       }
     }
   }
+  dwgTrees(o, dicts, xrecs, Object.fromEntries((db?.objects?.LAYOUT || []).map((l) => [normH(l.handle), up(l.layoutName)])));
+  const wide = version >= 'AC1021';
+  // katman, blok kaydı ve LAYOUT'un XDATA'sı (ör. *U blokunun dinamik kaynağı: AcDbBlockRepBTag)
+  const X = xd && new X2Collector(null, xd.groups, null);
+  const seeXd = (obj, kind) => {
+    if (!X) return;
+    const q = lib.dwg_object_to_object(obj), tags = q ? xd.tags(lib.dwg_object_entity_get_xdata(q)) : [], h = tags.length && hex(lib.dwg_object_get_handle_object(obj));
+    if (!h) return;
+    const nm = kind === 'layer' ? o.lh[h] : kind === 'br' ? o.bh[h] : (db?.objects?.LAYOUT || []).find((l) => normH(l.handle) === h)?.layoutName;
+    let f = X.foreign(tags, kind);
+    if (wide) f = xd.groups(f).filter((g) => { const bad = g.some((p) => p[0] === 1000 && p[1] === ''); if (bad) o.dwgLost++; return !bad; }).flat(); // R2007+: libredwg metni boş döndürebiliyor; bozuk veri yazılmaz
+    if (nm == null || !f.length) return;
+    const m = kind === 'layer' ? o.layers : kind === 'br' ? o.brs : o.lays;
+    (m[up(nm)] ||= { h }).xd = f;
+  };
   const repIdx = new Map(repRefs.map(([n, h]) => [h, n]));
   const tn = Object.fromEntries(Object.entries(T).filter(([, v]) => typeof v === 'number').map(([k, v]) => [v, k]));
-  const wide = version >= 'AC1021';
   const n = lib.dwg_get_num_objects(ptr);
   const refs = (tio, f, c) => { const p = lib.dwg_dynapi_entity_data(tio, f); return p ? (lib.dwg_ptr_to_object_ref_ptr_array(p, c) || []).map((q) => (q ? normH(lib.dwg_ref_get_id(q)) : null)) : []; };
   for (let i = 0; i < n; i++) {
@@ -232,6 +301,8 @@ export function x2FromLibredwg(lib, ptr, db, T, version = '') {
       const obj = lib.dwg_get_object(ptr, i);
       if (!obj) continue;
       const nm = tn[lib.dwg_object_get_fixedtype(obj)] || '';
+      const xk = nm === 'DWG_TYPE_LAYER' ? 'layer' : nm === 'DWG_TYPE_BLOCK_HEADER' ? 'br' : nm === 'DWG_TYPE_LAYOUT' ? 'lay' : null;
+      if (xk) { try { seeXd(obj, xk); } catch { /* XDATA okunamadı */ } }
       if (nm === 'DWG_TYPE_SORTENTSTABLE') {
         const tio = lib.dwg_object_to_object_tio(obj), c = Number(lib.dwg_dynapi_entity_data(tio, 'num_ents')) || 0;
         const brName = o.bh[normH(lib.dwg_ref_get_id(lib.dwg_dynapi_entity_data(tio, 'block_owner')))];
@@ -257,5 +328,6 @@ export function x2FromLibredwg(lib, ptr, db, T, version = '') {
       }
     } catch { /* tek nesne okunamadı */ }
   }
+  if (X) X.trueNames(o);
   return o;
 }

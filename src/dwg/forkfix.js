@@ -5,6 +5,7 @@
 // birebir üretmediği nesneye dokunulmaz.
 import { InplaceR2000 } from './inplace/edit.js';
 import { writeR2000 } from './inplace/r2000file.js';
+import { encodeXrecord } from './r2000.js';
 import { ACI_TWIN } from '../colors.js';
 
 /**
@@ -35,6 +36,17 @@ export function fixForkColors(bytes, scan) {
   const twin = (e) => { if (ACI_TWIN.has(e.i(62, 256)) && !e.has(420)) edit(e.handle, (o) => { o.color = e.i(62); }); };
   for (const b of scan.blocks) b.ents.forEach(twin);
   scan.entities.forEach(twin);
+  // u2-10a: LibreDWG'nin DXF okuyucusu XRECORD verisindeki 330 ve kapanış "102 }" gruplarını atar (pencere katman geçersiz kılmaları eksik kalır)
+  for (const r of scan.objects) {
+    if (r.type !== 'XRECORD' || !r.pairs.some((p) => p[0] === 330 || (p[0] === 102 && p[1].trim() === '}'))) continue;
+    const h = parseInt(r.handle, 16);
+    if (!(h > 0) || !S.rec(h)) continue;
+    try {
+      const old = S.open(h).o.data || [], data = encodeXrecord(r);
+      if (data.length <= old.length || data.length > 0xFFFF) continue;
+      S.modify(h, (o) => { o.data = data; o.numBytes = data.length; }); fixed++;
+    } catch { left++; }
+  }
   if (!fixed) return { bytes, fixed, left };
   return { bytes: writeR2000(S.doc, { replace: S.replace }).bytes, fixed, left };
 }

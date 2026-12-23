@@ -204,6 +204,16 @@ function fileOrder(R, brH) {
 
 export let lastX2Stats = null;
 
+/** CLASS kaydı yoksa P'nin CLASSES bölümüne eklenir (kaydı olmayan özel sınıf nesnesini okuyucular atlar); eklenen çift sayısı */
+export function ensureClass(P, name, cpp) {
+  const s = P.findIndex((p, i) => p[0] === 0 && p[1] === 'SECTION' && P[i + 1]?.[1] === 'CLASSES');
+  let e = s; while (e >= 0 && e < P.length && !(P[e][0] === 0 && P[e][1] === 'ENDSEC')) { if (P[e][0] === 1 && up(P[e][1]) === name) return 0; e++; }
+  if (s < 0 || e >= P.length) return 0;
+  const r = [[0, 'CLASS'], [1, name], [2, cpp], [3, 'ObjectDBX Classes'], [90, '0'], [280, '0'], [281, '0']];
+  P.splice(e, 0, ...r);
+  return r.length;
+}
+
 /** Tam yazımda ek olarak yazılması gereken bloklar: yazılan anonim (*U) blokların kaynağı ve dinamik blok tanımları */
 export function x2ExtraBlocks(doc, used) {
   const x = doc?._x2; if (!x) return [];
