@@ -14,6 +14,12 @@ import { dimStyleRecords, dimStylePairs, DXF_CODES } from '../dimstyle.js';
 const R2D = 180 / Math.PI, D2R = Math.PI / 180;
 export const NATIVE_TYPES = new Set(['DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'LEADER', 'MLINE']);
 const DIMS = new Set(['DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION']);
+/** Kayıp raporu: writeNativeRec bu nesneyi kendi türüyle mi yazar (aynı koşullar; dwg: R2000 hattı) */
+export function nativeKept(e, dwg = false) {
+  const sp = NATIVE_TYPES.has(e?.type) && !e._native ? split(e._pass?.rec) : null;
+  if (!sp || (dwg && e.type !== 'DIMENSION' && e.type !== 'LEADER')) return false;
+  return !(e._xf && !isId(e._xf)) || (extZ(sp.subs).flat && isSimilar(e._xf));
+}
 export const isNativeDim = (t) => DIMS.has(t);
 const up = (s) => String(s ?? '').trim().toUpperCase();
 const hx = (v) => up(v).replace(/^0+/, '');

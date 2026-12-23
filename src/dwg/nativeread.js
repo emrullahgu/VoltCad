@@ -6,6 +6,12 @@ const MAX_VERTS = 200000;
 const n2 = (v) => { const x = Number(v); return Number.isFinite(x) ? (Number.isInteger(x) ? x.toFixed(1) : String(+x.toPrecision(15))) : '0.0'; };
 const hexOf = (v) => { if (v == null) return null; try { const s = (typeof v === 'bigint' ? v : BigInt(Math.round(Number(v)))).toString(16).toUpperCase(); return s === '0' ? null : s; } catch { return null; } };
 
+const TABLES = new Set(['BLOCK_RECORD', 'STYLE', 'LTYPE', 'LAYER', 'DIMSTYLE']);
+const ACIS = [['DWG_TYPE_3DSOLID', '3DSOLID'], ['DWG_TYPE_REGION', 'REGION'], ['DWG_TYPE_BODY', 'BODY']];
+/** libredwg-web'in hiç vermediği, ham DXF gövdesiyle taşınan türler */
+const RAW = new Set(['pface', 'mesh', 'tol', ...ACIS.map((a) => a[1])]);
+const MAX_ACIS = 64 * 1024 * 1024;
+
 /** @returns {{ents: Object, syms: Object, ml: Array, scales: Array, canno: string|null}} */
 export function readDwgNative(lib, ptr, T) {
   const out = { ents: {}, syms: {}, ds: {}, ml: [], scales: [], canno: null };
@@ -13,7 +19,10 @@ export function readDwgNative(lib, ptr, T) {
   const TYPES = new Map([[T.DWG_TYPE_DIMENSION_LINEAR, 'lin'], [T.DWG_TYPE_DIMENSION_ALIGNED, 'ali'], [T.DWG_TYPE_DIMENSION_ANG2LN, 'an2'], [T.DWG_TYPE_DIMENSION_ANG3PT, 'an3'],
     [T.DWG_TYPE_DIMENSION_RADIUS, 'rad'], [T.DWG_TYPE_DIMENSION_DIAMETER, 'dia'], [T.DWG_TYPE_DIMENSION_ORDINATE, 'ord'], [T.DWG_TYPE_ARC_DIMENSION, 'arc'],
     [T.DWG_TYPE_LARGE_RADIAL_DIMENSION, 'jog'], [T.DWG_TYPE_LEADER, 'leader'], [T.DWG_TYPE_MLINE, 'mline'], [T.DWG_TYPE_MLINESTYLE, 'mlstyle'], [T.DWG_TYPE_SCALE, 'scale'],
-    [T.DWG_TYPE_BLOCK_HEADER, 'BLOCK_RECORD'], [T.DWG_TYPE_STYLE, 'STYLE'], [T.DWG_TYPE_LTYPE, 'LTYPE'], [T.DWG_TYPE_LAYER, 'LAYER'], [T.DWG_TYPE_DIMSTYLE, 'DIMSTYLE']]);
+    [T.DWG_TYPE_POLYLINE_PFACE, 'pface'], [T.DWG_TYPE_POLYLINE_MESH, 'mesh'], [T.DWG_TYPE_VERTEX_PFACE, 'v'], [T.DWG_TYPE_VERTEX_PFACE_FACE, 'vf'], [T.DWG_TYPE_VERTEX_MESH, 'v'],
+    [T.DWG_TYPE_TOLERANCE, 'tol'], ...ACIS.map(([a, b]) => [T[a], b]), [T.DWG_TYPE_BLOCK_HEADER, 'BLOCK_RECORD'], [T.DWG_TYPE_STYLE, 'STYLE'], [T.DWG_TYPE_LTYPE, 'LTYPE'], [T.DWG_TYPE_LAYER, 'LAYER'], [T.DWG_TYPE_DIMSTYLE, 'DIMSTYLE']]);
+  TYPES.delete(undefined);
+  const verts = new Map(); // ağ POLYLINE tutamacı → alt kayıtlar (dosya sırasıyla)
   for (let i = 0; i < N; i++) {
     let o = 0, k = null;
     try { o = lib.dwg_get_object(ptr, i); k = o ? TYPES.get(lib.dwg_object_get_fixedtype(o)) : null; } catch { k = null; }
@@ -21,20 +30,37 @@ export function readDwgNative(lib, ptr, T) {
     try {
       const h = hexOf(lib.dwg_object_get_handle_object(o).value);
       if (!h) continue;
-      const isObj = /^(mlstyle|scale|[A-Z_]+)$/.test(k);
+      const isObj = /^(mlstyle|scale)$/.test(k) || TABLES.has(k);
       const tio = isObj ? lib.dwg_object_to_object_tio(o) : lib.dwg_object_to_entity_tio(o);
       if (!tio) continue;
       const g = (f) => { try { return lib.dwg_dynapi_entity_data(tio, f); } catch { return undefined; } };
       const ref = (f) => { const r = g(f); try { return r ? hexOf(lib.dwg_ref_get_absref(r)) : null; } catch { return null; } };
-      if (k === k.toUpperCase()) { const nm = g('name'); if (typeof nm === 'string' && nm) { out.syms[h] = [k, nm]; if (k === 'DIMSTYLE') out.ds[nm.trim().toUpperCase()] = dimStyleVars(g, ref); } continue; }
+      if (TABLES.has(k)) { const nm = g('name'); if (typeof nm === 'string' && nm) { out.syms[h] = [k, nm]; if (k === 'DIMSTYLE') out.ds[nm.trim().toUpperCase()] = dimStyleVars(g, ref); } continue; }
       if (k === 'scale') { const nm = g('name'); if (nm) { out.scales.push({ h, name: String(nm), paper: Number(g('paper_units')), drawing: Number(g('drawing_units')), unit: g('is_unit_scale') ? 1 : 0 }); out.syms[h] = ['SCALE', String(nm)]; } continue; }
       if (k === 'mlstyle') { const s = mlStyle(lib, g); if (s) { out.ml.push(s); out.syms[h] = ['MLINESTYLE', s.name]; } continue; }
       const c = commonOf(lib, lib.dwg_object_to_entity(o));
+      if (k === 'v' || k === 'vf') { // köşe / yüz kaydı: sahibi ağ POLYLINE'ıdır (düz çoklu çizginin köşeleri başka türdedir)
+        const v = k === 'v' ? vertexRec(g, h) : faceRec(lib, g, h, tio);
+        if (v && c.own) { const a = verts.get(c.own); if (a) a.push(v); else verts.set(c.own, [v]); }
+        continue;
+      }
+      if (RAW.has(k)) {
+        const x = rawRec(lib, g, k, tio);
+        if (!x) continue;
+        let m = null; try { m = Number(lib.dwg_dynapi_common_data(tio, 'entmode')); } catch { /* yok */ }
+        out.ents[h] = { ...x, own: c.own, mode: m, common: c };
+        continue;
+      }
       const rec = k === 'leader' ? leaderRec(lib, g, ref, tio) : k === 'mline' ? mlineRec(lib, g, ref) : dimRec(lib, g, k, tio);
       if (!rec) continue;
       let mode = null; try { mode = Number(lib.dwg_dynapi_common_data(tio, 'entmode')); } catch { /* yok */ }
       out.ents[h] = { t: rec[0][1], rec, own: c.own, mode, common: k === 'arc' || k === 'jog' ? c : null };
     } catch { /* tek nesne okunamadı: dönüştürücünün verdiği kadarıyla kalır */ }
+  }
+  for (const [h, x] of Object.entries(out.ents)) if (x.mesh) { // köşesi okunamayan ağ eklenmez (boş POLYLINE yazılmaz)
+    const v = verts.get(h);
+    if (!v || v.length < x.mesh) { delete out.ents[h]; continue; }
+    x.sub = [...v, [[0, 'SEQEND'], [100, 'AcDbEntity']]]; delete x.mesh;
   }
   for (const x of Object.values(out.ents)) if (x.common) { // tablo adları bütün nesneler gezildikten sonra çözülür
     const c = x.common;
@@ -167,4 +193,60 @@ function mlStyle(lib, g) {
     }
   }
   return s.els.length ? s : null;
+}
+
+// ---- ham taşınan türler: gövde DXF'teki kaydın aynısıdır (dxfpass _pass.raw / sub / sat / sab)
+const int = (v) => String(Number(v) | 0);
+function vertexRec(g, h) {
+  const p = g('point');
+  if (!p) return null;
+  const o = [[0, 'VERTEX'], [5, h], [100, 'AcDbEntity'], [100, 'AcDbVertex'], [100, Number(g('flag')) & 128 ? 'AcDbPolyFaceMeshVertex' : 'AcDbPolygonMeshVertex']];
+  pt(o, 10, p);
+  o.push([70, int(g('flag'))]);
+  return o;
+}
+/** Yüz kaydı: vertind[4] dizisini dynapi vermez; yapı düzeni {üst işaretçi, RC flag, BS vertind[4]} bayrakla sınanarak bellekten okunur */
+function faceRec(lib, g, h, tio) {
+  const w = Array.from(lib.dwg_ptr_to_int16_t_array(tio + 4, 5)), f = Number(g('flag'));
+  if ((w[0] & 0xff) !== f || !(f & 128)) return null;
+  const o = [[0, 'VERTEX'], [5, h], [100, 'AcDbEntity'], [100, 'AcDbFaceRecord'], [10, '0.0'], [20, '0.0'], [30, '0.0'], [70, String(f)]];
+  for (let k = 0; k < 4; k++) if (w[k + 1]) o.push([71 + k, String(w[k + 1])]);
+  return o;
+}
+function rawRec(lib, g, k, tio) {
+  if (k === 'pface') {
+    const nv = Number(g('numverts')) || 0, nf = Number(g('numfaces')) || 0;
+    if (nv < 1 || nv + nf > MAX_VERTS) return null;
+    return { t: 'POLYLINE', mesh: nv + nf, raw: [[0, 'POLYLINE'], [100, 'AcDbEntity'], [100, 'AcDbPolyFaceMesh'], [66, '1'], [10, '0.0'], [20, '0.0'], [30, '0.0'], [70, '64'], [71, String(nv)], [72, String(nf)]] };
+  }
+  if (k === 'mesh') {
+    const m = Number(g('num_m_verts')) || 0, n = Number(g('num_n_verts')) || 0;
+    if (m < 1 || n < 1 || m * n > MAX_VERTS) return null;
+    return { t: 'POLYLINE', mesh: m * n, raw: [[0, 'POLYLINE'], [100, 'AcDbEntity'], [100, 'AcDbPolygonMesh'], [66, '1'], [10, '0.0'], [20, '0.0'], [30, '0.0'], [70, String(Number(g('flag')) | 16)],
+      [71, String(m)], [72, String(n)], [73, int(g('m_density'))], [74, int(g('n_density'))], [75, int(g('curve_type'))]] };
+  }
+  if (k === 'tol') {
+    const p = g('ins_pt'), x = g('x_direction'), txt = g('text_value');
+    if (!p || !x || typeof txt !== 'string') return null;
+    let ds = null; try { ds = lib.dwg_entity_get_dimstyle_name(tio); } catch { /* stil başvurusu okunamadı */ }
+    const o = [[0, 'TOLERANCE'], [100, 'AcDbEntity'], [100, 'AcDbFcf'], [3, String(ds || 'Standard')]];
+    pt(o, 10, p); o.push([1, txt.replace(/\r?\n/g, '^J')]); ext(o, g('extrusion')); pt(o, 11, x);
+    return { t: 'TOLERANCE', raw: o };
+  }
+  // ACIS: sürüm 1 SAT metni, sürüm 2 (R2007+) SAB; veri AcDs bölümündeyse burada boştur (src/dwg/acds.js tamamlar)
+  const p = Number(g('acis_data')) || 0, v = Number(g('version')), n = Number(g('sab_size')) || 0;
+  if (p && v === 1) {
+    const W = lib.wasmInstance || lib, s = typeof W.UTF8ToString === 'function' ? W.UTF8ToString(p) : '';
+    if (/^\s*\d+\s+\d+\s+\d+\s+\d+/.test(s)) return { t: k, sat: s };
+  } else if (p && v === 2 && n > 32 && n <= MAX_ACIS) {
+    const sab = hexBytes(lib.dwg_ptr_to_unsigned_char_array(p, n));
+    if (/^(41434953|41534d)/.test(sab)) return { t: k, sab };
+  }
+  return { t: k };
+}
+/** Bayt dizisi → onaltılık dizgi */
+export function hexBytes(a) {
+  const p = [];
+  for (let i = 0; i < a.length; i += 4096) { let s = ''; for (let k = i, e = Math.min(a.length, i + 4096); k < e; k++) s += (a[k] & 255).toString(16).padStart(2, '0'); p.push(s); }
+  return p.join('');
 }

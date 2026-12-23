@@ -10,7 +10,8 @@ import { enrichTables } from './textltype.js';
 import { uidTableFromLibredwg } from './uiddxf.js';
 import { readDxfText, scanDxfPass, extractDwgAcis } from './dxfpass.js';
 import { sourceInfo, sourceRejectReason } from './dxf/sourcedoc.js'; // u2-3-dxf-yama
-import { readDwgNative } from './dwg/nativeread.js';
+import { readDwgNative, hexBytes } from './dwg/nativeread.js';
+import { readAcdsSab } from './dwg/acds.js';
 import { gcFromLibredwg } from './gcdxf.js';
 import { xrefInfoFromLibredwg } from './xref.js';
 import { dwgSourceOf } from './dwg/inplace/source.js'; // Ü2.6: özgün DWG baytları (yerinde kayıt)
@@ -108,6 +109,10 @@ export function parseDrawing(lib, consts, name, buffer) {
     if (!isDxf) { try { nat = readDwgNative(lib, ptr, Dwg_Object_Type); } catch { nat = null; } } // Ü2.10b: ölçü / LEADER / MLINE bütün alanlarıyla
     try { xref = xrefInfoFromLibredwg(lib, ptr, Dwg_Object_Type, db); } catch { /* dış referans tablosu okunamadı */ }
   } finally { try { lib.dwg_free(ptr); } catch { /* WASM kapanı sonrası; asıl hata iletilir */ } } // hata olsa da: işçi kalıcı, bellek sızmasın
+  // Ü2.10b: SAB'si varlık kaydında olmayan ACIS varlığı (R2013+): veri deposu bölümünden
+  if (nat && Object.values(nat.ents).some((x) => x.common && x.t !== 'POLYLINE' && !x.raw && !x.rec && !x.sat && !x.sab)) {
+    for (const [h, b] of readAcdsSab(buffer)) { const x = nat.ents[h]; if (x && !x.raw && !x.rec && !x.sat && !x.sab) x.sab = hexBytes(b); }
+  }
   if (isDxf) applyDxfPlotProps(db, buffer); // Ü4.6: libredwg DXF girişinde çizdirme bayrağı ve alfa baytı güvenilmez
   normalizeLibredwg(db); // LWPOLYLINE kapalı bayrağı: DWG 512 -> DXF 1
   // DXF: ham metinden (libredwg-web LAYOUT'un çizdirme alanlarını ve tablo XDATA'sını vermez). DWG: 70/280/281 karşılıkları yalnız R2007+

@@ -16,6 +16,7 @@
 //     Taşınan / döndürülen ham varlık (e._xf) anonim blok (*U) + INSERT olarak yazılır (ACIS verisi değiştirilmez).
 //     DWG girişinde yalnız 3DSOLID'in SAT (ACIS sürüm 1) metni okunabiliyor: AutoCAD'in DXF şifrelemesiyle (159 − c) yazılır.
 // Sınırlar: docs/features/dxfpass.md.
+import { satFromSabHex } from './acis/sabsat.js'; // Ü2.10b
 import { contentHash } from './dxfident.js';
 import { NATIVE_TYPES, isNativeDim, nativeFields, attachNative, sealNative, natFromScan, dimStyleBody, dimStyleValues, symbolHandle } from './dxf/nativerec.js'; // Ü2.10b: yerel ölçü / LEADER / MLINE kaydı
 import { acdsRecord } from './acis/decrypt.js'; // d3c/acis3d: R2013+ DXF ACIS (SAB) verisi
@@ -598,13 +599,13 @@ export function applyPassthrough(db, doc, opts = {}) {
       touched.push(e);
     }
   } else {
-    addDwgNative(db, doc, nat);
+    for (const e of addDwgNative(db, doc, nat)) touched.push(e);
     // DWG: libredwg-web'in verdiği XDATA ve 3DSOLID SAT metni
     const done = new Set(); // *Model_Space blok kaydı aynı nesneleri yeniden listeler
     const visit = (e) => {
       if (!e || typeof e !== 'object' || done.has(e)) return;
       done.add(e);
-      const p = {};
+      const own = e._pass, p = own || {}; // addDwgNative'in kurduğu ham gövde kalır
       if (Array.isArray(e.xdata) && e.xdata.length) {
         const xd = xdataTagsFromLibredwg(e.xdata);
         if (xd.length) { p.xd = xd; for (const g of xdataGroups(xd)) rep.apps.add(String(g[0][1])); }
@@ -615,7 +616,7 @@ export function applyPassthrough(db, doc, opts = {}) {
       }
       if (typeof e.data === 'number') delete e.data;
       const nr = NATIVE_TYPES.has(e.type) ? nat?.ents?.[normH(e.handle)] : null; // Ü2.10b (src/dwg/nativeread.js)
-      if (p.xd || p.sat || nr) { e._pass = p; if (!nr || attachNative(e, nr.rec, natCtx) || p.xd || p.sat) touched.push(e); else delete e._pass; }
+      if (!own && (p.xd || p.sat || nr)) { e._pass = p; if (!nr || attachNative(e, nr.rec, natCtx) || p.xd || p.sat) touched.push(e); else delete e._pass; }
     };
     for (const it of doc.items.values()) visit(it.e);
     for (const L of doc.layouts || []) for (const e of L.entities || []) visit(e);
@@ -628,7 +629,7 @@ export function applyPassthrough(db, doc, opts = {}) {
     if (p.xd) rep.xdata++;
     if (p.objs) rep.xdict++;
     if (p.raw || p.sat) { rep.raw++; rep.types[e.type] = (rep.types[e.type] || 0) + 1; }
-    if (p.noData) rep.noData++;
+    if (p.noData && !p.sab) rep.noData++;
   }
   // içerik özeti: tüm yükleme kancaları bittikten sonra ('load' olayı)
   if (touched.length || doc._nat) {
@@ -643,19 +644,33 @@ export function applyPassthrough(db, doc, opts = {}) {
 /** Ü2.10b: DWG'de libredwg-web dönüştürücüsünün hiç vermediği ölçü türleri (yay uzunluğu, kırıklı yarıçap) belgeye eklenir */
 function addDwgNative(db, doc, nat) {
   const miss = Object.entries(nat?.ents || {}).filter(([, x]) => x?.common && isNativeDim(x.t));
-  if (!miss.length) return;
+  const added = [], raws = Object.entries(nat?.ents || {}).filter(([, x]) => x?.common && !isNativeDim(x.t));
+  if (!miss.length && !raws.length) return added;
   const idx = handleIndex(doc);
-  for (const [h, x] of miss) {
-    const nf = idx.has(h) ? null : nativeFields(x.t, x.rec, doc.blocks);
-    if (!nf) continue;
-    const e = { type: x.t, ...x.common, ...nf, handle: h };
+  for (const [h, x] of [...miss, ...raws]) {
+    const old = idx.get(h);
+    if (old && x.t === 'TOLERANCE' && old.type === x.t && !old._pass) { old._pass = { raw: x.raw }; added.push(old); continue; } // dönüştürücü yazılamayan bir özet verir
+    if (old) { if (x.sab && ACIS_TYPES.has(old.type) && !old.acisSat) { old._pass = { sab: x.sab, noData: true }; added.push(old); } continue; }
+    let e;
+    if (x.rec) {
+      const nf = nativeFields(x.t, x.rec, doc.blocks);
+      if (!nf) continue;
+      e = { type: x.t, ...x.common, ...nf, handle: h };
+    } else { // ağ POLYLINE'ı, TOLERANCE, ACIS: DXF'ten gelmiş gibi ham gövdeyle (Ü2.10b)
+      const p = x.raw ? { raw: x.raw } : x.sat && satBody(x.t, x.sat) ? { sat: x.sat } : { noData: true };
+      if (x.sub) p.sub = x.sub;
+      if (x.sab) p.sab = x.sab;
+      e = entityFromRaw(x.t, h, x.raw || [[0, x.t]]);
+      Object.assign(e, x.common, { handle: h, _pass: p });
+    }
     const own = nat.syms?.[x.own], br = own?.[0] === 'BLOCK_RECORD' ? own[1] : null;
-    if (x.mode === 2 || /^\*model_space$/i.test(br || '')) { doc._insert(e); continue; }
+    if (x.mode === 2 || /^\*model_space$/i.test(br || '')) { doc._insert(e); if (e._pass) added.push(e); continue; }
     const L = (db.layouts || []).find((l) => normH(l?.br) === x.own), dl = L && doc.layouts.find((l) => l.name === L.name);
-    if (dl || x.mode === 1) { const t = dl || doc.layouts[0]; if (t) t.entities.push(e); continue; }
+    if (dl || x.mode === 1) { const t = dl || doc.layouts[0]; if (t) { t.entities.push(e); if (e._pass) added.push(e); } continue; }
     const b = br && doc.blocks.get(br);
-    if (b) (b.entities ||= []).push(e);
+    if (b) { (b.entities ||= []).push(e); if (e._pass) added.push(e); }
   }
+  return added;
 }
 
 /** Yükleme sonrası değişmedi mi (özet yoksa: değişmiş sayılır — güvenli taraf) */
@@ -753,10 +768,20 @@ function xdataOut(xd, e, w, st, modified) {
   return out;
 }
 
+/** Yazılacak ham gövde. Ü2.10b: verisi yalnız SAB olan ACIS varlığı (R2013+) SAT 400'e çevrilir (src/acis/sabsat.js); çevrilemezse null */
+export function rawBodyOf(e) {
+  const p = e?._pass;
+  if (!p) return null;
+  if (p.raw && !p.noData) return rawHasData(e.type, p.raw) ? p.raw : null;
+  if (p.sat) return satBody(e.type, p.sat);
+  if (typeof p.sab === 'string' && ACIS_TYPES.has(e.type) && /^(3DSOLID|REGION|BODY)$/.test(e.type)) { const s = satFromSabHex(p.sab); return s ? satBody(e.type, s) : null; }
+  return p.raw && rawHasData(e.type, p.raw) ? p.raw : null;
+}
+
 /** Ham varlık gövdesini yaz (ortak özellikler w.common ile güncel değerlerden; geri kalanı aynen). over: dönüştürülmüş gövde */
 function writeRaw(e, owner, w, st, over = null) {
   const p = e._pass;
-  const body = over || p.raw || (p.sat ? satBody(e.type, p.sat) : null);
+  const body = over || rawBodyOf(e);
   if (!body || !rawHasData(e.type, body)) return false;
   const ai = body.findIndex((t) => t[0] === 100 && String(t[1]).trim() === 'AcDbEntity');
   let ae = ai + 1; while (ae < body.length && body[ae][0] !== 100) ae++;
@@ -831,9 +856,9 @@ export function writePassEntity(e, owner, w) {
   if (!p || typeof p !== 'object' || !passOptions.enabled) return false;
   const st = stateOf(w);
   if (st.busy.has(e)) return false;
-  const isRaw = !!(p.raw || p.sat);
+  const isRaw = !!(p.raw || p.sat || p.sab || p.noData);
   const arr = w.out.a, start = arr.length;
-  if (isRaw && (p.noData || (p.raw && !rawHasData(e.type, p.raw)) || (p.sat && !p.raw && !satBody(e.type, p.sat)))) { st.stats.skipped++; st.stats.skippedTypes[e.type] = (st.stats.skippedTypes[e.type] || 0) + 1; return true; }
+  if (isRaw && !rawBodyOf(e)) { st.stats.skipped++; st.stats.skippedTypes[e.type] = (st.stats.skippedTypes[e.type] || 0) + 1; return true; }
   // u2-1-ole: taşınan OLE2FRAME bloğa sarılmaz: 10/11 ve ikili başlıktaki köşeler dönüştürülür (AutoCAD'de doğrudan OLE kalır)
   const moved = isRaw && e._xf && p.raw && OLE_TYPES.has(e.type) ? transformRawOle(p.raw, e._xf) : null;
   const wrapped = isRaw && e._xf && !moved;
@@ -1051,7 +1076,7 @@ export function passSummary(doc) {
     if (p.xd?.length) { s.xdata++; for (const g of xdataGroups(p.xd)) { const a = String(g[0][1]); s.apps[a] = (s.apps[a] || 0) + 1; } }
     if (p.objs) { s.xdict++; s.objects += Object.keys(p.objs).length; }
     if (p.raw || p.sat) { s.raw++; s.types[e.type] = (s.types[e.type] || 0) + 1; }
-    if (p.noData) s.noData++;
+    if (p.noData && !rawBodyOf(e)) s.noData++; // yalnız SAB'si olan (R2013+) varlık SAT'a çevrilebiliyorsa yazılır
     if (!passUnmodified(e)) s.modified++;
   }
   return s;

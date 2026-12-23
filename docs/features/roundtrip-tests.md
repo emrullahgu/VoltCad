@@ -46,7 +46,7 @@ Her kayıt biçiminin `forcedDowngrades` listesi vardır. Bu liste yalnız hedef
 | `dwg2000-js`, `dwg2000-wasm` | ACAD_TABLE, ARC_DIMENSION, LARGE_RADIAL_DIMENSION, MULTILEADER |
 | `dwg-inplace` | yok |
 
-Yazıcının kendi tercihiyle yaptığı patlatma bu listeye girmez. Örnek: DXF 2004 yazıcısı LEADER'ı çizgiye patlatır. AC1018 LEADER'ı taşıyabildiği için bu bir kayıptır ve kapıyı kapatır. DXF kaynağında bu kayıp görünmez, çünkü kaynak yaması (Ü2.3) değişmeyen LEADER'ı aynen yazar. DWG kaynağında ve yama kullanılamadığında görünür.
+Yazıcının kendi tercihiyle yaptığı patlatma bu listeye girmez. Örnek: yerleşik R2000 DWG yazıcısı DIMENSION'ı blok eklemesi olarak yazar. AC1015 DIMENSION'ı taşıyabildiği için bu bir kayıptır ve kapıyı kapatır. (DXF 2004 yazıcısı LEADER, MLINE ve ölçüleri Ü2.10b'den beri kendi türüyle yazar.)
 
 İndirgemeler sayıya göre eşleştirilir. Bu türlerin çoğunun geometrisi denetlenmez. Bu yüzden izin verilmiş bir indirgeme de veri korunduğunun kanıtı değildir.
 

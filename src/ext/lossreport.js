@@ -41,7 +41,7 @@ registerLoadHook((db, doc) => {
 
 registerDxfFinalizer((w) => {
   try {
-    const r = saveReport(w.doc, { pass: passOptions.enabled, mleaderNative: getSysvar('MLEADERDXF', 1) === 1, keep: patchUnchanged(w.doc, w.opts) });
+    const r = saveReport(w.doc, { pass: passOptions.enabled, mleaderNative: getSysvar('MLEADERDXF', 1) === 1, keep: patchUnchanged(w.doc, w.opts), dwg: !!w.opts?.dwg });
     lastSave = r;
     const H = getHost();
     if (!H?.app?.message || !saveHasIssues(r)) return;

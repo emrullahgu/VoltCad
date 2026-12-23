@@ -242,22 +242,24 @@ test('fikstür (AutoCAD benzeri): DXF 2004 kaydında OLE, proxy, XDATA, Türkçe
   for (const c of ['ole:OLE2FRAME', 'proxy:ACAD_PROXY_ENTITY', 'xdata:XLAPP']) assert.ok(cats(r12).includes(c), `${c}: ${cats(r12)}`);
 });
 
-test('fikstür (DWG R2000): yerinde kayıt (değişiklik yok) kayıpsız; DXF 2004 kaydında LEADER indirgemesi kayıp sayılır', async () => {
+test('fikstür (DWG R2000): yerinde kayıt (değişiklik yok) kayıpsız; DXF 2004 kaydı da kayıpsız; R2000 JS yazıcısının ölçü indirgemesi kayıp sayılır', async () => {
   const res = await runRoundtrip(env, fix('fikstur-temel-r2000.dwg'), { savers: pickSavers(env, ['dxf2004', 'dwg-inplace']) });
   assert.equal(res.source.version, 'AC1015');
   assert.equal(runOf(res, 'dwg-inplace').verdict, 'KAYIPSIZ');
   const d = runOf(res, 'dxf2004');
-  // DXF 2004 yazıcısı LEADER'ı çizgiye patlatır (dxf2004.js): biçim zorunlu kılmadığı için indirgeme = kayıp
-  assert.deepEqual(cats(d), ['indirgeme:LEADER→LWPOLYLINE']);
-  assert.equal(d.verdict, 'KAYIPLI');
-  const allow = runOf(await runRoundtrip(env, fix('fikstur-temel-r2000.dwg'), { savers: pickSavers(env, ['dxf2004']), allowConversions: true }), 'dxf2004');
+  // Ü2.10b: LEADER ve çok yüzlü ağ kendi türüyle yazılır (önceden LEADER çizgiye patlıyor, ağ hiç okunmuyordu)
+  assert.deepEqual(cats(d), []); assert.equal(d.verdict, 'KAYIPSIZ');
+  // JS yazıcı DIMENSION'ı blok eklemesi yapar: biçim zorunlu kılmadığı için indirgeme = kayıp
+  const js = { savers: pickSavers(env, ['dwg2000-js']) }, x = runOf(await runRoundtrip(env, fix('fikstur-temel.dxf'), js), 'dwg2000-js');
+  assert.deepEqual(cats(x), ['indirgeme:DIMENSION→INSERT']); assert.equal(x.verdict, 'KAYIPLI');
+  const allow = runOf(await runRoundtrip(env, fix('fikstur-temel.dxf'), { ...js, allowConversions: true }), 'dwg2000-js');
   assert.deepEqual(allow.losses, []); assert.equal(allow.verdict, 'DÖNÜŞÜMLÜ');
   // DXF kaynağa yerinde kayıt uygulanmaz
   const dx = await runRoundtrip(env, fix('fikstur-temel.dxf'), { savers: pickSavers(env, ['dwg-inplace']) });
   assert.equal(runOf(dx, 'dwg-inplace').verdict, 'ATLANDI');
 });
 
-test('aynı biçimde ikinci kayıt (dxf2004 → dxf2004): kaynak yamasıyla kayıpsız; tam yeniden yazımda LEADER indirgemesi kapıyı kapatır', async () => {
+test('aynı biçimde ikinci kayıt (dxf2004 → dxf2004): kaynak yamasıyla kayıpsız; tam yeniden yazımda da LEADER korunur', async () => {
   const dir = tmpDir('vc-rt-ikinci-');
   const only = pickSavers(env, ['dxf2004']);
   // LEADER içermeyen VoltCAD DXF 2004 çıktısı: ikinci kayıt kayıpsız, dönüşüm yok
@@ -269,13 +271,12 @@ test('aynı biçimde ikinci kayıt (dxf2004 → dxf2004): kaynak yamasıyla kay�
   const t = runOf(temel, 'dxf2004');
   assert.deepEqual(t.conversions, []); assert.deepEqual(t.losses, [], cats(t).join()); assert.equal(t.verdict, 'KAYIPSIZ');
   assert.deepEqual(gateFailures({ results: [temel] }), []);
-  // yama uygulanamadığında (DXFPATCH = 0, pafta yapısı değişti…) tam yeniden yazım LEADER'ı çizgiye çevirir:
-  // bu sessiz "DÖNÜŞÜMLÜ" değil, kayıptır ve --gate kapanır
+  // yama uygulanamadığında (DXFPATCH = 0, pafta yapısı değişti…) tam yeniden yazım da LEADER'ı kendi türüyle yazar (Ü2.10b)
   const full = [{ ...only[0], save: ({ doc }) => new TextEncoder().encode(writeDxf2004(doc, { patch: false })) }];
   const yeniden = await runRoundtrip(env, fix('fikstur-temel.dxf'), { savers: full });
   assert.deepEqual(runOf(yeniden, 'dxf2004').conversions, []);
-  assert.deepEqual(cats(runOf(yeniden, 'dxf2004')), ['indirgeme:LEADER→LWPOLYLINE']);
-  assert.ok(gateFailures({ results: [yeniden] }).some((s) => /fikstur-temel\.dxf → dxf2004: KAYIPLI/.test(s)));
+  assert.deepEqual(cats(runOf(yeniden, 'dxf2004')), []);
+  assert.deepEqual(gateFailures({ results: [yeniden] }), []);
   // üçüncü kuşak: ikinci kaydın çıktısı yeniden dxf2004 ile kaydedilince değişmez (kararlı)
   const gen2 = collectSources([t.file], 'arg')[0];
   const g = runOf(await runRoundtrip(env, gen2, { savers: only }), 'dxf2004');
@@ -374,17 +375,20 @@ test('komut satırı aracı: fikstürlerle rapor yazar; --gate indirgemede kapal
   const dir = tmpDir('vc-rt-cli-');
   const out = path.join(dir, 'rapor.md');
   const base = [path.join(ROOT, 'tools', 'roundtrip-report.mjs'), '--no-samples', '--no-local', '--no-oda', '--no-keep', '--formats=dxf2004', `--out=${out}`, '--gate', '--json'];
-  // DWG kaynağında kaynak yaması yoktur: DXF 2004 yazıcısı LEADER'ı patlatır, indirgeme kayıptır, kapı kapalı
-  // (aynı içerikli DXF fikstürü yamayla kayıpsızdır)
-  const r = spawnSync(process.execPath, base, { encoding: 'utf8', timeout: 120000 });
-  assert.equal(r.status, 1, r.stdout + r.stderr);
-  assert.match(r.stdout, /KAPI KAPALI/); assert.match(r.stdout, /fikstur-temel-r2000\.dwg → dxf2004: KAYIPLI/); assert.doesNotMatch(r.stdout, /fikstur-temel\.dxf → dxf2004: KAYIPLI/);
+  const run = (args) => spawnSync(process.execPath, args, { encoding: 'utf8', timeout: 120000 });
+  const r = run(base); // Ü2.10b: üç fikstür de DXF 2004'te kayıpsız
+  assert.equal(r.status, 0, r.stdout + r.stderr); assert.match(r.stdout, /KAPI AÇIK/);
   assert.match(fs.readFileSync(out, 'utf8'), /fikstur-acad\.dxf/);
-  assert.match(fs.readFileSync(out, 'utf8'), /indirgeme: LEADER→LWPOLYLINE/);
   assert.ok(JSON.parse(fs.readFileSync(out.replace(/\.md$/, '.json'), 'utf8')).results.length === 3);
-  const a = spawnSync(process.execPath, [...base, '--allow-conversions'], { encoding: 'utf8', timeout: 120000 });
+  // indirgeme: R2000 JS yazıcısı DIMENSION'ı blok eklemesi yapar → kapı kapalı
+  const file = path.join(dir, 'temel.dxf'); fs.writeFileSync(file, fix('fikstur-temel.dxf').bytes);
+  const js = [base[0], file, ...base.slice(1).map((a) => (a === '--formats=dxf2004' ? '--formats=dwg2000-js' : a)), '--no-fixtures'];
+  const k1 = run(js);
+  assert.equal(k1.status, 1, k1.stdout + k1.stderr); assert.match(k1.stdout, /KAPI KAPALI/); assert.match(k1.stdout, /temel\.dxf → dwg2000-js: KAYIPLI/);
+  assert.match(fs.readFileSync(out, 'utf8'), /indirgeme: DIMENSION→INSERT/);
+  const a = run([...js, '--allow-conversions']);
   assert.equal(a.status, 0, a.stdout + a.stderr); assert.match(a.stdout, /KAPI AÇIK/);
-  const s = spawnSync(process.execPath, [...base, '--allow-conversions', '--strict'], { encoding: 'utf8', timeout: 120000 });
+  const s = run([...js, '--allow-conversions', '--strict']);
   assert.equal(s.status, 1, s.stdout); assert.match(s.stdout, /KAPI KAPALI/);
   // --keep depo kökü / local/ → reddedilir (çalıştırmadan, hiçbir şey silinmeden)
   for (const k of [ROOT, path.join(ROOT, 'tests', 'roundtrip', 'local')]) {
