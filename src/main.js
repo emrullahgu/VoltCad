@@ -1895,7 +1895,8 @@ const IDB = {
 };
 let lastAutosave = 0;
 setInterval(async () => { // Ü5.9: sekmeler etkinken kurtarma kaydı bütün çizimler için src/ext/filetabs.js'tedir
-  if (EXT.fileTabs || !doc.dirty || !doc.items.size || Date.now() - lastAutosave < 60000) return;
+  if (EXT.fileTabs) return;
+  if (!doc.dirty || !doc.items.size || Date.now() - lastAutosave < 60000) return;
   try { await IDB.put('recovery', { name: app.fileName, time: Date.now(), vcad: vcadJson() }); lastAutosave = Date.now(); } catch { /* yok say */ }
 }, 15000);
 onDoc((k, info) => { if (k === 'load' && !info?.switch && !EXT.fileTabs) IDB.del('recovery').catch(() => {}); });
