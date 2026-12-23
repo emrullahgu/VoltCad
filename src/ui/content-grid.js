@@ -22,10 +22,14 @@ const CSS = `
 .cg-empty { color: var(--muted); font-size: 12px; padding: 14px 10px; text-align: center; }
 .cp { display: flex; flex-direction: column; min-height: 0; overflow: hidden; gap: 6px; }
 .cp.hidden { display: none; }
+.cp [hidden] { display: none !important; }
 .cp-bar { display: flex; gap: 4px; align-items: center; flex: none; flex-wrap: wrap; }
 .cp-bar > input[type=search], .cp-bar > select { flex: 1; min-width: 70px; }
-.cp-tabs { display: flex; flex: none; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.cp-tabs { display: flex; flex: none; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .cp-tabs button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; padding: 5px 8px; cursor: pointer; white-space: nowrap; border-bottom: 2px solid transparent; }
+.cp input[type=search] { background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 5px; height: 26px; padding: 0 7px; font: inherit; font-size: 12px; }
+.cp-opt input:disabled { opacity: .45; }
+.cp .btn:disabled { opacity: .45; cursor: default; }
 .cp-tabs button[aria-selected=true] { color: var(--fg); border-bottom-color: var(--accent); }
 .cp-st { font-size: 11px; color: var(--muted); flex: none; min-height: 14px; }
 .cp-opt { flex: none; font-size: 12px; }
