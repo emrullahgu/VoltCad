@@ -1,0 +1,69 @@
+{
+  "Uzunluğu değiştir": "Cambiar longitud",
+  "Yarıçapı belirtin": "Precise el radio",
+  "Uydurma noktası ekle": "Añadir punto de ajuste",
+  "Yeni uydurma noktasını belirtin": "Precise el nuevo punto de ajuste",
+  "Uydurma noktasını sil": "Eliminar punto de ajuste",
+  "Denetim noktalarını göster": "Mostrar vértices de control",
+  "Uydurma noktalarını göster": "Mostrar puntos de ajuste",
+  "Nesne kilitli katmanda: tutamaçla değiştirilemez": "El objeto está en una capa bloqueada: no se puede editar con pinzamientos",
+  "Köşeyi böl (biçim korunur)": "Refinar vértices (se conserva la forma)",
+  "En az 2 uydurma noktası kalmalı": "Deben quedar al menos 2 puntos de ajuste",
+  "Bu derece için denetim noktası sayısı en azda": "Ya se ha alcanzado el número mínimo de vértices de control para este grado",
+  "Tutamaçlar: 0 gizli, 1 açık, 2 açık ve polyline parçalarının ortasında da": "Pinzamientos: 0 ocultos, 1 visibles, 2 visibles y también en el punto medio de los segmentos de polilínea",
+  "Tutamaç kutusunun boyu (piksel, merkezden kenara)": "Tamaño del cuadro de pinzamiento (píxeles, del centro al borde)",
+  "Seçilmemiş tutamacın rengi (ACI)": "Color de los pinzamientos no seleccionados (ACI)",
+  "Sıcak (seçili) tutamacın rengi (ACI)": "Color de los pinzamientos activos (seleccionados) (ACI)",
+  "İmleç altındaki tutamacın rengi (ACI)": "Color del pinzamiento bajo el cursor (ACI)",
+  "Tutamaç çerçevesinin rengi (ACI)": "Color del contorno del pinzamiento (ACI)",
+  "Seçimde bundan çok nesne varsa tutamaç gösterilmez (0: sınır yok)": "Los pinzamientos se ocultan si la selección tiene más objetos que este valor (0: sin límite)",
+  "Çok işlevli tutamaç (bit maskesi): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "Pinzamientos multifuncionales (máscara de bits): 1 recorrer opciones con Ctrl, 2 menú al mantener el cursor encima",
+  "Tutamaç: esnet": "Pinzamiento: estirar",
+  "Tutamaç seçeneği uygulanamadı": "No se ha podido aplicar la opción de pinzamiento",
+  "Esnetme noktasını belirtin": "Precise el punto de estiramiento",
+  "Taşıma noktasını belirtin": "Precise el punto de desplazamiento",
+  "Tutamaç: taşı": "Pinzamiento: desplazar",
+  "Tutamaç: döndür": "Pinzamiento: girar",
+  "Tutamaç: ölçekle": "Pinzamiento: escala",
+  "Tutamaç: aynala": "Pinzamiento: simetría",
+  "** {mode} (çoklu) **": "** {mode} (múltiple) **",
+  "{n}. kopya oluşturuldu — Enter: bitir": {
+    "one": "Copia {n} creada — Intro: terminar",
+    "many": "Copia {n} creada — Intro: terminar",
+    "other": "Copia {n} creada — Intro: terminar"
+  },
+  "{label} (kopya)": "{label} (copia)",
+  "Bu tutamaç işleminde geri alınacak adım yok": "No hay nada que deshacer en esta operación de pinzamiento",
+  "Referans açısını belirtin": "Precise el ángulo de referencia",
+  "Uygulamak için tıklayın": "Haga clic para aplicar",
+  "{n} kopya oluşturuldu": {
+    "one": "{n} copia creada",
+    "many": "{n} copias creadas",
+    "other": "{n} copias creadas"
+  },
+  "{n} nesne esnetildi — geri almak için Ctrl+Z": {
+    "one": "{n} objeto estirado — Ctrl+Z para deshacer",
+    "many": "{n} objetos estirados — Ctrl+Z para deshacer",
+    "other": "{n} objetos estirados — Ctrl+Z para deshacer"
+  },
+  "{n} nesne taşındı — geri almak için Ctrl+Z": {
+    "one": "{n} objeto desplazado — Ctrl+Z para deshacer",
+    "many": "{n} objetos desplazados — Ctrl+Z para deshacer",
+    "other": "{n} objetos desplazados — Ctrl+Z para deshacer"
+  },
+  "{n} nesne döndürüldü — geri almak için Ctrl+Z": {
+    "one": "{n} objeto girado — Ctrl+Z para deshacer",
+    "many": "{n} objetos girados — Ctrl+Z para deshacer",
+    "other": "{n} objetos girados — Ctrl+Z para deshacer"
+  },
+  "{n} nesne ölçeklendi — geri almak için Ctrl+Z": {
+    "one": "{n} objeto escalado — Ctrl+Z para deshacer",
+    "many": "{n} objetos escalados — Ctrl+Z para deshacer",
+    "other": "{n} objetos escalados — Ctrl+Z para deshacer"
+  },
+  "{n} nesne aynalandı — geri almak için Ctrl+Z": {
+    "one": "{n} objeto reflejado — Ctrl+Z para deshacer",
+    "many": "{n} objetos reflejados — Ctrl+Z para deshacer",
+    "other": "{n} objetos reflejados — Ctrl+Z para deshacer"
+  }
+}

@@ -4,7 +4,7 @@ import { registry as EXT, pointerFiltered } from './ext-api.js';
 import { CAD_SANS } from './fontstack.js';
 import { isSecondaryClick, classifyWheel } from './platform.js';
 import { reverseEntity, donut, entityInfo } from './modify2.js';
-import { explodeEntity, overkillIds, purgeInfo } from './modify.js';
+import { overkillIds, purgeInfo } from './modify.js';
 import { currentProps, colorProps } from './props/common.js'; // Ü3.6
 import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS, DYNAMIC_SYMBOLS, ensureDynamicSymbol } from './symbols.js';
 import { CONSTRAINT_GLYPH, glyphAnchor } from './constraints.js';
@@ -25,12 +25,15 @@ import { KW } from './commands/kw.js'; // Ü1.10: komutlar
 import { gv as cv } from './cmdvars.js'; // Ü1.10: FILLETRAD, OFFSETDIST, PDMODE…
 import * as C1 from './commands/draw.js';
 import * as C2 from './commands/modify.js';
+import { explodeCommand } from './commands/explode.js';
 import * as C3 from './commands/inquiry.js';
 import { peditTool } from './commands/pedit.js';
 import { lookupDefault, parseCommandWord, hasPrefix, pgpState } from './cmdline/pgp.js'; // Ü1.3: acad.pgp, önekler
 import { runTransparent, resumeTransparent, cancelTransparent, isTransparentInput } from './cmdline/transparent.js'; // Ü1.3: şeffaf komut yığını
 import * as SO from './selectobj.js'; // Ü3.2: "Nesneleri seçin" motoru
 import { inPoly } from './selectgeom.js';
+import { drawCursor } from './options/cursor.js'; // Ü5.5: CURSORSIZE, PICKBOX
+import { wheelFactor } from './options/sysvars.js'; // Ü5.5: ZOOMFACTOR, ZOOMWHEEL
 import * as SEL from './selection.js'; // Ü3.1: AutoCAD seçim modeli (PICKADD, tık-tık pencere, önizleme, döngü, PICKFIRST)
 import { zoomTool, parseZoomInput, ZOOM_KEYWORDS } from './cmdline/zoom.js'; // Ü1.3: ZOOM seçenekleri, gerçek zamanlı
 export { parseZoomInput, ZOOM_KEYWORDS };
@@ -208,7 +211,7 @@ export class Editor {
       if (!lastWheel || now - lastWheel.t > 600) this.pushView(); // Ü1.3: tekerlek dizisi ZOOM Önceki yığınına
       lastWheel = { kind: w.kind, t: now };
       if (w.kind === 'pan') this.r.panBy(w.dx, w.dy); // macOS iki parmak kaydırma
-      else this.r.zoomAt(e.clientX - rect.left, e.clientY - rect.top, w.f); // tekerlek / kıstırma (Ctrl+tekerlek)
+      else this.r.zoomAt(e.clientX - rect.left, e.clientY - rect.top, wheelFactor(w.f, w.pinch)); // tekerlek / kıstırma (Ctrl+tekerlek)
     }, { passive: false });
     c.addEventListener('contextmenu', (e) => e.preventDefault());
     const pf = (type, fn) => (e) => { if (!pointerFiltered(type, e, this)) fn(e); }; // işaretçi süzgeci (registerPointerFilter; src/ext/touchgest.js)
@@ -219,7 +222,7 @@ export class Editor {
     c.addEventListener('pointerleave', () => { this.cursorScreen = null; this.r.hover = null; this.hoverCycle = null; this.r.request(); });
     c.addEventListener('dblclick', (e) => this.onDblClick(e));
     let lastMid = 0;
-    c.addEventListener('auxclick', (e) => { if (e.button === 1) { const t = performance.now(); if (t - lastMid < 400) { this.pushView(); this.r.zoomExtents(); } lastMid = t; } });
+    c.addEventListener('auxclick', (e) => { if (e.button === 1) { const t = performance.now(); if (t - lastMid < 400 && !this.app.mouseAction?.('middle2', e)) { this.pushView(); this.r.zoomExtents(); } lastMid = t; } });
   }
 
   local(e) { const rect = this.canvas.getBoundingClientRect(); return [e.clientX - rect.left, e.clientY - rect.top]; }
@@ -234,6 +237,7 @@ export class Editor {
       return;
     }
     if (e.button === 0 && this.tool?.realtime === 'zoom') { this.drag = { kind: 'zoomrt', last: [sx, sy] }; e.preventDefault(); return; } // Ü1.3: ZOOM gerçek zamanlı
+    if (e.button === 1 && SYSVARS.get('MBUTTONPAN') === 0) { e.preventDefault(); return; } // Ü5.5: orta düğme eylemi CUI'de
     if (e.button === 1 || (e.button === 0 && (this.app.spaceDown || this.tool?.name === 'pan'))) {
       this.drag = { kind: 'pan', last: [sx, sy], pushView: true }; // Ü1.3: ilk gerçek harekette ZOOM Önceki yığınına
       e.preventDefault();
@@ -347,6 +351,7 @@ export class Editor {
       if (this.app.inLayout) { const vp = this.viewportAt(wx, wy); if (vp) this.app.viewportDialog?.(vp); }
       return;
     }
+    if (SYSVARS.get('DBLCLKEDIT') === 0 || this.app.dblClickAction?.(id)) return; // Ü5.5: CUI çift tık eylemi
     this.app.editEntity?.(id);
   }
 
@@ -819,18 +824,7 @@ export class Editor {
       case 'explode': {
         const ids = [...this.sel];
         SEL.endCommand(this);
-        const changes = [];
-        const add = [];
-        let n = 0;
-        for (const id of ids) {
-          const it = this.doc.items.get(id);
-          const parts = it && explodeEntity(this.doc, it.e);
-          if (!parts || !parts.length) continue;
-          n++; changes.push(id); add.push(...parts);
-        }
-        if (!n) { app.message(t('Parçalanabilecek nesne yok (blok, polyline, ölçü, MTEXT, tarama...)'), true); return; }
-        this.doc.commit(t('{n} nesne parçalandı', { n }), [...changes.map((id) => ({ id, before: structuredClone(this.doc.items.get(id).e), after: null })), ...add.map((e) => ({ id: newId(), before: null, after: e }))]);
-        app.message(t('{n} nesne parçalandı → {length} nesne', { n, length: add.length }));
+        explodeCommand(this, ids); // Ü3.4: src/commands/explode.js
         return;
       }
       case 'insert': app.showBlocks?.(); return;
@@ -1232,19 +1226,21 @@ export class Editor {
     // Ü1.8: OTRACK edinilmiş noktalar (+) ve hizalama yolları (iz: sonsuz doğru, polar: tabandan ışın), AutoCAD ipucu
     const tracking = (this.otrack || this.tracks?.some((q) => q.tmp)) && this.tool;
     if (tracking && this.tracks?.length) {
-      ctx.save(); ctx.strokeStyle = '#00e676'; ctx.lineWidth = 1;
+      ctx.save(); ctx.strokeStyle = r.colors?.track || '#00e676'; ctx.lineWidth = 1;
       for (const q of this.tracks) { const [x, y] = r.toScreen(q.x, q.y); ctx.beginPath(); ctx.moveTo(x - 4, y); ctx.lineTo(x + 4, y); ctx.moveTo(x, y - 4); ctx.lineTo(x, y + 4); ctx.stroke(); }
       ctx.restore();
     }
     const ah = this.alignHit;
     if (ah && this.cursorScreen) {
-      ctx.save(); ctx.setLineDash([2, 4]); ctx.strokeStyle = 'rgba(0,230,118,.8)'; ctx.lineWidth = 1;
+      ctx.save(); ctx.setLineDash([2, 4]); ctx.strokeStyle = r.colors?.track || 'rgba(0,230,118,.8)'; ctx.lineWidth = 1;
+      const tp = SYSVARS.get('TRACKPATH') | 0; // Ü5.5: 1 iz yolu imlece kadar, 2 polar yolu gizli
       const far = 1e7 / Math.max(1e-12, r.view.s);
       for (const l of ah.paths) {
-        if (l.src === 'ortho') continue;
+        if (l.src === 'ortho' || (l.ray && (tp & 2))) continue;
         const ux = Math.cos(l.a), uy = Math.sin(l.a);
-        const p0 = l.ray ? r.toScreen(l.o[0], l.o[1]) : r.toScreen(l.o[0] - ux * far, l.o[1] - uy * far);
-        const p1 = r.toScreen(l.o[0] + ux * far, l.o[1] + uy * far);
+        const near = !l.ray && (tp & 1);
+        const p0 = l.ray || near ? r.toScreen(l.o[0], l.o[1]) : r.toScreen(l.o[0] - ux * far, l.o[1] - uy * far);
+        const p1 = near ? r.toScreen(ah.x ?? this.cursor[0], ah.y ?? this.cursor[1]) : r.toScreen(l.o[0] + ux * far, l.o[1] + uy * far);
         ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke();
       }
       ctx.setLineDash([]);
@@ -1267,11 +1263,7 @@ export class Editor {
       ctx.restore();
     }
     // artı imleci
-    if (this.cursorScreen && (this.ptTool && this.tool.name !== 'pan')) {
-      const [x, y] = r.toScreen(this.cursor[0], this.cursor[1]);
-      ctx.strokeStyle = r.darkBg ? 'rgba(255,255,255,.7)' : 'rgba(0,0,0,.6)'; ctx.lineWidth = 1; ctx.beginPath();
-      ctx.moveTo(x - 18, y + 0.5); ctx.lineTo(x + 18, y + 0.5); ctx.moveTo(x + 0.5, y - 18); ctx.lineTo(x + 0.5, y + 18); ctx.stroke();
-    }
+    drawCursor(ctx, r, this, SO.isSelecting(this)); // Ü5.5: artı ve seçim kutusu
   }
 }
 
@@ -1919,7 +1911,8 @@ function suggestBlockName(doc) {
 /** STRETCH: pencere içindeki uç noktaları/köşeleri taşı; tamamen içindeki veya ekleme noktası içerdeki nesneyi bütün taşı */
 function stretchEntity(e, win, dx, dy) {
   const [x0, y0, x1, y1] = win;
-  const inw = (p) => p && p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1 && (!win.poly || inPoly(p.x, p.y, win.poly)); // Ü3.2: win.poly — kement / KÇokgen
+  const areas = [win, ...(win.more || [])]; // Ü3.4: aynı nesneyi kesen öteki pencereler; Ü3.2: w.poly — kement / KÇokgen
+  const inw = (p) => p && areas.some((w) => p.x >= w[0] && p.x <= w[2] && p.y >= w[1] && p.y <= w[3] && (!w.poly || inPoly(p.x, p.y, w.poly)));
   const mv = (p) => { p.x += dx; p.y += dy; };
   switch (e.type) {
     case 'LINE': if (inw(e.startPoint)) mv(e.startPoint); if (inw(e.endPoint)) mv(e.endPoint); return;
@@ -2075,10 +2068,10 @@ function symbolTool(ed, name) {
   return t;
 }
 
-function previewEntity(ctx, r, ed, e) {
+function previewEntity(ctx, r, ed, e, color = 'rgba(255,176,32,.95)', width = 1.2) {
   const prims = [];
   try { tess(e, { m: [1, 0, 0, 1, 0, 0], layer: null, color: null, blocks: ed.doc.blocks, depth: 0 }, prims); } catch { return; }
-  ctx.save(); ctx.strokeStyle = 'rgba(255,176,32,.95)'; ctx.fillStyle = 'rgba(255,176,32,.95)'; ctx.lineWidth = 1.2;
+  ctx.save(); ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = width;
   for (const p of prims) {
     if (p.t === 'pl' || p.t === 'fill') {
       const rings = p.t === 'pl' ? [p.pts] : p.rings;

@@ -138,7 +138,7 @@ Ek ayrıntılar:
 
 ## Sınırlar ve varsayımlar
 - Yalnız DXF 2004 (AC1018) yazımı kapsanır. DWG yazılmaz.
-- DWG girişinde yalnız libredwg-web'in verdiği XDATA ve 3DSOLID SAT (ACIS sürüm 1) korunur. Uzantı sözlükleri ve proxy varlıklar DWG'den okunamaz. SAB (R2013+), çok yüzlü ağ ve TOLERANCE okunur (Ü2.10b).
+- DWG girişinde yalnız libredwg-web'in verdiği XDATA ve 3DSOLID SAT (ACIS sürüm 1) korunur. Uzantı sözlükleri DWG'den okunamaz. SAB (R2013+), çok yüzlü ağ ve TOLERANCE okunur (Ü2.10b). Proxy varlıklar okunur: [proxy-grafik.md](proxy-grafik.md).
 - Daha yeni sürümlü bir DXF'teki (AC1021+) ham varlık AC1018 olarak yazılır. Gövdesi o sürüme özgü kodlar içeriyorsa AutoCAD bunları yok sayabilir ya da denetimde (AUDIT) uyarı verebilir.
 - ACIS SAB içeren varlık, SAB SAT'a çevrilemiyorsa (spline yüzey vb.) ve kaynak yaması kullanılmıyorsa **yazılmaz**; kayıp raporunda görünür.
 - Ham varlığa VoltCAD'de yalnız taşıma, döndürme, ölçekleme ve ortak özellik düzenlemesi yapılabilir. Geometrisi değiştirilemez; çizimde görüntülenmez, yalnız seçim ve özet için tutulur.

@@ -7,6 +7,7 @@
 // Belge verisi: doc._nat = { syms: {tutamaç: [tablo, ad]}, ds: {AD: DIMSTYLE çiftleri}, dsRec, ml: [MLINESTYLE], scales: [SCALE], canno }
 import { transformEntity } from '../document.js';
 import { contentHash } from '../dxfident.js';
+import { recodeBody } from '../proxy/data.js';
 import { STANDARD_MLSTYLE, mlineVertexPairs, mlineStyleOf, mlineStylePairs, mlineStyleFromPairs } from '../mline.js';
 import { retextDim, isAngularDim } from '../dimblock.js';
 import { dimStyleRecords, dimStylePairs, DXF_CODES } from '../dimstyle.js';
@@ -266,7 +267,7 @@ const PROXY = new Set([92, 160, 310]); // vekil grafik: nesne değişince geçer
  * DWG R2000 hattında (w.opts.dwg) MLINE patlatılır, yay uzunluğu / kırıklı yarıçap ölçüsü bloğunun eklemesi olur (kayıp raporunda).
  */
 export function writeNativeRec(e, owner, w, resolve) {
-  const p = e?._pass, sp = p?.rec && NATIVE_TYPES.has(e.type) && !e._native ? split(p.rec) : null;
+  const p = e?._pass, sp = p?.rec && NATIVE_TYPES.has(e.type) && !e._native ? split(recodeBody(e.type, p.rec, 'AC1018')) : null; // Ü2.7: varlık grafiği (160 → 92)
   if (!sp) return false;
   const dwg = !!w.opts?.dwg, st = stateOf(w), sn = p.snap || {};
   let subs = sp.subs.map((x) => [...x]);

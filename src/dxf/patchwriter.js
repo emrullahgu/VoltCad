@@ -12,6 +12,7 @@
 //  - OBJECTS: kaynak aynen; VoltCAD verisi (VOLTCAD_* kök sözlük girdileri) değiştiyse yenilenir; yeni grup / sözlük girdisi eklenir
 // Yeni kayıtların ihtiyaç duyduğu tablo kayıtları, bloklar, nesneler ve CLASS kayıtları "kapanış" ile çekilir (tutamaç ve ad başvuruları).
 // Uygun olmayan durumda (kaynak yok/bozuk, R12, DXFPASS = 0, pafta yapısı değişti, hata) null döner: çağıran tam yeniden yazar.
+import { isProxyType, proxyClassId, classKey, recodeBody } from '../proxy/data.js'; // Ü2.7
 import { contentHash, normHandle } from '../dxfident.js';
 import { acdsRecord } from '../acis/decrypt.js';
 import { prunePatchLinks } from './patchlinks.js';
@@ -29,6 +30,12 @@ import { INDEX_DICT } from '../layerstates.js';
 import { layerAci, layerColorPairs, layerTrPairs, TR_APP, blockProps, blockGroups, designCenterItems, blockXItems, BLOCK_X, BLOCK_GROUPS_VERSION, pagePlotPairs, pageXItems } from './tableprops.js';
 import { docPageSetups, normalizePageSetup, PS_FLAGS } from '../plot/pagesetup.js';
 import { unitToMeter } from '../calc.js';
+import { invertedClip } from '../raster/dxfimage.js'; // Ü2.4
+import { RASTER_OBJ, patchRasterObj, linkImageReactors, relinkImages, defInUse } from '../raster/dxfpatch.js'; // Ü2.4
+import { x2State, x2Diff, entKey } from './x2model.js'; // u2-10a
+import { x2Patch } from './x2write.js'; // u2-10a
+import { isDynParam } from './x2prune.js'; // u2-10a
+import { vpLtypes } from '../vplayers.js'; // u2-10a
 import { DXF_CODES, STANDARD, defaultStyle, normalizeStyle } from '../dimstyle.js';
 
 export const patchOptions = { enabled: true };
@@ -61,7 +68,7 @@ export function stateKeys(doc) {
   return m;
 }
 
-const layerState = (L) => ({ name: L.name, tr: Number(L.transparency) || 0, plot: L.plot !== false, color: L.color, aci: layerAci(L), off: !!L.off, frozen: !!L.frozen, locked: !!L.locked, lt: L.lt || '', lw: L.lw ?? null });
+const layerState = (L) => ({ name: L.name, tr: Number(L.transparency) || 0, plot: L.plot !== false, color: L.color, aci: layerAci(L), off: !!L.off, frozen: !!L.frozen, vpn: !!L.vpFrozenNew, locked: !!L.locked, lt: L.lt || '', lw: L.lw ?? null });
 const layoutSig = (doc) => (doc?.layouts || []).map((l) => up(l.name)).join('\u0000');
 /** Blok başlığı: taban noktası ve eklenti başlığı (dış referans bayrakları + yolu) */
 function blockInfo(doc, b, name) {
@@ -108,7 +115,7 @@ export function takeSnapshot(doc) {
   if (doc?.layerStates instanceof Map) for (const [k, s] of doc.layerStates) lstates.set(k, contentHash(s));
   const groups = new Map();
   if (doc?.groups instanceof Map) for (const [k, g] of doc.groups) groups.set(up(k), { name: g.name, desc: g.desc || '', selectable: g.selectable !== false, unnamed: !!g.unnamed, ids: [...(g.ids || [])] });
-  return { dims: dimState(doc), pages: pageState(doc), unitMm: unitToMeter(doc?.units) * 1000, ents, blocks, layers, luid, styles, ltypes, lstates, groups, own: ownNod(doc), layouts: layoutSig(doc), hdr: { units: doc?.units, ltscale: doc?.ltscale, psltscale: doc?.psltscale } };
+  return { x2: x2State(doc), dims: dimState(doc), pages: pageState(doc), unitMm: unitToMeter(doc?.units) * 1000, ents, blocks, layers, luid, styles, ltypes, lstates, groups, own: ownNod(doc), layouts: layoutSig(doc), hdr: { units: doc?.units, ltscale: doc?.ltscale, psltscale: doc?.psltscale } };
 }
 
 /** Bu yazımda yama yolu denenecek mi */
@@ -540,7 +547,11 @@ function patchCore(doc, P, ctx) {
     if (!g.h) continue;
     const fh = F.recs[g.recs[0]].h;
     if (!fh) continue;
-    if (srcKeys.has(g.key) && g.used) { M.set(fh, g.h); continue; }
+    if (srcKeys.has(g.key) && g.used) {
+      M.set(fh, g.h);
+      if (F.recs[g.recs[0]].type === 'IMAGE') { const a = normH(recVal(F, F.recs[g.recs[0]], 360)), b = normH(recVal(S, S.recs[S.byHandle.get(g.h)], 360)); if (a && b && S.byHandle.has(b)) setM(a, b); } // Ü2.4: reaktör nesnesi kaynaktaki
+      continue;
+    }
     if (!S.byHandle.has(g.h) && !usedOut.has(g.h)) { M.set(fh, g.h); usedOut.add(g.h); }
   }
 
@@ -563,7 +574,7 @@ function patchCore(doc, P, ctx) {
         if (sci == null) continue;
         setM(fe.h, se.h);
         if (DICT_TYPES.has(F.recs[fci].type)) matchDict(fci, sci, depth + 1);
-        else { align(fci, sci); if (F.recs[fci].type === 'GROUP' && S.recs[sci].type === 'GROUP') groupCmp.push([fci, sci, se, fe]); }
+        else { align(fci, sci); if (F.recs[fci].type === 'GROUP' && S.recs[sci].type === 'GROUP') groupCmp.push([fci, sci, se, fe]); if (RASTER_OBJ.has(F.recs[fci].type) && patchRasterObj(S, sci, F, fci, pe)) stats.objReplaced++; }
       } else if (!tpl.has(fe.h)) {
         for (const i of subtree(F, fe.h)) seeds.push([i, 'obj']);
       }
@@ -619,6 +630,8 @@ function patchCore(doc, P, ctx) {
       }
     }
   }
+
+  for (const h of doc._raster?.removed || []) { const i = S.byHandle.get(normH(h)); if (i != null && S.recs[i].type === 'IMAGEDEF' && !drop.has(i) && !defInUse(F, M, normH(h))) { dropRec(i); stats.objReplaced++; } } // Ü2.4: çizimden ayrılan resim tanımı
 
   // ---------- katmanlar (belge durumu)
   const ltNeed = []; // yamalanan katmanların kaynakta olmayabilecek çizgi tipleri (kapanışta LTYPE kaydı çekilir)
@@ -838,7 +851,7 @@ function patchCore(doc, P, ctx) {
     if (si == null || (!fx && !ctx.annoDrop?.has(sx))) continue;
     const mgr = (D, i) => dictEntries(D, D.recs[i]).find((x) => up(x.key) === 'ACDBCONTEXTDATAMANAGER')?.h || null;
     const sm = mgr(S, si), fi = fx ? F.byHandle.get(fx) : null, fm = fi != null ? mgr(F, fi) : null;
-    if (sm && (fm || !fx)) for (const i of subtree(S, sm)) dropRec(i);
+    if (sm && (fm || !fx || ctx.annoDrop?.has(sx))) for (const i of subtree(S, sm)) dropRec(i);
     if (fx) setM(fx, sx);
     if (fm) for (const i of subtree(F, fm)) seeds.push([i, 'obj']);
   }
@@ -871,6 +884,29 @@ function patchCore(doc, P, ctx) {
     stats.added++;
   }
   for (const [fi, place] of seeds) importRec(fi, place);
+
+  // Ü2.7: taşınan ham varlık (proxy…) anonim bloğa geçti: sahip olduğu (360) kaynak nesneleri aynen kalır, yalnız sahipleri bloktaki
+  // kaydı gösterir (yoksa INSERT'e bağlı öksüz kopyalar kalıyordu)
+  const owned = (D, i) => { const r = D.recs[i], o = []; let sub = false; for (let k = r.s + 1; k < r.e; k++) { const c = D.code[k]; if (c === 100) sub = true; else if (c >= 1000) break; else if (sub && c === 360) o.push(normH(D.vl[k])); } return o; };
+  for (const [si, { f }] of repl) {
+    const sr = S.recs[si], fr = F.recs[f.recs[0]];
+    if (fr.type !== 'INSERT' || sr.type === 'INSERT') continue;
+    const so = owned(S, si), fb = so.length ? fBlkByName.get(up(renames.get(recVal(F, fr, 2)) ?? recVal(F, fr, 2))) : null;
+    if (!fb) continue;
+    let ii = fb.begin + 1; while (ii < fb.end && F.recs[ii].type !== sr.type) ii++;
+    const fo = ii < fb.end ? owned(F, ii) : [];
+    if (fo.length !== so.length) continue;
+    so.forEach((h, n) => {
+      const oi = h && S.byHandle.get(h), fi = fo[n] && F.byHandle.get(fo[n]);
+      if (oi == null || fi == null || S.recs[oi].sec !== 'OBJECTS' || S.recs[oi].own !== sr.h || F.recs[fi].own !== F.recs[ii].h || M.has(fo[n])) return;
+      setM(fo[n], h);
+      const r = S.recs[oi]; let grp = false;
+      for (let k = r.s + 1; k < r.e && S.code[k] !== 100; k++) {
+        if (S.code[k] === 102) grp = S.vl[k].trim().startsWith('{');
+        else if (!grp && S.code[k] === 330) { deferred.push(() => pe.set(k, { to: k + 1, pairs: [[S.cl[k], mapH(F.recs[ii].h)]] })); break; }
+      }
+    });
+  }
 
   // ---------- kapanış: başvurulan tablo kayıtları, bloklar, nesneler
   const fTabOf = new Map(); // taze tablo kaydı → tablo adı
@@ -925,6 +961,7 @@ function patchCore(doc, P, ctx) {
     }
   };
   for (const lt of ltNeed) nameRef('LTYPE', lt || 'CONTINUOUS'); // katmana kaynakta olmayan çizgi tipi verildi → LTYPE kaydı eklenir
+  for (const lt of vpLtypes(doc)) nameRef('LTYPE', lt); // u2-10a: pencere geçersiz kılmasının çizgi tipi
   for (const a of appNeed) nameRef('APPID', a);
   closure();
   const modified = () => stats.changed + stats.added + stats.deleted + stats.layersPatched + stats.layersAdded + stats.layersDropped + stats.blocksDropped + stats.objReplaced
@@ -961,6 +998,19 @@ function patchCore(doc, P, ctx) {
     if (sCls) for (let i = sCls.a + 1; i < sCls.b; i++) have.add(up(recVal(S, S.recs[i], 1)));
     const need = new Set([...imported].map((i) => F.recs[i].type));
     for (let i = fCls.a + 1; i < fCls.b; i++) { const nm = up(recVal(F, F.recs[i], 1)); if (nm && need.has(nm) && !have.has(nm)) importRec(i, 'cls'); }
+  }
+  // Ü2.7: içe alınan proxy kaydı sınıfına CLASSES sırasıyla (91 = 500 + sıra) başvurur: kaynak sırasına yeniden eşlenir
+  const proxyCls = new Map(); // taze numara → kaynak numarası
+  if (fCls) {
+    const rec = (D, i) => { const x = D.recs[i], o = []; for (let k = x.s; k < x.e; k++) o.push([D.code[k], D.vl[k]]); return o; };
+    const num = new Map(); let n = 500;
+    if (sCls) for (let i = sCls.a + 1; i < sCls.b; i++) { if (S.recs[i].type !== 'CLASS') continue; const k = classKey(rec(S, i)); if (!num.has(k)) num.set(k, n); n++; }
+    const ids = new Set();
+    for (const fi of imported) if (isProxyType(F.recs[fi].type)) { const id = proxyClassId(rec(F, fi)); if (id) ids.add(id); }
+    const fresh = []; for (let i = fCls.a + 1; i < fCls.b; i++) if (F.recs[i].type === 'CLASS') fresh.push(i);
+    for (const id of ids) if (fresh[id - 500] != null && !num.has(classKey(rec(F, fresh[id - 500])))) importRec(fresh[id - 500], 'cls');
+    for (const fi of [...imported].filter((i) => placeOf.get(i) === 'cls').sort((a, b) => a - b)) { const k = classKey(rec(F, fi)); if (!num.has(k)) num.set(k, n); n++; } // yazım sırası (byPlace) ile aynı
+    for (const id of ids) if (fresh[id - 500] != null) proxyCls.set(id, num.get(classKey(rec(F, fresh[id - 500]))));
   }
 
   // ---------- OBJECTS temizliği: silinen nesnelerin sahip olduğu nesneler, sözlük girdileri, grup üyeliği
@@ -1022,13 +1072,17 @@ function patchCore(doc, P, ctx) {
     M.set(h, n);
     return n;
   };
-  const freshPairs = (fi) => {
-    const r = F.recs[fi], o = [];
+  const freshPairs = (fi) => recodeBody(F.recs[fi].type, freshPairs0(fi), S.acadver); // Ü2.7: grafik/proxy grup kodları kaynağın sürümünde
+  const freshPairs0 = (fi) => {
+    const r = F.recs[fi], o = [], prox = proxyCls.size > 0 && isProxyType(r.type);
+    let inP = false;
     const ren = r.type === 'BLOCK_RECORD' || r.type === 'BLOCK' || BLOCK_REF_TYPES.has(r.type);
     for (let k = r.s; k < r.e; k++) {
       const c = F.code[k];
       let v = F.vl[k];
       if ((c === 5 && r.type !== 'DIMSTYLE') || c === 105 || isPointerCode(c)) { const h = normH(v); if (h) v = mapH(h); }
+      else if (prox && c === 100) inP = /^AcDbProxy/i.test(String(v).trim());
+      else if (inP && c === 91 && proxyCls.has(parseInt(v, 10))) v = String(proxyCls.get(parseInt(v, 10)));
       else if (ren && (c === 2 || (c === 3 && r.type === 'BLOCK')) && renames.has(v)) v = renames.get(v);
       o.push([c, v]);
     }
@@ -1037,6 +1091,10 @@ function patchCore(doc, P, ctx) {
       if (x >= 0 && o[x + 1]?.[1] === BLOCK_X) o.splice(x, 4);
       const at = o.findIndex((p) => p[0] >= 1000), nm = o.find((p) => p[0] === 2)?.[1];
       o.splice(at < 0 ? o.length : at, 0, ...blockGroups(blockProps([...(doc.blocks || [])].find(([k]) => up(k) === up(nm))?.[1])));
+    }
+    if ((r.type === 'IMAGE' || r.type === 'WIPEOUT') && S.acadver >= 'AC1024' && invertedClip.has(P[r.s])) { // Ü2.4: ters kırpma R2010+ belgede kendi grubuyla (290)
+      const a = o.findIndex((p) => p[0] === 71); let b = a; while (b < o.length && [71, 91, 14, 24].includes(o[b][0])) b++;
+      if (a >= 0) o.splice(a, b - a, ...invertedClip.get(P[r.s]).map(([c, v]) => [c, v]));
     }
     // yazıcının içerik anahtarlı VOLTCAD_n ölçü stili kaynakta aynı adla başka değerler taşıyorsa yeni adla eklenir
     if (dsNames.size) for (const p of o) if (((p[0] === 2 && r.type === 'DIMSTYLE') || (p[0] === 3 && DIM_REF_TYPES.test(r.type))) && dsNames.has(up(p[1]))) { p[1] = dsNames.get(up(p[1])); break; }
@@ -1059,6 +1117,8 @@ function patchCore(doc, P, ctx) {
     stats.objReplaced++;
   }
   for (const fn of deferred) fn();
+  relinkImages({ S, F, M, mapH, pe, drop, repl });
+  linkImageReactors({ S, F, imported, M, mapH, pe, drop }); // Ü2.4: yeni resmin IMAGEDEF_REACTOR'ı korunan IMAGEDEF'in reaktör listesine
   // korunan pafta pencerelerinin donmuş katman listesinden (341) silinen katmanlar çıkarılır
   if (deleted.size) {
     for (let i = 0; i < S.recs.length; i++) {
@@ -1242,6 +1302,21 @@ function patchCore(doc, P, ctx) {
     if (trp != null) { emitFresh(tableReplPairs(i, trp)); continue; }
     emitSrcRec(i);
   }
+  // u2-10a: değişen / yeni pafta pencereleri, pencere katman geçersiz kılmaları, çizim sırası; silinen tutamaçların kalıntıları
+  const x2d = x2Diff(doc, snap.x2);
+  const x2Refs = () => S.recs.some((r) => { // silinen nesneye sıra tablosu, pencere ya da dinamik blok nesnesi başvuruyor mu (yoksa çıktı yeniden ayrıştırılmaz)
+    if (!r.h || deleted.has(r.h) || !(r.type === 'SORTENTSTABLE' || r.type === 'VIEWPORT' || isDynParam(r.type))) return false;
+    for (let k = r.s + 1; k < r.e; k++) if (isPointerCode(S.code[k]) && deleted.has(normH(S.vl[k]))) return true;
+    return false;
+  });
+  if (x2d || (deleted.size && x2Refs())) {
+    const entH = new Map();
+    for (const g of markOrder) entH.set(entKey(g.m.e), g.recs.map((i) => M.get(F.recs[i].h)).filter(Boolean));
+    const live = new Set([...deleted].filter((h) => ![...M.values()].includes(h)));
+    const r = x2Patch(out, doc, x2d, { alloc, entH, gone: live, acadver: S.acadver, esc: S.acadver < 'AC1021' ? asciiEscape : (s) => s });
+    out.length = 0; for (const l of r.lines) out.push(l);
+    stats.x2 = r.stats; stats.vpChanged = r.stats.vpFailed;
+  }
   // $HANDSEED: korunan ve yeni tutamaçların üstünde
   let maxOut = 0;
   for (const h of usedOut) { const v = parseInt(h, 16); if (v > maxOut && v < 2 ** 52) maxOut = v; }
@@ -1294,8 +1369,8 @@ function patchLayer(S, si, was, now, pe) {
   // dış referans katmanı (REF|KATMAN) bağlanınca (REF$0$KATMAN) bağımlılık bayrakları (16 + 32) kalkar
   const unDep = was.name.includes('|') && !now.name.includes('|') ? 48 : 0;
   const k70 = find(70), k62 = find(62), k420 = find(420), k6 = find(6), k370 = find(370);
-  if (was.frozen !== now.frozen || was.locked !== now.locked || unDep) {
-    if (k70 >= 0) { const old = parseInt(S.vl[k70], 10) || 0; set(k70, String((old & ~(5 | unDep)) | (now.frozen ? 1 : 0) | (now.locked ? 4 : 0))); }
+  if (was.frozen !== now.frozen || was.locked !== now.locked || was.vpn !== now.vpn || unDep) {
+    if (k70 >= 0) { const old = parseInt(S.vl[k70], 10) || 0; set(k70, String((old & ~(5 | (was.vpn !== now.vpn ? 2 : 0) | unDep)) | (now.frozen ? 1 : 0) | (was.vpn !== now.vpn && now.vpn ? 2 : 0) | (now.locked ? 4 : 0))); }
   }
   const colorChanged = was.color !== now.color || was.aci !== now.aci; // aci: aynı renkli ikiz indeks (1 → 10) de değişikliktir
   if (colorChanged || was.off !== now.off) {
@@ -1384,7 +1459,7 @@ function buildRefs(S) {
       else if (c === 7 && (isHdr || TEXT_TYPES.test(r.type))) add(name, 'STYLE|' + up(S.vl[k]), i);
       else if (c === 3 && DIM_REF_TYPES.test(r.type)) add(name, 'DIMSTYLE|' + up(S.vl[k]), i);
       else if (c === 2 && BLOCK_REF_TYPES.has(r.type)) add(name, 'BLOCK|' + up(S.vl[k]), i);
-      else if (!isHdr && c !== 330 && !(c === 341 && r.type === 'VIEWPORT') && isPointerCode(c)) { const v = normH(S.vl[k]); if (v && v !== r.h) add(h, v, i); }
+      else if (!isHdr && c !== 330 && !((c === 341 || c === 331) && r.type === 'VIEWPORT') && isPointerCode(c)) { const v = normH(S.vl[k]); if (v && v !== r.h) add(h, v, i); }
     }
   }
   return { name, h };

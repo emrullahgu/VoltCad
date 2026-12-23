@@ -16,9 +16,6 @@ import { isAllowedInReview } from '../review/mode.js';
 const HAS_DOM = typeof document !== 'undefined' && typeof window !== 'undefined';
 
 // ---------------- Kayıtlar (DOM'suz) ----------------
-// OPTIONS: şimdilik yalnız "Kullanıcı tercihleri" (sağ tık); tam Seçenekler penceresi Ü5.5'te
-registerCommand(['OPTIONS', 'OP', 'PREFERENCES', 'SECENEKLER'], 'options');
-registerAction('options', () => openOptions());
 
 // ---------------- Genel menü (DOM) ----------------
 const el = (tag, attrs = {}, ...kids) => {
@@ -34,6 +31,7 @@ const el = (tag, attrs = {}, ...kids) => {
 };
 let stack = []; // açık menüler: [{el, items}] — 0 kök, sonrakiler alt menüler
 let onAct = null;
+let onClose = null; // menü kapanınca (menü çubuğu düğmesinin vurgusu; Ü5.4)
 let passKeys = false; // tuval menüsü: odaksız menüde Enter/Boşluk menüyü kapatıp çizime geçer
 let listeners = null;
 
@@ -65,9 +63,10 @@ export function closeMenus() {
     window.removeEventListener('keydown', listeners.key, true);
     window.removeEventListener('resize', listeners.close);
     window.removeEventListener('blur', listeners.close);
-    document.removeEventListener('wheel', listeners.close, true);
+    document.removeEventListener('wheel', listeners.wheel, true);
     listeners = null;
   }
+  const fn = onClose; onClose = null; fn?.();
 }
 export const menuOpen = () => stack.length > 0;
 
@@ -159,13 +158,14 @@ function onKey(e) {
  * Menü gösterir. items: src/cmdline/ctxmenu.js öğe biçimi; öğede run() varsa o, yoksa opts.onAct(act, item) çağrılır.
  * @param {number} x @param {number} y istemci koordinatları
  * @param {Array} items
- * @param {{onAct?: Function, title?: string, focus?: boolean, above?: boolean}} [opts]  above: menü (x, y)'nin üstüne açılır
+ * @param {{onAct?: Function, title?: string, focus?: boolean, above?: boolean, onClose?: Function}} [opts]  above: menü (x, y)'nin üstüne açılır
  */
 export function showMenu(x, y, items, opts = {}) {
   if (!HAS_DOM || !items?.length) return false;
   injectStyle();
   closeMenus();
   onAct = opts.onAct || null;
+  onClose = opts.onClose || null;
   passKeys = !!opts.passKeys;
   const m = openLevel(0, items, x, y, null, opts.title);
   if (opts.above) m.style.top = `${Math.max(4, Math.round(y - m.getBoundingClientRect().height))}px`; // durum çubuğu: düğmenin üstüne
@@ -180,8 +180,9 @@ export function showMenu(x, y, items, opts = {}) {
     },
     key: onKey,
     close: () => closeMenus(),
+    wheel: (e) => { if (!stack.some((s) => s.el.contains(e.target))) closeMenus(); }, // uzun menünün kendi içinde kaydırma kapatmaz
   };
-  setTimeout(() => { if (!listeners) return; document.addEventListener('pointerdown', listeners.down, true); document.addEventListener('wheel', listeners.close, true); }, 0);
+  setTimeout(() => { if (!listeners) return; document.addEventListener('pointerdown', listeners.down, true); document.addEventListener('wheel', listeners.wheel, true); }, 0);
   window.addEventListener('keydown', listeners.key, true);
   window.addEventListener('resize', listeners.close);
   window.addEventListener('blur', listeners.close);
@@ -238,6 +239,7 @@ export function runAct(act, H = getHost()) {
     case 'input': submitText(act.text); break;
     case 'keyword': ed.chooseKeyword?.(act.submit); break;
     case 'fill': { const inp = document.getElementById('cmdInput'); if (inp) { inp.value = act.text; inp.focus(); } return; }
+    case 'macro': H.app.runCuiMacro?.(act.macro, act.label); break; // Ü5.5: CUI
     case 'enter': ed.enter(); break;
     case 'cancel': ed.cancel(); break;
     case 'tool': act.fn(); break;
@@ -258,7 +260,7 @@ function canvasMenu(e, st) {
   const H = getHost();
   if (!H || !HAS_DOM) return false;
   const mode = menuMode(st);
-  const items = buildCanvasMenu(mode, menuContext(H));
+  const base = buildCanvasMenu(mode, menuContext(H)), items = H.app.customizeMenu?.(base, mode) ?? base; // Ü5.5: CUI
   if (!items.length) return false;
   const x = e?.clientX ?? innerWidth / 2, y = e?.clientY ?? innerHeight / 2;
   return showMenu(x + 2, y + 2, items, { onAct: (act) => runAct(act, H), passKeys: true });
@@ -268,37 +270,8 @@ function canvasMenu(e, st) {
 const RMB_KEY = 'voltcad.rmb'; // kısayol menüleri kapatılınca (SHORTCUTMENU=0) son bitler; yeniden açılınca geri gelir
 const svCtx = (H) => ({ editor: H.editor, app: H.app, doc: H.editor.doc });
 const getBits = () => SYSVARS.get('SHORTCUTMENU') ?? SHORTCUTMENU_DEFAULT;
-function rememberBits(b) { try { if (b) localStorage.setItem(RMB_KEY, String(b)); } catch { /* yok say */ } }
-function rememberedBits() { try { const n = parseInt(localStorage.getItem(RMB_KEY), 10); return n > 0 && n < 32 ? n : SHORTCUTMENU_DEFAULT || 11; } catch { return 11; } }
-
-function openOptions() {
-  const H = getHost();
-  if (!H) return;
-  const { h } = H;
-  H.openDlg((f, resolve, close) => {
-    const bits = getBits();
-    const scm = h('input', { type: 'checkbox', checked: bits !== 0 });
-    const custom = h('button', { class: 'btn', type: 'button', disabled: bits === 0, onclick: () => { close(); openRmb(scm.checked ? (getBits() || rememberedBits()) : 0, true); } }, t('Sağ tık özelleştirme…'));
-    scm.addEventListener('change', () => { custom.disabled = !scm.checked; });
-    f.append(
-      h('h2', {}, t('Seçenekler')),
-      h('div', { class: 'vc-ds-tabs', role: 'tablist' }, h('button', { type: 'button', role: 'tab', class: 'vc-ds-tab on', 'aria-selected': 'true' }, t('Kullanıcı tercihleri'))),
-      h('fieldset', {},
-        h('legend', {}, t('Windows standart davranışı')),
-        h('label', { title: 'SHORTCUTMENU' }, scm, ' ', t('Çizim alanında kısayol menüleri')),
-        h('div', { style: 'margin-top:8px' }, custom)),
-      h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
-        h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => {
-          const cur = getBits();
-          let next = cur;
-          if (!scm.checked) { rememberBits(cur); next = 0; } else if (cur === 0) next = rememberedBits();
-          try { SYSVARS.set('SHORTCUTMENU', next, { ctx: svCtx(H), source: 'options' }); } catch (err) { H.toast(err.message, true); return; }
-          resolve(next); close();
-        } }, t('Tamam'))),
-    );
-  });
-}
+export function rememberBits(b) { try { if (b) localStorage.setItem(RMB_KEY, String(b)); } catch { /* yok say */ } }
+export function rememberedBits() { try { const n = parseInt(localStorage.getItem(RMB_KEY), 10); return n > 0 && n < 32 ? n : SHORTCUTMENU_DEFAULT || 11; } catch { return 11; } }
 
 /** AutoCAD "Sağ Tık Özelleştirme" penceresi. back: kapanınca Seçenekler'e dön */
 function openRmb(bits, back = false) {
@@ -320,7 +293,7 @@ function openRmb(bits, back = false) {
     const [cOpt, cOptL] = radio('vc-rmb-c', o.command === 'options', t('Kısayol menüsü: komut seçenekleri varken açık'));
     const syncMs = () => { ms.disabled = !timed.checked; };
     timed.addEventListener('change', syncMs); syncMs();
-    const done = () => { resolve(null); close(); if (back) setTimeout(openOptions, 0); };
+    const done = () => { resolve(null); close(); if (back) setTimeout(() => H.app.openOptions?.('user'), 0); };
     f.append(
       h('h2', {}, t('Sağ tık özelleştirme')),
       h('label', { style: 'display:block' }, timed, ' ', t('Süreye bağlı sağ tıkı aç: hızlı tık Enter, uzun tık kısayol menüsü')),
@@ -337,7 +310,7 @@ function openRmb(bits, back = false) {
             SYSVARS.set('SHORTCUTMENU', next, { ctx: svCtx(H), source: 'options' });
           } catch (err) { H.toast(err.message, true); return; }
           rememberBits(next);
-          resolve(next); close(); if (back) setTimeout(openOptions, 0);
+          resolve(next); close(); if (back) setTimeout(() => H.app.openOptions?.('user'), 0);
         } }, t('Uygula ve kapat'))),
     );
     void dRep; void eRep; void cEnt;
@@ -348,7 +321,7 @@ registerInit((H) => {
   if (!HAS_DOM || !H?.app) return;
   H.app.canvasMenu = canvasMenu;
   H.app.showMenu = showMenu; // eklentiler için (ör. durum çubuğu)
-  H.app.openRmbOptions = () => openRmb(getBits());
+  H.app.openRmbOptions = (back = false) => openRmb(getBits(), back === true); // back: OPTIONS'a dön (src/ext/options.js)
   // Ü1.9 öncesi SHORTCUTMENU yalnız 0 olabiliyordu (menü yoktu) ve tercih deposuna öyle yazıldı: bir kez AutoCAD
   // varsayılanına (11) taşınır. Kullanıcının sonradan seçtiği 0 korunur.
   try {

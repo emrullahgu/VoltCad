@@ -1,0 +1,55 @@
+{
+  "Uzunluğu değiştir": "길이 조정",
+  "Yarıçapı belirtin": "반지름 지정",
+  "Uydurma noktası ekle": "맞춤점 추가",
+  "Yeni uydurma noktasını belirtin": "새 맞춤점 지정",
+  "Uydurma noktasını sil": "맞춤점 제거",
+  "Denetim noktalarını göster": "조정 정점 표시",
+  "Uydurma noktalarını göster": "맞춤점 표시",
+  "Nesne kilitli katmanda: tutamaçla değiştirilemez": "객체가 잠긴 도면층에 있어 그립으로 편집할 수 없습니다",
+  "Köşeyi böl (biçim korunur)": "정점 세분화(형상 유지)",
+  "En az 2 uydurma noktası kalmalı": "맞춤점이 최소 2개 남아 있어야 합니다",
+  "Bu derece için denetim noktası sayısı en azda": "이미 이 차수의 최소 조정 정점 수입니다",
+  "Tutamaçlar: 0 gizli, 1 açık, 2 açık ve polyline parçalarının ortasında da": "그립: 0 숨김, 1 표시, 2 표시하고 폴리선 세그먼트의 중간점에도 표시",
+  "Tutamaç kutusunun boyu (piksel, merkezden kenara)": "그립 상자의 크기(픽셀, 중심에서 가장자리까지)",
+  "Seçilmemiş tutamacın rengi (ACI)": "선택되지 않은 그립의 색상(ACI)",
+  "Sıcak (seçili) tutamacın rengi (ACI)": "활성(선택된) 그립의 색상(ACI)",
+  "İmleç altındaki tutamacın rengi (ACI)": "커서 아래 그립의 색상(ACI)",
+  "Tutamaç çerçevesinin rengi (ACI)": "그립 윤곽의 색상(ACI)",
+  "Seçimde bundan çok nesne varsa tutamaç gösterilmez (0: sınır yok)": "선택한 객체가 이 수보다 많으면 그립을 숨김(0: 제한 없음)",
+  "Çok işlevli tutamaç (bit maskesi): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "다기능 그립(비트 마스크): 1 Ctrl로 옵션 순환, 2 마우스를 올리면 메뉴 표시",
+  "Tutamaç: esnet": "그립: 신축",
+  "Tutamaç seçeneği uygulanamadı": "그립 옵션을 적용할 수 없습니다",
+  "Esnetme noktasını belirtin": "신축점 지정",
+  "Taşıma noktasını belirtin": "이동점 지정",
+  "Tutamaç: taşı": "그립: 이동",
+  "Tutamaç: döndür": "그립: 회전",
+  "Tutamaç: ölçekle": "그립: 축척",
+  "Tutamaç: aynala": "그립: 대칭",
+  "** {mode} (çoklu) **": "** {mode}(다중) **",
+  "{n}. kopya oluşturuldu — Enter: bitir": {
+    "other": "{n}번째 사본 작성됨 — Enter: 완료"
+  },
+  "{label} (kopya)": "{label}(복사)",
+  "Bu tutamaç işleminde geri alınacak adım yok": "이 그립 작업에서 명령 취소할 항목이 없습니다",
+  "Referans açısını belirtin": "참조 각도 지정",
+  "Uygulamak için tıklayın": "클릭하여 적용",
+  "{n} kopya oluşturuldu": {
+    "other": "사본 {n}개 작성됨"
+  },
+  "{n} nesne esnetildi — geri almak için Ctrl+Z": {
+    "other": "객체 {n}개 신축됨 — 명령 취소하려면 Ctrl+Z"
+  },
+  "{n} nesne taşındı — geri almak için Ctrl+Z": {
+    "other": "객체 {n}개 이동됨 — 명령 취소하려면 Ctrl+Z"
+  },
+  "{n} nesne döndürüldü — geri almak için Ctrl+Z": {
+    "other": "객체 {n}개 회전됨 — 명령 취소하려면 Ctrl+Z"
+  },
+  "{n} nesne ölçeklendi — geri almak için Ctrl+Z": {
+    "other": "객체 {n}개 축척 조정됨 — 명령 취소하려면 Ctrl+Z"
+  },
+  "{n} nesne aynalandı — geri almak için Ctrl+Z": {
+    "other": "객체 {n}개 대칭됨 — 명령 취소하려면 Ctrl+Z"
+  }
+}

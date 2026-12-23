@@ -1,0 +1,59 @@
+# Kaydetme, açma ve dışa aktarma akışı (Ü2.5)
+
+**Dosyalar:** `src/savefmt.js` (biçimler, adlar, sürüm etiketi, kayıp satırları — saf mantık), `src/savedrawing.js` (kayıt akışı, uyarı pencereleri), `src/ext/filecmds.js` (komutlar ve sistem değişkenleri), `src/ui/recentdlg.js` (son dosyalar), `src/ext/cmdwrap.js` (OPEN, NEW, SAVE, SAVEAS, CLOSE), `electron/platform.cjs` ve `electron/main.cjs` (pencere kapatma sorusu). Testler: `tests/u2-5-kayit.test.js`, `tests/electron-platform.test.js`. Yazma güvenliği (.bak, atomik yazma, kilit): [savesafe](savesafe.md).
+
+## Kaydet (Ctrl+S, QSAVE) nereye yazar?
+
+| Çizim | Hedef |
+|---|---|
+| Yeni çizim | Ad sorulur; biçim `SAVEFORMAT` (varsayılan DXF 2004) |
+| DWG'den açıldı, `DWGCTRLS` = 0 (varsayılan) | Ayrı DXF dosyası (`pano_rev.dxf` önerilir). **Kaynak DWG'ye dokunulmaz.** İlk kayıtta bu açıkça anlatılır |
+| DWG'den açıldı, `DWGCTRLS` = 1 | DWG'nin kendisi, özgün sürümüyle ([dwg-yerinde](dwg-yerinde.md)) |
+| DXF'ten açıldı | Aynı DXF. Sürüm değişecekse, nesne kaybı varsa ya da yedek kapalıysa (`ISAVEBAK` = 0) önce sorulur |
+| .vcad açıldı | Aynı .vcad (kayıpsız) |
+| Daha önce kaydedildi | Son kaydedilen dosya, **aynı biçimde** (R12 kaydedilen çizim R12 kalır) |
+
+Kaydet düğmesinin ipucu hedef dosyayı ve biçimi gösterir. Kayıttan sonra ileti şunları söyler: tam yol, gerçek biçim (sürüm yazılan içerikten okunur), özgün DWG'nin değişmediği ve yazılamayan nesneler. Çizim bundan sonra kaydedilen dosyadır: başlık ve `DWGNAME` ona göre değişir.
+
+## Biçimler (Farklı kaydet, Ctrl+Shift+S, SAVE, SAVEAS)
+
+| Seçenek | Not |
+|---|---|
+| DXF 2004 | Önerilen değişim biçimi. DXF 2000 ve sonrasından açılan çizimde kaynak yaması özgün sürümü korur (ör. DXF 2018) |
+| DXF R12 | Yalnız model uzayı. Yazı, tarama, ölçü, eğri dönüştürülür; XLINE, RAY, katılar ve resimler yazılmaz (yazmadan önce sorulur) |
+| VoltCAD projesi (.vcad) | Kayıpsız |
+| DWG (özgün sürüm) | Yalnız DWG'den açılan ve yerinde kaydedilebilen çizimde. AutoCAD'de henüz denetlenmedi |
+| DWG R2000 (deneysel) | Kopya yazar; çizim kaydedilmiş sayılmaz. AutoCAD'de henüz denetlenmedi |
+
+Yalnız yazıcısı olan biçimler listelenir. .dwg adına DXF içeriği yazılmaz. Seçilen ad biçimin uzantısını taşımıyorsa çizim kaydedilmiş sayılmaz ve uyarı verilir.
+
+## Kaydedilmemiş değişiklikler
+NEW (masaüstünde Ctrl+N), OPEN, CLOSE, son dosyalar ve pencere kapatma üç seçenek sunar: **Kaydet**, **Kaydetme**, **Vazgeç**. Kaydetmekten vazgeçilir ya da kayıt başarısız olursa çizim açık kalır. Diskte değişen dosya yeniden açılıyorsa üzerine yazma yerine "Farklı kaydet" sunulur. Tarayıcı sekmesi kapanırken yalnız tarayıcının kendi uyarısı gösterilebilir.
+
+Masaüstünde aynı dosyaya yazmadan önce diskteki içerik denetlenir: dosya açıldıktan ya da son kaydedildikten sonra başkası tarafından değiştirildiyse Vazgeç / Üzerine yaz / Farklı kaydet sorulur. Kayıt sürerken başka bir çizim açılırsa yazılan dosya önceki çizimindir; yeni çizim o dosyaya bağlanmaz. `doc.dirty` izlenir (`watchDirty`): eklenti yalnız `doc.dirty = true` yazsa da başlık işareti ve kapanış sorusu güncellenir.
+
+## Komutlar
+| Komut | Takma ad | Ne yapar |
+|---|---|---|
+| EXPORT | `EXP`, `DIŞAAKTAR` | Kopya yazar (DXF, .vcad, DWG R2000, PDF, SVG, PNG ve eklenti biçimleri). Açık çizimin adı ve kayıt durumu değişmez |
+| SAVEALL | `TÜMÜNÜKAYDET` | Değişen çizimi kaydeder (tek belge) |
+| QNEW | `HIZLIYENİ` | NEW ile aynı |
+| QUIT, EXIT | `ÇIKIŞ` | Pencereyi kapatır (değişiklik varsa sorar) |
+| -SAVEAS, -OPEN | `-FARKLIKAYDET`, `-DOSYAAÇ` | Komut satırı biçimi; `FILEDIA` = 0 iken SAVEAS ve OPEN bunları çalıştırır. `~` pencereyi açar |
+| RECENTFILES | `SONDOSYALAR` | Son dosyalar; listeden çıkarma ve temizleme |
+
+LISP / betik: `(command "SAVEAS" "2004" "C:/is/pano.dxf")`. Biçim `2004`, `R12` ya da `VCAD`; yazma izni sorulur. Betikten QSAVE bilgi pencerelerini atlar, ama açılan DXF'in sürümü ya da içeriği değişecekse yine sorar.
+
+## Sistem değişkenleri
+| Ad | Varsayılan | Anlamı |
+|---|---|---|
+| `FILEDIA` | 1 | 0: dosya adı ve biçim komut satırından sorulur |
+| `SAVEFORMAT` | DXF2004 | Yeni çizimlerin biçimi: DXF2004, DXFR12, VCAD (DWG seçilemez) |
+| `DWGSAVENOTICE` | 1 | DWG çizimin ilk kaydındaki açıklama |
+| `DBMOD` | salt okunur | 0: kaydedilmemiş değişiklik yok; 1: var (AutoCAD'in bit ayrımı yok) |
+| `DWGTITLED`, `DWGPREFIX`, `SAVENAME` | salt okunur | Adlandırılmış mı, klasör, son kaydedilen dosya |
+
+## Sınırlar
+- Masaüstünde komut satırından yazılan yol, daha önce pencereden seçilmemişse kayıt penceresi yine açılır (ana süreç yalnız güvenilir yollara doğrudan yazar). -OPEN da yalnız bilinen dosyaları yoldan açar.
+- NEW şablon (.dwt) sormaz. DXF 2007–2018 yeni çizimden üretilmez; yalnız kaynaktan korunur.
+- SAVEFORMAT DWG olamaz: saklanan DWG'ler AutoCAD'de henüz doğrulanmadı.

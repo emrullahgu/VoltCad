@@ -374,7 +374,7 @@ export function restoreFromDxf(db, doc) {
     const e = ref.e;
     const d = voltcadXdata(e, true);
     if (!d) continue;
-    for (const f of EXT.xdataFields || []) if (d.has(f.key)) { try { f.set(e, d.get(f.key), doc); } catch { /* yok say */ } }
+    for (const f of EXT.xdataFields || []) if (d.has(f.key)) { try { f.set(e, d.get(f.key), doc); if (f.geometry) touch(ref); } catch { /* yok say */ } }
     for (const k of ['_circuit', '_autoScale']) if (typeof d.get(k) === 'string') { e[k] = d.get(k); rep.fields++; }
     const lbl = d.get('_circuitLabel');
     if (typeof lbl === 'string') {
@@ -445,6 +445,14 @@ export function restoreFromDxf(db, doc) {
     setE(ref, ins);
     rep.tables++;
   }
+  // Ü3.4: geometriyi etkileyen alanlar (spline ağırlıkları) blok tanımlarında da geri konur; çizilmiş eklemeler yenilenir
+  const geo = (EXT.xdataFields || []).filter((f) => f.geometry && f.inBlocks);
+  let blocksChanged = false;
+  if (geo.length) for (const b of doc.blocks.values()) for (const e of b.entities || []) {
+    const d = e?.xdata?.length ? voltcadXdata(e) : null; // silinmez: UID ve sayım tablosu da okur
+    if (d) for (const f of geo) if (d.has(f.key)) { try { f.set(e, d.get(f.key), doc); blocksChanged = true; } catch { /* yok say */ } }
+  }
+  if (blocksChanged) { for (const it of doc.items.values()) if (it.e.type === 'INSERT') rebuild.add(it); }
   for (const it of rebuild) doc._build(it);
   return rep;
 }

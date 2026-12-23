@@ -3,11 +3,14 @@
 //    resim, hücre ızgarasından çizilen tablo).
 //  - Kayıt (DXF 2004): korunan (ham/özgün veriyle), dönüştürülen (başka nesne türüyle) ve kaybolan nesneler; atılan uzantı
 //    sözlükleri ve XDATA. Tahmin, src/dxf2004.js + src/dxfpass.js yazım kurallarının aynısıdır (testlerle eşlenir).
-import { contextsKept } from './dxf/annoctx.js';
+import { contextsKept, contextsLost } from './dxf/annoctx.js';
 import { tess, I } from './geometry.js';
 import { registry as EXT } from './ext-api.js';
-import { passOptions, rawHasData, passUnmodified, rawBodyOf } from './dxfpass.js';
+import { passOptions, rawHasData, passUnmodified, dynInsertKept, isForeignPass, rawBodyOf } from './dxfpass.js';
 import { nativeKept } from './dxf/nativerec.js'; // Ü2.10b
+import { imageWritable, invertedLoss } from './raster/dxfimage.js'; // Ü2.4
+import { customInfo } from './proxy/custom.js';
+import { proxyEntities } from './proxy/display.js';
 import { isOle, oleHasData, oleInfo } from './ole.js';
 
 const ACIS = new Set(['3DSOLID', 'REGION', 'BODY', 'SURFACE', 'EXTRUDEDSURFACE', 'LOFTEDSURFACE', 'REVOLVEDSURFACE', 'SWEPTSURFACE', 'PLANESURFACE', 'NURBSURFACE']);
@@ -30,11 +33,13 @@ export function* allEntities(doc) {
 }
 
 const bump = (o, k) => { o[k] = (o[k] || 0) + 1; };
+/** Uzantı sözlüğü yazılacak mı (src/dxfpass.js writePass ile aynı kural) */
+const xdictKept = (e, doc) => !isForeignPass(e, doc) && (passUnmodified(e) || (dynInsertKept(e) ? !contextsLost(e, doc) : contextsKept(e, doc)));
 const hasRaw = (e) => !!(e?._pass?.raw && rawHasData(e.type, e._pass.raw) && !e._pass.noData);
 const tableDrawable = (e) => Array.isArray(e.columnWidthArr) && e.columnWidthArr.length > 0 && Array.isArray(e.rowHeightArr) && e.rowHeightArr.length > 0;
 
 /** Tesselasyonun ürettiği ilkeller: {real, ph} sayıları (hata → 0) */
-function drawCount(e, doc) {
+export function drawCount(e, doc) {
   const out = [];
   try { tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles }, out); } catch { /* çizilemedi */ }
   let ph = 0;
@@ -54,7 +59,7 @@ export function openReport(doc) {
     const t = e.type;
     if (!t) continue;
     if (isOle(e)) { add(t, oleInfo(e) ? 'placeholder' : 'hidden'); continue; }
-    if (t === 'IMAGE') { if (!e._src) add(t, 'frame'); continue; }
+    if (t === 'IMAGE') { if (!e._src && !imageWritable(e)) add(t, 'frame'); continue; } // Ü2.4: dosyası bulunamayan resimler ayrı listelenir (src/ext/images.js)
     if (t === 'ACAD_TABLE') { add(t, tableDrawable(e) ? 'grid' : 'hidden'); continue; } // bloğu çözülemeyen tablo (çözülen INSERT olur)
     if (DRAWN.has(t) || t === 'VIEWPORT') continue;
     const n = drawCount(e, doc);
@@ -63,39 +68,60 @@ export function openReport(doc) {
   return { total, items };
 }
 
+/** u2-10a: src/dxf/x2write.js x2Full kurallarıyla aynı: dinamik blok verisi yama yolunda ve DXF kaynağında korunur; DWG'den okunamaz, R2000'e yazılamaz */
+function dynLoss(doc, { pass, dwg, patch }) {
+  const x = doc?._x2, z = { dyn: 0, dynInst: 0, tblLost: 0 };
+  if (!x || patch) return z;
+  const lost = !pass || dwg || x.dwg;
+  if (lost) { z.dyn = x.dyn?.length || (x.dynObjs > 0 ? 1 : 0); z.dynInst = z.dyn ? Object.keys(x.eff || {}).length : 0; }
+  z.tblLost = x.dwgLost || 0;
+  return z;
+}
+
 /**
  * Kayıt raporu (DXF 2004): {kept, converted, lost: {tür: adet}, xdict, xdata, nod}.
  * pass: DXFPASS (bilinmeyen veri yazılsın mı). mleaderNative: MLEADERDXF = 1.
- * dwg: R2000 DWG hattı (MLINE patlar, yay uzunluğu / kırıklı yarıçap ölçüsü blok olur).
- * acds: R2013+ kaynağa yamada ACDSDATA'da kalan SAB'ler (doc._acdsSab).
+ * dwg: DWG R2000 dönüştürmesi (MLINE patlar, yay uzunluğu / kırıklı yarıçap ölçüsü blok olur); patch: kaynak yaması.
+ * proxyBlock: özel nesneler grafiklerinin bloğu olarak yazılır. acds: R2013+ kaynağa yamada ACDSDATA'da kalan SAB'ler (doc._acdsSab).
+ * dyn: hareketli verisi yazılamayan dinamik blok sayısı, dynInst: bağlı örnekler,
+ * tblLost: DWG'den okunamadığı için yazılamayan katman / blok / pafta eklenti verisi (sözlük girdisi ya da XDATA).
  * keep: kaynak yamasında aynen yazılacak nesneler (Set; src/dxf/patchwriter.js patchUnchanged) — korunmuş sayılır.
  */
-export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = true, keep = null, dwg = false, acds = null } = {}) {
-  const r = { kept: {}, converted: {}, lost: {}, xdict: 0, xdata: 0, nod: 0 };
+export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = true, keep = null, proxyBlock = false, dwg = false, patch = false, acds = null } = {}) {
+  const r = { kept: {}, converted: {}, lost: {}, xdict: 0, xdata: 0, nod: 0, ...dynLoss(doc, { pass, dwg, patch }) };
   for (const e of allEntities(doc)) {
     const t = e.type, p = e._pass;
     if (!t || t === 'VIEWPORT' || e._src) continue; // altlık resim .vcad ile saklanır (DXF'e gömülemez — ayrı uyarı)
     if (keep?.has(e)) { if (!SAME.has(t)) bump(r.kept, t); continue; } // u2-3-dxf-yama: değişmeyen nesne kaynaktan aynen yazılır
     if (p && typeof p === 'object') {
-      if (p.objs && (!pass || (!passUnmodified(e) && !contextsKept(e, doc)) || (e._xf && (p.raw || p.sat)))) r.xdict++;
+      if (p.objs && (!pass || !xdictKept(e, doc) || (e._xf && (p.raw || p.sat)))) r.xdict++;
       if (p.xd?.length && !pass) r.xdata++;
     }
     if (isOle(e)) { (p?.raw ? pass && hasRaw(e) : oleHasData(e)) ? bump(r.kept, t) : bump(r.lost, t); continue; } // ham: dxfpass, değilse DWG verisi
     if (ACIS.has(t)) { pass && rawBodyOf(e, { acdsSrc: acds }) ? bump(r.kept, t) : bump(r.lost, t); continue; }
+    if (p?.raw && (proxyBlock || p.vis) && customInfo(e)) { proxyEntities(e)?.length ? bump(r.converted, t) : bump(r.lost, t); continue; } // Ü2.7: DWG R2000 — grafiği anonim blok olur
     if (p?.raw) { // proxy, özel sınıf, TOLERANCE/SHAPE/SECTION/UNDERLAY…
       if (pass) { hasRaw(e) ? bump(r.kept, t) : bump(r.lost, t); continue; }
       // u2-1-ole-fix: DXFPASS = 0 → ham gövde yazılmaz, dxf2004.js varsayılan yolu (writeExploded) çizilebileni patlatarak yazar
       drawCount(e, doc).real ? bump(r.converted, t) : bump(r.lost, t); continue;
     }
-    if (t === 'ACAD_PROXY_ENTITY') { bump(r.lost, t); continue; } // DWG kaynağı: proxy verisi yazılamıyor (Ü2.7)
+    if (t === 'ACAD_PROXY_ENTITY') { bump(r.lost, t); continue; } // ham verisi olmayan proxy (okunamayan DWG kaydı)
     if (t === 'ACAD_TABLE') { tableDrawable(e) ? bump(r.converted, t) : bump(r.lost, t); continue; }
     if ((t === 'MULTILEADER' || t === 'MLEADER') && !(mleaderNative && e._ml && !e._xf)) { bump(r.converted, t); continue; }
     if (p?.rec && nativeKept(e, dwg)) { if (!SAME.has(t)) bump(r.kept, t); continue; } // Ü2.10b: LEADER, MLINE, ölçüler kendi kaydıyla
     if (dwg && t === 'ARC_DIMENSION') { bump(r.converted, t); continue; }
+    if (t === 'IMAGE' && imageWritable(e)) { bump(invertedLoss(e) ? r.converted : r.kept, t); continue; } // Ü2.4: ters kırpma R2010 öncesinde eşdeğer çokgen olur
     if (t === 'IMAGE' || t === 'WIPEOUT' || t === 'MLINE' || t === 'LEADER' || t === 'LARGE_RADIAL_DIMENSION') { bump(r.converted, t); continue; }
     if (SAME.has(t) || t === 'VSOLID' || (t === 'MULTILEADER' || t === 'MLEADER')) continue;
     if (EXT.entityTess?.[t] || DRAWN.has(t)) { bump(r.converted, t); continue; }
     if (drawCount(e, doc).real) bump(r.converted, t); else bump(r.lost, t);
+  }
+  if (doc?.proxyLoss?.ent) r.lost.ACAD_PROXY_ENTITY = (r.lost.ACAD_PROXY_ENTITY || 0) + doc.proxyLoss.ent; // Ü2.7: DWG'den hiç okunamayanlar
+  if (doc?.proxyLoss?.obj) r.lost.ACAD_PROXY_OBJECT = doc.proxyLoss.obj;
+  if (proxyBlock) { // R2000 DWG: proxy nesneleri (sözlüklerdeki, varlığa bağlı) yazılmaz
+    const seen = new Set(), add = (objs) => { for (const [h, rec] of Object.entries(objs || {})) if (/^ACAD_PROXY_OBJECT$/i.test(String(rec?.[0]?.[1]).trim())) seen.add(h); };
+    add(doc?._passNod?.objs); for (const e of allEntities(doc)) { add(e._pass?.objs); add(e._pass?.own?.objs); }
+    if (seen.size) r.lost.ACAD_PROXY_OBJECT = (r.lost.ACAD_PROXY_OBJECT || 0) + seen.size;
   }
   if (pass && doc?._passNod?.keys) r.nod = Object.keys(doc._passNod.keys).length;
   return r;
@@ -104,5 +130,5 @@ export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = tr
 const sum = (o) => Object.values(o || {}).reduce((a, b) => a + b, 0);
 /** Raporda kullanıcıya gösterilecek bir şey var mı */
 export const openHasIssues = (r) => r?.total > 0;
-export const saveHasIssues = (r) => !!r && (sum(r.lost) + sum(r.converted) + r.xdict + r.xdata) > 0;
+export const saveHasIssues = (r) => !!r && (sum(r.lost) + sum(r.converted) + r.xdict + r.xdata + (r.dyn || 0) + (r.tblLost || 0)) > 0;
 export const totalOf = sum;

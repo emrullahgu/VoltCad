@@ -23,7 +23,7 @@ export const MAX_TEXT = 128 * 1024 * 1024;
 
 const isObj = (v) => !!v && typeof v === 'object';
 const isAnon = (n) => /^\*/.test(n);
-const OWNER_KEYS = ['ownerHandle', 'ownerDictionaryHardId', 'ownerDictionarySoftId', 'ownerBlockRecordSoftId', 'ownerBlockRecordHardId', 'ownerSoftId', 'ownerHardId', 'isInPaperSpace', '_srcUid'];
+const OWNER_KEYS = ['ownerHandle', 'ownerDictionaryHardId', 'ownerDictionarySoftId', 'ownerBlockRecordSoftId', 'ownerBlockRecordHardId', 'ownerSoftId', 'ownerHardId', 'isInPaperSpace', '_srcUid', 'imageDefReactorHandle'];
 const ML_TYPES = new Set(['MULTILEADER', 'MLEADER']);
 
 /** Nesnedeki blok başvurularını dolaşır; fn(ad) yeni ad döndürürse yerine yazılır */
@@ -37,7 +37,7 @@ function eachBlockRef(e, fn) {
 }
 /** Katman taşıyan nesneler: varlık ve öznitelikleri */
 function eachLayered(e, fn) { fn(e); for (const a of Array.isArray(e.attribs) ? e.attribs : []) if (isObj(a)) fn(a); }
-const cleanEnt = (e) => { const c = jsonSafe(e); if (!isObj(c)) return null; for (const k of OWNER_KEYS) delete c[k]; return c; };
+const cleanEnt = (e) => { const c = jsonSafe(e); if (!isObj(c)) return null; for (const k of OWNER_KEYS) delete c[k]; if (isObj(c._idef)) delete c._idef.h0; return c; }; // h0: resim tanımının kaynak dosyadaki tutamacı (Ü2.4)
 
 /** Sonlu birleşik kutu [x0, y0, x1, y1] | null */
 function boxOf(items) {

@@ -1,0 +1,62 @@
+{
+  "Uzunluğu değiştir": "Länge ändern",
+  "Yarıçapı belirtin": "Radius angeben",
+  "Uydurma noktası ekle": "Anpassungspunkt hinzufügen",
+  "Yeni uydurma noktasını belirtin": "Neuen Anpassungspunkt angeben",
+  "Uydurma noktasını sil": "Anpassungspunkt entfernen",
+  "Denetim noktalarını göster": "Kontrollscheitelpunkte anzeigen",
+  "Uydurma noktalarını göster": "Anpassungspunkte anzeigen",
+  "Nesne kilitli katmanda: tutamaçla değiştirilemez": "Das Objekt liegt auf einem gesperrten Layer: Bearbeitung mit Griffen nicht möglich",
+  "Köşeyi böl (biçim korunur)": "Scheitelpunkte verfeinern (Form bleibt erhalten)",
+  "En az 2 uydurma noktası kalmalı": "Mindestens 2 Anpassungspunkte müssen erhalten bleiben",
+  "Bu derece için denetim noktası sayısı en azda": "Die Mindestanzahl an Kontrollscheitelpunkten für diesen Grad ist bereits erreicht",
+  "Tutamaçlar: 0 gizli, 1 açık, 2 açık ve polyline parçalarının ortasında da": "Griffe: 0 ausgeblendet, 1 eingeblendet, 2 eingeblendet, auch in der Mitte von Polyliniensegmenten",
+  "Tutamaç kutusunun boyu (piksel, merkezden kenara)": "Größe des Griffkästchens (Pixel, von der Mitte zum Rand)",
+  "Seçilmemiş tutamacın rengi (ACI)": "Farbe nicht gewählter Griffe (ACI)",
+  "Sıcak (seçili) tutamacın rengi (ACI)": "Farbe heißer (gewählter) Griffe (ACI)",
+  "İmleç altındaki tutamacın rengi (ACI)": "Farbe des Griffs unter dem Cursor (ACI)",
+  "Tutamaç çerçevesinin rengi (ACI)": "Farbe des Griffrahmens (ACI)",
+  "Seçimde bundan çok nesne varsa tutamaç gösterilmez (0: sınır yok)": "Bei mehr gewählten Objekten als diesem Wert werden keine Griffe angezeigt (0: keine Grenze)",
+  "Çok işlevli tutamaç (bit maskesi): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "Multifunktionale Griffe (Bitmaske): 1 Optionen mit Ctrl wechseln, 2 Menü beim Verweilen",
+  "Tutamaç: esnet": "Griff: strecken",
+  "Tutamaç seçeneği uygulanamadı": "Griffoption konnte nicht angewendet werden",
+  "Esnetme noktasını belirtin": "Streckpunkt angeben",
+  "Taşıma noktasını belirtin": "Zielpunkt für Schieben angeben",
+  "Tutamaç: taşı": "Griff: schieben",
+  "Tutamaç: döndür": "Griff: drehen",
+  "Tutamaç: ölçekle": "Griff: skalieren",
+  "Tutamaç: aynala": "Griff: spiegeln",
+  "** {mode} (çoklu) **": "** {mode} (mehrfach) **",
+  "{n}. kopya oluşturuldu — Enter: bitir": {
+    "one": "{n}. Kopie erstellt – Enter: beenden",
+    "other": "{n}. Kopie erstellt – Enter: beenden"
+  },
+  "{label} (kopya)": "{label} (Kopie)",
+  "Bu tutamaç işleminde geri alınacak adım yok": "Bei diesem Griffvorgang gibt es keinen Schritt zum Rückgängigmachen",
+  "Referans açısını belirtin": "Bezugswinkel angeben",
+  "Uygulamak için tıklayın": "Zum Anwenden klicken",
+  "{n} kopya oluşturuldu": {
+    "one": "{n} Kopie erstellt",
+    "other": "{n} Kopien erstellt"
+  },
+  "{n} nesne esnetildi — geri almak için Ctrl+Z": {
+    "one": "{n} Objekt gestreckt – Ctrl+Z zum Rückgängigmachen",
+    "other": "{n} Objekte gestreckt – Ctrl+Z zum Rückgängigmachen"
+  },
+  "{n} nesne taşındı — geri almak için Ctrl+Z": {
+    "one": "{n} Objekt verschoben – Ctrl+Z zum Rückgängigmachen",
+    "other": "{n} Objekte verschoben – Ctrl+Z zum Rückgängigmachen"
+  },
+  "{n} nesne döndürüldü — geri almak için Ctrl+Z": {
+    "one": "{n} Objekt gedreht – Ctrl+Z zum Rückgängigmachen",
+    "other": "{n} Objekte gedreht – Ctrl+Z zum Rückgängigmachen"
+  },
+  "{n} nesne ölçeklendi — geri almak için Ctrl+Z": {
+    "one": "{n} Objekt skaliert – Ctrl+Z zum Rückgängigmachen",
+    "other": "{n} Objekte skaliert – Ctrl+Z zum Rückgängigmachen"
+  },
+  "{n} nesne aynalandı — geri almak için Ctrl+Z": {
+    "one": "{n} Objekt gespiegelt – Ctrl+Z zum Rückgängigmachen",
+    "other": "{n} Objekte gespiegelt – Ctrl+Z zum Rückgängigmachen"
+  }
+}

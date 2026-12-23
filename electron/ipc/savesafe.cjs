@@ -116,6 +116,7 @@ module.exports = {
     const root = nodePath.join(typeof ctx.userData === 'function' ? ctx.userData() : ctx.app.getPath('userData'), 'autosave');
     const store = createAutosaveStore({ fs: require('node:fs'), root });
     for (const m of Object.keys(SCHEMAS)) ipc.handle(m, SCHEMAS[m], (p) => store[m](p || {}));
+    ipc.handle('closeWindow', { type: 'null' }, () => (typeof ctx.closeWindow === 'function' ? ctx.closeWindow() : false)); // Ü2.5: "Kaydet" yanıtından sonra pencereyi kapat (değişiklik kaldıysa ana süreç yeniden sorar)
     try { if (ctx.app && typeof ctx.app.on === 'function') ctx.app.on('quit', () => store.cleanupOwn()); } catch { /* yok */ }
     return store;
   },

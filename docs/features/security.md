@@ -86,8 +86,7 @@ Elle uzun koşu: `npm run fuzz -- --iters 20000 --seed 7` (seçenekler `tools/fu
 `hedef:tohum:sıra` üçlüsünü verir; `npm run fuzz -- --repro <üçlü>` aynı durumu yeniden çalıştırır. LibreDWG'nin (WASM) kendi
 içindeki askılar `wasm-hang` olarak ayrı yazılır: kaynağı kitaplıktır, uygulamada işçi bekçisi keser.
 
-Açık kalan nokta: `src/main.js` (yay özellikleri) dev açılı bozuk yayda hâlâ sonsuz döngüye girebilir. Düzeltme bu dosyada
-`e.endAngle - e.startAngle` farkını `tameAngle(…)` (`src/angle.js`) ile sarmaktır.
+Yay özellikleri (Özellikler paleti, `src/qprops.js` `arcSweep`) dev açılı bozuk yayda da `tameAngle` ile korunur.
 
 ## Sınamalar
 

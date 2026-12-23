@@ -29,6 +29,7 @@
 | `src/mline.js`, `src/dimblock.js` | MLINE görünümü; dönüşen ölçü bloğu |
 | `src/dxf/patchlinks.js` | Yamada geçersiz kalan DIMASSOC ve LEADER başvuruları |
 | `tests/u2-10b-uyum.test.js`, `tests/u2-10b-inceleme.test.js` | Sınamalar; ikincisi bağımsız incelemede bulunan hatalar |
+| `tests/u2-10b-birlesim.test.js` | Dinamik blok, tablo sözlükleri, proxy ve resimlerle birlikte çalışma |
 
 ## ACIS
 
@@ -48,6 +49,7 @@
   - Yalnız katman, renk gibi özellik değiştiyse kayıtlar aynen kalır.
 - Bağlam konumu nesnenin konumuyla eşleşmiyorsa düzen doğrulanmamış sayılır. Bu durumda ve desteklenmeyen değişiklikte (döndürülen blok, geometrisi değişen ölçü ya da kılavuz) eski konumlu veri yazılmaz. Raporda "uzantı sözlüğü atıldı" olarak görünür.
 - Yamada uzantı sözlüğünün diğer girdileri kaynakta kalır.
+- Hem dinamik hem açıklamalı örnek taşınınca iki veri de kalır. Döndürülünce yalnız bağlam verisi atılır, dinamik blok bağı kalır.
 - Paftadaki ve blok içindeki açıklamalı yazıda bağlam verisi yalnız nesne değişmediyse kalır; taşınınca kaldırılır.
 
 ## Nesneler arası bağlar

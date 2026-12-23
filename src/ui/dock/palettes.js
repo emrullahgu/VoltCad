@@ -20,8 +20,9 @@ export const PALETTES = Object.freeze({
   props: d('core', N_('Özellikler'), 'PROPERTIES', 'PR CH MO props'),
   layers: d('core', N_('Katmanlar'), 'LAYER', 'LA layer'),
   'x-palettes': d('core', N_('Araç paletleri'), 'TOOLPALETTES', 'TP tool palettes'),
-  symbols: d('core', N_('Semboller ve bloklar'), 'ADCENTER', 'ADC DC design center blok block sembol'),
-  'x-blocks': d('core', N_('Bloklar'), '', 'BLOCKSPALETTE INSERT block ekle'),
+  'x-dc': d('core', N_('Tasarım Merkezi'), 'ADCENTER', 'ADC DC design center içerik blok katman stil pafta başka çizim'),
+  'x-blocks': d('core', N_('Bloklar'), 'BLOCKSPALETTE', 'INSERT I block ekle kitaplık library'),
+  symbols: d('core', N_('Elektrik sembolleri'), '', 'sembol symbol priz armatür blok metraj'),
   'x-xref': d('core', N_('Dış referanslar'), 'XREF', 'XR external reference'),
   cmd: d('core', N_('Komut satırı'), 'COMMANDLINE', 'CLI command line'),
   find: d('core', N_('Bul ve değiştir'), 'FIND', 'yazı text replace'),
@@ -57,11 +58,11 @@ export const PALETTES = Object.freeze({
   'x-vmac': d('sistem', N_('Makrolar'), '', 'macros'),
   lisp: d('sistem', N_('LISP konsolu'), 'APPLOAD', 'autolisp VLIDE'),
 });
-/** Simge rayındaki sabit paletler (planın 6 çekirdek paleti; komut geçmişi F2 ayrı düğmedir) */
-export const RAIL = Object.freeze(['props', 'layers', 'x-palettes', 'symbols', 'x-xref']);
+/** Simge rayındaki sabit paletler (planın çekirdek paletleri, elektrik sembolleri ve Tasarım Merkezi; komut geçmişi F2 ayrı düğmedir) */
+export const RAIL = Object.freeze(['props', 'layers', 'x-palettes', 'x-blocks', 'symbols', 'x-dc', 'x-xref']);
 /** Rayda ve sekmelerde kullanılan kısa adlar */
 export const SHORT = Object.freeze({
-  props: N_('Özellik'), layers: N_('Katman'), 'x-palettes': N_('Paletler'), symbols: N_('Bloklar'), 'x-xref': N_('Dış ref.'), cmd: N_('Komut'),
+  props: N_('Özellik'), layers: N_('Katman'), 'x-palettes': N_('Paletler'), symbols: N_('Semboller'), 'x-blocks': N_('Bloklar'), 'x-dc': N_('İçerik'), 'x-xref': N_('Dış ref.'), cmd: N_('Komut'),
   find: N_('Bul'), calc: N_('Hesaplar'), 'x-modules': N_('Modüller'), 'x-quickcalc': N_('Hızlı hesap'),
 });
 

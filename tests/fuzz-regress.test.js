@@ -18,6 +18,7 @@ import { parseXml, readBmecat } from '../src/catalog-import.js';
 import { read, LispError, READ_MAX_DEPTH } from '../src/lisp.js';
 import { TESS_LIMITS, tess, newTessPass, I } from '../src/geometry.js';
 import { CadDocument } from '../src/document.js';
+import { arcSweep } from '../src/qprops.js';
 import { protoNames, lyingZip, nestedMappedIfc } from './fuzz/targets.mjs';
 
 const sample = (n) => new Uint8Array(fs.readFileSync(new URL(`../samples/${n}`, import.meta.url)));
@@ -649,4 +650,12 @@ test('TTF: çakışan cmap aralıkları askıda kalmaz; aynı baytları göstere
   new DataView(head.buffer).setInt16(50, 1); new DataView(maxp.buffer).setUint16(4, N);
   const f = parseTTF(writeSfnt({ ...T, head, maxp, loca, glyf: big }));
   assert.throws(() => quick(3000, () => f.subset(new Set(Array.from({ length: N }, (_, i) => i)))), /tutarsız/);
+});
+
+test('Yay özellikleri: dosyadan gelen dev açı arcSweep döngüsünü kilitlemez', () => {
+  for (const [startAngle, endAngle] of [[0, -3.3e22], [3.3e22, 0], [0, 1e300], [0, Infinity]]) {
+    const s = quick(200, () => arcSweep({ startAngle, endAngle }));
+    assert.ok(s > 0 && s <= Math.PI * 2 + 1e-9, `${startAngle}..${endAngle}: ${s}`);
+  }
+  assert.equal(arcSweep({ startAngle: 0, endAngle: 1 }), 1);
 });

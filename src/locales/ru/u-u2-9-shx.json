@@ -1,0 +1,42 @@
+{
+  "Bulunamayan SHX yazı tipinin yerine kullanılacak yazı tipi (yüklü değilse yerleşik çizgi yazı tipi)": "Шрифт, заменяющий отсутствующий шрифт SHX (если и он не загружен — встроенный штриховой шрифт)",
+  "SHX stilli yazılar: 1 tek çizgili glif çizimi, 0 TrueType yaklaşımı (eski görünüm)": "Текст со стилями SHX: 1 — однолинейные глифы, 0 — приближение TrueType (прежний вид)",
+  "{n} yazı tipi dosyası bulunamadı; yedek yazı tipiyle gösteriliyor. Eşlemek için EKSIKFONT.": {
+    "one": "Не найден {n} файл шрифта; используется резервный шрифт. Для сопоставления — MISSINGFONTS.",
+    "few": "Не найдены {n} файла шрифтов; используется резервный шрифт. Для сопоставления — MISSINGFONTS.",
+    "many": "Не найдено {n} файлов шрифтов; используется резервный шрифт. Для сопоставления — MISSINGFONTS.",
+    "other": "Не найдено {n} файла шрифтов; используется резервный шрифт. Для сопоставления — MISSINGFONTS."
+  },
+  "{n} SHX yazı tipi yüklendi": {
+    "one": "Загружен {n} шрифт SHX",
+    "few": "Загружены {n} шрифта SHX",
+    "many": "Загружено {n} шрифтов SHX",
+    "other": "Загружено {n} шрифта SHX"
+  },
+  "SHX olarak okunamadı: {names}": "Не удалось прочитать как SHX: {names}",
+  "bulundu": "найден",
+  "eşlendi": "сопоставлен",
+  "FONTALT ile": "через FONTALT",
+  "yerleşik çizgi yazı tipi": "встроенный штриховой шрифт",
+  "büyük yazı tipi": "большой шрифт",
+  "Yerleşik çizgi yazı tipi": "Встроенный штриховой шрифт",
+  "Yazı tipleri ve eşleme (EKSIKFONT)": "Шрифты и сопоставление (MISSINGFONTS)",
+  "Stiller": "Стили",
+  "Eşle": "Сопоставить",
+  "Çizimde yazı stili yok.": "В чертеже нет текстовых стилей.",
+  "FONTALT (eksik SHX yerine): ": "FONTALT (замена отсутствующего SHX): ",
+  "Autodesk SHX dosyaları tescillidir ve VoltCAD ile dağıtılmaz. Kendi SHX dosyalarınızı yükleyin ya da (masaüstünde) SHX klasörünüzü seçin; bulunamayan SHX önce eşlemeye, sonra FONTALT'a, en son yerleşik tek çizgili yazı tipine düşer. TrueType satırında sistemde olmayan yazı tipi yerine kullanılacak aile adını yazın.": "Файлы Autodesk SHX являются проприетарными и не поставляются с VoltCAD. Загрузите собственные файлы SHX или (в настольной версии) выберите папку SHX; для отсутствующего SHX используется сначала сопоставление, затем FONTALT и, наконец, встроенный однолинейный шрифт. В строке TrueType введите имя семейства, которое заменит шрифт, не установленный в системе.",
+  "Yüklü SHX: {list}": "Загруженные SHX: {list}",
+  "Yüklü SHX yok.": "SHX не загружены.",
+  "Klasör: {dir}": "Папка: {dir}",
+  "SHX yükle…": "Загрузить SHX…",
+  "SHX klasörü seç…": "Выбрать папку SHX…",
+  "Klasörü bırak": "Забыть папку",
+  "Klasör seçilemedi: {msg}": "Не удалось выбрать папку: {msg}",
+  "Yazı tipi eşlemesi uygulandı": "Сопоставление шрифтов применено",
+  "SHX bulundu": "SHX найден",
+  "eşleme": "сопоставление",
+  "SHX bulunamadı": "SHX не найден",
+  "Autodesk SHX dosyaları programla gelmez: yüklediğiniz SHX dosyası (EKSIKFONT / SHXYUKLE) yoksa SHX stilleri yerleşik tek çizgili yazı tipiyle çizilir (VCSHXDRAW 0: eski TrueType yaklaşımı). ": "Файлы Autodesk SHX не поставляются с программой: если файл SHX не загружен (MISSINGFONTS / SHXLOAD), стили SHX отображаются встроенным однолинейным шрифтом (VCSHXDRAW 0: прежнее приближение TrueType). ",
+  "SHX yazı tipi klasörü": "Папка шрифтов SHX"
+}

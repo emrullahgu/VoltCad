@@ -1,0 +1,45 @@
+{
+  "Sistem panosuna yazılamadı; nesneler yalnız bu pencerede yapıştırılabilir": "无法写入系统剪贴板；对象只能在此窗口中粘贴",
+  "Seçim çok büyük: yalnız bu pencerede yapıştırılabilir": "选择集过大：只能在此窗口中粘贴",
+  "{n} nesne panoya kopyalandı": {
+    "other": "已将 {n} 个对象复制到剪贴板"
+  },
+  "Kes: {n} nesne": {
+    "other": "剪切：{n} 个对象"
+  },
+  "{n} nesne panoya kesildi": {
+    "other": "已将 {n} 个对象剪切到剪贴板"
+  },
+  "BAZ NOKTASIYLA KOPYALA": "COPYBASE",
+  " · birim ölçeği ×{f}": " · 单位比例 ×{f}",
+  " · birim çevrilemedi (×1)": " · 单位未转换 (×1)",
+  " · çizimdeki blok tanımı kullanıldı: {names}": " · 已使用图形中现有的块定义：{names}",
+  "YAPIŞTIR": "PASTECLIP",
+  "BLOK OLARAK YAPIŞTIR": "PASTEBLOCK",
+  "ASIL KOORDİNATLARA YAPIŞTIR": "PASTEORIG",
+  "Metin yapıştır": "粘贴文字",
+  "Pano metni yazı olarak eklendi": "剪贴板文字已添加为多行文字",
+  "{n} nesne \"{name}\" bloğu olarak yapıştırıldı": {
+    "other": "已将 {n} 个对象粘贴为块 \"{name}\""
+  },
+  "{n} nesne yapıştırıldı": {
+    "other": "已粘贴 {n} 个对象"
+  },
+  "Panoda VoltCAD nesnesi yok": "剪贴板中没有 VoltCAD 对象",
+  "Ekleme noktasını belirtin": "指定插入点",
+  "Pano okunuyor…": "正在读取剪贴板…",
+  "Yapıştırılamadı: {msg}": "无法粘贴：{msg}",
+  "Sürükleyerek taşı": "拖动移动",
+  "{n} nesne taşındı": {
+    "other": "已移动 {n} 个对象"
+  },
+  "Sürükleyerek kopyala": "拖动复制",
+  "{n} nesne kopyalandı": {
+    "other": "已复制 {n} 个对象"
+  },
+  "Buraya taşı": "移动到此处",
+  "Buraya kopyala": "复制到此处",
+  "Kopyala, kes, yapıştır (çizimler ve pencereler arası; Ctrl+Shift+C: baz noktasıyla, Ctrl+Shift+V: blok olarak)": "复制、剪切、粘贴（在图形和窗口之间；Ctrl+Shift+C：带基点，Ctrl+Shift+V：粘贴为块）",
+  "Seçili nesneyi sürükle": "拖动选定的对象",
+  "Taşı (Ctrl: kopyala; sağ tuş: menü)": "移动（Ctrl：复制；右键：菜单）"
+}

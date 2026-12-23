@@ -195,6 +195,7 @@ export class CadDocument {
     pd.layers = this.layers; pd.blocks = this.blocks; pd.ltypes = this.ltypes; pd.ltscale = this.ltscale; pd.units = this.units;
     pd.textStyles = this.textStyles; pd.psltscale = this.psltscale;
     pd.header = this.header; // çizim değişkenleri (FILLETRAD, PDMODE…) model ve paftalarda ortaktır
+    Object.defineProperty(pd, '_model', { value: this }); // Ü2.10a: dinamik blok adı (src/dxf/effname.js); döngü kopya/JSON'a girmez
     pd.isPaper = true; // anno/annoscale: kâğıt alanında ek açıklama ölçeği uygulanmaz
     for (const e of layout.entities) pd._insert(e);
     pd.reindex();
@@ -334,6 +335,7 @@ export class CadDocument {
     if (opts?.remote) return this._commitRemote(label, changes, hooks, opts);
     if (!changes.length && !hooks) return;
     for (const h of EXT.txHooks || []) { try { h.before?.(this, changes); } catch (err) { console.warn('Eklenti işlem kancası', err); } } // ör. kopyalanan ilişkili tarama (ext-api d2/hatch2)
+    if (!changes.length && !hooks) return; // Ü2.7: kanca bütün değişiklikleri reddetti (proxy izin bayrakları): boş geri alma adımı olmaz
     stampChanges(this, changes); // UID: yeni nesneye yeni, değişene aynı (uid.js)
     ensureUniqueHandles(this, changes); // tutamaç (handle): eklenen nesne canlı nesneyle çakışmaz (dxfident.js)
     this._applyChanges(changes, 'after');

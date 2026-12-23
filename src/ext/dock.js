@@ -36,7 +36,7 @@ function getCatalog() {
 registerTab({
   key: 'modules', label: t('Modüller'),
   render: (el) => renderModules(el, {
-    catalog: getCatalog(), canPin: !!D?.on, closedGroups: () => D?.layout.closedGroups || [],
+    catalog: getCatalog(), modules: app()?.menus?.modules?.() || null, canPin: !!D?.on, closedGroups: () => D?.layout.closedGroups || [],
     open: (id) => { if (D?.on) D.open(id); else if (id === HOME_ID) document.getElementById('cmdInput')?.focus(); else app()?.showTab?.(id); },
     isOpen: (id) => !!D?.on && D.isOpen(id), isPinned: (id) => !!D?.layout.pins.includes(id),
     togglePin: (id) => D?.togglePin(id), setGroup: (id, on) => D?.setGroup(id, on),
@@ -73,7 +73,8 @@ def(['SHOWPALETTES', 'PALETGOSTER', 'PALETGÖSTER'], 'showpalettes', need((d) =>
 def(['PROPERTIESCLOSE', 'OZELLIKLERKAPAT', 'ÖZELLİKLERKAPAT'], 'propertiesclose', need((d) => d.close('props')));
 def(['LAYERCLOSE', 'KATMANPALETIKAPAT', 'KATMANPALETİKAPAT'], 'layerclose', need((d) => d.close('layers')));
 def(['TOOLPALETTESCLOSE', 'PALETKAPAT'], 'toolpalettesclose', need((d) => d.close('x-palettes')));
-def(['ADCCLOSE', 'TASARIMMERKEZIKAPAT', 'TASARIMMERKEZİKAPAT'], 'adcclose', need((d) => d.close('symbols')));
+def(['ADCCLOSE', 'TASARIMMERKEZIKAPAT', 'TASARIMMERKEZİKAPAT'], 'adcclose', need((d) => d.close('x-dc')));
+def(['BLOCKSPALETTECLOSE', 'BLOKPALETIKAPAT', 'BLOKPALETİKAPAT'], 'blockspaletteclose', need((d) => d.close('x-blocks')));
 def(['QCCLOSE', 'HIZLIHESAPKAPAT'], 'qcclose', need((d) => d.close('x-quickcalc')));
 def(['MODULLER', 'MODÜLLER', 'MODULES'], 'modules', () => app()?.showTab?.('x-modules'));
 def(['PALETDUZENI', 'PALETDÜZENİ', 'DOCKRESET'], 'dockreset', need((d) => { d.reset(); toast(t('Varsayılan palet düzeni yüklendi')); }));
@@ -88,7 +89,8 @@ ro('CLISTATE', t('Komut satırı görünür mü (0/1)'), () => (D?.on ? st(HOME_
 ro('OPMSTATE', t('Özellikler paleti görünür mü (0/1)'), () => st('props'));
 ro('LAYERMANAGERSTATE', t('Katmanlar paleti görünür mü (0/1)'), () => st('layers'));
 ro('TPSTATE', t('Araç paletleri görünür mü (0/1)'), () => st('x-palettes'));
-ro('ADCSTATE', t('Semboller ve bloklar paleti görünür mü (0/1)'), () => st('symbols'));
+ro('ADCSTATE', t('Tasarım Merkezi paleti görünür mü (0/1)'), () => st('x-dc'));
+ro('BLOCKSTATE', t('Bloklar paleti görünür mü (0/1)'), () => st('x-blocks'));
 ro('QCSTATE', t('Hızlı hesap paleti görünür mü (0/1)'), () => st('x-quickcalc'));
 
 // ---------------------------------------------------------------- bağlantı

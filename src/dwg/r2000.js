@@ -102,8 +102,9 @@ export function lwIndex(v) {
 }
 /** Desteklenen DXF varlık türleri (diğerleri raporda "atlandı") */
 export const SUPPORTED_ENTITIES = ['LINE', 'CIRCLE', 'ARC', 'POINT', 'ELLIPSE', 'SPLINE', 'LWPOLYLINE', 'POLYLINE', 'TEXT', 'MTEXT', 'ATTDEF', 'INSERT',
-  'SOLID', 'TRACE', '3DFACE', 'HATCH', 'XLINE', 'RAY', 'LEADER', 'DIMENSION', 'VIEWPORT'];
-export const SUPPORTED_OBJECTS = ['DICTIONARY', 'ACDBDICTIONARYWDFLT', 'ACDBPLACEHOLDER', 'LAYOUT', 'DICTIONARYVAR', 'XRECORD'];
+  'SOLID', 'TRACE', '3DFACE', 'HATCH', 'XLINE', 'RAY', 'LEADER', 'DIMENSION', 'VIEWPORT', 'IMAGE', 'WIPEOUT'];
+export const SUPPORTED_OBJECTS = ['DICTIONARY', 'ACDBDICTIONARYWDFLT', 'ACDBPLACEHOLDER', 'LAYOUT', 'DICTIONARYVAR', 'XRECORD', 'PLOTSETTINGS', 'SORTENTSTABLE',
+  'IMAGEDEF', 'IMAGEDEF_REACTOR', 'RASTERVARIABLES', 'WIPEOUTVARIABLES']; // Ü2.4
 
 const up = (s) => String(s ?? '').trim().toUpperCase();
 const pt3 = (p) => ({ x: +p?.x || 0, y: +p?.y || 0, z: +p?.z || 0 });
@@ -340,7 +341,7 @@ class Ctx {
       for (let i = 0; i < items.length; i++) {
         const [c, v] = items[i];
         if (c === 1000) { const b = encodeTv(v).slice(0, 255); d.push(0, b.length, this.codepage & 0xFF, this.codepage >> 8, ...b); } else if (c === 1002) d.push(2, String(v).trim() === '}' ? 1 : 0);
-        else if (c === 1003) { this.note(N_('XDATA 1003 (katman başvurusu) R2000\'e yazılmadı')); } else if (c === 1004) { const hx = String(v).trim(); const b = []; for (let k = 0; k + 1 < hx.length && b.length < 255; k += 2) b.push(parseInt(hx.slice(k, k + 2), 16) & 0xFF); d.push(4, b.length, ...b); } else if (c === 1005) { let h = this.ref(v) || this.hexNum(v); d.push(5); for (let k = 0; k < 8; k++) { d.push(h % 256); h = Math.floor(h / 256); } }
+        else if (c === 1003) { this.note(N_('XDATA 1003 (katman başvurusu) R2000\'e yazılmadı')); } else if (c === 1004) { const hx = String(v).trim(); const b = []; for (let k = 0; k + 1 < hx.length && b.length < 255; k += 2) b.push(parseInt(hx.slice(k, k + 2), 16) & 0xFF); d.push(4, b.length, ...b); } else if (c === 1005) { let h = this.ref(v) || this.hexNum(v); d.push(5); const q = []; for (let k = 0; k < 8; k++) { q.unshift(h % 256); h = Math.floor(h / 256); } d.push(...q); /* yüksek bayt önce (örnek AutoCAD dosyasındaki dizilim) */ }
         else if (c >= 1010 && c <= 1013) { const y = items[i + 1]?.[0] === c + 10 ? items[++i][1] : 0; const z = items[i + 1]?.[0] === c + 20 ? items[++i][1] : 0; d.push(c - 1000); rd(v); rd(y); rd(z); }
         else if (c >= 1040 && c <= 1042) { d.push(c - 1000); rd(v); } else if (c === 1070) { const n = Number(v) | 0; d.push(70, n & 0xFF, (n >> 8) & 0xFF); } else if (c === 1071) { const n = Number(v) | 0; d.push(71, n & 0xFF, (n >> 8) & 0xFF, (n >> 16) & 0xFF, (n >>> 24) & 0xFF); }
       }
@@ -440,6 +441,14 @@ class Ctx {
           xdir: r.has(211) ? r.pt(211) : { x: 1, y: 0, z: 0 }, blockOffset: r.pt(212), annotOffset: r.pt(213), boxHeight: r.n(40), boxWidth: r.n(41),
           hookOnX: r.i(74), arrowOn: r.i(71, 1), unknownShort: 0, unknownBit2: 0, unknownBit3: 0, annotation: this.ref(r.s(340)), dimstyle: (this.dimstyles.get(up(r.s(3))) || this.dimstyles.get('STANDARD')).h });
         return one('LEADER');
+      }
+      case 'IMAGE': case 'WIPEOUT': { // Ü2.4
+        const verts = [];
+        for (const [c, v] of r.body) { if (c === 14) verts.push({ p: { x: Number(v) || 0, y: 0 } }); else if (c === 24 && verts.length) verts[verts.length - 1].p.y = Number(v) || 0; }
+        const clipType = r.i(71, 1) === 1 && verts.length === 2 ? 1 : 2;
+        Object.assign(o, { classVersion: 0, ins: r.pt(10), u: r.pt(11), v: r.pt(12), size: { x: r.n(13), y: r.n(23) }, props: r.i(70), clipping: r.i(280), brightness: r.i(281, 50), contrast: r.i(282, 50), fade: r.i(283),
+          clipType, numVerts: verts.length, verts, def: this.ref(r.s(340)), reactor: this.ref(r.s(360)) });
+        return one(r.type);
       }
       default:
         this.skip(r.type, dwgMsg(N_('{type} varlıkları R2000 yazıcısında desteklenmiyor (atlandı)'), { type: r.type }));
@@ -675,13 +684,26 @@ class Ctx {
           break;
         }
         case 'ACDBPLACEHOLDER': this.add('ACDBPLACEHOLDER', r._h, o); break;
+        case 'IMAGEDEF': // Ü2.4
+          Object.assign(o, { classVersion: 0, size: { x: r.n(10), y: r.n(20) }, path: r.s(1, ''), loaded: r.i(280), units: r.i(281), pixel: { x: r.n(11), y: r.n(21) } });
+          o.reactors = r.reactors.map((x) => ({ h: this.ref(x) })).filter((x) => x.h); o.numReactors = o.reactors.length; // sözlük + IMAGEDEF_REACTOR'lar
+          this.add('IMAGEDEF', r._h, o); break;
+        case 'IMAGEDEF_REACTOR': Object.assign(o, { classVersion: 2 }); this.add('IMAGEDEF_REACTOR', r._h, o); break;
+        case 'RASTERVARIABLES': Object.assign(o, { classVersion: 0, frame: r.i(70), quality: r.i(71), units: r.i(72) }); this.add('RASTERVARIABLES', r._h, o); break;
+        case 'WIPEOUTVARIABLES': Object.assign(o, { frame: r.i(70) }); this.add('WIPEOUTVARIABLES', r._h, o); break;
         case 'DICTIONARYVAR': Object.assign(o, { schema: r.i(280), value: r.s(1, '') }); this.add('DICTIONARYVAR', r._h, o); break;
         case 'XRECORD': {
           const { data, objids } = this.xrecordData(r);
           Object.assign(o, { numBytes: data.length, data, cloning: r.i(280, 1), objids });
           this.add('XRECORD', r._h, o); break;
         }
-        case 'LAYOUT': {
+        case 'SORTENTSTABLE': { // u2-10a: çizim sırası
+          const b = r.after('AcDbSortentsTable'); const sorts = [], ents = []; let e = 0;
+          for (const [c, v] of b.pairs) { if (c === 331) e = isLive(v); else if (c === 5 && e) { const h = this.ref(v) || this.hexNum(v); if (h) { ents.push({ h: e }); sorts.push({ h }); } e = 0; } }
+          Object.assign(o, { num: ents.length, sorts, ents, blockOwner: this.ref(b.s(330)) });
+          this.add('SORTENTSTABLE', r._h, o); break;
+        }
+        case 'LAYOUT': case 'PLOTSETTINGS': {
           const p = r.after('AcDbPlotSettings'); const l = r.after('AcDbLayout');
           Object.assign(o, {
             pageName: p.s(1, ''), printer: p.s(2, ''), plotFlags: p.i(70), mLeft: p.n(40), mBottom: p.n(41), mRight: p.n(42), mTop: p.n(43), paperW: p.n(44), paperH: p.n(45),
@@ -693,7 +715,7 @@ class Ctx {
             extMin: l.pt(14), extMax: l.pt(15),
             blockRecord: this.ref(l.s(330)), viewport: 0, baseUcs: 0, namedUcs: 0,
           });
-          this.add('LAYOUT', r._h, o); break;
+          this.add(r.type, r._h, o); break;
         }
         default: break;
       }
@@ -776,7 +798,7 @@ class Ctx {
     const hw = new BitWriter(4096); writeHeaderVars(hw, this.headerVals, this.headerHandles);
     const headerSec = section(SENTINELS.HEADER_BEGIN, hw.toBytes(), SENTINELS.HEADER_END);
     const cw = new BitWriter(512);
-    for (const n of classNames) { const d = CLASS_DEFS[n]; cw.BS(classNum.get(n)); cw.BS(0); cw.TV('ObjectDBX Classes'); cw.TV(d.cpp); cw.TV(n); cw.B(0); cw.BS(d.entity ? 0x1F2 : 0x1F3); }
+    for (const n of classNames) { const d = CLASS_DEFS[n]; cw.BS(classNum.get(n)); cw.BS(0); cw.TV(d.app || 'ObjectDBX Classes'); cw.TV(d.cpp); cw.TV(n); cw.B(0); cw.BS(d.entity ? 0x1F2 : 0x1F3); }
     const classSec = section(SENTINELS.CLASSES_BEGIN, cw.toBytes(), SENTINELS.CLASSES_END);
     // nesneler
     const NREC = 5;
@@ -881,6 +903,9 @@ export function objectMap(locs) {
   const n = parts.reduce((s, p) => s + p.length, 0); const out = new Uint8Array(n); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; }
   return out;
 }
+
+/** XRECORD kaydının DWG veri baytları (src/dwg/forkfix.js; tutamaçlar DXF'tekilerle aynı) */
+export const encodeXrecord = (rec, codepage = 30) => Ctx.prototype.xrecordData.call({ ref: (v) => parseInt(v, 16) || 0, codepage }, rec).data;
 
 /** XRECORD / XDATA grup kodunun değer türü (DXF grup kodu aralıkları, DXF Başvurusu "Group code value types") */
 export function valueType(c) {

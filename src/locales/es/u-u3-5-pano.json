@@ -1,0 +1,59 @@
+{
+  "Sistem panosuna yazılamadı; nesneler yalnız bu pencerede yapıştırılabilir": "No se ha podido escribir en el portapapeles del sistema; los objetos solo se pueden pegar en esta ventana",
+  "Seçim çok büyük: yalnız bu pencerede yapıştırılabilir": "La selección es demasiado grande: solo se puede pegar en esta ventana",
+  "{n} nesne panoya kopyalandı": {
+    "one": "{n} objeto copiado en el portapapeles",
+    "many": "{n} objetos copiados en el portapapeles",
+    "other": "{n} objetos copiados en el portapapeles"
+  },
+  "Kes: {n} nesne": {
+    "one": "Cortar: {n} objeto",
+    "many": "Cortar: {n} objetos",
+    "other": "Cortar: {n} objetos"
+  },
+  "{n} nesne panoya kesildi": {
+    "one": "{n} objeto cortado al portapapeles",
+    "many": "{n} objetos cortados al portapapeles",
+    "other": "{n} objetos cortados al portapapeles"
+  },
+  "BAZ NOKTASIYLA KOPYALA": "COPIAR CON PUNTO BASE",
+  " · birim ölçeği ×{f}": " · escala de unidades ×{f}",
+  " · birim çevrilemedi (×1)": " · unidades no convertidas (×1)",
+  " · çizimdeki blok tanımı kullanıldı: {names}": " · se ha usado la definición de bloque existente: {names}",
+  "YAPIŞTIR": "PEGAR",
+  "BLOK OLARAK YAPIŞTIR": "PEGAR COMO BLOQUE",
+  "ASIL KOORDİNATLARA YAPIŞTIR": "PEGAR EN COORDENADAS ORIGINALES",
+  "Metin yapıştır": "Pegar texto",
+  "Pano metni yazı olarak eklendi": "El texto del portapapeles se ha añadido como texto de líneas múltiples",
+  "{n} nesne \"{name}\" bloğu olarak yapıştırıldı": {
+    "one": "{n} objeto pegado como bloque \"{name}\"",
+    "many": "{n} objetos pegados como bloque \"{name}\"",
+    "other": "{n} objetos pegados como bloque \"{name}\""
+  },
+  "{n} nesne yapıştırıldı": {
+    "one": "{n} objeto pegado",
+    "many": "{n} objetos pegados",
+    "other": "{n} objetos pegados"
+  },
+  "Panoda VoltCAD nesnesi yok": "No hay objetos de VoltCAD en el portapapeles",
+  "Ekleme noktasını belirtin": "Precise el punto de inserción",
+  "Pano okunuyor…": "Leyendo el portapapeles…",
+  "Yapıştırılamadı: {msg}": "No se ha podido pegar: {msg}",
+  "Sürükleyerek taşı": "Desplazar arrastrando",
+  "{n} nesne taşındı": {
+    "one": "{n} objeto desplazado",
+    "many": "{n} objetos desplazados",
+    "other": "{n} objetos desplazados"
+  },
+  "Sürükleyerek kopyala": "Copiar arrastrando",
+  "{n} nesne kopyalandı": {
+    "one": "{n} objeto copiado",
+    "many": "{n} objetos copiados",
+    "other": "{n} objetos copiados"
+  },
+  "Buraya taşı": "Desplazar aquí",
+  "Buraya kopyala": "Copiar aquí",
+  "Kopyala, kes, yapıştır (çizimler ve pencereler arası; Ctrl+Shift+C: baz noktasıyla, Ctrl+Shift+V: blok olarak)": "Copiar, cortar, pegar (entre dibujos y ventanas; Ctrl+Shift+C: con punto base, Ctrl+Shift+V: como bloque)",
+  "Seçili nesneyi sürükle": "Arrastrar un objeto seleccionado",
+  "Taşı (Ctrl: kopyala; sağ tuş: menü)": "Desplazar (Ctrl: copiar; botón derecho: menú)"
+}

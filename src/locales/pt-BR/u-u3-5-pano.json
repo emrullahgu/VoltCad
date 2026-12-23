@@ -1,0 +1,59 @@
+{
+  "Sistem panosuna yazılamadı; nesneler yalnız bu pencerede yapıştırılabilir": "Não foi possível gravar na área de transferência do sistema; os objetos só podem ser colados nesta janela",
+  "Seçim çok büyük: yalnız bu pencerede yapıştırılabilir": "A seleção é grande demais: só pode ser colada nesta janela",
+  "{n} nesne panoya kopyalandı": {
+    "one": "{n} objeto copiado para a área de transferência",
+    "many": "{n} objetos copiados para a área de transferência",
+    "other": "{n} objetos copiados para a área de transferência"
+  },
+  "Kes: {n} nesne": {
+    "one": "Recortar: {n} objeto",
+    "many": "Recortar: {n} objetos",
+    "other": "Recortar: {n} objetos"
+  },
+  "{n} nesne panoya kesildi": {
+    "one": "{n} objeto recortado para a área de transferência",
+    "many": "{n} objetos recortados para a área de transferência",
+    "other": "{n} objetos recortados para a área de transferência"
+  },
+  "BAZ NOKTASIYLA KOPYALA": "COPIAR COM PONTO BASE",
+  " · birim ölçeği ×{f}": " · escala de unidade ×{f}",
+  " · birim çevrilemedi (×1)": " · unidades não convertidas (×1)",
+  " · çizimdeki blok tanımı kullanıldı: {names}": " · usada a definição de bloco existente: {names}",
+  "YAPIŞTIR": "COLAR",
+  "BLOK OLARAK YAPIŞTIR": "COLAR COMO BLOCO",
+  "ASIL KOORDİNATLARA YAPIŞTIR": "COLAR NAS COORDENADAS ORIGINAIS",
+  "Metin yapıştır": "Colar texto",
+  "Pano metni yazı olarak eklendi": "Texto da área de transferência adicionado como texto",
+  "{n} nesne \"{name}\" bloğu olarak yapıştırıldı": {
+    "one": "{n} objeto colado como bloco \"{name}\"",
+    "many": "{n} objetos colados como bloco \"{name}\"",
+    "other": "{n} objetos colados como bloco \"{name}\""
+  },
+  "{n} nesne yapıştırıldı": {
+    "one": "{n} objeto colado",
+    "many": "{n} objetos colados",
+    "other": "{n} objetos colados"
+  },
+  "Panoda VoltCAD nesnesi yok": "Não há objetos do VoltCAD na área de transferência",
+  "Ekleme noktasını belirtin": "Especifique o ponto de inserção",
+  "Pano okunuyor…": "Lendo a área de transferência…",
+  "Yapıştırılamadı: {msg}": "Não foi possível colar: {msg}",
+  "Sürükleyerek taşı": "Mover arrastando",
+  "{n} nesne taşındı": {
+    "one": "{n} objeto movido",
+    "many": "{n} objetos movidos",
+    "other": "{n} objetos movidos"
+  },
+  "Sürükleyerek kopyala": "Copiar arrastando",
+  "{n} nesne kopyalandı": {
+    "one": "{n} objeto copiado",
+    "many": "{n} objetos copiados",
+    "other": "{n} objetos copiados"
+  },
+  "Buraya taşı": "Mover para cá",
+  "Buraya kopyala": "Copiar para cá",
+  "Kopyala, kes, yapıştır (çizimler ve pencereler arası; Ctrl+Shift+C: baz noktasıyla, Ctrl+Shift+V: blok olarak)": "Copiar, recortar, colar (entre desenhos e janelas; Ctrl+Shift+C: com ponto base, Ctrl+Shift+V: como bloco)",
+  "Seçili nesneyi sürükle": "Arrastar um objeto selecionado",
+  "Taşı (Ctrl: kopyala; sağ tuş: menü)": "Mover (Ctrl: copiar; botão direito: menu)"
+}

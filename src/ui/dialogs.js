@@ -1,6 +1,17 @@
 // Ortak pencere (#dlg): tek <dialog> öğesi sırayla yeniden kullanılır.
 import { t } from '../i18n.js';
 
+/**
+ * #dlg tek öğedir: yanıtlanmadan başka pencere yerini alırsa (ör. Gezgin'den dosya açılınca) openDlg'in sözü hiç çözülmez; "kayıt sürüyor"
+ * kilidi tutan akış bütün oturumda takılı kalırdı. Bu sarmalayıcı, form belgeden ayrılınca Esc gibi null verir (src/ext/checkout.js ask()).
+ */
+export const abortable = (openDlg) => function openAbortable(build) {
+  let form = null, settle = null;
+  const p = openDlg((f, resolve, close) => { form = f; settle = resolve; build(f, resolve, close); });
+  const tv = setInterval(() => { if (form?.isConnected === false) settle(null); }, 100);
+  return Promise.resolve(p).finally(() => clearInterval(tv));
+};
+
 /** @param {Function} h DOM oluşturucu  @param {() => HTMLDialogElement} getDlg */
 export function createDialogs(h, getDlg) {
   /** build(form, resolve, close); pencere yanıtsız kapanırsa (Esc) null */

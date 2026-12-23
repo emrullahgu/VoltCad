@@ -1,0 +1,40 @@
+{
+  "Bulunamayan SHX yazı tipinin yerine kullanılacak yazı tipi (yüklü değilse yerleşik çizgi yazı tipi)": "Tipo de letra que sustituye a un tipo de letra SHX no encontrado (si tampoco está cargado, el tipo de letra de trazos integrado)",
+  "SHX stilli yazılar: 1 tek çizgili glif çizimi, 0 TrueType yaklaşımı (eski görünüm)": "Texto con estilos SHX: 1 dibujo de glifos de un solo trazo, 0 aproximación TrueType (aspecto anterior)",
+  "{n} yazı tipi dosyası bulunamadı; yedek yazı tipiyle gösteriliyor. Eşlemek için EKSIKFONT.": {
+    "one": "No se ha encontrado {n} archivo de tipo de letra; se muestra con un tipo de letra alternativo. Use MISSINGFONTS para asignarlo.",
+    "many": "No se han encontrado {n} archivos de tipo de letra; se muestran con un tipo de letra alternativo. Use MISSINGFONTS para asignarlos.",
+    "other": "No se han encontrado {n} archivos de tipo de letra; se muestran con un tipo de letra alternativo. Use MISSINGFONTS para asignarlos."
+  },
+  "{n} SHX yazı tipi yüklendi": {
+    "one": "{n} tipo de letra SHX cargado",
+    "many": "{n} tipos de letra SHX cargados",
+    "other": "{n} tipos de letra SHX cargados"
+  },
+  "SHX olarak okunamadı: {names}": "No se han podido leer como SHX: {names}",
+  "bulundu": "encontrado",
+  "eşlendi": "asignado",
+  "FONTALT ile": "mediante FONTALT",
+  "yerleşik çizgi yazı tipi": "tipo de letra de trazos integrado",
+  "büyük yazı tipi": "tipo de letra grande",
+  "Yerleşik çizgi yazı tipi": "Tipo de letra de trazos integrado",
+  "Yazı tipleri ve eşleme (EKSIKFONT)": "Tipos de letra y asignación (MISSINGFONTS)",
+  "Stiller": "Estilos",
+  "Eşle": "Asignar a",
+  "Çizimde yazı stili yok.": "El dibujo no tiene estilos de texto.",
+  "FONTALT (eksik SHX yerine): ": "FONTALT (sustituye a los SHX que faltan): ",
+  "Autodesk SHX dosyaları tescillidir ve VoltCAD ile dağıtılmaz. Kendi SHX dosyalarınızı yükleyin ya da (masaüstünde) SHX klasörünüzü seçin; bulunamayan SHX önce eşlemeye, sonra FONTALT'a, en son yerleşik tek çizgili yazı tipine düşer. TrueType satırında sistemde olmayan yazı tipi yerine kullanılacak aile adını yazın.": "Los archivos SHX de Autodesk son propietarios y no se distribuyen con VoltCAD. Cargue sus propios archivos SHX o (en la versión de escritorio) elija su carpeta SHX; un SHX no encontrado recurre primero a la asignación, luego a FONTALT y, por último, al tipo de letra integrado de un solo trazo. En una fila TrueType, escriba el nombre de familia que se usará en lugar de un tipo de letra no instalado.",
+  "Yüklü SHX: {list}": "SHX cargados: {list}",
+  "Yüklü SHX yok.": "Ningún SHX cargado.",
+  "Klasör: {dir}": "Carpeta: {dir}",
+  "SHX yükle…": "Cargar SHX…",
+  "SHX klasörü seç…": "Elegir carpeta SHX…",
+  "Klasörü bırak": "Olvidar carpeta",
+  "Klasör seçilemedi: {msg}": "No se ha podido elegir la carpeta: {msg}",
+  "Yazı tipi eşlemesi uygulandı": "Asignación de tipos de letra aplicada",
+  "SHX bulundu": "SHX encontrado",
+  "eşleme": "asignación",
+  "SHX bulunamadı": "SHX no encontrado",
+  "Autodesk SHX dosyaları programla gelmez: yüklediğiniz SHX dosyası (EKSIKFONT / SHXYUKLE) yoksa SHX stilleri yerleşik tek çizgili yazı tipiyle çizilir (VCSHXDRAW 0: eski TrueType yaklaşımı). ": "Los archivos SHX de Autodesk no se distribuyen con el programa: si no carga el archivo SHX (MISSINGFONTS / SHXLOAD), los estilos SHX se dibujan con el tipo de letra integrado de un solo trazo (VCSHXDRAW 0: antigua aproximación TrueType). ",
+  "SHX yazı tipi klasörü": "Carpeta de tipos de letra SHX"
+}

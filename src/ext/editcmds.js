@@ -1,0 +1,14 @@
+// Ü3.4 — Düzenleme komutları: BREAKATPOINT, BLEND, BURST. Araçlar: src/commands/ (modify.js, blend.js, explode.js)
+// Belge: docs/features/duzenleme-secenekleri.md
+import { registerCommand, registerTool, registerAction } from '../ext-api.js';
+import { breakTool } from '../commands/modify.js';
+import { blendTool } from '../commands/blend.js';
+import { explodeCommand } from '../commands/explode.js';
+import { endCommand } from '../selection.js';
+
+registerCommand(['BREAKATPOINT', 'NOKTADANKOPAR'], 'breakatpoint');
+registerTool('breakatpoint', (ed) => breakTool(ed, true));
+registerCommand(['BLEND', 'GECISEGRISI'], 'blend');
+registerTool('blend', (ed) => blendTool(ed));
+registerCommand(['BURST', 'YAZIYAPARCALA'], 'burst');
+registerAction('burst', (ed) => { const ids = [...ed.sel]; endCommand(ed); explodeCommand(ed, ids, { burst: true }); }, { needsSel: true });

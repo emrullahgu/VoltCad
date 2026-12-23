@@ -8,6 +8,7 @@
 //   method  süren alt istem {k: 'rect'|'fence'|'wpoly'|'cpoly'|'group'|'multiple', pts, spec, force, shift}
 //   outer   aracın seçim isteminden önceki seçim (istem bitince geri gelir)
 // Pencerenin karşı köşe isteminde Çit/PÇokgen/KÇokgen komut yokken de yazılabilir: o zaman oturum 'idle' anahtarlıdır.
+import { pickPx } from './options/sysvars.js'; // Ü5.5: PICKBOX
 import { t } from './i18n.js';
 import { makeSpec, matchKeyword, specOptions, activeSpec, kwLabel } from './prompt.js';
 import { groupsOf, gkey } from './groups.js';
@@ -127,10 +128,12 @@ export const sayPreselected = (ed) => ed.app.selectionMessage?.(foundText({ n: e
 export function track(ed, ids, picked = ids) {
   const ss = session(ed);
   if (!ss || ss.key === 'idle') return () => {};
-  const before = new Set(ed.sel);
+  const before = new Set(ed.sel), win = new Map(ed.pickWindow?.doc === ed.doc ? ed.pickWindow.boxes : []);
   return () => {
     const added = [...ed.sel].filter((id) => !before.has(id)), removed = [...before].filter((id) => !ed.sel.has(id));
-    if (added.length || removed.length) ss.hist.push({ added, removed });
+    // Ü3.4: zaten seçili nesneyi yeniden kesen pencere de bir adımdır (ESNET pencereleri birikir)
+    const now = ed.pickWindow?.doc === ed.doc ? ed.pickWindow.boxes : new Map(), areas = [...new Set([...ids, ...removed])].filter((id) => now.get(id) !== win.get(id)).map((id) => [id, win.get(id)]);
+    if (added.length || removed.length || areas.length) ss.hist.push({ added, removed, areas });
     const taking = !added.length && (removed.length > 0 || ss.mode === 'remove');
     const dup = taking ? 0 : ids.filter((id) => before.has(id) && ed.sel.has(id)).length;
     let groups = 0;
@@ -152,7 +155,7 @@ export function applyIds(ed, ids) {
 const editable = (doc, id) => { const it = doc.items.get(id); return !!it && doc.isVisible(it) && !doc.isLocked(it); };
 export function savePrevious(ed, ids) { const a = [...(ids || [])]; if (a.length) ed.prevSel = { doc: ed.doc, ids: a }; }
 /** Önceki seçim kümesi (aynı uzayda, hâlâ var olanlar) */
-export const previousIds = (ed) => (ed.prevSel?.doc === ed.doc ? ed.prevSel.ids.filter((id) => ed.doc.items.has(id)) : []);
+export const previousIds = (ed) => (ed.prevSel?.doc === ed.doc ? ed.prevSel.ids.filter((id) => editable(ed.doc, id)) : []);
 /** Kimlikler artan sırayla verilir ve geri al/yinele'de korunur: en büyük kimlik en yeni nesnedir (doc.order çizim sırasıdır, DRAWORDER değiştirir) */
 export const byCreation = (doc) => [...doc.items.keys()].sort((a, b) => a - b);
 /** En son oluşturulan görünür nesne. locked: kilitli katmandakiler de sayılır (ssget "L") */
@@ -208,7 +211,7 @@ function finishMethod(ed) {
   if (POLY[m.k] && m.k !== 'fence' && m.pts.length > 3 && selfCrosses(m.pts, m.pts[0], true)) { say(ed, t('Geçersiz nokta: çokgen kenarları kesişemez.'), true); return; }
   dropMethod(ed);
   if (m.k === 'multiple' && m.pts.length) {
-    const ids = [...new Set(m.pts.flatMap(([x, y]) => SEL.pickCandidates(ed, x, y, ed.tol(6)).slice(0, 1)))];
+    const ids = [...new Set(m.pts.flatMap(([x, y]) => SEL.pickCandidates(ed, x, y, ed.tol(pickPx())).slice(0, 1)))];
     say(ed, t('{n} nokta seçildi, {found} nesne bulundu', { n: m.pts.length, found: ids.length }));
     if (ids.length) SEL.commitPick(ed, ids);
   } else if (POLY[m.k] && m.pts.length > 1) SEL.applyPoly(ed, m.pts, POLY[m.k], m.shift);
@@ -305,6 +308,7 @@ function keyword(ed, ss, id) {
       if (!h) { say(ed, t('Geri alınacak seçim yok.'), true); break; }
       for (const x of h.added) ed.sel.delete(x);
       for (const x of h.removed) if (ed.doc.items.has(x)) ed.sel.add(x);
+      SEL.restoreAreas(ed, h.areas);
       ed.selectionChanged();
       break;
     }

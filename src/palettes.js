@@ -12,14 +12,14 @@ import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { mul, translate, rotate, scale, apply, tess, newTessPass, primsBBox } from './geometry.js';
 import { LINYE_LAYER } from './electrical.js';
 import { CAD_SANS } from './fontstack.js';
-import { t } from './i18n.js';
+import { t, N_ } from './i18n.js';
 import { SHORTCUTS as DOCK_SHORTCUTS } from './ui/dock/model.js';
 
 export const PALETTE_FORMAT = 'voltcad-palettes';
 export const PALETTE_VERSION = 1;
 export const STORAGE_KEYS = { palettes: 'voltcad.palettes', shortcuts: 'voltcad.shortcuts' };
 export const LIMITS = { palettes: 50, items: 300, label: 60, name: 60, macro: 20000, blockJson: 1_000_000, deps: 200, shortcuts: 200 };
-export const ITEM_KINDS = { macro: t('Komut / makro'), symbol: t('Sembol'), block: t('Blok'), preset: t('Katman / renk') };
+export const ITEM_KINDS = { macro: t('Komut / makro'), symbol: t('Sembol'), block: t('Blok'), preset: t('Katman / renk'), hatch: t('Tarama') };
 
 /** Sembol kategorisi katmanlarının renkleri (editor.js sembol aracıyla aynı uygulama kabulü) + linye katmanı (main.js) */
 export const LAYER_COLORS = { 'E-PRIZ': '#ff7f00', 'E-AYDINLATMA': '#ffff00', 'E-PANO': '#ff00ff', 'E-ZAYIF-AKIM': '#00ffff', 'E-TEK-HAT': '#ffffff', 'E-TOPRAKLAMA': '#00ff00', [LINYE_LAYER]: '#ff5050' };
@@ -260,6 +260,42 @@ export function blockPreviewSvg(payload, size = 40) {
 }
 
 // ---------------------------------------------------------------- öğe / palet doğrulama
+/** Araç özellikleri (AutoCAD "tool properties"): yalnız verilmişse yazılır, yoksa komut geçerli katman / renkle çizer */
+function ownProps(it) {
+  const o = {};
+  if (typeof it.layer === 'string' && layerNameOk(it.layer)) o.layer = it.layer;
+  if (it.color != null && it.color !== '') { const c = aci(it.color, -1); if (c >= 0) o.color = c; }
+  return o;
+}
+/** Seçili nesneden araç (AutoCAD: nesneyi palete sürüklemek): INSERT → blok, HATCH → tarama, ötekiler → çizim komutu + katman + renk */
+const DRAW_CMD = { LINE: 'LINE', LWPOLYLINE: 'PLINE', POLYLINE: 'PLINE', CIRCLE: 'CIRCLE', ARC: 'ARC', ELLIPSE: 'ELLIPSE', SPLINE: 'SPLINE', POINT: 'POINT', XLINE: 'XLINE', RAY: 'RAY', TEXT: 'TEXT', MTEXT: 'MTEXT', DIMENSION: 'DIMLINEAR', LEADER: 'QLEADER', MULTILEADER: 'MLEADER', MLEADER: 'MLEADER' };
+export const DRAW_LABEL = { LINE: N_('Çizgi'), PLINE: N_('Polyline'), CIRCLE: N_('Daire'), ARC: N_('Yay'), ELLIPSE: N_('Elips'), SPLINE: N_('Spline'), POINT: N_('Nokta'), XLINE: N_('Sonsuz çizgi'), RAY: N_('Işın'), TEXT: N_('Yazı'), MTEXT: N_('Paragraf yazı'), DIMLINEAR: N_('Doğrusal ölçü'), QLEADER: N_('Kılavuz'), MLEADER: N_('Çoklu kılavuz') };
+export function toolFromEntity(doc, e, { ucsAngle = 0 } = {}) {
+  if (!e) return null;
+  const color = Number.isInteger(e.colorIndex) ? e.colorIndex : 256;
+  if (e.type === 'INSERT') {
+    if (!doc.blocks.has(e.name) || e.name.startsWith('*')) return null;
+    return sanitizeItem({ kind: 'block', label: e.name, block: serializeBlock(doc, e.name), scale: Math.abs(e.xScale ?? 1) || 1, rotation: +((((e.rotation || 0) - ucsAngle) * 180 / Math.PI) % 360).toFixed(4), layer: e.layer });
+  }
+  if (e.type === 'HATCH') return sanitizeItem({ kind: 'hatch', pattern: e.solidFill || e.patternName === 'SOLID' ? 'SOLID' : e.patternName, scale: +e.patternScale > 0 ? +e.patternScale : 1, angle: +(((+e.patternAngle || 0) * 180) / Math.PI).toFixed(4), layer: e.layer, color });
+  const cmd = DRAW_CMD[e.type];
+  return cmd ? sanitizeItem({ kind: 'macro', label: `${t(DRAW_LABEL[cmd])} · ${e.layer}`, macro: cmd, layer: e.layer, color }) : null;
+}
+/** Öğeyi listede başka öğenin önüne taşır (sürükleyerek sıralama); before null: sona */
+export function reorderItem(items, id, before) {
+  const it = items.find((x) => x.id === id);
+  if (!it || id === before) return items.slice();
+  const out = items.filter((x) => x !== it), i = before == null ? -1 : out.findIndex((x) => x.id === before);
+  out.splice(i < 0 ? out.length : i, 0, it);
+  return out;
+}
+/** Palet grupları (AutoCAD "palette groups"): [{group: '' | ad, palettes}]; gruplanmamışlar önce */
+export function groupPalettes(palettes) {
+  const m = new Map([['', []]]);
+  for (const p of palettes) { const g = p.group || ''; if (!m.has(g)) m.set(g, []); m.get(g).push(p); }
+  return [...m].map(([group, l]) => ({ group, palettes: l })).filter((g) => g.palettes.length);
+}
+
 /** Tek öğeyi doğrular ve temizler; geçersizse null (uyarı warn ile bildirilir) */
 export function sanitizeItem(it, warn = () => {}) {
   if (!it || typeof it !== 'object') { warn(t('geçersiz öğe atlandı')); return null; }
@@ -268,7 +304,7 @@ export function sanitizeItem(it, warn = () => {}) {
     case 'macro': {
       const macro = str(it.macro, LIMITS.macro).replace(/\r\n?/g, '\n');
       if (!macro.trim()) { warn(t('boş makro atlandı ({label})', { label: base.label || t('adsız') })); return null; }
-      return { ...base, label: base.label || oneLine(macro.split('\n').find((l) => l.trim()) || 'Makro', LIMITS.label), macro };
+      return { ...base, label: base.label || oneLine(macro.split('\n').find((l) => l.trim()) || 'Makro', LIMITS.label), macro, ...ownProps(it) };
     }
     case 'symbol': {
       const symbol = oneLine(it.symbol, 80).toUpperCase();
@@ -281,6 +317,12 @@ export function sanitizeItem(it, warn = () => {}) {
       const sc = num(it.scale, 1);
       const layer = typeof it.layer === 'string' && layerNameOk(it.layer) ? it.layer : '';
       return { ...base, label: base.label || block.name, block, scale: sc > 0 ? sc : 1, rotation: num(it.rotation, 0), layer };
+    }
+    case 'hatch': { // Ü5.3: desen, ölçek, açı (°); katman / renk boşsa geçerli ayarlar
+      const pattern = oneLine(it.pattern, 80).toUpperCase();
+      if (!pattern) { warn(t('desensiz tarama öğesi atlandı')); return null; }
+      const sc = num(it.scale, 1);
+      return { ...base, label: base.label || pattern, pattern, scale: sc > 0 ? sc : 1, angle: num(it.angle, 0), ...ownProps(it) };
     }
     case 'preset': {
       const layer = typeof it.layer === 'string' ? it.layer.trim() : '';
@@ -295,7 +337,7 @@ export function sanitizePalette(p, warn = () => {}) {
   if (!p || typeof p !== 'object') { warn(t('geçersiz palet atlandı')); return null; }
   const items = (Array.isArray(p.items) ? p.items : []);
   if (items.length > LIMITS.items) warn(t('"{name}": {n} öğe sınır nedeniyle atlandı', { name: p.name, n: items.length - LIMITS.items }));
-  return { id: typeof p.id === 'string' && ID_RE.test(p.id) ? p.id : newId('p'), name: oneLine(p.name, LIMITS.name) || 'Palet', items: items.slice(0, LIMITS.items).map((x) => sanitizeItem(x, warn)).filter(Boolean) };
+  return { id: typeof p.id === 'string' && ID_RE.test(p.id) ? p.id : newId('p'), name: oneLine(p.name, LIMITS.name) || 'Palet', ...(oneLine(p.group, LIMITS.name) ? { group: oneLine(p.group, LIMITS.name) } : {}), items: items.slice(0, LIMITS.items).map((x) => sanitizeItem(x, warn)).filter(Boolean) };
 }
 
 /** Kimlik çakışmalarını giderir (palet ve öğe kimlikleri tüm depoda benzersiz); idMap: değişen öğe kimlikleri {eski: yeni} */
@@ -538,7 +580,7 @@ export function describeMacro(text) {
  * (e.key.toLowerCase()) denetlediğinden Ctrl+Shift+O/P/Y/F da aynı işi yapar; bunlar da ayrılmıştır.
  * Palet kısayolları src/ui/dock/model.js SHORTCUTS'tan gelir; Alt+rakam yalnız tarayıcıda ayrılmıştır (masaüstünde serbest).
  */
-const DOCK_KEYS = { clean: t('Temiz ekran'), props: t('Özellikler'), symbols: t('Semboller ve bloklar'), 'x-palettes': t('Araç paletleri'), 'x-quickcalc': t('Hızlı hesap'), cmd: t('Komut satırı') };
+const DOCK_KEYS = { clean: t('Temiz ekran'), props: t('Özellikler'), 'x-dc': t('Tasarım Merkezi'), 'x-palettes': t('Araç paletleri'), 'x-quickcalc': t('Hızlı hesap'), cmd: t('Komut satırı') };
 export function dockShortcuts(web) {
   const e = Object.entries(DOCK_SHORTCUTS);
   return Object.fromEntries([['Ctrl+Shift+H', t('Tüm paletleri gizle')], ...e.map(([d, a]) => ['Ctrl+' + d, DOCK_KEYS[a]]), ...(web ? e.map(([d, a]) => ['Alt+' + d, DOCK_KEYS[a]]) : [])]);

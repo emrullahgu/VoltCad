@@ -1,0 +1,17 @@
+{
+  "Seçime ekleme: 0 yeni seçim eskisinin yerine geçer (Shift ekler/çıkarır), 1 ve 2 seçim eklenir (Shift çıkarır)": "Adição à seleção: 0 uma nova seleção substitui a anterior (Shift adiciona/remove), 1 e 2 as seleções são adicionadas (Shift remove)",
+  "Önce seç, sonra komut (0 kapalı: komut nesneleri yeniden sorar, 1 açık)": "Selecionar primeiro, comando depois (0 desativado: o comando pede os objetos novamente, 1 ativado)",
+  "Örtük pencere (bit maskesi): 1 boş alana tıklayınca pencere, 2 nesne üzerinden sürükleyince de pencere, 4 kement": "Janela implícita (máscara de bits): 1 janela ao clicar em uma área vazia, 2 janela também ao arrastar a partir de um objeto, 4 laço",
+  "Seçim penceresi çizimi: 0 iki tık, 1 basılı sürükleme, 2 ikisi": "Desenho da janela de seleção: 0 dois cliques, 1 pressionar e arrastar, 2 ambos",
+  "İmleç altındaki nesneyi vurgula (bit maskesi): 1 komut yokken, 2 nesne seçimi istenirken": "Destacar o objeto sob o cursor (máscara de bits): 1 sem comando ativo, 2 quando um comando pede a seleção de objetos",
+  "Seçim döngüsü: 0 kapalı, 1 aynı yere yeniden tıklama, 2 liste kutusu; eksi değer geçici kapalı (Ctrl+W)": "Ciclo de seleção: 0 desativado, 1 clicar novamente no mesmo local, 2 caixa de lista; um valor negativo desativa temporariamente (Ctrl+W)",
+  "Seçim penceresinin içini renklendir (0 kapalı, 1 açık)": "Colorir o interior da janela de seleção (0 desativado, 1 ativado)",
+  "Seçim penceresi dolgu opaklığı (0–100)": "Opacidade do preenchimento da janela de seleção (0–100)",
+  "Pencere seçimi (soldan sağa) rengi, ACI": "Cor da seleção por janela (da esquerda para a direita), ACI",
+  "Kesişen seçim (sağdan sola) rengi, ACI": "Cor da seleção por cruzamento (da direita para a esquerda), ACI",
+  "Seçim döngüsü": "Ciclo de seleção",
+  "Seçim döngüsü açık": "Ciclo de seleção ativado",
+  "Seçim döngüsü kapalı": "Ciclo de seleção desativado",
+  "Seçim döngüsü (Ctrl+W): üst üste nesnelerde seçim listesi; Shift+Boşluk ile de gezilir": "Ciclo de seleção (Ctrl+W): lista de seleção para objetos sobrepostos; Shift+Espaço também alterna",
+  "DÖNGÜ": "CICLO"
+}

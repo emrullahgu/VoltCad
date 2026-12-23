@@ -13,8 +13,9 @@ import { N_ } from '../i18n.js';
  *  - mleaderNative: false → R2000 MULTILEADER bilmez: LEADER + MTEXT (u2-1-ole-fix)
  *  - patch: false → kaynak yaması yok: yama çıktısı kaynağın yeni sürüm kayıtlarını (MLINE, REGION, MULTILEADER, ARC_DIMENSION…) aynen
  *    taşır, R2000 yazıcıları bunları atlar ya da bozar; tam yeniden yazım onları R2000'in bildiği türlere çevirir (u2-3-dxf-yama)
+ *  - proxyBlock: true → R2000 yazıcıları proxy / özel sınıflı varlığı yazamaz: kayıtlı grafiği anonim blok + INSERT olur (Ü2.7)
  */
-export const DWG_DXF_OPTS = Object.freeze({ mleaderNative: false, patch: false, dwg: true });
+export const DWG_DXF_OPTS = Object.freeze({ mleaderNative: false, patch: false, dwg: true, proxyBlock: true });
 
 export const DWG_VERSION_LABEL = 'R2000 (AC1015)';
 /** LibreDWG hata kodlarında "kritik" eşiği (DWG_ERR_CRITICAL = 128) */

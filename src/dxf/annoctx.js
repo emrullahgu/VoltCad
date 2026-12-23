@@ -175,5 +175,9 @@ export function contextsKept(e, doc) {
   if (!root || dictPairs(root).some((x) => up(x[0]) !== 'ACDBCONTEXTDATAMANAGER')) return false;
   try { return !!rebuildContexts(e, doc, { scaleH: () => '1', newH: () => '1' }); } catch { return false; }
 }
+/** Bağlam verisi var ama artık geçersiz mi (yazılamaz) */
+export function contextsLost(e, doc) {
+  try { return rebuildContexts(e, doc, { scaleH: () => '1', newH: () => '1' }) === null; } catch { return true; }
+}
 /** Ek açıklaması VoltCAD'de kaldırılmış nesne (AcadAnnotative XDATA'sı da yazılmaz) */
 export const annoRemoved = (e) => !!(e?._pass?.ann && annoKind(e) && !e._anno);
