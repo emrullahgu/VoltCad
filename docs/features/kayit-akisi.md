@@ -40,7 +40,7 @@ NEW (masaüstünde Ctrl+N), OPEN, CLOSE, son dosyalar ve pencere kapatma üç se
 | -SAVEAS, -OPEN | `-FARKLIKAYDET`, `-DOSYAAÇ` | Komut satırı biçimi; `FILEDIA` = 0 iken SAVEAS ve OPEN bunları çalıştırır. `~` pencereyi açar |
 | RECENTFILES | `SONDOSYALAR` | Son dosyalar; listeden çıkarma ve temizleme |
 
-LISP / betik: `(command "SAVEAS" "2004" "C:/is/pano.dxf")`. Biçim `2004`, `R12` ya da `VCAD`; yazma izni sorulur.
+LISP / betik: `(command "SAVEAS" "2004" "C:/is/pano.dxf")`. Biçim `2004`, `R12` ya da `VCAD`; yazma izni sorulur. Betikten QSAVE bilgi pencerelerini atlar, ama açılan DXF'in sürümü ya da içeriği değişecekse yine sorar.
 
 ## Sistem değişkenleri
 | Ad | Varsayılan | Anlamı |

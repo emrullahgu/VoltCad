@@ -76,10 +76,10 @@ export function createSaver(d) {
 
   /** Yazmadan önce gereken soru: 'go' | 'saveAs' | null (vazgeç) */
   async function ask(m, g, direct, quiet) {
-    if (quiet) return 'go';
-    const dwg = g.dwg && !S.noticed && Number(d.getSysvar('DWGSAVENOTICE', 1)) === 1;
+    // Betik kaydı (quiet) bilgi pencerelerini atlar; açılan DXF'in sürümü / içeriği değişecekse üzerine yazma sorusu yine sorulur
+    const dwg = !quiet && g.dwg && !S.noticed && Number(d.getSysvar('DWGSAVENOTICE', 1)) === 1;
     const own = direct && g.kind === 'own' && !S.ownOk && (!m.patched || (app.version && acName(app.version) !== acName(m.ver)) || m.lost.length > 0 || m.changed.length > 0 || Number(d.getSysvar('ISAVEBAK', 1)) === 0);
-    const loss = m.lost.length > 0 && !S.lossOk.has(m.id);
+    const loss = !quiet && m.lost.length > 0 && !S.lossOk.has(m.id);
     if (!dwg && !own && !loss) return 'go';
     const never = dwg ? h('input', { type: 'checkbox' }) : null;
     const body = [];

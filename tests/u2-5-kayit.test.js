@@ -156,6 +156,7 @@ test('açılan DXF: kaynak yamasıyla aynı sürüm ve kayıpsızsa aynı dosyay
   B.app.version = 'AC1009'; B.draw();
   assert.equal(await B.saver.save(), false);
   assert.match(B.dialogs[0], /üzerine DXF 2004 biçiminde yazılacak \(dosyanın şimdiki sürümü: R12\)/); assert.equal(B.disk['C:/r.dxf'], 'ESKI');
+  assert.equal(await B.saver.save({ quiet: true }), false, 'betikten QSAVE de sormadan sürüm değiştirmez'); assert.equal(B.disk['C:/r.dxf'], 'ESKI');
 });
 
 test('başarısız kayıt: çizim "değişti" kalır, başka ad önerilir; .dwg adına DXF yazılmaz', async () => {
