@@ -470,7 +470,7 @@ test('blok özellikleri (yama, R2007+): 70/280/281 grupları yoksa ACAD XDATA de
 
 test('sayfa ayarı (yama): PLOTSETTINGS\'te eksik gruplar ilk XDATA\'dan önce eklenir, XDATA değişikliği onları silmez', () => {
   const src = writeDxf2004(pageDoc({ named: { N: { ...defaultPageSetup(), model: true } }, current: {} }))
-    .replace(/(\r\nPLOTSETTINGS\r\n[\s\S]*?)\r\n 78\r\n300/, '$1');
+    .replace(/(\r\n  0\r\nPLOTSETTINGS\r\n[\s\S]*?)\r\n 78\r\n300/, '$1');
   assert.equal(val(namedRec(src, 'N'), 78), undefined);
   const o = open(src);
   Object.assign(o._pageSetups.named.N, { dpi: 600, frame: false });
