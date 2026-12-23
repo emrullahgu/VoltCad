@@ -55,8 +55,8 @@ test('.vcad: pano projesi değişince çizim kaydedilmemiş sayılır; sekme de�
 
 test('kaynak bağları: pano kaydı, .vcad kaydı ve içe aktarma sekme yöneticisine bağlı', () => {
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  assert.match(main, /const savePanel = [^\n]*projectChanged/); assert.match(main, /saved\?\.\(\{ native: true \}\)/);
-  assert.match(main, /: holdTabs\(work\)/); assert.match(main, /confirmDiscard: \(\) => confirmDiscard\(\)/);
+  assert.match(main, /const savePanel = [^\n]*projectChanged/); assert.match(main, /saved: \(o\) => EXT\.fileTabs\?\.saved\?\.\(o\)/); assert.match(readFileSync(new URL('../src/savedrawing.js', import.meta.url), 'utf8'), /d\.saved\?\.\(\{ native: id === 'vcad', edited \}\)/);
+  assert.match(main, /: holdTabs\(work\)/); assert.match(main, /confirmDiscard: \(p\) => confirmDiscard\(p\)/);
 });
 
 test('IFC: işçi çalışırken başka çizime geçildiyse model öbür çizime ya da yanlış birimle yazılmaz', async () => {

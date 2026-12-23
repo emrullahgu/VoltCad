@@ -349,6 +349,21 @@ test('kaydedilmemiş değişiklik sorusu: Kaydet / kaydetmeden / İptal; Kaydet 
   assert.deepEqual(P.closePrompt('darwin').buttons, ['Kaydet', 'Kaydetmeden kapat', 'İptal']);
 });
 
+test('Ü5.9 birden çok kaydedilmemiş çizim: soru oluşturucuda çizim çizim sorulur; yanıt gelmezse işletim sistemi penceresi açılır', async () => {
+  const M = loadMain(tmpDir());
+  await M.ready();
+  const w = M.windows[0], asks = () => w.sent.filter((x) => x.ch === 'file-event' && x.payload.kind === 'save-close' && x.payload.ask === true).length;
+  M.ons['set-state']({}, { dirty: true, ask: true });
+  const e1 = ev(); w.events.close(e1);
+  assert.equal(e1.prevented, true); assert.equal(asks(), 1); assert.equal(M.ctl.prompts.length, 0);
+  M.ctl.promptAnswer = 2;
+  const e2 = ev(); w.events.close(e2); // oluşturucu yanıt vermedi (kilitli olabilir): kullanıcı pencereyi yine kapatabilmeli
+  assert.equal(M.ctl.prompts.length, 1); assert.equal(asks(), 1);
+  M.ons['set-state']({}, { dirty: true, ask: true }); w.events.close(ev()); assert.equal(asks(), 2, 'vazgeçildikten sonra yeniden sorulur');
+  M.ons['set-state']({}, { dirty: false, ask: false });
+  const e4 = ev(); w.events.close(e4); assert.equal(e4.prevented, false);
+});
+
 test('pinUserData: ad değişse de varsayılan kullanıcı klasörü aynı kalır; --user-data-dir klasörüne dokunulmaz', () => {
   const mk = (name, userData) => { const set = []; return { set, getName: () => name, getPath: (k) => (k === 'appData' ? path.join('u', 'Roaming') : userData), setPath: (k, v) => set.push([k, v]) }; };
   const a = mk('VoltCad 2026', path.join('u', 'Roaming', 'VoltCad 2026'));

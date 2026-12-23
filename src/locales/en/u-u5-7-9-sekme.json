@@ -3,7 +3,10 @@
   "Çizim sekmesinin üzerinde beklerken önizleme göster (1 açık)": "Show a preview when hovering over a drawing tab (1 on)",
   "Açılışta son oturumdaki çizimleri kendiliğinden aç (1 açık)": "Reopen the drawings of the last session automatically at startup (1 on)",
   "Bu ortamda çizim sekmeleri yok.": "Drawing tabs are not available here.",
-  "{n} çizim kaydedildi": { "one": "{n} drawing saved", "other": "{n} drawings saved" },
+  "{n} çizim kaydedildi": {
+    "one": "{n} drawing saved",
+    "other": "{n} drawings saved"
+  },
   "Kaydedilmemiş çizim yok": "No unsaved drawings",
   "Tüm çizimleri kaydet — SAVEALL": "Save all drawings — SAVEALL",
   "Diğer çizimleri kapat — CLOSEALLOTHER": "Close other drawings — CLOSEALLOTHER",
@@ -20,8 +23,6 @@
   "Çizim sekmeleri": "Drawing tabs",
   "Açık çizimler": "Open drawings",
   "Henüz kaydedilmedi": "Not saved yet",
-  "Değişiklikler kaydedilsin mi?": "Save changes?",
-  "{name} çiziminde kaydedilmemiş değişiklikler var.": "{name} has unsaved changes.",
   "Açık çizimler belleğin büyük bölümünü kullanıyor. Kaydedip kullanmadığınız çizimleri kapatın.": "Open drawings are using most of the available memory. Save, then close the drawings you are not using.",
   "Açık çizimlerde çok sayıda nesne var; uygulama yavaşlayabilir. Kullanmadığınız çizimleri kapatın.": "The open drawings contain a very large number of objects and the app may slow down. Close the drawings you are not using.",
   "Çok sayıda çizim açık. Kullanmadığınız çizimleri kapatmak belleği boşaltır.": "Many drawings are open. Closing the ones you are not using frees memory.",
@@ -36,7 +37,10 @@
   "Sonra sor": "Ask later",
   "Son oturumdan açılacak çizim yok.": "There are no drawings to open from the last session.",
   "Bulunamayan ya da izin verilmeyen çizimler: {list}": "Drawings not found or not permitted: {list}",
-  "Son oturumdaki {n} çizimi aç": { "one": "Open {n} drawing from the last session", "other": "Open {n} drawings from the last session" },
+  "Son oturumdaki {n} çizimi aç": {
+    "one": "Open {n} drawing from the last session",
+    "other": "Open {n} drawings from the last session"
+  },
   "Dosya diskte değişmiş": "The file has changed on disk",
   "Açılan dosyanın üzerine kaydet": "Save over the opened file",
   "{name} siz açtıktan sonra başka bir program ya da kullanıcı tarafından değiştirilmiş. Üzerine kaydederseniz o değişiklikler kaybolur.": "{name} was changed by another program or user after you opened it. Saving over it discards those changes.",
@@ -46,5 +50,14 @@
   "Pano projesi DXF dosyasına yazılmaz. Kaybolmaması için çizimi .vcad olarak kaydedin.": "The panel project is not written to DXF. Save the drawing as .vcad so it is not lost.",
   "Başka çizime geçildi; bulut işlemi durduruldu.": "Another drawing became active; the cloud operation was stopped.",
   "Çizim şu an arka plandaki sekmede; kaydedilmedi işareti kalır.": "The drawing is now in a background tab; it stays marked as unsaved.",
-  "Başka çizime geçildi; içe aktarma durduruldu.": "Another drawing became active; the import was stopped."
+  "Başka çizime geçildi; içe aktarma durduruldu.": "Another drawing became active; the import was stopped.",
+  "{name} başka bir sekmede açık; farklı bir ad seçin.": "{name} is open in another tab; choose a different name.",
+  "Tüm çizimleri kaydet": "Save all drawings",
+  "Sonraki çizim": "Next drawing",
+  "Önceki çizim": "Previous drawing",
+  "Diğer çizimleri kapat": "Close other drawings",
+  "Tüm çizimleri kapat": "Close all drawings",
+  "Son oturumdaki çizimleri aç": "Reopen last session",
+  "Sekme çubuğunu göster": "Show tab bar",
+  "Sekme çubuğunu gizle": "Hide tab bar"
 }

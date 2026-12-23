@@ -15,6 +15,8 @@
 
 Kaydet düğmesinin ipucu hedef dosyayı ve biçimi gösterir. Kayıttan sonra ileti şunları söyler: tam yol, gerçek biçim (sürüm yazılan içerikten okunur), özgün DWG'nin değişmediği ve yazılamayan nesneler. Çizim bundan sonra kaydedilen dosyadır: başlık ve `DWGNAME` ona göre değişir.
 
+Çizim sekmeleri ([dosya-sekmeleri](dosya-sekmeleri.md)) açıkken bağlı dosya, biçim, kabul edilen kayıplar, "yeni çizim" işareti ve diskteki içeriğin özeti her çizim için ayrı tutulur (`createSaver` içindeki `stateOf(doc)`). Kayıt sürerken sekme değişmez.
+
 ## Biçimler (Farklı kaydet, Ctrl+Shift+S, SAVE, SAVEAS)
 
 | Seçenek | Not |
@@ -28,7 +30,7 @@ Kaydet düğmesinin ipucu hedef dosyayı ve biçimi gösterir. Kayıttan sonra i
 Yalnız yazıcısı olan biçimler listelenir. .dwg adına DXF içeriği yazılmaz. Seçilen ad biçimin uzantısını taşımıyorsa çizim kaydedilmiş sayılmaz ve uyarı verilir.
 
 ## Kaydedilmemiş değişiklikler
-NEW (masaüstünde Ctrl+N), OPEN, CLOSE, son dosyalar ve pencere kapatma üç seçenek sunar: **Kaydet**, **Kaydetme**, **Vazgeç**. Kaydetmekten vazgeçilir ya da kayıt başarısız olursa çizim açık kalır. Diskte değişen dosya yeniden açılıyorsa üzerine yazma yerine "Farklı kaydet" sunulur. Tarayıcı sekmesi kapanırken yalnız tarayıcının kendi uyarısı gösterilebilir.
+CLOSE, CLOSEALL, QUIT ve pencere kapatma üç seçenek sunar: **Kaydet**, **Kaydetme**, **Vazgeç**. NEW, OPEN ve son dosyalar yeni sekme açtığı için sormaz; sekmesiz sürümde (web görüntüleyici) onlar da sorar. Kaydetmekten vazgeçilir ya da kayıt başarısız olursa çizim açık kalır. Diskte değişen dosya yeniden açılıyorsa üzerine yazma yerine "Farklı kaydet" sunulur. Tarayıcı sekmesi kapanırken yalnız tarayıcının kendi uyarısı gösterilebilir.
 
 Masaüstünde aynı dosyaya yazmadan önce diskteki içerik denetlenir: dosya açıldıktan ya da son kaydedildikten sonra başkası tarafından değiştirildiyse Vazgeç / Üzerine yaz / Farklı kaydet sorulur. Kayıt sürerken başka bir çizim açılırsa yazılan dosya önceki çizimindir; yeni çizim o dosyaya bağlanmaz. `doc.dirty` izlenir (`watchDirty`): eklenti yalnız `doc.dirty = true` yazsa da başlık işareti ve kapanış sorusu güncellenir.
 
@@ -36,9 +38,9 @@ Masaüstünde aynı dosyaya yazmadan önce diskteki içerik denetlenir: dosya a�
 | Komut | Takma ad | Ne yapar |
 |---|---|---|
 | EXPORT | `EXP`, `DIŞAAKTAR` | Kopya yazar (DXF, .vcad, DWG R2000, PDF, SVG, PNG ve eklenti biçimleri). Açık çizimin adı ve kayıt durumu değişmez |
-| SAVEALL | `TÜMÜNÜKAYDET` | Değişen çizimi kaydeder (tek belge) |
+| SAVEALL | `TÜMÜNÜKAYDET` | Bütün sekmelerdeki değişen çizimleri sırayla kaydeder; birinde vazgeçilirse o çizimde durur |
 | QNEW | `HIZLIYENİ` | NEW ile aynı |
-| QUIT, EXIT | `ÇIKIŞ` | Pencereyi kapatır (değişiklik varsa sorar) |
+| QUIT, EXIT | `ÇIKIŞ` | Pencereyi kapatır (kaydedilmemiş her çizim için sorar) |
 | -SAVEAS, -OPEN | `-FARKLIKAYDET`, `-DOSYAAÇ` | Komut satırı biçimi; `FILEDIA` = 0 iken SAVEAS ve OPEN bunları çalıştırır. `~` pencereyi açar |
 | RECENTFILES | `SONDOSYALAR` | Son dosyalar; listeden çıkarma ve temizleme |
 

@@ -13,6 +13,9 @@ kilidi, kurtarma kaydı ve pano / hesap projesi ayrıdır.
 | Kapat | Ctrl+F4, orta tık, × | Alt+W, orta tık, × |
 
 - Kaydedilmemiş çizimin adının yanında * görünür. Kapatırken Kaydet / Kaydetme / Vazgeç sorulur.
+- Uygulama kapanırken birden çok (ya da görünmeyen) kaydedilmemiş çizim varsa her biri sekmesi öne getirilerek ayrı sorulur;
+  tek ve görünen çizimde işletim sisteminin penceresi yeter. Vazgeç, hiçbir şeyi kapatmaz.
+- Menüler: Dosya > Tüm çizimleri kaydet; Pencere > Çizim sekmeleri.
 - Sağ tık menüsü: kaydet, tümünü kaydet, kapat, diğerlerini / tümünü kapat, tam dosya yolunu kopyala, sola / sağa taşı.
 - Sekmeler sürüklenerek sıralanır. Üzerinde beklenince önizleme ve tam yol çıkar.
 - Klavye: çubukta oklar, Home / End, Enter, Delete, Shift+F10.
@@ -38,7 +41,8 @@ Değişkenler: `FILETABSTATE` (salt okunur), `FILETABPREVIEW` (0/1), `TABRESTORE
 | `src/tabs/session.js` | Kurtarma kayıtlarının anahtarları, pencere kilidi, son oturum listesi |
 | `src/tabs/projects.js` | DWG / DXF başına pano projesi (bu cihazda, en çok 60 dosya) |
 | `src/ext/filetabs.js` | Çubuk, komutlar, pencereler |
-| `tests/u5-sekme.test.js` | Testler |
+| `src/savedrawing.js` | Kayıt akışı; bağlı dosya, biçim ve disk özeti belge başına ([kayit-akisi](kayit-akisi.md)) |
+| `tests/u5-sekme*.test.js` | Testler |
 
 ## Geçiş kuralları
 
@@ -48,6 +52,8 @@ Değişkenler: `FILETABSTATE` (salt okunur), `FILETABPREVIEW` (0/1), `TABRESTORE
   Açılışta yalnız sahipsiz kayıtlar tek pencerede listelenir; başka açık pencerenin kayıtları listelenmez.
 - Yeniden yükleme (REVERT, diskte değişen dosya) kaydedilmemiş değişiklik varsa sorar.
 - SAVEALL ve kapatırken kaydetme, arka plandayken diskte değişen dosyanın üzerine yazmaz; o çizim ve sorusu görünür kalır.
+- Bir çizim, başka sekmede açık olan dosyanın üzerine kaydedilmez.
+- Kapanışta "Kaydetme" denen çizim yeniden sorulmaz ve kurtarma kaydı silinir; pencere kapanmazsa ya da çizim değişirse yine sorulur.
 - `.vcad` çiziminde pano projesi değişince çizim kaydedilmemiş sayılır. Kapatırken ve SAVEALL'da `.vcad` olarak kaydedilir.
 - Bulut kaydı ve IFC içe aktarma, beklerken başka çizime geçildiyse o çizime dokunmadan durur.
 
