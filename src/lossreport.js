@@ -7,6 +7,8 @@ import { tess, I } from './geometry.js';
 import { registry as EXT } from './ext-api.js';
 import { passOptions, rawHasData, passUnmodified, satBody } from './dxfpass.js';
 import { imageWritable, invertedLoss } from './raster/dxfimage.js'; // Ü2.4
+import { customInfo } from './proxy/custom.js';
+import { proxyEntities } from './proxy/display.js';
 import { isOle, oleHasData, oleInfo } from './ole.js';
 
 const ACIS = new Set(['3DSOLID', 'REGION', 'BODY', 'SURFACE', 'EXTRUDEDSURFACE', 'LOFTEDSURFACE', 'REVOLVEDSURFACE', 'SWEPTSURFACE', 'PLANESURFACE', 'NURBSURFACE']);
@@ -66,7 +68,7 @@ export function openReport(doc) {
  * pass: DXFPASS (bilinmeyen veri yazılsın mı). mleaderNative: MLEADERDXF = 1.
  * keep: kaynak yamasında aynen yazılacak nesneler (Set; src/dxf/patchwriter.js patchUnchanged) — korunmuş sayılır.
  */
-export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = true, keep = null } = {}) {
+export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = true, keep = null, proxyBlock = false } = {}) {
   const r = { kept: {}, converted: {}, lost: {}, xdict: 0, xdata: 0, nod: 0 };
   for (const e of allEntities(doc)) {
     const t = e.type, p = e._pass;
@@ -78,12 +80,13 @@ export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = tr
     }
     if (isOle(e)) { (p?.raw ? pass && hasRaw(e) : oleHasData(e)) ? bump(r.kept, t) : bump(r.lost, t); continue; } // ham: dxfpass, değilse DWG verisi
     if (ACIS.has(t)) { pass && (hasRaw(e) || (p?.sat && satBody(t, p.sat))) ? bump(r.kept, t) : bump(r.lost, t); continue; }
+    if (p?.raw && (proxyBlock || p.vis) && customInfo(e)) { proxyEntities(e)?.length ? bump(r.converted, t) : bump(r.lost, t); continue; } // Ü2.7: DWG R2000 — grafiği anonim blok olur
     if (p?.raw) { // proxy, özel sınıf, TOLERANCE/SHAPE/SECTION/UNDERLAY…
       if (pass) { hasRaw(e) ? bump(r.kept, t) : bump(r.lost, t); continue; }
       // u2-1-ole-fix: DXFPASS = 0 → ham gövde yazılmaz, dxf2004.js varsayılan yolu (writeExploded) çizilebileni patlatarak yazar
       drawCount(e, doc).real ? bump(r.converted, t) : bump(r.lost, t); continue;
     }
-    if (t === 'ACAD_PROXY_ENTITY') { bump(r.lost, t); continue; } // DWG kaynağı: proxy verisi yazılamıyor (Ü2.7)
+    if (t === 'ACAD_PROXY_ENTITY') { bump(r.lost, t); continue; } // ham verisi olmayan proxy (okunamayan DWG kaydı)
     if (t === 'ACAD_TABLE') { tableDrawable(e) ? bump(r.converted, t) : bump(r.lost, t); continue; }
     if ((t === 'MULTILEADER' || t === 'MLEADER') && !(mleaderNative && e._ml && !e._xf)) { bump(r.converted, t); continue; }
     if (t === 'IMAGE' && imageWritable(e)) { bump(invertedLoss(e) ? r.converted : r.kept, t); continue; } // Ü2.4: ters kırpma R2010 öncesinde eşdeğer çokgen olur
@@ -91,6 +94,13 @@ export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = tr
     if (SAME.has(t) || t === 'VSOLID' || (t === 'MULTILEADER' || t === 'MLEADER')) continue;
     if (EXT.entityTess?.[t] || DRAWN.has(t)) { bump(r.converted, t); continue; }
     if (drawCount(e, doc).real) bump(r.converted, t); else bump(r.lost, t);
+  }
+  if (doc?.proxyLoss?.ent) r.lost.ACAD_PROXY_ENTITY = (r.lost.ACAD_PROXY_ENTITY || 0) + doc.proxyLoss.ent; // Ü2.7: DWG'den hiç okunamayanlar
+  if (doc?.proxyLoss?.obj) r.lost.ACAD_PROXY_OBJECT = doc.proxyLoss.obj;
+  if (proxyBlock) { // R2000 DWG: proxy nesneleri (sözlüklerdeki, varlığa bağlı) yazılmaz
+    const seen = new Set(), add = (objs) => { for (const [h, rec] of Object.entries(objs || {})) if (/^ACAD_PROXY_OBJECT$/i.test(String(rec?.[0]?.[1]).trim())) seen.add(h); };
+    add(doc?._passNod?.objs); for (const e of allEntities(doc)) { add(e._pass?.objs); add(e._pass?.own?.objs); }
+    if (seen.size) r.lost.ACAD_PROXY_OBJECT = (r.lost.ACAD_PROXY_OBJECT || 0) + seen.size;
   }
   if (pass && doc?._passNod?.keys) r.nod = Object.keys(doc._passNod.keys).length;
   return r;

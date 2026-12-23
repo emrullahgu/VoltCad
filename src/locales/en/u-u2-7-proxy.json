@@ -1,0 +1,31 @@
+{
+  "bilinmeyen uygulama": "unknown application",
+  "PROXYSHOW 0, 1 ya da 2 olmalı": "PROXYSHOW must be 0, 1 or 2",
+  "Proxy (başka uygulama) nesnelerinin gösterimi: 0 gösterme, 1 kayıtlı grafik, 2 yalnız sınır kutusu": "Display of proxy (other application) objects: 0 do not show, 1 stored graphics, 2 bounding box only",
+  "DWG içindeki {n} özel (proxy) varlık bu sürümde okunamadı: gösterilmiyor ve DXF kaydına geçmez": {
+    "one": "{n} custom (proxy) entity in the DWG could not be read in this version: it is not shown and will not be written to DXF",
+    "other": "{n} custom (proxy) entities in the DWG could not be read in this version: they are not shown and will not be written to DXF"
+  },
+  "Çizimde başka uygulamalara ait {n} özel (proxy) nesne var: {apps}. Gösterim: PROXYSHOW, ayrıntı: PROXYBILGI": {
+    "one": "The drawing contains {n} custom (proxy) object from another application: {apps}. Display: PROXYSHOW, details: PROXYINFO",
+    "other": "The drawing contains {n} custom (proxy) objects from other applications: {apps}. Display: PROXYSHOW, details: PROXYINFO"
+  },
+  "silinemez": "cannot be erased",
+  "taşınamaz / döndürülemez / ölçeklenemez": "cannot be moved / rotated / scaled",
+  "kopyalanamaz": "cannot be copied",
+  "rengi değiştirilemez": "color cannot be changed",
+  "katmanı değiştirilemez": "layer cannot be changed",
+  "çizgi tipi değiştirilemez": "linetype cannot be changed",
+  "çizgi tipi ölçeği değiştirilemez": "linetype scale cannot be changed",
+  "çizgi kalınlığı değiştirilemez": "lineweight cannot be changed",
+  "görünürlüğü değiştirilemez": "visibility cannot be changed",
+  "Proxy nesnesi, oluşturan uygulamanın izin bayrakları nedeniyle {list} — işlem bu nesnelere uygulanmadı": "Proxy object: {list} because of the permission flags set by the creating application — the operation was not applied to these objects",
+  "Proxy nesnesi patlatılamaz: oluşturan uygulama silinmesine izin vermiyor": "The proxy object cannot be exploded: the creating application does not allow it to be erased",
+  "Çizimde başka uygulamalara ait özel (proxy) nesne yok": "The drawing contains no custom (proxy) objects from other applications",
+  "taşı/döndür/ölçekle": "move/rotate/scale",
+  "kopyala": "copy",
+  "renk": "color",
+  "sınıf kaydı yok": "no class record",
+  "{cls} ({app}): {n} nesne, {g} tanesi grafikli; izinler: {perm}": "{cls} ({app}): {n} objects, {g} with graphics; permissions: {perm}",
+  "Seçili nesne: {cls} — {cpp}, {app}": "Selected object: {cls} — {cpp}, {app}"
+}

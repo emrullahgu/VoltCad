@@ -14,6 +14,8 @@ import { gcFromLibredwg } from './gcdxf.js';
 import { xrefInfoFromLibredwg } from './xref.js';
 import { scanDxfImages, readDwgImages, applyImages } from './raster/read.js'; // Ü2.4: IMAGE / IMAGEDEF
 import { dwgSourceOf } from './dwg/inplace/source.js'; // Ü2.6: özgün DWG baytları (yerinde kayıt)
+import { attachDwgProxies, attachGraphicProxies, DWG_PROXY_VERSIONS } from './proxy/dwgproxy.js'; // Ü2.7
+import { fixDxfProxies } from './proxy/dxfproxy.js';
 import { stampRaw } from './dwg/inplace/audit.js'; // Ü2.6: okuyucunun bildirmediği özellikler
 import { applyDxfPlotProps } from './plot/layerprops.js'; // Ü4.6: katman 290, saydamlık 440 / 1071
 import { dxfUserInts, dxfHeaderNumbers, SYSVARS } from './sysvars.js'; // d2x/actrec
@@ -78,6 +80,13 @@ function dwgHeaderNumbers(lib, ptr) {
   return out;
 }
 
+/** Ü2.7: ham okuyucusu olmayan DWG sürümlerinde (R13/R14, R2004, R2007) okunamayan proxy / özel varlık sayısı (yalnız bildirim için) */
+function countUnreadProxies(lib, ptr) {
+  let n = 0;
+  try { const N = lib.dwg_get_num_objects(ptr); for (let i = 0; i < N; i++) { const t = lib.dwg_object_get_fixedtype(lib.dwg_get_object(ptr, i)); if ((t & 0xFFFF) === 0xFFFE) n++; } } catch { /* sayılamadı */ }
+  return n;
+}
+
 /**
  * libredwg örneği (lib) ile DWG/DXF tamponunu ayrıştırır ve işçinin ana tarafa gönderdiği `db` nesnesini döndürür.
  * consts: { Dwg_File_Type, Dwg_Object_Type } (libredwg-web dışa aktarımları).
@@ -100,11 +109,13 @@ export function parseDrawing(lib, consts, name, buffer) {
   const cmdVars = isDxf ? dxfHeaderNumbers(buffer, DRAWING_HEADER_VARS) : dwgHeaderNumbers(lib, ptr);
   let version = '';
   try { version = String(lib.dwg_get_version_type(ptr)?.name ?? ''); } catch { /* yok say */ }
+  let unreadProxies = 0;
   let db, skipped = 0, damaged = 0, xref = null, raster = null;
   try {
     ({ db, skipped, damaged } = convertHardened(lib, ptr)); // Ü7: tek bozuk varlık açılışı düşürmez
     try { enrichTables(lib, ptr, db, Dwg_Object_Type); } catch { /* STYLE sabit yükseklik / LTYPE stil başvurusu okunamadı */ }
     if (!isDxf) { try { extractDwgAcis(lib, db); } catch { /* ACIS okunamadı */ } } // d2/dxfpass: 3DSOLID SAT (dwg_free öncesi)
+    if (!isDxf) unreadProxies = countUnreadProxies(lib, ptr); // Ü2.7
     try { xref = xrefInfoFromLibredwg(lib, ptr, Dwg_Object_Type, db); } catch { /* dış referans tablosu okunamadı */ }
     try { raster = applyImages(db, text ? scanDxfImages(text) : readDwgImages(lib, ptr, Dwg_Object_Type, db)); } catch { /* resim tanımları okunamadı */ } // Ü2.4
   } finally { try { lib.dwg_free(ptr); } catch { /* WASM kapanı sonrası; asıl hata iletilir */ } } // hata olsa da: işçi kalıcı, bellek sızmasın
@@ -168,6 +179,15 @@ export function parseDrawing(lib, consts, name, buffer) {
   if (userInts) Object.assign(out.header, userInts);
   // u2-9-shx-font: TrueType aile adı (STYLE XDATA) libredwg-web'den gelmez; DXF geçiş taramasından eklenir
   if (pass?.styleFonts) for (const s of out.styles) { const f = s?.name && pass.styleFonts[String(s.name).trim().toUpperCase()]; if (f) { s.ttfFamily = f.family; s.ttfFlags = f.flags; } }
+  if (!isDxf && DWG_PROXY_VERSIONS.includes(dwgVer)) { // Ü2.7: libredwg-web'in dönüştürmediği proxy / özel sınıflı varlıklar (stampRaw'dan önce: onlar da damgalanır)
+    try {
+      const r = attachDwgProxies(out, buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer));
+      unreadProxies = r.bad; if (r.objects) out.proxyObjects = r.objects;
+    } catch { /* kap çözülemedi: libredwg'nin saydığı okunamayan varlıklar bildirilir */ }
+  }
+  if (isDxf && pass) fixDxfProxies(out, pass); // Ü2.7
+  if (!isDxf) { try { attachGraphicProxies(out, db.classes); } catch { /* grafik okunamadı */ } }
+  if (unreadProxies) out.unreadProxies = unreadProxies;
   if (dwgSource) {
     out.dwgSource = dwgSource; // Ü2.6: src/ext/dwginplace.js yükleme kancası saklar
     if (dwgSource.bytes) { try { stampRaw(dwgSource.bytes, [out.entities, ...out.blocks.map((b) => b.entities)]); } catch { /* kap çözülemedi: yerinde kayıt da aynı nedenle reddedilir */ } }

@@ -42,7 +42,7 @@ export const REVIEW_ALLOW = Object.freeze([
   // görünüm / 3B gezinme (eklenti)
   'navvcube', 'm3dVs', 'zoomin', 'zoomout', 'loupe', 'touchgest', 'touchpalette', 'touchui', 'touchaudit',
   // ölçüm ve sorgu (belgeye yazmaz)
-  'measuregeom', 'massprop', 'uidlist', 'uidselect', 'dxfxdlist', 'gcstatus', 'acisReport', 'filereport', 'crefGo',
+  'measuregeom', 'massprop', 'uidlist', 'uidselect', 'dxfxdlist', 'gcstatus', 'acisReport', 'filereport', 'proxyinfo', 'crefGo',
   'checkoutwhohas',
   // karşılaştırma görünümü (kabul / bulut ekleme yasak)
   'compare', 'comparecl', 'compareclose', 'compareexport',

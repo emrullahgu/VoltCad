@@ -19,6 +19,10 @@
 import { contentHash } from './dxfident.js';
 import { acdsRecord } from './acis/decrypt.js'; // d3c/acis3d: R2013+ DXF ACIS (SAB) verisi
 import { OLE_TYPES, transformRawOle } from './ole.js'; // u2-1-ole: taşınan OLE2FRAME bloğa sarılmadan yazılır
+import { isProxyType, proxyClassId, classKey, graphicsBytes, graphicNames, ltypeOrder, recodeBody } from './proxy/data.js'; // Ü2.7
+import { decodeMetafile } from './proxy/metafile.js';
+import { proxyEntities } from './proxy/display.js';
+import { customInfo } from './proxy/custom.js';
 
 export const PASS_VERSION = 1;
 export const passOptions = { enabled: true };
@@ -152,6 +156,8 @@ export function scanDxfPass(text) {
     return s;
   };
   const out = { v: PASS_VERSION, acadver: '', ms: null, ents: {}, objs: {}, classes: {}, apps: {} };
+  const classIds = [], layNames = [], ltNames = []; // Ü2.7: sınıf sırası (91 = 500 + sıra), grafik dizinlerinin adları
+  let cpName = '';
   const allObjs = new Map();
   const acds = new Map(); // d3c/acis3d: ACDSDATA tutamaç → SAB onaltılık
   let section = null, rec = null, blk = null, parent = null, any = false, nodH = null;
@@ -187,16 +193,18 @@ export function scanDxfPass(text) {
     const t = up(r[0][1]);
     if (t === 'SECTION' && r[1]?.[0] === 2) {
       section = up(r[1][1]);
-      if (section === 'HEADER') for (let i = 1; i + 1 < r.length; i++) if (r[i][0] === 9 && r[i][1].trim() === '$ACADVER') out.acadver = String(r[i + 1][1]).trim();
+      if (section === 'HEADER') for (let i = 1; i + 1 < r.length; i++) if (r[i][0] === 9 && r[i][1].trim() === '$ACADVER') out.acadver = String(r[i + 1][1]).trim(); else if (r[i][0] === 9 && r[i][1].trim() === '$DWGCODEPAGE') cpName = String(r[i + 1][1]).trim();
       return;
     }
     if (t === 'ENDSEC') { closeParent(); section = null; blk = null; return; }
     if (t === 'EOF') return;
     switch (section) {
-      case 'CLASSES': if (t === 'CLASS') { const nm = up(val(r, 1)); if (nm) out.classes[nm] = r; } break;
+      case 'CLASSES': if (t === 'CLASS') { const nm = up(val(r, 1)); classIds.push(r); if (nm) out.classes[nm] = r; } break;
       case 'TABLES':
         if (t === 'APPID') { const nm = String(val(r, 2) ?? '').trim(); if (nm) out.apps[up(nm)] = { name: nm, flags: parseInt(val(r, 70), 10) || 0 }; }
         else if (t === 'BLOCK_RECORD' && /^\*model_space$/i.test(String(val(r, 2) ?? '').trim())) out.ms = normH(val(r, 5));
+        else if (t === 'LAYER') layNames.push(String(val(r, 2) ?? '')); // Ü2.7
+        else if (t === 'LTYPE') ltNames.push(String(val(r, 2) ?? ''));
         else if (t === 'STYLE') { const nm = String(val(r, 2) ?? '').trim(), f = styleFamilyX(r); if (nm && f) (out.styleFonts ||= {})[up(nm)] = f; } // u2-9-shx-font
         break;
       case 'BLOCKS':
@@ -262,7 +270,26 @@ export function scanDxfPass(text) {
     if (Object.keys(nod).length) { out.nod = nod; any = true; }
   }
   if (!any) return { ...out, ents: {}, objs: {} };
+  attachProxyMeta(out, classIds, layNames, ltypeOrder(ltNames), cpName); // Ü2.7
   return out;
+}
+
+/**
+ * Ü2.7: proxy sınıf kayıtları (info.pcls / out.pcls: {91 → CLASS çiftleri}) ve grafik akışının katman/çizgi tipi dizin adları (info.px).
+ * Sınıf numarası dosyadaki CLASSES sırasına bağlıdır; yazımda çıktı sırasına yeniden eşlenir.
+ */
+function attachProxyMeta(out, classIds, layNames, ltNames, cpName) {
+  const cls = (o, r) => { const id = isProxyType(up(r?.[0]?.[1])) ? proxyClassId(r) : 0; if (id && classIds[id - 500]) (o.pcls ||= {})[id] = classIds[id - 500]; };
+  for (const r of Object.values(out.objs)) cls(out, r);
+  for (const info of Object.values(out.ents)) {
+    if (!info.raw) continue;
+    cls(info, info.raw);
+    const g = graphicsBytes(info.t, info.raw);
+    if (!g) continue;
+    const px = graphicNames(decodeMetafile(g.bytes), layNames, ltNames);
+    if (px) info.px = px;
+    info.pcp = out.acadver >= 'AC1021' ? 'utf-8' : codepageLabel(cpName);
+  }
 }
 
 /**
@@ -527,7 +554,8 @@ export function applyPassthrough(db, doc, opts = {}) {
       Object.assign(objs, sub);
     }
     for (const r of Object.values(objs)) { const t = up(r?.[0]?.[1]); if (pass.classes?.[t]) cls[t] = pass.classes[t]; }
-    if (Object.keys(keys).length) { doc._passNod = { keys, objs, cls }; rep.nod = Object.keys(keys).length; rep.nodKeys = Object.keys(keys); }
+    const pcls = proxyClassesOf(objs, pass.pcls); // Ü2.7
+    if (Object.keys(keys).length) { doc._passNod = { keys, objs, cls, ...(pcls ? { pcls } : {}) }; rep.nod = Object.keys(keys).length; rep.nodKeys = Object.keys(keys); }
   }
   if (pass) {
     const idx = handleIndex(doc);
@@ -576,6 +604,10 @@ export function applyPassthrough(db, doc, opts = {}) {
         if (typeof info.sab === 'string') p.sab = info.sab; // d3c/acis3d: yalnız okuma (yazımda korunmaz: noData)
         if (typeof e.data === 'number') delete e.data; // libredwg-web WASM işaretçisi (anlamsız)
       }
+      const pcls = { ...(info.raw && info.pcls), ...proxyClassesOf(p.objs, pass.pcls), ...proxyClassesOf(p.own?.objs, pass.pcls) }; // Ü2.7
+      if (Object.keys(pcls).length) p.pcls = pcls;
+      if (info.raw && info.px) p.px = info.px;
+      if (info.raw && info.pcp) p.pcp = info.pcp;
       const cls = {};
       const need = [info.t, ...Object.values(p.objs || {}).map((r) => up(r?.[0]?.[1])), ...Object.values(p.own?.objs || {}).map((r) => up(r?.[0]?.[1]))];
       for (const t of need) if (pass.classes?.[t]) cls[t] = pass.classes[t];
@@ -600,7 +632,8 @@ export function applyPassthrough(db, doc, opts = {}) {
         delete e.acisSat;
       }
       if (typeof e.data === 'number') delete e.data;
-      if (p.xd || p.sat) { e._pass = p; touched.push(e); }
+      if (e._pass?.raw) Object.assign(p, e._pass); // Ü2.7: DWG proxy'si (src/proxy/dwgproxy.js) ham gövdeyle gelir
+      if (p.xd || p.sat || p.raw) { e._pass = p; touched.push(e); }
     };
     for (const it of doc.items.values()) visit(it.e);
     for (const L of doc.layouts || []) for (const e of L.entities || []) visit(e);
@@ -633,7 +666,7 @@ const states = new WeakMap();
 function stateOf(w) {
   let s = states.get(w);
   if (!s) {
-    s = { busy: new Set(), apps: new Map(), classes: new Map(), pending: [], own: [], nodMap: null, anonN: 0, docH: null,
+    s = { busy: new Set(), apps: new Map(), classes: new Map(), pcls: new Map(), prox: [], pending: [], own: [], nodMap: null, anonN: 0, docH: null,
       stats: { entities: 0, raw: 0, xdata: 0, xdict: 0, wrapped: 0, skipped: 0, objects: 0, oleMoved: 0, nod: 0, skippedTypes: {} } };
     states.set(w, s);
   }
@@ -655,9 +688,11 @@ function docHandleSet(w, st) {
 }
 
 /** Nesne ağacındaki her tutamaca yazılacak tutamaç (özgün korunur, çakışırsa yeni); işaretçiler written() ile çözülür */
+/** Ü2.7: R2000 DWG yazıcıları ACAD_PROXY_OBJECT'i yazamaz (yerleşik atlar, LibreDWG bozuk kayıt üretir): nesne ve sözlük girdisi hiç verilmez */
+const dropObj = (w, rec) => !!w.opts?.proxyBlock && up(rec?.[0]?.[1]) === 'ACAD_PROXY_OBJECT';
 function planTree(objs, w, map = new Map()) {
   for (const h of Object.keys(objs || {})) {
-    if (map.has(h)) continue;
+    if (map.has(h) || dropObj(w, objs[h])) continue;
     const n = w.handles?.keep?.(h) || w.H();
     map.set(h, n);
     w.handles?.note?.(h, n);
@@ -711,20 +746,23 @@ function xdataOut(xd, e, w, st, modified) {
 /** Ham varlık gövdesini yaz (ortak özellikler w.common ile güncel değerlerden; geri kalanı aynen). over: dönüştürülmüş gövde */
 function writeRaw(e, owner, w, st, over = null) {
   const p = e._pass;
-  const body = over || p.raw || (p.sat ? satBody(e.type, p.sat) : null);
+  let inProxy = false, ownMap = p.innerMap; // sahip olunan nesnelerin tutamaçları: written() aynı nesnenin başka kopyasını gösterebilir
+  const body = (over || p.raw ? recodeBody(e.type, over || p.raw, 'AC1018') : null) || (p.sat ? satBody(e.type, p.sat) : null);
   if (!body || !rawHasData(e.type, body)) return false;
   const ai = body.findIndex((t) => t[0] === 100 && String(t[1]).trim() === 'AcDbEntity');
   let ae = ai + 1; while (ae < body.length && body[ae][0] !== 100) ae++;
   const a = w.out.a, start = a.length;
   w.common(e.type, e, owner, null);
   let wh = null;
-  for (let k = start + 1; k < a.length && a[k][0] !== 0; k++) if (a[k][0] === 5) { wh = a[k][1]; break; }
+  for (let k = start + 1; k < a.length && a[k][0] !== 0; k++) if (a[k][0] === 5) { if (p.innerH) a[k][1] = p.innerH; wh = a[k][1]; break; }
   const put = (c, v) => {
-    if (isPointerCode(c)) { const r = resolveEntityPtr(v, w, st); if (r) a.push([c, r]); return; } // malzeme, çizim stili… çözülemezse atlanır
+    if (isPointerCode(c)) { const r = ownMap?.get(normH(v)) || resolveEntityPtr(v, w, st); if (r) a.push([c, r]); else if (inProxy) a.push([c, '0']); return; } // malzeme, çizim stili… çözülemezse atlanır; proxy verisinde başvuru sırası korunur (0)
+    if (c === 100) inProxy = isProxyType(e.type) && /^AcDbProxy/i.test(String(v).trim());
+    if (inProxy && c === 91) { a.push(proxyClassPair(v, p.pcls, w, st)); return; } // Ü2.7
     a.push([c, enc(w, v)]);
   };
   // u2-1-ole: varlığın sahip olduğu (360) nesneler: tutamaçlar gövdeden önce ayrılır, nesneler OBJECTS'e sonlandırıcıda yazılır
-  if (p.own?.objs && p.own.roots?.length) st.own.push({ objs: p.own.objs, roots: p.own.roots, map: planTree(p.own.objs, w), owner: wh || owner, cls: p.cls });
+  if (!p.innerH && p.own?.objs && p.own.roots?.length) st.own.push({ objs: p.own.objs, roots: p.own.roots, map: (ownMap = planTree(p.own.objs, w)), owner: wh || owner, cls: p.cls, pcls: p.pcls });
   for (let k = ai + 1; k < ae; k++) if (!COMMON_CODES.has(body[k][0])) put(body[k][0], body[k][1]);
   for (let k = ae; k < body.length; k++) put(body[k][0], body[k][1]);
   // alt varlıklar (VERTEX / ATTRIB / SEQEND)
@@ -762,9 +800,21 @@ function writeWrapped(e, owner, w, st) {
   // blok içeriği sonlandırıcılardan SONRA yazılır: APPID / CLASS kayıtları şimdiden ayrılır
   for (const g of xdataGroups(p.xd)) { const app = String(g[0][1]).trim(); if (app && up(app) !== 'VOLTCAD') st.apps.set(up(app), app); }
   for (const [t, c] of Object.entries(p.cls || {})) if (t === e.type) st.classes.set(t, c);
+  reserveProxyClasses(p.pcls, st);
+  // aynı nedenle sahip olunan (360) nesneler: varlığın bloktaki tutamacı şimdiden ayrılır, yoksa nesneler yazılmaz ve 360 boşa düşerdi
+  if (p.own?.objs && p.own.roots?.length) {
+    const h = inner._pass.innerH = w.H(), map = inner._pass.innerMap = planTree(p.own.objs, w); // map: gövde geç yazılır, written() o sırada başka kopyayı gösterebilir
+    st.own.push({ objs: p.own.objs, roots: p.own.roots, map, owner: h, cls: p.cls, pcls: p.pcls });
+  }
+  writeBlockRef(e, owner, w, st, [inner], e._xf);
+  st.stats.wrapped++;
+  return true;
+}
+/** Anonim blok + INSERT (m: benzerlik matrisi) */
+function writeBlockRef(e, owner, w, st, ents, m) {
   const name = anonName(w, st);
-  w.addBlock(name, [inner]);
-  const ins = matrixToInsert(e._xf);
+  w.addBlock(name, ents);
+  const ins = matrixToInsert(m);
   const o = w.out, R2D = 180 / Math.PI;
   w.common('INSERT', e, owner, 'AcDbBlockReference');
   o.s(2, name); o.pt(10, ins.insertionPoint);
@@ -772,8 +822,6 @@ function writeWrapped(e, owner, w, st) {
   if (Math.abs(ins.yScale - 1) > 1e-12) o.f(42, ins.yScale);
   if (Math.abs(ins.zScale - 1) > 1e-12) o.f(43, ins.zScale);
   if (Math.abs(ins.rotation) > 1e-12) o.f(50, ins.rotation * R2D);
-  st.stats.wrapped++;
-  return true;
 }
 
 /**
@@ -788,12 +836,18 @@ export function writePassEntity(e, owner, w) {
   if (st.busy.has(e)) return false;
   const isRaw = !!(p.raw || p.sat);
   const arr = w.out.a, start = arr.length;
-  if (isRaw && (p.noData || (p.raw && !rawHasData(e.type, p.raw)) || (p.sat && !p.raw && !satBody(e.type, p.sat)))) { st.stats.skipped++; st.stats.skippedTypes[e.type] = (st.stats.skippedTypes[e.type] || 0) + 1; return true; }
+  if (p.vis && !proxyEntities(e)?.length) { st.stats.skipped++; st.stats.skippedTypes[e.type] = (st.stats.skippedTypes[e.type] || 0) + 1; return true; } // Ü2.7: R2004/R2007 DWG proxy'si, grafiksiz
+  if (isRaw && !p.vis && (p.noData || (p.raw && !rawHasData(e.type, p.raw)) || (p.sat && !p.raw && !satBody(e.type, p.sat)))) { st.stats.skipped++; st.stats.skippedTypes[e.type] = (st.stats.skippedTypes[e.type] || 0) + 1; return true; }
+  let asBlock = false; // yabancı XDATA ve uzantı sözlüğü aşağıda INSERT'e eklenir
+  if (p.raw && (p.vis || w.opts?.proxyBlock) && customInfo(e)) { // Ü2.7: DWG R2000 — özel nesne yerine grafiği (grafik yoksa ham kayıt: yazıcı atlar, rapora geçer)
+    const list = proxyEntities(e, w.doc?.textStyles || null);
+    if (list?.length) { writeBlockRef(e, owner, w, st, list.map((x) => structuredClone(x)), e._xf || [1, 0, 0, 1, 0, 0]); st.stats.proxyBlocks = (st.stats.proxyBlocks || 0) + 1; asBlock = true; }
+  }
   // u2-1-ole: taşınan OLE2FRAME bloğa sarılmaz: 10/11 ve ikili başlıktaki köşeler dönüştürülür (AutoCAD'de doğrudan OLE kalır)
-  const moved = isRaw && e._xf && p.raw && OLE_TYPES.has(e.type) ? transformRawOle(p.raw, e._xf) : null;
-  const wrapped = isRaw && e._xf && !moved;
+  const moved = !asBlock && isRaw && e._xf && p.raw && OLE_TYPES.has(e.type) ? transformRawOle(p.raw, e._xf) : null;
+  const wrapped = !asBlock && isRaw && e._xf && !moved;
   if (wrapped) writeWrapped(e, owner, w, st);
-  else {
+  else if (!asBlock) {
     st.busy.add(e);
     try { w.writeEnt(e, owner); } finally { st.busy.delete(e); }
     if (w.out.a !== arr) return true;
@@ -850,9 +904,13 @@ function emitObject(rec, newH, ownerH, map, w, st, out) {
   if (reac.length) out.push([102, '{ACAD_REACTORS'], ...reac.map((x) => [330, x]), [102, '}']);
   if (r.xdict) { const x = map.get(r.xdict); if (x) out.push([102, '{ACAD_XDICTIONARY'], [360, x], [102, '}']); }
   out.push([330, ownerH || '0']);
-  const b = r.body;
+  const prox = isProxyType(up(r.type));
+  const b = prox ? recodeBody(up(r.type), r.body, 'AC1018') : r.body;
+  let inP = false;
   for (let k = 1; k < b.length; k++) {
     const [c, v] = b[k];
+    if (prox && c === 100) inP = /^AcDbProxy/i.test(String(v).trim());
+    if (inP && c === 91) { out.push(proxyClassPair(v, st.pclsAll, w, st)); continue; } // Ü2.7
     if (isPointerCode(c)) {
       const x = res(v);
       if (x) { out.push([c, x]); continue; }
@@ -878,7 +936,7 @@ function emitTree(objs, roots, map, ownerOf, cls, w, st, out) {
   const seen = new Set();
   while (q.length) {
     const h = q.shift();
-    if (seen.has(h) || !objs[h]) continue;
+    if (seen.has(h) || !objs[h] || dropObj(w, objs[h])) continue;
     seen.add(h); order.push(h);
     for (const [c, v] of objs[h]) if (c === 350 || c === 360) { const ch = normH(v); if (ch && objs[ch] && !seen.has(ch)) q.push(ch); }
   }
@@ -923,7 +981,7 @@ function addApps(w, st) {
 
 /** CLASS kayıtları (özel sınıflı varlık/nesne türleri; yazılmamış olanlar) */
 function addClasses(w, st) {
-  if (!st.classes.size) return;
+  if (!st.classes.size && !st.pcls.size) return;
   const { P } = w;
   const cs = w.find((p, i) => p[0] === 0 && p[1] === 'SECTION' && P[i + 1]?.[1] === 'CLASSES');
   if (cs < 0) return;
@@ -936,6 +994,42 @@ function addClasses(w, st) {
     add.push([0, 'CLASS'], ...tags.slice(1).map(([c, v]) => [c, enc(w, v)]));
   }
   if (add.length) P.splice(ce, 0, ...add);
+  addProxyClasses(w, st);
+}
+
+// ---------------------------------------------------------------- Ü2.7: proxy sınıf numaraları
+
+const proxyClassesOf = (objs, pcls) => { let o = null; if (pcls) for (const r of Object.values(objs || {})) { const id = isProxyType(up(r?.[0]?.[1])) ? proxyClassId(r) : 0; if (id && pcls[id]) (o ||= {})[id] = pcls[id]; } return o; };
+const reserveProxyClasses = (pcls, st) => { for (const rec of Object.values(pcls || {})) if (!st.pcls.has(classKey(rec))) st.pcls.set(classKey(rec), rec); };
+/** 91 çifti: numara CLASSES bölümü kesinleşince (addProxyClasses) yerine yazılır; kaynağı bilinmeyen numara aynen kalır */
+function proxyClassPair(v, pcls, w, st) {
+  const pair = [91, String(v).trim()], rec = pcls?.[parseInt(v, 10)];
+  if (rec) { reserveProxyClasses({ 0: rec }, st); st.prox.push({ pair, key: classKey(rec) }); if (st.clsNum?.has(classKey(rec))) pair[1] = String(st.clsNum.get(classKey(rec))); }
+  return pair;
+}
+/** Proxy sınıflarının CLASS kayıtlarını (yoksa) ekler ve bütün 91 çiftlerini çıktıdaki sıraya göre doldurur */
+function addProxyClasses(w, st) {
+  if (!st.pcls.size) return;
+  const { P } = w;
+  const cs = w.find((p, i) => p[0] === 0 && p[1] === 'SECTION' && P[i + 1]?.[1] === 'CLASSES');
+  if (cs < 0) return;
+  const ce = w.find((p) => p[0] === 0 && p[1] === 'ENDSEC', cs);
+  const num = new Map(); let n = 500;
+  for (let i = cs + 1; i < ce; i++) {
+    if (P[i][0] !== 0 || P[i][1] !== 'CLASS') continue;
+    let j = i + 1; while (j < ce && P[j][0] !== 0) j++;
+    const k = classKey(P.slice(i, j)); if (!num.has(k)) num.set(k, n);
+    n++; i = j - 1;
+  }
+  const add = [];
+  for (const [k, rec] of st.pcls) {
+    const out = rec.slice(1).map(([c, v]) => [c, enc(w, v)]), k2 = classKey([[0, 'CLASS'], ...out]);
+    if (!num.has(k2)) { add.push([0, 'CLASS'], ...out); num.set(k2, n++); }
+    num.set(k, num.get(k2));
+  }
+  if (add.length) P.splice(ce, 0, ...add);
+  st.clsNum = num;
+  for (const { pair, key } of st.prox) if (num.has(key)) pair[1] = String(num.get(key));
 }
 
 /**
@@ -958,13 +1052,14 @@ function writeNod(w, st) {
   for (let i = ni + 1; i < ne; i++) if (P[i][0] === 3) have.add(up(P[i][1]));
   const entries = [], roots = [];
   for (const [key, h] of Object.entries(nod.keys)) {
-    if (have.has(up(key)) || !nod.objs[h]) continue;
+    if (have.has(up(key)) || !nod.objs[h] || dropObj(w, nod.objs[h])) continue;
     if (up(key) === 'ACAD_IMAGE_DICT' && w.doc?._raster?.removed?.length) continue; // Ü2.4: son resim de ayrıldı; tanımı geri gelmesin
     roots.push(h);
     entries.push([3, enc(w, key)], [350, map.get(h) || h]);
   }
   if (!roots.length) return;
   const out = [];
+  st.pclsAll = nod.pcls; // Ü2.7
   emitTree(nod.objs, roots, map, () => rootH, nod.cls, w, st, out);
   P.splice(ne, 0, ...entries);
   appendObjects(w, out);
@@ -981,10 +1076,11 @@ export function passFinalize(w) {
   // uzantı sözlüğü ağaçları
   for (const it of st.pending) {
     const root = normH(it.p.xdict);
+    st.pclsAll = it.p.pcls; // Ü2.7
     emitTree(it.p.objs || {}, [root], new Map([[root, it.root]]), () => it.owner, it.p.cls, w, st, objsOut);
   }
   // u2-1-ole: ham varlığın sahip olduğu (360) nesneler (tutamaçlar writeRaw'da ayrıldı)
-  for (const it of st.own) emitTree(it.objs, it.roots, it.map, () => it.owner, it.cls, w, st, objsOut);
+  for (const it of st.own) { st.pclsAll = it.pcls; emitTree(it.objs, it.roots, it.map, () => it.owner, it.cls, w, st, objsOut); }
   appendObjects(w, objsOut);
   addApps(w, st);
   addClasses(w, st);

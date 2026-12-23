@@ -12,7 +12,7 @@ const PLAN = {
   'dxf-js': 300, 'points-csv': 500, 'lisp-scr': 500, ole: 500, ifc: 300, zip: 250, vcad: 250, xlsx: 250,
   'dwg-inplace': 150, pdf: 80, 'dxf-wasm': 80, 'dwg-wasm': 60,
   acis: 150, light: 400, tekrar: 120,
-  'dxf-yama': 120, 'dwg-kayit': 200, 'ole-onizleme': 500, yazitipi: 500, cizdirme: 500, // tests/fuzz/targets2.mjs
+  'dxf-yama': 120, 'dwg-kayit': 200, 'ole-onizleme': 500, yazitipi: 500, cizdirme: 500, proxy: 400, // tests/fuzz/targets2.mjs
 };
 
 test(`ayrıştırıcı fuzzing (tohum ${SEED})`, { concurrency: 1, timeout: 600000 }, async (t) => {
