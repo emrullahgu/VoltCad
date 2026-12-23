@@ -501,6 +501,7 @@ const confirmDiscard = (nextPath = null) => saver.confirmUnsaved({ nextPath });
 async function openBuffer(name, buffer, path = null) {
   if (!/\.(dwg|dxf)$/i.test(name)) { toast(t('Yalnızca .dwg ve .dxf dosyaları desteklenir'), true); return; }
   if (!(await confirmDiscard(path))) return;
+  saver.noteDisk(path, buffer); // Ü2.5: arabellek işçiye aktarılmadan önce
   busy(true, t('{name} açılıyor… ({mb} MB)', { name, mb: (buffer.byteLength / 1048576).toLocaleString(numLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }));
   const t0 = performance.now();
   try {
@@ -684,7 +685,7 @@ async function saveBlob(name, data, type, filters) {
 }
 // Ü2.5: kayıt akışı (biçim seçimi, uyarılar, kayıp özeti, başlık) src/savedrawing.js'tedir
 const saver = createSaver({ doc, app, desktop, EXT, h, openDlg, toast, writeDxf2004, writeDxf, getSysvar, setSysvar, runSaveHandlers, savePathNeedsRewrite,
-  confirm: (...a) => confirmDialog(...a), vcadPack: () => encodeVcad(vcadData()), platformSave: (o) => platformSave(o), download: (...a) => downloadRaw(...a),
+  vcadPack: () => encodeVcad(vcadData()), platformSave: (o) => platformSave(o), download: (...a) => downloadRaw(...a),
   updateTitle: () => updateTitle(), pushRecent: (p) => pushRecent(p), untitled: (n) => n === t('Yeni çizim.dxf') });
 const saveDxf = (saveAs = false, format = null) => saver.save({ saveAs, format });
 async function exportSvgFile() {
@@ -737,7 +738,7 @@ let toastTimer = 0;
 function toast(msg, err = false) {
   const t = $('#toast');
   t.textContent = msg; t.classList.toggle('err', !!err); t.classList.add('on');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), err ? 6000 : 3500);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), Math.max(err ? 6000 : 3500, Math.min(12000, String(msg).length * 60))); // uzun ileti (kayıt yolu + kayıplar) okunabilsin
 }
 
 // ---------- Diyaloglar ----------
@@ -781,6 +782,7 @@ function vcadData() { return doc.toNative({ panel: panelData, panels: panelProje
 function vcadJson() { return JSON.stringify(vcadData()); }
 async function openVcad(name, buffer, path = null) {
   if (!(await confirmDiscard(path))) return;
+  saver.noteDisk(path, buffer);
   try {
     const pack = decodeVcad(isZip(buffer) ? buffer : decodeText(buffer)), o = pack.obj;
     if (o?.format !== 'voltcad') throw new Error(t('VoltCAD proje dosyası değil'));

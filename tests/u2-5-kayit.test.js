@@ -61,7 +61,7 @@ function mk({ desktop = true, disk = {}, answers = [], dialogPath = (o) => 'C:/i
     async openPath(p) { return disk[p] != null ? { name: p, data: disk[p], path: p } : null; },
   } : null;
   const EX = desktop ? EXT : Object.assign(Object.create(EXT), { filePlatform: platform });
-  A.saver = createSaver({ doc, app: A.app, desktop: D, EXT: EX, h, openDlg, toast: (m, e) => A.toasts.push([m, !!e]), confirm: async (...a) => { A.dialogs.push(a.join(' ')); return A.answers.shift() === true; },
+  A.saver = createSaver({ doc, app: A.app, desktop: D, EXT: EX, h, openDlg, toast: (m, e) => A.toasts.push([m, !!e]), 
     writeDxf2004, writeDxf, vcadPack: () => encodeVcad(doc.toNative({ app: 'VoltCAD' })), platformSave: (o) => platform.save(o), download: (n, d) => { disk[n] = d; },
     getSysvar, setSysvar, runSaveHandlers, savePathNeedsRewrite, updateTitle: () => { A.titles++; }, pushRecent: (p) => A.recent.push(p), untitled: (n) => n === 'Yeni çizim.dxf' });
   A.draw = (x) => { doc.addEntities('çizgi', [LINE(x)]); };
@@ -160,7 +160,7 @@ test('açılan DXF: kaynak yamasıyla aynı sürüm ve kayıpsızsa aynı dosyay
 });
 
 test('başarısız kayıt: çizim "değişti" kalır, başka ad önerilir; .dwg adına DXF yazılmaz', async () => {
-  const A = mk({ fileName: 'p.vcad', filePath: 'C:/p.vcad', answers: [true], onSave: (B, o) => { if (o.path) throw new Error('EACCES'); } });
+  const A = mk({ fileName: 'p.vcad', filePath: 'C:/p.vcad', answers: ['Farklı kaydet…'], onSave: (B, o) => { if (o.path) throw new Error('EACCES'); } });
   A.draw();
   assert.equal(await A.saver.save(), true); assert.equal(A.app.savePath, 'C:/is/p.vcad'); assert.match(A.dialogs[0], /EACCES/);
   const B = mk({ fileName: 'Yeni çizim.dxf', dialogPath: () => 'C:/x.dwg' }); B.draw();
@@ -278,4 +278,50 @@ test('kayıp özeti: R12 raporu paftaları, resimleri ve dönüştürülenleri s
   const r = r12Report(doc);
   assert.deepEqual([r.converted, r.layouts, r.images, r.lost], [{ MTEXT: 1 }, 1, 1, {}]);
   const L = lossLines(r); assert.equal(L.lost.length, 2); assert.equal(L.changed.length, 1);
+});
+
+// ---------------------------------------------------------------- bağımsız inceleme (Ü2.5)
+const tick = (ms = 5) => new Promise((k) => setTimeout(k, ms));
+
+test('yalnız doc.dirty = true yazan eklenti / kurtarma da başlığı ve kapanış sorusunu günceller', async () => {
+  const A = mk({ fileName: 'a.dxf' }); const n = A.titles;
+  A.doc.dirty = true; A.doc.dirty = true; await tick();
+  assert.equal(A.titles, n + 1); A.doc.dirty = false; await tick(); assert.equal(A.titles, n + 2);
+});
+
+test('soru penceresi açıkken ya da olaysız yapılan değişiklik (pafta) kayıttan sonra "değişti" kalır', async () => {
+  const A = mk({ fileName: 'a.dwg', filePath: 'C:/a.dwg', answers: [(f) => { A.doc.dirty = true; walk(f).find((x) => x.tag === 'button' && textOf(x) === 'DXF 2004 olarak kaydet').onclick(); }] });
+  A.draw(); assert.equal(await A.saver.save(), false); assert.equal(A.doc.dirty, true); assert.match(A.last(), /dosyada YOK/);
+});
+
+test('kayıt penceresi açıkken başka çizim yüklenirse yeni çizim eski dosyaya bağlanmaz', async () => {
+  const A = mk({ fileName: 'eski.vcad', onSave: (B) => { B.doc.load({ layers: [], blocks: [], entities: [LINE()], header: {} }, 'yeni.dwg'); B.app.fileName = 'yeni.dwg'; B.app.filePath = 'C:/is/yeni.dwg'; } });
+  A.draw(); assert.equal(await A.saver.save(), false);
+  assert.equal(A.app.fileName, 'yeni.dwg'); assert.equal(A.app.savePath, null); assert.equal(A.app.filePath, 'C:/is/yeni.dwg'); assert.equal(A.saver.state.bound, null);
+});
+
+test('yanıtlanmadan yerini başka pencereye bırakan soru kaydı oturum boyu kilitlemez', async () => {
+  let form;
+  const A = mk({ fileName: 'a.dwg', filePath: 'C:/a.dwg', answers: [(f) => { form = f; }, 'DXF 2004 olarak kaydet'] });
+  A.draw(); const p = A.saver.save(); await tick(); form.isConnected = false;
+  assert.equal(await p, false); assert.equal(A.saver.state.saving, false); assert.equal(await A.saver.save(), true);
+});
+
+test('diskte arada değişen dosya Ctrl+S ile sessizce ezilmez', async () => {
+  const sums = [];
+  const A = mk({ fileName: 'p.vcad', filePath: 'C:/p.vcad', answers: ['Vazgeç', 'Üzerine yaz'], onSave: (B, o) => { if (o.expect) { sums.push(o.expect); return { conflict: true, path: o.path }; } } });
+  A.saver.noteDisk('C:/p.vcad', new TextEncoder().encode('ESKI').buffer); A.draw();
+  assert.equal(await A.saver.save(), false); assert.equal(A.doc.dirty, true); assert.equal(sums[0].size, 4); assert.match(sums[0].sha256, /^[0-9a-f]{64}$/);
+  assert.match(A.dialogs[0], /başka bir kullanıcı/);
+  assert.equal(await A.saver.save(), true); assert.equal(A.saves.at(-1).path, 'C:/p.vcad'); assert.equal(A.saves.at(-1).expect, undefined);
+});
+
+test('ipucu, DXF 2000+ kaynağında korunacak sürümü söyler; R12\'de çizilemeyen nesne "dönüştürülen" değil kayıptır; yalnız paftalı çizim dışa aktarılır', async () => {
+  const A = mk({ fileName: 'k.dxf', filePath: 'C:/k.dxf' });
+  A.doc._srcDxf = { text: '  0\nSECTION\n  2\nHEADER\n  9\n$ACADVER\n  1\nAC1032\n' }; A.doc._srcSnap = {};
+  assert.match(A.saver.describe(), /k\.dxf — DXF 2018/);
+  const B = mk({ fileName: 'x.vcad' }); B.doc.addEntities('x', [{ type: 'ACAD_PROXY_ENTITY', layer: '0' }]);
+  assert.deepEqual([r12Report(B.doc).lost, r12Report(B.doc).converted], [{ ACAD_PROXY_ENTITY: 1 }, {}]);
+  const C = mk({ fileName: 'y.vcad' }); C.doc.layouts = [{ name: 'A3', entities: [LINE()], viewports: [] }];
+  assert.equal(await C.saver.exportCopy('vcad'), true);
 });

@@ -30,6 +30,8 @@ Yalnız yazıcısı olan biçimler listelenir. .dwg adına DXF içeriği yazılm
 ## Kaydedilmemiş değişiklikler
 NEW (masaüstünde Ctrl+N), OPEN, CLOSE, son dosyalar ve pencere kapatma üç seçenek sunar: **Kaydet**, **Kaydetme**, **Vazgeç**. Kaydetmekten vazgeçilir ya da kayıt başarısız olursa çizim açık kalır. Diskte değişen dosya yeniden açılıyorsa üzerine yazma yerine "Farklı kaydet" sunulur. Tarayıcı sekmesi kapanırken yalnız tarayıcının kendi uyarısı gösterilebilir.
 
+Masaüstünde aynı dosyaya yazmadan önce diskteki içerik denetlenir: dosya açıldıktan ya da son kaydedildikten sonra başkası tarafından değiştirildiyse Vazgeç / Üzerine yaz / Farklı kaydet sorulur. Kayıt sürerken başka bir çizim açılırsa yazılan dosya önceki çizimindir; yeni çizim o dosyaya bağlanmaz. `doc.dirty` izlenir (`watchDirty`): eklenti yalnız `doc.dirty = true` yazsa da başlık işareti ve kapanış sorusu güncellenir.
+
 ## Komutlar
 | Komut | Takma ad | Ne yapar |
 |---|---|---|

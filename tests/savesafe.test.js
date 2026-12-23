@@ -399,6 +399,15 @@ test('main.cjs: save-file .bak + atomik; backup:false yedeklemez; kilitle .dwl/.
   assert.equal(fs.existsSync(f + '.vclock'), false);
 });
 
+test('main.cjs: kayıt penceresinde uzantı yazılmadıysa (Linux) eklenir; o ad varsa üzerine yazma sorulur', async () => {
+  const tmp = tmpDir('vc-ssext-'); const M = loadMain(tmp); await wait(10);
+  const save = () => M.handlers['save-file']({}, { defaultName: 'plan.dxf', data: 'YENI', filters: [{ name: 'DXF', extensions: ['dxf'] }] });
+  M.ctl.chosen = path.join(tmp, 'plan');
+  assert.equal(await save(), path.join(tmp, 'plan.dxf')); assert.equal(M.ctl.msgs.length, 0);
+  fs.writeFileSync(path.join(tmp, 'plan.dxf'), 'ESKI');
+  assert.equal(await save(), null); assert.equal(M.ctl.msgs.length, 1); assert.equal(fs.readFileSync(path.join(tmp, 'plan.dxf'), 'utf8'), 'ESKI');
+});
+
 test('main.cjs: AutoCAD\'in açık tuttuğu .dwl → kilit "locked/autocad", kayıt "Farklı kaydet" sorusuyla korunur', async (t) => {
   if (!WIN) { t.skip('paylaşım ihlali (dışlayıcı açma) yalnız Windows\'ta sınanabilir'); return; }
   const tmp = tmpDir('vc-ssac-');

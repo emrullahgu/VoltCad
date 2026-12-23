@@ -10,13 +10,36 @@
 import { t } from './i18n.js';
 import { extOf, baseName, dirName } from './filename.js';
 import { docPathOf, samePath } from './checkout.js';
-import { lastPatchReport } from './dxf/patchwriter.js';
+import { lastPatchReport, patchActive } from './dxf/patchwriter.js';
+import { allEntities } from './lossreport.js';
+import { abortable } from './ui/dialogs.js';
 import { FORMATS, formatOf, formatLabel, idOfSaveFormat, defaultName, dxfVersion, acName, r12Report, countImages, lossLines, typedPath } from './savefmt.js';
 
 const DXF_MIME = 'application/dxf';
 
 /**
- * @param {object} d {doc, app, desktop, EXT, h, openDlg, confirm, toast, writeDxf2004, writeDxf, vcadPack, platformSave, download,
+ * doc.dirty'yi izler: eklentilerin çoğu 'change' olayı yaymadan yalnız doc.dirty = true yazar (kurtarılan çizim, katman, stil…).
+ * Başlıktaki işaret ve ana süreçteki kapanış sorusu buna bağlıdır. gen: her "değişti" yazımında artar (kayıt sürerken düzenleme algısı;
+ * pafta düzenlemeleri de buraya gelir), loads: yüklenen belge sayısı.
+ */
+export function watchDirty(doc, onFlip) {
+  const w = { gen: 0, loads: 0 };
+  let v = !!doc.dirty;
+  Object.defineProperty(doc, 'dirty', { configurable: true, enumerable: true, get: () => v, set(x) { if (x) w.gen++; if (!!x !== v) { v = !!x; onFlip(); } } });
+  doc.on?.((k) => { if (k === 'load') w.loads++; });
+  return w;
+}
+/** İçeriğin SHA-256 özeti (onaltılık) | null */
+async function digest(data) {
+  try {
+    const u8 = typeof data === 'string' ? new TextEncoder().encode(data) : data;
+    const d = new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', u8));
+    return { size: u8.byteLength, sha256: Array.from(d, (b) => b.toString(16).padStart(2, '0')).join('') };
+  } catch { return null; }
+}
+
+/**
+ * @param {object} d {doc, app, desktop, EXT, h, openDlg, toast, writeDxf2004, writeDxf, vcadPack, platformSave, download,
  *   getSysvar, setSysvar, runSaveHandlers, savePathNeedsRewrite, updateTitle, pushRecent, untitled(name) → boolean}
  */
 export function createSaver(d) {
@@ -24,6 +47,17 @@ export function createSaver(d) {
   const S = { bound: null, lossOk: new Set(), ownOk: false, noticed: false, saving: false };
   const reset = () => { S.bound = null; S.lossOk.clear(); S.ownOk = false; S.noticed = false; };
   doc.on?.((k) => { if (k === 'load') reset(); });
+  let flip = false;
+  const watch = watchDirty(doc, () => { if (flip) return; flip = true; queueMicrotask(() => { flip = false; d.updateTitle(); }); });
+  // Diskteki dosyanın bu çizimin dayandığı içeriği (yol → özet): Ctrl+S, başkasının arada yazdığı dosyayı sessizce ezmez
+  const known = [];
+  function noteDisk(path, data) {
+    if (!desktop || !path) return;
+    const i = known.findIndex((x) => samePath(x.path, path));
+    if (i >= 0) known.splice(i, 1);
+    known.push({ path, sum: digest(data) });
+    if (known.length > 32) known.shift();
+  }
 
   const defFormat = () => idOfSaveFormat(d.getSysvar('SAVEFORMAT', 'DXF2004'));
   const isUntitled = () => !app.filePath && !app.savePath && !!d.untitled?.(app.fileName);
@@ -42,12 +76,14 @@ export function createSaver(d) {
     const fmt = src === 'vcad' ? 'vcad' : defFormat();
     return { kind: 'ask', path: null, fmt, name: defaultName(app.fileName, fmt, { untitled: isUntitled() }), dwg: src === 'dwg' };
   }
+  /** Hedef biçimin adı; DXF 2000+ kaynağından açılan çizimde yama özgün sürümü korur (kesin sürüm kayıttan sonra yazılan içerikten okunur) */
+  const planned = (id) => formatLabel(id, id === 'dxf2004' && patchActive(doc) && dxfVersion(doc._srcDxf.text) >= 'AC1015' ? dxfVersion(doc._srcDxf.text) : '');
   /** Kaydet düğmesinin ipucu: neyin nereye yazılacağı */
   function describe() {
     if (!app.fileName) return t('DXF olarak kaydet (Ctrl+S)');
     if (Number(d.getSysvar('DWGCTRLS', 0)) === 1 && extOf(app.fileName) === 'dwg' && EXT.dwgSaveBack && doc._dwgSrc) return t('Kaydet (Ctrl+S): {name} — {fmt}', { name: app.fileName, fmt: formatLabel('dwgsrc') });
     const g = target();
-    return g.kind === 'ask' ? t('Kaydet (Ctrl+S): yeni dosya, ad sorulur — {fmt}', { fmt: formatLabel(g.fmt) }) : t('Kaydet (Ctrl+S): {name} — {fmt}', { name: g.name, fmt: formatLabel(g.fmt) });
+    return g.kind === 'ask' ? t('Kaydet (Ctrl+S): yeni dosya, ad sorulur — {fmt}', { fmt: planned(g.fmt) }) : t('Kaydet (Ctrl+S): {name} — {fmt}', { name: g.name, fmt: planned(g.fmt) });
   }
 
   // ---------- içerik ----------
@@ -60,14 +96,16 @@ export function createSaver(d) {
     let data;
     try { data = d.writeDxf2004(doc); } finally { EXT.quietLoss = false; }
     const ver = dxfVersion(data);
-    return { id, data, mime: DXF_MIME, ext: f.ext, label: formatLabel(id, ver), ver, patched: lastPatchReport?.mode === 'patch' && lastPatchReport.version === ver, ...lossLines({ ...(EXT.lastLoss?.() || {}), images: countImages(doc) }) };
+    return { id, data, mime: DXF_MIME, ext: f.ext, label: formatLabel(id, ver), ver, patched: patchActive(doc) && lastPatchReport?.mode === 'patch' && lastPatchReport.version === ver, ...lossLines({ ...(EXT.lastLoss?.() || {}), images: countImages(doc) }) };
   }
   const filtersOf = (m) => [{ name: m.id === 'vcad' ? t('VoltCAD projesi') : m.id === 'dxfr12' ? 'DXF (AutoCAD R12)' : `DXF (AutoCAD ${acName(m.ver) || '2004'})`, extensions: [m.ext] }];
 
   // ---------- pencereler ----------
+  const openDlg = abortable((b) => d.openDlg(b)); // yarıda kalan pencere S.saving'i açık bırakmasın
+  const confirm = (title, text, ok) => choose(title, [h('p', { class: 'muted' }, text)], [[null, t('Vazgeç')], [true, ok, true]]).then((v) => !!v);
   /** Düğmeli pencere: buttons = [[değer, metin, birincil?]]; Esc → null */
   function choose(title, body, buttons) {
-    return d.openDlg((f, resolve, close) => {
+    return openDlg((f, resolve, close) => {
       f.append(h('h2', {}, title), ...body.filter(Boolean), h('div', { class: 'actions' }, ...buttons.map(([v, text, primary]) =>
         h('button', { class: primary ? 'btn primary' : 'btn', type: 'button', ...(primary ? { autofocus: true } : {}), onclick: () => { resolve(v); close(); } }, text))));
     });
@@ -120,7 +158,7 @@ export function createSaver(d) {
     const list = offered(), help = FORMAT_HELP();
     const src = extOf(app.fileName) === 'dwg' && Number(d.getSysvar('DWGCTRLS', 0)) === 1 && list.some((f) => f.id === 'dwgsrc');
     const cur = src ? 'dwgsrc' : g.fmt;
-    return d.openDlg((f, resolve, close) => {
+    return openDlg((f, resolve, close) => {
       const sel = h('select', { autofocus: true, size: String(list.length), 'aria-label': t('Dosya biçimi'), style: 'width:100%' }, ...list.map((x) => h('option', { value: x.id, selected: x.id === cur }, formatLabel(x.id))));
       const info = h('p', { class: 'muted', 'aria-live': 'polite' });
       const def = h('input', { type: 'checkbox' });
@@ -144,9 +182,16 @@ export function createSaver(d) {
   // ---------- yazım ----------
   const nameFor = (id) => defaultName(app.fileName, id, { untitled: isUntitled() });
   /** Masaüstü / web yazımı → {path?, name, how} | null */
-  async function put(m, { path = null, name, key = m.ext, reuse = false }) {
+  async function put(m, { path = null, name, key = m.ext, reuse = false, force = false }) {
     if (desktop) {
-      const p = await desktop.saveFile({ defaultName: name, path, data: m.data, filters: filtersOf(m), backup: Number(d.getSysvar('ISAVEBAK', 1)) !== 0 });
+      const expect = path && !force ? await known.find((x) => samePath(x.path, path))?.sum : null;
+      const p = await desktop.saveFile({ defaultName: name, path, data: m.data, filters: filtersOf(m), backup: Number(d.getSysvar('ISAVEBAK', 1)) !== 0, ...(expect ? { expect } : {}) });
+      if (p?.conflict) {
+        const r = await choose(t('Dosya diskte değişmiş'), [h('p', {}, t('{name}, siz açtıktan ya da son kaydettikten sonra başka bir kullanıcı ya da program tarafından değiştirilmiş. Üzerine yazarsanız o değişiklikler kaybolur.', { name: baseName(path) }))],
+          [[null, t('Vazgeç')], ['force', t('Üzerine yaz')], ['saveAs', t('Farklı kaydet…'), true]]);
+        return r ? put(m, { path: r === 'force' ? path : null, name, force: true }) : null;
+      }
+      if (p) noteDisk(p, m.data);
       return p ? { path: p, name: baseName(p), how: 'file' } : null;
     }
     if (EXT.filePlatform?.save) return d.platformSave({ name, data: m.data, type: m.mime, key, reuse, filters: filtersOf(m) }); // FSA'da "Kaydet" aynı dosyaya yazar
@@ -171,47 +216,46 @@ export function createSaver(d) {
     try { m = build(id); } catch (err) {
       if (id !== 'dxf2004') throw err;
       console.error(err);
-      if (quiet || !(await d.confirm(t('DXF 2004 yazılamadı'), t('{msg}. Çizim ayrı bir DXF R12 dosyası olarak kaydedilsin mi? R12 birçok nesneyi basitleştirir.', { msg: err.message }), t('R12 olarak kaydet')))) { if (quiet) throw err; return false; }
+      if (quiet || !(await confirm(t('DXF 2004 yazılamadı'), t('{msg}. Çizim ayrı bir DXF R12 dosyası olarak kaydedilsin mi? R12 birçok nesneyi basitleştirir.', { msg: err.message }), t('R12 olarak kaydet')))) { if (quiet) throw err; return false; }
       return writeFmt('dxfr12', { ...g, kind: 'ask' }, { saveAs: true });
     }
     const direct = !saveAs && g.kind !== 'ask' && g.fmt === id ? g.path : null;
+    // buradan sonra bekleme var: yazılan içerikte olmayan düzenleme varsa çizim "değişti" kalır
+    const gen = watch.gen, loads = watch.loads;
     const a = await ask(m, g, !!direct, quiet);
     if (!a) return false;
     if (a === 'saveAs') { const f = await pickFormat(g); return f ? go(f, g, { saveAs: true }) : false; }
-    // buradan sonra bekleme var: yazılan içerikte olmayan düzenleme varsa çizim "değişti" kalır
-    let edited = false;
-    const off = doc.on?.((k) => { if (k === 'change' || k === 'load') edited = true; });
-    try {
-      const from = app.fileName;
-      const name = typed || (id === g.fmt ? g.name : nameFor(id));
-      let r;
-      try { r = await put(m, { path: path || direct, name, reuse: !saveAs && S.bound?.fmt === id }); } catch (err) {
-        console.error(err);
-        if (quiet || !direct) { toast(t('Dosya kaydedilemedi: {msg}', { msg: err.message }), true); return false; }
-        // salt okunur / kilitli hedef: çalışma kaybolmasın diye başka ad önerilir
-        if (!(await d.confirm(t('Dosya kaydedilemedi'), t('{name}: {msg}. Çizim başka bir adla kaydedilsin mi?', { name: g.name, msg: err.message }), t('Farklı kaydet…')))) return false;
-        r = await put(m, { path: null, name });
+    const from = app.fileName;
+    const name = typed || (id === g.fmt ? g.name : nameFor(id));
+    let r;
+    try { r = await put(m, { path: path || direct, name, reuse: !saveAs && S.bound?.fmt === id }); } catch (err) {
+      console.error(err);
+      if (quiet || !direct) { toast(t('Dosya kaydedilemedi: {msg}', { msg: err.message }), true); return false; }
+      // salt okunur / kilitli hedef: çalışma kaybolmasın diye başka ad önerilir
+      if (!(await confirm(t('Dosya kaydedilemedi'), t('{name}: {msg}. Çizim başka bir adla kaydedilsin mi?', { name: g.name, msg: err.message }), t('Farklı kaydet…')))) return false;
+      r = await put(m, { path: null, name });
+    }
+    if (!r) return false;
+    if (watch.loads !== loads) { report(m, r, { moved: false }); return false; } // beklerken başka çizim açıldı: yazılan dosya önceki çizimindir
+    if (wrongExt(m, r)) { toast(t('{name} adlı dosyaya {fmt} içeriği yazıldı ama uzantısı .{ext} değil; çizim kaydedilmemiş sayılıyor. Doğru uzantıyla yeniden kaydedin.', { name: r.name, fmt: m.label, ext: m.ext }), true); return false; }
+    if (desktop) {
+      app.savePath = r.path;
+      if (d.savePathNeedsRewrite(r.path) && id === 'dxf2004') { // ör. DOSYA alanları: kaydedilen dosyanın adıyla yeniden yaz (pencere yok)
+        EXT.quietLoss = true;
+        try { const data = d.writeDxf2004(doc); await desktop.saveFile({ path: r.path, data, backup: false }); noteDisk(r.path, data); } catch (err) { console.error(err); toast(t('DXF yeniden yazılamadı: {msg}', { msg: err.message }), true); } finally { EXT.quietLoss = false; }
       }
-      if (!r) return false;
-      if (wrongExt(m, r)) { toast(t('{name} adlı dosyaya {fmt} içeriği yazıldı ama uzantısı .{ext} değil; çizim kaydedilmemiş sayılıyor. Doğru uzantıyla yeniden kaydedin.', { name: r.name, fmt: m.label, ext: m.ext }), true); return false; }
-      if (desktop) {
-        app.savePath = r.path;
-        if (d.savePathNeedsRewrite(r.path) && id === 'dxf2004') { // ör. DOSYA alanları: kaydedilen dosyanın adıyla yeniden yaz (pencere yok)
-          EXT.quietLoss = true;
-          try { await desktop.saveFile({ path: r.path, data: d.writeDxf2004(doc), backup: false }); } catch (err) { console.error(err); toast(t('DXF yeniden yazılamadı: {msg}', { msg: err.message }), true); } finally { EXT.quietLoss = false; }
-        }
-        app.filePath = r.path; app.dwgSaved = null;
-        d.pushRecent?.(r.path);
-      }
-      app.fileName = r.name; // AutoCAD gibi: çizim artık bu dosyadır (başlık, DWGNAME)
-      S.bound = { path: r.path || null, name: r.name, fmt: id };
-      S.lossOk.add(id); S.ownOk = true;
-      doc.dirty = edited;
-      d.updateTitle();
-      report(m, r, { from: from !== r.name ? from : '' });
-      if (edited) toast(t('Kayıt sürerken yapılan değişiklikler dosyada YOK; yeniden kaydedin.'), true);
-      return !edited;
-    } finally { off?.(); }
+      app.filePath = r.path; app.dwgSaved = null;
+      d.pushRecent?.(r.path);
+    }
+    app.fileName = r.name; // AutoCAD gibi: çizim artık bu dosyadır (başlık, DWGNAME)
+    S.bound = { path: r.path || null, name: r.name, fmt: id };
+    S.lossOk.add(id); S.ownOk = true;
+    const edited = watch.gen !== gen;
+    doc.dirty = edited;
+    d.updateTitle();
+    report(m, r, { from: from !== r.name ? from : '' });
+    if (edited) toast(t('Kayıt sürerken yapılan değişiklikler dosyada YOK; yeniden kaydedin.'), true);
+    return !edited;
   }
 
   async function go(id, g, o) {
@@ -246,7 +290,7 @@ export function createSaver(d) {
   /** Dosyayı başka biçimde yaz; açık çizimin adı, yolu ve kayıt durumu değişmez (EXPORT) */
   function exportCopy(id) {
     return once(async () => {
-      if (!doc.items.size) { toast(t('Kaydedilecek çizim yok'), true); return false; }
+      if (allEntities(doc).next().done) { toast(t('Kaydedilecek çizim yok'), true); return false; } // yalnız paftası dolu çizim de yazılır
       if (id === 'dwg2000') { EXT.actions.dwgout(); return true; }
       const m = build(id);
       const r = await put(m, { key: null, name: nameFor(id) }); // key yok: Kaydet'in tutamağı değişmez
@@ -285,5 +329,5 @@ export function createSaver(d) {
     return !doc.dirty; // kaydetmekten vazgeçti ya da kayıt başarısız: çizim açık kalır
   }
 
-  return { save, exportCopy, confirmUnsaved, target, describe, nameFor, offered, resolveTyped, reset, state: S };
+  return { save, exportCopy, confirmUnsaved, target, describe, nameFor, offered, resolveTyped, reset, noteDisk, state: S };
 }

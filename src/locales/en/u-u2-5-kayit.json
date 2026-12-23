@@ -77,5 +77,7 @@
   "Yalnız dosya yolları tutulur; listeden çıkarmak dosyayı silmez.": "Only file paths are stored; removing one from the list does not delete the file.",
   "Listeyi temizle": "Clear list",
   "Çizimde kaydedilmemiş değişiklikler var. Pencere kapanmadan önce kaydedilsin mi?": "The drawing has unsaved changes. Save before the window closes?",
-  "Çizimde kaydedilmemiş değişiklikler var. Çıkmadan önce kaydedilsin mi?": "The drawing has unsaved changes. Save before exiting?"
+  "Çizimde kaydedilmemiş değişiklikler var. Çıkmadan önce kaydedilsin mi?": "The drawing has unsaved changes. Save before exiting?",
+  "Dosya diskte değişmiş": "File changed on disk",
+  "{name}, siz açtıktan ya da son kaydettikten sonra başka bir kullanıcı ya da program tarafından değiştirilmiş. Üzerine yazarsanız o değişiklikler kaybolur.": "{name} was changed by another user or program after you opened or last saved it. If you overwrite it, those changes are lost."
 }

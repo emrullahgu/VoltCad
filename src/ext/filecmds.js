@@ -7,6 +7,7 @@
 import { registerCommand, registerAction, registerSysvar, registerInit, getHost, registry } from '../ext-api.js';
 import { prompt, promptTool, matchKeyword } from '../prompt.js';
 import { FORMATS, formatOf, formatLabel, normSaveFormat, dwgPrefix } from '../savefmt.js';
+import { allEntities } from '../lossreport.js';
 import { t } from '../i18n.js';
 
 const H = () => getHost();
@@ -109,7 +110,7 @@ export function exportList(ed, app) {
 async function exportDialog(ed, app) {
   const host = H();
   if (!app?.fileOps?.saver || !host?.openDlg) { msg(NOFILE(), true); return; }
-  if (!host.modelDoc?.items?.size) { msg(t('Dışa aktarılacak çizim yok'), true); return; }
+  if (allEntities(host.modelDoc).next().done) { msg(t('Dışa aktarılacak çizim yok'), true); return; }
   const { h } = host, items = exportList(ed, app);
   const i = await host.openDlg((f, resolve, close) => {
     const sel = h('select', { autofocus: true, size: String(Math.min(14, items.length)), style: 'width:100%', 'aria-label': t('Dışa aktarma biçimi') }, ...items.map((x, k) => h('option', { value: String(k), selected: k === 0 }, x.label)));

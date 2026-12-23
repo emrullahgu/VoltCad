@@ -401,6 +401,15 @@ ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters, ba
     const r = await dialog.showSaveDialog(win, { title: t('Kaydet'), defaultPath: def, filters: Array.isArray(filters) ? filters : undefined });
     if (r.canceled || !r.filePath) return null;
     target = r.filePath;
+    // Linux penceresi uzantı eklemez: "plan" → "plan.dxf". Pencere bu adı sormadığı için var olan dosyada üzerine yazma ayrıca sorulur
+    const ext = path.extname(target) ? null : (Array.isArray(filters) && filters[0]?.extensions?.[0]);
+    if (typeof ext === 'string' && /^[a-z0-9]{1,8}$/i.test(ext)) {
+      target += '.' + ext;
+      if (fs.existsSync(target)) {
+        const q = await dialog.showMessageBox(win, { type: 'warning', buttons: [t('Üzerine yaz'), t('İptal')], defaultId: 1, cancelId: 1, noLink: true, title: t('Kaydet'), message: t('{path} zaten var. Üzerine yazılsın mı?', { path: target }) });
+        if (q.response !== 0) return null;
+      }
+    }
   }
   // başkasının kilitlediği dosyanın üzerine yazılmaz: önce sorulur (checkoutGuard), sonra kilit yazma anında
   // süreçler arası dışlama içinde yeniden denetlenir; arada kilit değiştiyse yeniden sorulur

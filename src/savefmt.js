@@ -3,7 +3,7 @@
 // DWG R2000 dönüşümü (src/ext/dwgout.js, deneysel) ve DWG'nin özgün sürümüyle yerinde kayıt (src/ext/dwginplace.js, koşullu).
 import { t } from './i18n.js';
 import { extOf, stemOf, baseName } from './filename.js';
-import { allEntities } from './lossreport.js';
+import { allEntities, drawCount } from './lossreport.js';
 import { isOle } from './ole.js';
 
 /** kw: komut satırı seçeneği · code: AutoCAD AcSaveAsType numarası (SAVEFORMAT bunu da kabul eder) · def: varsayılan biçim olabilir mi */
@@ -88,7 +88,7 @@ export function r12Report(doc) {
     if (!e.type || e.type === 'VIEWPORT') continue;
     if (e._src) { r.images++; continue; }
     if (isOle(e) || (R12_LOST.has(e.type) && !(e.type === 'REGION' && Array.isArray(e.loops)))) inc(r.lost, e.type);
-    else if (!R12_SAME.has(e.type)) inc(r.converted, e.type);
+    else if (!R12_SAME.has(e.type)) inc(drawCount(e, doc).real ? r.converted : r.lost, e.type); // çizilemeyen (proxy, özel sınıf…) patlatılınca hiçbir şey yazılmaz
   }
   r.layouts = (doc?.layouts || []).filter((L) => (L?._doc?.items?.size ?? L?.entities?.length ?? 0) > 0).length;
   return r;
