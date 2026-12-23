@@ -10,8 +10,9 @@ export const isProxyType = (t) => PROXY_TYPES.has(t);
 export const PF = Object.freeze({ ERASE: 1, TRANSFORM: 2, COLOR: 4, LAYER: 8, LINETYPE: 16, LTSCALE: 32, VISIBILITY: 64, CLONING: 128, LINEWEIGHT: 256, PLOTSTYLE: 512, NO_WARNING: 1024, R13: 32768 });
 
 const val = (rec, code) => { for (let i = 1; i < (rec?.length || 0); i++) if (rec[i][0] === code) return rec[i][1]; return undefined; };
-/** CLASS kaydının kimliği (ad + C++ adı + uygulama): aynı DXF adlı iki sınıf ayrışır */
-export const classKey = (rec) => `${up(val(rec, 1))}|${up(val(rec, 2))}|${up(val(rec, 3))}`;
+/** CLASS kaydının kimliği (ad + C++ adı + uygulama): aynı DXF adlı iki sınıf ayrışır. ASCII dışı harf \U+XXXX yazımıyla eşittir */
+const plain = (s) => up(String(s ?? '').replace(/\\U\+([0-9A-Fa-f]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))));
+export const classKey = (rec) => `${plain(val(rec, 1))}|${plain(val(rec, 2))}|${plain(val(rec, 3))}`;
 /** CLASS kaydı → {dxf, cpp, app, flags} */
 export const classInfo = (rec) => (rec ? { dxf: String(val(rec, 1) ?? '').trim(), cpp: String(val(rec, 2) ?? '').trim(), app: String(val(rec, 3) ?? '').trim(), flags: parseInt(val(rec, 90), 10) || 0 } : null);
 /** Uygulama alanı "Ad|Açıklama|Yayıncı|web" biçimindedir: okunur kısa ad */

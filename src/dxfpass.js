@@ -746,7 +746,7 @@ function xdataOut(xd, e, w, st, modified) {
 /** Ham varlık gövdesini yaz (ortak özellikler w.common ile güncel değerlerden; geri kalanı aynen). over: dönüştürülmüş gövde */
 function writeRaw(e, owner, w, st, over = null) {
   const p = e._pass;
-  let inProxy = false;
+  let inProxy = false, ownMap = p.innerMap; // sahip olunan nesnelerin tutamaçları: written() aynı nesnenin başka kopyasını gösterebilir
   const body = (over || p.raw ? recodeBody(e.type, over || p.raw, 'AC1018') : null) || (p.sat ? satBody(e.type, p.sat) : null);
   if (!body || !rawHasData(e.type, body)) return false;
   const ai = body.findIndex((t) => t[0] === 100 && String(t[1]).trim() === 'AcDbEntity');
@@ -754,15 +754,15 @@ function writeRaw(e, owner, w, st, over = null) {
   const a = w.out.a, start = a.length;
   w.common(e.type, e, owner, null);
   let wh = null;
-  for (let k = start + 1; k < a.length && a[k][0] !== 0; k++) if (a[k][0] === 5) { wh = a[k][1]; break; }
+  for (let k = start + 1; k < a.length && a[k][0] !== 0; k++) if (a[k][0] === 5) { if (p.innerH) a[k][1] = p.innerH; wh = a[k][1]; break; }
   const put = (c, v) => {
-    if (isPointerCode(c)) { const r = resolveEntityPtr(v, w, st); if (r) a.push([c, r]); else if (inProxy) a.push([c, '0']); return; } // malzeme, çizim stili… çözülemezse atlanır; proxy verisinde başvuru sırası korunur (0)
+    if (isPointerCode(c)) { const r = ownMap?.get(normH(v)) || resolveEntityPtr(v, w, st); if (r) a.push([c, r]); else if (inProxy) a.push([c, '0']); return; } // malzeme, çizim stili… çözülemezse atlanır; proxy verisinde başvuru sırası korunur (0)
     if (c === 100) inProxy = isProxyType(e.type) && /^AcDbProxy/i.test(String(v).trim());
     if (inProxy && c === 91) { a.push(proxyClassPair(v, p.pcls, w, st)); return; } // Ü2.7
     a.push([c, enc(w, v)]);
   };
   // u2-1-ole: varlığın sahip olduğu (360) nesneler: tutamaçlar gövdeden önce ayrılır, nesneler OBJECTS'e sonlandırıcıda yazılır
-  if (p.own?.objs && p.own.roots?.length) st.own.push({ objs: p.own.objs, roots: p.own.roots, map: planTree(p.own.objs, w), owner: wh || owner, cls: p.cls, pcls: p.pcls });
+  if (!p.innerH && p.own?.objs && p.own.roots?.length) st.own.push({ objs: p.own.objs, roots: p.own.roots, map: (ownMap = planTree(p.own.objs, w)), owner: wh || owner, cls: p.cls, pcls: p.pcls });
   for (let k = ai + 1; k < ae; k++) if (!COMMON_CODES.has(body[k][0])) put(body[k][0], body[k][1]);
   for (let k = ae; k < body.length; k++) put(body[k][0], body[k][1]);
   // alt varlıklar (VERTEX / ATTRIB / SEQEND)
@@ -801,6 +801,11 @@ function writeWrapped(e, owner, w, st) {
   for (const g of xdataGroups(p.xd)) { const app = String(g[0][1]).trim(); if (app && up(app) !== 'VOLTCAD') st.apps.set(up(app), app); }
   for (const [t, c] of Object.entries(p.cls || {})) if (t === e.type) st.classes.set(t, c);
   reserveProxyClasses(p.pcls, st);
+  // aynı nedenle sahip olunan (360) nesneler: varlığın bloktaki tutamacı şimdiden ayrılır, yoksa nesneler yazılmaz ve 360 boşa düşerdi
+  if (p.own?.objs && p.own.roots?.length) {
+    const h = inner._pass.innerH = w.H(), map = inner._pass.innerMap = planTree(p.own.objs, w); // map: gövde geç yazılır, written() o sırada başka kopyayı gösterebilir
+    st.own.push({ objs: p.own.objs, roots: p.own.roots, map, owner: h, cls: p.cls, pcls: p.pcls });
+  }
   writeBlockRef(e, owner, w, st, [inner], e._xf);
   st.stats.wrapped++;
   return true;

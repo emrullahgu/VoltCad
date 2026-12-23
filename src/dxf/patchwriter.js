@@ -858,6 +858,29 @@ function patchCore(doc, P, ctx) {
   }
   for (const [fi, place] of seeds) importRec(fi, place);
 
+  // Ü2.7: taşınan ham varlık (proxy…) anonim bloğa geçti: sahip olduğu (360) kaynak nesneleri aynen kalır, yalnız sahipleri bloktaki
+  // kaydı gösterir (yoksa INSERT'e bağlı öksüz kopyalar kalıyordu)
+  const owned = (D, i) => { const r = D.recs[i], o = []; let sub = false; for (let k = r.s + 1; k < r.e; k++) { const c = D.code[k]; if (c === 100) sub = true; else if (c >= 1000) break; else if (sub && c === 360) o.push(normH(D.vl[k])); } return o; };
+  for (const [si, { f }] of repl) {
+    const sr = S.recs[si], fr = F.recs[f.recs[0]];
+    if (fr.type !== 'INSERT' || sr.type === 'INSERT') continue;
+    const so = owned(S, si), fb = so.length ? fBlkByName.get(up(renames.get(recVal(F, fr, 2)) ?? recVal(F, fr, 2))) : null;
+    if (!fb) continue;
+    let ii = fb.begin + 1; while (ii < fb.end && F.recs[ii].type !== sr.type) ii++;
+    const fo = ii < fb.end ? owned(F, ii) : [];
+    if (fo.length !== so.length) continue;
+    so.forEach((h, n) => {
+      const oi = h && S.byHandle.get(h), fi = fo[n] && F.byHandle.get(fo[n]);
+      if (oi == null || fi == null || S.recs[oi].sec !== 'OBJECTS' || S.recs[oi].own !== sr.h || F.recs[fi].own !== F.recs[ii].h || M.has(fo[n])) return;
+      setM(fo[n], h);
+      const r = S.recs[oi]; let grp = false;
+      for (let k = r.s + 1; k < r.e && S.code[k] !== 100; k++) {
+        if (S.code[k] === 102) grp = S.vl[k].trim().startsWith('{');
+        else if (!grp && S.code[k] === 330) { deferred.push(() => pe.set(k, { to: k + 1, pairs: [[S.cl[k], mapH(F.recs[ii].h)]] })); break; }
+      }
+    });
+  }
+
   // ---------- kapanış: başvurulan tablo kayıtları, bloklar, nesneler
   const fTabOf = new Map(); // taze tablo kaydı → tablo adı
   for (const ft of fT) for (const fi of ft.recs) fTabOf.set(fi, ft.name);
