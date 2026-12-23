@@ -12,7 +12,7 @@ import { buildCanvasMenu } from '../cmdline/ctxmenu.js';
 import { menuContext } from './ctxmenu.js';
 import { t, tn } from '../i18n.js';
 
-registerCommand(['CUI', 'OZELLESTIR', 'ÖZELLEŞTİR', 'TOOLBAR'], 'cui');
+registerCommand(['CUI', 'OZELLESTIR', 'ÖZELLEŞTİR'], 'cui');
 registerAction('cui', () => { openCui(); });
 registerCommand(['CUIEXPORT', 'CUIDISAAKTAR'], 'cuiexport');
 registerAction('cuiexport', () => { exportFile(); });
