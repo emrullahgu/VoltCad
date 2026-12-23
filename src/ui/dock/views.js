@@ -20,6 +20,7 @@ export { el };
 /**
  * @param {HTMLElement} box
  * @param {{catalog: Map, open: (id) => void, isOpen: (id) => boolean, isPinned: (id) => boolean, togglePin: (id) => void,
+ *          modules?: {groups, items, icon, run} komut modülleri (Ü5.4: src/ext/menus.js),
  *          canPin: boolean, closedGroups: () => string[], setGroup: (id, open) => void}} o
  */
 export function renderModules(box, o) {
@@ -30,7 +31,7 @@ export function renderModules(box, o) {
     box.replaceChildren(q, list);
     q.addEventListener('input', () => box._fill());
     q.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); const first = filterCatalog(box._o.catalog, q.value)[0]; if (first && q.value.trim()) box._o.open(first.id); }
+      if (e.key === 'Enter') { e.preventDefault(); if (q.value.trim()) list.querySelector('.dk-mod')?.click(); }
       if (e.key === 'Escape' && q.value) { e.preventDefault(); e.stopPropagation(); q.value = ''; box._fill(); }
     });
     box._fill = () => {
@@ -38,20 +39,25 @@ export function renderModules(box, o) {
       const row = (p) => el('div', { class: 'dk-mod-row' },
         el('button', { type: 'button', class: 'dk-mod', 'data-pid': p.id, icon: p.id, title: p.label, onclick: () => o2.open(p.id) }, el('span', { class: 'l' }, p.label), p.cmd ? el('kbd', {}, p.cmd) : null),
         o2.canPin ? el('button', { type: 'button', class: 'dk-star', icon: 'star', onclick: () => { o2.togglePin(p.id); box._mark(); } }) : null);
+      // paleti olmayan modüller (pencere ya da araçla çalışanlar): tık komutu çalıştırır
+      const mod = o2.modules, cmds = mod ? filterCatalog(new Map(mod.items.map((p) => [p.id, p])), q.value) : [];
+      const cmdRow = (p) => { const b = el('button', { type: 'button', class: 'dk-mod', 'data-cmd-mod': p.cmd, title: p.label, onclick: () => mod.run(p.cmd) }, el('span', { class: 'l' }, p.label), el('kbd', {}, p.cmd)); b.insertAdjacentHTML('afterbegin', mod.icon(p.cmd, p.short)); return el('div', { class: 'dk-mod-row cmd' }, b); };
       const found = filterCatalog(o2.catalog, q.value);
       const searching = !!q.value.trim();
       const list = box.querySelector('.dk-mod-list');
-      if (searching) { list.replaceChildren(...(found.length ? found.map(row) : [el('p', { class: 'muted' }, t('Eşleşen modül yok'))])); box._mark(); return; }
-      list.replaceChildren(...groupCatalog(found).map((g) => {
-        const det = el('details', { class: 'dk-mod-group', open: !o2.closedGroups().includes(g.id) }, el('summary', {}, g.label, el('span', { class: 'n' }, String(g.items.length))), ...g.items.map(row));
+      if (searching) { list.replaceChildren(...(found.length || cmds.length ? [...found.map(row), ...cmds.map(cmdRow)] : [el('p', { class: 'muted' }, t('Eşleşen modül yok'))])); box._mark(); return; }
+      const group = (g, make) => {
+        const det = el('details', { class: 'dk-mod-group', open: !o2.closedGroups().includes(g.id) }, el('summary', {}, g.label, el('span', { class: 'n' }, String(g.items.length))), ...g.items.map(make));
         det.addEventListener('toggle', () => o2.setGroup(g.id, det.open));
         return det;
-      }));
+      };
+      list.replaceChildren(...groupCatalog(found).map((g) => group(g, row)), ...(mod?.groups || []).map((g) => ({ ...g, items: cmds.filter((p) => p.group === g.id) })).filter((g) => g.items.length).map((g) => group(g, cmdRow)));
       box._mark();
     };
     // açık / raya sabitli işaretleri yerinde güncellenir (liste yeniden kurulmaz: odak ve kaydırma korunur); dock her eşitlemede çağırır
     box._mark = () => {
       for (const r of box.querySelectorAll('.dk-mod-row')) {
+        if (r.classList.contains('cmd')) continue;
         const [b, star] = r.children, id = b.dataset.pid, pin = box._o.isPinned(id), lb = pin ? t('Raydan kaldır') : t('Raya sabitle');
         r.classList.toggle('on', box._o.isOpen(id));
         if (!star) continue;

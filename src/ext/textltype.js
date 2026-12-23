@@ -141,4 +141,4 @@ registerAction('psltscale', async (ed) => {
 });
 
 registerMenuItem({ label: t('Yazı stilleri (STYLE)…'), run: () => getHost().editor.run('STYLE') });
-registerMenuItem({ label: t('Çizgi tipleri / PSLTSCALE…'), run: () => getHost().editor.run('LINETYPE') });
+registerMenuItem({ label: t('Çizgi tipleri / PSLTSCALE…'), cmd: 'LINETYPE', run: () => getHost().editor.run('LINETYPE') });

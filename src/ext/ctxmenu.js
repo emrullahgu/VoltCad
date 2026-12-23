@@ -34,6 +34,7 @@ const el = (tag, attrs = {}, ...kids) => {
 };
 let stack = []; // açık menüler: [{el, items}] — 0 kök, sonrakiler alt menüler
 let onAct = null;
+let onClose = null; // menü kapanınca (menü çubuğu düğmesinin vurgusu; Ü5.4)
 let passKeys = false; // tuval menüsü: odaksız menüde Enter/Boşluk menüyü kapatıp çizime geçer
 let listeners = null;
 
@@ -65,9 +66,10 @@ export function closeMenus() {
     window.removeEventListener('keydown', listeners.key, true);
     window.removeEventListener('resize', listeners.close);
     window.removeEventListener('blur', listeners.close);
-    document.removeEventListener('wheel', listeners.close, true);
+    document.removeEventListener('wheel', listeners.wheel, true);
     listeners = null;
   }
+  const fn = onClose; onClose = null; fn?.();
 }
 export const menuOpen = () => stack.length > 0;
 
@@ -159,13 +161,14 @@ function onKey(e) {
  * Menü gösterir. items: src/cmdline/ctxmenu.js öğe biçimi; öğede run() varsa o, yoksa opts.onAct(act, item) çağrılır.
  * @param {number} x @param {number} y istemci koordinatları
  * @param {Array} items
- * @param {{onAct?: Function, title?: string, focus?: boolean, above?: boolean}} [opts]  above: menü (x, y)'nin üstüne açılır
+ * @param {{onAct?: Function, title?: string, focus?: boolean, above?: boolean, onClose?: Function}} [opts]  above: menü (x, y)'nin üstüne açılır
  */
 export function showMenu(x, y, items, opts = {}) {
   if (!HAS_DOM || !items?.length) return false;
   injectStyle();
   closeMenus();
   onAct = opts.onAct || null;
+  onClose = opts.onClose || null;
   passKeys = !!opts.passKeys;
   const m = openLevel(0, items, x, y, null, opts.title);
   if (opts.above) m.style.top = `${Math.max(4, Math.round(y - m.getBoundingClientRect().height))}px`; // durum çubuğu: düğmenin üstüne
@@ -180,8 +183,9 @@ export function showMenu(x, y, items, opts = {}) {
     },
     key: onKey,
     close: () => closeMenus(),
+    wheel: (e) => { if (!stack.some((s) => s.el.contains(e.target))) closeMenus(); }, // uzun menünün kendi içinde kaydırma kapatmaz
   };
-  setTimeout(() => { if (!listeners) return; document.addEventListener('pointerdown', listeners.down, true); document.addEventListener('wheel', listeners.close, true); }, 0);
+  setTimeout(() => { if (!listeners) return; document.addEventListener('pointerdown', listeners.down, true); document.addEventListener('wheel', listeners.wheel, true); }, 0);
   window.addEventListener('keydown', listeners.key, true);
   window.addEventListener('resize', listeners.close);
   window.addEventListener('blur', listeners.close);

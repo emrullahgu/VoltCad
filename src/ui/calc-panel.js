@@ -34,6 +34,8 @@ export function selectionLengthM(ids = editor.sel) {
   return n ? { m: L * unitToMeter(doc.units), n } : null;
 }
 let calcKind = 'vd';
+/** Hesap sekmesinde türü seçer (Ü5.4: GERILIMDUSUMU) */
+export function showCalcKind(k) { calcKind = k; if (typeof document !== 'undefined') renderCalc(); }
 export function renderCalc() {
   const box = $('#tab-calc');
   const kindSel = h('select', { onchange: (e) => { calcKind = e.target.value; renderCalc(); } },

@@ -243,6 +243,7 @@ $('#fileGroup').append(btnOpen, menu(btnImport, [
   { label: t('Çizim bilgileri'), run: showInfo },
 ]));
 const btnParam = setLbl(tbtn('matchprop', t('Parametrik'), t('Kısıtlamalar ve dinamik blok')), t('Parametrik ▾'));
+btnParam.classList.add('tb-param'); // menü çubuğu açıkken gizlenir (Ü5.4)
 $('#fileGroup').append(menu(btnParam, [
   [t('Yatay'), 'GH'], [t('Düşey'), 'GV'], [t('Paralel'), 'GPA'], [t('Dik'), 'GPE'], [t('Eşit'), 'GE'], [t('Çakışık (uç)'), 'GCO'], [t('Sabit'), 'GF'], [t('Eşmerkezli'), 'GCON'],
   [t('Teğet'), 'GCTANGENT'], [t('Simetrik'), 'GCSYMMETRIC'], [t('Eşdoğrusal'), 'GCCOLLINEAR'], [t('Orta nokta'), 'GCMIDPOINT'], [t('Nesne üzerinde nokta'), 'GCPOINTONOBJECT'], [t('Otomatik kısıtla'), 'AUTOCONSTRAIN'],
@@ -252,6 +253,7 @@ $('#fileGroup').append(menu(btnParam, [
 ].map(([label, kbd]) => ({ label, kbd, run: () => { editor.run(kbd); canvas.focus(); } }))));
 if (EXT.menu.length) {
   const btnExt = setLbl(tbtn('matchprop', t('Araçlar'), t('Ek araçlar')), t('Araçlar ▾'));
+  btnExt.classList.add('tb-tools');
   $('#fileGroup').append(menu(btnExt, EXT.menu.map((it) => ({ label: it.label, kbd: it.kbd, run: () => { it.run(); canvas.focus(); } }))));
 }
 const btnUndo = tbtn('undo', '', t('Geri al (Ctrl+Z)'), () => editor.run('U'));
@@ -1115,7 +1117,11 @@ app.parseCad = (name, buffer) => parse(name, buffer); // gerçek XREF (src/ext/x
 app.aliases = loadPgp().user; // kullanıcı takma adları (varsayılan tabloyu örter); pgpState.user ile aynı nesne
 // Ü1.3 sarmalayıcı komutlar (src/ext/cmdwrap.js): LAYER, PROPERTIES, OPEN/NEW/QSAVE/SAVEAS/CLOSE, ADCENTER
 app.showTab = (name) => showTab(name);
-app.fileOps = { open: () => openDialog(), new: () => newDrawing(), qsave: () => saveDxf(false), saveas: () => saveDxf(true), close: () => closeDrawing() };
+app.fileOps = { open: () => openDialog(), new: () => newDrawing(), qsave: () => saveDxf(false), saveas: () => saveDxf(true), close: () => closeDrawing(),
+  // Ü5.4: komutu olmayan dosya işleri (src/ext/menus.js komutları) ve son açılanlar
+  importDialog: (...a) => importDialog(...a), saveVcad: () => saveVcad(), saveR12: () => saveDxf(true, 'r12'), svg: () => exportSvgFile(), png: (view) => exportPng(view), print: () => printDrawing(), info: () => showInfo(),
+  recent: () => (desktop ? recentFiles() : []), openRecent: async (p) => { const f = await desktop.openPath(p); if (f) openBuffer(f.name, f.data, f.path); else toast(t('Dosya bulunamadı veya erişim izni yok (bir kez "Aç" penceresinden açın): ') + p, true); } };
+app.icons = ICON; // şerit ve menü simgeleri (Ü5.4)
 function closeDrawing() {
   doc.load({ layers: [{ name: '0', colorIndex: 7 }], blocks: [], entities: [], header: { INSUNITS: 4 } }, '');
   app.fileName = null; app.filePath = null; app.savePath = null;
@@ -2099,6 +2105,7 @@ function savePrefs() {
 refreshToggles();
 renderLayers(); renderProps(); renderFind(); updateStatus(); renderRecent();
 app.prompt(t('Komut:'));
+app.menus?.mount(); // Ü5.4: menü çubuğu ve şerit (src/ext/menus.js); dock ölçüleri bundan sonra alınır
 app.dock?.mount({ render: renderTab }); // Ü5.1: paletler (src/ext/dock.js)
 if (!qFile) setTimeout(checkRecovery, 600);
 autoloadLisp();

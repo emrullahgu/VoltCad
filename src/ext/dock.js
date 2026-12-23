@@ -36,7 +36,7 @@ function getCatalog() {
 registerTab({
   key: 'modules', label: t('Modüller'),
   render: (el) => renderModules(el, {
-    catalog: getCatalog(), canPin: !!D?.on, closedGroups: () => D?.layout.closedGroups || [],
+    catalog: getCatalog(), modules: app()?.menus?.modules?.() || null, canPin: !!D?.on, closedGroups: () => D?.layout.closedGroups || [],
     open: (id) => { if (D?.on) D.open(id); else if (id === HOME_ID) document.getElementById('cmdInput')?.focus(); else app()?.showTab?.(id); },
     isOpen: (id) => !!D?.on && D.isOpen(id), isPinned: (id) => !!D?.layout.pins.includes(id),
     togglePin: (id) => D?.togglePin(id), setGroup: (id, on) => D?.setGroup(id, on),

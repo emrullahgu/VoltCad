@@ -47,7 +47,7 @@ registerAction('matchpropset', () => { openMatchSettings(); });
 registerMenuItem({ label: t('Sınır oluştur — iç noktadan polyline (BOUNDARY)'), kbd: 'BO', run: () => getHost().editor.run('boundary') });
 registerMenuItem({ label: t('Maske / Wipeout'), kbd: 'WIPEOUT', run: () => getHost().editor.run('wipeout') });
 registerMenuItem({ label: t('Geometri ölç — mesafe, yarıçap, açı, alan (MEASUREGEOM)'), kbd: 'MEA', run: () => getHost().editor.run('measuregeom') });
-registerMenuItem({ label: t('Özellik eşle ayarları…'), kbd: 'MA → A', run: () => openMatchSettings() });
+registerMenuItem({ label: t('Özellik eşle ayarları…'), kbd: 'MA → A', cmd: 'MATCHPROPAYAR', run: () => openMatchSettings() });
 registerDxfWriter(wipeoutDxfWriter);
 registerDxfFinalizer(wipeoutDxfFinalizer);
 
