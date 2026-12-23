@@ -13,7 +13,7 @@
 // Öneriler çizimi ancak kullanıcı "Uygula"ya basınca, tek geri alma adımı olarak değiştirir (günlükte cmd='AGENT').
 import {
   registerCommand, registerAction, registerMenuItem, registerTab, registerInit, registerCommitHook, getHost,
-  agentToolRegistry, agentPrivacy, agentProviders, registry, setSysvar, getSysvar,
+  agentToolRegistry, agentPrivacy, agentProviders, registry, setSysvar, getSysvar, onActiveDoc,
 } from '../ext-api.js';
 import { t, tn, getLang, langInfo, fmtNum, numLocale } from '../i18n.js';
 import { createProposalStore } from '../agent/proposals.js';
@@ -462,7 +462,7 @@ registerInit((host) => {
     const d = host.modelDoc || host.doc;
     if (!d?.on) { if (n < 400) setTimeout(() => attach(n + 1), 25); return; }
     // başka çizim açılınca öneriler eski belgeye aittir: sohbet sıfırlanır (bekleyen öneriler iptal)
-    d.on((k) => { if (k === 'load') { docRev++; focusId = null; cache = null; rejectDraft.clear(); openDiffs.clear(); session.reset(); } });
+    onActiveDoc((k) => { if (k === 'load') { docRev++; focusId = null; cache = null; rejectDraft.clear(); openDiffs.clear(); session.reset(); } }, host.modelDoc ? host : { modelDoc: d });
   };
   attach();
   try { agentProviders()?.onChange?.(() => schedulePaint()); } catch { /* yok */ }

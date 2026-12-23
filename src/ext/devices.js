@@ -13,7 +13,7 @@
 // öteki alanlardakiler (paftalar) hemen ardından ayrı "Çapraz referans (otomatik)" adımıyla güncellenir (değişiklik kancası).
 import {
   registerCommand, registerAction, registerMenuItem, registerTab, registerNativeHook, registerLoadHook, registerXdataField, registerInit,
-  registerTxHook, registerCommitHook, getHost,
+  registerTxHook, registerCommitHook, getHost, onActiveDoc,
 } from '../ext-api.js';
 import { registerPack } from '../rules.js';
 import {
@@ -135,7 +135,7 @@ registerTab({ key: 'devices', label: t('Cihazlar'), render: (el) => renderPalett
 
 registerInit((H) => {
   const md = H?.modelDoc;
-  if (md && typeof md.on === 'function') md.on((k) => { if (k === 'load') { clearTimeout(S.timer); S.timer = 0; S.pending = false; schedulePanel(); } });
+  if (md && typeof md.on === 'function') onActiveDoc((k) => { if (k === 'load') { clearTimeout(S.timer); S.timer = 0; S.pending = false; schedulePanel(); } }, H);
 });
 
 function guard(fn, name) {

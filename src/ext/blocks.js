@@ -18,7 +18,8 @@
 //   blockprops BLOCKPROPS, BLOKOZELLIK             blok tanımı özellikleri (açıklama, birim, parçalanabilir…)
 // Çekirdek B / BLOCK, I / INSERT, PU / PURGE takma adları editor.js'te kalır (entegrasyon noktası: belge "Entegrasyon").
 import { registerCommand, registerAction, registerMenuItem, registerTab, registerExploder, registerPrimFilter, registerTxHook,
-  registerLoadHook, registerNativeHook, getHost } from '../ext-api.js';
+  registerLoadHook, registerNativeHook, getHost, registerDocState,
+} from '../ext-api.js';
 import {
   planBlock, planInsert, commitBlocks, makeAttdef, tagError, belowPoint, attdefList, attributedBlocks, userBlocks, reorderAttdefs, updateAttdef,
   removeAttdef, insertAttribs, editAttribs, blockNameError, suggestName, blockUsage, explodeGuard, withBlockProps, blockDeps, allocId,
@@ -111,6 +112,13 @@ function resumeSession(doc, data) {
   rebuildBlockRefs(d, [s.name]);
   setTimeout(() => { if (!session()) return; if (S.palEl) renderPalette(S.palEl); getHost()?.toast?.(t('Dosya blok düzenleyici açıkken kaydedilmiş: "{name}" düzenlemesi sürüyor — BSAVE ya da BCLOSE ile bitirin', { name: s.name })); }, 0);
 }
+
+// Ü5.9: açık blok düzenleme oturumu sekmesiyle birlikte saklanır
+registerDocState({
+  key: 'blocks',
+  save: () => ({ bedit: session(), lastIns: S.lastIns, lastAttdef: S.lastAttdef }),
+  restore: (doc, st) => { S.bedit = st?.bedit || null; S.lastIns = st?.lastIns || null; S.lastAttdef = st?.lastAttdef || null; },
+});
 
 // ---------------- yardımcılar ----------------
 /** Model belgesi (pafta sekmesindeyken de): blok / katman tabloları ortaktır, kullanım model + paftalarda aranır */

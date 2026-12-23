@@ -12,12 +12,12 @@
 //   kalır; rıza kapatılınca hepsi silinir. Hiçbir veri ağa gönderilmez (çıkış kapısına kayıt gerekmez).
 //
 // Komutlar (adlar çevrilmez): DOSYAPLATFORM / FILEPLATFORM, SONDOSYALAR / RECENTFILES, PAYLAS / PAYLAŞ / SHAREFILE
-import { registerCommand, registerAction, registerMenuItem, registerInit, getHost, setFilePlatform } from '../ext-api.js';
+import { registerCommand, registerAction, registerMenuItem, registerInit, getHost, setFilePlatform, onActiveDoc, registerDocState } from '../ext-api.js';
 import { t, numLocale } from '../i18n.js';
 import { platform } from '../platform.js';
 import {
   detectFileCaps, createFileService, createRecentStore, opfsBlobs, capabilityRows, shareTargetCount, stripShareParam,
-  sharedFileName, extOfName, OPEN_EXTS, SHARE_CACHE, RECENT_MAX_FILE,
+  sharedFileName, extOfName, OPEN_EXTS, SHARE_CACHE, RECENT_MAX_FILE, fileStamp, diskState,
 } from '../platform/files.js';
 
 const HAS_DOM = typeof window !== 'undefined' && typeof document !== 'undefined' && typeof navigator !== 'undefined';
@@ -32,6 +32,39 @@ function standalone() {
 }
 
 let caps = null, svc = null, recent = null, attached = null;
+// Ü5.7: etkin çizimin açıldığı dosya {name, handle, stamp} (Chromium). İlk Kaydet'te sorulur; "Üzerine kaydet" denirse sonraki
+// kayıtlar aynı dosyaya gider. Her çizim sekmesinin kendi kaydı vardır (registerDocState aşağıda).
+let origin = null, opening = null, stamp = null;
+
+/** İlk yerinde kayıt sorusu → 'over' | 'as' | null (vazgeç) */
+function askOverwrite(name, changed) {
+  const { h, openDlg } = H();
+  return openDlg((f, resolve, close) => {
+    const b = (k, label, cls = '') => h('button', { class: 'btn' + cls, type: 'button', autofocus: k === 'over' && !changed, onclick: () => { resolve(k); close(); } }, label);
+    f.append(h('h2', {}, changed ? t('Dosya diskte değişmiş') : t('Açılan dosyanın üzerine kaydet')),
+      h('p', {}, changed ? t('{name} siz açtıktan sonra başka bir program ya da kullanıcı tarafından değiştirilmiş. Üzerine kaydederseniz o değişiklikler kaybolur.', { name })
+        : t('{name} dosyasının üzerine yazılsın mı? Bu çizim için bir kez sorulur; tarayıcı ayrıca yazma izni isteyebilir.', { name })),
+      changed ? null : h('p', { class: 'muted' }, t('Tarayıcıda yedek (.bak) tutulmaz. Özgün dosyayı korumak için "Farklı kaydet" seçin.')),
+      h('div', { class: 'actions' }, b(null, t('Vazgeç')), b('as', t('Farklı kaydet…'), changed ? ' primary' : ''), b('over', t('Üzerine kaydet'), changed ? ' danger' : ' primary')));
+  });
+}
+
+/** Ctrl+S (DXF): açılan dosyaya ya da son kaydedilen dosyaya yazmadan önceki sorular → save seçenekleri | null */
+async function inPlace(o) {
+  if (o.key !== 'dxf' || !o.reuse || svc.saveBackend(o) !== 'fsa') return o;
+  let handle = svc.handleFor('dxf'), known = stamp;
+  const first = !handle && origin && extOfName(origin.name) === 'dxf';
+  if (first) { handle = origin.handle; known = origin.stamp; }
+  if (!handle) return o;
+  const changed = await diskState(handle, known);
+  if (first || changed === 'changed') {
+    const k = await askOverwrite(handle.name || origin?.name || '', changed === 'changed');
+    if (!k) return null;
+    if (k === 'as') return { ...o, reuse: false };
+    svc.setHandle('dxf', handle);
+  }
+  return o;
+}
 
 function jsonStore(key) {
   return {
@@ -96,11 +129,16 @@ if (WEB) {
     saveBackend: (o) => svc.saveBackend(o),
     pickOpen: (o) => svc.pickOpen(o),
     async save(o) {
-      const r = await svc.save(o);
+      const opt = await inPlace(o);
+      if (!opt) return null;
+      const r = await svc.save(opt);
+      if (r?.how === 'fsa' && o.key === 'dxf') { try { stamp = fileStamp(await svc.handleFor('dxf')?.getFile()); } catch { stamp = null; } }
       if (r) await rememberCopy(r.name || o.name, o.data);
       return r;
     },
-    opened({ name, data }) { rememberCopy(name, data); }, // kopya eşzamanlı alınır; ardından openAny tamponu işçiye aktarır
+    /** Etkin çizimin dosya tutamağı (aynı dosya ikinci kez açılınca sekmesine geçmek için) */
+    openHandle: (st) => (st === undefined ? origin?.handle || svc.handleFor('dxf') : st?.origin?.handle || st?.handles?.find(([k]) => k === 'dxf')?.[1]) || null,
+    opened({ name, data, handle, file }) { opening = handle ? { name: String(name).normalize('NFC'), handle, stamp: fileStamp(file) } : null; rememberCopy(name, data); }, // kopya eşzamanlı alınır; ardından openAny tamponu işçiye aktarır
     attach(fns) {
       attached = fns || null;
       if (caps.caches) setTimeout(() => { consumeShareTarget(); }, 0);
@@ -108,7 +146,18 @@ if (WEB) {
     forget: (k) => svc.forget(k),
   });
   // Yeni çizim / başka dosya açılınca "Kaydet" tutamağı unutulur (masaüstündeki app.savePath = null ile aynı)
-  registerInit((host) => { host.modelDoc?.on?.((k) => { if (k === 'load') svc.forget(); }); });
+  registerInit((host) => {
+    if (host.modelDoc?.on) onActiveDoc((k, info, doc) => {
+      if (k !== 'load' || info?.switch) return;
+      svc.forget(); stamp = null;
+      origin = opening && doc?.name === opening.name ? opening : null; opening = null;
+    }, host);
+  });
+  registerDocState({
+    key: 'pwafiles',
+    save: () => ({ handles: svc.handles(), origin, stamp }),
+    restore: (doc, st) => { svc.setHandles(st?.handles); origin = st?.origin || null; stamp = st?.stamp || null; },
+  });
 }
 
 // ------------------------------------------------------------------ komutlar

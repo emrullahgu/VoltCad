@@ -15,7 +15,7 @@
 // Katman görünürlüğü (off / frozen) inceleme sırasında serbesttir ve moddan çıkınca eski hâline döner.
 // Ağa hiçbir şey gönderilmez.
 import {
-  registerCommand, registerAction, registerSysvar, getSysvar, setSysvar, registerInit, getHost, registry,
+  registerCommand, registerAction, registerSysvar, getSysvar, setSysvar, registerInit, getHost, registry, onActiveDoc, registerDocState,
 } from '../ext-api.js';
 import { resolveCommand } from '../editor.js';
 import { CadDocument } from '../document.js';
@@ -88,6 +88,17 @@ registerSysvar('VCREVIEWAUTO', {
 // ---- komut ----
 registerCommand(['INCELE', 'İNCELE', 'INCELEME', 'İNCELEME', 'REVIEW', 'REVIEWMODE'], 'reviewmode');
 registerAction('reviewmode', () => setActive(!state.active, { source: 'user' }));
+
+// Ü5.9: katman görünürlüğünün anlık görüntüsü her sekmenindir; mod başka sekmede kapatıldıysa dönüşte geri yüklenir
+registerDocState({
+  key: 'review',
+  save: () => ({ snap: state.layerSnap }),
+  restore: (doc, st) => {
+    if (state.active) { state.layerSnap = st?.snap || snapshotLayers(doc?.layers); if (HAS_DOM) setTimeout(refreshLayouts, 0); return; }
+    if (st?.snap) restoreLayers(doc?.layers, st.snap);
+    state.layerSnap = null;
+  },
+});
 
 function modelDoc() { const H = getHost(); return H?.modelDoc || H?.doc || null; }
 
@@ -414,8 +425,8 @@ registerInit((H) => {
   }
   const doc = modelDoc();
   if (doc && typeof doc.on === 'function') {
-    doc.on((kind) => {
-      if (kind !== 'load') return;
+    onActiveDoc((kind, info, doc) => {
+      if (kind !== 'load' || info?.switch) return; // sekme değişimi: registerDocState
       if (state.active) {
         // inceleme sırasında başka dosya açıldı: anlık görüntü yeni çizimin katmanlarına geçer
         state.layerSnap = snapshotLayers(doc.layers);
@@ -427,6 +438,6 @@ registerInit((H) => {
       const go = shouldAutoStart({ policy: getSysvar('VCREVIEWAUTO', 1), device: detectDevice(env), entityCount: doc.order?.length || 0, active: state.active });
       // openFile doc.load'dan sonra dosya adı vb. ayarlar: mod bir sonraki görevde açılır
       if (go) setTimeout(() => { if (!state.active) setActive(true, { source: 'auto' }); }, 0);
-    });
+    }, H?.modelDoc ? H : { modelDoc: doc });
   }
 });

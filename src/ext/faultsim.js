@@ -8,7 +8,7 @@
 //   ARIZAKAPAT, FAULTCLEAR      arıza kaplamasını kaldırır (ETKIKAPAT ile aynı kaplama)
 // Ayarlar (durumlar, Δt, cihaz atamaları, kural denetimi) proje verisinde saklanır: project.ext.faultsim (.vcad).
 import {
-  registerCommand, registerTool, registerAction, registerMenuItem, registerExportItem, registerInit, extData, getHost,
+  registerCommand, registerTool, registerAction, registerMenuItem, registerExportItem, registerInit, extData, getHost, onActiveDoc,
 } from '../ext-api.js';
 import { buildNetGraph, nodeOfEntity, resolveTarget, simulateOpen } from '../netgraph.js';
 import { buildNetModel, resolveBus, netLabel } from '../net/model.js';
@@ -386,5 +386,5 @@ try { registerFaultPack(rulePackSource); } catch (err) { console.warn('Arıza si
 
 registerInit((H) => {
   if (typeof H?.modelDoc?.on !== 'function') return;
-  H.modelDoc.on((k) => { if (k === 'load') { stopAnim(); FS.last = null; FS.node = null; FS.scan = null; FS.scanSig = null; FS.modeId = null; FS.I = null; FS.saved = null; FS.overlayKeys = null; } });
+  onActiveDoc((k) => { if (k === 'load') { stopAnim(); FS.last = null; FS.node = null; FS.scan = null; FS.scanSig = null; FS.modeId = null; FS.I = null; FS.saved = null; FS.overlayKeys = null; } }, H);
 });

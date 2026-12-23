@@ -7,7 +7,7 @@
 // Komutlar: DWGSAVEBACK / DWGYERINDE / DWGGERIKAYDET · Dışa aktar menüsü · Sistem değişkeni DWGINPLACE (1 açık, 0 kapalı).
 // Ctrl+S bağlantısı: ext-api registerSaveHandler; main.js'te runSaveHandlers çağrısı (docs/features/dwg-yerinde.md §Bağlantı).
 // AutoCAD / ODA ile açma doğrulaması henüz SAHİP tarafından yapılmadı (docs/arastirma/2026-12-21-dwg-poc.md §7).
-import { registerCommand, registerAction, registerExportItem, registerSysvar, getSysvar, registerLoadHook, registerSaveHandler, registerSavePathHook, getHost, extData } from '../ext-api.js';
+import { registerCommand, registerAction, registerExportItem, registerSysvar, getSysvar, registerLoadHook, registerSaveHandler, registerSavePathHook, getHost, extData, holdTabs } from '../ext-api.js';
 import { snapshotDoc, planInplace, bindFresh } from '../dwg/inplace/plan.js';
 import { inplaceSupport } from '../dwg/inplace/source.js';
 import { trInplaceMsg } from '../dwg/inplace/messages.js';
@@ -147,7 +147,8 @@ let saving = false;
  * Aynı anda tek kayıt çalışır. Hata olursa bildirilir ve çizim "kaydedilmemiş" kalır.
  * @returns {Promise<boolean>} true: kayıt işlendi / vazgeçildi; false: çağıran DXF 2004 yazmalı
  */
-export async function saveBackDwg(opts = {}) {
+export const saveBackDwg = (opts = {}) => holdTabs(runSaveBack(opts), { hard: true }); // Ü5.9: kayıt sürerken sekme değişmez
+async function runSaveBack(opts) {
   const H = getHost(); if (!H) return true;
   if (saving) { H.toast(t('Önceki DWG kaydı sürüyor; bitince yeniden kaydedin'), true); return true; }
   saving = true;

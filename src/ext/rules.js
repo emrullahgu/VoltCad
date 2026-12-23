@@ -9,7 +9,7 @@
 //   YOKSAYSIFIRLA, RULEIGNORERESET         yok sayma listesini temizler
 import {
   registerCommand, registerAction, registerMenuItem, registerInit, registerCommitHook, registerNativeHook, registerXdataField,
-  registerSysvar, getSysvar, setSysvar, extData, getHost,
+  registerSysvar, getSysvar, setSysvar, extData, getHost, onActiveDoc,
 } from '../ext-api.js';
 import {
   evaluate, createContext, listPacks, getPack, registerPack, unregisterPack, parsePackJson, validatePack, findingsCsv, countFindings,
@@ -283,18 +283,17 @@ registerCommitHook(() => { schedule(); });
 registerInit((H) => {
   const m = H?.modelDoc;
   if (m && typeof m.on === 'function') {
-    m.on((k) => {
+    onActiveDoc((k, info, m) => {
       if (k !== 'load') return;
       // yeni çizim: önceki bulgular "düzeldi" sayılmamalı
       cancelSchedule();
       R.findings = []; R.counts = countFindings([]); R.ctx = null;
       // .vcad yerel kancası ya da DXF XDATA bu yüklemede durumu kurmadıysa önceki çizimin ayarları temizlenir
-      freshState(m).fresh = false;
+      if (!info?.switch) { freshState(m).fresh = false; installUserPacks(m); }
       ignoreVer++;
-      installUserPacks(m);
       updateBadge(); emit();
       schedule(50);
-    });
+    }, H);
   }
 });
 

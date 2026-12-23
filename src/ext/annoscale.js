@@ -8,7 +8,7 @@
 // Durum çubuğu: geçerli ölçek seçicisi, GÖR (ANNOALLVISIBLE) ve OTO (ANNOAUTOSCALE) düğmeleri.
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerNativeHook, registerTxHook, registerXdataField, registerInit,
-  registerLoadHook, registerSysvar, registerPropsSection, getHost, getSysvar,
+  registerLoadHook, registerSysvar, registerPropsSection, getHost, getSysvar, onActiveDoc,
 } from '../ext-api.js';
 import {
   cfgOf, cfgRef, sanitizeCfg, setCannoscale, reconcileChanges, annotateNew, annoKind, isAnno, makeAnno, clearAnno, curK, curN, nOfName,
@@ -333,7 +333,7 @@ function initStatus(H) {
     const wrap = h('span', { id: 'stAnno', class: 'st-anno', title: t('Ek açıklama ölçeği') }, h('span', {}, 'Ö.Ö.'), sel, vis, auto);
     anchor.after(wrap);
     stEls = { sel, vis, auto };
-    H.modelDoc.on((k) => { if (k === 'load' || k === 'change') updateStatus(); });
+    onActiveDoc((k) => { if (k === 'load' || k === 'change') updateStatus(); }, H);
     updateStatus();
   };
   setTimeout(go, 0);

@@ -3,7 +3,7 @@
 // Araçlar uygulama geneli ajan araç kaydına (registerAgentTool) yüklenirken kaydedilir; ajan döngüsünü agent-ui çalıştırır.
 // Ağ erişimi yoktur. render_view görüntüsü yalnız ayrı egress-gate rızasıyla üretilir; gönderimi sağlayıcı yapar.
 // Sağlayıcılarda görüntü eki yolu henüz olmadığı için render_view kaydedilmez (RENDER_VIEW_AVAILABLE, cad-view.js).
-import { registerAgentTool, registerEgressTarget, getEgressGate, registerCommand, registerAction, registerMenuItem, registerInit, getHost } from '../ext-api.js';
+import { registerAgentTool, registerEgressTarget, getEgressGate, registerCommand, registerAction, registerMenuItem, registerInit, getHost, onActiveDoc } from '../ext-api.js';
 import { createCadReadTools, wcmatchFn } from '../agent/tools/cad-read.js';
 import { createCadProposeTools } from '../agent/tools/cad-propose.js';
 import { createCadLispTool } from '../agent/tools/cad-lisp.js';
@@ -105,7 +105,7 @@ for (const def of TOOLS) {
 registerInit(() => {
   // gönderim yolu yokken hedef kaydedilmez: Gizlilik sekmesi var olmayan bir gönderim için izin sunmasın
   if (RENDER_VIEW_AVAILABLE) { try { registerEgressTarget(renderViewTarget()); } catch (err) { console.warn('render_view çıkış hedefi', err); } }
-  try { H()?.doc?.on?.((kind) => { if (kind === 'load') onDocumentLoaded(); }); } catch (err) { console.warn('render_view belge dinleyicisi', err); }
+  try { const h = H(); if ((h?.modelDoc || h?.doc)?.on) onActiveDoc((kind) => { if (kind === 'load') onDocumentLoaded(); }, h.modelDoc ? h : { modelDoc: h.doc }); } catch (err) { console.warn('render_view belge dinleyicisi', err); }
 });
 
 // ---------------- AJANARACLARI diyaloğu ----------------

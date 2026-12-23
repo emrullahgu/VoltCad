@@ -1,6 +1,6 @@
 // Etkileşim: gezinme, seçim, yakalama (OSNAP), çizim ve düzenleme komutları
 import { translate, rotate, mul, apply, bulgePts, cleanMText, tess, scale as scaleM } from './geometry.js';
-import { registry as EXT, pointerFiltered } from './ext-api.js';
+import { registry as EXT, pointerFiltered, holdTabs } from './ext-api.js';
 import { CAD_SANS } from './fontstack.js';
 import { isSecondaryClick, classifyWheel } from './platform.js';
 import { reverseEntity, donut, entityInfo } from './modify2.js';
@@ -904,7 +904,7 @@ export class Editor {
       app.onTool?.('symbol');
       return;
     }
-    if (EXT.actions[name]) { EXT.actions[name](this, app); return; }
+    if (EXT.actions[name]) { holdTabs(EXT.actions[name](this, app)); return; } // Ü5.9: süren komut bitmeden sekme değişmez
     const factory = TOOLS[name] || EXT.tools[name];
     if (!factory) {
       if (app.lispCommand?.(cmdRaw)) { this.lastCommand = cmdRaw; return; }

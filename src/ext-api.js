@@ -914,3 +914,39 @@ export async function runSaveHandlers(ctx = {}) {
 //   MATCHPROP grubunu genişletmek:  src/matchprop.js       registerMatchHandler(anahtar, (src, dst) => bool)
 registry.propsPalette = registry.propsPalette || null;
 export function registerPropsPalette(fn) { registry.propsPalette = fn; }
+// --- Ürünleşme Ü5.9: çizim sekmeleri (docs/features/dosya-sekmeleri.md) ---
+// Her sekmenin kendi CadDocument'ı vardır; host.modelDoc ETKİN sekmenin belgesidir ve sekme değişince değişir.
+//   onActiveDoc(fn, h?)       host.modelDoc.on yerine kullanılır: fn(kind, info, doc) hangi sekme etkinse onun olaylarını alır.
+//       Sekme değişince fn('load', {switch: true}, doc) gelir: panel / önizleme durumu tazelenir ama belgeye bağlı veri SİLİNMEZ.
+//       Belge gerçekten yüklendiyse info tanımsızdır. host.onActiveDoc yoksa (testler) host.modelDoc.on'a düşer.
+//   registerDocState({key, save(doc), restore(doc, state|undefined)})   modül düzeyindeki belgeye bağlı durum: sekmeden çıkarken
+//       save (eski belge hâlâ etkin), girince restore çağrılır; yeni sekmede state tanımsızdır → modül sıfırlanmalıdır.
+//       forget?(state, doc): sekme kapanınca (kilit bırakma, geçici dosya silme).
+//   holdTabs(iş, {hard})      iş (söz) sürerken sekme değiştirilemez. hard: kayıt gibi; dosya açma bile bitmesini bekler.
+//   tabsHeld()                {soft, hard} süren iş sayıları
+registry.docStates = [];
+registry.fileTabs = null; // src/ext/filetabs.js kurar; yoksa (web görüntüleyici) tek belge kipi
+export function onActiveDoc(fn, h = host) {
+  if (typeof h?.onActiveDoc === 'function') return h.onActiveDoc(fn);
+  return h?.modelDoc?.on?.((kind) => fn(kind, undefined, h.modelDoc)) || (() => {});
+}
+export function registerDocState(s) {
+  if (!s || !s.key || typeof s.restore !== 'function') return;
+  const i = registry.docStates.findIndex((x) => x.key === s.key);
+  if (i >= 0) registry.docStates[i] = s; else registry.docStates.push(s);
+}
+const SOFT_HOLD_MS = 60000; // hiç çözülmeyen söz (yerine başka pencere açılan soru) sekmeleri kalıcı kilitlemesin
+const holds = new Set();
+export function holdTabs(work, { hard = false } = {}) {
+  if (typeof work?.then !== 'function') return work;
+  const h = { hard, t: Date.now() };
+  holds.add(h);
+  const off = () => holds.delete(h);
+  work.then(off, off);
+  return work;
+}
+export function tabsHeld() {
+  let soft = 0, hard = 0;
+  for (const h of holds) { if (h.hard) hard++; else if (Date.now() - h.t < SOFT_HOLD_MS) soft++; else holds.delete(h); }
+  return { soft, hard };
+}

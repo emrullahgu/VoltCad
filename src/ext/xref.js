@@ -11,7 +11,7 @@
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerLoadHook, registerNativeHook,
   registerDxfWriter, registerDxfFinalizer, registerXdataField, registerSysvar, getSysvar, registerInit, registerSavePathHook,
-  registerBlockWriteHook, registerPrimFilter, getHost,
+  registerBlockWriteHook, registerPrimFilter, getHost, onActiveDoc,
 } from '../ext-api.js';
 import {
   XREF_STATUS, STATUS_LABEL, CONFLICT, CONFLICT_LABEL, PATH_LABEL, buildXrefContent, loadXref, attachXref, unloadXref, detachXref, paperDeleteChanges, bindXref,
@@ -588,7 +588,7 @@ function showPalette() {
   if (b) b.click(); else if (S.panelEl) renderPalette(S.panelEl);
 }
 function renderPanel() { if (S.panelEl && S.panelEl.isConnected && !S.panelEl.classList.contains('hidden')) renderPalette(S.panelEl); }
-registerInit((host) => { model()?.on?.((k) => { if (k === 'load') { S.sel = null; setTimeout(renderPanel, 0); } }); });
+registerInit((host) => { if (model()?.on) onActiveDoc((k) => { if (k === 'load') { S.sel = null; setTimeout(renderPanel, 0); } }, host?.modelDoc ? host : { modelDoc: model() }); });
 
 const fmtSize = (n) => (!n ? '—' : n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const fmtDate = (s) => { if (!s) return '—'; try { return new Date(s).toLocaleString(numLocale(), { dateStyle: 'short', timeStyle: 'short' }); } catch { return s; } };
