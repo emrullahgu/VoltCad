@@ -78,6 +78,12 @@ export function pickCandidates(ed, x, y, tol) {
   }).map((c) => c.id);
 }
 
+/** Nesneye kesişen pencere ekler; aynı nesneyi kesen önceki pencereler kutu.more'da kalır (Ü3.4: ESNET hepsindeki uçları esnetir). Sıra: en son seçen pencere sonda */
+export function addArea(boxes, id, area) {
+  const old = boxes.get(id);
+  boxes.delete(id);
+  boxes.set(id, !old || old === area ? area : Object.assign([...area], area.poly ? { poly: area.poly } : {}, { more: [old, ...(old.more || [])] }));
+}
 /** Kesişen pencere kaydı. boxes: Map kimlik → kutu (kutu.poly: çokgen) */
 export function setPickWindow(ed, boxes) { ed.pickWindow = { boxes, doc: ed.doc, mark: ed.doc.undoStack?.at(-1) }; }
 
@@ -91,7 +97,7 @@ export function commitPick(ed, picked, { shift = false, pickadd = sv('PICKADD'),
   const added = applyPick(ed.sel, ids, removing ? { shift: true, pickadd: 2 } : { shift, pickadd });
   if (area && !shift && !removing && ids.length) {
     if (ed.pickWindow?.doc !== ed.doc) setPickWindow(ed, new Map());
-    for (const id of ids) { ed.pickWindow.boxes.delete(id); ed.pickWindow.boxes.set(id, area); } // sıra: en son seçen pencere sonda
+    for (const id of ids) addArea(ed.pickWindow.boxes, id, area);
   }
   ed.selectionChanged();
   done();

@@ -1,4 +1,5 @@
 // Geometrik düzenleme işlemleri: kırp (TRIM), uzat (EXTEND), öteleme (OFFSET), parçala (EXPLODE), birleştir/yuvarlat (FILLET)
+import { affineEntity } from './affine.js'; // Ü3.4
 import { tameAngle } from './angle.js'; // Ü7
 import { bulgePts, mul, translate, rotate, scale, I, tess, newTessPass, TESS_LIMITS } from './geometry.js';
 import { transformEntity, normalizeOcs } from './document.js';
@@ -402,14 +403,18 @@ export function primsToEntities(prims, base) {
 }
 
 const KEEP_WHOLE = new Set(['OLE2FRAME', 'OLEFRAME', 'IMAGE', 'WIPEOUT']);
-/** Parçala (EXPLODE) */
-export function explodeEntity(doc, e) {
+/** Parçala (EXPLODE). attdefs: öznitelikler etiketleriyle ATTDEF olur (AutoCAD; EXPLODE komutu), yoksa görünür değerler TEXT */
+export function explodeEntity(doc, e, { attdefs = false } = {}) {
   const xp = EXT.exploders?.[e?.type]; // eklenti türleri (ext-api registerExploder, ör. yerel REGION)
   if (xp) { const r = xp(doc, e); if (r) return r; }
   const props = (x) => ({ ...x });
   if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') {
     const P = piecesOf(e);
     return P.pieces.map((pc) => subEntity({ ...e, type: 'LINE' }, { pieces: [pc], poly: false }, 0, 1)).filter(Boolean).map((x) => { delete x.vertices; delete x.flag; delete x.constantWidth; return x; });
+  }
+  if (e.type === 'POLYLINE3D') { // Ü3.4
+    const v = e.vertices || [], base = clone(e); for (const k of ['handle', 'vertices', 'flag']) delete base[k];
+    return v.slice((e.flag & 1) ? 0 : 1).map((q, i) => ({ ...clone(base), type: 'LINE', startPoint: { x: ((e.flag & 1) ? q : v[i]).x, y: ((e.flag & 1) ? q : v[i]).y, z: ((e.flag & 1) ? q : v[i]).z || 0 }, endPoint: (({ x, y, z = 0 }) => ({ x, y, z }))((e.flag & 1) ? v[(i + 1) % v.length] : q) }));
   }
   if (e.type === 'INSERT') {
     const blk = doc.blocks.get(e.name);
@@ -428,7 +433,7 @@ export function explodeEntity(doc, e) {
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       const m = mul(translate(e.insertionPoint.x, e.insertionPoint.y), mul(rotate(e.rotation || 0), mul(translate(c * (e.columnSpacing || 0), r * (e.rowSpacing || 0)), mul(scale(xs, ys), translate(-bp.x, -bp.y)))));
       for (const be of bents) {
-        if (be.type === 'ATTDEF') continue;
+        if (be.type === 'ATTDEF' && !attdefs) continue;
         let parts;
         // OLE, resim ve maske çizim ilkellerine indirgenemez (OLE yer tutucusu ve resim ilkelleri düşer): eşit olmayan ölçekte de nesne kendisi dönüştürülür
         if (uniform || KEEP_WHOLE.has(be.type)) {
@@ -436,6 +441,7 @@ export function explodeEntity(doc, e) {
           // anno/annoscale: blok içindeki ek açıklamalı nesne görüntülendiği boyutta kalır — kâğıt boyutu commit'te modelden türetilir
           if (x._anno && typeof x._anno === 'object') { delete x._anno.paper; delete x._anno.k; }
         }
+        else if ((parts = affineEntity(doc, be, m))) { if (out.length + parts.length > TESS_LIMITS.explode * 2) return null; } // Ü3.4: kesin geometri (elips, spline, iç içe blok)
         else { const prims = []; tess(be, { m, layer: null, color: null, blocks: doc.blocks, depth: 1, styles: doc.textStyles, pass }, prims); if (pass.truncated || out.length + prims.length > TESS_LIMITS.explode * 2) return null; parts = primsToEntities(prims); } // kesik açılımla değiştirme: veri kaybı
         for (const x of parts) {
           if (!x.layer || x.layer === '0') x.layer = e.layer;
@@ -444,7 +450,7 @@ export function explodeEntity(doc, e) {
         }
       }
     }
-    for (const a of e.attribs || []) {
+    if (!attdefs) for (const a of e.attribs || []) {
       const t = typeof a.text === 'object' ? a.text : a;
       if (a.flags & 1) continue;
       out.push({ type: 'TEXT', layer: a.layer || e.layer, colorIndex: a.colorIndex ?? 256, text: t.text || '', startPoint: { ...t.startPoint }, endPoint: { ...(t.endPoint || t.startPoint) }, textHeight: t.textHeight, rotation: t.rotation || 0, xScale: t.xScale || 1, ...(t.obliqueAngle ? { obliqueAngle: t.obliqueAngle } : {}), ...(t.styleName ? { styleName: t.styleName } : {}), halign: t.halign || 0, valign: t.valign || 0 });

@@ -13,6 +13,7 @@ import { registry as EXT } from './ext-api.js';
 import { t } from './i18n.js';
 import { SELECT_KW, allIds, lastId, groupIds } from './selectobj.js'; // Ü3.2
 import { matchKeyword } from './prompt.js';
+import { addArea } from './selection.js'; // Ü3.4
 import { polySelect, ptsBox } from './selectgeom.js';
 import { pgpState, lookupDefault, upName } from './cmdline/pgp.js'; // Ü1.3
 
@@ -141,8 +142,8 @@ export class CommandEngine {
     let mode = 'add', single = false;
     const put = (list, area = null) => {
       if (mode === 'add') {
-        if (area) for (const id of list) { areas.delete(id); areas.set(id, area); }
-        for (const [id, a] of list.areas || []) { areas.delete(id); areas.set(id, a); } // ekranda yapılan seçim
+        if (area) for (const id of list) addArea(areas, id, area);
+        for (const [id, a] of list.areas || []) addArea(areas, id, a); // ekranda yapılan seçim
       }
       const l = list.filter((id) => (mode === 'remove') === ids.has(id));
       if (l.length) hist.push({ l, mode });

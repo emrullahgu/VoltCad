@@ -7,7 +7,7 @@
 //   Kenar uzantısı: EDGEMODE · İzdüşüm: PROJMODE (2B çizimde etkisiz) · Shift+tık: KIRP içinde uzatır, UZAT içinde kırpar
 // Geometri: src/trimmodes.js
 import { registerTool } from '../ext-api.js';
-import { linePath, newId } from '../editor.js';
+import { linePath, newId, previewEntity } from '../editor.js';
 import { TRIM_TYPES, EXTEND_TYPES, collectEdges, trimAt, extendAt, fenceTrim, fenceExtend } from '../trimmodes.js';
 import { t, tn } from '../i18n.js';
 import { prompt, matchKeyword } from '../prompt.js';
@@ -62,8 +62,8 @@ export function trimExtendTool(ed, kind) {
     onPoint(p, ev) {
       if (tt.phase === 'edges') return pickEdge(p, ev);
       if (tt.phase === 'fence') { tt.pts.push(p); refresh(); return; }
-      if (tt.phase === 'seg') { tt.pts.push(p); applyFence(); toMain(); return; }
-      if (tt.phase === 'cross') { tt.pts.push(p); if (tt.pts.length === 2) { applyCrossing(); toMain(); } else refresh(); return; }
+      if (tt.phase === 'seg') { tt.pts.push(p); applyFence(!!ev?.shiftKey); toMain(); return; }
+      if (tt.phase === 'cross') { tt.pts.push(p); if (tt.pts.length === 2) { applyCrossing(!!ev?.shiftKey); toMain(); } else refresh(); return; }
       if (tt.phase === 'erase') return pickErase(p, ev);
       if (tt.phase !== 'main') { msg(t('Bu istemde nokta kullanılamaz.'), true); return; }
       // Hızlı kip: boş alana tık iki noktalı çit başlatır (AutoCAD)
@@ -118,7 +118,7 @@ export function trimExtendTool(ed, kind) {
           : (isTrim ? t('Kenar seçilmedi — tüm nesneler kesici kenarıdır') : t('Kenar seçilmedi — tüm nesneler sınır kenarıdır')));
         refresh(); return;
       }
-      if (tt.phase === 'fence') { applyFence(); toMain(); return; }
+      if (tt.phase === 'fence') { applyFence(!!ed.shiftHeld); toMain(); return; }
       if (tt.phase === 'erase') { applyErase(); toMain(); return; }
       if (tt.phase !== 'main') { toMain(); return; } // seçenek istemlerinde Enter: <geçerli değer> korunur
       clearSel();
@@ -128,6 +128,7 @@ export function trimExtendTool(ed, kind) {
     cancel() { clearSel(); },
 
     preview(ctx, r, c) {
+      if (tt.phase === 'main') { hover(ctx, r, c); return; }
       if (tt.phase === 'fence' && tt.pts.length) {
         ctx.save(); ctx.setLineDash([6, 4]); ctx.strokeStyle = '#ff6b6b';
         linePath(ctx, r, [...tt.pts, c]);
@@ -218,10 +219,10 @@ export function trimExtendTool(ed, kind) {
     if (ids.length) commit(t('Sil'), ids.map((id) => ({ id, before: clone(ed.doc.items.get(id).e), after: null })), ids.map((id) => [id, []]));
   }
   /** Crossing: pencerenin kestiği nesneler, pencere kenarlarıyla kesiştikleri yerden kırpılır/uzatılır (kapalı çit) */
-  function applyCrossing() {
+  function applyCrossing(shift = false) {
     const [a, b] = tt.pts;
     tt.pts = [a, [b[0], a[1]], b, [a[0], b[1]], a];
-    applyFence();
+    applyFence(shift);
   }
 
   /** Tek geri alma adımı; kenar kümesinde silinen nesnelerin yerine yeni parçaları geçer (G için takas kaydı tutulur) */
@@ -246,6 +247,18 @@ export function trimExtendTool(ed, kind) {
     msg(t('Geri alındı: {l}', { l }));
   }
 
+  /** İmleç nesne üzerindeyken sonucun önizlemesi: silinecek parça kırmızı, uzayacak nesne vurgulu (AutoCAD). Kenarlar nesne başına bir kez toplanır */
+  let hv = null;
+  function hover(ctx, r, c) {
+    const doc = ed.doc, trim = isTrim !== !!ed.shiftHeld;
+    const id = ed.hitTest(c[0], c[1], ed.tol(8), (it) => (trim ? TRIM_TYPES : EXTEND_TYPES).includes(it.e.type));
+    if (id == null || (!trim && !tt.edges && doc.items.size > 20000)) return; // çok büyük çizimde her harekette tüm kenarlar toplanmaz
+    const it = doc.items.get(id), key = [id, trim, trimSettings.edgeExtend, tt.edges?.size, doc.undoStack.length].join('|');
+    if (hv?.key !== key || hv.e !== it.e || hv.set !== tt.edges) hv = { key, e: it.e, set: tt.edges, edges: collectEdges(doc, { ...edgeOpts(), exclude: id, ...(trim ? { bbox: it.bbox } : {}) }) };
+    if (!trim) { const x = extendAt(it.e, c[0], c[1], hv.edges); if (x) previewEntity(ctx, r, ed, x.e); return; }
+    for (const e of trimAt(it.e, c[0], c[1], hv.edges, { deleteIsolated: !tt.edges })?.cut || []) previewEntity(ctx, r, ed, e, '#ff5050', 3);
+  }
+
   function trimPick(p) {
     const doc = ed.doc;
     const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => TRIM_TYPES.includes(it.e.type));
@@ -263,16 +276,17 @@ export function trimExtendTool(ed, kind) {
     const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => EXTEND_TYPES.includes(it.e.type));
     if (id == null) { msg(t('Uzatılabilir nesne yok (LINE, ARC, açık POLYLINE, elips yayı)')); return; }
     const it = doc.items.get(id);
-    if (it.e.type === 'LWPOLYLINE' && (it.e.flag & 1)) { msg(t('Kapalı polyline uzatılamaz')); return; }
+    if (/POLYLINE/.test(it.e.type) && (it.e.flag & 1)) { msg(t('Kapalı polyline uzatılamaz')); return; }
     const res = extendAt(it.e, p[0], p[1], collectEdges(doc, { ...edgeOpts(), exclude: id }));
     if (!res) { msg(trimSettings.edgeExtend ? t('Bu yönde sınır (ya da sınır uzantısı) bulunamadı') : t('Bu yönde sınır bulunamadı (E: kenar uzantısı Uzat ile sınırın uzantısı da kullanılır)')); return; }
     commit(t('Uzat'), [{ id, before: clone(it.e), after: res.e }]);
   }
 
-  function applyFence() {
+  /** shift: Shift basılıyken gösterilen çit/pencere öteki işlemi yapar (AutoCAD) */
+  function applyFence(shift = false) {
     if (tt.pts.length < 2) { msg(t('Çit için en az iki nokta gerekli')); return; }
     const doc = ed.doc;
-    if (isTrim) {
+    if (isTrim !== shift) {
       const res = fenceTrim(doc, tt.pts, { edgeIds: tt.edges, extendEdges: trimSettings.edgeExtend, deleteIsolated: !tt.edges });
       if (!res.length) { msg(t('Çit hiçbir nesneyi kırpmadı')); return; }
       const changes = [], replaced = [];

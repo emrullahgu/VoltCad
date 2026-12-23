@@ -4,7 +4,7 @@ import { registry as EXT, pointerFiltered } from './ext-api.js';
 import { CAD_SANS } from './fontstack.js';
 import { isSecondaryClick, classifyWheel } from './platform.js';
 import { reverseEntity, donut, entityInfo } from './modify2.js';
-import { explodeEntity, overkillIds, purgeInfo } from './modify.js';
+import { overkillIds, purgeInfo } from './modify.js';
 import { currentProps, colorProps } from './props/common.js'; // Ü3.6
 import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS, DYNAMIC_SYMBOLS, ensureDynamicSymbol } from './symbols.js';
 import { CONSTRAINT_GLYPH, glyphAnchor } from './constraints.js';
@@ -25,6 +25,7 @@ import { KW } from './commands/kw.js'; // Ü1.10: komutlar
 import { gv as cv } from './cmdvars.js'; // Ü1.10: FILLETRAD, OFFSETDIST, PDMODE…
 import * as C1 from './commands/draw.js';
 import * as C2 from './commands/modify.js';
+import { explodeCommand } from './commands/explode.js';
 import * as C3 from './commands/inquiry.js';
 import { peditTool } from './commands/pedit.js';
 import { lookupDefault, parseCommandWord, hasPrefix, pgpState } from './cmdline/pgp.js'; // Ü1.3: acad.pgp, önekler
@@ -819,18 +820,7 @@ export class Editor {
       case 'explode': {
         const ids = [...this.sel];
         SEL.endCommand(this);
-        const changes = [];
-        const add = [];
-        let n = 0;
-        for (const id of ids) {
-          const it = this.doc.items.get(id);
-          const parts = it && explodeEntity(this.doc, it.e);
-          if (!parts || !parts.length) continue;
-          n++; changes.push(id); add.push(...parts);
-        }
-        if (!n) { app.message(t('Parçalanabilecek nesne yok (blok, polyline, ölçü, MTEXT, tarama...)'), true); return; }
-        this.doc.commit(t('{n} nesne parçalandı', { n }), [...changes.map((id) => ({ id, before: structuredClone(this.doc.items.get(id).e), after: null })), ...add.map((e) => ({ id: newId(), before: null, after: e }))]);
-        app.message(t('{n} nesne parçalandı → {length} nesne', { n, length: add.length }));
+        explodeCommand(this, ids); // Ü3.4: src/commands/explode.js
         return;
       }
       case 'insert': app.showBlocks?.(); return;
@@ -1919,7 +1909,8 @@ function suggestBlockName(doc) {
 /** STRETCH: pencere içindeki uç noktaları/köşeleri taşı; tamamen içindeki veya ekleme noktası içerdeki nesneyi bütün taşı */
 function stretchEntity(e, win, dx, dy) {
   const [x0, y0, x1, y1] = win;
-  const inw = (p) => p && p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1 && (!win.poly || inPoly(p.x, p.y, win.poly)); // Ü3.2: win.poly — kement / KÇokgen
+  const areas = [win, ...(win.more || [])]; // Ü3.4: aynı nesneyi kesen öteki pencereler; Ü3.2: w.poly — kement / KÇokgen
+  const inw = (p) => p && areas.some((w) => p.x >= w[0] && p.x <= w[2] && p.y >= w[1] && p.y <= w[3] && (!w.poly || inPoly(p.x, p.y, w.poly)));
   const mv = (p) => { p.x += dx; p.y += dy; };
   switch (e.type) {
     case 'LINE': if (inw(e.startPoint)) mv(e.startPoint); if (inw(e.endPoint)) mv(e.endPoint); return;
@@ -2075,10 +2066,10 @@ function symbolTool(ed, name) {
   return t;
 }
 
-function previewEntity(ctx, r, ed, e) {
+function previewEntity(ctx, r, ed, e, color = 'rgba(255,176,32,.95)', width = 1.2) {
   const prims = [];
   try { tess(e, { m: [1, 0, 0, 1, 0, 0], layer: null, color: null, blocks: ed.doc.blocks, depth: 0 }, prims); } catch { return; }
-  ctx.save(); ctx.strokeStyle = 'rgba(255,176,32,.95)'; ctx.fillStyle = 'rgba(255,176,32,.95)'; ctx.lineWidth = 1.2;
+  ctx.save(); ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = width;
   for (const p of prims) {
     if (p.t === 'pl' || p.t === 'fill') {
       const rings = p.t === 'pl' ? [p.pts] : p.rings;
