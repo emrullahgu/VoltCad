@@ -62,7 +62,7 @@ export function writeDxf2004(doc, opts = {}) {
   const hsIdx = find((p) => p[0] === 9 && p[1] === '$HANDSEED') + 1;
   let seed = parseInt(P[hsIdx][1], 16);
   const HP = planHandles(doc, P, seed); seed = HP.seed; // d2/dxfpass: özgün tutamaçlar korunur, tohum en büyüğün üstünden
-  const H = () => (seed++).toString(16).toUpperCase();
+  const H = () => { let h; do h = (seed++).toString(16).toUpperCase(); while (HP.used.has(h)); HP.used.add(h); return h; }; // Ü2.4: keep() ile korunan (tohumun üstündeki) nesne tutamacı ikinci kez verilmez
 
   const setHeader = (name, pairs) => {
     const i = find((p) => p[0] === 9 && p[1] === name);
@@ -760,7 +760,7 @@ export function writeDxf2004(doc, opts = {}) {
   const ee = find((p) => p[0] === 0 && p[1] === 'ENDSEC', es);
   insertAll(P, ee, out.a);
   const hs = find((p) => p[0] === 9 && p[1] === '$HANDSEED') + 1;
-  P[hs][1] = (seed + 1).toString(16).toUpperCase();
+  P[hs][1] = (Math.max(seed, HP.top()) + 1).toString(16).toUpperCase();
   // u2-3-dxf-yama: kaynak DXF'ten açılan çizim — değişmeyen her şey kaynaktan aynen, yalnız değişen/eklenen/silinen yeniden kodlanır
   // (uygun değilse ya da hata olursa null → aşağıdaki tam yeniden yazım; neden patchwriter.lastPatchReport'ta)
   if (marks) { const txt = patchDxf(doc, P, { marks, docBlocks: new Set(used) }); if (txt != null) return txt; }

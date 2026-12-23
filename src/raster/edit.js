@@ -64,8 +64,10 @@ export function detachDef(doc, cur, d, label) {
   const h = new Set();
   for (const e of allEntities(doc)) if (sameDef(e, d) && e._idef.h0) h.add(e._idef.h0);
   const before = doc._raster || null;
-  const after = { vars: null, unused: [], ...(before || {}), removed: [...(before?.removed || []), ...h] };
-  return editDef(doc, cur, d, label, () => null, { undo: () => { doc._raster = before; }, redo: () => { doc._raster = after; } });
+  const after = [...(before?.removed || []), ...h];
+  // yalnız 'removed' geri alınır: arada değişen çerçeve ayarı (IMAGEFRAME) korunur
+  const set = (removed) => { doc._raster = !removed && !before && !doc._raster?.vars ? null : { vars: null, unused: [], ...(doc._raster || {}), removed }; };
+  return editDef(doc, cur, d, label, () => null, { undo: () => set(before?.removed), redo: () => set(after) });
 }
 /** Yolları yerinde değiştirir (geri alma adımı yok; farklı kaydederken göreli yol tazeleme). map: eski yol → yeni yol */
 export function rewritePaths(doc, map) {

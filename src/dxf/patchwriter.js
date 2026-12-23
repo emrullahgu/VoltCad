@@ -28,7 +28,7 @@ import { layerAci, layerColorPairs, layerTrPairs, TR_APP, blockProps, blockGroup
 import { docPageSetups, normalizePageSetup, PS_FLAGS } from '../plot/pagesetup.js';
 import { unitToMeter } from '../calc.js';
 import { invertedClip } from '../raster/dxfimage.js'; // Ü2.4
-import { RASTER_OBJ, patchRasterObj, linkImageReactors } from '../raster/dxfpatch.js'; // Ü2.4
+import { RASTER_OBJ, patchRasterObj, linkImageReactors, relinkImages, defInUse } from '../raster/dxfpatch.js'; // Ü2.4
 import { DXF_CODES, STANDARD, defaultStyle, normalizeStyle } from '../dimstyle.js';
 
 export const patchOptions = { enabled: true };
@@ -622,7 +622,7 @@ function patchCore(doc, P, ctx) {
     }
   }
 
-  for (const h of doc._raster?.removed || []) { const i = S.byHandle.get(normH(h)); if (i != null && S.recs[i].type === 'IMAGEDEF' && !drop.has(i)) { dropRec(i); stats.objReplaced++; } } // Ü2.4: çizimden ayrılan resim tanımı
+  for (const h of doc._raster?.removed || []) { const i = S.byHandle.get(normH(h)); if (i != null && S.recs[i].type === 'IMAGEDEF' && !drop.has(i) && !defInUse(F, M, normH(h))) { dropRec(i); stats.objReplaced++; } } // Ü2.4: çizimden ayrılan resim tanımı
 
   // ---------- katmanlar (belge durumu)
   const ltNeed = []; // yamalanan katmanların kaynakta olmayabilecek çizgi tipleri (kapanışta LTYPE kaydı çekilir)
@@ -1055,6 +1055,7 @@ function patchCore(doc, P, ctx) {
     stats.objReplaced++;
   }
   for (const fn of deferred) fn();
+  relinkImages({ S, F, M, mapH, pe, drop, repl });
   linkImageReactors({ S, F, imported, M, mapH, pe, drop }); // Ü2.4: yeni resmin IMAGEDEF_REACTOR'ı korunan IMAGEDEF'in reaktör listesine
   // korunan pafta pencerelerinin donmuş katman listesinden (341) silinen katmanlar çıkarılır
   if (deleted.size) {

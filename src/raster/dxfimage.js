@@ -2,7 +2,7 @@
 // DOM yok. Kayıt: src/ext/geomtools.js (WIPEOUT ile birlikte). Belge: docs/features/resimler.md
 // Nesne düzeni: kök sözlük → ACAD_IMAGE_DICT → IMAGEDEF (yol, piksel boyutu; reaktörleri: sözlük + her resmin IMAGEDEF_REACTOR'ı);
 // IMAGE 340 → IMAGEDEF, 360 → IMAGEDEF_REACTOR (sahibi IMAGE). Çerçeve ayarı: kök → ACAD_IMAGE_VARS → RASTERVARIABLES.
-import { validImage, imgOrigin, imgU, imgV, clipPixels, clipOn, clipInverted, keyholePath, isRaster } from './image.js';
+import { validImage, imgOrigin, imgU, imgV, clipPixels, clipOn, clipInverted, keyholePath, isRaster, isSpaceBlock } from './image.js';
 
 const states = new WeakMap(); // yazım bağlamı → durum
 const up = (s) => String(s ?? '').trim().toUpperCase();
@@ -32,9 +32,23 @@ export function writeClip(out, e, start, { always = false } = {}) {
   return true;
 }
 
+/**
+ * Tanım adlarının sahibi: başka çizimden gelen (yapıştırılan blok, dış referans) aynı adlı ama başka dosyayı gösteren resim, bu çizimin
+ * tanımını ele geçirmesin. Bloklar modelden önce yazıldığı için öncelik yazım sırasıyla değil burada verilir.
+ */
+function reserveKeys(doc) {
+  const own = new Map(), late = [], put = (d) => { const k = up(d.key || 'IMAGE'); if (!own.has(k)) own.set(k, d.path); };
+  const one = (e, foreign) => { const d = isRaster(e) && e._idef; if (d) { if (d.h0 && !foreign) put(d); else late.push(d); } };
+  for (const it of doc?.items?.values?.() || []) one(it?.e);
+  for (const L of doc?.layouts || []) { if (L?._doc) for (const it of L._doc.items.values()) one(it?.e); else for (const e of L?.entities || []) one(e); }
+  for (const [n, b] of doc?.blocks || []) if (!isSpaceBlock(n)) for (const e of b?.entities || []) one(e, !!(b._xref || b._xdep));
+  for (const d of doc?._raster?.unused || []) if (d && d.path != null) put(d);
+  late.forEach(put);
+  return own;
+}
 function stateOf(w) {
   let st = states.get(w);
-  if (!st) { st = { n: 0, defs: new Map(), reactors: [] }; states.set(w, st); }
+  if (!st) { st = { n: 0, defs: new Map(), reactors: [], own: reserveKeys(w.doc) }; states.set(w, st); }
   return st;
 }
 const handle = (w, h) => (h && w.handles?.keep?.(h)) || w.H();
@@ -44,8 +58,7 @@ function defFor(w, st, d) {
   let key = base;
   for (let n = 2; ; n++) {
     const r = st.defs.get(up(key));
-    if (!r) break;
-    if (r.d.path === d.path) return r;
+    if (r ? r.d.path === d.path : (st.own.get(up(key)) ?? d.path) === d.path) { if (r) return r; break; }
     key = `${base}_${n}`;
   }
   const r = { key, d, h: handle(w, d.h0), re: [] };

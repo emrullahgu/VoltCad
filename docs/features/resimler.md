@@ -62,6 +62,8 @@ JPEG'in EXIF yönü uygulanmaz (AutoCAD gibi ham piksel düzeni kullanılır).
 - Ters kırpma DXF 2004 ve DWG R2000'de yoktur: aynı görünümü veren tek çokgene çevrilir ve kayıp raporunda "dönüştürülen" sayılır.
 - Tanımı (IMAGEDEF) çözülemeyen resim çerçeve olarak yazılır ve raporda görünür.
 - Çizim sırası korunur.
+- Başka çizimden yapıştırılan ya da dış referansla gelen resim aynı adı taşıyıp başka dosyayı gösteriyorsa bu çizimin tanımı değişmez; gelen resmin tanımı `ad_2` olarak yazılır.
+- Ayrılan (`Ayır`) resmin tanımı ve yolu hiçbir kayıt yolunda dosyada kalmaz. Yalnız silinen resmin tanımı ise AutoCAD'deki gibi dosyada kalabilir.
 - Masaüstünde çizim başka klasöre "Farklı kaydet" ile yazılınca göreli resim yolları yeni klasöre göre yenilenir. Bu değişiklik geri alma adımı değildir.
 
 ## Çıktı
@@ -84,4 +86,4 @@ Parlaklık ve karşıtlık doğrusal yaklaşımdır; AutoCAD'in kesin formülü 
 | `src/raster/edit.js` | Yol değiştirme, ayırma |
 | `src/ext/images.js`, `src/ext/xref.js` | Komutlar ve palet |
 
-Testler: `tests/raster-save.test.js`, `tests/raster-display.test.js`, `tests/raster-tiff.test.js` (örnekler `tools/make-tiff-fixtures.py` ile Pillow / libtiff'ten üretildi).
+Testler: `tests/raster-save.test.js`, `tests/raster-audit.test.js` (AUDIT benzeri tutamaç / başvuru denetimi), `tests/raster-display.test.js`, `tests/raster-tiff.test.js` (örnekler `tools/make-tiff-fixtures.py` ile Pillow / libtiff'ten üretildi).

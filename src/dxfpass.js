@@ -959,6 +959,7 @@ function writeNod(w, st) {
   const entries = [], roots = [];
   for (const [key, h] of Object.entries(nod.keys)) {
     if (have.has(up(key)) || !nod.objs[h]) continue;
+    if (up(key) === 'ACAD_IMAGE_DICT' && w.doc?._raster?.removed?.length) continue; // Ü2.4: son resim de ayrıldı; tanımı geri gelmesin
     roots.push(h);
     entries.push([3, enc(w, key)], [350, map.get(h) || h]);
   }

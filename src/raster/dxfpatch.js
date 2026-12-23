@@ -24,6 +24,20 @@ export function patchRasterObj(S, si, F, fi, pe) {
   return ch;
 }
 
+/** Ayrılan tanım yeniden kullanılıyor mu (ör. ayırdıktan sonra yapıştırılan aynı resim) */
+export const defInUse = (F, M, h) => F.recs.some((r) => r.type === 'IMAGEDEF' && r.h && M.get(r.h) === h);
+
+/** Kaydı kaynaktan aynen kalan IMAGE başka tanıma geçtiyse (aynı adlı iki resim) yalnız 340 grubu değişir */
+export function relinkImages({ S, F, M, mapH, pe, drop, repl }) {
+  for (const f of F.recs) {
+    if (f.type !== 'IMAGE' || !f.h) continue;
+    const si = S.byHandle.get(M.get(f.h)), s = si == null ? null : S.recs[si], d = normH(recVal(F, f, 340));
+    if (!s || s.type !== 'IMAGE' || !d || drop.has(si) || repl.has(si)) continue;
+    const want = mapH(d);
+    for (let k = s.s + 1; k < s.e; k++) if (S.code[k] === 340) { if (normH(S.vl[k]) !== want) pe.set(k, { to: k + 1, pairs: [[S.cl[k], want]] }); break; }
+  }
+}
+
 /** Yeni IMAGEDEF_REACTOR'lar korunan (kaynaktaki) IMAGEDEF'in {ACAD_REACTORS listesine girer */
 export function linkImageReactors({ S, F, imported, M, mapH, pe, drop }) {
   const by = new Map();
