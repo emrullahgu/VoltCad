@@ -14,6 +14,7 @@ import { gcFromLibredwg } from './gcdxf.js';
 import { xrefInfoFromLibredwg } from './xref.js';
 import { dwgSourceOf } from './dwg/inplace/source.js'; // Ü2.6: özgün DWG baytları (yerinde kayıt)
 import { attachDwgProxies, attachGraphicProxies, DWG_PROXY_VERSIONS } from './proxy/dwgproxy.js'; // Ü2.7
+import { fixDxfProxies } from './proxy/dxfproxy.js';
 import { stampRaw } from './dwg/inplace/audit.js'; // Ü2.6: okuyucunun bildirmediği özellikler
 import { applyDxfPlotProps } from './plot/layerprops.js'; // Ü4.6: katman 290, saydamlık 440 / 1071
 import { dxfUserInts, dxfHeaderNumbers, SYSVARS } from './sysvars.js'; // d2x/actrec
@@ -181,6 +182,7 @@ export function parseDrawing(lib, consts, name, buffer) {
       unreadProxies = r.bad; if (r.objects) out.proxyObjects = r.objects;
     } catch { /* kap çözülemedi */ }
   }
+  if (isDxf && pass) fixDxfProxies(out, pass); // Ü2.7
   if (!isDxf) { try { attachGraphicProxies(out, db.classes); } catch { /* grafik okunamadı */ } }
   if (unreadProxies) out.unreadProxies = unreadProxies;
   if (dwgSource) {

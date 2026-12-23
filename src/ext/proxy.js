@@ -5,7 +5,7 @@
 import { registerCommand, registerAction, registerSysvar, getSysvar, registerLoadHook, registerTxHook, registerExploder, getHost } from '../ext-api.js';
 import './dxfpass.js'; // yükleme kancası sırası: ham varlıklar önce eklenir
 import './lossreport.js'; // PROXYNOTICE
-import { proxyDisplay } from '../proxy/display.js';
+import { proxyDisplay, rebuildProxies } from '../proxy/display.js';
 import { PF } from '../proxy/data.js';
 import { customInfo, enforceProxyFlags, proxySummary } from '../proxy/custom.js';
 import { explodeProxy, proxyNotify } from '../proxy/explode.js';
@@ -15,22 +15,6 @@ import { t, tn } from '../i18n.js';
 const KEY = 'voltcad.proxyshow';
 const norm = (v) => { const n = Math.round(Number(v)); if (![0, 1, 2].includes(n)) throw new Error(t('PROXYSHOW 0, 1 ya da 2 olmalı')); return n; };
 try { const v = globalThis.localStorage?.getItem(KEY); if (v != null) proxyDisplay.show = norm(v); } catch { /* depolama yok / bozuk değer */ }
-
-/** Ham (özel) varlık içeren blokların eklemeleriyle birlikte yeniden çizim; yalnız etkilenen öğeler */
-export function rebuildProxies(doc) {
-  if (!doc?.items) return 0;
-  const hot = new Set();
-  const isRaw = (e) => !!e?._pass?.raw;
-  const refs = new Map(); // blok → onu kullanan bloklar
-  for (const [name, b] of doc.blocks || []) for (const e of b?.entities || []) {
-    if (isRaw(e)) hot.add(name);
-    if (e?.name && (e.type === 'INSERT' || /DIMENSION$|^ACAD_TABLE$/.test(e.type))) { if (!refs.has(e.name)) refs.set(e.name, new Set()); refs.get(e.name).add(name); }
-  }
-  for (const q = [...hot]; q.length;) for (const u of refs.get(q.pop()) || []) if (!hot.has(u)) { hot.add(u); q.push(u); }
-  let n = 0;
-  for (const it of doc.items.values()) if (isRaw(it.e) || (it.e?.name && hot.has(it.e.name))) { try { doc._build(it); n++; } catch { /* çizilemedi */ } }
-  return n;
-}
 
 registerSysvar('PROXYSHOW', {
   init: proxyDisplay.show, type: 'int',

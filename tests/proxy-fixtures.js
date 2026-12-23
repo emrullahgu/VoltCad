@@ -125,7 +125,8 @@ export function dwg2000WithProxies() {
 export function addDwg2000(bytes, num) {
   const s = new InplaceR2000(bytes), P0 = { x: 0, y: 0, z: 0 }, P1 = { x: 1, y: 1, z: 0 };
   const g = pumpGraphics();
-  const a = s.addLine(P0, P1), b = s.addLine(P0, P1), ha = a.handle ?? a, hb = b.handle ?? b;
+  const a = s.addLine(P0, P1), b = s.addLine(P0, P1); s.addLine(P0, P1); // sonuncu değil: R2000'de listenin son nesnesinin bağları ekleme sırasında değişir
+  const ha = a.handle ?? a, hb = b.handle ?? b;
   const rec = (h) => s.rec(h).slice();
   s.put(ha, recordFromLine2000(rec(ha), 498, g, (w) => { w.BL(num); w.BL(23); w.B(0); w.bytes(PUMP_DATA); }, [[4, 0x10], [3, 0]]));
   s.put(hb, recordFromLine2000(rec(hb), num, g, (w) => { w.BS(3); w.bytes(PUMP_DATA); w.bits(5, 3); }, [[5, 0x10]]));

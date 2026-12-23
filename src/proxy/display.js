@@ -62,3 +62,19 @@ export function proxyPrims(e, ctx, out, m, tess, pl) {
     const n0 = out.length; pl([0, 0, 1, 1], true); const q = out[n0]; if (q) q.pts = [x0, y0, x1, y0, x1, y1, x0, y1];
   }
 }
+
+/** Ham (özel) varlık içeren blokların eklemeleriyle birlikte yeniden çizim; yalnız etkilenen öğeler */
+export function rebuildProxies(doc) {
+  if (!doc?.items) return 0;
+  const hot = new Set();
+  const isRaw = (e) => !!e?._pass?.raw;
+  const refs = new Map(); // blok → onu kullanan bloklar
+  for (const [name, b] of doc.blocks || []) for (const e of b?.entities || []) {
+    if (isRaw(e)) hot.add(name);
+    if (e?.name && (e.type === 'INSERT' || /DIMENSION$|^ACAD_TABLE$/.test(e.type))) { if (!refs.has(e.name)) refs.set(e.name, new Set()); refs.get(e.name).add(name); }
+  }
+  for (const q = [...hot]; q.length;) for (const u of refs.get(q.pop()) || []) if (!hot.has(u)) { hot.add(u); q.push(u); }
+  let n = 0;
+  for (const it of doc.items.values()) if (isRaw(it.e) || (it.e?.name && hot.has(it.e.name))) { try { doc._build(it); n++; } catch { /* çizilemedi */ } }
+  return n;
+}

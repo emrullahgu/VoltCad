@@ -11,10 +11,11 @@ import { saveReport } from '../src/lossreport.js';
 import { explodeEntity } from '../src/modify.js';
 import { proxyDisplay } from '../src/proxy/display.js';
 import { proxySummary } from '../src/proxy/custom.js';
-import { getSysvar, EXT } from '../src/ext-api.js';
+import { getSysvar } from '../src/ext-api.js';
 import { saveInplace } from '../src/dwg/inplace/index.js';
 import { parseR2000 } from '../src/dwg/inplace/r2000file.js';
-import { newId } from '../src/document.js';
+import { parseRecord2010 } from '../src/dwg/inplace/r2010obj.js';
+import { newItemId as newId } from '../src/document.js';
 
 const env = await createEnv();
 const latin = (s) => new Uint8Array(Buffer.from(s, 'utf8'));
@@ -36,7 +37,7 @@ for (const r2010 of [false, true]) test(`DXF ${r2010 ? '160/161' : '92/93'}: aç
     proxyDisplay.show = 0; doc._build(it); assert.equal(it.prims.length, 0);
     proxyDisplay.show = 2; doc._build(it); assert.equal(it.prims.length, 1);
   } finally { proxyDisplay.show = 1; doc._build(it); }
-  assert.equal(getSysvar('PROXYSHOW'), 1); assert.ok(EXT.sysvars?.PROXYSHOW || true);
+  assert.equal(getSysvar('PROXYSHOW'), 1);
 });
 
 test('kaynak yaması: dokunulmayan proxy, nesne, sözlük ve sınıf aynen kalır; başka nesne düzenlenince de', () => {
@@ -68,7 +69,7 @@ test('taşınan proxy: veri değişmez, anonim blok INSERT ile konumlanır', () 
     assert.ok(Math.round(it.bbox[0]) === 100 || Math.round(prox(doc).bbox[0]) === 100);
     const out = writeDxf2004(doc, patch ? {} : { patch: false }), p = F.records(out).find((r) => r.type === 'ACAD_PROXY_ENTITY');
     assert.ok(p, 'proxy duruyor'); assert.equal(p.sec, 'BLOCKS'); assert.equal(payload(p), payload(rec(src, 'BB10')));
-    const d2 = open(out); assert.ok([...d2.items.values()].some((x) => x.e.type === 'INSERT' && Math.round(x.bbox[0]) === 100 && Math.round(x.bbox[2]) === 120), 'blok içindeki proxy çizildi');
+    const d2 = open(out); assert.ok([...d2.items.values()].some((x) => x.e.type === 'INSERT' && x.bbox && Math.round(x.bbox[0]) === 100 && Math.round(x.bbox[2]) === 120), 'blok içindeki proxy çizildi');
   }
 });
 
@@ -131,7 +132,7 @@ test('DWG R2018: tür 498 (dwg/bakım sürümü alanlı) okunur; yerinde kayıtt
   assert.equal(it.e.type, 'ACAD_PROXY_ENTITY'); assert.equal(it.prims.length, 3);
   const raw = it.e._pass.raw; assert.equal(raw.find((q) => q[0] === 95)[1], String((4 << 16) | 33));
   assert.ok(raw.slice(raw.findIndex((q) => q[0] === 93)).filter((q) => q[0] === 310).map((q) => q[1]).join('').startsWith(Buffer.from(F.PUMP_DATA).toString('hex').toUpperCase()));
-  const s2 = new F.InplaceR2010(bytes), r0 = s2.cur(h), size = (c) => c.b.slice(c.at, c.at + 700); const b0 = Buffer.from(size(r0));
+  const s2 = new F.InplaceR2010(bytes), r0 = s2.cur(h), size = (c) => { const p = parseRecord2010(c.b, c.at); return c.b.slice(c.at, p.body + p.size); }; const b0 = Buffer.from(size(r0));
   s2.addLine({ x: 0, y: 0, z: 0 }, { x: 9, y: 9, z: 0 }); const s3 = new F.InplaceR2010(s2.save().bytes);
   assert.deepEqual(Buffer.from(size(s3.cur(h))), b0);
 });

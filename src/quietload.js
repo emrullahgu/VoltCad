@@ -7,6 +7,7 @@ import { registry } from './ext-api.js';
 import { restoreFromDxf, parseXdataValues, voltcadXdata } from './dxfcompat.js';
 import { applyPassthrough, tagsToXdataValues } from './dxfpass.js';
 import { applyDxfUids } from './uiddxf.js';
+import { rebuildProxies } from './proxy/display.js'; // Ü2.7
 
 /** İçeriği geri kuran adımlar: [(db, doc) => void] */
 export async function contentLoadSteps() {
@@ -21,6 +22,7 @@ export async function contentLoadSteps() {
   return [
     (db, doc) => restoreFromDxf(db, doc),
     (db, doc) => applyPassthrough(db, doc, { voltcad: voltcad(doc) }),
+    (db, doc) => { rebuildProxies(doc); }, // Ü2.7: ham varlık taşıyan bloklar
     (db, doc) => restoreRegions?.(db, doc),
     (db, doc) => applyDxfUids(db, doc, (e) => voltcadXdata(e, false)),
   ];
