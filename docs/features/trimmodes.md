@@ -11,7 +11,9 @@
 | `R` siL | KIRP'tan çıkmadan seçilen nesneleri siler. |
 | `P` İzdüşüm | PROJMODE'u saklar; 2B çizimde etkisizdir. |
 | `G` (ya da `U`) Geri al | Komuttan çıkmadan bu komuttaki son kırpma/uzatma işlemini geri alır (araç dışında çizim değişmişse reddeder). Kırpılan kenarın parçaları kenar kümesinden çıkarılıp eski nesne geri konur; araya K ile yeni kenar seçimi girdiyse yeni küme korunur. |
-| Shift+tık | KIRP içinde uzatır, UZAT içinde kırpar (aynı kenar kümesiyle). |
+| Shift+tık | KIRP içinde uzatır, UZAT içinde kırpar (aynı kenar kümesiyle). Shift, çit ve kesişen pencerenin son noktasında ya da Enter'da basılıysa bütün işlem öteki komutunki olur. |
+
+İmleç nesnenin üzerindeyken sonuç önizlenir: KIRP'ta silinecek parça kırmızı, UZAT'ta uzamış nesne vurgulu. 20 000'den çok nesneli çizimde sınır seçilmemişse UZAT önizlemesi kapalıdır.
 
 UZAT artık **açık LWPOLYLINE'ın yay uç parçasını** kendi çemberi üzerinde uzatır (önceden reddediliyordu); ilk ya da son parça olabilir, yön (CW/CCW) korunur. Uçtaki tekrarlı (sıfır uzunluklu) köşe atlanır, uzatma bir önceki gerçek parçanın doğrultusunda yapılır.
 
@@ -30,5 +32,5 @@ UZAT artık **açık LWPOLYLINE'ın yay uç parçasını** kendi çemberi üzeri
 - Kenar seçiminde (K) yalnız iç noktada kesişim sayılır; kenara yalnız ucuyla değen nesne kırpılmaz. Kilitli katmandaki nesneler tıklanarak kenar seçilemez ve çitle kırpılmaz/uzatılmaz; hızlı modda yine kesici/sınırdır.
 - Çitle kırpmada kenarlar işlem öncesi çizimden alınır: aynı çitle kırpılan nesneler birbirine ilk hâlleriyle kesicidir.
 - Kenar uzantısı "Uzat"ta SPLINE kenarı uzatılmaz (yalnız çizgi, yay, açık polyline uç parçaları ve elips yayı). Tüm çizim taranır (sınır kutusuyla süzülmez); çok büyük çizimlerde tıklama başına süre artabilir.
-- Kırpılan nesne silinip kalan parçalar yeni nesne olarak eklenir (DXF tanıtıcısı yenilenir); POLYLINE2D kırpılınca LWPOLYLINE olur, köşe bazlı genişlikler korunmaz (önceki davranış).
+- Kırpılan nesne silinip kalan parçalar yeni nesne olarak eklenir (DXF tanıtıcısı yenilenir); POLYLINE2D kırpılınca LWPOLYLINE olur; köşe bazlı genişlikler orantılı bölünür. Yay ya da spline uydurulmuş polyline uzatılınca çizilen eğri kalır, uydurma çerçevesi düşer.
 - Kod: `src/trimmodes.js` (saf geometri), `src/ext/trimmodes.js` (araçlar); testler `tests/trimmodes.test.js`, `tests/trimmodes-tool.test.js`.

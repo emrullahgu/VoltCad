@@ -1,6 +1,6 @@
 # Komut eşliği: AutoCAD istem sırası ve seçenekleri
 
-Kod: `src/commands/` (`draw.js`, `modify.js`, `pedit.js`, `array.js`, `inquiry.js`, `polypath.js`, `kw.js`, `util.js`) · `src/ext/offset2d.js`, `src/ext/trimmodes.js`, `src/ext/geomtools.js` (MATCHPROP) · `src/cmdvars.js` (hatırlanan değerler) · `src/cmdgeom.js` (saf geometri). Testler: `tests/u1-komut-esligi.test.js`. İstem API'si: [prompt-api.md](prompt-api.md). Plan: `docs/arastirma/2026-12-21-urunlesme-plani.md` §8.1 Ü1.10.
+Kod: `src/commands/` (`draw.js`, `modify.js`, `corner.js`, `blend.js`, `explode.js`, `pedit.js`, `array.js`, `inquiry.js`, `polypath.js`, `kw.js`, `util.js`) · `src/ext/offset2d.js`, `src/ext/trimmodes.js`, `src/ext/geomtools.js` (MATCHPROP) · `src/cmdvars.js` (hatırlanan değerler) · `src/cmdgeom.js` (saf geometri). Testler: `tests/u1-komut-esligi.test.js`, `tests/u3-duzen-komut.test.js`. İstem API'si: [prompt-api.md](prompt-api.md). Plan: `docs/arastirma/2026-12-21-urunlesme-plani.md` §8.1 Ü1.10.
 
 Çekirdek çizim, düzenleme ve sorgu komutları AutoCAD'in sorduğu sırayla sorar. Seçenekler, `<varsayılan>` değerler ve hatırlanan ayarlar da AutoCAD'dekiler gibidir.
 
@@ -43,10 +43,10 @@ Durum: **tam** — istem sırası ve seçenekler karşılandı, otomatik testi v
 | OFFSET | Specify offset distance or [Through/Erase/Layer] `<Through>` → Select object to offset or [Exit/Undo] `<Exit>` → point on side or [Exit/Multiple/Undo] `<Exit>` | tam |
 | TRIM | Hızlı: Select object to trim or shift-select to extend or [cuTting edges/Crossing/mOde/Project/eRase/Undo] · Standart: Select cutting edges or [mOde] `<select all>` → [Fence/Crossing/Project/Edge/eRase/Undo] | kısmi |
 | EXTEND | Hızlı: Select object to extend or shift-select to trim or [Boundary edges/Crossing/mOde/Project/Undo] · Standart: Select boundary edges or [mOde] `<select all>` → [Fence/Crossing/Project/Edge/Undo] | kısmi |
-| FILLET | Select first object or [Undo/Polyline/Radius/Trim/Multiple] → second object or shift-select to apply corner or [Radius] | kısmi |
-| CHAMFER | Select first line or [Undo/Polyline/Distance/Angle/Trim/mEthod/Multiple] → second line or shift-select to apply corner or [Distance/Angle/Method] | kısmi |
+| FILLET | Select first object or [Undo/Polyline/Radius/Trim/Multiple] → second object or shift-select to apply corner or [Radius] | tam |
+| CHAMFER | Select first line or [Undo/Polyline/Distance/Angle/Trim/mEthod/Multiple] → second line or shift-select to apply corner or [Distance/Angle/Method] | tam |
 | MOVE | Select objects → base point or [Displacement] `<Displacement>` → second point `<use first point as displacement>` | tam |
-| COPY | Select objects → base point or [Displacement/mOde] → second point or [Array] → second point or [Array/Exit/Undo] `<Exit>` · Array: number of items → second point or [Fit] | tam |
+| COPY | Select objects → base point or [Displacement/mOde] (Mod Tek iken [Displacement/mOde/Multiple]) → second point or [Array] → second point or [Array/Exit/Undo] `<Exit>` · Array: number of items → second point or [Fit] | tam |
 | ROTATE | Select objects → base point → rotation angle or [Copy/Reference] `<son>` | tam |
 | SCALE | Select objects → base point → scale factor or [Copy/Reference] | tam |
 | MIRROR | Select objects → first point → second point of mirror line → Erase source objects? `<No>` | kısmi |
@@ -56,9 +56,12 @@ Durum: **tam** — istem sırası ve seçenekler karşılandı, otomatik testi v
 | ARRAYPATH | Select path curve → [ASsociative/Method/Base point/Tangent direction/Items/Rows/Align items/eXit] `<eXit>` | kısmi |
 | ARRAYPOLAR | Specify center point or [Base point] → [ASsociative/Base point/Items/Angle between/Fill angle/ROWs/ROTate items/eXit] `<eXit>` | kısmi |
 | BREAK | Select object → second break point or [First point] (`@`: aynı nokta) | tam |
-| JOIN | Select source object or multiple objects → Select objects to join (yay kaynakta [cLose]) | kısmi |
+| BREAKATPOINT | Select object → Specify break point | tam |
+| BLEND | Select first object or [CONtinuity] → Select second object · CONtinuity: [Tangent/Smooth] | tam |
+| BURST | Select objects | tam |
+| JOIN | Select source object or multiple objects → Select objects to join (yay ve elips yayı kaynakta [cLose]) | tam |
 | EXPLODE | Select objects | tam |
-| PEDIT | Select polyline or [Multiple] → (turn it into one? `<Y>`) → [Close(Open)/Join/Width/Edit vertex/Fit/Spline/Decurve/Ltype gen/Reverse/Undo] · köşede [Next/Previous/Break/Insert/Move/Regen/Straighten/Tangent/Width/eXit] | kısmi |
+| PEDIT | Select polyline or [Multiple] → (turn it into one? `<Y>`) → [Close(Open)/Join/Width/Edit vertex/Fit/Spline/Decurve/Ltype gen/Reverse/Undo] · Multiple'da [Close/Open/Join/Width/Fit/Spline/Decurve/Ltype gen/Reverse/Undo], Join: fuzz distance or [Jointype] `<0>` · köşede [Next/Previous/Break/Insert/Move/Regen/Straighten/Tangent/Width/eXit] | kısmi |
 | LENGTHEN | Select an object to measure or [DElta/Percent/Total/DYnamic] `<Total>` → Select an object to change or [Undo] · DElta ve Total'de [Angle] | tam |
 | ALIGN | Select objects → first source/destination → second source/destination → third source point `<continue>` → Scale objects? `<No>` | kısmi |
 | ERASE | Select objects | tam |
@@ -96,11 +99,11 @@ PDMODE nokta görünümünü seçer: 0 nokta, 1 yok, 2 artı, 3 çarpı, 4 çizg
 - **ELLIPSE.** [Isocircle] yok. Yazılan yay açıları ilk gösterilen eksen ucundan ölçülür. Bu başlangıç yönü AutoCAD'le karşılaştırılmadı; nokta gösterilirse fark olmaz.
 - **SPLINE.** Teğet verilmeyen uçlar doğal uçtur (ikinci türev sıfır). AutoCAD uçta çok az farklı bir eğri çizebilir. toLerance, eğriyi tolerans içinde tutarak gereksiz ara noktaları atar.
 - **TRIM, EXTEND.** PROJMODE saklanır ama 2B çizimde etkisizdir. İki kipte de öteki kipin seçenekleri istemde görünmese de yazılabilir (Hızlı'da `F` Çit ve `E` kenar uzantısı).
-- **FILLET, CHAMFER.** Polyline'da tek köşe (komşu iki parça) ve tüm köşeler işlenir. Polyline ile ayrı bir çizgi arasında çalışmaz; yaylı köşeler atlanır.
+- **FILLET, CHAMFER, LENGTHEN, JOIN, BLEND, EXPLODE.** Kurallar ve sınırlamalar: [duzenleme-secenekleri.md](duzenleme-secenekleri.md).
 - **MIRROR.** MIRRTEXT 1 (aynadaki gibi ters yazı) desteklenmez. Değer saklanır, komut uyarır ve yazı okunur kalır.
 - **ARRAY.** Yol ve polar diziler ayrı nesnelerdir; ilişkili dizi yalnız dikdörtgendir. Levels, Z direction, Axis of rotation ve Expression yok. ARRAYPATH yolun tıklanan uca yakın ucundan başlar. Eski diyalog ARRAYRECTDLG komutunda ve Araçlar menüsündedir.
-- **JOIN.** Birlikte seçilen nesnelerde seçim sırası önemsizdir: önce uç uca zincirler, sonra kalan eşdoğrusal çizgiler ve aynı çemberdeki yaylar kendi içinde birleşir (tek geri alma adımı). SPLINE, ELLIPSE ve 3B polyline birleştirilmez.
-- **PEDIT.** 3B polyline ve ağ düzenlenmez. SPLINETYPE 5 ve 6 (B-spline) var, 8 (Bezier) yok. Fit ve Spline'ın özgün köşeleri DXF'e yazılmaz; DXF'e eğrinin kendisi gider ve Decurve o dosyada geri dönemez.
+- **JOIN.** Birlikte seçilen nesnelerde seçim sırası önemsizdir: önce uç uca zincirler, sonra kalan eşdoğrusal çizgiler ve aynı çemberdeki yaylar kendi içinde birleşir (tek geri alma adımı). Spline, elips yayı ve 3B polyline içeren zincirler önce birleşir.
+- **PEDIT.** 3B polyline ve ağ düzenlenmez. Fit ve Spline'ın özgün köşeleri DXF'e yazılmaz; DXF'e eğrinin kendisi gider ve Decurve o dosyada geri dönemez.
 - **ALIGN.** Üçüncü nokta çifti yalnız 3B'de anlamlıdır; istem sorulur, nokta kabul edilmez.
 - **Seçim istemi.** Select objects isteminde W/C/F/ALL/P/L/R/A/U seçenekleri henüz yok (planda ayrı birim).
 - **Eylem kaydedici.** ESNET ve PEDIT önceden seçili nesnelerle başlatılırsa makro seçimi kaydetmez. Kayıtta önce komutu yazıp sonra seçin.
