@@ -522,7 +522,7 @@ test('SW: alıcı en çok SHARE_MAX_FILES dosya alır; dosya olmayan alanları a
 test('src/main.js: Electron yolu değişmedi; web çağrı yerleri dosya platformuna bağlı', () => {
   const main = fs.readFileSync(path.join(ROOT, 'src/main.js'), 'utf8');
   // openDialog: masaüstü önce ve aynen
-  assert.match(main, /async function openDialog\(\) \{\n  if \(desktop\) \{\n    const f = await desktop\.openFile\(\);\n    if \(f\) await openAny\(f\.name, f\.data, f\.path\);\n    return;\n  \}/);
+  assert.match(main, /async function openDialog\(\) \{\n  if \(desktop\) \{\n    const r = await desktop\.openFile\(undefined, \{ multi: !!EXT\.fileTabs \}\);\n    for \([^\n]* await openAny\(f\.name, f\.data, f\.path\); \}\n    return;\n  \}/); // Ü5.9: çoklu seçim
   // saveBlob / saveDxf: masaüstü dalı önce
   assert.match(main, /async function saveBlob\(name, data, type, filters\) \{\n  if \(desktop\) \{/);
   assert.match(main, /if \(desktop\) \{\n    const p = await desktop\.saveFile\(\{ defaultName: def, path: saveAs \? null : app\.savePath/);

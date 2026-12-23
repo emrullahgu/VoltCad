@@ -79,7 +79,7 @@ function render() {
   sig = s;
   hidePreview();
   strip.classList.toggle('hidden', !shown || !list.length);
-  const { h } = host, k = shortcutLabels(!desktop()), box = strip.querySelector('.ft-list');
+  const { h } = host, k = shortcutLabels(!desktop(), isMac()), box = strip.querySelector('.ft-list');
   const hadFocus = box.contains(document.activeElement);
   box.replaceChildren(...list.map((x) => {
     const on = x === M.active, dirty = !!x.doc.dirty, name = L.get(x);
@@ -102,7 +102,7 @@ async function copyPath(x) {
   try { await navigator.clipboard.writeText(text); toast(t('Kopyalandı: {text}', { text })); } catch { toast(t('Panoya yazılamadı: {text}', { text }), true); }
 }
 function openMenu(tab, x, y, focus = false) {
-  const core = host.tabCore, list = M.visible(), i = list.indexOf(tab), k = shortcutLabels(!desktop());
+  const core = host.tabCore, list = M.visible(), i = list.indexOf(tab), k = shortcutLabels(!desktop(), isMac());
   hidePreview();
   showMenu(x, y, [
     { label: t('Yeni çizim'), kbd: k.new, run: () => core.newDrawing() },
@@ -179,7 +179,7 @@ function buildStrip() {
   const { h } = host, ws = document.querySelector('.workspace');
   if (!ws?.parentElement) return;
   document.head.append(h('style', { id: 'vc-ft-css' }, CSS));
-  const k = shortcutLabels(!desktop());
+  const k = shortcutLabels(!desktop(), isMac());
   strip = h('div', { class: 'ft-strip hidden' },
     h('div', { class: 'ft-list', role: 'tablist', 'aria-label': t('Açık çizimler') }),
     h('button', { class: 'ft-btn', type: 'button', title: `${t('Yeni çizim')} (${k.new})`, 'aria-label': t('Yeni çizim'), onclick: () => host.tabCore.newDrawing() }, '+'),

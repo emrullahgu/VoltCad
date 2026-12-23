@@ -118,8 +118,7 @@ Yeni dış bağımlılık yok (~350 satır kendi kodumuz). Planda isteğe bağl�
 
 ## Sınırlar
 
-- Açılan dosyaya doğrudan geri yazma yoktur; masaüstündeki gibi ilk "Kaydet" `_rev.dxf` önerir. Böylece özgün DWG/DXF
-  yanlışlıkla ezilmez.
+- Yerinde kayıt yalnız DXF içindir; DWG'den açılan çizim ilk "Kaydet"te `_rev.dxf` önerir. Böylece özgün DWG ezilmez.
 - Chromium dışında "aynı dosyaya kaydet" yoktur (Firefox ve Safari File System Access seçicilerini sunmaz).
 - Android Chrome: seçim özellik algılamayla yapılır; hangi sürümde hangi seçicinin bulunduğu gerçek cihazda **doğrulanmalı**.
 - Paylaşım hedefi `sw.js` etkin olmadan çalışmaz. Uygulama yüklendikten sonra ilk çevrimiçi açılış gerekir.

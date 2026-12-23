@@ -73,10 +73,11 @@ export function tabShortcut(e, { web = false, mac = false } = {}) {
   if (e.shiftKey || e.repeat) return null;
   if (ctrl && k === 'F4') return 'close';
   if (mod && (e.code === 'KeyN' || String(k).toLowerCase() === 'n')) return 'new';
-  if (!web || !e.altKey || e.ctrlKey || e.metaKey) return null;
+  const bareAlt = e.altKey && !e.ctrlKey && !e.metaKey;
+  if (!web || !bareAlt) return null;
   if (k === 'PageDown') return 'next';
   if (k === 'PageUp') return 'prev';
   if (e.code === 'KeyW') return 'close';
   return e.code === 'KeyN' ? 'new' : null;
 }
-export const shortcutLabels = (web) => (web ? { next: 'Alt+PageDown', prev: 'Alt+PageUp', close: 'Alt+W', new: 'Alt+N' } : { next: 'Ctrl+Tab', prev: 'Ctrl+Shift+Tab', close: 'Ctrl+F4', new: 'Ctrl+N' });
+export const shortcutLabels = (web, mac = false) => (web ? { next: 'Alt+PageDown', prev: 'Alt+PageUp', close: 'Alt+W', new: 'Alt+N' } : { next: 'Ctrl+Tab', prev: 'Ctrl+Shift+Tab', close: 'Ctrl+F4', new: mac ? '⌘N' : 'Ctrl+N' });
