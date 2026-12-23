@@ -208,7 +208,7 @@ export function planHandles(doc, P, seed) {
       if (L?._doc) { for (const it of L._doc.items.values()) walk(it?.e, 's'); }
       else for (const e of L?.entities || []) walk(e, 's');
     }
-    for (const b of doc?.blocks?.values?.() || []) for (const e of b?.entities || []) walk(e, 'b');
+    for (const [n, b] of doc?.blocks || []) if (!/^\*(model|paper)_space/i.test(n)) for (const e of b?.entities || []) walk(e, 'b'); // alanlar yukarıda (pencereler dahil)
   } catch { /* plan eksik kalırsa yazımda yeni tutamaç verilir */ }
   const free = (h) => h && !tpl.has(h) && !used.has(h) && handleValue(h) > 0;
   return {
@@ -240,7 +240,13 @@ export function planHandles(doc, P, seed) {
     /** Özgün tutamaç → bu yazımda kullanılan tutamaç (yazılmadıysa null) */
     written(h) { const n = normHandle(h); return n ? map.get(n) ?? null : null; },
     /** Özgün → yazılan eşlemesine kayıt (geçiş verisi alt varlıkları) */
-    note(src, n) { const h = normHandle(src); if (h && !map.has(h)) map.set(h, n); },
+    note(src, n) {
+      const h = normHandle(src), pl = h && plan.get(h);
+      if (pl && !pl.done && n && n !== pl.n) { pl.done = true; map.set(h, n); return; } // u2-10a: planlanan tutamaç kullanılmadı (nesne başka türle / yeni tutamaçla yazıldı): işaretçiler yenisine gider
+      if (h && !map.has(h)) map.set(h, n);
+    },
+    /** u2-10a: planlandı ama yazılmadı mı (yazım bittikten sonra sorulur): ona işaretçi yazılmaz */
+    unwritten(h) { const pl = plan.get(normHandle(h)); return !!pl && !pl.done; },
     /** Şablonun sabit tutamaçlarından mı (tablolar, kök sözlükler…) */
     isTemplate(h) { const n = normHandle(h); return !!n && tpl.has(n); },
   };

@@ -29,6 +29,7 @@ import { docPageSetups, normalizePageSetup, PS_FLAGS } from '../plot/pagesetup.j
 import { unitToMeter } from '../calc.js';
 import { x2State, x2Diff, entKey } from './x2model.js'; // u2-10a
 import { x2Patch } from './x2write.js'; // u2-10a
+import { isDynParam } from './x2prune.js'; // u2-10a
 import { vpLtypes } from '../vplayers.js'; // u2-10a
 import { DXF_CODES, STANDARD, defaultStyle, normalizeStyle } from '../dimstyle.js';
 
@@ -1207,7 +1208,12 @@ function patchCore(doc, P, ctx) {
   }
   // u2-10a: değişen / yeni pafta pencereleri, pencere katman geçersiz kılmaları, çizim sırası; silinen tutamaçların kalıntıları
   const x2d = x2Diff(doc, snap.x2);
-  if (x2d || (deleted.size && /\n[ \t]*(SORTENTSTABLE|VIEWPORT)\r?\n/.test(src.text))) {
+  const x2Refs = () => S.recs.some((r) => { // silinen nesneye sıra tablosu, pencere ya da dinamik blok nesnesi başvuruyor mu (yoksa çıktı yeniden ayrıştırılmaz)
+    if (!r.h || deleted.has(r.h) || !(r.type === 'SORTENTSTABLE' || r.type === 'VIEWPORT' || isDynParam(r.type))) return false;
+    for (let k = r.s + 1; k < r.e; k++) if (isPointerCode(S.code[k]) && deleted.has(normH(S.vl[k]))) return true;
+    return false;
+  });
+  if (x2d || (deleted.size && x2Refs())) {
     const entH = new Map();
     for (const g of markOrder) entH.set(entKey(g.m.e), g.recs.map((i) => M.get(F.recs[i].h)).filter(Boolean));
     const live = new Set([...deleted].filter((h) => ![...M.values()].includes(h)));

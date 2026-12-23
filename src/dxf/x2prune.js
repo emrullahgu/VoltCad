@@ -3,7 +3,7 @@
 import { normHandle } from '../dxfident.js';
 
 const PTR = (c) => (c >= 320 && c <= 369) || (c >= 390 && c <= 399);
-const isDynParam = (t) => /^(ACDB)?BLOCK\w*(PARAMETER|ACTION|GRIP|ENTITY)$/i.test(String(t).trim());
+export const isDynParam = (t) => /^(ACDB)?BLOCK\w*(PARAMETER|ACTION|GRIP|ENTITY)$/i.test(String(t).trim());
 
 /**
  * p: kaydın çiftleri [kod, değer, …]; dead(tutamaç) → başvurulan nesne yazılmayacak mı.

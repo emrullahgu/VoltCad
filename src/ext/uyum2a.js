@@ -38,7 +38,15 @@ export function sanitizeX2(d) {
   for (const k of ['dyn', 'hadSort', 'sortCh']) o[k] = Array.isArray(d[k]) ? d[k].filter((s) => typeof s === 'string') : [];
   o.ovr = [];
   for (const k of ['layers', 'brs', 'lays', 'vps']) for (const [n, x] of Object.entries(o[k])) if (!isObj(x) || (k === 'vps' && !Array.isArray(x.body))) delete o[k][n];
-  for (const [h, r] of Object.entries(o.objs)) if (!Array.isArray(r) || !r.length || !r.every((p) => Array.isArray(p) && p.length >= 2)) delete o.objs[h];
+  const pairs = (r) => Array.isArray(r) && r.every((p) => Array.isArray(p) && p.length >= 2 && Number.isInteger(p[0]) && (typeof p[1] === 'string' || typeof p[1] === 'number'));
+  for (const [h, r] of Object.entries(o.objs)) if (!pairs(r) || !r.length) delete o.objs[h];
+  for (const [t, r] of Object.entries(o.cls)) if (!pairs(r) || !r.length) delete o.cls[t];
+  for (const k of ['lh', 'lt', 'bh', 'eff']) for (const [n, s] of Object.entries(o[k])) if (typeof s !== 'string') delete o[k][n];
+  for (const k of ['layers', 'brs', 'lays', 'vps']) for (const x of Object.values(o[k])) {
+    if (x.xd !== undefined && !(pairs(x.xd) && x.xd[0]?.[0] === 1001)) delete x.xd;
+    if (x.xdict !== undefined && typeof x.xdict !== 'string') delete x.xdict;
+    if (x.body !== undefined && !pairs(x.body)) x.body = [];
+  }
   const p = isObj(d.pages) ? d.pages : {}, pg = { cur: isObj(p.cur) ? p.cur : {}, named: isObj(p.named) ? p.named : {} };
   for (const m of [pg.cur, pg.named]) for (const [n, v] of Object.entries(m)) if (!Array.isArray(v) || !v.every((q) => Array.isArray(q))) delete m[n];
   if (isObj(p.base)) pg.base = { unitMm: Number(p.base.unitMm) || 1, cur: isObj(p.base.cur) ? p.base.cur : {}, named: isObj(p.base.named) ? p.base.named : {} };

@@ -24,6 +24,7 @@ değiştirilebilir. Ekran, yazdırma ve PDF aynı ayarı kullanır.
 
 Katman adları virgülle ayrılır; `*` ve `?` kullanılabilir. Pencere istemi: tıklayın ya da `All` ile etkin paftadaki bütün pencereleri
 seçin. Her değişiklik tek adımda geri alınır.
+Katman silinince, birleştirilince ya da temizlenince pencere ayarları da gider.
 
 Sınırlar: pencereye özgü **çizdirme stili** (STB) ve paftalar arası `All` yoktur. Kaynak dosyada böyle bir kayıt varsa DXF ve DWG
 yazımında ham haliyle korunur, ama uygulanmaz.
@@ -44,7 +45,9 @@ dönüştürmesinde sayfa ayarlarıyla birlikte düşerler.
 ## Dinamik bloklar
 
 VoltCad dinamik blok parametrelerini düzenlemez, ama korur: değerlendirme grafiği, parametre ve eylem nesneleri, `INSERT` temsil verisi
-ve anonim örneğin (`*U12`) kaynak bloğa bağı. Örnek taşınınca, döndürülünce ya da kaynak blok yeniden adlandırılınca bağ kopmaz.
+ve anonim örneğin (`*U12`) kaynak bloğa bağı. Örnek taşınınca ya da döndürülünce bağ kopmaz.
+Tanımdan bir nesne silinirse o nesne görünürlük ve eylem listelerinden de çıkarılır; geri kalan parametreler korunur. Kullanılmayanları
+temizleme, örneği duran kaynak bloğu silmez.
 
 Örnek, Özellikler paletinde, hızlı seçimde, `COUNT` sayımında ve metrajda kaynak bloğun adıyla görünür. Önceki sürümler bu örnekleri
 sayımın ve metrajın dışında bırakıyordu.
@@ -73,12 +76,13 @@ geliyor, kapalı katmanın rengi bozuluyordu. Bu alanlar artık doğrudan dosya 
 | `src/dxf/x2scan.js` | DXF metninden ve libredwg'den okuma |
 | `src/dxf/x2model.js`, `src/dxf/effname.js` | Belge modeline uygulama; etkin blok adı |
 | `src/dxf/x2write.js` | Yama ve tam yazım |
+| `src/dxf/x2prune.js` | Silinen nesneleri dinamik blok kayıtlarının listelerinden çıkarma |
 | `src/vplayers.js`, `src/ext/vplayer.js` | Pencere katmanları: mantık; komut ve panel |
 | `src/ext/uyum2a.js` | Yükleme, `.vcad` ve katman adı bağlantıları |
 | `src/dwg/r2000.js`, `src/dwg/r2000spec.js`, `src/dwg/forkfix.js` | DWG yazımı; WASM yazıcının attığı XRECORD gruplarının onarımı |
 
 ## Doğrulama
 
-`tests/u2-10a-uyum.test.js` ve `tests/u2-10a-dwg.test.js`. Pencere katmanı, sıra tablosu, adlı sayfa ayarı ve dinamik blok sınamaları
+`tests/u2-10a-uyum.test.js`, `tests/u2-10a-dwg.test.js` ve `tests/u2-10a-inceleme.test.js`. Pencere katmanı, sıra tablosu, adlı sayfa ayarı ve dinamik blok sınamaları
 **sentetik** dosyayla yapıldı; depodaki örnek çizimlerde bu yapılar yok (yalnız pafta sayfa ayarları ve katman sözlükleri var). Yazılan
 DWG dosyaları LibreDWG ile geri okundu. Sonuçlar AutoCAD'de açılarak denenmedi.

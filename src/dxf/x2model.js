@@ -57,6 +57,17 @@ export function sortBlocks(blocks, sort) {
   const by = new Map(Object.entries(sort || {}).filter(([k]) => !/^\*(MODEL|PAPER)_SPACE/.test(k)));
   if (by.size) for (const b of blocks || []) { const pairs = by.get(up(b.name)); if (pairs && b.entities?.length) b.entities = sortByTable(b.entities, (e) => e.handle, pairs); }
 }
+/**
+ * LibreDWG DXF'te pencere numarasını (69) tutamaç sırasına göre yeniden verir: kullanıcının penceresi 1 numarayı (paftanın genel
+ * penceresi) alıp açılışta atlanabiliyordu. Numara dosyadaki kayıttan düzeltilir.
+ */
+export function fixViewportIds(lists, vps) {
+  for (const l of lists) for (const e of l || []) {
+    if (e?.type !== 'VIEWPORT') continue;
+    const id = parseInt(vps?.[nH(e.handle)]?.body.find((p) => p[0] === 69)?.[1], 10);
+    if (id > 0) e.viewportId = id;
+  }
+}
 function applySort(doc, sort) {
   for (const [k, pairs] of Object.entries(sort || {})) {
     if (k === '*MODEL_SPACE') { doc.order = sortByTable(doc.order, (id) => doc.items.get(id)?.e?.handle, pairs); continue; }
@@ -118,7 +129,7 @@ export function x2Diff(doc, was) {
  * (now yoksa ham hâli). VoltCAD'in modellemediği yazıcı, kâğıt adı, bayrak ve kâğıt görüntüsü kökeni korunur.
  */
 export function mergePagePairs(raw, was, now, { unitMm = 1, unitMm0 = unitMm, isModel = false, enc = (s) => s } = {}) {
-  const src = raw.map(([c, v]) => [c, [1, 2, 4, 6, 7].includes(c) ? enc(String(v ?? '')) : String(v)]);
+  const src = raw.map(([c, v]) => [c, [1, 2, 4, 6, 7].includes(c) ? enc(String(v ?? '')) : Number.isFinite(Number(v)) ? String(v) : '0']); // bozuk sayı (1e999, NaN) yazılmaz
   if (!now) return src;
   if (!was) return pagePlotPairs(now, { unitMm, isModel, enc });
   const a = new Map(pagePlotPairs(was, { unitMm: unitMm0, isModel, enc })), b = pagePlotPairs(now, { unitMm, isModel, enc });

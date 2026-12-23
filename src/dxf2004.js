@@ -645,7 +645,7 @@ export function writeDxf2004(doc, opts = {}) {
   }
 
   // ---------- Paftalar ----------
-  const vpH = new Map(); // u2-10a: pencere → yazılan tutamaç
+  const vpH = new Map(), forDwg = dwgTarget(opts); // u2-10a: pencere → yazılan tutamaç
   if (lays.length) {
     const psBr = (() => { const i = find((p, k) => p[0] === 2 && p[1] === '*Paper_Space' && k > brT.s && k < brT.e); for (let k = i; k > brT.s; k--) if (P[k][0] === 5) return P[k][1]; return null; })();
     const loIdx = find((p, i) => p[0] === 0 && p[1] === 'LAYOUT' && P[i + 1][0] === 5 && P[i + 1][1] === '1E');
@@ -676,7 +676,8 @@ export function writeDxf2004(doc, opts = {}) {
       return { r: putPage(r, pages.current[L.l.name], false, L.l.srcName || L.l.name), lim };
     };
     const writeVp = (vp, owner, id, overall) => {
-      const vh = common('VIEWPORT', { layer: vp.layer || '0', handle: marks ? undefined : vp.handle }, owner, 'AcDbViewport'); // u2-10a: özgün tutamaç (katman geçersiz kılmaları ona başvurur)
+      const vh = common('VIEWPORT', { layer: vp.layer || '0', handle: marks || forDwg ? undefined : vp.handle }, owner, 'AcDbViewport'); // u2-10a: özgün tutamaç (katman geçersiz kılmaları ona başvurur)
+      if (forDwg && !overall && vp.handle) HP.note(vp.handle, vh); // DWG'de pencere numarası yok: LibreDWG en küçük tutamaçlıyı genel pencere sayar, o yüzden genel pencere önce numaralanır
       if (!overall) vpH.set(vp, vh);
       out.pt(10, vp.viewportCenter); out.f(40, vp.width); out.f(41, vp.height);
       out.i(68, overall ? 1 : id); out.i(69, id);

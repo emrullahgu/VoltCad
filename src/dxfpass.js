@@ -658,7 +658,7 @@ function docHandleSet(w, st) {
   const doc = w.doc;
   for (const it of doc.items.values()) add(it.e?.handle);
   for (const L of doc.layouts || []) for (const e of (L._doc ? [...L._doc.items.values()].map((x) => x.e) : L.entities || [])) add(e?.handle);
-  for (const b of doc.blocks.values()) for (const e of b?.entities || []) add(e?.handle);
+  for (const [n, b] of doc.blocks) if (!/^\*(model|paper)_space/i.test(n)) for (const e of b?.entities || []) add(e?.handle); // alanların nesneleri yukarıda; açılmayan paftanınki yazılmaz
   return st.docH;
 }
 
@@ -687,6 +687,7 @@ function resolveEntityPtr(v, w, st) {
   const h = normH(v);
   if (!h) return null;
   const hp = w.handles;
+  if (st.final && hp?.unwritten?.(h)) return null; // varlıklar yazıldı: bu nesne dosyada yok
   const wr = hp?.written?.(h);
   if (wr) return wr;
   if (docHandleSet(w, st).has(h) && !hp?.isTemplate?.(h)) return h;
@@ -997,6 +998,7 @@ function writeNod(w, st) {
  */
 export function x2Emitter(w) {
   const st = stateOf(w), map = new Map();
+  st.final = true;
   const res = (v) => map.get(normH(v)) || resolveEntityPtr(v, w, st);
   return {
     get on() { return passOptions.enabled; },
@@ -1022,6 +1024,7 @@ export function x2Emitter(w) {
 export function passFinalize(w) {
   const st = states.get(w) || (w.doc?._passNod && passOptions.enabled ? stateOf(w) : null);
   if (!st) { lastWriteStats = null; return; }
+  st.final = true;
   const objsOut = [];
   // uzantı sözlüğü ağaçları
   for (const it of st.pending) {
