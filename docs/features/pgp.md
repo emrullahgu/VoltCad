@@ -69,8 +69,8 @@ Bir komut çalışırken `'` önekli komut yazılabilir. Dış komut askıya al�
 | ADCENTER | `ADC`, `DC` | Tasarım Merkezi'ni açar. |
 | ZOOM | `Z` | Seçenekli istem, Önceki yığını, gerçek zamanlı (bkz. [komut satırı](komutsatiri.md)). |
 | -PAN | `-P` | Baz noktası ya da yer değiştirme, ikinci nokta. Enter: ilk nokta yer değiştirmedir. |
-| OPEN, NEW, CLOSE | — | Dosya aç, yeni çizim, çizimi kapat. Kaydedilmemiş değişiklik varsa bir kez onay sorulur (OPEN'da dosya seçildikten sonra). |
-| QSAVE, SAVE, SAVEAS | — | QSAVE kayıtlı yola yazar (Ctrl+S). SAVE ve SAVEAS AutoCAD'deki gibi farklı kaydet sorar. |
+| OPEN, NEW, CLOSE | — | Dosya aç, yeni çizim, çizimi kapat. Kaydedilmemiş değişiklik varsa bir kez Kaydet / Kaydetme / Vazgeç sorulur (OPEN'da dosya seçildikten sonra). |
+| QSAVE, SAVE, SAVEAS | — | QSAVE kayıtlı yola yazar (Ctrl+S). SAVE ve SAVEAS AutoCAD'deki gibi farklı kaydet sorar. Ayrıntı ve biçimler: [kayıt akışı](kayit-akisi.md). |
 | UNITS, BİRİMLER | `UN` | Birim diyaloğu (ekleme ölçeği birimi). |
 | -UNITS | `-UN` | Komut satırı: `[Birimsiz/İnç/Fit/Milimetre/Santimetre/meTre/Kilometre]`. |
 | CAL, HESAPLA | — | Komut satırı hesaplayıcısı. |
@@ -84,7 +84,7 @@ Sayılar (`1.5`), `+ - * / ^`, parantez, noktalar `[x,y]` ya da `[x,y,z]`. Nokta
 
 ## İnceleme modu
 
-İzinli: LAYER (panel), PROPERTIES, -PAN, REDRAW, CAL, QUICKCALC, OPEN. Yasak: -LAYER, UNITS, -UNITS, NEW, QSAVE, SAVE, SAVEAS, CLOSE, ADCENTER, UNDEFINE, REDEFINE, REINIT. Önekli yazım (`_PR`, `.LA`) aynı sınıfa düşer.
+İzinli: LAYER (panel), PROPERTIES, -PAN, REDRAW, CAL, QUICKCALC, OPEN, -OPEN, QUIT. Yasak: EXPORT, SAVEALL, -SAVEAS, -LAYER, UNITS, -UNITS, NEW, QSAVE, SAVE, SAVEAS, CLOSE, ADCENTER, UNDEFINE, REDEFINE, REINIT. Önekli yazım (`_PR`, `.LA`) aynı sınıfa düşer.
 
 ## Geliştirici için
 

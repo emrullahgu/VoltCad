@@ -391,6 +391,11 @@ export class CommandEngine {
         return;
       }
       case 'QSAVE': case 'SAVE': await this.host.app?.save?.(); return; // Ü0 Y-3: onay sorusu beklenir
+      case 'SAVEAS': { // Ü2.5: SAVEAS biçim dosya (FILEDIA'dan bağımsız, AutoCAD betiklerindeki gibi)
+        if (!this.host.app?.saveAsScript) throw new LispError(t('Bu ortamda dosya işlemi yok.'));
+        const fmt = await this.text(t('Dosya biçimi: ')), file = await this.text(t('Dosya adı: '));
+        await this.host.app.saveAsScript(fmt, file); return;
+      }
       default: {
         { // Ü1.3: acad.pgp takma adı (kullanıcı → varsayılan) → hedef komutla yeniden dene (bir düzey)
           const pg = this._pgp ? null : (pgpState.user[name] || pgpState.user[n] || lookupDefault(name) || lookupDefault(n));

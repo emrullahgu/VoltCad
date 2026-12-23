@@ -31,7 +31,7 @@ const hasRaw = (e) => !!(e?._pass?.raw && rawHasData(e.type, e._pass.raw) && !e.
 const tableDrawable = (e) => Array.isArray(e.columnWidthArr) && e.columnWidthArr.length > 0 && Array.isArray(e.rowHeightArr) && e.rowHeightArr.length > 0;
 
 /** Tesselasyonun ürettiği ilkeller: {real, ph} sayıları (hata → 0) */
-function drawCount(e, doc) {
+export function drawCount(e, doc) {
   const out = [];
   try { tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles }, out); } catch { /* çizilemedi */ }
   let ph = 0;

@@ -3,7 +3,7 @@
 //    proxy, ACIS, dış resim…) ve kayıtta korunup korunmayacakları.
 //  - DXF kaydında: kaybolan / dönüştürülen nesne varsa tek satırlık uyarı (ayrıntı: DOSYARAPORU).
 // Komut: DOSYARAPORU / FILEREPORT / KAYIPOZETI.
-import { registerCommand, registerAction, registerMenuItem, registerLoadHook, registerDxfFinalizer, registerSysvar, getHost, getSysvar } from '../ext-api.js';
+import { registerCommand, registerAction, registerMenuItem, registerLoadHook, registerDxfFinalizer, registerSysvar, getHost, getSysvar, registry } from '../ext-api.js';
 import { openReport, saveReport, openHasIssues, saveHasIssues, totalOf } from '../lossreport.js';
 import { passOptions } from '../dxfpass.js';
 import { patchUnchanged, lastPatchReport } from '../dxf/patchwriter.js'; // u2-3-dxf-yama
@@ -44,7 +44,7 @@ registerDxfFinalizer((w) => {
     const r = saveReport(w.doc, { pass: passOptions.enabled, mleaderNative: getSysvar('MLEADERDXF', 1) === 1, keep: patchUnchanged(w.doc, w.opts) });
     lastSave = r;
     const H = getHost();
-    if (!H?.app?.message || !saveHasIssues(r)) return;
+    if (registry.quietLoss || !H?.app?.message || !saveHasIssues(r)) return; // Ü2.5: kayıt akışı kaybı kendi iletisinde gösterir
     clearTimeout(saveTimer); // aynı kayıtta birden çok yazım (ör. DWG, yeniden yazım): tek ileti
     saveTimer = setTimeout(() => {
       const bits = [];
@@ -90,6 +90,9 @@ function showReport() {
 registerCommand(['DOSYARAPORU', 'FILEREPORT', 'KAYIPOZETI'], 'filereport');
 registerAction('filereport', () => showReport());
 registerMenuItem({ label: t('Dosya uyumluluk raporu (OLE, proxy, kayıp)'), kbd: 'DOSYARAPORU', run: () => showReport() });
+
+/** Ü2.5: son DXF yazımının kayıp raporu (src/savedrawing.js) */
+registry.lastLoss = () => lastSave;
 
 /** Testler için son raporlar */
 export const lossState = () => ({ open: lastOpen, save: lastSave });
