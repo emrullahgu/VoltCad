@@ -23,6 +23,8 @@ import { applyXclip, makeClip, rectPts, worldClipPolygon, encodeClip, decodeClip
 import { tess, newTessPass, primsBBox, I, apply } from '../geometry.js';
 import { srcUnits as insSource, dstUnits } from '../options/sysvars.js';
 import { newId } from '../editor.js';
+import { IMAGE_STATUS, onImages, browseImage, pathDialogImage, reloadImages, searchFolder, detachImage, selectImages } from './images.js'; // Ü2.4
+import { imageList } from '../raster/store.js';
 import { t, tn, numLocale } from '../i18n.js';
 
 const INSUNITS_NAME = { 0: t('birimsiz'), 1: t('inç'), 2: t('fit'), 3: t('mil'), 4: 'mm', 5: 'cm', 6: 'm', 7: 'km', 10: t('yarda'), 14: 'dm' };
@@ -584,6 +586,7 @@ function underlayVisible(ids, visible) {
 
 // ---------------------------------------------------------------- palet
 
+onImages(() => renderPanel());
 registerTab({ key: 'xref', label: t('Dış ref.'), render: (el) => renderPalette(el) });
 function showPalette() {
   const b = typeof document !== 'undefined' && document.querySelector('.tab[data-tab="x-xref"]');
@@ -642,11 +645,19 @@ function renderPalette(el) {
   for (const o of others) {
     table.append(E('tr', { ...rowAttrs(el, o.key, o.select), title: o.title || o.name }, E('td', {}, o.name), E('td', { style: o.bad ? 'color:var(--danger)' : '' }, o.status || ''), E('td', {}, o.type || ''), E('td', { class: 'n' }, o.count == null ? '' : String(o.count))));
   }
+  const imgs = imageList(doc); // Ü2.4: dosya başvurulu resimler (eksikler önde)
+  for (const q of imgs) {
+    const key = 'ref:' + q.id;
+    table.append(E('tr', { ...rowAttrs(el, key, () => selectImages(q)), title: `${q.path}${q.found ? t('\nBulunduğu: {found}', { found: q.found }) : ''}` },
+      E('td', {}, q.key || baseName(q.path)), E('td', { style: `color:${q.st === 'ok' ? '' : q.st === 'want' ? 'var(--muted)' : '#ff7b72'}` }, t(IMAGE_STATUS[q.st])), E('td', {}, t('Resim')), E('td', { class: 'n' }, String(q.count))));
+  }
+  if (imgs.some((q) => q.st !== 'ok' && q.st !== 'want')) top.append(btn(t('Eksik resimleri klasörde ara…'), t('Seçilen klasör bundan sonra resim ararken de kullanılır'), () => searchFolder()));
   const parts = [E('h3', {}, t('Dış referanslar (XREF)')), top, E('div', { class: 'xr-list', style: 'max-height:45vh;overflow:auto' }, table)];
-  if (!rows.length && !unders.length && !others.length) parts.push(E('p', { class: 'muted' }, t('Çizimde dış referans ya da altlık yok. "DWG/DXF ekle…" (XATTACH) ile bağlayın.')));
+  if (!rows.length && !unders.length && !imgs.length && !others.length) parts.push(E('p', { class: 'muted' }, t('Çizimde dış referans ya da altlık yok. "DWG/DXF ekle…" (XATTACH) ile bağlayın.')));
   // ayrıntılar
   const r = rows.find((q) => q.name === S.sel);
   const u = unders.find((q) => 'img:' + q.ids[0] === S.sel), o = others.find((q) => q.key === S.sel);
+  const im = imgs.find((q) => 'ref:' + q.id === S.sel);
   if (r) {
     const grid = E('div', { class: 'prop-grid', style: 'margin-top:8px' });
     const add = (k, v) => grid.append(E('label', {}, k), E('div', { class: 'ro' }, v));
@@ -669,6 +680,19 @@ function renderPalette(el) {
       nested ? null : btn(t('Seç'), t('Eklemeleri seç ve yakınlaş'), () => selectRefs(r.name)),
       nested ? null : btn(t('Yeni ekleme'), t('Aynı referanstan bir ekleme daha'), () => attachExisting(r.name)));
     parts.push(E('h3', { style: 'margin-top:10px' }, t('Ayrıntılar')), grid, acts);
+  } else if (im) {
+    const grid = E('div', { class: 'prop-grid', style: 'margin-top:8px' });
+    const add = (k, v) => grid.append(E('label', {}, k), E('div', { class: 'ro' }, v));
+    add(t('Ad'), im.key || '—'); add(t('Durum'), t(IMAGE_STATUS[im.st])); add(t('Kayıtlı yol'), im.path || '—'); add(t('Bulunduğu yol'), im.found || '—');
+    add(t('Piksel'), `${im.w} × ${im.h}${im.fw && (im.fw !== im.w || im.fh !== im.h) ? t(' (dosyada {w} × {h})', { w: im.fw, h: im.fh }) : ''}`);
+    if (im.size) add(t('Boyut'), fmtSize(im.size));
+    if (im.xref) add(t('Not'), t('Bu resim bir dış referansın içinde; yolu o çizimde değiştirilir'));
+    parts.push(E('h3', { style: 'margin-top:10px' }, t('Ayrıntılar')), grid, E('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px;margin-top:6px' },
+      im.xref ? null : btn(t('Gözat…'), t('Resim dosyasını göster; kayıtlı yol buna göre değişir'), () => browseImage(im)),
+      im.xref ? null : btn(t('Yol…'), t('Kayıtlı yol / yol türü / Gözat'), () => pathDialogImage(im)),
+      btn(t('Yeniden yükle'), t('Dosyayı yeniden ara ve oku'), () => reloadImages([im.path])),
+      btn(t('Seç'), t('Örnekleri seç'), () => selectImages(im)),
+      im.xref ? null : btn(t('Ayır'), t('Resmin bütün örneklerini ve tanımını çizimden kaldır'), () => detachImage(im), 'btn small danger')));
   } else if (u) {
     const grid = E('div', { class: 'prop-grid', style: 'margin-top:8px' });
     const add = (k, v) => grid.append(E('label', {}, k), E('div', { class: 'ro' }, v));

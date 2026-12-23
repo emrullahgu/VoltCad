@@ -2,6 +2,7 @@
 import { computeProject, rcdOf, mainRcdLabel } from './panel.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { insertCount } from './count.js';
+import { effectiveBlockName } from './dxf/effname.js';
 import { registry as EXT } from './ext-api.js';
 import { tOut, numLocale, getOutLang } from './i18n.js';
 
@@ -48,10 +49,12 @@ export function projectBoq(list, doc = null, src = null) {
     const sym = new Map();
     for (const id of doc.order) {
       const e = doc.items.get(id)?.e;
-      if (!e || e.type !== 'INSERT' || e.name.startsWith('*') || skip.has(e.name)) continue;
+      if (!e || e.type !== 'INSERT') continue;
+      const bn = effectiveBlockName(doc, e.name); // Ü2.10a: dinamik blok örneği kaynak adıyla
+      if (bn.startsWith('*') || skip.has(bn)) continue;
       const n = insertCount(e); // MINSERT: sütun × satır (count.js ortak kuralı)
       const dyn = DYNAMIC_SYMBOLS.find((d) => d.name === e.name);
-      const name = dyn ? `${dyn.label.replace(' (dinamik)', '')} — ${e._state || dyn.states[0][0]}` : lbl.get(e.name) || e.name;
+      const name = dyn ? `${dyn.label.replace(' (dinamik)', '')} — ${e._state || dyn.states[0][0]}` : lbl.get(bn) || bn;
       add(sym, name, n);
     }
     for (const [k, v] of [...sym].sort(sortTr)) rows.push({ grp: tOut('Semboller / bloklar'), item: k, qty: v, unit: tOut('adet') });

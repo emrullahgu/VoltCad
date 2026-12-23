@@ -10,6 +10,7 @@ import { bulgePts } from '../geometry.js';
 import { regionPolylines, ringArea } from '../boundtools.js';
 import { pickRegion } from '../gaptol.js';
 import { gapTolOption, gapTolEnter } from './gaptol.js';
+import '../raster/register.js'; // Ü2.4: IMAGE + IMAGEDEF okuma / DXF yazımı (docs/features/resimler.md)
 import { makeWipeout, wipeoutDxfWriter, wipeoutDxfFinalizer } from '../wipeout.js';
 import { distanceInfo, pathLength, polygonInfo, radiusInfo, arcAngle, angleAtVertex, angleBetweenLines, lineSegmentAt, polySegmentAt, entityAreaInfo, toSquareMeters, AreaTotal } from '../measuregeom.js';
 import { MATCH_PROPS, defaultMatchSettings, matchProps, settingsSummary } from '../matchprop.js';

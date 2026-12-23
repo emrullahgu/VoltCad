@@ -1,6 +1,7 @@
 // Ü3.6 — QSELECT (hızlı seçim) ve SELECTSIMILAR ölçütleri. DOM yok. Ayrıntı: docs/features/ozellikler.md
 import { t } from '../i18n.js';
 import { wcmatch } from '../ops.js';
+import { effectiveBlockName } from '../dxf/effname.js';
 import { ctxOf } from './registry.js';
 import { sharedDefs, selectionTypes } from './model.js';
 import { colorValue, lwIndex } from './common.js';
@@ -69,7 +70,7 @@ export const SIMILAR_DEFAULT = 130;
 
 const TYPE_ALIAS = { POLYLINE2D: 'LWPOLYLINE', MLEADER: 'MULTILEADER' };
 /** Nesnenin moda göre benzerlik anahtarı: aynı anahtar = benzer */
-export function similarKey(e, mode = SIMILAR_DEFAULT) {
+export function similarKey(e, mode = SIMILAR_DEFAULT, doc = null) {
   const k = [TYPE_ALIAS[e.type] || e.type];
   if (mode & 1) k.push('c', colorValue(e));
   if (mode & 2) k.push('l', String(e.layer || '0').toUpperCase());
@@ -80,11 +81,11 @@ export function similarKey(e, mode = SIMILAR_DEFAULT) {
   // yazı, ölçü, tablo, çoklu kılavuz stili
   if (mode & 64) k.push('o', String(e.styleName ?? e._ml?.style ?? e.tableStyleName ?? '').toUpperCase());
   // blok / dış referans adı, resim adı
-  if (mode & 128) k.push('n', String((e.type === 'INSERT' ? e.name : e.type === 'IMAGE' ? e._name : '') ?? '').toUpperCase());
+  if (mode & 128) k.push('n', String((e.type === 'INSERT' ? effectiveBlockName(doc, e.name) : e.type === 'IMAGE' ? e._name : '') ?? '').toUpperCase());
   return k.join('\u0001');
 }
 export function similarIds(doc, seedIds, mode = SIMILAR_DEFAULT) {
   const keys = new Set();
-  for (const id of seedIds) { const e = doc.items.get(id)?.e; if (e) keys.add(similarKey(e, mode)); }
-  return scopeIds(doc, [], 'all').filter((id) => keys.has(similarKey(doc.items.get(id).e, mode)));
+  for (const id of seedIds) { const e = doc.items.get(id)?.e; if (e) keys.add(similarKey(e, mode, doc)); }
+  return scopeIds(doc, [], 'all').filter((id) => keys.has(similarKey(doc.items.get(id).e, mode, doc)));
 }

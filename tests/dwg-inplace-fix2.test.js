@@ -136,13 +136,14 @@ test('4: kaydı aynı kalan varlığın değişken XDATA adı ret nedeni değild
     assert.ok(r.ok, r.problems?.join()); assert.ok(r.report.unstable.includes(h));
   }
   // tanımı olmayan komşu (DIMENSION, MULTILEADER…): ham bitlerle karşılaştırılır
-  { const s = new InplaceR2000(R2000); const own = s.chain(s.modelSpace()); let n = 0;
+  { const s = new InplaceR2000(R2000); const own = s.chain(s.modelSpace()); let n = 0, wipe = 0;
     for (let i = 1; i < own.length; i++) {
-      const a = s.open(own[i - 1]); if (!a.partial || a.o.nolinks || s.open(own[i]).key !== T.LINE && s.open(own[i]).key !== T.LWPOLYLINE) continue;
+      const a = s.open(own[i - 1]); if (!(a.partial || a.key === 'WIPEOUT') || a.o.nolinks || ![T.LINE, T.LWPOLYLINE, T.POINT, T.ARC, T.TEXT, T['3DFACE']].includes(s.open(own[i]).key)) continue;
       let out; try { out = buildInplace(R2000, [{ op: 'delete', h: own[i] }]); } catch { continue; }
       const cmp = recordComparer(R2000, out.bytes); assert.equal(cmp(own[i - 1]), 'links'); assert.equal(cmp(own[i]), null); n++;
+      if (a.key === 'WIPEOUT') { assert.ok(a.complete, 'AutoCAD\'in yazdığı WIPEOUT kaydı tam çözülür (Ü2.4)'); wipe++; }
     }
-    assert.ok(n > 0, 'sınanacak komşu bulunamadı'); }
+    assert.ok(n > wipe && wipe > 0, `sınanacak komşu bulunamadı (${n}, ${wipe})`); }
   // zincir komşusunda uygulama adı dışındaki fark kabul edilmez
   const bad = await quiet(() => saveInplace(R2000, [{ op: 'delete', h: 0x90 }], { lib: flakyLib(L, '8F', 3, (e) => { e.layer = 'başka'; }) }));
   assert.equal(bad.ok, false); assert.match(bad.problems.join(), /8F/);

@@ -82,6 +82,15 @@ export const CLASS_DEFS = {
   ACDBPLACEHOLDER: { cpp: 'AcDbPlaceHolder', entity: false },
   LAYOUT: { cpp: 'AcDbLayout', entity: false },
   DICTIONARYVAR: { cpp: 'AcDbDictionaryVar', entity: false },
+  // Ü2.4: raster resim (ISM = AutoCAD'in resim uygulaması adı, DXF CLASSES 3 grubu)
+  IMAGE: { cpp: 'AcDbRasterImage', app: 'ISM', entity: true },
+  WIPEOUT: { cpp: 'AcDbWipeout', app: 'WipeOut', entity: true },
+  IMAGEDEF: { cpp: 'AcDbRasterImageDef', app: 'ISM', entity: false },
+  IMAGEDEF_REACTOR: { cpp: 'AcDbRasterImageDefReactor', app: 'ISM', entity: false },
+  RASTERVARIABLES: { cpp: 'AcDbRasterVariables', app: 'ISM', entity: false },
+  WIPEOUTVARIABLES: { cpp: 'AcDbWipeoutVariables', app: 'WipeOut', entity: false },
+  PLOTSETTINGS: { cpp: 'AcDbPlotSettings', entity: false },
+  SORTENTSTABLE: { cpp: 'AcDbSortentsTable', entity: false },
 };
 
 // ---------------------------------------------------------------- ortak bölümler
@@ -421,6 +430,17 @@ function dictHandles(io, o) { objectHandles(io, o); for (const it of o.items || 
 obj(T.DICTIONARY, dictData, dictHandles);
 obj('ACDBDICTIONARYWDFLT', dictData, (io, o) => { dictHandles(io, o); io.H(5, o, 'default'); });
 obj('ACDBPLACEHOLDER');
+// Ü2.4: IMAGE ve WIPEOUT aynı yapıdadır (WIPEOUT'ta tanım / reaktör tutamacı 0)
+for (const t of ['IMAGE', 'WIPEOUT']) ent(t, (io, o) => {
+  io.BL(o, 'classVersion'); io.P3BD(o, 'ins'); io.P3BD(o, 'u'); io.P3BD(o, 'v'); io.P2RD(o, 'size'); io.BS(o, 'props'); io.B(o, 'clipping');
+  io.RC(o, 'brightness'); io.RC(o, 'contrast'); io.RC(o, 'fade'); io.BS(o, 'clipType');
+  if ((o.clipType | 0) !== 1) io.BL(o, 'numVerts'); else o.numVerts = 2;
+  io.arr(o, 'verts', o.numVerts | 0, (p) => io.P2RD(p, 'p'));
+}, (io, o) => { io.H(5, o, 'def'); io.H(3, o, 'reactor'); });
+obj('IMAGEDEF', (io, o) => { io.BL(o, 'classVersion'); io.P2RD(o, 'size'); io.TV(o, 'path'); io.B(o, 'loaded'); io.RC(o, 'units'); io.P2RD(o, 'pixel'); });
+obj('IMAGEDEF_REACTOR', (io, o) => { io.BL(o, 'classVersion'); });
+obj('RASTERVARIABLES', (io, o) => { io.BL(o, 'classVersion'); io.BS(o, 'frame'); io.BS(o, 'quality'); io.BS(o, 'units'); });
+obj('WIPEOUTVARIABLES', (io, o) => { io.BS(o, 'frame'); });
 obj('DICTIONARYVAR', (io, o) => { io.RC(o, 'schema'); io.TV(o, 'value'); });
 obj(T.XRECORD, (io, o) => {
   io.BL(o, 'numBytes'); io.bytes(o, 'data', o.numBytes | 0); io.BS(o, 'cloning');
@@ -428,14 +448,21 @@ obj(T.XRECORD, (io, o) => {
   objectHandles(io, o);
   if (io.dec) { o.objids = []; while (io.hr.pos < (o._hEnd ?? 0) - 8) { try { o.objids.push(io.hr.H().value); } catch { break; } } } else for (const h of o.objids || []) io.hw.H(5, h);
 });
-obj('LAYOUT', (io, o) => {
-  // PLOTSETTINGS
+const plotData = (io, o) => {
   io.TV(o, 'pageName'); io.TV(o, 'printer'); io.BS(o, 'plotFlags');
   io.BD(o, 'mLeft'); io.BD(o, 'mBottom'); io.BD(o, 'mRight'); io.BD(o, 'mTop'); io.BD(o, 'paperW'); io.BD(o, 'paperH');
   io.TV(o, 'paperSize'); io.P2BD(o, 'plotOrigin'); io.BS(o, 'paperUnits'); io.BS(o, 'plotRotation'); io.BS(o, 'plotType');
   io.P2BD(o, 'winMin'); io.P2BD(o, 'winMax'); io.TV(o, 'plotView'); io.BD(o, 'realUnits'); io.BD(o, 'drawUnits');
   io.TV(o, 'styleSheet'); io.BS(o, 'scaleType'); io.BD(o, 'scaleFactor'); io.P2BD(o, 'paperImageOrigin');
-  // LAYOUT
+};
+obj('PLOTSETTINGS', plotData);
+// SORTENTSTABLE: sıra tutamaçları ana bit akışındadır (kod 0), nesneler tutamaç akışında (ODA Open Design Specification)
+obj('SORTENTSTABLE', (io, o) => {
+  io.BL(o, 'num');
+  if (io.dec) { o.sorts = []; for (let i = 0; i < o.num; i++) o.sorts.push({ h: io.r.H().value }); } else for (const s of o.sorts) io.w.H(0, s.h);
+}, (io, o) => { objectHandles(io, o); io.H(4, o, 'blockOwner'); if (io.dec) o.ents = Array.from({ length: Math.min(o.num, o.sorts.length) }, () => ({})); for (const e of o.ents) io.H(4, e, 'h'); });
+obj('LAYOUT', (io, o) => {
+  plotData(io, o);
   io.TV(o, 'name'); io.BS(o, 'tab'); io.BS(o, 'flags'); io.P3BD(o, 'ucsOrigin'); io.P2RD(o, 'limMin'); io.P2RD(o, 'limMax');
   io.P3BD(o, 'insBase'); io.P3BD(o, 'ucsX'); io.P3BD(o, 'ucsY'); io.BD(o, 'elevation'); io.BS(o, 'orthoType');
   io.P3BD(o, 'extMin'); io.P3BD(o, 'extMax');

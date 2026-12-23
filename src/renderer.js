@@ -1,5 +1,6 @@
 // Canvas 2D çizim motoru
 import { isDarkColor } from './options/sysvars.js'; // Ü5.5
+import { adjustLut } from './raster/image.js'; // Ü2.4
 import { displayColor } from './colors.js';
 import { CAP } from './geometry.js';
 import { ltypeTextsFor, DEFAULT_FONT } from './textltype.js';
@@ -7,6 +8,7 @@ import { withFallbacks } from './fontstack.js';
 import { orderedCandidates } from './perf.js';
 import { hatchGradientStyle, drawHatchSegments } from './hatchdraw.js';
 import { annoViewOf, viewportN, unitMmOf } from './annoscale.js'; // anno/annoscale
+import { withVpLayers } from './vplayers.js'; // u2-10a
 import { gridSpacing } from './tracking.js'; // Ü1.8: GRIDUNIT
 import { shxEnabled, layoutShx, mappedTtf } from './shx/registry.js'; // u2-9-shx-font: tek çizgili SHX yazısı
 
@@ -114,7 +116,7 @@ export class Renderer {
       // PSLTSCALE=1: pencere içindeki çizgi tipi desenleri kâğıt birimiyle (pencere ölçeğinden bağımsız)
       // anno/annoscale: ek açıklamalı nesneler pencere ölçeğinde (görüntü dönüşümü; belge değişmez)
       const annoView = annoViewOf(this.doc, { vpN: viewportN(vp, unitMmOf(this.doc)) });
-      this.drawTo(ctx, W, H, mv, { ...opts, noClear: true, noGrid: true, noSelection: true, lockFade: !opts.noSelection, darkBg: dark, ltK: this.doc.psltscale === 0 ? 1 : 1 / vs, annoView });
+      withVpLayers(this.doc, vp, () => this.drawTo(ctx, W, H, mv, { ...opts, noClear: true, noGrid: true, noSelection: true, lockFade: !opts.noSelection, darkBg: dark, ltK: this.doc.psltscale === 0 ? 1 : 1 / vs, annoView })); // u2-10a: pencerede donuk / geçersiz kılınan katmanlar
       ctx.restore();
       ctx.save(); ctx.strokeStyle = dark ? 'rgba(255,255,255,.25)' : 'rgba(0,0,0,.3)'; ctx.setLineDash([4, 3]); ctx.strokeRect(sx0 + 0.5, sy0 + 0.5, sw, sh); ctx.restore();
     }
@@ -303,6 +305,7 @@ export class Renderer {
           if (px < 1.2) continue;
           texts.push({ p, col, px, isSel });
         } else if (p.t === 'img') {
+          if (p.raster) flushBatched(); // Ü2.4: çizim sırası — resmin altında kalan çizgiler resimle örtülür
           this.drawImage(ctx, p, X, Y, s, opts);
         } else if (p.t === 'wipe') {
           // WIPEOUT (src/wipeout.js): altında kalanların bekleyen toplu çizimleri basılır, maske zemin rengiyle doldurulur
@@ -369,14 +372,37 @@ export class Renderer {
     let img = this.imgCache.get(p.src);
     if (!img) { img = new Image(); img.onload = () => this.request(); img.src = p.src; this.imgCache.set(p.src, img); }
     if (!img.complete || !img.naturalWidth) return;
-    const { o, u, v, W, H } = p;
+    const { o, u, v, W, H } = p, iw = img.naturalWidth, ih = img.naturalHeight;
+    if (p.adj) img = this.adjustedImage(img, p); // Ü2.4: parlaklık / karşıtlık
     const ox = X(o[0] + v[0] * H), oy = Y(o[1] + v[1] * H); // sol-üst köşe
     ctx.save();
-    ctx.globalAlpha = opts.imageAlpha ?? p.alpha;
-    ctx.transform(u[0] * s * (W / img.naturalWidth), -u[1] * s * (W / img.naturalWidth), -v[0] * s * (H / img.naturalHeight), v[1] * s * (H / img.naturalHeight), ox, oy);
+    for (const rings of p.clips || []) { // kırpma bölgeleri kesiştirilir
+      const path = new Path2D();
+      for (const r of rings) { for (let i = 0; i < r.length; i += 2) path[i ? 'lineTo' : 'moveTo'](X(r[i]), Y(r[i + 1])); path.closePath(); }
+      ctx.clip(path, 'evenodd');
+    }
+    ctx.globalAlpha = p.raster ? 1 - (p.adj?.f || 0) / 100 : opts.imageAlpha ?? p.alpha; // soldurma: zemine karışır
+    ctx.transform(u[0] * s * (W / iw), -u[1] * s * (W / iw), -v[0] * s * (H / ih), v[1] * s * (H / ih), ox, oy);
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, 0, 0);
+    ctx.drawImage(img, 0, 0, iw, ih);
     ctx.restore();
+  }
+  /** Ü2.4: parlaklık / karşıtlık uygulanmış kopya (en çok 16 MP, son 12 sonuç saklanır); değişiklik yoksa resmin kendisi */
+  adjustedImage(img, p) {
+    const lut = adjustLut(p.adj.b, p.adj.c);
+    if (!lut || typeof document === 'undefined') return img;
+    const key = `${p.adj.b}|${p.adj.c}|${p.src}`, m = (this.adjCache ??= new Map());
+    let c = m.get(key);
+    if (!c) {
+      const k = Math.min(1, Math.sqrt(16e6 / (img.naturalWidth * img.naturalHeight)));
+      c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height);
+      const d = g.getImageData(0, 0, c.width, c.height), a = d.data;
+      for (let i = 0; i < a.length; i += 4) { a[i] = lut[a[i]]; a[i + 1] = lut[a[i + 1]]; a[i + 2] = lut[a[i + 2]]; }
+      g.putImageData(d, 0, 0);
+      m.set(key, c); if (m.size > 12) m.delete(m.keys().next().value);
+    }
+    return c;
   }
 
   drawFill(ctx, p, col, X, Y, s, dark) {

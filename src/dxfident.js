@@ -178,6 +178,8 @@ export function planHandles(doc, P, seed) {
   for (const p of P || []) if ((p[0] === 5 || p[0] === 105) && p[1] != null) { const h = normHandle(p[1]); if (h) tpl.add(h); }
   let max = 0;
   try { max = maxHandle(doc); } catch { max = 0; }
+  for (const L of doc?.layouts || []) for (const vp of L?.viewports || []) { const v = handleValue(normHandle(vp?.handle)); if (v > max) max = v; } // u2-10a: pencereler de tutamacını korur
+  for (const h of Object.keys(doc?._x2?.objs || {})) { const v = handleValue(normHandle(h)); if (v > max) max = v; } // u2-10a: tabloların uzantı sözlüğü nesneleri
   let s = Math.max(Number(seed) || 1, max + 1);
   const used = new Set(), map = new Map();
   const stats = { kept: 0, fresh: 0 };
@@ -206,8 +208,9 @@ export function planHandles(doc, P, seed) {
       if (L?._doc) { for (const it of L._doc.items.values()) walk(it?.e, 's'); }
       else for (const e of L?.entities || []) walk(e, 's');
     }
-    for (const b of doc?.blocks?.values?.() || []) for (const e of b?.entities || []) walk(e, 'b');
+    for (const [n, b] of doc?.blocks || []) if (!/^\*(model|paper)_space/i.test(n)) for (const e of b?.entities || []) walk(e, 'b'); // alanlar yukarıda (pencereler dahil)
   } catch { /* plan eksik kalırsa yazımda yeni tutamaç verilir */ }
+  let top = 0;
   const free = (h) => h && !tpl.has(h) && !used.has(h) && handleValue(h) > 0;
   return {
     seed: s,
@@ -232,13 +235,21 @@ export function planHandles(doc, P, seed) {
     keep(h) {
       const n = normHandle(h);
       if (!free(n)) return null;
-      used.add(n);
+      used.add(n); top = Math.max(top, handleValue(n));
       return n;
     },
+    /** keep ile korunan en büyük tutamaç: $HANDSEED bunun üstünde olmalı (Ü2.4) */
+    top: () => top,
     /** Özgün tutamaç → bu yazımda kullanılan tutamaç (yazılmadıysa null) */
     written(h) { const n = normHandle(h); return n ? map.get(n) ?? null : null; },
     /** Özgün → yazılan eşlemesine kayıt (geçiş verisi alt varlıkları) */
-    note(src, n) { const h = normHandle(src); if (h && !map.has(h)) map.set(h, n); },
+    note(src, n) {
+      const h = normHandle(src), pl = h && plan.get(h);
+      if (pl && !pl.done && n && n !== pl.n) { pl.done = true; map.set(h, n); return; } // u2-10a: planlanan tutamaç kullanılmadı (nesne başka türle / yeni tutamaçla yazıldı): işaretçiler yenisine gider
+      if (h && !map.has(h)) map.set(h, n);
+    },
+    /** u2-10a: planlandı ama yazılmadı mı (yazım bittikten sonra sorulur): ona işaretçi yazılmaz */
+    unwritten(h) { const pl = plan.get(normHandle(h)); return !!pl && !pl.done; },
     /** Şablonun sabit tutamaçlarından mı (tablolar, kök sözlükler…) */
     isTemplate(h) { const n = normHandle(h); return !!n && tpl.has(n); },
   };

@@ -2,6 +2,7 @@
 // Önizleme (PREVIEW, PLOT "Önizleme…") ve işletim sistemi yazdırması (Electron webContents.print / tarayıcı
 // yazdırması) aynı SVG'yi kullanır; böylece kâğıda giden, PDF dosyasıyla aynı vektörel çizimdir.
 // Yalnız pdf.js'nin ürettiği işleçler tanınır: q Q cm re W W* n m l h S f f* RG rg w d J j BT ET Tf Tm Td Tj sh.
+import { svgImages, stripPlotImages } from '../raster/svgimage.js'; // Ü2.4
 import { PDF_ENC } from '../pdf.js';
 
 const REV = (() => {
@@ -127,6 +128,7 @@ export function contentToSvg(content, W, H, opts = {}) {
       case 'Tm': if (text) text.m = { a: a[0], b: a[1], c: a[2], d: a[3], e: a[4], f: a[5] }; break;
       case 'Td': if (text) { const m = text.m; text.m = { ...m, e: m.e + a[0] * m.a + a[1] * m.c, f: m.f + a[0] * m.b + a[1] * m.d }; } break;
       case 'Tj': if (text && Array.isArray(a[0])) { text.fill = st.fill; text.spans.push(`<tspan ${FONT[text.font] || FONT.F1} font-size="${fx(text.size)}" fill="${st.fill}">${esc(decodeText(a[0], text.font))}</tspan>`); } break;
+      case 'Do': if (opts.images?.has(a[0])) parts.push(opts.images.get(a[0])); break; // Ü2.4: birim kare (src/raster/svgimage.js)
       default: break; // bilinmeyen işleç: yok sayılır
     }
   }
@@ -140,6 +142,7 @@ export function contentToSvg(content, W, H, opts = {}) {
 
 /** plotPage çıktısından (pdf.js) SVG */
 export function pageToSvg(page, opts = {}) {
+  if (page.images?.length && !opts.images) { const r = svgImages(page); opts = { ...opts, images: r.images }; if (r.skipped) opts.onSkipped?.(r.skipped); }
   return contentToSvg(page.content || '', page.W, page.H, opts);
 }
 
@@ -152,6 +155,6 @@ export function printHtml(svg, widthMm, heightMm, title = 'VoltCAD') {
 
 /** Ana süreçte / tarayıcıda yazdırılacak SVG'nin temel güvenlik denetimi (yalnız bu modülün ürettiği biçim) */
 export function isSafePlotSvg(svg) {
-  const s = String(svg || '');
+  const s = stripPlotImages(String(svg || ''));
   return s.startsWith('<svg xmlns="http://www.w3.org/2000/svg"') && !/<script|<foreignObject|\bon[a-z]+\s*=|href\s*=|<image|<iframe|url\((?!#c\d+\))/i.test(s);
 }

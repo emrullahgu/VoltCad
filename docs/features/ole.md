@@ -54,13 +54,13 @@ DXF kaydında kaybolan ya da dönüştürülen nesne varsa kayıttan sonra tek s
 ## Sınırlar
 
 - Önizleme AutoCAD'in sakladığı son görüntüdür. Excel verisi düzenlenemez; Excel'de değiştirilen tablo AutoCAD'de güncellenmeden VoltCAD'de de güncellenmez.
-- DWG'den gelen proxy varlıklar (`ACAD_PROXY_ENTITY`) ve ACIS SAB verisi yazılamaz; raporda "kaybolur" görünür (Ü2.7). DXF'ten gelen proxy ham olarak korunur.
+- DWG'den gelen ACIS SAB verisi yazılamaz; raporda "kaybolur" görünür. Proxy varlıklar korunur: [proxy-grafik.md](proxy-grafik.md).
 - `ACAD_TABLE` hâlâ düzenlenebilir tablo olarak yazılmaz: bloklu tablo `INSERT` + anonim blok, bloksuz tablo çizgi + yazı olur. `TABLESTYLE` ve tablo–`DATALINK` bağı Ü2.3'tedir.
 - DWG (R2000) kaydı OLE, proxy ve ACIS nesnelerini korumayabilir. AutoCAD'e DXF ile dönmek daha güvenlidir. DWG kaydında yerel MLEADER, `MLEADERDXF` ne olursa olsun LEADER + MTEXT olarak yazılır (R2000'de MULTILEADER yok).
 - Eski R13 OLE nesnesi (`OLEFRAME`) DWG'den geldiğinde OLE2 başlığı ve köşeleri taşımaz: yer tutucu çizilmez, DXF'e yazılmaz, kayıt raporunda "kaybolur" görünür. DXF'ten gelen `OLEFRAME` ham olarak korunur.
 - DXF R12 kaydında OLE yazılmaz; taşınmış ya da döndürülmüş OLE'nin yer tutucusu da (çerçeve, köşegenler, etiket) dosyaya geometri olarak girmez.
 - `DXFPASS = 0` iken ham saklanan ama VoltCAD'in çizebildiği türler patlatılarak yazılır; kayıt raporu bunları "dönüştürülür", çizilemeyenleri "kaybolur" sayar.
-- `IMAGE` hâlâ çerçeve olarak yazılır (Ü2.4). `IMAGEDEF` kök sözlükle korunur ama ona başvuran resim nesnesi yoktur.
+- `IMAGE` ve `IMAGEDEF` nesne olarak korunur (Ü2.4, `docs/features/resimler.md`).
 - OLE2FRAME DXF kod sırası AutoCAD DXF başvurusuna göre yazıldı. AutoCAD ve ODA FileConverter ile doğrulama yapılmadı (Ü2.11).
 
 ## Testler

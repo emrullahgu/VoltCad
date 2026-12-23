@@ -7,7 +7,7 @@
 // Sayfa ayarları belgede saklanır (.vcad 'pagesetups'); DXF/DWG için src/plot/pagesetup.js eşleme işlevleri.
 // Çekirdekteki eski "Ölçekli PDF" diyaloğu (src/main.js plotDialog) app.plotDialog üzerinden devralınır.
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerNativeHook, registerLoadHook, registerInit, getHost, plotStyleTables, plotStyleNames, toolPrompt, promptTool, readInput, getSysvar, registerDocState } from '../ext-api.js';
-import { t, getOutLang, numLocale } from '../i18n.js';
+import { t, tn, getOutLang, numLocale } from '../i18n.js';
 import { plotPdf, plotPage } from '../pdf.js';
 import { unitToMeter } from '../calc.js';
 import { formatN } from '../scalelist.js';
@@ -164,7 +164,7 @@ export async function runPlot(setup, ctx, H = getHost(), { copies = 1, toFile = 
     }
     const pg = await plotPage(P.doc, P.opts);
     const wmm = (pg.W * 25.4) / 72, hmm = (pg.H * 25.4) / 72;
-    const svg = pageToSvg(pg, { widthMm: wmm, heightMm: hmm });
+    const svg = pageToSvg(pg, { widthMm: wmm, heightMm: hmm, onSkipped: imgSkipped });
     if (s.device === 'svg') {
       if (!(await savePlotFile(H, outputName(base, s, 'svg'), new Blob([svg], { type: 'image/svg+xml' }), 'image/svg+xml', [{ name: 'SVG', extensions: ['svg'] }], file))) return cancelled();
       say(t('SVG hazır: {scaleText}', { scaleText: pg.scaleText }));
@@ -450,6 +450,7 @@ export async function fullPreview(H = getHost(), setup = null, ctx = null, back 
   }
   return res;
 }
+const imgSkipped = (n) => say(tn('{n} resim çok büyük olduğu için çıktıya eklenemedi; PDF çıktısı kullanın', n), true); // Ü2.4
 async function previewDlg(H, setup, ctx, wait) {
   const c = ctx || plotContext(H);
   const s = normalizePageSetup(setup || currentPageSetup(docOf(H), c.layoutName));
@@ -458,7 +459,7 @@ async function previewDlg(H, setup, ctx, wait) {
   if (!P.win) { say(t('Yazdırılacak alan yok'), true); return null; }
   for (const m of plotNotes(P, s)) say(m, true);
   let svg;
-  try { const pg = await plotPage(P.doc, P.opts); svg = pageToSvg(pg, { widthMm: (pg.W * 25.4) / 72, heightMm: (pg.H * 25.4) / 72 }); } catch (err) { console.error(err); say(t('Önizleme oluşturulamadı: {msg}', { msg: err.message }), true); return null; }
+  try { const pg = await plotPage(P.doc, P.opts); svg = pageToSvg(pg, { widthMm: (pg.W * 25.4) / 72, heightMm: (pg.H * 25.4) / 72, onSkipped: imgSkipped }); } catch (err) { console.error(err); say(t('Önizleme oluşturulamadı: {msg}', { msg: err.message }), true); return null; }
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   if (wait) await tick(); // kapanan diyaloğun 'close' olayı yeni diyaloğu çözmesin
   const { h } = H;

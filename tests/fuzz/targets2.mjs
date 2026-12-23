@@ -253,4 +253,38 @@ export const MORE_TARGETS = [
       } catch (err) { if (!okErr(err)) throw err; }
     },
   },
+  {
+    name: 'proxy', // Ü2.7: grafik metadosyası (310), proxy kaydı (R2000 / R2018 DWG), EED; çizim + patlatma
+    async setup() {
+      const F = await import('../proxy-fixtures.js'), { parseR2000 } = await import('../../src/dwg/inplace/r2000file.js');
+      const I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+      const all = F.mf().op(27, (w) => w.rd(0, 0, 1, 0, 0, 0).rl(2).rd(0, 0, 5, 5).rd(...I).rd(...I).rl(0, 0).rd(0, 0).rl(0)).op(29, (w) => w.rd(...I)).op(20, (w) => w.rl(1))
+        .op(8, (w) => w.rl(2, 2).rd(0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0).rl(1, 1, 2, 3, 4, 0, 0)).op(9, (w) => w.rl(3).rd(0, 0, 0, 1, 0, 0, 0, 1, 0).rl(4, 3, 0, 1, 2, 0, 0, 0))
+        .op(4, (w) => w.rd(0, 0, 0, 2, 0, 0, 1, 1, 0, 0, 1.5).rl(1)).op(5, (w) => w.rd(0, 0, 0, 1, 1, 0, 2, 0, 0).rl(0)).op(44, (w) => w.rd(0, 0, 0, 0, 0, 1, 3, 1, 0, 2, 0.3).rl(0))
+        .op(31).op(28).op(38, (w) => w.rd(0, 0, 0, 0, 0, 1, 1, 0, 0).us('Ağ').rl(2, 1).rd(2, 1, 0, 1).rl(0, 0, 0, 0, 0, 0, 0, 0, 0).us('Arial').us('').us('')).bytes();
+      const d = F.dwg2000WithProxies(4095), P = parseR2000(d.bytes);
+      return { graphics: [F.pumpGraphics(), all], recs: [d.proxy, d.custom].map((h) => P.objects.get(h).rec.slice()), dwg: d.bytes, classes: P.classes };
+    },
+    make: (r, c) => { const k = r.int(8); return k < 5 ? concatTag(0, mutateBytes(r.pick(c.graphics), r)) : k < 7 ? concatTag(1, mutateBytes(r.pick(c.recs), r)) : concatTag(2, mutateBytes(c.dwg, r, 1 + r.int(6))); },
+    async run(u8, c) {
+      const { decodeMetafile } = await import('../../src/proxy/metafile.js'), { metafileEntities } = await import('../../src/proxy/entities.js');
+      const { bytesToChunks } = await import('../../src/proxy/data.js'), D = await import('../../src/proxy/dwgproxy.js');
+      const { tess, newTessPass, I } = await import('../../src/geometry.js');
+      const b = u8.subarray(1);
+      if (u8[0] === 0) {
+        const m = decodeMetafile(b), L = metafileEntities(m, {});
+        if (L.length > b.length) fail('varlık sayısı girdiden büyük');
+        const e = { type: 'ACAD_PROXY_ENTITY', layer: '0', _pass: { raw: [[0, 'ACAD_PROXY_ENTITY'], [100, 'AcDbEntity'], [100, 'AcDbProxyEntity'], [92, String(b.length)], ...bytesToChunks(b)] } }, out = [];
+        tess(e, { m: I, layer: null, color: null, blocks: new Map(), depth: 0, pass: newTessPass(2e6) }, out);
+        for (const p of out) if (p.pts && !p.pts.every?.(Number.isFinite)) fail('sonlu olmayan nokta');
+        D.eedToXdata('A', b, true); D.eedToXdata('A', b, false);
+      } else if (u8[0] === 1) {
+        try { D.proxyRecordBody(b, 0, 'AC1015', 0, c.classes, { layer: () => '0', ltype: () => null }); } catch (err) { if (!(err instanceof RangeError) && !okErr(err)) throw err; } // attachDwgProxies kaydı "okunamadı" sayar
+      } else {
+        const out = { entities: [], blocks: [{ name: '*Model_Space', handle: '1F', entities: [] }], layers: [], ltypes: [] };
+        try { D.attachDwgProxies(out, b); } catch (err) { if (!(err instanceof RangeError) && !okErr(err)) throw err; }
+      }
+    },
+  },
 ];
+function concatTag(t, b) { const o = new Uint8Array(b.length + 1); o[0] = t; o.set(b, 1); return o; }

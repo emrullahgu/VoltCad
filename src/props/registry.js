@@ -17,6 +17,7 @@
 import { t, tc } from '../i18n.js';
 import { BUILTIN_PATTERNS, patternToDefLines, userDefLines } from '../hatchpat.js';
 import { transformEntity, normalizeOcs } from '../document.js';
+import { effectiveBlockName, dynamicBlockKind } from '../dxf/effname.js';
 import { translate, cleanMText } from '../geometry.js';
 import { entityAreaInfo } from '../measuregeom.js';
 import { TYPE_TR, arcSweep, drawnPoly, entLength, setInsertRotation, setInsertAxisScale } from '../qprops.js';
@@ -266,6 +267,8 @@ const attText = (a) => (a && typeof a.text === 'object' && a.text ? a.text : a |
 function insertProps(e, c) {
   if (!e) return [];
   const out = [];
+  const dyn = dynamicBlockKind(c?.doc, e.name); // Ü2.10a: AutoCAD dinamik bloğu (parametreler korunur, düzenlenmez)
+  if (dyn) out.push({ key: 'dynblk', cat: 'misc', label: t('Dinamik blok'), kind: 'text', single: true, q: false, get: (x) => (dyn === 'instance' ? t('Evet ({name})', { name: x.name }) : t('Evet')) });
   const states = c?.doc?.blocks?.get(e.name)?._vis?.states;
   if (states?.length) out.push({ key: 'vis', cat: 'custom', label: t('Görünürlük'), kind: 'enum', single: true, q: false, get: (x) => x._state || states[0].name, set: (x, v) => { x._state = v; }, opts: () => states.map((s) => [s.name, s.name]) });
   (e.attribs || []).forEach((a, i) => out.push({ key: 'att' + i, cat: 'attr', label: a.tag || t('ÖZN{n}', { n: i + 1 }), kind: 'text', single: true, q: false, get: (x) => attText(x.attribs?.[i]).text || '', set: (x, v) => { attText(x.attribs[i]).text = v; } }));
@@ -273,7 +276,7 @@ function insertProps(e, c) {
 }
 const INSERT = [
   ...pt('pos', t('Konum'), (e) => e.insertionPoint, moves), scaleF('xScale', 'X'), scaleF('yScale', 'Y'), scaleF('zScale', 'Z'),
-  { key: 'name', cat: 'misc', label: t('Ad'), kind: 'text', get: (e) => e.name || '' },
+  { key: 'name', cat: 'misc', label: t('Ad'), kind: 'text', get: (e, c) => effectiveBlockName(c?.doc, e.name) || '' }, // Ü2.10a: dinamik blok örneğinde kaynak ad
   { key: 'rotation', cat: 'misc', label: t('Dönme açısı'), kind: 'num', unit: 'deg', get: (e, c) => deg360((e.rotation || 0) - c.ua), set: (e, v, c) => setInsertRotation(e, v + c.ua * R2D), valid: fin },
   { key: 'cols', cat: 'misc', label: t('Sütun sayısı'), kind: 'int', get: (e) => e.columnCount || 1 }, { key: 'rows', cat: 'misc', label: t('Satır sayısı'), kind: 'int', get: (e) => e.rowCount || 1 },
   insertProps,
@@ -341,11 +344,14 @@ const DIMENSION = [
 ];
 const px = (v) => (v ? Math.hypot(v.x, v.y) : NaN);
 const IMAGE = [
-  { key: 'iname', cat: 'misc', label: t('Dosya'), kind: 'text', get: (e) => e._name || '' },
+  { key: 'iname', cat: 'misc', label: t('Dosya'), kind: 'text', get: (e) => e._name || e._idef?.path || '' },
   { key: 'iwidth', cat: 'geometry', label: t('Genişlik'), kind: 'num', unit: 'L', get: (e) => px(e.uPixel) * (e.imageSize?.x || 0) },
   { key: 'iheight', cat: 'geometry', label: t('Yükseklik'), kind: 'num', unit: 'L', get: (e) => px(e.vPixel) * (e.imageSize?.y || 0) },
   { key: 'ipx', cat: 'geometry', label: t('Boyut (px)'), kind: 'text', q: false, get: (e) => `${e.imageSize?.x ?? 0} × ${e.imageSize?.y ?? 0}` },
   { key: 'iopacity', cat: 'misc', label: t('Soldurma (%)'), kind: 'num', q: false, get: (e) => (e._src ? Math.round((1 - (e._opacity ?? 0.6)) * 100) : NaN), set: (e, v) => { e._opacity = 1 - v / 100; }, valid: (v, e) => !!e._src && v >= 0 && v <= 95 },
+  // Ü2.4: dosya başvurulu resim (0–100)
+  ...[['ibright', t('Parlaklık'), 'brightness', 50], ['icontrast', t('Karşıtlık'), 'contrast', 50], ['ifade', t('Soldurma'), 'fade', 0]].map(([key, label, k, d]) => ({ key, cat: 'misc', label, kind: 'int', q: false, get: (e) => (e._src ? NaN : e[k] ?? d), set: (e, v) => { e[k] = v; }, valid: (v, e) => !e._src && Number.isInteger(v) && v >= 0 && v <= 100 })),
+  { key: 'iclip', cat: 'misc', label: t('Kırpma'), kind: 'bool', q: false, get: (e) => (e._src ? NaN : !!e.clipping), set: (e, v) => { e.clipping = v ? 1 : 0; if (v) e.flags = (e.flags ?? 3) | 4; }, valid: (v, e) => !e._src },
   { key: 'iframe', cat: 'misc', label: t('Çerçeve'), kind: 'bool', q: false, get: (e) => (e._src ? e._frame !== false : NaN), set: (e, v) => { e._frame = v; }, valid: (v, e) => !!e._src },
   ...pt('pos', t('Konum'), (e) => e.insertionPoint || e.position, moves),
 ];

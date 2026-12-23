@@ -3,6 +3,7 @@
 // Bütün işlemler tek geri alma adımıdır. Katman tablosu ve blok tanımları commit değişikliklerine girmediği için
 // commit(label, değişiklikler, {undo, redo}) kancalarıyla geri alınır (layerstates.js commitEdits ile aynı kalıp).
 import { t } from './i18n.js';
+import { renameVpLayer, vpLayerSnapshot, restoreVpLayers } from './vplayers.js'; // u2-10a
 
 const FIELDS = ['off', 'frozen', 'locked'];
 const pick = (L) => Object.fromEntries(FIELDS.map((k) => [k, !!L[k]]));
@@ -141,19 +142,23 @@ export function removeLayers({ model, active, ed, refresh = () => {}, rename = n
   }
   const order = [...model.layers.keys()], gone = names.filter((nm) => model.layers.has(nm)).map((nm) => [nm, model.layers.get(nm)]);
   const prevCur = ed.currentLayer, nextCur = set.has(prevCur) ? target ?? '0' : prevCur;
+  let vpWas = null; // u2-10a: silinen katmanın pencere ayarları da gider (aynı adla açılan yeni katmana geçmesin)
   const tables = (fwd) => {
+    if (fwd) vpWas = vpLayerSnapshot(model);
     if (fwd && rename) {
       const live = new Map(model.layers); // yinelemede tablo yeniden okunur (kayıtlar o arada yenilenmiş olabilir)
       model.layers.clear();
       for (const nm of order) if (nm === names[0]) model.layers.set(target, rename); else if (live.has(nm)) model.layers.set(nm, live.get(nm));
       for (const [nm, L] of live) if (!model.layers.has(nm) && nm !== names[0]) model.layers.set(nm, L);
-    } else if (fwd) for (const [nm] of gone) model.layers.delete(nm);
+      renameVpLayer(model, names[0], target); // pencere ayarları yeni adla sürer
+    } else if (fwd) for (const [nm] of gone) { model.layers.delete(nm); renameVpLayer(model, nm, null); }
     else {
       if (rename) model.layers.delete(target);
       const all = new Map([...model.layers, ...gone]);
       const list = [...order.filter((nm) => all.has(nm)), ...[...all.keys()].filter((nm) => !order.includes(nm))];
       model.layers.clear();
       for (const nm of list) model.layers.set(nm, all.get(nm));
+      if (vpWas) restoreVpLayers(vpWas);
     }
     for (const x of blocks) { x.b.entities = fwd ? x.after : x.before; if (x.visB) x.b._vis = fwd ? x.visA : x.visB; }
     ed.currentLayer = fwd ? nextCur : prevCur;

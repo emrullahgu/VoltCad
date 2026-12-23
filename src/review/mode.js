@@ -42,7 +42,7 @@ export const REVIEW_ALLOW = Object.freeze([
   // görünüm / 3B gezinme (eklenti)
   'navvcube', 'm3dVs', 'zoomin', 'zoomout', 'loupe', 'touchgest', 'touchpalette', 'touchui', 'touchaudit',
   // ölçüm ve sorgu (belgeye yazmaz)
-  'measuregeom', 'massprop', 'uidlist', 'uidselect', 'dxfxdlist', 'gcstatus', 'acisReport', 'filereport', 'crefGo',
+  'measuregeom', 'massprop', 'uidlist', 'uidselect', 'dxfxdlist', 'gcstatus', 'acisReport', 'filereport', 'proxyinfo', 'crefGo',
   'checkoutwhohas',
   // karşılaştırma görünümü (kabul / bulut ekleme yasak)
   'compare', 'comparecl', 'compareclose', 'compareexport',
@@ -107,7 +107,7 @@ export const REVIEW_DENY = Object.freeze([
   // Ü8A: proje dosyası paketi çizimi DXF / .vcad olarak içerir (kayıt sayılır); reaktif ceza penceresi proje verisine yazar (project.ext.reactive)
   'projpack', 'reactivepenalty',
   // Ü5.4 menus.js: dosya çıktıları ve içe aktarma; ajan ve araç paletleri (yukarıdaki komutlarıyla aynı karar)
-  'vcadout', 'vcadin', 'coordin', 'pngout', 'pngview', 'svgout', 'dxfr12out', 'qprint', 'voltagedrop', 'palet:x-agent', 'palet:x-palettes', 'palet:symbols',
+  'vcadout', 'vcadin', 'coordin', 'pngout', 'pngview', 'svgout', 'dxfr12out', 'qprint', 'voltagedrop', 'palet:x-agent', 'palet:x-palettes', 'palet:x-dc', 'palet:symbols',
   // çekirdek (editor.js)
   'line', 'pline', 'rect', 'circle', 'text', 'cloud', 'note', 'move', 'copy', 'rotate', 'erase', 'arc', 'scale',
   'mirror', 'offset', 'trim', 'extend', 'fillet', 'explode', 'dimlin', 'dimal', 'matchprop', 'array', 'hatch',
@@ -343,10 +343,13 @@ export const REVIEW_DENY = Object.freeze([
   // laytools.js (Ü3.6): katman tablosu ve nesne katmanı değişir
   'laymcur', 'layiso', 'layuniso', 'layoff', 'layfrz', 'laylck', 'layulk', 'layon', 'laythw', 'laymch', 'laycur', 'laydel', 'layisopick', 'laycurpick',
   'laywalk', 'laywalkpick',
+  // vplayer.js (Ü2.10a): pencereye özgü katman ayarları
+  'vplayer',
   // xref.js
   // Ü5.3: Bloklar paleti (yerleştirme), araç paletinden tarama
   'blockspalette', 'palhatch',
   'xrefpalette', 'xrefreload', 'xrefunload', 'xrefdetach', 'xrefbind', 'xrefcmd', 'xclip',
+  'imageclip', 'imageadjust', 'imageattachref', 'imagerefplace', 'imagelist', // Ü2.4: images.js
   // plotstyles.js (Ü4.4: çizimin etkin çizim stili tablosu ve katman stilleri belge ayarıdır)
   'plotStylesManager',
   // eklenti eylem/araçları (takma adsız)

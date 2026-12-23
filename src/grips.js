@@ -311,6 +311,7 @@ export function stretchByGrips(e, grips, dx, dy) {
       const w = makeWipeout(r, {}, { frame: e._frame !== false });
       if (!w) return false;
       for (const k of ['position', 'uPixel', 'vPixel', 'imageSize', 'clipping', 'clippingBoundaryType', 'countBoundaryPoints', 'clippingBoundaryPath']) e[k] = w[k];
+      if (e.clipMode) e.clipMode = 0; // Ü2.4: ters kırpma sınırı halkanın içine işlendi (ikinci kez tersine çevrilmesin)
       return true;
     }
     default: { let ok = false; for (const g of grips) ok = stretchGripEntity(e, g.k, P(g)) || ok; return ok; } // MLEADER
