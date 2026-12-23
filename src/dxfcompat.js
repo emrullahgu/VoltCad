@@ -449,7 +449,7 @@ export function restoreFromDxf(db, doc) {
   const geo = (EXT.xdataFields || []).filter((f) => f.geometry && f.inBlocks);
   let blocksChanged = false;
   if (geo.length) for (const b of doc.blocks.values()) for (const e of b.entities || []) {
-    const d = e?.xdata?.length ? voltcadXdata(e, true) : null;
+    const d = e?.xdata?.length ? voltcadXdata(e) : null; // silinmez: UID ve sayım tablosu da okur
     if (d) for (const f of geo) if (d.has(f.key)) { try { f.set(e, d.get(f.key), doc); blocksChanged = true; } catch { /* yok say */ } }
   }
   if (blocksChanged) { for (const it of doc.items.values()) if (it.e.type === 'INSERT') rebuild.add(it); }
