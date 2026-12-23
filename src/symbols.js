@@ -3,6 +3,7 @@
 // Renk ByBlock (0), katman 0: eklendiği katmanın/rengin özelliklerini alır.
 import { CAD_SANS } from './fontstack.js';
 import { N_ } from './i18n.js';
+import { effectiveBlockName } from './dxf/effname.js';
 
 const P = { layer: '0', colorIndex: 0 };
 const line = (x1, y1, x2, y2) => ({ type: 'LINE', ...P, startPoint: { x: x1, y: y1, z: 0 }, endPoint: { x: x2, y: y2, z: 0 } });
@@ -86,7 +87,7 @@ export function countBlocks(doc, onlyIds = null) {
   for (const id of ids) {
     const it = doc.items.get(id);
     if (!it || it.e.type !== 'INSERT') continue;
-    const n = it.e.name;
+    const n = effectiveBlockName(doc, it.e.name); // Ü2.10a
     if (n.startsWith('*')) continue;
     const cnt = Math.max(1, it.e.columnCount || 1) * Math.max(1, it.e.rowCount || 1);
     const r = m.get(n) || { name: n, count: 0, layers: new Set() };

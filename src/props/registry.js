@@ -17,6 +17,7 @@
 import { t, tc } from '../i18n.js';
 import { BUILTIN_PATTERNS, patternToDefLines, userDefLines } from '../hatchpat.js';
 import { transformEntity, normalizeOcs } from '../document.js';
+import { effectiveBlockName, dynamicBlockKind } from '../dxf/effname.js';
 import { translate, cleanMText } from '../geometry.js';
 import { entityAreaInfo } from '../measuregeom.js';
 import { TYPE_TR, arcSweep, drawnPoly, entLength, setInsertRotation, setInsertAxisScale } from '../qprops.js';
@@ -266,6 +267,8 @@ const attText = (a) => (a && typeof a.text === 'object' && a.text ? a.text : a |
 function insertProps(e, c) {
   if (!e) return [];
   const out = [];
+  const dyn = dynamicBlockKind(c?.doc, e.name); // Ü2.10a: AutoCAD dinamik bloğu (parametreler korunur, düzenlenmez)
+  if (dyn) out.push({ key: 'dynblk', cat: 'misc', label: t('Dinamik blok'), kind: 'text', single: true, q: false, get: (x) => (dyn === 'instance' ? t('Evet ({name})', { name: x.name }) : t('Evet')) });
   const states = c?.doc?.blocks?.get(e.name)?._vis?.states;
   if (states?.length) out.push({ key: 'vis', cat: 'custom', label: t('Görünürlük'), kind: 'enum', single: true, q: false, get: (x) => x._state || states[0].name, set: (x, v) => { x._state = v; }, opts: () => states.map((s) => [s.name, s.name]) });
   (e.attribs || []).forEach((a, i) => out.push({ key: 'att' + i, cat: 'attr', label: a.tag || t('ÖZN{n}', { n: i + 1 }), kind: 'text', single: true, q: false, get: (x) => attText(x.attribs?.[i]).text || '', set: (x, v) => { attText(x.attribs[i]).text = v; } }));
@@ -273,7 +276,7 @@ function insertProps(e, c) {
 }
 const INSERT = [
   ...pt('pos', t('Konum'), (e) => e.insertionPoint, moves), scaleF('xScale', 'X'), scaleF('yScale', 'Y'), scaleF('zScale', 'Z'),
-  { key: 'name', cat: 'misc', label: t('Ad'), kind: 'text', get: (e) => e.name || '' },
+  { key: 'name', cat: 'misc', label: t('Ad'), kind: 'text', get: (e, c) => effectiveBlockName(c?.doc, e.name) || '' }, // Ü2.10a: dinamik blok örneğinde kaynak ad
   { key: 'rotation', cat: 'misc', label: t('Dönme açısı'), kind: 'num', unit: 'deg', get: (e, c) => deg360((e.rotation || 0) - c.ua), set: (e, v, c) => setInsertRotation(e, v + c.ua * R2D), valid: fin },
   { key: 'cols', cat: 'misc', label: t('Sütun sayısı'), kind: 'int', get: (e) => e.columnCount || 1 }, { key: 'rows', cat: 'misc', label: t('Satır sayısı'), kind: 'int', get: (e) => e.rowCount || 1 },
   insertProps,

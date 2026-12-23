@@ -74,6 +74,50 @@ export function renameVpLayer(doc, old, now) {
   }
 }
 
+// ---------------------------------------------------------------- düzenleme (VPLAYER komutu ve katman paneli)
+const cut = (vp) => ({ fr: vp.frozenLayers ? [...vp.frozenLayers] : null, ov: vp.layerOvr ? structuredClone(vp.layerOvr) : null });
+/** Bütün pencerelerin katman ayarları + katmanların "yeni pencerede donuk" bayrağı (nesne kimlikleri korunur) */
+export function vpLayerSnapshot(doc) {
+  const vps = (doc?.layouts || []).flatMap((L) => (L.viewports || []).map((vp) => ({ vp, ...cut(vp) })));
+  return { vps, fresh: [...(doc?.layers?.values() || [])].map((L) => [L, !!L.vpFrozenNew]) };
+}
+export function restoreVpLayers(s) {
+  for (const { vp, fr, ov } of s.vps) {
+    if (fr) vp.frozenLayers = [...fr]; else delete vp.frozenLayers;
+    if (ov) vp.layerOvr = structuredClone(ov); else delete vp.layerOvr;
+  }
+  for (const [L, on] of s.fresh) if (on) L.vpFrozenNew = true; else delete L.vpFrozenNew;
+}
+/** mutate() → değişen (pencere, katman) sayısı. Tek geri alma adımı; değişiklik yoksa adım açılmaz */
+export function editVpLayers(model, active, label, mutate, refresh = () => {}) {
+  const before = vpLayerSnapshot(model), n = mutate();
+  if (!n) return 0;
+  const after = vpLayerSnapshot(model);
+  refresh();
+  active.commit(label, [], { undo: () => { restoreVpLayers(before); refresh(); }, redo: () => { restoreVpLayers(after); refresh(); } });
+  return n;
+}
+/**
+ * op: freeze | thaw | reset (donukluk VPVISDFLT varsayılanına döner, AutoCAD Reset) | props (patch; null değer: katmanın kendi değeri) | clear (geçersiz kılmaları kaldır)
+ * names: katman adları (belgedeki yazımıyla)
+ */
+export function applyVpOp(doc, vps, names, op, patch = null) {
+  let n = 0;
+  for (const vp of vps) for (const nm of names) {
+    const ch = op === 'freeze' ? setVpFrozen(vp, nm, true) : op === 'thaw' ? setVpFrozen(vp, nm, false)
+      : op === 'reset' ? setVpFrozen(vp, nm, !!doc.layers.get(nm)?.vpFrozenNew) : op === 'clear' ? setVpOverride(vp, nm, null) : setVpOverride(vp, nm, patch);
+    if (ch) n++;
+  }
+  return n;
+}
+export function setFrozenNew(doc, names, on) {
+  let n = 0;
+  for (const nm of names) { const L = doc.layers.get(nm); if (L && !!L.vpFrozenNew !== !!on) { if (on) L.vpFrozenNew = true; else delete L.vpFrozenNew; n++; } }
+  return n;
+}
+/** Yeni açılan pencereye VPVISDFLT: "yeni pencerede donuk" katmanlar dondurulur */
+export function initVpLayers(doc, vp) { for (const L of doc?.layers?.values() || []) if (L.vpFrozenNew) setVpFrozen(vp, L.name, true); return vp; }
+
 const hex6 = (n) => '#' + (n & 0xffffff).toString(16).padStart(6, '0');
 /** Ham renk (420, üst bayt tür: C3 ACI, C2 gerçek renk) → {color, aci?} ya da null (Katmandan / Bloktan) */
 export function rawToColor(v) {

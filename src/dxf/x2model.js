@@ -1,5 +1,4 @@
 // Ü2.10a: x2 verisi (src/dxf/x2scan.js) → belge modeli, çizim sırası ve değişiklik algısı — saf mantık, DOM yok.
-import { keyOf } from './x2scan.js';
 import { rawToColor, upName } from '../vplayers.js';
 import { codeToTr } from '../layerstates.js';
 import { contentHash, normHandle } from '../dxfident.js';
@@ -130,17 +129,4 @@ export function mergePagePairs(raw, was, now, { unitMm = 1, unitMm0 = unitMm, is
   return src;
 }
 
-/** Yükleme anındaki blok adı → bugünkü ad (yeniden adlandırıldıysa blok kaydı tutamacından); yoksa null */
-export function currentBlockName(doc, name) {
-  const k = keyOf(name);
-  if (doc?.blocks?.has(name)) return name;
-  let h = null;
-  for (const n of doc?.blocks?.keys?.() || []) if (up(n) === k) return n;
-  for (const [q, n] of Object.entries(doc?._x2?.bh || {})) if (up(n) === k) { h = q; break; }
-  if (h) for (const [n, b] of doc.blocks) if (nH(b?.handle) === h) return n;
-  return null;
-}
-/** Bloğun gösterilecek (etkin) adı: anonim dinamik blok örneğinde kaynak bloğun adı, değilse kendi adı */
-export function effectiveBlockName(doc, name) { const e = doc?._x2?.eff?.[keyOf(name)]; return e ? currentBlockName(doc, e) || e : name; }
-/** Blok dinamik mi: tanımın kendisi ya da örneği (VoltCAD parametreleri düzenlemez, veri korunur) */
-export function dynamicBlockKind(doc, name) { const k = keyOf(name), x = doc?._x2; return x?.eff?.[k] ? 'instance' : x?.dyn?.includes(k) ? 'definition' : null; }
+export { currentBlockName, effectiveBlockName, dynamicBlockKind } from './effname.js';
