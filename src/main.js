@@ -716,7 +716,7 @@ function downloadRaw(name, data, type) {
 async function saveBlob(name, data, type, filters) {
   if (desktop) {
     const bytes = typeof data === 'string' ? data : data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data;
-    const p = await desktop.saveFile({ defaultName: safeFileName(name), data: bytes, filters, backup: getSysvar('ISAVEBAK', 1) !== 0 }); // Ü2.8: .bak
+    const p = await desktop.saveFile({ defaultName: safeFileName(name), data: bytes, filters, backup: getSysvar('ISAVEBAK', 1) !== 0, avoid: EXT.fileTabs?.pathsElsewhere() }); // Ü2.8: .bak
     if (p) toast(t('Kaydedildi: {path}', { path: p }));
     return p;
   }
@@ -863,6 +863,7 @@ async function imageDialog() {
 }
 async function attachImage(name, buffer, ext) {
   ensureDrawing();
+  const target = doc; // Ü5.9: dönüştürürken başka çizim açılabilir
   let src, w, hh, pxWorld = null;
   const unitMm = unitToMeter(doc.units) * 1000;
   if (ext === 'pdf') {
@@ -898,6 +899,7 @@ async function attachImage(name, buffer, ext) {
     const img = new Image(); await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = src; });
     w = img.naturalWidth; hh = img.naturalHeight;
   }
+  if (doc !== target) { toast(t('Başka çizime geçildi; içe aktarma durduruldu.'), true); return; }
   app.pendingImage = { src, w, h: hh, name, pxWorld };
   if (!doc.layers.has('ALTLIK')) { doc.addLayer('ALTLIK', '#808080'); renderLayers(); }
   editor.currentLayer = 'ALTLIK';

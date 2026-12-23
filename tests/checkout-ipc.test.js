@@ -120,6 +120,11 @@ test('kilit IPC: güvenilir yol, başkasının kilidi, kaydetme koruması, bıra
   assert.equal(c.status, 'acquired'); assert.match(c.tookOverDesc, /^ali/);
   assert.equal(await H['save-file']({}, { path: theirs, data: 'YENI' }), theirs);
   assert.equal(fs.readFileSync(theirs, 'utf8'), 'YENI');
+  // Ü5.9: kayıt penceresinde öbür sekmede açık dosya seçilirse yazılmaz
+  M.ctl.chosen = theirs;
+  assert.equal(await H['save-file']({}, { defaultName: 'b.dxf', data: 'BASKA', avoid: [theirs, 5, null] }), null);
+  assert.equal(fs.readFileSync(theirs, 'utf8'), 'YENI'); assert.match(M.ctl.msgs.at(-1).message, /başka bir sekmede açık/);
+  M.ctl.chosen = null;
 
   // 6) bayat kilit (kalp atışı eski) → state 'stale'
   const old = path.join(tmp, 'eski.dwg');

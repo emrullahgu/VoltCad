@@ -16,7 +16,8 @@ export const EDITOR_FIELDS = {
   currentLayer: '0', currentColor: 256, measure: null, prevSel: null, pickWindow: null, viewStacks: undefined, ucsPrev: null,
 };
 /** Sekme değişirken yarım kalmaması gereken geçici alanlar: her zaman temizlenir */
-const EDITOR_CLEAR = { snap: null, snapCycle: null, snapCands: [], alignHit: null, hoverCands: null, hoverCycle: null, selWin: null, drag: null, trackHit: null, polarHit: null };
+const EDITOR_CLEAR = { snap: null, snapCycle: null, snapCands: [], alignHit: null, hoverCands: null, hoverCycle: null, selWin: null, drag: null, trackHit: null, polarHit: null,
+  hotGrips: undefined, _gh: null }; // sıcak tutamaçlar 'kimlik:anahtar'dır: öbür çizimde aynı kimlikli nesneyi seçili gösterirdi
 const PLOT_FIELDS = { area: 'extents', window: null, project: '', drawing: '' };
 
 const pick = (o, spec) => Object.fromEntries(Object.keys(spec).map((k) => [k, o[k]]));

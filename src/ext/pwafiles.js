@@ -12,7 +12,7 @@
 //   kalır; rıza kapatılınca hepsi silinir. Hiçbir veri ağa gönderilmez (çıkış kapısına kayıt gerekmez).
 //
 // Komutlar (adlar çevrilmez): DOSYAPLATFORM / FILEPLATFORM, SONDOSYALAR / RECENTFILES, PAYLAS / PAYLAŞ / SHAREFILE
-import { registerCommand, registerAction, registerMenuItem, registerInit, getHost, setFilePlatform, onActiveDoc, registerDocState } from '../ext-api.js';
+import { registerCommand, registerAction, registerMenuItem, registerInit, getHost, setFilePlatform, onActiveDoc, registerDocState, registry } from '../ext-api.js';
 import { t, numLocale } from '../i18n.js';
 import { platform } from '../platform.js';
 import { showRecentDesktop } from '../ui/recentdlg.js';
@@ -50,11 +50,11 @@ function askOverwrite(name, changed) {
   });
 }
 
-/** Ctrl+S (DXF): açılan dosyaya ya da son kaydedilen dosyaya yazmadan önceki sorular → save seçenekleri | null */
+/** Ctrl+S: açılan dosyaya ya da son kaydedilen dosyaya yazmadan önceki sorular → save seçenekleri | null */
 async function inPlace(o) {
-  if (o.key !== 'dxf' || !o.reuse || svc.saveBackend(o) !== 'fsa') return o;
-  let handle = svc.handleFor('dxf'), known = stamp;
-  const first = !handle && origin && extOfName(origin.name) === 'dxf';
+  if (!o.key || !o.reuse || svc.saveBackend(o) !== 'fsa') return o;
+  let handle = svc.handleFor(o.key), known = o.key === 'dxf' ? stamp : origin?.handle === handle ? origin?.stamp : null; // .vcad: son yazılan dosyanın damgası
+  const first = o.key === 'dxf' && !handle && origin && extOfName(origin.name) === 'dxf';
   if (first) { handle = origin.handle; known = origin.stamp; }
   if (!handle) return o;
   const changed = await diskState(handle, known);
@@ -62,7 +62,7 @@ async function inPlace(o) {
     const k = await askOverwrite(handle.name || origin?.name || '', changed === 'changed');
     if (!k) return null;
     if (k === 'as') return { ...o, reuse: false };
-    svc.setHandle('dxf', handle);
+    svc.setHandle(o.key, handle);
   }
   return o;
 }
@@ -122,7 +122,8 @@ async function consumeShareTarget() {
 
 if (WEB) {
   caps = detectFileCaps({ desktop: false, win: window, nav: navigator, ios: platform() === 'ios', standalone: standalone() });
-  svc = createFileService({ caps, win: window, nav: navigator, download: (...a) => attached?.download?.(...a) });
+  svc = createFileService({ caps, win: window, nav: navigator, download: (...a) => attached?.download?.(...a),
+    taken: async (handle) => { if (!(await registry.fileTabs?.handleElsewhere?.(handle))) return false; toast(t('{name} başka bir sekmede açık; farklı bir ad seçin.', { name: handle.name || '' }), true); return true; } });
   if (caps.opfs) recent = createRecentStore({ meta: jsonStore(KEY_RECENT), blobs: opfsBlobs(() => navigator.storage.getDirectory()) });
   setFilePlatform({
     caps,

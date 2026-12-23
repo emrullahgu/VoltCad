@@ -206,6 +206,7 @@ export function createFileService(env) {
           return { how: 'download', name, fallback: true };
         }
       }
+      if (await env.taken?.(handle)) return null; // başka sekmede açık dosya (Ü5.9)
       await writeToHandle(handle, toBlob(data, type, Blob_));
       if (key) saveHandles.set(key, handle);
       return { how: 'fsa', name: handle.name || name };

@@ -205,7 +205,7 @@ export function createSaver(d) {
     if (desktop) {
       if (path && EXT.fileTabs?.openElsewhere(path)) { toast(t('{name} başka bir sekmede açık; farklı bir ad seçin.', { name: baseName(path) }), true); return null; }
       const expect = path && !force ? await S.known.find((x) => samePath(x.path, path))?.sum : null;
-      const p = await desktop.saveFile({ defaultName: name, path, data: m.data, filters: filtersOf(m), backup: Number(d.getSysvar('ISAVEBAK', 1)) !== 0, ...(expect ? { expect } : {}) });
+      const p = await desktop.saveFile({ defaultName: name, path, data: m.data, filters: filtersOf(m), backup: Number(d.getSysvar('ISAVEBAK', 1)) !== 0, avoid: EXT.fileTabs?.pathsElsewhere?.(), ...(expect ? { expect } : {}) });
       if (p?.conflict) {
         const r = await choose(t('Dosya diskte değişmiş'), [h('p', {}, t('{name}, siz açtıktan ya da son kaydettikten sonra başka bir kullanıcı ya da program tarafından değiştirilmiş. Üzerine yazarsanız o değişiklikler kaybolur.', { name: baseName(path) }))],
           [[null, t('Vazgeç')], ['force', t('Üzerine yaz')], ['saveAs', t('Farklı kaydet…'), true]]);

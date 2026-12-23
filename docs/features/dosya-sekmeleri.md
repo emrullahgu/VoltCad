@@ -52,7 +52,9 @@ Değişkenler: `FILETABSTATE` (salt okunur), `FILETABPREVIEW` (0/1), `TABRESTORE
   Açılışta yalnız sahipsiz kayıtlar tek pencerede listelenir; başka açık pencerenin kayıtları listelenmez.
 - Yeniden yükleme (REVERT, diskte değişen dosya) kaydedilmemiş değişiklik varsa sorar.
 - SAVEALL ve kapatırken kaydetme, arka plandayken diskte değişen dosyanın üzerine yazmaz; o çizim ve sorusu görünür kalır.
-- Bir çizim, başka sekmede açık olan dosyanın üzerine kaydedilmez.
+- Bir çizim, başka sekmede açık olan dosyanın üzerine kaydedilmez. Kayıt penceresinde (masaüstü ve tarayıcı) seçilen dosya için de geçerlidir.
+- Palette ya da şeritte yazılmakta olan değer geçişten önce kendi çizimine işlenir; kapatırken komut iptal edilir, sonra sorulur.
+- Bir soru açıkken gelen dosya, pencere kapanana dek bekler; sorunun ait olduğu çizim değişmez.
 - Kapanışta "Kaydetme" denen çizim yeniden sorulmaz ve kurtarma kaydı silinir; pencere kapanmazsa ya da çizim değişirse yine sorulur.
 - `.vcad` çiziminde pano projesi değişince çizim kaydedilmemiş sayılır. Kapatırken ve SAVEALL'da `.vcad` olarak kaydedilir.
 - Bulut kaydı ve IFC içe aktarma, beklerken başka çizime geçildiyse o çizime dokunmadan durur.

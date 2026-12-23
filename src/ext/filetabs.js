@@ -226,6 +226,12 @@ function onKey(e) {
   else if (M.visible().length > 1) go(M.step(a === 'next' ? 1 : -1));
 }
 
+/** Palette / şeritte yazılmakta olan alan sekme değişmeden bitirilir (blur → change): değer yazıldığı çizime gider */
+function commitEdits() {
+  const el = HAS_DOM ? document.activeElement : null;
+  if (el && el.id !== 'cmdInput' && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && !el.closest?.('dialog')) el.blur();
+}
+
 // ---------------------------------------------------------------- pencereler
 const modalOpen = () => HAS_DOM && !!document.querySelector('dialog[open]');
 /** Sorulan çizim etkindir (closeTab / confirmQuit önce sekmesine geçer) → 'save' | 'discard' | null */
@@ -267,9 +273,10 @@ async function recover() {
       for (const r of a?.k ? a.list : []) {
         if (a.k === 'delete') { await idb.del(r.key); continue; }
         const name = `${String(r.name || 'cizim').replace(/\.(dwg|dxf|vcad)$/i, '')}_kurtarilan.${r.vcad ? 'vcad' : 'dxf'}`;
+        const before = M.active, had = M.info(before).name;
         await host.tabCore.openAny(name, new TextEncoder().encode(r.vcad || r.dxf).buffer);
         const tab = M.active;
-        if (M.info(tab).name !== name) continue; // açılamadı: kayıt durur
+        if (M.info(tab).name !== name || (tab === before && had)) continue; // açılamadı: kayıt durur
         tab.doc.dirty = true; tab.rev++;
         host.tabCore.titleChanged();
         await M.writeRec(tab); // yeni kayıt yazıldıktan sonra eskisi silinir
@@ -328,7 +335,7 @@ export function init(H) {
   host = H;
   M = createTabs({
     H, sysvars: SYSVARS, docStates: () => registry.docStates, held: tabsHeld, modalOpen, ask: askClose, say: (k, d) => SAY[k]?.(d), store, idb: HAS_DOM && globalThis.indexedDB ? () => H.tabCore.idb() : null,
-    newDrawingName: t('Yeni çizim.dxf'), fileReady: () => registry.fileReady?.(), handleOf: (st) => registry.filePlatform?.openHandle?.(st), thumb,
+    newDrawingName: t('Yeni çizim.dxf'), fileReady: () => registry.fileReady?.(), handleOf: (st) => registry.filePlatform?.openHandle?.(st), thumb, commitEdits,
     changed: (why) => { paint(); if (why !== 'mark') persist(); },
   });
   registry.saveAllDrawings = async () => { const n = await M.saveAll(); if (n || !M.anyDirty()) toast(n ? tn('{n} çizim kaydedildi', n) : t('Kaydedilmemiş çizim yok')); return n; }; // SAVEALL: src/ext/filecmds.js

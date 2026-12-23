@@ -1,0 +1,22 @@
+// Ü5.9 tarayıcı: yerinde .vcad kaydı da dosya diskte değiştiyse sorar (src/ext/pwafiles.js gerçek modül, sahte tarayıcı)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+test('tarayıcı: .vcad "Kaydet" başkasının değiştirdiği dosyayı sormadan ezmez', async () => {
+  let t = 1, body = '', wrote = 0;
+  const handle = { kind: 'file', name: 'A.vcad', getFile: async () => ({ name: 'A.vcad', lastModified: t, size: body.length }), async queryPermission() { return 'granted'; }, async isSameEntry(o) { return o === this; },
+    async createWritable() { return { async write(b) { body = await new Response(b).text(); }, async close() { t++; wrote++; } }; } };
+  const win = { isSecureContext: true, showOpenFilePicker() {}, showSaveFilePicker: async () => handle, matchMedia: () => ({ matches: false }) }; win.top = win.self = win;
+  const old = { window: globalThis.window, document: globalThis.document };
+  globalThis.window = win; globalThis.document = { querySelector: () => null, getElementById: () => null, addEventListener() {} };
+  try {
+    const { registry, setHost } = await import('../src/ext-api.js');
+    await import('../src/ext/pwafiles.js');
+    let dialogs = 0;
+    setHost({ toast() {}, h: () => ({}), openDlg: async () => { dialogs++; return null; } });
+    const save = (data) => registry.filePlatform.save({ name: 'A.vcad', data, type: 'application/json', key: 'vcad', reuse: true });
+    assert.equal((await save('bir')).how, 'fsa'); assert.equal((await save('iki')).how, 'fsa'); assert.equal(dialogs, 0); assert.equal(wrote, 2);
+    body = 'BAŞKASI'; t += 10;
+    assert.equal(await save('üç'), null); assert.equal(dialogs, 1); assert.equal(body, 'BAŞKASI');
+  } finally { for (const k of ['window', 'document']) if (old[k] === undefined) delete globalThis[k]; else globalThis[k] = old[k]; }
+});

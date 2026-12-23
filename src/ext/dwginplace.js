@@ -206,7 +206,7 @@ async function saveBack(H, { saveAs = false, allowDxf = false } = {}) {
   // yazım: masaüstünde özgün yola (Farklı kaydet ya da yol yoksa diyalog), web'de kayıt / indirme
   const filters = [{ name: t('DWG (AutoCAD {label})', { label: st.label }), extensions: ['dwg'] }];
   const D = desktop();
-  const put = (to, expect) => D.saveFile({ defaultName: name, path: to, data: bytes, filters, backup: getSysvar('ISAVEBAK', 1) !== 0, ...(expect ? { expect } : {}) });
+  const put = (to, expect) => D.saveFile({ defaultName: name, path: to, data: bytes, filters, backup: getSysvar('ISAVEBAK', 1) !== 0, avoid: registry.fileTabs?.pathsElsewhere?.(), ...(expect ? { expect } : {}) });
   // penceresiz yazımda ana süreç diskteki dosyanın hâlâ bu çizimin dayandığı baytlar olduğunu denetler; içerik zaten aynıysa yazmaz
   let saved = D ? await put(path, path ? { size: src.bytes.length, sha256: await sha256Hex(src.bytes) } : null)
     : await H.saveBlob(name, new Blob([bytes], { type: 'application/acad' }), 'application/acad', filters);

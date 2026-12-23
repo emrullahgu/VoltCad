@@ -395,7 +395,8 @@ ipcMain.handle('open-path', async (_e, p) => {
   return null;
 });
 
-ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters, backup, expect }) => {
+ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters, backup, expect, avoid }) => {
+  const open = new Set((Array.isArray(avoid) ? avoid.slice(0, 500) : []).filter((x) => typeof x === 'string' && x).map(keyOf)); // Ü5.9: öbür sekmelerde açık dosyalar
   let target = typeof p === 'string' && p && isTrusted(p) && SAVE_EXT.test(p) && savesafe.typeMatches(p, data) ? p : null; // Ü2.6: .dwg'ye yalnız DWG baytları
   // Ü2.6: expect {size, sha256} — oluşturucunun bildiği son disk içeriği. Penceresiz yazımda dosya bundan farklıysa (başkası
   // kaydetmiş) hiçbir şey yazılmaz, {conflict: true} döner. Pencerede seçilen hedefte işletim sisteminin üzerine yazma onayı geçerlidir.
@@ -423,6 +424,10 @@ ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters, ba
     const g = await checkoutGuard(target, filters);
     if (!g) return null;
     target = g.target;
+    if (open.has(keyOf(target))) { // iki sekme aynı dosyaya bağlanırsa biri öbürünün çalışmasını ezer
+      await dialog.showMessageBox(win, { type: 'warning', buttons: [t('Tamam')], noLink: true, title: t('Kaydet'), message: t('{name} başka bir sekmede açık; farklı bir ad seçin.', { name: path.basename(target) }) });
+      return null;
+    }
     if (!savesafe.typeMatches(target, data)) throw new Error(t('Dosya türü uzantıyla uyuşmuyor: {name}. DWG verisi yalnız .dwg, diğer veriler .dwg dışında bir uzantıyla kaydedilir; hiçbir şey yazılmadı.', { name: path.basename(target) }));
     // Ü2.8: geçici dosya + fsync + yeniden adlandırma; çizimde önce .bak (ISAVEBAK, oluşturucu backup:false verebilir)
     let w = null, disk = null;
