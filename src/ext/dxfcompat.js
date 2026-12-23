@@ -74,4 +74,4 @@ function showSummary() {
 }
 registerCommand(['DXFUYUM', 'DXFCOMPAT'], 'dxfcompat');
 registerAction('dxfcompat', () => showSummary());
-registerMenuItem({ label: t('DXF uyumluluğu (XDATA, yay ölçüsü, tablo)'), run: () => showSummary() });
+registerMenuItem({ label: t('DXF uyumluluğu (XDATA, yay ölçüsü, tablo)'), cmd: 'DXFUYUM', run: () => showSummary() });

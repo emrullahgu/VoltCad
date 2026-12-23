@@ -22,6 +22,7 @@ export const TRANSPARENT = new Set([
   // Ü5.1 paletler (src/ext/dock.js, cmdwrap.js, palettes.js): yalnız arayüzü değiştirir; kısayolları da komut sürerken çalışır
   'cleanscreenon', 'cleanscreenoff', 'cleanscreen', 'commandline', 'commandlinehide', 'hidepalettes', 'showpalettes', 'propertiesclose',
   'layerclose', 'toolpalettesclose', 'adcclose', 'qcclose', 'modules', 'dockreset', 'palettes', 'adcenter',
+  'ribbon', 'ribbonclose', 'ribbonminimize', 'menubartoggle', 'toolbar', 'touchpalette', // Ü5.4 menü çubuğu ve şerit
 ]);
 /** En çok iç içe şeffaf komut sayısı */
 export const MAX_DEPTH = 4;
@@ -31,7 +32,7 @@ export const isTransparentInput = (str) => /^'[-_.]*[A-Za-z0-9$ÇĞİÖŞÜçğ�
 
 export function isTransparentName(name) {
   const n = String(name || '');
-  return TRANSPARENT.has(n) || n.startsWith('sv_');
+  return TRANSPARENT.has(n) || n.startsWith('sv_') || n.startsWith('palet:');
 }
 
 /** Yığında şeffaf bir komut etkin mi (en üstteki araç dış komutlardan biri değil) */

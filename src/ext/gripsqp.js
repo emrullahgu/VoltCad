@@ -31,7 +31,7 @@ registerAction('qprops', () => toggleQp());
 registerMenuItem({ label: t('Grup oluştur'), kbd: 'GROUP', run: () => getHost()?.editor.run('group') });
 registerMenuItem({ label: t('Grubu çöz'), kbd: 'UNGROUP', run: () => getHost()?.editor.run('ungroup') });
 registerMenuItem({ label: t('Grup yöneticisi'), kbd: 'GRUPLAR', run: () => getHost()?.editor.run('groupmgr') });
-registerMenuItem({ label: t('Grup seçimi aç/kapa'), kbd: 'Ctrl+Shift+A', run: () => togglePick() });
+registerMenuItem({ label: t('Grup seçimi aç/kapa'), kbd: 'Ctrl+Shift+A', cmd: 'PICKSTYLE', run: () => togglePick() });
 registerMenuItem({ label: t('Hızlı özellikler aç/kapa'), kbd: 'QPROPS', run: () => toggleQp() });
 
 // ---------------- Durum / tercihler ----------------

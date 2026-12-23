@@ -20,6 +20,8 @@
 // Çekirdek düzenleyici (src/editor.js) uygulama kabuğunun parçası olduğu için pakette kalır; çizim komutları
 // çalışma anında reddedilir (kilitli inceleme modu: komut süzgeci + belge koruması).
 
+import { REVIEW_PALETTES } from '../review/mode.js';
+
 /** Görüntüleyici paketine girmeyen eklenti modülleri (src/ext/ altındaki dosya adları, alfabetik). */
 export const VIEWER_EXCLUDED_EXT = Object.freeze([
   // yapay zekâ ajanı ve araçları (çizim verisini sağlayıcıya gönderebilir; görüntüleyicide CSP de engeller)
@@ -38,6 +40,8 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
   // çizim / düzenleme araçları
   'arrays.js', 'hatch3.js', 'hygiene.js', 'mleadertools.js', 'offset2d.js', 'smartdim.js', 'textedit.js', 'textltype.js',
   'trimmodes.js', 'undo.js',
+  // menü çubuğu, şerit ve uygulama menüsü: görüntüleyicinin kendi sade kabuğu vardır (src/viewer/app.js)
+  'menus.js',
   // yayın listesi: listeyi projeye yazar; görüntüleyicide bütün paftaların PDF'i REVIEWPUBLISH iledir (reviewprint.js)
   'publish.js',
   // dışa aktarma ve kayıt (DWG yazıcı, DWG'yi yerinde kaydetme, 3B), ölçü motoru seçimi, ağ çözücü ve 3B katı modelleme çalışma zamanı
@@ -53,6 +57,7 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
 export const VIEWER_DROPPED_ALLOWED = Object.freeze([
   'appupdate', // masaüstü güncellemesi (görüntüleyiciyi service worker günceller)
   'licensestatus', 'cloudConfig', 'cloudLock',
+  'ribbon', 'ribbonclose', 'ribbonminimize', 'menubartoggle', 'toolbar', 'selall', 'dwginfo', ...REVIEW_PALETTES, // menü ve şerit (menus.js)
   'precheck', 'precheckpdf', 'revimpact', 'revimpactpdf', 'reactivepenaltypdf', // hesap / denetim raporları
 ]);
 

@@ -20,7 +20,7 @@ export function labelCommand(label) {
 }
 /** Kayıtlı menü öğesinin komutu: kbd bilinen bir komutsa o, değilse etiketteki ad */
 export function itemCommand(it, { resolve, known }) {
-  for (const c of [it?.kbd, labelCommand(it?.label)]) if (c && known(resolve(c))) return c;
+  for (const c of [it?.cmd, it?.kbd, labelCommand(it?.label)]) if (c && known(resolve(c))) return c;
   return null;
 }
 
@@ -65,7 +65,7 @@ export function createModel(o) {
   /**
    * showMenu öğeleri. run(cmd): komut motoru; dynamic: { ad: () => öğeler }. checked(cmd) → bool | undefined
    */
-  function menuItems(items, { run, dynamic = {}, checked = () => undefined }) {
+  function menuItems(items, { run, dynamic = {}, checked = () => undefined, disabled = () => false }) {
     const out = [];
     for (const it of items) {
       if (it === '-') { if (out.length && out.at(-1) !== '-') out.push('-'); continue; }
@@ -73,10 +73,10 @@ export function createModel(o) {
       if (c) {
         if (!exists(c)) continue; // dışlanmış eklenti (ör. ayrı derleme): öğe görünmez
         const k = shortcut(c), ck = checked(c);
-        out.push({ id: 'm:' + c, label: Array.isArray(it) ? t(it[1]) : label(c), kbd: k ? `${c}  ${k}` : c, run: () => run(c), ...(ck === undefined ? {} : { checked: ck }) });
+        out.push({ id: 'm:' + c, label: Array.isArray(it) ? t(it[1]) : label(c), kbd: k ? `${c}  ${k}` : c, run: () => run(c), ...(ck === undefined ? {} : { checked: ck }), ...(disabled(c) ? { disabled: true } : {}) });
         continue;
       }
-      const sub = it.dynamic ? dynamic[it.dynamic]?.() || [] : menuItems(it.items, { run, dynamic, checked });
+      const sub = it.dynamic ? dynamic[it.dynamic]?.() || [] : menuItems(it.items, { run, dynamic, checked, disabled });
       if (sub.length) out.push({ label: t(it.label), items: sub });
     }
     while (out.at(-1) === '-') out.pop();
@@ -106,7 +106,11 @@ export function createModel(o) {
     }
     return { groups, items };
   }
-  return { label, short, shortcut, tip, pathOf, rest, menuItems, menus, ribbon, contextTab, modules, exists, placed, each };
+  /** İç ad (araç çubuğu data-cmd) → menüdeki komut adı */
+  const pub = new Map();
+  each((c) => { if (!pub.has(key(c))) pub.set(key(c), c); });
+  const publicName = (name) => pub.get(String(name)) || pub.get(key(name || '')) || null;
+  return { publicName, label, short, shortcut, tip, pathOf, rest, menuItems, menus, ribbon, contextTab, modules, exists, placed, each };
 }
 
 // ---------------------------------------------------------------- bağlamsal sekme seçimi

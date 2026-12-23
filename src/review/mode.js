@@ -24,6 +24,13 @@
 // değişiklik de reddedilir. Ortak çalışmada başka eşten gelen değişiklikler ({remote:true}) uygulanmaya devam eder:
 // inceleyen kişi canlı çizimi izleyebilir.
 
+/** Ü5.4: inceleme modunda açılabilen paletlerin komut adları (palet:<sekme>) */
+export const REVIEW_PALETTES = Object.freeze([
+  'props', 'layers', 'find', 'calc', 'lisp', 'x-modules', 'x-blocks', 'x-xref', 'x-quickcalc', 'x-sc2', 'x-loadflow', 'x-unbal', 'x-harmflow', 'x-motorstart',
+  'x-motordyn', 'x-flicker', 'x-vfdload', 'x-arc', 'x-demand', 'x-gridconn', 'x-boqcost', 'x-progress', 'x-catalog', 'x-devices', 'x-refdes', 'x-count', 'x-oda',
+  'x-blockify', 'x-compare', 'x-precheck', 'x-gecmis', 'x-messages', 'x-sahne', 'x-plugins', 'x-privacy', 'x-vmac',
+].map((k) => 'palet:' + k));
+
 /** İnceleme modunda izinli iç komut adları: yalnız görüntüleme, gezinme, ölçüm, sorgu, seçim ve uygulama ayarı. */
 export const REVIEW_ALLOW = Object.freeze([
   // çekirdek: görünüm, gezinme, ölçüm, sorgu
@@ -68,6 +75,8 @@ export const REVIEW_ALLOW = Object.freeze([
   'layerclose', 'toolpalettesclose', 'adcclose', 'qcclose', 'modules', 'dockreset',
   // Ü5.2 workspace.js: çalışma alanı (yalnız arayüz düzeni; profil dosyası çizim verisi içermez)
   'workspace', 'wssave', 'wssavecl', 'wssettings', 'wsreset', 'wsexport', 'wsimport', 'sv_wscurrent', 'sv_wsautosave',
+  // Ü5.4 menus.js: menü çubuğu, şerit ve palet açma (yalnız arayüz; palet içindeki düzenleme belge korumasıyla engellenir)
+  'ribbon', 'ribbonclose', 'ribbonminimize', 'menubartoggle', 'toolbar', 'selall', 'dwginfo', ...REVIEW_PALETTES,
   // Ü3.5: panoya kopyalama (belgeyi değiştirmez); kesme ve yapıştırma yasak listesinde
   'copyclip', 'copybase',
   // Ü3.6: seçim komutları (yalnız seçim kümesi değişir)
@@ -92,6 +101,8 @@ export const REVIEW_DENY = Object.freeze([
   'precheckset',
   // Ü8A: proje dosyası paketi çizimi DXF / .vcad olarak içerir (kayıt sayılır); reaktif ceza penceresi proje verisine yazar (project.ext.reactive)
   'projpack', 'reactivepenalty',
+  // Ü5.4 menus.js: dosya çıktıları ve içe aktarma; ajan ve araç paletleri (yukarıdaki komutlarıyla aynı karar)
+  'vcadout', 'vcadin', 'coordin', 'pngout', 'pngview', 'svgout', 'dxfr12out', 'qprint', 'voltagedrop', 'palet:x-agent', 'palet:x-palettes', 'palet:symbols',
   // çekirdek (editor.js)
   'line', 'pline', 'rect', 'circle', 'text', 'cloud', 'note', 'move', 'copy', 'rotate', 'erase', 'arc', 'scale',
   'mirror', 'offset', 'trim', 'extend', 'fillet', 'explode', 'dimlin', 'dimal', 'matchprop', 'array', 'hatch',
