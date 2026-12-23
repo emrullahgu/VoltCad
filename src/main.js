@@ -204,7 +204,9 @@ setHost({
     notifySwitch: () => { for (const f of [...docSubs]) { try { f('load', { switch: true }, doc); } catch (err) { console.warn('Sekme değişimi dinleyicisi', err); } } },
     newProject: () => ({ list: [newPanel()], cur: 0 }), plotState: () => plotState,
     abort: () => { try { cmdEngine.abort(); } catch { /* yok say */ } }, close3D: () => { if (app.in3D) app.toggle3D(false); },
-    refresh: () => refreshAll(), titleChanged: () => updateTitle(), openAny: (...a) => openAny(...a), openFile: (...a) => openFile(...a), newDrawing: () => newDrawing(), save: () => saveDxf(false), idb: () => IDB,
+    refresh: () => refreshAll(), titleChanged: () => updateTitle(), openAny: (...a) => openAny(...a), openFile: (...a) => openFile(...a), newDrawing: () => newDrawing(), confirmDiscard: () => confirmDiscard(),
+    save: () => (/\.vcad$/i.test(app.fileName || '') && !app.savePath ? saveVcad() : saveDxf(false)), // sekme kapatma / SAVEALL: DXF pano projesini taşımaz
+    idb: () => IDB,
   },
   setProject: (p) => setPanelProject(p), // d3d/agtasarim: sihirbaz projeyi değiştirince geçerli pano eşlemesi
   vcadData: () => vcadData(), openVcad: (...a) => openVcad(...a), // Ü2.8: .sv$ otomatik kayıt ve çizim kurtarma (src/ext/savesafe.js)
@@ -552,12 +554,17 @@ async function openBuffer(name, buffer, path = null) {
 async function openFile(file, handle = null) {
   const buf = await file.arrayBuffer();
   EXT.filePlatform?.opened?.({ name: file.name, data: buf, handle, file }); // pwa-dosya (yalnız web): tutamak + rızalı son dosya kopyası
-  if (handle && EXT.fileTabs && await EXT.fileTabs.activateHandle(handle)) return; // Ü5.7: aynı dosya zaten bir sekmede
+  if (handle && EXT.fileTabs && await EXT.fileTabs.activateHandle(handle)) { EXT.filePlatform?.notOpened?.(); return; } // Ü5.7: aynı dosya zaten bir sekmede
   await openAny(file.name, buf);
+  EXT.filePlatform?.notOpened?.(); // yükleme tutamağı aldı; hata / içe aktarma durumunda bekleyen kalmasın
 }
 
 /** Uzantıya göre yönlendirme: DWG/DXF aç, PDF/CSV içe aktar, LSP yükle, SCR çalıştır */
 async function openAny(name, buffer, path = null) {
+  const work = openByType(name, buffer, path);
+  return /\.(dwg|dxf|vcad|lsp|scr|dcl)$/i.test(name) ? work : holdTabs(work); // Ü5.9: içe aktarma sürerken sekme değişmez
+}
+async function openByType(name, buffer, path = null) {
   name = nfc(name); // macOS dosya seçici / sürükle-bırak adları NFD (ayrışık) gelir: görüntü, karşılaştırma ve uzantı için NFC
   const ext = extOf(name); // büyük/küçük harf duyarsız (.DXF = .dxf)
   if (ext === 'dwg' || ext === 'dxf') return openBuffer(name, buffer, path);
@@ -595,12 +602,13 @@ async function importPdfFile(name, buffer) {
   });
   if (!res0) return;
   ensureDrawing();
+  const target = doc; // Ü5.9: çözümleme sürerken başka dosya açılsa da kendi çizimine eklenir
   busy(true, t('PDF çözümleniyor…'));
   try {
-    const r = await importPdf(buffer, { ...res0, units: doc.units });
+    const r = await importPdf(buffer, { ...res0, units: target.units });
     if (!r.entities.length) { toast(t('PDF sayfasında vektörel çizim bulunamadı (taranmış PDF olabilir)'), true); return; }
-    doc.addEntities(t('PDF içe aktar: {name}', { name }), r.entities);
-    renderLayers(); renderer.zoomExtents();
+    target.addEntities(t('PDF içe aktar: {name}', { name }), r.entities);
+    if (target === doc) { renderLayers(); renderer.zoomExtents(); }
     toast(t('{name} s.{page}/{pages}: {length} nesne ({texts} yazı) eklendi', { name, page: r.page, pages: r.pages, length: r.entities.length, texts: r.texts }));
   } catch (err) { console.error(err); toast(t('PDF içe aktarılamadı: {msg}', { msg: err.message }), true); } finally { busy(false); }
 }
@@ -845,16 +853,15 @@ async function writeVcad() {
   const name = baseName().replace(/_rev$/i, '') + '.vcad';
   const pack = encodeVcad(vcadData()); // gömülü resim varsa zip kapsayıcı, yoksa JSON (vcadfile.js)
   const p = await saveBlob(name, pack.data, pack.mime, [{ name: t('VoltCAD projesi'), extensions: ['vcad'] }]);
-  if (p) { doc.dirty = false; updateTitle(); toast(t('Proje kaydedildi: {path}', { path: p }) + (pack.zip ? t(' (zip, {media} gömülü resim)', { media: pack.media }) : '')); }
+  if (p) { doc.dirty = false; updateTitle(); EXT.fileTabs?.saved?.({ native: true }); toast(t('Proje kaydedildi: {path}', { path: p }) + (pack.zip ? t(' (zip, {media} gömülü resim)', { media: pack.media }) : '')); }
 }
 async function openVcad(name, buffer, path = null) {
   if (!(await openTarget(path))) return;
-  let entered = false;
   try {
     const pack = decodeVcad(isZip(buffer) ? buffer : decodeText(buffer)), o = pack.obj;
     if (o?.format !== 'voltcad') throw new Error(t('VoltCAD proje dosyası değil'));
     const fromVer = vcadVersionOf(o);
-    await EXT.fileTabs?.enter({ name, path }); entered = true;
+    await EXT.fileTabs?.enter({ name, path });
     editor.cancel(true); editor.sel.clear();
     doc.loadNative(o, name);
     editor.setUcs(o.ucs || null);
@@ -865,7 +872,7 @@ async function openVcad(name, buffer, path = null) {
     renderLayers(); renderProps(); updateStatus(); updateTitle();
     toast(t('{name} açıldı — {n} nesne', { name, n: doc.items.size }) + (fromVer < VCAD_VERSION ? t(' (.vcad v{fromVer} → v{VCAD_VERSION} yükseltildi; kaydedince yeni sürümde yazılır)', { fromVer, VCAD_VERSION }) : ''));
     if (pack.warnings.length) toast(pack.warnings.join(' · '), true);
-  } catch (err) { if (entered) EXT.fileTabs?.openFailed(); toast(t('Proje açılamadı: {msg}', { msg: err.message }), true); }
+  } catch (err) { EXT.fileTabs?.openFailed(); toast(t('Proje açılamadı: {msg}', { msg: err.message }), true); }
 }
 
 // ---------- Resim / taranmış PDF altlık ----------
@@ -1373,7 +1380,7 @@ let panelProject = (() => {
 })();
 let panelData = panelProject.list[Math.min(panelProject.cur || 0, panelProject.list.length - 1)];
 function setPanelProject(p) { panelProject = p; panelProject.cur = Math.min(p.cur || 0, p.list.length - 1); panelData = p.list[panelProject.cur]; savePanel(); }
-const savePanel = () => { panelProject.cur = Math.max(0, panelProject.list.indexOf(panelData)); try { localStorage.setItem('voltcad.panels', JSON.stringify(panelProject)); } catch { /* yok say */ } };
+const savePanel = () => { panelProject.cur = Math.max(0, panelProject.list.indexOf(panelData)); try { localStorage.setItem('voltcad.panels', JSON.stringify(panelProject)); } catch { /* yok say */ } EXT.fileTabs?.projectChanged?.(); };
 /** Pano ve alt ağacındaki adlar (üst pano seçiminde döngüyü önlemek için) */
 const panelDescendants = (name) => { const out = new Set([name]); let grow = true; while (grow) { grow = false; for (const p of panelProject.list) if (p.parent && out.has(p.parent) && !out.has(p.name)) { out.add(p.name); grow = true; } } return out; };
 const projectResult = (pn) => { try { return computeProject(panelProject.list, panelProject.source).get(pn.name) || computePanel(pn); } catch { return computePanel(pn); } };

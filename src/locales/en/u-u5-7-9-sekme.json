@@ -42,5 +42,9 @@
   "{name} siz açtıktan sonra başka bir program ya da kullanıcı tarafından değiştirilmiş. Üzerine kaydederseniz o değişiklikler kaybolur.": "{name} was changed by another program or user after you opened it. Saving over it discards those changes.",
   "{name} dosyasının üzerine yazılsın mı? Bu çizim için bir kez sorulur; tarayıcı ayrıca yazma izni isteyebilir.": "Overwrite {name}? This is asked once per drawing; the browser may also ask for write permission.",
   "Tarayıcıda yedek (.bak) tutulmaz. Özgün dosyayı korumak için \"Farklı kaydet\" seçin.": "The browser keeps no backup (.bak). Choose \"Save As\" to keep the original file.",
-  "Üzerine kaydet": "Overwrite"
+  "Üzerine kaydet": "Overwrite",
+  "Pano projesi DXF dosyasına yazılmaz. Kaybolmaması için çizimi .vcad olarak kaydedin.": "The panel project is not written to DXF. Save the drawing as .vcad so it is not lost.",
+  "Başka çizime geçildi; bulut işlemi durduruldu.": "Another drawing became active; the cloud operation was stopped.",
+  "Çizim şu an arka plandaki sekmede; kaydedilmedi işareti kalır.": "The drawing is now in a background tab; it stays marked as unsaved.",
+  "Başka çizime geçildi; içe aktarma durduruldu.": "Another drawing became active; the import was stopped."
 }

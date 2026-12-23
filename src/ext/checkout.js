@@ -132,6 +132,9 @@ async function takeOver(p) {
 
 // ---------- Çizim sekmeleri (Ü5.9): her sekmenin kendi kilidi vardır; arka plandaki sekmenin kilidi bırakılmaz ----------
 const parked = new Set(); // arka plandaki sekmelerin {path, mode, info, desc, error, stat} durumu
+let checking = null; // sekmeye dönünce süren disk denetimi
+/** Kaydetmeden önce (SAVEALL, kapatırken kaydet): denetim bitti ve yanıt bekleyen "dosya diskte değişti" sorusu yok mu */
+registry.fileReady = async () => { await checking; return !queue.has('change') && prompting !== 'change'; };
 const sameStat = (a, b) => !!b && Math.abs(a.mtimeMs - b.mtimeMs) < 1 && a.size === b.size;
 registerDocState({
   key: 'checkout',
@@ -151,7 +154,7 @@ registerDocState({
     const D = desktop(), path = S.path;
     if (!D || !badge) return;
     // tek dosya izlenir: sekmenin dosyası yeniden izlenir; arka plandayken diskte değiştiyse sorulur
-    (async () => {
+    checking = (async () => {
       await st?.ready;
       if (!samePath(path, S.path)) return;
       const r = await D.watchFile(path && S.prefs.watch ? path : null);
@@ -180,7 +183,7 @@ async function pump() {
   if (document.getElementById('dlg')?.open || document.getElementById('busy')?.classList.contains('on')) { setTimeout(pump, 400); return; }
   const [kind, data] = queue.entries().next().value;
   queue.delete(kind);
-  prompting = true;
+  prompting = kind;
   try { await HANDLERS[kind](data); } catch (err) { console.warn('Dosya kilidi sorusu:', err); } finally { prompting = false; }
   if (queue.size) setTimeout(pump, 50);
 }
@@ -246,6 +249,7 @@ async function reload(path) {
   const ok = await D.reloadFile(path);
   if (!ok) {
     S.quiet = null;
+    registry.fileTabs?.expectReload?.(null);
     if (!S.prefs.watch) await D.watchFile(null);
     toast(t('Dosya yeniden yüklenemedi (diskte bulunamadı ya da erişilemiyor)'), true);
   }

@@ -137,6 +137,8 @@ if (WEB) {
       return r;
     },
     /** Etkin çizimin dosya tutamağı (aynı dosya ikinci kez açılınca sekmesine geçmek için) */
+    /** Açma sürmedi (dosya zaten açık / vazgeçildi): bekleyen tutamak aynı adlı sonraki çizime bağlanmasın */
+    notOpened() { opening = null; },
     openHandle: (st) => (st === undefined ? origin?.handle || svc.handleFor('dxf') : st?.origin?.handle || st?.handles?.find(([k]) => k === 'dxf')?.[1]) || null,
     opened({ name, data, handle, file }) { opening = handle ? { name: String(name).normalize('NFC'), handle, stamp: fileStamp(file) } : null; rememberCopy(name, data); }, // kopya eşzamanlı alınır; ardından openAny tamponu işçiye aktarır
     attach(fns) {

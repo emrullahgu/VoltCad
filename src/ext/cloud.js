@@ -19,7 +19,7 @@
 // önizleme ve denetim kaydı). Çizim, adı ve anahtarları cihazda şifrelenir; sunucuya düz hâlleri gitmez. Parola,
 // anahtar ve belirteç yalnız bellekte tutulur; diske yazılmaz. Diske yalnız ekip üyelerinin doğrulanmış açık anahtar
 // parmak izleri yazılır (gizli değildir; sunucunun anahtar değiştirmesini yakalar).
-import { registerCommand, registerAction, registerMenuItem, registerExportItem, registerNativeHook, registerLoadHook, registerEgressTarget, egressSend, getHost, cloudToken } from '../ext-api.js';
+import { registerCommand, registerAction, registerMenuItem, registerExportItem, registerNativeHook, registerLoadHook, registerEgressTarget, egressSend, getHost, cloudToken, registry } from '../ext-api.js';
 import { encodeVcad } from '../vcadfile.js';
 import { createCloudClient } from '../cloud/client.js';
 import { createCloudSession, openShareLink } from '../cloud/session.js';
@@ -101,6 +101,12 @@ function watch(d) {
   return w;
 }
 function setLink(l) { const d = H()?.modelDoc; if (d) { if (l) LINKS.set(d, l); else LINKS.delete(d); } }
+
+/** İşlem hangi çizim için başladıysa onun için sürer: ağ / pencere beklerken başka çizime geçildiyse durur (Ü5.9) */
+function sameDrawing(d = H()?.modelDoc) {
+  const n = d ? watch(d).loads : 0;
+  return () => { if (H()?.modelDoc === d && (!d || watch(d).loads === n)) return true; toast(t('Başka çizime geçildi; bulut işlemi durduruldu.'), true); return false; };
+}
 
 // ---------------------------------------------------------------- diyalog yardımcıları
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -277,11 +283,13 @@ function takeSnapshot() {
 }
 /**
  * Yükleme bitti → 'clean' (bağ kuruldu, kaydedildi) | 'changed' (bağ kuruldu; kayıt sırasında yapılan değişiklikler
- * kaydedilmemiş kalır) | 'other' (başka çizim açılmış: ona dokunulmaz)
+ * kaydedilmemiş kalır) | 'back' (çizim arka plandaki sekmede: bağı güncellenir, değişiklik işareti kalır) | 'other' (başka
+ * çizim açılmış: ona dokunulmaz)
  */
 function finishSave(snap, link) {
   const d = H()?.modelDoc;
-  if (d !== snap.doc || watch(d).loads !== snap.loads) return 'other';
+  if (watch(snap.doc).loads !== snap.loads) return 'other';
+  if (d !== snap.doc) { LINKS.set(snap.doc, link); return 'back'; }
   setLink(link);
   if (contentSig(H().vcadData()) !== snap.sig) return 'changed';
   d.dirty = false;
@@ -290,7 +298,7 @@ function finishSave(snap, link) {
 }
 function savedToast(how, name, rev) {
   const base = t('Buluta kaydedildi: {name} (sürüm {rev})', { name: name || '?', rev });
-  toast(how === 'changed' ? base + ' · ' + t('Kayıt sırasında yaptığınız değişiklikler henüz bulutta değil.') : how === 'other' ? base + ' · ' + t('Şu an açık olan çizim başka; buluta bağlanmadı.') : base);
+  toast(how === 'changed' ? base + ' · ' + t('Kayıt sırasında yaptığınız değişiklikler henüz bulutta değil.') : how === 'back' ? base + ' · ' + t('Çizim şu an arka plandaki sekmede; kaydedilmedi işareti kalır.') : how === 'other' ? base + ' · ' + t('Şu an açık olan çizim başka; buluta bağlanmadı.') : base);
 }
 const toBuffer = (u8) => u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength);
 const vcadName = (name) => `${String(name || t('Bulut projesi')).replace(/[\\/:*?"<>|]+/g, '_')}.vcad`;
@@ -307,10 +315,13 @@ async function loadDrawing(name, bytes) {
 
 async function openProject(projectId, { rev = 'head', asCopy = false } = {}) {
   const p = S.session.boot.projects.find((x) => x.id === projectId);
+  const prev = H().modelDoc, was = LINKS.get(prev);
   const r = await S.session.download(projectId, rev);
   const name = asCopy ? vcadName(t('{name} (sürüm {rev})', { name: r.name || t('Bulut projesi'), rev: r.rev })) : vcadName(r.name);
   if (!(await loadDrawing(name, r.bytes))) return false;
   setLink(asCopy ? null : { server: S.client.baseUrl, projectId, folderId: p.folderId, baseRev: r.rev, name: r.name || '' });
+  // Ü5.9: projenin eski sürümünü gösteren değişmemiş sekme açık kalmasın (iki sekme aynı projeye bağlı olmasın)
+  if (!asCopy && H().modelDoc !== prev && was?.projectId === projectId && !prev.dirty) { const T = registry.fileTabs, old = T?.tabs.find((x) => x.doc === prev); if (old) await T.closeTab(old); }
   toast(asCopy ? t('Bulut sürümü kopya olarak açıldı (sürüm {rev}); buluta bağlı değil.', { rev: r.rev }) : t('Buluttan açıldı: {name} (sürüm {rev})', { name: r.name || '?', rev: r.rev }));
   return true;
 }
@@ -330,13 +341,13 @@ async function chooseFolderAndName(L, { title, name, folderId }) {
   });
 }
 
-async function saveNewFlow({ folderId = null, name = null } = {}) {
+async function saveNewFlow({ folderId = null, name = null, still = sameDrawing() } = {}) {
   if (!S.session.boot.user.canWrite) await S.session.refresh(); // plan bu arada yükseltilmiş olabilir
   if (!S.session.boot.user.canWrite) { toast(errorText({ status: 402 })); return; }
   await S.session.ensurePersonalFolder(t('Projelerim'));
   const L = await S.session.listing();
   const pick = await chooseFolderAndName(L, { title: t('Buluta kaydet'), name: name || projectNameFromFile(H().app?.fileName), folderId: folderId || S.lastFolder || L.folders.find((f) => f.kind === 'personal')?.id });
-  if (!pick) return;
+  if (!pick || !still()) return;
   S.lastFolder = pick.folderId;
   const snap = takeSnapshot();
   const r = await S.session.saveNew({ folderId: pick.folderId, name: pick.name, bytes: snap.bytes });
@@ -344,7 +355,7 @@ async function saveNewFlow({ folderId = null, name = null } = {}) {
 }
 
 /** Çakışma: bulutta daha yeni sürüm var ve yerelde de değişiklik var → ikisini de sakla */
-async function conflictFlow(link, head) {
+async function conflictFlow(link, head, still = sameDrawing()) {
   const p = S.session.boot.projects.find((x) => x.id === link.projectId);
   const k = await dlg((f, resolve, close) => {
     const { h } = H();
@@ -355,7 +366,7 @@ async function conflictFlow(link, head) {
       h('div', { class: 'actions' }, label(btn(h, '', () => { resolve(null); close(); }), t('Vazgeç')),
         label(btn(h, '', () => { resolve('both'); close(); }, { primary: true, autofocus: true }), t('İkisini de sakla'))));
   });
-  if (k !== 'both') return;
+  if (k !== 'both' || !still()) return;
   const name = conflictCopyName(link.name || projectNameFromFile(H().app?.fileName));
   const snap = takeSnapshot();
   const r = await S.session.saveNew({ folderId: link.folderId, name, bytes: snap.bytes });
@@ -366,23 +377,26 @@ async function conflictFlow(link, head) {
 }
 
 async function cloudSave() {
-  if (!(await ready())) return;
+  const still = sameDrawing();
+  if (!(await ready()) || !still()) return;
   let link = currentLink();
   const cached = () => (link && S.session.boot.projects.find((x) => x.id === link.projectId)) || null;
   // önbellek kasanın açıldığı andan kalma olabilir: proje sonradan oluşturulmuşsa "artık yok" demeden bir kez yenile
   if (link && !cached()) await S.session.refresh();
+  if (!still()) return;
   const proj = cached();
   const plan = planSave(link, proj ? proj.head : null);
   if (plan === 'create' || plan === 'gone') {
     if (plan === 'gone') toast(t('Bağlı bulut projesi artık yok ya da erişiminiz kaldırılmış; yeni proje olarak kaydedin.'));
-    return saveNewFlow({ folderId: link?.folderId });
+    return saveNewFlow({ folderId: link?.folderId, still });
   }
   link = { ...link, name: (await S.session.projectName(link.projectId)) ?? link.name }; // proje bu arada yeniden adlandırılmış olabilir
-  if (plan === 'conflict') return conflictFlow(link, proj.head);
+  if (plan === 'conflict') return conflictFlow(link, proj.head, still);
+  if (!still()) return;
   const snap = takeSnapshot();
   let r;
   try { r = await S.session.push({ projectId: link.projectId, baseRev: link.baseRev, bytes: snap.bytes, label: link.name }); } catch (e) {
-    if (e?.status === 409) { await S.session.refresh(); return conflictFlow(link, e.extra?.head ?? link.baseRev + 1); }
+    if (e?.status === 409) { await S.session.refresh(); return conflictFlow(link, e.extra?.head ?? link.baseRev + 1, still); }
     throw e;
   }
   savedToast(finishSave(snap, { ...link, baseRev: r.rev }), link.name, r.rev);
@@ -391,16 +405,19 @@ async function cloudSave() {
 async function cloudSync() {
   const link0 = currentLink();
   if (!link0) { toast(t('Açık çizim buluta bağlı değil. Önce BULUTKAYDET ya da BULUTDEPO penceresinden açın.')); return; }
+  const still = sameDrawing();
   if (!(await ready())) return;
   await S.session.refresh();
+  if (!still()) return;
   const link = currentLink();
+  if (!link) return;
   const proj = S.session.boot.projects.find((x) => x.id === link.projectId);
   const plan = planSync(link, proj ? proj.head : null, !!H().modelDoc?.dirty);
   if (plan === 'up-to-date') toast(t('Çizim bulutla eşit (sürüm {rev}).', { rev: link.baseRev }));
   else if (plan === 'gone') toast(t('Bağlı bulut projesi artık yok ya da erişiminiz kaldırılmış.'));
   else if (plan === 'pull') await openProject(link.projectId);
   else if (plan === 'push') { if (await H().confirm(t('Buluta gönder'), t('Yerel değişiklikler buluta yeni sürüm olarak gönderilsin mi?'), t('Gönder'))) await cloudSave(); }
-  else if (plan === 'conflict') await conflictFlow(link, proj.head);
+  else if (plan === 'conflict') await conflictFlow(link, proj.head, still);
 }
 
 // ---------------------------------------------------------------- sürümler

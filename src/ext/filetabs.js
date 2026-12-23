@@ -34,7 +34,7 @@ def(['NEXTDRAWING', 'SONRAKICIZIM', 'SONRAKİÇİZİM'], 'filetabnext', (m) => m
 def(['PREVDRAWING', 'ONCEKICIZIM', 'ÖNCEKİÇİZİM'], 'filetabprev', (m) => m.step(-1));
 def(['CLOSEALL', 'TUMUNUKAPAT', 'TÜMÜNÜKAPAT'], 'closeall', (m) => m.closeMany(m.visible()));
 def(['CLOSEALLOTHER', 'DIGERLERINIKAPAT', 'DİĞERLERİNİKAPAT'], 'closeallother', (m) => m.closeMany(m.visible().filter((x) => x !== m.active)));
-def(['SAVEALL', 'TUMUNUKAYDET', 'TÜMÜNÜKAYDET'], 'saveall', async (m) => { const n = await m.saveAll(); toast(n ? tn('{n} çizim kaydedildi', n) : t('Kaydedilmemiş çizim yok')); });
+def(['SAVEALL', 'TUMUNUKAYDET', 'TÜMÜNÜKAYDET'], 'saveall', async (m) => { const n = await m.saveAll(); if (n || !m.anyDirty()) toast(n ? tn('{n} çizim kaydedildi', n) : t('Kaydedilmemiş çizim yok')); });
 def(['RESTORESESSION', 'SONOTURUM'], 'restoresession', () => restoreSession(true));
 registerMenuItem({ label: t('Tüm çizimleri kaydet — SAVEALL'), kbd: 'SAVEALL', run: () => getHost().editor.run('SAVEALL') });
 registerMenuItem({ label: t('Diğer çizimleri kapat — CLOSEALLOTHER'), kbd: 'CLOSEALLOTHER', run: () => getHost().editor.run('CLOSEALLOTHER') });
@@ -108,7 +108,7 @@ function openMenu(tab, x, y, focus = false) {
     { label: t('Yeni çizim'), kbd: k.new, run: () => core.newDrawing() },
     { label: t('Aç…'), kbd: 'Ctrl+O', run: () => host.app.fileOps.open() },
     '-',
-    { label: t('Kaydet'), disabled: !tab, run: () => go(M.switchTo(tab).then((ok) => ok && core.save())) },
+    { label: t('Kaydet'), disabled: !tab, run: () => go(M.saveTab(tab)) },
     { label: t('Tümünü kaydet'), disabled: !M.anyDirty(), run: () => host.editor.run('SAVEALL') },
     '-',
     { label: t('Kapat'), kbd: tab === M.active ? k.close : '', disabled: !tab, run: () => go(M.closeTab(tab)) },
@@ -247,6 +247,7 @@ const SAY = {
   busy: () => toast(t('Süren işlem bitmeden başka çizime geçilemez.'), true),
   modal: () => toast(t('Dosya, açık pencere kapanınca açılacak.')),
   already: (name) => toast(t('{name} zaten açık; sekmesine geçildi.', { name })),
+  project: () => toast(t('Pano projesi DXF dosyasına yazılmaz. Kaybolmaması için çizimi .vcad olarak kaydedin.'), true),
   recfail: () => toast(t('Kurtarma kaydı yazılamadı (depolama dolu olabilir). Çizimlerinizi kaydedin.'), true),
   memory: (why) => toast(MEM[why](), true),
 };
@@ -334,7 +335,7 @@ export function init(H) {
   host = H;
   M = createTabs({
     H, sysvars: SYSVARS, docStates: () => registry.docStates, held: tabsHeld, modalOpen, ask: askClose, say: (k, d) => SAY[k]?.(d), store, idb: HAS_DOM && globalThis.indexedDB ? () => H.tabCore.idb() : null,
-    newDrawingName: t('Yeni çizim.dxf'), handleOf: (st) => registry.filePlatform?.openHandle?.(st), thumb,
+    newDrawingName: t('Yeni çizim.dxf'), fileReady: () => registry.fileReady?.(), handleOf: (st) => registry.filePlatform?.openHandle?.(st), thumb,
     changed: (why) => { paint(); if (why !== 'mark') persist(); },
   });
   registry.fileTabs = { ...M, recover, get active() { return M.active; } };
