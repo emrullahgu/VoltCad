@@ -1086,8 +1086,8 @@ export function passFinalize(w) {
   addClasses(w, st);
   const done = () => { lastWriteStats = { ...st.stats, apps: [...st.apps.values()], classes: [...st.classes.keys()], handles: w.handles?.stats ? { ...w.handles.stats } : null }; };
   done();
-  if (Array.isArray(w.late)) w.late.push(() => { writeNod(w, st); done(); });
   w.final = () => nullDangling(w); // bölümler yerleştikten sonra: bütün tutamaçlar P'de
+  if (Array.isArray(w.late)) w.late.push(() => { writeNod(w, st); done(); });
   else { writeNod(w, st); done(); }
 }
 
