@@ -688,9 +688,11 @@ function docHandleSet(w, st) {
 }
 
 /** Nesne ağacındaki her tutamaca yazılacak tutamaç (özgün korunur, çakışırsa yeni); işaretçiler written() ile çözülür */
+/** Ü2.7: R2000 DWG yazıcıları ACAD_PROXY_OBJECT'i yazamaz (yerleşik atlar, LibreDWG bozuk kayıt üretir): nesne ve sözlük girdisi hiç verilmez */
+const dropObj = (w, rec) => !!w.opts?.proxyBlock && up(rec?.[0]?.[1]) === 'ACAD_PROXY_OBJECT';
 function planTree(objs, w, map = new Map()) {
   for (const h of Object.keys(objs || {})) {
-    if (map.has(h)) continue;
+    if (map.has(h) || dropObj(w, objs[h])) continue;
     const n = w.handles?.keep?.(h) || w.H();
     map.set(h, n);
     w.handles?.note?.(h, n);
@@ -928,7 +930,7 @@ function emitTree(objs, roots, map, ownerOf, cls, w, st, out) {
   const seen = new Set();
   while (q.length) {
     const h = q.shift();
-    if (seen.has(h) || !objs[h]) continue;
+    if (seen.has(h) || !objs[h] || dropObj(w, objs[h])) continue;
     seen.add(h); order.push(h);
     for (const [c, v] of objs[h]) if (c === 350 || c === 360) { const ch = normH(v); if (ch && objs[ch] && !seen.has(ch)) q.push(ch); }
   }
@@ -1044,7 +1046,7 @@ function writeNod(w, st) {
   for (let i = ni + 1; i < ne; i++) if (P[i][0] === 3) have.add(up(P[i][1]));
   const entries = [], roots = [];
   for (const [key, h] of Object.entries(nod.keys)) {
-    if (have.has(up(key)) || !nod.objs[h]) continue;
+    if (have.has(up(key)) || !nod.objs[h] || dropObj(w, nod.objs[h])) continue;
     roots.push(h);
     entries.push([3, enc(w, key)], [350, map.get(h) || h]);
   }

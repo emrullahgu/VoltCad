@@ -117,9 +117,9 @@ export function recordFromLine2010(rec, version, type, picture, payload, ids = [
   return assembleRecord2010(w, h);
 }
 /** example_2000.dwg + model uzayında 498 türü proxy ve özel sınıflı varlık → {bytes, proxy, custom, cls} */
-export function dwg2000WithProxies() {
+export function dwg2000WithProxies(flags = null) {
   const src = new Uint8Array(fs.readFileSync(SAMPLE('example_2000.dwg')));
-  const { bytes, num } = renameClass2000(src, 'ARC_DIMENSION', { dxf: 'ACME_PUMP____', cpp: 'AcmePumpEntity', app: 'ACME|Acme A.S.|w', flags: null });
+  const { bytes, num } = renameClass2000(src, 'ARC_DIMENSION', { dxf: 'ACME_PUMP____', cpp: 'AcmePumpEntity', app: 'ACME|Acme A.S.|w', flags });
   return { ...addDwg2000(bytes, num), cls: num };
 }
 export function addDwg2000(bytes, num) {

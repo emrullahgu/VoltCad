@@ -5,6 +5,7 @@ import { metafileEntities } from './entities.js';
 import { clipPrims, transformPts } from '../xclip.js';
 
 export const proxyDisplay = { show: 1 };
+const CLIP_WORK = 5e7;
 
 /** Metindeki yazı tipine uyan çizim stili (Map STANDARD → {name, font, ttfFamily}) */
 export function styleFinder(styles) {
@@ -49,10 +50,14 @@ export function proxyPrims(e, ctx, out, m, tess, pl) {
   }
   const target = show === 2 ? [] : out;
   const sub = { ...ctx, m, depth: ctx.depth || 0 };
+  let clipLeft = CLIP_WORK;
   for (const x of list) {
     const n0 = target.length;
     tess(x, sub, target);
-    if (x._pclip && target.length > n0) { let ps = target.splice(n0); for (const c of x._pclip) ps = clipPrims(ps, transformPts(m, c)); for (const p of ps) target.push(p); }
+    if (x._pclip && target.length > n0) { let ps = target.splice(n0); // iş sınırı (düşman girdi): bütçe bitince kırpılmadan çizilir
+      for (const c of x._pclip) { for (const p of ps) clipLeft -= ((p.pts?.length || 8) + 8) * c.length; if (clipLeft < 0) break; ps = clipPrims(ps, transformPts(m, c)); }
+      for (const p of ps) target.push(p);
+    }
   }
   if (show === 2) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;

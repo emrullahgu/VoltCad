@@ -333,6 +333,7 @@ export class CadDocument {
     if (opts?.remote) return this._commitRemote(label, changes, hooks, opts);
     if (!changes.length && !hooks) return;
     for (const h of EXT.txHooks || []) { try { h.before?.(this, changes); } catch (err) { console.warn('Eklenti işlem kancası', err); } } // ör. kopyalanan ilişkili tarama (ext-api d2/hatch2)
+    if (!changes.length && !hooks) return; // Ü2.7: kanca bütün değişiklikleri reddetti (proxy izin bayrakları): boş geri alma adımı olmaz
     stampChanges(this, changes); // UID: yeni nesneye yeni, değişene aynı (uid.js)
     ensureUniqueHandles(this, changes); // tutamaç (handle): eklenen nesne canlı nesneyle çakışmaz (dxfident.js)
     this._applyChanges(changes, 'after');

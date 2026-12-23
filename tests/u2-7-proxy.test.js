@@ -17,6 +17,13 @@ import { parseR2000 } from '../src/dwg/inplace/r2000file.js';
 import { parseRecord2010 } from '../src/dwg/inplace/r2010obj.js';
 import { newItemId as newId } from '../src/document.js';
 
+import { snapshotDoc, planInplace } from '../src/dwg/inplace/plan.js';
+import { fixDxfProxies } from '../src/proxy/dxfproxy.js';
+import { attachGraphicProxies } from '../src/proxy/dwgproxy.js';
+import { proxyShapes } from '../src/proxy/snap.js';
+import { bytesToChunks } from '../src/proxy/data.js';
+import { tess, newTessPass, I } from '../src/geometry.js';
+
 const env = await createEnv();
 const latin = (s) => new Uint8Array(Buffer.from(s, 'utf8'));
 const BASE = fs.readFileSync(F.SAMPLE('example_2000.dxf'), 'latin1');
@@ -93,14 +100,13 @@ test('PATLAT: grafikten sıradan varlıklar, dönüşüm uygulanmış; özel sı
   assert.deepEqual(L.map((x) => x.type), ['CIRCLE', 'LINE', 'TEXT']); assert.equal(L[0].radius, 10); assert.equal(L[0].center.x, 120); assert.equal(L[0].colorIndex, 1); assert.ok(L.every((x) => !x._pass));
 });
 
-test('R2000 dönüşümü: proxy grafiği anonim blok + INSERT; rapor "dönüştürülen"; çıktı DWG açılır', { skip: false }, async () => {
+test('R2000 dönüşümü: proxy grafiği anonim blok + INSERT; rapor "dönüştürülen"; grafiksiz proxy kayıp', async () => {
   const doc = open(F.addProxies(BASE)), txt = writeDxf2004(doc, DWG_DXF_OPTS), R = F.records(txt);
   assert.equal(R.filter((r) => r.type === 'ACAD_PROXY_ENTITY').length, 0);
   const r = saveReport(doc, { proxyBlock: true }); assert.equal(r.converted.ACAD_PROXY_ENTITY, 1); assert.ok(!r.lost.ACAD_PROXY_ENTITY);
   assert.equal(saveReport(doc, {}).kept.ACAD_PROXY_ENTITY, 1);
   const d2 = open(txt); assert.ok([...d2.items.values()].some((x) => x.e.type === 'INSERT' && x.bbox && Math.round(x.bbox[2]) === 20 && Math.round(x.bbox[3]) === 20 && Math.round(x.bbox[0]) === 0));
   const g0 = open(F.addProxies(BASE, { graphics: new Uint8Array(0) })); assert.equal(saveReport(g0, { proxyBlock: true }).lost.ACAD_PROXY_ENTITY, 1);
-  void writeDwgFromDxf;
 });
 
 test('DWG R2000: tür 498 ve özel sınıflı kayıt okunur, çizilir, DXF\'e proxy olarak yazılır', () => {
@@ -119,7 +125,6 @@ test('DWG R2000 yerinde kayıt: dokunulmayan proxy ve özel kayıt bayt bayt ayn
   const d = F.dwg2000WithProxies(), a = parseR2000(d.bytes), before = [d.proxy, d.custom].map((h) => Buffer.from(a.objects.get(h).rec).toString('hex'));
   const s = new F.InplaceR2000(d.bytes); s.addLine({ x: 0, y: 0, z: 0 }, { x: 9, y: 9, z: 0 }); const out = s.save().bytes, b = parseR2000(out);
   assert.deepEqual([d.proxy, d.custom].map((h) => Buffer.from(b.objects.get(h).rec).toString('hex')), before);
-  assert.equal(typeof saveInplace, 'function');
 });
 
 test('DWG R2018: tür 498 (dwg/bakım sürümü alanlı) okunur; yerinde kayıtta bayt bayt aynı', () => {
@@ -135,4 +140,72 @@ test('DWG R2018: tür 498 (dwg/bakım sürümü alanlı) okunur; yerinde kayıtt
   const s2 = new F.InplaceR2010(bytes), r0 = s2.cur(h), size = (c) => { const p = parseRecord2010(c.b, c.at); return c.b.slice(c.at, p.body + p.size); }; const b0 = Buffer.from(size(r0));
   s2.addLine({ x: 0, y: 0, z: 0 }, { x: 9, y: 9, z: 0 }); const s3 = new F.InplaceR2010(s2.save().bytes);
   assert.deepEqual(Buffer.from(size(s3.cur(h))), b0);
+});
+
+const quiet = (fn) => { const L = console.log, W = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = L; console.warn = W; } };
+
+test('DWG yerinde kayıt (üretim yolu): başka nesne düzenlenince proxy baytları aynı; proxy düzenlenirse yerinde kayıt reddedilir', () => {
+  const d = F.dwg2000WithProxies(4095), load = () => { const { doc, db } = openDocument(env, 'a.dwg', d.bytes); return { doc, snap: snapshotDoc(doc, db.dwgSource) }; };
+  const pick = (doc) => [...doc.items.values()].find((i) => parseInt(i.e.handle, 16) === d.proxy);
+  const { doc, snap } = load(), ln = [...doc.items.values()].find((i) => i.e.type === 'LINE'); doc.transformIds('t', [ln.id], [1, 0, 0, 1, 3, 0]);
+  const p = planInplace(doc, snap); assert.ok(p.ok); const r = quiet(() => saveInplace(d.bytes, p.ops, { lib: env.lib })); assert.ok(r.ok, r.reason);
+  const a = parseR2000(d.bytes), b = parseR2000(r.bytes); for (const h of [d.proxy, d.custom]) assert.deepEqual(Buffer.from(b.objects.get(h).rec), Buffer.from(a.objects.get(h).rec));
+  const edits = { taşı: (x, i) => x.transformIds('t', [i.id], [1, 0, 0, 1, 50, 0]), renk: (x, i) => x.commit('r', [{ id: i.id, before: i.e, after: { ...structuredClone(i.e), colorIndex: 3 } }]), sil: (x, i) => x.commit('s', [{ id: i.id, before: i.e, after: null }]),
+    kopya: (x, i) => { const c = structuredClone(i.e); delete c.handle; delete c.uid; x.commit('k', [{ id: newId(), before: null, after: c }]); } };
+  for (const [k, fn] of Object.entries(edits)) { const L = load(); fn(L.doc, pick(L.doc)); const q = planInplace(L.doc, L.snap); assert.equal(q.ok, false, k); assert.match(q.reasons.join(), /PROXY/, k); }
+});
+
+test('blok tanımındaki proxy blokta kalır (LibreDWG model uzayına koyuyordu) ve kayıtta yerinde yazılır', () => {
+  const doc = open(F.addProxies(BASE)), it = prox(doc); doc.transformIds('t', [it.id], [1, 0, 0, 1, 100, 0]);
+  const src = writeDxf2004(doc, { patch: false }), d2 = open(src); // proxy artık anonim blokta
+  assert.equal(prox(d2), undefined, 'model uzayında proxy yok');
+  assert.equal([...d2.blocks.values()].flatMap((b) => b.entities || []).filter((e) => e.type === 'ACAD_PROXY_ENTITY').length, 1);
+  for (const o of [{}, { patch: false }]) assert.deepEqual(F.records(writeDxf2004(d2, o)).filter((r) => r.type === 'ACAD_PROXY_ENTITY').map((r) => r.sec), ['BLOCKS']);
+  // 160/161: verisiz hayalet kopya yok
+  assert.equal([...open(F.addProxies(BASE, { r2010: true })).items.values()].filter((i) => i.e.type === 'ACAD_PROXY_ENTITY').length, 1);
+});
+
+test('fixDxfProxies: sahibi uyuşmayan / dosyada olmayan kayıt çıkarılır, doğru kayıt ve başka türler kalır', () => {
+  const P = (handle, own, type = 'ACAD_PROXY_ENTITY') => ({ type, handle, ownerBlockRecordSoftId: own }), good = P('A1', '1F'), ln = P('A9', '77', 'LINE');
+  const out = { entities: [good, P('A2', '1F'), P('FF', '1F'), ln], blocks: [{ name: '*Model_Space', entities: [good, P('A2', '1F')] }, { name: 'B', entities: null }] };
+  assert.equal(fixDxfProxies(out, { ents: { A1: { t: 'ACAD_PROXY_ENTITY', raw: [], own: '1F' }, A2: { t: 'ACAD_PROXY_ENTITY', raw: [], own: '2A' } } }), 3);
+  assert.deepEqual(out.entities, [good, ln]); assert.deepEqual(out.blocks[0].entities, [good]);
+});
+
+test('R2000 DWG çıktısı: proxy grafiği blokta; proxy nesnesi hiç yazılmaz ve kayıp raporuna geçer', () => {
+  const doc = open(F.addProxies(BASE)), txt = writeDxf2004(doc, DWG_DXF_OPTS), R = F.records(txt);
+  assert.equal(R.filter((r) => /PROXY/.test(r.type)).length, 0); assert.ok(!/ACME_KURAL[\s\S]{0,40}BB22/.test(txt));
+  const dict = R.find((r) => r.type === 'DICTIONARY' && r.pairs.some((p) => p[1] === 'ACME_KURAL')); assert.ok(dict, 'sözlüğün kendisi durur');
+  assert.ok(!R.some((r) => r.pairs.some((p) => p[0] === 3 && p[1] === 'KURAL1')), 'boşa çıkan girdi yok');
+  assert.equal(saveReport(doc, { proxyBlock: true }).lost.ACAD_PROXY_OBJECT, 2); assert.equal(saveReport(doc, {}).lost.ACAD_PROXY_OBJECT, undefined);
+  const b = quiet(() => writeDwgFromDxf(txt, { lib: env.lib, backend: 'js', dwgType: 0 })).bytes, d2 = openDocument(env, 'c.dwg', b).doc;
+  assert.ok([...d2.items.values()].some((x) => x.e.type === 'INSERT' && x.bbox && [...x.bbox].map(Math.round).join() === '0,0,20,20' && x.prims.length === 3));
+  assert.equal([...parseR2000(b).objects.values()].filter((o) => o.type === 498 || o.type === 499).length, 0);
+});
+
+test('özel sınıflı DXF varlığı (proxy değil, kendi adıyla): grafiği çizilir, patlatılır, ham kayıt korunur; R2004 DWG yolunda yalnız grafik', () => {
+  const g = F.pumpGraphics(), P = F.toPairs(BASE); F.insertBefore(P, 'CLASSES', F.cls('ACME_VANA', 'AcmeVana', 'ACME', 4095));
+  F.insertBefore(P, 'ENTITIES', [[0, 'ACME_VANA'], [5, 'BC01'], [330, '1F'], [100, 'AcDbEntity'], [8, '0'], [92, String(g.length)], ...bytesToChunks(g), [100, 'AcmeVana'], [70, '7'], [40, '1.25']]);
+  const doc = open(F.toText(P)), it = [...doc.items.values()].find((i) => i.e.type === 'ACME_VANA'); assert.ok(it); assert.equal(it.prims.length, 3);
+  assert.equal(explodeEntity(doc, it.e).length, 3); assert.equal(proxySummary([it.e]).classes.ACME_VANA.n, 1);
+  for (const o of [{}, { patch: false }]) { const r = F.records(writeDxf2004(doc, o)).find((x) => x.type === 'ACME_VANA'); assert.ok(r.pairs.some((p) => p[0] === 40 && p[1].trim() === '1.25')); assert.equal(r.pairs.filter((p) => p[0] === 310).map((p) => p[1]).join(''), Buffer.from(g).toString('hex').toUpperCase()); }
+  const e = { type: 'ACAD_PROXY_ENTITY', handle: '55', layer: '0', graphicsData: Buffer.from(g).toString('hex'), applicationEntityClassId: 500 }, out = { entities: [e], blocks: [], layers: [], ltypes: [] };
+  assert.equal(attachGraphicProxies(out, [{ dxfName: 'ACME_X', cppName: 'X', appName: 'ACME' }]), 1); assert.ok(e._pass.vis); assert.equal(e.graphicsData, undefined);
+  const d = open(BASE); d.commit('ekle', [{ id: newId(), before: null, after: { ...e, colorIndex: 256, lineweight: 29, lineTypeScale: 1, isVisible: true, lineType: '' } }]);
+  assert.equal(saveReport(d, {}).converted.ACAD_PROXY_ENTITY, 1); assert.equal(F.records(writeDxf2004(d, { patch: false })).filter((r) => /PROXY_ENT/.test(r.type)).length, 0);
+});
+
+test('yakalama şekilleri: daire merkezi ve çizgi kesin; dönüşüm uygulanır; PROXYSHOW ≠ 1 → null', () => {
+  const doc = open(F.addProxies(BASE)), e = { ...prox(doc).e, _xf: [1, 0, 0, 1, 100, 0] }, S = proxyShapes(e).map((x) => x.sh);
+  const c = S.find((s) => s.t === 'arc'); assert.deepEqual([c.c[0], c.c[1], c.r], [110, 10, 5]); assert.deepEqual(S.find((s) => s.t === 'seg').b, [120, 20]);
+  try { proxyDisplay.show = 2; assert.equal(proxyShapes(e), null); } finally { proxyDisplay.show = 1; }
+});
+
+test('düşman grafik: iç içe 60 kırpma × 256 köşe × 40 bin daire süre sınırında çizilir', () => {
+  const I4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], m = F.mf();
+  for (let k = 0; k < 60; k++) m.op(27, (w) => { w.rd(0, 0, 1, 0, 0, 0).rl(256); for (let i = 0; i < 256; i++) w.rd(50 * Math.cos(i / 40.7), 50 * Math.sin(i / 40.7)); w.rd(...I4).rd(...I4).rl(0, 0).rd(0, 0).rl(0); });
+  for (let i = 0; i < 40000; i++) m.op(2, (w) => w.rd(i % 90, 0, 0, 5, 0, 0, 1));
+  const g = m.bytes(), e = { type: 'ACAD_PROXY_ENTITY', layer: '0', _pass: { raw: [[0, 'ACAD_PROXY_ENTITY'], [100, 'AcDbEntity'], [100, 'AcDbProxyEntity'], [92, String(g.length)], ...bytesToChunks(g)] } }, out = [], t0 = performance.now();
+  tess(e, { m: I, layer: null, color: null, blocks: new Map(), depth: 0, pass: newTessPass(5e6) }, out);
+  assert.ok(performance.now() - t0 < 15000, String(performance.now() - t0)); assert.ok(out.length > 0);
 });
