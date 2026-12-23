@@ -248,8 +248,8 @@ export function injectStyle() {
   s.textContent = `
 .vc-opt-dlg { width: min(820px, calc(100vw - 24px)); }
 .vc-opt-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.vc-opt-q { width: min(280px, 100%); padding: 5px 8px; }
-.vc-opt-body { height: min(56vh, 460px); overflow: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 8px 12px; align-content: start; }
+.vc-opt-q { width: min(280px, 100%); padding: 6px 10px; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 7px; }
+.vc-opt-body { height: min(calc(56vh / var(--vc-ui-zoom, 1)), 460px); overflow: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 8px 12px; align-content: start; }
 .vc-opt-body fieldset { border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px 10px; margin: 0; min-width: 0; }
 .vc-opt-row { display: flex; align-items: center; gap: 8px; padding: 3px 0; min-height: 26px; }
 .vc-opt-row > span, .vc-opt-row label > span { flex: 1; min-width: 0; }

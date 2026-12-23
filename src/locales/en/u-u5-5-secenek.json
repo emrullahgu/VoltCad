@@ -188,10 +188,6 @@
   "Seçim kipleri": "Selection modes",
   "Önce nesne, sonra komut": "Noun/verb selection",
   "Tıklanan nesne seçime eklensin": "Clicked objects are added to the selection",
-  "Boş yere tıklama": "Click in an empty area",
-  "Pencere açmaz": "Does not start a window",
-  "Seçim penceresi açar": "Starts a selection window",
-  "Nesne üstünde de pencere açar": "Starts a window over objects too",
   "Pencere çizimi": "Window drawing",
   "İki tık": "Click and click",
   "Basılı tut ve sürükle": "Press and drag",
@@ -265,5 +261,8 @@
   "{n} atama içe aktarıldı": {
     "one": "{n} assignment imported",
     "other": "{n} assignments imported"
-  }
+  },
+  "Boş yere tıklayınca seçim penceresi açılsın": "Implied windowing: a click in an empty area starts a window",
+  "Nesne üzerinden sürükleyince de pencere açılsın": "Dragging from an object also starts a window",
+  "Basılı tutup sürükleyince kement": "Press and drag draws a lasso"
 }

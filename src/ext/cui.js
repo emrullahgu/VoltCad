@@ -212,7 +212,7 @@ export function openCui(tab = 'keys') {
           r.editable ? h('button', { class: 'btn small', type: 'button', 'aria-label': t('{c} kısayolunu değiştir', { c: r.combo }), onclick: () => load(r) }, t('Değiştir')) : null,
           r.kind === 'user' ? h('button', { class: 'btn small danger', type: 'button', onclick: () => drop(r) }, t('Sil')) : r.kind === 'override' ? h('button', { class: 'btn small', type: 'button', onclick: () => drop(r) }, t('Geri al')) : null))));
       };
-      const find = h('input', { type: 'search', value: q, placeholder: t('Kısayol ya da komut ara…'), 'aria-label': t('Kısayol ara'), oninput: () => { q = find.value.trim(); fill(); }, onkeydown: (e) => { if (e.key === 'Enter') e.preventDefault(); } });
+      const find = h('input', { type: 'search', class: 'vc-opt-q', value: q, placeholder: t('Kısayol ya da komut ara…'), 'aria-label': t('Kısayol ara'), oninput: () => { q = find.value.trim(); fill(); }, onkeydown: (e) => { if (e.key === 'Enter') e.preventDefault(); } });
       fill(); add.disabled = true;
       return [h('div', { class: 'vc-cui-wide' }, h('div', { class: 'vc-opt-row' }, cap, mac.el, lbl, add, over), h('p', { class: 'muted' }, t('Yerleşik bir kısayolu boş komutla atarsanız tuş kapatılır.')), find, h('div', { class: 'vc-cui-scroll' }, h('table', {}, tb)))];
     }
@@ -302,9 +302,10 @@ function injectCss() {
 .vc-cui .vc-opt-row { flex-wrap: wrap; }
 .vc-cui-m { display: flex; flex-direction: column; flex: 2 1 200px !important; }
 .vc-cui-m[hidden] { display: none; }
-.vc-opt-row .vc-cui-mac { width: 100%; font-family: var(--font-mono); }
-.vc-opt-row .vc-cui-key { width: 15em; }
+.vc-opt-row input[type=text].vc-cui-mac { width: 100%; font-family: var(--font-mono); }
+.vc-opt-row input[type=text].vc-cui-key { width: 15em; }
 .vc-cui-scroll { max-height: 280px; overflow: auto; }
+.vc-cui .vc-cui-scroll { max-height: none; overflow: visible; }
 .vc-cui tr.override td:first-child { font-weight: 700; }
 .vc-cui tr.builtin { color: var(--muted); }
 .vc-cui-bad { color: var(--danger, #ff6b6b); }
