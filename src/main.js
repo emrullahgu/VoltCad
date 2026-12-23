@@ -1096,7 +1096,7 @@ app.aliases = loadPgp().user; // kullanıcı takma adları (varsayılan tabloyu 
 app.showTab = (name) => showTab(name);
 app.fileOps = { open: () => openDialog(), new: () => newDrawing(), qsave: () => saveDxf(false), saveas: () => saveDxf(true), close: () => closeDrawing(),
   // Ü5.4: komutu olmayan dosya işleri (src/ext/menus.js komutları) ve son açılanlar
-  importDialog: (...a) => importDialog(...a), saveVcad: () => saveDxf(true, 'vcad'), saveR12: () => saveDxf(true, 'r12'), svg: () => exportSvgFile(), png: (view) => exportPng(!!view), print: () => printDrawing(), info: () => showInfo(),
+  importDialog: (...a) => importDialog(...a), saveVcad: () => saveDxf(true, 'vcad'), saveR12: () => saveDxf(true, 'dxfr12'), svg: () => exportSvgFile(), png: (view) => exportPng(!!view), print: () => printDrawing(), info: () => showInfo(),
   recent: () => (desktop ? recentFiles() : []), openRecent: (p) => openRecent(p),
   saver, confirmUnsaved: () => confirmDiscard(), openPath: (p) => openRecent(p), exportItems: () => EXT.exportItems || [], refreshTitle: () => updateTitle() }; // Ü2.5: src/ext/filecmds.js
 app.icons = ICON; // şerit ve menü simgeleri (Ü5.4)
