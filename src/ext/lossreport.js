@@ -6,7 +6,7 @@
 import { registerCommand, registerAction, registerMenuItem, registerLoadHook, registerDxfFinalizer, registerSysvar, getHost, getSysvar } from '../ext-api.js';
 import { openReport, saveReport, openHasIssues, saveHasIssues, totalOf } from '../lossreport.js';
 import { passOptions } from '../dxfpass.js';
-import { patchUnchanged, lastPatchReport } from '../dxf/patchwriter.js'; // u2-3-dxf-yama
+import { patchUnchanged, patchActive, lastPatchReport } from '../dxf/patchwriter.js'; // u2-3-dxf-yama
 import { patchMessage } from './dxfpatch.js';
 import { t, tn } from '../i18n.js';
 
@@ -41,7 +41,7 @@ registerLoadHook((db, doc) => {
 
 registerDxfFinalizer((w) => {
   try {
-    const r = saveReport(w.doc, { pass: passOptions.enabled, mleaderNative: getSysvar('MLEADERDXF', 1) === 1, keep: patchUnchanged(w.doc, w.opts), dwg: !!w.opts?.dwg });
+    const r = saveReport(w.doc, { pass: passOptions.enabled, mleaderNative: getSysvar('MLEADERDXF', 1) === 1, keep: patchUnchanged(w.doc, w.opts), dwg: !!w.opts?.dwg, acds: patchActive(w.doc, w.opts) ? w.doc._acdsSab : null });
     lastSave = r;
     const H = getHost();
     if (!H?.app?.message || !saveHasIssues(r)) return;
@@ -60,7 +60,7 @@ registerDxfFinalizer((w) => {
 function showReport() {
   const H = getHost(), { h } = H;
   const doc = H.modelDoc || H.doc;
-  const o = openReport(doc), s = lastSave || saveReport(doc, { pass: passOptions.enabled, mleaderNative: getSysvar('MLEADERDXF', 1) === 1, keep: patchUnchanged(doc) });
+  const o = openReport(doc), s = lastSave || saveReport(doc, { pass: passOptions.enabled, mleaderNative: getSysvar('MLEADERDXF', 1) === 1, keep: patchUnchanged(doc), acds: patchActive(doc) ? doc._acdsSab : null });
   const pr = lastPatchReport;
   const how = HOW();
   const row = (...c) => h('tr', {}, ...c.map((x, i) => h('td', i ? { style: 'text-align:right' } : {}, String(x))));

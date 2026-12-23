@@ -528,6 +528,8 @@ export function applyPassthrough(db, doc, opts = {}) {
   const nat = pass?.nat || db?.nat || null; // Ü2.10b
   if (nat) doc._nat = { syms: nat.syms, ds: nat.ds || {}, ml: nat.ml, scales: nat.scales, canno: nat.canno }; else delete doc._nat;
   const natCtx = nat && { nat, styles: new Map((db.dimstyles || []).filter((d) => d?.name).map((d) => [up(d.name), d])) };
+  doc._acdsSab = null; // Ü2.10b: kaynağın ACDSDATA bölümündeki SAB'ler (R2013+ yaması)
+  if (pass) for (const x of Object.values(pass.ents)) if (typeof x?.sab === 'string') (doc._acdsSab ||= new Set()).add(x.sab);
   doc._passNod = null; // u2-1-ole: kök sözlük girdileri (yalnız DXF kaynağı)
   if (pass?.nod && pass.objs) {
     const keys = {}, objs = {}, cls = {};
@@ -769,9 +771,10 @@ function xdataOut(xd, e, w, st, modified) {
 }
 
 /** Yazılacak ham gövde. Ü2.10b: verisi yalnız SAB olan ACIS varlığı (R2013+) SAT 400'e çevrilir (src/acis/sabsat.js); çevrilemezse null */
-export function rawBodyOf(e) {
+export function rawBodyOf(e, w = null) {
   const p = e?._pass;
   if (!p) return null;
+  if (w?.acdsSrc && p.sab && p.raw && w.acdsSrc.has(p.sab)) return p.raw; // R2013+ kaynağa yama: gövde özgün, veri ACDSDATA'da kalır
   if (p.raw && !p.noData) return rawHasData(e.type, p.raw) ? p.raw : null;
   if (p.sat) return satBody(e.type, p.sat);
   if (typeof p.sab === 'string' && ACIS_TYPES.has(e.type) && /^(3DSOLID|REGION|BODY)$/.test(e.type)) { const s = satFromSabHex(p.sab); return s ? satBody(e.type, s) : null; }
@@ -781,14 +784,16 @@ export function rawBodyOf(e) {
 /** Ham varlık gövdesini yaz (ortak özellikler w.common ile güncel değerlerden; geri kalanı aynen). over: dönüştürülmüş gövde */
 function writeRaw(e, owner, w, st, over = null) {
   const p = e._pass;
-  const body = over || rawBodyOf(e);
-  if (!body || !rawHasData(e.type, body)) return false;
+  const body = over || rawBodyOf(e, w);
+  const ds = body && body === p.raw && w.acdsSrc?.has(p.sab);
+  if (!body || (!ds && !rawHasData(e.type, body))) return false;
   const ai = body.findIndex((t) => t[0] === 100 && String(t[1]).trim() === 'AcDbEntity');
   let ae = ai + 1; while (ae < body.length && body[ae][0] !== 100) ae++;
   const a = w.out.a, start = a.length;
   w.common(e.type, e, owner, null);
   let wh = null;
   for (let k = start + 1; k < a.length && a[k][0] !== 0; k++) if (a[k][0] === 5) { wh = a[k][1]; break; }
+  if (ds && wh) (w.acds ||= []).push({ h: wh, sab: p.sab });
   const put = (c, v) => {
     if (isPointerCode(c)) { const r = resolveEntityPtr(v, w, st); if (r) a.push([c, r]); return; } // malzeme, çizim stili… çözülemezse atlanır
     a.push([c, enc(w, v)]);
@@ -858,7 +863,7 @@ export function writePassEntity(e, owner, w) {
   if (st.busy.has(e)) return false;
   const isRaw = !!(p.raw || p.sat || p.sab || p.noData);
   const arr = w.out.a, start = arr.length;
-  if (isRaw && !rawBodyOf(e)) { st.stats.skipped++; st.stats.skippedTypes[e.type] = (st.stats.skippedTypes[e.type] || 0) + 1; return true; }
+  if (isRaw && !rawBodyOf(e, w)) { st.stats.skipped++; st.stats.skippedTypes[e.type] = (st.stats.skippedTypes[e.type] || 0) + 1; return true; }
   // u2-1-ole: taşınan OLE2FRAME bloğa sarılmaz: 10/11 ve ikili başlıktaki köşeler dönüştürülür (AutoCAD'de doğrudan OLE kalır)
   const moved = isRaw && e._xf && p.raw && OLE_TYPES.has(e.type) ? transformRawOle(p.raw, e._xf) : null;
   const wrapped = isRaw && e._xf && !moved;

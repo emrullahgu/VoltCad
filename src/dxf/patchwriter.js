@@ -13,6 +13,7 @@
 // Yeni kayıtların ihtiyaç duyduğu tablo kayıtları, bloklar, nesneler ve CLASS kayıtları "kapanış" ile çekilir (tutamaç ve ad başvuruları).
 // Uygun olmayan durumda (kaynak yok/bozuk, R12, DXFPASS = 0, pafta yapısı değişti, hata) null döner: çağıran tam yeniden yazar.
 import { contentHash, normHandle } from '../dxfident.js';
+import { acdsRecord } from '../acis/decrypt.js';
 import { passOptions } from '../dxfpass.js';
 import { registry as EXT } from '../ext-api.js';
 import { DXF2004_TEMPLATE } from '../dxf-template.js';
@@ -1064,6 +1065,31 @@ function patchCore(doc, P, ctx) {
     const fe = dictEntries(F, F.recs[oi]).find((e) => e.h === fr.h);
     if (!fe || dictEntries(S, S.recs[si]).some((e) => up(e.key) === up(fe.key) && !gone(e.h))) continue;
     appendPairs(si, [[3, fe.key], [F.code[fe.p], mapH(fe.h)]]);
+  }
+
+  // ---------- Ü2.10b: değişen / taşınan / kopyalanan ACIS varlığının ACDSDATA kaydı yeni tutamacı gösterir; ikinci kopyaya kayıt eklenir
+  if (sAcds && ctx.acds?.length) {
+    const rec = new Map(), owned = new Set();
+    for (let i = sAcds.a + 1; i < sAcds.b; i++) {
+      const r = S.recs[i]; if (r.type !== 'ACDSRECORD') continue;
+      const p = []; let k320 = -1;
+      for (let k = r.s; k < r.e; k++) { p.push([S.code[k], S.vl[k]]); if (S.code[k] === 320 && k320 < 0) k320 = k; }
+      const a = acdsRecord(p);
+      if (a && !rec.has(a.hex)) rec.set(a.hex, { i, h: normH(a.handle), k: k320 });
+    }
+    const live = new Set(imported);
+    for (const x of repl.values()) for (const fi of x.f.recs) live.add(fi);
+    const use = ctx.acds.filter((a) => rec.has(a.sab) && live.has(F.byHandle.get(a.h))).map((a) => ({ r: rec.get(a.sab), h: mapH(a.h) }));
+    for (const r of rec.values()) { const si = S.byHandle.get(r.h); if (si != null && !drop.has(si) && !repl.has(si)) owned.add(r); }
+    for (const u of use) if (u.h === u.r.h) owned.add(u.r);
+    for (const u of use) {
+      if (u.h === u.r.h) continue;
+      const { r } = u;
+      if (!owned.has(r)) { owned.add(r); drop.delete(r.i); pe.set(r.k, { to: r.k + 1, pairs: [[S.cl[r.k], u.h]] }); continue; }
+      const R = S.recs[r.i], o = recAppend.get(r.i) || [];
+      for (let k = R.s; k < R.e; k++) o.push([S.cl[k], k === r.k ? u.h : S.vl[k]]);
+      recAppend.set(r.i, o);
+    }
   }
 
   // ---------- tablo sayıları

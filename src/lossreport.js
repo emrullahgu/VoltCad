@@ -65,9 +65,10 @@ export function openReport(doc) {
  * Kayıt raporu (DXF 2004): {kept, converted, lost: {tür: adet}, xdict, xdata, nod}.
  * pass: DXFPASS (bilinmeyen veri yazılsın mı). mleaderNative: MLEADERDXF = 1.
  * dwg: R2000 DWG hattı (MLINE patlar, yay uzunluğu / kırıklı yarıçap ölçüsü blok olur).
+ * acds: R2013+ kaynağa yamada ACDSDATA'da kalan SAB'ler (doc._acdsSab).
  * keep: kaynak yamasında aynen yazılacak nesneler (Set; src/dxf/patchwriter.js patchUnchanged) — korunmuş sayılır.
  */
-export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = true, keep = null, dwg = false } = {}) {
+export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = true, keep = null, dwg = false, acds = null } = {}) {
   const r = { kept: {}, converted: {}, lost: {}, xdict: 0, xdata: 0, nod: 0 };
   for (const e of allEntities(doc)) {
     const t = e.type, p = e._pass;
@@ -78,7 +79,7 @@ export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = tr
       if (p.xd?.length && !pass) r.xdata++;
     }
     if (isOle(e)) { (p?.raw ? pass && hasRaw(e) : oleHasData(e)) ? bump(r.kept, t) : bump(r.lost, t); continue; } // ham: dxfpass, değilse DWG verisi
-    if (ACIS.has(t)) { pass && rawBodyOf(e) ? bump(r.kept, t) : bump(r.lost, t); continue; }
+    if (ACIS.has(t)) { pass && rawBodyOf(e, { acdsSrc: acds }) ? bump(r.kept, t) : bump(r.lost, t); continue; }
     if (p?.raw) { // proxy, özel sınıf, TOLERANCE/SHAPE/SECTION/UNDERLAY…
       if (pass) { hasRaw(e) ? bump(r.kept, t) : bump(r.lost, t); continue; }
       // u2-1-ole-fix: DXFPASS = 0 → ham gövde yazılmaz, dxf2004.js varsayılan yolu (writeExploded) çizilebileni patlatarak yazar
