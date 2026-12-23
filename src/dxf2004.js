@@ -249,7 +249,8 @@ export function writeDxf2004(doc, opts = {}) {
     const txt = e._dimTxt || 2.5, asz = e._dimAsz || txt;
     const key = [txt, asz, e._dimExo ?? txt * 0.25, e._dimExe ?? txt * 0.5, e._prec ?? 2, e._dsep || ',', e._lfac || 1, e._suffix || '', e._tick ? 1 : 0, e._aprec ?? 0].join('|');
     if (dimStyles.has(key)) return dimStyles.get(key).name;
-    const name = dimStyles.size ? `VOLTCAD_${dimStyles.size + 1}` : 'VOLTCAD';
+    let n = 1, name = 'VOLTCAD'; // Ü2.10b: kaynağın aynı adlı kaydıyla çakışmaz
+    while (doc._nat?.ds?.[name] || [...dimStyles.values()].some((d) => d.name === name)) name = `VOLTCAD_${++n}`;
     dimStyles.set(key, { name, txt, asz, exo: e._dimExo ?? txt * 0.25, exe: e._dimExe ?? txt * 0.5, prec: e._prec ?? 2, dsep: e._dsep || ',', lfac: e._lfac || 1, suffix: e._suffix || '', tick: !!e._tick, aprec: e._aprec ?? 0 });
     return name;
   }

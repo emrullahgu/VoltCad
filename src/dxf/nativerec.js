@@ -157,7 +157,7 @@ export function sealNative(e) {
 // ---------------------------------------------------------------- yazma
 
 const states = new WeakMap();
-const stateOf = (w) => { let s = states.get(w); if (!s) { s = { names: new Set(), mlPend: [], stats: { native: 0, changed: 0, blocks: 0, inserted: 0 } }; states.set(w, s); } return s; };
+const stateOf = (w) => { let s = states.get(w); if (!s) { s = { names: new Set(), mlPend: [], ds: new Set(), stats: { native: 0, changed: 0, blocks: 0, inserted: 0 } }; states.set(w, s); } return s; };
 export const nativeStats = (w) => stateOf(w).stats;
 
 const FLIP = [-1, 0, 0, 1, 0, 0];
@@ -297,7 +297,7 @@ export function writeNativeRec(e, owner, w, resolve) {
     subs = mlineSubs(e, subs, sn, w, st, changed);
     if (!subs) return false;
   }
-  if (e.type !== 'MLINE') (w.dimKept ||= new WeakSet()).add(e);
+  if (e.type !== 'MLINE') { (w.dimKept ||= new WeakSet()).add(e); const n = first(subs, 3); if (n != null) st.ds.add(String(n)); }
   const a = w.out.a, start = a.length;
   w.common(e.type, e, owner, null);
   const put = (c, v) => {
@@ -443,7 +443,7 @@ export function nativeFinalize(w) {
   for (const s of nat?.ml || []) mlineStyleHandle(w, st, s);
   for (const [h, s] of st.mlPend) addToDict(w, 'ACAD_MLINESTYLE', s.name, 'MLINESTYLE', mlineStylePairs(s, { num: fnum, enc: w.enc }), h);
   st.mlPend = [];
-  if (nat?.ds) (w.last ||= []).push(() => mergeDimStyles(w, nat));
+  if (nat?.ds || st.ds.size) (w.last ||= []).push(() => { addMissingStyles(w, nat, st); if (nat?.ds) mergeDimStyles(w, nat); });
 }
 
 // ---------------------------------------------------------------- DIMSTYLE: VoltCAD'in yorumlamadığı değişkenler
@@ -453,6 +453,23 @@ const dsVal = (v) => { const s = String(v).trim(); return s !== '' && Number.isF
 const dsValues = (pairs) => { const o = {}; for (const [c, v] of pairs) if (OWN_DS.includes(c) && o[c] === undefined) o[c] = dsVal(v); return o; };
 /** Belgedeki stil kayıtlarının VoltCAD değerleri: {AD: {kod: değer}} — yüklemedeki hâl doc._nat.dsRec'te; fark = kullanıcı değiştirdi */
 export const dimStyleValues = (doc) => Object.fromEntries(dimStyleRecords(doc).map((r) => [up(r.name), dsValues(dimStylePairs(r, [[2, '']]))]));
+
+/** Yerel ölçülerin adını verdiği ama tabloda olmayan stiller (ör. yazıcının eski VOLTCAD_n kaydı): Standard kopyasıyla eklenir, değerler birleştirmede gelir */
+function addMissingStyles(w, nat, st) {
+  const { P } = w, { s, e } = w.tableRange('DIMSTYLE');
+  if (s < 0 || !st.ds.size) return;
+  const have = new Set();
+  let tpl = null;
+  for (let i = s + 1; i < e; i++) if (P[i][0] === 0 && P[i][1] === 'DIMSTYLE') { let j = i + 1; while (j < P.length && P[j][0] !== 0) j++; const r = P.slice(i, j), n = up(decU(first(r, 2))); have.add(n); if (!tpl || n === 'STANDARD') tpl = r; i = j - 1; }
+  const recs = [];
+  for (const n of st.ds) {
+    const k = up(decU(n));
+    if (!tpl || !k || have.has(k)) continue;
+    have.add(k);
+    recs.push(tpl.map(([c, v]) => [c, c === 105 ? w.H() : c === 2 ? w.enc(decU(n)) : v]));
+  }
+  if (recs.length) w.addRecords('DIMSTYLE', recs);
+}
 
 /** Dosyadaki DIMSTYLE kayıtlarının değişkenleri (tolerans, birim biçimi, ok blokları, yazı konumu …) geri konur; VoltCAD'de değiştirilen değişken kazanır */
 function mergeDimStyles(w, nat) {

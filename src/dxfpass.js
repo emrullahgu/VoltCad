@@ -180,7 +180,7 @@ export function scanDxfPass(text) {
       if (val(r, 67) != null && String(val(r, 67)).trim() === '1') info.ps = 1;
       if (xd.length) info.xd = xd;
       if (s.xdict) info.xdict = s.xdict;
-      if (raw) { info.raw = s.body; if (vx.length) info.vx = vx; } else if (nat) info.rec = s.body;
+      if (raw) { info.raw = s.body; if (vx.length) info.vx = vx; } else if (nat) { info.rec = s.body; if (vx.length && t !== 'DIMENSION' && isNativeDim(t)) info.vx = vx; } // (libredwg-web'in vermediği ölçünün UID'si)
       out.ents[s.handle] = info; any = true;
     }
     const follows = t === 'POLYLINE' || String(val(r, 66) ?? '').trim() === '1';

@@ -490,10 +490,12 @@ function patchCore(doc, P, ctx) {
     const taken = new Set([...(st?.byName.keys() || []), ...(ft?.byName.keys() || [])]);
     const same = (fi, si) => Object.values(DXF_CODES).every((c) => { const a = recVal(F, F.recs[fi], c), b = recVal(S, S.recs[si], c); return a === b || numEq(a ?? '', b ?? ''); });
     for (const [nu, fi] of ft?.byName || []) {
-      const si = /^VOLTCAD(_\d+)?$/.test(nu) ? st?.byName.get(nu) : null;
-      if (si == null || same(fi, si)) continue;
+      if (!st || !/^VOLTCAD(_\d+)?$/.test(nu)) continue;
+      const si = st.byName.get(nu);
+      if (si != null && same(fi, si)) continue;
       const eqv = [...st.byName].find(([k, i]) => /^VOLTCAD(_\d+)?$/.test(k) && same(fi, i)); // aynı değerli kaynak kaydı varsa o
       let nn = eqv && recVal(S, S.recs[eqv[1]], 2);
+      if (!nn && si == null) continue; // ad kaynakta boş: olduğu gibi eklenir
       if (!nn) { let n = 2; do nn = `VOLTCAD_${n++}`; while (taken.has(nn)); taken.add(nn); }
       dsNames.set(nu, nn);
     }
