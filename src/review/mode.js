@@ -341,6 +341,8 @@ export const REVIEW_DENY = Object.freeze([
   // laytools.js (Ü3.6): katman tablosu ve nesne katmanı değişir
   'laymcur', 'layiso', 'layuniso', 'layoff', 'layfrz', 'laylck', 'layulk', 'layon', 'laythw', 'laymch', 'laycur', 'laydel', 'layisopick', 'laycurpick',
   'laywalk', 'laywalkpick',
+  // vplayer.js (Ü2.10a): pencereye özgü katman ayarları
+  'vplayer',
   // xref.js
   // Ü5.3: Bloklar paleti (yerleştirme), araç paletinden tarama
   'blockspalette', 'palhatch',

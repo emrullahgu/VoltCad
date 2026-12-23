@@ -5,7 +5,7 @@
 //    sözlükleri ve XDATA. Tahmin, src/dxf2004.js + src/dxfpass.js yazım kurallarının aynısıdır (testlerle eşlenir).
 import { tess, I } from './geometry.js';
 import { registry as EXT } from './ext-api.js';
-import { passOptions, rawHasData, passUnmodified, satBody } from './dxfpass.js';
+import { passOptions, rawHasData, passUnmodified, dynInsertKept, satBody } from './dxfpass.js';
 import { imageWritable, invertedLoss } from './raster/dxfimage.js'; // Ü2.4
 import { customInfo } from './proxy/custom.js';
 import { proxyEntities } from './proxy/display.js';
@@ -63,19 +63,31 @@ export function openReport(doc) {
   return { total, items };
 }
 
+/** u2-10a: src/dxf/x2write.js x2Full kurallarıyla aynı: dinamik blok verisi yama yolunda ve DXF kaynağında korunur; DWG'den okunamaz, R2000'e yazılamaz */
+function dynLoss(doc, { pass, dwg, patch }) {
+  const x = doc?._x2, z = { dyn: 0, dynInst: 0, tblLost: 0 };
+  if (!x || patch) return z;
+  const lost = !pass || dwg || x.dwg;
+  if (lost) { z.dyn = x.dyn?.length || (x.dynObjs > 0 ? 1 : 0); z.dynInst = z.dyn ? Object.keys(x.eff || {}).length : 0; }
+  z.tblLost = x.dwgLost || 0;
+  return z;
+}
+
 /**
  * Kayıt raporu (DXF 2004): {kept, converted, lost: {tür: adet}, xdict, xdata, nod}.
  * pass: DXFPASS (bilinmeyen veri yazılsın mı). mleaderNative: MLEADERDXF = 1.
+ * dwg: DWG R2000 dönüştürmesi; patch: kaynak yaması. dyn: hareketli verisi yazılamayan dinamik blok sayısı, dynInst: bağlı örnekler,
+ * tblLost: DWG'den okunamadığı için yazılamayan katman / blok / pafta eklenti verisi (sözlük girdisi ya da XDATA).
  * keep: kaynak yamasında aynen yazılacak nesneler (Set; src/dxf/patchwriter.js patchUnchanged) — korunmuş sayılır.
  */
-export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = true, keep = null, proxyBlock = false } = {}) {
-  const r = { kept: {}, converted: {}, lost: {}, xdict: 0, xdata: 0, nod: 0 };
+export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = true, keep = null, proxyBlock = false, dwg = false, patch = false } = {}) {
+  const r = { kept: {}, converted: {}, lost: {}, xdict: 0, xdata: 0, nod: 0, ...dynLoss(doc, { pass, dwg, patch }) };
   for (const e of allEntities(doc)) {
     const t = e.type, p = e._pass;
     if (!t || t === 'VIEWPORT' || e._src) continue; // altlık resim .vcad ile saklanır (DXF'e gömülemez — ayrı uyarı)
     if (keep?.has(e)) { if (!SAME.has(t)) bump(r.kept, t); continue; } // u2-3-dxf-yama: değişmeyen nesne kaynaktan aynen yazılır
     if (p && typeof p === 'object') {
-      if (p.objs && (!pass || !passUnmodified(e) || (e._xf && (p.raw || p.sat)))) r.xdict++;
+      if (p.objs && (!pass || (!passUnmodified(e) && !dynInsertKept(e)) || (e._xf && (p.raw || p.sat)))) r.xdict++;
       if (p.xd?.length && !pass) r.xdata++;
     }
     if (isOle(e)) { (p?.raw ? pass && hasRaw(e) : oleHasData(e)) ? bump(r.kept, t) : bump(r.lost, t); continue; } // ham: dxfpass, değilse DWG verisi
@@ -109,5 +121,5 @@ export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = tr
 const sum = (o) => Object.values(o || {}).reduce((a, b) => a + b, 0);
 /** Raporda kullanıcıya gösterilecek bir şey var mı */
 export const openHasIssues = (r) => r?.total > 0;
-export const saveHasIssues = (r) => !!r && (sum(r.lost) + sum(r.converted) + r.xdict + r.xdata) > 0;
+export const saveHasIssues = (r) => !!r && (sum(r.lost) + sum(r.converted) + r.xdict + r.xdata + (r.dyn || 0) + (r.tblLost || 0)) > 0;
 export const totalOf = sum;

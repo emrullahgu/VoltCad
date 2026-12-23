@@ -1,0 +1,63 @@
+{
+  "{n} dinamik bloğun parametreleri yazılamadı (blok statik kalır)": {
+    "one": "the parameters of {n} dynamic block could not be written (the block becomes static)",
+    "other": "the parameters of {n} dynamic blocks could not be written (the blocks become static)"
+  },
+  "{n} katman, blok ya da pafta eklenti verisi yazılamadı": {
+    "one": "{n} application data item on a layer, block or layout could not be written",
+    "other": "{n} application data items on layers, blocks or layouts could not be written"
+  },
+  "{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD'de statik olur. Dinamik blokları korumak için çizimi AutoCAD'de DXF olarak kaydedip VoltCad'de o DXF ile çalışın.": {
+    "one": "The parameters and actions of {n} dynamic block cannot be written: the block looks the same but becomes static in AutoCAD. To keep dynamic blocks, save the drawing as DXF in AutoCAD and work on that DXF in VoltCad.",
+    "other": "The parameters and actions of {n} dynamic blocks cannot be written: the blocks look the same but become static in AutoCAD. To keep dynamic blocks, save the drawing as DXF in AutoCAD and work on that DXF in VoltCad."
+  },
+  "{n} katman, blok ya da pafta eklenti verisi DWG'den okunamadığı için yazılamaz.": {
+    "one": "{n} application data item on a layer, block or layout cannot be written because it could not be read from the DWG.",
+    "other": "{n} application data items on layers, blocks or layouts cannot be written because they could not be read from the DWG."
+  },
+  "renk {c}": "color {c}",
+  "çizgi tipi {c}": "linetype {c}",
+  "kalınlık {c}": "lineweight {c}",
+  "saydamlık %{c}": "transparency {c}%",
+  "Pencere {n}: donuk {list}; geçersiz kılınan {list2}": "Viewport {n}: frozen {list}; overridden {list2}",
+  "Pencerede dondur": "Freeze in viewport",
+  "Pencerede çöz": "Thaw in viewport",
+  "Pencere görünürlüğünü sıfırla": "Reset viewport visibility",
+  "Pencere geçersiz kılmalarını kaldır": "Remove viewport overrides",
+  "Pencere katman özelliği": "Viewport layer property",
+  "{n} pencere katmanı değişti": { "one": "{n} viewport layer changed", "other": "{n} viewport layers changed" },
+  "Pencereye tıklayın": "Click a viewport",
+  "Renk (ACI 1–255 ya da #rrggbb; . = katmanın rengi)": "Color (ACI 1–255 or #rrggbb; . = layer color)",
+  "Çizgi tipi adı (. = katmanınki)": "Linetype name (. = layer linetype)",
+  "Kalınlık, mm (. = katmanınki)": "Lineweight, mm (. = layer lineweight)",
+  "Saydamlık, % 0–90 (. = katmanınki)": "Transparency, % 0–90 (. = layer transparency)",
+  "Çizgi tipi çizimde yok: {c}": "Linetype is not in the drawing: {c}",
+  "Geçersiz kalınlık: {c}": "Invalid lineweight: {c}",
+  "Saydamlık 0–90 arasında olmalı": "Transparency must be between 0 and 90",
+  "Katman adları (virgülle, * ? kullanılabilir)": "Layer names (comma-separated; * ? allowed)",
+  "Bu paftada pencere yok.": "This layout has no viewports.",
+  "Yeni pencerelerde donuk katmanların adları": "Names of new layers frozen in all viewports",
+  "Geçersiz katman adı: {c}": "Invalid layer name: {c}",
+  "Bu adlarda katman zaten var.": "Layers with these names already exist.",
+  "Pencerelerde donuk yeni katman": "New layer frozen in viewports",
+  "{n} katman eklendi; bütün pencerelerde donuk": { "one": "{n} layer added; frozen in all viewports", "other": "{n} layers added; frozen in all viewports" },
+  "Varsayılanı değişecek katmanlar": "Layers whose default will change",
+  "Yeni pencerelerde": "In new viewports",
+  "Yeni pencere varsayılanı": "New viewport default",
+  "{n} katmanın yeni pencere varsayılanı değişti": { "one": "New viewport default changed for {n} layer", "other": "New viewport default changed for {n} layers" },
+  "Pencere katmanları paftada değişir: önce bir pafta sekmesine geçin.": "Viewport layers are changed in a layout: switch to a layout tab first.",
+  "Pencere katmanları — VPLAYER": "Viewport layers — VPLAYER",
+  "{layout} — pencere {n}": "{layout} — viewport {n}",
+  "Bu pencerede dondur": "Freeze in this viewport",
+  "Pencere rengi": "Viewport color",
+  "Pencere çizgi tipi": "Viewport linetype",
+  "Pencere kalınlığı (mm)": "Viewport lineweight (mm)",
+  "Pencere saydamlığı (%)": "Viewport transparency (%)",
+  "Yeni pencerelerde dondur": "Freeze in new viewports",
+  "Kalınlık (mm)": "Lineweight (mm)",
+  "Saydamlık %": "Transparency %",
+  "Yeni pencerede donuk": "Frozen in new viewports",
+  "{n} katman daha var; aramayla daraltın": { "one": "{n} more layer; narrow the list with search", "other": "{n} more layers; narrow the list with search" },
+  "Pencere katmanları": "Viewport layers",
+  "Evet ({name})": "Yes ({name})"
+}

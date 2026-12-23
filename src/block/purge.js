@@ -10,6 +10,7 @@ import { getDimStyleTable } from '../standards.js';
 import { blockUsage } from './core.js';
 import { commitAcross } from '../multicommit.js';
 import { t, N_ } from '../i18n.js';
+import { renameVpLayer, vpLayerSnapshot, restoreVpLayers } from '../vplayers.js'; // u2-10a
 
 export const PURGE_KINDS = [
   { key: 'blocks', label: N_('Bloklar') },
@@ -28,7 +29,7 @@ export function dimStyleNames(doc) {
 /** purgeScan + korunacak bloklar (ör. BEDIT'te açık blok): eklemesi varmış gibi, içindekilerle birlikte kullanılmış sayılır */
 function scan(doc, o) {
   const keep = (o.keepBlocks || []).filter((n) => doc.blocks.has(n));
-  const M = keep.length ? { items: doc.items, blocks: doc.blocks, layers: doc.layers, ltypes: doc.ltypes, textStyles: doc.textStyles,
+  const M = keep.length ? { _x2: doc._x2, items: doc.items, blocks: doc.blocks, layers: doc.layers, ltypes: doc.ltypes, textStyles: doc.textStyles,
     layouts: [...(doc.layouts || []), { entities: keep.map((name) => ({ type: 'INSERT', layer: '0', name })) }] } : doc;
   return purgeScan(M, { keepLayers: o.currentLayer ? [o.currentLayer] : [], keepStyles: dimStyleNames(doc) });
 }
@@ -115,8 +116,10 @@ export function purgeApply(doc, sel, o = {}) {
     after[key] = [...map].filter(([n]) => !drop.has(n));
   }
   const setSide = (src) => { for (const k of Object.keys(src)) { const map = doc[MAP_OF[k]]; map.clear(); for (const [n, x] of src[k]) map.set(n, x); } };
-  setSide(after);
-  commitAcross(o.lead || doc, g.per, label, { undo: () => { setSide(before); o.onRestore?.('undo'); }, redo: () => { setSide(after); o.onRestore?.('redo'); } });
+  // u2-10a: silinen katmanın pencere ayarları da gider
+  const vpWas = v.layers.length ? vpLayerSnapshot(doc) : null, dropVp = () => { for (const n of v.layers) renameVpLayer(doc, n, null); };
+  setSide(after); dropVp();
+  commitAcross(o.lead || doc, g.per, label, { undo: () => { setSide(before); if (vpWas) restoreVpLayers(vpWas); o.onRestore?.('undo'); }, redo: () => { setSide(after); dropVp(); o.onRestore?.('redo'); } });
   doc.dirty = true;
   return { counts, geometry };
 }

@@ -30,6 +30,10 @@ import { docPageSetups, normalizePageSetup, PS_FLAGS } from '../plot/pagesetup.j
 import { unitToMeter } from '../calc.js';
 import { invertedClip } from '../raster/dxfimage.js'; // Ü2.4
 import { RASTER_OBJ, patchRasterObj, linkImageReactors, relinkImages, defInUse } from '../raster/dxfpatch.js'; // Ü2.4
+import { x2State, x2Diff, entKey } from './x2model.js'; // u2-10a
+import { x2Patch } from './x2write.js'; // u2-10a
+import { isDynParam } from './x2prune.js'; // u2-10a
+import { vpLtypes } from '../vplayers.js'; // u2-10a
 import { DXF_CODES, STANDARD, defaultStyle, normalizeStyle } from '../dimstyle.js';
 
 export const patchOptions = { enabled: true };
@@ -62,7 +66,7 @@ export function stateKeys(doc) {
   return m;
 }
 
-const layerState = (L) => ({ name: L.name, tr: Number(L.transparency) || 0, plot: L.plot !== false, color: L.color, aci: layerAci(L), off: !!L.off, frozen: !!L.frozen, locked: !!L.locked, lt: L.lt || '', lw: L.lw ?? null });
+const layerState = (L) => ({ name: L.name, tr: Number(L.transparency) || 0, plot: L.plot !== false, color: L.color, aci: layerAci(L), off: !!L.off, frozen: !!L.frozen, vpn: !!L.vpFrozenNew, locked: !!L.locked, lt: L.lt || '', lw: L.lw ?? null });
 const layoutSig = (doc) => (doc?.layouts || []).map((l) => up(l.name)).join('\u0000');
 /** Blok başlığı: taban noktası ve eklenti başlığı (dış referans bayrakları + yolu) */
 function blockInfo(doc, b, name) {
@@ -109,7 +113,7 @@ export function takeSnapshot(doc) {
   if (doc?.layerStates instanceof Map) for (const [k, s] of doc.layerStates) lstates.set(k, contentHash(s));
   const groups = new Map();
   if (doc?.groups instanceof Map) for (const [k, g] of doc.groups) groups.set(up(k), { name: g.name, desc: g.desc || '', selectable: g.selectable !== false, unnamed: !!g.unnamed, ids: [...(g.ids || [])] });
-  return { dims: dimState(doc), pages: pageState(doc), unitMm: unitToMeter(doc?.units) * 1000, ents, blocks, layers, luid, styles, ltypes, lstates, groups, own: ownNod(doc), layouts: layoutSig(doc), hdr: { units: doc?.units, ltscale: doc?.ltscale, psltscale: doc?.psltscale } };
+  return { x2: x2State(doc), dims: dimState(doc), pages: pageState(doc), unitMm: unitToMeter(doc?.units) * 1000, ents, blocks, layers, luid, styles, ltypes, lstates, groups, own: ownNod(doc), layouts: layoutSig(doc), hdr: { units: doc?.units, ltscale: doc?.ltscale, psltscale: doc?.psltscale } };
 }
 
 /** Bu yazımda yama yolu denenecek mi */
@@ -942,6 +946,7 @@ function patchCore(doc, P, ctx) {
     }
   };
   for (const lt of ltNeed) nameRef('LTYPE', lt || 'CONTINUOUS'); // katmana kaynakta olmayan çizgi tipi verildi → LTYPE kaydı eklenir
+  for (const lt of vpLtypes(doc)) nameRef('LTYPE', lt); // u2-10a: pencere geçersiz kılmasının çizgi tipi
   for (const a of appNeed) nameRef('APPID', a);
   closure();
   const modified = () => stats.changed + stats.added + stats.deleted + stats.layersPatched + stats.layersAdded + stats.layersDropped + stats.blocksDropped + stats.objReplaced
@@ -1256,6 +1261,21 @@ function patchCore(doc, P, ctx) {
     if (trp != null) { emitFresh(tableReplPairs(i, trp)); continue; }
     emitSrcRec(i);
   }
+  // u2-10a: değişen / yeni pafta pencereleri, pencere katman geçersiz kılmaları, çizim sırası; silinen tutamaçların kalıntıları
+  const x2d = x2Diff(doc, snap.x2);
+  const x2Refs = () => S.recs.some((r) => { // silinen nesneye sıra tablosu, pencere ya da dinamik blok nesnesi başvuruyor mu (yoksa çıktı yeniden ayrıştırılmaz)
+    if (!r.h || deleted.has(r.h) || !(r.type === 'SORTENTSTABLE' || r.type === 'VIEWPORT' || isDynParam(r.type))) return false;
+    for (let k = r.s + 1; k < r.e; k++) if (isPointerCode(S.code[k]) && deleted.has(normH(S.vl[k]))) return true;
+    return false;
+  });
+  if (x2d || (deleted.size && x2Refs())) {
+    const entH = new Map();
+    for (const g of markOrder) entH.set(entKey(g.m.e), g.recs.map((i) => M.get(F.recs[i].h)).filter(Boolean));
+    const live = new Set([...deleted].filter((h) => ![...M.values()].includes(h)));
+    const r = x2Patch(out, doc, x2d, { alloc, entH, gone: live, acadver: S.acadver, esc: S.acadver < 'AC1021' ? asciiEscape : (s) => s });
+    out.length = 0; for (const l of r.lines) out.push(l);
+    stats.x2 = r.stats; stats.vpChanged = r.stats.vpFailed;
+  }
   // $HANDSEED: korunan ve yeni tutamaçların üstünde
   let maxOut = 0;
   for (const h of usedOut) { const v = parseInt(h, 16); if (v > maxOut && v < 2 ** 52) maxOut = v; }
@@ -1308,8 +1328,8 @@ function patchLayer(S, si, was, now, pe) {
   // dış referans katmanı (REF|KATMAN) bağlanınca (REF$0$KATMAN) bağımlılık bayrakları (16 + 32) kalkar
   const unDep = was.name.includes('|') && !now.name.includes('|') ? 48 : 0;
   const k70 = find(70), k62 = find(62), k420 = find(420), k6 = find(6), k370 = find(370);
-  if (was.frozen !== now.frozen || was.locked !== now.locked || unDep) {
-    if (k70 >= 0) { const old = parseInt(S.vl[k70], 10) || 0; set(k70, String((old & ~(5 | unDep)) | (now.frozen ? 1 : 0) | (now.locked ? 4 : 0))); }
+  if (was.frozen !== now.frozen || was.locked !== now.locked || was.vpn !== now.vpn || unDep) {
+    if (k70 >= 0) { const old = parseInt(S.vl[k70], 10) || 0; set(k70, String((old & ~(5 | (was.vpn !== now.vpn ? 2 : 0) | unDep)) | (now.frozen ? 1 : 0) | (was.vpn !== now.vpn && now.vpn ? 2 : 0) | (now.locked ? 4 : 0))); }
   }
   const colorChanged = was.color !== now.color || was.aci !== now.aci; // aci: aynı renkli ikiz indeks (1 → 10) de değişikliktir
   if (colorChanged || was.off !== now.off) {
@@ -1396,7 +1416,7 @@ function buildRefs(S) {
       else if (c === 7 && (isHdr || TEXT_TYPES.test(r.type))) add(name, 'STYLE|' + up(S.vl[k]), i);
       else if (c === 3 && DIM_REF_TYPES.test(r.type)) add(name, 'DIMSTYLE|' + up(S.vl[k]), i);
       else if (c === 2 && (r.type === 'INSERT' || r.type === 'DIMENSION')) add(name, 'BLOCK|' + up(S.vl[k]), i);
-      else if (!isHdr && c !== 330 && !(c === 341 && r.type === 'VIEWPORT') && isPointerCode(c)) { const v = normH(S.vl[k]); if (v && v !== r.h) add(h, v, i); }
+      else if (!isHdr && c !== 330 && !((c === 341 || c === 331) && r.type === 'VIEWPORT') && isPointerCode(c)) { const v = normH(S.vl[k]); if (v && v !== r.h) add(h, v, i); }
     }
   }
   return { name, h };

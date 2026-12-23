@@ -1,5 +1,6 @@
 // Ölçekli vektörel PDF çıktı (plot). Harici kütüphane kullanmaz.
 // Yazı tipi: PDF standart Helvetica + Türkçe glifler için /Differences (cp1254 konumları).
+import { withVpLayers } from './vplayers.js'; // u2-10a
 import { displayColor, hexToRgb } from './colors.js';
 import { textWidth } from './geometry.js';
 import { unitToMeter } from './calc.js';
@@ -355,7 +356,8 @@ async function pageContent(doc, o) {
     const px0 = Xp(c.x - vp.width / 2), py0 = Yp(c.y - vp.height / 2), px1 = Xp(c.x + vp.width / 2), py1 = Yp(c.y + vp.height / 2);
     ops.push(`q ${n(px0)} ${n(py0)} ${n(px1 - px0)} ${n(py1 - py0)} re W n`);
     curStroke = ''; curFill = ''; curW = -1; curDash = ''; curCap = null; curJoin = null;
-    drawDoc(o.layout.modelDoc, annoViewOf(o.layout.modelDoc, { vpN: viewportN(vp, unitMmOf(o.layout.modelDoc) / (o.unitMm > 0 ? o.unitMm : 1)) }));
+    // u2-10a: pencerede donuk / geçersiz kılınan katmanlar (katman rengi ve kalınlığı doc'tan da okunur: ikisi birlikte)
+    withVpLayers(o.layout.modelDoc, vp, () => withVpLayers(doc === o.layout.modelDoc ? null : doc, vp, () => drawDoc(o.layout.modelDoc, annoViewOf(o.layout.modelDoc, { vpN: viewportN(vp, unitMmOf(o.layout.modelDoc) / (o.unitMm > 0 ? o.unitMm : 1)) }))));
     closeOc();
     ops.push('Q');
     curStroke = ''; curFill = ''; curW = -1; curDash = ''; curCap = null; curJoin = null; curAlpha = -1;

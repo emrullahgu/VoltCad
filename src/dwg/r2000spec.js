@@ -89,6 +89,8 @@ export const CLASS_DEFS = {
   IMAGEDEF_REACTOR: { cpp: 'AcDbRasterImageDefReactor', app: 'ISM', entity: false },
   RASTERVARIABLES: { cpp: 'AcDbRasterVariables', app: 'ISM', entity: false },
   WIPEOUTVARIABLES: { cpp: 'AcDbWipeoutVariables', app: 'WipeOut', entity: false },
+  PLOTSETTINGS: { cpp: 'AcDbPlotSettings', entity: false },
+  SORTENTSTABLE: { cpp: 'AcDbSortentsTable', entity: false },
 };
 
 // ---------------------------------------------------------------- ortak bölümler
@@ -446,14 +448,21 @@ obj(T.XRECORD, (io, o) => {
   objectHandles(io, o);
   if (io.dec) { o.objids = []; while (io.hr.pos < (o._hEnd ?? 0) - 8) { try { o.objids.push(io.hr.H().value); } catch { break; } } } else for (const h of o.objids || []) io.hw.H(5, h);
 });
-obj('LAYOUT', (io, o) => {
-  // PLOTSETTINGS
+const plotData = (io, o) => {
   io.TV(o, 'pageName'); io.TV(o, 'printer'); io.BS(o, 'plotFlags');
   io.BD(o, 'mLeft'); io.BD(o, 'mBottom'); io.BD(o, 'mRight'); io.BD(o, 'mTop'); io.BD(o, 'paperW'); io.BD(o, 'paperH');
   io.TV(o, 'paperSize'); io.P2BD(o, 'plotOrigin'); io.BS(o, 'paperUnits'); io.BS(o, 'plotRotation'); io.BS(o, 'plotType');
   io.P2BD(o, 'winMin'); io.P2BD(o, 'winMax'); io.TV(o, 'plotView'); io.BD(o, 'realUnits'); io.BD(o, 'drawUnits');
   io.TV(o, 'styleSheet'); io.BS(o, 'scaleType'); io.BD(o, 'scaleFactor'); io.P2BD(o, 'paperImageOrigin');
-  // LAYOUT
+};
+obj('PLOTSETTINGS', plotData);
+// SORTENTSTABLE: sıra tutamaçları ana bit akışındadır (kod 0), nesneler tutamaç akışında (ODA Open Design Specification)
+obj('SORTENTSTABLE', (io, o) => {
+  io.BL(o, 'num');
+  if (io.dec) { o.sorts = []; for (let i = 0; i < o.num; i++) o.sorts.push({ h: io.r.H().value }); } else for (const s of o.sorts) io.w.H(0, s.h);
+}, (io, o) => { objectHandles(io, o); io.H(4, o, 'blockOwner'); if (io.dec) o.ents = Array.from({ length: Math.min(o.num, o.sorts.length) }, () => ({})); for (const e of o.ents) io.H(4, e, 'h'); });
+obj('LAYOUT', (io, o) => {
+  plotData(io, o);
   io.TV(o, 'name'); io.BS(o, 'tab'); io.BS(o, 'flags'); io.P3BD(o, 'ucsOrigin'); io.P2RD(o, 'limMin'); io.P2RD(o, 'limMax');
   io.P3BD(o, 'insBase'); io.P3BD(o, 'ucsX'); io.P3BD(o, 'ucsY'); io.BD(o, 'elevation'); io.BS(o, 'orthoType');
   io.P3BD(o, 'extMin'); io.P3BD(o, 'extMax');

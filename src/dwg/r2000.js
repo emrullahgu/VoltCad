@@ -103,7 +103,7 @@ export function lwIndex(v) {
 /** Desteklenen DXF varlık türleri (diğerleri raporda "atlandı") */
 export const SUPPORTED_ENTITIES = ['LINE', 'CIRCLE', 'ARC', 'POINT', 'ELLIPSE', 'SPLINE', 'LWPOLYLINE', 'POLYLINE', 'TEXT', 'MTEXT', 'ATTDEF', 'INSERT',
   'SOLID', 'TRACE', '3DFACE', 'HATCH', 'XLINE', 'RAY', 'LEADER', 'DIMENSION', 'VIEWPORT', 'IMAGE', 'WIPEOUT'];
-export const SUPPORTED_OBJECTS = ['DICTIONARY', 'ACDBDICTIONARYWDFLT', 'ACDBPLACEHOLDER', 'LAYOUT', 'DICTIONARYVAR', 'XRECORD',
+export const SUPPORTED_OBJECTS = ['DICTIONARY', 'ACDBDICTIONARYWDFLT', 'ACDBPLACEHOLDER', 'LAYOUT', 'DICTIONARYVAR', 'XRECORD', 'PLOTSETTINGS', 'SORTENTSTABLE',
   'IMAGEDEF', 'IMAGEDEF_REACTOR', 'RASTERVARIABLES', 'WIPEOUTVARIABLES']; // Ü2.4
 
 const up = (s) => String(s ?? '').trim().toUpperCase();
@@ -341,7 +341,7 @@ class Ctx {
       for (let i = 0; i < items.length; i++) {
         const [c, v] = items[i];
         if (c === 1000) { const b = encodeTv(v).slice(0, 255); d.push(0, b.length, this.codepage & 0xFF, this.codepage >> 8, ...b); } else if (c === 1002) d.push(2, String(v).trim() === '}' ? 1 : 0);
-        else if (c === 1003) { this.note(N_('XDATA 1003 (katman başvurusu) R2000\'e yazılmadı')); } else if (c === 1004) { const hx = String(v).trim(); const b = []; for (let k = 0; k + 1 < hx.length && b.length < 255; k += 2) b.push(parseInt(hx.slice(k, k + 2), 16) & 0xFF); d.push(4, b.length, ...b); } else if (c === 1005) { let h = this.ref(v) || this.hexNum(v); d.push(5); for (let k = 0; k < 8; k++) { d.push(h % 256); h = Math.floor(h / 256); } }
+        else if (c === 1003) { this.note(N_('XDATA 1003 (katman başvurusu) R2000\'e yazılmadı')); } else if (c === 1004) { const hx = String(v).trim(); const b = []; for (let k = 0; k + 1 < hx.length && b.length < 255; k += 2) b.push(parseInt(hx.slice(k, k + 2), 16) & 0xFF); d.push(4, b.length, ...b); } else if (c === 1005) { let h = this.ref(v) || this.hexNum(v); d.push(5); const q = []; for (let k = 0; k < 8; k++) { q.unshift(h % 256); h = Math.floor(h / 256); } d.push(...q); /* yüksek bayt önce (örnek AutoCAD dosyasındaki dizilim) */ }
         else if (c >= 1010 && c <= 1013) { const y = items[i + 1]?.[0] === c + 10 ? items[++i][1] : 0; const z = items[i + 1]?.[0] === c + 20 ? items[++i][1] : 0; d.push(c - 1000); rd(v); rd(y); rd(z); }
         else if (c >= 1040 && c <= 1042) { d.push(c - 1000); rd(v); } else if (c === 1070) { const n = Number(v) | 0; d.push(70, n & 0xFF, (n >> 8) & 0xFF); } else if (c === 1071) { const n = Number(v) | 0; d.push(71, n & 0xFF, (n >> 8) & 0xFF, (n >> 16) & 0xFF, (n >>> 24) & 0xFF); }
       }
@@ -697,7 +697,13 @@ class Ctx {
           Object.assign(o, { numBytes: data.length, data, cloning: r.i(280, 1), objids });
           this.add('XRECORD', r._h, o); break;
         }
-        case 'LAYOUT': {
+        case 'SORTENTSTABLE': { // u2-10a: çizim sırası
+          const b = r.after('AcDbSortentsTable'); const sorts = [], ents = []; let e = 0;
+          for (const [c, v] of b.pairs) { if (c === 331) e = isLive(v); else if (c === 5 && e) { const h = this.ref(v) || this.hexNum(v); if (h) { ents.push({ h: e }); sorts.push({ h }); } e = 0; } }
+          Object.assign(o, { num: ents.length, sorts, ents, blockOwner: this.ref(b.s(330)) });
+          this.add('SORTENTSTABLE', r._h, o); break;
+        }
+        case 'LAYOUT': case 'PLOTSETTINGS': {
           const p = r.after('AcDbPlotSettings'); const l = r.after('AcDbLayout');
           Object.assign(o, {
             pageName: p.s(1, ''), printer: p.s(2, ''), plotFlags: p.i(70), mLeft: p.n(40), mBottom: p.n(41), mRight: p.n(42), mTop: p.n(43), paperW: p.n(44), paperH: p.n(45),
@@ -709,7 +715,7 @@ class Ctx {
             extMin: l.pt(14), extMax: l.pt(15),
             blockRecord: this.ref(l.s(330)), viewport: 0, baseUcs: 0, namedUcs: 0,
           });
-          this.add('LAYOUT', r._h, o); break;
+          this.add(r.type, r._h, o); break;
         }
         default: break;
       }
@@ -897,6 +903,9 @@ export function objectMap(locs) {
   const n = parts.reduce((s, p) => s + p.length, 0); const out = new Uint8Array(n); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; }
   return out;
 }
+
+/** XRECORD kaydının DWG veri baytları (src/dwg/forkfix.js; tutamaçlar DXF'tekilerle aynı) */
+export const encodeXrecord = (rec, codepage = 30) => Ctx.prototype.xrecordData.call({ ref: (v) => parseInt(v, 16) || 0, codepage }, rec).data;
 
 /** XRECORD / XDATA grup kodunun değer türü (DXF grup kodu aralıkları, DXF Başvurusu "Group code value types") */
 export function valueType(c) {
