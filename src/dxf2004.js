@@ -783,7 +783,7 @@ export function writeDxf2004(doc, opts = {}) {
   if (marks) { const txt = patchDxf(doc, P, { marks, docBlocks: new Set(used) }); if (txt != null) return txt; }
   // u2-10a: pencere katmanları, çizim sırası, uzantı sözlükleri ve dinamik blok verisi (kayıt düzeyinde; yeni tutamaçlar → tohum yenilenir)
   x2Full({ doc, P, H, vpH, order: drawOrder, em: x2Emitter(extW), dwg: dwgTarget(opts) });
-  P[find((p) => p[0] === 9 && p[1] === '$HANDSEED') + 1][1] = (seed + 1).toString(16).toUpperCase();
+  P[find((p) => p[0] === 9 && p[1] === '$HANDSEED') + 1][1] = (Math.max(seed, HP.top()) + 1).toString(16).toUpperCase();
   return P.map(([c, v]) => `${String(c).padStart(3, ' ')}\r\n${v}`).join('\r\n') + '\r\n';
 }
 
