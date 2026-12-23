@@ -322,7 +322,7 @@ export function layerClTool(ed) {
     const text = [t('Geçerli katman: "{name}"', { name: ed.currentLayer }), '', ...rows].join('\n');
     if (ed.app?.showText) ed.app.showText(t('Katman listesi'), text); else msg(rows.join(' | '));
   };
-  const renameLayer = (old, nn) => { if (rename(old, nn)) refresh(); }; // Ü5.3: paletle ortak (bloklar ve açılmamış paftalar dahil)
+  const renameLayer = (old, nn) => { if (rename(old, nn, ed)) refresh(); }; // Ü5.3: paletle ortak (bloklar ve açılmamış paftalar dahil)
   z = promptTool(ed, { start(tool) { z = tool; main(); } });
   return z;
 }

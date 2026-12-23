@@ -1,5 +1,6 @@
 // Ü5.3 — İçerik ızgarası (Bloklar ve Tasarım Merkezi paletleri): sanal liste + tembel önizleme + klavye + seçim + sürükleme.
 // Öğe: {key, name, sub?, title?, star?, preview?: () => svg metni}. DOM üretir, veriyi bilmez.
+import { isMod, isModClick } from '../platform.js';
 import { createVirtList, createLazyQueue, moveIndex, pickKeys } from './virtlist.js';
 
 export const VIEWS = Object.freeze({ large: { tileW: 108, rowH: 112, size: 72 }, small: { tileW: 74, rowH: 78, size: 44 }, list: { rowH: 28, size: 22 } });
@@ -57,7 +58,7 @@ export function createContentGrid(h, o) {
   const selected = () => items.filter((x) => sel.has(x.key));
   const targets = (it) => (o.multi && sel.has(it.key) ? selected() : [it]);
   function paint() { vl.each((n, i) => { const k = items[i]?.key; n.classList.toggle('sel', sel.has(k)); n.classList.toggle('focus', k === focus); n.setAttribute('aria-selected', String(sel.has(k))); }); }
-  function pick(it, e = {}) { ({ sel, anchor } = pickKeys(keys(), sel, anchor, it.key, o.multi ? { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey } : {})); focus = it.key; paint(); o.onSelect?.(selected()); }
+  function pick(it, e = {}) { ({ sel, anchor } = pickKeys(keys(), sel, anchor, it.key, o.multi ? { ctrl: isModClick(e), shift: e.shiftKey } : {})); focus = it.key; paint(); o.onSelect?.(selected()); }
   function tile(i) {
     const it = items[i], p = h('div', { class: 'cg-p' });
     if (it.preview) { const c = done.get(it.key); if (c != null) p.innerHTML = c; else lazy.push(p, (box) => { const s = it.preview() || ''; done.set(it.key, s); box.innerHTML = s; }); }
@@ -78,8 +79,8 @@ export function createContentGrid(h, o) {
     if (e.target !== el) return;
     const stop = () => { e.preventDefault(); e.stopPropagation(); };
     const i = items.findIndex((x) => x.key === focus), it = items[i];
-    if (o.multi && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { stop(); sel = new Set(keys()); paint(); o.onSelect?.(selected()); return; }
-    const to = e.ctrlKey || e.metaKey || e.altKey ? null : moveIndex(e.key, i, { count: items.length, cols: vl.cols, page: vl.page() });
+    if (o.multi && isMod(e) && e.key.toLowerCase() === 'a') { stop(); sel = new Set(keys()); paint(); o.onSelect?.(selected()); return; }
+    const to = isMod(e) || e.altKey ? null : moveIndex(e.key, i, { count: items.length, cols: vl.cols, page: vl.page() });
     if (to != null) { stop(); vl.scrollTo(to); pick(items[to], { shiftKey: e.shiftKey }); return; }
     if (it && e.key === 'Enter') { stop(); o.onActivate(it); return; }
     if (it && (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))) { stop(); const r = (vl.row(i) || el).getBoundingClientRect(); o.onMenu?.(targets(it), r.left + 20, r.bottom - 10, true); return; }
