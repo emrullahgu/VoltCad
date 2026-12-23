@@ -34,7 +34,7 @@ export const OPTION_TABS = [
   ] },
   { id: 'save', label: t('Aç ve kaydet'), groups: [
     [t('Dosya güvenliği'), [num('SAVETIME', t('Otomatik kayıt aralığı (dakika; 0: kapalı)'), { local: true }), chk('ISAVEBAK', t('Her kayıtta yedek (.bak) oluştur'), { local: true }), chk('LOGFILEMODE', t('Komut geçmişini günlük dosyasına yaz'), { local: true }), link(t('Çizim Kurtarma Yöneticisi…'), 'DRAWINGRECOVERY')]],
-    [t('DWG kaydı'), [chk('DWGINPLACE', t('DWG çizimi özgün sürümüyle yerinde kaydet')), chk('DWGCTRLS', t('Ctrl+S özgün DWG dosyasına kaydetsin'))]],
+    [t('DWG kaydı'), [chk('DWGINPLACE', t('DWG çizimi özgün sürümüyle yerinde kaydet'), { local: true }), chk('DWGCTRLS', t('Ctrl+S özgün DWG dosyasına kaydetsin'), { local: true })]],
     [t('Dış referanslar'), [sel('XREFTYPE', t('Yeni referans türü'), [[0, t('Ekli')], [1, t('Bindirme')]]), chk('VISRETAIN', t('Referans katman değişikliklerini koru'))]],
     [t('Dosya açma'), [chk('PROXYNOTICE', t('Görüntülenemeyen nesneler için bilgi göster'))]],
   ] },

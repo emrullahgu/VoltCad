@@ -12,6 +12,8 @@ import { t } from '../i18n.js';
 export const CUI_KEY = 'voltcad.cui';
 export const CUI_FORMAT = 'voltcad-cui';
 export const CUI_MAX_BYTES = 512 * 1024;
+/** Komut menüsünde gizlenemeyen öğeler: komutu bitirmek ve iptal etmek her zaman mümkün kalır */
+export const FIXED_MENU = { command: ['enter', 'cancel'] };
 export const MENU_MODES = ['default', 'edit', 'command'];
 /** Fare: orta düğme çift tık, orta düğme (MBUTTONPAN 0), 4. ve 5. düğme */
 export const MOUSE_SLOTS = ['middle2', 'middle', 'b4', 'b5'];
@@ -51,7 +53,7 @@ export function sanitizeCui(raw) {
   if (isObj(raw.menu)) {
     for (const m of MENU_MODES) {
       const x = raw.menu[m]; if (!isObj(x)) continue;
-      const hide = uniq((Array.isArray(x.hide) ? x.hide : []).filter(idOk)).slice(0, 100), add = cleanAdds(x.add);
+      const hide = uniq((Array.isArray(x.hide) ? x.hide : []).filter((k) => idOk(k) && !FIXED_MENU[m]?.includes(k))).slice(0, 100), add = cleanAdds(x.add);
       if (hide.length || add.length) S.menu[m] = { hide, add };
     }
   }
@@ -132,6 +134,8 @@ export function toolbarPlan(ids, tb) {
 // ---------------------------------------------------------------- içe / dışa aktarma
 /** Kod yükleyen, betik oynatan ya da güvenlik ayarını değiştiren komutlar: içe aktarılan makroda yasak */
 const BLOCKED = /^(APPLOAD|LOAD|NETLOAD|ARXLOAD|ARX|SCRIPT|SCR|RSCRIPT|SCRIPTCALL|LISP|VLIDE|VLISP|VBARUN|VBALOAD|JSLOAD|SHELL|SH|START|BROWSER|ACT\w+|MAKRO\w+|PLUGIN\w*|EKLENT\w*|SECURELOAD|GUVENLIYUKLE|TRUSTED\w+|GUVENILIR\w+|LISPTRUST|LISPGUVEN|LEGACYCODESEARCH|SV_SECURELOAD|SV_TRUSTED\w+|AGENT\w*|AJAN\w*|AI\w*|LLM\w*|ACCOUNT\w*|TEAM\w*|LICENSE\w*|PRIVACY|SHAREFILE|UNDEFINE|REDEFINE|REINIT|WSIMPORT|ASISTAN|ASİSTAN|CUI\w*|KISAYOL\w*|RULELOAD|KURALYUKLE|KURALYÜKLE|CLOUD\w*)$/i;
+/** Yasak desenine uyan ama zararsız çizim komutlarının iç adları (REVCLOUD → 'cloud', AIMLEADEREDITADD → 'mleaderedit' …) */
+const SAFE_IDS = new Set(['cloud', 'mleaderedit', 'mleaderremove', 'objectscale']);
 const bare = (w) => String(w).replace(/^[_.'-]+/, '');
 
 /**
@@ -153,7 +157,8 @@ export function checkMacro(macro, { known, idOf = () => '' }) {
     for (const w of toks) {
       if (typeof w !== 'string') { if (w?.pause) continue; return no(t('LISP ifadesi içe aktarılamaz')); }
       if (/[()!]|\$\(/.test(w)) return no(t('LISP ifadesi içe aktarılamaz'));
-      if (/^c:/i.test(bare(w)) || BLOCKED.test(bare(w)) || BLOCKED.test(String(idOf(w) || ''))) return no(t('"{w}" komutu içe aktarılamaz (kod çalıştırabilir ya da güvenlik ayarını değiştirir)', { w }));
+      const id = String(idOf(w) || '');
+      if (/^c:/i.test(bare(w)) || (!SAFE_IDS.has(id) && (BLOCKED.test(bare(w)) || BLOCKED.test(id)))) return no(t('"{w}" komutu içe aktarılamaz (kod çalıştırabilir ya da güvenlik ayarını değiştirir)', { w }));
     }
     if (s.t === 'script') args = true;
     if (s.t === 'word' && i > 0) { args = true; if (isValueWord(s.text)) continue; }
@@ -198,6 +203,18 @@ export function planImport(text, opts) {
   return { entries, rejected, base };
 }
 const pushAdd = (list, a) => { if (list.length < MAX_ADD && !list.some((x) => x.label === a.label && x.macro === a.macro)) list.push(a); };
+
+/** Makrosuz ayarların okunur özeti: dosyanın kapattığı tuş, fare / çift tık ve gizlediği öğeler onaydan önce görünsün */
+export function baseRows(b) {
+  const rows = b.keys.map((k) => ({ where: k.combo, text: t('kısayol kapatılacak: {name}', { name: RESERVED_SHORTCUTS[k.combo] }) }));
+  const act = (a) => (a.act === 'props' ? t('Özellikler paletini aç') : t('Hiçbir şey yapma'));
+  for (const [ty, a] of Object.entries(b.dbl)) rows.push({ where: t('Çift tık: {type}', { type: ty }), text: act(a) });
+  for (const [m, a] of Object.entries(b.mouse)) rows.push({ where: t('Fare: {slot}', { slot: m }), text: act(a) });
+  for (const [m, x] of Object.entries(b.menu)) rows.push({ where: t('Menü: {label}', { label: m }), text: t('gizlenecek: {list}', { list: x.hide.join(', ') }) });
+  if (b.toolbar.hide.length) rows.push({ where: t('Araç çubuğu'), text: t('gizlenecek: {list}', { list: b.toolbar.hide.join(', ') }) });
+  if (b.toolbar.order.length) rows.push({ where: t('Araç çubuğu'), text: t('düğme sırası değişecek') });
+  return rows;
+}
 
 /** Planı uygular → {state, shortcuts} (girdiler değişmez). accept(entry): çok adımlı makro onaylandı mı */
 export function applyImport(plan, state, shortcuts, { replace = false, accept = (e) => !e.multi } = {}) {

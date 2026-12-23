@@ -167,3 +167,21 @@ test('araç çubuğu: sıra, gizleme ve güncellemeyle gelen yeni düğme komşu
 test('komutlar kayıtlı ve inceleme modunda sınıflı', () => {
   for (const [c, id] of [['OPTIONS', 'options'], ['OP', 'options'], ['SEÇENEKLER', 'options'], ['CUI', 'cui'], ['CUIEXPORT', 'cuiexport'], ['CUIIMPORT', 'cuiimport'], ['KISAYOL', 'shortcuts']]) { assert.equal(registry.commands[c], id, c); assert.ok(REVIEW_ALLOW.includes(id), id); }
 });
+
+test('içe aktarma: komut menüsünde Enter / İptal gizlenemez; REVCLOUD bulut komutu sayılmaz', () => {
+  assert.deepEqual(C.sanitizeCui({ menu: { command: { hide: ['enter', 'cancel', 'pan'] } } }).menu.command.hide, ['pan']);
+  for (const m of ['REVCLOUD', 'BULUT', 'MLEADEREDIT', 'AIMLEADEREDITADD']) assert.equal(C.checkMacro(m, opts).ok, true, m);
+  for (const m of ['BULUTAC', 'CLOUDSAVE', 'SETVAR SECURELOAD 0', 'SETVAR \u017fECURELOAD 0']) assert.equal(C.checkMacro(m, opts).ok, false, m);
+});
+
+test('OPTIONS’taki kullanıcı tercihleri kalıcıdır; DWG yerinde kayıt profille değişmez', () => {
+  for (const n of ['XREFTYPE', 'VISRETAIN', 'PROXYNOTICE']) assert.equal(SYSVARS.entry(n).scope, 'registry', n);
+  for (const n of ['DWGINPLACE', 'DWGCTRLS']) assert.ok(!O.profileVars().includes(n), n);
+});
+
+test('koyu temada beyaz zemine çizim (yazdırma, PNG): beyaz çizgi siyah olur', async () => {
+  const { Renderer } = await import('../src/renderer.js');
+  const r = Object.create(Renderer.prototype); r.themeDark = true; r.colors = {}; r.layout = null; r.doc = { layers: new Map([['0', { color: '#ffffff' }]]) };
+  assert.equal(r.colorOf({ layer: '0' }), '#ffffff'); assert.equal(r.colorOf({ layer: '0' }, false), '#000000');
+  r.colors = { model: '#ffffff' }; assert.equal(r.darkBg, false); assert.equal(r.colorOf({ layer: '0' }), '#000000'); assert.equal(r.backColor(true), '#1b1f24', 'dışa aktarım kullanıcı zeminini almaz');
+});

@@ -51,7 +51,7 @@ AutoCAD'de ortam ayarı olup değişkeni olmayanlar VoltCAD'e özgü `VC` adı t
 
 ## Profiller
 
-Profil bütün kullanıcı seçeneklerini saklar. Profil değiştirilince önceki profil güncel değerlerle kaydedilir. Şunlar profile girmez: çizimde saklananlar, otomatik kayıt / yedek / günlük ayarları, güvenlik ayarları.
+Profil bütün kullanıcı seçeneklerini saklar. Profil değiştirilince önceki profil güncel değerlerle kaydedilir. Şunlar profile girmez: çizimde saklananlar, otomatik kayıt / yedek / günlük ayarları, DWG'nin yerinde kaydı (`DWGINPLACE`, `DWGCTRLS`), güvenlik ayarları.
 
 Dışa aktarılan dosya `{"format":"voltcad-options","version":1,…}` JSON'dur. İçe aktarılan dosyaya güvenilmez: yalnız bilinen seçenekler alınır, değerler doğrulanır, profil listeye eklenir ama kendiliğinden uygulanmaz. Palet düzeni için ayrı dosya vardır: [workspaces](workspaces.md).
 

@@ -56,7 +56,7 @@ const put = (n, v) => { const e = sv(n); e.value = String(v); e.fire('input'); e
 beforeEach(() => {
   dlg = new El('dialog'); dlg.open = false; dlg.showModal = () => { dlg.open = true; }; dlg.close = () => { dlg.open = false; };
   ran = []; app = { onSelection() {}, inLayout: false };
-  ed = { app, doc: { byId: new Map([[1, { id: 1, type: 'LINE' }], [2, { id: 2, type: 'TEXT' }]]) }, sel: new Set(), run: (c) => ran.push(c), cancel() {}, tool: null };
+  ed = { app, doc: { items: new Map([[1, { id: 1, e: { type: 'LINE' } }], [2, { id: 2, e: { type: 'TEXT' } }]]) }, sel: new Set(), selectionChanged() {}, run: (c) => ran.push(c), cancel() {}, tool: null };
   setHost({ app, editor: ed, doc: ed.doc, renderer: { request() {}, canvas: Object.assign(new El('canvas'), { parentElement: new El('div') }) }, h, openDlg: D.openDlg, toast: (m) => ran.push('!' + m), saveBlob: (n, t) => ran.push([n, t]) });
   SYSVARS.set('PICKBOX', 3); SYSVARS.set('CURSORSIZE', 5); CUI.setCuiState(C.emptyCui()); shortcutApi.set([]); ran.length = 0;
 });
@@ -118,5 +118,31 @@ test('CUI araç çubuğu / takma ad sekmeleri çizilir; dışa aktarma dosya ver
   for (const k of ['mouse', 'dbl', 'menu', 'toolbar', 'alias']) tab(k);
   btn('Özelleştirmeyi dışa aktar…').fire('click'); assert.equal(JSON.parse(ran[0][1]).format, C.CUI_FORMAT); assert.deepEqual(JSON.parse(ran[0][1]).mouse, { b4: { act: 'none' } });
   btn('Hepsini sıfırla').fire('click'); assert.ok(CUI.cuiState().mouse.b4); btn('Uygula').fire('click'); assert.deepEqual(CUI.cuiState().mouse, {});
+});
+
+test('CUI içe aktarma: kapatılan tuş ve gizlenen öğe önizlemede görünür', () => {
+  CUI.importDialog(JSON.stringify({ format: C.CUI_FORMAT, version: 1, keys: [{ combo: 'Ctrl+S', macro: '' }], mouse: { b4: { act: 'none' } }, menu: { edit: { hide: ['erase'] } } }));
+  assert.match(dlg.textContent, /Ctrl\+S[^]*kapatılacak/); assert.match(dlg.textContent, /gizlenecek: erase/);
+  btn('İptal').fire('click'); assert.deepEqual(CUI.cuiState().keys, []);
+});
+
+test('CUI klavye: çok satırlı makro düzenlenince satırları korunur', () => {
+  shortcutApi.set([{ combo: 'Alt+Q', label: 'a', macro: 'ZOOM E\nREGEN' }]); CUI.openCui('keys');
+  [...dlg.walk()].find((e) => e.at['aria-label'] === 'Alt+Q kısayolunu değiştir').fire('click');
+  const mac = [...dlg.walk()].find((e) => e.cls.has('vc-cui-mac')); assert.equal(mac.value, 'ZOOM E ⏎ REGEN');
+  mac.value += ' ⏎ LINE'; mac.fire('input'); btn('Ata').fire('click'); btn('Tamam').fire('click');
+  assert.equal(shortcutApi.list()[0].macro, 'ZOOM E\nREGEN\nLINE');
+});
+
+test('CUI çift tık gerçek belge ve düzenleyiciyle çalışır (seçim o nesneye geçer)', async () => {
+  const { CadDocument } = await import('../src/document.js'), { Editor } = await import('../src/editor.js'), { getHost } = await import('../src/ext-api.js');
+  const doc = new CadDocument(), renderer = { canvas: new El('canvas'), selection: new Set(), view: { s: 1, cx: 0, cy: 0 }, W: 800, H: 600, viewRect: () => [-10, -10, 110, 70], toScreen: (x, y) => [x, y], toWorld: (x, y) => [x, y], request() {}, requestOverlay() {} };
+  const a = { renderer, doc, message() {}, prompt() {}, onTool() {}, editEntity: () => ran.push('edit') }, E = new Editor(a);
+  doc.commit('x', [{ id: 7, before: null, after: { type: 'LINE', layer: '0', colorIndex: 256, startPoint: { x: 0, y: 0 }, endPoint: { x: 50, y: 0 } } }]);
+  const id = [...doc.items.keys()][0]; a.dblClickAction = CUI.dblClick; setHost({ ...getHost(), app: a, editor: E, renderer });
+  E.canvas.getBoundingClientRect = () => ({ left: 0, top: 0 });
+  E.onDblClick({ clientX: 25, clientY: 0 }); assert.deepEqual(ran, ['edit'], 'atama yok: yerleşik düzenleme');
+  CUI.setCuiState({ dbl: { LINE: { act: 'props' } } }); ran.length = 0; E.run = (c) => ran.push(c);
+  E.onDblClick({ clientX: 25, clientY: 0 }); assert.deepEqual(ran, ['properties']); assert.deepEqual([...E.sel], [id]);
 });
 void registry;

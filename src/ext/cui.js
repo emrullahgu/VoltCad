@@ -3,6 +3,7 @@
 // Belge: docs/features/cui.md.  CUIEXPORT / CUIIMPORT: dosyaya / dosyadan
 import { registerCommand, registerAction, registerInit, registerMenuItem, registerPointerFilter, registry, getHost, getSysvar } from '../ext-api.js';
 import { COMMANDS } from '../editor.js';
+import { lookupDefault } from '../cmdline/pgp.js';
 import * as P from '../palettes.js';
 import * as C from '../options/cui.js';
 import { shortcutApi } from './palettes.js';
@@ -35,8 +36,8 @@ export const setCuiState = (x) => save(x);
 
 const reviewing = () => !!globalThis.document?.body?.classList?.contains('review-mode');
 const run = (macro, label) => shortcutApi.run(macro, label);
-const commandId = (w) => { const up = String(w).toUpperCase(); return COMMANDS[up] || registry.commands[up] || ''; };
-/** Yalnız yerleşik komutlar: takma ad ve LISP C: komutu sayılmaz */
+const commandId = (w) => { const up = String(w).toUpperCase(); const of = (n) => COMMANDS[n] || registry.commands[n] || ''; return of(up) || of(String(lookupDefault(up) || '')); }; // acad.pgp varsayılanı (PR) da yerleşiktir
+/** Yalnız yerleşik komutlar: kullanıcının takma adı ve LISP C: komutu sayılmaz */
 const importOpts = () => ({
   known: (w) => !!commandId(w) || /^(symbol|gc):[\w:.-]+$/i.test(w),
   idOf: (w) => { const a = getHost()?.app?.aliases?.[String(w).toUpperCase()]; return a && !commandId(w) ? a : commandId(w); },
@@ -73,24 +74,26 @@ registerPointerFilter((type, e) => {
 
 /** Çift tık eylemi → true: işlendi, varsayılan düzenleme çalışmaz */
 export function dblClick(id) {
-  const H = getHost(), ed = H?.editor, en = ed?.doc?.byId?.get?.(id) ?? ed?.doc?.get?.(id) ?? ed?.doc?.entities?.find?.((x) => x.id === id);
+  const H = getHost(), ed = H?.editor, en = ed?.doc?.items?.get?.(id)?.e;
   const a = en && !reviewing() ? C.dblAction(S(), en.type) : null;
   if (!a) return false;
   if (a.act === 'none') return true;
-  ed.sel?.clear?.(); ed.sel?.add?.(id); H.app.onSelection?.(); H.renderer?.request?.();
+  ed.sel.clear(); ed.sel.add(id); ed.selectionChanged();
   if (a.act === 'props') ed.run('properties'); else run(a.macro, t('Çift tık'));
   return true;
 }
 
-let builtins = null; // araç çubuğunun özgün düğmeleri [{id, el, title}]
+let builtins = null, layout0 = []; // araç çubuğunun özgün düğmeleri [{id, el, title}] ve ayraçlarla birlikte özgün dizilimi
 export function applyToolbar() {
   const bar = globalThis.document?.getElementById?.('toolbar'), H = getHost();
   if (!bar || !H) return;
   if (!builtins) builtins = [...bar.querySelectorAll('.tool[data-cmd]')].map((el) => ({ id: el.dataset.cmd, el, title: el.getAttribute('title') || el.dataset.cmd }));
+  if (!layout0.length) layout0 = [...bar.children];
   const tb = S().toolbar;
   bar.querySelectorAll('.vc-cui-btn').forEach((b) => b.remove());
   const plan = C.toolbarPlan(builtins.map((x) => x.id), tb);
-  if (tb.order.length || bar.dataset.cui) { // sıra değişince ayraçlar anlamsızlaşır: düğmeler art arda dizilir
+  if (!tb.order.length) { if (bar.dataset.cui) { bar.append(...layout0); delete bar.dataset.cui; } } // sıfırlandı: ayraçlar da özgün yerine döner
+  else { // sıra değişince ayraçlar anlamsızlaşır: düğmeler art arda dizilir
     for (const p of plan) bar.append(builtins.find((x) => x.id === p.id).el);
     bar.dataset.cui = '1';
   }
@@ -121,6 +124,9 @@ const SLOT_NAMES = { middle2: t('Orta düğme, çift tık'), middle: t('Orta dü
 const DBL_NAMES = { '*': t('Diğer bütün nesneler'), LINE: t('Çizgi'), LWPOLYLINE: 'Polyline', CIRCLE: t('Daire'), ARC: t('Yay'), ELLIPSE: t('Elips'), SPLINE: 'Spline', TEXT: t('Tek satırlı yazı'), MTEXT: t('Çok satırlı yazı'), INSERT: t('Blok'), HATCH: t('Tarama'), DIMENSION: t('Ölçü'), MULTILEADER: t('Çoklu kılavuz'), LEADER: t('Kılavuz'), TABLE: t('Tablo') };
 const slotDefault = (s) => (s === 'middle2' ? t('Tümünü göster (yerleşik)') : t('Atanmamış'));
 
+/** Çok satırlı makro tek satırlık alanda ' ⏎ ' ile gösterilir; düzenleyince satırlar korunur */
+const showMac = (m) => m.replace(/\n/g, ' ⏎ '), readMac = (s) => s.replace(/[ \t]*⏎[ \t]*/g, '\n');
+
 /** Makro denetimi (kullanıcının kendi yazdığı): sözdizimi hatası ya da bilinmeyen komut uyarısı */
 function macroNote(m) {
   if (!m.trim()) return { bad: true, text: t('Komut boş') };
@@ -145,14 +151,14 @@ export function openCui(tab = 'keys') {
     const commit = () => { const ok = shortcutApi.set(list); return save(d) && ok; };
     const cmds = h('datalist', { id: 'vc-cui-cmds' }, ...[...new Set([...Object.keys(COMMANDS), ...Object.keys(registry.commands)])].sort().map((c) => h('option', { value: c })));
     const macroIn = (v, on) => {
-      const m = h('small', { class: 'muted' }), i = h('input', { type: 'text', class: 'vc-cui-mac', list: 'vc-cui-cmds', spellcheck: 'false', value: v.replace(/\n/g, ' '), placeholder: t('komut ya da makro (ör. PL ya da ^C^CLINE)'), 'aria-label': t('Komut ya da makro'), maxlength: '2000', oninput: () => { const n = macroNote(i.value); m.textContent = n.text; m.className = n.bad ? 'vc-cui-bad' : 'muted'; on(i.value); } });
+      const m = h('small', { class: 'muted' }), i = h('input', { type: 'text', class: 'vc-cui-mac', list: 'vc-cui-cmds', spellcheck: 'false', value: showMac(v), placeholder: t('komut ya da makro (ör. PL ya da ^C^CLINE; satır arası ⏎)'), 'aria-label': t('Komut ya da makro'), maxlength: '2000', oninput: () => { const n = macroNote(readMac(i.value)); m.textContent = n.text; m.className = n.bad ? 'vc-cui-bad' : 'muted'; on(readMac(i.value)); } });
       return { el: h('span', { class: 'vc-cui-m' }, i, m), input: i };
     };
     /** Eylem seçimi + makro alanı; default seçilince kayıt silinir */
     const actionRow = (label, map, key, acts, defText) => {
       const cur = map[key], mac = macroIn(cur?.macro || '', (v) => { if (v.trim() && !macroNote(v).bad) map[key] = { act: 'macro', macro: v }; else delete map[key]; });
       const names = { default: defText, props: t('Özellikler paletini aç'), none: t('Hiçbir şey yapma'), macro: t('Komut / makro çalıştır') };
-      const s = h('select', { 'aria-label': label, 'data-key': key, onchange: () => { mac.el.hidden = s.value !== 'macro'; if (s.value === 'default') delete map[key]; else if (s.value === 'macro') { if (mac.input.value.trim()) map[key] = { act: 'macro', macro: mac.input.value }; else delete map[key]; mac.input.focus(); } else map[key] = { act: s.value }; } }, ...acts.map((a) => h('option', { value: a, selected: a === (cur?.act || 'default') }, names[a])));
+      const s = h('select', { 'aria-label': label, 'data-key': key, onchange: () => { mac.el.hidden = s.value !== 'macro'; if (s.value === 'default') delete map[key]; else if (s.value === 'macro') { if (mac.input.value.trim()) map[key] = { act: 'macro', macro: readMac(mac.input.value) }; else delete map[key]; mac.input.focus(); } else map[key] = { act: s.value }; } }, ...acts.map((a) => h('option', { value: a, selected: a === (cur?.act || 'default') }, names[a])));
       mac.el.hidden = cur?.act !== 'macro';
       return h('div', { class: 'vc-opt-row' }, h('span', {}, label), s, mac.el);
     };
@@ -201,7 +207,7 @@ export function openCui(tab = 'keys') {
       const load = (r) => {
         const b = list.find((x) => x.combo === r.combo), k = d.keys.find((x) => x.combo === r.combo);
         editing = b || k ? r.combo : null; combo = r.combo; cap.value = r.combo; lbl.value = b?.label || ''; item = b?.itemId || null; macro = b?.macro || k?.macro || '';
-        mac.input.value = item ? shortcutApi.itemText(item) : macro.replace(/\n/g, ' '); status(); mac.input.focus();
+        mac.input.value = item ? shortcutApi.itemText(item) : showMac(macro); status(); mac.input.focus();
       };
       const drop = (r) => { list = list.filter((b) => b.combo !== r.combo); d.keys = d.keys.filter((k) => k.combo !== r.combo); render(); };
       const tb = h('tbody');
@@ -223,7 +229,7 @@ export function openCui(tab = 'keys') {
       return C.MENU_MODES.map((m) => {
         const x = d.menu[m] ||= { hide: [], add: [] };
         let items = []; try { items = buildCanvasMenu(m, ctx).filter((i) => i !== '-' && i.id && !/^(opt|recent):/.test(i.id)); } catch { /* bağlam yok */ }
-        const fixed = m === 'command' ? ['enter', 'cancel'] : []; // komutu bitirmek ve iptal etmek her zaman mümkün kalır
+        const fixed = C.FIXED_MENU[m] || [];
         return h('fieldset', {}, h('legend', {}, MODE_NAMES[m]), ...items.map((i) => { const c = h('input', { type: 'checkbox', checked: !x.hide.includes(i.id), disabled: fixed.includes(i.id), 'data-id': i.id, onchange: () => { x.hide = x.hide.filter((k) => k !== i.id); if (!c.checked) x.hide.push(i.id); } }); return h('label', { class: 'vc-opt-row' }, c, h('span', {}, i.id === 'repeat' ? t('Son komutu tekrarla') : i.label)); }), adder(x.add, render));
       });
     }
@@ -281,6 +287,7 @@ export function importDialog(txt) {
       sec(tn(ok.length, 'Eklenecek ({n})', 'Eklenecek ({n})'), ok.map((e) => h('div', { class: 'vc-opt-row' }, h('b', {}, e.where), h('code', {}, e.macro)))),
       sec(tn(ask.length, 'Birden çok adımlı makro: onaylarsanız eklenir ({n})', 'Birden çok adımlı makrolar: onayladıklarınız eklenir ({n})'), ask.map((e) => h('label', { class: 'vc-opt-row' }, h('input', { type: 'checkbox', onchange: (ev) => { if (ev.target.checked) yes.add(e); else yes.delete(e); } }), h('b', {}, e.where), h('code', {}, e.macro)))),
       sec(tn(plan.rejected.length, 'Alınmayacak ({n})', 'Alınmayacak ({n})'), plan.rejected.map((e) => h('div', { class: 'vc-opt-row' }, h('b', {}, e.where), h('code', {}, e.macro), h('small', { class: 'vc-cui-bad' }, e.reason)))),
+      sec(t('Diğer ayarlar'), C.baseRows(plan.base).map((e) => h('div', { class: 'vc-opt-row' }, h('b', {}, e.where), h('span', {}, e.text)))),
       h('label', { class: 'vc-opt-row' }, rep, h('span', {}, t('Mevcut özelleştirmenin yerine geçsin (işaretlenmezse eklenir; aynı tuşta dosyadaki kazanır)'))),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', autofocus: true, onclick: () => { resolve(null); close(); } }, t('İptal')),
         h('button', { class: 'btn primary', type: 'button', onclick: () => {

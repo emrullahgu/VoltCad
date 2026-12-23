@@ -13,13 +13,13 @@ Kod: `src/options/cui.js` (saf: model, çakışma, güvenli içe aktarma) · `sr
 - **Araç çubuğu.** Sol çubuğun düğmeleri gizlenir, sıralanır; özel düğme eklenir.
 - **Takma adlar ve aktarım.** PGP düzenleyicisi ([pgp](pgp.md)), dışa / içe aktarma, hepsini sıfırlama.
 
-Makro yazımı: [palettes](palettes.md). Satır başına bir komut; seçenekler aynı satıra yazılır (`ZOOM E` ya da `^C^CZOOM;E`).
+Makro yazımı: [palettes](palettes.md). Satır başına bir komut; seçenekler aynı satıra yazılır (`ZOOM E` ya da `^C^CZOOM;E`). Tek satırlık alanda satır sonu `⏎` ile gösterilir ve yazılır.
 
 ## İçe aktarma güvenliği
 
-Dosyaya güvenilmez. İçe aktarma sırasında hiçbir şey çalıştırılmaz; önce ne ekleneceği gösterilir.
+Dosyaya güvenilmez. İçe aktarma sırasında hiçbir şey çalıştırılmaz; önce ne ekleneceği, hangi tuşların kapatılacağı ve hangi öğelerin gizleneceği gösterilir.
 
-- Makro yalnız var olan yerleşik komutlara bağlanabilir. Yüklü LISP komutları ve takma adlar sayılmaz.
+- Makro yalnız var olan yerleşik komutlara bağlanabilir. Yüklü LISP komutları ve kullanıcının takma adları sayılmaz; varsayılan PGP adları (PR…) sayılır.
 - Reddedilir: LISP ve DIESEL ifadesi, `C:` komutu, eklenti / betik / kural yükleyen, makro oynatan, güvenlik, gizlilik, hesap, bulut ve ajan komutları, bunları `SETVAR` ile değiştirmek.
 - Birden çok adımlı makro yalnız tek tek onaylanırsa alınır.
 - Palet öğesine bağlı kısayollar taşınmaz; onlar palet dosyasıyla taşınır.

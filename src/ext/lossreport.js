@@ -11,7 +11,7 @@ import { patchMessage } from './dxfpatch.js';
 import { t, tn } from '../i18n.js';
 
 registerSysvar('PROXYNOTICE', {
-  init: 1, type: 'int',
+  init: 1, type: 'int', scope: 'registry',
   desc: t('Açılışta görüntülenemeyen nesneler (proxy, OLE, ACIS…) için bilgi göster: 1 göster (AutoCAD varsayılanı), 0 gösterme'),
   normalize: (v) => { const n = Math.round(Number(v)); if (n !== 0 && n !== 1) throw new Error(t('PROXYNOTICE 0 ya da 1 olmalı')); return n; },
 });

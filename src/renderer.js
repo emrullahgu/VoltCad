@@ -209,8 +209,8 @@ export class Renderer {
   }
 
   layerColor(name) { return this.doc.layers.get(name)?.color || '#ffffff'; }
-  colorOf(p) {
-    const hex = p.tc || displayColor(p.color || this.layerColor(p.layer), this.darkBg); // u2-2-ole-onizleme: tc = OLE önizlemesinin gerçek rengi
+  colorOf(p, dark = this.darkBg) { // dark: çizilen zemin (dışa aktarım / baskı ekrandakinden farklı olabilir)
+    const hex = p.tc || displayColor(p.color || this.layerColor(p.layer), dark); // u2-2-ole-onizleme: tc = OLE önizlemesinin gerçek rengi
     const L = this.doc.layers.get(p.layer);
     const a = (this._entAlpha ?? 1 - Math.min(90, L?.transparency || 0) / 100) * (L?.locked ? this._lockAlpha ?? 1 : 1); // Ü3.6: nesne saydamlığı katmanınkini ezer; LAYLOCKFADECTL
     if (a >= 1) return hex;
@@ -280,7 +280,7 @@ export class Renderer {
       const pxSize = Math.max(b[2] - b[0], b[3] - b[1]) * s;
       for (const p of it.prims) {
         if (!this.doc.primVisible(p)) continue;
-        const col = this.colorOf(p);
+        const col = this.colorOf(p, dark);
         if (p.t === 'pl') {
           if (pxSize < 0.6 && !p.point) { const path = pathFor(col); path.moveTo(X(b[0]), Y(b[1])); path.lineTo(X(b[0]) + 0.6, Y(b[1])); continue; }
           if (p.curve && p.closed && pxSize < 4) {
