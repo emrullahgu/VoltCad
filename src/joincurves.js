@@ -138,6 +138,24 @@ export function joinCurves(ents, tol = 1e-6) {
   return res(splineOf(c.v, baseOf(ents[0]), c.closed), c.used);
 }
 
+/**
+ * Birlikte seçilen nesnelerde spline, elips yayı ve 3B polyline içeren gruplar (seçim sırasından bağımsız): önce aynı elipsin
+ * yayları, sonra uç uca zincirler. Dönüş: [{entity, used}]; içinde böyle nesne bulunmayan gruplar joinGroups'undur.
+ */
+export function joinCurveGroups(ents, tol = 1e-6) {
+  const left = new Set(ents.keys()), out = [], take = (list) => {
+    const r = list.length > 1 && joinCurves(list.map((i) => ents[i]), tol);
+    if (!r) return false;
+    const used = r.used.map((k) => list[k]);
+    used.forEach((i) => left.delete(i)); out.push({ entity: r.entity, used }); return true;
+  };
+  const of = (re) => [...left].filter((i) => re.test(ents[i].type)), same = (a, b) => joinCurves([ents[a], ents[b]], tol)?.entity.type === 'ELLIPSE';
+  for (const i of of(/^ELLIPSE$/)) if (left.has(i)) take([i, ...of(/^ELLIPSE$/).filter((j) => j !== i && same(i, j))]);
+  for (const i of of(/^POLYLINE3D$/)) if (left.has(i)) take([i, ...of(/^(LINE|POLYLINE3D)$/).filter((j) => j !== i)]);
+  for (const i of of(/^(SPLINE|ELLIPSE)$/)) if (left.has(i)) take([i, ...[...left].filter((j) => j !== i && ents[j].type !== 'POLYLINE3D')]);
+  return out;
+}
+
 // ---------------------------------------------------------------- PEDIT Çoklu Birleştir
 /** İki parçanın taşıyıcı kesişimleri: a parçasının ucundan, b parçasının başından ulaşılabilenler; uçlara en yakını */
 function meet(a, b, reach) {

@@ -341,7 +341,7 @@ const READS_PICKSET = new Set(['area', 'matchprop', 'overkill']);
 const DROPS_PICKSET = new Set([
   'line', 'pline', 'rect', 'circle', 'arc', 'ellipse', 'spline', 'polygon', 'xline', 'ray', 'donut', 'cloud', 'boundary', 'wipeout',
   'text', 'note', 'mleader', 'devrebalon',
-  'offset', 'fillet', 'chamfer', 'break', 'lengthen', 'pedit', 'divide', 'measure',
+  'offset', 'fillet', 'chamfer', 'break', 'breakatpoint', 'blend', 'lengthen', 'pedit', 'divide', 'measure',
   'dimlin', 'dimal', 'dimrad', 'dimdia', 'dimang', 'dimarc', 'dimord', 'smartdim', 'dimbaseline', 'dimcontinue',
   'dist', 'idpoint', 'measuregeom',
 ]);

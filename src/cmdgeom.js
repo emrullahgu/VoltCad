@@ -1,8 +1,7 @@
 // Ü1.10 — Komut seçeneklerinin saf geometrisi (DOM yok): polyline yayları (bulge), TTR daire, kesin kübik spline,
 // PEDIT Fit/Spline/Decurve, paralel çizgi yuvarlatma, tek nokta kopma, eşdoğrusal/eşmerkezli birleştirme, LENGTHEN açı.
-import { piecesOf, nearestOnPiece, subEntity, filletCurves, filletLines, joinEntities } from './modify.js';
-import { curveOf, nearestParam } from './curves.js';
-import { splinePts } from './geometry.js';
+import { piecesOf, nearestOnPiece, subEntity, filletCurves, joinEntities } from './modify.js';
+import { curveOf, nearestParam, nurbsOf } from './curves.js';
 
 const TAU = Math.PI * 2;
 const clone = (o) => structuredClone(o);
@@ -78,42 +77,7 @@ export function ttrCircle(e1, p1, e2, p2, r) {
   return f ? { c: [f.center[0], f.center[1]], r, t1: f.t1, t2: f.t2 } : null;
 }
 
-// ---------------------------------------------------------------- FILLET / CHAMFER
 const seg = (e) => [[e.startPoint.x, e.startPoint.y], [e.endPoint.x, e.endPoint.y]];
-/** Paralel iki çizgi: çapı aradaki uzaklık olan yarım daire. İlk çizginin seçime yakın ucundan başlar; ikinci çizgi o hizaya kırpılır/uzar. */
-export function filletParallel(e1, p1, e2, p2, trim = true) {
-  const [a1, b1] = seg(e1), [a2, b2] = seg(e2);
-  const L = dist(a1, b1);
-  if (!(L > 0) || !(dist(a2, b2) > 0)) return null;
-  const u = [(b1[0] - a1[0]) / L, (b1[1] - a1[1]) / L];
-  const w = [b2[0] - a2[0], b2[1] - a2[1]];
-  if (Math.abs(u[0] * w[1] - u[1] * w[0]) > 1e-9 * Math.hypot(...w)) return null; // paralel değil
-  const h = (a2[0] - a1[0]) * -u[1] + (a2[1] - a1[1]) * u[0]; // işaretli uzaklık
-  if (Math.abs(h) < 1e-12) return null;
-  const nearEnd = dist(p1, b1) <= dist(p1, a1);
-  const E = nearEnd ? b1 : a1, out = nearEnd ? 1 : -1; // yay ilk çizginin dışına bakar
-  const Q = [E[0] - u[1] * h, E[1] + u[0] * h];
-  const c = mid(E, Q), r = Math.abs(h) / 2;
-  const [s, t] = Math.sign(h) * out > 0 ? [E, Q] : [Q, E];
-  const arc = { type: 'ARC', layer: e1.layer, colorIndex: e1.colorIndex ?? 256, center: { x: c[0], y: c[1], z: 0 }, radius: r, startAngle: norm(ang(c, s)), endAngle: norm(ang(c, t)), extrusionDirection: { x: 0, y: 0, z: 1 } };
-  if (!trim) return { lines: null, arc };
-  // ikinci çizgi: iç taraftaki uç korunur, öteki uç Q olur
-  const s2 = (p) => ((p[0] - Q[0]) * u[0] + (p[1] - Q[1]) * u[1]) * out;
-  const keep = s2(a2) <= s2(b2) ? a2 : b2;
-  const n2 = clone(e2); delete n2.handle;
-  n2.startPoint = { x: keep[0], y: keep[1], z: 0 }; n2.endPoint = { x: Q[0], y: Q[1], z: 0 };
-  return { lines: [clone(e1), n2], arc };
-}
-/** PAH uzunluk + açı yöntemi: ikinci mesafe (aradaki açı φ, pah açısı A derece); olanaksızsa null */
-export function chamferD2(e1, p1, e2, p2, len, deg) {
-  const b = filletLines(e1, p1, e2, p2, 0);
-  if (!b) return null;
-  const [n1, n2] = b.lines, X = [n1.startPoint.x, n1.startPoint.y];
-  const phi = Math.abs(normPi(ang(X, [n1.endPoint.x, n1.endPoint.y]) - ang(X, [n2.endPoint.x, n2.endPoint.y])));
-  const A = (deg * Math.PI) / 180, third = Math.PI - A - phi;
-  if (!(A >= 0) || third <= 1e-9) return null;
-  return (len * Math.sin(A)) / Math.sin(third);
-}
 
 // ---------------------------------------------------------------- SPLINE
 /** Üç köşegenli çözüm (Thomas); d: [[x,y]…] */
@@ -409,7 +373,7 @@ export function lengthOf(e) {
   if (!C) return null;
   const N = 2000; let L = 0, a = C.ev(C.t0);
   for (let i = 1; i <= N; i++) { const b = C.ev(C.t0 + ((C.t1 - C.t0) * i) / N); L += dist(a, b); a = b; }
-  return { length: L, angle: null };
+  return { length: L, angle: null, closed: C.closed };
 }
 /** LENGTHEN Açı: yayın kapsanan açısını değiştirir (mode 'delta' | 'total', derece). Seçime yakın uç oynar */
 export function lengthenArcAngle(e0, mode, deg, p) {
@@ -421,31 +385,8 @@ export function lengthenArcAngle(e0, mode, deg, p) {
   if (dist(p, polar(c, e.endAngle, e.radius)) <= dist(p, polar(c, e.startAngle, e.radius))) e.endAngle = norm(e.startAngle + ns); else e.startAngle = norm(e.endAngle - ns);
   return e;
 }
-/** LENGTHEN Dinamik: seçime (pick) yakın uç, q noktasının izdüşümüne taşınır (LINE, ARC, uç parçası doğru olan açık polyline) */
-export function lengthenDynamic(e0, pick, q) {
-  const e = clone(e0);
-  const onLine = (A, B) => { const L = dist(A, B); if (!L) return null; const u = [(B[0] - A[0]) / L, (B[1] - A[1]) / L], s = (q[0] - A[0]) * u[0] + (q[1] - A[1]) * u[1]; return s > 1e-9 ? [A[0] + u[0] * s, A[1] + u[1] * s] : null; };
-  if (e.type === 'LINE') {
-    const [a, b] = seg(e), end = dist(pick, b) <= dist(pick, a), r = end ? onLine(a, b) : onLine(b, a);
-    if (!r) return null;
-    Object.assign(end ? e.endPoint : e.startPoint, { x: r[0], y: r[1] }); return e;
-  }
-  if (e.type === 'ARC') {
-    const c = [e.center.x, e.center.y], an = norm(ang(c, q));
-    if (dist(pick, polar(c, e.endAngle, e.radius)) <= dist(pick, polar(c, e.startAngle, e.radius))) e.endAngle = an; else e.startAngle = an;
-    return norm(e.endAngle - e.startAngle) > 1e-9 ? e : null;
-  }
-  if ((e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') && !(e.flag & 1) && e.vertices?.length >= 2) {
-    const v = e.vertices, n = v.length, W = (i) => [v[i].x, v[i].y], end = dist(pick, W(n - 1)) <= dist(pick, W(0));
-    if (Math.abs((end ? v[n - 2] : v[0]).bulge || 0) > 1e-12) return null;
-    const r = end ? onLine(W(n - 2), W(n - 1)) : onLine(W(1), W(0));
-    if (!r) return null;
-    Object.assign(v[end ? n - 1 : 0], { x: r[0], y: r[1] }); return e;
-  }
-  return null;
-}
-/** LINE / ARC → tek parçalı LWPOLYLINE; ELLIPSE / SPLINE → noktalardan LWPOLYLINE */
-export function toPolyline(e) {
+/** LINE / ARC → tek parçalı LWPOLYLINE; SPLINE → LWPOLYLINE: her düğüm aralığı precision + 1 doğru parçası (0–99) */
+export function toPolyline(e, precision = 10) {
   const base = clone(e); delete base.handle;
   const P = piecesOf(e);
   let vertices = null, flag = 0;
@@ -453,9 +394,12 @@ export function toPolyline(e) {
     const pc = P.pieces[0], a = pc.k === 'L' ? pc.a : polar(pc.c, pc.a0, pc.r), b = pc.k === 'L' ? pc.b : polar(pc.c, pc.a0 + pc.sw, pc.r);
     vertices = [{ x: a[0], y: a[1], bulge: pc.k === 'A' ? Math.tan(pc.sw / 4) : 0 }, { x: b[0], y: b[1], bulge: 0 }];
   } else if (e.type === 'SPLINE') {
-    const f = splinePts(e); vertices = [];
-    for (let i = 0; i + 1 < f.length; i += 2) vertices.push({ x: f[i], y: f[i + 1], bulge: 0 });
-    if (e.flag & 1) { flag = 1; vertices.pop(); }
+    const C = curveOf(e), N = C && nurbsOf(e);
+    if (!C) return null;
+    const K = [...new Set([C.t0, ...N.knots.filter((u) => u > C.t0 && u < C.t1), C.t1])], n = Math.max(1, Math.round(precision) + 1), at = (u) => { const [x, y] = C.ev(u); vertices.push({ x, y, bulge: 0 }); };
+    vertices = []; at(C.t0);
+    for (let i = 0; i + 1 < K.length; i++) for (let j = 1; j <= n; j++) at(j === n ? K[i + 1] : K[i] + ((K[i + 1] - K[i]) * j) / n);
+    if (e.flag & 1 && dist([vertices[0].x, vertices[0].y], [vertices.at(-1).x, vertices.at(-1).y]) < 1e-9) { flag = 1; vertices.pop(); }
   }
   if (!vertices) return null;
   for (const k of ['startPoint', 'endPoint', 'center', 'radius', 'startAngle', 'endAngle', 'controlPoints', 'fitPoints', 'knots', 'weights', 'degree', 'numberOfFitPoints']) delete base[k];

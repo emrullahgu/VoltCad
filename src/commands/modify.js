@@ -1,5 +1,5 @@
 // Ü1.10 — Düzenleme komutları (AutoCAD istem sırası ve seçenekleri). Tablo: docs/features/komut-esligi.md
-// FILLET, CHAMFER, MOVE, COPY, STRETCH, BREAK, JOIN, LENGTHEN, ALIGN (PEDIT: pedit.js)
+// MOVE, COPY, STRETCH, BREAK, JOIN, LENGTHEN, ALIGN (PEDIT: pedit.js)
 import { t, tn } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
 import { KW } from './kw.js';
@@ -10,8 +10,10 @@ import { translate } from '../geometry.js';
 import { transformEntity } from '../document.js';
 import { freshIdentity } from '../dxfident.js';
 import { breakEntity } from '../modify.js';
-import { lengthenEntity, alignMatrix } from '../modify2.js';
-import { dist, breakAt, breakCurve, joinSmart, joinGroups, lengthOf, lengthenArcAngle, lengthenDynamic } from '../cmdgeom.js';
+import { alignMatrix } from '../modify2.js';
+import { dist, breakAt, breakCurve, joinSmart, joinGroups, lengthOf, lengthenArcAngle } from '../cmdgeom.js';
+import { lengthenCurve, lengthenTo, curveLength } from '../editgeom.js'; // Ü3.4
+import { JOIN_TYPES, joinCurves, joinCurveGroups } from '../joincurves.js';
 import { D2R, msg, clearSel, showSel, distOpts, nonNeg, markOp, undoMark, undoLast, pickType, askObjects } from './util.js';
 
 const clone = (o) => structuredClone(o);
@@ -32,7 +34,8 @@ export function transformTool(ed, copy) {
   const name = copy ? t('KOPYALA') : t('TAŞI');
   const hist = []; // kopyalar (Geri al)
   let tl;
-  const single = () => copy && gv(ed, 'COPYMODE') === 1;
+  let many = false; // Çoklu: COPYMODE 1 iken bu komutta sürekli kopyalama
+  const single = () => copy && !many && gv(ed, 'COPYMODE') === 1;
   // u: UCS'teki yer değiştirme vektörü (AutoCAD gibi geçerli UCS'te yorumlanır; lastDisp de UCS'te saklanır)
   // end: kopyadan sonra komut biter (Yer değiştirme ve "ilk noktayı yer değiştirme olarak kullan")
   function applyU(u, end = false) { ed.app.lastDisp = [u[0], u[1]]; const [dx, dy] = ed.rotU(u); apply([translate(dx, dy)], end); }
@@ -49,9 +52,10 @@ export function transformTool(ed, copy) {
   const base = () => {
     tl.pts = [];
     prompt(ed, tl, t('Baz noktasını belirtin'), {
-      title: name, keywords: copy ? [KW.displacement, KW.mode] : [KW.displacement], default: 'displacement',
+      title: name, keywords: !copy ? [KW.displacement] : single() ? [KW.displacement, KW.modeO, KW.multiple] : [KW.displacement, KW.mode], default: 'displacement',
       onPoint: (p) => { tl.pts = [p]; second(true); },
       onKeyword: (id) => {
+        if (id === 'multiple') { many = true; base(); return; }
         if (id === 'mode') {
           prompt(ed, tl, t('Kopyalama modu seçeneğini girin'), {
             title: name, keywords: [KW.single, KW.multiple], or: false, inputKind: 'keyword', default: single() ? 'single' : 'multiple',
@@ -154,8 +158,9 @@ export function stretchTool(ed) {
 }
 
 // ==================== BREAK ====================
-export function breakTool(ed) {
-  const title = t('KOPAR');
+/** at: BREAKATPOINT — nesne, sonra tek kopma noktası (parça silinmez) */
+export function breakTool(ed, at = false) {
+  const title = at ? t('NOKTADAN KOPAR') : t('KOPAR');
   const TYPES = ['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE', 'SPLINE'];
   let tl;
   const second = (withFirst) => prompt(ed, tl, t('İkinci kopma noktasını belirtin'), {
@@ -170,7 +175,7 @@ export function breakTool(ed) {
     const same = !q || dist(p, q) < 1e-9;
     const parts = same ? breakAt(e, p) : ['ELLIPSE', 'SPLINE'].includes(e.type) ? breakCurve(e, p, q) : breakEntity(e, p, q);
     clearSel(ed);
-    if (!parts) { msg(ed, same && e.type === 'CIRCLE' ? t('Daire tek noktadan koparılamaz') : t('Kopma yapılamadı'), true); ed.finishTool(); return; }
+    if (!parts) { msg(ed, same && e.type === 'CIRCLE' ? t('Daire tek noktadan koparılamaz') : same && lengthOf(e)?.closed ? t('Tam elips ve kapalı spline tek noktadan koparılamaz') : t('Kopma yapılamadı'), true); ed.finishTool(); return; }
     ed.doc.commit(t('Kopar'), [{ id: tl.id, before: clone(e), after: null }, ...parts.map((x) => ({ id: newId(), before: null, after: x }))]);
     ed.finishTool(t('Koparıldı → {length} parça', { length: parts.length }));
   }
@@ -183,7 +188,9 @@ export function breakTool(ed) {
       prompt(ed, tl, t('Nesne seçin'), { title, inputKind: 'pick', onPoint: (p) => {
         const id = pickType(ed, p, TYPES);
         if (id == null) { msg(ed, t('Çizgi, yay, daire, polyline, elips ya da spline seçin')); return; }
-        tl.id = id; tl.pts = [p]; showSel(ed, [id]); second(true);
+        tl.id = id; showSel(ed, [id]);
+        if (at) { prompt(ed, tl, t('Kopma noktasını belirtin'), { title, onPoint: (q) => { tl.pts = [q]; cut(null); } }); return; }
+        tl.pts = [p]; second(true);
       } });
     },
   });
@@ -192,8 +199,7 @@ export function breakTool(ed) {
 // ==================== JOIN ====================
 export function joinTool(ed) {
   const title = t('BİRLEŞTİR');
-  const TYPES = ['LINE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D'];
-  const ok = (it) => TYPES.includes(it.e.type);
+  const ok = (it) => JOIN_TYPES.includes(it.e.type), CURVE = /^(ELLIPSE|SPLINE|POLYLINE3D)$/;
   let tl;
   /** groups: [{entity, used}] — used, ids dizinleri; hepsi tek geri alma adımı */
   function run(ids, groups) {
@@ -207,17 +213,22 @@ export function joinTool(ed) {
   }
   const ents = (ids) => ids.map((id) => ed.doc.items.get(id).e), tol = () => Math.max(1e-6, ed.tol(1) * 1e-3);
   /** Tek kaynak: sonuç kaynağı içermeli. Birlikte seçilenler: seçim sırasından bağımsız, bağlanabilen her grup birleşir */
-  const runSource = (ids) => run(ids, [joinSmart(ents(ids), tol())].filter(Boolean));
-  const runAll = (ids) => run(ids, joinGroups(ents(ids), tol()));
+  const runSource = (ids) => { const E = ents(ids); run(ids, [(E.some((e) => CURVE.test(e.type)) ? joinCurves : joinSmart)(E, tol())].filter(Boolean)); };
+  /** Önce spline / elips / 3B polyline içeren zincirler, kalanlar joinGroups */
+  function runAll(ids) {
+    const E = ents(ids), G = joinCurveGroups(E, tol()), used = new Set(G.flatMap((g) => g.used)), rest = E.map((_, i) => i).filter((i) => !used.has(i) && !CURVE.test(E[i].type));
+    run(ids, [...G, ...joinGroups(rest.map((i) => E[i]), tol()).map((g) => ({ ...g, used: g.used.map((k) => rest[k]) }))]);
+  }
   function more(src) {
-    const e = ed.doc.items.get(src).e, arc = e.type === 'ARC';
+    const e = ed.doc.items.get(src).e, arc = e.type === 'ARC', earc = e.type === 'ELLIPSE';
     askObjects(ed, tl, {
-      title, text: arc ? t('Kaynağa birleştirilecek yayları seçin') : t('Birleştirilecek nesneleri seçin'), filter: ok, preset: [src], keywords: arc ? [KW.cLose] : [],
-      onKeyword: () => { // Kapat: yay tam daire olur
+      title, text: arc ? t('Kaynağa birleştirilecek yayları seçin') : earc ? t('Kaynağa birleştirilecek elips yaylarını seçin') : t('Birleştirilecek nesneleri seçin'), filter: ok, preset: [src], keywords: arc || earc ? [KW.cLose] : [],
+      onKeyword: () => { // Kapat: yay tam daire, elips yayı tam elips olur
+        if (earc) { ed.doc.commit(t('Yayı kapat'), [{ id: src, before: clone(e), after: { ...clone(e), startAngle: 0, endAngle: Math.PI * 2 } }]); clearSel(ed); ed.finishTool(); return; }
         const { startAngle, endAngle, ...rest } = clone(e); void startAngle; void endAngle; delete rest.handle;
         ed.doc.commit(t('Yayı kapat'), [{ id: src, before: clone(e), after: { ...rest, type: 'CIRCLE' } }]); clearSel(ed); ed.finishTool();
       },
-      onDone: (ids) => { const list = [src, ...ids.filter((id) => id !== src)]; if (list.length < 2) { msg(ed, t('Birleştirmek için en az iki çizgi/yay/polyline seçin'), true); ed.finishTool(); return; } runSource(list); },
+      onDone: (ids) => { const list = [src, ...ids.filter((id) => id !== src)]; if (list.length < 2) { msg(ed, t('Birleştirmek için en az iki açık nesne seçin (çizgi, yay, polyline, elips yayı, spline)'), true); ed.finishTool(); return; } runSource(list); },
     });
   }
   return promptTool(ed, {
@@ -228,7 +239,7 @@ export function joinTool(ed) {
       tl.pending = pre; prompt(ed, tl, t('Nesneleri seçin'), { title }); // editor.run → autoRun: istem beklemeden çalışır
     },
     /** Önceden seçili nesneler: istem yok, komut hemen çalışır */
-    autoRun() { if (!tl.pending) return; if (tl.pending.length) runAll(tl.pending); else { msg(ed, t('Birleştirmek için en az iki çizgi/yay/polyline seçin'), true); ed.finishTool(); } },
+    autoRun() { if (!tl.pending) return; if (tl.pending.length) runAll(tl.pending); else { msg(ed, t('Birleştirmek için en az iki açık nesne seçin (çizgi, yay, polyline, elips yayı, spline)'), true); ed.finishTool(); } },
   });
 }
 
@@ -237,7 +248,8 @@ export function lengthenTool(ed) {
   const title = t('UZUNLUK DEĞİŞTİR');
   const st = (ed.app.lengthen ||= {}); // son değerler (oturum)
   for (const [k, v] of Object.entries({ mode: 'total', delta: 0, deltaA: 0, percent: 100, total: 1, totalA: 57 })) st[k] ??= v;
-  const TYPES = ['LINE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D'];
+  const TYPES = ['LINE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE', 'SPLINE'];
+  const len = (e) => { const m = lengthOf(e); return m && m.angle == null ? { ...m, length: curveLength(e) ?? m.length } : m; };
   const hist = [];
   let tl;
   const ask = (text, opts) => prompt(ed, tl, text, { title, ...opts });
@@ -247,8 +259,8 @@ export function lengthenTool(ed) {
     onText: legacy,
     onPoint: (p) => {
       const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => !!lengthOf(it.e));
-      if (id == null) { msg(ed, t('LINE, ARC veya açık polyline seçin')); return; }
-      const m = lengthOf(ed.doc.items.get(id).e);
+      if (id == null) { msg(ed, t('Çizgi, yay, elips yayı, spline ya da açık polyline seçin')); return; }
+      const m = len(ed.doc.items.get(id).e);
       msg(ed, m.angle == null ? t('Geçerli uzunluk: {len}', { len: fmt(m.length, 4) }) : t('Geçerli uzunluk: {len}, kapsanan açı: {a}°', { len: fmt(m.length, 4), a: fmt(m.angle, 4) }));
       measure();
     },
@@ -270,33 +282,41 @@ export function lengthenTool(ed) {
       onKeyword: () => ask(t('Toplam açıyı belirtin'), { inputKind: 'angle', positive: true, default: st.totalA, onValue: (v) => { st.totalA = v; change('totalA'); return true; } }) });
     else change('dynamic');
   }
+  const after = (kind, e, p) => (kind === 'deltaA' ? lengthenArcAngle(e, 'delta', st.deltaA, p) : kind === 'totalA' ? lengthenArcAngle(e, 'total', st.totalA, p) : lengthenCurve(e, kind, st[kind], p));
   function change(kind) {
-    tl.dyn = null;
+    tl.dyn = null; tl.kind = kind;
     ask(t('Değiştirilecek nesneyi seçin'), {
       inputKind: 'pick',
       keywords: [KW.undo], onEnter: () => ed.finishTool(),
       onKeyword: () => { undoLast(ed, hist, t('Geri al')); change(kind); },
       onPoint: (p) => {
         const id = pickType(ed, p, TYPES);
-        if (id == null) { msg(ed, t('LINE, ARC veya açık polyline seçin')); return; }
+        if (id == null) { msg(ed, t('Çizgi, yay, elips yayı, spline ya da açık polyline seçin')); return; }
         const e = ed.doc.items.get(id).e;
         if (kind === 'dynamic') {
           tl.dyn = { id, p };
-          ask(t('Yeni uç noktayı belirtin'), { onPoint: (q) => { write(id, e, lengthenDynamic(e, p, q)); change(kind); }, onEnter: () => change(kind) });
+          ask(t('Yeni uç noktayı belirtin'), { onPoint: (q) => { write(id, e, lengthenTo(e, p, q)); change(kind); }, onEnter: () => change(kind) });
           return;
         }
-        write(id, e, kind === 'deltaA' ? lengthenArcAngle(e, 'delta', st.deltaA, p) : kind === 'totalA' ? lengthenArcAngle(e, 'total', st.totalA, p)
-          : lengthenEntity(e, { delta: 'DE', percent: 'P', total: 'T' }[kind], st[kind], p[0], p[1]));
+        write(id, e, after(kind, e, p));
       },
     });
   }
   function write(id, before, after) {
-    if (!after) { msg(ed, t('Bu nesne/uç için uzunluk değiştirilemez (yay uç parça veya geçersiz uzunluk)'), true); return; }
+    if (!after) {
+      msg(ed, before.flag & 1 && /POLYLINE|SPLINE/.test(before.type) ? t('Kapalı nesnenin uzunluğu değiştirilemez') : before.type === 'SPLINE' ? t('Spline yalnız kısaltılabilir; bu uzunluk uygun değil') : /A$/.test(tl.kind) ? t('Açı yalnız yayda değiştirilir ve 0 ile 360 derece arasında kalmalıdır') : t('Bu uzunluk uygulanamaz: nesne tümden yok olur ya da yay tam turu aşar'), true);
+      return;
+    }
     ed.doc.commit(t('Uzunluk değiştir'), [{ id, before: clone(before), after }]); hist.push(markOp(ed.doc));
   }
   return promptTool(ed, {
-    dyn: null, start(tt) { tl = tt; measure(); },
-    preview(ctx, r, c) { const e = tl.dyn && ed.doc.items.get(tl.dyn.id)?.e, n = e && lengthenDynamic(e, tl.dyn.p, c); if (n) { previewEntity(ctx, r, ed, n); drawLabel(ctx, r, c, fmt(lengthOf(n).length)); } },
+    dyn: null, kind: null, start(tt) { tl = tt; measure(); },
+    /** Dinamik: yeni uç; öteki kiplerde imlecin altındaki nesnenin sonucu */
+    preview(ctx, r, c) {
+      const id = tl.dyn ? tl.dyn.id : tl.kind && tl.kind !== 'dynamic' && c ? pickType(ed, c, TYPES) : null, e = id != null && ed.doc.items.get(id)?.e;
+      const n = e && (tl.dyn ? lengthenTo(e, tl.dyn.p, c) : after(tl.kind, e, c));
+      if (n) { previewEntity(ctx, r, ed, n); drawLabel(ctx, r, c, fmt(len(n).length)); }
+    },
   });
 }
 
