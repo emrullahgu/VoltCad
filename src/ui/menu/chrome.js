@@ -128,7 +128,7 @@ export function createRibbon(o) {
     const ps = [...body.children].filter((p) => !p.classList.contains('fields'));
     for (const p of ps) { p.classList.toggle('col', S.rib === 'panels'); p.classList.remove('sm'); }
     if (S.rib === 'panels' || !shown() || !body.clientWidth) return; // sayfaya eklenmeden ölçülemez: mount sonrası yeniden çağrılır
-    const over = () => body.scrollWidth > body.clientWidth + 1;
+    const over = () => body.scrollWidth > body.clientWidth;
     for (let i = ps.length - 1; i >= 0 && over(); i--) ps[i].classList.add('sm');
     for (let i = ps.length - 1; i > 0 && over(); i--) ps[i].classList.add('col');
   }
