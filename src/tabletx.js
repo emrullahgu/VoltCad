@@ -61,7 +61,7 @@ export function tableTx({ doc, ed = null, lead = ed?.doc || doc, refresh = () =>
  * birlikte yazılır. commit(lead, label, changes) → adım; revert() → vazgeç (tanımlar silinir).
  */
 export function stageTables({ doc, ed = null, refresh = () => {} }, mutate) {
-  const before = snap(doc), cur0 = ed?.currentLayer, dirty = doc.dirty;
+  const before = snap(doc), cur0 = ed?.currentLayer, dirty = doc.dirty, stack = doc.undoStack;
   let res;
   try { res = mutate(); } catch (err) { restore(doc, before); if (ed) ed.currentLayer = cur0; throw err; }
   const d = diff(before, snap(doc)), cur1 = ed?.currentLayer;
@@ -81,6 +81,6 @@ export function stageTables({ doc, ed = null, refresh = () => {} }, mutate) {
       lead.commit(label, changes, { undo: () => { run('before'); extra?.undo?.(); }, redo: () => { run('after'); extra?.redo?.(); } });
       if (lead !== doc) doc.dirty = true;
     },
-    revert() { if (!open) return; open = false; if (!d.empty || cur0 !== cur1) run('before'); doc.dirty = dirty; },
+    revert() { if (!open) return; open = false; if (doc.undoStack !== stack) return; /* bu arada başka çizim yüklendi */ if (!d.empty || cur0 !== cur1) run('before'); doc.dirty = dirty; },
   };
 }

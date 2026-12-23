@@ -175,7 +175,7 @@ export function fieldsFor(S, paths, keepOrigin = null) {
  * HATCH aracının kurucusu (editor.js → registerHatchBuilder): nesne sınırları + iç nokta bölgeleri (adalarıyla),
  * ilişki kaydı ve "ayrı taramalar".
  */
-export function buildHatches(ed, { ids = [], rings = [], res }) {
+export function buildHatches(ed, { ids = [], rings = [], res, keep = false }) { // keep: HP* varsayılanları değişmez (araç paleti öğesi)
   const doc = ed.doc;
   const S = normalizeRes(res);
   const gapTol = getSysvar('HPGAPTOL', 0) || 0;
@@ -202,7 +202,7 @@ export function buildHatches(ed, { ids = [], rings = [], res }) {
     }
     out.push(e);
   }
-  remember(S);
+  if (!keep) remember(S);
   return out.length ? out : null;
 }
 function ringAreaOf(r) { let a = 0; for (let i = 0, n = r.length; i < n; i += 2) { const j = (i + 2) % n; a += (r[i] - r[0]) * (r[j + 1] - r[1]) - (r[j] - r[0]) * (r[i + 1] - r[1]); } return a / 2; }

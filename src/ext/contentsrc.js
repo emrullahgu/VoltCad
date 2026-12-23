@@ -3,7 +3,7 @@
 //
 // Gizlilik: dosyalar yalnız bu cihazda okunur; saklanan tek şey yerel depoda dosya yolu ve blok adıdır.
 // Başka bir kaynak türü eklemek (ör. bulut klasörü): registerContentSource({ id, label, list: async () => [{ name, open }] })
-import { getHost } from '../ext-api.js';
+import { getHost, registry } from '../ext-api.js';
 import { CadDocument } from '../document.js';
 import { contentLoadSteps, loadQuiet } from '../quietload.js';
 import { decodeVcad, isZip } from '../vcadfile.js';
@@ -13,7 +13,6 @@ import { blockDeps } from '../block/core.js';
 import { blockPreviewSvg } from '../palettes.js';
 import { installFrom, importDefs, kindNoun, normalizeFiles, normalizeFavs, isDrawingFile } from '../content.js';
 import { tableTx, stageTables } from '../tabletx.js';
-import { registry } from '../ext-api.js';
 import { isReviewActive } from './review.js';
 import { t, tn } from '../i18n.js';
 
@@ -176,18 +175,15 @@ export function importInto(src, kind, names, { redefine = false } = {}) {
   return res.added.length;
 }
 
+let placer = null; // blocks.js: {place(ed, st, stage), defaults(doc, name)}
+export function setPlacer(p) { placer = p; }
 /**
  * Bloğu yerleştirir: tanım (yoksa) kurulur ve ilk ekleme ile AYNI geri alma adımına yazılır; vazgeçilirse tanım kalmaz.
- * opts: {sx, sy, uniform, rotDeg, repeat, explode, unitScale, redefine}
+ * opts: {pickPoint, x, y, sx, sy, uniform, rotDeg, askScale, askRot, repeat, explode, unitScale, redefine} → yerleştirme başladı mı
  */
-export async function placeBlock(src, name, opts = {}) {
-  if (blocked()) return false;
-  const h = H(), ed = h.editor;
-  const { _place, _defaultIns } = await import('./blocks.js');
-  return placeSync(ed, src, name, opts, _place, _defaultIns);
-}
-/** Sürüklemede eşzamanlı başlatma: blok modülü önceden yüklenmiş verilir */
-export function placeSync(ed, src, name, { redefine = false, ...opts }, place, defaults) {
+export function placeBlock(src, name, { redefine = false, ...opts } = {}) {
+  if (blocked() || !placer) return false;
+  const ed = H().editor;
   if (ed.tool || ed.pendingCommand) ed.cancel(true);
   let stage = null, as = name;
   if (src && !src.current && src.doc !== modelDoc()) {
@@ -198,6 +194,5 @@ export function placeSync(ed, src, name, { redefine = false, ...opts }, place, d
   }
   if (!modelDoc().blocks.has(as)) { say(t('Blok yok: {name}', { name: as }), true); return false; }
   pushRecentBlock(name, src);
-  place(ed, { ...defaults(modelDoc(), as), sx: 1, sy: 1, sz: 1, uniform: true, rotDeg: 0, explode: false, repeat: false, unitScale: true, ...opts, name: as, values: {}, pickPoint: true }, stage);
-  return true;
+  return placer.place(ed, { ...placer.defaults(modelDoc(), as), sx: 1, sy: 1, sz: 1, uniform: true, rotDeg: 0, explode: false, repeat: false, unitScale: true, pickPoint: true, ...opts, name: as, values: {} }, stage);
 }
