@@ -18,6 +18,7 @@
 // Sınırlar: docs/features/dxfpass.md.
 import { contentHash } from './dxfident.js';
 import { acdsRecord } from './acis/decrypt.js'; // d3c/acis3d: R2013+ DXF ACIS (SAB) verisi
+import { X2Collector, repBlockHandle } from './dxf/x2scan.js'; // u2-10a: pencere katmanları, çizim sırası, dinamik blok verisi
 import { OLE_TYPES, transformRawOle } from './ole.js'; // u2-1-ole: taşınan OLE2FRAME bloğa sarılmadan yazılır
 
 export const PASS_VERSION = 1;
@@ -155,6 +156,7 @@ export function scanDxfPass(text) {
   const allObjs = new Map();
   const acds = new Map(); // d3c/acis3d: ACDSDATA tutamaç → SAB onaltılık
   let section = null, rec = null, blk = null, parent = null, any = false, nodH = null;
+  const x2 = new X2Collector(splitRecord, xdataGroups, objectSubtree), x2ins = [];
 
   const closeParent = () => { parent = null; };
   const entity = (r) => {
@@ -174,7 +176,7 @@ export function scanDxfPass(text) {
       if (blk) info.blk = blk;
       if (val(r, 67) != null && String(val(r, 67)).trim() === '1') info.ps = 1;
       if (xd.length) info.xd = xd;
-      if (s.xdict) info.xdict = s.xdict;
+      if (s.xdict) { info.xdict = s.xdict; if (t === 'INSERT') x2ins.push([String(val(r, 2) ?? ''), s.xdict]); }
       if (raw) { info.raw = s.body; if (vx.length) info.vx = vx; }
       out.ents[s.handle] = info; any = true;
     }
@@ -192,6 +194,7 @@ export function scanDxfPass(text) {
     }
     if (t === 'ENDSEC') { closeParent(); section = null; blk = null; return; }
     if (t === 'EOF') return;
+    x2.rec(section, t, r); // u2-10a
     switch (section) {
       case 'CLASSES': if (t === 'CLASS') { const nm = up(val(r, 1)); if (nm) out.classes[nm] = r; } break;
       case 'TABLES':
@@ -261,6 +264,8 @@ export function scanDxfPass(text) {
     }
     if (Object.keys(nod).length) { out.nod = nod; any = true; }
   }
+  out.x2 = x2.finish(allObjs, out.classes); // u2-10a
+  for (const [n, x] of x2ins) if (n.startsWith('*')) x2.insert(n, repBlockHandle(allObjs, x));
   if (!any) return { ...out, ents: {}, objs: {} };
   return out;
 }
@@ -562,7 +567,7 @@ export function applyPassthrough(db, doc, opts = {}) {
       if (info.xd?.length) { p.xd = info.xd; for (const g of xdataGroups(info.xd)) rep.apps.add(String(g[0][1])); }
       if (info.xdict && pass.objs) {
         const sub = objectSubtree(pass.objs, info.xdict);
-        if (sub) { p.xdict = info.xdict; p.objs = sub; }
+        if (sub) { p.xdict = info.xdict; p.objs = sub; if (e.type === 'INSERT' && repBlockHandle(sub, normH(info.xdict))) p.dynName = e.name; }
       }
       if (info.raw) {
         p.raw = info.raw;
@@ -623,6 +628,9 @@ export function applyPassthrough(db, doc, opts = {}) {
   rep.apps = [...rep.apps];
   return rep;
 }
+
+/** u2-10a: taşınan / döndürülen dinamik blok örneğinin temsil verisi (AcDbBlockRepresentation) blok adı değişmedikçe geçerlidir */
+export const dynInsertKept = (e) => !!(e?.type === 'INSERT' && !e._xf && e._pass?.dynName && e._pass.dynName === e.name);
 
 /** Yükleme sonrası değişmedi mi (özet yoksa: değişmiş sayılır — güvenli taraf) */
 export const passUnmodified = (e) => !!(e?._pass?.sig && contentHash(e) === e._pass.sig);
@@ -819,7 +827,7 @@ export function writePassEntity(e, owner, w) {
     const xd = xdataOut(p.xd, e, w, st, modified);
     if (xd.length) { arr.splice(j, 0, ...xd); st.stats.xdata++; }
   }
-  if (p.objs && p.xdict && !wrapped && !modified && hi >= 0) {
+  if (p.objs && p.xdict && !wrapped && (!modified || dynInsertKept(e)) && hi >= 0) {
     let has = false;
     for (let k = start + 1; k < j; k++) if (arr[k][0] === 102 && String(arr[k][1]) === '{ACAD_XDICTIONARY') has = true;
     if (!has) {
@@ -970,6 +978,32 @@ function writeNod(w, st) {
   st.stats.nod = roots.length;
   addApps(w, st);
   addClasses(w, st);
+}
+
+/**
+ * u2-10a: tablo kayıtlarının (katman, blok kaydı, LAYOUT) ve pencerelerin uzantı sözlüğü ağaçları ile XDATA'sı
+ * (src/dxf/x2write.js x2Full çağırır; P'deki tüm kayıtlar yazıldıktan sonra).
+ */
+export function x2Emitter(w) {
+  const st = stateOf(w), map = new Map();
+  const res = (v) => map.get(normH(v)) || resolveEntityPtr(v, w, st);
+  return {
+    get on() { return passOptions.enabled; },
+    enc: (v) => enc(w, v),
+    resolve: (h) => resolveEntityPtr(h, w, st),
+    xdata: (xd) => (passOptions.enabled ? xdataOut(xd, {}, w, st, false) : []),
+    /** Ağacın alt kümesi ve tutamaç planı (yazımdan önce, ağaçlar birbirine başvurabilsin) */
+    plan(root, objs) { const sub = objectSubtree(objs, root); if (sub) planTree(sub, w, map); return sub; },
+    unplan(sub) { for (const h of Object.keys(sub)) map.delete(h); },
+    /** Ağaçta çözülemeyen (dosyada yazılmayan nesneye) işaretçi sayısı */
+    lost(sub) {
+      let n = 0;
+      for (const r of Object.values(sub)) if (!/DICTIONARY/i.test(r[0][1])) for (const [c, v] of splitRecord(r).body) // sözlük: yeniden üretilen girdiler ayıklanmıştır if (isPointerCode(c) && normH(v) && !res(v)) n++;
+      return n;
+    },
+    emit(root, sub, ownerH, cls) { const out = []; emitTree(sub, [root], map, () => ownerH, cls, w, st, out); return { root: map.get(normH(root)), pairs: out }; },
+    finish() { addApps(w, st); addClasses(w, st); },
+  };
 }
 
 /** registerDxfFinalizer: uzantı sözlüğü ve sahip olunan nesneler (OBJECTS), APPID ve CLASS kayıtları; kök sözlük girdileri (geç) */

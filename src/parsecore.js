@@ -24,6 +24,7 @@ import { scanDxfTableProps, pageUnset } from './dxf/tableprops.js'; // blok biri
 import { nameKey } from './dxf/sourcedoc.js';
 import { dwgVersionOf } from './dwg/inplace/r2000file.js';
 import { applyDxfPlotFlags } from './plot/dxfplot.js'; // Ü4.1 u4-plot
+import { x2FromLibredwg } from './dxf/x2scan.js'; // u2-10a
 import { convertHardened } from './dwg/hardened.js'; // Ü7
 
 /**
@@ -99,12 +100,13 @@ export function parseDrawing(lib, consts, name, buffer) {
   const cmdVars = isDxf ? dxfHeaderNumbers(buffer, DRAWING_HEADER_VARS) : dwgHeaderNumbers(lib, ptr);
   let version = '';
   try { version = String(lib.dwg_get_version_type(ptr)?.name ?? ''); } catch { /* yok say */ }
-  let db, skipped = 0, damaged = 0, xref = null;
+  let db, skipped = 0, damaged = 0, xref = null, x2 = null;
   try {
     ({ db, skipped, damaged } = convertHardened(lib, ptr)); // Ü7: tek bozuk varlık açılışı düşürmez
     try { enrichTables(lib, ptr, db, Dwg_Object_Type); } catch { /* STYLE sabit yükseklik / LTYPE stil başvurusu okunamadı */ }
     if (!isDxf) { try { extractDwgAcis(lib, db); } catch { /* ACIS okunamadı */ } } // d2/dxfpass: 3DSOLID SAT (dwg_free öncesi)
     try { xref = xrefInfoFromLibredwg(lib, ptr, Dwg_Object_Type, db); } catch { /* dış referans tablosu okunamadı */ }
+    if (!isDxf) { try { x2 = x2FromLibredwg(lib, ptr, db, Dwg_Object_Type, dwgVer); } catch { x2 = null; } } // u2-10a: çizim sırası, sayfa ayarı, pencere katmanları
   } finally { try { lib.dwg_free(ptr); } catch { /* WASM kapanı sonrası; asıl hata iletilir */ } } // hata olsa da: işçi kalıcı, bellek sızmasın
   if (isDxf) applyDxfPlotProps(db, buffer); // Ü4.6: libredwg DXF girişinde çizdirme bayrağı ve alfa baytı güvenilmez
   normalizeLibredwg(db); // LWPOLYLINE kapalı bayrağı: DWG 512 -> DXF 1
@@ -131,7 +133,7 @@ export function parseDrawing(lib, consts, name, buffer) {
     return o;
   };
   /** LAYOUT'un kayıtlı sayfa ayarı (hiç ayarlanmamışsa yok sayılır: VoltCAD varsayılanı geçerli kalır) */
-  const pageX = (n) => { const p = tprops?.layouts.get(nameKey(n)); return p && !pageUnset(p.pairs, /^model$/i.test(n)) ? { plotSettings: p.pairs, plotX: p.x } : {}; };
+  const pageX = (n) => { const dw = x2?.plots?.[nameKey(n)], p = dw ? { pairs: dw, x: '' } : tprops?.layouts.get(nameKey(n)); return p && !pageUnset(p.pairs, /^model$/i.test(n)) ? { plotSettings: p.pairs, plotX: p.x } : {}; };
   const out = {
     header: { INSUNITS: db.header?.INSUNITS, ACADVER: db.header?.ACADVER, LTSCALE: db.header?.LTSCALE, DIMSCALE: db.header?.DIMSCALE, DIMTXT: db.header?.DIMTXT, DIMASZ: db.header?.DIMASZ, PSLTSCALE: db.header?.PSLTSCALE,
       LIMMIN: db.header?.LIMMIN, LIMMAX: db.header?.LIMMAX, // Ü4.5 u4-plot: çizim sınırları (LIMITS)
@@ -146,7 +148,7 @@ export function parseDrawing(lib, consts, name, buffer) {
       ...blockX(b), // Ü3.9: units, explodable, scaleUniform, description (yalnız varsayılandan farklıysa)
     })),
     layouts: (db.objects?.LAYOUT || []).map((l) => ({ name: l.layoutName, br: l.paperSpaceTableId, tab: l.tabOrder, min: l.minLimit, max: l.maxLimit, ...pageX(l.layoutName) })),
-    pageSetups: tprops?.pages || [], // Ü4.2: adlandırılmış sayfa ayarları (PLOTSETTINGS nesneleri)
+    pageSetups: tprops?.pages || x2?.pages || [], // Ü4.2: adlandırılmış sayfa ayarları (PLOTSETTINGS nesneleri)
     entities: db.entities,
     groups: groupsFromLibredwg(db.objects), // adlandırılmış gruplar (ACAD_GROUP)
     uids: uidTableFromLibredwg(db.objects), // katman/blok/belge kalıcı UID'leri (VOLTCAD_UID XRECORD)
@@ -154,6 +156,7 @@ export function parseDrawing(lib, consts, name, buffer) {
     plc: plcFromLibredwg(db.objects), // d2z/plc: PLC modeli (VOLTCAD_PLC XRECORD)
     layerStates: layerStatesFromLibredwg(db.objects, db.tables), // katman durumları (ACAD_LAYERSTATES)
     pass, // d2/dxfpass: DXF geçiş verisi (src/dxfpass.js scanDxfPass)
+    x2: pass?.x2 || x2, // u2-10a: src/dxf/x2scan.js (doc._x2)
     srcDxf, // u2-3-dxf-yama: {text, acadver, handseed} ya da {reject} (src/dxf/sourcedoc.js)
     gc: gcFromLibredwg(db.objects), // kısıtlar + parametre tablosu (VOLTCAD_GC XRECORD)
     version,

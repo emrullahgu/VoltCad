@@ -1,0 +1,63 @@
+// Ü2.10a ikinci uyumluluk turu — bağlantı: yükleme / .vcad / katman adı kancaları.
+// Mantık: src/dxf/x2scan.js (okuma), x2model.js, x2write.js (yazma), src/vplayers.js. Belge: docs/features/uyum-ikinci-tur-a.md
+import { registerLoadHook, registerNativeHook, registerLayerRename } from '../ext-api.js';
+import { applyX2, x2State, x2Diff } from '../dxf/x2model.js';
+import { renameVpLayer, upName } from '../vplayers.js';
+import { docPageSetups, normalizePageSetup } from '../plot/pagesetup.js';
+import { unitToMeter } from '../calc.js';
+
+/** Yükleme sonu durumu: çizim sırası değişikliği (tam yazım) ve sayfa ayarlarının yükleme anındaki hali */
+export function sealX2(doc, pages = true) {
+  doc._x2Base = x2State(doc);
+  if (!pages || !doc._x2?.pages) return;
+  const st = docPageSetups(doc), m = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [upName(k), normalizePageSetup(v)]));
+  doc._x2.pages.base = { unitMm: unitToMeter(doc.units) * 1000, cur: m(st.current), named: m(st.named) };
+}
+const onLoaded = (doc, fn) => { if (typeof doc.on !== 'function') { fn(); return; } const off = doc.on((k) => { if (k === 'load') { off(); fn(); } }); };
+
+registerLoadHook((db, doc) => {
+  applyX2(db, doc);
+  onLoaded(doc, () => sealX2(doc));
+});
+
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+/** .vcad'den gelen veri: eksik / bozuk alanlar boş yapıyla tamamlanır */
+export function sanitizeX2(d) {
+  if (!isObj(d)) return null;
+  const o = {};
+  for (const k of ['layers', 'brs', 'lays', 'vps', 'lh', 'lt', 'bh', 'objs', 'cls', 'eff']) o[k] = isObj(d[k]) ? d[k] : {};
+  for (const k of ['dyn', 'hadSort', 'sortCh']) o[k] = Array.isArray(d[k]) ? d[k].filter((s) => typeof s === 'string') : [];
+  o.ovr = [];
+  for (const k of ['layers', 'brs', 'lays', 'vps']) for (const [n, x] of Object.entries(o[k])) if (!isObj(x) || (k === 'vps' && !Array.isArray(x.body))) delete o[k][n];
+  for (const [h, r] of Object.entries(o.objs)) if (!Array.isArray(r) || !r.length || !r.every((p) => Array.isArray(p) && p.length >= 2)) delete o.objs[h];
+  const p = isObj(d.pages) ? d.pages : {}, pg = { cur: isObj(p.cur) ? p.cur : {}, named: isObj(p.named) ? p.named : {} };
+  for (const m of [pg.cur, pg.named]) for (const [n, v] of Object.entries(m)) if (!Array.isArray(v) || !v.every((q) => Array.isArray(q))) delete m[n];
+  if (isObj(p.base)) pg.base = { unitMm: Number(p.base.unitMm) || 1, cur: isObj(p.base.cur) ? p.base.cur : {}, named: isObj(p.base.named) ? p.base.named : {} };
+  o.pages = pg;
+  if (Number.isFinite(d.dynObjs)) o.dynObjs = d.dynObjs;
+  if (d.dwg) o.dwg = true;
+  return o;
+}
+
+registerNativeHook({
+  key: 'x2',
+  save: (doc) => {
+    const x = doc?._x2, ch = x2Diff(doc, doc?._x2Base)?.order || [];
+    if (!x) return ch.length ? { sortCh: ch } : undefined;
+    return { ...x, sortCh: [...new Set([...(x.sortCh || []), ...ch])] };
+  },
+  load: (doc, data) => {
+    if (!doc) return;
+    doc._x2 = sanitizeX2(data);
+    onLoaded(doc, () => sealX2(doc, false));
+  },
+});
+
+registerLayerRename((doc, old, now) => {
+  renameVpLayer(doc, old, now);
+  const x = doc?._x2, a = upName(old), b = upName(now);
+  if (!x || a === b) return;
+  if (x.layers[a] && !x.layers[b]) { x.layers[b] = x.layers[a]; delete x.layers[a]; }
+  for (const [h, n] of Object.entries(x.lh)) if (upName(n) === a) x.lh[h] = now;
+  delete x._inv;
+});

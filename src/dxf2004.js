@@ -17,6 +17,9 @@ import { isOle, olePairsFromDwg } from './ole.js'; // u2-1-ole: DWG OLE2FRAME �
 import { layerColorPairs, layerTrPairs, TR_APP, entityTrCode, blockProps, blockXdataPairs, pagePlotPairs, pageXItems } from './dxf/tableprops.js'; // katman / blok / sayfa ayarı kayıtları
 import { docPageSetups, isModelSetup } from './plot/pagesetup.js';
 import { unitToMeter } from './calc.js';
+import { x2ExtraBlocks, x2Note, x2Full } from './dxf/x2write.js'; // u2-10a
+import { mergePagePairs } from './dxf/x2model.js'; // u2-10a
+import { x2Emitter } from './dxfpass.js'; // u2-10a
 import { patchActive, patchDxf } from './dxf/patchwriter.js'; // u2-3-dxf-yama: kaynak belge + yama
 
 const R2D = 180 / Math.PI;
@@ -138,6 +141,7 @@ export function writeDxf2004(doc, opts = {}) {
   };
   visit(ents);
   for (const L of lays) visit(L.ents);
+  for (const n of x2ExtraBlocks(doc, used)) visit([{ type: 'INSERT', name: n }]); // u2-10a: dinamik blokların kaynak tanımları
   for (const n of usedLt) {
     if (haveLt.has(n)) continue;
     ltRecs.push(ltypeDxfRecord(n, doc.ltypes.get(n), { H, owner: ltT.h, num, enc, styleHandle: styles.handle, isShape: styles.isShape }));
@@ -152,7 +156,7 @@ export function writeDxf2004(doc, opts = {}) {
   let trApp = false;
   /** Katman kaydının gövdesi (2'den sonrası): renk ikiz indeksiyle (L.aci), çizdirilmeyen katman 290 = 0, saydamlık XDATA'sı */
   const layerBody = (L, noPlot) => {
-    const r = [[70, String((L.frozen ? 1 : 0) | (L.locked ? 4 : 0))], ...layerColorPairs(L), [6, ltName(L.lt || 'CONTINUOUS')]];
+    const r = [[70, String((L.frozen ? 1 : 0) | (L.vpFrozenNew ? 2 : 0) | (L.locked ? 4 : 0))], ...layerColorPairs(L), [6, ltName(L.lt || 'CONTINUOUS')]];
     if (noPlot) r.push([290, '0']);
     r.push([370, String(L.lw != null ? L.lw : -3)]);
     if (plotStyle) r.push([390, plotStyle]);
@@ -168,10 +172,12 @@ export function writeDxf2004(doc, opts = {}) {
       const i2 = find((p) => p[0] === 2 && String(p[1]).toUpperCase() === u, s + 3);
       if (i2 < 0 || i2 > e) continue;
       let k = i2 + 1; while (P[k][0] !== 0) k++;
+      for (let q = i2; q > s; q--) if (P[q][0] === 5) { x2Note(doc, HP, 'lh', L.name, P[q][1]); break; } // u2-10a
       P.splice(i2 + 1, k - i2 - 1, ...layerBody(L, L.plot === false || u === 'DEFPOINTS'));
       continue;
     }
-    lyRecs.push([[0, 'LAYER'], [5, H()], [330, lyT.h], [100, 'AcDbSymbolTableRecord'], [100, 'AcDbLayerTableRecord'], [2, enc(L.name)], ...layerBody(L, L.plot === false)]);
+    const lh = H(); x2Note(doc, HP, 'lh', L.name, lh); // u2-10a
+    lyRecs.push([[0, 'LAYER'], [5, lh], [330, lyT.h], [100, 'AcDbSymbolTableRecord'], [100, 'AcDbLayerTableRecord'], [2, enc(L.name)], ...layerBody(L, L.plot === false)]);
   }
   addRecords('LAYER', lyRecs);
   if (trApp) ensureApp(TR_APP);
@@ -184,7 +190,7 @@ export function writeDxf2004(doc, opts = {}) {
   const brHandles = new Map();
   let vcApp = false; // tablo / LAYOUT kaydında VOLTCAD XDATA'sı var: APPID kaydı
   const brRecs = used.map((name) => {
-    const h = H(); brHandles.set(name, h);
+    const h = H(); brHandles.set(name, h); x2Note(doc, HP, 'bh', name, h);
     // blok birimi, parçalanamazlık, eşit ölçek: AC1018'de 70/280/281 grupları yok (R2007'de geldi) → AutoCAD'in kendi XDATA'sı
     const xd = blockXdataPairs(blockProps(doc.blocks.get(name)));
     if (xd.some((p) => p[0] === 1001 && p[1] === 'VOLTCAD')) vcApp = true;
@@ -371,7 +377,7 @@ export function writeDxf2004(doc, opts = {}) {
     markDepth++;
     try { writeEnt0(e, owner); } finally { markDepth--; }
     if (out.a !== a) return;
-    const m = { h: e?.handle, blk: inBlockDef ? markBlock : null, lay: inPaper ? markLayout : null };
+    const m = { e, h: e?.handle, blk: inBlockDef ? markBlock : null, lay: inPaper ? markLayout : null };
     for (let i = s0; i < a.length; i++) if (a[i][0] === 0) marks.set(a[i], m);
   }
   function writeEnt0(e, owner) {
@@ -601,11 +607,13 @@ export function writeDxf2004(doc, opts = {}) {
   const pages = docPageSetups(doc);
   const unitMm = unitToMeter(doc.units) * 1000;
   /** LAYOUT kaydının AcDbPlotSettings grupları belgedeki sayfa ayarından; kayıtlı ayar yoksa şablonunki kalır. r yerinde değişir */
-  const putPage = (r, setup, isModel) => {
+  const pageRaw = doc._x2?.pages, pageUp = (n) => String(n).trim().toUpperCase(); // u2-10a: kaynağın ham sayfa ayarı grupları
+  const pagePairs = (raw, was, s, isModel) => (raw ? mergePagePairs(raw, was, s, { unitMm, unitMm0: pageRaw.base?.unitMm || unitMm, isModel, enc }) : pagePlotPairs(s, { unitMm, isModel, enc }));
+  const putPage = (r, setup, isModel, src = 'Model') => {
     if (!setup) return r;
     const a = r.findIndex((x) => x[0] === 100 && x[1] === 'AcDbPlotSettings'), b = r.findIndex((x, i) => i > a && x[0] === 100);
     if (a < 0 || b < 0) return r;
-    r.splice(a + 1, b - a - 1, ...pagePlotPairs(setup, { unitMm, isModel, enc }));
+    r.splice(a + 1, b - a - 1, ...pagePairs(pageRaw?.cur[pageUp(src)], pageRaw?.base?.cur[pageUp(src)], setup, isModel));
     r.push([1001, 'VOLTCAD'], ...pageXItems(setup));
     vcApp = true;
     return r;
@@ -624,7 +632,7 @@ export function writeDxf2004(doc, opts = {}) {
         const h = H(), s = pages.named[n];
         adds.push([3, enc(n)], [350, h]);
         recs.push([0, 'PLOTSETTINGS'], [5, h], [102, '{ACAD_REACTORS'], [330, '11'], [102, '}'], [330, '11'], [100, 'AcDbPlotSettings'],
-          ...pagePlotPairs({ ...s, name: n }, { unitMm, isModel: isModelSetup(s), enc }), [1001, 'VOLTCAD'], ...pageXItems(s));
+          ...pagePairs(pageRaw?.named[pageUp(n)], pageRaw?.base?.named[pageUp(n)], { ...s, name: n }, isModelSetup(s)), [1001, 'VOLTCAD'], ...pageXItems(s));
       }
       let k = di + 1; while (P[k][0] !== 0) k++;
       P.splice(k, 0, ...adds);
@@ -635,6 +643,7 @@ export function writeDxf2004(doc, opts = {}) {
   }
 
   // ---------- Paftalar ----------
+  const vpH = new Map(); // u2-10a: pencere → yazılan tutamaç
   if (lays.length) {
     const psBr = (() => { const i = find((p, k) => p[0] === 2 && p[1] === '*Paper_Space' && k > brT.s && k < brT.e); for (let k = i; k > brT.s; k--) if (P[k][0] === 5) return P[k][1]; return null; })();
     const loIdx = find((p, i) => p[0] === 0 && p[1] === 'LAYOUT' && P[i + 1][0] === 5 && P[i + 1][1] === '1E');
@@ -662,10 +671,11 @@ export function writeDxf2004(doc, opts = {}) {
         else if (c === 330) r[k][1] = br;
       }
       for (let k = 0; k < li; k++) { if (r[k][0] === 44) r[k][1] = num(lim[2] - lim[0]); if (r[k][0] === 45) r[k][1] = num(lim[3] - lim[1]); }
-      return { r: putPage(r, pages.current[L.l.name], false), lim };
+      return { r: putPage(r, pages.current[L.l.name], false, L.l.srcName || L.l.name), lim };
     };
     const writeVp = (vp, owner, id, overall) => {
-      common('VIEWPORT', { layer: vp.layer || '0' }, owner, 'AcDbViewport');
+      const vh = common('VIEWPORT', { layer: vp.layer || '0', handle: marks ? undefined : vp.handle }, owner, 'AcDbViewport'); // u2-10a: özgün tutamaç (katman geçersiz kılmaları ona başvurur)
+      if (!overall) vpH.set(vp, vh);
       out.pt(10, vp.viewportCenter); out.f(40, vp.width); out.f(41, vp.height);
       out.i(68, overall ? 1 : id); out.i(69, id);
       out.f(12, vp.displayCenter?.x || 0); out.f(22, vp.displayCenter?.y || 0);
@@ -750,6 +760,9 @@ export function writeDxf2004(doc, opts = {}) {
   }
 
   // d2/dxfpass: extW.tail (kayıt başı çiftleri) ENTITIES sonuna — libredwg-web tanımadığı varlıkta ENTITIES okumasını keser
+  // u2-10a: çizim sırası, kayıtlar sona taşınmadan önce [[tutamaç, sahip]]
+  let drawOrder = null;
+  if (extW.tail && !marks) { drawOrder = []; for (let i = 0; i + 2 < out.a.length; i++) if (out.a[i][0] === 0 && out.a[i + 1][0] === 5 && out.a[i + 2][0] === 330) drawOrder.push([out.a[i + 1][1], out.a[i + 2][1]]); }
   if (extW.tail) { const hd = [], tl = []; let cur = hd; for (const p of out.a) { if (p[0] === 0) cur = extW.tail.has(p) ? tl : hd; cur.push(p); } out.a = hd.concat(tl); }
 
   // Bölümlere yerleştir
@@ -764,6 +777,9 @@ export function writeDxf2004(doc, opts = {}) {
   // u2-3-dxf-yama: kaynak DXF'ten açılan çizim — değişmeyen her şey kaynaktan aynen, yalnız değişen/eklenen/silinen yeniden kodlanır
   // (uygun değilse ya da hata olursa null → aşağıdaki tam yeniden yazım; neden patchwriter.lastPatchReport'ta)
   if (marks) { const txt = patchDxf(doc, P, { marks, docBlocks: new Set(used) }); if (txt != null) return txt; }
+  // u2-10a: pencere katmanları, çizim sırası, uzantı sözlükleri ve dinamik blok verisi (kayıt düzeyinde; yeni tutamaçlar → tohum yenilenir)
+  x2Full({ doc, P, H, vpH, order: drawOrder, em: x2Emitter(extW), dwg: opts?.patch === false && opts?.mleaderNative === false });
+  P[find((p) => p[0] === 9 && p[1] === '$HANDSEED') + 1][1] = (seed + 1).toString(16).toUpperCase();
   return P.map(([c, v]) => `${String(c).padStart(3, ' ')}\r\n${v}`).join('\r\n') + '\r\n';
 }
 
