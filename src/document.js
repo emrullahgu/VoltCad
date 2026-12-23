@@ -549,7 +549,7 @@ export function transformEntity(e, m) {
   const phi = (a) => Math.atan2(m[1] * Math.cos(a) + m[3] * Math.sin(a), m[0] * Math.cos(a) + m[2] * Math.sin(a));
   const rot = (r) => (mir ? ang - r : r + ang);
   normalizeOcs(e);
-  const flip = e.extrusionDirection && e.extrusionDirection.z < -0.5; // INSERT/TEXT/HATCH vb. (nadir)
+  const flip = e.extrusionDirection && e.extrusionDirection.z < -0.5 && e.type !== 'MLINE' && e.type !== 'LEADER'; // (bu ikisinin köşeleri WCS'dedir) INSERT/TEXT/HATCH vb. (nadir)
   const mm = flip ? mul([-1, 0, 0, 1, 0, 0], mul(m, [-1, 0, 0, 1, 0, 0])) : m;
 
   if (isNativeML(e)) { transformMLeader(e, m); return; } // d3b/annot: yerel MLEADER noktaları dönüşür (_xf yerine)

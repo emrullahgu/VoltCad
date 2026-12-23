@@ -71,15 +71,16 @@ export function mlineGeometry(e) {
   const sc = Number.isFinite(e.scale) && e.scale !== 0 ? e.scale : 1;
   const off = style.els.map((x) => x.o * sc);
   const ref = e.justification === 0 ? Math.max(...off) : e.justification === 2 ? Math.min(...off) : 0;
-  const rot = (d, deg) => { const a = deg * D2R, c = Math.cos(a), s = Math.sin(a); return { x: d.x * c - d.y * s, y: d.x * s + d.y * c }; };
+  const sd = e.extrusionDirection?.z < -0.5 ? -1 : 1; // düzlem normali aşağı bakıyorsa "sol" taraf ters döner (köşeler WCS)
+  const rot = (d, deg) => { const a = sd * deg * D2R, c = Math.cos(a), s = Math.sin(a); return { x: d.x * c - d.y * s, y: d.x * s + d.y * c }; };
   const miters = [], t = [];
   for (let i = 0; i < n; i++) {
     const d = dirs[i], prev = i > 0 ? dirs[i - 1] : closed ? dirs[n - 1] : null;
-    let mt, nrm = { x: -d.y, y: d.x };
+    let mt, nrm = { x: -d.y * sd, y: d.x * sd };
     if (!closed && i === 0) mt = rot(d, style.sa > 0 && style.sa < 180 ? style.sa : 90);
-    else if (!closed && i === n - 1) { const p = dirs[n - 2]; nrm = { x: -p.y, y: p.x }; mt = rot(p, style.ea > 0 && style.ea < 180 ? style.ea : 90); }
+    else if (!closed && i === n - 1) { const p = dirs[n - 2]; nrm = { x: -p.y * sd, y: p.x * sd }; mt = rot(p, style.ea > 0 && style.ea < 180 ? style.ea : 90); }
     else {
-      const x = -prev.y - d.y, y = prev.x + d.x, L = Math.hypot(x, y);
+      const x = (-prev.y - d.y) * sd, y = (prev.x + d.x) * sd, L = Math.hypot(x, y);
       mt = L > 1e-9 ? { x: x / L, y: y / L } : { x: d.x, y: d.y }; // 180° geri dönüş: gönye doğrultu üzerinde
     }
     let k = mt.x * nrm.x + mt.y * nrm.y;

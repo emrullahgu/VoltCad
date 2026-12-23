@@ -27,7 +27,8 @@
 | `src/dwg/acds.js` | DWG `AcDb:AcDsPrototype_1b` bölümünden SAB okuma |
 | `src/dwg/nativeread.js` | DWG'den ölçü, LEADER, MLINE, ağ, TOLERANCE ve ACIS alanları |
 | `src/mline.js`, `src/dimblock.js` | MLINE görünümü; dönüşen ölçü bloğu |
-| `tests/u2-10b-uyum.test.js` | Sınamalar |
+| `src/dxf/patchlinks.js` | Yamada geçersiz kalan DIMASSOC ve LEADER başvuruları |
+| `tests/u2-10b-uyum.test.js`, `tests/u2-10b-inceleme.test.js` | Sınamalar; ikincisi bağımsız incelemede bulunan hatalar |
 
 ## ACIS
 
@@ -47,6 +48,14 @@
   - Yalnız katman, renk gibi özellik değiştiyse kayıtlar aynen kalır.
 - Bağlam konumu nesnenin konumuyla eşleşmiyorsa düzen doğrulanmamış sayılır. Bu durumda ve desteklenmeyen değişiklikte (döndürülen blok, geometrisi değişen ölçü ya da kılavuz) eski konumlu veri yazılmaz. Raporda "uzantı sözlüğü atıldı" olarak görünür.
 - Yamada uzantı sözlüğünün diğer girdileri kaynakta kalır.
+- Paftadaki ve blok içindeki açıklamalı yazıda bağlam verisi yalnız nesne değişmediyse kalır; taşınınca kaldırılır.
+
+## Nesneler arası bağlar
+
+- İlişkili ölçü (DIMASSOC): bağlı geometri silinirse ya da ölçü tek başına taşınırsa ilişki kaldırılır. Ölçü kendi değeriyle kalır. Yeniden yazılan 3B çoklu çizginin köşesine bağlı ilişki de kaldırılır, çünkü köşeler yeni tutamaç alır; tam yazımda bu, dokunulmamış çizimde de olur ve kayıp raporunda ayrıca sayılmaz.
+- LEADER: bağlı yazısı silinen kılavuz yazısız olur. Kopyalanan kılavuz kopya yazıya bağlanmaz, bağsız yazılır.
+- Başka çizimden yapıştırılan nesnenin eski tutamaçları kullanılmaz; ölçü bloğu ve çoklu çizgi stili hedef çizimde yeniden kurulur. Uzantı sözlüğü taşınmaz.
+- Hedefte aynı adlı ama farklı tanımlı çoklu çizgi stili varsa yapıştırılan stil `AD_2` adını alır.
 
 ## Bu turda düzelen hatalar
 
@@ -54,6 +63,10 @@
 - Silinen yazıya bağlı LEADER, silinen nesnenin tutamacını yazıyordu. Artık yazısız kılavuz olur.
 - Yazıcının ürettiği `VOLTCAD_n` ölçü stili dosyadaki aynı adlı stili eziyordu.
 - XRECORD verisi, bloğa dönen ACAD_TABLE'ı göstermeye devam ediyordu. İşaretçi artık boş tutamaç (0) olur.
+
+- Tam yazım, dosyada özelleştirilmiş `Standard` çoklu çizgi stilinin yerine şablonunkini yazıyordu.
+- Normali aşağı bakan (230 = -1) MLINE ters tarafa çiziliyor, taşınınca MLINE ve LEADER'ın yatay kayması ters dönüyordu.
+- Kayıp raporu, dosyadan gelip değiştirilen nesneyi iki kez sayıyor, silinen nesneyi saymaya devam ediyordu.
 
 ## Sınırlar
 

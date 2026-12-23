@@ -25,7 +25,8 @@ export function* allEntities(doc) {
   const one = function* (e) { if (e && typeof e === 'object' && !seen.has(e)) { seen.add(e); yield e; } };
   for (const it of doc?.items?.values?.() || []) yield* one(it?.e);
   for (const L of doc?.layouts || []) for (const e of (L?._doc ? [...L._doc.items.values()].map((x) => x.e) : L?.entities || [])) yield* one(e);
-  for (const b of doc?.blocks?.values?.() || []) for (const e of b?.entities || []) yield* one(e);
+  // uzay bloklarının listesi yükleme anınındır (değişen nesnenin eski hâlini, silineni içerir); güncel içerik yukarıda gezildi
+  for (const [n, b] of doc?.blocks || []) if (!/^\*(model|paper)_space/i.test(n)) for (const e of b?.entities || []) yield* one(e);
 }
 
 const bump = (o, k) => { o[k] = (o[k] || 0) + 1; };
