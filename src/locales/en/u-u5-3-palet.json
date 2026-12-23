@@ -185,5 +185,6 @@
   "Paragraf yazı": "Multiline text",
   "desensiz tarama öğesi atlandı": "hatch item without a pattern skipped",
   "Elektrik sembolleri": "Electrical symbols",
-  "Semboller": "Symbols"
+  "Semboller": "Symbols",
+  "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "\"{name}\" cannot be redefined: a nested block in the drawing contains it (circular reference)"
 }

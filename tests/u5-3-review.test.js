@@ -10,7 +10,7 @@ const { CadDocument } = await import('../src/document.js');
 const { setHost, registry } = await import('../src/ext-api.js');
 const { Editor } = await import('../src/editor.js');
 const C = await import('../src/ext/contentsrc.js');
-const { installFrom, importDefs } = await import('../src/content.js');
+const { installFrom } = await import('../src/content.js');
 const PAL = await import('../src/ext/palettes.js');
 await import('../src/ext/blocks.js');
 await import('../src/ext/palhatch.js');
@@ -56,10 +56,6 @@ test('yeniden tanımlama döngülü blok oluşturmaz', () => {
   assert.equal(installFrom(doc, source.doc, 'A', { redefine: true }).kept, false); assert.equal(doc.blocks.get('A').entities.length, 2);
 });
 
-/** Araç paletine iki komut aracı koyar */
-function paletteWith(items) {
-  localStorage.setItem('voltcad.palettes', JSON.stringify({ format: 'voltcad-palettes', version: 1, active: 'p1', palettes: [{ id: 'p1', name: 'T', items }], shortcuts: [] }));
-}
 test('katmanlı komut araçları art arda: geçerli katman ilk hâline döner, etkin araç kendi katmanıyla çizer', async () => {
   registry.tabs.find((x) => x.key === 'palettes').render(box);
   const add = (label, layer) => PAL._test.run({ id: label, kind: 'macro', label, macro: 'LINE', layer });
@@ -71,7 +67,6 @@ test('katmanlı komut araçları art arda: geçerli katman ilk hâline döner, e
   assert.equal(ed.currentLayer, 'PENCERE', 'aynı araç yeniden: katman korunur');
   ed.cancel(); await Promise.all([a, b, c]);
   assert.equal(ed.currentLayer, '0');
-  void paletteWith;
 });
 
 test('inceleme modunda araç öğesi katman eklemez, geçerli katmanı değiştirmez', async () => {
@@ -129,5 +124,40 @@ test('DXF çizimden pafta alma: iki kez alınıp yazılan DXF tutamaç çakışm
   for (let i = 0; i + 1 < L.length; i += 2) { const c = L[i].trim(); if (c === '0') ty = L[i + 1]; if (c === '5' && ty !== 'DIMSTYLE') { if (seen.has(L[i + 1])) dup.push([L[i + 1], ty, seen.get(L[i + 1])]); seen.set(L[i + 1], ty); } }
   assert.deepEqual(dup, []);
   doc.undo(); doc.undo(); assert.equal(doc.layouts.length, 0);
-  C.closeSource(src.id); void importDefs;
+  C.closeSource(src.id);
+});
+
+test('geri alma, içe almadan sonra kayıtsız yapılan süzgeç ve ölçü stili değişikliğini silmez', async () => {
+  const { saveFilter, filtersOf } = await import('../src/layerstates.js');
+  const { dsState } = await import('../src/dimstyle.js');
+  doc.addLayer('A'); saveFilter(doc, { type: 'group', name: 'G', layers: [] });
+  H.renderLayers = () => {};
+  LP.addToGroup('G', ['A']); saveFilter(doc, { type: 'group', name: 'SONRA', layers: ['A'] });
+  doc.undo(); assert.deepEqual(filtersOf(doc).map((f) => [f.name, f.layers.length]), [['G', 0], ['SONRA', 1]]);
+  doc.redo(); assert.deepEqual(filtersOf(doc).map((f) => [f.name, f.layers.length]), [['G', 1], ['SONRA', 1]]);
+  const s = dsState(source.doc); s.tbl.ISO = { ...s.tbl.Standard, DIMTXT: 7 };
+  C.importInto(source, 'dimStyles', ['ISO']); assert.equal(dsState(doc).tbl.ISO.DIMTXT, 7);
+  dsState(doc).tbl.BENIM = { ...s.tbl.ISO }; dsState(doc).cur = 'ISO';
+  doc.undo(); assert.deepEqual(Object.keys(dsState(doc).tbl).sort(), ['BENIM', 'Standard']); assert.equal(dsState(doc).cur, 'Standard');
+  doc.redo(); assert.ok(dsState(doc).tbl.ISO && dsState(doc).tbl.BENIM);
+});
+
+test('paftada başka çizimin bloğu: tek adım, paftada geri al / yinele; model yığını değişmez', () => {
+  addBlock(source.doc, 'MASA');
+  const paper = newDoc(); paper.layers = doc.layers; paper.blocks = doc.blocks; paper.ltypes = doc.ltypes; paper.textStyles = doc.textStyles;
+  doc.layouts = [{ name: 'P1', entities: [], viewports: [], _doc: paper }];
+  ed.app.doc = paper;
+  C.placeBlock(source, 'MASA'); ed.tool.onPoint([1, 1]);
+  assert.equal(paper.items.size, 1); assert.equal(paper.undoStack.length, 1); assert.equal(doc.undoStack.length, 0); assert.equal(doc.dirty, true);
+  paper.undo(); assert.equal(paper.items.size, 0); assert.ok(!doc.blocks.has('MASA'));
+  paper.redo(); assert.ok(doc.blocks.has('MASA'));
+});
+
+test('araç başlatmak (ÇİZGİ), Esc ve Ctrl+Z yerleştirmeyi iz bırakmadan bitirir', () => {
+  addBlock(source.doc, 'MASA'); doc.addEntities('x', [line('0')]);
+  C.placeBlock(source, 'MASA'); ed.run('LINE'); assert.ok(!doc.blocks.has('MASA')); ed.cancel();
+  C.placeBlock(source, 'MASA', { askScale: true, askRot: true }); ed.tool.onPoint([0, 0]); ed.run('U');
+  assert.ok(!doc.blocks.has('MASA')); assert.equal(doc.items.size, 0); assert.equal(doc.undoStack.length, 0);
+  C.placeBlock(source, 'MASA', { askScale: true, askRot: true }); ed.tool.onPoint([0, 0]); ed.enter(); ed.enter();
+  assert.equal(doc.items.size, 1); assert.equal([...doc.items.values()][0].e.xScale, 1); assert.equal(doc.undoStack.length, 1);
 });

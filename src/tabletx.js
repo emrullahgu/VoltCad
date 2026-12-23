@@ -1,6 +1,7 @@
 // Ü5.3 — Tanım tablolarını (katman, blok, çizgi tipi, yazı/ölçü stili, pafta, katman filtresi) tek geri alma adımıyla değiştirir.
 // Tablolar commit değişikliklerine girmediğinden önce/sonra farkı commit kancalarıyla geri yazılır (xref.js xrefTransaction kalıbı).
 // Yalnız dokunulan kayıtlar geri yazılır: sonradan kayıtsız değişen başka kayıtlar korunur. DOM yok.
+import { dsState } from './dimstyle.js';
 import { snapshot, restoreSnapshot, diffSnapshots, applyDiff, rebuildRefs } from './xref.js';
 
 const MAPS = ['ltypes', 'textStyles'];
@@ -21,6 +22,10 @@ function restore(doc, s) {
   if (s.filters === undefined) delete doc.layerFilters; else doc.layerFilters = s.filters;
 }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/** Anahtarlı iki tablonun farkı: [anahtar, önce, sonra] (yalnız değişenler) */
+const rows = (x, y) => [...new Set([...x.keys(), ...y.keys()])].filter((k) => !same(x.get(k), y.get(k))).map((k) => [k, x.get(k), y.get(k)]);
+const byName = (l) => new Map((l || []).map((f) => [f.name, f]));
+const dimTable = (s) => new Map(Object.entries(s?.tbl || {}));
 function diff(a, b) {
   const d = diffSnapshots(a, b);
   d.maps = MAPS.map((_, i) => {
@@ -29,8 +34,8 @@ function diff(a, b) {
     return out;
   });
   d.laysAdded = b.lays.filter((L) => !a.lays.includes(L));
-  if (!same(a.dim, b.dim)) d.dim = [a.dim, b.dim];
-  if (!same(a.filters, b.filters)) d.filters = [a.filters, b.filters];
+  if (!same(a.dim, b.dim)) d.dim = { rows: rows(dimTable(a.dim), dimTable(b.dim)), fresh: !a.dim };
+  if (!same(a.filters, b.filters)) d.filters = rows(byName(a.filters), byName(b.filters));
   d.empty = !d.blocks.length && !d.layers.length && !d.layouts.length && !d.maps.some((m) => m.length) && !d.laysAdded.length && !d.dim && !d.filters;
   return d;
 }
@@ -39,8 +44,15 @@ function apply(doc, d, side) {
   const i = side === 'before' ? 1 : 2;
   MAPS.forEach((k, n) => { for (const r of d.maps[n]) { if (r[i] === undefined) doc[k].delete(r[0]); else doc[k].set(r[0], r[i]); } });
   if (d.laysAdded.length) doc.layouts = side === 'before' ? doc.layouts.filter((L) => !d.laysAdded.includes(L)) : [...(doc.layouts || []), ...d.laysAdded];
-  if (d.dim) { const v = copy(d.dim[i - 1]); if (v === undefined) delete doc._dimStyles; else doc._dimStyles = v; }
-  if (d.filters) { const v = copy(d.filters[i - 1]); if (v === undefined) delete doc.layerFilters; else doc.layerFilters = v; }
+  if (d.dim) {
+    const s = dsState(doc);
+    for (const r of d.dim.rows) { if (r[i] === undefined) delete s.tbl[r[0]]; else s.tbl[r[0]] = copy(r[i]); }
+    if (side === 'before' && d.dim.fresh && !Object.keys(s.tbl).length) delete doc._dimStyles; else dsState(doc); // geçerli stil silindiyse Standard'a döner
+  }
+  if (d.filters) {
+    const l = (doc.layerFilters ||= []);
+    for (const r of d.filters) { const k = l.findIndex((f) => f.name === r[0]), v = copy(r[i]); if (v === undefined) { if (k >= 0) l.splice(k, 1); } else if (k >= 0) l[k] = v; else l.push(v); }
+  }
 }
 
 /**
