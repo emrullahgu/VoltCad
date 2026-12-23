@@ -114,7 +114,7 @@ export function parseDrawing(lib, consts, name, buffer) {
     ({ db, skipped, damaged } = convertHardened(lib, ptr)); // Ü7: tek bozuk varlık açılışı düşürmez
     try { enrichTables(lib, ptr, db, Dwg_Object_Type); } catch { /* STYLE sabit yükseklik / LTYPE stil başvurusu okunamadı */ }
     if (!isDxf) { try { extractDwgAcis(lib, db); } catch { /* ACIS okunamadı */ } } // d2/dxfpass: 3DSOLID SAT (dwg_free öncesi)
-    if (!isDxf && !DWG_PROXY_VERSIONS.includes(dwgVer)) unreadProxies = countUnreadProxies(lib, ptr); // Ü2.7
+    if (!isDxf) unreadProxies = countUnreadProxies(lib, ptr); // Ü2.7
     try { xref = xrefInfoFromLibredwg(lib, ptr, Dwg_Object_Type, db); } catch { /* dış referans tablosu okunamadı */ }
   } finally { try { lib.dwg_free(ptr); } catch { /* WASM kapanı sonrası; asıl hata iletilir */ } } // hata olsa da: işçi kalıcı, bellek sızmasın
   if (isDxf) applyDxfPlotProps(db, buffer); // Ü4.6: libredwg DXF girişinde çizdirme bayrağı ve alfa baytı güvenilmez
@@ -180,7 +180,7 @@ export function parseDrawing(lib, consts, name, buffer) {
     try {
       const r = attachDwgProxies(out, buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer));
       unreadProxies = r.bad; if (r.objects) out.proxyObjects = r.objects;
-    } catch { /* kap çözülemedi */ }
+    } catch { /* kap çözülemedi: libredwg'nin saydığı okunamayan varlıklar bildirilir */ }
   }
   if (isDxf && pass) fixDxfProxies(out, pass); // Ü2.7
   if (!isDxf) { try { attachGraphicProxies(out, db.classes); } catch { /* grafik okunamadı */ } }

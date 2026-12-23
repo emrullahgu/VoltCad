@@ -838,15 +838,16 @@ export function writePassEntity(e, owner, w) {
   const arr = w.out.a, start = arr.length;
   if (p.vis && !proxyEntities(e)?.length) { st.stats.skipped++; st.stats.skippedTypes[e.type] = (st.stats.skippedTypes[e.type] || 0) + 1; return true; } // Ü2.7: R2004/R2007 DWG proxy'si, grafiksiz
   if (isRaw && !p.vis && (p.noData || (p.raw && !rawHasData(e.type, p.raw)) || (p.sat && !p.raw && !satBody(e.type, p.sat)))) { st.stats.skipped++; st.stats.skippedTypes[e.type] = (st.stats.skippedTypes[e.type] || 0) + 1; return true; }
+  let asBlock = false; // yabancı XDATA ve uzantı sözlüğü aşağıda INSERT'e eklenir
   if (p.raw && (p.vis || w.opts?.proxyBlock) && customInfo(e)) { // Ü2.7: DWG R2000 — özel nesne yerine grafiği (grafik yoksa ham kayıt: yazıcı atlar, rapora geçer)
     const list = proxyEntities(e, w.doc?.textStyles || null);
-    if (list?.length) { writeBlockRef(e, owner, w, st, list.map((x) => structuredClone(x)), e._xf || [1, 0, 0, 1, 0, 0]); st.stats.proxyBlocks = (st.stats.proxyBlocks || 0) + 1; return true; }
+    if (list?.length) { writeBlockRef(e, owner, w, st, list.map((x) => structuredClone(x)), e._xf || [1, 0, 0, 1, 0, 0]); st.stats.proxyBlocks = (st.stats.proxyBlocks || 0) + 1; asBlock = true; }
   }
   // u2-1-ole: taşınan OLE2FRAME bloğa sarılmaz: 10/11 ve ikili başlıktaki köşeler dönüştürülür (AutoCAD'de doğrudan OLE kalır)
-  const moved = isRaw && e._xf && p.raw && OLE_TYPES.has(e.type) ? transformRawOle(p.raw, e._xf) : null;
-  const wrapped = isRaw && e._xf && !moved;
+  const moved = !asBlock && isRaw && e._xf && p.raw && OLE_TYPES.has(e.type) ? transformRawOle(p.raw, e._xf) : null;
+  const wrapped = !asBlock && isRaw && e._xf && !moved;
   if (wrapped) writeWrapped(e, owner, w, st);
-  else {
+  else if (!asBlock) {
     st.busy.add(e);
     try { w.writeEnt(e, owner); } finally { st.busy.delete(e); }
     if (w.out.a !== arr) return true;

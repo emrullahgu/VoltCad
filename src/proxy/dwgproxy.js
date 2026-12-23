@@ -128,7 +128,7 @@ function openDwg(bytes) {
   if (!R2010_VERSIONS.includes(ver)) return null;
   const s = new InplaceR2010(bytes);
   if (!s.classes) return null;
-  return { ver, maint: maintOf(bytes), classes: s.classes, each: (fn) => { for (const [h, at] of s.loc) { const p = parseRecord2010(s.objSec.data, at); fn(h, p.type, s.objSec.data, at); } },
+  return { ver, maint: maintOf(bytes), classes: s.classes, each: (fn) => { for (const [h, at] of s.loc) { let p; try { p = parseRecord2010(s.objSec.data, at); } catch { continue; } fn(h, p.type, s.objSec.data, at); } }, // tek bozuk kayıt diğer proxy'leri düşürmez
     nameOf: (h) => { const c = s.cur(h); if (!c) return null; const ss = stringStream(c.b, parseRecord2010(c.b, c.at).dataEnd); return ss ? readTU(ss.r) : null; } };
 }
 

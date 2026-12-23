@@ -6,6 +6,8 @@ import { N_ } from '../i18n.js';
 /** AutoCAD'in kendi sınıfları (proxy değil): bayrak ve bildirim uygulanmaz */
 const CORE_APP = /^"?(ObjectDBX Classes|SCENEOE|ISM|WipeOut|ACDB_|AcDb|AutoCAD( \d{4})?"?$)/i;
 export const isCore = (c) => CORE_APP.test(c.app);
+/** AutoCAD ile gelen, uygulaması her zaman yüklü eklenti sınıfları (MPOLYGON, Express metinleri): AutoCAD'de proxy olmaz, bayrak ve bildirim uygulanmaz */
+const isShipped = (c) => /^"?(AcMPolygonObj|RTEXT\||ATEXT\|)/i.test(c.app);
 
 /** Başka uygulamanın nesnesi: {dxf, cpp, app, flags, unknown?} ya da null (AutoCAD'in kendi türü / ham değil) */
 export function customInfo(e) {
@@ -19,7 +21,7 @@ export function customInfo(e) {
 /** İşlem izni. what: PF anahtarı. Sınıf kaydı bilinmiyorsa izin verilir (kayıtta veri zaten değiştirilmez, blokla taşınır) */
 export function proxyAllows(e, what) {
   const c = customInfo(e);
-  return !c || !!c.unknown || (c.flags & PF[what]) !== 0;
+  return !c || !!c.unknown || isShipped(c) || (c.flags & PF[what]) !== 0;
 }
 
 const rawKeys = new WeakMap();
@@ -65,7 +67,7 @@ export function proxySummary(entities) {
   const s = { total: 0, noGraphics: 0, apps: {}, classes: {} };
   for (const e of entities) {
     const c = customInfo(e);
-    if (!c) continue;
+    if (!c || isShipped(c)) continue;
     s.total++;
     const app = appLabel(c.app) || N_('bilinmeyen uygulama');
     s.apps[app] = (s.apps[app] || 0) + 1;

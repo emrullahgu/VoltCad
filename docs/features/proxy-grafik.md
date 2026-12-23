@@ -23,7 +23,8 @@ nesneyle birlikte saklanan **grafiği** çözüp gösterir ve veriyi kayıtta ay
 Sınıf kaydındaki (CLASS, grup 90) bayraklar her düzenlemede denetlenir: silme 1, dönüşüm 2, renk 4, katman 8, çizgi tipi 16, çizgi tipi
 ölçeği 32, görünürlük 64, kopyalama 128, çizgi kalınlığı 256. İzin verilmeyen değişiklik o nesneye uygulanmaz ve nedeni yazılır; seçimdeki
 diğer nesneler etkilenmez. Patlatma silme izni ister. Sınıf kaydı olmayan proxy'de işlem serbesttir, çünkü ham veri zaten değiştirilmez.
-AutoCAD'in kendi sınıfları (ObjectDBX Classes vb.) proxy sayılmaz.
+AutoCAD'in kendi sınıfları (ObjectDBX Classes vb.) proxy sayılmaz. AutoCAD ile gelen eklenti sınıflarına (MPOLYGON, Express metinleri) bayrak
+uygulanmaz: bayrakları kısıtlı olsa da uygulamaları AutoCAD'de hep yüklüdür.
 
 ## Kayıtta ne olur
 
@@ -35,6 +36,8 @@ AutoCAD'in kendi sınıfları (ObjectDBX Classes vb.) proxy sayılmaz.
 | DWG R2000 dönüşümü | grafiği anonim blok + INSERT; raporda "dönüştürülen" | aynı | yazılmaz; raporda "kaybolan" |
 | DXF R12 | grafiği çizgilere patlatılır | aynı | yazılmaz |
 
+- Taşınan ya da kopyalanan proxy'nin sahip olduğu (grup 360) nesneler de yazılır. Yamada taşınan proxy'nin kaynak nesneleri aynen kalır,
+  yalnız sahipleri (330) bloktaki kayda çevrilir. Her kopya kendi nesne kopyasını alır.
 - R2000 DWG yazıcıları proxy kaydı yazamaz (yerleşik yazıcı atlar, LibreDWG bozuk 499 kaydı üretir). Bu yüzden proxy nesnesi ve onu
   gösteren sözlük girdisi hiç verilmez. Grafiği olmayan proxy varlığı "kaybolan" sayılır.
 - Tam yeniden yazım 2004 biçimindedir: R2010+ grup kodları 160/161/162 → 92/93/96, R2018'in 71/97 çifti → 95 olur; değerler değişmez.

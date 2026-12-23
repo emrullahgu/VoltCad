@@ -15,7 +15,7 @@ class W {
   constructor() { this.b = []; }
   rl(...v) { for (const x of v) { const u = x >>> 0; this.b.push(u & 255, (u >>> 8) & 255, (u >>> 16) & 255, u >>> 24); } return this; }
   rd(...v) { for (const x of v) this.b.push(...new Uint8Array(new Float64Array([x]).buffer)); return this; }
-  raw(b) { this.b.push(...b); return this; }
+  raw(b) { for (const x of b) this.b.push(x); return this; }
   pad() { while (this.b.length & 3) this.b.push(0); return this; }
   ps(s) { for (const c of s) this.b.push(c.charCodeAt(0) & 255); this.b.push(0); return this.pad(); }
   us(s) { for (const c of s) { const u = c.charCodeAt(0); this.b.push(u & 255, u >> 8); } this.b.push(0, 0); return this.pad(); }

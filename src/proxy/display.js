@@ -3,6 +3,7 @@
 import { entityGraphics } from './data.js';
 import { metafileEntities } from './entities.js';
 import { clipPrims, transformPts } from '../xclip.js';
+import { customInfo } from './custom.js'; // döngüsel, yalnız çağrı anında kullanılır
 
 export const proxyDisplay = { show: 1 };
 const CLIP_WORK = 5e7;
@@ -40,7 +41,8 @@ export const hasProxyGraphics = (e) => !!entityGraphics(e)?.ops.length;
 
 /** tess: geometry.js tess (döngüsel içe aktarmayı önlemek için parametre). m: _xf dahil matris */
 export function proxyPrims(e, ctx, out, m, tess, pl) {
-  const show = ctx.pass?.full ? 1 : proxyDisplay.show;
+  let show = ctx.pass?.full ? 1 : proxyDisplay.show;
+  if (show !== 1 && !customInfo(e)) show = 1; // AutoCAD'in kendi ham türleri (TOLERANCE, SHAPE…) proxy değildir: PROXYSHOW onları gizlemez
   if (!show) return;
   const list = proxyEntities(e, ctx.styles || null);
   if (!list?.length) {

@@ -209,3 +209,45 @@ test('düşman grafik: iç içe 60 kırpma × 256 köşe × 40 bin daire süre s
   tess(e, { m: I, layer: null, color: null, blocks: new Map(), depth: 0, pass: newTessPass(5e6) }, out);
   assert.ok(performance.now() - t0 < 15000, String(performance.now() - t0)); assert.ok(out.length > 0);
 });
+
+// ---------------------------------------------------------------- bağımsız inceleme (Ü2.7-r)
+
+/** Sahiplik denetimi: her proxy'nin 360'ı var olan ve sahibi (330) o varlık olan nesneyi gösterir; nesne paylaşılmaz, tutamaç yinelenmez */
+function checkOwned(txt, n) {
+  const R = F.records(txt).filter((r) => r.sec !== 'HEADER' && r.sec !== 'CLASSES'), H = new Map();
+  for (const r of R) { const h = r.type === 'DIMSTYLE' ? r.pairs.find((p) => p[0] === 105)?.[1] : r.h; if (h) { assert.ok(!H.has(h), 'yinelenen ' + h); H.set(h, r); } }
+  const seen = new Set();
+  for (const r of R) if (r.type === 'ACAD_PROXY_ENTITY') { const h = val({ pairs: F.proxyBody(r) }, 360), o = H.get(h); assert.equal(o?.type, 'ACAD_PROXY_OBJECT', `${r.h} → ${h}`); assert.equal(val(o, 330), r.h); assert.ok(!seen.has(h)); seen.add(h); }
+  assert.equal(seen.size, n);
+  assert.equal(R.filter((r) => r.type === 'ACAD_PROXY_OBJECT').length, n + 1, 'öksüz nesne yok'); // + sözlükteki kural nesnesi
+}
+test('taşınan ve kopyalanan proxy: sahip olunan nesne kaybolmaz, her kopya kendi nesnesini gösterir (yama + tam yazım)', () => {
+  for (const patch of [true, false]) for (const moveSrc of [false, true]) {
+    const doc = open(F.addProxies(BASE)), it = prox(doc);
+    for (const dx of [30, 0, 60]) { const c = structuredClone(it.e); delete c.handle; delete c.uid; if (dx) c._xf = [1, 0, 0, 1, dx, 0]; doc.commit('k', [{ id: newId(), before: null, after: c }]); }
+    if (moveSrc) doc.transformIds('t', [it.id], [1, 0, 0, 1, 9, 0]);
+    const out = writeDxf2004(doc, patch ? {} : { patch: false }); checkOwned(out, 4);
+    assert.equal(F.records(out).filter((r) => r.type === 'CLASS' && val(r, 1) === 'ACME_PUMP').length, 1, 'ASCII dışı uygulama adında sınıf yinelenmez');
+    for (const r of F.records(out).filter((x) => /^ACAD_PROXY/.test(x.type))) assert.equal(+val({ pairs: F.proxyBody(r) }, 91), clsIndex(out, r.type === 'ACAD_PROXY_ENTITY' ? 'ACME_PUMP' : 'ACME_RULES'));
+  }
+});
+
+test('AutoCAD ile gelen MPOLYGON sınıf bayrakları yüzünden kilitlenmez; PROXYSHOW yalnız başka uygulamaların nesnelerini gizler', () => {
+  const g = F.pumpGraphics(), P = F.toPairs(BASE);
+  F.insertBefore(P, 'CLASSES', F.cls('MPOLYGON', 'AcDbMPolygon', '"AcMPolygonObj15|Version(1.0.0.0) Product Desc: Object enabler for the AcDbMPolygon entity|Company: Autodesk, Inc."', 1025));
+  F.insertBefore(P, 'ENTITIES', [[0, 'MPOLYGON'], [5, 'BC01'], [330, '1F'], [100, 'AcDbEntity'], [8, '0'], [92, String(g.length)], ...bytesToChunks(g), [100, 'AcDbMPolygon'], [70, '1']]);
+  const doc = open(F.toText(P)), it = [...doc.items.values()].find((i) => i.e.type === 'MPOLYGON'); assert.equal(it.prims.length, 3); assert.equal(proxySummary([it.e]).total, 0);
+  doc.transformIds('t', [it.id], [1, 0, 0, 1, 5, 0]); assert.deepEqual(doc.items.get(it.id).e._xf, [1, 0, 0, 1, 5, 0]);
+  const core = { type: 'TOLERANCE', layer: '0', _pass: { raw: [[0, 'TOLERANCE'], [100, 'AcDbEntity'], [92, String(g.length)], ...bytesToChunks(g), [100, 'AcDbFcf']] } }, out = [];
+  try { proxyDisplay.show = 0; tess(core, { m: I, layer: null, color: null, blocks: new Map(), depth: 0, pass: newTessPass(1e5) }, out); } finally { proxyDisplay.show = 1; }
+  assert.equal(out.length, 3);
+});
+
+test('R2000 dönüşümü: proxy yerine geçen INSERT, proxy üzerindeki yabancı XDATA ve uzantı sözlüğünü taşır', () => {
+  const P = F.toPairs(F.addProxies(BASE)), i = P.findIndex((p) => p[0] === 5 && p[1] === 'BB10'); let j = i; while (P[j][0] !== 0) j++;
+  P.splice(j, 0, [1001, 'ACAD'], [1000, 'pompa-7'], [1005, 'BB10']); P.splice(i + 1, 0, [102, '{ACAD_XDICTIONARY'], [360, 'BC00'], [102, '}']);
+  F.insertBefore(P, 'OBJECTS', [[0, 'DICTIONARY'], [5, 'BC00'], [330, 'BB10'], [100, 'AcDbDictionary'], [281, '1'], [3, 'X'], [360, 'BC01'], [0, 'XRECORD'], [5, 'BC01'], [330, 'BC00'], [100, 'AcDbXrecord'], [280, '1'], [1, 'veri']]);
+  const R = F.records(writeDxf2004(open(F.toText(P)), DWG_DXF_OPTS)), ins = R.find((r) => r.type === 'INSERT' && r.pairs.some((p) => p[1] === 'pompa-7')); assert.ok(ins);
+  assert.equal(val(ins, 1005), ins.h); const x = R.find((r) => r.type === 'DICTIONARY' && r.h === val(ins, 360)); assert.equal(val(x, 330), ins.h);
+  assert.ok(R.some((r) => r.type === 'XRECORD' && r.h === val(x, 360)));
+});
