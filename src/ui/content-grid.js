@@ -84,7 +84,8 @@ export function createContentGrid(h, o) {
     if (to != null) { stop(); vl.scrollTo(to); pick(items[to], { shiftKey: e.shiftKey }); return; }
     if (it && e.key === 'Enter') { stop(); o.onActivate(it); return; }
     if (it && (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))) { stop(); const r = (vl.row(i) || el).getBoundingClientRect(); o.onMenu?.(targets(it), r.left + 20, r.bottom - 10, true); return; }
-    if (it && o.onKey?.(e, targets(it))) stop();
+    if (it && o.onKey?.(e, targets(it))) { stop(); return; }
+    if (e.key === 'Delete' || e.key === 'Backspace') stop(); // odak paletteyken çizimdeki seçim silinmesin
   });
   mount();
   return {

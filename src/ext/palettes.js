@@ -13,6 +13,7 @@ import { drawThumb } from '../hatchpalette.js';
 import { LIBRARY_PATTERNS } from '../hatchlib.js';
 import { userPatterns, lookup as patternOf } from './hatch2.js';
 import { showMenu } from './ctxmenu.js';
+import { isReviewActive } from './review.js';
 import { t, tn, N_ } from '../i18n.js';
 
 const DND_TYPE = 'application/x-voltcad-palette';
@@ -163,8 +164,13 @@ async function engine(tokens) {
 }
 
 // ---------------------------------------------------------------- öğe çalıştırma
+/** İnceleme modunda yerleştirme / ön ayar yok (tanım ve katman da eklenmez); komutları editor.run süzer */
+const readOnly = () => { if (!isReviewActive()) return false; H().toast(t('İnceleme modunda çizime içerik eklenemez'), true); return true; };
 function runItem(it) {
   const host = H(), ed = host.editor;
+  toolProps?.end(); // önceki aracın katmanı / rengi yeni aracın "eski" değeri sayılmasın
+  if (isReviewActive() && it.kind === 'macro') return runMacro(it.macro, it.label);
+  if (it.kind !== 'macro' && readOnly()) return;
   if (it.kind === 'macro') return it.layer || it.color != null ? withProps(it, () => runMacro(it.macro, it.label)) : runMacro(it.macro, it.label);
   if (!needDrawing()) return;
   if (it.kind === 'hatch') { startHatch(it); focusCanvas(); return; }
@@ -176,16 +182,21 @@ function runItem(it) {
  * Araç özellikleri: komut sürerken geçerli katman / renk öğeninkidir, bitince eskisi geri gelir (AutoCAD araç özellikleri).
  * Kullanıcı arada katmanı kendisi değiştirdiyse onunki kalır.
  */
+let toolProps = null; // süren aracın özellikleri: {end()} bir kez geri yükler
 async function withProps(it, fn) {
   const ed = H().editor, was = [ed.currentLayer, ed.currentColor];
-  if (it.layer) { if (!ed.doc.layers.has(it.layer)) ed.doc.addLayer(it.layer); ed.currentLayer = it.layer; }
-  if (it.color != null) ed.currentColor = it.color;
-  H().renderLayers();
-  try { const ok = await fn(); await waitIdle({ aborted: false, cmd: ed.pendingCommand || ed.lastCommand }); return ok; } finally {
+  const own = { end() {
+    if (toolProps !== own) return;
+    toolProps = null;
     if (it.layer && ed.currentLayer === it.layer && ed.doc.layers.has(was[0])) ed.currentLayer = was[0];
     if (it.color != null && ed.currentColor === it.color) ed.currentColor = was[1];
     H().renderLayers();
-  }
+  } };
+  toolProps = own;
+  if (it.layer) { if (!ed.doc.layers.has(it.layer)) ed.doc.addLayer(it.layer); ed.currentLayer = it.layer; }
+  if (it.color != null) ed.currentColor = it.color;
+  H().renderLayers();
+  try { const ok = await fn(); await waitIdle({ aborted: false, cmd: ed.pendingCommand || ed.lastCommand }); return ok; } finally { own.end(); }
 }
 /** Tarama öğesi: nokta nokta uygulanır (araç: palhatch.js) */
 export const pendingHatch = () => placingHatch;
@@ -194,6 +205,8 @@ function startHatch(it) {
   placingHatch = it;
   H().editor.run('palhatch');
 }
+/** Testler için */
+export const _test = { run: (it) => runItem(it) };
 function applyPreset(it) {
   const host = H(), ed = host.editor, doc = ed.doc;
   let made = false;
@@ -260,6 +273,8 @@ const PLACED = new Set(['symbol', 'block', 'hatch']);
 function startPlacement(item) {
   const host = H(), ed = host.editor;
   if (item.begin) return !!item.begin() && !!ed.tool;
+  if (readOnly()) return false;
+  toolProps?.end();
   if (item.kind === 'hatch') { startHatch(item); return !!ed.tool; }
   if (item.kind === 'symbol') { host.app.activeSymbol = item.symbol; ed.run('symbol:' + item.symbol); return !!ed.tool; }
   return startBlock(item) && !!ed.tool;
@@ -276,7 +291,7 @@ function onDragOver(e) {
   e.dataTransfer.dropEffect = 'copy';
   if (!drawingOpen() || !drag.item.begin && !PLACED.has(drag.item.kind)) return; // makro / tanım: bırakınca çalışır
   const ed = H().editor;
-  if (!drag.started) { drag.started = startPlacement(drag.item); if (!drag.started) return; }
+  if (!drag.started) { if (drag.failed) return; drag.started = startPlacement(drag.item); if (!drag.started) { drag.failed = true; return; } } // neden bir kez bildirilir
   const [sx, sy] = canvasXY(e);
   ed.updateCursor(sx, sy);
   H().renderer.requestOverlay();
@@ -293,7 +308,7 @@ function onDrop(e) {
   const host = H(), ed = host.editor;
   if (!needDrawing()) return;
   if (!drag.item.begin && !PLACED.has(drag.item.kind)) { drag.dropped = true; if (drag.item.drop) drag.item.drop(); else runItem(drag.item); return; }
-  if (!drag.started) drag.started = startPlacement(drag.item);
+  if (!drag.started && !drag.failed) drag.started = startPlacement(drag.item);
   if (!drag.started || !ed.tool?.onPoint) return;
   const [sx, sy] = canvasXY(e);
   ed.updateCursor(sx, sy);

@@ -184,7 +184,7 @@ export function setPlacer(p) { placer = p; }
 export function placeBlock(src, name, { redefine = false, ...opts } = {}) {
   if (blocked() || !placer) return false;
   const ed = H().editor;
-  if (ed.tool || ed.pendingCommand) ed.cancel(true);
+  for (let i = 0; i < 6 && (ed.tool || ed.pendingCommand); i++) ed.cancel(true); // şeffaf komut sürüyorsa önce o, sonra dış komut
   let stage = null, as = name;
   if (src && !src.current && src.doc !== modelDoc()) {
     try { stage = stageTables(txCtx(), () => installFrom(modelDoc(), src.doc, name, { redefine })); } catch (err) { say(err.message, true); return false; }

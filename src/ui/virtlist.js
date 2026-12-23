@@ -41,7 +41,9 @@ export function createVirtList(scroller, o) {
     if (c !== cols) { cols = c; clear(); }
     pane.style.height = `${Math.ceil(count / cols) * o.rowH}px`;
     const [a, b] = range({ scrollTop: scroller.scrollTop || 0, height: viewH(), rowH: o.rowH, count, cols, overscan: o.overscan });
-    for (const [i, el] of live) if (i < a || i >= b) { el.remove(); live.delete(i); }
+    // odaktaki satır (yazılan ad, açık hücre denetimi) kaydırılınca da kalır: yazılan yitmesin
+    const act = doc.activeElement, busy = act && act !== scroller ? act : null;
+    for (const [i, el] of [...live]) if ((i < a || i >= b) && !(busy && i < count && el.contains(busy))) { el.remove(); live.delete(i); }
     for (let i = a; i < b; i++) if (!live.has(i)) { const el = o.render(i); place(el, i); live.set(i, el); pane.append(el); }
   }
   function clear() { for (const el of live.values()) el.remove(); live.clear(); }

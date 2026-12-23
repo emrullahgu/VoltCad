@@ -2,7 +2,7 @@
 // kopyalanması. DesignCenter ve Bloklar paletinin (Kitaplıklar) ortak saf mantığı; DOM yok.
 // Bağımlılıklar (iç bloklar, katmanlar, çizgi tipleri, yazı stilleri) pano planlayıcısıyla (clipboard/clip.js) taşınır.
 import { buildClip, planPaste } from './clipboard/clip.js';
-import { userBlocks } from './block/core.js';
+import { userBlocks, blockDeps } from './block/core.js';
 import { dsState } from './dimstyle.js';
 import { isXrefBlock } from './xref.js';
 import { t, N_ } from './i18n.js';
@@ -53,6 +53,11 @@ export function installFrom(dst, src, name, { redefine = false } = {}) {
   // yeniden tanımlamada planlayıcı eski tanımı görmez; iç bloklar yine korunur
   const view = have == null ? dst : Object.create(dst, { blocks: { value: new Map([...dst.blocks].filter(([k]) => k !== have)) } });
   const plan = planPaste(view, clipOf(src, [{ type: 'INSERT', layer: '0', name, insertionPoint: { x: 0, y: 0, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0 }]));
+  if (have != null) { // korunan iç blok yeniden tanımlanan bloğu içeriyorsa tanım kendini içerirdi
+    const defs = new Map([...view.blocks, ...plan.blocks].map(([k, b]) => [k === name ? have : k, b])), inner = new Set();
+    for (const e of defs.get(have)?.entities || []) if (e?.type === 'INSERT' && e.name) inner.add(e.name === name ? have : e.name);
+    if (blockDeps(defs, [...inner]).has(have)) throw new Error(t('"{name}" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)', { name: have }));
+  }
   put(dst.ltypes, plan.ltypes); put(dst.textStyles, plan.textStyles); put(dst.layers, plan.layers);
   for (const [k, b] of plan.blocks) {
     const n = k === name && have != null ? have : k;
