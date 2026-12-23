@@ -1,0 +1,92 @@
+{
+  "GEÇİŞ EĞRİSİ": "COURBE DE RACCORDEMENT",
+  "Çizgi, yay, elips yayı, spline ya da açık polyline seçin": "Sélectionnez une ligne, un arc, un arc d’ellipse, une spline ou une polyligne ouverte",
+  "Kapalı nesnenin ucu yoktur; açık bir nesne seçin": "Un objet fermé n’a pas d’extrémité ; sélectionnez un objet ouvert",
+  "Sürekliliği girin": "Entrez la continuité",
+  "İkinci nesneyi seçin": "Sélectionnez le deuxième objet",
+  "Seçilen uçlar çakışık: arada geçiş eğrisi oluşmaz": "Les extrémités sélectionnées coïncident : aucune courbe de raccordement ne peut être créée entre elles",
+  "Geçiş eğrisi": "Courbe de raccordement",
+  "Geçiş eğrisi eklendi": "Courbe de raccordement ajoutée",
+  "Süreklilik = {v}": "Continuité = {v}",
+  "Yumuşak": "Lisse",
+  "İki ayrı nesne seçin": "Sélectionnez deux objets différents",
+  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (Kırpma modu \"kırpMa\" ise yalnız yay ya da pah eklenir)": "Impossible de créer un angle entre une polyligne fermée et un autre objet (en mode d’ajustement « Non ajusté », seul l’arc ou le chanfrein est ajouté)",
+  "Çizgiler aynı doğru üzerinde": "Les lignes sont colinéaires",
+  "Pah yalnız doğru parçalar arasında yapılır": "Seuls des segments droits peuvent être chanfreinés",
+  "Çizgi, yay, daire, elips, spline veya polyline seçin": "Sélectionnez une ligne, un arc, un cercle, une ellipse, une spline ou une polyligne",
+  "Nesneler kesişmiyor": "Les objets ne se coupent pas",
+  "{n} blok parçalanamayacak kadar büyük (çok fazla nesne oluşurdu); olduğu gibi bırakıldı": {
+    "one": "{n} bloc est trop volumineux pour être décomposé (trop d’objets seraient créés) ; laissé tel quel",
+    "many": "{n} blocs sont trop volumineux pour être décomposés (trop d’objets seraient créés) ; laissés tels quels",
+    "other": "{n} blocs sont trop volumineux pour être décomposés (trop d’objets seraient créés) ; laissés tels quels"
+  },
+  "{n} blok \"parçalanabilir\" değil (blok tanımında kapalı)": {
+    "one": "{n} bloc n’est pas décomposable (désactivé dans la définition du bloc)",
+    "many": "{n} blocs ne sont pas décomposables (désactivé dans la définition du bloc)",
+    "other": "{n} blocs ne sont pas décomposables (désactivé dans la définition du bloc)"
+  },
+  "{n} blok boş": {
+    "one": "{n} bloc est vide",
+    "many": "{n} blocs sont vides",
+    "other": "{n} blocs sont vides"
+  },
+  "{n} blok tanımı çizimde yok": {
+    "one": "{n} définition de bloc est absente du dessin",
+    "many": "{n} définitions de blocs sont absentes du dessin",
+    "other": "{n} définitions de blocs sont absentes du dessin"
+  },
+  "{n} nesne kilitli katmanda": {
+    "one": "{n} objet se trouve sur un calque verrouillé",
+    "many": "{n} objets se trouvent sur un calque verrouillé",
+    "other": "{n} objets se trouvent sur un calque verrouillé"
+  },
+  "{n} nesne parçalanabilir türde değil": {
+    "one": "{n} objet n’est pas d’un type décomposable",
+    "many": "{n} objets ne sont pas d’un type décomposable",
+    "other": "{n} objets ne sont pas d’un type décomposable"
+  },
+  "{n} nesne blok değil": {
+    "one": "{n} objet n’est pas un bloc",
+    "many": "{n} objets ne sont pas des blocs",
+    "other": "{n} objets ne sont pas des blocs"
+  },
+  "{n} polyline genişlik bilgisini yitirdi (Geri al ile döner)": {
+    "one": "{n} polyligne a perdu ses informations de largeur (Annuler les rétablit)",
+    "many": "{n} polylignes ont perdu leurs informations de largeur (Annuler les rétablit)",
+    "other": "{n} polylignes ont perdu leurs informations de largeur (Annuler les rétablit)"
+  },
+  "{n} bloğun öznitelikleri etikete döndü (değerler yazı olarak kalsın diye BURST kullanın)": {
+    "one": "Les attributs de {n} bloc sont redevenus des étiquettes (utilisez BURST pour conserver les valeurs sous forme de texte)",
+    "many": "Les attributs de {n} blocs sont redevenus des étiquettes (utilisez BURST pour conserver les valeurs sous forme de texte)",
+    "other": "Les attributs de {n} blocs sont redevenus des étiquettes (utilisez BURST pour conserver les valeurs sous forme de texte)"
+  },
+  "NOKTADAN KOPAR": "COUPER AU POINT",
+  "Tam elips ve kapalı spline tek noktadan koparılamaz": "Une ellipse complète ou une spline fermée ne peut pas être coupée en un seul point",
+  "Kopma noktasını belirtin": "Spécifiez le point de coupure",
+  "Kaynağa birleştirilecek elips yaylarını seçin": "Sélectionnez les arcs d’ellipse à joindre à la source",
+  "Birleştirmek için en az iki açık nesne seçin (çizgi, yay, polyline, elips yayı, spline)": "Sélectionnez au moins deux objets ouverts à joindre (ligne, arc, polyligne, arc d’ellipse, spline)",
+  "Kapalı nesnenin uzunluğu değiştirilemez": "La longueur d’un objet fermé ne peut pas être modifiée",
+  "Spline yalnız kısaltılabilir; bu uzunluk uygun değil": "Une spline ne peut être que raccourcie ; cette longueur ne convient pas",
+  "Açı yalnız yayda değiştirilir ve 0 ile 360 derece arasında kalmalıdır": "L’angle ne se modifie que pour un arc et doit rester compris entre 0 et 360 degrés",
+  "Bu uzunluk uygulanamaz: nesne tümden yok olur ya da yay tam turu aşar": "Cette longueur ne peut pas être appliquée : l’objet disparaîtrait ou l’arc dépasserait un tour complet",
+  "Çizgi, yay ve spline'lar polyline'a dönüştürülsün mü?": "Convertir les lignes, arcs et splines en polylignes ?",
+  "Duyarlığı girin": "Entrez la précision",
+  "Duyarlık 0 ile 99 arasında olmalı": "La précision doit être comprise entre 0 et 99",
+  "İkisi": "Les deux",
+  "Birleştirme türü = {v}": "Type de jonction = {v}",
+  "Tolerans mesafesini girin": "Entrez la distance de tolérance",
+  "Köşe birleştirme türünü girin": "Entrez le type de jonction des sommets",
+  "Bu toleransla birleşen polyline yok": "Aucune polyligne ne se joint avec cette tolérance",
+  "{n} polyline birleştirildi → {k} polyline": {
+    "one": "{n} polyligne jointe → {k} polyligne(s)",
+    "many": "{n} polylignes jointes → {k} polyligne(s)",
+    "other": "{n} polylignes jointes → {k} polyligne(s)"
+  },
+  "Kaynak nesneyi ya da birlikte birleştirilecek nesneleri seçin": "Sélectionnez l’objet source ou plusieurs objets à joindre ensemble",
+  "{n} dış başvuru parçalanamaz (önce XREF Bağla ile bloğa çevirin)": {
+    "one": "{n} référence externe ne peut pas être décomposée (convertissez-la d’abord en bloc avec XREF Lier)",
+    "many": "{n} références externes ne peuvent pas être décomposées (convertissez-les d’abord en blocs avec XREF Lier)",
+    "other": "{n} références externes ne peuvent pas être décomposées (convertissez-les d’abord en blocs avec XREF Lier)"
+  },
+  "Spline ağırlıkları": "Poids de la spline"
+}

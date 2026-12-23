@@ -1,0 +1,67 @@
+{
+  "{n} dinamik bloğun parametreleri yazılamadı (blok statik kalır)": {
+    "other": "{n} 个动态块的参数无法写入（块将变为静态块）"
+  },
+  "{n} katman, blok ya da pafta eklenti verisi yazılamadı": {
+    "other": "图层、块或布局上的 {n} 项应用程序数据无法写入"
+  },
+  "{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD'de statik olur. Dinamik blokları korumak için çizimi AutoCAD'de DXF olarak kaydedip VoltCad'de o DXF ile çalışın.": {
+    "other": "{n} 个动态块的参数和动作无法写入：块的外观不变，但在 AutoCAD 中将变为静态块。要保留动态块，请在 AutoCAD 中将图形另存为 DXF，然后在 VoltCad 中使用该 DXF。"
+  },
+  "{n} katman, blok ya da pafta eklenti verisi DWG'den okunamadığı için yazılamaz.": {
+    "other": "图层、块或布局上的 {n} 项应用程序数据无法写入，因为未能从 DWG 中读取。"
+  },
+  "renk {c}": "颜色 {c}",
+  "çizgi tipi {c}": "线型 {c}",
+  "kalınlık {c}": "线宽 {c}",
+  "saydamlık %{c}": "透明度 {c}%",
+  "Pencere {n}: donuk {list}; geçersiz kılınan {list2}": "视口 {n}：冻结 {list}；替代 {list2}",
+  "Pencerede dondur": "在视口中冻结",
+  "Pencerede çöz": "在视口中解冻",
+  "Pencere görünürlüğünü sıfırla": "重置视口可见性",
+  "Pencere geçersiz kılmalarını kaldır": "删除视口替代",
+  "Pencere katman özelliği": "视口图层特性",
+  "{n} pencere katmanı değişti": {
+    "other": "已更改 {n} 个视口图层"
+  },
+  "Pencereye tıklayın": "请单击视口",
+  "Renk (ACI 1–255 ya da #rrggbb; . = katmanın rengi)": "颜色（ACI 1–255 或 #rrggbb；. = 图层颜色）",
+  "Çizgi tipi adı (. = katmanınki)": "线型名称（. = 图层线型）",
+  "Kalınlık, mm (. = katmanınki)": "线宽，mm（. = 图层线宽）",
+  "Saydamlık, % 0–90 (. = katmanınki)": "透明度，% 0–90（. = 图层透明度）",
+  "Çizgi tipi çizimde yok: {c}": "图形中没有该线型：{c}",
+  "Geçersiz kalınlık: {c}": "线宽无效：{c}",
+  "Saydamlık 0–90 arasında olmalı": "透明度必须介于 0 和 90 之间",
+  "Katman adları (virgülle, * ? kullanılabilir)": "图层名称（以逗号分隔，可使用 * ?）",
+  "Bu paftada pencere yok.": "此布局中没有视口。",
+  "Bütün pencerelerde donuk eklenecek yeni katmanların adları": "在所有视口中冻结的新图层的名称",
+  "Geçersiz katman adı: {c}": "图层名称无效：{c}",
+  "Bu adlarda katman zaten var.": "已存在使用这些名称的图层。",
+  "Pencerelerde donuk yeni katman": "在视口中冻结的新图层",
+  "{n} katman eklendi; bütün pencerelerde donuk": {
+    "other": "已添加 {n} 个图层；在所有视口中均冻结"
+  },
+  "Varsayılanı değişecek katmanlar": "要更改默认设置的图层",
+  "Yeni pencerelerde": "在新视口中",
+  "Yeni pencere varsayılanı": "新视口默认设置",
+  "{n} katmanın yeni pencere varsayılanı değişti": {
+    "other": "已更改 {n} 个图层的新视口默认设置"
+  },
+  "Pencere katmanları paftada değişir: önce bir pafta sekmesine geçin.": "视口图层须在布局中更改：请先切换到布局选项卡。",
+  "Pencere katmanları — VPLAYER": "视口图层 — VPLAYER",
+  "{layout} — pencere {n}": "{layout} — 视口 {n}",
+  "Bu pencerede dondur": "在此视口中冻结",
+  "Pencere rengi": "视口颜色",
+  "Pencere çizgi tipi": "视口线型",
+  "Pencere kalınlığı (mm)": "视口线宽 (mm)",
+  "Pencere saydamlığı (%)": "视口透明度 (%)",
+  "Yeni pencerelerde dondur": "在新视口中冻结",
+  "Kalınlık (mm)": "线宽 (mm)",
+  "Saydamlık %": "透明度 %",
+  "Yeni pencerede donuk": "在新视口中冻结",
+  "{n} katman daha var; aramayla daraltın": {
+    "other": "还有 {n} 个图层；请通过搜索缩小范围"
+  },
+  "Pencere katmanları": "视口图层",
+  "Evet ({name})": "是（{name}）"
+}

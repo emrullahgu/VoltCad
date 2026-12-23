@@ -14,5 +14,5 @@
   "İnceleme modu: {n} komut gizlendi": { "one": "Prüfmodus: {n} Befehl ausgeblendet", "other": "Prüfmodus: {n} Befehle ausgeblendet" },
   "varsayılan seçenek": "Standardoption",
   "Komut seçenekleri": "Befehlsoptionen",
-  "Komut paleti (KOMUTARA)": "Befehlspalette (KOMUTARA)"
+  "Komut paleti (KOMUTARA)": "Befehlspalette (CMDPALETTE)"
 }

@@ -1,0 +1,29 @@
+{
+  "bilinmeyen uygulama": "未知应用程序",
+  "PROXYSHOW 0, 1 ya da 2 olmalı": "PROXYSHOW 必须为 0、1 或 2",
+  "Proxy (başka uygulama) nesnelerinin gösterimi: 0 gösterme, 1 kayıtlı grafik, 2 yalnız sınır kutusu": "代理（其他应用程序）对象的显示：0 不显示，1 存储的图形，2 仅边界框",
+  "DWG içindeki {n} özel (proxy) varlık bu sürümde okunamadı: gösterilmiyor ve DXF kaydına geçmez": {
+    "other": "此版本无法读取 DWG 中的 {n} 个自定义（代理）图元：不会显示，也不会写入 DXF"
+  },
+  "Çizimde başka uygulamalara ait {n} özel (proxy) nesne var: {apps}. Gösterim: PROXYSHOW, ayrıntı: PROXYBILGI": {
+    "other": "图形包含 {n} 个来自其他应用程序的自定义（代理）对象：{apps}。显示：PROXYSHOW，详细信息：PROXYINFO"
+  },
+  "silinemez": "无法删除",
+  "taşınamaz / döndürülemez / ölçeklenemez": "无法移动 / 旋转 / 缩放",
+  "kopyalanamaz": "无法复制",
+  "rengi değiştirilemez": "无法更改颜色",
+  "katmanı değiştirilemez": "无法更改图层",
+  "çizgi tipi değiştirilemez": "无法更改线型",
+  "çizgi tipi ölçeği değiştirilemez": "无法更改线型比例",
+  "çizgi kalınlığı değiştirilemez": "无法更改线宽",
+  "görünürlüğü değiştirilemez": "无法更改可见性",
+  "Proxy nesnesi, oluşturan uygulamanın izin bayrakları nedeniyle {list} — işlem bu nesnelere uygulanmadı": "代理对象：由于创建它的应用程序设置的权限标志，{list} — 操作未应用于这些对象",
+  "Proxy nesnesi patlatılamaz: oluşturan uygulama silinmesine izin vermiyor": "无法分解代理对象：创建它的应用程序不允许将其删除",
+  "Çizimde başka uygulamalara ait özel (proxy) nesne yok": "图形中没有来自其他应用程序的自定义（代理）对象",
+  "taşı/döndür/ölçekle": "移动/旋转/缩放",
+  "kopyala": "复制",
+  "renk": "颜色",
+  "sınıf kaydı yok": "无类记录",
+  "{cls} ({app}): {n} nesne, {g} tanesi grafikli; izinler: {perm}": "{cls} ({app})：{n} 个对象，其中 {g} 个带图形；权限：{perm}",
+  "Seçili nesne: {cls} — {cpp}, {app}": "所选对象：{cls} — {cpp}，{app}"
+}

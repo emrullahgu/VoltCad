@@ -1,0 +1,83 @@
+{
+  "{n} dinamik bloğun parametreleri yazılamadı (blok statik kalır)": {
+    "one": "les paramètres de {n} bloc dynamique n’ont pas pu être écrits (le bloc devient statique)",
+    "many": "les paramètres de {n} blocs dynamiques n’ont pas pu être écrits (les blocs deviennent statiques)",
+    "other": "les paramètres de {n} blocs dynamiques n’ont pas pu être écrits (les blocs deviennent statiques)"
+  },
+  "{n} katman, blok ya da pafta eklenti verisi yazılamadı": {
+    "one": "{n} donnée d’application d’un calque, d’un bloc ou d’une présentation n’a pas pu être écrite",
+    "many": "{n} données d’application de calques, de blocs ou de présentations n’ont pas pu être écrites",
+    "other": "{n} données d’application de calques, de blocs ou de présentations n’ont pas pu être écrites"
+  },
+  "{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD'de statik olur. Dinamik blokları korumak için çizimi AutoCAD'de DXF olarak kaydedip VoltCad'de o DXF ile çalışın.": {
+    "one": "Les paramètres et les actions de {n} bloc dynamique ne peuvent pas être écrits : le bloc garde le même aspect, mais devient statique dans AutoCAD. Pour conserver les blocs dynamiques, enregistrez le dessin au format DXF dans AutoCAD et travaillez sur ce DXF dans VoltCad.",
+    "many": "Les paramètres et les actions de {n} blocs dynamiques ne peuvent pas être écrits : les blocs gardent le même aspect, mais deviennent statiques dans AutoCAD. Pour conserver les blocs dynamiques, enregistrez le dessin au format DXF dans AutoCAD et travaillez sur ce DXF dans VoltCad.",
+    "other": "Les paramètres et les actions de {n} blocs dynamiques ne peuvent pas être écrits : les blocs gardent le même aspect, mais deviennent statiques dans AutoCAD. Pour conserver les blocs dynamiques, enregistrez le dessin au format DXF dans AutoCAD et travaillez sur ce DXF dans VoltCad."
+  },
+  "{n} katman, blok ya da pafta eklenti verisi DWG'den okunamadığı için yazılamaz.": {
+    "one": "{n} donnée d’application d’un calque, d’un bloc ou d’une présentation ne peut pas être écrite, car elle n’a pas pu être lue dans le DWG.",
+    "many": "{n} données d’application de calques, de blocs ou de présentations ne peuvent pas être écrites, car elles n’ont pas pu être lues dans le DWG.",
+    "other": "{n} données d’application de calques, de blocs ou de présentations ne peuvent pas être écrites, car elles n’ont pas pu être lues dans le DWG."
+  },
+  "renk {c}": "couleur {c}",
+  "çizgi tipi {c}": "type de ligne {c}",
+  "kalınlık {c}": "épaisseur de ligne {c}",
+  "saydamlık %{c}": "transparence {c} %",
+  "Pencere {n}: donuk {list}; geçersiz kılınan {list2}": "Fenêtre {n} : gelés {list} ; remplacés {list2}",
+  "Pencerede dondur": "Geler dans la fenêtre",
+  "Pencerede çöz": "Libérer dans la fenêtre",
+  "Pencere görünürlüğünü sıfırla": "Réinitialiser la visibilité de la fenêtre",
+  "Pencere geçersiz kılmalarını kaldır": "Supprimer les remplacements de la fenêtre",
+  "Pencere katman özelliği": "Propriété de calque de la fenêtre",
+  "{n} pencere katmanı değişti": {
+    "one": "{n} calque de fenêtre modifié",
+    "many": "{n} calques de fenêtre modifiés",
+    "other": "{n} calques de fenêtre modifiés"
+  },
+  "Pencereye tıklayın": "Cliquez sur une fenêtre",
+  "Renk (ACI 1–255 ya da #rrggbb; . = katmanın rengi)": "Couleur (ACI 1–255 ou #rrggbb ; . = couleur du calque)",
+  "Çizgi tipi adı (. = katmanınki)": "Nom du type de ligne (. = celui du calque)",
+  "Kalınlık, mm (. = katmanınki)": "Épaisseur de ligne, mm (. = celle du calque)",
+  "Saydamlık, % 0–90 (. = katmanınki)": "Transparence, % 0–90 (. = celle du calque)",
+  "Çizgi tipi çizimde yok: {c}": "Type de ligne absent du dessin : {c}",
+  "Geçersiz kalınlık: {c}": "Épaisseur de ligne non valide : {c}",
+  "Saydamlık 0–90 arasında olmalı": "La transparence doit être comprise entre 0 et 90",
+  "Katman adları (virgülle, * ? kullanılabilir)": "Noms des calques (séparés par des virgules ; * ? autorisés)",
+  "Bu paftada pencere yok.": "Cette présentation ne contient aucune fenêtre.",
+  "Bütün pencerelerde donuk eklenecek yeni katmanların adları": "Noms des nouveaux calques gelés dans toutes les fenêtres",
+  "Geçersiz katman adı: {c}": "Nom de calque non valide : {c}",
+  "Bu adlarda katman zaten var.": "Des calques portant ces noms existent déjà.",
+  "Pencerelerde donuk yeni katman": "Nouveau calque gelé dans les fenêtres",
+  "{n} katman eklendi; bütün pencerelerde donuk": {
+    "one": "{n} calque ajouté ; gelé dans toutes les fenêtres",
+    "many": "{n} calques ajoutés ; gelés dans toutes les fenêtres",
+    "other": "{n} calques ajoutés ; gelés dans toutes les fenêtres"
+  },
+  "Varsayılanı değişecek katmanlar": "Calques dont la valeur par défaut va changer",
+  "Yeni pencerelerde": "Dans les nouvelles fenêtres",
+  "Yeni pencere varsayılanı": "Valeur par défaut des nouvelles fenêtres",
+  "{n} katmanın yeni pencere varsayılanı değişti": {
+    "one": "Valeur par défaut des nouvelles fenêtres modifiée pour {n} calque",
+    "many": "Valeur par défaut des nouvelles fenêtres modifiée pour {n} calques",
+    "other": "Valeur par défaut des nouvelles fenêtres modifiée pour {n} calques"
+  },
+  "Pencere katmanları paftada değişir: önce bir pafta sekmesine geçin.": "Les calques de fenêtre se modifient dans une présentation : passez d’abord à un onglet de présentation.",
+  "Pencere katmanları — VPLAYER": "Calques de fenêtre — VPLAYER",
+  "{layout} — pencere {n}": "{layout} — fenêtre {n}",
+  "Bu pencerede dondur": "Geler dans cette fenêtre",
+  "Pencere rengi": "Couleur dans la fenêtre",
+  "Pencere çizgi tipi": "Type de ligne dans la fenêtre",
+  "Pencere kalınlığı (mm)": "Épaisseur de ligne dans la fenêtre (mm)",
+  "Pencere saydamlığı (%)": "Transparence dans la fenêtre (%)",
+  "Yeni pencerelerde dondur": "Geler dans les nouvelles fenêtres",
+  "Kalınlık (mm)": "Épaisseur de ligne (mm)",
+  "Saydamlık %": "Transparence %",
+  "Yeni pencerede donuk": "Gelé dans les nouvelles fenêtres",
+  "{n} katman daha var; aramayla daraltın": {
+    "one": "{n} calque de plus ; affinez la liste avec la recherche",
+    "many": "{n} calques de plus ; affinez la liste avec la recherche",
+    "other": "{n} calques de plus ; affinez la liste avec la recherche"
+  },
+  "Pencere katmanları": "Calques de fenêtre",
+  "Evet ({name})": "Oui ({name})"
+}
