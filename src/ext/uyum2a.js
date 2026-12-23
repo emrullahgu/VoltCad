@@ -13,11 +13,20 @@ export function sealX2(doc, pages = true) {
   const st = docPageSetups(doc), m = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [upName(k), normalizePageSetup(v)]));
   doc._x2.pages.base = { unitMm: unitToMeter(doc.units) * 1000, cur: m(st.current), named: m(st.named) };
 }
-const onLoaded = (doc, fn) => { if (typeof doc.on !== 'function') { fn(); return; } const off = doc.on((k) => { if (k === 'load') { off(); fn(); } }); };
+// Yükleme sonu görüntüsü 'load' olayında alınır; belge imzasını aynı olayda daha önce alan dinleyici (dwginplace.js → toNative)
+// eksik görüntü görmesin diye save() bekleyen görüntüyü kendisi tamamlar.
+const waiting = new WeakMap(), watched = new WeakSet();
+const settle = (doc) => { const p = waiting.get(doc); if (p === undefined) return; waiting.delete(doc); sealX2(doc, p); };
+function onLoaded(doc, pages) {
+  doc._x2Base = null;
+  waiting.set(doc, pages);
+  if (typeof doc.on !== 'function') { settle(doc); return; }
+  if (!watched.has(doc)) { watched.add(doc); doc.on((k) => { if (k === 'load') settle(doc); }); }
+}
 
 registerLoadHook((db, doc) => {
   applyX2(db, doc);
-  onLoaded(doc, () => sealX2(doc));
+  onLoaded(doc, true);
 });
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -42,6 +51,7 @@ export function sanitizeX2(d) {
 registerNativeHook({
   key: 'x2',
   save: (doc) => {
+    if (doc) settle(doc);
     const x = doc?._x2, ch = x2Diff(doc, doc?._x2Base)?.order || [];
     if (!x) return ch.length ? { sortCh: ch } : undefined;
     return { ...x, sortCh: [...new Set([...(x.sortCh || []), ...ch])] };
@@ -49,7 +59,7 @@ registerNativeHook({
   load: (doc, data) => {
     if (!doc) return;
     doc._x2 = sanitizeX2(data);
-    onLoaded(doc, () => sealX2(doc, false));
+    onLoaded(doc, false);
   },
 });
 

@@ -35,7 +35,7 @@ export function openBuf(buf, name) {
 const openDxf = (txt, name = 'k.dxf') => openBuf(Buffer.from(txt, 'latin1'), name);
 const pairsOf = (txt) => { const L = txt.replace(/\r?\n$/, '').split(/\r?\n/), o = []; for (let i = 0; i + 1 < L.length; i += 2) o.push([parseInt(L[i], 10), L[i + 1]]); return o; };
 const textOf = (P) => P.map(([c, v]) => `${String(c).padStart(3)}\r\n${v}`).join('\r\n') + '\r\n';
-const recsOf = (txt) => { const o = []; for (const p of pairsOf(txt)) { if (p[0] === 0) o.push([p]); else o[o.length - 1].push(p); } return o; };
+export const recsOf = (txt) => { const o = []; for (const p of pairsOf(txt)) { if (p[0] === 0) o.push([p]); else o[o.length - 1].push(p); } return o; };
 const typ = (r) => r[0][1].trim(), g = (r, c) => r.find((p) => p[0] === c)?.[1], hOf = (r) => g(r, 5);
 
 /** Tutamaç denetimi: yinelenen yok, işaretçiler tanımlı, $HANDSEED üstte */
@@ -110,8 +110,8 @@ function fixture() {
   Object.assign(H, { ms, order, kapi, vp: vps.map(hOf), A: hOf(lay('A')), B: hOf(lay('B')) });
   return { txt: textOf(R.flat()), H };
 }
-const FX = fixture();
-const full = (doc, opts) => { PW.patchOptions.enabled = false; try { return writeDxf2004(doc, opts); } finally { PW.patchOptions.enabled = true; } };
+export const FX = fixture();
+export const full = (doc, opts) => { PW.patchOptions.enabled = false; try { return writeDxf2004(doc, opts); } finally { PW.patchOptions.enabled = true; } };
 const patch = (doc) => { const t = writeDxf2004(doc); assert.equal(PW.lastPatchReport.mode, 'patch', JSON.stringify(PW.lastPatchReport)); return t; };
 const xs = (doc) => doc.order.map((id) => doc.items.get(id).e).map((e) => (e.type === 'LINE' ? 'L' + e.startPoint.x : e.name));
 const VPS = (doc) => doc.layouts[0].viewports;

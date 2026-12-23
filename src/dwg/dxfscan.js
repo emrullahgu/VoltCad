@@ -34,10 +34,11 @@ export class Rec {
   }
   /** XDATA ve uzantı sözlüğü ({ACAD_XDICTIONARY …}) dışındaki çiftler */
   get body() {
-    const out = []; let depth = 0;
+    const out = []; let depth = 0, x = false;
     for (const p of this.pairs) {
       if (p[0] >= 1000) break;
-      if (p[0] === 102) { depth += p[1].startsWith('{') ? 1 : -1; continue; }
+      if (p[0] === 100 && p[1] === 'AcDbXrecord') x = true; // u2-10a: XRECORD verisindeki 102 grupları (ör. ADSK_LYR_*_OVERRIDE) veridir
+      if (p[0] === 102 && !x) { depth += p[1].startsWith('{') ? 1 : -1; continue; }
       if (depth > 0) continue;
       out.push(p);
     }

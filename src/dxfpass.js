@@ -998,7 +998,7 @@ export function x2Emitter(w) {
     /** Ağaçta çözülemeyen (dosyada yazılmayan nesneye) işaretçi sayısı */
     lost(sub) {
       let n = 0;
-      for (const r of Object.values(sub)) if (!/DICTIONARY/i.test(r[0][1])) for (const [c, v] of splitRecord(r).body) // sözlük: yeniden üretilen girdiler ayıklanmıştır if (isPointerCode(c) && normH(v) && !res(v)) n++;
+      for (const r of Object.values(sub)) if (!/DICTIONARY/i.test(r[0][1])) for (const [c, v] of splitRecord(r).body) if (isPointerCode(c) && normH(v) && !res(v)) n++; // sözlük: yeniden üretilen girdiler ayıklanmıştır
       return n;
     },
     emit(root, sub, ownerH, cls) { const out = []; emitTree(sub, [root], map, () => ownerH, cls, w, st, out); return { root: map.get(normH(root)), pairs: out }; },
