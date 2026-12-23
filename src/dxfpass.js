@@ -1005,6 +1005,7 @@ export function x2Emitter(w) {
     xdata: (xd) => (passOptions.enabled ? xdataOut(xd, {}, w, st, false) : []),
     /** Ağacın alt kümesi ve tutamaç planı (yazımdan önce, ağaçlar birbirine başvurabilsin) */
     plan(root, objs) { const sub = objectSubtree(objs, root); if (sub) planTree(sub, w, map); return sub; },
+    known: (h) => !!res(h),
     unplan(sub) { for (const h of Object.keys(sub)) map.delete(h); },
     /** Ağaçta çözülemeyen (dosyada yazılmayan nesneye) işaretçi sayısı */
     lost(sub) {

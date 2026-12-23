@@ -43,6 +43,16 @@ export function withVpLayers(doc, vp, fn) {
   try { return fn(); } finally { doc.layers = own; }
 }
 
+/** Pencere geçersiz kılmalarında kullanılan çizgi tipleri (yazıcılar LTYPE kaydını bunlar için de üretir) */
+export function vpLtypes(doc) {
+  const out = new Set();
+  for (const L of doc?.layouts || []) for (const vp of L.viewports || []) for (const o of Object.values(vp.layerOvr || {})) {
+    const n = upName(o?.lt);
+    if (n && !['BYLAYER', 'BYBLOCK', 'CONTINUOUS'].includes(n) && doc.ltypes?.has(n)) out.add(n);
+  }
+  return out;
+}
+
 /** Pencerede katmanı dondur / çöz. Değiştiyse true */
 export function setVpFrozen(vp, name, on) {
   const was = isVpFrozen(vp, name);
@@ -79,14 +89,14 @@ const cut = (vp) => ({ fr: vp.frozenLayers ? [...vp.frozenLayers] : null, ov: vp
 /** Bütün pencerelerin katman ayarları + katmanların "yeni pencerede donuk" bayrağı (nesne kimlikleri korunur) */
 export function vpLayerSnapshot(doc) {
   const vps = (doc?.layouts || []).flatMap((L) => (L.viewports || []).map((vp) => ({ vp, ...cut(vp) })));
-  return { vps, fresh: [...(doc?.layers?.values() || [])].map((L) => [L, !!L.vpFrozenNew]) };
+  return { vps, doc, fresh: [...(doc?.layers || [])].map(([n, L]) => [n, !!L.vpFrozenNew]) }; // ad ile: başka bir komut katman nesnesini kopyasıyla değiştirebilir
 }
 export function restoreVpLayers(s) {
   for (const { vp, fr, ov } of s.vps) {
     if (fr) vp.frozenLayers = [...fr]; else delete vp.frozenLayers;
     if (ov) vp.layerOvr = structuredClone(ov); else delete vp.layerOvr;
   }
-  for (const [L, on] of s.fresh) if (on) L.vpFrozenNew = true; else delete L.vpFrozenNew;
+  for (const [n, on] of s.fresh) { const L = s.doc.layers.get(n); if (!L) continue; if (on) L.vpFrozenNew = true; else delete L.vpFrozenNew; }
 }
 /** mutate() → değişen (pencere, katman) sayısı. Tek geri alma adımı; değişiklik yoksa adım açılmaz */
 export function editVpLayers(model, active, label, mutate, refresh = () => {}) {

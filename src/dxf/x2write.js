@@ -8,6 +8,7 @@ import { sortByTable, containersOf, x2Diff, entKey, currentBlockName } from './x
 import { colorToRaw, upName } from '../vplayers.js';
 import { trToCode } from '../layerstates.js';
 import { normHandle } from '../dxfident.js';
+import { pruneDynRecord } from './x2prune.js';
 
 const up = upName, nH = (h) => normHandle(h);
 const hv = (h) => parseInt(h, 16);
@@ -79,6 +80,8 @@ class Recs {
   }
   dropEntry(dict, key) { const e = this.entry(dict, key); if (!e) return; dict.p.splice(e.i, 2); if (e.h) this.remove(e.h); }
   ensureClass(name, cpp) {
+    if ((this.cls ||= new Set()).has(name)) return; // blok başına bir kez çağrılır: kayıtlar yeniden taranmaz
+    this.cls.add(name);
     const cs = this.r.filter((r) => r.sec === 'CLASSES'), end = cs.find((r) => r.end);
     if (!end || cs.some((r) => r.t === 'CLASS' && up(this.val(r, 1)) === name)) return;
     (end.before ||= []).push({ p: [[0, 'CLASS'], [1, name], [2, cpp], [3, 'ObjectDBX Classes'], [90, '0'], ...(this.old ? [] : [[91, '1']]), [280, '0'], [281, '0']] });
@@ -188,11 +191,16 @@ function setSort(R, brRec, order) {
 }
 /** Dosyadaki etkin sıra: kapsayıcının üst düzey kayıtları (dosya sırası), tablo varsa sıra tutamacına göre */
 function fileOrder(R, brH) {
-  const out = [], ms = R.brN.get(brH) === '*MODEL_SPACE';
-  for (const r of R.r) {
-    if ((r.sec !== 'ENTITIES' && r.sec !== 'BLOCKS') || !r.h || r.gone || /^(BLOCK|ENDBLK|VERTEX|ATTRIB|SEQEND)$/.test(r.t)) continue;
-    if (r.own ? r.own === brH : r.sec === 'BLOCKS' ? r.blk === brH : ms && !r.p.some((p) => p[0] === 67 && String(p[1]).trim() === '1')) out.push(r.h);
+  if (!R.kids) { // sahip → üst düzey nesneler: bir kez kurulur (sıra tablolu blok sayısı kadar tam tarama yapılmaz)
+    R.kids = new Map();
+    const msH = R.br.get('*MODEL_SPACE')?.h;
+    for (const r of R.r) {
+      if ((r.sec !== 'ENTITIES' && r.sec !== 'BLOCKS') || !r.h || r.gone || /^(BLOCK|ENDBLK|VERTEX|ATTRIB|SEQEND)$/.test(r.t)) continue;
+      const o = r.own || (r.sec === 'BLOCKS' ? r.blk : r.p.some((p) => p[0] === 67 && String(p[1]).trim() === '1') ? null : msH);
+      if (o) { const l = R.kids.get(o); if (l) l.push(r.h); else R.kids.set(o, [r.h]); }
+    }
   }
+  const out = R.kids.get(brH) || [];
   const br = R.byH.get(brH), d = br && R.xdict(br), t = d && R.byH.get(R.entry(d, SORT_KEY)?.h);
   if (!t) return out;
   const m = [], i0 = t.p.findIndex((p) => p[0] === 100); let ent = null;
@@ -288,6 +296,8 @@ export function x2Full(c) {
     const layN = (n) => { const L = (doc.layouts || []).find((l) => l.srcName === n); return L ? up(L.name) : n; };
     const all = [...Object.entries(x.layers).map(([n, s]) => [R.layer.get(n), s]), ...Object.entries(x.brs).map(([n, s]) => [R.br.get(up(currentBlockName(doc, n) || n)), s]), ...Object.entries(x.lays).map(([n, s]) => [R.lay.get(layN(n))?.rec, s, 1]), ...vps.map(([v, h]) => [R.byH.get(h), x.vps[nH(v.handle)] || {}])];
     for (const [r, s] of all) if (r && s.xdict && !(c.dwg && s.dyn)) { const sub = em.plan(s.xdict, x.objs); if (sub) em2.set(s, sub); }
+    // tanımdan silinen nesne görünürlük / eylem listelerinden çıkar (yama yolundakiyle aynı kural)
+    for (const [s, sub] of em2) if (s.dyn) for (const h of Object.keys(sub)) { const p = pruneDynRecord(sub[h], (q) => !em.known(q)); if (p) sub[h] = p; }
     // değerlendirme grafiği yalnız tüm başvuruları yazıldıysa geçerlidir: eksik grafik AutoCAD'de bozuk bloktur
     for (let again = true; again;) { again = false; for (const [s, sub] of em2) if (s.dyn && em.lost(sub)) { em2.delete(s); em.unplan(sub); again = true; } }
     for (const [r, s, lay] of all) { if (lay) layoutBody(r, s, em); tree(r, s); }
@@ -301,11 +311,13 @@ export function x2Full(c) {
   const cont = [['*MODEL_SPACE', 'm']];
   for (const [n, L] of R.lay) { const b = R.brN.get(L.br); if (b && b !== '*MODEL_SPACE') cont.push([b, 'l|' + n]); }
   for (const n of R.br.keys()) if (!/^\*(MODEL|PAPER)_SPACE/.test(n)) cont.push([n, 'b|' + n]);
+  const byOwn = new Map();
+  for (const [h, o] of c.order || []) { const l = byOwn.get(o); if (l) l.push(h); else byOwn.set(o, [h]); }
   for (const [n, k] of cont) {
     const r = R.br.get(n); if (!r) continue;
-    const moved = c.order?.some((q) => q[1] === r.h);
+    const moved = byOwn.get(r.h);
     if (!(had.has(n) || ch.has(k) || moved || (psHad && k[0] === 'l'))) continue;
-    if (setSort(R, r, moved ? c.order.filter((q) => q[1] === r.h).map((q) => q[0]) : fileOrder(R, r.h))) st.sort++;
+    if (setSort(R, r, moved || fileOrder(R, r.h))) st.sort++;
   }
   const out = [...R.pairs()];
   P.length = 0; for (const p of out) P.push(p);
@@ -391,6 +403,7 @@ export function x2Patch(out, doc, d, c) {
   // silinen nesnelerin sıra girdileri ve silinen katmanların pencere dondurma girdileri (var olmayan tutamaca başvuru kalmasın)
   if (c.gone?.size) for (const r of R.r) {
     if (r.t === 'VIEWPORT' && !r.gone) { const a = vpSub(r.p); r.p = r.p.filter((q, i) => !(i > a && (q[0] === 331 || q[0] === 341) && c.gone.has(nH(q[1])))); }
+    if (r.sec === 'OBJECTS' && !r.gone) { const q = pruneDynRecord(r.p, (h) => c.gone.has(h)); if (q) r.p = q; } // dinamik blok tanımından silinen nesne
     if (r.t !== 'SORTENTSTABLE' || r.gone) continue;
     const i0 = r.p.findIndex((q) => q[0] === 100), p = []; let skip = false;
     r.p.forEach((q, i) => {

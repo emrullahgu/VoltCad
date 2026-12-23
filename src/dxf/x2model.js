@@ -52,6 +52,11 @@ export function sortByTable(list, handleOf, pairs) {
   list.forEach((e, i) => { const h = nH(handleOf(e)); key.set(e, [h ? hv(m.get(h) || h) : Infinity, i]); });
   return [...list].sort((a, b) => { const p = key.get(a), q = key.get(b); return p[0] === q[0] ? p[1] - q[1] : p[0] < q[0] ? -1 : 1; });
 }
+/** Blok tanımlarının SORTENTSTABLE sırası (ayrıştırma sonunda; blok geometrisi bu sırayla açılır). Sıra tablosu yoksa dokunulmaz */
+export function sortBlocks(blocks, sort) {
+  const by = new Map(Object.entries(sort || {}).filter(([k]) => !/^\*(MODEL|PAPER)_SPACE/.test(k)));
+  if (by.size) for (const b of blocks || []) { const pairs = by.get(up(b.name)); if (pairs && b.entities?.length) b.entities = sortByTable(b.entities, (e) => e.handle, pairs); }
+}
 function applySort(doc, sort) {
   for (const [k, pairs] of Object.entries(sort || {})) {
     if (k === '*MODEL_SPACE') { doc.order = sortByTable(doc.order, (id) => doc.items.get(id)?.e?.handle, pairs); continue; }
@@ -60,8 +65,7 @@ function applySort(doc, sort) {
       for (const L of doc.layouts || []) if (L.entities?.some((e) => set.has(nH(e.handle)))) L.entities = sortByTable(L.entities, (e) => e.handle, pairs);
       continue;
     }
-    const b = [...doc.blocks].find(([n]) => up(n) === k)?.[1];
-    if (b?.entities) b.entities = sortByTable(b.entities, (e) => e.handle, pairs);
+    // blok içi sıra: ayrıştırma sonunda uygulandı (sortBlocks, src/parsecore.js)
   }
 }
 
