@@ -89,7 +89,7 @@ export function transformTool(ed, copy) {
         if (id === 'array') { array(); return; }
         const h = hist.pop();
         if (h) undoMark(ed, h, t('Kopyala geri al'));
-        second(hist.length === 0);
+        second(false); // hepsi geri alınsa da Enter bitirir (<Bitir>); yoksa kaynağın üstüne gizli kopya konurdu
       },
     });
   }
@@ -131,9 +131,12 @@ function copyMany(doc, label, ids, mats) {
 export function stretchTool(ed) {
   const title = t('ESNET');
   let tl;
-  const { ids, winOf } = stretchPickset(ed) || { ids: [], winOf: () => null }; // editor.run seçimi hazırlar (yoksa "Nesneleri seçin" motoru: selectobj.js)
+  const { ids: picked, winOf } = stretchPickset(ed) || { ids: [], winOf: () => null }; // editor.run seçimi hazırlar (yoksa "Nesneleri seçin" motoru: selectobj.js)
+  let ids = picked;
   const move = (e, id, dx, dy) => stretchEntity(e, winOf(id), dx, dy);
   function apply(dx, dy) {
+    ids = ids.filter((id) => ed.doc.items.has(id)); // ortak çalışmada bu arada silinmiş olabilir
+    if (!ids.length) { ed.finishTool(t('Değişiklik yok')); return; }
     const n = ids.length, plan = new Map(ids.map((id) => { const e = clone(ed.doc.items.get(id).e); move(e, id, dx, dy); return [id, e]; }));
     ed.doc.commit(t('Esnet'), ids.map((id) => ({ id, before: clone(ed.doc.items.get(id).e), after: plan.get(id) })));
     clearSel(ed);
@@ -148,7 +151,7 @@ export function stretchTool(ed) {
   function preview(ctx, r, c) {
     if (!tl.pts.length) return;
     linePath(ctx, r, [tl.pts[0], c]);
-    for (const id of ids.slice(0, 500)) { const e = clone(ed.doc.items.get(id).e); move(e, id, c[0] - tl.pts[0][0], c[1] - tl.pts[0][1]); previewEntity(ctx, r, ed, e); }
+    for (const id of ids.slice(0, 500)) { const e = ed.doc.items.has(id) && clone(ed.doc.items.get(id).e); if (!e) continue; move(e, id, c[0] - tl.pts[0][0], c[1] - tl.pts[0][1]); previewEntity(ctx, r, ed, e); }
   }
   return promptTool(ed, {
     pts: [], base: () => tl.pts[0], preview,

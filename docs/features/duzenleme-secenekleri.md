@@ -1,6 +1,6 @@
 # Düzenleme seçenekleri: FILLET, CHAMFER, LENGTHEN, PEDIT, JOIN, BREAK, BLEND, EXPLODE (Ü3.4)
 
-Kod: `src/editgeom.js` (köşe, uzunluk, geçiş eğrisi), `src/joincurves.js` (birleştirme), `src/affine.js` (eşit olmayan ölçek) — üçü de saf geometri; komutlar `src/commands/` (`corner.js`, `modify.js`, `pedit.js`, `blend.js`, `explode.js`), kayıt `src/ext/editcmds.js`. Testler: `tests/u3-duzen-geometri.test.js`, `tests/u3-duzen-komut.test.js`. İstem sırası tablosu: [komut-esligi.md](komut-esligi.md). KIRP / UZAT: [trimmodes.md](trimmodes.md).
+Kod: `src/editgeom.js` (köşe, uzunluk, geçiş eğrisi), `src/joincurves.js` (birleştirme), `src/affine.js` (eşit olmayan ölçek) — üçü de saf geometri; komutlar `src/commands/` (`corner.js`, `modify.js`, `pedit.js`, `blend.js`, `explode.js`), kayıt `src/ext/editcmds.js`. Testler: `tests/u3-duzen-geometri.test.js`, `tests/u3-duzen-denetim.test.js`, `tests/u3-duzen-komut.test.js`. İstem sırası tablosu: [komut-esligi.md](komut-esligi.md). KIRP / UZAT: [trimmodes.md](trimmodes.md).
 
 ## Komutlar
 
@@ -42,6 +42,8 @@ Sonuç ilk seçilen polyline'ın yerini alır ve onun özelliklerini taşır. Ge
 
 ## JOIN sonuçları
 
+- Sonuç kaynağın rengini, çizgi tipini ve ölçeğini, kalınlığını, saydamlığını ve yükseltisini taşır. Spline zincirinde uçların z'si de eşleşmelidir.
+- Yay içeren spline sonucu ağırlıklıdır. Ağırlıklar DXF'e standart kodla ve VOLTCAD XDATA'sıyla yazılır (`src/splinedata.js`), çünkü DXF okuyucumuz standart kodu geri vermez. Başka programın yazdığı DXF'teki ağırlıklar bu yüzden okunamaz.
 - Aynı elipsin yayları tek elips yayı olur; `cLose` (Kapat) yayı tam elipse tamamlar.
 - İçinde spline ya da farklı elips yayı bulunan uç uca zincir tek SPLINE olur. Yay ve elipsler rasyonel spline'a çevrilir, şekil değişmez. Birleşim noktasında yalnız konum süreklidir.
 - 3B polyline yalnız çizgi ve 3B polyline ile birleşir; z değerleri korunur ve uçların z'si de eşleşmelidir.
@@ -49,6 +51,7 @@ Sonuç ilk seçilen polyline'ın yerini alır ve onun özelliklerini taşır. Ge
 
 ## EXPLODE kuralları
 
+- Dış başvuru (XREF) parçalanmaz; önce Bağla ile bloğa çevrilir.
 - Öznitelikler AutoCAD'deki gibi etiketlerine (ATTDEF) döner; değerler gerekliyse BURST kullanın.
 - Eşit olmayan ölçekli blokta daire ve yay kesin elipse, spline spline'a dönüşür. İç içe blok eksenleri dik kalıyorsa blok olarak kalır, eğiliyorsa parçalanır.
 - Çok büyük blok (sınırdan çok nesne oluşturacak olan) parçalanmaz, olduğu gibi kalır ve ileti nedeni söyler. Aynı ileti "parçalanabilir" kapalı, boş, tanımı eksik ve kilitli katmandaki nesneleri de sayar.
@@ -65,6 +68,7 @@ Sonuç ilk seçilen polyline'ın yerini alır ve onun özelliklerini taşır. Ge
 
 - Elips ya da spline içeren köşede çok sığ (neredeyse teğet) kesişimler bulunamayabilir.
 - PEDIT duyarlığı VoltCAD'de "her spline aralığı duyarlık + 1 doğru parçası" demektir; AutoCAD'in köşe sayısıyla aynı olmayabilir. PLINECONVERTMODE (yaylarla dönüştürme) yok.
+- XLINE ve RAY bu komutların hiçbirinde kullanılamaz (KIRP / UZAT kenarı da olamaz).
 - BLEND eğrisi ilişkili değildir: uçları sonradan taşınırsa eğri izlemez. Kol uzunluğu AutoCAD'inkiyle karşılaştırılmadı.
 - 3B polyline'da FILLET, CHAMFER, LENGTHEN ve PEDIT yok. Taramada KIRP yok.
 - Eşit olmayan ölçekte yazının eğimi yaklaşıktır; ölçü ve tarama çizim ilkellerine (çizgi, dolgu, yazı) ayrılır.

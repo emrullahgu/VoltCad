@@ -106,7 +106,7 @@ export function peditTool(ed) {
     });
   }
   function doJoin({ fuzz, type }) {
-    const list = ids.slice(), { groups } = joinFuzz(list.map(E), fuzz, type, Math.max(1e-9, ed.tol(1) * 1e-3));
+    const list = ids.filter((id) => E(id)), { groups } = joinFuzz(list.map(E), fuzz, type, Math.max(1e-9, ed.tol(1) * 1e-3));
     if (!groups.length) { msg(ed, t('Bu toleransla birleşen polyline yok'), true); options(); return; }
     const ch = [];
     for (const g of groups) { const keep = Math.min(...g.used); for (const k of g.used) ch.push({ id: list[k], before: clone(E(list[k])), after: k === keep ? g.entity : null }); }
@@ -130,6 +130,7 @@ export function peditTool(ed) {
   /** def: Enter'ın yineleyeceği Sonraki/Önceki (AutoCAD <N>/<P>) */
   function vertex(def) {
     ask(t('Köşe düzenleme seçeneğini girin'), { or: false, inputKind: 'keyword', keywords: VK, default: def, onKeyword: (id) => {
+      if (!E(tl.edit.id)) { options(); return; } // nesne bu arada silindi (ortak çalışma)
       const i = tl.edit.i, v = verts(), cur = v[i], again = () => vertex(def);
       const at = [cur.x, cur.y];
       if (id === 'next') { step(1); vertex('next'); } else if (id === 'previous') { step(-1); vertex('previous'); }
@@ -149,6 +150,7 @@ export function peditTool(ed) {
   /** Kopar ve Düzleştir: [Next/Previous/Go/eXit] <N> */
   function span(kind, def, back) {
     ask(t('Bir seçenek girin'), { or: false, inputKind: 'keyword', keywords: [KW.next, KW.previous, KW.go, KW.aExit], default: def, onKeyword: (id) => {
+      if (!E(tl.edit.id)) { options(); return; }
       if (id === 'next') { step(1); span(kind, 'next', back); return; }
       if (id === 'previous') { step(-1); span(kind, 'previous', back); return; }
       const [a, b] = [tl.edit.mark, tl.edit.i].sort((x, y) => x - y);

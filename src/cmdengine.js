@@ -141,12 +141,14 @@ export class CommandEngine {
     const ids = new Set(), hist = [], areas = new Map();
     let mode = 'add', single = false;
     const put = (list, area = null) => {
+      const old = list.map((id) => [id, areas.get(id)]);
       if (mode === 'add') {
         if (area) for (const id of list) addArea(areas, id, area);
         for (const [id, a] of list.areas || []) addArea(areas, id, a); // ekranda yapılan seçim
       }
       const l = list.filter((id) => (mode === 'remove') === ids.has(id));
-      if (l.length) hist.push({ l, mode });
+      const touched = mode === 'add' && old.some(([id, a]) => areas.get(id) !== a); // zaten seçili nesneyi kesen yeni pencere de bir adımdır
+      if (l.length || touched) hist.push({ l, mode, old });
       for (const id of l) if (mode === 'remove') { ids.delete(id); areas.delete(id); } else ids.add(id);
       return list.length > 0;
     };
@@ -176,7 +178,7 @@ export class CommandEngine {
           case 'cpolygon': { const poly = await path(); got = put(polySelect(this.doc, poly, 'crossing'), Object.assign(ptsBox(poly), { poly })); break; }
           case 'group': { const n = await this.text(t('Grup adını girin')), g = groupIds(this.doc, n); if (!g) throw new LispError(t('Grup bulunamadı: {name}', { name: n })); got = put(g); break; }
           case 'add': case 'remove': mode = id; break;
-          case 'undo': { const h = hist.pop(); for (const x of h?.l || []) if (h.mode === 'remove') ids.add(x); else { ids.delete(x); areas.delete(x); } break; }
+          case 'undo': { const h = hist.pop(); for (const x of h?.l || []) if (h.mode === 'remove') ids.add(x); else ids.delete(x); for (const [x, a] of h?.old || []) if (a) areas.set(x, a); else areas.delete(x); break; }
           case 'single': single = true; break;
           case 'auto': case 'multiple': case 'subobject': case 'object': break;
           default: got = put(at(this.parsePoint(tk)));

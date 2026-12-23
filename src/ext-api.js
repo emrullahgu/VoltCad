@@ -49,7 +49,7 @@ export function extData(key, init = {}) {
 // Ek kayıt türü (.vcad v2 / kalıcı UID):
 //   registerXdataField({key, label?, inBlocks?, get(e, doc), set(e, value, doc)})
 //     DXF 2004'te nesnenin VOLTCAD XDATA'sına ek dizgi alanı (get boş dönerse yazılmaz); yüklemede set ile geri yüklenir
-//     (model/pafta nesneleri). inBlocks: blok tanımındaki nesnelere de yazılır (geri okuması eklentinin işidir).
+//     (model/pafta nesneleri). inBlocks: blok tanımındaki nesnelere de yazılır (geri okuması eklentinin işidir). geometry: set çizimi değiştirir → nesne yeniden kurulur.
 registry.xdataFields = [];
 export function registerXdataField(f) { registry.xdataFields.push(f); }
 

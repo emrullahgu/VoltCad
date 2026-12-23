@@ -342,11 +342,15 @@ export function sharpenArcs(e0) {
 const GL = [[0, 128 / 225], [0.5384693101056831, 0.47862867049936647], [-0.5384693101056831, 0.47862867049936647], [0.906179845938664, 0.23692688505618908], [-0.906179845938664, 0.23692688505618908]];
 /** Taşıyıcının [a, b] arası yay uzunluğu (Gauss–Legendre; spline düğümlerinde bölünür) */
 function arcLength(c, a, b) {
+  if (a === b) return 0;
   const lo = Math.min(a, b), hi = Math.max(a, b), cut = [lo, ...[...new Set(c.knots)].filter((x) => x > lo && x < hi).sort((x, y) => x - y), hi], full = c.t1 - c.t0;
+  const rule = (x, y) => { let s = 0; for (const [u, w] of GL) { const d = c.d((x + y) / 2 + ((y - x) / 2) * u); s += (w * (y - x) * Math.hypot(d[0], d[1])) / 2; } return s; };
+  // keskin dönüşte (|C′| ≈ 0) aralık ikiye bölünerek sıklaşır
+  const refine = (x, y, s, k) => { const m = (x + y) / 2, a1 = rule(x, m), b1 = rule(m, y); return k <= 0 || Math.abs(a1 + b1 - s) <= 1e-9 * (a1 + b1) + 1e-13 ? a1 + b1 : refine(x, m, a1, k - 1) + refine(m, y, b1, k - 1); };
   let L = 0;
   for (let i = 0; i + 1 < cut.length; i++) {
     const n = Math.max(3, Math.ceil((24 * (cut[i + 1] - cut[i])) / full)), h = (cut[i + 1] - cut[i]) / n;
-    for (let j = 0; j < n; j++) for (const [x, w] of GL) { const d = c.d(cut[i] + h * (j + 0.5 + x / 2)); L += (w * h * Math.hypot(d[0], d[1])) / 2; }
+    for (let j = 0; j < n; j++) { const x = cut[i] + h * j; L += refine(x, x + h, rule(x, x + h), 16); }
   }
   return L;
 }
@@ -354,10 +358,12 @@ function arcLength(c, a, b) {
 function paramAt(c, a, dir, L, lo, hi) {
   const far = dir > 0 ? hi : lo;
   if (arcLength(c, a, far) < L) return null;
+  let pt = a, pl = 0; // son hesaplanan nokta: yalnız aradaki fark yeniden toplanır
+  const len = (q) => { pl += (dir * (q - pt) >= 0 ? 1 : -1) * arcLength(c, pt, q); pt = q; return pl; };
   let x = a, y = far; // ikiye bölmeyle korunan Newton
   let t = (x + y) / 2;
   for (let k = 0; k < 100; k++) {
-    const f = arcLength(c, a, t) - L;
+    const f = len(t) - L;
     if (Math.abs(f) < 1e-12 * Math.max(1, L)) break;
     if (f > 0) y = t; else x = t;
     const d = c.d(t), n = t - (dir * f) / (Math.hypot(d[0], d[1]) || 1);

@@ -1,9 +1,9 @@
 // Ü3.4 — Eşit olmayan ölçek ve eğimin kesin uygulanması (EXPLODE: xScale ≠ yScale blok). Doğrular doğru, daire ve yaylar elips
 // (yayı), spline'lar spline kalır; yaylı polyline parçalarına ayrılır (AutoCAD gibi). Yazı, tarama ve ölçü burada yoktur → null:
 // çağıran (modify.js explodeEntity) çizim ilkellerini kullanır. Belge: docs/features/duzenleme-secenekleri.md
-import { apply, mul, rotate, scale } from './geometry.js';
-import { normalizeOcs } from './document.js';
-import { piecesOf, explodeEntity } from './modify.js';
+import { apply, mul, rotate, scale, tess, newTessPass } from './geometry.js';
+import { normalizeOcs, transformEntity } from './document.js';
+import { piecesOf, explodeEntity, primsToEntities, KEEP_WHOLE } from './modify.js';
 import { curveOf } from './curves.js';
 
 const TAU = Math.PI * 2, UP = { x: 0, y: 0, z: 1 };
@@ -93,6 +93,12 @@ export function affineEntity(doc, e0, m, depth = 0) {
   }
 }
 
+function affinePrims(doc, e, m) {
+  if (KEEP_WHOLE.has(e.type)) { const x = clone(e); delete x.handle; transformEntity(x, m); return [x]; }
+  const prims = [], pass = newTessPass();
+  tess(e, { m, layer: null, color: null, blocks: doc.blocks, depth: 1, styles: doc.textStyles, pass }, prims);
+  return pass.truncated ? null : primsToEntities(prims);
+}
 /** İç içe blok: eksenleri dik kalıyorsa blok kalır (yeni ölçek ve açı), eğiliyorsa parçalanıp dönüştürülür */
 function affineInsert(doc, e, m, depth) {
   const p = e.insertionPoint, r = e.rotation || 0;
@@ -113,6 +119,10 @@ function affineInsert(doc, e, m, depth) {
   const parts = depth < 8 ? explodeEntity(doc, e) : null;
   if (!parts) return null;
   const out = [];
-  for (const q of parts) { const y = affineEntity(doc, q, m, depth + 1); if (!y) return null; out.push(...y); }
+  for (const q of parts) { // yazı, tarama, ölçü: yalnız o nesne çizim ilkellerine döner, ötekiler kesin kalır
+    const y = affineEntity(doc, q, m, depth + 1) || affinePrims(doc, q, m);
+    if (!y) return null;
+    out.push(...y);
+  }
   return out;
 }

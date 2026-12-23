@@ -42,5 +42,7 @@
   "Köşe birleştirme türünü girin": "Enter a vertex join type",
   "Bu toleransla birleşen polyline yok": "No polylines join within this fuzz distance",
   "{n} polyline birleştirildi → {k} polyline": { "one": "{n} polyline joined → {k} polylines", "other": "{n} polylines joined → {k} polylines" },
-  "Kaynak nesneyi ya da birlikte birleştirilecek nesneleri seçin": "Select source object or multiple objects to join at once"
+  "Kaynak nesneyi ya da birlikte birleştirilecek nesneleri seçin": "Select source object or multiple objects to join at once",
+  "{n} dış başvuru parçalanamaz (önce XREF Bağla ile bloğa çevirin)": { "one": "{n} external reference cannot be exploded (bind it with XREF Bind first)", "other": "{n} external references cannot be exploded (bind them with XREF Bind first)" },
+  "Spline ağırlıkları": "Spline weights"
 }

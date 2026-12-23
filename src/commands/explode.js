@@ -5,6 +5,7 @@
 import { t, tn } from '../i18n.js';
 import { explodeEntity } from '../modify.js';
 import { newId } from '../editor.js';
+import { isXrefBlock } from '../hygiene.js';
 import { msg } from './util.js';
 
 const hasWidth = (e) => /^(LWPOLYLINE|POLYLINE2D)$/.test(e.type) && !!(e.constantWidth || e.startWidth || e.endWidth || e.vertices?.some((v) => v.startWidth || v.endWidth));
@@ -24,6 +25,7 @@ export function explodePlan(doc, ids, { burst = false } = {}) {
     if (!e) continue;
     if (doc.isLocked?.(it)) { no('layer'); continue; }
     if (burst ? e.type !== 'INSERT' : e.type === 'SPLINE' || e.type === 'ELLIPSE') { no(burst ? 'notBlock' : 'type'); continue; } // AutoCAD: elips ve spline parçalanmaz
+    if (e.type === 'INSERT' && isXrefBlock(doc.blocks.get(e.name))) { no('xref'); continue; } // AutoCAD: dış başvuru parçalanmaz (önce Bağla)
     const parts = explodeEntity(doc, e, { attdefs: !burst });
     if (!parts?.length) { no(e.type === 'INSERT' ? insertFail(doc, e, parts) : 'type'); continue; }
     if (hasWidth(e)) widths++;
@@ -37,6 +39,7 @@ export function explodeCommand(ed, ids, { burst = false } = {}) {
   const why = Object.entries({
     large: (n) => tn('{n} blok parçalanamayacak kadar büyük (çok fazla nesne oluşurdu); olduğu gibi bırakıldı', n),
     locked: (n) => tn('{n} blok "parçalanabilir" değil (blok tanımında kapalı)', n),
+    xref: (n) => tn('{n} dış başvuru parçalanamaz (önce XREF Bağla ile bloğa çevirin)', n),
     empty: (n) => tn('{n} blok boş', n),
     missing: (n) => tn('{n} blok tanımı çizimde yok', n),
     layer: (n) => tn('{n} nesne kilitli katmanda', n),
