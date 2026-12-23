@@ -185,7 +185,7 @@ export const REVIEW_DENY = Object.freeze([
   'updatefield', 'fieldtotext', 'fielddisplay', 'fieldeval', 'regen', 'dwgprops', 'field', 'eplanDevSelect',
   'eplanDevSelectCl', 'eplanErcMatrix', 'eplanRevision', 'eplanRevReport',
   // export3d.js
-  'export3d', 'export3dcmd', 'stlout',
+  'export3d', 'export3dcmd', 'stlout', 'objout',
   // faultsim.js
   'faultsim', 'faultscan', 'faultclear',
   // geomtools.js
