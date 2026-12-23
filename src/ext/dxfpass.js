@@ -6,7 +6,8 @@ import {
   registerCommand, registerAction, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, registerNativeHook,
   registerSysvar, getHost, registry, registerDocState,
 } from '../ext-api.js';
-import { applyPassthrough, writePassEntity, passFinalize, passOptions, passSummary, tagsToXdataValues, lastWriteStats, passUnmodified } from '../dxfpass.js';
+import { applyPassthrough, writePassEntity, passFinalize, passOptions, passSummary, tagsToXdataValues, lastWriteStats, passUnmodified, resolvePtr } from '../dxfpass.js';
+import { writeNativeRec, nativeFinalize } from '../dxf/nativerec.js';
 import { resetHandleSeed, contentHash, normHandle } from '../dxfident.js';
 import { parseXdataValues } from '../dxfcompat.js';
 import { t, tn } from '../i18n.js';
@@ -23,6 +24,9 @@ registerSysvar('DXFPASS', {
 
 // Yazım: XDATA sarmalayıcısından (dxfcompat) sonra kaydolur → onun içinde çalışır; VOLTCAD XDATA yabancı XDATA'nın ardına eklenir
 registerDxfWriter(writePassEntity);
+// Ü2.10b: dosyadan gelen ölçü / LEADER / MLINE kendi türüyle (kaynak kaydından) yazılır; ölçek listesi ve MLINESTYLE sözlükleri
+registerDxfWriter((e, owner, w) => writeNativeRec(e, owner, w, resolvePtr));
+registerDxfFinalizer(nativeFinalize);
 registerDxfFinalizer(passFinalize);
 
 // Ham varlığın (libredwg-web'in okumadığı) VOLTCAD XDATA'sı: kalıcı UID ve VoltCAD alanları
@@ -50,6 +54,8 @@ registerLoadHook((db, doc) => {
 // .vcad yüklemesi: tutamaç tohumu yeniden hesaplanır (veri .vcad'de nesnenin _pass alanında zaten saklı)
 // u2-1-ole: kaynağın kök sözlük girdileri (doc._passNod) .vcad'de de taşınır
 registerNativeHook({ key: 'dxfpass', save: (doc) => (doc?._passNod?.keys ? doc._passNod : undefined), load: (doc, v) => { resetHandleSeed(doc); doc._passNod = v && typeof v === 'object' && v.keys && v.objs ? v : null; } });
+// Ü2.10b: tablo tutamaçları, DIMSTYLE değişkenleri, MLINESTYLE, ölçek listesi (yerel kayıtların başvurduğu belge verisi)
+registerNativeHook({ key: 'dxfnative', save: (doc) => doc?._nat || undefined, load: (doc, v) => { if (v && typeof v === 'object' && v.syms && Array.isArray(v.ml) && Array.isArray(v.scales)) doc._nat = v; else delete doc._nat; } });
 
 function showPass(ed) {
   const H = getHost(), { h } = H;

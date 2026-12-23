@@ -3,9 +3,11 @@
 //    resim, hücre ızgarasından çizilen tablo).
 //  - Kayıt (DXF 2004): korunan (ham/özgün veriyle), dönüştürülen (başka nesne türüyle) ve kaybolan nesneler; atılan uzantı
 //    sözlükleri ve XDATA. Tahmin, src/dxf2004.js + src/dxfpass.js yazım kurallarının aynısıdır (testlerle eşlenir).
+import { contextsKept, contextsLost } from './dxf/annoctx.js';
 import { tess, I } from './geometry.js';
 import { registry as EXT } from './ext-api.js';
-import { passOptions, rawHasData, passUnmodified, dynInsertKept, satBody } from './dxfpass.js';
+import { passOptions, rawHasData, passUnmodified, dynInsertKept, isForeignPass, rawBodyOf } from './dxfpass.js';
+import { nativeKept } from './dxf/nativerec.js'; // Ü2.10b
 import { imageWritable, invertedLoss } from './raster/dxfimage.js'; // Ü2.4
 import { customInfo } from './proxy/custom.js';
 import { proxyEntities } from './proxy/display.js';
@@ -26,10 +28,13 @@ export function* allEntities(doc) {
   const one = function* (e) { if (e && typeof e === 'object' && !seen.has(e)) { seen.add(e); yield e; } };
   for (const it of doc?.items?.values?.() || []) yield* one(it?.e);
   for (const L of doc?.layouts || []) for (const e of (L?._doc ? [...L._doc.items.values()].map((x) => x.e) : L?.entities || [])) yield* one(e);
-  for (const b of doc?.blocks?.values?.() || []) for (const e of b?.entities || []) yield* one(e);
+  // uzay bloklarının listesi yükleme anınındır (değişen nesnenin eski hâlini, silineni içerir); güncel içerik yukarıda gezildi
+  for (const [n, b] of doc?.blocks || []) if (!/^\*(model|paper)_space/i.test(n)) for (const e of b?.entities || []) yield* one(e);
 }
 
 const bump = (o, k) => { o[k] = (o[k] || 0) + 1; };
+/** Uzantı sözlüğü yazılacak mı (src/dxfpass.js writePass ile aynı kural) */
+const xdictKept = (e, doc) => !isForeignPass(e, doc) && (passUnmodified(e) || (dynInsertKept(e) ? !contextsLost(e, doc) : contextsKept(e, doc)));
 const hasRaw = (e) => !!(e?._pass?.raw && rawHasData(e.type, e._pass.raw) && !e._pass.noData);
 const tableDrawable = (e) => Array.isArray(e.columnWidthArr) && e.columnWidthArr.length > 0 && Array.isArray(e.rowHeightArr) && e.rowHeightArr.length > 0;
 
@@ -76,22 +81,28 @@ function dynLoss(doc, { pass, dwg, patch }) {
 /**
  * Kayıt raporu (DXF 2004): {kept, converted, lost: {tür: adet}, xdict, xdata, nod}.
  * pass: DXFPASS (bilinmeyen veri yazılsın mı). mleaderNative: MLEADERDXF = 1.
- * dwg: DWG R2000 dönüştürmesi; patch: kaynak yaması. dyn: hareketli verisi yazılamayan dinamik blok sayısı, dynInst: bağlı örnekler,
+ * dwg: DWG R2000 dönüştürmesi (MLINE patlar, yay uzunluğu / kırıklı yarıçap ölçüsü blok olur); patch: kaynak yaması.
+ * proxyBlock: özel nesneler grafiklerinin bloğu olarak yazılır. acds: R2013+ kaynağa yamada ACDSDATA'da kalan SAB'ler (doc._acdsSab).
+ * dyn: hareketli verisi yazılamayan dinamik blok sayısı, dynInst: bağlı örnekler,
  * tblLost: DWG'den okunamadığı için yazılamayan katman / blok / pafta eklenti verisi (sözlük girdisi ya da XDATA).
  * keep: kaynak yamasında aynen yazılacak nesneler (Set; src/dxf/patchwriter.js patchUnchanged) — korunmuş sayılır.
  */
-export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = true, keep = null, proxyBlock = false, dwg = false, patch = false } = {}) {
+export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = true, keep = null, proxyBlock = false, dwg = false, patch = false, acds = null } = {}) {
   const r = { kept: {}, converted: {}, lost: {}, xdict: 0, xdata: 0, nod: 0, ...dynLoss(doc, { pass, dwg, patch }) };
   for (const e of allEntities(doc)) {
     const t = e.type, p = e._pass;
     if (!t || t === 'VIEWPORT' || e._src) continue; // altlık resim .vcad ile saklanır (DXF'e gömülemez — ayrı uyarı)
+    if (!keep?.has(e) && !patch && Array.isArray(e.attribs)) for (const a of e.attribs) { // özniteliğin kendi sözlüğü / XDATA'sı (dxfpass.js writePassAttrib)
+      if (a?._pass?.objs && (!pass || isForeignPass(a, doc) || !passUnmodified(a))) r.xdict++;
+      if (a?._pass?.xd?.length && !pass) r.xdata++;
+    }
     if (keep?.has(e)) { if (!SAME.has(t)) bump(r.kept, t); continue; } // u2-3-dxf-yama: değişmeyen nesne kaynaktan aynen yazılır
     if (p && typeof p === 'object') {
-      if (p.objs && (!pass || (!passUnmodified(e) && !dynInsertKept(e)) || (e._xf && (p.raw || p.sat)))) r.xdict++;
+      if (p.objs && (!pass || !xdictKept(e, doc) || (e._xf && (p.raw || p.sat)))) if (!(patch && pass && p.sig && !isForeignPass(e, doc)) || contextsLost(e, doc)) r.xdict++; // yamada değişen özgünün sözlüğü kaynakta kalır; yalnız geçersizleşen ölçek bağlamı düşer
       if (p.xd?.length && !pass) r.xdata++;
     }
     if (isOle(e)) { (p?.raw ? pass && hasRaw(e) : oleHasData(e)) ? bump(r.kept, t) : bump(r.lost, t); continue; } // ham: dxfpass, değilse DWG verisi
-    if (ACIS.has(t)) { pass && (hasRaw(e) || (p?.sat && satBody(t, p.sat))) ? bump(r.kept, t) : bump(r.lost, t); continue; }
+    if (ACIS.has(t)) { pass && rawBodyOf(e, { acdsSrc: acds }) ? bump(r.kept, t) : bump(r.lost, t); continue; }
     if (p?.raw && (proxyBlock || p.vis) && customInfo(e)) { proxyEntities(e)?.length ? bump(r.converted, t) : bump(r.lost, t); continue; } // Ü2.7: DWG R2000 — grafiği anonim blok olur
     if (p?.raw) { // proxy, özel sınıf, TOLERANCE/SHAPE/SECTION/UNDERLAY…
       if (pass) { hasRaw(e) ? bump(r.kept, t) : bump(r.lost, t); continue; }
@@ -101,8 +112,11 @@ export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = tr
     if (t === 'ACAD_PROXY_ENTITY') { bump(r.lost, t); continue; } // ham verisi olmayan proxy (okunamayan DWG kaydı)
     if (t === 'ACAD_TABLE') { tableDrawable(e) ? bump(r.converted, t) : bump(r.lost, t); continue; }
     if ((t === 'MULTILEADER' || t === 'MLEADER') && !(mleaderNative && e._ml && !e._xf)) { bump(r.converted, t); continue; }
+    if (p?.rec && nativeKept(e, dwg)) { if (!SAME.has(t)) bump(r.kept, t); continue; } // Ü2.10b: LEADER, MLINE, ölçüler kendi kaydıyla
+    if (dwg && t === 'ARC_DIMENSION') { bump(r.converted, t); continue; }
     if (t === 'IMAGE' && imageWritable(e)) { bump(invertedLoss(e) ? r.converted : r.kept, t); continue; } // Ü2.4: ters kırpma R2010 öncesinde eşdeğer çokgen olur
     if (t === 'IMAGE' || t === 'WIPEOUT' || t === 'MLINE' || t === 'LEADER' || t === 'LARGE_RADIAL_DIMENSION') { bump(r.converted, t); continue; }
+    if (t === 'INSERT' && !doc.blocks?.has?.(e.name)) { bump(drawCount(e, doc).real ? r.converted : r.lost, t); continue; } // tanımı okunamayan blok (dxf2004.js patlatır)
     if (SAME.has(t) || t === 'VSOLID' || (t === 'MULTILEADER' || t === 'MLEADER')) continue;
     if (EXT.entityTess?.[t] || DRAWN.has(t)) { bump(r.converted, t); continue; }
     if (drawCount(e, doc).real) bump(r.converted, t); else bump(r.lost, t);

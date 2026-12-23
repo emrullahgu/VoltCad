@@ -16,7 +16,7 @@ ACIS **yazma yoktur**: veri değiştirilmez, DXF'e geçiş katmanıyla olduğu g
 | `src/ext/acis3d.js` | Kayıtlar: `registerView3dProvider`, `registerEntityTess`, `registerReportSource('acis')`, `registerLoadHook`, ACISRAPOR, ACISTESS |
 | `tests/acis3d.test.js`, `tests/acis3d-fixtures.js` | Sınamalar ve kendi ürettiğimiz SAT/SAB fikstürleri |
 
-Sıcak dosyalara dokunulmadı; `src/view3d.js` değişmedi (POLYFACE ve ağlar da sağlayıcıyla çizilir). Paylaşılan dosyada tek küçük ekleme: `src/dxfpass.js` taramasında `ACDSDATA` bölümü okunur ve SAB verisi ilgili varlığın geçiş kaydına (`_pass.sab`) bağlanır (yalnız okuma).
+Sıcak dosyalara dokunulmadı; `src/view3d.js` değişmedi (POLYFACE ve ağlar da sağlayıcıyla çizilir). Paylaşılan dosyada tek küçük ekleme: `src/dxfpass.js` taramasında `ACDSDATA` bölümü okunur ve SAB verisi ilgili varlığın geçiş kaydına (`_pass.sab`) bağlanır (yazım: [uyum-ikinci-tur-b](uyum-ikinci-tur-b.md)).
 
 Uyarlama kaynağı: ezdxf `src/ezdxf/tools/crypt.py` ve `src/ezdxf/acis/{sat,sab,entities,const}.py` (MIT lisansı, © 2022-2024 Manfred Moitzi). Kod kopyalanmadı; kayıt düzeni, SAB etiket kodları, şifre tablosu ve topoloji alan sıraları JS'te yeniden yazıldı. ezdxf yalnız düzlemsel yüzleri okur; analitik yüzeyler ve üçgenleme VoltCAD'e özgüdür.
 
@@ -37,7 +37,7 @@ Uyarlama kaynağı: ezdxf `src/ezdxf/tools/crypt.py` ve `src/ezdxf/acis/{sat,sab
 | DXF R2000–R2010 (AC1015–AC1024) | 3DSOLID/REGION/BODY `AcDbModelerGeometry` altındaki 1 (satır) ve 3 (satır devamı) grupları, şifreli | SAT (ACIS sürüm 106–21800) |
 | DXF R2013+ (AC1027+) | Varlıkta veri yok; `ACDSDATA` bölümündeki `ACDSRECORD` ("AcDbDs::ID" → 320 tutamaç, "ASM_Data" → 94 bayt sayısı + 310 onaltılık) | SAB (`ACIS BinaryFile` / `ASM BinaryFile4`) |
 | DWG R13–R2010 | libredwg-web; `extractDwgAcis` SAT metnini `_pass.sat`'a koyar | SAT |
-| DWG R2013+ | libredwg-web SAB işaretçisini uzunluksuz veriyor | **okunmaz** (raporda "ACIS verisi yok") |
+| DWG R2013+ | Varlıktaki SAB (uzunluğu dynapi alanından) ya da `AcDb:AcDsPrototype_1b` bölümü (`src/dwg/acds.js`, yalnız R2013 ve R2018) | SAB |
 | POLYFACE / M×N ağ (DXF) | `dxfpass` ham POLYLINE + VERTEX/SEQEND alt kayıtları | 3B yüz + kenar |
 
 Şifre çözümü (DXF): boşluk aynen kalır, diğer bayt `c → 159 − c` (ezdxf tablosu: 0x41–0x5E aralığında `0x41 + (0x5E − c)`, kalanında `c XOR 0x5F`; ikisi de aynı eşleme). DXF dizgi kuralı gereği şifreli metinde `^ ` (şapka + boşluk) tek `^` karakteridir ve `A`'ya çözülür.
@@ -100,7 +100,7 @@ DXF başvurusundaki POLYLINE / VERTEX grupları: POLYLINE 70 bayrağı 64 çok y
 - Desteklenen yüzeyler: düzlem, dairesel / eliptik silindir ve koni, küre, tor. **spline / NURBS, meshsurf, offset, sweep ve diğer yüzeyler çizilmez**; türüyle sayılır (ACISRAPOR "Desteklenmeyen türler").
 - `intcurve` kenarları (iki eğri yüzün kesişimi; ör. silindire dik silindir) uç noktaları arasında doğru parçasıyla yaklaşılır; bu yüzlerin sınırında görünür sapma olabilir (raporda "yaklaşık kenar").
 - Çift periyodik halka (tor üzerinde iki yönde birden dolanan halka), ikiden çok çevresel halka ve sınırsız yüzler üçgenlenmez ("üçgenlenemeyen" + neden).
-- DWG R2013+ katıları okunamaz (libredwg-web SAB uzunluğunu vermiyor). R2013+ DXF'te `ACDSDATA` okunur; bu katılar DXF'e **geri yazılmaz** (R2004 hedef biçiminde SAB yeri yok; önceki davranış gibi atlanır).
+- DXF 2004 ve DWG R2000 kaydında SAB verisi SAT 4.00 metnine çevrilir (`src/acis/sabsat.js`). Spline yüzeyli, toleranslı ya da telli gövdeler çevrilemez; bu kayıtlarda kaybolur ve raporlanır. R2013+ DXF kaynak yamasında veri `ACDSDATA`'da kalır.
 - Geometri dışı ACIS verisi (geçmiş verisi, öznitelikler, renk öznitelikleri) okunmaz; renk varlığın katman / nesne renginden gelir.
 - Plan görünüşü kenar izdüşümüdür; gizli çizgi yoktur (FLATSHOT ile alınabilir).
 - ACIS yazma, katı düzenleme ve boolean yoktur; ACIS katısı TAŞI/DÖNDÜR/ÖLÇEKLE/AYNALA ile dönüştürülebilir (`_xf`).

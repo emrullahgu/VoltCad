@@ -224,7 +224,8 @@ test('ölçü: 3 grubu gerçek stil adıdır; yalnız stilden farklar DSTYLE olu
   // ikinci kuşak: DSTYLE yinelenmez, içerik kararlı
   const t2 = writeDxf2004(o, { patch: false });
   audit(t2);
-  assert.deepEqual(dimRecs(t2).map((r) => [val(r, 3), r.filter((p) => p[1] === 'DSTYLE').length]), [[val(R[0], 3), 0], [val(R[1], 3), 1], ['Standard', 0]]);
+  assert.deepEqual(dimRecs(t2).map((r) => [val(r, 3), r.filter((p) => p[1] === 'DSTYLE').length]), [[val(R[0], 3), 0], [val(R[1], 3), 1], ['VOLTCAD', 0]]); // Ü2.10b: dosyadan gelen ölçü kendi stil adını ve kaydını korur
+  assert.equal(val(tableRec(t2, 'DIMSTYLE', 'VOLTCAD'), 140), '7.0');
   // taşınan ölçüde stil adı kaldığı için stilden farkları da kalır
   const it = [...o.items.values()].filter((x) => x.e.type === 'DIMENSION')[1];
   it.e = { ...it.e, text: 'elle' };

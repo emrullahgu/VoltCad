@@ -44,7 +44,7 @@ export function* docHandles(doc) {
   const ent = function* (e) {
     if (!e || typeof e !== 'object') return;
     if (e.handle != null) yield e.handle;
-    for (const a of Array.isArray(e.attribs) ? e.attribs : []) if (a?.handle != null) yield a.handle;
+    for (const a of Array.isArray(e.attribs) ? e.attribs : []) { if (a?.handle != null) yield a.handle; if (a?._pass?.objs) for (const h of Object.keys(a._pass.objs)) yield h; }
     const p = e._pass;
     if (p && typeof p === 'object') {
       if (p.objs) for (const h of Object.keys(p.objs)) yield h;
@@ -110,7 +110,7 @@ export function freshIdentity(doc, e, opts = {}) {
   const id = (o, top) => { o.handle = nextHandle(doc); if (opts.uid) o.uid = newUid(); else { if (top && o.uid) o._srcUid = o.uid; delete o.uid; } };
   id(e, true);
   if (e._pass && typeof e._pass === 'object') { e._pass = { ...e._pass }; delete e._pass.sig; }
-  for (const a of Array.isArray(e.attribs) ? e.attribs : []) if (a && typeof a === 'object') id(a);
+  for (const a of Array.isArray(e.attribs) ? e.attribs : []) if (a && typeof a === 'object') { id(a); if (a._pass && typeof a._pass === 'object') { a._pass = { ...a._pass }; delete a._pass.sig; } }
   return e;
 }
 
@@ -208,7 +208,8 @@ export function planHandles(doc, P, seed) {
       if (L?._doc) { for (const it of L._doc.items.values()) walk(it?.e, 's'); }
       else for (const e of L?.entities || []) walk(e, 's');
     }
-    for (const [n, b] of doc?.blocks || []) if (!/^\*(model|paper)_space/i.test(n)) for (const e of b?.entities || []) walk(e, 'b'); // alanlar yukarıda (pencereler dahil)
+    // *Model_Space / *Paper_Space listeleri yükleme anınındır (silinen nesneyi de içerir); güncel içerik ve pencereler yukarıda gezildi
+    for (const [n, b] of doc?.blocks || []) if (!/^\*(model|paper)_space/i.test(n)) for (const e of b?.entities || []) walk(e, 'b');
   } catch { /* plan eksik kalırsa yazımda yeni tutamaç verilir */ }
   let top = 0;
   const free = (h) => h && !tpl.has(h) && !used.has(h) && handleValue(h) > 0;

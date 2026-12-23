@@ -14,6 +14,8 @@
 // Uygun olmayan durumda (kaynak yok/bozuk, R12, DXFPASS = 0, pafta yapısı değişti, hata) null döner: çağıran tam yeniden yazar.
 import { isProxyType, proxyClassId, classKey, recodeBody } from '../proxy/data.js'; // Ü2.7
 import { contentHash, normHandle } from '../dxfident.js';
+import { acdsRecord } from '../acis/decrypt.js';
+import { prunePatchLinks, nullDeadPointers } from './patchlinks.js';
 import { passOptions } from '../dxfpass.js';
 import { registry as EXT } from '../ext-api.js';
 import { DXF2004_TEMPLATE } from '../dxf-template.js';
@@ -497,10 +499,12 @@ function patchCore(doc, P, ctx) {
     const taken = new Set([...(st?.byName.keys() || []), ...(ft?.byName.keys() || [])]);
     const same = (fi, si) => Object.values(DXF_CODES).every((c) => { const a = recVal(F, F.recs[fi], c), b = recVal(S, S.recs[si], c); return a === b || numEq(a ?? '', b ?? ''); });
     for (const [nu, fi] of ft?.byName || []) {
-      const si = /^VOLTCAD(_\d+)?$/.test(nu) ? st?.byName.get(nu) : null;
-      if (si == null || same(fi, si)) continue;
+      if (!st || !/^VOLTCAD(_\d+)?$/.test(nu)) continue;
+      const si = st.byName.get(nu);
+      if (si != null && same(fi, si)) continue;
       const eqv = [...st.byName].find(([k, i]) => /^VOLTCAD(_\d+)?$/.test(k) && same(fi, i)); // aynı değerli kaynak kaydı varsa o
       let nn = eqv && recVal(S, S.recs[eqv[1]], 2);
+      if (!nn && si == null) continue; // ad kaynakta boş: olduğu gibi eklenir
       if (!nn) { let n = 2; do nn = `VOLTCAD_${n++}`; while (taken.has(nn)); taken.add(nn); }
       dsNames.set(nu, nn);
     }
@@ -545,10 +549,24 @@ function patchCore(doc, P, ctx) {
     if (!fh) continue;
     if (srcKeys.has(g.key) && g.used) {
       M.set(fh, g.h);
-      if (F.recs[g.recs[0]].type === 'IMAGE') { const a = normH(recVal(F, F.recs[g.recs[0]], 360)), b = normH(recVal(S, S.recs[S.byHandle.get(g.h)], 360)); if (a && b && S.byHandle.has(b)) setM(a, b); } // Ü2.4: reaktör nesnesi kaynaktaki
+      if (F.recs[g.recs[0]].type === 'IMAGE') { const a = reactorOf(F, F.recs[g.recs[0]]), b = reactorOf(S, S.recs[S.byHandle.get(g.h)]); if (a && b && S.byHandle.has(b)) setM(a, b); } // Ü2.4: reaktör nesnesi kaynaktaki
       continue;
     }
     if (!S.byHandle.has(g.h) && !usedOut.has(g.h)) { M.set(fh, g.h); usedOut.add(g.h); }
+  }
+  // değişen nesnenin alt kayıtları (ATTRIB: etiketle, VERTEX: sayı aynıysa, SEQEND) kaynaktaki tutamacını, uzantı sözlüğünü ve yabancı
+  // XDATA'sını korur; karşılığı kalmayan alt kayıt silinmiş sayılır (sahip olduğu nesneler öksüz kalmasın)
+  const subOf = new Map(); // taze alt kayıt → kaynak alt kaydı
+  for (const { g, f } of repl.values()) {
+    const key = (D, i) => D.recs[i].type + (D.recs[i].type === 'ATTRIB' ? '|' + up(decU(recVal(D, D.recs[i], 2) ?? '')) : '');
+    const free = new Map(), count = (D, l) => l.filter((i) => D.recs[i].type === 'VERTEX').length, sameV = count(S, g) === count(F, f.recs);
+    for (const i of g.slice(1)) { const k = key(S, i); if (S.recs[i].h && (sameV || k !== 'VERTEX')) { if (!free.has(k)) free.set(k, []); free.get(k).push(i); } }
+    for (const fi of f.recs.slice(1)) {
+      const si = F.recs[fi].h && !M.has(F.recs[fi].h) ? free.get(key(F, fi))?.shift() : null;
+      if (si != null) { M.set(F.recs[fi].h, S.recs[si].h); subOf.set(fi, si); }
+    }
+    const used = new Set(f.recs.map((fi) => subOf.get(fi)));
+    for (const i of g.slice(1)) if (S.recs[i].h && !used.has(i)) deleted.add(S.recs[i].h);
   }
 
   // ---------- kök sözlük ve sözlükler
@@ -841,6 +859,23 @@ function patchCore(doc, P, ctx) {
     }
   }
 
+  // Ü2.10b: değişen açıklamalı nesnenin bağlam verisi (AcDbContextDataManager) tazeden alınır; uzantı sözlüğünün diğer girdileri kaynakta kalır
+  for (const { g, f } of repl.values()) {
+    const sx = xdictOf(S, g[0]), fx = xdictOf(F, f.recs[0]), si = sx ? S.byHandle.get(sx) : null;
+    if (si == null || (!fx && !ctx.annoDrop?.has(sx))) continue;
+    const mgr = (D, i) => dictEntries(D, D.recs[i]).find((x) => up(x.key) === 'ACDBCONTEXTDATAMANAGER')?.h || null;
+    const sm = mgr(S, si), fi = fx ? F.byHandle.get(fx) : null, fm = fi != null ? mgr(F, fi) : null;
+    if (sm && (fm || !fx || ctx.annoDrop?.has(sx))) for (const i of subtree(S, sm)) dropRec(i);
+    if (fx) setM(fx, sx);
+    if (fm) for (const i of subtree(F, fm)) seeds.push([i, 'obj']);
+  }
+  // yeri ya da boyutu değişen özniteliğin ölçek bağlamları (eski konumu taşır) yazılmaz; sözlüğünün kalanı durur
+  for (const [fi, si] of subOf) {
+    const sx = S.recs[si].type === 'ATTRIB' ? xdictOf(S, si) : null, xi = sx ? S.byHandle.get(sx) : null;
+    const m = xi == null ? null : dictEntries(S, S.recs[xi]).find((x) => up(x.key) === 'ACDBCONTEXTDATAMANAGER')?.h;
+    if (m && [10, 20, 11, 21, 40, 50].some((c) => Math.abs((+recVal(F, F.recs[fi], c) || 0) - (+recVal(S, S.recs[si], c) || 0)) > 1e-9)) for (const i of subtree(S, m)) dropRec(i);
+  }
+
   // ---------- değişen / yeni varlık grupları
   const esEnd = sEnt.b;
   const containerEnd = (m) => {
@@ -940,7 +975,7 @@ function patchCore(doc, P, ctx) {
         if (NAME_REFS[c] && !(c === 6 && r.type === 'BLOCK')) nameRef(NAME_REFS[c], F.vl[k]);
         else if (c === 7 && /^(TEXT|MTEXT|ATTDEF|ATTRIB)$/.test(r.type)) nameRef('STYLE', F.vl[k]);
         else if (c === 3 && DIM_REF_TYPES.test(r.type)) nameRef('DIMSTYLE', F.vl[k]);
-        else if (c === 2 && (r.type === 'INSERT' || r.type === 'DIMENSION')) nameRef('BLOCK_RECORD', F.vl[k]);
+        else if (c === 2 && BLOCK_REF_TYPES.has(r.type)) nameRef('BLOCK_RECORD', F.vl[k]);
       }
       for (const i of r.h ? fKids.get(r.h) || [] : []) if (!imported.has(i) && !M.has(F.recs[i].h)) importRec(i, 'obj'); // sahip olduğu nesneler (uzantı sözlüğü ağacı vb.)
     }
@@ -1014,6 +1049,7 @@ function patchCore(doc, P, ctx) {
     }
   }
   const gone = (h) => h && deleted.has(h) && !replacedRoots.has(h);
+  prunePatchLinks({ S, sObj, drop, repl, M, pe, deleted, isGone: gone, dropRec, moved: ctx.dimMoved }); // Ü2.10b: DIMASSOC, LEADER
   for (let i = sObj.a + 1; i < sObj.b; i++) {
     const r = S.recs[i];
     if (drop.has(i) || objRepl.has(i)) continue;
@@ -1060,11 +1096,11 @@ function patchCore(doc, P, ctx) {
   const freshPairs0 = (fi) => {
     const r = F.recs[fi], o = [], prox = proxyCls.size > 0 && isProxyType(r.type);
     let inP = false;
-    const ren = r.type === 'BLOCK_RECORD' || r.type === 'BLOCK' || r.type === 'INSERT' || r.type === 'DIMENSION';
+    const ren = r.type === 'BLOCK_RECORD' || r.type === 'BLOCK' || BLOCK_REF_TYPES.has(r.type);
     for (let k = r.s; k < r.e; k++) {
       const c = F.code[k];
       let v = F.vl[k];
-      if ((c === 5 && r.type !== 'DIMSTYLE') || c === 105 || isPointerCode(c)) { const h = normH(v); if (h) v = mapH(h); }
+      if ((c === 5 && r.type !== 'DIMSTYLE') || c === 105 || isPointerCode(c)) { const h = normH(v), sh = ctx.srcPtr?.get(h); if (sh) v = S.byHandle.has(sh) && !dead(sh) ? sh : '0'; else if (h) v = mapH(h); }
       else if (prox && c === 100) inP = /^AcDbProxy/i.test(String(v).trim());
       else if (inP && c === 91 && proxyCls.has(parseInt(v, 10))) v = String(proxyCls.get(parseInt(v, 10)));
       else if (ren && (c === 2 || (c === 3 && r.type === 'BLOCK')) && renames.has(v)) v = renames.get(v);
@@ -1124,6 +1160,37 @@ function patchCore(doc, P, ctx) {
     appendPairs(si, [[3, fe.key], [F.code[fe.p], mapH(fe.h)]]);
   }
 
+  // ---------- Ü2.10b: değişen / taşınan / kopyalanan ACIS varlığının ACDSDATA kaydı yeni tutamacı gösterir; ikinci kopyaya kayıt eklenir
+  if (sAcds && ctx.acds?.length) {
+    const rec = new Map(), owned = new Set();
+    for (let i = sAcds.a + 1; i < sAcds.b; i++) {
+      const r = S.recs[i]; if (r.type !== 'ACDSRECORD') continue;
+      const p = []; let k320 = -1;
+      for (let k = r.s; k < r.e; k++) { p.push([S.code[k], S.vl[k]]); if (S.code[k] === 320 && k320 < 0) k320 = k; }
+      const a = acdsRecord(p);
+      if (a && !rec.has(a.hex)) rec.set(a.hex, { i, h: normH(a.handle), k: k320 });
+    }
+    const live = new Set(imported);
+    for (const x of repl.values()) for (const fi of x.f.recs) live.add(fi);
+    const use = ctx.acds.filter((a) => rec.has(a.sab) && live.has(F.byHandle.get(a.h))).map((a) => ({ r: rec.get(a.sab), h: mapH(a.h) }));
+    for (const r of rec.values()) { const si = S.byHandle.get(r.h); if (si != null && !drop.has(si) && !repl.has(si)) owned.add(r); }
+    for (const u of use) if (u.h === u.r.h) owned.add(u.r);
+    for (const u of use) {
+      if (u.h === u.r.h) continue;
+      const { r } = u;
+      if (!owned.has(r)) { owned.add(r); drop.delete(r.i); pe.set(r.k, { to: r.k + 1, pairs: [[S.cl[r.k], u.h]] }); continue; }
+      const R = S.recs[r.i], o = recAppend.get(r.i) || [];
+      for (let k = R.s; k < R.e; k++) o.push([S.cl[k], k === r.k ? u.h : S.vl[k]]);
+      recAppend.set(r.i, o);
+    }
+  }
+
+  // silinen (ya da yeniden numaralanan alt) nesneye korunan kayıtlardan giden öteki işaretçiler
+  const alive = new Set(replacedRoots); // yeniden yazılan kaynak kayıtları
+  for (const fi of [...imported, ...objRepl.values()]) { const h = M.get(F.recs[fi].h); if (h) alive.add(h); }
+  const dead = (h) => { const i = S.byHandle.get(h); return i != null && (drop.has(i) || repl.has(i)) && !alive.has(h); };
+  if (deleted.size || repl.size) nullDeadPointers({ S, drop, repl, objRepl, pe, dead });
+
   // ---------- tablo sayıları
   for (const fi of imported) if (placeOf.get(fi) === 'tab') { const t = fTabOf.get(fi); tabDelta.set(t, (tabDelta.get(t) || 0) + 1); stats.tabAdded++; }
   for (const [name, d] of tabDelta) {
@@ -1167,7 +1234,10 @@ function patchCore(doc, P, ctx) {
   const out = [];
   const pad = (c) => String(c).padStart(3, ' ');
   const emitFresh = (pairs) => { for (const [c, v] of pairs) out.push(typeof c === 'string' ? c : pad(c), esc(v)); };
+  const keptOut = new Set(), freshOut = new Set(); let clash = false; // bölümü bozuk kaynakta aynı kayıt ikinci kez yazılmasın
   const emitFreshRec = (fi, extra = null) => {
+    const h = M.get(F.recs[fi].h);
+    if (h) { if (freshOut.has(h)) clash = true; freshOut.add(h); }
     const pairs = freshPairs(fi);
     if (extra?.length) { const at = pairs.findIndex((p) => p[0] === 5); pairs.splice(at >= 0 ? at + 1 : 1, 0, ...extra); }
     emitFresh(pairs);
@@ -1175,9 +1245,10 @@ function patchCore(doc, P, ctx) {
   let seedLine = -1;
   const emitSrcRec = (i) => {
     const r = S.recs[i];
+    if (r.h) keptOut.add(r.h);
     for (let k = r.s; k < r.e;) {
       const ed = pe.get(k);
-      if (ed) { for (const [c, v] of ed.pairs) out.push(typeof c === 'string' ? c : pad(c), esc(String(v))); k = ed.to; continue; }
+      if (ed) { for (const [c, v] of ed.pairs) out.push(typeof c === 'string' ? c : pad(c), esc(String(v))); if (ed.to > k) { k = ed.to; continue; } } // to ≤ k: değeri olmayan başlık değişkenine ekleme
       if (S.code[k] === 9 && S.vl[k].trim() === '$HANDSEED' && r.type === 'SECTION' && k + 1 < r.e) { out.push(S.cl[k], S.vl[k], S.cl[k + 1]); seedLine = out.length; out.push(S.vl[k + 1]); k += 2; continue; }
       out.push(S.cl[k], esc(S.vl[k]));
       k++;
@@ -1193,11 +1264,18 @@ function patchCore(doc, P, ctx) {
       const c = S.code[k];
       if (c === 100) break;
       if (c === 102) { const v = S.vl[k].trim(); if (v.startsWith('{')) on = true; o.push([S.cl[k], S.vl[k]]); if (v === '}') on = false; continue; }
-      if (on) o.push([S.cl[k], S.vl[k]]);
+      if (on && !(c === 330 && gone(normH(S.vl[k])))) o.push([S.cl[k], S.vl[k]]); // silinen nesneye reaktör taşınmaz
     }
     return o;
   };
   const hasGroup = (fi, name) => { const r = F.recs[fi]; for (let k = r.s + 1; k < r.e; k++) { if (F.code[k] === 100) break; if (F.code[k] === 102 && F.vl[k].trim() === name) return true; } return false; };
+  /** Kaynak alt kaydın, taze kayıtta olmayan uygulamalara ait XDATA'sı (silinen nesneye 1005: 0) */
+  const foreignXdata = (fi, si) => {
+    const has = new Set(), r = F.recs[fi], sr = S.recs[si], o = []; let on = false;
+    for (let k = r.s + 1; k < r.e; k++) if (F.code[k] === 1001) has.add(up(F.vl[k]));
+    for (let k = sr.s + 1; k < sr.e; k++) { if (S.code[k] === 1001) on = !has.has(up(S.vl[k])); if (on) o.push([S.cl[k], S.code[k] === 1005 && gone(normH(S.vl[k])) ? '0' : S.vl[k]]); }
+    return o;
+  };
   /** Yerinde yenilenen tablo kaydı: taze içerik + kaynağın 102 grupları ve tazede olmayan uygulamaların XDATA'sı */
   const tableReplPairs = (si, fi) => {
     const pairs = freshPairs(fi);
@@ -1244,14 +1322,20 @@ function patchCore(doc, P, ctx) {
     if (i === sObjEnd) for (const fi of byPlace('obj')) emitFreshRec(fi);
     const rp = repl.get(i);
     if (rp) {
-      const extra = [];
-      for (const [, name] of [[0, '{ACAD_XDICTIONARY'], [0, '{ACAD_REACTORS']]) {
-        if (hasGroup(rp.f.recs[0], name)) continue;
-        const grp = appGroups(rp.g[0]);
-        let on = false;
-        for (const p of grp) { const v = String(p[1]).trim(); if (v === name) on = true; if (on) extra.push(p); if (on && v === '}') on = false; }
-      }
-      rp.f.recs.forEach((fi, k) => emitFreshRec(fi, k === 0 ? extra : null));
+      const extraOf = (fi, si) => {
+        const extra = [];
+        for (const name of ['{ACAD_XDICTIONARY', '{ACAD_REACTORS']) {
+          if (hasGroup(fi, name)) continue;
+          let on = false;
+          for (const p of appGroups(si)) { const v = String(p[1]).trim(); if (v === name) on = true; if (on) extra.push(p); if (on && v === '}') on = false; }
+        }
+        return extra;
+      };
+      rp.f.recs.forEach((fi, k) => {
+        const si = k ? subOf.get(fi) : rp.g[0];
+        emitFreshRec(fi, si == null ? null : extraOf(fi, si));
+        if (k && si != null) emitFresh(foreignXdata(fi, si));
+      });
       continue;
     }
     if (drop.has(i)) continue;
@@ -1271,11 +1355,13 @@ function patchCore(doc, P, ctx) {
   if (x2d || (deleted.size && x2Refs())) {
     const entH = new Map();
     for (const g of markOrder) entH.set(entKey(g.m.e), g.recs.map((i) => M.get(F.recs[i].h)).filter(Boolean));
-    const live = new Set([...deleted].filter((h) => ![...M.values()].includes(h)));
+    const out1 = new Set(M.values()), live = new Set([...deleted].filter((h) => !out1.has(h)));
     const r = x2Patch(out, doc, x2d, { alloc, entH, gone: live, acadver: S.acadver, esc: S.acadver < 'AC1021' ? asciiEscape : (s) => s });
     out.length = 0; for (const l of r.lines) out.push(l);
     stats.x2 = r.stats; stats.vpChanged = r.stats.vpFailed;
   }
+  if (!clash) for (const h of freshOut) if (keptOut.has(h)) { clash = true; break; }
+  if (clash) return { reason: 'handles' };
   // $HANDSEED: korunan ve yeni tutamaçların üstünde
   let maxOut = 0;
   for (const h of usedOut) { const v = parseInt(h, 16); if (v > maxOut && v < 2 ** 52) maxOut = v; }
@@ -1364,6 +1450,13 @@ function peInsertAfter(pe, S, k, pairs) {
   else pe.set(k, { to: k + 1, pairs: [[S.cl[k], S.vl[k]], ...pairs] });
 }
 
+/** IMAGE kaydının reaktör nesnesi: alt sınıf gövdesindeki 360 (öndeki 360 uzantı sözlüğüdür) */
+function reactorOf(D, r) {
+  let sub = false;
+  for (let k = r.s + 1; k < r.e; k++) { if (D.code[k] === 100) sub = true; else if (sub && D.code[k] === 360) return normH(D.vl[k]); }
+  return null;
+}
+
 /** Kaydın uzantı sözlüğü tutamacı (102 {ACAD_XDICTIONARY → 360) */
 function xdictOf(D, i) {
   const r = D.recs[i];
@@ -1379,6 +1472,8 @@ function xdictOf(D, i) {
 const foldName = (s) => String(s ?? '').trim().toUpperCase().replace(/İ/g, 'I');
 
 /** Ölçü stiline adla (3) başvuran türler */
+/** Bloğa adla (2) başvuran türler */
+const BLOCK_REF_TYPES = new Set(['INSERT', 'DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION']);
 const DIM_REF_TYPES = /^(DIMENSION|LEADER|TOLERANCE|ARC_DIMENSION|LARGE_RADIAL_DIMENSION)$/;
 /** pageSetupToPlotSettings'in yönettiği 70 bayrakları (4, 8, 16, 32, 64, 128, 512, 1024) */
 const PAGE_BITS = 4 | 8 | 16 | 32 | 64 | 128 | 512 | 1024;
@@ -1415,7 +1510,7 @@ function buildRefs(S) {
       else if (c === 6 && r.type !== 'BLOCK' && (ent || isHdr || r.type === 'LAYER')) add(name, 'LTYPE|' + up(S.vl[k]), i);
       else if (c === 7 && (isHdr || TEXT_TYPES.test(r.type))) add(name, 'STYLE|' + up(S.vl[k]), i);
       else if (c === 3 && DIM_REF_TYPES.test(r.type)) add(name, 'DIMSTYLE|' + up(S.vl[k]), i);
-      else if (c === 2 && (r.type === 'INSERT' || r.type === 'DIMENSION')) add(name, 'BLOCK|' + up(S.vl[k]), i);
+      else if (c === 2 && BLOCK_REF_TYPES.has(r.type)) add(name, 'BLOCK|' + up(S.vl[k]), i);
       else if (!isHdr && c !== 330 && !((c === 341 || c === 331) && r.type === 'VIEWPORT') && isPointerCode(c)) { const v = normH(S.vl[k]); if (v && v !== r.h) add(h, v, i); }
     }
   }
