@@ -21,6 +21,7 @@ import {
 } from '../xref.js';
 import { applyXclip, makeClip, rectPts, worldClipPolygon, encodeClip, decodeClip, chunkString, spatialFilterPairs, insertMatrix, invertMatrix, CLIP_MAX_CHUNKS, clipFitsXdata } from '../xclip.js';
 import { tess, newTessPass, primsBBox, I, apply } from '../geometry.js';
+import { srcUnits as insSource, dstUnits } from '../options/sysvars.js';
 import { newId } from '../editor.js';
 import { t, tn, numLocale } from '../i18n.js';
 
@@ -34,13 +35,13 @@ const msg = (tt, err = false) => { const h = H(); if (h?.app?.message) h.app.mes
 
 // ---------------------------------------------------------------- sistem değişkenleri
 
-registerSysvar('VISRETAIN', { init: 1, type: 'int', desc: t('Dış referans katman durumları ana çizimde korunur (1) / yeniden yüklemede dosyadan alınır (0)'), normalize: (v) => (Number(v) ? 1 : 0) });
+registerSysvar('VISRETAIN', { init: 1, scope: 'registry', type: 'int', desc: t('Dış referans katman durumları ana çizimde korunur (1) / yeniden yüklemede dosyadan alınır (0)'), normalize: (v) => (Number(v) ? 1 : 0) });
 registerSysvar('XCLIPFRAME', {
   init: 2, type: 'int', desc: t('XCLIP sınır çerçevesi: 0 gizli, 1 görünür, 2 görünür (VoltCAD\'de çizdirmede de görünür)'),
   normalize: (v) => { const n = Math.round(Number(v)); if (!(n >= 0 && n <= 2)) throw new Error(t('XCLIPFRAME 0, 1 ya da 2 olmalı')); return n; },
   onChange: () => refreshClipped(),
 });
-registerSysvar('XREFTYPE', { init: 0, type: 'int', desc: t('XATTACH varsayılan referans türü: 0 Ekli (Attachment), 1 Bindirme (Overlay)'), normalize: (v) => (Number(v) ? 1 : 0) });
+registerSysvar('XREFTYPE', { init: 0, scope: 'registry', type: 'int', desc: t('XATTACH varsayılan referans türü: 0 Ekli (Attachment), 1 Bindirme (Overlay)'), normalize: (v) => (Number(v) ? 1 : 0) });
 
 // ---------------------------------------------------------------- DXF / çizim kancaları
 
@@ -331,7 +332,7 @@ async function attachFlow(prefile = null, { overlay = null } = {}) {
     if ((f.path && x.found && samePath(f.path, x.found)) || (!f.path && x.file && x.file.toUpperCase() === f.name.toUpperCase() && x.hash === parsed.hash)) { existing = n; break; }
   }
   const srcUnits = parsed.db.header?.INSUNITS ?? 0;
-  const k = unitFactor(srcUnits, doc.units);
+  const k = unitFactor(insSource(srcUnits), dstUnits(doc.units)); // Ü5.5: INSUNITSDEF*
   const opts = await attachDialog(doc, f, { existing, srcUnits, k, overlay });
   if (!opts) return;
   let prep = null;

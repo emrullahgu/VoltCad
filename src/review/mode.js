@@ -59,6 +59,8 @@ export const REVIEW_ALLOW = Object.freeze([
   'missingfonts', 'shxload',
   // uygulama (belge dışı)
   'vcversion', 'shortcuts', 'helpsearch', 'privacy', 'language', 'perfworkerinfo', 'pwastatus', 'pwainstall', 'pwaupdate',
+  'optionstab', 'cui', 'cuiexport', // Ü5.5: yalnız kullanıcı tercihi; içe aktarma (cuiimport) da belgeyi değiştirmez
+  'cuiimport',
   'options', // Ü1.9: OPTIONS — kullanıcı tercihleri (sağ tık özelleştirme; belgeyi değiştirmez)
   // Ü1.3 cmdwrap.js: paneller, gezinme, hesap (belgeyi değiştirmez; panelde yapılan değişiklik commit korumasına takılır)
   'layer', 'properties', 'pancl', 'redraw', 'cal', 'quickcalc', 'fileopen',

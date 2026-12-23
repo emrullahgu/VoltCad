@@ -43,6 +43,7 @@ function savePrefs() { try { localStorage.setItem(PREF_KEY, JSON.stringify(state
 // Ü3.6: AutoCAD sistem değişkenleri (değer bu dosyanın tercihinde)
 registerSysvar('QPMODE', { type: 'int', scope: 'registry', default: 1, values: [0, 1], desc: t('Hızlı Özellikler paneli (0 kapalı, 1 açık)'), get: () => (state.qp ? 1 : 0), set: (v) => { if (!!v !== state.qp) toggleQp(!!v); } });
 registerSysvar('QPLOCATION', { type: 'int', scope: 'registry', default: 0, values: [0, 1], desc: t('Hızlı Özellikler panelinin yeri (0 imlecin yanında, 1 sabit)'), get: () => state.loc, set: (v) => { state.loc = v; savePrefs(); } });
+registerSysvar('PICKSTYLE', { type: 'int', scope: 'registry', default: 1, values: [0, 1, 2, 3], desc: t('Grup seçimi (1 açık, 0 kapalı; tarama ilişkisi bitleri 2 ve 3 yok sayılır)'), get: () => (state.pick ? 1 : 0), set: (v) => { if (!!(v & 1) !== state.pick) togglePick(!!(v & 1)); } }); // Ü5.5
 
 /** Grup seçimi açık mı (menü işareti, Ü5.4) */
 export const pickStyleOn = () => !!state.pick;

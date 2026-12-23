@@ -8,6 +8,7 @@
 //   method  süren alt istem {k: 'rect'|'fence'|'wpoly'|'cpoly'|'group'|'multiple', pts, spec, force, shift}
 //   outer   aracın seçim isteminden önceki seçim (istem bitince geri gelir)
 // Pencerenin karşı köşe isteminde Çit/PÇokgen/KÇokgen komut yokken de yazılabilir: o zaman oturum 'idle' anahtarlıdır.
+import { pickPx } from './options/sysvars.js'; // Ü5.5: PICKBOX
 import { t } from './i18n.js';
 import { makeSpec, matchKeyword, specOptions, activeSpec, kwLabel } from './prompt.js';
 import { groupsOf, gkey } from './groups.js';
@@ -210,7 +211,7 @@ function finishMethod(ed) {
   if (POLY[m.k] && m.k !== 'fence' && m.pts.length > 3 && selfCrosses(m.pts, m.pts[0], true)) { say(ed, t('Geçersiz nokta: çokgen kenarları kesişemez.'), true); return; }
   dropMethod(ed);
   if (m.k === 'multiple' && m.pts.length) {
-    const ids = [...new Set(m.pts.flatMap(([x, y]) => SEL.pickCandidates(ed, x, y, ed.tol(6)).slice(0, 1)))];
+    const ids = [...new Set(m.pts.flatMap(([x, y]) => SEL.pickCandidates(ed, x, y, ed.tol(pickPx())).slice(0, 1)))];
     say(ed, t('{n} nokta seçildi, {found} nesne bulundu', { n: m.pts.length, found: ids.length }));
     if (ids.length) SEL.commitPick(ed, ids);
   } else if (POLY[m.k] && m.pts.length > 1) SEL.applyPoly(ed, m.pts, POLY[m.k], m.shift);

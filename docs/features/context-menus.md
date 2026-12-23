@@ -41,7 +41,7 @@ Süreye bağlı kipte menü, düğme **SHORTCUTMENUDURATION** (ms, varsayılan 2
 
 ### Seçenekler › Sağ tık özelleştirme
 
-`OPTIONS` (`OP`, `SECENEKLER`) ya da boşta menüdeki **Seçenekler…** pencereyi açar. Şimdilik yalnız **Kullanıcı tercihleri** sekmesi vardır (tam Seçenekler penceresi Ü5.5'te):
+`OPTIONS` (`OP`, `SECENEKLER`) ya da boşta menüdeki **Seçenekler…** pencereyi açar ([options](options.md)). **Kullanıcı tercihleri** sekmesinde:
 
 - **Çizim alanında kısayol menüleri.** Kapatılırsa SHORTCUTMENU = 0 olur. Son ayar saklanır, yeniden açılınca geri gelir.
 - **Sağ tık özelleştirme…** AutoCAD penceresinin aynısı: süreye bağlı sağ tık ve süresi; varsayılan kip (son komutu tekrarla / kısayol menüsü); düzenleme kipi (son komutu tekrarla / kısayol menüsü); komut kipi (Enter / kısayol menüsü her zaman / kısayol menüsü yalnız seçenek varken).

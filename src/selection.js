@@ -9,6 +9,7 @@
 //
 // Köşeler dünya koordinatında tutulur: pencere açıkken yakınlaştırma/kaydırma ilk köşeyi kaydırmaz (AutoCAD).
 import { t, tn } from './i18n.js';
+import { pickPx } from './options/sysvars.js'; // Ü5.5: PICKBOX
 import { SYSVARS } from './sysvars.js';
 import { ACI, hexToRgb } from './colors.js';
 import { polySelect, simplifyPath, ptsBox } from './selectgeom.js';
@@ -185,7 +186,7 @@ const dragRect = (ed) => { const m = sv('PICKDRAG') >= 1 ? SO.methodOf(ed) : nul
 export function beginDrag(ed, [sx, sy], e) {
   const touch = e.pointerType === 'touch';
   const w = ed.r.toWorld(sx, sy);
-  const on = pickCandidates(ed, w[0], w[1], ed.tol(6)).length > 0;
+  const on = pickCandidates(ed, w[0], w[1], ed.tol(pickPx())).length > 0;
   const pa = sv('PICKAUTO');
   const rect = touch ? null : dragRect(ed);
   if (rect) return { kind: 'select', start: [sx, sy], cur: [sx, sy], w: [w[0], w[1]], shift: !!e.shiftKey, touch, on, canBox: true, box: false, canLasso: false, rect, force: rect.force };
@@ -261,7 +262,7 @@ function click(ed, w, at, { shift, touch }) {
   if (touch && windowActive(ed)) { finishWindow(ed, w, false); return; }
   if (SO.methodClick(ed, w)) return;
   const solo = touch && !isSelecting(ed); // dokunmatikte Shift ve pencere yok: dokunuş seçimi değiştirir, boş yer temizler
-  const cands = touch ? ed.hitCandidates(w[0], w[1], ed.tol(14)).map((c) => c.id) : pickCandidates(ed, w[0], w[1], ed.tol(6));
+  const cands = touch ? ed.hitCandidates(w[0], w[1], ed.tol(14)).map((c) => c.id) : pickCandidates(ed, w[0], w[1], ed.tol(pickPx()));
   if (!cands.length) {
     ed._lastClick = null;
     if (!touch && windowOn() && sv('PICKDRAG') !== 1) { startWindow(ed, w, { shift }); return; }
@@ -311,7 +312,7 @@ export function updateHover(ed, [sx, sy]) {
   const m = SO.methodOf(ed);
   if (windowActive(ed) || (m && m.k !== 'multiple')) { ed.r.hover = null; ed.hoverCands = null; if (m) m.cur = ed.r.toWorld(sx, sy); return; }
   const [x, y] = ed.r.toWorld(sx, sy);
-  let cands = pickCandidates(ed, x, y, ed.tol(6));
+  let cands = pickCandidates(ed, x, y, ed.tol(pickPx()));
   if (SO.session(ed)?.mode === 'remove') cands = cands.filter((id) => ed.sel.has(id)); // Çıkar: yalnız seçili nesneler vurgulanır
   ed.hoverCands = cands.length > 1 ? cands : null;
   const show = sv('SELECTIONPREVIEW') & (isSelecting(ed) ? 2 : 1);
