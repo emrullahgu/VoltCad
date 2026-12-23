@@ -1,0 +1,67 @@
+{
+  "{n} dinamik bloğun parametreleri yazılamadı (blok statik kalır)": {
+    "other": "{n} 個のダイナミック ブロックのパラメータを書き込めませんでした（ブロックは静的になります）"
+  },
+  "{n} katman, blok ya da pafta eklenti verisi yazılamadı": {
+    "other": "画層、ブロック、またはレイアウトのアプリケーション データ {n} 個を書き込めませんでした"
+  },
+  "{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD'de statik olur. Dinamik blokları korumak için çizimi AutoCAD'de DXF olarak kaydedip VoltCad'de o DXF ile çalışın.": {
+    "other": "{n} 個のダイナミック ブロックのパラメータとアクションは書き込めません。ブロックの見た目は同じですが、AutoCAD では静的になります。ダイナミック ブロックを維持するには、図面を AutoCAD で DXF として保存し、VoltCad でその DXF を使用してください。"
+  },
+  "{n} katman, blok ya da pafta eklenti verisi DWG'den okunamadığı için yazılamaz.": {
+    "other": "画層、ブロック、またはレイアウトのアプリケーション データ {n} 個は、DWG から読み取れなかったため書き込めません。"
+  },
+  "renk {c}": "色 {c}",
+  "çizgi tipi {c}": "線種 {c}",
+  "kalınlık {c}": "線の太さ {c}",
+  "saydamlık %{c}": "透過性 {c}%",
+  "Pencere {n}: donuk {list}; geçersiz kılınan {list2}": "ビューポート {n}: フリーズ {list}、優先 {list2}",
+  "Pencerede dondur": "ビューポートでフリーズ",
+  "Pencerede çöz": "ビューポートでフリーズ解除",
+  "Pencere görünürlüğünü sıfırla": "ビューポートの表示状態をリセット",
+  "Pencere geçersiz kılmalarını kaldır": "ビューポートの優先を解除",
+  "Pencere katman özelliği": "ビューポートの画層プロパティ",
+  "{n} pencere katmanı değişti": {
+    "other": "{n} 個のビューポート画層を変更しました"
+  },
+  "Pencereye tıklayın": "ビューポートをクリックしてください",
+  "Renk (ACI 1–255 ya da #rrggbb; . = katmanın rengi)": "色（ACI 1–255 または #rrggbb、. = 画層の色）",
+  "Çizgi tipi adı (. = katmanınki)": "線種名（. = 画層の線種）",
+  "Kalınlık, mm (. = katmanınki)": "線の太さ、mm（. = 画層の線の太さ）",
+  "Saydamlık, % 0–90 (. = katmanınki)": "透過性、% 0–90（. = 画層の透過性）",
+  "Çizgi tipi çizimde yok: {c}": "線種が図面にありません: {c}",
+  "Geçersiz kalınlık: {c}": "無効な線の太さ: {c}",
+  "Saydamlık 0–90 arasında olmalı": "透過性は 0～90 の範囲で指定してください",
+  "Katman adları (virgülle, * ? kullanılabilir)": "画層名（カンマ区切り、* ? を使用可能）",
+  "Bu paftada pencere yok.": "このレイアウトにはビューポートがありません。",
+  "Bütün pencerelerde donuk eklenecek yeni katmanların adları": "すべてのビューポートでフリーズする新規画層の名前",
+  "Geçersiz katman adı: {c}": "無効な画層名: {c}",
+  "Bu adlarda katman zaten var.": "これらの名前の画層はすでに存在します。",
+  "Pencerelerde donuk yeni katman": "ビューポートでフリーズする新規画層",
+  "{n} katman eklendi; bütün pencerelerde donuk": {
+    "other": "{n} 個の画層を追加しました。すべてのビューポートでフリーズされています"
+  },
+  "Varsayılanı değişecek katmanlar": "既定を変更する画層",
+  "Yeni pencerelerde": "新規ビューポートで",
+  "Yeni pencere varsayılanı": "新規ビューポートの既定",
+  "{n} katmanın yeni pencere varsayılanı değişti": {
+    "other": "{n} 個の画層の新規ビューポートの既定を変更しました"
+  },
+  "Pencere katmanları paftada değişir: önce bir pafta sekmesine geçin.": "ビューポートの画層はレイアウトで変更します。先にレイアウト タブに切り替えてください。",
+  "Pencere katmanları — VPLAYER": "ビューポートの画層 — VPLAYER",
+  "{layout} — pencere {n}": "{layout} — ビューポート {n}",
+  "Bu pencerede dondur": "このビューポートでフリーズ",
+  "Pencere rengi": "ビューポートの色",
+  "Pencere çizgi tipi": "ビューポートの線種",
+  "Pencere kalınlığı (mm)": "ビューポートの線の太さ（mm）",
+  "Pencere saydamlığı (%)": "ビューポートの透過性（%）",
+  "Yeni pencerelerde dondur": "新規ビューポートでフリーズ",
+  "Kalınlık (mm)": "線の太さ（mm）",
+  "Saydamlık %": "透過性 %",
+  "Yeni pencerede donuk": "新規ビューポートでフリーズ",
+  "{n} katman daha var; aramayla daraltın": {
+    "other": "ほかに {n} 個の画層があります。検索で絞り込んでください"
+  },
+  "Pencere katmanları": "ビューポートの画層",
+  "Evet ({name})": "はい（{name}）"
+}

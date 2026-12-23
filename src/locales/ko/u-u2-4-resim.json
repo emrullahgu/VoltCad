@@ -1,0 +1,70 @@
+{
+  "Bulundu": "찾음",
+  "Engellendi (ağ yolu)": "차단됨(네트워크 경로)",
+  "Okunamadı": "읽을 수 없음",
+  "Çok büyük": "너무 큼",
+  "; ağ yolundakiler güvenlik için okunmadı": "; 네트워크 경로의 파일은 보안을 위해 읽지 않았습니다",
+  "{n} resim gösterilemiyor ({names}) — Dış referanslar paletinden (XREF) dosyayı gösterin{net}": {
+    "other": "이미지 {n}개를 표시할 수 없습니다({names}) — 외부 참조 팔레트(XREF)에서 파일을 지정하십시오{net}"
+  },
+  "Resim çerçevesi: 0 yok, 1 ekranda ve çıktıda, 2 yalnız ekranda": "이미지 프레임: 0 없음, 1 화면 및 플롯에 표시, 2 화면에만 표시",
+  "IMAGEFRAME 0, 1 ya da 2 olmalı": "IMAGEFRAME은 0, 1 또는 2여야 합니다",
+  "Resim okunamadı: {name}": "이미지를 읽을 수 없습니다: {name}",
+  "Resim yolu: {name}": "이미지 경로: {name}",
+  "Bu yol okunmaz: yalnız yerel dosya yolları kullanılabilir.": "이 경로는 읽지 않습니다. 로컬 파일 경로만 사용할 수 있습니다.",
+  "Ağ yolu (\\\\sunucu\\paylaşım) kendiliğinden okunmaz; \"Gözat…\" ile bir kez seçerseniz o klasöre izin verilir.": "네트워크 경로(\\\\서버\\공유)는 자동으로 읽지 않습니다. “찾아보기…”로 한 번 선택하면 해당 폴더가 허용됩니다.",
+  "Yalnız dosya adı": "파일 이름만",
+  "Resim yolu — {name}": "이미지 경로 — {name}",
+  "Resimler: {ok} bulundu, {left} eksik": "이미지: {ok}개 찾음, {left}개 누락",
+  "Resmi ayır": "이미지 분리",
+  "Resim ekle — {name}": "이미지 부착 — {name}",
+  "Resim çizime gömülmez; DXF ve DWG dosyasına yolu yazılır. Çizimi gönderirken resim dosyasını da gönderin.": "이미지는 도면에 포함되지 않으며 DXF 및 DWG 파일에는 경로가 기록됩니다. 도면을 보낼 때 이미지 파일도 함께 보내십시오.",
+  "Eklenecek resim yok": "부착할 이미지가 없습니다",
+  "Genişlik sıfırdan büyük olmalı": "폭은 0보다 커야 합니다",
+  "Resim eklendi: {name}": "이미지 부착됨: {name}",
+  "Resim eklenemedi": "이미지를 부착할 수 없습니다",
+  "Resim — sol alt köşeyi belirtin:": "이미지 — 왼쪽 아래 구석 지정:",
+  "Resim — genişliği girin ya da sağ kenarı gösterin <{d}>:": "이미지 — 폭을 입력하거나 오른쪽 모서리 지정 <{d}>:",
+  "IMAGECLIP [Aç(ON)/Kapat(OFF)/Sil(D)/Yeni sınır(N)] <Yeni sınır>:": "IMAGECLIP [켜기(ON)/끄기(OFF)/삭제(D)/새 경계(N)] <새 경계>:",
+  "IMAGECLIP {v}[Çokgen(P)/Dikdörtgen(R)/Ters kırp(I)] <Dikdörtgen>:": "IMAGECLIP {v}[다각형(P)/직사각형(R)/자르기 반전(I)] <직사각형>:",
+  "Kırpma sınırı geçersiz": "잘못된 자르기 경계입니다",
+  "{n} resim kırpıldı": {
+    "other": "이미지 {n}개를 잘랐습니다"
+  },
+  "IMAGECLIP — kırpılacak resmin çerçevesine tıklayın:": "IMAGECLIP — 자를 이미지의 프레임을 클릭하십시오:",
+  "Dosya başvurulu resim bulunamadı (gömülü altlık kırpılmaz)": "파일로 참조된 이미지를 찾을 수 없습니다(포함된 언더레이는 자를 수 없습니다)",
+  "IMAGECLIP — karşı köşe:": "IMAGECLIP — 반대 구석:",
+  "IMAGECLIP — sonraki nokta ({n} nokta; Enter: bitir, U: geri):": {
+    "other": "IMAGECLIP — 다음 점(점 {n}개, Enter: 종료, U: 명령 취소):"
+  },
+  "IMAGECLIP — ilk köşe:": "IMAGECLIP — 첫 번째 구석:",
+  "IMAGECLIP — ilk nokta:": "IMAGECLIP — 첫 번째 점:",
+  "Önce dosya başvurulu bir resim seçin (IMAGEADJUST)": "먼저 파일로 참조된 이미지를 선택하십시오(IMAGEADJUST)",
+  "Resim ayarı — {n} resim": {
+    "other": "이미지 조정 — 이미지 {n}개"
+  },
+  "Parlaklık (0–100, varsayılan 50)": "밝기(0–100, 기본값 50)",
+  "Karşıtlık (0–100, varsayılan 50)": "대비(0–100, 기본값 50)",
+  "Soldurma (0–100, varsayılan 0)": "페이드(0–100, 기본값 0)",
+  "Çizimde dosya başvurulu resim yok": "도면에 파일로 참조된 이미지가 없습니다",
+  "Resim ekle — dosya başvurusu (DXF/DWG'ye yazılır)…": "이미지 부착 — 파일 참조(DXF/DWG에 기록됨)…",
+  "Resmi kırp — IMAGECLIP": "이미지 자르기 — IMAGECLIP",
+  "Resim ayarı — parlaklık, karşıtlık, soldurma": "이미지 조정 — 밝기, 대비, 페이드",
+  "Eksik resimleri klasörde ara…": "폴더에서 누락된 이미지 찾기…",
+  "Seçilen klasör bundan sonra resim ararken de kullanılır": "선택한 폴더는 앞으로 이미지를 찾을 때도 사용됩니다",
+  " (dosyada {w} × {h})": " (파일 내 {w} × {h})",
+  "Bu resim bir dış referansın içinde; yolu o çizimde değiştirilir": "이 이미지는 외부 참조 안에 있습니다. 경로는 해당 도면에서 변경하십시오",
+  "Resim dosyasını göster; kayıtlı yol buna göre değişir": "이미지 파일을 지정하십시오. 저장된 경로가 그에 맞게 변경됩니다",
+  "Dosyayı yeniden ara ve oku": "파일을 다시 찾아 읽기",
+  "Resmin bütün örneklerini ve tanımını çizimden kaldır": "이미지의 모든 인스턴스와 정의를 도면에서 제거",
+  "Parlaklık": "밝기",
+  "Karşıtlık": "대비",
+  "Soldurma": "페이드",
+  "Kırpma": "자르기",
+  "{n} resim çok büyük olduğu için çıktıya eklenemedi; PDF çıktısı kullanın": {
+    "other": "이미지 {n}개가 너무 커서 출력에 포함할 수 없습니다. PDF 출력을 사용하십시오"
+  },
+  "Resim dosyasını seçin": "이미지 파일 선택",
+  "Resim dosyasını seçin — {name}": "이미지 파일 선택 — {name}",
+  "Resim arama klasörü": "이미지 검색 폴더"
+}

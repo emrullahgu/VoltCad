@@ -1,0 +1,29 @@
+{
+  "bilinmeyen uygulama": "알 수 없는 응용 프로그램",
+  "PROXYSHOW 0, 1 ya da 2 olmalı": "PROXYSHOW는 0, 1 또는 2여야 합니다",
+  "Proxy (başka uygulama) nesnelerinin gösterimi: 0 gösterme, 1 kayıtlı grafik, 2 yalnız sınır kutusu": "프록시(다른 응용 프로그램) 객체 표시: 0 표시 안 함, 1 저장된 그래픽, 2 경계 상자만",
+  "DWG içindeki {n} özel (proxy) varlık bu sürümde okunamadı: gösterilmiyor ve DXF kaydına geçmez": {
+    "other": "DWG의 사용자(프록시) 엔티티 {n}개를 이 버전에서 읽을 수 없습니다. 표시되지 않으며 DXF 저장에 포함되지 않습니다"
+  },
+  "Çizimde başka uygulamalara ait {n} özel (proxy) nesne var: {apps}. Gösterim: PROXYSHOW, ayrıntı: PROXYBILGI": {
+    "other": "도면에 다른 응용 프로그램의 사용자(프록시) 객체 {n}개가 있습니다: {apps}. 표시: PROXYSHOW, 세부 정보: PROXYINFO"
+  },
+  "silinemez": "삭제할 수 없음",
+  "taşınamaz / döndürülemez / ölçeklenemez": "이동/회전/축척할 수 없음",
+  "kopyalanamaz": "복사할 수 없음",
+  "rengi değiştirilemez": "색상을 변경할 수 없음",
+  "katmanı değiştirilemez": "도면층을 변경할 수 없음",
+  "çizgi tipi değiştirilemez": "선종류를 변경할 수 없음",
+  "çizgi tipi ölçeği değiştirilemez": "선종류 축척을 변경할 수 없음",
+  "çizgi kalınlığı değiştirilemez": "선가중치를 변경할 수 없음",
+  "görünürlüğü değiştirilemez": "가시성을 변경할 수 없음",
+  "Proxy nesnesi, oluşturan uygulamanın izin bayrakları nedeniyle {list} — işlem bu nesnelere uygulanmadı": "프록시 객체: 작성한 응용 프로그램의 권한 플래그로 인해 {list} — 이 객체에는 작업이 적용되지 않았습니다",
+  "Proxy nesnesi patlatılamaz: oluşturan uygulama silinmesine izin vermiyor": "프록시 객체를 분해할 수 없습니다. 작성한 응용 프로그램이 삭제를 허용하지 않습니다",
+  "Çizimde başka uygulamalara ait özel (proxy) nesne yok": "도면에 다른 응용 프로그램의 사용자(프록시) 객체가 없습니다",
+  "taşı/döndür/ölçekle": "이동/회전/축척",
+  "kopyala": "복사",
+  "renk": "색상",
+  "sınıf kaydı yok": "클래스 레코드 없음",
+  "{cls} ({app}): {n} nesne, {g} tanesi grafikli; izinler: {perm}": "{cls} ({app}): 객체 {n}개, 그래픽 있음 {g}개, 권한: {perm}",
+  "Seçili nesne: {cls} — {cpp}, {app}": "선택한 객체: {cls} — {cpp}, {app}"
+}

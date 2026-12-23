@@ -14,5 +14,5 @@
   "İnceleme modu: {n} komut gizlendi": { "one": "Tryb przeglądu: ukryto {n} polecenie", "few": "Tryb przeglądu: ukryto {n} polecenia", "many": "Tryb przeglądu: ukryto {n} poleceń", "other": "Tryb przeglądu: ukryto {n} polecenia" },
   "varsayılan seçenek": "opcja domyślna",
   "Komut seçenekleri": "Opcje polecenia",
-  "Komut paleti (KOMUTARA)": "Paleta poleceń (KOMUTARA)"
+  "Komut paleti (KOMUTARA)": "Paleta poleceń (CMDPALETTE)"
 }

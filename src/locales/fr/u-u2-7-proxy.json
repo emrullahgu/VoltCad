@@ -1,0 +1,33 @@
+{
+  "bilinmeyen uygulama": "application inconnue",
+  "PROXYSHOW 0, 1 ya da 2 olmalı": "PROXYSHOW doit valoir 0, 1 ou 2",
+  "Proxy (başka uygulama) nesnelerinin gösterimi: 0 gösterme, 1 kayıtlı grafik, 2 yalnız sınır kutusu": "Affichage des objets proxy (d’une autre application) : 0 ne pas afficher, 1 graphisme enregistré, 2 cadre englobant uniquement",
+  "DWG içindeki {n} özel (proxy) varlık bu sürümde okunamadı: gösterilmiyor ve DXF kaydına geçmez": {
+    "one": "{n} entité personnalisée (proxy) du DWG n’a pas pu être lue dans cette version : elle n’est pas affichée et ne sera pas écrite dans le DXF",
+    "many": "{n} entités personnalisées (proxy) du DWG n’ont pas pu être lues dans cette version : elles ne sont pas affichées et ne seront pas écrites dans le DXF",
+    "other": "{n} entités personnalisées (proxy) du DWG n’ont pas pu être lues dans cette version : elles ne sont pas affichées et ne seront pas écrites dans le DXF"
+  },
+  "Çizimde başka uygulamalara ait {n} özel (proxy) nesne var: {apps}. Gösterim: PROXYSHOW, ayrıntı: PROXYBILGI": {
+    "one": "Le dessin contient {n} objet personnalisé (proxy) d’une autre application : {apps}. Affichage : PROXYSHOW, détails : PROXYINFO",
+    "many": "Le dessin contient {n} objets personnalisés (proxy) d’autres applications : {apps}. Affichage : PROXYSHOW, détails : PROXYINFO",
+    "other": "Le dessin contient {n} objets personnalisés (proxy) d’autres applications : {apps}. Affichage : PROXYSHOW, détails : PROXYINFO"
+  },
+  "silinemez": "effacement impossible",
+  "taşınamaz / döndürülemez / ölçeklenemez": "déplacement / rotation / mise à l’échelle impossible",
+  "kopyalanamaz": "copie impossible",
+  "rengi değiştirilemez": "couleur non modifiable",
+  "katmanı değiştirilemez": "calque non modifiable",
+  "çizgi tipi değiştirilemez": "type de ligne non modifiable",
+  "çizgi tipi ölçeği değiştirilemez": "échelle du type de ligne non modifiable",
+  "çizgi kalınlığı değiştirilemez": "épaisseur de ligne non modifiable",
+  "görünürlüğü değiştirilemez": "visibilité non modifiable",
+  "Proxy nesnesi, oluşturan uygulamanın izin bayrakları nedeniyle {list} — işlem bu nesnelere uygulanmadı": "Objet proxy : {list}, en raison des indicateurs d’autorisation définis par l’application d’origine — l’opération n’a pas été appliquée à ces objets",
+  "Proxy nesnesi patlatılamaz: oluşturan uygulama silinmesine izin vermiyor": "Impossible de décomposer l’objet proxy : l’application d’origine n’autorise pas son effacement",
+  "Çizimde başka uygulamalara ait özel (proxy) nesne yok": "Le dessin ne contient aucun objet personnalisé (proxy) d’une autre application",
+  "taşı/döndür/ölçekle": "déplacer/faire pivoter/mettre à l’échelle",
+  "kopyala": "copier",
+  "renk": "couleur",
+  "sınıf kaydı yok": "aucun enregistrement de classe",
+  "{cls} ({app}): {n} nesne, {g} tanesi grafikli; izinler: {perm}": "{cls} ({app}) : {n} objets, dont {g} avec graphisme ; autorisations : {perm}",
+  "Seçili nesne: {cls} — {cpp}, {app}": "Objet sélectionné : {cls} — {cpp}, {app}"
+}

@@ -1,0 +1,70 @@
+{
+  "GEÇİŞ EĞRİSİ": "BLEND",
+  "Çizgi, yay, elips yayı, spline ya da açık polyline seçin": "線分、円弧、楕円弧、スプライン、または開いたポリラインを選択",
+  "Kapalı nesnenin ucu yoktur; açık bir nesne seçin": "閉じたオブジェクトには端点がありません。開いたオブジェクトを選択してください",
+  "Sürekliliği girin": "連続性を入力",
+  "İkinci nesneyi seçin": "2 番目のオブジェクトを選択",
+  "Seçilen uçlar çakışık: arada geçiş eğrisi oluşmaz": "選択した端点が一致しています。ブレンド曲線を作成する隙間がありません",
+  "Geçiş eğrisi": "ブレンド曲線",
+  "Geçiş eğrisi eklendi": "ブレンド曲線を追加しました",
+  "Süreklilik = {v}": "連続性 = {v}",
+  "Yumuşak": "スムーズ",
+  "İki ayrı nesne seçin": "異なる 2 つのオブジェクトを選択してください",
+  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (Kırpma modu \"kırpMa\" ise yalnız yay ya da pah eklenir)": "閉じたポリラインと別のオブジェクトの間にコーナーは作成できません（トリム モードが「非トリム」の場合は、円弧または面取りのみが追加されます）",
+  "Çizgiler aynı doğru üzerinde": "線分が同一直線上にあります",
+  "Pah yalnız doğru parçalar arasında yapılır": "面取りできるのは直線セグメントのみです",
+  "Çizgi, yay, daire, elips, spline veya polyline seçin": "線分、円弧、円、楕円、スプライン、またはポリラインを選択",
+  "Nesneler kesişmiyor": "オブジェクトが交差していません",
+  "{n} blok parçalanamayacak kadar büyük (çok fazla nesne oluşurdu); olduğu gibi bırakıldı": {
+    "other": "{n} 個のブロックは大きすぎるため分解できません（オブジェクトが多くなりすぎます）。変更されていません"
+  },
+  "{n} blok \"parçalanabilir\" değil (blok tanımında kapalı)": {
+    "other": "{n} 個のブロックは分解できません（ブロック定義でオフになっています）"
+  },
+  "{n} blok boş": {
+    "other": "{n} 個のブロックは空です"
+  },
+  "{n} blok tanımı çizimde yok": {
+    "other": "{n} 個のブロック定義が図面にありません"
+  },
+  "{n} nesne kilitli katmanda": {
+    "other": "{n} 個のオブジェクトがロックされた画層上にあります"
+  },
+  "{n} nesne parçalanabilir türde değil": {
+    "other": "{n} 個のオブジェクトは分解できない種類です"
+  },
+  "{n} nesne blok değil": {
+    "other": "{n} 個のオブジェクトはブロックではありません"
+  },
+  "{n} polyline genişlik bilgisini yitirdi (Geri al ile döner)": {
+    "other": "{n} 本のポリラインの幅情報が失われました（「元に戻す」で復元できます）"
+  },
+  "{n} bloğun öznitelikleri etikete döndü (değerler yazı olarak kalsın diye BURST kullanın)": {
+    "other": "{n} 個のブロックの属性がタグに戻りました（値を文字として残すには BURST を使用してください）"
+  },
+  "NOKTADAN KOPAR": "BREAKATPOINT",
+  "Tam elips ve kapalı spline tek noktadan koparılamaz": "完全な楕円と閉じたスプラインは、1 点で分割できません",
+  "Kopma noktasını belirtin": "部分削除点を指定",
+  "Kaynağa birleştirilecek elips yaylarını seçin": "基になるオブジェクトに結合する楕円弧を選択",
+  "Birleştirmek için en az iki açık nesne seçin (çizgi, yay, polyline, elips yayı, spline)": "結合するには、開いたオブジェクトを 2 つ以上選択してください（線分、円弧、ポリライン、楕円弧、スプライン）",
+  "Kapalı nesnenin uzunluğu değiştirilemez": "閉じたオブジェクトの長さは変更できません",
+  "Spline yalnız kısaltılabilir; bu uzunluk uygun değil": "スプラインは短縮のみ可能です。この長さは使用できません",
+  "Açı yalnız yayda değiştirilir ve 0 ile 360 derece arasında kalmalıdır": "角度を変更できるのは円弧のみで、0～360 度の範囲内でなければなりません",
+  "Bu uzunluk uygulanamaz: nesne tümden yok olur ya da yay tam turu aşar": "この長さは適用できません。オブジェクトが消滅するか、円弧が 1 周を超えます",
+  "Çizgi, yay ve spline'lar polyline'a dönüştürülsün mü?": "線分、円弧、スプラインをポリラインに変換しますか?",
+  "Duyarlığı girin": "精度を指定",
+  "Duyarlık 0 ile 99 arasında olmalı": "精度は 0～99 の範囲で指定してください",
+  "İkisi": "両方",
+  "Birleştirme türü = {v}": "結合タイプ = {v}",
+  "Tolerans mesafesini girin": "許容距離を入力",
+  "Köşe birleştirme türünü girin": "頂点の結合タイプを入力",
+  "Bu toleransla birleşen polyline yok": "この許容距離で結合されるポリラインはありません",
+  "{n} polyline birleştirildi → {k} polyline": {
+    "other": "{n} 本のポリラインを結合しました → {k} 本のポリライン"
+  },
+  "Kaynak nesneyi ya da birlikte birleştirilecek nesneleri seçin": "基になるオブジェクト、または一度に結合する複数のオブジェクトを選択",
+  "{n} dış başvuru parçalanamaz (önce XREF Bağla ile bloğa çevirin)": {
+    "other": "{n} 個の外部参照は分解できません（先に XREF のバインドでブロックに変換してください）"
+  },
+  "Spline ağırlıkları": "スプラインのウェイト"
+}

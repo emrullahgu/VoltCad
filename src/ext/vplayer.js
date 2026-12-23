@@ -64,7 +64,7 @@ registerTool('vplayer', (ed) => promptTool(ed, { start(z) {
     } });
   };
   const list = () => { const L = layout(); if (!L?.viewports?.length) say(ed, t('Bu paftada pencere yok.')); else L.viewports.forEach((vp, i) => say(ed, vpSummary(vp, i))); };
-  const fresh = () => prompt(ed, z, t('Yeni pencerelerde donuk katmanların adları'), { title, inputKind: 'string', spaces: true, onEnter: () => { main(); return true; }, onValue: (s) => {
+  const fresh = () => prompt(ed, z, t('Bütün pencerelerde donuk eklenecek yeni katmanların adları'), { title, inputKind: 'string', spaces: true, onEnter: () => { main(); return true; }, onValue: (s) => {
     const names = [...new Set(String(s).split(',').map((x) => x.trim()).filter(Boolean))], bad = names.find((x) => /[<>/\\":;?*|=`]/.test(x) || x.length > 255);
     if (bad) { say(ed, t('Geçersiz katman adı: {c}', { c: bad }), true); return true; }
     const add = names.filter((x) => ![...doc.layers.keys()].some((k) => upName(k) === upName(x)));

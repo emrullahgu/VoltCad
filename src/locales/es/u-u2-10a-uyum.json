@@ -1,0 +1,83 @@
+{
+  "{n} dinamik bloğun parametreleri yazılamadı (blok statik kalır)": {
+    "one": "no se han podido escribir los parámetros de {n} bloque dinámico (el bloque queda estático)",
+    "many": "no se han podido escribir los parámetros de {n} bloques dinámicos (los bloques quedan estáticos)",
+    "other": "no se han podido escribir los parámetros de {n} bloques dinámicos (los bloques quedan estáticos)"
+  },
+  "{n} katman, blok ya da pafta eklenti verisi yazılamadı": {
+    "one": "no se ha podido escribir {n} dato de complemento de una capa, un bloque o una presentación",
+    "many": "no se han podido escribir {n} datos de complementos de capas, bloques o presentaciones",
+    "other": "no se han podido escribir {n} datos de complementos de capas, bloques o presentaciones"
+  },
+  "{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD'de statik olur. Dinamik blokları korumak için çizimi AutoCAD'de DXF olarak kaydedip VoltCad'de o DXF ile çalışın.": {
+    "one": "No se pueden escribir los parámetros ni las acciones de {n} bloque dinámico: el bloque se ve igual, pero en AutoCAD pasa a ser estático. Para conservar los bloques dinámicos, guarde el dibujo como DXF en AutoCAD y trabaje con ese DXF en VoltCad.",
+    "many": "No se pueden escribir los parámetros ni las acciones de {n} bloques dinámicos: los bloques se ven igual, pero en AutoCAD pasan a ser estáticos. Para conservar los bloques dinámicos, guarde el dibujo como DXF en AutoCAD y trabaje con ese DXF en VoltCad.",
+    "other": "No se pueden escribir los parámetros ni las acciones de {n} bloques dinámicos: los bloques se ven igual, pero en AutoCAD pasan a ser estáticos. Para conservar los bloques dinámicos, guarde el dibujo como DXF en AutoCAD y trabaje con ese DXF en VoltCad."
+  },
+  "{n} katman, blok ya da pafta eklenti verisi DWG'den okunamadığı için yazılamaz.": {
+    "one": "No se puede escribir {n} dato de complemento de una capa, un bloque o una presentación porque no se ha podido leer del DWG.",
+    "many": "No se pueden escribir {n} datos de complementos de capas, bloques o presentaciones porque no se han podido leer del DWG.",
+    "other": "No se pueden escribir {n} datos de complementos de capas, bloques o presentaciones porque no se han podido leer del DWG."
+  },
+  "renk {c}": "color {c}",
+  "çizgi tipi {c}": "tipo de línea {c}",
+  "kalınlık {c}": "grosor de línea {c}",
+  "saydamlık %{c}": "transparencia {c} %",
+  "Pencere {n}: donuk {list}; geçersiz kılınan {list2}": "Ventana gráfica {n}: inutilizadas {list}; modificadas {list2}",
+  "Pencerede dondur": "Inutilizar en la ventana gráfica",
+  "Pencerede çöz": "Reutilizar en la ventana gráfica",
+  "Pencere görünürlüğünü sıfırla": "Restablecer la visibilidad en la ventana gráfica",
+  "Pencere geçersiz kılmalarını kaldır": "Quitar modificaciones de la ventana gráfica",
+  "Pencere katman özelliği": "Propiedad de capa en la ventana gráfica",
+  "{n} pencere katmanı değişti": {
+    "one": "{n} capa de ventana gráfica modificada",
+    "many": "{n} capas de ventana gráfica modificadas",
+    "other": "{n} capas de ventana gráfica modificadas"
+  },
+  "Pencereye tıklayın": "Haga clic en una ventana gráfica",
+  "Renk (ACI 1–255 ya da #rrggbb; . = katmanın rengi)": "Color (ACI 1–255 o #rrggbb; . = color de la capa)",
+  "Çizgi tipi adı (. = katmanınki)": "Nombre del tipo de línea (. = el de la capa)",
+  "Kalınlık, mm (. = katmanınki)": "Grosor de línea, mm (. = el de la capa)",
+  "Saydamlık, % 0–90 (. = katmanınki)": "Transparencia, % 0–90 (. = la de la capa)",
+  "Çizgi tipi çizimde yok: {c}": "El tipo de línea no está en el dibujo: {c}",
+  "Geçersiz kalınlık: {c}": "Grosor de línea no válido: {c}",
+  "Saydamlık 0–90 arasında olmalı": "La transparencia debe estar entre 0 y 90",
+  "Katman adları (virgülle, * ? kullanılabilir)": "Nombres de capas (separados por comas; se admiten * ?)",
+  "Bu paftada pencere yok.": "Esta presentación no tiene ventanas gráficas.",
+  "Bütün pencerelerde donuk eklenecek yeni katmanların adları": "Nombres de las capas nuevas inutilizadas en las ventanas gráficas",
+  "Geçersiz katman adı: {c}": "Nombre de capa no válido: {c}",
+  "Bu adlarda katman zaten var.": "Ya existen capas con estos nombres.",
+  "Pencerelerde donuk yeni katman": "Capa nueva inutilizada en las ventanas gráficas",
+  "{n} katman eklendi; bütün pencerelerde donuk": {
+    "one": "{n} capa añadida; inutilizada en todas las ventanas gráficas",
+    "many": "{n} capas añadidas; inutilizadas en todas las ventanas gráficas",
+    "other": "{n} capas añadidas; inutilizadas en todas las ventanas gráficas"
+  },
+  "Varsayılanı değişecek katmanlar": "Capas cuyo valor por defecto cambiará",
+  "Yeni pencerelerde": "En las ventanas gráficas nuevas",
+  "Yeni pencere varsayılanı": "Valor por defecto en ventanas gráficas nuevas",
+  "{n} katmanın yeni pencere varsayılanı değişti": {
+    "one": "Se ha cambiado el valor por defecto en ventanas gráficas nuevas de {n} capa",
+    "many": "Se ha cambiado el valor por defecto en ventanas gráficas nuevas de {n} capas",
+    "other": "Se ha cambiado el valor por defecto en ventanas gráficas nuevas de {n} capas"
+  },
+  "Pencere katmanları paftada değişir: önce bir pafta sekmesine geçin.": "Las capas de ventana gráfica se modifican en una presentación: cambie primero a una ficha de presentación.",
+  "Pencere katmanları — VPLAYER": "Capas de ventana gráfica — VPLAYER",
+  "{layout} — pencere {n}": "{layout} — ventana gráfica {n}",
+  "Bu pencerede dondur": "Inutilizar en esta ventana gráfica",
+  "Pencere rengi": "Color en la ventana gráfica",
+  "Pencere çizgi tipi": "Tipo de línea en la ventana gráfica",
+  "Pencere kalınlığı (mm)": "Grosor de línea en la ventana gráfica (mm)",
+  "Pencere saydamlığı (%)": "Transparencia en la ventana gráfica (%)",
+  "Yeni pencerelerde dondur": "Inutilizar en las ventanas gráficas nuevas",
+  "Kalınlık (mm)": "Grosor de línea (mm)",
+  "Saydamlık %": "Transparencia %",
+  "Yeni pencerede donuk": "Inutilizada en ventanas gráficas nuevas",
+  "{n} katman daha var; aramayla daraltın": {
+    "one": "Hay {n} capa más; acote la lista con la búsqueda",
+    "many": "Hay {n} capas más; acote la lista con la búsqueda",
+    "other": "Hay {n} capas más; acote la lista con la búsqueda"
+  },
+  "Pencere katmanları": "Capas de ventana gráfica",
+  "Evet ({name})": "Sí ({name})"
+}

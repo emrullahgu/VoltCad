@@ -14,5 +14,5 @@
   "İnceleme modu: {n} komut gizlendi": { "one": "Review mode: {n} command hidden", "other": "Review mode: {n} commands hidden" },
   "varsayılan seçenek": "default option",
   "Komut seçenekleri": "Command options",
-  "Komut paleti (KOMUTARA)": "Command palette (KOMUTARA)"
+  "Komut paleti (KOMUTARA)": "Command palette (CMDPALETTE)"
 }

@@ -1,0 +1,70 @@
+{
+  "Bulundu": "検出",
+  "Engellendi (ağ yolu)": "ブロックしました（ネットワーク パス）",
+  "Okunamadı": "読み取り不可",
+  "Çok büyük": "大きすぎます",
+  "; ağ yolundakiler güvenlik için okunmadı": "。ネットワーク パス上のファイルは、セキュリティのため読み取りませんでした",
+  "{n} resim gösterilemiyor ({names}) — Dış referanslar paletinden (XREF) dosyayı gösterin{net}": {
+    "other": "{n} 個のイメージを表示できません（{names}） — 外部参照パレット（XREF）でファイルの場所を指定してください{net}"
+  },
+  "Resim çerçevesi: 0 yok, 1 ekranda ve çıktıda, 2 yalnız ekranda": "イメージ フレーム: 0 なし、1 画面と印刷に表示、2 画面のみ",
+  "IMAGEFRAME 0, 1 ya da 2 olmalı": "IMAGEFRAME は 0、1、または 2 で指定する必要があります",
+  "Resim okunamadı: {name}": "イメージを読み取れませんでした: {name}",
+  "Resim yolu: {name}": "イメージのパス: {name}",
+  "Bu yol okunmaz: yalnız yerel dosya yolları kullanılabilir.": "このパスは読み取られません。使用できるのはローカル ファイルのパスのみです。",
+  "Ağ yolu (\\\\sunucu\\paylaşım) kendiliğinden okunmaz; \"Gözat…\" ile bir kez seçerseniz o klasöre izin verilir.": "ネットワーク パス（\\\\server\\share）は自動的には読み取られません。「参照…」で一度ファイルを選択すると、そのフォルダーが許可されます。",
+  "Yalnız dosya adı": "ファイル名のみ",
+  "Resim yolu — {name}": "イメージのパス — {name}",
+  "Resimler: {ok} bulundu, {left} eksik": "イメージ: {ok} 個検出、{left} 個不足",
+  "Resmi ayır": "イメージをデタッチ",
+  "Resim ekle — {name}": "イメージをアタッチ — {name}",
+  "Resim çizime gömülmez; DXF ve DWG dosyasına yolu yazılır. Çizimi gönderirken resim dosyasını da gönderin.": "イメージは図面に埋め込まれず、DXF および DWG ファイルにはパスが書き込まれます。図面を送るときは、イメージ ファイルも一緒に送ってください。",
+  "Eklenecek resim yok": "アタッチするイメージがありません",
+  "Genişlik sıfırdan büyük olmalı": "幅は 0 より大きくなければなりません",
+  "Resim eklendi: {name}": "イメージをアタッチしました: {name}",
+  "Resim eklenemedi": "イメージをアタッチできませんでした",
+  "Resim — sol alt köşeyi belirtin:": "イメージ — 左下コーナーを指定:",
+  "Resim — genişliği girin ya da sağ kenarı gösterin <{d}>:": "イメージ — 幅を入力、または右端を指定 <{d}>:",
+  "IMAGECLIP [Aç(ON)/Kapat(OFF)/Sil(D)/Yeni sınır(N)] <Yeni sınır>:": "IMAGECLIP [オン(ON)/オフ(OFF)/削除(D)/新規境界(N)] <新規境界>:",
+  "IMAGECLIP {v}[Çokgen(P)/Dikdörtgen(R)/Ters kırp(I)] <Dikdörtgen>:": "IMAGECLIP {v}[ポリゴン状(P)/矩形状(R)/クリップを反転(I)] <矩形状>:",
+  "Kırpma sınırı geçersiz": "クリップ境界が無効です",
+  "{n} resim kırpıldı": {
+    "other": "{n} 個のイメージをクリップしました"
+  },
+  "IMAGECLIP — kırpılacak resmin çerçevesine tıklayın:": "IMAGECLIP — クリップするイメージのフレームをクリック:",
+  "Dosya başvurulu resim bulunamadı (gömülü altlık kırpılmaz)": "ファイル参照のイメージが見つかりません（埋め込みアンダーレイはクリップできません）",
+  "IMAGECLIP — karşı köşe:": "IMAGECLIP — もう一方のコーナー:",
+  "IMAGECLIP — sonraki nokta ({n} nokta; Enter: bitir, U: geri):": {
+    "other": "IMAGECLIP — 次の点（{n} 点、Enter: 終了、U: 元に戻す）:"
+  },
+  "IMAGECLIP — ilk köşe:": "IMAGECLIP — 最初のコーナー:",
+  "IMAGECLIP — ilk nokta:": "IMAGECLIP — 1 点目:",
+  "Önce dosya başvurulu bir resim seçin (IMAGEADJUST)": "先にファイル参照のイメージを選択してください（IMAGEADJUST）",
+  "Resim ayarı — {n} resim": {
+    "other": "イメージ調整 — {n} 個のイメージ"
+  },
+  "Parlaklık (0–100, varsayılan 50)": "明るさ（0–100、既定 50）",
+  "Karşıtlık (0–100, varsayılan 50)": "コントラスト（0–100、既定 50）",
+  "Soldurma (0–100, varsayılan 0)": "フェード（0–100、既定 0）",
+  "Çizimde dosya başvurulu resim yok": "図面にファイル参照のイメージがありません",
+  "Resim ekle — dosya başvurusu (DXF/DWG'ye yazılır)…": "イメージをアタッチ — ファイル参照（DXF/DWG に書き込み）…",
+  "Resmi kırp — IMAGECLIP": "イメージをクリップ — IMAGECLIP",
+  "Resim ayarı — parlaklık, karşıtlık, soldurma": "イメージ調整 — 明るさ、コントラスト、フェード",
+  "Eksik resimleri klasörde ara…": "不足しているイメージをフォルダーで検索…",
+  "Seçilen klasör bundan sonra resim ararken de kullanılır": "選択したフォルダーは、今後のイメージ検索でも使用されます",
+  " (dosyada {w} × {h})": " （ファイル内では {w} × {h}）",
+  "Bu resim bir dış referansın içinde; yolu o çizimde değiştirilir": "このイメージは外部参照の中にあります。パスはその図面で変更してください",
+  "Resim dosyasını göster; kayıtlı yol buna göre değişir": "イメージ ファイルの場所を指定します。保存されたパスもそれに応じて変更されます",
+  "Dosyayı yeniden ara ve oku": "ファイルを再検索して読み込みます",
+  "Resmin bütün örneklerini ve tanımını çizimden kaldır": "イメージのすべてのインスタンスと定義を図面から削除します",
+  "Parlaklık": "明るさ",
+  "Karşıtlık": "コントラスト",
+  "Soldurma": "フェード",
+  "Kırpma": "クリップ",
+  "{n} resim çok büyük olduğu için çıktıya eklenemedi; PDF çıktısı kullanın": {
+    "other": "{n} 個のイメージは大きすぎるため出力に含められませんでした。PDF 出力を使用してください"
+  },
+  "Resim dosyasını seçin": "イメージ ファイルを選択",
+  "Resim dosyasını seçin — {name}": "イメージ ファイルを選択 — {name}",
+  "Resim arama klasörü": "イメージの検索フォルダー"
+}

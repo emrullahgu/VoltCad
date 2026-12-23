@@ -1,0 +1,29 @@
+{
+  "bilinmeyen uygulama": "不明なアプリケーション",
+  "PROXYSHOW 0, 1 ya da 2 olmalı": "PROXYSHOW は 0、1、または 2 で指定する必要があります",
+  "Proxy (başka uygulama) nesnelerinin gösterimi: 0 gösterme, 1 kayıtlı grafik, 2 yalnız sınır kutusu": "プロキシ（他のアプリケーション）オブジェクトの表示: 0 表示しない、1 保存されたグラフィックス、2 境界ボックスのみ",
+  "DWG içindeki {n} özel (proxy) varlık bu sürümde okunamadı: gösterilmiyor ve DXF kaydına geçmez": {
+    "other": "DWG 内の {n} 個のカスタム（プロキシ）図形は、このバージョンでは読み取れませんでした。表示されず、DXF にも書き込まれません"
+  },
+  "Çizimde başka uygulamalara ait {n} özel (proxy) nesne var: {apps}. Gösterim: PROXYSHOW, ayrıntı: PROXYBILGI": {
+    "other": "図面に他のアプリケーションのカスタム（プロキシ）オブジェクトが {n} 個あります: {apps}。表示: PROXYSHOW、詳細: PROXYINFO"
+  },
+  "silinemez": "削除不可",
+  "taşınamaz / döndürülemez / ölçeklenemez": "移動／回転／尺度変更不可",
+  "kopyalanamaz": "複写不可",
+  "rengi değiştirilemez": "色の変更不可",
+  "katmanı değiştirilemez": "画層の変更不可",
+  "çizgi tipi değiştirilemez": "線種の変更不可",
+  "çizgi tipi ölçeği değiştirilemez": "線種尺度の変更不可",
+  "çizgi kalınlığı değiştirilemez": "線の太さの変更不可",
+  "görünürlüğü değiştirilemez": "表示状態の変更不可",
+  "Proxy nesnesi, oluşturan uygulamanın izin bayrakları nedeniyle {list} — işlem bu nesnelere uygulanmadı": "プロキシ オブジェクト: 作成元アプリケーションが設定した許可フラグのため {list} — これらのオブジェクトに操作は適用されませんでした",
+  "Proxy nesnesi patlatılamaz: oluşturan uygulama silinmesine izin vermiyor": "プロキシ オブジェクトは分解できません。作成元アプリケーションが削除を許可していません",
+  "Çizimde başka uygulamalara ait özel (proxy) nesne yok": "図面に他のアプリケーションのカスタム（プロキシ）オブジェクトはありません",
+  "taşı/döndür/ölçekle": "移動/回転/尺度変更",
+  "kopyala": "複写",
+  "renk": "色",
+  "sınıf kaydı yok": "クラス レコードなし",
+  "{cls} ({app}): {n} nesne, {g} tanesi grafikli; izinler: {perm}": "{cls}（{app}）: {n} オブジェクト、うち {g} 個はグラフィックスあり。許可: {perm}",
+  "Seçili nesne: {cls} — {cpp}, {app}": "選択したオブジェクト: {cls} — {cpp}、{app}"
+}

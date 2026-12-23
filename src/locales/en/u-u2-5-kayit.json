@@ -50,7 +50,7 @@
   "Kaydedildi: {path} — biçim: {fmt}.": "Saved: {path} — format: {fmt}.",
   "Bu bir kopyadır; açık çizimin adı ve kayıt durumu değişmedi.": "This is a copy; the open drawing's name and save state did not change.",
   "Özgün {name} değiştirilmedi.": "The original {name} was not changed.",
-  "Ayrıntı: DOSYARAPORU": "Details: DOSYARAPORU",
+  "Ayrıntı: DOSYARAPORU": "Details: FILEREPORT",
   "DXF 2004 yazılamadı": "DXF 2004 could not be written",
   "{msg}. Çizim ayrı bir DXF R12 dosyası olarak kaydedilsin mi? R12 birçok nesneyi basitleştirir.": "{msg}. Save the drawing as a separate DXF R12 file? R12 simplifies many objects.",
   "R12 olarak kaydet": "Save as R12",

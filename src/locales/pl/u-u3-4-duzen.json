@@ -1,0 +1,103 @@
+{
+  "GEÇİŞ EĞRİSİ": "KRZYWA PRZEJŚCIOWA",
+  "Çizgi, yay, elips yayı, spline ya da açık polyline seçin": "Wybierz linię, łuk, łuk eliptyczny, splajn lub otwartą polilinię",
+  "Kapalı nesnenin ucu yoktur; açık bir nesne seçin": "Obiekt zamknięty nie ma końca; wybierz obiekt otwarty",
+  "Sürekliliği girin": "Podaj ciągłość",
+  "İkinci nesneyi seçin": "Wybierz drugi obiekt",
+  "Seçilen uçlar çakışık: arada geçiş eğrisi oluşmaz": "Wybrane końce pokrywają się: nie powstanie między nimi krzywa przejściowa",
+  "Geçiş eğrisi": "Krzywa przejściowa",
+  "Geçiş eğrisi eklendi": "Dodano krzywą przejściową",
+  "Süreklilik = {v}": "Ciągłość = {v}",
+  "Yumuşak": "Gładki",
+  "İki ayrı nesne seçin": "Wybierz dwa różne obiekty",
+  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (Kırpma modu \"kırpMa\" ise yalnız yay ya da pah eklenir)": "Nie można utworzyć narożnika między zamkniętą polilinią a osobnym obiektem (gdy tryb ucinania to „No trim”, dodawany jest tylko łuk lub faza)",
+  "Çizgiler aynı doğru üzerinde": "Linie są współliniowe",
+  "Pah yalnız doğru parçalar arasında yapılır": "Fazować można tylko odcinki proste",
+  "Çizgi, yay, daire, elips, spline veya polyline seçin": "Wybierz linię, łuk, okrąg, elipsę, splajn lub polilinię",
+  "Nesneler kesişmiyor": "Obiekty się nie przecinają",
+  "{n} blok parçalanamayacak kadar büyük (çok fazla nesne oluşurdu); olduğu gibi bırakıldı": {
+    "one": "{n} blok jest zbyt duży, aby go rozbić (powstałoby zbyt wiele obiektów); pozostawiono bez zmian",
+    "few": "{n} bloki są zbyt duże, aby je rozbić (powstałoby zbyt wiele obiektów); pozostawiono bez zmian",
+    "many": "{n} bloków jest zbyt dużych, aby je rozbić (powstałoby zbyt wiele obiektów); pozostawiono bez zmian",
+    "other": "{n} bloku jest zbyt duże, aby je rozbić (powstałoby zbyt wiele obiektów); pozostawiono bez zmian"
+  },
+  "{n} blok \"parçalanabilir\" değil (blok tanımında kapalı)": {
+    "one": "{n} bloku nie można rozbić (wyłączone w definicji bloku)",
+    "few": "{n} bloków nie można rozbić (wyłączone w definicji bloku)",
+    "many": "{n} bloków nie można rozbić (wyłączone w definicji bloku)",
+    "other": "{n} bloku nie można rozbić (wyłączone w definicji bloku)"
+  },
+  "{n} blok boş": {
+    "one": "{n} blok jest pusty",
+    "few": "{n} bloki są puste",
+    "many": "{n} bloków jest pustych",
+    "other": "{n} bloku jest puste"
+  },
+  "{n} blok tanımı çizimde yok": {
+    "one": "W rysunku brakuje {n} definicji bloku",
+    "few": "W rysunku brakuje {n} definicji bloków",
+    "many": "W rysunku brakuje {n} definicji bloków",
+    "other": "W rysunku brakuje {n} definicji bloku"
+  },
+  "{n} nesne kilitli katmanda": {
+    "one": "{n} obiekt na zamkniętej warstwie",
+    "few": "{n} obiekty na zamkniętej warstwie",
+    "many": "{n} obiektów na zamkniętej warstwie",
+    "other": "{n} obiektu na zamkniętej warstwie"
+  },
+  "{n} nesne parçalanabilir türde değil": {
+    "one": "{n} obiektu nie można rozbić",
+    "few": "{n} obiektów nie można rozbić",
+    "many": "{n} obiektów nie można rozbić",
+    "other": "{n} obiektu nie można rozbić"
+  },
+  "{n} nesne blok değil": {
+    "one": "{n} obiekt nie jest blokiem",
+    "few": "{n} obiekty nie są blokami",
+    "many": "{n} obiektów nie jest blokami",
+    "other": "{n} obiektu nie jest blokiem"
+  },
+  "{n} polyline genişlik bilgisini yitirdi (Geri al ile döner)": {
+    "one": "{n} polilinia utraciła informacje o szerokości (Cofnij je przywraca)",
+    "few": "{n} polilinie utraciły informacje o szerokości (Cofnij je przywraca)",
+    "many": "{n} polilinii utraciło informacje o szerokości (Cofnij je przywraca)",
+    "other": "{n} polilinii utraciło informacje o szerokości (Cofnij je przywraca)"
+  },
+  "{n} bloğun öznitelikleri etikete döndü (değerler yazı olarak kalsın diye BURST kullanın)": {
+    "one": "Atrybuty {n} bloku wróciły do postaci etykiet (użyj BURST, aby zachować wartości jako tekst)",
+    "few": "Atrybuty {n} bloków wróciły do postaci etykiet (użyj BURST, aby zachować wartości jako tekst)",
+    "many": "Atrybuty {n} bloków wróciły do postaci etykiet (użyj BURST, aby zachować wartości jako tekst)",
+    "other": "Atrybuty {n} bloku wróciły do postaci etykiet (użyj BURST, aby zachować wartości jako tekst)"
+  },
+  "NOKTADAN KOPAR": "PRZERWIJ W PUNKCIE",
+  "Tam elips ve kapalı spline tek noktadan koparılamaz": "Pełnej elipsy ani zamkniętego splajnu nie można przerwać w jednym punkcie",
+  "Kopma noktasını belirtin": "Określ punkt przerwania",
+  "Kaynağa birleştirilecek elips yaylarını seçin": "Wybierz łuki eliptyczne do dołączenia do źródła",
+  "Birleştirmek için en az iki açık nesne seçin (çizgi, yay, polyline, elips yayı, spline)": "Wybierz co najmniej dwa otwarte obiekty do połączenia (linia, łuk, polilinia, łuk eliptyczny, splajn)",
+  "Kapalı nesnenin uzunluğu değiştirilemez": "Nie można zmienić długości obiektu zamkniętego",
+  "Spline yalnız kısaltılabilir; bu uzunluk uygun değil": "Splajn można tylko skrócić; ta długość jest nieprawidłowa",
+  "Açı yalnız yayda değiştirilir ve 0 ile 360 derece arasında kalmalıdır": "Kąt można zmienić tylko w przypadku łuku i musi on pozostać w zakresie od 0 do 360 stopni",
+  "Bu uzunluk uygulanamaz: nesne tümden yok olur ya da yay tam turu aşar": "Nie można zastosować tej długości: obiekt zniknąłby lub łuk przekroczyłby pełny obrót",
+  "Çizgi, yay ve spline'lar polyline'a dönüştürülsün mü?": "Przekształcić linie, łuki i splajny w polilinie?",
+  "Duyarlığı girin": "Podaj dokładność",
+  "Duyarlık 0 ile 99 arasında olmalı": "Dokładność musi mieścić się w zakresie 0–99",
+  "İkisi": "Oba",
+  "Birleştirme türü = {v}": "Typ połączenia = {v}",
+  "Tolerans mesafesini girin": "Podaj odległość tolerancji",
+  "Köşe birleştirme türünü girin": "Podaj typ połączenia wierzchołków",
+  "Bu toleransla birleşen polyline yok": "Przy tej tolerancji żadne polilinie się nie łączą",
+  "{n} polyline birleştirildi → {k} polyline": {
+    "one": "Połączono {n} polilinię → polilinie: {k}",
+    "few": "Połączono {n} polilinie → polilinie: {k}",
+    "many": "Połączono {n} polilinii → polilinie: {k}",
+    "other": "Połączono {n} polilinii → polilinie: {k}"
+  },
+  "Kaynak nesneyi ya da birlikte birleştirilecek nesneleri seçin": "Wybierz obiekt źródłowy lub wiele obiektów do jednoczesnego połączenia",
+  "{n} dış başvuru parçalanamaz (önce XREF Bağla ile bloğa çevirin)": {
+    "one": "Nie można rozbić {n} odnośnika zewnętrznego (najpierw zamień go na blok za pomocą XREF Powiąż)",
+    "few": "Nie można rozbić {n} odnośników zewnętrznych (najpierw zamień je na bloki za pomocą XREF Powiąż)",
+    "many": "Nie można rozbić {n} odnośników zewnętrznych (najpierw zamień je na bloki za pomocą XREF Powiąż)",
+    "other": "Nie można rozbić {n} odnośnika zewnętrznego (najpierw zamień je na bloki za pomocą XREF Powiąż)"
+  },
+  "Spline ağırlıkları": "Wagi splajnu"
+}

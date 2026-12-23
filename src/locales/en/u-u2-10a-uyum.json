@@ -25,7 +25,10 @@
   "Pencere görünürlüğünü sıfırla": "Reset viewport visibility",
   "Pencere geçersiz kılmalarını kaldır": "Remove viewport overrides",
   "Pencere katman özelliği": "Viewport layer property",
-  "{n} pencere katmanı değişti": { "one": "{n} viewport layer changed", "other": "{n} viewport layers changed" },
+  "{n} pencere katmanı değişti": {
+    "one": "{n} viewport layer changed",
+    "other": "{n} viewport layers changed"
+  },
   "Pencereye tıklayın": "Click a viewport",
   "Renk (ACI 1–255 ya da #rrggbb; . = katmanın rengi)": "Color (ACI 1–255 or #rrggbb; . = layer color)",
   "Çizgi tipi adı (. = katmanınki)": "Linetype name (. = layer linetype)",
@@ -36,15 +39,21 @@
   "Saydamlık 0–90 arasında olmalı": "Transparency must be between 0 and 90",
   "Katman adları (virgülle, * ? kullanılabilir)": "Layer names (comma-separated; * ? allowed)",
   "Bu paftada pencere yok.": "This layout has no viewports.",
-  "Yeni pencerelerde donuk katmanların adları": "Names of new layers frozen in all viewports",
+  "Bütün pencerelerde donuk eklenecek yeni katmanların adları": "Names of new layers frozen in all viewports",
   "Geçersiz katman adı: {c}": "Invalid layer name: {c}",
   "Bu adlarda katman zaten var.": "Layers with these names already exist.",
   "Pencerelerde donuk yeni katman": "New layer frozen in viewports",
-  "{n} katman eklendi; bütün pencerelerde donuk": { "one": "{n} layer added; frozen in all viewports", "other": "{n} layers added; frozen in all viewports" },
+  "{n} katman eklendi; bütün pencerelerde donuk": {
+    "one": "{n} layer added; frozen in all viewports",
+    "other": "{n} layers added; frozen in all viewports"
+  },
   "Varsayılanı değişecek katmanlar": "Layers whose default will change",
   "Yeni pencerelerde": "In new viewports",
   "Yeni pencere varsayılanı": "New viewport default",
-  "{n} katmanın yeni pencere varsayılanı değişti": { "one": "New viewport default changed for {n} layer", "other": "New viewport default changed for {n} layers" },
+  "{n} katmanın yeni pencere varsayılanı değişti": {
+    "one": "New viewport default changed for {n} layer",
+    "other": "New viewport default changed for {n} layers"
+  },
   "Pencere katmanları paftada değişir: önce bir pafta sekmesine geçin.": "Viewport layers are changed in a layout: switch to a layout tab first.",
   "Pencere katmanları — VPLAYER": "Viewport layers — VPLAYER",
   "{layout} — pencere {n}": "{layout} — viewport {n}",
@@ -57,7 +66,10 @@
   "Kalınlık (mm)": "Lineweight (mm)",
   "Saydamlık %": "Transparency %",
   "Yeni pencerede donuk": "Frozen in new viewports",
-  "{n} katman daha var; aramayla daraltın": { "one": "{n} more layer; narrow the list with search", "other": "{n} more layers; narrow the list with search" },
+  "{n} katman daha var; aramayla daraltın": {
+    "one": "{n} more layer; narrow the list with search",
+    "other": "{n} more layers; narrow the list with search"
+  },
   "Pencere katmanları": "Viewport layers",
   "Evet ({name})": "Yes ({name})"
 }
