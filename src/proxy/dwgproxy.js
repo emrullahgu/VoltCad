@@ -132,6 +132,29 @@ function openDwg(bytes) {
     nameOf: (h) => { const c = s.cur(h); if (!c) return null; const ss = stringStream(c.b, parseRecord2010(c.b, c.at).dataEnd); return ss ? readTU(ss.r) : null; } };
 }
 
+/** libredwg-web'in onaltılık veri kopyaları (ham gövdede var) */
+function slim(e) { for (const k of ['graphicsData', 'graphicsDataSize', 'entityData', 'entityDataSize', 'linkedObjectIds']) delete e[k]; }
+
+/**
+ * Ham okuyucusu olmayan sürümler (R2004 / R2007): libredwg-web'in verdiği proxy'lerin yalnız GRAFİĞİ kullanılır (_pass.vis).
+ * Veri bitleri ve tutamaç türleri bu yoldan güvenilir alınamaz; kayıtta uydurma proxy yazılmaz, grafik anonim bloğa çevrilir ve rapora geçer.
+ */
+export function attachGraphicProxies(out, classes) {
+  let n = 0;
+  const layNames = (out.layers || []).map((l) => l.name), ltNames = ltypeOrder((out.ltypes || []).map((l) => String(l.name)));
+  for (const list of [out.entities || [], ...(out.blocks || []).map((b) => b.entities || [])]) for (const e of list) {
+    if (e?.type !== 'ACAD_PROXY_ENTITY' || e._pass?.raw) continue;
+    const hex = String(e.graphicsData || ''), g = new Uint8Array(hex.length >> 1);
+    for (let i = 0; i < g.length; i++) g[i] = parseInt(hex.substr(2 * i, 2), 16);
+    const id = e.applicationEntityClassId | 0, c = classes?.[id - 500];
+    const p = { vis: true, raw: [[0, 'ACAD_PROXY_ENTITY'], [100, 'AcDbEntity'], [8, String(e.layer || '0')], [100, 'AcDbProxyEntity'], [90, '498'], [91, String(id)], [92, String(g.length)], ...bytesToChunks(g)] };
+    if (c) p.pcls = { [id]: classRec({ dxf: c.dxfName || '', cpp: c.cppName || '', app: c.appName || '', proxyFlags: c.capabilitiesFlag | 0, entity: true }) };
+    const px = g.length ? graphicNames(decodeMetafile(g), layNames, ltNames) : null; if (px) p.px = px;
+    e._pass = p; slim(e); n++;
+  }
+  return n;
+}
+
 /**
  * parseDrawing çıktısına (out: {entities, blocks, layers, ltypes}) DWG proxy'lerini ekle. known: dönüştürülen tutamaçlar (Set, HEX).
  * Dönüş: {added, bad, objects} — objects: DXF'e taşınamayan proxy / özel sınıflı OBJECTS kaydı sayısı.
@@ -147,10 +170,10 @@ export function attachDwgProxies(out, bytes, { codepage = '' } = {}) {
     else if (type === PROXY_OBJ || (type >= 500 && vendor(type, false))) rep.objects++;
   });
   if (!hits.length) return rep;
-  const known = new Set(), up = (h) => String(h ?? '').toUpperCase().replace(/^0+/, '');
+  const known = new Map(), up = (h) => String(h ?? '').toUpperCase().replace(/^0+/, '');
   const isSpace = (n) => /^\*(model|paper)_space/i.test(n);
-  for (const e of out.entities || []) known.add(up(e?.handle));
-  for (const x of out.blocks || []) for (const e of x.entities || []) known.add(up(e?.handle));
+  for (const e of out.entities || []) known.set(up(e?.handle), e);
+  for (const x of out.blocks || []) for (const e of x.entities || []) known.set(up(e?.handle), e);
   const layByH = new Map((out.layers || []).map((l) => [up(l.handle), l.name])), ltByH = new Map((out.ltypes || []).map((l) => [up(l.handle), l.name]));
   const cached = (m) => (h) => { const k = hexH(h || 0); if (!m.has(k)) { let v = null; try { v = D.nameOf(h); } catch { /* kayıt yok */ } m.set(k, v || null); } return m.get(k); };
   const names = { layer: cached(layByH), ltype: cached(ltByH) }, appName = cached(new Map());
@@ -160,18 +183,20 @@ export function attachDwgProxies(out, bytes, { codepage = '' } = {}) {
   const layNames = (out.layers || []).map((l) => l.name), ltNames = ltypeOrder((out.ltypes || []).map((l) => String(l.name)));
   const wide = D.ver >= 'AC1021', cp = wide ? 'utf-8' : codepageLabel(codepage);
   for (const [h, b, at] of hits) {
-    if (known.has(hexH(h))) continue; // okuyucu bir gün bu sınıfı dönüştürürse çift nesne olmasın
+    const have = known.get(hexH(h)); // tür 498'i libredwg-web de dönüştürür (grafiksiz çizim, ham veri kaybı): ham gövde ona bağlanır
+    if (have && (have.type !== 'ACAD_PROXY_ENTITY' || have._pass?.raw)) continue;
     try {
       const R = proxyRecordBody(b, at, D.ver, D.maint, D.classes, names), c = R.common;
-      const e = entityFromRaw('ACAD_PROXY_ENTITY', hexH(h), R.body);
+      const e = have || entityFromRaw('ACAD_PROXY_ENTITY', hexH(h), R.body);
       const blk = c.entmode === 2 ? ms : c.entmode === 1 ? ps : blkByH.get(hexH(c.owner || 0));
-      if (!blk && c.entmode === 0) { rep.bad++; continue; }
+      if (!have && !blk && c.entmode === 0) { rep.bad++; continue; }
       const p = { raw: R.body, dwg: D.ver, pcp: cp };
       if (R.classRec) p.pcls = { [R.cls]: R.classRec };
       if (R.picture) { const px = graphicNames(decodeMetafile(R.picture), layNames, ltNames); if (px) p.px = px; }
       const xd = []; for (const q of c.eed) { const app = appName(q.app); const x = app && eedToXdata(app, q.d, wide, cp, names.layer); if (x && !/^VOLTCAD$/i.test(app)) xd.push(...x); }
       if (xd.length) p.xd = xd;
       e._pass = p;
+      if (have) { slim(e); rep.added++; continue; }
       if (!blk || isSpace(blk.name)) {
         if (blk) e.ownerBlockRecordSoftId = blk.handle;
         if (blk && /^\*paper/i.test(blk.name) || c.entmode === 1) e.isInPaperSpace = true;

@@ -1,13 +1,13 @@
 // Ü2.7: proxy / özel nesne PATLAT — kayıtlı grafikten sıradan varlıklar.
 import { proxyEntities } from './display.js';
-import { proxyAllows } from './custom.js';
+import { proxyAllows, customInfo } from './custom.js';
 import { transformEntity } from '../document.js';
 
 export const proxyNotify = { fn: null }; // ({code, e}) → void: arayüz iletisi
 
 /** Proxy / özel nesneyi grafiğinden sıradan varlıklara patlat; grafik yok ya da silme izni yok → null */
 export function explodeProxy(doc, e) {
-  if (!e?._pass?.raw) return null;
+  if (!customInfo(e)) return null; // AutoCAD'in kendi türleri (3DSOLID, MESH…): kendi patlatıcıları
   const list = proxyEntities(e, doc?.textStyles || null);
   if (!list?.length) return null;
   if (!proxyAllows(e, 'ERASE')) { proxyNotify.fn?.({ code: 'explode', e }); return null; }

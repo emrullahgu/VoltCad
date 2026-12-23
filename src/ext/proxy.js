@@ -47,10 +47,13 @@ registerSysvar('PROXYSHOW', {
 registerLoadHook((db, doc) => {
   // DXF: ham varlıklar bloklara ana tarafta, eklemeler çizildikten sonra girer; işçi ilkelleri PROXYSHOW = 1 varsayar
   rebuildProxies(doc);
+  const ent = db?.unreadProxies | 0, obj = db?.proxyObjects | 0;
+  doc.proxyLoss = ent || obj ? { ent, obj } : null; // src/lossreport.js: DXF'e / R2000'e taşınamaz (yerinde DWG kaydında durur)
   setTimeout(() => {
     try {
       const H = getHost();
       if (!H?.app?.message || getSysvar('PROXYNOTICE', 1) !== 1) return;
+      if (ent) H.app.message(tn('DWG içindeki {n} özel (proxy) varlık bu sürümde okunamadı: gösterilmiyor ve DXF kaydına geçmez', ent), true);
       const s = proxySummary(allEntities(doc));
       if (!s.total) return;
       const L = Object.entries(s.apps), apps = L.slice(0, 4).map(([a, n]) => `${t(a)}×${n}`).join(', ') + (L.length > 4 ? '…' : '');

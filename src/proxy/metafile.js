@@ -244,7 +244,7 @@ export function decodeMetafile(bytes, opts = {}) {
       out.bad++;
       if (st.over) { out.truncated = true; break; }
       // yığın dengesi: bozuk itme de bir düzey sayılır
-      if (type === OP.PUSH_MATRIX || type === OP.PUSH_MATRIX2) mats.push(mat);;
+      if (type === OP.PUSH_MATRIX || type === OP.PUSH_MATRIX2) mats.push(mat);
     }
     if (cut) { out.truncated = true; break; }
     if (at < bytes.length) at = end; else break;

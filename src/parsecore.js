@@ -13,7 +13,7 @@ import { sourceInfo, sourceRejectReason } from './dxf/sourcedoc.js'; // u2-3-dxf
 import { gcFromLibredwg } from './gcdxf.js';
 import { xrefInfoFromLibredwg } from './xref.js';
 import { dwgSourceOf } from './dwg/inplace/source.js'; // Ü2.6: özgün DWG baytları (yerinde kayıt)
-import { attachDwgProxies, DWG_PROXY_VERSIONS } from './proxy/dwgproxy.js'; // Ü2.7
+import { attachDwgProxies, attachGraphicProxies, DWG_PROXY_VERSIONS } from './proxy/dwgproxy.js'; // Ü2.7
 import { stampRaw } from './dwg/inplace/audit.js'; // Ü2.6: okuyucunun bildirmediği özellikler
 import { applyDxfPlotProps } from './plot/layerprops.js'; // Ü4.6: katman 290, saydamlık 440 / 1071
 import { dxfUserInts, dxfHeaderNumbers, SYSVARS } from './sysvars.js'; // d2x/actrec
@@ -81,7 +81,7 @@ function dwgHeaderNumbers(lib, ptr) {
 /** Ü2.7: ham okuyucusu olmayan DWG sürümlerinde (R13/R14, R2004, R2007) okunamayan proxy / özel varlık sayısı (yalnız bildirim için) */
 function countUnreadProxies(lib, ptr) {
   let n = 0;
-  try { const N = lib.dwg_get_num_objects(ptr); for (let i = 0; i < N; i++) { const t = lib.dwg_object_get_fixedtype(lib.dwg_get_object(ptr, i)); if (t === 498 || t === 0xFFFE) n++; } } catch { /* sayılamadı */ }
+  try { const N = lib.dwg_get_num_objects(ptr); for (let i = 0; i < N; i++) { const t = lib.dwg_object_get_fixedtype(lib.dwg_get_object(ptr, i)); if ((t & 0xFFFF) === 0xFFFE) n++; } } catch { /* sayılamadı */ }
   return n;
 }
 
@@ -181,6 +181,7 @@ export function parseDrawing(lib, consts, name, buffer) {
       unreadProxies = r.bad; if (r.objects) out.proxyObjects = r.objects;
     } catch { /* kap çözülemedi */ }
   }
+  if (!isDxf) { try { attachGraphicProxies(out, db.classes); } catch { /* grafik okunamadı */ } }
   if (unreadProxies) out.unreadProxies = unreadProxies;
   if (dwgSource) {
     out.dwgSource = dwgSource; // Ü2.6: src/ext/dwginplace.js yükleme kancası saklar

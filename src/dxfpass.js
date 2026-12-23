@@ -829,8 +829,9 @@ export function writePassEntity(e, owner, w) {
   if (st.busy.has(e)) return false;
   const isRaw = !!(p.raw || p.sat);
   const arr = w.out.a, start = arr.length;
-  if (isRaw && (p.noData || (p.raw && !rawHasData(e.type, p.raw)) || (p.sat && !p.raw && !satBody(e.type, p.sat)))) { st.stats.skipped++; st.stats.skippedTypes[e.type] = (st.stats.skippedTypes[e.type] || 0) + 1; return true; }
-  if (p.raw && w.opts?.proxyBlock && customInfo(e)) { // Ü2.7: DWG R2000 — özel nesne yerine grafiği (grafik yoksa ham kayıt: yazıcı atlar, rapora geçer)
+  if (p.vis && !proxyEntities(e)?.length) { st.stats.skipped++; st.stats.skippedTypes[e.type] = (st.stats.skippedTypes[e.type] || 0) + 1; return true; } // Ü2.7: R2004/R2007 DWG proxy'si, grafiksiz
+  if (isRaw && !p.vis && (p.noData || (p.raw && !rawHasData(e.type, p.raw)) || (p.sat && !p.raw && !satBody(e.type, p.sat)))) { st.stats.skipped++; st.stats.skippedTypes[e.type] = (st.stats.skippedTypes[e.type] || 0) + 1; return true; }
+  if (p.raw && (p.vis || w.opts?.proxyBlock) && customInfo(e)) { // Ü2.7: DWG R2000 — özel nesne yerine grafiği (grafik yoksa ham kayıt: yazıcı atlar, rapora geçer)
     const list = proxyEntities(e, w.doc?.textStyles || null);
     if (list?.length) { writeBlockRef(e, owner, w, st, list.map((x) => structuredClone(x)), e._xf || [1, 0, 0, 1, 0, 0]); st.stats.proxyBlocks = (st.stats.proxyBlocks || 0) + 1; return true; }
   }
