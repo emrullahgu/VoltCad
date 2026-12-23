@@ -1,7 +1,7 @@
 {
   "name": "voltcad-viewer",
   "productName": "VoltCad 2026",
-  "version": "0.9.0-rc.3",
+  "version": "0.9.0-rc.4",
   "description": "DWG/DXF görüntüleyici ve revizyon editörü (web + Windows)",
   "type": "module",
   "main": "dist-electron/main.cjs",
