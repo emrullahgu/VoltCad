@@ -3,7 +3,7 @@
 //   io.read({paths, host, name}) → {path, bytes} | {path?, why: 'blocked' | 'big' | 'bad'} | null
 import { rasterState, resetState, release, setWantHandler, BLOBS } from './state.js';
 import { imageCandidates } from './paths.js';
-import { adjustLut, rasterEntities } from './image.js';
+import { adjustLut, rasterEntities, isSpaceBlock } from './image.js';
 import { tiffInfo, decodeTiff } from './tiff.js';
 import { decodePng, jpegSize } from '../plot/publish.js';
 import { rebuildRefs } from '../xref.js';
@@ -94,7 +94,7 @@ export function rebuildImages(doc, extra = []) {
   if (!doc) return 0;
   const dirty = doc.dirty, names = new Set(extra);
   let n = 0;
-  for (const [k, b] of doc.blocks || []) if ((b?.entities || []).some((e) => e?.type === 'IMAGE' && !e._src)) names.add(k);
+  for (const [k, b] of doc.blocks || []) if (!isSpaceBlock(k) && (b?.entities || []).some((e) => e?.type === 'IMAGE' && !e._src)) names.add(k);
   const run = (d) => { let k = 0; for (const it of d.items.values()) if (it.e?.type === 'IMAGE' && !it.e._src) { d._build(it); k++; } if (k) d.emit?.('change'); n += k; };
   run(doc);
   for (const L of doc.layouts || []) if (L?._doc) run(L._doc);

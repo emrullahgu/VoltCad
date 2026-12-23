@@ -93,13 +93,15 @@ export const fileOf = (p) => String(p || '').split(/[\\/]/).pop() || '';
 export const stemOf = (p) => fileOf(p).replace(/\.[^.]*$/, '');
 const up = (s) => String(s ?? '').trim().toUpperCase();
 
+/** Model / kâğıt uzayı blok kayıtları açılıştaki varlık listesini tutar; canlı varlıklar doc.items ve paftalardadır */
+export const isSpaceBlock = (name) => /^\*(model|paper)_space\d*$/i.test(String(name));
 /** Belgedeki bütün IMAGE varlıkları: model, paftalar, bloklar (paylaşılan nesne bir kez) */
 export function* rasterEntities(doc) {
   const seen = new Set();
   const one = function* (e) { if (isRaster(e) && !seen.has(e)) { seen.add(e); yield e; } };
   for (const it of doc?.items?.values?.() || []) yield* one(it?.e);
   for (const L of doc?.layouts || []) { if (L?._doc) { for (const it of L._doc.items.values()) yield* one(it?.e); } else for (const e of L?.entities || []) yield* one(e); }
-  for (const b of doc?.blocks?.values?.() || []) for (const e of b?.entities || []) yield* one(e);
+  for (const [name, b] of doc?.blocks || []) if (!isSpaceBlock(name)) for (const e of b?.entities || []) yield* one(e);
 }
 /** Çizimdeki resim tanımları: [{key, path, w, h, count, ents}] (key'e göre) */
 export function rasterDefs(doc) {

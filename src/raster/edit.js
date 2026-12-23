@@ -1,7 +1,7 @@
 // Resim tanımı düzenlemeleri (Ü2.4): yol değiştirme ve ayırma. Aynı tanımı kullanan bütün IMAGE'ler (model, paftalar, bloklar)
 // TEK geri alma adımında değişir. DOM yok.
 import { commitAcross } from '../multicommit.js';
-import { isRaster } from './image.js';
+import { isRaster, isSpaceBlock } from './image.js';
 import { rebuildImages } from './store.js';
 
 const up = (s) => String(s ?? '').toUpperCase();
@@ -36,7 +36,7 @@ export function editDef(doc, cur, d, label, fn, { undo, redo } = {}) {
     else if (L.entities) { const a = list(L.entities); if (a) lay.push([L, L.entities, a]); }
   }
   for (const [name, b] of doc.blocks) {
-    if (foreignBlock(b) || !b?.entities) continue;
+    if (isSpaceBlock(name) || foreignBlock(b) || !b?.entities) continue;
     const a = list(b.entities);
     if (a) blk.push([name, b, { ...b, entities: a }]);
   }
@@ -57,7 +57,7 @@ export const setDefPath = (doc, cur, d, path, label) => editDef(doc, cur, d, lab
 function* allEntities(doc) {
   for (const it of doc.items.values()) yield it.e;
   for (const L of doc.layouts || []) { if (L._doc) for (const it of L._doc.items.values()) yield it.e; else yield* L.entities || []; }
-  for (const b of doc.blocks.values()) if (!foreignBlock(b)) yield* b?.entities || [];
+  for (const [name, b] of doc.blocks) if (!isSpaceBlock(name) && !foreignBlock(b)) yield* b?.entities || [];
 }
 /** Ayır: bütün örnekler silinir, tanım dosyadan da kaldırılır */
 export function detachDef(doc, cur, d, label) {
