@@ -3,11 +3,13 @@
 import { t, tn } from '../i18n.js';
 import { registerCommand, registerAction, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, registerXdataField, getHost, registry, registerDocState } from '../ext-api.js';
 import { dxfWriters, dxfFinalize, restoreFromDxf, entityXdataItems, dynamicIndex, dxfFormOf, foreignAppNames, compatSummary, arcLenGeom, APPID } from '../dxfcompat.js';
+import { splineFields } from '../splinedata.js'; // Ü3.4
 
 for (const fn of dxfWriters) registerDxfWriter(fn);
 registerDxfFinalizer(dxfFinalize);
 // tablo kökenli INSERT + *U bloğu: işaret DXF gidiş-dönüşünde de kalır (Bul/Değiştir tablo hücresi sayar)
 registerXdataField({ key: '_table', label: t('Tablo işareti'), get: (e) => (e._table === true && e.type === 'INSERT') || e.type === 'ACAD_TABLE' ? '1' : '', set: (e, v) => { if (e.type === 'INSERT' && v === '1') e._table = true; } });
+for (const f of splineFields) registerXdataField({ ...f, label: t('Spline ağırlıkları') });
 
 let lastRestore = null;
 registerDocState({ key: 'dxfcompat', save: () => lastRestore, restore: (doc, st) => { lastRestore = st || null; } }); // Ü5.9
@@ -75,4 +77,4 @@ function showSummary() {
 }
 registerCommand(['DXFUYUM', 'DXFCOMPAT'], 'dxfcompat');
 registerAction('dxfcompat', () => showSummary());
-registerMenuItem({ label: t('DXF uyumluluğu (XDATA, yay ölçüsü, tablo)'), run: () => showSummary() });
+registerMenuItem({ label: t('DXF uyumluluğu (XDATA, yay ölçüsü, tablo)'), cmd: 'DXFUYUM', run: () => showSummary() });

@@ -8,7 +8,7 @@ import { t, getLang, setLang, availableLanguages, ensureLanguage, getOutLang, se
 registerCommand(['DIL', 'DİL', 'LANGUAGE', 'LANG'], 'language');
 registerCommand(['CIKTIDILI', 'ÇIKTIDİLİ', 'OUTPUTLANG', 'OUTLANG'], 'language');
 registerAction('language', () => openLanguageDialog());
-registerMenuItem({ label: 'Dil / Language', run: () => openLanguageDialog() });
+registerMenuItem({ label: 'Dil / Language', cmd: 'DIL', run: () => openLanguageDialog() });
 
 /** Belgenin açıkça seçilmiş çıktı dili (yoksa null → 'tr'). Eski ve yeni çizimler varsayılan olarak Türkçe çıktı üretir;
  *  arayüz dili değişince çıktı dili kendiliğinden DEĞİŞMEZ (DIL diyaloğunda belge başına seçilir). */

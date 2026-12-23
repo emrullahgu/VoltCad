@@ -1,0 +1,29 @@
+{
+  "DXF'ten açılan çizimi DXF olarak kaydederken kaynak dosyaya yama yap (1: değişmeyen her şey aynen yazılır) / baştan yaz (0)": "Lors de l’enregistrement en DXF d’un dessin ouvert depuis un DXF, corriger le fichier source (1 : tout ce qui n’a pas changé est écrit tel quel) / réécrire entièrement (0)",
+  "DXFPATCH 0 ya da 1 olmalı": "DXFPATCH doit être 0 ou 1",
+  "kaynak dosya yeniden okunamadı": "le fichier source n’a pas pu être relu",
+  "kaynak sürüm R2000 öncesi": "la version source est antérieure à R2000",
+  "paftalar eklendi, silindi ya da yeniden adlandırıldı": "des présentations ont été ajoutées, supprimées ou renommées",
+  "kaynakta gerekli bölümler yok": "des sections requises manquent dans la source",
+  "yama sırasında hata": "erreur lors de la correction",
+  "yazıcı çıktısı okunamadı": "la sortie de l’écrivain n’a pas pu être lue",
+  "DXF kaynak yaması kullanılamadı ({why}); çizim baştan yazıldı — kaynaktaki tanınmayan veri korunmamış olabilir.": "Le correctif de la source DXF n’a pas pu être utilisé ({why}) ; le dessin a été entièrement réécrit — les données non reconnues de la source n’ont peut-être pas été conservées.",
+  "DXF kaynak yaması: {n} nesnenin değişikliği yazılamadı, kaynaktaki özgün hali korundu (pafta penceresi: {vp}).": {
+    "one": "Correctif de la source DXF : la modification de {n} objet n’a pas pu être écrite ; son état d’origine dans la source a été conservé (fenêtres de présentation : {vp}).",
+    "many": "Correctif de la source DXF : les modifications de {n} objets n’ont pas pu être écrites ; leur état d’origine dans la source a été conservé (fenêtres de présentation : {vp}).",
+    "other": "Correctif de la source DXF : les modifications de {n} objets n’ont pas pu être écrites ; leur état d’origine dans la source a été conservé (fenêtres de présentation : {vp})."
+  },
+  "DXF kaynak yaması: {n} tanımın (kullanılmayan çizgi tipi, katman durumu, ölçü stili, sayfa ayarı) değişikliği yazılamadı.": {
+    "one": "Correctif de la source DXF : la modification de {n} définition (type de ligne inutilisé, état de calque, style de cote, mise en page) n’a pas pu être écrite.",
+    "many": "Correctif de la source DXF : les modifications de {n} définitions (type de ligne inutilisé, état de calque, style de cote, mise en page) n’ont pas pu être écrites.",
+    "other": "Correctif de la source DXF : les modifications de {n} définitions (type de ligne inutilisé, état de calque, style de cote, mise en page) n’ont pas pu être écrites."
+  },
+  "DXF kaynak yaması: {n} tanım silinmedi, çünkü kaynaktan korunan nesneler kullanıyor: {list}.": {
+    "one": "Correctif de la source DXF : {n} définition n’a pas été supprimée car des objets conservés de la source l’utilisent : {list}.",
+    "many": "Correctif de la source DXF : {n} définitions n’ont pas été supprimées car des objets conservés de la source les utilisent : {list}.",
+    "other": "Correctif de la source DXF : {n} définitions n’ont pas été supprimées car des objets conservés de la source les utilisent : {list}."
+  },
+  "Kaynak yaması (son kayıt): {kept} nesne kaynaktan aynen, {changed} değişen, {added} yeni, {deleted} silinen; {foreign} tanınmayan kayıt aynen korundu.": "Correctif de la source (dernier enregistrement) : {kept} objets repris tels quels de la source, {changed} modifiés, {added} nouveaux, {deleted} supprimés ; {foreign} enregistrements non reconnus conservés tels quels.",
+  "Bazı katman ya da nesne renk indeksleri ve çizdirme bayrakları DWG'ye yazılamadı": "Certains index de couleur et indicateurs de traçage de calques ou d’objets n’ont pas pu être écrits dans le DWG",
+  "Tablo işareti": "Marqueur de tableau"
+}

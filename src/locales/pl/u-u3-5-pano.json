@@ -1,0 +1,66 @@
+{
+  "Sistem panosuna yazılamadı; nesneler yalnız bu pencerede yapıştırılabilir": "Nie można zapisać w schowku systemowym; obiekty można wkleić tylko w tym oknie",
+  "Seçim çok büyük: yalnız bu pencerede yapıştırılabilir": "Wybór jest zbyt duży: można go wkleić tylko w tym oknie",
+  "{n} nesne panoya kopyalandı": {
+    "one": "Skopiowano {n} obiekt do schowka",
+    "few": "Skopiowano {n} obiekty do schowka",
+    "many": "Skopiowano {n} obiektów do schowka",
+    "other": "Skopiowano {n} obiektu do schowka"
+  },
+  "Kes: {n} nesne": {
+    "one": "Wytnij: {n} obiekt",
+    "few": "Wytnij: {n} obiekty",
+    "many": "Wytnij: {n} obiektów",
+    "other": "Wytnij: {n} obiektu"
+  },
+  "{n} nesne panoya kesildi": {
+    "one": "Wycięto {n} obiekt do schowka",
+    "few": "Wycięto {n} obiekty do schowka",
+    "many": "Wycięto {n} obiektów do schowka",
+    "other": "Wycięto {n} obiektu do schowka"
+  },
+  "BAZ NOKTASIYLA KOPYALA": "KOPIUJ Z PUNKTEM BAZOWYM",
+  " · birim ölçeği ×{f}": " · skala jednostek ×{f}",
+  " · birim çevrilemedi (×1)": " · nie przeliczono jednostek (×1)",
+  " · çizimdeki blok tanımı kullanıldı: {names}": " · użyto istniejącej w rysunku definicji bloku: {names}",
+  "YAPIŞTIR": "WKLEJ",
+  "BLOK OLARAK YAPIŞTIR": "WKLEJ JAKO BLOK",
+  "ASIL KOORDİNATLARA YAPIŞTIR": "WKLEJ WE WSPÓŁRZĘDNYCH ORYGINALNYCH",
+  "Metin yapıştır": "Wklej tekst",
+  "Pano metni yazı olarak eklendi": "Dodano tekst ze schowka jako tekst wielowierszowy",
+  "{n} nesne \"{name}\" bloğu olarak yapıştırıldı": {
+    "one": "Wklejono {n} obiekt jako blok „{name}”",
+    "few": "Wklejono {n} obiekty jako blok „{name}”",
+    "many": "Wklejono {n} obiektów jako blok „{name}”",
+    "other": "Wklejono {n} obiektu jako blok „{name}”"
+  },
+  "{n} nesne yapıştırıldı": {
+    "one": "Wklejono {n} obiekt",
+    "few": "Wklejono {n} obiekty",
+    "many": "Wklejono {n} obiektów",
+    "other": "Wklejono {n} obiektu"
+  },
+  "Panoda VoltCAD nesnesi yok": "W schowku nie ma obiektów VoltCAD",
+  "Ekleme noktasını belirtin": "Określ punkt wstawienia",
+  "Pano okunuyor…": "Odczytywanie schowka…",
+  "Yapıştırılamadı: {msg}": "Nie można wkleić: {msg}",
+  "Sürükleyerek taşı": "Przesuń przez przeciągnięcie",
+  "{n} nesne taşındı": {
+    "one": "Przesunięto {n} obiekt",
+    "few": "Przesunięto {n} obiekty",
+    "many": "Przesunięto {n} obiektów",
+    "other": "Przesunięto {n} obiektu"
+  },
+  "Sürükleyerek kopyala": "Kopiuj przez przeciągnięcie",
+  "{n} nesne kopyalandı": {
+    "one": "Skopiowano {n} obiekt",
+    "few": "Skopiowano {n} obiekty",
+    "many": "Skopiowano {n} obiektów",
+    "other": "Skopiowano {n} obiektu"
+  },
+  "Buraya taşı": "Przesuń tutaj",
+  "Buraya kopyala": "Kopiuj tutaj",
+  "Kopyala, kes, yapıştır (çizimler ve pencereler arası; Ctrl+Shift+C: baz noktasıyla, Ctrl+Shift+V: blok olarak)": "Kopiuj, wytnij, wklej (między rysunkami i oknami; Ctrl+Shift+C: z punktem bazowym, Ctrl+Shift+V: jako blok)",
+  "Seçili nesneyi sürükle": "Przeciągnij wybrany obiekt",
+  "Taşı (Ctrl: kopyala; sağ tuş: menü)": "Przesuń (Ctrl: kopiuj; prawy przycisk: menu)"
+}

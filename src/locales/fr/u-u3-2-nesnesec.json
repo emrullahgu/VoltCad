@@ -1,0 +1,30 @@
+{
+  "Seçimden çıkarılacak nesneleri seçin": "Retirez des objets",
+  "{n} bulundu, {rem} çıkarıldı, toplam {total}": "{n} trouvé(s), {rem} retiré(s), {total} au total",
+  "{n} bulundu, {groups} grup, toplam {total}": "{n} trouvé(s), {groups} groupe(s), {total} au total",
+  "{n} bulundu ({dup} yinelenen), toplam {total}": "{n} trouvé(s) ({dup} en double), {total} au total",
+  "{n} bulundu": "{n} trouvé(s)",
+  "{n} bulundu, toplam {total}": "{n} trouvé(s), {total} au total",
+  "Grup adını girin": "Entrez le nom du groupe",
+  "İlk çokgen noktasını belirtin": "Spécifiez le premier point du polygone",
+  "Çizginin bitiş noktasını belirtin": "Spécifiez l’extrémité de la ligne",
+  "Grup adı gerekli.": "Un nom de groupe est requis.",
+  "Geçersiz nokta: çokgen kenarları kesişemez.": "Point non valide : les segments du polygone ne peuvent pas se croiser.",
+  "{n} nokta seçildi, {found} nesne bulundu": "{n} sélectionné(s), {found} trouvé(s)",
+  "*Geçersiz seçim* Bir nokta ya da şunlardan biri gerekli: {list}": "*Sélection incorrecte* Un point ou l’une des options suivantes est attendu : {list}",
+  "Grup bulunamadı: {name}": "Groupe introuvable : {name}",
+  "Çizimde seçilebilecek nesne yok.": "Le dessin ne contient aucun objet sélectionnable.",
+  "Önceki seçim kümesi yok.": "Aucun jeu de sélection précédent.",
+  "Geri alınacak seçim yok.": "Aucune sélection à annuler.",
+  "Alt nesne (yüz, kenar, köşe) seçimi henüz yok; nesneler bütün olarak seçilir.": "La sélection de sous-objets (face, arête, sommet) n’est pas encore disponible ; les objets sont sélectionnés en entier.",
+  "Pencere kementi — türü değiştirmek için Boşluk’a basın": "Lasso fenêtre — appuyez sur Espace pour changer de type",
+  "Kesişen kement — türü değiştirmek için Boşluk’a basın": "Lasso capture — appuyez sur Espace pour changer de type",
+  "Çit kementi — türü değiştirmek için Boşluk’a basın": "Lasso trajet — appuyez sur Espace pour changer de type",
+  "UZAT-TAŞI": "ÉTIRER",
+  "Esnetilecek nesneleri kesişen pencere (sağdan sola) ya da kesişen çokgenle seçin.": "Sélectionnez les objets à étirer par une fenêtre de capture (de droite à gauche) ou une capture polygonale.",
+  "{n} kesişen pencere": {
+    "one": "{n} fenêtre de capture",
+    "many": "{n} fenêtres de capture",
+    "other": "{n} fenêtres de capture"
+  }
+}

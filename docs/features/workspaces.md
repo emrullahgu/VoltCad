@@ -52,10 +52,10 @@ LISP örneği: `(setvar "WSCURRENT" "Drafting & Annotation")`.
 
 ## Sınırlar
 
-- `WORKSPACE` komutunda **Edit** seçeneği yok (AutoCAD'de CUI penceresini açar; CUI Ü5.5'te). Düzeni değiştirip aynı adla kaydedin.
+- `WORKSPACE` komutunda **Edit** seçeneği yok (AutoCAD'de CUI penceresini açar; burada `CUI` komutu). Düzeni değiştirip aynı adla kaydedin.
 - "My Workspace" düğmesi, menüye ayraç ekleme yok.
 - Üst çubuk ve sol araç çubuğu taşınmadığı için kaydedilmez. Temiz ekran kaydedilmez; alan değişince kapanır.
-- Yakalama, takma ad ve seçenek ayarları profile girmez (OPTIONS profilleri Ü5.5).
+- Yakalama, takma ad ve seçenek ayarları profile girmez (OPTIONS profilleri: [options](options.md)).
 - Masaüstü pencere boyutu ve konumu hatırlanmaz.
 - 900 px ve altında palet düzeni uygulanır ama ancak geniş ekranda görünür.
 

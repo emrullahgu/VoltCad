@@ -1,0 +1,28 @@
+{
+  "Seçimden çıkarılacak nesneleri seçin": "选择要删除的对象",
+  "{n} bulundu, {rem} çıkarıldı, toplam {total}": "找到 {n} 个，删除 {rem} 个，总计 {total} 个",
+  "{n} bulundu, {groups} grup, toplam {total}": "找到 {n} 个，{groups} 个编组，总计 {total} 个",
+  "{n} bulundu ({dup} yinelenen), toplam {total}": "找到 {n} 个（{dup} 个重复），总计 {total} 个",
+  "{n} bulundu": "找到 {n} 个",
+  "{n} bulundu, toplam {total}": "找到 {n} 个，总计 {total} 个",
+  "Grup adını girin": "输入编组名",
+  "İlk çokgen noktasını belirtin": "指定第一个多边形点",
+  "Çizginin bitiş noktasını belirtin": "指定直线的端点",
+  "Grup adı gerekli.": "必须输入编组名。",
+  "Geçersiz nokta: çokgen kenarları kesişemez.": "无效的点：多边形的边不能相交。",
+  "{n} nokta seçildi, {found} nesne bulundu": "选择了 {n} 个，找到 {found} 个",
+  "*Geçersiz seçim* Bir nokta ya da şunlardan biri gerekli: {list}": "*无效选择* 需要点或 {list}",
+  "Grup bulunamadı: {name}": "找不到编组：{name}",
+  "Çizimde seçilebilecek nesne yok.": "图形中没有可选择的对象。",
+  "Önceki seçim kümesi yok.": "没有上一个选择集。",
+  "Geri alınacak seçim yok.": "没有可放弃的选择。",
+  "Alt nesne (yüz, kenar, köşe) seçimi henüz yok; nesneler bütün olarak seçilir.": "尚不支持选择子对象（面、边、顶点）；将选择整个对象。",
+  "Pencere kementi — türü değiştirmek için Boşluk’a basın": "窗口套索 — 按空格键可循环浏览选项",
+  "Kesişen kement — türü değiştirmek için Boşluk’a basın": "窗交套索 — 按空格键可循环浏览选项",
+  "Çit kementi — türü değiştirmek için Boşluk’a basın": "栏选套索 — 按空格键可循环浏览选项",
+  "UZAT-TAŞI": "STRETCH",
+  "Esnetilecek nesneleri kesişen pencere (sağdan sola) ya da kesişen çokgenle seçin.": "以窗交方式（从右到左）或圈交方式选择要拉伸的对象。",
+  "{n} kesişen pencere": {
+    "other": "{n} 个窗交窗口"
+  }
+}

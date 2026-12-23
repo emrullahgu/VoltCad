@@ -166,4 +166,6 @@ registerTool('stlout', (ed) => {
 registerMenuItem({ label: t('3B dışa aktar — glTF / STL / OBJ / 3MF (3DEXPORT)…'), kbd: '3DEXPORT', run: () => exportDialog() });
 registerExportItem({ label: t('3B model — glTF / GLB…'), kbd: '3DEXPORT', run: () => exportDialog('glb') });
 registerExportItem({ label: t('3B baskı — STL / 3MF…'), kbd: 'STLOUT', run: () => exportDialog('3mf') });
-registerExportItem({ label: t('3B model — OBJ + MTL…'), run: () => exportDialog('obj') });
+registerExportItem({ label: t('3B model — OBJ + MTL…'), kbd: 'OBJOUT', run: () => exportDialog('obj') });
+registerCommand(['OBJOUT', 'OBJVER'], 'objout'); // Ü5.4: menüden çalışan komut
+registerAction('objout', () => exportDialog('obj'));

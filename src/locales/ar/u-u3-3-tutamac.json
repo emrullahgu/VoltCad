@@ -1,0 +1,90 @@
+{
+  "Uzunluğu değiştir": "تغيير الطول",
+  "Yarıçapı belirtin": "حدِّد نصف القطر",
+  "Uydurma noktası ekle": "إضافة نقطة ملاءمة",
+  "Yeni uydurma noktasını belirtin": "حدِّد نقطة الملاءمة الجديدة",
+  "Uydurma noktasını sil": "إزالة نقطة ملاءمة",
+  "Denetim noktalarını göster": "إظهار نقاط التحكم",
+  "Uydurma noktalarını göster": "إظهار نقاط الملاءمة",
+  "Nesne kilitli katmanda: tutamaçla değiştirilemez": "الكائن على طبقة مقفلة: لا يمكن تحريره بالمقابض",
+  "Köşeyi böl (biçim korunur)": "تنقيح الرؤوس (مع الحفاظ على الشكل)",
+  "En az 2 uydurma noktası kalmalı": "يجب أن تبقى نقطتا ملاءمة (2) على الأقل",
+  "Bu derece için denetim noktası sayısı en azda": "عدد نقاط التحكم في حده الأدنى لهذه الدرجة",
+  "Tutamaçlar: 0 gizli, 1 açık, 2 açık ve polyline parçalarının ortasında da": "المقابض: 0 مخفية، 1 ظاهرة، 2 ظاهرة وأيضًا في منتصف قطع الخط المتعدد",
+  "Tutamaç kutusunun boyu (piksel, merkezden kenara)": "حجم مربع المقبض (بكسل، من المركز إلى الحافة)",
+  "Seçilmemiş tutamacın rengi (ACI)": "لون المقابض غير المحددة (ACI)",
+  "Sıcak (seçili) tutamacın rengi (ACI)": "لون المقابض النشطة (المحددة) (ACI)",
+  "İmleç altındaki tutamacın rengi (ACI)": "لون المقبض تحت المؤشر (ACI)",
+  "Tutamaç çerçevesinin rengi (ACI)": "لون إطار المقبض (ACI)",
+  "Seçimde bundan çok nesne varsa tutamaç gösterilmez (0: sınır yok)": "لا تُعرض المقابض إذا زاد عدد الكائنات في التحديد عن هذا الحد (0: بلا حد)",
+  "Çok işlevli tutamaç (bit maskesi): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "المقابض متعددة الوظائف (قناع بتات): 1 تبديل الخيارات بـ Ctrl، 2 قائمة عند التمرير فوقها",
+  "Tutamaç: esnet": "المقبض: مط",
+  "Tutamaç seçeneği uygulanamadı": "تعذّر تطبيق خيار المقبض",
+  "Esnetme noktasını belirtin": "حدِّد نقطة المط",
+  "Taşıma noktasını belirtin": "حدِّد نقطة النقل",
+  "Tutamaç: taşı": "المقبض: نقل",
+  "Tutamaç: döndür": "المقبض: تدوير",
+  "Tutamaç: ölçekle": "المقبض: تحجيم",
+  "Tutamaç: aynala": "المقبض: انعكاس",
+  "** {mode} (çoklu) **": "** {mode} (متعدد) **",
+  "{n}. kopya oluşturuldu — Enter: bitir": {
+    "zero": "أُنشئت النسخة {n} — Enter: إنهاء",
+    "one": "أُنشئت النسخة {n} — Enter: إنهاء",
+    "two": "أُنشئت النسخة {n} — Enter: إنهاء",
+    "few": "أُنشئت النسخة {n} — Enter: إنهاء",
+    "many": "أُنشئت النسخة {n} — Enter: إنهاء",
+    "other": "أُنشئت النسخة {n} — Enter: إنهاء"
+  },
+  "{label} (kopya)": "{label} (نسخ)",
+  "Bu tutamaç işleminde geri alınacak adım yok": "لا توجد خطوة للتراجع عنها في عملية المقبض هذه",
+  "Referans açısını belirtin": "حدِّد الزاوية المرجعية",
+  "Uygulamak için tıklayın": "انقر للتطبيق",
+  "{n} kopya oluşturuldu": {
+    "zero": "تم إنشاء {n} نسخة",
+    "one": "تم إنشاء نسخة واحدة ({n})",
+    "two": "تم إنشاء نسختين ({n})",
+    "few": "تم إنشاء {n} نسخ",
+    "many": "تم إنشاء {n} نسخةً",
+    "other": "تم إنشاء {n} نسخة"
+  },
+  "{n} nesne esnetildi — geri almak için Ctrl+Z": {
+    "zero": "تم مط {n} كائن — Ctrl+Z للتراجع",
+    "one": "تم مط كائن واحد ({n}) — Ctrl+Z للتراجع",
+    "two": "تم مط كائنين ({n}) — Ctrl+Z للتراجع",
+    "few": "تم مط {n} كائنات — Ctrl+Z للتراجع",
+    "many": "تم مط {n} كائنًا — Ctrl+Z للتراجع",
+    "other": "تم مط {n} كائن — Ctrl+Z للتراجع"
+  },
+  "{n} nesne taşındı — geri almak için Ctrl+Z": {
+    "zero": "تم نقل {n} كائن — Ctrl+Z للتراجع",
+    "one": "تم نقل كائن واحد ({n}) — Ctrl+Z للتراجع",
+    "two": "تم نقل كائنين ({n}) — Ctrl+Z للتراجع",
+    "few": "تم نقل {n} كائنات — Ctrl+Z للتراجع",
+    "many": "تم نقل {n} كائنًا — Ctrl+Z للتراجع",
+    "other": "تم نقل {n} كائن — Ctrl+Z للتراجع"
+  },
+  "{n} nesne döndürüldü — geri almak için Ctrl+Z": {
+    "zero": "تم تدوير {n} كائن — Ctrl+Z للتراجع",
+    "one": "تم تدوير كائن واحد ({n}) — Ctrl+Z للتراجع",
+    "two": "تم تدوير كائنين ({n}) — Ctrl+Z للتراجع",
+    "few": "تم تدوير {n} كائنات — Ctrl+Z للتراجع",
+    "many": "تم تدوير {n} كائنًا — Ctrl+Z للتراجع",
+    "other": "تم تدوير {n} كائن — Ctrl+Z للتراجع"
+  },
+  "{n} nesne ölçeklendi — geri almak için Ctrl+Z": {
+    "zero": "تم تحجيم {n} كائن — Ctrl+Z للتراجع",
+    "one": "تم تحجيم كائن واحد ({n}) — Ctrl+Z للتراجع",
+    "two": "تم تحجيم كائنين ({n}) — Ctrl+Z للتراجع",
+    "few": "تم تحجيم {n} كائنات — Ctrl+Z للتراجع",
+    "many": "تم تحجيم {n} كائنًا — Ctrl+Z للتراجع",
+    "other": "تم تحجيم {n} كائن — Ctrl+Z للتراجع"
+  },
+  "{n} nesne aynalandı — geri almak için Ctrl+Z": {
+    "zero": "تم عكس {n} كائن — Ctrl+Z للتراجع",
+    "one": "تم عكس كائن واحد ({n}) — Ctrl+Z للتراجع",
+    "two": "تم عكس كائنين ({n}) — Ctrl+Z للتراجع",
+    "few": "تم عكس {n} كائنات — Ctrl+Z للتراجع",
+    "many": "تم عكس {n} كائنًا — Ctrl+Z للتراجع",
+    "other": "تم عكس {n} كائن — Ctrl+Z للتراجع"
+  }
+}

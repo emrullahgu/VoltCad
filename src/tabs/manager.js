@@ -101,7 +101,7 @@ export function createTabs(o) {
     if (!x) return true;
     if (reloadKey && reloadKey === pathKey(path)) { // yeniden yükleme (REVERT, diskte değişti): kaydedilmemiş değişiklikler sorulmadan silinmez
       if (!x.doc.dirty || !core.confirmDiscard) return true;
-      if ((await switchTo(x)) && await core.confirmDiscard()) return true;
+      if ((await switchTo(x)) && await core.confirmDiscard(path)) return true;
       reloadKey = '';
       return false;
     }
@@ -173,6 +173,30 @@ export function createTabs(o) {
   }
   /** Sırayla kapatır; biri vazgeçilirse durur */
   async function closeMany(list) { for (const x of [...list]) if (tabs.includes(x) && !(await closeTab(x))) return false; return true; }
+  // Pencere kapanışı / QUIT: "kaydetme" denen çizim sekmesinde durur ama artık sorulmaz; yeniden değişirse ya da pencere kapanmazsa işaret kalkar
+  const unsaved = (x) => !!x.doc.dirty && !x.dropped;
+  function undrop(list) { let n = 0; for (const x of list) if (x.dropped) { x.dropped = false; n++; } if (n) core.titleChanged?.(); }
+  /** Kaydedilmemiş her çizim için Kaydet / Kaydetme / Vazgeç → hepsi yanıtlandıysa true. Hiçbir sekme kapatılmaz; vazgeçilirse her şey olduğu gibi kalır.
+   *  keep: yanıtlar yalnız bu soruda geçerli (tarayıcı sekmesini uygulama kapatamaz) */
+  async function confirmQuit({ keep = false } = {}) {
+    if (closing || modalOpen()) return false;
+    closing = true;
+    const skip = [];
+    try {
+      for (const x of [...tabs]) {
+        if (!tabs.includes(x) || !unsaved(x)) continue;
+        if (!(await switchTo(x))) return false;
+        const k = await (o.ask ? o.ask(x) : 'discard');
+        if (!k || (k === 'save' && !(await saveActive()))) return false;
+        if (k !== 'save') skip.push(x);
+      }
+      if (keep || tabs.some((x) => unsaved(x) && !skip.includes(x))) return keep;
+      for (const x of skip) { x.dropped = true; await delRec(x); }
+      core.titleChanged?.();
+      if (skip.length) setTimeout(() => undrop(skip), o.dropMs ?? 10000).unref?.();
+      return true;
+    } finally { closing = false; }
+  }
   async function saveAll() {
     const back = active; let n = 0;
     for (const x of [...tabs]) {
@@ -204,11 +228,14 @@ export function createTabs(o) {
     const x = active, i = info(x);
     if (x.projSig == null || projectKeys(i).length || !/\.vcad$/i.test(i.name) || x.projSig === listSig()) return;
     x.projSig = listSig(); x.projDirty = true; x.rev++;
-    if (!x.doc.dirty) { x.doc.dirty = true; core.titleChanged?.(); changed('mark'); }
+    const was = x.doc.dirty;
+    x.doc.dirty = true; // zaten kirliyse de yazılır: süren kayıt bu değişikliği içermediğini böyle anlar (savedrawing.js watchDirty)
+    if (!was) { core.titleChanged?.(); changed('mark'); }
   }
 
-  /** Kayıt bitti. native: .vcad yazıldı. Projesi değişmiş .vcad yalnız DXF olarak indirildiyse çizim kaydedilmemiş kalır */
-  function saved({ native = false } = {}) {
+  /** Kayıt bitti (src/savedrawing.js, dwginplace.js). native: .vcad yazıldı; edited: kayıt sürerken çizim değişti, kurtarma kaydı durur. Projesi değişmiş .vcad yalnız DXF olarak indirildiyse çizim kaydedilmemiş kalır */
+  function saved({ native = false, edited = false } = {}) {
+    if (edited) { active.rev++; keepProject(); changed('saved'); return; }
     if (active.projDirty && !native && !projectKeys(info(active)).length) { active.doc.dirty = true; core.titleChanged?.(); say('project'); } else { active.projDirty = false; delRec(active); }
     active.projSig = listSig();
     keepProject(); changed('saved');
@@ -246,7 +273,7 @@ export function createTabs(o) {
     keepProject();
     for (const x of tabs) if (!x.doc.dirty) delRec(x);
     if (recBusy || entering) return;
-    const due = tabs.filter((x) => x.doc.dirty && x.doc.items.size && (x === active ? now() - x.recT >= REC_EVERY : x.rev !== x.recRev || !x.rec)); // etkin çizimde rev'e bakılmaz: her değişiklik olay yayımlamaz
+    const due = tabs.filter((x) => unsaved(x) && x.doc.items.size && (x === active ? now() - x.recT >= REC_EVERY : x.rev !== x.recRev || !x.rec)); // etkin çizimde rev'e bakılmaz: her değişiklik olay yayımlamaz
     const x = due.sort((a, b) => a.recT - b.recT)[0];
     if (x) return writeRec(x);
   }
@@ -254,13 +281,13 @@ export function createTabs(o) {
   // ---------------- belge olayları ----------------
   function onDoc(kind, inf) {
     if (inf?.switch) return;
-    active.rev++;
+    active.rev++; undrop([active]);
     if (kind === 'load') { const x = active; entering = null; x.projSig = null; x.projDirty = false; setTimeout(() => { if (x === active) x.projSig = listSig(); keepProject(); checkMemory(); changed('open'); }, 0); }
   }
   function background(doc, kind) {
     const x = tabs.find((q) => q.doc === doc);
     if (!x) return;
-    if (kind === 'change' || kind === 'load') x.rev++;
+    if (kind === 'change' || kind === 'load') { x.rev++; undrop([x]); }
     changed('mark');
   }
   function checkMemory() {
@@ -284,7 +311,10 @@ export function createTabs(o) {
     tabs, sid, info, get active() { return active; }, visible, isBlank, switchTo, beforeOpen, enter, openFailed, enterNew, newName,
     expectReload: (p) => { reloadKey = pathKey(p); }, closeTab, closeActive: () => closeTab(active), closeMany, saveAll,
     step: (d) => switchTo(neighbor(tabs, active, d)), move: (tab, i) => { const r = moveTab(tabs, tab, i); if (r) changed('order'); return r; },
-    anyDirty: () => tabs.some((x) => !!x.doc.dirty), paint: () => changed('mark'),
+    anyDirty: () => tabs.some(unsaved), confirmQuit,
+    /** Pencere kapanırken çizim çizim sorulsun mu (birden çok çizim ya da görünmeyen çizim); değilse işletim sistemi penceresi yeter */
+    asksOnClose: () => { const l = tabs.filter(unsaved); return l.length > 1 || (l.length === 1 && l[0] !== active); },
+    openElsewhere: (p) => { const k = pathKey(p); return !!k && tabs.some((x) => x !== active && [info(x).filePath, info(x).savePath].some((q) => pathKey(q) === k)); }, paint: () => changed('mark'),
     saveTab, projectChanged, saved, background, onDoc, tick, writeRec, keepProject, handleOf, activateHandle, byPath,
     _doSwitch: doSwitch,
   };

@@ -1,0 +1,55 @@
+{
+  "Uzunluğu değiştir": "長さ変更",
+  "Yarıçapı belirtin": "半径を指定",
+  "Uydurma noktası ekle": "フィット点を追加",
+  "Yeni uydurma noktasını belirtin": "新しいフィット点を指定",
+  "Uydurma noktasını sil": "フィット点を除去",
+  "Denetim noktalarını göster": "制御点を表示",
+  "Uydurma noktalarını göster": "フィット点を表示",
+  "Nesne kilitli katmanda: tutamaçla değiştirilemez": "オブジェクトがロックされた画層上にあるため、グリップで編集できません",
+  "Köşeyi böl (biçim korunur)": "頂点を細分化（形状を維持）",
+  "En az 2 uydurma noktası kalmalı": "フィット点は 2 つ以上必要です",
+  "Bu derece için denetim noktası sayısı en azda": "この次数での制御点の最小数に達しています",
+  "Tutamaçlar: 0 gizli, 1 açık, 2 açık ve polyline parçalarının ortasında da": "グリップ: 0 非表示、1 表示、2 表示（ポリライン セグメントの中点にも表示）",
+  "Tutamaç kutusunun boyu (piksel, merkezden kenara)": "グリップ ボックスのサイズ（ピクセル、中心から辺まで）",
+  "Seçilmemiş tutamacın rengi (ACI)": "非選択グリップの色（ACI）",
+  "Sıcak (seçili) tutamacın rengi (ACI)": "ホット（選択）グリップの色（ACI）",
+  "İmleç altındaki tutamacın rengi (ACI)": "カーソル下のグリップの色（ACI）",
+  "Tutamaç çerçevesinin rengi (ACI)": "グリップの輪郭の色（ACI）",
+  "Seçimde bundan çok nesne varsa tutamaç gösterilmez (0: sınır yok)": "選択したオブジェクトがこの数を超えるとグリップを非表示（0: 制限なし）",
+  "Çok işlevli tutamaç (bit maskesi): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "多機能グリップ（ビットコード）: 1 Ctrl でオプションを切り替え、2 カーソルを置くとメニューを表示",
+  "Tutamaç: esnet": "グリップ: ストレッチ",
+  "Tutamaç seçeneği uygulanamadı": "グリップ オプションを適用できませんでした",
+  "Esnetme noktasını belirtin": "ストレッチ点を指定",
+  "Taşıma noktasını belirtin": "移動点を指定",
+  "Tutamaç: taşı": "グリップ: 移動",
+  "Tutamaç: döndür": "グリップ: 回転",
+  "Tutamaç: ölçekle": "グリップ: 尺度変更",
+  "Tutamaç: aynala": "グリップ: 鏡像",
+  "** {mode} (çoklu) **": "** {mode} (複数) **",
+  "{n}. kopya oluşturuldu — Enter: bitir": {
+    "other": "{n} 個目のコピーを作成しました — Enter: 終了"
+  },
+  "{label} (kopya)": "{label}（コピー）",
+  "Bu tutamaç işleminde geri alınacak adım yok": "このグリップ操作には元に戻す手順がありません",
+  "Referans açısını belirtin": "参照角度を指定",
+  "Uygulamak için tıklayın": "クリックして適用",
+  "{n} kopya oluşturuldu": {
+    "other": "{n} 個のコピーを作成しました"
+  },
+  "{n} nesne esnetildi — geri almak için Ctrl+Z": {
+    "other": "{n} 個のオブジェクトをストレッチしました — 元に戻すには Ctrl+Z"
+  },
+  "{n} nesne taşındı — geri almak için Ctrl+Z": {
+    "other": "{n} 個のオブジェクトを移動しました — 元に戻すには Ctrl+Z"
+  },
+  "{n} nesne döndürüldü — geri almak için Ctrl+Z": {
+    "other": "{n} 個のオブジェクトを回転しました — 元に戻すには Ctrl+Z"
+  },
+  "{n} nesne ölçeklendi — geri almak için Ctrl+Z": {
+    "other": "{n} 個のオブジェクトの尺度を変更しました — 元に戻すには Ctrl+Z"
+  },
+  "{n} nesne aynalandı — geri almak için Ctrl+Z": {
+    "other": "{n} 個のオブジェクトを鏡像化しました — 元に戻すには Ctrl+Z"
+  }
+}

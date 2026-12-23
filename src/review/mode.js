@@ -24,6 +24,13 @@
 // değişiklik de reddedilir. Ortak çalışmada başka eşten gelen değişiklikler ({remote:true}) uygulanmaya devam eder:
 // inceleyen kişi canlı çizimi izleyebilir.
 
+/** Ü5.4: inceleme modunda açılabilen paletlerin komut adları (palet:<sekme>) */
+export const REVIEW_PALETTES = Object.freeze([
+  'props', 'layers', 'find', 'calc', 'lisp', 'x-modules', 'x-blocks', 'x-xref', 'x-quickcalc', 'x-sc2', 'x-loadflow', 'x-unbal', 'x-harmflow', 'x-motorstart',
+  'x-motordyn', 'x-flicker', 'x-vfdload', 'x-arc', 'x-demand', 'x-gridconn', 'x-boqcost', 'x-progress', 'x-catalog', 'x-devices', 'x-refdes', 'x-count', 'x-oda',
+  'x-blockify', 'x-compare', 'x-precheck', 'x-gecmis', 'x-messages', 'x-sahne', 'x-plugins', 'x-privacy', 'x-vmac',
+].map((k) => 'palet:' + k));
+
 /** İnceleme modunda izinli iç komut adları: yalnız görüntüleme, gezinme, ölçüm, sorgu, seçim ve uygulama ayarı. */
 export const REVIEW_ALLOW = Object.freeze([
   // çekirdek: görünüm, gezinme, ölçüm, sorgu
@@ -52,11 +59,14 @@ export const REVIEW_ALLOW = Object.freeze([
   'missingfonts', 'shxload',
   // uygulama (belge dışı)
   'vcversion', 'shortcuts', 'helpsearch', 'privacy', 'language', 'perfworkerinfo', 'pwastatus', 'pwainstall', 'pwaupdate',
+  'optionstab', 'cui', 'cuiexport', // Ü5.5: yalnız kullanıcı tercihi; içe aktarma (cuiimport) da belgeyi değiştirmez
+  'cuiimport',
   'options', // Ü1.9: OPTIONS — kullanıcı tercihleri (sağ tık özelleştirme; belgeyi değiştirmez)
   // Ü1.3 cmdwrap.js: paneller, gezinme, hesap (belgeyi değiştirmez; panelde yapılan değişiklik commit korumasına takılır)
   'layer', 'properties', 'pancl', 'redraw', 'cal', 'quickcalc', 'fileopen',
   // çizim sekmeleri (Ü5.9): yalnız geçiş / çubuk
   'filetabshow', 'filetabhide', 'filetabnext', 'filetabprev', 'restoresession',
+  'opencl', 'quit', // Ü2.5 filecmds.js: komut satırından açma ve çıkış (çizime yazmaz; kaydedilmemiş değişiklik sorulur)
   // Ü6 hesap-yetki: Hakkında (GPL bildirimi, kaynak bağlantısı) ve lisans durumu yalnız gösterir, ağa çıkmaz
   'about', 'licensestatus',
   // Ü6.6 görünüm çıktısı (src/ext/reviewprint.js): PDF / yazdır / bütün paftalar PDF — ayarsız, belgeye yazmaz
@@ -67,9 +77,11 @@ export const REVIEW_ALLOW = Object.freeze([
   'appupdate',
   // Ü5.1 dock.js: palet düzeni, temiz ekran (yalnız arayüz; belgeyi değiştirmez)
   'cleanscreenon', 'cleanscreenoff', 'cleanscreen', 'commandline', 'commandlinehide', 'hidepalettes', 'showpalettes', 'propertiesclose',
-  'layerclose', 'toolpalettesclose', 'adcclose', 'qcclose', 'modules', 'dockreset',
+  'layerclose', 'toolpalettesclose', 'adcclose', 'qcclose', 'blockspaletteclose', 'modules', 'dockreset',
   // Ü5.2 workspace.js: çalışma alanı (yalnız arayüz düzeni; profil dosyası çizim verisi içermez)
   'workspace', 'wssave', 'wssavecl', 'wssettings', 'wsreset', 'wsexport', 'wsimport', 'sv_wscurrent', 'sv_wsautosave',
+  // Ü5.4 menus.js: menü çubuğu, şerit ve palet açma (yalnız arayüz; palet içindeki düzenleme belge korumasıyla engellenir)
+  'ribbon', 'ribbonclose', 'ribbonminimize', 'menubartoggle', 'toolbar', 'selall', 'dwginfo', ...REVIEW_PALETTES,
   // Ü3.5: panoya kopyalama (belgeyi değiştirmez); kesme ve yapıştırma yasak listesinde
   'copyclip', 'copybase',
   // Ü3.6: seçim komutları (yalnız seçim kümesi değişir)
@@ -94,6 +106,8 @@ export const REVIEW_DENY = Object.freeze([
   'precheckset',
   // Ü8A: proje dosyası paketi çizimi DXF / .vcad olarak içerir (kayıt sayılır); reaktif ceza penceresi proje verisine yazar (project.ext.reactive)
   'projpack', 'reactivepenalty',
+  // Ü5.4 menus.js: dosya çıktıları ve içe aktarma; ajan ve araç paletleri (yukarıdaki komutlarıyla aynı karar)
+  'vcadout', 'vcadin', 'coordin', 'pngout', 'pngview', 'svgout', 'dxfr12out', 'qprint', 'voltagedrop', 'palet:x-agent', 'palet:x-palettes', 'palet:symbols',
   // çekirdek (editor.js)
   'line', 'pline', 'rect', 'circle', 'text', 'cloud', 'note', 'move', 'copy', 'rotate', 'erase', 'arc', 'scale',
   'mirror', 'offset', 'trim', 'extend', 'fillet', 'explode', 'dimlin', 'dimal', 'matchprop', 'array', 'hatch',
@@ -187,9 +201,11 @@ export const REVIEW_DENY = Object.freeze([
   'updatefield', 'fieldtotext', 'fielddisplay', 'fieldeval', 'regen', 'dwgprops', 'field', 'eplanDevSelect',
   'eplanDevSelectCl', 'eplanErcMatrix', 'eplanRevision', 'eplanRevReport',
   // export3d.js
-  'export3d', 'export3dcmd', 'stlout',
+  'export3d', 'export3dcmd', 'stlout', 'objout',
   // faultsim.js
   'faultsim', 'faultscan', 'faultclear',
+  // editcmds.js (Ü3.4)
+  'breakatpoint', 'blend', 'burst',
   // geomtools.js
   'boundary', 'wipeout', 'matchpropset',
   // gldf.js
@@ -316,7 +332,8 @@ export const REVIEW_DENY = Object.freeze([
   // vfdload.js
   'vfdload', 'vfdloadcsv',
   // cmdwrap.js (Ü1.3): katman komut satırı, birimler, dosya yazma/kapatma, blok merkezi (ekleme), UNDEFINE/REDEFINE/REINIT
-  'layercl', 'units', 'unitscl', 'filenew', 'qsave', 'saveas', 'fileclose', 'closeall', 'closeallother', 'saveall', 'adcenter', 'undefine', 'redefine', 'reinit',
+  'saveascl', 'saveall', 'export', // Ü2.5 filecmds.js: dosya yazar
+  'layercl', 'units', 'unitscl', 'filenew', 'qsave', 'saveas', 'fileclose', 'closeall', 'closeallother', 'adcenter', 'undefine', 'redefine', 'reinit',
   // Ü4.6 publish.js: yayın listesini projeye yazar, dosya kaydeder (plot ile aynı sınıf)
   'publish',
   // Ü6 hesap-yetki (src/ext/license.js): hesap sunucusuna ağ isteği gönderir (giriş, ekip daveti) ya da ayar yazar
@@ -327,6 +344,8 @@ export const REVIEW_DENY = Object.freeze([
   'laymcur', 'layiso', 'layuniso', 'layoff', 'layfrz', 'laylck', 'layulk', 'layon', 'laythw', 'laymch', 'laycur', 'laydel', 'layisopick', 'laycurpick',
   'laywalk', 'laywalkpick',
   // xref.js
+  // Ü5.3: Bloklar paleti (yerleştirme), araç paletinden tarama
+  'blockspalette', 'palhatch',
   'xrefpalette', 'xrefreload', 'xrefunload', 'xrefdetach', 'xrefbind', 'xrefcmd', 'xclip',
   // plotstyles.js (Ü4.4: çizimin etkin çizim stili tablosu ve katman stilleri belge ayarıdır)
   'plotStylesManager',
@@ -525,12 +544,14 @@ export function restoreLayers(layers, snap) {
  * arama kutusu, "Tümünü aç", "İzole et" (yalnız görünürlük) ve etkileşimsiz alan. Engellenen: kilit, renk, çift
  * tıkla katman ayarları (ad, renk, çizgi tipi, kalınlık, saydamlık), "+ Yeni", eklenti panelleri (katman durumu
  * uygula, filtre yöneticisi…) ve sınıflanmamış her denetim.
- * @param {{role: 'eye'|'name'|'search'|'showAll'|'isolate'|'none'|'other', type: string}} o
+ * Rol satırdaki / düğmedeki data-lprole özniteliğinden okunur (src/ext/layerpalette.js); 'select': satır seçimi ve
+ * geçerli katman yapma (çift tık), sıralama, süzgeç seçimi.
+ * @param {{role: 'select'|'eye'|'name'|'search'|'showAll'|'isolate'|'none'|'other', type: string}} o
  * @returns {boolean}
  */
 export function layerPanelDecision({ role = 'other', type = 'click' } = {}) {
   if (role === 'none') return true;
-  if (role === 'search') return true;
+  if (role === 'search' || role === 'select') return true;
   if (role === 'eye' || role === 'showAll' || role === 'isolate') return type !== 'dblclick';
   if (role === 'name') return type !== 'dblclick';
   return false;

@@ -7,7 +7,8 @@
 // Komutlar: DWGSAVEBACK / DWGYERINDE / DWGGERIKAYDET · Dışa aktar menüsü · Sistem değişkeni DWGINPLACE (1 açık, 0 kapalı).
 // Ctrl+S bağlantısı: ext-api registerSaveHandler; main.js'te runSaveHandlers çağrısı (docs/features/dwg-yerinde.md §Bağlantı).
 // AutoCAD / ODA ile açma doğrulaması henüz SAHİP tarafından yapılmadı (docs/arastirma/2026-12-21-dwg-poc.md §7).
-import { registerCommand, registerAction, registerExportItem, registerSysvar, getSysvar, registerLoadHook, registerSaveHandler, registerSavePathHook, getHost, extData, holdTabs } from '../ext-api.js';
+import { registerCommand, registerAction, registerExportItem, registerSysvar, getSysvar, registerLoadHook, registerSaveHandler, registerSavePathHook, getHost, extData, registry, holdTabs } from '../ext-api.js';
+import { abortable } from '../ui/dialogs.js';
 import { snapshotDoc, planInplace, bindFresh } from '../dwg/inplace/plan.js';
 import { inplaceSupport } from '../dwg/inplace/source.js';
 import { trInplaceMsg } from '../dwg/inplace/messages.js';
@@ -97,7 +98,7 @@ export function inplaceState(doc) {
 /** Yedek yazıcıya düşmeden önce bildirim: 'dwg' (R2000 yedek yazıcı) | 'dxf' | 'inplace' (yalnız inplaceLabel verilirse) | null (vazgeç) */
 async function fallbackNotice(H, title, lines, { allowDxf = false, inplaceLabel = null } = {}) {
   const { h } = H;
-  return H.openDlg((f, resolve, close) => {
+  return abortable(H.openDlg)((f, resolve, close) => {
     f.append(h('h2', {}, title),
       h('div', { style: 'border:1px solid #c98a00;background:rgba(201,138,0,.12);padding:8px 10px;border-radius:6px;margin:6px 0 10px;font-size:13px;line-height:1.4' },
         h('ul', { style: 'margin:0 0 0 18px;padding:0' }, ...lines.map((x) => h('li', {}, x)))),
@@ -113,7 +114,7 @@ async function fallbackNotice(H, title, lines, { allowDxf = false, inplaceLabel 
 /** Diskteki DWG, açıldığından / son kaydından beri değişmiş: 'saveAs' (başka dosyaya yaz) | null (vazgeç). Üzerine yazma sunulmaz. */
 async function conflictNotice(H, path) {
   const { h } = H;
-  return H.openDlg((f, resolve, close) => {
+  return abortable(H.openDlg)((f, resolve, close) => {
     f.append(h('h2', {}, t('DWG dosyası diskte değişmiş')),
       h('p', {}, t('{name} siz açtıktan ya da son kaydettikten sonra başka bir kullanıcı ya da program tarafından değiştirilmiş. Üzerine yazılmadı: yazılsaydı o değişiklikler kaybolurdu.', { name: baseName(path) })),
       h('p', { class: 'muted' }, t('Çiziminizi farklı bir adla kaydedip iki dosyayı karşılaştırabilirsiniz.')),
@@ -152,7 +153,11 @@ async function runSaveBack(opts) {
   const H = getHost(); if (!H) return true;
   if (saving) { H.toast(t('Önceki DWG kaydı sürüyor; bitince yeniden kaydedin'), true); return true; }
   saving = true;
-  try { return await saveBack(H, opts); } catch (err) {
+  try {
+    const r = await saveBack(H, opts);
+    if (r === true && modelDoc(H) && !modelDoc(H).dirty) registry.fileTabs?.saved?.(); // sekme: kurtarma kaydı silinir
+    return r;
+  } catch (err) {
     console.error(err); H.toast(t('DWG kaydedilemedi: {msg}', { msg: err?.message || err }), true); return true;
   } finally { saving = false; }
 }
@@ -241,6 +246,9 @@ registerSaveHandler(async ({ saveAs = false, format } = {}) => {
 
 // DXF kaydı belgeyi yeniden DXF dosyasına taşır (kilit / izleme app.savePath'e döner)
 registerSavePathHook(() => { const app = getHost()?.app; if (app) app.dwgSaved = null; return false; });
+
+// Ü2.5: Farklı kaydet biçim listesi (src/savedrawing.js) bu modülü içe aktarmaz; görüntüleyicide modül yoktur
+registry.dwgSaveBack = { state: inplaceState, save: saveBackDwg };
 
 registerCommand(['DWGSAVEBACK', 'DWGYERINDE', 'DWGYERİNDE', 'DWGGERIKAYDET', 'DWGGERİKAYDET'], 'dwgsaveback');
 registerAction('dwgsaveback', () => { saveBackDwg(); });

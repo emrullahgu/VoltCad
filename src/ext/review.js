@@ -191,26 +191,13 @@ function guardLayerRenameHooks() {
 }
 
 /**
- * Katman paneli denetiminin rolü (layerPanelDecision için). Seçiciler main.js renderLayers yapısına dayanır:
- * #tab-layers > .layer-tools (1: arama + "+ Yeni", 2: Tümünü aç + İzole et), eklenti panelleri, liste (.layer satırı:
- * göz .lbtn, kilit .lbtn, renk .swatch, ad .name).
+ * Katman paneli denetiminin rolü (layerPanelDecision için): palet her denetimi data-lprole ile işaretler
+ * (src/ext/layerpalette.js). İşaretsiz etkileşimli öğe 'other' (yasak), etkileşimsiz alan 'none'.
  */
 function layerPanelRole(target) {
-  const el = target?.closest?.('button, input, select, textarea, option, optgroup, label, .name, [contenteditable]');
+  const el = target?.closest?.('[data-lprole], button, input, select, textarea, option, optgroup, label, [contenteditable]');
   if (!el) return 'none';
-  const row = el.closest('.layer');
-  if (row) {
-    if (el.matches('.name')) return 'name';
-    if (el.matches('button.lbtn') && row.querySelector('button.lbtn') === el) return 'eye';
-    return 'other';
-  }
-  const tools = el.closest('#tab-layers > .layer-tools');
-  if (tools) {
-    const idx = [...tools.parentElement.children].filter((c) => c.matches('.layer-tools')).indexOf(tools);
-    if (idx === 0 && el.matches('input:not([type]), input[type="text"], input[type="search"]')) return 'search';
-    if (idx === 1 && el.matches('button')) return [...tools.querySelectorAll('button')].indexOf(el) === 0 ? 'showAll' : 'isolate';
-  }
-  return 'other';
+  return el.getAttribute('data-lprole') || el.closest('label[data-lprole], select[data-lprole]')?.getAttribute('data-lprole') || 'other';
 }
 
 const LAYER_EVENTS = ['click', 'dblclick', 'input', 'change', 'mousedown', 'pointerdown', 'keydown'];
@@ -249,7 +236,7 @@ function isSaveShortcut(e) {
 }
 function saveControlLabels() {
   return new Set([
-    t('DXF olarak kaydet (Ctrl+S)'), t('DXF 2004 olarak kaydet…'), t('VoltCAD projesi (.vcad) — kayıpsız…'),
+    t('Farklı kaydet (biçim seç)…'), t('DXF 2004 olarak kaydet…'), t('VoltCAD projesi (.vcad) — kayıpsız…'),
     t('DXF R12 (eski yazılımlar için)…'), t('Ölçekli PDF / yazdır…'), t('Tüm paftalar → çok sayfalı PDF'),
   ]);
 }
@@ -266,7 +253,7 @@ function onSaveClick(e) {
   if (!b || !b.closest('#fileGroup')) return;
   const labels = saveControlLabels();
   const text = b.querySelector(':scope > span')?.textContent ?? '';
-  if (!labels.has(b.title) && !labels.has(text)) return;
+  if (b.dataset?.save !== '1' && !labels.has(b.title) && !labels.has(text)) return; // data-save: Kaydet düğmesi (ipucu hedefe göre değişir)
   e.preventDefault();
   e.stopImmediatePropagation();
   readOnlyNotice(saveNotice());
@@ -299,8 +286,7 @@ body.review-mode .rv-bar { display: flex; flex-wrap: nowrap; gap: 6px; align-ite
 body.review-mode #toolbar .rv-hide { display: none !important; }
 body.review-locked .rv-bar .rv-exit, body.review-locked .rv-bar .rv-badge { display: none; }
 body.review-mode .layout-tabs > .ltab:last-child { display: none; }
-body.review-mode #tab-layers .layer .lbtn ~ .lbtn, body.review-mode #tab-layers .layer .swatch,
-body.review-mode #tab-layers > .layer-tools:first-child > button, body.review-mode #tab-layers > div:not(.layer-tools) select {
+body.review-mode #tab-layers [data-lprole="edit"], body.review-mode #tab-layers .lp-ext select {
   opacity: .35; pointer-events: none; }
 `;
 
@@ -403,6 +389,7 @@ registerInit((H) => {
   guardAppFn(H?.app, 'layoutNew', Promise.resolve(null));
   // LISP / betik QSAVE (app.save): kaydetme kapalı
   guardAppFn(H?.app, 'save', Promise.resolve(false), saveNotice);
+  guardAppFn(H?.app, 'saveAsScript', Promise.resolve(false), saveNotice); // Ü2.5: betikten SAVEAS
   const ed = H?.editor;
   if (ed && !ed.__reviewWrapped) {
     const prev = ed.run.bind(ed);

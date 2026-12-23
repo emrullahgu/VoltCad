@@ -1,0 +1,76 @@
+{
+  "Uzunluğu değiştir": "Изменить длину",
+  "Yarıçapı belirtin": "Укажите радиус",
+  "Uydurma noktası ekle": "Добавить определяющую точку",
+  "Yeni uydurma noktasını belirtin": "Укажите новую определяющую точку",
+  "Uydurma noktasını sil": "Удалить определяющую точку",
+  "Denetim noktalarını göster": "Показать управляющие вершины",
+  "Uydurma noktalarını göster": "Показать определяющие точки",
+  "Nesne kilitli katmanda: tutamaçla değiştirilemez": "Объект на заблокированном слое: его нельзя изменить с помощью ручек",
+  "Köşeyi böl (biçim korunur)": "Уточнить вершины (форма сохраняется)",
+  "En az 2 uydurma noktası kalmalı": "Должно остаться не менее 2 определяющих точек",
+  "Bu derece için denetim noktası sayısı en azda": "Число управляющих вершин уже минимально для этого порядка",
+  "Tutamaçlar: 0 gizli, 1 açık, 2 açık ve polyline parçalarının ortasında da": "Ручки: 0 — скрыты, 1 — показаны, 2 — показаны, включая середины сегментов полилиний",
+  "Tutamaç kutusunun boyu (piksel, merkezden kenara)": "Размер ручки (пиксели, от центра до края)",
+  "Seçilmemiş tutamacın rengi (ACI)": "Цвет невыбранной ручки (ACI)",
+  "Sıcak (seçili) tutamacın rengi (ACI)": "Цвет выбранной («горячей») ручки (ACI)",
+  "İmleç altındaki tutamacın rengi (ACI)": "Цвет ручки под курсором (ACI)",
+  "Tutamaç çerçevesinin rengi (ACI)": "Цвет контура ручки (ACI)",
+  "Seçimde bundan çok nesne varsa tutamaç gösterilmez (0: sınır yok)": "Ручки не показываются, если выбрано больше объектов, чем задано (0: без ограничения)",
+  "Çok işlevli tutamaç (bit maskesi): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "Многофункциональные ручки (битовая маска): 1 — смена параметра с Ctrl, 2 — меню при наведении",
+  "Tutamaç: esnet": "Ручка: растянуть",
+  "Tutamaç seçeneği uygulanamadı": "Не удалось применить параметр ручки",
+  "Esnetme noktasını belirtin": "Укажите точку растягивания",
+  "Taşıma noktasını belirtin": "Укажите точку переноса",
+  "Tutamaç: taşı": "Ручка: перенести",
+  "Tutamaç: döndür": "Ручка: повернуть",
+  "Tutamaç: ölçekle": "Ручка: масштаб",
+  "Tutamaç: aynala": "Ручка: зеркало",
+  "** {mode} (çoklu) **": "** {mode} (несколько) **",
+  "{n}. kopya oluşturuldu — Enter: bitir": {
+    "one": "Создана копия {n} — Enter: завершить",
+    "few": "Создана копия {n} — Enter: завершить",
+    "many": "Создана копия {n} — Enter: завершить",
+    "other": "Создана копия {n} — Enter: завершить"
+  },
+  "{label} (kopya)": "{label} (копия)",
+  "Bu tutamaç işleminde geri alınacak adım yok": "В этой операции с ручками нечего отменять",
+  "Referans açısını belirtin": "Укажите опорный угол",
+  "Uygulamak için tıklayın": "Щёлкните, чтобы применить",
+  "{n} kopya oluşturuldu": {
+    "one": "Создана {n} копия",
+    "few": "Созданы {n} копии",
+    "many": "Создано {n} копий",
+    "other": "Создано {n} копии"
+  },
+  "{n} nesne esnetildi — geri almak için Ctrl+Z": {
+    "one": "Растянут {n} объект — Ctrl+Z для отмены",
+    "few": "Растянуты {n} объекта — Ctrl+Z для отмены",
+    "many": "Растянуто {n} объектов — Ctrl+Z для отмены",
+    "other": "Растянуто {n} объекта — Ctrl+Z для отмены"
+  },
+  "{n} nesne taşındı — geri almak için Ctrl+Z": {
+    "one": "Перенесён {n} объект — Ctrl+Z для отмены",
+    "few": "Перенесены {n} объекта — Ctrl+Z для отмены",
+    "many": "Перенесено {n} объектов — Ctrl+Z для отмены",
+    "other": "Перенесено {n} объекта — Ctrl+Z для отмены"
+  },
+  "{n} nesne döndürüldü — geri almak için Ctrl+Z": {
+    "one": "Повёрнут {n} объект — Ctrl+Z для отмены",
+    "few": "Повёрнуты {n} объекта — Ctrl+Z для отмены",
+    "many": "Повёрнуто {n} объектов — Ctrl+Z для отмены",
+    "other": "Повёрнуто {n} объекта — Ctrl+Z для отмены"
+  },
+  "{n} nesne ölçeklendi — geri almak için Ctrl+Z": {
+    "one": "Масштабирован {n} объект — Ctrl+Z для отмены",
+    "few": "Масштабированы {n} объекта — Ctrl+Z для отмены",
+    "many": "Масштабировано {n} объектов — Ctrl+Z для отмены",
+    "other": "Масштабировано {n} объекта — Ctrl+Z для отмены"
+  },
+  "{n} nesne aynalandı — geri almak için Ctrl+Z": {
+    "one": "Отражён {n} объект — Ctrl+Z для отмены",
+    "few": "Отражены {n} объекта — Ctrl+Z для отмены",
+    "many": "Отражено {n} объектов — Ctrl+Z для отмены",
+    "other": "Отражено {n} объекта — Ctrl+Z для отмены"
+  }
+}

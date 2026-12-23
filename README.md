@@ -93,6 +93,8 @@ Aşağıdaki modüller `src/ext/*.js` eklentileri olarak otomatik yüklenir (kay
 | Tuvalde sağ tık menüleri (AutoCAD SHORTCUTMENU), durum çubuğu ve özelleştirmesi | sağ tık, `OPTIONS` / `OP`, durum çubuğunda ☰ | [context-menus](docs/features/context-menus.md) |
 | Paletleri taşıma, yapıştırma, yüzdürme, sekmeyle yığma, otomatik gizleme; Modüller listesi; temiz ekran | palet başlığını sürükleyin, Ctrl+0/1/2/3/8/9, `MODULLER`, `PALETDUZENI` | [dock](docs/features/dock.md) |
 | Adlandırılmış çalışma alanları (palet düzeni ve durum çubuğu), varsayılana dönüş, profil dosyası | durum çubuğunda dişli, `WORKSPACE`, `WSSAVE`, `WSCURRENT`, `WSRESET` | [workspaces](docs/features/workspaces.md) |
+| Seçenekler penceresi: imleç ve seçim kutusu boyu, renkler, seçim, tutamaç, çizim yardımı, profiller | `OPTIONS` / `OP`, `CURSORSIZE`, `PICKBOX` | [options](docs/features/options.md) |
+| Klavye, fare, çift tık, sağ tık menüsü ve araç çubuğu özelleştirme; güvenli içe aktarma | `CUI`, `KISAYOL`, `CUIEXPORT`, `CUIIMPORT` | [cui](docs/features/cui.md) |
 | Akıllı ölçü, taban/sürekli ölçü, hızlı ölçü | `DIM`, `DIMBASELINE`, `DIMCONTINUE`, `QDIM` | [smartdim](docs/features/smartdim.md) |
 | Canlı alanlar (tarih, dosya, pafta no, ölçek, proje, nesne özelliği) | `FIELD`, `UPDATEFIELD` | [fields](docs/features/fields.md) |
 | CAD standartları denetimi | `STANDARDS`, `CHECKSTANDARDS`, `LAYTRANS` | [standards](docs/features/standards.md) |

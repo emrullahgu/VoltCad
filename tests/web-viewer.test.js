@@ -343,7 +343,8 @@ test('kilitli görüntüleyici: belge hiç kirlenmez (otomatik kurtarma, kapatma
   assert.match(main, /if \(!doc\.dirty \|\| [^\n]*\) return;\n\s*try \{ await IDB\.put\('recovery'/);
   assert.match(main, /'beforeunload', \(e\) => \{ if \(anyDirty\(\)/); // Ü5.9: sekme yoksa (görüntüleyici) doğrudan doc.dirty
   assert.match(main, /function anyDirty\(\) \{ return EXT\.fileTabs \? EXT\.fileTabs\.anyDirty\(\) : !!doc\.dirty; \}/);
-  assert.match(main, /async function confirmDiscard\(\) \{\n\s*if \(!doc\.dirty\) return true;/);
+  assert.match(main, /const confirmDiscard = [^\n]*saver\.confirmUnsaved\(/);
+  assert.match(rd('src/savedrawing.js'), /async function confirmUnsaved\([^\n]*\{\n\s*if \(!D\(\)\.dirty\) return true;/);
   assert.match(rd('src/viewer/app.js'), /body\.voltcad-viewer #stAnno/);
   // durum çubuğu düğmeleri #toggleGroup dışına taşır (src/ext/statusbar.js): gizleme kapsayıcıya bağlı olmamalı
   for (const k of ['snap', 'polar', 'otrack', 'dyn', 'ortho']) assert.ok(rd('src/viewer/app.js').includes(`body.voltcad-viewer [data-toggle="${k}"]`), k);

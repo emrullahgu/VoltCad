@@ -49,7 +49,7 @@ export function extData(key, init = {}) {
 // Ek kayıt türü (.vcad v2 / kalıcı UID):
 //   registerXdataField({key, label?, inBlocks?, get(e, doc), set(e, value, doc)})
 //     DXF 2004'te nesnenin VOLTCAD XDATA'sına ek dizgi alanı (get boş dönerse yazılmaz); yüklemede set ile geri yüklenir
-//     (model/pafta nesneleri). inBlocks: blok tanımındaki nesnelere de yazılır (geri okuması eklentinin işidir).
+//     (model/pafta nesneleri). inBlocks: blok tanımındaki nesnelere de yazılır (geri okuması eklentinin işidir). geometry: set çizimi değiştirir → nesne yeniden kurulur.
 registry.xdataFields = [];
 export function registerXdataField(f) { registry.xdataFields.push(f); }
 
@@ -926,6 +926,7 @@ export function registerPropsPalette(fn) { registry.propsPalette = fn; }
 //   tabsHeld()                {soft, hard} süren iş sayıları
 registry.docStates = [];
 registry.fileTabs = null; // src/ext/filetabs.js kurar; yoksa (web görüntüleyici) tek belge kipi
+registry.saveAllDrawings = null; // SAVEALL'un bütün sekmeler uygulaması (filetabs.js kurar, filecmds.js çağırır)
 export function onActiveDoc(fn, h = host) {
   if (typeof h?.onActiveDoc === 'function') return h.onActiveDoc(fn);
   return h?.modelDoc?.on?.((kind) => fn(kind, undefined, h.modelDoc)) || (() => {});
@@ -950,3 +951,12 @@ export function tabsHeld() {
   for (const h of holds) { if (h.hard) hard++; else if (Date.now() - h.t < SOFT_HOLD_MS) soft++; else holds.delete(h); }
   return { soft, hard };
 }
+// --- Ürünleşme Ü5.3: Katman Özellikleri Yöneticisi ---
+//   registerLayersPalette({render: (box) => void, counts: () => void})   src/ext/layerpalette.js; main.js renderLayers yalnız çağırır
+registry.layersPalette = registry.layersPalette || null;
+export function registerLayersPalette(p) { registry.layersPalette = p; }
+//   registerXrefSource({key, rows: (doc) => satır[]})   Dış referanslar paletine başka referans türleri ekler
+//     (görüntü, PDF, nokta bulutu…). satır: {id, name, status, type, count?, bad?: bool, title?, details: [[etiket, değer]],
+//     actions: [{label, title?, danger?, run}], select?: () => void (çift tık)}. id kaynağı içinde tekildir.
+registry.xrefSources = registry.xrefSources || [];
+export function registerXrefSource(s) { registry.xrefSources.push(s); registry.xrefPalette?.(); return () => { const i = registry.xrefSources.indexOf(s); if (i >= 0) registry.xrefSources.splice(i, 1); }; }

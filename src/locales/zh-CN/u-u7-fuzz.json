@@ -1,0 +1,20 @@
+{
+  "ifade çok derin iç içe (en çok {n} düzey)": "表达式嵌套过深（最多 {n} 层）",
+  "DWG nesne haritası tutarsız (çakışan nesne kayıtları)": "DWG 对象映射表不一致（对象记录重叠）",
+  "R2004 sıkıştırılmış veri bozuk (boy sınırı aşıldı)": "R2004 压缩数据已损坏（超出大小限制）",
+  "R2004 bölüm haritası bozuk": "R2004 段映射表已损坏",
+  "Dosya bozuk olabilir: okuma çok uzun sürdüğü için durduruldu": "文件可能已损坏：因读取时间过长而停止",
+  "XLSX çok büyük ya da bozuk: sayfa hücre sınırı aşıldı": "XLSX 过大或已损坏：超出工作表单元格限制",
+  "XML: geçersiz etiket <{tag}>": "XML：无效的标签 <{tag}>",
+  "Dosya bozuk: {n} nesne okunamadı ve atlandı. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.": {
+    "other": "文件已损坏：{n} 个对象无法读取，已跳过。请以其他名称保存，不要覆盖原始文件。"
+  },
+  "Dosya eksik okundu": "文件读取不完整",
+  "Dosya bozuk: {n} nesnenin geometrisi eksik ya da boş okundu. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.": {
+    "other": "文件已损坏：{n} 个对象的几何图形读取不完整或为空。请以其他名称保存，不要覆盖原始文件。"
+  },
+  "Dosya bozuk ya da aşırı karmaşık: {v} elemanın geometrisi kısaltıldı": {
+    "other": "文件已损坏或过于复杂：{v} 个图元的几何图形已被截短"
+  },
+  "desen eşlemesi çok uzun sürdü — belirtim değerlendirilemedi": "模式匹配耗时过长 — 未评估该规范"
+}

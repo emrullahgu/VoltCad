@@ -1,0 +1,33 @@
+{
+  "Seçimden çıkarılacak nesneleri seçin": "حدِّد الكائنات المراد إزالتها من التحديد",
+  "{n} bulundu, {rem} çıkarıldı, toplam {total}": "عُثر على {n}، أُزيل {rem}، الإجمالي {total}",
+  "{n} bulundu, {groups} grup, toplam {total}": "عُثر على {n}، {groups} مجموعة، الإجمالي {total}",
+  "{n} bulundu ({dup} yinelenen), toplam {total}": "عُثر على {n} ({dup} مكرر)، الإجمالي {total}",
+  "{n} bulundu": "عُثر على {n}",
+  "{n} bulundu, toplam {total}": "عُثر على {n}، الإجمالي {total}",
+  "Grup adını girin": "أدخل اسم المجموعة",
+  "İlk çokgen noktasını belirtin": "حدِّد النقطة الأولى للمضلع",
+  "Çizginin bitiş noktasını belirtin": "حدِّد نقطة نهاية الخط",
+  "Grup adı gerekli.": "اسم المجموعة مطلوب.",
+  "Geçersiz nokta: çokgen kenarları kesişemez.": "نقطة غير صالحة: لا يمكن أن تتقاطع أضلاع المضلع.",
+  "{n} nokta seçildi, {found} nesne bulundu": "حُدِّدت {n} نقطة، وعُثر على {found} كائن",
+  "*Geçersiz seçim* Bir nokta ya da şunlardan biri gerekli: {list}": "*تحديد غير صالح* مطلوب نقطة أو أحد الخيارات: {list}",
+  "Grup bulunamadı: {name}": "لم يُعثر على المجموعة: {name}",
+  "Çizimde seçilebilecek nesne yok.": "لا توجد كائنات قابلة للتحديد في الرسم.",
+  "Önceki seçim kümesi yok.": "لا توجد مجموعة تحديد سابقة.",
+  "Geri alınacak seçim yok.": "لا يوجد تحديد للتراجع عنه.",
+  "Alt nesne (yüz, kenar, köşe) seçimi henüz yok; nesneler bütün olarak seçilir.": "تحديد الكائنات الفرعية (وجه، حافة، رأس) غير متاح بعد؛ تُحدَّد الكائنات كاملة.",
+  "Pencere kementi — türü değiştirmek için Boşluk’a basın": "أنشوطة نافذة — اضغط مفتاح المسافة لتبديل النوع",
+  "Kesişen kement — türü değiştirmek için Boşluk’a basın": "أنشوطة متقاطعة — اضغط مفتاح المسافة لتبديل النوع",
+  "Çit kementi — türü değiştirmek için Boşluk’a basın": "أنشوطة سياج — اضغط مفتاح المسافة لتبديل النوع",
+  "UZAT-TAŞI": "STRETCH",
+  "Esnetilecek nesneleri kesişen pencere (sağdan sola) ya da kesişen çokgenle seçin.": "حدِّد الكائنات المراد مطّها بنافذة متقاطعة (من اليمين إلى اليسار) أو بمضلع متقاطع.",
+  "{n} kesişen pencere": {
+    "zero": "{n} نافذة متقاطعة",
+    "one": "نافذة متقاطعة واحدة ({n})",
+    "two": "نافذتان متقاطعتان ({n})",
+    "few": "{n} نوافذ متقاطعة",
+    "many": "{n} نافذةً متقاطعة",
+    "other": "{n} نافذة متقاطعة"
+  }
+}

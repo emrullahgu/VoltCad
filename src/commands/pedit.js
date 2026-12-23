@@ -9,6 +9,7 @@ import { KW } from './kw.js';
 import { gv } from '../cmdvars.js';
 import { linePath, newId } from '../editor.js';
 import { joinEntities } from '../modify.js';
+import { joinFuzz } from '../joincurves.js'; // Ü3.4
 import { reverseEntity } from '../modify2.js';
 import { ang, dist, decurvePoly, fitCurvePoly, splinePoly, toPolyline } from '../cmdgeom.js';
 import { msg, clearSel, showSel, distOpts, nonNeg, markOp, undoLast, pickType, askObjects, ucsA, D2R } from './util.js';
@@ -20,11 +21,11 @@ const CONV = ['LINE', 'ARC', 'SPLINE'];
 export function peditTool(ed) {
   const title = 'PEDIT';
   const hist = [];
-  let tl, ids = [];
+  let tl, ids = [], multi = false;
   const E = (id) => ed.doc.items.get(id)?.e;
   const ask = (text, opts) => prompt(ed, tl, text, { title, ...opts });
   const finish = () => { clearSel(ed); ed.finishTool(); };
-  function commit(label, changes) { if (!changes.length) { msg(ed, t('Değişiklik yok')); return false; } ed.doc.commit(label, changes); hist.push(markOp(ed.doc)); return true; }
+  function commit(label, changes) { if (!changes.length) { msg(ed, t('Değişiklik yok')); return false; } for (const c of changes) if (c.before?.handle != null && c.after && c.after.handle == null) c.after.handle = c.before.handle; ed.doc.commit(label, changes); hist.push({ ...markOp(ed.doc), sel: ids.slice() }); return true; }
   /** Seçili polyline'ların her birine fn(e) → yeni varlık | null */
   function each(label, fn) {
     const ch = [];
@@ -32,7 +33,7 @@ export function peditTool(ed) {
     commit(label, ch); options();
   }
 
-  const select = () => ask(t('Polyline seçin'), {
+  const select = () => { multi = false; ask(t('Polyline seçin'), {
     inputKind: 'pick',
     keywords: [KW.multiple], onEnter: finish,
     onPoint: (p) => {
@@ -40,35 +41,38 @@ export function peditTool(ed) {
       if (id == null) { msg(ed, t('Polyline, çizgi, yay ya da spline seçin')); return; }
       convert([id]);
     },
-    onKeyword: () => askObjects(ed, tl, { title, filter: (it) => [...POLY, ...CONV].includes(it.e.type), onDone: (list) => { if (list.length) convert(list); else finish(); } }),
-  });
+    onKeyword: () => askObjects(ed, tl, { title, filter: (it) => [...POLY, ...CONV].includes(it.e.type), onDone: (list) => { if (list.length) { multi = true; convert(list); } else finish(); } }),
+  }); };
   /** Polyline olmayanlar: "… polyline'a dönüştürülsün mü? <E>" (PEDITACCEPT 1: sorulmaz) */
   function convert(list) {
     const non = list.filter((id) => !POLY.includes(E(id).type));
-    const go = (yes) => {
-      if (yes && non.length) commit(t('Polyline\'a dönüştür'), non.map((id) => ({ id, before: clone(E(id)), after: toPolyline(E(id)) })));
+    const go = (yes, prec) => {
+      if (yes && prec == null && non.some((id) => E(id).type === 'SPLINE')) { precision((v) => go(true, v)); return; }
+      if (yes && non.length) commit(t('Polyline\'a dönüştür'), non.map((id) => ({ id, before: clone(E(id)), after: toPolyline(E(id), prec) })).filter((c) => c.after));
       ids = list.filter((id) => POLY.includes(E(id).type));
       if (!ids.length) { select(); return; }
       showSel(ed, ids); options();
     };
     if (!non.length || gv(ed, 'PEDITACCEPT') === 1) { go(true); return; }
-    msg(ed, t('Seçilen nesne polyline değil'));
-    ask(t('Polyline\'a dönüştürülsün mü?'), { inputKind: 'keyword', keywords: [KW.yes, KW.no], default: 'yes', onKeyword: (k) => go(k === 'yes') });
+    if (!multi) msg(ed, t('Seçilen nesne polyline değil'));
+    ask(multi ? t('Çizgi, yay ve spline\'lar polyline\'a dönüştürülsün mü?') : t('Polyline\'a dönüştürülsün mü?'), { inputKind: 'keyword', keywords: [KW.yes, KW.no], default: 'yes', onKeyword: (k) => go(k === 'yes') });
   }
+  /** Spline → polyline duyarlığı (AutoCAD: 0–99 <10>); burada: her düğüm aralığı duyarlık + 1 doğru parçası */
+  const precision = (done) => ask(t('Duyarlığı girin'), { inputKind: 'int', default: 10, onValue: (v) => { if (!(v >= 0 && v <= 99)) { msg(ed, t('Duyarlık 0 ile 99 arasında olmalı'), true); return true; } done(v); return true; } });
   function options() {
-    ids = ids.filter((id) => E(id));
-    if (!ids.length) { finish(); return; }
+    ids = ids.filter((id) => POLY.includes(E(id)?.type));
+    if (!ids.length) { clearSel(ed); select(); return; } // dönüştürme geri alındı
     tl.edit = null;
     const closed = (E(ids[0]).flag & 1) === 1;
     ask(t('Bir seçenek girin'), {
       or: false, onEnter: finish, inputKind: 'keyword', onKeyword: option,
-      keywords: [closed ? KW.open : KW.close, KW.join, KW.plWidth, KW.editVertex, KW.peFit, KW.spline, KW.decurve, KW.ltypeGen, KW.reverse, KW.undo],
+      keywords: [...(multi ? [KW.close, KW.open] : [closed ? KW.open : KW.close]), KW.join, KW.plWidth, ...(multi ? [] : [KW.editVertex]), KW.peFit, KW.spline, KW.decurve, KW.ltypeGen, KW.reverse, KW.undo],
     });
   }
   function option(id) {
     if (id === 'close') each(t('PEDIT Kapat'), (e) => ((e.flag & 1) ? null : { ...clone(e), flag: (e.flag || 0) | 1 }));
     else if (id === 'open') each(t('PEDIT Aç'), (e) => ((e.flag & 1) ? { ...clone(e), flag: e.flag & ~1 } : null));
-    else if (id === 'join') join();
+    else if (id === 'join') { if (multi) joinMulti(); else join(); }
     else if (id === 'width') ask(t('Tüm parçalar için yeni genişliği belirtin'), distOpts(ed, tl, { title, onValue: nonNeg(ed, (w) => each(t('PEDIT Genişlik'), (e) => { const x = clone(e); x.constantWidth = w; for (const v of x.vertices) { delete v.startWidth; delete v.endWidth; } return x; })) }));
     else if (id === 'edit') { if (ids.length > 1) { msg(ed, t('Köşe düzenleme tek polyline ile çalışır'), true); options(); return; } tl.edit = { id: ids[0], i: 0, mark: null }; vertex('next'); }
     else if (id === 'fit') each(t('PEDIT Yay uydur'), fitCurvePoly);
@@ -76,7 +80,7 @@ export function peditTool(ed) {
     else if (id === 'decurve') each(t('PEDIT Düzleştir'), decurvePoly);
     else if (id === 'ltype') ask(t('Polyline çizgi tipi üretimini girin'), { or: false, inputKind: 'keyword', keywords: [KW.on, KW.off], default: E(ids[0]).flag & 128 ? 'on' : 'off', onKeyword: (k) => each(t('PEDIT Çizgi tipi üretimi'), (e) => ({ ...clone(e), flag: k === 'on' ? (e.flag || 0) | 128 : e.flag & ~128 })) });
     else if (id === 'reverse') each(t('PEDIT Ters çevir'), reverseEntity);
-    else if (id === 'undo') { undoLast(ed, hist, t('Geri al')); options(); }
+    else if (id === 'undo') { const h = hist.at(-1); if (undoLast(ed, hist, t('Geri al'))) { if (h.sel.length) ids = h.sel; showSel(ed, ids.filter((x) => E(x))); } options(); } // Birleştir geri alınınca silinen polyline'lar da kümeye döner
   }
   function join() {
     const pid = ids[0];
@@ -90,6 +94,26 @@ export function peditTool(ed) {
       msg(ed, tn('{n} nesne polyline\'a eklendi', r.joined - 1));
       options();
     } });
+  }
+
+  /** Çoklu Birleştir: "Birleştirme türü = Uzat", "Tolerans mesafesini girin veya [birleştirme Türü] <0>:" (AutoCAD fuzz, Jointype) */
+  function joinMulti() {
+    const st = (ed.app.peditJoin ||= { type: 'extend', fuzz: 0 }), name = { extend: t('Uzat'), add: t('Ekle'), both: t('İkisi') };
+    msg(ed, t('Birleştirme türü = {v}', { v: name[st.type] }));
+    ask(t('Tolerans mesafesini girin'), {
+      ...distOpts(ed, tl, { title, default: st.fuzz, onValue: nonNeg(ed, (v) => { st.fuzz = v; doJoin(st); }) }), keywords: [KW.joinType],
+      onKeyword: () => ask(t('Köşe birleştirme türünü girin'), { or: false, inputKind: 'keyword', keywords: [KW.jtExtend, KW.jtAdd, KW.jtBoth], default: st.type, onKeyword: (k) => { st.type = k; joinMulti(); } }),
+    });
+  }
+  function doJoin({ fuzz, type }) {
+    const list = ids.filter((id) => E(id)), { groups } = joinFuzz(list.map(E), fuzz, type, Math.max(1e-9, ed.tol(1) * 1e-3));
+    if (!groups.length) { msg(ed, t('Bu toleransla birleşen polyline yok'), true); options(); return; }
+    const ch = [];
+    for (const g of groups) { const keep = Math.min(...g.used); for (const k of g.used) ch.push({ id: list[k], before: clone(E(list[k])), after: k === keep ? g.entity : null }); }
+    const n = groups.reduce((s, g) => s + g.used.length, 0);
+    commit(t('PEDIT birleştir'), ch);
+    msg(ed, tn('{n} polyline birleştirildi → {k} polyline', n, { k: groups.length }));
+    showSel(ed, ids.filter((id) => E(id))); options();
   }
 
   // ---------------------------------------------------------------- köşe düzenleme
@@ -106,6 +130,7 @@ export function peditTool(ed) {
   /** def: Enter'ın yineleyeceği Sonraki/Önceki (AutoCAD <N>/<P>) */
   function vertex(def) {
     ask(t('Köşe düzenleme seçeneğini girin'), { or: false, inputKind: 'keyword', keywords: VK, default: def, onKeyword: (id) => {
+      if (!E(tl.edit.id)) { options(); return; } // nesne bu arada silindi (ortak çalışma)
       const i = tl.edit.i, v = verts(), cur = v[i], again = () => vertex(def);
       const at = [cur.x, cur.y];
       if (id === 'next') { step(1); vertex('next'); } else if (id === 'previous') { step(-1); vertex('previous'); }
@@ -125,6 +150,7 @@ export function peditTool(ed) {
   /** Kopar ve Düzleştir: [Next/Previous/Go/eXit] <N> */
   function span(kind, def, back) {
     ask(t('Bir seçenek girin'), { or: false, inputKind: 'keyword', keywords: [KW.next, KW.previous, KW.go, KW.aExit], default: def, onKeyword: (id) => {
+      if (!E(tl.edit.id)) { options(); return; }
       if (id === 'next') { step(1); span(kind, 'next', back); return; }
       if (id === 'previous') { step(-1); span(kind, 'previous', back); return; }
       const [a, b] = [tl.edit.mark, tl.edit.i].sort((x, y) => x - y);
@@ -151,6 +177,7 @@ export function peditTool(ed) {
     start(tt) {
       tl = tt;
       const pre = [...ed.sel].filter((id) => [...POLY, ...CONV].includes(E(id)?.type));
+      multi = pre.length > 1;
       if (pre.length) convert(pre); else select();
     },
     preview(ctx, r, c) {

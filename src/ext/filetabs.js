@@ -3,7 +3,7 @@
 //
 // Komutlar (AutoCAD adı / Türkçe):
 //   FILETAB / FILETABCLOSE (SEKMECUBUGU / SEKMECUBUGUGIZLE)     CLOSEALL (TUMUNUKAPAT)   CLOSEALLOTHER (DIGERLERINIKAPAT)
-//   SAVEALL (TUMUNUKAYDET)   NEXTDRAWING / PREVDRAWING (SONRAKICIZIM / ONCEKICIZIM)       RESTORESESSION (SONOTURUM)
+//   SAVEALL (filecmds.js; registry.saveAllDrawings buradan)   NEXTDRAWING / PREVDRAWING (SONRAKICIZIM / ONCEKICIZIM)       RESTORESESSION (SONOTURUM)
 // Değişkenler: FILETABSTATE (salt okunur, AutoCAD), FILETABPREVIEW (0/1 önizleme), TABRESTORE (0/1 son oturumu kendiliğinden aç)
 import { registry, registerCommand, registerAction, registerMenuItem, registerInit, registerSysvar, getSysvar, getHost, tabsHeld } from '../ext-api.js';
 import { SYSVARS } from '../sysvars.js';
@@ -34,7 +34,6 @@ def(['NEXTDRAWING', 'SONRAKICIZIM', 'SONRAKİÇİZİM'], 'filetabnext', (m) => m
 def(['PREVDRAWING', 'ONCEKICIZIM', 'ÖNCEKİÇİZİM'], 'filetabprev', (m) => m.step(-1));
 def(['CLOSEALL', 'TUMUNUKAPAT', 'TÜMÜNÜKAPAT'], 'closeall', (m) => m.closeMany(m.visible()));
 def(['CLOSEALLOTHER', 'DIGERLERINIKAPAT', 'DİĞERLERİNİKAPAT'], 'closeallother', (m) => m.closeMany(m.visible().filter((x) => x !== m.active)));
-def(['SAVEALL', 'TUMUNUKAYDET', 'TÜMÜNÜKAYDET'], 'saveall', async (m) => { const n = await m.saveAll(); if (n || !m.anyDirty()) toast(n ? tn('{n} çizim kaydedildi', n) : t('Kaydedilmemiş çizim yok')); });
 def(['RESTORESESSION', 'SONOTURUM'], 'restoresession', () => restoreSession(true));
 registerMenuItem({ label: t('Tüm çizimleri kaydet — SAVEALL'), kbd: 'SAVEALL', run: () => getHost().editor.run('SAVEALL') });
 registerMenuItem({ label: t('Diğer çizimleri kapat — CLOSEALLOTHER'), kbd: 'CLOSEALLOTHER', run: () => getHost().editor.run('CLOSEALLOTHER') });
@@ -229,14 +228,8 @@ function onKey(e) {
 
 // ---------------------------------------------------------------- pencereler
 const modalOpen = () => HAS_DOM && !!document.querySelector('dialog[open]');
-function askClose(tab) {
-  const { h, openDlg } = host, name = M.info(tab).name;
-  return openDlg((f, resolve, close) => {
-    const b = (k, label, cls = '') => h('button', { class: 'btn' + cls, type: 'button', autofocus: k === 'save', onclick: () => { resolve(k); close(); } }, label);
-    f.append(h('h2', {}, t('Değişiklikler kaydedilsin mi?')), h('p', {}, t('{name} çiziminde kaydedilmemiş değişiklikler var.', { name })),
-      h('div', { class: 'actions' }, b(null, t('Vazgeç')), b('discard', t('Kaydetme')), b('save', t('Kaydet'), ' primary')));
-  });
-}
+/** Sorulan çizim etkindir (closeTab / confirmQuit önce sekmesine geçer) → 'save' | 'discard' | null */
+const askClose = async () => (await host.app.fileOps.saver.askUnsaved()).k;
 const MEM = {
   heap: () => t('Açık çizimler belleğin büyük bölümünü kullanıyor. Kaydedip kullanmadığınız çizimleri kapatın.'),
   items: () => t('Açık çizimlerde çok sayıda nesne var; uygulama yavaşlayabilir. Kullanmadığınız çizimleri kapatın.'),
@@ -338,6 +331,7 @@ export function init(H) {
     newDrawingName: t('Yeni çizim.dxf'), fileReady: () => registry.fileReady?.(), handleOf: (st) => registry.filePlatform?.openHandle?.(st), thumb,
     changed: (why) => { paint(); if (why !== 'mark') persist(); },
   });
+  registry.saveAllDrawings = async () => { const n = await M.saveAll(); if (n || !M.anyDirty()) toast(n ? tn('{n} çizim kaydedildi', n) : t('Kaydedilmemiş çizim yok')); return n; }; // SAVEALL: src/ext/filecmds.js
   registry.fileTabs = { ...M, recover, get active() { return M.active; } };
   H.onActiveDoc((k, info) => M.onDoc(k, info));
   return M;

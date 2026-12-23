@@ -1,4 +1,5 @@
 // Canvas 2D çizim motoru
+import { isDarkColor } from './options/sysvars.js'; // Ü5.5
 import { displayColor } from './colors.js';
 import { CAP } from './geometry.js';
 import { ltypeTextsFor, DEFAULT_FONT } from './textltype.js';
@@ -51,7 +52,9 @@ export class Renderer {
     this.ctx = canvas.getContext('2d');
     this.doc = doc;
     this.view = { cx: 0, cy: 0, s: 1 };
-    this.darkBg = true;
+    this.themeDark = true; // arayüz teması; darkBg çizilen arka planın koyuluğudur
+    this.colors = {};      // Ü5.5: kullanıcı renkleri {model, paper, sheet, grid, cursor, sel, track}; boş: temaya göre
+    this.lwDefault = 25; this.lwScale = 1; // Ü5.5: LWDEFAULT, VCLWSCALE
     this.selection = new Set();
     this.hover = null;
     this.overlay = null; // (ctx, r) => void
@@ -68,6 +71,12 @@ export class Renderer {
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
     this.resize();
   }
+
+  /** Etkin alanın (model ya da kâğıt) arka planı koyu mu: beyaz/siyah çizgi rengi buna göre seçilir */
+  get darkBg() { const c = this.layout ? this.colors.paper : this.colors.model; return c ? isDarkColor(c) : this.themeDark; }
+  set darkBg(v) { this.themeDark = !!v; }
+  /** Etkin alanın arka plan rengi. dark verilirse (dışa aktarım) temanın düz rengi */
+  backColor(dark = null) { return (dark == null && (this.layout ? this.colors.paper : this.colors.model)) || ((dark ?? this.darkBg) ? '#1b1f24' : '#ffffff'); }
 
   get W() { return this.canvas.width / this.dpr; }
   get H() { return this.canvas.height / this.dpr; }
@@ -89,10 +98,10 @@ export class Renderer {
   drawLayout(ctx, W, H, v, opts = {}) {
     const L = this.layout;
     const dark = opts.darkBg ?? this.darkBg;
-    ctx.fillStyle = dark ? '#121418' : '#d9dde3'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = (opts.darkBg == null && this.colors.sheet) || (dark ? '#121418' : '#d9dde3'); ctx.fillRect(0, 0, W, H);
     const X = (x) => (x - v.cx) * v.s + W / 2, Y = (y) => H / 2 - (y - v.cy) * v.s;
     const [lx0, ly0, lx1, ly1] = L.limits;
-    ctx.fillStyle = dark ? '#1b1f24' : '#ffffff';
+    ctx.fillStyle = this.backColor(opts.darkBg);
     ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 12;
     ctx.fillRect(X(lx0), Y(ly1), (lx1 - lx0) * v.s, (ly1 - ly0) * v.s);
     ctx.shadowBlur = 0;
@@ -194,13 +203,14 @@ export class Renderer {
   lineWidthFor(p) {
     if (!this.showLw) return 1;
     const L = this.doc.layers.get(p.layer);
-    const v = p.lw ?? L?.lw ?? 25;
-    return Math.max(1, Math.min(12, (v / 100 / 25.4) * 96));
+    let v = p.lw ?? L?.lw ?? this.lwDefault;
+    if (v < 0) v = this.lwDefault; // -3: Varsayılan
+    return Math.max(1, Math.min(12 * Math.max(1, this.lwScale), (v / 100 / 25.4) * 96 * this.lwScale));
   }
 
   layerColor(name) { return this.doc.layers.get(name)?.color || '#ffffff'; }
-  colorOf(p) {
-    const hex = p.tc || displayColor(p.color || this.layerColor(p.layer), this.darkBg); // u2-2-ole-onizleme: tc = OLE önizlemesinin gerçek rengi
+  colorOf(p, dark = this.darkBg) { // dark: çizilen zemin (dışa aktarım / baskı ekrandakinden farklı olabilir)
+    const hex = p.tc || displayColor(p.color || this.layerColor(p.layer), dark); // u2-2-ole-onizleme: tc = OLE önizlemesinin gerçek rengi
     const L = this.doc.layers.get(p.layer);
     const a = (this._entAlpha ?? 1 - Math.min(90, L?.transparency || 0) / 100) * (L?.locked ? this._lockAlpha ?? 1 : 1); // Ü3.6: nesne saydamlığı katmanınkini ezer; LAYLOCKFADECTL
     if (a >= 1) return hex;
@@ -223,7 +233,7 @@ export class Renderer {
     const doc = opts.doc || this.doc;
     const ltK = opts.ltK || 1;
     const annoView = opts.annoView !== undefined ? opts.annoView : annoViewOf(doc); // anno/annoscale: görünürlük / pencere ölçeği
-    if (!opts.noClear) { ctx.fillStyle = opts.bg ?? (dark ? '#1b1f24' : '#ffffff'); ctx.fillRect(0, 0, W, H); }
+    if (!opts.noClear) { ctx.fillStyle = opts.bg ?? this.backColor(opts.darkBg); ctx.fillRect(0, 0, W, H); }
     if (this.showGrid && !opts.noGrid) this.drawGrid(ctx, W, H, view, dark);
 
     // kilitli katman soldurması yalnız ekranda (dışa aktarım noSelection ile çizer; pafta pencereleri opts.lockFade taşır)
@@ -270,7 +280,7 @@ export class Renderer {
       const pxSize = Math.max(b[2] - b[0], b[3] - b[1]) * s;
       for (const p of it.prims) {
         if (!this.doc.primVisible(p)) continue;
-        const col = this.colorOf(p);
+        const col = this.colorOf(p, dark);
         if (p.t === 'pl') {
           if (pxSize < 0.6 && !p.point) { const path = pathFor(col); path.moveTo(X(b[0]), Y(b[1])); path.lineTo(X(b[0]) + 0.6, Y(b[1])); continue; }
           if (p.curve && p.closed && pxSize < 4) {
@@ -297,7 +307,7 @@ export class Renderer {
         } else if (p.t === 'wipe') {
           // WIPEOUT (src/wipeout.js): altında kalanların bekleyen toplu çizimleri basılır, maske zemin rengiyle doldurulur
           flushBatched();
-          this.drawFill(ctx, p, opts.bg ?? (dark ? '#1b1f24' : '#ffffff'), X, Y, s, dark);
+          this.drawFill(ctx, p, opts.bg ?? this.backColor(opts.darkBg), X, Y, s, dark);
         }
       }
     }
@@ -338,7 +348,7 @@ export class Renderer {
           const fam = (p.tf && mappedTtf(p.tf)) || p.ff || DEFAULT_FONT; // u2-9-shx-font: TrueType aile eşlemesi
           ctx.font = `${p.fi ? 'italic ' : ''}${p.fb ? 'bold ' : ''}${(px / CAP).toFixed(1)}px ${withFallbacks(fam)}`; // macOS/Linux yedekleri (Linux: Arial → Liberation Sans)
           ctx.textAlign = p.ha; ctx.textBaseline = p.va;
-          ctx.fillStyle = t.isSel ? '#4da3ff' : col;
+          ctx.fillStyle = t.isSel ? this.colors.sel || '#4da3ff' : col;
           ctx.fillText(p.str, 0, 0);
         }
         ctx.restore();
@@ -347,7 +357,7 @@ export class Renderer {
     }
     if (sel && sel.size) {
       ctx.save();
-      ctx.strokeStyle = '#4da3ff'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = this.colors.sel || '#4da3ff'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
       ctx.stroke(selPath);
       ctx.restore();
     }
@@ -430,7 +440,7 @@ export class Renderer {
     if ((x1 - x0) / step > 400 || (y1 - y0) / stepY > 400) return;
     // Ü7 fuzz: 1e20 mertebesinde koordinatta x += step sayıyı değiştirmez (sonsuz döngü): ızgara çizilmez
     if (!(x0 + step > x0 && x1 + step > x1 && y0 + stepY > y0 && y1 + stepY > y1)) return;
-    ctx.save(); ctx.strokeStyle = dark ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.07)'; ctx.lineWidth = 1;
+    ctx.save(); ctx.strokeStyle = this.colors?.grid || (dark ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.07)'); ctx.lineWidth = 1;
     ctx.beginPath();
     const u = this.ucs;
     if (u && Math.abs(Math.sin(u.a)) > 1e-9) {
@@ -463,7 +473,7 @@ export class Renderer {
       // önbellek görüntüsünü yeni görünüme dönüştür (anlık kaydırma/yakınlaştırma)
       const k = v.s / cv.s;
       const ox = (W / 2) * (1 - k) + (cv.cx - v.cx) * v.s, oy = (H / 2) * (1 - k) - (cv.cy - v.cy) * v.s;
-      ctx.fillStyle = this.darkBg ? '#1b1f24' : '#ffffff';
+      ctx.fillStyle = this.backColor();
       ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
       ctx.setTransform(k, 0, 0, k, ox * dpr, oy * dpr);
       ctx.drawImage(this.cache, 0, 0);

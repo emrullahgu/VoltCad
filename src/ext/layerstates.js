@@ -118,6 +118,10 @@ function resolveFilter(key, doc) {
   return null;
 }
 
+/** Ü5.3 katman paletinin süzgeç ağacı (src/ext/layerpalette.js) */
+export const layerFilterKey = () => { if (activeFilter && !resolveFilter(activeFilter, mdoc())) activeFilter = ''; return activeFilter; };
+export function setLayerFilter(key) { activeFilter = key || ''; H()?.renderLayers?.(); }
+
 registerLayerPanel({
   filter: (L, ctx) => {
     // renderLayers içinde çağrılır: filtre hatası katman listesini kırmasın (katmanı göster)

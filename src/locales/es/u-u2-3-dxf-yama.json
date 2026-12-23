@@ -1,0 +1,29 @@
+{
+  "DXF'ten açılan çizimi DXF olarak kaydederken kaynak dosyaya yama yap (1: değişmeyen her şey aynen yazılır) / baştan yaz (0)": "Al volver a guardar como DXF un dibujo abierto desde DXF, aplicar un parche al archivo de origen (1: todo lo no modificado se escribe tal cual) / reescribir desde cero (0)",
+  "DXFPATCH 0 ya da 1 olmalı": "DXFPATCH debe ser 0 o 1",
+  "kaynak dosya yeniden okunamadı": "no se ha podido volver a leer el archivo de origen",
+  "kaynak sürüm R2000 öncesi": "la versión de origen es anterior a R2000",
+  "paftalar eklendi, silindi ya da yeniden adlandırıldı": "se han añadido, eliminado o renombrado presentaciones",
+  "kaynakta gerekli bölümler yok": "al origen le faltan secciones necesarias",
+  "yama sırasında hata": "error al aplicar el parche",
+  "yazıcı çıktısı okunamadı": "no se ha podido leer la salida del generador",
+  "DXF kaynak yaması kullanılamadı ({why}); çizim baştan yazıldı — kaynaktaki tanınmayan veri korunmamış olabilir.": "No se ha podido usar el parche de origen DXF ({why}); el dibujo se ha reescrito desde cero — es posible que no se hayan conservado los datos no reconocidos del origen.",
+  "DXF kaynak yaması: {n} nesnenin değişikliği yazılamadı, kaynaktaki özgün hali korundu (pafta penceresi: {vp}).": {
+    "one": "Parche de origen DXF: no se ha podido escribir el cambio de {n} objeto; se ha conservado su estado original en el origen (ventanas de presentación: {vp}).",
+    "many": "Parche de origen DXF: no se han podido escribir los cambios de {n} objetos; se ha conservado su estado original en el origen (ventanas de presentación: {vp}).",
+    "other": "Parche de origen DXF: no se han podido escribir los cambios de {n} objetos; se ha conservado su estado original en el origen (ventanas de presentación: {vp})."
+  },
+  "DXF kaynak yaması: {n} tanımın (kullanılmayan çizgi tipi, katman durumu, ölçü stili, sayfa ayarı) değişikliği yazılamadı.": {
+    "one": "Parche de origen DXF: no se ha podido escribir el cambio de {n} definición (tipo de línea sin usar, estado de capas, estilo de cota, configuración de página).",
+    "many": "Parche de origen DXF: no se han podido escribir los cambios de {n} definiciones (tipo de línea sin usar, estado de capas, estilo de cota, configuración de página).",
+    "other": "Parche de origen DXF: no se han podido escribir los cambios de {n} definiciones (tipo de línea sin usar, estado de capas, estilo de cota, configuración de página)."
+  },
+  "DXF kaynak yaması: {n} tanım silinmedi, çünkü kaynaktan korunan nesneler kullanıyor: {list}.": {
+    "one": "Parche de origen DXF: {n} definición no se ha eliminado porque la usan objetos conservados del origen: {list}.",
+    "many": "Parche de origen DXF: {n} definiciones no se han eliminado porque las usan objetos conservados del origen: {list}.",
+    "other": "Parche de origen DXF: {n} definiciones no se han eliminado porque las usan objetos conservados del origen: {list}."
+  },
+  "Kaynak yaması (son kayıt): {kept} nesne kaynaktan aynen, {changed} değişen, {added} yeni, {deleted} silinen; {foreign} tanınmayan kayıt aynen korundu.": "Parche de origen (último guardado): {kept} objetos copiados tal cual del origen, {changed} modificados, {added} nuevos, {deleted} eliminados; {foreign} registros no reconocidos conservados tal cual.",
+  "Bazı katman ya da nesne renk indeksleri ve çizdirme bayrakları DWG'ye yazılamadı": "Algunos índices de color y marcas de trazado de capas u objetos no se han podido escribir en el DWG",
+  "Tablo işareti": "Marcador de tabla"
+}

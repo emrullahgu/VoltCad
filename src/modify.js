@@ -1,4 +1,5 @@
 // Geometrik düzenleme işlemleri: kırp (TRIM), uzat (EXTEND), öteleme (OFFSET), parçala (EXPLODE), birleştir/yuvarlat (FILLET)
+import { affineEntity } from './affine.js'; // Ü3.4
 import { tameAngle } from './angle.js'; // Ü7
 import { bulgePts, mul, translate, rotate, scale, I, tess, newTessPass, TESS_LIMITS } from './geometry.js';
 import { transformEntity, normalizeOcs } from './document.js';
@@ -39,6 +40,26 @@ export function piecesOf(e) {
     default: return null;
   }
 }
+/** Kopya; ters OCS (z = −1) ise WCS karşılığı (yükselti ve kalınlık işareti dahil) */
+export const uprightClone = (e) => { const x = clone(e); normalizeOcs(x); return x; };
+/** Nesnenin düzleminin WCS yükseltisi (çizgide başlangıç z'si); ters OCS'te işaret döner */
+export function elevationOf(e) {
+  const s = e.extrusionDirection?.z < -0.5 ? -1 : 1, z = (p) => p?.z || 0;
+  if (e.type === 'LINE') return z(e.startPoint);
+  if (e.type === 'SPLINE') return z(e.controlPoints?.length ? e.controlPoints[0] : e.fitPoints?.[0]);
+  if (e.type === 'ELLIPSE') return z(e.center);
+  return s * (e.type === 'ARC' || e.type === 'CIRCLE' ? z(e.center) : (typeof e.elevation === 'object' ? z(e.elevation) : e.elevation) || 0) || 0;
+}
+// birleşen nesnenin kaynaktan aldığı özellikler (şekil ve kimlik dışında)
+const JOIN_PROPS = ['layer', 'colorIndex', 'color', '_hex', 'colorName', 'lineType', 'lineTypeScale', 'lineweight', 'thickness', 'transparency', 'transparencyType',
+  'plotStyleName', 'plotStyle', 'plotStyleHandle', 'materialName', 'material', 'materialHandle', 'isVisible'];
+/** JOIN / PEDIT Birleştir sonucu kaynağın özelliklerini taşır (AutoCAD) */
+export function joinProps(e0) {
+  const o = {}, e = uprightClone(e0);
+  for (const k of JOIN_PROPS) if (e[k] !== undefined) o[k] = clone(e[k]);
+  o.colorIndex ??= 256;
+  return o;
+}
 /** Tüm polyline için geçerli sabit genişlik (yoksa 0) */
 const uniformWidth = (e) => e.constantWidth || e.startWidth || 0;
 /** Doğrusal değişen genişliğin [ua, ub] aralığındaki uçları; genişlik yoksa undefined */
@@ -47,7 +68,7 @@ const cutWidth = (w, ua, ub) => w && [w[0] + (w[1] - w[0]) * ua, w[0] + (w[1] - 
  * Parça genişliklerini ([başlangıç, bitiş] | undefined) köşelere yazar. Hepsi eşitse constantWidth'e indirger
  * (DXF yazıcısı yalnız sabit genişliği aktarır).
  */
-function writeWidths(e, ws) {
+export function writeWidths(e, ws) {
   for (const v of e.vertices) { delete v.startWidth; delete v.endWidth; }
   const c = ws[0]?.[0] || 0;
   if (ws.every((w) => Math.abs((w?.[0] || 0) - c) < 1e-9 && Math.abs((w?.[1] || 0) - c) < 1e-9)) { e.constantWidth = c; return e; }
@@ -129,7 +150,7 @@ function cuttingSegments(doc, excludeId, bbox) {
 
 /** Parametre aralığından [t0,t1] (toplam parametre: parça indeksi + u) yeni varlık üretir */
 export function subEntity(e, P, t0, t1) {
-  const base = { ...clone(e) };
+  const base = uprightClone(e);
   delete base.handle;
   const pcs = [];
   const i0 = Math.floor(t0), i1 = Math.min(P.pieces.length - 1, Math.ceil(t1) - 1);
@@ -143,9 +164,14 @@ export function subEntity(e, P, t0, t1) {
   if (!pcs.length) return null;
   if (!P.poly) {
     const pc = pcs[0];
-    if (pc.k === 'L') return { ...base, type: 'LINE', startPoint: { x: pc.a[0], y: pc.a[1], z: 0 }, endPoint: { x: pc.b[0], y: pc.b[1], z: 0 } };
+    const el = elevationOf(e);
+    if (pc.k === 'L') { // z: çizgide uçlar arasında doğrusal, polyline parçasında yükselti
+      const { startPoint: a, endPoint: b } = e, sl = a && b && (a.z || 0) !== (b.z || 0) ? ((b.z || 0) - (a.z || 0)) / ((b.x - a.x) ** 2 + (b.y - a.y) ** 2 || 1) : 0;
+      const Z = (q) => el + (sl ? ((q[0] - a.x) * (b.x - a.x) + (q[1] - a.y) * (b.y - a.y)) * sl : 0);
+      return { ...base, type: 'LINE', startPoint: { x: pc.a[0], y: pc.a[1], z: Z(pc.a) }, endPoint: { x: pc.b[0], y: pc.b[1], z: Z(pc.b) } };
+    }
     const s = pc.sw >= 0 ? pc.a0 : pc.a0 + pc.sw, en = pc.sw >= 0 ? pc.a0 + pc.sw : pc.a0;
-    const out = { ...base, type: 'ARC', center: { x: pc.c[0], y: pc.c[1], z: 0 }, radius: pc.r, startAngle: norm(s), endAngle: norm(en), extrusionDirection: { x: 0, y: 0, z: 1 } };
+    const out = { ...base, type: 'ARC', center: { x: pc.c[0], y: pc.c[1], z: el }, radius: pc.r, startAngle: norm(s), endAngle: norm(en), extrusionDirection: { x: 0, y: 0, z: 1 } };
     delete out.thickness;
     return out;
   }
@@ -401,15 +427,19 @@ export function primsToEntities(prims, base) {
   return out;
 }
 
-const KEEP_WHOLE = new Set(['OLE2FRAME', 'OLEFRAME', 'IMAGE', 'WIPEOUT']);
-/** Parçala (EXPLODE) */
-export function explodeEntity(doc, e) {
+export const KEEP_WHOLE = new Set(['OLE2FRAME', 'OLEFRAME', 'IMAGE', 'WIPEOUT']);
+/** Parçala (EXPLODE). attdefs: öznitelikler etiketleriyle ATTDEF olur (AutoCAD; EXPLODE komutu), yoksa görünür değerler TEXT */
+export function explodeEntity(doc, e, { attdefs = false } = {}) {
   const xp = EXT.exploders?.[e?.type]; // eklenti türleri (ext-api registerExploder, ör. yerel REGION)
   if (xp) { const r = xp(doc, e); if (r) return r; }
   const props = (x) => ({ ...x });
   if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') {
     const P = piecesOf(e);
-    return P.pieces.map((pc) => subEntity({ ...e, type: 'LINE' }, { pieces: [pc], poly: false }, 0, 1)).filter(Boolean).map((x) => { delete x.vertices; delete x.flag; delete x.constantWidth; return x; });
+    return P.pieces.map((pc) => subEntity(e, { pieces: [pc], poly: false }, 0, 1)).filter(Boolean).map((x) => { delete x.vertices; delete x.flag; delete x.constantWidth; return x; });
+  }
+  if (e.type === 'POLYLINE3D') { // Ü3.4
+    const v = e.vertices || [], base = clone(e); for (const k of ['handle', 'vertices', 'flag']) delete base[k];
+    return v.slice((e.flag & 1) ? 0 : 1).map((q, i) => ({ ...clone(base), type: 'LINE', startPoint: { x: ((e.flag & 1) ? q : v[i]).x, y: ((e.flag & 1) ? q : v[i]).y, z: ((e.flag & 1) ? q : v[i]).z || 0 }, endPoint: (({ x, y, z = 0 }) => ({ x, y, z }))((e.flag & 1) ? v[(i + 1) % v.length] : q) }));
   }
   if (e.type === 'INSERT') {
     const blk = doc.blocks.get(e.name);
@@ -428,7 +458,7 @@ export function explodeEntity(doc, e) {
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       const m = mul(translate(e.insertionPoint.x, e.insertionPoint.y), mul(rotate(e.rotation || 0), mul(translate(c * (e.columnSpacing || 0), r * (e.rowSpacing || 0)), mul(scale(xs, ys), translate(-bp.x, -bp.y)))));
       for (const be of bents) {
-        if (be.type === 'ATTDEF') continue;
+        if (be.type === 'ATTDEF' && !attdefs) continue;
         let parts;
         // OLE, resim ve maske çizim ilkellerine indirgenemez (OLE yer tutucusu ve resim ilkelleri düşer): eşit olmayan ölçekte de nesne kendisi dönüştürülür
         if (uniform || KEEP_WHOLE.has(be.type)) {
@@ -436,6 +466,7 @@ export function explodeEntity(doc, e) {
           // anno/annoscale: blok içindeki ek açıklamalı nesne görüntülendiği boyutta kalır — kâğıt boyutu commit'te modelden türetilir
           if (x._anno && typeof x._anno === 'object') { delete x._anno.paper; delete x._anno.k; }
         }
+        else if ((parts = affineEntity(doc, be, m))) { if (out.length + parts.length > TESS_LIMITS.explode * 2) return null; } // Ü3.4: kesin geometri (elips, spline, iç içe blok)
         else { const prims = []; tess(be, { m, layer: null, color: null, blocks: doc.blocks, depth: 1, styles: doc.textStyles, pass }, prims); if (pass.truncated || out.length + prims.length > TESS_LIMITS.explode * 2) return null; parts = primsToEntities(prims); } // kesik açılımla değiştirme: veri kaybı
         for (const x of parts) {
           if (!x.layer || x.layer === '0') x.layer = e.layer;
@@ -444,7 +475,7 @@ export function explodeEntity(doc, e) {
         }
       }
     }
-    for (const a of e.attribs || []) {
+    if (!attdefs) for (const a of e.attribs || []) {
       const t = typeof a.text === 'object' ? a.text : a;
       if (a.flags & 1) continue;
       out.push({ type: 'TEXT', layer: a.layer || e.layer, colorIndex: a.colorIndex ?? 256, text: t.text || '', startPoint: { ...t.startPoint }, endPoint: { ...(t.endPoint || t.startPoint) }, textHeight: t.textHeight, rotation: t.rotation || 0, xScale: t.xScale || 1, ...(t.obliqueAngle ? { obliqueAngle: t.obliqueAngle } : {}), ...(t.styleName ? { styleName: t.styleName } : {}), halign: t.halign || 0, valign: t.valign || 0 });
@@ -515,7 +546,7 @@ export function joinEntities(ents, tol = 1e-6) {
   const verts = chain.map((pc) => { const p = pieceAt(pc, 0); return { x: p[0], y: p[1], bulge: pc.k === 'A' ? Math.tan(pc.sw / 4) : 0 }; });
   if (!closed) { const l = endOf(chain); verts.push({ x: l[0], y: l[1], bulge: 0 }); }
   const base = ents[0];
-  const entity = writeWidths({ type: 'LWPOLYLINE', layer: base.layer, colorIndex: base.colorIndex ?? 256, lineType: base.lineType, flag: closed ? 1 : 0, constantWidth: 0, vertices: verts, extrusionDirection: { x: 0, y: 0, z: 1 } }, chain.map((pc) => pc.w));
+  const entity = writeWidths({ type: 'LWPOLYLINE', ...joinProps(base), ...(elevationOf(base) ? { elevation: elevationOf(base) } : {}), flag: (/POLYLINE/.test(base.type) ? base.flag & 128 : 0) | (closed ? 1 : 0), constantWidth: 0, vertices: verts, extrusionDirection: { x: 0, y: 0, z: 1 } }, chain.map((pc) => pc.w));
   return { entity, joined: used.length, used, leftover: ents.length - used.length };
 }
 

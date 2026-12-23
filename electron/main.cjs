@@ -18,7 +18,7 @@ const PLATFORM = process.platform; // yüklemede bir kez okunur (testler platfor
 
 const DIST = path.join(__dirname, '..', 'dist');
 let win = null;
-let state = { dirty: false, title: 'VoltCad 2026' };
+let state = { dirty: false, ask: false, title: 'VoltCad 2026' };
 let pendingFile = null;
 
 // app:// protokolü: WASM ve ES modüllerinin file:// kısıtlamalarına takılmadan yüklenmesi için
@@ -182,6 +182,9 @@ function readForRenderer(p) {
   return { name: path.basename(p), path: p, data: buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) };
 }
 
+let asking = false; // Ü5.9: soru oluşturucuya bırakıldı ve henüz yanıt / durum gelmedi
+let quitting = false, closeAsQuit = false; // Ü2.5: "kaydet ve kapat" uygulamadan çıkışla başladıysa çıkış sürdürülür
+function closeWindow() { if (closeAsQuit) app.quit(); else if (hasWin()) win.close(); return true; }
 let rendererReady = false;
 let appReady = false;
 const hasWin = () => !!win && !(typeof win.isDestroyed === 'function' && win.isDestroyed());
@@ -227,8 +230,15 @@ function createWindow() {
   win.on('focus', () => { checkWatched(); if (heldLocks.size && Date.now() - lastBeat > 60000) heartbeat(); }); // odakta: dış değişiklik + kilit kaybı
   win.on('close', (e) => {
     if (!state.dirty) return;
+    const quit = quitting; quitting = false;
+    // Ü5.9: birden çok (ya da arka planda) kaydedilmemiş çizim: her biri için uygulama sorar. Oluşturucu yanıt vermezse ikinci denemede aşağıdaki pencere açılır
+    if (state.ask && !asking) { asking = true; e.preventDefault(); closeAsQuit = quit; sendFileEvent({ kind: 'save-close', ask: true }); return; }
     const r = dialog.showMessageBoxSync(win, plat.closePrompt(PLATFORM));
-    if (r === 1) e.preventDefault();
+    if (r === 1) { quitting = quit; return; } // kaydetmeden
+    e.preventDefault();
+    // Ü2.5: önce kaydet — oluşturucu kaydı bitirince 'savesafe' ad alanından closeWindow çağırır (vazgeçerse pencere açık kalır)
+    closeAsQuit = r === 0 && quit;
+    if (r === 0) sendFileEvent({ kind: 'save-close' });
   });
   // Pencere kapandı (macOS'ta uygulama açık kalır): çizim artık açık değil — kilitler bırakılır, izleme durur,
   // sonraki 'open-file' / 'activate' yeni pencere açar
@@ -236,7 +246,7 @@ function createWindow() {
   win.on('closed', () => {
     if (win !== self) return;
     unwatch(); releaseAllLocks();
-    win = null; rendererReady = false; state = { dirty: false, title: 'VoltCad 2026' };
+    win = null; rendererReady = false; asking = false; state = { dirty: false, ask: false, title: 'VoltCad 2026' };
   });
 }
 
@@ -322,6 +332,7 @@ else {
     if (!pendingFile) pendingFile = fileArg(process.argv, process.cwd()); // macOS 'open-file' önceden geldiyse ezilmez
     createWindow();
   });
+  app.on('before-quit', () => { quitting = true; });
   app.on('window-all-closed', () => { if (plat.quitOnAllClosed(PLATFORM)) app.quit(); });
   app.on('will-quit', () => { unwatch(); releaseAllLocks(); });
   process.on('exit', releaseAllLocks);
@@ -332,7 +343,7 @@ else {
 // kabul edilir (electron/ipc/_hub.cjs). Aşağıdaki düz kanallar bundan bağımsızdır ve değişmez.
 const ipcHub = require('./ipc/_hub.cjs');
 const egressIpc = require('./ipc/egress.cjs');
-const hub = ipcHub.createHub(ipcMain.raw, { app, net, dialog, shell, t, getWin: () => win, userData: () => app.getPath('userData') }, { isTrustedSender: (e) => sec.isTrustedSender(e, () => win) });
+const hub = ipcHub.createHub(ipcMain.raw, { app, net, dialog, shell, t, getWin: () => win, userData: () => app.getPath('userData'), closeWindow }, { isTrustedSender: (e) => sec.isTrustedSender(e, () => win) });
 hub.loadDir(path.join(__dirname, 'ipc'));
 // Ü2.8: paketlenmiş uygulamada (dist-electron/main.cjs) ipc/ klasörü yok — .sv$ deposu statik require ile pakete girer
 // Paketlenmiş uygulamada (dist-electron/main.cjs) ipc/ klasörü yok: her modül statik require ile pakete girer ve
@@ -395,6 +406,15 @@ ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters, ba
     const r = await dialog.showSaveDialog(win, { title: t('Kaydet'), defaultPath: def, filters: Array.isArray(filters) ? filters : undefined });
     if (r.canceled || !r.filePath) return null;
     target = r.filePath;
+    // Linux penceresi uzantı eklemez: "plan" → "plan.dxf". Pencere bu adı sormadığı için var olan dosyada üzerine yazma ayrıca sorulur
+    const ext = path.extname(target) ? null : (Array.isArray(filters) && filters[0]?.extensions?.[0]);
+    if (typeof ext === 'string' && /^[a-z0-9]{1,8}$/i.test(ext)) {
+      target += '.' + ext;
+      if (fs.existsSync(target)) {
+        const q = await dialog.showMessageBox(win, { type: 'warning', buttons: [t('Üzerine yaz'), t('İptal')], defaultId: 1, cancelId: 1, noLink: true, title: t('Kaydet'), message: t('{path} zaten var. Üzerine yazılsın mı?', { path: target }) });
+        if (q.response !== 0) return null;
+      }
+    }
   }
   // başkasının kilitlediği dosyanın üzerine yazılmaz: önce sorulur (checkoutGuard), sonra kilit yazma anında
   // süreçler arası dışlama içinde yeniden denetlenir; arada kilit değiştiyse yeniden sorulur
@@ -425,7 +445,7 @@ ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters, ba
 // arayüz dili (preload kayıtlı tercihi açılışta ve DIL ile değişince gönderir)
 ipcMain.on('i18n:set', (_e, code) => { i18n.setLang(code); });
 
-ipcMain.on('set-state', (_e, s0) => { const s = sec.statePatch(s0); state = { ...state, ...s }; if (win && s.title) win.setTitle(s.title); });
+ipcMain.on('set-state', (_e, s0) => { const s = sec.statePatch(s0); asking = false; state = { ...state, ...s }; if (win && s.title) win.setTitle(s.title); });
 
 ipcMain.handle('print-image', async (_e, req) => {
   const pl = sec.printPayload(req); // Y-2: yalnız data:image/(png|jpeg|webp);base64, boyut sınırlı

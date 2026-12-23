@@ -1,0 +1,17 @@
+{
+  "Seçime ekleme: 0 yeni seçim eskisinin yerine geçer (Shift ekler/çıkarır), 1 ve 2 seçim eklenir (Shift çıkarır)": "添加到选择集：0 新选择替换旧选择（Shift 键添加/删除），1 和 2 添加选择（Shift 键删除）",
+  "Önce seç, sonra komut (0 kapalı: komut nesneleri yeniden sorar, 1 açık)": "先选择后执行（0 关：命令会重新提示选择对象，1 开）",
+  "Örtük pencere (bit maskesi): 1 boş alana tıklayınca pencere, 2 nesne üzerinden sürükleyince de pencere, 4 kement": "隐含选择窗口（位掩码）：1 单击空白区域时开始窗口，2 从对象上拖动时也开始窗口，4 套索",
+  "Seçim penceresi çizimi: 0 iki tık, 1 basılı sürükleme, 2 ikisi": "选择窗口的绘制方式：0 两次单击，1 按住并拖动，2 两者均可",
+  "İmleç altındaki nesneyi vurgula (bit maskesi): 1 komut yokken, 2 nesne seçimi istenirken": "亮显光标下的对象（位掩码）：1 没有命令处于活动状态时，2 命令提示选择对象时",
+  "Seçim döngüsü: 0 kapalı, 1 aynı yere yeniden tıklama, 2 liste kutusu; eksi değer geçici kapalı (Ctrl+W)": "选择循环：0 关，1 再次单击同一位置，2 列表框；负值表示暂时关闭 (Ctrl+W)",
+  "Seçim penceresinin içini renklendir (0 kapalı, 1 açık)": "为选择窗口内部着色（0 关，1 开）",
+  "Seçim penceresi dolgu opaklığı (0–100)": "选择窗口填充不透明度 (0–100)",
+  "Pencere seçimi (soldan sağa) rengi, ACI": "窗口选择（从左到右）颜色，ACI",
+  "Kesişen seçim (sağdan sola) rengi, ACI": "窗交选择（从右到左）颜色，ACI",
+  "Seçim döngüsü": "选择循环",
+  "Seçim döngüsü açık": "选择循环已打开",
+  "Seçim döngüsü kapalı": "选择循环已关闭",
+  "Seçim döngüsü (Ctrl+W): üst üste nesnelerde seçim listesi; Shift+Boşluk ile de gezilir": "选择循环 (Ctrl+W)：重叠对象的选择列表；也可用 Shift+空格键循环",
+  "DÖNGÜ": "循环"
+}

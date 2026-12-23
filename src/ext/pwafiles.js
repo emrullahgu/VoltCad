@@ -15,6 +15,7 @@
 import { registerCommand, registerAction, registerMenuItem, registerInit, getHost, setFilePlatform, onActiveDoc, registerDocState } from '../ext-api.js';
 import { t, numLocale } from '../i18n.js';
 import { platform } from '../platform.js';
+import { showRecentDesktop } from '../ui/recentdlg.js';
 import {
   detectFileCaps, createFileService, createRecentStore, opfsBlobs, capabilityRows, shareTargetCount, stripShareParam,
   sharedFileName, extOfName, OPEN_EXTS, SHARE_CACHE, RECENT_MAX_FILE, fileStamp, diskState,
@@ -132,13 +133,18 @@ if (WEB) {
       const opt = await inPlace(o);
       if (!opt) return null;
       const r = await svc.save(opt);
-      if (r?.how === 'fsa' && o.key === 'dxf') { try { stamp = fileStamp(await svc.handleFor('dxf')?.getFile()); } catch { stamp = null; } }
+      if (r?.how === 'fsa' && o.key) { // Çizim artık yazılan dosyadır (kopyada anahtar yoktur)
+        const handle = svc.handleFor(o.key); let now = null;
+        try { now = fileStamp(await handle?.getFile()); } catch { /* izin yok */ }
+        if (o.key === 'dxf') stamp = now;
+        if (handle) origin = { name: r.name || o.name, handle, stamp: now };
+      }
       if (r) await rememberCopy(r.name || o.name, o.data);
       return r;
     },
-    /** Etkin çizimin dosya tutamağı (aynı dosya ikinci kez açılınca sekmesine geçmek için) */
     /** Açma sürmedi (dosya zaten açık / vazgeçildi): bekleyen tutamak aynı adlı sonraki çizime bağlanmasın */
     notOpened() { opening = null; },
+    /** Etkin çizimin dosya tutamağı (aynı dosya ikinci kez açılınca sekmesine geçmek için) */
     openHandle: (st) => (st === undefined ? origin?.handle || svc.handleFor('dxf') : st?.origin?.handle || st?.handles?.find(([k]) => k === 'dxf')?.[1]) || null,
     opened({ name, data, handle, file }) { opening = handle ? { name: String(name).normalize('NFC'), handle, stamp: fileStamp(file) } : null; rememberCopy(name, data); }, // kopya eşzamanlı alınır; ardından openAny tamponu işçiye aktarır
     attach(fns) {
@@ -201,7 +207,7 @@ async function showPlatform() {
 async function showRecent() {
   const host = H();
   if (!host) return;
-  if (DESKTOP) { host.toast(t('Masaüstü sürümünde son dosyalar başlangıç ekranında listelenir (dosya yolu tutulur, kopya tutulmaz).')); return; }
+  if (DESKTOP) { await showRecentDesktop(host); return; } // Ü2.5: dosya yolu tutulur, kopya tutulmaz
   if (!recent) { host.toast(t('Bu tarayıcı cihaza özel depolama (OPFS) desteklemiyor; son dosyaların yerel kopyası tutulamaz.'), true); return; }
   const h = host.h;
   await host.openDlg((f, resolve, close) => {

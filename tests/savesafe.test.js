@@ -276,7 +276,7 @@ test('savesafe IPC ad alanı: hub ile yüklenir, şema dışı yük reddedilir, 
   const handlers = {}, appEv = {};
   const hub = createHub({ handle: (n, f) => { handlers[n] = f; } }, { userData: () => ud, app: { on: (e, f) => { appEv[e] = f; } } }, { log: () => {}, isTrustedSender: () => true });
   assert.ok(hub.loadDir(path.join(HERE, '..', 'electron', 'ipc')).includes('savesafe'));
-  assert.deepEqual(hub.methods('savesafe').sort(), ['discard', 'info', 'list', 'read', 'remove', 'write']);
+  assert.deepEqual(hub.methods('savesafe').sort(), ['closeWindow', 'discard', 'info', 'list', 'read', 'remove', 'write']);
   hub.attach();
   const call = (m, p) => handlers['vc:call']({}, 'savesafe', m, p);
   const info = await call('info', null);
@@ -397,6 +397,15 @@ test('main.cjs: save-file .bak + atomik; backup:false yedeklemez; kilitle .dwl/.
   M.appEvents['will-quit']();
   assert.equal(fs.existsSync(dwl), false);
   assert.equal(fs.existsSync(f + '.vclock'), false);
+});
+
+test('main.cjs: kayıt penceresinde uzantı yazılmadıysa (Linux) eklenir; o ad varsa üzerine yazma sorulur', async () => {
+  const tmp = tmpDir('vc-ssext-'); const M = loadMain(tmp); await wait(10);
+  const save = () => M.handlers['save-file']({}, { defaultName: 'plan.dxf', data: 'YENI', filters: [{ name: 'DXF', extensions: ['dxf'] }] });
+  M.ctl.chosen = path.join(tmp, 'plan');
+  assert.equal(await save(), path.join(tmp, 'plan.dxf')); assert.equal(M.ctl.msgs.length, 0);
+  fs.writeFileSync(path.join(tmp, 'plan.dxf'), 'ESKI');
+  assert.equal(await save(), null); assert.equal(M.ctl.msgs.length, 1); assert.equal(fs.readFileSync(path.join(tmp, 'plan.dxf'), 'utf8'), 'ESKI');
 });
 
 test('main.cjs: AutoCAD\'in açık tuttuğu .dwl → kilit "locked/autocad", kayıt "Farklı kaydet" sorusuyla korunur', async (t) => {

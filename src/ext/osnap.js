@@ -9,6 +9,7 @@ import * as S from '../snaps.js';
 import { isSnapMenuClick } from '../platform.js';
 import { t } from '../i18n.js';
 import { SYSVARS } from '../sysvars.js';
+import { parseColor } from '../options/sysvars.js'; // Ü5.5
 import { POLAR_INCS, POLARMODE_BITS, parseAddAng, formatAddAng, MAX_ADDANG } from '../tracking.js'; // Ü1.8
 
 // ---------------- Kayıtlar (DOM'suz) ----------------
@@ -54,6 +55,12 @@ function loadPrefs(ed) {
     }
   } catch { /* yok say */ }
 }
+const MCOLOR0 = st.mcolor; // varsayılan işaretçi rengi
+// Ü5.5: AutoSnap işaretçisi OPTIONS › Çizim yardımı ve SETVAR'dan da değişir (saklama: voltcad.osnap)
+SYSVARS.define('VCSNAPSIZE', { type: 'int', scope: 'registry', min: 1, max: 20, default: 5, desc: t('AutoSnap işaretçi boyu (1–20)'), get: () => st.msize, set: (v) => { st.msize = v; savePrefs(); } });
+SYSVARS.define('VCSNAPCOLOR', { type: 'string', scope: 'registry', default: MCOLOR0, desc: t('AutoSnap işaretçi rengi (#RRGGBB)'), get: () => st.mcolor,
+  normalize: (v) => { const c = parseColor(v); if (c == null) throw new Error(t('{name}: #RRGGBB, R,G,B ya da boş (otomatik) bekleniyordu', { name: 'VCSNAPCOLOR' })); return c || MCOLOR0; },
+  set: (v) => { st.mcolor = v; savePrefs(); } });
 function savePrefs(ed = getHost()?.editor) {
   try {
     localStorage.setItem(PREF_KEY, JSON.stringify({

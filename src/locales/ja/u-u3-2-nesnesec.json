@@ -1,0 +1,28 @@
+{
+  "Seçimden çıkarılacak nesneleri seçin": "選択から除外するオブジェクトを選択",
+  "{n} bulundu, {rem} çıkarıldı, toplam {total}": "認識された数: {n}、除外: {rem}、総数: {total}",
+  "{n} bulundu, {groups} grup, toplam {total}": "認識された数: {n}、グループ: {groups}、総数: {total}",
+  "{n} bulundu ({dup} yinelenen), toplam {total}": "認識された数: {n}（重複: {dup}）、総数: {total}",
+  "{n} bulundu": "認識された数: {n}",
+  "{n} bulundu, toplam {total}": "認識された数: {n}、総数: {total}",
+  "Grup adını girin": "グループ名を入力",
+  "İlk çokgen noktasını belirtin": "ポリゴンの 1 点目を指定",
+  "Çizginin bitiş noktasını belirtin": "線の終点を指定",
+  "Grup adı gerekli.": "グループ名が必要です。",
+  "Geçersiz nokta: çokgen kenarları kesişemez.": "無効な点: ポリゴンのセグメントは交差できません。",
+  "{n} nokta seçildi, {found} nesne bulundu": "{n} 点を選択、{found} 個のオブジェクトを認識",
+  "*Geçersiz seçim* Bir nokta ya da şunlardan biri gerekli: {list}": "*無効な選択* 点または次のいずれかが必要です: {list}",
+  "Grup bulunamadı: {name}": "グループが見つかりません: {name}",
+  "Çizimde seçilebilecek nesne yok.": "図面に選択可能なオブジェクトがありません。",
+  "Önceki seçim kümesi yok.": "直前の選択セットがありません。",
+  "Geri alınacak seçim yok.": "元に戻す選択がありません。",
+  "Alt nesne (yüz, kenar, köşe) seçimi henüz yok; nesneler bütün olarak seçilir.": "サブオブジェクト（面、エッジ、頂点）の選択にはまだ対応していません。オブジェクト全体が選択されます。",
+  "Pencere kementi — türü değiştirmek için Boşluk’a basın": "窓投げ縄 — Space キーでオプションを切り替え",
+  "Kesişen kement — türü değiştirmek için Boşluk’a basın": "交差投げ縄 — Space キーでオプションを切り替え",
+  "Çit kementi — türü değiştirmek için Boşluk’a basın": "フェンス投げ縄 — Space キーでオプションを切り替え",
+  "UZAT-TAŞI": "STRETCH",
+  "Esnetilecek nesneleri kesişen pencere (sağdan sola) ya da kesişen çokgenle seçin.": "ストレッチするオブジェクトを交差窓（右から左）またはポリゴン交差で選択。",
+  "{n} kesişen pencere": {
+    "other": "{n} 個の交差窓"
+  }
+}

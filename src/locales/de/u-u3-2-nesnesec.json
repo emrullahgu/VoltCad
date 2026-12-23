@@ -1,0 +1,29 @@
+{
+  "Seçimden çıkarılacak nesneleri seçin": "Aus der Auswahl zu entfernende Objekte wählen",
+  "{n} bulundu, {rem} çıkarıldı, toplam {total}": "{n} gefunden, {rem} entfernt, {total} gesamt",
+  "{n} bulundu, {groups} grup, toplam {total}": "{n} gefunden, {groups} Gruppe(n), {total} gesamt",
+  "{n} bulundu ({dup} yinelenen), toplam {total}": "{n} gefunden ({dup} doppelt), {total} gesamt",
+  "{n} bulundu": "{n} gefunden",
+  "{n} bulundu, toplam {total}": "{n} gefunden, {total} gesamt",
+  "Grup adını girin": "Gruppennamen eingeben",
+  "İlk çokgen noktasını belirtin": "Ersten Polygonpunkt angeben",
+  "Çizginin bitiş noktasını belirtin": "Endpunkt der Linie angeben",
+  "Grup adı gerekli.": "Ein Gruppenname ist erforderlich.",
+  "Geçersiz nokta: çokgen kenarları kesişemez.": "Ungültiger Punkt: Polygonsegmente dürfen sich nicht schneiden.",
+  "{n} nokta seçildi, {found} nesne bulundu": "{n} gewählt, {found} gefunden",
+  "*Geçersiz seçim* Bir nokta ya da şunlardan biri gerekli: {list}": "*Ungültige Auswahl* Erwartet wird ein Punkt oder {list}",
+  "Grup bulunamadı: {name}": "Gruppe nicht gefunden: {name}",
+  "Çizimde seçilebilecek nesne yok.": "Die Zeichnung enthält keine auswählbaren Objekte.",
+  "Önceki seçim kümesi yok.": "Kein vorheriger Auswahlsatz vorhanden.",
+  "Geri alınacak seçim yok.": "Keine Auswahl zum Rückgängigmachen vorhanden.",
+  "Alt nesne (yüz, kenar, köşe) seçimi henüz yok; nesneler bütün olarak seçilir.": "Die Auswahl von Unterobjekten (Fläche, Kante, Scheitelpunkt) ist noch nicht verfügbar; es werden ganze Objekte gewählt.",
+  "Pencere kementi — türü değiştirmek için Boşluk’a basın": "Fenster-Lasso – Leertaste drücken, um den Typ zu wechseln",
+  "Kesişen kement — türü değiştirmek için Boşluk’a basın": "Kreuzen-Lasso – Leertaste drücken, um den Typ zu wechseln",
+  "Çit kementi — türü değiştirmek için Boşluk’a basın": "Zaun-Lasso – Leertaste drücken, um den Typ zu wechseln",
+  "UZAT-TAŞI": "STRECKEN",
+  "Esnetilecek nesneleri kesişen pencere (sağdan sola) ya da kesişen çokgenle seçin.": "Zu streckende Objekte mit Kreuzen-Fenster (von rechts nach links) oder Kreuzen-Polygon wählen.",
+  "{n} kesişen pencere": {
+    "one": "{n} Kreuzen-Fenster",
+    "other": "{n} Kreuzen-Fenster"
+  }
+}
