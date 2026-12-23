@@ -65,7 +65,7 @@ export const REVIEW_ALLOW = Object.freeze([
   'appupdate',
   // Ü5.1 dock.js: palet düzeni, temiz ekran (yalnız arayüz; belgeyi değiştirmez)
   'cleanscreenon', 'cleanscreenoff', 'cleanscreen', 'commandline', 'commandlinehide', 'hidepalettes', 'showpalettes', 'propertiesclose',
-  'layerclose', 'toolpalettesclose', 'adcclose', 'qcclose', 'modules', 'dockreset',
+  'layerclose', 'toolpalettesclose', 'adcclose', 'qcclose', 'blockspaletteclose', 'modules', 'dockreset',
   // Ü5.2 workspace.js: çalışma alanı (yalnız arayüz düzeni; profil dosyası çizim verisi içermez)
   'workspace', 'wssave', 'wssavecl', 'wssettings', 'wsreset', 'wsexport', 'wsimport', 'sv_wscurrent', 'sv_wsautosave',
   // Ü3.5: panoya kopyalama (belgeyi değiştirmez); kesme ve yapıştırma yasak listesinde
@@ -325,6 +325,8 @@ export const REVIEW_DENY = Object.freeze([
   'laymcur', 'layiso', 'layuniso', 'layoff', 'layfrz', 'laylck', 'layulk', 'layon', 'laythw', 'laymch', 'laycur', 'laydel', 'layisopick', 'laycurpick',
   'laywalk', 'laywalkpick',
   // xref.js
+  // Ü5.3: Bloklar paleti (yerleştirme), araç paletinden tarama
+  'blockspalette', 'palhatch',
   'xrefpalette', 'xrefreload', 'xrefunload', 'xrefdetach', 'xrefbind', 'xrefcmd', 'xclip',
   // plotstyles.js (Ü4.4: çizimin etkin çizim stili tablosu ve katman stilleri belge ayarıdır)
   'plotStylesManager',

@@ -175,7 +175,7 @@ const app = {
   editEntity,
   askHatch,
   askName,
-  showBlocks: () => { showTab('symbols'); setTimeout(() => $('#blockList')?.scrollIntoView({ block: 'start' }), 50); },
+  showBlocks: () => showTab('x-blocks'), // Ü5.3: INSERT → Bloklar paleti
   plotDialog: () => plotDialog(),
   panelDialog: () => panelDialog(),
   boqDialog: () => boqDialog(),

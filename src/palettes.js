@@ -580,7 +580,7 @@ export function describeMacro(text) {
  * (e.key.toLowerCase()) denetlediğinden Ctrl+Shift+O/P/Y/F da aynı işi yapar; bunlar da ayrılmıştır.
  * Palet kısayolları src/ui/dock/model.js SHORTCUTS'tan gelir; Alt+rakam yalnız tarayıcıda ayrılmıştır (masaüstünde serbest).
  */
-const DOCK_KEYS = { clean: t('Temiz ekran'), props: t('Özellikler'), symbols: t('Semboller ve bloklar'), 'x-palettes': t('Araç paletleri'), 'x-quickcalc': t('Hızlı hesap'), cmd: t('Komut satırı') };
+const DOCK_KEYS = { clean: t('Temiz ekran'), props: t('Özellikler'), 'x-dc': t('Tasarım Merkezi'), 'x-palettes': t('Araç paletleri'), 'x-quickcalc': t('Hızlı hesap'), cmd: t('Komut satırı') };
 export function dockShortcuts(web) {
   const e = Object.entries(DOCK_SHORTCUTS);
   return Object.fromEntries([['Ctrl+Shift+H', t('Tüm paletleri gizle')], ...e.map(([d, a]) => ['Ctrl+' + d, DOCK_KEYS[a]]), ...(web ? e.map(([d, a]) => ['Alt+' + d, DOCK_KEYS[a]]) : [])]);

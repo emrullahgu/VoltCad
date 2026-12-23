@@ -11,7 +11,7 @@
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerLoadHook, registerNativeHook,
   registerDxfWriter, registerDxfFinalizer, registerXdataField, registerSysvar, getSysvar, registerInit, registerSavePathHook,
-  registerBlockWriteHook, registerPrimFilter, getHost,
+  registerBlockWriteHook, registerPrimFilter, getHost, registry,
 } from '../ext-api.js';
 import {
   XREF_STATUS, STATUS_LABEL, CONFLICT, CONFLICT_LABEL, PATH_LABEL, buildXrefContent, loadXref, attachXref, unloadXref, detachXref, paperDeleteChanges, bindXref,
@@ -594,12 +594,28 @@ const fmtSize = (n) => (!n ? '—' : n > 1048576 ? `${(n / 1048576).toFixed(1)} 
 const fmtDate = (s) => { if (!s) return '—'; try { return new Date(s).toLocaleString(numLocale(), { dateStyle: 'short', timeStyle: 'short' }); } catch { return s; } };
 const STATUS_COLOR = { loaded: 'var(--ok, #3fb950)', unloaded: 'var(--muted)', notfound: 'var(--danger, #f85149)', reload: '#d29922', unresolved: 'var(--danger, #f85149)' };
 
+/** Başka eklentilerin referans türleri (registerXrefSource); hatalı kaynak listeyi kırmaz */
+function otherRows(doc) {
+  return (registry.xrefSources || []).flatMap((s) => { try { return (s.rows(doc) || []).map((r) => ({ ...r, key: `${s.key}:${r.id}` })); } catch (err) { console.warn('XREF kaynağı', s.key, err); return []; } });
+}
+/** Satır: tık / Enter / Boşluk seçer, çift tık eklemeleri seçer, ok tuşlarıyla gezilir */
+function rowAttrs(el, key, dbl = null) {
+  const pick = () => { if (S.sel === key) return; S.sel = key; renderPalette(el); [...(el.querySelectorAll?.('tr[data-key]') || [])].find((r) => r.dataset.key === key)?.focus(); }; // çift tıkın ikinci tıkı satırı yenilemez
+  return { 'data-key': key, tabindex: '0', 'aria-selected': String(S.sel === key), style: `cursor:pointer;${S.sel === key ? 'background:color-mix(in srgb, var(--accent) 22%, transparent)' : ''}`, onclick: pick, ondblclick: dbl,
+    onkeydown: (e) => {
+      if (e.key === 'Enter' && S.sel === key && dbl) { e.preventDefault(); dbl(); return; }
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); return; }
+      const n = e.key === 'ArrowDown' ? e.currentTarget.nextElementSibling : e.key === 'ArrowUp' ? e.currentTarget.previousElementSibling : null;
+      if (n?.dataset?.key) { e.preventDefault(); n.focus(); }
+    } };
+}
 function renderPalette(el) {
   S.panelEl = el;
   const h = H();
   if (!h) return;
   const { h: E } = h, doc = model();
-  const rows = listXrefs(doc), unders = listUnderlays(doc);
+  const rows = listXrefs(doc), unders = listUnderlays(doc), others = otherRows(doc);
+  const keep = el.querySelector?.('.xr-list')?.scrollTop || 0;
   const btn = (label, title, onclick, cls = 'btn small') => E('button', { class: cls, type: 'button', title, onclick }, label);
   const top = E('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' },
     btn(t('DWG/DXF ekle…'), t('Dış referans ekle (XATTACH / XA)'), () => attachFlow(), 'btn small primary'),
@@ -609,7 +625,7 @@ function renderPalette(el) {
   const table = E('table', { class: 'count-table' });
   table.append(E('tr', {}, E('th', {}, t('Referans')), E('th', {}, t('Durum')), E('th', {}, t('Tür')), E('th', { style: 'text-align:right' }, t('Adet'))));
   for (const r of rows) {
-    const tr = E('tr', { style: `cursor:pointer;${S.sel === r.name ? 'background:var(--sel, rgba(0,200,255,.12))' : ''}`, title: `${r.path || r.file || ''}${r.found ? t('\nBulunduğu: {found}', { found: r.found }) : ''}`, onclick: () => { S.sel = r.name; renderPalette(el); }, ondblclick: () => selectRefs(r.name) },
+    const tr = E('tr', { ...rowAttrs(el, r.name, () => selectRefs(r.name)), title: `${r.path || r.file || ''}${r.found ? t('\nBulunduğu: {found}', { found: r.found }) : ''}` },
       E('td', {}, `${'  '.repeat(r.depth)}${r.depth ? '↳ ' : ''}${r.name}`),
       E('td', { style: `color:${STATUS_COLOR[r.status] || ''}` }, t(r.statusLabel)),
       E('td', {}, r.overlay ? t('Bindirme') : t('Ekli')),
@@ -618,14 +634,17 @@ function renderPalette(el) {
   }
   for (const u of unders) {
     const key = 'img:' + u.ids[0];
-    table.append(E('tr', { style: `cursor:pointer;${S.sel === key ? 'background:var(--sel, rgba(0,200,255,.12))' : ''}`, onclick: () => { S.sel = key; renderPalette(el); } },
+    table.append(E('tr', rowAttrs(el, key),
       E('td', {}, `🖼 ${u.name}`), E('td', { style: `color:${u.status === 'unloaded' ? 'var(--muted)' : ''}` }, t(u.statusLabel, u.statusParams)), E('td', {}, u.type === 'PDF' ? 'PDF' : t('Resim')), E('td', { class: 'n' }, String(u.count))));
   }
-  const parts = [E('h3', {}, t('Dış referanslar (XREF)')), top, table];
-  if (!rows.length && !unders.length) parts.push(E('p', { class: 'muted' }, t('Çizimde dış referans ya da altlık yok. "DWG/DXF ekle…" (XATTACH) ile bağlayın.')));
+  for (const o of others) {
+    table.append(E('tr', { ...rowAttrs(el, o.key, o.select), title: o.title || o.name }, E('td', {}, o.name), E('td', { style: o.bad ? 'color:var(--danger)' : '' }, o.status || ''), E('td', {}, o.type || ''), E('td', { class: 'n' }, o.count == null ? '' : String(o.count))));
+  }
+  const parts = [E('h3', {}, t('Dış referanslar (XREF)')), top, E('div', { class: 'xr-list', style: 'max-height:45vh;overflow:auto' }, table)];
+  if (!rows.length && !unders.length && !others.length) parts.push(E('p', { class: 'muted' }, t('Çizimde dış referans ya da altlık yok. "DWG/DXF ekle…" (XATTACH) ile bağlayın.')));
   // ayrıntılar
   const r = rows.find((q) => q.name === S.sel);
-  const u = unders.find((q) => 'img:' + q.ids[0] === S.sel);
+  const u = unders.find((q) => 'img:' + q.ids[0] === S.sel), o = others.find((q) => q.key === S.sel);
   if (r) {
     const grid = E('div', { class: 'prop-grid', style: 'margin-top:8px' });
     const add = (k, v) => grid.append(E('label', {}, k), E('div', { class: 'ro' }, v));
@@ -660,9 +679,16 @@ function renderPalette(el) {
       btn(t('Seç'), t('Örnekleri seç'), () => { const ed = h.editor; ed.sel.clear(); u.ids.forEach((id) => ed.sel.add(id)); ed.selectionChanged?.(); }));
     parts.push(E('h3', { style: 'margin-top:10px' }, t('Ayrıntılar')), grid, acts);
   }
+  else if (o) {
+    const grid = E('div', { class: 'prop-grid', style: 'margin-top:8px' });
+    for (const [k, v] of [[t('Ad'), o.name], [t('Tür'), o.type || '—'], [t('Durum'), o.status || '—'], ...(o.details || [])]) grid.append(E('label', {}, k), E('div', { class: 'ro' }, String(v ?? '—')));
+    parts.push(E('h3', { style: 'margin-top:10px' }, t('Ayrıntılar')), grid, E('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px;margin-top:6px' }, ...(o.actions || []).map((a) => btn(a.label, a.title || a.label, a.run, a.danger ? 'btn small danger' : 'btn small'))));
+  }
   parts.push(E('p', { class: 'muted', style: 'margin-top:8px' }, t('VISRETAIN={v} · XCLIPFRAME={v1} · Çift tık: eklemeleri seç. Komutlar: XATTACH, -XREF, XCLIP.', { v: getSysvar('VISRETAIN', 1), v1: getSysvar('XCLIPFRAME', 2) })));
   el.replaceChildren(...parts);
+  if (keep) { const l = el.querySelector?.('.xr-list'); if (l) l.scrollTop = keep; }
 }
+registry.xrefPalette = () => renderPanel(); // registerXrefSource: liste değişince yenilenir
 
 /** Aynı dış referanstan yeni ekleme (yükleme yok) */
 function attachExisting(name) {

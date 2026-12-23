@@ -2,12 +2,11 @@
 // (geçerli çizim ya da ayrı yüklenen DWG / DXF / VCAD). Saf kopyalama: src/content.js. DOM yalnız dosya seçiminde.
 //
 // Gizlilik: dosyalar yalnız bu cihazda okunur; saklanan tek şey yerel depoda dosya yolu ve blok adıdır.
-// Başka bir kaynak türü eklemek (ör. bulut klasörü): registerContentSource({ id, label, list: async () => [{ name, open }] })
+// Başka bir kaynak türü eklemek (ör. bulut klasörü): registerContentSource({ id, label, items: [{ name, open: async () => kaynak }] })  (kaynak: openData sonucu)
 import { getHost, registry } from '../ext-api.js';
 import { CadDocument } from '../document.js';
 import { contentLoadSteps, loadQuiet } from '../quietload.js';
 import { decodeVcad, isZip } from '../vcadfile.js';
-import { decodeText } from '../textdecode.js';
 import { importDimStyles } from '../dimstyle.js';
 import { blockDeps } from '../block/core.js';
 import { blockPreviewSvg } from '../palettes.js';
@@ -65,6 +64,7 @@ export const openSources = () => [...open.values()];
 export const sourceById = (id) => (!id ? currentSource() : open.get(id) || null);
 export const closeSource = (id) => open.delete(id);
 
+const decodeText = (b) => { try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { return new TextDecoder('windows-1254').decode(b); } };
 async function parse(name, data) {
   const buf = data instanceof ArrayBuffer ? data.slice(0) : new Uint8Array(data).slice().buffer;
   const d = new CadDocument();

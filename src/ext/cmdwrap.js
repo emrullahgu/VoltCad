@@ -1,6 +1,6 @@
 // Ü1.3 — AutoCAD sarmalayıcı komutları (acad.pgp hedefleri). Ayrıntı: docs/features/pgp.md
 //   LAYER (LA)            katman paneli          · -LAYER (-LA)  komut satırı: [?/Yap/Geçerli/yeNi/Ad değiştir/Aç/Kapat/…]
-//   PROPERTIES (PR CH MO) özellik paneli          · ADCENTER (ADC DC) blok/sembol paneli
+//   PROPERTIES (PR CH MO) özellik paneli          (ADCENTER: Ü5.3 designcenter.js)
 //   OPEN · NEW · QSAVE · SAVE · SAVEAS · CLOSE  dosya işlemleri (SAVE AutoCAD'deki gibi farklı kaydet sorar)
 //   UNITS (UN)            birim diyaloğu          · -UNITS (-UN) komut satırı
 //   -PAN (-P)             yer değiştirmeyle kaydırma
@@ -28,8 +28,6 @@ registerCommand(['LAYER', 'KATMAN', 'KATMANLAR'], 'layer');
 registerAction('layer', (ed, app) => { const a = app || H()?.app; if (a?.showTab) a.showTab('layers'); else startLayerCl(ed); });
 registerCommand(['PROPERTIES', 'PROPS', 'OZELLIKLER', 'ÖZELLİKLER'], 'properties');
 registerAction('properties', (ed, app) => { (app || H()?.app)?.showTab?.('props'); });
-registerCommand(['ADCENTER', 'TASARIMMERKEZI', 'TASARIMMERKEZİ'], 'adcenter');
-registerAction('adcenter', (ed, app) => { const a = app || H()?.app; if (a?.showBlocks) a.showBlocks(); else a?.showTab?.('symbols'); });
 
 // ---------------------------------------------------------------- dosya
 const file = (k) => (ed, app) => { const f = (app || H()?.app)?.fileOps?.[k]; if (f) f(); else msg(t('Bu ortamda dosya işlemi yok.'), true); };
