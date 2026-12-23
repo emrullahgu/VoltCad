@@ -60,7 +60,7 @@ DXF kaydında kaybolan ya da dönüştürülen nesne varsa kayıttan sonra tek s
 - Eski R13 OLE nesnesi (`OLEFRAME`) DWG'den geldiğinde OLE2 başlığı ve köşeleri taşımaz: yer tutucu çizilmez, DXF'e yazılmaz, kayıt raporunda "kaybolur" görünür. DXF'ten gelen `OLEFRAME` ham olarak korunur.
 - DXF R12 kaydında OLE yazılmaz; taşınmış ya da döndürülmüş OLE'nin yer tutucusu da (çerçeve, köşegenler, etiket) dosyaya geometri olarak girmez.
 - `DXFPASS = 0` iken ham saklanan ama VoltCAD'in çizebildiği türler patlatılarak yazılır; kayıt raporu bunları "dönüştürülür", çizilemeyenleri "kaybolur" sayar.
-- `IMAGE` hâlâ çerçeve olarak yazılır (Ü2.4). `IMAGEDEF` kök sözlükle korunur ama ona başvuran resim nesnesi yoktur.
+- `IMAGE` ve `IMAGEDEF` nesne olarak korunur (Ü2.4, `docs/features/resimler.md`).
 - OLE2FRAME DXF kod sırası AutoCAD DXF başvurusuna göre yazıldı. AutoCAD ve ODA FileConverter ile doğrulama yapılmadı (Ü2.11).
 
 ## Testler

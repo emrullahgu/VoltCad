@@ -95,6 +95,14 @@ test('yama yolu: ters kırpma (290) korunur; tek tanım, sözlük ve reaktör ba
     assert.ok(def.P.some((p) => p[0] === 330 && p[1] === rc.h), 'IMAGEDEF reaktör listesi');
   }
 });
+test('tam yazım: tek ACAD_IMAGE_DICT, yinelenen tutamaç yok, bütün başvurular çözülür', () => {
+  for (const o of [{ patch: false }, DWG_DXF_OPTS]) {
+    const R = X.recsOf(X.quiet(() => writeDxf2004(X.open(X.rasterDxf()), o))), hs = R.filter((r) => r.h && r.type !== 'DIMSTYLE').map((r) => r.h), H = new Map(R.filter((r) => r.h).map((r) => [r.h, r]));
+    assert.equal(new Set(hs).size, hs.length);
+    for (const k of ['ACAD_IMAGE_DICT', 'ACAD_IMAGE_VARS']) assert.equal(R.flatMap((r) => r.P).filter((p) => p[0] === 3 && p[1] === k).length, 1, k);
+    for (const r of R.filter((x) => /^(IMAGE|IMAGEDEF|IMAGEDEF_REACTOR|RASTERVARIABLES)$/.test(x.type))) for (const [c, v] of r.P) if ([330, 340, 360].includes(c)) assert.ok(H.has(v), `${r.type} ${c} ${v}`);
+  }
+});
 test('çizim sırası: resmin altındaki ve üstündeki nesneler yerinde kalır', () => {
   for (const [, save] of paths) {
     const d = X.open(X.rasterDxf());
