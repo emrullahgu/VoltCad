@@ -18,7 +18,9 @@
 // Sınırlar: docs/features/dxfpass.md.
 import { satFromSabHex } from './acis/sabsat.js'; // Ü2.10b
 import { contentHash } from './dxfident.js';
-import { NATIVE_TYPES, isNativeDim, nativeFields, attachNative, sealNative, natFromScan, dimStyleBody, dimStyleValues, symbolHandle } from './dxf/nativerec.js'; // Ü2.10b: yerel ölçü / LEADER / MLINE kaydı
+import { NATIVE_TYPES, isNativeDim, nativeFields, attachNative, sealNative, natFromScan, dimStyleBody, dimStyleValues, symbolHandle, scaleHandles } from './dxf/nativerec.js'; // Ü2.10b: yerel ölçü / LEADER / MLINE kaydı
+import { rebuildContexts, annoRemoved } from './dxf/annoctx.js';
+import { annoKind } from './annoscale.js';
 import { acdsRecord } from './acis/decrypt.js'; // d3c/acis3d: R2013+ DXF ACIS (SAB) verisi
 import { OLE_TYPES, transformRawOle } from './ole.js'; // u2-1-ole: taşınan OLE2FRAME bloğa sarılmadan yazılır
 
@@ -856,6 +858,8 @@ function writeWrapped(e, owner, w, st) {
  * yabancı XDATA nesnenin kendi kodlarının sonuna, uzantı sözlüğü (değişmediyse) tutamaçtan hemen sonra eklenir.
  * Ham türde gövde aynen yazılır.
  */
+/** XDATA'dan bir uygulamanın grubunu çıkarır */
+function dropApp(xd, app) { let on = true; return (xd || []).filter(([c, v]) => { if (c === 1001) on = up(v) !== app; return on; }); }
 export function writePassEntity(e, owner, w) {
   const p = e?._pass;
   if (!p || typeof p !== 'object' || !passOptions.enabled) return false;
@@ -891,17 +895,21 @@ export function writePassEntity(e, owner, w) {
   st.stats.entities++;
   const modified = !passUnmodified(e);
   const xdSrc = w.dimXd?.get(e) || p.xd; // Ü2.10b: ölçeklenen ölçünün DIMSCALE geçersiz kılması
-  if (xdSrc?.length && !wrapped) {
-    const xd = xdataOut(xdSrc, e, w, st, modified);
+  const xdUse = annoRemoved(e) ? dropApp(xdSrc, 'ACADANNOTATIVE') : xdSrc;
+  if (xdUse?.length && !wrapped) {
+    const xd = xdataOut(xdUse, e, w, st, modified);
     if (xd.length) { arr.splice(j, 0, ...xd); st.stats.xdata++; }
   }
-  if (p.objs && p.xdict && !wrapped && !modified && hi >= 0) {
+  // Ü2.10b: değişen açıklamalı nesnenin bağlam verisi (ölçek listesi, ölçek başına konum) güncellenerek yazılır
+  const ctx = modified && !wrapped && p.objs && p.xdict ? rebuildContexts(e, w.doc, { scaleH: (n) => scaleHandles(w).get(up(n)) || null, newH: () => w.H() }) : undefined;
+  if (ctx === null) { (w.annoDrop ||= new Set()).add(normH(p.xdict)); if (e._anno || !annoKind(e)) st.stats.annoLost = (st.stats.annoLost || 0) + 1; }
+  if (p.objs && p.xdict && !wrapped && (!modified || ctx) && hi >= 0) {
     let has = false;
     for (let k = start + 1; k < j; k++) if (arr[k][0] === 102 && String(arr[k][1]) === '{ACAD_XDICTIONARY') has = true;
     if (!has) {
       const root = w.handles?.keep?.(p.xdict) || w.H();
       arr.splice(hi + 1, 0, [102, '{ACAD_XDICTIONARY'], [360, root], [102, '}']);
-      st.pending.push({ e, p, root, owner: wh });
+      st.pending.push({ e, p: ctx ? { ...p, objs: ctx.objs } : p, root, owner: wh, map: ctx?.map });
       st.stats.xdict++;
     }
   }
@@ -1056,7 +1064,7 @@ export function passFinalize(w) {
   // uzantı sözlüğü ağaçları
   for (const it of st.pending) {
     const root = normH(it.p.xdict);
-    emitTree(it.p.objs || {}, [root], new Map([[root, it.root]]), () => it.owner, it.p.cls, w, st, objsOut);
+    emitTree(it.p.objs || {}, [root], new Map([[root, it.root], ...(it.map || [])]), () => it.owner, it.p.cls, w, st, objsOut);
   }
   // u2-1-ole: ham varlığın sahip olduğu (360) nesneler (tutamaçlar writeRaw'da ayrıldı)
   for (const it of st.own) emitTree(it.objs, it.roots, it.map, () => it.owner, it.cls, w, st, objsOut);

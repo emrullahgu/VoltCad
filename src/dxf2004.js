@@ -774,7 +774,7 @@ export function writeDxf2004(doc, opts = {}) {
   P[hs][1] = (seed + 1).toString(16).toUpperCase();
   // u2-3-dxf-yama: kaynak DXF'ten açılan çizim — değişmeyen her şey kaynaktan aynen, yalnız değişen/eklenen/silinen yeniden kodlanır
   // (uygun değilse ya da hata olursa null → aşağıdaki tam yeniden yazım; neden patchwriter.lastPatchReport'ta)
-  if (marks) { const txt = patchDxf(doc, P, { marks, docBlocks: new Set([...used, ...(extW.dimReuse || [])]), acds: extW.acds }); if (txt != null) return txt; if (extW.acds) return writeDxf2004(doc, { ...opts, patch: false }); }
+  if (marks) { const txt = patchDxf(doc, P, { marks, docBlocks: new Set([...used, ...(extW.dimReuse || [])]), acds: extW.acds, annoDrop: extW.annoDrop }); if (txt != null) return txt; if (extW.acds) return writeDxf2004(doc, { ...opts, patch: false }); }
   return P.map(([c, v]) => `${String(c).padStart(3, ' ')}\r\n${v}`).join('\r\n') + '\r\n';
 }
 

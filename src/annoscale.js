@@ -234,9 +234,18 @@ export function annotateNew(doc, e, { paperGiven = false } = {}) {
 }
 /** Ek açıklamayı kaldırır (model boyutu korunur) */
 export function clearAnno(e) { if (e && '_anno' in e) { delete e._anno; return true; } return false; }
+/** Ü2.10b: ölçek başına konum (AutoCAD bağlam verisi; _anno.off = [[k, dx, dy]], varsayılan temsil başta) — yazı k ölçeğindeki yerine geçer */
+function shiftTo(e, k) {
+  const of = (v) => e._anno.off.find((o) => near(o[0] / v, 1)) || e._anno.off[0];
+  const a = of(e._anno.k), b = of(k), dx = b[1] - a[1], dy = b[2] - a[2];
+  if (!dx && !dy) return;
+  const pts = e.type === 'TEXT' ? [e.startPoint, e.endPoint && (e.endPoint.x || e.endPoint.y) ? e.endPoint : null] : [e.insertionPoint];
+  for (const p of pts) if (p) { p.x += dx; p.y += dy; }
+}
 /** Kâğıt boyutlarını k katsayısıyla model boyutuna uygular */
 export function applyK(e, k, blocks = null) {
   if (!isAnno(e) || !okN(k)) return e;
+  if (e._anno.off) shiftTo(e, k);
   writeSizes(e, scaleSizes(e._anno.paper, k), blocks);
   e._anno.k = k;
   return e;
@@ -328,6 +337,8 @@ export function reconcileChanges(doc, changes) {
     const a = e._anno;
     if (!Array.isArray(a.scales) || !a.scales.length) a.scales = [cfgOf(doc).cur];
     if (!a.paper || typeof a.paper !== 'object') { a.paper = scaleSizes(readSizes(e), 1 / k); a.k = k; n++; continue; }
+    // geçerli ölçeği desteklemeyen nesne kendi ölçeğinde kalır (Ü2.10b: AutoCAD'den gelen, başka ölçekte kurulu yazı taşınınca boyu değişmesin)
+    if (a.k > 0 && !near(a.k, k) && c.before?._anno?.k === a.k && !supportsN(doc, e, curN(doc))) { const w = scaleSizes(readSizes(e), 1 / a.k); if (!sameSizes(w, a.paper)) { a.paper = w; n++; } continue; }
     if (!(a.k > 0) || !near(a.k, k)) { applyK(e, k, doc.blocks); n++; continue; }
     const want = scaleSizes(readSizes(e), 1 / k);
     if (!sameSizes(want, a.paper)) { a.paper = want; n++; }

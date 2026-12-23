@@ -541,6 +541,7 @@ function readableAngle(refl, rot) {
  * Eşit olmayan ölçek desteklenmez (yay/daire geometrisini bozar).
  */
 export function transformEntity(e, m) {
+  if (e._anno?.off) e._anno.off = e._anno.off.map(([k, x, y]) => [k, m[0] * x + m[2] * y, m[1] * x + m[3] * y]); // Ü2.10b: ölçek başına konum farkları
   const det = m[0] * m[3] - m[1] * m[2];
   const sc = Math.sqrt(Math.abs(det)) || 1;
   const mir = det < 0;

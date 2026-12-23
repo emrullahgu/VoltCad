@@ -224,3 +224,108 @@ test('ACIS: R2013+ yamasında veri SAB olarak ACDSDATA\'da kalır; taşınan ve 
   assert.equal(saveReport(s).lost['3DSOLID'], 1);
   assert.equal(recsOf(writeDxf2004(s, { patch: false }), '3DSOLID').length, 0);
 });
+
+// ---------------------------------------------------------------- 1) açıklamalı bağlam verisi (sentetik: depodaki örneklerde yok)
+
+const { afterDxfLoad } = await import('../src/ext/annoscale.js');
+const { registry } = await import('../src/ext-api.js');
+registry.loadHooks.push((db, doc) => { afterDxfLoad(doc); }); // uygulamada registerInit içinde kaydedilir
+const A = await import('../src/annoscale.js');
+
+/** Açıklamalı TEXT (1:50 ve 1:100, farklı konum), MTEXT ve INSERT içeren kaynak; CANNOSCALE = 1:50 */
+function annoDxf() {
+  const d = new CadDocument();
+  d.blocks.set('B1', { name: 'B1', basePoint: { x: 0, y: 0, z: 0 }, entities: [{ type: 'LINE', layer: '0', startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 1, y: 0, z: 0 } }] });
+  d.addEntities('x', [
+    { type: 'TEXT', layer: '0', text: 'YAZI', startPoint: { x: 10, y: 20, z: 0 }, textHeight: 125, rotation: 0, styleName: 'Standard' },
+    { type: 'MTEXT', layer: '0', text: 'COK', insertionPoint: { x: 500, y: 0, z: 0 }, textHeight: 125, rectWidth: 1000, rotation: 0, attachmentPoint: 1, styleName: 'Standard' },
+    { type: 'INSERT', layer: '0', name: 'B1', insertionPoint: { x: 0, y: 900, z: 0 }, xScale: 50, yScale: 50, zScale: 50, rotation: 0 },
+  ]);
+  d._scaleList = [{ name: '1:50', paper: 1, drawing: 50 }, { name: '1:100', paper: 1, drawing: 100 }, { name: '1:20', paper: 1, drawing: 20 }];
+  const L = writeDxf2004(d).split(/\r?\n/), R = []; // kayıtlar: [[kod, değer], …]
+  for (let i = 0; i + 1 < L.length; i += 2) { const q = [+L[i], L[i + 1]]; if (q[0] === 0) R.push([]); R[R.length - 1].push(q); }
+  const pr = (...a) => { const o = []; for (let i = 0; i < a.length; i += 2) o.push([+a[i], String(a[i + 1])]); return o; };
+  const hd = R[0]; hd[hd.findIndex((q) => q[1] === '$HANDSEED') + 1][1] = 'FFFF';
+  const scale = (n) => v(R.find((r) => r[0][1] === 'SCALE' && v(r, 300) === n), 5), s50 = scale('1:50'), s100 = scale('1:100');
+  const objs = [];
+  const add = (type, h, cls, pos) => { // uzantı sözlüğü + AcadAnnotative + iki bağlam
+    const r = R.find((x) => x[0][1] === type), own = v(r, 5), x = r.findIndex((q) => q[0] === 1001);
+    if (x >= 0) r.splice(x);
+    r.splice(r.findIndex((q) => q[0] === 5) + 1, 0, ...pr(102, '{ACAD_XDICTIONARY', 360, h + '0', 102, '}'));
+    r.push(...pr(1001, 'AcadAnnotative', 1000, 'AnnotativeData', 1002, '{', 1070, 1, 1070, 1, 1002, '}'));
+    objs.push(pr(0, 'DICTIONARY', 5, h + '0', 330, own, 100, 'AcDbDictionary', 280, 1, 281, 1, 3, 'AcDbContextDataManager', 360, h + '1', 3, 'BASKA_VERI', 360, h + '5'),
+      pr(0, 'DICTIONARY', 5, h + '1', 330, h + '0', 100, 'AcDbDictionary', 280, 1, 281, 1, 3, 'ACDB_ANNOTATIONSCALES', 360, h + '2'),
+      pr(0, 'DICTIONARY', 5, h + '2', 330, h + '1', 100, 'AcDbDictionary', 280, 1, 281, 1, 3, '*A1', 360, h + '3', 3, '*A2', 360, h + '4'),
+      ...[[h + '3', s50, 1], [h + '4', s100, 0]].map(([y, sc, def]) => pr(0, cls, 5, y, 330, h + '2', 100, 'AcDbObjectContextData', 70, 3, 290, def, 100, 'AcDbAnnotScaleObjectContextData', 340, sc, ...pos(def))),
+      pr(0, 'XRECORD', 5, h + '5', 330, h + '0', 100, 'AcDbXrecord', 280, 1, 1, 'BASKA'));
+  };
+  const xy = (c, x, y) => [c, x, c + 10, y], z = (c) => [c + 20, '0.0'];
+  add('TEXT', 'A1', 'ACDB_TEXTOBJECTCONTEXTDATA_CLASS', (d1) => [100, 'AcDbTextObjectContextData', 70, 0, 50, '0.0', ...(d1 ? xy(10, 10, 20) : xy(10, 40, 60)), ...xy(11, 0, 0)]);
+  add('MTEXT', 'A2', 'ACDB_MTEXTOBJECTCONTEXTDATA_CLASS', (d1) => [100, 'AcDbMTextObjectContextData', 70, 1, ...xy(10, 1, 0), ...z(10), ...xy(11, d1 ? 500 : 700, 0), ...z(11), 40, d1 ? 1000 : 2000, 41, 0, 42, 10, 43, 10, 71, 0]);
+  add('INSERT', 'A3', 'ACDB_BLKREFOBJECTCONTEXTDATA_CLASS', (d1) => [100, 'AcDbBlkrefObjectContextData', 50, 0, ...xy(10, 0, d1 ? 900 : 950), ...z(10), ...[41, 42, 43].flatMap((c) => [c, d1 ? 50 : 100])]);
+  const ap = R.findIndex((r) => r[0][1] === 'APPID');
+  R.splice(ap, 0, pr(0, 'APPID', 5, 'AF1', 330, v(R[ap], 330), 100, 'AcDbSymbolTableRecord', 100, 'AcDbRegAppTableRecord', 2, 'AcadAnnotative', 70, 0));
+  const ci = R.findIndex((r) => r[0][1] === 'SECTION' && v(r, 2) === 'CLASSES');
+  R.splice(ci + 1, 0, ...['TEXT', 'MTEXT', 'BLKREF'].map((k) => pr(0, 'CLASS', 1, `ACDB_${k}OBJECTCONTEXTDATA_CLASS`, 2, `AcDb${k}ObjectContextData`, 3, 'ObjectDBX Classes', 90, 1153, 91, 2, 280, 0, 281, 0)));
+  const nod = R.find((r) => r[0][1] === 'DICTIONARY'); nod.push(...pr(3, 'AcDbVariableDictionary', 350, 'AF2')); // CANNOSCALE = 1:50
+  objs.push(pr(0, 'DICTIONARY', 5, 'AF2', 330, v(nod, 5), 100, 'AcDbDictionary', 281, 1, 3, 'CANNOSCALE', 350, 'AF3'), pr(0, 'DICTIONARYVAR', 5, 'AF3', 330, 'AF2', 100, 'DictionaryVariables', 280, 0, 1, '1:50'));
+  let e = R.length - 1; while (R[e][0][1] !== 'ENDSEC') e--;
+  R.splice(e, 0, ...objs);
+  return R.flat().map(([c, x]) => `${c}\n${x}`).join('\n') + '\n';
+}
+const ctxRecs = (t, k) => recsOf(t, `ACDB_${k}OBJECTCONTEXTDATA_CLASS`).map((r) => ({ sc: v(recsOf(t, 'SCALE').find((s) => v(s, 5) === v(r, 340)), 300), def: +v(r, 290), x: +v(r, k === 'MTEXT' ? 11 : 10), y: +v(r, k === 'MTEXT' ? 21 : 20) })).sort((a, b) => a.sc.localeCompare(b.sc, 'en', { numeric: true }));
+const typ = (d, ty) => [...d.items.values()].find((x) => x.e.type === ty).e;
+
+test('Açıklamalı: bağlam verisi ölçek listesi, CANNOSCALE ve ölçek başına konum olarak okunur', () => {
+  const src = annoDxf(); audit(src);
+  const d = open(src, 'a.dxf'), tx = typ(d, 'TEXT'), mt = typ(d, 'MTEXT');
+  assert.equal(A.cfgOf(d).cur, '1:50');
+  assert.deepEqual(tx._anno.scales, ['1:50', '1:100']); assert.ok(Math.abs(tx._anno.paper.h - 2.5) < 1e-9);
+  assert.deepEqual(mt._anno.scales, ['1:50', '1:100']);
+  const at100 = A.displayEntity(d, tx, 100); assert.equal(at100.textHeight, 250); assert.deepEqual([at100.startPoint.x, at100.startPoint.y], [40, 60]);
+  assert.equal(A.displayEntity(d, mt, 100).insertionPoint.x, 700); assert.equal(tx.startPoint.x, 10);
+  A.setCannoscale(d, '1:100'); assert.deepEqual([typ(d, 'TEXT').startPoint.x, typ(d, 'TEXT').textHeight], [40, 250]);
+  d.undo(); assert.deepEqual([typ(d, 'TEXT').startPoint.x, typ(d, 'TEXT').textHeight], [10, 125]);
+});
+
+test('Açıklamalı: değişmeyen nesnenin bağlam verisi yamada aynen, tam yazımda eşdeğer kalır', () => {
+  const src = annoDxf();
+  for (const o of [{}, { patch: false }]) {
+    const d = open(src, 'a.dxf'); d.addEntities('x', [{ type: 'LINE', layer: '0', startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 1, y: 1, z: 0 } }]);
+    const t = writeDxf2004(d, o); audit(t);
+    for (const k of ['TEXT', 'MTEXT', 'BLKREF']) assert.deepEqual(ctxRecs(t, k), ctxRecs(src, k), k);
+    assert.equal(recsOf(t, 'XRECORD').filter((r) => v(r, 1) === 'BASKA').length, 3);
+    assert.deepEqual(typ(open(t, 'b.dxf'), 'TEXT')._anno, typ(d, 'TEXT')._anno);
+  }
+});
+
+test('Açıklamalı: taşınan / ölçeği eklenen / çıkarılan nesnede bağlam kayıtları güncellenir; geçersiz kalacak veri yazılmaz', () => {
+  const src = annoDxf();
+  for (const o of [{}, { patch: false }]) {
+    const d = open(src, 'a.dxf');
+    for (const ty of ['TEXT', 'MTEXT', 'INSERT']) moveE(d, typ(d, ty), xf(1000, 0));
+    let t = writeDxf2004(d, o); audit(t);
+    assert.deepEqual(ctxRecs(t, 'TEXT'), [{ sc: '1:50', def: 1, x: 1010, y: 20 }, { sc: '1:100', def: 0, x: 1040, y: 60 }]);
+    assert.deepEqual(ctxRecs(t, 'MTEXT'), [{ sc: '1:50', def: 1, x: 1500, y: 0 }, { sc: '1:100', def: 0, x: 1700, y: 0 }]);
+    assert.deepEqual(ctxRecs(t, 'BLKREF'), [{ sc: '1:50', def: 1, x: 1000, y: 900 }, { sc: '1:100', def: 0, x: 1000, y: 950 }]);
+    assert.equal(recsOf(t, 'XRECORD').filter((r) => v(r, 1) === 'BASKA').length, o.patch === false ? 0 : 3);
+    const r = open(t, 'b.dxf'); assert.equal(A.displayEntity(r, typ(r, 'TEXT'), 100).startPoint.x, 1040);
+    // ölçek ekle / çıkar, geçerli ölçeği değiştir
+    const d2 = open(src, 'a.dxf'); edit(d2, typ(d2, 'TEXT'), (e) => { A.addScaleTo(e, '1:20'); A.removeScaleFrom(e, '1:50'); });
+    A.setCannoscale(d2, '1:100', { auto: 0 });
+    t = writeDxf2004(d2, o); audit(t);
+    assert.deepEqual(ctxRecs(t, 'TEXT').map((x) => [x.sc, x.def]), [['1:20', 0], ['1:100', 1]]);
+    assert.deepEqual(open(t, 'c.dxf') && [...typ(open(t, 'c.dxf'), 'TEXT')._anno.scales].sort(), ['1:100', '1:20']);
+    // katman değişikliği: aynen
+    const d3 = open(src, 'a.dxf'); d3.addLayer('YENI'); for (const ty of ['TEXT', 'INSERT']) edit(d3, typ(d3, ty), (e) => { e.layer = 'YENI'; });
+    t = writeDxf2004(d3, o); audit(t); assert.deepEqual(ctxRecs(t, 'TEXT'), ctxRecs(src, 'TEXT')); assert.deepEqual(ctxRecs(t, 'BLKREF'), ctxRecs(src, 'BLKREF'));
+    // döndürülen INSERT: eski konumlu bağlam yazılmaz; ek açıklaması kaldırılan yazıda AcadAnnotative de kalmaz
+    const d4 = open(src, 'a.dxf'); moveE(d4, typ(d4, 'INSERT'), [0, 1, -1, 0, 0, 0]); edit(d4, typ(d4, 'TEXT'), (e) => A.clearAnno(e));
+    t = writeDxf2004(d4, o); audit(t); assert.equal(ctxRecs(t, 'BLKREF').length, 0); assert.equal(ctxRecs(t, 'TEXT').length, 0); assert.equal(ctxRecs(t, 'MTEXT').length, 2);
+    assert.ok(!recsOf(t, 'TEXT')[0].some(([c, x]) => c === 1001 && x === 'AcadAnnotative'));
+    assert.equal(typ(open(t, 'd.dxf'), 'TEXT')._anno, undefined);
+    // kopya: kendi bağlam kayıtları
+    const d5 = open(src, 'a.dxf'), cp = structuredClone(typ(d5, 'TEXT')); delete cp.handle; delete cp.uid; transformEntity(cp, xf(0, 5)); d5.addEntities('kopya', [cp]);
+    t = writeDxf2004(d5, o); audit(t); assert.deepEqual(ctxRecs(t, 'TEXT').map((x) => x.y).sort((a, b) => a - b), [20, 25, 60, 65]);
+  }
+});

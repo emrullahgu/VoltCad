@@ -11,10 +11,11 @@ import {
   registerLoadHook, registerSysvar, registerPropsSection, getHost, getSysvar,
 } from '../ext-api.js';
 import {
-  cfgOf, cfgRef, sanitizeCfg, setCannoscale, reconcileChanges, annotateNew, annoKind, isAnno, makeAnno, clearAnno, curK, curN, nOfName,
+  cfgOf, cfgRef, setCurRaw, sanitizeCfg, setCannoscale, reconcileChanges, annotateNew, annoKind, isAnno, makeAnno, clearAnno, curK, curN, nOfName,
   addScaleTo, removeScaleFrom, planAnnoUpdate, paperHeight, setPaperHeight, annoXdataPart, annoXdataSet, ANNO_XKEYS, finishDxfLoad,
   markImportedAnnotative, supportsN, DEFAULT_CFG,
 } from '../annoscale.js';
+import { readContexts } from '../dxf/annoctx.js'; // Ü2.10b: AutoCAD bağlam verisi (ölçek listesi, ölçek başına konum)
 import { scaleListOf, resolveScale, fmtNum } from '../scalelist.js';
 import { foreignAppNames } from '../dxfcompat.js';
 import { scalePicker } from './scalelist.js';
@@ -43,7 +44,11 @@ export function afterDxfLoad(doc) {
   if (!doc?.items) return { count: 0, marked: 0 };
   delete doc.annoscale;
   const r = finishDxfLoad(doc);
-  const marked = markImportedAnnotative(doc, foreignAppNames);
+  const ctx = readContexts(doc, { voted: r.count > 0 });
+  const cn = doc._nat?.canno; // bağlam verisi olmayan açıklamalı nesneler de dosyanın CANNOSCALE'ine göre çözülür
+  if (!r.count && !ctx && nOfName(doc, cn) > 0 && [...doc.items.values()].some((it) => annoKind(it.e) && foreignAppNames(it.e).some((s) => /^acadannotative$/i.test(s)))) setCurRaw(doc, cn, nOfName(doc, cn));
+  const marked = markImportedAnnotative(doc, foreignAppNames) + ctx;
+  for (const it of doc.items.values()) if (it.e._anno && it.e._pass && foreignAppNames(it.e).some((s) => /^acadannotative$/i.test(s))) it.e._pass.ann = 1;
   if (r.count || marked) {
     cfgRef(doc); // ek açıklamalı nesne var: ayar çizime yazılsın
     for (const it of doc.items.values()) if (it.e._anno || it.__annoRebuild) { delete it.__annoRebuild; doc._build(it); }

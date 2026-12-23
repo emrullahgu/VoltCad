@@ -831,6 +831,17 @@ function patchCore(doc, P, ctx) {
     }
   }
 
+  // Ü2.10b: değişen açıklamalı nesnenin bağlam verisi (AcDbContextDataManager) tazeden alınır; uzantı sözlüğünün diğer girdileri kaynakta kalır
+  for (const { g, f } of repl.values()) {
+    const sx = xdictOf(S, g[0]), fx = xdictOf(F, f.recs[0]), si = sx ? S.byHandle.get(sx) : null;
+    if (si == null || (!fx && !ctx.annoDrop?.has(sx))) continue;
+    const mgr = (D, i) => dictEntries(D, D.recs[i]).find((x) => up(x.key) === 'ACDBCONTEXTDATAMANAGER')?.h || null;
+    const sm = mgr(S, si), fi = fx ? F.byHandle.get(fx) : null, fm = fi != null ? mgr(F, fi) : null;
+    if (sm && (fm || !fx)) for (const i of subtree(S, sm)) dropRec(i);
+    if (fx) setM(fx, sx);
+    if (fm) for (const i of subtree(F, fm)) seeds.push([i, 'obj']);
+  }
+
   // ---------- değişen / yeni varlık grupları
   const esEnd = sEnt.b;
   const containerEnd = (m) => {
