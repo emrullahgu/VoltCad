@@ -123,12 +123,14 @@ export function createRibbon(o) {
     if (key) body.querySelector(`[data-key="${key}"]`)?.focus();
     fit();
   }
-  /** Sığmayan paneller sağdan başlayarak tek düğmeye iner (AutoCAD); yine sığmazsa yatay kaydırma */
+  /** Sığmayan paneller sağdan başlayarak önce yalnız simgeye, sonra tek düğmeye iner; yine sığmazsa yatay kaydırma */
   function fit() {
     const ps = [...body.children].filter((p) => !p.classList.contains('fields'));
-    for (const p of ps) p.classList.toggle('col', S.rib === 'panels');
-    if (S.rib === 'panels' || !shown()) return;
-    for (let i = ps.length - 1; i > 0 && body.scrollWidth > body.clientWidth + 1; i--) ps[i].classList.add('col');
+    for (const p of ps) { p.classList.toggle('col', S.rib === 'panels'); p.classList.remove('sm'); }
+    if (S.rib === 'panels' || !shown() || !body.clientWidth) return; // sayfaya eklenmeden ölçülemez: mount sonrası yeniden çağrılır
+    const over = () => body.scrollWidth > body.clientWidth + 1;
+    for (let i = ps.length - 1; i >= 0 && over(); i--) ps[i].classList.add('sm');
+    for (let i = ps.length - 1; i > 0 && over(); i--) ps[i].classList.add('col');
   }
   function paint() {
     if (!all().some((x) => x.id === active)) active = all()[0]?.id || 'home';

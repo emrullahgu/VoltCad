@@ -33,6 +33,7 @@ body.vc-menubar .tb-param, body.vc-menubar .tb-tools { display: none; }
 button.vc-rp-t { cursor: pointer; border-radius: 3px; } button.vc-rp-t:hover { background: var(--bg3); color: var(--fg); }
 .vc-rp-c { display: none; align-items: center; border: 1px solid transparent; border-radius: 4px; background: none; cursor: pointer; font-size: 12px; height: 88px; }
 .vc-rp.col > .vc-rp-b, .vc-rp.col > .vc-rp-t { display: none; } .vc-rp.col > .vc-rp-c { display: flex; }
+.vc-rp.sm .vc-rp-g .vc-rb .l { display: none; } .vc-rp.sm .vc-rp-g .vc-rb { width: 28px; justify-content: center; padding: 1px; }
 .vc-rf { flex-direction: column; justify-content: space-evenly; gap: 1px; }
 .vc-rf-r { display: grid; grid-template-columns: 84px 128px; align-items: center; gap: 6px; font-size: 12px; }
 .vc-rf-r .l { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -50,3 +51,4 @@ button.vc-rp-t { cursor: pointer; border-radius: 3px; } button.vc-rp-t:hover { b
 .vc-am-row .s { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 11px; }
 @media (max-width: 900px) { .vc-chrome { display: none; } body.vc-menus:not(.clean-screen) { grid-template-rows: auto 1fr auto; } body.vc-menubar .tb-param, body.vc-menubar .tb-tools { display: inline-flex; } }
 @media print { .vc-chrome, .vc-tip, .vc-am { display: none; } }
+.dk-mod-row.cmd svg { width: 16px; height: 16px; } /* Modüller penceresindeki komut satırları */

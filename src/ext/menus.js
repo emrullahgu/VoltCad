@@ -170,7 +170,7 @@ export function contextFields(tab) {
 }
 
 // ---------------------------------------------------------------- menü içerikleri
-const tabList = () => [...document.querySelectorAll('#panel .tab[data-tab]')].map((b) => ({ id: b.dataset.tab, label: b.textContent.trim() })).concat({ id: 'cmd', label: t('Komut') });
+const tabList = () => (!HAS_DOM ? [] : [...document.querySelectorAll('#panel .tab[data-tab]')].map((b) => ({ id: b.dataset.tab, label: b.textContent.trim() })).concat({ id: 'cmd', label: t('Komut') }));
 const dynamic = {
   recent: () => (app()?.fileOps?.recent?.() || []).slice(0, 12).map((p) => ({ label: p.split(/[\\/]/).pop(), kbd: '', run: () => app().fileOps.openRecent(p) })),
   palettes: () => paletteMenu(tabList(), { run: togglePalette, isOpen: app()?.dock?.on ? (id) => app().dock.manager.isOpen(id) : null }),
@@ -181,7 +181,7 @@ const dynamic = {
 const extra = (it) => ({ label: it.label, kbd: it.kbd || '', run: () => { it.run(); toCanvas(false); } });
 const CHECKS = {
   MENUCUBUGU: () => !!getSysvar('MENUBAR', 1), RIBBON: () => !!rib && rib.state !== 'closed', TOOLBAR: () => state().toolbar,
-  CLEANSCREENON: () => document.body.classList.contains('clean-screen'), PICKSTYLE: () => !!(getSysvar('PICKSTYLE', 1) & 1),
+  CLEANSCREENON: () => HAS_DOM && document.body.classList.contains('clean-screen'), PICKSTYLE: () => !!(getSysvar('PICKSTYLE', 1) & 1),
   COMMANDLINE: () => !!app()?.dock?.on && app().dock.manager.isOpen('cmd'),
 };
 export function menuItemsOf(items) {
@@ -194,7 +194,10 @@ export function menuItemsOf(items) {
 /** Uygulama menüsünün araması: bütün komutlar, menüdeki yeriyle */
 export function searchMenu(q) {
   const m = menuModel();
-  return searchEntries(currentEntries(), q, { limit: 30 }).map(({ entry }) => ({ label: entry.label || entry.primary, cmd: entry.primary, path: m.pathOf(entry.primary), run: () => { runEntry(entry); toCanvas(false); } }));
+  return searchEntries(currentEntries(), q, { limit: 30 }).map(({ entry }) => {
+    const pub = m.publicName(resolveCommand(entry.primary)); // menüdeki kısa etiket ve AutoCAD adı; menüde olmayan komut kendi adıyla
+    return { label: pub ? m.label(pub) : entry.label || entry.primary, cmd: pub || entry.primary, path: m.pathOf(entry.primary), run: () => { runEntry(entry); toCanvas(false); } };
+  });
 }
 
 // ---------------------------------------------------------------- görünüm
@@ -239,7 +242,7 @@ function mount() {
   });
   top.after(el('div', { class: 'vc-chrome' }, bar.root, rib.root));
   document.body.classList.add('vc-menus');
-  applyChrome();
+  applyChrome(); rib.fit();
   const brand = document.querySelector('.brand');
   if (brand) appMenu = createAppMenu({ anchor: brand, model: m, run: runCommand, search: searchMenu, recent: () => A.fileOps?.recent?.() || [], openRecent: (p) => A.fileOps.openRecent(p), toCanvas });
   tips = installTooltips({ tip: tipFor, enabled: () => !!getSysvar('TOOLTIPS', 1), delay: () => getSysvar('TOOLTIPDELAY', 0.6) });
