@@ -9,7 +9,7 @@
 import { registerCommand, registerAction, registerSysvar, registerInit, getSysvar, setSysvar, registry, getHost } from '../ext-api.js';
 import { t, tn } from '../i18n.js';
 import { resolveCommand, isKnownCommand } from '../editor.js';
-import { isTransparentName } from '../cmdline/transparent.js';
+import { isTransparentName, runTransparent } from '../cmdline/transparent.js';
 import { isAllowedInReview } from '../review/mode.js';
 import { propsModel, applyField } from '../props/model.js';
 import { editorCtx } from '../props/registry.js';
@@ -20,11 +20,12 @@ import { isTableInsert } from '../text/findreplace.js';
 import { showMenu, closeMenus, menuOpen } from './ctxmenu.js';
 import { gearMenu } from './workspace.js';
 import { beditSession } from './blocks.js';
+import { pickStyleOn } from './gripsqp.js';
 import { currentEntries, runEntry, isReviewMode, openPalette } from './touchpalette.js';
 import { searchEntries } from '../touch/palette.js';
 import { showCalcKind } from '../ui/calc-panel.js';
 import { createModel, contextFor, AUTO_ACTIVATE, paletteCommand, paletteMenu, PALETTE_IDS, normalizeState } from '../ui/menu/model.js';
-import { createBar, createRibbon, el } from '../ui/menu/chrome.js';
+import { createBar, createRibbon, el, refreshHeld } from '../ui/menu/chrome.js';
 import { createAppMenu } from '../ui/menu/appmenu.js';
 import { installTooltips } from '../ui/menu/tooltip.js';
 import { setMainIcons, cmdIcon } from '../ui/menu/icons.js';
@@ -54,14 +55,17 @@ export function menuModel() {
 }
 
 // ---------------------------------------------------------------- çalıştırma: her öğe komut motorundan geçer
-const busy = (ed) => !!(ed?.tool || ed?.pendingCommand);
+const busy = (ed) => !!(ed?.tool || ed?.pendingCommand || ed?.lispSelect);
 export function runCommand(cmd) {
   const ed = H()?.editor;
   if (!ed) return;
   const name = resolveCommand(cmd);
+  // kullanıcının kısaltması (acad.pgp: ör. "ZE" → LINE) menüdeki komut adını örterse menü yine etiketindeki işi yapar
+  const alias = ed.app?.aliases?.[String(cmd).toUpperCase()];
+  if (alias && resolveCommand(alias) !== name) cmd = '.' + cmd;
   tips?.hide();
   if (busy(ed) && name === 'selall') ed.selectAll(); // "Nesneleri seçin" isteminde Ctrl+A gibi
-  else if (busy(ed) && isTransparentName(name)) ed.input("'" + cmd); // görünüm ve palet komutları süren komutu kesmez
+  else if (busy(ed) && isTransparentName(name)) { runTransparent(ed, "'" + cmd, (w) => ed.resolveTyped(w)); ed.r?.request?.(); } // süren komutu kesmez; ed.input değil: LISP metin istemine yanıt sayılırdı
   else ed.run(cmd);
   toCanvas(false);
 }
@@ -87,7 +91,8 @@ def(['DWGINFO', 'CIZIMBILGISI', 'ÇİZİMBİLGİSİ'], 'dwginfo', file('info'));
 def(['AI_SELALL', 'TUMUNUSEC', 'TÜMÜNÜSEÇ'], 'selall', (ed) => (ed || H()?.editor)?.selectAll());
 def(['GERILIMDUSUMU', 'GERİLİMDÜŞÜMÜ', 'VOLTAGEDROP'], 'voltagedrop', () => { app()?.showTab?.('calc'); showCalcKind('vd'); });
 
-const wide = (fn) => () => { if (rib) fn(rib); else toast(t('Şerit dar ekranda gösterilmez; komut aramayı (KOMUTARA) kullanın.')); };
+const narrow = () => HAS_DOM && !!window.matchMedia?.('(max-width: 900px)').matches; // menu.css ile aynı sınır
+const wide = (fn) => () => { if (rib && !narrow()) fn(rib); else toast(t('Şerit dar ekranda gösterilmez; komut aramayı (KOMUTARA) kullanın.')); };
 def(['RIBBON', 'SERIT', 'ŞERİT'], 'ribbon', wide((r) => r.setState(state().last === 'closed' ? 'full' : r.state === 'closed' ? state().last : 'full')));
 def(['RIBBONCLOSE', 'SERITKAPAT', 'ŞERİTKAPAT'], 'ribbonclose', wide((r) => { r.setState('closed'); toast(t('Şerit kapatıldı. Açmak için RIBBON yazın ya da Görünüm menüsünü kullanın.')); }));
 def(['RIBBONMINIMIZE', 'SERITKUCULT', 'ŞERİTKÜÇÜLT'], 'ribbonminimize', wide((r) => r.setState({ full: 'panels', panels: 'tabs' }[r.state] || 'full')));
@@ -136,23 +141,28 @@ export function currentContext() {
   if (isReviewMode()) return [];
   return contextFor({ ents: getSysvar('RIBBONCONTEXTSELECT', 1) ? selected().ents : [], tests: CTX_TESTS, states: { bedit: !!beditSession(), layout: !!app()?.inLayout } });
 }
+let shownFor = '', applied = null, pressed = false; // alanların ait olduğu seçim, son yazılan alan, şeritte basılı fare
+const selKey = (ids) => ids.join();
 function schedule() {
   if (!HAS_DOM || timer) return;
   timer = setTimeout(() => {
     timer = 0;
     if (!rib) return;
-    // süren alan girişi bölünmesin: kullanıcı şeritteki kutuya yazarken yalnız sekmeler güncellenir
-    const a = document.activeElement, typing = a?.closest?.('.vc-rf') && a.value !== a.defaultValue && a.tagName === 'INPUT';
-    rib.setContext(currentContext(), { auto: AUTO_ACTIVATE, refresh: !typing });
+    // süren alan girişi ve basılı düğme bölünmesin; seçim değiştiyse alanlar her durumda yenilenir (eski nesneye yazılmasın)
+    const held = refreshHeld({ active: document.activeElement, applied, pressed, sameSel: selKey(selected().ids) === shownFor });
+    if (!held) applied = null;
+    rib.setContext(currentContext(), { auto: AUTO_ACTIVATE, refresh: !held });
   }, 30);
 }
 /** Bağlamsal sekmenin alanları: Özellikler paletiyle aynı tanım ve aynı yazma yolu (tek geri alma adımı, kilitli katman atlanır) */
 export function contextFields(tab) {
   const host = H(), ed = host.editor, { ids, ents } = selected();
+  shownFor = selKey(ids);
   if (!ents.length) return [];
   const ctx = editorCtx(ed), m = propsModel(ents, ctx), all = new Map(m.cats.flatMap((c) => c.fields).map((f) => [f.def.key, f]));
   const redraw = () => schedule();
   const apply = (d, v) => {
+    applied = d.key;
     const r = applyField(ed.doc, ids, d, v, ctx, m.type);
     if (r.error) toast(r.error, true);
     else if (r.locked) toast(tn('{n} nesne kilitli katmanda: değiştirilmedi', r.locked), true);
@@ -181,7 +191,7 @@ const dynamic = {
 const extra = (it) => ({ label: it.label, kbd: it.kbd || '', run: () => { it.run(); toCanvas(false); } });
 const CHECKS = {
   MENUCUBUGU: () => !!getSysvar('MENUBAR', 1), RIBBON: () => !!rib && rib.state !== 'closed', TOOLBAR: () => state().toolbar,
-  CLEANSCREENON: () => HAS_DOM && document.body.classList.contains('clean-screen'), PICKSTYLE: () => !!(getSysvar('PICKSTYLE', 1) & 1),
+  CLEANSCREENON: () => HAS_DOM && document.body.classList.contains('clean-screen'), PICKSTYLE: () => pickStyleOn(),
   COMMANDLINE: () => !!app()?.dock?.on && app().dock.manager.isOpen('cmd'),
 };
 export function menuItemsOf(items) {
@@ -251,6 +261,10 @@ function mount() {
   // seçim, komut bitişi, pafta değişimi ve belge değişikliği (geri al dâhil) bağlamsal sekmeyi günceller
   for (const k of ['onSelection', 'onTool', 'prompt']) { const prev = A[k]; A[k] = function (...a) { const r = prev?.apply(this, a); schedule(); return r; }; }
   H().modelDoc?.on?.(() => schedule());
+  if (typeof MutationObserver !== 'undefined') new MutationObserver(() => schedule()).observe(document.body, { attributes: true, attributeFilter: ['class'] }); // inceleme modu açılıp kapanınca
+  document.addEventListener('pointerdown', (e) => { pressed = !!e.target?.closest?.('.vc-rbody'); }, true);
+  for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, () => { if (pressed) { pressed = false; schedule(); } }, true);
+  rib.root.addEventListener('focusout', (e) => { if (e.target?.closest?.('.vc-rf')) schedule(); });
   // Katmanlar paletinde sağ tık
   document.addEventListener('contextmenu', (e) => {
     const row = !e.defaultPrevented && e.target?.closest?.('#tab-layers .layer[data-name]');

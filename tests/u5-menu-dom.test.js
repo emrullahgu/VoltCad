@@ -118,3 +118,32 @@ test('ipucu: gecikmeyle açılır, TOOLTIPS=0 iken açılmaz, basınca kapanır,
   on = false; b.fire('pointerover'); await wait(60); assert.equal(T.box, null);
   on = true; T.hide(); b.fire('pointerover', { pointerType: 'touch' }); await wait(90); assert.equal(T.box, null, 'dokunmada ipucu yok');
 });
+
+test('bağlamsal alan: Esc yazılanı bırakır (uygulamaz); eski sürümden kalan gizli sekme kaydı şeridi boşaltmaz', () => {
+  const w = ribbon(); w.r.setContext(['ctx-hatch'], { auto: ['ctx-hatch'] });
+  const i = w.rb().querySelector('input'); i.defaultValue = '1'; i.value = '3'; i.key('Escape');
+  assert.equal(i.value, '1'); assert.equal(w.log.at(-1), 'tuval');
+  const all = model.ribbon().map((x) => x.id), h = ribbon({ hiddenTabs: all });
+  assert.equal(h.r.root.querySelectorAll('.vc-rt').length, all.length);
+  assert.deepEqual(ribbon({ hiddenTabs: ['eski', 'pv'] }).state.hiddenTabs, ['pv']);
+});
+
+test('bağlamsal alan yenilemesi: yazarken, liste açıkken ve fare basılıyken bekler; seçim değişince beklemez', async () => {
+  const { refreshHeld } = await import('../src/ui/menu/chrome.js');
+  const box = new El('div'); box.setAttribute('class', 'vc-rf'); body.append(box);
+  const f = (tag, key, value, def) => { const e = Object.assign(new El(tag), { value, defaultValue: def }); e.setAttribute('data-key', key); box.append(e); return e; };
+  const inp = f('input', 'pscale', '3', '1'), clean = f('input', 'pangle', '0', '0'), sel = f('select', 'pname', 'A');
+  assert.equal(refreshHeld({ active: inp }), true); assert.equal(refreshHeld({ active: clean }), false); assert.equal(refreshHeld({ active: sel }), true);
+  assert.equal(refreshHeld({ active: inp, sameSel: false }), false, 'eski nesnenin alanı kalmaz');
+  assert.equal(refreshHeld({ active: inp, applied: 'pscale' }), false, 'Enter ile yazılan değer yenilenir');
+  assert.equal(refreshHeld({ active: sel, applied: 'pscale' }), true, 'öbür alana yazıp listeyi açınca liste kapanmaz');
+  assert.equal(refreshHeld({ active: body, applied: 'pscale', pressed: true }), true, 'basılı düğmenin tıkı kaybolmaz'); assert.equal(refreshHeld({ active: body }), false);
+});
+
+test('uygulama menüsü: Ctrl+S uygulamanın kısayoluna ulaşır, düz tuşlar ulaşmaz', () => {
+  body.replaceChildren(); document.ls = {};
+  const a = new El('div'); body.append(a);
+  const m = createAppMenu({ anchor: a, model, run() {}, search: () => [], recent: () => [], openRecent() {}, toCanvas() {} });
+  m.open(); const q = m.box.querySelector('input');
+  assert.ok(!q.key('s', { ctrlKey: true }).stopped); assert.ok(!q.key('s', { metaKey: true }).stopped); assert.ok(q.key('s').stopped); m.close();
+});

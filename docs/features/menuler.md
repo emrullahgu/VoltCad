@@ -11,7 +11,7 @@ Kod: `src/ext/menus.js` (komutlar, değişkenler, bağlantı), `src/ui/menu/` (t
 - **Uygulama menüsü** (logo): dosya işleri, son dosyalar ve bütün komutlarda arama. Sonuçta komutun menüdeki yeri yazar.
 - **Zengin ipucu**: ad, kısa yardım, komut adı, kısayol.
 - **Modüller penceresi**: paletler ile birlikte, pencere ya da araç olarak çalışan elektrik modülleri de gruplu listelenir.
-- **Katmanlar paletinde sağ tık**: geçerli yap, aç / kapat, dondur / çöz, kilitle, nesneleri seç, yalnız bu katman, hepsini aç. İşler `-LAYER` ile yapılır. Adında `*`, `?` ya da `,` olan katmanda bu komutlar kapalıdır, çünkü ad kalıp sayılırdı.
+- **Katmanlar paletinde sağ tık**: geçerli yap, aç / kapat, dondur / çöz, kilitle, nesneleri seç, yalnız bu katman (geçerli de yapılır), hepsini aç. İşler `-LAYER` ile yapılır. Adında `*`, `?` ya da `,` olan katmanda bu komutlar kapalıdır, çünkü ad kalıp sayılırdı.
 
 ## Komutlar
 
@@ -36,6 +36,8 @@ Kod: `src/ext/menus.js` (komutlar, değişkenler, bağlantı), `src/ui/menu/` (t
 
 - Her öğe komut motorundan geçer (`editor.run`): geçmiş, tekrar ve makro kaydı çalışır.
 - Yeni menü öğesi, dışa aktarma ya da palet ekleyen eklenti `src/ui/menu/spec.js` içinde yer almalıdır; almazsa `tests/u5-menu.test.js` kırılır. Kullanıcı eklentilerinin öğeleri "Diğer" altında kendiliğinden görünür. Etiketinden komutu anlaşılmayan `registerMenuItem` çağrısına `cmd: 'KOMUT'` eklenir.
+- Bağlamsal alanda Enter ya da odaktan çıkma uygular, Esc yazılanı bırakır. Seçim değişince alanlar yeni nesneye bağlanır.
+- Kullanıcı kısaltması (acad.pgp) menüdeki bir komut adıyla aynıysa menü yine kendi komutunu çalıştırır.
 - Simgeler özgündür; simgesi olmayan komut iki harfli kutuyla gösterilir.
 
 ## Sınırlar

@@ -1,10 +1,14 @@
 // Ü5.4 — Katmanlar paletinde satıra sağ tık menüsü. İşler -LAYER komutuyla yapılır: geçmişe girer, makroya kaydedilir.
 import { t } from '../../i18n.js';
 import * as SO from '../../selectobj.js';
+import { runTransparent } from '../../cmdline/transparent.js';
 
 /** Komut satırı dizisi: süren komut kesilmez (-LAYER şeffaftır) */
 function layerCommand(ed, ...answers) {
-  if (ed.tool || ed.pendingCommand) ed.input("'-LAYER"); else ed.run('-LAYER');
+  const depth = ed.transStack?.length || 0;
+  if (ed.tool || ed.pendingCommand || ed.lispSelect) runTransparent(ed, "'-LAYER", (w) => ed.resolveTyped(w)); else ed.run('-LAYER');
+  // başlamadıysa (en çok iç içe düzey, UNDEFINE, inceleme modu) yanıtlar süren komuta gitmesin
+  if (ed.tool?.name !== 'layercl' || ((ed.transStack?.length || 0) === depth && depth)) return;
   for (const a of answers) ed.input(a);
   ed.enter();
 }
@@ -29,8 +33,9 @@ export function layerMenu(ed, name, { review = false } = {}) {
     { ...(L.frozen ? cmd(t('Çöz'), 'Thaw', name) : cmd(t('Dondur'), 'Freeze', name)), ...(cur && !L.frozen ? { disabled: true } : {}) },
     L.locked ? cmd(t('Kilidi aç'), 'Unlock', name) : cmd(t('Kilitle'), 'LOck', name),
     '-',
-    { label: t('Katmandaki nesneleri seç'), run: () => { const a = ids(); if (a.length) SO.applyIds(ed, a); else ed.app.message(t('Bu katmanda seçilebilir nesne yok')); } },
-    cmd(t('Yalnız bu katmanı göster'), 'OFF', '*', 'ON', name),
+    { label: t('Katmandaki nesneleri seç'), disabled: !!ed.ptTool || !!SO.methodOf(ed), run: () => { const a = ids(); if (a.length) SO.applyIds(ed, a); else ed.app.message(t('Bu katmanda seçilebilir nesne yok')); } },
+    // geçerli katman kapalı kalırsa yeni çizilen nesne görünmez: gösterilen katman geçerli yapılır
+    cmd(t('Yalnız bu katmanı göster'), 'Thaw', name, 'Set', name, 'OFF', '*', 'ON', name),
     { label: t('Bütün katmanları aç'), disabled: review, run: () => layerCommand(ed, 'ON', '*') },
   ];
 }

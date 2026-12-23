@@ -56,7 +56,7 @@ export function createAppMenu(o) {
     box.addEventListener('keydown', (e) => {
       const stop = () => { e.preventDefault(); e.stopPropagation(); };
       if (e.key === 'ArrowDown') { stop(); mark(sel + 1); } else if (e.key === 'ArrowUp') { stop(); mark(sel < 0 ? -1 : sel - 1); } else if (e.key === 'Enter') { stop(); rows[sel]?.click(); }
-      else if (e.key === 'Escape') { stop(); if (inp.value) { inp.value = ''; fill(); } else close(); } else if (e.key === 'Tab') { stop(); close(); } else e.stopPropagation();
+      else if (e.key === 'Escape') { stop(); if (inp.value) { inp.value = ''; fill(); } else close(); } else if (e.key === 'Tab') { stop(); close(); } else if (!e.ctrlKey && !e.metaKey) e.stopPropagation(); // Ctrl+S / ⌘S uygulamada kalır (tarayıcının kaydı açılmasın)
     });
     document.body.append(box);
     const r = o.anchor.getBoundingClientRect();

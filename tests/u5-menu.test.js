@@ -25,7 +25,7 @@ function world() {
   const doc = new CadDocument();
   doc.addLayer('KABLO'); doc.addLayer('KILITLI'); doc.layers.get('KILITLI').locked = true;
   const calls = [], msgs = [];
-  const renderer = { canvas: { style: {}, addEventListener() {}, setPointerCapture() {}, focus() {} }, selection: new Set(), view: { s: 1, cx: 0, cy: 0 }, W: 800, H: 600, requestOverlay() {}, request() {}, scale: 1, toWorld: (x, y) => [x, y], toScreen: (x, y) => [x, y], w: 100, h: 100 };
+  const renderer = { canvas: { style: {}, addEventListener() {}, setPointerCapture() {}, focus() {} }, selection: new Set(), view: { s: 1, cx: 0, cy: 0 }, W: 800, H: 600, requestOverlay() {}, request() {}, zoomExtents() {}, zoomAt() {}, scale: 1, toWorld: (x, y) => [x, y], toScreen: (x, y) => [x, y], w: 100, h: 100 };
   const app = {
     renderer, doc, onSelection() {}, message: (s) => msgs.push(String(s)), prompt() {}, onTool() {}, inLayout: false, aliases: {}, showTab: (n) => calls.push('tab:' + n),
     fileOps: Object.fromEntries(['open', 'new', 'qsave', 'saveas', 'close', 'importDialog', 'saveVcad', 'saveR12', 'svg', 'png', 'print', 'info'].map((k) => [k, (...a) => calls.push(k + (a.length ? ':' + a[0] : ''))])),
@@ -206,4 +206,42 @@ test('etiket ayıklama', () => {
   assert.equal(M.cleanLabel('Tel listesi — TELLISTESI'), 'Tel listesi'); assert.equal(M.cleanLabel('Alan (FIELD)…'), 'Alan…'); assert.equal(M.cleanLabel('Sonuç (CSV)…'), 'Sonuç (CSV)…');
   assert.equal(M.labelCommand('Tel listesi — TELLISTESI'), 'TELLISTESI');
   assert.ok(buildCatalog([{ id: 'x-sc2', label: 'x' }]).size);
+});
+
+test('kullanıcı kısaltması menü komutunu örtmez', () => {
+  const { ed, app } = world();
+  app.aliases = { ZE: 'LINE', RECTANG: 'CIRCLE' };
+  runCommand('ZE'); assert.equal(ed.tool ?? null, null); runCommand('RECTANG'); assert.notEqual(ed.tool?.name, 'circle'); assert.ok(ed.tool); ed.cancel(true);
+});
+
+test('LISP metin isteminde menü ve katman menüsü yanıt yazmaz; komut şeffaf çalışır', () => {
+  const { doc, ed } = world(), got = [], ask = { name: 'lispask', prompt: '?', onValue: (s) => { got.push(s); return true; }, finish() {} };
+  ed.tool = ask; runCommand('ZOOMIN'); assert.equal(ed.tool, ask);
+  layerMenu(ed, 'KABLO').find((x) => x.label === 'Kapat').run();
+  assert.deepEqual(got, []); assert.equal(ed.tool, ask); assert.equal(doc.layers.get('KABLO').off, true);
+});
+
+test('katman menüsü: şeffaf komut başlayamazsa yanıtlar süren komuta gitmez; nokta isteminde seçim kapalı', () => {
+  const { doc, ed } = world();
+  ed.run('LINE'); ed.input('0,0');
+  assert.equal(layerMenu(ed, '0').find((x) => /seç$/.test(x.label)).disabled, true);
+  for (let i = 0; i < 4; i++) ed.input("'-LAYER");
+  const top = ed.tool; layerMenu(ed, 'KABLO').find((x) => x.label === 'Kapat').run();
+  assert.equal(ed.tool, top); assert.equal(ed.transStack.length, 4); assert.ok(!doc.layers.get('KABLO').off);
+});
+
+test('yalnız bu katmanı göster: katman geçerli yapılır (yeni nesne görünmez katmana çizilmez), donmuşsa çözülür', () => {
+  const { doc, ed } = world(); doc.layers.get('KABLO').frozen = true;
+  layerMenu(ed, 'KABLO').find((x) => x.label === 'Yalnız bu katmanı göster').run();
+  const L = doc.layers.get(ed.currentLayer); assert.equal(L.name, 'KABLO'); assert.ok(!L.off && !L.frozen); assert.equal(doc.layers.get('0').off, true); assert.equal(ed.tool, null);
+});
+
+test('grup seçimi işareti gerçek durumu gösterir', () => {
+  world(); const it = () => flat(menuItemsOf(MENUS.find((x) => x.id === 'tools').items)).find((x) => x.id === 'm:PICKSTYLE').checked;
+  const a = it(); runCommand('PICKSTYLE'); assert.equal(it(), !a); runCommand('PICKSTYLE'); assert.equal(it(), a);
+});
+
+test('Çince / Japonca parantezli etiketten komut ayıklanır', () => {
+  assert.equal(M.labelCommand('注释比例（CANNOSCALE）'), 'CANNOSCALE'); assert.equal(M.cleanLabel('注释比例（CANNOSCALE）'), '注释比例');
+  assert.equal(M.labelCommand('导入（XLSX/PDF）— FIYATAL'), 'FIYATAL'); assert.equal(M.cleanLabel('导入（XLSX/PDF）— FIYATAL'), '导入（XLSX/PDF）'); assert.equal(M.cleanLabel('报告（XLSX）'), '报告（XLSX）');
 });

@@ -68,6 +68,18 @@ export function createBar(o) {
 }
 
 // ---------------------------------------------------------------- şerit
+/** Yazılmış ama uygulanmamış metin var mı */
+const unsaved = (a) => a?.tagName === 'INPUT' && a.value !== a.defaultValue;
+/**
+ * Bağlamsal alanların yeniden çizimi bekletilsin mi: kullanıcı aynı seçimde bir kutuya yazıyor, bir listeyi açmış ya da şeritte
+ * fareyi basılı tutuyorsa düğümler değiştirilmez (yoksa yazı, açık liste ya da tık kaybolur). Yeni yazılmış alan (applied) yenilenir.
+ */
+export function refreshHeld({ active, applied = null, pressed = false, sameSel = true }) {
+  if (!sameSel) return false;
+  if (pressed) return true;
+  if (!active?.closest?.('.vc-rf') || (applied && active.getAttribute('data-key') === applied)) return false;
+  return unsaved(active) || active.tagName === 'SELECT';
+}
 /**
  * @param {{model, state: object, save: () => void, run: (cmd) => void, showMenu: Function, fields: (tab) => Array<{label, rows: Array<{label, node}>}>,
  *          toCanvas: () => void, extraMenu?: () => Array}} o
@@ -75,6 +87,8 @@ export function createBar(o) {
  */
 export function createRibbon(o) {
   const S = o.state, tabs = o.model.ribbon();
+  S.hiddenTabs = S.hiddenTabs.filter((id) => tabs.some((x) => x.id === id)); // eski sürümden kalan sekme adları sayılmasın
+  if (S.hiddenTabs.length >= tabs.length) S.hiddenTabs = [];
   let ctx = [], active = tabs.some((x) => x.id === S.tab) ? S.tab : 'home', before = null, peek = false;
   const strip = el('div', { class: 'vc-rtabs', role: 'tablist', 'aria-label': t('Şerit sekmeleri') });
   const body = el('div', { class: 'vc-rbody', role: 'tabpanel' });
@@ -120,7 +134,7 @@ export function createRibbon(o) {
       ...(tab.fields.length ? o.fields(tab).map((f) => fieldPanel(tab, f)) : []),
       ...tab.panels.filter((p) => !S.hiddenPanels.includes(`${tab.id}/${p.id}`)).map((p) => panel(tab, p)),
     ]));
-    if (key) body.querySelector(`[data-key="${key}"]`)?.focus();
+    if (key) { const f = body.querySelector(`[data-key="${key}"]`); f?.focus(); f?.select?.(); }
     fit();
   }
   /** Sığmayan paneller sağdan başlayarak önce yalnız simgeye, sonra tek düğmeye iner; yine sığmazsa yatay kaydırma */
@@ -158,7 +172,7 @@ export function createRibbon(o) {
   document.addEventListener('pointerdown', (e) => { if (peek && !root.contains(e.target) && !e.target?.closest?.('.vc-cm')) closePeek(); }, true);
   root.addEventListener('keydown', (e) => {
     const b = e.target?.closest?.('.vc-rt');
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePeek(); o.toCanvas(); return; }
+    if (e.key === 'Escape') { if (unsaved(e.target)) e.target.value = e.target.defaultValue; e.preventDefault(); e.stopPropagation(); closePeek(); o.toCanvas(); return; }
     if (b && (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'Home' || e.key === 'End')) {
       const L = all(), i = L.findIndex((x) => x.id === active), rtl = document.documentElement?.dir === 'rtl', d = (e.key === 'ArrowRight') !== rtl ? 1 : -1;
       e.preventDefault(); e.stopPropagation();

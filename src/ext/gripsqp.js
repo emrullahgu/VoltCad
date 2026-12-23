@@ -44,6 +44,9 @@ function savePrefs() { try { localStorage.setItem(PREF_KEY, JSON.stringify(state
 registerSysvar('QPMODE', { type: 'int', scope: 'registry', default: 1, values: [0, 1], desc: t('Hızlı Özellikler paneli (0 kapalı, 1 açık)'), get: () => (state.qp ? 1 : 0), set: (v) => { if (!!v !== state.qp) toggleQp(!!v); } });
 registerSysvar('QPLOCATION', { type: 'int', scope: 'registry', default: 0, values: [0, 1], desc: t('Hızlı Özellikler panelinin yeri (0 imlecin yanında, 1 sabit)'), get: () => state.loc, set: (v) => { state.loc = v; savePrefs(); } });
 
+/** Grup seçimi açık mı (menü işareti, Ü5.4) */
+export const pickStyleOn = () => !!state.pick;
+
 let toggleBtns = {};
 function syncToggles() {
   toggleBtns.qp?.classList.toggle('on', state.qp);
