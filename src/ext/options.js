@@ -270,6 +270,8 @@ export function injectStyle() {
 .vc-opt-prof select { flex: 1 1 260px; }
 .vc-opt-pb { display: flex; flex-direction: column; gap: 6px; flex: 0 1 260px; }
 .canvas-wrap.vc-cross:not(.panning) #cad { cursor: none; }
+.canvas-wrap.vc-arrow:not(.panning) #cad { cursor: default; }
+.canvas-wrap.vc-mpan:not(.panning) #cad { cursor: grabbing; }
 .vc-uiz .tab-body, .vc-uiz .status, .vc-uiz #dlg > form { zoom: var(--vc-ui-zoom); }
 .vc-cmdz .cmdline label, .vc-cmdz .cmdline input { font-size: var(--vc-cmd-font); }
 `;
@@ -302,11 +304,14 @@ registerInit((H) => {
   applyDisplay(H);
   const ed = H.editor, cv = ed?.canvas, wrap = globalThis.document?.getElementById?.('canvasWrap');
   // imleç: tuvaldeki artı yalnız fare / kalemde; dokunmatikte ve ok seçiliyken (CURSORTYPE 1) işletim sistemi imleci
-  const cross = () => { const on = (ed?.pointerKind === 'mouse' || ed?.pointerKind === 'pen') && getSysvar('CURSORTYPE', 0) === 0; wrap?.classList?.[on ? 'add' : 'remove']('vc-cross'); };
+  const cls = (c, on) => wrap?.classList?.[on ? 'add' : 'remove'](c);
+  const cross = () => { const m = ed?.pointerKind === 'mouse' || ed?.pointerKind === 'pen', arrow = getSysvar('CURSORTYPE', 0) === 1; cls('vc-cross', m && !arrow); cls('vc-arrow', m && arrow); };
   SYSVARS.on((ev) => { if (ev.type === 'change' && LIVE.has(ev.name)) { applyDisplay(H); cross(); } });
   if (!globalThis.document?.head) return;
   injectStyle();
   for (const type of ['pointermove', 'pointerdown']) cv?.addEventListener?.(type, (e) => { if (e.pointerType !== ed.pointerKind) { ed.pointerKind = e.pointerType; cross(); } }, true);
+  cv?.addEventListener?.('pointerdown', (e) => { if (e.button === 1 && getSysvar('MBUTTONPAN', 1)) cls('vc-mpan', true); }); // orta düğmeyle kaydırırken el
+  for (const type of ['pointerup', 'pointercancel']) globalThis.window?.addEventListener?.(type, () => cls('vc-mpan', false));
   // AÇIK ZEMİN düğmesi: kullanıcı zemini değiştirmek istiyor; özel zemin renkleri tema geçişini gizlemesin
   document.querySelector?.('[data-toggle="bg"]')?.addEventListener?.('click', () => {
     if (!getSysvar('VCMODELBG', '') && !getSysvar('VCPAPERBG', '')) return;

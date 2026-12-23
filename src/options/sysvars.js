@@ -53,8 +53,8 @@ export const OPTION_SYSVARS = {
 };
 for (const [k, spec] of Object.entries(OPTION_SYSVARS)) if (!SYSVARS.has(k)) SYSVARS.define(k, { ...spec, default: spec.init });
 if (!SYSVARS.has('LWDISPLAY')) {
-  SYSVARS.define('LWDISPLAY', {
-    type: 'int', scope: 'drawing', values: [0, 1], default: 0, desc: t('Çizgi kalınlıklarını göster (0 kapalı, 1 açık; durum çubuğunda LWT)'),
+  SYSVARS.define('LWDISPLAY', { // AutoCAD çizimde saklar; burada kullanıcı tercihidir (main.js voltcad.prefs.lwt)
+    type: 'int', scope: 'registry', values: [0, 1], default: 0, desc: t('Çizgi kalınlıklarını göster (0 kapalı, 1 açık; durum çubuğunda LWT)'),
     get: (c) => (c.app?.renderer ? (c.app.renderer.showLw ? 1 : 0) : undefined),
     set: (v, c) => { const r = c.app?.renderer; if (r) { r.showLw = !!v; r.request?.(); } c.app?.onDraftingChange?.(); },
   });

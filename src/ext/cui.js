@@ -47,9 +47,10 @@ const importOpts = () => ({
 export function onKey(e) {
   if (!S().keys.length || reviewing() || document.getElementById('dlg')?.open) return false;
   const a = document.activeElement, focus = !a || !(/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable) ? null : a.id === 'cmdInput' ? 'cmd' : 'text';
-  if (!P.shortcutApplies(e, focus)) return false;
   const k = C.findKey(S(), [P.typedComboFromEvent(e), P.comboFromEvent(e)].filter(Boolean));
   if (!k) return false;
+  if (e.repeat && focus !== 'text') { e.preventDefault(); e.stopImmediatePropagation(); return true; } // tuş basılı kalınca yerleşik işlev araya girmesin
+  if (!P.shortcutApplies(e, focus)) return false;
   e.preventDefault(); e.stopImmediatePropagation();
   if (k.macro) run(k.macro, k.combo);
   return true;

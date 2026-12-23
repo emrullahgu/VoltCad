@@ -263,6 +263,7 @@ test('süreye bağlı sağ tık: hızlı tık Enter; basılı tutunca menü sür
 });
 
 test('OPTIONS komutu kayıtlı (eklenti) ve inceleme modunda izinli', async () => {
+  await import('../src/ext/options.js'); // Ü5.5: komut buraya taşındı
   const { REVIEW_ALLOW } = await import('../src/review/mode.js');
   assert.equal(registry.commands.OPTIONS, 'options');
   assert.equal(registry.commands.OP, 'options');

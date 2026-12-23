@@ -2140,7 +2140,7 @@ async function autoloadLisp() {
 function savePrefs() {
   try {
     localStorage.setItem('voltcad.prefs', JSON.stringify({
-      dark: renderer.themeDark, osnap: editor.osnap, ortho: editor.ortho, polar: !!editor.polar, polarInc: editor.polarInc || 90, otrack: !!editor.otrack, dyn: !!editor.dyn, dimStyle: app.dimStyle || null,
+      dark: renderer.themeDark, lwt: renderer.showLw, osnap: editor.osnap, ortho: editor.ortho, polar: !!editor.polar, polarInc: editor.polarInc || 90, otrack: !!editor.otrack, dyn: !!editor.dyn, dimStyle: app.dimStyle || null,
       // Ü1.8: izleme / yakalama / ızgara
       polarAdd: editor.polarAdd || [], polarMode: editor.polarMode | 0, polarDist: +editor.polarDist || 0,
       snapMode: !!editor.snapMode, snapType: editor.snapType === 1 ? 1 : 0, snapUnit: editor.snapUnit, grid: !!renderer.showGrid, gridUnit: renderer.gridUnit,
@@ -2152,6 +2152,7 @@ function savePrefs() {
     const p = JSON.parse(localStorage.getItem('voltcad.prefs') || '{}');
     if (p.dark === false) { renderer.darkBg = false; document.body.classList.add('light'); }
     if (p.osnap === false) editor.osnap = false;
+    if (p.lwt) renderer.showLw = true; // Ü5.5: LWDISPLAY
     // Ü1.1 AutoCAD varsayılanları (kayıtlı tercih yoksa): POLAR ve OTRACK açık, ORTHO kapalı, POLARANG 90
     editor.ortho = !!p.ortho;
     editor.polar = (p.polar ?? true) && !editor.ortho; // ikisi birden kayıtlıysa (eski hata) Ortho önceliklidir

@@ -10,7 +10,7 @@ import './sysvars.js';
 export function cursorParts({ tool, pan, selecting, mouse, arrow }) {
   if (pan) return { cross: false, box: false };
   if (selecting) return { cross: false, box: mouse }; // CURSORTYPE yalnız artıyı etkiler
-  if (tool) return { cross: true, box: false }; // komut sürerken artı her işaretçide görünür (dokunmatik dâhil)
+  if (tool) return { cross: !(mouse && arrow), box: false }; // komut sürerken artı dokunmatikte de görünür
   return { cross: mouse && !arrow, box: mouse && !arrow };
 }
 /** Artı kolunun yarı uzunluğu (piksel); 100: tam ekran */

@@ -440,7 +440,7 @@ export class Renderer {
     if ((x1 - x0) / step > 400 || (y1 - y0) / stepY > 400) return;
     // Ü7 fuzz: 1e20 mertebesinde koordinatta x += step sayıyı değiştirmez (sonsuz döngü): ızgara çizilmez
     if (!(x0 + step > x0 && x1 + step > x1 && y0 + stepY > y0 && y1 + stepY > y1)) return;
-    ctx.save(); ctx.strokeStyle = this.colors.grid || (dark ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.07)'); ctx.lineWidth = 1;
+    ctx.save(); ctx.strokeStyle = this.colors?.grid || (dark ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.07)'); ctx.lineWidth = 1;
     ctx.beginPath();
     const u = this.ucs;
     if (u && Math.abs(Math.sin(u.a)) > 1e-9) {
