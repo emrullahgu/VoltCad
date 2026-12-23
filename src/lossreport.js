@@ -3,6 +3,7 @@
 //    resim, hücre ızgarasından çizilen tablo).
 //  - Kayıt (DXF 2004): korunan (ham/özgün veriyle), dönüştürülen (başka nesne türüyle) ve kaybolan nesneler; atılan uzantı
 //    sözlükleri ve XDATA. Tahmin, src/dxf2004.js + src/dxfpass.js yazım kurallarının aynısıdır (testlerle eşlenir).
+import { contextsKept } from './dxf/annoctx.js';
 import { tess, I } from './geometry.js';
 import { registry as EXT } from './ext-api.js';
 import { passOptions, rawHasData, passUnmodified, rawBodyOf } from './dxfpass.js';
@@ -75,7 +76,7 @@ export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = tr
     if (!t || t === 'VIEWPORT' || e._src) continue; // altlık resim .vcad ile saklanır (DXF'e gömülemez — ayrı uyarı)
     if (keep?.has(e)) { if (!SAME.has(t)) bump(r.kept, t); continue; } // u2-3-dxf-yama: değişmeyen nesne kaynaktan aynen yazılır
     if (p && typeof p === 'object') {
-      if (p.objs && (!pass || !passUnmodified(e) || (e._xf && (p.raw || p.sat)))) r.xdict++;
+      if (p.objs && (!pass || (!passUnmodified(e) && !contextsKept(e, doc)) || (e._xf && (p.raw || p.sat)))) r.xdict++;
       if (p.xd?.length && !pass) r.xdata++;
     }
     if (isOle(e)) { (p?.raw ? pass && hasRaw(e) : oleHasData(e)) ? bump(r.kept, t) : bump(r.lost, t); continue; } // ham: dxfpass, değilse DWG verisi

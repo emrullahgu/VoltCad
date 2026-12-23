@@ -918,7 +918,7 @@ function patchCore(doc, P, ctx) {
         if (NAME_REFS[c] && !(c === 6 && r.type === 'BLOCK')) nameRef(NAME_REFS[c], F.vl[k]);
         else if (c === 7 && /^(TEXT|MTEXT|ATTDEF|ATTRIB)$/.test(r.type)) nameRef('STYLE', F.vl[k]);
         else if (c === 3 && DIM_REF_TYPES.test(r.type)) nameRef('DIMSTYLE', F.vl[k]);
-        else if (c === 2 && (r.type === 'INSERT' || r.type === 'DIMENSION')) nameRef('BLOCK_RECORD', F.vl[k]);
+        else if (c === 2 && BLOCK_REF_TYPES.has(r.type)) nameRef('BLOCK_RECORD', F.vl[k]);
       }
       for (const i of r.h ? fKids.get(r.h) || [] : []) if (!imported.has(i) && !M.has(F.recs[i].h)) importRec(i, 'obj'); // sahip olduğu nesneler (uzantı sözlüğü ağacı vb.)
     }
@@ -1022,7 +1022,7 @@ function patchCore(doc, P, ctx) {
   };
   const freshPairs = (fi) => {
     const r = F.recs[fi], o = [];
-    const ren = r.type === 'BLOCK_RECORD' || r.type === 'BLOCK' || r.type === 'INSERT' || r.type === 'DIMENSION';
+    const ren = r.type === 'BLOCK_RECORD' || r.type === 'BLOCK' || BLOCK_REF_TYPES.has(r.type);
     for (let k = r.s; k < r.e; k++) {
       const c = F.code[k];
       let v = F.vl[k];
@@ -1343,6 +1343,8 @@ function xdictOf(D, i) {
 const foldName = (s) => String(s ?? '').trim().toUpperCase().replace(/İ/g, 'I');
 
 /** Ölçü stiline adla (3) başvuran türler */
+/** Bloğa adla (2) başvuran türler */
+const BLOCK_REF_TYPES = new Set(['INSERT', 'DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION']);
 const DIM_REF_TYPES = /^(DIMENSION|LEADER|TOLERANCE|ARC_DIMENSION|LARGE_RADIAL_DIMENSION)$/;
 /** pageSetupToPlotSettings'in yönettiği 70 bayrakları (4, 8, 16, 32, 64, 128, 512, 1024) */
 const PAGE_BITS = 4 | 8 | 16 | 32 | 64 | 128 | 512 | 1024;
@@ -1379,7 +1381,7 @@ function buildRefs(S) {
       else if (c === 6 && r.type !== 'BLOCK' && (ent || isHdr || r.type === 'LAYER')) add(name, 'LTYPE|' + up(S.vl[k]), i);
       else if (c === 7 && (isHdr || TEXT_TYPES.test(r.type))) add(name, 'STYLE|' + up(S.vl[k]), i);
       else if (c === 3 && DIM_REF_TYPES.test(r.type)) add(name, 'DIMSTYLE|' + up(S.vl[k]), i);
-      else if (c === 2 && (r.type === 'INSERT' || r.type === 'DIMENSION')) add(name, 'BLOCK|' + up(S.vl[k]), i);
+      else if (c === 2 && BLOCK_REF_TYPES.has(r.type)) add(name, 'BLOCK|' + up(S.vl[k]), i);
       else if (!isHdr && c !== 330 && !(c === 341 && r.type === 'VIEWPORT') && isPointerCode(c)) { const v = normH(S.vl[k]); if (v && v !== r.h) add(h, v, i); }
     }
   }

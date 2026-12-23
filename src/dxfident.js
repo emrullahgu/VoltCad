@@ -206,7 +206,8 @@ export function planHandles(doc, P, seed) {
       if (L?._doc) { for (const it of L._doc.items.values()) walk(it?.e, 's'); }
       else for (const e of L?.entities || []) walk(e, 's');
     }
-    for (const b of doc?.blocks?.values?.() || []) for (const e of b?.entities || []) walk(e, 'b');
+    // *Model_Space / *Paper_Space listeleri yükleme anınındır (silinen nesneyi de içerir); güncel içerik yukarıda gezildi (Ü2.10b)
+    for (const [n, b] of doc?.blocks || []) if (!/^\*(model|paper)_space/i.test(n)) for (const e of b?.entities || []) walk(e, 'b');
   } catch { /* plan eksik kalırsa yazımda yeni tutamaç verilir */ }
   const free = (h) => h && !tpl.has(h) && !used.has(h) && handleValue(h) > 0;
   return {

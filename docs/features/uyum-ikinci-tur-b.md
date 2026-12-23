@@ -1,0 +1,66 @@
+# AutoCAD uyumu, ikinci tur B (Ü2.10b)
+
+Ölçü, kılavuz çizgisi, çoklu çizgi, ACIS katıları ve açıklamalı (annotative) nesneler dört yolda korunur: DXF kaynak yaması, DXF 2004 tam yazım, DWG yerinde kayıt, R2000 DWG'ye dönüştürme. Korunamayan veri `DOSYARAPORU` kayıp raporunda görünür.
+
+## Hangi yolda ne olur
+
+| Veri | DXF yaması | DXF 2004 tam yazım | DWG yerinde | DWG R2000 |
+|---|---|---|---|---|
+| DIMENSION (bütün türler) | aynen; değişen kendi türünde | kendi türünde | aynen | WASM yazıcısında kendi türünde, JS yazıcısında blok |
+| ARC_DIMENSION, LARGE_RADIAL_DIMENSION | aynen; değişen kendi türünde | kendi türünde | aynen | blok olur (raporlanır) |
+| LEADER | aynen; değişen kendi türünde | kendi türünde | aynen | kendi türünde |
+| MLINE, MLINESTYLE | aynen; değişen kendi türünde | kendi türünde | aynen | patlatılır (raporlanır) |
+| ACIS, SAT | aynen | aynen | aynen | aynen |
+| ACIS, SAB / AcDs | veri `ACDSDATA`'da kalır | SAT 4.00'a çevrilir | aynen | SAT 4.00'a çevrilir |
+| Çok yüzlü ağ, TOLERANCE (DWG'den) | – | kendi türünde | aynen | kendi türünde |
+| Açıklamalı bağlam verisi | aynen; değişen güncellenir | aynen; değişen güncellenir | aynen | DWG'den okunmaz |
+
+"Kendi türünde": kaynağın kaydı temel alınır, yalnız VoltCAD'de değişen alanlar yazılır. DSTYLE geçersiz kılmaları, yazı konumu ve açısı, elle yazılmış ölçü metni ve bilinmeyen gruplar kalır.
+
+## Dosyalar
+
+| Dosya | İçerik |
+|---|---|
+| `src/dxf/nativerec.js` | Ölçü, LEADER, MLINE yerel kaydı; SCALE, MLINESTYLE, DIMSTYLE birleştirme |
+| `src/dxf/annoctx.js` | Açıklamalı bağlam verisi: okuma ve değişen nesne için yeniden kurma |
+| `src/acis/sabsat.js` | SAB → SAT 4.00 çevirisi |
+| `src/dwg/acds.js` | DWG `AcDb:AcDsPrototype_1b` bölümünden SAB okuma |
+| `src/dwg/nativeread.js` | DWG'den ölçü, LEADER, MLINE, ağ, TOLERANCE ve ACIS alanları |
+| `src/mline.js`, `src/dimblock.js` | MLINE görünümü; dönüşen ölçü bloğu |
+| `tests/u2-10b-uyum.test.js` | Sınamalar |
+
+## ACIS
+
+- SAB metne çevrilirken topoloji (gövde, topak, kabuk, yüz, halka, kenar, köşe), düzlem, koni, silindir, küre, tor, doğru, elips ve dönüşüm kayıtları taşınır. Öznitelikler ve parametre eğrileri düşer.
+- Spline yüzey ya da eğri, toleranslı kenar, tel ve alt kabuk içeren gövde çevrilmez. Yaklaşık veri yazılmaz; katı kayıp olarak raporlanır. DXF yaması ve DWG yerinde kayıt bu katıları da korur.
+- R2013+ DXF yamasında değişen katının gövdesi özgün kalır. `ACDSRECORD` kaydı yeni tutamacı gösterir. Kopyalanan katıya kaydın kopyası eklenir, silinen katının kaydı kaldırılır.
+- Taşınan katı eskisi gibi anonim blok ve INSERT ile yazılır.
+
+## Açıklamalı nesneler
+
+- Yapı: uzantı sözlüğü → `AcDbContextDataManager` → `ACDB_ANNOTATIONSCALES` → `ACDB_*OBJECTCONTEXTDATA_CLASS`.
+- `e._anno.scales` bağlam kayıtlarının ölçeklerinden kurulur. Geçerli ölçek dosyanın `CANNOSCALE` değişkenidir; VoltCAD'in kendi verisi varsa o kazanır.
+- TEXT ve MTEXT'te ölçek başına konum `e._anno.off` alanındadır: `[[k, dx, dy], …]`, varsayılan temsil başta. CANNOSCALE değişince ve pafta penceresinde yazı o ölçekteki yerine geçer.
+- Değişen nesnede dosyanın kendi kayıtları kalıp alınır:
+  - Konum, yön ve varsayılan bayrağı güncellenir.
+  - Eklenen ölçek kalıptan çoğaltılır, çıkarılan ölçeğin kaydı silinir.
+  - Yalnız katman, renk gibi özellik değiştiyse kayıtlar aynen kalır.
+- Bağlam konumu nesnenin konumuyla eşleşmiyorsa düzen doğrulanmamış sayılır. Bu durumda ve desteklenmeyen değişiklikte (döndürülen blok, geometrisi değişen ölçü ya da kılavuz) eski konumlu veri yazılmaz. Raporda "uzantı sözlüğü atıldı" olarak görünür.
+- Yamada uzantı sözlüğünün diğer girdileri kaynakta kalır.
+
+## Bu turda düzelen hatalar
+
+- Yamada taşınan ARC_DIMENSION ve LARGE_RADIAL_DIMENSION'ın yeni `*D` bloğu dosyaya eklenmiyordu; ölçü olmayan bloğa başvuruyordu.
+- Silinen yazıya bağlı LEADER, silinen nesnenin tutamacını yazıyordu. Artık yazısız kılavuz olur.
+- Yazıcının ürettiği `VOLTCAD_n` ölçü stili dosyadaki aynı adlı stili eziyordu.
+- XRECORD verisi, bloğa dönen ACAD_TABLE'ı göstermeye devam ediyordu. İşaretçi artık boş tutamaç (0) olur.
+
+## Sınırlar
+
+- **Hiçbir çıktı gerçek AutoCAD'de açılıp denenmedi.**
+- SAB → SAT çevirisi, `example_2018.dwg` ile `example_2000.dwg`'deki aynı iki REGION üzerinde AutoCAD'in kendi SAT çıktısıyla kayıt kayıt karşılaştırıldı. Koni, küre, tor ve dönüşüm yalnız kendi fikstürlerimizle sınandı.
+- Örnek dosyalarda açıklamalı bağlam verisi ve `ACDSDATA`'lı DXF yok; bu iki konu yalnız sentetik dosyalarla sınandı.
+- VoltCAD'de sıfırdan ek açıklamalı yapılan nesneye AutoCAD bağlam verisi yazılmaz. Kayıt düzeni gerçek dosyayla doğrulanamadı ve hatalı kayıt AutoCAD'in dosyayı açmasını engelleyebilir. VoltCAD verisi XDATA'da kalır.
+- VoltCAD'de değiştirilen CANNOSCALE dosyanın `CANNOSCALE` değişkenine yazılmaz.
+- DWG'nin uzantı sözlükleri okunmaz: DWG'den DXF'e geçişte bağlam verisi taşınmaz.
+- Işık (LIGHT) DWG'den okunmaz, ACAD_TABLE DWG'den bloğa dönüşür.

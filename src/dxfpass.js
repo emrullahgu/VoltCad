@@ -590,7 +590,7 @@ export function applyPassthrough(db, doc, opts = {}) {
         }
         if (info.sub?.length) p.sub = info.sub;
         if (!rawHasData(info.t, info.raw)) p.noData = true;
-        if (typeof info.sab === 'string') p.sab = info.sab; // d3c/acis3d: yalnız okuma (yazımda korunmaz: noData)
+        if (typeof info.sab === 'string') p.sab = info.sab; // d3c/acis3d; yazım: SAT'a çevrilir ya da ACDSDATA'da kalır (Ü2.10b)
         if (typeof e.data === 'number') delete e.data; // libredwg-web WASM işaretçisi (anlamsız)
       }
       const cls = {};
@@ -703,7 +703,7 @@ function docHandleSet(w, st) {
   const doc = w.doc;
   for (const it of doc.items.values()) add(it.e?.handle);
   for (const L of doc.layouts || []) for (const e of (L._doc ? [...L._doc.items.values()].map((x) => x.e) : L.entities || [])) add(e?.handle);
-  for (const b of doc.blocks.values()) for (const e of b?.entities || []) add(e?.handle);
+  for (const [n, b] of doc.blocks) if (!/^\*(model|paper)_space/i.test(n)) for (const e of b?.entities || []) add(e?.handle); // uzay bloklarının listesi yükleme anınındır (silineni içerir)
   return st.docH;
 }
 
@@ -1056,6 +1056,19 @@ function writeNod(w, st) {
   addClasses(w, st);
 }
 
+/** Ü2.10b: XRECORD verisindeki, yazılmayan nesneyi (ör. bloğa dönen ACAD_TABLE) gösteren işaretçi boş tutamaç (0) olur: sıra bozulmaz, boşta işaretçi kalmaz */
+function nullDangling(w) {
+  const { P } = w, have = new Set();
+  let t = '';
+  for (const [c, v] of P) { if (c === 0) t = v; else if ((c === 5 && t !== 'DIMSTYLE') || c === 105) have.add(normH(v)); }
+  let sub = false;
+  for (const q of P) {
+    if (q[0] === 0) { t = q[1]; sub = false; } else if (t !== 'XRECORD') continue;
+    else if (q[0] === 100) sub = true;
+    else if (sub && q[0] >= 320 && q[0] <= 369) { const h = normH(q[1]); if (h && !have.has(h)) q[1] = '0'; }
+  }
+}
+
 /** registerDxfFinalizer: uzantı sözlüğü ve sahip olunan nesneler (OBJECTS), APPID ve CLASS kayıtları; kök sözlük girdileri (geç) */
 export function passFinalize(w) {
   const st = states.get(w) || (w.doc?._passNod && passOptions.enabled ? stateOf(w) : null);
@@ -1074,6 +1087,7 @@ export function passFinalize(w) {
   const done = () => { lastWriteStats = { ...st.stats, apps: [...st.apps.values()], classes: [...st.classes.keys()], handles: w.handles?.stats ? { ...w.handles.stats } : null }; };
   done();
   if (Array.isArray(w.late)) w.late.push(() => { writeNod(w, st); done(); });
+  w.final = () => nullDangling(w); // bölümler yerleştikten sonra: bütün tutamaçlar P'de
   else { writeNod(w, st); done(); }
 }
 

@@ -30,7 +30,7 @@ Her ölçek **kâğıt birimi = çizim birimi** oranıdır ve bir adı vardır:
 
 Liste `.vcad` dosyasında `scalelist` belge verisi olarak saklanır. Liste varsayılanla aynıysa hiçbir şey yazılmaz. En çok 200 ölçek tutulur; aynı ad iki kez kullanılamaz.
 
-DXF/DWG'ye `ACAD_SCALELIST` sözlüğü olarak yazılmaz ve oradan okunmaz; yalnız `.vcad` ile taşınır.
+DXF'e `ACAD_SCALELIST` sözlüğü olarak yazılır (Ü2.10b). Dosyadaki liste kayıtta korunur ama çizimin listesinin yerine geçmez: yalnız açıklamalı nesnelerin kullandığı ve VoltCAD'in adından çözemediği ölçekler (ör. "Detay") listeye eklenir.
 
 ## Görüntü biçimi
 

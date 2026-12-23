@@ -7,6 +7,7 @@
 //         tür / dönüşüm) eski konumlu veri yazılmaz: bağlam bırakılır ve doc._annoLost sayacına eklenir (kayıp raporu).
 // Belge: docs/features/uyum-ikinci-tur-b.md · testler: tests/u2-10b-uyum.test.js
 import { contentHash, normHandle } from '../dxfident.js';
+import { scaleListOf, sanitizeList } from '../scalelist.js';
 import { annoKind, makeAnno, curK, curN, kOfN, nOfName, setCurRaw, cfgRef } from '../annoscale.js';
 
 const up = (s) => String(s ?? '').trim().toUpperCase();
@@ -63,6 +64,12 @@ export function readContexts(doc, { voted = false } = {}) {
   for (const it of doc.items?.values?.() || []) { const C = contextsOf(it.e, nat); if (C) hits.push([it.e, C]); }
   if (!hits.length) return 0;
   nat.usedScales = [...new Set([...(nat.usedScales || []), ...hits.flatMap(([, C]) => C.list.map((c) => up(c.name)))])];
+  // dosyanın "1:N" biçiminde olmayan (ör. "Detay") ölçekleri çizimin listesine eklenir; listeye alınmayanlar kayıtta yine korunur
+  const need = new Set([...nat.usedScales, up(nat.canno)]), extra = (nat.scales || []).filter((s) => need.has(up(s.name)) && !(nOfName(doc, s.name) > 0) && s.paper > 0 && s.drawing > 0);
+  if (extra.length) {
+    doc._scaleList = sanitizeList([...scaleListOf(doc), ...extra.map(({ name, paper, drawing }) => ({ name, paper, drawing }))]);
+    nat.usedScales = [...new Set([...nat.usedScales, ...nat.scales.map((s) => up(s.name))])];
+  }
   const N1 = nat.canno ? nOfName(doc, nat.canno) : NaN;
   if (!voted && N1 > 0) { cfgRef(doc); setCurRaw(doc, nat.canno, N1); }
   let n = 0;
@@ -156,6 +163,12 @@ export function rebuildContexts(e, doc, { scaleH, newH }) {
   for (const c of list) if (!was.has(c.h)) objs[C.dict].push([3, c.key], [360, c.h]);
   for (const [h, r] of upd) objs[h] = r;
   return { objs, map };
+}
+/** Değişen nesnenin uzantı sözlüğü yalnız bağlam verisinden oluşuyor ve güncellenerek yazılabiliyor mu (kayıp raporu) */
+export function contextsKept(e, doc) {
+  const p = e?._pass, root = p?.objs?.[normHandle(p.xdict)];
+  if (!root || dictPairs(root).some((x) => up(x[0]) !== 'ACDBCONTEXTDATAMANAGER')) return false;
+  try { return !!rebuildContexts(e, doc, { scaleH: () => '1', newH: () => '1' }); } catch { return false; }
 }
 /** Ek açıklaması VoltCAD'de kaldırılmış nesne (AcadAnnotative XDATA'sı da yazılmaz) */
 export const annoRemoved = (e) => !!(e?._pass?.ann && annoKind(e) && !e._anno);

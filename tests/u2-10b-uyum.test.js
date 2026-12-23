@@ -329,3 +329,98 @@ test('Açıklamalı: taşınan / ölçeği eklenen / çıkarılan nesnede bağla
     t = writeDxf2004(d5, o); audit(t); assert.deepEqual(ctxRecs(t, 'TEXT').map((x) => x.y).sort((a, b) => a - b), [20, 25, 60, 65]);
   }
 });
+
+// ---------------------------------------------------------------- 2) ölçüler, LEADER, MLINE
+
+const DIM_T = new Set(['DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION']);
+const flat = (r) => r.filter(([c]) => (c >= 1 && c <= 7 && c !== 5) || (c >= 10 && c < 80) || (c >= 40 && c < 150) || (c >= 270 && c < 300)).map(([c, x]) => [c, Number.isFinite(+x) && x.trim() !== '' ? +(+x).toFixed(5) : x.trim()]);
+const val = (x) => (x == null ? null : x.trim() !== '' && Number.isFinite(+x) ? +(+x).toFixed(6) : x.trim());
+/** İki kaydın aynı kodlu noktaları (dx,dy) kadar kaymış mı */
+function shifted(a, b, dx, dy, codes) { for (const c of codes) { const p = v(a, c), q = v(b, c); if (p == null) { assert.equal(q, undefined, String(c)); continue; } assert.ok(Math.abs(+q - +p - (c % 100 >= 20 && c % 100 < 30 ? dy : dx)) < 1e-6, `${c}: ${p} → ${q}`); } }
+
+test('Ölçü / LEADER / MLINE: dokunulmayan nesne tam yazımda kaynak alanlarıyla kalır, DIMASSOC ve MLINESTYLE korunur', () => {
+  const src = sample('example_2000.dxf').toString('utf8'), d = open(src, 'e.dxf'), t = writeDxf2004(d, { patch: false }); audit(t);
+  const SS = parseSource(src).recs.filter((r) => r.sec === 'ENTITIES' && (DIM_T.has(r.type) || r.type === 'MLINE'));
+  assert.equal(SS.length, 11);
+  for (const s of SS) {
+    const a = rec(src, s.h), b = rec(t, s.h); assert.ok(b, s.h); assert.equal(b[0][1], s.type);
+    const sub = (r) => flat(r.slice(r.findIndex(([c, x]) => c === 100 && x.trim() !== 'AcDbEntity')).filter(([c]) => c !== 2 && c < 1000));
+    assert.deepEqual(sub(b), sub(a), `${s.type} ${s.h}`);
+    if (s.type === 'DIMENSION') assert.ok(recsOf(t, 'BLOCK').some((x) => v(x, 2) === v(b, 2)), 'ölçü bloğu');
+  }
+  assert.equal(recsOf(t, 'DIMASSOC').length, recsOf(src, 'DIMASSOC').length);
+  assert.deepEqual(recsOf(t, 'MLINESTYLE').map((r) => v(r, 2).toUpperCase()), recsOf(src, 'MLINESTYLE').map((r) => v(r, 2).toUpperCase()));
+});
+
+test('Ölçü: taşınan ve yazısı değişen ölçü kendi türünde yazılır, *D bloğu yeniden kurulur; patlatılmaz', () => {
+  const src = sample('example_2000.dxf').toString('utf8');
+  for (const o of [{}, { patch: false }]) {
+    const d = open(src, 'e.dxf'), dims = [...d.items.values()].map((x) => x.e).filter((e) => DIM_T.has(e.type) && !e._native);
+    assert.ok(dims.length >= 9, String(dims.length));
+    for (const e of dims) moveE(d, e, xf(1000, 500));
+    const t = writeDxf2004(d, o), back = open(t, 't.dxf'); audit(t);
+    for (const e of dims) {
+      const h = String(e.handle).toUpperCase(), a = rec(src, h), b = rec(t, h);
+      assert.equal(b?.[0][1], e.type, h);
+      shifted(a, b, 1000, 500, [10, 20, 11, 21, 13, 23, 14, 24, 15, 25]);
+      for (const c of [1, 3, 42, 50, 70, 71]) assert.deepEqual(val(v(b, c)), val(v(a, c)), `${h} ${c}`);
+      assert.ok(back.blocks.get(v(b, 2))?.entities?.length, h);
+    }
+    const d2 = open(src, 'e.dxf'), e = [...d2.items.values()].map((x) => x.e).find((x) => x.type === 'DIMENSION' && !x._native);
+    edit(d2, e, (x) => { x.text = 'L=<> mm'; });
+    const b = rec(writeDxf2004(d2, o), String(e.handle).toUpperCase());
+    assert.equal(b[0][1], 'DIMENSION'); assert.equal(v(b, 1), 'L=<> mm');
+  }
+});
+
+test('MLINE: taşınan çoklu çizgi MLINE kalır; hizalama, ölçek, eleman ve kesme parametreleri korunur; R2000 DWG hattında patlatılıp raporlanır', () => {
+  const src = sample('example_2000.dxf').toString('utf8');
+  for (const o of [{}, { patch: false }]) {
+    const d = open(src, 'e.dxf'), e = typ(d, 'MLINE'), h = String(e.handle).toUpperCase(); moveE(d, e, xf(1000, 500));
+    const t = writeDxf2004(d, o), a = rec(src, h), b = rec(t, h); audit(t);
+    assert.equal(b[0][1], 'MLINE');
+    for (const c of [2, 40, 70, 71, 72, 73]) assert.deepEqual(val(v(b, c)), val(v(a, c)), String(c));
+    const seq = (r, c) => r.filter((x) => x[0] === c).map((x) => +(+x[1]).toFixed(6));
+    for (const c of [12, 22, 13, 23, 74, 41, 75, 42]) assert.deepEqual(seq(b, c), seq(a, c), String(c));
+    assert.deepEqual(seq(b, 11), seq(a, 11).map((x) => +(x + 1000).toFixed(6))); assert.deepEqual(seq(b, 21), seq(a, 21).map((x) => +(x + 500).toFixed(6)));
+  }
+  const d = open(src, 'e.dxf');
+  assert.equal(recsOf(writeDxf2004(d, DWG_DXF_OPTS), 'MLINE').length, 0); assert.equal(saveReport(d, { dwg: true }).converted.MLINE, 1);
+});
+
+test('LEADER: çengel, bağlı yazı (340), eğri ve DSTYLE verisi korunur; taşınınca LEADER kalır; bağlı yazı silinince yazısız olur', () => {
+  const d0 = new CadDocument();
+  d0.addEntities('x', [{ type: 'LINE', layer: '0', startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 1, y: 0, z: 0 } }, { type: 'MTEXT', layer: '0', text: 'NOT', insertionPoint: { x: 30, y: 20, z: 0 }, textHeight: 2.5, rectWidth: 20, rotation: 0, attachmentPoint: 1, styleName: 'Standard' }]);
+  let T = writeDxf2004(d0).replace(/\r\n/g, '\n').replace(/(\$HANDSEED\n\s*5\n)[0-9A-F]+/, '$1FFFF');
+  const mt = v(recsOf(T, 'MTEXT')[0], 5), ms = v(recsOf(T, 'BLOCK_RECORD').find((r) => /^\*model_space$/i.test(v(r, 2))), 5);
+  const L = ['0', 'LEADER', '5', 'F0B', '330', ms, '100', 'AcDbEntity', '8', '0', '100', 'AcDbLeader', '3', 'Standard', '71', '1', '72', '0', '73', '0', '74', '1', '75', '1', '40', '2.5', '41', '20.0', '76', '3', '10', '0.0', '20', '0.0', '30', '0.0', '10', '20.0', '20', '20.0', '30', '0.0', '10', '29.0', '20', '20.0', '30', '0.0', '340', mt,
+    '211', '1.0', '221', '0.0', '231', '0.0', '210', '0.0', '220', '0.0', '230', '1.0', '212', '0.0', '222', '0.0', '232', '0.0', '213', '1.0', '223', '0.0', '233', '0.0', '1001', 'ACAD', '1000', 'DSTYLE', '1002', '{', '1070', '41', '1040', '3.5', '1002', '}'];
+  let i = T.indexOf('ENTITIES\n'); i = T.lastIndexOf('\n', T.indexOf('ENDSEC', i) - 2) + 1;
+  const src = T.slice(0, i) + L.join('\n') + '\n' + T.slice(i); audit(src);
+  for (const o of [{}, { patch: false }]) {
+    const d = open(src, 'l.dxf'); assert.equal(byH(d, 'F0B').type, 'LEADER');
+    const same = rec(writeDxf2004(d, { ...o }), 'F0B'), a = rec(src, 'F0B');
+    const body = (r) => flat(r.slice(r.findIndex(([c, x]) => c === 100 && x === 'AcDbLeader')));
+    assert.deepEqual(body(same), body(a)); assert.ok(same.some(([c, x]) => c === 1040 && +x === 3.5), 'DSTYLE');
+    moveE(d, byH(d, 'F0B'), xf(100, 50));
+    const t = writeDxf2004(d, o), b = rec(t, 'F0B'); audit(t);
+    const pts = (r, c) => r.filter((x) => x[0] === c).map((x) => +x[1]);
+    assert.equal(b[0][1], 'LEADER'); assert.deepEqual(pts(b, 10), [100, 120, 129]); assert.deepEqual(pts(b, 20), [50, 70, 70]);
+    for (const c of [3, 71, 72, 73, 74, 75, 76, 40, 41, 213]) assert.deepEqual(val(v(b, c)), val(v(a, c)), String(c));
+    assert.equal(v(b, 340), v(recsOf(t, 'MTEXT')[0], 5)); assert.ok(b.some(([c, x]) => c === 1040 && +x === 3.5));
+    d.deleteIds('sil', [[...d.items.values()].find((x) => x.e.type === 'MTEXT').id]);
+    const t2 = writeDxf2004(d, o), c2 = rec(t2, 'F0B'); audit(t2); assert.equal(v(c2, 340), undefined); assert.equal(val(v(c2, 73)), 3);
+  }
+});
+
+test('Açıklamalı: adından çözülemeyen ölçek dosyadan alınır; kayıp raporu güncellenen bağlamı kayıp saymaz, atılanı sayar', () => {
+  const src = annoDxf().replace(/\n1:100\n/g, '\nDetay\n');
+  const d = open(src, 'a.dxf'), tx = typ(d, 'TEXT');
+  assert.deepEqual(tx._anno.scales, ['1:50', 'Detay']); assert.equal(A.nOfName(d, 'Detay'), 100);
+  assert.equal(A.displayEntity(d, tx, 100).startPoint.x, 40);
+  const t = writeDxf2004(d, { patch: false }); assert.deepEqual(recsOf(t, 'SCALE').map((r) => v(r, 300)).filter((x) => x === 'Detay'), ['Detay']);
+  // BASKA_VERI girdisi olmadan: bağlam güncellenince kayıp yok, döndürülen INSERT'te var
+  const lean = annoDxf().replace(/3\nBASKA_VERI\n360\n\w+\n/g, '').replace(/0\nXRECORD\n5\nA\d5\n[\s\S]*?1\nBASKA\n/g, '');
+  const d2 = open(lean, 'a.dxf'); moveE(d2, typ(d2, 'TEXT'), xf(5, 5)); assert.equal(saveReport(d2).xdict, 0);
+  moveE(d2, typ(d2, 'INSERT'), [0, 1, -1, 0, 0, 0]); assert.equal(saveReport(d2).xdict, 1);
+});
