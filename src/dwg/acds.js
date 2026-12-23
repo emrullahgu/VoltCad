@@ -32,7 +32,7 @@ export function parseAcds(b, want = null) {
   const di = seg(offs[u32(0x28)], 'datidx');
   if (!di) return out;
   const nd = Math.min(u32(di.at + HEAD), MAX_ENTRIES);
-  let budget = L * 2; // aynı blob'u gösteren çok sayıda kayıt belleği şişirmesin
+  let blobs = 0, budget = L * 2; // aynı blob'u gösteren çok sayıda kayıt belleği şişirmesin
   for (let k = 0; k < nd; k++) {
     const p = di.at + HEAD + 8 + k * 12;
     if (p + 12 > di.end) break;
@@ -56,6 +56,7 @@ export function parseAcds(b, want = null) {
   function blob(q) {
     const total = u64(q), pages = u32(q + 8);
     if (!(total > 0) || total > L || pages < 1 || pages > MAX_ENTRIES || q + 32 + pages * 8 > L) return null;
+    if ((blobs += total + pages * 8) > L * 2) return null; // tamamlanamayan blob'lar da ayırma / gezinme bütçesinden düşer
     const res = new Uint8Array(total);
     let got = 0;
     for (let i = 0; i < pages; i++) {

@@ -14,6 +14,7 @@
 // Uygun olmayan durumda (kaynak yok/bozuk, R12, DXFPASS = 0, pafta yapısı değişti, hata) null döner: çağıran tam yeniden yazar.
 import { contentHash, normHandle } from '../dxfident.js';
 import { acdsRecord } from '../acis/decrypt.js';
+import { prunePatchLinks } from './patchlinks.js';
 import { passOptions } from '../dxfpass.js';
 import { registry as EXT } from '../ext-api.js';
 import { DXF2004_TEMPLATE } from '../dxf-template.js';
@@ -978,6 +979,7 @@ function patchCore(doc, P, ctx) {
     }
   }
   const gone = (h) => h && deleted.has(h) && !replacedRoots.has(h);
+  prunePatchLinks({ S, sObj, drop, repl, M, pe, deleted, isGone: gone, dropRec, moved: ctx.dimMoved }); // Ü2.10b: DIMASSOC, LEADER
   for (let i = sObj.a + 1; i < sObj.b; i++) {
     const r = S.recs[i];
     if (drop.has(i) || objRepl.has(i)) continue;
@@ -1172,7 +1174,7 @@ function patchCore(doc, P, ctx) {
       const c = S.code[k];
       if (c === 100) break;
       if (c === 102) { const v = S.vl[k].trim(); if (v.startsWith('{')) on = true; o.push([S.cl[k], S.vl[k]]); if (v === '}') on = false; continue; }
-      if (on) o.push([S.cl[k], S.vl[k]]);
+      if (on && !(c === 330 && gone(normH(S.vl[k])))) o.push([S.cl[k], S.vl[k]]); // silinen nesneye reaktör taşınmaz
     }
     return o;
   };

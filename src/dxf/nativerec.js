@@ -7,7 +7,7 @@
 // Belge verisi: doc._nat = { syms: {tutamaç: [tablo, ad]}, ds: {AD: DIMSTYLE çiftleri}, dsRec, ml: [MLINESTYLE], scales: [SCALE], canno }
 import { transformEntity } from '../document.js';
 import { contentHash } from '../dxfident.js';
-import { mlineVertexPairs, mlineStyleOf, mlineStylePairs, mlineStyleFromPairs } from '../mline.js';
+import { STANDARD_MLSTYLE, mlineVertexPairs, mlineStyleOf, mlineStylePairs, mlineStyleFromPairs } from '../mline.js';
 import { retextDim, isAngularDim } from '../dimblock.js';
 import { dimStyleRecords, dimStylePairs, DXF_CODES } from '../dimstyle.js';
 
@@ -158,6 +158,7 @@ export function sealNative(e) {
   const s = {};
   for (const k of SNAP) if (e[k] !== undefined) s[k] = clone(e[k]);
   p.snap = s;
+  if (e.type === 'LEADER') p.h0 = hx(e.handle);
 }
 
 // ---------------------------------------------------------------- yazma
@@ -291,6 +292,7 @@ export function writeNativeRec(e, owner, w, resolve) {
     if (e.definitionPoint && !samePt(e.definitionPoint, sn.definitionPoint)) setPt(subs, 10, e.definitionPoint);
     if (e.textPoint && !samePt(e.textPoint, sn.textPoint)) setPt(subs, 11, e.textPoint);
     if (M) {
+      if (e.handle != null) (w.dimMoved ||= new Set()).add(hx(e.handle));
       transformDimPairs(e.type, subs, M);
       const ds = p.dd?.scale;
       if (!near(sc, 1) && ds > 0) (w.dimXd ||= new WeakMap()).set(e, setDstyle(p.xd, 40, [1040, fnum(ds * sc)])); // yazı ve ok boyu ekrandaki gibi büyür
@@ -339,16 +341,17 @@ function leaderSubs(e, subs, sn, w, resolve, p) {
     if (p.dd?.scale > 0) (w.dimXd ||= new WeakMap()).set(e, setDstyle(p.xd, 40, [1040, fnum(p.dd.scale * sc)]));
   }
   if (e.styleName && e.styleName !== sn.styleName) setSub(subs, 'AcDbLeader', 3, e.styleName);
-  const ai = subs.findIndex((q) => q[0] === 340); // bağlı yazı / blok silindiyse kılavuz yazısız olur (73 = 3)
-  if (ai >= 0 && !resolve(subs[ai][1], w)) { subs.splice(ai, 1); const k = subs.findIndex((q) => q[0] === 73); if (k >= 0) subs[k] = [73, '3']; }
+  const ai = subs.findIndex((q) => q[0] === 340); // bağlı yazı / blok silindiyse ya da nesne kopyaysa kılavuz yazısız olur (73 = 3)
+  if (ai >= 0 && ((p.h0 && hx(e.handle) !== p.h0) || !resolve(subs[ai][1], w))) { // kopyada bağlı yazı özgün kılavuzundur: iki kılavuz aynı yazıya bağlanmaz
+    subs.splice(ai, 1); const k = subs.findIndex((q) => q[0] === 73); if (k >= 0) subs[k] = [73, '3']; }
   return subs;
 }
 
 function mlineSubs(e, subs, sn, w, st, changed) {
-  const stl = mlineStyleOf(e), h = mlineStyleHandle(w, st, stl);
+  const stl = mlineStyleOf(e), { h, name } = mlineStyleHandle(w, st, stl);
   if (!h) return null;
   subs = subs.filter((q) => q[0] !== 340 && q[0] !== 2);
-  subs.splice(subs.findIndex((q) => q[0] === 100) + 1, 0, [2, stl.name], [340, { abs: h }]);
+  subs.splice(subs.findIndex((q) => q[0] === 100) + 1, 0, [2, name], [340, { abs: h }]);
   const geo = changed && (JSON.stringify(e.vertices) !== JSON.stringify(sn.vertices) || !near(e.scale ?? 1, sn.scale ?? 1) || e.justification !== sn.justification || e.flags !== sn.flags);
   if (!geo) return subs;
   const V = mlineVertexPairs(e, { num: fnum });
@@ -385,9 +388,23 @@ function dictEntries(w, key) {
 const mlineStyles = (w) => (w._mlStyles ||= dictEntries(w, 'ACAD_MLINESTYLE'));
 /** Stilin yazılan tutamacı; yoksa tutamaç ayrılır, kayıt sonlandırıcıda eklenir (varlık yazımı sürerken P'nin sırası bozulmasın) */
 function mlineStyleHandle(w, st, s) {
-  const m = mlineStyles(w), k = up(s.name);
+  const m = mlineStyles(w), defs = (w._mlDefs ||= new Map([...(w.doc?._nat?.ml || []), ...(w.doc?._nat?.ml?.some((x) => up(x.name) === 'STANDARD') ? [] : [STANDARD_MLSTYLE])].map((x) => [up(x.name), x])));
+  let k = up(s.name), n = 1;
+  // yapıştırılan nesnenin aynı adlı ama başka tanımlı stili: kendi adıyla eklenir (eleman sayısı nesneyle tutmalı)
+  while (defs.has(k) && mlKey(defs.get(k)) !== mlKey(s)) k = up(`${s.name}_${++n}`);
+  if (n > 1) s = { ...s, name: `${s.name}_${n}` };
+  if (!defs.has(k)) defs.set(k, s);
   if (!m.has(k)) { const h = w.H(); m.set(k, h); st.mlPend.push([h, s]); }
-  return m.get(k);
+  return { h: m.get(k), name: s.name };
+}
+const mlKey = (s) => JSON.stringify([s.flags | 0, s.fill ?? 256, s.fillTc ?? null, s.sa ?? 90, s.ea ?? 90, s.els.map((e) => [e.o, e.c ?? 256, e.tc ?? null, up(e.lt || 'BYLAYER')])]);
+/** Şablonun hazır stil kaydı (Standard) kaynaktakinden farklıysa kaynağın tanımını alır */
+function syncMlineStyle(w, s) {
+  const { P } = w, h = mlineStyles(w).get(up(s.name)), at = h ? w.find((p, i) => p[0] === 0 && p[1] === 'MLINESTYLE' && (P[i + 1]?.[1] === h)) : -1;
+  if (at < 0) return;
+  let a = at + 1; while (a < P.length && P[a][0] !== 0 && !(P[a][0] === 100 && P[a][1] === 'AcDbMlineStyle')) a++;
+  let b = a; while (b < P.length && P[b][0] !== 0) b++;
+  if (b > a) P.splice(a, b - a, ...mlineStylePairs(s, { num: fnum, enc: w.enc }));
 }
 /** Sözlüğe yeni nesne: girdi + OBJECTS sonuna kayıt */
 function addToDict(w, key, name, type, pairs, h) {
@@ -446,7 +463,7 @@ export function nativeFinalize(w) {
   const doc = w.doc, nat = doc?._nat, st = stateOf(w);
   if (nat?.scales?.length || (Array.isArray(doc?._scaleList) && doc._scaleList.length)) scaleHandles(w);
   for (const [key, h, pairs] of w._scalePend || []) addToDict(w, 'ACAD_SCALELIST', key, 'SCALE', pairs, h);
-  for (const s of nat?.ml || []) mlineStyleHandle(w, st, s);
+  for (const s of nat?.ml || []) { syncMlineStyle(w, s); mlineStyleHandle(w, st, s); }
   for (const [h, s] of st.mlPend) addToDict(w, 'ACAD_MLINESTYLE', s.name, 'MLINESTYLE', mlineStylePairs(s, { num: fnum, enc: w.enc }), h);
   st.mlPend = [];
   if (nat?.ds || st.ds.size) (w.last ||= []).push(() => { addMissingStyles(w, nat, st); if (nat?.ds) mergeDimStyles(w, nat); });
@@ -511,7 +528,7 @@ export function nativeBlockRefs(doc) {
   if (!nat?.syms) return [];
   const byH = (h) => { const s = nat.syms[hx(h)]; if (s?.[0] === 'BLOCK_RECORD' && doc.blocks.has(s[1]) && !/^\*/.test(s[1])) out.add(s[1]); };
   for (const r of Object.values(nat.ds || {})) for (const [c, v] of r) if (c >= 341 && c <= 344) byH(v);
-  const one = (e) => { if (e?._pass?.rec) for (const [c, v] of e._pass.xd || []) if (c === 1005) byH(v); };
+  const one = (e) => { if (e?._pass?.rec && (!e._pass.nid || e._pass.nid === nat.id)) for (const [c, v] of e._pass.xd || []) if (c === 1005) byH(v); };
   for (const it of doc.items?.values?.() || []) one(it.e);
   for (const L of doc.layouts || []) for (const e of (L._doc ? [...L._doc.items.values()].map((x) => x.e) : L.entities || [])) one(e);
   for (const b of doc.blocks?.values?.() || []) for (const e of b?.entities || []) one(e);

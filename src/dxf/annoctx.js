@@ -60,6 +60,10 @@ const geomSig = (e, noPos) => contentHash(Object.fromEntries(Object.entries(e).f
 export function readContexts(doc, { voted = false } = {}) {
   const nat = doc?._nat;
   if (!nat) return 0;
+  // pafta ve blok içindeki nesneler VoltCAD'de ek açıklamalı olmaz: kayıtları yalnız geometri değişmedikçe geçerlidir (na)
+  const passive = (e) => { const C = e?._pass?.objs && !e._pass.ctx ? contextsOf(e, nat) : null; if (C) e._pass.ctx = { na: 1, ok: 0, g: geomSig(e), gp: geomSig(e, true), scales: C.list.map((c) => c.name) }; };
+  for (const L of doc.layouts || []) for (const e of L?.entities || []) passive(e);
+  for (const [n, b] of doc.blocks || []) if (!/^\*(model|paper)_space/i.test(n)) for (const e of b?.entities || []) passive(e);
   const hits = [];
   for (const it of doc.items?.values?.() || []) { const C = contextsOf(it.e, nat); if (C) hits.push([it.e, C]); }
   if (!hits.length) return 0;
@@ -107,10 +111,11 @@ const offAt = (off, k) => { const o = off?.find((x) => near(x[0], k, 0)) || off?
  * nesnede undefined, veri artık geçersizse null. scaleH(ad) → SCALE tutamacı, newH() → yeni tutamaç.
  */
 export function rebuildContexts(e, doc, { scaleH, newH }) {
-  const p = e._pass, m = p?.ctx, C = m ? contextsOf(e, doc?._nat) : null;
+  const p = e._pass, m = p?.ctx, C = p?.objs ? contextsOf(e, doc?._nat) : null;
   if (!C) return undefined;
-  const a = e._anno && annoKind(e) ? e._anno : null;
-  if (annoKind(e) && !a) return null; // ek açıklama kaldırıldı
+  if (!m) return null; // yüklemedeki hâli bilinmiyor: eski konumlu kayıt yazılmaz
+  const a = !m.na && e._anno && annoKind(e) ? e._anno : null;
+  if (annoKind(e) && !a && !m.na) return null; // ek açıklama kaldırıldı
   const L = LAYOUT[e.type], P = posOf(e), upd = new Map(), map = new Map();
   const names = a ? a.scales || [] : C.list.map((c) => c.name);
   const sameScales = names.length === C.list.length && names.every((x) => C.list.some((c) => up(c.name) === up(x)));

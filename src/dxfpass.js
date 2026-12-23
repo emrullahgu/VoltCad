@@ -18,6 +18,8 @@
 // Sınırlar: docs/features/dxfpass.md.
 import { satFromSabHex } from './acis/sabsat.js'; // Ü2.10b
 import { contentHash } from './dxfident.js';
+import { newUid } from './uid.js';
+import { dropStaleAssoc } from './dxf/patchlinks.js';
 import { NATIVE_TYPES, isNativeDim, nativeFields, attachNative, sealNative, natFromScan, dimStyleBody, dimStyleValues, symbolHandle, scaleHandles } from './dxf/nativerec.js'; // Ü2.10b: yerel ölçü / LEADER / MLINE kaydı
 import { rebuildContexts, annoRemoved } from './dxf/annoctx.js';
 import { annoKind } from './annoscale.js';
@@ -528,7 +530,7 @@ export function applyPassthrough(db, doc, opts = {}) {
   const pass = db?.pass && typeof db.pass === 'object' && db.pass.ents ? db.pass : null;
   const touched = [];
   const nat = pass?.nat || db?.nat || null; // Ü2.10b
-  if (nat) doc._nat = { syms: nat.syms, ds: nat.ds || {}, ml: nat.ml, scales: nat.scales, canno: nat.canno }; else delete doc._nat;
+  if (nat) doc._nat = { syms: nat.syms, ds: nat.ds || {}, ml: nat.ml, scales: nat.scales, canno: nat.canno, id: newUid() }; else delete doc._nat;
   const natCtx = nat && { nat, styles: new Map((db.dimstyles || []).filter((d) => d?.name).map((d) => [up(d.name), d])) };
   doc._acdsSab = null; // Ü2.10b: kaynağın ACDSDATA bölümündeki SAB'ler (R2013+ yaması)
   if (pass) for (const x of Object.values(pass.ents)) if (typeof x?.sab === 'string') (doc._acdsSab ||= new Set()).add(x.sab);
@@ -637,7 +639,7 @@ export function applyPassthrough(db, doc, opts = {}) {
   }
   // içerik özeti: tüm yükleme kancaları bittikten sonra ('load' olayı)
   if (touched.length || doc._nat) {
-    const seal = () => { for (const e of touched) if (e._pass) { sealNative(e); if (!Object.keys(e._pass).length) { delete e._pass; continue; } e._pass.sig = contentHash(e); } if (doc._nat) doc._nat.dsRec = dimStyleValues(doc); };
+    const seal = () => { for (const e of touched) if (e._pass) { if (doc._nat && Object.keys(e._pass).length) e._pass.nid = doc._nat.id; sealNative(e); if (!Object.keys(e._pass).length) { delete e._pass; continue; } e._pass.sig = contentHash(e); } if (doc._nat) doc._nat.dsRec = dimStyleValues(doc); };
     if (typeof doc.on === 'function') { const off = doc.on((k) => { if (k === 'load') { off(); seal(); } }); }
     else seal();
   }
@@ -728,6 +730,7 @@ function planNod(w, st) {
 
 /** Varlık düzeyi işaretçi: yazılmış nesnenin tutamacı, ya da korunacak (belgede var, şablonla çakışmayan) tutamaç */
 function resolveEntityPtr(v, w, st) {
+  if (st.foreign) return null;
   planNod(w, st);
   const h = normH(v);
   if (!h) return null;
@@ -860,10 +863,16 @@ function writeWrapped(e, owner, w, st) {
  */
 /** XDATA'dan bir uygulamanın grubunu çıkarır */
 function dropApp(xd, app) { let on = true; return (xd || []).filter(([c, v]) => { if (c === 1001) on = up(v) !== app; return on; }); }
+/** Başka belgeden yapıştırılan nesne: _pass'teki tutamaçlar o belgenindir, bu belgede başka nesneyi gösterir → hiçbiri çözülmez */
+export const isForeignPass = (e, doc) => !!(e?._pass?.nid && e._pass.nid !== doc?._nat?.id);
 export function writePassEntity(e, owner, w) {
-  const p = e?._pass;
-  if (!p || typeof p !== 'object' || !passOptions.enabled) return false;
-  const st = stateOf(w);
+  if (!e?._pass || typeof e._pass !== 'object' || !passOptions.enabled) return false;
+  const st = stateOf(w), was = st.foreign;
+  st.foreign = isForeignPass(e, w.doc);
+  try { return writePass(e, owner, w, st); } finally { st.foreign = was; }
+}
+function writePass(e, owner, w, st) {
+  const p = e._pass;
   if (st.busy.has(e)) return false;
   const isRaw = !!(p.raw || p.sat || p.sab || p.noData);
   const arr = w.out.a, start = arr.length;
@@ -901,9 +910,9 @@ export function writePassEntity(e, owner, w) {
     if (xd.length) { arr.splice(j, 0, ...xd); st.stats.xdata++; }
   }
   // Ü2.10b: değişen açıklamalı nesnenin bağlam verisi (ölçek listesi, ölçek başına konum) güncellenerek yazılır
-  const ctx = modified && !wrapped && p.objs && p.xdict ? rebuildContexts(e, w.doc, { scaleH: (n) => scaleHandles(w).get(up(n)) || null, newH: () => w.H() }) : undefined;
-  if (ctx === null) { (w.annoDrop ||= new Set()).add(normH(p.xdict)); if (e._anno || !annoKind(e)) st.stats.annoLost = (st.stats.annoLost || 0) + 1; }
-  if (p.objs && p.xdict && !wrapped && (!modified || ctx) && hi >= 0) {
+  const ctx = modified && !wrapped && !st.foreign && p.objs && p.xdict ? rebuildContexts(e, w.doc, { scaleH: (n) => scaleHandles(w).get(up(n)) || null, newH: () => w.H() }) : undefined;
+  if (ctx === null) { (w.annoDrop ||= new Set()).add(normH(p.xdict)); if (e._anno || p.ctx?.na || !annoKind(e)) st.stats.annoLost = (st.stats.annoLost || 0) + 1; }
+  if (p.objs && p.xdict && !wrapped && !st.foreign && (!modified || ctx) && hi >= 0) {
     let has = false;
     for (let k = start + 1; k < j; k++) if (arr[k][0] === 102 && String(arr[k][1]) === '{ACAD_XDICTIONARY') has = true;
     if (!has) {
@@ -1077,7 +1086,7 @@ export function passFinalize(w) {
   // uzantı sözlüğü ağaçları
   for (const it of st.pending) {
     const root = normH(it.p.xdict);
-    emitTree(it.p.objs || {}, [root], new Map([[root, it.root], ...(it.map || [])]), () => it.owner, it.p.cls, w, st, objsOut);
+    emitTree(dropStaleAssoc(it.p.objs || {}, (h) => !!w.handles?.written?.(h)), [root], new Map([[root, it.root], ...(it.map || [])]), () => it.owner, it.p.cls, w, st, objsOut);
   }
   // u2-1-ole: ham varlığın sahip olduğu (360) nesneler (tutamaçlar writeRaw'da ayrıldı)
   for (const it of st.own) emitTree(it.objs, it.roots, it.map, () => it.owner, it.cls, w, st, objsOut);
