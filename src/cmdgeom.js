@@ -1,6 +1,6 @@
 // Ü1.10 — Komut seçeneklerinin saf geometrisi (DOM yok): polyline yayları (bulge), TTR daire, kesin kübik spline,
 // PEDIT Fit/Spline/Decurve, paralel çizgi yuvarlatma, tek nokta kopma, eşdoğrusal/eşmerkezli birleştirme, LENGTHEN açı.
-import { piecesOf, nearestOnPiece, subEntity, filletCurves, joinEntities } from './modify.js';
+import { piecesOf, nearestOnPiece, subEntity, filletCurves, joinEntities, joinProps, elevationOf, uprightClone } from './modify.js';
 import { curveOf, nearestParam, nurbsOf } from './curves.js';
 
 const TAU = Math.PI * 2;
@@ -289,7 +289,7 @@ export function breakCurve(e0, p1, p2) {
  */
 export function joinSmart(ents, tol = 1e-6) {
   if (ents.length < 2) return null;
-  const src = ents[0], base = { layer: src.layer, colorIndex: src.colorIndex ?? 256, lineType: src.lineType || '' };
+  const src = ents[0], base = joinProps(src);
   const same = (list) => ({ used: list, leftover: ents.length - list.length });
   if (ents.every((e) => e.type === 'LINE')) {
     const [a, b] = seg(src), L = dist(a, b);
@@ -387,7 +387,7 @@ export function lengthenArcAngle(e0, mode, deg, p) {
 }
 /** LINE / ARC → tek parçalı LWPOLYLINE; SPLINE → LWPOLYLINE: her düğüm aralığı precision + 1 doğru parçası (0–99) */
 export function toPolyline(e, precision = 10) {
-  const base = clone(e); delete base.handle;
+  const base = uprightClone(e); delete base.handle;
   const P = piecesOf(e);
   let vertices = null, flag = 0;
   if (e.type === 'LINE' || e.type === 'ARC') {
@@ -403,7 +403,8 @@ export function toPolyline(e, precision = 10) {
   }
   if (!vertices) return null;
   for (const k of ['startPoint', 'endPoint', 'center', 'radius', 'startAngle', 'endAngle', 'controlPoints', 'fitPoints', 'knots', 'weights', 'degree', 'numberOfFitPoints']) delete base[k];
-  return { ...base, type: 'LWPOLYLINE', flag, constantWidth: 0, vertices, extrusionDirection: { x: 0, y: 0, z: 1 } };
+  const z = elevationOf(e);
+  return { ...base, ...(z ? { elevation: z } : {}), type: 'LWPOLYLINE', flag, constantWidth: 0, vertices, extrusionDirection: { x: 0, y: 0, z: 1 } };
 }
 /** PELLIPSE 1: tam elips → 16 köşeli, teğet sürekli yaylardan oluşan kapalı polyline */
 export function ellipsePoly(c, major, ratio, props = {}) {

@@ -1,6 +1,6 @@
 // Ü3.4 — Birleştirme geometrisi (saf): JOIN spline / elips yayı / 3B polyline, PEDIT Çoklu Birleştir (tolerans ve birleştirme türü).
 // Belge: docs/features/duzenleme-secenekleri.md
-import { piecesOf } from './modify.js';
+import { piecesOf, joinProps, elevationOf } from './modify.js';
 import { curveOf, nurbsOf, insertKnot } from './curves.js';
 import { pieceStart, pieceEnd, reversePieces, polyFromPieces, widePieces } from './editgeom.js';
 
@@ -29,18 +29,20 @@ function conicBeziers(a, b, f) {
   }
   return out;
 }
-/** Nesne → sıralı Bezier parçaları (kesin geometri) */
+/** Nesne → sıralı Bezier parçaları (kesin geometri); nokta: [x·w, y·w, w, z·w] */
 export function beziersOf(e) {
+  const z = elevationOf(e), lift = (B) => B.map((b) => b.map((h) => [h[0], h[1], h[2], z * h[2]]));
+  if (e.type === 'LINE') { const { startPoint: a, endPoint: b } = e; return [[[a.x, a.y, 1, a.z || 0], [b.x, b.y, 1, b.z || 0]]]; }
   const P = piecesOf(e);
-  if (P) return P.pieces.flatMap((pc) => (pc.k === 'L' ? [[[...pc.a, 1], [...pc.b, 1]]] : conicBeziers(pc.a0, pc.a0 + pc.sw, ([x, y]) => [pc.c[0] + pc.r * x, pc.c[1] + pc.r * y])));
+  if (P) return lift(P.pieces.flatMap((pc) => (pc.k === 'L' ? [[[...pc.a, 1], [...pc.b, 1]]] : conicBeziers(pc.a0, pc.a0 + pc.sw, ([x, y]) => [pc.c[0] + pc.r * x, pc.c[1] + pc.r * y]))));
   if (e.type === 'ELLIPSE') {
     const C = curveOf(e), c = [e.center.x, e.center.y], M = C.ev(0), N = C.ev(Math.PI / 2);
-    return conicBeziers(C.t0, C.t1, ([x, y]) => [c[0] + (M[0] - c[0]) * x + (N[0] - c[0]) * y, c[1] + (M[1] - c[1]) * x + (N[1] - c[1]) * y]);
+    return lift(conicBeziers(C.t0, C.t1, ([x, y]) => [c[0] + (M[0] - c[0]) * x + (N[0] - c[0]) * y, c[1] + (M[1] - c[1]) * x + (N[1] - c[1]) * y]));
   }
   const S = nurbsOf(e);
   if (!S) return null;
   const p = S.deg, u0 = S.knots[p], u1 = S.knots[S.ctrl.length];
-  let H = S.ctrl.map((q, i) => [q.x * S.w[i], q.y * S.w[i], S.w[i]]), U = [...S.knots];
+  let H = S.ctrl.map((q, i) => [q.x * S.w[i], q.y * S.w[i], S.w[i], (q.z || 0) * S.w[i]]), U = [...S.knots];
   const uniq = [...new Set(U)].filter((u) => u >= u0 && u <= u1);
   for (const u of uniq) for (let m = U.filter((x) => x === u).length; m < p; m++) [H, U] = insertKnot(H, U, p, u);
   const out = [];
@@ -68,7 +70,7 @@ function splineOf(bez, base, closed) {
   });
   knots.push(...Array(deg + 1).fill(u));
   const rational = ctrl.some((h) => Math.abs(h[2] - ctrl[0][2]) > 1e-12 * Math.abs(ctrl[0][2]));
-  return { type: 'SPLINE', ...base, flag: 8 | (rational ? 4 : 0) | (closed ? 1 : 0), degree: deg, knots, controlPoints: ctrl.map((h) => ({ x: h[0] / h[2], y: h[1] / h[2], z: 0 })), weights: ctrl.map((h) => (rational ? h[2] / ctrl[0][2] : 1)), fitPoints: [], numberOfFitPoints: 0 };
+  return { type: 'SPLINE', ...base, flag: 8 | (rational ? 4 : 0) | (closed ? 1 : 0), degree: deg, knots, controlPoints: ctrl.map((h) => ({ x: h[0] / h[2], y: h[1] / h[2], z: h[3] / h[2] })), weights: ctrl.map((h) => (rational ? h[2] / ctrl[0][2] : 1)), fitPoints: [], numberOfFitPoints: 0 };
 }
 const revBez = (B) => B.slice().reverse().map((b) => b.slice().reverse());
 
@@ -90,7 +92,6 @@ function chainFrom(items, eq, join, rev) {
   }
   return { ...c, used, closed: used.length > 1 && eq(c.a, c.b) };
 }
-const baseOf = (e) => ({ layer: e.layer, colorIndex: e.colorIndex ?? 256, ...(e.color != null ? { color: e.color } : {}), lineType: e.lineType || '' });
 
 /** Aynı elips üzerindeki yaylar → tek elips yayı (kaynaktan saat yönünün tersine; tam tur → tam elips). Aynı değilse null */
 function joinEllipses(ents, tol) {
@@ -127,15 +128,15 @@ export function joinCurves(ents, tol = 1e-6) {
     });
     const c = chain(items, (p, q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) <= tol, (p, q) => [...p, ...q.slice(1)], (v) => v.slice().reverse());
     if (!c) return null;
-    return res({ type: 'POLYLINE3D', ...baseOf(ents[0]), flag: 8 | (c.closed ? 1 : 0), vertices: c.closed ? c.v.slice(0, -1) : c.v }, c.used);
+    return res({ type: 'POLYLINE3D', ...joinProps(ents[0]), flag: 8 | (c.closed ? 1 : 0), vertices: c.closed ? c.v.slice(0, -1) : c.v }, c.used);
   }
   const items = [];
-  ents.forEach((e, i) => { const E = endsOf(e), v = E && beziersOf(e); if (v?.length) items.push({ i, v, a: E[0], b: E[1] }); });
-  const c = chain(items, (p, q) => dist(p, q) <= tol, (p, q) => [...p, ...q], revBez);
+  ents.forEach((e, i) => { const E = endsOf(e), v = E && beziersOf(e); const at = (h) => [h[0] / h[2], h[1] / h[2], h[3] / h[2]]; if (v?.length) items.push({ i, v, a: at(v[0][0]), b: at(v.at(-1).at(-1)) }); });
+  const c = chain(items, (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) <= tol, (p, q) => [...p, ...q], revBez);
   if (!c) return null;
   // birleşim noktaları tolerans içinde kaymışsa ikinci parçanın ucu birincinin ucuna oturur
-  for (let i = 0; i < c.v.length; i++) { const p = c.v[(i + c.v.length - 1) % c.v.length].at(-1), h = c.v[i][0]; if (i || c.closed) { h[0] = (p[0] / p[2]) * h[2]; h[1] = (p[1] / p[2]) * h[2]; } }
-  return res(splineOf(c.v, baseOf(ents[0]), c.closed), c.used);
+  for (let i = 0; i < c.v.length; i++) { const p = c.v[(i + c.v.length - 1) % c.v.length].at(-1), h = c.v[i][0]; if (i || c.closed) { h[0] = (p[0] / p[2]) * h[2]; h[1] = (p[1] / p[2]) * h[2]; h[3] = (p[3] / p[2]) * h[2]; } }
+  return res(splineOf(c.v, joinProps(ents[0]), c.closed), c.used);
 }
 
 /**

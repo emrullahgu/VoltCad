@@ -4,7 +4,7 @@
 // Taşıyıcı (carrier): nesnenin ya da polyline parçasının sınırsız eğrisi. t ∈ [t0, t1] nesnenin kendisidir; çizgi iki yana,
 // yay ve elips yayı tam tura uzar, spline uzamaz. Kalan kısım s ile verilir: +1 → [t, t1], −1 → [t0, t], 0 → kapalı eğri
 // (kırpılmaz).
-import { piecesOf, nearestOnPiece, subEntity, writeWidths } from './modify.js';
+import { piecesOf, nearestOnPiece, subEntity, writeWidths, elevationOf, uprightClone } from './modify.js';
 import { curveOf, nearestParam } from './curves.js';
 
 const TAU = Math.PI * 2;
@@ -101,18 +101,26 @@ function numericCandidates(A, B, r) {
   for (const g of [A, B]) for (let i = 0; i <= 32; i++) { const p = g.ev(g.t0 + ((g.t1 - g.t0) * i) / 32); bb[0] = Math.min(bb[0], p[0]); bb[1] = Math.min(bb[1], p[1]); bb[2] = Math.max(bb[2], p[0]); bb[3] = Math.max(bb[3], p[1]); }
   const size = bb[2] - bb[0] + bb[3] - bb[1] + 2 * r, tol = 1e-11 * Math.max(1, size, Math.abs(bb[0]), Math.abs(bb[1]));
   const off = (g, s) => (t) => { const p = g.ev(t); if (!s) return p; const u = unit(g.d(t)); return [p[0] - u[1] * s, p[1] + u[0] * s]; };
-  const sample = (g, f) => {
+  const sample = (g) => {
     const [lo, hi, n] = g.k === 'L' ? [-size * 2, g.t1 + size * 2, 1] : g.period ? [g.t0, g.t0 + TAU, g.n || 360] : [g.t0, g.t1, g.n];
     const ts = Array.from({ length: n + 1 }, (_, i) => lo + ((hi - lo) * i) / n);
-    return { ts, pts: ts.map(f), lo, hi, free: g.k === 'L' || !!g.period };
+    const base = ts.map((t) => { const p = g.ev(t), u = r ? unit(g.d(t)) : [0, 0]; return [p, u]; }); // eğri ve teğet bir kez değerlendirilir
+    return { ts, base, lo, hi, free: g.k === 'L' || !!g.period };
   };
-  const out = [], signs = r ? [r, -r] : [0];
+  const shift = (S, s) => S.base.map(([p, u]) => [p[0] - u[1] * s, p[1] + u[0] * s]);
+  const N = 32, blocks = (pts) => { // ardışık N parçanın kutusu: uzak olanlar tek denetimle atlanır
+    const out = [];
+    for (let i = 0; i + 1 < pts.length; i += N) { const b = [Infinity, Infinity, -Infinity, -Infinity]; for (let j = i; j <= Math.min(i + N, pts.length - 1); j++) { const [x, y] = pts[j]; if (x < b[0]) b[0] = x; if (y < b[1]) b[1] = y; if (x > b[2]) b[2] = x; if (y > b[3]) b[3] = y; } out.push(b); }
+    return out;
+  };
+  const out = [], signs = r ? [r, -r] : [0], P = sample(A), Q = sample(B), hA = (P.hi - P.lo) * 1e-6, hB = (Q.hi - Q.lo) * 1e-6;
   for (const sa of signs) for (const sb of signs) {
-    const f = off(A, sa), g = off(B, sb), P = sample(A, f), Q = sample(B, g), hA = (P.hi - P.lo) * 1e-6, hB = (Q.hi - Q.lo) * 1e-6;
-    for (let i = 0; i + 1 < P.pts.length; i++) {
-      const p0 = P.pts[i], p1 = P.pts[i + 1], x0 = Math.min(p0[0], p1[0]), x1 = Math.max(p0[0], p1[0]), y0 = Math.min(p0[1], p1[1]), y1 = Math.max(p0[1], p1[1]), D = sub(p1, p0);
-      for (let j = 0; j + 1 < Q.pts.length; j++) {
-        const q0 = Q.pts[j], q1 = Q.pts[j + 1];
+    const f = off(A, sa), g = off(B, sb), Pp = shift(P, sa), Qp = shift(Q, sb), QB = blocks(Qp);
+    for (let i = 0; i + 1 < Pp.length; i++) {
+      const p0 = Pp[i], p1 = Pp[i + 1], x0 = Math.min(p0[0], p1[0]), x1 = Math.max(p0[0], p1[0]), y0 = Math.min(p0[1], p1[1]), y1 = Math.max(p0[1], p1[1]), D = sub(p1, p0);
+      for (let j = 0; j + 1 < Qp.length; j++) {
+        if (!(j % N)) { const b = QB[j / N]; if (b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1) { j += N - 1; continue; } }
+        const q0 = Qp[j], q1 = Qp[j + 1];
         if ((q0[0] < x0 && q1[0] < x0) || (q0[0] > x1 && q1[0] > x1) || (q0[1] < y0 && q1[1] < y0) || (q0[1] > y1 && q1[1] > y1)) continue;
         const E = sub(q1, q0), W = sub(q0, p0), den = cross(D, E);
         if (!den) continue;
@@ -222,7 +230,7 @@ export function polyFromPieces(pieces, base, closed = false) {
   if (!ps.length) return null;
   const v = ps.map((pc) => { const p = pieceStart(pc); return { x: p[0], y: p[1], bulge: pc.k === 'A' ? Math.tan(pc.sw / 4) : 0 }; });
   if (!closed) { const p = pieceEnd(ps.at(-1)); v.push({ x: p[0], y: p[1], bulge: 0 }); }
-  const e = { ...clone(base), type: 'LWPOLYLINE', flag: ((base.flag || 0) & ~7) | (closed ? 1 : 0), vertices: v, constantWidth: 0, extrusionDirection: { x: 0, y: 0, z: 1 } };
+  const e = { ...uprightClone(base), type: 'LWPOLYLINE', flag: ((base.flag || 0) & ~7) | (closed ? 1 : 0), vertices: v, constantWidth: 0, extrusionDirection: { x: 0, y: 0, z: 1 } };
   delete e.startWidth; delete e.endWidth;
   return writeWidths(e, ps.map((pc) => pc.w));
 }
@@ -246,15 +254,15 @@ function keptEntity(o, t, s) {
   return pieceToEntity(cutPiece(o.P.pieces[0], s < 0 ? 0 : t, s < 0 ? t : c.t1), o.e);
 }
 function keepHandle(e, src) { if (src.handle != null) e.handle = src.handle; else delete e.handle; return e; }
-function pieceToEntity(pc, base) {
-  const e = clone(base);
+function pieceToEntity(pc, base, z = 0) {
+  const e = uprightClone(base);
   if (pc.k === 'L') {
     const { startPoint: a, endPoint: b } = base, z0 = a.z || 0, z1 = b.z || 0, D = [b.x - a.x, b.y - a.y], L2 = dot(D, D) || 1;
     const P = (q) => ({ x: q[0], y: q[1], z: z0 + ((z1 - z0) * dot([q[0] - a.x, q[1] - a.y], D)) / L2 });
     e.startPoint = P(pc.a); e.endPoint = P(pc.b); return e;
   }
   const s = pc.sw >= 0 ? pc.a0 : pc.a0 + pc.sw;
-  return Object.assign(e, { center: { x: pc.c[0], y: pc.c[1], z: 0 }, radius: pc.r, startAngle: norm(s), endAngle: norm(s + Math.abs(pc.sw)), extrusionDirection: { x: 0, y: 0, z: 1 } });
+  return Object.assign(e, { center: { x: pc.c[0], y: pc.c[1], z: base.center ? elevationOf(base) : z }, radius: pc.r, startAngle: norm(s), endAngle: norm(s + Math.abs(pc.sw)), extrusionDirection: { x: 0, y: 0, z: 1 } });
 }
 
 // ---------------------------------------------------------------- FILLET / CHAMFER
@@ -292,8 +300,8 @@ export function cornerEntities(e1, p1, e2, p2, { r = 0, d1 = 0, d2 = 0, chamfer 
   const k = chamfer ? chamferCorner(o1, o2, (phi) => { const b = typeof d2 === 'function' ? d2(phi) : d2; return swap ? [b, d1] : [d1, b]; }) : par ? parallelCorner(o1, o2) : bestCorner(o1, o2, r);
   if (!k) return { error: par ? 'parallel' : 'fit' };
   const link = chamfer ? (k.sharp ? null : { k: 'L', a: k.T1, b: k.T2 }) : k.sw ? { k: 'A', c: k.c, r: k.r ?? r, a0: angOf(k.c, k.T1), sw: k.sw } : null;
-  const P3 = (p) => ({ x: p[0], y: p[1], z: 0 });
-  const add = !link ? null : link.k === 'L' ? { type: 'LINE', ...props, startPoint: P3(k.T1), endPoint: P3(k.T2) } : pieceToEntity(link, { type: 'ARC', ...props });
+  const z = elevationOf(e1), P3 = (p) => ({ x: p[0], y: p[1], z }); // yeni yay/pah ilk nesnenin yükseltisinde
+  const add = !link ? null : link.k === 'L' ? { type: 'LINE', ...props, startPoint: P3(k.T1), endPoint: P3(k.T2) } : pieceToEntity(link, { type: 'ARC', ...props }, z);
   if (!trim) return { a: null, b: null, add };
   if (span) {
     const ps = widePieces(e1, o1.P), A = cutPiece(ps[o1.i], 0, k.t1), Z = cutPiece(ps[o2.i], k.t2, o2.c.t1), L = linkPieces(A, Z, link);

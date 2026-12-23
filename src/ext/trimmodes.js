@@ -253,8 +253,8 @@ export function trimExtendTool(ed, kind) {
     const doc = ed.doc, trim = isTrim !== !!ed.shiftHeld;
     const id = ed.hitTest(c[0], c[1], ed.tol(8), (it) => (trim ? TRIM_TYPES : EXTEND_TYPES).includes(it.e.type));
     if (id == null || (!trim && !tt.edges && doc.items.size > 20000)) return; // çok büyük çizimde her harekette tüm kenarlar toplanmaz
-    const it = doc.items.get(id), key = [id, trim, trimSettings.edgeExtend, tt.edges?.size, doc.undoStack.length].join('|');
-    if (hv?.key !== key || hv.e !== it.e || hv.set !== tt.edges) hv = { key, e: it.e, set: tt.edges, edges: collectEdges(doc, { ...edgeOpts(), exclude: id, ...(trim ? { bbox: it.bbox } : {}) }) };
+    const it = doc.items.get(id), key = [id, trim, trimSettings.edgeExtend, tt.edges?.size].join('|'), op = doc.undoStack.at(-1);
+    if (hv?.key !== key || hv.e !== it.e || hv.set !== tt.edges || hv.op !== op) hv = { key, e: it.e, set: tt.edges, op, edges: collectEdges(doc, { ...edgeOpts(), exclude: id, ...(trim ? { bbox: it.bbox } : {}) }) };
     if (!trim) { const x = extendAt(it.e, c[0], c[1], hv.edges); if (x) previewEntity(ctx, r, ed, x.e); return; }
     for (const e of trimAt(it.e, c[0], c[1], hv.edges, { deleteIsolated: !tt.edges })?.cut || []) previewEntity(ctx, r, ed, e, '#ff5050', 3);
   }

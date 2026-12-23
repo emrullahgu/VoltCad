@@ -25,7 +25,7 @@ export function peditTool(ed) {
   const E = (id) => ed.doc.items.get(id)?.e;
   const ask = (text, opts) => prompt(ed, tl, text, { title, ...opts });
   const finish = () => { clearSel(ed); ed.finishTool(); };
-  function commit(label, changes) { if (!changes.length) { msg(ed, t('Değişiklik yok')); return false; } ed.doc.commit(label, changes); hist.push({ ...markOp(ed.doc), sel: ids.slice() }); return true; }
+  function commit(label, changes) { if (!changes.length) { msg(ed, t('Değişiklik yok')); return false; } for (const c of changes) if (c.before?.handle != null && c.after && c.after.handle == null) c.after.handle = c.before.handle; ed.doc.commit(label, changes); hist.push({ ...markOp(ed.doc), sel: ids.slice() }); return true; }
   /** Seçili polyline'ların her birine fn(e) → yeni varlık | null */
   function each(label, fn) {
     const ch = [];
