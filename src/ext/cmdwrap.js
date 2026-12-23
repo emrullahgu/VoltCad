@@ -36,7 +36,7 @@ const file = (k) => (ed, app) => { const f = (app || H()?.app)?.fileOps?.[k]; if
 const guarded = (k) => async (ed, app) => {
   const a = app || H()?.app;
   const doc = H()?.modelDoc;
-  if (doc?.dirty && a?.confirm) {
+  if (!registry.fileTabs && doc?.dirty && a?.confirm) { // Ü5.9: sekmelerde NEW eski çizimi kapatmaz, CLOSE kendisi sorar
     const ok = await a.confirm(t('Kaydedilmemiş değişiklikler'), t('Çizimdeki değişiklikler kaydedilmedi. Kaydetmeden devam edilsin mi?'), t('Kaydetmeden devam et'));
     if (!ok) return;
   }

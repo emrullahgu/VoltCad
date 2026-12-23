@@ -6,7 +6,7 @@
 //   KUVVETLI, ZAYIF, AYDINLATMADURUM, ALTLIKSOLUK, ALTLIKNORMAL   hazır elektrik durumlarını doğrudan uygular
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerDxfFinalizer, registerLoadHook,
-  registerNativeHook, registerLayerPanel, registerLayerRename, registerLispInstaller, getHost,
+  registerNativeHook, registerLayerPanel, registerLayerRename, registerLispInstaller, getHost, registerDocState,
 } from '../ext-api.js';
 import {
   LS_PROPS, DEFAULT_MASK, MASK_ALL, captureState, saveState, deleteState, renameState, getState, listStates, computeRestore, computePreset,
@@ -110,6 +110,7 @@ function saveCurrent(name, { desc = '', mask = DEFAULT_MASK, overwrite = false }
 
 // ---------------- Katmanlar sekmesi: filtre seçici + hızlı durum ----------------
 let activeFilter = '';
+registerDocState({ key: 'layerfilter', save: () => activeFilter, restore: (doc, st) => { activeFilter = st || ''; } }); // Ü5.9: katman süzgeci çizimindir
 function resolveFilter(key, doc) {
   if (!key) return null;
   if (key.startsWith('*')) return BUILTIN_FILTERS.find((b) => b.key === key) || null;

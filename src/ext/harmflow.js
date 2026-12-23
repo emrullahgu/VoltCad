@@ -8,7 +8,7 @@
 // (DXF'e yazılmaz). Ağ verisi doc.net'tedir (ISLETMEMODU / AGMODELI); kompanzasyon kademeleri YUKAKISI'dan alınabilir.
 import {
   registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerExportItem, registerCommitHook,
-  registerHarmonicSource, registerHarmFlowProvider, getHarmonics, extData, getHost,
+  registerHarmonicSource, registerHarmFlowProvider, getHarmonics, extData, getHost, registerDocState,
 } from '../ext-api.js';
 import { buildNetGraph } from '../netgraph.js';
 import { buildNetModel } from '../net/model.js';
@@ -36,6 +36,7 @@ let panelEl = null;
 let busy = false;
 let lastScan = null; // {key, scan}
 let lastSearch = null;
+registerDocState({ key: 'harmflow', save: () => ({ lastScan, lastSearch }), restore: (doc, st) => { lastScan = st?.lastScan || null; lastSearch = st?.lastSearch || null; } }); // Ü5.9
 
 // kural paketi (KURALDENETIM / MESAJLAR)
 if (!getPack(HFLOW_PACK.id)) registerPack({ ...HFLOW_PACK, builtin: true });
@@ -61,6 +62,7 @@ const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { 
 
 // ---------------- hesap (önbellekli) ----------------
 let memo = { key: null, val: null };
+registerDocState({ key: 'harmflowMemo', restore: () => { memo = { key: null, val: null }; } }); // Ü5.9: önbellek başka çizimin sonucunu vermesin
 /** HARMONIK (tek PCC) profilleri: anahtarı ağ yük kimliğine eşit olanlar 'ext' spektrumu olur */
 function extProfiles() {
   const m = new Map();

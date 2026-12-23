@@ -3,7 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('desktop', {
   isDesktop: true,
-  openFile: (filters) => ipcRenderer.invoke('open-file', filters),
+  openFile: (filters, opts) => ipcRenderer.invoke('open-file', filters, opts),
   openPath: (p) => ipcRenderer.invoke('open-path', p),
   saveFile: (opts) => ipcRenderer.invoke('save-file', opts),
   setState: (s) => ipcRenderer.send('set-state', s),

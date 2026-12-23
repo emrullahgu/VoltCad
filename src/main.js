@@ -628,8 +628,8 @@ async function importCoords(name, text) {
 
 async function openDialog() {
   if (desktop) {
-    const f = await desktop.openFile();
-    if (f) await openAny(f.name, f.data, f.path);
+    const r = await desktop.openFile(undefined, { multi: !!EXT.fileTabs });
+    for (const f of Array.isArray(r) ? r : r ? [r] : []) { if (f.error) toast(t('Dosya açılamadı: {message}', { message: `${f.name} — ${f.error}` }), true); else await openAny(f.name, f.data, f.path); }
     return;
   }
   const fp = EXT.filePlatform; // pwa-dosya: Chromium'da File System Access seçicisi; yoksa <input type=file> (iOS/Firefox/Safari)

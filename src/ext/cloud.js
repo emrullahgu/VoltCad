@@ -299,6 +299,7 @@ const vcadName = (name) => `${String(name || t('Bulut projesi')).replace(/[\\/:*
 async function loadDrawing(name, bytes) {
   const d = H().modelDoc, w = watch(d), n = w.loads, undo = d.undoStack;
   await H().openVcad(name, toBuffer(bytes), null);
+  if (H().modelDoc !== d) return true; // Ü5.9: yeni çizim sekmesinde açıldı
   if (w.loads !== n) return true;
   if (d.undoStack !== undo) setLink(null); // yükleme yarıda kaldı: eldeki içerik artık bağlı proje değil
   return false;

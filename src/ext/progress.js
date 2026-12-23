@@ -11,7 +11,7 @@
 // Veri: proje kapsamlı project.ext.progress (.vcad ve tarayıcıda saklanır). Yasal oran yoktur; kesinti/KDV/fiyat farkı şablonu
 // kullanıcı girdisidir.
 import {
-  registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerExportItem, registerReportSource, extData, getHost,
+  registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerExportItem, registerReportSource, extData, getHost, registerDocState,
 } from '../ext-api.js';
 import { defaultProgress, normalizeProgress, computeAll, periodIndex, progressCsv, setLocked, PROGRESS_KEY, PROGRESS_NOTES, ICMAL_ROWS } from '../progress/model.js';
 import { freezeContract, mergeContract, manualItem, contractTotal, toPozUnit, keepIdentity } from '../progress/contract.js';
@@ -43,6 +43,7 @@ let saveTimer = 0;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
 
 const UI = { open: new Set(), filter: '', diff: null, tab: 'items', onlyActive: false };
+registerDocState({ key: 'progress', save: () => ({ open: UI.open, diff: UI.diff }), restore: (doc, st) => { UI.open = st?.open || new Set(); UI.diff = st?.diff || null; } }); // Ü5.9
 const money = (v, cur) => `${(+v || 0).toLocaleString(numLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${cur ? ' ' + cur : ''}`;
 const qf = (v) => (+v || 0).toLocaleString(numLocale(), { maximumFractionDigits: 3 });
 const toast = (tt, bad = false) => getHost()?.toast?.(tt, bad);

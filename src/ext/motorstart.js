@@ -7,7 +7,7 @@
 // c.startTap, c.startLim, c.vfdK, c.tlr — araştırma belgesi S19 yük alanları). DXF'e yazılmaz (çizim nesnesi üretmez).
 import {
   registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerLispInstaller, registerExportItem,
-  registerCommitHook, registerMotorStartProvider, extData, getHost,
+  registerCommitHook, registerMotorStartProvider, extData, getHost, registerDocState,
 } from '../ext-api.js';
 import { registerPack, getPack } from '../rules.js';
 import { R as RULES_STATE, runCheck as runRuleCheck } from './rules.js';
@@ -44,6 +44,7 @@ const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { 
 
 // ---------------- hesap (önbellekli) ----------------
 let memo = { lf: null, key: null, val: null };
+registerDocState({ key: 'motorstartMemo', restore: () => { memo = { lf: null, key: null, val: null }; } }); // Ü5.9: önbellek başka çizimin sonucunu vermesin
 /**
  * Geçerli proje için motor kalkışı etüdü.
  * @param {{list?, source?, settings?, mode?}} ctx

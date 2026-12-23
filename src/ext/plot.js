@@ -6,7 +6,7 @@
 //   PREVIEW / ONIZLEME / ÖNİZLEME    tam önizleme (kâğıda giden vektörel çizim)
 // Sayfa ayarları belgede saklanır (.vcad 'pagesetups'); DXF/DWG için src/plot/pagesetup.js eşleme işlevleri.
 // Çekirdekteki eski "Ölçekli PDF" diyaloğu (src/main.js plotDialog) app.plotDialog üzerinden devralınır.
-import { registerCommand, registerAction, registerTool, registerMenuItem, registerNativeHook, registerLoadHook, registerInit, getHost, plotStyleTables, plotStyleNames, toolPrompt, promptTool, readInput, getSysvar } from '../ext-api.js';
+import { registerCommand, registerAction, registerTool, registerMenuItem, registerNativeHook, registerLoadHook, registerInit, getHost, plotStyleTables, plotStyleNames, toolPrompt, promptTool, readInput, getSysvar, registerDocState } from '../ext-api.js';
 import { t, getOutLang, numLocale } from '../i18n.js';
 import { plotPdf, plotPage } from '../pdf.js';
 import { unitToMeter } from '../calc.js';
@@ -381,6 +381,7 @@ export const fmtFactor = (v) => (+v).toLocaleString(numLocale(), { maximumSignif
 let pendingWindow = null; // çekirdek 'plotwin' (setPlotWindow → hemen plotDialog)
 let loadSeq = 0;          // yükleme sayacı: seçim sürerken başka çizim açıldı mı
 let pick = null;          // başlatılmakta olan pencere seçimi: yalnız 'plotwinpick' aracı devralır
+registerDocState({ key: 'plot', save: () => lastSetup, restore: (doc, st) => { lastSetup = st || null; pendingWindow = null; pick = null; loadSeq++; } }); // Ü5.9: "<Önceki çizim>" ayarı ve pencere seçimi çizimindir
 /** Diyaloğu kapatıp iki köşe sorar; bitince ya da Esc ile diyalog aynı ayarlarla yeniden açılır (AutoCAD) */
 function pickWindow(H, back) {
   pick = back;

@@ -7,7 +7,7 @@
 // Kalıcılık: .vcad → docExt.schemgen (ayarlar, kurallar, sayfa kayıtları); DXF → nesne başına VOLTCAD XDATA "schemgen"
 // (sayfa / devre işareti; sayfa kayıtları DXF'e yazılmaz, yüklemede işaretlerden yeniden kurulur).
 import {
-  registerCommand, registerAction, registerMenuItem, registerNativeHook, registerLoadHook, registerXdataField, getHost,
+  registerCommand, registerAction, registerMenuItem, registerNativeHook, registerLoadHook, registerXdataField, getHost, registerDocState,
 } from '../ext-api.js';
 import {
   planGeneration, applyGeneration, normalizeState, normalizeSettings, normalizeRules, circuitsFromPanels, previewRows, scanGenerated,
@@ -21,6 +21,7 @@ import { t, tn, decimalSep } from '../i18n.js';
 
 /** Oturum durumu (testler de okur) */
 export const S = { last: null };
+registerDocState({ key: 'schemgen', save: () => S.last, restore: (doc, st) => { S.last = st || null; } }); // Ü5.9
 
 // ---------------------------------------------------------------- kalıcılık
 

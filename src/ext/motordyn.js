@@ -10,7 +10,7 @@
 // ve tarayıcı proje kaydı. Çizim nesnesi üretmez; DXF'e yazılmaz.
 import {
   registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerLispInstaller, registerExportItem,
-  registerCommitHook, registerMotorDynProvider, extData, getHost,
+  registerCommitHook, registerMotorDynProvider, extData, getHost, registerDocState,
 } from '../ext-api.js';
 import { registerPack, getPack } from '../rules.js';
 import { R as RULES_STATE, runCheck as runRuleCheck } from './rules.js';
@@ -56,6 +56,7 @@ const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { 
 
 // ---------------- hesap (önbellekli) ----------------
 let memo = { lf: null, key: null, val: null };
+registerDocState({ key: 'motordynMemo', restore: () => { memo = { lf: null, key: null, val: null }; } }); // Ü5.9: önbellek başka çizimin sonucunu vermesin
 /**
  * Geçerli proje için dinamik kalkış etüdü.
  * @param {{list?, source?, settings?, mode?, keys?}} ctx

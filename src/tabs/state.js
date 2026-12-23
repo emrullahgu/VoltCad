@@ -16,7 +16,7 @@ export const EDITOR_FIELDS = {
   currentLayer: '0', currentColor: 256, measure: null, prevSel: null, pickWindow: null, viewStacks: undefined, ucsPrev: null,
 };
 /** Sekme değişirken yarım kalmaması gereken geçici alanlar: her zaman temizlenir */
-const EDITOR_CLEAR = { snap: null, snapCycle: null, snapCands: [], alignHit: null, hoverCands: null, hoverCycle: null, selWin: null, drag: null };
+const EDITOR_CLEAR = { snap: null, snapCycle: null, snapCands: [], alignHit: null, hoverCands: null, hoverCycle: null, selWin: null, drag: null, trackHit: null, polarHit: null };
 const PLOT_FIELDS = { area: 'extents', window: null, project: '', drawing: '' };
 
 const pick = (o, spec) => Object.fromEntries(Object.keys(spec).map((k) => [k, o[k]]));
@@ -42,7 +42,7 @@ export function applyState(H, sysvars, st) {
   const { app, editor: ed, renderer: r } = H;
   put(app, APP_FIELDS, st?.app);
   put(ed, EDITOR_FIELDS, st?.editor);
-  Object.assign(ed, EDITOR_CLEAR, { snapCands: [] });
+  Object.assign(ed, EDITOR_CLEAR, { snapCands: [], tracks: [] });
   r.layout = st?.layout || null;
   r.view = st?.view ? { ...st.view } : { cx: 0, cy: 0, s: 1 };
   r.selection = new Set(st?.selection || []);

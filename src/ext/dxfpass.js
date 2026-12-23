@@ -4,7 +4,7 @@
 // Sistem değişkeni: DXFPASS (1: bilinmeyen veri DXF 2004 kaydına yazılır, 0: yazılmaz — .vcad etkilenmez).
 import {
   registerCommand, registerAction, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, registerNativeHook,
-  registerSysvar, getHost, registry,
+  registerSysvar, getHost, registry, registerDocState,
 } from '../ext-api.js';
 import { applyPassthrough, writePassEntity, passFinalize, passOptions, passSummary, tagsToXdataValues, lastWriteStats, passUnmodified } from '../dxfpass.js';
 import { resetHandleSeed, contentHash, normHandle } from '../dxfident.js';
@@ -35,6 +35,7 @@ function applyVoltcad(doc) {
 }
 
 let lastLoad = null;
+registerDocState({ key: 'dxfpass', save: () => lastLoad, restore: (doc, st) => { lastLoad = st || null; } }); // Ü5.9
 registerLoadHook((db, doc) => {
   resetHandleSeed(doc);
   const r = applyPassthrough(db, doc, { voltcad: applyVoltcad(doc) });
