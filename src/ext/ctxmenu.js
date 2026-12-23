@@ -235,6 +235,7 @@ export function runAct(act, H = getHost()) {
     case 'input': submitText(act.text); break;
     case 'keyword': ed.chooseKeyword?.(act.submit); break;
     case 'fill': { const inp = document.getElementById('cmdInput'); if (inp) { inp.value = act.text; inp.focus(); } return; }
+    case 'macro': H.app.runCuiMacro?.(act.macro, act.label); break; // Ü5.5: CUI
     case 'enter': ed.enter(); break;
     case 'cancel': ed.cancel(); break;
     case 'tool': act.fn(); break;
@@ -255,7 +256,7 @@ function canvasMenu(e, st) {
   const H = getHost();
   if (!H || !HAS_DOM) return false;
   const mode = menuMode(st);
-  const items = buildCanvasMenu(mode, menuContext(H));
+  const base = buildCanvasMenu(mode, menuContext(H)), items = H.app.customizeMenu?.(base, mode) ?? base; // Ü5.5: CUI
   if (!items.length) return false;
   const x = e?.clientX ?? innerWidth / 2, y = e?.clientY ?? innerHeight / 2;
   return showMenu(x + 2, y + 2, items, { onAct: (act) => runAct(act, H), passKeys: true });

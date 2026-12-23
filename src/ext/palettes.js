@@ -343,7 +343,7 @@ function renderTab(el) {
     ...st.store.palettes.map((p) => h('option', { value: p.id, selected: p.id === pal?.id }, `${p.name} (${p.items.length})`)));
   const head = h('div', { class: 'pal-head' }, sel,
     h('button', { class: 'btn small', title: t('Yeni palet'), onclick: newPalette }, '+'),
-    h('button', { class: 'btn small', title: t('Klavye kısayolları (KISAYOL)'), onclick: () => shortcutDialog() }, '⌨'));
+    h('button', { class: 'btn small', title: t('Klavye kısayolları (KISAYOL)'), onclick: () => openShortcuts() }, '⌨'));
   const editChk = h('input', { type: 'checkbox', checked: editMode, onchange: (e) => { editMode = e.target.checked; rerender(); } });
   const tools = h('div', { class: 'pal-tools' }, h('label', { class: 'chk', style: 'margin:0' }, editChk, t('Düzenle')));
   if (editMode && pal) tools.append(
@@ -655,80 +655,23 @@ function itemDialog(pal, item, isNew) {
 }
 
 // ---------------------------------------------------------------- kısayol diyaloğu
-function shortcutDialog() {
-  ensureInit();
-  const host = H(), { h, openDlg } = host;
-  const st = S();
-  openDlg((f, resolve, close) => {
-    let editing = -1;
-    const table = h('table', { class: 'pal-sc' });
-    const allItems = st.store.palettes.flatMap((p) => p.items.map((it) => ({ p, it })));
-    const targetText = (b) => { if (b.itemId) { const x = findItem(b.itemId); return x ? t('Palet öğesi: {name} › {label}', { name: x.pal.name, label: x.item.label }) : t('Palet öğesi (bulunamadı)'); } return b.macro.split('\n').filter((l) => l.trim()).slice(0, 3).join(' ⏎ '); };
-    const fillTable = () => {
-      table.replaceChildren(...st.shortcuts.map((b, i) => h('tr', {},
-        h('td', {}, b.combo), h('td', {}, b.label ? h('b', {}, b.label + ' — ') : null, targetText(b)),
-        h('td', { style: 'white-space:nowrap' },
-          h('button', { class: 'btn small', type: 'button', onclick: () => load(i) }, t('Düzenle')),
-          h('button', { class: 'btn small danger', type: 'button', onclick: () => { st.shortcuts.splice(i, 1); persist(); if (editing === i) reset(); else if (editing > i) editing--; fillTable(); rerender(); } }, t('Sil'))))));
-      if (!st.shortcuts.length) table.append(h('tr', {}, h('td', { colspan: '3', class: 'muted' }, t('Henüz özel kısayol yok.'))));
-    };
-    // ekleme / düzenleme formu
-    let cf = comboField('', -1);
-    const cfBox = h('div', {}, cf.el);
-    const kind = h('select', {}, h('option', { value: 'macro' }, t('Komut / makro')), h('option', { value: 'item', disabled: !allItems.length }, t('Palet öğesi')));
-    const macro = h('textarea', { class: 'pal-mono', rows: 3, spellcheck: false, placeholder: t('ör. PL  ya da  (command "ZOOM" "E")  ya da  symbol:VC_PRIZ_TOPRAKLI') });
-    const itemSel = h('select', {}, ...st.store.palettes.map((p) => h('optgroup', { label: p.name }, ...p.items.map((it) => h('option', { value: it.id }, it.label)))));
-    const lbl = h('input', { maxLength: P.LIMITS.label, placeholder: t('açıklama (isteğe bağlı)') });
-    const msg = h('div', { class: 'pal-msg' });
-    const addBtn = h('button', { class: 'btn primary small', type: 'button' }, t('Ekle'));
-    const syncKind = () => { macro.classList.toggle('hidden', kind.value !== 'macro'); itemSel.classList.toggle('hidden', kind.value !== 'item'); };
-    kind.addEventListener('change', syncKind);
-    macro.addEventListener('input', () => { const r = P.describeMacro(macro.value); msg.className = 'pal-msg' + (r.errors.length ? ' bad' : ''); msg.textContent = r.errors.length ? r.errors.join('\n') : r.steps.join(' → '); });
-    const reset = () => { editing = -1; cf = comboField('', -1); cfBox.replaceChildren(cf.el); macro.value = ''; lbl.value = ''; kind.value = 'macro'; msg.textContent = ''; addBtn.textContent = t('Ekle'); syncKind(); };
-    const load = (i) => {
-      const b = st.shortcuts[i]; editing = i;
-      cf = comboField(b.combo, i); cfBox.replaceChildren(cf.el);
-      kind.value = b.itemId ? 'item' : 'macro'; if (b.itemId) itemSel.value = b.itemId; macro.value = b.macro || ''; lbl.value = b.label || '';
-      addBtn.textContent = t('Güncelle'); msg.textContent = ''; syncKind();
-    };
-    addBtn.addEventListener('click', () => {
-      const combo = cf.get();
-      if (!combo) { msg.className = 'pal-msg bad'; msg.textContent = 'Önce kısayol alanına tıklayıp tuşlara basın'; return; }
-      const rec = { combo, label: lbl.value };
-      if (kind.value === 'item') { if (!itemSel.value) return; rec.itemId = itemSel.value; } else {
-        if (!macro.value.trim()) { msg.className = 'pal-msg bad'; msg.textContent = 'Komut boş'; return; }
-        const pe = P.parseMacro(macro.value).errors; if (pe.length) { msg.className = 'pal-msg bad'; msg.textContent = pe.map((x) => `satır ${x.line}: ${x.msg}`).join('\n'); return; }
-        rec.macro = macro.value;
-      }
-      const v = P.validateCombo(combo, st.shortcuts, editing);
-      if (!v.ok) { msg.className = 'pal-msg bad'; msg.textContent = v.reason; return; }
-      const clean = P.sanitizeShortcuts([{ ...rec, combo: v.combo }])[0];
-      if (!clean) return;
-      if (editing >= 0) st.shortcuts[editing] = clean; else { if (st.shortcuts.length >= P.LIMITS.shortcuts) { msg.className = 'pal-msg bad'; msg.textContent = `En çok ${P.LIMITS.shortcuts} kısayol`; return; } st.shortcuts.push(clean); }
-      persist(); reset(); fillTable(); rerender();
-    });
-    const reserved = h('table', { class: 'pal-sc' }, ...Object.entries(P.RESERVED_SHORTCUTS).map(([k, v]) => h('tr', {}, h('td', {}, k), h('td', {}, v))));
-    fillTable(); syncKind();
-    put(f, h('h2', {}, t('Klavye kısayolları')),
-      h('div', { class: 'pal-scroll' }, table),
-      h('div', { class: 'section-title' }, t('Kısayol ekle / düzenle')),
-      h('div', { class: 'pal-kv' }, h('label', {}, t('Tuşlar')), cfBox, h('label', {}, t('Hedef')), kind, h('label', {}, ''), h('div', {}, macro, itemSel), h('label', {}, t('Açıklama')), lbl),
-      msg,
-      h('div', { class: 'row', style: 'justify-content:flex-end' }, h('button', { class: 'btn small', type: 'button', style: 'flex:0 0 auto', onclick: reset }, t('Temizle')), h('span', { style: 'flex:0 0 auto' }, addBtn)),
-      h('details', { class: 'pal-more' }, h('summary', {}, t('Değiştirilemeyen VoltCAD kısayolları')), h('div', { class: 'pal-scroll' }, reserved)),
-      h('p', { class: 'note' }, t('Kısayollar Ctrl veya Alt içermeli ya da işlev tuşu (F2, F4, F9…) olmalıdır. VoltCAD\'in kendi kısayolları, tarayıcı/sistem kısayolları (Ctrl+W, Ctrl+T, F5…) ve AltGr ile çakışan Ctrl+Alt birleşimleri atanamaz. Metin alanında yazarken kısayollar çalışmaz; komut satırında yalnız Ctrl/Alt/F birleşimleri çalışır.')),
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat'))));
-  });
-}
+/** Ü5.5: kısayol penceresi src/ext/cui.js'tedir; depo ve makro çalıştırıcı burada kalır */
+export const shortcutApi = {
+  list: () => S().shortcuts.map((b) => ({ ...b })),
+  set(list) { ensureInit(); const st = S(); st.shortcuts = P.sanitizeShortcuts(list); const ok = persist(); rerender(); return ok; },
+  run: (macro, label) => runMacro(macro, label),
+  itemText: (id) => { const x = findItem(id); return x ? t('Palet öğesi: {name} › {label}', { name: x.pal.name, label: x.item.label }) : t('Palet öğesi bulunamadı'); },
+};
+const openShortcuts = () => H()?.app.openCui?.('keys');
 
 // ---------------------------------------------------------------- kayıtlar
 registerTab({ key: 'palettes', label: t('Palet'), render: renderTab });
 registerCommand(['TOOLPALETTES', 'PALET', 'PALETLER'], 'palettes');
 registerAction('palettes', () => showTab());
-registerCommand(['KISAYOL', 'KISAYOLLAR', 'CUI'], 'shortcuts');
-registerAction('shortcuts', () => shortcutDialog());
+registerCommand(['KISAYOL', 'KISAYOLLAR'], 'shortcuts');
+registerAction('shortcuts', () => openShortcuts());
 registerMenuItem({ label: t('Araç paletleri'), kbd: 'PALET', run: () => showTab() });
-registerMenuItem({ label: t('Klavye kısayolları…'), kbd: 'KISAYOL', run: () => shortcutDialog() });
+registerMenuItem({ label: t('Klavye kısayolları…'), kbd: 'KISAYOL', run: () => openShortcuts() });
 
 // ---- d2x/actrec ----
 /** Dışarıdan makro öğesi ekler (ör. ACTRECORD kaydı); palet yoksa oluşturulur. Dönüş: {item, palette} ya da null */
