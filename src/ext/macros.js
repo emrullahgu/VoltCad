@@ -11,7 +11,7 @@
 // yazılmaz (DXF yalnız çizimi taşır; makrolar .vmac dosyası olarak dışa aktarılır).
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerNativeHook, registerLoadHook, registerXdataField,
-  registerFileImporter, getHost,
+  registerFileImporter, getHost, registerDocState,
 } from '../ext-api.js';
 import {
   captureMacro, parseVmac, serializeVmac, normalizeMacro, normalizeStore, loadLibrary, searchLibrary, planPlacement, addBlocks,
@@ -32,6 +32,7 @@ const USER_KEY = 'voltcad.vmac.user';
 
 /** Oturum durumu (testler de okur) */
 export const S = { generic: null, genericErrors: [], pending: null, panelEl: null, lastPlace: null, q: '' };
+registerDocState({ key: 'macros', save: () => S.lastPlace, restore: (doc, st) => { S.lastPlace = st || null; S.pending = null; } }); // Ü5.9
 
 /** Jenerik kütüphane (bir kez ayrıştırılır). raw: testte dosya içerikleri verilebilir */
 export function genericLibrary(raw = null) {

@@ -2,7 +2,7 @@
 // LAYTRANS (katman çevir) ve STANDARDSVIOLATION (canlı bildirim). Saf mantık: src/standards.js (tests/standards.test.js).
 //   Standart kaynakları: .vcstd (JSON), .dwg / .dxf / .dws şablonu (katman, çizgi tipi, yazı ve ölçü stilleri okunur),
 //   yerleşik "VoltCAD elektrik standardı" (E-… katmanları). Bağlantılar ve yok sayılanlar proje verisinde (extData) saklanır.
-import { registerCommand, registerAction, registerMenuItem, registerLoadHook, getHost, extData } from '../ext-api.js';
+import { registerCommand, registerAction, registerMenuItem, registerLoadHook, getHost, extData, registerDocState } from '../ext-api.js';
 import {
   parseStandard, serializeStandard, mergeStandards, builtinStandard, standardFromDb, standardFromDoc, checkStandards, fixProblems, commitFix,
   problemIds, reportCsv, reportHtml, newViolations, setDimStyleTable, KIND_LABEL, FILE_EXT, key,
@@ -103,6 +103,7 @@ registerLoadHook((db, doc) => { setDimStyleTable(doc, db?.dimstyles || []); hook
 setTimeout(() => { try { watch(getHost()?.modelDoc); } catch { /* yok say */ } }, 0);
 
 const live = { timer: 0, known: null };
+registerDocState({ key: 'standards', save: () => { clearTimeout(live.timer); return { known: live.known }; }, restore: (doc, st) => { watch(doc); live.known = st?.known || null; } }); // Ü5.9
 function scheduleLive(doc, opened) {
   if (!store().live) return;
   clearTimeout(live.timer);

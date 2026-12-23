@@ -136,6 +136,7 @@ test('Y-2 printPayload: yalnız base64 PNG/JPEG/WebP data adresi; boyut sınır�
 
 test('Y-2 statePatch: yalnız {dirty: mantıksal, title: metin}', () => {
   assert.deepEqual(S.statePatch({ dirty: true, title: 'a.dxf', evil: 1, __proto__: { x: 1 } }), { dirty: true, title: 'a.dxf' });
+  assert.deepEqual(S.statePatch({ ask: true }), { ask: true }); assert.deepEqual(S.statePatch({ ask: 1 }), {}); // Ü5.9
   assert.deepEqual(S.statePatch({ dirty: 'evet', title: 7 }), {});
   assert.deepEqual(S.statePatch(null), {});
   assert.deepEqual(S.statePatch([1]), {});

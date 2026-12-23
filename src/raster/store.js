@@ -123,15 +123,17 @@ export function createImageLoader({ io, docOf, hostOf, dirs = () => [], onSettle
   async function run(blocks) {
     const doc = docOf(blocks);
     if (!doc) return;
-    const sup = (await dirs()) || [], sum = { ok: 0, fail: 0, first: false };
+    const sup = (await dirs()) || [];
+    if (docOf(blocks) !== doc) return; // başka sekmeye geçildi: resume() dönüşte sürdürür
+    const host = hostOf(), sum = { ok: 0, fail: 0, first: false };
     for (let round = 0; round < 8; round++) {
       const st = rasterState(blocks), gen = st.gen, todo = [...st.files.values()].filter((r) => r.st === 'want');
       if (!todo.length) break;
       let total = 0; for (const r of st.files.values()) if (r.st === 'ok') total += r.size || 0;
       const one = async (rec) => {
-        const c = imageCandidates(rec.path, { host: hostOf(), dirs: [...xrefDirs(blocks, rec.path), ...sup] });
+        const c = imageCandidates(rec.path, { host, dirs: [...xrefDirs(blocks, rec.path), ...sup] });
         let res = null, got = null;
-        try { got = await io.read({ paths: c.paths, host: hostOf(), name: rec.path }); } catch (err) { got = { why: 'bad' }; console.warn('Resim okunamadı', err?.message || err); }
+        try { got = await io.read({ paths: c.paths, host, name: rec.path }); } catch (err) { got = { why: 'bad' }; console.warn('Resim okunamadı', err?.message || err); }
         if (got?.bytes) {
           const b = got.bytes instanceof Uint8Array ? got.bytes : new Uint8Array(got.bytes);
           if (b.length > MAX_FILE || total + b.length > MAX_TOTAL) res = { st: 'big' };
@@ -159,6 +161,10 @@ export function createImageLoader({ io, docOf, hostOf, dirs = () => [], onSettle
       for (const p of paths || []) if (!st.files.has(p)) st.files.set(p, { path: p, st: 'want' });
       return kick(blocks);
     },
+    /** Sekmeye dönüldü (Ü5.9): bakılamamış kayıtlar aranır */
+    resume(doc) { return [...rasterState(doc.blocks).files.values()].some((r) => r.st === 'want') ? kick(doc.blocks) : null; },
+    /** Sekme kapandı: çözülmüş kopyalar bırakılır */
+    forget(doc) { resetState(doc.blocks); },
     /** Yeni çizim açıldı */
     reset(doc) { resetState(doc.blocks); rebuildImages(doc); return busy.get(doc.blocks) || null; },
     idle: (blocks) => busy.get(blocks) || Promise.resolve(),

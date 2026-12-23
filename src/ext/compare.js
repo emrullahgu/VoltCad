@@ -13,7 +13,7 @@ import { CAD_SANS } from '../fontstack.js';
 import { t, numLocale } from '../i18n.js';
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerInit, registerSysvar, registerNativeHook,
-  registerCommitHook, getSysvar, setSysvar, registry, getHost,
+  registerCommitHook, getSysvar, setSysvar, registry, getHost, onActiveDoc, registerDocState,
 } from '../ext-api.js';
 import {
   compareDocs, acceptOps, revcloudEntities, compareCsv, summaryText, describeChange, entityLabel, fmtValue, docFromNative, panelsOfNative,
@@ -60,9 +60,11 @@ registerSysvar('VCCOMPAREDIM', {
 });
 
 // ---------------- .vcad kalıcılığı ----------------
-registerNativeHook({
+const compareHook = {
   key: 'compare',
-  save: () => {
+  save: (doc) => {
+    if (doc && model() && doc !== model()) return undefined; // Ü5.9: S yalnız etkin sekmenindir
+
     const last = S.res ? { source: S.src?.name || '', kind: S.src?.kind || '', t: Date.now(), stats: S.res.stats, summary: summaryText(S.res) } : S.saved?.last;
     const clouds = [...S.clouds];
     const def = !S.opts.reverse && !S.opts.ignore.length && S.opts.proximity && S.opts.handles;
@@ -77,6 +79,16 @@ registerNativeHook({
       S.opts = { reverse: !!data.opts.reverse, proximity: data.opts.proximity !== false, handles: data.opts.handles !== false, ignore: Array.isArray(data.opts.ignore) ? data.opts.ignore.filter((x) => typeof x === 'string') : [] };
     }
     S.clouds = new Set(Array.isArray(data.clouds) ? data.clouds.filter((x) => typeof x === 'string') : []);
+  },
+};
+registerNativeHook(compareHook);
+// Ü5.9: sekmeden çıkarken karşılaştırma kapanır; özet, seçenekler ve bulut listesi sekmeyle saklanır
+registerDocState({
+  key: 'compare',
+  save: () => { const saved = compareHook.save() || null; closeCompare(true); return saved; },
+  restore: (doc, st) => {
+    closeCompare(true); S.opts = { reverse: false, ignore: [], proximity: true, handles: true };
+    compareHook.load(doc, st); S.loadedNative = false;
   },
 });
 
@@ -605,12 +617,13 @@ registerInit((h) => {
   const attach = (n = 0) => {
     const d = h.modelDoc;
     if (!d?.on) { if (n < 400) setTimeout(() => attach(n + 1), 25); return; }
-    d.on((k) => {
+    onActiveDoc((k, info) => {
       if (k !== 'load') return;
+      if (info?.switch) { refreshPalette(); return; }
       if (!S.loadedNative) { S.saved = null; S.clouds = new Set(); } // DWG/DXF açıldı: önceki projenin verisi taşınmaz
       S.loadedNative = false;
       closeCompare(true); refreshPalette();
-    });
+    }, h);
   };
   attach();
 });

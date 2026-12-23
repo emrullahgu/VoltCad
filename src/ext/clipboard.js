@@ -7,7 +7,7 @@
 //     satırı (electron/ipc/clipboard.cjs) ve özel MIME'ı taşımayan programlar içindir.
 //   * Menü ve komut satırı: yazma execCommand('copy') ile aynı olaydan; okuma masaüstünde IPC, web'de
 //     navigator.clipboard.readText (tarayıcı izin sorabilir). İzin yoksa bu penceredeki son içerik kullanılır.
-import { registerCommand, registerAction, registerTool, registerInit, registerPointerFilter, registerMenuItem, getHost, getSysvar } from '../ext-api.js';
+import { registerCommand, registerAction, registerTool, registerInit, registerPointerFilter, registerMenuItem, getHost, getSysvar, registerDocState } from '../ext-api.js';
 import { rightClickAction, SHORTCUTMENU_DEFAULT, SHORTCUTMENUDURATION_DEFAULT } from '../cmdkeys.js';
 import { promptTool, prompt } from '../prompt.js';
 import { translate, apply, tess } from '../geometry.js';
@@ -370,6 +370,7 @@ export function dragFilter(type, e, ed) {
   ed.r.request();
   return true;
 }
+registerDocState({ key: 'clipdrag', save: () => { if (D) endDrag(getHost()?.editor); }, restore: () => {} }); // Ü5.9: süren sürükleme başka çizimin aynı kimlikli nesnelerini taşımasın
 registerPointerFilter(dragFilter, { order: 10 }); // dokunmatik jestlerden sonra
 
 // ------------------------------------------------------------------ kurulum

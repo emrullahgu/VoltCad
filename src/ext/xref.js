@@ -11,7 +11,7 @@
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerLoadHook, registerNativeHook,
   registerDxfWriter, registerDxfFinalizer, registerXdataField, registerSysvar, getSysvar, registerInit, registerSavePathHook,
-  registerBlockWriteHook, registerPrimFilter, getHost, registry,
+  registerBlockWriteHook, registerPrimFilter, getHost, registry, onActiveDoc,
 } from '../ext-api.js';
 import {
   XREF_STATUS, STATUS_LABEL, CONFLICT, CONFLICT_LABEL, PATH_LABEL, buildXrefContent, loadXref, attachXref, unloadXref, detachXref, paperDeleteChanges, bindXref,
@@ -159,7 +159,7 @@ function scheduleResolve(doc, { check = false } = {}) {
       if (check) await checkStatus(doc, { quiet: true });
       const nf = listXrefs(doc).filter((x) => x.status === XREF_STATUS.NOTFOUND || x.status === XREF_STATUS.UNRESOLVED);
       const rl = listXrefs(doc).filter((x) => x.status === XREF_STATUS.RELOAD);
-      if (r.loaded) { msg(t('Dış referans: {loaded} dosya yüklendi', { loaded: r.loaded })); if (!check && !h.app?.inLayout) h.renderer?.zoomExtents?.(); } // açılıştaki "tümünü göster" içeriksiz yapılmıştı
+      if (r.loaded) { msg(t('Dış referans: {loaded} dosya yüklendi', { loaded: r.loaded })); if (!check && !h.app?.inLayout && model() === doc) h.renderer?.zoomExtents?.(); } // açılıştaki "tümünü göster" içeriksiz yapılmıştı
       if (nf.length) msg(tn('{n} dış referans bulunamadı ({v}) — XREF paletinden dosyayı seçin{v1}', nf.length, { v: nf.map((x) => x.name).join(', '), v1: desk() ? '' : t(' (web sürümü diske erişemez)') }), true);
       if (rl.length) msg(tn('{n} dış referans diskte değişmiş — yeniden yükleyin ({v})', rl.length, { v: rl.map((x) => x.name).join(', ') }), true);
     } catch (err) { console.warn('XREF çözümleme', err); }
@@ -274,10 +274,11 @@ export async function resolveXrefsOf(doc, db, path = null) {
 async function checkStatus(doc, { quiet = false } = {}) {
   if (!desk()?.openPath) { if (!quiet) msg(t('Durum denetimi masaüstü sürümünde diskteki dosyayı okur; web sürümünde dosyayı yeniden seçin (Yeniden yükle)')); return 0; }
   let changed = 0;
+  const host = hostPath(); // Ü5.9: okuma sürerken sekme değişse de bu çizimin klasörü
   for (const [name, b] of xrefBlocks(doc)) {
     const x = b._xref;
     if (x.status !== XREF_STATUS.LOADED && x.status !== XREF_STATUS.RELOAD) continue;
-    const f = await readCandidates(candidatePaths(x.path, hostPath(), x.found));
+    const f = await readCandidates(candidatePaths(x.path, host, x.found));
     if (!f) continue;
     const hh = fnv1a(new Uint8Array(f.data));
     const st = x.hash && hh !== x.hash ? XREF_STATUS.RELOAD : XREF_STATUS.LOADED;
@@ -451,14 +452,14 @@ function attachDialog(doc, f, { existing, srcUnits, k, overlay = null }) {
 // ---------------------------------------------------------------- yönetim işlemleri
 
 async function reloadXrefs(names, { browse = false } = {}) {
-  const doc = model();
+  const doc = model(), host = hostPath();
   const preps = [];
   const fails = [];
   for (const name of names) {
     const b = doc.blocks.get(name);
     if (!isXrefBlock(b)) continue;
     let f = null;
-    if (!browse) f = await readCandidates(candidatePaths(b._xref.path, hostPath(), b._xref.found));
+    if (!browse) f = await readCandidates(candidatePaths(b._xref.path, host, b._xref.found));
     if (!f && !desk() && !browse && b._xref.status === XREF_STATUS.UNLOADED) f = S.cache.get(String(b._xref.file || baseName(b._xref.path)).toUpperCase()) || null;
     if (!f) {
       if (desk() && !browse) { fails.push(name); continue; }
@@ -469,7 +470,7 @@ async function reloadXrefs(names, { browse = false } = {}) {
     busy(true, t('{name} yeniden yükleniyor…', { name: f.name }));
     try {
       const prep = await prepare(doc, name, f);
-      if (browse || !b._xref.path) { const pt = f.path ? (b._xref.pathType === 'none' ? 'none' : b._xref.pathType || 'full') : 'none'; prep.items[0].meta = { ...prep.items[0].meta, path: f.path ? makeStoredPath(f.path, hostPath(), pt) : f.name, pathType: f.path ? pt : 'none' }; }
+      if (browse || !b._xref.path) { const pt = f.path ? (b._xref.pathType === 'none' ? 'none' : b._xref.pathType || 'full') : 'none'; prep.items[0].meta = { ...prep.items[0].meta, path: f.path ? makeStoredPath(f.path, host, pt) : f.name, pathType: f.path ? pt : 'none' }; }
       preps.push({ name, prep });
     } catch (err) { fails.push(name); msg(t('"{name}" okunamadı: {message}', { name, message: err.message }), true); } finally { busy(false); }
   }
@@ -592,7 +593,7 @@ function showPalette() {
   if (b) b.click(); else if (S.panelEl) renderPalette(S.panelEl);
 }
 function renderPanel() { if (S.panelEl && S.panelEl.isConnected && !S.panelEl.classList.contains('hidden')) renderPalette(S.panelEl); }
-registerInit((host) => { model()?.on?.((k) => { if (k === 'load') { S.sel = null; setTimeout(renderPanel, 0); } }); });
+registerInit((host) => { if (model()?.on) onActiveDoc((k) => { if (k === 'load') { S.sel = null; setTimeout(renderPanel, 0); } }, host?.modelDoc ? host : { modelDoc: model() }); });
 
 const fmtSize = (n) => (!n ? '—' : n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const fmtDate = (s) => { if (!s) return '—'; try { return new Date(s).toLocaleString(numLocale(), { dateStyle: 'short', timeStyle: 'short' }); } catch { return s; } };

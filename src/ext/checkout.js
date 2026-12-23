@@ -3,7 +3,7 @@
 // Masaüstünde açılan DWG/DXF/VCAD çizimin yanına <ad>.vclock yazılır; başkasının kilitlediği dosya "salt okunur aç / kilidi devral"
 // sorusuyla açılır; dosya dışarıda değişince "yeniden yükle / karşılaştır / benimkini koru" sorulur. Tarayıcıda yalnız bilgi verir.
 // Komutlar: DOSYAKILIDI (VCKILIT, CHECKOUT), WHOHAS (KIMDE), REVERT (YENIDENYUKLE, VCRELOAD), DISKFARK (VCDIFF)
-import { registerCommand, registerAction, registerMenuItem, getHost } from '../ext-api.js';
+import { registerCommand, registerAction, registerMenuItem, getHost, onActiveDoc, registerDocState, registry } from '../ext-api.js';
 import { CadDocument } from '../document.js';
 import { docPathOf, samePath, baseName, parsePrefs, DEFAULT_PREFS, badgeModel, lockPrompt, changePrompt, diffEntities, diffSummary, fmtTime, fmtBytes } from '../checkout.js';
 import { t } from '../i18n.js';
@@ -36,7 +36,7 @@ function init() {
   badge = H.h('span', { id: 'stLock', class: 'st-lock hidden', role: 'button', tabindex: '0', onclick: () => manageDialog(), onkeydown: (e) => { if (e.key === 'Enter') manageDialog(); } });
   document.getElementById('stFile').after(badge);
   // belge yüklenince (aç, yeniden yükle) yol değişmese de durum yeniden değerlendirilir
-  H.modelDoc.on((k) => { if (k === 'load') { S.loadTick++; setTimeout(sync, 30); } });
+  onActiveDoc((k, info) => { if (k !== 'load') return; if (info?.switch) { setTimeout(sync, 0); return; } S.loadTick++; setTimeout(sync, 30); }, H);
   D.onExternalChange(onFileEvent);
   const tv = setInterval(sync, 1000); // Kaydet / Farklı kaydet / Yeni çizim yol değişikliklerini yakalar
   tv?.unref?.(); // (yalnız Node testlerinde anlamlı)
@@ -130,8 +130,43 @@ async function takeOver(p) {
   else toast(t('Kilit devralınamadı: {v}', { v: r.error || r.status }), true);
 }
 
+// ---------- Çizim sekmeleri (Ü5.9): her sekmenin kendi kilidi vardır; arka plandaki sekmenin kilidi bırakılmaz ----------
+const parked = new Set(); // arka plandaki sekmelerin {path, mode, info, desc, error, stat} durumu
+let checking = null; // sekmeye dönünce süren disk denetimi
+/** Kaydetmeden önce (SAVEALL, kapatırken kaydet): denetim bitti ve yanıt bekleyen "dosya diskte değişti" sorusu yok mu */
+registry.fileReady = async () => { await checking; return !queue.has('change') && prompting !== 'change'; };
+const sameStat = (a, b) => !!b && Math.abs(a.mtimeMs - b.mtimeMs) < 1 && a.size === b.size;
+registerDocState({
+  key: 'checkout',
+  save: () => {
+    const D = desktop();
+    if (!D) return null;
+    // kilit alınırken çıkıldıysa durum bilinmez: dönüşte yeniden değerlendirilir
+    const st = { path: S.busy ? null : S.path, mode: S.busy ? 'none' : S.mode, info: S.info, desc: S.desc, error: S.error, quiet: S.quiet, stat: null };
+    if (st.path) { parked.add(st); st.ready = Promise.resolve(D.checkFile?.()).then((r) => { if (r && samePath(r.path, st.path)) st.stat = r.known || null; }).catch(() => {}); }
+    return st;
+  },
+  restore: (doc, st) => {
+    if (st) parked.delete(st);
+    Object.assign(S, { path: st?.path || null, mode: st?.mode || 'none', info: st?.info || null, desc: st?.desc || '', error: st?.error || '', quiet: st?.quiet || null });
+    S.seenTick = S.loadTick;
+    renderBadge();
+    const D = desktop(), path = S.path;
+    if (!D || !badge) return;
+    // tek dosya izlenir: sekmenin dosyası yeniden izlenir; arka plandayken diskte değiştiyse sorulur
+    checking = (async () => {
+      await st?.ready;
+      if (!samePath(path, S.path)) return;
+      const r = await D.watchFile(path && S.prefs.watch ? path : null);
+      if (path && samePath(path, S.path) && S.prefs.watch && st?.stat && r?.ok && !sameStat(st.stat, r?.stat)) enqueue('change', { kind: r?.stat ? 'changed' : 'deleted', path, stat: r?.stat || null, known: st.stat });
+    })().catch((err) => console.warn('Dosya izleme:', err));
+  },
+  forget: (st) => { if (!st) return; parked.delete(st); if (st.path && st.mode === 'held') desktop()?.releaseLock(st.path)?.catch?.(() => {}); },
+});
+
 // ---------- Ana süreçten gelen olaylar ----------
 function onFileEvent(ev) {
+  if (ev?.kind === 'lock-lost') for (const st of parked) if (samePath(ev.path, st.path)) Object.assign(st, { mode: 'readonly', info: ev.info, desc: ev.desc });
   if (!ev || !samePath(ev.path, S.path)) return;
   if (ev.kind === 'lock-lost') { Object.assign(S, { mode: 'readonly', info: ev.info, desc: ev.desc }); renderBadge(); enqueue('lost', ev); return; }
   if ((ev.kind === 'changed' || ev.kind === 'deleted') && S.prefs.watch) enqueue('change', ev);
@@ -148,7 +183,7 @@ async function pump() {
   if (document.getElementById('dlg')?.open || document.getElementById('busy')?.classList.contains('on')) { setTimeout(pump, 400); return; }
   const [kind, data] = queue.entries().next().value;
   queue.delete(kind);
-  prompting = true;
+  prompting = kind;
   try { await HANDLERS[kind](data); } catch (err) { console.warn('Dosya kilidi sorusu:', err); } finally { prompting = false; }
   if (queue.size) setTimeout(pump, 50);
 }
@@ -210,9 +245,11 @@ async function reload(path) {
   const D = desktop();
   S.quiet = { path, until: Date.now() + 60000 };
   if (!S.prefs.watch) await D.watchFile(path); // yeniden yükleme yalnız izlenen dosyada çalışır
+  registry.fileTabs?.expectReload?.(path); // aynı sekmede yeniden yüklensin (açık dosyaya geçilmesin)
   const ok = await D.reloadFile(path);
   if (!ok) {
     S.quiet = null;
+    registry.fileTabs?.expectReload?.(null);
     if (!S.prefs.watch) await D.watchFile(null);
     toast(t('Dosya yeniden yüklenemedi (diskte bulunamadı ya da erişilemiyor)'), true);
   }

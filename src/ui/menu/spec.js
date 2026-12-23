@@ -14,7 +14,7 @@ const L = (label, items) => ({ label, items });
 export const MENUS = Object.freeze([
   { id: 'file', label: N_('Dosya'), items: [
     ['NEW', N_('Yeni')], ['OPEN', N_('Aç…')], { label: N_('Son açılanlar'), dynamic: 'recent' }, ['DRAWINGRECOVERY', N_('Çizim kurtarma…')], ['CLOSE', N_('Çizimi kapat')], '-',
-    ['QSAVE', N_('Kaydet')], ['SAVEAS', N_('Farklı kaydet…')], ['VCADOUT', N_('VoltCAD projesi (.vcad) olarak kaydet…')], '-',
+    ['QSAVE', N_('Kaydet')], ['SAVEAS', N_('Farklı kaydet…')], ['VCADOUT', N_('VoltCAD projesi (.vcad) olarak kaydet…')], ['SAVEALL', N_('Tüm çizimleri kaydet')], '-',
     L(N_('İçe aktar'), [['VCADIN', N_('VoltCAD projesi (.vcad)…')], ['PDFICEAKTAR', N_('PDF (vektörel → çizgi)…')], ['IMAGEATTACH', N_('Resim / taranmış PDF altlık…')], ['COORDIN', N_('Koordinat dosyası (CSV / TXT)…')], 'IFCAL', 'GLDFIMPORT', 'PVIMPORT', 'IKLIMVERISI', 'XLSXAL', 'OZNICE', 'FIYATAL', 'KATALOGAL']),
     L(N_('Dışa aktar'), [
       ['PNGOUT', N_('PNG: tüm çizim')], ['PNGVIEW', N_('PNG: mevcut görünüm')], ['SVGOUT', N_('SVG (vektörel)')], ['DXFR12OUT', N_('DXF R12 (eski yazılımlar için)…')], '-',
@@ -116,7 +116,9 @@ export const MENUS = Object.freeze([
   ] },
   { id: 'window', label: N_('Pencere'), items: [
     'MODULLER', { label: N_('Paletler'), dynamic: 'palettes' }, ['HIDEPALETTES', N_('Tüm paletleri gizle')], ['SHOWPALETTES', N_('Tüm paletleri göster')], 'PALETDUZENI', '-',
-    ['COMMANDLINE', N_('Komut satırı')], ['TEXTSCR', N_('Komut geçmişi penceresi')], '-', { label: N_('Çalışma alanları'), dynamic: 'workspaces' }, ['WSSAVE', N_('Geçerli düzeni farklı kaydet…')], 'WSSETTINGS', 'WSRESET',
+    ['COMMANDLINE', N_('Komut satırı')], ['TEXTSCR', N_('Komut geçmişi penceresi')], '-',
+    L(N_('Çizim sekmeleri'), [['NEXTDRAWING', N_('Sonraki çizim')], ['PREVDRAWING', N_('Önceki çizim')], '-', ['CLOSEALLOTHER', N_('Diğer çizimleri kapat')], ['CLOSEALL', N_('Tüm çizimleri kapat')], ['RESTORESESSION', N_('Son oturumdaki çizimleri aç')], '-', ['FILETAB', N_('Sekme çubuğunu göster')], ['FILETABCLOSE', N_('Sekme çubuğunu gizle')]]),
+    { label: N_('Çalışma alanları'), dynamic: 'workspaces' }, ['WSSAVE', N_('Geçerli düzeni farklı kaydet…')], 'WSSETTINGS', 'WSRESET',
   ] },
   { id: 'help', label: N_('Yardım'), items: [
     ['HELPSEARCH', N_('Yardımda ara…')], 'KISAYOL', ['CMDPALETTE', N_('Komut ara…')], '-',

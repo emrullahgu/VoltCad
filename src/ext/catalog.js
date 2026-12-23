@@ -14,7 +14,7 @@
 // e.catalogId alanı .vcad'de doğrudan, DXF'te VOLTCAD XDATA'sında ("catid").
 import {
   registerCommand, registerAction, registerMenuItem, registerTab, registerInit, registerXdataField, registerTxHook,
-  registerReportSection, extData, getHost,
+  registerReportSection, extData, getHost, onActiveDoc,
 } from '../ext-api.js';
 import {
   CatalogStore, CATALOG_SCHEMA, CATALOG_XKEY, KINDS, KIND_KEYS, LAYERS, LAYER_LABEL, CIRCUIT_DEVICE_KINDS, MAIN_DEVICE_KINDS, SYMBOL_FOR_KIND,
@@ -148,7 +148,7 @@ registerTxHook({
 registerInit((H) => {
   S.genericReady = loadGeneric().catch(() => {});
   S.libReady = initLibrary().catch(() => {});
-  if (typeof window !== 'undefined' && H?.modelDoc?.on) H.modelDoc.on((k) => { if ((k === 'load' || k === 'change') && visible()) scheduleRender(); });
+  if (typeof window !== 'undefined' && H?.modelDoc?.on) onActiveDoc((k) => { if ((k === 'load' || k === 'change') && visible()) scheduleRender(); }, H);
 });
 
 // rapor: kullanılan katalog kayıtlarının veri kaynakları ("standart noktalarla tahmin" / "üretici tablosu, tarih")

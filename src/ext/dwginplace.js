@@ -7,7 +7,7 @@
 // Komutlar: DWGSAVEBACK / DWGYERINDE / DWGGERIKAYDET · Dışa aktar menüsü · Sistem değişkeni DWGINPLACE (1 açık, 0 kapalı).
 // Ctrl+S bağlantısı: ext-api registerSaveHandler; main.js'te runSaveHandlers çağrısı (docs/features/dwg-yerinde.md §Bağlantı).
 // AutoCAD / ODA ile açma doğrulaması henüz SAHİP tarafından yapılmadı (docs/arastirma/2026-12-21-dwg-poc.md §7).
-import { registerCommand, registerAction, registerExportItem, registerSysvar, getSysvar, registerLoadHook, registerSaveHandler, registerSavePathHook, getHost, extData, registry } from '../ext-api.js';
+import { registerCommand, registerAction, registerExportItem, registerSysvar, getSysvar, registerLoadHook, registerSaveHandler, registerSavePathHook, getHost, extData, registry, holdTabs } from '../ext-api.js';
 import { abortable } from '../ui/dialogs.js';
 import { snapshotDoc, planInplace, bindFresh } from '../dwg/inplace/plan.js';
 import { inplaceSupport } from '../dwg/inplace/source.js';
@@ -148,11 +148,16 @@ let saving = false;
  * Aynı anda tek kayıt çalışır. Hata olursa bildirilir ve çizim "kaydedilmemiş" kalır.
  * @returns {Promise<boolean>} true: kayıt işlendi / vazgeçildi; false: çağıran DXF 2004 yazmalı
  */
-export async function saveBackDwg(opts = {}) {
+export const saveBackDwg = (opts = {}) => holdTabs(runSaveBack(opts), { hard: true }); // Ü5.9: kayıt sürerken sekme değişmez
+async function runSaveBack(opts) {
   const H = getHost(); if (!H) return true;
   if (saving) { H.toast(t('Önceki DWG kaydı sürüyor; bitince yeniden kaydedin'), true); return true; }
   saving = true;
-  try { return await saveBack(H, opts); } catch (err) {
+  try {
+    const r = await saveBack(H, opts);
+    if (r === true && modelDoc(H) && !modelDoc(H).dirty) registry.fileTabs?.saved?.(); // sekme: kurtarma kaydı silinir
+    return r;
+  } catch (err) {
     console.error(err); H.toast(t('DWG kaydedilemedi: {msg}', { msg: err?.message || err }), true); return true;
   } finally { saving = false; }
 }
@@ -201,7 +206,7 @@ async function saveBack(H, { saveAs = false, allowDxf = false } = {}) {
   // yazım: masaüstünde özgün yola (Farklı kaydet ya da yol yoksa diyalog), web'de kayıt / indirme
   const filters = [{ name: t('DWG (AutoCAD {label})', { label: st.label }), extensions: ['dwg'] }];
   const D = desktop();
-  const put = (to, expect) => D.saveFile({ defaultName: name, path: to, data: bytes, filters, backup: getSysvar('ISAVEBAK', 1) !== 0, ...(expect ? { expect } : {}) });
+  const put = (to, expect) => D.saveFile({ defaultName: name, path: to, data: bytes, filters, backup: getSysvar('ISAVEBAK', 1) !== 0, avoid: registry.fileTabs?.pathsElsewhere?.(), ...(expect ? { expect } : {}) });
   // penceresiz yazımda ana süreç diskteki dosyanın hâlâ bu çizimin dayandığı baytlar olduğunu denetler; içerik zaten aynıysa yazmaz
   let saved = D ? await put(path, path ? { size: src.bytes.length, sha256: await sha256Hex(src.bytes) } : null)
     : await H.saveBlob(name, new Blob([bytes], { type: 'application/acad' }), 'application/acad', filters);

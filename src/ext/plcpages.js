@@ -11,7 +11,7 @@
 // Kalıcılık: .vcad → docExt.plcpages (ayarlar, sayfa kayıtları, alarm kuralları); DXF → nesne başına VOLTCAD XDATA
 // "plcpages" (sayfa / kanal işareti), "plcfield" (metnin parametre adı) ve "plccard" (donatıdaki kart UID'si).
 import {
-  registerCommand, registerAction, registerMenuItem, registerNativeHook, registerLoadHook, registerXdataField, getHost,
+  registerCommand, registerAction, registerMenuItem, registerNativeHook, registerLoadHook, registerXdataField, getHost, registerDocState,
 } from '../ext-api.js';
 import { normalizeModel, isEmptyModel, modelOf, commitModel, deviceIndex, assignmentRows, allocate, cardLabel, cardOrder, CARD_KINDS } from '../plc.js';
 import {
@@ -28,6 +28,7 @@ import { t, tOut, tn } from '../i18n.js';
 
 /** Oturum durumu (testler de okur) */
 export const S = { last: null, reconcile: null };
+registerDocState({ key: 'plcpages', save: () => ({ ...S }), restore: (doc, st) => { S.last = st?.last || null; S.reconcile = st?.reconcile || null; } }); // Ü5.9
 
 // ---------------------------------------------------------------- kalıcılık
 

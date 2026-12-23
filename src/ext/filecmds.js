@@ -26,7 +26,7 @@ const docOf = (c) => H()?.modelDoc || c?.doc;
 registerSysvar('DBMOD', { type: 'int', readOnly: true, desc: t('Çizim son kayıttan beri değişti mi (0: hayır)'), get: (c) => (docOf(c)?.dirty ? 1 : 0) });
 const pathOf = (c) => { const a = H()?.app || c?.app; return a?.savePath || a?.filePath || ''; };
 registerSysvar('DWGTITLED', { type: 'int', readOnly: true, desc: t('Çizimin adı var mı (1: dosyadan açıldı ya da kaydedildi)'),
-  get: (c) => { const a = H()?.app || c?.app; return pathOf(c) || a?.fileOps?.saver?.state.bound || (a?.fileName && a.fileName !== t('Yeni çizim.dxf')) ? 1 : 0; } });
+  get: (c) => { const a = H()?.app || c?.app; return pathOf(c) || a?.fileOps?.saver?.state.bound || (a?.fileName && !a.fileOps?.saver?.isUntitled()) ? 1 : 0; } });
 registerSysvar('DWGPREFIX', { type: 'string', readOnly: true, desc: t('Çizimin klasörü (tarayıcıda boş)'), get: (c) => dwgPrefix(H()?.app || c?.app) });
 registerSysvar('SAVENAME', { type: 'string', readOnly: true, desc: t('Son kaydedilen dosyanın yolu (kaydedilmediyse boş)'), get: () => { const b = H()?.app?.fileOps?.saver?.state.bound; return b ? b.path || b.name : ''; } });
 
@@ -74,7 +74,8 @@ registerAction('opencl', async (ed, app) => {
   let p = typed.replace(/^"(.*)"$/, '$1');
   if (!/^([a-z]:[\\/]|[\\/])/i.test(p)) p = dwgPrefix(appOf(app)) + p;
   // Ana süreç yalnız daha önce pencereden açılmış / kaydedilmiş dosyaları yoldan okur
-  if (!(await ops.openPath(p))) ops.open();
+  const opened = ops.openPath(p).then((ok) => { if (!ok) ops.open(); });
+  if (!registry.fileTabs) await opened; // Ü5.9: söz döndürülürse yeni sekmeye geçiş bu komutun bitmesini beklerdi
 });
 
 // ---------------------------------------------------------------- betik: (command "SAVEAS" biçim dosya)
@@ -126,21 +127,25 @@ async function exportDialog(ed, app) {
 
 registerCommand(['QNEW', 'HIZLIYENI', 'HIZLIYENİ'], 'filenew');
 registerCommand(['SAVEALL', 'TUMUNUKAYDET', 'TÜMÜNÜKAYDET'], 'saveall');
-registerAction('saveall', async (ed, app) => {
-  // Çok belgeli çalışma (Ü5.9) registry.saveAllDrawings verirse o kullanılır; yoksa tek açık çizim
-  if (typeof registry.saveAllDrawings === 'function') { await registry.saveAllDrawings(); return; }
+const failed = (err) => { console.error(err); msg(String(err?.message || err), true); };
+registerAction('saveall', (ed, app) => {
+  // Çok belgeli çalışma (Ü5.9, src/ext/filetabs.js) registry.saveAllDrawings verir; yoksa tek açık çizim. Söz döndürülmez: sekme geçişi bu komutu beklerdi
+  if (typeof registry.saveAllDrawings === 'function') { registry.saveAllDrawings().catch(failed); return undefined; }
   const sv = saverOf(app);
-  if (!sv) { msg(NOFILE(), true); return; }
-  if (H()?.modelDoc?.dirty) await sv.save(); else msg(t('Kaydedilmemiş değişiklik yok.'));
+  if (!sv) { msg(NOFILE(), true); return undefined; }
+  if (H()?.modelDoc?.dirty) return sv.save();
+  msg(t('Kaydedilmemiş değişiklik yok.'));
+  return undefined;
 });
 registerCommand(['QUIT', 'EXIT', 'CIKIS', 'ÇIKIŞ'], 'quit');
-registerAction('quit', async (ed, app) => {
+registerAction('quit', (ed, app) => { const p = quit(app); return registry.fileTabs ? void p.catch(failed) : p; });
+async function quit(app) {
   const D = desktop();
   if (D?.call) { await D.call('savesafe', 'closeWindow').catch((err) => msg(String(err?.message || err), true)); return; } // değişiklik varsa ana süreç sorar
-  const c = appOf(app)?.fileOps?.confirmUnsaved;
+  const c = registry.fileTabs ? () => registry.fileTabs.confirmQuit({ keep: true }) : appOf(app)?.fileOps?.confirmUnsaved;
   if (c && !(await c())) return;
   msg(t('Çıkmak için tarayıcı sekmesini kapatın.'));
-});
+}
 
 registerInit((host) => {
   if (!host?.app) return;
@@ -150,8 +155,11 @@ registerInit((host) => {
     if (ev?.kind !== 'save-close') return;
     const dlg = document.getElementById('dlg');
     if (dlg?.open) { msg(t('Açık pencereyi kapatıp yeniden deneyin; çizim kaydedilmedi.'), true); return; }
-    await saverOf()?.save();
-    if (host.modelDoc?.dirty) return; // vazgeçildi ya da yazılamadı: pencere açık kalır
+    const F = registry.fileTabs; // Ü5.9: bütün sekmeler
+    if (F && ev.ask) { if (!(await F.confirmQuit())) { host.app.fileOps?.refreshTitle?.(); return; } } // her çizim için Kaydet / Kaydetme / Vazgeç
+    else if (F) await F.saveAll();
+    else await saverOf()?.save();
+    if (F ? F.anyDirty() : host.modelDoc?.dirty) return; // vazgeçildi ya da yazılamadı: pencere açık kalır
     try { await D.call('savesafe', 'closeWindow'); } catch (err) { msg(String(err?.message || err), true); }
   });
 });

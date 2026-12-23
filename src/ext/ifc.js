@@ -45,6 +45,8 @@ let seq = 0;
 let idSeq = 0;
 
 const docOf = (H = getHost()) => H?.modelDoc || H?.doc;
+/** Ü5.9: işçi / pencere beklerken başka çizim sekmesine geçildiyse kesit o çizime eklenmesin */
+const sameDoc = (H, doc) => { if (docOf(H) !== doc) throw new Error(t('Başka çizime geçildi; içe aktarma durduruldu.')); };
 /** Belge IFC durumu (models: kalıcı model kayıtları) */
 export function ifcState(doc) {
   if (!doc) return { models: [] };
@@ -137,6 +139,7 @@ export async function loadIfc(name, bytes, { reuse = null, onProgress = null, H 
   // kopya işçiye devredilir (çağıranın tamponu boşalmaz)
   const data = typeof bytes === 'string' ? bytes : bytes instanceof ArrayBuffer ? bytes.slice(0) : ArrayBuffer.isView(bytes) ? bytes.slice().buffer : new Uint8Array(bytes).buffer;
   const res = await C.load(id, data, { name, engine, onProgress });
+  sameDoc(H, doc);
   MESH.set(id, { meshes: res.meshes, origin: res.summary.origin });
   const k = 1000 / mmPerUnit(H);
   let m = reuse ? S.models.find((x) => x.id === reuse.id) : null;
@@ -292,7 +295,7 @@ export async function applyStoreyChoice(m, r, H = getHost()) {
 
 /** Dosya baytlarından içe aktarma akışı */
 export async function importBytes(name, bytes, { reuse = null, H = getHost() } = {}) {
-  const t0 = Date.now();
+  const t0 = Date.now(), doc = docOf(H);
   H?.toast?.(t('{name} yükleniyor (işçide)…', { name }));
   let lastPct = -1;
   const m = await loadIfc(name, bytes, { reuse, H, onProgress: (p) => { const pct = Math.round((p.frac || 0) * 100); if (pct >= lastPct + 25) { lastPct = pct; H?.toast?.(`IFC ${p.phase === 'parse' ? 'okunuyor' : 'geometri'}: %${pct}`); } } });
@@ -300,7 +303,7 @@ export async function importBytes(name, bytes, { reuse = null, H = getHost() } =
   say(t('IFC yüklendi: {name} — {schema}, {n} kat, {elements} eleman, {spaces} mahal ({v} sn)', { name, schema: m.summary.schema, n: m.summary.storeys.length, elements: c.elements, spaces: c.spaces, v: ((Date.now() - t0) / 1000).toFixed(1) }));
   if (reuse) return m;
   const r = await storeyDialog(m, H);
-  if (r) await applyStoreyChoice(m, r, H);
+  if (r) { sameDoc(H, doc); await applyStoreyChoice(m, r, H); }
   return m;
 }
 

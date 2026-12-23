@@ -18,7 +18,7 @@ const PLATFORM = process.platform; // yüklemede bir kez okunur (testler platfor
 
 const DIST = path.join(__dirname, '..', 'dist');
 let win = null;
-let state = { dirty: false, title: 'VoltCad 2026' };
+let state = { dirty: false, ask: false, title: 'VoltCad 2026' };
 let pendingFile = null;
 
 // app:// protokolü: WASM ve ES modüllerinin file:// kısıtlamalarına takılmadan yüklenmesi için
@@ -182,6 +182,7 @@ function readForRenderer(p) {
   return { name: path.basename(p), path: p, data: buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) };
 }
 
+let asking = false; // Ü5.9: soru oluşturucuya bırakıldı ve henüz yanıt / durum gelmedi
 let quitting = false, closeAsQuit = false; // Ü2.5: "kaydet ve kapat" uygulamadan çıkışla başladıysa çıkış sürdürülür
 function closeWindow() { if (closeAsQuit) app.quit(); else if (hasWin()) win.close(); return true; }
 let rendererReady = false;
@@ -230,6 +231,8 @@ function createWindow() {
   win.on('close', (e) => {
     if (!state.dirty) return;
     const quit = quitting; quitting = false;
+    // Ü5.9: birden çok (ya da arka planda) kaydedilmemiş çizim: her biri için uygulama sorar. Oluşturucu yanıt vermezse ikinci denemede aşağıdaki pencere açılır
+    if (state.ask && !asking) { asking = true; e.preventDefault(); closeAsQuit = quit; sendFileEvent({ kind: 'save-close', ask: true }); return; }
     const r = dialog.showMessageBoxSync(win, plat.closePrompt(PLATFORM));
     if (r === 1) { quitting = quit; return; } // kaydetmeden
     e.preventDefault();
@@ -243,7 +246,7 @@ function createWindow() {
   win.on('closed', () => {
     if (win !== self) return;
     unwatch(); releaseAllLocks();
-    win = null; rendererReady = false; state = { dirty: false, title: 'VoltCad 2026' };
+    win = null; rendererReady = false; asking = false; state = { dirty: false, ask: false, title: 'VoltCad 2026' };
   });
 }
 
@@ -377,9 +380,11 @@ ipcMain.on('renderer-ready', (e) => {
   rendererReady = true;
   if (pendingFile) { const p = pendingFile; pendingFile = null; sendOpen(p); }
 });
-ipcMain.handle('open-file', async (_e, filters) => {
-  const r = await dialog.showOpenDialog(win, { title: t('Dosya aç'), defaultPath: await startDir(), properties: ['openFile'], filters: Array.isArray(filters) && filters.length ? [...filters, { name: t('Tüm dosyalar'), extensions: ['*'] }] : [{ name: t('CAD çizimleri'), extensions: ['dwg', 'dxf'] }, { name: t('VoltCAD projesi'), extensions: ['vcad'] }, { name: t('PDF / LISP / Script / Koordinat / Resim'), extensions: ['pdf', 'lsp', 'scr', 'csv', 'txt', 'png', 'jpg', 'jpeg', 'webp'] }, { name: t('Tüm dosyalar'), extensions: ['*'] }] });
+ipcMain.handle('open-file', async (_e, filters, opts) => {
+  const multi = opts?.multi === true; // Ü5.9: her dosya kendi sekmesinde açılır
+  const r = await dialog.showOpenDialog(win, { title: t('Dosya aç'), defaultPath: await startDir(), properties: multi ? ['openFile', 'multiSelections'] : ['openFile'], filters: Array.isArray(filters) && filters.length ? [...filters, { name: t('Tüm dosyalar'), extensions: ['*'] }] : [{ name: t('CAD çizimleri'), extensions: ['dwg', 'dxf'] }, { name: t('VoltCAD projesi'), extensions: ['vcad'] }, { name: t('PDF / LISP / Script / Koordinat / Resim'), extensions: ['pdf', 'lsp', 'scr', 'csv', 'txt', 'png', 'jpg', 'jpeg', 'webp'] }, { name: t('Tüm dosyalar'), extensions: ['*'] }] });
   if (r.canceled || !r.filePaths[0]) return null;
+  if (multi) return r.filePaths.map((p) => { try { trust(p); return readForRenderer(p); } catch (e) { return { error: String(e.message || e), name: path.basename(p) }; } });
   trust(r.filePaths[0]);
   return readForRenderer(r.filePaths[0]);
 });
@@ -390,7 +395,8 @@ ipcMain.handle('open-path', async (_e, p) => {
   return null;
 });
 
-ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters, backup, expect }) => {
+ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters, backup, expect, avoid }) => {
+  const open = new Set((Array.isArray(avoid) ? avoid.slice(0, 500) : []).filter((x) => typeof x === 'string' && x).map(keyOf)); // Ü5.9: öbür sekmelerde açık dosyalar
   let target = typeof p === 'string' && p && isTrusted(p) && SAVE_EXT.test(p) && savesafe.typeMatches(p, data) ? p : null; // Ü2.6: .dwg'ye yalnız DWG baytları
   // Ü2.6: expect {size, sha256} — oluşturucunun bildiği son disk içeriği. Penceresiz yazımda dosya bundan farklıysa (başkası
   // kaydetmiş) hiçbir şey yazılmaz, {conflict: true} döner. Pencerede seçilen hedefte işletim sisteminin üzerine yazma onayı geçerlidir.
@@ -418,6 +424,10 @@ ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters, ba
     const g = await checkoutGuard(target, filters);
     if (!g) return null;
     target = g.target;
+    if (open.has(keyOf(target))) { // iki sekme aynı dosyaya bağlanırsa biri öbürünün çalışmasını ezer
+      await dialog.showMessageBox(win, { type: 'warning', buttons: [t('Tamam')], noLink: true, title: t('Kaydet'), message: t('{name} başka bir sekmede açık; farklı bir ad seçin.', { name: path.basename(target) }) });
+      return null;
+    }
     if (!savesafe.typeMatches(target, data)) throw new Error(t('Dosya türü uzantıyla uyuşmuyor: {name}. DWG verisi yalnız .dwg, diğer veriler .dwg dışında bir uzantıyla kaydedilir; hiçbir şey yazılmadı.', { name: path.basename(target) }));
     // Ü2.8: geçici dosya + fsync + yeniden adlandırma; çizimde önce .bak (ISAVEBAK, oluşturucu backup:false verebilir)
     let w = null, disk = null;
@@ -441,7 +451,7 @@ ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters, ba
 // arayüz dili (preload kayıtlı tercihi açılışta ve DIL ile değişince gönderir)
 ipcMain.on('i18n:set', (_e, code) => { i18n.setLang(code); });
 
-ipcMain.on('set-state', (_e, s0) => { const s = sec.statePatch(s0); state = { ...state, ...s }; if (win && s.title) win.setTitle(s.title); });
+ipcMain.on('set-state', (_e, s0) => { const s = sec.statePatch(s0); asking = false; state = { ...state, ...s }; if (win && s.title) win.setTitle(s.title); });
 
 ipcMain.handle('print-image', async (_e, req) => {
   const pl = sec.printPayload(req); // Y-2: yalnız data:image/(png|jpeg|webp);base64, boyut sınırlı

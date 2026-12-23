@@ -522,12 +522,12 @@ test('SW: alıcı en çok SHARE_MAX_FILES dosya alır; dosya olmayan alanları a
 test('src/main.js: Electron yolu değişmedi; web çağrı yerleri dosya platformuna bağlı', () => {
   const main = fs.readFileSync(path.join(ROOT, 'src/main.js'), 'utf8');
   // openDialog: masaüstü önce ve aynen
-  assert.match(main, /async function openDialog\(\) \{\n  if \(desktop\) \{\n    const f = await desktop\.openFile\(\);\n    if \(f\) await openAny\(f\.name, f\.data, f\.path\);\n    return;\n  \}/);
+  assert.match(main, /async function openDialog\(\) \{\n  if \(desktop\) \{\n    const r = await desktop\.openFile\(undefined, \{ multi: !!EXT\.fileTabs \}\);\n    for \([^\n]* await openAny\(f\.name, f\.data, f\.path\); \}\n    return;\n  \}/); // Ü5.9: çoklu seçim
   // saveBlob / saveDxf: masaüstü dalı önce
   assert.match(main, /async function saveBlob\(name, data, type, filters\) \{\n  if \(desktop\) \{/);
   // Ü2.5: çizim kaydı src/savedrawing.js'te; masaüstü dalı önce
   const saver = fs.readFileSync(path.join(ROOT, 'src/savedrawing.js'), 'utf8');
-  assert.match(saver, /async function put\([^\n]*\{\n    if \(desktop\) \{\n      const expect = [^\n]*\n      const p = await desktop\.saveFile\(/);
+  assert.match(saver, /async function put\([^\n]*\{\n    const S = st\(\);\n    if \(desktop\) \{\n      if \(path && EXT\.fileTabs\?\.openElsewhere\(path\)\) [^\n]*\n      const expect = [^\n]*\n      const p = await desktop\.saveFile\(/);
   // masaüstü açık dosya hazır sinyali (v0.9.0-rc.1) korunur
   assert.match(main, /desktop\?\.onOpenFile\?\.\(\(f\) => openAny\(f\.name, f\.data, f\.path\)\);/);
   assert.match(main, /desktop\?\.rendererReady\?\.\(\);/);
@@ -535,7 +535,7 @@ test('src/main.js: Electron yolu değişmedi; web çağrı yerleri dosya platfor
   // web çağrı yerleri
   assert.match(main, /fp\?\.openBackend\?\.\(\) === 'fsa'/);
   assert.match(saver, /key = m\.ext/);
-  assert.match(saver, /reuse: !saveAs && S\.bound\?\.fmt === id/);
+  assert.match(saver, /reuse: !saveAs && \(S\.bound \? S\.bound\.fmt === id : /);
   assert.match(main, /openFile\(await fh\.getFile\(\), fh\)/);
   // openFile: opened() (eşzamanlı kopya) openAny'den (tamponu işçiye aktarır) ÖNCE çağrılır
   const of = main.slice(main.indexOf('async function openFile('), main.indexOf('async function openAny('));

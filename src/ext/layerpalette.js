@@ -227,10 +227,11 @@ function row(i) {
 }
 /** Hücrede geçici denetim: Enter / odak kaybı uygular, Esc vazgeçer */
 function inline(btn, ctl, apply) {
+  const doc = mdoc();
   let done = false;
   edit = { cell: true };
   const isSel = ctl.tagName === 'SELECT', was = ctl.value;
-  const end = (ok) => { if (done) return; done = true; edit = null; if (ok && ctl.value !== was) apply(ctl.value); redraw(); ui.list.focus(); };
+  const end = (ok) => { if (done) return; done = true; if (doc !== mdoc()) return; /* Ü5.9: başka sekmeye geçildi */ edit = null; if (ok && ctl.value !== was) apply(ctl.value); redraw(); ui.list.focus(); };
   ctl.setAttribute('data-lprole', 'edit');
   ctl.addEventListener('click', (e) => e.stopPropagation());
   ctl.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); end(true); } else if (e.key === 'Escape') { e.preventDefault(); end(false); } });
@@ -264,9 +265,9 @@ async function editColor(name) {
   ui?.list.focus();
 }
 function nameInput(value, done) {
-  const { h } = H();
+  const { h } = H(), doc = mdoc();
   let closed = false;
-  const end = (v) => { if (closed) return; closed = true; done(v); };
+  const end = (v) => { if (closed) return; closed = true; if (doc === mdoc()) done(v); }; // Ü5.9: sekme değiştiyse yazılan ad başka çizime uygulanmaz
   const inp = h('input', { value, 'data-lprole': 'edit', 'aria-label': t('Katman adı'), maxlength: '255', onclick: (e) => e.stopPropagation(), onblur: () => end(inp.value.trim()),
     onkeydown: (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); end(inp.value.trim()); } else if (e.key === 'Escape') { e.preventDefault(); end(null); } } });
   inp._end = end;
@@ -477,7 +478,7 @@ function render(box) {
   injectCss();
   if (!visible(box)) { stale = true; return; }
   const doc = mdoc();
-  if (shownDoc !== doc) { shownDoc = doc; sel = new Set(); focusName = anchor = null; }
+  if (shownDoc !== doc) { shownDoc = doc; sel = new Set(); focusName = anchor = null; edit = null; ui?.draft?.replaceChildren(); }
   if (edit) { stale = true; return; }
   counts = countByLayer(doc);
   if (!ui || ui.box !== box) { ui = { box }; build(); return; }

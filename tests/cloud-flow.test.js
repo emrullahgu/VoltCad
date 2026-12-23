@@ -2,7 +2,7 @@
 // ve aynı süreçteki depo sunucusu. Yarış durumları: yükleme sürerken düzenleme / başka çizim açma, reddedilen açma.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setHost } from '../src/ext-api.js';
+import { setHost, registry } from '../src/ext-api.js';
 import { CadDocument } from '../src/document.js';
 import { encodeVcad, decodeVcad, isZip } from '../src/vcadfile.js';
 import { _test, localPins } from '../src/ext/cloud.js';
@@ -112,6 +112,50 @@ test('yükleme sürerken başka çizim açılırsa ona bağ kurulmaz ve kaydedil
   assert.equal(doc.dirty, true);
   assert.match(ui.toasts.at(-1), /başka/);
   assert.equal((await s.versions(pid)).head, 2);
+});
+
+// ---- Ü5.9: her çizim ayrı CadDocument (sekme) ----
+async function twoTabs() {
+  const W = await world(), { s, client } = W.sessionFor({ sub: 'ali' });
+  await s.setup('ali-nin uzun parolası');
+  const A = drawing(1), B = drawing(100, 200), ui = { cur: A, answers: [], toasts: [], closed: [] };
+  const tabs = [{ doc: A }, { doc: B }];
+  setHost({
+    get modelDoc() { return ui.cur; }, app: { fileName: 'x.vcad' }, toast: (m) => ui.toasts.push(m), confirm: async () => true, vcadData: () => ui.cur.toNative({}),
+    openDlg: async () => ui.answers.shift() ?? null,
+    async openVcad(name, buffer) { const d = new CadDocument(); d.loadNative(decodeVcad(isZip(buffer) ? buffer : new TextDecoder().decode(buffer)).obj, name); tabs.push({ doc: d }); ui.cur = d; },
+  });
+  registry.fileTabs = { tabs, closeTab: async (x) => { ui.closed.push(x.doc); return true; } };
+  Object.assign(_test.S, { cfg: { server: BASE, shareBase: '' }, session: s, client, lastFolder: null });
+  ui.answers.push({ name: 'A', folderId: s.personalFolder.id }); await _test.cloudSave();
+  return { W, s, A, B, ui, pid: _test.LINKS.get(A).projectId };
+}
+test('sekmeler: kayıt hazırlanırken başka çizime geçildiyse o çizim bağlı projeye gönderilmez', async () => {
+  const { W, s, A, B, ui, pid } = await twoTabs();
+  try {
+    A.addEntities('çiz', [line(7)]); s.boot.projects.length = 0; // önbellek eski: ağ beklenir
+    W.gate.before = async () => { W.gate.before = null; ui.cur = B; };
+    await _test.cloudSave();
+    assert.equal((await s.versions(pid)).head, 1, 'B çizimi A projesine yazılmadı'); assert.match(ui.toasts.at(-1), /durduruldu/);
+    assert.equal(_test.LINKS.get(B), undefined); assert.equal(A.dirty, true);
+  } finally { registry.fileTabs = null; }
+});
+test('sekmeler: yükleme sürerken arka plana geçen çizimin bağı güncellenir (sonra yanlış çakışma çıkmaz)', async () => {
+  const { W, s, A, B, ui, pid } = await twoTabs();
+  try {
+    A.addEntities('çiz', [line(7)]);
+    W.gate.before = async (r) => { if (r.method === 'PUT') { W.gate.before = null; ui.cur = B; } };
+    await _test.cloudSave();
+    assert.equal(_test.LINKS.get(A).baseRev, 2); assert.equal(_test.LINKS.get(B), undefined); assert.equal(A.dirty, true);
+    ui.cur = A; await _test.cloudSave(); assert.equal((await s.versions(pid)).head, 3); assert.equal(A.dirty, false);
+  } finally { registry.fileTabs = null; }
+});
+test('sekmeler: bulut projesi yeniden açılınca eski ve değişmemiş sekmesi kapanır', async () => {
+  const { A, ui, pid } = await twoTabs();
+  try {
+    await _test.openProject(pid); assert.deepEqual(ui.closed, [A]);
+    const cur = ui.cur; cur.addEntities('çiz', [line(9)]); await _test.openProject(pid); assert.equal(ui.closed.length, 1, 'değişmiş çizim kapanmaz');
+  } finally { registry.fileTabs = null; }
 });
 
 test('proje başka oturumda yeniden adlandırıldıysa kayıt adı geri çevirmez; bağdaki ad güncellenir', async () => {

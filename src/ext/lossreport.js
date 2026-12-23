@@ -3,7 +3,7 @@
 //    proxy, ACIS, dış resim…) ve kayıtta korunup korunmayacakları.
 //  - DXF kaydında: kaybolan / dönüştürülen nesne varsa tek satırlık uyarı (ayrıntı: DOSYARAPORU).
 // Komut: DOSYARAPORU / FILEREPORT / KAYIPOZETI.
-import { registerCommand, registerAction, registerMenuItem, registerLoadHook, registerDxfFinalizer, registerSysvar, getHost, getSysvar, registry } from '../ext-api.js';
+import { registerCommand, registerAction, registerMenuItem, registerLoadHook, registerDxfFinalizer, registerSysvar, getHost, getSysvar, registry, registerDocState } from '../ext-api.js';
 import { openReport, saveReport, openHasIssues, saveHasIssues, totalOf } from '../lossreport.js';
 import { passOptions, dwgTarget } from '../dxfpass.js';
 import { patchUnchanged, patchActive, lastPatchReport } from '../dxf/patchwriter.js'; // u2-3-dxf-yama
@@ -20,6 +20,7 @@ const HOW = () => ({ placeholder: t('yer tutucu'), hidden: t('gösterilemiyor'),
 const list = (o, max = 5) => { const e = Object.entries(o || {}); return e.slice(0, max).map(([k, n]) => `${k}×${n}`).join(', ') + (e.length > max ? '…' : ''); };
 
 let lastOpen = null, lastSave = null, saveTimer = 0;
+registerDocState({ key: 'lossreport', save: () => ({ lastOpen, lastSave }), restore: (doc, st) => { lastOpen = st?.lastOpen || null; lastSave = st?.lastSave || null; } }); // Ü5.9
 
 function openLine(r) {
   const how = HOW();

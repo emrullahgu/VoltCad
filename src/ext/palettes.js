@@ -1,6 +1,6 @@
 // Araç paletleri ("Palet" sekmesi) ve klavye kısayolu özelleştirme.
 // Saf mantık (doğrulama, makro ayrıştırma, blok JSON yükü, kısayol denetimi) src/palettes.js içindedir.
-import { registerTab, registerCommand, registerAction, registerMenuItem, registerTool, registerLispInstaller, registry, getHost } from '../ext-api.js';
+import { registerTab, registerCommand, registerAction, registerMenuItem, registerTool, registerLispInstaller, registry, getHost, registerDocState } from '../ext-api.js';
 import { COMMANDS, previewEntity, fmt } from '../editor.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS, SYMBOL_LAYERS, symbolSvg } from '../symbols.js';
 import { tess } from '../geometry.js';
@@ -183,6 +183,8 @@ function runItem(it) {
  * Kullanıcı arada katmanı kendisi değiştirdiyse onunki kalır.
  */
 let toolProps = null; // süren aracın özellikleri: {end()} bir kez geri yükler
+// Ü5.9: sekmeden çıkarken aracın geçici katmanı / rengi eski çizimde geri alınır (yeni çizime yazılmasın), makronun kalanı durur
+registerDocState({ key: 'toolpalette', save: () => { if (macroRun) macroRun.aborted = true; toolProps?.end(); }, restore: () => { placing = placingHatch = null; } });
 async function withProps(it, fn) {
   const ed = H().editor, was = [ed.currentLayer, ed.currentColor];
   const own = { end() {

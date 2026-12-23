@@ -38,7 +38,7 @@ registerXdataField({
 
 // ------------------------------------------------------------------ palet durumu
 const PREF_KEY = 'voltcad.props';
-const pal = { type: null, vi: 0, key: '', closed: new Set(), focus: undefined };
+const pal = { type: null, vi: 0, key: '', closed: new Set(), focus: undefined, doc: null };
 try { const o = JSON.parse(globalThis.localStorage?.getItem(PREF_KEY) || '{}'); for (const k of Array.isArray(o.closed) ? o.closed : []) pal.closed.add(String(k)); } catch { /* yok say */ }
 const savePrefs = () => { try { globalThis.localStorage?.setItem(PREF_KEY, JSON.stringify({ closed: [...pal.closed] })); } catch { /* yok say */ } };
 const selKey = (ids) => `${ids.length}:${ids.slice(0, 50).join(',')}:${ids.at(-1) ?? ''}`;
@@ -140,7 +140,7 @@ export function renderPalette(box, force = false) {
   if (!H || !box) return;
   const { h, editor: ed } = H, ids = [...ed.sel].filter((id) => ed.doc.items.has(id));
   const key = selKey(ids), act = document.activeElement, inside = box.contains(act);
-  if (key !== pal.key) { pal.key = key; pal.type = null; pal.vi = 0; } else if (!force && inside && dirty(act)) return; // kullanıcı yazarken yeniden kurma
+  if (key !== pal.key || pal.doc !== ed.doc) { pal.key = key; pal.doc = ed.doc; pal.type = null; pal.vi = 0; } else if (!force && inside && dirty(act)) return; // kullanıcı yazarken yeniden kurma
   const focusKey = pal.focus ?? (inside ? act.dataset?.key : null), top = box.scrollTop;
   pal.focus = undefined;
   const redraw = () => renderPalette(box, true);

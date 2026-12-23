@@ -7,7 +7,7 @@
 // (çizim nesnesi üretmez). Ağ verisi (kaynak, kuplaj, mod) doc.net'tedir (ISLETMEMODU / AGMODELI).
 import {
   registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerLossLoadSource, registerLoadFlowProvider,
-  registerLispInstaller, registerExportItem, registerCommitHook, extData, getHost,
+  registerLispInstaller, registerExportItem, registerCommitHook, extData, getHost, registerDocState,
 } from '../ext-api.js';
 import { buildNetGraph } from '../netgraph.js';
 import { buildNetModel, resolveBus } from '../net/model.js';
@@ -69,6 +69,7 @@ export function cableLookup(id) {
 
 // ---------------- hesap (önbellekli) ----------------
 let memo = { key: null, val: null };
+registerDocState({ key: 'loadflowMemo', restore: () => { memo = { key: null, val: null }; } }); // Ü5.9: önbellek başka çizimin sonucunu vermesin
 /**
  * Geçerli proje + çizim + doc.net için yük akışı.
  * @param {{list?, source?, settings?, mode?, project?}} ctx

@@ -175,7 +175,9 @@ export function createFileService(env) {
     } catch (err) { if (isAbort(err)) return null; throw err; }
     const handle = handles?.[0];
     if (!handle) return null;
-    return { file: await handle.getFile(), handle };
+    const files = [];
+    for (const h of handles) files.push({ file: await h.getFile(), handle: h });
+    return multiple ? { ...files[0], files } : files[0];
   }
 
   async function shareData({ name, data, type }) {
@@ -204,6 +206,7 @@ export function createFileService(env) {
           return { how: 'download', name, fallback: true };
         }
       }
+      if (await env.taken?.(handle)) return null; // başka sekmede açık dosya (Ü5.9)
       await writeToHandle(handle, toBlob(data, type, Blob_));
       if (key) saveHandles.set(key, handle);
       return { how: 'fsa', name: handle.name || name };
@@ -226,6 +229,11 @@ export function createFileService(env) {
     pickOpen, save,
     share: (o) => shareData(o),
     savedName: (key) => saveHandles.get(key)?.name || null,
+    // Ü5.9 / Ü5.7: "Kaydet" tutamakları çizim sekmesiyle taşınır; açılan dosyanın tutamağı onaydan sonra kayıt hedefi olur
+    handleFor: (key) => saveHandles.get(key) || null,
+    setHandle(key, handle) { if (handle) saveHandles.set(key, handle); else saveHandles.delete(key); },
+    handles: () => [...saveHandles],
+    setHandles(list) { saveHandles.clear(); for (const [k, h] of list || []) saveHandles.set(k, h); },
     forget(key) { if (key == null) saveHandles.clear(); else saveHandles.delete(key); },
   };
 }
@@ -432,4 +440,19 @@ self.addEventListener('fetch', (e) => {
   })());
 });
 `;
+}
+
+// ------------------------------------------------------------------ açılan dosyanın üzerine kaydetme (Ü5.7)
+
+/** Dosya durumu: diskte başkası değiştirdi mi (File: lastModified + size) */
+export const fileStamp = (f) => (f && Number.isFinite(f.lastModified) ? { t: f.lastModified, size: f.size } : null);
+/**
+ * Tutamağın gösterdiği dosya bilinen durumdan farklı mı → 'same' | 'changed' | 'missing'. Bilinen durum yoksa 'same'
+ * sayılır (denetlenemez).
+ */
+export async function diskState(handle, stamp) {
+  let f;
+  try { f = await handle.getFile(); } catch (err) { return err?.name === 'NotFoundError' ? 'missing' : 'same'; } // izin yoksa yazarken sorulur
+  const now = fileStamp(f);
+  return !stamp || !now || (now.t === stamp.t && now.size === stamp.size) ? 'same' : 'changed';
 }

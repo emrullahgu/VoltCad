@@ -5,7 +5,7 @@
 //   LAYON · LAYTHW  bütün katmanları aç / çöz     LAYMCH · LAYCUR    nesneleri hedef / geçerli katmana taşı
 //   LAYMRG · LAYDEL  katmanları birleştir / sil    LAYWALK            katman gezgini
 //   LAYLOCKFADECTL  kilitli katman soldurması (sistem değişkeni)
-import { registerCommand, registerAction, registerTool, registerMenuItem, registerSysvar, registerInit, getHost, getSysvar, setSysvar } from '../ext-api.js';
+import { registerCommand, registerAction, registerTool, registerMenuItem, registerSysvar, registerInit, getHost, getSysvar, setSysvar, registerDocState } from '../ext-api.js';
 import { t, tn, tc } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
 import { wcmatch } from '../ops.js';
@@ -326,6 +326,7 @@ registerTool('laydel', (ed) => tool(ed, (z) => {
 
 // ------------------------------------------------------------------ LAYWALK
 let walk = null; // {el, close(restore)}
+registerDocState({ key: 'laywalk', save: () => { walk?.close(); }, restore: () => {} }); // Ü5.9: sekme değişince gezgin kapanır
 registerCommand(['LAYWALK', 'KATMANGEZ'], 'laywalk');
 registerAction('laywalk', (ed) => {
   const h0 = H();

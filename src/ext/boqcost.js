@@ -5,7 +5,7 @@
 //   COSTMATCH, MALIYETESLE             eşlenmemiş kalemleri pozlarla otomatik eşler
 //   COSTEXPORT, MALIYETCSV             maliyet tablosunu CSV (Excel) olarak kaydeder
 // Eşlemeler ve fiyat listeleri proje verisinde saklanır (project.ext.boqcost → .vcad ve tarayıcı).
-import { registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerExportItem, registerInit, extData, getHost } from '../ext-api.js';
+import { registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerExportItem, registerInit, extData, getHost, onActiveDoc } from '../ext-api.js';
 import { defaultState, normalizeState, costQuantities, computeCost, autoMatch, resolvePrice, costCsv, CATS, UNASSIGNED, STATUS_TEXT, COST_NOTES } from '../boqcost.js';
 import { parsePriceList, priceListCsv, decodeBytes, TEMPLATE_CSV, EXAMPLE_CSV, currencyCode, unitLabel, newListId } from '../prices.js';
 import { t, getOutLang, numLocale, tOut } from '../i18n.js';
@@ -153,7 +153,7 @@ function projectSig() {
 
 registerInit((H) => {
   if (typeof window === 'undefined' || !H?.modelDoc?.on) return;
-  H.modelDoc.on((k) => { if (k === 'change' || k === 'load') schedule(k === 'load' ? 50 : 400); });
+  onActiveDoc((k) => { if (k === 'change' || k === 'load') schedule(k === 'load' ? 50 : 400); }, H);
   clearInterval(poll);
   poll = setInterval(() => {
     if (!visible()) return;

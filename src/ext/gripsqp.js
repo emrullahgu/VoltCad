@@ -1,7 +1,7 @@
 // Çok işlevli tutamaç menüsü (üzerinde bekleyince) ve Ctrl tuşu, Hızlı Özellikler (QPROPS) ve GROUP / UNGROUP.
 // Saf mantık: src/grips.js, src/griptool.js (tutamaçlar, Ü3.3), src/qprops.js, src/groups.js. Bu dosya kayıt yapar; DOM'a yalnız çalışma anında
 // (getHost() hazır olunca) dokunur.
-import { registry, registerCommand, registerAction, registerMenuItem, registerDxfFinalizer, registerLoadHook, registerSysvar, getHost } from '../ext-api.js';
+import { registry, registerCommand, registerAction, registerMenuItem, registerDxfFinalizer, registerLoadHook, registerSysvar, getHost, onActiveDoc } from '../ext-api.js';
 import { startGrip, optionsOf, ctrlTap } from '../griptool.js';
 import { gripTitle } from '../grips.js';
 import { SYSVARS } from '../sysvars.js';
@@ -104,7 +104,7 @@ function init() {
   H.app.onSelection = (...a) => { prevSel?.(...a); hideMenu(); qpSchedule(); };
   const prevTool = H.app.onTool;
   H.app.onTool = (...a) => { prevTool?.(...a); if (a[0]) hideMenu(); qpSchedule(); };
-  H.modelDoc.on((k) => { if (k === 'change' || k === 'load') { qpSchedule(); if (k === 'load') hideMenu(); } });
+  onActiveDoc((k) => { if (k === 'change' || k === 'load') { qpSchedule(); if (k === 'load') hideMenu(); } }, H);
 }
 if (typeof window !== 'undefined' && typeof document !== 'undefined') setTimeout(init, 0);
 

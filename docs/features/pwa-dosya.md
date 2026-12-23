@@ -33,10 +33,12 @@ DOSYAPLATFORM komutu o anki tarayıcının matrisini ve seçilen yolları göste
 
 ### "Kaydet" ve "Farklı kaydet"
 
-- **DXF "Kaydet" (Ctrl+S):** ilk kayıtta seçici açılır (`<ad>_rev.dxf` önerilir). Sonraki "Kaydet"ler aynı dosyaya
-  diyalogsuz yazar. Masaüstündeki `app.savePath` ile aynı davranış.
+- **DXF "Kaydet" (Ctrl+S):** çizim File System Access ile açılmış bir DXF ise o dosyanın üzerine yazılır. İlk kayıtta bir kez
+  sorulur ("Üzerine kaydet" / "Farklı kaydet"); tarayıcıda .bak yedeği tutulmaz. Dosya açıldıktan sonra diskte değiştiyse ya da
+  silindiyse yeniden sorulur (`diskState`). DWG'den açılan ve yeni çizimlerde ilk kayıtta seçici açılır (`<ad>_rev.dxf`
+  önerilir). Sonraki "Kaydet"ler aynı dosyaya diyalogsuz yazar.
 - **"DXF 2004 olarak kaydet…" (Ctrl+Shift+S):** her zaman seçici açar ve yeni dosyayı hatırlar.
-- Yeni çizim ya da başka dosya açılınca hatırlanan dosya unutulur.
+- Hatırlanan dosya çizim sekmesine aittir (Ü5.9, `dosya-sekmeleri.md`); başka sekmenin kaydı ona yazmaz.
 - Yazma izni geri alınmışsa (tarayıcı izni) yeniden istenir; verilmezse seçici açılır.
 - Seçici açılamazsa (ör. kullanıcı jesti süresi doldu) indirmeye düşülür. Seçici kapatılırsa hiçbir şey kaydedilmez ve
   çizim "kaydedilmedi" olarak kalır.
@@ -116,11 +118,19 @@ Yeni dış bağımlılık yok (~350 satır kendi kodumuz). Planda isteğe bağl�
 
 ## Sınırlar
 
-- Açılan dosyaya doğrudan geri yazma yoktur; masaüstündeki gibi ilk "Kaydet" `_rev.dxf` önerir. Böylece özgün DWG/DXF
-  yanlışlıkla ezilmez.
+- Yerinde kayıt yalnız DXF içindir; DWG'den açılan çizim ilk "Kaydet"te `_rev.dxf` önerir. Böylece özgün DWG ezilmez.
 - Chromium dışında "aynı dosyaya kaydet" yoktur (Firefox ve Safari File System Access seçicilerini sunmaz).
 - Android Chrome: seçim özellik algılamayla yapılır; hangi sürümde hangi seçicinin bulunduğu gerçek cihazda **doğrulanmalı**.
 - Paylaşım hedefi `sw.js` etkin olmadan çalışmaz. Uygulama yüklendikten sonra ilk çevrimiçi açılış gerekir.
 - Service worker yeni sürümde etkinleşirken `voltcad-share` önbelleğini siler (yalnız geçici aktarım önbelleği).
 - **Doğrulanmalı:** gerçek iPhone ve Android cihazda Paylaş sayfası ve paylaşım hedefi elle denenmedi (plan §3.9 test
   satırı; K-M7 kararı bekleniyor).
+
+## Dosyayla açılma ve kısayollar (Ü5.7)
+
+- Yüklü uygulamada işletim sisteminden açılan dosyalar tek pencerede ayrı sekmelerde açılır (`launch_type: single-client`,
+  `launch_handler: focus-existing`). Aynı dosya ikinci kez açılırsa sekmesine geçilir. **Doğrulanmalı:** yüklü PWA ile.
+- Dosya seçici, sürükle-bırak ve `<input type=file>` birden çok dosya alır.
+- Tarayıcı Ctrl+N, Ctrl+T, Ctrl+W ve Ctrl+Tab'ı kendine ayırır. Karşılıkları: Alt+N yeni çizim, Alt+W kapat, Alt+PageDown /
+  Alt+PageUp sonraki / önceki çizim. İpuçları ve menüler çalışılan ortamın kısayolunu gösterir.
+- Herhangi bir sekmede kaydedilmemiş değişiklik varsa sayfadan ayrılırken, sürüm yenilenirken ve dil değişirken uyarılır.

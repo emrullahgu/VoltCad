@@ -4,7 +4,7 @@
 // Ağ (kaynaklar, kuplajlar, işletme modları) AGMODELI / ISLETMEMODU ile girilir (src/ext/netmodel.js).
 import {
   registerCommand, registerAction, registerMenuItem, registerNativeHook, registerTab, registerInit, registerExportItem,
-  registerReportSection, registerLispInstaller, registerShortCircuitSource, getHost,
+  registerReportSection, registerLispInstaller, registerShortCircuitSource, getHost, onActiveDoc,
 } from '../ext-api.js';
 import { currentModel } from './netmodel.js';
 import { analyze } from '../net/opmodes.js';
@@ -98,7 +98,7 @@ function schedule(delay = 400) {
 function refresh() { if (visible()) schedule(0); }
 registerInit((H) => {
   if (typeof window === 'undefined' || !H?.modelDoc?.on) return;
-  H.modelDoc.on((k) => { if (k === 'change' || k === 'load') schedule(k === 'load' ? 50 : 600); });
+  onActiveDoc((k) => { if (k === 'change' || k === 'load') schedule(k === 'load' ? 50 : 600); }, H);
 });
 
 function renderTab(el) {

@@ -6,7 +6,7 @@
 //   COUNTBOUNDARY, SAYSINIR  kapalı nesne (polyline, daire, tarama…) sınırı kapsamı → palet
 //   COUNTTABLE, SAYTABLO  paletteki ayarlarla çizime canlı sayım tablosu (çizim değişince kendiliğinden güncellenir)
 //   COUNTUPDATE, SAYGUNCELLE  tüm sayım tablolarını zorla yeniden kur · COUNTCLOSE, SAYKAPAT  vurguyu kaldır
-import { registerCommand, registerTool, registerAction, registerMenuItem, registerTab, registerLoadHook, getHost } from '../ext-api.js';
+import { registerCommand, registerTool, registerAction, registerMenuItem, registerTab, registerLoadHook, getHost, onActiveDoc } from '../ext-api.js';
 import { effectiveBlockName } from '../dxf/effname.js';
 import { countBlocks, countCsv, createCountTable, refreshCountTables, restoreCountTables, blockLabel, scopeText, fmtCount, normalizeOptions } from '../count.js';
 import { voltcadXdata } from '../dxfcompat.js';
@@ -434,10 +434,10 @@ function init() {
   if (!H || !H.renderer || !H.modelDoc) { if (++tries < 400) setTimeout(init, 25); return; }
   const prev = H.renderer.overlay;
   H.renderer.overlay = (ctx, r) => { prev?.(ctx, r); try { drawOverlay(ctx, r); } catch { /* yok say */ } };
-  H.modelDoc.on((k) => {
+  onActiveDoc((k) => {
     if (k === 'load') { S.marks = null; S.hl = null; S.ids = null; if (S.scope === 'ids') S.scope = 'all'; pendingLoadRefresh = false; }
     if (k === 'change' || k === 'load') schedule();
-  });
+  }, H);
   if (pendingLoadRefresh) schedule();
 }
 if (typeof window !== 'undefined' && typeof document !== 'undefined') setTimeout(init, 0);

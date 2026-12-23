@@ -8,7 +8,7 @@
 //   FIELDTOTEXT (ALANIMETNECEVIR)     seçili nesnelerdeki alanları düz metne çevir
 //   REGEN (RE)                        çizimi yeniden oluştur (alanlar FIELDEVAL'e göre güncellenir)
 // Yazıya alan kodu doğrudan da yazılabilir (TEXT, MTEXT, öznitelik): "Tarih: %<TARIH>%" girildiğinde alana dönüşür.
-import { registerCommand, registerAction, registerTool, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, registerInit, registerPlotHook, registerSavePathHook, getHost, extData } from '../ext-api.js';
+import { registerCommand, registerAction, registerTool, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, registerInit, registerPlotHook, registerSavePathHook, getHost, extData, registerDocState } from '../ext-api.js';
 import {
   fieldEnv, updateAllFields, restoreFieldsFromDxf, fieldDxfWriter, fieldDxfFinalizer, holdersOf, hasFields, syncHolder, applyTemplate,
   evaluateTemplate, contextFor, spaceOfDoc, fieldResolver, takenFids, makeFid, isFieldTemplate, splitFields, buildFieldCode, numberFormatString,
@@ -106,6 +106,7 @@ function watch(doc) {
   });
 }
 
+registerDocState({ key: 'fields', restore: (doc) => watch(doc) }); // Ü5.9: her sekmenin belgesi izlenir
 registerInit((H) => {
   watch(H.modelDoc);
   const r = H.renderer;

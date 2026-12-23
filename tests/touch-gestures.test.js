@@ -288,7 +288,7 @@ test('registerPointerFilter: sıra, tüketme, çıkış, hatalı süzgeç', () =
 
 test('editör: dört işaretçi olayı da süzgeçten geçer; ext-api ekle-çık bloğu', () => {
   const ed = read('src/editor.js');
-  assert.match(ed, /import \{ registry as EXT, pointerFiltered \} from '\.\/ext-api\.js'/);
+  assert.match(ed, /import \{ registry as EXT, pointerFiltered(?:, \w+)* \} from '\.\/ext-api\.js'/);
   for (const [ev, type] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'cancel']]) {
     assert.match(ed, new RegExp(`addEventListener\\('${ev}', pf\\('${type}'`), ev);
   }

@@ -35,7 +35,8 @@ const file = (k) => (ed, app) => { const f = (app || H()?.app)?.fileOps?.[k]; if
 const guarded = (k) => async (ed, app) => {
   const a = app || H()?.app;
   const doc = H()?.modelDoc;
-  if (doc?.dirty && a?.fileOps?.confirmUnsaved) { if (!(await a.fileOps.confirmUnsaved())) return; } // Ü2.5: Kaydet / Kaydetme / Vazgeç
+  if (registry.fileTabs) { /* Ü5.9: sekmelerde NEW eski çizimi kapatmaz, CLOSE kendisi sorar */ }
+  else if (doc?.dirty && a?.fileOps?.confirmUnsaved) { if (!(await a.fileOps.confirmUnsaved())) return; } // Ü2.5: Kaydet / Kaydetme / Vazgeç
   else if (doc?.dirty && a?.confirm) {
     const ok = await a.confirm(t('Kaydedilmemiş değişiklikler'), t('Çizimdeki değişiklikler kaydedilmedi. Kaydetmeden devam edilsin mi?'), t('Kaydetmeden devam et'));
     if (!ok) return;

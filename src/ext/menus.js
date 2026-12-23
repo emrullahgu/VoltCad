@@ -6,7 +6,7 @@
 //   VCADOUT · VCADIN · COORDIN · PNGOUT · PNGVIEW · SVGOUT · DXFR12OUT · QPRINT · DWGINFO · AI_SELALL · GERILIMDUSUMU
 //   PALET_<AD>: her palet için bir komut (ör. PALET_LOADFLOW)
 // Değişkenler: MENUBAR, TOOLTIPS, TOOLTIPDELAY, RIBBONCONTEXTSELECT, RIBBONCONTEXTSELLIM; salt okunur RIBBONSTATE.
-import { registerCommand, registerAction, registerSysvar, registerInit, getSysvar, setSysvar, registry, getHost } from '../ext-api.js';
+import { registerCommand, registerAction, registerSysvar, registerInit, getSysvar, setSysvar, registry, getHost, onActiveDoc } from '../ext-api.js';
 import { t, tn } from '../i18n.js';
 import { resolveCommand, isKnownCommand } from '../editor.js';
 import { isTransparentName, runTransparent } from '../cmdline/transparent.js';
@@ -142,7 +142,10 @@ export function currentContext() {
   return contextFor({ ents: getSysvar('RIBBONCONTEXTSELECT', 1) ? selected().ents : [], tests: CTX_TESTS, states: { bedit: !!beditSession(), layout: !!app()?.inLayout } });
 }
 let shownFor = '', applied = null, pressed = false; // alanların ait olduğu seçim, son yazılan alan, şeritte basılı fare
-const selKey = (ids) => ids.join();
+const selKey = (ids) => (ids.length ? `${docKey(H().editor.doc)}:${ids.join()}` : ''); // nesne numaraları çizimler arasında çakışabilir
+const docKeys = new WeakMap();
+let docSeq = 0;
+const docKey = (doc) => docKeys.get(doc) ?? (docKeys.set(doc, ++docSeq), docSeq);
 function schedule() {
   if (!HAS_DOM || timer) return;
   timer = setTimeout(() => {
@@ -156,14 +159,15 @@ function schedule() {
 }
 /** Bağlamsal sekmenin alanları: Özellikler paletiyle aynı tanım ve aynı yazma yolu (tek geri alma adımı, kilitli katman atlanır) */
 export function contextFields(tab) {
-  const host = H(), ed = host.editor, { ids, ents } = selected();
+  const host = H(), ed = host.editor, doc = ed.doc, { ids, ents } = selected();
   shownFor = selKey(ids);
   if (!ents.length) return [];
   const ctx = editorCtx(ed), m = propsModel(ents, ctx), all = new Map(m.cats.flatMap((c) => c.fields).map((f) => [f.def.key, f]));
   const redraw = () => schedule();
   const apply = (d, v) => {
+    if (H().editor.doc !== doc) return; // alan başka sekmenin çiziminde kaldı
     applied = d.key;
-    const r = applyField(ed.doc, ids, d, v, ctx, m.type);
+    const r = applyField(doc, ids, d, v, ctx, m.type);
     if (r.error) toast(r.error, true);
     else if (r.locked) toast(tn('{n} nesne kilitli katmanda: değiştirilmedi', r.locked), true);
     redraw();
@@ -260,7 +264,7 @@ function mount() {
   window.addEventListener('resize', () => rib.fit());
   // seçim, komut bitişi, pafta değişimi ve belge değişikliği (geri al dâhil) bağlamsal sekmeyi günceller
   for (const k of ['onSelection', 'onTool', 'prompt']) { const prev = A[k]; A[k] = function (...a) { const r = prev?.apply(this, a); schedule(); return r; }; }
-  H().modelDoc?.on?.(() => schedule());
+  onActiveDoc((_k, info) => { if (info?.switch) { shownFor = ''; applied = null; pressed = false; } schedule(); }, H()); // sekme değişince alanlar her durumda yeni çizimden kurulur
   if (typeof MutationObserver !== 'undefined') new MutationObserver(() => schedule()).observe(document.body, { attributes: true, attributeFilter: ['class'] }); // inceleme modu açılıp kapanınca
   document.addEventListener('pointerdown', (e) => { pressed = !!e.target?.closest?.('.vc-rbody'); }, true);
   for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, () => { if (pressed) { pressed = false; schedule(); } }, true);

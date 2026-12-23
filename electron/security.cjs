@@ -119,6 +119,7 @@ function statePatch(s) {
   const out = {};
   if (!s || typeof s !== 'object' || Array.isArray(s)) return out;
   if (typeof s.dirty === 'boolean') out.dirty = s.dirty;
+  if (typeof s.ask === 'boolean') out.ask = s.ask;
   if (typeof s.title === 'string') out.title = s.title.replace(/[\u0000-\u001f]/g, ' ').slice(0, 300);
   return out;
 }

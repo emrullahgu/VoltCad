@@ -1,7 +1,7 @@
 // Ü7 O-2: blok açılımı sınırına takılan çizim için KALICI uyarı ve çıktı öncesi onay. Ayrıntı: docs/features/guvenlik-sertlestirme.md
 // Kötü niyetli (üstel dallanan / dev MINSERT'li) çizim arayüzü dondurmasın diye geometry.js açılımı keser; kesilen çizim
 // sessizce tam çizimmiş gibi gösterilmez: şerit nesneleri adıyla bildirir, PDF öncesi onay sorulur, çıktıya not basılır.
-import { registerInit, registerOutputGuard, registerView3DAddon, getHost } from '../ext-api.js';
+import { registerInit, registerOutputGuard, registerView3DAddon, getHost, onActiveDoc } from '../ext-api.js';
 import { t, tn } from '../i18n.js';
 import { cutNote3D } from '../model3d.js';
 import { truncatedItems, truncationInfo, truncationMessage, namesText } from '../drawlimit.js';
@@ -61,7 +61,7 @@ registerOutputGuard(async (docs) => {
 
 registerInit((host) => {
   if (!host) return;
-  host.modelDoc?.on?.((kind) => { if (kind === 'load') hiddenFor = ''; if (kind === 'load' || kind === 'change') refreshLimitBar(); });
+  if (host.modelDoc?.on) onActiveDoc((kind) => { if (kind === 'load') hiddenFor = ''; if (kind === 'load' || kind === 'change') refreshLimitBar(); }, host);
   refreshLimitBar();
 });
 

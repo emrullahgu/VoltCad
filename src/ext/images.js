@@ -7,7 +7,7 @@
 // IMAGE / IMAGEATTACH adları src/editor.js'te gömülü altlık komutuna bağlıdır (DXF/DWG'ye resim yazılmaz); burada "-" önekli ad kullanılır.
 import {
   registerCommand, registerTool, registerAction, registerMenuItem, registerLoadHook, registerNativeHook, registerInit, registerSysvar,
-  registerSavePathHook, registerPdfImageResolver, getHost,
+  registerSavePathHook, registerPdfImageResolver, getHost, registerDocState,
 } from '../ext-api.js';
 import { isRaster, clipPatch, clipPixels, adjustOf, makeImage, freeDefKey, fileOf, IMG_CLIP } from '../raster/image.js';
 import { createImageLoader, imageList, sniffImage, resolveRasterPdf, rebuildImages, MAX_FILE } from '../raster/store.js';
@@ -77,6 +77,12 @@ const opened = (doc) => { rasterState(doc.blocks).notify = true; loader?.reset(d
 registerLoadHook((_db, doc) => opened(doc));
 registerNativeHook({ key: 'rasterui', save: () => undefined, load: (doc) => opened(doc) });
 registerPdfImageResolver(resolveRasterPdf);
+// Ü5.9: kayıtlar belgeye göredir (raster/state.js); arka planda kalan arama dönüşte sürer, kapanan sekmenin kopyaları bırakılır
+registerDocState({
+  key: 'raster',
+  restore: (doc) => { if (doc?.blocks) loader?.resume(doc); },
+  forget: (_st, doc) => { if (doc?.blocks) { loader?.forget(doc); dropStale(H()?.renderer); } },
+});
 
 registerSysvar('IMAGEFRAME', {
   init: 1, type: 'int', scope: 'drawing', values: [0, 1, 2], desc: t('Resim çerçevesi: 0 yok, 1 ekranda ve çıktıda, 2 yalnız ekranda'),
@@ -119,8 +125,8 @@ function pickWeb(multiple) {
 }
 /** Gözat: seçilen dosya kayıtlı yol olur (önceki yol türü korunur); web'de yalnız içerik eşlenir */
 export async function browseImage(rec) {
-  const f = await pickImage(rec.path), doc = model();
-  if (!doc || !f) return false;
+  const doc = model(), f = await pickImage(rec.path);
+  if (!doc || !f || doc !== model()) return false; // dosya seçilirken başka çizime geçildi
   if (!f.bytes) { msg(t('Resim okunamadı: {name}', { name: f.name }), true); return false; }
   if (!desk()) { web.set(fileOf(rec.path).toLowerCase(), f.bytes); await loader?.reload(doc.blocks, [rec.path]); changed(); return true; }
   const hp = hostPath(), rel = makeStoredPath(f.path, hp, 'relative');
@@ -215,8 +221,8 @@ registerSavePathHook((path) => { const doc = model(); return !!doc && !!path && 
 
 let pending = null;
 async function attach() {
-  const h = H(), f = await pickImage(), doc = model();
-  if (!f || !doc) return;
+  const h = H(), doc = model(), f = await pickImage();
+  if (!f || !doc || doc !== model()) return;
   const s = f.bytes && sniffImage(f.bytes);
   if (!s) { msg(t('Resim okunamadı: {name}', { name: f.name }), true); return; }
   const hp = hostPath(), { h: el } = h;
