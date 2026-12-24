@@ -224,8 +224,9 @@ export function rawCell(v, col = {}) {
   const k = String(col.fmt || '').split(':')[0];
   const a = String(col.fmt || '').split(':')[1];
   // sayısal biçimde değer raporda görünen hassasiyete yuvarlanır (int: tam sayı, num:N / pct:N: N ondalık)
-  const digits = k === 'int' ? 0 : k === 'num' || k === 'pct' ? clamp(Math.round(num(a, 2)), 0, 8) : 3;
-  if (typeof v === 'number') return Number.isFinite(v) ? round(v, digits) : '';
+  // biçimsiz sütunda sayı olduğu gibi aktarılır (3 ondalık yalnız görünen metinde: 0,0004 dosyada 0 olmamalı)
+  const digits = k === 'int' ? 0 : k === 'num' || k === 'pct' ? clamp(Math.round(num(a, 2)), 0, 8) : null;
+  if (typeof v === 'number') return !Number.isFinite(v) ? '' : digits != null ? round(v, digits) : Number.isInteger(v) ? v : +v.toPrecision(15);
   if ((k === 'int' || k === 'num' || k === 'pct') && asNum(v) != null) return round(asNum(v), digits);
   if (typeof v === 'boolean') return v ? tOut('evet') : tOut('hayır');
   return formatCell(v, { ...col, unit: '' });
@@ -486,9 +487,11 @@ export function buildReport(form, ctx = {}, opt = {}) {
     const li = before.length ? before.reduce((a, b) => (b.c.w > a.c.w ? b : a)).i : 0;
     const raw = cols.map((c) => {
       if (!fields.includes(c.field)) return '';
-      let s = 0, any = false;
+      let s = 0, mag = 0, any = false;
       // PDF'deki satırları veya Excel'deki sayı hücrelerini toplayan kişi aynı sonucu görmeli.
-      for (const r of list) { const v = asNum(fieldValue(r, c.field)); if (v != null) { s += rawCell(v, c); any = true; } }
+      for (const r of list) { const v = asNum(fieldValue(r, c.field)); if (v != null) { const x = rawCell(v, c); s += x; mag += Math.abs(x); any = true; } }
+      // ikili kayan nokta artığı (0,1 + 0,2 = 0,30000000000000004) toplamın büyüklüğüne göre atılır
+      if (mag > 0 && Number.isFinite(mag)) s = +s.toFixed(clamp(14 - Math.ceil(Math.log10(mag)), 0, 100));
       return any ? rawCell(s, c) : '';
     });
     const text = `${label}${count ? ` (${list.length})` : ''}`;

@@ -25,6 +25,7 @@ import { DEFAULT_REGS, parseRegsJson, DURUM_TR, REG_KINDS } from '../net/dgregs.
 import { cableLookup } from './loadflow.js';
 import { t, tn, tOut, numLocale, getOutLang } from '../i18n.js';
 import { pctOut, toOut } from '../i18nout.js';
+import { sectionFailed } from '../rules/calcfind.js';
 
 const KEY = 'gridconn';
 let fallback = null;
@@ -335,7 +336,7 @@ registerReportSection((D, ctx = {}) => {
   const raw = H?.project?.()?.ext?.[KEY];
   if (!raw || raw.report === false) return;
   let r;
-  try { r = computeGridConn(ctx.list ? { project: { ...H.project(), list: ctx.list, source: ctx.src ?? H.project().source } } : {}); } catch (err) { D.para(tOut('GES bağlantı değerlendirmesi yapılamadı: {message}', { message: err.message }), 9); return; }
+  try { r = computeGridConn(ctx.list ? { project: { ...H.project(), list: ctx.list, source: ctx.src ?? H.project().source } } : {}); } catch (err) { const msg = tOut('GES bağlantı değerlendirmesi yapılamadı: {message}', { message: err.message }); D.para(msg, 9); sectionFailed(ctx, msg); return; }
   if (r?.A?.dg?.length) dgReport(D, r.A);
 });
 

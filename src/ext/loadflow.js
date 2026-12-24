@@ -18,6 +18,7 @@ import { cableFromRecord } from '../catalog.js';
 import * as CAT from './catalog.js';
 import { t, tnOut, tn, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 import { toOut } from '../i18nout.js';
+import { sectionFailed } from '../rules/calcfind.js';
 
 const KEY = 'loadflow';
 let fallback = null;
@@ -275,7 +276,7 @@ registerReportSection((D, ctx = {}) => {
   const raw = H?.project?.()?.ext?.[KEY];
   if (!raw || raw.report === false) return;
   let r;
-  try { r = computeLoadFlow({ list: ctx.list, source: ctx.src }); } catch (err) { D.para(tOut('Yük akışı hesaplanamadı: {message}', { message: err.message }), 9); return; }
+  try { r = computeLoadFlow({ list: ctx.list, source: ctx.src }); } catch (err) { const msg = tOut('Yük akışı hesaplanamadı: {message}', { message: err.message }); D.para(msg, 9); sectionFailed(ctx, msg); return; }
   const L = r?.L;
   if (!L) return;
   lfReport(D, L, r.M);

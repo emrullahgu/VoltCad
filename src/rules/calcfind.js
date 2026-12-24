@@ -8,7 +8,7 @@
 // (rapor çıktısı ve mevcut testler değişmez). report: false (varsayılan) iken rapora girmeyen bilgi / denetlenemedi
 // bulguları da eklenir (MESAJLAR paleti için); report: true yalnız raporun uygunsuzluklarını verir.
 // Madde numaraları kendi ifademizle verilir; standart metni kopyalanmaz.
-import { t, numLocale, getOutLang } from '../i18n.js';
+import { t, tOut, numLocale, getOutLang } from '../i18n.js';
 import * as i18n from '../i18n.js';
 // report: true iken ileti PDF raporuna (ctx.issues) yazılır → çıktı dili. İşlev içinde `const i18n = report ? I18N_OUT : I18N_UI`;
 // çıkarıcı `i18n.t('…')` anahtarlarını toplar, çalışma anında arayüz dili (t) ya da çıktı dili (tOut) seçilir.
@@ -57,6 +57,15 @@ export function reportFinding(ctx, raw) {
   if (!ctx || !raw) return;
   ctx.issues?.push(raw.message);
   if (Array.isArray(ctx.findings)) ctx.findings.push({ ...raw, at: Array.isArray(ctx.issues) ? ctx.issues.length - 1 : -1 });
+}
+
+/**
+ * Hesabı ya da çizimi yapılamayan rapor bölümünü sonuç listesine ekler: denetimi yapılmamış bölüm varken rapor tüm
+ * koşulların sağlandığını yazmamalıdır.
+ * @param {string} text bölümde yazılan hata iletisi (belge dilinde)
+ */
+export function sectionFailed(ctx, text) {
+  reportFinding(ctx, { code: 'RPT.SECTION', severity: 'unchecked', message: tOut('{text} — bu bölümün denetimi sonuca katılmadı', { text }), clause: '', fix: null });
 }
 
 /** Kod tanımından ham bulgu */

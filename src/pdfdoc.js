@@ -67,14 +67,14 @@ export class PdfDoc {
   rect(x, y, w, h, fill = '0.92 0.94 0.97') { this.ops.push(`${fill} rg ${n(x * PT)} ${n(y * PT)} ${n(w * PT)} ${n(h * PT)} re f 0 0 0 rg`); }
   // ---- d2z/lightreport: vektörel yol ve raster görüntü ----
   /**
-   * Çoklu çizgi / çokgen (mm). o: {w: çizgi kalınlığı mm, stroke: 'r g b' | null, fill: 'r g b' | null, close, dash: [mm, mm]}
+   * Çoklu çizgi / çokgen (mm). o: {w: çizgi kalınlığı mm, stroke: 'r g b' | null, fill: 'r g b' | null, close, dash: [mm, mm], join: 1 → yuvarlak köşe}
    */
-  path(pts, { w = 0.2, stroke = '0 0 0', fill = null, close = false, dash = null } = {}) {
+  path(pts, { w = 0.2, stroke = '0 0 0', fill = null, close = false, dash = null, join = 0 } = {}) {
     const P = (pts || []).filter((p) => Number.isFinite(p?.[0]) && Number.isFinite(p?.[1]));
     if (P.length < 2 || (!stroke && !fill)) return;
     const d = P.map((p, i) => `${n(p[0] * PT)} ${n(p[1] * PT)} ${i ? 'l' : 'm'}`).join(' ') + (close || fill ? ' h' : '');
     const op = fill && stroke ? 'B' : fill ? 'f' : 'S';
-    this.ops.push(`q ${n(w * PT)} w${stroke ? ` ${stroke} RG` : ''}${fill ? ` ${fill} rg` : ''}${dash?.length ? ` [${dash.map((v) => n(v * PT)).join(' ')}] 0 d` : ''} ${d} ${op} Q`);
+    this.ops.push(`q ${n(w * PT)} w${join ? ` ${join} j` : ''}${stroke ? ` ${stroke} RG` : ''}${fill ? ` ${fill} rg` : ''}${dash?.length ? ` [${dash.map((v) => n(v * PT)).join(' ')}] 0 d` : ''} ${d} ${op} Q`);
   }
   /** Daire (mm; 32 kenarlı çokgen) */
   circle(cx, cy, r, o = {}) {

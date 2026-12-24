@@ -23,6 +23,7 @@ import { computeLoadFlow, cableLookup } from './loadflow.js';
 import { msRead } from './motorstart.js';
 import { t, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 import { toOut } from '../i18nout.js';
+import { sectionFailed } from '../rules/calcfind.js';
 
 const KEY = 'motordyn', FKEY = 'flicker';
 let fbD = null, fbF = null;
@@ -376,10 +377,10 @@ registerReportSection((Dd, ctx = {}) => {
   const P = getHost()?.project?.();
   const rawD = P?.ext?.[KEY], rawF = P?.ext?.[FKEY];
   if (rawD && rawD.report !== false) {
-    try { const r = computeMotorDyn({ list: ctx.list, source: ctx.src }); if (r?.D) mdReport(Dd, r.D); } catch (err) { Dd.para(tOut('Dinamik kalkış hesaplanamadı: {message}', { message: err.message }), 9); }
+    try { const r = computeMotorDyn({ list: ctx.list, source: ctx.src }); if (r?.D) mdReport(Dd, r.D); } catch (err) { const msg = tOut('Dinamik kalkış hesaplanamadı: {message}', { message: err.message }); Dd.para(msg, 9); sectionFailed(ctx, msg); }
   }
   if (rawF && rawF.report !== false) {
-    try { flkReport(Dd, computeFlicker({ list: ctx.list, source: ctx.src }).F); } catch (err) { Dd.para(tOut('Flicker hesaplanamadı: {message}', { message: err.message }), 9); }
+    try { flkReport(Dd, computeFlicker({ list: ctx.list, source: ctx.src }).F); } catch (err) { const msg = tOut('Flicker hesaplanamadı: {message}', { message: err.message }); Dd.para(msg, 9); sectionFailed(ctx, msg); }
   }
 });
 

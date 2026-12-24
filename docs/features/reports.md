@@ -157,7 +157,7 @@ Paftalar PUBLISH ile aynı kurallarla çizdirilir (içerik + görünüm pencerel
   otomatik süzgeç yalnız veri satırlarını kapsar. Uzun metin hücreleri satıra kayar. Sayfa adı en çok 31 karakter, `\ / ? * [ ] :` yok, büyük/küçük harf duyarsız tekil.
   Excel sınırları 1 048 576 satır, 16 384 sütun ve hücre başına 32 767 karakterdir. Sınır aşılırsa ilgili sayfa veya hücre bildirilir ve XLSX yazımı durur.
 - Yazdırma: A4, genişliğe sığdırılır (geniş tablo yatay), başlık satırı her sayfada yinelenir, altbilgide sayfa adı ve sayfa no vardır. Hak ediş kitabında dönem tarihleri gerçek Excel tarihidir.
-- Sayısal hücreler raporda görünen hassasiyete yuvarlanır (`num:1` → 1 ondalık). Ara toplam ve genel toplam, yuvarlanmış satırları toplar. Örneğin iki adet 1,005 değeri iki ondalıkla 1,01 + 1,01 = 2,02 olur.
+- Sayısal hücreler raporda görünen hassasiyete yuvarlanır (`num:1` → 1 ondalık). Ara toplam ve genel toplam, yuvarlanmış satırları toplar. Örneğin iki adet 1,005 değeri iki ondalıkla 1,01 + 1,01 = 2,02 olur. `fmt` verilmemiş sütunda sayı dosyaya tam değeriyle yazılır (0,0004 → 0,0004); 3 ondalık sınırı yalnız görünen metindedir.
 - CSV (`src/csvout.js`): UTF-8 BOM; ayırıcı ve ondalık işareti **belge dilinin** Excel ayarına göredir (tr: `;` ve virgül, en: `,` ve nokta). Formül gibi başlayan metin (`=`, `+`, `-`, `@`, sekme) başına `'` konarak zararsızlaştırılır; `;`, tırnak ya da satır sonu içeren hücre tırnaklanır.
 - İçe aktarma: paylaşılan dizgiler + sayfa XML'i (`readXlsx`); biçim, birleştirilmiş hücre ve tarih biçimi yorumlanmaz,
   formüllü hücrede son hesaplanmış değer okunur. CSV'de ayırıcı ilk satırdan kestirilir (`;`, sekme, `,`).

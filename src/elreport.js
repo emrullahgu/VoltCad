@@ -7,6 +7,7 @@ import { methodsOut, MAGNETIC, groupModesOut, isBuried, CMIN } from './ampacity.
 import { levelTextOut as levelText } from './selectivity.js';
 import { registry as EXT } from './ext-api.js';
 import { rowFindings, rowReportFinding, panelReportFinding, reportFinding, issueFindings, findingLine } from './rules/report.js';
+import { sectionFailed } from './rules/calcfind.js';
 import { tOut, tnOut, numLocale, getOutLang } from './i18n.js';
 import { pctOut, toOut, dateOut } from './i18nout.js';
 
@@ -186,7 +187,15 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
     let opened = false;
     const open = () => { if (!opened) { opened = true; D.heading(tOut('3A. Ek hesaplar')); } };
     const DX = new Proxy(D, { get: (t, k) => (typeof t[k] === 'function' ? (...a) => { open(); return t[k](...a); } : t[k]) });
-    for (const fn of EXT.reportSections) { try { fn(DX, { list, res, meta, src, order, f, issues, findings }); } catch (err) { open(); D.para(tOut('Bölüm oluşturulamadı: {msg}', { msg: err.message }), 8.5, { color: BAD }); } }
+    for (const fn of EXT.reportSections) {
+      const ctx = { list, res, meta, src, order, f, issues, findings };
+      try { fn(DX, ctx); } catch (err) {
+        // yarım kalan bölümün denetimleri sonuca katılmamıştır: rapor "tüm koşullar sağlanmaktadır" diyemez
+        const msg = tOut('Bölüm oluşturulamadı: {msg}', { msg: err?.message || String(err) });
+        open(); D.para(msg, 8.5, { color: BAD });
+        sectionFailed(ctx, msg);
+      }
+    }
   }
 
   D.heading(tOut('4. Sonuç'));

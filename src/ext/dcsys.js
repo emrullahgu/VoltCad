@@ -19,6 +19,7 @@ import { DC_ARC_METHODS } from '../arcflash/dcarc.js';
 import { t, tOut, numLocale, getOutLang } from '../i18n.js';
 import { toOut } from '../i18nout.js';
 import { csvRow } from '../csvout.js';
+import { sectionFailed } from '../rules/calcfind.js';
 
 export const KEY = 'dcsys';
 let fallback = null;
@@ -375,18 +376,18 @@ registerLispInstaller((lisp) => {
 });
 
 // ---------------- elektrik hesap raporu ----------------
-registerReportSection((D) => {
+registerReportSection((D, ctx = {}) => {
   const raw = getHost()?.project?.()?.ext?.[KEY];
   if (!raw || raw.report === false) return;
-  reportSection(D, raw);
+  reportSection(D, raw, ctx);
 });
 
 /** Rapor bölümü (PdfDoc arayüzü: heading, para, kv, table) — test edilebilir */
-export function reportSection(D, raw) {
+export function reportSection(D, raw, ctx = {}) {
   const st = normalizeState(raw);
   const C = '0.3 0.3 0.35', BAD = '0.78 0.1 0.1';
   let R = null;
-  if (st.usedSc) try { R = runShortCircuit(st, { lookup }); } catch (e) { D.para(tOut('DC kısa devre hesaplanamadı: {msg}', { msg: e.message }), 8.5, { color: BAD }); }
+  if (st.usedSc) try { R = runShortCircuit(st, { lookup }); } catch (e) { const msg = tOut('DC kısa devre hesaplanamadı: {msg}', { msg: e.message }); D.para(msg, 8.5, { color: BAD }); sectionFailed(ctx, msg); }
   if (R && st.usedSc && st.sc.sources.length) {
     D.heading(tOut('DC kısa devre akımları — IEC 61660-1'), 2);
     D.kv([[tOut('DC anma gerilimi'), `${fo(st.sc.UnDC_V, 1)} V`], [tOut('Ortak dal'), `Rc = ${fo(st.sc.Rc_ohm, 5)} Ω`], [tOut('Yöntem'), `${SC61660_REF.approx}; ${SC61660_REF.total}`]], 8.5, 40);
@@ -404,7 +405,7 @@ export function reportSection(D, raw) {
     if (R.sc.parts.some((p) => p.approx)) D.para(tOut('"yaklaşık": standart şekillerinden okunan değer girilmediği için kestirim kullanıldı (docs/features/dcsys.md).'), 7.5, { color: C });
   }
   let B = null;
-  if (st.usedBatt) try { B = runBattery(st, { lookup }); } catch (e) { D.para(tOut('Akü boyutlandırma yapılamadı: {msg}', { msg: e.message }), 8.5, { color: BAD }); }
+  if (st.usedBatt) try { B = runBattery(st, { lookup }); } catch (e) { const msg = tOut('Akü boyutlandırma yapılamadı: {msg}', { msg: e.message }); D.para(msg, 8.5, { color: BAD }); sectionFailed(ctx, msg); }
   if (B?.batt?.ok) {
     const b = B.batt;
     D.heading(tOut('Akü boyutlandırma — {std} görev çevrimi', { std: b.std }), 2);

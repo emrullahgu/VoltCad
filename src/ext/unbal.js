@@ -19,6 +19,7 @@ import { computeLoadFlow, lfRead, cableLookup } from './loadflow.js';
 import { commitNet } from './netmodel.js';
 import { t, tOut, tnOut, numLocale, getOutLang } from '../i18n.js';
 import { toOut } from '../i18nout.js';
+import { sectionFailed } from '../rules/calcfind.js';
 
 const KEY = 'unbal';
 let fallback = null;
@@ -294,7 +295,7 @@ registerReportSection((D, ctx = {}) => {
   const raw = getHost()?.project?.()?.ext?.[KEY];
   if (!raw || raw.report === false) return;
   let r;
-  try { r = computeUnbal({ list: ctx.list, source: ctx.src }); } catch (err) { D.para(tOut('Dengesiz akış hesaplanamadı: {message}', { message: err.message }), 9); return; }
+  try { r = computeUnbal({ list: ctx.list, source: ctx.src }); } catch (err) { const msg = tOut('Dengesiz akış hesaplanamadı: {message}', { message: err.message }); D.para(msg, 9); sectionFailed(ctx, msg); return; }
   if (r?.U?.S) ubReport(D, r.U, r.M);
 });
 
