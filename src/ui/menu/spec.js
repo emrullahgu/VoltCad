@@ -13,7 +13,7 @@ const L = (label, items) => ({ label, items });
 
 export const MENUS = Object.freeze([
   { id: 'file', label: N_('Dosya'), items: [
-    ['NEW', N_('Yeni')], ['OPEN', N_('Aç…')], { label: N_('Son açılanlar'), dynamic: 'recent' }, ['DRAWINGRECOVERY', N_('Çizim kurtarma…')], ['CLOSE', N_('Çizimi kapat')], '-',
+    ['NEW', N_('Yeni')], ['OPEN', N_('Aç…')], { label: N_('Son açılanlar'), dynamic: 'recent' }, ['DRAWINGRECOVERY', N_('Çizim kurtarma…')], ['RECOVER', N_('Hasarlı dosyayı kurtar…')], ['CLOSE', N_('Çizimi kapat')], '-',
     ['QSAVE', N_('Kaydet')], ['SAVEAS', N_('Farklı kaydet…')], ['VCADOUT', N_('VoltCAD projesi (.vcad) olarak kaydet…')], ['SAVEALL', N_('Tüm çizimleri kaydet')], '-',
     L(N_('İçe aktar'), [['VCADIN', N_('VoltCAD projesi (.vcad)…')], ['PDFICEAKTAR', N_('PDF (vektörel → çizgi)…')], ['IMAGEATTACH', N_('Resim / taranmış PDF altlık…')], ['COORDIN', N_('Koordinat dosyası (CSV / TXT)…')], 'IFCAL', 'GLDFIMPORT', 'PVIMPORT', 'IKLIMVERISI', 'XLSXAL', 'OZNICE', 'FIYATAL', 'KATALOGAL']),
     L(N_('Dışa aktar'), [

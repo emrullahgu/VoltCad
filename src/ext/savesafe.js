@@ -11,11 +11,12 @@
 import { registerCommand, registerAction, registerSysvar, registerInit, getSysvar, getHost, onActiveDoc, registerDocState, registry } from '../ext-api.js';
 import { encodeVcad } from '../vcadfile.js';
 import { newSessionKey, autosaveDue, recoveryRows, recoveredName, fmtSize, SAVETIME_DEFAULT, SAVETIME_MAX, shouldAutoOpen, seenAfterShow, parseSeen } from '../savesafe.js';
+import { ipcMessage } from '../ipcmsg.js';
 import { t } from '../i18n.js';
 
 const NS = 'savesafe';
 const desktop = () => (typeof window !== 'undefined' && window.desktop && typeof window.desktop.call === 'function' ? window.desktop : null);
-const S = { dir: '', writing: false, shownAtStart: false };
+const S = { dir: '', writing: false, shownAtStart: false, failed: false };
 // Ü5.9: her sekmenin kendi .sv$ oturumu vardır (anahtar, sayaç, dosya)
 const fresh = () => ({ key: newSessionKey(), dirtySince: null, lastWrite: 0, file: '' });
 let cur = fresh();
@@ -55,10 +56,15 @@ async function writeNow() {
     const bytes = typeof pack.data === 'string' ? new TextEncoder().encode(pack.data) : pack.data; // JSON ya da zip (Uint8Array)
     const a = H.app || {};
     const r = await D.call(NS, 'write', { key: st.key, name: String(a.fileName || 'Drawing1.dwg').slice(0, 260), path: typeof a.filePath === 'string' ? a.filePath.slice(0, 4096) : null, bytes });
-    st.file = r?.file || st.file; st.lastWrite = Date.now();
+    st.file = r?.file || st.file; st.lastWrite = Date.now(); S.failed = false;
     if (st.closed) await removeCurrent(st); // yazarken sekme kapandı
     return true;
-  } catch (err) { console.warn('Otomatik kayıt (.sv$) yazılamadı', err); return false; } finally { S.writing = false; }
+  } catch (err) {
+    console.warn('Otomatik kayıt (.sv$) yazılamadı', err);
+    st.lastWrite = Date.now(); // her 15 sn'de değil, SAVETIME aralığında yeniden denenir
+    if (!S.failed) { S.failed = true; toast(t('Otomatik kayıt yapılamıyor: {msg} Çalışmanızı elle kaydedin.', { msg: ipcMessage(err) }), true); } // r6: sessiz kalırsa kullanıcı korunduğunu sanır
+    return false;
+  } finally { S.writing = false; }
 }
 function tick() {
   const H = getHost();

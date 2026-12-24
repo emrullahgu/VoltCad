@@ -132,14 +132,14 @@ export function encodeVcad(obj, { zip = 'auto', meshZipMin = MESH_ZIP_MIN } = {}
  * Dosya içeriği (ArrayBuffer / Uint8Array / string) → proje nesnesi. Göç yapılmaz (bkz. vcad-migrate.js).
  * @returns {{obj: object, zip: boolean, media: number, warnings: string[]}}
  */
-export function decodeVcad(input) {
+export function decodeVcad(input, { onBadCrc } = {}) {
   const warnings = [];
   if (typeof input === 'string') return { obj: parseJson(input), zip: false, media: 0, warnings };
   const bytes = toBytes(input);
   if (!bytes) throw new Error(t('Proje dosyası okunamadı'));
   if (!isZip(bytes)) return { obj: parseJson(decodeUtf8(bytes)), zip: false, media: 0, warnings };
   let files;
-  try { files = unzipLimited(bytes, { what: t('Proje arşivi') }); } catch (err) { throw err instanceof ZipLimitError ? err : new Error(t('Proje arşivi (zip) bozuk: {err}', { err: err?.message || err })); } // zip bombasına karşı sınırlı (zipsafe.js)
+  try { files = unzipLimited(bytes, { what: t('Proje arşivi'), onBadCrc }); } catch (err) { throw err instanceof ZipLimitError ? err : new Error(t('Proje arşivi (zip) bozuk: {err}', { err: err?.message || err })); } // zip bombasına karşı sınırlı (zipsafe.js)
   const main = files[VCAD_ZIP_JSON] ? VCAD_ZIP_JSON : Object.keys(files).find((p) => !p.includes('/') && /\.json$/i.test(p));
   if (!main) throw new Error(t('Proje arşivinde {name} yok', { name: VCAD_ZIP_JSON }));
   const cache = new Map();

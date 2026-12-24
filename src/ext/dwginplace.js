@@ -90,6 +90,7 @@ export function inplaceState(doc) {
   if (!src) return { ok: false, reason: t('Çizim DWG dosyasından açılmadı') };
   const sup = inplaceSupport(src.version);
   if (!sup.ok) return { ok: false, version: sup.version, label: sup.label, reason: trMsg(sup.reason), unsupportedVersion: true };
+  if (doc._damaged) return { ok: false, version: sup.version, label: sup.label, reason: t('Dosya hasarlı okundu; özgün dosyanın üzerine yazılmaz') };
   if (src.tooBig) return { ok: false, version: sup.version, label: sup.label, reason: t('Dosya yerinde kayıt için çok büyük (özgün baytlar bellekte tutulmadı)') };
   if (!src.bytes || !doc._dwgInplace || doc._dwgInplace.name !== doc.name) return { ok: false, version: sup.version, label: sup.label, reason: t('Açılış anlık görüntüsü yok') };
   return { ok: true, version: sup.version, label: sup.label, tested: sup.tested };

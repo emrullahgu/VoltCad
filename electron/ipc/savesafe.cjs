@@ -14,7 +14,7 @@
 //   discard {file}                        → true             (kullanıcı kurtarma panelinde "Sil" dedi)
 'use strict';
 const nodePath = require('node:path');
-const { safeWrite } = require('../savesafe.cjs');
+const { safeWrite, ioMessage } = require('../savesafe.cjs');
 
 const EXT = '.sv$';
 const KEY_RE = /^[a-z0-9]{6,32}$/;
@@ -115,7 +115,10 @@ module.exports = {
   register(ipc, ctx = {}) {
     const root = nodePath.join(typeof ctx.userData === 'function' ? ctx.userData() : ctx.app.getPath('userData'), 'autosave');
     const store = createAutosaveStore({ fs: require('node:fs'), root });
-    for (const m of Object.keys(SCHEMAS)) ipc.handle(m, SCHEMAS[m], (p) => store[m](p || {}));
+    const { t } = require('../i18n.cjs');
+    for (const m of Object.keys(SCHEMAS)) ipc.handle(m, SCHEMAS[m], (p) => {
+      try { return store[m](p || {}); } catch (e) { if (e && e.code) e.message = ioMessage(t, e); throw e; } // r6: disk dolu vb. Türkçe
+    });
     ipc.handle('closeWindow', { type: 'null' }, () => (typeof ctx.closeWindow === 'function' ? ctx.closeWindow() : false)); // Ü2.5: "Kaydet" yanıtından sonra pencereyi kapat (değişiklik kaldıysa ana süreç yeniden sorar)
     try { if (ctx.app && typeof ctx.app.on === 'function') ctx.app.on('quit', () => store.cleanupOwn()); } catch { /* yok */ }
     return store;
