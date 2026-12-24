@@ -149,7 +149,7 @@ export const REVIEW_DENY = Object.freeze([
   // blockify.js
   'blockify', 'blockifyall', 'blockifyapply', 'blockifyclose',
   // boqcost.js
-  'boqcost', 'pricelist', 'costmatch', 'costexport',
+  'boqcost', 'pricelist', 'costmatch', 'costexport', 'costxlsx', 'costpdf', 'costword',
   // brepruntime.js
   'occtruntime',
   // budget.js
@@ -279,7 +279,7 @@ export const REVIEW_DENY = Object.freeze([
   // pluginhost.js
   'pluginmgr', 'pluginload', 'secureload', 'trustedpaths', 'trustedkeys', 'lisptrust',
   // progress.js
-  'progress', 'progresscontract', 'progressperiod', 'progressmeasure', 'progressxlsx', 'progresspdf', 'progresscsv',
+  'progress', 'progresscontract', 'progressperiod', 'progressmeasure', 'progressxlsx', 'progresspdf', 'progressword', 'progresscsv',
   'qtydiff',
   // pvcomm.js
   'pvstring', 'pvimport', 'pvelec', 'pvsld', 'pvtrreport', 'pvearth', 'pvcomm',

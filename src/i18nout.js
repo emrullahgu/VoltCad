@@ -9,7 +9,7 @@ import { getLang, getOutLang, tOut, tnOut, tcOut, catalogOf, catalogRevision, nu
 
 const CTX = '\u0004';
 const RX = /[.*+?^${}()|[\]\\]/g;
-let cache = null; // {id, exact, tpl, memo}
+const caches = new Map(); // 'tr>en' → {src, rev, exact, lower, grams, memo}
 
 function build(from, to) {
   const exact = new Map(), tpl = [];
@@ -59,13 +59,14 @@ function numParam(s, from, to) {
 }
 
 /** Program iletisi / etiketi (arayüz dilinde) → belgenin çıktı dilinde */
-export function toOut(text, depth = 0) {
+export function toOut(text, depth = 0, from = getLang()) {
   if (typeof text !== 'string' || !text) return text ?? '';
-  const from = getLang(), to = getOutLang();
+  const to = getOutLang();
   if (from === to) return text;
   const id = from + '>' + to, src = catalogOf(from === SOURCE_LANG ? to : from);
   if (!src) return text;
-  if (!cache || cache.id !== id || cache.src !== src || cache.rev !== catalogRevision()) cache = { id, src, ...build(from, to) };
+  let cache = caches.get(id);
+  if (!cache || cache.src !== src || cache.rev !== catalogRevision()) caches.set(id, (cache = { src, ...build(from, to) }));
   const hit = cache.memo.get(text);
   if (hit !== undefined) return hit;
   const say = (key, p) => {
@@ -83,7 +84,7 @@ export function toOut(text, depth = 0) {
     for (const e of [...cand].sort((a, b) => a.i - b.i)) {
       const p = match(e, text);
       if (!p) continue;
-      if (depth < 2) for (const k of Object.keys(p)) if (p[k].length >= 8 && /\s/.test(p[k])) p[k] = toOut(p[k], depth + 1); // iç içe ileti
+      if (depth < 2) for (const k of Object.keys(p)) if (p[k].length >= 8 && /\s/.test(p[k])) p[k] = toOut(p[k], depth + 1, from); // iç içe ileti
       for (const k of Object.keys(p)) {
         const m = /^( ?\()(.+)(\))$/.exec(p[k]); // " (aydınlatma)": küçük harfe çevrilmiş etiket
         const lk = m && cache.lower.get(m[2].toLocaleLowerCase(from));
@@ -121,3 +122,8 @@ export function dateOut(iso) {
   if (d.getUTCDate() !== +m[3]) return m[0];
   return d.toLocaleDateString(numLocale(lang), lang === SOURCE_LANG ? { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' } : { timeZone: 'UTC', dateStyle: 'medium' });
 }
+/**
+ * Kaynak dilde (Türkçe) SAKLANAN program adı → çıktı dili. Metraj / maliyet kalem ve kategori adları anahtar oldukları için
+ * arayüz dili ne olursa olsun Türkçe saklanır ("Şalt", "Otomatik sigorta (MCB) C16 A 1P"); belgeye bu işlevle yazılır.
+ */
+export const srcOut = (text) => toOut(text, 0, SOURCE_LANG);

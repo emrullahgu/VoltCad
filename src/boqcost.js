@@ -15,6 +15,7 @@ import { entLength } from './qprops.js';
 import { unitToMeter } from './calc.js';
 import { fold, unitFactor, unitLabel, unitLabelOut, currencyCode, toCsv, csvNum } from './prices.js';
 import { t, tOut, N_ } from './i18n.js';
+import { srcOut } from './i18nout.js';
 
 /** Kategori sırası (METRAJ ile aynı adlar) */
 export const CATS = [N_('Kablolar'), N_('Şalt'), N_('Pano'), N_('Semboller / bloklar'), N_('Kanal / boru'), N_('Ek kalemler')];
@@ -359,14 +360,14 @@ export function costCsv(cost, { title = tOut('Keşif / maliyet özeti'), notes =
   const R = [[title], [],
     [tOut('Kategori'), tOut('Kalem'), tOut('Miktar'), tOut('Birim'), tOut('Poz No'), tOut('Poz tanımı'), tOut('Fiyat listesi'), tOut('Fire %'), tOut('Miktar (fire dahil)'), tOut('Fiyat birimi'), tOut('Birim fiyat'), tOut('Para birimi'), tOut('Kur'), tOut('Tutar ({cur})', { cur }), tOut('İşçilik ({cur})', { cur }), tOut('Malzeme ({cur})', { cur }), tOut('Durum')]];
   for (const L of cost.lines) {
-    R.push([tOut(L.cat), L.item, csvNum(L.qty, 3), unitLabelOut(L.unit), L.poz || L.ref?.poz || '', L.pozDesc || '', L.listName || '', L.poz ? csvNum(L.wastePct, 2) : '', L.poz ? csvNum(L.qtyGross, 3) : '',
+    R.push([srcOut(L.cat), srcOut(L.item), csvNum(L.qty, 3), unitLabelOut(L.unit), L.poz || L.ref?.poz || '', L.pozDesc || '', L.listName || '', L.poz ? csvNum(L.wastePct, 2) : '', L.poz ? csvNum(L.qtyGross, 3) : '',
       L.poz ? unitLabelOut(L.priceUnit) : '', L.unitPrice != null ? csvNum(L.unitPrice, 4) : '', L.currency || '', L.rate != null && L.currency !== cur ? csvNum(L.rate, 6) : '',
       L.status === 'ok' || L.status === 'warn' ? csvNum(L.amount) : L.amountForeign != null ? `(${csvNum(L.amountForeign)} ${L.currency})` : '',
       L.status === 'ok' || L.status === 'warn' ? csvNum(L.labor) : '', L.status === 'ok' || L.status === 'warn' ? csvNum(L.material) : '',
       [STATUS_TEXT[L.status] ? tOut(STATUS_TEXT[L.status]) : '', ...(L.warningsOut || L.warnings)].filter(Boolean).join('; ')]);
   }
   R.push([], [tOut('Kategori toplamları'), '', '', '', '', '', '', '', '', '', '', '', '', tOut('Tutar ({cur})', { cur }), tOut('İşçilik ({cur})', { cur }), tOut('Malzeme ({cur})', { cur }), tOut('Fire payı ({cur})', { cur })]);
-  for (const c of cost.byCat) R.push([tOut(c.cat), '', '', '', '', '', '', '', '', '', '', '', '', csvNum(c.amount), csvNum(c.labor), csvNum(c.material), csvNum(c.waste)]);
+  for (const c of cost.byCat) R.push([srcOut(c.cat), '', '', '', '', '', '', '', '', '', '', '', '', csvNum(c.amount), csvNum(c.labor), csvNum(c.material), csvNum(c.waste)]);
   if (cost.byPanel.length) {
     R.push([], [tOut('Pano toplamları'), '', '', '', '', '', '', '', '', '', '', '', '', tOut('Tutar ({cur})', { cur })]);
     for (const p of cost.byPanel) R.push([p.panel === UNASSIGNED ? tOut(UNASSIGNED) : p.panel, '', '', '', '', '', '', '', '', '', '', '', '', csvNum(p.amount)]);

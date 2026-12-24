@@ -5,7 +5,7 @@ import { contractTotal } from './contract.js';
 import { ICMAL_ROWS, PROGRESS_NOTES } from './model.js';
 import { DIFF_STATUS } from './revdiff.js';
 import { tOut, numLocale, getOutLang } from '../i18n.js';
-import { toOut, dateOut, pctOut } from '../i18nout.js';
+import { toOut, srcOut, dateOut, pctOut } from '../i18nout.js';
 
 const fm = (v) => (+v || 0).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const f1 = (v) => (+v || 0).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -59,7 +59,7 @@ export function writeProgressSection(D, st, res, idx, o = {}) {
 export function writeDiffSection(D, diff, cur, lv = 2) {
   const d = diff.d;
   D.heading(tOut('Metraj farkı{label}', { label: diff.label ? ` — ${diff.label}` : '' }), lv);
-  const rows = d.rows.filter((r) => r.status !== 'same').map((r) => [r.item, r.poz || '', fq(r.qOld), fq(r.qNew), `${r.dQty > 0 ? '+' : ''}${fq(r.dQty)} ${unitLabelOut(r.unit)}`, r.dAmt == null ? '—' : fm(r.dAmt), tOut(DIFF_STATUS[r.status])]);
+  const rows = d.rows.filter((r) => r.status !== 'same').map((r) => [srcOut(r.item), r.poz || '', fq(r.qOld), fq(r.qNew), `${r.dQty > 0 ? '+' : ''}${fq(r.dQty)} ${unitLabelOut(r.unit)}`, r.dAmt == null ? '—' : fm(r.dAmt), tOut(DIFF_STATUS[r.status])]);
   if (!rows.length) { D.para(tOut('Miktar farkı yok.'), 9); return; }
   D.table([{ t: tOut('Kalem'), w: 40 }, { t: tOut('Poz'), w: 12 }, { t: tOut('Eski'), w: 11, align: 'right' }, { t: tOut('Yeni'), w: 11, align: 'right' }, { t: tOut('Δ miktar'), w: 15, align: 'right' }, { t: tOut('Δ tutar ({cur})', { cur }), w: 15, align: 'right' }, { t: tOut('Durum'), w: 10 }], rows, { pt: 7 });
   D.kv([[tOut('Eski tutar'), `${fm(d.totals.old)} ${cur}`], [tOut('Yeni tutar'), `${fm(d.totals.new)} ${cur}`], [tOut('Fark'), `${fm(d.totals.d)} ${cur}${d.totals.pct == null ? '' : tOut(' (keşif artışı %{pct})', { pct: fm(d.totals.pct) })}`],

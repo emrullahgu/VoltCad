@@ -7,5 +7,19 @@
   "; en az {n} mm²": "; at least {n} mm²",
   "Word belgesi PDF kitabına eklenemez": "A Word document cannot be added to the PDF book",
   "string kablosu ?": "string cable ?",
-  "AC kablosu ?": "AC cable ?"
+  "AC kablosu ?": "AC cable ?",
+  "VoltCAD — Keşif / maliyet": "VoltCAD — Cost estimate",
+  "Toplama girmeyen kalemler ({n})": "Items not included in the total ({n})",
+  "Keşif": "Estimate",
+  "Birim çarpanı": "Unit factor",
+  "KDV %": "VAT %",
+  "Keşif / maliyet (formüllü XLSX)…": "Cost estimate (XLSX with formulas)…",
+  "Keşif / maliyet (PDF)…": "Cost estimate (PDF)…",
+  "Keşif / maliyet (Word)…": "Cost estimate (Word)…",
+  "Hak ediş (Word)…": "Progress payment (Word)…",
+  "Word belgesi": "Word document",
+  "Word oluştur": "Create Word document",
+  "Formüllü Excel — {cmd}": "Excel with formulas — {cmd}",
+  "Keşif / maliyet (formüllü Excel)": "Cost estimate (Excel with formulas)",
+  "Metraj (CSV + XLSX) ve keşif / maliyet (CSV + XLSX + PDF)": "Bill of quantities (CSV + XLSX) and cost estimate (CSV + XLSX + PDF)"
 }

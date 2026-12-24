@@ -15,6 +15,7 @@ import { paperFor, layoutWindow } from '../reports.js';
 import { electricalReport } from '../elreport.js';
 import { projectBoq, boqCsv } from '../boq.js';
 import { costCsv, COST_NOTES } from '../boqcost.js';
+import { costDocument, costXlsx } from '../costreport.js';
 import { writeXlsx } from '../xlsx.js';
 import { revStateOf, reportEntry, buildRevisionPdf, revisionChangeRows, CHANGE_FIELDS } from '../revisions.js';
 import { toCsv } from '../xlsx.js';
@@ -93,7 +94,7 @@ registerPackPart({
   build: async (ctx) => [{ name: `${ctx.base}_raporlar.pdf`, data: (await makeBook(ctx.host, { drawings: false })).bytes, mime: 'application/pdf', title: tOut('Rapor kitabı') }],
 });
 registerPackPart({
-  key: 'boq', label: t('Metraj (CSV + XLSX) ve keşif / maliyet (CSV)'), section: 'boq', order: 50, defaultOn: true,
+  key: 'boq', label: t('Metraj (CSV + XLSX) ve keşif / maliyet (CSV + XLSX + PDF)'), section: 'boq', order: 50, defaultOn: true,
   available: (ctx) => (hasPanels(ctx.project) || ctx.doc?.items?.size ? true : t('metraj kalemi yok')),
   build: async (ctx) => {
     const P = ctx.project || { list: [] };
@@ -104,8 +105,13 @@ registerPackPart({
       out.push({ name: `${ctx.base}_metraj.xlsx`, data: writeXlsx([{ name: tOut('Metraj'), rows: [[tOut('Grup'), tOut('Kalem'), tOut('Miktar'), tOut('Birim'), tOut('Not')], ...b.rows.map((r) => [r.grp, r.item, r.qty, r.unit, r.note || '']), [], ...b.notes.map((n) => [tOut('Not'), n])], freeze: true, autoFilter: true }], { title: tOut('Metraj') }), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', title: tOut('Metraj özeti (Excel)') });
     }
     try {
-      const { cost } = costCompute();
+      const { cost, st } = costCompute();
       if (cost?.lines?.length) out.push({ name: `${ctx.base}_kesif_maliyet.csv`, data: costCsv(cost, { title: tOut('{name} — keşif / maliyet özeti ({v})', { name: ctx.meta.project || ctx.base, v: ctx.meta.date }), notes: COST_NOTES }), mime: 'text/csv', title: tOut('Keşif / maliyet özeti (CSV)') });
+      if (cost?.counts?.mapped) {
+        const o = { project: ctx.meta.project || ctx.base, date: ctx.meta.date, author: ctx.meta.author || '' };
+        out.push({ name: `${ctx.base}_kesif_maliyet.xlsx`, data: costXlsx(cost, st, { title: `${o.project} — ${tOut('Keşif ve maliyet özeti')}` }), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', title: tOut('Keşif / maliyet (formüllü Excel)') });
+        out.push({ name: `${ctx.base}_kesif_maliyet.pdf`, data: await costDocument(cost, st, o), mime: 'application/pdf', title: tOut('Keşif ve maliyet özeti') });
+      }
     } catch (err) { ctx.warn(tOut('Keşif / maliyet hesaplanamadı: {m}', { m: err.message })); }
     return out;
   },

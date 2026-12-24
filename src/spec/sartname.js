@@ -13,12 +13,12 @@ import { normCable } from '../boq.js';
 import { computeProject, rcdOf } from '../panel.js';
 import { KINDS, rangeText } from '../catalog.js';
 import { blockLabel } from '../count.js';
-import { fold } from '../prices.js';
+import { fold, unitLabelOut } from '../prices.js';
 import { parseVform } from '../reports.js';
 import { PdfDoc, wrap } from '../pdfdoc.js';
 
 import { numLocale, getOutLang, tOut, t, N_ } from '../i18n.js';
-import { pctOut } from '../i18nout.js';
+import { pctOut, srcOut } from '../i18nout.js';
 export const SPEC_SCHEMA = 'voltcad.sartname/1';
 /** Rapor kaynağı adı (registerReportSource) */
 export const SPEC_SOURCE = 'sartname';
@@ -331,7 +331,7 @@ export function buildSpec(p = {}) {
     const sec = sectionOf(spec, L, hint) || other;
     if (!secMap.has(sec.id)) secMap.set(sec.id, { sec, items: [] });
     const vars = {
-      ...mvars, item: L.item, cat: L.cat, qty: nf(L.qty, 3), unit: L.unit, poz: poz || (status === 'missing' ? str(L.ref?.poz) : ''), pozDesc, list: listName, panels: Object.keys(L.byPanel || {}).join(', '),
+      ...mvars, item: srcOut(L.item), cat: srcOut(L.cat), qty: nf(L.qty, 3), unit: unitLabelOut(L.unit), poz: poz || (status === 'missing' ? str(L.ref?.poz) : ''), pozDesc, list: listName, panels: Object.keys(L.byPanel || {}).join(', '),
       catId: rec?.id || '', catDesc: rec?.description || '', catFrom: recFrom || '', attrs: attrs.slice(0, spec.attrsLimit).map((a) => `${a.label}: ${a.value}`).join('; '),
     };
     for (const a of attrs) vars[`attr.${a.key}`] = a.value;
@@ -419,7 +419,7 @@ export function specReportRows(res, { width = 150, pt = 7 } = {}) {
     head(s.no, s.title);
     for (const t of [...s.intro, ...s.clauses]) push({ no: '', poz: '', title: '', qty: '', unit: '', status: '', kind: 'clause', catalogId: '' }, t);
     for (const it of s.items) {
-      push({ no: it.no, poz: it.poz || '—', title: it.item, qty: it.qty, unit: it.unit, status: it.status === 'ok' ? '' : '⚠', kind: 'item', catalogId: it.catalog?.id || '' }, it.text);
+      push({ no: it.no, poz: it.poz || '—', title: srcOut(it.item), qty: it.qty, unit: unitLabelOut(it.unit), status: it.status === 'ok' ? '' : '⚠', kind: 'item', catalogId: it.catalog?.id || '' }, it.text);
       for (const w of [it.warn, it.warn2].filter(Boolean)) push({ no: '', poz: '', title: '', qty: '', unit: '', status: '⚠', kind: 'warning', catalogId: '' }, w);
     }
   }
@@ -431,7 +431,7 @@ export function specReportRows(res, { width = 150, pt = 7 } = {}) {
 export function specTableRows(res) {
   const out = [[tOut('Madde'), tOut('Poz No'), tOut('Poz tanımı'), tOut('Kalem'), tOut('Miktar'), tOut('Birim'), tOut('Katalog kimliği'), tOut('Katalog kaynağı'), tOut('Teknik nitelikler'), tOut('Şartname metni'), tOut('Durum'), tOut('Uyarı')]];
   for (const it of res.items) {
-    out.push([it.no, it.poz, it.pozDesc, it.item, it.qty, it.unit, it.catalog?.id || '', it.catalog?.from || '', it.attrs.map((a) => `${a.label}: ${a.value}`).join('; '), it.text, SPEC_STATUS[it.status] ? tOut(SPEC_STATUS[it.status]) : it.status, [it.warn, it.warn2].filter(Boolean).join(' ')]);
+    out.push([it.no, it.poz, it.pozDesc, srcOut(it.item), it.qty, unitLabelOut(it.unit), it.catalog?.id || '', it.catalog?.from || '', it.attrs.map((a) => `${a.label}: ${a.value}`).join('; '), it.text, SPEC_STATUS[it.status] ? tOut(SPEC_STATUS[it.status]) : it.status, [it.warn, it.warn2].filter(Boolean).join(' ')]);
   }
   return out;
 }
@@ -455,7 +455,7 @@ export async function specPdf(res, { Doc = PdfDoc } = {}) {
     for (const t of s.intro) D.para(t, 9);
     for (const t of s.clauses) D.para(`– ${t}`, 9, { indent: 3 });
     for (const it of s.items) {
-      D.para(`${it.no}. ${it.poz ? tOut('[Poz {poz}] ', { poz: it.poz }) : tOut('[Poz yok] ')}${it.item}`, 9, { bold: true, gap: 0.6 });
+      D.para(`${it.no}. ${it.poz ? tOut('[Poz {poz}] ', { poz: it.poz }) : tOut('[Poz yok] ')}${srcOut(it.item)}`, 9, { bold: true, gap: 0.6 });
       D.para(it.text, 9, { indent: 4, gap: it.warn ? 0.6 : 1.6 });
       for (const w of [it.warn, it.warn2].filter(Boolean)) D.para(w, 8.5, { indent: 4, color: '0.75 0.2 0.1' });
     }
@@ -469,6 +469,6 @@ export async function specPdf(res, { Doc = PdfDoc } = {}) {
   D.bookmark(tOut('Ek: poz listesi'), 1);
   D.heading(tOut('Ek: poz listesi'), 2);
   D.table([{ t: tOut('Madde'), w: 12 }, { t: tOut('Poz No'), w: 24 }, { t: tOut('Kalem'), w: 70 }, { t: tOut('Miktar'), w: 16, align: 'right' }, { t: tOut('Birim'), w: 12 }, { t: tOut('Durum'), w: 26 }],
-    res.items.map((it) => [it.no, it.poz || '—', it.item, nf(it.qty, 3), it.unit, it.status === 'ok' ? '' : tOut(SPEC_STATUS[it.status])]), { pt: 7.5 });
+    res.items.map((it) => [it.no, it.poz || '—', srcOut(it.item), nf(it.qty, 3), unitLabelOut(it.unit), it.status === 'ok' ? '' : tOut(SPEC_STATUS[it.status])]), { pt: 7.5 });
   return D.build();
 }

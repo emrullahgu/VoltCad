@@ -4,7 +4,8 @@ import { PdfDoc } from './pdfdoc.js';
 import { kindLabelOut, KINDS } from './compare.js';
 import { fmtNum, fmtVal, fieldLabelOut, SUMMARY_LABELS, hasChanges } from './revimpact.js';
 import { tOut, numLocale, getOutLang } from './i18n.js';
-import { toOut, pctOut } from './i18nout.js';
+import { toOut, srcOut, pctOut } from './i18nout.js';
+import { unitLabelOut } from './prices.js';
 
 const RGB = { added: '0.1 0.55 0.2', deleted: '0.8 0.1 0.1', modified: '0.6 0.45 0', moved: '0.1 0.35 0.8', props: '0.5 0.2 0.7', removed: '0.8 0.1 0.1', changed: '0.6 0.45 0', result: '0.35 0.35 0.4' };
 const RED = '0.75 0.1 0.1', GREEN = '0.1 0.5 0.2', MUTED = '0.4 0.4 0.45';
@@ -119,7 +120,7 @@ export async function buildRevImpactPdf(imp, meta = {}) {
     D.heading(tOut('Metraj ve keşif farkı'), 2);
     const cur = B.currency || '';
     D.table([{ t: tOut('Kalem'), w: 62 }, { t: tOut('Birim'), w: 12 }, { t: tOut('Eski'), w: 20, align: 'right' }, { t: tOut('Yeni'), w: 20, align: 'right' }, { t: tOut('Δ'), w: 20, align: 'right' }, { t: tOut('Δ tutar ({cur})', { cur }), w: 26, align: 'right' }, { t: tOut('Durum'), w: 16 }],
-      B.rows.slice(0, max).map((r) => ({ cells: [`${r.cat} / ${r.item}`, r.unit, fmtNum(r.qOld, 3), fmtNum(r.qNew, 3), signed(r.dQty, 3), r.dAmt == null ? '—' : signed(r.dAmt), ST[r.status] || r.status], colors: [null, null, null, null, null, null, RGB[r.status] || null] })), { pt: 7.5 });
+      B.rows.slice(0, max).map((r) => ({ cells: [`${srcOut(r.cat)} / ${srcOut(r.item)}`, unitLabelOut(r.unit), fmtNum(r.qOld, 3), fmtNum(r.qNew, 3), signed(r.dQty, 3), r.dAmt == null ? '—' : signed(r.dAmt), ST[r.status] || r.status], colors: [null, null, null, null, null, null, RGB[r.status] || null] })), { pt: 7.5 });
     if (B.rows.length > max) D.para(tOut('… {n} satır daha (tam liste CSV raporunda).', { n: B.rows.length - max }), 8);
   }
 
