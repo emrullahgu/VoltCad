@@ -206,18 +206,21 @@ const elementGroup = (e) => (e._dtClass ? null : ELEMENT_GROUP[effectiveBlockNam
 const pinSet = (e) => new Set(String(getTag(e, 'BN') ?? '').split(/[-–/,;\s]+/).map((x) => x.trim().toUpperCase()).filter(Boolean));
 /** KONTAKLAR'dan kutup sayısı ("4P" → 4, "3P+N" → 4); yazılmamışsa null */
 const poleCount = (e) => { const m = /(\d+)\s*[PG](\s*\+\s*N(?![A-Z]))?/.exec(upCode(String(getTag(e, 'KONTAKLAR') ?? ''))); return m ? +m[1] + (m[2] ? 1 : 0) : null; };
-/** Birlikte çizilmiş mi: SEMAURET'in aynı devresi (_sg) ya da aynı sayfada bitişik (≤ 1,5 sembol boyu; ayrı iki cihaz 2 boy arayla çizilir) */
+/**
+ * Birlikte çizilmiş mi: aynı sayfada bitişik (≤ 1,5 sembol boyu; ayrı iki cihaz 2 boy arayla çizilir). SEMAURET'in ayrı devreleri
+ * (_sg) hiç birleşmez; aynı devrede olmak da yetmez: 4P kesici ile ayrı 4P KAK'a aynı DT verilirse çakışma gizli kalırdı.
+ */
 function drawnTogether(a, b) {
   if (a.doc !== b.doc) return false;
   const ka = a.e._sg, kb = b.e._sg;
-  if (ka && kb && String(ka).includes(':') && String(kb).includes(':')) return ka === kb;
+  if (ka && kb && ka !== kb && String(ka).includes(':') && String(kb).includes(':')) return false;
   const pa = a.e.insertionPoint, pb = b.e.insertionPoint, size = Math.max(Math.abs(a.e.xScale ?? 1), Math.abs(b.e.xScale ?? 1));
   return !!pa && !!pb && Math.hypot(pa.x - pb.x, pa.y - pb.y) <= 1.5 * size;
 }
 /**
  * İki sembol aynı cihazın ayrı öğeleri mi: uçları (BN) ayrık. Uç adı yazılmamışsa etiket eşitliği yetmez — yanlışlıkla aynı DT
  * verilmiş iki cihaz birleşip çakışma bulgusundan ve malzeme listesinden düşerdi: farklı buton sembolleri (NO + NC) birleşir;
- * RCBO açtırıcıları ile buton + lamba yalnız birlikte çizilmişse ve kutup sayısı / katalog kaydı çelişmiyorsa birleşir.
+ * RCBO açtırıcıları ile buton + lamba yalnız bitişik çizilmişse ve kutup sayısı / katalog kaydı çelişmiyorsa birleşir.
  */
 export function sameDevice(a, b) {
   const g = elementGroup(a.e);

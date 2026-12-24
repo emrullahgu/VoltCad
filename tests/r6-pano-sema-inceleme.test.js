@@ -227,4 +227,9 @@ test('yanlışlıkla aynı DT verilen iki ayrı cihaz (uç adı yok) birleşmez:
   const e = structuredClone(it.e); e.attribs.find((a) => a.tag === 'DT').text = f1.e.attribs.find((a) => a.tag === 'DT').text;
   pd.commit('DT', [{ id: it.id ?? it.e.id ?? [...pd.items].find(([, x]) => x === it)[0], before: structuredClone(it.e), after: e }]);
   assert.equal(checkDevices(collectDevices(doc, doc.vcRefdes)).duplicates.length, 1, 'üretilen devrede KAK\'a MCB etiketi verilirse bildirilir');
+  // kutup sayıları eşitken de: aynı devrede olmak iki ayrı cihazı birleştirmez
+  const poles = structuredClone(f1.e), pid = [...pd.items].find(([, x]) => x.e.name === 'VC_KORUMA_TETIK')[0];
+  const before = structuredClone(poles); poles.attribs.find((a) => a.tag === 'KONTAKLAR').text = '4P';
+  pd.commit('KUTUP', [{ id: pid, before, after: poles }]);
+  assert.equal(checkDevices(collectDevices(doc, doc.vcRefdes)).duplicates.length, 1, 'aynı devrede 4P kesici + 4P KAK');
 });
