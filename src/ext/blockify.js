@@ -7,7 +7,7 @@
 //   BLOKLASTIRKAPAT, BLOCKIFYCLOSE          önizlemeyi kapat
 // Önizleme: eşleşmeler yeşil, dönüştürülebilir şüpheliler turuncu, kısmi eşleşmeler kırmızı çerçeve (çizim üstünde kaplama);
 // liste ve ayarlar "Bloklaştır" sekmesinde. Ayarlar .vcad'de belge verisi olarak saklanır (registerNativeHook 'blockify').
-import { registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerNativeHook, getHost } from '../ext-api.js';
+import { registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerNativeHook, getHost, onActiveDoc } from '../ext-api.js';
 import {
   DEFAULTS, buildTemplate, buildIndex, blockify, libraryBlocks, identifyTemplate, planConversion, blockFromTemplate,
   templateSummary, REASON_LABEL, assignTexts, withAttdefs,
@@ -373,7 +373,7 @@ function init() {
   if (!H || !H.renderer || !H.modelDoc) { if (++tries < 400) setTimeout(init, 25); return; }
   const prev = H.renderer.overlay;
   H.renderer.overlay = (ctx, r) => { prev?.(ctx, r); try { drawOverlay(ctx, r); } catch { /* yok say */ } };
-  H.modelDoc.on((k) => {
+  onActiveDoc((k) => {
     if (k === 'load') { S.result = null; S.template = null; S.opts = { ...DEFAULTS }; }
     if (k === 'change' && S.result) { // nesneler değiştiyse önizlemedeki geçersiz eşleşmeler düşer
       const doc = S.doc;
@@ -382,6 +382,6 @@ function init() {
       S.result.suspicious = S.result.suspicious.filter(ok);
       if (panelEl && panelEl.isConnected && !panelEl.classList.contains('hidden')) renderPanel(panelEl);
     }
-  });
+  }, H);
 }
 if (typeof window !== 'undefined' && typeof document !== 'undefined') setTimeout(init, 0);

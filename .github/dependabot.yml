@@ -1,0 +1,17 @@
+# Ü7 O-6: bağımlılık ve GitHub Actions güncellemeleri (SHA ile sabitlenmiş action'lar dahil) haftalık PR olarak gelir.
+# Yeni bağımlılık lisansı GPL-3.0 ile uyumlu olmalı (AGPL ve GPL-2.0-only yok); NOTICE güncellenir.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    versioning-strategy: increase

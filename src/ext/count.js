@@ -6,7 +6,8 @@
 //   COUNTBOUNDARY, SAYSINIR  kapalı nesne (polyline, daire, tarama…) sınırı kapsamı → palet
 //   COUNTTABLE, SAYTABLO  paletteki ayarlarla çizime canlı sayım tablosu (çizim değişince kendiliğinden güncellenir)
 //   COUNTUPDATE, SAYGUNCELLE  tüm sayım tablolarını zorla yeniden kur · COUNTCLOSE, SAYKAPAT  vurguyu kaldır
-import { registerCommand, registerTool, registerAction, registerMenuItem, registerTab, registerLoadHook, getHost } from '../ext-api.js';
+import { registerCommand, registerTool, registerAction, registerMenuItem, registerTab, registerLoadHook, getHost, onActiveDoc } from '../ext-api.js';
+import { effectiveBlockName } from '../dxf/effname.js';
 import { countBlocks, countCsv, createCountTable, refreshCountTables, restoreCountTables, blockLabel, scopeText, fmtCount, normalizeOptions } from '../count.js';
 import { voltcadXdata } from '../dxfcompat.js';
 import { newId } from '../editor.js';
@@ -314,15 +315,15 @@ function countPickTool(ed) {
     onPoint(p) {
       const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it?.e?.type === 'INSERT' && !ed.doc.blocks.get(it.e.name)?._countTable);
       if (id == null) { ed.app.message?.(t('Blok (INSERT) bulunamadı — bir bloğa tıklayın'), true); return; }
-      const e = ed.doc.items.get(id).e;
-      const opts = { ...currentOptions(ed.doc), names: [e.name], duplicates: false, exploded: false };
+      const bn = effectiveBlockName(ed.doc, ed.doc.items.get(id).e.name); // Ü2.10a: dinamik blok örneği
+      const opts = { ...currentOptions(ed.doc), names: [bn], duplicates: false, exploded: false };
       const r = countBlocks(ed.doc, opts);
       const pts = r.rows.flatMap((x) => x.pts), ids = [...new Set(r.rows.flatMap((x) => x.ids))];
-      picked.push(e.name);
-      S.filter = blockLabel(e.name);
+      picked.push(bn);
+      S.filter = blockLabel(bn);
       setMarks(ed.doc, pts, 'hl');
       ed.sel.clear(); for (const x of ids) ed.sel.add(x); ed.selectionChanged();
-      ed.app.message?.(t('{name}: {n} adet ({scope}{nested}) — başka bloğa tıklayın, Enter: liste', { name: blockLabel(e.name), n: fmtCount(r.total), scope: scopeText(r.options), nested: r.nested ? t(', {n} iç içe', { n: fmtCount(r.nested) }) : '' }));
+      ed.app.message?.(t('{name}: {n} adet ({scope}{nested}) — başka bloğa tıklayın, Enter: liste', { name: blockLabel(bn), n: fmtCount(r.total), scope: scopeText(r.options), nested: r.nested ? t(', {n} iç içe', { n: fmtCount(r.nested) }) : '' }));
     },
     onValue(s) {
       const v = up(s);
@@ -433,10 +434,10 @@ function init() {
   if (!H || !H.renderer || !H.modelDoc) { if (++tries < 400) setTimeout(init, 25); return; }
   const prev = H.renderer.overlay;
   H.renderer.overlay = (ctx, r) => { prev?.(ctx, r); try { drawOverlay(ctx, r); } catch { /* yok say */ } };
-  H.modelDoc.on((k) => {
+  onActiveDoc((k) => {
     if (k === 'load') { S.marks = null; S.hl = null; S.ids = null; if (S.scope === 'ids') S.scope = 'all'; pendingLoadRefresh = false; }
     if (k === 'change' || k === 'load') schedule();
-  });
+  }, H);
   if (pendingLoadRefresh) schedule();
 }
 if (typeof window !== 'undefined' && typeof document !== 'undefined') setTimeout(init, 0);

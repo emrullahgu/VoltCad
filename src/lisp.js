@@ -3,6 +3,8 @@
 import { cleanMText } from './geometry.js';
 import { SYSVARS, sysvarToLisp } from './sysvars.js';
 import { t } from './i18n.js';
+import { lastId } from './selectobj.js'; // Ü3.2
+import { polySelect } from './selectgeom.js'; // Ü3.2: ssget F / WP / CP
 
 export class Sym { constructor(name) { this.name = name; } toString() { return this.name; } }
 const SYMS = new Map();
@@ -53,6 +55,8 @@ export function show(x, princ = false) {
 }
 
 // ---------------- Okuyucu ----------------
+/** Okuyucunun izin verdiği en derin parantez iç içeliği (yığın taşmasına karşı) */
+export const READ_MAX_DEPTH = 1000;
 export function read(src) {
   const toks = [];
   const re = /\s*(?:(;\|[\s\S]*?\|;)|(;[^\r\n]*)|("(?:\\.|[^"\\])*")|([()'])|([^\s()';"]+))/y;
@@ -64,7 +68,7 @@ export function read(src) {
     else if (m[5]) toks.push(m[5]);
     if (!m[0].length) break;
   }
-  let i = 0;
+  let i = 0, depth = 0;
   const atom = (t) => {
     if (typeof t === 'object') return t.s;
     if (/^[-+]?\d+$/.test(t)) return BigInt(t);
@@ -76,16 +80,21 @@ export function read(src) {
     if (i >= toks.length) throw new LispError(t('ifade eksik: kapanmamış parantez'));
     const tk = toks[i++];
     if (tk === '(') {
+      // Ü7 fuzz: derin iç içelik (ör. 100 000 '(') okuyucuda yığın taşması (RangeError) veriyordu; gerçek kodda derinlik < 100
+      if (++depth > READ_MAX_DEPTH) throw new LispError(t('ifade çok derin iç içe (en çok {n} düzey)', { n: READ_MAX_DEPTH }));
       const out = [];
       while (true) {
         if (i >= toks.length) throw new LispError(t('hatalı liste: ")" eksik'));
-        if (toks[i] === ')') { i++; return L(out); }
-        if (toks[i] === '.' && out.length) { i++; const cdr = form(); if (toks[i++] !== ')') throw new LispError(t('hatalı noktalı çift')); return cdr == null ? out : Array.isArray(cdr) ? [...out, ...cdr] : out.length === 1 ? new Cons(out[0], cdr) : (() => { throw new LispError(t('noktalı liste desteklenmez')); })(); }
+        if (toks[i] === ')') { i++; depth--; return L(out); }
+        if (toks[i] === '.' && out.length) { i++; const cdr = form(); if (toks[i++] !== ')') throw new LispError(t('hatalı noktalı çift')); depth--; return cdr == null ? out : Array.isArray(cdr) ? [...out, ...cdr] : out.length === 1 ? new Cons(out[0], cdr) : (() => { throw new LispError(t('noktalı liste desteklenmez')); })(); }
         out.push(form());
       }
     }
     if (tk === ')') throw new LispError(t('fazla ")"'));
-    if (tk === "'") return [QUOTE, form()];
+    if (tk === "'") { // Ü7: ''''… zinciri de derinlik sayılır (yığın taşması)
+      if (++depth > READ_MAX_DEPTH) throw new LispError(t('ifade çok derin iç içe (en çok {n} düzey)', { n: READ_MAX_DEPTH }));
+      const q = [QUOTE, form()]; depth--; return q;
+    }
     return atom(tk);
   };
   const out = [];
@@ -517,7 +526,8 @@ function installEntityFns(ip) {
     let ids;
     if (mode === 'X' || mode === 'A') ids = [...doc().order];
     else if (mode === 'I') ids = [...ed.sel];
-    else if (mode === 'L') ids = doc().order.length ? [doc().order.at(-1)] : [];
+    else if (mode === 'L') { const l = lastId(doc(), { locked: true }); ids = l == null ? [] : [l]; }
+    else if ((mode === 'F' || mode === 'WP' || mode === 'CP') && Array.isArray(rest[0])) ids = polySelect(doc(), asList(rest[0]).map(pt), { F: 'fence', WP: 'window', CP: 'crossing' }[mode]);
     else if (mode === 'P') ids = [...(host.prevSelection || [])];
     else if (mode === 'W' || mode === 'C') { const p = pt(rest[0]), q = pt(rest[1]); ids = ed.boxSelect([Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])], mode === 'C'); }
     else if (mode == null && rest.length && Array.isArray(rest[0]) && isNum(rest[0][0])) { const p = pt(rest[0]); const id = ed.hitTest(p[0], p[1], ed.tol(8)); ids = id == null ? [] : [id]; }

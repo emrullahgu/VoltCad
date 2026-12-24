@@ -1,0 +1,31 @@
+{
+  "Seçimden çıkarılacak nesneleri seçin": "Wybierz obiekty do usunięcia z wyboru",
+  "{n} bulundu, {rem} çıkarıldı, toplam {total}": "znaleziono {n}, usunięto {rem}, razem {total}",
+  "{n} bulundu, {groups} grup, toplam {total}": "znaleziono {n}, grupy: {groups}, razem {total}",
+  "{n} bulundu ({dup} yinelenen), toplam {total}": "znaleziono {n} (powtórzone: {dup}), razem {total}",
+  "{n} bulundu": "znaleziono {n}",
+  "{n} bulundu, toplam {total}": "znaleziono {n}, razem {total}",
+  "Grup adını girin": "Wprowadź nazwę grupy",
+  "İlk çokgen noktasını belirtin": "Określ pierwszy punkt wieloboku",
+  "Çizginin bitiş noktasını belirtin": "Określ punkt końcowy linii",
+  "Grup adı gerekli.": "Nazwa grupy jest wymagana.",
+  "Geçersiz nokta: çokgen kenarları kesişemez.": "Nieprawidłowy punkt: boki wieloboku nie mogą się przecinać.",
+  "{n} nokta seçildi, {found} nesne bulundu": "wybrano punkty: {n}, znaleziono obiekty: {found}",
+  "*Geçersiz seçim* Bir nokta ya da şunlardan biri gerekli: {list}": "*Nieprawidłowy wybór* Wymagany jest punkt lub jedna z opcji: {list}",
+  "Grup bulunamadı: {name}": "Nie znaleziono grupy: {name}",
+  "Çizimde seçilebilecek nesne yok.": "Na rysunku nie ma obiektów, które można wybrać.",
+  "Önceki seçim kümesi yok.": "Brak poprzedniego zbioru wskazań.",
+  "Geri alınacak seçim yok.": "Brak wyboru do cofnięcia.",
+  "Alt nesne (yüz, kenar, köşe) seçimi henüz yok; nesneler bütün olarak seçilir.": "Wybór podobiektów (ściana, krawędź, wierzchołek) nie jest jeszcze dostępny; wybierane są całe obiekty.",
+  "Pencere kementi — türü değiştirmek için Boşluk’a basın": "Lasso okno — naciśnij Spację, aby zmienić typ",
+  "Kesişen kement — türü değiştirmek için Boşluk’a basın": "Lasso przecinające — naciśnij Spację, aby zmienić typ",
+  "Çit kementi — türü değiştirmek için Boşluk’a basın": "Lasso płot — naciśnij Spację, aby zmienić typ",
+  "UZAT-TAŞI": "ROZCIĄGNIJ",
+  "Esnetilecek nesneleri kesişen pencere (sağdan sola) ya da kesişen çokgenle seçin.": "Wybierz obiekty do rozciągnięcia oknem przecinającym (od prawej do lewej) lub wielobokiem przecinającym.",
+  "{n} kesişen pencere": {
+    "one": "{n} okno przecinające",
+    "few": "{n} okna przecinające",
+    "many": "{n} okien przecinających",
+    "other": "{n} okna przecinającego"
+  }
+}

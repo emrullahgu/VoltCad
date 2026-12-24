@@ -1864,7 +1864,7 @@
   "Harmonik ağ CSV: {message}": "شبكة التوافقيات CSV: {message}",
   "Ağ harmonik akışı, frekans taraması, filtre — HARMONIKAG": "سريان الأحمال التوافقي للشبكة، المسح الترددي، المرشح — HARMONIKAG",
   "Ağ harmonik akışı sonuçları (CSV)…": "نتائج سريان الأحمال التوافقي للشبكة (CSV)…",
-  "Harmonik ağ": "شبكة التوافقيات",
+  "Harmonik ağ": "توافقيات الشبكة",
   "Harmonik ağ çalışması hesaplanamadı": "تعذّر حساب دراسة توافقيات الشبكة",
   "Ağ harmonik çalışması hesaplanamadı: {message}": "تعذّر حساب دراسة توافقيات الشبكة: {message}",
   "Ağ harmonik akışı akım enjeksiyonu yöntemiyle her harmonik mertebesi için ayrı çözülür (seyrek karmaşık LU). Yük spektrumları üretici / ölçüm verisi olmalıdır; ideal 6/12 darbeli spektrum teoridir. Sınır profilleri data/regs/harmonic-limits altındadır ve doğrulanmalıdır. Sonuçlar tasarım tahminidir; IEEE 519 uygunluğu PCC'de ölçümle değerlendirilir.": "يُحل سريان الأحمال التوافقي للشبكة بشكل منفصل لكل رتبة توافقية بطريقة حقن التيار (تحليل LU مركّب متناثر). يجب أن تكون أطياف الأحمال بيانات من الشركة المصنعة / القياس؛ وطيف 6/12 نبضة المثالي نظري. ملفات الحدود موجودة في data/regs/harmonic-limits ويجب التحقق منها. النتائج تقديرات تصميمية؛ وتُقيَّم المطابقة لـ IEEE 519 بالقياس عند PCC.",

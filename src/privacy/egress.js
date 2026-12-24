@@ -326,6 +326,20 @@ export function createEgressGate({ consent = createConsentStore(), audit = null,
   }
 
   /**
+   * Rızayı gönderimden önce iste (ör. süreli bir akış başlamadan). Rıza varsa sorulmaz; hiçbir şey gönderilmez ve sonraki
+   * her gönderimde önizleme yine gösterilir. Dönüş: bool
+   */
+  async function requestConsent(target, { scope = '' } = {}) {
+    const tg = resolve(target);
+    const sc = scopeOf(tg, { scope });
+    if (hasConsent(tg, sc)) return true;
+    const ok = ui?.askConsent ? await ui.askConsent(tg, { target: tg, scope: sc, size: null }) : false;
+    if (!ok) { log({ target: tg.id, origin: tg.origins[0] || '', method: '', size: 0, sha256: '', result: 'denied', reason: 'consent' }); return false; }
+    consent.grant(tg.id, sc, now(), tg.origins);
+    return true;
+  }
+
+  /**
    * Rızası olan (ya da rıza gerektirmeyen) hedeflerin kökenleri — Electron webRequest izin listesi.
    * Öğe: desen metni ya da özel ağ hedefleri için {pattern, lan: true}.
    */
@@ -340,7 +354,7 @@ export function createEgressGate({ consent = createConsentStore(), audit = null,
   }
 
   return {
-    register, send, allowPatterns,
+    register, send, requestConsent, allowPatterns,
     unregister(id) { if (targets.delete(id)) fire(); },
     target: (id) => targets.get(id) || null,
     targets: () => [...targets.values()],

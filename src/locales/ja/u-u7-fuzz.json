@@ -1,0 +1,20 @@
+{
+  "ifade çok derin iç içe (en çok {n} düzey)": "式のネストが深すぎます（最大 {n} レベル）",
+  "DWG nesne haritası tutarsız (çakışan nesne kayıtları)": "DWG オブジェクト マップに矛盾があります（オブジェクト レコードの重なり）",
+  "R2004 sıkıştırılmış veri bozuk (boy sınırı aşıldı)": "R2004 の圧縮データが破損しています（サイズ制限を超過）",
+  "R2004 bölüm haritası bozuk": "R2004 のセクション マップが破損しています",
+  "Dosya bozuk olabilir: okuma çok uzun sürdüğü için durduruldu": "ファイルが破損している可能性があります: 読み取りに時間がかかりすぎたため停止しました",
+  "XLSX çok büyük ya da bozuk: sayfa hücre sınırı aşıldı": "XLSX が大きすぎるか破損しています: シートのセル数の制限を超えました",
+  "XML: geçersiz etiket <{tag}>": "XML: 無効なタグ <{tag}>",
+  "Dosya bozuk: {n} nesne okunamadı ve atlandı. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.": {
+    "other": "ファイルが破損しています: {n} 個のオブジェクトを読み取れず、スキップしました。元のファイルを上書きせず、別の名前で保存してください。"
+  },
+  "Dosya eksik okundu": "ファイルの読み取りが不完全です",
+  "Dosya bozuk: {n} nesnenin geometrisi eksik ya da boş okundu. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.": {
+    "other": "ファイルが破損しています: {n} 個のオブジェクトのジオメトリが不完全または空の状態で読み取られました。元のファイルを上書きせず、別の名前で保存してください。"
+  },
+  "Dosya bozuk ya da aşırı karmaşık: {v} elemanın geometrisi kısaltıldı": {
+    "other": "ファイルが破損しているか複雑すぎます: {v} 個の要素のジオメトリを短縮しました"
+  },
+  "desen eşlemesi çok uzun sürdü — belirtim değerlendirilemedi": "パターン照合に時間がかかりすぎました — 仕様を評価できませんでした"
+}

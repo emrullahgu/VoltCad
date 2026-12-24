@@ -255,9 +255,13 @@ function renderChips() {
   const busy = !!(ed && (ed.tool || ed.pendingCommand || ed.lispSelect));
   if (!busy) { chipsBar.hidden = true; chipsBar.replaceChildren(); return; }
   const prompt = document.getElementById('cmdPrompt')?.textContent || '';
-  const { options } = parsePromptOptions(prompt, { defaultWords: [t('varsayılan')] });
   const btn = (label, key, onclick, cls = '') => el('button', { type: 'button', class: 'tp-chip' + cls, onclick, 'aria-label': key ? `${label} (${key})` : label }, key ? el('b', {}, key) : null, label);
-  const kids = options.map((o) => btn(o.label, o.key, () => onChip(o), o.isDefault ? ' tp-default' : ''));
+  // Ü1.2: yapılandırılmış istemde seçenekler istemin kendisinden (metin ayrıştırmadan); evrensel anahtar sözcük gönderilir
+  const structured = typeof ed.promptOptions === 'function' ? ed.promptOptions() : [];
+  const options = structured.length ? structured : parsePromptOptions(prompt, { defaultWords: [t('varsayılan')] }).options;
+  const kids = structured.length
+    ? structured.map((o) => btn(o.label, o.short, () => ed.chooseKeyword(o.submit), o.isDefault ? ' tp-default' : ''))
+    : options.map((o) => btn(o.label, o.key, () => onChip(o), o.isDefault ? ' tp-default' : ''));
   if (kids.length) kids[options.findIndex((o) => o.isDefault)]?.setAttribute('aria-describedby', chipsBar.id + '-def');
   kids.push(btn(t('Bitir'), '↵', () => { ed.enter(); }));
   kids.push(btn(t('İptal'), 'Esc', () => { ed.cancel(); }));

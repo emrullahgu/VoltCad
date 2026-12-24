@@ -12,7 +12,7 @@ türünde, ELLIPSE ve SPLINE önceki gibi uydurma SPLINE olarak ötelenir.
 | Mesafe | sayı (`2,5` ya da `2.5`) | Öteleme mesafesi; bir sonraki komutta varsayılan olur. |
 | Mesafe | iki nokta | İki tıklama arasındaki uzaklık mesafe olur (ikinci noktada sayı yazmak da mesafedir). |
 | Mesafe | Enter | Varsayılan (`<…>` içinde yazan) mesafe ya da Noktadan geçen. |
-| Mesafe | `T` (ya da `N`) **Noktadan geçen** (Through) | Her ötelemenin mesafesi tıklanan geçiş noktasından ölçülür: LINE için sonsuz doğruya dik uzaklık (AutoCAD gibi), ARC/CIRCLE için merkeze göre radyal fark, polyline/elips/spline için en kısa uzaklık. Sonraki komutta varsayılan "Noktadan geçen" olur (AutoCAD OFFSETDIST = −1). |
+| Mesafe | `T` (ya da `N`) **Noktadan geçen** (Through) | Her ötelemenin mesafesi tıklanan geçiş noktasından ölçülür: LINE için sonsuz doğruya dik uzaklık (AutoCAD gibi), ARC/CIRCLE için merkeze göre radyal fark, polyline/elips/spline için en kısa uzaklık. Sonraki komutta varsayılan "Noktadan geçen" olur (OFFSETDIST = −1; oturumun ilk varsayılanı da budur). |
 | Mesafe | `E` (ya da `S`) **Sil** (Erase) | "Öteledikten sonra kaynak silinsin mi?" — `E`/`Y` Evet, `H`/`N` Hayır (AutoCAD OFFSETERASE). Kaynak, ötelemeyle aynı geri alma adımında silinir. |
 | Mesafe | `L` (ya da `K`) **Katman** (Layer) | `G`/`C` **Geçerli**: sonuç geçerli katmana konur (renk, çizgi tipi gibi diğer özellikler kaynaktan gelir); `K`/`S` **Kaynak** (varsayılan): kaynağın katmanı. |
 | Nesne | tıklama | Ötelenecek nesne (kilitli/kapalı katmandakiler seçilemez). |
@@ -22,8 +22,8 @@ türünde, ELLIPSE ve SPLINE önceki gibi uydurma SPLINE olarak ötelenir.
 | Taraf | `M` (ya da `Ç`) **Çoklu** (Multiple) | Aynı nesneden art arda öteleme: her yeni öteleme bir önceki sonuçtan yapılır (birden çok parça çıktıysa tıklanan noktaya en yakın parçadan). Noktadan geçen modunda her geçiş noktası ilk seçilen nesneye göre ölçülür. Enter: sonraki nesne. |
 | Taraf | `E`/`B` Bitir, Enter | Komuttan çıkar (Çoklu modda Enter sonraki nesneye geçer). |
 
-İstem satırının başında geçerli ayarlar gösterilir: `[Sil: Hayır | Katman: Kaynak | OFFSETGAPTYPE=0]`.
-Ayarlar oturum boyunca korunur.
+İstem satırının başında geçerli ayarlar gösterilir: `(Sil=Hayır, Katman=Kaynak, OFFSETGAPTYPE=0)`.
+Ayarlar oturum boyunca, OFFSETGAPTYPE uygulama kapansa da korunur.
 
 ### OFFSETGAPTYPE
 

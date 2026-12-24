@@ -6,8 +6,10 @@
 //   P = ip + R(rot) · ( (c·columnSpacing, r·rowSpacing) + S · (b − bp) )      S = diag(xScale, yScale)
 // "Dizi açısı" satır/sütun eksenlerini döndürür; öğeler kendi yönünü korur (VoltCAD kabulü; tüm diziyi döndürmek
 // için ROTATE). Bu yüzden blok içeriği −açı kadar ters döndürülerek saklanır: ilişkili ve ilişkisiz sonuç aynı geometriyi verir.
-import { mul, translate, rotate, apply, splinePts, tess, primsBBox, I } from './geometry.js';
+import { tameAngle } from './angle.js'; // Ü7
+import { mul, translate, rotate, apply, splinePts, tess, newTessPass, primsBBox, I } from './geometry.js';
 import { transformEntity, normalizeOcs } from './document.js';
+import { freshIdentity } from './dxfident.js';
 import { estimateBytes } from './undomem.js';
 import { t, fmtNum } from './i18n.js';
 
@@ -102,8 +104,8 @@ export function commonLayer(ents) {
 
 /** Nesnelerin sınır kutusu [x0,y0,x1,y1] (blok eklemeleri dahil) */
 export function entsBBox(ents, blocks = new Map()) {
-  const prims = [];
-  for (const e of ents) { try { tess(e, { m: I, layer: null, color: null, blocks, depth: 0 }, prims); } catch { /* çizilemeyen nesne */ } }
+  const prims = [], pass = newTessPass();
+  for (const e of ents) { try { tess(e, { m: I, layer: null, color: null, blocks, depth: 0, pass }, prims); } catch { /* çizilemeyen nesne */ } }
   return primsBBox(prims);
 }
 
@@ -191,7 +193,7 @@ export function pathModel(e0) {
   switch (e.type) {
     case 'LINE': return finishPath([lineSeg(e.startPoint.x, e.startPoint.y, e.endPoint.x, e.endPoint.y)].filter(Boolean), false);
     case 'ARC': {
-      let sw = e.endAngle - e.startAngle; while (sw <= 1e-12) sw += TAU; if (sw > TAU) sw = TAU;
+      let sw = tameAngle(e.endAngle - e.startAngle); while (sw <= 1e-12) sw += TAU; if (sw > TAU) sw = TAU;
       return finishPath([arcSeg(e.center.x, e.center.y, e.radius, e.startAngle, sw)].filter(Boolean), false);
     }
     case 'CIRCLE': return finishPath([arcSeg(e.center.x, e.center.y, e.radius, 0, TAU)].filter(Boolean), true);
@@ -207,7 +209,7 @@ export function pathModel(e0) {
       // geometry.js ellipsePts ile aynı parametrizasyon: P(t) = c + M·cos t + N·sin t, N = oran·(−My, Mx)
       const ccw = !(e.extrusionDirection && e.extrusionDirection.z < -0.5);
       const t0 = e.startAngle ?? 0, t1 = e.endAngle ?? TAU;
-      let sw = ccw ? t1 - t0 : t0 - t1; while (sw <= 1e-9) sw += TAU; if (sw > TAU + 1e-9) sw = TAU;
+      let sw = tameAngle(ccw ? t1 - t0 : t0 - t1); while (sw <= 1e-9) sw += TAU; if (sw > TAU + 1e-9) sw = TAU;
       const full = Math.abs(sw - TAU) < 1e-9;
       const mx = e.majorAxisEndPoint.x, my = e.majorAxisEndPoint.y, nx = -my * e.axisRatio, ny = mx * e.axisRatio;
       const n = Math.max(32, Math.ceil((sw / TAU) * 1440));
@@ -352,7 +354,7 @@ export function createRectArray(doc, ids, p, { assoc = false, base = null, layer
   }
   if (!assoc) {
     const ents = rectArrayCopies(src, p);
-    const changes = ents.map((e) => ({ id: newId(), before: null, after: e }));
+    const changes = ents.map((e) => ({ id: newId(), before: null, after: freshIdentity(doc, e) })); // KOPYALA gibi: öznitelikler de yeni kimlik alır
     doc.commit(t('Dikdörtgen dizi {rows}×{cols}', { rows: p.rows, cols: p.cols }), changes);
     return { ids: changes.map((c) => c.id) };
   }
@@ -409,7 +411,7 @@ export function editRectArray(doc, id, p, { docs = [doc] } = {}) {
  * Yol dizisi: ayrı kopyalar (tek geri al adımı). İlk öğenin matrisi birim değilse kaynaklar o konuma dönüştürülür
  * (kaynak nesneler dizinin ilk öğesi olur). Dönüş: {ids (yeni), moved}
  */
-export function createPathArray(doc, ids, layout, { newId = defaultId } = {}) {
+export function createPathArray(doc, ids, layout, { newId = defaultId, label = null } = {}) {
   const src = ids.map((id) => [id, doc.items.get(id)?.e]).filter(([, e]) => e);
   if (!src.length || !layout?.items?.length) return { error: t('Dizilecek nesne yok') };
   if (layout.items.length * src.length > MAX_ARRAY_ENTITIES) return { error: t('Çok büyük dizi: {items} öğe × {n} nesne > {max}', { items: layout.items.length, n: src.length, max: fmtNum(MAX_ARRAY_ENTITIES, 0, { group: true }) }) };
@@ -418,8 +420,8 @@ export function createPathArray(doc, ids, layout, { newId = defaultId } = {}) {
   if (moved) for (const [id, e] of src) { const a = clone(e); transformEntity(a, m0); changes.push({ id, before: clone(e), after: a }); }
   const newIds = [];
   for (let k = 1; k < layout.items.length; k++) {
-    for (const [, e] of src) { const x = clone(e); delete x.handle; transformEntity(x, layout.items[k].m); const nid = newId(); newIds.push(nid); changes.push({ id: nid, before: null, after: x }); }
+    for (const [, e] of src) { const x = clone(e); transformEntity(x, layout.items[k].m); freshIdentity(doc, x); const nid = newId(); newIds.push(nid); changes.push({ id: nid, before: null, after: x }); }
   }
-  doc.commit(t('Yol dizisi ({n} öğe)', { n: layout.items.length }), changes);
+  doc.commit(label || t('Yol dizisi ({n} öğe)', { n: layout.items.length }), changes);
   return { ids: newIds, moved };
 }

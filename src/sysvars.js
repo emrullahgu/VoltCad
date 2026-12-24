@@ -16,6 +16,7 @@
 // Değişiklik olayları uygulamada işlem günlüğüne (journal) yazılır (src/ext/actrec.js).
 import { DOC_VARS, wcmatch } from './ops.js';
 import { t, tn, numLocale } from './i18n.js';
+import { parseAddAng, formatAddAng } from './tracking.js';
 
 export const SYSVAR_SCOPES = ['session', 'drawing', 'registry'];
 export const SYSVAR_TYPES = ['int', 'real', 'string', 'point'];
@@ -210,7 +211,15 @@ export class SysvarTable {
   }
 
   // ---------------- kullanıcı kapsamı (tarayıcı deposu) ----------------
-  attachStorage(storage) { this.storage = storage || null; this.saved = null; }
+  attachStorage(storage) {
+    this.storage = storage || null; this.saved = null;
+    // depo sonradan bağlanınca önceden tanımlanmış (yerleşik) kullanıcı kapsamlı değişkenlerin kayıtlı değerleri geri yüklenir
+    if (!this.loadSaved()) return;
+    for (const e of Object.values(this.entries)) {
+      if (e.scope !== 'registry' || e.get || e.readOnly || !Object.prototype.hasOwnProperty.call(this.saved, e.name)) continue;
+      try { e.value = this.normalizeEntry(e, this.saved[e.name]); } catch { /* bozuk kayıt: varsayılan */ }
+    }
+  }
   loadSaved() {
     if (this.saved) return true;
     if (!this.storage) return false;
@@ -232,6 +241,8 @@ export const SYSVARS = new SysvarTable();
 // Eski lisp.js tablosu (CLAYER … LASTPOINT) buraya taşındı; davranış aynıdır, değerler bağlamdan okunur.
 const hdr = (c) => { const d = docOf(c); return d ? (d.header = d.header || {}) : null; };
 const request = (c) => { try { c?.app?.renderer?.request?.(); } catch { /* yok say */ } };
+/** Çizim yardımcısı değişti: durum düğmeleri ve tercihler (main.js app.onDraftingChange) */
+const drafting = (c) => { try { c?.app?.onDraftingChange?.(); } catch { /* yok say */ } };
 const dateNum = (t = new Date()) => +`${t.getFullYear()}${String(t.getMonth() + 1).padStart(2, '0')}${String(t.getDate()).padStart(2, '0')}.${String(t.getHours()).padStart(2, '0')}${String(t.getMinutes()).padStart(2, '0')}${String(t.getSeconds()).padStart(2, '0')}`;
 
 /** Belge değişkeni (ops.js DOC_VARS) köprüsü: aynı doğrulama */
@@ -281,8 +292,102 @@ export const BUILTIN_SYSVARS = {
   ORTHOMODE: {
     type: 'int', scope: 'drawing', desc: t('Dik çizim kipi (0 kapalı, 1 açık)'), values: [0, 1],
     get: (c) => (c.editor ? (c.editor.ortho ? 1 : 0) : undefined),
-    set: (v, c) => { if (c.editor) c.editor.ortho = v !== 0; },
+    set: (v, c) => { if (c.editor) { c.editor.ortho = v !== 0; if (v) c.editor.polar = false; } drafting(c); }, // Ortho açılınca Polar kapanır (AutoCAD)
     normalize: (v) => (toNumber(v) ? 1 : 0),
+  },
+  // ---- Ü1.6: komut satırı ve çizim yardımcısı değişkenleri (değerler düzenleyicide; tercihlere main.js yazar)
+  POLARANG: {
+    type: 'real', scope: 'registry', desc: t('Polar izleme artım açısı (derece)'), default: 90,
+    get: (c) => (c.editor ? c.editor.polarInc || 90 : undefined),
+    set: (v, c) => { if (c.editor) c.editor.polarInc = v; drafting(c); },
+    normalize: (v) => { const n = toNumber(v); if (!(n > 0 && n <= 180)) throw new Error(t('POLARANG 0 ile 180 derece arasında olmalı')); return n; },
+  },
+  AUTOSNAP: {
+    type: 'int', scope: 'registry', desc: t('AutoSnap ve izleme (8: polar izleme, 16: nesne izleme; 1+2+4+32 işaret/ipucu/mıknatıs)'), default: 63,
+    get: (c) => (c.editor ? ((c.editor.autosnapBits ?? 39) & 39) | (c.editor.polar ? 8 : 0) | (c.editor.otrack ? 16 : 0) : undefined), // Ü1.7: 1/2/4/32 düzenleyicide
+    set: (v, c) => { const ed = c.editor; if (!ed) return; ed.autosnapBits = v & 39; ed.polar = !!(v & 8); if (ed.polar) ed.ortho = false; ed.otrack = !!(v & 16); drafting(c); request(c); },
+    normalize: (v) => { const n = toNumber(v); if (!(Number.isInteger(n) && n >= 0 && n <= 63)) throw new Error(t('AUTOSNAP 0–63 arası tam sayı olmalı')); return n; },
+  },
+  // ---- Ü1.7: AutoSnap açıklığı (DSETTINGS › Nesne yakalama / Seçenekler › Çizim)
+  APERTURE: {
+    type: 'int', scope: 'registry', desc: t('Nesne yakalama açıklığı (piksel, 1–50)'), default: 10, min: 1, max: 50,
+    get: (c) => (c.editor ? c.editor.aperture ?? 10 : undefined),
+    set: (v, c) => { if (c.editor) c.editor.aperture = v; drafting(c); request(c); },
+  },
+  APBOX: {
+    type: 'int', scope: 'registry', desc: t('AutoSnap açıklık kutusunu göster (0 kapalı, 1 açık)'), default: 0, values: [0, 1],
+    get: (c) => (c.editor ? (c.editor.apbox ? 1 : 0) : undefined),
+    set: (v, c) => { if (c.editor) c.editor.apbox = !!v; drafting(c); request(c); },
+    normalize: (v) => (toNumber(v) ? 1 : 0),
+  },
+  // Ü1.5: DYNMODE bitleri 1 işaretçi girişi, 2 boyut girişi (3 ikisi); eksi değer F12 ile geçici kapalı (AutoCAD).
+  // Bitler editor.dynBits'te, açık/kapalı editor.dyn'de (F12 düğmesi). 0 her şeyi kapatır; F12 yeniden 3 ile açar.
+  DYNMODE: {
+    type: 'int', scope: 'registry', desc: t('Dinamik giriş (DYN): 0 kapalı, 1 işaretçi girişi, 2 boyut girişi, 3 ikisi; eksi değer geçici kapalı (F12)'), default: 3,
+    get: (c) => { const ed = c.editor; if (!ed) return undefined; const b = ed.dynBits ?? 3; return ed.dyn ? b || 3 : b ? -b : 0; },
+    set: (v, c) => { const ed = c.editor; if (ed) { ed.dynBits = Math.abs(v); ed.dyn = v > 0; } drafting(c); request(c); },
+    normalize: (v) => { const n = toNumber(v); if (!(Number.isInteger(n) && n >= -3 && n <= 3)) throw new Error(t('DYNMODE -3…3 arası tam sayı olmalı')); return n; },
+  },
+  DYNPROMPT: { type: 'int', scope: 'registry', init: 1, values: [0, 1], desc: t('Dinamik girişte istem ve seçenekler imleç yanında (0 kapalı, 1 açık)') },
+  DYNPICOORDS: { type: 'int', scope: 'registry', init: 0, values: [0, 1], desc: t('İşaretçi girişinde ikinci nokta: 0 göreli (@ varsayılır), 1 mutlak') },
+  DYNPIFORMAT: { type: 'int', scope: 'registry', init: 0, values: [0, 1], desc: t('İşaretçi girişi biçimi (boyut girişi kapalıyken ikinci nokta): 0 kutupsal, 1 kartezyen') },
+  DYNDIGRIP: { type: 'int', scope: 'registry', init: 31, min: 0, max: 31, desc: t('Tutamaçla uzatmada gösterilen boyut alanları (bit maskesi: 1 sonuç boyutu, 2 uzunluk değişimi, 4 sonuç açısı, 8 açı değişimi, 16 yay yarıçapı)') },
+  // Ü1.8: F7 yalnız ızgara görüntüsü (yakalama F9 / SNAPMODE)
+  GRIDMODE: {
+    type: 'int', scope: 'drawing', desc: t('Izgara görünümü (0 kapalı, 1 açık; F7)'), values: [0, 1],
+    get: (c) => (c.app?.renderer ? (c.app.renderer.showGrid ? 1 : 0) : undefined),
+    set: (v, c) => { const r = c.app?.renderer; if (r) { r.showGrid = !!v; request(c); } drafting(c); },
+    normalize: (v) => (toNumber(v) ? 1 : 0),
+  },
+  GRIDUNIT: {
+    type: 'point', scope: 'drawing', desc: t('Izgara aralığı X,Y (0: yakalama aralığını izler)'), default: [10, 10, 0],
+    get: (c) => { const g = c.app?.renderer?.gridUnit; return g ? [g[0], g[1], 0] : c.app?.renderer ? [0, 0, 0] : undefined; },
+    set: (v, c) => { const r = c.app?.renderer; if (r) { r.gridUnit = [v[0], v[1]]; request(c); } drafting(c); },
+    normalize: (v) => { const p = normalizeTyped({ name: 'GRIDUNIT', type: 'point' }, v); if (p[0] < 0 || p[1] < 0) throw new Error(t('GRIDUNIT negatif olamaz')); return [p[0], p[1] || p[0], 0]; },
+  },
+  // ---- Ü1.8: yakalama (F9) ve polar izleme ayrıntıları
+  SNAPMODE: {
+    type: 'int', scope: 'drawing', desc: t('Yakalama (0 kapalı, 1 açık; F9)'), values: [0, 1], default: 0,
+    get: (c) => (c.editor ? (c.editor.snapMode ? 1 : 0) : undefined),
+    set: (v, c) => { if (c.editor) c.editor.snapMode = !!v; drafting(c); },
+    normalize: (v) => (toNumber(v) ? 1 : 0),
+  },
+  SNAPTYPE: {
+    type: 'int', scope: 'registry', desc: t('Yakalama türü (0 ızgara yakalaması, 1 PolarSnap)'), values: [0, 1], default: 0,
+    get: (c) => (c.editor ? (c.editor.snapType === 1 ? 1 : 0) : undefined),
+    set: (v, c) => { if (c.editor) c.editor.snapType = v ? 1 : 0; drafting(c); },
+    normalize: (v) => (toNumber(v) ? 1 : 0),
+  },
+  SNAPUNIT: {
+    type: 'point', scope: 'drawing', desc: t('Yakalama aralığı X,Y'), default: [10, 10, 0],
+    get: (c) => { const u = c.editor?.snapUnit; return u ? [u[0], u[1], 0] : undefined; },
+    set: (v, c) => { if (c.editor) c.editor.snapUnit = [v[0], v[1]]; drafting(c); request(c); },
+    normalize: (v) => { const p = normalizeTyped({ name: 'SNAPUNIT', type: 'point' }, v); if (!(p[0] > 0) || !(p[1] > 0)) throw new Error(t('SNAPUNIT sıfırdan büyük olmalı')); return [p[0], p[1], 0]; },
+  },
+  POLARADDANG: {
+    type: 'string', scope: 'registry', desc: t('Polar izleme ek açıları (";" ile ayrılmış, en çok 10; POLARMODE 4 ile etkin)'), default: '',
+    get: (c) => (c.editor ? formatAddAng(c.editor.polarAdd) : undefined),
+    set: (v, c) => { if (c.editor) c.editor.polarAdd = parseAddAng(v); drafting(c); },
+    normalize: (v) => { try { return formatAddAng(parseAddAng(v)); } catch { throw new Error(t('POLARADDANG: ";" ile ayrılmış en çok 10 açı (derece)')); } },
+  },
+  POLARMODE: {
+    type: 'int', scope: 'registry', default: 0, min: 0, max: 15,
+    desc: t('Polar ve nesne izleme: 1 son parçaya göre açı, 2 OTRACK tüm polar açılarla, 4 ek açılar, 8 iz noktası Shift ile edinilir'),
+    get: (c) => (c.editor ? c.editor.polarMode | 0 : undefined),
+    set: (v, c) => { if (c.editor) c.editor.polarMode = v | 0; drafting(c); },
+  },
+  POLARDIST: {
+    type: 'real', scope: 'registry', default: 0, min: 0, desc: t('PolarSnap adımı (0: yakalama aralığı X)'),
+    get: (c) => (c.editor ? +c.editor.polarDist || 0 : undefined),
+    set: (v, c) => { if (c.editor) c.editor.polarDist = v; drafting(c); },
+  },
+  SHORTCUTMENU: {
+    type: 'int', scope: 'registry', init: 11, min: 0, max: 31, // Ü1.9: AutoCAD varsayılanı 11 (1 + 2 + 8)
+    desc: t('Sağ tık: 0 = her yerde Enter (boşta son komutu tekrarlar); 1/2/4/8 bağlam menüleri; 16 süreye bağlı (hızlı tık Enter, uzun basış menü)'),
+  },
+  SHORTCUTMENUDURATION: {
+    type: 'int', scope: 'registry', init: 250, min: 100, max: 10000,
+    desc: t('Süreye bağlı sağ tıkta menü için basılı tutma süresi (ms)'),
   },
   INSUNITS: docVar('INSUNITS', t('Çizim birimi (DXF 70: 4 = mm, 6 = m …)')),
   LTSCALE: docVar('LTSCALE', t('Genel çizgi tipi ölçeği')),
@@ -382,7 +487,8 @@ function latin1(u8, a, b) {
   return s;
 }
 
-export function dxfUserInts(src) {
+/** DXF HEADER bölümündeki tek değerli sayısal değişkenler: {AD: sayı} (dosyada olmayan ad sonuçta da yoktur) */
+export function dxfHeaderNumbers(src, names) {
   let text = '';
   if (typeof src === 'string') text = src;
   else if (src) {
@@ -396,12 +502,13 @@ export function dxfUserInts(src) {
   }
   const end = text.indexOf('ENDSEC');
   if (end >= 0) text = text.slice(0, end);
-  const out = {};
-  const re = /\$USERI([1-5])\s*\r?\n\s*70\s*\r?\n\s*(-?\d+)/g;
+  const out = {}, want = new Set(names);
+  const re = /\$([A-Z0-9]+)[ \t]*\r?\n[ \t]*(?:40|50|70)[ \t]*\r?\n[ \t]*([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)/g;
   let m;
-  while ((m = re.exec(text))) out['USERI' + m[1]] = Number(m[2]);
+  while ((m = re.exec(text))) if (want.has(m[1])) out[m[1]] = Number(m[2]);
   return out;
 }
+export const dxfUserInts = (src) => dxfHeaderNumbers(src, ['USERI1', 'USERI2', 'USERI3', 'USERI4', 'USERI5']);
 
 /** DXF başlık çiftleri ($USERI1… — kaydında dxf: true olan çizim değişkenleri) */
 export function dxfHeaderPairs(table = SYSVARS, ctx = null) {

@@ -21,6 +21,7 @@
 //
 // Polyline gösterimi: { v: [{x, y, b}], closed } — b: köşeden sonraki parçanın bulge değeri (DXF 42).
 // İşaretli mesafe: d > 0 → gidiş yönünün SOLU (CCW kapalı polyline'da içe), d < 0 → sağı.
+import { tameAngle } from './angle.js'; // Ü7
 import { normalizeOcs } from './document.js';
 import { curveOf, nearestParam, offsetCurve } from './curves.js';
 
@@ -1008,7 +1009,7 @@ export function plineFromEntity(e0) {
     }
     case 'LINE': return { v: [{ x: e.startPoint.x, y: e.startPoint.y, b: 0 }, { x: e.endPoint.x, y: e.endPoint.y, b: 0 }], closed: false, src: e };
     case 'ARC': {
-      let sw = e.endAngle - e.startAngle; while (sw <= 0) sw += TAU; while (sw > TAU) sw -= TAU;
+      let sw = tameAngle(e.endAngle - e.startAngle); while (sw <= 0) sw += TAU; while (sw > TAU) sw -= TAU;
       const c = e.center, r = e.radius;
       return { v: [{ x: c.x + r * Math.cos(e.startAngle), y: c.y + r * Math.sin(e.startAngle), b: Math.tan(sw / 4) }, { x: c.x + r * Math.cos(e.endAngle), y: c.y + r * Math.sin(e.endAngle), b: 0 }], closed: false, src: e };
     }

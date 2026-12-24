@@ -1,0 +1,76 @@
+{
+  "Uzunluğu değiştir": "Zmień długość",
+  "Yarıçapı belirtin": "Określ promień",
+  "Uydurma noktası ekle": "Dodaj punkt dopasowania",
+  "Yeni uydurma noktasını belirtin": "Określ nowy punkt dopasowania",
+  "Uydurma noktasını sil": "Usuń punkt dopasowania",
+  "Denetim noktalarını göster": "Pokaż wierzchołki sterujące",
+  "Uydurma noktalarını göster": "Pokaż punkty dopasowania",
+  "Nesne kilitli katmanda: tutamaçla değiştirilemez": "Obiekt znajduje się na zamkniętej warstwie: nie można go edytować uchwytami",
+  "Köşeyi böl (biçim korunur)": "Podziel wierzchołek (kształt zachowany)",
+  "En az 2 uydurma noktası kalmalı": "Muszą pozostać co najmniej 2 punkty dopasowania",
+  "Bu derece için denetim noktası sayısı en azda": "Osiągnięto minimalną liczbę wierzchołków sterujących dla tego stopnia",
+  "Tutamaçlar: 0 gizli, 1 açık, 2 açık ve polyline parçalarının ortasında da": "Uchwyty: 0 ukryte, 1 widoczne, 2 widoczne, także w środkach segmentów polilinii",
+  "Tutamaç kutusunun boyu (piksel, merkezden kenara)": "Rozmiar pola uchwytu (piksele, od środka do krawędzi)",
+  "Seçilmemiş tutamacın rengi (ACI)": "Kolor niewybranego uchwytu (ACI)",
+  "Sıcak (seçili) tutamacın rengi (ACI)": "Kolor aktywnego (wybranego) uchwytu (ACI)",
+  "İmleç altındaki tutamacın rengi (ACI)": "Kolor uchwytu pod kursorem (ACI)",
+  "Tutamaç çerçevesinin rengi (ACI)": "Kolor obrysu uchwytu (ACI)",
+  "Seçimde bundan çok nesne varsa tutamaç gösterilmez (0: sınır yok)": "Uchwyty nie są pokazywane, gdy wybór zawiera więcej obiektów niż podano (0: bez limitu)",
+  "Çok işlevli tutamaç (bit maskesi): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "Uchwyty wielofunkcyjne (maska bitowa): 1 zmiana opcji klawiszem Ctrl, 2 menu po zatrzymaniu kursora",
+  "Tutamaç: esnet": "Uchwyt: rozciągnij",
+  "Tutamaç seçeneği uygulanamadı": "Nie można zastosować opcji uchwytu",
+  "Esnetme noktasını belirtin": "Określ punkt rozciągnięcia",
+  "Taşıma noktasını belirtin": "Określ punkt przesunięcia",
+  "Tutamaç: taşı": "Uchwyt: przesuń",
+  "Tutamaç: döndür": "Uchwyt: obróć",
+  "Tutamaç: ölçekle": "Uchwyt: skaluj",
+  "Tutamaç: aynala": "Uchwyt: odbicie lustrzane",
+  "** {mode} (çoklu) **": "** {mode} (wiele) **",
+  "{n}. kopya oluşturuldu — Enter: bitir": {
+    "one": "Utworzono kopię {n} — Enter: zakończ",
+    "few": "Utworzono kopię {n} — Enter: zakończ",
+    "many": "Utworzono kopię {n} — Enter: zakończ",
+    "other": "Utworzono kopię {n} — Enter: zakończ"
+  },
+  "{label} (kopya)": "{label} (kopia)",
+  "Bu tutamaç işleminde geri alınacak adım yok": "W tej operacji uchwytu nie ma nic do cofnięcia",
+  "Referans açısını belirtin": "Określ kąt odniesienia",
+  "Uygulamak için tıklayın": "Kliknij, aby zastosować",
+  "{n} kopya oluşturuldu": {
+    "one": "Utworzono {n} kopię",
+    "few": "Utworzono {n} kopie",
+    "many": "Utworzono {n} kopii",
+    "other": "Utworzono {n} kopii"
+  },
+  "{n} nesne esnetildi — geri almak için Ctrl+Z": {
+    "one": "Rozciągnięto {n} obiekt — Ctrl+Z, aby cofnąć",
+    "few": "Rozciągnięto {n} obiekty — Ctrl+Z, aby cofnąć",
+    "many": "Rozciągnięto {n} obiektów — Ctrl+Z, aby cofnąć",
+    "other": "Rozciągnięto {n} obiektu — Ctrl+Z, aby cofnąć"
+  },
+  "{n} nesne taşındı — geri almak için Ctrl+Z": {
+    "one": "Przesunięto {n} obiekt — Ctrl+Z, aby cofnąć",
+    "few": "Przesunięto {n} obiekty — Ctrl+Z, aby cofnąć",
+    "many": "Przesunięto {n} obiektów — Ctrl+Z, aby cofnąć",
+    "other": "Przesunięto {n} obiektu — Ctrl+Z, aby cofnąć"
+  },
+  "{n} nesne döndürüldü — geri almak için Ctrl+Z": {
+    "one": "Obrócono {n} obiekt — Ctrl+Z, aby cofnąć",
+    "few": "Obrócono {n} obiekty — Ctrl+Z, aby cofnąć",
+    "many": "Obrócono {n} obiektów — Ctrl+Z, aby cofnąć",
+    "other": "Obrócono {n} obiektu — Ctrl+Z, aby cofnąć"
+  },
+  "{n} nesne ölçeklendi — geri almak için Ctrl+Z": {
+    "one": "Przeskalowano {n} obiekt — Ctrl+Z, aby cofnąć",
+    "few": "Przeskalowano {n} obiekty — Ctrl+Z, aby cofnąć",
+    "many": "Przeskalowano {n} obiektów — Ctrl+Z, aby cofnąć",
+    "other": "Przeskalowano {n} obiektu — Ctrl+Z, aby cofnąć"
+  },
+  "{n} nesne aynalandı — geri almak için Ctrl+Z": {
+    "one": "Odbito lustrzanie {n} obiekt — Ctrl+Z, aby cofnąć",
+    "few": "Odbito lustrzanie {n} obiekty — Ctrl+Z, aby cofnąć",
+    "many": "Odbito lustrzanie {n} obiektów — Ctrl+Z, aby cofnąć",
+    "other": "Odbito lustrzanie {n} obiektu — Ctrl+Z, aby cofnąć"
+  }
+}

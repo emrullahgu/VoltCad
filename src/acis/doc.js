@@ -210,7 +210,7 @@ export function scanDocAcis(doc, opts = {}) {
     if (!r) {
       total.unread++;
       rows.push({ ...base, format: e._pass?.noData ? tOut('veri yok') : '—', version: '', faces: 0, drawn: 0, unsupported: 0, unsupportedKinds: '', failed: 0, failedReasons: '', approxEdges: 0, tris: 0, area: 0,
-        status: e._pass?.noData ? tOut('ACIS verisi yok (R2013+ DWG SAB okunamaz ya da kayıt boş)') : tOut('ACIS verisi bulunamadı') });
+        status: e._pass?.noData ? tOut('ACIS verisi yok (kayıt boş ya da okunamadı)') : tOut('ACIS verisi bulunamadı') });
       continue;
     }
     const R = r.report;

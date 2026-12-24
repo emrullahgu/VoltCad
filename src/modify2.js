@@ -1,4 +1,5 @@
 // Ek düzenleme işlemleri: LENGTHEN, DIVIDE/MEASURE (yol boyunca noktalar), ALIGN, REVERSE, PEDIT, DONUT, LIST
+import { tameAngle } from './angle.js'; // Ü7
 import { tess, I, mul, translate, rotate, scale } from './geometry.js';
 import { normalizeOcs } from './document.js';
 import { t } from './i18n.js';
@@ -73,7 +74,7 @@ export function lengthenEntity(e0, mode, value, px, py) {
     return e;
   }
   if (e.type === 'ARC') {
-    let sw = e.endAngle - e.startAngle; while (sw <= 1e-12) sw += TAU;
+    let sw = tameAngle(e.endAngle - e.startAngle); while (sw <= 1e-12) sw += TAU;
     const L = sw * e.radius, nl = target(L);
     if (!(nl > 1e-9) || nl / e.radius >= TAU) return null;
     const c = e.center;
@@ -110,16 +111,23 @@ export function reverseEntity(e0) {
   const e = clone(e0);
   if (e.type === 'LINE') { [e.startPoint, e.endPoint] = [e.endPoint, e.startPoint]; return e; }
   if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') {
-    const v = e.vertices || [], n = v.length, closed = (e.flag & 1) === 1;
-    const segs = closed ? n : n - 1;
-    const bul = v.map((p) => p.bulge || 0);
-    const rv = [...v].reverse().map((p) => ({ ...p, bulge: 0 }));
-    // ters sırada i. tepe noktasının yayı = özgün (n−2−i) parçanın −bulge'ı; kapalıda kayma
-    for (let i = 0; i < segs; i++) {
-      const orig = closed ? (n - 2 - i + n) % n : n - 2 - i;
-      rv[i].bulge = -bul[orig];
-    }
-    e.vertices = rv;
+    const closed = (e.flag & 1) === 1;
+    // i. köşenin parçası (yay, genişlikler) ters sırada özgün (n−2−i) parçadır; kapalıda kayma
+    const rev = (v) => {
+      const n = v.length;
+      return v.map((_, i) => {
+        const q = { ...v[n - 1 - i], bulge: 0 };
+        delete q.startWidth; delete q.endWidth;
+        if (q._tan != null) q._tan += Math.PI; // köşe teğeti (PEDIT) yönle birlikte döner
+        if (!closed && i === n - 1) return q;
+        const o = v[(n - 2 - i + n) % n];
+        q.bulge = -(o.bulge || 0);
+        if (o.startWidth || o.endWidth) { q.startWidth = o.endWidth || 0; q.endWidth = o.startWidth || 0; }
+        return q;
+      });
+    };
+    const all = e.vertices || []; // spline çerçevesi (16) eğri köşelerinden ayrı bir dizidir
+    e.vertices = [...rev(all.filter((q) => !(q.flag & 16))), ...rev(all.filter((q) => q.flag & 16))];
     return e;
   }
   if (e.type === 'SPLINE') {
@@ -129,6 +137,8 @@ export function reverseEntity(e0) {
       if (e.knots?.length) { const k = e.knots, a = k[0], b = k[k.length - 1]; e.knots = [...k].reverse().map((x) => a + b - x); }
     }
     if (e.fitPoints?.length) e.fitPoints = [...e.fitPoints].reverse();
+    const neg = (v) => v && { x: -v.x, y: -v.y, z: -(v.z || 0) }, a = neg(e.endTangent), b = neg(e.startTangent); // Ü3.4: uç teğetleri yer ve yön değiştirir
+    if (a || b) { delete e.startTangent; delete e.endTangent; if (a) e.startTangent = a; if (b) e.endTangent = b; }
     return e;
   }
   if (e.type === 'POLYLINE3D') { e.vertices = [...(e.vertices || [])].reverse(); return e; }
@@ -148,7 +158,7 @@ export function entityInfo(e, f = (v) => (+v).toFixed(3)) {
   switch (e.type) {
     case 'LINE': { const dx = e.endPoint.x - e.startPoint.x, dy = e.endPoint.y - e.startPoint.y; L.push(t('başlangıç {a}   bitiş {b}', { a: P(e.startPoint), b: P(e.endPoint) }), t('uzunluk {len}   açı {ang}°   ΔX {dx}   ΔY {dy}', { len: f(Math.hypot(dx, dy)), ang: f((norm(Math.atan2(dy, dx)) * 180) / Math.PI), dx: f(dx), dy: f(dy) })); break; }
     case 'CIRCLE': L.push(t('merkez {c}   yarıçap {r}   çevre {per}   alan {area}', { c: P(e.center), r: f(e.radius), per: f(TAU * e.radius), area: f(Math.PI * e.radius ** 2) })); break;
-    case 'ARC': { let sw = e.endAngle - e.startAngle; while (sw <= 0) sw += TAU; L.push(t('merkez {c}   yarıçap {r}   başlangıç açısı {a0}°   bitiş {a1}°', { c: P(e.center), r: f(e.radius), a0: f((e.startAngle * 180) / Math.PI), a1: f((e.endAngle * 180) / Math.PI) }), t('yay uzunluğu {len}   merkez açı {ang}°', { len: f(sw * e.radius), ang: f((sw * 180) / Math.PI) })); break; }
+    case 'ARC': { let sw = tameAngle(e.endAngle - e.startAngle); while (sw <= 0) sw += TAU; L.push(t('merkez {c}   yarıçap {r}   başlangıç açısı {a0}°   bitiş {a1}°', { c: P(e.center), r: f(e.radius), a0: f((e.startAngle * 180) / Math.PI), a1: f((e.endAngle * 180) / Math.PI) }), t('yay uzunluğu {len}   merkez açı {ang}°', { len: f(sw * e.radius), ang: f((sw * 180) / Math.PI) })); break; }
     case 'LWPOLYLINE': case 'POLYLINE2D': case 'SPLINE': case 'ELLIPSE': {
       const p = pathOf(e);
       if (p) {

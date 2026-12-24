@@ -1,0 +1,40 @@
+{
+  "Bulunamayan SHX yazı tipinin yerine kullanılacak yazı tipi (yüklü değilse yerleşik çizgi yazı tipi)": "Police utilisée à la place d’une police SHX manquante (la police filaire intégrée si elle n’est pas chargée non plus)",
+  "SHX stilli yazılar: 1 tek çizgili glif çizimi, 0 TrueType yaklaşımı (eski görünüm)": "Textes à style SHX : 1 dessin des glyphes en trait simple, 0 approximation TrueType (ancien aspect)",
+  "{n} yazı tipi dosyası bulunamadı; yedek yazı tipiyle gösteriliyor. Eşlemek için EKSIKFONT.": {
+    "one": "{n} fichier de police est introuvable ; il est affiché avec une police de remplacement. Utilisez MISSINGFONTS pour l’associer.",
+    "many": "{n} fichiers de police sont introuvables ; ils sont affichés avec une police de remplacement. Utilisez MISSINGFONTS pour les associer.",
+    "other": "{n} fichiers de police sont introuvables ; ils sont affichés avec une police de remplacement. Utilisez MISSINGFONTS pour les associer."
+  },
+  "{n} SHX yazı tipi yüklendi": {
+    "one": "{n} police SHX chargée",
+    "many": "{n} polices SHX chargées",
+    "other": "{n} polices SHX chargées"
+  },
+  "SHX olarak okunamadı: {names}": "Lecture en tant que SHX impossible : {names}",
+  "bulundu": "trouvée",
+  "eşlendi": "associée",
+  "FONTALT ile": "via FONTALT",
+  "yerleşik çizgi yazı tipi": "police filaire intégrée",
+  "büyük yazı tipi": "grande police",
+  "Yerleşik çizgi yazı tipi": "Police filaire intégrée",
+  "Yazı tipleri ve eşleme (EKSIKFONT)": "Polices et correspondances (MISSINGFONTS)",
+  "Stiller": "Styles",
+  "Eşle": "Associer à",
+  "Çizimde yazı stili yok.": "Le dessin ne contient aucun style de texte.",
+  "FONTALT (eksik SHX yerine): ": "FONTALT (remplace les SHX manquantes) : ",
+  "Autodesk SHX dosyaları tescillidir ve VoltCAD ile dağıtılmaz. Kendi SHX dosyalarınızı yükleyin ya da (masaüstünde) SHX klasörünüzü seçin; bulunamayan SHX önce eşlemeye, sonra FONTALT'a, en son yerleşik tek çizgili yazı tipine düşer. TrueType satırında sistemde olmayan yazı tipi yerine kullanılacak aile adını yazın.": "Les fichiers SHX d’Autodesk sont propriétaires et ne sont pas fournis avec VoltCAD. Chargez vos propres fichiers SHX ou (sur le bureau) choisissez votre dossier SHX ; une SHX introuvable est remplacée d’abord par la correspondance, puis par FONTALT, et enfin par la police intégrée en trait simple. Sur une ligne TrueType, tapez le nom de la famille à utiliser à la place d’une police non installée.",
+  "Yüklü SHX: {list}": "SHX chargées : {list}",
+  "Yüklü SHX yok.": "Aucune SHX chargée.",
+  "Klasör: {dir}": "Dossier : {dir}",
+  "SHX yükle…": "Charger des SHX…",
+  "SHX klasörü seç…": "Choisir le dossier SHX…",
+  "Klasörü bırak": "Oublier le dossier",
+  "Klasör seçilemedi: {msg}": "Impossible de choisir le dossier : {msg}",
+  "Yazı tipi eşlemesi uygulandı": "Correspondance de polices appliquée",
+  "SHX bulundu": "SHX trouvée",
+  "eşleme": "correspondance",
+  "SHX bulunamadı": "SHX introuvable",
+  "Autodesk SHX dosyaları programla gelmez: yüklediğiniz SHX dosyası (EKSIKFONT / SHXYUKLE) yoksa SHX stilleri yerleşik tek çizgili yazı tipiyle çizilir (VCSHXDRAW 0: eski TrueType yaklaşımı). ": "Les fichiers SHX d’Autodesk ne sont pas fournis avec le programme : sans fichier SHX chargé par vos soins (MISSINGFONTS / SHXLOAD), les styles SHX sont dessinés avec la police intégrée en trait simple (VCSHXDRAW 0 : ancienne approximation TrueType). ",
+  "SHX yazı tipi klasörü": "Dossier des polices SHX"
+}

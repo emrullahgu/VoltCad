@@ -9,23 +9,30 @@ import { registerCommand, registerTool } from '../ext-api.js';
 import { linePath, previewEntity, newId, fmt } from '../editor.js';
 import { offsetEntities, entityDistance, plineFromEntity, plineSide, OFFSET_TYPES } from '../offset2d.js';
 import { t, tn } from '../i18n.js';
+import { prompt, matchKeyword } from '../prompt.js';
+import { offsetSettings, gv, sv } from '../cmdvars.js';
 
-/** Oturum boyunca geçerli ayarlar (AutoCAD: OFFSETDIST = −1 → Noktadan geçen, OFFSETERASE, Katman seçeneği, OFFSETGAPTYPE) */
-export const offsetSettings = { through: false, erase: false, layer: 'source', gapType: 0 };
+// Ayarlar ve OFFSETDIST / OFFSETGAPTYPE sistem değişkenleri: src/cmdvars.js
+export { offsetSettings };
 
 const clone = (o) => structuredClone(o);
-const up = (s) => s.trim().toLocaleUpperCase('tr-TR').replace(/İ/g, 'I');
-const RX = {
-  through: /^(T|N|THROUGH|NOKTADAN|GEC|GEÇ)$/,
-  erase: /^(E|S|ERASE|SIL|SİL)$/,
-  layer: /^(L|K|LAYER|KATMAN)$/,
-  exit: /^(E|X|B|EXIT|BITIR|BİTİR|CIK|ÇIK)$/,
-  undo: /^(U|G|UNDO|GERI|GERİ)$/,
-  multiple: /^(M|Ç|C|MULTIPLE|COKLU|ÇOKLU)$/,
-  yes: /^(Y|E|YES|EVET)$/,
-  no: /^(N|H|NO|HAYIR)$/,
-  current: /^(C|G|CURRENT|GECERLI|GEÇERLI)$/,
-  source: /^(S|K|SOURCE|KAYNAK)$/,
+// Ü1.2: seçenekler AutoCAD anahtar sözcüğü + Türkçe karşılık; eski VoltCAD harfleri takma ad olarak sürer (src/prompt.js)
+const K = {
+  through: { key: 'Through', tr: 'Noktadan geçen', alias: ['T', 'N', 'NOKTADAN', 'GEC', 'GEÇ'] },
+  erase: { key: 'Erase', tr: 'Sil', alias: ['E', 'S'] },
+  layer: { key: 'Layer', tr: 'Katman', alias: ['L', 'K'] },
+  exit: { key: 'Exit', tr: 'Bitir', alias: ['E', 'X', 'B', 'CIK', 'ÇIK'] },
+  undo: { key: 'Undo', tr: 'Geri al', alias: ['U', 'G'] },
+  multiple: { key: 'Multiple', tr: 'Çoklu', alias: ['M', 'Ç', 'C'] },
+  yes: { key: 'Yes', tr: 'Evet', alias: ['Y', 'E'] },
+  no: { key: 'No', tr: 'Hayır', alias: ['N', 'H'] },
+  current: { key: 'Current', tr: 'Geçerli', alias: ['C', 'G'] },
+  source: { key: 'Source', tr: 'Kaynak', alias: ['S', 'K'] },
+};
+/** Evre → istemdeki seçenekler */
+const PHASE_KW = {
+  dist: [K.through, K.erase, K.layer], erase: [K.yes, K.no], layer: [K.current, K.source],
+  pick: [K.exit, K.undo], side: [K.exit, K.multiple, K.undo],
 };
 const num = (s) => { const tt = s.trim().replace(',', '.'); return /^[+]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(tt) ? +tt : NaN; };
 const GAP_NAMES = [t('Uzat (keskin köşe)'), t('Yay'), t('Pah')];
@@ -58,40 +65,40 @@ export function offsetTool(ed) {
     },
 
     onValue(s) {
-      const v = up(s);
+      const kw = matchKeyword(s, PHASE_KW[tt.phase] || [])?.id;
       if (tt.phase === 'dist' || tt.phase === 'dist2') {
         const n = num(s);
         if (n > 0) { setDist(n); return true; }
         if (tt.phase === 'dist2') return false;
-        if (RX.through.test(v)) { S.through = true; tt.d = null; toPick(); return true; }
-        if (RX.erase.test(v)) { tt.phase = 'erase'; refresh(); return true; }
-        if (RX.layer.test(v)) { tt.phase = 'layer'; refresh(); return true; }
+        if (kw === 'through') { setThrough(); return true; }
+        if (kw === 'erase') { tt.phase = 'erase'; refresh(); return true; }
+        if (kw === 'layer') { tt.phase = 'layer'; refresh(); return true; }
         return false;
       }
       if (tt.phase === 'erase') {
-        if (RX.yes.test(v)) S.erase = true; else if (RX.no.test(v)) S.erase = false; else return false;
+        if (kw === 'yes') S.erase = true; else if (kw === 'no') S.erase = false; else return false;
         tt.phase = 'dist'; refresh(); return true;
       }
       if (tt.phase === 'layer') {
-        if (RX.current.test(v)) S.layer = 'current'; else if (RX.source.test(v)) S.layer = 'source'; else return false;
+        if (kw === 'current') S.layer = 'current'; else if (kw === 'source') S.layer = 'source'; else return false;
         tt.phase = 'dist'; refresh(); return true;
       }
       if (tt.phase === 'pick') {
-        if (RX.exit.test(v)) { done(); return true; }
-        if (RX.undo.test(v)) { undo(); return true; }
+        if (kw === 'exit') { done(); return true; }
+        if (kw === 'undo') { undo(); return true; }
         return false;
       }
       if (tt.phase === 'side') {
-        if (RX.multiple.test(v)) { tt.multiple = true; refresh(); return true; }
-        if (RX.exit.test(v)) { done(); return true; }
-        if (RX.undo.test(v)) { undo(); return true; }
+        if (kw === 'multiple') { tt.multiple = true; refresh(); return true; }
+        if (kw === 'exit') { done(); return true; }
+        if (kw === 'undo') { undo(); return true; }
         return false;
       }
       return false;
     },
 
     finish() { // Enter
-      if (tt.phase === 'dist') { if (S.through) { tt.d = null; toPick(); } else setDist(ed.app.offsetDist || 1); return; }
+      if (tt.phase === 'dist') { const d = gv(ed, 'OFFSETDIST'); if (d > 0) setDist(d); else setThrough(); return; }
       if (tt.phase === 'dist2') { tt.phase = 'dist'; tt.p1 = null; refresh(); return; }
       if (tt.phase === 'erase' || tt.phase === 'layer') { tt.phase = 'dist'; refresh(); return; } // varsayılan: değişiklik yok
       if (tt.phase === 'side' && tt.multiple) { toPick(); return; } // AutoCAD: <sonraki nesne>
@@ -110,28 +117,34 @@ export function offsetTool(ed) {
     },
   };
 
-  function setDist(d) { tt.d = d; S.through = false; ed.app.offsetDist = d; toPick(); }
+  function setDist(d) { tt.d = d; sv(ed, 'OFFSETDIST', d); toPick(); }
+  function setThrough() { tt.d = null; sv(ed, 'OFFSETDIST', -1); toPick(); }
   function toPick() { tt.phase = 'pick'; tt.src = null; tt.cur = null; tt.multiple = false; tt.erased = false; tt.p1 = null; clearSel(); refresh(); }
   function done() { clearSel(); ed.finishTool(); }
   function clearSel() { if (ed.sel?.size) { ed.sel.clear(); ed.selectionChanged(); } }
   function srcEntity() { const id = tt.cur ?? tt.src; return id != null ? ed.doc.items.get(id)?.e || null : null; }
-  const distText = () => (S.through ? t('Noktadan geçen') : fmt(tt.d ?? ed.app.offsetDist ?? 1));
-  const settingsText = () => t('[Sil: {v} | Katman: {v2} | OFFSETGAPTYPE={gapType}]', { v: S.erase ? t('Evet') : t('Hayır'), v2: S.layer === 'current' ? t('Geçerli') : t('Kaynak'), gapType: S.gapType });
+  const distText = () => { const d = tt.d ?? gv(ed, 'OFFSETDIST'); return d > 0 ? fmt(d) : t('Noktadan geçen'); };
+  const yn = (v) => (v ? t('Evet') : t('Hayır'));
+  const layerText = () => (S.layer === 'current' ? t('Geçerli') : t('Kaynak'));
+  // AutoCAD "Current settings: Erase source=No Layer=Source OFFSETGAPTYPE=0" — başlıkta parantez içinde
+  const settingsText = () => t('Sil={v}, Katman={v2}, OFFSETGAPTYPE={gapType}', { v: yn(S.erase), v2: layerText(), gapType: S.gapType });
 
-  function promptText() {
+  /** Ü1.2: AutoCAD istemleri (yapılandırılmış; seçenekler tıklanabilir) */
+  function show() {
+    const kw = PHASE_KW[tt.phase] || [];
     switch (tt.phase) {
-      case 'dist': return t('ÖTELE {v} — Mesafe ya da iki nokta <{v2}> · T=Noktadan geçen E=Sil L=Katman', { v: settingsText(), v2: distText() });
-      case 'dist2': return t('ÖTELE — Mesafenin ikinci noktası');
-      case 'erase': return t('ÖTELE — Öteledikten sonra kaynak silinsin mi? <{v}> · E/Y=Evet H/N=Hayır', { v: S.erase ? t('Evet') : t('Hayır') });
-      case 'layer': return t('ÖTELE — Sonuç katmanı <{v}> · G/C=Geçerli K/S=Kaynak', { v: S.layer === 'current' ? t('Geçerli') : t('Kaynak') });
-      case 'pick': return t('ÖTELE ({v}) — Ötelenecek nesneyi seçin <Bitir> · E/B=Bitir U/G=Geri al', { v: distText() });
+      case 'dist': return prompt(ed, tt, t('Öteleme mesafesini belirtin'), { title: t('ÖTELE ({v})', { v: settingsText() }), keywords: kw, defaultText: distText(), inputKind: 'distance', points: true });
+      case 'dist2': return prompt(ed, tt, t('İkinci noktayı belirtin'), { title: t('ÖTELE') });
+      case 'erase': return prompt(ed, tt, t('Öteledikten sonra kaynak nesne silinsin mi?'), { title: t('ÖTELE'), keywords: kw, default: S.erase ? 'yes' : 'no', inputKind: 'keyword' });
+      case 'layer': return prompt(ed, tt, t('Ötelenen nesnelerin katman seçeneğini girin'), { title: t('ÖTELE'), keywords: kw, or: false, default: S.layer === 'current' ? 'current' : 'source', inputKind: 'keyword' });
+      case 'pick': return prompt(ed, tt, t('Ötelenecek nesneyi seçin'), { title: t('ÖTELE ({v})', { v: distText() }), keywords: kw, default: 'exit' });
       default: {
         const what = S.through ? t('Geçiş noktasını belirtin') : t('Ötelenecek tarafta bir nokta belirtin');
-        return t('ÖTELE ({v}{v2}) — {what} <{v3}> · M/Ç=Çoklu E/B=Bitir U/G=Geri al', { v: distText(), v2: tt.multiple ? t(', Çoklu') : '', what, v3: tt.multiple ? t('sonraki nesne') : t('Bitir') });
+        return prompt(ed, tt, what, { title: t('ÖTELE ({v}{v2})', { v: distText(), v2: tt.multiple ? t(', Çoklu') : '' }), keywords: kw, ...(tt.multiple ? { defaultText: t('sonraki nesne') } : { default: 'exit' }) });
       }
     }
   }
-  function refresh() { ed.setPrompt(promptText()); }
+  function refresh() { show(); }
 
   function pick(p) {
     const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => OFFSET_TYPES.includes(it.e.type));
@@ -204,7 +217,7 @@ export function offsetTool(ed) {
     refresh();
   }
 
-  tt.prompt = promptText();
+  show(); // editor.run araç atandıktan sonra tool.prompt'u (ve tool.spec'i) gösterir
   return tt;
 }
 

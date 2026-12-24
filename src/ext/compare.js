@@ -13,7 +13,7 @@ import { CAD_SANS } from '../fontstack.js';
 import { t, numLocale } from '../i18n.js';
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerInit, registerSysvar, registerNativeHook,
-  registerCommitHook, getSysvar, setSysvar, registry, getHost,
+  registerCommitHook, getSysvar, setSysvar, registry, getHost, onActiveDoc, registerDocState,
 } from '../ext-api.js';
 import {
   compareDocs, acceptOps, revcloudEntities, compareCsv, summaryText, describeChange, entityLabel, fmtValue, docFromNative, panelsOfNative,
@@ -26,9 +26,7 @@ import { decodeVcad, isZip } from '../vcadfile.js';
 import { idbStore, memoryStore } from '../histstore.js';
 import { listVersionsFor, loadVersion } from '../versions.js';
 import { ensureUid } from '../uid.js';
-import { restoreFromDxf, parseXdataValues, voltcadXdata } from '../dxfcompat.js';
-import { applyPassthrough, tagsToXdataValues } from '../dxfpass.js';
-import { applyDxfUids } from '../uiddxf.js';
+import { contentLoadSteps, loadQuiet } from '../quietload.js';
 
 const H = () => getHost();
 const model = () => H()?.modelDoc || H()?.doc;
@@ -62,9 +60,11 @@ registerSysvar('VCCOMPAREDIM', {
 });
 
 // ---------------- .vcad kalıcılığı ----------------
-registerNativeHook({
+const compareHook = {
   key: 'compare',
-  save: () => {
+  save: (doc) => {
+    if (doc && model() && doc !== model()) return undefined; // Ü5.9: S yalnız etkin sekmenindir
+
     const last = S.res ? { source: S.src?.name || '', kind: S.src?.kind || '', t: Date.now(), stats: S.res.stats, summary: summaryText(S.res) } : S.saved?.last;
     const clouds = [...S.clouds];
     const def = !S.opts.reverse && !S.opts.ignore.length && S.opts.proximity && S.opts.handles;
@@ -79,6 +79,16 @@ registerNativeHook({
       S.opts = { reverse: !!data.opts.reverse, proximity: data.opts.proximity !== false, handles: data.opts.handles !== false, ignore: Array.isArray(data.opts.ignore) ? data.opts.ignore.filter((x) => typeof x === 'string') : [] };
     }
     S.clouds = new Set(Array.isArray(data.clouds) ? data.clouds.filter((x) => typeof x === 'string') : []);
+  },
+};
+registerNativeHook(compareHook);
+// Ü5.9: sekmeden çıkarken karşılaştırma kapanır; özet, seçenekler ve bulut listesi sekmeyle saklanır
+registerDocState({
+  key: 'compare',
+  save: () => { const saved = compareHook.save() || null; closeCompare(true); return saved; },
+  restore: (doc, st) => {
+    closeCompare(true); S.opts = { reverse: false, ignore: [], proximity: true, handles: true };
+    compareHook.load(doc, st); S.loadedNative = false;
   },
 });
 
@@ -169,36 +179,8 @@ async function otherFromFile(f) {
   if (!app?.parseCad) throw new Error(t('DWG/DXF ayrıştırıcısı hazır değil'));
   const res = await app.parseCad(f.name, buf.slice(0));
   const d = new CadDocument();
-  loadQuiet(d, res.db, f.name, await compareLoadSteps());
+  loadQuiet(d, res.db, f.name, await contentLoadSteps()); // genel yükleme kancaları çalışmaz (src/quietload.js)
   return { doc: d, panels: null };
-}
-/**
- * Karşı belge için yükleme adımları: yalnız içeriği geri kuran saf işlevler (gerçek açılıştaki kanca sırasıyla: dxfcompat →
- * dxfpass → region → vcad2). Genel registerLoadHook kancaları ÇALIŞMAZ: onlar açılan çizimi "geçerli çizim" sayar (standart
- * denetimi izleme belgesi, dış başvuru çözümü, sayım tablosu yenileme, "DXF kayıpsızlığı / uyumluluğu" iletileri, son yükleme
- * özetleri); karşılaştırma belgesi salt okunurdur ve başka eklentilerin durumunu değiştirmemelidir.
- */
-async function compareLoadSteps() {
-  // bölge geri kurulumu eklenti modülünde; dinamik içe aktarım (main.js'teki eklenti yükleme sırası değişmesin)
-  let restoreRegions = null;
-  try { ({ restoreRegions } = await import('./region.js')); } catch { /* bölge eklentisi yok */ }
-  const voltcad = (doc) => (e, tags) => { // ext/dxfpass.js applyVoltcad ile aynı: VOLTCAD XDATA alanları nesneye
-    const v = parseXdataValues(tagsToXdataValues(tags));
-    for (const f of registry.xdataFields || []) if (v.has(f.key)) { try { f.set(e, v.get(f.key), doc); } catch { /* yok say */ } }
-    for (const k of ['_circuit', '_circuitLabel', '_autoScale', '_state']) if (typeof v.get(k) === 'string') e[k] = v.get(k);
-  };
-  return [
-    (db, doc) => restoreFromDxf(db, doc),
-    (db, doc) => applyPassthrough(db, doc, { voltcad: voltcad(doc) }),
-    (db, doc) => restoreRegions?.(db, doc),
-    (db, doc) => applyDxfUids(db, doc, (e) => voltcadXdata(e, false)),
-  ];
-}
-/** doc.load, genel yükleme kancaları yerine verilen adımlarla (eşzamanlı; kanca listesi hemen geri konur) */
-function loadQuiet(doc, db, name, steps) {
-  const saved = registry.loadHooks;
-  registry.loadHooks = steps;
-  try { doc.load(db, name); } finally { registry.loadHooks = saved; }
 }
 async function compareFile(f) {
   if (!f) return;
@@ -547,6 +529,7 @@ function compareTool(ed) {
   const MAIN = () => t('-KARSILASTIR{n} — [Dosya(F)/Sürüm(V)/Sonraki(N)/Önceki(P)/Al(A)/Bulut(B)/CSV(C)/PDF/Liste(?)/Kapat(K)] <{def}>:', { n: S.res ? t(' ({n} fark)', { n: S.res.items.length }) : '', def: S.res ? t('Sonraki') : t('Dosya') });
   const tv = {
     step: 'main', prompt: MAIN(),
+    get spaces() { return tv.step === 'path' || tv.step === 'ver'; }, // Ü1.1: yol / sürüm adında Boşluk = metin
     onPoint() { /* nokta beklenmiyor */ },
     onValue(s) {
       const v = up(s), raw = String(s ?? '').trim();
@@ -634,12 +617,13 @@ registerInit((h) => {
   const attach = (n = 0) => {
     const d = h.modelDoc;
     if (!d?.on) { if (n < 400) setTimeout(() => attach(n + 1), 25); return; }
-    d.on((k) => {
+    onActiveDoc((k, info) => {
       if (k !== 'load') return;
+      if (info?.switch) { refreshPalette(); return; }
       if (!S.loadedNative) { S.saved = null; S.clouds = new Set(); } // DWG/DXF açıldı: önceki projenin verisi taşınmaz
       S.loadedNative = false;
       closeCompare(true); refreshPalette();
-    });
+    }, h);
   };
   attach();
 });

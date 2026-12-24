@@ -1,20 +1,32 @@
 // MATCHPROP (ÖZELLİK EŞLE) — hangi özelliklerin kaynak nesneden hedefe aktarılacağı (AutoCAD "Özellik Ayarları"). DOM yok.
 // Varlık alanları libredwg adlarıyla: layer, colorIndex / color (gerçek renk, 24 bit) / _hex, lineType, lineTypeScale,
 // lineweight, thickness, TEXT/MTEXT/ATTDEF/ATTRIB textHeight + styleName, DIMENSION ölçü stili alanları,
-// HATCH patternName / solidFill / patternType / patternAngle / patternScale / definitionLines.
+// HATCH patternName / solidFill / patternType / patternAngle / patternScale / definitionLines, çift tarama ve gradyan alanları,
+// polyline constantWidth + flag 128.
+// Ü4.7: tarama orijini HPINHERIT'e göre (settings.hpInherit): 0 hedefin orijini korunur (desen çizgileri hedef orijinine
+// yeniden kurulur), 1 kaynağın orijini de aktarılır (AutoCAD davranışı).
+// Ü3.6: AutoCAD'in bütün grupları (temel + özel); belge docs/features/ozellikler.md.
 
 import { t } from './i18n.js';
+import { patternFromDefLines, patternToDefLines } from './hatchpat.js';
 
 export const MATCH_PROPS = [
-  { key: 'layer', label: t('Katman'), short: t('Katman') },
-  { key: 'color', label: t('Renk'), short: t('Renk') },
-  { key: 'linetype', label: t('Çizgi tipi'), short: t('Çizgi tipi') },
-  { key: 'ltscale', label: t('Çizgi tipi ölçeği'), short: t('Ç.tipi ölçeği') },
-  { key: 'lineweight', label: t('Çizgi kalınlığı (lineweight)'), short: t('Çizgi kalınlığı') },
-  { key: 'thickness', label: t('Kalınlık (thickness — 3B yükseklik)'), short: t('Kalınlık') },
-  { key: 'text', label: t('Yazı: yükseklik ve yazı stili'), short: t('Yazı') },
-  { key: 'dim', label: t('Ölçü: ölçü stili ve ölçü özellikleri'), short: t('Ölçü') },
-  { key: 'hatch', label: t('Tarama: desen, ölçek, açı'), short: t('Tarama') },
+  { key: 'color', label: t('Renk'), short: t('Renk'), group: 'basic' },
+  { key: 'layer', label: t('Katman'), short: t('Katman'), group: 'basic' },
+  { key: 'linetype', label: t('Çizgi tipi'), short: t('Çizgi tipi'), group: 'basic' },
+  { key: 'ltscale', label: t('Çizgi tipi ölçeği'), short: t('Ç.tipi ölçeği'), group: 'basic' },
+  { key: 'lineweight', label: t('Çizgi kalınlığı (lineweight)'), short: t('Çizgi kalınlığı'), group: 'basic' },
+  { key: 'transparency', label: t('Saydamlık'), short: t('Saydamlık'), group: 'basic' },
+  { key: 'thickness', label: t('Kalınlık (thickness — 3B yükseklik)'), short: t('Kalınlık'), group: 'basic' },
+  { key: 'plotstyle', label: t('Çizdirme stili'), short: t('Çizdirme stili'), group: 'basic' },
+  { key: 'dim', label: t('Ölçü: ölçü stili ve ölçü özellikleri'), short: t('Ölçü'), group: 'special' },
+  { key: 'text', label: t('Yazı: yükseklik ve yazı stili'), short: t('Yazı'), group: 'special' },
+  { key: 'hatch', label: t('Tarama: desen, ölçek, açı'), short: t('Tarama'), group: 'special' },
+  { key: 'polyline', label: t('Polyline: genişlik ve çizgi tipi üretimi'), short: t('Polyline'), group: 'special' },
+  { key: 'viewport', label: t('Görünüm penceresi: ölçek, kilit, gölgeleme'), short: t('Görünüm penceresi'), group: 'special' },
+  { key: 'table', label: t('Tablo: tablo stili'), short: t('Tablo'), group: 'special' },
+  { key: 'material', label: t('Malzeme'), short: t('Malzeme'), group: 'special' },
+  { key: 'mleader', label: t('Çoklu kılavuz: stil ve ok boyu'), short: t('Çoklu kılavuz'), group: 'special' },
 ];
 
 export const defaultMatchSettings = () => Object.fromEntries(MATCH_PROPS.map((p) => [p.key, true]));
@@ -24,7 +36,44 @@ export const THICKNESS_TYPES = new Set(['LINE', 'ARC', 'CIRCLE', 'POINT', 'LWPOL
 const TEXT_TYPES = new Set(['TEXT', 'MTEXT', 'ATTDEF', 'ATTRIB']);
 /** VoltCAD ölçü stili alanları (DIMSTYLE karşılığı; DXF'te VOLTCAD* ölçü stillerine yazılır) */
 export const DIM_KEYS = ['styleName', '_dimTxt', '_dimAsz', '_dimExo', '_dimExe', '_prec', '_aprec', '_dsep', '_tick', '_lfac', '_suffix'];
-const HATCH_KEYS = ['patternName', 'solidFill', 'patternType', 'patternAngle', 'patternScale', 'definitionLines', 'numberOfDefinitionLines'];
+const HATCH_KEYS = ['patternName', 'solidFill', 'patternType', 'patternAngle', 'patternScale', 'patternDouble', 'definitionLines', 'numberOfDefinitionLines',
+  'gradientFlag', 'gradientName', 'gradientRotation', 'gradientDefinition', 'colorTint', 'gradientColorFlag', 'numberOfColors', 'gradientColors'];
+const sameXY = (a, b) => (!a && !b) || (!!a && !!b && Math.abs(a.x - b.x) < 1e-12 && Math.abs(a.y - b.y) < 1e-12);
+
+/**
+ * Tarama özelliklerini aktarır (e yerinde değişir). inherit: kaynağın desen orijini de alınır (HPINHERIT = 1);
+ * aksi hâlde hedefin orijini korunur ve kaynağın desen çizgileri hedef orijinine göre yeniden kurulur.
+ */
+export function matchHatch(e, src, { inherit = false } = {}) {
+  const keepOrigin = e._hatchOrigin ? { ...e._hatchOrigin } : null;
+  for (const k of HATCH_KEYS) copyKey(e, src, k);
+  if (inherit) { copyKey(e, src, '_hatchOrigin'); return e; }
+  if (keepOrigin) e._hatchOrigin = keepOrigin; else delete e._hatchOrigin;
+  if (src.definitionLines?.length && !sameXY(src._hatchOrigin, keepOrigin)) {
+    const scale = +src.patternScale > 0 ? +src.patternScale : 1, angle = +src.patternAngle || 0;
+    const unit = patternFromDefLines(src.definitionLines, { name: src.patternName || 'DESEN', scale, angle, origin: src._hatchOrigin || null });
+    e.definitionLines = patternToDefLines(unit, { scale, angle, origin: keepOrigin });
+    e.numberOfDefinitionLines = e.definitionLines.length;
+  }
+  return e;
+}
+/** MTEXT → MTEXT: arka plan maskesi (AutoCAD yazı özellikleriyle birlikte taşır) */
+const MTEXT_KEYS = ['backgroundFill', 'fillBoxScale', 'backgroundFillColor', 'backgroundFillTransparency'];
+const POLY_TYPES = new Set(['LWPOLYLINE', 'POLYLINE2D']);
+/** Görünüm penceresi durum bitleri (DXF 90): kilit, ekran gösterimi ayarları */
+const VP_LOCK = 16384;
+
+// Türe özgü grupların uygulayıcıları başka birimlerce genişletilir (ölçü, tablo, çoklu kılavuz, pencere …):
+//   registerMatchHandler('table', (src, dst) => bool)  → dst yerinde değiştirilir; true: bu nesne çifti için uygulandı ve
+//   yerleşik kural atlanır. Dönüş: kaydı silen işlev.
+const HANDLERS = new Map();
+export function registerMatchHandler(key, fn) {
+  if (!MATCH_PROPS.some((p) => p.key === key)) throw new Error('registerMatchHandler: ' + key);
+  if (!HANDLERS.has(key)) HANDLERS.set(key, []);
+  HANDLERS.get(key).push(fn);
+  return () => { const a = HANDLERS.get(key), i = a.indexOf(fn); if (i >= 0) a.splice(i, 1); };
+}
+const handled = (key, src, dst) => (HANDLERS.get(key) || []).some((fn) => { try { return fn(src, dst) === true; } catch (err) { console.warn('Özellik eşleme', key, err); return false; } });
 
 const textObj = (e) => ((e.type === 'ATTDEF' || e.type === 'ATTRIB') && e.text && typeof e.text === 'object' ? e.text : e);
 const copyKey = (dst, src, k) => { if (src[k] === undefined) delete dst[k]; else dst[k] = structuredClone(src[k]); };
@@ -39,6 +88,15 @@ export function settingsSummary(settings) {
   return on.length ? on.join(', ') : t('hiçbiri');
 }
 
+const isMl = (e) => e.type === 'MULTILEADER' || e.type === 'MLEADER';
+/** Polyline'ın tek genişliği; parçalar farklıysa null */
+function uniformWidth(e) {
+  if (e.constantWidth) return e.constantWidth;
+  const w = (e.vertices || []).flatMap((v) => [v.startWidth || 0, v.endWidth || 0]);
+  if (!w.length) return e.startWidth || 0;
+  return w.every((x) => x === w[0]) ? w[0] || e.startWidth || 0 : null;
+}
+
 /**
  * Kaynak özelliklerini hedefe uygular (hedefin kopyası döner; girdiler değişmez).
  * @returns {{e: object, changed: string[]}} changed: uygulanan ayar anahtarları
@@ -50,26 +108,42 @@ export function matchProps(src, dst, settings = defaultMatchSettings()) {
   if (S('layer') && src.layer != null) { e.layer = src.layer; changed.push('layer'); }
   if (S('color')) {
     put(e, 'colorIndex', src.colorIndex ?? 256, 256);
-    copyKey(e, src, 'color'); copyKey(e, src, '_hex');
+    copyKey(e, src, 'color'); copyKey(e, src, '_hex'); copyKey(e, src, 'colorName');
     changed.push('color');
   }
   if (S('linetype')) { if (ltNorm(e.lineType) !== ltNorm(src.lineType)) e.lineType = src.lineType || ''; changed.push('linetype'); }
   if (S('ltscale')) { put(e, 'lineTypeScale', src.lineTypeScale ?? 1, 1); changed.push('ltscale'); }
   if (S('lineweight')) { copyKey(e, src, 'lineweight'); changed.push('lineweight'); }
   if (S('thickness') && THICKNESS_TYPES.has(src.type) && THICKNESS_TYPES.has(e.type)) { put(e, 'thickness', src.thickness || 0, 0); changed.push('thickness'); }
-  if (S('text') && TEXT_TYPES.has(src.type) && TEXT_TYPES.has(e.type)) {
-    const s = textObj(src), t = textObj(e);
-    if (s.textHeight > 0) t.textHeight = s.textHeight;
-    copyKey(t, s, 'styleName');
-    changed.push('text');
-  }
-  if (S('dim') && src.type === 'DIMENSION' && e.type === 'DIMENSION') {
-    for (const k of DIM_KEYS) copyKey(e, src, k);
-    changed.push('dim');
-  }
-  if (S('hatch') && src.type === 'HATCH' && e.type === 'HATCH') {
-    for (const k of HATCH_KEYS) copyKey(e, src, k);
-    changed.push('hatch');
-  }
+  if (S('transparency')) { copyKey(e, src, 'transparency'); copyKey(e, src, 'transparencyType'); changed.push('transparency'); }
+  if (S('plotstyle') && (src.plotStyleName ?? '') !== (e.plotStyleName ?? '')) { copyKey(e, src, 'plotStyleName'); copyKey(e, src, 'plotStyleHardId'); changed.push('plotstyle'); }
+  if (S('material') && (src.materialName ?? '') !== (e.materialName ?? '')) { copyKey(e, src, 'materialName'); copyKey(e, src, 'materialObjectHardId'); changed.push('material'); }
+  const special = (key, ok, fn) => { if (S(key) && (handled(key, src, e) || (ok && fn() !== false))) changed.push(key); };
+  special('text', TEXT_TYPES.has(src.type) && TEXT_TYPES.has(e.type), () => {
+    const s = textObj(src), d = textObj(e);
+    if (s.textHeight > 0) d.textHeight = s.textHeight;
+    copyKey(d, s, 'styleName');
+    if (src.type === 'MTEXT' && e.type === 'MTEXT') for (const k of MTEXT_KEYS) copyKey(e, src, k);
+  });
+  special('dim', src.type === 'DIMENSION' && e.type === 'DIMENSION', () => { for (const k of DIM_KEYS) copyKey(e, src, k); });
+  special('hatch', src.type === 'HATCH' && e.type === 'HATCH', () => { matchHatch(e, src, { inherit: !!settings.hpInherit }); });
+  special('polyline', POLY_TYPES.has(src.type) && POLY_TYPES.has(e.type), () => {
+    const w = uniformWidth(src);
+    if (w != null) { // değişken genişlik aktarılmaz (AutoCAD)
+      put(e, 'constantWidth', w, 0);
+      for (const p of [e, ...(e.vertices || [])]) { if (p.startWidth) p.startWidth = w; if (p.endWidth) p.endWidth = w; }
+    }
+    put(e, 'flag', ((e.flag | 0) & ~128) | ((src.flag | 0) & 128), 0);
+  });
+  special('viewport', src.type === 'VIEWPORT' && e.type === 'VIEWPORT', () => {
+    if (src.viewHeight > 0 && src.height > 0 && e.height > 0) put(e, 'viewHeight', (e.height * src.viewHeight) / src.height);
+    if (src.statusBitFlags != null) put(e, 'statusBitFlags', ((e.statusBitFlags | 0) & ~VP_LOCK) | (src.statusBitFlags & VP_LOCK));
+    copyKey(e, src, 'renderMode');
+  });
+  special('mleader', isMl(src) && isMl(e) && !!src._ml && !!e._ml, () => {
+    if (src._ml.style) e._ml.style = src._ml.style;
+    copyKey(e, src, 'arrowheadSize'); // iniş boyu ve boşluk yazının yerini belirler: aktarılmaz
+  });
+  special('table', false, () => false); // yalnız kayıtlı uygulayıcı (tablo grafiği yeniden üretilmeli)
   return { e, changed };
 }

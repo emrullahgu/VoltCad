@@ -1,0 +1,38 @@
+{
+  "\"{name}\" yüklensin mi? ({lines} satır)": "„{name}“ laden? ({lines} Zeilen)",
+  "Betik LISP ifadeleri içeriyor.": "Das Skript enthält LISP-Ausdrücke.",
+  "Betik çizimi kaydetmek istiyor": "Ein Skript möchte die Zeichnung speichern",
+  "Betik önizleme — {name}": "Skriptvorschau – {name}",
+  "Bir betiğin sizden habersiz kaydetmesi, açtığınız dosyanın bozulmuş hâliyle değişmesine yol açabilir.": "Wenn ein Skript ohne Ihr Wissen speichert, kann die geöffnete Datei durch eine beschädigte Version ersetzt werden.",
+  "Bir kez çalıştır": "Einmal ausführen",
+  "Bu oturumda hep izin ver": "Für diese Sitzung immer zulassen",
+  "Dikkat: betik çizimi kaydetme komutu (QSAVE / SAVE) içeriyor.": "Achtung: Das Skript enthält einen Befehl zum Speichern der Zeichnung (QSAVE / SAVE).",
+  "Dikkat: dosya çizimi kaydetme komutu (QSAVE / SAVE) içeriyor.": "Achtung: Die Datei enthält einen Befehl zum Speichern der Zeichnung (QSAVE / SAVE).",
+  "Güvenlik — LISP dosyası": "Sicherheit – LISP-Datei",
+  "Her zaman çalıştır": "Immer ausführen",
+  "Kaydetme reddedildi.": "Speichern abgelehnt.",
+  "LISP korumalı alanda çalışır (disk / ağ yok) ama çizimi değiştirebilir, komut tanımlayabilir ve çizimi kaydedebilir. Yalnız güvendiğiniz kaynaktan gelen dosyaları yükleyin.": "LISP läuft in einer Sandbox (kein Zugriff auf Datenträger / Netzwerk), kann aber die Zeichnung ändern, Befehle definieren und die Zeichnung speichern. Laden Sie nur Dateien aus vertrauenswürdigen Quellen.",
+  "Yazdırma verisi geçersiz": "Ungültige Druckdaten",
+  "{name} yüklenmedi.": "{name} wurde nicht geladen.",
+  "{name} çalıştırılmadı.": "{name} wurde nicht ausgeführt.",
+  "Çalışan betik ya da LISP çizimi kaydetmek istiyor ({name}).": "Ein laufendes Skript oder eine LISP-Routine möchte die Zeichnung speichern ({name}).",
+  "Çalışan betik ya da LISP, çizimi şu dosyanın üzerine kaydetmek istiyor: {path}": "Ein laufendes Skript oder eine LISP-Routine möchte die Zeichnung über diese Datei speichern: {path}",
+  "Betik {n} satır. Çalıştırmadan önce içeriğini gözden geçirin:": {
+    "one": "Das Skript hat {n} Zeile. Prüfen Sie den Inhalt vor dem Ausführen:",
+    "other": "Das Skript hat {n} Zeilen. Prüfen Sie den Inhalt vor dem Ausführen:"
+  },
+  "… ve {n} satır daha": {
+    "one": "… und {n} weitere Zeile",
+    "other": "… und {n} weitere Zeilen"
+  },
+  "Kaydetme": "Nicht speichern",
+  "{name}: SECURELOAD=2 — güvenilir konumda olmayan LISP yüklenmedi (klasörü TRUSTEDPATHS ile ekleyin; SECURELOAD 1 iken sorulur)": "{name}: SECURELOAD=2 – LISP außerhalb eines vertrauenswürdigen Speicherorts wurde nicht geladen (Ordner mit TRUSTEDPATHS hinzufügen; bei SECURELOAD 1 wird nachgefragt)",
+  "{name}: SECURELOAD=2 — güvenilir konumda olmayan betik çalıştırılmadı (klasörü TRUSTEDPATHS ile ekleyin; SECURELOAD 1 iken sorulur)": "{name}: SECURELOAD=2 – Skript außerhalb eines vertrauenswürdigen Speicherorts wurde nicht ausgeführt (Ordner mit TRUSTEDPATHS hinzufügen; bei SECURELOAD 1 wird nachgefragt)",
+  "Güvenilen LISP ve betik dosyaları": "Vertrauenswürdige LISP- und Skriptdateien",
+  "Güven dosya içeriğinin SHA-256 özetine verilir: dosya değişirse yeniden sorulur. Listeden çıkarılan dosya (otomatik yüklenen LISP, elle açılan LISP ya da betik önizlemesi) bir sonraki açılışta yine sorulur.": "Das Vertrauen gilt dem SHA-256-Hash des Dateiinhalts: Ändert sich die Datei, wird erneut nachgefragt. Bei einer aus der Liste entfernten Datei (automatisch geladenes LISP, manuell geöffnetes LISP oder Skriptvorschau) wird beim nächsten Öffnen erneut nachgefragt.",
+  "Bir klasördeki tüm dosyalara güvenmek için TRUSTEDPATHS kullanın.": "Um allen Dateien in einem Ordner zu vertrauen, verwenden Sie TRUSTEDPATHS.",
+  "Güvenilir eklenti, LISP ve betik klasörleri (; ile ayrılmış, sonda \\... alt klasörler)": "Vertrauenswürdige Plug-in-, LISP- und Skriptordner (durch ; getrennt, ein abschließendes \\... schließt Unterordner ein)",
+  "betik": "Skript",
+  "LISP": "LISP",
+  "otomatik yükleme": "automatisches Laden"
+}

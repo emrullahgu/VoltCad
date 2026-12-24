@@ -1,0 +1,70 @@
+{
+  "Bulundu": "已找到",
+  "Engellendi (ağ yolu)": "已阻止（网络路径）",
+  "Okunamadı": "无法读取",
+  "Çok büyük": "过大",
+  "; ağ yolundakiler güvenlik için okunmadı": "；出于安全考虑，未读取网络路径上的文件",
+  "{n} resim gösterilemiyor ({names}) — Dış referanslar paletinden (XREF) dosyayı gösterin{net}": {
+    "other": "{n} 个图像无法显示（{names}）— 请在外部参照选项板 (XREF) 中指定文件位置{net}"
+  },
+  "Resim çerçevesi: 0 yok, 1 ekranda ve çıktıda, 2 yalnız ekranda": "图像边框：0 无，1 在屏幕和打印中显示，2 仅在屏幕上显示",
+  "IMAGEFRAME 0, 1 ya da 2 olmalı": "IMAGEFRAME 必须为 0、1 或 2",
+  "Resim okunamadı: {name}": "无法读取图像：{name}",
+  "Resim yolu: {name}": "图像路径：{name}",
+  "Bu yol okunmaz: yalnız yerel dosya yolları kullanılabilir.": "不会读取此路径：只能使用本地文件路径。",
+  "Ağ yolu (\\\\sunucu\\paylaşım) kendiliğinden okunmaz; \"Gözat…\" ile bir kez seçerseniz o klasöre izin verilir.": "不会自动读取网络路径 (\\\\server\\share)；使用“浏览…”选择一次文件即可允许访问该文件夹。",
+  "Yalnız dosya adı": "仅文件名",
+  "Resim yolu — {name}": "图像路径 — {name}",
+  "Resimler: {ok} bulundu, {left} eksik": "图像：找到 {ok} 个，缺少 {left} 个",
+  "Resmi ayır": "拆离图像",
+  "Resim ekle — {name}": "附着图像 — {name}",
+  "Resim çizime gömülmez; DXF ve DWG dosyasına yolu yazılır. Çizimi gönderirken resim dosyasını da gönderin.": "图像不会嵌入图形；其路径将写入 DXF 和 DWG 文件。发送图形时，请一并发送图像文件。",
+  "Eklenecek resim yok": "没有可附着的图像",
+  "Genişlik sıfırdan büyük olmalı": "宽度必须大于零",
+  "Resim eklendi: {name}": "已附着图像：{name}",
+  "Resim eklenemedi": "无法附着图像",
+  "Resim — sol alt köşeyi belirtin:": "图像 — 指定左下角点：",
+  "Resim — genişliği girin ya da sağ kenarı gösterin <{d}>:": "图像 — 输入宽度或拾取右边缘 <{d}>：",
+  "IMAGECLIP [Aç(ON)/Kapat(OFF)/Sil(D)/Yeni sınır(N)] <Yeni sınır>:": "IMAGECLIP [开(ON)/关(OFF)/删除(D)/新建边界(N)] <新建边界>：",
+  "IMAGECLIP {v}[Çokgen(P)/Dikdörtgen(R)/Ters kırp(I)] <Dikdörtgen>:": "IMAGECLIP {v}[多边形(P)/矩形(R)/反向剪裁(I)] <矩形>：",
+  "Kırpma sınırı geçersiz": "剪裁边界无效",
+  "{n} resim kırpıldı": {
+    "other": "已剪裁 {n} 个图像"
+  },
+  "IMAGECLIP — kırpılacak resmin çerçevesine tıklayın:": "IMAGECLIP — 单击要剪裁的图像的边框：",
+  "Dosya başvurulu resim bulunamadı (gömülü altlık kırpılmaz)": "未找到文件参照图像（嵌入的底图无法剪裁）",
+  "IMAGECLIP — karşı köşe:": "IMAGECLIP — 对角点：",
+  "IMAGECLIP — sonraki nokta ({n} nokta; Enter: bitir, U: geri):": {
+    "other": "IMAGECLIP — 下一点（{n} 个点；Enter：结束，U：放弃）："
+  },
+  "IMAGECLIP — ilk köşe:": "IMAGECLIP — 第一个角点：",
+  "IMAGECLIP — ilk nokta:": "IMAGECLIP — 第一点：",
+  "Önce dosya başvurulu bir resim seçin (IMAGEADJUST)": "请先选择文件参照图像 (IMAGEADJUST)",
+  "Resim ayarı — {n} resim": {
+    "other": "图像调整 — {n} 个图像"
+  },
+  "Parlaklık (0–100, varsayılan 50)": "亮度（0–100，默认 50）",
+  "Karşıtlık (0–100, varsayılan 50)": "对比度（0–100，默认 50）",
+  "Soldurma (0–100, varsayılan 0)": "淡入度（0–100，默认 0）",
+  "Çizimde dosya başvurulu resim yok": "图形中没有文件参照图像",
+  "Resim ekle — dosya başvurusu (DXF/DWG'ye yazılır)…": "附着图像 — 文件参照（写入 DXF/DWG）…",
+  "Resmi kırp — IMAGECLIP": "剪裁图像 — IMAGECLIP",
+  "Resim ayarı — parlaklık, karşıtlık, soldurma": "图像调整 — 亮度、对比度、淡入度",
+  "Eksik resimleri klasörde ara…": "在文件夹中搜索缺少的图像…",
+  "Seçilen klasör bundan sonra resim ararken de kullanılır": "以后搜索图像时也会使用所选文件夹",
+  " (dosyada {w} × {h})": " （文件中为 {w} × {h}）",
+  "Bu resim bir dış referansın içinde; yolu o çizimde değiştirilir": "此图像位于外部参照中；请在该图形中更改其路径",
+  "Resim dosyasını göster; kayıtlı yol buna göre değişir": "指定图像文件的位置；保存的路径将相应更改",
+  "Dosyayı yeniden ara ve oku": "重新搜索并读取文件",
+  "Resmin bütün örneklerini ve tanımını çizimden kaldır": "从图形中删除该图像的所有实例及其定义",
+  "Parlaklık": "亮度",
+  "Karşıtlık": "对比度",
+  "Soldurma": "淡入度",
+  "Kırpma": "剪裁",
+  "{n} resim çok büyük olduğu için çıktıya eklenemedi; PDF çıktısı kullanın": {
+    "other": "{n} 个图像过大，无法包含在输出中；请使用 PDF 输出"
+  },
+  "Resim dosyasını seçin": "选择图像文件",
+  "Resim dosyasını seçin — {name}": "选择图像文件 — {name}",
+  "Resim arama klasörü": "图像搜索文件夹"
+}

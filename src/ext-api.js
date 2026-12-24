@@ -49,9 +49,19 @@ export function extData(key, init = {}) {
 // Ek kayıt türü (.vcad v2 / kalıcı UID):
 //   registerXdataField({key, label?, inBlocks?, get(e, doc), set(e, value, doc)})
 //     DXF 2004'te nesnenin VOLTCAD XDATA'sına ek dizgi alanı (get boş dönerse yazılmaz); yüklemede set ile geri yüklenir
-//     (model/pafta nesneleri). inBlocks: blok tanımındaki nesnelere de yazılır (geri okuması eklentinin işidir).
+//     (model/pafta nesneleri). inBlocks: blok tanımındaki nesnelere de yazılır (geri okuması eklentinin işidir). geometry: set çizimi değiştirir → nesne yeniden kurulur.
 registry.xdataFields = [];
 export function registerXdataField(f) { registry.xdataFields.push(f); }
+
+// Tutamaç sağlayıcısı (Ü3.3, src/grips.js; ör. ölçü nesnelerinin tutamaçları). Yerleşik kurala baskındır:
+//   registerGripProvider(['DIMENSION'], {
+//     grips(e, {bbox, mid, px, id, doc}) → [{k, x, y, mid?}]   dünya koordinatı; k 'move' ile başlarsa tutamaç nesneyi taşır; null: yerleşik kural
+//     stretch(e, grips, dx, dy) → true | false (bu noktayla olmaz) | null (yerleşik kural)   e kopyadır, yerinde değiştirilir
+//     options?(e, k) → [{id, label, prompt?, now?, disabled?, title?}]   çok işlevli menü; ilki {id:'stretch'} olmalı
+//     apply?(e, k, id, p) → boolean })                          seçeneği uygular (now: p null)
+registry.gripProviders = {};
+export function registerGripProvider(types, p) { for (const y of [].concat(types)) registry.gripProviders[String(y).toUpperCase()] = p; }
+
 // ---- Ek uzantı noktaları (sona eklenir) ----
 //   registerNativeHook({key, save: (doc) => data|undefined, load: (doc, data) => void})
 //       .vcad'de belge kapsamlı eklenti verisi (toNative → o.docExt[key]; loadNative → load(doc, o.docExt?.[key]); veri yoksa undefined)
@@ -299,6 +309,11 @@ export function mfAssist(input, ctx, onPick) {
 registry.scriptHooks = registry.scriptHooks || [];
 registry.dxfHeaderHooks = registry.dxfHeaderHooks || [];
 export function registerScriptHook(h) { registry.scriptHooks.push(h); return () => { const i = registry.scriptHooks.indexOf(h); if (i >= 0) registry.scriptHooks.splice(i, 1); }; }
+// Ölçü stili başvurusu (src/ext/dimstyle.js): DXF 2004 yazıcısı yerel ölçünün 3 grubuna yazılacak stil adını sorar.
+//   registerDimStyleRef((e, w) => ({name, xd: [[kod, değer], …]}) | null)   xd: stilden farklar (ACAD "DSTYLE" XDATA'sı)
+//   null → yazıcının içerik anahtarlı VOLTCAD_n kaydı. Dönen adın DIMSTYLE kaydını kancayı kuran eklenti yazar.
+registry.dimStyleRef = registry.dimStyleRef || null;
+export function registerDimStyleRef(fn) { registry.dimStyleRef = fn; }
 export function registerDxfHeaderHook(fn) { registry.dxfHeaderHooks.push(fn); }
 // ---- d2x/pluginhost ----
 // Çalışma anında eklenti yükleme ve SECURELOAD (src/plugin-host.js, src/ext/pluginhost.js; docs/features/pluginhost.md)
@@ -724,3 +739,224 @@ export function pointerFiltered(type, e, ed) {
 //   değişikliğin içindedir; her eş yeniden türetirse çakışan yazımlar doğar. Bu onarımı yalnız collab-invariants'ın tek
 //   onarım kiracısı yapar. Önbellek temizleme / yeniden çizim gibi yan etkisiz tepkiler serbesttir.
 //   ("undo dışındaki her tür yerel düzenlemedir" varsayımı artık yanlıştır; kind === 'commit' | 'redo' denetlenmelidir.)
+// ---- u0/guvenlik ----
+// Ü0 güvenlik Y-3 (docs/features/security.md): elle açılan LISP / betik dosyası ve betikten kaydetme onayı.
+//   registerLispOpenGuard(async ({kind, name, code, path}) => boolean)
+//       kind: 'lsp'  — .lsp dosyası yüklenecek (Aç, sürükle-bırak, komut satırı / dosya ilişkilendirmesi, LISP sekmesi)
+//             'scr'  — .scr betiği çalıştırılacak (önizleme)
+//             'save' — betik ya da LISP (command "QSAVE") çizimi kaydedecek (path: sessizce yazılacak yol ya da null)
+//       Tüm koruyucular true dönmeli; hata = ret. Koruyucu hiç yoksa RET (güvenli varsayılan; src/ext/pluginhost.js kaydeder).
+//   lispOpenAllowed(req) → Promise<boolean>   (main.js EXT.lispOpenAllowed(...) olarak çağırır)
+registry.lispOpenGuards = registry.lispOpenGuards || [];
+export function registerLispOpenGuard(fn) {
+  if (typeof fn !== 'function') throw new Error('registerLispOpenGuard: fn gerekli');
+  registry.lispOpenGuards.push(fn);
+  return () => { const i = registry.lispOpenGuards.indexOf(fn); if (i >= 0) registry.lispOpenGuards.splice(i, 1); };
+}
+export async function lispOpenAllowed(req) {
+  const list = registry.lispOpenGuards;
+  if (!list.length) { console.warn('LISP / betik onay koruyucusu yok: reddedildi', req && req.kind); return false; }
+  for (const fn of list.slice()) {
+    try { if (!(await fn(req || {}))) return false; } catch (err) { console.warn('LISP / betik onay koruyucusu', err); return false; }
+  }
+  return true;
+}
+registry.lispOpenAllowed = lispOpenAllowed;
+// --- Dalga 4: agent-keys-privacy ---
+// Ajan anahtar kasası ve KVKK katmanı (src/agent/{consent,redact,keyvault}.js, electron/ipc/secrets.cjs,
+// src/ext/agent-settings.js; docs/features/agent-keys-privacy.md).
+//   agentPrivacy() → null ya da {provider(id?) (GİZLEYEN + KVKK önizlemeli sağlayıcı; agent-ui runAgent'e bunu vermeli,
+//       agentProviders().provider() değil), redactor(scope?), settings(), consentStore, openSettings()}
+//   setAgentPrivacy(api)   (src/ext/agent-settings.js kurar)
+let agentPrivacyApi = null;
+export function setAgentPrivacy(api) { agentPrivacyApi = api || null; }
+export function agentPrivacy() { return agentPrivacyApi; }
+
+// --- Dalga 4: pwa-dosya ---
+// Platform dosya katmanı (src/platform/files.js saf mantık, src/ext/pwafiles.js arayüz; docs/features/pwa-dosya.md).
+// YALNIZ web sürümünde kurulur; Electron'da kurulmaz ve src/main.js masaüstü yolu (desktop.openFile / saveFile) değişmez.
+//   setFilePlatform(p) / filePlatform()   p = {pickOpen({accept}), save({name, data, type, filters, key, reuse}),
+//       opened({name, data, handle}), attach({openAny, download}), forget(key?)}; registry.filePlatform aynı nesnedir.
+//       pickOpen → {file, handle} | null (iptal) | undefined (seçici yok: <input type=file> yolu).
+//       save → {how: 'fsa'|'share'|'download', name} | null (iptal). key + reuse: FSA'da "Kaydet" aynı dosyaya yazar.
+export function setFilePlatform(p) { registry.filePlatform = p || null; }
+export function filePlatform() { return registry.filePlatform || null; }
+
+// --- Ürünleşme Ü1.2: yapılandırılmış istem ---
+// AutoCAD biçimli komut istemi (src/prompt.js; docs/features/prompt-api.md). Eklenti araçları da kullanır:
+//   toolPrompt(ed, tool, text, {title, keywords:[{key:'Close', tr:'Kapat', alias:['C','K']}], default, defaultText,
+//       inputKind:'point'|'distance'|'angle'|'int'|'real'|'string'|'keyword'|'selection', onPoint, onValue, onKeyword,
+//       onEnter, onText, onSelection}) → spec ('selection': nesne seçimi motoru, src/selectobj.js) (tool.spec, tool.prompt kurulur; seçenekler komut satırında tıklanabilir)
+//   promptTool(ed, {start(tool), preview?, base?, cancel?…}) → onPoint/onValue/finish geçerli isteme giden araç
+//   matchKeyword(input, keywords) → ortak seçenek ayrıştırıcı (AutoCAD kısaltması/önek + Türkçe + takma ad + _evrensel)
+export { prompt as toolPrompt, promptTool, matchKeyword, readInput, makeSpec } from './prompt.js';
+
+// --- Ürünleşme Ü4 (u4-plot): yazdırma çekirdeği ---
+// PLOT / -PLOT / PAGESETUP / PREVIEW (src/plot/*.js, src/ext/plot.js; docs/features/plot.md).
+//   registerPlotStyleTable({name: 'acad.ctb', kind?: 'ctb'|'stb', colorMode?: 'color'|'mono'|'gray',
+//                           styleFor(p, {doc, layer}) => ({color?: '#rrggbb', lw?: mm}) | null}) → çıkış işlevi
+//       PLOT / PAGESETUP diyaloğunun "çizim stili tablosu" listesine tablo ekler (Ü4.4 CTB/STB birimi bağlar).
+//       styleFor her çizim ilkeli (p.color, p.layer, p.lw …) için çağrılır; hata = stil yok. monochrome.ctb ve
+//       grayscale.ctb yerleşiktir (kayıt gerekmez).
+//   plotStyleTables() → kayıtlı tabloların kopyası
+registry.plotStyleTables = registry.plotStyleTables || [];
+export function registerPlotStyleTable(tbl) {
+  if (!tbl || typeof tbl.name !== 'string' || !tbl.name.trim()) throw new Error('registerPlotStyleTable: name gerekli');
+  registry.plotStyleTables.push(tbl);
+  return () => { const i = registry.plotStyleTables.indexOf(tbl); if (i >= 0) registry.plotStyleTables.splice(i, 1); };
+}
+export function plotStyleTables() { return registry.plotStyleTables.slice(); }
+// --- Ürünleşme Ü4.4: çizim stili tabloları (CTB/STB) ---
+// PDF çizdirme (src/pdf.js pageContent) o.plotStyle verilmezse registry.plotStyleFor(doc, o) sorar; dönen değer
+// src/plotstyle/model.js makeStyler sonucu, makeTable kaydı ya da null (tablo yok → eski davranış, o.mono geçerli).
+// Sağlayıcıyı src/ext/plotstyles.js kurar (çizimin etkin tablosu, .vcad 'plotstyle'; paftada model belgesinin ayarı).
+//   setPlotStyleProvider(fn)   fn(doc, o) → styler | table | null ; hata fırlatırsa tablo kapalı sayılır
+export function setPlotStyleProvider(fn, names) { registry.plotStyleFor = typeof fn === 'function' ? fn : null; registry.plotStyleNames = typeof names === 'function' ? names : null; }
+//   plotStyleNames() → sağlayıcının tablo adları (PLOT penceresinin listesi)
+export function plotStyleNames() { try { return registry.plotStyleNames ? registry.plotStyleNames() : []; } catch { return []; } }
+// --- Ürünleşme Ü4.6: PUBLISH / PDF çıktı kancaları ---
+// PDF çıktısında raster ve özel ilkel türleri (src/pdf.js pageContent; docs/features/publish.md).
+//   registerPdfImageResolver(async (src, prim) => {w, h, rgb|rgba|jpeg} | null)   'img' ilkelinin kaynağını piksele çevirir
+//       (ör. OLE2FRAME önizleme bitmap'i, harici IMAGE dosyası). Sırayla denenir; ilk dolu sonuç kullanılır.
+//   registerPdfPrimEmitter(type, (prim, {X, Y, k, PT, n, color, mono}) => 'PDF işleçleri' | '')   eklentinin ilkel türü
+//       (prim.t === type) için içerik akışı parçası; X/Y çizim → pt dönüşümü.
+//   registerPublishSource({id, label, sheets(host) → [{key, label, doc, layout|null, group}]})  PUBLISH sayfa listesine ek kaynak
+//       (ör. çoklu çizim sekmesi geldiğinde açık diğer çizimler). src/ext/publish.js okur.
+registry.pdfImageResolvers = [];
+registry.pdfPrimEmitters = {};
+registry.publishSources = [];
+export function registerPdfImageResolver(fn) { if (typeof fn === 'function') registry.pdfImageResolvers.push(fn); }
+export function registerPdfPrimEmitter(type, fn) { if (type && typeof fn === 'function') registry.pdfPrimEmitters[String(type)] = fn; }
+export function registerPublishSource(src) { if (src && typeof src.sheets === 'function') registry.publishSources.push(src); }
+// --- Ürünleşme Ü6: hesap-yetki ---
+// Hesap, abonelik kademeleri ve özellik bayrakları (src/license/*, src/ext/license.js, electron/ipc/license.cjs, server/;
+// docs/features/hesap-yetki.md). Özellik anahtarları src/license/plans.js FEATURES ('elec.calc', 'data.catalog', 'ai.quota',
+// 'cloud.storage', 'team.cloud' …). Kip 'off' (hesap sunucusu yapılandırılmamış topluluk derlemesi) iken her özellik açıktır.
+//   hasFeature(f) → bool                       eşzamanlı karar (imzası doğrulanmış yetki belirtecinden)
+//   requireFeature(f, {label?}) → Promise<bool> yetkisizse yükseltme / deneme penceresi; strict kipte false, honor kipte
+//                                               kullanıcı "Yine de devam et" derse true
+//   proBadge(f) → HTMLElement | null           "PRO" / "TEAM" rozeti (özellik açıksa ya da kip kapalıysa null)
+//   licenseState() → {mode, plan, features, status, offline, trial, seat, watermark, …} | null
+//   onLicenseChange(fn) → çıkış işlevi
+//   registerFeatureCommand(f, ['ickomut', …]) → çıkış işlevi   komut satırı / araç çubuğu kapısı ve PRO rozeti için
+//   setLicenseApi(api)                         (src/ext/license.js kurar)
+let licenseApi = null;
+const pendingFeatureCommands = [];
+export function setLicenseApi(api) {
+  licenseApi = api || null;
+  if (licenseApi) for (const [f, names, box] of pendingFeatureCommands.splice(0)) box.off = licenseApi.registerFeatureCommand(f, names);
+}
+export function hasFeature(f) { return licenseApi ? licenseApi.hasFeature(f) : true; }
+export function requireFeature(f, opts = {}) { return licenseApi ? licenseApi.requireFeature(f, opts) : Promise.resolve(true); }
+export function proBadge(f) { return licenseApi ? licenseApi.proBadge(f) : null; }
+export function licenseState() { return licenseApi ? licenseApi.state() : null; }
+export function onLicenseChange(fn) { return licenseApi ? licenseApi.onChange(fn) : () => {}; }
+export function registerFeatureCommand(f, names) {
+  if (licenseApi) return licenseApi.registerFeatureCommand(f, names);
+  const box = { off: null };
+  const rec = [f, names, box];
+  pendingFeatureCommands.push(rec);
+  return () => { const i = pendingFeatureCommands.indexOf(rec); if (i >= 0) pendingFeatureCommands.splice(i, 1); box.off?.(); };
+}
+// --- Ürünleşme Ü6.9: bulut-depo ---
+// Bulut proje deposu (src/cloud/*, src/ext/cloud.js, server/storage; docs/features/cloud.md). Bulut istekleri çıkış
+// kapısından geçer (hedef 'voltcad-cloud'); yetki, hesap servisinin imzaladığı yetki belirteciyle (Ü6.2) sağlanır.
+//   setCloudTokenProvider(fn: async ({refresh}) => belirteç | null) → kaydı kaldıran işlev. Hesap / yetki modülü kurar
+//       (src/ext/license.js); belirteç hesap servisinin DEPOYA ÖZEL kısa ömürlü hizmet belirtecidir (typ vc-svc+jwt, aud
+//       voltcad-storage; server/storage/README.md sözleşme) — genel yetki ya da yenileme belirteci verilmez. refresh true:
+//       depo eldekini reddetti, yenisi alınır. null dönerse kullanıcıdan giriş istenir.
+//   cloudToken({refresh, strict}) → Promise<belirteç | null>   (sağlayıcı yoksa null; hata verirse null, strict ise hata fırlar)
+let cloudTokenProvider = null;
+export function setCloudTokenProvider(fn) {
+  cloudTokenProvider = typeof fn === 'function' ? fn : null;
+  const mine = cloudTokenProvider;
+  return () => { if (cloudTokenProvider === mine) cloudTokenProvider = null; };
+}
+export async function cloudToken({ refresh = false, strict = false } = {}) {
+  if (!cloudTokenProvider) return null;
+  try { const v = await cloudTokenProvider({ refresh }); return typeof v === 'string' && v ? v : null; } catch (err) {
+    if (strict) throw err;
+    console.warn('Bulut belirteci', err); return null; }
+}
+// --- Ü7 O-2: çıktı öncesi denetim ---
+// fn(docs: CadDocument[], kind) → true: sür, false: vazgeç (src/pdf.js outputAllowed). Ör. src/ext/tesslimit.js: eksik açılmış çizim onayı.
+registry.outputGuards = [];
+export function registerOutputGuard(fn) { registry.outputGuards.push(fn); return () => { const i = registry.outputGuards.indexOf(fn); if (i >= 0) registry.outputGuards.splice(i, 1); }; }
+// --- Ürünleşme Ü8A: tek tık proje dosyası (PROJEPAKET) ---
+// Paket bölümü sağlayıcıları (src/projpack.js saf mantık, src/ext/projpack.js arayüz; docs/features/projpack.md).
+//   registerPackPart({key, label, section: 'drawing'|'sheets'|'calc'|'reports'|'boq'|'revisions'|'other', order?,
+//       defaultOn?: boolean, available(ctx) → true | false | 'neden metni', build(ctx) → Promise<[{name, data, mime?, title?}]>})
+//   ctx = {host, doc (model), project (pano projesi), meta: {project, location, owner, author, date, revision}, revisions}
+//   Aynı key ile ikinci kayıt öncekinin yerine geçer (ör. ön kontrol / revizyon etki raporu birimi kendi bölümünü ekler).
+registry.packParts = [];
+export function registerPackPart(p) {
+  if (!p || !p.key || typeof p.build !== 'function') return;
+  const i = registry.packParts.findIndex((x) => x.key === p.key);
+  if (i >= 0) registry.packParts[i] = p; else registry.packParts.push(p);
+}
+// --- Ürünleşme Ü2.6: DWG yerinde kayıt — kayıt işleyicisi ---
+//   registerSaveHandler(fn)   fn({saveAs, format, doc, app}) → Promise<boolean>; true: kaydı işleyici yaptı (DXF yazılmaz).
+//       src/ext/dwginplace.js kaydeder: DWG'den açılan çizim özgün DWG sürümüyle yerinde kaydedilir; desteklenmezse yedek yazıcı.
+//   runSaveHandlers(ctx)      main.js kayıt girişinden çağrılır (tek satırlık bağlantı noktası, docs/features/dwg-yerinde.md);
+//       ilk true dönen işleyicide durur. Hatalı işleyici yok sayılır (false sayılır).
+registry.saveHandlers = registry.saveHandlers || [];
+export function registerSaveHandler(fn) { registry.saveHandlers.push(fn); return () => { const i = registry.saveHandlers.indexOf(fn); if (i >= 0) registry.saveHandlers.splice(i, 1); }; }
+export async function runSaveHandlers(ctx = {}) {
+  for (const fn of registry.saveHandlers) {
+    try { if (await fn(ctx)) return true; } catch (err) { console.warn('Kayıt işleyicisi hatası', err); }
+  }
+  return false;
+}
+// --- Ürünleşme Ü3.6: Özellikler paleti ---
+// Palet src/ext/propspalette.js'te çizilir (main.js renderProps yalnız çağırır); belge: docs/features/ozellikler.md
+//   registerPropsPalette((box: HTMLElement) => void)
+//   Türe özgü alan eklemek:         src/props/registry.js  registerEntityProps(TÜR, alanlar)
+//   MATCHPROP grubunu genişletmek:  src/matchprop.js       registerMatchHandler(anahtar, (src, dst) => bool)
+registry.propsPalette = registry.propsPalette || null;
+export function registerPropsPalette(fn) { registry.propsPalette = fn; }
+// --- Ürünleşme Ü5.9: çizim sekmeleri (docs/features/dosya-sekmeleri.md) ---
+// Her sekmenin kendi CadDocument'ı vardır; host.modelDoc ETKİN sekmenin belgesidir ve sekme değişince değişir.
+//   onActiveDoc(fn, h?)       host.modelDoc.on yerine kullanılır: fn(kind, info, doc) hangi sekme etkinse onun olaylarını alır.
+//       Sekme değişince fn('load', {switch: true}, doc) gelir: panel / önizleme durumu tazelenir ama belgeye bağlı veri SİLİNMEZ.
+//       Belge gerçekten yüklendiyse info tanımsızdır. host.onActiveDoc yoksa (testler) host.modelDoc.on'a düşer.
+//   registerDocState({key, save(doc), restore(doc, state|undefined)})   modül düzeyindeki belgeye bağlı durum: sekmeden çıkarken
+//       save (eski belge hâlâ etkin), girince restore çağrılır; yeni sekmede state tanımsızdır → modül sıfırlanmalıdır.
+//       forget?(state, doc): sekme kapanınca (kilit bırakma, geçici dosya silme).
+//   holdTabs(iş, {hard})      iş (söz) sürerken sekme değiştirilemez. hard: kayıt gibi; dosya açma bile bitmesini bekler.
+//   tabsHeld()                {soft, hard} süren iş sayıları
+registry.docStates = [];
+registry.fileTabs = null; // src/ext/filetabs.js kurar; yoksa (web görüntüleyici) tek belge kipi
+registry.saveAllDrawings = null; // SAVEALL'un bütün sekmeler uygulaması (filetabs.js kurar, filecmds.js çağırır)
+export function onActiveDoc(fn, h = host) {
+  if (typeof h?.onActiveDoc === 'function') return h.onActiveDoc(fn);
+  return h?.modelDoc?.on?.((kind) => fn(kind, undefined, h.modelDoc)) || (() => {});
+}
+export function registerDocState(s) {
+  if (!s || !s.key || typeof s.restore !== 'function') return;
+  const i = registry.docStates.findIndex((x) => x.key === s.key);
+  if (i >= 0) registry.docStates[i] = s; else registry.docStates.push(s);
+}
+const SOFT_HOLD_MS = 60000; // hiç çözülmeyen söz (yerine başka pencere açılan soru) sekmeleri kalıcı kilitlemesin
+const holds = new Set();
+export function holdTabs(work, { hard = false } = {}) {
+  if (typeof work?.then !== 'function') return work;
+  const h = { hard, t: Date.now() };
+  holds.add(h);
+  const off = () => holds.delete(h);
+  work.then(off, off);
+  return work;
+}
+export function tabsHeld() {
+  let soft = 0, hard = 0;
+  for (const h of holds) { if (h.hard) hard++; else if (Date.now() - h.t < SOFT_HOLD_MS) soft++; else holds.delete(h); }
+  return { soft, hard };
+}
+// --- Ürünleşme Ü5.3: Katman Özellikleri Yöneticisi ---
+//   registerLayersPalette({render: (box) => void, counts: () => void})   src/ext/layerpalette.js; main.js renderLayers yalnız çağırır
+registry.layersPalette = registry.layersPalette || null;
+export function registerLayersPalette(p) { registry.layersPalette = p; }
+//   registerXrefSource({key, rows: (doc) => satır[]})   Dış referanslar paletine başka referans türleri ekler
+//     (görüntü, PDF, nokta bulutu…). satır: {id, name, status, type, count?, bad?: bool, title?, details: [[etiket, değer]],
+//     actions: [{label, title?, danger?, run}], select?: () => void (çift tık)}. id kaynağı içinde tekildir.
+registry.xrefSources = registry.xrefSources || [];
+export function registerXrefSource(s) { registry.xrefSources.push(s); registry.xrefPalette?.(); return () => { const i = registry.xrefSources.indexOf(s); if (i >= 0) registry.xrefSources.splice(i, 1); }; }

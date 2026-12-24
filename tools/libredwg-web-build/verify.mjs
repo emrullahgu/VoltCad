@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { LibreDwg } from '@mlightcad/libredwg-web';
 import { writeDxf2004 } from '../../src/dxf2004.js';
-import { writeDwgFromDxf, adaptFork } from '../../src/dwg/pipeline.js';
+import { writeDwgFromDxf, adaptFork, DWG_DXF_OPTS } from '../../src/dwg/pipeline.js';
 import { checkText } from '../../src/dwg/selfcheck.js';
 import { fixtureDoc } from '../../tests/dwgwrite-fixture.js';
 
@@ -22,7 +22,7 @@ if (!jsOnly) {
   const mod = await import(pathToFileURL(forkJs).href);
   fork = adaptFork(await (mod.default || mod.createDxf2Dwg)({ locateFile: () => forkWasm, print: () => {}, printErr: () => {} }));
 }
-const res = writeDwgFromDxf(writeDxf2004(fixtureDoc()), { lib, fork, backend: jsOnly ? 'js' : 'wasm' });
+const res = writeDwgFromDxf(writeDxf2004(fixtureDoc(), DWG_DXF_OPTS), { lib, fork, backend: jsOnly ? 'js' : 'wasm' });
 console.log(checkText(res));
 const out = path.join(here, '.work', 'voltcad_fikstur_r2000.dwg');
 fs.mkdirSync(path.dirname(out), { recursive: true });

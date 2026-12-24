@@ -1,0 +1,64 @@
+{
+  "MLEADER DXF yazımı: 1 yerel MULTILEADER (varsayılan, AutoCAD gibi), 0 LEADER + MTEXT / INSERT (eski programlarla uyumlu)": "Запись MLEADER в DXF: 1 — собственный MULTILEADER (по умолчанию, как в AutoCAD), 0 — LEADER + MTEXT / INSERT (совместимо со старыми программами)",
+  "DXF kaydında varsayılan olarak yerel MULTILEADER ve MLEADERSTYLE nesneleri yazılır; MLEADERDXF = 0 ile LEADER + MTEXT / INSERT yazılır.": "По умолчанию при сохранении в DXF записываются собственные объекты MULTILEADER и MLEADERSTYLE; при MLEADERDXF = 0 записываются LEADER + MTEXT / INSERT.",
+  "Açılışta görüntülenemeyen nesneler (proxy, OLE, ACIS…) için bilgi göster: 1 göster (AutoCAD varsayılanı), 0 gösterme": "Показывать при открытии сведения об объектах, которые невозможно отобразить (proxy, OLE, ACIS…): 1 — показывать (по умолчанию в AutoCAD), 0 — не показывать",
+  "PROXYNOTICE 0 ya da 1 olmalı": "PROXYNOTICE должен быть равен 0 или 1",
+  "yer tutucu": "заполнитель",
+  "gösterilemiyor": "не отображается",
+  "yalnız çerçeve": "только рамка",
+  "hücrelerden çizildi": "построено по ячейкам",
+  "{n} nesne tam görüntülenemiyor: {list}. Ayrıntı ve kayıtta korunma durumu: DOSYARAPORU": {
+    "one": "{n} объект невозможно полностью отобразить: {list}. Подробности и сохранение при записи: DOSYARAPORU",
+    "few": "{n} объекта невозможно полностью отобразить: {list}. Подробности и сохранение при записи: DOSYARAPORU",
+    "many": "{n} объектов невозможно полностью отобразить: {list}. Подробности и сохранение при записи: DOSYARAPORU",
+    "other": "{n} объекта невозможно полностью отобразить: {list}. Подробности и сохранение при записи: DOSYARAPORU"
+  },
+  "kaybolan: {list}": "теряются: {list}",
+  "dönüştürülen: {list}": "преобразуются: {list}",
+  "{n} uzantı sözlüğü atıldı (nesne değişti)": {
+    "one": "Отброшен {n} словарь расширений (объект изменен)",
+    "few": "Отброшено {n} словаря расширений (объекты изменены)",
+    "many": "Отброшено {n} словарей расширений (объекты изменены)",
+    "other": "Отброшено {n} словаря расширений (объекты изменены)"
+  },
+  "{n} nesnenin XDATA'sı yazılmadı (DXFPASS = 0)": {
+    "one": "XDATA {n} объекта не записаны (DXFPASS = 0)",
+    "few": "XDATA {n} объектов не записаны (DXFPASS = 0)",
+    "many": "XDATA {n} объектов не записаны (DXFPASS = 0)",
+    "other": "XDATA {n} объекта не записаны (DXFPASS = 0)"
+  },
+  "DXF kayıp raporu — {parts}. Ayrıntı: DOSYARAPORU": "Отчет о потерях DXF — {parts}. Подробности: DOSYARAPORU",
+  "Dosya uyumluluk raporu": "Отчет о совместимости файла",
+  "Görüntüleme": "Отображение",
+  "Tüm nesneler görüntülenebiliyor.": "Все объекты могут быть отображены.",
+  "DXF 2004 kaydı": "Сохранение в DXF 2004",
+  "Korunur": "Сохраняется",
+  "Dönüştürülür": "Преобразуется",
+  "Kaybolur": "Теряется",
+  "Özel nesne yok: tüm nesneler aynı türle yazılır.": "Специальных объектов нет: все объекты записываются с тем же типом.",
+  "{n} kök sözlük girdisi (başka uygulama verisi, DATALINK, alt kayıt tanımları) korunur.": {
+    "one": "{n} запись словаря именованных объектов (данные других приложений, DATALINK, определения подложек) сохраняется.",
+    "few": "{n} записи словаря именованных объектов (данные других приложений, DATALINK, определения подложек) сохраняются.",
+    "many": "{n} записей словаря именованных объектов (данные других приложений, DATALINK, определения подложек) сохраняются.",
+    "other": "{n} записи словаря именованных объектов (данные других приложений, DATALINK, определения подложек) сохраняются."
+  },
+  "{n} nesnenin uzantı sözlüğü atılır (nesne değişti).": {
+    "one": "Словарь расширений {n} объекта отбрасывается (объект изменен).",
+    "few": "Словари расширений {n} объектов отбрасываются (объекты изменены).",
+    "many": "Словари расширений {n} объектов отбрасываются (объекты изменены).",
+    "other": "Словари расширений {n} объекта отбрасываются (объекты изменены)."
+  },
+  "{n} nesnenin XDATA'sı yazılmaz (DXFPASS = 0).": {
+    "one": "XDATA {n} объекта не записываются (DXFPASS = 0).",
+    "few": "XDATA {n} объектов не записываются (DXFPASS = 0).",
+    "many": "XDATA {n} объектов не записываются (DXFPASS = 0).",
+    "other": "XDATA {n} объекта не записываются (DXFPASS = 0)."
+  },
+  "OLE nesneleri (gömülü Excel/Word) içerikleri çizilemediği için çerçeve ve etiketle gösterilir; veri DXF kaydında aynen korunur. DWG (R2000) kaydında OLE, proxy ve ACIS nesneleri korunmayabilir — AutoCAD'e DXF ile dönmek daha güvenlidir.": "Объекты OLE (внедренные Excel/Word) отображаются рамкой с подписью, так как их содержимое невозможно отрисовать; при сохранении в DXF данные сохраняются без изменений. При сохранении в DWG (R2000) объекты OLE, proxy и ACIS могут не сохраниться — для возврата в AutoCAD надежнее использовать DXF.",
+  "Dosya uyumluluk raporu (OLE, proxy, kayıp)": "Отчет о совместимости файла (OLE, proxy, потери)",
+  "OLE nesnesi: Excel tablosu": "Объект OLE: лист Excel",
+  "OLE nesnesi: Word belgesi": "Объект OLE: документ Word",
+  "OLE nesnesi: resim": "Объект OLE: изображение",
+  "OLE nesnesi: {client}": "Объект OLE: {client}",
+  "OLE nesnesi": "Объект OLE"
+}

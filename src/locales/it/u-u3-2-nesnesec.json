@@ -1,0 +1,30 @@
+{
+  "Seçimden çıkarılacak nesneleri seçin": "Selezionare gli oggetti da rimuovere",
+  "{n} bulundu, {rem} çıkarıldı, toplam {total}": "{n} trovati, {rem} rimossi, {total} in totale",
+  "{n} bulundu, {groups} grup, toplam {total}": "{n} trovati, {groups} gruppi, {total} in totale",
+  "{n} bulundu ({dup} yinelenen), toplam {total}": "{n} trovati ({dup} duplicati), {total} in totale",
+  "{n} bulundu": "{n} trovati",
+  "{n} bulundu, toplam {total}": "{n} trovati, {total} in totale",
+  "Grup adını girin": "Immettere il nome del gruppo",
+  "İlk çokgen noktasını belirtin": "Specificare il primo punto del poligono",
+  "Çizginin bitiş noktasını belirtin": "Specificare il punto finale della linea",
+  "Grup adı gerekli.": "È necessario un nome di gruppo.",
+  "Geçersiz nokta: çokgen kenarları kesişemez.": "Punto non valido: i segmenti del poligono non possono intersecarsi.",
+  "{n} nokta seçildi, {found} nesne bulundu": "{n} selezionati, {found} trovati",
+  "*Geçersiz seçim* Bir nokta ya da şunlardan biri gerekli: {list}": "*Selezione non valida* È richiesto un punto o {list}",
+  "Grup bulunamadı: {name}": "Gruppo non trovato: {name}",
+  "Çizimde seçilebilecek nesne yok.": "Nel disegno non ci sono oggetti selezionabili.",
+  "Önceki seçim kümesi yok.": "Nessun gruppo di selezione precedente.",
+  "Geri alınacak seçim yok.": "Nessuna selezione da annullare.",
+  "Alt nesne (yüz, kenar, köşe) seçimi henüz yok; nesneler bütün olarak seçilir.": "La selezione di sotto-oggetti (facce, spigoli, vertici) non è ancora disponibile; vengono selezionati oggetti interi.",
+  "Pencere kementi — türü değiştirmek için Boşluk’a basın": "Lazo finestra — premere Barra spaziatrice per scorrere le opzioni",
+  "Kesişen kement — türü değiştirmek için Boşluk’a basın": "Lazo interseca — premere Barra spaziatrice per scorrere le opzioni",
+  "Çit kementi — türü değiştirmek için Boşluk’a basın": "Lazo intercetta — premere Barra spaziatrice per scorrere le opzioni",
+  "UZAT-TAŞI": "STIRA",
+  "Esnetilecek nesneleri kesişen pencere (sağdan sola) ya da kesişen çokgenle seçin.": "Selezionare gli oggetti da stirare con finestra interseca (da destra a sinistra) o poligono interseca.",
+  "{n} kesişen pencere": {
+    "one": "{n} finestra interseca",
+    "many": "{n} finestre interseca",
+    "other": "{n} finestre interseca"
+  }
+}

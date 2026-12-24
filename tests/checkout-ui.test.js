@@ -223,3 +223,20 @@ test('soru açıkken başka pencere (#dlg) yerini alırsa kuyruk kilitlenmez: so
   await wait(100);
   assert.equal(dialogs.length, d0 + 3);
 });
+
+test('Ü5.9 sekmeye dönüş: arka plandayken değişen dosyada fileReady soru yanıtlanana kadar kaydetmeye izin vermez', async () => {
+  const st = registry.docStates.find((x) => x.key === 'checkout'), stat0 = { mtimeMs: 1, size: 1 }, D = globalThis.window.desktop;
+  const old = [D.checkFile, D.watchFile]; let release;
+  answer = () => null;
+  await open('C:/is/donus.dxf');
+  D.checkFile = async () => ({ path: 'C:/is/donus.dxf', known: stat0 });
+  D.watchFile = (p) => new Promise((r) => { release = () => r({ ok: true, path: p, stat: { mtimeMs: 99, size: 5 } }); });
+  try {
+    const saved = st.save({}); await wait(5);
+    st.restore({}, saved); await wait(5);
+    dlgEl.open = true; // başka pencere açıkken soru kuyrukta bekler
+    const p = registry.fileReady(); release(); assert.equal(await p, false);
+    [D.checkFile, D.watchFile] = old; dlgEl.open = false; await wait(700);
+    assert.equal(await registry.fileReady(), true, 'yanıtlandı');
+  } finally { [D.checkFile, D.watchFile] = old; dlgEl.open = false; }
+});

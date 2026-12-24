@@ -1,14 +1,14 @@
 // Dil seçimi (DIL / LANGUAGE / LANG): arayüz dili (kullanıcı tercihi, yeniden yüklemede uygulanır) ve
 // belgenin ÇIKTI DİLİ (çizime / PDF'e / CSV'ye yazılan metinler; .vcad'de docExt.i18n olarak saklanır).
 // Kurallar ve mimari: docs/features/i18n.md
-import { registerCommand, registerAction, registerMenuItem, registerNativeHook, registerInit, registerLoadHook, getHost } from '../ext-api.js';
+import { registerCommand, registerAction, registerMenuItem, registerNativeHook, registerInit, registerLoadHook, getHost, registry } from '../ext-api.js';
 import { t, getLang, setLang, availableLanguages, ensureLanguage, getOutLang, setOutLangResolver, SOURCE_LANG } from '../i18n.js';
 
 // Komut adları çevrilmez; Türkçe ve İngilizce adların ikisi de kayıtlıdır
 registerCommand(['DIL', 'DİL', 'LANGUAGE', 'LANG'], 'language');
 registerCommand(['CIKTIDILI', 'ÇIKTIDİLİ', 'OUTPUTLANG', 'OUTLANG'], 'language');
 registerAction('language', () => openLanguageDialog());
-registerMenuItem({ label: 'Dil / Language', run: () => openLanguageDialog() });
+registerMenuItem({ label: 'Dil / Language', cmd: 'DIL', run: () => openLanguageDialog() });
 
 /** Belgenin açıkça seçilmiş çıktı dili (yoksa null → 'tr'). Eski ve yeni çizimler varsayılan olarak Türkçe çıktı üretir;
  *  arayüz dili değişince çıktı dili kendiliğinden DEĞİŞMEZ (DIL diyaloğunda belge başına seçilir). */
@@ -90,7 +90,7 @@ export async function openLanguageDialog() {
         h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: ok }, t('Tamam'))));
   });
   if (!res) return;
-  const plan = languageChangePlan({ res, cur, curOut, wasDirty: !!doc?.dirty, hasDoc: !!doc });
+  const plan = languageChangePlan({ res, cur, curOut, wasDirty: !!doc?.dirty || !!registry.fileTabs?.anyDirty(), hasDoc: !!doc });
   if (plan.outChanged) {
     await ensureLanguage(res.out);
     doc.i18nOut = res.out;

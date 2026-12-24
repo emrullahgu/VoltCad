@@ -59,7 +59,7 @@ Ham varlık türleri: 3DSOLID, REGION, BODY, SURFACE ailesi (ACIS), ACAD_PROXY_E
 
 DWG'de ham DXF yoktur. libredwg-web'in verdiği veri kullanılır:
 - `e.xdata` DXF çiftlerine çevrilir. R2004 ve öncesinde uygulama adı UTF-16 bozuk okunur; ad bayt bayt çözülür.
-- 3DSOLID/REGION/BODY'nin ACIS verisi `convert()` çıktısında yalnız bir WASM işaretçisidir. Bu işaretçi `dwg_free`'den önce SAT metni olarak okunur. Yalnız ACIS sürüm 1 (R13–R2010) okunabilir; SAB (R2013+, ikili) okunamaz.
+- 3DSOLID/REGION/BODY'nin ACIS verisi `convert()` çıktısında yalnız bir WASM işaretçisidir. Bu işaretçi `dwg_free`'den önce SAT metni olarak okunur. ACIS sürüm 1 SAT metni, sürüm 2 (SAB, ikili) onaltılık olarak alınır; yazımda SAB SAT'a çevrilir ([uyum-ikinci-tur-b](uyum-ikinci-tur-b.md)).
 
 ### Yükleme (`applyPassthrough`, `registerLoadHook`)
 - Nesne LibreDWG'nin verdiği nesneyle tutamaçtan eşlenir ve geçiş verisi `e._pass`'a konur.
@@ -73,7 +73,7 @@ DWG'de ham DXF yoktur. libredwg-web'in verdiği veri kullanılır:
 | Durum | Davranış |
 |---|---|
 | Nesne değişmedi (özet aynı) | Yabancı XDATA, nesnenin kendi kodlarının sonuna yazılır (VOLTCAD XDATA'dan önce). Uzantı sözlüğü tutamaçtan hemen sonra `102 {ACAD_XDICTIONARY 360 … 102 }` olarak yazılır. Sözlük ağacı OBJECTS bölümüne eklenir. |
-| Nesne değişti | Yabancı XDATA korunur (ezdxf'teki gibi). Uzantı sözlüğü **yazılmaz**, çünkü içeriği eski geometriye bağlı olabilir. Tek istisna: değişen ölçü/kılavuzun `ACAD` uygulamasındaki DSTYLE geçersiz kılmaları atılır; aksi hâlde yeni ölçü stili ezilirdi. |
+| Nesne değişti | Yabancı XDATA korunur (ezdxf'teki gibi). Uzantı sözlüğü **yazılmaz**, çünkü içeriği eski geometriye bağlı olabilir; yalnız açıklamalı bağlam verisi güncellenerek yazılır (Ü2.10b). VoltCAD'in kendi ölçüsüne dönüşen ölçünün `ACAD` DSTYLE geçersiz kılmaları atılır; kaynak kaydıyla yazılan ölçü ve kılavuzda korunur. |
 | Ham varlık | Ortak özellikler (katman, renk, çizgi tipi…) güncel değerlerden yazılır, gövdenin geri kalanı aynen yazılır. Katman ya da renk değişikliği bu sayede uygulanır; ACIS verisi değişmez. |
 | Taşınmış/döndürülmüş ham varlık (`_xf`) | ACIS gövdesi VoltCAD'de dönüştürülemez. Bu yüzden anonim blok (`*U…`) + INSERT olarak yazılır ve INSERT özgün tutamacı alır. Dönüşümü AutoCAD bloğa uygular. |
 | DWG'den gelen SAT | AutoCAD'in DXF ACIS şifrelemesiyle yazılır (`AcDbModelerGeometry`, `70 1`, `1`/`3` satırları). |
@@ -138,15 +138,16 @@ Ek ayrıntılar:
 
 ## Sınırlar ve varsayımlar
 - Yalnız DXF 2004 (AC1018) yazımı kapsanır. DWG yazılmaz.
-- DWG girişinde yalnız libredwg-web'in verdiği XDATA ve 3DSOLID SAT (ACIS sürüm 1) korunur. Uzantı sözlükleri, proxy varlıklar ve SAB (R2013+) DWG'den okunamaz.
+- DWG girişinde yalnız libredwg-web'in verdiği XDATA ve 3DSOLID SAT (ACIS sürüm 1) korunur. Uzantı sözlükleri DWG'den okunamaz. SAB (R2013+), çok yüzlü ağ ve TOLERANCE okunur (Ü2.10b). Proxy varlıklar okunur: [proxy-grafik.md](proxy-grafik.md).
 - Daha yeni sürümlü bir DXF'teki (AC1021+) ham varlık AC1018 olarak yazılır. Gövdesi o sürüme özgü kodlar içeriyorsa AutoCAD bunları yok sayabilir ya da denetimde (AUDIT) uyarı verebilir.
-- ACIS SAB (ikili) içeren ham DXF varlığı, `1` grubu yoksa "verisi okunamadı" sayılır ve **yazılmaz**. Bu durum açılışta bildirilir.
+- ACIS SAB içeren varlık, SAB SAT'a çevrilemiyorsa (spline yüzey vb.) ve kaynak yaması kullanılmıyorsa **yazılmaz**; kayıp raporunda görünür.
 - Ham varlığa VoltCAD'de yalnız taşıma, döndürme, ölçekleme ve ortak özellik düzenlemesi yapılabilir. Geometrisi değiştirilemez; çizimde görüntülenmez, yalnız seçim ve özet için tutulur.
 - Bilinen türlerde (LINE, HATCH…) VoltCAD'in modellemediği alt sınıf kodları korunmaz. Korunan şeyler XDATA ve uzantı sözlüğüdür. ezdxf de bilinen türleri yeniden üretir.
 - Çok büyük (20 000+ nesne) sözlük ağaçları kısmen saklanır.
 - Tutamaç eşlemesi tutamaç dizgisiyle yapılır: yeniden numaralanan bir blok varlığına (ör. XREF içeriği) aynı blok içinden giden işaretçi, aynı tutamacı taşıyan model nesnesine çözülür.
 - İşaretçi, yazımda atlanan (ör. verisi okunamayan ham) bir nesneye gidiyorsa yine o tutamaçla yazılır (boşta başvuru; AutoCAD AUDIT düzeltir).
-- Nesne dışı OBJECTS verisi saklanmaz: kök sözlükteki üçüncü taraf girdileri, görsel stiller, malzemeler, çizim ayarları. Bu sürümün kapsamı dışındadır.
+- Kök sözlük (NOD) girdileri Ü2.1'den beri korunur: başka uygulamaların sözlükleri, `ACAD_DATALINK`, PDF/DWF/DGN alt kayıt tanımları, `ACAD_IMAGE_DICT`… (ayrıntı: [ole.md](ole.md)). VoltCAD'in kendi kurduğu girdiler (`ACAD_GROUP`, `ACAD_LAYOUT`, `ACAD_TABLESTYLE`, `ACAD_MLEADERSTYLE`, görsel stiller, malzemeler, çizim ayarları, `VOLTCAD_*`) kaynaktan taşınmaz; bunlar Ü2.3'ün ("kaynak belge + yama") kapsamındadır.
+- Ü2.1'den beri `TOLERANCE`, `SHAPE`, `SECTION`, `PDFUNDERLAY`, `DWFUNDERLAY`, `DGNUNDERLAY` ham saklanır (eskiden yazılamadıkları hâlde ham tutulmuyor ve kayıtta siliniyorlardı). Ham varlığın sahip olduğu (`360`) nesneler de onunla birlikte yazılır.
 - Kaynak: AutoCAD DXF Reference (2004 ve 2018), bölümler "Group Code Value Types", "Common Group Codes for Entities", "Extended Data", "Extension Dictionary and Persistent Reactors", "HEADER Section Group Codes ($HANDSEED)". Metin kopyalanmadı.
 
 ## Testler
@@ -160,6 +161,7 @@ Ek ayrıntılar:
   - Özel sınıflı / CLASS'sız ham varlıktan sonra eklenen ve kopyalanan nesneler yeniden açılışta kaybolmaz.
   - XREF blok varlığı ile aynı tutamaçlı model nesnesi tutamacını ve XDATA işaretçilerini korur.
   - Şablonla çakışan tutamaçlı nesneye giden 1005 işaretçisi yeni tutamaca yönlenir.
+- `tests/u2-1-ole.test.js` (Ü2.1): OLE2FRAME, ACAD_TABLE, ACAD_PROXY_ENTITY, TOLERANCE, PDFUNDERLAY + tanım, 360 nesnesi, yabancı XDATA ve NOD sözlükleriyle sentetik DXF gidiş-dönüşü; DWG OLE2FRAME → DXF; kayıp raporu.
 - `tests/dxfident.test.js`:
   - Tutamaç normalleştirme; commit'te kalıcı tutamaç; geri al/yinele.
   - Kopyada yeni tutamaç ve UID; çakışma ve devralma.

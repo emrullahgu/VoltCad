@@ -275,6 +275,7 @@ export function readTransform(rec) {
   const nums = [];
   for (const t of rec.data) {
     if (typeof t === 'number') nums.push(t);
+    else if (Array.isArray(t)) nums.push(...t.slice(0, 3)); // yeni SAB sürümleri satırları vektör olarak yazabilir
     else if (typeof t === 'string' && /\d/.test(t) && t.includes(' ')) for (const x of t.trim().split(/\s+/)) { const v = parseFloat(x); if (Number.isFinite(v)) nums.push(v); }
   }
   if (nums.length < 12) return null;

@@ -5,6 +5,7 @@
 //  - Çit (fence): çite kesen her nesnenin kesilen parçası kırpılır / çite değen ucu uzatılır
 // Çizgi–çizgi, çizgi–çember ve çember–çember kesişimleri analitik çözülür; ELLIPSE/SPLINE gerçek eğri denklemi üzerinde
 // (örnekleme + ikiye bölme, eğri–eğri için Newton) çözülür; bloklar, yazılar gibi diğer nesneler çizim ilkelleriyle temsil edilir.
+import { tameAngle } from './angle.js'; // Ü7
 import { normalizeOcs } from './document.js';
 import { piecesOf, nearestOnPiece, subEntity } from './modify.js';
 import { curveOf, nearestParam, intersectCurveSegs } from './curves.js';
@@ -16,7 +17,7 @@ const cross = (ax, ay, bx, by) => ax * by - ay * bx;
 const A_TOL = 1e-9; // açı toleransı (rad)
 
 export const TRIM_TYPES = ['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE', 'SPLINE'];
-export const EXTEND_TYPES = ['LINE', 'ARC', 'LWPOLYLINE', 'ELLIPSE'];
+export const EXTEND_TYPES = ['LINE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE'];
 
 // ---------------- Kenarlar ----------------
 // {k:'L', a, b, lo, hi}: a + v·(b−a), v ∈ [lo, hi]  (lo/hi = ±Infinity → sanal uzantı)
@@ -86,6 +87,7 @@ export function entityEdges(it, extend = false, out = []) {
   }
   // diğerleri (blok, yazı, ölçü, katı dolgu…): çizim ilkelleri — modify.js cuttingSegments ile aynı kural
   for (const p of it.prims || []) {
+    if (p.ph && p.tc) continue; // u2-2-ole-onizleme-fix: OLE önizleme içeriği kenar değil (yalnız çerçeve)
     if (p.t === 'pl') {
       const r = p.pts;
       for (let i = 0; i + 3 < r.length; i += 2) out.push(segEdge(r[i], r[i + 1], r[i + 2], r[i + 3]));
@@ -441,7 +443,10 @@ export function extendAt(e0, x, y, edges, force = null) {
     B.x = q[0]; B.y = q[1];
     return { e, end: atEnd ? 'end' : 'start' };
   }
-  if (e.type === 'LWPOLYLINE') {
+  if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') {
+    if (e.type === 'POLYLINE2D' && e.flag & 6) { // Ü3.4: yay/spline uydurulmuş: çizilen eğri uzar, uydurma çerçevesi düşer
+      e.vertices = (e.vertices || []).filter((q) => !(q.flag & 16)); e.vertices.forEach((q) => { if (q.flag) q.flag &= ~9; }); e.flag &= ~6;
+    }
     const v = e.vertices || [];
     if ((e.flag & 1) || v.length < 2) return null;
     const atEnd = pickEnd(d2(v[v.length - 1]), d2(v[0]));
@@ -478,7 +483,7 @@ export function extendAt(e0, x, y, edges, force = null) {
     const ps = { x: c[0] + r * Math.cos(e.startAngle), y: c[1] + r * Math.sin(e.startAngle) };
     const pe = { x: c[0] + r * Math.cos(e.endAngle), y: c[1] + r * Math.sin(e.endAngle) };
     const atEnd = pickEnd(d2(pe), d2(ps));
-    let sw = e.endAngle - e.startAngle; while (sw <= 1e-9) sw += TAU;
+    let sw = tameAngle(e.endAngle - e.startAngle); while (sw <= 1e-9) sw += TAU;
     const delta = arcExtend(c, r, atEnd ? e.endAngle : e.startAngle, atEnd ? 1 : -1, TAU - sw, edges);
     if (delta == null) return null;
     if (atEnd) e.endAngle = norm(e.endAngle + delta); else e.startAngle = norm(e.startAngle - delta);

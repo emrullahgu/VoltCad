@@ -1,0 +1,26 @@
+{
+  "ifade çok derin iç içe (en çok {n} düzey)": "expresión con demasiados niveles de anidamiento (como máximo {n})",
+  "DWG nesne haritası tutarsız (çakışan nesne kayıtları)": "El mapa de objetos del DWG es incoherente (registros de objetos superpuestos)",
+  "R2004 sıkıştırılmış veri bozuk (boy sınırı aşıldı)": "Los datos comprimidos R2004 están dañados (límite de tamaño superado)",
+  "R2004 bölüm haritası bozuk": "El mapa de secciones R2004 está dañado",
+  "Dosya bozuk olabilir: okuma çok uzun sürdüğü için durduruldu": "Es posible que el archivo esté dañado: la lectura se ha detenido porque tardaba demasiado",
+  "XLSX çok büyük ya da bozuk: sayfa hücre sınırı aşıldı": "El XLSX es demasiado grande o está dañado: se ha superado el límite de celdas de la hoja",
+  "XML: geçersiz etiket <{tag}>": "XML: etiqueta no válida <{tag}>",
+  "Dosya bozuk: {n} nesne okunamadı ve atlandı. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.": {
+    "one": "El archivo está dañado: {n} objeto no se ha podido leer y se ha omitido. Guarde con otro nombre en lugar de sobrescribir el archivo original.",
+    "many": "El archivo está dañado: {n} objetos no se han podido leer y se han omitido. Guarde con otro nombre en lugar de sobrescribir el archivo original.",
+    "other": "El archivo está dañado: {n} objetos no se han podido leer y se han omitido. Guarde con otro nombre en lugar de sobrescribir el archivo original."
+  },
+  "Dosya eksik okundu": "El archivo se ha leído de forma incompleta",
+  "Dosya bozuk: {n} nesnenin geometrisi eksik ya da boş okundu. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.": {
+    "one": "El archivo está dañado: la geometría de {n} objeto se ha leído incompleta o vacía. Guarde con otro nombre en lugar de sobrescribir el archivo original.",
+    "many": "El archivo está dañado: la geometría de {n} objetos se ha leído incompleta o vacía. Guarde con otro nombre en lugar de sobrescribir el archivo original.",
+    "other": "El archivo está dañado: la geometría de {n} objetos se ha leído incompleta o vacía. Guarde con otro nombre en lugar de sobrescribir el archivo original."
+  },
+  "Dosya bozuk ya da aşırı karmaşık: {v} elemanın geometrisi kısaltıldı": {
+    "one": "El archivo está dañado o es demasiado complejo: se ha acortado la geometría de {v} elemento",
+    "many": "El archivo está dañado o es demasiado complejo: se ha acortado la geometría de {v} elementos",
+    "other": "El archivo está dañado o es demasiado complejo: se ha acortado la geometría de {v} elementos"
+  },
+  "desen eşlemesi çok uzun sürdü — belirtim değerlendirilemedi": "la comparación de patrones ha tardado demasiado — especificación no evaluada"
+}

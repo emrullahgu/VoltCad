@@ -1,0 +1,52 @@
+{
+  "MLEADER DXF yazımı: 1 yerel MULTILEADER (varsayılan, AutoCAD gibi), 0 LEADER + MTEXT / INSERT (eski programlarla uyumlu)": "MLEADER-DXF-Ausgabe: 1 natives MULTILEADER (Vorgabe, wie AutoCAD), 0 LEADER + MTEXT / INSERT (kompatibel mit älteren Programmen)",
+  "DXF kaydında varsayılan olarak yerel MULTILEADER ve MLEADERSTYLE nesneleri yazılır; MLEADERDXF = 0 ile LEADER + MTEXT / INSERT yazılır.": "Beim Speichern als DXF werden standardmäßig native MULTILEADER- und MLEADERSTYLE-Objekte geschrieben; mit MLEADERDXF = 0 werden LEADER + MTEXT / INSERT geschrieben.",
+  "Açılışta görüntülenemeyen nesneler (proxy, OLE, ACIS…) için bilgi göster: 1 göster (AutoCAD varsayılanı), 0 gösterme": "Beim Öffnen Informationen zu nicht anzeigbaren Objekten (Proxy, OLE, ACIS…) anzeigen: 1 anzeigen (AutoCAD-Vorgabe), 0 nicht anzeigen",
+  "PROXYNOTICE 0 ya da 1 olmalı": "PROXYNOTICE muss 0 oder 1 sein",
+  "yer tutucu": "Platzhalter",
+  "gösterilemiyor": "nicht angezeigt",
+  "yalnız çerçeve": "nur Rahmen",
+  "hücrelerden çizildi": "aus Zellen gezeichnet",
+  "{n} nesne tam görüntülenemiyor: {list}. Ayrıntı ve kayıtta korunma durumu: DOSYARAPORU": {
+    "one": "{n} Objekt kann nicht vollständig angezeigt werden: {list}. Details und ob es beim Speichern erhalten bleibt: FILEREPORT",
+    "other": "{n} Objekte können nicht vollständig angezeigt werden: {list}. Details und ob sie beim Speichern erhalten bleiben: FILEREPORT"
+  },
+  "kaybolan: {list}": "verloren: {list}",
+  "dönüştürülen: {list}": "umgewandelt: {list}",
+  "{n} uzantı sözlüğü atıldı (nesne değişti)": {
+    "one": "{n} Erweiterungswörterbuch verworfen (Objekt geändert)",
+    "other": "{n} Erweiterungswörterbücher verworfen (Objekte geändert)"
+  },
+  "{n} nesnenin XDATA'sı yazılmadı (DXFPASS = 0)": {
+    "one": "XDATA von {n} Objekt nicht geschrieben (DXFPASS = 0)",
+    "other": "XDATA von {n} Objekten nicht geschrieben (DXFPASS = 0)"
+  },
+  "DXF kayıp raporu — {parts}. Ayrıntı: DOSYARAPORU": "DXF-Verlustbericht – {parts}. Details: FILEREPORT",
+  "Dosya uyumluluk raporu": "Dateikompatibilitätsbericht",
+  "Görüntüleme": "Anzeige",
+  "Tüm nesneler görüntülenebiliyor.": "Alle Objekte können angezeigt werden.",
+  "DXF 2004 kaydı": "Speichern als DXF 2004",
+  "Korunur": "Bleibt erhalten",
+  "Dönüştürülür": "Wird umgewandelt",
+  "Kaybolur": "Geht verloren",
+  "Özel nesne yok: tüm nesneler aynı türle yazılır.": "Keine Sonderobjekte: Alle Objekte werden mit demselben Typ geschrieben.",
+  "{n} kök sözlük girdisi (başka uygulama verisi, DATALINK, alt kayıt tanımları) korunur.": {
+    "one": "{n} Eintrag im Wörterbuch benannter Objekte (Daten anderer Anwendungen, DATALINK, Unterlagendefinitionen) bleibt erhalten.",
+    "other": "{n} Einträge im Wörterbuch benannter Objekte (Daten anderer Anwendungen, DATALINK, Unterlagendefinitionen) bleiben erhalten."
+  },
+  "{n} nesnenin uzantı sözlüğü atılır (nesne değişti).": {
+    "one": "Das Erweiterungswörterbuch von {n} Objekt wird verworfen (Objekt geändert).",
+    "other": "Die Erweiterungswörterbücher von {n} Objekten werden verworfen (Objekte geändert)."
+  },
+  "{n} nesnenin XDATA'sı yazılmaz (DXFPASS = 0).": {
+    "one": "XDATA von {n} Objekt wird nicht geschrieben (DXFPASS = 0).",
+    "other": "XDATA von {n} Objekten wird nicht geschrieben (DXFPASS = 0)."
+  },
+  "OLE nesneleri (gömülü Excel/Word) içerikleri çizilemediği için çerçeve ve etiketle gösterilir; veri DXF kaydında aynen korunur. DWG (R2000) kaydında OLE, proxy ve ACIS nesneleri korunmayabilir — AutoCAD'e DXF ile dönmek daha güvenlidir.": "OLE-Objekte (eingebettetes Excel/Word) werden als beschrifteter Rahmen angezeigt, da ihr Inhalt nicht gezeichnet werden kann; die Daten bleiben beim Speichern als DXF unverändert erhalten. Beim Speichern als DWG (R2000) bleiben OLE-, Proxy- und ACIS-Objekte möglicherweise nicht erhalten – die Rückgabe an AutoCAD per DXF ist sicherer.",
+  "Dosya uyumluluk raporu (OLE, proxy, kayıp)": "Dateikompatibilitätsbericht (OLE, Proxy, Verluste)",
+  "OLE nesnesi: Excel tablosu": "OLE-Objekt: Excel-Tabelle",
+  "OLE nesnesi: Word belgesi": "OLE-Objekt: Word-Dokument",
+  "OLE nesnesi: resim": "OLE-Objekt: Bild",
+  "OLE nesnesi: {client}": "OLE-Objekt: {client}",
+  "OLE nesnesi": "OLE-Objekt"
+}

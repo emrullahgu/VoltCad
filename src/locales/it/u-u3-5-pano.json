@@ -1,0 +1,59 @@
+{
+  "Sistem panosuna yazılamadı; nesneler yalnız bu pencerede yapıştırılabilir": "Impossibile scrivere negli Appunti di sistema; gli oggetti possono essere incollati solo in questa finestra",
+  "Seçim çok büyük: yalnız bu pencerede yapıştırılabilir": "La selezione è troppo grande: può essere incollata solo in questa finestra",
+  "{n} nesne panoya kopyalandı": {
+    "one": "{n} oggetto copiato negli Appunti",
+    "many": "{n} oggetti copiati negli Appunti",
+    "other": "{n} oggetti copiati negli Appunti"
+  },
+  "Kes: {n} nesne": {
+    "one": "Taglia: {n} oggetto",
+    "many": "Taglia: {n} oggetti",
+    "other": "Taglia: {n} oggetti"
+  },
+  "{n} nesne panoya kesildi": {
+    "one": "{n} oggetto tagliato negli Appunti",
+    "many": "{n} oggetti tagliati negli Appunti",
+    "other": "{n} oggetti tagliati negli Appunti"
+  },
+  "BAZ NOKTASIYLA KOPYALA": "COPIA CON PUNTO BASE",
+  " · birim ölçeği ×{f}": " · scala unità ×{f}",
+  " · birim çevrilemedi (×1)": " · unità non convertite (×1)",
+  " · çizimdeki blok tanımı kullanıldı: {names}": " · usata la definizione di blocco esistente: {names}",
+  "YAPIŞTIR": "INCOLLA",
+  "BLOK OLARAK YAPIŞTIR": "INCOLLA COME BLOCCO",
+  "ASIL KOORDİNATLARA YAPIŞTIR": "INCOLLA SU COORDINATE ORIGINALI",
+  "Metin yapıştır": "Incolla testo",
+  "Pano metni yazı olarak eklendi": "Testo degli Appunti aggiunto come testo multilinea",
+  "{n} nesne \"{name}\" bloğu olarak yapıştırıldı": {
+    "one": "{n} oggetto incollato come blocco \"{name}\"",
+    "many": "{n} oggetti incollati come blocco \"{name}\"",
+    "other": "{n} oggetti incollati come blocco \"{name}\""
+  },
+  "{n} nesne yapıştırıldı": {
+    "one": "{n} oggetto incollato",
+    "many": "{n} oggetti incollati",
+    "other": "{n} oggetti incollati"
+  },
+  "Panoda VoltCAD nesnesi yok": "Negli Appunti non ci sono oggetti VoltCAD",
+  "Ekleme noktasını belirtin": "Specificare il punto di inserimento",
+  "Pano okunuyor…": "Lettura degli Appunti…",
+  "Yapıştırılamadı: {msg}": "Impossibile incollare: {msg}",
+  "Sürükleyerek taşı": "Sposta trascinando",
+  "{n} nesne taşındı": {
+    "one": "{n} oggetto spostato",
+    "many": "{n} oggetti spostati",
+    "other": "{n} oggetti spostati"
+  },
+  "Sürükleyerek kopyala": "Copia trascinando",
+  "{n} nesne kopyalandı": {
+    "one": "{n} oggetto copiato",
+    "many": "{n} oggetti copiati",
+    "other": "{n} oggetti copiati"
+  },
+  "Buraya taşı": "Sposta qui",
+  "Buraya kopyala": "Copia qui",
+  "Kopyala, kes, yapıştır (çizimler ve pencereler arası; Ctrl+Shift+C: baz noktasıyla, Ctrl+Shift+V: blok olarak)": "Copia, taglia, incolla (tra disegni e finestre; Ctrl+Maiusc+C: con punto base, Ctrl+Maiusc+V: come blocco)",
+  "Seçili nesneyi sürükle": "Trascinare un oggetto selezionato",
+  "Taşı (Ctrl: kopyala; sağ tuş: menü)": "Sposta (Ctrl: copia; tasto destro: menu)"
+}

@@ -1,0 +1,70 @@
+{
+  "GEÇİŞ EĞRİSİ": "BLEND",
+  "Çizgi, yay, elips yayı, spline ya da açık polyline seçin": "选择直线、圆弧、椭圆弧、样条曲线或开放的多段线",
+  "Kapalı nesnenin ucu yoktur; açık bir nesne seçin": "闭合对象没有端点；请选择开放的对象",
+  "Sürekliliği girin": "输入连续性",
+  "İkinci nesneyi seçin": "选择第二个对象",
+  "Seçilen uçlar çakışık: arada geçiş eğrisi oluşmaz": "所选端点重合：没有可用于创建光顺曲线的间隙",
+  "Geçiş eğrisi": "光顺曲线",
+  "Geçiş eğrisi eklendi": "已添加光顺曲线",
+  "Süreklilik = {v}": "连续性 = {v}",
+  "Yumuşak": "平滑",
+  "İki ayrı nesne seçin": "请选择两个不同的对象",
+  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (Kırpma modu \"kırpMa\" ise yalnız yay ya da pah eklenir)": "无法在闭合多段线与另一对象之间创建角（如果修剪模式为“不修剪”，则仅添加圆弧或倒角）",
+  "Çizgiler aynı doğru üzerinde": "直线共线",
+  "Pah yalnız doğru parçalar arasında yapılır": "只能对直线段进行倒角",
+  "Çizgi, yay, daire, elips, spline veya polyline seçin": "选择直线、圆弧、圆、椭圆、样条曲线或多段线",
+  "Nesneler kesişmiyor": "对象不相交",
+  "{n} blok parçalanamayacak kadar büyük (çok fazla nesne oluşurdu); olduğu gibi bırakıldı": {
+    "other": "{n} 个块过大，无法分解（会生成过多对象）；已保持不变"
+  },
+  "{n} blok \"parçalanabilir\" değil (blok tanımında kapalı)": {
+    "other": "{n} 个块不可分解（在块定义中已关闭）"
+  },
+  "{n} blok boş": {
+    "other": "{n} 个块为空"
+  },
+  "{n} blok tanımı çizimde yok": {
+    "other": "图形中缺少 {n} 个块定义"
+  },
+  "{n} nesne kilitli katmanda": {
+    "other": "{n} 个对象位于锁定图层上"
+  },
+  "{n} nesne parçalanabilir türde değil": {
+    "other": "{n} 个对象属于不可分解的类型"
+  },
+  "{n} nesne blok değil": {
+    "other": "{n} 个对象不是块"
+  },
+  "{n} polyline genişlik bilgisini yitirdi (Geri al ile döner)": {
+    "other": "{n} 条多段线丢失了宽度信息（可用“撤销”恢复）"
+  },
+  "{n} bloğun öznitelikleri etikete döndü (değerler yazı olarak kalsın diye BURST kullanın)": {
+    "other": "{n} 个块的属性已还原为标记（要将值保留为文字，请使用 BURST）"
+  },
+  "NOKTADAN KOPAR": "BREAKATPOINT",
+  "Tam elips ve kapalı spline tek noktadan koparılamaz": "完整的椭圆和闭合的样条曲线无法在单个点处打断",
+  "Kopma noktasını belirtin": "指定打断点",
+  "Kaynağa birleştirilecek elips yaylarını seçin": "选择要合并到源的椭圆弧",
+  "Birleştirmek için en az iki açık nesne seçin (çizgi, yay, polyline, elips yayı, spline)": "请至少选择两个要合并的开放对象（直线、圆弧、多段线、椭圆弧、样条曲线）",
+  "Kapalı nesnenin uzunluğu değiştirilemez": "无法更改闭合对象的长度",
+  "Spline yalnız kısaltılabilir; bu uzunluk uygun değil": "样条曲线只能缩短；此长度无效",
+  "Açı yalnız yayda değiştirilir ve 0 ile 360 derece arasında kalmalıdır": "只能更改圆弧的角度，且必须保持在 0 到 360 度之间",
+  "Bu uzunluk uygulanamaz: nesne tümden yok olur ya da yay tam turu aşar": "无法应用此长度：对象会完全消失，或圆弧会超过一整圈",
+  "Çizgi, yay ve spline'lar polyline'a dönüştürülsün mü?": "是否将直线、圆弧和样条曲线转换为多段线？",
+  "Duyarlığı girin": "指定精度",
+  "Duyarlık 0 ile 99 arasında olmalı": "精度必须介于 0 和 99 之间",
+  "İkisi": "两者",
+  "Birleştirme türü = {v}": "合并类型 = {v}",
+  "Tolerans mesafesini girin": "输入模糊距离",
+  "Köşe birleştirme türünü girin": "输入顶点合并类型",
+  "Bu toleransla birleşen polyline yok": "在此模糊距离内没有可合并的多段线",
+  "{n} polyline birleştirildi → {k} polyline": {
+    "other": "已合并 {n} 条多段线 → {k} 条多段线"
+  },
+  "Kaynak nesneyi ya da birlikte birleştirilecek nesneleri seçin": "选择源对象或要一次合并的多个对象",
+  "{n} dış başvuru parçalanamaz (önce XREF Bağla ile bloğa çevirin)": {
+    "other": "{n} 个外部参照无法分解（请先用 XREF 绑定将其转换为块）"
+  },
+  "Spline ağırlıkları": "样条曲线权值"
+}

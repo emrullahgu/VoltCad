@@ -1,0 +1,17 @@
+{
+  "Seçime ekleme: 0 yeni seçim eskisinin yerine geçer (Shift ekler/çıkarır), 1 ve 2 seçim eklenir (Shift çıkarır)": "선택에 추가: 0 새 선택이 이전 선택을 대체(Shift로 추가/제거), 1 및 2 선택이 추가됨(Shift로 제거)",
+  "Önce seç, sonra komut (0 kapalı: komut nesneleri yeniden sorar, 1 açık)": "명사/동사 선택(0 끄기: 명령이 객체를 다시 요청, 1 켜기)",
+  "Örtük pencere (bit maskesi): 1 boş alana tıklayınca pencere, 2 nesne üzerinden sürükleyince de pencere, 4 kement": "내포된 윈도우(비트 마스크): 1 빈 영역 클릭 시 윈도우, 2 객체 위에서 끌 때도 윈도우, 4 올가미",
+  "Seçim penceresi çizimi: 0 iki tık, 1 basılı sürükleme, 2 ikisi": "선택 윈도우 그리기: 0 두 번 클릭, 1 누른 채 끌기, 2 둘 다",
+  "İmleç altındaki nesneyi vurgula (bit maskesi): 1 komut yokken, 2 nesne seçimi istenirken": "커서 아래 객체 강조(비트 마스크): 1 활성 명령이 없을 때, 2 명령이 객체 선택을 요청할 때",
+  "Seçim döngüsü: 0 kapalı, 1 aynı yere yeniden tıklama, 2 liste kutusu; eksi değer geçici kapalı (Ctrl+W)": "선택 순환: 0 끄기, 1 같은 위치를 다시 클릭, 2 목록 상자. 음수 값은 일시적으로 끄기(Ctrl+W)",
+  "Seçim penceresinin içini renklendir (0 kapalı, 1 açık)": "선택 윈도우 내부 음영 처리(0 끄기, 1 켜기)",
+  "Seçim penceresi dolgu opaklığı (0–100)": "선택 윈도우 채우기 불투명도(0–100)",
+  "Pencere seçimi (soldan sağa) rengi, ACI": "윈도우 선택(왼쪽에서 오른쪽) 색상, ACI",
+  "Kesişen seçim (sağdan sola) rengi, ACI": "걸침 선택(오른쪽에서 왼쪽) 색상, ACI",
+  "Seçim döngüsü": "선택 순환",
+  "Seçim döngüsü açık": "선택 순환 켜짐",
+  "Seçim döngüsü kapalı": "선택 순환 꺼짐",
+  "Seçim döngüsü (Ctrl+W): üst üste nesnelerde seçim listesi; Shift+Boşluk ile de gezilir": "선택 순환(Ctrl+W): 겹친 객체의 선택 목록, Shift+Space로도 순환",
+  "DÖNGÜ": "순환"
+}

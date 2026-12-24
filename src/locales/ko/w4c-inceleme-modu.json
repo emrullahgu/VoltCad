@@ -1,0 +1,18 @@
+{
+  "İnceleme modu: çizim salt okunur, değişiklik uygulanmadı (çıkmak için INCELE)": "검토 모드: 도면이 읽기 전용이므로 변경 사항이 적용되지 않았습니다(종료하려면 INCELE)",
+  "İnceleme modu: geri al / yinele kullanılamaz": "검토 모드: 명령 취소 / 명령 복구를 사용할 수 없습니다",
+  "İnceleme modu (salt okunur): 0 kapalı, 1 açık": "검토 모드(읽기 전용): 0 끄기, 1 켜기",
+  "İnceleme modu kendiliğinden: 0 hiçbir zaman, 1 telefonda dosya açılınca, 2 her açılan dosyada": "검토 모드 자동 시작: 0 사용 안 함, 1 휴대폰에서 파일을 열 때, 2 모든 파일을 열 때",
+  "İnceleme modu kendiliğinden açıldı (salt okunur). Düzenlemek için: Çık": "검토 모드가 자동으로 시작되었습니다(읽기 전용). 편집하려면: 종료",
+  "İnceleme modu açık: çizim salt okunur": "검토 모드 켜짐: 도면이 읽기 전용입니다",
+  "İnceleme modu kapandı: düzenleme açık": "검토 모드 꺼짐: 편집이 가능합니다",
+  "İnceleme modu araçları": "검토 모드 도구",
+  "İnceleme (salt okunur)": "검토(읽기 전용)",
+  "Katman görünürlüğü (moddan çıkınca eski hâline döner)": "레이어 가시성(모드를 종료하면 원래대로 복원됨)",
+  "Ölç": "측정",
+  "İnceleme modundan çık (düzenlemeye geç)": "검토 모드 종료(편집으로 전환)",
+  "3B": "3D",
+  "3B görünüm: döndür, hazır görünümler": "3D 뷰: 궤도, 사전 설정 뷰",
+  "İnceleme modunda katmanlar yalnız gösterilip gizlenir; ayarlar için moddan çıkın (INCELE)": "검토 모드에서는 레이어를 표시하거나 숨기기만 할 수 있습니다. 설정을 변경하려면 모드를 종료하십시오(INCELE)",
+  "İnceleme modunda kaydetme ve yazdırma kapalı: önce moddan çıkın (INCELE)": "검토 모드에서는 저장 및 플롯을 사용할 수 없습니다. 먼저 모드를 종료하십시오(INCELE)"
+}

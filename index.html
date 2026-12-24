@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title data-i18n="VoltCAD Viewer — Online DWG / DXF Görüntüleyici ve Editör">VoltCAD Viewer — Online DWG / DXF Görüntüleyici ve Editör</title>
+  <title data-i18n="VoltCad 2026 — Online DWG / DXF Görüntüleyici ve Editör">VoltCad 2026 — Online DWG / DXF Görüntüleyici ve Editör</title>
   <meta name="description" content="Tarayıcıda DWG ve DXF projelerini açın, inceleyin, ölçün, revizyon bulutu ve not ekleyin, düzeltip DXF olarak kaydedin. Dosyalar bilgisayarınızdan çıkmaz." />
   <meta name="theme-color" content="#14171c" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob: http://127.0.0.1:* http://localhost:* ws: https://api.anthropic.com https://api.openai.com https://*.openai.azure.com https://*.github.io https://raw.githubusercontent.com https://registry.npmjs.org https://cdn.jsdelivr.net https://unpkg.com; object-src 'none'; base-uri 'self'" />
@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon-180.png" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="VoltCAD" />
+  <meta name="apple-mobile-web-app-title" content="VoltCad 2026" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <link rel="stylesheet" href="./src/style.css" />
   <style id="rtl-overrides">
@@ -45,7 +45,7 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><img src="./favicon.svg" alt="" width="22" height="22" /><span>VoltCAD</span><small>Viewer</small></div>
+    <div class="brand"><img src="./favicon.svg" alt="" width="24" height="24" /><img class="brand-word" src="./voltcad-yazi.svg" alt="VoltCAD" width="113" height="21" /><small class="brand-year">2026</small></div>
     <div class="tb-group" id="fileGroup"></div>
     <div class="tb-group" id="editGroup"></div>
     <div class="tb-group toggles" id="toggleGroup"></div>
@@ -63,7 +63,7 @@
       <canvas id="cad" dir="ltr"></canvas>
       <div class="empty" id="empty">
         <div class="empty-card">
-          <svg viewBox="0 0 24 24" width="56" height="56"><path fill="none" stroke="currentColor" stroke-width="1.4" d="M4 3h10l6 6v12H4zM14 3v6h6M8 13h8M8 17h5"/></svg>
+          <img class="empty-logo" src="./voltcad-logo.svg" alt="VoltCAD" width="220" height="140" />
           <h1 data-i18n="DWG / DXF projenizi açın">DWG / DXF projenizi açın</h1>
           <p><span data-i18n="DWG, DXF, PDF, LSP, SCR veya CSV dosyasını buraya sürükleyin ya da">DWG, DXF, PDF, LSP, SCR veya CSV dosyasını buraya sürükleyin ya da</span> <button class="link" id="emptyOpen" data-i18n="bilgisayardan seçin">bilgisayardan seçin</button>.</p>
           <p class="muted" data-i18n="AutoCAD R14 – 2018+ DWG ve DXF desteklenir. Dosyalar bilgisayarınızda işlenir, sunucuya yüklenmez; site bir kez açıldıktan sonra internetsiz de çalışır.">AutoCAD R14 – 2018+ DWG ve DXF desteklenir. Dosyalar bilgisayarınızda işlenir, sunucuya yüklenmez; site bir kez açıldıktan sonra internetsiz de çalışır.</p>
@@ -109,7 +109,7 @@
     </div>
   </footer>
 
-  <input type="file" id="fileInput" accept=".dwg,.dxf,.vcad,.pdf,.lsp,.dcl,.scr,.csv,.txt,.png,.jpg,.jpeg,.webp" hidden />
+  <input type="file" id="fileInput" accept=".dwg,.dxf,.vcad,.pdf,.lsp,.dcl,.scr,.csv,.txt,.png,.jpg,.jpeg,.webp" multiple hidden />
 
   <dialog id="dlg" class="dlg"></dialog>
 

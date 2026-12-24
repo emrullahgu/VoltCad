@@ -11,6 +11,7 @@
 //      (blok geometrisinin INSERT olmadan, benzerlik dönüşümüyle çizimde bulunması), tanımsız blok başvuruları.
 import { I, mul, translate, rotate, scale, apply, FLIP_OCS, textWidth } from './geometry.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
+import { effectiveBlockName } from './dxf/effname.js';
 import { tOut, numLocale, getOutLang } from './i18n.js';
 
 const TAU = Math.PI * 2;
@@ -147,7 +148,8 @@ export function collectInstances(doc, opts = {}, tol = 0) {
     const w = weight * wParent;
     const st = visState(blk, e);
     const state = st ? st.name : typeof e._state === 'string' ? e._state : '';
-    const want = countable(name, blk) && (!o.names || o.names.has(name));
+    const shown = effectiveBlockName(doc, name); // Ü2.10a: AutoCAD dinamik blok örneği (*U12) kaynak bloğunun adıyla sayılır
+    const want = countable(shown, blk) && (!o.names || o.names.has(shown) || o.names.has(name));
     const attrs = want && o.attrs.length ? Object.fromEntries(o.attrs.map((t) => [t, attrValue(e, t)])) : null;
     const bp = blk?.basePoint || { x: 0, y: 0 };
     const kids = o.nested && blk && depth < MAX_DEPTH ? blockEntities(blk, e).filter((x) => x?.type === 'INSERT') : [];
@@ -158,7 +160,7 @@ export function collectInstances(doc, opts = {}, tol = 0) {
         const [x, y] = apply(M, bp.x || 0, bp.y || 0);
         if (inScope(o, x, y, tol)) {
           const det = M[0] * M[3] - M[1] * M[2];
-          instances.push({ id, name, state, attrs, layer, pt: [x, y], depth, rot: Math.atan2(M[1], M[0]), sc: Math.sqrt(Math.abs(det)), mir: det < 0, w });
+          instances.push({ id, name: shown, state, attrs, layer, pt: [x, y], depth, rot: Math.atan2(M[1], M[0]), sc: Math.sqrt(Math.abs(det)), mir: det < 0, w });
         }
       }
       for (const k of kids) walk(k, M, id, depth + 1, layer, sub, w);

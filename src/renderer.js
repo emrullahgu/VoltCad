@@ -1,4 +1,6 @@
 // Canvas 2D çizim motoru
+import { isDarkColor } from './options/sysvars.js'; // Ü5.5
+import { adjustLut } from './raster/image.js'; // Ü2.4
 import { displayColor } from './colors.js';
 import { CAP } from './geometry.js';
 import { ltypeTextsFor, DEFAULT_FONT } from './textltype.js';
@@ -6,6 +8,45 @@ import { withFallbacks } from './fontstack.js';
 import { orderedCandidates } from './perf.js';
 import { hatchGradientStyle, drawHatchSegments } from './hatchdraw.js';
 import { annoViewOf, viewportN, unitMmOf } from './annoscale.js'; // anno/annoscale
+import { withVpLayers } from './vplayers.js'; // u2-10a
+import { gridSpacing } from './tracking.js'; // Ü1.8: GRIDUNIT
+import { shxEnabled, layoutShx, mappedTtf } from './shx/registry.js'; // u2-9-shx-font: tek çizgili SHX yazısı
+
+/**
+ * u2-9-shx-font: SHX stilindeki yazıyı tek çizgili glif çizgileriyle çizer (src/shx/registry.js layoutShx).
+ * Tuval durumu çağırandan: konum, dönüş, genişlik faktörü ve eğiklik dönüşümü uygulanmış; px = büyük harf yüksekliği (piksel).
+ */
+function drawShxText(ctx, p, px, color) {
+  const L = layoutShx(p.sx, p.bx, p.str);
+  if (!L.paths.length) return;
+  const k = px / L.above;
+  const w = L.width * k;
+  const dx = p.ha === 'center' ? -w / 2 : p.ha === 'right' ? -w : 0;
+  // taban çizgisinin ekran kayması (y aşağı): bottom = alt uzantı, middle = yüksekliğin yarısı, top = tam yükseklik
+  const dy = p.va === 'top' || p.va === 'hanging' ? px : p.va === 'middle' ? px / 2 : p.va === 'bottom' || p.va === 'ideographic' ? -L.below * k : 0;
+  if (!L._p2d) {
+    const path = new Path2D();
+    for (const q of L.paths) { path.moveTo(q[0], q[1]); for (let i = 2; i < q.length; i += 2) path.lineTo(q[i], q[i + 1]); }
+    L._p2d = path;
+  }
+  ctx.translate(dx, dy);
+  ctx.scale(k, -k);
+  ctx.lineWidth = Math.min(1 / k, L.above); // ekranda ≈ 1 piksel
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = color;
+  ctx.stroke(L._p2d);
+}
+
+/** POINT işareti: PDMODE 0 nokta (küçük artı), 1 yok, 2 +, 3 ×, 4 yukarı çizgi; +32 daire, +64 kare. r: yarı boy (px) */
+export function pointMark(path, x, y, mode = 0, r = 10) {
+  const k = mode & 31, seg = (a, b, c, d) => { path.moveTo(x + a, y + b); path.lineTo(x + c, y + d); };
+  if (k === 0) { seg(-2, 0, 2, 0); seg(0, -2, 0, 2); }
+  else if (k === 2) { seg(-r, 0, r, 0); seg(0, -r, 0, r); }
+  else if (k === 3) { seg(-r, -r, r, r); seg(-r, r, r, -r); }
+  else if (k === 4) seg(0, 0, 0, -r / 2);
+  if (mode & 32) { path.moveTo(x + r / 2, y); path.arc(x, y, r / 2, 0, Math.PI * 2); }
+  if (mode & 64) path.rect(x - r / 2, y - r / 2, r, r);
+}
 
 export class Renderer {
   constructor(canvas, doc) {
@@ -13,7 +54,9 @@ export class Renderer {
     this.ctx = canvas.getContext('2d');
     this.doc = doc;
     this.view = { cx: 0, cy: 0, s: 1 };
-    this.darkBg = true;
+    this.themeDark = true; // arayüz teması; darkBg çizilen arka planın koyuluğudur
+    this.colors = {};      // Ü5.5: kullanıcı renkleri {model, paper, sheet, grid, cursor, sel, track}; boş: temaya göre
+    this.lwDefault = 25; this.lwScale = 1; // Ü5.5: LWDEFAULT, VCLWSCALE
     this.selection = new Set();
     this.hover = null;
     this.overlay = null; // (ctx, r) => void
@@ -30,6 +73,12 @@ export class Renderer {
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
     this.resize();
   }
+
+  /** Etkin alanın (model ya da kâğıt) arka planı koyu mu: beyaz/siyah çizgi rengi buna göre seçilir */
+  get darkBg() { const c = this.layout ? this.colors.paper : this.colors.model; return c ? isDarkColor(c) : this.themeDark; }
+  set darkBg(v) { this.themeDark = !!v; }
+  /** Etkin alanın arka plan rengi. dark verilirse (dışa aktarım) temanın düz rengi */
+  backColor(dark = null) { return (dark == null && (this.layout ? this.colors.paper : this.colors.model)) || ((dark ?? this.darkBg) ? '#1b1f24' : '#ffffff'); }
 
   get W() { return this.canvas.width / this.dpr; }
   get H() { return this.canvas.height / this.dpr; }
@@ -51,10 +100,10 @@ export class Renderer {
   drawLayout(ctx, W, H, v, opts = {}) {
     const L = this.layout;
     const dark = opts.darkBg ?? this.darkBg;
-    ctx.fillStyle = dark ? '#121418' : '#d9dde3'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = (opts.darkBg == null && this.colors.sheet) || (dark ? '#121418' : '#d9dde3'); ctx.fillRect(0, 0, W, H);
     const X = (x) => (x - v.cx) * v.s + W / 2, Y = (y) => H / 2 - (y - v.cy) * v.s;
     const [lx0, ly0, lx1, ly1] = L.limits;
-    ctx.fillStyle = dark ? '#1b1f24' : '#ffffff';
+    ctx.fillStyle = this.backColor(opts.darkBg);
     ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 12;
     ctx.fillRect(X(lx0), Y(ly1), (lx1 - lx0) * v.s, (ly1 - ly0) * v.s);
     ctx.shadowBlur = 0;
@@ -67,7 +116,7 @@ export class Renderer {
       // PSLTSCALE=1: pencere içindeki çizgi tipi desenleri kâğıt birimiyle (pencere ölçeğinden bağımsız)
       // anno/annoscale: ek açıklamalı nesneler pencere ölçeğinde (görüntü dönüşümü; belge değişmez)
       const annoView = annoViewOf(this.doc, { vpN: viewportN(vp, unitMmOf(this.doc)) });
-      this.drawTo(ctx, W, H, mv, { ...opts, noClear: true, noGrid: true, noSelection: true, darkBg: dark, ltK: this.doc.psltscale === 0 ? 1 : 1 / vs, annoView });
+      withVpLayers(this.doc, vp, () => this.drawTo(ctx, W, H, mv, { ...opts, noClear: true, noGrid: true, noSelection: true, lockFade: !opts.noSelection, darkBg: dark, ltK: this.doc.psltscale === 0 ? 1 : 1 / vs, annoView })); // u2-10a: pencerede donuk / geçersiz kılınan katmanlar
       ctx.restore();
       ctx.save(); ctx.strokeStyle = dark ? 'rgba(255,255,255,.25)' : 'rgba(0,0,0,.3)'; ctx.setLineDash([4, 3]); ctx.strokeRect(sx0 + 0.5, sy0 + 0.5, sw, sh); ctx.restore();
     }
@@ -156,17 +205,19 @@ export class Renderer {
   lineWidthFor(p) {
     if (!this.showLw) return 1;
     const L = this.doc.layers.get(p.layer);
-    const v = p.lw ?? L?.lw ?? 25;
-    return Math.max(1, Math.min(12, (v / 100 / 25.4) * 96));
+    let v = p.lw ?? L?.lw ?? this.lwDefault;
+    if (v < 0) v = this.lwDefault; // -3: Varsayılan
+    return Math.max(1, Math.min(12 * Math.max(1, this.lwScale), (v / 100 / 25.4) * 96 * this.lwScale));
   }
 
   layerColor(name) { return this.doc.layers.get(name)?.color || '#ffffff'; }
-  colorOf(p) {
-    const hex = displayColor(p.color || this.layerColor(p.layer), this.darkBg);
-    const t = this.doc.layers.get(p.layer)?.transparency;
-    if (!t) return hex;
+  colorOf(p, dark = this.darkBg) { // dark: çizilen zemin (dışa aktarım / baskı ekrandakinden farklı olabilir)
+    const hex = p.tc || displayColor(p.color || this.layerColor(p.layer), dark); // u2-2-ole-onizleme: tc = OLE önizlemesinin gerçek rengi
+    const L = this.doc.layers.get(p.layer);
+    const a = (this._entAlpha ?? 1 - Math.min(90, L?.transparency || 0) / 100) * (L?.locked ? this._lockAlpha ?? 1 : 1); // Ü3.6: nesne saydamlığı katmanınkini ezer; LAYLOCKFADECTL
+    if (a >= 1) return hex;
     const n = parseInt(hex.slice(1), 16);
-    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${(1 - Math.min(90, t) / 100).toFixed(2)})`;
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a.toFixed(2)})`;
   }
 
   viewRect() {
@@ -184,9 +235,11 @@ export class Renderer {
     const doc = opts.doc || this.doc;
     const ltK = opts.ltK || 1;
     const annoView = opts.annoView !== undefined ? opts.annoView : annoViewOf(doc); // anno/annoscale: görünürlük / pencere ölçeği
-    if (!opts.noClear) { ctx.fillStyle = opts.bg ?? (dark ? '#1b1f24' : '#ffffff'); ctx.fillRect(0, 0, W, H); }
+    if (!opts.noClear) { ctx.fillStyle = opts.bg ?? this.backColor(opts.darkBg); ctx.fillRect(0, 0, W, H); }
     if (this.showGrid && !opts.noGrid) this.drawGrid(ctx, W, H, view, dark);
 
+    // kilitli katman soldurması yalnız ekranda (dışa aktarım noSelection ile çizer; pafta pencereleri opts.lockFade taşır)
+    this._lockAlpha = opts.noSelection && !opts.lockFade ? 1 : this.lockAlpha ?? 1;
     const strokes = new Map();
     const texts = [];
     const sel = opts.noSelection ? null : this.selection;
@@ -199,9 +252,11 @@ export class Renderer {
       g.n += 8;
       return g.list[g.list.length - 1];
     };
+    const pdm = +doc.header?.PDMODE || 0, pdz = +doc.header?.PDSIZE || 0; // Ü1.10: nokta görünümü (AutoCAD)
+    const pdr = (pdz > 0 ? pdz * s : ((pdz < 0 ? -pdz : 5) / 100) * (this.H || 600)) / 2;
     const addPl = (path, p) => {
       const pts = p.pts;
-      if (p.point) { const x = X(pts[0]), y = Y(pts[1]); path.moveTo(x - 2, y); path.lineTo(x + 2, y); path.moveTo(x, y - 2); path.lineTo(x, y + 2); return; }
+      if (p.point) { pointMark(path, X(pts[0]), Y(pts[1]), pdm, pdr); return; }
       path.moveTo(X(pts[0]), Y(pts[1]));
       let lx = X(pts[0]), ly = Y(pts[1]);
       for (let i = 2; i < pts.length; i += 2) {
@@ -222,11 +277,12 @@ export class Renderer {
       const b = it.bbox;
       if (b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1) continue;
       const isSel = sel?.has(id);
+      this._entAlpha = it.e.transparencyType === 3 ? Math.max(0.1, (it.e.transparency ?? 255) / 255) : null;
       // çok küçük varlıklar tek nokta olarak
       const pxSize = Math.max(b[2] - b[0], b[3] - b[1]) * s;
       for (const p of it.prims) {
         if (!this.doc.primVisible(p)) continue;
-        const col = this.colorOf(p);
+        const col = this.colorOf(p, dark);
         if (p.t === 'pl') {
           if (pxSize < 0.6 && !p.point) { const path = pathFor(col); path.moveTo(X(b[0]), Y(b[1])); path.lineTo(X(b[0]) + 0.6, Y(b[1])); continue; }
           if (p.curve && p.closed && pxSize < 4) {
@@ -249,11 +305,12 @@ export class Renderer {
           if (px < 1.2) continue;
           texts.push({ p, col, px, isSel });
         } else if (p.t === 'img') {
+          if (p.raster) flushBatched(); // Ü2.4: çizim sırası — resmin altında kalan çizgiler resimle örtülür
           this.drawImage(ctx, p, X, Y, s, opts);
         } else if (p.t === 'wipe') {
           // WIPEOUT (src/wipeout.js): altında kalanların bekleyen toplu çizimleri basılır, maske zemin rengiyle doldurulur
           flushBatched();
-          this.drawFill(ctx, p, opts.bg ?? (dark ? '#1b1f24' : '#ffffff'), X, Y, s, dark);
+          this.drawFill(ctx, p, opts.bg ?? this.backColor(opts.darkBg), X, Y, s, dark);
         }
       }
     }
@@ -288,10 +345,13 @@ export class Renderer {
           ctx.fillStyle = col; ctx.globalAlpha = 0.35;
           const w = p.str.length * px * 0.75;
           ctx.fillRect(p.ha === 'center' ? -w / 2 : p.ha === 'right' ? -w : 0, -px, w, px);
+        } else if (p.sx && shxEnabled()) {
+          drawShxText(ctx, p, px, t.isSel ? '#4da3ff' : col);
         } else {
-          ctx.font = `${p.fi ? 'italic ' : ''}${(px / CAP).toFixed(1)}px ${withFallbacks(p.ff || DEFAULT_FONT)}`; // macOS/Linux yedekleri (Linux: Arial → Liberation Sans)
+          const fam = (p.tf && mappedTtf(p.tf)) || p.ff || DEFAULT_FONT; // u2-9-shx-font: TrueType aile eşlemesi
+          ctx.font = `${p.fi ? 'italic ' : ''}${p.fb ? 'bold ' : ''}${(px / CAP).toFixed(1)}px ${withFallbacks(fam)}`; // macOS/Linux yedekleri (Linux: Arial → Liberation Sans)
           ctx.textAlign = p.ha; ctx.textBaseline = p.va;
-          ctx.fillStyle = t.isSel ? '#4da3ff' : col;
+          ctx.fillStyle = t.isSel ? this.colors.sel || '#4da3ff' : col;
           ctx.fillText(p.str, 0, 0);
         }
         ctx.restore();
@@ -300,7 +360,7 @@ export class Renderer {
     }
     if (sel && sel.size) {
       ctx.save();
-      ctx.strokeStyle = '#4da3ff'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = this.colors.sel || '#4da3ff'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
       ctx.stroke(selPath);
       ctx.restore();
     }
@@ -312,14 +372,37 @@ export class Renderer {
     let img = this.imgCache.get(p.src);
     if (!img) { img = new Image(); img.onload = () => this.request(); img.src = p.src; this.imgCache.set(p.src, img); }
     if (!img.complete || !img.naturalWidth) return;
-    const { o, u, v, W, H } = p;
+    const { o, u, v, W, H } = p, iw = img.naturalWidth, ih = img.naturalHeight;
+    if (p.adj) img = this.adjustedImage(img, p); // Ü2.4: parlaklık / karşıtlık
     const ox = X(o[0] + v[0] * H), oy = Y(o[1] + v[1] * H); // sol-üst köşe
     ctx.save();
-    ctx.globalAlpha = opts.imageAlpha ?? p.alpha;
-    ctx.transform(u[0] * s * (W / img.naturalWidth), -u[1] * s * (W / img.naturalWidth), -v[0] * s * (H / img.naturalHeight), v[1] * s * (H / img.naturalHeight), ox, oy);
+    for (const rings of p.clips || []) { // kırpma bölgeleri kesiştirilir
+      const path = new Path2D();
+      for (const r of rings) { for (let i = 0; i < r.length; i += 2) path[i ? 'lineTo' : 'moveTo'](X(r[i]), Y(r[i + 1])); path.closePath(); }
+      ctx.clip(path, 'evenodd');
+    }
+    ctx.globalAlpha = p.raster ? 1 - (p.adj?.f || 0) / 100 : opts.imageAlpha ?? p.alpha; // soldurma: zemine karışır
+    ctx.transform(u[0] * s * (W / iw), -u[1] * s * (W / iw), -v[0] * s * (H / ih), v[1] * s * (H / ih), ox, oy);
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, 0, 0);
+    ctx.drawImage(img, 0, 0, iw, ih);
     ctx.restore();
+  }
+  /** Ü2.4: parlaklık / karşıtlık uygulanmış kopya (en çok 16 MP, son 12 sonuç saklanır); değişiklik yoksa resmin kendisi */
+  adjustedImage(img, p) {
+    const lut = adjustLut(p.adj.b, p.adj.c);
+    if (!lut || typeof document === 'undefined') return img;
+    const key = `${p.adj.b}|${p.adj.c}|${p.src}`, m = (this.adjCache ??= new Map());
+    let c = m.get(key);
+    if (!c) {
+      const k = Math.min(1, Math.sqrt(16e6 / (img.naturalWidth * img.naturalHeight)));
+      c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height);
+      const d = g.getImageData(0, 0, c.width, c.height), a = d.data;
+      for (let i = 0; i < a.length; i += 4) { a[i] = lut[a[i]]; a[i + 1] = lut[a[i + 1]]; a[i + 2] = lut[a[i + 2]]; }
+      g.putImageData(d, 0, 0);
+      m.set(key, c); if (m.size > 12) m.delete(m.keys().next().value);
+    }
+    return c;
   }
 
   drawFill(ctx, p, col, X, Y, s, dark) {
@@ -370,10 +453,20 @@ export class Renderer {
     const { cx, cy, s } = view;
     let step = Math.pow(10, Math.ceil(Math.log10(25 / s)));
     if (step * s > 100) step /= 2;
+    let stepY = step;
+    // Ü1.8: GRIDUNIT (0,0 → SNAPUNIT); sıkışınca 5 katına çıkan uyarlamalı ızgara. gridUnit yoksa eski otomatik aralık
+    const gu = this.gridUnit;
+    if (gu) {
+      const u = gu[0] > 0 ? gu : this.gridSnapUnit?.() || null;
+      const gx = u ? gridSpacing(u[0], s, { minPx: 12 }) : null, gy = u ? gridSpacing(u[1] > 0 ? u[1] : u[0], s, { minPx: 12 }) : null;
+      if (gx && gy) { step = gx; stepY = gy; }
+    }
     const x0 = Math.floor(((0 - W / 2) / s + cx) / step) * step, x1 = (W / 2) / s + cx;
-    const y0 = Math.floor(((-H / 2) / s + cy) / step) * step, y1 = (H / 2) / s + cy;
-    if ((x1 - x0) / step > 400) return;
-    ctx.save(); ctx.strokeStyle = dark ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.07)'; ctx.lineWidth = 1;
+    const y0 = Math.floor(((-H / 2) / s + cy) / stepY) * stepY, y1 = (H / 2) / s + cy;
+    if ((x1 - x0) / step > 400 || (y1 - y0) / stepY > 400) return;
+    // Ü7 fuzz: 1e20 mertebesinde koordinatta x += step sayıyı değiştirmez (sonsuz döngü): ızgara çizilmez
+    if (!(x0 + step > x0 && x1 + step > x1 && y0 + stepY > y0 && y1 + stepY > y1)) return;
+    ctx.save(); ctx.strokeStyle = this.colors?.grid || (dark ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.07)'); ctx.lineWidth = 1;
     ctx.beginPath();
     const u = this.ucs;
     if (u && Math.abs(Math.sin(u.a)) > 1e-9) {
@@ -383,14 +476,14 @@ export class Renderer {
       const toS = (a, b) => { const x = u.o[0] + a * ca - b * sa, y = u.o[1] + a * sa + b * ca; return [(x - cx) * s + W / 2, H / 2 - (y - cy) * s]; };
       const cs = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => toU(x, y));
       const ua0 = Math.floor(Math.min(...cs.map((c) => c[0])) / step) * step, ua1 = Math.max(...cs.map((c) => c[0]));
-      const ub0 = Math.floor(Math.min(...cs.map((c) => c[1])) / step) * step, ub1 = Math.max(...cs.map((c) => c[1]));
-      if ((ua1 - ua0) / step > 600 || (ub1 - ub0) / step > 600) { ctx.restore(); return; }
+      const ub0 = Math.floor(Math.min(...cs.map((c) => c[1])) / stepY) * stepY, ub1 = Math.max(...cs.map((c) => c[1]));
+      if ((ua1 - ua0) / step > 600 || (ub1 - ub0) / stepY > 600 || !(ua0 + step > ua0 && ua1 + step > ua1 && ub0 + stepY > ub0 && ub1 + stepY > ub1)) { ctx.restore(); return; }
       for (let a = ua0; a <= ua1; a += step) { const p = toS(a, ub0), q = toS(a, ub1); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); }
-      for (let b = ub0; b <= ub1; b += step) { const p = toS(ua0, b), q = toS(ua1, b); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); }
+      for (let b = ub0; b <= ub1; b += stepY) { const p = toS(ua0, b), q = toS(ua1, b); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); }
       ctx.stroke(); ctx.restore(); return;
     }
     for (let x = x0; x <= x1; x += step) { const sx = Math.round((x - cx) * s + W / 2) + 0.5; ctx.moveTo(sx, 0); ctx.lineTo(sx, H); }
-    for (let y = y0; y <= y1; y += step) { const sy = Math.round(H / 2 - (y - cy) * s) + 0.5; ctx.moveTo(0, sy); ctx.lineTo(W, sy); }
+    for (let y = y0; y <= y1; y += stepY) { const sy = Math.round(H / 2 - (y - cy) * s) + 0.5; ctx.moveTo(0, sy); ctx.lineTo(W, sy); }
     ctx.stroke(); ctx.restore();
   }
 
@@ -406,7 +499,7 @@ export class Renderer {
       // önbellek görüntüsünü yeni görünüme dönüştür (anlık kaydırma/yakınlaştırma)
       const k = v.s / cv.s;
       const ox = (W / 2) * (1 - k) + (cv.cx - v.cx) * v.s, oy = (H / 2) * (1 - k) - (cv.cy - v.cy) * v.s;
-      ctx.fillStyle = this.darkBg ? '#1b1f24' : '#ffffff';
+      ctx.fillStyle = this.backColor();
       ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
       ctx.setTransform(k, 0, 0, k, ox * dpr, oy * dpr);
       ctx.drawImage(this.cache, 0, 0);

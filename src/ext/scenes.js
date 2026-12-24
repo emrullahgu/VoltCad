@@ -9,7 +9,7 @@
 // nesneyle (.vcad) ve DXF 2004 VOLTCAD XDATA'sında ("_lgrp"). Bayatlama: registerCommitHook + UID / parmak izi.
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerInit, registerCommitHook, registerNativeHook,
-  registerXdataField, registerReportSection, opUidSummary, getHost, extData,
+  registerXdataField, registerReportSection, opUidSummary, getHost, extData, onActiveDoc,
 } from '../ext-api.js';
 import {
   DALI_LIMITS, GROUP_SRC_TR, sanitizeLgrp, controlGroupOf, collectGroups, computeGroupFields, sceneResult, sceneArcTable, levelOf,
@@ -57,15 +57,16 @@ const touchDoc = (doc) => { if (doc) doc.dirty = true; };
 registerInit((H) => {
   const m = H?.modelDoc;
   if (!m || typeof m.on !== 'function') return;
-  m.on((k) => {
+  onActiveDoc((k, info, m) => {
     if (k !== 'load') return;
+    if (info?.switch) { refreshUi(); return; }
     const s = states.get(m);
     // .vcad yerel kancası bu yüklemede durumu kurmadıysa (DXF / DWG) önceki çizimin çalışmaları temizlenir
     if (!s?.fresh) states.set(m, { ...emptyState(), fresh: false });
     else s.fresh = false;
     try { recheckAll(m); } catch (err) { console.warn('Sahne bayatlık denetimi', err); }
     refreshUi();
-  });
+  }, H);
 });
 
 // ---------------- armatür tanıma (FOTOMETRİ ile aynı kurallar) ----------------

@@ -4,7 +4,7 @@
 //   RKAMERA, RENDERKAMERA, RENDERCAM, RENDERCAMERA          geçerli 3B görünümü yeni render kamerası olarak ekler
 // Kalıcılık: .vcad docExt.renderscene (registerNativeHook). Render görselleştirmedir; fotometrik hesap değildir.
 // Ağ erişimi yoktur: sahne yalnız yerel belgeye yazılır.
-import { registerCommand, registerAction, registerMenuItem, registerNativeHook, registerInit, getHost } from '../ext-api.js';
+import { registerCommand, registerAction, registerMenuItem, registerNativeHook, registerInit, getHost, onActiveDoc } from '../ext-api.js';
 import {
   emptyScene, parseScene, serializeScene, normalizeScene, validateScene, addCameraFromView, removeCamera, effectiveLights,
   unitFromInsunits, unitSpec, setSceneUnit, EXPOSURE_MODES, ENV_KINDS, OUT_FORMATS, LIMITS,
@@ -59,13 +59,13 @@ registerNativeHook({
 registerInit((H) => {
   const m = H?.modelDoc;
   if (!m || typeof m.on !== 'function') return;
-  m.on((k) => {
-    if (k !== 'load') return;
+  onActiveDoc((k, info, m) => {
+    if (k !== 'load' || info?.switch) return;
     const s = states.get(m);
     // .vcad kancası bu yüklemede sahne kurmadıysa (DXF / DWG / boş) önceki çizimin sahnesi temizlenir
     if (!s?.fresh) states.delete(m);
     else s.fresh = false;
-  });
+  }, H);
 });
 
 const H_ = () => getHost();

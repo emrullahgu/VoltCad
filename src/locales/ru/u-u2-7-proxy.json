@@ -1,0 +1,35 @@
+{
+  "bilinmeyen uygulama": "неизвестное приложение",
+  "PROXYSHOW 0, 1 ya da 2 olmalı": "PROXYSHOW: допустимы значения 0, 1 или 2",
+  "Proxy (başka uygulama) nesnelerinin gösterimi: 0 gösterme, 1 kayıtlı grafik, 2 yalnız sınır kutusu": "Отображение прокси-объектов (других приложений): 0 — не показывать, 1 — сохранённая графика, 2 — только габаритная рамка",
+  "DWG içindeki {n} özel (proxy) varlık bu sürümde okunamadı: gösterilmiyor ve DXF kaydına geçmez": {
+    "one": "{n} пользовательский (proxy) примитив в DWG не удалось прочитать в этой версии: он не отображается и не попадёт в DXF при сохранении",
+    "few": "{n} пользовательских (proxy) примитива в DWG не удалось прочитать в этой версии: они не отображаются и не попадут в DXF при сохранении",
+    "many": "{n} пользовательских (proxy) примитивов в DWG не удалось прочитать в этой версии: они не отображаются и не попадут в DXF при сохранении",
+    "other": "{n} пользовательского (proxy) примитива в DWG не удалось прочитать в этой версии: они не отображаются и не попадут в DXF при сохранении"
+  },
+  "Çizimde başka uygulamalara ait {n} özel (proxy) nesne var: {apps}. Gösterim: PROXYSHOW, ayrıntı: PROXYBILGI": {
+    "one": "В чертеже есть {n} пользовательский (proxy) объект других приложений: {apps}. Отображение: PROXYSHOW, подробности: PROXYINFO",
+    "few": "В чертеже есть {n} пользовательских (proxy) объекта других приложений: {apps}. Отображение: PROXYSHOW, подробности: PROXYINFO",
+    "many": "В чертеже есть {n} пользовательских (proxy) объектов других приложений: {apps}. Отображение: PROXYSHOW, подробности: PROXYINFO",
+    "other": "В чертеже есть {n} пользовательского (proxy) объекта других приложений: {apps}. Отображение: PROXYSHOW, подробности: PROXYINFO"
+  },
+  "silinemez": "нельзя стереть",
+  "taşınamaz / döndürülemez / ölçeklenemez": "нельзя переместить / повернуть / масштабировать",
+  "kopyalanamaz": "нельзя копировать",
+  "rengi değiştirilemez": "нельзя изменить цвет",
+  "katmanı değiştirilemez": "нельзя изменить слой",
+  "çizgi tipi değiştirilemez": "нельзя изменить тип линий",
+  "çizgi tipi ölçeği değiştirilemez": "нельзя изменить масштаб типа линий",
+  "çizgi kalınlığı değiştirilemez": "нельзя изменить вес линий",
+  "görünürlüğü değiştirilemez": "нельзя изменить видимость",
+  "Proxy nesnesi, oluşturan uygulamanın izin bayrakları nedeniyle {list} — işlem bu nesnelere uygulanmadı": "Прокси-объект: {list} из-за флагов разрешений, заданных создавшим его приложением — операция к этим объектам не применена",
+  "Proxy nesnesi patlatılamaz: oluşturan uygulama silinmesine izin vermiyor": "Прокси-объект нельзя расчленить: создавшее его приложение не разрешает его стирать",
+  "Çizimde başka uygulamalara ait özel (proxy) nesne yok": "В чертеже нет пользовательских (proxy) объектов других приложений",
+  "taşı/döndür/ölçekle": "перемещение/поворот/масштаб",
+  "kopyala": "копирование",
+  "renk": "цвет",
+  "sınıf kaydı yok": "нет записи класса",
+  "{cls} ({app}): {n} nesne, {g} tanesi grafikli; izinler: {perm}": "{cls} ({app}): объектов — {n}, из них с графикой — {g}; разрешения: {perm}",
+  "Seçili nesne: {cls} — {cpp}, {app}": "Выбранный объект: {cls} — {cpp}, {app}"
+}

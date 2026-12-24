@@ -17,6 +17,7 @@
 import { overkillEntities, isDegenerate, propKey, normalizeOverkillOptions, simplifyPolyline, OVERKILL_COUNT_LABELS } from './overkill.js';
 import { normalizeOcs, DEFAULT_LTYPES } from './document.js';
 import { cleanMText, LW_TABLE } from './geometry.js';
+import { effectiveBlockName } from './dxf/effname.js'; // u2-10a
 import { checkStandards, fixProblems, commitFix, getDimStyleTable } from './standards.js';
 import { combineOps, isGroupOpen } from './undomem.js';
 import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
@@ -542,12 +543,14 @@ export function purgeScan(M, { keepLayers = [], keepStyles = [] } = {}) {
   const usedB = new Set(), usedLt = new Set(), usedSt = new Set(['STANDARD', ...keepStyles.map(U)]);
   const byUpper = new Map();
   for (const n of M.blocks.keys()) { const k = U(n); if (!byUpper.has(k)) byUpper.set(k, []); byUpper.get(k).push(n); }
+  const x2 = M._x2 || M.src?._x2;
   const textObj = (e) => ((e.type === 'ATTDEF' || e.type === 'ATTRIB') && e.text && typeof e.text === 'object' ? e.text : e);
   const visit = (e) => {
     if (!e || typeof e !== 'object') return;
     usedL.add(U(e.layer || '0'));
     if (e.lineType) usedLt.add(U(e.lineType));
     if (TEXTY.has(e.type)) { const t = textObj(e); if (t.styleName) usedSt.add(U(t.styleName)); }
+    for (const o of Object.values(e.layerOvr || {})) if (o?.lt) usedLt.add(U(o.lt)); // u2-10a: pencereye özgü çizgi tipi
     if (e.styleName && (e.type === 'DIMENSION' || e.type === 'LEADER' || e.type === 'MULTILEADER' || e.type === 'MLEADER')) usedSt.add(U(e.styleName));
     for (const a of e.attribs || []) visit(a);
     const refs = [e.name];
@@ -555,6 +558,7 @@ export function purgeScan(M, { keepLayers = [], keepStyles = [] } = {}) {
     for (const rn of refs) if (rn && typeof rn === 'string') {
       // birebir ad; yoksa büyük-küçük harf duyarsız eşleşen tüm tanımlar kullanılmış sayılır
       const names = M.blocks.has(rn) ? [rn] : (byUpper.get(U(rn)) || []);
+      if (rn.startsWith('*') && x2) { const src = effectiveBlockName({ blocks: M.blocks, _x2: x2 }, rn); if (src !== rn && M.blocks.has(src)) names.push(src); } // u2-10a: dinamik blok örneğinin kaynağı
       for (const n of names) if (!usedB.has(n)) { usedB.add(n); for (const x of M.blocks.get(n).entities || []) visit(x); }
     }
   };

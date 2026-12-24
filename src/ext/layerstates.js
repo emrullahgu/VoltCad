@@ -6,7 +6,7 @@
 //   KUVVETLI, ZAYIF, AYDINLATMADURUM, ALTLIKSOLUK, ALTLIKNORMAL   hazır elektrik durumlarını doğrudan uygular
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerDxfFinalizer, registerLoadHook,
-  registerNativeHook, registerLayerPanel, registerLayerRename, registerLispInstaller, getHost,
+  registerNativeHook, registerLayerPanel, registerLayerRename, registerLispInstaller, getHost, registerDocState,
 } from '../ext-api.js';
 import {
   LS_PROPS, DEFAULT_MASK, MASK_ALL, captureState, saveState, deleteState, renameState, getState, listStates, computeRestore, computePreset,
@@ -110,12 +110,17 @@ function saveCurrent(name, { desc = '', mask = DEFAULT_MASK, overwrite = false }
 
 // ---------------- Katmanlar sekmesi: filtre seçici + hızlı durum ----------------
 let activeFilter = '';
+registerDocState({ key: 'layerfilter', save: () => activeFilter, restore: (doc, st) => { activeFilter = st || ''; } }); // Ü5.9: katman süzgeci çizimindir
 function resolveFilter(key, doc) {
   if (!key) return null;
   if (key.startsWith('*')) return BUILTIN_FILTERS.find((b) => b.key === key) || null;
   if (key.startsWith('u:')) return filtersOf(doc).find((f) => fold(f.name) === fold(key.slice(2))) || null;
   return null;
 }
+
+/** Ü5.3 katman paletinin süzgeç ağacı (src/ext/layerpalette.js) */
+export const layerFilterKey = () => { if (activeFilter && !resolveFilter(activeFilter, mdoc())) activeFilter = ''; return activeFilter; };
+export function setLayerFilter(key) { activeFilter = key || ''; H()?.renderLayers?.(); }
 
 registerLayerPanel({
   filter: (L, ctx) => {
@@ -422,6 +427,7 @@ function layerStateTool(ed) {
   const tool = {
     step: 'main', op: null, old: null,
     prompt: MAIN,
+    get spaces() { return tool.step === 'newname' || (tool.step === 'name' && tool.op !== 'preset'); }, // Ü1.1: durum adında Boşluk = metin
     onValue(s) {
       const v = up(s), raw = String(s).trim();
       if (tool.step === 'main') {

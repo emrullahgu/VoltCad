@@ -280,7 +280,7 @@ IDS 1.0 belgesindeki kurallar kendi ifademizle şöyledir:
 
 **Değer kısıtları.**
 - `simpleValue`.
-- `xs:restriction`: enumeration, pattern (tam eşleşme), min/maxInclusive, min/maxExclusive, length, minLength, maxLength.
+- `xs:restriction`: enumeration, pattern (tam eşleşme; karakter sınıfı çıkarma `[a-z-[aeiou]]` dahil, geri izlemesiz eşleyici; ileri bakış ve geri başvuru içeren desen değerlendirilmez, belirtim ATLANDI olur), min/maxInclusive, min/maxExclusive, length, minLength, maxLength.
 - Desteklenmeyen kısıt maddesi (ör. totalDigits, fractionDigits) ya da bilinmeyen yüzey içeren belirtim değerlendirilmez: "ATLANDI" sayılır ve not alanında hangi madde / yüzey olduğu yazılır (yok sayılan madde uymayan değeri "geçti" göstermesin diye).
 - Gerçek sayılar |a − b| ≤ 10⁻⁶ · max(1, |a|, |b|) ile karşılaştırılır. Mantıksal değerler "true" / "false" ile eşleşir.
 
@@ -339,7 +339,7 @@ IFCVER kaydettikten sonra dosyayı üç yoldan yeniden açar:
 ## 10. Kabuller ve sınırlar
 
 - **web-ifc.** Yazıcı yerleşiktir; web-ifc paketlenmedi (§2). web-ifc ile yeniden açma yalnız modül sağlanırsa yapılır. Bu dalda gerçek web-ifc ile değil, sahte API ve yerleşik okuyucuyla sınandı.
-- **ifctester karşılaştırması.** Geliştirici betiği hazırdır. Bu ortamda IfcOpenShell kurulu olmadığı için koşulmadı. Yerleşik doğrulayıcı IDS 1.0'ın tamamını kapsamaz. Örneğin XSD desenlerinde karakter sınıfı çıkarma (`[a-z-[aeiou]]`) desteklenmez; bilinmeyen sınıflarda öznitelik adları eleman düzeninden tahmin edilir. Resmî denetim için ifctester kullanılmalıdır.
+- **ifctester karşılaştırması.** Geliştirici betiği hazırdır. Bu ortamda IfcOpenShell kurulu olmadığı için koşulmadı. Yerleşik doğrulayıcı IDS 1.0'ın tamamını kapsamaz. Bilinmeyen sınıflarda öznitelik adları eleman düzeninden tahmin edilir. Resmî denetim için ifctester kullanılmalıdır.
 - **Şema denetimi.** Varlık ve öznitelik sıraları IFC4 ADD2 TC1 tanımlarına göre yazıldı. WHERE kurallarının tamamı denetlenmedi. `ifcopenshell.validate` betikte koşulur (§7.2).
 - **Tek kat.** Çizim tek bir IfcBuildingStorey'e yazılır. Çok katlı projede her kat ayrı çizimden ayrı dışa aktarılır; kat adı ve kotu ayarlardan verilir. Aynı belgeden ikinci bir kat için GUID'ler aynı UID'lerden türeyeceğinden aynı çizim iki farklı kat olarak dışa aktarılmamalıdır.
 - **Geometri.** Semboller yer tutucu kutulardır. Armatürün gerçek biçimi (L3D / GLDF) yazılmaz. Blok içine gömülü semboller (ör. dizi blokları) açılmaz.

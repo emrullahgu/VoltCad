@@ -1,9 +1,10 @@
 // DXF 2004 (AC1018) yazıcı — MTEXT, LWPOLYLINE, HATCH, SPLINE, ELLIPSE, çizgi kalınlığı, gerçek renk korunur.
 // İskelet (tablolar, sözlükler, yerleşimler) ezdxf ile üretilmiş şablondan gelir; bu modül kayıtları ve varlıkları ekler.
 // Ölçü (DIMENSION), MLEADER, TABLE, LEADER blok/ilkel geometri olarak patlatılarak yazılır.
+import { polyWidths } from './dxf/polywidth.js';
 import { DXF2004_TEMPLATE } from './dxf-template.js';
-import { nearestAci, hexToRgb, ACI } from './colors.js';
-import { tess, I, dimGeometry } from './geometry.js';
+import { nearestAci } from './colors.js';
+import { tess, I, dimGeometry, fullTessPass } from './geometry.js';
 import { primsToEntities } from './modify.js';
 import { staticBlockFor } from './symbols.js';
 import { lwValue, LW_TABLE } from './geometry.js';
@@ -12,6 +13,16 @@ import { styleTableSetup, ltypeDxfRecord } from './textltype.js';
 import { planHandles } from './dxfident.js';
 import { defLinesOf, gradientDxfPairs } from './hatchpat.js';
 import { decodeMesh, xfMesh, polyfaceChunks } from './kernel3d/mesh.js'; // d3a/kernel3d: VSOLID → POLYFACE MESH
+import { isOle, olePairsFromDwg } from './ole.js'; // u2-1-ole: DWG OLE2FRAME → DXF
+import { layerColorPairs, layerTrPairs, TR_APP, entityTrCode, blockProps, blockXdataPairs, pagePlotPairs, pageXItems } from './dxf/tableprops.js'; // katman / blok / sayfa ayarı kayıtları
+import { docPageSetups, isModelSetup } from './plot/pagesetup.js';
+import { unitToMeter } from './calc.js';
+import { isNativeDim, nativeBlockRefs } from './dxf/nativerec.js'; // Ü2.10b
+import { x2ExtraBlocks, x2Note, x2Full, ensureClass } from './dxf/x2write.js'; // u2-10a
+import { mergePagePairs } from './dxf/x2model.js'; // u2-10a
+import { vpLtypes } from './vplayers.js'; // u2-10a
+import { x2Emitter, dwgTarget, writePassAttrib } from './dxfpass.js'; // u2-10a
+import { patchActive, patchDxf } from './dxf/patchwriter.js'; // u2-3-dxf-yama: kaynak belge + yama
 
 const R2D = 180 / Math.PI;
 const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
@@ -46,13 +57,20 @@ function lwCode(idx) {
   return best;
 }
 
-export function writeDxf2004(doc) {
+/** CLASS kaydı gerektiren ölçü türleri (R2004+) */
+const DIM_CLASSES = [['ARC_DIMENSION', 'AcDbArcDimension'], ['LARGE_RADIAL_DIMENSION', 'AcDbRadialDimensionLarge']];
+
+/**
+ * @param {object} [opts] yazım seçenekleri (eklentilere extW.opts olarak geçer)
+ * @param {boolean} [opts.mleaderNative] yerel MULTILEADER yazılsın mı (verilmezse MLEADERDXF); DWG R2000 yolu false verir
+ */
+export function writeDxf2004(doc, opts = {}) {
   const P = parseTemplate(DXF2004_TEMPLATE);
   const find = (pred, from = 0) => { for (let i = from; i < P.length; i++) if (pred(P[i], i)) return i; return -1; };
   const hsIdx = find((p) => p[0] === 9 && p[1] === '$HANDSEED') + 1;
   let seed = parseInt(P[hsIdx][1], 16);
   const HP = planHandles(doc, P, seed); seed = HP.seed; // d2/dxfpass: özgün tutamaçlar korunur, tohum en büyüğün üstünden
-  const H = () => (seed++).toString(16).toUpperCase();
+  const H = () => { let h; do h = (seed++).toString(16).toUpperCase(); while (HP.used.has(h)); HP.used.add(h); return h; }; // Ü2.4: keep() ile korunan (tohumun üstündeki) nesne tutamacı ikinci kez verilmez
 
   const setHeader = (name, pairs) => {
     const i = find((p) => p[0] === 9 && p[1] === name);
@@ -89,6 +107,8 @@ export function writeDxf2004(doc) {
     P[ci][1] = String(+P[ci][1] + recs.length);
   };
 
+  const ensureApp = (name) => { if (!tableNames('APPID').has(name.toUpperCase())) addRecords('APPID', [[[0, 'APPID'], [5, H()], [330, tableRange('APPID').h], [100, 'AcDbSymbolTableRecord'], [100, 'AcDbRegAppTableRecord'], [2, name], [70, '0']]]); };
+
   // ---------- Yazı stilleri (LTYPE gömülü yazıları ve TEXT/MTEXT kod 7 bunlara bağlanır) ----------
   const styles = styleTableSetup(doc, { P, find, tableRange, addRecords, H, num, enc });
 
@@ -98,6 +118,7 @@ export function writeDxf2004(doc) {
   const usedLt = new Set();
   const scanLt = (e) => { const n = (e.lineType || '').toUpperCase(); if (n && !['BYLAYER', 'BYBLOCK', 'CONTINUOUS'].includes(n)) usedLt.add(n); };
   for (const L of doc.layers.values()) if (L.lt && !['BYLAYER', 'BYBLOCK', 'CONTINUOUS', ''].includes(L.lt)) usedLt.add(L.lt);
+  for (const n of vpLtypes(doc)) usedLt.add(n); // u2-10a: yalnız pencere geçersiz kılmasında kullanılan çizgi tipi
   const ltRecs = [];
   const ltName = (n) => (n === 'BYLAYER' ? 'ByLayer' : n === 'BYBLOCK' ? 'ByBlock' : n === 'CONTINUOUS' ? 'Continuous' : n);
 
@@ -120,12 +141,15 @@ export function writeDxf2004(doc) {
         if (!bwi(e.name)?.noEntities) visit((doc.blocks.get(e.name).entities || []).map(dyn));
         used.push(e.name);
       }
+      if (isNativeDim(e.type) && !e._native && e.name && !usedSet.has(e.name) && doc.blocks.has(e.name)) { usedSet.add(e.name); visit((doc.blocks.get(e.name).entities || []).map(dyn)); } // Ü2.10b: ölçü bloğunun içindeki eklemeler (ok blokları) tanımsız kalmasın
       const mb = (e.type === 'MULTILEADER' || e.type === 'MLEADER') && !e._xf && e._ml?.ins?.name; // d3b/annot: yerel MLEADER blok içeriği (LEADER + INSERT)
       if (mb && doc.blocks.has(mb) && !usedSet.has(mb)) { usedSet.add(mb); visit((doc.blocks.get(mb).entities || []).map(dyn)); used.push(mb); }
     }
   };
   visit(ents);
   for (const L of lays) visit(L.ents);
+  visit(nativeBlockRefs(doc).map((name) => ({ type: 'INSERT', name }))); // Ü2.10b: DIMSTYLE / DSTYLE'ın başvurduğu ok blokları
+  for (const n of x2ExtraBlocks(doc, used)) visit([{ type: 'INSERT', name: n }]); // u2-10a: dinamik blokların kaynak tanımları
   for (const n of usedLt) {
     if (haveLt.has(n)) continue;
     ltRecs.push(ltypeDxfRecord(n, doc.ltypes.get(n), { H, owner: ltT.h, num, enc, styleHandle: styles.handle, isShape: styles.isShape }));
@@ -137,22 +161,34 @@ export function writeDxf2004(doc) {
   const haveLy = tableNames('LAYER');
   const plotStyle = (() => { const i = find((p, k) => p[0] === 0 && p[1] === 'LAYER'); const j = find((p) => p[0] === 390, i); return j > 0 ? P[j][1] : null; })();
   const lyRecs = [];
+  let trApp = false;
+  /** Katman kaydının gövdesi (2'den sonrası): renk ikiz indeksiyle (L.aci), çizdirilmeyen katman 290 = 0, saydamlık XDATA'sı */
+  const layerBody = (L, noPlot) => {
+    const r = [[70, String((L.frozen ? 1 : 0) | (L.vpFrozenNew ? 2 : 0) | (L.locked ? 4 : 0))], ...layerColorPairs(L), [6, ltName(L.lt || 'CONTINUOUS')]];
+    if (noPlot) r.push([290, '0']);
+    r.push([370, String(L.lw != null ? L.lw : -3)]);
+    if (plotStyle) r.push([390, plotStyle]);
+    const tr = layerTrPairs(L);
+    if (tr.length) { trApp = true; r.push(...tr); }
+    return r;
+  };
   for (const L of doc.layers.values()) {
-    if (haveLy.has(L.name.toUpperCase())) {
-      // katman 0'ın rengini güncelle
+    const u = L.name.toUpperCase();
+    if (haveLy.has(u)) {
+      // şablonda bulunan katman (0, Defpoints): kaydı yerinde güncellenir. Defpoints AutoCAD'de hiçbir zaman çizdirilmez.
+      const { s, e } = tableRange('LAYER');
+      const i2 = find((p) => p[0] === 2 && String(p[1]).toUpperCase() === u, s + 3);
+      if (i2 < 0 || i2 > e) continue;
+      let k = i2 + 1; while (P[k][0] !== 0) k++;
+      for (let q = i2; q > s; q--) if (P[q][0] === 5) { x2Note(doc, HP, 'lh', L.name, P[q][1]); break; } // u2-10a
+      P.splice(i2 + 1, k - i2 - 1, ...layerBody(L, L.plot === false || u === 'DEFPOINTS'));
       continue;
     }
-    const hex = L.color === '#000000' ? '#ffffff' : L.color;
-    const aci = nearestAci(hex);
-    const r = [[0, 'LAYER'], [5, H()], [330, lyT.h], [100, 'AcDbSymbolTableRecord'], [100, 'AcDbLayerTableRecord'], [2, enc(L.name)],
-      [70, String((L.frozen ? 1 : 0) | (L.locked ? 4 : 0))], [62, String(L.off ? -aci : aci)]];
-    const [rr, gg, bb] = hexToRgb(hex);
-    if (ACI[aci].toLowerCase() !== hex.toLowerCase()) r.push([420, String((rr << 16) | (gg << 8) | bb)]);
-    r.push([6, ltName(L.lt || 'CONTINUOUS')], [370, String(L.lw != null ? L.lw : -3)]);
-    if (plotStyle) r.push([390, plotStyle]);
-    lyRecs.push(r);
+    const lh = H(); x2Note(doc, HP, 'lh', L.name, lh); // u2-10a
+    lyRecs.push([[0, 'LAYER'], [5, lh], [330, lyT.h], [100, 'AcDbSymbolTableRecord'], [100, 'AcDbLayerTableRecord'], [2, enc(L.name)], ...layerBody(L, L.plot === false)]);
   }
   addRecords('LAYER', lyRecs);
+  if (trApp) ensureApp(TR_APP);
 
   // ---------- Blok kayıtları ----------
   const brT = tableRange('BLOCK_RECORD');
@@ -160,9 +196,13 @@ export function writeDxf2004(doc) {
   let msHandle = null;
   for (let i = msIdx; i > brT.s; i--) if (P[i][0] === 5) { msHandle = P[i][1]; break; }
   const brHandles = new Map();
+  let vcApp = false; // tablo / LAYOUT kaydında VOLTCAD XDATA'sı var: APPID kaydı
   const brRecs = used.map((name) => {
-    const h = H(); brHandles.set(name, h);
-    return [[0, 'BLOCK_RECORD'], [5, h], [330, brT.h], [100, 'AcDbSymbolTableRecord'], [100, 'AcDbBlockTableRecord'], [2, enc(name)], [340, '0']];
+    const h = H(); brHandles.set(name, h); x2Note(doc, HP, 'bh', name, h);
+    // blok birimi, parçalanamazlık, eşit ölçek: AC1018'de 70/280/281 grupları yok (R2007'de geldi) → AutoCAD'in kendi XDATA'sı
+    const xd = blockXdataPairs(blockProps(doc.blocks.get(name)));
+    if (xd.some((p) => p[0] === 1001 && p[1] === 'VOLTCAD')) vcApp = true;
+    return [[0, 'BLOCK_RECORD'], [5, h], [330, brT.h], [100, 'AcDbSymbolTableRecord'], [100, 'AcDbBlockTableRecord'], [2, enc(name)], [340, '0'], ...xd];
   });
   addRecords('BLOCK_RECORD', brRecs);
 
@@ -173,6 +213,8 @@ export function writeDxf2004(doc) {
   const dimBlocks = []; // anonim ölçü blokları [{name, br, ents}]
   const dimStyles = new Map(); // anahtar → ad
   let dimN = 0;
+  const anonNames = new Set();
+  const dimName = (pre = 'D') => { let n; do n = pre === 'D' ? `*D${++dimN}` : `*${pre}${200000 + ++dimN}`; while (doc.blocks.has(n) || anonNames.has(n)); anonNames.add(n); return n; }; // Ü2.10b: kaynağın blok adlarıyla çakışmaz
   const common = (type, e, owner, sub) => {
     const h = HP.handleFor(e, H, inBlockDef);
     out.raw(0, type); out.raw(5, h); out.raw(330, owner); out.raw(100, 'AcDbEntity');
@@ -188,6 +230,8 @@ export function writeDxf2004(doc) {
     const lw = lwCode(e.lineweight);
     if (lw !== -1) out.i(370, lw);
     if (e.lineTypeScale && e.lineTypeScale !== 1) out.f(48, e.lineTypeScale);
+    const tr = entityTrCode(e);
+    if (tr != null) out.i(440, tr); // saydamlık (R2004+)
     if (sub) out.raw(100, sub);
     // kalınlık (39): AcDbLine / AcDbCircle / AcDbText alt sınıfının ilk grubu (POINT, SOLID/TRACE ve LWPOLYLINE kendi yerinde)
     if (e.thickness && sub && (type === 'LINE' || type === 'CIRCLE' || type === 'ARC' || sub === 'AcDbText')) out.f(39, e.thickness);
@@ -205,13 +249,19 @@ export function writeDxf2004(doc) {
     if (t.halign || t.valign) { const p = t.endPoint && (t.endPoint.x || t.endPoint.y) ? t.endPoint : t.startPoint; out.pt(11, p); }
   };
 
+  /** Adlandırılmış ölçü stili: {name, xd} (xd: ölçünün stilden farkları, ACAD "DSTYLE" XDATA'sı) ya da null — src/ext/dimstyle.js */
+  const dimRef = (e) => { if (!e?.styleName || !doc._dimStyles) return null; try { return EXT.dimStyleRef?.(e, extW) || null; } catch (err) { console.warn('Ölçü stili kancası', err); return null; } };
+  const dimXdata = (e) => { const r = dimRef(e); if (!r) return; if (!r.xd) { (extW.dimKept ||= new WeakSet()).add(e); return; } (extW.dstyled ||= new WeakSet()).add(e); for (const [c, v] of r.xd || []) out.a.push([c, c === 1000 ? enc(v) : String(v)]); };
   /** Ölçü stili: ölçünün yazı/ok/hane özelliklerine göre DIMSTYLE kaydı (ortak değerler tek kayıt) */
   function dimStyleFor(e) {
+    const ref = dimRef(e); // adlandırılmış stil (DIMSTYLE tablosunda gerçek kaydı var)
+    if (ref) return ref.name;
     if (!e._native) return 'Standard';
     const txt = e._dimTxt || 2.5, asz = e._dimAsz || txt;
     const key = [txt, asz, e._dimExo ?? txt * 0.25, e._dimExe ?? txt * 0.5, e._prec ?? 2, e._dsep || ',', e._lfac || 1, e._suffix || '', e._tick ? 1 : 0, e._aprec ?? 0].join('|');
     if (dimStyles.has(key)) return dimStyles.get(key).name;
-    const name = dimStyles.size ? `VOLTCAD_${dimStyles.size + 1}` : 'VOLTCAD';
+    let n = 1, name = 'VOLTCAD'; // Ü2.10b: kaynağın aynı adlı kaydıyla çakışmaz
+    while (doc._nat?.ds?.[name] || [...dimStyles.values()].some((d) => d.name === name)) name = `VOLTCAD_${++n}`;
     dimStyles.set(key, { name, txt, asz, exo: e._dimExo ?? txt * 0.25, exe: e._dimExe ?? txt * 0.5, prec: e._prec ?? 2, dsep: e._dsep || ',', lfac: e._lfac || 1, suffix: e._suffix || '', tick: !!e._tick, aprec: e._aprec ?? 0 });
     return name;
   }
@@ -229,16 +279,17 @@ export function writeDxf2004(doc) {
     const rawKind = raw === 3 || raw === 4 ? !!e.centerPoint : raw === 5 ? s12 && !!e.centerPoint : raw === 6 ? s12 : false;
     if (!linear && !rawKind && !['rad', 'dia', 'ang', 'ord'].includes(k)) return false;
     // blok içeriği: ölçünün çizimi (katman 0, renk ByBlock)
+    const e0 = e;
     let ents;
     const src = !e._native && e.name && doc.blocks.get(e.name);
     if (src?.entities?.length) ents = structuredClone(src.entities); // DWG'den gelen ölçü: özgün blok görünümü korunur
     else {
       const prims = [];
-      tess({ ...e, layer: '0', colorIndex: 0, name: undefined, _native: true }, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0 }, prims);
+      tess({ ...e, layer: '0', colorIndex: 0, name: undefined, _native: true }, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, pass: fullTessPass() }, prims);
       ents = primsToEntities(prims).map((x) => ({ ...x, layer: '0', colorIndex: 0, lineType: '' }));
     }
     if (!ents.length) return false;
-    const name = `*D${++dimN}`, br = H();
+    const name = dimName(), br = H();
     dimBlocks.push({ name, br, ents });
     const P3 = (p) => ({ x: p?.x || 0, y: p?.y || 0, z: 0 });
     let type, def, mid = e.textPoint, sub = [];
@@ -283,6 +334,7 @@ export function writeDxf2004(doc) {
       if (leader != null) out.f(40, leader);
       if (rot != null) out.f(50, rot);
     }
+    dimXdata(e0);
     return true;
   }
 
@@ -319,18 +371,37 @@ export function writeDxf2004(doc) {
 
   // eklenti yazıcılarına verilen arayüz
   const extW = {
-    get out() { return out; }, common, writeEnt: (x, o) => writeEnt(x, o), H, num, enc, dimStyleFor: (x) => dimStyleFor(x),
+    get out() { return out; }, common, writeEnt: (x, o) => writeEnt(x, o), H, num, enc, dimStyleFor: (x) => dimStyleFor(x), dimXdata: (x) => dimXdata(x), ensureApp,
     get inBlockDef() { return inBlockDef; }, get inPaper() { return inPaper; }, doc, P, find, tableRange, addRecords,
     addBlock: (name, ents) => { const br = H(); dimBlocks.push({ name, br, ents }); return br; },
   };
   extW.handles = HP; // d2/dxfpass: tutamaç planı (handleFor / keep / written / note)
+  extW.dimName = dimName; // Ü2.10b
+  extW.last = []; // Ü2.10b: ölçü stilleri yazıldıktan sonra
+  extW.late = []; // u2-1-ole: geç sonlandırıcılar (eklenti finalizer'ı ekler; sıra bağımsız)
+  extW.opts = opts || {}; // u2-1-ole-fix: çağıranın seçenekleri (ör. DWG yolu mleaderNative: false)
 
+  // u2-3-dxf-yama: kaynak DXF'ten açılan çizimde her üst düzey varlığın yazdığı kayıtlar işaretlenir (kayıt başı çifti → nesne)
+  const marks = patchActive(doc, opts) ? new Map() : null;
+  extW.srcPtr = marks ? new Map() : null;
+  extW.acdsSrc = marks ? doc._acdsSab : null; // Ü2.10b: ACIS verisi kaynağın ACDSDATA bölümünde kalır
+  let markDepth = 0, markBlock = null, markLayout = null;
   function writeEnt(e, owner) {
+    if (!marks || markDepth) return writeEnt0(e, owner);
+    const a = out.a, s0 = a.length;
+    markDepth++;
+    try { writeEnt0(e, owner); } finally { markDepth--; }
+    if (out.a !== a) return;
+    const m = { e, h: e?.handle, blk: inBlockDef ? markBlock : null, lay: inPaper ? markLayout : null };
+    for (let i = s0; i < a.length; i++) if (a[i][0] === 0) marks.set(a[i], m);
+  }
+  function writeEnt0(e, owner) {
     if (e._src) return; // altlık resim DXF'e gömülemez (.vcad ile saklanır)
     for (const fn of EXT.dxfWriters) if (fn(e, owner, extW)) return;
     if (e.type === 'DIMENSION' && !inBlockDef && !e._xf && writeDimension(e, owner)) return;
     if ((e.type === 'MULTILEADER' || e.type === 'MLEADER') && !e._xf && (EXT.mleaderWriter?.(e, owner, extW) || writeMLeader(e, owner))) return; // d3b/annot: yerel MLEADER
     if (e.type === 'VSOLID') return writeVSolid(e, owner); // d3a/kernel3d (_xf ağa uygulanır)
+    if (isOle(e)) return writeOle(e, owner); // u2-1-ole (_xf köşelere uygulanır; veri yoksa yazılmaz — kayıp raporunda)
     if (e._xf) return writeExploded(e, owner);
     switch (e.type) {
       case 'LINE': common('LINE', e, owner, 'AcDbLine'); out.pt(10, e.startPoint); out.pt(11, e.endPoint); extr(e); return; // 210: kalınlık yönü
@@ -341,10 +412,11 @@ export function writeDxf2004(doc) {
         const v = (e.vertices || []).filter((q) => !(q.flag & 16));
         common('LWPOLYLINE', e, owner, 'AcDbPolyline');
         out.i(90, v.length); out.i(70, (e.flag & 1) ? 1 : 0);
-        if (e.constantWidth) out.f(43, e.constantWidth);
+        const W = polyWidths(e, v);
+        if (W.constant) out.f(43, W.constant);
         if (e.elevation) out.f(38, e.elevation);
         if (e.thickness) out.f(39, e.thickness);
-        for (const q of v) { out.f(10, q.x); out.f(20, q.y); if (q.bulge) out.f(42, q.bulge); }
+        v.forEach((q, i) => { out.f(10, q.x); out.f(20, q.y); if (W.per) { out.f(40, W.per[i][0]); out.f(41, W.per[i][1]); } if (q.bulge) out.f(42, q.bulge); });
         extr(e);
         return;
       }
@@ -422,8 +494,10 @@ export function writeDxf2004(doc) {
         if (atts.length) {
           for (const a of atts) {
             const t = typeof a.text === 'object' ? a.text : a;
+            const a0 = out.a.length;
             common('ATTRIB', a, ih, 'AcDbText'); textBody({ ...t, text: t.text || '' });
             out.raw(100, 'AcDbAttribute'); out.s(2, a.tag || 'TAG'); out.i(70, a.flags || 0); if (t.valign) out.i(74, t.valign);
+            if (a._pass) writePassAttrib(a, a0, extW);
           }
           common('SEQEND', e, ih);
         }
@@ -435,15 +509,30 @@ export function writeDxf2004(doc) {
         if (!b || !d) return;
         common(e.type, e, owner, e.type === 'XLINE' ? 'AcDbXline' : 'AcDbRay'); out.pt(10, b); out.pt(11, d); return;
       }
-      case 'VIEWPORT': case '3DSOLID': case 'REGION': case 'BODY': case 'OLE2FRAME': case 'OLEFRAME':
+      case 'VIEWPORT': case '3DSOLID': case 'REGION': case 'BODY':
         return;
       default: return writeExploded(e, owner);
     }
   }
 
+  /**
+   * u2-1-ole: libredwg-web OLE2FRAME (DWG kaynağı) → DXF OLE2FRAME kaydı. Eskiden sessizce atlanıyordu (AutoCAD'e geri giden
+   * dosyada Excel tablosu kayboluyordu). DXF kaynağı dxfpass.js'te ham gövdesiyle yazılır; bu yol geçiş verisi yoksa çalışır.
+   * Kayıt ENTITIES sonuna taşınır (libredwg-web tanımadığı varlıkta okumayı keser — dxfpass ham kayıtlarıyla aynı kural).
+   */
+  function writeOle(e, owner) {
+    if (e._pass?.raw) return; // DXF kaynağı: ham gövde dxfpass.js'te (DXFPASS = 0 ise bilinçli olarak yazılmaz)
+    const pairs = olePairsFromDwg(e, { m: e._xf || null, paper: inPaper });
+    if (!pairs) return;
+    const start = out.a.length;
+    common('OLE2FRAME', e, owner, null);
+    for (const [c, v] of pairs) out.a.push([c, c === 3 ? enc(v) : String(v)]);
+    if (!inBlockDef) (extW.tail ||= new WeakSet()).add(out.a[start]);
+  }
+
   function writeHatch(e, owner) {
     const prims = [];
-    tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0 }, prims);
+    tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, pass: fullTessPass() }, prims);
     const rings = prims.find((p) => p.t === 'fill')?.rings || [];
     const paths = e.boundaryPaths || [];
     if (!paths.length) return;
@@ -502,7 +591,7 @@ export function writeDxf2004(doc) {
 
   function writeExploded(e, owner) {
     const prims = [];
-    tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles }, prims);
+    tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles, pass: fullTessPass() }, prims); // Ü7: kayıtta açılım kesilmez
     for (const x of primsToEntities(prims)) {
       if (x.colorIndex === undefined && x.color == null) x.colorIndex = 256;
       writeEnt(x, owner);
@@ -519,17 +608,59 @@ export function writeDxf2004(doc) {
     blk.raw(0, 'BLOCK'); blk.raw(5, H()); blk.raw(330, bh); blk.raw(100, 'AcDbEntity'); blk.s(8, '0'); blk.raw(100, 'AcDbBlockBegin');
     const bx = bwi(name);
     blk.s(2, name); blk.i(70, bx?.flags ?? (name.startsWith('*') ? 1 : (b.entities || []).some((x) => x.type === 'ATTDEF') ? 2 : 0)); blk.pt(10, bp); blk.s(3, name); if (bx?.path) blk.s(1, bx.path); else blk.raw(1, '');
+    const desc = blockProps(b).d;
+    if (desc) blk.s(4, desc);
     out.a = [];
-    inBlockDef = true;
+    inBlockDef = true; markBlock = name;
     for (const be of bx?.noEntities ? [] : b.entities || []) writeEnt(dyn(be), bh);
-    inBlockDef = false;
+    inBlockDef = false; markBlock = null;
     pushAll(blk.a, out.a);
     blk.raw(0, 'ENDBLK'); blk.raw(5, H()); blk.raw(330, bh); blk.raw(100, 'AcDbEntity'); blk.s(8, '0'); blk.raw(100, 'AcDbBlockEnd');
   }
   out.a = saveOut;
   for (const e of ents) writeEnt(e, msHandle);
 
+  // ---------- Sayfa ayarları (LAYOUT / PLOTSETTINGS) ----------
+  const pages = docPageSetups(doc);
+  const unitMm = unitToMeter(doc.units) * 1000;
+  /** LAYOUT kaydının AcDbPlotSettings grupları belgedeki sayfa ayarından; kayıtlı ayar yoksa şablonunki kalır. r yerinde değişir */
+  const pageRaw = doc._x2?.pages, pageUp = (n) => String(n).trim().toUpperCase(); // u2-10a: kaynağın ham sayfa ayarı grupları
+  const pagePairs = (raw, was, s, isModel) => (raw ? mergePagePairs(raw, was, s, { unitMm, unitMm0: pageRaw.base?.unitMm || unitMm, isModel, enc }) : pagePlotPairs(s, { unitMm, isModel, enc }));
+  const putPage = (r, setup, isModel, src = 'Model') => {
+    if (!setup) return r;
+    const a = r.findIndex((x) => x[0] === 100 && x[1] === 'AcDbPlotSettings'), b = r.findIndex((x, i) => i > a && x[0] === 100);
+    if (a < 0 || b < 0) return r;
+    r.splice(a + 1, b - a - 1, ...pagePairs(pageRaw?.cur[pageUp(src)], pageRaw?.base?.cur[pageUp(src)], setup, isModel));
+    r.push([1001, 'VOLTCAD'], ...pageXItems(setup));
+    vcApp = true;
+    return r;
+  };
+  if (pages.current.Model) {
+    const i = find((p, k) => p[0] === 0 && p[1] === 'LAYOUT' && P[k + 1][1] === '1A');
+    let k = i + 1; while (P[k][0] !== 0) k++;
+    P.splice(i, k - i, ...putPage(P.slice(i, k), pages.current.Model, true));
+  }
+  {
+    const names = Object.keys(pages.named);
+    const di = names.length ? find((p, i) => p[0] === 0 && p[1] === 'DICTIONARY' && P[i + 1][1] === '11') : -1; // ACAD_PLOTSETTINGS
+    if (di >= 0) {
+      const adds = [], recs = [];
+      for (const n of names) {
+        const h = H(), s = pages.named[n];
+        adds.push([3, enc(n)], [350, h]);
+        recs.push([0, 'PLOTSETTINGS'], [5, h], [102, '{ACAD_REACTORS'], [330, '11'], [102, '}'], [330, '11'], [100, 'AcDbPlotSettings'],
+          ...pagePairs(pageRaw?.named[pageUp(n)], pageRaw?.base?.named[pageUp(n)], { ...s, name: n }, isModelSetup(s)), [1001, 'VOLTCAD'], ...pageXItems(s));
+      }
+      let k = di + 1; while (P[k][0] !== 0) k++;
+      P.splice(k, 0, ...adds);
+      const oe = find((p) => p[0] === 0 && p[1] === 'ENDSEC', di);
+      P.splice(oe, 0, ...recs);
+      vcApp = true;
+    }
+  }
+
   // ---------- Paftalar ----------
+  const vpH = new Map(), forDwg = dwgTarget(opts); // u2-10a: pencere → yazılan tutamaç
   if (lays.length) {
     const psBr = (() => { const i = find((p, k) => p[0] === 2 && p[1] === '*Paper_Space' && k > brT.s && k < brT.e); for (let k = i; k > brT.s; k--) if (P[k][0] === 5) return P[k][1]; return null; })();
     const loIdx = find((p, i) => p[0] === 0 && p[1] === 'LAYOUT' && P[i + 1][0] === 5 && P[i + 1][1] === '1E');
@@ -557,10 +688,12 @@ export function writeDxf2004(doc) {
         else if (c === 330) r[k][1] = br;
       }
       for (let k = 0; k < li; k++) { if (r[k][0] === 44) r[k][1] = num(lim[2] - lim[0]); if (r[k][0] === 45) r[k][1] = num(lim[3] - lim[1]); }
-      return { r, lim };
+      return { r: putPage(r, pages.current[L.l.name], false, L.l.srcName || L.l.name), lim };
     };
     const writeVp = (vp, owner, id, overall) => {
-      common('VIEWPORT', { layer: vp.layer || '0' }, owner, 'AcDbViewport');
+      const vh = common('VIEWPORT', { layer: vp.layer || '0', handle: marks || forDwg ? undefined : vp.handle }, owner, 'AcDbViewport'); // u2-10a: özgün tutamaç (katman geçersiz kılmaları ona başvurur)
+      if (forDwg && !overall && vp.handle) HP.note(vp.handle, vh); // DWG'de pencere numarası yok: LibreDWG en küçük tutamaçlıyı genel pencere sayar, o yüzden genel pencere önce numaralanır
+      if (!overall) vpH.set(vp, vh);
       out.pt(10, vp.viewportCenter); out.f(40, vp.width); out.f(41, vp.height);
       out.i(68, overall ? 1 : id); out.i(69, id);
       out.f(12, vp.displayCenter?.x || 0); out.f(22, vp.displayCenter?.y || 0);
@@ -571,12 +704,12 @@ export function writeDxf2004(doc) {
       out.f(110, 0); out.f(120, 0); out.f(130, 0); out.f(111, 1); out.f(121, 0); out.f(131, 0); out.f(112, 0); out.f(122, 1); out.f(132, 0); out.i(79, 0); out.f(146, 0);
     };
     const writeLayoutEnts = (L, owner, lim) => {
-      inPaper = true;
+      inPaper = true; markLayout = L.l.name;
       const cx = (lim[0] + lim[2]) / 2, cy = (lim[1] + lim[3]) / 2, w = lim[2] - lim[0], hh = lim[3] - lim[1];
       writeVp({ viewportCenter: { x: cx, y: cy }, width: w * 1.05, height: hh * 1.05, displayCenter: { x: cx, y: cy }, viewHeight: hh * 1.05 }, owner, 1, true);
       for (const vp of L.l.viewports || []) writeVp(vp, owner, vpId++, false);
       for (const e of L.ents) writeEnt(e, owner);
-      inPaper = false;
+      inPaper = false; markLayout = null;
     };
     const loDict = find((p, i) => p[0] === 0 && p[1] === 'DICTIONARY' && P[i + 1][0] === 5 && P[i + 1][1] === 'D');
     const dictAdds = [];
@@ -609,7 +742,9 @@ export function writeDxf2004(doc) {
     blk.a.push(...newBlk);
   }
 
+  if (vcApp) ensureApp('VOLTCAD');
   for (const fn of EXT.dxfFinalizers) fn(extW);
+  for (const fn of extW.late) fn(); // u2-1-ole: tüm sonlandırıcılardan sonra (ör. kök sözlük girdilerinin korunması, dxfpass.js)
 
   // Anonim ölçü blokları ve ölçü stilleri
   if (dimBlocks.length) {
@@ -617,9 +752,9 @@ export function writeDxf2004(doc) {
     const save = out.a;
     for (const d of dimBlocks) {
       out.a = [];
-      inBlockDef = true;
+      inBlockDef = true; markBlock = d.name;
       for (const x of d.ents) writeEnt(x, d.br);
-      inBlockDef = false;
+      inBlockDef = false; markBlock = null;
       blk.a.push([0, 'BLOCK'], [5, H()], [330, d.br], [100, 'AcDbEntity'], [8, '0'], [100, 'AcDbBlockBegin'], [2, d.name], [70, '1'], [10, '0.0'], [20, '0.0'], [30, '0.0'], [3, d.name], [1, ''],
         ...out.a, [0, 'ENDBLK'], [5, H()], [330, d.br], [100, 'AcDbEntity'], [8, '0'], [100, 'AcDbBlockEnd']);
     }
@@ -634,7 +769,7 @@ export function writeDxf2004(doc) {
     for (const d of dimStyles.values()) {
       const r = tpl.map((x) => [...x]);
       const set = (code, v) => { const i = r.findIndex((x) => x[0] === code); if (i >= 0) r[i][1] = v; else r.push([code, v]); };
-      set(105, H()); set(2, d.name); set(41, num(d.asz)); set(42, num(d.exo)); set(44, num(d.exe)); set(140, num(d.txt)); set(144, num(d.lfac));
+      set(105, H()); set(2, d.name); set(40, num(1)); set(41, num(d.asz)); set(42, num(d.exo)); set(44, num(d.exe)); set(140, num(d.txt)); set(144, num(d.lfac));
       set(142, num(d.tick ? d.asz : 0)); set(271, String(d.prec)); set(179, String(d.aprec)); set(278, String(d.dsep.charCodeAt(0))); set(3, d.suffix ? enc('<>' + d.suffix) : '');
       set(147, num(d.txt * 0.25)); set(77, '1'); set(73, '0'); set(74, '0');
       recs.push(r);
@@ -642,7 +777,20 @@ export function writeDxf2004(doc) {
     addRecords('DIMSTYLE', recs);
   }
 
+  for (const fn of extW.last) fn();
+
   // d2/dxfpass: extW.tail (kayıt başı çiftleri) ENTITIES sonuna — libredwg-web tanımadığı varlıkta ENTITIES okumasını keser
+  // u2-10a: çizim sırası, kayıtlar sona taşınmadan önce [[tutamaç, sahip]]
+  let drawOrder = null;
+  if (extW.tail && !marks) {
+    drawOrder = [];
+    for (let i = 0; i + 2 < out.a.length; i++) {
+      if (out.a[i][0] !== 0 || out.a[i + 1][0] !== 5) continue;
+      let k = i + 2, g = false; // sahip, {ACAD_XDICTIONARY / {ACAD_REACTORS gruplarından sonradır
+      for (; k < out.a.length && out.a[k][0] !== 0 && out.a[k][0] !== 100; k++) { if (out.a[k][0] === 102) g = String(out.a[k][1]).startsWith('{'); else if (!g && out.a[k][0] === 330) break; }
+      if (out.a[k]?.[0] === 330) drawOrder.push([out.a[i + 1][1], out.a[k][1]]);
+    }
+  }
   if (extW.tail) { const hd = [], tl = []; let cur = hd; for (const p of out.a) { if (p[0] === 0) cur = extW.tail.has(p) ? tl : hd; cur.push(p); } out.a = hd.concat(tl); }
 
   // Bölümlere yerleştir
@@ -653,7 +801,23 @@ export function writeDxf2004(doc) {
   const ee = find((p) => p[0] === 0 && p[1] === 'ENDSEC', es);
   insertAll(P, ee, out.a);
   const hs = find((p) => p[0] === 9 && p[1] === '$HANDSEED') + 1;
-  P[hs][1] = (seed + 1).toString(16).toUpperCase();
+  const setSeed = () => { P[find((p) => p[0] === 9 && p[1] === '$HANDSEED') + 1][1] = (Math.max(seed, HP.top()) + 1).toString(16).toUpperCase(); }; // korunan tutamaçların da üstünde
+  setSeed();
+  // u2-3-dxf-yama: kaynak DXF'ten açılan çizim — değişmeyen her şey kaynaktan aynen, yalnız değişen/eklenen/silinen yeniden kodlanır
+  // (uygun değilse ya da hata olursa null → aşağıdaki tam yeniden yazım; neden patchwriter.lastPatchReport'ta)
+  if (Object.keys(pages.named).length) ensureClass(P, 'PLOTSETTINGS', 'AcDbPlotSettings'); // u2-10a
+  { const T = new Set(); for (const p of P) if (p[0] === 0) T.add(p[1]); for (const [n, cpp] of DIM_CLASSES) if (T.has(n)) ensureClass(P, n, cpp, true); }
+  if (marks) {
+    const undo = extW.final?.(); // Ü2.10b: yazılmayan nesneye boşta işaretçi kalmasın (dxfpass.js)
+    const txt = patchDxf(doc, P, { marks, docBlocks: new Set([...used, ...(extW.dimReuse || [])]), acds: extW.acds, annoDrop: extW.annoDrop, dimMoved: extW.dimMoved, srcPtr: extW.srcPtr });
+    if (txt != null) return txt;
+    if (extW.acds || extW.attrSrc) return writeDxf2004(doc, { ...opts, patch: false }); // SAB gövdeleri ACDSDATA'sız dosyada geçersiz, özniteliklerin eklenti verisi yamaya bırakıldı: baştan
+    undo?.();
+  }
+  // u2-10a: pencere katmanları, çizim sırası, uzantı sözlükleri ve dinamik blok verisi (kayıt düzeyinde; yeni tutamaçlar → tohum yenilenir)
+  x2Full({ doc, P, H, vpH, order: drawOrder, em: x2Emitter(extW), dwg: dwgTarget(opts) });
+  extW.final?.(); // x2Full kayıtları da P'deyken: onlara giden işaretçi kalır, onlardan yazılmayan nesneye giden boşalır
+  setSeed();
   return P.map(([c, v]) => `${String(c).padStart(3, ' ')}\r\n${v}`).join('\r\n') + '\r\n';
 }
 

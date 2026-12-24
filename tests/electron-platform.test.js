@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import Module, { createRequire } from 'node:module';
+import { appIpc } from './_ipc-event.js';
 
 const require = createRequire(import.meta.url);
 const P = require('../electron/platform.cjs');
@@ -49,7 +50,7 @@ function loadMain(tmp, { argv = null } = {}) {
       quit() { ctl.quit++; }, on: (ev, f) => { appEvents[ev] = f; }, whenReady: () => readyP,
     },
     protocol: { registerSchemesAsPrivileged() {}, handle() {} },
-    ipcMain: { handle: (n, f) => { handlers[n] = f; }, on: (n, f) => { ons[n] = f; } },
+    ipcMain: { handle: appIpc(handlers, () => windows.at(-1)?.webContents), on: appIpc(ons, () => windows.at(-1)?.webContents) },
     dialog: { showSaveDialog: async () => ({ canceled: true }), showOpenDialog: async () => ({ canceled: true, filePaths: [] }), showMessageBox: async () => ({ response: 1 }), showMessageBoxSync: (_w, o) => { ctl.prompts.push(o); return ctl.promptAnswer; }, showErrorBox() {} },
     BrowserWindow: FakeWindow, shell: {}, net: {},
     Menu: { setApplicationMenu: (m) => ctl.setMenu.push(m), buildFromTemplate: (t) => { menus.push(t); return { template: t }; } },
@@ -293,7 +294,7 @@ test('vclock: sabit bağlantı desteklenmeyen dosya sisteminde (FAT/SMB) kırma 
   assert.deepEqual(fs.readdirSync(dir).filter((n) => n.endsWith('.old')), []);
 });
 
-test('kaydedilmemiş değişiklik sorusu: macOS "pencere kapatılsın", Windows / Linux "çıkılsın"; İptal kapatmayı durdurur', async () => {
+test('kaydedilmemiş değişiklik sorusu: Kaydet / kaydetmeden / İptal; Kaydet önce oluşturucuya kaydettirir, sonra kapatır', async () => {
   for (const plat of ['darwin', 'win32', 'linux']) {
     const tmp = tmpDir();
     await withPlatform(plat, async () => {
@@ -305,24 +306,69 @@ test('kaydedilmemiş değişiklik sorusu: macOS "pencere kapatılsın", Windows 
       assert.equal(M.ctl.prompts.length, 0);
       assert.equal(e0.prevented, false);
       M.ons['set-state']({}, { dirty: true });
+      M.ctl.promptAnswer = 2;
       const e1 = ev();
       w.events.close(e1);
       assert.equal(e1.prevented, true, 'İptal: pencere kapanmaz');
       const o = M.ctl.prompts[0];
       if (plat === 'darwin') {
-        assert.match(o.message, /pencere kapatılsın mı\?$/);
-        assert.equal(o.buttons[0], 'Kaydetmeden kapat');
+        assert.match(o.message, /Pencere kapanmadan önce kaydedilsin mi\?$/);
+        assert.equal(o.buttons[1], 'Kaydetmeden kapat');
         assert.doesNotMatch(o.message + o.buttons.join(' '), /çık/);
       } else {
-        assert.match(o.message, /çıkılsın mı\?$/);
-        assert.equal(o.buttons[0], 'Kaydetmeden çık');
+        assert.match(o.message, /Çıkmadan önce kaydedilsin mi\?$/);
+        assert.equal(o.buttons[1], 'Kaydetmeden çık');
       }
-      assert.equal(o.cancelId, 1);
+      assert.equal(o.buttons[0], 'Kaydet');
+      assert.equal(o.cancelId, 2);
+      const saves = () => w.sent.filter((x) => x.ch === 'file-event' && x.payload.kind === 'save-close').length;
+      assert.equal(saves(), 0, 'İptal kayıt başlatmaz');
       M.ctl.promptAnswer = 0;
+      const e3 = ev();
+      w.events.close(e3);
+      assert.equal(e3.prevented, true, 'Kaydet: önce kayıt, pencere açık kalır');
+      assert.equal(saves(), 1);
+      M.ctl.promptAnswer = 1;
       const e2 = ev();
       w.events.close(e2);
       assert.equal(e2.prevented, false, 'Kaydetmeden kapat / çık: kapanır');
     });
   }
-  assert.deepEqual(P.closePrompt('darwin').buttons, ['Kaydetmeden kapat', 'İptal']);
+  // kayıt bitti: closeWindow pencereyi kapatır; kapanış uygulamadan çıkışla başladıysa çıkış sürer
+  const M = loadMain(tmpDir());
+  await M.ready();
+  const call = (m) => M.handlers['vc:call']({ sender: M.windows[0].webContents }, 'savesafe', m, null);
+  M.ons['set-state']({}, { dirty: true });
+  M.appEvents['before-quit']?.();
+  M.ctl.promptAnswer = 0;
+  M.windows[0].events.close(ev());
+  M.ons['set-state']({}, { dirty: false });
+  const q = M.ctl.quit;
+  assert.equal((await call('closeWindow')).ok, true);
+  assert.equal(M.ctl.quit, q + 1);
+  assert.deepEqual(P.closePrompt('darwin').buttons, ['Kaydet', 'Kaydetmeden kapat', 'İptal']);
+});
+
+test('Ü5.9 birden çok kaydedilmemiş çizim: soru oluşturucuda çizim çizim sorulur; yanıt gelmezse işletim sistemi penceresi açılır', async () => {
+  const M = loadMain(tmpDir());
+  await M.ready();
+  const w = M.windows[0], asks = () => w.sent.filter((x) => x.ch === 'file-event' && x.payload.kind === 'save-close' && x.payload.ask === true).length;
+  M.ons['set-state']({}, { dirty: true, ask: true });
+  const e1 = ev(); w.events.close(e1);
+  assert.equal(e1.prevented, true); assert.equal(asks(), 1); assert.equal(M.ctl.prompts.length, 0);
+  M.ctl.promptAnswer = 2;
+  const e2 = ev(); w.events.close(e2); // oluşturucu yanıt vermedi (kilitli olabilir): kullanıcı pencereyi yine kapatabilmeli
+  assert.equal(M.ctl.prompts.length, 1); assert.equal(asks(), 1);
+  M.ons['set-state']({}, { dirty: true, ask: true }); w.events.close(ev()); assert.equal(asks(), 2, 'vazgeçildikten sonra yeniden sorulur');
+  M.ons['set-state']({}, { dirty: false, ask: false });
+  const e4 = ev(); w.events.close(e4); assert.equal(e4.prevented, false);
+});
+
+test('pinUserData: ad değişse de varsayılan kullanıcı klasörü aynı kalır; --user-data-dir klasörüne dokunulmaz', () => {
+  const mk = (name, userData) => { const set = []; return { set, getName: () => name, getPath: (k) => (k === 'appData' ? path.join('u', 'Roaming') : userData), setPath: (k, v) => set.push([k, v]) }; };
+  const a = mk('VoltCad 2026', path.join('u', 'Roaming', 'VoltCad 2026'));
+  assert.equal(P.pinUserData(a), true); assert.deepEqual(a.set, [['userData', path.join('u', 'Roaming', 'VoltCAD Viewer')]]);
+  const b = mk('VoltCad 2026', path.join('tmp', 'deneme')); assert.equal(P.pinUserData(b), false); assert.deepEqual(b.set, []);
+  const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(pkg.build.productName, 'VoltCad 2026'); assert.equal(pkg.build.appId, 'tr.voltcad.viewer', 'aynı kimlik: eski kurulumun üzerine güncellenir');
 });

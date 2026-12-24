@@ -1,0 +1,91 @@
+{
+  "{n} dinamik bloğun parametreleri yazılamadı (blok statik kalır)": {
+    "one": "nie można było zapisać parametrów {n} bloku dynamicznego (blok staje się statyczny)",
+    "few": "nie można było zapisać parametrów {n} bloków dynamicznych (bloki stają się statyczne)",
+    "many": "nie można było zapisać parametrów {n} bloków dynamicznych (bloki stają się statyczne)",
+    "other": "nie można było zapisać parametrów {n} bloku dynamicznego (bloki stają się statyczne)"
+  },
+  "{n} katman, blok ya da pafta eklenti verisi yazılamadı": {
+    "one": "nie można było zapisać {n} elementu danych aplikacji warstwy, bloku lub arkusza",
+    "few": "nie można było zapisać {n} elementów danych aplikacji warstw, bloków lub arkuszy",
+    "many": "nie można było zapisać {n} elementów danych aplikacji warstw, bloków lub arkuszy",
+    "other": "nie można było zapisać {n} elementu danych aplikacji warstw, bloków lub arkuszy"
+  },
+  "{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD'de statik olur. Dinamik blokları korumak için çizimi AutoCAD'de DXF olarak kaydedip VoltCad'de o DXF ile çalışın.": {
+    "one": "Nie można zapisać parametrów i operacji {n} bloku dynamicznego: blok wygląda tak samo, ale w AutoCAD staje się statyczny. Aby zachować bloki dynamiczne, zapisz rysunek w AutoCAD jako DXF i pracuj w VoltCad na tym pliku DXF.",
+    "few": "Nie można zapisać parametrów i operacji {n} bloków dynamicznych: bloki wyglądają tak samo, ale w AutoCAD stają się statyczne. Aby zachować bloki dynamiczne, zapisz rysunek w AutoCAD jako DXF i pracuj w VoltCad na tym pliku DXF.",
+    "many": "Nie można zapisać parametrów i operacji {n} bloków dynamicznych: bloki wyglądają tak samo, ale w AutoCAD stają się statyczne. Aby zachować bloki dynamiczne, zapisz rysunek w AutoCAD jako DXF i pracuj w VoltCad na tym pliku DXF.",
+    "other": "Nie można zapisać parametrów i operacji {n} bloku dynamicznego: bloki wyglądają tak samo, ale w AutoCAD stają się statyczne. Aby zachować bloki dynamiczne, zapisz rysunek w AutoCAD jako DXF i pracuj w VoltCad na tym pliku DXF."
+  },
+  "{n} katman, blok ya da pafta eklenti verisi DWG'den okunamadığı için yazılamaz.": {
+    "one": "Nie można zapisać {n} elementu danych aplikacji warstwy, bloku lub arkusza, ponieważ nie udało się go odczytać z pliku DWG.",
+    "few": "Nie można zapisać {n} elementów danych aplikacji warstw, bloków lub arkuszy, ponieważ nie udało się ich odczytać z pliku DWG.",
+    "many": "Nie można zapisać {n} elementów danych aplikacji warstw, bloków lub arkuszy, ponieważ nie udało się ich odczytać z pliku DWG.",
+    "other": "Nie można zapisać {n} elementu danych aplikacji warstw, bloków lub arkuszy, ponieważ nie udało się ich odczytać z pliku DWG."
+  },
+  "renk {c}": "kolor {c}",
+  "çizgi tipi {c}": "rodzaj linii {c}",
+  "kalınlık {c}": "szerokość linii {c}",
+  "saydamlık %{c}": "przezroczystość {c}%",
+  "Pencere {n}: donuk {list}; geçersiz kılınan {list2}": "Rzutnia {n}: zablokowane {list}; zastąpione {list2}",
+  "Pencerede dondur": "Zablokuj w rzutni",
+  "Pencerede çöz": "Odblokuj w rzutni",
+  "Pencere görünürlüğünü sıfırla": "Resetuj widoczność w rzutni",
+  "Pencere geçersiz kılmalarını kaldır": "Usuń zastąpienia rzutni",
+  "Pencere katman özelliği": "Właściwość warstwy w rzutni",
+  "{n} pencere katmanı değişti": {
+    "one": "Zmieniono {n} warstwę rzutni",
+    "few": "Zmieniono {n} warstwy rzutni",
+    "many": "Zmieniono {n} warstw rzutni",
+    "other": "Zmieniono {n} warstwy rzutni"
+  },
+  "Pencereye tıklayın": "Kliknij rzutnię",
+  "Renk (ACI 1–255 ya da #rrggbb; . = katmanın rengi)": "Kolor (ACI 1–255 lub #rrggbb; . = kolor warstwy)",
+  "Çizgi tipi adı (. = katmanınki)": "Nazwa rodzaju linii (. = rodzaj linii warstwy)",
+  "Kalınlık, mm (. = katmanınki)": "Szerokość linii, mm (. = szerokość linii warstwy)",
+  "Saydamlık, % 0–90 (. = katmanınki)": "Przezroczystość, % 0–90 (. = przezroczystość warstwy)",
+  "Çizgi tipi çizimde yok: {c}": "Rodzaju linii nie ma w rysunku: {c}",
+  "Geçersiz kalınlık: {c}": "Nieprawidłowa szerokość linii: {c}",
+  "Saydamlık 0–90 arasında olmalı": "Przezroczystość musi mieścić się w zakresie 0–90",
+  "Katman adları (virgülle, * ? kullanılabilir)": "Nazwy warstw (oddzielone przecinkami; dozwolone * ?)",
+  "Bu paftada pencere yok.": "Ten arkusz nie ma rzutni.",
+  "Bütün pencerelerde donuk eklenecek yeni katmanların adları": "Nazwy nowych warstw zablokowanych we wszystkich rzutniach",
+  "Geçersiz katman adı: {c}": "Nieprawidłowa nazwa warstwy: {c}",
+  "Bu adlarda katman zaten var.": "Warstwy o tych nazwach już istnieją.",
+  "Pencerelerde donuk yeni katman": "Nowa warstwa zablokowana w rzutniach",
+  "{n} katman eklendi; bütün pencerelerde donuk": {
+    "one": "Dodano {n} warstwę; zablokowana we wszystkich rzutniach",
+    "few": "Dodano {n} warstwy; zablokowane we wszystkich rzutniach",
+    "many": "Dodano {n} warstw; zablokowane we wszystkich rzutniach",
+    "other": "Dodano {n} warstwy; zablokowane we wszystkich rzutniach"
+  },
+  "Varsayılanı değişecek katmanlar": "Warstwy, których ustawienie domyślne się zmieni",
+  "Yeni pencerelerde": "W nowych rzutniach",
+  "Yeni pencere varsayılanı": "Ustawienie domyślne nowych rzutni",
+  "{n} katmanın yeni pencere varsayılanı değişti": {
+    "one": "Zmieniono ustawienie domyślne nowych rzutni dla {n} warstwy",
+    "few": "Zmieniono ustawienie domyślne nowych rzutni dla {n} warstw",
+    "many": "Zmieniono ustawienie domyślne nowych rzutni dla {n} warstw",
+    "other": "Zmieniono ustawienie domyślne nowych rzutni dla {n} warstwy"
+  },
+  "Pencere katmanları paftada değişir: önce bir pafta sekmesine geçin.": "Warstwy rzutni zmienia się w arkuszu: najpierw przejdź na kartę arkusza.",
+  "Pencere katmanları — VPLAYER": "Warstwy rzutni — VPLAYER",
+  "{layout} — pencere {n}": "{layout} — rzutnia {n}",
+  "Bu pencerede dondur": "Zablokuj w tej rzutni",
+  "Pencere rengi": "Kolor w rzutni",
+  "Pencere çizgi tipi": "Rodzaj linii w rzutni",
+  "Pencere kalınlığı (mm)": "Szerokość linii w rzutni (mm)",
+  "Pencere saydamlığı (%)": "Przezroczystość w rzutni (%)",
+  "Yeni pencerelerde dondur": "Zablokuj w nowych rzutniach",
+  "Kalınlık (mm)": "Szerokość linii (mm)",
+  "Saydamlık %": "Przezroczystość %",
+  "Yeni pencerede donuk": "Zablokowana w nowych rzutniach",
+  "{n} katman daha var; aramayla daraltın": {
+    "one": "Jeszcze {n} warstwa; zawęź listę wyszukiwaniem",
+    "few": "Jeszcze {n} warstwy; zawęź listę wyszukiwaniem",
+    "many": "Jeszcze {n} warstw; zawęź listę wyszukiwaniem",
+    "other": "Jeszcze {n} warstwy; zawęź listę wyszukiwaniem"
+  },
+  "Pencere katmanları": "Warstwy rzutni",
+  "Evet ({name})": "Tak ({name})"
+}

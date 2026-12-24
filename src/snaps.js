@@ -16,24 +16,25 @@
 //   Paralel (PAR)  : son noktadan edinilen doğrultuya paralel ışın üzerine izdüşüm.
 //   M2P            : (A + B) / 2.
 import { t } from './i18n.js';
+import { tess, mul, translate, rotate, scale as scaleM, FLIP_OCS, I as IDENT, inBlockChain } from './geometry.js';
 
 const TAU = Math.PI * 2;
 const EPS = 1e-12;
 
-/** AutoCAD OSMODE bitleri */
-export const OSMODE_BITS = { end: 1, mid: 2, center: 4, node: 8, quad: 16, int: 32, ins: 64, per: 128, tan: 256, nea: 512, app: 2048, ext: 4096, par: 8192 };
+/** AutoCAD OSMODE bitleri (Ü1.7: 1024 = GCEN geometrik merkez, AutoCAD 2016+) */
+export const OSMODE_BITS = { end: 1, mid: 2, center: 4, node: 8, quad: 16, int: 32, ins: 64, per: 128, tan: 256, nea: 512, gcen: 1024, app: 2048, ext: 4096, par: 8192 };
 export const OSMODE_OFF = 16384;
-/** Önceki sürümle aynı davranış: uç, orta, merkez, düğüm, çeyrek, kesişim, ekleme */
-export const DEFAULT_OSMODE = 127;
+/** AutoCAD varsayılanı 4133 (Ü1.1): uç, merkez, kesişim, uzantı. Kayıtlı tercihi olan kullanıcının maskesi korunur. */
+export const DEFAULT_OSMODE = 4133;
 export const SNAP_KINDS = Object.keys(OSMODE_BITS);
 /** Yalnız yeni (bu modülün hesapladığı) türler */
 export const EXTRA_KINDS = ['per', 'tan', 'nea', 'app', 'ext', 'par'];
 
 export const SNAP_NAMES = {
   end: t('Uç nokta'), mid: t('Orta nokta'), center: t('Merkez'), node: t('Düğüm'), quad: t('Çeyrek'), int: t('Kesişim'), ins: t('Ekleme noktası'),
-  per: t('Dik'), tan: t('Teğet'), nea: t('En yakın'), app: t('Görünür kesişim'), ext: t('Uzantı'), par: t('Paralel'),
+  per: t('Dik'), tan: t('Teğet'), nea: t('En yakın'), app: t('Görünür kesişim'), ext: t('Uzantı'), par: t('Paralel'), gcen: t('Geometrik merkez'),
 };
-export const SNAP_ABBR = { end: 'END', mid: 'MID', center: 'CEN', node: 'NOD', quad: 'QUA', int: 'INT', ins: 'INS', per: 'PER', tan: 'TAN', nea: 'NEA', app: 'APP', ext: 'EXT', par: 'PAR' };
+export const SNAP_ABBR = { end: 'END', mid: 'MID', center: 'CEN', node: 'NOD', quad: 'QUA', int: 'INT', ins: 'INS', per: 'PER', tan: 'TAN', nea: 'NEA', app: 'APP', ext: 'EXT', par: 'PAR', gcen: 'GCEN' };
 
 // Komut satırı geçersiz kılma sözcükleri (AutoCAD + Türkçe). Türkçe karakterler önce sadeleştirilir.
 const TOKENS = {
@@ -50,8 +51,9 @@ const TOKENS = {
   APP: 'app', APPINT: 'app', GKES: 'app', GORUNURKESISIM: 'app',
   EXT: 'ext', EXTENSION: 'ext', UZANTI: 'ext',
   PAR: 'par', PARALLEL: 'par', PARALEL: 'par',
+  GCEN: 'gcen', GCE: 'gcen', GEOMETRICCENTER: 'gcen', GMERKEZ: 'gcen', GEOMERKEZ: 'gcen',
 };
-const CHAINS = { FROM: 'from', FRO: 'from', BAZDAN: 'from', M2P: 'm2p', MTP: 'm2p', IKIORTA: 'm2p' };
+const CHAINS = { FROM: 'from', FRO: 'from', BAZDAN: 'from', M2P: 'm2p', MTP: 'm2p', IKIORTA: 'm2p', TT: 'tt', GECICIIZ: 'tt', GIZ: 'tt' };
 const NONE = new Set(['NON', 'NONE', 'YOK']);
 
 export function normToken(s) {
@@ -59,8 +61,10 @@ export function normToken(s) {
     .replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ö/g, 'O').replace(/Ç/g, 'C');
 }
 
-/** Nokta isteminde yazılan geçersiz kılma: {kind} | {chain:'from'|'m2p'} | {none:true} | null */
+/** Nokta isteminde yazılan geçersiz kılma: {kind} | {chain:'from'|'m2p'|'tt'} | {filter:'x'|'y'|'z'|'xy'|'xz'|'yz'} | {none:true} | null */
 export function parseOverride(s) {
+  const f = parseFilter(s);
+  if (f) return { filter: f };
   const t = normToken(s);
   if (!t) return null;
   if (TOKENS[t]) return { kind: TOKENS[t] };
@@ -508,6 +512,309 @@ export function glyphPath(ctx, k, x, y, s = 6) {
     case 'app': ctx.rect(x - s, y - s, 2 * s, 2 * s); ctx.moveTo(x - s, y - s); ctx.lineTo(x + s, y + s); ctx.moveTo(x - s, y + s); ctx.lineTo(x + s, y - s); break;
     case 'ext': ctx.moveTo(x - s, y); ctx.lineTo(x + s, y); ctx.moveTo(x, y - s); ctx.lineTo(x, y + s); ctx.moveTo(x + s * 0.5 + 2, y); ctx.arc(x, y, s * 0.5 + 2, 0, TAU); break;
     case 'par': ctx.moveTo(x - s, y + s * 0.4); ctx.lineTo(x - s * 0.1, y - s); ctx.moveTo(x + s * 0.1, y + s); ctx.lineTo(x + s, y - s * 0.4); break;
+    case 'gcen': ctx.moveTo(x + s, y); ctx.arc(x, y, s, 0, TAU); ctx.moveTo(x - s * 0.5, y); ctx.lineTo(x + s * 0.5, y); ctx.moveTo(x, y - s * 0.5); ctx.lineTo(x, y + s * 0.5); break;
     default: ctx.rect(x - s, y - s, 2 * s, 2 * s); ctx.moveTo(x - s, y); ctx.lineTo(x + s, y);
   }
 }
+
+// =====================================================================================================
+// Ü1.7 (ürünleşme planı §8.1): blok içi kesin şekiller (CEN/QUA/TAN/PER blok içinde), kesin kesişim (doğru, yay, daire,
+// elips; spline ve diğerleri tessellate edilmiş parçalarla yaklaşık), merkez/çeyrek/geometrik merkez adayları,
+// Tab döngüsü listesi, nokta süzgeçleri (.X .Y .Z .XY .XZ .YZ).
+
+// ---------------- Afin dönüşüm ----------------
+const apM = (M, p) => [M[0] * p[0] + M[2] * p[1] + M[4], M[1] * p[0] + M[3] * p[1] + M[5]];
+const linM = (M, v) => [M[0] * v[0] + M[2] * v[1], M[1] * v[0] + M[3] * v[1]];
+
+/**
+ * P(t) = c + U·cos t + V·sin t (t ∈ [u0, u1]) konik yayını şekle çevirir: daireyse 'arc', değilse asal eksenli 'ell'.
+ * Asal eksen: t₀ = ½·atan2(2U·V, |U|²−|V|²) (|P−c| en büyük), M' = U cos t₀ + V sin t₀, N' = −U sin t₀ + V cos t₀;
+ * P = c + M' cos(t−t₀) + N' sin(t−t₀). U×V < 0 (aynalı) ise N' = −(M' dik)·oran: parametre σ = t₀ − t (artan) olur.
+ * Yassılmış (doğruya inmiş) dönüşümde null.
+ */
+export function conicShape(c, U, V, u0, u1, full) {
+  const det = cross(U, V), uu = dot(U, U), vv = dot(V, V), uv = dot(U, V);
+  if (!(uu + vv > 0) || Math.abs(det) <= 1e-12 * (uu + vv)) return null;
+  const t0 = 0.5 * Math.atan2(2 * uv, uu - vv), c0 = Math.cos(t0), s0 = Math.sin(t0);
+  const Mx = [U[0] * c0 + V[0] * s0, U[1] * c0 + V[1] * s0], Nx = [-U[0] * s0 + V[0] * c0, -U[1] * s0 + V[1] * c0];
+  const a = len(Mx), ratio = Math.min(1, len(Nx) / a);
+  let lo = 0, hi = TAU;
+  if (!full) { if (det > 0) { lo = u0 - t0; hi = u1 - t0; } else { lo = t0 - u1; hi = t0 - u0; } }
+  if (Math.abs(ratio - 1) < 1e-9) {
+    if (full) return { t: 'arc', c, r: a, a0: 0, a1: TAU, full: true };
+    const phi = Math.atan2(Mx[1], Mx[0]);
+    return arcShape(c, a, lo + phi, hi + phi);
+  }
+  return { t: 'ell', c, m: Mx, ratio, u0: lo, u1: hi, full: !!full };
+}
+
+/** Şekli 2B afin matrisle dönüştürür (geometry.js biçimi [a,b,c,d,e,f]); daire eşit olmayan ölçekte elips olur */
+export function transformShape(sh, M) {
+  if (sh.t === 'seg') return { ...sh, a: apM(M, sh.a), b: apM(M, sh.b) };
+  if (sh.t === 'arc') return conicShape(apM(M, sh.c), linM(M, [sh.r, 0]), linM(M, [0, sh.r]), sh.a0, sh.a1, sh.full);
+  const [mx, my] = sh.m;
+  return conicShape(apM(M, sh.c), linM(M, sh.m), linM(M, [-my * sh.ratio, mx * sh.ratio]), sh.u0, sh.u1, sh.full);
+}
+
+// Blok içinde yakalama geometrisi olmayan türler (OSNAPHATCH = 0: tarama yok sayılır; yazılar yalnız INS verir)
+const NO_SHAPE = new Set(['HATCH', 'TEXT', 'MTEXT', 'ATTDEF', 'ATTRIB', 'IMAGE', 'WIPEOUT', 'OLE2FRAME', 'POINT', 'SOLID', 'TRACE', 'MLEADER', 'MULTILEADER', 'ACAD_TABLE']);
+
+/**
+ * INSERT (blok başvurusu) içindeki geometrinin dünya koordinatında şekilleri: [{sh, sid}] — sid: blok içi alt nesne kimliği
+ * (iç içe bloklar "0.3.1" gibi). Doğru/yay/daire/elips/polyline kesin; spline vb. tessellate edilmiş parçalarla (approx).
+ * Dönüşüm geometry.js tess ile aynı: T(ip)·R(rot)·T(dizi)·S(sx,sy)·T(−taban), OCS aynası, görünürlük durumu.
+ */
+export function insertShapes(e, blocks, opts = {}) {
+  const out = [], acc = { out, max: opts.max ?? 5000, cut: false };
+  walkInsert(e, blocks, e._xf || IDENT, 0, null, acc, '', e.layer || '0');
+  // sınıra ulaşıldı: şekiller eksik — itemShapes null döner, çağıran tüm ilkelleri (yaklaşık parçalar) kullanır
+  if (acc.cut) Object.defineProperty(out, 'truncated', { value: true, enumerable: false });
+  return out;
+}
+/** lay: bu INSERT'in etkin katmanı — blok içinde '0' katmanındaki nesneler onu devralır (geometry.js tess ile aynı) */
+function walkInsert(e, blocks, M, depth, chain, acc, sid, lay) {
+  const { out, max } = acc;
+  const blk = blocks?.get?.(e.name);
+  if (!blk || depth > 16 || inBlockChain(chain, e.name)) return;
+  const ch = { name: e.name, up: chain };
+  const mo = e.extrusionDirection?.z < -0.5 ? mul(M, FLIP_OCS) : M;
+  const bp = blk.basePoint || { x: 0, y: 0 }, ip = e.insertionPoint || { x: 0, y: 0 };
+  const cols = Math.max(1, e.columnCount || 1), rows = Math.max(1, e.rowCount || 1);
+  let idx = (blk.entities || []).map((_, i) => i);
+  if (blk._vis?.states?.length) {
+    const st = blk._vis.states.find((s) => s.name === e._state) || blk._vis.states[0];
+    const keep = new Set(st.idx); idx = idx.filter((i) => keep.has(i));
+  }
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const local = mul(translate(ip.x, ip.y), mul(rotate(e.rotation || 0), mul(translate(c * (e.columnSpacing || 0), r * (e.rowSpacing || 0)), mul(scaleM(e.xScale ?? 1, e.yScale ?? 1), translate(-bp.x, -bp.y)))));
+    const Mi = mul(mo, local), cell = rows * cols > 1 ? `@${r},${c}` : '';
+    for (const k of idx) {
+      if (out.length >= max) { acc.cut = true; return; }
+      const be = blk.entities[k];
+      if (!be || be.isVisible === false || NO_SHAPE.has(be.type)) continue;
+      const id = `${sid}${sid ? '.' : ''}${k}${cell}`;
+      const Mb = be._xf ? mul(Mi, be._xf) : Mi;
+      const el = be.layer === '0' && lay ? lay : be.layer || '0'; // etkin katman (yakalama anında görünürlük süzgeci)
+      if (be.type === 'INSERT') { walkInsert(be, blocks, Mb, depth + 1, ch, acc, id, el); if (acc.cut) return; continue; }
+      const shapes = entityShapes(be._xf ? { ...be, _xf: undefined } : be);
+      if (shapes) {
+        for (const s of shapes) { const ts = transformShape(s, Mb); if (ts) out.push({ sh: ts, sid: id, layer: el }); }
+        continue;
+      }
+      const prims = []; // spline, eğri uydurmalı polyline, ölçü…: yaklaşık parçalar
+      try { tess(be, { m: Mi, layer: lay, color: null, blocks, depth: depth + 1, chain: ch }, prims); } catch { continue; }
+      for (const p of prims) {
+        if (p.t !== 'pl' || p.infinite || p.point) continue;
+        const pts = p.pts, n = pts.length + (p.closed ? 2 : 0);
+        for (let i = 0; i + 3 < n; i += 2) {
+          if (out.length >= max) { acc.cut = true; return; }
+          const a = [pts[i], pts[i + 1]], b = [pts[(i + 2) % pts.length], pts[(i + 3) % pts.length]];
+          if (dist(a, b) > EPS) out.push({ sh: { t: 'seg', a, b, inf: 0, approx: true }, sid: id, layer: p.layer || el });
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Yakalama için varlık şekilleri: [{sh, sid?, layer?}] ya da null (desteklenmeyen tür, XCLIP ya da şekil sınırını aşan blok:
+ * çağıran tessellate edilmiş parçaları kullanır). layer: blok içi nesnenin etkin katmanı — çağıran kapalı/donuk katmanı atlar.
+ */
+export function itemShapes(e, blocks, opts) {
+  if (e?.type === 'INSERT') { // XCLIP: kırpılmış ilkeller kullanılır
+    if (e._xclip || !blocks?.get?.(e.name)) return null;
+    const out = insertShapes(e, blocks, opts);
+    return out.truncated ? null : out;
+  }
+  const s = entityShapes(e);
+  return s ? s.map((sh) => ({ sh })) : null;
+}
+
+/** Şeklin sınır kutusu [x0, y0, x1, y1] (sonsuz doğruda sınırsız); şekil üzerinde saklanır (sayılmayan özellik) */
+export function shapeBox(sh) {
+  if (sh.bb) return sh.bb;
+  let b;
+  if (sh.t === 'seg') b = sh.inf ? [-Infinity, -Infinity, Infinity, Infinity] : [Math.min(sh.a[0], sh.b[0]), Math.min(sh.a[1], sh.b[1]), Math.max(sh.a[0], sh.b[0]), Math.max(sh.a[1], sh.b[1])];
+  else if (sh.t === 'arc') b = [sh.c[0] - sh.r, sh.c[1] - sh.r, sh.c[0] + sh.r, sh.c[1] + sh.r];
+  else {
+    const [mx, my] = sh.m, nx = -my * sh.ratio, ny = mx * sh.ratio, ex = Math.hypot(mx, nx), ey = Math.hypot(my, ny);
+    b = [sh.c[0] - ex, sh.c[1] - ey, sh.c[0] + ex, sh.c[1] + ey];
+  }
+  Object.defineProperty(sh, 'bb', { value: b, enumerable: false, configurable: true });
+  return b;
+}
+const boxesMeet = (a, b) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
+
+// ---------------- Kesin kesişim ----------------
+/** Elips yerel koordinatı (elips birim çembere gider): w = p − c → (w·m/|m|², w·n/|n|²) */
+function ellLocal(sh, p) {
+  const [mx, my] = sh.m, n = [-my * sh.ratio, mx * sh.ratio], w = sub(p, sh.c);
+  return [dot(w, sh.m) / dot(sh.m, sh.m), dot(w, n) / dot(n, n)];
+}
+/** Elips üzerindeki noktanın parametresi */
+export function ellParamOf(sh, p) { const u = ellLocal(sh, p); return Math.atan2(u[1], u[0]); }
+/** Sonsuz doğru (a, b) ile tam elips: afin indirgeme (doğru doğruya, elips birim çembere gider) — kesin */
+export function lineEllipse(a, b, sh) {
+  return lineCircle(ellLocal(sh, a), ellLocal(sh, b), [0, 0], 1).map((u) => ellPoint(sh, Math.atan2(u[1], u[0])));
+}
+/** Kapalı eğrinin örtük işlevi g(p): içeride < 0, üstünde 0 (daire: (|p−c|²−r²)/r², elips: |yerel|²−1) */
+function implicitOf(sh) {
+  if (sh.t === 'arc') { const r2 = sh.r * sh.r; return (p) => ((p[0] - sh.c[0]) ** 2 + (p[1] - sh.c[1]) ** 2 - r2) / r2; }
+  return (p) => { const u = ellLocal(sh, p); return u[0] * u[0] + u[1] * u[1] - 1; };
+}
+/**
+ * Tam elips e1 ile tam daire/elips s2: g₂(P₁(t)) = 0 kökleri — 720 aralıkta işaret değişimi + 60 adım ikiye bölme
+ * (sayısal; dört kesişime kadar). Değen (çift kök) noktalar yakalanmayabilir.
+ */
+export function ellipseCurve(e1, s2) {
+  const g = implicitOf(s2), f = (t) => g(ellPoint(e1, t)), N = 720, out = [];
+  let t0 = 0, f0 = f(0);
+  for (let i = 1; i <= N; i++) {
+    const t1 = (TAU * i) / N, f1 = f(t1);
+    if (f0 === 0) out.push(ellPoint(e1, t0));
+    else if (f0 * f1 < 0) {
+      let lo = t0, hi = t1, flo = f0;
+      for (let k = 0; k < 60; k++) { const m = (lo + hi) / 2, fm = f(m); if (flo * fm <= 0) hi = m; else { lo = m; flo = fm; } }
+      out.push(ellPoint(e1, (lo + hi) / 2));
+    }
+    t0 = t1; f0 = f1;
+  }
+  return out;
+}
+/** Uzatılmış (sonsuz doğru, tam daire, tam elips) kesişim — elips dahil */
+export function extIntersectionsAll(s1, s2) {
+  if (s1 === s2) return [];
+  if (s1.t !== 'ell' && s2.t !== 'ell') return extIntersections(s1, s2);
+  if (s1.t === 'seg') return lineEllipse(s1.a, s1.b, s2);
+  if (s2.t === 'seg') return lineEllipse(s2.a, s2.b, s1);
+  return s1.t === 'ell' ? ellipseCurve(s1, s2) : ellipseCurve(s2, s1);
+}
+/** Nokta şeklin kendi kapsamında mı (doğru parçası/ışın parametresi, yay/elips süpürmesi) */
+export function onShape(sh, p, tol = 1e-9) {
+  if (sh.t === 'seg') {
+    if (sh.inf === 2) return true;
+    const { t } = segProj(sh, p);
+    return t >= -tol && (sh.inf === 1 || t <= 1 + tol);
+  }
+  if (sh.full) return true;
+  const ang = sh.t === 'arc' ? Math.atan2(p[1] - sh.c[1], p[0] - sh.c[0]) : ellParamOf(sh, p);
+  return inSweep(sh, ang, 1e-7);
+}
+/** Gerçek (sınırlı) kesişim noktaları: doğru/yay/daire/elips her ikili */
+export function shapeIntersections(s1, s2) {
+  return extIntersectionsAll(s1, s2).filter((p) => onShape(s1, p) && onShape(s2, p));
+}
+const isEndOf = (sh, p) => endpointsOf(sh).some((e) => dist(e, p) <= 1e-9 * (1 + Math.abs(p[0]) + Math.abs(p[1])));
+
+/**
+ * INT adayları: imleç çevresindeki şekillerin ikili kesin kesişimleri (aynı nesnenin ortak köşesi atlanır — o END'dir).
+ * near: [{sh, sid|id}] (yakından uzağa); d = uzaklık·0,95 (köşede kesişim uca yeğlenir — eski davranış).
+ */
+export function intersectionCands(near, q, tol, max = 60) {
+  const list = near.slice(0, max), out = [];
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+    const A = list[i], B = list[j];
+    if (A.sh === B.sh || !boxesMeet(shapeBox(A.sh), shapeBox(B.sh))) continue;
+    for (const p of shapeIntersections(A.sh, B.sh)) {
+      const d = dist(p, q);
+      if (!(d < tol)) continue;
+      if ((A.sid ?? A.id) === (B.sid ?? B.id) && isEndOf(A.sh, p) && isEndOf(B.sh, p)) continue;
+      out.push({ x: p[0], y: p[1], k: 'int', d: d * 0.95 });
+    }
+  }
+  return out;
+}
+
+/** Çeyrek noktaları: yayda süpürme içindeki 0°/90°/180°/270°, elipste eksen uçları */
+export function quadPts(sh) {
+  if (sh.t === 'seg') return [];
+  const as = [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2].filter((a) => inSweep(sh, a, 1e-9));
+  return as.map((a) => (sh.t === 'arc' ? arcPoint(sh, a) : ellPoint(sh, a)));
+}
+
+/**
+ * İmleç eğri/kenar üzerindeyken önerilen uzak merkezin (CEN, GCEN) skoru: açıklıktaki her gerçek nokta adayının
+ * (END, INT, QUA, MID…) gerisinde kalır ama açıklık içinde sayılır (Tab listesinde yer alır). AutoCAD: CEN işareti yalnız
+ * açıklıkta başka nokta yokken görünür.
+ */
+export const hoverD = (tol) => tol * (1 - 1e-6);
+
+/**
+ * Şekil tabanlı nokta adayları (blok içi dahil):
+ *   CEN — imleç yayın/dairenin/elipsin ÜZERİNDEYKEN de merkez önerilir (AutoCAD): merkez açıklıktaysa d = |C−Q|, değilse
+ *         d = hoverD(tol) — açıklıktaki tüm gerçek nokta yakalamaları (uç, kesişim, çeyrek…) merkezden önce gelir;
+ *   QUA — çeyrek noktaları; MID — blok içi yayın ortası (blok dışı yaylarınki çizim parçalarından gelir).
+ * near: [{sh, d, blk}], on(k) → tür etkin mi.
+ */
+export function shapePointCands(near, q, tol, on = () => true) {
+  const out = [];
+  const add = (p, k, d) => { if (d < tol && Number.isFinite(p[0]) && Number.isFinite(p[1])) out.push({ x: p[0], y: p[1], k, d }); };
+  for (const n of near) {
+    const sh = n.sh;
+    if (sh.t === 'seg') continue;
+    if (on('center')) { const dc = dist(sh.c, q); add(sh.c, 'center', dc < tol ? dc : hoverD(tol)); }
+    if (on('quad')) for (const p of quadPts(sh)) add(p, 'quad', dist(p, q));
+    if (n.blk && on('mid') && sh.t === 'arc' && !sh.full) { const p = arcPoint(sh, (sh.a0 + sh.a1) / 2); add(p, 'mid', dist(p, q) * 1.15); }
+  }
+  return out;
+}
+
+/** Çokgen alan merkezi (düz [x,y,…] dizisi; son nokta ilkine eşitse yinelenmez); alan sıfırsa null */
+export function polygonCentroid(pts) {
+  let n = pts.length >> 1;
+  if (n > 3 && pts[0] === pts[2 * n - 2] && pts[1] === pts[2 * n - 1]) n--;
+  if (n < 3) return null;
+  const ox = pts[0], oy = pts[1];
+  let A = 0, cx = 0, cy = 0, s = 0;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, x0 = pts[2 * i] - ox, y0 = pts[2 * i + 1] - oy, x1 = pts[2 * j] - ox, y1 = pts[2 * j + 1] - oy;
+    const c = x0 * y1 - x1 * y0;
+    A += c; cx += (x0 + x1) * c; cy += (y0 + y1) * c; s = Math.max(s, Math.abs(x0), Math.abs(y0));
+  }
+  if (!(Math.abs(A) > 1e-12 * s * s)) return null;
+  return [ox + cx / (3 * A), oy + cy / (3 * A)];
+}
+/** GCEN: kapalı polyline / spline'ın geometrik merkezi (ağırlık merkezi; yaylı parçalar tessellate edilmiş ilkelden) */
+export function gcenOf(e, prims) {
+  const closed = (e?.type === 'LWPOLYLINE' || e?.type === 'POLYLINE2D' || e?.type === 'SPLINE') && (e.flag & 1) === 1;
+  if (!closed) return null;
+  const p = (prims || []).find((x) => x.t === 'pl' && !x.infinite && !x.point && x.pts?.length >= 6);
+  return p ? polygonCentroid(p.pts) : null;
+}
+
+// ---------------- Tab döngüsü ----------------
+/** Tab ile dolaşılacak adaylar: d'ye göre sıralı; aynı yerdeki adaylardan yalnız en yakın skorlu olan kalır */
+export function snapCycleList(cands, eps = 1e-9) {
+  const sorted = cands.filter((c) => Number.isFinite(c?.d) && Number.isFinite(c.x) && Number.isFinite(c.y)).sort((a, b) => a.d - b.d), out = [];
+  for (const c of sorted) if (!out.some((o) => Math.abs(o.x - c.x) <= eps && Math.abs(o.y - c.y) <= eps)) out.push(c);
+  return out;
+}
+/** Döngüdeki n. aday (negatif de olabilir) */
+export function cycledSnap(list, n) { return list.length ? list[((n % list.length) + list.length) % list.length] : null; }
+/** Tab ile seçilmiş adayın anahtarı ve listedeki yeri (fare oynadıkça liste yeniden sıralansa da aynı aday korunur) */
+export const snapKey = (c) => (c ? { k: c.k, x: c.x, y: c.y } : null);
+export function snapKeyIndex(list, key, eps = 1e-9) {
+  if (!key) return -1;
+  const at = (c) => Math.abs(c.x - key.x) <= eps && Math.abs(c.y - key.y) <= eps;
+  const i = list.findIndex((c) => c.k === key.k && at(c));
+  return i >= 0 ? i : list.findIndex(at); // aynı yerde tür değişmiş olabilir (snapCycleList yerdeşlerden birini tutar)
+}
+
+// ---------------- Nokta süzgeçleri ----------------
+const FILTERS = new Set(['X', 'Y', 'Z', 'XY', 'XZ', 'YZ']);
+/** ".X", "_.xy" … → 'x' | 'y' | 'z' | 'xy' | 'xz' | 'yz' | null */
+export function parseFilter(s) {
+  const m = /^\s*_?\.([A-Za-z]{1,2})\s*$/.exec(String(s ?? ''));
+  const f = m && m[1].toUpperCase();
+  return f && FILTERS.has(f) ? f.toLowerCase() : null;
+}
+/** Süzgeç adımı: acc ({x?, y?, z?}) ← p'nin f harfleri (2B: Z yalnız "alındı" sayılır) */
+export function filterTake(acc, f, p) {
+  const o = { ...acc };
+  for (const ch of f) { if (ch === 'x') o.x = p[0]; else if (ch === 'y') o.y = p[1]; else if (ch === 'z') o.z = p[2] ?? 0; }
+  return o;
+}
+/** Eksik koordinatlar (AutoCAD "(need YZ)") */
+export function filterNeed(acc) { return ['x', 'y', 'z'].filter((k) => acc[k] === undefined).join('').toUpperCase(); }
+/** X ve Y belli olunca 2B nokta, değilse null */
+export function filterPoint(acc) { return acc.x !== undefined && acc.y !== undefined ? [acc.x, acc.y] : null; }

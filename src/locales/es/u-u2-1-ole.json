@@ -1,0 +1,58 @@
+{
+  "MLEADER DXF yazımı: 1 yerel MULTILEADER (varsayılan, AutoCAD gibi), 0 LEADER + MTEXT / INSERT (eski programlarla uyumlu)": "Escritura DXF de MLEADER: 1 MULTILEADER nativo (por defecto, como AutoCAD), 0 LEADER + MTEXT / INSERT (compatible con programas antiguos)",
+  "DXF kaydında varsayılan olarak yerel MULTILEADER ve MLEADERSTYLE nesneleri yazılır; MLEADERDXF = 0 ile LEADER + MTEXT / INSERT yazılır.": "Al guardar en DXF se escriben por defecto objetos MULTILEADER y MLEADERSTYLE nativos; con MLEADERDXF = 0 se escribe LEADER + MTEXT / INSERT.",
+  "Açılışta görüntülenemeyen nesneler (proxy, OLE, ACIS…) için bilgi göster: 1 göster (AutoCAD varsayılanı), 0 gösterme": "Mostrar información sobre los objetos que no se pueden visualizar (proxy, OLE, ACIS…) al abrir: 1 mostrar (valor por defecto de AutoCAD), 0 no mostrar",
+  "PROXYNOTICE 0 ya da 1 olmalı": "PROXYNOTICE debe ser 0 o 1",
+  "yer tutucu": "marcador de posición",
+  "gösterilemiyor": "no se puede mostrar",
+  "yalnız çerçeve": "solo marco",
+  "hücrelerden çizildi": "dibujada a partir de las celdas",
+  "{n} nesne tam görüntülenemiyor: {list}. Ayrıntı ve kayıtta korunma durumu: DOSYARAPORU": {
+    "one": "{n} objeto no se puede visualizar por completo: {list}. Detalles y si se conserva al guardar: DOSYARAPORU",
+    "many": "{n} objetos no se pueden visualizar por completo: {list}. Detalles y si se conservan al guardar: DOSYARAPORU",
+    "other": "{n} objetos no se pueden visualizar por completo: {list}. Detalles y si se conservan al guardar: DOSYARAPORU"
+  },
+  "kaybolan: {list}": "perdidos: {list}",
+  "dönüştürülen: {list}": "convertidos: {list}",
+  "{n} uzantı sözlüğü atıldı (nesne değişti)": {
+    "one": "Se ha descartado {n} diccionario de extensión (el objeto ha cambiado)",
+    "many": "Se han descartado {n} diccionarios de extensión (los objetos han cambiado)",
+    "other": "Se han descartado {n} diccionarios de extensión (los objetos han cambiado)"
+  },
+  "{n} nesnenin XDATA'sı yazılmadı (DXFPASS = 0)": {
+    "one": "No se han escrito los XDATA de {n} objeto (DXFPASS = 0)",
+    "many": "No se han escrito los XDATA de {n} objetos (DXFPASS = 0)",
+    "other": "No se han escrito los XDATA de {n} objetos (DXFPASS = 0)"
+  },
+  "DXF kayıp raporu — {parts}. Ayrıntı: DOSYARAPORU": "Informe de pérdidas DXF — {parts}. Detalles: DOSYARAPORU",
+  "Dosya uyumluluk raporu": "Informe de compatibilidad del archivo",
+  "Görüntüleme": "Visualización",
+  "Tüm nesneler görüntülenebiliyor.": "Todos los objetos se pueden visualizar.",
+  "DXF 2004 kaydı": "Guardado en DXF 2004",
+  "Korunur": "Se conserva",
+  "Dönüştürülür": "Se convierte",
+  "Kaybolur": "Se pierde",
+  "Özel nesne yok: tüm nesneler aynı türle yazılır.": "No hay objetos especiales: todos los objetos se escriben con el mismo tipo.",
+  "{n} kök sözlük girdisi (başka uygulama verisi, DATALINK, alt kayıt tanımları) korunur.": {
+    "one": "Se conserva {n} entrada del diccionario de objetos con nombre (datos de otras aplicaciones, DATALINK, definiciones de calcos subyacentes).",
+    "many": "Se conservan {n} entradas del diccionario de objetos con nombre (datos de otras aplicaciones, DATALINK, definiciones de calcos subyacentes).",
+    "other": "Se conservan {n} entradas del diccionario de objetos con nombre (datos de otras aplicaciones, DATALINK, definiciones de calcos subyacentes)."
+  },
+  "{n} nesnenin uzantı sözlüğü atılır (nesne değişti).": {
+    "one": "Se descarta el diccionario de extensión de {n} objeto (el objeto ha cambiado).",
+    "many": "Se descartan los diccionarios de extensión de {n} objetos (los objetos han cambiado).",
+    "other": "Se descartan los diccionarios de extensión de {n} objetos (los objetos han cambiado)."
+  },
+  "{n} nesnenin XDATA'sı yazılmaz (DXFPASS = 0).": {
+    "one": "No se escriben los XDATA de {n} objeto (DXFPASS = 0).",
+    "many": "No se escriben los XDATA de {n} objetos (DXFPASS = 0).",
+    "other": "No se escriben los XDATA de {n} objetos (DXFPASS = 0)."
+  },
+  "OLE nesneleri (gömülü Excel/Word) içerikleri çizilemediği için çerçeve ve etiketle gösterilir; veri DXF kaydında aynen korunur. DWG (R2000) kaydında OLE, proxy ve ACIS nesneleri korunmayabilir — AutoCAD'e DXF ile dönmek daha güvenlidir.": "Los objetos OLE (Excel/Word incrustados) se muestran como un marco con etiqueta porque su contenido no se puede dibujar; los datos se conservan sin cambios al guardar en DXF. Al guardar en DWG (R2000) es posible que no se conserven los objetos OLE, proxy y ACIS — es más seguro volver a AutoCAD mediante DXF.",
+  "Dosya uyumluluk raporu (OLE, proxy, kayıp)": "Informe de compatibilidad del archivo (OLE, proxy, pérdidas)",
+  "OLE nesnesi: Excel tablosu": "Objeto OLE: hoja de cálculo de Excel",
+  "OLE nesnesi: Word belgesi": "Objeto OLE: documento de Word",
+  "OLE nesnesi: resim": "Objeto OLE: imagen",
+  "OLE nesnesi: {client}": "Objeto OLE: {client}",
+  "OLE nesnesi": "Objeto OLE"
+}

@@ -1,0 +1,70 @@
+{
+  "GEÇİŞ EĞRİSİ": "BLEND",
+  "Çizgi, yay, elips yayı, spline ya da açık polyline seçin": "선, 호, 타원형 호, 스플라인 또는 열린 폴리선을 선택하십시오",
+  "Kapalı nesnenin ucu yoktur; açık bir nesne seçin": "닫힌 객체에는 끝이 없습니다. 열린 객체를 선택하십시오",
+  "Sürekliliği girin": "연속성 입력",
+  "İkinci nesneyi seçin": "두 번째 객체 선택",
+  "Seçilen uçlar çakışık: arada geçiş eğrisi oluşmaz": "선택한 끝점이 일치하여 그 사이에 혼합 곡선을 만들 수 없습니다",
+  "Geçiş eğrisi": "곡선 혼합",
+  "Geçiş eğrisi eklendi": "혼합 곡선이 추가되었습니다",
+  "Süreklilik = {v}": "연속성 = {v}",
+  "Yumuşak": "부드럽게",
+  "İki ayrı nesne seçin": "서로 다른 두 객체를 선택하십시오",
+  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (Kırpma modu \"kırpMa\" ise yalnız yay ya da pah eklenir)": "닫힌 폴리선과 별도의 객체 사이에는 모서리를 만들 수 없습니다(자르기 모드가 “자르지 않기”이면 호 또는 모따기만 추가됩니다)",
+  "Çizgiler aynı doğru üzerinde": "선이 동일선상에 있습니다",
+  "Pah yalnız doğru parçalar arasında yapılır": "모따기는 직선 세그먼트 사이에만 할 수 있습니다",
+  "Çizgi, yay, daire, elips, spline veya polyline seçin": "선, 호, 원, 타원, 스플라인 또는 폴리선을 선택하십시오",
+  "Nesneler kesişmiyor": "객체가 교차하지 않습니다",
+  "{n} blok parçalanamayacak kadar büyük (çok fazla nesne oluşurdu); olduğu gibi bırakıldı": {
+    "other": "블록 {n}개는 너무 커서 분해할 수 없습니다(객체가 너무 많이 생성됩니다). 그대로 두었습니다"
+  },
+  "{n} blok \"parçalanabilir\" değil (blok tanımında kapalı)": {
+    "other": "블록 {n}개는 “분해 가능”이 아닙니다(블록 정의에서 꺼져 있음)"
+  },
+  "{n} blok boş": {
+    "other": "블록 {n}개가 비어 있습니다"
+  },
+  "{n} blok tanımı çizimde yok": {
+    "other": "블록 정의 {n}개가 도면에 없습니다"
+  },
+  "{n} nesne kilitli katmanda": {
+    "other": "객체 {n}개가 잠긴 도면층에 있습니다"
+  },
+  "{n} nesne parçalanabilir türde değil": {
+    "other": "객체 {n}개는 분해할 수 없는 유형입니다"
+  },
+  "{n} nesne blok değil": {
+    "other": "객체 {n}개는 블록이 아닙니다"
+  },
+  "{n} polyline genişlik bilgisini yitirdi (Geri al ile döner)": {
+    "other": "폴리선 {n}개의 폭 정보가 손실되었습니다(명령 취소로 복원됩니다)"
+  },
+  "{n} bloğun öznitelikleri etikete döndü (değerler yazı olarak kalsın diye BURST kullanın)": {
+    "other": "블록 {n}개의 속성이 태그로 되돌아갔습니다(값을 문자로 유지하려면 BURST를 사용하십시오)"
+  },
+  "NOKTADAN KOPAR": "BREAKATPOINT",
+  "Tam elips ve kapalı spline tek noktadan koparılamaz": "완전한 타원과 닫힌 스플라인은 한 점에서 끊을 수 없습니다",
+  "Kopma noktasını belirtin": "끊기점 지정",
+  "Kaynağa birleştirilecek elips yaylarını seçin": "원본에 결합할 타원형 호 선택",
+  "Birleştirmek için en az iki açık nesne seçin (çizgi, yay, polyline, elips yayı, spline)": "결합하려면 열린 객체를 두 개 이상 선택하십시오(선, 호, 폴리선, 타원형 호, 스플라인)",
+  "Kapalı nesnenin uzunluğu değiştirilemez": "닫힌 객체의 길이는 변경할 수 없습니다",
+  "Spline yalnız kısaltılabilir; bu uzunluk uygun değil": "스플라인은 줄이는 것만 가능합니다. 이 길이는 사용할 수 없습니다",
+  "Açı yalnız yayda değiştirilir ve 0 ile 360 derece arasında kalmalıdır": "각도는 호에서만 변경할 수 있으며 0도에서 360도 사이여야 합니다",
+  "Bu uzunluk uygulanamaz: nesne tümden yok olur ya da yay tam turu aşar": "이 길이를 적용할 수 없습니다. 객체가 완전히 사라지거나 호가 한 바퀴를 초과합니다",
+  "Çizgi, yay ve spline'lar polyline'a dönüştürülsün mü?": "선, 호 및 스플라인을 폴리선으로 변환하시겠습니까?",
+  "Duyarlığı girin": "정밀도 지정",
+  "Duyarlık 0 ile 99 arasında olmalı": "정밀도는 0에서 99 사이여야 합니다",
+  "İkisi": "모두",
+  "Birleştirme türü = {v}": "결합 형식 = {v}",
+  "Tolerans mesafesini girin": "퍼지 거리 입력",
+  "Köşe birleştirme türünü girin": "정점 결합 형식 입력",
+  "Bu toleransla birleşen polyline yok": "이 퍼지 거리로 결합되는 폴리선이 없습니다",
+  "{n} polyline birleştirildi → {k} polyline": {
+    "other": "폴리선 {n}개 결합됨 → 폴리선 {k}개"
+  },
+  "Kaynak nesneyi ya da birlikte birleştirilecek nesneleri seçin": "원본 객체 또는 한 번에 결합할 여러 객체 선택",
+  "{n} dış başvuru parçalanamaz (önce XREF Bağla ile bloğa çevirin)": {
+    "other": "외부 참조 {n}개는 분해할 수 없습니다(먼저 XREF 결합으로 블록으로 변환하십시오)"
+  },
+  "Spline ağırlıkları": "스플라인 가중치"
+}

@@ -1,0 +1,29 @@
+{
+  "ifade çok derin iç içe (en çok {n} düzey)": "wyrażenie jest zbyt głęboko zagnieżdżone (najwyżej {n} poziomów)",
+  "DWG nesne haritası tutarsız (çakışan nesne kayıtları)": "Mapa obiektów DWG jest niespójna (nakładające się rekordy obiektów)",
+  "R2004 sıkıştırılmış veri bozuk (boy sınırı aşıldı)": "Skompresowane dane R2004 są uszkodzone (przekroczono limit rozmiaru)",
+  "R2004 bölüm haritası bozuk": "Mapa sekcji R2004 jest uszkodzona",
+  "Dosya bozuk olabilir: okuma çok uzun sürdüğü için durduruldu": "Plik może być uszkodzony: odczyt przerwano, ponieważ trwał zbyt długo",
+  "XLSX çok büyük ya da bozuk: sayfa hücre sınırı aşıldı": "Plik XLSX jest za duży lub uszkodzony: przekroczono limit komórek arkusza",
+  "XML: geçersiz etiket <{tag}>": "XML: nieprawidłowy znacznik <{tag}>",
+  "Dosya bozuk: {n} nesne okunamadı ve atlandı. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.": {
+    "one": "Plik jest uszkodzony: nie można było odczytać {n} obiektu, pominięto. Zapisz pod inną nazwą zamiast zastępować plik oryginalny.",
+    "few": "Plik jest uszkodzony: nie można było odczytać {n} obiektów, pominięto. Zapisz pod inną nazwą zamiast zastępować plik oryginalny.",
+    "many": "Plik jest uszkodzony: nie można było odczytać {n} obiektów, pominięto. Zapisz pod inną nazwą zamiast zastępować plik oryginalny.",
+    "other": "Plik jest uszkodzony: nie można było odczytać {n} obiektu, pominięto. Zapisz pod inną nazwą zamiast zastępować plik oryginalny."
+  },
+  "Dosya eksik okundu": "Plik odczytano niekompletnie",
+  "Dosya bozuk: {n} nesnenin geometrisi eksik ya da boş okundu. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.": {
+    "one": "Plik jest uszkodzony: geometrię {n} obiektu odczytano jako niepełną lub pustą. Zapisz pod inną nazwą zamiast zastępować plik oryginalny.",
+    "few": "Plik jest uszkodzony: geometrię {n} obiektów odczytano jako niepełną lub pustą. Zapisz pod inną nazwą zamiast zastępować plik oryginalny.",
+    "many": "Plik jest uszkodzony: geometrię {n} obiektów odczytano jako niepełną lub pustą. Zapisz pod inną nazwą zamiast zastępować plik oryginalny.",
+    "other": "Plik jest uszkodzony: geometrię {n} obiektu odczytano jako niepełną lub pustą. Zapisz pod inną nazwą zamiast zastępować plik oryginalny."
+  },
+  "Dosya bozuk ya da aşırı karmaşık: {v} elemanın geometrisi kısaltıldı": {
+    "one": "Plik jest uszkodzony lub zbyt złożony: skrócono geometrię {v} elementu",
+    "few": "Plik jest uszkodzony lub zbyt złożony: skrócono geometrię {v} elementów",
+    "many": "Plik jest uszkodzony lub zbyt złożony: skrócono geometrię {v} elementów",
+    "other": "Plik jest uszkodzony lub zbyt złożony: skrócono geometrię {v} elementu"
+  },
+  "desen eşlemesi çok uzun sürdü — belirtim değerlendirilemedi": "dopasowywanie wzorca trwało zbyt długo — nie oceniono specyfikacji"
+}

@@ -1,0 +1,139 @@
+// Ü2.1 kayıp raporu (saf mantık, DOM yok — arayüz: src/ext/lossreport.js).
+//  - Açılış: VoltCAD'in tam çizemediği nesneler (OLE yer tutucu, gösterilemeyen proxy/ACIS/bilinmeyen tür, yalnız çerçevesi çizilen
+//    resim, hücre ızgarasından çizilen tablo).
+//  - Kayıt (DXF 2004): korunan (ham/özgün veriyle), dönüştürülen (başka nesne türüyle) ve kaybolan nesneler; atılan uzantı
+//    sözlükleri ve XDATA. Tahmin, src/dxf2004.js + src/dxfpass.js yazım kurallarının aynısıdır (testlerle eşlenir).
+import { contextsKept, contextsLost } from './dxf/annoctx.js';
+import { tess, I } from './geometry.js';
+import { registry as EXT } from './ext-api.js';
+import { passOptions, rawHasData, passUnmodified, dynInsertKept, isForeignPass, rawBodyOf } from './dxfpass.js';
+import { nativeKept } from './dxf/nativerec.js'; // Ü2.10b
+import { imageWritable, invertedLoss } from './raster/dxfimage.js'; // Ü2.4
+import { customInfo } from './proxy/custom.js';
+import { proxyEntities } from './proxy/display.js';
+import { isOle, oleHasData, oleInfo } from './ole.js';
+
+const ACIS = new Set(['3DSOLID', 'REGION', 'BODY', 'SURFACE', 'EXTRUDEDSURFACE', 'LOFTEDSURFACE', 'REVOLVEDSURFACE', 'SWEPTSURFACE', 'PLANESURFACE', 'NURBSURFACE']);
+/** geometry.js tess'in kendi çizdiği türler (diğerleri için tesselasyon denenir) */
+const DRAWN = new Set(['LINE', 'CIRCLE', 'ARC', 'ELLIPSE', 'LWPOLYLINE', 'POLYLINE2D', 'POLYLINE3D', 'POLYLINE_MESH', 'POLYLINE_PFACE', 'POLYFACE_MESH',
+  'SPLINE', 'POINT', 'SOLID', 'TRACE', '3DFACE', 'TEXT', 'ATTDEF', 'ATTRIB', 'MTEXT', 'INSERT', 'MINSERT', 'DIMENSION', 'ARC_DIMENSION',
+  'LARGE_RADIAL_DIMENSION', 'HATCH', 'LEADER', 'MULTILEADER', 'MLEADER', 'WIPEOUT', 'MLINE', 'XLINE', 'RAY', 'VSOLID']);
+/** dxf2004.js çekirdeğinin aynı türle yazdığı türler */
+const SAME = new Set(['LINE', 'CIRCLE', 'ARC', 'ELLIPSE', 'LWPOLYLINE', 'POLYLINE2D', 'POLYLINE3D', 'SPLINE', 'POINT', 'SOLID', 'TRACE', '3DFACE',
+  'TEXT', 'MTEXT', 'ATTDEF', 'ATTRIB', 'INSERT', 'HATCH', 'XLINE', 'RAY', 'DIMENSION', 'ARC_DIMENSION']);
+
+/** Model + paftalar + blok tanımlarındaki nesneler (her nesne bir kez) */
+export function* allEntities(doc) {
+  const seen = new Set();
+  const one = function* (e) { if (e && typeof e === 'object' && !seen.has(e)) { seen.add(e); yield e; } };
+  for (const it of doc?.items?.values?.() || []) yield* one(it?.e);
+  for (const L of doc?.layouts || []) for (const e of (L?._doc ? [...L._doc.items.values()].map((x) => x.e) : L?.entities || [])) yield* one(e);
+  // uzay bloklarının listesi yükleme anınındır (değişen nesnenin eski hâlini, silineni içerir); güncel içerik yukarıda gezildi
+  for (const [n, b] of doc?.blocks || []) if (!/^\*(model|paper)_space/i.test(n)) for (const e of b?.entities || []) yield* one(e);
+}
+
+const bump = (o, k) => { o[k] = (o[k] || 0) + 1; };
+/** Uzantı sözlüğü yazılacak mı (src/dxfpass.js writePass ile aynı kural) */
+const xdictKept = (e, doc) => !isForeignPass(e, doc) && (passUnmodified(e) || (dynInsertKept(e) ? !contextsLost(e, doc) : contextsKept(e, doc)));
+const hasRaw = (e) => !!(e?._pass?.raw && rawHasData(e.type, e._pass.raw) && !e._pass.noData);
+const tableDrawable = (e) => Array.isArray(e.columnWidthArr) && e.columnWidthArr.length > 0 && Array.isArray(e.rowHeightArr) && e.rowHeightArr.length > 0;
+
+/** Tesselasyonun ürettiği ilkeller: {real, ph} sayıları (hata → 0) */
+export function drawCount(e, doc) {
+  const out = [];
+  try { tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles }, out); } catch { /* çizilemedi */ }
+  let ph = 0;
+  for (const p of out) if (p.ph) ph++;
+  return { real: out.length - ph, ph };
+}
+
+/**
+ * Açılış raporu: {total, items: {tür: {placeholder, hidden, frame, grid}}}.
+ * placeholder: yer tutucu çizildi (OLE); hidden: hiç çizilmedi; frame: yalnız çerçeve (dış resim); grid: tablo hücrelerden çizildi.
+ */
+export function openReport(doc) {
+  const items = {};
+  let total = 0;
+  const add = (type, how) => { (items[type] ||= {}); bump(items[type], how); total++; };
+  for (const e of allEntities(doc)) {
+    const t = e.type;
+    if (!t) continue;
+    if (isOle(e)) { add(t, oleInfo(e) ? 'placeholder' : 'hidden'); continue; }
+    if (t === 'IMAGE') { if (!e._src && !imageWritable(e)) add(t, 'frame'); continue; } // Ü2.4: dosyası bulunamayan resimler ayrı listelenir (src/ext/images.js)
+    if (t === 'ACAD_TABLE') { add(t, tableDrawable(e) ? 'grid' : 'hidden'); continue; } // bloğu çözülemeyen tablo (çözülen INSERT olur)
+    if (DRAWN.has(t) || t === 'VIEWPORT') continue;
+    const n = drawCount(e, doc);
+    if (!n.real) add(t, n.ph ? 'placeholder' : 'hidden');
+  }
+  return { total, items };
+}
+
+/** u2-10a: src/dxf/x2write.js x2Full kurallarıyla aynı: dinamik blok verisi yama yolunda ve DXF kaynağında korunur; DWG'den okunamaz, R2000'e yazılamaz */
+function dynLoss(doc, { pass, dwg, patch }) {
+  const x = doc?._x2, z = { dyn: 0, dynInst: 0, tblLost: 0 };
+  if (!x || patch) return z;
+  const lost = !pass || dwg || x.dwg;
+  if (lost) { z.dyn = x.dyn?.length || (x.dynObjs > 0 ? 1 : 0); z.dynInst = z.dyn ? Object.keys(x.eff || {}).length : 0; }
+  z.tblLost = x.dwgLost || 0;
+  return z;
+}
+
+/**
+ * Kayıt raporu (DXF 2004): {kept, converted, lost: {tür: adet}, xdict, xdata, nod}.
+ * pass: DXFPASS (bilinmeyen veri yazılsın mı). mleaderNative: MLEADERDXF = 1.
+ * dwg: DWG R2000 dönüştürmesi (MLINE patlar, yay uzunluğu / kırıklı yarıçap ölçüsü blok olur); patch: kaynak yaması.
+ * proxyBlock: özel nesneler grafiklerinin bloğu olarak yazılır. acds: R2013+ kaynağa yamada ACDSDATA'da kalan SAB'ler (doc._acdsSab).
+ * dyn: hareketli verisi yazılamayan dinamik blok sayısı, dynInst: bağlı örnekler,
+ * tblLost: DWG'den okunamadığı için yazılamayan katman / blok / pafta eklenti verisi (sözlük girdisi ya da XDATA).
+ * keep: kaynak yamasında aynen yazılacak nesneler (Set; src/dxf/patchwriter.js patchUnchanged) — korunmuş sayılır.
+ */
+export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = true, keep = null, proxyBlock = false, dwg = false, patch = false, acds = null } = {}) {
+  const r = { kept: {}, converted: {}, lost: {}, xdict: 0, xdata: 0, nod: 0, ...dynLoss(doc, { pass, dwg, patch }) };
+  for (const e of allEntities(doc)) {
+    const t = e.type, p = e._pass;
+    if (!t || t === 'VIEWPORT' || e._src) continue; // altlık resim .vcad ile saklanır (DXF'e gömülemez — ayrı uyarı)
+    if (!keep?.has(e) && !patch && Array.isArray(e.attribs)) for (const a of e.attribs) { // özniteliğin kendi sözlüğü / XDATA'sı (dxfpass.js writePassAttrib)
+      if (a?._pass?.objs && (!pass || isForeignPass(a, doc) || !passUnmodified(a))) r.xdict++;
+      if (a?._pass?.xd?.length && !pass) r.xdata++;
+    }
+    if (keep?.has(e)) { if (!SAME.has(t)) bump(r.kept, t); continue; } // u2-3-dxf-yama: değişmeyen nesne kaynaktan aynen yazılır
+    if (p && typeof p === 'object') {
+      if (p.objs && (!pass || !xdictKept(e, doc) || (e._xf && (p.raw || p.sat)))) if (!(patch && pass && p.sig && !isForeignPass(e, doc)) || contextsLost(e, doc)) r.xdict++; // yamada değişen özgünün sözlüğü kaynakta kalır; yalnız geçersizleşen ölçek bağlamı düşer
+      if (p.xd?.length && !pass) r.xdata++;
+    }
+    if (isOle(e)) { (p?.raw ? pass && hasRaw(e) : oleHasData(e)) ? bump(r.kept, t) : bump(r.lost, t); continue; } // ham: dxfpass, değilse DWG verisi
+    if (ACIS.has(t)) { pass && rawBodyOf(e, { acdsSrc: acds }) ? bump(r.kept, t) : bump(r.lost, t); continue; }
+    if (p?.raw && (proxyBlock || p.vis) && customInfo(e)) { proxyEntities(e)?.length ? bump(r.converted, t) : bump(r.lost, t); continue; } // Ü2.7: DWG R2000 — grafiği anonim blok olur
+    if (p?.raw) { // proxy, özel sınıf, TOLERANCE/SHAPE/SECTION/UNDERLAY…
+      if (pass) { hasRaw(e) ? bump(r.kept, t) : bump(r.lost, t); continue; }
+      // u2-1-ole-fix: DXFPASS = 0 → ham gövde yazılmaz, dxf2004.js varsayılan yolu (writeExploded) çizilebileni patlatarak yazar
+      drawCount(e, doc).real ? bump(r.converted, t) : bump(r.lost, t); continue;
+    }
+    if (t === 'ACAD_PROXY_ENTITY') { bump(r.lost, t); continue; } // ham verisi olmayan proxy (okunamayan DWG kaydı)
+    if (t === 'ACAD_TABLE') { tableDrawable(e) ? bump(r.converted, t) : bump(r.lost, t); continue; }
+    if ((t === 'MULTILEADER' || t === 'MLEADER') && !(mleaderNative && e._ml && !e._xf)) { bump(r.converted, t); continue; }
+    if (p?.rec && nativeKept(e, dwg)) { if (!SAME.has(t)) bump(r.kept, t); continue; } // Ü2.10b: LEADER, MLINE, ölçüler kendi kaydıyla
+    if (dwg && t === 'ARC_DIMENSION') { bump(r.converted, t); continue; }
+    if (t === 'IMAGE' && imageWritable(e)) { bump(invertedLoss(e) ? r.converted : r.kept, t); continue; } // Ü2.4: ters kırpma R2010 öncesinde eşdeğer çokgen olur
+    if (t === 'IMAGE' || t === 'WIPEOUT' || t === 'MLINE' || t === 'LEADER' || t === 'LARGE_RADIAL_DIMENSION') { bump(r.converted, t); continue; }
+    if (t === 'INSERT' && !doc.blocks?.has?.(e.name)) { bump(drawCount(e, doc).real ? r.converted : r.lost, t); continue; } // tanımı okunamayan blok (dxf2004.js patlatır)
+    if (SAME.has(t) || t === 'VSOLID' || (t === 'MULTILEADER' || t === 'MLEADER')) continue;
+    if (EXT.entityTess?.[t] || DRAWN.has(t)) { bump(r.converted, t); continue; }
+    if (drawCount(e, doc).real) bump(r.converted, t); else bump(r.lost, t);
+  }
+  if (doc?.proxyLoss?.ent) r.lost.ACAD_PROXY_ENTITY = (r.lost.ACAD_PROXY_ENTITY || 0) + doc.proxyLoss.ent; // Ü2.7: DWG'den hiç okunamayanlar
+  if (doc?.proxyLoss?.obj) r.lost.ACAD_PROXY_OBJECT = doc.proxyLoss.obj;
+  if (proxyBlock) { // R2000 DWG: proxy nesneleri (sözlüklerdeki, varlığa bağlı) yazılmaz
+    const seen = new Set(), add = (objs) => { for (const [h, rec] of Object.entries(objs || {})) if (/^ACAD_PROXY_OBJECT$/i.test(String(rec?.[0]?.[1]).trim())) seen.add(h); };
+    add(doc?._passNod?.objs); for (const e of allEntities(doc)) { add(e._pass?.objs); add(e._pass?.own?.objs); }
+    if (seen.size) r.lost.ACAD_PROXY_OBJECT = (r.lost.ACAD_PROXY_OBJECT || 0) + seen.size;
+  }
+  if (pass && doc?._passNod?.keys) r.nod = Object.keys(doc._passNod.keys).length;
+  return r;
+}
+
+const sum = (o) => Object.values(o || {}).reduce((a, b) => a + b, 0);
+/** Raporda kullanıcıya gösterilecek bir şey var mı */
+export const openHasIssues = (r) => r?.total > 0;
+export const saveHasIssues = (r) => !!r && (sum(r.lost) + sum(r.converted) + r.xdict + r.xdata + (r.dyn || 0) + (r.tblLost || 0)) > 0;
+export const totalOf = sum;

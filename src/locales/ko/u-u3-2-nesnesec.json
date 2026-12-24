@@ -1,0 +1,28 @@
+{
+  "Seçimden çıkarılacak nesneleri seçin": "선택에서 제거할 객체 선택",
+  "{n} bulundu, {rem} çıkarıldı, toplam {total}": "{n}개 찾음, {rem}개 제거됨, 총 {total}개",
+  "{n} bulundu, {groups} grup, toplam {total}": "{n}개 찾음, 그룹 {groups}개, 총 {total}개",
+  "{n} bulundu ({dup} yinelenen), toplam {total}": "{n}개 찾음({dup}개 중복), 총 {total}개",
+  "{n} bulundu": "{n}개 찾음",
+  "{n} bulundu, toplam {total}": "{n}개 찾음, 총 {total}개",
+  "Grup adını girin": "그룹 이름 입력",
+  "İlk çokgen noktasını belirtin": "첫 번째 다각형 점 지정",
+  "Çizginin bitiş noktasını belirtin": "선의 끝점 지정",
+  "Grup adı gerekli.": "그룹 이름이 필요합니다.",
+  "Geçersiz nokta: çokgen kenarları kesişemez.": "유효하지 않은 점: 다각형 세그먼트는 교차할 수 없습니다.",
+  "{n} nokta seçildi, {found} nesne bulundu": "점 {n}개 선택됨, 객체 {found}개 찾음",
+  "*Geçersiz seçim* Bir nokta ya da şunlardan biri gerekli: {list}": "*유효하지 않은 선택* 점 또는 다음 중 하나가 필요합니다: {list}",
+  "Grup bulunamadı: {name}": "그룹을 찾을 수 없음: {name}",
+  "Çizimde seçilebilecek nesne yok.": "도면에 선택할 수 있는 객체가 없습니다.",
+  "Önceki seçim kümesi yok.": "이전 선택 세트가 없습니다.",
+  "Geri alınacak seçim yok.": "명령 취소할 선택이 없습니다.",
+  "Alt nesne (yüz, kenar, köşe) seçimi henüz yok; nesneler bütün olarak seçilir.": "하위 객체(면, 모서리, 정점) 선택은 아직 지원되지 않습니다. 객체 전체가 선택됩니다.",
+  "Pencere kementi — türü değiştirmek için Boşluk’a basın": "윈도우 올가미 — 유형을 순환하려면 스페이스바를 누르십시오",
+  "Kesişen kement — türü değiştirmek için Boşluk’a basın": "걸침 올가미 — 유형을 순환하려면 스페이스바를 누르십시오",
+  "Çit kementi — türü değiştirmek için Boşluk’a basın": "울타리 올가미 — 유형을 순환하려면 스페이스바를 누르십시오",
+  "UZAT-TAŞI": "STRETCH",
+  "Esnetilecek nesneleri kesişen pencere (sağdan sola) ya da kesişen çokgenle seçin.": "걸침 윈도우(오른쪽에서 왼쪽) 또는 걸침 다각형으로 신축할 객체를 선택하십시오.",
+  "{n} kesişen pencere": {
+    "other": "걸침 윈도우 {n}개"
+  }
+}

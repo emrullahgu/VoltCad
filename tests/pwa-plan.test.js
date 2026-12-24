@@ -428,14 +428,15 @@ test('manifest: .vcad/.dwg/.dxf dosya işleyicisi, 192/512/maskelenebilir ikonla
   for (const f of SHELL_FILES) if (!['./', 'index.html'].includes(f)) assert.ok(fs.existsSync(path.join(ROOT, 'public', f)), f);
 });
 
-test('ikonlar: tools/pwa-ikonlar.mjs çıktısı ile güncel (192 px yeniden üretilip bayt bayt karşılaştırılır)', async () => {
-  const { render, encodePng, ICONS } = await import(pathToFileURL(path.join(ROOT, 'tools/pwa-ikonlar.mjs')).href);
-  const ic = ICONS.find((i) => i.size === 192);
-  const png = encodePng(ic.size, render(ic.size, ic), !!ic.opaque);
-  assert.ok(png.equals(fs.readFileSync(path.join(ROOT, 'public/icons', ic.file))));
+test('ikonlar: boylar, saydamlık ve Windows .ico içeriği (tools/marka-ikonlar.cjs)', () => {
   assert.deepEqual(pngSize(path.join(ROOT, 'public/icons/apple-touch-icon-180.png')), [180, 180]);
+  assert.deepEqual(pngSize(path.join(ROOT, 'build/icon.png')), [1024, 1024]);
   // maskelenebilir ve Apple ikonu saydam değil (renk türü 2 = RGB)
   for (const f of ['maskable-512.png', 'apple-touch-icon-180.png']) assert.equal(fs.readFileSync(path.join(ROOT, 'public/icons', f))[25], 2, f);
+  const ico = fs.readFileSync(path.join(ROOT, 'build/icon.ico')), sizes = [];
+  for (let i = 0; i < ico.readUInt16LE(4); i++) sizes.push(ico[6 + 16 * i] || 256);
+  for (const n of [16, 32, 48, 256]) assert.ok(sizes.includes(n), n + ' px');
+  for (const f of ['voltcad-logo.svg', 'voltcad-yazi.svg']) assert.match(fs.readFileSync(path.join(ROOT, 'public', f), 'utf8'), /<title>VoltCad</);
 });
 
 test('index.html: viewport-fit=cover, apple-touch-icon 180 px, manifest bağlantısı', () => {

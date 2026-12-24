@@ -1,0 +1,32 @@
+{
+  "status": "success",
+  "systemTime": 1799582345000,
+  "data": {
+    "referenceCode": "a4f1b9d2-vctest-0000-0000-000000000001",
+    "parentReferenceCode": "f0e1d2c3-vctest-0000-0000-000000000001",
+    "pricingPlanName": "VoltCAD standard aylık",
+    "pricingPlanReferenceCode": "9a8b7c6d-vctest-plan-standard-monthly",
+    "productName": "VoltCAD",
+    "productReferenceCode": "1b2c3d4e-vctest-product",
+    "customerEmail": "deneme@example.invalid",
+    "customerGsmNumber": "+905000000000",
+    "customerReferenceCode": "b2c3d4e5-vctest-0000-0000-000000000001",
+    "subscriptionStatus": "ACTIVE",
+    "trialDays": 0,
+    "createdDate": 1799575200000,
+    "startDate": 1799575200000,
+    "orders": [
+      {
+        "referenceCode": "c7d2e8f3-vctest-0000-0000-000000000001",
+        "price": 1649.0,
+        "currencyCode": "TRY",
+        "startPeriod": 1799575200000,
+        "endPeriod": 1802253600000,
+        "orderStatus": "SUCCESS",
+        "paymentAttempts": [
+          { "conversationId": "vc_test_conv_1", "createdDate": 1799575200000, "paymentId": 21000001, "paymentStatus": "SUCCESS" }
+        ]
+      }
+    ]
+  }
+}

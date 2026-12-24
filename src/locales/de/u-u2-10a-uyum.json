@@ -1,0 +1,75 @@
+{
+  "{n} dinamik bloğun parametreleri yazılamadı (blok statik kalır)": {
+    "one": "die Parameter von {n} dynamischen Block konnten nicht geschrieben werden (der Block wird statisch)",
+    "other": "die Parameter von {n} dynamischen Blöcken konnten nicht geschrieben werden (die Blöcke werden statisch)"
+  },
+  "{n} katman, blok ya da pafta eklenti verisi yazılamadı": {
+    "one": "{n} Anwendungsdatensatz an einem Layer, Block oder Layout konnte nicht geschrieben werden",
+    "other": "{n} Anwendungsdatensätze an Layern, Blöcken oder Layouts konnten nicht geschrieben werden"
+  },
+  "{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD'de statik olur. Dinamik blokları korumak için çizimi AutoCAD'de DXF olarak kaydedip VoltCad'de o DXF ile çalışın.": {
+    "one": "Die Parameter und Aktionen von {n} dynamischen Block können nicht geschrieben werden: Der Block sieht gleich aus, wird in AutoCAD aber statisch. Um dynamische Blöcke zu erhalten, speichern Sie die Zeichnung in AutoCAD als DXF und arbeiten Sie in VoltCad mit dieser DXF-Datei.",
+    "other": "Die Parameter und Aktionen von {n} dynamischen Blöcken können nicht geschrieben werden: Die Blöcke sehen gleich aus, werden in AutoCAD aber statisch. Um dynamische Blöcke zu erhalten, speichern Sie die Zeichnung in AutoCAD als DXF und arbeiten Sie in VoltCad mit dieser DXF-Datei."
+  },
+  "{n} katman, blok ya da pafta eklenti verisi DWG'den okunamadığı için yazılamaz.": {
+    "one": "{n} Anwendungsdatensatz an einem Layer, Block oder Layout kann nicht geschrieben werden, weil er nicht aus der DWG gelesen werden konnte.",
+    "other": "{n} Anwendungsdatensätze an Layern, Blöcken oder Layouts können nicht geschrieben werden, weil sie nicht aus der DWG gelesen werden konnten."
+  },
+  "renk {c}": "Farbe {c}",
+  "çizgi tipi {c}": "Linientyp {c}",
+  "kalınlık {c}": "Linienstärke {c}",
+  "saydamlık %{c}": "Transparenz {c} %",
+  "Pencere {n}: donuk {list}; geçersiz kılınan {list2}": "Ansichtsfenster {n}: gefroren {list}; überschrieben {list2}",
+  "Pencerede dondur": "Im Ansichtsfenster frieren",
+  "Pencerede çöz": "Im Ansichtsfenster tauen",
+  "Pencere görünürlüğünü sıfırla": "Ansichtsfenster-Sichtbarkeit zurücksetzen",
+  "Pencere geçersiz kılmalarını kaldır": "Ansichtsfenster-Überschreibungen entfernen",
+  "Pencere katman özelliği": "Layereigenschaft im Ansichtsfenster",
+  "{n} pencere katmanı değişti": {
+    "one": "{n} Ansichtsfenster-Layer geändert",
+    "other": "{n} Ansichtsfenster-Layer geändert"
+  },
+  "Pencereye tıklayın": "Klicken Sie auf ein Ansichtsfenster",
+  "Renk (ACI 1–255 ya da #rrggbb; . = katmanın rengi)": "Farbe (ACI 1–255 oder #rrggbb; . = Farbe des Layers)",
+  "Çizgi tipi adı (. = katmanınki)": "Linientypname (. = Linientyp des Layers)",
+  "Kalınlık, mm (. = katmanınki)": "Linienstärke, mm (. = Linienstärke des Layers)",
+  "Saydamlık, % 0–90 (. = katmanınki)": "Transparenz, % 0–90 (. = Transparenz des Layers)",
+  "Çizgi tipi çizimde yok: {c}": "Linientyp ist in der Zeichnung nicht vorhanden: {c}",
+  "Geçersiz kalınlık: {c}": "Ungültige Linienstärke: {c}",
+  "Saydamlık 0–90 arasında olmalı": "Die Transparenz muss zwischen 0 und 90 liegen",
+  "Katman adları (virgülle, * ? kullanılabilir)": "Layernamen (durch Kommas getrennt; * ? zulässig)",
+  "Bu paftada pencere yok.": "Dieses Layout enthält keine Ansichtsfenster.",
+  "Bütün pencerelerde donuk eklenecek yeni katmanların adları": "Namen der neuen, in allen Ansichtsfenstern gefrorenen Layer",
+  "Geçersiz katman adı: {c}": "Ungültiger Layername: {c}",
+  "Bu adlarda katman zaten var.": "Layer mit diesen Namen sind bereits vorhanden.",
+  "Pencerelerde donuk yeni katman": "Neuer, in Ansichtsfenstern gefrorener Layer",
+  "{n} katman eklendi; bütün pencerelerde donuk": {
+    "one": "{n} Layer hinzugefügt; in allen Ansichtsfenstern gefroren",
+    "other": "{n} Layer hinzugefügt; in allen Ansichtsfenstern gefroren"
+  },
+  "Varsayılanı değişecek katmanlar": "Layer, deren Vorgabe geändert wird",
+  "Yeni pencerelerde": "In neuen Ansichtsfenstern",
+  "Yeni pencere varsayılanı": "Vorgabe für neue Ansichtsfenster",
+  "{n} katmanın yeni pencere varsayılanı değişti": {
+    "one": "Vorgabe für neue Ansichtsfenster bei {n} Layer geändert",
+    "other": "Vorgabe für neue Ansichtsfenster bei {n} Layern geändert"
+  },
+  "Pencere katmanları paftada değişir: önce bir pafta sekmesine geçin.": "Ansichtsfenster-Layer werden im Layout geändert: Wechseln Sie zuerst zu einer Layout-Registerkarte.",
+  "Pencere katmanları — VPLAYER": "Ansichtsfenster-Layer — VPLAYER",
+  "{layout} — pencere {n}": "{layout} — Ansichtsfenster {n}",
+  "Bu pencerede dondur": "In diesem Ansichtsfenster frieren",
+  "Pencere rengi": "Ansichtsfensterfarbe",
+  "Pencere çizgi tipi": "Ansichtsfenster-Linientyp",
+  "Pencere kalınlığı (mm)": "Ansichtsfenster-Linienstärke (mm)",
+  "Pencere saydamlığı (%)": "Ansichtsfenster-Transparenz (%)",
+  "Yeni pencerelerde dondur": "In neuen Ansichtsfenstern frieren",
+  "Kalınlık (mm)": "Linienstärke (mm)",
+  "Saydamlık %": "Transparenz %",
+  "Yeni pencerede donuk": "In neuen Ansichtsfenstern gefroren",
+  "{n} katman daha var; aramayla daraltın": {
+    "one": "{n} weiterer Layer; grenzen Sie die Liste mit der Suche ein",
+    "other": "{n} weitere Layer; grenzen Sie die Liste mit der Suche ein"
+  },
+  "Pencere katmanları": "Ansichtsfenster-Layer",
+  "Evet ({name})": "Ja ({name})"
+}

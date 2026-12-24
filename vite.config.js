@@ -6,6 +6,7 @@ import preloadMain from './tools/vite-preload-main.mjs'; // i18n/core: boot.js �
 import copyLocales from './tools/vite-locales.mjs'; // i18n/misc: Electron ana süreci için dist/locales/<dil>/*.json
 import { OCCT_CACHE_NAME } from './src/brep/manifest.js'; // occt-runtime: kalıcı OCCT önbelleği adı
 import { SW_PRECACHE_EXCLUDE, buildPlan, budgetReport, swSource as pwaSwSource, fmtMB } from './src/pwa/plan.js'; // pwa-kabuk
+import { shareTargetSwSource } from './src/platform/files.js'; // pwa-dosya: Web Share Target POST alıcısı
 
 // occt-runtime (Dalga 4): OCCT yapıştırıcısı (public/wasm/occt/<sürüm>/) SW ön-önbellek listesine GİRMEZ; WASM zaten
 // kurulumda/public'te yok, ilk kullanımda onayla indirilir (src/brep/manifest.js). wasm/occt/ istekleri sürümden bağımsız,
@@ -17,7 +18,8 @@ export function swAssetList(files, extra = ['./', 'index.html', 'favicon.svg', '
 }
 /** service worker kaynağı (pwa-kabuk: katmanlı önbellek, onaylı güncelleme; şablon src/pwa/plan.js) */
 export function swSource(assets, version, opts = {}) {
-  return pwaSwSource(assets, version, { occtCacheName: OCCT_CACHE_NAME, ...opts });
+  // pwa-dosya (Dalga 4C): manifest share_target POST alıcısı şablonun SONUNA eklenir (şablondaki fetch dinleyicisi yalnız GET işler)
+  return pwaSwSource(assets, version, { occtCacheName: OCCT_CACHE_NAME, ...opts }) + shareTargetSwSource();
 }
 
 /** public/ altındaki dosyalar (göreli, '/' ayraçlı); wasm/occt/ planda zaten atlanır */
@@ -39,7 +41,8 @@ function publicFiles(dir) {
 // pwa-kabuk (Dalga 4B): derleme sonunda katmanlı önbellek planı çıkarılır (çekirdek: kurulumda; isteğe bağlı gruplar:
 // ilk kullanımda / "Çevrimdışı için indir"), sw.js ve ölçüm raporu pwa-plan.json üretilir. Bütçe aşılırsa uyarı verilir.
 // Electron SW kaydetmez (src/main.js `!desktop` koşulu), bu yüzden sw.js masaüstünde kullanılmaz.
-function serviceWorker() {
+// skipPublic(göreli yol): çıktıya kopyalanmayan public/ dosyaları önbellek planına da girmez
+export function serviceWorker({ skipPublic = () => false } = {}) { // Ü6.6: web görüntüleyici derlemesi de kullanır (vite.config.viewer.js)
   let publicDir = 'public';
   return {
     name: 'voltcad-sw',
@@ -56,7 +59,7 @@ function serviceWorker() {
           entries.push({ fileName, size, moduleIds: o.type === 'chunk' ? (o.moduleIds || Object.keys(o.modules || {})) : undefined });
           data.set(fileName, () => (typeof body === 'string' ? Buffer.from(body) : Buffer.from(body || [])));
         }
-        for (const p of publicFiles(publicDir)) if (!bundle[p.fileName]) { entries.push({ fileName: p.fileName, size: p.size }); data.set(p.fileName, () => fs.readFileSync(p.abs)); }
+        for (const p of publicFiles(publicDir)) if (!bundle[p.fileName] && !skipPublic(p.fileName)) { entries.push({ fileName: p.fileName, size: p.size }); data.set(p.fileName, () => fs.readFileSync(p.abs)); }
         const plan = buildPlan(entries);
         const gzipSizes = {};
         const gz = (f) => {

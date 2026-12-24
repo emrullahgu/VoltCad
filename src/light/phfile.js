@@ -190,7 +190,7 @@ function typeBToC(head, tok, name) {
  */
 export function parsePhotometryEx(text, name = '', o = {}) {
   const s = String(text).replace(/^﻿/, '');
-  if (/^\s*IES(NA)?\s*[:\d]/i.test(s) || /^\s*TILT\s*=/im.test(s) || /\.ies$/i.test(name)) return parseIesEx(s, name, o);
+  if (/^\s*IES(NA)?\s*[:\d]/i.test(s) || /^[ \t]*TILT[ \t]*=/im.test(s) || /\.ies$/i.test(name)) return parseIesEx(s, name, o);
   const ph = parseLdt(s, name);
   const lines = s.replace(/\r\n?/g, '\n').split('\n');
   const tiltMeas = parseFloat(String(lines[24] ?? '').trim().replace(',', '.'));

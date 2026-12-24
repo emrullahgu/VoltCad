@@ -1520,7 +1520,7 @@
   "GES bağlantı CSV: {message}": "CSV подключения PV: {message}",
   "Kural kümesi: {message}": "Набор правил: {message}",
   "GES / BESS bağlantı ön değerlendirmesi (gerilim yükselmesi, Ik katkısı, ters güç) — GESBAGLANTI": "Предварительная оценка подключения PV / BESS к сети (повышение напряжения, вклад в Ik, обратный поток мощности) — GESBAGLANTI",
-  "GES bağlantı ön değerlendirmesi (CSV)…": "Предварительная оценка подключения PV (CSV)…",
+  "GES bağlantı ön değerlendirmesi (CSV)…": "Предварительная оценка подключения ФЭС (CSV)…",
   "GES bağlantısı": "Подключение PV",
   "GES bağlantı değerlendirmesi yapılamadı": "Ошибка оценки подключения PV",
   "Kural kümesi (JSON)": "Набор правил (JSON)",

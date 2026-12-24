@@ -1,0 +1,55 @@
+{
+  "Uzunluğu değiştir": "拉长",
+  "Yarıçapı belirtin": "指定半径",
+  "Uydurma noktası ekle": "添加拟合点",
+  "Yeni uydurma noktasını belirtin": "指定新拟合点",
+  "Uydurma noktasını sil": "删除拟合点",
+  "Denetim noktalarını göster": "显示控制点",
+  "Uydurma noktalarını göster": "显示拟合点",
+  "Nesne kilitli katmanda: tutamaçla değiştirilemez": "对象位于锁定图层上：无法使用夹点编辑",
+  "Köşeyi böl (biçim korunur)": "优化顶点（保持形状）",
+  "En az 2 uydurma noktası kalmalı": "必须至少保留 2 个拟合点",
+  "Bu derece için denetim noktası sayısı en azda": "控制点数已达到此阶数的最小值",
+  "Tutamaçlar: 0 gizli, 1 açık, 2 açık ve polyline parçalarının ortasında da": "夹点：0 隐藏，1 显示，2 显示，并在多段线线段的中点处显示",
+  "Tutamaç kutusunun boyu (piksel, merkezden kenara)": "夹点框的大小（像素，从中心到边）",
+  "Seçilmemiş tutamacın rengi (ACI)": "未选定夹点的颜色 (ACI)",
+  "Sıcak (seçili) tutamacın rengi (ACI)": "热夹点（选定）的颜色 (ACI)",
+  "İmleç altındaki tutamacın rengi (ACI)": "光标下夹点的颜色 (ACI)",
+  "Tutamaç çerçevesinin rengi (ACI)": "夹点轮廓的颜色 (ACI)",
+  "Seçimde bundan çok nesne varsa tutamaç gösterilmez (0: sınır yok)": "选择集中的对象数超过此值时不显示夹点（0：无限制）",
+  "Çok işlevli tutamaç (bit maskesi): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "多功能夹点（位掩码）：1 使用 Ctrl 键循环选项，2 悬停时显示菜单",
+  "Tutamaç: esnet": "夹点：拉伸",
+  "Tutamaç seçeneği uygulanamadı": "无法应用夹点选项",
+  "Esnetme noktasını belirtin": "指定拉伸点",
+  "Taşıma noktasını belirtin": "指定移动点",
+  "Tutamaç: taşı": "夹点：移动",
+  "Tutamaç: döndür": "夹点：旋转",
+  "Tutamaç: ölçekle": "夹点：缩放",
+  "Tutamaç: aynala": "夹点：镜像",
+  "** {mode} (çoklu) **": "** {mode} (多重) **",
+  "{n}. kopya oluşturuldu — Enter: bitir": {
+    "other": "已创建第 {n} 个副本 — Enter：结束"
+  },
+  "{label} (kopya)": "{label}（复制）",
+  "Bu tutamaç işleminde geri alınacak adım yok": "此夹点操作中没有可放弃的步骤",
+  "Referans açısını belirtin": "指定参照角度",
+  "Uygulamak için tıklayın": "单击以应用",
+  "{n} kopya oluşturuldu": {
+    "other": "已创建 {n} 个副本"
+  },
+  "{n} nesne esnetildi — geri almak için Ctrl+Z": {
+    "other": "已拉伸 {n} 个对象 — 按 Ctrl+Z 放弃"
+  },
+  "{n} nesne taşındı — geri almak için Ctrl+Z": {
+    "other": "已移动 {n} 个对象 — 按 Ctrl+Z 放弃"
+  },
+  "{n} nesne döndürüldü — geri almak için Ctrl+Z": {
+    "other": "已旋转 {n} 个对象 — 按 Ctrl+Z 放弃"
+  },
+  "{n} nesne ölçeklendi — geri almak için Ctrl+Z": {
+    "other": "已缩放 {n} 个对象 — 按 Ctrl+Z 放弃"
+  },
+  "{n} nesne aynalandı — geri almak için Ctrl+Z": {
+    "other": "已镜像 {n} 个对象 — 按 Ctrl+Z 放弃"
+  }
+}

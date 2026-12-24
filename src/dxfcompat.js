@@ -5,7 +5,7 @@
 //      libredwg-web ARC_DIMENSION nesnesini okumadığından *D bloğuna 'Defpoints' katmanında bir işaret noktası (POINT) konur;
 //      XDATA'sındaki tanımla ölçü yeniden yüklemede düzenlenebilir VoltCAD ölçüsü olarak geri kurulur.
 //  (c) ACAD_TABLE nesneleri anonim blok (*U) + INSERT olarak taşınır (yerel ACAD_TABLE ezdxf ile doğrulanamıyor; bkz. docs).
-import { tess, I, mul, translate, rotate } from './geometry.js';
+import { tess, fullTessPass, I, mul, translate, rotate } from './geometry.js';
 import { primsToEntities } from './modify.js';
 import { DYNAMIC_SYMBOLS, ensureDynamicSymbol } from './symbols.js';
 import { registry as EXT } from './ext-api.js';
@@ -222,6 +222,7 @@ export function tableToInsert(doc, e, referenced = new Set()) {
   Object.assign(ins, { name, insertionPoint: { x: ip.x || 0, y: ip.y || 0, z: ip.z || 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: tableRotation(e), columnCount: 1, rowCount: 1, columnSpacing: 0, rowSpacing: 0 });
   // taşınmış/döndürülmüş ACAD_TABLE (_xf): dönüşüm INSERT'e katlanır (taban noktası INSERT içinde uygulanır)
   if (e._xf) Object.assign(ins, matrixToInsert(mul(e._xf, mul(translate(ins.insertionPoint.x, ins.insertionPoint.y), rotate(ins.rotation)))));
+  ins._table = true; // tablo kökenli ekleme: Bul/Değiştir tablo hücresi sayar (src/text/findreplace.js isTableInsert)
   return ins;
 }
 
@@ -277,12 +278,12 @@ export function writeArcDimension(e, owner, w) {
   if (!g) return false;
   const st = stateOf(w), doc = w.doc;
   const prims = [];
-  tess({ ...e, layer: '0', colorIndex: 0, name: undefined, _native: true }, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0 }, prims);
+  tess({ ...e, layer: '0', colorIndex: 0, name: undefined, _native: true }, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, pass: fullTessPass() }, prims);
   const ents = primsToEntities(prims).map((x) => ({ ...x, layer: '0', colorIndex: 0, lineType: '' }));
   if (!ents.length) return false;
   // geri kurma işareti: AutoCAD'in ölçü bloklarındaki tanım noktaları gibi 'Defpoints' katmanında (çizdirilmez)
   ents.push({ type: 'POINT', layer: 'Defpoints', colorIndex: 0, position: { ...g.c }, _vcx: [[1000, '_restore'], [1000, 'DIMENSION'], [1000, '_space'], [1000, spaceOf(st, doc, e)], ...propsXdataItems(e)] });
-  let name; do name = `*D${st.dimNext++}`; while (doc.blocks.has(name));
+  let name; do name = w.dimName ? w.dimName() : `*D${st.dimNext++}`; while (doc.blocks.has(name));
   w.addBlock(name, ents);
   const style = w.dimStyleFor(e);
   const o = w.out;
@@ -297,6 +298,7 @@ export function writeArcDimension(e, owner, w) {
   o.f(40, norm2pi(g.a1)); o.f(41, norm2pi(g.a2)); // yay başlangıç/bitiş parametresi (rad)
   o.i(70, 0); o.i(71, 0); // kısmi değil, kılavuz yok
   o.pt(16, { x: 0, y: 0, z: 0 }); o.pt(17, { x: 0, y: 0, z: 0 });
+  w.dimXdata?.(e);
   st.arcDims++;
   return true;
 }
@@ -372,7 +374,7 @@ export function restoreFromDxf(db, doc) {
     const e = ref.e;
     const d = voltcadXdata(e, true);
     if (!d) continue;
-    for (const f of EXT.xdataFields || []) if (d.has(f.key)) { try { f.set(e, d.get(f.key), doc); } catch { /* yok say */ } }
+    for (const f of EXT.xdataFields || []) if (d.has(f.key)) { try { f.set(e, d.get(f.key), doc); if (f.geometry) touch(ref); } catch { /* yok say */ } }
     for (const k of ['_circuit', '_autoScale']) if (typeof d.get(k) === 'string') { e[k] = d.get(k); rep.fields++; }
     const lbl = d.get('_circuitLabel');
     if (typeof lbl === 'string') {
@@ -443,6 +445,14 @@ export function restoreFromDxf(db, doc) {
     setE(ref, ins);
     rep.tables++;
   }
+  // Ü3.4: geometriyi etkileyen alanlar (spline ağırlıkları) blok tanımlarında da geri konur; çizilmiş eklemeler yenilenir
+  const geo = (EXT.xdataFields || []).filter((f) => f.geometry && f.inBlocks);
+  let blocksChanged = false;
+  if (geo.length) for (const b of doc.blocks.values()) for (const e of b.entities || []) {
+    const d = e?.xdata?.length ? voltcadXdata(e) : null; // silinmez: UID ve sayım tablosu da okur
+    if (d) for (const f of geo) if (d.has(f.key)) { try { f.set(e, d.get(f.key), doc); blocksChanged = true; } catch { /* yok say */ } }
+  }
+  if (blocksChanged) { for (const it of doc.items.values()) if (it.e.type === 'INSERT') rebuild.add(it); }
   for (const it of rebuild) doc._build(it);
   return rep;
 }

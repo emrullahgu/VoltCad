@@ -1,0 +1,40 @@
+{
+  "\"{name}\" yüklensin mi? ({lines} satır)": "¿Desea cargar \"{name}\"? ({lines} líneas)",
+  "Betik LISP ifadeleri içeriyor.": "El script contiene expresiones LISP.",
+  "Betik çizimi kaydetmek istiyor": "Un script quiere guardar el dibujo",
+  "Betik önizleme — {name}": "Vista previa del script — {name}",
+  "Bir betiğin sizden habersiz kaydetmesi, açtığınız dosyanın bozulmuş hâliyle değişmesine yol açabilir.": "Si un script guarda sin que usted lo sepa, el archivo que abrió puede quedar sustituido por una versión dañada.",
+  "Bir kez çalıştır": "Ejecutar una vez",
+  "Bu oturumda hep izin ver": "Permitir siempre en esta sesión",
+  "Dikkat: betik çizimi kaydetme komutu (QSAVE / SAVE) içeriyor.": "Atención: el script contiene un comando que guarda el dibujo (QSAVE / SAVE).",
+  "Dikkat: dosya çizimi kaydetme komutu (QSAVE / SAVE) içeriyor.": "Atención: el archivo contiene un comando que guarda el dibujo (QSAVE / SAVE).",
+  "Güvenlik — LISP dosyası": "Seguridad — Archivo LISP",
+  "Her zaman çalıştır": "Ejecutar siempre",
+  "Kaydetme reddedildi.": "Se ha rechazado el guardado.",
+  "LISP korumalı alanda çalışır (disk / ağ yok) ama çizimi değiştirebilir, komut tanımlayabilir ve çizimi kaydedebilir. Yalnız güvendiğiniz kaynaktan gelen dosyaları yükleyin.": "El LISP se ejecuta en un entorno aislado (sin acceso al disco / a la red), pero puede modificar el dibujo, definir comandos y guardar el dibujo. Cargue solo archivos de fuentes de confianza.",
+  "Yazdırma verisi geçersiz": "Los datos de impresión no son válidos",
+  "{name} yüklenmedi.": "No se ha cargado {name}.",
+  "{name} çalıştırılmadı.": "No se ha ejecutado {name}.",
+  "Çalışan betik ya da LISP çizimi kaydetmek istiyor ({name}).": "Un script o una rutina LISP en ejecución quiere guardar el dibujo ({name}).",
+  "Çalışan betik ya da LISP, çizimi şu dosyanın üzerine kaydetmek istiyor: {path}": "Un script o una rutina LISP en ejecución quiere guardar el dibujo sobrescribiendo este archivo: {path}",
+  "Betik {n} satır. Çalıştırmadan önce içeriğini gözden geçirin:": {
+    "one": "El script tiene {n} línea. Revise su contenido antes de ejecutarlo:",
+    "many": "El script tiene {n} líneas. Revise su contenido antes de ejecutarlo:",
+    "other": "El script tiene {n} líneas. Revise su contenido antes de ejecutarlo:"
+  },
+  "… ve {n} satır daha": {
+    "one": "… y {n} línea más",
+    "many": "… y {n} líneas más",
+    "other": "… y {n} líneas más"
+  },
+  "Kaydetme": "No guardar",
+  "{name}: SECURELOAD=2 — güvenilir konumda olmayan LISP yüklenmedi (klasörü TRUSTEDPATHS ile ekleyin; SECURELOAD 1 iken sorulur)": "{name}: SECURELOAD=2 — no se ha cargado un LISP que no está en una ubicación de confianza (añada su carpeta con TRUSTEDPATHS; con SECURELOAD 1 se le pregunta)",
+  "{name}: SECURELOAD=2 — güvenilir konumda olmayan betik çalıştırılmadı (klasörü TRUSTEDPATHS ile ekleyin; SECURELOAD 1 iken sorulur)": "{name}: SECURELOAD=2 — no se ha ejecutado un script que no está en una ubicación de confianza (añada su carpeta con TRUSTEDPATHS; con SECURELOAD 1 se le pregunta)",
+  "Güvenilen LISP ve betik dosyaları": "Archivos LISP y de script de confianza",
+  "Güven dosya içeriğinin SHA-256 özetine verilir: dosya değişirse yeniden sorulur. Listeden çıkarılan dosya (otomatik yüklenen LISP, elle açılan LISP ya da betik önizlemesi) bir sonraki açılışta yine sorulur.": "La confianza se concede al resumen SHA-256 del contenido del archivo: si el archivo cambia, se le vuelve a preguntar. Por un archivo eliminado de la lista (LISP de carga automática, LISP abierto manualmente o vista previa de script) se volverá a preguntar la próxima vez que se abra.",
+  "Bir klasördeki tüm dosyalara güvenmek için TRUSTEDPATHS kullanın.": "Para confiar en todos los archivos de una carpeta, utilice TRUSTEDPATHS.",
+  "Güvenilir eklenti, LISP ve betik klasörleri (; ile ayrılmış, sonda \\... alt klasörler)": "Carpetas de complementos, LISP y scripts de confianza (separadas por ;, un \\... final incluye las subcarpetas)",
+  "betik": "script",
+  "LISP": "LISP",
+  "otomatik yükleme": "carga automática"
+}

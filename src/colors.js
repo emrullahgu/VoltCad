@@ -45,9 +45,18 @@ export function nearestAci(hex) {
   return best;
 }
 
+/** Rengi daha küçük numaralı bir ACI ile aynı olan indeksler (10=1, 50=2, 90=3, 130=4, 170=5, 210=6, 255=7): renkten geri bulunamaz */
+export const ACI_TWIN = new Set([10, 50, 90, 130, 170, 210, 255]);
+
 /** Arka plana göre beyaz/siyah (ACI 7) uyarlaması */
 export function displayColor(hex, darkBg) {
   if (!darkBg && (hex === '#ffffff')) return '#000000';
   if (darkBg && hex === '#000000') return '#ffffff';
   return hex;
+}
+
+/** Katman rengini değiştirir. aci (ikiz indeks ipucu, ör. 10 ↔ 1) eski renge aittir: verilmezse silinir */
+export function setLayerColor(L, hex, aci = null) {
+  L.color = hex;
+  if (ACI_TWIN.has(aci)) L.aci = aci; else delete L.aci;
 }

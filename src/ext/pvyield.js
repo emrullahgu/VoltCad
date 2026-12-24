@@ -6,7 +6,7 @@
 // Kalıcılık: extData('pvyield') → .vcad (ayarlar, yük profili Wh tamsayı, son sonuç özeti). DXF'e bir şey yazılmaz.
 // ext-api: registerPvYieldProvider ile son sonuç (ya da ctx.run ile yeni hesap) diğer birimlere verilir.
 import {
-  registerCommand, registerAction, registerMenuItem, registerReportSection, registerPvYieldProvider, getWeather, extData, getHost,
+  registerCommand, registerAction, registerMenuItem, registerReportSection, registerPvYieldProvider, getWeather, extData, getHost, registerDocState,
 } from '../ext-api.js';
 import { runYield, YIELD_DEFAULTS, PVWATTS_LOSSES, combinedLossPct, waterfallGroups } from '../pv/yield.js';
 import { TEMP_MODELS, PVSYST_PRESETS, SAPM_PRESETS } from '../pv/celltemp.js';
@@ -25,6 +25,7 @@ const KEY = 'pvyield';
 const VERSION = 1;
 let fallback = null;
 let last = null; // {res, self, load, at, inputs}
+registerDocState({ key: 'pvyield', save: () => last, restore: (doc, st) => { last = st || null; } }); // Ü5.9
 
 const clone = (o) => (o == null ? o : JSON.parse(JSON.stringify(o)));
 const numv = (v) => { if (v === '' || v == null) return null; const n = typeof v === 'number' ? v : parseNum(String(v)); return Number.isFinite(n) ? n : null; };

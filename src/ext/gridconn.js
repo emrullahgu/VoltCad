@@ -9,7 +9,7 @@
 // (FV / depolama) doc.net'tedir (AGMODELI). Çizim nesnesi üretmez; DXF'e yazılmaz.
 import {
   registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerLispInstaller, registerExportItem,
-  registerCommitHook, registerGridConnSource, extData, getHost,
+  registerCommitHook, registerGridConnSource, extData, getHost, registerDocState,
 } from '../ext-api.js';
 import { findingId, registerPack, getPack } from '../rules.js';
 import { buildNetGraph } from '../netgraph.js';
@@ -56,6 +56,7 @@ const persist = () => {
 
 // ---------------- hesap (önbellekli) ----------------
 let memo = { key: null, val: null };
+registerDocState({ key: 'gridconnMemo', restore: () => { memo = { key: null, val: null }; } }); // Ü5.9: önbellek başka çizimin sonucunu vermesin
 const mdocOf = (H) => H?.modelDoc || H?.doc || null;
 /**
  * Geçerli proje + çizim + doc.net için değerlendirme.

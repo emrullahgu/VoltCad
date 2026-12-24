@@ -1,0 +1,83 @@
+{
+  "{n} dinamik bloğun parametreleri yazılamadı (blok statik kalır)": {
+    "one": "impossibile scrivere i parametri di {n} blocco dinamico (il blocco diventa statico)",
+    "many": "impossibile scrivere i parametri di {n} blocchi dinamici (i blocchi diventano statici)",
+    "other": "impossibile scrivere i parametri di {n} blocchi dinamici (i blocchi diventano statici)"
+  },
+  "{n} katman, blok ya da pafta eklenti verisi yazılamadı": {
+    "one": "impossibile scrivere {n} dato applicativo di layer, blocco o layout",
+    "many": "impossibile scrivere {n} dati applicativi di layer, blocchi o layout",
+    "other": "impossibile scrivere {n} dati applicativi di layer, blocchi o layout"
+  },
+  "{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD'de statik olur. Dinamik blokları korumak için çizimi AutoCAD'de DXF olarak kaydedip VoltCad'de o DXF ile çalışın.": {
+    "one": "Impossibile scrivere i parametri e le azioni di {n} blocco dinamico: il blocco mantiene lo stesso aspetto, ma in AutoCAD diventa statico. Per mantenere i blocchi dinamici, salvare il disegno come DXF in AutoCAD e lavorare su quel DXF in VoltCad.",
+    "many": "Impossibile scrivere i parametri e le azioni di {n} blocchi dinamici: i blocchi mantengono lo stesso aspetto, ma in AutoCAD diventano statici. Per mantenere i blocchi dinamici, salvare il disegno come DXF in AutoCAD e lavorare su quel DXF in VoltCad.",
+    "other": "Impossibile scrivere i parametri e le azioni di {n} blocchi dinamici: i blocchi mantengono lo stesso aspetto, ma in AutoCAD diventano statici. Per mantenere i blocchi dinamici, salvare il disegno come DXF in AutoCAD e lavorare su quel DXF in VoltCad."
+  },
+  "{n} katman, blok ya da pafta eklenti verisi DWG'den okunamadığı için yazılamaz.": {
+    "one": "Impossibile scrivere {n} dato applicativo di layer, blocco o layout perché non è stato possibile leggerlo dal DWG.",
+    "many": "Impossibile scrivere {n} dati applicativi di layer, blocchi o layout perché non è stato possibile leggerli dal DWG.",
+    "other": "Impossibile scrivere {n} dati applicativi di layer, blocchi o layout perché non è stato possibile leggerli dal DWG."
+  },
+  "renk {c}": "colore {c}",
+  "çizgi tipi {c}": "tipo di linea {c}",
+  "kalınlık {c}": "spessore di linea {c}",
+  "saydamlık %{c}": "trasparenza {c}%",
+  "Pencere {n}: donuk {list}; geçersiz kılınan {list2}": "Finestra {n}: congelati {list}; sostituiti {list2}",
+  "Pencerede dondur": "Congela nella finestra",
+  "Pencerede çöz": "Scongela nella finestra",
+  "Pencere görünürlüğünü sıfırla": "Reimposta visibilità della finestra",
+  "Pencere geçersiz kılmalarını kaldır": "Rimuovi sostituzioni della finestra",
+  "Pencere katman özelliği": "Proprietà layer della finestra",
+  "{n} pencere katmanı değişti": {
+    "one": "{n} layer della finestra modificato",
+    "many": "{n} layer della finestra modificati",
+    "other": "{n} layer della finestra modificati"
+  },
+  "Pencereye tıklayın": "Fare clic su una finestra",
+  "Renk (ACI 1–255 ya da #rrggbb; . = katmanın rengi)": "Colore (ACI 1–255 o #rrggbb; . = colore del layer)",
+  "Çizgi tipi adı (. = katmanınki)": "Nome del tipo di linea (. = quello del layer)",
+  "Kalınlık, mm (. = katmanınki)": "Spessore di linea, mm (. = quello del layer)",
+  "Saydamlık, % 0–90 (. = katmanınki)": "Trasparenza, % 0–90 (. = quella del layer)",
+  "Çizgi tipi çizimde yok: {c}": "Tipo di linea non presente nel disegno: {c}",
+  "Geçersiz kalınlık: {c}": "Spessore di linea non valido: {c}",
+  "Saydamlık 0–90 arasında olmalı": "La trasparenza deve essere compresa tra 0 e 90",
+  "Katman adları (virgülle, * ? kullanılabilir)": "Nomi dei layer (separati da virgole; * ? consentiti)",
+  "Bu paftada pencere yok.": "Questo layout non contiene finestre.",
+  "Bütün pencerelerde donuk eklenecek yeni katmanların adları": "Nomi dei nuovi layer congelati in tutte le finestre",
+  "Geçersiz katman adı: {c}": "Nome di layer non valido: {c}",
+  "Bu adlarda katman zaten var.": "Esistono già layer con questi nomi.",
+  "Pencerelerde donuk yeni katman": "Nuovo layer congelato nelle finestre",
+  "{n} katman eklendi; bütün pencerelerde donuk": {
+    "one": "{n} layer aggiunto; congelato in tutte le finestre",
+    "many": "{n} layer aggiunti; congelati in tutte le finestre",
+    "other": "{n} layer aggiunti; congelati in tutte le finestre"
+  },
+  "Varsayılanı değişecek katmanlar": "Layer di cui modificare il valore predefinito",
+  "Yeni pencerelerde": "Nelle nuove finestre",
+  "Yeni pencere varsayılanı": "Valore predefinito nuove finestre",
+  "{n} katmanın yeni pencere varsayılanı değişti": {
+    "one": "Valore predefinito per le nuove finestre modificato per {n} layer",
+    "many": "Valore predefinito per le nuove finestre modificato per {n} layer",
+    "other": "Valore predefinito per le nuove finestre modificato per {n} layer"
+  },
+  "Pencere katmanları paftada değişir: önce bir pafta sekmesine geçin.": "I layer delle finestre si modificano in un layout: passare prima a una scheda layout.",
+  "Pencere katmanları — VPLAYER": "Layer delle finestre — VPLAYER",
+  "{layout} — pencere {n}": "{layout} — finestra {n}",
+  "Bu pencerede dondur": "Congela in questa finestra",
+  "Pencere rengi": "Colore nella finestra",
+  "Pencere çizgi tipi": "Tipo di linea nella finestra",
+  "Pencere kalınlığı (mm)": "Spessore di linea nella finestra (mm)",
+  "Pencere saydamlığı (%)": "Trasparenza nella finestra (%)",
+  "Yeni pencerelerde dondur": "Congela nelle nuove finestre",
+  "Kalınlık (mm)": "Spessore di linea (mm)",
+  "Saydamlık %": "Trasparenza %",
+  "Yeni pencerede donuk": "Congelato nelle nuove finestre",
+  "{n} katman daha var; aramayla daraltın": {
+    "one": "Ancora {n} layer; restringere l'elenco con la ricerca",
+    "many": "Altri {n} layer; restringere l'elenco con la ricerca",
+    "other": "Altri {n} layer; restringere l'elenco con la ricerca"
+  },
+  "Pencere katmanları": "Layer delle finestre",
+  "Evet ({name})": "Sì ({name})"
+}

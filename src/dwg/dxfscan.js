@@ -34,13 +34,20 @@ export class Rec {
   }
   /** XDATA ve uzantı sözlüğü ({ACAD_XDICTIONARY …}) dışındaki çiftler */
   get body() {
-    const out = []; let depth = 0;
+    const out = []; let depth = 0, x = false;
     for (const p of this.pairs) {
       if (p[0] >= 1000) break;
-      if (p[0] === 102) { depth += p[1].startsWith('{') ? 1 : -1; continue; }
+      if (p[0] === 100 && p[1] === 'AcDbXrecord') x = true; // u2-10a: XRECORD verisindeki 102 grupları (ör. ADSK_LYR_*_OVERRIDE) veridir
+      if (p[0] === 102 && !x) { depth += p[1].startsWith('{') ? 1 : -1; continue; }
       if (depth > 0) continue;
       out.push(p);
     }
+    return out;
+  }
+  /** {ACAD_REACTORS 330 …} içindeki tutamaçlar (Ü2.4) */
+  get reactors() {
+    const out = []; let on = false;
+    for (const [c, v] of this.pairs) { if (c === 102) on = v === '{ACAD_REACTORS'; else if (on && c === 330) out.push(v); }
     return out;
   }
   /** {ACAD_XDICTIONARY 360 …} içindeki sözlük tutamacı */

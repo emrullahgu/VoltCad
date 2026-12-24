@@ -1,0 +1,18 @@
+{
+  "İnceleme modu: çizim salt okunur, değişiklik uygulanmadı (çıkmak için INCELE)": "وضع المراجعة: الرسم للقراءة فقط، ولم يُطبَّق التغيير (للخروج استخدم INCELE)",
+  "İnceleme modu: geri al / yinele kullanılamaz": "وضع المراجعة: التراجع / الإعادة غير متاحين",
+  "İnceleme modu (salt okunur): 0 kapalı, 1 açık": "وضع المراجعة (للقراءة فقط): 0 مُعطَّل، 1 مُفعَّل",
+  "İnceleme modu kendiliğinden: 0 hiçbir zaman, 1 telefonda dosya açılınca, 2 her açılan dosyada": "بدء وضع المراجعة تلقائياً: 0 أبداً، 1 عند فتح ملف على الهاتف، 2 لكل ملف يُفتح",
+  "İnceleme modu kendiliğinden açıldı (salt okunur). Düzenlemek için: Çık": "بدأ وضع المراجعة تلقائياً (للقراءة فقط). للتحرير: خروج",
+  "İnceleme modu açık: çizim salt okunur": "وضع المراجعة مُفعَّل: الرسم للقراءة فقط",
+  "İnceleme modu kapandı: düzenleme açık": "وضع المراجعة مُعطَّل: التحرير مُتاح",
+  "İnceleme modu araçları": "أدوات وضع المراجعة",
+  "İnceleme (salt okunur)": "مراجعة (للقراءة فقط)",
+  "Katman görünürlüğü (moddan çıkınca eski hâline döner)": "رؤية الطبقات (تُستعاد عند الخروج من الوضع)",
+  "Ölç": "قياس",
+  "İnceleme modundan çık (düzenlemeye geç)": "الخروج من وضع المراجعة (الانتقال إلى التحرير)",
+  "3B": "ثلاثي الأبعاد",
+  "3B görünüm: döndür, hazır görünümler": "العرض ثلاثي الأبعاد: مدار، عروض جاهزة",
+  "İnceleme modunda katmanlar yalnız gösterilip gizlenir; ayarlar için moddan çıkın (INCELE)": "في وضع المراجعة يمكن فقط إظهار الطبقات أو إخفاؤها؛ اخرج من الوضع لتغيير إعداداتها (INCELE)",
+  "İnceleme modunda kaydetme ve yazdırma kapalı: önce moddan çıkın (INCELE)": "الحفظ والطباعة مُعطَّلان في وضع المراجعة: اخرج من الوضع أولاً (INCELE)"
+}

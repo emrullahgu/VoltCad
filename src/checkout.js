@@ -11,10 +11,13 @@ export const LOCKABLE = /\.(dwg|dxf|vcad)$/i;
 
 /**
  * Açık belgenin diskteki yolu: kaydedilmişse kaydedilen yol (Farklı kaydet AutoCAD'deki gibi belgeyi o dosyaya taşır),
- * yoksa açılan yol. Yalnız DWG/DXF/VCAD; yeni (kaydedilmemiş) çizimde null.
+ * yoksa açılan yol. DXF kaydından sonra çizim yine DWG olarak yerinde kaydedildiyse (Ü2.6, app.dwgSaved: src/ext/dwginplace.js)
+ * belge DWG dosyasındadır; kilit ve izleme oraya döner. Yalnız DWG/DXF/VCAD; yeni (kaydedilmemiş) çizimde null.
  */
 export function docPathOf(app) {
-  const p = (app && (app.savePath || app.filePath)) || null;
+  const d = app?.dwgSaved;
+  const inDwg = !!d && !!app.filePath && d.savePath === (app.savePath || null) && samePath(d.path, app.filePath);
+  const p = (app && ((!inDwg && app.savePath) || app.filePath)) || null;
   return typeof p === 'string' && LOCKABLE.test(p) ? p : null;
 }
 
@@ -82,9 +85,19 @@ export function lockPrompt(res, name) {
         : [{ key: 'readonly', label: t('Salt okunur aç') }, { key: 'takeover', label: t('Kilidi devral'), primary: true }],
     };
   }
+  if (res.reason === 'autocad') { // Ü2.8: AutoCAD'in tuttuğu çizim devralınamaz (AutoCAD de sunmaz); yalnız salt okunur
+    return {
+      title: t('Dosya kullanımda'),
+      text: [t('{name} şu anda düzenleniyor: {desc}.', { name, desc: res.desc || t('bilinmiyor') }),
+        t('Dosyayı AutoCAD açık tutuyor (yanındaki .dwl kilidi). AutoCAD kapatılınca kilit kalkar.'),
+        t('Salt okunur açarsanız çizimi inceleyip değiştirebilirsiniz; ancak bu dosyanın üzerine kaydedilmez, farklı bir ad istenir.')],
+      choices: [{ key: 'readonly', label: t('Salt okunur aç'), primary: true }],
+    };
+  }
   return {
     title: t('Dosya kullanımda'),
-    text: [t('{name} şu anda düzenleniyor: {desc}.', { name, desc: res.desc || t('bilinmiyor') }), t('Salt okunur açarsanız çizimi inceleyip değiştirebilirsiniz; ancak bu dosyanın üzerine kaydedilmez, farklı bir ad istenir.'), t('Kilidi devralmak, öbür kullanıcının kaydedeceği değişikliklerle çakışmaya yol açabilir — önce kendisine sorun.')],
+    text: [t('{name} şu anda düzenleniyor: {desc}.', { name, desc: res.desc || t('bilinmiyor') }),
+      t('Salt okunur açarsanız çizimi inceleyip değiştirebilirsiniz; ancak bu dosyanın üzerine kaydedilmez, farklı bir ad istenir.'), t('Kilidi devralmak, öbür kullanıcının kaydedeceği değişikliklerle çakışmaya yol açabilir — önce kendisine sorun.')],
     choices: [{ key: 'takeover', label: t('Kilidi devral') }, { key: 'readonly', label: t('Salt okunur aç'), primary: true }],
   };
 }

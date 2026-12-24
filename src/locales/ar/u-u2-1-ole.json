@@ -1,0 +1,76 @@
+{
+  "MLEADER DXF yazımı: 1 yerel MULTILEADER (varsayılan, AutoCAD gibi), 0 LEADER + MTEXT / INSERT (eski programlarla uyumlu)": "كتابة MLEADER في DXF: 1 كائن MULTILEADER أصلي (افتراضي، كما في AutoCAD)، 0 LEADER + MTEXT / INSERT (متوافق مع البرامج القديمة)",
+  "DXF kaydında varsayılan olarak yerel MULTILEADER ve MLEADERSTYLE nesneleri yazılır; MLEADERDXF = 0 ile LEADER + MTEXT / INSERT yazılır.": "افتراضياً، يكتب الحفظ بتنسيق DXF كائنات MULTILEADER وMLEADERSTYLE الأصلية؛ ومع MLEADERDXF = 0 تُكتب LEADER + MTEXT / INSERT.",
+  "Açılışta görüntülenemeyen nesneler (proxy, OLE, ACIS…) için bilgi göster: 1 göster (AutoCAD varsayılanı), 0 gösterme": "إظهار معلومات عن الكائنات التي يتعذّر عرضها (proxy، OLE، ACIS…) عند الفتح: 1 إظهار (افتراضي AutoCAD)، 0 عدم الإظهار",
+  "PROXYNOTICE 0 ya da 1 olmalı": "يجب أن تكون PROXYNOTICE مساوية لـ 0 أو 1",
+  "yer tutucu": "عنصر نائب",
+  "gösterilemiyor": "غير معروض",
+  "yalnız çerçeve": "إطار فقط",
+  "hücrelerden çizildi": "مرسوم من الخلايا",
+  "{n} nesne tam görüntülenemiyor: {list}. Ayrıntı ve kayıtta korunma durumu: DOSYARAPORU": {
+    "zero": "يتعذّر عرض {n} كائن بالكامل: {list}. التفاصيل ومدى الاحتفاظ بها عند الحفظ: DOSYARAPORU",
+    "one": "يتعذّر عرض كائن واحد ({n}) بالكامل: {list}. التفاصيل ومدى الاحتفاظ به عند الحفظ: DOSYARAPORU",
+    "two": "يتعذّر عرض كائنين ({n}) بالكامل: {list}. التفاصيل ومدى الاحتفاظ بهما عند الحفظ: DOSYARAPORU",
+    "few": "يتعذّر عرض {n} كائنات بالكامل: {list}. التفاصيل ومدى الاحتفاظ بها عند الحفظ: DOSYARAPORU",
+    "many": "يتعذّر عرض {n} كائناً بالكامل: {list}. التفاصيل ومدى الاحتفاظ بها عند الحفظ: DOSYARAPORU",
+    "other": "يتعذّر عرض {n} كائن بالكامل: {list}. التفاصيل ومدى الاحتفاظ بها عند الحفظ: DOSYARAPORU"
+  },
+  "kaybolan: {list}": "المفقودة: {list}",
+  "dönüştürülen: {list}": "المحوّلة: {list}",
+  "{n} uzantı sözlüğü atıldı (nesne değişti)": {
+    "zero": "تم إسقاط {n} قاموس امتداد (تغيّرت الكائنات)",
+    "one": "تم إسقاط قاموس امتداد واحد ({n}) (تغيّر الكائن)",
+    "two": "تم إسقاط قاموسَي امتداد ({n}) (تغيّر الكائنان)",
+    "few": "تم إسقاط {n} قواميس امتداد (تغيّرت الكائنات)",
+    "many": "تم إسقاط {n} قاموس امتداد (تغيّرت الكائنات)",
+    "other": "تم إسقاط {n} قاموس امتداد (تغيّرت الكائنات)"
+  },
+  "{n} nesnenin XDATA'sı yazılmadı (DXFPASS = 0)": {
+    "zero": "لم تُكتب بيانات XDATA لـ {n} كائن (DXFPASS = 0)",
+    "one": "لم تُكتب بيانات XDATA لكائن واحد ({n}) (DXFPASS = 0)",
+    "two": "لم تُكتب بيانات XDATA لكائنين ({n}) (DXFPASS = 0)",
+    "few": "لم تُكتب بيانات XDATA لـ {n} كائنات (DXFPASS = 0)",
+    "many": "لم تُكتب بيانات XDATA لـ {n} كائناً (DXFPASS = 0)",
+    "other": "لم تُكتب بيانات XDATA لـ {n} كائن (DXFPASS = 0)"
+  },
+  "DXF kayıp raporu — {parts}. Ayrıntı: DOSYARAPORU": "تقرير فقد DXF — {parts}. التفاصيل: DOSYARAPORU",
+  "Dosya uyumluluk raporu": "تقرير توافق الملف",
+  "Görüntüleme": "العرض",
+  "Tüm nesneler görüntülenebiliyor.": "يمكن عرض جميع الكائنات.",
+  "DXF 2004 kaydı": "الحفظ بتنسيق DXF 2004",
+  "Korunur": "يُحتفظ به",
+  "Dönüştürülür": "يُحوَّل",
+  "Kaybolur": "يُفقد",
+  "Özel nesne yok: tüm nesneler aynı türle yazılır.": "لا توجد كائنات خاصة: تُكتب جميع الكائنات بالنوع نفسه.",
+  "{n} kök sözlük girdisi (başka uygulama verisi, DATALINK, alt kayıt tanımları) korunur.": {
+    "zero": "يُحتفظ بـ {n} إدخال في قاموس الكائنات المسمّاة (بيانات تطبيقات أخرى، DATALINK، تعريفات المراجع السفلية).",
+    "one": "يُحتفظ بإدخال واحد ({n}) في قاموس الكائنات المسمّاة (بيانات تطبيقات أخرى، DATALINK، تعريفات المراجع السفلية).",
+    "two": "يُحتفظ بإدخالين ({n}) في قاموس الكائنات المسمّاة (بيانات تطبيقات أخرى، DATALINK، تعريفات المراجع السفلية).",
+    "few": "يُحتفظ بـ {n} إدخالات في قاموس الكائنات المسمّاة (بيانات تطبيقات أخرى، DATALINK، تعريفات المراجع السفلية).",
+    "many": "يُحتفظ بـ {n} إدخالاً في قاموس الكائنات المسمّاة (بيانات تطبيقات أخرى، DATALINK، تعريفات المراجع السفلية).",
+    "other": "يُحتفظ بـ {n} إدخال في قاموس الكائنات المسمّاة (بيانات تطبيقات أخرى، DATALINK، تعريفات المراجع السفلية)."
+  },
+  "{n} nesnenin uzantı sözlüğü atılır (nesne değişti).": {
+    "zero": "يُسقط قاموس الامتداد لـ {n} كائن (تغيّرت الكائنات).",
+    "one": "يُسقط قاموس الامتداد لكائن واحد ({n}) (تغيّر الكائن).",
+    "two": "يُسقط قاموس الامتداد لكائنين ({n}) (تغيّر الكائنان).",
+    "few": "يُسقط قاموس الامتداد لـ {n} كائنات (تغيّرت الكائنات).",
+    "many": "يُسقط قاموس الامتداد لـ {n} كائناً (تغيّرت الكائنات).",
+    "other": "يُسقط قاموس الامتداد لـ {n} كائن (تغيّرت الكائنات)."
+  },
+  "{n} nesnenin XDATA'sı yazılmaz (DXFPASS = 0).": {
+    "zero": "لا تُكتب بيانات XDATA لـ {n} كائن (DXFPASS = 0).",
+    "one": "لا تُكتب بيانات XDATA لكائن واحد ({n}) (DXFPASS = 0).",
+    "two": "لا تُكتب بيانات XDATA لكائنين ({n}) (DXFPASS = 0).",
+    "few": "لا تُكتب بيانات XDATA لـ {n} كائنات (DXFPASS = 0).",
+    "many": "لا تُكتب بيانات XDATA لـ {n} كائناً (DXFPASS = 0).",
+    "other": "لا تُكتب بيانات XDATA لـ {n} كائن (DXFPASS = 0)."
+  },
+  "OLE nesneleri (gömülü Excel/Word) içerikleri çizilemediği için çerçeve ve etiketle gösterilir; veri DXF kaydında aynen korunur. DWG (R2000) kaydında OLE, proxy ve ACIS nesneleri korunmayabilir — AutoCAD'e DXF ile dönmek daha güvenlidir.": "تُعرض كائنات OLE (Excel/Word المضمّنة) كإطار مع تسمية لأنه يتعذّر رسم محتواها؛ ويُحتفظ بالبيانات كما هي عند الحفظ بتنسيق DXF. قد لا يحتفظ الحفظ بتنسيق DWG (R2000) بكائنات OLE وproxy وACIS — العودة إلى AutoCAD عبر DXF أكثر أماناً.",
+  "Dosya uyumluluk raporu (OLE, proxy, kayıp)": "تقرير توافق الملف (OLE، proxy، المفقودات)",
+  "OLE nesnesi: Excel tablosu": "كائن OLE: ورقة عمل Excel",
+  "OLE nesnesi: Word belgesi": "كائن OLE: مستند Word",
+  "OLE nesnesi: resim": "كائن OLE: صورة",
+  "OLE nesnesi: {client}": "كائن OLE: {client}",
+  "OLE nesnesi": "كائن OLE"
+}

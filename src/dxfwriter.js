@@ -1,8 +1,10 @@
 // AutoCAD R12 (AC1009) ASCII DXF yazıcı — tüm AutoCAD / BricsCAD / ZWCAD / DraftSight sürümleri açar.
 // Doğal yazılan: LINE, CIRCLE, ARC, POLYLINE (bulge), TEXT, POINT, SOLID, 3DFACE, INSERT(+ATTRIB), ATTDEF
 // Patlatılarak (çizgi + yazı) yazılan: MTEXT, ELLIPSE, SPLINE, HATCH sınırı, DIMENSION, LEADER, MLEADER, TABLE
+import { polyWidths } from './dxf/polywidth.js';
 import { nearestAci } from './colors.js';
-import { tess, I } from './geometry.js';
+import { layerAci } from './dxf/tableprops.js';
+import { tess, I, fullTessPass } from './geometry.js';
 import { hatchSegments } from './pdf.js';
 import { staticBlockFor } from './symbols.js';
 
@@ -47,11 +49,13 @@ function writePolyline(w, e, verts, closed, flag3d = false) {
   if (!flag3d) thick(w, e);
   w.i(66, 1); w.g(10, 0); w.g(20, 0); w.g(30, e.elevation || 0);
   w.i(70, (closed ? 1 : 0) | (flag3d ? 8 : 0));
-  if (e.constantWidth) { w.g(40, e.constantWidth); w.g(41, e.constantWidth); }
+  const W = flag3d ? {} : polyWidths(e, verts);
+  if (W.constant) { w.g(40, W.constant); w.g(41, W.constant); }
   extr(w, e);
-  for (const v of verts) {
+  for (const [i, v] of verts.entries()) {
     common(w, 'VERTEX', e);
     w.g(10, v.x); w.g(20, v.y); w.g(30, flag3d ? v.z || 0 : 0);
+    if (W.per) { w.g(40, W.per[i][0]); w.g(41, W.per[i][1]); }
     if (v.bulge) w.g(42, v.bulge);
     if (flag3d) w.i(70, 32);
   }
@@ -76,8 +80,9 @@ function writeText(w, e, t, layer) {
 /** İlkel öğelerden (tesselasyon) yazım — karmaşık varlıklar için */
 function writeExploded(w, e, blocks) {
   const prims = [];
-  tess(e, { m: I, layer: null, color: null, blocks, depth: 0 }, prims);
+  tess(e, { m: I, layer: null, color: null, blocks, depth: 0, pass: fullTessPass() }, prims); // Ü7: kayıtta açılım kesilmez
   for (const p of prims) {
+    if (p.ph) continue; // u2-1-ole-fix: OLE yer tutucusu (çerçeve/etiket) gerçek geometri değil — dosyaya yazılmaz
     const pe = { layer: p.layer, colorIndex: p.color ? undefined : 256, _hex: p.color };
     if (p.t === 'pl') {
       if (p.point) { common(w, 'POINT', pe); w.g(10, p.pts[0]); w.g(20, p.pts[1]); w.g(30, 0); continue; }
@@ -115,6 +120,7 @@ function writeExploded(w, e, blocks) {
 
 function writeEntity(w, e, blocks) {
   if (e._src) return; // altlık resim DXF'e gömülemez (.vcad ile saklanır)
+  if (e.type === 'OLE2FRAME' || e.type === 'OLEFRAME') return; // u2-1-ole-fix: R12'de OLE yok; taşınmış (_xf) OLE de patlatılmaz
   if (e._xf) return writeExploded(w, e, blocks);
   switch (e.type) {
     case 'LINE':
@@ -250,7 +256,7 @@ export function writeDxf(doc) {
   w.g(0, 'ENDTAB');
   w.g(0, 'TABLE'); w.g(2, 'LAYER'); w.i(70, doc.layers.size);
   for (const L of doc.layers.values()) {
-    const aci = nearestAci(L.color === '#000000' ? '#ffffff' : L.color);
+    const aci = layerAci(L); // ikiz ACI indeksi (10, 50 …) korunur
     w.g(0, 'LAYER'); w.s(2, L.name); w.i(70, (L.frozen ? 1 : 0) | (L.locked ? 4 : 0));
     w.i(62, L.off ? -aci : aci); w.g(6, 'CONTINUOUS');
   }

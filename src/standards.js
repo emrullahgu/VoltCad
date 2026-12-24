@@ -20,7 +20,7 @@
 //     "options": { "check": { "layers": true, "linetypes": true, "textStyles": true, "dimStyles": true } } }
 import { ACI, rgbIntToHex } from './colors.js';
 import { LW_TABLE, lwValue } from './geometry.js';
-import { parseStyles, ltypeDef } from './textltype.js';
+import { parseStyles, ltypeDef, withFont } from './textltype.js';
 import { wcmatch } from './lisp.js';
 import { DEFAULT_LTYPES } from './document.js';
 import { SYMBOL_LAYERS } from './symbols.js';
@@ -596,8 +596,8 @@ function layerPropsFrom(def, L) {
   return L;
 }
 function styleFrom(def, s = null) {
-  const o = s ? { ...s } : { name: def.name, font: 'txt', bigFont: '', widthFactor: 1, obliqueAngle: 0, fixedHeight: 0, lastHeight: 2.5, generation: 0, shape: false, vertical: false };
-  if (def.font != null) o.font = def.font;
+  let o = s ? { ...s } : { name: def.name, font: 'txt', bigFont: '', widthFactor: 1, obliqueAngle: 0, fixedHeight: 0, lastHeight: 2.5, generation: 0, shape: false, vertical: false };
+  if (def.font != null) o = withFont(o, def.font); // eski TrueType aile adı (XDATA) yeni dosyaya taşınmaz
   if (def.bigFont != null) o.bigFont = def.bigFont;
   if (def.widthFactor != null) o.widthFactor = def.widthFactor;
   if (def.obliqueAngle != null) o.obliqueAngle = def.obliqueAngle * D2R;

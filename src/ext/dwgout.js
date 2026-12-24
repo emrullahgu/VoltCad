@@ -2,9 +2,11 @@
 // Akış: DXF 2004 (writeDxf2004, değişmeden) → işçi (src/dwgwriter.worker.js) → DWG + öz denetim raporu → kullanıcı onayıyla kayıt.
 // "Deneysel" uyarısı her seferinde gösterilir; varsayılan kayıt biçimi DXF 2004 kalır (Ctrl+S davranışı değişmez).
 // Saf mantık: src/dwg/*.js (tests/dwgwrite*.test.js). Ayrıntı: docs/features/dwgwrite.md
-import { registerCommand, registerAction, registerExportItem, registerSysvar, getSysvar, extData, getHost } from '../ext-api.js';
+import { registerCommand, registerAction, registerExportItem, registerSysvar, getSysvar, extData, getHost, holdTabs } from '../ext-api.js';
+import { abortable } from '../ui/dialogs.js';
 import { writeDxf2004 } from '../dxf2004.js';
 import { checkText } from '../dwg/selfcheck.js';
+import { DWG_DXF_OPTS } from '../dwg/pipeline.js';
 import { trDwgMsg } from '../dwg/r2000.js';
 import { t } from '../i18n.js';
 
@@ -53,11 +55,14 @@ function reportView(h, res) {
     list(t('Hatalar'), c.errors, '#c03030'), list(t('Uyarılar'), [...c.warnings, ...(res.notes || [])], '#a06800'), list(t('Dönüşüm notları'), res.report?.notes || [], 'inherit'));
 }
 
-export async function runDwgOut() {
+/** Kopya yazar; sürerken sekme değişmez (Ü5.9: ad ve içerik aynı çizimin) */
+export const runDwgOut = () => holdTabs(dwgOut(), { hard: true });
+async function dwgOut() {
   const H = getHost(); if (!H) return;
   const { h } = H;
   if (!H.doc?.items?.size) { H.toast(t('Kaydedilecek çizim yok'), true); return; }
-  const go = await H.openDlg((f, resolve, close) => {
+  const openDlg = abortable(H.openDlg); // yerini başka pencereye bırakan soru sekmeleri kilitlemesin
+  const go = await openDlg((f, resolve, close) => {
     f.append(h('h2', {}, t('DWG olarak kaydet (deneysel, R2000)')), noticeBox(h),
       h('p', { class: 'muted' }, t('Çizim önce DXF 2004 olarak üretilir, ardından R2000 DWG\'ye çevrilip doğrulanır. Sonuç raporunu gördükten sonra kaydetmeye karar verebilirsiniz.')),
       h('div', { class: 'actions' },
@@ -68,12 +73,12 @@ export async function runDwgOut() {
   let res;
   try {
     H.toast(t('DWG (R2000) yazılıyor ve denetleniyor…'));
-    const dxf = writeDxf2004(H.doc);
+    const dxf = writeDxf2004(H.doc, DWG_DXF_OPTS);
     res = (await call({ dxf, backend: backendOf() })).res;
   } catch (err) { console.error(err); H.toast(t('DWG yazılamadı: {msg}', { msg: err.message }), true); return; }
   const st = extData(KEY, {});
   st.last = { date: new Date().toISOString(), writer: res.writer, writerVersion: res.writerVersion || '', version: res.version, ok: res.check.ok, bytes: res.bytes.length, errors: res.check.errors.slice(0, 5), warnings: res.check.warnings.slice(0, 5) };
-  const save = await H.openDlg((f, resolve, close) => {
+  const save = await openDlg((f, resolve, close) => {
     f.append(h('h2', {}, t('DWG öz denetim raporu')), noticeBox(h), reportView(h, res),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { try { navigator.clipboard?.writeText(checkText(res)); H.toast(t('Rapor panoya kopyalandı')); } catch { /* yok say */ } } }, t('Raporu kopyala')),

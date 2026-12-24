@@ -1,8 +1,13 @@
 node_modules/
 dist/
 dist-electron/
+dist-viewer/
 release/
 *.log
 .claude/worktrees/
 # OCCT WASM (Dalga 4 K-B2): ilk kullanımda indirilir, depoya ve kuruluma girmez
 public/wasm/occt/**/*.wasm
+# DWG yerinde düzenleme PoC aracının çıktıları (tools/dwg-inplace-poc.mjs)
+tools/.work/
+# Ü2.11 gidiş-dönüş: sahibin AutoCAD dosyaları (gizli/telifli olabilir, depoya girmez)
+tests/roundtrip/local/

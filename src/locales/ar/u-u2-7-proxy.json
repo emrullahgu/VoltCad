@@ -1,0 +1,39 @@
+{
+  "bilinmeyen uygulama": "تطبيق غير معروف",
+  "PROXYSHOW 0, 1 ya da 2 olmalı": "يجب أن تكون PROXYSHOW مساوية لـ 0 أو 1 أو 2",
+  "Proxy (başka uygulama) nesnelerinin gösterimi: 0 gösterme, 1 kayıtlı grafik, 2 yalnız sınır kutusu": "عرض كائنات proxy (من تطبيقات أخرى): 0 عدم الإظهار، 1 الرسوم المخزَّنة، 2 المربع المحيط فقط",
+  "DWG içindeki {n} özel (proxy) varlık bu sürümde okunamadı: gösterilmiyor ve DXF kaydına geçmez": {
+    "zero": "تعذّرت قراءة {n} كيان مخصص (proxy) من DWG في هذا الإصدار: لا تُعرض ولن تُكتب في DXF عند الحفظ",
+    "one": "تعذّرت قراءة كيان مخصص (proxy) واحد ({n}) من DWG في هذا الإصدار: لا يُعرض ولن يُكتب في DXF عند الحفظ",
+    "two": "تعذّرت قراءة كيانين مخصصين (proxy) ({n}) من DWG في هذا الإصدار: لا يُعرضان ولن يُكتبا في DXF عند الحفظ",
+    "few": "تعذّرت قراءة {n} كيانات مخصصة (proxy) من DWG في هذا الإصدار: لا تُعرض ولن تُكتب في DXF عند الحفظ",
+    "many": "تعذّرت قراءة {n} كيانًا مخصصًا (proxy) من DWG في هذا الإصدار: لا تُعرض ولن تُكتب في DXF عند الحفظ",
+    "other": "تعذّرت قراءة {n} كيان مخصص (proxy) من DWG في هذا الإصدار: لا تُعرض ولن تُكتب في DXF عند الحفظ"
+  },
+  "Çizimde başka uygulamalara ait {n} özel (proxy) nesne var: {apps}. Gösterim: PROXYSHOW, ayrıntı: PROXYBILGI": {
+    "zero": "يحتوي الرسم على {n} كائن مخصص (proxy) من تطبيقات أخرى: {apps}. العرض: PROXYSHOW، التفاصيل: PROXYINFO",
+    "one": "يحتوي الرسم على كائن مخصص (proxy) واحد ({n}) من تطبيق آخر: {apps}. العرض: PROXYSHOW، التفاصيل: PROXYINFO",
+    "two": "يحتوي الرسم على كائنين مخصصين (proxy) ({n}) من تطبيقات أخرى: {apps}. العرض: PROXYSHOW، التفاصيل: PROXYINFO",
+    "few": "يحتوي الرسم على {n} كائنات مخصصة (proxy) من تطبيقات أخرى: {apps}. العرض: PROXYSHOW، التفاصيل: PROXYINFO",
+    "many": "يحتوي الرسم على {n} كائنًا مخصصًا (proxy) من تطبيقات أخرى: {apps}. العرض: PROXYSHOW، التفاصيل: PROXYINFO",
+    "other": "يحتوي الرسم على {n} كائن مخصص (proxy) من تطبيقات أخرى: {apps}. العرض: PROXYSHOW، التفاصيل: PROXYINFO"
+  },
+  "silinemez": "لا يمكن محوه",
+  "taşınamaz / döndürülemez / ölçeklenemez": "لا يمكن نقله / تدويره / تحجيمه",
+  "kopyalanamaz": "لا يمكن نسخه",
+  "rengi değiştirilemez": "لا يمكن تغيير لونه",
+  "katmanı değiştirilemez": "لا يمكن تغيير طبقته",
+  "çizgi tipi değiştirilemez": "لا يمكن تغيير نوع خطه",
+  "çizgi tipi ölçeği değiştirilemez": "لا يمكن تغيير مقياس نوع خطه",
+  "çizgi kalınlığı değiştirilemez": "لا يمكن تغيير سُمك خطه",
+  "görünürlüğü değiştirilemez": "لا يمكن تغيير ظهوره",
+  "Proxy nesnesi, oluşturan uygulamanın izin bayrakları nedeniyle {list} — işlem bu nesnelere uygulanmadı": "كائن proxy: {list} بسبب علامات الأذونات التي عيّنها التطبيق المُنشئ — لم تُطبَّق العملية على هذه الكائنات",
+  "Proxy nesnesi patlatılamaz: oluşturan uygulama silinmesine izin vermiyor": "لا يمكن تفكيك كائن proxy: التطبيق المُنشئ لا يسمح بمحوه",
+  "Çizimde başka uygulamalara ait özel (proxy) nesne yok": "لا توجد في الرسم كائنات مخصصة (proxy) من تطبيقات أخرى",
+  "taşı/döndür/ölçekle": "نقل/تدوير/تحجيم",
+  "kopyala": "نسخ",
+  "renk": "اللون",
+  "sınıf kaydı yok": "لا يوجد سجل للصنف",
+  "{cls} ({app}): {n} nesne, {g} tanesi grafikli; izinler: {perm}": "{cls} ({app}): عدد الكائنات {n}، منها {g} برسوم مخزَّنة؛ الأذونات: {perm}",
+  "Seçili nesne: {cls} — {cpp}, {app}": "الكائن المحدَّد: {cls} — {cpp}، {app}"
+}

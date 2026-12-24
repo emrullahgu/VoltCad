@@ -1080,7 +1080,7 @@
   "Korumayı hızlandırın ya da beyanı uygun pano seçin": "加快保护动作或选择额定值合适的配电柜",
   "IEC TR 61641 iç ark beyanı yok": "无 IEC TR 61641 内部电弧额定值",
   "Pano üreticisinin beyanını ARKPARLAMA → bara ayarına ya da katalog kaydına (internalArc) girin": "在 ARKPARLAMA → 母线设置或产品目录记录（internalArc）中输入配电柜制造商的额定值",
-  "Ark parlaması": "电弧闪络",
+  "Ark parlaması": "电弧闪光",
   "ARKPARLAMA çalışması: IEEE 1584-2018 model aralığı, ark süresi, kullanıcı enerji eşiği, DGUV-I 203-077, IEC TR 61641 iç ark beyanı": "ARKPARLAMA 研究：IEEE 1584-2018 模型范围、电弧持续时间、用户能量阈值、DGUV-I 203-077、IEC TR 61641 内部电弧额定值",
   "IEEE 1584-2018 çalışması (aralık, ark süresi, kısa devre)": "IEEE 1584-2018 研究（范围、电弧持续时间、短路）",
   "IEC TR 61641 iç ark beyanı denetimi": "IEC TR 61641 内部电弧额定值检查",

@@ -1,0 +1,18 @@
+{
+  "İnceleme modu: çizim salt okunur, değişiklik uygulanmadı (çıkmak için INCELE)": "Modalità revisione: il disegno è di sola lettura, la modifica non è stata applicata (INCELE per uscire)",
+  "İnceleme modu: geri al / yinele kullanılamaz": "Modalità revisione: Annulla / Ripristina non sono disponibili",
+  "İnceleme modu (salt okunur): 0 kapalı, 1 açık": "Modalità revisione (sola lettura): 0 disattivata, 1 attivata",
+  "İnceleme modu kendiliğinden: 0 hiçbir zaman, 1 telefonda dosya açılınca, 2 her açılan dosyada": "Avvio automatico della modalità revisione: 0 mai, 1 all'apertura di un file su telefono, 2 per ogni file aperto",
+  "İnceleme modu kendiliğinden açıldı (salt okunur). Düzenlemek için: Çık": "Modalità revisione avviata automaticamente (sola lettura). Per modificare: Esci",
+  "İnceleme modu açık: çizim salt okunur": "Modalità revisione attivata: il disegno è di sola lettura",
+  "İnceleme modu kapandı: düzenleme açık": "Modalità revisione disattivata: modifica abilitata",
+  "İnceleme modu araçları": "Strumenti della modalità revisione",
+  "İnceleme (salt okunur)": "Revisione (sola lettura)",
+  "Katman görünürlüğü (moddan çıkınca eski hâline döner)": "Visibilità dei layer (ripristinata all'uscita dalla modalità)",
+  "Ölç": "Misura",
+  "İnceleme modundan çık (düzenlemeye geç)": "Esci dalla modalità revisione (passa alla modifica)",
+  "3B": "3D",
+  "3B görünüm: döndür, hazır görünümler": "Vista 3D: orbita, viste predefinite",
+  "İnceleme modunda katmanlar yalnız gösterilip gizlenir; ayarlar için moddan çıkın (INCELE)": "In modalità revisione i layer possono solo essere mostrati o nascosti; per modificarne le impostazioni uscire dalla modalità (INCELE)",
+  "İnceleme modunda kaydetme ve yazdırma kapalı: önce moddan çıkın (INCELE)": "In modalità revisione salvataggio e stampa sono disattivati: uscire prima dalla modalità (INCELE)"
+}

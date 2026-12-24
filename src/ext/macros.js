@@ -11,7 +11,7 @@
 // yazılmaz (DXF yalnız çizimi taşır; makrolar .vmac dosyası olarak dışa aktarılır).
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerNativeHook, registerLoadHook, registerXdataField,
-  registerFileImporter, getHost,
+  registerFileImporter, getHost, registerDocState,
 } from '../ext-api.js';
 import {
   captureMacro, parseVmac, serializeVmac, normalizeMacro, normalizeStore, loadLibrary, searchLibrary, planPlacement, addBlocks,
@@ -32,6 +32,7 @@ const USER_KEY = 'voltcad.vmac.user';
 
 /** Oturum durumu (testler de okur) */
 export const S = { generic: null, genericErrors: [], pending: null, panelEl: null, lastPlace: null, q: '' };
+registerDocState({ key: 'macros', save: () => S.lastPlace, restore: (doc, st) => { S.lastPlace = st || null; S.pending = null; } }); // Ü5.9
 
 /** Jenerik kütüphane (bir kez ayrıştırılır). raw: testte dosya içerikleri verilebilir */
 export function genericLibrary(raw = null) {
@@ -96,7 +97,7 @@ registerTool('vmacplace', (ed) => placeTool(ed));
 registerMenuItem({ label: t('Şema makrosu kaydet (.vmac) — SEMAMAKROKAYDET'), kbd: 'SEMAMAKROKAYDET', run: () => getHost().editor.run('VMACSAVE') });
 registerMenuItem({ label: t('Şema makrosu yerleştir — MAKROYERLES'), kbd: 'MAKROYERLES', run: () => getHost().editor.run('VMACINSERT') });
 registerMenuItem({ label: t('Şema makro kütüphanesi — MAKROKUTUPHANE'), kbd: 'MAKROKUTUPHANE', run: () => getHost().editor.run('VMACLIB') });
-registerTab({ key: 'vmac', label: 'Makrolar', render: (el) => renderPalette(el) });
+registerTab({ key: 'vmac', label: t('Makrolar'), render: (el) => renderPalette(el) });
 
 function guard(fn, name) {
   const H = getHost();

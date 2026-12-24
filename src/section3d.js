@@ -450,6 +450,7 @@ export function computeSection(doc, plane, { collect3D, solidWorldMesh = null, i
       let o = 0;
       for (const a of arrs) { soup.set(a, o); o += a.length; }
       stats.faces = total / 9;
+      if (data.stats?.truncated) stats.truncated = data.stats.truncated;
       loops.push(...sectionMesh(soup, pl, { basis: Bs, body: 'f:' }).loops);
     }
   }

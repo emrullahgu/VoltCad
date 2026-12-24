@@ -1,0 +1,52 @@
+{
+  "MLEADER DXF yazımı: 1 yerel MULTILEADER (varsayılan, AutoCAD gibi), 0 LEADER + MTEXT / INSERT (eski programlarla uyumlu)": "MLEADER DXF 출력: 1 기본 MULTILEADER(기본값, AutoCAD와 동일), 0 LEADER + MTEXT / INSERT(이전 프로그램과 호환)",
+  "DXF kaydında varsayılan olarak yerel MULTILEADER ve MLEADERSTYLE nesneleri yazılır; MLEADERDXF = 0 ile LEADER + MTEXT / INSERT yazılır.": "DXF 저장 시 기본적으로 기본 MULTILEADER 및 MLEADERSTYLE 객체가 기록됩니다. MLEADERDXF = 0이면 LEADER + MTEXT / INSERT가 기록됩니다.",
+  "Açılışta görüntülenemeyen nesneler (proxy, OLE, ACIS…) için bilgi göster: 1 göster (AutoCAD varsayılanı), 0 gösterme": "열 때 표시할 수 없는 객체(프록시, OLE, ACIS…)에 대한 정보 표시: 1 표시(AutoCAD 기본값), 0 표시 안 함",
+  "PROXYNOTICE 0 ya da 1 olmalı": "PROXYNOTICE는 0 또는 1이어야 합니다",
+  "yer tutucu": "자리 표시자",
+  "gösterilemiyor": "표시되지 않음",
+  "yalnız çerçeve": "프레임만",
+  "hücrelerden çizildi": "셀에서 그려짐",
+  "{n} nesne tam görüntülenemiyor: {list}. Ayrıntı ve kayıtta korunma durumu: DOSYARAPORU": {
+    "one": "객체 {n}개를 완전히 표시할 수 없습니다: {list}. 세부 정보 및 저장 시 유지 여부: FILEREPORT",
+    "other": "객체 {n}개를 완전히 표시할 수 없습니다: {list}. 세부 정보 및 저장 시 유지 여부: FILEREPORT"
+  },
+  "kaybolan: {list}": "손실됨: {list}",
+  "dönüştürülen: {list}": "변환됨: {list}",
+  "{n} uzantı sözlüğü atıldı (nesne değişti)": {
+    "one": "확장 사전 {n}개가 삭제됨(객체 변경됨)",
+    "other": "확장 사전 {n}개가 삭제됨(객체 변경됨)"
+  },
+  "{n} nesnenin XDATA'sı yazılmadı (DXFPASS = 0)": {
+    "one": "객체 {n}개의 XDATA가 기록되지 않음(DXFPASS = 0)",
+    "other": "객체 {n}개의 XDATA가 기록되지 않음(DXFPASS = 0)"
+  },
+  "DXF kayıp raporu — {parts}. Ayrıntı: DOSYARAPORU": "DXF 손실 보고서 — {parts}. 세부 정보: FILEREPORT",
+  "Dosya uyumluluk raporu": "파일 호환성 보고서",
+  "Görüntüleme": "표시",
+  "Tüm nesneler görüntülenebiliyor.": "모든 객체를 표시할 수 있습니다.",
+  "DXF 2004 kaydı": "DXF 2004 저장",
+  "Korunur": "유지됨",
+  "Dönüştürülür": "변환됨",
+  "Kaybolur": "손실됨",
+  "Özel nesne yok: tüm nesneler aynı türle yazılır.": "특수 객체 없음: 모든 객체가 동일한 유형으로 기록됩니다.",
+  "{n} kök sözlük girdisi (başka uygulama verisi, DATALINK, alt kayıt tanımları) korunur.": {
+    "one": "명명된 객체 사전 항목 {n}개(다른 응용프로그램 데이터, DATALINK, 언더레이 정의)가 유지됩니다.",
+    "other": "명명된 객체 사전 항목 {n}개(다른 응용프로그램 데이터, DATALINK, 언더레이 정의)가 유지됩니다."
+  },
+  "{n} nesnenin uzantı sözlüğü atılır (nesne değişti).": {
+    "one": "객체 {n}개의 확장 사전이 삭제됩니다(객체 변경됨).",
+    "other": "객체 {n}개의 확장 사전이 삭제됩니다(객체 변경됨)."
+  },
+  "{n} nesnenin XDATA'sı yazılmaz (DXFPASS = 0).": {
+    "one": "객체 {n}개의 XDATA가 기록되지 않습니다(DXFPASS = 0).",
+    "other": "객체 {n}개의 XDATA가 기록되지 않습니다(DXFPASS = 0)."
+  },
+  "OLE nesneleri (gömülü Excel/Word) içerikleri çizilemediği için çerçeve ve etiketle gösterilir; veri DXF kaydında aynen korunur. DWG (R2000) kaydında OLE, proxy ve ACIS nesneleri korunmayabilir — AutoCAD'e DXF ile dönmek daha güvenlidir.": "OLE 객체(포함된 Excel/Word)는 내용을 그릴 수 없으므로 레이블이 있는 프레임으로 표시됩니다. 데이터는 DXF 저장 시 그대로 유지됩니다. DWG(R2000) 저장 시 OLE, 프록시 및 ACIS 객체가 유지되지 않을 수 있으므로 DXF로 AutoCAD에 되돌리는 것이 더 안전합니다.",
+  "Dosya uyumluluk raporu (OLE, proxy, kayıp)": "파일 호환성 보고서(OLE, 프록시, 손실)",
+  "OLE nesnesi: Excel tablosu": "OLE 객체: Excel 워크시트",
+  "OLE nesnesi: Word belgesi": "OLE 객체: Word 문서",
+  "OLE nesnesi: resim": "OLE 객체: 그림",
+  "OLE nesnesi: {client}": "OLE 객체: {client}",
+  "OLE nesnesi": "OLE 객체"
+}

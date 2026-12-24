@@ -1,0 +1,81 @@
+{
+  "GEÇİŞ EĞRİSİ": "KURVEN VERSCHMELZEN",
+  "Çizgi, yay, elips yayı, spline ya da açık polyline seçin": "Wählen Sie eine Linie, einen Bogen, einen elliptischen Bogen, einen Spline oder eine offene Polylinie",
+  "Kapalı nesnenin ucu yoktur; açık bir nesne seçin": "Ein geschlossenes Objekt hat kein Ende; wählen Sie ein offenes Objekt",
+  "Sürekliliği girin": "Kontinuität eingeben",
+  "İkinci nesneyi seçin": "Zweites Objekt wählen",
+  "Seçilen uçlar çakışık: arada geçiş eğrisi oluşmaz": "Die gewählten Enden fallen zusammen: Dazwischen entsteht keine Übergangskurve",
+  "Geçiş eğrisi": "Kurven verschmelzen",
+  "Geçiş eğrisi eklendi": "Übergangskurve hinzugefügt",
+  "Süreklilik = {v}": "Kontinuität = {v}",
+  "Yumuşak": "Glatt",
+  "İki ayrı nesne seçin": "Wählen Sie zwei verschiedene Objekte",
+  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (Kırpma modu \"kırpMa\" ise yalnız yay ya da pah eklenir)": "Zwischen einer geschlossenen Polylinie und einem separaten Objekt kann keine Ecke gebildet werden (im Stutzmodus „No trim“ wird nur der Bogen oder die Fase hinzugefügt)",
+  "Çizgiler aynı doğru üzerinde": "Die Linien sind kollinear",
+  "Pah yalnız doğru parçalar arasında yapılır": "Nur gerade Segmente können gefast werden",
+  "Çizgi, yay, daire, elips, spline veya polyline seçin": "Wählen Sie eine Linie, einen Bogen, einen Kreis, eine Ellipse, einen Spline oder eine Polylinie",
+  "Nesneler kesişmiyor": "Die Objekte schneiden sich nicht",
+  "{n} blok parçalanamayacak kadar büyük (çok fazla nesne oluşurdu); olduğu gibi bırakıldı": {
+    "one": "{n} Block ist zu groß zum Auflösen (es würden zu viele Objekte entstehen); unverändert belassen",
+    "other": "{n} Blöcke sind zu groß zum Auflösen (es würden zu viele Objekte entstehen); unverändert belassen"
+  },
+  "{n} blok \"parçalanabilir\" değil (blok tanımında kapalı)": {
+    "one": "{n} Block ist nicht auflösbar (in der Blockdefinition deaktiviert)",
+    "other": "{n} Blöcke sind nicht auflösbar (in der Blockdefinition deaktiviert)"
+  },
+  "{n} blok boş": {
+    "one": "{n} Block ist leer",
+    "other": "{n} Blöcke sind leer"
+  },
+  "{n} blok tanımı çizimde yok": {
+    "one": "{n} Blockdefinition fehlt in der Zeichnung",
+    "other": "{n} Blockdefinitionen fehlen in der Zeichnung"
+  },
+  "{n} nesne kilitli katmanda": {
+    "one": "{n} Objekt liegt auf einem gesperrten Layer",
+    "other": "{n} Objekte liegen auf einem gesperrten Layer"
+  },
+  "{n} nesne parçalanabilir türde değil": {
+    "one": "{n} Objekt kann nicht aufgelöst werden",
+    "other": "{n} Objekte können nicht aufgelöst werden"
+  },
+  "{n} nesne blok değil": {
+    "one": "{n} Objekt ist kein Block",
+    "other": "{n} Objekte sind keine Blöcke"
+  },
+  "{n} polyline genişlik bilgisini yitirdi (Geri al ile döner)": {
+    "one": "{n} Polylinie hat ihre Breiteninformation verloren (mit „Rückgängig“ wiederherstellbar)",
+    "other": "{n} Polylinien haben ihre Breiteninformation verloren (mit „Rückgängig“ wiederherstellbar)"
+  },
+  "{n} bloğun öznitelikleri etikete döndü (değerler yazı olarak kalsın diye BURST kullanın)": {
+    "one": "Die Attribute von {n} Block wurden wieder zu Bezeichnungen (verwenden Sie BURST, um die Werte als Text zu behalten)",
+    "other": "Die Attribute von {n} Blöcken wurden wieder zu Bezeichnungen (verwenden Sie BURST, um die Werte als Text zu behalten)"
+  },
+  "NOKTADAN KOPAR": "BRUCH AN PUNKT",
+  "Tam elips ve kapalı spline tek noktadan koparılamaz": "Eine vollständige Ellipse oder ein geschlossener Spline kann nicht an einem einzelnen Punkt gebrochen werden",
+  "Kopma noktasını belirtin": "Bruchpunkt angeben",
+  "Kaynağa birleştirilecek elips yaylarını seçin": "Elliptische Bögen wählen, die mit der Quelle verbunden werden sollen",
+  "Birleştirmek için en az iki açık nesne seçin (çizgi, yay, polyline, elips yayı, spline)": "Wählen Sie mindestens zwei offene Objekte zum Verbinden (Linie, Bogen, Polylinie, elliptischer Bogen, Spline)",
+  "Kapalı nesnenin uzunluğu değiştirilemez": "Die Länge eines geschlossenen Objekts kann nicht geändert werden",
+  "Spline yalnız kısaltılabilir; bu uzunluk uygun değil": "Ein Spline kann nur gekürzt werden; diese Länge ist ungültig",
+  "Açı yalnız yayda değiştirilir ve 0 ile 360 derece arasında kalmalıdır": "Der Winkel kann nur bei einem Bogen geändert werden und muss zwischen 0 und 360 Grad bleiben",
+  "Bu uzunluk uygulanamaz: nesne tümden yok olur ya da yay tam turu aşar": "Diese Länge kann nicht angewendet werden: Das Objekt würde verschwinden oder der Bogen einen Vollkreis überschreiten",
+  "Çizgi, yay ve spline'lar polyline'a dönüştürülsün mü?": "Linien, Bögen und Splines in Polylinien umwandeln?",
+  "Duyarlığı girin": "Genauigkeit eingeben",
+  "Duyarlık 0 ile 99 arasında olmalı": "Die Genauigkeit muss zwischen 0 und 99 liegen",
+  "İkisi": "Beide",
+  "Birleştirme türü = {v}": "Verbindungstyp = {v}",
+  "Tolerans mesafesini girin": "Toleranzabstand eingeben",
+  "Köşe birleştirme türünü girin": "Verbindungstyp für Scheitelpunkte eingeben",
+  "Bu toleransla birleşen polyline yok": "Mit dieser Toleranz lassen sich keine Polylinien verbinden",
+  "{n} polyline birleştirildi → {k} polyline": {
+    "one": "{n} Polylinie verbunden → {k} Polylinien",
+    "other": "{n} Polylinien verbunden → {k} Polylinien"
+  },
+  "Kaynak nesneyi ya da birlikte birleştirilecek nesneleri seçin": "Quellobjekt oder mehrere gleichzeitig zu verbindende Objekte wählen",
+  "{n} dış başvuru parçalanamaz (önce XREF Bağla ile bloğa çevirin)": {
+    "one": "{n} externe Referenz kann nicht aufgelöst werden (wandeln Sie sie zuerst mit XREF Binden in einen Block um)",
+    "other": "{n} externe Referenzen können nicht aufgelöst werden (wandeln Sie sie zuerst mit XREF Binden in Blöcke um)"
+  },
+  "Spline ağırlıkları": "Spline-Gewichtungen"
+}

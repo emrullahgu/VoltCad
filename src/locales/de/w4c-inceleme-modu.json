@@ -1,0 +1,18 @@
+{
+  "İnceleme modu: çizim salt okunur, değişiklik uygulanmadı (çıkmak için INCELE)": "Prüfmodus: Die Zeichnung ist schreibgeschützt, die Änderung wurde nicht übernommen (zum Beenden INCELE)",
+  "İnceleme modu: geri al / yinele kullanılamaz": "Prüfmodus: Zurück / Wiederherstellen ist nicht verfügbar",
+  "İnceleme modu (salt okunur): 0 kapalı, 1 açık": "Prüfmodus (schreibgeschützt): 0 aus, 1 ein",
+  "İnceleme modu kendiliğinden: 0 hiçbir zaman, 1 telefonda dosya açılınca, 2 her açılan dosyada": "Prüfmodus automatisch starten: 0 nie, 1 beim Öffnen einer Datei auf einem Smartphone, 2 bei jeder geöffneten Datei",
+  "İnceleme modu kendiliğinden açıldı (salt okunur). Düzenlemek için: Çık": "Prüfmodus wurde automatisch gestartet (schreibgeschützt). Zum Bearbeiten: Beenden",
+  "İnceleme modu açık: çizim salt okunur": "Prüfmodus ein: Die Zeichnung ist schreibgeschützt",
+  "İnceleme modu kapandı: düzenleme açık": "Prüfmodus aus: Bearbeitung aktiviert",
+  "İnceleme modu araçları": "Werkzeuge des Prüfmodus",
+  "İnceleme (salt okunur)": "Prüfen (schreibgeschützt)",
+  "Katman görünürlüğü (moddan çıkınca eski hâline döner)": "Layer-Sichtbarkeit (wird beim Beenden des Modus wiederhergestellt)",
+  "Ölç": "Messen",
+  "İnceleme modundan çık (düzenlemeye geç)": "Prüfmodus beenden (zur Bearbeitung wechseln)",
+  "3B": "3D",
+  "3B görünüm: döndür, hazır görünümler": "3D-Ansicht: Orbit, vordefinierte Ansichten",
+  "İnceleme modunda katmanlar yalnız gösterilip gizlenir; ayarlar için moddan çıkın (INCELE)": "Im Prüfmodus können Layer nur ein- und ausgeblendet werden; beenden Sie den Modus, um ihre Einstellungen zu ändern (INCELE)",
+  "İnceleme modunda kaydetme ve yazdırma kapalı: önce moddan çıkın (INCELE)": "Speichern und Drucken sind im Prüfmodus deaktiviert: Beenden Sie zuerst den Modus (INCELE)"
+}

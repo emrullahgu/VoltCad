@@ -5,6 +5,10 @@ değişim biçimi **DXF 2004** olarak kalır: `Ctrl+S` ve "Kaydet" davranışı 
 `package.json` değiştirilmemiştir. DWG yazıcı VoltCAD'in DXF 2004 çıktısını girdi olarak alır; böylece yeni varlık
 türlerinin (ölçü, MLEADER, VSOLID…) DXF eşlemesi tek yerde kalır.
 
+> DWG'den açılan çizimler için birincil yol artık **özgün sürümle yerinde kayıttır** (`docs/features/dwg-yerinde.md`,
+> komut `DWGSAVEBACK`). Bu sayfadaki R2000 yazıcısı onun **yedeğidir**: sürüm ya da değişiklik yerinde kaydedilemediğinde
+> kullanıcıya nedeni gösterilir ve bu yazıcı önerilir.
+
 Kaynak: Dalga 3 planı (`docs/arastirma/2026-12-02-dalga-3-plani.md`) "dwgwrite", §2.1 ve risk 1; genel yol haritası
 §4 Dalga 3 "DWG yazma (deneysel, r2000)", §5 DWG satırı, §6-4.
 
@@ -147,7 +151,7 @@ Her kayıtta: yazılan DWG, LibreDWG `dwg_read_file` ile yeniden okunur (hata ko
   adları yanlışlıkla "eksik" raporlanmaz.
 - **Tutamaçlar**: kaynak DXF'teki her varlık tutamacı yeniden okunan dosyada aynı türle bulunmalı.
 - LibreDWG hata kodu ≥ 128 (kritik) ya da nesne sayısı 0 ise denetim **ölümcül** sayılır.
-- R2000'e yazılamayan varlıklar (ör. MLINE, IMAGE, 3DSOLID ACIS) "yazılmadı" satırı ve uyarı olarak listelenir.
+- R2000'e yazılamayan varlıklar (ör. MLINE, 3DSOLID ACIS) "yazılmadı" satırı ve uyarı olarak listelenir.
 
 Fikstür sınaması (`tests/dwgwrite.test.js`, her iki yazıcıyla): çizgi, yay, daire, LWPOLYLINE + 3B polyline, blok + ATTDEF/ATTRIB,
 katmanlar (Türkçe adlı katman `Ğ-ŞALT` ve blok `Ş-Blok` dahil), MTEXT/TEXT (Türkçe), patlatılmış ölçü, HATCH (desen + dolu), patlatılmış MLEADER (LEADER + MTEXT),
@@ -156,10 +160,12 @@ Ayrıca aynı DXF'in LibreDWG DXF okuması ile DWG okuması varlık varlık (geo
 
 ## Varsayımlar ve sınırlar
 
+- Çatal LibreDWG'nin yitirdiği katman çizdirme bayrağı, kapalı katman rengi ve ikiz ACI indeksleri (10, 50, … 255) yazımdan sonra DWG
+  baytlarında düzeltilir (`src/dwg/forkfix.js`).
 - Yalnız **R2000** yazılır. R2000 kapsamı dışındaki bilgiler kaybolur: gerçek renk (420) ve saydamlık (yalnız ACI
   `62` yazılır), gradyan tarama (desen/dolgu olarak kalır), MATERIAL / MLEADERSTYLE / MLINESTYLE nesneleri, VIEW/UCS
-  tablo kayıtları, ilişkisellik, dinamik bloklar, ACAD_TABLE ve native MLEADER (VoltCAD DXF 2004 çıktısı bunları zaten
-  patlatır), ACIS katıları (VSOLID çokyüzlü ağ olarak gider).
+  tablo kayıtları, ilişkisellik, dinamik bloklar, ACAD_TABLE ve native MLEADER (DWGOUT, DXF 2004'ü `mleaderNative: false` ile üretir: MLEADER,
+  `MLEADERDXF` değerinden bağımsız olarak LEADER + MTEXT olur; tablo zaten patlatılır), ACIS katıları (VSOLID çokyüzlü ağ olarak gider).
 - JS yazıcıda ölçüler düzenlenebilir DIMENSION olarak değil, `*D` blok eklemesi olarak yazılır (çatal LibreDWG yolunda
   DIMENSION olarak kalır; yay uzunluğu ölçüsü blok eklemesi olur).
 - Çatal yolda öz denetim aynı okuyucuya (libredwg-web) dayanır; okuyucunun göremediği kayıplar bu denetimde görünmez.

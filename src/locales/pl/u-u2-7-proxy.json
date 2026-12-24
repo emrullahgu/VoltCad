@@ -1,0 +1,35 @@
+{
+  "bilinmeyen uygulama": "nieznana aplikacja",
+  "PROXYSHOW 0, 1 ya da 2 olmalı": "PROXYSHOW musi mieć wartość 0, 1 lub 2",
+  "Proxy (başka uygulama) nesnelerinin gösterimi: 0 gösterme, 1 kayıtlı grafik, 2 yalnız sınır kutusu": "Wyświetlanie obiektów proxy (innych aplikacji): 0 nie pokazuj, 1 zapisana grafika, 2 tylko ramka ograniczająca",
+  "DWG içindeki {n} özel (proxy) varlık bu sürümde okunamadı: gösterilmiyor ve DXF kaydına geçmez": {
+    "one": "W tej wersji nie można było odczytać {n} obiektu niestandardowego (proxy) z pliku DWG: nie jest wyświetlany i nie zostanie zapisany w DXF",
+    "few": "W tej wersji nie można było odczytać {n} obiektów niestandardowych (proxy) z pliku DWG: nie są wyświetlane i nie zostaną zapisane w DXF",
+    "many": "W tej wersji nie można było odczytać {n} obiektów niestandardowych (proxy) z pliku DWG: nie są wyświetlane i nie zostaną zapisane w DXF",
+    "other": "W tej wersji nie można było odczytać {n} obiektu niestandardowego (proxy) z pliku DWG: nie są wyświetlane i nie zostaną zapisane w DXF"
+  },
+  "Çizimde başka uygulamalara ait {n} özel (proxy) nesne var: {apps}. Gösterim: PROXYSHOW, ayrıntı: PROXYBILGI": {
+    "one": "Rysunek zawiera {n} obiekt niestandardowy (proxy) innej aplikacji: {apps}. Wyświetlanie: PROXYSHOW, szczegóły: PROXYINFO",
+    "few": "Rysunek zawiera {n} obiekty niestandardowe (proxy) innych aplikacji: {apps}. Wyświetlanie: PROXYSHOW, szczegóły: PROXYINFO",
+    "many": "Rysunek zawiera {n} obiektów niestandardowych (proxy) innych aplikacji: {apps}. Wyświetlanie: PROXYSHOW, szczegóły: PROXYINFO",
+    "other": "Rysunek zawiera {n} obiektu niestandardowego (proxy) innych aplikacji: {apps}. Wyświetlanie: PROXYSHOW, szczegóły: PROXYINFO"
+  },
+  "silinemez": "nie można usunąć",
+  "taşınamaz / döndürülemez / ölçeklenemez": "nie można przesuwać / obracać / skalować",
+  "kopyalanamaz": "nie można kopiować",
+  "rengi değiştirilemez": "nie można zmienić koloru",
+  "katmanı değiştirilemez": "nie można zmienić warstwy",
+  "çizgi tipi değiştirilemez": "nie można zmienić rodzaju linii",
+  "çizgi tipi ölçeği değiştirilemez": "nie można zmienić skali rodzaju linii",
+  "çizgi kalınlığı değiştirilemez": "nie można zmienić szerokości linii",
+  "görünürlüğü değiştirilemez": "nie można zmienić widoczności",
+  "Proxy nesnesi, oluşturan uygulamanın izin bayrakları nedeniyle {list} — işlem bu nesnelere uygulanmadı": "Obiekt proxy: {list} z powodu flag uprawnień ustawionych przez aplikację tworzącą — operacji nie zastosowano do tych obiektów",
+  "Proxy nesnesi patlatılamaz: oluşturan uygulama silinmesine izin vermiyor": "Nie można rozbić obiektu proxy: aplikacja tworząca nie zezwala na jego usunięcie",
+  "Çizimde başka uygulamalara ait özel (proxy) nesne yok": "Rysunek nie zawiera obiektów niestandardowych (proxy) innych aplikacji",
+  "taşı/döndür/ölçekle": "przesuń/obróć/skaluj",
+  "kopyala": "kopiuj",
+  "renk": "kolor",
+  "sınıf kaydı yok": "brak rekordu klasy",
+  "{cls} ({app}): {n} nesne, {g} tanesi grafikli; izinler: {perm}": "{cls} ({app}): obiekty: {n}, w tym z grafiką: {g}; uprawnienia: {perm}",
+  "Seçili nesne: {cls} — {cpp}, {app}": "Wybrany obiekt: {cls} — {cpp}, {app}"
+}

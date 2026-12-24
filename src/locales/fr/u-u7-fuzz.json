@@ -1,0 +1,26 @@
+{
+  "ifade çok derin iç içe (en çok {n} düzey)": "expression trop profondément imbriquée ({n} niveaux au maximum)",
+  "DWG nesne haritası tutarsız (çakışan nesne kayıtları)": "La table des objets DWG est incohérente (enregistrements d’objets qui se chevauchent)",
+  "R2004 sıkıştırılmış veri bozuk (boy sınırı aşıldı)": "Les données compressées R2004 sont corrompues (limite de taille dépassée)",
+  "R2004 bölüm haritası bozuk": "La carte des sections R2004 est corrompue",
+  "Dosya bozuk olabilir: okuma çok uzun sürdüğü için durduruldu": "Le fichier est peut-être corrompu : la lecture a été interrompue car elle durait trop longtemps",
+  "XLSX çok büyük ya da bozuk: sayfa hücre sınırı aşıldı": "XLSX trop volumineux ou corrompu : limite de cellules par feuille dépassée",
+  "XML: geçersiz etiket <{tag}>": "XML : balise non valide <{tag}>",
+  "Dosya bozuk: {n} nesne okunamadı ve atlandı. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.": {
+    "one": "Fichier corrompu : {n} objet n’a pas pu être lu et a été ignoré. Enregistrez sous un autre nom au lieu d’écraser le fichier d’origine.",
+    "many": "Fichier corrompu : {n} objets n’ont pas pu être lus et ont été ignorés. Enregistrez sous un autre nom au lieu d’écraser le fichier d’origine.",
+    "other": "Fichier corrompu : {n} objets n’ont pas pu être lus et ont été ignorés. Enregistrez sous un autre nom au lieu d’écraser le fichier d’origine."
+  },
+  "Dosya eksik okundu": "Le fichier a été lu de façon incomplète",
+  "Dosya bozuk: {n} nesnenin geometrisi eksik ya da boş okundu. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.": {
+    "one": "Fichier corrompu : la géométrie de {n} objet a été lue incomplète ou vide. Enregistrez sous un autre nom au lieu d’écraser le fichier d’origine.",
+    "many": "Fichier corrompu : la géométrie de {n} objets a été lue incomplète ou vide. Enregistrez sous un autre nom au lieu d’écraser le fichier d’origine.",
+    "other": "Fichier corrompu : la géométrie de {n} objets a été lue incomplète ou vide. Enregistrez sous un autre nom au lieu d’écraser le fichier d’origine."
+  },
+  "Dosya bozuk ya da aşırı karmaşık: {v} elemanın geometrisi kısaltıldı": {
+    "one": "Fichier corrompu ou trop complexe : la géométrie de {v} élément a été tronquée",
+    "many": "Fichier corrompu ou trop complexe : la géométrie de {v} éléments a été tronquée",
+    "other": "Fichier corrompu ou trop complexe : la géométrie de {v} éléments a été tronquée"
+  },
+  "desen eşlemesi çok uzun sürdü — belirtim değerlendirilemedi": "la correspondance du motif a pris trop de temps — spécification non évaluée"
+}

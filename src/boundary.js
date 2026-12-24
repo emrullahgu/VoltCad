@@ -12,7 +12,7 @@ export function findBoundary(doc, px, py, region, maxSegs = 40000) {
     const it = doc.items.get(id);
     if (!it?.bbox || !doc.isVisible(it)) continue;
     for (const p of it.prims) {
-      if (!doc.primVisible(p) || p.infinite) continue;
+      if (!doc.primVisible(p) || p.infinite || (p.ph && p.tc)) continue; // u2-2-ole-onizleme-fix: OLE önizleme içeriği sınır değil (yalnız çerçeve)
       const rings = p.t === 'pl' && !p.point ? [[p.pts, p.closed]] : p.t === 'fill' && !p.hatch ? p.rings.map((r) => [r, true]) : [];
       for (const [r, closed] of rings) {
         const n = r.length;

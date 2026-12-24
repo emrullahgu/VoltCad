@@ -13,13 +13,14 @@
 // düzeyinde korunur (−0 dahil), ilkel nesnelerinin anahtar sırası "biçim" tablosuyla aynen kurulur. Yazı
 // ölçümüne (measureText) bağlı nesneler yalnız ana iş parçacığı aynı dizeler için AYNI genişliği ölçerse
 // kabul edilir; aksi halde (ve işçide hata veren nesnelerde) ana iş parçacığında yeniden hesaplanır.
-import { tess, primsBBox, I, textMeasureTally, textMeasureLog, textMeasureRaw } from './geometry.js';
+import { tess, primsBBox, newTessPass, I, textMeasureTally, textMeasureLog, textMeasureRaw } from './geometry.js';
 import { parseStyles } from './textltype.js';
 import { robustExtents } from './perf.js';
 
-export const GEOM_VERSION = 2;
+export const GEOM_VERSION = 3; // 3: nesne kaydında açılım harcaması + F_TRUNC (Ü7 O-2)
 // nesne bayrakları
 export const F_PRIMS = 1;   // ilkeller işçide üretildi
+export const F_TRUNC = 4;   // blok açılımı bütçede kesildi: ilkeller EKSİK (Ü7 O-2; document.js truncated)
 export const F_MEASURE = 2; // üretim yazı ölçümü kullandı (ana tarafta ölçüm doğrulaması gerekir)
 
 // ---------------- Özellik bayrağı (GEOMWORKER sistem değişkeni, src/ext/perfworker.js) ----------------
@@ -173,6 +174,7 @@ export class GeomPacker {
     this.E = new PrimEncoder();
     this.mlog = new MeasureLog();
     this.boxes = [];
+    this.pass = newTessPass(); // Ü7 O-2: çizim düzeyi açılım bütçesi (ana taraftaki CadDocument.tessUsed ile aynı sıra ve sınır)
     this.i = 0; this.seq = 0;
     this.sent = { shapes: 0, strs: 0, extras: 0, mstr: 0 };
     this.tot = { built: 0, failed: 0, measuredEnts: 0, tess: 0 };
@@ -192,7 +194,7 @@ export class GeomPacker {
     const offs = [];
     const flagsArr = [];
     let built = 0, failed = 0, measuredEnts = 0;
-    const ctx = () => ({ m: I, layer: null, color: null, blocks: this.blocks, depth: 0, styles: this.styles });
+    const ctx = () => ({ m: I, layer: null, color: null, blocks: this.blocks, depth: 0, styles: this.styles, pass: this.pass });
     let i = from;
     const timed = maxMs !== Infinity;
     textMeasureLog(this.mlog);
@@ -205,20 +207,25 @@ export class GeomPacker {
         if (!mask[i]) continue;
         const prims = [];
         const m0 = textMeasureTally();
-        try { tess(ents[i], ctx(), prims); } catch { failed++; continue; } // hata: ana iş parçacığında (uyarısıyla) yeniden
+        this.pass.truncated = false;
+        const u0 = this.pass.used;
+        // hata: ana iş parçacığında (uyarısıyla) yeniden. Harcama geri ALINMAZ: ana taraf aynı nesne için aynı harcamayı yazar,
+        // sonraki nesnelerin payı işçisiz yüklemeyle aynı kalır.
+        try { tess(ents[i], ctx(), prims); } catch { failed++; continue; }
         const bbox = primsBBox(prims);
         let fl = F_PRIMS;
         const measured = textMeasureTally() !== m0;
         // kayıt: ilkel sayısı, kutu (var/yok + 4 değer), ilkeller
         const start = S.n;
         let ok = true;
-        S.push(prims.length);
+        S.push(prims.length); S.push(this.pass.used - u0);
         if (bbox) { S.need(5); S.push(1); S.push(bbox[0]); S.push(bbox[1]); S.push(bbox[2]); S.push(bbox[3]); } else S.push(0);
         const x0 = E.extras.length;
         for (let k = 0; ok && k < prims.length; k++) ok = E.encode(prims[k]);
         if (!ok) { S.n = start; E.extras.length = x0; failed++; continue; }
         if (bbox) this.boxes.push(bbox);
         if (measured) { fl |= F_MEASURE; measuredEnts++; }
+        if (this.pass.truncated) fl |= F_TRUNC;
         flagsArr[flagsArr.length - 1] = fl;
         built++;
       }
@@ -424,7 +431,7 @@ export function releasePrebuilt() {
 }
 
 /**
- * CadDocument._build: nesnenin işçide hazırlanmış {prims, bbox}'u (tek kullanımlık) ya da null.
+ * CadDocument._build: nesnenin işçide hazırlanmış {prims, bbox, cost, trunc}'u (tek kullanımlık) ya da null.
  * Yalnız attachPrebuilt ile releasePrebuilt arasında (doc.load) etkindir.
  */
 export function takePrebuilt(e) {
@@ -451,6 +458,8 @@ function decodeEntity(X, i) {
   const end = P.offs[i - P.from + 1];
   const np = a[p++];
   if (!(np >= 0 && np === Math.floor(np))) throw new Error('ilkel sayısı');
+  const cost = a[p++];
+  if (!(cost >= 0)) throw new Error('açılım harcaması');
   let bbox = null;
   const hb = a[p++];
   if (hb === 1) { bbox = [a[p], a[p + 1], a[p + 2], a[p + 3]]; p += 4; } else if (hb !== 0) throw new Error('kutu işareti');
@@ -490,7 +499,7 @@ function decodeEntity(X, i) {
     prims[k] = o;
   }
   if (p !== end) throw new Error('kayıt sınırı');
-  return { prims, bbox };
+  return { prims, bbox, cost, trunc: (P.flags[i - P.from] & F_TRUNC) !== 0 };
 }
 
 /**

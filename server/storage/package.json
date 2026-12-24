@@ -1,0 +1,15 @@
+{
+  "name": "voltcad-storage",
+  "version": "0.1.0",
+  "private": true,
+  "description": "VoltCAD bulut proje deposu (Ü6.9): uçtan uca şifreli proje saklama, sürümleme, paylaşım bağlantıları, ekip klasörleri",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node bin/server.mjs",
+    "dev-token": "node bin/dev-token.mjs",
+    "test": "node --test test/*.test.js"
+  }
+}

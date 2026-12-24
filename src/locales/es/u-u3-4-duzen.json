@@ -1,0 +1,92 @@
+{
+  "GEÇİŞ EĞRİSİ": "FUSIONAR CURVAS",
+  "Çizgi, yay, elips yayı, spline ya da açık polyline seçin": "Designe una línea, un arco, un arco elíptico, una spline o una polilínea abierta",
+  "Kapalı nesnenin ucu yoktur; açık bir nesne seçin": "Un objeto cerrado no tiene extremos; designe un objeto abierto",
+  "Sürekliliği girin": "Indique la continuidad",
+  "İkinci nesneyi seçin": "Designe el segundo objeto",
+  "Seçilen uçlar çakışık: arada geçiş eğrisi oluşmaz": "Los extremos designados coinciden: no se crea ninguna curva de fusión entre ellos",
+  "Geçiş eğrisi": "Fusionar curvas",
+  "Geçiş eğrisi eklendi": "Curva de fusión añadida",
+  "Süreklilik = {v}": "Continuidad = {v}",
+  "Yumuşak": "Suave",
+  "İki ayrı nesne seçin": "Designe dos objetos distintos",
+  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (Kırpma modu \"kırpMa\" ise yalnız yay ya da pah eklenir)": "No se puede formar una esquina entre una polilínea cerrada y otro objeto (si el modo Recortar es \"No trim\", solo se añade el arco o el chaflán)",
+  "Çizgiler aynı doğru üzerinde": "Las líneas son colineales",
+  "Pah yalnız doğru parçalar arasında yapılır": "Solo se pueden achaflanar segmentos rectos",
+  "Çizgi, yay, daire, elips, spline veya polyline seçin": "Designe una línea, un arco, un círculo, una elipse, una spline o una polilínea",
+  "Nesneler kesişmiyor": "Los objetos no se cortan",
+  "{n} blok parçalanamayacak kadar büyük (çok fazla nesne oluşurdu); olduğu gibi bırakıldı": {
+    "one": "{n} bloque es demasiado grande para descomponerlo (se crearían demasiados objetos); se ha dejado como estaba",
+    "many": "{n} bloques son demasiado grandes para descomponerlos (se crearían demasiados objetos); se han dejado como estaban",
+    "other": "{n} bloques son demasiado grandes para descomponerlos (se crearían demasiados objetos); se han dejado como estaban"
+  },
+  "{n} blok \"parçalanabilir\" değil (blok tanımında kapalı)": {
+    "one": "{n} bloque no se puede descomponer (desactivado en la definición de bloque)",
+    "many": "{n} bloques no se pueden descomponer (desactivado en la definición de bloque)",
+    "other": "{n} bloques no se pueden descomponer (desactivado en la definición de bloque)"
+  },
+  "{n} blok boş": {
+    "one": "{n} bloque está vacío",
+    "many": "{n} bloques están vacíos",
+    "other": "{n} bloques están vacíos"
+  },
+  "{n} blok tanımı çizimde yok": {
+    "one": "{n} definición de bloque no está en el dibujo",
+    "many": "{n} definiciones de bloque no están en el dibujo",
+    "other": "{n} definiciones de bloque no están en el dibujo"
+  },
+  "{n} nesne kilitli katmanda": {
+    "one": "{n} objeto está en una capa bloqueada",
+    "many": "{n} objetos están en una capa bloqueada",
+    "other": "{n} objetos están en una capa bloqueada"
+  },
+  "{n} nesne parçalanabilir türde değil": {
+    "one": "{n} objeto no es de un tipo que se pueda descomponer",
+    "many": "{n} objetos no son de un tipo que se pueda descomponer",
+    "other": "{n} objetos no son de un tipo que se pueda descomponer"
+  },
+  "{n} nesne blok değil": {
+    "one": "{n} objeto no es un bloque",
+    "many": "{n} objetos no son bloques",
+    "other": "{n} objetos no son bloques"
+  },
+  "{n} polyline genişlik bilgisini yitirdi (Geri al ile döner)": {
+    "one": "{n} polilínea ha perdido la información de anchura (se recupera con Deshacer)",
+    "many": "{n} polilíneas han perdido la información de anchura (se recupera con Deshacer)",
+    "other": "{n} polilíneas han perdido la información de anchura (se recupera con Deshacer)"
+  },
+  "{n} bloğun öznitelikleri etikete döndü (değerler yazı olarak kalsın diye BURST kullanın)": {
+    "one": "Los atributos de {n} bloque han vuelto a mostrarse como identificadores (use BURST para conservar los valores como texto)",
+    "many": "Los atributos de {n} bloques han vuelto a mostrarse como identificadores (use BURST para conservar los valores como texto)",
+    "other": "Los atributos de {n} bloques han vuelto a mostrarse como identificadores (use BURST para conservar los valores como texto)"
+  },
+  "NOKTADAN KOPAR": "PARTIR EN UN PUNTO",
+  "Tam elips ve kapalı spline tek noktadan koparılamaz": "Una elipse completa o una spline cerrada no se puede partir por un solo punto",
+  "Kopma noktasını belirtin": "Precise el punto de ruptura",
+  "Kaynağa birleştirilecek elips yaylarını seçin": "Designe los arcos elípticos que desea juntar al origen",
+  "Birleştirmek için en az iki açık nesne seçin (çizgi, yay, polyline, elips yayı, spline)": "Designe al menos dos objetos abiertos para juntarlos (línea, arco, polilínea, arco elíptico, spline)",
+  "Kapalı nesnenin uzunluğu değiştirilemez": "No se puede cambiar la longitud de un objeto cerrado",
+  "Spline yalnız kısaltılabilir; bu uzunluk uygun değil": "Una spline solo se puede acortar; esta longitud no es adecuada",
+  "Açı yalnız yayda değiştirilir ve 0 ile 360 derece arasında kalmalıdır": "El ángulo solo se puede cambiar en un arco y debe estar entre 0 y 360 grados",
+  "Bu uzunluk uygulanamaz: nesne tümden yok olur ya da yay tam turu aşar": "Esta longitud no se puede aplicar: el objeto desaparecería o el arco superaría la vuelta completa",
+  "Çizgi, yay ve spline'lar polyline'a dönüştürülsün mü?": "¿Convertir líneas, arcos y splines en polilíneas?",
+  "Duyarlığı girin": "Indique la precisión",
+  "Duyarlık 0 ile 99 arasında olmalı": "La precisión debe estar entre 0 y 99",
+  "İkisi": "Ambos",
+  "Birleştirme türü = {v}": "Tipo de unión = {v}",
+  "Tolerans mesafesini girin": "Indique la distancia de tolerancia",
+  "Köşe birleştirme türünü girin": "Indique el tipo de unión de vértices",
+  "Bu toleransla birleşen polyline yok": "Ninguna polilínea se junta con esta tolerancia",
+  "{n} polyline birleştirildi → {k} polyline": {
+    "one": "{n} polilínea juntada → {k} polilíneas",
+    "many": "{n} polilíneas juntadas → {k} polilíneas",
+    "other": "{n} polilíneas juntadas → {k} polilíneas"
+  },
+  "Kaynak nesneyi ya da birlikte birleştirilecek nesneleri seçin": "Designe el objeto de origen o los objetos que desea juntar a la vez",
+  "{n} dış başvuru parçalanamaz (önce XREF Bağla ile bloğa çevirin)": {
+    "one": "{n} referencia externa no se puede descomponer (conviértala primero en bloque con Unir de XREF)",
+    "many": "{n} referencias externas no se pueden descomponer (conviértalas primero en bloques con Unir de XREF)",
+    "other": "{n} referencias externas no se pueden descomponer (conviértalas primero en bloques con Unir de XREF)"
+  },
+  "Spline ağırlıkları": "Pesos de la spline"
+}

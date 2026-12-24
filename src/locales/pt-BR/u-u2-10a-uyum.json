@@ -1,0 +1,83 @@
+{
+  "{n} dinamik bloğun parametreleri yazılamadı (blok statik kalır)": {
+    "one": "não foi possível gravar os parâmetros de {n} bloco dinâmico (o bloco fica estático)",
+    "many": "não foi possível gravar os parâmetros de {n} blocos dinâmicos (os blocos ficam estáticos)",
+    "other": "não foi possível gravar os parâmetros de {n} blocos dinâmicos (os blocos ficam estáticos)"
+  },
+  "{n} katman, blok ya da pafta eklenti verisi yazılamadı": {
+    "one": "não foi possível gravar {n} dado de plug-in de camada, bloco ou layout",
+    "many": "não foi possível gravar {n} dados de plug-in de camadas, blocos ou layouts",
+    "other": "não foi possível gravar {n} dados de plug-in de camadas, blocos ou layouts"
+  },
+  "{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD'de statik olur. Dinamik blokları korumak için çizimi AutoCAD'de DXF olarak kaydedip VoltCad'de o DXF ile çalışın.": {
+    "one": "Os parâmetros e as ações de {n} bloco dinâmico não podem ser gravados: o bloco tem a mesma aparência, mas fica estático no AutoCAD. Para manter os blocos dinâmicos, salve o desenho como DXF no AutoCAD e trabalhe com esse DXF no VoltCad.",
+    "many": "Os parâmetros e as ações de {n} blocos dinâmicos não podem ser gravados: os blocos têm a mesma aparência, mas ficam estáticos no AutoCAD. Para manter os blocos dinâmicos, salve o desenho como DXF no AutoCAD e trabalhe com esse DXF no VoltCad.",
+    "other": "Os parâmetros e as ações de {n} blocos dinâmicos não podem ser gravados: os blocos têm a mesma aparência, mas ficam estáticos no AutoCAD. Para manter os blocos dinâmicos, salve o desenho como DXF no AutoCAD e trabalhe com esse DXF no VoltCad."
+  },
+  "{n} katman, blok ya da pafta eklenti verisi DWG'den okunamadığı için yazılamaz.": {
+    "one": "{n} dado de plug-in de camada, bloco ou layout não pode ser gravado porque não foi possível lê-lo do DWG.",
+    "many": "{n} dados de plug-in de camadas, blocos ou layouts não podem ser gravados porque não foi possível lê-los do DWG.",
+    "other": "{n} dados de plug-in de camadas, blocos ou layouts não podem ser gravados porque não foi possível lê-los do DWG."
+  },
+  "renk {c}": "cor {c}",
+  "çizgi tipi {c}": "tipo de linha {c}",
+  "kalınlık {c}": "espessura de linha {c}",
+  "saydamlık %{c}": "transparência {c}%",
+  "Pencere {n}: donuk {list}; geçersiz kılınan {list2}": "Viewport {n}: congeladas {list}; substituídas {list2}",
+  "Pencerede dondur": "Congelar na viewport",
+  "Pencerede çöz": "Descongelar na viewport",
+  "Pencere görünürlüğünü sıfırla": "Redefinir a visibilidade na viewport",
+  "Pencere geçersiz kılmalarını kaldır": "Remover substituições da viewport",
+  "Pencere katman özelliği": "Propriedade de camada na viewport",
+  "{n} pencere katmanı değişti": {
+    "one": "{n} camada de viewport alterada",
+    "many": "{n} camadas de viewport alteradas",
+    "other": "{n} camadas de viewport alteradas"
+  },
+  "Pencereye tıklayın": "Clique em uma viewport",
+  "Renk (ACI 1–255 ya da #rrggbb; . = katmanın rengi)": "Cor (ACI 1–255 ou #rrggbb; . = cor da camada)",
+  "Çizgi tipi adı (. = katmanınki)": "Nome do tipo de linha (. = o da camada)",
+  "Kalınlık, mm (. = katmanınki)": "Espessura de linha, mm (. = a da camada)",
+  "Saydamlık, % 0–90 (. = katmanınki)": "Transparência, % 0–90 (. = a da camada)",
+  "Çizgi tipi çizimde yok: {c}": "O tipo de linha não está no desenho: {c}",
+  "Geçersiz kalınlık: {c}": "Espessura de linha inválida: {c}",
+  "Saydamlık 0–90 arasında olmalı": "A transparência deve estar entre 0 e 90",
+  "Katman adları (virgülle, * ? kullanılabilir)": "Nomes das camadas (separados por vírgula; * ? permitidos)",
+  "Bu paftada pencere yok.": "Este layout não tem viewports.",
+  "Bütün pencerelerde donuk eklenecek yeni katmanların adları": "Nomes das novas camadas congeladas nas viewports",
+  "Geçersiz katman adı: {c}": "Nome de camada inválido: {c}",
+  "Bu adlarda katman zaten var.": "Já existem camadas com esses nomes.",
+  "Pencerelerde donuk yeni katman": "Nova camada congelada nas viewports",
+  "{n} katman eklendi; bütün pencerelerde donuk": {
+    "one": "{n} camada adicionada; congelada em todas as viewports",
+    "many": "{n} camadas adicionadas; congeladas em todas as viewports",
+    "other": "{n} camadas adicionadas; congeladas em todas as viewports"
+  },
+  "Varsayılanı değişecek katmanlar": "Camadas cujo padrão será alterado",
+  "Yeni pencerelerde": "Em novas viewports",
+  "Yeni pencere varsayılanı": "Padrão para novas viewports",
+  "{n} katmanın yeni pencere varsayılanı değişti": {
+    "one": "Padrão para novas viewports alterado em {n} camada",
+    "many": "Padrão para novas viewports alterado em {n} camadas",
+    "other": "Padrão para novas viewports alterado em {n} camadas"
+  },
+  "Pencere katmanları paftada değişir: önce bir pafta sekmesine geçin.": "As camadas de viewport são alteradas em um layout: alterne primeiro para uma guia de layout.",
+  "Pencere katmanları — VPLAYER": "Camadas de viewport — VPLAYER",
+  "{layout} — pencere {n}": "{layout} — viewport {n}",
+  "Bu pencerede dondur": "Congelar nesta viewport",
+  "Pencere rengi": "Cor na viewport",
+  "Pencere çizgi tipi": "Tipo de linha na viewport",
+  "Pencere kalınlığı (mm)": "Espessura de linha na viewport (mm)",
+  "Pencere saydamlığı (%)": "Transparência na viewport (%)",
+  "Yeni pencerelerde dondur": "Congelar em novas viewports",
+  "Kalınlık (mm)": "Espessura de linha (mm)",
+  "Saydamlık %": "Transparência %",
+  "Yeni pencerede donuk": "Congelada em novas viewports",
+  "{n} katman daha var; aramayla daraltın": {
+    "one": "Há mais {n} camada; refine a lista com a pesquisa",
+    "many": "Há mais {n} camadas; refine a lista com a pesquisa",
+    "other": "Há mais {n} camadas; refine a lista com a pesquisa"
+  },
+  "Pencere katmanları": "Camadas de viewport",
+  "Evet ({name})": "Sim ({name})"
+}

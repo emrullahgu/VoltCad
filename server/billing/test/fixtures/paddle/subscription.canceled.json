@@ -1,0 +1,17 @@
+{
+  "event_id": "evt_01jvctest0000000000000004",
+  "event_type": "subscription.canceled",
+  "occurred_at": "2028-01-10T10:00:10.000Z",
+  "notification_id": "ntf_01jvctest0000000000000004",
+  "data": {
+    "id": "sub_01jvctest0000000000000001",
+    "status": "canceled",
+    "customer_id": "ctm_01jvctest0000000000000001",
+    "currency_code": "USD",
+    "canceled_at": "2028-01-10T10:00:10.000Z",
+    "current_billing_period": null,
+    "scheduled_change": null,
+    "items": [ { "status": "inactive", "quantity": 1, "price": { "id": "pri_01jvctestproyearly000000001" } } ],
+    "custom_data": { "voltcad": { "userId": "u_paddle_1", "plan": "pro", "interval": "yearly", "founder": false } }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "Seçime ekleme: 0 yeni seçim eskisinin yerine geçer (Shift ekler/çıkarır), 1 ve 2 seçim eklenir (Shift çıkarır)": "Zur Auswahl hinzufügen: 0 neue Auswahl ersetzt die alte (Shift fügt hinzu/entfernt), 1 und 2 Auswahl wird hinzugefügt (Shift entfernt)",
+  "Önce seç, sonra komut (0 kapalı: komut nesneleri yeniden sorar, 1 açık)": "Objekt-/Befehlsauswahl (0 aus: Der Befehl fragt erneut nach Objekten, 1 ein)",
+  "Örtük pencere (bit maskesi): 1 boş alana tıklayınca pencere, 2 nesne üzerinden sürükleyince de pencere, 4 kement": "Implizites Fenster (Bitmaske): 1 Fenster beim Klicken in einen leeren Bereich, 2 Fenster auch beim Ziehen ab einem Objekt, 4 Lasso",
+  "Seçim penceresi çizimi: 0 iki tık, 1 basılı sürükleme, 2 ikisi": "Auswahlfenster aufziehen: 0 zwei Klicks, 1 Drücken und Ziehen, 2 beides",
+  "İmleç altındaki nesneyi vurgula (bit maskesi): 1 komut yokken, 2 nesne seçimi istenirken": "Objekt unter dem Cursor hervorheben (Bitmaske): 1 wenn kein Befehl aktiv ist, 2 wenn eine Objektauswahl angefordert wird",
+  "Seçim döngüsü: 0 kapalı, 1 aynı yere yeniden tıklama, 2 liste kutusu; eksi değer geçici kapalı (Ctrl+W)": "Wechselnde Auswahl: 0 aus, 1 erneuter Klick auf dieselbe Stelle, 2 Listenfeld; ein negativer Wert bedeutet vorübergehend aus (Ctrl+W)",
+  "Seçim penceresinin içini renklendir (0 kapalı, 1 açık)": "Innenbereich des Auswahlfensters einfärben (0 aus, 1 ein)",
+  "Seçim penceresi dolgu opaklığı (0–100)": "Deckkraft der Auswahlfensterfüllung (0–100)",
+  "Pencere seçimi (soldan sağa) rengi, ACI": "Farbe der Fensterauswahl (von links nach rechts), ACI",
+  "Kesişen seçim (sağdan sola) rengi, ACI": "Farbe der Kreuzen-Auswahl (von rechts nach links), ACI",
+  "Seçim döngüsü": "Wechselnde Auswahl",
+  "Seçim döngüsü açık": "Wechselnde Auswahl ein",
+  "Seçim döngüsü kapalı": "Wechselnde Auswahl aus",
+  "Seçim döngüsü (Ctrl+W): üst üste nesnelerde seçim listesi; Shift+Boşluk ile de gezilir": "Wechselnde Auswahl (Ctrl+W): Auswahlliste bei übereinanderliegenden Objekten; auch Shift+Leertaste wechselt",
+  "DÖNGÜ": "WECHSELN"
+}

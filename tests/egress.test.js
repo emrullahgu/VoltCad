@@ -589,3 +589,19 @@ test('ana süreç yanıt gövdesi sıkı kopya (paylaşılan Buffer havuzu işle
   assert.equal(out.body.buffer.byteLength, out.body.byteLength, 'arka ArrayBuffer yalnız gövde kadar');
   eg._reset();
 });
+
+test('requestConsent: gönderimden önce rıza; ağ çağrılmaz, ret kaydedilir, önizleme yine gösterilir', async () => {
+  let answer = false, asks = 0, previews = 0, sent = 0; const log = [];
+  const gate = createEgressGate({ env: 'desktop', audit: { append: (e) => log.push(e) }, transport: async () => { sent++; return { ok: true, status: 200 }; }, ui: { askConsent: async () => { asks++; return answer; }, preview: async () => { previews++; return true; } } });
+  gate.register({ id: 'h', label: 'H', origins: ['https://h.test'] });
+  assert.equal(await gate.requestConsent('h'), false);
+  assert.equal(log[0].result, 'denied');
+  assert.equal(gate.hasConsent('h'), false);
+  answer = true;
+  assert.equal(await gate.requestConsent('h'), true);
+  assert.equal(await gate.requestConsent('h'), true);
+  assert.equal(asks, 2, 'verilmiş rıza yeniden sorulmaz');
+  assert.equal(sent, 0);
+  await gate.send({ target: 'h', url: 'https://h.test/x' });
+  assert.deepEqual([asks, previews, sent], [2, 1, 1]);
+});

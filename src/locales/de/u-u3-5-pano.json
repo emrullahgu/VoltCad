@@ -1,0 +1,52 @@
+{
+  "Sistem panosuna yazılamadı; nesneler yalnız bu pencerede yapıştırılabilir": "Schreiben in die Systemzwischenablage nicht möglich; Objekte können nur in diesem Fenster eingefügt werden",
+  "Seçim çok büyük: yalnız bu pencerede yapıştırılabilir": "Auswahl zu groß: Einfügen nur in diesem Fenster möglich",
+  "{n} nesne panoya kopyalandı": {
+    "one": "{n} Objekt in die Zwischenablage kopiert",
+    "other": "{n} Objekte in die Zwischenablage kopiert"
+  },
+  "Kes: {n} nesne": {
+    "one": "Ausschneiden: {n} Objekt",
+    "other": "Ausschneiden: {n} Objekte"
+  },
+  "{n} nesne panoya kesildi": {
+    "one": "{n} Objekt in die Zwischenablage ausgeschnitten",
+    "other": "{n} Objekte in die Zwischenablage ausgeschnitten"
+  },
+  "BAZ NOKTASIYLA KOPYALA": "MIT BASISPUNKT KOPIEREN",
+  " · birim ölçeği ×{f}": " · Einheitenfaktor ×{f}",
+  " · birim çevrilemedi (×1)": " · Einheiten nicht umgerechnet (×1)",
+  " · çizimdeki blok tanımı kullanıldı: {names}": " · vorhandene Blockdefinition der Zeichnung verwendet: {names}",
+  "YAPIŞTIR": "EINFÜGEN",
+  "BLOK OLARAK YAPIŞTIR": "ALS BLOCK EINFÜGEN",
+  "ASIL KOORDİNATLARA YAPIŞTIR": "MIT ORIGINALKOORDINATEN EINFÜGEN",
+  "Metin yapıştır": "Text einfügen",
+  "Pano metni yazı olarak eklendi": "Text aus der Zwischenablage als Textobjekt eingefügt",
+  "{n} nesne \"{name}\" bloğu olarak yapıştırıldı": {
+    "one": "{n} Objekt als Block „{name}“ eingefügt",
+    "other": "{n} Objekte als Block „{name}“ eingefügt"
+  },
+  "{n} nesne yapıştırıldı": {
+    "one": "{n} Objekt eingefügt",
+    "other": "{n} Objekte eingefügt"
+  },
+  "Panoda VoltCAD nesnesi yok": "Keine VoltCAD-Objekte in der Zwischenablage",
+  "Ekleme noktasını belirtin": "Einfügepunkt angeben",
+  "Pano okunuyor…": "Zwischenablage wird gelesen…",
+  "Yapıştırılamadı: {msg}": "Einfügen nicht möglich: {msg}",
+  "Sürükleyerek taşı": "Durch Ziehen verschieben",
+  "{n} nesne taşındı": {
+    "one": "{n} Objekt verschoben",
+    "other": "{n} Objekte verschoben"
+  },
+  "Sürükleyerek kopyala": "Durch Ziehen kopieren",
+  "{n} nesne kopyalandı": {
+    "one": "{n} Objekt kopiert",
+    "other": "{n} Objekte kopiert"
+  },
+  "Buraya taşı": "Hierher verschieben",
+  "Buraya kopyala": "Hierher kopieren",
+  "Kopyala, kes, yapıştır (çizimler ve pencereler arası; Ctrl+Shift+C: baz noktasıyla, Ctrl+Shift+V: blok olarak)": "Kopieren, ausschneiden, einfügen (zwischen Zeichnungen und Fenstern; Ctrl+Shift+C: mit Basispunkt, Ctrl+Shift+V: als Block)",
+  "Seçili nesneyi sürükle": "Gewähltes Objekt ziehen",
+  "Taşı (Ctrl: kopyala; sağ tuş: menü)": "Verschieben (Ctrl: kopieren; rechte Maustaste: Menü)"
+}

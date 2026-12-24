@@ -650,10 +650,12 @@ test('runtime: terminate() süren yüklemeyi durdurur — satır içine düşmez
   let release;
   const gateP = new Promise((r) => { release = r; });
   let disposed = 0;
-  kf = async () => { await gateP; const k = fakeKernel(); k[Symbol.dispose] = () => { disposed++; }; return k; };
+  let started;
+  const startedP = new Promise((r) => { started = r; }); // sabit bekleme yerine: yoğun makinede yükleme 5 ms'de başlamayabilir
+  kf = async () => { started(); await gateP; const k = fakeKernel(); k[Symbol.dispose] = () => { disposed++; }; return k; };
   const rt2 = createBrepRuntime({ store, wasm, caps: okCaps, validate: () => true, worker: false, kernelFactory: kf, onEvent: (t, d) => ev.push([t, d]) });
   const p2 = rt2.ensure();
-  await sleep(5);
+  await startedP;
   rt2.terminate();
   release();
   await assert.rejects(p2, (e) => e.code === BREP_ERR.TERMINATED);

@@ -12,6 +12,7 @@
 //   daire: üç nokta çevrel çemberi + Gauss–Newton geometrik en küçük kareler (Kåsa 1976; Chernov 2010, "Circular and
 //          Linear Regression", bölüm 4); elips: A + C = 1 kısıtlı cebirsel konik uydurma (Bookstein 1979 / Fitzgibbon 1999
 //          ailesi) + radyal sapma denetimi; kübik Bezier: PDF 32000-1:2008 §8.5.2.2; işaretli içerik: §14.6, OCG: §8.11.
+import { tameAngle } from './angle.js'; // Ü7
 import { unitToMeter } from './calc.js';
 import { LW_TABLE } from './geometry.js';
 import { ACI } from './colors.js';
@@ -26,7 +27,7 @@ export const ap = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y 
 const detM = (m) => m[0] * m[3] - m[1] * m[2];
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const normA = (a) => { a %= TAU; return a < 0 ? a + TAU : a; };
-const wrapPi = (a) => { while (a > Math.PI) a -= TAU; while (a <= -Math.PI) a += TAU; return a; };
+const wrapPi = (v) => { let a = tameAngle(v); while (a > Math.PI) a -= TAU; while (a <= -Math.PI) a += TAU; return a; };
 
 // ---------------------------------------------------------------- seçenekler
 /**

@@ -1,5 +1,5 @@
 // Dağıtım ayarları
-export const APP_NAME = 'VoltCAD Viewer';
+export const APP_NAME = 'VoltCad 2026';
 // GitHub Pages üzerinde çalışırken depo adresi otomatik bulunur (kullanici.github.io/depo)
 function detectRepo() {
   const h = location.hostname;

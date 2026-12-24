@@ -1,0 +1,40 @@
+{
+  "\"{name}\" yüklensin mi? ({lines} satır)": "Charger \"{name}\" ? ({lines} lignes)",
+  "Betik LISP ifadeleri içeriyor.": "Le script contient des expressions LISP.",
+  "Betik çizimi kaydetmek istiyor": "Un script veut enregistrer le dessin",
+  "Betik önizleme — {name}": "Aperçu du script — {name}",
+  "Bir betiğin sizden habersiz kaydetmesi, açtığınız dosyanın bozulmuş hâliyle değişmesine yol açabilir.": "Si un script enregistre à votre insu, le fichier que vous avez ouvert peut être remplacé par une version endommagée.",
+  "Bir kez çalıştır": "Exécuter une fois",
+  "Bu oturumda hep izin ver": "Toujours autoriser pendant cette session",
+  "Dikkat: betik çizimi kaydetme komutu (QSAVE / SAVE) içeriyor.": "Attention : le script contient une commande qui enregistre le dessin (QSAVE / SAVE).",
+  "Dikkat: dosya çizimi kaydetme komutu (QSAVE / SAVE) içeriyor.": "Attention : le fichier contient une commande qui enregistre le dessin (QSAVE / SAVE).",
+  "Güvenlik — LISP dosyası": "Sécurité — Fichier LISP",
+  "Her zaman çalıştır": "Toujours exécuter",
+  "Kaydetme reddedildi.": "Enregistrement refusé.",
+  "LISP korumalı alanda çalışır (disk / ağ yok) ama çizimi değiştirebilir, komut tanımlayabilir ve çizimi kaydedebilir. Yalnız güvendiğiniz kaynaktan gelen dosyaları yükleyin.": "LISP s’exécute dans un bac à sable (pas d’accès au disque / au réseau), mais il peut modifier le dessin, définir des commandes et enregistrer le dessin. Ne chargez que des fichiers provenant de sources de confiance.",
+  "Yazdırma verisi geçersiz": "Données d’impression non valides",
+  "{name} yüklenmedi.": "{name} n’a pas été chargé.",
+  "{name} çalıştırılmadı.": "{name} n’a pas été exécuté.",
+  "Çalışan betik ya da LISP çizimi kaydetmek istiyor ({name}).": "Un script ou une routine LISP en cours d’exécution veut enregistrer le dessin ({name}).",
+  "Çalışan betik ya da LISP, çizimi şu dosyanın üzerine kaydetmek istiyor: {path}": "Un script ou une routine LISP en cours d’exécution veut enregistrer le dessin en écrasant ce fichier : {path}",
+  "Betik {n} satır. Çalıştırmadan önce içeriğini gözden geçirin:": {
+    "one": "Le script comporte {n} ligne. Vérifiez son contenu avant de l’exécuter :",
+    "many": "Le script comporte {n} lignes. Vérifiez son contenu avant de l’exécuter :",
+    "other": "Le script comporte {n} lignes. Vérifiez son contenu avant de l’exécuter :"
+  },
+  "… ve {n} satır daha": {
+    "one": "… et {n} ligne de plus",
+    "many": "… et {n} lignes de plus",
+    "other": "… et {n} lignes de plus"
+  },
+  "Kaydetme": "Ne pas enregistrer",
+  "{name}: SECURELOAD=2 — güvenilir konumda olmayan LISP yüklenmedi (klasörü TRUSTEDPATHS ile ekleyin; SECURELOAD 1 iken sorulur)": "{name} : SECURELOAD=2 — LISP situé hors d’un emplacement de confiance non chargé (ajoutez son dossier avec TRUSTEDPATHS ; la question est posée lorsque SECURELOAD vaut 1)",
+  "{name}: SECURELOAD=2 — güvenilir konumda olmayan betik çalıştırılmadı (klasörü TRUSTEDPATHS ile ekleyin; SECURELOAD 1 iken sorulur)": "{name} : SECURELOAD=2 — script situé hors d’un emplacement de confiance non exécuté (ajoutez son dossier avec TRUSTEDPATHS ; la question est posée lorsque SECURELOAD vaut 1)",
+  "Güvenilen LISP ve betik dosyaları": "Fichiers LISP et scripts de confiance",
+  "Güven dosya içeriğinin SHA-256 özetine verilir: dosya değişirse yeniden sorulur. Listeden çıkarılan dosya (otomatik yüklenen LISP, elle açılan LISP ya da betik önizlemesi) bir sonraki açılışta yine sorulur.": "La confiance est accordée à l’empreinte SHA-256 du contenu du fichier : si le fichier change, la question est posée à nouveau. Pour un fichier retiré de la liste (LISP chargé automatiquement, LISP ouvert manuellement ou aperçu de script), la question est posée à nouveau à la prochaine ouverture.",
+  "Bir klasördeki tüm dosyalara güvenmek için TRUSTEDPATHS kullanın.": "Pour faire confiance à tous les fichiers d’un dossier, utilisez TRUSTEDPATHS.",
+  "Güvenilir eklenti, LISP ve betik klasörleri (; ile ayrılmış, sonda \\... alt klasörler)": "Dossiers de confiance pour les extensions, LISP et scripts (séparés par ;, un \\... final inclut les sous-dossiers)",
+  "betik": "script",
+  "LISP": "LISP",
+  "otomatik yükleme": "chargement automatique"
+}

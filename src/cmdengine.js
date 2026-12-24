@@ -4,11 +4,18 @@ import { translate, rotate, mul, scale } from './geometry.js';
 import { transformEntity } from './document.js';
 import { ensureSymbolBlock, SYMBOLS } from './symbols.js';
 import { explodeEntity } from './modify.js';
-import { ACI } from './colors.js';
+import { ACI, setLayerColor } from './colors.js';
 import { runUndoTokens } from './undomem.js';
 import { parseModeList } from './snaps.js';
+import { parseOnOff, parseSnapGridOpt } from './tracking.js'; // Ü1.8
+import { SYSVARS } from './sysvars.js';
 import { registry as EXT } from './ext-api.js';
 import { t } from './i18n.js';
+import { SELECT_KW, allIds, lastId, groupIds } from './selectobj.js'; // Ü3.2
+import { matchKeyword } from './prompt.js';
+import { addArea } from './selection.js'; // Ü3.4
+import { polySelect, ptsBox } from './selectgeom.js';
+import { pgpState, lookupDefault, upName } from './cmdline/pgp.js'; // Ü1.3
 
 const D2R = Math.PI / 180;
 const COLOR_NAMES = { RED: 1, KIRMIZI: 1, YELLOW: 2, SARI: 2, GREEN: 3, YESIL: 3, 'YEŞİL': 3, CYAN: 4, BLUE: 5, MAVI: 5, 'MAVİ': 5, MAGENTA: 6, WHITE: 7, BEYAZ: 7, BYLAYER: 256, BYBLOCK: 0 };
@@ -35,6 +42,13 @@ export function parseScript(text) {
       continue;
     }
     if (ch === ' ' || ch === '\n') { toks.push(cur); cur = ''; i++; continue; }
+    if (cur === '' && ch === '"') { // tırnaklı değer ("Oda planı.dwg"): içindeki boşluk Enter sayılmaz; tırnaklar değere girmez
+      const j = lines.indexOf('"', i + 1), nl = lines.indexOf('\n', i);
+      const after = lines[j + 1];
+      if (j > i && (nl < 0 || j < nl) && (after === undefined || after === ' ' || after === '\n')) {
+        toks.push(lines.slice(i + 1, j)); i = j + 2; continue;
+      }
+    }
     cur += ch; i++;
   }
   if (cur) toks.push(cur);
@@ -48,18 +62,31 @@ export class CommandEngine {
   get doc() { return this.host.doc; }
   get ed() { return this.host.editor; }
 
+  /** Ü1.1: Esc çalışan betiği keser (sıradaki belirteçte "*İptal*"); iç içe çalıştırmaların hepsi durur */
+  abort() { if (this.depth) this.aborted = true; }
+  get running() { return (this.depth | 0) > 0; }
+
   async run(tokens) {
     const saved = this.q;
     this.q = tokens.flat ? [...tokens] : tokens;
+    this.depth = (this.depth | 0) + 1;
+    let tick = Date.now();
     try {
       while (this.q.length) {
+        if (this.aborted) throw Object.assign(new LispError('*İptal*'), { lispCancel: true });
+        // uzun betik olay döngüsünü kilitlemesin: ~50 ms'de bir nefes (Esc tuşu işlenebilsin)
+        if (Date.now() - tick > 50) { await new Promise((r) => setTimeout(r, 0)); tick = Date.now(); if (this.aborted) continue; }
         const tk = this.q.shift();
         if (tk == null || tk === '') continue;
         if (typeof tk === 'object' && tk.lisp) { await this.host.evalLisp(tk.lisp); continue; }
         if (typeof tk !== 'string') throw new LispError(t('komut adı bekleniyordu: {tok}', { tok: String(tk) }));
         try { await this.exec(tk); } catch (err) { if (!err?.scrCancel) throw err; } // d2x/actrec: "^C" yalnız o komutu iptal eder
       }
-    } finally { this.q = saved; }
+    } finally {
+      this.q = saved;
+      this.depth--;
+      if (!this.depth) this.aborted = false;
+    }
   }
 
   peek() { return this.q[0]; }
@@ -106,28 +133,68 @@ export class CommandEngine {
     return String(tk);
   }
 
+  /**
+   * Seçim istemi: etkileşimli istemle aynı seçenekler (src/selectobj.js) — W, C, BOX, F, WP, CP, G, ALL, L, P, A, R, U, SI…
+   * Dönüş: kimlikler; .areas: kesişen pencere/çokgenle seçilenler (Map kimlik → kutu) — ESNET kullanır.
+   */
   async selection() {
-    const ids = new Set();
+    const ids = new Set(), hist = [], areas = new Map();
+    let mode = 'add', single = false;
+    const put = (list, area = null) => {
+      const old = list.map((id) => [id, areas.get(id)]);
+      if (mode === 'add') {
+        if (area) for (const id of list) addArea(areas, id, area);
+        for (const [id, a] of list.areas || []) addArea(areas, id, a); // ekranda yapılan seçim
+      }
+      const l = list.filter((id) => (mode === 'remove') === ids.has(id));
+      const touched = mode === 'add' && old.some(([id, a]) => areas.get(id) !== a); // zaten seçili nesneyi kesen yeni pencere de bir adımdır
+      if (l.length || touched) hist.push({ l, mode, old });
+      for (const id of l) if (mode === 'remove') { ids.delete(id); areas.delete(id); } else ids.add(id);
+      return list.length > 0;
+    };
+    const at = (p) => { const id = this.ed.hitTest(p[0], p[1], this.ed.tol(8)); return id == null ? [] : [id]; };
+    const ask = async () => (await this.host.getSelection(t('Nesneleri seçin (Enter: bitir): '))) || [];
+    const path = async () => { const pts = []; while (!this.isEnd(this.peek())) pts.push(await this.point(pts.at(-1))); this.q.shift(); return pts; };
     for (;;) {
       const tk = this.q.length ? await this.next() : undefined;
-      if (tk === undefined) { if (!ids.size) { const s = await this.host.getSelection(t('Nesneleri seçin (Enter: bitir): ')); for (const id of s || []) ids.add(id); } break; }
+      let got = false;
+      if (tk === undefined) { if (!ids.size) put(await ask()); break; }
       if (tk === '' || tk === null) break;
-      if (tk === PAUSE) { const s = await this.host.getSelection(t('Nesneleri seçin (Enter: bitir): ')); for (const id of s || []) ids.add(id); continue; }
-      if (tk instanceof PickSet) tk.ids.forEach((id) => ids.add(id));
-      else if (tk instanceof Ename) ids.add(tk.id);
-      else if (Array.isArray(tk)) { const p = toPoint(tk); const id = this.ed.hitTest(p[0], p[1], this.ed.tol(8)); if (id != null) ids.add(id); }
+      if (tk === PAUSE) got = put(await ask());
+      else if (tk instanceof PickSet) got = put(tk.ids);
+      else if (tk instanceof Ename) got = put([tk.id]);
+      else if (Array.isArray(tk)) got = put(at(toPoint(tk)));
       else if (typeof tk === 'string') {
-        const u = tk.toUpperCase();
-        if (u === 'L' || u === 'LAST') { const o = this.doc.order; if (o.length) ids.add(o[o.length - 1]); }
-        else if (u === 'P' || u === 'PREVIOUS') (this.host.prevSelection || []).forEach((id) => ids.add(id));
-        else if (u === 'ALL' || u === 'TÜMÜ') this.doc.order.forEach((id) => ids.add(id));
-        else if (u === 'W' || u === 'C') { const p = await this.point(), q = await this.point(); this.ed.boxSelect([Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])], u === 'C').forEach((id) => ids.add(id)); }
-        else { const p = this.parsePoint(tk); const id = this.ed.hitTest(p[0], p[1], this.ed.tol(8)); if (id != null) ids.add(id); }
+        const id = matchKeyword(tk, SELECT_KW)?.id;
+        switch (id) {
+          case 'last': { const l = lastId(this.doc); got = put(l == null ? [] : [l]); break; }
+          case 'previous': got = put(this.host.prevSelection || []); break;
+          case 'all': got = put(allIds(this.doc)); break;
+          case 'window': got = put(...await this.boxOf(() => false)); break;
+          case 'crossing': got = put(...await this.boxOf(() => true)); break;
+          case 'box': got = put(...await this.boxOf((p, q) => q[0] < p[0])); break;
+          case 'fence': got = put(polySelect(this.doc, await path(), 'fence')); break;
+          case 'wpolygon': got = put(polySelect(this.doc, await path(), 'window')); break;
+          case 'cpolygon': { const poly = await path(); got = put(polySelect(this.doc, poly, 'crossing'), Object.assign(ptsBox(poly), { poly })); break; }
+          case 'group': { const n = await this.text(t('Grup adını girin')), g = groupIds(this.doc, n); if (!g) throw new LispError(t('Grup bulunamadı: {name}', { name: n })); got = put(g); break; }
+          case 'add': case 'remove': mode = id; break;
+          case 'undo': { const h = hist.pop(); for (const x of h?.l || []) if (h.mode === 'remove') ids.add(x); else ids.delete(x); for (const [x, a] of h?.old || []) if (a) areas.set(x, a); else areas.delete(x); break; }
+          case 'single': single = true; break;
+          case 'auto': case 'multiple': case 'subobject': case 'object': break;
+          default: got = put(at(this.parsePoint(tk)));
+        }
       }
+      if (single && got) break;
     }
     const out = [...ids].filter((id) => this.doc.items.has(id));
     this.host.prevSelection = out;
+    if (areas.size) out.areas = areas;
     return out;
+  }
+  async boxOf(crossing) {
+    const p = await this.point(), q = await this.point(p);
+    const box = [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])], c = crossing(p, q);
+    return [this.ed.boxSelect(box, c), c ? box : null];
   }
 
   props() { return this.ed.newEntityProps(); }
@@ -261,7 +328,7 @@ export class CommandEngine {
           if (k === 'M' || k === 'MAKE') { const v = await this.text(); this.doc.addLayer(v); ed.currentLayer = v; }
           else if (k === 'S' || k === 'SET') { const v = await this.text(); if (!this.doc.layers.has(v)) throw new LispError(t('katman yok: {name}', { name: v })); ed.currentLayer = v; }
           else if (k === 'N' || k === 'NEW') for (const v of await names()) this.doc.addLayer(v);
-          else if (k === 'C' || k === 'COLOR') { const col = colorOf(await this.text()); const ls = match(await names()); for (const L of ls) L.color = ACI[col] || L.color; }
+          else if (k === 'C' || k === 'COLOR') { const col = colorOf(await this.text()); const ls = match(await names()); for (const L of ls) if (ACI[col]) setLayerColor(L, ACI[col], col); }
           else if (k === 'LT' || k === 'LTYPE') { const lt = (await this.text()).toUpperCase(); for (const L of match(await names())) L.lt = lt; }
           else if (k === 'ON') for (const L of match(await names())) L.off = false;
           else if (k === 'OFF') for (const L of match(await names())) L.off = true;
@@ -313,9 +380,27 @@ export class CommandEngine {
         ed.osnap = !/^(NONE|OFF|0)$/i.test(String(tk ?? ''));
         return;
       }
-      case 'ORTHO': { const tk = await this.next(); ed.ortho = /^(ON|1)$/i.test(String(tk)); return; }
-      case 'QSAVE': case 'SAVE': this.host.app?.save?.(); return;
+      case 'ORTHO': { const tk = await this.next(); ed.ortho = parseOnOff(tk) === true; if (ed.ortho) ed.polar = false; return; } // Ü1.8: Ortho açılınca Polar kapanır
+      case 'SNAP': case 'GRID': { // Ü1.8: betikte tek belirteçli biçim (SNAP 10 / SNAP ON / GRID OFF / GRID 2X)
+        const tk = await this.next(), o = parseSnapGridOpt(tk, n), on = n === 'SNAP' ? 'SNAPMODE' : 'GRIDMODE', un = n === 'SNAP' ? 'SNAPUNIT' : 'GRIDUNIT';
+        const c = { editor: ed, app: this.host.app, doc: this.doc };
+        if (o.kind === 'on' || o.kind === 'off') SYSVARS.set(on, o.kind === 'on' ? 1 : 0, { ctx: c, source: 'script' });
+        else if (o.kind === 'spacing') { const su = SYSVARS.get('SNAPUNIT', c) || [10, 10]; SYSVARS.set(un, o.times != null ? [su[0] * o.times, su[1] * o.times] : [o.value, o.value], { ctx: c, source: 'script' }); SYSVARS.set(on, 1, { ctx: c, source: 'script' }); }
+        else if (o.kind === 'snap' && n === 'GRID') SYSVARS.set('GRIDUNIT', [0, 0], { ctx: c, source: 'script' });
+        else throw new LispError(`${n}: ${tk}`);
+        return;
+      }
+      case 'QSAVE': case 'SAVE': await this.host.app?.save?.(); return; // Ü0 Y-3: onay sorusu beklenir
+      case 'SAVEAS': { // Ü2.5: SAVEAS biçim dosya (FILEDIA'dan bağımsız, AutoCAD betiklerindeki gibi)
+        if (!this.host.app?.saveAsScript) throw new LispError(t('Bu ortamda dosya işlemi yok.'));
+        const fmt = await this.text(t('Dosya biçimi: ')), file = await this.text(t('Dosya adı: '));
+        await this.host.app.saveAsScript(fmt, file); return;
+      }
       default: {
+        { // Ü1.3: acad.pgp takma adı (kullanıcı → varsayılan) → hedef komutla yeniden dene (bir düzey)
+          const pg = this._pgp ? null : (pgpState.user[name] || pgpState.user[n] || lookupDefault(name) || lookupDefault(n));
+          if (pg && upName(pg) !== name) { this._pgp = true; try { return await this.exec(pg); } finally { this._pgp = false; } }
+        }
         if (await this.host.runLispCommand?.(n)) return;
         for (const hk of EXT.scriptHooks || []) if (hk.fallback && await hk.fallback(raw, this)) return; // d2x/actrec: düzenleyici komutları
         throw new LispError(`bilinmeyen komut: ${raw}`);

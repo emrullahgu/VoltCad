@@ -1,11 +1,21 @@
 // Varlıkları (entity) çizilebilir ilkel öğelere (primitive) dönüştürür.
 // Matris: [a, b, c, d, e, f]  =>  x' = a*x + c*y + e ; y' = b*x + d*y + f
+import { mlinePaths } from './mline.js';
+import { dimDisplayBlock } from './dimblock.js'; // Ü2.10b
+import { tessRaster, imgBox } from './raster/prims.js'; // Ü2.4
+import { tameAngle } from './angle.js'; // Ü7
 import { ACI, rgbIntToHex } from './colors.js';
 import { wipeoutRing } from './wipeout.js';
 import { textProps, DEFAULT_FONT } from './textltype.js';
 import { withFallbacks } from './fontstack.js';
 import { registry as EXT } from './ext-api.js';
 import { transformDefLines, defLinesOf, gradientSpec, selectRingsByStyle } from './hatchpat.js';
+import { proxyPrims } from './proxy/display.js'; // Ü2.7: proxy / özel sınıf grafiği
+import { isOle, oleInfo, olePlaceholder } from './ole.js'; // u2-1-ole: OLE2FRAME yer tutucu
+import { olePreview, emitPreview } from './ole/preview.js'; // u2-2-ole-onizleme: gömülü önizleme (EMF/WMF/DIB)
+import { hasFormatting } from './text/mtext.js'; // Ü3.7: biçimli MTEXT yerleşimi
+import { layoutMText } from './text/mtextlayout.js';
+import { fitAligned } from './text/dtext.js';
 
 export const I = [1, 0, 0, 1, 0, 0];
 export const mul = (m, n) => [
@@ -22,7 +32,7 @@ const TAU = Math.PI * 2;
 
 // ---------- Yardımcılar ----------
 function arcPts(cx, cy, r, a0, a1, ccw = true) {
-  let sweep = ccw ? a1 - a0 : a0 - a1;
+  let sweep = tameAngle(ccw ? a1 - a0 : a0 - a1);
   while (sweep <= 1e-9) sweep += TAU;
   if (sweep > TAU) sweep = TAU;
   const n = Math.max(6, Math.ceil((sweep / TAU) * 96));
@@ -35,7 +45,7 @@ function arcPts(cx, cy, r, a0, a1, ccw = true) {
 }
 
 function ellipsePts(cx, cy, mx, my, ratio, t0, t1, ccw = true) {
-  let sweep = ccw ? t1 - t0 : t0 - t1;
+  let sweep = tameAngle(ccw ? t1 - t0 : t0 - t1);
   while (sweep <= 1e-9) sweep += TAU;
   if (sweep > TAU + 1e-9) sweep = TAU;
   const n = Math.max(8, Math.ceil((sweep / TAU) * 128));
@@ -78,6 +88,30 @@ export function bulgePts(verts, closed) {
   return pts;
 }
 
+/**
+ * Polyline yakalama noktaları (Ü1.1): köşeler (END, k=0) ve parça ortaları (MID, k=1). Yaylı parçanın ortası kirişin
+ * ortası değil yayın orta noktasıdır: kiriş ortası + (b·dy/2, −b·dx/2) (b = bulge; sagitta = b·kiriş/2, sağ normal yönünde).
+ * Dönüş düz sayı dizisi [x, y, k, …] (m matrisiyle dönüştürülmüş; işçi paketlemesinde sayı dizisi olarak taşınır).
+ */
+export function polySnapPts(verts, closed, m = null) {
+  const out = [];
+  const n = verts.length;
+  const push = (x, y, k) => {
+    if (m) out.push(m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5], k);
+    else out.push(x, y, k);
+  };
+  for (let i = 0; i < n; i++) push(verts[i].x, verts[i].y, 0);
+  const segs = closed ? n : n - 1;
+  for (let i = 0; i < segs; i++) {
+    const p = verts[i], q = verts[(i + 1) % n];
+    const dx = q.x - p.x, dy = q.y - p.y;
+    if (Math.hypot(dx, dy) < 1e-12) continue;
+    const b = p.bulge || 0;
+    push((p.x + q.x) / 2 + (b * dy) / 2, (p.y + q.y) / 2 - (b * dx) / 2, 1);
+  }
+  return out;
+}
+
 /** NURBS (de Boor) değerlendirmesi */
 function nurbsPts(deg, ctrl, knots, weights) {
   const n = ctrl.length;
@@ -112,6 +146,23 @@ function nurbsPts(deg, ctrl, knots, weights) {
     out.push(d[deg][0] / d[deg][2], d[deg][1] / d[deg][2]);
   }
   return out;
+}
+
+/** Parça başına başlangıç/bitiş genişliği olan polyline parçalarının dolgu halkaları (yaylar parçalanır) */
+function taperedFills(verts, closed, emit) {
+  const n = verts.length;
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const a = verts[i], b = verts[(i + 1) % n], w0 = a.startWidth || 0, w1 = a.endWidth || 0;
+    if (!w0 && !w1) continue;
+    const p = bulgePts([{ x: a.x, y: a.y, bulge: a.bulge || 0 }, { x: b.x, y: b.y, bulge: 0 }], false), m = p.length / 2, L = [], R = [];
+    if (m < 2) continue;
+    for (let k = 0; k < m; k++) {
+      const q = Math.max(0, k - 1) * 2, r = Math.min(m - 1, k + 1) * 2, dx = p[r] - p[q], dy = p[r + 1] - p[q + 1], d = Math.hypot(dx, dy) || 1;
+      const h = (w0 + ((w1 - w0) * k) / (m - 1)) / 2, nx = (-dy / d) * h, ny = (dx / d) * h;
+      L.push(p[2 * k] + nx, p[2 * k + 1] + ny); R.unshift(p[2 * k] - nx, p[2 * k + 1] - ny);
+    }
+    emit([...L, ...R]);
+  }
 }
 
 /** Uydurma noktalarından Catmull-Rom eğrisi */
@@ -232,7 +283,7 @@ export function inBlockChain(chain, name) {
 }
 /**
  * @param e ham varlık
- * @param ctx { m, layer, color, blocks, depth }
+ * @param ctx { m, layer, color, blocks, depth, styles?, pass? } — pass: açılım bütçesi (newTessPass / fullTessPass)
  * @param out ilkel listesi
  */
 // DWG çizgi kalınlığı indeksleri (mm x 100); 29=ByLayer, 30=ByBlock, 31=Default
@@ -248,6 +299,68 @@ function ltOf(e, inherited) {
   if (!n || n === 'BYLAYER') return null;
   if (n === 'BYBLOCK') return inherited ?? null;
   return n;
+}
+
+// Ü7 O-2: kötü niyetli çizime karşı açılım bütçesi (TEK düzen: 2B, işçi, 3B, dosya yazımı). Derinlik sınırı (16) tek başına
+// yetmez: her düzeyde 10 INSERT içeren 16 düzeylik blok zinciri 10^16 çağrı, 10^6 × 10^6 MINSERT de aynı biçimde arayüzü
+// dondurur. Üst düzey her blok başvurusu kendi payını açar; paylar çizim düzeyindeki ortak bütçeden (ctx.pass) düşer.
+// Harcama birimi: gezilen her alt nesne ve her MINSERT kopyası 1 (boş ya da görünmez içerik de sayılır), bir alt nesnenin ilk
+// ilkelinden sonraki her ilkel 1, ilkellerin veri yükünün her POINTS_PER_UNIT noktası 1 (küsurat başvuru içinde birikir; her
+// ilkelin ilk 5 noktası — çizgi, kapalı dikdörtgen — ilkelin içindedir). Yani harcama hem süreyi hem belleği sınırlar: bir nokta
+// 16 bayttır, belge toplamının (6M birim) nokta belleği en çok ~1,2 GB, tek başvurununki ~0,4 GB olur.
+// Bütçe bitince kalan alt nesneler çizilmez ve sonuç SESSİZCE eksik kalmaz: pass.truncated (document.js truncated →
+// src/ext/tesslimit.js uyarısı; perfworker.js F_TRUNC).
+/**
+ * Birim cinsinden sınırlar (sınamalar değiştirebilir). ref: tek üst düzey başvuru · doc: belge toplamı · rest: belge bütçesinin
+ * son onda birine girilince başvuru başına pay (görünüm tümden boş kalmasın) · minsert: tek dizide en çok kopya (ilk satırlar) ·
+ * explode: PARÇALA'nın üretebileceği en çok nesne (aşan başvuru olduğu gibi kalır)
+ */
+export const TESS_LIMITS = { ref: 2_000_000, doc: 6_000_000, rest: 200, minsert: 1_000_000, explode: 1_000_000 };
+/** Bir harcama birimine karşılık gelen nokta (belleğin üst sınırını belirler: birim başına 192 bayt) */
+const POINTS_PER_UNIT = 12, FREE_POINTS = 5;
+/** Kalan bütçeden bir başvurunun payı: olağan durumda en çok ref; son onda birlik yedekten en çok rest (view3d.js de kullanır) */
+export const budgetShare = (left, ref, rest, total) => Math.max(0, Math.min(ref, Math.max(left - Math.floor(total / 10), Math.min(rest, left))));
+/**
+ * Bütçe kaydı; tess bağlamında ctx.pass olarak verilir ve çağrılar arasında paylaşılabilir. Verilmezse her başvuru TESS_LIMITS.ref
+ * ile sınırlıdır ama kesilme bildirilemez: sonucu SAKLAYAN çağıran pass vermeli ve truncated'a bakmalıdır.
+ * left: kalan birim · used: bu kayıtla harcanan · truncated: en az bir başvuru kısaltıldı (çağıran sıfırlar)
+ */
+export const newTessPass = (left = TESS_LIMITS.doc) => ({ left: Math.max(0, left), used: 0, truncated: false });
+/** Pay kuralı çağıranda (3B): kalan bütçenin tamamı tek başvuruya verilir */
+export const wholeTessPass = (left) => ({ ...newTessPass(left), whole: true });
+/** Sınırsız açılım: DOSYAYA YAZIM yolları kullanır; kesilmiş açılım kaydedilirse veri kaybı olurdu */
+export const fullTessPass = () => ({ ...wholeTessPass(Number.MAX_SAFE_INTEGER), full: true });
+/** Bütçeden bir birim harcar; bittiyse false */
+function spend(b) {
+  if (b.left > 0) { b.left--; return true; }
+  b.hit = true;
+  return false;
+}
+/** Son sayımdan beri out'a eklenen ilkelleri bütçeye yazar (yeni nesnenin ilk ilkeli ziyaret biriminin içindedir) */
+function charge(b, out) {
+  let w = -1;
+  for (let i = b.seen; i < out.length; i++) {
+    const p = out[i];
+    w++;
+    let n = 0; // nokta (iki sayı) cinsinden veri yükü
+    if (p.pts) n = (p.pts.length + (p.sn ? p.sn.length : 0)) >> 1;
+    else if (p.rings) for (const r of p.rings) n += r.length >> 1;
+    else if (p.str) n = p.str.length >> 4;
+    if (n > FREE_POINTS) b.pts += n - FREE_POINTS;
+  }
+  b.seen = out.length;
+  if (b.pts >= POINTS_PER_UNIT) { const u = Math.floor(b.pts / POINTS_PER_UNIT); w = Math.max(w, 0) + u; b.pts -= u * POINTS_PER_UNIT; }
+  if (w > 0) b.left -= w;
+}
+/** MINSERT satır / sütun sayısı: tam sayı ve en çok max kopya (ilk satırlar). view3d.js de kullanır. */
+export function minsertGrid(e, max = TESS_LIMITS.minsert) {
+  let cols = Math.max(1, Math.floor(e.columnCount) || 1), rows = Math.max(1, Math.floor(e.rowCount) || 1);
+  const clamped = cols * rows > max;
+  if (clamped) {
+    cols = Math.min(cols, max);
+    rows = Math.max(1, Math.min(rows, Math.floor(max / cols)));
+  }
+  return { cols, rows, clamped };
 }
 
 export function tess(e, ctx, out) {
@@ -273,8 +386,8 @@ export function tess(e, ctx, out) {
   };
   const fill = (rings, mm = m, extra = {}) => {
     const rr = rings.filter((r) => r.length >= 6).map((r) => {
-      const t = [];
-      for (let i = 0; i < r.length; i += 2) { const p = apply(mm, r[i], r[i + 1]); t.push(p[0], p[1]); }
+      const t = new Array(r.length);
+      for (let i = 0; i < r.length; i += 2) { const p = apply(mm, r[i], r[i + 1]); t[i] = p[0]; t[i + 1] = p[1]; }
       return t;
     });
     if (rr.length) out.push({ t: 'fill', rings: rr, layer, color, ...extra });
@@ -292,6 +405,9 @@ export function tess(e, ctx, out) {
     if (st?.ff) q.ff = st.ff;
     if (st?.fi) q.fi = true;
     if (st?.sn) q.sn = st.sn;
+    if (st?.sx) { q.sx = st.sx; if (st.bx) q.bx = st.bx; } // u2-9-shx-font: SHX ana / büyük yazı tipi (çizici çözümler)
+    if (st?.tf) q.tf = st.tf; // TrueType dosya anahtarı (kullanıcı aile eşlemesi)
+    if (st?.fb) q.fb = true;
     out.push(q);
   };
 
@@ -329,9 +445,14 @@ export function tess(e, ctx, out) {
         const nx = (-(y1 - y0) / L) * w / 2, ny = ((x1 - x0) / L) * w / 2;
         fill([[x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny]], mo);
       }
+      if (!w && verts.some((v) => v.startWidth || v.endWidth)) taperedFills(verts, closed, (rg) => fill([rg], mo)); // Ü1.10: parça başına genişlik
       const hasBulge = verts.some((v) => v.bulge);
+      const n0 = out.length;
       pl(pts, closed, hasBulge, mo);
       if (w > 0) out[out.length - 1] && (out[out.length - 1].width = w);
+      // Ü1.1: yaylı polylinede tesselasyon noktaları köşe değildir — gerçek köşeler (END) ve parça ortaları (MID; yay
+      // parçasında yayın orta noktası) ilkelde taşınır (editor.snapsOf). Düz polylinede noktalar zaten köşedir.
+      if (hasBulge && out.length > n0) out[out.length - 1].sn = polySnapPts(verts, closed, mo);
       break;
     }
     case 'POLYLINE3D': {
@@ -374,6 +495,10 @@ export function tess(e, ctx, out) {
       const hmap = { 0: 'left', 1: 'center', 2: 'right', 3: 'left', 4: 'center', 5: 'left' };
       const vmap = { 0: 'alphabetic', 1: 'bottom', 2: 'middle', 3: 'top' };
       const sp = textProps(t, ctx.styles, false); // genişlik/eğiklik nesneden, yazı tipi ve sabit yükseklik stilden
+      if (ha === 3 || ha === 5) { // Ü3.7: hizalı (A) / sığdır (F) — iki noktanın arasını doldurur
+        const s = cleanText(str), ft = fitAligned(t, { h: sp.h, wf: sp.wf, w: sp.h > 0 && s ? textWidth(s, sp.h) : 0 });
+        if (ft) { text(ft.x, ft.y, ft.h, ft.rot, s, 'left', vmap[va] || 'alphabetic', t.extrusionDirection?.z < -0.5 ? mo : m, ft.wf, sp); break; }
+      }
       text(pos.x, pos.y, sp.h, t.rotation || 0, cleanText(str), hmap[ha] || 'left', ha === 4 ? 'middle' : vmap[va] || 'alphabetic', t.extrusionDirection?.z < -0.5 ? mo : m, sp.wf, sp);
       break;
     }
@@ -381,6 +506,19 @@ export function tess(e, ctx, out) {
       const sp = textProps(e, ctx.styles, true); // MTEXT: genişlik faktörü ve eğiklik stilden
       const h = sp.h;
       const rot = e.direction && (e.direction.x || e.direction.y) ? Math.atan2(e.direction.y, e.direction.x) : e.rotation || 0;
+      if (e.columnCount > 1 || hasFormatting(e.text)) { // Ü3.7: biçimli MTEXT (yükseklik, renk, çizgiler, yığın, hizalama, sütun)
+        const ip0 = e.insertionPoint;
+        const mm0 = mul(m, mul(translate(ip0.x, ip0.y), rotate(rot)));
+        const L = layoutMText(e, { measure: textWidth, baseH: h, wf: sp.wf, width: e.rectWidth > 0 ? e.rectWidth : 0 });
+        for (const g of L.glyphs) {
+          const n0 = out.length;
+          text(g.x, g.y, g.h, 0, g.str, 'left', 'alphabetic', mm0, g.wf, { ...sp, ff: g.ff || sp.ff, fi: g.fi || sp.fi, obl: g.obl ?? sp.obl });
+          const q = out[n0];
+          if (q) { if (g.color) q.color = g.color; if (g.fb) q.fb = true; }
+        }
+        for (const ln of L.lines) { const n0 = out.length; pl(ln.pts, false, false, mm0); if (ln.color && out[n0]) out[n0].color = ln.color; }
+        break;
+      }
       const lines = wrapLines(cleanMText(e.text), h, e.rectWidth > 0 ? e.rectWidth / sp.wf : e.rectWidth);
       const ap = e.attachmentPoint || 1;
       const col = (ap - 1) % 3, row = Math.floor((ap - 1) / 3);
@@ -398,39 +536,62 @@ export function tess(e, ctx, out) {
     }
     case 'INSERT': case 'DIMENSION': case 'ARC_DIMENSION': case 'LARGE_RADIAL_DIMENSION': case 'ACAD_TABLE': {
       if (ctx.depth > 16) break;
-      const blk = e._native ? null : ctx.blocks.get(e.name);
-      if (e._native && e._kind && ['rad', 'dia', 'ang', 'arclen', 'ord'].includes(e._kind)) { dimSpecial(e, pl, fill, text); break; }
+      let blk = e._native ? null : ctx.blocks.get(e.name);
+      if (blk && e._pass?.snap) blk = dimDisplayBlock(e, blk); // Ü2.10b: ölçeklenen / metni değişen ölçünün değeri güncel çizilir
+      // u2-9-shx-font: bloksuz (VoltCAD) ölçü yazısı DIMTXSTY varsayılanı olan STANDARD stilinin yazı tipiyle çizilir
+      const dimFont = e.type !== 'INSERT' && ctx.styles?.size ? dimFontProps(ctx.styles) : null;
+      const dtext = dimFont ? (x, y, h, rot, str, ha, va, mm, wf, st) => text(x, y, h, rot, str, ha, va, mm, wf, st || dimFont) : text;
+      if (e._native && e._kind && ['rad', 'dia', 'ang', 'arclen', 'ord'].includes(e._kind)) { dimSpecial(e, pl, fill, dtext); break; }
       if (!blk && e.type !== 'INSERT' && e.subDefinitionPoint1 && e.subDefinitionPoint2) {
-        dimNative(e, ctx, pl, fill, text);
+        dimNative(e, ctx, pl, fill, dtext);
         break;
       }
       if (blk && inBlockChain(ctx.chain, e.name)) break; // döngüsel blok başvurusu (A→…→A): bir kez çizilir, geri kenar atlanır
       if (blk) {
-        const childCtx = { ...ctx, layer, color: color, lt, lw, lts, depth: ctx.depth + 1, chain: { name: e.name, up: ctx.chain } };
-        if (e.type === 'INSERT') {
-          const bp = blk.basePoint || { x: 0, y: 0 };
-          const ip = e.insertionPoint;
-          const cols = Math.max(1, e.columnCount || 1), rows = Math.max(1, e.rowCount || 1);
-          // görünürlük durumlu (dinamik) blok: yalnız etkin duruma ait nesneler
-          let ents = blk.entities;
-          if (blk._vis?.states?.length) {
-            const st = blk._vis.states.find((s) => s.name === e._state) || blk._vis.states[0];
-            const keep = new Set(st.idx);
-            ents = blk.entities.filter((_, i) => keep.has(i));
+        const pass = ctx.pass || null;
+        const start = ctx.budget ? 0 : pass?.whole ? pass.left : budgetShare(pass ? pass.left : TESS_LIMITS.doc, TESS_LIMITS.ref, TESS_LIMITS.rest, TESS_LIMITS.doc);
+        const budget = ctx.budget || { left: start, hit: false, seen: out.length, pts: 0 };
+        const childCtx = { ...ctx, layer, color: color, lt, lw, lts, depth: ctx.depth + 1, chain: { name: e.name, up: ctx.chain }, budget };
+        const children = (ents) => { for (const be of ents) { if (!spend(budget)) break; tess(be, childCtx, out); charge(budget, out); } };
+        try {
+          if (e.type === 'INSERT') {
+            const bp = blk.basePoint || { x: 0, y: 0 };
+            const ip = e.insertionPoint;
+            const { cols, rows, clamped } = minsertGrid(e, pass?.full ? Infinity : undefined); // dev dizi kırpılır (ilk satırlar çizilir)
+            if (clamped) budget.hit = true;
+            // görünürlük durumlu (dinamik) blok: yalnız etkin duruma ait nesneler
+            let ents = blk.entities;
+            if (blk._vis?.states?.length) {
+              const st = blk._vis.states.find((s) => s.name === e._state) || blk._vis.states[0];
+              const keep = new Set(st.idx);
+              ents = blk.entities.filter((_, i) => keep.has(i));
+              budget.left -= blk.entities.length - ents.length; // elenenler de gezildi
+            }
+            const n = cols * rows;
+            for (let k = 0; k < n; k++) {
+              if (!spend(budget)) break; // her kopya da bir birim: boş bloğun dizisi de sınırlı
+              const c = k % cols, r = (k - c) / cols;
+              const local = mul(translate(ip.x, ip.y), mul(rotate(e.rotation || 0), mul(translate(c * (e.columnSpacing || 0), r * (e.rowSpacing || 0)), mul(scale(e.xScale ?? 1, e.yScale ?? 1), translate(-bp.x, -bp.y)))));
+              childCtx.m = mul(mo, local);
+              children(ents);
+            }
+          } else {
+            childCtx.m = m;
+            children(blk.entities);
           }
-          for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-            const local = mul(translate(ip.x, ip.y), mul(rotate(e.rotation || 0), mul(translate(c * (e.columnSpacing || 0), r * (e.rowSpacing || 0)), mul(scale(e.xScale ?? 1, e.yScale ?? 1), translate(-bp.x, -bp.y)))));
-            childCtx.m = mul(mo, local);
-            for (const be of ents) tess(be, childCtx, out);
+        } finally {
+          if (!ctx.budget && pass) { // üst düzey başvuru bitti: harcama ortak bütçeye yazılır
+            const used = start - Math.max(0, budget.left);
+            pass.left -= used; pass.used += used;
+            if (budget.hit) pass.truncated = true;
           }
-        } else {
-          childCtx.m = m;
-          for (const be of blk.entities) tess(be, childCtx, out);
         }
+      } else if (e.type === 'ACAD_TABLE') {
+        tableGrid(e, pl, text); // u2-1-ole: grafik bloğu çözülemeyen tablo hücre verisinden çizilir
       } else if (e.type !== 'INSERT' && e.textPoint) {
-        text(e.textPoint.x, e.textPoint.y, 2.5, e.textRotation || 0, e.text || String(+(e.measurement || 0).toFixed(2)), 'center', 'middle');
+        dtext(e.textPoint.x, e.textPoint.y, 2.5, e.textRotation || 0, e.text || String(+(e.measurement || 0).toFixed(2)), 'center', 'middle');
       }
-      if (e.attribs) for (const a of e.attribs) tess(a, { ...ctx, layer: ctx.layer, depth: ctx.depth }, out);
+      if (e.attribs) for (const a of e.attribs) { if (ctx.budget && !spend(ctx.budget)) break; tess(a, { ...ctx, layer: ctx.layer, depth: ctx.depth }, out); }
       break;
     }
     case 'HATCH': {
@@ -505,6 +666,7 @@ export function tess(e, ctx, out) {
         break;
       }
       const o = e.position || e.insertionPoint, u = e.uPixel || e.uVector, v = e.vPixel || e.vVector, s = e.imageSize;
+      if (!e._src && e._idef) { tessRaster(e, { m, apply, pl, text, out, layer, color, blocks: ctx.blocks, full: !!ctx.pass?.full }); break; } // Ü2.4: dosyadan resim
       if (o && u && v && s) {
         const W = s.x, H = s.y;
         if (e._src) {
@@ -518,15 +680,90 @@ export function tess(e, ctx, out) {
       break;
     }
     case 'MLINE': {
-      const verts = e.vertices || [];
-      pl(verts.flatMap((v) => [(v.vertex || v).x, (v.vertex || v).y]), (e.flags & 2) === 2);
+      for (const q of mlinePaths(e)) { // Ü2.10b: elemanlar, kapaklar, gönye, dolgu (src/mline.js)
+        const n0 = out.length;
+        if (q.fill) fill([q.fill]); else pl(q.pts, q.closed);
+        if (out.length === n0) continue;
+        const o = out[n0], s = q.fill ? { c: q.c, tc: q.tc } : q.el;
+        if (s?.tc != null || (s?.c > 0 && s.c < 256)) o.color = entColor(s.tc != null ? { colorIndex: 257, color: s.tc } : { colorIndex: s.c }, ctx.color);
+        if (!q.fill && q.el?.lt && !/^BY(LAYER|BLOCK)$/i.test(q.el.lt)) o.lt = q.el.lt.toUpperCase();
+      }
+      break;
+    }
+    case 'OLE2FRAME': case 'OLEFRAME': { // u2-1-ole: içerik çizilemez → çerçeve + etiketli yer tutucu (ilkeller ph: DXF'e yazılmaz)
+      const info = isOle(e) ? oleInfo(e) : null;
+      if (!info) break;
+      const n0 = out.length;
+      // u2-2-ole-onizleme: gömülü önizleme (EMF/WMF vektör, DIB/PNG/JPEG resim) çözülebiliyorsa çerçevenin içine çizilir;
+      // çözülemezse (bozuk/büyük/tanınmayan veri) Ü2.1 yer tutucusu kalır. Veri hiç değiştirilmez.
+      const pv = info.hex ? olePreview(info.hex) : null;
+      if (pv) olePreviewPrims(pv, info.corners, m, out, pl, fill, text, layer, color);
+      else olePlaceholder(info, pl, text);
+      for (let k = n0; k < out.length; k++) out[k].ph = true;
       break;
     }
     default: { // eklenti türleri (ext-api registerEntityTess, ör. yerel REGION)
       const f = EXT.entityTess?.[e.type];
       if (f) f(e, { pl, fill, m, ctx, out });
+      else if (e._pass?.raw) proxyPrims(e, ctx, out, m, tess, pl); // Ü2.7: ham varlığın kendi grafik metadosyası
       break;
     }
+  }
+}
+
+/**
+ * u2-2-ole-onizleme: OLE önizleme öğelerini ilkellere çevirir. Renkler gerçek renktir (tc: ekran/PDF görüntü rengi dönüşümü
+ * uygulanmaz — beyaz hücre zemini açık arka planda siyaha dönmesin), çizgi tipi sürekli, ince kalem. Çerçeve çizgisi oleFrame
+ * işaretlidir (AutoCAD OLEFRAME=2: ekranda görünür, çizdirilmez). Metadosya önizlemesinin altına beyaz zemin konur (AutoCAD gibi
+ * opak; koyu arka planda siyah yazı okunur, içine tıklayınca nesne seçilir).
+ */
+function olePreviewPrims(pv, corners, m, out, pl, fill, text, layer, color) {
+  const det = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1;
+  const mark = (n0, extra) => { for (let k = n0; k < out.length; k++) Object.assign(out[k], extra); };
+  if (pv.kind === 'emf' || pv.kind === 'wmf') { const n0 = out.length; fill([corners.flatMap((p) => [p.x, p.y])]); mark(n0, { tc: '#ffffff', oleBg: true }); }
+  emitPreview(pv, corners, {
+    pl: (pts, closed, c, w) => { const n0 = out.length; pl(pts, closed); mark(n0, { tc: c, lt: 'CONTINUOUS', lw: 9, ...(w > 0 ? { width: w * det } : {}) }); },
+    fill: (rings, c) => { const n0 = out.length; fill(rings); mark(n0, { tc: c }); },
+    text: (q) => {
+      const wf = q.adv > 0 ? Math.max(0.3, Math.min(3, q.adv / (textWidth(q.str, q.h) || q.adv))) : 1;
+      const n0 = out.length; text(q.x, q.y, q.h, q.rot, q.str, q.ha, 'alphabetic', m, wf, { ff: q.ff || null, fi: !!q.it }); mark(n0, { tc: q.color });
+    },
+    img: (q) => {
+      const oo = apply(m, q.o[0], q.o[1]), uu = [m[0] * q.u[0] + m[2] * q.u[1], m[1] * q.u[0] + m[3] * q.u[1]], vv = [m[0] * q.v[0] + m[2] * q.v[1], m[1] * q.v[0] + m[3] * q.v[1]];
+      out.push({ t: 'img', src: q.src, o: oo, u: uu, v: vv, W: q.W, H: q.H, alpha: 1, layer, color, ole: true });
+    },
+  });
+  const c = corners;
+  const n0 = out.length;
+  pl(c.flatMap((p) => [p.x, p.y]), true);
+  mark(n0, { oleFrame: true });
+}
+
+/**
+ * u2-1-ole: grafik bloğu (*T) çözülemeyen ACAD_TABLE — satır yükseklikleri / sütun genişlikleri ve hücre metinlerinden ızgara.
+ * Ekleme noktası tablonun sol üst köşesidir; sütunlar yön vektörü boyunca, satırlar aşağı doğru. Birleştirilmiş hücreler ayrı çizilir.
+ */
+function tableGrid(e, pl, text) {
+  const ws = Array.isArray(e.columnWidthArr) ? e.columnWidthArr.map(Number) : [], hs = Array.isArray(e.rowHeightArr) ? e.rowHeightArr.map(Number) : [];
+  if (!ws.length || !hs.length || ws.length * hs.length > 20000 || ![...ws, ...hs].every((v) => Number.isFinite(v) && v >= 0)) return;
+  const o = e.startPoint || e.insertionPoint || { x: 0, y: 0 };
+  const d = e.directionVector, rot = d && (d.x || d.y) ? Math.atan2(d.y, d.x) : 0;
+  const c = Math.cos(rot), s = Math.sin(rot);
+  const P = (u, v) => [o.x + u * c - v * s, o.y + u * s + v * c];
+  const W = ws.reduce((a, b) => a + b, 0), Hh = hs.reduce((a, b) => a + b, 0);
+  if (!(W > 0 && Hh > 0)) return;
+  const xs = [0]; for (const w of ws) xs.push(xs[xs.length - 1] + w);
+  const ys = [0]; for (const h of hs) ys.push(ys[ys.length - 1] - h);
+  for (const y of ys) pl([...P(0, y), ...P(W, y)]);
+  for (const x of xs) pl([...P(x, 0), ...P(x, -Hh)]);
+  const cells = Array.isArray(e.cells) ? e.cells : [];
+  for (let r = 0; r < hs.length; r++) for (let k = 0; k < ws.length; k++) {
+    const cell = cells[r * ws.length + k];
+    const str = cell && typeof cell.text === 'string' ? cleanMText(cell.text).replace(/\n/g, ' ').trim() : '';
+    if (!str) continue;
+    const th = Math.min(cell.textHeight > 0 ? cell.textHeight : hs[r] * 0.5, hs[r] * 0.8);
+    const [cx, cy] = P((xs[k] + xs[k + 1]) / 2, (ys[r] + ys[r + 1]) / 2);
+    text(cx, cy, th, rot, str, 'center', 'middle');
   }
 }
 
@@ -663,6 +900,17 @@ function dimNative(e, ctx, pl, fill, text) {
   text(tx.x, tx.y, txt, ang, dimText(e, g.meas), 'center', 'bottom');
 }
 
+/** u2-9-shx-font: ölçü yazısı için STANDARD stilinin yalnız yazı tipi alanları (genişlik / eğiklik ölçünün kendisinde) */
+const dimFontMemo = new WeakMap();
+function dimFontProps(styles) {
+  if (dimFontMemo.has(styles)) { const m = dimFontMemo.get(styles); if (m.st === styles.get('STANDARD')) return m.v; }
+  const st = styles.get('STANDARD');
+  const p = st ? textProps({ styleName: 'STANDARD', textHeight: 1 }, styles, true) : null;
+  const v = p && (p.sx || p.ff || p.tf) ? { ff: p.ff, fi: p.fi, fb: p.fb, sx: p.sx, bx: p.bx, tf: p.tf } : null;
+  dimFontMemo.set(styles, { st, v });
+  return v;
+}
+
 function arrow(from, tip, size, pl) {
   const a = Math.atan2(tip.y - from.y, tip.x - from.x);
   const s = size, w = 0.33;
@@ -676,7 +924,7 @@ export function primsBBox(prims) {
     if (p.infinite) continue;
     if (p.t === 'pl') for (let i = 0; i < p.pts.length; i += 2) add(p.pts[i], p.pts[i + 1]);
     else if (p.t === 'fill' || p.t === 'wipe') for (const r of p.rings) for (let i = 0; i < r.length; i += 2) add(r[i], r[i + 1]);
-    else if (p.t === 'img') { const { o, u, v, W, H } = p; add(o[0], o[1]); add(o[0] + u[0] * W, o[1] + u[1] * W); add(o[0] + v[0] * H, o[1] + v[1] * H); add(o[0] + u[0] * W + v[0] * H, o[1] + u[1] * W + v[1] * H); }
+    else if (p.t === 'img') { const b = imgBox(p); add(b[0], b[1]); add(b[2], b[3]); }
     else if (p.t === 'text') {
       const w = textWidth(p.str, p.h) * (p.wf || 1);
       const c = Math.cos(p.rot), s = Math.sin(p.rot), k = Math.tan(p.obl || 0); // eğiklik: üst kenar k·h kayar

@@ -1,0 +1,175 @@
+// Ü6.6 ücretsiz web görüntüleyici: hangi eklenti modülleri pakete GİRMEZ (saf mantık, DOM yok).
+// Ayrıntı: docs/features/web-goruntuleyici.md. Testler: tests/web-viewer.test.js. Derleme: vite.config.viewer.js.
+//
+// Görüntüleyici aynı uygulama kabuğunu (src/main.js) kullanır, ancak src/main.js eklentileri
+// import.meta.glob('./ext/*.js', { eager: true }) ile yükler. Görüntüleyici derlemesi bu satırı derleme anında,
+// dosyayı değiştirmeden, aşağıdaki modülleri dışlayan olumsuz desenli bir glob'a çevirir (rewriteExtGlob).
+//
+// Dışlama ölçütü (test her biri için ayrı ayrı denetler):
+//   1. modülün kaydettiği HER komut / eylem / araç inceleme modunda yasaktır (src/review/mode.js 'deny'); izinli
+//      (görüntüleme / ölçüm) komut kaydeden modül dışlanamaz. Tek istisna VIEWER_DROPPED_ALLOWED: tam düzenleyicinin
+//      inceleme modunda zararsız olduğu için izinli, ama ücretsiz görüntüleyicinin konusu olmayan komutlar (hesap,
+//      lisans, bulut, güncelleme, hesap raporları). Görüntüleyicide bu adlar tanınmaz ve komut süzgecince reddedilir;
+//   2. modül yalnız "düşürülebilir" kancalar kaydeder (DROPPABLE_HOOKS: hesap / rapor / dışa aktarma / DXF yazma /
+//      işlem kancaları). Çizimin AÇILMASINI ya da GÖRÜNTÜLENMESİNİ etkileyen kanca (yükleme, varlık çizimi,
+//      patlatma, tarama kurucu, 3B ekleri, dosya içe aktarıcı, katman paneli…) kaydeden modül pakette kalır (gerekçeli
+//      istisna: EXCLUDED_SAFE_HOOKS, yalnız kendi kayıt / bulut durumunu tutan yükleme kancaları): o modüldeki
+//      düzenleme komutları çalışma anında kilitli inceleme modu ve belge korumasıyla engellenir;
+//   3. pakette kalan hiçbir modül dışlanan modülü (statik ya da dinamik) içe aktarmaz; derleme sonunda paket
+//      içeriği yeniden denetlenir (bundleViolations) ve ihlal derlemeyi durdurur.
+// Çekirdek düzenleyici (src/editor.js) uygulama kabuğunun parçası olduğu için pakette kalır; çizim komutları
+// çalışma anında reddedilir (kilitli inceleme modu: komut süzgeci + belge koruması).
+
+import { REVIEW_PALETTES } from '../review/mode.js';
+
+/** Görüntüleyici paketine girmeyen eklenti modülleri (src/ext/ altındaki dosya adları, alfabetik). */
+export const VIEWER_EXCLUDED_EXT = Object.freeze([
+  // yapay zekâ ajanı ve araçları (çizim verisini sağlayıcıya gönderebilir; görüntüleyicide CSP de engeller)
+  'agent-providers.js', 'agent-settings.js', 'agent-tools-cad.js', 'agent-tools-elec.js', 'agent.js',
+  // hesap, lisans, bulut deposu, uygulama güncellemesi ve bunların veri çıkışı / sözleşme pencereleri: görüntüleyici ağa
+  // çıkmaz; gizlilik ve Hakkında pencereleri kendisinindir (src/viewer/dialogs.js; komut adları src/viewer/app.js)
+  'appupdate.js', 'cloud.js', 'legal.js', 'license.js', 'privacy.js',
+  // elektrik / aydınlatma / güneş hesapları ve raporları (sonucu çizime yazar ya da hesap sekmesi ekler)
+  'arcflash.js', 'autocircuit.js', 'boqcost.js', 'budget.js', 'busbar.js', 'cabcheck.js', 'datagrid.js', 'dcsys.js',
+  'demand.js', 'earthgrid.js', 'earthlp.js', 'faultsim.js', 'gridconn.js', 'harmflow.js', 'harmonics.js', 'impact.js',
+  'lightenergy.js', 'lightning.js', 'lightreport.js', 'loadflow.js', 'losses.js', 'maint.js', 'motordyn.js',
+  'motorstart.js', 'mvprot.js', 'outdoor.js', 'progress.js', 'pvcomm.js', 'pvelec.js', 'pvyield.js', 'reactivepenalty.js',
+  'tccview.js', 'thermal.js', 'thermeq.js', 'ugr.js', 'unbal.js', 'vfdload.js',
+  // proje denetimi ve proje dosyası paketi (hesap / rapor çıktısı)
+  'precheck.js', 'projpack.js', 'revimpact.js',
+  // çizim / düzenleme araçları
+  'arrays.js', 'hatch3.js', 'hygiene.js', 'mleadertools.js', 'offset2d.js', 'smartdim.js', 'textedit.js', 'textltype.js',
+  'trimmodes.js', 'undo.js',
+  // Tasarım Merkezi (başka çizimden içerik alma) ve araç paletinden tarama (Ü5.3)
+  'designcenter.js', 'palhatch.js',
+  // menü çubuğu, şerit ve uygulama menüsü: görüntüleyicinin kendi sade kabuğu vardır (src/viewer/app.js)
+  'menus.js',
+  // yayın listesi: listeyi projeye yazar; görüntüleyicide bütün paftaların PDF'i REVIEWPUBLISH iledir (reviewprint.js)
+  'publish.js',
+  // dışa aktarma ve kayıt (DWG yazıcı, DWG'yi yerinde kaydetme, 3B), ölçü motoru seçimi, ağ çözücü ve 3B katı modelleme çalışma zamanı
+  'brepruntime.js', 'dimension.js', 'dwginplace.js', 'dwgout.js', 'export3d.js', 'netsolver.js',
+  // otomatik kayıt (.sv$) ve çizim kurtarma: görüntüleyicide düzenleme yok, çizim tarayıcıda saklanmamalı
+  'savesafe.js',
+  // çizim sekmeleri (Ü5.9): görüntüleyici tek çizim gösterir; kurtarma kaydı ve son oturum listesi de tutulmaz
+  'filetabs.js',
+]);
+
+/**
+ * İnceleme modunda (tam düzenleyici) izinli olduğu hâlde görüntüleyicide bilerek bulunmayan komutlar. Buraya yalnız
+ * görüntüleme / ölçüm / çıktı OLMAYAN komut eklenir; test, dışlanan bir modüldeki izinli komutun burada olmasını ister.
+ */
+export const VIEWER_DROPPED_ALLOWED = Object.freeze([
+  'appupdate', // masaüstü güncellemesi (görüntüleyiciyi service worker günceller)
+  'licensestatus', 'cloudConfig', 'cloudLock',
+  'filetabshow', 'filetabhide', 'filetabnext', 'filetabprev', 'restoresession', // çizim sekmeleri (tek çizimlik görüntüleyicide yok)
+  'ribbon', 'ribbonclose', 'ribbonminimize', 'menubartoggle', 'toolbar', 'selall', 'dwginfo', ...REVIEW_PALETTES, // menü ve şerit (menus.js)
+  'precheck', 'precheckpdf', 'revimpact', 'revimpactpdf', 'reactivepenaltypdf', // hesap / denetim raporları
+]);
+
+/** Dışlanan modülün, düşürülebilir olmayan türden ama görüntülemeyi etkilemeyen kancaları (modül → kanca alanları). */
+export const EXCLUDED_SAFE_HOOKS = Object.freeze({
+  'cloud.js': ['loadHooks', 'nativeHooks'], // çizimin bulut bağını unutur / .vcad'e yazar
+  'dwginplace.js': ['loadHooks'], // yerinde kayıt için özgün DWG baytlarını saklar (görüntüleyicide gereksiz bellek)
+});
+
+/** Pakete hiç girmemesi gereken kaynak klasörleri (src/ altında): hesap, lisans, bulut, güncelleme, sözleşme metinleri. */
+export const VIEWER_FORBIDDEN_DIRS = Object.freeze(['agent/providers', 'cloud', 'legal', 'license', 'update']);
+
+/**
+ * public/ altından görüntüleyici çıktısına kopyalanmayan klasörler. legal/: ücretli ürünün satış sözleşmesi ve KVKK
+ * metinleri (docs/legal/, taslak); görüntüleyicinin gizlilik ve Hakkında metinleri kendisinindir (src/viewer/dialogs.js).
+ */
+export const VIEWER_EXCLUDED_PUBLIC = Object.freeze(['legal']);
+
+/** public/ köküne göreli yol görüntüleyici çıktısının dışında mı. */
+export function isExcludedPublic(rel) {
+  const s = String(rel ?? '').replace(/\\/g, '/').replace(/^(?:\.?\/)+/, '');
+  return VIEWER_EXCLUDED_PUBLIC.some((d) => s === d || s.startsWith(d + '/'));
+}
+
+/**
+ * Dışlanan modülün kaydedebileceği kanca alanları (ext-api registry anahtarları). Bunların hiçbiri çizimin açılmasını
+ * ya da ekranda görünmesini etkilemez: hesap sekmeleri ve raporlar, dışa aktarma menüsü, DXF yazıcıları, commit /
+ * işlem kancaları (görüntüleyicide commit zaten yok), LISP kurucuları ve hesap sağlayıcıları.
+ */
+export const DROPPABLE_HOOKS = Object.freeze([
+  'tabs', 'calcs', 'reportSections', 'reportSources', 'exportItems', 'lispInstallers', 'commitHooks', 'txHooks',
+  'dxfWriters', 'dxfFinalizers', 'dxfHeaderHooks', 'savePathHooks', 'plotHooks', 'boqSections', 'harmonicSources',
+  'lossLoadSources', 'loadFlowProviders', 'gridConnSources', 'demandSummarySources', 'shortCircuitSources',
+  'motorStartProviders', 'motorDynProviders', 'harmFlowProviders', 'unbalProviders', 'pvYieldProviders',
+  'weatherSources', 'lightResultHooks', 'lightReportParts', 'indirectSources', 'ugrBackgrounds',
+  'formulaFunctionListeners', 'mfAssist', 'scriptHooks',
+  // Ctrl+S kayıt işleyicisi (dwginplace.js) ve proje dosyası paketi parçaları (projpack.js, reactivepenalty.js)
+  'saveHandlers', 'packParts', 'dwgSaveBack', 'docStates', 'saveAllDrawings',
+  // dışlanan özelliğin kendi sistem değişkenleri (SAVETIME, DWGYAZICI…): başka modül yalnız varsayılanlı getSysvar
+  // ile okur; görüntüleyicide SETVAR zaten yasak (test, dışlanan modülün değişkenini başka modülün okumadığını denetler)
+  'sysvars',
+  // komut tablosu alanları (içerikleri ayrıca 'deny' diye denetlenir)
+  'commands', 'actions', 'tools', 'needsSel', 'menu', 'toolOptions', 'inits',
+]);
+
+/** Görüntüleyicide açılabilen dosya türleri (sürükle-bırak ve dosya seçici). */
+export const VIEWER_OPEN_EXT = Object.freeze(['dwg', 'dxf', 'pdf']);
+
+/** src/main.js içindeki eklenti glob'u (birebir). Bulunamazsa derleme durur: sessizce bütün eklentiler girmesin. */
+export const EXT_GLOB_SOURCE = "import.meta.glob('./ext/*.js', { eager: true })";
+
+/** Görüntüleyici glob desenleri: bütün eklentiler, dışlananlar hariç (Vite olumsuz desen sözdizimi). */
+export function viewerGlobPatterns(excluded = VIEWER_EXCLUDED_EXT) {
+  return ['./ext/*.js', ...excluded.map((f) => '!./ext/' + f)];
+}
+
+/**
+ * src/main.js kaynağındaki eklenti glob'unu görüntüleyici glob'una çevirir. Glob tam olarak bir kez bulunmalıdır.
+ * @param {string} code
+ * @returns {string}
+ */
+export function rewriteExtGlob(code, excluded = VIEWER_EXCLUDED_EXT) {
+  const src = String(code ?? '');
+  const first = src.indexOf(EXT_GLOB_SOURCE);
+  if (first < 0) throw new Error('web görüntüleyici: src/main.js eklenti glob\'u bulunamadı (' + EXT_GLOB_SOURCE + ')');
+  if (src.indexOf(EXT_GLOB_SOURCE, first + 1) >= 0) throw new Error('web görüntüleyici: eklenti glob\'u birden çok kez geçiyor');
+  const repl = `import.meta.glob(${JSON.stringify(viewerGlobPatterns(excluded))}, { eager: true })`;
+  return src.slice(0, first) + repl + src.slice(first + EXT_GLOB_SOURCE.length);
+}
+
+/** Modül kimliği (mutlak yol, ?sorgu olabilir) src/ext/<dosya> ise dosya adını döndürür. */
+export function extFileOf(id) {
+  const s = String(id ?? '').replace(/\\/g, '/').replace(/[?#].*$/, '');
+  const m = s.match(/\/src\/ext\/([^/]+\.js)$/);
+  return m ? m[1] : null;
+}
+
+/**
+ * Derlenen paketteki modül kimliklerinden dışlanması gerekip pakete girmiş olanlar.
+ * @param {Iterable<string>} moduleIds
+ * @returns {string[]} dosya adları; yasak klasördeki modüller src/ altındaki yoluyla (boş: ihlal yok)
+ */
+export function bundleViolations(moduleIds, excluded = VIEWER_EXCLUDED_EXT) {
+  const ex = new Set(excluded);
+  const out = new Set();
+  for (const id of moduleIds || []) {
+    const f = extFileOf(id);
+    if (f && ex.has(f)) out.add(f);
+    const rel = String(id ?? '').replace(/\\/g, '/').replace(/[?#].*$/, '').match(/^(?!.*\/node_modules\/).*\/src\/(.+)$/)?.[1];
+    if (rel && VIEWER_FORBIDDEN_DIRS.some((d) => rel.startsWith(d + '/'))) out.add(rel);
+  }
+  return [...out].sort();
+}
+
+/**
+ * public/manifest.webmanifest'ten görüntüleyici PWA bildirimi: ad / açıklama "görüntüleyici"dir ve dosya
+ * ilişkilendirmesi ile paylaşım hedefi .vcad (düzenleyici projesi) içermez.
+ * @param {string} json
+ * @returns {string}
+ */
+export function viewerWebManifest(json) {
+  const m = JSON.parse(json);
+  m.name = 'VoltCAD — Ücretsiz DWG / DXF / PDF Görüntüleyici';
+  m.short_name = 'VoltCAD Viewer';
+  m.description = 'DWG, DXF ve PDF çizimlerini görüntüleyin, ölçün, yazdırın. Dosyalar cihazınızdan çıkmaz. Çevrimdışı çalışır.';
+  for (const fh of m.file_handlers || []) fh.accept = { 'application/acad': ['.dwg'], 'application/dxf': ['.dxf'], 'application/pdf': ['.pdf'] };
+  // paylaşım hedefi alıcısı (src/platform/files.js OPEN_EXTS) PDF tanımaz: yalnız DWG / DXF
+  for (const f of m.share_target?.params?.files || []) f.accept = f.accept.filter((a) => a !== '.vcad' && a !== 'application/x-voltcad');
+  return JSON.stringify(m, null, 2);
+}

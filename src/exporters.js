@@ -1,6 +1,7 @@
 // SVG / PNG / yazdırma dışa aktarımı
 import { displayColor } from './colors.js';
 import { CAD_SANS } from './fontstack.js';
+import { outputNote } from './drawlimit.js'; // Ü7 O-2: sınırda kesilmiş çizimin çıktısına not basılır
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -10,7 +11,7 @@ export function exportSvg(doc, { darkBg = false } = {}) {
   const w = x1 - x0 || 1, h = y1 - y0 || 1;
   const sw = Math.max(w, h) / 1500;
   const layerCol = (n) => doc.layers.get(n)?.color || '#ffffff';
-  const col = (p) => displayColor(p.color || layerCol(p.layer), darkBg);
+  const col = (p) => p.tc || displayColor(p.color || layerCol(p.layer), darkBg); // u2-2-ole-onizleme: OLE önizlemesi gerçek renk
   const out = [];
   out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${-y1} ${w} ${h}" width="${Math.round(Math.min(4000, 1600 * (w / Math.max(w, h))))}" height="${Math.round(Math.min(4000, 1600 * (h / Math.max(w, h))))}">`);
   out.push(`<rect x="${x0}" y="${-y1}" width="${w}" height="${h}" fill="${darkBg ? '#1b1f24' : '#ffffff'}"/>`);
@@ -39,11 +40,13 @@ export function exportSvg(doc, { darkBg = false } = {}) {
       } else if (p.t === 'text') {
         const anchor = p.ha === 'center' ? 'middle' : p.ha === 'right' ? 'end' : 'start';
         const base = { alphabetic: 'auto', middle: 'middle', top: 'hanging', bottom: 'text-after-edge' }[p.va] || 'auto';
-        out.push(`<text x="0" y="0" transform="translate(${f(p.x)} ${f(-p.y)}) rotate(${f((-p.rot * 180) / Math.PI)})${p.obl ? ` skewX(${f((-p.obl * 180) / Math.PI)})` : ''}${p.wf && p.wf !== 1 ? ` scale(${p.wf} 1)` : ''}" font-family="${esc(p.ff || CAD_SANS)}"${p.fi ? ' font-style="italic"' : ''} font-size="${f(p.h / 0.716)}" text-anchor="${anchor}" dominant-baseline="${base}" fill="${c}" stroke="none">${esc(p.str)}</text>`);
+        out.push(`<text x="0" y="0" transform="translate(${f(p.x)} ${f(-p.y)}) rotate(${f((-p.rot * 180) / Math.PI)})${p.obl ? ` skewX(${f((-p.obl * 180) / Math.PI)})` : ''}${p.wf && p.wf !== 1 ? ` scale(${p.wf} 1)` : ''}" font-family="${esc(p.ff || CAD_SANS)}"${p.fi ? ' font-style="italic"' : ''}${p.fb ? ' font-weight="bold"' : ''} font-size="${f(p.h / 0.716)}" text-anchor="${anchor}" dominant-baseline="${base}" fill="${c}" stroke="none">${esc(p.str)}</text>`);
       }
     }
     out.push('</g>');
   }
+  const note = outputNote([doc]);
+  if (note) out.push(`<text id="vc-eksik-cikti" x="${f(x0 + sw * 10)}" y="${f(-y1 + sw * 30)}" font-size="${f(sw * 24)}" font-family="sans-serif" fill="#d1242f">${esc(note)}</text>`);
   out.push('</svg>');
   return out.join('\n');
 }
@@ -67,6 +70,13 @@ export function renderImage(renderer, { maxPx = 4000, view = null, darkBg = fals
   c.width = W; c.height = H;
   const ctx = c.getContext('2d');
   renderer.drawTo(ctx, W, H, v, { darkBg, noSelection: true, noGrid: true, lineWidth: Math.max(1, Math.round(maxPx / 2500)) });
+  const note = outputNote([doc, renderer.layout?.paperDoc]);
+  if (note) {
+    const px = Math.max(12, Math.round(Math.max(W, H) / 70));
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.font = `bold ${px}px ${CAD_SANS}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = '#d1242f';
+    ctx.fillText(note, px, px);
+  }
   return c;
 }
 

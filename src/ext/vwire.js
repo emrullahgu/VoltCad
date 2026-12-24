@@ -26,6 +26,7 @@ import { analyzeFor, cabinetOf } from './cabinet.js';
 import { insertMatrix } from '../devices.js';
 import { lookup as catLookup } from './catalog.js';
 import { t, tn, tOut, numLocale } from '../i18n.js';
+import { dict, own } from '../safeobj.js'; // Ü7 O-1
 
 const KEY = 'vwire';
 let fallback = null;
@@ -34,9 +35,9 @@ let curName = null;
 // ---------------- durum ----------------
 function store() {
   const H = getHost();
-  if (!H?.project?.()) return (fallback ||= { schema: VWIRE_SCHEMA, panels: {} });
-  const s = extData(KEY, { schema: VWIRE_SCHEMA, panels: {} });
-  if (!s.panels || typeof s.panels !== 'object') s.panels = {};
+  if (!H?.project?.()) return (fallback ||= { schema: VWIRE_SCHEMA, panels: dict() });
+  const s = extData(KEY, { schema: VWIRE_SCHEMA, panels: dict() });
+  s.panels = dict(s.panels && typeof s.panels === 'object' ? s.panels : null); // Ü7 O-1
   return s;
 }
 /** Panonun sanal kablolama durumu {enabled, settings} (create: yoksa oluşturur) */
@@ -91,7 +92,7 @@ function resultsFor(ctx) {
   const out = [];
   const P = ctx?.project?.list ? ctx.project : getHost()?.project?.();
   for (const pn of activePanels(P)) {
-    try { out.push({ pn, ...computeFor(pn, ctx?.doc || modelDoc(), P?.ext?.[KEY]?.panels?.[pn.name]?.settings) }); } catch (err) { console.warn('Sanal kablolama', pn.name, err); }
+    try { out.push({ pn, ...computeFor(pn, ctx?.doc || modelDoc(), own(P?.ext?.[KEY]?.panels, pn.name)?.settings) }); } catch (err) { console.warn('Sanal kablolama', pn.name, err); }
   }
   if (key) ctxCache.set(key, out);
   return out;

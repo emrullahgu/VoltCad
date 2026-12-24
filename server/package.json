@@ -1,0 +1,16 @@
+{
+  "name": "voltcad-account-server",
+  "private": true,
+  "version": "0.1.0",
+  "description": "VoltCAD hesap ve yetki sunucusu (OIDC/OAuth 2.1 + PKCE, Ed25519 yetki belirteci). Üretim dağıtımı yok.",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node src/main.js",
+    "dev": "node --env-file-if-exists=.env src/main.js",
+    "test": "node --test tests/*.test.js",
+    "genkey": "node tools/genkey.mjs"
+  },
+  "dependencies": {}
+}

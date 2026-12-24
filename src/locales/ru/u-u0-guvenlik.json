@@ -1,0 +1,42 @@
+{
+  "\"{name}\" yüklensin mi? ({lines} satır)": "Загрузить «{name}»? (строк: {lines})",
+  "Betik LISP ifadeleri içeriyor.": "Сценарий содержит выражения LISP.",
+  "Betik çizimi kaydetmek istiyor": "Сценарий пытается сохранить чертеж",
+  "Betik önizleme — {name}": "Просмотр сценария — {name}",
+  "Bir betiğin sizden habersiz kaydetmesi, açtığınız dosyanın bozulmuş hâliyle değişmesine yol açabilir.": "Если сценарий выполнит сохранение без вашего ведома, открытый файл может быть заменен поврежденной версией.",
+  "Bir kez çalıştır": "Выполнить один раз",
+  "Bu oturumda hep izin ver": "Разрешать в этом сеансе",
+  "Dikkat: betik çizimi kaydetme komutu (QSAVE / SAVE) içeriyor.": "Внимание: сценарий содержит команду сохранения чертежа (QSAVE / SAVE).",
+  "Dikkat: dosya çizimi kaydetme komutu (QSAVE / SAVE) içeriyor.": "Внимание: файл содержит команду сохранения чертежа (QSAVE / SAVE).",
+  "Güvenlik — LISP dosyası": "Безопасность — файл LISP",
+  "Her zaman çalıştır": "Выполнять всегда",
+  "Kaydetme reddedildi.": "Сохранение отклонено.",
+  "LISP korumalı alanda çalışır (disk / ağ yok) ama çizimi değiştirebilir, komut tanımlayabilir ve çizimi kaydedebilir. Yalnız güvendiğiniz kaynaktan gelen dosyaları yükleyin.": "LISP выполняется в изолированной среде (без доступа к диску и сети), но может изменять чертеж, определять команды и сохранять чертеж. Загружайте файлы только из надежных источников.",
+  "Yazdırma verisi geçersiz": "Недопустимые данные печати",
+  "{name} yüklenmedi.": "{name}: не загружен.",
+  "{name} çalıştırılmadı.": "{name}: не выполнен.",
+  "Çalışan betik ya da LISP çizimi kaydetmek istiyor ({name}).": "Выполняемый сценарий или программа LISP пытается сохранить чертеж ({name}).",
+  "Çalışan betik ya da LISP, çizimi şu dosyanın üzerine kaydetmek istiyor: {path}": "Выполняемый сценарий или программа LISP пытается сохранить чертеж поверх файла: {path}",
+  "Betik {n} satır. Çalıştırmadan önce içeriğini gözden geçirin:": {
+    "one": "Сценарий содержит {n} строку. Просмотрите его перед выполнением:",
+    "few": "Сценарий содержит {n} строки. Просмотрите его перед выполнением:",
+    "many": "Сценарий содержит {n} строк. Просмотрите его перед выполнением:",
+    "other": "Сценарий содержит {n} строки. Просмотрите его перед выполнением:"
+  },
+  "… ve {n} satır daha": {
+    "one": "… и еще {n} строка",
+    "few": "… и еще {n} строки",
+    "many": "… и еще {n} строк",
+    "other": "… и еще {n} строки"
+  },
+  "Kaydetme": "Не сохранять",
+  "{name}: SECURELOAD=2 — güvenilir konumda olmayan LISP yüklenmedi (klasörü TRUSTEDPATHS ile ekleyin; SECURELOAD 1 iken sorulur)": "{name}: SECURELOAD=2 — LISP вне надежного расположения не загружен (добавьте папку с помощью TRUSTEDPATHS; при SECURELOAD = 1 выдается запрос)",
+  "{name}: SECURELOAD=2 — güvenilir konumda olmayan betik çalıştırılmadı (klasörü TRUSTEDPATHS ile ekleyin; SECURELOAD 1 iken sorulur)": "{name}: SECURELOAD=2 — сценарий вне надежного расположения не выполнен (добавьте папку с помощью TRUSTEDPATHS; при SECURELOAD = 1 выдается запрос)",
+  "Güvenilen LISP ve betik dosyaları": "Надежные файлы LISP и сценариев",
+  "Güven dosya içeriğinin SHA-256 özetine verilir: dosya değişirse yeniden sorulur. Listeden çıkarılan dosya (otomatik yüklenen LISP, elle açılan LISP ya da betik önizlemesi) bir sonraki açılışta yine sorulur.": "Доверие привязывается к хешу SHA-256 содержимого файла: при изменении файла запрос выдается снова. Для файла, удаленного из списка (автоматически загружаемый LISP, вручную открытый LISP или просмотр сценария), запрос будет выдан при следующем открытии.",
+  "Bir klasördeki tüm dosyalara güvenmek için TRUSTEDPATHS kullanın.": "Чтобы доверять всем файлам в папке, используйте TRUSTEDPATHS.",
+  "Güvenilir eklenti, LISP ve betik klasörleri (; ile ayrılmış, sonda \\... alt klasörler)": "Надежные папки подключаемых модулей, LISP и сценариев (разделитель ;, \\... в конце — включая вложенные папки)",
+  "betik": "сценарий",
+  "LISP": "LISP",
+  "otomatik yükleme": "автозагрузка"
+}

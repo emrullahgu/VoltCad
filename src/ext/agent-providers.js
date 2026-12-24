@@ -7,7 +7,7 @@
 // Bu modül uygulama geneli sağlayıcı yöneticisini kurar (setAgentProviders). Yapılandırmalar bu cihazda (localStorage)
 // anahtarSIZ saklanır. Anahtar yalnız oturum boyunca bellekte durur: masaüstünde ana süreçte (oluşturucu tutmaz), web'de
 // sayfa belleğinde. Kalıcı güvenli kasa 4C biriminde (agent-keys-privacy) gelir.
-import { registerCommand, registerAction, registerMenuItem, registerEgressTarget, egressSend, getEgressGate, getHost, setAgentProviders } from '../ext-api.js';
+import { registerCommand, registerAction, registerMenuItem, registerEgressTarget, egressSend, getEgressGate, getHost, setAgentProviders, onActiveDoc } from '../ext-api.js';
 import { t } from '../i18n.js';
 import { createEgressGate } from '../privacy/egress.js';
 import { consent, audit, askConsent, previewSend } from './privacy.js';
@@ -53,7 +53,7 @@ function setup() {
     // rıza kapsamı: kayıtlı çizimde tam dosya yolu, kaydedilmemiş çizimde oturuma ve çizime özgü kimlik
     getScope: createProjectScope({
       getApp: () => H()?.app || null,
-      onLoad: (cb) => { const d = H()?.app?.doc; if (!d || typeof d.on !== 'function') return false; d.on((k) => { if (k === 'load') cb(); }); return true; },
+      onLoad: (cb) => { const h = H(); if (typeof (h?.modelDoc || h?.app?.doc)?.on !== 'function') return false; onActiveDoc((k) => { if (k === 'load') cb(); }, h.modelDoc ? h : { modelDoc: h.app.doc }); return true; },
     }),
   });
 }

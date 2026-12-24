@@ -2,6 +2,7 @@
 // değerlendirme, alt eğri çıkarma (NURBS düğüm ekleme — Boehm), doğru parçasıyla kesişim (örnekleme + ikiye bölme),
 // öteleme (fit noktalı SPLINE olarak).
 
+import { tameAngle } from './angle.js'; // Ü7
 const TAU = Math.PI * 2;
 const norm = (a) => ((a % TAU) + TAU) % TAU;
 
@@ -15,8 +16,9 @@ function catmullToNurbs(fp, closed) {
   const ctrl = [], knots = [0, 0, 0, 0];
   for (let i = 0; i < segs; i++) {
     const p0 = get(i - 1), p1 = get(i), p2 = get(i + 1), p3 = get(i + 2);
-    if (i === 0) ctrl.push({ x: p1.x, y: p1.y });
-    ctrl.push({ x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6 }, { x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6 }, { x: p2.x, y: p2.y });
+    const z = (p) => p.z || 0;
+    if (i === 0) ctrl.push({ x: p1.x, y: p1.y, z: z(p1) });
+    ctrl.push({ x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6, z: z(p1) + (z(p2) - z(p0)) / 6 }, { x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6, z: z(p2) - (z(p3) - z(p1)) / 6 }, { x: p2.x, y: p2.y, z: z(p2) });
     if (i < segs - 1) knots.push(i + 1, i + 1, i + 1);
   }
   knots.push(segs, segs, segs, segs);
@@ -29,10 +31,10 @@ export function nurbsOf(e) {
     const deg = e.degree || 3, n = e.controlPoints.length;
     const knots = e.knots?.length === n + deg + 1 ? [...e.knots] : uniformKnots(n, deg);
     const w = e.weights?.length === n ? [...e.weights] : e.controlPoints.map((p) => p.weight ?? 1);
-    return { deg, ctrl: e.controlPoints.map((p) => ({ x: p.x, y: p.y })), knots, w };
+    return { deg, ctrl: e.controlPoints.map((p) => ({ x: p.x, y: p.y, z: p.z || 0 })), knots, w };
   }
   if (e.fitPoints?.length >= 2) {
-    if (e.fitPoints.length === 2) return { deg: 1, ctrl: e.fitPoints.map((p) => ({ x: p.x, y: p.y })), knots: [0, 0, 1, 1], w: [1, 1] };
+    if (e.fitPoints.length === 2) return { deg: 1, ctrl: e.fitPoints.map((p) => ({ x: p.x, y: p.y, z: p.z || 0 })), knots: [0, 0, 1, 1], w: [1, 1] };
     return catmullToNurbs(e.fitPoints, (e.flag & 1) === 1);
   }
   return null;
@@ -52,7 +54,7 @@ function evalNurbs(N, t) {
 }
 
 /** Boehm düğüm ekleme (homojen koordinatlarda) */
-function insertKnot(H, U, deg, u) {
+export function insertKnot(H, U, deg, u) {
   const n = H.length;
   let k = deg; while (k < n - 1 && u >= U[k + 1]) k++;
   const Q = [];
@@ -68,7 +70,7 @@ function insertKnot(H, U, deg, u) {
 /** [ua, ub] aralığındaki alt NURBS */
 export function subNurbs(N, ua, ub) {
   const { deg } = N;
-  let H = N.ctrl.map((p, i) => [p.x * N.w[i], p.y * N.w[i], N.w[i]]), U = [...N.knots];
+  let H = N.ctrl.map((p, i) => [p.x * N.w[i], p.y * N.w[i], N.w[i], (p.z || 0) * N.w[i]]), U = [...N.knots];
   const mult = (u) => U.filter((x) => Math.abs(x - u) < 1e-12).length;
   const snap = (u) => { const m = U.find((x) => Math.abs(x - u) < 1e-12); return m ?? u; };
   ua = snap(ua); ub = snap(ub);
@@ -79,7 +81,7 @@ export function subNurbs(N, ua, ub) {
   const a = lastA - deg + 1, b = firstB;
   const P = H.slice(a - 1, b);
   const knots = [...Array(deg + 1).fill(ua), ...U.slice(a + deg, b), ...Array(deg + 1).fill(ub)];
-  return { deg, ctrl: P.map((h) => ({ x: h[0] / h[2], y: h[1] / h[2], z: 0 })), w: P.map((h) => h[2]), knots };
+  return { deg, ctrl: P.map((h) => ({ x: h[0] / h[2], y: h[1] / h[2], z: h[3] / h[2] })), w: P.map((h) => h[2]), knots };
 }
 
 /**
@@ -92,7 +94,7 @@ export function curveOf(e) {
     const flip = e.extrusionDirection?.z < -0.5;
     const s = flip ? -1 : 1;
     const ev = (t) => [c.x + M.x * Math.cos(t) - s * r * M.y * Math.sin(t), c.y + M.y * Math.cos(t) + s * r * M.x * Math.sin(t)];
-    let t0 = e.startAngle ?? 0, t1 = e.endAngle ?? TAU;
+    let t0 = tameAngle(e.startAngle ?? 0), t1 = tameAngle(e.endAngle ?? TAU);
     while (t1 <= t0 + 1e-12) t1 += TAU;
     const full = t1 - t0 >= TAU - 1e-9;
     return { t0, t1, ev, closed: full, periodic: full, make: (ta, tb) => ({ ...e, startAngle: norm(ta), endAngle: norm(tb) === norm(ta) ? norm(ta) + TAU : norm(tb), handle: undefined }) };

@@ -1,7 +1,7 @@
 // 3B modelleme eklentisi: ELEV (yeni nesnelerin yüksekliği/kalınlığı), EXTRUDE (kapalı profil → kalınlık veya 3DFACE ağı),
 // 3DFACE (x,y,z köşe girişi), VSCURRENT (3B görsel stil) ve Özellik panelinde seçili nesnelerin yükseklik/kalınlık düzenlemesi.
 // Saf geometri: src/model3d.js
-import { registerCommand, registerTool, registerMenuItem, getHost } from '../ext-api.js';
+import { registerCommand, registerTool, registerMenuItem, getHost, registerDocState } from '../ext-api.js';
 import { CadDocument } from '../document.js';
 import { newId, linePath, drawLabel } from '../editor.js';
 import {
@@ -12,6 +12,7 @@ import { t, tn, parseNum, numLocale } from '../i18n.js';
 
 /** Geçerli yükseklik / kalınlık (AutoCAD ELEVATION / THICKNESS sistem değişkenleri karşılığı; oturum boyunca) */
 const cur = { elevation: 0, thickness: 0 };
+registerDocState({ key: 'model3d', save: () => ({ ...cur }), restore: (doc, st) => { Object.assign(cur, st || { elevation: 0, thickness: 0 }); } }); // Ü5.9: ELEV / THICKNESS her çizimin
 const f = (v, d = 3) => (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d });
 const num = (s) => { const v = parseNum(String(s ?? '').trim()); return Number.isFinite(v) ? v : null; };
 const refreshProps = () => { const H = getHost(); H?.editor.selectionChanged(); };
@@ -230,7 +231,7 @@ function propsSection(box) {
     if (te.length) add(t('3B kalınlık'), numIn(same(te, getThickness), apply(t('3B kalınlık'), te, getThickness, setThickness), t('3B kalınlık (THICKNESS, DXF 39): nesneyi Z yönünde yükseltir — çizgi kalınlığından (lineweight) farklıdır')));
     if (te.length < ents.length && te.length) note = t('3B kalınlık yalnız çizgi/daire/yay/polyline için ({te}/{ents}).', { te: te.length, ents: ents.length });
   }
-  const sec = h('div', { class: 'm3d-props' }, h('div', { class: 'section-title' }, '3B'), grid);
+  const sec = h('div', { class: 'm3d-props' }, h('div', { class: 'section-title' }, t('3B')), grid);
   if (note) sec.append(h('p', { class: 'muted', style: 'margin:6px 0 0;font-size:12px' }, note));
   const last = box.lastElementChild;
   if (last && last.classList.contains('row')) box.insertBefore(sec, last); else box.append(sec);

@@ -3,16 +3,19 @@
 //   BO   iç noktaya tıklayın → kapalı LWPOLYLINE (yaylar geri kazanılır); A = ada algılama aç/kapat, G = son seçimi geri al, Enter = oluştur
 //   WIPEOUT  noktalar (Enter: oluştur) | P = kapalı polyline'dan | Ç = çerçeveler AÇIK/KAPALI (çizimdeki tüm maskeler)
 //   MEA  M = mesafe (Ç: çoklu nokta) | Y = yarıçap | A = açı (yay, daire, iki çizgi veya Enter: köşe) | L = alan (N nesne, E ekle, Ç çıkar)
-//   MA   kaynak nesne → hedefler (tıklama veya boş alanda pencere); A = Özellik ayarları (onay kutuları)
+//   MA   kaynak nesne (önceden tek nesne seçiliyse o) → hedefler (tıklama veya boş alanda pencere); Ayarlar = temel + özel özellikler
 import { registerCommand, registerTool, registerAction, registerMenuItem, registerDxfWriter, registerDxfFinalizer, getHost, getSysvar } from '../ext-api.js';
 import { linePath, previewEntity, drawLabel, newId } from '../editor.js';
 import { bulgePts } from '../geometry.js';
 import { regionPolylines, ringArea } from '../boundtools.js';
 import { pickRegion } from '../gaptol.js';
 import { gapTolOption, gapTolEnter } from './gaptol.js';
+import '../raster/register.js'; // Ü2.4: IMAGE + IMAGEDEF okuma / DXF yazımı (docs/features/resimler.md)
 import { makeWipeout, wipeoutDxfWriter, wipeoutDxfFinalizer } from '../wipeout.js';
 import { distanceInfo, pathLength, polygonInfo, radiusInfo, arcAngle, angleAtVertex, angleBetweenLines, lineSegmentAt, polySegmentAt, entityAreaInfo, toSquareMeters, AreaTotal } from '../measuregeom.js';
 import { MATCH_PROPS, defaultMatchSettings, matchProps, settingsSummary } from '../matchprop.js';
+import { colorValue, colorText, lwIndex, LW_OPTIONS, transValue } from '../props/common.js';
+import { prompt } from '../prompt.js';
 import { t, tn, numLocale } from '../i18n.js';
 
 const clone = (o) => structuredClone(o);
@@ -45,7 +48,7 @@ registerAction('matchpropset', () => { openMatchSettings(); });
 registerMenuItem({ label: t('Sınır oluştur — iç noktadan polyline (BOUNDARY)'), kbd: 'BO', run: () => getHost().editor.run('boundary') });
 registerMenuItem({ label: t('Maske / Wipeout'), kbd: 'WIPEOUT', run: () => getHost().editor.run('wipeout') });
 registerMenuItem({ label: t('Geometri ölç — mesafe, yarıçap, açı, alan (MEASUREGEOM)'), kbd: 'MEA', run: () => getHost().editor.run('measuregeom') });
-registerMenuItem({ label: t('Özellik eşle ayarları…'), kbd: 'MA → A', run: () => openMatchSettings() });
+registerMenuItem({ label: t('Özellik eşle ayarları…'), kbd: 'MA → A', cmd: 'MATCHPROPAYAR', run: () => openMatchSettings() });
 registerDxfWriter(wipeoutDxfWriter);
 registerDxfFinalizer(wipeoutDxfFinalizer);
 
@@ -503,13 +506,22 @@ export function measureGeomTool(ed) {
 }
 
 // ==================== MATCHPROP (MA) ====================
-/** Özellik ayarları iletişim kutusu (AutoCAD "Özellik Ayarları"): onay kutuları; Tamam → ayarlar saklanır */
-export function openMatchSettings() {
+/** Kaynak nesnenin temel özellik değerleri (ayar kutusunda gösterilir) */
+export function matchSourceValues(e) {
+  if (!e) return {};
+  const by = (v) => (v === 'BYLAYER' ? 'ByLayer' : v === 'BYBLOCK' ? 'ByBlock' : String(v));
+  return {
+    color: colorText(colorValue(e)), layer: e.layer || '0', linetype: by(String(e.lineType || 'BYLAYER').toUpperCase()), ltscale: fmt(e.lineTypeScale || 1, 6),
+    lineweight: LW_OPTIONS().find(([k]) => k === lwIndex(e))[1], transparency: by(transValue(e)), thickness: fmt(e.thickness || 0, 6), plotstyle: e.plotStyleName || 'ByColor',
+  };
+}
+/** Özellik ayarları iletişim kutusu (AutoCAD "Özellik Ayarları"): temel ve özel özellikler; Tamam → ayarlar saklanır. src: kaynak nesne */
+export function openMatchSettings(src = null) {
   const H = getHost();
   if (!H?.openDlg) return Promise.resolve(null);
   const { h } = H;
   return H.openDlg((f, resolve, close) => {
-    const cur = geomSettings.matchprop;
+    const cur = geomSettings.matchprop, vals = matchSourceValues(src);
     const boxes = MATCH_PROPS.map((p) => { const cb = h('input', { type: 'checkbox', 'data-key': p.key }); cb.checked = cur[p.key] !== false; return [p, cb]; });
     const setAll = (v) => boxes.forEach(([, cb]) => { cb.checked = v; });
     const ok = () => {
@@ -520,7 +532,13 @@ export function openMatchSettings() {
     f.append(
       h('h2', {}, t('Özellik eşle — ayarlar')),
       h('p', { class: 'muted' }, t('Kaynak nesneden hedef nesnelere aktarılacak özellikler. Yazı, ölçü, tarama ve kalınlık yalnız kaynak ve hedef aynı türden (veya bu özelliği taşıyabilen türden) olduğunda uygulanır.')),
-      ...boxes.map(([p, cb]) => h('label', { style: 'display:flex;gap:8px;align-items:center;margin:4px 0' }, cb, p.label)),
+      ...[['basic', t('Temel özellikler')], ['special', t('Özel özellikler')]].flatMap(([g, title]) => [
+        h('div', { class: 'section-title' }, title),
+        h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:2px 12px' }, ...boxes.filter(([p]) => p.group === g).map(([p, cb]) => {
+          cb.style.width = 'auto';
+          return h('label', { style: 'display:flex;gap:8px;align-items:center;margin:2px 0' }, cb, h('span', { style: 'flex:1' }, p.label), vals[p.key] != null ? h('span', { class: 'muted' }, vals[p.key]) : null);
+        })),
+      ]),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => setAll(true) }, t('Tümü')),
         h('button', { class: 'btn', type: 'button', onclick: () => setAll(false) }, t('Hiçbiri')),
@@ -530,6 +548,7 @@ export function openMatchSettings() {
   });
 }
 
+const SETTINGS_KW = { key: 'Settings', tr: 'Ayarlar', id: 'settings' };
 export function matchPropTool(ed) {
   const st = geomSettings.matchprop;
   const tool = {
@@ -537,15 +556,15 @@ export function matchPropTool(ed) {
     prompt: '',
     base: () => tool.win,
     refresh() {
-      tool.prompt = !tool.src ? t('ÖZELLİK EŞLE — Kaynak nesneyi seçin [A=Ayarlar]')
-        : tool.win ? t('ÖZELLİK EŞLE — Pencerenin karşı köşesi (soldan sağa: pencere, sağdan sola: kesişen)')
-          : t('ÖZELLİK EŞLE — Hedef nesneleri seçin (tıklama veya pencere) [A=Ayarlar] · Enter: bitir · Etkin: {st}', { st: settingsSummary(st) });
-      ed.setPrompt(tool.prompt);
+      const o = { title: t('ÖZELLİK EŞLE'), keywords: [SETTINGS_KW], onKeyword: () => tool.onValue('S') };
+      if (!tool.src) prompt(ed, tool, t('Kaynak nesneyi seçin'), { ...o, hideKeywords: true });
+      else if (tool.win) prompt(ed, tool, t('Karşı köşeyi belirtin'), { title: o.title });
+      else prompt(ed, tool, t('Hedef nesneleri seçin'), o);
     },
     setSource(id) {
       tool.srcId = id; tool.src = clone(ed.doc.items.get(id).e);
       ed.sel.clear(); ed.selectionChanged();
-      msg(ed, t('Kaynak: {type} ({layer}) — etkin ayarlar: {st}', { type: tool.src.type, layer: tool.src.layer, st: settingsSummary(st) }));
+      msg(ed, t('Geçerli etkin ayarlar: {st}', { st: settingsSummary(st) }));
       tool.refresh();
     },
     apply(ids) {
@@ -555,7 +574,7 @@ export function matchPropTool(ed) {
         if (id === tool.srcId) continue;
         const it = ed.doc.items.get(id);
         if (!it || ed.doc.isLocked?.(it)) continue;
-        const { e, changed } = matchProps(tool.src, it.e, st);
+        const { e, changed } = matchProps(tool.src, it.e, { ...st, hpInherit: getSysvar('HPINHERIT', 0) });
         if (!changed.length || JSON.stringify(e) === JSON.stringify(it.e)) continue;
         changed.forEach((k) => used.add(k));
         changes.push({ id, before: clone(it.e), after: e });
@@ -579,8 +598,8 @@ export function matchPropTool(ed) {
       tool.apply([id]);
     },
     onValue(s) {
-      if (/^(A|AYAR|AYARLAR|S|SETTINGS)$/.test(up(s))) {
-        openMatchSettings().then((r) => { if (r) msg(ed, t('Etkin ayarlar: {st}', { st: settingsSummary(st) })); tool.refresh(); });
+      if (/^_?(A|AYAR|AYARLAR|S|SETTINGS)$/.test(up(s))) {
+        openMatchSettings(tool.src).then((r) => { if (r) msg(ed, t('Etkin ayarlar: {st}', { st: settingsSummary(st) })); tool.refresh(); });
         return true;
       }
       return false;

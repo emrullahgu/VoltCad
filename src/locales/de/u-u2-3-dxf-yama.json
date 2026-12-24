@@ -1,0 +1,26 @@
+{
+  "DXF'ten açılan çizimi DXF olarak kaydederken kaynak dosyaya yama yap (1: değişmeyen her şey aynen yazılır) / baştan yaz (0)": "Beim Speichern einer aus DXF geöffneten Zeichnung als DXF die Quelldatei patchen (1: alles Unveränderte wird unverändert geschrieben) / vollständig neu schreiben (0)",
+  "DXFPATCH 0 ya da 1 olmalı": "DXFPATCH muss 0 oder 1 sein",
+  "kaynak dosya yeniden okunamadı": "die Quelldatei konnte nicht erneut gelesen werden",
+  "kaynak sürüm R2000 öncesi": "die Quellversion ist älter als R2000",
+  "paftalar eklendi, silindi ya da yeniden adlandırıldı": "Layouts wurden hinzugefügt, gelöscht oder umbenannt",
+  "kaynakta gerekli bölümler yok": "in der Quelle fehlen erforderliche Abschnitte",
+  "yama sırasında hata": "Fehler beim Patchen",
+  "yazıcı çıktısı okunamadı": "die Ausgabe des Schreibmoduls konnte nicht gelesen werden",
+  "DXF kaynak yaması kullanılamadı ({why}); çizim baştan yazıldı — kaynaktaki tanınmayan veri korunmamış olabilir.": "DXF-Quellpatch konnte nicht verwendet werden ({why}); die Zeichnung wurde vollständig neu geschrieben – nicht erkannte Daten der Quelle sind möglicherweise nicht erhalten geblieben.",
+  "DXF kaynak yaması: {n} nesnenin değişikliği yazılamadı, kaynaktaki özgün hali korundu (pafta penceresi: {vp}).": {
+    "one": "DXF-Quellpatch: Die Änderung an {n} Objekt konnte nicht geschrieben werden; sein ursprünglicher Zustand aus der Quelle wurde beibehalten (Layout-Ansichtsfenster: {vp}).",
+    "other": "DXF-Quellpatch: Die Änderungen an {n} Objekten konnten nicht geschrieben werden; ihr ursprünglicher Zustand aus der Quelle wurde beibehalten (Layout-Ansichtsfenster: {vp})."
+  },
+  "DXF kaynak yaması: {n} tanımın (kullanılmayan çizgi tipi, katman durumu, ölçü stili, sayfa ayarı) değişikliği yazılamadı.": {
+    "one": "DXF-Quellpatch: Die Änderung an {n} Definition (nicht verwendeter Linientyp, Layerstatus, Bemaßungsstil, Seiteneinrichtung) konnte nicht geschrieben werden.",
+    "other": "DXF-Quellpatch: Die Änderungen an {n} Definitionen (nicht verwendeter Linientyp, Layerstatus, Bemaßungsstil, Seiteneinrichtung) konnten nicht geschrieben werden."
+  },
+  "DXF kaynak yaması: {n} tanım silinmedi, çünkü kaynaktan korunan nesneler kullanıyor: {list}.": {
+    "one": "DXF-Quellpatch: {n} Definition wurde nicht gelöscht, weil aus der Quelle beibehaltene Objekte sie verwenden: {list}.",
+    "other": "DXF-Quellpatch: {n} Definitionen wurden nicht gelöscht, weil aus der Quelle beibehaltene Objekte sie verwenden: {list}."
+  },
+  "Kaynak yaması (son kayıt): {kept} nesne kaynaktan aynen, {changed} değişen, {added} yeni, {deleted} silinen; {foreign} tanınmayan kayıt aynen korundu.": "Quellpatch (letzte Speicherung): {kept} Objekte unverändert aus der Quelle, {changed} geändert, {added} neu, {deleted} gelöscht; {foreign} nicht erkannte Datensätze unverändert beibehalten.",
+  "Bazı katman ya da nesne renk indeksleri ve çizdirme bayrakları DWG'ye yazılamadı": "Einige Farbindizes von Layern oder Objekten sowie Plot-Kennzeichen konnten nicht in die DWG geschrieben werden",
+  "Tablo işareti": "Tabellenmarkierung"
+}

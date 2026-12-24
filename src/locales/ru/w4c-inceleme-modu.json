@@ -1,0 +1,18 @@
+{
+  "İnceleme modu: çizim salt okunur, değişiklik uygulanmadı (çıkmak için INCELE)": "Режим просмотра: чертеж доступен только для чтения, изменение не применено (для выхода — INCELE)",
+  "İnceleme modu: geri al / yinele kullanılamaz": "Режим просмотра: отмена / повтор недоступны",
+  "İnceleme modu (salt okunur): 0 kapalı, 1 açık": "Режим просмотра (только чтение): 0 — выкл., 1 — вкл.",
+  "İnceleme modu kendiliğinden: 0 hiçbir zaman, 1 telefonda dosya açılınca, 2 her açılan dosyada": "Автоматический режим просмотра: 0 — никогда, 1 — при открытии файла на телефоне, 2 — для каждого открываемого файла",
+  "İnceleme modu kendiliğinden açıldı (salt okunur). Düzenlemek için: Çık": "Режим просмотра включен автоматически (только чтение). Для редактирования: Выход",
+  "İnceleme modu açık: çizim salt okunur": "Режим просмотра включен: чертеж доступен только для чтения",
+  "İnceleme modu kapandı: düzenleme açık": "Режим просмотра выключен: редактирование разрешено",
+  "İnceleme modu araçları": "Инструменты режима просмотра",
+  "İnceleme (salt okunur)": "Просмотр (только чтение)",
+  "Katman görünürlüğü (moddan çıkınca eski hâline döner)": "Видимость слоев (восстанавливается при выходе из режима)",
+  "Ölç": "Измерить",
+  "İnceleme modundan çık (düzenlemeye geç)": "Выйти из режима просмотра (перейти к редактированию)",
+  "3B": "3D",
+  "3B görünüm: döndür, hazır görünümler": "3D-вид: орбита, стандартные виды",
+  "İnceleme modunda katmanlar yalnız gösterilip gizlenir; ayarlar için moddan çıkın (INCELE)": "В режиме просмотра слои можно только показывать и скрывать; чтобы изменить их параметры, выйдите из режима (INCELE)",
+  "İnceleme modunda kaydetme ve yazdırma kapalı: önce moddan çıkın (INCELE)": "В режиме просмотра сохранение и печать отключены: сначала выйдите из режима (INCELE)"
+}

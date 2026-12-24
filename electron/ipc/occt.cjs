@@ -73,10 +73,19 @@ module.exports = {
     const app = ctx.app || electron.app;
     const store = createOcctFileStore({ fs: require('node:fs'), path: require('node:path'), crypto: require('node:crypto'), root: require('node:path').join(app.getPath('userData'), 'occt') });
     const handlers = { get: (p) => store.get(p || {}), put: (p) => store.put(p || {}), remove: (p) => store.remove(p || {}), keys: () => store.keys() };
-    // Düzen ctx.handle(yöntem, işlev) veriyorsa onu kullan; yoksa ad alanlı kanal 'occt:<yöntem>'
+    // 4A IPC düzeni (electron/ipc/_hub.cjs): ipc.handle(yöntem, şema, işlev). OCCT modülü ≈ 22 MB olduğundan put
+    // için bayt sınırı yükseltilir; anahtar biçimi createOcctFileStore'da ayrıca denetlenir.
+    const KEY = { type: 'string', maxLength: 64, pattern: KEY_RE.source };
+    const SCHEMAS = {
+      get: { type: 'object', props: { key: KEY }, required: ['key'] },
+      put: { type: 'object', props: { key: KEY, bytes: { type: 'bytes', maxLength: 64 << 20 }, meta: { type: 'object', additional: { type: 'any' } } }, required: ['key', 'bytes'], maxBytes: 66 << 20 },
+      remove: { type: 'object', props: { key: KEY }, required: ['key'] },
+      keys: { type: ['object', 'null'], props: {} },
+    };
     for (const [m, fn] of Object.entries(handlers)) {
-      if (typeof ctx.handle === 'function') ctx.handle(m, fn);
-      else ipcMain.handle('occt:' + m, (_e, payload) => fn(payload));
+      if (typeof ipcMain.handle === 'function' && ipcMain.handle.length >= 3) ipcMain.handle(m, SCHEMAS[m], async (p) => fn(p));
+      else if (typeof ctx.handle === 'function') ctx.handle(m, fn);
+      else ipcMain.handle(m, SCHEMAS[m], async (p) => fn(p));
     }
     return handlers;
   },

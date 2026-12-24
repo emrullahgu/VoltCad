@@ -1080,7 +1080,7 @@
   "Korumayı hızlandırın ya da beyanı uygun pano seçin": "Ускорьте защиту или выберите щит с подходящими заявленными характеристиками",
   "IEC TR 61641 iç ark beyanı yok": "Нет заявленной стойкости к внутренней дуге по IEC TR 61641",
   "Pano üreticisinin beyanını ARKPARLAMA → bara ayarına ya da katalog kaydına (internalArc) girin": "Введите данные изготовителя щита в ARKPARLAMA → параметры шины или в запись каталога (internalArc)",
-  "Ark parlaması": "Дуговой разряд",
+  "Ark parlaması": "Дуговая вспышка",
   "ARKPARLAMA çalışması: IEEE 1584-2018 model aralığı, ark süresi, kullanıcı enerji eşiği, DGUV-I 203-077, IEC TR 61641 iç ark beyanı": "Исследование ARKPARLAMA: диапазон модели IEEE 1584-2018, длительность дуги, порог энергии пользователя, DGUV-I 203-077, стойкость к внутренней дуге IEC TR 61641",
   "IEEE 1584-2018 çalışması (aralık, ark süresi, kısa devre)": "Исследование IEEE 1584-2018 (диапазон, длительность дуги, КЗ)",
   "IEC TR 61641 iç ark beyanı denetimi": "Проверка стойкости к внутренней дуге IEC TR 61641",

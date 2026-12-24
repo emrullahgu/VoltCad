@@ -1,0 +1,166 @@
+// Ü5.1 inceleme düzeltmeleri — dock yöneticisinin DOM davranışı (küçük sahte DOM ile; ölçü ve görünüm gerçek tarayıcıda denenir):
+//  * temiz ekran durumu 900 px eşiği geçilince de tutarlı  * dar çekmeceye komut geçmişi sızmaz
+//  * tüm paletler gizliyken yalnız istenen palet açılır     * kayan palette boyut tutamağı  * Modüller işaretleri güncel
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+const one = (e, s) => {
+  const m = /^([a-z]+)?((?:[.#][\w-]+)*)((?:\[[^\]]+\])*)$/.exec(s);
+  if (!m) return false;
+  if (m[1] && e.tagName !== m[1].toUpperCase()) return false;
+  for (const p of m[2].match(/[.#][\w-]+/g) || []) if (p[0] === '#' ? e.id !== p.slice(1) : !e.classList.contains(p.slice(1))) return false;
+  for (const a of m[3].match(/\[[^\]]+\]/g) || []) { const [, k, v] = /^\[([\w-]+)(?:="([^"]*)")?\]$/.exec(a); const x = e.getAttribute(k); if (x == null || (v != null && x !== v)) return false; }
+  return true;
+};
+const camel = (k) => k.slice(5).replace(/-(\w)/g, (_, c) => c.toUpperCase());
+const dash = (k) => 'data-' + k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase());
+class El {
+  constructor(tag) {
+    this.tagName = tag.toUpperCase(); this.children = []; this.parentNode = null; this.attrs = {}; this.style = {}; this.ls = {}; this.set = new Set(); this.textContent = ''; this.value = '';
+    this.offsetWidth = 100; this.offsetHeight = 100; this.clientWidth = 1200; this.clientHeight = 700;
+    const s = this.set;
+    this.classList = {
+      add: (...c) => c.forEach((x) => s.add(x)), remove: (...c) => c.forEach((x) => s.delete(x)), contains: (c) => s.has(c),
+      toggle: (c, f = !s.has(c)) => { if (f) s.add(c); else s.delete(c); return f; },
+    };
+    this.dataset = new Proxy({}, { get: (_, k) => this.attrs[dash(k)], set: (_, k, v) => { this.attrs[dash(k)] = String(v); return true; } });
+  }
+  get id() { return this.attrs.id || ''; }
+  get title() { return this.attrs.title || ''; } set title(v) { this.attrs.title = v; }
+  get hidden() { return 'hidden' in this.attrs; } set hidden(v) { if (v) this.attrs.hidden = ''; else delete this.attrs.hidden; }
+  setAttribute(k, v) { if (k === 'class') { this.set.clear(); String(v).split(/\s+/).filter(Boolean).forEach((c) => this.set.add(c)); } else this.attrs[k] = String(v); }
+  getAttribute(k) { return this.attrs[k] ?? null; }
+  get firstChild() { return this.children[0] ?? null; } get firstElementChild() { return this.firstChild; }
+  get childElementCount() { return this.children.length; }
+  get nextSibling() { const c = this.parentNode?.children; return c?.[c.indexOf(this) + 1] ?? null; }
+  get isConnected() { return document.body.contains(this); }
+  insertBefore(n, before) { if (typeof n === 'string') { this.textContent += n; return; } n.remove(); const i = before ? this.children.indexOf(before) : this.children.length; this.children.splice(i, 0, n); n.parentNode = this; }
+  append(...k) { k.forEach((n) => this.insertBefore(n, null)); }
+  prepend(...k) { k.reverse().forEach((n) => this.insertBefore(n, this.firstChild)); }
+  replaceChildren(...k) { [...this.children].forEach((c) => c.remove()); this.append(...k); }
+  remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter((c) => c !== this); this.parentNode = null; }
+  insertAdjacentHTML() {}
+  contains(n) { for (let x = n; x; x = x.parentNode) if (x === this) return true; return false; }
+  addEventListener(t, f) { (this.ls[t] ||= []).push(f); } removeEventListener() {}
+  fire(type, o = {}) { const e = { type, target: this, currentTarget: this, preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {}, ...o }; (this.ls[type] || []).forEach((f) => f(e)); }
+  getBoundingClientRect() { return { left: 0, top: 0, right: 100, bottom: 100, width: 100, height: 100 }; }
+  setPointerCapture() {} focus() { document.activeElement = this; }
+  matches(sel) { return sel.split(',').some((s) => one(this, s.trim())); }
+  closest(sel) { for (let x = this; x; x = x.parentNode) if (x.matches(sel)) return x; return null; }
+  *walk() { for (const c of this.children) { yield c; yield* c.walk(); } }
+  querySelectorAll(sel) { return sel.startsWith(':scope > ') ? this.children.filter((c) => c.matches(sel.slice(9))) : [...this.walk()].filter((c) => c.matches(sel)); }
+  querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; }
+}
+const mk = (tag, a = {}, ...kids) => { const e = new El(tag); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); e.append(...kids); return e; };
+const IDS = ['layers', 'props', 'x-modules', 'calc', 'find'];
+const mq = { matches: false, addEventListener: (_, f) => { mq.f = f; } };
+const body = mk('body');
+globalThis.document = {
+  body, activeElement: body, documentElement: mk('html'), addEventListener() {}, removeEventListener() {}, createElement: (t) => new El(t),
+  getElementById: (id) => [...body.walk()].find((e) => e.id === id) ?? null, querySelector: (s) => body.querySelector(s),
+};
+globalThis.innerWidth = 1400; globalThis.innerHeight = 800;
+const wl = {};
+globalThis.window = { matchMedia: () => mq, addEventListener: (t, f) => (wl[t] ||= []).push(f), removeEventListener: (t, f) => { wl[t] = (wl[t] || []).filter((x) => x !== f); } };
+
+const { createDock } = await import('../src/ui/dock/manager.js');
+const { renderModules } = await import('../src/ui/dock/views.js');
+const { buildCatalog } = await import('../src/ui/dock/palettes.js');
+
+function setup(layout = null) {
+  body.replaceChildren(); body.set.clear(); mq.matches = false;
+  body.append(
+    mk('div', { class: 'workspace' }, mk('div', { id: 'toolbar' }), mk('div', { id: 'canvasWrap' }),
+      mk('aside', { id: 'panel' }, ...IDS.map((id) => mk('button', { class: 'tab', 'data-tab': id })), ...IDS.map((id) => mk('div', { id: 'tab-' + id, class: 'tab-body hidden' })))),
+    mk('footer', { class: 'bottom' }, mk('form', { id: 'cmdForm' })));
+  const catalog = buildCatalog([...IDS, 'cmd'].map((id) => ({ id, label: id })));
+  const narrow = [];
+  const D = createDock({
+    catalog, showMenu() {}, toast() {}, load: () => layout, save() {}, cmdLines: () => [], openHistory() {}, narrow: (p) => narrow.push(p), web: false,
+    render: (p) => { if (p === 'x-modules') renderModules(body.querySelector('#tab-x-modules'), { catalog, canPin: true, closedGroups: () => [], open: (id) => D.open(id), isOpen: (id) => D.isOpen(id), isPinned: (id) => D.layout.pins.includes(id), togglePin: (id) => D.togglePin(id), setGroup() {} }); },
+  });
+  D.fit();
+  return { D, narrow, width: (n) => { mq.matches = n; mq.f(); } };
+}
+const seen = (id) => { const b = document.getElementById('tab-' + id); return !b.classList.contains('hidden') && !!b.closest('.dock-stack'); };
+const cmdHome = () => !body.classList.contains('cmd-closed') && document.getElementById('cmdForm').parentNode.classList.contains('bottom');
+
+test('temiz ekran: 900 px eşiği geçilip değiştirilince durum tutarlı kalır (iki yön)', () => {
+  const { D, width } = setup();
+  assert.ok(seen('layers'));
+  D.setClean(true); assert.ok(!seen('layers'));
+  width(true); assert.ok(body.classList.contains('clean-screen'));
+  D.setClean(false); assert.ok(!body.classList.contains('clean-screen'));
+  width(false); assert.ok(seen('layers'), 'kapatıldı: paletler geri gelir');
+  width(true); D.setClean(true); width(false);
+  assert.ok(!seen('layers'), 'dar düzende açıldı: genişleyince de temiz');
+});
+
+test('dar düzene geçince yüzen komut geçmişi çekmecede görünmez; geri dönünce görünür', () => {
+  const { width, narrow } = setup();
+  body.querySelector('.cmd-grip').fire('dblclick');
+  const cmd = body.querySelector('.dock-cmd');
+  assert.ok(!cmd.classList.contains('hidden'));
+  width(true);
+  assert.ok(cmd.classList.contains('hidden')); assert.deepEqual(narrow, ['layers']);
+  assert.ok(document.getElementById('cmdForm').parentNode.classList.contains('bottom'));
+  width(false); assert.ok(!cmd.classList.contains('hidden'));
+});
+
+test('HIDEPALETTES sonrası yalnız istenen palet açılır; SHOWPALETTES hepsini getirir', () => {
+  const { D } = setup();
+  D.layout.last.calc = { zone: 'left', index: 0 };
+  D.setHideAll(true); assert.ok(!seen('layers') && !cmdHome());
+  D.open('calc');
+  assert.ok(seen('calc') && !seen('layers') && !cmdHome()); assert.equal(D.hidden, true); assert.equal(D.isOpen('cmd'), false);
+  D.toggle('cmd'); assert.ok(cmdHome() && !seen('layers'), 'Ctrl+9 yalnız komut satırını gösterir'); assert.equal(D.isOpen('cmd'), true);
+  // açılan yığın yüzdürülünce (yeni yığın kimliği) kaybolmaz
+  body.querySelectorAll('.dock-title').find((x) => x.closest('.dock-stack').contains(document.getElementById('tab-calc'))).fire('dblclick');
+  assert.ok(D.layout.floats.length === 1 && seen('calc'));
+  D.setHideAll(false); assert.ok(seen('layers') && seen('calc') && cmdHome());
+  D.setHideAll(true); assert.ok(!seen('calc'), 'yeniden gizlemek hepsini gizler');
+  D.reset(); assert.ok(seen('layers') && cmdHome());
+});
+
+test('şeritten kayarak açılan yığının boyut tutamağı bölge ölçüsünü değiştirir; sabitlenince kalkar', () => {
+  const { D } = setup();
+  const s = D.layout.zones.right.stacks[0]; s.mode = 'auto';
+  D.open('props');
+  const e = body.querySelector('.fly'), g = e.querySelector(':scope > .dock-split');
+  assert.ok(g); assert.equal(g.dataset.zone, 'right');
+  e.offsetWidth = 310;
+  g.fire('pointerdown', { button: 0, clientX: 500, clientY: 0, pointerId: 1 });
+  wl.pointermove.forEach((f) => f({ pointerId: 1, clientX: 420, clientY: 0 })); // sağ bölge: sola çekince büyür
+  wl.pointerup.forEach((f) => f({ pointerId: 1 }));
+  assert.equal(D.layout.zones.right.size, 390); assert.equal(e.style.width, '390px');
+  s.mode = 'pin'; D.open('props');
+  assert.equal(e.querySelector(':scope > .dock-split'), null);
+});
+
+test('Modüller: açık ve raya sabitli işaretleri liste yeniden kurulmadan güncellenir', () => {
+  const { D } = setup();
+  D.layout.last.calc = { zone: 'left', index: 0 };
+  D.open('x-modules');
+  const row = () => body.querySelectorAll('.dk-mod-row').find((r) => r.children[0].dataset.pid === 'calc');
+  const r0 = row(); assert.ok(!r0.classList.contains('on') && r0.children[1].classList.contains('on'));
+  D.open('calc'); assert.ok(r0.classList.contains('on'));
+  D.togglePin('calc'); assert.ok(!r0.children[1].classList.contains('on')); assert.equal(r0.children[1].getAttribute('aria-pressed'), 'false');
+  D.close('calc'); assert.ok(!r0.classList.contains('on')); assert.equal(row(), r0);
+});
+
+test('Ü5.2 apply: çalışma alanı düzeni bütünüyle uygulanır; temiz ekran / gizli paletler kapanır, bilinmeyen palet atılır', () => {
+  const { D } = setup();
+  const first = JSON.parse(JSON.stringify(D.layout));
+  body.querySelector('.cmd-grip').fire('dblclick'); D.open('calc'); D.close('layers');
+  const other = JSON.parse(JSON.stringify(D.layout));
+  D.setClean(true); D.apply(first);
+  assert.ok(!body.classList.contains('clean-screen')); assert.ok(seen('layers') && !seen('calc') && cmdHome());
+  assert.equal(D.layout.floats.length, 0);
+  other.zones.right.stacks[0].tabs.push('x-yok');
+  D.setHideAll(true); D.apply(other);
+  assert.equal(D.hidden, false); assert.ok(seen('calc') && !seen('layers')); assert.equal(D.isOpen('cmd'), true);
+  assert.ok(!JSON.stringify(D.layout).includes('x-yok'));
+  assert.equal(document.getElementById('cmdForm').parentNode.classList.contains('dock-cmd'), true);
+  // gövdeler belgede kalır (eklenti sözleşmesi)
+  for (const id of IDS) assert.ok(document.getElementById('tab-' + id), id);
+});

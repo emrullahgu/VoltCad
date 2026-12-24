@@ -19,6 +19,7 @@
 // Halka gösterimi: [{x, y, b}] — b: köşeden sonraki parçanın bulge değeri (DXF 42, CCW > 0), son köşe ilkine bağlanır.
 // Bölge varlığı (REGION): { type:'REGION', loops: [[{x, y, bulge}]], _xf? } — iç bölge her halkanın solundadır.
 //   _xf: TAŞI/DÖNDÜR/ÖLÇEKLE/AYNALA'nın (document.js transformEntity) biriktirdiği afin matris; regionLoops() uygular.
+import { tameAngle } from './angle.js'; // Ü7
 import { _internal as OX, arcGeom } from './offset2d.js';
 import { curveOf } from './curves.js';
 import { normalizeOcs } from './document.js';
@@ -667,7 +668,7 @@ export function curveLoopOf(e0, tol) {
   switch (e.type) {
     case 'CIRCLE': { const c = e.center, r = e.radius; if (!(r > 0)) return null; return { v: [{ x: c.x + r, y: c.y, b: 1 }, { x: c.x - r, y: c.y, b: 1 }], closed: true }; }
     case 'ARC': {
-      let sw = e.endAngle - e.startAngle; while (sw <= 0) sw += TAU; while (sw > TAU) sw -= TAU;
+      let sw = tameAngle(e.endAngle - e.startAngle); while (sw <= 0) sw += TAU; while (sw > TAU) sw -= TAU;
       const c = e.center, r = e.radius;
       if (!(r > 0)) return null;
       if (sw > Math.PI) { // bulge'ı sınırlı tutmak için iki parça

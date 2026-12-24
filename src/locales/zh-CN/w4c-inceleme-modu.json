@@ -1,0 +1,18 @@
+{
+  "İnceleme modu: çizim salt okunur, değişiklik uygulanmadı (çıkmak için INCELE)": "审阅模式：图形为只读，未应用更改（执行 INCELE 退出）",
+  "İnceleme modu: geri al / yinele kullanılamaz": "审阅模式：无法使用放弃 / 重做",
+  "İnceleme modu (salt okunur): 0 kapalı, 1 açık": "审阅模式（只读）：0 关闭，1 打开",
+  "İnceleme modu kendiliğinden: 0 hiçbir zaman, 1 telefonda dosya açılınca, 2 her açılan dosyada": "自动启动审阅模式：0 从不，1 在手机上打开文件时，2 每次打开文件时",
+  "İnceleme modu kendiliğinden açıldı (salt okunur). Düzenlemek için: Çık": "审阅模式已自动启动（只读）。要进行编辑：退出",
+  "İnceleme modu açık: çizim salt okunur": "审阅模式已打开：图形为只读",
+  "İnceleme modu kapandı: düzenleme açık": "审阅模式已关闭：已启用编辑",
+  "İnceleme modu araçları": "审阅模式工具",
+  "İnceleme (salt okunur)": "审阅（只读）",
+  "Katman görünürlüğü (moddan çıkınca eski hâline döner)": "图层可见性（退出该模式时恢复）",
+  "Ölç": "测量",
+  "İnceleme modundan çık (düzenlemeye geç)": "退出审阅模式（切换到编辑）",
+  "3B": "三维",
+  "3B görünüm: döndür, hazır görünümler": "三维视图：动态观察、预设视图",
+  "İnceleme modunda katmanlar yalnız gösterilip gizlenir; ayarlar için moddan çıkın (INCELE)": "在审阅模式下只能显示或隐藏图层；要更改其设置，请退出该模式（INCELE）",
+  "İnceleme modunda kaydetme ve yazdırma kapalı: önce moddan çıkın (INCELE)": "审阅模式下已禁用保存和打印：请先退出该模式（INCELE）"
+}

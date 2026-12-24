@@ -9,7 +9,7 @@
 //   ETKILISTE, IMPACTLIST     şalter ağacı (durum, bağlı yük, etki, aç/kapat) · ETKIKAPAT, IMPACTCLEAR  vurguyu ve simülasyonu kaldırır
 //   NETDENETIM, NETCHECK      bağlantı grafiği bulguları (döngü, enerjisiz yük, sürücü çakışması, sahipsiz sembol…) —
 //                         kural motoru "net" paketinin bulgu görünümü (kod, öneri, yok say; MESAJLAR ile ortak; src/rules/views.js)
-import { registerCommand, registerTool, registerAction, registerMenuItem, registerInit, getHost } from '../ext-api.js';
+import { registerCommand, registerTool, registerAction, registerMenuItem, registerInit, getHost, onActiveDoc } from '../ext-api.js';
 import {
   buildNetGraph, impact, simulateOpen, breakerOf, breakerList, resolveTarget, nodeOfEntity, nodeLabel, impactCsv,
   loadTotals, energized, issueCounts, SRC,
@@ -392,12 +392,12 @@ registerInit((H) => {
   if (!H?.renderer || typeof H.modelDoc?.on !== 'function') return;
   const prev = H.renderer.overlay;
   H.renderer.overlay = (ctx, r) => { prev?.(ctx, r); try { drawOverlay(ctx, r); } catch (err) { console.warn('Etki kaplaması', err); } };
-  H.modelDoc.on((k) => {
+  onActiveDoc((k) => {
     if (k === 'load') { S.open.clear(); S.target = null; S.rep = null; S.sim = null; }
     if (k !== 'change' && k !== 'load') return;
     S.stale = true;
     if (!S.rep && !S.sim) return;
     clearTimeout(timer);
     timer = setTimeout(() => { try { graph(); getHost()?.renderer?.request(); } catch (err) { console.warn('Bağlantı grafiği', err); } }, 300);
-  });
+  }, H);
 });

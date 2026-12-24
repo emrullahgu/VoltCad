@@ -10,7 +10,7 @@
 //   DEVICETAGCHECK, DTDENETIM                 teklik ve biçim denetimi
 import {
   registerCommand, registerAction, registerMenuItem, registerTab, registerNativeHook, registerDxfFinalizer, registerLoadHook,
-  registerXdataField, registerInit, getHost,
+  registerXdataField, registerInit, getHost, onActiveDoc,
 } from '../ext-api.js';
 import { parseRefdes, formatRefdes, inherit, classTable, classInfo, ASPECT_NAMES, ASPECT_KEYS, STRUCT_PREFIXES } from '../refdes.js';
 import {
@@ -62,7 +62,7 @@ registerTab({ key: 'refdes', label: t('Yapı'), render: (el) => renderPalette(el
 let panelEl = null, refreshTimer = 0;
 registerInit((H) => {
   const md = H.modelDoc;
-  md?.on?.((k) => { if (k === 'change' || k === 'load') scheduleRefresh(); });
+  if (md?.on) onActiveDoc((k) => { if (k === 'change' || k === 'load') scheduleRefresh(); }, H);
 });
 function scheduleRefresh() {
   if (!panelEl || refreshTimer) return;

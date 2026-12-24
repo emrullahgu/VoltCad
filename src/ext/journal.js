@@ -10,7 +10,7 @@
 import { CAD_SANS } from '../fontstack.js';
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerInit, registerSysvar, registerCommitHook,
-  registry, setSysvar, getHost,
+  registry, setSysvar, getHost, onActiveDoc,
 } from '../ext-api.js';
 import { applyOps, makeVarAdapter, describe } from '../ops.js';
 import { Journal, entryText, exportJournal } from '../journal.js';
@@ -376,11 +376,12 @@ registerInit((h) => {
   const attach = (n = 0) => {
     const d = h.modelDoc;
     if (!d?.on) { if (n < 400) setTimeout(() => attach(n + 1), 25); return; }
-    d.on((k) => {
+    onActiveDoc((k, info, d) => {
       if (k !== 'load') return;
       clearPreview(); histFull = null; openEntry = null;
+      if (info?.switch) return; // Ü5.9: sekme değişti, dosya açılmadı
       journal.add({ kind: 'load', label: d.name || '', cmd: 'OPEN', docKey: docKey(), docName: d.name || '', counts: { add: 0, mod: 0, del: 0, other: 0 } });
-    });
+    }, h);
   };
   attach();
   if (typeof window !== 'undefined') {
@@ -398,6 +399,7 @@ function versionTool(ed) {
   const MAIN = t('-SURUM — Seçenek [?/Kaydet(S)/Geri yükle(R)/Sil(D)] <Kaydet>:');
   const tool = {
     step: 'main', op: null, prompt: MAIN,
+    get spaces() { return tool.step === 'name'; }, // Ü1.1: sürüm adında Boşluk = metin ("Revizyon A")
     onPoint() { /* nokta beklenmiyor */ },
     onValue(s) {
       const v = up(s), raw = String(s ?? '').trim();

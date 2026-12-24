@@ -16,6 +16,7 @@ import { BUSBAR_KEY, registerBusbarPack, BUSBAR_PACK } from '../rules/busbar.js'
 import { computeProject, computePanel } from '../panel.js';
 import { calcInputChanged } from './findings.js';
 import { t, tOut } from '../i18n.js';
+import { dict, own } from '../safeobj.js'; // Ü7 O-1: pano adı anahtarları
 
 registerFirePack();
 registerBusbarPack();
@@ -40,15 +41,15 @@ let fbBusbar = null;
 /** ext.busbar.panels[pano] (create = false: yoksa varsayılan kopya döner, proje değişmez) */
 export function busbarState(name, create = false) {
   const p = project();
-  if (!p) return ((fbBusbar ||= {})[name] ||= clone(BB_DEFAULTS));
-  const has = p.ext?.[BUSBAR_KEY]?.panels?.[name];
+  if (!p) return ((fbBusbar ||= dict())[name] ||= clone(BB_DEFAULTS));
+  const has = own(p.ext?.[BUSBAR_KEY]?.panels, name);
   if (has) return has;
   if (!create) return clone(BB_DEFAULTS);
   const x = extData(BUSBAR_KEY, { panels: {} });
-  if (!x.panels || typeof x.panels !== 'object') x.panels = {};
+  x.panels = dict(x.panels && typeof x.panels === 'object' ? x.panels : null);
   return (x.panels[name] = clone(BB_DEFAULTS));
 }
-const thermalBus = (name) => project()?.ext?.thermal?.panels?.[name] || null;
+const thermalBus = (name) => own(project()?.ext?.thermal?.panels, name) || null;
 
 /** ext.busway (normalleştirilmiş görünüm; yazma için storeBusway(true)) */
 export function storeBusway(create = false) {
@@ -374,7 +375,7 @@ export function reportSection(D, ctx = {}) {
     if (!s?.report) continue;
     const pn = list.find((x) => x.name === name);
     if (!pn) continue;
-    const { input, notes } = panelBusbarInput(pn, P?.get?.(name) || null, s, p.ext?.thermal?.panels?.[name] || null);
+    const { input, notes } = panelBusbarInput(pn, P?.get?.(name) || null, s, own(p.ext?.thermal?.panels, name) || null);
     const r = busbarForces(input);
     D.heading(tOut('Bara kısa devre kuvvetleri — {name} (IEC 60865-1)', { name }), 2);
     for (const n of notes) D.para(n, 7.8, { color: '0.3 0.3 0.35', gap: 0.3 });

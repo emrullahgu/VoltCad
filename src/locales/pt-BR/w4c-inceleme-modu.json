@@ -1,0 +1,18 @@
+{
+  "İnceleme modu: çizim salt okunur, değişiklik uygulanmadı (çıkmak için INCELE)": "Modo de revisão: o desenho é somente leitura, a alteração não foi aplicada (INCELE para sair)",
+  "İnceleme modu: geri al / yinele kullanılamaz": "Modo de revisão: desfazer / refazer não estão disponíveis",
+  "İnceleme modu (salt okunur): 0 kapalı, 1 açık": "Modo de revisão (somente leitura): 0 desativado, 1 ativado",
+  "İnceleme modu kendiliğinden: 0 hiçbir zaman, 1 telefonda dosya açılınca, 2 her açılan dosyada": "Iniciar o modo de revisão automaticamente: 0 nunca, 1 ao abrir um arquivo em um telefone, 2 em todo arquivo aberto",
+  "İnceleme modu kendiliğinden açıldı (salt okunur). Düzenlemek için: Çık": "O modo de revisão foi iniciado automaticamente (somente leitura). Para editar: Sair",
+  "İnceleme modu açık: çizim salt okunur": "Modo de revisão ativado: o desenho é somente leitura",
+  "İnceleme modu kapandı: düzenleme açık": "Modo de revisão desativado: edição habilitada",
+  "İnceleme modu araçları": "Ferramentas do modo de revisão",
+  "İnceleme (salt okunur)": "Revisão (somente leitura)",
+  "Katman görünürlüğü (moddan çıkınca eski hâline döner)": "Visibilidade das camadas (restaurada ao sair do modo)",
+  "Ölç": "Medir",
+  "İnceleme modundan çık (düzenlemeye geç)": "Sair do modo de revisão (passar para a edição)",
+  "3B": "3D",
+  "3B görünüm: döndür, hazır görünümler": "Vista 3D: órbita, vistas predefinidas",
+  "İnceleme modunda katmanlar yalnız gösterilip gizlenir; ayarlar için moddan çıkın (INCELE)": "No modo de revisão, as camadas só podem ser mostradas ou ocultadas; saia do modo para alterar suas configurações (INCELE)",
+  "İnceleme modunda kaydetme ve yazdırma kapalı: önce moddan çıkın (INCELE)": "Salvar e imprimir estão desativados no modo de revisão: saia do modo primeiro (INCELE)"
+}

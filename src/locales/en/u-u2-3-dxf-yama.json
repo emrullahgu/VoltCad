@@ -1,0 +1,26 @@
+{
+  "DXF'ten açılan çizimi DXF olarak kaydederken kaynak dosyaya yama yap (1: değişmeyen her şey aynen yazılır) / baştan yaz (0)": "When saving a drawing opened from DXF back to DXF, patch the source file (1: everything unchanged is written as is) / rewrite from scratch (0)",
+  "DXFPATCH 0 ya da 1 olmalı": "DXFPATCH must be 0 or 1",
+  "kaynak dosya yeniden okunamadı": "the source file could not be read again",
+  "kaynak sürüm R2000 öncesi": "the source version is older than R2000",
+  "paftalar eklendi, silindi ya da yeniden adlandırıldı": "layouts were added, deleted or renamed",
+  "kaynakta gerekli bölümler yok": "the source lacks required sections",
+  "yama sırasında hata": "error while patching",
+  "yazıcı çıktısı okunamadı": "the writer output could not be read",
+  "DXF kaynak yaması kullanılamadı ({why}); çizim baştan yazıldı — kaynaktaki tanınmayan veri korunmamış olabilir.": "DXF source patch could not be used ({why}); the drawing was rewritten from scratch — unrecognized data in the source may not have been preserved.",
+  "DXF kaynak yaması: {n} nesnenin değişikliği yazılamadı, kaynaktaki özgün hali korundu (pafta penceresi: {vp}).": {
+    "one": "DXF source patch: the change to {n} object could not be written; its original state from the source was kept (layout viewports: {vp}).",
+    "other": "DXF source patch: changes to {n} objects could not be written; their original state from the source was kept (layout viewports: {vp})."
+  },
+  "DXF kaynak yaması: {n} tanımın (kullanılmayan çizgi tipi, katman durumu, ölçü stili, sayfa ayarı) değişikliği yazılamadı.": {
+    "one": "DXF source patch: the change to {n} definition (unused linetype, layer state, dimension style, page setup) could not be written.",
+    "other": "DXF source patch: changes to {n} definitions (unused linetype, layer state, dimension style, page setup) could not be written."
+  },
+  "DXF kaynak yaması: {n} tanım silinmedi, çünkü kaynaktan korunan nesneler kullanıyor: {list}.": {
+    "one": "DXF source patch: {n} definition was not deleted because objects preserved from the source use it: {list}.",
+    "other": "DXF source patch: {n} definitions were not deleted because objects preserved from the source use them: {list}."
+  },
+  "Kaynak yaması (son kayıt): {kept} nesne kaynaktan aynen, {changed} değişen, {added} yeni, {deleted} silinen; {foreign} tanınmayan kayıt aynen korundu.": "Source patch (last save): {kept} objects copied from the source as is, {changed} changed, {added} new, {deleted} deleted; {foreign} unrecognized records preserved as is.",
+  "Bazı katman ya da nesne renk indeksleri ve çizdirme bayrakları DWG'ye yazılamadı": "Some layer or object color indices and plot flags could not be written to the DWG",
+  "Tablo işareti": "Table marker"
+}
