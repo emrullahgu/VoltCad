@@ -14,6 +14,7 @@ import { newUid } from '../uid.js';
 import { assocUids, dropAssoc } from '../hatchassoc.js';
 import { jsonSafe, unitFactor, unitUnconverted } from '../palettes.js';
 import { estimateBytes } from '../undomem.js';
+import { customScales, adoptNames, rescaleK, unitRatio } from '../anno/transfer.js'; // ek açıklama ölçekleri
 
 export const CLIP_MIME = 'application/x-voltcad-clip';
 export const CLIP_PREFIX = 'VOLTCAD-CLIP/1 ';
@@ -80,11 +81,13 @@ export function buildClip(doc, ids, { base = null, name = doc.name } = {}) {
   entities.forEach(need);
   const bbox = boxOf(items);
   const b = base || (bbox ? [bbox[0], bbox[1]] : [0, 0]);
+  const annoN = customScales(doc, [...entities, ...[...blocks.values()].flatMap((x) => x.entities)]);
   return {
     format: 'voltcad-clip', version: 1, id: newUid(), name: String(name || ''), units: Number.isInteger(doc.units) ? doc.units : 0,
     base: [b[0], b[1]], entities, blocks: [...blocks.values()],
     layers: [...layers.values()].map((L) => { const o = jsonSafe(L); delete o.uid; delete o.handle; delete o._pass; return o; }),
     ltypes: [...ltypes].map(([key, def]) => ({ key, def: jsonSafe(def) })), textStyles: [...styles.values()].map((s) => jsonSafe(s)),
+    ...(annoN.length ? { annoN } : {}),
   };
 }
 
@@ -127,6 +130,7 @@ export function decodeClip(text, mem = null) {
     layers: arr(o.layers).filter((L) => isObj(L) && nameOk(L.name)).map((L) => ({ ...L, color: /^#[0-9a-f]{6}$/i.test(L.color) ? L.color : '#ffffff' })),
     ltypes: arr(o.ltypes).filter((x) => isObj(x) && nameOk(x.key) && isObj(x.def) && Array.isArray(x.def.pattern)),
     textStyles: arr(o.textStyles).filter((s) => isObj(s) && nameOk(s.name)),
+    ...(arr(o.annoN).length ? { annoN: arr(o.annoN).slice(0, 1000) } : {}),
   };
 }
 
@@ -247,6 +251,7 @@ export function planPaste(doc, clip) {
   const fix = (e) => {
     eachLayered(e, (o) => { o.layer = typeof o.layer === 'string' && o.layer ? mapLayer(o.layer) : '0'; });
     eachBlockRef(e, mapBlock);
+    adoptNames(doc, e, clip.annoN);
   };
   const uidMap = new Map(), olds = src.entities.map((e) => reidentify(doc, e, uidMap));
   const uids = new Set(uidMap.values());
@@ -255,7 +260,7 @@ export function planPaste(doc, clip) {
     fix(e);
     remapUids(e, uidMap);
     e = dropLooseAssoc(e, uids);
-    if (m) transformEntity(e, m);
+    if (m) { transformEntity(e, m); if (Math.abs(unitRatio(clip.units, doc.units) / factor - 1) < 1e-9) rescaleK(e, factor); } // ölçek başına konum yeni birimde
     e._srcUid = olds[i] || e.uid; // "kopya" işareti (annoscale.js); commit sonunda silinir
     plan.ents.push(e);
   });

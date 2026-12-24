@@ -17,6 +17,12 @@ import { applyScaleList } from '../src/anno/scales.js';
 import { annoIns, flagRefs } from '../src/anno/insert.js';
 import { otherReps, selAnnoDisplay } from '../src/anno/seldisplay.js';
 import { planBlock, planInsert, syncChanges, makeAttdef, attText, commitBlocks } from '../src/block/core.js';
+import * as Clip from '../src/clipboard/clip.js';
+import { wblockNative, wblockDxf } from '../src/block/wblock.js';
+import { planStart, planSave } from '../src/block/bedit.js';
+import { installFrom } from '../src/content.js';
+import { explodeEntity } from '../src/modify.js';
+import { writeDwgFromDxf, DWG_DXF_OPTS } from '../src/dwg/pipeline.js';
 import { applyGrip } from '../src/griptool.js';
 import { serializeBlock, installBlock } from '../src/palettes.js';
 
@@ -291,4 +297,62 @@ test('DXF: "1:N" biçiminde olmayan CANNOSCALE okunur ve ölçek değişmedikçe
   A.cfgRef(r).auto = 0; r.addEntities('y', [line()]);
   for (const o of [{}, { patch: false }]) { const z = open(writeDxf2004(r, o)); assert.equal(z._nat.canno, 'Büyük'); assert.equal(z._nat.scales.find((s) => s.name === 'Büyük').drawing, 30); }
   A.setCannoscale(r, '1:50'); const z = open(writeDxf2004(r)); assert.equal(z._nat.canno, '1:50'); z._scaleList = structuredClone(d._scaleList); A.setCannoscale(z, 'Büyük'); assert.equal(open(writeDxf2004(z))._nat.canno, 'Büyük');
+});
+
+// ---------------------------------------------------------------- ikinci bağımsız inceleme (regresyon)
+const twoReps = () => ({ ...text(0, 0), _anno: { paper: { h: 2.5 }, scales: ['1:100', '1:50'], k: 100, off: [[100, 0, 0], [50, -500, 0]] } });
+const paste = (from, to, ids) => { Clip.commitPaste(to, Clip.planPaste(to, Clip.decodeClip(Clip.encodeClip(Clip.buildClip(from, ids)).text)), [0, 0], 'yapıştır'); return [...to.items.values()].at(-1).e; };
+
+test('Yapıştırma: mm → m çiziminde ölçek başına konum çevrilir; hedefte olmayan ya da başka orana ait ölçek adı 1:N olur', () => {
+  const d = docWith([twoReps()]), m = new CadDocument(); m.units = 6; A.setCannoscale(m, '1:100');
+  const e = paste(d, m, [...d.items.keys()]); near(e.textHeight, 0.25); near(A.displayEntity(m, e, 50).startPoint.x, -0.5); near(A.displayEntity(m, e, 50).textHeight, 0.125);
+  const s = new CadDocument(); s._scaleList = [{ name: 'Detay', paper: 1, drawing: 30 }, { name: '1:100', paper: 1, drawing: 100 }]; A.setCannoscale(s, 'Detay');
+  const [id] = s.addEntities('x', [text(0, 0, 75)]); X.setAnnotative(s, [id], true);
+  const t1 = docWith([]), a = paste(s, t1, [id]); assert.deepEqual(a._anno.scales, ['1:30']); near(a._anno.paper.h, 2.5);
+  const t2 = new CadDocument(); t2._scaleList = [{ name: 'Detay', paper: 1, drawing: 40 }, { name: 'Otuz', paper: 1, drawing: 30 }]; A.setCannoscale(t2, 'Otuz');
+  const b = paste(s, t2, [id]); assert.deepEqual(b._anno.scales, ['Otuz']); near(b.textHeight, 75);
+});
+
+test('WBLOCK: özel ölçek .vcad ve DXF çıktısında kalır; açıklayıcı blok metre çiziminden kâğıt mm olarak çıkar; tasarım merkezi aynı boyda ekler', () => {
+  const d = new CadDocument(); d._scaleList = [{ name: 'Detay', paper: 1, drawing: 30 }, { name: '1:100', paper: 1, drawing: 100 }]; A.setCannoscale(d, 'Detay');
+  const [id] = d.addEntities('x', [text(0, 0, 75)]); X.setAnnotative(d, [id], true);
+  const w = wblockNative(d, { source: 'objects', ids: [id] }).native, v = new CadDocument(); v.loadNative(structuredClone(w), 'w.vcad');
+  for (const r of [v, open(wblockDxf(w))]) { const e = first(r, 'TEXT').e; near(A.curN(r), 30); assert.ok(A.supportsN(r, e, 30)); near(e.textHeight, 75); near(e._anno.paper.h, 2.5); }
+  const m = new CadDocument(); m.units = 6; A.setCannoscale(m, '1:100'); m.addEntities('l', [{ ...line(), endPoint: P(0.3, 0) }]);
+  m.blocks.set('S', planBlock(m, { name: 'S', base: [0, 0], ids: [...m.items.keys()], annotative: true }).def);
+  assert.equal(wblockNative(m, { source: 'block', name: 'S' }).native.units, 4);
+  const q = new CadDocument(); q.units = 6; A.setCannoscale(q, '1:100'); installFrom(q, m, 'S'); near(planInsert(q, 'S', { pt: [0, 0] }).insert.xScale, 0.1);
+  const mm = docWith([]); installFrom(mm, m, 'S'); near(planInsert(mm, 'S', { pt: [0, 0] }).insert.xScale, 100);
+});
+
+test('Ek açıklamalı öznitelik: mm biriminde tanımlı blok metre çiziminde doğru kâğıt boyunda; ATTSYNC bozmaz', () => {
+  const s = new CadDocument(); A.setCannoscale(s, '1:100'); const a = makeAttdef({ tag: 'NO', pt: [0, 5], height: 250 }); A.makeAnno(s, a);
+  const d = new CadDocument(); d.units = 6; A.setCannoscale(d, '1:50'); d.blocks.set('K', { name: 'K', units: 4, basePoint: P(0, 0), entities: [a, line()] });
+  d.addEntities('i', [planInsert(d, 'K', { pt: [0, 0] }).insert]); const i = first(d, 'INSERT').e;
+  near(i.xScale, 0.001); near(i._anno.paper['t:NO'], 2.5); near(attText(i.attribs[0]).textHeight, 0.125); assert.equal(syncChanges(d, 'K').length, 0);
+});
+
+test('BEDIT: başka ölçekte açılan (ve oturumda ölçeği değişen) blok düzenlenmeden kaydedilince değişmez', () => {
+  const d = docWith([]); d.blocks.set('S', { name: 'S', basePoint: P(0, 0), entities: [line()], annotative: true });
+  const tx = text(0, 50), at = makeAttdef({ tag: 'NO', pt: [0, 5], height: 250 }); A.makeAnno(d, tx); A.makeAnno(d, at);
+  d.blocks.set('K', { name: 'K', basePoint: P(0, 0), entities: [planInsert(d, 'S', { pt: [0, 0] }).insert, tx, at] });
+  const [id] = d.addEntities('i', [planInsert(d, 'K', { pt: [7, 7], sx: 2 }).insert]); A.setCannoscale(d, '1:50');
+  const st = planStart(d, 'K', { ins: d.items.get(id).e }); d.commit('bedit', st.changes); A.setCannoscale(d, '1:20');
+  d.transformIds('taşı', st.session.ids, [1, 0, 0, 1, 3, 0]);
+  const [i, x, a] = planSave(d, st.session).def.entities;
+  near(i.xScale, 100); near(x.textHeight, 250); near(x._anno.paper.h, 2.5); near(a.textHeight, 250); near(a._anno.paper.h, 2.5); near(a._anno.k, 100);
+});
+
+test('Geçerli ölçeği desteklemeyen nesnenin kopyası boyunu korur; EXPLODE sonrası eski ölçek konumu kaymaya yol açmaz', () => {
+  const d = new CadDocument(), n = d.toNative(); n.entities = [{ ...text(0, 0, 125), _anno: { paper: { h: 2.5 }, scales: ['1:50'], k: 50 } }]; d.loadNative(n, 'a.vcad'); A.setCurRaw(d, '1:1', 1);
+  const [id] = d.items.keys(), [c] = d.transformIds('kopya', [id], [2, 0, 0, 2, 10, 0], true); near(d.items.get(c).e.textHeight, 250); near(d.items.get(c).e._anno.paper.h, 5);
+  const q = docWith([], '1:50'); q.blocks.set('K', { name: 'K', basePoint: P(0, 0), entities: [twoReps()] });
+  q.addEntities('p', explodeEntity(q, planInsert(q, 'K', { pt: [0, 0] }).insert)); near(first(q, 'TEXT').e.textHeight, 250);
+  A.setCannoscale(q, '1:100'); near(first(q, 'TEXT').e.startPoint.x, 0);
+});
+
+test('DWG kaydı: açıklayıcı blok işareti eklemeden geri kurulur, yeni ekleme geçerli ölçekte gelir', () => {
+  const d = docWith([]); d.blocks.set('S', { name: 'S', basePoint: P(0, 0), entities: [line()], annotative: true }); d.addEntities('i', [planInsert(d, 'S', { pt: [5, 5] }).insert]);
+  const b = writeDwgFromDxf(writeDxf2004(d, DWG_DXF_OPTS), { lib, backend: 'js', dwgType: Dwg_File_Type.DWG }).bytes, r = open(b, 'a.dwg');
+  assert.equal(r.blocks.get('S').annotative, true); near(planInsert(r, 'S', { pt: [0, 0] }).insert.xScale, 100);
 });

@@ -295,7 +295,7 @@ export function planCannoscale(doc, name, { auto = cfgOf(doc).auto } = {}) {
   const changes = [];
   for (const id of doc.order || doc.items.keys()) {
     const it = doc.items.get(id);
-    if (!it || !isAnno(it.e)) continue;
+    if (!it || !isAnno(it.e) || it.e._bedit) continue; // _bedit: açık blok düzenleme oturumunun üyesi, tanımdaki ölçeğinde kalır
     const after = clone(it.e);
     if (auto && !supportsN(doc, after, N) && addScaleTo(after, name)) addRep(after._anno, k);
     applyK(after, k, doc.blocks);
@@ -327,6 +327,21 @@ export function setCannoscale(doc, name, { auto, label } = {}) {
   return { name: nm, N: plan.N, count: plan.changes.length };
 }
 
+/** Geometrisi doğru olan nesnede kâğıt boyutunu nesnenin KENDİ ölçeğinden (k) türetir; değiştiyse true */
+export function syncPaper(e) {
+  const a = isAnno(e) ? e._anno : null;
+  if (!a || !(a.k > 0)) return false;
+  const w = scaleSizes(readSizes(e), 1 / a.k);
+  if (sameSizes(w, a.paper)) return false;
+  a.paper = w; return true;
+}
+/** Bu çizimdeki, aynı ölçekte kurulu bir nesnenin kopyası mı (dxfident freshIdentity → _srcUid) */
+function copyOf(doc, e, seen) {
+  if (!e._srcUid || !doc.items?.values) return false;
+  if (!seen.map) { seen.map = new Map(); for (const it of doc.items.values()) if (it.e?._anno && it.e.uid) seen.map.set(it.e.uid, it.e._anno.k); }
+  return seen.map.get(e._srcUid) === e._anno.k;
+}
+
 /**
  * Commit öncesi uyum (registerTxHook before): eklenen / değişen ek açıklamalı nesnelerde
  *   - k geçerli ölçekten farklıysa (başka çizimden yapıştırma, birim değişimi) model kâğıt boyutundan yeniden kurulur;
@@ -335,7 +350,7 @@ export function setCannoscale(doc, name, { auto, label } = {}) {
  */
 export function reconcileChanges(doc, changes) {
   let n = 0;
-  const k = curK(doc);
+  const k = curK(doc), seen = {};
   for (const c of changes || []) {
     const e = c?.after;
     if (!e || !e._anno) continue;
@@ -343,8 +358,9 @@ export function reconcileChanges(doc, changes) {
     const a = e._anno;
     if (!Array.isArray(a.scales) || !a.scales.length) a.scales = [cfgOf(doc).cur];
     if (!a.paper || typeof a.paper !== 'object') { a.paper = scaleSizes(readSizes(e), 1 / k); a.k = k; n++; continue; }
-    // geçerli ölçeği desteklemeyen nesne kendi ölçeğinde kalır (Ü2.10b: AutoCAD'den gelen, başka ölçekte kurulu yazı taşınınca boyu değişmesin)
-    if (a.k > 0 && !near(a.k, k) && c.before?._anno?.k === a.k && !supportsN(doc, e, curN(doc))) { const w = scaleSizes(readSizes(e), 1 / a.k); if (!sameSizes(w, a.paper)) { a.paper = w; n++; } continue; }
+    // geçerli ölçeği desteklemeyen nesne kendi ölçeğinde kalır (Ü2.10b: AutoCAD'den gelen, başka ölçekte kurulu yazı taşınınca / kopyalanınca
+    // boyu değişmesin); blok düzenleme oturumunun üyeleri tanımdaki ölçeğindedir (düzenlenmeden kaydedilen tanım değişmesin)
+    if (a.k > 0 && !near(a.k, k) && (e._bedit || (!supportsN(doc, e, curN(doc)) && (c.before ? c.before._anno?.k === a.k : copyOf(doc, e, seen))))) { if (syncPaper(e)) n++; continue; }
     if (!(a.k > 0) || !near(a.k, k)) { applyK(e, k, doc.blocks); n++; continue; }
     const want = scaleSizes(readSizes(e), 1 / k);
     if (!sameSizes(want, a.paper)) { a.paper = want; n++; }
@@ -358,7 +374,7 @@ export function planAnnoUpdate(doc, ids = null) {
   const out = [];
   for (const id of ids || doc.order || doc.items.keys()) {
     const it = doc.items.get(id);
-    if (!it || !isAnno(it.e)) continue;
+    if (!it || !isAnno(it.e) || it.e._bedit) continue;
     const after = applyK(clone(it.e), k, doc.blocks);
     if (JSON.stringify(after) !== JSON.stringify(it.e)) out.push({ id, before: clone(it.e), after });
   }
@@ -557,10 +573,13 @@ export function finishDxfLoad(doc) {
   const votes = new Map(); // ad → {v: oy, n: yazılmış N}
   const custom = new Map(); // listede olmayan özel ad → N
   let count = 0;
+  const dwg = /\.dwg$/i.test(doc.name || '');
   for (const it of doc.items.values()) {
     const a = it.e._anno;
     if (!a) continue;
     if (!annoKind(it.e)) { delete it.e._anno; continue; }
+    // DWG R2000 yazıcısı blok kaydına XDATA koyamaz: açıklayıcı işareti eklemeden geri kurulur (yoksa yeni ekleme kâğıt boyunda gelirdi)
+    if (dwg && it.e.type === 'INSERT' && !a.att && a.paper && 's' in a.paper) { const b = doc.blocks.get(it.e.name); if (b) b.annotative = true; }
     if (a._c) { const r = votes.get(a._c) || { v: 0, n: a._n }; r.v++; votes.set(a._c, r); }
     for (const [nm, N] of Object.entries(a._m || {})) if (!custom.has(nm)) custom.set(nm, N);
   }

@@ -257,7 +257,7 @@ export function planInsert(doc, name, o = {}) {
     for (const a of at) { const v = vals[a.tag] ?? vals[U(a.tag)]; if (v != null) a.text = String(v); }
     insert.attribs = at;
   }
-  annotateInsert(doc, insert, blk); // açıklayıcı blok / öznitelik: geçerli ek açıklama ölçeğinde
+  annotateInsert(doc, insert, blk, factor); // açıklayıcı blok / öznitelik: geçerli ek açıklama ölçeğinde
   if (o.explode) {
     if (blk.explodable === false) return { error: t('"{name}" bloğu parçalanamaz olarak tanımlı', { name }) };
     const parts = explodeEntity(doc, insert); // görünür öznitelik değerleri çekirdekte yazıya (TEXT) çevrilir
@@ -421,7 +421,7 @@ export function syncChanges(doc, name, o = {}) {
     if (o.keepOrphans) { const tags = new Set(fresh.map((a) => U(a.tag))); for (const a of e.attribs || []) if (a && a.type !== 'ATTDEF' && !tags.has(ren.get(U(a.tag)) || U(a.tag))) fresh.push(clone(a)); }
     const after = { ...clone(e), attribs: fresh };
     if (!fresh.length) delete after.attribs;
-    syncAnnoAttribs(after, blk);
+    syncAnnoAttribs(after, blk, blk.units ? unitFactor(blk.units, dstUnits(doc.units)) : 1);
     if (JSON.stringify(after.attribs || []) === JSON.stringify(e.attribs || [])) continue;
     out.push({ id, before: clone(e), after });
   }

@@ -466,7 +466,7 @@ export function explodeEntity(doc, e, { attdefs = false } = {}) {
         if (uniform || KEEP_WHOLE.has(be.type)) {
           const x = clone(be); delete x.handle; transformEntity(x, m); parts = [x];
           // anno/annoscale: blok içindeki ek açıklamalı nesne görüntülendiği boyutta kalır — kâğıt boyutu commit'te modelden türetilir
-          if (x._anno && typeof x._anno === 'object') { delete x._anno.paper; delete x._anno.k; }
+          if (x._anno && typeof x._anno === 'object') { delete x._anno.paper; delete x._anno.k; delete x._anno.off; } // off eski k'ye bağlıydı
         }
         else if ((parts = affineEntity(doc, be, m))) { if (out.length + parts.length > TESS_LIMITS.explode * 2) return null; } // Ü3.4: kesin geometri (elips, spline, iç içe blok)
         else { const prims = []; tess(be, { m, layer: null, color: null, blocks: doc.blocks, depth: 1, styles: doc.textStyles, pass }, prims); if (pass.truncated || out.length + prims.length > TESS_LIMITS.explode * 2) return null; parts = primsToEntities(prims); } // kesik açılımla değiştirme: veri kaybı

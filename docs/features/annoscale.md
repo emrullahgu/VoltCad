@@ -71,6 +71,10 @@ SELECTIONANNODISPLAY bu cihazda, ötekiler çizimle (`.vcad`) saklanır. AutoCAD
 - Ölçüler ayardaki "yeni ölçü yazısı kâğıt yüksekliği" ile (varsayılan 2,5 mm), devre balonu "yeni yazı kâğıt yüksekliği" ile kurulur; ok boyu ve diğer boyutlar ölçü stilindeki oranlarını korur.
 - Kopyalanan / yapıştırılan nesneler yeni nesne sayılmaz. Komut dosyaları, LISP ve diğer modüllerin ürettiği yazılar ek açıklamalı yapılmaz.
 
+**Pano, tasarım merkezi, WBLOCK.** Ölçek adı hedef çizimde yoksa ya da başka orana aitse nesnenin listesinde `1:N` olur (ör. `Detay` → `1:30`); birim farklıysa ölçek başına konumlar da yeni birime çevrilir. WBLOCK dosyası çizimin ölçek listesini ve geçerli ölçeğini taşır; açıklayıcı bloğun kendisi yazılırken dosya birimi mm'dir (tanım kâğıt milimetresidir). Geçerli ölçeği desteklemeyen nesnenin aynı çizimdeki kopyası özgünle aynı boyda kalır.
+
+**Blok düzenleme (BEDIT).** Oturumdaki ek açıklamalı nesneler tanımdaki ölçeğinde kalır; geçerli ölçek farklı olsa ya da oturum sırasında değişse de boyları değişmez.
+
 **Kâğıt alanı.** Pafta (kâğıt) alanındaki nesneler zaten 1:1'dir; ek açıklamalı yapılamaz, oraya kopyalanan nesnenin ek açıklama verisi silinir.
 
 ## Saklama ve değiş tokuş
@@ -88,7 +92,7 @@ SELECTIONANNODISPLAY bu cihazda, ötekiler çizimle (`.vcad`) saklanır. AutoCAD
 - VoltCAD'de ek açıklamalı yapılan nesneye AutoCAD bağlam verisi ve bloğa `AcadAnnotative` işareti **yazılmaz**: kayıt düzeni gerçek dosyayla doğrulanamadı, hatalı kayıt dosyanın AutoCAD'de açılmasını engelleyebilir. AutoCAD bu nesneleri geçerli ölçekteki boyutunda, ek açıklamasız görür.
 - Tarama bağlam verisi (`ACDB_HATCHSCALECONTEXTDATA`) okunmaz; böyle tarama ek açıklamasız kalır ve verisi korunur.
 - Pafta başına ANNOALLVISIBLE yalnız `.vcad`'de saklanır; DXF / DWG'ye yazılmaz, dosyadan okunmaz.
-- DWG çıktısında CANNOSCALE yoktur (DWG'den okunur).
+- DWG çıktısında CANNOSCALE yoktur (DWG'den okunur). Bloğun açıklayıcı işareti de DWG'ye yazılamaz; açarken modeldeki ek açıklamalı eklemesinden geri kurulur, modelde eklemesi olmayan blokta kaybolur (BLOCKPROPS ile yeniden işaretleyin).
 - Tutamaç dışında tek temsili taşıyan komut yoktur; ölçünün ölçek başına yalnız bütünü kaydırılır (yazı ya da ok ayrı ayrı değil). Yazının temsil başına hizası ve MTEXT genişliği ayrı tutulmaz.
 - 2880 karakteri aşan ek açıklama verisi (yaklaşık 60'tan çok ölçekli, ayrı konumlu nesne) DXF'e kısaltılarak yazılır: önce ayrı konumlar, yine sığmazsa yazıldığı ölçek dışındaki ölçekler düşer. `.vcad`'de kalır.
 - Çizim birimi mm değilse 1:N'in anlamı AutoCAD'den ayrılır: VoltCAD birimi hesaba katar (metre çiziminde 1:100 → kâğıt mm'si başına 0,1 birim), AutoCAD oranı doğrudan çizim birimi sayar (100 birim). Dosyaya ölçeğin adı ve oranı yazılır; AutoCAD'de bu çizime yeni ek açıklamalı nesne ekleyecekseniz geçerli ölçeği orada yeniden seçin.

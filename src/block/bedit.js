@@ -17,6 +17,7 @@ import { freshIdentity } from '../dxfident.js';
 import { blockContains, allocId, attdefList } from './core.js';
 import { invert } from '../blockify.js';
 import { t } from '../i18n.js';
+import { syncPaper } from '../annoscale.js'; // ek açıklamalı üyeler tanımdaki ölçeğinde kalır
 
 const clone = (o) => structuredClone(o);
 let keySeq = 0;
@@ -58,7 +59,7 @@ export function planStart(doc, name, o = {}) {
   for (const be of blk.entities || []) {
     const e = clone(be);
     freshIdentity(doc, e, { uid: true });
-    transformEntity(e, M);
+    transformEntity(e, M); syncPaper(e);
     e._bedit = key;
     const id = newId();
     ids.push(id);
@@ -130,7 +131,7 @@ export function planSave(doc, session) {
     if (e.type === 'INSERT' && blockContains(doc.blocks, e.name, session.name)) return { error: t('"{name}" bloğu kendisini içeremez (döngüsel başvuru)', { name: session.name }) };
     delete e._bedit; delete e.uid; delete e.handle;
     for (const a of Array.isArray(e.attribs) ? e.attribs : []) { delete a.uid; delete a.handle; }
-    transformEntity(e, session.Mi);
+    transformEntity(e, session.Mi); syncPaper(e);
     entities.push(e);
   }
   const def = { ...blk, basePoint: { ...(blk.basePoint || { x: 0, y: 0, z: 0 }) }, entities };

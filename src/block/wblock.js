@@ -18,6 +18,8 @@ import { purgeScan } from '../hygiene.js';
 import { dimStyleNames } from './purge.js';
 import { newUid } from '../uid.js';
 import { registry } from '../ext-api.js';
+import { annoExt, rescaleK, unitRatio } from '../anno/transfer.js'; // ek açıklama ölçekleri
+import { sanitizeCfg } from '../annoscale.js';
 import { t } from '../i18n.js';
 
 const clone = (o) => structuredClone(o);
@@ -114,10 +116,14 @@ export function wblockNative(doc, o) {
   }
   const ltypes = [...(doc.ltypes || new Map())].filter(([k]) => ltNames.has(U(k))).map(([key, def]) => ({ key, def: clone(def) }));
   const textStyles = [...(doc.textStyles || new Map())].filter(([k]) => styleNames.has(U(k)) || U(k) === 'STANDARD').map(([, s]) => clone(s));
-  const units = Number.isInteger(o.units) ? o.units : (o.source === 'block' && doc.blocks.get(o.name)?.units) || (doc.units ?? 4); // 0: birimsiz çizim birimsiz kalır
+  const units = Number.isInteger(o.units) ? o.units : (o.source === 'block' && (doc.blocks.get(o.name)?.units || (doc.blocks.get(o.name)?.annotative && doc.units ? 4 : 0))) || // açıklayıcı tanım kâğıt mm'sindedir
+    (doc.units ?? 4); // 0: birimsiz çizim birimsiz kalır
+  const ur = unitRatio(doc.units, units); // birim etiketi değişir, geometri sayıları aynı kalır: kâğıt boyutu yeni birimden
+  for (const e of all) rescaleK(e, ur, true);
+  const ext = annoExt(doc);
   const native = {
     format: 'voltcad', version: VCAD_VERSION, units, ltscale: doc.ltscale || 1, header: { INSUNITS: units }, layers, ltypes, textStyles, psltscale: doc.psltscale === 0 ? 0 : 1,
-    blocks, entities: ents, constraints: [], idMap: [], layouts: [], app: 'VoltCAD', saved: new Date().toISOString(),
+    blocks, entities: ents, constraints: [], idMap: [], layouts: [], app: 'VoltCAD', saved: new Date().toISOString(), ...(ext ? { docExt: ext } : {}),
   };
   return { native, stats: { entities: ents.length, blocks: blocks.length, layers: layers.length, layouts: 0 } };
 }
@@ -129,6 +135,8 @@ export function docFromNative(native, name = 'wblock.dxf') {
   const hooks = registry.nativeHooks;
   registry.nativeHooks = [];
   try { d.loadNative(clone(native), name); } finally { registry.nativeHooks = hooks; }
+  if (native.docExt?.scalelist) d._scaleList = clone(native.docExt.scalelist.list);
+  if (native.docExt?.annoscale) d.annoscale = sanitizeCfg(native.docExt.annoscale, d);
   return d;
 }
 

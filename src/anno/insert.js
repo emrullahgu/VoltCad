@@ -22,29 +22,34 @@ export function annoIns(doc, ins) {
   return ins;
 }
 
-/** Yeni ekleme (öznitelikleriyle, kâğıt boyutunda kurulmuş) geçerli ölçeğe getirilir; ek açıklamalı olduysa true */
-export function annotateInsert(doc, ins, blk) {
+/** Var olan eklemede blok birimi → çizim birimi çarpanı uygulanmış mı: f, ekleme ölçeğine 1'den yakınsa f, değilse 1 */
+export function appliedUnit(ins, f) {
+  const s = Math.abs(ins?.xScale ?? 1), d = (v) => Math.abs(Math.log(s / v));
+  return okN(f) && s > 0 && d(f) < d(1) ? f : 1;
+}
+/** Yeni ekleme (öznitelikleriyle, kâğıt boyutunda kurulmuş) geçerli ölçeğe getirilir; uf: ekleme ölçeğindeki birim çarpanı; ek açıklamalı olduysa true */
+export function annotateInsert(doc, ins, blk, uf = 1) {
   if (!doc || doc.isPaper || !ins) return false;
   if (blk?.annotative) return makeAnnoFromPaper(doc, ins, readSizes(ins));
   const defs = attDefs(blk);
-  return defs.size && ins.attribs?.length ? attAnno(ins, defs, curK(doc), [cfgOf(doc).cur]) : false;
+  return defs.size && ins.attribs?.length ? attAnno(ins, defs, curK(doc), [cfgOf(doc).cur], uf) : false;
 }
-function attAnno(ins, defs, k, scales) {
+function attAnno(ins, defs, k, scales, uf = 1) {
   ins._anno = { att: 1, paper: null, scales, k };
   const s = readSizes(ins), paper = {};
-  for (const [key, h] of Object.entries(s || {})) { const kd = defs.get(key.slice(2).replace(/#\d+$/, '')); if (kd) paper[key] = h / kd; }
+  for (const [key, h] of Object.entries(s || {})) { const kd = defs.get(key.slice(2).replace(/#\d+$/, '')); if (kd) paper[key] = h / (kd * uf); } // kd tanımın biriminde
   if (!Object.keys(paper).length) { delete ins._anno; return false; }
   ins._anno.paper = paper;
   writeSizes(ins, scaleSizes(paper, k));
   return true;
 }
 /** ATTSYNC: tanımdan yeniden kurulan öznitelikler (after.attribs) eklemenin kendi ölçeğine getirilir */
-export function syncAnnoAttribs(after, blk) {
+export function syncAnnoAttribs(after, blk, f = 1) {
   const a = after?._anno;
   if (!a?.att) return;
   if (!after.attribs?.length) { delete after._anno; return; }
   const defs = attDefs(blk);
-  if (defs.size) { if (!attAnno(after, defs, a.k, a.scales)) after._anno = a; } else a.paper = scaleSizes(readSizes({ ...after, _anno: { att: 1 } }), 1 / a.k);
+  if (defs.size) { if (!attAnno(after, defs, a.k, a.scales, appliedUnit(after, f))) after._anno = a; } else a.paper = scaleSizes(readSizes({ ...after, _anno: { att: 1 } }), 1 / a.k);
 }
 
 /** BLOCK, açıklayıcı: seçilen nesneler model boyutundadır → tanım kâğıt boyutuna (1/k) indirilir; içteki nesneler ayrıca ölçeklenmez */
