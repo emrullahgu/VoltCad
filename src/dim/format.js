@@ -126,7 +126,7 @@ export function dimString(e, v, { angular = false, symbol = '' } = {}) {
   if (raw && !raw.trim()) return '';
   const main = primaryText(e, v, { angular, symbol });
   const alt = !angular && dv(e, 'DIMALT') ? alternateText(e, v) : null;
-  const secondary = alt == null ? '' : alt.startsWith('\\X') ? `\\X[${alt.slice(2)}]` : ` [${alt}]`;
+  const secondary = alt == null ? '' : alt.startsWith('\\X') ? `\\X[${alt.slice(2)}]` : `${main.endsWith('\\X') ? '' : ' '}[${alt}]`;
   if (!raw || raw === '<>') return main + secondary;
   let s = raw;
   const hadAlt = s.includes('[]');

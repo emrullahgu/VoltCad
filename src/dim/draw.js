@@ -43,7 +43,7 @@ const gapOf = (e, h) => (e._dimGap != null ? Math.abs(e._dimGap) : h * 0.25);
 function textBlock(e, str, o) {
   const h = e._dimTxt || 2.5, wf = o.font?.wf || 1;
   if (!str) return null;
-  if (!hasFormatting(str) && !str.includes('\n')) { const s = str.replace(/\\\\/g, '\\'); return { w: o.measure(s, h) * wf, h, glyphs: [{ x: 0, y: 0, h, str: s, wf, mid: true }], lines: [] }; }
+  if (!hasFormatting(str) && !/\\|%%|\n/.test(str)) return { w: o.measure(str, h) * wf, h, glyphs: [{ x: 0, y: 0, h, str, wf, mid: true }], lines: [] };
   const L = layoutMText({ text: str, attachmentPoint: 1 }, { measure: o.measure, baseH: h, wf, width: 0, tol: { f: dv(e, 'DIMTFAC'), j: dv(e, 'DIMTOLJ') } });
   let y0 = Infinity, y1 = -Infinity;
   for (const g of L.glyphs) { y0 = Math.min(y0, g.y); y1 = Math.max(y1, g.y + g.h); }
@@ -158,14 +158,17 @@ export function fitRule(e, D, w, g, a) {
   let textIn = false, arrIn = false;
   if (k === 1) textIn = tIn;
   else if (k === 2) arrIn = aIn;
-  else if (k === 3) { // en iyi sığdırma: ikisi de tek başına sığıyorsa daha küçük olanı içeride tut
-    textIn = tIn && (!aIn || tw <= a);
+  else if (k === 3) { // en iyi sığdırma: yazı sığıyorsa içeride kalır (oklar dışarı), sığmıyorsa oklar içeride kalır
+    textIn = tIn;
     arrIn = aIn && !textIn;
   }
   if (dv(e, 'DIMTIX')) { textIn = true; if (!(tw + a <= D)) arrIn = false; }
   if (!a) arrIn = true; // dönmeyen ok türleri hep yerindedir
   return { textIn, arrIn };
 }
+
+/** Sığmayan oklar gizli mi: DIMSOXD yalnız DIMTIX açıkken etkilidir */
+const noOut = (e) => !!(dv(e, 'DIMTIX') && dv(e, 'DIMSOXD'));
 
 /** Yazının ölçü çizgisine dik kayması (kutu ortası) — up: okunur yazının üst yönü boyunca; 0: çizgi üstünde (çizgi kesilir) */
 function vOffset(pen, tb, outSign) {
@@ -242,11 +245,11 @@ function drawLinear(pen) {
   }
   // oklar
   if (fit.arrIn) { if (!sd[0]) pen.head(0, G.q1, dirA + Math.PI, base); if (!sd[1]) pen.head(1, G.q2, dirA, base); }
-  else if (!dv(e, 'DIMSOXD')) {
+  else if (!noOut(e)) {
     if (!sd[0]) { pen.head(0, G.q1, dirA, base); pen.line('D', at(-pen.cut(0)), at(Math.min(-2 * a, outS && outS[1] === 0 ? outS[0] : 0))); }
     if (!sd[1]) { pen.head(1, G.q2, dirA + Math.PI, base); pen.line('D', at(D + pen.cut(1)), at(Math.max(D + 2 * a, outS && outS[0] === D ? outS[1] : 0))); }
   }
-  if (outS && (fit.arrIn || dv(e, 'DIMSOXD')) && !sd[outS[1] === 0 ? 0 : 1]) pen.line('D', at(outS[0]), at(outS[1]));
+  if (outS && (fit.arrIn || noOut(e)) && !sd[outS[1] === 0 ? 0 : 1]) pen.line('D', at(outS[0]), at(outS[1]));
   if (lead) pen.line('D', ...lead);
   if (tb && !overExt) pen.text(tb, tb2 && !moved ? at(s, g + tb.h / 2) : moved || at(s, off), rot);
   if (tb2) pen.text(tb2, moved ? add(moved, up, -((tb?.h || 0) + tb2.h) / 2 - 2 * g) : at(s, -g - tb2.h / 2), rot);
@@ -326,11 +329,11 @@ function drawArc(pen) {
   const bend = Math.min(a / (2 * R), 0.5); // okun iki ucu da yayın üstünde kalsın
   const T0 = s0 - Math.PI / 2, T1 = s0 + sweep + Math.PI / 2;
   if (fit.arrIn) { if (!sd[0]) pen.head(0, P(s0), T0 + bend, T0); if (!sd[1]) pen.head(1, P(s0 + sweep), T1 - bend, T1); }
-  else if (!dv(e, 'DIMSOXD')) {
+  else if (!noOut(e)) {
     if (!sd[0]) { pen.head(0, P(s0), T0 + Math.PI - bend, T0); pen.arc('D', c, R, Math.min(s0 - (2 * a) / R, outT && outT[1] === s0 ? outT[0] : s0), s0 - pen.cut(0) / R); }
     if (!sd[1]) { pen.head(1, P(s0 + sweep), T1 + Math.PI + bend, T1); pen.arc('D', c, R, s0 + sweep + pen.cut(1) / R, Math.max(s0 + sweep + (2 * a) / R, outT && outT[1] !== s0 ? outT[1] : 0)); }
   }
-  if (outT && (fit.arrIn || dv(e, 'DIMSOXD')) && !sd[outT[1] === s0 ? 0 : 1]) pen.arc('D', c, R, outT[0], outT[1]);
+  if (outT && (fit.arrIn || noOut(e)) && !sd[outT[1] === s0 ? 0 : 1]) pen.arc('D', c, R, outT[0], outT[1]);
   if (!tb) return;
   pen.text(tb, tc, rot);
   if (len && sym === 1) { // yay simgesi yazının üstünde

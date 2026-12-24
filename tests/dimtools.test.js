@@ -57,11 +57,26 @@ test('ölçü metni: <>, önek/sonek, tolerans, sınır, ikinci birim', () => {
   assert.equal(str({ ...lin(), _kind: 'rad', centerPoint: P(0, 0), arcPoint: P(20, 0), radius: 10, text: 'özel' }), 'özel', 'kullanıcı yazısına R eklenmez');
 });
 
+test('ölçü metninde \\P, %%c, \\U+ ve \\\\ kodları', () => {
+  const two = parts(lin(40, {}, { text: '<>\\PTİP.' }), 'text');
+  assert.deepEqual(two.map((p) => p.str), ['40', 'TİP.']);
+  assert.ok(two[0].y > two[1].y && two[1].y > 12, 'iki satır da çizginin üstünde');
+  assert.equal(str(lin(40, {}, { text: '%%c<>' })), 'Ø40');
+  assert.equal(str(lin(40, {}, { text: '<>%%d %%p1' })), '40° ±1');
+  assert.equal(str(lin(40, {}, { text: '\\U+2205<>' })), '∅40');
+  assert.equal(str(lin(40, {}, { text: 'a\\\\b' })), 'a\\b');
+  assert.deepEqual(parts(lin(40, { DIMALT: 1, DIMALTD: 1, DIMPOST: '<> mm\\X' }), 'text').map((p) => p.str), ['40 mm', '[1,6]']);
+});
+
 test('sığdırma: geniş ölçüde ok ve yazı içeride, dar ölçüde DIMATFIT kuralı', () => {
   assert.deepEqual(fitRule(lin(), 40, 5, 0.6, 5), { textIn: true, arrIn: true });
   assert.deepEqual(fitRule(lin(6, { DIMATFIT: 0 }), 6, 3, 0.6, 5), { textIn: false, arrIn: false });
   assert.deepEqual(fitRule(lin(6, { DIMATFIT: 1 }), 6, 3, 0.6, 5), { textIn: true, arrIn: false }, '1: önce oklar dışarı');
   assert.deepEqual(fitRule(lin(6, { DIMATFIT: 2 }), 6, 3, 0.6, 5), { textIn: false, arrIn: true }, '2: önce yazı dışarı');
+  assert.deepEqual(fitRule(lin(), 9, 7, 0.6, 5), { textIn: true, arrIn: false }, '3: yazı sığıyorsa içeride kalır');
+  assert.deepEqual(fitRule(lin(), 6, 7, 0.6, 5), { textIn: false, arrIn: true }, '3: yalnız oklar sığıyor');
+  assert.ok(parts(lin(3, { DIMSOXD: 1 }), 'fill').length === 2, 'DIMSOXD, DIMTIX kapalıyken etkisiz');
+  assert.equal(parts(lin(3, { DIMSOXD: 1, DIMTIX: 1 }), 'fill').length, 0);
   assert.ok(dimTextBox(lin(2, { DIMATFIT: 0 }), O).x > 2, 'sığmayan yazı 2. uzatma çizgisinin ötesinde');
 });
 
@@ -298,8 +313,8 @@ test('Ölçü maskesi: DXF *D bloğunda WIPEOUT, sınıf kaydı ve sözlüğü, 
   const doc = new CadDocument();
   doc.addEntities('ö', [lin(40, { DIMTFILL: 1 })]);
   const dxf = writeDxf2004(doc).replaceAll('\r', '');
-  assert.match(dxf, /\n0\nWIPEOUT\n/);
-  assert.match(dxf, /\n1\nWIPEOUT\n/);
+  assert.match(dxf, /\n\s*0\nWIPEOUT\n/);
+  assert.match(dxf, /\n\s*1\nWIPEOUT\n/);
   assert.ok(dxf.includes('ACAD_WIPEOUT_VARS'));
   const seed = parseInt(dxf.match(/\$HANDSEED\n\s*5\n([A-F0-9]+)/i)[1], 16);
   for (const m of dxf.matchAll(/\n\s*(?:5|105)\n([A-F0-9]+)\n/gi)) if (m.index !== dxf.indexOf('\n', dxf.indexOf('$HANDSEED'))) assert.ok(parseInt(m[1], 16) < seed);
