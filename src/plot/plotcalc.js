@@ -125,6 +125,7 @@ export function pdfOptions(doc, setup, ctx = {}) {
     mono: st.colorMode === 'mono', colorMode: st.colorMode, plotStyle: st.plotStyle, lineMm: setup.lineMm, useLw: setup.plotLw,
     lwScale: lay.lwFactor, transparency: setup.transparency,
     layout: inLay ? { viewports: ctx.layout.viewports, modelDoc: ctx.modelDoc || doc } : null, paperLast: inLay && setup.paperspaceLast,
+    clipWindow: area === 'window' || area === 'display' || area === 'limits' || area === 'view',
     title: showTitle ? { project: setup.title.project, drawing: setup.title.drawing, author: setup.title.author, date: ctx.title?.date || '' } : null,
   };
   if (isLay && !opts.margins.some((v) => v > 0)) opts.margin = 0;

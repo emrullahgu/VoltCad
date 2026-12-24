@@ -10,7 +10,8 @@ const desk = () => (typeof window !== 'undefined' && window.desktop ? window.des
 export const FONT_PREF = 'vc.publish.font';
 const EXTRA_FONTS = 60;
 let auto = []; // oturumda otomatik seçilenler [{font, label}]
-export const resetAutoFont = () => { auto = []; };
+const NONE = new Set(); // hiçbir sistem yazı tipinde bulunmayan karakterler: her çizdirmede bütün dosyalar yeniden okunmasın
+export const resetAutoFont = () => { auto = []; NONE.clear(); };
 
 /** Masaüstü: sistem yazı tipleri listesi (öncelikli önde) */
 export async function systemFonts() {
@@ -34,6 +35,8 @@ export async function readSystemFont(entry) {
  * @returns {Promise<{font, label}[]>}
  */
 export async function autoFonts(needed) {
+  const none = [...needed].filter((ch) => NONE.has(ch));
+  if (none.length) { needed = new Set([...needed].filter((ch) => !NONE.has(ch))); if (!needed.size && auto.length) return auto; }
   if (auto.length && !missingOf(auto.map((x) => x.font), needed).length) return auto;
   const list = await systemFonts();
   let pref = null;
@@ -41,6 +44,7 @@ export async function autoFonts(needed) {
   const isPref = (x) => `sys:${x.file}` === pref;
   const rest = list.filter((x) => !isPref(x));
   const got = await pickFonts([...list.filter(isPref), ...rest.filter((x) => x.rank < 100), ...(needed.size ? rest.filter((x) => !(x.rank < 100)).slice(0, EXTRA_FONTS) : [])], needed, readSystemFont);
+  if (list.length) for (const ch of got.uncovered || []) NONE.add(ch);
   if (got.length) auto = got;
   return got;
 }
@@ -57,6 +61,6 @@ export async function autoPlotFont(pages, { svg = false } = {}) {
   let list = [];
   try { list = await autoFonts(needed); } catch (err) { console.warn('Çizdirme yazı tipi', err); }
   if (svg) return { fonts: [new SvgFont(list.map((x) => x.font))], missing: '' };
-  return { fonts: list.length ? embedAll(list) : null, missing: missingOf(list.map((x) => x.font), needed).join('') };
+  return { fonts: list.length ? embedAll(list) : null, missing: missingOf(list.map((x) => x.font), needed).filter((ch) => !needed.drawn?.has(ch)).join('') };
 }
 EXT.autoPlotFont = autoPlotFont;

@@ -13,6 +13,12 @@ export function storedPageSetup(doc, layoutName) {
   return s ? normalizePageSetup(s) : null;
 }
 
+/** Adlandırılmış sayfa ayarı (büyük/küçük harf duyarsız); yoksa null */
+export function namedSetup(doc, name) {
+  const nm = docPageSetups(doc).named, k = name && Object.keys(nm).find((x) => x.toLowerCase() === String(name).toLowerCase());
+  return k ? normalizePageSetup(nm[k]) : null;
+}
+
 /** Sayfa listesindeki seçimler (kâğıt / yön / ölçek 'auto' değilse) kayıtlı ayarın yerine geçer */
 export function overrideSetup(s, { paper = 'auto', orient = 'auto', scale = 'auto' } = {}) {
   const o = { ...s };
@@ -26,16 +32,16 @@ export function overrideSetup(s, { paper = 'auto', orient = 'auto', scale = 'aut
 function autoPaper(w, h) {
   const p = smallestIsoFor(w, h), a = paperById(p.id);
   if (p.id !== 'A0' || (a.h >= Math.max(w, h) - 0.5 && a.w >= Math.min(w, h) - 0.5)) return { paper: p.id, landscape: p.landscape };
-  return { paper: 'CUSTOM', paperSize: [Math.min(w, h), Math.max(w, h)], landscape: p.landscape };
+  return { paper: 'CUSTOM', paperSize: [Math.max(10, Math.min(w, h)), Math.max(w, h)], landscape: p.landscape };
 }
 
 /**
- * Pafta sayfası. o: {over: {paper, orient, scale}, usePageSetup (varsayılan true), base: kayıtlı ayar yoksa renk / kalınlık seçenekleri}
+ * Pafta sayfası. o: {named: adlandırılmış ayar (paftanınkinin yerine), over: {paper, orient, scale}, usePageSetup (varsayılan true), base: kayıtlı ayar yoksa renk / kalınlık seçenekleri}
  * Dönüş {doc, opts, setup: kullanılan kayıtlı ayar | null, styleMissing}
  */
-export function layoutPage(doc, L, { over = {}, usePageSetup = true, base = {} } = {}) {
+export function layoutPage(doc, L, { over = {}, usePageSetup = true, base = {}, named = '' } = {}) {
   const pd = doc.paperDoc(L), limits = layoutLimitsOf(L, pd), viewports = L.viewports || [];
-  const stored = usePageSetup ? storedPageSetup(doc, L.name) : null;
+  const stored = namedSetup(doc, named) || (usePageSetup ? storedPageSetup(doc, L.name) : null);
   if (stored) {
     const setup = overrideSetup(stored, over);
     const P = pdfOptions(doc, setup, { layout: { name: L.name, limits, paperDoc: pd, viewports }, modelDoc: doc });
@@ -48,5 +54,5 @@ export function layoutPage(doc, L, { over = {}, usePageSetup = true, base = {} }
   const [a, b] = pp.paperSize || (({ w: x, h: y }) => [x, y])(paperById(pp.paper));
   const [PW, PH] = pp.landscape ? [b, a] : [a, b];
   const scaleN = typeof over.scale === 'number' ? over.scale : over.scale === 'fit' ? null : w <= PW + 0.5 && h <= PH + 0.5 ? 1 : null;
-  return { doc: pd, opts: { mono: false, lineMm: 0.25, useLw: true, ...base, ...pp, unitMm, window: limits, scaleN, margin: 0, noFrame: true, layout: { viewports, modelDoc: doc }, title: null }, setup: null, styleMissing: false };
+  return { doc: pd, opts: { mono: false, lineMm: 0.25, useLw: true, ...base, ...pp, unitMm, window: limits, scaleN, margin: 0, noFrame: true, paperLast: true, layout: { viewports, modelDoc: doc }, title: null }, setup: null, styleMissing: false };
 }

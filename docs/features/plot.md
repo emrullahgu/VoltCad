@@ -50,11 +50,16 @@ sınırı (340 + bayrak 0x10000), kapalı pencere (0x20000) ve pencere çerçeve
 
 ### Yazılar, çizgiler, noktalar
 
+- Alan Ekran, Sınırlar ya da Pencere ise kâğıtta yer kalsa da alanın dışı basılmaz (AutoCAD gibi).
+- Paftada kâğıt alanı varsayılan olarak pencerelerden sonra basılır (AutoCAD ve ekrandaki sıra).
+- Altlık resimler (`IMAGE`, sahte renk haritası) PLOT, önizleme ve proje paketinde de basılır; kendi soluklaştırmaları her zaman geçerlidir.
 - Yazılar PDF'te aranabilir. Helvetica'nın basamadığı karakterler (çizimde ve antette) için sistem yazı tipi kendiliğinden seçilir
   ve gömülür (`src/ext/plotfont.js`, PUBLISH ile ortak; gerekirse en çok 4 yazı tipi). Arapça harfler birleşik biçimde, Arapça ve
   İbranice sağdan sola basılır (`src/plot/bidi.js`). Bulunamayan karakterler "?" olur ve uyarı verilir.
+  Kalın Helvetica-Bold ile, italik 12° eğimle basılır (gömülü sistem yazı tipinde yalnız italik).
 - SHX stilli yazı ekrandaki gibi tek çizgili, nesnenin çizgi kalınlığıyla basılır; üstünde görünmez, aranabilir yazı bulunur.
-- Tarama çizgileri nesne / katman kalınlığıyla basılır. Genişlikli polyline düz uçlu ve gönyeli köşelidir; blok ölçeği genişliği
+- Tarama çizgileri nesne / katman kalınlığıyla basılır. Kâğıtta 0,05 mm'den sık tarama dolu alan olur; çok büyük taramanın yalnız
+  görünen çizgileri üretilir. Genişlikli polyline düz uçlu ve gönyeli köşelidir; blok ölçeği genişliği
   de ölçekler. Nokta işaretleri PDMODE / PDSIZE'a uyar.
 - 5080 mm'den uzun sayfalarda PDF `/UserUnit` kullanır (PDF 1.6): ölçü gerçek kalır.
 
@@ -111,7 +116,7 @@ Yazdırma kaydırması (x,y mm) [Ortala] <Ortala>:
 Çizgi kalınlıklarıyla yazdır? [Evet/Hayır] <Evet>:
 Gölgeli yazdırma ayarı [Ekrandaki gibi/Tel kafes/Gizli çizgi/Render] <Ekrandaki gibi>:   (yalnız modelde)
 Çizgi kalınlıklarını ölçekle? [Evet/Hayır] <Hayır>:                                      (yalnız paftada)
-Önce kâğıt alanı yazdırılsın mı? [Evet/Hayır] <Evet>:                                    (yalnız paftada)
+Önce kâğıt alanı yazdırılsın mı? [Evet/Hayır] <Hayır>:                                   (yalnız paftada)
 Kâğıt alanı nesneleri gizlensin mi? [Evet/Hayır] <Hayır>:                                (yalnız paftada)
 Çıktı dosyaya yazılsın mı? / Dosya adını girin / Sayfa ayarı kaydedilsin mi? / Yazdırma yapılsın mı?   (kısa yoldaki gibi)
 ```
@@ -195,7 +200,7 @@ offset, upsideDown, lwScale, colorMode ('color' | 'mono' | 'gray'), plotStyle(p,
   geri okunmaz.
 - Hiç ayarlanmamış sayfa ayarı (yazıcı adı boş ya da modelde `none_device`) okunmaz: VoltCAD'in varsayılanı geçerli kalır.
 - Gölgeli / gizli çizgi / tarama yazdırması yok; ayar saklanır, çizim tel kafes basılır (diyalog uyarır).
-- TrueType stillerinin ailesi, kalın / italik biçimi PDF'e geçmez: yazı Helvetica ya da kapsayan sistem yazı tipiyle basılır.
+- TrueType stillerinin ailesi PDF'e geçmez: yazı Helvetica ya da kapsayan sistem yazı tipiyle basılır.
 - Kiril, Arapça, Çince… için sistem yazı tipi yalnız masaüstünde bulunur; web'de PDF bu karakterleri "?" basar ve uyarır
   (önizleme, SVG ve yazdırma etkilenmez). Arapça'da yalnız Unicode sunum biçimleri kullanılır (OpenType kuralları, hareke
   yerleşimi ve kaşida yok); satır yönü soldan sağadır.

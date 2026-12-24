@@ -81,7 +81,7 @@ export function layoutUnitsOf(doc, layoutName) {
 
 /** Pafta (layout) için varsayılan: 1:1, alan = pafta, çerçeve/antet yok, pay yok */
 export function layoutDefault(over = {}) {
-  return defaultPageSetup({ area: 'layout', scale: 1, frame: false, titleBlock: false, fitPad: 0, ...over });
+  return defaultPageSetup({ area: 'layout', scale: 1, frame: false, titleBlock: false, fitPad: 0, paperspaceLast: true, ...over }); // AutoCAD: yeni paftada pencereler önce, kâğıt alanı en son (bayrak 512; ekrandaki sıra)
 }
 
 // ---------------------------------------------------------------- belge kapsamı

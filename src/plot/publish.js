@@ -3,7 +3,7 @@
 //
 // Sayfa listesi (AutoCAD "Publish" diyaloğu karşılığı):
 //   sheet = {id, src: 'current' | 'file', file?: dosya adı, layout: null (Model) | pafta adı, label, include, setup}
-//   setup = {paper: 'auto'|'A4'..'A0', orient: 'auto'|'landscape'|'portrait', scale: 'auto'|'fit'|N (1:N), mono, lineMm, useLw}
+//   setup = {paper: 'auto'|'A4'..'A0', orient: 'auto'|'landscape'|'portrait', scale: 'auto'|'fit'|N (1:N), mono, lineMm, useLw, named?: adlandırılmış sayfa ayarı}
 //   sheetsForDoc(doc, o)         çizimin Model + pafta sayfaları (sıra: Model, sonra pafta sekme sırası)
 //   moveSheet(list, i, d)        sıra değiştirme (yeni dizi)
 //   pageSpec(sheet, doc, o)      plotPdfMulti girdisi {doc, opts} (pafta: kâğıt alanı + görünüm pencereleri)
@@ -12,10 +12,12 @@
 //   jobChars / pickFont          Helvetica'nın basamadığı karakterler ve onları kapsayan sistem yazı tipinin seçimi
 //   toDsd / parseDsd / parseDsdOptions   AutoCAD DSD (yayın listesi) metni — sayfa listesinin taşınması
 //   decodePng / jpegSize / imageFromDataUrl   IMAGE çıktısı için saf görüntü çözücüler (PNG 8 bit, JPEG olduğu gibi)
-import { PAPERS, needsUnicodeFont } from '../pdf.js';
+import { PAPERS, needsUnicodeFont, titleLabels } from '../pdf.js';
+import { outputNote } from '../drawlimit.js';
 import { unitToMeter } from '../calc.js';
 import { pdfOptions } from './plotcalc.js';
-import { layoutPage, storedPageSetup, overrideSetup } from './layoutpage.js';
+import { shxEnabled, layoutShx } from '../shx/registry.js';
+import { layoutPage, storedPageSetup, overrideSetup, namedSetup } from './layoutpage.js';
 import { samePath, isAbsPath, joinPath, dirName } from '../xref.js';
 import { unzlibSync } from 'three/examples/jsm/libs/fflate.module.js';
 
@@ -44,6 +46,7 @@ export function normalizeSetup(s = {}) {
   if (typeof s.mono === 'boolean') o.mono = s.mono;
   o.lineMm = clampN(s.lineMm, 0.05, 2, DEFAULT_SETUP.lineMm);
   if (typeof s.useLw === 'boolean') o.useLw = s.useLw;
+  if (typeof s.named === 'string' && s.named.trim()) o.named = s.named.trim().slice(0, 255);
   return o;
 }
 export function normalizeOptions(x = {}) {
@@ -119,22 +122,23 @@ export function pageSpec(sheet, doc, o = {}) {
     resolveImage: o.resolveImage || null,
     skipLayer: opt.skipNoPlot ? isNoPlot(doc) : null,
   };
+  const setupMissing = s.named && !namedSetup(doc, s.named) ? { setupMissing: s.named } : {};
   const over = { paper: s.paper, orient: s.orient, scale: s.scale };
   if (sheet.layout == null) { // Model: kayıtlı sayfa ayarı; yoksa kapsam, çerçeveli
-    const ps = opt.pageSetups ? storedPageSetup(doc, null) : null;
+    const ps = namedSetup(doc, s.named) || (opt.pageSetups ? storedPageSetup(doc, null) : null);
     if (ps) {
       const P = pdfOptions(doc, overrideSetup(ps, over), { unitMm: unitMmOf(doc), title: o.title });
-      return { doc: P.doc, opts: { ...common, ...P.opts, transparency: opt.transparency }, ...(P.styleMissing ? { styleMissing: ps.styleTable } : {}) };
+      return { doc: P.doc, opts: { ...common, ...P.opts, transparency: opt.transparency }, ...setupMissing, ...(P.styleMissing ? { styleMissing: ps.styleTable } : {}) };
     }
     const win = doc.extents?.(true) || [0, 0, 1, 1];
     const w = win[2] - win[0], hh = win[3] - win[1];
     const paper = s.paper === 'auto' ? 'A3' : s.paper;
-    return { doc, opts: { ...common, paper, landscape: s.orient === 'auto' ? w >= hh : s.orient === 'landscape', unitMm: unitMmOf(doc), window: win, scaleN: typeof s.scale === 'number' ? s.scale : null, margin: 10, title: o.title || null } };
+    return { doc, opts: { ...common, paper, landscape: s.orient === 'auto' ? w >= hh : s.orient === 'landscape', unitMm: unitMmOf(doc), window: win, scaleN: typeof s.scale === 'number' ? s.scale : null, margin: 10, title: o.title || null }, ...setupMissing };
   }
   const L = (doc.layouts || []).find((x) => String(x.name) === String(sheet.layout));
   if (!L) return null;
-  const P = layoutPage(doc, L, { over, usePageSetup: opt.pageSetups, base: { mono: s.mono, lineMm: s.lineMm, useLw: s.useLw } });
-  return { doc: P.doc, opts: { ...common, ...P.opts, transparency: opt.transparency }, ...(P.styleMissing ? { styleMissing: P.setup.styleTable } : {}) };
+  const P = layoutPage(doc, L, { over, usePageSetup: opt.pageSetups, named: s.named, base: { mono: s.mono, lineMm: s.lineMm, useLw: s.useLw } });
+  return { doc: P.doc, opts: { ...common, ...P.opts, transparency: opt.transparency }, ...setupMissing, ...(P.styleMissing ? { styleMissing: P.setup.styleTable } : {}) };
 }
 
 // ---------------------------------------------------------------- kayıtlı liste ↔ çizim
@@ -190,19 +194,22 @@ export function uniqueGroups(keys) {
 
 // ---------------------------------------------------------------- Unicode yazı tipi seçimi
 
-/** Yayın sayfalarında yerleşik yazı tiplerinin basamadığı karakterler (çizdirilmeyen / gizli katmanlar hariç) */
+/** Yayın sayfalarında yerleşik yazı tiplerinin basamadığı karakterler (çizdirilmeyen / gizli katmanlar hariç). Dönen kümenin drawn alanı: yalnız SHX
+ *  glifleriyle basılanlar (yazı tipi yalnız aranabilirlik için gerekir; eksikliği uyarı değildir) */
 export function jobChars(pages) {
-  const out = new Set(), seen = new Set();
+  const out = new Set(), seen = new Set(), shx = new Set(), real = new Set();
   const visit = (doc, skip) => {
     if (!doc?.items || seen.has(doc)) return;
     seen.add(doc);
     for (const it of doc.items.values()) for (const p of it.prims || []) {
       if (p.t !== 'text' || !needsUnicodeFont(p.str) || skip?.(p.layer) || (doc.primVisible && !doc.primVisible(p))) continue;
-      for (const ch of String(p.str)) if (needsUnicodeFont(ch) && !/\s/.test(ch)) out.add(ch);
+      const to = p.sx && shxEnabled() && !layoutShx(p.sx, p.bx, p.str).missing ? shx : real;
+      for (const ch of String(p.str)) if (needsUnicodeFont(ch) && !/\s/.test(ch)) { out.add(ch); to.add(ch); }
     }
   };
-  const add = (s) => { if (needsUnicodeFont(s)) for (const ch of String(s)) if (needsUnicodeFont(ch) && !/\s/.test(ch)) out.add(ch); };
-  for (const pg of pages || []) { for (const v of Object.values(pg.opts?.title || {})) add(v); visit(pg.doc, pg.opts?.skipLayer); visit(pg.opts?.layout?.modelDoc, pg.opts?.skipLayer); }
+  const add = (s) => { if (needsUnicodeFont(s)) for (const ch of String(s)) if (needsUnicodeFont(ch) && !/\s/.test(ch)) { out.add(ch); real.add(ch); } };
+  for (const pg of pages || []) { if (pg.opts?.title) for (const v of [...Object.values(pg.opts.title), ...titleLabels()]) add(v); add(outputNote([pg.doc, pg.opts?.layout?.modelDoc])); visit(pg.doc, pg.opts?.skipLayer); visit(pg.opts?.layout?.modelDoc, pg.opts?.skipLayer); }
+  out.drawn = new Set([...shx].filter((ch) => !real.has(ch)));
   return out;
 }
 /** needed içinde yazı tiplerinin hiçbirinde bulunmayan karakterler */
@@ -224,16 +231,30 @@ export async function pickFont(list, needed, load) {
   return best && (miss < needed.size || !needed.size) ? best : null;
 }
 
-/** pickFont, sonra kalan karakterler için ek yazı tipleri (en çok 4; ör. Arapça + Çince): [{font, label}] */
+/**
+ * needed karakterlerini birlikte kapsayan yazı tipleri (en çok 4; ör. Arapça + Çince): [{font, label}]. Liste sırayla bir kez okunur, hepsi
+ * kapsanınca durur; tek başına yeten yazı tipi öncelikli, sonra en çok karakteri kapsayan. needed boşsa ilk gömülebilir yazı tipi.
+ * Dönüşün uncovered alanı: listedeki hiçbir yazı tipinde bulunmayanlar.
+ */
 export async function pickFonts(list, needed, load) {
-  const out = [];
-  let left = needed;
-  do {
-    const f = await pickFont(list, left, load);
-    if (!f) break;
-    out.push(f);
-    left = new Set(missingChars(f.font, left));
-  } while (left.size && out.length < 4);
+  if (!needed.size) { const f = await pickFont(list, needed, load); return f ? [f] : []; }
+  const cov = [], left = new Set(needed);
+  for (const e of list) {
+    let f; try { f = await load(e); } catch (err) { console.warn('PUBLISH: yazı tipi atlandı', e?.file, err?.message); continue; }
+    const has = [...needed].filter((ch) => f.font.gid(ch));
+    if (has.length === needed.size) return Object.assign([f], { uncovered: new Set() });
+    if (has.length) cov.push({ e, has }); // dosya bellekte tutulmaz (büyük CJK dosyaları)
+    for (const ch of has) left.delete(ch);
+    if (!left.size) break;
+  }
+  const out = Object.assign([], { uncovered: left }), rest = new Set([...needed].filter((ch) => !left.has(ch)));
+  while (rest.size && out.length < 4) {
+    let best = null, k = 0;
+    for (const c of cov) { const m = c.has.filter((ch) => rest.has(ch)).length; if (m > k) { best = c; k = m; } }
+    if (!best) break;
+    out.push(await load(best.e));
+    for (const ch of best.has) rest.delete(ch);
+  }
   return out;
 }
 
@@ -245,7 +266,7 @@ const safeFile = (s) => String(s || 'sayfa').replace(/[\\/:*?"<>|\u0000-\u001f]/
  */
 export function publishJob(entries, o = {}) {
   const opt = normalizeOptions(o.options);
-  const pages = [], outline = [], files = [], skipped = [], styles = new Set();
+  const pages = [], outline = [], files = [], skipped = [], styles = new Set(), setups = new Set();
   const groups = new Map();
   const used = new Set();
   for (const en of entries) {
@@ -253,6 +274,7 @@ export function publishJob(entries, o = {}) {
     const spec = en.doc ? pageSpec(en.sheet, en.doc, { ...o, group: en.group }) : null;
     if (!spec) { skipped.push(en.sheet.label); continue; }
     if (spec.styleMissing) styles.add(spec.styleMissing);
+    if (spec.setupMissing) setups.add(spec.setupMissing);
     const idx = pages.length;
     pages.push(spec);
     let f = safeFile(en.sheet.label), k = 2;
@@ -264,7 +286,7 @@ export function publishJob(entries, o = {}) {
     groups.get(g).children.push({ title: en.sheet.layout == null ? 'Model' : en.sheet.layout, page: idx });
   }
   const meta = { creator: 'VoltCAD PUBLISH', created: o.now instanceof Date ? o.now : new Date(), ...(o.meta || {}) };
-  return { pages, outline: opt.bookmarks ? outline : [], meta, files, skipped, stylesMissing: [...styles] };
+  return { pages, outline: opt.bookmarks ? outline : [], meta, files, skipped, stylesMissing: [...styles], setupsMissing: [...setups] };
 }
 
 // ---------------------------------------------------------------- DSD (AutoCAD yayın listesi)
@@ -273,7 +295,7 @@ export function publishJob(entries, o = {}) {
 export function toDsd(list, { path = '', output = 'single', bookmarks = true, pdfName = '' } = {}) {
   const L = ['[DWF6Version]', 'Ver=1', '[DWF6MinorVersion]', 'MinorVer=1'];
   for (const s of list) {
-    L.push(`[DWF6Sheet:${s.label}]`, `DWG=${s.src === 'file' ? fileOfKey(s.file) : path}`, `Layout=${s.layout == null ? 'Model' : s.layout}`, 'Setup=', 'OriginalSheetPath=' + (s.src === 'file' ? fileOfKey(s.file) : path), 'Has Plot Port=0', 'Has3DDWF=0',
+    L.push(`[DWF6Sheet:${s.label}]`, `DWG=${s.src === 'file' ? fileOfKey(s.file) : path}`, `Layout=${s.layout == null ? 'Model' : s.layout}`, `Setup=${normalizeSetup(s.setup).named || ''}`, 'OriginalSheetPath=' + (s.src === 'file' ? fileOfKey(s.file) : path), 'Has Plot Port=0', 'Has3DDWF=0',
       `VoltCAD_Include=${s.include ? 1 : 0}`, `VoltCAD_Setup=${JSON.stringify(normalizeSetup(s.setup))}`);
   }
   L.push('[Target]', `Type=${output === 'separate' ? 5 : 6}`, `DWF=${pdfName}`, `OUT=`, 'PWD=', '[PdfOptions]', 'IncludeHyperlinks=TRUE', `CreateBookmarks=${bookmarks ? 'TRUE' : 'FALSE'}`, '[AutoCAD Block Data]', 'IncludeBlockInfo=0', '[SheetSet Properties]',
@@ -310,7 +332,7 @@ export function parseDsdOptions(text) {
  * yol yoksa (web) dosya adı yeterlidir.
  */
 export function parseDsd(text, { currentPath = '' } = {}) {
-  const out = [];
+  const out = [], named = new Map();
   let cur = null;
   const base = (p) => baseOf(p).toLowerCase();
   const hasDir = (p) => /[\\/]/.test(p);
@@ -331,9 +353,11 @@ export function parseDsd(text, { currentPath = '' } = {}) {
     const k = m[1].trim(), v = m[2];
     if (k === 'DWG') setDwg(cur, v.trim());
     else if (k === 'Layout') cur.layout = /^model$/i.test(v) ? null : v.slice(0, 255);
+    else if (k === 'Setup') named.set(cur, v.split('|')[0].trim()); // "ad" ya da "ad|ayarın alındığı çizim"
     else if (k === 'VoltCAD_Include') cur.include = v !== '0';
     else if (k === 'VoltCAD_Setup') { try { cur.setup = normalizeSetup(JSON.parse(v)); } catch { /* yok say */ } }
   }
+  for (const [s, v] of named) if (v) s.setup = normalizeSetup({ ...s.setup, named: v });
   return out.slice(0, 2000);
 }
 

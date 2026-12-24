@@ -91,5 +91,5 @@ export function visualText(str) {
   const lv = t.map((x) => (x === 'R' ? 1 : x === 'L' ? 0 : 2)); // I1
   const idx = a.map((_, i) => i);
   for (let l = 2; l > 0; l--) for (let i = 0; i < n; i++) if (lv[i] >= l) { let j = i; while (j < n && lv[j] >= l) j++; idx.splice(i, j - i, ...idx.slice(i, j).reverse()); i = j; } // L2
-  return idx.map((i) => (lv[i] & 1 && MIRROR[a[i].ch] ? { ch: MIRROR[a[i].ch], u: a[i].u } : a[i])); // L4
+  return idx.map((i) => (lv[i] & 1 && MIRROR[a[i].ch] ? { ch: MIRROR[a[i].ch], u: MIRROR[a[i].ch] } : a[i])); // L4; u da aynalı: ToUnicode glif başına tektir, aynı glif soldan sağa yazıda da kullanılır (okuyucu sağdan sola parçayı kendisi aynalar)
 }

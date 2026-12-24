@@ -62,7 +62,7 @@ export function vpClipRings(vp, paperDoc) {
 export function vpBorderPrims(vp, paperDoc) {
   if (vpClipRings(vp, paperDoc)) return [];
   const c = vp.viewportCenter, w = vp.width / 2, h = vp.height / 2, out = [];
-  if (!(w > 0) || !(h > 0)) return out;
+  if (!(w > 0) || !(h > 0) || !Number.isFinite(c?.x) || !Number.isFinite(c?.y)) return out;
   const vertices = [[-w, -h], [w, -h], [w, h], [-w, h]].map(([x, y]) => ({ x: c.x + x, y: c.y + y }));
   tess({ ...vp, type: 'LWPOLYLINE', layer: vp.layer || '0', colorIndex: vp.colorIndex ?? 256, flag: 1, vertices }, { m: I, layer: null, color: null, blocks: new Map(), depth: 0 }, out);
   return out;
