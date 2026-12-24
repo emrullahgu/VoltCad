@@ -1,11 +1,11 @@
 // Veri deposu: bellek içi, isteğe bağlı JSON dosyasına atomik anlık görüntü (geliştirme / tek örnek). Üretimde bir veritabanı
 // (PostgreSQL vb.) aynı yöntem adlarıyla bağlanır. Gizli değerler (parola, belirteç, kod) yalnız özet olarak saklanır.
 import fs from 'node:fs';
-import path from 'node:path';
+import { writeFileAtomic } from './atomicfile.js';
 
 const TABLES = ['users', 'sessions', 'authRequests', 'codes', 'accessTokens', 'refreshTokens', 'emailTokens', 'devices', 'teams', 'invites', 'revoked', 'issued', 'trialMarks', 'outbox'];
 
-export function createStore({ file = null, now = () => Date.now() } = {}) {
+export function createStore({ file = null, now = () => Date.now(), log = console.error } = {}) {
   const db = Object.fromEntries(TABLES.map((t) => [t, new Map()]));
   let auditEntries = [];
 
@@ -17,21 +17,25 @@ export function createStore({ file = null, now = () => Date.now() } = {}) {
     } catch (err) { throw new Error(`Veri dosyası okunamadı: ${err.message}`); }
   }
 
-  let saveTimer = null;
-  function persist(audit) {
+  let saveTimer = null, lastAudit = null, dirty = false;
+  /** Yakında yaz. Disk doluysa ya da dosya kilitliyse süreç düşmez: kayıt bellekte durur, artan aralıkla yeniden denenir. */
+  function persist(audit, delay = 50) {
+    lastAudit = audit || lastAudit;
     if (!file) return;
+    dirty = true;
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => flush(audit), 50);
+    saveTimer = setTimeout(() => {
+      try { flush(); } catch (err) { log('[depo] yazılamadı, yeniden denenecek:', err?.code || err?.message || err); persist(lastAudit, Math.min(30000, delay * 4)); }
+    }, delay);
     saveTimer.unref?.();
   }
-  function flush(audit) {
+  function flush(audit = lastAudit) {
     if (!file) return;
+    lastAudit = audit;
     const out = Object.fromEntries(TABLES.map((t) => [t, Object.fromEntries(db[t])]));
     out.audit = audit ? audit.list() : auditEntries;
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    const tmp = `${file}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(out), { mode: 0o600 });
-    fs.renameSync(tmp, file);
+    writeFileAtomic(file, JSON.stringify(out));
+    dirty = false;
   }
 
   /** Süresi geçen geçici kayıtları temizle */
@@ -56,6 +60,8 @@ export function createStore({ file = null, now = () => Date.now() } = {}) {
     userByEmail: (email) => api.find('users', (u) => u.email === email),
     auditEntries: () => auditEntries,
     sweep, persist, flush,
+    /** Henüz diske yazılmamış değişiklik var mı */
+    pendingWrite: () => dirty,
   };
   return api;
 }

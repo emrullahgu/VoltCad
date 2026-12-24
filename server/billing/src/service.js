@@ -832,6 +832,14 @@ export class BillingService {
 
   // ───────────────────────── yenileme onayı (md. 13) ─────────────────────────
 
+  /** Hesap sayfası için: onay penceresi, sonraki tahsilat tutarı ve metin sürümü. Yıllık olmayan ya da bitmiş abonelikte null */
+  renewalInfo(sub) {
+    if (sub.interval !== 'yearly' || sub.periodEnd == null || sub.status === 'canceled' || sub.provider === 'none') return null;
+    const now = this.now(), w = renewalSchedule(sub, this.policy), cur = sub.renewal?.periodEnd === sub.periodEnd ? sub.renewal : null;
+    const closed = now >= w.deadline || cur?.decision === 'expired';
+    return { open: now >= w.requestAt && !closed, closed, deadline: w.deadline, periodEnd: sub.periodEnd, price: cur?.renewalPrice ?? this.#nextCharge(sub), textVersion: cur?.textVersion ?? this.policy.consentTextVersion, decision: cur?.decision ?? null };
+  }
+
   /** Yıllık yenileme kararı. Ret dönem sonu iptalini ister; sonradan (son günden önce) verilen onay o iptali geri alır. */
   async renewalDecision({ actor, subscriptionId, decision, textVersion, channel = 'account' }) {
     const key = lockKeyOf(await this.#ownedSub(subscriptionId, actor));

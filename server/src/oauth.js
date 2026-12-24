@@ -17,6 +17,8 @@ export const CODE_TTL = 5 * MINUTE;
 export const ACCESS_TTL = 15 * MINUTE;
 export const REFRESH_TTL = 30 * DAY;
 export const REFRESH_ABSOLUTE = 90 * DAY;
+/** Yanıtı ağda kaybolan yenileme bu süre içinde aynı belirteçle yinelenebilir (yalnız yeni çift hiç kullanılmamışsa) */
+export const REFRESH_RETRY = 2 * MINUTE;
 export const AUTH_REQUEST_TTL = 10 * MINUTE;
 export const SESSION_TTL = 12 * 60 * MINUTE;
 const SCOPES = ['openid', 'email', 'profile', 'offline_access', 'entitlements'];
@@ -163,7 +165,7 @@ export async function login(ctx, req, res) {
   }
 }
 
-async function issueTokens(ctx, { user, client, scope, family, nonce = '', authTime = null, absExp = null }) {
+async function issueTokens(ctx, { user, client, scope, family, nonce = '', authTime = null, absExp = null, prev = null }) {
   const access = randomToken();
   const now = ctx.now();
   ctx.store.put('accessTokens', sha256Hex(access), { user: user.id, client, scope, exp: now + ACCESS_TTL, family });
@@ -174,6 +176,7 @@ async function issueTokens(ctx, { user, client, scope, family, nonce = '', authT
     const abs = absExp ?? now + REFRESH_ABSOLUTE;
     ctx.store.put('refreshTokens', sha256Hex(refresh), { user: user.id, client, scope, family, used: false, createdAt: now, exp: Math.min(now + REFRESH_TTL, abs), absExp: abs });
     out.refresh_token = refresh;
+    if (prev) prev.next = sha256Hex(refresh);
   }
   if (scopes.includes('openid')) {
     const iat = Math.floor(now / 1000);
@@ -182,11 +185,25 @@ async function issueTokens(ctx, { user, client, scope, family, nonce = '', authT
     if (scopes.includes('profile') && user.name) claims.name = user.name;
     out.id_token = await signJws(ctx.keyset, claims, { typ: 'JWT' });
   }
+  // yeni belirteçler oluştuktan sonra yazılır: önce yazılsaydı süreç arada ölünce kullanıcının oturumu düşerdi
+  ctx.store.persist(ctx.audit);
   return out;
 }
 
 function revokeFamily(ctx, family) {
   for (const name of ['accessTokens', 'refreshTokens']) for (const [k, v] of ctx.store.t[name]) if (v.family === family) ctx.store.del(name, k);
+}
+
+/**
+ * Yenileme yanıtı istemciye ulaşmamış mı: süre içinde, yeni yenileme belirteci ve yeni erişim belirteci hiç kullanılmamış.
+ * Öyleyse kullanıcı oturumdan atılmaz; ulaşmayan çift geçersizleşir ve sonradan kullanılırsa aile yine iptal edilir (RFC 9700 §4.14.2).
+ */
+function lostResponse(ctx, rt) {
+  const child = rt.next && ctx.store.get('refreshTokens', rt.next);
+  if (!child || child.used || !(ctx.now() - rt.usedAt <= REFRESH_RETRY)) return false;
+  if (ctx.store.find('accessTokens', (a) => a.family === rt.family && a.used)) return false;
+  child.used = true; // usedAt yok: bu belirteç için ikinci bir hoşgörü yoktur
+  return true;
 }
 
 /** POST /oauth/token */
@@ -213,15 +230,16 @@ export async function token(ctx, req) {
     const id = sha256Hex(String(b.refresh_token || ''));
     const rt = ctx.store.get('refreshTokens', id);
     if (!rt || rt.client !== client.id) throw new HttpError(400, 'invalid_grant', 'Yenileme belirteci geçersiz');
-    if (rt.used) { revokeFamily(ctx, rt.family); ctx.audit.append('oauth.refresh_reuse', { actor: rt.user, ip: req.ip }); ctx.store.persist(ctx.audit); throw new HttpError(400, 'invalid_grant', 'Yenileme belirteci yeniden kullanıldı; oturum kapatıldı'); }
+    if (rt.used && !lostResponse(ctx, rt)) { revokeFamily(ctx, rt.family); ctx.audit.append('oauth.refresh_reuse', { actor: rt.user, ip: req.ip }); ctx.store.persist(ctx.audit); throw new HttpError(400, 'invalid_grant', 'Yenileme belirteci yeniden kullanıldı; oturum kapatıldı'); }
     if (rt.exp < ctx.now()) throw new HttpError(400, 'invalid_grant', 'Yenileme belirtecinin süresi doldu');
     const user = ctx.store.get('users', rt.user);
     if (!user) throw new HttpError(400, 'invalid_grant');
-    rt.used = true;
+    if (rt.used) ctx.audit.append('oauth.refresh_retry', { actor: rt.user, ip: req.ip });
+    else Object.assign(rt, { used: true, usedAt: ctx.now() });
     // eski erişim belirteçleri de düşer (aile içinde yalnız en yeni çift geçerli)
     for (const [k, v] of ctx.store.t.accessTokens) if (v.family === rt.family) ctx.store.del('accessTokens', k);
     ctx.store.persist(ctx.audit);
-    return { body: await issueTokens(ctx, { user, client: client.id, scope: rt.scope, family: rt.family, absExp: rt.absExp }) };
+    return { body: await issueTokens(ctx, { user, client: client.id, scope: rt.scope, family: rt.family, absExp: rt.absExp, prev: rt }) };
   }
   throw new HttpError(400, 'unsupported_grant_type');
 }

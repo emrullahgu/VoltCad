@@ -4,6 +4,7 @@
 import { HttpError, html, requireSameOrigin, escapeHtml as e } from './http.js';
 import * as accounts from './accounts.js';
 import { PASSWORD_MIN } from './passwords.js';
+import { registerSubscriptionPage } from './subscription-page.js';
 
 function page(title, body) {
   return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -114,6 +115,8 @@ export function registerPages(r, ctx) {
     }
     return html(res, 200, page('Yeni kurtarma kodları', `<p>Bu kodları güvenli bir yere yazın; her biri bir kez kullanılır ve yeniden gösterilmez. Eski kodlar geçersizdir.</p><pre>${accounts.renewRecoveryCodes(ctx, user, req.ip).map(e).join('\n')}</pre>`));
   }, (m) => mfaForm(m)));
+
+  registerSubscriptionPage(r, ctx, { page, cred, errP, authed, msgFor });
 
   r.get('/invite', (req, res) => html(res, 200, page('Ekip daveti', `<p>VoltCAD'de davet edilen e-posta adresinizle giriş yapın, ardından <b>EKIPKATIL</b> komutunu çalıştırıp bu sayfanın adresini yapıştırın.</p>
 <p class="muted">Hesabınız yoksa önce <a href="/signup">hesap oluşturun</a>. Davet 7 gün geçerlidir.</p>`)));

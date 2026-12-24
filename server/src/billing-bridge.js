@@ -8,6 +8,7 @@
 import { HttpError } from './http.js';
 import { requireUser, teamOf } from './accounts.js';
 import { PLANS } from '../../src/license/plans.js';
+import { createBillingNotices } from './billing-notices.js';
 
 /** Ödeme birimindeki plan adı → yetki kademesi */
 const PLAN_OF = { standard: 'standard', pro: 'pro', education: 'edu', edu: 'edu' };
@@ -104,7 +105,7 @@ export function createBillingBridge(app) {
     /** createBilling(...) sonucunu bağla: uçlar hesap sunucusunun kökeninde (/billing/*), hesap silme aboneliği kapatır */
     attach(billing) {
       service = billing.service;
-      ctx.billing = { exportUser: (userId) => service.exportUser(userId) };
+      ctx.billing = { service, exportUser: (userId) => service.exportUser(userId), flushNotices: createBillingNotices(ctx, service).flush };
       ctx.outbox.register('billing.closeUser', (p) => service.closeUser(p.userId));
       app.mount('/billing', billing.handler);
     },

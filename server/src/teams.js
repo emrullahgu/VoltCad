@@ -4,7 +4,7 @@
 import { HttpError } from './http.js';
 import { requireUser, teamOf, memberRole } from './accounts.js';
 import { parseUntil } from './entitlements.js';
-import { newId, randomToken, sha256Hex, normEmail, DAY } from './util.js';
+import { newId, randomToken, sha256Hex, normEmail, cleanLine, DAY } from './util.js';
 import { PLANS } from '../../src/license/plans.js';
 
 export const INVITE_TTL = 7 * DAY;
@@ -37,7 +37,7 @@ export function createTeams(ctx) {
     const { user } = requireUser(ctx, req);
     if (!user.emailVerified) throw new HttpError(403, 'email_unverified');
     if (teamOf(ctx, user.id)) throw new HttpError(409, 'already_in_team', 'Zaten bir ekiptesiniz');
-    const name = String(req.body.name || '').trim().slice(0, 80);
+    const name = cleanLine(req.body.name, 80);
     if (!name) throw new HttpError(400, 'invalid_name');
     const tm = { id: newId('t_'), name, owner: user.id, seats: 0, until: 0, members: { [user.id]: 'owner' }, createdAt: ctx.now() };
     ctx.store.put('teams', tm.id, tm);
@@ -62,7 +62,13 @@ export function createTeams(ctx) {
     const token = randomToken();
     const inv = { id: newId('i_'), team: tm.id, email, role, by: user.id, exp: ctx.now() + INVITE_TTL };
     ctx.store.put('invites', sha256Hex(token), inv);
-    await ctx.mailer.send({ to: email, kind: 'invite', token, subject: `VoltCAD ekibine davet: ${tm.name}`, text: `"${tm.name}" ekibine davet edildiniz. Kabul etmek için VoltCAD'de giriş yapın ve şu kodu girin ya da bağlantıyı açın: ${ctx.config.issuer}/invite?token=${token}` });
+    const mail = { to: email, kind: 'invite', token, subject: `VoltCAD ekibine davet: ${tm.name}`, text: `"${tm.name}" ekibine davet edildiniz. Kabul etmek için VoltCAD'de giriş yapın ve şu kodu girin ya da bağlantıyı açın: ${ctx.config.issuer}/invite?token=${token}` };
+    try { await ctx.mailer.send(mail); } catch (err) {
+      // e-posta gitmediyse davet de yoktur: koltuk dolu görünmesin, yönetici yeniden deneyebilsin
+      ctx.store.del('invites', sha256Hex(token));
+      ctx.log('[e-posta]', 'invite', err?.message || err);
+      throw new HttpError(503, 'mail_failed', 'Davet e-postası gönderilemedi; biraz sonra yeniden deneyin');
+    }
     ctx.audit.append('team.invited', { actor: user.id, ip: req.ip, details: { team: tm.id, invite: inv.id, role } });
     ctx.store.persist(ctx.audit);
     return { status: 201, body: { id: inv.id, email, role, expires_at: inv.exp } };
