@@ -48,9 +48,13 @@ function store(S) {
 
 const dock = () => app()?.dock?.manager || null;
 function needDock() { const D = dock(); if (!D) throw new Error(t('Arayüz henüz hazır değil.')); return D; }
-const snapshot = () => W.makeData(needDock().layout, statusPrefs.get());
-const opts = () => ({ rtl: !!dock()?.rtl });
-function applyData(d) { needDock().apply(d.layout); statusPrefs.set(d.status); }
+const snapshot = () => W.makeData(needDock().layout, statusPrefs.get(), app()?.menus?.ribbon?.snapshot());
+const opts = () => ({ rtl: !!dock()?.rtl, height: HAS_DOM ? window.innerHeight : undefined });
+function applyData(d) {
+  needDock().apply(d.layout);
+  statusPrefs.set(d.status);
+  if (d.ribbon) app()?.menus?.ribbon?.restore(d.ribbon);
+}
 
 const ERR = {
   empty: () => t('Çalışma alanı adı boş olamaz.'),
@@ -225,7 +229,7 @@ async function saveDialog() {
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
     f.append(h('h2', {}, t('Çalışma alanını kaydet')), inp,
       h('datalist', { id: 'ws-names' }, ...S.items.map((w) => h('option', { value: w.name }))),
-      h('p', { class: 'muted' }, t('Paletlerin yeri, boyutu ve görünürlüğü ile durum çubuğundaki düğmeler kaydedilir.')), note,
+      h('p', { class: 'muted' }, t('Palet düzeni, şerit tercihleri ve durum çubuğundaki düğmeler kaydedilir.')), note,
       h('div', { class: 'actions' }, btnEl(h, t('Vazgeç'), () => { resolve(null); close(); }), btnEl(h, t('Kaydet'), ok, 'primary')));
   });
   if (!name) return false;

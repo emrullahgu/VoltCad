@@ -2,7 +2,7 @@
 // Erişilebilirlik: menü çubuğu WAI-ARIA APG "menubar" (ok tuşları, Home/End, Aşağı ok açar), şerit sekmeleri "tablist".
 import { t } from '../../i18n.js';
 import { cmdIcon } from './icons.js';
-import { nextState } from './model.js';
+import { nextState, ribbonPrefs } from './model.js';
 
 export const el = (tag, attrs = {}, ...kids) => {
   const e = document.createElement(tag);
@@ -87,8 +87,7 @@ export function refreshHeld({ active, applied = null, pressed = false, sameSel =
  */
 export function createRibbon(o) {
   const S = o.state, tabs = o.model.ribbon();
-  S.hiddenTabs = S.hiddenTabs.filter((id) => tabs.some((x) => x.id === id)); // eski sürümden kalan sekme adları sayılmasın
-  if (S.hiddenTabs.length >= tabs.length) S.hiddenTabs = [];
+  Object.assign(S, ribbonPrefs(S));
   let ctx = [], active = tabs.some((x) => x.id === S.tab) ? S.tab : 'home', before = null, peek = false;
   const strip = el('div', { class: 'vc-rtabs', role: 'tablist', 'aria-label': t('Şerit sekmeleri') });
   const body = el('div', { class: 'vc-rbody', role: 'tabpanel' });
@@ -164,9 +163,15 @@ export function createRibbon(o) {
     return true;
   }
   function setState(s) {
+    peek = false;
     if (S.rib !== 'closed') S.last = S.rib;
     S.rib = s; if (s !== 'closed') S.last = s;
     o.save(); paint();
+  }
+  function restore(data) {
+    Object.assign(S, ribbonPrefs(data));
+    active = S.tab; before = null; peek = false;
+    paint(); o.save();
   }
   function closePeek() { if (peek) { peek = false; paint(); } }
   document.addEventListener('pointerdown', (e) => { if (peek && !root.contains(e.target) && !e.target?.closest?.('.vc-cm')) closePeek(); }, true);
@@ -195,7 +200,12 @@ export function createRibbon(o) {
   }
 
   function menu() {
-    const flip = (arr, id) => { const i = arr.indexOf(id); if (i >= 0) arr.splice(i, 1); else arr.push(id); o.save(); paint(); };
+    const flip = (arr, id) => {
+      const i = arr.indexOf(id);
+      if (i >= 0) arr.splice(i, 1); else arr.push(id);
+      if (S.hiddenTabs.includes(S.tab)) S.tab = all()[0].id;
+      o.save(); paint();
+    };
     const tab = tabs.find((x) => x.id === active);
     return [
       { label: t('Sekmeleri göster'), items: tabs.map((x) => ({ label: x.label, checked: !S.hiddenTabs.includes(x.id), keep: true, run: () => { if (S.hiddenTabs.includes(x.id) || tabs.length - S.hiddenTabs.length > 1) flip(S.hiddenTabs, x.id); return !S.hiddenTabs.includes(x.id); } })) },
@@ -206,5 +216,5 @@ export function createRibbon(o) {
   }
   root.addEventListener('contextmenu', (e) => { if (e.target?.closest?.('input, textarea, select')) return; e.preventDefault(); o.showMenu(e.clientX, e.clientY, menu()); });
   paint();
-  return { root, paint, fit, activate, setState, setContext, menu, closePeek, get active() { return active; }, get context() { return [...ctx]; }, get state() { return S.rib; }, get peek() { return peek; } };
+  return { root, paint, fit, activate, setState, setContext, menu, closePeek, snapshot: () => ribbonPrefs(S), restore, get active() { return active; }, get context() { return [...ctx]; }, get state() { return S.rib; }, get peek() { return peek; } };
 }

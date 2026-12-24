@@ -8,6 +8,7 @@
 //
 // İşlevler depoyu yerinde değiştirir; ad hataları WsError (code) olarak fırlatılır, metni arayüz verir.
 import { normalizeLayout, defaultLayout } from '../ui/dock/model.js';
+import { ribbonPrefs } from '../ui/menu/model.js';
 
 export const WS_KEY = 'voltcad.workspaces';
 export const WS_VERSION = 1;
@@ -32,9 +33,13 @@ const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
 const statusOf = (s) => ({ hidden: Array.isArray(s?.hidden) ? [...new Set(s.hidden.filter((x) => typeof x === 'string' && x && x.length < 40))].slice(0, 64) : [] });
 
 /** Anlık görüntü (derin kopya, doğrulanmış). Yüklü olmayan eklentinin paleti atılmaz; uygulanırken süzülür. */
-export function makeData(layout, status) { return { layout: normalizeLayout(isObj(layout) ? JSON.parse(JSON.stringify(layout)) : null), status: statusOf(status) }; }
-export const factoryData = ({ rtl = false } = {}) => ({ layout: defaultLayout({ rtl }), status: { hidden: [] } });
-const dataOf = (d) => (isObj(d) && isObj(d.layout) ? makeData(d.layout, d.status) : null);
+export function makeData(layout, status, ribbon) {
+  const data = { layout: normalizeLayout(isObj(layout) ? JSON.parse(JSON.stringify(layout)) : null), status: statusOf(status) };
+  if (isObj(ribbon)) data.ribbon = ribbonPrefs(ribbon); // eski profiller mevcut şeridi değiştirmez
+  return data;
+}
+export const factoryData = ({ rtl = false, height } = {}) => ({ layout: defaultLayout({ rtl }), status: { hidden: [] }, ribbon: ribbonPrefs(null, { height }) });
+const dataOf = (d) => (isObj(d) && isObj(d.layout) ? makeData(d.layout, d.status, d.ribbon) : null);
 
 /** Geçersiz ad kodu | null. Yasak karakterler AutoCAD simge tablosu kurallarıdır */
 export function nameProblem(S, name, exceptId = null) {
@@ -115,7 +120,7 @@ export function switchTo(S, id, snapshot, opts) {
   if (!w) throw new WsError('missing');
   if (S.autosave && id !== S.current) currentWs(S).data = snapshot();
   S.current = id;
-  return w.data ? makeData(w.data.layout, w.data.status) : factoryData(opts);
+  return w.data ? dataOf(w.data) : factoryData(opts);
 }
 
 /** Yerleşik alanı fabrika düzenine döndürüp ona geçer; kullanıcı alanlarına dokunmaz */
@@ -176,7 +181,7 @@ export function profileConflicts(S, P) {
  * activate: dosyadaki geçerli alan, otomatik kayıt ve etiket ayarı alınır.
  * @returns {{added: number, replaced: number, apply: object|null}} apply: uygulanacak görüntü (activate)
  */
-export function mergeProfile(S, P, { replace = false, activate = false, rtl = false } = {}) {
+export function mergeProfile(S, P, { replace = false, activate = false, rtl = false, height } = {}) {
   let added = 0, replaced = 0;
   // eşler aktarmadan önce belirlenir: bu aktarmada eklenen "Ad (2)" dosyadaki sonraki alanla eşleşip ezilmesin
   const owns = new Map(P.store.items.map((w) => [w.id, w.id === DEFAULT_ID ? byId(S, DEFAULT_ID) : findWs(S, w.name)]));
@@ -200,5 +205,5 @@ export function mergeProfile(S, P, { replace = false, activate = false, rtl = fa
   S.current = map.get(P.store.current) || DEFAULT_ID;
   S.autosave = P.store.autosave;
   S.label = P.store.label;
-  return { added, replaced, apply: P.live || currentWs(S).data || factoryData({ rtl }) };
+  return { added, replaced, apply: P.live || currentWs(S).data || factoryData({ rtl, height }) };
 }
