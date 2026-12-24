@@ -42,7 +42,7 @@ registerLoadHook((db, doc) => {
 
 registerDxfFinalizer((w) => {
   try {
-    const r = saveReport(w.doc, { pass: passOptions.enabled, mleaderNative: getSysvar('MLEADERDXF', 1) === 1, keep: patchUnchanged(w.doc, w.opts), proxyBlock: !!w.opts?.proxyBlock, dwg: dwgTarget(w.opts), patch: patchActive(w.doc, w.opts), acds: patchActive(w.doc, w.opts) ? w.doc._acdsSab : null });
+    const r = saveReport(w.doc, { pass: passOptions.enabled, mleaderNative: getSysvar('MLEADERDXF', 1) === 1, keep: patchUnchanged(w.doc, w.opts, w.stubbed), proxyBlock: !!w.opts?.proxyBlock, dwg: dwgTarget(w.opts), patch: patchActive(w.doc, w.opts), acds: patchActive(w.doc, w.opts) ? w.doc._acdsSab : null });
     lastSave = r;
     const H = getHost();
     if (registry.quietLoss || !H?.app?.message || !saveHasIssues(r)) return; // Ü2.5: kayıt akışı kaybı kendi iletisinde gösterir
