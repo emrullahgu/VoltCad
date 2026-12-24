@@ -2,6 +2,7 @@
 // okuyamaz (konum 0, blok adı boş): tablo ekranda görünmez, sürüm değiştiren kayıtta kaybolurdu. Grafik bloğunun adı, konum ve yön
 // ham metinden tamamlanır; gerisini src/dxfcompat.js yapar (blok + INSERT, DWG'deki gibi). Saf JS, DOM yok.
 import { decodeU } from './upgrade.js';
+import { normHandle } from '../dxfident.js';
 
 /** Ham metindeki ACAD_TABLE kayıtları: tutamaç → {name, p: [x, y, z], d: [x, y, z]} */
 export function scanTables(text) {
@@ -14,7 +15,7 @@ export function scanTables(text) {
       const c = parseInt(line(), 10), v = line();
       if (!(c > 0)) break; // sonraki kayıt (0) ya da bozuk satır
       if (c === 100) sub = v.trim();
-      else if (c === 5 && !h) h = v.trim().toUpperCase();
+      else if (c === 5 && !h) h = normHandle(v) || '';
       else if (sub === 'AcDbBlockReference') { if (c === 2) r.name = decodeU(v.trim()); else if (c === 10 || c === 20 || c === 30) r.p[c / 10 - 1] = parseFloat(v) || 0; }
       else if (sub === 'AcDbTable') { if (c === 11 || c === 21 || c === 31) r.d[(c - 11) / 10] = parseFloat(v) || 0; if (c === 31 || c === 171) break; } // hücreler okunmaz
     }
@@ -31,7 +32,7 @@ export function fillTables(db, text) {
   const T = scanTables(text);
   let n = 0;
   for (const e of bad) {
-    const r = T.get(String(e.handle || '').toUpperCase());
+    const r = T.get(normHandle(e.handle));
     if (!r) continue;
     e.name = r.name; e.startPoint = { x: r.p[0], y: r.p[1], z: r.p[2] }; e.directionVector = { x: r.d[0], y: r.d[1], z: r.d[2] };
     n++;

@@ -19,7 +19,7 @@ import { prunePatchLinks, nullDeadPointers } from './patchlinks.js';
 import { passOptions } from '../dxfpass.js';
 import { registry as EXT } from '../ext-api.js';
 import { DXF2004_TEMPLATE } from '../dxf-template.js';
-import { freshText } from './upgrade.js'; // DXF 2007+ kaynak: taze kayıtlar UTF-8
+import { freshText, freshRecord } from './upgrade.js'; // DXF 2007+ kaynak: taze kayıtlar UTF-8 ve kaynağın sürüm gruplarıyla
 import {
   parseSource, docFromPairs, recVal, sectionOf, sourceTables, sourceBlocks, groupEntities, nodIndex, dictEntries, sourceLayouts,
   asciiEscape, normH, isPointerCode, MIN_VERSION, decodeU, nameKey,
@@ -116,7 +116,7 @@ export function takeSnapshot(doc) {
   if (doc?.layerStates instanceof Map) for (const [k, s] of doc.layerStates) lstates.set(k, contentHash(s));
   const groups = new Map();
   if (doc?.groups instanceof Map) for (const [k, g] of doc.groups) groups.set(up(k), { name: g.name, desc: g.desc || '', selectable: g.selectable !== false, unnamed: !!g.unnamed, ids: [...(g.ids || [])] });
-  return { x2: x2State(doc), dims: dimState(doc), pages: pageState(doc), unitMm: unitToMeter(doc?.units) * 1000, ents, parts, blocks, layers, luid, styles, ltypes, lstates, groups, own: ownNod(doc), layouts: layoutSig(doc), hdr: { units: doc?.units, ltscale: doc?.ltscale, psltscale: doc?.psltscale } };
+  return { duid: doc?.uid || null, x2: x2State(doc), dims: dimState(doc), pages: pageState(doc), unitMm: unitToMeter(doc?.units) * 1000, ents, parts, blocks, layers, luid, styles, ltypes, lstates, groups, own: ownNod(doc), layouts: layoutSig(doc), hdr: { units: doc?.units, ltscale: doc?.ltscale, psltscale: doc?.psltscale } };
 }
 
 /** Bu yazımda yama yolu denenecek mi */
@@ -989,7 +989,7 @@ function patchCore(doc, P, ctx) {
   closure();
   const modified = () => stats.changed + stats.added + stats.deleted + stats.layersPatched + stats.layersAdded + stats.layersDropped + stats.blocksDropped + stats.objReplaced
     + stats.layersRenamed + stats.tabPatched + stats.tabDropped + stats.lsChanged + stats.groupsDropped + stats.pages > 0
-    || [...imported].some((i) => placeOf.get(i) === 'obj');
+    || [...imported].some((i) => placeOf.get(i) === 'obj') || (!!snap.duid && snap.duid !== doc.uid); // belge kimliği değişti (şablondan yeni çizim)
   if ((uidNod || uidRepl) && modified()) { for (const fi of uidNod || uidRepl()) importRec(fi, 'obj'); closure(); }
 
   // ---------- UID kalıcılığı: VoltCAD verisinin başvurduğu değişmeyen varlıklara VOLTCAD XDATA eklenir
@@ -1095,7 +1095,9 @@ function patchCore(doc, P, ctx) {
     M.set(h, n);
     return n;
   };
-  const freshPairs = (fi) => freshText(F.recs[fi].type, recodeBody(F.recs[fi].type, freshPairs0(fi), S.acadver), S.acadver); // Ü2.7: grafik/proxy grup kodları kaynağın sürümünde
+  let srcMat; // kaynağın 'Global' malzemesi (yeni katmanın 347'si)
+  const material = () => (srcMat === undefined ? (srcMat = S.recs.find((r) => r.type === 'MATERIAL' && r.h && recVal(S, r, 1) === 'Global')?.h || null) : srcMat);
+  const freshPairs = (fi) => freshRecord(F.recs[fi].type, recodeBody(F.recs[fi].type, freshPairs0(fi), S.acadver), S.acadver, F.recs[fi].type === 'LAYER' ? material() : null); // Ü2.7: grafik/proxy grup kodları kaynağın sürümünde
   const freshPairs0 = (fi) => {
     const r = F.recs[fi], o = [], prox = proxyCls.size > 0 && isProxyType(r.type);
     let inP = false;
@@ -1257,7 +1259,7 @@ function patchCore(doc, P, ctx) {
       k++;
     }
     const ap = recAppend.get(i);
-    if (ap) emitFresh(ap);
+    if (ap) emitFresh(freshText(r.type, ap, S.acadver)); // ör. sözlüğe eklenen grup adı, yeni başlık değişkeni
   };
   // kaynak grubun 102 grupları (uzantı sözlüğü, reaktörler) değişen kayda taşınır
   const appGroups = (si) => {

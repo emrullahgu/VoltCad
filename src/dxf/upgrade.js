@@ -76,11 +76,44 @@ export function utf8Pairs(type, r) {
   if (r.some((p) => p[0] === 100 && String(p[1]).trim() === 'AcDbModelerGeometry')) return r.map((p) => (p[0] === 8 ? [8, decodeU(p[1])] : p)); // şifreli SAT metni açılmaz
   return r.map((p) => (isTextCode(+p[0]) && typeof p[1] === 'string' && p[1].includes('\\') ? [p[0], decodeU(p[1], m)] : p));
 }
-/** Kaynak yamasında (src/dxf/patchwriter.js) taze kayıt: kaynağın sürümü UTF-8 ise metinler açılır */
+/** Kaynak yamasında (src/dxf/patchwriter.js) taze metin: kaynağın sürümü UTF-8 ise kaçışlar açılır */
 export function freshText(type, r, ver) {
   if (ver < 'AC1021') return r;
   if (type === 'MTEXT') { r = r.map((p) => [...p]); mtext(r); }
   return utf8Pairs(type, r);
+}
+/** Kaynak yamasında bütün taze kayıt: kaynağın sürümünün grupları (tam yazımdaki gibi) + metin. material: kaynağın 'Global' malzemesi */
+export function freshRecord(type, r, ver, material = null) {
+  if (ver < 'AC1021') return r;
+  r = r.map((p) => [...p]);
+  versionGroups(type, r, ver, material);
+  return freshText(type, r, ver);
+}
+
+/** Sürümle gelen, kaydın kendi içeriğinden üretilebilen gruplar (r yerinde değişir) */
+function versionGroups(t, r, ver, material) {
+  switch (t) {
+    case 'LAYER': if (material && !r.some((p) => p[0] === 347)) { const k = r.findIndex((p) => p[0] === 390); r.splice(k < 0 ? xAt(r) : k + 1, 0, [347, material]); } break;
+    case 'ATTRIB': case 'ATTDEF': attribute(r, ver); break;
+    case 'DIMENSION': case 'ARC_DIMENSION': case 'LARGE_RADIAL_DIMENSION': if (ver >= 'AC1024') version(r, 'AcDbDimension'); break;
+    case 'ACAD_TABLE': if (ver >= 'AC1024') version(r, 'AcDbTable'); break;
+    case '3DSOLID': {
+      let a = sub(r, 'AcDb3dSolid');
+      if (a < 0) { a = xAt(r); r.splice(a, 0, [100, 'AcDb3dSolid']); } // R2000 kaynağının kaydında alt sınıf yok
+      if (!r.some((p) => p[0] === 350)) r.splice(a + 1, 0, [350, '0']); // geçmiş nesnesi yok
+      break;
+    }
+    default:
+  }
+}
+/** 'Global' malzemenin tutamacı (yoksa null) */
+export function globalMaterial(P) {
+  for (let i = 0; i < P.length; i++) if (P[i][0] === 0 && P[i][1] === 'MATERIAL') {
+    let h = null, k = i + 1;
+    for (; k < P.length && P[k][0] !== 0; k++) { if (P[k][0] === 5) h ??= P[k][1]; if (P[k][0] === 1) { if (P[k][1] === 'Global') return h; break; } }
+    i = k - 1;
+  }
+  return null;
 }
 
 /**
@@ -92,12 +125,8 @@ export function freshText(type, r, ver) {
 export function upgradePairs(P, ver) {
   if (!DXF_VERSIONS[ver] || ver === 'AC1018') { classCounts(P); return { pairs: P, acis: {} }; }
   const out = [], acis = {};
-  let material = null, sec = '';
-  for (let i = 0; i < P.length; i++) if (P[i][0] === 0 && P[i][1] === 'MATERIAL') {
-    let h = null, k = i + 1;
-    for (; k < P.length && P[k][0] !== 0; k++) { if (P[k][0] === 5) h ??= P[k][1]; if (P[k][0] === 1) { if (P[k][1] === 'Global') material = h; break; } }
-    i = k - 1;
-  }
+  const material = globalMaterial(P);
+  let sec = '';
   for (let i = 0; i < P.length;) {
     let e = i + 1; while (e < P.length && P[e][0] !== 0) e++;
     let r = P.slice(i, e);
@@ -107,26 +136,15 @@ export function upgradePairs(P, ver) {
     if (t === 'SECTION' && sec === 'HEADER') header(r, ver);
     else if (sec === 'CLASSES') { if (t === 'CLASS' && !r.some((p) => p[0] === 91)) { const k = r.findIndex((p) => p[0] === 90); r.splice(k + 1, 0, [91, '0']); } }
     else switch (t) {
-      case 'LAYER': if (material && !r.some((p) => p[0] === 347)) { const k = r.findIndex((p) => p[0] === 390); r.splice(k < 0 ? xAt(r) : k + 1, 0, [347, material]); } break;
       case 'BLOCK_RECORD': blockRecord(r); break;
-      case 'ATTRIB': case 'ATTDEF': attribute(r, ver); break;
       case 'MTEXT': mtext(r); break;
-      case 'DIMENSION': case 'ARC_DIMENSION': case 'LARGE_RADIAL_DIMENSION': if (ver >= 'AC1024') version(r, 'AcDbDimension'); break;
-      case 'ACAD_TABLE': if (ver >= 'AC1024') version(r, 'AcDbTable'); break;
       case 'IMAGE': case 'WIPEOUT': {
         const inv = ver >= 'AC1024' && invertedClip.get(head); // ters kırpma: DXF 2004'teki eşdeğer çokgen yerine kendi grubu (290)
         if (inv) { const a = r.findIndex((p) => p[0] === 71); let b = a; while (b < r.length && [71, 91, 14, 24].includes(r[b][0])) b++; if (a >= 0) r.splice(a, b - a, ...inv.map((p) => [...p])); }
         break;
       }
-      case '3DSOLID': case 'REGION': case 'BODY': {
-        if (r.some((p) => p[0] === 1)) acis[t] = (acis[t] || 0) + 1;
-        if (t !== '3DSOLID') break;
-        let a = sub(r, 'AcDb3dSolid');
-        if (a < 0) { a = xAt(r); r.splice(a, 0, [100, 'AcDb3dSolid']); } // R2000 kaynağının kaydında alt sınıf yok
-        if (!r.some((p) => p[0] === 350)) r.splice(a + 1, 0, [350, '0']); // geçmiş nesnesi yok
-        break;
-      }
-      default:
+      case '3DSOLID': case 'REGION': case 'BODY': if (r.some((p) => p[0] === 1)) acis[t] = (acis[t] || 0) + 1; versionGroups(t, r, ver, material); break;
+      default: versionGroups(t, r, ver, material);
     }
     if (sec === 'ENTITIES' || sec === 'BLOCKS' || isProxyType(t)) r = recodeBody(t, r, ver);
     for (const p of utf8Pairs(t, r)) out.push(p);

@@ -23,7 +23,7 @@ import { mergePagePairs } from './dxf/x2model.js'; // u2-10a
 import { vpLtypes } from './vplayers.js'; // u2-10a
 import { x2Emitter, dwgTarget, writePassAttrib } from './dxfpass.js'; // u2-10a
 import { patchActive, patchDxf } from './dxf/patchwriter.js'; // u2-3-dxf-yama: kaynak belge + yama
-import { DXF_VERSIONS, upgradePairs, patchKeeps, noteUpgrade } from './dxf/upgrade.js'; // DXF 2007–2018
+import { DXF_VERSIONS, upgradePairs, patchKeeps, noteUpgrade, srcDxfVersion } from './dxf/upgrade.js'; // DXF 2007–2018
 
 const R2D = 180 / Math.PI;
 const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
@@ -70,6 +70,8 @@ const DIM_CLASSES = [['ARC_DIMENSION', 'AcDbArcDimension'], ['LARGE_RADIAL_DIMEN
 export function writeDxf2004(doc, opts = {}) {
   const ver = DXF_VERSIONS[opts?.version] ? opts.version : 'AC1018';
   if (opts?.version && opts.patch !== false && !patchKeeps(doc, ver)) opts = { ...opts, patch: false };
+  // sürüm verilmeden kaynak yaması: kaynak R2007+ ise özniteliklerin konum kilidi (280) yazılır; yama olmazsa AC1018 için yeniden kurulur
+  const lock = ver > 'AC1018' || (!opts?.version && opts?.patch !== false && srcDxfVersion(doc) > 'AC1018' && patchActive(doc, opts));
   noteUpgrade(null);
   const P = parseTemplate(DXF2004_TEMPLATE);
   const find = (pred, from = 0) => { for (let i = from; i < P.length; i++) if (pred(P[i], i)) return i; return -1; };
@@ -482,7 +484,7 @@ export function writeDxf2004(doc, opts = {}) {
         const t = typeof e.text === 'object' ? e.text : e;
         common('ATTDEF', e, owner, 'AcDbText'); textBody({ ...t, text: t.text || '' }); out.raw(100, 'AcDbAttributeDefinition');
         out.s(3, e.prompt || e.tag || ''); out.s(2, e.tag || 'TAG'); out.i(70, e.flags || 0); if (t.valign) out.i(74, t.valign);
-        if (ver > 'AC1018') out.i(280, e.lockPosition || e.lockPositionFlag ? 1 : 0); // konum kilidi (R2007+)
+        if (lock) out.i(280, e.lockPosition || e.lockPositionFlag ? 1 : 0); // konum kilidi (R2007+)
         return;
       }
       case 'INSERT': {
@@ -504,7 +506,7 @@ export function writeDxf2004(doc, opts = {}) {
             const a0 = out.a.length;
             common('ATTRIB', a, ih, 'AcDbText'); textBody({ ...t, text: t.text || '' });
             out.raw(100, 'AcDbAttribute'); out.s(2, a.tag || 'TAG'); out.i(70, a.flags || 0); if (t.valign) out.i(74, t.valign);
-            if (ver > 'AC1018') out.i(280, a.lockPosition || a.lockPositionFlag ? 1 : 0);
+            if (lock) out.i(280, a.lockPosition || a.lockPositionFlag ? 1 : 0);
             if (a._pass) writePassAttrib(a, a0, extW);
           }
           common('SEQEND', e, ih);
@@ -819,7 +821,7 @@ export function writeDxf2004(doc, opts = {}) {
     const undo = extW.final?.(); // Ü2.10b: yazılmayan nesneye boşta işaretçi kalmasın (dxfpass.js)
     const txt = patchDxf(doc, P, { marks, docBlocks: new Set([...used, ...(extW.dimReuse || [])]), acds: extW.acds, annoDrop: extW.annoDrop, dimMoved: extW.dimMoved, srcPtr: extW.srcPtr });
     if (txt != null) return txt;
-    if (extW.acds || extW.attrSrc) return writeDxf2004(doc, { ...opts, patch: false }); // SAB gövdeleri ACDSDATA'sız dosyada geçersiz, özniteliklerin eklenti verisi yamaya bırakıldı: baştan
+    if (extW.acds || extW.attrSrc || (lock && ver === 'AC1018')) return writeDxf2004(doc, { ...opts, patch: false }); // SAB gövdeleri ACDSDATA'sız dosyada geçersiz, özniteliklerin eklenti verisi yamaya bırakıldı: baştan
     undo?.();
   }
   // u2-10a: pencere katmanları, çizim sırası, uzantı sözlükleri ve dinamik blok verisi (kayıt düzeyinde; yeni tutamaçlar → tohum yenilenir)

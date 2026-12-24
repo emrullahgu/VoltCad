@@ -116,7 +116,7 @@ export function createSaver(d) {
     let data;
     try { data = d.writeDxf2004(doc, { version: dxfVerOf(id) }); } finally { EXT.quietLoss = false; }
     const ver = dxfVersion(data), acis = ver >= 'AC1027' ? Object.values(lastUpgrade?.acis || {}).reduce((a, n) => a + n, 0) : 0;
-    return { id, data, mime: DXF_MIME, ext: f.ext, label: formatLabel(id, ver), ver, patched: patchActive(doc) && lastPatchReport?.mode === 'patch' && lastPatchReport.version === ver, ...lossLines({ ...(EXT.lastLoss?.() || {}), images: countImages(doc), acis }) };
+    return { id, data, mime: DXF_MIME, ext: f.ext, label: formatLabel(id, ver), ver, patched: patchActive(doc) && patchKeeps(doc, dxfVerOf(id)) && lastPatchReport?.mode === 'patch' && lastPatchReport.version === ver, ...lossLines({ ...(EXT.lastLoss?.() || {}), images: countImages(doc), acis }) };
   }
   const filtersOf = (m) => [{ name: m.id === 'vcad' ? t('VoltCAD projesi') : m.id === 'dxfr12' ? 'DXF (AutoCAD R12)' : `DXF (AutoCAD ${acName(m.ver) || '2004'})`, extensions: [m.ext] }];
 

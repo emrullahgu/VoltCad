@@ -667,7 +667,7 @@ function newDrawing(tpl = null) {
   const name = EXT.fileTabs?.newName() ?? t('Yeni çizim.dxf');
   if (tpl?.native) { doc.loadNative(tpl.native, name); editor.setUcs(tpl.native.ucs || null); if (tpl.native.panels?.list?.length) setPanelProject(tpl.native.panels); else if (tpl.native.panel) setPanelProject({ list: [tpl.native.panel], cur: 0 }); }
   else doc.load(tpl?.db || { layers: [{ name: '0', colorIndex: 7 }], blocks: [], entities: [], header: { INSUNITS: 4 } }, name);
-  if (tpl) { doc._dwgSrc = doc._dwgInplace = null; doc.uid = newUid(); doc.dirty = false; } // şablonun yerine kaydedilmez, kimliğini paylaşmaz
+  if (tpl) { doc._dwgSrc = doc._dwgInplace = null; doc.uid = newUid(); doc.dirty = false; if (doc._srcDxf?.acadver < 'AC1018') doc._srcDxf = doc._srcSnap = null; } // şablonun yerine kaydedilmez, kimliğini paylaşmaz; DXF 2000 şablonu yeni çizimi 2000 sürümünde tutmaz
   saver.markNew(); // adı kullanıcı vermedi: ilk kayıtta sorulur (sekmelerde "Yeni çizim (2)" de)
   app.fileName = name; app.filePath = null; app.savePath = null;
   app.version = ''; editor.currentLayer = doc.layers.has('0') ? '0' : [...doc.layers.keys()][0];
