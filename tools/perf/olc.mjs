@@ -23,7 +23,7 @@ const rows = [];
 // --profil: her adım için en çok süren işlevler (toplam süreye göre; yalnız src/ içindekiler)
 const prof = process.argv.includes('--profil') ? new Session() : null;
 if (prof) { prof.connect(); await prof.post('Profiler.enable'); await prof.post('Profiler.setSamplingInterval', { interval: 1000 }); }
-function top(p, n = 22) {
+function top(p, n = +process.env.PROF_N || 22) {
   const by = new Map(p.nodes.map((x) => [x.id, x])), self = new Map(), tot = new Map(), own = new Map();
   for (const x of p.nodes) for (const c of x.children || []) by.get(c).up = x;
   p.samples.forEach((id, i) => self.set(id, (self.get(id) || 0) + (p.timeDeltas[i] || 0)));
