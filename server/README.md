@@ -6,6 +6,15 @@ destek, bulut ve veri. Sunucu kodu da GPL-3.0-or-later lisanslıdır. Her alt di
 vardır. Testler dış hizmete bağlanmaz. `tests/e2e.test.js` üç hizmeti aynı süreçte, sahte ödeme sağlayıcılarıyla çalıştırır:
 kayıt → deneme → şifreli yükleme → abonelik → iptal → hesap silme → veri yok.
 
+**Yerel ortam, tek komut:** `cd server && npm run dev:all` (Node ≥ 22, kurulum gerekmez). Hesap + ödeme sunucusunu (8787) ve
+bulut depoyu (8788) yalnız 127.0.0.1'de açar, anahtarları kendisi üretir, uygulamaya girilecek ayarları ekrana yazar. E-postalar
+konsola düşer. Veri `server/.data` altında kalır (depoya girmez); Ctrl+C düzgün kapatır. Kademe denemek için
+`npm run dev:plan -- <e-posta> pro 30`. Satın alma, sandbox anahtarı tanımlı değilse kapalıdır.
+
+**Bütün testler:** `cd server && node --test --test-concurrency=3 tests/*.test.js billing/test/*.test.js storage/test/*.test.js`
+
+**Yayına alma:** `DAGITIM.md` denetim listesi.
+
 | Dizin | Birim | Ne yapar |
 |---|---|---|
 | `src/`, `tests/` | Ü6.1 + Ü6.2 + Ü6.5 + Ü6.7 | Hesap ve yetki sunucusu (OAuth 2.1, imzalı yetki belirteci, deneme, Team) |
@@ -132,10 +141,22 @@ setInterval(() => billing.service.runDueJobs().then(bridge.reconcile), 3_600_000
 Bildirimler (`payment_receipt`, `payment_failed`, `cancel_confirmation`, `renewal_consent_request`,
 `renewal_consent_reminder`, `renewal_not_consented`, `renewal_consent_granted`/`declined`, `refund_issued`,
 `trial_expired`, `subscription_ended_unpaid`, `contract_documents` (metinler: `service.orderDocuments`), `founder_discount_ending`, `invoice_issued`, `billing_profile_required`) `store.listOutbox()` kutusuna yazılır. E-posta gönderimi ve ticari ileti
-onayı (İYS) hesap sunucusunun işidir. Bu iletilerin hepsi işlem iletisidir, ticari ileti değildir.
+onayı (İYS) hesap sunucusunun işidir. Bu iletilerin hepsi işlem iletisidir, ticari ileti değildir. Hesap sunucusu kutuyu 30
+saniyede bir boşaltır (`src/billing-notices.js`): gönderilemeyen ileti artan aralıkla yinelenir, hesabı silinen kullanıcınınki
+atılır. Teslim "en az bir kez"dir; süreç tam gönderim anında ölürse aynı ileti ikinci kez gidebilir.
+
+Bildirim (webhook) güvenilirliği:
+
+- Olay anahtarı 10 dakikalık kiradır. Süreç işleme ortasında ölürse sağlayıcının yeniden denemesi işlenir; olay o sırada
+  işleniyorsa `503 E_RETRY` döner (200 dönülseydi olay kaybolurdu).
+- Geç gelen eski "ödeme başarısız" bildirimi sonradan alınmış ödemeyi bozmaz. İptalden sonra gelen ödeme kaydedilir ve denetime
+  `payment_after_cancel` yazılır; abonelik canlanmaz.
+- Paddle ters ibrazı (`chargeback`) ve sağlayıcı panelinden yapılan iade de iade kaydına işlenir.
+- Aynı kullanıcıda ikinci süren abonelik görülürse kullanıcıya bildirilir, denetime `duplicate_subscription` yazılır.
 
 Veritabanı bağdaştırıcısında `claimEvent`, `claimIdempotent` ve `acquireLock` atomik olmalıdır (tek deyimle
-"yoksa ekle" ya da koşullu güncelleme). `findSubscriptionByProviderId` `supersededProviderIds` listesini de arar.
+"yoksa ekle" ya da koşullu güncelleme). `findSubscriptionByProviderId` `supersededProviderIds` listesini de arar. `claimEvent(key, at, leaseMs)` kirası
+dolmuş `processing` satırını yeniden alabilmelidir; `updateOutbox` ve `removeOutbox` da gereklidir.
 
 ### Doğrulanmadı (sandbox'ta denenmeli)
 
@@ -165,7 +186,7 @@ Ayrıntılı belge: `docs/features/hesap-yetki.md`.
 | Konu | Uygulama |
 |---|---|
 | Giriş | OAuth 2.1 yetkilendirme kodu + PKCE (yalnız S256), OpenID Connect (id_token EdDSA). Masaüstü RFC 8252 loopback (`http://127.0.0.1:{port}/callback`), web tam eşleşen yönlendirme. RFC 9207 `iss` yanıt parametresi. |
-| Belirteçler | Erişim belirteci opak (15 dk, sunucuda yalnız özeti). Yenileme belirteci her kullanımda döner; eskisi yeniden kullanılırsa aile iptal (RFC 9700). Kod ikinci kez kullanılırsa o koddan çıkan belirteçler iptal. RFC 7009 iptal uç noktası. |
+| Belirteçler | Erişim belirteci opak (15 dk, sunucuda yalnız özeti). Yenileme belirteci her kullanımda döner; eskisi yeniden kullanılırsa aile iptal (RFC 9700). Tek istisna: yanıt ağda kaybolduysa (yeni belirteçlerin hiçbiri kullanılmadıysa) aynı belirteç 2 dakika içinde bir kez yinelenebilir. Kod ikinci kez kullanılırsa o koddan çıkan belirteçler iptal. RFC 7009 iptal uç noktası. |
 | Parola | Argon2id (Node ≥ 24.7 `crypto.argon2`, m=19 MiB, t=2, p=1), yoksa scrypt (N=2^17, r=8, p=1). Eski parametreli özet girişte yenilenir. |
 | MFA | TOTP (RFC 6238), sır depoda AES-256-GCM ile şifreli (`VOLTCAD_DATA_KEY`), tekrar koruması, 10 tek kullanımlık kurtarma kodu (özetle saklanır). Kapatma, kod yenileme ve hesap silmede kurtarma kodu da kabul edilir. |
 | Kötüye kullanım | IP (IPv6'da /64) / hesap / istemci başına jeton kovası; 15 dk içinde 10 hatalı girişte 15 dk kilit; hesap var/yok bilgisi sızdırılmaz. |
@@ -193,7 +214,8 @@ Hesap: `POST /v1/accounts`, `/v1/accounts/verify`, `/v1/accounts/verify/resend`,
 
 `POST /v1/accounts` gövdesinde `legal` (onay kanıtı) zorunludur. `POST /v1/account/legal {proof}`: eksik onayı sonradan tamamlar.
 
-Tarayıcı sayfaları: `/legal/<kimlik>.html`, `/signup`, `/verify`, `/forgot`, `/reset`, `/invite`, `/account/mfa` (kapatma, yeni kurtarma kodları), `/account/delete`.
+Tarayıcı sayfaları: `/legal/<kimlik>.html`, `/signup`, `/verify`, `/forgot`, `/reset`, `/invite`, `/account/mfa` (kapatma, yeni kurtarma kodları), `/account/delete`,
+`/account/subscription` (abonelik, iptal, yenileme onayı; ödeme birimi bağlıysa). Sağlık denetimi: `GET /healthz`.
 
 Yetki: `POST /v1/entitlements/activate`, `POST /v1/entitlements/refresh`, `POST /v1/entitlements/service-token`, `GET /v1/devices`, `DELETE /v1/devices/:id`,
 `GET /v1/revocations`, `POST /v1/trial/start`, `POST /v1/trial/extend`.
@@ -209,6 +231,7 @@ Yönetici (yalnız `VOLTCAD_ADMIN_TOKEN` tanımlıysa): `POST /v1/admin/subscrip
 ```sh
 cd server
 VOLTCAD_DEV=1 node src/main.js          # geçici anahtar, yalnız 127.0.0.1:8787; e-postalar bağlantısıyla konsola yazılır
+npm run dev:all                         # hesap + ödeme + depo birlikte, kalıcı veriyle (yukarıda)
 node --test tests/*.test.js             # dış hizmet yok
 node tools/genkey.mjs ent-2027-01       # anahtar üretimi (özel anahtarı KMS'e koyun)
 ```
@@ -216,6 +239,9 @@ node tools/genkey.mjs ent-2027-01       # anahtar üretimi (özel anahtarı KMS'
 Ortam değişkenleri: `VOLTCAD_STORAGE_URL` + `VOLTCAD_STORAGE_SERVICE_TOKEN` (depodaki `STORAGE_SERVICE_TOKEN` ile aynı),
 `VOLTCAD_BILLING=1` + `VOLTCAD_BILLING_DATA_FILE`, `VOLTCAD_LEGAL_DRAFT` (yalnız kapalı sınama), `VOLTCAD_ISSUER`, `VOLTCAD_ENT_KEYS`, `VOLTCAD_WEB_ORIGINS`, `VOLTCAD_WEB_REDIRECTS`, `VOLTCAD_ADMIN_TOKEN`,
 `VOLTCAD_DATA_FILE`, `VOLTCAD_DATA_KEY` (base64url 32 bayt; `VOLTCAD_DATA_FILE` varken zorunlu), `VOLTCAD_PORT`, `VOLTCAD_TRUST_PROXY`, `VOLTCAD_SECURITY_CONTACT`. Gizli değerler yalnız ortamdan gelir.
+
+SIGINT / SIGTERM ile düzgün kapanır: yeni bağlantı almaz, süren istekleri bitirir, bekleyen kaydı diske yazar. Disk yazılamazsa
+sunucu düşmez, artan aralıkla yeniden dener ve günlüğe yazar.
 
 `VOLTCAD_DEV=1` dışında yasal metinler taslak ya da eksikse sunucu açılmaz (`VOLTCAD_LEGAL_DRAFT=1` kapalı sınama ortamında izin
 verir). Ayrıca şunlar yoksa açılmaz (`src/config.js`): `VOLTCAD_ISSUER` (https), `VOLTCAD_ENT_KEYS`,
