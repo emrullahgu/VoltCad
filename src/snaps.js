@@ -314,21 +314,24 @@ export function lineLine(a1, a2, b1, b2) {
   const t = cross(sub(b1, a1), d2) / den;
   return [[a1[0] + d1[0] * t, a1[1] + d1[1] * t]];
 }
+/** r6: koordinat büyüklüğünden gelen yuvarlama payı (uzunluk). Harita koordinatında (Y ≈ 4,5 milyon) ≈ 8e-9 birim */
+export const coordEps = (...ps) => { let m = 0; for (const p of ps) m = Math.max(m, Math.abs(p[0]), Math.abs(p[1])); return m * 1.8e-15; };
+/** Merkezden doğruya dik uzaklıkla çözülür: ayak ± √(r²−h²); değen (teğet) doğru, yuvarlama payı içinde tek nokta verir */
 export function lineCircle(a, b, c, r) {
   const d = sub(b, a), L2 = dot(d, d);
   if (L2 < EPS) return [];
-  const f = sub(a, c), B = 2 * dot(f, d), C = dot(f, f) - r * r, disc = B * B - 4 * L2 * C;
-  if (disc < -1e-12 * Math.max(1, B * B)) return [];
-  const sq = Math.sqrt(Math.max(0, disc));
-  const ts = sq < 1e-12 * Math.max(1, Math.abs(B)) ? [-B / (2 * L2)] : [(-B + sq) / (2 * L2), (-B - sq) / (2 * L2)];
-  return ts.map((t) => [a[0] + d[0] * t, a[1] + d[1] * t]);
+  const L = Math.sqrt(L2), f = sub(a, c), t0 = -dot(f, d) / L2, h = Math.abs(cross(d, f)) / L, tt = 1e-12 * r + coordEps(a, b, c);
+  if (h > r + tt) return [];
+  const F = [a[0] + d[0] * t0, a[1] + d[1] * t0], w = h >= r - tt ? 0 : Math.sqrt((r - h) * (r + h));
+  return (w ? [w, -w] : [0]).map((k) => [F[0] + (d[0] / L) * k, F[1] + (d[1] / L) * k]);
 }
 export function circleCircle(c1, r1, c2, r2) {
   const v = sub(c2, c1), d = len(v);
-  if (d < EPS || d > r1 + r2 + 1e-12 * (r1 + r2) || d < Math.abs(r1 - r2) - 1e-12 * (r1 + r2)) return [];
+  const tt = 1e-12 * (r1 + r2) + coordEps(c1, c2);
+  if (d < EPS || d > r1 + r2 + tt || d < Math.abs(r1 - r2) - tt) return [];
   const a = (r1 * r1 - r2 * r2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, r1 * r1 - a * a));
   const m = [c1[0] + (v[0] * a) / d, c1[1] + (v[1] * a) / d];
-  if (h < 1e-12 * r1) return [m];
+  if (h < 1e-12 * r1 || d > r1 + r2 - tt || d < Math.abs(r1 - r2) + tt) return [m]; // değen çemberler: tek nokta
   return [[m[0] - (v[1] * h) / d, m[1] + (v[0] * h) / d], [m[0] + (v[1] * h) / d, m[1] - (v[0] * h) / d]];
 }
 /** Görünür kesişim: doğrular sonsuz, yaylar tam daire (elips desteklenmez) */
@@ -598,7 +601,7 @@ function walkInsert(e, blocks, M, depth, chain, acc, sid, lay) {
       if (be.type === 'INSERT') { walkInsert(be, blocks, Mb, depth + 1, ch, acc, id, el); if (acc.cut) return; continue; }
       const shapes = entityShapes(be._xf ? { ...be, _xf: undefined } : be);
       if (shapes) {
-        for (const s of shapes) { const ts = transformShape(s, Mb); if (ts) out.push({ sh: ts, sid: id, layer: el }); }
+        for (const s of shapes) { const ts = transformShape(s, Mb); if (ts?.t === 'arc') ts.qa = normA(Math.atan2(Mb[1], Mb[0])) % (Math.PI / 2); if (ts) out.push({ sh: ts, sid: id, layer: el }); }
         continue;
       }
       const prims = []; // spline, eğri uydurmalı polyline, ölçü…: yaklaşık parçalar
@@ -664,11 +667,11 @@ function implicitOf(sh) {
 }
 /**
  * Tam elips e1 ile tam daire/elips s2: g₂(P₁(t)) = 0 kökleri — 720 aralıkta işaret değişimi + 60 adım ikiye bölme
- * (sayısal; dört kesişime kadar). Değen (çift kök) noktalar yakalanmayabilir.
+ * (sayısal; dört kesişime kadar); değen (çift kök) noktalar |g| en küçüğünden bulunur.
  */
 export function ellipseCurve(e1, s2) {
   const g = implicitOf(s2), f = (t) => g(ellPoint(e1, t)), N = 720, out = [];
-  let t0 = 0, f0 = f(0);
+  let t0 = 0, f0 = f(0), fp = f(-TAU / N);
   for (let i = 1; i <= N; i++) {
     const t1 = (TAU * i) / N, f1 = f(t1);
     if (f0 === 0) out.push(ellPoint(e1, t0));
@@ -676,8 +679,13 @@ export function ellipseCurve(e1, s2) {
       let lo = t0, hi = t1, flo = f0;
       for (let k = 0; k < 60; k++) { const m = (lo + hi) / 2, fm = f(m); if (flo * fm <= 0) hi = m; else { lo = m; flo = fm; } }
       out.push(ellPoint(e1, (lo + hi) / 2));
+    } else if (fp * f0 > 0 && Math.abs(f0) <= Math.abs(fp) && Math.abs(f0) <= Math.abs(f1) && Math.abs(f0) < 1e-2) {
+      // r6: değen eğriler (çift kök) — işaret değişmez, |g| en küçük noktada sıfıra iner
+      let lo = t0 - TAU / N, hi = t1;
+      for (let k = 0; k < 90; k++) { const a = lo + (hi - lo) / 3, b = hi - (hi - lo) / 3; if (Math.abs(f(a)) < Math.abs(f(b))) hi = b; else lo = a; }
+      if (Math.abs(f((lo + hi) / 2)) < 1e-10 + coordEps(e1.c, s2.c)) out.push(ellPoint(e1, (lo + hi) / 2));
     }
-    t0 = t1; f0 = f1;
+    t0 = t1; fp = f0; f0 = f1;
   }
   return out;
 }
@@ -693,16 +701,25 @@ export function extIntersectionsAll(s1, s2) {
 export function onShape(sh, p, tol = 1e-9) {
   if (sh.t === 'seg') {
     if (sh.inf === 2) return true;
-    const { t } = segProj(sh, p);
-    return t >= -tol && (sh.inf === 1 || t <= 1 + tol);
+    const { t } = segProj(sh, p), e = tol + coordEps(p) / Math.max(dist(sh.a, sh.b), EPS);
+    return t >= -e && (sh.inf === 1 || t <= 1 + e);
   }
   if (sh.full) return true;
   const ang = sh.t === 'arc' ? Math.atan2(p[1] - sh.c[1], p[0] - sh.c[0]) : ellParamOf(sh, p);
-  return inSweep(sh, ang, 1e-7);
+  return inSweep(sh, ang, 1e-7 + coordEps(p) / (sh.t === 'arc' ? sh.r : len(sh.m) * sh.ratio));
 }
 /** Gerçek (sınırlı) kesişim noktaları: doğru/yay/daire/elips her ikili */
 export function shapeIntersections(s1, s2) {
   return extIntersectionsAll(s1, s2).filter((p) => onShape(s1, p) && onShape(s2, p));
+}
+/** r6: açık yayın orta noktası; elips yayında yay uzunluğunun yarısı (512 parçalı toplam, parça içinde doğrusal) */
+export function arcMid(sh) {
+  if (sh.t === 'seg' || sh.full) return null;
+  if (sh.t === 'arc') return arcPoint(sh, (sh.a0 + sh.a1) / 2);
+  const N = 512, h = (sh.u1 - sh.u0) / N, L = [0];
+  for (let i = 1; i <= N; i++) { const [x, y] = ellDeriv(sh, sh.u0 + (i - 0.5) * h); L.push(L[i - 1] + Math.hypot(x, y)); }
+  const half = L[N] / 2, i = L.findIndex((v) => v >= half);
+  return ellPoint(sh, sh.u0 + h * (i - 1 + (half - L[i - 1]) / (L[i] - L[i - 1])));
 }
 const isEndOf = (sh, p) => endpointsOf(sh).some((e) => dist(e, p) <= 1e-9 * (1 + Math.abs(p[0]) + Math.abs(p[1])));
 
@@ -725,10 +742,14 @@ export function intersectionCands(near, q, tol, max = 60) {
   return out;
 }
 
-/** Çeyrek noktaları: yayda süpürme içindeki 0°/90°/180°/270°, elipste eksen uçları */
-export function quadPts(sh) {
+/**
+ * Çeyrek noktaları: yayda süpürme içindeki 0°/90°/180°/270° (AutoCAD: etkin UCS'nin X eksenine göre, ref), elipste eksen
+ * uçları. Blok içindeki daire/yayın çeyrekleri blokla döner (sh.qa).
+ */
+export function quadPts(sh, ref = 0) {
   if (sh.t === 'seg') return [];
-  const as = [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2].filter((a) => inSweep(sh, a, 1e-9));
+  const o = sh.t === 'arc' ? sh.qa ?? ref : 0;
+  const as = [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2].map((a) => (o ? normA(a + o) : a)).filter((a) => inSweep(sh, a, 1e-9));
   return as.map((a) => (sh.t === 'arc' ? arcPoint(sh, a) : ellPoint(sh, a)));
 }
 
@@ -743,18 +764,18 @@ export const hoverD = (tol) => tol * (1 - 1e-6);
  * Şekil tabanlı nokta adayları (blok içi dahil):
  *   CEN — imleç yayın/dairenin/elipsin ÜZERİNDEYKEN de merkez önerilir (AutoCAD): merkez açıklıktaysa d = |C−Q|, değilse
  *         d = hoverD(tol) — açıklıktaki tüm gerçek nokta yakalamaları (uç, kesişim, çeyrek…) merkezden önce gelir;
- *   QUA — çeyrek noktaları; MID — blok içi yayın ortası (blok dışı yaylarınki çizim parçalarından gelir).
+ *   QUA — çeyrek noktaları (ref: UCS açısı); MID — blok içi yayın ortası (blok dışı yaylarınki Editor.snapsOf'tan gelir).
  * near: [{sh, d, blk}], on(k) → tür etkin mi.
  */
-export function shapePointCands(near, q, tol, on = () => true) {
+export function shapePointCands(near, q, tol, on = () => true, ref = 0) {
   const out = [];
   const add = (p, k, d) => { if (d < tol && Number.isFinite(p[0]) && Number.isFinite(p[1])) out.push({ x: p[0], y: p[1], k, d }); };
   for (const n of near) {
     const sh = n.sh;
     if (sh.t === 'seg') continue;
     if (on('center')) { const dc = dist(sh.c, q); add(sh.c, 'center', dc < tol ? dc : hoverD(tol)); }
-    if (on('quad')) for (const p of quadPts(sh)) add(p, 'quad', dist(p, q));
-    if (n.blk && on('mid') && sh.t === 'arc' && !sh.full) { const p = arcPoint(sh, (sh.a0 + sh.a1) / 2); add(p, 'mid', dist(p, q) * 1.15); }
+    if (on('quad')) for (const p of quadPts(sh, ref)) add(p, 'quad', dist(p, q));
+    if (n.blk && on('mid') && !sh.full) { const p = arcMid(sh); add(p, 'mid', dist(p, q) * 1.15); }
   }
   return out;
 }

@@ -18,6 +18,7 @@ import { t, tn, tOut, parseNum } from './i18n.js';
 import { SYSVARS, formatSysvar } from './sysvars.js';
 import { rightClickAction, SHORTCUTMENU_DEFAULT, SHORTCUTMENUDURATION_DEFAULT } from './cmdkeys.js';
 import * as S from './snaps.js';
+import * as VPS from './vpsnap.js'; // r6: paftada görünüm penceresinden modele yakalama
 import * as TR from './tracking.js'; // Ü1.8: polar / OTRACK / PolarSnap / ızgara yakalaması
 import { prompt as askPrompt, promptTool, activeSpec, specOptions } from './prompt.js'; // Ü1.2: yapılandırılmış istem
 import { parseAngleOverride, lockPoint, dynFlags, dynShowsLenAng } from './cmdline/dyn.js'; // Ü1.5: açı geçersiz kılma, DYN alan kilidi
@@ -44,6 +45,13 @@ const fmt = (v, d = 3) => (Math.abs(v) >= 1e6 ? v.toExponential(4) : (+v.toFixed
 // girdi ('2.000,300', '1,000,000', '1.000,5') sayı sayılmaz (NaN) → Editor.input() onu nokta girişi olarak işler.
 const parseVal = (s) => { const v = String(s ?? '').trim(); return /[.,;][^]*[.,;]|\s/.test(v) ? NaN : parseNum(v); };
 const deg = (r) => ((r * 180) / Math.PI + 360) % 360;
+/** Düz [x, y, …] kırık çizgisinin uzunlukça ortası (spline MID: yaklaşık) */
+function midAlong(p) {
+  let L = 0;
+  for (let i = 2; i < p.length; i += 2) L += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
+  for (let i = 2, r = L / 2; i < p.length; i += 2) { const d = Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); if (d >= r && d > 0) return [p[i - 2] + ((p[i] - p[i - 2]) * r) / d, p[i - 1] + ((p[i + 1] - p[i - 1]) * r) / d]; r -= d; }
+  return [p[0], p[1]];
+}
 const SHAPE_CACHE = new WeakMap(); // Ü1.7: it.prims → yakalama şekilleri (ilkeller her yeniden kurulumda yenilenir)
 
 export const COMMANDS = {
@@ -550,7 +558,8 @@ export class Editor {
     if (it.snaps) return it.snaps;
     const out = [];
     const e = it.e;
-    const add = (x, y, k) => out.push({ x, y, k });
+    let lay = null; // r6: noktanın geldiği ilkelin katmanı (blok içinde kapalı/donuk katman yakalanmaz)
+    const add = (x, y, k) => out.push(lay == null ? { x, y, k } : { x, y, k, layer: lay });
     if (e.type === 'CIRCLE' || e.type === 'ARC') {
       const cx = e.center.x * (e.extrusionDirection?.z < -0.5 ? -1 : 1), cy = e.center.y;
       add(cx, cy, 'center');
@@ -572,22 +581,24 @@ export class Editor {
     for (const p of it.prims) {
       if (p.t !== 'pl' || p.infinite) continue;
       const pts = p.pts, n = pts.length;
+      lay = p.layer ?? null;
       if (p.point) { add(pts[0], pts[1], 'node'); continue; } // Ü1.7: nokta nesnesi (blok içindekiler dahil) NOD verir, END değil
       if (p.sn) { // yaylı polyline: gerçek köşeler (END) ve parça ortaları (MID) — geometry.js polySnapPts
         const sn = p.sn;
         for (let i = 0; i + 2 < sn.length && budget > 0; i += 3, budget--) add(sn[i], sn[i + 1], sn[i + 2] ? 'mid' : 'end');
         continue;
       }
-      if (p.curve) {
-        add(pts[0], pts[1], 'end'); add(pts[n - 2], pts[n - 1], 'end');
-        if (e.type === 'ARC') { const k = (n / 2) | 0; add(pts[k - (k % 2)], pts[k - (k % 2) + 1], 'mid'); }
+      if (p.curve) { // r6: tam daire ve elipsin uç noktası yoktur (AutoCAD); yay ortaları kesin
+        if (!p.closed || e.type === 'SPLINE') { add(pts[0], pts[1], 'end'); add(pts[n - 2], pts[n - 1], 'end'); }
+        if (e.type === 'ARC' || e.type === 'ELLIPSE') { const m = S.entityShapes(e)?.[0], c = m && S.arcMid(m); if (c) add(c[0], c[1], 'mid'); }
+        else if (e.type === 'SPLINE' && !p.closed) { const c = midAlong(pts); add(c[0], c[1], 'mid'); }
         continue;
       }
       for (let i = 0; i < n && budget > 0; i += 2, budget--) {
         add(pts[i], pts[i + 1], 'end');
         if (i + 3 < n) add((pts[i] + pts[i + 2]) / 2, (pts[i + 1] + pts[i + 3]) / 2, 'mid');
       }
-      if (p.closed && n >= 4) add((pts[0] + pts[n - 2]) / 2, (pts[1] + pts[n - 1]) / 2, 'mid');
+      if (p.closed && n >= 4 && (pts[0] !== pts[n - 2] || pts[1] !== pts[n - 1])) add((pts[0] + pts[n - 2]) / 2, (pts[1] + pts[n - 1]) / 2, 'mid');
     }
     it.snaps = out;
     return out;
@@ -601,7 +612,15 @@ export class Editor {
   snapShapes(x, y, tol) {
     const key = `${x},${y},${tol}`;
     if (this._shq?.key === key) return this._shq.out;
-    const doc = this.doc, skip = this.tool?.skipSnapIds, out = [], q = [x, y];
+    const out = this.docShapes(this.doc, x, y, tol, this.tool?.skipSnapIds);
+    if (this.app.inLayout) VPS.addShapes(this, x, y, tol, out); // r6: pencereden görünen model geometrisi
+    out.sort((a, b) => a.d - b.d);
+    this._shq = { key, out };
+    return out;
+  }
+  /** Bir belgenin (model ya da kâğıt alanı) imleç çevresindeki şekilleri */
+  docShapes(doc, x, y, tol, skip = null) {
+    const out = [], q = [x, y];
     for (const id of doc.query(x - tol, y - tol, x + tol, y + tol)) {
       const it = doc.items.get(id), b = it?.bbox;
       if (!b || x < b[0] - tol || x > b[2] + tol || y < b[1] - tol || y > b[3] + tol) continue;
@@ -615,13 +634,25 @@ export class Editor {
         const bb = S.shapeBox(en.sh);
         if (x < bb[0] - tol || x > bb[2] + tol || y < bb[1] - tol || y > bb[3] + tol) continue;
         const c = S.closestOn(en.sh, q);
-        if (c.d <= tol) out.push({ sh: en.sh, d: c.d, id, sid: en.sid != null ? `${id}:${en.sid}` : id, blk: en.sid != null });
+        if (c.d <= tol) out.push({ sh: en.sh, d: c.d, id, it, sid: en.sid != null ? `${id}:${en.sid}` : id, blk: en.sid != null });
       }
       if (out.length > 300) break;
     }
-    out.sort((a, b) => a.d - b.d);
-    this._shq = { key, out };
     return out;
+  }
+  /** Bir belgenin imleç çevresindeki nokta yakalamaları (END, MID, INS, NOD…): cands'e eklenir */
+  docPoints(doc, x, y, tol, cands, skip = null) {
+    const on = this.snapFilter, rot = !!this.ucs?.a; // UCS dönükse çeyrekler UCS'ye göre shapePointCands'ten gelir
+    for (const id of doc.query(x - tol, y - tol, x + tol, y + tol)) {
+      const it = doc.items.get(id), b = it?.bbox;
+      if (!b || x < b[0] - tol || x > b[2] + tol || y < b[1] - tol || y > b[3] + tol) continue;
+      if (!doc.isVisible(it) || skip?.has(id)) continue;
+      for (const s of this.snapsOf(it)) {
+        if ((on && !on(s.k)) || (rot && s.k === 'quad') || (s.layer != null && !doc.primVisible(s))) continue;
+        const d = Math.hypot(s.x - x, s.y - y) * (s.k === 'mid' ? 1.15 : 1);
+        if (d < tol) cands.push({ x: s.x, y: s.y, k: s.k, d });
+      }
+    }
   }
 
   findSnap(x, y, tol) {
@@ -629,32 +660,22 @@ export class Editor {
     const skip = this.tool?.skipSnapIds;
     const on = this.snapFilter; // (tür) => boolean — etkin yakalama türleri (eklenti: OSNAP ayarları / geçersiz kılma)
     const ok = (k) => !on || on(k);
-    const near = this.doc.query(x - tol, y - tol, x + tol, y + tol);
     const cands = []; // Ü1.7: tüm adaylar (Tab döngüsü)
     this._shq = null;
-    for (const id of near) {
-      const it = this.doc.items.get(id);
-      const b = it?.bbox;
-      if (!b || x < b[0] - tol || x > b[2] + tol || y < b[1] - tol || y > b[3] + tol) continue;
-      if (!this.doc.isVisible(it) || skip?.has(id)) continue;
-      for (const s of this.snapsOf(it)) {
-        if (on && !on(s.k)) continue;
-        const d = Math.hypot(s.x - x, s.y - y) * (s.k === 'mid' ? 1.15 : 1);
-        if (d < tol) cands.push({ x: s.x, y: s.y, k: s.k, d });
-      }
-    }
+    this.docPoints(this.doc, x, y, tol, cands, skip);
+    if (this.app.inLayout) VPS.addPoints(this, x, y, tol, cands); // r6: pencereden görünen model noktaları
     // Ü1.7: kesin kesişim (doğru/yay/daire/elips; spline parçalarla), imleç eğri üzerindeyken merkez, çeyrek, blok içi
     // yay ortası, geometrik merkez — hepsi blok içi geometride de (src/snaps.js)
     if (ok('int') || ok('center') || ok('quad') || ok('mid') || ok('gcen')) {
       const shp = this.snapShapes(x, y, tol), q = [x, y];
       if (ok('int')) for (const c of S.intersectionCands(shp, q, tol)) cands.push(c);
-      for (const c of S.shapePointCands(shp, q, tol, ok)) cands.push(c);
+      for (const c of S.shapePointCands(shp, q, tol, ok, this.ucs?.a || 0)) cands.push(c);
       if (ok('gcen')) {
         const seen = new Set();
         for (const n of shp) {
           if (n.blk || seen.has(n.id)) continue;
           seen.add(n.id);
-          const s = this.snapsOf(this.doc.items.get(n.id)).find((v) => v.k === 'gcen');
+          const g = n.it && this.snapsOf(n.it).find((v) => v.k === 'gcen'), s = g && (n.toP ? n.toP(g) : g);
           if (s) { const dc = Math.hypot(s.x - x, s.y - y); cands.push({ x: s.x, y: s.y, k: 'gcen', d: dc < tol ? dc : S.hoverD(tol) }); } // kenardayken: gerçek nokta adaylarının gerisinde
         }
       }
