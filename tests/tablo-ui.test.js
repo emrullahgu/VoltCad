@@ -120,3 +120,18 @@ test('TABLESTYLE: yeni stil, yazı yüksekliği, yeniden adlandırma, geçerli s
   assert.equal(getSysvar('CTABLESTYLE'), 'Pano'); setSysvar('CTABLESTYLE', 'genel'); assert.equal(styleTable(doc).cur, 'Genel'); assert.throws(() => setSysvar('CTABLESTYLE', 'yok'));
   doc.undo(); assert.deepEqual(Object.keys(styleTable(doc).tbl), ['Standard']);
 });
+
+test('tutamaç: döndürülmüş tabloda sütun ve satır çizgisi; tek geri alma, önizleme bloğu kalmaz', async () => {
+  const { entityGrips, stretchByGrips, gripOptions, applyGripOption } = await import('../src/grips.js');
+  const { doc } = env(), e0 = tableInsert(doc, newTable({ rows: 3, cols: 3, colW: 30 }), [100, 50]); e0.rotation = Math.PI / 2;
+  const [id] = doc.addEntities('t', [e0]), e = doc.items.get(id).e, G = entityGrips(e, { doc, id });
+  assert.deepEqual(G.map((g) => g.k), ['move', 'tc1', 'tc2', 'tc3', 'tr1', 'tr2', 'tr3']);
+  const g = G[1]; assert.ok(Math.abs(g.x - 100) < 1e-9 && Math.abs(g.y - 80) < 1e-9, 'sütun çizgisi dünya koordinatında');
+  const a = structuredClone(e); assert.equal(stretchByGrips(a, [{ ...g, id }], 0, 5), true);
+  doc.commit('Esnet', [{ id, before: e, after: a }]);
+  const n = doc.items.get(id).e; assert.deepEqual(n._tbl.cols, [35, 25, 30]); assert.ok(!doc.blocks.has('*U99999999')); assert.notEqual(n.name, e.name); assert.ok(doc.blocks.has(n.name));
+  const b = structuredClone(n); assert.equal(gripOptions(b, 'tr2')[1].id, 'wide'); const r = entityGrips(b, { doc, id }).find((x) => x.k === 'tr2');
+  assert.equal(applyGripOption(b, 'tr2', 'wide', [r.x + 4, r.y]), true); assert.ok(Math.abs(b._tbl.rows[1] - n._tbl.rows[1] - 4) < 1e-9);
+  doc.undo(); assert.deepEqual(doc.items.get(id).e._tbl.cols, [30, 30, 30]);
+  assert.equal(entityGrips({ type: 'INSERT', name: 'x', insertionPoint: { x: 0, y: 0 } }, { doc }).some((x) => x.k.startsWith('t')), false);
+});
