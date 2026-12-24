@@ -140,7 +140,7 @@ registerTool('mview', (ed) => promptTool(ed, { start(z) {
       return true;
     } });
 } }));
-registerCommand(['MVIEW', 'MV', 'PENCEREEKLE'], 'mview');
+registerCommand(['PENCEREEKLE'], 'mview'); // MV, MVIEW, PENCERE: çekirdek (src/editor.js)
 
 registerTool('vports', (ed) => promptTool(ed, { start(z) {
   if (!ed.app.inLayout) { say(t('Model alanı tek görünümlüdür; pencereleri pafta sekmesinde oluşturun (MVIEW)'), true); prompt(ed, z, '', {}); queueMicrotask(() => ed.tool === z && ed.finishTool()); return; }
