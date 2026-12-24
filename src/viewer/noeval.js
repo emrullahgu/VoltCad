@@ -63,6 +63,17 @@ export function removeEmbindCodegen(code) {
   return used ? out + used + '\n' : null;
 }
 
+const GLOBAL_FALLBACK_RE = /\|\|\s*Function\(\s*(["'])return this\1\s*\)\(\)/g;
+
+/**
+ * core-js'in (pdf.js'in eski tarayıcı derlemesi) genel nesne aramasındaki son seçenek: … || Function('return this')().
+ * globalThis / self olan hiçbir tarayıcıda değerlendirilmez; kaldırılınca denetim katı kalır. Yoksa null.
+ */
+export function removeGlobalFallback(code) {
+  const s = String(code ?? ''), out = s.replace(GLOBAL_FALLBACK_RE, '');
+  return out === s ? null : out;
+}
+
 /** Derlenmiş koddaki çalışma anı kod üretimi (yöntem tanımı / özellik erişimi olan .eval( ve eval( sayılmaz). */
 export function codegenViolations(code) {
   const out = [];

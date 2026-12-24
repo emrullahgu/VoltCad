@@ -107,6 +107,18 @@ function countUnreadProxies(lib, ptr) {
   return n;
 }
 
+const OOM_RE = /out of (?:WASM )?memory|OutOfMemory|\bOOM\b|enlarge memory|allocation failed/i;
+/**
+ * İşçideki hata → kullanıcı iletisi (N_ ile işaretli; ana taraf çevirir). LibreDWG'nin geliştiriciye yazılmış İngilizce bellek
+ * iletisi ("Rebuild with pnpm…") ve WASM kapanı metinleri gösterilmez. fresh: WASM örneği bırakılmalı (kapan ya da dolmuş, küçülmeyen bellek).
+ */
+export function parseErrorInfo(err) {
+  const s = String(err?.message || err);
+  if (OOM_RE.test(s)) return { fresh: true, text: N_('Dosya için bellek yetmedi ya da dosya bozuk. Diğer sekmeleri kapatıp yeniden deneyin.') };
+  if (err instanceof WebAssembly.RuntimeError) return { fresh: true, text: N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).') };
+  return { fresh: false, text: s };
+}
+
 /**
  * libredwg örneği (lib) ile DWG/DXF tamponunu ayrıştırır ve işçinin ana tarafa gönderdiği `db` nesnesini döndürür.
  * consts: { Dwg_File_Type, Dwg_Object_Type } (libredwg-web dışa aktarımları).

@@ -11,8 +11,9 @@
 
 /** Ön-önbellekten ve gruplardan tamamen çıkarılan yollar */
 export const SW_PRECACHE_EXCLUDE = /(^|\/)wasm\/occt\//;
-/** Hiçbir listeye girmeyenler: kaynak haritaları, SW'nin kendisi, plan raporu, Electron'a özel düz JSON kataloglar, belge/kaynak metinleri */
-export const PLAN_IGNORE = [/\.map$/, /^viewer-report\.json$/, /(^|\/)sw\.js$/, /(^|\/)pwa-plan\.json$/, /^locales\//, /\.(md|txt)$/i, SW_PRECACHE_EXCLUDE];
+/** Hiçbir listeye girmeyenler: kaynak haritaları, SW'nin kendisi, plan raporu, Electron'a özel düz JSON kataloglar, belge/kaynak metinleri,
+ *  pdf.js Asya karakter tabloları (web görüntüleyici: 168 küçük dosya; kullanılan, istendiğinde önbelleğe girer) */
+export const PLAN_IGNORE = [/\.map$/, /^viewer-report\.json$/, /^pdfcmaps\//, /(^|\/)sw\.js$/, /(^|\/)pwa-plan\.json$/, /^locales\//, /\.(md|txt)$/i, SW_PRECACHE_EXCLUDE];
 /** Her zaman çekirdekte olan kabuk dosyaları (public/ içeriği paket listesinde görünmez) */
 export const SHELL_FILES = Object.freeze([
   './', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'voltcad-yazi.svg', 'voltcad-logo.svg',

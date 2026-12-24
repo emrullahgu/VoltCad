@@ -41,5 +41,10 @@
   "Ölçek uygulanamadı: {message}": "The scale could not be applied: {message}",
   "PDF açıkken: çizimi 1:N ölçeğine getirir; ölçümler gerçek uzunluğu verir": "With a PDF open: sets the drawing to scale 1:N, so measurements give real lengths",
   "{name} açıldı — nesne sayısı sınırı aştığı için resim olarak gösteriliyor (nesne yakalama ve katman yok)": "{name} opened — it exceeds the object limit, so it is shown as an image (no object snap or layers)",
-  "Dosya yarım: sonu eksik (EOF kaydı yok). İndirme ya da kopyalama tamamlanmamış olabilir; çizimin bir bölümü eksik. Dosyayı yeniden edinin ve bu kopyayı özgün dosyanın üzerine kaydetmeyin.": "The file is incomplete: its end is missing (no EOF record). The download or copy may not have finished, and part of the drawing is missing. Get the file again, and do not save this copy over the original."
+  "Dosya yarım: sonu eksik (EOF kaydı yok). İndirme ya da kopyalama tamamlanmamış olabilir; çizimin bir bölümü eksik. Dosyayı yeniden edinin ve bu kopyayı özgün dosyanın üzerine kaydetmeyin.": "The file is incomplete: its end is missing (no EOF record). The download or copy may not have finished, and part of the drawing is missing. Get the file again, and do not save this copy over the original.",
+  "{name} açıldı — sayfa {page}, {n} nesne. Sayfadaki resimler gösterilmiyor.": {
+    "one": "{name} opened — page {page}, {n} object. Images on the page are not shown.",
+    "other": "{name} opened — page {page}, {n} objects. Images on the page are not shown."
+  },
+  "Dosya için bellek yetmedi ya da dosya bozuk. Diğer sekmeleri kapatıp yeniden deneyin.": "Not enough memory for this file, or the file is corrupt. Close other tabs and try again."
 }
