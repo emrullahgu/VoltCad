@@ -8,6 +8,7 @@
 import { HttpError } from './http.js';
 import { requireUser, teamOf } from './accounts.js';
 import { PLANS } from '../../src/license/plans.js';
+import { createBillingNotices } from './billing-notices.js';
 
 /** Ödeme birimindeki plan adı → yetki kademesi */
 const PLAN_OF = { standard: 'standard', pro: 'pro', education: 'edu', edu: 'edu' };
@@ -16,6 +17,7 @@ const later = (a, b) => (!a || b.until > a.until ? b : a);
 export function createBillingBridge(app) {
   const { ctx } = app;
   let service = null;
+  const unassigned = new Set(); // ekipsiz abonelik uyarısı saatlik eşitlemede yinelenmesin
   const queues = new Map(); // kullanıcı → sıradaki eşitleme (eski okuma yenisinin üzerine yazmasın)
 
   /** node:http isteği → {userId, email, isAdmin} ya da null */
@@ -73,7 +75,7 @@ export function createBillingBridge(app) {
     for (const e of list.filter((x) => x.sourcePlan === 'team' && !x.trial)) {
       const tm = teamFor(userId, e.subscriptionId);
       if (!tm) {
-        if (live(e)) ctx.audit.append('billing.team_unassigned', { actor: userId, details: { subscription: e.subscriptionId } });
+        if (live(e) && !unassigned.has(e.subscriptionId)) { unassigned.add(e.subscriptionId); ctx.audit.append('billing.team_unassigned', { actor: userId, details: { subscription: e.subscriptionId } }); }
         continue;
       }
       const c = { sub: e.subscriptionId, seats: e.seats, until: live(e) ? e.accessUntil : Math.min(e.accessUntil || now, now) };
@@ -100,11 +102,11 @@ export function createBillingBridge(app) {
   return {
     sync,
     /** createBilling(...) seçenekleri */
-    options: { authenticate, purchaseProblem, onEntitlementChange: (userId) => sync(userId), trials: false },
+    options: { authenticate, purchaseProblem, onEntitlementChange: (userId) => sync(userId), trials: false, log: (...a) => ctx.log(...a) },
     /** createBilling(...) sonucunu bağla: uçlar hesap sunucusunun kökeninde (/billing/*), hesap silme aboneliği kapatır */
     attach(billing) {
       service = billing.service;
-      ctx.billing = { exportUser: (userId) => service.exportUser(userId) };
+      ctx.billing = { service, exportUser: (userId) => service.exportUser(userId), flushNotices: createBillingNotices(ctx, service).flush };
       ctx.outbox.register('billing.closeUser', (p) => service.closeUser(p.userId));
       app.mount('/billing', billing.handler);
     },

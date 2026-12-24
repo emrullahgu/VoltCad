@@ -387,6 +387,7 @@ export function accountDialog() {
       h('div', { class: 'actions', style: 'flex-wrap:wrap' },
         act(t('Yenile'), () => refreshNow()), ...(trialBtn ? [trialBtn] : []),
         act(t('Cihazlar'), devicesDialog), act(t('İki adımlı doğrulama'), mfaDialog), act(t('Verilerim (KVKK)'), privacyDialog),
+        serverPage(h, '/account/subscription', t('Aboneliği yönet'), close), // iptal ve yenileme onayı: parola yalnız tarayıcıda
         ...(st.seat || st.account?.team ? [act(t('Ekip'), teamDialog)] : []),
         act(t('Çıkış yap'), signOut), h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: close }, t('Kapat'))));
   });
@@ -553,7 +554,7 @@ function showPrivacy(st) {
       h('h3', { style: 'font-size:13px;margin:10px 0 4px' }, t('Hesabı sil')),
       h('p', { class: 'muted' }, t('Hesap, cihazlar, oturumlar ve bulut depodaki kişisel projeleriniz silinir. Süren aboneliğin yenilenmesi durdurulur; iade istiyorsanız silmeden önce aboneliği iptal edin. Güvenlik kayıtlarında kimliğiniz takma adla değiştirilir. Bu işlem geri alınamaz.')),
       h('p', { class: 'muted' }, t('Silme parolanızı ister; tarayıcınızda hesap sunucusunun sayfasında yapılır. Sildikten sonra burada çıkış yapın.')),
-      h('div', { class: 'actions' }, serverPage(h, '/account/delete', t('Tarayıcıda hesabımı sil'), close), h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: close }, t('Kapat'))));
+      h('div', { class: 'actions' }, serverPage(h, '/account/email', t('E-posta adresini değiştir'), close), serverPage(h, '/account/delete', t('Tarayıcıda hesabımı sil'), close), h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: close }, t('Kapat'))));
   });
 }
 

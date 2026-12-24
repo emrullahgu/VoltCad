@@ -46,6 +46,9 @@ export function normEmail(e) {
   return s;
 }
 
+/** Tek satırlık görünen ad (kişi, ekip, cihaz): denetim karakterleri ve yön değiştiriciler atılır (e-posta başlığına satır eklenemesin) */
+export const cleanLine = (v, max) => String(v ?? '').replace(/[\p{Cc}\p{Zl}\p{Zp}\u200e\u200f\u202a-\u202e\u2066-\u2069]+/gu, ' ').trim().slice(0, max).trim();
+
 /** IP adresinin takma adlı hâli (denetim kaydı için; KVKK md. 4 veri en aza indirme): IPv4 /24, IPv6 /48 */
 export function truncateIp(ip) {
   const s = String(ip || '').replace(/^::ffff:/, '');

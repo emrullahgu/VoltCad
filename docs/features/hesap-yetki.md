@@ -6,7 +6,8 @@
 `src/license/notice.js` (Hakkında verisi), `src/ext/license.js` (arayüz, komut kapısı, PRO rozeti); ana süreç
 `electron/ipc/license.cjs` (şifreli önbellek, cihaz kimliği, RFC 8252 loopback); sunucu `server/` (ayrı paket, bağımlılık yok,
 ayrıntı `server/README.md`); kökte `NOTICE`. Testler: `tests/license-client.test.js`, `tests/license-ipc.test.js`, `tests/license-ui.test.js`,
-`server/tests/*.test.js` (`cd server && node --test tests/*.test.js`).
+`tests/license-r5-sunucu.test.js`, `server/tests/*.test.js` (`cd server && node --test tests/*.test.js`). Yerel deneme ortamı tek
+komuttur: `cd server && npm run dev:all`.
 
 Plan: `docs/arastirma/2026-12-21-urunlesme-plani.md` §2.1–2.2, §6.2 madde 12, §8.1 Ü6.1/Ü6.2/Ü6.5/Ü6.7, §9 karar 1, 2, 12.
 
@@ -41,20 +42,27 @@ adres bu yolla ayarlanamaz. `PINNED_ENTITLEMENT_KEYS` boştur: üretim anahtar t
 Komut kapısı (`src/license/features.js`): yalnız ileri hesap komutları (ark parlaması, harmonik, yük akışı, motor kalkışı,
 arıza simülasyonu, OG koruma, TCC, topraklama ağı, pano ısıl, bara kuvveti, aydınlatma hesap yüzeyi / UGR / rapor, GES verim ve
 elektrik tasarımı, rapor kitabı) `elec.calc`; keşif maliyeti ve fiyat listesi `data.catalog`. Temel çizim, sembol, pano cetveli,
-gerilim düşümü ve kablo kesiti kilitlenmez. Kapı `editor.run`'ı sarar (inceleme modu ile aynı düzen); araç çubuğundaki eşleşen
+gerilim düşümü ve kablo kesiti kilitlenmez. Açma, kaydetme, dışa aktarma ve yazdırma hiçbir zaman kademe istemez (test:
+`tests/license-r5-sunucu.test.js`). Kapı `editor.run`'ı sarar (inceleme modu ile aynı düzen); araç çubuğundaki eşleşen
 `[data-cmd]` düğmelerine CSS ile "PRO" rozeti eklenir.
 
 ## Giriş (OAuth 2.1 + PKCE)
 - **Masaüstü (RFC 8252):** ana süreç 127.0.0.1 üzerinde rastgele portta geçici dinleyici açar (yalnız `GET /callback`), sistem
   tarayıcısında hesap sunucusunun `/oauth/authorize` sayfası açılır. Açılacak adresin kökeni, yolu, `redirect_uri` ve
   `code_challenge_method=S256` denetlenir; başka adres açılmaz. Parola uygulamaya hiç girilmez: parola isteyen
-  işlemler (hesap silme, MFA kapatma, yeni kurtarma kodları) sunucunun `/account/delete` ve `/account/mfa` sayfalarındadır.
+  işlemler (hesap silme, e-posta değiştirme, MFA kapatma, yeni kurtarma kodları) sunucunun `/account/delete`, `/account/email` ve
+  `/account/mfa` sayfalarındadır.
   Çıkış izni tarayıcı açılmadan sorulur; yetkilendirme kodu 5 dakika geçerlidir. Bekleme penceresi kapatılırsa (Esc) giriş iptal olur.
 - **Web:** aynı sekmede yönlendirme; PKCE doğrulayıcısı `sessionStorage`'da, dönüşte kod adres çubuğundan hemen silinir.
 - Tarayıcıda açık oturum varsa masaüstüne kod sessizce verilmez: kullanıcı "Bu hesapla devam et" ya da "Başka hesapla giriş"
   seçer (RFC 8252 §8.6). Loopback dinleyicisi yalnız beklenen `state` değerini kabul eder.
 - `state` (CSRF) ve RFC 9207 `iss` denetlenir. Kod tek kullanımlık; yenileme belirteci her kullanımda döner, eskisi yeniden
-  kullanılırsa sunucu bütün oturum ailesini kapatır.
+  kullanılırsa sunucu bütün oturum ailesini kapatır. Yanıt ağda kaybolduysa aynı belirteç 2 dakika içinde bir kez yinelenebilir;
+  böylece bağlantı kopması kullanıcıyı oturumdan atmaz.
+- E-posta adresi `HESAP` → "Verilerim (KVKK)" → "E-posta adresini değiştir" ile değişir: yeni adrese giden bağlantı ve hesap
+  parolası birlikte istenir, eski adres uyarılır, bütün oturumlar kapanır. Eski adresle yeni deneme açılamaz.
+- Parola değişince, iki adımlı doğrulama kapatılınca ve hesap silinince sahibine e-posta gider. Parola sıfırlama giriş kilidini
+  açar (iki adımlı doğrulama açıksa açmaz). Parola isteyen işlemlerdeki yanlış denemeler de kilide sayılır.
 
 ## Yetki belirteci
 JWS compact, `alg: EdDSA` (RFC 8037), `typ: vc-ent+jwt`, `kid`. Talepler: `iss`, `aud` (`voltcad-desktop` | `voltcad-web`),
@@ -129,13 +137,17 @@ bağımlılıkları test ile eşleştirilir.
 ## Diğer birimler için
 `src/ext-api.js` "Ü6: hesap-yetki" bloğu: `hasFeature(f)`, `requireFeature(f, {label})`, `proBadge(f)`, `licenseState()`,
 `onLicenseChange(fn)`, `registerFeatureCommand(f, names)`. Ödeme birimi (Ü6.3) sunucuda `server/src/billing-bridge.js`
-ile `applySubscription` ve `applyTeamSubscription` çağırır. Satın alma mantığı `src/license/purchase.js` içindedir; penceresi yoktur. Eğitim filigranı için `licenseState().watermark === 'edu'` okunur (PDF tarafı bağlanmadı).
+ile `applySubscription` ve `applyTeamSubscription` çağırır. Satın alma mantığı `src/license/purchase.js` içindedir; penceresi yoktur. `HESAP` penceresindeki "Aboneliği yönet" sunucunun
+`/account/subscription` sayfasını açar. Eğitim filigranı için `licenseState().watermark === 'edu'` okunur (PDF tarafı bağlanmadı).
 
 ## Sınırlar ve açık kararlar
-- Üretim dağıtımı, alan adı, KMS, gerçek anahtar ve e-posta sağlayıcısı yok (plan §8.3).
+- Üretim dağıtımı, alan adı, KMS, gerçek anahtar ve e-posta sağlayıcısı yok (plan §8.3). Yapılacaklar: `server/DAGITIM.md`.
+- Hız sınırı ve giriş kilidi sunucu belleğindedir, veri JSON dosyasındadır: her hizmetten tek süreç çalışır. Kilit, bir hesabın
+  e-postasını bilen birinin o hesabı 15 dakikalığına giriş yapamaz duruma getirmesine izin verir (sıfırlama ile açılır).
 - Web sürümünde hesap sunucusu kökeni CSP `connect-src` listesinde olmadığı için çıkış kapısı isteği reddeder; web görüntüleyici
   ürünü (Ü6.6) dar CSP'ye bu kökeni eklemeli.
 - Çıkış kapısı önizlemesi istek gövdesini gösterir: yenileme belirteci kullanıcının kendi ekranında görünür.
 - Komut → özellik listesinin kesin hâli ürün kararıdır.
 - Ed25519 plan gereği seçildi (mağaza güven zinciriyle aynı doğrulayıcı). Kuantum sonrası imzaya (ML-DSA) geçiş `kid` / `typ`
   ile yeni anahtar türü eklenerek yapılabilir; bugün uygulanmadı.
+- E-posta değişikliği ödeme kuruluşundaki müşteri kaydını değiştirmez; eski siparişler ve faturalar eski adresle kalır.
