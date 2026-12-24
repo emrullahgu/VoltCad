@@ -212,7 +212,22 @@ export function prepareDxfForDwg(text) {
   // --- 8b) İki doğrulu açı ölçüsü: LibreDWG'nin DXF okuyucusu 10 (2. kolun ucu) ile 16'yı (yay yeri) DWG'de yer değiştiriyor (ölçüldü;
   //         AutoCAD'in aynı çizimden yazdığı DWG ile karşılaştırıldı) → kol yanlış noktadan geçiyordu. Verilmeden önce takas edilir.
   //     TOLERANCE satır sonu: DXF'teki "^J" DWG'ye düz metin olarak geçiyordu ("^J10" görünürdü) → \U+000A gerçek satır sonu olur.
+  //     LWPOLYLINE köşe genişlikleri (40/41) yalnız 70'te DWG bayrağı 32 varsa, SOLID / TRACE kotu yalnız 38 ile alınıyor (ölçüldü):
+  //     yoksa oklar ince çizgiye, dolgular z = 0'a düşüyordu.
+  const elev = [];
   for (const r of dxfRecords(P)) {
+    if (r.section !== 'ENTITIES' && r.section !== 'BLOCKS') continue;
+    if (r.type === 'LWPOLYLINE') {
+      let f = -1, w = false;
+      for (let k = r.s + 1; k < r.e && P[k][0] < 1000; k++) { if (P[k][0] === 70) f = k; else if ((P[k][0] === 40 || P[k][0] === 41) && Number(P[k][1])) w = true; }
+      if (w && f >= 0) P[f] = [70, String((parseInt(P[f][1], 10) || 0) | 32)];
+      continue;
+    }
+    if (r.type === 'SOLID' || r.type === 'TRACE') {
+      let i = r.s + 1; while (i < r.e && P[i][0] !== 10) i++;
+      if (i < r.e && P[i + 2]?.[0] === 30 && Number(P[i + 2][1])) elev.push([i, P[i + 2][1]]);
+      continue;
+    }
     if (r.type === 'TOLERANCE') { for (let k = r.s + 1; k < r.e; k++) if (P[k][0] === 1 && P[k][1].includes('^J')) P[k] = [1, P[k][1].replace(/\^J/g, '\\U+000A')]; continue; }
     if (r.type !== 'DIMENSION' || (r.section !== 'ENTITIES' && r.section !== 'BLOCKS')) continue;
     let sub = '', a = -1, b = -1;
@@ -220,6 +235,7 @@ export function prepareDxfForDwg(text) {
     if (a < 0 || b < 0 || P[a + 1]?.[0] !== 20 || P[a + 2]?.[0] !== 30 || P[b + 1]?.[0] !== 26 || P[b + 2]?.[0] !== 36) continue;
     for (let q = 0; q < 3; q++) { const t = P[a + q][1]; P[a + q] = [P[a + q][0], P[b + q][1]]; P[b + q] = [P[b + q][0], t]; }
   }
+  if (elev.length) { const at = new Map(elev), out = []; for (let k = 0; k < P.length; k++) { if (at.has(k)) out.push([38, at.get(k)]); out.push(P[k]); } P = out; }
 
   // --- 9) MTEXT satır aralığı: DXF'te isteğe bağlı 73/44 yazılmazsa LibreDWG DWG'ye 0 / 0,0 yazıyordu (ölçüldü). DXF başvurusu
   //        (MTEXT): 73 = 1 "At least" / 2 "Exact"; 44 = satır aralığı çarpanı, geçerli aralık 0,25–4,00. Yazılan 1 / 1,0 proje

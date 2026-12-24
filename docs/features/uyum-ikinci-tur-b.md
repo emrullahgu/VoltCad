@@ -54,7 +54,7 @@
 
 ## Nesneler arası bağlar
 
-- İlişkili ölçü (DIMASSOC): bağlı geometri silinirse ya da ölçü tek başına taşınırsa ilişki kaldırılır. Ölçü kendi değeriyle kalır. Tam yazımda 3B çoklu çizginin köşesine bağlı ilişki de kaldırılır, çünkü köşeler yeni tutamaç alır (kaynak yamasında köşeler tutamacını korur, ilişki kalır); tam yazımda bu, dokunulmamış çizimde de olur ve kayıp raporunda ayrıca sayılmaz.
+- İlişkili ölçü (DIMASSOC): bağlı geometri silinirse ya da ölçü tek başına taşınırsa ilişki kaldırılır. Ölçü kendi değeriyle kalır. Çoklu çizginin köşeleri iki yazımda da tutamacını, uzantı sözlüğünü ve XDATA'sını korur; köşeye bağlı ilişki yaşar.
 - LEADER: bağlı yazısı silinen kılavuz yazısız olur. Kopyalanan kılavuz kopya yazıya bağlanmaz, bağsız yazılır.
 - Başka çizimden yapıştırılan nesnenin eski tutamaçları kullanılmaz; ölçü bloğu ve çoklu çizgi stili hedef çizimde yeniden kurulur. Uzantı sözlüğü taşınmaz.
 - Hedefte aynı adlı ama farklı tanımlı çoklu çizgi stili varsa yapıştırılan stil `AD_2` adını alır.

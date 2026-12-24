@@ -43,6 +43,10 @@ export const DWG_MSG_TEMPLATES = [
   N_('Kayıp tutamaç: {n} ({list})'),
   N_('{n} tutamaç çakışma nedeniyle yeniden numaralandı'),
   N_('R2000\'e yazılamayan varlıklar atlandı: {list}'),
+  N_('{n} nesne ya da katmanın gerçek rengi R2000\'de yok; en yakın renk indeksi yazıldı'), // r2000loss.js
+  N_('{n} nesnenin saydamlığı R2000\'de yok; yazılmadı'), // r2000loss.js
+  N_('{n} MTEXT\'in arka planı R2000\'de yok; yazılmadı'), // r2000loss.js
+  N_('{n} 3DFACE\'in gizli kenar bilgisi yazılamadı (bütün kenarlar görünür)'), // r2000loss.js
 ];
 
 /** Şablonu doldur (worker'da da güvenli: çeviri yok, yalnız yer tutucu doldurma) */

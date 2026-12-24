@@ -94,3 +94,20 @@ test('yama: yeni adlı blok yalnız ölçü okundan başvurulsa da tanımıyla y
   assert.deepEqual(audit(t, audit(src)), []);
   for (const [k, b] of d.blocks) if (/^OK_/.test(k)) assert.equal(n.blocks.get(k)?.entities.length, b.entities.length, k);
 });
+
+test('DWG R2000: çoklu çizginin köşe genişlikleri ve SOLID kotu korunur; R2000\'de olmayan özellikler raporda', async (t) => {
+  if (!env.hasFork) return t.skip('çatal WASM yok');
+  const d = new CadDocument(), P = (x, y, o) => ({ x, y, ...o }), z = 4;
+  const add = (e) => d.commit('x', [{ id: d.items.size + 1, before: null, after: { layer: '0', ...e } }]);
+  add({ type: 'LWPOLYLINE', flag: 1, vertices: [P(0, 0, { startWidth: 1, endWidth: 2 }), P(5, 0, { startWidth: 2, endWidth: 0 }), P(5, 5)] });
+  add({ type: 'LWPOLYLINE', flag: 0, constantWidth: 2, vertices: [P(0, 0), P(5, 0), P(5, 5)] });
+  add({ type: 'SOLID', corner1: { x: 0, y: 0, z }, corner2: { x: 1, y: 0, z }, corner3: { x: 0, y: 1, z }, corner4: { x: 1, y: 1, z } });
+  add({ type: 'LINE', _hex: '#123456', colorIndex: 256, startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 9, y: 0, z: 0 } });
+  const w = writeDwgFromDxf(writeDxf2004(d, DWG_DXF_OPTS), { lib: env.lib, fork: await env.newFork(), backend: 'wasm', dwgType: 0 });
+  const E = all(open(w.bytes, 'k.dwg')), L = E.filter((e) => e.type === 'LWPOLYLINE');
+  assert.deepEqual(L[0].vertices.map((v) => [v.startWidth, v.endWidth]), [[1, 2], [2, 0], [0, 0]]);
+  assert.equal(L[1].constantWidth, 2);
+  assert.equal(E.find((e) => e.type === 'SOLID').corner1.z, z);
+  assert.ok(w.notes.some((n) => /gerçek rengi/.test(n)), JSON.stringify(w.notes));
+  assert.ok(!w.notes.some((n) => /arka planı|gizli kenar/.test(n)));
+});

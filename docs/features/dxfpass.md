@@ -136,6 +136,12 @@ Ek ayrıntılar:
 - Özet 2 × 32 bit FNV-1a, 16 onaltılık hanedir.
 - Aynı içerik aynı özeti verir. Bu bir güvenlik özeti değildir; çakışma olasılığı düşük ama sıfır değildir.
 
+## Tam yeniden yazımda kalanlar ve kaybolanlar
+- **Korunur:** VISUALSTYLE, MATERIAL, TABLESTYLE, CELLSTYLEMAP, MLEADERSTYLE gibi stil sözlükleri, adlı görünüm (VIEW) ve UCS (`src/dxf/styledicts.js`); çoklu çizgi köşelerinin tutamacı, sözlüğü ve XDATA'sı; kullanılmayan blok ve çizgi tipleri.
+- **Kendi türünde taşınır:** AutoCAD'in çoklu kılavuzu (MULTILEADER), TOLERANCE, ağ ve LIGHT taşınınca ya da döndürülünce bloğa çevrilmez (`src/dxf/rawmove.js`).
+- **Kaybolur:** işlenmiş ACAD_TABLE nesnesi (bloğu kalır), dosyada sahibi yazılmayan nesneler, DWG kaynaklı çizimin stil sözlükleri, DIMASSOC ve başka uygulama XRECORD'ları. Hepsi `DOSYARAPORU`'nda tür tür sayılır. Yalnız görünüşü etkileyen stil kayıtları kayıt iletisinde anılmaz.
+- DWG'den açılan çoklu kılavuz DXF'e LEADER + yazı olarak yazılır (raporda "dönüştürülen").
+
 ## Sınırlar ve varsayımlar
 - Yalnız DXF 2004 (AC1018) yazımı kapsanır. DWG yazılmaz.
 - DWG girişinde yalnız libredwg-web'in verdiği XDATA ve 3DSOLID SAT (ACIS sürüm 1) korunur. Uzantı sözlükleri DWG'den okunamaz. SAB (R2013+), çok yüzlü ağ ve TOLERANCE okunur (Ü2.10b). Proxy varlıklar okunur: [proxy-grafik.md](proxy-grafik.md).

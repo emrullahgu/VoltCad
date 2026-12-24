@@ -47,7 +47,7 @@ Aşağıdaki durumlarda eski yol kullanılır: çizim şablondan baştan yazıl�
 - Kaynak yok. Örnek: yeni çizim, `.vcad` ya da DWG'den açılan çizim.
 - Kaynak 96 M karakterden büyük, ikili DXF ya da R12.
 - `DXFPATCH = 0` ya da `DXFPASS = 0`.
-- Paftalar eklendi, silindi ya da yeniden adlandırıldı.
+- Pafta değişikliği kaynağa güvenle işlenemedi. Olağan pafta ekleme, silme ve yeniden adlandırma yamayla yazılır (`src/dxf/patchlayouts.js`).
 - Yama sırasında hata oldu.
 
 Bu durumda, kaynak yoksa ileti verilmez. Diğer durumlarda kullanıcıya nedeni bildirilir.
@@ -68,6 +68,7 @@ Bazı değişiklikler yazılamaz. O zaman nesnenin kaynaktaki özgün hali korun
 - LibreDWG'nin yanlış okuduğu bir alan, nesne değişince yanlış değerle yazılır. Örnek: bazı AC1032 dosyalarında katman adı. Değişmeyen nesneler bundan etkilenmez.
 - Değişen ölçünün eski `*D` bloğu kaynakta kalır. Bu blok sahipsiz ve zararsızdır; AutoCAD'de PURGE ya da AUDIT ile temizlenir.
 - Nesne model ile paftalar ya da paftalar arasında taşınırsa kayıt eski bölümde kalabilir.
+- Katman yeniden adlandırılınca ağ köşeleri, LAYER tablosunda tanımı olmayan katmanlar ve yüklenmeyen kayıtlar da yeni adı izler. Yeniden adlandırılan bloğun **içindeki** nesneler yeni tutamaç alır.
 - Yama yalnız DXF içindir. DWG yerinde düzenleme ayrı bir iştir (Ü2.6).
 
 ## Sistem değişkeni

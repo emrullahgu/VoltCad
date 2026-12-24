@@ -123,6 +123,8 @@ yazılır (Türkçe karakterler kod sayfasından bağımsız korunur).
 | LWPOLYLINE | LWPOLYLINE (77) | DXF 70 bit 1 (kapalı) → DWG bayrak 512; bombe ve genişlikler |
 | POLYLINE + VERTEX + SEQEND | POLYLINE_2D/3D/PFACE/MESH + VERTEX_2D/3D/PFACE/PFACE_FACE/MESH + SEQEND | VSOLID çokyüzlü ağı (70=64) dahil |
 | INSERT (+ATTRIB+SEQEND), MINSERT | INSERT / MINSERT (+ATTRIB+SEQEND) | ölçek veri bayrağı (BB) |
+| Köşe genişlikli LWPOLYLINE, kotlu SOLID / TRACE | aynı | LibreDWG için 70'e bayrak 32, kot için 38 eklenir (`forkprep.js`) |
+| İki doğrulu açı ölçüsü | DIMENSION | LibreDWG 10 ile 16'yı takas ettiği için önce yer değiştirilir |
 | TEXT, ATTDEF, ATTRIB, MTEXT | aynı | veri bayrakları (RC) varsayılan alanları atlar |
 | HATCH | HATCH (78) | çokgen ve kenar (doğru/yay/elips/eğri) sınırları, desen çizgileri |
 | LEADER | LEADER | ölçü stili tutamacıyla |
@@ -151,6 +153,7 @@ Her kayıtta: yazılan DWG, LibreDWG `dwg_read_file` ile yeniden okunur (hata ko
   adları yanlışlıkla "eksik" raporlanmaz.
 - **Tutamaçlar**: kaynak DXF'teki her varlık tutamacı yeniden okunan dosyada aynı türle bulunmalı.
 - LibreDWG hata kodu ≥ 128 (kritik) ya da nesne sayısı 0 ise denetim **ölümcül** sayılır.
+- R2000'de olmayan özellikler (gerçek renk, saydamlık, MTEXT arka planı) ve yazılamayan 3DFACE gizli kenarı sayılarak not edilir (`src/dwg/r2000loss.js`). Not edilmeyen kayıp: taramanın sınıra bağı.
 - R2000'e yazılamayan varlıklar (ör. MLINE, 3DSOLID ACIS) "yazılmadı" satırı ve uyarı olarak listelenir.
 
 Fikstür sınaması (`tests/dwgwrite.test.js`, her iki yazıcıyla): çizgi, yay, daire, LWPOLYLINE + 3B polyline, blok + ATTDEF/ATTRIB,
