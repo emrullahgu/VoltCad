@@ -123,7 +123,7 @@ test('izleme: kopuk ağ "silindi" sayılmaz, bir kez bildirilir; geri gelince de
 
 // ---------- ana süreç ----------
 function loadMain(tmp, { argv, state, answer = 0 } = {}) {
-  const H = {}, on = {}, app = {}, wins = [], box = [], errs = [];
+  const H = {}, on = {}, app = {}, wins = [], box = [];
   fs.mkdirSync(path.join(tmp, 'ud'), { recursive: true });
   if (state) fs.writeFileSync(path.join(tmp, 'ud', W.FILE), JSON.stringify(state));
   const disp = [D1, D2];
@@ -139,7 +139,7 @@ function loadMain(tmp, { argv, state, answer = 0 } = {}) {
     screen: { getPrimaryDisplay: () => D1, getAllDisplays: () => disp, getDisplayMatching: () => D2 },
     protocol: { registerSchemesAsPrivileged() {}, handle() {} }, BrowserWindow: Win, shell: {}, net: {}, session: { defaultSession: { webRequest: { onBeforeRequest() {} } } },
     ipcMain: { handle: appIpc(H, () => wins.at(-1)?.webContents), on: appIpc(on, () => wins.at(-1)?.webContents) },
-    dialog: { showErrorBox: (a, b) => errs.push(b), showMessageBox: async (_w, o) => { box.push(o); return { response: answer }; } },
+    dialog: { showMessageBox: async (_w, o) => { box.push(o); return { response: answer }; } },
     Menu: { setApplicationMenu() {}, buildFromTemplate: (t) => t },
   };
   const load = Module._load, old = process.argv;
@@ -149,7 +149,7 @@ function loadMain(tmp, { argv, state, answer = 0 } = {}) {
   try { require('../electron/main.cjs'); } finally { Module._load = load; }
   // başlatma süresince require('electron') pencere açılırken de çağrılır
   const start = async () => { Module._load = function (r, ...a) { return r === 'electron' ? fake : load.call(this, r, ...a); }; try { await until(() => wins.length); } finally { Module._load = load; process.argv = old; } return wins[0]; };
-  return { H, on, app, wins, box, errs, fake, start };
+  return { H, on, app, wins, box, fake, start };
 }
 const opened = (w) => w.sent.filter(([c]) => c === 'open-file').map(([, p]) => p.path);
 
@@ -160,9 +160,9 @@ test('ana süreç: komut satırındaki bütün dosyalar ve hazır olmadan gelen 
   for (const n of [names[2], names[3], names[0]]) M.app['second-instance']({}, ['x.exe', f(n)], tmp); // Gezgin'de çoklu seçim: her dosya ayrı süreç
   assert.deepEqual(opened(w), []);
   M.on['renderer-ready']({});
-  await until(() => opened(w).length === 4 && M.errs.length);
+  await until(() => opened(w).length === 4 && M.box.length);
   assert.deepEqual(opened(w), names.map(f));
-  assert.equal(M.errs.length, 1); assert.match(M.errs[0], /yok ğ\.dwg: Dosya bulunamadı/);
+  assert.equal(M.box.length, 1); assert.match(M.box[0].detail, /yok ğ\.dwg: Dosya bulunamadı/);
   assert.deepEqual(M.fake.app.recent, names.map(f), 'atlama listesi');
   if (process.platform === 'win32') assert.equal(M.fake.app.aumid, 'tr.voltcad.viewer');
 });

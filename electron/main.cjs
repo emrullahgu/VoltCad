@@ -201,7 +201,8 @@ async function pumpOpen() {
       win.webContents.send('open-file', f);
     }
   } finally { pumping = false; }
-  if (bad.length) { try { dialog.showErrorBox(t('Dosya açılamadı'), bad.slice(0, 10).join('\n\n')); } catch (e) { console.warn('Dosya açılamadı:', bad, e && e.message); } }
+  // showErrorBox ana süreci kilitlerdi (izleme, kilit kalp atışı, sıradaki dosyalar durur)
+  if (bad.length) Promise.resolve().then(() => dialog.showMessageBox(win, { type: 'error', buttons: [t('Tamam')], noLink: true, title: 'VoltCad 2026', message: t('Dosya açılamadı'), detail: bad.slice(0, 10).join('\n\n') })).catch((e) => console.warn('Dosya açılamadı:', bad, e && e.message));
 }
 /** Windows atlama listesi / macOS "Son Açılanlar". Geliştirme kipinde kullanıcının listesine yazılmaz. */
 function recentDoc(p) { if (app.isPackaged && savesafe.isDrawing(p)) { try { app.addRecentDocument(path.resolve(p)); } catch { /* desteklenmiyor */ } } }
