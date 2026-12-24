@@ -136,12 +136,16 @@ bütün sayfalar için tektir ve saklanmaz (dosya yeniden açılınca 1:1). Yata
 
 Telefon, tablet ve 2 GB veya daha az bellek bildiren cihazlarda bir açılışta en çok 32 sayfa ve 150 bin nesne,
 diğerlerinde 128 sayfa ve 300 bin nesne işlenir. Sınır aşılırsa açık çizim korunur;
-tek sayfalı PDF eksik çizilmez, resim olarak açılır. PDF'teki beyaz çizgi, dolgu ve yazı kâğıt (zemin) renginde çizilir.
+tek sayfalı PDF ya da çok sayfalı dosyadan seçilen tek sayfa eksik çizilmez, resim olarak açılır. PDF'teki beyaz çizgi, dolgu ve yazı kâğıt (zemin) renginde çizilir.
 
 Vektörü olmayan ya da resimleri sayfanın yarısından çoğunu kaplayan sayfa pdf.js ile çizilip kâğıt ölçüsünde (mm) `IMAGE`
 olarak `PDF_RESIM` katmanına konur (`src/viewer/pdfraster.js`; en çok 300 dpi). Piksel bütçesi telefonda sayfa başına 8, toplam
 24 milyon; masaüstünde 24 / 96 milyondur. Bütçeye sığmayan sayfalar gösterilmez ve sayısı bildirilir. JBIG2 ve JPEG 2000 çözücüleri
 `pdfwasm/` klasöründen yalnız gerekince iner (lisansları yanındadır).
+
+Gömülü olmayan Çince, Japonca ve Korece yazılar için Adobe karakter tabloları `pdfcmaps/` klasöründedir (BSD, 168 küçük dosya). Yalnız
+gereken tablo iner; çevrimdışı plana girmez, bir kez kullanılınca önbellekte kalır. pdf.js'in eski tarayıcı (`legacy`) derlemesi kullanılır:
+çağdaş derleme iOS 17 / 18 gibi bir iki yıllık tarayıcılarda hiçbir PDF açamaz.
 
 ### Lisans yükümlülüğü (GPL-3)
 
@@ -211,7 +215,7 @@ analitik aracına aktarmayın.
 - Görüntüleyicide yalnız DWG, DXF ve PDF açılır; `.vcad`, resim, CSV, LISP ve betik dosyaları reddedilir (dosya
   seçicide "Tüm dosyalar" seçilse ya da dosya paylaşılsa da). Yüklenen uygulamanın (PWA) dosya
   ilişkilendirmesi ve işletim sistemi paylaşım hedefi de bu üç türdür.
-- Taranmış PDF'te nesne yakalama, katman ve nesne bilgisi yoktur; ölçüm, *Ölçek* girilmedikçe kâğıt mm'sidir. Vektörel sayfadaki küçük resimler (logo) gösterilmez.
+- Taranmış PDF'te nesne yakalama, katman ve nesne bilgisi yoktur; ölçüm, *Ölçek* girilmedikçe kâğıt mm'sidir. Vektörel sayfadaki küçük resimler (logo) gösterilmez; açılış iletisinde söylenir.
 - Telefon düzeni, jestler ve çevrimdışı açılış statik denetim ve Node testleriyle sınandı; gerçek cihazda doğrulanmalıdır.
 - PNG, SVG ve PDF indirme kapalıdır. Tarayıcının yazdırma seçenekleri cihaza bağlıdır.
 

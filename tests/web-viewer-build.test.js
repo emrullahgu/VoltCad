@@ -64,6 +64,9 @@ test('görüntüleyici gerçekten derlenir: giriş, CSP, dışlananlar, kod üre
   assert.ok(plan.okGzip && plan.coreBytes < 6_000_000 && plan.core.length < 90, `${plan.coreBytes} bayt, ${plan.core.length} dosya`);
   for (const f of ['jbig2.wasm', 'openjpeg.wasm', 'qcms_bg.wasm']) assert.ok(plan.groups.pdf.files.includes('pdfwasm/' + f), f);
   assert.match(rd('pdfwasm/LICENSE.txt'), /LICENSE_JBIG2[\s\S]*LICENSE_OPENJPEG[\s\S]*LICENSE_QCMS/);
+  // pdf.js eski tarayıcı derlemesinden (core-js tamamlayıcıları içinde); Asya karakter tabloları çıktıda, önbellek planında değil
+  for (const f of plan.groups.pdf.files.filter((x) => /\/pdf[.-]/.test(x))) assert.match(rd(f), /zloirock|core-js/, f);
+  assert.ok(files.includes('pdfcmaps/GBK-EUC-H.bcmap') && files.includes('pdfcmaps/LICENSE.txt') && !rd('pwa-plan.json').includes('bcmap'));
   // süzülmüş katalog: görüntüleyicinin kendi metni ve tam menü metni çevrili kalır
   const en = rd(plan.groups['locale:en'].files[0]);
   for (const s of ['Free viewer', 'Layer']) assert.ok(en.includes(s), s);

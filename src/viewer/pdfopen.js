@@ -13,7 +13,9 @@ import { setPdfScale } from './pdfscale.js';
 import { t, tn } from '../i18n.js';
 
 /** JPEG 2000 / JBIG2 taramaları çözen pdf.js WASM dosyaları: derleme kendi kökenimize koyar (vite.config.viewer.js pdfWasm). */
-const wasmUrl = () => (typeof document === 'undefined' ? {} : { wasmUrl: new URL('./pdfwasm/', document.baseURI).href });
+const at = (dir) => new URL(dir, document.baseURI).href;
+/** cMapUrl: gömülü olmayan Çince / Japonca / Korece yazıların karakter tabloları (GBK-EUC-H…); yoksa o yazılar sessizce eksik kalır. */
+const wasmUrl = () => (typeof document === 'undefined' ? {} : { wasmUrl: at('./pdfwasm/'), cMapUrl: at('./pdfcmaps/'), cMapPacked: true });
 const ENGINE = { loadPdfjs, openPdf: (data, lib, extra) => openPdf(data, lib, { ...wasmUrl(), stopAtErrors: true, ...extra }, { transfer: true, onPassword: extra?.onPassword }), closePdf, inspectPdf, importPdfDoc, rasterPages };
 const HEADER = Object.freeze({ INSUNITS: 4 });
 
@@ -109,10 +111,11 @@ export function createPdfOpener({ hostFn = getHost, engine = ENGINE, ask = askPa
         r = await engine.importPdfDoc(pdf, o, lib);
         damaged = true;
       }
-      if (r.stats?.truncated && info.pages === 1 && engine.rasterPages) {
-        // Tek sayfa sınırı aşıyor: daha az sayfa seçilemez. Eksik çizim yerine sayfanın tamamı resim olarak açılır.
+      if (r.stats?.truncated && (info.pages === 1 || r.pageList?.length === 1) && engine.rasterPages) {
+        // Tek sayfa (ya da çok sayfalı dosyadan seçilen tek sayfa) sınırı aşıyor: daha az sayfa seçilemez. Eksik çizim yerine sayfanın tamamı resim olarak açılır.
         dense = true;
-        r = { page: 1, pages: 1, pageList: [1], entities: [], layers: [] };
+        const page = r.pageList?.[0] ?? 1;
+        r = { page, pages: info.pages, pageList: [page], entities: [], layers: [] };
       }
       if (r.stats?.truncated) {
         H.toast?.(t('PDF nesne sınırı aşıldı. Daha az sayfa seçin.'), true);
@@ -150,6 +153,7 @@ export function createPdfOpener({ hostFn = getHost, engine = ENGINE, ask = askPa
       else if (ras?.blank) H.toast?.(t('PDF sayfası boş ya da içindeki resim çözülemedi'), true);
       else if (dense) H.toast?.(t('{name} açıldı — nesne sayısı sınırı aştığı için resim olarak gösteriliyor (nesne yakalama ve katman yok)', { name }), true);
       else if (scan) H.toast?.(t('{name} açıldı — sayfa {page}, taranmış PDF resim olarak gösteriliyor (nesne yakalama ve katman yok)', { name, page }));
+      else if (ras?.hidden) H.toast?.(tn('{name} açıldı — sayfa {page}, {n} nesne. Sayfadaki resimler gösterilmiyor.', r.entities.length, { name, page }));
       else H.toast?.(tn('{name} açıldı — sayfa {page}, {n} nesne', r.entities.length, { name, page }));
       return true;
     } catch (err) {

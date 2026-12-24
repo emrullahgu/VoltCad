@@ -65,17 +65,18 @@ function blank(cx, w, h) {
  * @param {number[]} pages sayfa numaraları (importPdfDoc pageList: yerleşim sırası)
  * @param {object} lib pdf.js modülü
  * @param {{all?: boolean, budget?: object, canvas?: () => HTMLCanvasElement}} o all: resim oranına bakmadan bütün sayfalar
- * @returns {Promise<{entities: object[], dropped: number, blank: number}>}
+ * @returns {Promise<{entities: object[], dropped: number, blank: number, hidden: number}>} hidden: küçük resmi gösterilmeyen vektörel sayfa
  */
 export async function rasterPages(pdf, pages, lib, { all = false, budget = rasterBudget(), canvas = () => document.createElement('canvas') } = {}) {
   const want = [];
-  let x = 0;
+  let x = 0, hidden = 0;
   for (const no of pages) {
     const page = await pdf.getPage(no), vp = page.getViewport({ scale: 1 }), T = vp.transform;
     const det = Math.abs(T[0] * T[3] - T[1] * T[2]) || 1;
     if (!(vp.width > 0 && vp.height > 0 && Number.isFinite(vp.width * vp.height))) throw new Error('PDF');
-    if (all || imageCoverage(await page.getOperatorList(), lib.OPS, (vp.width * vp.height) / det) >= 0.5) want.push({ no, page, x, w: vp.width, h: vp.height });
-    else page.cleanup?.();
+    const cover = all ? 1 : imageCoverage(await page.getOperatorList(), lib.OPS, (vp.width * vp.height) / det);
+    if (cover >= 0.5) want.push({ no, page, x, w: vp.width, h: vp.height });
+    else { if (cover > 0.01) hidden++; page.cleanup?.(); }
     x += vp.width * PT_MM + GAP_MM;
   }
   const plan = rasterPlan(want, budget), entities = [];
@@ -99,5 +100,5 @@ export async function rasterPages(pdf, pages, lib, { all = false, budget = raste
       });
     } finally { c.width = c.height = 0; page.cleanup?.(); }
   }
-  return { entities, dropped: plan.dropped, blank: empty };
+  return { entities, dropped: plan.dropped, blank: empty, hidden };
 }
