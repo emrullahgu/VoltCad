@@ -10,6 +10,7 @@ import { t } from '../i18n.js';
 import { SYSVARS } from '../sysvars.js';
 import { activeSpec, fmtNum } from '../prompt.js';
 import { spaceSubmits } from '../cmdkeys.js';
+import { uiHasKeys } from '../ui/focus.js';
 import { DynFields, dynFlags, fieldKind, isPolarKind } from '../cmdline/dyn.js';
 
 const PREF_KEY = 'voltcad.dyn';
@@ -116,7 +117,7 @@ function onWinKey(e, ed) {
   if (document.getElementById('dlg')?.open || typingEl(document.activeElement)) return; // komut satırı: onCmdKey
   if (st.menu && menuKey(e, ed)) return;
   if (e.key === 'Escape') { reset(ed); return; }
-  if (!ed.dyn || !ed.tool || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (!ed.dyn || !ed.tool || e.ctrlKey || e.altKey || e.metaKey || uiHasKeys()) return;
   sync(ed);
   if (e.key === 'Tab' && st.fields?.n > 1 && (ed.snapCands?.length || 0) < 2) {
     e.preventDefault(); e.stopPropagation();

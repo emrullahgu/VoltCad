@@ -1,11 +1,13 @@
 // Klavye ve ekran okuyucu ortak işleri: son girişin klavye mi fare mi olduğu, ok tuşlu düğme grupları, F6 ile bölge
 // değiştirme, üst çubuktaki açılır menüler ve #dlg pencereleri. Ayrıntı: docs/features/menuler.md "Klavye".
+import { t } from '../i18n.js';
+
 const HAS_DOM = typeof document !== 'undefined' && typeof window !== 'undefined';
 
 // ---------------------------------------------------------------- giriş türü
-let keyLast = false, keyFocus = false, away = null;
+let keyLast = false, keyFocus = false, away = null, lastKey = '';
 if (HAS_DOM && window.addEventListener && document.addEventListener) {
-  window.addEventListener('keydown', () => { keyLast = true; }, true);
+  window.addEventListener('keydown', (e) => { keyLast = true; lastKey = e?.key || ''; }, true);
   document.addEventListener('pointerdown', () => { keyLast = false; keyFocus = false; }, true);
   document.addEventListener('focusin', (e) => { keyFocus = away?.el === e.target ? away.was : keyLast; away = null; }, true);
   window.addEventListener('blur', () => { away = { el: document.activeElement, was: keyFocus }; }); // Alt+Tab dönüşünde aynı öğe eski türünü korur
@@ -20,6 +22,10 @@ const plainKey = (e) => noCtrl(e) && !e.altKey;
  * Boşluk ve Enter komutundur (son komutu yineler).
  */
 export const ownsActivation = (a) => keyFocus && !!a?.matches?.(CONTROL);
+/** Son basılan tuş. Bu modül öteki dinleyicilerden önce yüklenir: olayı durduran kısayollar da görülür */
+export const lastKeyDown = () => lastKey;
+/** Gezinme tuşları (Tab, oklar) arayüzün mü: menü açık ya da klavyeyle gelinen bir düğme odakta (dinamik giriş, yakalama adayları) */
+export const uiHasKeys = () => HAS_DOM && (!!document.querySelector?.('.vc-cm') || ownsActivation(document.activeElement));
 /** Menü klavyeyle bir düğmeden mi açılıyor (odak menüye geçmeli) */
 export const keyboardOpener = () => (HAS_DOM && keyLast && document.activeElement?.matches?.(CONTROL) ? document.activeElement : null);
 
@@ -95,7 +101,7 @@ export function regions(canvas) {
   for (const s of document.querySelectorAll('.dock-strip')) add(s);
   add(q('.dock-rail'));
   if (q('#panel')?.classList.contains('open')) add(q('#panel'));
-  add(q('#cmdForm'), q('#cmdInput'));
+  if (!q('#cmdForm')?.closest('.dock-stack')) add(q('#cmdForm'), q('#cmdInput')); // palet olarak yerleşikse yukarıda sayıldı
   add(q('.bottom .status'));
   return out;
 }
@@ -203,7 +209,8 @@ export function installPaletteEscape({ busy, leave }) {
 // ---------------------------------------------------------------- pencereler (#dlg)
 /**
  * Pencere adını ekran okuyucuya başlığından verir; kutuda Enter birincil düğmeye basar. Gönder düğmesi olmayan tek kutulu
- * formda tarayıcı Enter'da pencereyi yanıtsız kapatıyordu: yazılan değer kayboluyordu.
+ * formda tarayıcı Enter'da pencereyi yanıtsız kapatıyordu: yazılan değer kayboluyordu. Birincil düğmesi yalnız "Kapat" olan
+ * pencerede (hesap, rapor) ve tabloda Enter değeri uygular, pencere açık kalır.
  */
 export function installDialogKeys(dlg) {
   const name = () => {
@@ -213,15 +220,26 @@ export function installDialogKeys(dlg) {
     dlg.setAttribute('aria-labelledby', x.id);
   };
   if (typeof MutationObserver !== 'undefined') new MutationObserver(name).observe(dlg, { childList: true, subtree: true });
+  /** Yazılanı uygular ('change'); içerik yeniden çizildiyse odak aynı sıradaki kutuya döner */
+  const commit = (f) => {
+    const list = () => [...dlg.querySelectorAll('input, select, textarea')], i = list().indexOf(f);
+    f.blur?.();
+    if (dlg.open) (f.isConnected ? f : list()[i])?.focus?.();
+  };
   dlg.addEventListener('keydown', (e) => {
     const f = e.target;
     if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || !plainKey(e) || e.shiftKey || f.tagName !== 'INPUT' || f.closest('.dcl') || !dlg.open) return; // kutunun kendi Enter'ı pencereyi yanıtladıysa ikinci kez basılmaz
     if (!dlg.querySelector('.actions .btn.primary')) return;
+    const type = f.getAttribute('type');
+    if (['file', 'button', 'submit', 'reset', 'color', 'image'].includes(type)) return; // Enter bu öğelerin kendi işini yapar
     e.preventDefault();
-    // tabloda satır doldururken ve arama kutusunda Enter pencereyi kapatmaz
-    if (['search', 'file', 'button', 'submit', 'reset'].includes(f.getAttribute('type')) || f.getAttribute('aria-expanded') === 'true' || f.closest('table') || f.closest('[role="grid"]')) return;
+    if (f.getAttribute('aria-expanded') === 'true') return;
+    // pencerenin düğme satırı sonuncudur; içerideki bölümlerin birincil düğmelerine basılmaz
+    const main = () => [...([...dlg.querySelectorAll('.actions')].at(-1)?.querySelectorAll('.btn.primary') || [])].at(-1), first = main();
+    // tabloda satır doldururken, arama kutusunda ve yalnız "Kapat" olan pencerede Enter pencereyi kapatmaz
+    if (!first || first.textContent.trim() === t('Kapat') || type === 'search' || f.closest('table') || f.closest('[role="grid"]')) { commit(f); return; }
     f.blur?.(); // 'change' işleyicileri düğmeden önce çalışsın
-    const all = [...dlg.querySelectorAll('.actions .btn.primary')], b = all.at(-1);
+    const b = main();
     if (b && !b.disabled) b.click(); else f.focus?.();
   });
 }

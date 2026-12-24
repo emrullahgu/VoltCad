@@ -8,6 +8,7 @@ import { linePath } from '../editor.js';
 import * as S from '../snaps.js';
 import { isSnapMenuClick } from '../platform.js';
 import { t } from '../i18n.js';
+import { uiHasKeys } from '../ui/focus.js';
 import { SYSVARS } from '../sysvars.js';
 import { parseColor } from '../options/sysvars.js'; // Ü5.5
 import { POLAR_INCS, POLARMODE_BITS, parseAddAng, formatAddAng, MAX_ADDANG } from '../tracking.js'; // Ü1.8
@@ -122,7 +123,7 @@ function init() {
   // Ü1.7: Tab — imleç altındaki yakalama adayları arasında dolaşır (Shift+Tab geri); aday yoksa Tab olağan işini yapar
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey || document.getElementById('dlg')?.open) return;
-    if (!ed.tool || !ed.cursorScreen || (ed.snapCands?.length || 0) < 2) return;
+    if (uiHasKeys() || !ed.tool || !ed.cursorScreen || (ed.snapCands?.length || 0) < 2) return;
     const a = document.activeElement;
     const typingEl = a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable);
     if (typingEl && !(a.id === 'cmdInput' && !a.value)) return;

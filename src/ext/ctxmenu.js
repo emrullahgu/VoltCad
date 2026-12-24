@@ -123,6 +123,8 @@ function leaveMenu(toBar) {
   closeMenus();
   if (b?.isConnected && (toBar || !b.closest('.vc-chrome'))) b.focus(); else if (b || toBar) getHost()?.editor?.canvas?.focus?.();
 }
+/** İşletim sistemi dilinden bağımsız büyük harf; aksanlar sayılmaz (i, ı → I; ş → S) */
+const foldKey = (s) => s.toUpperCase().normalize('NFD').replace(/\p{M}/gu, '');
 const unmark = (m) => m?.el.querySelectorAll('button.open').forEach((b) => { b.classList.remove('open'); b.setAttribute('aria-expanded', 'false'); });
 function closeFrom(level) { const n = stack.length; while (stack.length > level) stack.pop().el.remove(); unmark(stack.at(-1)); if (tips && n !== stack.length) retip(); }
 function openSub(level, b) {
@@ -176,7 +178,7 @@ function onKey(e) {
       if (e.altKey) return;
       if (i < 0) { closeMenus(); return; } // yazmaya başlamak odaksız menüyü kapatır
       stop(); // odak menüdeyse harf, o harfle başlayan sonraki öğeye gider
-      { const k = e.key.toLocaleUpperCase(), n = btns.length; for (let d = 1; d <= n; d++) { const b = btns[(i + d) % n]; if (String(b._item.label).trim().toLocaleUpperCase().startsWith(k)) { b.focus(); return; } } }
+      { const k = foldKey(e.key), n = btns.length; for (let d = 1; d <= n; d++) { const b = btns[(i + d) % n]; if (foldKey(String(b._item.label).trim()).startsWith(k)) { b.focus(); return; } } }
   }
 }
 

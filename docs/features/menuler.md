@@ -15,14 +15,14 @@ Kod: `src/ext/menus.js` (komutlar, değişkenler, bağlantı), `src/ui/menu/` (t
 
 ## Klavye
 
-- **Tuş ipuçları**: Windows ve Linux masaüstünde Alt'a basıp bırakın ya da Alt+harf basın. Tarayıcıda Alt tarayıcının menüsünündür; orada ve macOS'ta Alt+M (⌥M), klavye düğmesi ya da `KEYTIPS` kullanılır. Harfler görünen etiketten üretilir; 26'dan çok düğme varsa bir kısmı iki harflidir. Sekme harfi düğmelerin, menü harfi menü öğelerinin harflerini açar. Esc bir adım geri gider, ikinci Alt odağı eski yerine verir. Bağlamsal sekmede kutu ve listeler de harf alır; harften sonra değer yazılır. Alt, açık menüyü kapatır. Kullanıcının Alt'lı kısayolu önceliklidir. Çok satırlı yazı kutusunda Alt çalışmaz.
-- **Menüler**: ok tuşları, Home / End, harf (o harfle başlayan sonraki öğe), Tab kapatır. Klavyeyle açılan menüde Esc odağı açan düğmeye verir.
+- **Tuş ipuçları**: Windows ve Linux masaüstünde Alt'a basıp bırakın ya da Alt+harf basın. Tarayıcıda Alt tarayıcının menüsünündür; orada ve macOS'ta Alt+M (⌥M), klavye düğmesi ya da `KEYTIPS` kullanılır. Harfler görünen etiketten üretilir; 26'dan çok düğme varsa bir kısmı iki harflidir. Sekme harfi düğmelerin, menü harfi menü öğelerinin harflerini açar. Esc bir adım geri gider, ikinci Alt odağı eski yerine verir. Bağlamsal sekmede kutu ve listeler de harf alır; harften sonra değer yazılır. Alt, açık menüyü kapatır. Kullanıcının Alt'lı kısayolu önceliklidir. Çok satırlı yazı kutusunda Alt çalışmaz. Palet olarak yerleşik komut satırında da çalışır; öteki paletlerde Alt+harf paletindir, Alt'a basıp bırakmak ipuçlarını açar.
+- **Menüler**: ok tuşları, Home / End, harf (o harfle başlayan sonraki öğe; aksan sayılmaz), Tab kapatır. Klavyeyle açılan menüde Esc odağı açan düğmeye verir.
 - **Şerit ve sol araç çubuğu**: tek Tab durağıdır; içinde ok tuşlarıyla yöne göre gezilir. Yukarı ok şerit sekmesine döner. Bağlamsal alanlar ayrı Tab duraklarıdır.
 - **Durum çubuğu, palet rayı ve gizlenen palet şeritleri**: her biri tek Tab durağıdır; ok tuşlarıyla gezilir. Durum düğmesinin menüsü Menü tuşu ya da Shift+F10 ile açılır.
 - **Paletler**: Esc odağı çizime verir ve kayarak açılan paleti kapatır. Yarım yazılmış alanda Esc yazılanı uygulamaz. Klavyeyle kapatılan son paletten odak çizime geçer.
 - **F6 / Shift+F6** (masaüstü): üst çubuk, menü ve şerit, araç çubuğu, çizim, paletler, ray, komut satırı ve durum çubuğu arasında geçer. Tarayıcıda F6 tarayıcınındır.
-- **Enter / Boşluk**: Tab ya da oklarla gelinen düğmeye basar. Fareyle tıklanan düğmede son komutu yineler.
-- **Pencereler**: metin kutusunda Enter birincil düğmeye (Tamam) basar; tabloda ve arama kutusunda pencereyi kapatmaz. LISP / DCL pencereleri kendi kuralını kullanır. Şeritten açılan pencere kapanınca odak çizime döner.
+- **Enter / Boşluk**: Tab ya da oklarla gelinen düğmeye basar. Fareyle tıklanan düğmede son komutu yineler. Komut sürerken de menüde ve klavyeyle gelinen düğmede Tab ile oklar arayüzündür, dinamik giriş ve yakalama adayları araya girmez.
+- **Pencereler**: metin kutusunda Enter birincil düğmeye (Tamam) basar. Tabloda, arama kutusunda ve yalnız Kapat düğmesi olan hesap / rapor pencerelerinde yazılanı uygular, pencere açık kalır. LISP / DCL pencereleri kendi kuralını kullanır. Şeritten açılan pencere kapanınca odak çizime döner.
 - **Ekran okuyucu**: iletiler ve komut istemi okunur; durum çubuğu ile araç düğmelerinin açık / kapalı olduğu bildirilir.
 
 ## Dar pencere ve yüksek ölçekleme

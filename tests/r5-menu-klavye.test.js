@@ -269,3 +269,48 @@ test('çalışma alanı şeridi saklar: durum, sekme, gizli sekme ve paneller; e
   assert.equal(r.ribbon.active, 'elec'); assert.equal(r.ribbon.state, 'panels'); assert.equal(r.ribbon.root.querySelector('[data-tab="insert"]'), null);
   assert.equal(r.ribbon.snapshot().tab, 'elec'); assert.equal(r.state.toolbar, true, 'araç çubuğu tercihi değişmez');
 });
+
+test('kullanıcının Alt+harf kısayolu olayı durdursa da Alt bırakılınca harfler açılmaz', () => {
+  const w = world(); let ran = 0;
+  win.ls.keydown.splice((base.win.keydown || []).length, 0, (e) => { if (e.altKey && e.key === 'd') { ran++; e.preventDefault(); e.stopImmediatePropagation(); } }); // src/ext/palettes.js, menüden önce kurulur
+  press('Alt', { altKey: true }); press('d', { altKey: true }); press('Alt', {}, 'keyup');
+  assert.equal(ran, 1); assert.ok(!w.tips.active && !menuOpen()); alt(); assert.ok(w.tips.active, 'sonraki dokunuş çalışır');
+});
+
+test('palet olarak yerleşik komut satırı: Alt+harf menüyü açar; F6 bütün bölgeleri dolaşır', () => {
+  const w = world(), inp = el('input', { id: 'cmdInput' }), pal = el('input', {});
+  body.append(el('section', { class: 'dock-stack' }, el('div', { class: 'dock-body' }, el('form', { id: 'cmdForm' }, inp))), el('section', { class: 'dock-stack' }, el('div', { class: 'dock-body' }, pal)),
+    el('footer', { class: 'bottom' }, el('div', { class: 'status' }, el('button', { id: 'durum', tabindex: '0' }))));
+  const seen = []; w.canvas.focus();
+  for (let i = 0; i < 5; i++) seen.push(focus.moveRegion(w.canvas, 1));
+  assert.deepEqual(seen.slice(0, 3).map((x) => x.id || x), ['cmdInput', pal, 'durum']); assert.ok(w.chrome.contains(seen[3])); assert.equal(seen[4], w.canvas);
+  pal.focus(); press('Alt', { altKey: true }); press('d', { altKey: true }); assert.ok(!menuOpen(), 'paletin kendi Alt+harf tuşu'); press('Alt', {}, 'keyup');
+  inp.focus(); press('Alt', { altKey: true }); press('d', { altKey: true }); assert.ok(menuOpen());
+});
+
+test('gezinme tuşları: menü açıkken ya da klavyeyle gelinen düğmede arayüzündür (dinamik giriş araya girmez)', () => {
+  const w = world(), b = new El('button'); body.append(b);
+  const go = (x) => { x.focus(); x.fire('focusin'); };
+  go(w.canvas); assert.ok(!focus.uiHasKeys());
+  showMenu(0, 0, [{ label: 'X', run() {} }]); assert.ok(focus.uiHasKeys()); closeMenus();
+  press('Tab'); go(b); assert.ok(focus.uiHasKeys()); b.fire('pointerdown'); go(b); assert.ok(!focus.uiHasKeys());
+});
+
+test('menüde harfle arama işletim sistemi dilinden ve aksandan bağımsızdır', () => {
+  world(); showMenu(0, 0, [{ label: 'Aç', run() {} }, { label: 'İçe aktar', run() {} }, { label: 'Işık', run() {} }, { label: 'Şerit', run() {} }], { focus: true });
+  press('i'); assert.equal(document.activeElement.textContent, 'İçe aktar'); press('ı'); assert.equal(document.activeElement.textContent, 'Işık'); press('s'); assert.equal(document.activeElement.textContent, 'Şerit'); closeMenus();
+});
+
+test('pencere: yalnız "Kapat" olan hesap penceresinde ve tabloda Enter değeri uygular, pencere açık kalır', () => {
+  world(); const log = [], dlg = el('dialog', {}); dlg.open = true; body.append(dlg); focus.installDialogKeys(dlg);
+  const field = (n) => { const x = el('input', { 'aria-label': n }); x.blur = () => { log.push(n); document.activeElement = body; }; return x; };
+  const a = field('a'), b = field('b'), cell = field('hücre'), pick = el('input', { type: 'file' });
+  const inner = el('div', { class: 'actions' }, el('button', { class: 'btn primary', onclick: () => log.push('iç düğme') }, 'Ekle')), last = el('div', { class: 'actions' }, el('button', { class: 'btn primary', onclick: () => log.push('kapandı') }, 'Kapat'));
+  dlg.append(a, b, pick, el('table', {}, cell), inner, last);
+  for (const x of [a, cell]) { x.focus(); assert.ok(x.key('Enter').defaultPrevented); assert.equal(document.activeElement, x); }
+  assert.deepEqual(log, ['a', 'hücre']);
+  assert.ok(!pick.key('Enter').defaultPrevented, 'dosya seçme düğmesi Enter ile açılır');
+  a.blur = () => { log.push('yeni'); a.replaceWith?.(b); a.remove(); }; const c = field('c'); dlg.children.unshift(c); c.parentNode = dlg; a.focus(); a.key('Enter');
+  assert.equal(document.activeElement, b, 'yeniden çizilince aynı sıradaki kutu');
+  last.replaceChildren(el('button', { class: 'btn' }, 'Kapat')); log.length = 0; b.key('Enter'); assert.deepEqual(log, ['b'], 'içteki birincil düğmeye basılmaz');
+});

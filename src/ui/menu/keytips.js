@@ -1,7 +1,7 @@
 // Tuş ipuçları (AutoCAD KeyTips): Alt sonrası menü, şerit sekmesi ve düğmelerde görünen harfler.
 // Harfler görünen etiketlerden üretilir. Kısayol atamaları ve komut çözümlemesi değişmez.
 import { t } from '../../i18n.js';
-import { noCtrl } from '../focus.js';
+import { noCtrl, lastKeyDown } from '../focus.js';
 
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const fold = (s) => s.toUpperCase().normalize('NFD').replace(/[^A-Z]/g, '');
@@ -129,7 +129,7 @@ export function installKeyTips({ chrome, bar, ribbon, launcher, alt, menuOpen, c
     if (e.key === 'Alt') { menuTap = alt && !e.shiftKey && menuOpen() && (!e.repeat || tap); armed = alt && !e.shiftKey && !editing(e.target) && !menuOpen() && (!e.repeat || was); return; }
     if (!hints && e.altKey && !e.shiftKey && !e.repeat && !menuOpen() && !editing(e.target)) {
       if (!alt && e.code === 'KeyM') { stop(e); start(); return; }
-      if (was && (LETTER.test(e.key) || /^Key[A-Z]$/.test(e.code)) && !e.target?.closest?.('.dock-stack, #panel')) start(); // paletlerin kendi Alt+harf tuşları vardır
+      if (was && (LETTER.test(e.key) || /^Key[A-Z]$/.test(e.code)) && (e.target?.closest?.('#cmdForm') || !e.target?.closest?.('.dock-stack, #panel'))) start(); // paletlerin kendi Alt+harf tuşları vardır
     }
     if (!hints || e.key === 'Shift') return;
     if (hints.stale() && !display(level)) return;
@@ -146,7 +146,7 @@ export function installKeyTips({ chrome, bar, ribbon, launcher, alt, menuOpen, c
     if (e.key === 'Alt' && menuTap) { menuTap = false; if (menuOpen()) { e.preventDefault(); const own = !!document.activeElement?.closest?.('.vc-cm, .vc-chrome'); closeMenus(); ribbon.closePeek(); if (own) toCanvas(); } return; } // Alt açık menüyü kapatır
     if (e.key !== 'Alt' || !armed) return;
     armed = false;
-    if (blocked()) return;
+    if (lastKeyDown() !== 'Alt' || blocked()) return; // arada basılan tuşu kullanıcının Alt'lı kısayolu aldı
     e.preventDefault(); // pencerenin sistem menüsü açılmasın
     if (hints) leave(); else start();
   }, true);
