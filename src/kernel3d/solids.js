@@ -230,13 +230,13 @@ export function primitiveProps(kind, p) {
 /**
  * Düzlemsel kapak: loops köşe numarası halkaları (iç bölge solda ya da sağda fark etmez), uv: numara → [u, v].
  * Doğrusal köşeler üçgenlemeden önce atılır, ardından kenarları bölerek geri konur: komşu yüzle ortak köşeler korunur
- * (T-kavşağı oluşmaz). Dönüş: (u,v) düzleminde CCW üçgenler [a,b,c,…]
+ * (T-kavşağı oluşmaz). tol: doğrudan bu kadar sapan köşe de doğrusal sayılır (yuvarlama gürültüsü). Dönüş: (u,v) düzleminde CCW üçgenler [a,b,c,…]
  */
-export function capLoops(loops, uv) {
+export function capLoops(loops, uv, tol = 0) {
   const out = [], rings = [], idsOf = new Map();
   for (const L of loops) if (L.length >= 3) { const r = L.map(uv); rings.push(r); idsOf.set(r, L); }
   for (const g of groupRings(rings)) {
-    const split = new Map(), all = [], simple = [];
+    const split = new Map(), all = [], simple = [], border = new Set();
     g.forEach((r, k) => {
       let L = idsOf.get(r), R = r;
       if ((ringArea(R) > 0) !== (k === 0)) { L = L.slice().reverse(); R = R.slice().reverse(); }
@@ -247,12 +247,15 @@ export function capLoops(loops, uv) {
         const a = R[keep.length ? keep[keep.length - 1] : (i + n - 1) % n], b = R[i], c = R[(i + 1) % n];
         const ux = b[0] - a[0], uy = b[1] - a[1], vx = c[0] - b[0], vy = c[1] - b[1];
         const cr = ux * vy - uy * vx, l = Math.hypot(ux, uy) * Math.hypot(vx, vy);
-        if (Math.abs(cr) <= 1e-10 * l && ux * vx + uy * vy > 0 && Math.abs(cr) / (Math.hypot(ux + vx, uy + vy) || 1) <= 1e-10 * sc) continue;
+        const dev = Math.abs(cr) / (Math.hypot(ux + vx, uy + vy) || 1);
+        if (tol > 0 && Math.min(Math.hypot(ux, uy), Math.hypot(vx, vy)) <= tol) continue; // şerit üçgenin bıraktığı geri dönen kısa kenar
+        if (ux * vx + uy * vy > 0 && ((Math.abs(cr) <= 1e-10 * l && dev <= 1e-10 * sc) || dev <= tol)) continue;
         keep.push(i);
       }
       if (keep.length < 3) return;
       keep.forEach((s, q) => {
         const e = keep[(q + 1) % keep.length], mid = [];
+        border.add(`${L[s]},${L[e]}`);
         for (let i = (s + 1) % n; i !== e; i = (i + 1) % n) mid.push(L[i]);
         if (mid.length) split.set(`${L[s]},${L[e]}`, mid);
       });
@@ -271,10 +274,24 @@ export function capLoops(loops, uv) {
       }
       out.push(a, b, c);
     };
-    for (const [a, b, c] of ShapeUtils.triangulateShape(simple[0], simple.slice(1))) {
+    const F = ShapeUtils.triangulateShape(simple[0], simple.slice(1)).map(([a, b, c]) => {
       const A = uv(all[a]), B = uv(all[b]), C = uv(all[c]);
-      if ((B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]) >= 0) put(all[a], all[b], all[c]); else put(all[a], all[c], all[b]);
+      return (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]) >= 0 ? [all[a], all[b], all[c]] : [all[a], all[c], all[b]];
+    });
+    // üçgenleyici, delik köprüsüyle aynı doğrudaki köşeyi atlayabilir: eşi olmayan iç kenar üzerindeki köşelerden bölünür
+    const half = new Set(F.flatMap(([a, b, c]) => [`${a},${b}`, `${b},${c}`, `${c},${a}`]));
+    for (const k of half) {
+      const [a, b] = k.split(',').map(Number);
+      if (border.has(k) || half.has(`${b},${a}`)) continue;
+      const A = uv(a), B = uv(b), d = [B[0] - A[0], B[1] - A[1]], l2 = d[0] * d[0] + d[1] * d[1], on = [];
+      for (const v of all) {
+        if (v === a || v === b) continue;
+        const p = uv(v), x = p[0] - A[0], y = p[1] - A[1], t = (x * d[0] + y * d[1]) / l2;
+        if (t > 0 && t < 1 && Math.abs(x * d[1] - y * d[0]) <= Math.max(tol, 1e-10 * Math.sqrt(l2)) * Math.sqrt(l2)) on.push([t, v]);
+      }
+      if (on.length) split.set(k, on.sort((x, y) => x[0] - y[0]).map((x) => x[1]));
     }
+    for (const f of F) put(...f);
   }
   return out;
 }
@@ -374,8 +391,14 @@ export function sliceMesh(m, n, c) {
     const edges = [];
     for (const [k, q] of E) { const [a, b] = k.split(',').map(Number); for (let i = 0; i < q; i++) if (s < 0) edges.push(b, a); else edges.push(a, b); }
     const loops = loopsOf(edges, uv);
-    if (loops) { const cap = capLoops(loops, uv); for (let i = 0; i < cap.length; i += 3) if (s < 0) tri.push(cap[i], cap[i + 1], cap[i + 2]); else tri.push(cap[i], cap[i + 2], cap[i + 1]); }
-    let r = compact(P, tri);
+    const close = (tol) => {
+      const all = tri.slice(), cap = loops ? capLoops(loops, uv, tol) : [];
+      for (let i = 0; i < cap.length; i += 3) if (s < 0) all.push(cap[i], cap[i + 1], cap[i + 2]); else all.push(cap[i], cap[i + 2], cap[i + 1]);
+      return compact(P, all);
+    };
+    let r = close(0);
+    // boolean sonucundaki şerit üçgenler kapak kenarında neredeyse doğrusal köşeler bırakır; üçgenleyici bunları atlayabilir
+    for (const k of [1, 10]) if (!checkClosed(r).closed) { const q = close(eps * k); if (checkClosed(q).closed) r = q; }
     if (!checkClosed(r).closed) r = separateSheets(healMesh(r, eps));
     for (let i = 0; i < r.pos.length; i++) r.pos[i] += o[i % 3];
     return r;

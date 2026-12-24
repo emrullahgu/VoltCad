@@ -237,7 +237,8 @@ export function localBoolean(kind, a, b, eps) {
 // ---------------------------------------------------------------- manifold olmayan kenarların ayrılması
 /**
  * İkiden çok yüzün buluştuğu kenarlarda (ör. bir çizgide değen iki gövde) her gövde kendi köşelerini alır: yüzler kenar çevresinde
- * açı sırasına dizilir, aralarında malzeme olan komşular eşlenir. Yönlü kenarları dengeli olmayan (açık) ağ olduğu gibi döner.
+ * açı sırasına dizilir, aralarında malzeme olan komşular eşlenir. Değme parçasının iki ucunda da gövdeler zaten bitişikse uç köşeler
+ * ayrılamaz: kenar, her eş için ayrı bir orta köşeyle bölünür. Yönlü kenarları dengeli olmayan (açık) ağ olduğu gibi döner.
  */
 export function separateSheets(m) {
   const P = m.pos, T = m.tri, nT = T.length / 3, nV = P.length / 3, E = new Map();
@@ -248,6 +249,7 @@ export function separateSheets(m) {
   const up = Array.from({ length: nT * 3 }, (_, i) => i);
   const find = (x) => { while (up[x] !== x) { up[x] = up[up[x]]; x = up[x]; } return x; };
   const join = (x, y) => { up[find(x)] = find(y); };
+  const many = []; // [a→b köşesi, eşi] — yalnız çok yüzlü kenarlar
   const V = (i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], nextC = (c) => c - (c % 3) + ((c + 1) % 3), prevC = (c) => c - (c % 3) + ((c + 2) % 3);
   for (const [k, L] of E) {
     const a = Math.floor(k / nV), b = k % nV;
@@ -262,10 +264,26 @@ export function separateSheets(m) {
       const f = dir(c), g = cross(ax, f);
       let best = -1, ba = Infinity;
       free.forEach((x, i) => { if (!x) return; let t = -Math.atan2(dot(x.f, g), dot(x.f, f)); if (t < 1e-9) t += 2 * Math.PI; if (t < ba) { ba = t; best = i; } });
-      pair(c, free[best].r); free[best] = null;
+      pair(c, free[best].r); many.push([c, free[best].r]); free[best] = null;
     }
   }
   const id = new Map(), pos = [], tri = new Uint32Array(T.length);
   for (let c = 0; c < T.length; c++) { const r = find(c); let v = id.get(r); if (v === undefined) { v = pos.length / 3; id.set(r, v); pos.push(...V(T[c])); } tri[c] = v; }
-  return { pos: Float64Array.from(pos), tri };
+  const seen = new Set(), cut = new Map(); // köşe → o köşeden başlayan kenarın orta köşesi
+  for (const [c, r] of many) {
+    const a = tri[c], b = tri[nextC(c)], k = a < b ? `${a},${b}` : `${b},${a}`;
+    if (!seen.has(k)) { seen.add(k); continue; }
+    cut.set(c, pos.length / 3); cut.set(r, pos.length / 3);
+    for (let i = 0; i < 3; i++) pos.push((pos[a * 3 + i] + pos[b * 3 + i]) / 2);
+  }
+  if (!cut.size) return { pos: Float64Array.from(pos), tri };
+  const out = [];
+  for (let t = 0; t < tri.length; t += 3) {
+    const k = [0, 1, 2].findIndex((i) => cut.has(t + i));
+    if (k < 0) { out.push(tri[t], tri[t + 1], tri[t + 2]); continue; }
+    const c0 = t + k, c1 = nextC(c0), c2 = nextC(c1), m = cut.get(c0), m1 = cut.get(c1), m2 = cut.get(c2);
+    if (m1 === undefined) out.push(m, tri[c1], tri[c2]); else out.push(m, tri[c1], m1, m, m1, tri[c2]);
+    if (m2 === undefined) out.push(m, tri[c2], tri[c0]); else out.push(m, tri[c2], m2, m, m2, tri[c0]);
+  }
+  return { pos: Float64Array.from(pos), tri: Uint32Array.from(out) };
 }
