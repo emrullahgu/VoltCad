@@ -8,14 +8,14 @@
 import { registerCommand, registerAction, registerExportItem, getHost, extData, registry as EXT } from '../ext-api.js';
 import { t } from '../i18n.js';
 import { plotPdfMulti } from '../pdf.js';
-import { systemFonts, readSystemFont, fontFromBytes, autoFonts, embedAll, resetAutoFont, FONT_PREF } from './plotfont.js'; // r5-plot: yazı tipi seçimi PLOT ile ortak
+import { systemFonts, readSystemFont, fontFromBytes, autoFonts, embedAll, resolveImage, resetAutoFont, FONT_PREF } from './plotfont.js'; // r5-plot: yazı tipi seçimi PLOT ile ortak
 import { docPageSetups, isModelSetup } from '../plot/pagesetup.js';
 import { CadDocument } from '../document.js';
 import { contentLoadSteps, loadQuiet } from '../quietload.js';
 import { fnv1a, xrefBlocks } from '../xref.js';
 import {
   sheetsForDoc, moveSheet, publishJob, toDsd, parseDsd, parseDsdOptions, normalizeSetup, normalizeOptions, serializeList,
-  docIdentity, restoreForDoc, webFileKey, fileOfKey, uniqueGroups, jobChars, missingOf, imageFromDataUrl, PAPER_KEYS, DEFAULT_SETUP,
+  docIdentity, restoreForDoc, webFileKey, fileOfKey, uniqueGroups, jobChars, missingOf, PAPER_KEYS, DEFAULT_SETUP,
 } from '../plot/publish.js';
 import { zipSync } from 'three/examples/jsm/libs/fflate.module.js';
 
@@ -106,25 +106,6 @@ async function docForFile(file, { fresh = false } = {}) {
   }
   return had;
 }
-
-// ---------------------------------------------------------------- görüntü çözümleme (tarayıcı)
-
-async function resolveImage(src) {
-  const direct = imageFromDataUrl(src);
-  if (direct) return direct;
-  if (typeof Image === 'undefined' || typeof document === 'undefined') return null;
-  if (!/^(data:image\/|blob:)/i.test(String(src))) return null; // yalnız yerel kaynak (ağdan görüntü çekilmez)
-  const img = await new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
-  if (!img?.naturalWidth) return null;
-  const k = Math.min(1, 4096 / Math.max(img.naturalWidth, img.naturalHeight));
-  const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const ctx = c.getContext('2d');
-  ctx.drawImage(img, 0, 0, w, h);
-  return { w, h, rgba: new Uint8Array(ctx.getImageData(0, 0, w, h).data.buffer) };
-}
-
-EXT.resolvePlotImage = resolveImage; // PLOT, önizleme, proje paketi: altlık resimler (pdf.js)
 
 // ---------------------------------------------------------------- yayınlama
 

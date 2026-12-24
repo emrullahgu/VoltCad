@@ -3,7 +3,7 @@
 import { registry as EXT } from '../ext-api.js';
 import { t } from '../i18n.js';
 import { parseTTF, EmbeddedFont } from '../ttf.js';
-import { jobChars, missingOf, pickFonts } from '../plot/publish.js';
+import { jobChars, missingOf, pickFonts, imageFromDataUrl } from '../plot/publish.js';
 import { SvgFont } from '../plot/svgfont.js';
 
 const desk = () => (typeof window !== 'undefined' && window.desktop ? window.desktop : null);
@@ -64,3 +64,20 @@ export async function autoPlotFont(pages, { svg = false } = {}) {
   return { fonts: list.length ? embedAll(list) : null, missing: missingOf(list.map((x) => x.font), needed).filter((ch) => !needed.drawn?.has(ch)).join('') };
 }
 EXT.autoPlotFont = autoPlotFont;
+
+/** Altlık resim (data: / blob:) → {w, h, rgb | rgba | jpeg}. PLOT, önizleme, PUBLISH, proje paketi ve görüntüleyici çıktısı kullanır */
+export async function resolveImage(src) {
+  const direct = imageFromDataUrl(src);
+  if (direct) return direct;
+  if (typeof Image === 'undefined' || typeof document === 'undefined') return null;
+  if (!/^(data:image\/|blob:)/i.test(String(src))) return null; // yalnız yerel kaynak (ağdan görüntü çekilmez)
+  const img = await new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+  if (!img?.naturalWidth) return null;
+  const k = Math.min(1, 4096 / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(img, 0, 0, w, h);
+  return { w, h, rgba: new Uint8Array(ctx.getImageData(0, 0, w, h).data.buffer) };
+}
+EXT.resolvePlotImage = resolveImage;
