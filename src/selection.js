@@ -134,6 +134,7 @@ export function dropWindow(ed, { prompt = true } = {}) {
   const idleMethod = !isSelecting(ed) && SO.dropMethod(ed, { prompt: false });
   const shown = !!ed.selWin || !!d?.lasso || idleMethod;
   ed.selWin = null;
+  if (shown || d?.box) ed.r.hover = null; // pencere önizlemesi
   if (d) ed.drag = null;
   if (shown && prompt) SO.showPrompt(ed);
   return shown || !!d?.box;
@@ -151,14 +152,18 @@ export function applyWindow(ed, a, b, shift = false, force = null) {
   const crossing = isCrossing(a, b, force);
   const box = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
   ed._lastClick = null;
+  ed.r.hover = null;
   commitPick(ed, ed.boxSelect(box, crossing), { shift, area: crossing ? box : null });
+  if (isSelecting(ed)) sayLocked(ed, ed.boxSelect(box, crossing, true).length); // r6
 }
 /** Çokgen, çit ya da kement: mode 'window' | 'crossing' | 'fence' */
 export function applyPoly(ed, pts, mode, shift = false) {
   let area = null;
   if (mode === 'crossing') { area = ptsBox(pts); area.poly = pts; } // ESNET: yalnız çokgenin içindeki uçlar esner
   ed._lastClick = null;
-  commitPick(ed, polySelect(ed.doc, pts, mode), { shift, area });
+  const locked = [];
+  commitPick(ed, polySelect(ed.doc, pts, mode, locked), { shift, area });
+  if (isSelecting(ed)) sayLocked(ed, locked.length); // r6
 }
 /** Pencere açıkken komut satırına yazılan koordinat ikinci köşedir (@ ilk köşeye göredir). Dönüş: işlendi mi */
 export function typedCorner(ed, str) {
@@ -258,6 +263,13 @@ export function pointerUp(ed, d, p, e = {}) {
 /** Yazılan nokta: tıklama gibi — nesne varsa seçilir, yoksa pencerenin ilk köşesidir */
 export const pickAt = (ed, p) => click(ed, p, ed.r.toScreen(p[0], p[1]), { shift: false, touch: false });
 
+/** r6: kilitli katmandaki nesneler seçilmez; kullanıcı nedenini görür (AutoCAD "n were on a locked layer") */
+const sayLocked = (ed, n) => { if (n) ed.app.message?.(tn('{n} nesne kilitli katmanda', n), true); };
+/** İmleç altında (çizgi / yazı) yalnız kilitli katmandaki nesne: dolgu ve altlık içinde pencere başlatmayı engellemez */
+export function lockedAt(ed, x, y, tol) {
+  const id = ed.hitCandidates(x, y, tol, (it) => it.prims.some((p) => p.t === 'pl' || p.t === 'text') && !it.prims.some((p) => p.t === 'fill' || p.t === 'img'), true)[0]?.id;
+  return id != null && ed.doc.isLocked(ed.doc.items.get(id)) ? id : null;
+}
 function click(ed, w, at, { shift, touch }) {
   if (touch && windowActive(ed)) { finishWindow(ed, w, false); return; }
   if (SO.methodClick(ed, w)) return;
@@ -265,6 +277,7 @@ function click(ed, w, at, { shift, touch }) {
   const cands = touch ? ed.hitCandidates(w[0], w[1], ed.tol(14)).map((c) => c.id) : pickCandidates(ed, w[0], w[1], ed.tol(pickPx()));
   if (!cands.length) {
     ed._lastClick = null;
+    if (!touch && lockedAt(ed, w[0], w[1], ed.tol(pickPx())) != null) { sayLocked(ed, 1); return; }
     if (!touch && windowOn() && sv('PICKDRAG') !== 1) { startWindow(ed, w, { shift }); return; }
     if (solo || (!isSelecting(ed) && !sv('PICKADD') && !shift)) { ed.sel.clear(); ed.selectionChanged(); }
     return;
@@ -305,18 +318,37 @@ export function pickId(ed, id, { shift = false, pickadd = sv('PICKADD') } = {}) 
 }
 
 // ---------------------------------------------------------------- önizleme ve döngü
+const PREVIEW_ITEMS = 20000, PREVIEW_MAX = 1000; // büyük çizimde ve çok nesnede imleç takılmasın
+/** r6: pencere / kesişen kutu çizilirken seçilecek nesneler vurgulanır (kementte yok) */
+export function windowPreview(ed, w) {
+  ed.r.hover = null; ed.r.hoverMore = null; ed.hoverLocked = false;
+  if (!w || !(sv('SELECTIONPREVIEW') & (isSelecting(ed) ? 2 : 1)) || !ed.doc.items || ed.doc.items.size > PREVIEW_ITEMS) return;
+  const [a, b, force] = w;
+  const ids = ed.boxSelect([Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])], isCrossing(a, b, force)).filter((id) => !ed.sel.has(id));
+  if (ids.length) { ed.r.hover = ids[0]; ed.r.hoverMore = ids.slice(0, PREVIEW_MAX); }
+}
+/** r6: tek nesne seçtiren istemde (OFSET, YUVARLA…) imleç altındaki nesne vurgulanır (SELECTIONPREVIEW 2) */
+export function pickPreview(ed, [sx, sy]) {
+  const [x, y] = ed.r.toWorld(sx, sy);
+  ed.hoverCands = null; ed.hoverLocked = false; ed.r.hoverMore = null;
+  ed.r.hover = sv('SELECTIONPREVIEW') & 2 ? pickCandidates(ed, x, y, ed.tol(8))[0] ?? null : null;
+}
 /** Fare hareketinde (araç ve sürükleme yokken) vurgulanacak nesne */
 export function updateHover(ed, [sx, sy]) {
   const hc = ed.hoverCycle;
   if (hc && Math.hypot(sx - hc.at[0], sy - hc.at[1]) > CLICK_PX) ed.hoverCycle = null;
   const m = SO.methodOf(ed);
-  if (windowActive(ed) || (m && m.k !== 'multiple')) { ed.r.hover = null; ed.hoverCands = null; if (m) m.cur = ed.r.toWorld(sx, sy); return; }
+  if (windowActive(ed) || (m && m.k !== 'multiple')) { windowPreview(ed, ed.selWin && [ed.selWin.a, ed.r.toWorld(sx, sy), ed.selWin.force]); ed.hoverCands = null; if (m) m.cur = ed.r.toWorld(sx, sy); return; }
   const [x, y] = ed.r.toWorld(sx, sy);
   let cands = pickCandidates(ed, x, y, ed.tol(pickPx()));
   if (SO.session(ed)?.mode === 'remove') cands = cands.filter((id) => ed.sel.has(id)); // Çıkar: yalnız seçili nesneler vurgulanır
   ed.hoverCands = cands.length > 1 ? cands : null;
+  ed.hoverLocked = !cands.length && !!(sv('SELECTIONPREVIEW') & (isSelecting(ed) ? 2 : 1)) && lockedAt(ed, x, y, ed.tol(pickPx())) != null;
   const show = sv('SELECTIONPREVIEW') & (isSelecting(ed) ? 2 : 1);
-  ed.r.hover = hoverCycleId(ed) ?? (show ? cands[0] ?? null : null);
+  const old = ed.r.hover, now = hoverCycleId(ed) ?? (show ? cands[0] ?? null : null);
+  ed.r.hover = now;
+  if (now == null) ed.r.hoverMore = null;
+  else if (now !== old || !ed.r.hoverMore) { const g = expand(ed, [now]); ed.r.hoverMore = g.length <= 500 ? g : [now]; } // r6: tık grubun tümünü seçecekse tümü vurgulanır
 }
 const hoverCycleId = (ed) => (ed.hoverCycle && ed.hoverCycle.doc === ed.doc ? ed.hoverCycle.ids[ed.hoverCycle.i] : null);
 
@@ -447,6 +479,14 @@ export function drawSelectionOverlay(ctx, r, ed) {
     ctx.strokeStyle = rgba(col, 1);
     if (crossing) ctx.setLineDash([5, 4]);
     ctx.strokeRect(x + 0.5, y + 0.5, w, h);
+    ctx.restore();
+  }
+  if (idle && !d && !a && !m && ed.cursorScreen && ed.hoverLocked) { // r6: kilitli katman simgesi (asma kilit)
+    const [x, y] = ed.cursorScreen;
+    ctx.save();
+    ctx.strokeStyle = '#e0a030'; ctx.fillStyle = '#e0a030'; ctx.lineWidth = 1.5;
+    ctx.fillRect(x + 12, y - 16, 10, 8);
+    ctx.beginPath(); ctx.arc(x + 17, y - 16, 3, Math.PI, 0); ctx.stroke();
     ctx.restore();
   }
   // seçim döngüsü simgesi: imleç altında birden çok nesne var

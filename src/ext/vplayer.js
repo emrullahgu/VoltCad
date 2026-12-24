@@ -46,7 +46,7 @@ registerTool('vplayer', (ed) => promptTool(ed, { start(z) {
   };
   const where = (names, op, patch) => {
     const L = layout();
-    prompt(ed, z, t('Pencereye tıklayın'), { title, keywords: [WHERE.all, WHERE.pick], default: 'all',
+    prompt(ed, z, t('Pencereye tıklayın'), { title, inputKind: 'pick', keywords: [WHERE.all, WHERE.pick], default: 'all',
       onKeyword: (id) => { if (id === 'all') run(L.viewports, names, op, patch); return true; },
       onPoint: (p) => { const vp = ed.viewportAt(p[0], p[1]); if (vp) run([vp], names, op, patch); else say(ed, t('Pencere bulunamadı'), true); return true; } });
   };

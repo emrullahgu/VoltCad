@@ -1,5 +1,6 @@
 // Çizim dokümanı: katmanlar, bloklar, varlıklar, geri al / yinele
 import { transformMLine } from './mline.js';
+import { isInfinite } from './infline.js'; // r6
 import { ACI, ACI_TWIN, rgbIntToHex } from './colors.js';
 import { tess, primsBBox, I, apply, mul, rotate, translate, lwValue, newTessPass, TESS_LIMITS } from './geometry.js';
 import { registry as EXT, notifyCommit } from './ext-api.js';
@@ -46,7 +47,7 @@ export class SpatialGrid {
   }
   add(it) {
     const b = it.bbox;
-    if (!b) return;
+    if (!b) { if (isInfinite(it)) { this.big.add(it.id); it.cells = 'big'; } return; } // r6: XLINE / RAY her sorguda adaydır
     const s = this.size;
     const i0 = Math.floor(b[0] / s), j0 = Math.floor(b[1] / s), i1 = Math.floor(b[2] / s), j1 = Math.floor(b[3] / s);
     if ((i1 - i0 + 1) * (j1 - j0 + 1) > 256 || !isFinite(i0 + j0 + i1 + j1) || gridOut(i0, j0, i1, j1)) { this.big.add(it.id); it.cells = 'big'; return; }

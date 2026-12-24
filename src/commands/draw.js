@@ -2,6 +2,7 @@
 // LINE, PLINE, CIRCLE, ARC, ELLIPSE, RECTANG, POLYGON, SPLINE, XLINE, RAY, POINT, DIVIDE, MEASURE
 import { t } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
+import { isIso, isoCircle } from '../draftframe.js';
 import { KW } from './kw.js';
 import { gv, sv } from '../cmdvars.js';
 import { linePath, previewEntity, lenLabel, fmt, rectVertices } from '../editor.js';
@@ -301,12 +302,22 @@ export function ellipseTool(ed) {
 
   function first() {
     ask(S.arc ? t('Elips yayının eksen uç noktasını belirtin') : t('Elipsin eksen uç noktasını belirtin'), {
-      keywords: S.arc ? [KW.center] : [KW.arc, KW.center],
+      keywords: [...(S.arc ? [KW.center] : [KW.arc, KW.center]), ...(isIso(ed) ? [KW.isocircle] : [])],
       onPoint: (p) => { S.p1 = p; ask(t('Eksenin diğer uç noktasını belirtin'), { onPoint: (q) => { if (!(dist(p, q) > 0)) return; S.o = mid(p, q); S.a = p; minor(); } }); },
       onKeyword: (id) => {
         if (id === 'arc') { S.arc = true; first(); return; }
+        if (id === 'isocircle') { ask(t('İzometrik dairenin merkezini belirtin'), { onPoint: (o) => { S.o = o; isoRadius(false); } }); return; }
         ask(S.arc ? t('Elips yayının merkezini belirtin') : t('Elipsin merkezini belirtin'), { onPoint: (o) => { S.o = o; ask(t('Eksenin uç noktasını belirtin'), { onPoint: (q) => { if (!(dist(o, q) > 0)) return; S.a = q; minor(); } }); } });
       },
+    });
+  }
+  /** r6: izometrik daire — yarıçap / çap; düzlem F5 ile değişirse önizleme de değişir */
+  function isoRadius(dia) {
+    S.stage = 'iso';
+    const go = (v) => { const g = isoCircle(ed, dia ? v / 2 : v); S.a = [S.o[0] + g.major[0], S.o[1] + g.major[1]]; finish(g); return true; };
+    ask(dia ? t('İzometrik dairenin çapını belirtin') : t('İzometrik dairenin yarıçapını belirtin'), {
+      keywords: dia ? [] : [KW.diameter], inputKind: 'distance', points: true, positive: true,
+      onValue: go, onPoint: (p) => { if (dist(S.o, p) > 0) go(dist(S.o, p)); }, onKeyword: () => isoRadius(true),
     });
   }
   function minor() {
@@ -368,6 +379,7 @@ export function ellipseTool(ed) {
     preview(ctx, r, c) {
       const b = tl.base(); if (b) linePath(ctx, r, [b, c]);
       if (S.stage === 'minor') { const g = shape(other(c)); if (g) previewEntity(ctx, r, ed, ent(g)); }
+      if (S.stage === 'iso' && dist(S.o, c) > 0) previewEntity(ctx, r, ed, ent(isoCircle(ed, dist(S.o, c))));
       if (S.stage === 'arc') previewEntity(ctx, r, ed, S.s == null ? ent(S.g) : ent(S.g, S.s, toParam(ang(S.o, c))));
     },
   });

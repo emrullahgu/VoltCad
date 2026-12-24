@@ -327,7 +327,12 @@ export class Lisp {
       if ((onseg === undefined || truthy(onseg)) && (u < -1e-12 || u > 1 + 1e-12 || v < -1e-12 || v > 1 + 1e-12)) return null;
       return [p1[0] + d1x * u, p1[1] + d1y * u, 0];
     });
-    d('TRANS', ([p]) => p); d('OSNAP', ([p]) => p);
+    d('TRANS', ([p]) => p); d('OSNAP', ([p, m]) => { // r6: gerçek yakalama; düzenleyicisiz ortamda (betik testi) nokta aynen döner
+      const f = this.host.editor?.osnapAt;
+      if (!f) return p;
+      const r = f(pt(p), str(m));
+      return r ? [r[0], r[1], 0] : null;
+    });
     d('DEG2RAD', ([a]) => num(a) * D2R);
     // çıktı
     const toFile = (f, s) => { if (!(f instanceof LFile) || !f.open || f.mode === 'r') throw new LispError(t('yazma için açık dosya bekleniyordu')); f.buf += s; };
@@ -510,7 +515,7 @@ function installEntityFns(ip) {
   });
   d('HANDENT', ([h]) => { for (const it of doc().items.values()) if (it.e.handle === h) return new Ename(it.id); return null; });
   d('ENTSEL', async ([msg]) => {
-    const p = await host.getPoint(msg ?? t('Nesne seçin: '), null, null);
+    const p = await host.getPoint(msg ?? t('Nesne seçin: '), null, null, false, true); // r6: seçim kutusu, yakalama yok
     if (!Array.isArray(p)) return null;
     const id = host.editor.hitTest(p[0], p[1], host.editor.tol(8));
     return id == null ? null : [new Ename(id), p];

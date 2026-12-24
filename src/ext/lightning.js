@@ -511,6 +511,7 @@ registerAction('lps_down', (ed, app) => {
   ed.run('lps_downpick');
 });
 registerTool('lps_downpick', (ed) => ({
+  picking: true,
   prompt: t('YKİNİŞ — Yapı çevresini (kapalı polyline) başlangıç köşesine yakın tıklayın'),
   onPoint(p) {
     const id = ed.hitTest(p[0], p[1], ed.tol(6), (it) => !!ringOfEnt(it.e, ed.doc.blocks));

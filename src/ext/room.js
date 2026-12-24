@@ -283,6 +283,7 @@ registerMenuItem({ label: t('Oda modeli (sınır, yükseklik, ρ, açıklık, en
 
 registerTool('room_pick', (ed) => {
   const tt = {
+    picking: () => pending?.mode !== 'line', // r6: iç nokta yakalanmaz; açıklığın uçları yakalanır
     prompt: t('{title} — odanın içine tıklayın (sınır bulunur; açıklık varsa HPGAPTOL) ya da kapalı polyline\'a tıklayın (Enter: iptal)', { title: pending?.title || 'ODA' }),
     pts: [],
     base: () => tt.pts[0],

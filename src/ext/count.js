@@ -313,6 +313,7 @@ function reblock(doc, g) {
 function countPickTool(ed) {
   const picked = [];
   const tv = {
+    picking: true,
     prompt: t('SAY (COUNT) — Sayılacak bloğa tıklayın veya [Liste(L)/Pencere(P)/Sınır(S)/Tümü(T)/Tablo(TB)] <Liste>:'),
     onPoint(p) {
       const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it?.e?.type === 'INSERT' && !ed.doc.blocks.get(it.e.name)?._countTable);
@@ -385,6 +386,7 @@ export function closedRingOf(it) {
 
 function countBoundaryTool(ed) {
   const tv = {
+    picking: true,
     prompt: t('SAYSINIR (COUNTBOUNDARY) — Kapalı sınır nesnesini seçin (polyline, daire, elips, tarama…):'),
     onPoint(p) {
       const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it?.e?.type !== 'INSERT' && !!closedRingOf(it));

@@ -298,6 +298,7 @@ registerTool('devrebalon', (ed) => mleaderTool(ed, 'balloon'));
 registerCommand(['MLEADEREDIT', 'MLE', 'NOTDUZENLE', 'NOTDÜZENLE', 'AIMLEADEREDITADD'], 'mleaderedit');
 registerTool('mleaderedit', (ed) => {
   const tv = {
+    picking: () => tv.id == null,
     id: null, mode: 'add', prompt: '',
     refresh() {
       tv.prompt = tv.id == null ? t('MLEADEREDIT — MLEADER seçin') : tv.mode === 'add' ? t('MLEADEREDIT — Yeni ok ucu <bitir> · S=kılavuz kaldır') : t('MLEADEREDIT — Kaldırılacak kılavuzun ucunu seçin <bitir> · E=kılavuz ekle');

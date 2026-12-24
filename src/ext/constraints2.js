@@ -355,6 +355,7 @@ function constraintTool(ed, type) {
     finishWith(r.message, !r.ok);
   };
   Object.assign(tv, {
+    picking: () => tv.stage === 'pick',
     prompt: promptNow(),
     onPoint(p) {
       if (tv.stage !== 'pick') return;

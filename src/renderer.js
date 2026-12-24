@@ -11,6 +11,8 @@ import { annoViewOf, viewportN, unitMmOf } from './annoscale.js'; // anno/annosc
 import { otherReps, REP_ALPHA } from './anno/seldisplay.js'; // SELECTIONANNODISPLAY
 import { withVpLayers } from './vplayers.js'; // u2-10a
 import { gridSpacing } from './tracking.js'; // Ü1.8: GRIDUNIT
+import { gridLines } from './draftframe.js';
+import { pickBox, clipInfinite } from './infline.js'; // r6: XLINE / RAY
 import { shxEnabled, layoutShx, mappedTtf } from './shx/registry.js'; // u2-9-shx-font: tek çizgili SHX yazısı
 
 /**
@@ -273,16 +275,17 @@ export class Renderer {
     const aPad = annoView?.pad && doc.order.length >= 4096 ? annoView.pad() : 0;
     for (const id of orderedCandidates(doc, vx0 - aPad, vy0 - aPad, vx1 + aPad, vy1 + aPad)) {
       let it = doc.items.get(id);
-      if (!it || !it.bbox) continue;
+      if (!it || !pickBox(it)) continue;
       if (annoView && it.e._anno) { const v = annoView(it); if (!v || !v.bbox) continue; if (v !== it) it = { id, e: it.e, prims: v.prims, bbox: v.bbox }; }
-      const b = it.bbox;
+      const b = it.bbox || [vx0, vy0, vx1, vy1]; // r6: sonsuz çizgi görünüme kırpılır
       if (b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1) continue;
       const isSel = sel?.has(id);
       this._entAlpha = it.e.transparencyType === 3 ? Math.max(0.1, (it.e.transparency ?? 255) / 255) : null;
       // çok küçük varlıklar tek nokta olarak
       const pxSize = Math.max(b[2] - b[0], b[3] - b[1]) * s;
-      for (const p of it.prims) {
+      for (let p of it.prims) {
         if (!this.doc.primVisible(p)) continue;
+        if (p.infinite && !(p = clipInfinite(p, [vx0, vy0, vx1, vy1], (this.dashFor(p, s, ltK) || []).reduce((n, v) => n + v, 0) / s))) continue;
         const col = this.colorOf(p, dark);
         if (p.t === 'pl') {
           if (pxSize < 0.6 && !p.point) { const path = pathFor(col); path.moveTo(X(b[0]), Y(b[1])); path.lineTo(X(b[0]) + 0.6, Y(b[1])); continue; }
@@ -471,6 +474,11 @@ export class Renderer {
     if (!(x0 + step > x0 && x1 + step > x1 && y0 + stepY > y0 && y1 + stepY > y1)) return;
     ctx.save(); ctx.strokeStyle = this.colors?.grid || (dark ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.07)'); ctx.lineWidth = 1;
     ctx.beginPath();
+    const fr = this.gridFrame?.(); // r6: izometrik / SNAPANG / SNAPBASE
+    if (fr) {
+      for (const [xa, ya, xb, yb] of gridLines(fr, step, stepY, [cx - W / 2 / s, cy - H / 2 / s, x1, y1])) { ctx.moveTo((xa - cx) * s + W / 2, H / 2 - (ya - cy) * s); ctx.lineTo((xb - cx) * s + W / 2, H / 2 - (yb - cy) * s); }
+      ctx.stroke(); ctx.restore(); return;
+    }
     const u = this.ucs;
     if (u && Math.abs(Math.sin(u.a)) > 1e-9) {
       // UCS'ye hizalı ızgara: görünüm köşelerinin UCS karşılıklarından aralık
@@ -523,11 +531,14 @@ export class Renderer {
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (this.hover != null && !this.selection.has(this.hover)) {
-      const it = (this.layout?.paperDoc || this.doc).items.get(this.hover);
-      if (it) {
+      const more = this.hoverMore?.includes(this.hover) ? this.hoverMore : [this.hover]; // r6: grup seçimi açıksa grubun tümü
+      for (const hid of more) {
+        const it = (this.layout?.paperDoc || this.doc).items.get(hid);
+        if (!it) continue;
         ctx.save(); ctx.strokeStyle = 'rgba(77,163,255,.9)'; ctx.lineWidth = 2.5;
         const path = new Path2D();
-        for (const p of it.prims) {
+        for (let p of it.prims) {
+          if (p.infinite && !(p = clipInfinite(p, this.viewRect()))) continue;
           const rings = p.t === 'pl' ? [p.pts] : p.t === 'fill' ? p.rings : [];
           for (const r of rings) { const [a, b] = this.toScreen(r[0], r[1]); path.moveTo(a, b); for (let i = 2; i < r.length; i += 2) { const [x, y] = this.toScreen(r[i], r[i + 1]); path.lineTo(x, y); } }
           if (p.t === 'text') { const b = it.bbox; const [a, c] = this.toScreen(b[0], b[3]); const [d, e] = this.toScreen(b[2], b[1]); path.rect(a, c, d - a, e - c); }

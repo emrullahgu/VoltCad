@@ -476,6 +476,7 @@ registerTool('hatchedit', (ed) => {
   const pre = [...ed.sel].filter((id) => ed.doc.items.get(id)?.e?.type === 'HATCH');
   if (pre.length) { queueMicrotask(() => hatchEdit(ed, pre)); return { prompt: t('TARAMA DÜZENLE'), finish() { ed.finishTool(); } }; }
   return {
+    picking: true,
     prompt: t('TARAMA DÜZENLE — Tarama nesnesini seçin'),
     onPoint(p) {
       const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it?.e?.type === 'HATCH');
@@ -526,6 +527,7 @@ const JUST_LABEL = { C: t('Orta'), L: t('Sol'), R: t('Sağ') };
 registerTool('hatchpath', (ed) => {
   if (!(pathState.width > 0)) pathState.width = +((40 / (ed.r?.view?.s || 1))).toPrecision(2) || 1;
   const tool = {
+    picking: () => tool.phase === 'pick',
     phase: 'pick', made: 0,
     prompt: '',
     refresh() {

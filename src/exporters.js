@@ -1,5 +1,6 @@
 // SVG / PNG / yazdırma dışa aktarımı
 import { displayColor } from './colors.js';
+import { pickBox, clipInfinite } from './infline.js'; // r6
 import { CAD_SANS } from './fontstack.js';
 import { outputNote } from './drawlimit.js'; // Ü7 O-2: sınırda kesilmiş çizimin çıktısına not basılır
 
@@ -18,9 +19,9 @@ export function exportSvg(doc, { darkBg = false } = {}) {
   const byLayer = new Map();
   for (const id of doc.order) {
     const it = doc.items.get(id);
-    if (!it?.bbox) continue;
-    for (const p of it.prims) {
-      if (!doc.primVisible(p) || p.infinite) continue;
+    if (!pickBox(it)) continue;
+    for (let p of it.prims) {
+      if (!doc.primVisible(p) || (p.infinite && !(p = clipInfinite(p, ext)))) continue;
       if (!byLayer.has(p.layer)) byLayer.set(p.layer, []);
       byLayer.get(p.layer).push(p);
     }

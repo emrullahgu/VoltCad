@@ -263,8 +263,8 @@ test('kısayol: yazılı biçim ölçünlenir', () => {
 
 test('kısayol: mevcut VoltCAD / tarayıcı kısayolları, AltGr ve değiştiricisiz tuşlar reddedilir', () => {
   const bad = (c, re) => { const v = P.validateCombo(c); assert.equal(v.ok, false, c); assert.match(v.reason, re, c); };
-  for (const c of ['Ctrl+S', 'Ctrl+Shift+S', 'Ctrl+O', 'Ctrl+P', 'Ctrl+Z', 'Ctrl+Shift+Z', 'Ctrl+Y', 'Ctrl+A', 'Ctrl+F', 'F3', 'F7', 'F8', 'F10', 'F11', 'F12', 'Esc', 'Enter', 'Space', 'Del']) bad(c, /VoltCAD kısayolu/);
-  for (const c of ['Ctrl+W', 'Ctrl+T', 'Ctrl+N', 'Ctrl+Tab', 'F5', 'Ctrl+R', 'Ctrl+C', 'Ctrl+V', 'Alt+F4', 'Alt+Left', 'Ctrl+4', 'Ctrl+Plus', 'Ctrl+-']) bad(c, /Tarayıcı/);
+  for (const c of ['Ctrl+S', 'Ctrl+Shift+S', 'Ctrl+O', 'Ctrl+P', 'Ctrl+Z', 'Ctrl+Shift+Z', 'Ctrl+Y', 'Ctrl+A', 'Ctrl+F', 'F3', 'F5', 'F7', 'F8', 'F10', 'F11', 'F12', 'Esc', 'Enter', 'Space', 'Del']) bad(c, /VoltCAD kısayolu/);
+  for (const c of ['Ctrl+W', 'Ctrl+T', 'Ctrl+N', 'Ctrl+Tab', 'Ctrl+F5', 'Ctrl+R', 'Ctrl+C', 'Ctrl+V', 'Alt+F4', 'Alt+Left', 'Ctrl+4', 'Ctrl+Plus', 'Ctrl+-']) bad(c, /Tarayıcı/);
   // main.js harfi büyük/küçük ayırmadan denetler; gripsqp Ctrl+Shift+A = grup seçimi
   for (const c of ['Ctrl+Shift+A', 'Ctrl+Shift+O', 'Ctrl+Shift+P', 'Ctrl+Shift+F', 'Ctrl+Shift+Y']) bad(c, /VoltCAD kısayolu/);
   // Ü5.1 palet kısayolları: palet adıyla; Alt+rakam yalnız tarayıcıda ayrılmış (masaüstünde serbest)

@@ -126,6 +126,7 @@ function pickTool(ed, mode) {
     ed.app.message?.(t('{node} {state} — açık {n} şalter, enerjisiz: {off}', { node: nodeLabel(G, b), state: S.open.has(b) ? t('AÇILDI') : t('kapatıldı'), n: S.open.size, off: s ? t('{n} yük sembolü, {circuits} devre, {kW}', { n: s.deenergized.n, circuits: s.deenergized.circuits.length, kW: kw(s.deenergized.kW) }) : t('yok') }));
   };
   const tool = {
+    picking: true,
     prompt: t('{name} — Pano, devre, güzergâh veya yük sembolü seçin ya da ad yazın (TP-1, TP-1/3, ADP/>TP-1, TRAFO) {opts}:', { name, opts }),
     onPoint(p) {
       const G = graph();

@@ -488,6 +488,7 @@ registerMenuItem({ label: t('Alan ayarları (FIELDEVAL / FIELDDISPLAY)'), kbd: '
 
 // nesne seçimi (nesne özelliği alanı): seçilen nesneye kalıcı kimlik verilir, iletişim kutusu yeniden açılır
 registerTool('fieldpick', (ed) => ({
+  picking: true,
   prompt: t('ALAN — özelliği alınacak nesneyi seçin (Esc: geri dön):'),
   onPoint(p) {
     const id = ed.hitTest(p[0], p[1], ed.tol(8));

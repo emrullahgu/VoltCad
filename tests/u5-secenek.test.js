@@ -118,7 +118,7 @@ const opts = { known: (w) => !!(COMMANDS[String(w).toUpperCase()] || registry.co
 
 test('kısayol çakışması: yerleşik değiştirilebilir, sistem tuşu ve Esc/Enter değiştirilemez, çift atama bildirilir', () => {
   assert.equal(C.checkCombo('Ctrl+F', []).ok, true); assert.ok(C.checkCombo('Ctrl+F', []).builtin);
-  for (const k of ['Esc', 'Enter', 'Space', 'Ctrl+C', 'Ctrl+W', 'F5', 'L']) assert.equal(C.checkCombo(k, []).ok, false, k);
+  for (const k of ['Esc', 'Enter', 'Space', 'Ctrl+C', 'Ctrl+W', 'Ctrl+F5', 'L']) assert.equal(C.checkCombo(k, []).ok, false, k);
   const user = [{ combo: 'Alt+Q', macro: 'LINE' }];
   assert.equal(C.checkCombo('alt+q', user).conflict, 'user'); assert.equal(C.checkCombo('Alt+Q', user, [], 'Alt+Q').ok, true, 'kendisi çakışma değil');
   assert.equal(C.checkCombo('F8', [], [{ combo: 'F8', macro: 'ERASE' }]).conflict, 'key');
