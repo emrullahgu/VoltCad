@@ -2,6 +2,7 @@
 import { displayColor } from './colors.js';
 import { pickBox, clipInfinite } from './infline.js'; // r6
 import { CAD_SANS } from './fontstack.js';
+import { isPlotLayer } from './pdf.js'; // yazdırılmayan katman kuralı (PLOT ile aynı)
 import { outputNote } from './drawlimit.js'; // Ü7 O-2: sınırda kesilmiş çizimin çıktısına not basılır
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -53,7 +54,7 @@ export function exportSvg(doc, { darkBg = false } = {}) {
 }
 
 /** Çizimi (veya mevcut görünümü) yüksek çözünürlüklü PNG'ye çizer */
-export function renderImage(renderer, { maxPx = 4000, view = null, darkBg = false } = {}) {
+export function renderImage(renderer, { maxPx = 4000, view = null, darkBg = false, printLayout = false } = {}) {
   const doc = renderer.doc;
   let W, H, v;
   if (view) {
@@ -61,7 +62,7 @@ export function renderImage(renderer, { maxPx = 4000, view = null, darkBg = fals
     W = Math.round(renderer.W * k); H = Math.round(renderer.H * k);
     v = { cx: view.cx, cy: view.cy, s: view.s * k };
   } else {
-    const ext = doc.extents() || [0, 0, 100, 100];
+    const ext = (printLayout && renderer.layout?.limits) || doc.extents() || [0, 0, 100, 100];
     const w = ext[2] - ext[0] || 1, h = ext[3] - ext[1] || 1;
     const k = maxPx / Math.max(w, h);
     W = Math.max(1, Math.round(w * k * 1.04)); H = Math.max(1, Math.round(h * k * 1.04));
@@ -70,7 +71,10 @@ export function renderImage(renderer, { maxPx = 4000, view = null, darkBg = fals
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const ctx = c.getContext('2d');
-  renderer.drawTo(ctx, W, H, v, { darkBg, noSelection: true, noGrid: true, lineWidth: Math.max(1, Math.round(maxPx / 2500)) });
+  const opts = { darkBg, noSelection: true, noGrid: true, lineWidth: Math.max(1, Math.round(maxPx / 2500)) };
+  if (printLayout) opts.noPlot = new Set([...doc.layers || []].filter(([n, L]) => !isPlotLayer(n, L)).map(([n]) => n)); // baskı: NoPlot / Defpoints çizilmez
+  if (printLayout && renderer.layout) renderer.drawLayout(ctx, W, H, v, { ...opts, printLayout });
+  else renderer.drawTo(ctx, W, H, v, opts);
   const note = outputNote([doc, renderer.layout?.paperDoc]);
   if (note) {
     const px = Math.max(12, Math.round(Math.max(W, H) / 70));
@@ -81,11 +85,45 @@ export function renderImage(renderer, { maxPx = 4000, view = null, darkBg = fals
   return c;
 }
 
+/** Yeni pencere açılamayınca (açılır pencere engeli, ana ekrana eklenmiş uygulama) aynı sayfadan yazdırır: yalnız .print-area basılır (style.css). */
+export function printInPage(url, landscape) {
+  if (typeof window.print !== 'function') return false;
+  const pages = Array.isArray(url) ? url : [url];
+  if (!pages.length) return false;
+  document.getElementById('vcPrintArea')?.remove();
+  const box = document.createElement('div');
+  box.id = 'vcPrintArea';
+  box.className = 'print-area';
+  const st = document.createElement('style');
+  st.textContent = `.print-area{display:none}
+    @media print { @page { size: A3 ${landscape ? 'landscape' : 'portrait'}; margin: 8mm; }
+      html,body{display:block!important;height:auto!important;overflow:visible!important;background:#fff!important}
+      .print-area{display:block!important} .print-area img{display:block;margin:auto;max-width:100%;max-height:98vh;object-fit:contain}
+      .print-area img + img{break-before:page} }`;
+  let pending = pages.length;
+  const cleanup = () => setTimeout(() => box.remove(), 1000);
+  window.addEventListener('afterprint', cleanup, { once: true });
+  box.append(st);
+  document.body.append(box);
+  for (const src of pages) {
+    const img = document.createElement('img');
+    img.alt = '';
+    img.onload = () => {
+      if (--pending === 0) setTimeout(() => window.print(), 50);
+    };
+    img.onerror = () => { pending = -1; box.remove(); };
+    box.append(img);
+    img.src = src;
+  }
+  return true;
+}
+
 export function printCanvas(canvas, title) {
   const url = canvas.toDataURL('image/png');
+  if (!url.startsWith('data:image/png')) return false;
   const landscape = canvas.width >= canvas.height;
   const w = window.open('', '_blank');
-  if (!w) return false;
+  if (!w) return printInPage(url, landscape);
   const d = w.document;
   d.title = title;
   const st = d.createElement('style');

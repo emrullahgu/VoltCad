@@ -80,7 +80,9 @@ function showUpdateBanner(worker) {
     + 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 24px);'
     + 'background:var(--bg2,#1b1f26);border:1px solid var(--accent,#1f6feb);border-radius:10px;padding:8px 12px;box-shadow:0 6px 24px rgba(0,0,0,.45)';
   const txt = document.createElement('span');
-  txt.textContent = t('Yeni sürüm hazır — yenile');
+  txt.textContent = registry.viewerOpen && H()?.modelDoc?.name
+    ? t('Yeni sürüm hazır. Yenileyince açık çizimi tekrar seçmeniz gerekecek.')
+    : t('Yeni sürüm hazır — yenile');
   el.append(txt,
     btn(t('Sonra'), () => hideBanner(), false),
     btn(t('Yenile'), () => applyUpdate(worker), true));
@@ -125,7 +127,8 @@ function showReloadBanner() {
     + 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 24px);'
     + 'background:var(--bg2,#1b1f26);border:1px solid var(--accent,#1f6feb);border-radius:10px;padding:8px 12px;box-shadow:0 6px 24px rgba(0,0,0,.45)';
   const txt = document.createElement('span');
-  txt.textContent = t('Yeni sürüm etkinleşti; sayfa henüz yenilenmedi. Çizimi kaydedip yenileyin.');
+  txt.textContent = registry.viewerOpen ? t('Yeni sürüm etkinleşti. Yenileyince açık çizimi tekrar seçmeniz gerekecek.')
+    : t('Yeni sürüm etkinleşti; sayfa henüz yenilenmedi. Çizimi kaydedip yenileyin.');
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'btn primary';
@@ -159,6 +162,14 @@ function watchRegistration(reg) {
   setInterval(maybeUpdate, 15 * 60 * 1000);
 }
 
+const warmed = new Set();
+/** İsteğe bağlı bir önbellek grubunu ('dwg', 'pdf') hizmet işçisi hazır olunca bir kez ister (web görüntüleyici: açılan dosya türü). */
+export async function warmGroup(id) {
+  if (!SW_OK || warmed.has(id)) return;
+  warmed.add(id);
+  try { await navigator.serviceWorker.ready; const r = await swRequest(await activeWorker(), { type: 'PWA_CACHE', groups: [id] }, { done: (ty) => ty === 'PWA_CACHED', timeoutMs: 10 * 60 * 1000 }); if (r.failed) warmed.delete(id); } catch { warmed.delete(id); }
+}
+
 async function warmLanguage(code) {
   const groups = warmGroups(null, code);
   if (!groups.length) return;
@@ -187,9 +198,11 @@ if (SW_OK) {
     hadController = !!navigator.serviceWorker.controller;
     window.addEventListener('pagehide', () => { leaving = true; });
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      const reload = shouldReloadOnControllerChange({ hadController, updateRequested, reloading });
+      const reload = shouldReloadOnControllerChange({ hadController, updateRequested, reloading, keepOpen: !!(registry.viewerOpen && H()?.app?.fileName) });
+      const had = hadController;
       hadController = true;
       if (reload) reloadForUpdate();
+      else if (had && !reloading) { hideBanner(); showReloadBanner(); } // başka sekme güncelledi: açık çizim korunur
     });
     navigator.serviceWorker.ready.then((reg) => {
       watchRegistration(reg);
@@ -208,8 +221,8 @@ function groupLabel(id) {
     return t('Arayüz dili: {name}', { name: info?.name || code });
   }
   return ({
-    dwg: t('DWG açma ve DWG kaydetme (LibreDWG WebAssembly)'),
-    pdf: t('PDF içe aktarma (pdf.js)'),
+    dwg: registry.viewerOpen ? t('DWG ve DXF açma') : t('DWG açma ve DWG kaydetme (LibreDWG WebAssembly)'),
+    pdf: registry.viewerOpen ? t('PDF açma') : t('PDF içe aktarma (pdf.js)'),
     wasm: t('Diğer WebAssembly modülleri'),
   })[id] || id;
 }

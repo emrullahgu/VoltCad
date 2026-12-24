@@ -12,7 +12,7 @@
 /** Ön-önbellekten ve gruplardan tamamen çıkarılan yollar */
 export const SW_PRECACHE_EXCLUDE = /(^|\/)wasm\/occt\//;
 /** Hiçbir listeye girmeyenler: kaynak haritaları, SW'nin kendisi, plan raporu, Electron'a özel düz JSON kataloglar, belge/kaynak metinleri */
-export const PLAN_IGNORE = [/\.map$/, /(^|\/)sw\.js$/, /(^|\/)pwa-plan\.json$/, /^locales\//, /\.(md|txt)$/i, SW_PRECACHE_EXCLUDE];
+export const PLAN_IGNORE = [/\.map$/, /^viewer-report\.json$/, /(^|\/)sw\.js$/, /(^|\/)pwa-plan\.json$/, /^locales\//, /\.(md|txt)$/i, SW_PRECACHE_EXCLUDE];
 /** Her zaman çekirdekte olan kabuk dosyaları (public/ içeriği paket listesinde görünmez) */
 export const SHELL_FILES = Object.freeze([
   './', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'voltcad-yazi.svg', 'voltcad-logo.svg',
@@ -33,6 +33,7 @@ export const LAZY_RULES = Object.freeze([
   { group: 'dwg', test: /^libredwg[^/]*\.(wasm|m?js)$/ },        // DWG okuma (libredwg-web) ve yazma (public/wasm/libredwg-write.*)
   { group: 'dwg', test: /^dwgwriter\.worker\.m?js$/ },
   { group: 'pdf', test: /^pdf(\.worker)?(\.min)?\.m?js$/ },          // pdf.js (PDF içe aktarma)
+  { group: 'pdf', test: /^(openjpeg|jbig2|qcms_bg)\.wasm$/ },          // pdf.js resim çözücüleri (web görüntüleyici: pdfwasm/)
   { group: 'wasm', test: /\.wasm$/ },                                 // diğer WebAssembly ikilileri
 ]);
 
@@ -71,13 +72,14 @@ function ignored(fileName) { return PLAN_IGNORE.some((re) => re.test(fileName));
  * @param {{fileName:string, moduleIds?:string[]}} entry
  * @returns {{tier:'core'|'lazy'|'skip', group:string|null}}
  */
-export function classifyAsset(entry) {
+export function classifyAsset(entry, { viewer = false } = {}) {
   const fileName = String(entry?.fileName || '');
   if (!fileName || ignored(fileName)) return { tier: 'skip', group: null };
   if (SHELL_FILES.includes(fileName)) return { tier: 'core', group: null };
   const lang = localeOf(entry.moduleIds);
   if (lang) return { tier: 'lazy', group: 'locale:' + lang };
   const b = baseName(fileName);
+  if (viewer && b === 'parser.worker.js') return { tier: 'lazy', group: 'dwg' };
   if (CORE_RULES.some((re) => re.test(b))) return { tier: 'core', group: null };
   for (const r of LAZY_RULES) if (r.test.test(b)) return { tier: 'lazy', group: r.group };
   return { tier: 'core', group: null };
@@ -89,7 +91,7 @@ export function classifyAsset(entry) {
  * @param {{shell?:string[]}} [opts] kabuk dosyaları ('./' dışındakiler yalnız entries içinde varsa alınır)
  * @returns {{core:string[], coreBytes:number, groups:Object<string,{files:string[], bytes:number}>, sizes:Object<string,number>}}
  */
-export function buildPlan(entries, { shell = SHELL_FILES } = {}) {
+export function buildPlan(entries, { shell = SHELL_FILES, viewer = false } = {}) {
   const sizes = Object.create(null);
   const core = [];
   const groups = Object.create(null);
@@ -102,7 +104,7 @@ export function buildPlan(entries, { shell = SHELL_FILES } = {}) {
     if (!e || !e.fileName) continue;
     sizes[e.fileName] = Math.max(0, Number(e.size) || 0);
     if (seen.has(e.fileName)) continue;
-    const c = classifyAsset(e);
+    const c = classifyAsset(e, { viewer });
     if (c.tier === 'skip') continue;
     if (c.tier === 'core') add(core, e.fileName);
     else add((groups[c.group] || (groups[c.group] = { files: [], bytes: 0 })).files, e.fileName);
@@ -177,11 +179,13 @@ export function shouldNotifyUpdate(s) {
  *   Yeni SW eski `voltcad-<sürüm>` önbelleğini siler; yenilenmeyen sayfa eski kodla kalır ve isteğe bağlı eski parçaları
  *   (dwg, pdf, wasm, dil) artık bulamaz.
  * - İlk ziyarette clients.claim() ile ilk kez denetime girme (ikisi de false): yenileme yok (sayfa zaten güncel kodu çalıştırır).
+ * - Web görüntüleyicide başka sekme "Yenile" dediyse ve bu sekmede çizim açıksa (keepOpen): yenileme yok; çizim habersiz kapanmaz,
+ *   yerine "yenileyin" şeridi gösterilir (src/ext/pwa.js).
  * - Yenileme zaten başladıysa (reloading): tekrar yok.
  * @param {{hadController?:boolean, updateRequested?:boolean, reloading?:boolean}} s
  */
 export function shouldReloadOnControllerChange(s) {
-  if (!s || s.reloading) return false;
+  if (!s || s.reloading || (s.keepOpen && !s.updateRequested)) return false;
   return !!(s.hadController || s.updateRequested);
 }
 
@@ -257,7 +261,10 @@ const CORE_BYTES = ${Number(coreBytes) || 0};
 const abs = (p) => new URL(p, self.registration.scope).href;
 // HTTP önbelleği atlanır: index.html/manifest/public dosyaları karmasızdır; eski yanıt yeni sürümün önbelleğine girerse
 // (ör. GitHub Pages max-age) eski karmalı dosyalara bağlanır ve etkinleşmede eski önbellek silinince çevrimdışı açılış bozulur.
-const fresh = (p) => new Request(abs(p), { cache: 'reload' });
+// Vite'ın karmalı dosyaları (assets/ad-XXXXXXXX.uzantı) içerikle ad değiştirir: sayfanın az önce indirdiği kopya kullanılır,
+// ilk ziyarette her şey iki kez inmez.
+const HASHED = /^assets\\/.+-[\\w-]{8}\\.\\w+$/;
+const fresh = (p) => new Request(abs(p), { cache: HASHED.test(p) ? 'default' : 'reload' });
 const SCOPE_PATH = new URL(self.registration.scope).pathname;
 const GROUP_OF = new Map();
 for (const [g, l] of Object.entries(GROUPS)) for (const f of l) GROUP_OF.set(abs(f), g);

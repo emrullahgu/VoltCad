@@ -1,7 +1,7 @@
 // Ü6.6 ücretsiz web görüntüleyici: gizlilik (KVKK aydınlatma), Hakkında / Lisans (GPL-3) ve yardım pencereleri.
 // İçerik saf işlevlerdedir (privacyParagraphs / aboutParagraphs / helpRows; tests/web-viewer.test.js).
 // Lisans dosyaları derlemede pakete eklenir (vite.config.viewer.js): ./LICENSE.txt ve ./THIRD-PARTY.txt.
-import { getHost } from '../ext-api.js';
+import { getHost, registry } from '../ext-api.js';
 import { t } from '../i18n.js';
 import { VIEWER_CONFIG } from './config.js';
 
@@ -14,7 +14,7 @@ export function privacyParagraphs(cfg = VIEWER_CONFIG) {
     t('Veri sorumlusu (6698 sayılı KVKK m. 10): {controller}', { controller: cfg.controller }),
     t('VoltCAD ücretsiz görüntüleyici dosyalarınızı yalnız bu tarayıcıda açar. Çizimleriniz hiçbir sunucuya yüklenmez ya da paylaşılmaz; çizim içeriği veri sorumlusuna ulaşmaz.'),
     t('Analitik, reklam, izleme çerezi ya da üçüncü taraf betik kullanılmaz. Sayfa yalnız kendi alan adından ({domain}) dosya yükler; tarayıcının içerik güvenliği politikası başka adreslere bağlantıyı engeller.', { domain: cfg.domain }),
-    t('Bu cihazda saklananlar: son açılan dosyaların adları ve görünüm tercihleriniz. Çizimin kendisi yalnız siz son dosyalar için açıkça izin verirseniz bu cihazda saklanır. Tarayıcı verilerini silerek hepsini kaldırabilirsiniz.'),
+    t('Tarayıcı görünüm tercihlerinizi ve çevrimdışı kullanım için uygulama dosyalarını bu cihazda tutabilir. Tarayıcı verilerini silerek bunları kaldırabilirsiniz.'),
     t('İşlenen veri ve amaç: barındırma sunucusu bağlantı kayıtlarını (IP adresi, zaman, istenen dosya, tarayıcı bilgisi) yalnız siteyi sunmak, güvenliğini sağlamak ve arızaları gidermek için tutar.'),
     t('Hukuki sebep: KVKK m. 5/2(f) veri sorumlusunun meşru menfaati; mevzuat kayıt tutmayı zorunlu kılıyorsa m. 5/2(ç) hukuki yükümlülük.'),
     t('Toplama yöntemi: kayıtlar, sayfayı açtığınızda web sunucusu tarafından otomatik ve elektronik yolla oluşturulur.'),
@@ -58,10 +58,11 @@ export function helpRows() {
     ['AA', t('Alan / çevre (AA)'), 'area'],
     ['LIST', t('Nesne bilgisi: önce nesneyi tıklayıp seçin'), 'list'],
     ['F3', t('Ölçümde nesne yakalamayı aç / kapat')],
+    [t('Ölçek'), t('PDF açıkken: çizimi 1:N ölçeğine getirir; ölçümler gerçek uzunluğu verir')],
     [t('Katman'), t('Göz simgesi katmanı gösterir / gizler; Tümünü aç hepsini gösterir')],
-    ['REVIEWPDF', t('Görünümü PDF olarak indir (REVIEWPDF)'), 'reviewpdf'],
-    ['REVIEWPRINT', t('Görünümü yazdır (REVIEWPRINT)'), 'reviewprint'],
-    ['REVIEWPUBLISH', t('Bütün paftaları tek, çok sayfalı PDF olarak indir'), 'reviewpublish'],
+    ['REVIEWPDF', t('Tarayıcının yazdırma penceresini aç'), 'reviewpdf'],
+    ['REVIEWPRINT', t('Model görünümünü veya açık paftayı yazdır'), 'reviewprint'],
+    ['REVIEWPUBLISH', t('Bütün paftaları yazdır'), 'reviewpublish'],
   ];
 }
 
@@ -91,6 +92,13 @@ export function openAbout() {
   }));
 }
 
+/** Çevrimdışı kullanım ve ana ekrana ekleme (src/ext/pwa.js): Araçlar menüsü görüntüleyicide gizli olduğundan buradan açılır. */
+function offlineButtons(h, done) {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return [];
+  return [['pwastatus', t('Çevrimdışı kullanım…')], ['pwainstall', t('Uygulamayı yükle…')]].filter(([k]) => registry.actions[k])
+    .map(([k, label]) => h('button', { class: 'btn', type: 'button', onclick: done(() => setTimeout(() => registry.actions[k](), 0)) }, label));
+}
+
 export function openHelp() {
   open((h, done) => {
     const tb = h('table');
@@ -98,7 +106,7 @@ export function openHelp() {
     return {
       title: t('Görüntüleyici yardımı'),
       body: [tb, h('p', { class: 'muted' }, t('Düzenleme ve kaydetme bu ücretsiz görüntüleyicide yoktur.'), ' ', link(h, t('Bu sürümün kaynak kodu'), aboutLinks()[0][1]))],
-      extra: [h('button', { class: 'btn', type: 'button', onclick: done(openAbout) }, t('Hakkında / Lisans')), h('button', { class: 'btn', type: 'button', onclick: done(openPrivacy) }, t('Gizlilik'))],
+      extra: [...offlineButtons(h, done), h('button', { class: 'btn', type: 'button', onclick: done(openAbout) }, t('Hakkında / Lisans')), h('button', { class: 'btn', type: 'button', onclick: done(openPrivacy) }, t('Gizlilik'))],
     };
   });
 }

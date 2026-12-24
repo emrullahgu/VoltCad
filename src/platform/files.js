@@ -382,6 +382,14 @@ export function sharedFileName(header, i = 0) {
   return n || `paylasilan-${i + 1}`;
 }
 
+/** Uzantısız paylaşılan dosyanın (Android içerik kimliği) türü ilk baytlardan → 'dwg' | 'dxf' | 'pdf' | null */
+export function sniffDrawingExt(data) {
+  const s = String.fromCharCode(...new Uint8Array(data).subarray(0, 1024));
+  if (/^AC10\d\d/.test(s)) return 'dwg';
+  if (s.includes('%PDF-')) return 'pdf';
+  return /^AutoCAD Binary DXF|^(?:\xef\xbb\xbf)?\s*(?:999\r?\n[^\n]*\n\s*)*0\r?\n\s*SECTION/.test(s) ? 'dxf' : null;
+}
+
 /** Manifest share_target girdisi (public/manifest.webmanifest ile aynı tutulur; test eşitliği denetler) */
 export const SHARE_TARGET_MANIFEST = Object.freeze({
   action: './?' + SHARE_PARAM + '=1',

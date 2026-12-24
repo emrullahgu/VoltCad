@@ -36,10 +36,14 @@ gruplar** indirilir; böylece güncellemeden sonra da DWG ve seçili dil çevrim
 kurulum yine tamamlanır (en iyi çaba); çekirdek dosyalarından biri inmezse kurulum düşer ve eski sürüm çalışmaya devam eder.
 Kurulum indirmeleri HTTP önbelleğini atlar (`cache: 'reload'`): `index.html`, manifest ve `public/` dosyaları karmasızdır;
 tarayıcı önbelleğindeki eski `index.html` yeni sürümün önbelleğine girseydi eski karmalı dosyalara bağlanır, eski önbellek
-etkinleşmede silinince çevrimdışı açılış bozulurdu.
+etkinleşmede silinince çevrimdışı açılış bozulurdu. Karmalı `assets/ad-XXXXXXXX.uzantı` dosyaları içerikle ad değiştirdiğinden tarayıcı
+önbelleğinden alınır: ilk ziyarette sayfanın indirdiği dosyalar ikinci kez inmez.
 
 İlk ziyarette katalog parçaları SW sayfayı denetlemeden önce iner ve yakalanmaz; `src/ext/pwa.js` SW hazır olunca etkin dilin
 grubunu önbelleğe ister (`PWA_CACHE`). Dil değişince aynı şey yapılır.
+
+Web görüntüleyicide `dwg` grubu ayrıştırma işçisini ve LibreDWG WASM dosyasını içerir. İlk açılışta yalnız çekirdek
+ve seçili dil gerekir. Çizim açılınca ilgili okuyucu grubu istenir. Güncelleme bildirimi açık çizimi yeniden seçmek gerektiğini belirtir.
 
 ## Güncelleme
 
@@ -51,7 +55,8 @@ grubunu önbelleğe ister (`PWA_CACHE`). Dil değişince aynı şey yapılır.
 - Yenileme kararı `shouldReloadOnControllerChange` (src/pwa/plan.js): sayfa açılışta denetleniyorduysa ya da bu sekmede
   "Yenile" dendiyse denetleyici değişiminde yenilenir. İlk ziyaretteki ilk `clients.claim()` yenilemez, ama sonrasında sayfa
   denetlenir sayılır; böylece ilk ziyarette açık kalan sekmede sonraki güncelleme de yenilemeyi tetikler (yoksa sayfa eski kodla
-  kalır ve silinen eski önbellekteki isteğe bağlı parçaları bulamaz).
+  kalır ve silinen eski önbellekteki isteğe bağlı parçaları bulamaz). Web görüntüleyicide çizim açıksa ve "Yenile" başka
+  sekmede dendiyse (`keepOpen`) sayfa yenilenmez, yalnız şerit gösterilir.
 - Kullanıcı tarayıcının "sayfadan ayrıl?" sorusunda kalmayı seçerse sayfa yenilenmez; birkaç saniye sonra "Yeni sürüm
   etkinleşti; sayfa henüz yenilenmedi" şeridi ve "Yenile" düğmesi gösterilir.
 - Uzun açık sekmelerde saatte bir ve sekmeye dönüldüğünde `registration.update()` çağrılır (yalnız kendi kökenimizdeki `sw.js`).

@@ -66,20 +66,21 @@ export function optionsToFilter(o) {
 }
 
 /** "1-3, 5, 8-" / "*" / "tümü" biçimli sayfa aralığı → artan, tekrarsız sayfa numaraları (1..n) */
-export function parsePageRange(s, n) {
+export function parsePageRange(s, n, limit = Infinity) {
   if (Array.isArray(s)) return [...new Set(s.map((v) => v | 0).filter((v) => v >= 1 && v <= n))].sort((a, b) => a - b);
   if (typeof s === 'number') return [Math.min(Math.max(1, s | 0), n)];
   const str = String(s ?? '').trim().toLowerCase();
   if (!str) return [1];
-  if (str === '*' || str === 'all' || str === 'tümü' || str === 'tumu' || str === 'hepsi') return Array.from({ length: n }, (_, i) => i + 1);
+  if (str === '*' || str === 'all' || str === 'tümü' || str === 'tumu' || str === 'hepsi') return Array.from({ length: Math.min(n, limit + 1) }, (_, i) => i + 1);
   const out = new Set();
   for (const part of str.split(/[,;\s]+/).filter(Boolean)) {
     const m = part.match(/^(\d*)\s*-\s*(\d*)$/);
     if (m) {
       let a = m[1] ? +m[1] : 1, b = m[2] ? +m[2] : n;
       if (a > b) [a, b] = [b, a];
-      for (let i = Math.max(1, a); i <= Math.min(n, b); i++) out.add(i);
+      for (let i = Math.max(1, a); i <= Math.min(n, b) && out.size <= limit; i++) out.add(i);
     } else if (/^\d+$/.test(part)) { const v = +part; if (v >= 1 && v <= n) out.add(v); }
+    if (out.size > limit) break;
   }
   const arr = [...out].sort((a, b) => a - b);
   return arr.length ? arr : [1];
@@ -580,14 +581,22 @@ const ocIds = (oc) => {
   return [];
 };
 
-/** pdf.js belgesini açar (ArrayBuffer kopyalanır: pdf.js aktarımı kaynağı ayırmasın) */
 /** pdf.js belgesini kapatır (sürüme göre loadingTask.destroy / destroy) */
 export async function closePdf(pdf) {
   try { if (pdf?.loadingTask?.destroy) await pdf.loadingTask.destroy(); else await pdf?.destroy?.(); } catch { /* yok say */ }
 }
-export async function openPdf(data, pdfjs) {
-  const u8 = data instanceof Uint8Array ? data.slice() : new Uint8Array(data).slice();
-  return pdfjs.getDocument({ data: u8, isEvalSupported: false, disableFontFace: true, useSystemFonts: false }).promise;
+/** Varsayılan olarak kaynağı koru. Görüntüleyici tek kullanımlık tamponu doğrudan işçiye aktarır. */
+export async function openPdf(data, pdfjs, extra = {}, { transfer = false, onPassword = null } = {}) {
+  const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+  const task = pdfjs.getDocument({ data: transfer ? bytes : bytes.slice(), isEvalSupported: false, disableFontFace: true, useSystemFonts: false, ...extra, onPassword: undefined });
+  // onPassword(yanlışMı) → parola | null (vazgeç: PasswordException ile biter)
+  if (onPassword) task.onPassword = (update, reason) => { Promise.resolve(onPassword(reason === 2)).then((p) => update(p ?? new Error('cancelled')), update); };
+  try {
+    return await task.promise;
+  } catch (err) {
+    await closePdf(task);
+    throw err;
+  }
 }
 
 /** İletişim kutusu için ön bilgi: sayfa sayısı, ilk sayfa boyutu (mm), OCG listesi */
@@ -680,7 +689,7 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
   const gapPt = 10 / PT_MM; // sayfalar arası 10 mm (kâğıtta)
 
   for (const pageNo of list) {
-    if (ents.length >= maxEnts) break;
+    if (ents.length >= maxEnts) { stats.truncated = true; break; }
     const page = await pdf.getPage(pageNo);
     const vp = page.getViewport({ scale: 1 });
     // kullanıcı uzayı → sayfa uzayı (punto, alt-sol orijin, y yukarı; /Rotate ve kırpma kutusu dahil)
@@ -855,7 +864,7 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
         }
         default: break;
       }
-      if (ents.length + strokes.length > maxEnts) break;
+      if (ents.length + strokes.length > maxEnts) { stats.truncated = true; break; }
     }
 
     // birleştirme → nesneler
@@ -879,6 +888,7 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
       textRecs.forEach((r, idx) => { const key = `${Math.floor(r.x / G)},${Math.floor(r.y / G)}`; if (!grid.has(key)) grid.set(key, []); grid.get(key).push(idx); });
       let last = null; // son doğrudan eşlenen görünür kayıt (eşleşmeyen yazıya yalnız renk/katman ödünç verir)
       for (const it of tc.items) {
+        if (o.strictLimit && ents.length >= maxEnts) { stats.truncated = true; break; }
         if (!it.str || !it.str.trim()) continue;
         const t = it.transform; // kullanıcı uzayı (CTM dahil)
         const p = ap(Dm, t[4], t[5]);
@@ -913,6 +923,8 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
         stats.texts++;
       }
     }
+    if (o.strictLimit && stats.truncated) break;
+    if (o.cleanupPages) page.cleanup?.();
   }
   return {
     entities: ents, pages: total, page: list[0], pageList: list, texts: stats.texts, stats,

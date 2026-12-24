@@ -9,7 +9,7 @@ import {
   detectFileCaps, chooseOpenBackend, chooseSaveBackend, capabilityRows, normalizeExts, acceptAttr, pickerTypes, mimeForName, extOfName,
   isAbort, ensureWritable, writeToHandle, createFileService, recentEligible, addRecent, sanitizeRecent, recentKey, createRecentStore,
   opfsBlobs, shareTargetCount, stripShareParam, sharedFileName, SHARE_TARGET_MANIFEST, shareTargetSwSource, SHARE_CACHE,
-  SHARE_MAX_FILES, RECENT_MAX, RECENT_MAX_FILE, consentOn, snapshotBytes, hasCreateWritable,
+  SHARE_MAX_FILES, RECENT_MAX, RECENT_MAX_FILE, consentOn, snapshotBytes, hasCreateWritable, sniffDrawingExt,
 } from '../src/platform/files.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -416,6 +416,14 @@ test('URL yardımcıları: share-target sayısı, parametre çıkarma, güvenli 
   assert.equal(sharedFileName(encodeURIComponent('C:\\a\\b.dxf')), 'b.dxf');
   assert.equal(sharedFileName('%E0%A4%A'), '%E0%A4%A', 'bozuk kodlama ham kalır');
   assert.equal(sharedFileName('', 2), 'paylasilan-3');
+});
+
+test('uzantısız paylaşılan dosyanın türü içerikten bulunur', () => {
+  const x = (s) => sniffDrawingExt(new TextEncoder().encode(s).buffer);
+  assert.deepEqual(['AC1032\0\0', '%PDF-1.7\n', '  0\r\nSECTION\r\n  2\r\nHEADER', '999\nyorum\n0\nSECTION\n', 'AutoCAD Binary DXF\r\n', 'PK\x03\x04', '<html>', ''].map(x),
+    ['dwg', 'pdf', 'dxf', 'dxf', 'dxf', null, null, null]);
+  for (const f of ['example_2000.dwg', 'example_2018.dwg']) assert.equal(sniffDrawingExt(fs.readFileSync(path.join(ROOT, 'samples', f))), 'dwg');
+  for (const f of ['example_2000.dxf', 'layout_test.dxf']) assert.equal(sniffDrawingExt(fs.readFileSync(path.join(ROOT, 'samples', f))), 'dxf');
 });
 
 /** SW ortamı taklidi: çoklu dinleyici, Cache Storage */

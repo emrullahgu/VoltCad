@@ -12,12 +12,16 @@
 //   - çizimi cihazda saklamaz: belge hep "temiz"dir (lockReview → keepDocClean), eski kurtarma kaydı silinir (boot.js).
 // Ağa hiçbir şey gönderilmez; analitik yoktur. Dosyalar yalnız tarayıcıda işlenir.
 import { registerInit, registerCommand, registerAction, registry, getHost } from '../ext-api.js';
-import { lockReview } from '../ext/review.js';
+import { lockReview, refreshLayouts } from '../ext/review.js';
 import { journal } from '../ext/journal.js';
 import { t } from '../i18n.js';
+import { platform } from '../platform.js';
+import { warmGroup } from '../ext/pwa.js';
 import { VIEWER_CONFIG } from './config.js';
-import { VIEWER_OPEN_EXT } from './manifest.js';
+import { canOpenInViewer, createViewerOpen } from './open.js';
+import { printViewer } from './print.js';
 import { installPdfOpen } from './pdfopen.js';
+import { isPdfDoc, openPdfScale } from './pdfscale.js';
 import { openPrivacy, openAbout, openHelp } from './dialogs.js';
 
 const HAS_DOM = typeof document !== 'undefined' && typeof window !== 'undefined';
@@ -25,15 +29,12 @@ const HAS_DOM = typeof document !== 'undefined' && typeof window !== 'undefined'
 /** Görüntüleyici derlemesinde çalışıldığını diğer modüllere bildirir (yalnız bilgi; güvence değildir). */
 globalThis.__VOLTCAD_VIEWER__ = true;
 
-/** Dosya adı görüntüleyicide açılabilir mi. */
-export function canOpenInViewer(name) {
-  const m = String(name ?? '').toLowerCase().match(/\.([a-z0-9]+)$/);
-  return !!m && VIEWER_OPEN_EXT.includes(m[1]);
-}
+export { canOpenInViewer };
 
 // ---- arayüz ----
 const CSS = `
 body.voltcad-viewer #editGroup, body.voltcad-viewer #downloadBtn, body.voltcad-viewer #emptyNew,
+body.voltcad-viewer #toolbar .sep, body.voltcad-viewer #toolbar .tool[data-cmd^="@"],
 body.voltcad-viewer #fileGroup > :not(:first-child),
 body.voltcad-viewer [data-toggle="snap"], body.voltcad-viewer [data-toggle="polar"],
 body.voltcad-viewer [data-toggle="otrack"], body.voltcad-viewer [data-toggle="dyn"],
@@ -46,12 +47,23 @@ body.voltcad-viewer #tab-props input, body.voltcad-viewer #tab-props select, bod
 body.voltcad-viewer #tab-props button { pointer-events: none; }
 .vw-links { display: flex; gap: 8px; align-items: center; }
 .vw-links a, .vw-links button { white-space: nowrap; }
-.vw-pro { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--accent); color: var(--fg, inherit); text-decoration: none; font-weight: 600; }
+.vw-pro { display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 8px; border: 1px solid var(--accent); color: var(--fg, inherit); text-decoration: none; font-weight: 600; }
+body.touch-ui .vw-pro { min-height: 44px; }
+body.voltcad-viewer .rv-bar { overscroll-behavior-x: contain; }
+body.voltcad-viewer .rv-bar select { max-width: min(160px, 40vw); }
+body.voltcad-viewer:has(#empty:not(.hidden)) :is(.rv-bar, .vc-touchnav) { display: none; }
+body.voltcad-viewer .empty-card { overflow-wrap: anywhere; min-width: 0; }
 .vw-note { font-size: 12px; opacity: .8; }
 .vw-dlg p, .vw-dlg li { max-width: 62ch; }
 @media (max-width: 1280px) { .vw-note { display: none; } }
-@media (max-width: 560px) { .vw-links .btn { display: none; } /* yardım penceresinden (?) ulaşılır */ .vw-pro { padding: 4px 6px; font-size: 12px; }
-  body.voltcad-viewer .brand span { display: none; } body.voltcad-viewer .topbar { gap: 4px; padding: 6px; } body.voltcad-viewer .tb-group { padding: 0 2px; } }
+@media (max-width: 900px) { .vw-links .btn { display: none; } /* yardım penceresinden (?) ulaşılır */ .vw-pro { padding: 4px 6px; font-size: 12px; }
+  /* 360 px: Aç, Pro bağlantısı, panel ve ? hep ekranda kalır; ızgara / yakalama / kalınlık / zemin düğmeleri tablet ve üstünde */
+  body.voltcad-viewer .brand-word, body.voltcad-viewer #toggleGroup > :is([data-toggle], [data-xtoggle]) { display: none; } body.voltcad-viewer .brand { margin: 0; } body.voltcad-viewer .topbar { gap: 4px; padding: calc(6px + env(safe-area-inset-top, 0px)) calc(6px + env(safe-area-inset-right, 0px)) 6px calc(6px + env(safe-area-inset-left, 0px)); } body.voltcad-viewer .tb-group { padding: 0 2px; } }
+@media (max-width: 400px) { body.voltcad-viewer .brand { display: none; } }
+@media (max-height: 480px) {
+  body.voltcad-viewer .empty-logo, body.voltcad-viewer .empty-card p { display: none; }
+  body.voltcad-viewer .empty-card { padding: 6px 12px; }
+}
 `;
 
 /** Yukarıdaki kuralın gizlediği durum çubuğu düğmeleri: özelleştirme menüsünde (src/ext/statusbar.js) de listelenmez. */
@@ -110,8 +122,29 @@ function buildChrome() {
     }
     if (ps[1]) ps[1].textContent = t('Ücretsiz görüntüleyici: katmanlar, ölçüm, paftalar ve PDF / yazdırma. Düzenleme ve kaydetme yoktur. Dosyalar bilgisayarınızda işlenir, sunucuya yüklenmez.');
   }
+  // Android / iOS belge seçicisi .dwg ve .dxf türünü tanımayınca bu dosyaları seçilemez gösterir: süzgeç kaldırılır,
+  // seçilen dosya yine onFileInput / filterFilePlatform ile denetlenir
+  if (['android', 'ios'].includes(platform())) document.getElementById('fileInput')?.removeAttribute('accept');
   const input = document.getElementById('cmdInput');
-  if (input) input.placeholder = 'Z, ZE, P, DI, AA, LIST, REVIEWPDF…';
+  if (input) input.placeholder = 'Z, ZE, P, DI, AA, LIST, REVIEWPRINT…';
+}
+
+/** İnceleme çubuğuna "Ölçek" düğmesi (yalnız PDF açıkken): kâğıt mm'si yerine gerçek uzunluk ölçülür. */
+function scaleButton(H) {
+  const bar = HAS_DOM && document.querySelector('.rv-bar');
+  if (!bar) return;
+  let b = document.getElementById('vwScale');
+  if (!b) {
+    b = document.createElement('button');
+    b.id = 'vwScale';
+    b.type = 'button';
+    b.className = 'btn small';
+    b.textContent = t('Ölçek');
+    b.title = t('PDF ölçeği');
+    b.addEventListener('click', () => openPdfScale(H));
+    bar.insertBefore(b, bar.querySelector('select'));
+  }
+  b.hidden = !isPdfDoc(H.modelDoc);
 }
 
 function rejectNames(names) {
@@ -215,16 +248,43 @@ export function installViewerEdit(H) {
   app.hiddenStatusItems = HIDDEN_STATUS_ITEMS;
 }
 
+/** Açılan dosya türünün okuyucusu (önbellek grubu): ilk ziyarette hizmet işçisi sayfayı denetlemeden iner, sonra istenir. */
+export function readerGroup(name) {
+  return /\.(dwg|dxf)$/i.test(name || '') ? 'dwg' : /\.pdf$/i.test(name || '') ? 'pdf' : null;
+}
+
 registerInit((H) => {
+  registry.viewerOpen = createViewerOpen(H);
+  registry.actions.reviewprint = registry.actions.reviewpdf = () => printViewer(H);
+  registry.actions.reviewpublish = () => printViewer(H, true);
+  const disabled = new Set(['fileplatform', 'recentfiles', 'sharefile']);
+  for (const id of disabled) delete registry.actions[id];
+  for (const [alias, id] of Object.entries(registry.commands)) if (disabled.has(id)) delete registry.commands[alias];
   lockReview(true);
   journal.enabled = false; // işlem günlüğü (IndexedDB) görüntüleyicide gereksiz: açılan dosya adları da yazılmaz
   installPdfOpen();
   filterFilePlatform(registry.filePlatform);
-  // komut satırı eklentileri app.prompt'u daha sonra sarar (geçmişe ham ileti yazar): sarma her açılışta en dışa alınır;
-  // önceki dosyanın pafta istemi de sıfırlanır
-  (H?.modelDoc || H?.doc)?.on?.((kind) => { if (kind === 'load') { wrapPrompt(H); H.app?.prompt?.(t('Komut:')); } });
+  if (registry.filePlatform) registry.filePlatform.save = async () => null;
+  // Önceki çizimin çözülmüş resimlerini bırak. Çevrimdışı kullanım için yalnız okuyucuyu iste.
+  const model = H?.modelDoc || H?.doc;
+  model?.on?.((kind) => {
+    if (kind !== 'load') return;
+    H.renderer?.imgCache?.clear();
+    H.renderer?.adjCache?.clear();
+    const g = readerGroup(model.name);
+    if (g) warmGroup(g);
+    if (H.app) H.app.lastDistance = undefined; // önceki çizimin ölçümü PDF ölçeğinde kullanılmasın
+    scaleButton(H);
+    wrapPrompt(H);
+    H.app?.prompt?.(t('Komut:'));
+  });
   buildChrome();
   // main.js üst çubuğu ve boş kartı setHost'tan sonra kurar: bir sonraki görevde yeniden uygula
   // (çift tık işleyicisi: açıklama / tarama eklentileri kendi düzenleme penceresini sarar, en dışa görüntüleyici gelir)
-  if (HAS_DOM) setTimeout(() => { buildChrome(); lockReview(true); installViewerEdit(H); }, 0);
+  if (HAS_DOM) setTimeout(() => {
+    buildChrome();
+    lockReview(true);
+    installViewerEdit(H);
+    document.getElementById('layoutTabs')?.addEventListener('click', refreshLayouts);
+  }, 0);
 });

@@ -28,7 +28,7 @@ self.onmessage = async (ev) => {
   stopAllGeometry(); // d2/perfworker: önceki açılışın süren geometri akışı (varsa) durur
   try {
     const lib = await getLib();
-    const out = parseDrawing(lib, { Dwg_File_Type, Dwg_Object_Type }, name, buffer);
+    const out = parseDrawing(lib, { Dwg_File_Type, Dwg_Object_Type }, name, buffer, { viewer: ev.data.viewer === true });
     const geom = ev.data.geom | 0; // d2/perfworker: önce çizim, ardından (ana taraf onu açarken) parça parça geometri
     const ts = performance.now();
     self.postMessage({ id, ok: true, db: out, geom: geom ? 'pending' : undefined, geomMode: geom || undefined });

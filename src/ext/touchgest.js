@@ -46,6 +46,9 @@ registerSysvar('VCTOUCHBTN', {
   onChange: () => refreshButtons(),
 });
 
+/** Salt okunur inceleme / web görüntüleyici: geri al ve yinele jestleri ile düğmeleri yoktur. */
+const reviewing = () => sv('VCREVIEW', 0) === 1;
+
 const toast = (msg) => getHost()?.toast?.(msg);
 
 registerCommand(['DOKUNJEST', 'TOUCHGEST'], 'touchgest');
@@ -237,7 +240,7 @@ function handle(out, ed) {
         if (g.type === 'doubletap') suppressDblUntil = now() + 600; // tarayıcının dblclick'i ikinci kez düzenleme açmasın
         const tool = !!ed.tool;
         const hit = g.type === 'doubletap' && !tool && !(own && penMode()) ? hitAt(ed, g.x, g.y) != null : false;
-        const a = gestureAction(g, { tool, hit, dtap: sv('VCTOUCHDTAP', 1), multiTap: sv('VCTOUCHMULTI', 1) });
+        const a = gestureAction(g, { tool, hit, dtap: sv('VCTOUCHDTAP', 1), multiTap: reviewing() ? 0 : sv('VCTOUCHMULTI', 1) });
         if (a) setTimeout(() => act(a, g, ed), 0); // editör bu dokunuşu işledikten sonra
         break;
       }
@@ -259,6 +262,18 @@ function schedule() {
     if (!lastEd) return;
     handle(R.tick(now()), lastEd);
   }, Math.max(0, dl - now()) + 1);
+}
+
+/** Ekran dönünce eski koordinatlarla nokta konmasın. Etkin ölçüm komutu yeni dokunuşu bekler. */
+export function cancelTouchForRotation() {
+  if (R.touchCount && lastEd) {
+    const ids = [...lastEd.pointers.keys()].filter((id) => R.isTracked(id));
+    release(lastEd, ids);
+    cancelLoupe(lastEd);
+  }
+  R.reset();
+  own = false;
+  schedule();
 }
 
 /** İşaretçi süzgeci (src/editor.js bind). true: olay tüketildi. */
@@ -317,11 +332,17 @@ body.touch-ui .vc-touchnav.on { display: flex; }
   background: rgba(30,34,40,.82); color: #e8eaed; font-size: 20px; line-height: 1; display: grid; place-items: center; touch-action: manipulation; }
 .vc-touchnav button[aria-pressed="true"] { background: #1565c0; border-color: #4fc3f7; }
 body.light .vc-touchnav button { background: rgba(255,255,255,.9); color: #222; border-color: rgba(0,0,0,.2); }
+/* inceleme çubuğu (.rv-bar, 44 px düğmeler) telefonda bütün genişliği kaplar: düğmeler onun altında başlar */
+body.review-mode .vc-touchnav { top: calc(68px + env(safe-area-inset-top, 0px)); }
+body.review-mode .vc-touchnav .vc-edit { display: none; }
+@media (max-height: 480px) { body.review-mode .vc-touchnav { flex-direction: row; } }
 [dir="rtl"] .vc-touchnav { right: auto; left: calc(8px + env(safe-area-inset-left, 0px)); }
 `;
 
 registerInit((host) => {
   if (!HAS_DOM) return;
+  window.addEventListener('orientationchange', cancelTouchForRotation);
+  window.screen?.orientation?.addEventListener?.('change', cancelTouchForRotation);
   if (!document.getElementById('touchgest-css')) {
     const st = document.createElement('style');
     st.id = 'touchgest-css';
@@ -360,8 +381,8 @@ registerInit((host) => {
   btn('+', t('Yakınlaştır'), () => zoomCenter(2));
   btn('−', t('Uzaklaştır'), () => zoomCenter(0.5));
   btn('⤢', t('Sığdır'), () => host.renderer?.zoomExtents());
-  btn('↶', t('Geri al'), run('U'));
-  btn('↷', t('Yinele'), run('REDO'));
+  btn('↶', t('Geri al'), run('U')).classList.add('vc-edit');
+  btn('↷', t('Yinele'), run('REDO')).classList.add('vc-edit');
   const lb = btn('⌕', t('Büyüteç: araçta her dokunuşta'), toggleLoupe);
   wrap.append(nav);
   refreshButtons = () => {

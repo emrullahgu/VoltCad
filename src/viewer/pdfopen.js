@@ -1,16 +1,20 @@
 // Ü6.6 ücretsiz web görüntüleyici: PDF AÇMA (düzenleyicideki PDFIMPORT diyaloğunun yerine).
 //
 // - Seçenek sorulmaz: ölçek 1:1 (kâğıt mm), varsayılan süzgeç, PDF katmanları. Yalnız çok sayfalı PDF'te sayfa sorulur.
-// - PDF önce tümüyle çözümlenir; yalnız vektörel içerik varsa belge değiştirilir. Taranmış, bozuk ya da parolalı
-//   PDF'te açık çizim olduğu gibi kalır.
+// - PDF önce tümüyle çözümlenir, sonra belge değiştirilir. Taranmış sayfa resim olarak açılır (pdfraster.js). Bozuk, boş ya
+//   da parolalı PDF'te açık çizim olduğu gibi kalır.
 // - İçerik doc.load ile tek adımda yüklenir (commit yok): belge koruması delinmez, geri alma adımı / "kaydedilmemiş"
 //   durumu oluşmaz ve işlem günlüğü (src/ext/journal.js, IndexedDB) çizim verisini görmez.
 import { registry, getHost } from '../ext-api.js';
 import { loadPdfjs } from '../pdfimport.js';
-import { openPdf, closePdf, inspectPdf, importPdfDoc, applyPdfImport, filterToOptions, DEFAULT_FILTER } from '../pdfimport2.js';
+import { openPdf, closePdf, inspectPdf, importPdfDoc, applyPdfImport, filterToOptions, DEFAULT_FILTER, parsePageRange } from '../pdfimport2.js';
+import { rasterPages, rasterBudget, RASTER_LAYER } from './pdfraster.js';
+import { setPdfScale } from './pdfscale.js';
 import { t, tn } from '../i18n.js';
 
-const ENGINE = { loadPdfjs, openPdf, closePdf, inspectPdf, importPdfDoc };
+/** JPEG 2000 / JBIG2 taramaları çözen pdf.js WASM dosyaları: derleme kendi kökenimize koyar (vite.config.viewer.js pdfWasm). */
+const wasmUrl = () => (typeof document === 'undefined' ? {} : { wasmUrl: new URL('./pdfwasm/', document.baseURI).href });
+const ENGINE = { loadPdfjs, openPdf: (data, lib, extra) => openPdf(data, lib, { ...wasmUrl(), stopAtErrors: true, ...extra }, { transfer: true, onPassword: extra?.onPassword }), closePdf, inspectPdf, importPdfDoc, rasterPages };
 const HEADER = Object.freeze({ INSUNITS: 4 });
 
 /** Motor seçenekleri: görüntüleyicide hep aynı (kullanıcının düzenleyici tercihleri okunmaz). */
@@ -20,6 +24,9 @@ export function viewerPdfOptions(pages) {
 
 /** importPdfDoc sonucunu yeni çizim olarak yükler (tek adım). */
 export function loadPdfResult(doc, r, name) {
+  // Beyaz (ACI 7) açık zeminde ve baskıda siyaha çevrilir: PDF'te yazının altını örten beyaz kutu siyah basılır, yazıyı gizlerdi.
+  // PDF'in beyazı kâğıttır: zemin renginde çizilir (src/renderer.js).
+  for (const e of r.entities) if (e.colorIndex === 7) e._paper = true;
   // çizgi tipleri: ayrı tabloya eklenir (load ltypeDefs ile alır; önceki dosyanınki kalmaz) ve nesne başvuruları düzeltilir
   const ltypes = new Map();
   applyPdfImport({ layers: new Map(), addLayer() {}, ltypes }, r);
@@ -27,6 +34,7 @@ export function loadPdfResult(doc, r, name) {
     header: { ...HEADER }, blocks: [], entities: r.entities, ltypeDefs: ltypes,
     layers: [{ name: '0', colorIndex: 7 }, ...(r.layers || []).filter((L) => L.name !== '0').map((L) => ({ name: L.name, color: parseInt(String(L.color || '#ffffff').slice(1), 16), off: !!L.off }))],
   }, name);
+  setPdfScale(doc, 1); // kâğıt ölçüsü; gerçek ölçek: pdfscale.js
 }
 
 /** Çok sayfalı PDF'te sayfa sorusu → sayfa aralığı | null (vazgeçildi). */
@@ -43,17 +51,37 @@ function askPages(H, name, info) {
   });
 }
 
+/** Parola sorusu → parola | null (vazgeçildi). Parola saklanmaz. */
+function askPassword(H, name, wrong) {
+  const { h } = H;
+  return H.openDlg((f, resolve, close) => {
+    const pw = h('input', { type: 'password', autocomplete: 'off', autofocus: true });
+    f.addEventListener('submit', (e) => { e.preventDefault(); resolve(pw.value); close(); });
+    f.append(h('h2', {}, t('PDF parola korumalı')), h('p', { role: wrong ? 'alert' : 'note' }, wrong ? t('Parola yanlış. Tekrar deneyin.') : name),
+      h('label', {}, t('Parola'), pw),
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
+        h('button', { class: 'btn primary', type: 'submit' }, t('Aç'))));
+  });
+}
+
 /** Dosya içe aktarıcısı imzasıyla PDF açıcı (registry.fileImporters.pdf). engine / ask test için değiştirilebilir. */
-export function createPdfOpener({ hostFn = getHost, engine = ENGINE, ask = askPages } = {}) {
+export function createPdfOpener({ hostFn = getHost, engine = ENGINE, ask = askPages, askPw = askPassword } = {}) {
   const opener = async function viewerPdfOpen(name, buffer, ctx = {}) {
     const H = hostFn();
     const doc = H?.modelDoc || H?.doc;
     if (!doc) return false;
-    let pdf = null;
+    let pdf = null, password, cancelled = false;
+    const onPassword = async (wrong) => {
+      ctx.busy?.(false);
+      const p = await askPw(H, name, wrong);
+      if (p == null) cancelled = true; else ctx.busy?.(true, t('PDF çözümleniyor…'));
+      password = p;
+      return p;
+    };
     try {
       ctx.busy?.(true, t('PDF çözümleniyor…'));
       const lib = await engine.loadPdfjs();
-      pdf = await engine.openPdf(buffer, lib);
+      pdf = await engine.openPdf(buffer, lib, { onPassword });
       const info = await engine.inspectPdf(pdf);
       let pages = '1';
       if (info.pages > 1) {
@@ -62,7 +90,49 @@ export function createPdfOpener({ hostFn = getHost, engine = ENGINE, ask = askPa
         if (!pages) return false;
         ctx.busy?.(true, t('PDF çözümleniyor…'));
       }
-      const r = await engine.importPdfDoc(pdf, viewerPdfOptions(pages), lib);
+      const budget = rasterBudget();
+      const limit = budget.totalPx === 24e6 ? 32 : 128;
+      const opts = viewerPdfOptions(pages);
+      if (info.pages > limit && parsePageRange(pages, info.pages, limit).length > limit) {
+        H.toast?.(t('Bellek sınırı nedeniyle en fazla {n} sayfa seçin.', { n: limit }), true);
+        return false;
+      }
+      const o = { ...opts, cleanupPages: true, strictLimit: true, maxEntities: limit === 32 ? 150000 : 300000 };
+      let r, damaged = false, dense = false;
+      try { r = await engine.importPdfDoc(pdf, o, lib); } catch (err) {
+        // Hasarlı içerik: okunabilen bölüm gösterilir, eksik olabileceği söylenir. Baytlar işçidedir; oradan geri alınır.
+        if (typeof pdf.getData !== 'function') throw err;
+        console.warn('PDF sayfası hasarlı; kurtarma kipi', err);
+        const data = await pdf.getData();
+        await engine.closePdf(pdf);
+        pdf = null;
+        pdf = await engine.openPdf(data, lib, { stopAtErrors: false, ...(password != null ? { password } : {}) });
+        r = await engine.importPdfDoc(pdf, o, lib);
+        damaged = true;
+      }
+      if (r.stats?.truncated && info.pages === 1 && engine.rasterPages) {
+        // Tek sayfa sınırı aşıyor: daha az sayfa seçilemez. Eksik çizim yerine sayfanın tamamı resim olarak açılır.
+        dense = true;
+        r = { page: 1, pages: 1, pageList: [1], entities: [], layers: [] };
+      }
+      if (r.stats?.truncated) {
+        H.toast?.(t('PDF nesne sınırı aşıldı. Daha az sayfa seçin.'), true);
+        return false;
+      }
+      const scan = !r.entities.length;
+      let ras = null;
+      if (engine.rasterPages) {
+        if (scan) ctx.busy?.(true, t('PDF sayfası resme dönüştürülüyor…'));
+        try { ras = await engine.rasterPages(pdf, r.pageList || [r.page ?? 1], lib, { all: scan, budget }); } catch (err) {
+          if (scan) throw err;
+          console.warn('PDF sayfa resmi', err);
+          ras = { entities: [], failed: true };
+        }
+      }
+      // Sayfa resmi sayfanın tamamını (vektörler dahil) içerir ve en üste konur: altta kalsaydı koyu zeminde beyaza çevrilen siyah
+      // yazı ve çizgiler beyaz sayfa resminin üstüne basılıp okunmaz olurdu. Vektörler ölçüm ve yakalama için kalır.
+      if (ras?.entities.length) { r.entities = [...r.entities, ...ras.entities.map((e) => ({ ...e, _onTop: true }))]; r.layers = [...(r.layers || []), { name: RASTER_LAYER, color: '#ffffff' }]; }
+      if (!r.entities.length && ras?.blank) { H.toast?.(t('PDF sayfası boş ya da içindeki resim çözülemedi'), true); return false; }
       if (!r.entities.length) { H.toast?.(t('PDF sayfasında vektörel çizim bulunamadı (taranmış PDF olabilir)'), true); return false; }
       H.editor?.cancel?.(true);
       H.editor?.sel?.clear?.();
@@ -75,11 +145,18 @@ export function createPdfOpener({ hostFn = getHost, engine = ENGINE, ask = askPa
       H.renderLayers?.();
       doc.emit('change'); // başlık, durum çubuğu ve özellikler paneli
       const page = r.pageList?.length > 1 ? r.pageList.join(',') : `${r.page ?? 1}/${r.pages ?? info.pages}`;
-      H.toast?.(tn('{name} açıldı — sayfa {page}, {n} nesne', r.entities.length, { name, page }));
+      if (damaged) H.toast?.(t('{name} açıldı — dosya hasarlı, bazı öğeler eksik olabilir.', { name }), true);
+      else if (ras?.failed) H.toast?.(t('{name} açıldı — sayfa resimleri gösterilemedi.', { name }), true);
+      else if (ras?.dropped) H.toast?.(tn('{name} açıldı — bellek sınırı nedeniyle {n} taranmış sayfa gösterilmedi; sayfaları azar azar açın', ras.dropped, { name }), true);
+      else if (ras?.blank) H.toast?.(t('PDF sayfası boş ya da içindeki resim çözülemedi'), true);
+      else if (dense) H.toast?.(t('{name} açıldı — nesne sayısı sınırı aştığı için resim olarak gösteriliyor (nesne yakalama ve katman yok)', { name }), true);
+      else if (scan) H.toast?.(t('{name} açıldı — sayfa {page}, taranmış PDF resim olarak gösteriliyor (nesne yakalama ve katman yok)', { name, page }));
+      else H.toast?.(tn('{name} açıldı — sayfa {page}, {n} nesne', r.entities.length, { name, page }));
       return true;
     } catch (err) {
+      if (cancelled) return false;
       console.error(err);
-      H.toast?.(t('PDF açılamadı: {message}', { message: err.message }), true);
+      H.toast?.(err?.name === 'PasswordException' ? t('PDF parola korumalı: {name}. Parolasız bir kopyasını açın.', { name }) : t('PDF açılamadı: {message}', { message: err.message }), true);
       return false;
     } finally {
       ctx.busy?.(false);

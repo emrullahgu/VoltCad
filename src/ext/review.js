@@ -245,6 +245,7 @@ function onSaveKey(e) {
   if (!state.active || !isSaveShortcut(e)) return;
   e.preventDefault();
   e.stopImmediatePropagation();
+  if (state.locked && e.key.toLowerCase() === 'p') return runCmd('reviewprint');
   readOnlyNotice(saveNotice());
 }
 function onSaveClick(e) {
@@ -337,14 +338,14 @@ function buildBar() {
     layoutSel,
     button(t('3B'), t('3B görünüm: döndür, hazır görünümler'), () => { try { getHost()?.app?.toggle3D?.(); } catch { /* yok say */ } }),
     // Ü6.6: görünümü PDF'e / yazıcıya (src/ext/reviewprint.js; belgeyi değiştirmez)
-    ...(registry.actions.reviewpdf ? [button(t('PDF'), t('Görünümü PDF olarak indir (REVIEWPDF)'), () => runCmd('reviewpdf'))] : []),
+    ...(registry.actions.reviewpdf && !state.locked ? [button(t('PDF'), t('Görünümü PDF olarak indir (REVIEWPDF)'), () => runCmd('reviewpdf'))] : []),
     ...(registry.actions.reviewprint ? [button(t('Yazdır'), t('Görünümü yazdır (REVIEWPRINT)'), () => runCmd('reviewprint'))] : []),
     button(t('Çık'), t('İnceleme modundan çık (düzenlemeye geç)'), () => setActive(false), 'rv-exit'),
   );
   (document.getElementById('canvasWrap') || document.body).append(bar);
 }
 
-function refreshLayouts() {
+export function refreshLayouts() {
   if (!layoutSel) return;
   const H = getHost();
   const doc = modelDoc();
