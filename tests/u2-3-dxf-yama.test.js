@@ -377,7 +377,7 @@ test('kayıp raporu: yama yolunda değişmeyen nesne korunmuş sayılır (ör. A
 });
 
 test('yazılamayan değişiklik kaynağı korur ve raporlanır (notWritten)', () => {
-  const doc = openDxf(readSample('example_2000.dxf'));
+  const doc = openDxf(readSample('example_2000.dxf').replace(/(AcDbBlockReference\r?\n\s*2\r?\n\*T)13/, '$199')); // grafik bloğu olmayan tablo
   const tbl = itemByHandle(doc, '4F2');
   assert.equal(tbl.e.type, 'ACAD_TABLE');
   const a = structuredClone(tbl.e); a.startPoint.x += 5;

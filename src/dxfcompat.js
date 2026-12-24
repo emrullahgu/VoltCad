@@ -214,7 +214,7 @@ export function tableToInsert(doc, e, referenced = new Set()) {
   const b = tableBlockOf(doc, e);
   if (!b) return null;
   const name = nextAnon(doc, 'U');
-  doc.blocks.set(name, { name, basePoint: b.basePoint || { x: 0, y: 0, z: 0 }, entities: b.entities });
+  doc.blocks.set(name, { name, basePoint: b.basePoint || { x: 0, y: 0, z: 0 }, entities: b.entities, _table: true });
   if (b.name !== name && !referenced.has(b.name)) doc.blocks.delete(b.name);
   const ip = e.startPoint || e.insertionPoint || { x: 0, y: 0, z: 0 };
   const ins = { type: 'INSERT' };

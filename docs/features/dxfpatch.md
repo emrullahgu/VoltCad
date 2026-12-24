@@ -54,6 +54,8 @@ Bu durumda, kaynak yoksa ileti verilmez. Diğer durumlarda kullanıcıya nedeni 
 
 ## Kayıp raporu
 
+VoltCAD 3B katısı birden çok POLYFACE MESH kaydı olabilir; kaynak tutamaçlarından tanınır, değişince ya da silinince bütün parçaları birlikte yenilenir ya da çıkarılır.
+
 `DOSYARAPORU` son yama kaydının özetini gösterir: aynen yazılan, değişen, yeni, silinen ve tanınmayan kayıt sayıları. Değişmeyen nesneler "korunur" sayılır (ör. ACAD_TABLE, MLINE).
 
 Bazı değişiklikler yazılamaz. O zaman nesnenin kaynaktaki özgün hali korunur ve kullanıcıya bildirilir. Sessiz silme olmaz.

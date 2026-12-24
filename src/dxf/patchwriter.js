@@ -103,8 +103,8 @@ const ownNod = (doc) => { const o = new Set(); for (const [k, fn] of Object.entr
  * Yükleme sonrası (tüm yükleme kancalarından sonra) durum görüntüsü: değişiklik algısı içerik özetiyle (dxfident contentHash).
  */
 export function takeSnapshot(doc) {
-  const ents = new Map();
-  for (const [k, e] of stateKeys(doc)) ents.set(k, contentHash(e));
+  const ents = new Map(), parts = new Map(); // parts: birden çok kayda bölünmüş nesnenin (büyük katı) sonraki parçaları → nesnenin anahtarı
+  for (const [k, e] of stateKeys(doc)) { ents.set(k, contentHash(e)); for (const h of e._srcParts || []) parts.set(k.slice(0, k.lastIndexOf('|') + 1) + normHandle(h), k); }
   const blocks = new Map();
   for (const [name, b] of doc?.blocks || []) if (!SPACE_RE.test(name)) blocks.set(up(name), blockSig(doc, b, name));
   const layers = new Map(), luid = new Map();
@@ -116,7 +116,7 @@ export function takeSnapshot(doc) {
   if (doc?.layerStates instanceof Map) for (const [k, s] of doc.layerStates) lstates.set(k, contentHash(s));
   const groups = new Map();
   if (doc?.groups instanceof Map) for (const [k, g] of doc.groups) groups.set(up(k), { name: g.name, desc: g.desc || '', selectable: g.selectable !== false, unnamed: !!g.unnamed, ids: [...(g.ids || [])] });
-  return { x2: x2State(doc), dims: dimState(doc), pages: pageState(doc), unitMm: unitToMeter(doc?.units) * 1000, ents, blocks, layers, luid, styles, ltypes, lstates, groups, own: ownNod(doc), layouts: layoutSig(doc), hdr: { units: doc?.units, ltscale: doc?.ltscale, psltscale: doc?.psltscale } };
+  return { x2: x2State(doc), dims: dimState(doc), pages: pageState(doc), unitMm: unitToMeter(doc?.units) * 1000, ents, parts, blocks, layers, luid, styles, ltypes, lstates, groups, own: ownNod(doc), layouts: layoutSig(doc), hdr: { units: doc?.units, ltscale: doc?.ltscale, psltscale: doc?.psltscale } };
 }
 
 /** Bu yazımda yama yolu denenecek mi */
@@ -398,6 +398,8 @@ function patchCore(doc, P, ctx) {
         else stats.kept++;
         continue;
       }
+      const ow = snap.parts?.get(key), oe = ow && cur.get(ow);
+      if (ow && (!oe || (fg.has(ow) && contentHash(oe) !== snap.ents.get(ow)))) { for (const i of g) dropRec(i); continue; } // nesne silindi ya da baştan yazılıyor: eski parçası da gider
       if (f) f.used = true;
       stats.foreign++; // VoltCAD'in yüklemediği kayıt (ör. genel pafta penceresi, okunamayan tür): aynen
     }
@@ -968,7 +970,7 @@ function patchCore(doc, P, ctx) {
           if (ti == null || imported.has(ti)) continue;
           const tr = F.recs[ti];
           if (tr.sec === 'OBJECTS') importRec(ti, 'obj');
-          else if (tr.sec === 'TABLES' && fTabOf.has(ti)) importRec(ti, 'tab');
+          else if (tr.sec === 'TABLES' && fTabOf.has(ti)) { if (tr.type === 'BLOCK_RECORD') importBlock(up(renameOf(recVal(F, tr, 2) ?? ''))); if (!imported.has(ti)) importRec(ti, 'tab'); } // blok kaydı içeriksiz (BLOCK / ENDBLK'siz) yazılmaz
           else if (tr.sec === 'BLOCKS' && tr.type === 'BLOCK') importBlock(up(renameOf(recVal(F, tr, 2) ?? '')));
           continue;
         }

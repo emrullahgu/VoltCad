@@ -9,9 +9,12 @@ import { writeDxf2004 } from '../src/dxf2004.js';
 import { decodeU, mtextChunks, DXF_VERSIONS } from '../src/dxf/upgrade.js';
 import { utf8ToEscapes, dxfForLibredwg } from '../src/dxf/utf8in.js';
 import { lastPatchReport } from '../src/dxf/patchwriter.js';
+import { scanTables } from '../src/dxf/tablefill.js';
 import '../src/ext/annot.js';
 import '../src/ext/xref.js';
 import '../src/ext/solid3d.js';
+import '../src/ext/dxfcompat.js';
+import '../src/ext/vcad2.js';
 
 const VERS = Object.keys(DXF_VERSIONS), NEW = VERS.slice(1);
 const enc = (s) => new TextEncoder().encode(s), P = (x, y, z = 0) => ({ x, y, z });
@@ -104,4 +107,27 @@ test('kaçış çözme ve UTF-8 okuma: satır yapısı bozulmaz, geçersiz bayt 
   assert.equal(dec(utf8ToEscapes(enc('Ğ😀a'))), '\\U+011E\\U+D83D\\U+DE00a');
   assert.deepEqual([...utf8ToEscapes(Uint8Array.of(0xc3, 0x28, 0xff))], [0xc3, 0x28, 0xff]);
   const legacy = enc('  9\r\n$ACADVER\r\n  1\r\nAC1018\r\nĞ'); assert.equal(dxfForLibredwg(legacy), legacy, '2004 ve öncesi dokunulmaz');
+});
+
+test('tablo (ACAD_TABLE): DXF\'ten açılınca görünür; değişmezse kaynaktaki kaydı kalır, taşınınca ve sürüm değişince blok olarak yazılır', () => {
+  const load = () => open(new Uint8Array(fs.readFileSync(new URL('../samples/example_2000.dxf', import.meta.url))));
+  const table = (d) => [...d.items.values()].find((i) => i.e._table), n = (r, t) => [...r.handles.values()].filter((x) => x.t === t).length;
+  const d = load(), it = table(d);
+  assert.equal(it.e.type, 'INSERT'); assert.ok(Math.abs(it.e.insertionPoint.x - 3298.794776911746) < 1e-9 && Math.abs(it.e.insertionPoint.y - 839.6133480853896) < 1e-9);
+  const cells = d.blocks.get(it.e.name).entities.length; assert.ok(cells > 30);
+  const same = checkDxf(enc(writeDxf2004(d))); assert.equal(n(same, 'ACAD_TABLE'), 1); assert.equal(n(same, 'BLOCK'), n(same, 'BLOCK_RECORD'));
+  const ln = [...d.items.values()].find((i) => i.e.type === 'LINE'), a = structuredClone(ln.e); a.startPoint.x += 5;
+  d.commit('taşı', [{ id: ln.id, before: structuredClone(ln.e), after: a }]);
+  const other = checkDxf(enc(writeDxf2004(d))); assert.equal(n(other, 'ACAD_TABLE'), 1); assert.equal(n(other, 'BLOCK_RECORD'), n(same, 'BLOCK_RECORD'), 'başka nesne değişince öksüz tablo bloğu yazılmaz');
+  const b = structuredClone(it.e); b.insertionPoint.x += 100; d.commit('taşı', [{ id: it.id, before: structuredClone(it.e), after: b }]);
+  const moved = writeDxf2004(d), mr = checkDxf(enc(moved)); assert.equal(n(mr, 'ACAD_TABLE'), 0); assert.equal(n(mr, 'BLOCK'), n(mr, 'BLOCK_RECORD'));
+  assert.ok(Math.abs(table(open(moved)).e.insertionPoint.x - 3398.794776911746) < 1e-9);
+  for (const v of NEW) { const text = writeDxf2004(load(), { version: v }); ok(text, v); const e = table(open(text)); assert.ok(e, v); assert.equal(open(text).blocks.get(e.e.name).entities.length, cells); }
+});
+
+test('scanTables: birden çok tablo, bozuk kayıt ve aynı satır düzeni', () => {
+  const tb = (h, name, x) => `  0\r\nACAD_TABLE\r\n  5\r\n${h}\r\n100\r\nAcDbEntity\r\n 92\r\n4\r\n310\r\nFFFF\r\n100\r\nAcDbBlockReference\r\n  2\r\n${name}\r\n 10\r\n${x}\r\n 20\r\n2\r\n100\r\nAcDbTable\r\n 11\r\n0\r\n 21\r\n1\r\n 31\r\n0\r\n171\r\n1\r\n  2\r\nX\r\n`;
+  const T = scanTables('  0\r\nSECTION\r\n  2\r\nENTITIES\r\n' + tb('a1', '*T1', 5) + tb('A2', '*T2', 7) + '  0\r\nACAD_TABLE\r\n  5');
+  assert.deepEqual([...T], [['A1', { name: '*T1', p: [5, 2, 0], d: [0, 1, 0] }], ['A2', { name: '*T2', p: [7, 2, 0], d: [0, 1, 0] }]]);
+  assert.equal(scanTables('').size, 0);
 });

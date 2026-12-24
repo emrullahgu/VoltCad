@@ -133,7 +133,8 @@ export function uidRecordPairs(doc, enc, layerHandles = new Map(), blockHandles 
     out.push([1, uid]);
   };
   for (const L of doc.layers.values()) rec(KIND.layer, L.name, L.uid, layerHandles);
-  for (const [name, b] of doc.blocks) if (!/^\*(model|paper)_space/i.test(name)) rec(KIND.block, name, b?.uid, blockHandles);
+  // _table: açılışta tablodan türeyen *U bloğu (dxfcompat tableToInsert); tablo değişmediyse kaynak yamasında bu blok yazılmaz, tutamacı gösterilmez
+  for (const [name, b] of doc.blocks) if (!/^\*(model|paper)_space/i.test(name) && !b?._table) rec(KIND.block, name, b?.uid, blockHandles);
   return out;
 }
 
