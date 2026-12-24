@@ -286,3 +286,20 @@ test('katman açıklaması: tek XDATA grubu, DWG turu, silme, 255 bayt sınırı
 test('dosyadan gelen mimari ölçüde DIMZIN uygulanır', () => {
   for (const [zin, want] of [[0, "3'"], [1, '3\'-0"'], [2, "3'"], [3, '3\'-0"']]) { const e = [{ type: 'MTEXT', text: '1\'-6"' }]; assert.ok(retextDim(e, { text: '', m: 18 }, { text: '', m: 36 }, { lunit: 4, dec: 4, lfac: 1, zin })); assert.equal(e[0].text, want); }
 });
+test('birim değişikliği çizimi kaydedilmemiş yapar; paftadan değişen ekleme birimi modele yazılır', () => {
+  const r = rig(); r.doc.dirty = false;
+  SYSVARS.set('LUNITS', 2, { ctx: { doc: r.doc, app: r.app } }); assert.equal(r.doc.dirty, false, 'aynı değer');
+  r.ed.run('-UNITS'); r.go('4', '', '', '', '', ''); assert.equal(r.doc.dirty, true);
+  const lay = { name: 'P1', entities: [], viewports: [] }; r.doc.layouts = [lay]; const pd = r.doc.paperDoc(lay); r.doc.dirty = false;
+  SYSVARS.set('INSUNITS', 6, { ctx: { doc: pd, app: r.app } });
+  assert.equal(r.doc.units, 6); assert.equal(pd.units, 6); assert.equal(r.doc.dirty, true);
+  r.doc.dirty = false; SYSVARS.set('LAYEREVAL', 2, { ctx: { doc: pd, app: r.app } });
+  assert.equal(r.doc._layerEval.mode, 2, 'paftadan verilen LAYEREVAL modele yazılır'); assert.equal(r.doc.dirty, true);
+  SYSVARS.set('INSUNITS', 4, { ctx: { doc: r.doc, app: r.app } }); assert.equal(pd.units, 4);
+  const v = JSON.parse(JSON.stringify(r.doc.toNative())), n = new CadDocument(); n.loadNative(v, 'a.vcad'); assert.equal(n.dirty, false, 'açılış kirli saymaz'); assert.equal(gv({ doc: n, app: {} }, 'LUNITS'), 4);
+});
+test('ABD ölçme birimli blok (INSUNITS 21) DXF turunda birimini korur ve ölçeklenir', () => {
+  const { doc } = rig({}, [line()]); doc.blocks.set('S', { name: 'S', units: 21, basePoint: { x: 0, y: 0 }, entities: [line()] });
+  doc.addEntities('x', [{ type: 'INSERT', layer: '0', name: 'S', insertionPoint: { x: 0, y: 0, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0 }]);
+  const d = open(writeDxf2004(doc)); assert.equal(d.blocks.get('S').units, 21); near(planInsert(d, 'S', { pt: [0, 0] }).insert.xScale, 1200000 / 3937, 1e-6);
+});

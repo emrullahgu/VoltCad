@@ -145,7 +145,7 @@ export function sanitizeBlockPayload(b, warn = () => {}) {
   const out = blk(b);
   out.deps = (Array.isArray(b.deps) ? b.deps : []).slice(0, LIMITS.deps).map(blk).filter(Boolean);
   out.layers = (Array.isArray(b.layers) ? b.layers : []).filter((L) => L && layerNameOk(L.name)).map((L) => { const o = { name: L.name, color: hexColor(L.color) || '#ffffff' }; if (typeof L.lt === 'string' && L.lt) o.lt = L.lt.slice(0, 64); return o; });
-  out.units = Number.isInteger(b.units) && b.units >= 0 && b.units <= 20 ? b.units : 0;
+  out.units = Number.isInteger(b.units) && b.units >= 0 && b.units <= 24 ? b.units : 0;
   return out;
 }
 
@@ -203,10 +203,10 @@ export function installBlock(doc, payload, { redefine = false } = {}) {
 /**
  * INSUNITS kodu → mm. Yalnız tanım gereği kesin çarpanlar: SI önekleri; 1 in = 25,4 mm; 1 ft = 12 in = 304,8 mm;
  * 1 yd = 3 ft = 914,4 mm; 1 mi = 5280 ft = 1 609 344 mm; 1 mil (thou) = 0,001 in; 1 µin = 10⁻⁶ in.
- * 18 (AU), 19 (ışık yılı), 20 (parsek) ve 0 (birimsiz) çevrilmez.
+ * 0 (birimsiz) çevrilmez.
  */
 export const UNIT_MM = Object.fromEntries(Object.entries(UNIT_METERS).map(([k, m]) => [k, +(m * 1000).toPrecision(15)]));
-export const UNIT_NAMES = { 0: t('birimsiz'), 1: t('inç'), 2: 'ft', 3: 'mi', 4: 'mm', 5: 'cm', 6: 'm', 7: 'km', 8: 'µin', 9: t('mil (0,001 in)'), 10: 'yd', 11: 'Å', 12: 'nm', 13: 'µm', 14: 'dm', 15: 'dam', 16: 'hm', 17: 'Gm', 18: 'AU', 19: t('ışık yılı'), 20: 'pc' };
+export const UNIT_NAMES = { 0: t('birimsiz'), 1: t('inç'), 2: 'ft', 3: 'mi', 4: 'mm', 5: 'cm', 6: 'm', 7: 'km', 8: 'µin', 9: t('mil (0,001 in)'), 10: 'yd', 11: 'Å', 12: 'nm', 13: 'µm', 14: 'dm', 15: 'dam', 16: 'hm', 17: 'Gm', 18: 'AU', 19: t('ışık yılı'), 20: 'pc', 21: 'ft (US)', 22: 'in (US)', 23: 'yd (US)', 24: 'mi (US)' };
 /** Kaynak çizim biriminden hedef birime ölçek (biri bilinmiyor / birimsiz ise 1) */
 export function unitFactor(from, to) {
   const a = UNIT_MM[from], b = UNIT_MM[to];

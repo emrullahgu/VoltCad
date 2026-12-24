@@ -62,10 +62,10 @@ hdrVar('SPLINESEGS', 'int', 8, t('PEDIT Spline: kontrol parçası başına doğr
 
 // ---- birimler (UNITS; biçimleme ve girdi: src/units.js)
 const unitSet = (c) => { try { c?.app?.onUnitsChange?.(); } catch { /* arayüz yok */ } redraw(c); };
-const unitVar = (name, values, desc) => hdrVar(name, 'int', UNIT_DEFAULTS[name], desc, {
+const unitVar = (name, values, desc) => (hdrVar(name, 'int', UNIT_DEFAULTS[name], desc, {
   onSet: unitSet,
   check: (n) => { if (!values.includes(n)) throw new Error(t('{name}: geçerli değerler {values}', { name, values: values.join(', ') })); },
-});
+}).marksDirty = true);
 const P8 = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 unitVar('LUNITS', [1, 2, 3, 4, 5], t('Uzunluk birimi biçimi (1 bilimsel, 2 ondalık, 3 mühendislik, 4 mimari, 5 kesirli)'));
 unitVar('LUPREC', P8, t('Uzunluk duyarlığı (ondalık hane; mimari ve kesirlide payda 2 üzeri değer)'));
@@ -77,6 +77,7 @@ unitVar('ANGDIR', [0, 1], t('Artı açı yönü (0 saat yönünün tersi, 1 saat
   const num = e.normalize;
   e.normalize = (v) => (typeof v === 'string' ? (num(v) * Math.PI) / 180 : num(v));
   e.format = (v) => (+((v * 180) / Math.PI).toFixed(8)).toLocaleString(numLocale(), { maximumFractionDigits: 8, useGrouping: false });
+  e.marksDirty = true;
   e.dxfPair = (v) => [50, String(+((v * 180) / Math.PI).toFixed(12))];
   e.fromDxf = (v) => (v * Math.PI) / 180;
 }

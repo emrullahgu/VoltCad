@@ -14,11 +14,12 @@ const mdoc = (ed) => getHost()?.modelDoc || ed.doc;
 const up = (s) => String(s).toLocaleUpperCase('tr').replace(/İ/g, 'I');
 
 // ---------------------------------------------------------------- uzlaştırma (LAYEREVAL)
+const evalDoc = (c) => { const d = c?.doc || getHost()?.modelDoc; return d?._model || d; }; // paftada da modelin kaydı
 const names = (doc) => [...(doc?.layers?.keys?.() || [])];
 registerSysvar('LAYEREVAL', {
-  type: 'int', scope: 'drawing', init: 0, min: 0, max: 2, desc: t('Yeni katman denetimi (0 kapalı, 1 yalnız dış referans katmanları, 2 bütün yeni katmanlar)'),
-  get: (c) => (c?.doc || getHost()?.modelDoc)?._layerEval?.mode ?? 0,
-  set: (v, c) => { const d = c?.doc || getHost()?.modelDoc; if (!d) return; if (!v) { if (d._layerEval) d._layerEval.mode = 0; } else d._layerEval = { mode: v, base: d._layerEval?.base || new Set(names(d)) }; d.dirty = true; },
+  type: 'int', scope: 'drawing', init: 0, min: 0, max: 2, marksDirty: true, desc: t('Yeni katman denetimi (0 kapalı, 1 yalnız dış referans katmanları, 2 bütün yeni katmanlar)'),
+  get: (c) => evalDoc(c)?._layerEval?.mode ?? 0,
+  set: (v, c) => { const d = evalDoc(c); if (!d) return; if (!v) { if (d._layerEval) d._layerEval.mode = 0; } else d._layerEval = { mode: v, base: d._layerEval?.base || new Set(names(d)) }; },
 });
 registerNativeHook({
   key: 'layereval',

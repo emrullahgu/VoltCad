@@ -56,7 +56,7 @@ export const BLOCK_X = '_block';
 /** Bloğun taşınan özellikleri (karşılaştırma ve yazım için normalleştirilmiş) */
 export function blockProps(b) {
   const u = Number(b?.units);
-  return { u: Number.isInteger(u) && u > 0 && u <= 20 ? u : 0, x: b?.explodable === false ? 0 : 1, s: b?.scaleUniform ? 1 : 0, d: String(b?.description ?? '').replace(/[\r\n]+/g, ' ').trim() };
+  return { u: Number.isInteger(u) && u > 0 && u <= 24 ? u : 0, x: b?.explodable === false ? 0 : 1, s: b?.scaleUniform ? 1 : 0, d: String(b?.description ?? '').replace(/[\r\n]+/g, ' ').trim() };
 }
 /** R2007+ BLOCK_RECORD grupları */
 export const blockGroups = (p) => [[70, String(p.u)], [280, String(p.x)], [281, String(p.s)]];
@@ -197,7 +197,7 @@ export function scanDxfTableProps(text) {
     const vx = xd.get('VOLTCAD') || [], i = vx.findIndex((p) => p[0] === 1000 && p[1] === BLOCK_X);
     const flags = i >= 0 ? vx.slice(i + 1, i + 3).map((p) => parseInt(p[1], 10)) : [];
     const u = parseInt(g.get(70), 10) || designCenterUnits(xd.get('ACAD')) || 0;
-    if (u > 0 && u <= 20) o.units = u;
+    if (u > 0 && u <= 24) o.units = u;
     if (g.has(280) ? parseInt(g.get(280), 10) === 0 : flags[0] === 0) o.explodable = false;
     if (g.has(281) ? parseInt(g.get(281), 10) === 1 : flags[1] === 1) o.scaleUniform = true;
   }

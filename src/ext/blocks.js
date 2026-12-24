@@ -156,7 +156,7 @@ function withDlg(cls, fn) {
   return Promise.resolve(H.openDlg(fn)).finally(() => { if (cls) dlg?.classList.remove(cls); });
 }
 const row = (label, ...kids) => getHost().h('label', { class: 'row', style: 'gap:6px;align-items:center;margin:3px 0' }, getHost().h('span', { style: 'min-width:9em' }, label), ...kids);
-const unitOptions = (h, cur) => Object.entries(UNIT_NAMES).filter(([k]) => +k <= 17).map(([k, v]) => h('option', { value: k, selected: +k === +cur }, `${v}`));
+const unitOptions = (h, cur) => Object.entries(UNIT_NAMES).filter(([k]) => +k <= 17 || +k === +cur).map(([k, v]) => h('option', { value: k, selected: +k === +cur }, `${v}`));
 function pickInsert(ed, prompt, filter = () => true) {
   const ids = [...ed.sel].filter((id) => { const e = ed.doc.items.get(id)?.e; return e?.type === 'INSERT' && filter(e); });
   if (ids.length === 1) return Promise.resolve(ids[0]);

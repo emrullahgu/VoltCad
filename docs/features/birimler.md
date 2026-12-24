@@ -42,7 +42,7 @@ Birimler durum çubuğu koordinatlarında, dinamik girdide, izleme ipucunda, DIS
 
 ## Ekleme birimi
 
-INSUNITS blok ve dış referans eklemede ölçek çarpanını verir. Bilinen bütün kodlar (1–24) çevrilir; taraflardan biri birimsizse INSUNITSDEFSOURCE / INSUNITSDEFTARGET kullanılır.
+INSUNITS blok ve dış referans eklemede ölçek çarpanını verir. Bilinen bütün kodlar (1–24) çevrilir; taraflardan biri birimsizse INSUNITSDEFSOURCE / INSUNITSDEFTARGET kullanılır. Birim değişikliği çizimi kaydedilmemiş sayar; paftada yapılsa da modele yazılır.
 
 ## LISP ve alanlar
 

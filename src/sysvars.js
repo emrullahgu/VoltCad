@@ -154,6 +154,7 @@ export class SysvarTable {
     try { e.onChange?.(val); } catch { /* yok say */ }
     if (e.scope === 'registry' && !e.get) this.saveRegistry();
     const now = e.get ? this.get(e.name, c) : val;
+    if (e.marksDirty && source !== 'load' && !same(old, now)) { const d = docOf(c), m = d?._model || d; if (m) m.dirty = true; } // birimler: çizim kaydedilmemiş sayılır
     if (!silent && !same(old, now)) this.emit({ type: 'change', name: e.name, old, value: now, source });
     return val;
   }
@@ -390,7 +391,7 @@ export const BUILTIN_SYSVARS = {
     type: 'int', scope: 'registry', init: 250, min: 100, max: 10000,
     desc: t('Süreye bağlı sağ tıkta menü için basılı tutma süresi (ms)'),
   },
-  INSUNITS: docVar('INSUNITS', t('Çizim birimi (DXF 70: 4 = mm, 6 = m …)')),
+  INSUNITS: { ...docVar('INSUNITS', t('Çizim birimi (DXF 70: 4 = mm, 6 = m …)')), marksDirty: true },
   LTSCALE: docVar('LTSCALE', t('Genel çizgi tipi ölçeği')),
   PSLTSCALE: docVar('PSLTSCALE', t('Pafta pencerelerinde çizgi tipi ölçeği (0/1)')),
   DWGNAME: { type: 'string', readOnly: true, desc: t('Çizim dosyasının adı'), get: (c) => c.app?.fileName || 'Çizim.dxf' },

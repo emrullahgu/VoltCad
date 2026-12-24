@@ -147,7 +147,7 @@ export function parseDrawing(lib, consts, name, buffer) {
     const o = {};
     if (b.description?.trim?.()) o.description = b.description.trim();
     if (dwgBlk && !/^\*(model|paper)_space/i.test(b.name)) {
-      if (b.insertionUnits > 0 && b.insertionUnits <= 20) o.units = b.insertionUnits;
+      if (b.insertionUnits > 0 && b.insertionUnits <= 24) o.units = b.insertionUnits;
       if (b.explodability === 0) o.explodable = false;
       if (b.scalability === 1) o.scaleUniform = true;
     }
