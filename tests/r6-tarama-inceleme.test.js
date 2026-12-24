@@ -43,7 +43,7 @@ test('DXF: eski tip POLYLINE sınırı ve şablonla çakışan tutamaçlar iliş
     const h = { type: 'HATCH', layer: '0', colorIndex: 256, patternName: 'SOLID', solidFill: 1, hatchStyle: 0, associativity: 1, boundaryPaths: [boundaryPathOf(o)], _hassoc: { v: 1, o: [o.uid] } };
     if (low) h.handle = '2';
     d.addEntities('h', [h]);
-    assert.deepEqual(written(d), { assoc: '1', types: ['LWPOLYLINE'], back: true }, `${type} ${low}`);
+    assert.deepEqual(written(d), { assoc: '1', types: [type === 'POLYLINE2D' ? 'POLYLINE' : type], back: true }, `${type} ${low}`);
   }
 });
 

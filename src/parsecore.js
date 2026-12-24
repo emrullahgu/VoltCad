@@ -9,6 +9,7 @@ import { plcFromLibredwg } from './plcdxf.js'; // d2z/plc
 import { layerStatesFromLibredwg } from './layerstates.js';
 import { enrichTables } from './textltype.js';
 import { uidTableFromLibredwg } from './uiddxf.js';
+import { dwgLostObjects } from './dxf/styledicts.js';
 import { readDxfText, scanDxfPass, extractDwgAcis, xdataTagsFromLibredwg, xdataGroups } from './dxfpass.js';
 import { sourceInfo, sourceRejectReason } from './dxf/sourcedoc.js'; // u2-3-dxf-yama
 import { readDwgNative, hexBytes } from './dwg/nativeread.js';
@@ -34,6 +35,12 @@ import { applyDxfPlotFlags } from './plot/dxfplot.js'; // Ü4.1 u4-plot
 import { x2FromLibredwg } from './dxf/x2scan.js'; // u2-10a
 import { sortBlocks, fixViewportIds, fixViewportTwist } from './dxf/x2model.js'; // u2-10a
 import { convertHardened } from './dwg/hardened.js'; // Ü7
+import { completeDxf } from './dxf/completedxf.js'; // dosya uyumu
+import { readerBytes } from './dxf/codepage.js'; // dosya uyumu
+import { stripTypes, missingPlain } from './dxf/stripunknown.js'; // dosya uyumu
+import { pickHeader } from './dxf/headerkeep.js'; // dosya uyumu
+import { fixOldPolylines } from './dxf/r12poly.js'; // dosya uyumu
+import { applyExtra, dwgExtra } from './dxf/entextra.js'; // dosya uyumu: dönüştürücünün vermediği varlık alanları
 import { dxfForLibredwg } from './dxf/utf8in.js';
 import { fillTables } from './dxf/tablefill.js';
 import { shortenLines, restoreLines } from './dxf/longlines.js';
@@ -100,21 +107,33 @@ function countUnreadProxies(lib, ptr) {
  * libredwg örneği (lib) ile DWG/DXF tamponunu ayrıştırır ve işçinin ana tarafa gönderdiği `db` nesnesini döndürür.
  * consts: { Dwg_File_Type, Dwg_Object_Type } (libredwg-web dışa aktarımları).
  */
-export function parseDrawing(lib, consts, name, buffer, { viewer = false } = {}) {
+export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry = false } = {}) {
+
   const { Dwg_File_Type, Dwg_Object_Type } = consts;
-  const isDxf = /\.dxf$/i.test(name);
+  const isDxf = /\.dxf$/i.test(name), given = buffer;
   if (isDxf) buffer = fixLoneCr(buffer); // tek CR (eski Mac) satır sonları → LF; \r\n ve \n aynen
   const userInts = isDxf ? dxfUserInts(buffer) : null; // d2x/actrec: $USERI1…5 (LibreDWG DXF okuyucusu aktarmıyor)
   let text = null;
-  if (isDxf) { try { text = readDxfText(buffer); } catch { text = null; } }
+  const tinfo = {};
+  if (isDxf) { try { text = readDxfText(buffer, tinfo); } catch { text = null; } }
   let pass = null;
   if (text) { try { pass = scanDxfPass(text); } catch { pass = null; } } // d2/dxfpass: bilinmeyen veri (XDATA, uzantı sözlüğü, ham varlık)
+  if (pass?.need) { // tabloda tanımı olmayan katman… LibreDWG'ye verilen kopyada tamamlanır
+    try { buffer = completeDxf(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer), pass.need, tinfo.label, tinfo.ver); } catch { /* özgün baytlarla okunur */ }
+    delete pass.need;
+  }
+  const rawT = pass?.rawT;
+  if (rawT) delete pass.rawT;
   const srcDxf = text && !viewer ? sourceDxf(text) : null; // u2-3-dxf-yama: kaynak belge (kayıtta değişmeyen her şey aynen yazılır)
   const dwgSource = isDxf || viewer ? null : dwgSourceOf(buffer); // Ü2.6: yerinde kayıt için özgün bayt kopyası (okumadan önce)
   const dwgVer = isDxf ? '' : dwgVersionOf(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer)) || '';
   const cel = isDxf ? dxfCurrentProps(buffer) : null; // Ü3.6: $CELTYPE, $CELTSCALE, $CELWEIGHT
-  const lines = isDxf ? shortenLines(dxfForLibredwg(buffer)) : null; // 4096 bayttan uzun satır okuyucuyu bozar
-  const ptr = lib.dwg_read_data(isDxf ? lines.buffer : buffer, isDxf ? Dwg_File_Type.DXF : Dwg_File_Type.DWG); // DXF 2007+: UTF-8 → \U+XXXX
+  // LibreDWG'ye verilen kopya: kod sayfası düzeltilir → tanınmayan türler çıkarılır → UTF-8 metin \U+XXXX olur → 4096 bayttan uzun satır işaretlenir
+  let raw = buffer;
+  if (text) { try { raw = readerBytes(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer), tinfo); } catch { /* özgün baytlarla okunur */ } }
+  if (rawT) { try { raw = stripTypes(raw instanceof Uint8Array ? raw : new Uint8Array(raw), retry ? rawT.raw : rawT.unk, rawT.emb); } catch { /* özgün baytlarla okunur */ } } // LibreDWG tanımadığı türde bölümün kalanını atıyor
+  const lines = isDxf ? shortenLines(dxfForLibredwg(raw)) : null;
+  const ptr = lib.dwg_read_data(isDxf ? lines.buffer : buffer, isDxf ? Dwg_File_Type.DXF : Dwg_File_Type.DWG);
   if (ptr == null) throw new Error(N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).'));
   const cmdVars = isDxf ? dxfHeaderNumbers(buffer, DRAWING_HEADER_VARS) : dwgHeaderNumbers(lib, ptr);
   let version = '';
@@ -128,6 +147,11 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false } = {})
     if (!isDxf) { try { nat = readDwgNative(lib, ptr, Dwg_Object_Type); } catch { nat = null; } } // Ü2.10b: ölçü / LEADER / MLINE bütün alanlarıyla
     if (nat?.dvars) { for (const d of db.objects?.DICTIONARY || []) for (const [key, v] of Object.entries(d?.entries || {})) if (/^cannoscale$/i.test(key)) nat.canno = nat.dvars[String(v?.value ?? v).replace(/^0+/, '').toUpperCase()]?.trim() || null; delete nat.dvars; }
     try { readHatchSources(lib, ptr, Dwg_Object_Type, db); } catch { /* ilişki okunamadı: tarama ilişkisiz */ }
+    let ext = pass?.ext || null;
+    if (!isDxf) { try { ext = dwgExtra(lib, ptr, { xd: xdataTagsFromLibredwg }); } catch { ext = null; } }
+    applyExtra(db, ext, pass?.extSeq);
+    fixOldPolylines(db, pass?.old, pass?.ents); // R12: 3B çizgi ve ağlar
+    if (pass) { delete pass.ext; delete pass.extSeq; delete pass.old; } // varlıklara işlendi; ana tarafa ikinci kez gönderilmez
     if (!isDxf) unreadProxies = countUnreadProxies(lib, ptr); // Ü2.7
     try { xref = xrefInfoFromLibredwg(lib, ptr, Dwg_Object_Type, db); } catch { /* dış referans tablosu okunamadı */ }
     try { raster = applyImages(db, text ? scanDxfImages(text) : readDwgImages(lib, ptr, Dwg_Object_Type, db)); } catch { /* resim tanımları okunamadı */ } // Ü2.4
@@ -135,13 +159,19 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false } = {})
   } finally { try { lib.dwg_free(ptr); } catch { /* WASM kapanı sonrası; asıl hata iletilir */ } } // hata olsa da: işçi kalıcı, bellek sızmasın
   // Yarım inmiş DWG'de LibreDWG hata vermeden boş belge döndürür. Her DWG'de en az '0' katmanı vardır: hiç katman ve nesne yoksa dosya okunamamıştır.
   if (!isDxf && !db.tables?.LAYER?.entries?.length && !db.entities?.length) throw new Error(N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).'));
+  const cut = rawT ? missingPlain(db, rawT.plain) : 0; if (cut) console.warn('DXF: okunamayan nesne', cut); // okuma yarıda kaldı: ham türlerin hepsi çıkarılarak bir kez daha denenir
+  if (cut && !retry && rawT.raw.length > rawT.unk.length) return parseDrawing(lib, consts, name, given, { viewer, retry: true });
   // Ü2.10b: SAB'si varlık kaydında olmayan ACIS varlığı (R2013+): veri deposu bölümünden
+  if (nat) { // dosya uyumu: DWG'nin DXF'e geçmeyen OBJECTS kayıtları kayıp raporunda sayılır
+    nat.lostObj = dwgLostObjects(nat.objTypes, { kept: new Set(Object.keys(x2?.objs || {})), own: !!uidTableFromLibredwg(db.objects) });
+    delete nat.objTypes;
+  }
   if (nat && Object.values(nat.ents).some((x) => x.common && x.t !== 'POLYLINE' && !x.raw && !x.rec && !x.sat && !x.sab)) {
     for (const [h, b] of readAcdsSab(buffer)) { const x = nat.ents[h]; if (x && !x.raw && !x.rec && !x.sat && !x.sab) x.sab = hexBytes(b); }
   }
   if (lines) restoreLines(db, lines.long);
   if (text) { try { fillTables(db, text); } catch { /* tablo verisi okunamadı */ } } // önizlemeli ACAD_TABLE: konum ve grafik bloğu
-  if (isDxf) applyDxfPlotProps(db, buffer); // Ü4.6: libredwg DXF girişinde çizdirme bayrağı ve alfa baytı güvenilmez
+  if (isDxf) applyDxfPlotProps(db, buffer, tinfo.label); // Ü4.6: libredwg DXF girişinde çizdirme bayrağı ve alfa baytı güvenilmez
   normalizeLibredwg(db); // LWPOLYLINE kapalı bayrağı: DWG 512 -> DXF 1
   // DXF: ham metinden (libredwg-web LAYOUT'un çizdirme alanlarını ve tablo XDATA'sını vermez). DWG: 70/280/281 karşılıkları yalnız R2007+
   let tprops = null;
@@ -172,6 +202,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false } = {})
     header: { INSUNITS: db.header?.INSUNITS, ACADVER: db.header?.ACADVER, LTSCALE: db.header?.LTSCALE, DIMSCALE: db.header?.DIMSCALE, DIMTXT: db.header?.DIMTXT, DIMASZ: db.header?.DIMASZ, PSLTSCALE: db.header?.PSLTSCALE,
       LIMMIN: db.header?.LIMMIN, LIMMAX: db.header?.LIMMAX, // Ü4.5 u4-plot: çizim sınırları (LIMITS)
       DIMSTYLE: typeof db.header?.DIMSTYLE === 'string' ? db.header.DIMSTYLE : undefined }, // Ü3.8: geçerli ölçü stilinin adı
+    srcHeader: pickHeader(db.header), // dosya uyumu: tam yazımda korunan başlık değişkenleri
     layers: db.tables.LAYER.entries,
     ltypes: db.tables.LTYPE.entries,
     styles: db.tables.STYLE?.entries || [],
@@ -225,6 +256,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false } = {})
   if (cel) Object.assign(out.header, cel);
   const cycles = blockCycles(out.blocks);
   if (cycles.length) out.warnings = cycles.map((c) => ({ code: 'blockCycle', blocks: c })); // ana taraf uyarı gösterir
+  if (cut) (out.warnings ||= []).push({ code: 'dxfCut' }); // src/ext/openguard.js
   if (skipped) (out.warnings ||= []).push({ code: 'badEntity', n: skipped }); // src/ext/openguard.js
   if (damaged) (out.warnings ||= []).push({ code: 'badArray', n: damaged });
   return out;

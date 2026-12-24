@@ -19,6 +19,8 @@
 // LibreDWG kaynağındaki hatalar ise tools/libredwg-web-build/patches/0001-voltcad-libredwg-0.14.patch ile düzeltilir (blok entmode, MTEXT 40/41,
 // hizalı yazı 11, yalnız uydurma noktalı SPLINE, ordinat X bayrağı, DXF okumada karesel strlen).
 
+import { dwgDropped } from '../dxfpass.js';
+
 /** Grup kodu tutamaç mı? (DXF başvurusu "Group Code Value Types": 5, 105, 320–369, 390–399, 480–481; XDATA 1005) */
 export function isHandleCode(c) {
   return c === 5 || c === 105 || (c >= 320 && c <= 369) || (c >= 390 && c <= 399) || c === 480 || c === 481 || c === 1005;
@@ -66,6 +68,8 @@ export const MSPACE_HANDLE = '1F';
 export const VX_CONTROL_HANDLE = 'B';
 /** R2000'e yazılmayan nesne türleri (LibreDWG 0.14 ölçümü) */
 export const DROP_OBJECT_TYPES = ['MATERIAL', 'MLEADERSTYLE'];
+const CHAIN = new Set(['VERTEX', 'ATTRIB', 'SEQEND']);
+const ACIS_TEXT = new Set(['3DSOLID', 'REGION', 'BODY', 'SURFACE', 'EXTRUDEDSURFACE', 'LOFTEDSURFACE', 'REVOLVEDSURFACE', 'SWEPTSURFACE', 'PLANESURFACE', 'NURBSURFACE']);
 
 /**
  * DXF 2004 metnini LibreDWG (dxf2dwg, R2000) için hazırlar.
@@ -74,7 +78,23 @@ export const DROP_OBJECT_TYPES = ['MATERIAL', 'MLEADERSTYLE'];
  */
 export function prepareDxfForDwg(text) {
   let P = parseDxfPairs(text);
-  const report = { handleMap: {}, droppedObjects: {}, arcDims: 0, minserts: 0, splines: 0, mtexts: 0, addedLayers: [], dimstyle: null };
+  const report = { handleMap: {}, droppedObjects: {}, arcDims: 0, minserts: 0, splines: 0, mtexts: 0, chains: 0, addedLayers: [], dimstyle: null };
+
+  // --- 0) LibreDWG'nin tanımadığı ya da R2000'e yazamadığı varlık türü (AEC_WALL, MESH, PDFUNDERLAY…): tanımadığında bölümün kalanını atıyordu
+  {
+    const keep = [], T = report.droppedObjects;
+    let last = 0, on = false;
+    for (const r of dxfRecords(P)) {
+      if (r.section !== 'ENTITIES' && r.section !== 'BLOCKS') continue;
+      const sub = r.type === 'VERTEX' || r.type === 'SEQEND' || r.type === 'ATTRIB';
+      if (!sub) on = r.type !== 'SECTION' && r.type !== 'ENDSEC' && dwgDropped(r.type);
+      if (!on) continue;
+      if (!sub) T[r.type] = (T[r.type] || 0) + 1;
+      for (let i = last; i < r.s; i++) keep.push(P[i]);
+      last = r.e;
+    }
+    if (last) { for (let i = last; i < P.length; i++) keep.push(P[i]); P = dropClasses(keep, new Set(Object.keys(T))); }
+  }
 
   // --- 3) R2000'de yazılamayan nesneler ve boşalan sözlükler
   {
@@ -209,6 +229,37 @@ export function prepareDxfForDwg(text) {
     if (cut.size) P = P.filter((_, k) => !cut.has(k));
   }
 
+  // --- 8b) İki doğrulu açı ölçüsü: LibreDWG'nin DXF okuyucusu 10 (2. kolun ucu) ile 16'yı (yay yeri) DWG'de yer değiştiriyor (ölçüldü;
+  //         AutoCAD'in aynı çizimden yazdığı DWG ile karşılaştırıldı) → kol yanlış noktadan geçiyordu. Verilmeden önce takas edilir.
+  //     TOLERANCE satır sonu: DXF'teki "^J" DWG'ye düz metin olarak geçiyordu ("^J10" görünürdü) → \U+000A gerçek satır sonu olur.
+  //     LWPOLYLINE köşe genişlikleri (40/41) yalnız 70'te DWG bayrağı 32 varsa, SOLID / TRACE kotu yalnız 38 ile alınıyor (ölçüldü):
+  //     yoksa oklar ince çizgiye, dolgular z = 0'a düşüyordu.
+  //     ACIS metninde DXF "^" karakterini "^ " yazar ("A" harfinin şifreli hâli); LibreDWG boşluğu veri sanıp her "A"dan sonra boşluk ekliyor
+  //     ("A utodesk", uzunluk önekli dizgi bozulur) ve metnin sonunu o kadar karakter kesiyordu: katı DWG'de okunmaz oluyordu.
+  const elev = [];
+  for (const r of dxfRecords(P)) {
+    if (r.section !== 'ENTITIES' && r.section !== 'BLOCKS') continue;
+    if (ACIS_TEXT.has(r.type)) { let on = false; for (let k = r.s + 1; k < r.e && P[k][0] < 1000; k++) { if (P[k][0] === 100) on = P[k][1].trim() === 'AcDbModelerGeometry'; else if (on && (P[k][0] === 1 || P[k][0] === 3) && P[k][1].includes('^ ')) P[k] = [P[k][0], P[k][1].replace(/\^ /g, '^')]; } continue; }
+    if (r.type === 'LWPOLYLINE') {
+      let f = -1, w = false;
+      for (let k = r.s + 1; k < r.e && P[k][0] < 1000; k++) { if (P[k][0] === 70) f = k; else if ((P[k][0] === 40 || P[k][0] === 41) && Number(P[k][1])) w = true; }
+      if (w && f >= 0) P[f] = [70, String((parseInt(P[f][1], 10) || 0) | 32)];
+      continue;
+    }
+    if (r.type === 'SOLID' || r.type === 'TRACE') {
+      let i = r.s + 1; while (i < r.e && P[i][0] !== 10) i++;
+      if (i < r.e && P[i + 2]?.[0] === 30 && Number(P[i + 2][1])) elev.push([i, P[i + 2][1]]);
+      continue;
+    }
+    if (r.type === 'TOLERANCE') { for (let k = r.s + 1; k < r.e; k++) if (P[k][0] === 1 && P[k][1].includes('^J')) P[k] = [1, P[k][1].replace(/\^J/g, '\\U+000A')]; continue; }
+    if (r.type !== 'DIMENSION' || (r.section !== 'ENTITIES' && r.section !== 'BLOCKS')) continue;
+    let sub = '', a = -1, b = -1;
+    for (let k = r.s + 1; k < r.e; k++) { const [c, v] = P[k]; if (c === 100) sub = v.trim(); else if (c === 10 && sub === 'AcDbDimension') a = k; else if (c === 16 && sub === 'AcDb2LineAngularDimension') b = k; }
+    if (a < 0 || b < 0 || P[a + 1]?.[0] !== 20 || P[a + 2]?.[0] !== 30 || P[b + 1]?.[0] !== 26 || P[b + 2]?.[0] !== 36) continue;
+    for (let q = 0; q < 3; q++) { const t = P[a + q][1]; P[a + q] = [P[a + q][0], P[b + q][1]]; P[b + q] = [P[b + q][0], t]; }
+  }
+  if (elev.length) { const at = new Map(elev), out = []; for (let k = 0; k < P.length; k++) { if (at.has(k)) out.push([38, at.get(k)]); out.push(P[k]); } P = out; }
+
   // --- 9) MTEXT satır aralığı: DXF'te isteğe bağlı 73/44 yazılmazsa LibreDWG DWG'ye 0 / 0,0 yazıyordu (ölçüldü). DXF başvurusu
   //        (MTEXT): 73 = 1 "At least" / 2 "Exact"; 44 = satır aralığı çarpanı, geçerli aralık 0,25–4,00. Yazılan 1 / 1,0 proje
   //        kabulüdür (libredwg-web'in DXF okuyucusu da eksik 73/44'ü 1 / 1 okuyor).
@@ -270,8 +321,34 @@ export function prepareDxfForDwg(text) {
     // yeni katmanların yer tutucu tutamaçları
     for (let k = 0; k < P.length; k++) if (P[k][0] === 5 && P[k][1] === '?') P[k] = [5, fresh()];
     if (hsI >= 0) P[hsI + 1] = [5, toHex(Math.max(seed, maxUsed()))];
+    report.chains = fixChains(P);
   }
   return { text: serializeDxfPairs(P), report };
+}
+
+/**
+ * Köşe / öznitelik zinciri (yerinde): R2000'de alt varlıklar tutamaç sırasında ARDIŞIK okunur. Arada başka nesne (köşenin uzantı sözlüğü,
+ * sonradan eklenen köşenin yeni tutamacı) varsa sonraki ya da bütün köşeler yitiyordu; sırası bozuk zincir ardışık numaralanır.
+ * @returns {number} numaralanan zincir sayısı
+ */
+export function fixChains(P) {
+  const recs = dxfRecords(P), val = (r) => (r.handle && /^[0-9A-F]+$/.test(r.handle) ? hexOf(r.handle) : NaN);
+  const all = [...new Set(recs.map(val).filter((v) => v > 0))].sort((a, b) => a - b), rank = new Map(all.map((v, i) => [v, i])), map = new Map();
+  const hsI = P.findIndex((p) => p[0] === 9 && p[1].trim() === '$HANDSEED');
+  let seed = Math.max(hsI >= 0 ? hexOf(P[hsI + 1][1].trim()) || 1 : 1, (all.at(-1) || 0) + 1, 0x100), n = 0;
+  for (let i = 0; i < recs.length; i++) {
+    if (recs[i].type !== 'POLYLINE' && recs[i].type !== 'INSERT') continue;
+    let j = i + 1; while (j < recs.length && CHAIN.has(recs[j].type)) j++;
+    const l = recs.slice(i + 1, j);
+    i = j - 1;
+    if (l.some((r) => !(val(r) > 0)) || !l.some((r, k) => k && rank.get(val(r)) !== rank.get(val(l[k - 1])) + 1)) continue;
+    for (const r of l) map.set(r.handle, toHex(seed++));
+    n++;
+  }
+  if (!n) return 0;
+  for (let k = 0; k < P.length; k++) if (isHandleCode(P[k][0]) && !(k > 0 && P[k - 1][0] === 9)) { const nv = map.get(P[k][1].trim().toUpperCase()); if (nv) P[k] = [P[k][0], nv]; }
+  if (hsI >= 0) P[hsI + 1] = [5, toHex(seed)];
+  return n;
 }
 
 function dropClasses(P, names) {

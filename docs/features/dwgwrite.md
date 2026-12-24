@@ -73,12 +73,15 @@ kayba karşılık gelir. Yapılan her değişiklik öz denetim raporunda "Dönü
 |---|---|---|
 | `*Model_Space` blok kaydı → tutamaç `1F` | LibreDWG DXF okuyucusu model alanı blok başlığını 0x1F ile önceden kurar; şablonda 1F başka nesnedeyse "Duplicate handle 1F" ve iki *Model_Space | tutamaç ve tüm başvuruları (DXF tutamaç grup kodları 5, 105, 320–369, 390–399, 480–481, 1005) eşlenir |
 | `B` tutamacı boşaltılır | R13–R2000 yazımında eksik VX_CONTROL sabit 0xB ile eklenir | B'deki nesne yeni tutamağa taşınır |
+| Tanınmayan ya da R2000'e yazılamayan varlık türleri (AEC_WALL, MESH, HELIX, PDFUNDERLAY…) çıkarılır | tanımadığı türden sonra bölümün kalanı DWG'ye hiç yazılmıyordu | nesne silinir; tür ve sayı notlarda ve kayıp raporunda |
 | MATERIAL, MLEADERSTYLE + yalnız bunları tutan sözlükler + CLASS kayıtları çıkarılır | R2000'de karşılığı yok (PLACEHOLDER / "Unstable Class") | nesne ve sözlük girdisi silinir |
 | ARC_DIMENSION → kendi bloğuna INSERT (`*D` → `*U`) | R2000 kodlayıcısı yok, nesne düşüyordu | görünüm korunur |
 | Eksik katman kaydı eklenir | DWG'de katman bir tutamaçtır; ad çözülemezse kaybolur | LAYER tablosuna kayıt |
 | Satır/sütunlu INSERT'e `AcDbMInsertBlock` işareti | LibreDWG diziyi yalnız bu alt sınıf işaretiyle MINSERT'e yükseltir | dizi korunur |
 | Kontrol + uydurma noktalı SPLINE'da uydurma noktaları atılır | ikisi birlikte yazılamıyor, eğri boş kalıyordu | eğri kontrol noktalarıyla tam tanımlı |
 | MTEXT'e eksik `73`/`44` | yazılmazsa DWG'ye 0 / 0,0 gidiyordu | DXF başvurusu MTEXT: 73 = 1 "en az", 44 = satır aralığı çarpanı (0,25–4,00) → 1 / 1,0 (proje kabulü) |
+| Bozuk köşe / öznitelik zincirini ardışık numaralama (`fixChains`; yerleşik JS yazıcıda da) | R2000'de alt varlıklar tutamaç sırasında ardışık okunur; arada başka nesne varsa sonraki ya da bütün köşeler yitiyordu | yalnız sırası bozuk zincirin tutamaçları değişir |
+| ACIS metninde `^` ve ardından gelen boşluk → `^` | LibreDWG boşluğu veri sanıp her "A" harfinden sonra boşluk ekliyor, metnin sonunu kesiyordu | SAT metni kaynakla aynı |
 | `$DIMSTYLE` tabloda yoksa `Standard` | çözülemeyen başlık başvurusu | başlık düzeltilir |
 
 ### LibreDWG yamaları (upstream'e gönderilecek)
@@ -123,6 +126,8 @@ yazılır (Türkçe karakterler kod sayfasından bağımsız korunur).
 | LWPOLYLINE | LWPOLYLINE (77) | DXF 70 bit 1 (kapalı) → DWG bayrak 512; bombe ve genişlikler |
 | POLYLINE + VERTEX + SEQEND | POLYLINE_2D/3D/PFACE/MESH + VERTEX_2D/3D/PFACE/PFACE_FACE/MESH + SEQEND | VSOLID çokyüzlü ağı (70=64) dahil |
 | INSERT (+ATTRIB+SEQEND), MINSERT | INSERT / MINSERT (+ATTRIB+SEQEND) | ölçek veri bayrağı (BB) |
+| Köşe genişlikli LWPOLYLINE, kotlu SOLID / TRACE | aynı | LibreDWG için 70'e bayrak 32, kot için 38 eklenir (`forkprep.js`) |
+| İki doğrulu açı ölçüsü | DIMENSION | LibreDWG 10 ile 16'yı takas ettiği için önce yer değiştirilir |
 | TEXT, ATTDEF, ATTRIB, MTEXT | aynı | veri bayrakları (RC) varsayılan alanları atlar |
 | HATCH | HATCH (78) | çokgen ve kenar (doğru/yay/elips/eğri) sınırları, desen çizgileri |
 | LEADER | LEADER | ölçü stili tutamacıyla |
@@ -151,6 +156,7 @@ Her kayıtta: yazılan DWG, LibreDWG `dwg_read_file` ile yeniden okunur (hata ko
   adları yanlışlıkla "eksik" raporlanmaz.
 - **Tutamaçlar**: kaynak DXF'teki her varlık tutamacı yeniden okunan dosyada aynı türle bulunmalı.
 - LibreDWG hata kodu ≥ 128 (kritik) ya da nesne sayısı 0 ise denetim **ölümcül** sayılır.
+- R2000'de olmayan özellikler (gerçek renk, saydamlık, MTEXT arka planı) ve yazılamayan 3DFACE gizli kenarı sayılarak not edilir (`src/dwg/r2000loss.js`). Not edilmeyen kayıp: taramanın sınıra bağı.
 - R2000'e yazılamayan varlıklar (ör. MLINE, 3DSOLID ACIS) "yazılmadı" satırı ve uyarı olarak listelenir.
 
 Fikstür sınaması (`tests/dwgwrite.test.js`, her iki yazıcıyla): çizgi, yay, daire, LWPOLYLINE + 3B polyline, blok + ATTDEF/ATTRIB,

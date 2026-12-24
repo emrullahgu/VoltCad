@@ -186,7 +186,7 @@ export function auditEntity(e0, ctx = {}) {
   if (e0.type === 'INSERT' && ctx.blocks && e0.name && !hasBlockCI(ctx.blocks, e0.name)) return { e: null, fixes: ['missingBlock'], desc: [tOut('blok "{name}" tanımlı değil', { name: e0.name })] };
   // köşeler
   if (Array.isArray(e0.vertices)) {
-    const badV = (v) => !v || !Number.isFinite(v.x) || !Number.isFinite(v.y) || (v.z !== undefined && !Number.isFinite(v.z));
+    const badV = (q) => { const v = q?.vertex || q; return !v || !Number.isFinite(v.x) || !Number.isFinite(v.y) || (v.z !== undefined && !Number.isFinite(v.z)); }; // MLINE köşesi {vertex, …}
     const nBad = e0.vertices.filter(badV).length;
     if (nBad) { w().vertices = e.vertices.filter((v) => !badV(v)); fixes.push('nanVert'); desc.push(tOut('{n} geçersiz köşe', { n: nBad })); }
     if (e.vertices.some((v) => v.bulge !== undefined && !Number.isFinite(v.bulge))) { w().vertices = e.vertices.map((v) => (Number.isFinite(v.bulge) || v.bulge === undefined ? v : { ...v, bulge: 0 })); fixes.push('badValue'); desc.push(tOut('geçersiz bulge → 0')); }

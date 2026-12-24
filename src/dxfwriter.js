@@ -7,6 +7,10 @@ import { layerAci } from './dxf/tableprops.js';
 import { tess, I, fullTessPass } from './geometry.js';
 import { hatchSegments } from './pdf.js';
 import { staticBlockFor } from './symbols.js';
+import { isTilted } from './ocs.js';
+import { drawingLimits } from './plot/plotcalc.js';
+import { writeR12Mesh } from './dxf/r12poly.js'; // dosya uyumu: çokgen ağı / çok yüzlü ağ
+import { r12Tables, r12TableRecords } from './dxf/r12tables.js';
 
 const R2D = 180 / Math.PI;
 const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
@@ -32,13 +36,15 @@ function colorCode(e) {
 function common(w, type, e, layerOverride) {
   w.g(0, type);
   w.s(8, layerOverride ?? e.layer ?? '0');
+  const lt = w.T?.entity(e);
+  if (lt) w.s(6, lt);
   const c = colorCode(e);
   if (c !== 256) w.i(62, c);
 }
 
 function extr(w, e) {
   const z = e.extrusionDirection;
-  if (z && z.z < -0.5) { w.g(210, 0); w.g(220, 0); w.g(230, -1); }
+  if (isTilted(z)) { w.g(210, z.x); w.g(220, z.y); w.g(230, z.z); } else if (z && z.z < -0.5) { w.g(210, 0); w.g(220, 0); w.g(230, -1); }
 }
 
 /** 3B kalınlık (39): LINE, CIRCLE, ARC, POLYLINE — ekstrüzyon yönünde yükseltme */
@@ -48,32 +54,41 @@ function writePolyline(w, e, verts, closed, flag3d = false) {
   common(w, 'POLYLINE', e);
   if (!flag3d) thick(w, e);
   w.i(66, 1); w.g(10, 0); w.g(20, 0); w.g(30, e.elevation || 0);
-  w.i(70, (closed ? 1 : 0) | (flag3d ? 8 : 0));
+  w.i(70, (closed ? 1 : 0) | (flag3d ? 8 | ((e.flag || 0) & 4) : 0) | (!flag3d && e.flag & 128 ? 128 : 0)); // 128: çizgi tipi köşelerden kesintisiz geçer
+  if (flag3d && e.flag & 4 && e.smoothType) w.i(75, e.smoothType);
   const W = flag3d ? {} : polyWidths(e, verts);
   if (W.constant) { w.g(40, W.constant); w.g(41, W.constant); }
   extr(w, e);
   for (const [i, v] of verts.entries()) {
     common(w, 'VERTEX', e);
-    w.g(10, v.x); w.g(20, v.y); w.g(30, flag3d ? v.z || 0 : 0);
+    w.g(10, v.x); w.g(20, v.y); w.g(30, flag3d ? v.z || 0 : e.elevation || 0);
     if (W.per) { w.g(40, W.per[i][0]); w.g(41, W.per[i][1]); }
     if (v.bulge) w.g(42, v.bulge);
-    if (flag3d) w.i(70, 32);
+    if (flag3d) w.i(70, 32 | ((v.flag || 0) & 24)); // 8 / 16: uydurma köşesi, çerçeve noktası
   }
   common(w, 'SEQEND', e);
 }
 
+/** Yazı stili (7) ve ters / baş aşağı bayrağı (71) */
+function textStyle(w, t) {
+  const st = t.styleName && w.T?.style(t.styleName);
+  if (st) w.s(7, st);
+  if (t.generationFlag) w.i(71, t.generationFlag);
+}
+
 function writeText(w, e, t, layer) {
   common(w, 'TEXT', e, layer);
+  const el = t.startPoint.z || 0; // yazının kotu
   const ha = t.halign || 0, va = t.valign || 0;
-  w.g(10, t.startPoint.x); w.g(20, t.startPoint.y); w.g(30, 0);
+  w.g(10, t.startPoint.x); w.g(20, t.startPoint.y); w.g(30, el);
   w.g(40, t.textHeight || 2.5);
   w.s(1, t.text);
   if (t.rotation) w.g(50, t.rotation * R2D);
   if (t.xScale && t.xScale !== 1) w.g(41, t.xScale);
   if (t.obliqueAngle) w.g(51, t.obliqueAngle * R2D); // eğiklik (derece)
-  if (t.generationFlag) w.i(71, t.generationFlag); // ters / baş aşağı yazı
+  textStyle(w, t);
   if (ha) w.i(72, ha);
-  if (ha || va) { const p = t.endPoint && (t.endPoint.x || t.endPoint.y) ? t.endPoint : t.startPoint; w.g(11, p.x); w.g(21, p.y); w.g(31, 0); }
+  if (ha || va) { const p = t.endPoint && (t.endPoint.x || t.endPoint.y) ? t.endPoint : t.startPoint; w.g(11, p.x); w.g(21, p.y); w.g(31, el); }
   if (va) w.i(73, va);
   extr(w, t);
 }
@@ -84,7 +99,7 @@ function writeExploded(w, e, blocks) {
   tess(e, { m: I, layer: null, color: null, blocks, depth: 0, pass: fullTessPass() }, prims); // Ü7: kayıtta açılım kesilmez
   for (const p of prims) {
     if (p.ph) continue; // u2-1-ole-fix: OLE yer tutucusu (çerçeve/etiket) gerçek geometri değil — dosyaya yazılmaz
-    const pe = { layer: p.layer, colorIndex: p.color ? undefined : 256, _hex: p.color };
+    const pe = { layer: p.layer, colorIndex: p.color ? undefined : 256, _hex: p.color, lineType: p.lt, lineTypeScale: p.lts };
     if (p.t === 'pl') {
       if (p.point) { common(w, 'POINT', pe); w.g(10, p.pts[0]); w.g(20, p.pts[1]); w.g(30, 0); continue; }
       const verts = []; for (let i = 0; i < p.pts.length; i += 2) verts.push({ x: p.pts[i], y: p.pts[i + 1] });
@@ -119,9 +134,20 @@ function writeExploded(w, e, blocks) {
   }
 }
 
+/** ATTRIB / ATTDEF: genişlik, eğiklik, stil ve hizalama (tanımda hizalama yazılmayınca yeni örnekler sola kayıyordu) */
+function attAlign(w, t) {
+  if (t.xScale && t.xScale !== 1) w.g(41, t.xScale);
+  if (t.obliqueAngle) w.g(51, t.obliqueAngle * R2D);
+  textStyle(w, t);
+  if (t.halign) w.i(72, t.halign);
+  if (t.halign || t.valign) { const p = t.endPoint && (t.endPoint.x || t.endPoint.y) ? t.endPoint : t.startPoint; w.g(11, p.x); w.g(21, p.y); w.g(31, t.startPoint.z || 0); }
+  if (t.valign) w.i(74, t.valign);
+}
+
 function writeEntity(w, e, blocks) {
   if (e._src) return; // altlık resim DXF'e gömülemez (.vcad ile saklanır)
   if (e.type === 'OLE2FRAME' || e.type === 'OLEFRAME') return; // u2-1-ole-fix: R12'de OLE yok; taşınmış (_xf) OLE de patlatılmaz
+  if (e.type === 'POLYLINE' && writeR12Mesh(w, e, common)) return;
   if (e._xf) return writeExploded(w, e, blocks);
   switch (e.type) {
     case 'LINE':
@@ -153,15 +179,10 @@ function writeEntity(w, e, blocks) {
     case 'ATTDEF': {
       common(w, 'ATTDEF', e);
       const t = typeof e.text === 'object' ? e.text : e;
-      w.g(10, t.startPoint.x); w.g(20, t.startPoint.y); w.g(30, 0); w.g(40, t.textHeight || 2.5);
+      w.g(10, t.startPoint.x); w.g(20, t.startPoint.y); w.g(30, t.startPoint.z || 0); w.g(40, t.textHeight || 2.5);
       w.s(1, t.text || ''); w.s(3, e.prompt || e.tag || ''); w.s(2, e.tag || 'TAG'); w.i(70, e.flags || 0);
       if (t.rotation) w.g(50, t.rotation * R2D);
-      if (t.xScale && t.xScale !== 1) w.g(41, t.xScale);
-      if (t.obliqueAngle) w.g(51, t.obliqueAngle * R2D);
-      if (t.generationFlag) w.i(71, t.generationFlag);
-      if (t.halign) w.i(72, t.halign);
-      if (t.halign || t.valign) { const p = t.endPoint && (t.endPoint.x || t.endPoint.y) ? t.endPoint : t.startPoint; w.g(11, p.x); w.g(21, p.y); w.g(31, 0); }
-      if (t.valign) w.i(74, t.valign);
+      attAlign(w, t);
       return;
     }
     case 'INSERT': {
@@ -182,15 +203,10 @@ function writeEntity(w, e, blocks) {
         for (const a of atts) {
           const t = typeof a.text === 'object' ? a.text : a;
           common(w, 'ATTRIB', a);
-          w.g(10, t.startPoint.x); w.g(20, t.startPoint.y); w.g(30, 0); w.g(40, t.textHeight || 2.5);
+          w.g(10, t.startPoint.x); w.g(20, t.startPoint.y); w.g(30, t.startPoint.z || 0); w.g(40, t.textHeight || 2.5);
           w.s(1, t.text || ''); w.s(2, a.tag || 'TAG'); w.i(70, a.flags || 0);
           if (t.rotation) w.g(50, t.rotation * R2D);
-          if (t.xScale && t.xScale !== 1) w.g(41, t.xScale);
-          if (t.obliqueAngle) w.g(51, t.obliqueAngle * R2D);
-          if (t.generationFlag) w.i(71, t.generationFlag);
-          if (t.halign) w.i(72, t.halign);
-          if (t.halign || t.valign) { const p = t.endPoint && (t.endPoint.x || t.endPoint.y) ? t.endPoint : t.startPoint; w.g(11, p.x); w.g(21, p.y); w.g(31, 0); }
-          if (t.valign) w.i(74, t.valign);
+          attAlign(w, t);
         }
         common(w, 'SEQEND', e);
       }
@@ -244,6 +260,7 @@ function collectBlocks(ents, blocks, used, map = (x) => x) {
 /** @param doc CadDocument  @returns string (ASCII DXF) */
 export function writeDxf(doc) {
   const w = new W();
+  w.T = r12Tables(doc);
   // dinamik blok → duruma özel statik blok (blok tanımlarındaki eklemeler, ör. ilişkili dizi VC_ARRAY_n, dahil)
   const dyn = (e) => (e.type === 'INSERT' && doc.blocks.get(e.name)?._vis ? { ...e, name: staticBlockFor(doc, e) } : e);
   const ents = doc.order.map((id) => doc.items.get(id)?.e).filter(Boolean).map(dyn);
@@ -252,27 +269,25 @@ export function writeDxf(doc) {
   w.g(0, 'SECTION'); w.g(2, 'HEADER');
   w.g(9, '$ACADVER'); w.g(1, 'AC1009');
   w.g(9, '$DWGCODEPAGE'); w.g(3, 'ANSI_1254');
+  if (doc.ltscale > 0) { w.g(9, '$LTSCALE'); w.g(40, doc.ltscale); }
   w.g(9, '$INSBASE'); w.g(10, 0); w.g(20, 0); w.g(30, 0);
   w.g(9, '$EXTMIN'); w.g(10, ext[0]); w.g(20, ext[1]); w.g(30, 0);
   w.g(9, '$EXTMAX'); w.g(10, ext[2]); w.g(20, ext[3]); w.g(30, 0);
-  w.g(9, '$LIMMIN'); w.g(10, ext[0]); w.g(20, ext[1]);
-  w.g(9, '$LIMMAX'); w.g(10, ext[2]); w.g(20, ext[3]);
+  const lim = drawingLimits(doc) || ext; // LIMITS (yoksa çizimin sınırları)
+  w.g(9, '$LIMMIN'); w.g(10, lim[0]); w.g(20, lim[1]);
+  w.g(9, '$LIMMAX'); w.g(10, lim[2]); w.g(20, lim[3]);
   w.g(0, 'ENDSEC');
   // TABLES
   w.g(0, 'SECTION'); w.g(2, 'TABLES');
-  w.g(0, 'TABLE'); w.g(2, 'LTYPE'); w.i(70, 1);
-  w.g(0, 'LTYPE'); w.g(2, 'CONTINUOUS'); w.i(70, 0); w.g(3, 'Solid line'); w.i(72, 65); w.i(73, 0); w.g(40, 0);
-  w.g(0, 'ENDTAB');
+  const ltAt = w.out.length; // LTYPE ve STYLE tabloları kullanım belli olunca (yazım sonunda) araya konur
   w.g(0, 'TABLE'); w.g(2, 'LAYER'); w.i(70, doc.layers.size);
   for (const L of doc.layers.values()) {
     const aci = layerAci(L); // ikiz ACI indeksi (10, 50 …) korunur
     w.g(0, 'LAYER'); w.s(2, L.name); w.i(70, (L.frozen ? 1 : 0) | (L.locked ? 4 : 0));
-    w.i(62, L.off ? -aci : aci); w.g(6, 'CONTINUOUS');
+    w.i(62, L.off ? -aci : aci); w.s(6, w.T.ltype(L.lt) || 'CONTINUOUS');
   }
   w.g(0, 'ENDTAB');
-  w.g(0, 'TABLE'); w.g(2, 'STYLE'); w.i(70, 1);
-  w.g(0, 'STYLE'); w.g(2, 'STANDARD'); w.i(70, 0); w.g(40, 0); w.g(41, 1); w.g(50, 0); w.i(71, 0); w.g(42, 2.5); w.g(3, 'txt'); w.g(4, '');
-  w.g(0, 'ENDTAB');
+  const stAt = w.out.length;
   w.g(0, 'ENDSEC');
   // BLOCKS
   const used = new Set();
@@ -292,5 +307,8 @@ export function writeDxf(doc) {
   for (const e of ents) writeEntity(w, e, doc.blocks);
   w.g(0, 'ENDSEC');
   w.g(0, 'EOF');
+  const rec = (list) => { const r = new W(); for (const [c, v] of list) if (c >= 70 && c < 80) r.i(c, v); else if (typeof v === 'number') r.g(c, v); else r.s(c, v); return r.out; };
+  const T = r12TableRecords(w.T, doc);
+  w.out = [...w.out.slice(0, ltAt), ...rec(T.ltype)].concat(w.out.slice(ltAt, stAt), rec(T.style), w.out.slice(stAt));
   return w.toString();
 }

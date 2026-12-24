@@ -136,6 +136,25 @@ Ek ayrıntılar:
 - Özet 2 × 32 bit FNV-1a, 16 onaltılık hanedir.
 - Aynı içerik aynı özeti verir. Bu bir güvenlik özeti değildir; çakışma olasılığı düşük ama sıfır değildir.
 
+## Tam yeniden yazımda kalanlar ve kaybolanlar
+- **Korunur:** VISUALSTYLE, MATERIAL, TABLESTYLE, CELLSTYLEMAP, MLEADERSTYLE gibi stil sözlükleri, adlı görünüm (VIEW) ve UCS (`src/dxf/styledicts.js`); çoklu çizgi köşelerinin tutamacı, sözlüğü ve XDATA'sı; kullanılmayan blok ve çizgi tipleri.
+- **Kendi türünde taşınır:** AutoCAD'in çoklu kılavuzu (MULTILEADER), TOLERANCE, ağ ve LIGHT taşınınca ya da döndürülünce bloğa çevrilmez (`src/dxf/rawmove.js`).
+- **Kaybolur:** işlenmiş ACAD_TABLE nesnesi (bloğu kalır), dosyada sahibi yazılmayan nesneler, DWG kaynaklı çizimin stil sözlükleri, DIMASSOC ve başka uygulama XRECORD'ları. Hepsi `DOSYARAPORU`'nda tür tür sayılır. Yalnız görünüşü etkileyen stil kayıtları kayıt iletisinde anılmaz.
+- **MTEXT dolgusu:** Dolgu rengi yazının renginden ayrı okunur. Gerçek renk AutoCAD gibi 63 + 421 ile yazılır.
+- Aynalanan ya da eğik düzlemdeki AutoCAD çoklu kılavuzu LEADER + yazı olarak yazılır (raporda "dönüştürülen").
+- DWG'den açılan çoklu kılavuz DXF'e LEADER + yazı olarak yazılır (raporda "dönüştürülen").
+- Değişen sütunlu MTEXT tek sütun, değişen çok satırlı öznitelik tek satır olarak yazılır (raporda "dönüştürülen"). Değişen çoklu çizginin köşe sözlükleri yazılmaz ve sayılır; kaynak yamasında hepsi yerinde kalır.
+
+### Okuma güvenliği, R12 ve başlık
+
+- **Tanınmayan varlık türü:** LibreDWG'nin DXF okuyucusu bilmediği bir türe (AutoCAD Architecture/MEP/Civil nesneleri, `CAMERA`, eklenti nesneleri) rastlayınca bölümün kalanını atıyordu; dosyanın geri kalanı sessizce kaybolurdu. Bu kayıtlar LibreDWG'ye verilen kopyadan çıkarılır, ham gövdeleri korunur (`src/dxf/stripunknown.js`). Bilinen türde bozuk bir kayıt okumayı keserse bütün ham türler çıkarılıp bir kez daha okunur. Hâlâ eksik varsa açılışta uyarı çıkar.
+- **R2018 yazıları:** MTEXT ve çok satırlı özniteliğin sonundaki gömülü nesne (101 `Embedded Object`) LibreDWG'ye verilen kopyadan çıkarılır; eskiden yazının konumu, boyu ve genişliği bu nesnenin değerleriyle ezilirdi.
+- **Tutamaçsız dosya:** Kalınlık, SOLID kotu ve ATTDEF öntanımlı değeri tutamaç yoksa türün dosyadaki sırasıyla eşlenir.
+- **Sıra:** Ham kayıttan kurulan varlık açılışta dosyadaki yerine konur (`src/dxf/raworder.js`); eskiden listenin sonuna, yani en üste gelirdi.
+- **R12 ve öncesi:** 3B POLYLINE, çokgen ağı ve çok yüzlü ağ kendi türünde okunur (`src/dxf/r12poly.js`); eskiden ilk köşenin kotuna yassılıyor ya da boş kalıyordu. `$HANDSEED`'i olmayan ya da küçük olan dosyada blok eklemeleri adını yitirmez.
+- **Başlık:** Tam yeniden yazımda kaynağın çizim değişkenleri (`$LIMMIN/MAX`, `$CLAYER`, `$TEXTSTYLE`, `$TEXTSIZE`, `$INSBASE`, `$MEASUREMENT`, birim biçimi, `$TDCREATE`…) korunur. `$DIM…` geçerli ölçü stilinin kaydından yazılır (`src/dxf/headerkeep.js`). Değişkenler `.vcad`'de de saklanır.
+- **Taşınmayan başlık değişkenleri:** 2004 biçiminde bulunmayanlar (`$DIMFXL`, `$CAMERA…`, `$LATITUDE` vb.), UCS değişkenleri, `$TDUPDATE`, `$FINGERPRINTGUID`, `$VERSIONGUID`. Kayıp raporu bunları saymaz.
+
 ## Sınırlar ve varsayımlar
 - DXF 2004 (AC1018) ve ondan yükseltilen 2007–2018 yazımı kapsanır ([dxf-surumleri](dxf-surumleri.md)). DWG yazılmaz.
 - DWG girişinde yalnız libredwg-web'in verdiği XDATA ve 3DSOLID SAT (ACIS sürüm 1) korunur. Uzantı sözlükleri DWG'den okunamaz. SAB (R2013+), çok yüzlü ağ ve TOLERANCE okunur (Ü2.10b). Proxy varlıklar okunur: [proxy-grafik.md](proxy-grafik.md).

@@ -13,6 +13,7 @@ export function openGuardMessages(db) {
   const loss = [], bad = count(db, 'badEntity'), arr = count(db, 'badArray');
   if (bad) loss.push(tn('Dosya bozuk: {n} nesne okunamadı ve atlandı. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.', bad, { n: bad }));
   if (arr) loss.push(tn('Dosya bozuk: {n} nesnenin geometrisi eksik ya da boş okundu. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.', arr, { n: arr }));
+  if ((db?.warnings || []).some((w) => w?.code === 'dxfCut')) loss.unshift(t('Dosyanın bir bölümü okunamadı: bozuk bir kayıttan sonraki nesneler eksik olabilir. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.')); // src/dxf/stripunknown.js
   return loss;
 }
 

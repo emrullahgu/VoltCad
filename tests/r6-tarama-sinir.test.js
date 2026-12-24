@@ -172,15 +172,20 @@ test('DXF: kenar tipli yol + yok sayılan ada: her yol kendi köşeleriyle yazı
   const e = { type: 'HATCH', layer: '0', colorIndex: 256, patternName: 'SOLID', solidFill: 1, hatchStyle: 2, boundaryPaths: [sq(40, 60), sq(0, 100), { boundaryPathTypeFlag: 1, edges: [{ type: 2, center: { x: 200, y: 0 }, radius: 10, startAngle: 0, endAngle: 2 * PI, isCCW: true }] }] };
   const g = writeDxf2004(mk([e])).split(/\r?\n/), at = g.findIndex((x, i) => x.trim() === 'HATCH' && g[i - 1].trim() === '0' && g[i + 1].trim() === '5');
   assert.ok(at > 0);
-  const paths = [];
-  let on = false;
+  const paths = []; // yol köşeli (92 bit 2) ya da kenarlı yazılabilir: iki biçimde de alan aynı
+  let on = false, poly = false;
   for (let i = at + 1; g[i].trim() !== '0'; i += 2) {
     const c = +g[i], v = +g[i + 1];
-    if (c === 92) { paths.push([]); on = true; } else if (c === 97) on = false;
-    else if (on && c === 10) paths.at(-1).push({ x: v, y: 0, bulge: 0 }); else if (on && c === 20) paths.at(-1).at(-1).y = v; else if (on && c === 42) paths.at(-1).at(-1).bulge = v;
+    if (c === 92) { paths.push([]); on = true; poly = !!(v & 2); } else if (c === 97) on = false;
+    else if (on && !poly && c === 72) paths.at(-1).push({ type: v, start: {}, end: {}, center: {}, isCCW: true });
+    else if (on && !poly && paths.at(-1).length) {
+      const q = paths.at(-1).at(-1);
+      if (c === 10) q.start.x = q.center.x = v; else if (c === 20) q.start.y = q.center.y = v; else if (c === 11) q.end.x = v; else if (c === 21) q.end.y = v;
+      else if (c === 40) q.radius = v; else if (c === 50) q.startAngle = v * PI / 180; else if (c === 51) q.endAngle = v * PI / 180; else if (c === 73) q.isCCW = !!v;
+    } else if (on && c === 10) paths.at(-1).push({ x: v, y: 0, bulge: 0 }); else if (on && c === 20) paths.at(-1).at(-1).y = v; else if (on && c === 42) paths.at(-1).at(-1).bulge = v;
   }
   assert.equal(paths.length, 3);
-  const areas = paths.map((vertices) => hatchNetArea({ boundaryPaths: [{ vertices }] }));
+  const areas = paths.map((p) => hatchNetArea({ type: 'HATCH', boundaryPaths: [p[0].type ? { edges: p } : { vertices: p }] }));
   near(areas[0], 400); near(areas[1], 10000); near(areas[2], 100 * PI);
 });
 

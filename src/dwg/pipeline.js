@@ -4,8 +4,9 @@
 import { dxfToDwgR2000, dwgMsg } from './r2000.js';
 import { scanDxf } from './dxfscan.js';
 import { expectedFromDxf, inventoryFromLibredwg, compareInventories } from './selfcheck.js';
-import { prepareDxfForDwg, dwgErrorNames } from './forkprep.js';
+import { prepareDxfForDwg, dwgErrorNames, fixChains, parseDxfPairs, serializeDxfPairs } from './forkprep.js';
 import { fixForkColors } from './forkfix.js';
+import { r2000LossNotes } from './r2000loss.js';
 import { N_ } from '../i18n.js';
 
 /**
@@ -143,7 +144,8 @@ export function writeDwgFromDxf(dxfText, { lib, fork = null, backend = 'auto', d
       notes.push(dwgMsg(N_('Çatal WASM yazamadı ({err}); yerleşik JS yazıcıya geçildi'), { err: err.message }));
     }
   } else if (backend === 'wasm') throw new Error(N_('Çatal LibreDWG yazma WASM\'ı (public/wasm/libredwg-write.*) bulunamadı'));
-  if (!bytes) { const r = dxfToDwgR2000(scan); bytes = r.bytes; report = r.report; writer = 'js-r2000'; }
+  if (!bytes) { const P = parseDxfPairs(dxfText); if (fixChains(P)) scan = scanDxf(serializeDxfPairs(P)); const r = dxfToDwgR2000(scan); bytes = r.bytes; report = r.report; writer = 'js-r2000'; }
+  try { notes.push(...r2000LossNotes(dxfText, { native })); } catch { /* sayım yapılamadı: kayıt sürer */ }
   const exp = expectedFromDxf(scan, { native });
   let check;
   const got = lib ? rereadDwg(lib, bytes, dwgType) : null;

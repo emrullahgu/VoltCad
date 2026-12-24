@@ -19,6 +19,7 @@ import { hasFormatting } from './text/mtext.js'; // Ü3.7: biçimli MTEXT yerle�
 import { layoutMText } from './text/mtextlayout.js';
 import { fitAligned } from './text/dtext.js';
 import { readableMirror, generationOf } from './textmirror.js';
+import { OCS_TYPES, isTilted, normalOf, ocsHeight, ocsPlan } from './ocs.js';
 
 export const I = [1, 0, 0, 1, 0, 0];
 export const mul = (m, n) => [
@@ -374,6 +375,16 @@ export function minsertGrid(e, max = TESS_LIMITS.minsert) {
   return { cols, rows, clamped };
 }
 
+/** Eğik düzlemdeki elips / elips yayının üstten görünümü (küçük eksen = normal × büyük eksen) */
+function ellipsePlan(e) {
+  const { x: U, y: V } = ((n, a) => { const L = Math.hypot(n.x, n.y, n.z), k = (e.axisRatio || 1) / L; return { x: a, y: { x: (n.y * (a.z || 0) - n.z * a.y) * k, y: (n.z * a.x - n.x * (a.z || 0)) * k } }; })(e.extrusionDirection, e.majorAxisEndPoint);
+  let s = e.startAngle || 0, d = (e.endAngle ?? TAU) - s;
+  while (d <= 1e-12) d += TAU;
+  const n = Math.max(8, Math.ceil(d / TAU * 72)), out = [];
+  for (let i = 0; i <= n; i++) { const a = s + d * i / n, c = Math.cos(a), q = Math.sin(a); out.push(e.center.x + U.x * c + V.x * q, e.center.y + U.y * c + V.y * q); }
+  return out;
+}
+
 export function tess(e, ctx, out) {
   if (e.isVisible === false) return;
   const layer = e.layer === '0' && ctx.layer ? ctx.layer : e.layer || '0';
@@ -385,7 +396,8 @@ export function tess(e, ctx, out) {
   const ocsFlip = ext && ext.z < -0.5;
   // blok tabanlı ölçü / tablo / kılavuz aynalanınca (_xf) yazısı okunur kalır; aynalı blok başvurusundaki yazı ters görünür (AutoCAD)
   const readable = ctx.readable || !!(e._xf && e._xf[0] * e._xf[3] - e._xf[1] * e._xf[2] < 0);
-  const mo = ocsFlip ? mul(m, FLIP_OCS) : m;
+  const tilt = isTilted(normalOf(e)) && OCS_TYPES.has(e.type); // eğik düzlem: üstten izdüşüm (src/ocs.js)
+  const mo = tilt ? mul(m, ocsPlan(normalOf(e), ocsHeight(e))) : ocsFlip ? mul(m, FLIP_OCS) : m;
 
   const pl = (pts, closed = false, curve = false, mm = m) => {
     if (pts.length < 4) return;
@@ -453,6 +465,7 @@ export function tess(e, ctx, out) {
       pl(arcPts(e.center.x, e.center.y, e.radius, e.startAngle, e.endAngle), false, true, mo);
       break;
     case 'ELLIPSE': {
+      if (isTilted(ext)) { pl(ellipsePlan(e), false, true); break; }
       const ccw = !(ext && ext.z < -0.5);
       pl(ellipsePts(e.center.x, e.center.y, e.majorAxisEndPoint.x, e.majorAxisEndPoint.y, e.axisRatio, ccw ? e.startAngle : -e.startAngle, ccw ? e.endAngle : -e.endAngle, ccw), false, true);
       break;
@@ -479,7 +492,7 @@ export function tess(e, ctx, out) {
       break;
     }
     case 'POLYLINE3D': {
-      const pts = (e.vertices || []).flatMap((v) => [v.x, v.y]);
+      const pts = (e.vertices || []).filter((v) => !(v.flag & 16)).flatMap((v) => [v.x, v.y]);
       pl(pts, (e.flag & 1) === 1);
       break;
     }
@@ -511,6 +524,7 @@ export function tess(e, ctx, out) {
       if (e.type === 'ATTDEF' && ctx.depth > 0) break;   // blok içi tanımlar gösterilmez
       let str = e.type === 'ATTDEF' ? (e.tag || t.text) : t.text;
       if (typeof str !== 'string') str = '';
+      const moT = tilt ? mo : mul(m, FLIP_OCS); // ATTRIB / ATTDEF: normal yazı alanlarındadır
       const ha = t.halign || 0, va = t.valign || 0;
       const aligned = ha !== 0 || va !== 0;
       const pos = aligned && t.endPoint && (t.endPoint.x !== 0 || t.endPoint.y !== 0) ? t.endPoint : t.startPoint;
@@ -522,9 +536,9 @@ export function tess(e, ctx, out) {
       if (gen.back) sp.back = true;
       if (ha === 3 || ha === 5) { // Ü3.7: hizalı (A) / sığdır (F) — iki noktanın arasını doldurur
         const s = cleanText(str), ft = fitAligned(t, { h: sp.h, wf: sp.wf, w: sp.h > 0 && s ? textWidth(s, sp.h) : 0 });
-        if (ft) { text(ft.x, ft.y, ft.h, ft.rot + turn, s, gen.back !== gen.turn ? 'right' : 'left', vmap[va] || 'alphabetic', t.extrusionDirection?.z < -0.5 ? mo : m, ft.wf, sp); break; }
+        if (ft) { text(ft.x, ft.y, ft.h, ft.rot + turn, s, gen.back !== gen.turn ? 'right' : 'left', vmap[va] || 'alphabetic', tilt || t.extrusionDirection?.z < -0.5 ? moT : m, ft.wf, sp); break; }
       }
-      text(pos.x, pos.y, sp.h, (t.rotation || 0) + turn, cleanText(str), hmap[ha] || 'left', ha === 4 ? 'middle' : vmap[va] || 'alphabetic', t.extrusionDirection?.z < -0.5 ? mo : m, sp.wf, sp);
+      text(pos.x, pos.y, sp.h, (t.rotation || 0) + turn, cleanText(str), hmap[ha] || 'left', ha === 4 ? 'middle' : vmap[va] || 'alphabetic', tilt || t.extrusionDirection?.z < -0.5 ? moT : m, sp.wf, sp);
       break;
     }
     case 'MTEXT': {
@@ -608,7 +622,7 @@ export function tess(e, ctx, out) {
             }
           } else {
             childCtx.m = m;
-            children(blk.entities);
+            children(blk.entities); // aynalanan ölçünün yazısı: yukarıdaki readable
           }
         } finally {
           if (!ctx.budget && pass) { // üst düzey başvuru bitti: harcama ortak bütçeye yazılır
@@ -651,7 +665,7 @@ export function tess(e, ctx, out) {
       }
       const solid = e.solidFill === 1 || /^SOLID$/i.test(e.patternName || '');
       // desen çizgileri dünya koordinatında (kesik uzunluklarıyla), ada biçimi (DXF 75) ve gradyan: src/hatchpat.js
-      const lines = solid ? null : transformDefLines(defLinesOf(e), mo);
+      const lines = solid || (tilt && Math.abs(mo[0] * mo[3] - mo[1] * mo[2]) < 1e-9) ? null : transformDefLines(defLinesOf(e), mo);
       const grad = solid ? gradientSpec(e) : null;
       fill(selectRingsByStyle(rings, e.hatchStyle), mo, { ...(lw != null && !solid ? { lw } : {}), hatch: !solid, lines, alpha: solid ? 1 : 0.12, ...(grad ? { gradient: { ...grad, angle: grad.angle + Math.atan2(mo[1], mo[0]) } } : {}) });
       if (!solid) {

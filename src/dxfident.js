@@ -39,11 +39,16 @@ export function handleValue(h) {
   return v > 0 && v < MAX_SAFE ? v : NaN;
 }
 
+/** Köşeleri ayrı DXF kaydı (VERTEX) olan türler: köşenin kendi tutamacı (v.handle) ve verisi (v._pass) vardır; SEQEND: e._seq */
+const POLY_V = new Set(['POLYLINE3D', 'POLYLINE2D']);
+
 /** Belgedeki tüm tutamaçlar: model + paftalar, blok tanımları (öznitelikler dahil), geçiş verisi nesneleri */
 export function* docHandles(doc) {
   const ent = function* (e) {
     if (!e || typeof e !== 'object') return;
     if (e.handle != null) yield e.handle;
+    if (e._seq?.handle) { yield e._seq.handle; if (e._seq._pass?.objs) yield* Object.keys(e._seq._pass.objs); }
+    if (POLY_V.has(e.type)) for (const v of e.vertices || []) { if (v?.handle != null) yield v.handle; if (v?._pass?.objs) yield* Object.keys(v._pass.objs); }
     for (const a of Array.isArray(e.attribs) ? e.attribs : []) { if (a?.handle != null) yield a.handle; if (a?._pass?.objs) for (const h of Object.keys(a._pass.objs)) yield h; }
     const p = e._pass;
     if (p && typeof p === 'object') {
@@ -110,6 +115,8 @@ export function freshIdentity(doc, e, opts = {}) {
   const id = (o, top) => { o.handle = nextHandle(doc); if (opts.uid) o.uid = newUid(); else { if (top && o.uid) o._srcUid = o.uid; delete o.uid; } };
   id(e, true);
   if (e._pass && typeof e._pass === 'object') { e._pass = { ...e._pass }; delete e._pass.sig; }
+  delete e._seq; delete e._bh; // SEQEND ve tarama sınırı bağı özgününündür
+  if (POLY_V.has(e.type)) for (const v of e.vertices || []) if (v?.handle || v?._pass) { delete v.handle; if (v._pass) { v._pass = { ...v._pass }; delete v._pass.sig; } }
   for (const a of Array.isArray(e.attribs) ? e.attribs : []) if (a && typeof a === 'object') { id(a); if (a._pass && typeof a._pass === 'object') { a._pass = { ...a._pass }; delete a._pass.sig; } }
   return e;
 }
@@ -207,6 +214,8 @@ export function planHandles(doc, P, seed) {
     if (!e || typeof e !== 'object') return;
     claim(e.handle, k);
     for (const a of Array.isArray(e.attribs) ? e.attribs : []) if (a && typeof a === 'object') claim(a.handle, k);
+    if (POLY_V.has(e.type)) for (const v of e.vertices || []) claim(v?.handle, k);
+    claim(e._seq?.handle, k);
   };
   try {
     for (const it of doc?.items?.values?.() || []) walk(it?.e, 's');
@@ -265,7 +274,7 @@ export function planHandles(doc, P, seed) {
 // ---------------------------------------------------------------- normalleştirilmiş içerik özeti
 
 // Kimlik/dosya düzenine ait, içerik sayılmayan alanlar (her düzeyde)
-export const VOLATILE = new Set(['handle', 'uid', 'xdata', '_pass', '_vcx', '_dwgRaw', 'ownerBlockRecordSoftId', 'ownerBlockRecordHardId', 'ownerDictionaryHardId',
+export const VOLATILE = new Set(['handle', 'uid', 'xdata', '_pass', '_seq', '_bh', '_vcx', '_dwgRaw', 'ownerBlockRecordSoftId', 'ownerBlockRecordHardId', 'ownerDictionaryHardId',
   'ownerDictionarySoftId', 'ownerHandle', 'ownerSoftId', 'ownerHardId', 'reactors', 'softPointers', 'hardPointers', 'isInPaperSpace', 'acisSat']);
 // yalnız üst düzeyde atlanan alanlar (libredwg-web'in WASM işaretçisi 'data', VoltCAD öğe kimliği 'id')
 export const VOLATILE_TOP = new Set(['data', 'id']);

@@ -135,14 +135,14 @@ test('belge yeniden yüklenince önceki dosyanın çizgi tipleri yeni çizime ge
   d.ltypes.set('ESKI', { name: 'ESKI', pattern: [1, -1], total: 2 }); d.loadNative(new CadDocument().toNative(), 'a.vcad'); assert.ok(!d.ltypes.has('ESKI') && d.ltypes.has('DASHED'));
 });
 
-test('sürüm değişince yazılmayan kaynak kayıtları raporlanır (adlı görünüm, boş pafta, ilişkili ölçü verisi)', async () => {
+test('sürüm değişince yazılmayan kaynak kayıtları raporlanır (boş pafta, veri tablosu); adlı görünüm ve tablo stili korunur', async () => {
   const d = open(new Uint8Array(fs.readFileSync(new URL('../samples/example_2000.dxf', import.meta.url)))), src = d._srcDxf.text;
   const r = sourceDrops(src, writeDxf2004(d, { version: 'AC1032' }));
-  assert.equal(r.VIEW, 1); assert.equal(r.LAYOUT, 1); assert.equal(r.TABLESTYLE, 1); assert.ok(Object.keys(r).every((k) => /^[A-Z_]/.test(k)) && !r.DICTIONARY);
+  assert.equal(r.VIEW, undefined); assert.equal(r.TABLESTYLE, undefined); assert.equal(r.LAYOUT, 1); assert.equal(r.ACDBDATATABLE, 1); assert.ok(Object.keys(r).every((k) => /^[A-Z_]/.test(k)) && !r.DICTIONARY);
   assert.deepEqual(sourceDrops(src, writeDxf2004(d, { version: 'AC1018' })), {}, 'yama: kayıp yok'); assert.deepEqual(sourceDrops('', ''), {});
-  assert.match(lossLines({ src: r }).lost.join(), /VIEW×1/);
+  assert.match(lossLines({ src: r }).lost.join(), /LAYOUT×1/);
   const said = [], app = { fileName: 'a.dxf' };
   const sv = createSaver({ doc: d, app, desktop: { saveFile: async () => 'C:/is/b.dxf' }, EXT: registry, h() {}, toast: (m) => said.push(m), getSysvar: (k, x) => x, setSysvar() {}, updateTitle() {}, writeDxf2004 });
-  await sv.exportCopy('dxf2018'); assert.match(said.at(-1), /yazılmayan kaynak kayıtları: .*VIEW×1/);
+  await sv.exportCopy('dxf2018'); assert.match(said.at(-1), /yazılmayan kaynak kayıtları: .*LAYOUT×1/);
   await sv.exportCopy('dxf2004'); assert.doesNotMatch(said.at(-1), /kaynak kayıtları/);
 });

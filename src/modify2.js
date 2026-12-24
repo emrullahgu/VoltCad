@@ -123,6 +123,7 @@ export function reverseEntity(e0) {
         const q = { ...v[n - 1 - i], bulge: 0 };
         delete q.startWidth; delete q.endWidth;
         if (q._tan != null) q._tan += Math.PI; // köşe teğeti (PEDIT) yönle birlikte döner
+        if (q.flag & 2 && q.tangentDirection != null) q.tangentDirection += Math.PI; // dosyadaki uydurma teğeti de
         if (!closed && i === n - 1) return q;
         const o = v[(n - 2 - i + n) % n];
         q.bulge = -(o.bulge || 0);

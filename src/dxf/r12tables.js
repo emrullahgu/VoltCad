@@ -1,0 +1,52 @@
+// DXF R12 sembol tabloları (dosya uyumu): kullanılan çizgi tipleri, yazı stilleri ve $LTSCALE. Öncesinde R12 kaydı yalnız CONTINUOUS ve
+// STANDARD yazıyordu: kesik / eksen çizgileri düz çizgi, bütün yazılar tek stil olarak açılıyordu. Saf modül (src/dxfwriter.js kullanır).
+const key = (s) => String(s ?? '').trim().toUpperCase();
+const fmt = (v) => String(+Number(v).toPrecision(6));
+
+/**
+ * R12'de nesne çizgi tipi ölçeği (48) yoktur: ölçeği 1 olmayan nesne, deseni ölçeklenmiş bir çizgi tipi kopyası alır (DASHED_S0P5).
+ * Şekil / yazı öğeli tiplerin yalnız çizgi ve boşlukları yazılır (R12 karmaşık çizgi tipini bilmez).
+ */
+export function r12Tables(doc) {
+  const lts = new Map(), styles = new Map(), names = new Set(['CONTINUOUS', 'BYLAYER', 'BYBLOCK']);
+  const defOf = (n) => doc.ltypes?.get(key(n)) || [...(doc.ltypes || [])].find(([k]) => key(k) === key(n))?.[1];
+  const uniq = (n) => { let q = n, i = 1; while (names.has(q)) q = `${n}_${++i}`; names.add(q); return q; };
+  /** Ad + ölçek → R12 çizgi tipi adı; '' = katmandan */
+  const ltype = (name, scale = 1) => {
+    const n = key(name);
+    if (!n || n === 'BYLAYER') return '';
+    if (n === 'BYBLOCK' || n === 'CONTINUOUS') return n;
+    const d = defOf(n);
+    if (!d?.pattern?.length) return 'CONTINUOUS';
+    const s = scale > 0 && Math.abs(scale - 1) > 1e-9 ? scale : 1, k = n + '|' + fmt(s);
+    let r = lts.get(k);
+    if (!r) lts.set(k, (r = { name: uniq(s === 1 ? n : `${n}_S${fmt(s).replace(/\./g, 'P').replace(/[^0-9A-Z]/gi, '')}`), desc: d.desc ?? d.name ?? n, pat: d.pattern.slice(0, 12).map((v) => v * s) }));
+    return r.name;
+  };
+  const styleOf = (n) => { const st = doc.textStyles?.get(key(n)); if (!st || st.shape || key(n) === 'STANDARD') return ''; styles.set(key(n), st); return st.name; };
+  return {
+    lts, styles, ltype, style: styleOf,
+    /** Nesnenin 6 değeri; katman çizgi tipi ölçekli nesnede de ölçekli kopyayla verilir */
+    entity(e) {
+      const s = Number(e.lineTypeScale) || 1, n = key(e.lineType);
+      if (n && n !== 'BYLAYER') return ltype(n, s);
+      return s === 1 ? '' : ltype(doc.layers?.get(e.layer)?.lt, s);
+    },
+  };
+}
+
+/** LTYPE ve STYLE tabloları → çiftler [[kod, değer]] (metin değerleri çağıran kaçırır) */
+export function r12TableRecords(T, doc) {
+  const L = [[0, 'TABLE'], [2, 'LTYPE'], [70, T.lts.size + 1], [0, 'LTYPE'], [2, 'CONTINUOUS'], [70, 0], [3, 'Solid line'], [72, 65], [73, 0], [40, 0]];
+  for (const r of T.lts.values()) {
+    L.push([0, 'LTYPE'], [2, r.name], [70, 0], [3, r.desc], [72, 65], [73, r.pat.length], [40, r.pat.reduce((s, v) => s + Math.abs(v), 0)]);
+    for (const v of r.pat) L.push([49, v]);
+  }
+  L.push([0, 'ENDTAB']);
+  const std = doc.textStyles?.get('STANDARD');
+  const S = [[0, 'TABLE'], [2, 'STYLE'], [70, T.styles.size + 1]];
+  for (const [name, s] of [['STANDARD', std], ...[...T.styles.values()].map((x) => [x.name, x])])
+    S.push([0, 'STYLE'], [2, name], [70, s?.vertical ? 4 : 0], [40, s?.fixedHeight || 0], [41, s?.widthFactor || 1], [50, (s?.obliqueAngle || 0) * 180 / Math.PI], [71, s?.generation || 0], [42, s?.lastHeight || 2.5], [3, s?.font || 'txt'], [4, s?.bigFont || '']);
+  S.push([0, 'ENDTAB']);
+  return { ltype: L, style: S };
+}

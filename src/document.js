@@ -22,6 +22,7 @@ import { isNativeML, transformMLeader } from './mleader.js'; // d3b/annot
 import { annoHidden } from './annoscale.js'; // anno/annoscale
 import { newItemId } from './itemid.js';
 import { t } from './i18n.js';
+import { OCS_TYPES, isTilted, normalOf, ocsTransform, turnNormal } from './ocs.js';
 
 export { newItemId }; // yeni oturum kimliği (öğe id)
 
@@ -551,10 +552,10 @@ function tv(v, m) { if (v && typeof v.x === 'number') { const x = m[0] * v.x + m
  */
 export function normalizeOcs(e) {
   const z = e.extrusionDirection;
-  if (!z || !(z.z < -0.5)) return;
+  if (!z || !(z.z < -0.5) || isTilted(z)) return;
   if (e.type === 'CIRCLE') { e.center.x = -e.center.x; if (e.center.z) e.center.z = -e.center.z; }
   else if (e.type === 'ARC') { e.center.x = -e.center.x; if (e.center.z) e.center.z = -e.center.z; const s = e.startAngle; e.startAngle = Math.PI - e.endAngle; e.endAngle = Math.PI - s; }
-  else if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') { for (const v of e.vertices || []) { v.x = -v.x; v.bulge = -(v.bulge || 0); if (v._tan != null) v._tan = Math.PI - v._tan; } if (e.elevation) e.elevation = -e.elevation; }
+  else if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') { for (const v of e.vertices || []) { v.x = -v.x; v.bulge = -(v.bulge || 0); if (v._tan != null) v._tan = Math.PI - v._tan; if (v.flag & 2 && v.tangentDirection != null) v.tangentDirection = Math.PI - v.tangentDirection; } if (e.elevation) e.elevation = -e.elevation; }
   else return;
   if (e.thickness) e.thickness = -e.thickness;
   e.extrusionDirection = { x: 0, y: 0, z: 1 };
@@ -571,8 +572,20 @@ export function layerShown(layers, name) {
   return !L || (!L.off && !L.frozen);
 }
 
-/** OCS'de saklanan türler (normal −Z iken x ters işaretlidir); ötekilerin noktaları WCS'dedir (tess ile aynı kural) */
-const OCS_TYPES = new Set(['INSERT', 'HATCH', 'SOLID', 'TRACE']);
+/** Eğik düzlemdeki (OCS) varlık: kendi düzleminde dönüşür, normali ve yüksekliği güncellenir. Öznitelikler kendi normalleriyle. */
+function transformOcs(e, m, n0, opts) {
+  const T = ocsTransform(n0, m), o = e.text && typeof e.text === 'object' ? e.text : e, atts = e.type === 'INSERT' ? e.attribs : null;
+  o.extrusionDirection = { x: 0, y: 0, z: 1 };
+  if (atts) e.attribs = [];
+  transformEntity(e, T.mm, opts);
+  o.extrusionDirection = T.n;
+  if (atts) { e.attribs = atts; for (const a of atts) transformEntity(a, m, opts); }
+  const zp = (p) => { if (p && typeof p.x === 'number') p.z = T.z(p.z || 0); };
+  if (e.type === 'CIRCLE' || e.type === 'ARC') zp(e.center);
+  else if (e.type === 'INSERT') zp(e.insertionPoint);
+  else if (e.type === 'SOLID' || e.type === 'TRACE') for (const k of ['corner1', 'corner2', 'corner3', 'corner4']) zp(e[k]);
+  else if (o.startPoint) { const h = T.z(o.startPoint.z ?? o.elevation ?? 0); o.startPoint.z = h; if (o.endPoint) o.endPoint.z = h; if (o.elevation != null) o.elevation = h; } else e.elevation = T.z(e.elevation || 0);
+}
 
 /**
  * m: afin matris (eşit ölçek + dönme + öteleme + isteğe bağlı ayna).
@@ -585,6 +598,9 @@ export function transformEntity(e, m, opts) {
   const sc = Math.sqrt(Math.abs(det)) || 1;
   const mir = det < 0;
   normalizeOcs(e);
+  const nz = normalOf(e);
+  if (OCS_TYPES.has(e.type) && !e._xf && isTilted(nz)) { transformOcs(e, m, nz, opts); return; } // eğik düzlem
+  if (isTilted(nz)) e.extrusionDirection = turnNormal(nz, m); // WCS varlığı: yalnız normali döner
   const ocs = (x) => (x.extrusionDirection?.z < -0.5 ? [m[0], -m[1], -m[2], m[3], -m[4], m[5]] : m); // F·m·F, F = x işaretini çevirir
   const mm = OCS_TYPES.has(e.type) ? ocs(e) : m;
   const ang = Math.atan2(mm[1], mm[0]); // aynada: 2α (ayna ekseni açısının iki katı)
@@ -609,7 +625,7 @@ export function transformEntity(e, m, opts) {
   }
   for (const k of POINT_KEYS) tp(e[k], mm);
   for (const k of VEC_KEYS) tv(e[k], mm);
-  if (e.vertices) for (const v of e.vertices) { if (v.vertex) tp(v.vertex, mm); else { tp(v, mm); if (mir && v.bulge) v.bulge = -v.bulge; if (v._tan != null) v._tan = phi(v._tan); if (v.startWidth) v.startWidth *= sc; if (v.endWidth) v.endWidth *= sc; } } // _tan: PEDIT köşe teğeti (dünya açısı)
+  if (e.vertices) for (const v of e.vertices) { if (v.vertex) tp(v.vertex, mm); else { tp(v, mm); if (mir && v.bulge) v.bulge = -v.bulge; if (v._tan != null) v._tan = phi(v._tan); if (v.flag & 2 && v.tangentDirection != null) v.tangentDirection = phi(v.tangentDirection); if (v.startWidth) v.startWidth *= sc; if (v.endWidth) v.endWidth *= sc; } } // _tan: PEDIT köşe teğeti (dünya açısı); tangentDirection: dosyadaki uydurma teğeti (VERTEX 50)
   if (e.fitPoints) for (const p of e.fitPoints) tp(p, mm);
   if (e.controlPoints) for (const p of e.controlPoints) tp(p, mm);
   if (e.startTangent && e.type === 'SPLINE') tv(e.startTangent, mm);
@@ -655,7 +671,7 @@ export function transformEntity(e, m, opts) {
       break;
     case 'MLINE': transformMLine(e, m); break; // Ü2.10b
     case 'XLINE': case 'RAY': {
-      const d = e.unitDirection || e.direction; if (d) { const L = Math.hypot(d.x, d.y) || 1; d.x /= L; d.y /= L; }
+      const d = e.unitDirection || e.direction; if (d) { const dz = (d.z || 0) * sc, L = Math.hypot(d.x, d.y, dz) || 1; d.x /= L; d.y /= L; if (d.z) d.z = dz / L; }
       break;
     }
     case 'HATCH':
@@ -683,6 +699,7 @@ export function transformEntity(e, m, opts) {
       for (const dl of e.definitionLines || []) { tp(dl.base, mm); tv(dl.offset, mm); dl.angle = phi(dl.angle); if (dl.dashLengths && Math.abs(sc - 1) > 1e-12) dl.dashLengths = dl.dashLengths.map((v) => v * sc); }
       if (e._hatchOrigin) tp(e._hatchOrigin, mm); // desen orijini de taramayla taşınır
       if (e.patternScale) e.patternScale *= sc;
+      for (const p of e.seedPoints || []) tp(p, mm);
       break;
     default: break;
   }

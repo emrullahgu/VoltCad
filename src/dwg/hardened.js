@@ -30,22 +30,22 @@ export function convertHardened(lib, ptr, { maxBad = MAX_BAD_ENTITIES } = {}) {
   const bad = new Set(), damaged = new Set();
   let last = null, budget = 0, cut = false, nObj = null;
   const L = Object.create(lib);
-  L.dwg_object_to_entity = (p) => { if (bad.has(p)) return 0; last = p; return lib.dwg_object_to_entity(p); };
+  L.dwg_object_to_entity = (p) => { if (bad.has(p)) return 0; last = p; return lib.dwg_object_to_entity.call(L, p); };
   // 4) SPLINE bayrağı: LibreDWG 'splineflags' alanı DXF 70 değildir (bit 0: uydurma yöntemi); AutoCAD DWG'sindeki açık uydurma eğrisi
   //    kapalı görünüyordu. DXF 70 (1 kapalı, 2 periyodik, 4 rasyonel, 8 düzlemsel) ayrı alanlardan kurulur; R2013+ kapalılık: splineflags bit 2.
   L.dwg_dynapi_entity_data = (p, f) => {
-    const g = (k) => lib.dwg_dynapi_entity_data(p, k);
+    const g = (k) => lib.dwg_dynapi_entity_data.call(L, p, k); // this = L: metin bu dosyanın kod sayfasıyla çözülür (lib.decoder önceki dosyanındır)
     if (f !== 'splineflags') return g(f);
     return 8 | (g('closed_b') || g(f) & 4 ? 1 : 0) | (g('periodic') ? 2 : 0) | (g('rational') || g('weighted') ? 4 : 0);
   };
-  L.get_first_owned_entity = (o) => { budget = nObj ??= Math.max(1, lib.dwg_get_num_objects(ptr) || 0); return lib.get_first_owned_entity(o); };
-  L.get_next_owned_entity = (o, p) => { if (--budget < 0) { cut = true; return 0; } return lib.get_next_owned_entity(o, p); };
+  L.get_first_owned_entity = (o) => { budget = nObj ??= Math.max(1, lib.dwg_get_num_objects(ptr) || 0); return lib.get_first_owned_entity.call(L, o); };
+  L.get_next_owned_entity = (o, p) => { if (--budget < 0) { cut = true; return 0; } return lib.get_next_owned_entity.call(L, o, p); };
   for (const [k, size] of Object.entries(ELEM)) {
     const f = `dwg_ptr_to_${k}_array`;
     if (typeof lib[f] === 'function') L[f] = (p, n) => {
       if (!(n > 0)) return [];
       if (!p || n * size > heapBytes(lib)) { if (p || !(NULL_OK.has(k) || (k === 'double' && n === 12))) damaged.add(last ?? f); return []; }
-      return lib[f](p, n) || [];
+      return lib[f].call(L, p, n) || [];
     };
   }
   for (;;) {
