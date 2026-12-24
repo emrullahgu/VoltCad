@@ -1,5 +1,6 @@
-// Klasik AutoCAD komut satırı sürümleri: -ARRAY, SOLID, MREDO; nesne seçin istemlerinde L (Son)
-import { registerCommand, registerTool, registerInit } from '../ext-api.js';
+// Klasik AutoCAD komut satırı sürümleri: -ARRAY, SOLID, MREDO, OOPS; nesne seçin istemlerinde L (Son)
+import { registerCommand, registerTool, registerAction, registerInit } from '../ext-api.js';
+import { oops } from '../oops.js';
 import { prompt, promptTool } from '../prompt.js';
 import { askObjects, distOpts, clearSel, ucsA } from '../commands/util.js';
 import { unionBox } from '../commands/array.js';
@@ -30,10 +31,20 @@ registerTool('arraycl', (ed) => {
   const polar = () => {
     let base = null;
     const center = () => ask(t('Dizinin merkez noktasını belirtin'), { keywords: [{ key: 'Base', tr: 'Baz noktası', id: 'base' }], onKeyword: () => ask(t('Baz noktasını belirtin'), { onPoint: (p) => { base = p; center(); } }), onPoint: items });
-    const items = (c) => { tl.from = c; ask(t('Dizideki öğe sayısını girin'), { inputKind: 'int', positive: true, onValue: (n) => { if (n < 2) { ed.app.message(t('Tek öğeli dizi, yapılacak bir şey yok'), true); items(c); } else fill(c, n); return true; } }); };
-    const fill = (c, n) => ask(t('Doldurulacak açıyı belirtin (+: saat yönünün tersi, -: saat yönü)'), { inputKind: 'real', default: 360, onValue: (deg) => { if (!deg) { ed.app.message(t('Açı sıfır olamaz'), true); fill(c, n); return true; } turn(c, n, Math.max(-360, Math.min(360, deg))); return true; } });
-    const turn = (c, n, deg) => ask(t('Dizilen nesneler döndürülsün mü?'), { inputKind: 'keyword', keywords: [{ key: 'Yes', tr: 'Evet', id: 'yes' }, { key: 'No', tr: 'Hayır', id: 'no' }], default: 'yes', onKeyword: (k) => {
-      const step = (deg * Math.PI) / 180 / (Math.abs(deg) === 360 ? n : n - 1), bb = unionBox(doc, ids), b = base || (bb ? [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2] : c);
+    const items = (c) => { tl.from = c; ask(t('Dizideki öğe sayısını girin'), { inputKind: 'int', positive: true, onEnter: () => { fill(c, null); return true; }, onValue: (n) => { if (n < 2) { ed.app.message(t('Tek öğeli dizi, yapılacak bir şey yok'), true); items(c); } else fill(c, n); return true; } }); }; // Enter: sayı yerine aralarındaki açı
+    const fill = (c, n) => ask(t('Doldurulacak açıyı belirtin (+: saat yönünün tersi, -: saat yönü)'), { inputKind: 'real', default: 360, onValue: (deg) => {
+      const f = Math.max(-360, Math.min(360, deg));
+      if (!deg && n == null) { ed.app.message(t('Açı sıfır olamaz'), true); fill(c, n); } else if (!deg || n == null) between(c, n, f); else turn(c, n, (f * Math.PI) / 180 / (Math.abs(f) === 360 ? n : n - 1));
+      return true;
+    } });
+    // öğe sayısı verilmedi: doldurulan açıya sığdığı kadar; doldurma açısı 0: sayı × aralarındaki açı (AutoCAD)
+    const between = (c, n, f) => ask(t('Öğeler arasındaki açıyı belirtin'), { inputKind: 'real', onValue: (a) => {
+      const k = n ?? (Math.abs(f) === 360 ? Math.floor(360 / Math.abs(a) + 1e-9) : Math.floor(Math.abs(f / a) + 1e-9) + 1);
+      if (!a || !Number.isFinite(k)) { ed.app.message(t('Açı sıfır olamaz'), true); between(c, n, f); } else if (k < 2) { ed.app.message(t('Tek öğeli dizi, yapılacak bir şey yok'), true); between(c, n, f); } else turn(c, k, ((n == null ? Math.abs(a) * Math.sign(f) : a) * Math.PI) / 180);
+      return true;
+    } });
+    const turn = (c, n, step) => ask(t('Dizilen nesneler döndürülsün mü?'), { inputKind: 'keyword', keywords: [{ key: 'Yes', tr: 'Evet', id: 'yes' }, { key: 'No', tr: 'Hayır', id: 'no' }], default: 'yes', onKeyword: (k) => {
+      const bb = unionBox(doc, ids), b = base || (bb ? [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2] : c);
       end(createPathArray(doc, ids, { items: Array.from({ length: n }, (_, i) => {
         const s = Math.sin(step * i), q = Math.cos(step * i), x = b[0] - c[0], y = b[1] - c[1];
         return { m: !i ? translate(0, 0) : k === 'yes' ? rotate(step * i, c[0], c[1]) : translate(q * x - s * y - x, s * x + q * y - y) };
@@ -62,6 +73,10 @@ registerTool('mredo', (ed) => promptTool(ed, { start(tl) {
   const run = (n) => { let k = 0; ed.finishTool(); while (k < n && ed.doc.redoStack.length && ed.doc.redo()) k++; ed.app.message(k ? tn('{n} işlem yinelendi', k) : t('Yinelenecek işlem yok')); };
   prompt(ed, tl, t('İşlem sayısını girin'), { title: 'MREDO', inputKind: 'int', positive: true, keywords: [{ key: 'All', tr: 'Tümü', id: 'all' }, { key: 'Last', tr: 'Son', id: 'last' }], onKeyword: (id) => run(id === 'all' ? Infinity : 1), onValue: (n) => { run(n); return true; }, onEnter: () => { ed.finishTool(); return true; } });
 } }));
+
+// ------------------------------------------------------------------ OOPS
+registerCommand(['OOPS', 'SILINENIGETIR'], 'oops');
+registerAction('oops', (ed) => { const n = oops(ed.doc, 'OOPS'); ed.app.message(n ? tn('{n} silinen nesne geri geldi', n) : t('Geri getirilecek silinmiş nesne yok'), !n); });
 
 // ------------------------------------------------------------------ "nesne seçin" istemlerinde L / SON: son çizilen nesne (entsel)
 /** Nesnenin üzerindeki temsilci nokta: ilk parçanın ortası */

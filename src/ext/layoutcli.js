@@ -1,6 +1,6 @@
 // Pafta ve pencere komutları komut satırından (AutoCAD sırası): MSPACE / PSPACE / MODEL, VPMAX / VPMIN, LAYOUT / -LAYOUT ve
 // MVIEW seçenekleri. Pencere içinde çalışma: src/plot/floating.js. Belge: docs/features/pafta-pencere.md
-import { registerCommand, registerTool, registerAction, registerInit } from '../ext-api.js';
+import { registerCommand, registerTool, registerAction, registerInit, registerCommitHook, getHost } from '../ext-api.js';
 import { prompt, promptTool, kwLabel } from '../prompt.js';
 import { enterViewport, changeViewports } from '../plot/floating.js';
 import { docPageSetups, setDocPageSetups } from '../plot/pagesetup.js';
@@ -50,6 +50,7 @@ registerAction('vpmax', (ed) => {
 });
 registerCommand(['VPMIN', 'PENCEREKUCULT'], 'vpmin');
 registerAction('vpmin', (ed) => { if (ed.app.floating?.max) ed.app.floating.leave(); else say(ed, t('Büyütülmüş pencere yok'), true); });
+registerCommitHook(() => { getHost()?.app?.floating?.adopt(); });
 registerInit((H) => {
   /** Çift tık (editor.js): pencerenin içi → o pencerenin model alanı, dışı → kâğıt alanı */
   H.app.mspaceAt = (sx, sy) => {
@@ -76,21 +77,30 @@ const freeName = (doc) => { for (let i = 1; ; i++) if (!layoutNameError(doc, `La
 const copyName = (doc, n) => { const b = n.replace(/ \(\d+\)$/, ''); for (let i = 2; ; i++) if (!layoutNameError(doc, `${b} (${i})`)) return `${b} (${i})`; };
 
 /** Pafta listesi / adı değişikliği: tek geri alma adımı (model belgesinde). Etkin pafta silinir ya da geri alınırsa model sekmesine dönülür */
-function commitLayouts(app, label, redo, undo) {
+function commitLayouts(app, label, redo, undo, veto = undefined) {
   const doc = app.doc;
   const wrap = (fn) => () => {
     const cur = app.floating ? doc.layouts[app.floating.index] : app.inLayout ? doc.layouts[app.layoutIndex] : null;
-    if (cur) app.floating?.leave();
+    if (cur) app.floating?.leave({ record: false }); // geri al / yinele içinden yeni adım yazılmaz
     fn();
     if (cur) { const i = doc.layouts.indexOf(cur); if (i < 0) app.setLayout?.(-1); else { app.layoutIndex = i; if (app.renderer.layout) app.renderer.layout.name = cur.name; } }
     app.renderLayoutTabs?.();
   };
   const u = wrap(undo), r = wrap(redo);
+  app.floating?.leave();
   r();
-  app.editor.doc.commit(label, [], { undo: u, redo: r });
+  app.editor.doc.commit(label, [], { undo: u, redo: r, veto });
   doc.dirty = true;
 }
-const withList = (app, label, fn) => { const doc = app.doc, a = doc.layouts || [], b = fn([...a]); commitLayouts(app, label, () => { doc.layouts = b; }, () => { doc.layouts = a; }); };
+/** Listeye L ekler (at: sıra) ya da listeden çıkarır. Geri alma yalnız L'yi etkiler: arada başka yoldan eklenen paftalar kalır */
+function commitOne(app, label, L, add, at = Infinity, from = '') { // from: sayfa ayarı kopyalanacak pafta
+  const doc = app.doc;
+  const put = () => { const l = (doc.layouts || []).filter((x) => x !== L); l.splice(Math.min(at, l.length), 0, L); doc.layouts = l; if (from) moveKeys(doc, from, L.name, true); };
+  const drop = () => { doc.layouts = (doc.layouts || []).filter((x) => x !== L); if (from) dropKeys(doc, L.name); };
+  // paftaların geri alma yığını ayrıdır: üzerinde çalışılmış pafta, modelde U ile içindekilerle birlikte yok olmaz
+  const veto = () => (L._doc?.undoStack?.length ? t('"{n}" paftasında çizim var, oluşturulması geri alınmadı — silmek için -LAYOUT Sil', { n: L.name }) : null);
+  if (add) commitLayouts(app, label, put, drop, veto); else commitLayouts(app, label, drop, put);
+}
 
 /** Boş pafta: A3 yatay, kenardan 10 mm içeride tek pencere (AutoCAD LAYOUTCREATEVIEWPORT gibi), model sınırları sığar */
 export function newLayout(doc, name) {
@@ -114,6 +124,11 @@ function moveKeys(doc, from, to, copy = false) {
   const sh = doc.vcRefdes?.sheets;
   if (sh?.[from]) { sh[to] = structuredClone(sh[from]); if (!copy) delete sh[from]; }
 }
+function dropKeys(doc, name) {
+  const st = structuredClone(docPageSetups(doc));
+  if (st.current[name]) { delete st.current[name]; setDocPageSetups(doc, st); }
+  if (doc.vcRefdes?.sheets) delete doc.vcRefdes.sheets[name];
+}
 
 const OPTS = [
   { key: 'Copy', tr: 'Kopyala', id: 'copy' }, { key: 'Delete', tr: 'siL', id: 'delete' }, { key: 'New', tr: 'Yeni', id: 'new' },
@@ -132,12 +147,12 @@ registerTool('layoutcl', (ed) => {
   const pick = (text, next) => ask(text, cur() || doc.layouts?.[0]?.name, (n) => next(findLayout(doc, n)), known);
   const finish = (s) => { ed.finishTool(s); };
   const run = {
-    new: () => ask(t('Yeni pafta adı'), freeName(doc), (n) => { withList(app, t('Yeni pafta'), (l) => [...l, newLayout(doc, n)]); finish(t('Pafta oluşturuldu: {n}', { n })); }, (v) => layoutNameError(doc, v)),
+    new: () => ask(t('Yeni pafta adı'), freeName(doc), (n) => { commitOne(app, t('Yeni pafta'), newLayout(doc, n), true); finish(t('Pafta oluşturuldu: {n}', { n })); }, (v) => layoutNameError(doc, v)),
     copy: () => pick(t('Kopyalanacak paftanın adı'), (i) => {
       const L = doc.layouts[i];
-      ask(t('Kopyanın adı'), copyName(doc, L.name), (n) => { const c = copyOfLayout(doc, L, n); moveKeys(doc, L.name, n, true); withList(app, t('Pafta kopyala'), (l) => [...l.slice(0, i + 1), c, ...l.slice(i + 1)]); finish(t('Pafta kopyalandı: {n}', { n })); }, (v) => layoutNameError(doc, v));
+      ask(t('Kopyanın adı'), copyName(doc, L.name), (n) => { const c = copyOfLayout(doc, L, n); commitOne(app, t('Pafta kopyala'), c, true, i + 1, L.name); finish(t('Pafta kopyalandı: {n}', { n })); }, (v) => layoutNameError(doc, v));
     }),
-    delete: () => pick(t('Silinecek paftanın adı'), (i) => { const L = doc.layouts[i]; withList(app, t('Pafta sil'), (l) => l.filter((x) => x !== L)); finish(t('Pafta silindi: {n}', { n: L.name })); }),
+    delete: () => pick(t('Silinecek paftanın adı'), (i) => { const L = doc.layouts[i]; commitOne(app, t('Pafta sil'), L, false, i); finish(t('Pafta silindi: {n}', { n: L.name })); }),
     rename: () => pick(t('Yeniden adlandırılacak pafta'), (i) => {
       const L = doc.layouts[i], old = L.name;
       ask(t('Paftanın yeni adı'), '', (n) => { commitLayouts(app, t('Pafta adı'), () => { L.name = n; moveKeys(doc, old, n); }, () => { L.name = old; moveKeys(doc, n, old); }); finish(t('Pafta adı değişti: {a} → {b}', { a: old, b: n })); }, (v) => layoutNameError(doc, v, L));

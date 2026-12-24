@@ -53,7 +53,7 @@ export function undoTool(ed) {
   };
   const doNumber = (n) => {
     const l = undoNumber(ed.doc, n);
-    done(l.length ? t('Geri alındı{v}: {l}', { v: l.length > 1 ? tn(' ({n} adım)', l.length) : '', l: shortList(l) }) : t('Geri alınacak işlem yok'));
+    done(l.length ? t('Geri alındı{v}: {l}', { v: l.length > 1 ? tn(' ({n} adım)', l.length) : '', l: shortList(l) }) : ed.doc.undoBlocked || t('Geri alınacak işlem yok'));
   };
   const doBack = () => {
     const r = undoBack(ed.doc);

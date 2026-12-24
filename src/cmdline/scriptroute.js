@@ -4,7 +4,7 @@
 const WORD = /^[_.]*[a-zçğıöşü]/i; // anahtar sözcük ("C", "_CLOSE", "yaRıçap")
 const DIGIT_KW = /^_?[23][PN]$/i;  // CIRCLE 3P / 2P
 const word = (v) => typeof v === 'string' && (WORD.test(v) || DIGIT_KW.test(v)) && !/[,<]/.test(v);
-const FULL = { L: 'LINE', PL: 'PLINE', C: 'CIRCLE', A: 'ARC', REC: 'RECTANG', RECTANGLE: 'RECTANG', POL: 'POLYGON', DLI: 'DIMLINEAR', DAL: 'DIMALIGNED', RO: 'ROTATE', SC: 'SCALE' };
+const FULL = { L: 'LINE', PL: 'PLINE', C: 'CIRCLE', A: 'ARC', REC: 'RECTANG', RECTANGLE: 'RECTANG', POL: 'POLYGON', DLI: 'DIMLINEAR', DAL: 'DIMALIGNED', RO: 'ROTATE', SC: 'SCALE', Z: 'ZOOM' };
 
 /** n: komut adı (büyük harf, öneksiz), q: sıradaki belirteçler → düzenleyici komutuyla mı sürülmeli */
 export function needsEditorCommand(n, q) {
@@ -26,6 +26,7 @@ export function needsEditorCommand(n, q) {
     case 'RECTANG': return has(0) || has(1);
     case 'POLYGON': return true; // kenar / yarıçap yönü kuralı yalnız gerçek komutta
     case 'DIMLINEAR': case 'DIMALIGNED': return true;
+    case 'ZOOM': return typeof q[0] !== 'string' || !/^[_.]*(|E|EXTENTS|A|ALL|W|WINDOW)$/i.test(q[0]); // nX, nXP, C, O, P, S, köşe noktası
     default: return false;
   }
 }

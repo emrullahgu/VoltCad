@@ -5,6 +5,7 @@ import { askObjects, distOpts, D2R } from '../commands/util.js';
 import { planBlock, commitBlocks, planInsert, attdefList, userBlocks, findBlockName, blockNameError } from '../block/core.js';
 import { SYMBOLS, ensureSymbolBlock } from '../symbols.js';
 import { tess, newTessPass, I } from '../geometry.js';
+import { erasing } from '../oops.js';
 import { SYSVARS } from '../sysvars.js';
 import { t, tn } from '../i18n.js';
 
@@ -35,7 +36,7 @@ registerTool('blockcl', (ed) => {
     // AutoCAD: -BLOCK nesneleri çizimden kaldırır (OOPS / GERİ AL ile döner)
     const p = planBlock(doc, { name: s.name, ids, base: s.base, objects: 'delete', redefine: s.redefine, units: doc.units });
     if (p.error) { ed.app.message(p.error, true); ed.finishTool(); return; }
-    commitBlocks(doc, t('Blok: {name}', { name: p.name }), [{ name: p.name, before: p.before, after: p.def }], p.changes, { model: ed.app.doc });
+    erasing(doc, ids, () => commitBlocks(doc, t('Blok: {name}', { name: p.name }), [{ name: p.name, before: p.before, after: p.def }], p.changes, { model: ed.app.doc }));
     ed.sel.clear(); ed.selectionChanged();
     ed.finishTool(t('"{name}" bloğu tanımlandı ({n} nesne)', { name: p.name, n: ids.length }));
   }

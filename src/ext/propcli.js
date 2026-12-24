@@ -88,7 +88,7 @@ registerTool('change', (ed) => promptTool(ed, { start: (tl) => withObjects(ed, t
     if (ok.length < ids.length) ed.app.message(tn('{n} nesne uygun türde değil, atlandı', ids.length - ok.length));
     const d = (a) => Math.hypot(a.x - p[0], a.y - p[1]);
     if (ok.length) ed.doc.modifyIds('CHANGE', ok, (e) => {
-      if (e.type === 'CIRCLE') { const r = d(e.center); if (r > 0) e.radius = r; } else { const k = d(e.startPoint) <= d(e.endPoint) ? 'startPoint' : 'endPoint'; e[k] = { ...e[k], x: p[0], y: p[1] }; }
+      if (e.type === 'CIRCLE') { const r = d({ x: e.center.x * (e.extrusionDirection?.z < -0.5 ? -1 : 1), y: e.center.y }); if (r > 0) e.radius = r; } else { const k = d(e.startPoint) <= d(e.endPoint) ? 'startPoint' : 'endPoint'; e[k] = { ...e[k], x: p[0], y: p[1] }; }
     });
     ed.sel.clear(); ed.selectionChanged(); ed.finishTool();
   } });

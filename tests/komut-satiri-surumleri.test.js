@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cizim } from './_senaryo.js';
+import { writeDxf2004 } from '../src/dxf2004.js';
 
 const val = (a) => a.text?.text ?? a.text;
 
@@ -98,4 +99,24 @@ test('SOLID ve MREDO, -BOUNDARY', () => {
   assert.deepEqual(c.all('SOLID').map((e) => [e.corner3.x, e.corner4.x, e.corner4.y]), [[0, 10, 10], [20, 20, 10]]);
   c.go('U', 'U', 'MREDO', '2'); assert.equal(c.all('SOLID').length, 2);
   c.go('REC', '100,0', '130,30', '-BO', '105,5', ''); assert.equal(c.all('LWPOLYLINE').length, 2);
+});
+
+test('-ARRAY polar: öğe sayısı yerine aralarındaki açı', () => {
+  const xy = (...s) => cizim().go('C', '10,0', '2', '-AR', 'L', '', 'P', '0,0', ...s, '').all('CIRCLE').map((e) => `${Math.round(e.center.x)},${Math.round(e.center.y)}`);
+  assert.deepEqual(xy('', '90', '30'), ['10,0', '9,5', '5,9', '0,10']);
+  assert.deepEqual(xy('3', '0', '-90'), ['10,0', '0,-10', '-10,0']);
+  assert.equal(xy('', '', '90').length, 4);
+});
+
+test('OOPS: son SİL ve -BLOCK nesneleri, aradaki işlemler korunarak geri gelir', async () => {
+  const c = cizim().go('L', '0,0', '10,0', '', 'E', 'L', '', 'C', '5,5', '1', 'OOPS');
+  assert.deepEqual(c.all().map((e) => e.type), ['LINE', 'CIRCLE']);
+  c.go('OOPS'); assert.match(c.msg, /yok/); c.go('U'); assert.deepEqual(c.all().map((e) => e.type), ['CIRCLE']);
+  c.go('-B', 'A1', '5,5', 'L', '', 'OOPS'); assert.equal(c.all('CIRCLE').length, 1); assert.ok(c.doc.blocks.has('A1'));
+  const d = cizim(); await d.script('LINE 0,0 1,0 \nERASE L \nOOPS\n'); assert.equal(d.all('LINE').length, 1);
+});
+
+test('-MTEXT Tam satır aralığı DXF grup 73 = 2 yazılır', () => {
+  const c = cizim().go('-MTEXT', '0,0', 'L', 'E', '1x', '100,-50', 'a', '');
+  assert.match(writeDxf2004(c.doc).toString('latin1').replace(/\r/g, ''), /AcDbMText[^]*?\n *73\n *2\n *44\n *1\.0/);
 });

@@ -283,7 +283,11 @@ export function mergeSince(doc, stack, top) {
   const label = names.length > 3 ? `${names.slice(0, 3).join(', ')} …` : names.join(', ');
   const op = ops.some((o) => o.hooks) ? combineOps(doc, ops, label) : { label, changes: ops.flatMap((o) => o.changes), hooks: null };
   if (ops.at(-1)[MARK]) op[MARK] = true;
+  // toplam önbelleği yerinde güncellenir: çok parçalı komutlardan oluşan uzun betikte yığın her komutta baştan toplanmasın
+  const c = totals.get(doc), n = st.length, valid = c && c.stack === st && c.len === n && c.top === st[n - 1];
+  const was = valid ? ops.reduce((s, o) => s + opBytes(o), 0) : 0;
   st.splice(start, ops.length, op);
+  if (valid) { c.total += opBytes(op) - was; c.len = st.length; c.top = op; }
   return op;
 }
 

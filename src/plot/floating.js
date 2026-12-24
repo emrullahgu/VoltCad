@@ -37,10 +37,11 @@ export function enterViewport(ed, vp, { max = false } = {}) {
   if (!layout || !vp || !(vp.viewHeight > 0) || !(vp.height > 0)) return null;
   ed.cancel(true);
   ed.sel.clear();
-  const paperView = { ...r.view }, before = snap(vp);
+  const L = app.doc.layouts?.[index], paperView = { ...r.view };
+  let before = snap(vp);
   if (max) r.zoomBox([vp.viewportCenter.x - vp.width / 2, vp.viewportCenter.y - vp.height / 2, vp.viewportCenter.x + vp.width / 2, vp.viewportCenter.y + vp.height / 2], 0.02);
   const P = { ...r.view };
-  let last = null;
+  let last = null, seen = null; // seen: pencerenin son yazılan görünümü (dışarıdan değiştiyse adopt)
   const own0 = Object.fromEntries(['zoomBox', 'zoomExtents'].map((k) => [k, Object.hasOwn(r, k) ? r[k] : null]));
   const model = () => app.doc;
   const px = () => ({ x: (vp.viewportCenter.x - P.cx) * P.s, y: (vp.viewportCenter.y - P.cy) * P.s });
@@ -56,7 +57,15 @@ export function enterViewport(ed, vp, { max = false } = {}) {
       const v = r.view;
       if (last && v.s === last.s && v.cx === last.cx && v.cy === last.cy) return;
       syncViewport(vp, P, v, max || !!vp.locked);
-      last = { ...v };
+      last = { ...v }; seen = JSON.stringify(snap(vp));
+    },
+    /** Geri al / yinele / uzak değişiklik pencereyi değiştirdiyse model görünümü pencereye uyar; pencere kalktıysa paftaya dönülür */
+    adopt() {
+      if (app.floating !== F) return;
+      if (!L?.viewports?.includes(vp) || !app.doc.layouts.includes(L)) { F.leave({ record: false }); return; }
+      if (JSON.stringify(snap(vp)) === seen || !(vp.viewHeight > 0) || !(vp.height > 0)) return;
+      before = snap(vp); seen = JSON.stringify(before);
+      r.view = modelView(vp, P); last = { ...r.view }; r.request();
     },
     /** renderer.draw: pafta kâğıt görünümüyle çizilir, etkin pencerenin çerçevesi ve seçim üstüne */
     draw(rr, ctx, W, H) {
@@ -75,8 +84,8 @@ export function enterViewport(ed, vp, { max = false } = {}) {
       }
       ctx.stroke(); ctx.restore();
     },
-    /** Paftaya döner. Görünüm değişikliği tek geri alma adımıdır */
-    leave() {
+    /** Paftaya döner. Görünüm değişikliği tek geri alma adımıdır; geri al / yinele sürerken record: false (yığına yazılmaz) */
+    leave({ record = true } = {}) {
       if (app.floating !== F) return;
       ed.cancel(true);
       F.sync();
@@ -84,11 +93,11 @@ export function enterViewport(ed, vp, { max = false } = {}) {
       for (const k of PROTO) delete ed[k];
       for (const k of ['zoomBox', 'zoomExtents']) if (own0[k]) r[k] = own0[k]; else delete r[k];
       ed.sel.clear();
-      const after = snap(vp), exists = app.doc.layouts?.[index]?.viewports?.includes(vp);
+      const after = snap(vp), at = L ? (app.doc.layouts || []).indexOf(L) : -1;
       if (max) Object.assign(vp, structuredClone(before));
-      if (!exists) { if (app.setLayout) app.setLayout(-1); return; }
-      app.inLayout = true; app.layoutIndex = index; r.layout = layout; r.view = max ? paperView : { ...P };
-      if (!max && JSON.stringify(after) !== JSON.stringify(before)) {
+      if (at < 0) { if (app.setLayout) app.setLayout(-1); return; }
+      app.inLayout = true; app.layoutIndex = at; r.layout = layout; r.view = max ? paperView : { ...P };
+      if (record && !max && JSON.stringify(after) !== JSON.stringify(before)) {
         Object.assign(vp, structuredClone(before));
         changeViewports(app, ed, t('Pencere görünümü'), () => Object.assign(vp, structuredClone(after)));
       }
@@ -98,7 +107,7 @@ export function enterViewport(ed, vp, { max = false } = {}) {
   };
   app.floating = F; r.floating = F;
   app.inLayout = false; app.layoutIndex = -1; r.layout = null;
-  r.view = modelView(vp, P); last = { ...r.view };
+  r.view = modelView(vp, P); last = { ...r.view }; seen = JSON.stringify(before);
   // seçim ve yakalama yalnız pencerede görünenlerle: pencere dışındaki ya da bu pencerede donuk nesneler seçilmez
   const base = Object.getPrototypeOf(ed), own = (k) => (Object.hasOwn(ed, k) ? null : base[k]);
   const inVp = (fn) => { let out; withVpLayers(model(), vp, () => { out = fn(); }); return out; };

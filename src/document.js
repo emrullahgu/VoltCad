@@ -435,6 +435,9 @@ export class CadDocument {
   }
 
   undo() {
+    // hooks.veto(): adım şimdi geri alınamaz (ör. içinde çizim yapılmış paftanın oluşturulması) → neden undoBlocked'dadır
+    this.undoBlocked = this.undoStack.at(-1)?.hooks?.veto?.() || null;
+    if (this.undoBlocked) return null;
     const op = this.undoStack.pop();
     if (!op) return null;
     this._applyChanges([...op.changes].reverse(), 'before');

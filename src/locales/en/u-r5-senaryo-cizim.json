@@ -163,5 +163,9 @@
   "Üçüncü noktayı belirtin": "Specify third point",
   "Dördüncü noktayı belirtin": "Specify fourth point",
   "{n} işlem yinelendi": {"one":"{n} action redone","other":"{n} actions redone"},
-  "İşlem sayısını girin": "Enter number of actions"
+  "İşlem sayısını girin": "Enter number of actions",
+  "Öğeler arasındaki açıyı belirtin": "Specify angle between items",
+  "{n} silinen nesne geri geldi": {"one":"{n} erased object restored","other":"{n} erased objects restored"},
+  "Geri getirilecek silinmiş nesne yok": "No erased objects to restore",
+  "\"{n}\" paftasında çizim var, oluşturulması geri alınmadı — silmek için -LAYOUT Sil": "Layout \"{n}\" contains work, so its creation was not undone — use -LAYOUT Delete to remove it"
 }

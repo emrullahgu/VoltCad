@@ -469,7 +469,7 @@ export function writeDxf2004(doc, opts = {}) {
         out.raw(1, s.slice(Math.floor(Math.max(0, s.length - 1) / 250) * 250));
         out.s(7, styles.name(e.styleName));
         if (e.direction && (e.direction.x || e.direction.y)) out.pt(11, e.direction); else if (e.rotation) out.f(50, e.rotation * R2D);
-        if (e.lineSpacing && e.lineSpacing !== 1) { out.i(73, 1); out.f(44, e.lineSpacing); }
+        if ((e.lineSpacing && e.lineSpacing !== 1) || e.lineSpacingStyle === 2) { out.i(73, e.lineSpacingStyle === 2 ? 2 : 1); out.f(44, e.lineSpacing || 1); } // 73: 1 en az, 2 tam
         return;
       }
       case 'ATTDEF': {

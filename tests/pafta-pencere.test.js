@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cizim } from './_senaryo.js';
 import { modelView } from '../src/plot/floating.js';
+import { setCurrentPageSetup, docPageSetups } from '../src/plot/pagesetup.js';
 
 const near = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) <= tol, `${a} ≠ ${b}`);
 /** 6 × 4 m oda (mm), LAYOUT New / Set, boş pafta */
@@ -107,4 +108,41 @@ test('MVIEW: iki köşe, Fit (Enter) ve 4 pencere', () => {
   c.go('MV', ''); assert.equal(c.doc.layouts[0].viewports.length, 3);
   c.go('MV', '4', '10,10', '210,110'); assert.equal(c.doc.layouts[0].viewports.length, 7); near(c.vp().width, 100); near(c.vp().height, 50);
   c.go('U'); assert.equal(c.doc.layouts[0].viewports.length, 3);
+});
+
+test('MS içinde GERİ AL: paftanın oluşturulması geri alınırken yığın bozulmaz, YİNELE çalışır', () => {
+  const c = pafta('MS', 'Z', '1/50XP', 'U');
+  assert.equal(c.app.floating, null); assert.equal(c.doc.layouts.length, 0); assert.equal(c.app.inLayout, false);
+  assert.deepEqual([c.doc.undoStack.length, c.doc.redoStack.length], [1, 1]);
+  assert.ok(!c.doc.undoStack.some((o) => /görünümü/.test(o.label)), 'geri alma sırasında yeni adım yazılmaz');
+  c.go('REDO'); assert.equal(c.doc.layouts[0].name, 'Kat planı'); assert.equal(c.doc.redoStack.length, 0);
+});
+
+test('Üzerinde çalışılmış pafta, modelde U ile içindekilerle birlikte yok olmaz', () => {
+  const c = pafta('L', '15,15', '30,15', '', 'MODEL', 'U');
+  assert.equal(c.doc.layouts.length, 1); assert.match(c.msg, /-LAYOUT Sil/); assert.equal(c.doc.undoStack.length, 2);
+  c.go('LO', 'D', 'Kat planı'); assert.equal(c.doc.layouts.length, 0);
+  c.go('U'); assert.equal(c.doc.paperDoc(c.doc.layouts[0]).order.length, 1);
+});
+
+test('-LAYOUT geri alınırken başka yoldan eklenen pafta kalır', () => {
+  const c = pafta('MODEL'), baska = { name: 'Elle', tab: 9, min: { x: 0, y: 0 }, max: { x: 1, y: 1 }, entities: [], viewports: [] };
+  c.doc.layouts.push(baska); c.go('U');
+  assert.deepEqual(c.doc.layouts.map((l) => l.name), ['Elle']);
+  c.go('REDO'); assert.deepEqual(c.doc.layouts.map((l) => l.name).sort(), ['Elle', 'Kat planı']);
+});
+
+test('Etkin pencere dışarıdan değişirse model görünümü uyar; pencere kalkarsa paftaya dönülür', () => {
+  const c = pafta('MS'), F = c.app.floating, vp = c.vp();
+  vp.viewHeight = 5540; F.adopt();
+  near(c.app.renderer.view.s, (vp.height / 5540) * F.paperScale);
+  c.go('PS'); near(vp.viewHeight, 5540);
+  c.go('MS'); c.doc.layouts[0].viewports.length = 0; c.app.floating.adopt();
+  assert.equal(c.app.floating, null); assert.equal(c.app.inLayout, true);
+});
+
+test('-LAYOUT Kopyala: sayfa ayarı kopyayla gelir, geri alınınca kalkar', () => {
+  const c = pafta('MODEL'); setCurrentPageSetup(c.doc, 'Kat planı', { scale: 2 });
+  c.go('LO', 'C', 'Kat planı', 'B'); assert.ok(docPageSetups(c.doc).current.B);
+  c.go('U'); assert.equal(docPageSetups(c.doc).current.B, undefined);
 });

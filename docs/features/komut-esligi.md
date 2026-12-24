@@ -11,7 +11,7 @@ Kod: `src/commands/` (`draw.js`, `modify.js`, `corner.js`, `blend.js`, `explode.
 - Enter ya da Boşluk `<…>` içindeki değeri kabul eder.
 - Mesafe ve açı istemlerinde (yarıçap, dönme açısı…) `a,b` ondalık ayırıcısı virgül olan dillerde (Türkçe) sayıdır, ötekilerde AutoCAD'deki gibi noktadır. Türkçede `0,0`, `30.5,40` ve `10,-5` her zaman noktadır; kesin nokta için `#30,40` ya da `@dx,dy` yazın. Virgüllü sayı ilk kez okunduğunda komut satırı bunu bildirir.
 - PLINE iki noktadan sonra **Kapat** sunar. BREAK'te ikinci nokta dairenin üstüne tıklanınca Merkez yakalaması yok sayılır, imlecin yeri alınır.
-- ZOOM ölçeği kesirli yazılabilir: `1/50XP`, `1/2X`.
+- ZOOM ölçeği kesirli yazılabilir: `1/50XP`, `1/2X`. Betikte ve LISP `command` içinde de bütün seçenekler geçerlidir.
 - Çok adımlı komutlarda `U` (Geri al) komuttan çıkmadan son adımı geri alır.
 
 ## Komut tablosu
@@ -44,7 +44,7 @@ Kod: `src/ext/klasikcli.js`, `src/ext/propcli.js`. Sınama: `tests/komut-satiri-
 
 | Komut | AutoCAD istem sırası | Durum |
 |---|---|---|
-| -ARRAY | Select objects → [Rectangular/Polar] `<R>` → rows `<1>` → columns `<1>` → distance between rows or unit cell → distance between columns · polar: center or [Base] → items → angle to fill `<360>` → Rotate? `<Y>` | kısmi: öğe sayısı atlanıp öğe açısı verilemez |
+| -ARRAY | Select objects → [Rectangular/Polar] `<R>` → rows `<1>` → columns `<1>` → distance between rows or unit cell → distance between columns · polar: center or [Base] → items (Enter: atla) → angle to fill `<360>` → [angle between items] → Rotate? `<Y>` | tam |
 | SOLID | first → second → third → fourth `<exit>`; Enter: üçgen | tam |
 | COLOR, CECOLOR | 1–255, ByLayer, ByBlock, renk adı, R,G,B, #rrggbb | tam |
 | CHPROP | [Color/LAyer/LType/ltScale/LWeight/Thickness/TRansparency] | kısmi: Material, Plotstyle, Annotative yok |
@@ -52,6 +52,7 @@ Kod: `src/ext/klasikcli.js`, `src/ext/propcli.js`. Sınama: `tests/komut-satiri-
 | SETBYLAYER | Select objects → Change ByBlock to ByLayer? `<Y>` | kısmi: Settings yok; blok içine işlemez |
 | SELECT | Select objects (sonraki komutta `P`) | tam |
 | MREDO | Enter number of actions or [All/Last] | tam |
+| OOPS | — (son ERASE ya da -BLOCK nesneleri, aradaki işlemler korunarak döner) | tam |
 
 Nesne seçtiren tekil istemlerde (PEDIT, DIVIDE, BREAK…) `L` son çizilen nesneyi seçer.
 

@@ -35,6 +35,7 @@ import { lookupDefault, parseCommandWord, hasPrefix, pgpState } from './cmdline/
 import { runTransparent, resumeTransparent, cancelTransparent, isTransparentInput } from './cmdline/transparent.js'; // Ü1.3: şeffaf komut yığını
 import * as SO from './selectobj.js'; // Ü3.2: "Nesneleri seçin" motoru
 import { inPoly } from './selectgeom.js';
+import { erasing } from './oops.js';
 import { beginCommandUndo, endCommandUndo } from './cmdundo.js'; // bir komut = bir geri alma adımı
 import { drawCursor } from './options/cursor.js'; // Ü5.5: CURSORSIZE, PICKBOX
 import { wheelFactor } from './options/sysvars.js'; // Ü5.5: ZOOMFACTOR, ZOOMWHEEL
@@ -824,12 +825,12 @@ export class Editor {
     if (isKnownCommand(name)) this.lastCommand = name === 'undo' && up !== 'UNDO' ? 'U' : name;
     switch (name) {
       case 'undo': { if (up === 'UNDO' && EXT.actions.undoopts) { EXT.actions.undoopts(this, app); return; } // UNDO: seçenekli istem (src/ext/undo.js); U, Ctrl+Z: tek adım
-        const l = this.doc.undo(); app.message(l ? t('Geri alındı: {l}', { l }) : t('Geri alınacak işlem yok')); this.sel.clear(); this.selectionChanged(); return; }
+        const l = this.doc.undo(); app.message(l ? t('Geri alındı: {l}', { l }) : this.doc.undoBlocked || t('Geri alınacak işlem yok')); this.sel.clear(); this.selectionChanged(); return; }
       case 'redo': { const l = this.doc.redo(); app.message(l ? t('Yinelendi: {l}', { l }) : t('Yinelenecek işlem yok')); return; }
       case 'zoomext': this.pushView(); this.r.zoomExtents(); return;
       case 'erase': {
         const ids = [...this.sel];
-        this.doc.deleteIds(t('{length} nesne silindi', { length: ids.length }), ids);
+        erasing(this.doc, ids, () => this.doc.deleteIds(t('{length} nesne silindi', { length: ids.length }), ids)); // OOPS için anımsanır
         this.sel.clear(); this.selectionChanged();
         app.message(t('{length} nesne silindi', { length: ids.length }));
         return;
@@ -1173,7 +1174,12 @@ export class Editor {
     const s = this.app.dimStyle || {};
     // stil yoksa ilk ölçünün yüksekliği bütün çizimde sürer (yakınlaştırma değişince ölçüler farklı boyda olmaz)
     let h = s.txt || this.app.dimTextHeight;
-    if (!h) { const it = this.doc.items.get(DIM_REF.get(this.doc)) || [...this.doc.items.values()].find((x) => x.e._native && x.e._dimTxt > 0); if (it) { DIM_REF.set(this.doc, it.id); h = it.e._dimTxt; } }
+    if (!h) {
+      const n = this.doc.items.size, ref = DIM_REF.get(this.doc); // {id} ya da {none: nesne sayısı}: önizleme her karede bütün çizimi taramasın
+      let it = this.doc.items.get(ref?.id);
+      if (!it && ref?.none !== n) { for (const x of this.doc.items.values()) if (x.e._native && x.e._dimTxt > 0) { it = x; break; } DIM_REF.set(this.doc, it ? { id: it.id } : { none: n }); }
+      if (it) h = it.e._dimTxt;
+    }
     h = h || this.defaultTextHeight();
     return { _dimTxt: h, _dimAsz: s.asz || h, _prec: s.prec ?? (this.doc.units === 4 ? 0 : 2), _aprec: s.aprec ?? 0, _dsep: s.dsep || ',', _tick: !!s.tick, _lfac: s.lfac || 1, _suffix: s.suffix || '', styleName: 'VOLTCAD' };
   }

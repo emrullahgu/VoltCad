@@ -5,6 +5,7 @@ import { transformEntity } from './document.js';
 import { ensureSymbolBlock, SYMBOLS } from './symbols.js';
 import { explodeEntity } from './modify.js';
 import { ACI, setLayerColor } from './colors.js';
+import { erasing } from './oops.js';
 import { runUndoTokens, mergeSince } from './undomem.js';
 import { parseModeList } from './snaps.js';
 import { parseOnOff, parseSnapGridOpt } from './tracking.js'; // Ü1.8
@@ -285,7 +286,7 @@ export class CommandEngine {
         this.add(t('Yazı'), [{ type: 'TEXT', ...this.props(), text: s, startPoint: P, endPoint: ha || va ? { ...P } : { x: 0, y: 0 }, textHeight: h, rotation: rot * D2R, xScale: 1, halign: ha, valign: va, styleName: 'Standard' }]);
         return;
       }
-      case 'ERASE': case 'E': { const ids = await this.selection(); this.doc.deleteIds(t('Sil'), ids); return; }
+      case 'ERASE': case 'E': { const ids = await this.selection(); erasing(this.doc, ids, () => this.doc.deleteIds(t('Sil'), ids)); return; }
       case 'MOVE': case 'M': case 'COPY': case 'CO': case 'CP': {
         const ids = await this.selection(); const b = await this.point(); const d = await this.point(b);
         this.doc.transformIds(n.startsWith('M') ? t('Taşı') : t('Kopyala'), ids, translate(d[0] - b[0], d[1] - b[1]), !n.startsWith('M'));

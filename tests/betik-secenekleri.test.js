@@ -59,3 +59,12 @@ test('INSERT öznitelikleri sırayla sorulur; eksik değer varsayılan', async (
   assert.deepEqual(c.all('INSERT').map(val), [{ NO: 'K7', TIP: 'AHSAP' }, { NO: 'K1', TIP: 'AHSAP' }]);
   near(c.all('INSERT')[0].rotation, Math.PI / 2);
 });
+
+test('ZOOM betikte / LISP içinde seçenekleriyle çalışır (nX, Merkez, köşe, nXP)', async () => {
+  const v = (c) => [+c.app.renderer.view.s.toFixed(3), c.app.renderer.view.cx, c.app.renderer.view.cy];
+  const c = cizim(); await c.script('LINE 0,0 100,0 \nZOOM 2X\nLINE 0,0 1,1 \n'); assert.equal(c.all('LINE').length, 2); assert.deepEqual(v(c), [2, 0, 0]);
+  await c.lsp('(command "_.ZOOM" "_C" (list 5 5) 100)'); assert.deepEqual(v(c), [6, 5, 5]);
+  await c.lsp('(command "_.ZOOM" (list 0 0) (list 50 50))'); assert.deepEqual(v(c), [12, 25, 25]);
+  const p = cizim(); await p.script('RECTANG 0,0 100,50\n-LAYOUT N PL1\n-LAYOUT S PL1\nMSPACE\nZOOM 1/50XP\nPSPACE\n');
+  const vp = p.doc.layouts[0].viewports[0]; assert.ok(Math.abs(vp.viewHeight / vp.height - 50) < 1e-9);
+});
