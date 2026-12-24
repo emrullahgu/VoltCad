@@ -117,6 +117,8 @@ export function editPoints(e, fit) {
   return !fit && isClosed(e) && p.length > 2 && same(p[0], p.at(-1)) ? p.slice(0, -1) : p;
 }
 const grip = (e, fit, i) => { const p = editPoints(e, fit)[i]; return p && { k: (fit ? 'f' : 'c') + i, x: p.x, y: p.y }; };
-export function movePoint(e, fit, i, x, y) { const c = clone(e), g = grip(c, fit, i); return g && stretchByGrips(c, [g], x - g.x, y - g.y) ? c : null; }
-export function deletePoint(e, fit, i) { const c = clone(e), g = grip(c, fit, i); return g && applyGripOption(c, g.k, fit ? 'remfit' : 'remcv', [g.x, g.y]) ? c : null; }
+/** Denetim noktası düzenlemesi cvForm üzerinde yapılır: uydurma verisi ancak düzenleme başarılıysa düşer */
+const source = (e, fit) => clone(fit ? e : cvForm(e));
+export function movePoint(e, fit, i, x, y) { const c = source(e, fit), g = grip(c, fit, i); return g && stretchByGrips(c, [g], x - g.x, y - g.y) ? c : null; }
+export function deletePoint(e, fit, i) { const c = source(e, fit), g = grip(c, fit, i); return g && applyGripOption(c, g.k, fit ? 'remfit' : 'remcv', [g.x, g.y]) ? c : null; }
 export function addFit(e, i, x, y) { const c = clone(e), g = grip(c, true, i); return g && applyGripOption(c, g.k, 'addfit', [x, y]) ? c : null; }

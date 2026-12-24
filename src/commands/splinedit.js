@@ -91,7 +91,10 @@ export function splineditTool(ed) {
   }
 
   // ---------------------------------------------------------------- noktalar
-  const pts = () => editPoints(E(), tl.pt.fit);
+  let seen = null;
+  /** Periyodik ya da yalnız uydurma noktalı eğride uçları sabit denetim noktalı biçim gösterilir; çizim ilk düzenlemede değişir */
+  const cv = () => { const e = E(); if (seen?.e !== e) seen = { e, c: cvForm(e) || e }; return seen.c; };
+  const pts = () => (tl.pt.fit ? editPoints(E(), true) : editPoints(cv(), false));
   const nearest = (p) => { let b = 0, d = Infinity; pts().forEach((q, i) => { const k = Math.hypot(q.x - p[0], q.y - p[1]); if (k < d) { d = k; b = i; } }); return b; };
   const pickPoint = (text, back, fn) => ask(text, { onEnter: back, onPoint: (p) => { if (alive()) fn(nearest(p)); } });
   /** Nokta gezme: [Next/Previous/Select point/eXit] <N>; extra: değer / nokta işleyicisi */
@@ -153,17 +156,15 @@ export function splineditTool(ed) {
     tl.from = null;
     if (!alive()) return;
     tl.pt = { fit: false, i: tl.pt && !tl.pt.fit ? tl.pt.i : 0 };
-    /** Periyodik ya da yalnız uydurma noktalı eğri: ilk düzenlemede uçları sabit denetim noktalı biçime geçer (biçim değişmez) */
-    const ready = (next) => { const e = E(), c = cvForm(e); if (c !== e) commit(t('SPLINEDIT Uydurma verisini temizle'), c); next(); };
     ask(t('Köşe düzenleme seçeneğini girin'), {
       or: false, onEnter: options, inputKind: 'keyword', default: 'exit', keywords: [KW.seAdd, KW.seDelete, KW.seElevate, KW.move, KW.seWeight, KW.aExit],
       onKeyword: (k) => {
         if (!alive()) return;
         if (k === 'exit') options();
         else if (k === 'add') addVertex();
-        else if (k === 'delete') ready(() => remover(vertex));
-        else if (k === 'move') ready(() => mover(vertex));
-        else if (k === 'weight') ready(() => walk(() => t('Yeni ağırlığı girin (geçerli: {w})', { w: +(E().weights?.[tl.pt.i] ?? 1).toFixed(6) }), vertex, { opts: { inputKind: 'real' }, onValue: (w, i) => { if (!(w > 0)) msg(ed, t('Değer sıfırdan büyük olmalı.'), true); else change(t('SPLINEDIT Ağırlık'), (e) => setWeight(e, i, w), () => {}); } }));
+        else if (k === 'delete') remover(vertex);
+        else if (k === 'move') mover(vertex);
+        else if (k === 'weight') walk(() => t('Yeni ağırlığı girin (geçerli: {w})', { w: +(cv().weights?.[tl.pt.i] ?? 1).toFixed(6) }), vertex, { opts: { inputKind: 'real' }, onValue: (w, i) => { if (!(w > 0)) msg(ed, t('Değer sıfırdan büyük olmalı.'), true); else change(t('SPLINEDIT Ağırlık'), (e) => setWeight(e, i, w), () => {}); } });
         else elevate();
       },
     });

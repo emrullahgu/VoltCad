@@ -96,8 +96,10 @@ function cvTwin(e) {
 }
 /** Denetim noktaları değişti: uydurma noktaları artık eğriyi tanımlamaz */
 function dropFit(e) { if (e.fitPoints?.length) { e.fitPoints = []; if ('numberOfFitPoints' in e) e.numberOfFitPoints = 0; } }
+/** Homojen denetim noktaları: [x·w, y·w, w, z·w] (z de taşınır: nokta eklenince / silinince öteki noktaların z'si kaymaz) */
+const homog = (ctrl, w) => ctrl.map((p, j) => [p.x * w[j], p.y * w[j], w[j], (p.z || 0) * w[j]]);
 function setNurbs(e, H, U, deg) {
-  e.controlPoints = H.map((h, i) => ({ x: h[0] / h[2], y: h[1] / h[2], z: e.controlPoints[Math.min(i, e.controlPoints.length - 1)].z ?? 0 }));
+  e.controlPoints = H.map((h) => ({ x: h[0] / h[2], y: h[1] / h[2], z: h[3] / h[2] }));
   e.knots = U; e.degree = deg;
   e.weights = H.some((h) => Math.abs(h[2] - 1) > 1e-12) ? H.map((h) => h[2]) : [];
   if ('numberOfControlPoints' in e) e.numberOfControlPoints = H.length;
@@ -111,15 +113,19 @@ function refineCv(e, i) {
   const lo = U[deg], hi = U[n];
   if (!(u > lo && u < hi)) u = i === 0 ? lo + (U.find((x) => x > lo) - lo) / 2 : hi - (hi - U.findLast((x) => x < hi)) / 2;
   if (!(u > lo && u < hi) || U.filter((x) => Math.abs(x - u) < 1e-12).length >= deg) return false;
-  const [H, K] = insertKnot(ctrl.map((p, j) => [p.x * w[j], p.y * w[j], w[j]]), U, deg, u);
+  const [H, K] = insertKnot(homog(ctrl, w), U, deg, u);
   setNurbs(e, H, K, deg);
   return true;
 }
-const canRemoveCv = (e) => !cvTwin(e) && e.controlPoints.length > (e.degree || 3) + 1;
+/** Uçları çakışık (sıkıştırılmış) kapalı eğride de silinir, en az üç ayrı nokta kalır; sarmalanan periyodik noktalarda silinmez */
+const canRemoveCv = (e) => { const tw = cvTwin(e), n = e.controlPoints.length, d = e.degree || 3; return tw ? tw.from === n - 1 && n > Math.max(d + 1, 4) : n > d + 1; };
 function removeCv(e, i) {
   if (!canRemoveCv(e)) return false;
   const N = nurbsOf(e), { deg, ctrl, knots, w } = N, n = ctrl.length;
-  const H = ctrl.map((p, j) => [p.x * w[j], p.y * w[j], w[j]]); H.splice(i, 1);
+  const H = homog(ctrl, w), seam = cvTwin(e) && (i === 0 || i === n - 1);
+  if (seam) i = 0;
+  H.splice(i, 1);
+  if (seam) H[n - 2] = [...H[0]]; // dikiş noktası iki uçta birden silinir: eğri yeni ilk noktada kapanır
   const U = [...knots]; U.splice(Math.max(deg + 1, Math.min(n - 1, i + Math.ceil((deg + 1) / 2))), 1); // iç düğümlerden biri düşer
   setNurbs(e, H, U, deg);
   return true;

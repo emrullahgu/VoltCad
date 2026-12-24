@@ -31,17 +31,19 @@ export function offsetFree(e, C, d, sx, sy) {
   const p0 = C.ev(C.t0), g = [Q[0].x - p0[0], Q[0].y - p0[1]];
   const normal = (t) => { const a = C.ev(C.periodic ? t - h : Math.max(C.t0, t - h)), b = C.ev(C.periodic ? t + h : Math.min(C.t1, t + h)), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / L, (b[0] - a[0]) / L]; };
   const n0 = normal(C.t0), side = g[0] * n0[0] + g[1] * n0[1] >= 0 ? 1 : -1;
-  const at = (t) => { const p = C.ev(t), m = normal(t); return { x: p[0] + m[0] * d * side, y: p[1] + m[1] * d * side, z: 0 }; };
-  const edge = (good, badI, s) => { let a = C.t0 + step * good, b = a + step * s; void badI; for (let k = 0; k < 40; k++) { const m = (a + b) / 2; if (ok(at(m))) a = m; else b = m; } return at(a); };
+  // düğümlü kapalı eğride parametre dikişte sarılır (ev() uçlarda sıkıştırır: dikişten önceki aralık hiç aranmazdı)
+  const wrap = (t) => (C.closed && !C.periodic ? (t < C.t0 ? t + (C.t1 - C.t0) : t > C.t1 ? t - (C.t1 - C.t0) : t) : t);
+  const at = (u) => { const t = wrap(u), p = C.ev(t), m = normal(t); return { x: p[0] + m[0] * d * side, y: p[1] + m[1] * d * side, z: 0 }; };
+  const edge = (good, s) => { let a = C.t0 + step * good, b = a + step * s; for (let k = 0; k < 40; k++) { const m = (a + b) / 2; if (ok(at(m))) a = m; else b = m; } return at(a); };
   const runs = [], start = C.closed ? bad.indexOf(true) : 0;
   for (let k = 0; k < cnt; k++) {
     const i = (start + k) % cnt;
     if (bad[i]) continue;
     const pts = [];
-    if (C.closed || i > 0) pts.push(edge(i, i - 1, -1));
+    if (C.closed || i > 0) pts.push(edge(i, -1));
     let j = i; for (; k < cnt; k++) { j = (start + k) % cnt; if (bad[j]) break; pts.push(Q[j]); }
-    const last = next(j, -1);
-    if (k < cnt || C.closed) pts.push(edge(last, j, 1));
+    const last = k < cnt ? next(j, -1) : j; // döngü sona erdiyse j zaten son geçerli noktadır
+    if (k < cnt || C.closed) pts.push(edge(last, 1));
     const f = pts.filter((q, m) => !m || Math.hypot(q.x - pts[m - 1].x, q.y - pts[m - 1].y) > 1e-7 * d);
     if (f.length > 1) runs.push(f);
   }

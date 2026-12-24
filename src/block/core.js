@@ -125,6 +125,7 @@ export function rebuildRefsAll(model, names, extra = null) {
  * @param {{id, before, after}[]} [changes]
  * @param {{onRestore?: (side:string) => void, model?: object, linked?: Map<object, any[]>}} [o]  model: model belgesi (doc
  *   pafta belgesiyse; tablolar ortaktır); linked: öteki alanların nesne değişiklikleri (belge → değişiklikler), aynı adıma bağlanır
+ * @returns {object|undefined} geri alma adımı (doc.commit gibi)
  */
 export function commitBlocks(doc, label, blockChanges, changes = [], o = {}) {
   const names = blockChanges.map((b) => b.name);
@@ -137,10 +138,12 @@ export function commitBlocks(doc, label, blockChanges, changes = [], o = {}) {
   };
   set('after');
   const per = new Map([...(o.linked || [])].filter(([d, ch]) => d !== doc && ch?.length));
-  if (per.size) { per.set(doc, changes); commitAcross(doc, per, label, hooks); }
-  else doc.commit(label, changes, blockChanges.length || o.onRestore ? hooks : null);
+  let op;
+  if (per.size) { per.set(doc, changes); op = commitAcross(doc, per, label, hooks).op; }
+  else op = doc.commit(label, changes, blockChanges.length || o.onRestore ? hooks : null);
   rebuild();
   doc.dirty = true; model.dirty = true;
+  return op;
 }
 
 // ---------------------------------------------------------------- BLOCK (diyalog)

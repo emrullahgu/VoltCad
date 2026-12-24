@@ -440,7 +440,7 @@ export function dimAssocAfterCommit(doc, changes, ctx = {}) {
   }
   const born = sources.size ? changes.filter((c) => c && c.before == null && c.after && !sources.has(c.after.uid)) : [];
   const rebind = (e) => {
-    const slots = dimSlots(e), r = e._dassoc.r.map((ref, i) => {
+    const slots = dimSlots(e), old = e._dassoc.r, r = old.map((ref, i) => {
       const p = ref && !ref.k && sources.has(ref.u) && xy(e[slots[i]?.key]);
       if (!p) return ref;
       const T = pointTol(p);
@@ -454,7 +454,7 @@ export function dimAssocAfterCommit(doc, changes, ctx = {}) {
       }
       return ref;
     });
-    return { ...e, _dassoc: { ...e._dassoc, r } };
+    return r.some((ref, i) => ref !== old[i]) ? { ...e, _dassoc: { ...e._dassoc, r } } : e; // hiçbiri öteki parçaya geçmedi: kayıt yok
   };
   if (!touched.size && !selfDims.size) return [];
   const deleted = new Set([...touched].filter(([, del]) => del).map(([u]) => u));
