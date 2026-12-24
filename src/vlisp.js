@@ -412,9 +412,9 @@ function coerce(v, type) {
       return fail(t('tam sayı bekleniyordu: {value}', { value: show(v) }));
     }
     case VT.SINGLE: case VT.DOUBLE: case VT.CURRENCY: case VT.DATE: case VT.DECIMAL: return toNum(v);
-    case VT.STRING: if (typeof v === 'string') return v; return fail(`dize bekleniyordu: ${show(v)}`);
+    case VT.STRING: if (typeof v === 'string') return v; return fail(t('dize bekleniyordu: {x}', { x: show(v) }));
     case VT.BOOLEAN: return toBool(v) ? VLAX_TRUE : VLAX_FALSE;
-    case VT.OBJECT: if (v == null || v instanceof VlaObject) return v; return fail(`VLA-OBJECT bekleniyordu: ${show(v)}`);
+    case VT.OBJECT: if (v == null || v instanceof VlaObject) return v; return fail(t('VLA-OBJECT bekleniyordu: {x}', { x: show(v) }));
     case VT.VARIANT: return v instanceof Variant ? v : makeVariant(v);
     default: return v;
   }
@@ -483,7 +483,7 @@ function pointArg(v, prop) {
 }
 const numArg = (v) => toNum(v instanceof Variant ? v.value : v);
 const intArg = (v) => { const x = v instanceof Variant ? v.value : v; if (isInt(x)) return Number(x); if (typeof x === 'number' && Number.isInteger(x)) return x; return fail(t('tam sayı bekleniyordu: {value}', { value: show(x) })); };
-const strArg = (v) => { const x = v instanceof Variant ? v.value : v; if (typeof x !== 'string') fail(`dize bekleniyordu: ${show(x)}`); return x; };
+const strArg = (v) => { const x = v instanceof Variant ? v.value : v; if (typeof x !== 'string') fail(t('dize bekleniyordu: {x}', { x: show(x) })); return x; };
 
 /** VLA değerini "vlax-get" gibi doğal LISP değerine çevirir */
 export function toLisp(v) {
@@ -691,7 +691,7 @@ export function installVlisp(lisp, host) {
 
   // --- nesne dönüşümleri
   d('VLAX-ENAME->VLA-OBJECT', ([en]) => { if (en instanceof Ename && typeof en.id === 'string') { if (!lisp.resolveEname(en)) fail(t('{fn}: nesne silinmiş ya da bulunamadı', { fn: 'vlax-ename->vla-object' })); return vla(en.id); } const it = itemOf(en instanceof Ename ? en : fail(t('vlax-ename->vla-object: nesne adı bekleniyordu: {value}', { value: show(en) })), 'vlax-ename->vla-object'); return vla(it.id); });
-  d('VLAX-VLA-OBJECT->ENAME', ([o]) => { if (!(o instanceof VlaObject)) fail(`vlax-vla-object->ename: VLA-OBJECT bekleniyordu: ${show(o)}`); return new Ename(o.id); });
+  d('VLAX-VLA-OBJECT->ENAME', ([o]) => { if (!(o instanceof VlaObject)) fail(t('{fn}: hatalı bağımsız değişken tipi: VLA-OBJECT bekleniyordu: {value}', { fn: 'vlax-vla-object->ename', value: show(o) })); return new Ename(o.id); });
   d('VLAX-ERASED-P', ([o]) => (o instanceof VlaObject || o instanceof Ename ? (typeof o.id === 'string' ? (o.id.startsWith('X|') || lisp.resolveEname(new Ename(o.id)) ? null : T) : doc().items.has(o.id) ? null : T) : fail('vlax-erased-p: VLA-OBJECT bekleniyordu')));
   d('VLAX-RELEASE-OBJECT', () => null);
 
@@ -718,7 +718,7 @@ export function installVlisp(lisp, host) {
   });
   d('VLAX-CURVE-ISPERIODIC', ([c]) => { const C = curveArg(c, 'vlax-curve-isPeriodic'); return C.closed && /CIRCLE|ELLIPSE/.test(C.kind) ? T : null; });
   d('VLAX-CURVE-ISPLANAR', ([c]) => { curveArg(c, 'vlax-curve-isPlanar'); return T; });
-  d('VLAX-VARIANT-CHANGE-TYPE', ([v, ty]) => { if (!(v instanceof Variant)) fail(`vlax-variant-change-type: VARIANT bekleniyordu: ${show(v)}`); const k = Number(ty); return makeVariant(k === VT.STRING && typeof v.value !== 'string' ? show(v.value) : v.value, k); });
+  d('VLAX-VARIANT-CHANGE-TYPE', ([v, ty]) => { if (!(v instanceof Variant)) fail(t('{fn}: VARIANT bekleniyordu: {x}', { fn: 'vlax-variant-change-type', x: show(v) })); const k = Number(ty); return makeVariant(k === VT.STRING && typeof v.value !== 'string' ? show(v.value) : v.value, k); });
   d('VLAX-CURVE-GETCLOSESTPOINTTO', ([c, p, ext]) => ptOut(curveArg(c, 'vlax-curve-getClosestPointTo').closest(ptIn(p), truthy(ext)).pt));
 
   // --- özellikler
@@ -734,17 +734,17 @@ export function installVlisp(lisp, host) {
   }
 
   // --- VARIANT / SAFEARRAY
-  d('VLAX-3D-POINT', (a) => { const v = a.length === 1 ? asList(a[0]).map(toNum) : a.map(toNum); if (v.length < 2) fail('vlax-3D-point: en az 2 koordinat bekleniyordu'); return point3Variant([v[0], v[1], v[2] ?? 0]); });
+  d('VLAX-3D-POINT', (a) => { const v = a.length === 1 ? asList(a[0]).map(toNum) : a.map(toNum); if (v.length < 2) fail(t('vlax-3D-point: en az 2 koordinat bekleniyordu')); return point3Variant([v[0], v[1], v[2] ?? 0]); });
   d('VLAX-MAKE-VARIANT', ([v, t]) => makeVariant(v ?? null, t == null ? null : Number(t)));
-  d('VLAX-VARIANT-VALUE', ([v]) => (v instanceof Variant ? v.value : fail(`vlax-variant-value: VARIANT bekleniyordu: ${show(v)}`)));
-  d('VLAX-VARIANT-TYPE', ([v]) => (v instanceof Variant ? BigInt(v.type) : fail(`vlax-variant-type: VARIANT bekleniyordu: ${show(v)}`)));
+  d('VLAX-VARIANT-VALUE', ([v]) => (v instanceof Variant ? v.value : fail(t('{fn}: VARIANT bekleniyordu: {x}', { fn: 'vlax-variant-value', x: show(v) }))));
+  d('VLAX-VARIANT-TYPE', ([v]) => (v instanceof Variant ? BigInt(v.type) : fail(t('{fn}: VARIANT bekleniyordu: {x}', { fn: 'vlax-variant-type', x: show(v) }))));
   d('VLAX-MAKE-SAFEARRAY', ([type, ...bounds]) => {
     const dims = bounds.map((b) => { const l = b?.car ?? asList(b)[0], u = b?.cdr ?? asList(b)[1]; return [Number(l), Number(u)]; });
     return makeSafeArray(Number(type), dims);
   });
-  const sa = (x, fn) => (x instanceof Variant && x.value instanceof SafeArray ? x.value : x instanceof SafeArray ? x : fail(`${fn}: SAFEARRAY bekleniyordu: ${show(x)}`));
+  const sa = (x, fn) => (x instanceof Variant && x.value instanceof SafeArray ? x.value : x instanceof SafeArray ? x : fail(t('{fn}: SAFEARRAY bekleniyordu: {x}', { fn, x: show(x) })));
   const offset = (A, idx, fn) => {
-    if (idx.length !== A.dims.length) fail(`${fn}: ${A.dims.length} indis bekleniyordu`);
+    if (idx.length !== A.dims.length) fail(t('{fn}: {n} indis bekleniyordu', { fn, n: A.dims.length }));
     let o = 0;
     idx.forEach((v, k) => { const i = Number(v); const [l, u] = A.dims[k]; if (!(i >= l && i <= u)) fail(t('{fn}: indis sınır dışında: {i}', { fn, i })); o = o * A.size(k) + (i - l); });
     return o;

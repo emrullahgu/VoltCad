@@ -1,10 +1,12 @@
 # AutoLISP ve betikler
 
-Kod: `src/lisp.js` (yorumlayıcı), `src/lispent.js` (nesne, seçim, tablo), `src/lispext.js`, `src/lispmore.js`, `src/lispdict.js` + `src/lispdictdxf.js` (sözlükler), `src/diesel.js`, `src/cmdengine.js` + `src/cmdscript.js` + `src/cmdscript2.js` (komut ve betik motoru). ActiveX: [vlisp](vlisp.md). Testler: `tests/lisp.test.js`, `tests/r5-lisp-*.test.js`; 40 örnek rutin `tests/fixtures/r5-lisp/`.
+Kod: `src/lisp.js` (yorumlayıcı), `src/lispent.js` (nesne, seçim, tablo), `src/lispext.js`, `src/lispmore.js`, `src/lispdict.js` + `src/lispdictdxf.js` (sözlükler), `src/diesel.js`, `src/cmdengine.js` + `src/cmdscript.js` + `src/cmdscript2.js` + `src/cmdscript3.js` (komut ve betik motoru). ActiveX: [vlisp](vlisp.md). Testler: `tests/lisp.test.js`, `tests/r5-lisp-*.test.js`; 40 örnek rutin `tests/fixtures/r5-lisp/`.
 
 ## Dil
 - Dinamik kapsam, `*error*`, `initget` + anahtar sözcükler, `vl-catch-all-apply`, tam sayı / gerçek ayrımı, dosya işlevleri (uygulamanın kendi sanal klasöründe), DCL pencereleri ve belgelenmiş çekirdek işlevler.
 - `entmod`, `entmake`, `entdel` geçersiz kayıtta ya da kilitli katmanda hata fırlatmaz: nil döner, ERRNO ayarlanır, neden komut satırına yazılır. Korumalı ajan yorumlayıcısında hata olarak görünür.
+- 32 bit dışına taşan tam sayı sonucu gerçek sayıya döner. Özyineleme 20.000 düzeyde kesilir ("özyineleme çok derin").
+- `entmake`, `entmod` ve ActiveX sonlu olmayan sayıyı, sıfır yarıçapı, sıfır ölçeği, bozuk elips oranını, yüklü olmayan çizgi tipini ve olmayan yazı stilini reddeder. Yalnız model uzayına yazılır (67 = 1 ya da başka pafta adı reddedilir).
 - `getvar "DATE"` yerel saattir ve tam sayı gece yarısında değişir.
 - `layerstate-getnames / -has / -save / -restore / -delete` katman durumlarını kullanır (maske bağımsız değişkeni yok sayılır, bütün özellikler kaydedilir).
 
@@ -16,6 +18,10 @@ Kod: `src/lisp.js` (yorumlayıcı), `src/lispent.js` (nesne, seçim, tablo), `sr
 ## Komut çağrıları ve betik
 - `(command …)` artımlıdır: `pause`, parça parça çağrı, `(command)` ile iptal, seçim kümesi, nesne adı ve `(list ename nokta)` kabul edilir.
 - İstem sırası AutoCAD'dedir: LINE, PLINE, CIRCLE, ARC, RECTANG, POLYGON, TEXT, MTEXT, INSERT, -LAYER, -BLOCK, MOVE, COPY, ROTATE, SCALE, MIRROR, STRETCH, FILLET, CHAMFER, TRIM, EXTEND, OFFSET, EXPLODE, MATCHPROP, -HATCH, -BOUNDARY, -ARRAY, DIMLINEAR, DIMALIGNED, DIMEDIT, -DIMSTYLE, UCS, -PURGE, -RENAME, -GROUP, DRAWORDER, ATTDEF, ATTSYNC, DONUT, SOLID, 3DPOLY, LEADER, ZOOM ve sistem değişkenleri.
+- Kilitli katmandaki nesne komutlarla değiştirilmez; kaç nesnenin atlandığı yazılır. COPY ve kaynağı koruyan MIRROR serbesttir.
+- Bir komut tek geri alma adımıdır; yeni katman da geri alınır (üstünde nesne kaldıysa katman durur). BREAK ve TRIM'de ilk parça eski nesne adını ve tutamacını korur (geometrik kısıtlı nesnede yeni nesne oluşur).
+- RECTANG: Chamfer, Elevation, Fillet, Thickness, Width, Area, Dimensions, Rotation. CIRCLE: 3P, 2P, Ttr. OVERKILL yalnız seçimi temizler (Tolerance, Done).
+- .scr içinde TEXT, DTEXT ve MTEXT isteminde satırın kalanı boşluklarıyla tek yanıttır; `(…)` ve çift tırnaklı değer eskisi gibi çalışır.
 - `DELAY` (ms), `RSCRIPT` (yalnız betik içinde baştan başlatır), `RESUME` (Esc ya da hatadan sonra kaldığı yerden).
 
 ## DIESEL
@@ -26,6 +32,6 @@ Kod: `src/lisp.js` (yorumlayıcı), `src/lispent.js` (nesne, seçim, tablo), `sr
 
 ## Sınırlar
 - Komut ve LISP koordinatları her zaman dünya koordinatıdır; UCS etkinken de böyledir. LISP pafta sekmesinde de model alanında çalışır.
-- `-VIEW` ve `MLINE` yok. `-RENAME` yalnız katman, ölçü stili ve grup; `-BOUNDARY` yalnız çoklu çizgi üretir; `LEADER` çoklu kılavuz (MULTILEADER) oluşturur; `FILL` ve `VIEWRES` kabul edilir ama etkisizdir; `MATCHPROP` ayarları betikten değiştirilemez.
+- `MLINE` ve `MINSERT` yok; `-VIEW`, `-WBLOCK`, `-ATTEDIT` ve `-PLOT` komutlarının komut satırı biçimi yok. `-RENAME` yalnız katman, ölçü stili ve grup; `-BOUNDARY` yalnız çoklu çizgi üretir; `LEADER` çoklu kılavuz (MULTILEADER) oluşturur; `FILL` ve `VIEWRES` kabul edilir ama etkisizdir; `MATCHPROP` ayarları betikten değiştirilemez.
 - `entmake`: HATCH, DIMENSION, LEADER ve DIMSTYLE oluşturulmaz (komut ya da ActiveX kullanın). `grread` yalnız bir nokta ya da Enter döndürür; `grdraw`, `grvecs` çizmez.
 - Renk pencereleri (`acad_colordlg`, `acad_truecolordlg`) komut satırından renk numarası sorar.
