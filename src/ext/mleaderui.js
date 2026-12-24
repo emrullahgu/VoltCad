@@ -32,7 +32,7 @@ export async function editMLeaderText(H, { ed, title, text, height, style, mask 
     const res = await (ed.app || H.app).askText({ title, text: String(text || '').split('\\P').join('\n'), height, rotation: 0 });
     return res ? { text: String(res.text || '').split('\n').join('\\P'), height: res.height } : null;
   }
-  const [{ openMTextEditor }, { editorOptions, screenOf }] = await Promise.all([import('../text/editorui.js'), import('./textedit.js')]);
+  const [{ openMTextEditor }, { editorOptions, screenOf }] = await Promise.all([import('../text/editorui.js'), import('../text/editoropts.js')]);
   return openMTextEditor({ src: text || '', height, screen: at ? screenOf(H, at[0], at[1]) : null, pxPerUnit: H.renderer.view?.s || 4, ...editorOptions(ed.doc, style), mask, title, only: 'text' });
 }
 

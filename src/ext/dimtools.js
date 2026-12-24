@@ -1,26 +1,17 @@
-// Ölçü düzenleme komutları: DIMEDIT, DIMTEDIT, DIMSPACE, DIMBREAK, DIMINSPECT, DIMJOGLINE, DIMCENTER; ölçü tutamaçları; ek ölçü
-// verisinin DXF'te saklanması. Saf işlemler: src/dim/edit.js · Belge: docs/features/dimedit.md
+// Ölçü düzenleme komutları: DIMEDIT, DIMTEDIT, DIMSPACE, DIMBREAK, DIMINSPECT, DIMJOGLINE, DIMCENTER (dosya verisi ve
+// tutamaçlar: dimdata.js). Saf işlemler: src/dim/edit.js · Belge: docs/features/dimedit.md
 // SPDX-License-Identifier: GPL-3.0-or-later
-import './dxfcompat.js'; // XDATA geri okuması bu modülün yükleme kancasından önce çalışsın
+import './dimdata.js';
 import './dimstyle.js';
-import { registerCommand, registerTool, registerMenuItem, registerXdataField, registerLoadHook, registerGripProvider, getHost } from '../ext-api.js';
+import { registerCommand, registerTool, registerMenuItem, getHost } from '../ext-api.js';
 import { t } from '../i18n.js';
 import { promptTool, prompt } from '../prompt.js';
 import { previewEntity } from '../editor.js';
 import { effectiveStyle } from '../dimstyle.js';
-import { dimxPart, dimxSet, dimxRestore, DIMX_KEYS } from '../dim/persist.js';
-import { dimGrips, dimGripStretch, dimGripOptions, dimGripApply } from '../dim/grips.js';
 import { dimChanges, canNativize, nativizeDim } from '../dim/nativize.js';
 import { centerLines } from '../dim/draw.js';
 import { moveDimText, homeDimText, justifyDimText, obliqueDim, spaceDims, breakDim, jogDim, isLinear } from '../dim/edit.js';
 import { askObjects, angOpts, distOpts, msg, pickType } from '../commands/util.js';
-
-DIMX_KEYS.forEach((key, k) => registerXdataField({ key, label: t('Ölçü ek verisi'), get: (e) => dimxPart(e, k), set: (e, v) => dimxSet(e, k, v) }));
-registerLoadHook((db, doc) => {
-  for (const it of doc.items?.values?.() || []) if (it.e?.__dimx) { const x = dimxRestore(doc, it.e); if (x) { it.e = x; doc._build?.(it); } }
-  for (const L of doc.layouts || []) (L.entities || []).forEach((e, i) => { if (e?.__dimx) { const x = dimxRestore(doc, e); if (x) L.entities[i] = x; } });
-});
-registerGripProvider(['DIMENSION'], { grips: dimGrips, stretch: dimGripStretch, options: dimGripOptions, apply: dimGripApply });
 
 const isDim = (it) => /DIMENSION$/.test(it?.e?.type || '') && canNativize(it.e);
 const selDims = (ed) => [...ed.sel].filter((id) => isDim(ed.doc.items.get(id)));

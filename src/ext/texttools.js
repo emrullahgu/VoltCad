@@ -1,9 +1,9 @@
 // Yazı araçları: TCASE, TXT2MTXT, JUSTIFYTEXT, SCALETEXT, TEXTMASK, TEXTUNMASK. Saf işlemler: src/text/convert.js
 // Belge: docs/features/text-editor.md
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { registerCommand, registerTool, registerMenuItem, registerAction, registerXdataField, getHost } from '../ext-api.js';
+import { registerCommand, registerTool, registerMenuItem, registerAction, getHost } from '../ext-api.js';
 import { spellDialog } from '../text/spellui.js';
-import { columnData, restoreColumns } from '../text/columns.js';
+import './textdata.js';
 import { evalFields } from './textedit.js';
 import { t, numLocale } from '../i18n.js';
 import { promptTool, prompt } from '../prompt.js';
@@ -13,20 +13,6 @@ import { transformEntity, newItemId } from '../document.js';
 import { makeWipeout, wipeoutRing } from '../wipeout.js';
 import { mergeOrder } from '../draworder.js';
 import { caseText, justifyText, anchorPoint, textsToMText, textFrame, frameCorners } from '../text/convert.js';
-
-// MTEXT sütunları AC1018 kaydında yoktur: VOLTCAD XDATA'sında saklanır (başka programda tek sütun görünür)
-registerXdataField({
-  key: '_mtcol', label: t('Sütun'), geometry: true,
-  get: (e, doc, w, put) => columnData(e, put),
-  set: (e, v, doc, data) => restoreColumns(e, v, data),
-});
-
-// Renkli zeminin rengi DXF okuyucusunda (libredwg-web) kaybolur; kendi kaydımız XDATA'dan geri gelir
-registerXdataField({
-  key: '_mtbg', label: t('Yazı zemini rengi'), geometry: true,
-  get: (e) => (e.type === 'MTEXT' && ((e.backgroundFill | 0) & 3) === 1 && e.backgroundFillColor > 0 ? String(e.backgroundFillColor | 0) : undefined),
-  set: (e, v) => { if (e.type === 'MTEXT' && ((e.backgroundFill | 0) & 3) === 1 && !(e.backgroundFillColor > 0) && +v > 0) e.backgroundFillColor = +v | 0; },
-});
 
 const measure = (s, h) => textWidth(cleanText(s), h);
 const isText = (it) => it?.e?.type === 'TEXT' || it?.e?.type === 'MTEXT';

@@ -67,7 +67,7 @@ AC1018 DXF'te sütun yoktur: değerler VOLTCAD XDATA'sında saklanır, başka pr
 metin), madde imi ve numara, zemin maskesi, alan ekleme. Alanlı yazıda düzenleyici alan kodunu gösterir; kapanınca değer
 hesaplanır ve alan korunur.
 
-## Yazı araçları (`src/ext/texttools.js`, `src/text/convert.js`)
+## Yazı araçları (`src/ext/texttools.js`, `src/ext/textdata.js`, `src/text/convert.js`)
 
 | Komut | İş |
 |---|---|

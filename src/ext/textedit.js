@@ -12,6 +12,7 @@ import { isMod } from '../platform.js';
 import { isReviewActive } from './review.js';
 import { CAP, textWidth, cleanText } from '../geometry.js';
 import { openMTextEditor, openLineInput } from '../text/editorui.js';
+import { screenOf, editorOptions } from '../text/editoropts.js';
 import { openFindDialog } from '../text/findui.js';
 import { createDtextSession, parseJustify, needsTwoPoints, refitText } from '../text/dtext.js';
 import { collectEntries, buildEditsPatch, applyTextPatch, isTableInsert, isBlockDim } from '../text/findreplace.js';
@@ -34,19 +35,7 @@ export function editableKind(doc, e) {
 }
 
 // ------------------------------------------------------------------ ekran yardımcıları
-export function screenOf(H, wx, wy) {
-  const r = H.renderer;
-  const [sx, sy] = r.toScreen(wx, wy);
-  const rect = r.canvas?.getBoundingClientRect?.() || { left: 0, top: 0 };
-  return [rect.left + sx, rect.top + sy];
-}
 const pxOf = (H, h) => (h / CAP) * (H.renderer?.view?.s || 1);
-function styleFont(doc, name) {
-  const s = doc.textStyles?.get(String(name || 'STANDARD').toUpperCase());
-  const f = s?.font || '';
-  return /\.shx$/i.test(f) || !f ? 'Arial' : f.replace(/\.(ttf|otf)$/i, '');
-}
-const fontNames = (doc) => [...new Set([...(doc.textStyles?.values?.() || [])].map((s) => s.font).filter((f) => f && !/\.shx$/i.test(f)).map((f) => f.replace(/\.(ttf|otf)$/i, '')))];
 
 /** MTEXT sütun alanlarını yazar (DXF 75/76/48/49 adlarıyla). type 1 durağan (varsayılan), 2 devingen: sütun sayısı yazıdan çıkar */
 export function applyColumns(x, columns) {
@@ -82,11 +71,8 @@ export function evalFields(H, doc, x, mtext) {
   const md = H.modelDoc || doc;
   applyTemplate(x, x.text, contextFor(md, spaceOfDoc(md, doc), fieldEnv.base?.() || {}, { event: 'manual', resolve: fieldResolver(md) }), { mtext });
 }
-const styleNames = (doc) => { const a = [...(doc.textStyles?.values?.() || [])].filter((s) => !s.shape && s.name).map((s) => s.name); return a.some((n) => n.toUpperCase() === 'STANDARD') ? a : ['Standard', ...a]; };
 /** Düzenleyicide doğrudan eklenebilen alanlar (nesne, özel özellik ve formül FIELD penceresinden) */
 const quickFields = () => FIELD_CATALOG.filter((f) => !['CUSTOM', 'OBJECT', 'EXPR'].includes(f.canon)).map((f) => [`%<${f.key}>%`, f.label]);
-/** Yerinde düzenleyicinin ortak seçenekleri (MTEXT, MLEADER) */
-export const editorOptions = (doc, style) => ({ baseFont: styleFont(doc, style), fonts: fontNames(doc), style: style || 'Standard', styles: styleNames(doc) });
 
 /** Zemin maskesi: açılınca çizim zemini rengi (2), payı 1,5; var olan renkli zemin korunur */
 export function applyMask(x, on) {
