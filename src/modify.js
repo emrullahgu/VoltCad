@@ -6,6 +6,7 @@ import { bulgePts, mul, translate, rotate, scale, I, tess, newTessPass, TESS_LIM
 import { transformEntity, normalizeOcs } from './document.js';
 import { curveOf, nearestParam, intersectCurveSegs, offsetCurve } from './curves.js';
 import { offsetEntities } from './offset2d.js';
+import { plotHatchSegments } from './hatchplot.js';
 import { overkillPlan } from './overkill.js';
 import { registry as EXT, getHost } from './ext-api.js';
 
@@ -483,6 +484,17 @@ export function explodeEntity(doc, e, { attdefs = false } = {}) {
       out.push({ type: 'TEXT', layer: a.layer || e.layer, colorIndex: a.colorIndex ?? 256, text: t.text || '', startPoint: { ...t.startPoint }, endPoint: { ...(t.endPoint || t.startPoint) }, textHeight: t.textHeight, rotation: t.rotation || 0, xScale: t.xScale || 1, ...(t.obliqueAngle ? { obliqueAngle: t.obliqueAngle } : {}), ...(t.styleName ? { styleName: t.styleName } : {}), halign: t.halign || 0, valign: t.valign || 0 });
     }
     return out;
+  }
+  if (e.type === 'HATCH') { // desen → çizgiler (AutoCAD gibi); dolu ve gradyan tarama → sınır polyline'ları
+    const prims = [];
+    tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles }, prims);
+    const p = prims.find((q) => q.t === 'fill' && q.hatch && q.lines?.length);
+    if (p) {
+      const { segs, thinned } = plotHatchSegments(p, { minStep: 0, minPeriod: 0, maxSegs: 200000 });
+      if (thinned) return null; // çok yoğun: desenin bir bölümü sessizce atılmaz, tarama olduğu gibi kalır
+      const { layer, colorIndex = 256, color, lineType, lineweight, lineTypeScale } = e, base = { layer, colorIndex, ...(color != null ? { color } : {}), ...(lineType ? { lineType } : {}), ...(lineweight != null ? { lineweight } : {}), ...(lineTypeScale != null ? { lineTypeScale } : {}) };
+      if (segs.length) return segs.map(([ax, ay, bx, by]) => (ax === bx && ay === by ? { type: 'POINT', ...base, position: { x: ax, y: ay, z: 0 } } : { type: 'LINE', ...base, startPoint: { x: ax, y: ay, z: 0 }, endPoint: { x: bx, y: by, z: 0 } }));
+    }
   }
   if (['DIMENSION', 'MTEXT', 'HATCH', 'MULTILEADER', 'MLEADER', 'LEADER', 'ACAD_TABLE', 'SPLINE', 'ELLIPSE', 'MLINE', 'ARC_DIMENSION'].includes(e.type)) {
     const prims = [], pass = newTessPass();

@@ -6,7 +6,8 @@ import { textWidth } from './geometry.js';
 import { unitToMeter } from './calc.js';
 import { ltypeTextsFor } from './textltype.js';
 import { registry as EXT } from './ext-api.js';
-import { patternSegments, gradientPaint, pdfShading } from './hatchpat.js';
+import { gradientPaint, pdfShading } from './hatchpat.js';
+import { plotHatchSegments } from './hatchplot.js';
 import { formatN } from './scalelist.js';
 import { t, tOut } from './i18n.js';
 import { outputNote } from './drawlimit.js'; // Ü7 O-2
@@ -213,6 +214,7 @@ async function pageContent(doc, o) {
     return arr.map((a) => a.v);
   };
 
+  let hatchWin = null; // pafta penceresinin model kutusu
   const EF = o.font && typeof o.font.encode === 'function' ? o.font : null; // Ü4.6: gömülü Unicode yazı tipi (src/ttf.js EmbeddedFont)
   const emitText = (p, col) => {
     const size = p.h * k * PT * 1.0; // yazı yüksekliği ≈ büyük harf yüksekliği
@@ -248,6 +250,13 @@ async function pageContent(doc, o) {
     if (p.color) { const ci = e?.colorIndex; return ci >= 1 && ci <= 255 && e.type !== 'INSERT' ? ci : undefined; } // blok içi varlıkların indeksi bilinmez
     const L = D.layers.get(p.layer);
     return L?.aci ?? L?.colorIndex;
+  };
+  /** Sayfanın (pencerede görünür kısmın) çizim birimindeki kutusu: desen çizgileri yalnız burada üretilir */
+  const hatchClip = () => {
+    const s = X(1) - X(0), q = Y(1) - Y(0);
+    const x = [-X(0) / s, (PW * PT - X(0)) / s], y = [-Y(0) / q, (PH * PT - Y(0)) / q], r = [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)];
+    const c = hatchWin ? [Math.max(r[0], hatchWin[0]), Math.max(r[1], hatchWin[1]), Math.min(r[2], hatchWin[2]), Math.min(r[3], hatchWin[3])] : r;
+    return c.every(Number.isFinite) && c[0] < c[2] && c[1] < c[3] ? c : r;
   };
   const drawDoc = (D, annoView = annoViewOf(D)) => { // anno/annoscale: ANNOALLVISIBLE / pencere ölçeği (görüntü dönüşümü)
   const noPlot = new Set();
@@ -322,7 +331,7 @@ async function pageContent(doc, o) {
         }
         if (!p.hatch) { setFill(col); ops.push(path + ' f*'); continue; }
         // desen: sınır içine kırpılmış çizgiler
-        const lines = hatchSegments(p, k);
+        const lines = plotHatchSegments(p, { k, clip: hatchClip() }).segs;
         if (!lines.length) continue;
         setStroke(col); setW(Math.min(LWT(p), 0.13)); setDash(null);
         ops.push(`q ${path} W* n`);
@@ -352,6 +361,7 @@ async function pageContent(doc, o) {
     ltk = o.layout.modelDoc?.psltscale === 0 ? null : save.k;
     const mw = vp.width / vs / 2, mh = vp.height / vs / 2;
     const mx0 = dc.x - mw, mx1 = dc.x + mw, my0 = dc.y - mh, my1 = dc.y + mh;
+    hatchWin = [mx0, my0, mx1, my1];
     inWin = (b) => !(b[2] < mx0 || b[0] > mx1 || b[3] < my0 || b[1] > my1);
     const px0 = Xp(c.x - vp.width / 2), py0 = Yp(c.y - vp.height / 2), px1 = Xp(c.x + vp.width / 2), py1 = Yp(c.y + vp.height / 2);
     ops.push(`q ${n(px0)} ${n(py0)} ${n(px1 - px0)} ${n(py1 - py0)} re W n`);
@@ -362,6 +372,7 @@ async function pageContent(doc, o) {
     ops.push('Q');
     curStroke = ''; curFill = ''; curW = -1; curDash = ''; curCap = null; curJoin = null; curAlpha = -1;
     ({ X, Y, k, inWin } = save);
+    hatchWin = null;
     ltk = null;
   }
   if (o.paperLast) drawDoc(doc); // Ü4.3: "kâğıt alanını en son çiz"
@@ -478,10 +489,8 @@ export async function plotPages(pages) {
 }
 
 /** Desen çizgilerini halkalarla çift-tek kuralına göre kırpar (PDF ve DXF için ortak) */
-export function hatchSegments(p, k = 1, maxLines = 20000) {
-  // kesikli desenler (DXF 49), adalar ve sağlam tepe noktası kuralı: src/hatchpat.js (k·adım < 0,05 mm aile atlanır)
-  if (!p.lines?.length) return [];
-  return patternSegments(p.rings, p.lines, { k, minStep: 0.05, maxLines, maxSegs: maxLines * 4 });
+export function hatchSegments(p, k = 1, opts = {}) {
+  return plotHatchSegments(p, { k, ...opts }).segs; // kesikli desenler, adalar, seyreltme: src/hatchplot.js
 }
 
 const latin1Safe = (s) => s.replace(/[^\x00-\x7f]/g, '?');

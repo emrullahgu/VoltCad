@@ -355,11 +355,12 @@ export function interiorPoint(rings) {
  * sıralanıp (t0,t1), (t2,t3) … iç parçalar olarak eşlenir.
  * @param {number[][]} rings düz halkalar [x0,y0,x1,y1,…]
  * @param {{angle:number, base:{x,y}, offset:{x,y}, dashes?:number[], dashLengths?:number[]}} L
- * @param {{dashed?:boolean, maxLines?:number, maxSegs?:number, out?:number[][]}} o
+ * @param {{dashed?:boolean, maxLines?:number, maxSegs?:number, out?:number[][], clip?:number[]|null}} o
+ *   clip: [x0,y0,x1,y1] — yalnız bu pencereye düşen çizgiler üretilir (sınırlar pencere içindeki çizgi sayısına uygulanır)
  * @returns {{segs:number[][], lines:number, step:number, period:number, skipped?:string, truncated?:boolean}}
  *   segs: [ax, ay, bx, by] (nokta için a = b)
  */
-export function familySegments(rings, L, { dashed = true, maxLines = 20000, maxSegs = 500000, out = [] } = {}) {
+export function familySegments(rings, L, { dashed = true, maxLines = 20000, maxSegs = 500000, out = [], clip = null } = {}) {
   const a = L.angle || 0, dx = Math.cos(a), dy = Math.sin(a);
   let nx = -dy, ny = dx;
   const ox = L.offset?.x || 0, oy = L.offset?.y || 0;
@@ -379,6 +380,10 @@ export function familySegments(rings, L, { dashed = true, maxLines = 20000, maxS
     for (let i = 0, k = 0; i < r.length; i += 2, k++) { const v = (r[i] - bx) * nx + (r[i + 1] - by) * ny; d[k] = v; if (v < dmin) dmin = v; if (v > dmax) dmax = v; }
     return d;
   });
+  if (clip) { // pencerenin çizgi normali boyunca aralığı
+    const q = [0, 2].flatMap((i) => [1, 3].map((j) => (clip[i] - bx) * nx + (clip[j] - by) * ny));
+    dmin = Math.max(dmin, Math.min(...q)); dmax = Math.min(dmax, Math.max(...q));
+  }
   const k0 = Math.ceil(dmin / step), k1 = Math.ceil(dmax / step) - 1;
   if (!(k1 >= k0)) return res;
   res.lines = k1 - k0 + 1;
@@ -413,7 +418,11 @@ export function familySegments(rings, L, { dashed = true, maxLines = 20000, maxS
     // çizginin kendi orijini: base + k·offset (normal çevrilse de adım = offset·n > 0 olduğundan k. çizgi budur)
     const lx = bx + k * ox, ly = by + k * oy;
     for (let i = 0; i + 1 < ts.length; i += 2) {
-      const t0 = ts[i], t1 = ts[i + 1];
+      let t0 = ts[i], t1 = ts[i + 1];
+      if (clip) { // çizginin pencere içindeki aralığı
+        if (Math.abs(dx) > 1e-12) { const u = (clip[0] - lx) / dx, v = (clip[2] - lx) / dx; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); }
+        if (Math.abs(dy) > 1e-12) { const u = (clip[1] - ly) / dy, v = (clip[3] - ly) / dy; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); }
+      }
       if (!(t1 - t0 > 1e-12 * (1 + Math.abs(t0)))) continue;
       if (!useDash) {
         if (budget-- <= 0) { res.truncated = true; return res; }

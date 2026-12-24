@@ -25,6 +25,17 @@ function famSegs(p, i, dashed) {
   return e[key];
 }
 
+/** Çizginin tamamı bütçeye sığmıyorsa (çok büyük taramada sık desen): yalnız pencerenin çevresi; pencere içinde kaldıkça önbellekten */
+function viewSegs(p, i, dashed, v) {
+  const e = (p._hpc[i].view ||= {});
+  const c = e.clip;
+  if (e.dashed === dashed && c && c[0] <= v[0] && c[1] <= v[1] && c[2] >= v[2] && c[3] >= v[3] && c[2] - c[0] <= 4 * (v[2] - v[0])) return e.segs;
+  const mx = (v[2] - v[0]) * 0.5, my = (v[3] - v[1]) * 0.5, clip = [v[0] - mx, v[1] - my, v[2] + mx, v[3] + my];
+  const r = familySegments(p.rings, p.lines[i], { dashed, maxLines: MAX_LINES, maxSegs: MAX_SEGS, clip });
+  Object.assign(e, { dashed, clip, segs: r.skipped || r.truncated ? null : r.segs });
+  return e.segs;
+}
+
 /** Ailenin dik adımı ve kesik periyodu (parça üretmeden) */
 function famInfo(L) {
   const a = L.angle || 0, ox = L.offset?.x || 0, oy = L.offset?.y || 0;
@@ -55,7 +66,8 @@ export function drawHatchSegments(ctx, p, col, X, Y, s) {
     const inf = famInfo(p.lines[i]);
     if (!(inf.step * s >= MIN_PX)) continue;
     const dashed = inf.dashed && inf.period * s >= DASH_MIN_PX;
-    const f = famSegs(p, i, dashed);
+    let f = famSegs(p, i, dashed);
+    if (!f.segs && Number.isFinite(vx0)) f = { segs: viewSegs(p, i, dashed, [vx0, vy0, vx1, vy1]) };
     if (!f.segs) continue;
     any = true;
     const b = f.box;

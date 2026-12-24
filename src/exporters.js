@@ -1,6 +1,8 @@
 // SVG / PNG / yazdırma dışa aktarımı
 import { displayColor } from './colors.js';
 import { CAD_SANS } from './fontstack.js';
+import { gradientPaint, rgbArrToHex } from './hatchpat.js';
+import { plotHatchSegments } from './hatchplot.js';
 import { outputNote } from './drawlimit.js'; // Ü7 O-2: sınırda kesilmiş çizimin çıktısına not basılır
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -26,6 +28,7 @@ export function exportSvg(doc, { darkBg = false } = {}) {
     }
   }
   const f = (v) => +v.toFixed(4);
+  let gradN = 0;
   for (const [layer, prims] of byLayer) {
     out.push(`<g id="${esc(layer)}" fill="none" stroke-width="${f(sw)}" stroke-linecap="round" stroke-linejoin="round">`);
     for (const p of prims) {
@@ -36,6 +39,17 @@ export function exportSvg(doc, { darkBg = false } = {}) {
         out.push(`<path d="${d.join('')}${p.closed ? 'Z' : ''}" stroke="${c}"/>`);
       } else if (p.t === 'fill') {
         const d = p.rings.map((r) => { const s = []; for (let i = 0; i < r.length; i += 2) s.push(`${i ? 'L' : 'M'}${f(r[i])} ${f(-r[i + 1])}`); return s.join('') + 'Z'; }).join('');
+        const gp = p.gradient && gradientPaint(p.rings, p.gradient);
+        if (gp) { // gradyan (kullanıcı birimi, y aşağı)
+          const id = `vcg${gradN++}`, st = gp.stops.map(([t, q]) => `<stop offset="${f(Math.min(1, Math.max(0, t)))}" stop-color="${rgbArrToHex(q)}"/>`).join('');
+          out.push(gp.type === 'linear' ? `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${f(gp.x0)}" y1="${f(-gp.y0)}" x2="${f(gp.x1)}" y2="${f(-gp.y1)}">${st}</linearGradient>` : `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${f(gp.cx)}" cy="${f(-gp.cy)}" r="${f(gp.r)}">${st}</radialGradient>`);
+          out.push(`<path d="${d}" fill="url(#${id})" fill-rule="evenodd" stroke="none"/>`);
+          continue;
+        }
+        if (p.hatch && p.lines?.length) { // desen: sınıra kırpılmış çizgiler (çizim genişliği 1500 mm'lik kâğıda basılıyormuş gibi seyreltilir)
+          const L = plotHatchSegments(p, { k: 1 / sw, minStep: 0.25, thin: 1, minPeriod: 0.5, maxSegs: 100000 }).segs;
+          if (L.length) { out.push(`<path d="${L.map(([ax, ay, bx, by]) => `M${f(ax)} ${f(-ay)}L${f(bx)} ${f(-by)}`).join('')}" stroke="${c}" stroke-width="${f(sw * 0.5)}"/>`); continue; }
+        }
         out.push(`<path d="${d}" fill="${c}" fill-opacity="${p.hatch ? 0.15 : 1}" fill-rule="evenodd" stroke="none"/>`);
       } else if (p.t === 'text') {
         const anchor = p.ha === 'center' ? 'middle' : p.ha === 'right' ? 'end' : 'start';
