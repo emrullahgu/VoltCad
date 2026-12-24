@@ -81,7 +81,7 @@ function copyInPlace(fsx, from, target, bak) {
   let broken = false;
   try { fsx.copyFileSync(from, target); } catch (e) {
     try { const s = fsx.statSync(target); broken = s.size !== size || s.mtimeMs !== mtime; } catch { broken = true; }
-    if (broken) { try { fsx.copyFileSync(keep, target); broken = false; } catch { e.message += ' (' + keep + ')'; } }
+    if (broken) { try { fsx.copyFileSync(keep, target); broken = false; } catch { e.message += ' (' + keep + ')'; e.kept = keep; } }
     throw e;
   } finally { if (!bak && !broken) { try { fsx.unlinkSync(keep); } catch { /* yok */ } } }
 }

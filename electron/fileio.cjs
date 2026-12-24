@@ -25,7 +25,7 @@ function explain(err, { write = false } = {}) {
   return String(err?.message || err || t('hata'));
 }
 /** Aynı kodla, anlaşılır iletili hata */
-function friendly(err, opts) { const e = new Error(explain(err, opts)); e.code = err?.code; e.cause = err; return e; }
+function friendly(err, opts) { const e = new Error(explain(err, opts) + (err?.kept ? ' ' + t('Önceki sürüm şu dosyada duruyor: {path}', { path: err.kept }) : '')); e.code = err?.code; e.cause = err; return e; }
 
 /** Dosyayı eşzamansız okur (yavaş ağda pencere donmaz). Kısa süreli kilitte (virüs tarayıcı, eşitleme) birkaç kez dener. */
 async function readFileFor(p, { fsp = require('node:fs').promises, tries = 3, pause = 200 } = {}) {

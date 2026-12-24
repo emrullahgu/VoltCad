@@ -357,3 +357,51 @@ test('ana süreç hatası: günlüğe yazılır, oturumda bir kez söylenir, gü
   fs.writeFileSync(f, 'x'.repeat(300 * 1024)); sink(new Error('üç'));
   assert.ok(fs.statSync(f).size < 10000 && fs.existsSync(f + '.1'));
 });
+
+// ---------------------------------------------------------------- inceleme bulguları
+test('tek örnek: aynı anda gelen ikinci örneklerin işaretleri birbirini ezmez', async () => {
+  const I = require('../electron/instance.cjs'), dir = tmpDir(), id = (n) => `12345678-1234-1234-1234-1234567890a${n}`;
+  for (const n of [1, 2, 3]) I.acknowledge(fs, dir, { ack: id(n) });
+  for (const n of [1, 2, 3]) assert.equal(await I.waitForLock({ fs, dir, token: id(n), ackWait: 30, pause: 2, limit: 50, request: () => assert.fail('yeniden istenmemeli') }), 'open');
+  for (let i = 0; i < 200; i++) I.acknowledge(fs, dir, { ack: `00000000-0000-0000-0000-${String(i).padStart(12, '0')}` });
+  assert.ok(fs.statSync(path.join(dir, I.FILE)).size < 4000, 'dosya büyümez');
+});
+test('ana süreç: hazır olmadan gelen dosya, kendi komut satırı dosyasını düşürmez', async () => {
+  const tmp = tmpDir(), a = path.join(tmp, 'ilk ş.dxf'), b = path.join(tmp, 'ikinci.dxf');
+  for (const f of [a, b]) fs.writeFileSync(f, 'x');
+  const M = loadMain(tmp, { argv: ['x.exe', a] });
+  M.app['second-instance']({}, ['x.exe', b], tmp);
+  const w = await M.start(); M.on['renderer-ready']({});
+  await until(() => opened(w).length === 2);
+  assert.deepEqual(opened(w), [a, b]);
+  assert.equal('fullscreen' in w.opts, false, 'macOS: açıkça false tam ekran düğmesini kapatır');
+});
+test('yanıt vermeyen pencere: çıkış sırasında "Kapat" uygulamayı da kapatır', async () => {
+  const M = loadMain(tmpDir(), { answer: 2 }), w = await M.start();
+  let quits = 0, gone = 0; M.fake.app.quit = () => { quits++; }; w.destroy = () => { gone++; };
+  M.on['set-state']({}, { dirty: true, ask: true });
+  M.app['before-quit'](); w.ev.close({ preventDefault() {} });
+  w.ev.unresponsive(); await until(() => gone);
+  assert.deepEqual([gone, quits], [1, 1]);
+});
+test('yanıt vermeyen pencere: kapatma sorusu ana süreci uzun beklettiyse sağlam pencere için sorulmaz', async () => {
+  const { createHangGuard } = require('../electron/hang.cjs');
+  let asked = 0;
+  const win = { on() {}, isDestroyed: () => false, webContents: { executeJavaScript: () => new Promise((r) => setImmediate(() => setImmediate(r))) } };
+  const g = createHangGuard({ win, dialog: { showMessageBox: async () => { asked++; return { response: 0 }; } }, lossy: () => true, restart() {}, close() {} });
+  await wait(1); // zamanlayıcı evresindeyiz: yanıt, süresi dolan zamanlayıcıdan sonra işlenir
+  const p = g.probe(20);
+  for (const end = Date.now() + 60; Date.now() < end;);
+  assert.equal(await p, true); assert.equal(asked, 0);
+});
+test('yerinde kopya yarıda kalır ve eski içerik geri konamazsa eski sürümün yeri kullanıcıya söylenir', () => {
+  for (const backup of [true, false]) {
+    const dir = tmpDir(), f = path.join(dir, 'çizim 1.dxf'); fs.writeFileSync(f, 'eski');
+    const bad = { ...fs, renameSync: (a, b) => { if (b === fs.realpathSync(f)) throw err('EBUSY'); return fs.renameSync(a, b); },
+      copyFileSync: (a, b) => { if (path.basename(b) === 'çizim 1.dxf') { fs.writeFileSync(b, 'ye'); throw err('ENOSPC'); } return fs.copyFileSync(a, b); } };
+    let e; try { S.safeWrite(bad, f, 'yepyeni içerik', { backup }); } catch (x) { e = x; }
+    assert.equal(e?.code, 'ENOSPC');
+    assert.equal(fs.readFileSync(e.kept, 'utf8'), 'eski');
+    assert.ok(IO.friendly(e, { write: true }).message.includes(e.kept));
+  }
+});

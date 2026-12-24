@@ -35,12 +35,13 @@ function createHangGuard({ win, dialog, lossy, restart, close, now = () => Date.
   win.on('responsive', wake);
   return {
     ask, wake,
-    /** Kapatma isteğinden sonra: oluşturucu süre içinde yaşam belirtisi vermezse sorulur */
+    /** Kapatma isteğinden sonra: oluşturucu süre içinde yaşam belirtisi vermezse sorulur. Kapatma sorusu ana süreci
+     *  süreden uzun bekletmiş olabilir: süre dolunca bekleyen yanıtın işlenmesi için kısa bir pay daha verilir */
     async probe(ms = 5000) {
       const wc = win.webContents;
       if (typeof wc?.executeJavaScript !== 'function') return true;
       let timer = null;
-      const alive = await Promise.race([wc.executeJavaScript('1').then(() => { wake(); return true; }, () => true), new Promise((r) => { timer = setTimeout(() => r(false), ms); })]);
+      const alive = await Promise.race([wc.executeJavaScript('1').then(() => { wake(); return true; }, () => true), new Promise((r) => { timer = setTimeout(() => { timer = setTimeout(() => r(false), Math.min(ms, 250)); }, ms); })]);
       clearTimeout(timer);
       if (!alive) await ask({ closing: true });
       return alive;

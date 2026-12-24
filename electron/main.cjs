@@ -222,7 +222,7 @@ function createWindow() {
   const place = winstate.placeWindow(winstate.read(fs, dataDir), winstate.displaysOf(screen));
   win = new BrowserWindow({
     ...(Number.isFinite(place.x) ? { x: place.x, y: place.y } : {}), width: place.width, height: place.height, minWidth: winstate.MIN.width, minHeight: winstate.MIN.height,
-    show: !place.maximized, fullscreen: place.fullscreen,
+    show: !place.maximized, ...(place.fullscreen ? { fullscreen: true } : {}), // açıkça false verilirse macOS tam ekran düğmesini kapatır
     backgroundColor: '#14171c',
     title: 'VoltCad 2026',
     // Yalnız Linux'ta pencere simgesi açıkça verilir; Windows exe'ye gömülü .ico'yu, macOS uygulama paketinin .icns'ini kullanır
@@ -249,7 +249,7 @@ function createWindow() {
   // Oluşturucu takıldıysa X düğmesi işlemez: bekle / yeniden başlat / kapat sorulur (electron/hang.cjs)
   hang = createHangGuard({ win, dialog, lossy: () => state.dirty,
     restart: () => { restarting = true; try { win.webContents.forcefullyCrashRenderer(); } catch { restarting = false; } },
-    close: () => { savePlace(); const quit = quitting; win.destroy(); if (quit) app.quit(); } });
+    close: () => { savePlace(); const quit = quitting || closeAsQuit; win.destroy(); if (quit) app.quit(); } });
   win.on('close', (e) => {
     savePlace();
     hang.probe();
@@ -380,7 +380,10 @@ function run() {
     // macOS / Linux: bilgisayar kapanıyor — kurtarma kaydı hemen yazılır, sonra kaydetme sorusu (Windows: 'query-session-end')
     try { require('electron').powerMonitor?.on('shutdown', (e) => { if (!state.dirty) return; e?.preventDefault?.(); sendFileEvent({ kind: 'flush' }); setTimeout(() => app.quit(), 1500); }); } catch { /* desteklenmiyor */ }
     appReady = true;
-    if (!openQueue.length) openQueue.push(...fileArgs(process.argv, process.cwd())); // macOS 'open-file' önceden geldiyse ezilmez
+    // Kendi dosyalarımız önde; 'ready'den önce gelen ikinci örnek dosyaları da sırada kalır (biri öbürünü düşürmez).
+    // macOS: 'open-file' önceden geldiyse argv'ye bakılmaz (dosyalar orada olayla gelir)
+    const early = openQueue.splice(0), own = PLATFORM === 'darwin' && early.length ? [] : fileArgs(process.argv, process.cwd());
+    for (const p of [...own, ...early]) if (!openQueue.some((q) => keyOf(q) === keyOf(p))) openQueue.push(p);
     createWindow();
   });
   app.on('before-quit', () => { quitting = true; });
