@@ -87,6 +87,13 @@ export function setVpTwist(vp, deg) {
 export const vpScaleN = (vp, unitMm) => (vpValid(vp) ? (vp.viewHeight * unitMm) / vp.height : NaN);
 export function setVpScaleN(vp, N, unitMm) { if (N > 0 && unitMm > 0) vp.viewHeight = (vp.height * N) / unitMm; }
 
+/** Pencere başka birimli çizime geçti: model birimindeki alanlar f ile çarpılır (kâğıt boyu, 1:N ölçeği ve gösterilen yer aynı kalır) */
+export function scaleVpModel(vp, f) {
+  if (f === 1 || !(f > 0)) return;
+  const xy = (p) => p && { ...p, x: p.x * f, y: p.y * f };
+  vp.viewHeight *= f; vp.displayCenter = xy(vp.displayCenter); vp.targetPoint = xy(vp.targetPoint);
+}
+
 /** Pencerede görünen model alanını saran WCS kutusu [x0, y0, x1, y1] */
 export function vpModelBox(vp) {
   const m = vpMap(vp), c = vp.viewportCenter, w = vp.width / 2, h = vp.height / 2;

@@ -34,7 +34,9 @@ export function loadVpItems(pd, L) {
     if (!isVp(it.e)) continue;
     const ref = S.refs.get(id) || it.e;
     if (want.has(ref)) have.set(ref, id);
-    else { const twin = L.viewports.find((v) => v.uid && v.uid === ref.uid && !have.has(v)); if (twin) { S.refs.set(id, twin); it.e = twin; have.set(twin, id); } else pd._dropItem(id); }
+    else { const twin = L.viewports.find((v) => v.uid && v.uid === ref.uid && !have.has(v)); if (twin) { // aynı pencerenin yeni kaydı (ortak çalışma): başvuru korunur — MSPACE ve VPLAYER geri alması eski nesneyi tutar
+      mirrorInto(ref, twin); L.viewports[L.viewports.indexOf(twin)] = ref; S.refs.set(id, ref); it.e = ref; have.set(ref, id);
+    } else pd._dropItem(id); }
   }
   const old = new Map([...S.refs].map(([id, ref]) => [ref, id])); // geri gelen pencere eski kimliğini alır (geri alma kayıtları)
   for (const vp of L.viewports) {
@@ -80,10 +82,23 @@ function relinkCopies(pd, changes, list) {
     const b = vpBox(vp), eps = 1e-6 * Math.max(1, vp.width, vp.height);
     let hit = null;
     for (const f of free) { const q = pd.items.get(f.id)?.bbox; if (q && q.every((v, i) => Math.abs(v - b[i]) <= eps)) { hit = f; break; } }
+    if (!hit) hit = turnedClip(pd, vp, list.find((v) => v !== vp && v.clipUid === vp.clipUid), own, free);
     if (hit) free.delete(hit);
     vp.clipUid = c.after.clipUid = hit ? pd.items.get(hit.id).e.uid : null;
     pd._build(pd.items.get(c.id));
   }
+}
+/** Döndürülmüş / eğik aynalanmış kopya: sınırın kutusu değişir, noktalarının pencere merkezine uzaklıkları (ölçek oranıyla) değişmez */
+function turnedClip(pd, vp, src, own, free) {
+  const from = src && own ? clipRing(pd, src) : null;
+  if (!from) return null;
+  const far = (r, c, k) => { const D = []; for (let i = 0; i < r.length; i += 2) D.push(Math.hypot(r[i] - c.x, r[i + 1] - c.y) * k); return D.sort((p, q) => p - q); };
+  const k = Math.sqrt((vp.width * vp.height) / (src.width * src.height)), want = far(from, src.viewportCenter, k), eps = 1e-6 * Math.max(1, vp.width, vp.height);
+  for (const f of free) {
+    const it = pd.items.get(f.id), r = it?.e.uid && it.e.type === own.e.type ? clipRing(pd, { clipUid: it.e.uid }) : null;
+    if (r?.length === from.length && far(r, vp.viewportCenter, 1).every((d, i) => Math.abs(d - want[i]) <= eps)) return f;
+  }
+  return null;
 }
 export function followClip(pd, vp) {
   const r = clipRing(pd, vp);

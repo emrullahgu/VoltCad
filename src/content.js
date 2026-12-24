@@ -9,6 +9,7 @@ import { ensureUid } from './uid.js';
 import { unitFactor } from './palettes.js';
 import { t, N_ } from './i18n.js';
 import { copyName, findLayout } from './layout/names.js';
+import { scaleVpModel } from './layout/vp.js';
 
 /** İçerik türleri (DesignCenter ağacındaki sıra) */
 export const KINDS = Object.freeze([
@@ -123,8 +124,7 @@ export function copyLayout(dst, src, L, name) {
   const vps = structuredClone(L.viewports || []).map((v) => { for (const k of ['uid', 'handle', 'ownerBlockRecordSoftId']) delete v[k]; return v; });
   // r6-pafta: dikdörtgen olmayan pencerenin sınırı kopyadaki nesneye bağlanır; hedefte olmayan katmanın donukluğu taşınmaz
   // pencere görünümü model birimindedir: başka birimli çizime alınınca 1:N ölçeği ve gösterilen yer korunur
-  const f = dst === src ? 1 : unitFactor(src.units, dst.units), xy = (p) => p && { ...p, x: p.x * f, y: p.y * f };
-  if (f !== 1) for (const v of vps) { v.viewHeight *= f; v.displayCenter = xy(v.displayCenter); v.targetPoint = xy(v.targetPoint); }
+  for (const v of vps) scaleVpModel(v, dst === src ? 1 : unitFactor(src.units, dst.units));
   const by = new Map(clip && list.length === ents.length ? ents.map((e, i) => [e.uid, i]) : []);
   for (const v of vps) {
     if (v.clipUid) v.clipUid = by.has(v.clipUid) ? ensureUid(list[by.get(v.clipUid)]) : null;

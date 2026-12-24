@@ -44,7 +44,7 @@ Pafta (layout) kâğıttır; görünüm penceresi modelin bir bölümünü ölç
 - Model ve her pafta kendi görünümünü hatırlar; sekme değiştirmek yakınlaştırmayı sıfırlamaz. `.vcad` model görünümünü saklar.
 - MSPACE'te yapılan kaydırma ve yakınlaştırma çıkışta tek geri alma adımıdır.
 - Dönüş, kapalılık, kilit ve kırpma sınırı DXF'te (tam yazım ve yama), DWG R2000 yazımında ve PDF'te korunur.
-- Pencere `Ctrl+C` / `Ctrl+V` ile başka paftaya ya da çizime geçer (sınırı, ölçeği, katman ayarlarıyla). Modele ve blok içine yapıştırılmaz.
+- Pencere `Ctrl+C` / `Ctrl+V` ile başka paftaya ya da çizime geçer (sınırı, ölçeği, katman ayarlarıyla). Modele ve blok içine yapıştırılmaz. Çizimlerin birimi farklıysa kâğıttaki boylar aynı kalır, pencerenin 1:N ölçeği ve gösterdiği yer korunur.
 
 ## Model alanı bölmeleri
 
@@ -66,6 +66,7 @@ Model sekmesinde `VPORTS` ekranı 2, 3 ya da 4 bölmeye ayırır; her bölme ayn
 ## Sınırlar
 
 - Dönük MSPACE'te yazı düzenleme önizlemesi dönmez.
+- `MSPACE` ve `VPMAX` içinde kaydırma ve yakınlaştırma her karede tam çizilir; çok büyük çizimde model sekmesinden yavaştır.
 - Model bölmeleri plandır: dosyadaki 3B bakışlı ya da dönük bölme düzeni alınmaz. Karşılaştırma ve sayım gibi ek işaretler yalnız etkin bölmede çizilir. Tek görünümlü dosya kayıtlı görünümüyle değil, sığdırılarak açılır.
 - Açılan DXF yamayla ya da DWG yerinde kaydedilirse dosyanın özgün VPORT kayıtları kalır; bölmeler yazılmaz.
 - 3B bakış yönlü pencereler plan olarak çizilir.
