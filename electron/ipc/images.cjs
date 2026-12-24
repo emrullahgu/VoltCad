@@ -40,8 +40,9 @@ function isImageBytes(b) {
   return a.startsWith('\x89PNG') || a.startsWith('\xff\xd8') || a.startsWith('GIF8') || a.startsWith('BM') || a.startsWith('II*\0') || a.startsWith('MM\0*') || (a.startsWith('RIFF') && a.slice(8) === 'WEBP');
 }
 
-function createImageStore({ fs = nodeFs, path = nodePath, platform = process.platform, userData, isTrusted = () => false }) {
-  const cfgFile = () => path.join(typeof userData === 'function' ? userData() : userData, CONFIG);
+/** config / extRe / sniff / headBytes / maxBytes: aynı yol kurallarıyla başka tür dosya okuyan modül için (electron/ipc/xrefs.cjs) */
+function createImageStore({ fs = nodeFs, path = nodePath, platform = process.platform, userData, isTrusted = () => false, config = CONFIG, extRe = EXT_RE, sniff = isImageBytes, headBytes = 12, maxBytes = MAX_BYTES }) {
+  const cfgFile = () => path.join(typeof userData === 'function' ? userData() : userData, config);
   const strs = (a, n) => (Array.isArray(a) ? a.filter((s) => typeof s === 'string' && s && s.length <= 1024).slice(-n) : []);
   const load = () => { try { const j = JSON.parse(fs.readFileSync(cfgFile(), 'utf8')); return { dirs: strs(j.dirs, 20), nets: strs(j.nets, 50) }; } catch { return { dirs: [], nets: [] }; } };
   const save = (c) => { const f = cfgFile(); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + '.tmp', JSON.stringify({ v: 1, ...c })); fs.renameSync(f + '.tmp', f); };
@@ -81,10 +82,10 @@ function createImageStore({ fs = nodeFs, path = nodePath, platform = process.pla
       fh = await fs.promises.open(real, 'r');
       const st = await fh.stat();
       if (!st.isFile()) return null;
-      if (st.size > MAX_BYTES) return { path: p, why: 'big' };
-      const head = Buffer.alloc(12);
-      await fh.read(head, 0, 12, 0);
-      if (!isImageBytes(head)) return { path: p, why: 'bad' };
+      if (st.size > maxBytes) return { path: p, why: 'big' };
+      const head = Buffer.alloc(headBytes);
+      const got = (await fh.read(head, 0, headBytes, 0)).bytesRead;
+      if (!sniff(head.subarray(0, got))) return { path: p, why: 'bad' };
       const buf = Buffer.alloc(st.size);
       let n = 0;
       while (n < buf.length) { const { bytesRead } = await fh.read(buf, n, buf.length - n, n); if (!bytesRead) break; n += bytesRead; }
@@ -96,7 +97,7 @@ function createImageStore({ fs = nodeFs, path = nodePath, platform = process.pla
       const c = load();
       let why = null;
       for (const p of paths) {
-        if (!EXT_RE.test(p)) { why ??= { path: p, why: 'blocked' }; continue; }
+        if (!extRe.test(p)) { why ??= { path: p, why: 'blocked' }; continue; }
         if (!allowed(p, host, c)) { why ??= { path: p, why: 'blocked' }; continue; }
         const r = await readOne(p, host, c);
         if (r?.bytes) return r;

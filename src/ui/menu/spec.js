@@ -40,7 +40,7 @@ export const MENUS = Object.freeze([
   ] },
   { id: 'insert', label: N_('Ekle'), items: [
     'INSERTDLG', ['ADCENTER', N_('Semboller ve bloklar')], ['PALETLER', N_('Araç paletleri')], '-',
-    'XREF', ['XATTACH', N_('Dış referans bağla…')], 'XCLIP', ['IMAGEATTACH', N_('Resim / taranmış PDF altlık…')], ['-IMAGEATTACH', N_('Resim ekle — dosya başvurusu (DXF/DWG\'ye yazılır)…')], ['IMAGECLIP', N_('Resmi kırp — IMAGECLIP')], ['IMAGEADJUST', N_('Resim ayarı — parlaklık, karşıtlık, soldurma')], ['PDFICEAKTAR', N_('PDF (vektörel → çizgi)…')], '-',
+    'XREF', ['XATTACH', N_('Dış referans bağla…')], 'XCLIP', 'XBIND', 'XOPEN', ['IMAGEATTACH', N_('Resim / taranmış PDF altlık…')], ['-IMAGEATTACH', N_('Resim ekle — dosya başvurusu (DXF/DWG\'ye yazılır)…')], ['IMAGECLIP', N_('Resmi kırp — IMAGECLIP')], ['IMAGEADJUST', N_('Resim ayarı — parlaklık, karşıtlık, soldurma')], ['PDFICEAKTAR', N_('PDF (vektörel → çizgi)…')], '-',
     'FIELD', 'UPDATEFIELD', 'FIELDEVAL', 'VERITABLO', '-', L(N_('IFC modeli'), ['IFCAL', 'IFCKAT', 'IFCMODELLER']), ['ANTET', N_('Çerçeve ve antet')],
   ] },
   { id: 'format', label: N_('Biçim'), items: [
@@ -194,7 +194,7 @@ export const CONTEXT = Object.freeze([
   { id: 'ctx-dim', label: N_('Ölçü düzenleyici'), types: ['DIMENSION'], fields: [['text', N_('Yazı'), ['dimtxt', 'dimtext', 'dimdec']], ['style', N_('Stil'), ['dimasz', 'dimpost', 'dimlfac']]], panels: [P('edit', N_('Düzenle'), ['!DIMSTYLE', 'DIMOVERRIDE', 'DIMREASSOCIATE', 'DIMDISASSOCIATE', 'MATCHPROP'])] },
   { id: 'ctx-leader', label: N_('Kılavuz düzenleyici'), types: ['MULTILEADER'], fields: [['props', N_('Özellikler'), ['color', 'layer', 'ltype']]], panels: [P('edit', N_('Düzenle'), ['!MLEADEREDIT', 'MLEADERALIGN', 'MLEADERCOLLECT', 'MLEADERSTYLE'])] },
   { id: 'ctx-array', label: N_('Dizi düzenleyici'), types: ['INSERT'], test: 'array', fields: [['props', N_('Özellikler'), ['layer', 'color', 'rotation']]], panels: [P('edit', N_('Düzenle'), ['!ARRAYEDIT', 'EXPLODE', 'MATCHPROP'])] },
-  { id: 'ctx-xref', label: N_('Dış referans'), types: ['INSERT'], test: 'xref', fields: [['scale', N_('Ölçek'), ['xScale', 'yScale', 'rotation']]], panels: [P('edit', N_('Düzenle'), ['!XREF', 'XCLIP', 'LAYER'])] },
+  { id: 'ctx-xref', label: N_('Dış referans'), types: ['INSERT'], test: 'xref', fields: [['scale', N_('Ölçek'), ['xScale', 'yScale', 'rotation']]], panels: [P('edit', N_('Düzenle'), ['!XREF', 'XOPEN', 'XCLIP', 'LAYER'])] },
   { id: 'ctx-table', label: N_('Tablo düzenleyici'), types: ['INSERT', 'ACAD_TABLE'], test: 'table', fields: [['props', N_('Özellikler'), ['layer', 'color', 'lweight']]], panels: [P('edit', N_('Düzenle'), ['!BEDIT', 'EXPLODE', 'UPDATEFIELD', 'MATCHPROP'])] },
   { id: 'ctx-block', label: N_('Blok'), types: ['INSERT'], fields: [['scale', N_('Ölçek'), ['xScale', 'yScale', 'rotation']]], panels: [P('edit', N_('Düzenle'), ['!BEDIT', '!EATTEDIT', 'EXPLODE', 'WBLOCK', 'COUNT', 'SELECTSIMILAR']), P('elec', N_('Elektrik'), ['DEVRE', 'KATALOG', 'DTATA'])] },
   { id: 'ctx-image', label: N_('Resim'), types: ['IMAGE'], fields: [['adjust', N_('Ayarla'), ['iopacity', 'iframe', 'layer']]], panels: [P('edit', N_('Düzenle'), ['IMAGECLIP', 'IMAGEADJUST', 'DRAWORDER', 'XREF', 'MATCHPROP'])] },

@@ -65,6 +65,13 @@ const DIM_CLASSES = [['ARC_DIMENSION', 'AcDbArcDimension'], ['LARGE_RADIAL_DIMEN
  * @param {boolean} [opts.mleaderNative] yerel MULTILEADER yazılsın mı (verilmezse MLEADERDXF); DWG R2000 yolu false verir
  */
 export function writeDxf2004(doc, opts = {}) {
+  const undo = [];
+  try {
+    for (const fn of EXT.dxfPrepares || []) undo.push(fn(doc));
+    return writeDxf(doc, opts);
+  } finally { while (undo.length) undo.pop()?.(); }
+}
+function writeDxf(doc, opts) {
   const P = parseTemplate(DXF2004_TEMPLATE);
   const find = (pred, from = 0) => { for (let i = from; i < P.length; i++) if (pred(P[i], i)) return i; return -1; };
   const hsIdx = find((p) => p[0] === 9 && p[1] === '$HANDSEED') + 1;

@@ -363,6 +363,7 @@ const STATIC_IPC = [
   ['update.cjs', () => require('./ipc/update.cjs')], // Ü7 imzalı güncelleme kanalı
   ['clipboard.cjs', () => require('./ipc/clipboard.cjs')], // Ü3.5: yalnız VoltCAD pano biçimini okur
   ['images.cjs', () => require('./ipc/images.cjs')], // Ü2.4: çizimin başvurduğu resim dosyaları (yalnız okuma)
+  ['xrefs.cjs', () => require('./ipc/xrefs.cjs')], // çizimin başvurduğu DWG/DXF dış referansları (yalnız okuma)
 ];
 for (const [file, load] of STATIC_IPC) {
   try {
