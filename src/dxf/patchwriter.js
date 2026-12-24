@@ -653,6 +653,15 @@ function patchCore(doc, P, ctx) {
   // ---------- katmanlar (belge durumu)
   const ltNeed = []; // yamalanan katmanların kaynakta olmayabilecek çizgi tipleri (kapanışta LTYPE kaydı çekilir)
   const renamedOld = new Set(), ltMoved = new Set(); // ltMoved: çizgi tipi değişen katman kayıtları (kaynaktaki eski ad artık başvuru değil)
+  for (const [nu, L] of curLayers) { // kaynağın katman tablosunda tanımsız ama kullanılan katman yeniden adlandırıldı: kalan başvurular yeni adı izler
+    const old = snap.layers.has(nu) ? null : snap.luid?.get(L.uid);
+    if (!old || sLayer?.byName.has(old) || curLayers.has(old)) continue;
+    for (const i of refs.name.get('LAYER|' + old) || []) {
+      if (drop.has(i) || repl.has(i)) continue;
+      const ri = S.recs[i];
+      for (let k = ri.s + 1; k < ri.e; k++) if ((S.code[k] === 8 || S.code[k] === 1003) && up(S.vl[k]) === old && !pe.has(k)) pe.set(k, { to: k + 1, pairs: [[S.cl[k], L.name]] });
+    }
+  }
   for (const [nu, L] of curLayers) {
     const rn = layerRenames.get(nu);
     if (rn) {
@@ -966,6 +975,7 @@ function patchCore(doc, P, ctx) {
     while (queue.length) {
       const fi = queue.pop();
       const r = F.recs[fi];
+      if (r.type === 'BLOCK_RECORD') importBlock(up(renameOf(String(recVal(F, r, 2) ?? '').trim()))); // yalnız işaretçiyle (ölçü oku) gelen blok kaydı: tanımı da gelir
       for (let k = r.s + 1; k < r.e; k++) {
         const c = F.code[k];
         const isH = (c === 5 && r.type !== 'DIMSTYLE') || c === 105;
@@ -1243,7 +1253,9 @@ function patchCore(doc, P, ctx) {
   const esc = S.acadver < 'AC1021' ? asciiEscape : (v) => v;
   const out = [];
   const pad = (c) => String(c).padStart(3, ' ');
-  const emitFresh = (pairs) => { for (const [c, v] of pairs) out.push(typeof c === 'string' ? c : pad(c), esc(v)); };
+  // R2007+ kaynak düz metin (UTF-8) taşır: taze kaydın \U+XXXX kaçışı çözülür (aynı blokta iki yazım olunca okuyucu blok içeriğini bulamıyordu)
+  const freshText = S.acadver < 'AC1021' ? esc : (v) => decU(v);
+  const emitFresh = (pairs) => { for (const [c, v] of pairs) out.push(typeof c === 'string' ? c : pad(c), freshText(v)); };
   const keptOut = new Set(), freshOut = new Set(); let clash = false; // bölümü bozuk kaynakta aynı kayıt ikinci kez yazılmasın
   const emitFreshRec = (fi, extra = null) => {
     const h = M.get(F.recs[fi].h);

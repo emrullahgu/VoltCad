@@ -34,7 +34,7 @@ import { proxyEntities } from './proxy/display.js';
 import { customInfo } from './proxy/custom.js';
 import { scanExtra } from './dxf/entextra.js';
 import { NeedCollector } from './dxf/completedxf.js';
-import { decodeU } from './dxf/sourcedoc.js';
+import { decodeU, nameKey } from './dxf/sourcedoc.js';
 import { codepageLabel, decodeDxfBytes } from './dxf/codepage.js';
 export { codepageLabel };
 
@@ -572,10 +572,10 @@ export function entityFromRaw(type, handle, body) {
   let k = ai < 0 ? 1 : ai + 1;
   for (; k < body.length && body[k][0] !== 100; k++) {
     const [c, v] = body[k];
-    if (c === 8) e.layer = String(v);
+    if (c === 8) e.layer = decodeU(v);
     else if (c === 62) { const x = parseInt(v, 10); if (Number.isFinite(x)) e.colorIndex = Math.abs(x) <= 256 ? Math.abs(x) : 256; }
     else if (c === 420) { const x = parseInt(v, 10); if (Number.isFinite(x)) { e.color = x & 0xffffff; e.colorIndex = 257; } }
-    else if (c === 6) e.lineType = String(v).trim();
+    else if (c === 6) e.lineType = decodeU(v).trim();
     else if (c === 370) e.lineweight = lwIndex(v);
     else if (c === 48) { const x = parseFloat(v); if (x > 0) e.lineTypeScale = x; }
     else if (c === 60) e.isVisible = String(v).trim() !== '1';
@@ -896,6 +896,7 @@ export function rawBodyOf(e, w = null) {
   return p.raw && rawHasData(e.type, p.raw) ? p.raw : null;
 }
 
+const hasLayer = (w, n) => { const k = nameKey(n); if (!w.layKeys) w.layKeys = new Set([...(w.doc?.layers?.keys?.() || [])].map(nameKey)); return w.layKeys.has(k); };
 /** Ham varlık gövdesini yaz (ortak özellikler w.common ile güncel değerlerden; geri kalanı aynen). over: dönüştürülmüş gövde */
 function writeRaw(e, owner, w, st, over = null, sub = null) {
   const p = e._pass;
@@ -923,12 +924,13 @@ function writeRaw(e, owner, w, st, over = null, sub = null) {
   for (let k = ai + 1; k < ae; k++) if (!COMMON_CODES.has(body[k][0])) put(body[k][0], body[k][1]);
   for (let k = ae; k < body.length; k++) put(body[k][0], body[k][1]);
   // alt varlıklar (VERTEX / ATTRIB / SEQEND)
+  const ownL = p.sub && nameKey(p.raw?.find((t) => t[0] === 8)?.[1] ?? e.layer); // katmanı değişen / yeniden adlandırılan ağın köşeleri onu izler
   for (const s of sub || p.sub || []) {
     const r = splitRecord(s);
     const sh = w.handles?.keep?.(r.handle) || w.H();
     if (r.handle) w.handles?.note?.(r.handle, sh);
     a.push([0, enc(w, up(r.type))], [5, sh], [330, wh || owner]);
-    for (let k = 1; k < r.body.length; k++) put(r.body[k][0], r.body[k][1]);
+    for (let k = 1; k < r.body.length; k++) { const [c, v] = r.body[k]; put(c, c === 8 && (nameKey(v) === ownL || !hasLayer(w, v)) ? e.layer || '0' : v); }
   }
   for (const [t, c] of Object.entries(p.cls || {})) if (t === e.type) st.classes.set(t, c);
   return true;
