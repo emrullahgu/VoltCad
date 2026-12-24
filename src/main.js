@@ -1078,48 +1078,6 @@ app.dimStyleDialog = () => openDlg((f, resolve, close) => {
       h('button', { class: 'btn', type: 'button', onclick: () => save(true) }, t('Kaydet + mevcut ölçülere uygula')), h('button', { class: 'btn primary', type: 'button', onclick: () => save(false) }, t('Kaydet'))));
 });
 
-// ---------- TABLE ----------
-app.tableDialog = () => openDlg((f, resolve, close) => {
-  const rows = h('input', { type: 'number', min: '1', step: '1', value: '4' }), cols = h('input', { type: 'number', min: '1', step: '1', value: '3' });
-  const th = editor.defaultTextHeight();
-  const tH = h('input', { type: 'number', step: 'any', value: String(+(app.textHeight || th).toPrecision(3)) });
-  const cw = h('input', { type: 'number', step: 'any', value: String(+((app.textHeight || th) * 12).toPrecision(3)) });
-  const data = h('textarea', { rows: 6, placeholder: t('Excel\'den kopyalayıp yapıştırın (sekme veya ; ile ayrılmış). Boş bırakılırsa satır × sütun boş tablo.') });
-  const go = () => {
-    const txt = data.value.replace(/\r\n?/g, '\n').trim(); // Excel (macOS) panosu tek \r kullanabilir
-    let grid = txt ? txt.split('\n').map((l) => l.split(/\t|;/)) : Array.from({ length: Math.max(1, +rows.value) }, () => Array(Math.max(1, +cols.value)).fill(''));
-    const nc = Math.max(...grid.map((r) => r.length));
-    grid = grid.map((r) => [...r, ...Array(nc - r.length).fill('')]);
-    resolve(true); close();
-    app.pendingTable = { grid, h: +tH.value || th, w: +cw.value || th * 12 };
-    editor.run('tableplace');
-  };
-  f.append(h('h2', {}, t('Tablo')), h('div', { class: 'row' }, h('label', {}, t('Satır'), rows), h('label', {}, t('Sütun'), cols)),
-    h('div', { class: 'row' }, h('label', {}, t('Yazı yüksekliği'), tH), h('label', {}, t('Sütun genişliği (en az)'), cw)), data,
-    h('p', { class: 'muted' }, t('Sütun genişlikleri içeriğe göre büyütülür; ilk satır başlık kabul edilir. Tablo blok olarak eklenir (düzenlemek için X ile parçalayın).')),
-    h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'button', onclick: go }, t('Yerleştir'))));
-});
-app.placeTable = (p) => {
-  const T = app.pendingTable; if (!T) return;
-  const { grid, h: th } = T;
-  const nc = grid[0].length;
-  const widths = Array.from({ length: nc }, (_, j) => Math.max(T.w * 0.5, ...grid.map((r) => textWidthApprox(r[j], th) + th * 1.2)));
-  const rh = th * 2;
-  const ents = [];
-  const L = (x1, y1, x2, y2) => ents.push({ type: 'LINE', layer: '0', colorIndex: 0, startPoint: { x: x1, y: y1, z: 0 }, endPoint: { x: x2, y: y2, z: 0 } });
-  const W = widths.reduce((s, v) => s + v, 0), H = rh * grid.length;
-  for (let i = 0; i <= grid.length; i++) L(0, -i * rh, W, -i * rh);
-  let x = 0; for (let j = 0; j <= nc; j++) { L(x, 0, x, -H); if (j < nc) x += widths[j]; }
-  L(0, -rh + rh * 0.06, W, -rh + rh * 0.06);
-  grid.forEach((r, i) => { let cx = 0; r.forEach((s, j) => { if (s) ents.push({ type: 'TEXT', layer: '0', colorIndex: 0, text: String(s).trim(), startPoint: { x: cx + th * 0.5, y: -i * rh - rh / 2 }, endPoint: { x: cx + th * 0.5, y: -i * rh - rh / 2 }, textHeight: th, rotation: 0, xScale: 1, halign: 0, valign: 2 }); cx += widths[j]; }); });
-  let k = 1; while (doc.blocks.has('TABLO_' + k)) k++;
-  const name = 'TABLO_' + k;
-  doc.blocks.set(name, { name, basePoint: { x: 0, y: 0, z: 0 }, entities: ents });
-  doc.addEntities(t('Tablo'), [{ type: 'INSERT', ...editor.newEntityProps(), name, insertionPoint: { x: p[0], y: p[1], z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0, columnCount: 1, rowCount: 1 }]);
-  toast(t('{length} × {nc} tablo eklendi ({name})', { length: grid.length, nc, name }));
-};
-function textWidthApprox(s, h) { return String(s ?? '').length * h * 0.85; }
-
 // ---------- XATTACH (dış referans) ----------
 app.xattach = async () => {
   ensureDrawing();

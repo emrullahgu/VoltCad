@@ -1053,12 +1053,14 @@ function patchCore(doc, P, ctx) {
     for (const id of ids) if (fresh[id - 500] != null) proxyCls.set(id, num.get(classKey(rec(F, fresh[id - 500]))));
   }
 
+  /** Kaynakta ACAD_TABLE olup düzenlendiği için blok eklemesi yazılan nesne (kayıt dizini) */
+  const blockedTable = (i) => { const x = S.recs[i]?.type === 'ACAD_TABLE' ? repl.get(i) : null; return !!x && F.recs[x.f.recs[0]]?.type !== 'ACAD_TABLE'; };
   // ---------- OBJECTS temizliği: silinen nesnelerin sahip olduğu nesneler, sözlük girdileri, grup üyeliği
   // (sahip → çocuk eşlemesi bir kez kurulur, silinen tutamaçlardan tek geçişte yürünür: kayıt sırası ne olursa olsun doğrusal)
   {
     const kids = new Map();
     for (let i = sObj.a + 1; i < sObj.b; i++) { const o = S.recs[i].own; if (o) { if (!kids.has(o)) kids.set(o, []); kids.get(o).push(i); } }
-    const stack = [...deleted], seen = new Set(stack);
+    const stack = [...deleted, ...[...repl.keys()].filter(blockedTable).map((i) => S.recs[i].h)], seen = new Set(stack); // r5/tablo: bloğa dönen tablonun sözlüğü (eski içerik) kalmaz
     while (stack.length) {
       for (const i of kids.get(stack.pop()) || []) {
         const h = S.recs[i].h;
@@ -1347,7 +1349,7 @@ function patchCore(doc, P, ctx) {
       const extraOf = (fi, si) => {
         const extra = [];
         for (const name of ['{ACAD_XDICTIONARY', '{ACAD_REACTORS']) {
-          if (hasGroup(fi, name)) continue;
+          if (hasGroup(fi, name) || (name[6] === 'X' && blockedTable(si))) continue;
           let on = false;
           for (const p of appGroups(si)) { const v = String(p[1]).trim(); if (v === name) on = true; if (on) extra.push(p); if (on && v === '}') on = false; }
         }
@@ -1530,7 +1532,7 @@ function buildRefs(S) {
       if (c >= 1000) { if (c === 1003) add(name, 'LAYER|' + up(S.vl[k]), i); continue; } // XDATA: yalnız katman adı
       if (c === 8 && (ent || isHdr || r.sec === 'OBJECTS')) add(name, 'LAYER|' + up(S.vl[k]), i);
       else if (c === 6 && r.type !== 'BLOCK' && (ent || isHdr || r.type === 'LAYER')) add(name, 'LTYPE|' + up(S.vl[k]), i);
-      else if (c === 7 && (isHdr || TEXT_TYPES.test(r.type))) add(name, 'STYLE|' + up(S.vl[k]), i);
+      else if (c === 7 && (isHdr || TEXT_TYPES.test(r.type) || r.type === 'ACAD_TABLE' || r.type === 'TABLESTYLE')) add(name, 'STYLE|' + up(S.vl[k]), i);
       else if (c === 3 && DIM_REF_TYPES.test(r.type)) add(name, 'DIMSTYLE|' + up(S.vl[k]), i);
       else if (c === 2 && BLOCK_REF_TYPES.has(r.type)) add(name, 'BLOCK|' + up(S.vl[k]), i);
       else if (!isHdr && c !== 330 && !((c === 341 || c === 331) && r.type === 'VIEWPORT') && isPointerCode(c)) { const v = normH(S.vl[k]); if (v && v !== r.h) add(h, v, i); }

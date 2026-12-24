@@ -20,6 +20,7 @@ import { satFromSabHex } from './acis/sabsat.js'; // Ü2.10b
 import { contentHash } from './dxfident.js';
 import { newUid } from './uid.js';
 import { dropStaleAssoc } from './dxf/patchlinks.js';
+import { tableObjects } from './table/scan.js';
 import { NATIVE_TYPES, isNativeDim, nativeFields, attachNative, sealNative, natFromScan, dimStyleBody, dimStyleValues, symbolHandle, scaleHandles } from './dxf/nativerec.js'; // Ü2.10b: yerel ölçü / LEADER / MLINE kaydı
 import { rebuildContexts, annoRemoved } from './dxf/annoctx.js';
 import { annoKind } from './annoscale.js';
@@ -212,6 +213,7 @@ export function scanDxfPass(text) {
     const xd = [], vx = [];
     for (const g of xdataGroups(s.xdata)) (up(g[0][1]) === 'VOLTCAD' ? vx : xd).push(...g);
     let info = null;
+    if (t === 'ACAD_TABLE' && s.handle) (out.tbl ||= {})[s.handle] = s.body; // r5/tablo: src/table/dxf.js
     const nat = NATIVE_TYPES.has(t);
     if (s.handle && (raw || nat || xd.length || s.xdict)) {
       info = { t };
@@ -317,6 +319,7 @@ export function scanDxfPass(text) {
     if (Object.keys(nod).length) { out.nod = nod; any = true; }
   }
   out.nat = natFromScan(allObjs, syms, dstyles, nodH);
+  out.tblObj = tableObjects(allObjs, out.tbl); // r5/tablo: TABLESTYLE'lar, hücre alan formülleri
   out.x2 = x2.finish(allObjs, out.classes); // u2-10a
   for (const [n, x] of x2ins) if (n.startsWith('*')) x2.insert(n, repBlockHandle(allObjs, x));
   if (!any) return { ...out, ents: {}, objs: {} };

@@ -15,6 +15,7 @@ import { assocUids, dropAssoc } from '../hatchassoc.js';
 import { jsonSafe, unitFactor, unitUnconverted } from '../palettes.js';
 import { estimateBytes } from '../undomem.js';
 import { customScales, adoptNames, rescaleK, unitRatio } from '../anno/transfer.js'; // ek açıklama ölçekleri
+import { stylesOf, cleanTables, cleanStyles, missingStyles, bakeScale, installStyles, redrawOnPaste, redrawPasted } from '../table/transfer.js'; // r5/tablo
 
 export const CLIP_MIME = 'application/x-voltcad-clip';
 export const CLIP_PREFIX = 'VOLTCAD-CLIP/1 ';
@@ -79,6 +80,8 @@ export function buildClip(doc, ids, { base = null, name = doc.name } = {}) {
     });
   };
   entities.forEach(need);
+  const tableStyles = stylesOf(doc, [...entities, ...[...blocks.values()].flatMap((b) => b.entities)]);
+  for (const s of Object.values(tableStyles)) for (const k of ['title', 'header', 'data']) addStyle(s[k].st);
   const bbox = boxOf(items);
   const b = base || (bbox ? [bbox[0], bbox[1]] : [0, 0]);
   const annoN = customScales(doc, [...entities, ...[...blocks.values()].flatMap((x) => x.entities)]);
@@ -86,7 +89,7 @@ export function buildClip(doc, ids, { base = null, name = doc.name } = {}) {
     format: 'voltcad-clip', version: 1, id: newUid(), name: String(name || ''), units: Number.isInteger(doc.units) ? doc.units : 0,
     base: [b[0], b[1]], entities, blocks: [...blocks.values()],
     layers: [...layers.values()].map((L) => { const o = jsonSafe(L); delete o.uid; delete o.handle; delete o._pass; return o; }),
-    ltypes: [...ltypes].map(([key, def]) => ({ key, def: jsonSafe(def) })), textStyles: [...styles.values()].map((s) => jsonSafe(s)),
+    ltypes: [...ltypes].map(([key, def]) => ({ key, def: jsonSafe(def) })), textStyles: [...styles.values()].map((s) => jsonSafe(s)), ...(Object.keys(tableStyles).length ? { tableStyles } : {}),
     ...(annoN.length ? { annoN } : {}),
   };
 }
@@ -123,13 +126,14 @@ export function decodeClip(text, mem = null) {
   const arr = (v) => (Array.isArray(v) ? v : []);
   const entities = o.entities.filter(entOk).map(trimSrc);
   if (!entities.length) return null;
+  cleanTables(entities);
   const base = Array.isArray(o.base) && o.base.length === 2 && o.base.every(Number.isFinite) ? o.base : [0, 0];
   return {
     format: o.format, version: 1, id: m[1], name: String(o.name || '').slice(0, 260), units: Number.isInteger(o.units) ? o.units : 0, base, entities,
-    blocks: arr(o.blocks).filter((b) => isObj(b) && nameOk(b.name)).map((b) => ({ ...b, entities: arr(b.entities).filter(entOk).map(trimSrc) })),
+    blocks: arr(o.blocks).filter((b) => isObj(b) && nameOk(b.name)).map((b) => ({ ...b, entities: cleanTables(arr(b.entities).filter(entOk).map(trimSrc)) })),
     layers: arr(o.layers).filter((L) => isObj(L) && nameOk(L.name)).map((L) => ({ ...L, color: /^#[0-9a-f]{6}$/i.test(L.color) ? L.color : '#ffffff' })),
     ltypes: arr(o.ltypes).filter((x) => isObj(x) && nameOk(x.key) && isObj(x.def) && Array.isArray(x.def.pattern)),
-    textStyles: arr(o.textStyles).filter((s) => isObj(s) && nameOk(s.name)),
+    textStyles: arr(o.textStyles).filter((s) => isObj(s) && nameOk(s.name)), ...(isObj(o.tableStyles) ? { tableStyles: cleanStyles(o.tableStyles) } : {}),
     ...(arr(o.annoN).length ? { annoN: arr(o.annoN).slice(0, 1000) } : {}),
   };
 }
@@ -206,7 +210,7 @@ function dropLooseAssoc(e, uids) {
 export function planPaste(doc, clip) {
   const src = structuredClone({ entities: clip.entities, blocks: clip.blocks, layers: clip.layers });
   const factor = unitFactor(clip.units, doc.units);
-  const plan = { ents: [], base: [clip.base[0] * factor, clip.base[1] * factor], factor, unconverted: unitUnconverted(clip.units, doc.units), blocks: new Map(), layers: new Map(), ltypes: new Map(), textStyles: new Map(), kept: [] };
+  const plan = { ents: [], base: [clip.base[0] * factor, clip.base[1] * factor], factor, unconverted: unitUnconverted(clip.units, doc.units), blocks: new Map(), layers: new Map(), ltypes: new Map(), textStyles: new Map(), kept: [], tableStyles: missingStyles(doc, clip.tableStyles, factor) };
   const findLayer = ciFinder(doc.layers), findBlock = ciFinder(doc.blocks);
   const srcLayers = new Map(src.layers.map((L) => [L.name, L])), srcBlocks = new Map(src.blocks.map((b) => [b.name, b]));
   const layerMap = new Map(), blockMap = new Map();
@@ -256,16 +260,18 @@ export function planPaste(doc, clip) {
   const uidMap = new Map(), olds = src.entities.map((e) => reidentify(doc, e, uidMap));
   const uids = new Set(uidMap.values());
   const m = factor !== 1 ? scaleM(factor, factor) : null;
+  const redraw = [];
   src.entities.forEach((e, i) => {
-    fix(e);
+    if (redrawOnPaste(doc, clip.tableStyles, e, factor)) { redraw.push(e); eachLayered(e, (o) => { o.layer = typeof o.layer === 'string' && o.layer ? mapLayer(o.layer) : '0'; }); for (const row of e._tbl.cells) for (const x of row || []) if (x?.blk) x.blk.name = mapBlock(x.blk.name); } else fix(e); // r5/tablo
     remapUids(e, uidMap);
     e = dropLooseAssoc(e, uids);
-    if (m) { transformEntity(e, m); if (Math.abs(unitRatio(clip.units, doc.units) / factor - 1) < 1e-9) rescaleK(e, factor); } // ölçek başına konum yeni birimde
+    if (m) { transformEntity(e, m); if (Math.abs(unitRatio(clip.units, doc.units) / factor - 1) < 1e-9) rescaleK(e, factor); bakeScale(e, factor); } // ölçek başına konum yeni birimde
     e._srcUid = olds[i] || e.uid; // "kopya" işareti (annoscale.js); commit sonunda silinir
     plan.ents.push(e);
   });
   for (const { key, def } of clip.ltypes) if (!doc.ltypes.has(key)) plan.ltypes.set(key, structuredClone(def));
   for (const s of clip.textStyles) { const k = String(s.name).toUpperCase(); if (!doc.textStyles.has(k)) plan.textStyles.set(k, structuredClone(s)); }
+  redrawPasted(doc, plan, redraw);
   return plan;
 }
 
@@ -304,9 +310,11 @@ function installTables(doc, plan, ids, { docs = () => [], onTables = () => {} } 
   const added = {};
   let n = 0;
   for (const T of TABLES) { added[T] = new Map(); for (const [k, v] of plan[T]) if (!doc[T].has(k)) { doc[T].set(k, v); added[T].set(k, v); n++; } }
-  if (!n) return null;
+  const ts = plan.tableStyles?.size ? installStyles(doc, plan.tableStyles) : null; // r5/tablo
+  if (!n && !ts) return null;
   return {
     undo: () => {
+      ts?.undo();
       const used = usedNames(doc, docs(), added);
       for (const T of TABLES) {
         for (const [k, v] of added[T]) {
@@ -318,7 +326,7 @@ function installTables(doc, plan, ids, { docs = () => [], onTables = () => {} } 
       }
       onTables();
     },
-    redo: () => { // nesneler bu noktada eklenmiştir, ama tanımlar yokken çizildi
+    redo: () => { ts?.redo(); // nesneler bu noktada eklenmiştir, ama tanımlar yokken çizildi
       for (const T of TABLES) for (const [k, v] of added[T]) if (!doc[T].has(k) || (T === 'layers' && isBareLayer(doc.layers.get(k)))) doc[T].set(k, v);
       for (const id of ids) { const it = doc.items.get(id); if (it) doc._build(it); }
       onTables();

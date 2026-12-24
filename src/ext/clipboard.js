@@ -191,6 +191,7 @@ function pasteTool(ed, kind) {
     tool.busy = false;
     if (ed.tool !== tool) return; // bu arada iptal edildi
     got = v;
+    if (kind === 'clip' && !v?.clip && /\S[^\n]*\t/.test(v?.text || '') && ed.app.pasteTable) { ed.finishTool(); ed.app.pasteTable(v.text, early[0]); return; } // r5/tablo: Excel hücreleri tablo olur
     const text = kind === 'clip' && v?.text && plainToMText(v.text);
     if (!v?.clip && !text) { ed.finishTool(); ed.app.message(t('Panoda VoltCAD nesnesi yok'), true); return; }
     prepare();

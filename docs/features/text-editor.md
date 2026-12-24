@@ -19,7 +19,7 @@
 | `FIND` | `BUL`, `BULDEGISTIR` | Bul ve değiştir penceresi |
 
 Çift tık: TEXT → yerinde satır kutusu; MTEXT → yerinde düzenleyici; öznitelikli blok → öznitelik penceresi; tablo
-(ACAD_TABLE, tablo bloğu `*T…` ya da ızgara görünümlü `*U…`) → hücre yazıları penceresi; bloğu olmayan (VoltCAD) ölçü → ölçü metni.
+(ACAD_TABLE, tablo bloğu `*T…` ya da ızgara görünümlü `*U…`) → [tablo düzenleyicisi](tablo.md) (hücrelere ayrılamıyorsa hücre yazıları penceresi); bloğu olmayan (VoltCAD) ölçü → ölçü metni.
 Boş öznitelikler ve boş hücreler de listelenir, doldurulabilir. Tabloda düzenlenecek yazı yoksa Özellikler açılır.
 `*U` adı tek başına tablo sayılmaz (dinamik blok başvurusu, not içeriği ve dönüştürülmüş nesneler de `*U` kullanır):
 blokta yalnız çizgi / yazı türleri, yatay ve düşey en az 5 çizgi ve ızgara içinde yazı aranır.

@@ -15,6 +15,7 @@
 import { parseMText, cellsPlain, spliceCells, serializeMText, editMTextPlain } from './mtext.js';
 import { parseText, serializeText, spliceTextCells, editTextPlain } from './textcodes.js';
 import { refitText } from './dtext.js';
+import { cellRef } from '../table/model.js';
 import { rebuildBlockRefs } from '../arrays.js';
 import { textWidth, cleanText } from '../geometry.js';
 
@@ -101,6 +102,10 @@ export function collectEntries(doc, { kinds = KINDS, ids = null, includeEmpty = 
         break;
       case 'INSERT':
         if (want.has('ATTRIB')) (e.attribs || []).forEach((a, i) => add(id, 'ATTRIB', { attr: i }, 'text', includeEmpty ? attrText(a) ?? '' : attrText(a), `${e.name}/${a.tag ?? i}`));
+        if (want.has('TABLE') && e._tbl) { // r5/tablo: modelli tablo — formül hücresinin sonucu aranmaz (değiştirilemez), kilitli hücre atlanır
+          e._tbl.cells.forEach((row, r) => row.forEach((x, c) => { if (x?.t && !x.f && !x.lk) add(id, 'TABLE', { tr: r, tc: c }, 'mtext', x.t, cellRef(r, c)); }));
+          break;
+        }
         if (want.has('TABLE') && !seenBlocks.has(e.name) && isTableInsert(doc, e)) {
           seenBlocks.add(e.name); // aynı tablo bloğu birden çok kez eklenmişse bir kez listelenir
           const b = doc.blocks?.get(e.name);
@@ -282,6 +287,7 @@ function readRaw(entry, entOf, blkOf) {
   if (p.field) return e[p.field] ?? null;
   if (p.attr != null) { const a = e.attribs?.[p.attr]; return a ? attrText(a) ?? '' : null; }
   if (p.cell != null) return e.cells?.[p.cell]?.text ?? null;
+  if (p.tr != null) return e._tbl?.cells[p.tr]?.[p.tc]?.t ?? null;
   return null;
 }
 function writeRaw(entry, raw, entOf, blkOf) {
@@ -291,6 +297,7 @@ function writeRaw(entry, raw, entOf, blkOf) {
   if (p.field) { e[p.field] = raw; if (e.type === 'TEXT') refitText(e, measureText); }
   else if (p.attr != null) { const a = e.attribs?.[p.attr]; if (a) { const t = a.text && typeof a.text === 'object' ? a.text : a; t.text = raw; refitText(t, measureText); } }
   else if (p.cell != null) { const c = e.cells?.[p.cell]; if (c) c.text = raw; }
+  else if (p.tr != null) { const c = e._tbl?.cells[p.tr]?.[p.tc]; if (c) { c.t = raw; delete c.fd; } } // blok: src/table/hooks.js işlem kancası
 }
 
 /**

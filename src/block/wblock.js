@@ -16,6 +16,7 @@ import { writeDxf2004 } from '../dxf2004.js';
 import { blockDeps } from './core.js';
 import { purgeScan } from '../hygiene.js';
 import { dimStyleNames } from './purge.js';
+import { stylesOf } from '../table/transfer.js';
 import { newUid } from '../uid.js';
 import { registry } from '../ext-api.js';
 import { annoExt, rescaleK, unitRatio } from '../anno/transfer.js'; // ek açıklama ölçekleri
@@ -125,6 +126,8 @@ export function wblockNative(doc, o) {
     format: 'voltcad', version: VCAD_VERSION, units, ltscale: doc.ltscale || 1, header: { INSUNITS: units }, layers, ltypes, textStyles, psltscale: doc.psltscale === 0 ? 0 : 1,
     blocks, entities: ents, constraints: [], idMap: [], layouts: [], app: 'VoltCAD', saved: new Date().toISOString(), ...(ext ? { docExt: ext } : {}),
   };
+  const tbl = stylesOf(doc, all), names = Object.keys(tbl); // r5/tablo
+  if (names.length) native.docExt = { tablestyles: { cur: names[0], tbl } };
   return { native, stats: { entities: ents.length, blocks: blocks.length, layers: layers.length, layouts: 0 } };
 }
 
@@ -137,6 +140,7 @@ export function docFromNative(native, name = 'wblock.dxf') {
   try { d.loadNative(clone(native), name); } finally { registry.nativeHooks = hooks; }
   if (native.docExt?.scalelist) d._scaleList = clone(native.docExt.scalelist.list);
   if (native.docExt?.annoscale) d.annoscale = sanitizeCfg(native.docExt.annoscale, d);
+  if (native.docExt?.tablestyles?.tbl) d.tableStyles = clone(native.docExt.tablestyles);
   return d;
 }
 
