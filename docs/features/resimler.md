@@ -14,6 +14,8 @@ DXF ve DWG çizimlerindeki dosya başvurulu resimler (vaziyet planı, taranmış
 | `-IMAGE` | `IMAGELIST`, `RESIMLISTE` | Resim listesini (Dış referanslar paleti) açar |
 | `IMAGEFRAME` | – | Sistem değişkeni: 0 çerçeve yok, 1 ekranda ve çıktıda, 2 yalnız ekranda |
 
+- Çizime **sürükleyip bırakılan** resimde de aynı pencere açılır.
+- 6 milyon pikselden büyük resim uzaktan küçültülmüş kopyasıyla çizilir; yakınlaşınca özgünü kullanılır.
 - Ekleme penceresinde **Çizime göm** seçilirse resim `.vcad` içinde saklanır, DXF/DWG'ye resim olarak yazılmaz. Web sürümünde varsayılan budur; TIFF gömülemez. Eski gömülü altlık penceresi `ALTLIK` komutundadır.
 - Taranmış planı iki noktadan ölçeklemek için `ALTLIKOLCEK`, çizgiye çevirmek için `RESIMCIZGI` ([pdf-altlik](pdf-altlik.md)).
 - Özellikler paletinde resmin parlaklık, karşıtlık, soldurma ve kırpma durumu değiştirilebilir.

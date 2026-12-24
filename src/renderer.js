@@ -1,6 +1,7 @@
 // Canvas 2D çizim motoru
 import { isDarkColor } from './options/sysvars.js'; // Ü5.5
 import { needsAdjust, adjustPixels } from './raster/image.js'; // Ü2.4
+import { mipFor } from './raster/mip.js';
 import { tileFor } from './raster/pdfrender.js'; // r6
 import { displayColor } from './colors.js';
 import { CAP } from './geometry.js';
@@ -391,6 +392,10 @@ export class Renderer {
       q.rect(0, 0, iw, ih); q.rect(x0, y0, w, h);
       ctx.drawImage(p.adj ? this.adjustedImage(tile.img, p, dark, tile) : tile.img, x0, y0, w, h);
       ctx.clip(q, 'evenodd');
+    }
+    if (typeof document !== 'undefined') { // r6: büyük resim uzaktan küçültülmüş kopyasıyla çizilir (src/raster/mip.js)
+      const t = ctx.getTransform?.(), k = t ? Math.max(Math.hypot(t.a, t.b), Math.hypot(t.c, t.d)) * iw / (img.naturalWidth || img.width) : 0;
+      img = mipFor(img, img.naturalWidth || img.width, img.naturalHeight || img.height, k, (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }));
     }
     ctx.drawImage(img, 0, 0, iw, ih);
     ctx.restore();

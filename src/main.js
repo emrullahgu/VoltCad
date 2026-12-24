@@ -678,7 +678,7 @@ wrap.addEventListener('drop', async (e) => {
   // Ü5.7: dosya tutamağı (Chromium) bırakma olayı içinde istenir → Kaydet aynı dosyaya yazabilir; yoksa düz File
   const items = [...(e.dataTransfer.items || [])].filter((i) => i.kind === 'file'), files = [...e.dataTransfer.files];
   const got = !desktop && items.length && items[0].getAsFileSystemHandle ? items.map((i) => ({ f: i.getAsFile(), h: i.getAsFileSystemHandle().catch(() => null) })) : files.map((f) => ({ f, h: null }));
-  for (const { f, h } of got) { const fh = await h; if (f && fh?.kind !== 'directory') await openFile(f, fh || null); }
+  for (const { f, h } of got) { const fh = await h; if (f && fh?.kind !== 'directory') await (app.dropImage?.(f) || openFile(f, fh || null)); } // r6: resim → başvuru / gömme penceresi
 });
 
 // ?file=https://... ile uzak dosya açma (CORS izin veriyorsa)

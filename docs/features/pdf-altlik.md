@@ -17,8 +17,13 @@ PDF sayfası çizimin altına **dosya başvurusu** olarak konur (AutoCAD `PDFATT
 | `ALTLIKOLCEK` | `UNDERLAYSCALE`, `RESIMOLCEK` | İki nokta + gerçek uzunluk → altlık ilk nokta çevresinde ölçeklenir. `Hizala`: ölçü doğrusu yatay / düşeye oturur. PDF, resim ve gömülü altlıkta çalışır |
 | `RESIMCIZGI` | `IMAGEVECTORIZE` | Taranmış resmin koyu çizgilerinin orta hattını çizgi / polyline yapar |
 | `PDFFRAME` | – | Sistem değişkeni: 0 çerçeve yok, 1 ekranda ve çıktıda, 2 yalnız ekranda |
+| `PDFOSNAP` | – | Sistem değişkeni (kullanıcı ayarı): altlıktaki çizgilere nesne yakalama; 0 kapalı, 1 açık (varsayılan) |
 
 Altlık çerçevesine tıklanarak seçilir. Özellikler paletinde sayfa, boyut, karşıtlık, soldurma, tek renk ve zemine uydurma vardır. Dış referanslar paletinde (`XREF`) PDF'ler sayfasıyla listelenir; yol değişince aynı PDF'in bütün sayfaları değişir.
+
+## Nesne yakalama
+
+Komut içinde imleç altlıktaki vektör çizginin üstüne gelince uç, orta, kesişim, merkez, çeyrek gibi açık yakalama türleri çalışır; çizimdeki nesneyle kesişim de bulunur. Sayfanın çizgileri ilk yakalamada bir kez okunur (en çok 200 000 nesne); okuma bitene kadar yakalama gelmez. Kapatılan PDF katmanı ve kırpılan bölge yakalanmaz. Taranmış (yalnız görüntü olan) PDF'te, dolguda, yazıda ve blok içindeki altlıkta yakalama yoktur.
 
 ## Çizim ve bellek
 
@@ -31,7 +36,7 @@ Altlık çerçevesine tıklanarak seçilir. Özellikler paletinde sayfa, boyut, 
 | Yol | Sonuç |
 |---|---|
 | DXF (kaynak yaması ve tam yazım) | Altlık, tanım, kırpma, karşıtlık, soldurma, tek renk, katman durumu yazılır |
-| DWG R2000 | Yalnız **çerçevesi** çizgi olarak kalır; kayıp raporunda görünür |
+| DWG R2000 | Görünen **çerçevesi** kapalı polyline olarak yazılır, altlığın verisi çerçevenin XDATA'sındadır. VoltCAD açarken altlığı geri kurar (çerçeve başka programda taşınmış, döndürülmüş ya da eşit ölçeklenmişse yeni yerine); AutoCAD yalnız çerçeveyi gösterir. Köşe sayısı ya da biçimi değişmiş çerçeve çizgi kalır |
 | DWG, yerinde kayıt | Altlık değiştiyse yapılmaz, nedeni gösterilir |
 | `.vcad` | Bütün alanlar ve `PDFFRAME` |
 
@@ -41,8 +46,7 @@ Eşikleme (Otsu) → inceltme (Zhang–Suen) → iskelet izleme → sadeleştirm
 
 ## Sınırlar
 
-- DWG'den okunan PDF altlığı gösterilmez. DGN ve DWF altlığı yoktur.
-- Altlıktaki çizgilere nesne kenetlemesi yoktur (`PDFALTLIKAL` ile çizgiye çevirin).
+- DWG'deki gerçek PDF altlığı okunur; bu, LibreDWG ile üretilen DWG'de sınandı, AutoCAD'in yazdığı dosyada denenmedi. DGN ve DWF altlığı yoktur.
 - Yazı tanıma (OCR) ve SHX çizgilerini yazıya çevirme yoktur.
 - `PDFFRAME` DXF'e yazılmaz. Aynı adlı PDF katmanları birlikte açılıp kapanır.
 - Aynalanmış ya da en ve boyu farklı ölçeklenmiş altlık çizgiye çevrilemez.
@@ -50,5 +54,5 @@ Eşikleme (Otsu) → inceltme (Zhang–Suen) → iskelet izleme → sadeleştirm
 
 ## Mimari
 
-`src/raster/pdfunder.js` (model, DXF) · `src/raster/pdfrender.js` (çizim, parçalar) · `src/raster/vectorize.js` (resimden çizgi) · `src/pdfclip.js` (içe aktarmada kırpma) · `src/ext/pdfattach.js`, `src/ext/imagevector.js` (komutlar).
-Testler: `tests/r6-pdf-altlik.test.js`, `tests/r6-pdf-kirpma.test.js`, `tests/r6-resim-cizgi.test.js`.
+`src/raster/pdfunder.js` (model, DXF) · `src/dwg/nativepdf.js` (DWG okuma) · `src/raster/pdfdwg.js` (R2000 çerçevesi) · `src/raster/pdfsnap.js` (yakalama) · `src/raster/pdfrender.js` (çizim, parçalar) · `src/raster/vectorize.js` (resimden çizgi) · `src/pdfclip.js` (içe aktarmada kırpma) · `src/ext/pdfattach.js`, `src/ext/imagevector.js` (komutlar).
+Testler: `tests/r6-pdf-altlik.test.js`, `tests/r6-pdf-dwg.test.js`, `tests/r6-pdf-yakalama.test.js`, `tests/r6-pdf-kirpma.test.js`, `tests/r6-resim-cizgi.test.js`.

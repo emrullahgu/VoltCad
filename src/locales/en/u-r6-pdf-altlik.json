@@ -12,7 +12,7 @@
   "Soldurma (0–80)": "Fade (0–80)",
   "Renkleri zemine uydur (koyu zeminde siyah çizgi beyaz görünür)": "Adjust colors for background (black lines appear white on a dark background)",
   "Tek renk (gri tonlu)": "Monochrome (grayscale)",
-  "PDF çizime gömülmez; DXF dosyasına yolu yazılır. DWG (R2000) kaydında yalnız çerçevesi kalır. Ölçek bilinmiyorsa ekledikten sonra ALTLIKOLCEK ile iki noktadan ölçekleyin.": "The PDF is not embedded; its path is written to the DXF file. Only the frame remains when saving to DWG (R2000). If the scale is unknown, calibrate it from two points with UNDERLAYSCALE after attaching.",
+  "PDF çizime gömülmez; DXF dosyasına yolu yazılır. DWG (R2000) kaydında altlığı yalnız VoltCAD geri açar; başka programda çerçevesi görünür. Ölçek bilinmiyorsa ekledikten sonra ALTLIKOLCEK ile iki noktadan ölçekleyin.": "The PDF is not embedded; its path is written to the DXF file. In a DWG (R2000) save only VoltCAD restores the underlay; other programs show its frame. If the scale is unknown, calibrate it from two points with UNDERLAYSCALE after attaching.",
   "Ölçek sıfırdan büyük olmalı": "The scale must be greater than zero",
   "PDF altlığı ekle": "Attach PDF underlay",
   "Eklenecek PDF yok": "No PDF to attach",
@@ -72,5 +72,8 @@
   "Resim dosyası yüklenmemiş; Dış referanslar paletinden (XREF) gösterin": "The image file is not loaded; locate it in the External References palette (XREF)",
   "Çizgi bulunamadı; eşiği değiştirip yeniden deneyin": "No lines found; change the threshold and try again",
   "Çok fazla çizgi çıktı ({n}); resmi kırpın ya da en kısa çizgi değerini büyütün": "Too many lines were produced ({n}); clip the image or increase the shortest line value",
-  "{n} çizgi çıkarıldı (eşik {th})": { "one": "{n} line traced (threshold {th})", "other": "{n} lines traced (threshold {th})" }
+  "{n} çizgi çıkarıldı (eşik {th})": { "one": "{n} line traced (threshold {th})", "other": "{n} lines traced (threshold {th})" },
+  "PDF altlığındaki çizgilere nesne yakalama: 0 kapalı, 1 açık": "Object snap to geometry in PDF underlays: 0 off, 1 on",
+  "PDFOSNAP 0 ya da 1 olmalı": "PDFOSNAP must be 0 or 1",
+  "Bu aralıkta sayfa yok: {pages}": "No pages in this range: {pages}"
 }

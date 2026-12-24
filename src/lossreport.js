@@ -116,7 +116,7 @@ export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = tr
     if ((t === 'MULTILEADER' || t === 'MLEADER') && !(mleaderNative && e._ml && !e._xf)) { bump(r.converted, t); continue; }
     if (p?.rec && nativeKept(e, dwg)) { if (!SAME.has(t)) bump(r.kept, t); continue; } // Ü2.10b: LEADER, MLINE, ölçüler kendi kaydıyla
     if (dwg && t === 'ARC_DIMENSION') { bump(r.converted, t); continue; }
-    if (isPdfUnderlay(e)) { bump(dwg ? r.converted : r.kept, t); continue; } // r6: DWG R2000'de yalnız çerçevesi yazılır
+    if (isPdfUnderlay(e)) { bump(dwg ? r.converted : r.kept, t); continue; } // r6: DWG R2000'de çerçeve + geri kurma verisi (src/raster/pdfdwg.js)
     if (t === 'IMAGE' && imageWritable(e)) { bump(invertedLoss(e) ? r.converted : r.kept, t); continue; } // Ü2.4: ters kırpma R2010 öncesinde eşdeğer çokgen olur
     if (t === 'IMAGE' || t === 'WIPEOUT' || t === 'MLINE' || t === 'LEADER' || t === 'LARGE_RADIAL_DIMENSION') { bump(r.converted, t); continue; }
     if (t === 'INSERT' && !doc.blocks?.has?.(e.name)) { bump(drawCount(e, doc).real ? r.converted : r.lost, t); continue; } // tanımı okunamayan blok (dxf2004.js patlatır)

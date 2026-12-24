@@ -57,6 +57,7 @@ async function supportDirs() {
   return folders;
 }
 registerInit(() => {
+  if (H()?.app) H().app.dropImage = dropImage; // r6: sürükle-bırak (src/main.js)
   loader?.dispose();
   loader = createImageLoader({
     io, dirs: supportDirs, hostOf: hostPath,
@@ -230,19 +231,21 @@ export const setPdfAttach = (fn) => { pdfAttach = fn; };
 export const storedPath = (f, type) => { if (desk()) return makeStoredPath(f.path, hostPath(), type); web.set(f.name.toLowerCase(), f.bytes); return f.name; };
 /** Yol türü seçimi (masaüstü) */
 export const pathTypeSelect = (el) => { const hp = hostPath(), pt = el('select', {}, el('option', { value: 'full' }, t('Tam yol')), el('option', { value: 'relative', disabled: !hp }, t('Göreli yol')), el('option', { value: 'none' }, t('Yalnız dosya adı'))); if (hp) pt.value = 'relative'; return pt; };
-async function attach() {
+async function attach(given = null) {
   const h = H();
   h.app?.ensureDrawing?.();
-  const doc = model(), f = await pickImage(null, pdfAttach ? 'any' : 'image');
+  const doc = model(), f = given || await pickImage(null, pdfAttach ? 'any' : 'image');
   if (!f || !doc || doc !== model()) return;
   if (/\.pdf$/i.test(f.name) && pdfAttach) { await pdfAttach(f); return; }
   const s = f.bytes && sniffImage(f.bytes);
   if (!s) { msg(t('Resim okunamadı: {name}', { name: f.name }), true); return; }
   const { h: el } = h, embed = !!h.app?.attachImage && s.type !== 'tif'; // gömülü altlık tarayıcı çözücüsüne dayanır (TIFF yok)
+  const byRef = !desk() || (!!f.path && (pathKind(f.path) !== 'unc' || uncAllowed(f.path, hostPath()))); // bırakılan dosyanın yolu bilinmiyorsa yalnız gömülür
+  if (!byRef && !embed) { msg(t('Resim okunamadı: {name}', { name: f.name }), true); return; }
   const r = await h.openDlg((form, resolve, close) => {
     const pt = pathTypeSelect(el), note = el('p', { class: 'muted' });
-    const keep = el('select', {}, el('option', { value: 'ref' }, t('Dosya başvurusu (DXF ve DWG\'ye yazılır)')), el('option', { value: 'embed', disabled: !embed }, t('Çizime göm (yalnız .vcad saklar)')));
-    if (!desk() && embed) keep.value = 'embed'; // web: başvurulan dosya sonraki açılışta yeniden seçilmek zorunda
+    const keep = el('select', {}, el('option', { value: 'ref', disabled: !byRef }, t('Dosya başvurusu (DXF ve DWG\'ye yazılır)')), el('option', { value: 'embed', disabled: !embed }, t('Çizime göm (yalnız .vcad saklar)')));
+    if ((!desk() || !byRef) && embed) keep.value = 'embed'; // web: başvurulan dosya sonraki açılışta yeniden seçilmek zorunda
     const show = () => {
       pt.disabled = keep.value === 'embed' || !desk();
       note.textContent = keep.value === 'embed' ? t('Resim .vcad dosyasının içinde saklanır; DXF ve DWG kaydında yer almaz.') : t('Resim çizime gömülmez; DXF ve DWG dosyasına yolu yazılır. Çizimi gönderirken resim dosyasını da gönderin.');
@@ -259,6 +262,11 @@ async function attach() {
   const path = storedPath(f, r.type);
   pending = { path, w: s.w, h: s.h };
   h.editor.run('imagerefplace');
+}
+/** Çizime bırakılan resim (src/main.js): IMAGEATTACH ile aynı pencere. Resim değilse ya da çok büyükse null (eski yol) */
+export function dropImage(file) {
+  if (!IMAGE_EXT.some((x) => String(file?.name).toLowerCase().endsWith('.' + x)) || !(file.size <= MAX_FILE)) return null;
+  return file.arrayBuffer().then((b) => attach({ path: desk() ? globalThis.desktop?.dropPath?.(file) || null : file.name, name: file.name, bytes: new Uint8Array(b) }));
 }
 /** Yeni resmi belgeye ekler. p: {path, w, h (piksel), x, y, width, rotation?} */
 export function insertImage(ed, p) {

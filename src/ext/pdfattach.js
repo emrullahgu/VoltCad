@@ -93,7 +93,7 @@ export async function attachPdf(f = null) {
   } finally { if (pdf) await closePdf(pdf); }
   if (!r || doc !== model()) return;
   const { pages } = await readPages(f.bytes, (n) => parsePageRange(r.pages, n));
-  if (!pages.length) return;
+  if (!pages.length) { msg(t('Bu aralıkta sayfa yok: {pages}', { pages: r.pages }), true); return; }
   pending = { path: storedPath(f, r.type), scale: unitsPerInch(units, r.N), rotation: (r.rotation * Math.PI) / 180, pages, mono: r.mono, bg: r.bg, fade: r.fade };
   h.editor.run('pdfplace');
 }
@@ -121,7 +121,7 @@ function attachDialog(h, el, f, pdf, units) {
         el('label', {}, t('Boyut (çizim birimi)')), size, el('label', {}, t('Dönme (°)')), rot, el('label', {}, t('Soldurma (0–80)')), fade,
         ...(desk() ? [el('label', {}, t('Yol türü')), pt] : [])),
       el('label', { class: 'chk' }, bg, t('Renkleri zemine uydur (koyu zeminde siyah çizgi beyaz görünür)')), el('label', { class: 'chk' }, mono, t('Tek renk (gri tonlu)')),
-      el('p', { class: 'muted' }, t('PDF çizime gömülmez; DXF dosyasına yolu yazılır. DWG (R2000) kaydında yalnız çerçevesi kalır. Ölçek bilinmiyorsa ekledikten sonra ALTLIKOLCEK ile iki noktadan ölçekleyin.')),
+      el('p', { class: 'muted' }, t('PDF çizime gömülmez; DXF dosyasına yolu yazılır. DWG (R2000) kaydında altlığı yalnız VoltCAD geri açar; başka programda çerçevesi görünür. Ölçek bilinmiyorsa ekledikten sonra ALTLIKOLCEK ile iki noktadan ölçekleyin.')),
       el('div', { class: 'actions' },
         el('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
         el('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => {
