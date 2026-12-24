@@ -53,8 +53,7 @@ function twoLine(a, b, c, d, loc) {
   const dir = (p, q) => { const f = Math.hypot(p.x - X.x, p.y - X.y) >= Math.hypot(q.x - X.x, q.y - X.y) ? p : q; return { x: f.x - X.x, y: f.y - X.y }; };
   const u = dir(a, b), w = dir(c, d), l = { x: loc.x - X.x, y: loc.y - X.y }, den = u.x * w.y - u.y * w.x;
   const s = Math.sign((l.x * w.y - l.y * w.x) / den) || 1, t = Math.sign((u.x * l.y - u.y * l.x) / den) || 1; // konum = s·u + t·w bölgesi
-  let p = { x: X.x + u.x * s, y: X.y + u.y * s, z: 0 }, q = { x: X.x + w.x * t, y: X.y + w.y * t, z: 0 };
-  if ((p.x - X.x) * (q.y - X.y) - (p.y - X.y) * (q.x - X.x) < 0) [p, q] = [q, p]; // CCW
+  const p = { x: X.x + u.x * s, y: X.y + u.y * s, z: 0 }, q = { x: X.x + w.x * t, y: X.y + w.y * t, z: 0 };
   return { centerPoint: X, firstPoint: p, arcPoint: q };
 }
 
@@ -119,10 +118,7 @@ export function nativizeDim(doc, e0) {
     const g = kind === 5 ? (p13 && p14 && p15 ? { centerPoint: p15, firstPoint: p13, arcPoint: p14 } : null) : (p13 && p14 && p15 && p16 ? twoLine(p13, p14, p15, def, p16) : null);
     if (!g) return null;
     Object.assign(e, g, { _kind: 'ang', textPoint: kind === 2 ? p16 : def });
-    if (kind === 5 && !src.__dassocNative) { // dış dosyada küçük açı CCW; VoltCAD'de yuva sırası korunur
-      const c = g.centerPoint, x = (g.firstPoint.x - c.x) * (g.arcPoint.y - c.y) - (g.firstPoint.y - c.y) * (g.arcPoint.x - c.x);
-      if (x < 0) { e.firstPoint = g.arcPoint; e.arcPoint = g.firstPoint; }
-    }
+    // uçların sırası korunur (yönden bağımsız: ölçülen bölgeyi konum belirler); DIMSE1 / DIMSD1 / DIMBLK1 ilk uca aittir
     if (moved) e._txtPt = txt;
   } else if (kind === 3 || kind === 4) {
     if (!p15) return null;
@@ -135,6 +131,7 @@ export function nativizeDim(doc, e0) {
   } else {
     if (!p13 || !p14) return null;
     Object.assign(e, { _kind: 'ord', _axis: type & 64 ? 'X' : 'Y', basePoint: def, firstPoint: p13, textPoint: p14 });
+    if (raw && +raw.v[51]) e._ordA = -raw.v[51] / R2D;
     if (moved) e._txtPt = txt;
   }
   e._native = true;

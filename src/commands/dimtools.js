@@ -209,7 +209,7 @@ export function dimOrdinateTool(ed) {
   const feature = () => { axis = null; tl.make = null; tl.rubber = null; const o = org(); prompt(ed, tl, t('Özellik noktasını belirtin (orijin {x}; {y})', { x: fmt(o[0]), y: fmt(o[1]) }), {
     title, keywords: [ORG],
     onKeyword: () => prompt(ed, tl, t('Yeni orijin noktasını belirtin'), { title, onPoint: (p) => { ed.app.ordOrigin = p; feature(); } }),
-    onPoint: (f) => { tl.rubber = f; P.place(tl, t('Kılavuz ucunu belirtin'), (c, o) => ordinateDim(f, c, org(), axis || ordinateAxis(f, c), o), { keywords: [XD, YD], onKeyword: (id, again) => { axis = id === 'x' ? 'X' : 'Y'; again(); }, done: () => feature() }); },
+    onPoint: (f) => { tl.rubber = f; P.place(tl, t('Kılavuz ucunu belirtin'), (c, o) => ordinateDim(f, c, org(), axis || ordinateAxis(f, c, ucsA(ed)), { ...o, ang: ucsA(ed) }), { keywords: [XD, YD], onKeyword: (id, again) => { axis = id === 'x' ? 'X' : 'Y'; again(); }, done: () => feature() }); },
   }); };
   tl = promptTool(ed, { base: () => tl.rubber || null, preview: (c, r, p) => preview(ed, tl)(c, r, p), start(x) { tl = x; feature(); } });
   return tl;

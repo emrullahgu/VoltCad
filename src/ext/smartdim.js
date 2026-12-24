@@ -265,9 +265,9 @@ export function smartDimTool(ed) {
           ed.setPrompt(t('DIM AÇI — Ölçü yayının konumu [Yazı(T)/Geri(U)]')); return;
         }
         case 'ordF': {
-          const f = p, og = ed.app.ordOrigin || [0, 0];
+          const f = p, og = ed.app.ordOrigin || (ed.ucs?.o ? [ed.ucs.o[0], ed.ucs.o[1]] : [0, 0]), ang = ed.ucs?.a || 0;
           tt.pts = [f]; tt.kind = 'ord'; tt.st = 'place';
-          tt.mk = (c, opt) => ordinateDim(f, c, og, ordinateAxis(f, c), opt);
+          tt.mk = (c, opt) => ordinateDim(f, c, og, ordinateAxis(f, c, ang), { ...opt, ang });
           ed.setPrompt(t('DIM KOORDİNAT — Kılavuz ucu (yatay → Y, düşey → X değeri) [Yazı(T)/Geri(U)]')); return;
         }
         default: break;
@@ -442,7 +442,7 @@ export function qdimTool(ed) {
     mode: smartDimSettings.qdimMode in QNAMES ? smartDimSettings.qdimMode : 'continuous', datum: null, st: 'loc', pts: [],
     skipSnapIds: new Set(ed.sel),
     build(c) {
-      return qdimBuild(sel, c, { mode: tt.mode, ua: ed.ucs?.a || 0, dli: dliFor(ed, tt.props || (tt.props = curProps(ed))), datum: tt.datum, origin: ed.app.ordOrigin || [0, 0], props: tt.props });
+      return qdimBuild(sel, c, { mode: tt.mode, ua: ed.ucs?.a || 0, dli: dliFor(ed, tt.props || (tt.props = curProps(ed))), datum: tt.datum, origin: ed.app.ordOrigin || (ed.ucs?.o ? [ed.ucs.o[0], ed.ucs.o[1]] : [0, 0]), props: tt.props });
     },
     onPoint(p) {
       if (tt.st === 'datum') { tt.datum = p; tt.st = 'loc'; ed.setPrompt(prompt()); msg(ed, t('Referans noktası: {v}, {v1}', { v: fmt(p[0]), v1: fmt(p[1]) })); return; }
