@@ -461,7 +461,7 @@ test('yazı stili: düzenlenen kayıt yerinde yenilenir, kullanılmayan yeni sti
   assert.ok(!openDxf(o3).textStyles.has('YENISTIL'));
 });
 
-test('çizgi tipi: düzenlenen tanım yazılır; kullanılmayanın değişikliği raporlanır', () => {
+test('çizgi tipi: düzenlenen tanım yazılır; kullanılmayan yeni tanım da yazılır', () => {
   const src = fixture((d) => { d.ltypes.set('DASHED', { ...DASH }); d.addEntities('x', [line('0', 0, { lineType: 'DASHED' })]); });
   const doc = openDxf(src);
   doc.ltypes.set('DASHED', { ...doc.ltypes.get('DASHED'), pattern: [2, -1], total: 3 });
@@ -471,9 +471,9 @@ test('çizgi tipi: düzenlenen tanım yazılır; kullanılmayanın değişikliğ
   assert.deepEqual(openDxf(out).ltypes.get('DASHED').pattern.map(Number), [2, -1]);
   const d3 = openDxf(src);
   d3.ltypes.set('OZELTIP', { name: 'OZELTIP', pattern: [1, -1], total: 2 });
-  writeDxf2004(d3);
-  assert.equal(PW.lastPatchReport.tabNotWritten, 1);
-  assert.match(patchMessage(), /1 tanımın/);
+  const o3 = writeDxf2004(d3); clean(o3);
+  assert.equal(PW.lastPatchReport.tabNotWritten, 0);
+  assert.deepEqual(openDxf(o3).ltypes.get('OZELTIP').pattern.map(Number), [1, -1]);
 });
 
 test('katman durumları: ekleme, ikinci durum, düzenleme, katman silme ve son durumu silme kalıcı', () => {

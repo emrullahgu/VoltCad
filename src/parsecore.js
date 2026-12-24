@@ -32,6 +32,7 @@ import { applyDxfPlotFlags } from './plot/dxfplot.js'; // Ü4.1 u4-plot
 import { x2FromLibredwg } from './dxf/x2scan.js'; // u2-10a
 import { sortBlocks, fixViewportIds } from './dxf/x2model.js'; // u2-10a
 import { convertHardened } from './dwg/hardened.js'; // Ü7
+import { completeDxf } from './dxf/completedxf.js'; // dosya uyumu
 import { applyExtra, dwgExtra } from './dxf/entextra.js'; // dosya uyumu: dönüştürücünün vermediği varlık alanları
 
 /**
@@ -102,9 +103,14 @@ export function parseDrawing(lib, consts, name, buffer) {
   if (isDxf) buffer = fixLoneCr(buffer); // tek CR (eski Mac) satır sonları → LF; \r\n ve \n aynen
   const userInts = isDxf ? dxfUserInts(buffer) : null; // d2x/actrec: $USERI1…5 (LibreDWG DXF okuyucusu aktarmıyor)
   let text = null;
-  if (isDxf) { try { text = readDxfText(buffer); } catch { text = null; } }
+  const tinfo = {};
+  if (isDxf) { try { text = readDxfText(buffer, tinfo); } catch { text = null; } }
   let pass = null;
   if (text) { try { pass = scanDxfPass(text); } catch { pass = null; } } // d2/dxfpass: bilinmeyen veri (XDATA, uzantı sözlüğü, ham varlık)
+  if (pass?.need) { // tabloda tanımı olmayan katman… LibreDWG'ye verilen kopyada tamamlanır
+    try { buffer = completeDxf(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer), pass.need, tinfo.label, tinfo.ver); } catch { /* özgün baytlarla okunur */ }
+    delete pass.need;
+  }
   const srcDxf = text ? sourceDxf(text) : null; // u2-3-dxf-yama: kaynak belge (kayıtta değişmeyen her şey aynen yazılır)
   const dwgSource = isDxf ? null : dwgSourceOf(buffer); // Ü2.6: yerinde kayıt için özgün bayt kopyası (okumadan önce)
   const dwgVer = isDxf ? '' : dwgVersionOf(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer)) || '';

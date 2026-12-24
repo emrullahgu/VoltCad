@@ -31,6 +31,7 @@ import { decodeMetafile } from './proxy/metafile.js';
 import { proxyEntities } from './proxy/display.js';
 import { customInfo } from './proxy/custom.js';
 import { scanExtra } from './dxf/entextra.js';
+import { NeedCollector } from './dxf/completedxf.js';
 
 export const PASS_VERSION = 1;
 export const passOptions = { enabled: true };
@@ -81,7 +82,7 @@ function latin1(u8) { // 2K dilim: apply argümanları yığına konur; küçük
 }
 
 /** DXF baytları → metin ($ACADVER ≥ AC1021: UTF-8, öncesi $DWGCODEPAGE). İkili DXF / boş → null */
-export function readDxfText(buf) {
+export function readDxfText(buf, info = null) {
   const u8 = buf instanceof Uint8Array ? buf : ArrayBuffer.isView(buf) ? new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength) : new Uint8Array(buf);
   if (u8.length < 8) return null;
   const head = latin1(u8.subarray(0, Math.min(u8.length, 65536)));
@@ -90,6 +91,7 @@ export function readDxfText(buf) {
   const cp = /\$DWGCODEPAGE\s*\r?\n\s*3\s*\r?\n\s*(\S+)/.exec(head)?.[1] || '';
   let dec;
   try { dec = new TextDecoder(ver >= 'AC1021' ? 'utf-8' : codepageLabel(cp)); } catch { dec = new TextDecoder('windows-1252'); }
+  if (info) { info.ver = ver; info.label = dec.encoding; }
   return dec.decode(u8);
 }
 
@@ -194,6 +196,7 @@ export function scanDxfPass(text) {
   const acds = new Map(); // d3c/acis3d: ACDSDATA tutamaç → SAB onaltılık
   let section = null, rec = null, blk = null, parent = null, any = false, nodH = null;
   const syms = {}, dstyles = {}; // Ü2.10b: tablo kaydı tutamaçları, DIMSTYLE değişkenleri
+  const need = new NeedCollector(); // tanımı olmayan katman / çizgi tipi / yazı stili
   const x2 = new X2Collector(splitRecord, xdataGroups, objectSubtree), x2ins = [];
 
   const closeParent = () => { parent = null; };
@@ -216,6 +219,7 @@ export function scanDxfPass(text) {
   };
   const entity = (r) => {
     const t = up(r[0][1]);
+    need.entity(r);
     if (parent && SUB_TYPES.has(t)) { if (parent.sub) parent.sub.push(r); else if (t === 'ATTRIB') attrib(r); else if (parent.x) vertex(r, t); if (t === 'SEQEND') closeParent(); return; }
     closeParent();
     const s = splitRecord(r), ex = s.handle ? scanExtra(t, r) : null; // dosya uyumu: dönüştürücünün vermediği alanlar
@@ -245,7 +249,7 @@ export function scanDxfPass(text) {
     const r = rec; rec = null;
     const t = up(r[0][1]);
     if (t === 'SECTION' && r[1]?.[0] === 2) {
-      section = up(r[1][1]);
+      section = up(r[1][1]); need.section(section);
       if (section === 'HEADER') for (let i = 1; i + 1 < r.length; i++) if (r[i][0] === 9 && r[i][1].trim() === '$ACADVER') out.acadver = String(r[i + 1][1]).trim(); else if (r[i][0] === 9 && r[i][1].trim() === '$DWGCODEPAGE') cpName = String(r[i + 1][1]).trim();
       return;
     }
@@ -255,6 +259,7 @@ export function scanDxfPass(text) {
     switch (section) {
       case 'CLASSES': if (t === 'CLASS') { const nm = up(val(r, 1)); classIds.push(r); if (nm) out.classes[nm] = r; } break;
       case 'TABLES':
+        need.table(t, r);
         if (SYM_TABLES.has(t)) { const h = normH(val(r, t === 'DIMSTYLE' ? 105 : 5)), nm = decodeDxfU(String(val(r, 2) ?? '').trim()); if (h && nm) syms[h] = [t, nm]; if (nm && t === 'DIMSTYLE') dstyles[up(nm)] = dimStyleBody(r); }
         if (t === 'APPID') { const nm = String(val(r, 2) ?? '').trim(); if (nm) out.apps[up(nm)] = { name: nm, flags: parseInt(val(r, 70), 10) || 0 }; }
         else if (t === 'BLOCK_RECORD' && /^\*model_space$/i.test(String(val(r, 2) ?? '').trim())) out.ms = normH(val(r, 5));
@@ -263,7 +268,7 @@ export function scanDxfPass(text) {
         else if (t === 'STYLE') { const nm = String(val(r, 2) ?? '').trim(), f = styleFamilyX(r); if (nm && f) (out.styleFonts ||= {})[up(nm)] = f; } // u2-9-shx-font
         break;
       case 'BLOCKS':
-        if (t === 'BLOCK') { closeParent(); blk = String(val(r, 2) ?? '').trim(); }
+        if (t === 'BLOCK') { need.entity(r); closeParent(); blk = String(val(r, 2) ?? '').trim(); }
         else if (t === 'ENDBLK') { closeParent(); blk = null; }
         else entity(r);
         break;
@@ -334,6 +339,7 @@ export function scanDxfPass(text) {
   out.nat = natFromScan(allObjs, syms, dstyles, nodH);
   out.x2 = x2.finish(allObjs, out.classes); // u2-10a
   for (const [n, x] of x2ins) if (n.startsWith('*')) x2.insert(n, repBlockHandle(allObjs, x));
+  out.need = need.finish();
   if (!any) return { ...out, ents: {}, objs: {} };
   attachProxyMeta(out, classIds, layNames, ltypeOrder(ltNames), cpName); // Ü2.7
   return out;
