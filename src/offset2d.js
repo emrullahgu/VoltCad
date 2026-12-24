@@ -24,6 +24,7 @@
 import { tameAngle } from './angle.js'; // Ü7
 import { normalizeOcs } from './document.js';
 import { curveOf, nearestParam, offsetCurve } from './curves.js';
+import { isInf, infEntity, infBase } from './infline.js';
 
 const TAU = Math.PI * 2;
 const norm = (a) => ((a % TAU) + TAU) % TAU;
@@ -996,7 +997,7 @@ export function plineSide(pl0, x, y) {
 
 const POLY = new Set(['LWPOLYLINE', 'POLYLINE2D']);
 /** OFFSET'in desteklediği varlık türleri */
-export const OFFSET_TYPES = ['LINE', 'CIRCLE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE', 'SPLINE'];
+export const OFFSET_TYPES = ['LINE', 'CIRCLE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE', 'SPLINE', 'XLINE', 'RAY'];
 
 /** Varlığı (WCS'de) polyline gösterimine çevirir: LWPOLYLINE/POLYLINE2D, LINE, ARC, CIRCLE */
 export function plineFromEntity(e0) {
@@ -1035,6 +1036,13 @@ export function offsetEntities(e0, d, sx, sy, opts = {}) {
   if (e0.type === 'ELLIPSE' || e0.type === 'SPLINE') { const C = curveOf(e0); const r = C ? offsetCurve(structuredClone(e0), C, d, sx, sy) : null; return r ? [r] : []; }
   const e = structuredClone(e0);
   delete e.handle;
+  if (isInf(e)) {
+    const g = infEntity(e), b = infBase(e);
+    if (!g) return [];
+    const s = (sy - g.y) * g.dx - (sx - g.x) * g.dy < 0 ? -d : d;
+    b.x -= g.dy * s; b.y += g.dx * s;
+    return [e];
+  }
   normalizeOcs(e);
   if (e.type === 'LINE') {
     const dx = e.endPoint.x - e.startPoint.x, dy = e.endPoint.y - e.startPoint.y, L = hyp(dx, dy);
@@ -1065,6 +1073,7 @@ export function offsetEntities(e0, d, sx, sy, opts = {}) {
 export function entityDistance(e0, x, y) {
   if (!e0) return NaN;
   if (e0.type === 'ELLIPSE' || e0.type === 'SPLINE') { const C = curveOf(e0); return C ? nearestParam(C, x, y).d : NaN; }
+  if (isInf(e0)) { const g = infEntity(e0); return g ? Math.abs((x - g.x) * g.dy - (y - g.y) * g.dx) : NaN; }
   const e = structuredClone(e0);
   normalizeOcs(e);
   if (e.type === 'LINE') {

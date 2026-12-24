@@ -262,7 +262,7 @@ export function trimExtendTool(ed, kind) {
   function trimPick(p) {
     const doc = ed.doc;
     const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => TRIM_TYPES.includes(it.e.type));
-    if (id == null) { msg(t('Kırpılabilir nesne yok (LINE, ARC, CIRCLE, POLYLINE, ELLIPSE, SPLINE)')); return; }
+    if (id == null) { msg(t('Kırpılabilir nesne yok (LINE, XLINE, RAY, ARC, CIRCLE, POLYLINE, ELLIPSE, SPLINE)')); return; }
     const it = doc.items.get(id);
     const edges = collectEdges(doc, { ...edgeOpts(), exclude: id, bbox: it.bbox });
     const res = trimAt(it.e, p[0], p[1], edges, { deleteIsolated: !tt.edges });
@@ -274,7 +274,7 @@ export function trimExtendTool(ed, kind) {
   function extendPick(p) {
     const doc = ed.doc;
     const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => EXTEND_TYPES.includes(it.e.type));
-    if (id == null) { msg(t('Uzatılabilir nesne yok (LINE, ARC, açık POLYLINE, elips yayı)')); return; }
+    if (id == null) { msg(t('Uzatılabilir nesne yok (LINE, RAY, ARC, açık POLYLINE, elips yayı)')); return; }
     const it = doc.items.get(id);
     if (/POLYLINE/.test(it.e.type) && (it.e.flag & 1)) { msg(t('Kapalı polyline uzatılamaz')); return; }
     const res = extendAt(it.e, p[0], p[1], collectEdges(doc, { ...edgeOpts(), exclude: id }));

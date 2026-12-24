@@ -164,7 +164,7 @@ export function stretchTool(ed) {
 /** at: BREAKATPOINT — nesne, sonra tek kopma noktası (parça silinmez) */
 export function breakTool(ed, at = false) {
   const title = at ? t('NOKTADAN KOPAR') : t('KOPAR');
-  const TYPES = ['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE', 'SPLINE'];
+  const TYPES = ['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE', 'SPLINE', 'XLINE', 'RAY'];
   let tl;
   const second = (withFirst) => prompt(ed, tl, t('İkinci kopma noktasını belirtin'), {
     title, keywords: withFirst ? [KW.firstPoint] : [],

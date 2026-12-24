@@ -2,6 +2,7 @@
 // PEDIT Fit/Spline/Decurve, paralel çizgi yuvarlatma, tek nokta kopma, eşdoğrusal/eşmerkezli birleştirme, LENGTHEN açı.
 import { piecesOf, nearestOnPiece, subEntity, filletCurves, joinEntities, joinProps, elevationOf, uprightClone } from './modify.js';
 import { curveOf, nearestParam, nurbsOf } from './curves.js';
+import { isInf, infPiece, infParam } from './infline.js';
 
 const TAU = Math.PI * 2;
 const clone = (o) => structuredClone(o);
@@ -254,6 +255,10 @@ export function polyToSpline(e, type = 6) {
 // ---------------------------------------------------------------- BREAK / JOIN / LENGTHEN
 /** Tek noktadan kopar: iki parça (kapalı polyline o noktadan açılır; tam daire ve elips koparılamaz → null) */
 export function breakAt(e0, p) {
+  if (isInf(e0)) { // XLINE → iki RAY, RAY → LINE + RAY
+    const t = infParam(e0, p[0], p[1]), r = [infPiece(e0, e0.type === 'RAY' ? 0 : -Infinity, t), infPiece(e0, t, Infinity)];
+    return r[0] && r[1] ? r : null;
+  }
   const P = piecesOf(e0);
   if (P) {
     if (P.circle) return null;
