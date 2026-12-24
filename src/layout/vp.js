@@ -132,6 +132,40 @@ export function transformVp(e, m) {
   if (k > 0) e.viewHeight = h / k;
 }
 
+/** ESNET: pencerede kalan köşelerin kenarları taşınır (dört köşe: pencere bütünüyle, içeriğiyle taşınır) */
+export function stretchVp(e, inside, dx, dy) {
+  let [x0, y0, x1, y1] = vpBox(e);
+  const a = inside({ x: x0, y: y0 }), b = inside({ x: x1, y: y0 }), c = inside({ x: x1, y: y1 }), d = inside({ x: x0, y: y1 }), n = a + b + c + d;
+  if (!n) return false;
+  if (n === 4) { e.viewportCenter = { ...e.viewportCenter, x: e.viewportCenter.x + dx, y: e.viewportCenter.y + dy }; return true; }
+  const one = n === 1, L = one ? a || d : a && d, R = one ? b || c : b && c, B = one ? a || b : a && b, T = one ? c || d : c && d;
+  if (L) x0 += dx; if (R) x1 += dx; if (B) y0 += dy; if (T) y1 += dy;
+  return setVpBox(e, [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)]);
+}
+
+/** Model sınırlarını pencereye sığdıran standart ölçek (N) ve merkez uygulanır; dönen: N */
+export function fitVp(vp, ext, unitMm, scales = []) {
+  const [x0, y0, x1, y1] = ext, a = vpTwist(vp), c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)), w = x1 - x0, h = y1 - y0;
+  const n = Math.max(((c * w + s * h) * unitMm) / vp.width, ((s * w + c * h) * unitMm) / vp.height, 1e-9);
+  const N = [...scales].filter((v) => v > 0).sort((p, q) => p - q).find((v) => v >= n * (1 - 1e-9)) || (n > 1 ? Math.ceil(n) : n);
+  setVpScaleN(vp, N, unitMm);
+  setVpModelCenter(vp, (x0 + x1) / 2, (y0 + y1) / 2);
+  return N;
+}
+
+/** Alanı n pencereye böler. düzen: 'v' yan yana, 'h' alt alta, 'l' / 'r' / 't' / 'b' büyük pencerenin yeri (3'lü), '4' 2×2 → [[x0, y0, x1, y1], …] */
+export function splitBox([x0, y0, x1, y1], n, mode, gap = 0) {
+  const w = x1 - x0, h = y1 - y0, g = Math.min(Math.max(0, gap), w / 4, h / 4), xs = (k) => Array.from({ length: k }, (_, i) => { const u = (w - g * (k - 1)) / k; return [x0 + i * (u + g), x0 + i * (u + g) + u]; });
+  const ys = (k) => Array.from({ length: k }, (_, i) => { const u = (h - g * (k - 1)) / k; return [y1 - i * (u + g) - u, y1 - i * (u + g)]; });
+  if (n === 4) return ys(2).flatMap(([a, b]) => xs(2).map(([p, q]) => [p, a, q, b]));
+  if (n === 2 || mode === 'v' || mode === 'h') return n < 2 ? [[x0, y0, x1, y1]] : mode === 'h' ? ys(n).map(([a, b]) => [x0, a, x1, b]) : xs(n).map(([a, b]) => [a, y0, b, y1]);
+  const X = xs(2), Y = ys(2);
+  if (mode === 'l') return [[X[0][0], y0, X[0][1], y1], ...Y.map(([a, b]) => [X[1][0], a, X[1][1], b])];
+  if (mode === 't') return [[x0, Y[0][0], x1, Y[0][1]], ...X.map(([a, b]) => [a, Y[1][0], b, Y[1][1]])];
+  if (mode === 'b') return [[x0, Y[1][0], x1, Y[1][1]], ...X.map(([a, b]) => [a, Y[0][0], b, Y[0][1]])];
+  return [[X[1][0], y0, X[1][1], y1], ...Y.map(([a, b]) => [X[0][0], a, X[0][1], b])];
+}
+
 // ---------------------------------------------------------------- dikdörtgen olmayan sınır
 const CLIP_TYPES = new Set(['LWPOLYLINE', 'POLYLINE2D', 'CIRCLE', 'ELLIPSE', 'SPLINE', 'REGION']);
 /** Nesne pencere sınırı olabilir mi (kapalı eğri) */

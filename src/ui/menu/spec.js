@@ -34,7 +34,7 @@ export const MENUS = Object.freeze([
     L(N_('Yakınlaştır'), [['ZOOM', N_('Yakınlaştır (seçenekli)')], ['ZE', N_('Tümünü göster')], ['ZOOMIN', N_('Yakınlaş')], ['ZOOMOUT', N_('Uzaklaş')]]), ['PAN', N_('Kaydır')], '-',
     ['CLEANSCREENON', N_('Temiz ekran')], ['MENUCUBUGU', N_('Menü çubuğu')],
     L(N_('Şerit'), [['RIBBON', N_('Şeridi göster')], ['RIBBONCLOSE', N_('Şeridi kapat')], ['RIBBONMINIMIZE', N_('Şeridi küçült / büyüt')]]), ['TOOLBAR', N_('Sol araç çubuğu')], '-',
-    L(N_('Pafta ve görünüm pencereleri'), [['LAYOUTNEW', N_('Yeni pafta')], ['MVIEW', N_('Görünüm penceresi')], ['VPSCALE', N_('Görünüm penceresi ölçeği')], ['VPLAYER', N_('Pencere katmanları — VPLAYER')], 'PAGESETUP', ['ANTET', N_('Çerçeve ve antet')]]), 'CANNOSCALE', 'SCALELISTEDIT', '-',
+    L(N_('Pafta ve görünüm pencereleri'), [['LAYOUTNEW', N_('Yeni pafta')], ['LAYOUT', N_('Pafta yönetimi (kopyala, adlandır, sırala, sil, şablon)')], '-', ['MVIEW', N_('Görünüm penceresi')], ['VPSCALE', N_('Görünüm penceresi ölçeği')], ['VPORTS', N_('Pencere düzeni (1–4)')], ['VPCLIP', N_('Pencereyi kırp')], ['VPROTATE', N_('Pencere görünümünü döndür')], ['MVSETUP', N_('Pencereleri hizala ve ölçekle')], '-', ['MSPACE', N_('Pencere içinde modeli düzenle')], ['PSPACE', N_('Kâğıt alanına dön')], ['VPMAX', N_('Pencereyi modelde büyüt')], ['VPMIN', N_('Büyütülmüş pencereden dön')], ['CHSPACE', N_('Nesneyi kâğıt / model alanına taşı')], '-', ['VPLAYER', N_('Pencere katmanları — VPLAYER')], 'PAGESETUP', ['ANTET', N_('Çerçeve ve antet')]]), 'CANNOSCALE', 'SCALELISTEDIT', '-',
     L(N_('3B görünüm'), [['3DORBIT', N_('3B görünüm')], 'NAVVCUBE', 'VSCURRENT', 'KESITDUZLEM', 'KESIT2B', 'FLATSHOT', '-', 'RSAHNE', 'RKAMERA', 'MALZEME', 'FOTOKATI']),
     ['UCS', N_('Kullanıcı koordinat sistemi (UCS)')], '-', ['INCELE', N_('Salt okunur inceleme modu')],
   ] },
@@ -200,7 +200,7 @@ export const CONTEXT = Object.freeze([
   { id: 'ctx-image', label: N_('Resim'), types: ['IMAGE'], fields: [['adjust', N_('Ayarla'), ['iopacity', 'iframe', 'layer']]], panels: [P('edit', N_('Düzenle'), ['IMAGECLIP', 'IMAGEADJUST', 'DRAWORDER', 'XREF', 'MATCHPROP'])] },
   { id: 'ctx-pline', label: N_('Polyline'), types: ['LWPOLYLINE', 'POLYLINE'], fields: [['props', N_('Özellikler'), ['width', 'closed', 'ltgen']]], panels: [P('edit', N_('Düzenle'), ['!PEDIT', 'JOIN', 'REVERSE', 'OFFSET', 'FILLET', 'EXPLODE'])] },
   { id: 'ctx-bedit', label: N_('Blok düzenleyici'), when: 'bedit', panels: [P('close', N_('Bitir'), ['!BSAVE', '!BCLOSE']), P('attr', N_('Öznitelik'), ['ATTDEF', 'BATTMAN']), P('param', N_('Parametrik'), ['AUTOCONSTRAIN', 'GCO', 'DCLEN', 'PARAMETERS', 'DYNBLOCK'])] },
-  { id: 'ctx-layout', label: N_('Görünüm penceresi'), when: 'layout', panels: [P('vp', N_('Görünüm penceresi'), ['!MVIEW', '!VPSCALE']), P('page', N_('Sayfa'), ['PAGESETUP', 'ANTET', 'PREVIEW', 'PLOT', 'PUBLISH', 'LAYOUTNEW'])] },
+  { id: 'ctx-layout', label: N_('Görünüm penceresi'), when: 'layout', panels: [P('vp', N_('Görünüm penceresi'), ['!MVIEW', '!VPSCALE', 'VPCLIP', 'VPROTATE', 'MVSETUP', 'VPMAX']), P('space', N_('Alan'), ['!MSPACE', 'PSPACE', 'CHSPACE', 'VPLAYER']), P('page', N_('Sayfa'), ['PAGESETUP', 'ANTET', 'PREVIEW', 'PLOT', 'PUBLISH', 'LAYOUTNEW'])] },
 ]);
 
 /** Şerit düğmelerinin kısa adları (menü etiketi uzun olanlar). Uzun etiket ipucunda gösterilir. */

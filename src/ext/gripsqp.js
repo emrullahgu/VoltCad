@@ -1,6 +1,7 @@
 // Çok işlevli tutamaç menüsü (üzerinde bekleyince) ve Ctrl tuşu, Hızlı Özellikler (QPROPS) ve GROUP / UNGROUP.
 // Saf mantık: src/grips.js, src/griptool.js (tutamaçlar, Ü3.3), src/qprops.js, src/groups.js. Bu dosya kayıt yapar; DOM'a yalnız çalışma anında
 // (getHost() hazır olunca) dokunur.
+import { expandClip } from '../layout/vpitems.js';
 import { registry, registerCommand, registerAction, registerMenuItem, registerDxfFinalizer, registerLoadHook, registerSysvar, getHost, onActiveDoc } from '../ext-api.js';
 import { startGrip, optionsOf, ctrlTap } from '../griptool.js';
 import { gripTitle } from '../grips.js';
@@ -72,7 +73,7 @@ function init() {
   loadPrefs();
   injectStyle();
   const ed = H.editor;
-  ed.pickExpand = (ids) => (state.pick ? expandPicks(ed.doc, ids) : null);
+  ed.pickExpand = (ids) => { const a = state.pick ? expandPicks(ed.doc, ids) : null; return expandClip(ed.doc, a || ids) || a; }; // r6-pafta: kırpılmış pencere + sınırı
   gripMenuInit(H);
   qpInit(H);
   // üst çubuk açma/kapama düğmeleri (main.js toggles nesnesine dokunmadan; data-toggle değil data-xtoggle)

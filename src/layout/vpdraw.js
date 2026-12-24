@@ -74,6 +74,7 @@ export function msPaperView(r) {
   }
   const n = msModelView(P, vp), eps = 1e-9;
   if (Math.abs(n.s / v.s - 1) < eps && Math.abs(n.cx - v.cx) * v.s < 1e-6 && Math.abs(n.cy - v.cy) * v.s < 1e-6) return P; // değişmedi: yuvarlama birikmesin
+  r.layout.active.onTouch?.();
   vp.viewHeight = (vp.height * P.s) / v.s;
   setVpModelCenter(vp, v.cx + ((c.x - P.cx) * P.s) / v.s, v.cy + ((c.y - P.cy) * P.s) / v.s);
   return P;

@@ -146,8 +146,8 @@ function polysOf(it, doc) {
   return out;
 }
 function drawFieldMarks(ctx, r) {
-  const doc = r.layout?.paperDoc || r.doc;
-  if (r.layout?.paperDoc && !watched.has(doc)) { watch(doc); schedule('open', 0); } // pafta ilk kez açıldı: alanları değerlendir
+  const doc = (!r.layout?.active && r.layout?.paperDoc) || r.doc; // r6-pafta: MSPACE'te görünüm modeldir
+  if (doc.isPaper && !watched.has(doc)) { watch(doc); schedule('open', 0); } // pafta ilk kez açıldı: alanları değerlendir
   if (!fieldPrefs.display) return;
   const ids = fieldItems.get(doc);
   if (!ids?.size) return;

@@ -30,6 +30,7 @@ const ownVars = (table) => Object.values(table?.entries || {}).filter((e) => e.s
 /** Etkin sekmenin durumu. H: getHost() */
 export function captureState(H, sysvars) {
   const { app, editor: ed, renderer: r } = H;
+  app.leaveMspace?.(); // r6-pafta: sekme kâğıt alanında saklanır
   return {
     app: pick(app, APP_FIELDS), editor: pick(ed, EDITOR_FIELDS), ucs: ed.ucs || null,
     view: { ...r.view }, selection: new Set(r.selection), layout: r.layout || null,

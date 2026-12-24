@@ -1,4 +1,5 @@
 // Etkileşim: gezinme, seçim, yakalama (OSNAP), çizim ve düzenleme komutları
+import { inVp, stretchVp } from './layout/vp.js'; // r6-pafta
 import { translate, rotate, mul, apply, bulgePts, cleanMText, tess, scale as scaleM } from './geometry.js';
 import { registry as EXT, pointerFiltered, holdTabs } from './ext-api.js';
 import { CAD_SANS } from './fontstack.js';
@@ -256,6 +257,7 @@ export class Editor {
       return;
     }
     if (SEL.pointerDown(this, [sx, sy], e)) { this.r.request(); return; } // Ü3.1: tık-tık pencerenin ikinci köşesi
+    if (!this.tool && this.app.mspaceDown?.(sx, sy)) return; // r6-pafta: MSPACE — başka pencereye tıklama onu etkinleştirir
     // seçim modu: tutamaç?
     const g = this.gripAt(sx, sy, e.pointerType === 'touch');
     if (g) { this.drag = { kind: 'grip', grip: g, start: [sx, sy], shift: !!e.shiftKey }; return; }
@@ -346,18 +348,21 @@ export class Editor {
     if (this.tool) return;
     const [sx, sy] = this.local(e);
     const [wx, wy] = this.r.toWorld(sx, sy);
+    if (this.app.mspaceDblClick?.(sx, sy)) return; // r6-pafta: etkin pencerenin dışı → kâğıt alanı
     const id = this.hitTest(wx, wy, this.tol(8));
     if (id == null) {
-      if (this.app.inLayout) { const vp = this.viewportAt(wx, wy); if (vp) this.app.viewportDialog?.(vp); }
+      if (this.app.inLayout) { const vp = this.viewportAt(wx, wy); if (vp && !this.app.enterMspace?.(vp)) this.app.viewportDialog?.(vp); }
       return;
     }
+    const hit = this.doc.items.get(id)?.e;
+    if (hit?.type === 'VIEWPORT') { this.app.viewportDialog?.(hit); return; }
     if (SYSVARS.get('DBLCLKEDIT') === 0 || this.app.dblClickAction?.(id)) return; // Ü5.5: CUI çift tık eylemi
     this.app.editEntity?.(id);
   }
 
   viewportAt(x, y) {
     const vps = this.r.layout?.viewports || [];
-    for (let i = vps.length - 1; i >= 0; i--) { const v = vps[i], c = v.viewportCenter; if (Math.abs(x - c.x) <= v.width / 2 && Math.abs(y - c.y) <= v.height / 2) return v; }
+    for (let i = vps.length - 1; i >= 0; i--) if (inVp(this.r.layout.paperDoc, vps[i], x, y)) return vps[i];
     return null;
   }
 
@@ -792,7 +797,8 @@ export class Editor {
       app.message(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true);
       return;
     }
-    if (!app.inLayout && ['mview', 'vpscale'].includes(name)) { app.message(t('Görünüm penceresi komutları pafta sekmesinde çalışır'), true); return; }
+    if (['mview', 'vpscale', 'vplayer', 'vpclip', 'vprotate', 'vports', 'mvsetup', 'plot', 'preview', 'pagesetup', 'titleblock', 'layoutnew'].includes(name)) app.leaveMspace?.(); // r6-pafta: kâğıt alanında çalışırlar
+    if (!app.inLayout && ['mview', 'vpscale', 'vpclip', 'vprotate', 'mvsetup'].includes(name)) { app.message(t('Görünüm penceresi komutları pafta sekmesinde çalışır'), true); return; }
     const needsSel = ['move', 'copy', 'rotate', 'erase', 'scale', 'mirror', 'explode', 'array', 'block', 'join', 'arraypolar', 'align', 'reverse', 'list', 'stretch'];
     const wantsSel = needsSel.includes(name) || EXT.needsSel.has(name);
     SEL.preparePickset(this, name, wantsSel, this._selDone); // Ü3.1: PICKFIRST
@@ -970,7 +976,7 @@ export class Editor {
 
   /** ZOOM Önceki için görünüm geçmişi (en çok 10) — Model ve her pafta ayrı listede (AutoCAD) */
   get viewStack() {
-    const k = this.app.inLayout ? 'L' + (this.app.layoutIndex ?? 0) : 'M';
+    const k = this.app.inLayout ? 'L' + (this.app.layoutIndex ?? 0) : this.r.layout?.active ? 'V' : 'M';
     return ((this.viewStacks ||= {})[k] ||= []);
   }
   pushView() {
@@ -1836,22 +1842,7 @@ const TOOLS = {
     return t;
   },
 
-  mview: (ed) => {
-    const t = {
-      prompt: i18n.t('GÖRÜNÜM PENCERESİ — İlk köşe'), pts: [],
-      base: () => t.pts[0],
-      onPoint(p) {
-        if (!t.pts.length) { t.pts.push(p); ed.setPrompt(i18n.t('GÖRÜNÜM PENCERESİ — Karşı köşe')); return; }
-        const a = t.pts[0];
-        const vp = { type: 'VIEWPORT', viewportCenter: { x: (a[0] + p[0]) / 2, y: (a[1] + p[1]) / 2, z: 0 }, width: Math.abs(p[0] - a[0]), height: Math.abs(p[1] - a[1]), status: 2, viewportId: 0 };
-        if (!(vp.width > 0 && vp.height > 0)) { ed.finishTool(); return; }
-        ed.finishTool();
-        ed.app.addViewport?.(vp);
-      },
-      preview(ctx, r, c) { if (t.pts.length) { const a = t.pts[0]; ctx.setLineDash([6, 4]); linePath(ctx, r, [a, [c[0], a[1]], c, [a[0], c[1]], a]); ctx.setLineDash([]); } },
-    };
-    return t;
-  },
+  // mview (GÖRÜNÜM PENCERESİ): src/ext/paper.js
   vpscale: (ed) => ({
     prompt: t('PENCERE ÖLÇEĞİ — Görünüm penceresinin içine tıklayın'),
     onPoint(p) { const vp = ed.viewportAt(p[0], p[1]); if (!vp) { ed.app.message(t('Pencere bulunamadı')); return; } ed.finishTool(); ed.app.viewportDialog?.(vp); },
@@ -1915,6 +1906,7 @@ function stretchEntity(e, win, dx, dy) {
   const inw = (p) => p && areas.some((w) => p.x >= w[0] && p.x <= w[2] && p.y >= w[1] && p.y <= w[3] && (!w.poly || inPoly(p.x, p.y, w.poly)));
   const mv = (p) => { p.x += dx; p.y += dy; };
   switch (e.type) {
+    case 'VIEWPORT': stretchVp(e, (p) => !!inw(p), dx, dy); return; // r6-pafta
     case 'LINE': if (inw(e.startPoint)) mv(e.startPoint); if (inw(e.endPoint)) mv(e.endPoint); return;
     case 'LWPOLYLINE': case 'POLYLINE2D': case 'POLYLINE3D': {
       const flip = e.extrusionDirection?.z < -0.5 ? -1 : 1;

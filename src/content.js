@@ -5,6 +5,7 @@ import { buildClip, planPaste } from './clipboard/clip.js';
 import { userBlocks, blockDeps } from './block/core.js';
 import { dsState } from './dimstyle.js';
 import { isXrefBlock } from './xref.js';
+import { ensureUid } from './uid.js';
 import { t, N_ } from './i18n.js';
 
 /** İçerik türleri (DesignCenter ağacındaki sıra) */
@@ -105,7 +106,7 @@ export function importDefs(dst, src, kind, names) {
   }
   return { added, kept };
 }
-function copyLayout(dst, src, L, name) {
+export function copyLayout(dst, src, L, name) {
   const ents = L._doc ? L._doc.order.map((id) => L._doc.items.get(id)?.e).filter(Boolean) : L.entities || [];
   const clip = ents.length ? clipOf(src, ents) : null;
   let list = [];
@@ -116,7 +117,14 @@ function copyLayout(dst, src, L, name) {
     list = plan.ents;
   }
   const extra = structuredClone(Object.fromEntries(Object.entries(L).filter(([k]) => !['name', 'tab', 'entities', 'viewports', '_doc', 'uid', 'handle', 'br', '_vcReport'].includes(k))));
-  const vps = structuredClone(L.viewports || []).map((v) => { for (const k of ['uid', 'handle', 'ownerBlockRecordSoftId', 'frozenLayers']) delete v[k]; return v; });
+  const vps = structuredClone(L.viewports || []).map((v) => { for (const k of ['uid', 'handle', 'ownerBlockRecordSoftId']) delete v[k]; return v; });
+  // r6-pafta: dikdörtgen olmayan pencerenin sınırı kopyadaki nesneye bağlanır; hedefte olmayan katmanın donukluğu taşınmaz
+  const by = new Map(clip && list.length === ents.length ? ents.map((e, i) => [e.uid, i]) : []);
+  for (const v of vps) {
+    if (v.clipUid) v.clipUid = by.has(v.clipUid) ? ensureUid(list[by.get(v.clipUid)]) : null;
+    if (v.frozenLayers) v.frozenLayers = v.frozenLayers.map((n) => findCi(dst.layers.keys(), n)).filter(Boolean);
+    if (v.layerOvr) v.layerOvr = Object.fromEntries(Object.entries(v.layerOvr).map(([n, o]) => [findCi(dst.layers.keys(), n), o]).filter(([n]) => n != null));
+  }
   dst.layouts = [...(dst.layouts || []), { ...extra, name, tab: (dst.layouts || []).length + 1, entities: list, viewports: vps }];
   for (const v of vps) if (v.layer && findCi(dst.layers.keys(), v.layer) == null) dst.layers.set(v.layer, structuredClone(src.layers.get(v.layer) || { name: v.layer, color: '#ffffff', off: false, frozen: false, locked: false }));
 }

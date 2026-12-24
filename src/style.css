@@ -208,6 +208,7 @@ body.light .canvas-wrap { background: #fff; }
 .ltab { background: none; border: 0; padding: 4px 10px; border-radius: 5px; cursor: pointer; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .ltab.active { background: #1f3d6e; color: #fff; }
 .ltab:hover { color: var(--fg); }
+.ltab.drop-l { box-shadow: inset 2px 0 0 var(--accent); } .ltab.drop-r { box-shadow: inset -2px 0 0 var(--accent); }
 .dcl .dcl-col { display: flex; flex-direction: column; gap: 8px; }
 .dcl .dcl-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
 .dcl .dcl-box { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 0; }
