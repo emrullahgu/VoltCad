@@ -204,10 +204,10 @@ export function styleLoss(doc) {
   for (const n of L) r[names.has(up(n)) ? 'used' : 'unused']++;
   return r;
 }
-/** Model + stil → XDATA parçaları ([] sığmıyorsa) */
+/** Model + stil → XDATA parçaları ([] sığmıyorsa). Aynı bloğu paylaşan tablolarda bayt bayt aynıdır (alan sırası sabitlenir): taşan parçalar blokta ortaktır */
 export function tableChunks(doc, e) {
   const { fd, ...S } = tableStyleOf(doc, e._tbl.style);
-  const s = b64(deflateSync(strToU8(JSON.stringify({ T: e._tbl, S, ...(styleChanged(doc, S.name) ? { c: 1 } : {}), g: blockSig(doc.blocks.get(e.name)) })), { level: 9 }));
+  const s = b64(deflateSync(strToU8(JSON.stringify({ T: sanitizeTable(e._tbl), S: normalizeTableStyle(S, S.name), g: blockSig(doc.blocks.get(e.name)) })), { level: 9 }));
   const out = [];
   for (let i = 0; i < s.length; i += CHUNK) out.push(s.slice(i, i + CHUNK));
   return out.length <= MAX_CHUNKS + ENT_CHUNKS * (doc.blocks.get(e.name)?.entities?.length || 0) ? out : [];
@@ -229,29 +229,32 @@ function spillOf(doc, w) {
 }
 /** VOLTCAD XDATA'sına yazılacak alanlar (registerXdataField.items) */
 export function tableXdata(e, doc, w) {
-  if (w?.inBlockDef) { const s = spillOf(doc, w).get(e); return s ? s[1].map((v, i) => [`${XKEY}${s[0] + i}`, v]) : []; }
+  if (w?.inBlockDef) { const s = spillOf(doc, w).get(e); if (s) return s[1].map((v, i) => [`${XKEY}${s[0] + i}`, v]); }
   if (!isTable(e) || (w && keepsNative(e, w.doc, w.srcPtr))) return [];
   const L = tableChunks(doc, e);
-  return L.slice(0, MAX_CHUNKS).map((s, i) => [`${XKEY}${i}`, i ? s : `${L.length}:${s}`]);
+  if (w?.inBlockDef && L.length > MAX_CHUNKS) return []; // bloktaki çok büyük tablo yalnız çizim olarak kalır
+  const c = L.length && styleChanged(doc, tableStyleOf(doc, e._tbl.style).name) ? 'c' : '';
+  return L.slice(0, MAX_CHUNKS).map((s, i) => [`${XKEY}${i}`, i ? s : `${L.length}${c}:${s}`]);
 }
 /** XDATA → e._tbl (ve belgede olmayan stil) */
 export function tableFromXdata(e, d, doc) {
   const s0 = d.get(`${XKEY}0`);
   if (typeof s0 !== 'string' || e.type !== 'INSERT') return false;
-  const m = /^(\d+):(.*)$/s.exec(s0);
+  const m = /^(\d+)(c?):(.*)$/s.exec(s0);
   if (!m || +m[1] > 20000) return false;
-  let s = m[2];
+  let s = m[3];
   if (+m[1] > MAX_CHUNKS) { d = new Map(d); for (const be of doc.blocks.get(e.name)?.entities || []) { const x = voltcadXdata(be); for (const [k, v] of x || []) if (k.startsWith(XKEY) && !d.has(k)) d.set(k, v); } }
   for (let i = 1; i < +m[1]; i++) { const x = d.get(`${XKEY}${i}`); if (typeof x !== 'string') return false; s += x; }
   let o; try { o = JSON.parse(strFromU8(inflateSync(unb64(s)))); } catch { return false; }
   const T = sanitizeTable(o?.T);
   if (!T || (o.g && blockSig(doc.blocks.get(e.name)) !== o.g)) return false;
   e._table = true; e._tbl = T;
-  if (o.S?.name) (doc._tblS ||= {})[o.S.name] = o.c ? { ...o.S, _c: 1 } : o.S; // stiller dosyanın kendi stilleri okunduktan sonra eklenir
+  if (o.S?.name) (doc._tblS ||= {})[o.S.name] = m[2] || o.c ? { ...o.S, _c: 1 } : o.S; // stiller dosyanın kendi stilleri okunduktan sonra eklenir
   return true;
 }
 /** XDATA ile gelen stiller: dosyada aynı adlı stil yoksa ya da VoltCAD'de değiştirilmişse (c) eklenir */
 export function mergeXdataStyles(doc) {
+  for (const b of doc.blocks.values()) for (const e of b.entities || []) if (e?.type === 'INSERT' && !e._tbl && e.xdata) { const d = voltcadXdata(e); if (d) tableFromXdata(e, d, doc); } // blok içindeki tablolar
   const L = doc._tblS; delete doc._tblS;
   if (!L) return;
   if (!doc.tableStyles) doc.tableStyles = { cur: Object.keys(L)[0], tbl: {} };
