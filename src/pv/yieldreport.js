@@ -2,7 +2,7 @@
 // Belge: docs/features/pvyield.md
 import { PdfDoc } from '../pdfdoc.js';
 import { toCsv } from '../xlsx.js';
-import { waterfallGroups } from './yield.js';
+import { waterfallGroups, yieldIncomplete } from './yield.js';
 import { tOut, N_, numLocale, getOutLang } from '../i18n.js';
 
 const AY = [N_('Oca'), N_('Şub'), N_('Mar'), N_('Nis'), N_('May'), N_('Haz'), N_('Tem'), N_('Ağu'), N_('Eyl'), N_('Eki'), N_('Kas'), N_('Ara')];
@@ -37,7 +37,9 @@ export function yieldReportModel(res, self = null, o = {}) {
     [tOut('DC kurulu güç'), tOut('{v} kWp ({nMod} modül)', { v: f(Z.Pstc_W / 1000, 2), nMod: Z.nMod })], [tOut('AC güç'), tOut('{v} kW ({nInv} evirici)', { v: f(Z.Pac_W / 1000, 2), nInv: Z.nInv })],
     [tOut('DC/AC oranı'), f(Z.dcac, 2)],
   ];
+  const eksik = yieldIncomplete(res, { out: true });
   const summary = [
+    ...(eksik ? [[tOut('Durum'), eksik]] : []),
     [tOut('Yatay ışınım (GHI)'), `${f(A.H_ghi, 0)} kWh/m²`], [tOut('Eğik düzlem ışınımı (POA)'), `${f(A.H_poa, 0)} kWh/m²`],
     [tOut('Etkin ışınım (gölge, IAM, kirlenme sonrası)'), `${f(A.H_eff, 0)} kWh/m²`],
     [tOut('Dizi çıkışı (sıcaklık sonrası)'), `${f(A.E_array / 1000, 2)} MWh`], [tOut('Evirici girişi (DC)'), `${f(A.E_dc / 1000, 2)} MWh`],
@@ -68,7 +70,7 @@ export function yieldReportModel(res, self = null, o = {}) {
     [tOut('Sıra gölgesi'), Lo.shading && Lo.shading.L > 0 ? tOut('L {L} m, adım {pitch} m, {nRows} sıra, {v}', { L: f(Lo.shading.L, 2), pitch: f(Lo.shading.pitch, 2), nRows: Lo.shading.nRows || '∞', v: Lo.shading.mode === 'bypass' ? tOut('baypas ({nBlocks} blok)', { nBlocks: Lo.shading.nBlocks || 1 }) : tOut('doğrusal') }) : tOut('yok')],
   ];
   const sections = [
-    { id: 'ozet', title: tOut('1. Özet'), blocks: [{ t: 'kv', rows: summary }, { t: 'chart', kind: 'monthly' }] },
+    { id: 'ozet', title: tOut('1. Özet'), blocks: [...(eksik ? [{ t: 'para', text: eksik, warn: true }] : []), { t: 'kv', rows: summary }, { t: 'chart', kind: 'monthly' }] },
     { id: 'aylik', title: tOut('2. Aylık değerler'), blocks: [{ t: 'table', cols: monthlyCols, rows: monthlyRows }] },
     { id: 'kayip', title: tOut('3. Kayıp şelalesi'), blocks: [
       { t: 'para', text: tOut('Başlangıç: ufuksuz eğik düzlem ışınımı × DC kurulu güç ({v} MWh). Her kalem, zincirin bir önceki aşamasına göre bağıl kayıptır; kalemlerin toplamı başlangıç ile şebeke enerjisi farkına eşittir. Grup toplamları: {v2}. Evirici kalemleri toplamı = DC − AC = {v3} MWh.', { v: f(res.waterfall[0].kWh / 1000, 2), v2: Object.entries(groups).map(([k, v]) => `${tOut(k)} ${f(v / 1000, 2)} MWh`).join(' · '), v3: f(res.inverterSum / 1000, 3) }) },
@@ -165,7 +167,7 @@ export function yieldXlsxSheets(res, self = null, model = null, { hourlyLoad = n
   const m = model || yieldReportModel(res, self);
   const A = res.annual;
   const sheets = [];
-  sheets.push({ name: tOut('Özet'), rows: [[tOut('Alan'), tOut('Değer')], ...m.meta, ...m.sections[0].blocks[0].rows], widths: [44, 50] });
+  sheets.push({ name: tOut('Özet'), rows: [[tOut('Alan'), tOut('Değer')], ...m.meta, ...m.sections[0].blocks.find((b) => b.t === 'kv').rows, ...res.warnings.map((n) => [tOut('Uyarı: {n}', { n })])], widths: [44, 50] });
   sheets.push({ name: tOut('Aylık'), freeze: true, rows: [[tOut('Ay'), 'GHI kWh/m²', 'POA kWh/m²', tOut('T hava °C'), 'DC kWh', 'AC kWh', tOut('Şebeke kWh'), 'Yf kWh/kWp', 'PR'],
     ...res.monthly.map((x) => [ayOut(x.month), r3(x.H_ghi), r3(x.H_poa), r3(x.tAir), r3(x.E_dc), r3(x.E_ac), r3(x.E_grid), r3(x.Yf), r4(x.PR)]),
     [tOut('Yıl'), r3(A.H_ghi), r3(A.H_poa), '', r3(A.E_dc), r3(A.E_ac), r3(A.E_grid), r3(A.Yf), r4(A.PR)]] });
@@ -191,7 +193,8 @@ export function hourlyRows(res, load = null) {
   for (let i = 0; i < H.t.length; i++) {
     const d = new Date(H.t[i] + tz * 3600000);
     const ts = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
-    const r = [ts, r1(H.poa[i]), r1(H.eff[i]), r1(H.tcell[i]), r3(H.pdc[i]), r3(H.pac[i]), r3(H.pgrid[i])];
+    // ışınımı bilinmeyen gündüz adımı: 0 üretim değil, boş hücre
+    const r = H.gap?.[i] ? [ts, '', '', '', '', '', ''] : [ts, r1(H.poa[i]), r1(H.eff[i]), r1(H.tcell[i]), r3(H.pdc[i]), r3(H.pac[i]), r3(H.pgrid[i])];
     if (load) r.push(r3(load[i]));
     rows.push(r);
   }

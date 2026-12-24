@@ -8,7 +8,7 @@
 import {
   registerCommand, registerAction, registerMenuItem, registerReportSection, registerPvYieldProvider, getWeather, extData, getHost, registerDocState,
 } from '../ext-api.js';
-import { runYield, YIELD_DEFAULTS, PVWATTS_LOSSES, combinedLossPct, waterfallGroups } from '../pv/yield.js';
+import { runYield, YIELD_DEFAULTS, PVWATTS_LOSSES, combinedLossPct, waterfallGroups, yieldIncomplete } from '../pv/yield.js';
 import { TEMP_MODELS, PVSYST_PRESETS, SAPM_PRESETS } from '../pv/celltemp.js';
 import { panDiodeHints } from '../pv/dcmodel.js';
 import { ondExtras } from '../pv/inverter.js';
@@ -159,7 +159,7 @@ export function runProjectYield(s = yieldStore()) {
   }
   last = { res, self, loadVals, load, at: new Date().toISOString(), info: I.info };
   const A = res.annual;
-  s.lastSummary = { at: last.at, weather: I.info.weatherName, system: I.info.systemName, E_grid: A.E_grid, Yf: A.Yf, PR: A.PR, H_poa: A.H_poa, Pstc_W: res.sizes.Pstc_W,
+  s.lastSummary = { at: last.at, weather: I.info.weatherName, system: I.info.systemName, E_grid: A.E_grid, Yf: A.Yf, PR: A.PR, H_poa: A.H_poa, Pstc_W: res.sizes.Pstc_W, complete: res.complete, missing: res.missing,
     selfConsumption: self?.selfConsumption ?? null, selfSufficiency: self?.selfSufficiency ?? null };
   persist();
   return last;
@@ -169,7 +169,7 @@ export function runProjectYield(s = yieldStore()) {
 function providerOut(L) {
   if (!L) return null;
   const { res, self } = L;
-  return { annual: { ...res.annual }, monthly: res.monthly.map((m) => ({ ...m })), waterfall: res.waterfall.map((x) => ({ ...x })), sizes: { ...res.sizes }, models: { ...res.models },
+  return { complete: res.complete, missing: [...res.missing], annual: { ...res.annual }, monthly: res.monthly.map((m) => ({ ...m })), waterfall: res.waterfall.map((x) => ({ ...x })), sizes: { ...res.sizes }, models: { ...res.models },
     self: self ? { E_prod: self.E_prod, E_load: self.E_load, E_self: self.E_self, E_export: self.E_export, E_import: self.E_import, selfConsumption: self.selfConsumption, selfSufficiency: self.selfSufficiency } : null,
     at: L.at, weather: L.info?.weatherName, system: L.info?.systemName };
 }
@@ -264,6 +264,7 @@ function openDlg(focus = null) {
       : T.model === 'pvsyst' ? [...sel(T, 'mount', t('Montaj'), [['', t('elle Uc/Uv')], ...Object.entries(PVSYST_PRESETS).map(([k, v]) => [k, `${v.label} (Uc ${v.uc})`])], true), ...(T.mount ? [] : [...num(T, 'uc', 'Uc [W/m²K]'), ...num(T, 'uv', 'Uv [W·s/m³K]')])]
         : T.model === 'sapm' ? sel(T, 'preset', t('Montaj'), Object.entries(SAPM_PRESETS).map(([k, v]) => [k, v.label]))
           : num(T, 'noct', 'NOCT [°C]');
+    tFields.push(...num(T, 'constTair', t('Sabit hava sıcaklığı [°C] (veride sıcaklık yoksa)'), t('Yalnız iklim verisinde hava sıcaklığı olmayan adımlarda kullanılır ve raporda varsayım olarak yazılır')));
     parts.push(sec(t('Modeller')), grid(
       ...sel(T, 'model', t('Hücre sıcaklığı'), Object.entries(TEMP_MODELS), true), ...tFields,
       ...(s.source === 'design' ? sel(s.dc, 'model', t('DC model'), [['pvwatts', 'PVWatts (Pmax, γ)'], ['desoto', t('Tek diyot De Soto (veri sayfası / PAN)')]], true) : []),
@@ -352,7 +353,9 @@ function openDlg(focus = null) {
         h('td', { style: 'text-align:right' }, f(x.kWh, 0)))),
       h('tr', {}, h('td', {}, h('b', {}, t('Şebekeye verilen'))), h('td', { style: 'text-align:right' }, f(E0 - A.E_grid, 0)), h('td', { style: 'text-align:right' }, f(100 * (1 - A.E_grid / E0), 2)), h('td', {}), h('td', { style: 'text-align:right' }, h('b', {}, f(A.E_grid, 0)))));
     const g = waterfallGroups(res.waterfall);
+    const eksik = yieldIncomplete(res);
     out.replaceChildren(
+      ...(eksik ? [h('div', { class: 'bad', style: 'font-weight:700;margin-top:8px', 'data-pvy': 'incomplete' }, eksik)] : []),
       h('div', { style: 'font-weight:700;margin-top:8px', 'data-pvy': 'summary' }, t('Şebekeye {mwh} MWh/yıl · {yf} kWh/kWp · PR %{pr}', { mwh: f(A.E_grid / 1000, 2), yf: f(A.Yf, 0), pr: f(A.PR * 100, 1) })),
       h('div', {}, t('{kwp} kWp / {kw} kW (DC/AC {dcac}) · GHI {ghi} · POA {poa} kWh/m² · DC {dc} MWh · AC {ac} MWh · kırpma {clip} h · T hücre maks. {tc} °C', { kwp: f(Z.Pstc_W / 1000, 2), kw: f(Z.Pac_W / 1000, 2), dcac: f(Z.dcac, 2), ghi: f(A.H_ghi, 0), poa: f(A.H_poa, 0), dc: f(A.E_dc / 1000, 2), ac: f(A.E_ac / 1000, 2), clip: f(A.clipHours, 0), tc: f(A.tcMax, 1) })),
       h('div', { class: 'muted', style: 'font-size:11px' }, t('Kayıp grupları: {list}', { list: Object.entries(g).map(([k, v]) => `${k} ${f(v / 1000, 2)} MWh`).join(' · ') })),
@@ -387,6 +390,8 @@ export function reportSection(D, ctx = {}) {
   const S = ctx.summary || getHost()?.project?.()?.ext?.[KEY]?.lastSummary;
   if (!S || !(S.E_grid != null)) return;
   D.heading(tOut('GES yıllık enerji verimi (GESVERIM)'), 2);
+  const eksik = yieldIncomplete(S, { out: true });
+  if (eksik) D.para(eksik, 9, { color: '0.6 0.2 0.1' });
   D.kv([
     [tOut('Sistem / iklim'), `${S.system || '—'} · ${S.weather || '—'}`],
     [tOut('Şebekeye verilen'), tOut('{mwh} MWh/yıl ({yf} kWh/kWp)', { mwh: f(S.E_grid / 1000, 2), yf: f(S.Yf, 0) })],
