@@ -154,7 +154,7 @@ export function decodeVcad(input) {
   if (!bytes) throw new Error(t('Proje dosyası okunamadı'));
   if (!isZip(bytes)) return { obj: parseBytes(bytes), zip: false, media: 0, warnings };
   let files;
-  try { files = unzipLimited(bytes, { what: t('Proje arşivi'), ...ZIP_MAX }); } catch (err) { throw err instanceof ZipLimitError ? err : new Error(t('Proje arşivi (zip) bozuk: {err}', { err: err?.message || err })); } // zip bombasına karşı sınırlı (zipsafe.js)
+  try { files = unzipLimited(bytes, { what: t('Proje arşivi'), big: BIG_JSON }); } catch (err) { throw err instanceof ZipLimitError ? err : new Error(t('Proje arşivi (zip) bozuk: {err}', { err: err?.message || err })); } // zip bombasına karşı sınırlı (zipsafe.js)
   const main = files[VCAD_ZIP_JSON] ? VCAD_ZIP_JSON : Object.keys(files).find((p) => !p.includes('/') && /\.json$/i.test(p));
   if (!main) throw new Error(t('Proje arşivinde {name} yok', { name: VCAD_ZIP_JSON }));
   const cache = new Map();
@@ -188,8 +188,9 @@ export function decodeVcad(input) {
   return { obj, zip: true, media, warnings };
 }
 
-// proje arşivinin açılmış boyut sınırları: çok büyük çizimin project.json'u dizgi sınırını aşabilir (parseBigJson okur)
-const ZIP_MAX = { maxEntryBytes: 1536 * 1024 * 1024, maxTotalBytes: 2048 * 1024 * 1024 };
+// çok büyük çizimin project.json'u olağan girdi sınırını (512 MB) aşabilir (parseBigJson okur); öteki girdilerin sınırları değişmez.
+// Gerçek proje JSON'u 5–20 kat sıkışır; zip bombası ~1000 kat
+const BIG_JSON = { name: VCAD_ZIP_JSON, maxBytes: 1536 * 1024 * 1024, maxRatio: 100 };
 /** Çağıranın elindeki dosya içeriği → decodeVcad girdisi: zip ve dizgiye sığmayan JSON bayt olarak, ötekiler decodeText ile dizgi */
 export function vcadInput(buf, decodeText) { return isZip(buf) || buf.byteLength > MAX_TEXT ? buf : decodeText(buf); }
 const parseBytes = (bytes, reviver) => (bytes.length <= MAX_TEXT ? parseJson(decodeUtf8(bytes), reviver) : bigObject(bytes, reviver));

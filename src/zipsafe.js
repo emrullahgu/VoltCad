@@ -13,6 +13,8 @@ export const ZIP_LIMITS = Object.freeze({ maxEntries: 20000, maxEntryBytes: 512 
 /**
  * @param {Uint8Array} u8
  * @param {{what?: string, keep?: (name: string) => boolean, maxEntries?: number, maxEntryBytes?: number, maxTotalBytes?: number}} o
+ *   big: {name, maxBytes, maxRatio} — yalnız bu adlı girdi maxEntryBytes'ı aşabilir ve toplama sayılmaz; sıkıştırma oranı bombaya
+ *   özgü düzeydeyse (> maxRatio) olağan sınır geçerlidir (ör. çok büyük çizimin project.json'u)
  *   keep: yalnız gereken girdiler açılır (atlanan girdiler toplam boyuta sayılmaz, girdi sayısına sayılır)
  * @returns {Record<string, Uint8Array>} prototipsiz nesne (Object.create(null)); '__proto__' adlı girdi açılmaz (Ü7: prototip
  *   kirliliği — fflate sonucu düz nesneye yazar, bu ad nesnenin prototipini değiştiriyordu)
@@ -30,6 +32,7 @@ export function unzipLimited(u8, o = {}) {
       if (isUnsafeKey(f.name)) return false; // Ü7 D-4: "__proto__" adlı girdi sonuç nesnesinin prototipini değiştiremez
       if (o.keep && !o.keep(f.name)) return false;
       const size = f.originalSize || 0;
+      if (o.big && f.name === o.big.name && size > maxEntry && size <= o.big.maxBytes && size <= (f.size || 0) * o.big.maxRatio) return true;
       if (size > maxEntry) throw new ZipLimitError(t('{what}: "{name}" açılınca çok büyük ({size} MB > {max} MB)', { what, name: f.name, size: Math.ceil(size / MB), max: Math.round(maxEntry / MB) }));
       total += size;
       if (total > maxTotal) throw new ZipLimitError(t('{what}: açılmış toplam boyut sınırı aşıldı (> {max} MB)', { what, max: Math.round(maxTotal / MB) }));

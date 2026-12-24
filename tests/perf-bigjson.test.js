@@ -56,3 +56,17 @@ test('.vcad: boşta ve eşzamanlı yazım aynı; bayt olarak yazılan proje aç�
   assert.equal(decodeVcad(z.data).obj.entities[0]._src, im.entities[0]._src);
   assert.equal(vcadInput(z.data, () => 'metin'), z.data); assert.equal(vcadInput(bytesOfParts(['{}']), () => 'metin'), 'metin');
 });
+
+test('büyük project.json ayrıcalığı: yalnız bu ad, yalnız olağan sıkıştırma oranı; öteki sınırlar aynı', async () => {
+  const { unzipLimited, ZIP_LIMITS } = await import('../src/zipsafe.js');
+  const { zipSync } = await import('three/examples/jsm/libs/fflate.module.js');
+  assert.equal(ZIP_LIMITS.maxEntryBytes, 512 * 1024 * 1024);
+  const rnd = new Uint8Array(4000).map((_, i) => (i * 7919 + (i >> 3) * 31) & 255), z = zipSync({ 'project.json': [rnd, { level: 0 }], 'media/a.png': [rnd, { level: 0 }] });
+  const big = { name: 'project.json', maxBytes: 5000, maxRatio: 100 };
+  assert.throws(() => unzipLimited(z, { maxEntryBytes: 3000, big }), /a\.png/);                                   // resim: olağan sınır
+  const one = zipSync({ 'project.json': [rnd, { level: 0 }] });
+  assert.equal(unzipLimited(one, { maxEntryBytes: 3000, big })['project.json'].length, 4000);
+  assert.throws(() => unzipLimited(one, { maxEntryBytes: 3000, big: { ...big, maxBytes: 3500 } }), /project\.json/); // üst sınır
+  const bomb = zipSync({ 'project.json': new Uint8Array(200000) });                                              // ~1000 kat
+  assert.throws(() => unzipLimited(bomb, { maxEntryBytes: 3000, big: { ...big, maxBytes: 1e6 } }), /project\.json/);
+});
