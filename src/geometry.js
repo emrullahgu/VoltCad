@@ -17,6 +17,7 @@ import { olePreview, emitPreview } from './ole/preview.js'; // u2-2-ole-onizleme
 import { hasFormatting } from './text/mtext.js'; // Ü3.7: biçimli MTEXT yerleşimi
 import { layoutMText } from './text/mtextlayout.js';
 import { fitAligned } from './text/dtext.js';
+import { readableMirror, generationOf } from './textmirror.js';
 
 export const I = [1, 0, 0, 1, 0, 0];
 export const mul = (m, n) => [
@@ -113,8 +114,8 @@ export function polySnapPts(verts, closed, m = null) {
   return out;
 }
 
-/** NURBS (de Boor) değerlendirmesi */
-function nurbsPts(deg, ctrl, knots, weights) {
+/** NURBS (de Boor) değerlendirmesi. shape: örnek sıklığını belirleyen denetim noktaları (Z ayrı örneklenirken XY'ninkiler: model3d.js splinePts3) */
+function nurbsPts(deg, ctrl, knots, weights, shape = ctrl) {
   const n = ctrl.length;
   if (n < 2) return ctrl.flatMap((p) => [p.x, p.y]);
   if (!knots || knots.length !== n + deg + 1) {
@@ -123,14 +124,22 @@ function nurbsPts(deg, ctrl, knots, weights) {
     for (let i = 0; i <= n + deg; i++) knots.push(i <= deg ? 0 : i >= n ? n - deg : i - deg);
   }
   const w = weights && weights.length === n ? weights : ctrl.map((p) => p.weight ?? 1);
-  const t0 = knots[deg], t1 = knots[n];
-  const steps = Math.min(400, Math.max(16, n * 12));
-  const out = [];
-  for (let s = 0; s <= steps; s++) {
-    let t = t0 + ((t1 - t0) * s) / steps;
-    if (s === steps) t = t1 - 1e-10;
-    let k = deg;
-    while (k < n - 1 && t >= knots[k + 1]) k++;
+  const t1 = knots[n];
+  // düğüm aralığı başına örnek: köşeli (çok katlı düğümlü) birleşik eğride köşe kesilmez, çok aralıklı eğri kabalaşmaz
+  const spans = [];
+  for (let i = deg; i < n; i++) if (knots[i + 1] > knots[i]) spans.push(i);
+  const base = Math.max(spans.length > 1000 ? 2 : spans.length > 100 ? 4 : 12, Math.ceil(32 / (spans.length || 1)));
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of shape) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+  const tol = 2e-4 * Math.hypot(x1 - x0, y1 - y0); // uzun ve kıvrımlı aralık daha sık örneklenir: kiriş sapması ≤ d(d−1)·M / (8n²), M: denetim noktalarının ikinci farkı
+  const stepsOf = (i) => {
+    let M = 0;
+    for (let j = i - deg + 1; j < i; j++) M = Math.max(M, Math.hypot(shape[j - 1].x - 2 * shape[j].x + shape[j + 1].x, shape[j - 1].y - 2 * shape[j].y + shape[j + 1].y));
+    return Math.max(base, Math.min(64, tol > 0 ? Math.ceil(Math.sqrt((deg * (deg - 1) * M) / (8 * tol))) : 0));
+  };
+  const out = [], T = spans.flatMap((i) => { const per = stepsOf(i); return Array.from({ length: per }, (_, s) => [knots[i] + ((knots[i + 1] - knots[i]) * s) / per, i]); });
+  T.push([t1, spans.at(-1) ?? n - 1]);
+  for (const [t, k] of T) {
     const d = [];
     for (let j = 0; j <= deg; j++) {
       const p = ctrl[k - deg + j], ww = w[k - deg + j];
@@ -186,9 +195,9 @@ function catmullPts(fp, closed) {
   return out;
 }
 
-export function splinePts(e) {
+export function splinePts(e, shape) {
   const closed = (e.flag & 1) === 1;
-  if (e.controlPoints?.length >= 2) return nurbsPts(e.degree || 3, e.controlPoints, e.knots, e.weights);
+  if (e.controlPoints?.length >= 2) return nurbsPts(e.degree || 3, e.controlPoints, e.knots, e.weights, shape);
   if (e.fitPoints?.length >= 2) return catmullPts(e.fitPoints, closed);
   return [];
 }
@@ -373,6 +382,8 @@ export function tess(e, ctx, out) {
   let m = e._xf ? mul(ctx.m, e._xf) : ctx.m;
   const ext = e.extrusionDirection;
   const ocsFlip = ext && ext.z < -0.5;
+  // blok tabanlı ölçü / tablo / kılavuz aynalanınca (_xf) yazısı okunur kalır; aynalı blok başvurusundaki yazı ters görünür (AutoCAD)
+  const readable = ctx.readable || !!(e._xf && e._xf[0] * e._xf[3] - e._xf[1] * e._xf[2] < 0);
   const mo = ocsFlip ? mul(m, FLIP_OCS) : m;
 
   const pl = (pts, closed = false, curve = false, mm = m) => {
@@ -399,10 +410,19 @@ export function tess(e, ctx, out) {
     const p = apply(mm, x, y);
     const ux = apply(mm, Math.cos(rot), Math.sin(rot)), o = apply(mm, 0, 0);
     const vx = apply(mm, -Math.sin(rot) * h, Math.cos(rot) * h);
-    const angle = Math.atan2(ux[1] - o[1], ux[0] - o[0]);
+    let angle = Math.atan2(ux[1] - o[1], ux[0] - o[0]), obl = st?.obl || 0;
     const hh = Math.hypot(vx[0] - o[0], vx[1] - o[1]);
+    if (st?.back) { wf = -wf; obl = -obl; } // DXF 71: ters yazı — ilkelde eksi genişlik çarpanı
+    if (mm[0] * mm[3] - mm[1] * mm[2] < 0) {
+      if (readable) { // yazı, aynalanan kutusunda okunur çizilir
+        const r = readableMirror(angle, Math.atan2(mm[1], mm[0]) - angle), k = r.flipU || va === 'middle' ? 0 : va === 'top' ? hh : -hh;
+        angle = r.rot;
+        if (r.flipU) ha = ha === 'left' ? 'right' : ha === 'right' ? 'left' : ha;
+        p[0] -= Math.sin(angle) * k; p[1] += Math.cos(angle) * k;
+      } else { angle += Math.PI; wf = -wf; obl = -obl; }
+    }
     const q = { t: 'text', x: p[0], y: p[1], h: hh, rot: angle, str, ha, va, wf, layer, color };
-    if (st?.obl) q.obl = st.obl;
+    if (obl) q.obl = obl;
     if (st?.ff) q.ff = st.ff;
     if (st?.fi) q.fi = true;
     if (st?.sn) q.sn = st.sn;
@@ -433,7 +453,7 @@ export function tess(e, ctx, out) {
       break;
     case 'ELLIPSE': {
       const ccw = !(ext && ext.z < -0.5);
-      pl(ellipsePts(e.center.x, e.center.y, e.majorAxisEndPoint.x, e.majorAxisEndPoint.y, e.axisRatio, e.startAngle, e.endAngle, ccw), false, true);
+      pl(ellipsePts(e.center.x, e.center.y, e.majorAxisEndPoint.x, e.majorAxisEndPoint.y, e.axisRatio, ccw ? e.startAngle : -e.startAngle, ccw ? e.endAngle : -e.endAngle, ccw), false, true);
       break;
     }
     case 'LWPOLYLINE': case 'POLYLINE2D': {
@@ -497,20 +517,22 @@ export function tess(e, ctx, out) {
       const hmap = { 0: 'left', 1: 'center', 2: 'right', 3: 'left', 4: 'center', 5: 'left' };
       const vmap = { 0: 'alphabetic', 1: 'bottom', 2: 'middle', 3: 'top' };
       const sp = textProps(t, ctx.styles, false); // genişlik/eğiklik nesneden, yazı tipi ve sabit yükseklik stilden
+      const gen = generationOf(t), turn = gen.turn ? Math.PI : 0; // DXF 71: ters / baş aşağı
+      if (gen.back) sp.back = true;
       if (ha === 3 || ha === 5) { // Ü3.7: hizalı (A) / sığdır (F) — iki noktanın arasını doldurur
         const s = cleanText(str), ft = fitAligned(t, { h: sp.h, wf: sp.wf, w: sp.h > 0 && s ? textWidth(s, sp.h) : 0 });
-        if (ft) { text(ft.x, ft.y, ft.h, ft.rot, s, 'left', vmap[va] || 'alphabetic', t.extrusionDirection?.z < -0.5 ? mo : m, ft.wf, sp); break; }
+        if (ft) { text(ft.x, ft.y, ft.h, ft.rot + turn, s, gen.back !== gen.turn ? 'right' : 'left', vmap[va] || 'alphabetic', t.extrusionDirection?.z < -0.5 ? mo : m, ft.wf, sp); break; }
       }
-      text(pos.x, pos.y, sp.h, t.rotation || 0, cleanText(str), hmap[ha] || 'left', ha === 4 ? 'middle' : vmap[va] || 'alphabetic', t.extrusionDirection?.z < -0.5 ? mo : m, sp.wf, sp);
+      text(pos.x, pos.y, sp.h, (t.rotation || 0) + turn, cleanText(str), hmap[ha] || 'left', ha === 4 ? 'middle' : vmap[va] || 'alphabetic', t.extrusionDirection?.z < -0.5 ? mo : m, sp.wf, sp);
       break;
     }
     case 'MTEXT': {
       const sp = textProps(e, ctx.styles, true); // MTEXT: genişlik faktörü ve eğiklik stilden
-      const h = sp.h;
+      const h = sp.h, down = ocsFlip ? scale(1, -1) : I; // normal −Z: ters (aynalı) yazı
       const rot = e.direction && (e.direction.x || e.direction.y) ? Math.atan2(e.direction.y, e.direction.x) : e.rotation || 0;
       if (e.columnCount > 1 || hasFormatting(e.text)) { // Ü3.7: biçimli MTEXT (yükseklik, renk, çizgiler, yığın, hizalama, sütun)
         const ip0 = e.insertionPoint;
-        const mm0 = mul(m, mul(translate(ip0.x, ip0.y), rotate(rot)));
+        const mm0 = mul(m, mul(translate(ip0.x, ip0.y), mul(rotate(rot), down)));
         const L = layoutMText(e, { measure: textWidth, baseH: h, wf: sp.wf, width: e.rectWidth > 0 ? e.rectWidth : 0 });
         for (const g of L.glyphs) {
           const n0 = out.length;
@@ -529,7 +551,7 @@ export function tess(e, ctx, out) {
       const total = (lines.length - 1) * ls + h;
       const top = row === 0 ? 0 : row === 1 ? total / 2 : total; // ilk satırın üstünden uzaklık
       const ip = e.insertionPoint;
-      const mm = mul(m, mul(translate(ip.x, ip.y), rotate(rot)));
+      const mm = mul(m, mul(translate(ip.x, ip.y), mul(rotate(rot), down)));
       lines.forEach((ln, i) => {
         const y = top - h - i * ls;
         text(0, y, h, 0, ln, ha, 'alphabetic', mm, sp.wf, sp);

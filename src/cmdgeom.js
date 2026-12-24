@@ -200,7 +200,7 @@ export function biarc(p0, a0, p1, a1) {
 }
 /** Eğri uydur (Fit): her köşeden geçen teğet sürekli yay çiftleri. Teğet: komşu üç noktanın çemberi ya da köşe teğeti (_tan) */
 export function fitCurvePoly(e) {
-  const v = frameVertices(e), closed = isClosed(e), n = v.length;
+  const closed = isClosed(e), all = frameVertices(e), v = all.filter((q, i) => { const o = i || closed ? all.at(i - 1) : null; return !o || o === q || q.x !== o.x || q.y !== o.y; }), n = v.length; // üst üste köşeden yay geçmez
   if (n < 3) return null;
   const P = v.map((q) => [q.x, q.y]);
   const tan = P.map((p, i) => {

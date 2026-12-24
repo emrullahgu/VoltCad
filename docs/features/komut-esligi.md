@@ -82,6 +82,8 @@ Nesne seçtiren tekil istemlerde (PEDIT, DIVIDE, BREAK…) `L` son çizilen nesn
 | JOIN | Select source object or multiple objects → Select objects to join (yay ve elips yayı kaynakta [cLose]) | tam |
 | EXPLODE | Select objects | tam |
 | PEDIT | Select polyline or [Multiple] → (turn it into one? `<Y>`) → [Close(Open)/Join/Width/Edit vertex/Fit/Spline/Decurve/Ltype gen/Reverse/Undo] · Multiple'da [Close/Open/Join/Width/Fit/Spline/Decurve/Ltype gen/Reverse/Undo], Join: fuzz distance or [Jointype] `<0>` · köşede [Next/Previous/Break/Insert/Move/Regen/Straighten/Tangent/Width/eXit] | kısmi |
+| SPLINEDIT | Select spline → [Close(Open)/Join/Fit data/Edit vertex/convert to Polyline/Reverse/Undo/eXit] · Fit data: [Add/Close(Open)/Delete/Move/Purge/Tangents/eXit] · Edit vertex: [Add/Delete/Elevate order/Move/Weight/eXit] | kısmi (Kink, toLerance yok) |
+| OOPS | — | tam |
 | LENGTHEN | Select an object to measure or [DElta/Percent/Total/DYnamic] `<Total>` → Select an object to change or [Undo] · DElta ve Total'de [Angle] | tam |
 | ALIGN | Select objects → first source/destination → second source/destination → third source point `<continue>` → Scale objects? `<No>` | kısmi |
 | ERASE | Select objects | tam |
@@ -121,7 +123,7 @@ PDMODE nokta görünümünü seçer: 0 nokta, 1 yok, 2 artı, 3 çarpı, 4 çizg
 - **SPLINE.** Teğet verilmeyen uçlar doğal uçtur (ikinci türev sıfır). AutoCAD uçta çok az farklı bir eğri çizebilir. toLerance, eğriyi tolerans içinde tutarak gereksiz ara noktaları atar.
 - **TRIM, EXTEND.** PROJMODE saklanır ama 2B çizimde etkisizdir. İki kipte de öteki kipin seçenekleri istemde görünmese de yazılabilir (Hızlı'da `F` Çit ve `E` kenar uzantısı).
 - **FILLET, CHAMFER, LENGTHEN, JOIN, BLEND, EXPLODE.** Kurallar ve sınırlamalar: [duzenleme-secenekleri.md](duzenleme-secenekleri.md).
-- **MIRROR.** MIRRTEXT 1 (aynadaki gibi ters yazı) desteklenmez. Değer saklanır, komut uyarır ve yazı okunur kalır.
+- **MIRROR.** MIRRTEXT 0 ve 1 desteklenir: [duzenleme-secenekleri.md](duzenleme-secenekleri.md) ("Aynada yazı").
 - **ARRAY.** Yol ve polar diziler ayrı nesnelerdir; ilişkili dizi yalnız dikdörtgendir. Levels, Z direction, Axis of rotation ve Expression yok. ARRAYPATH yolun tıklanan uca yakın ucundan başlar. Eski diyalog ARRAYRECTDLG komutunda ve Araçlar menüsündedir.
 - **JOIN.** Birlikte seçilen nesnelerde seçim sırası önemsizdir: önce uç uca zincirler, sonra kalan eşdoğrusal çizgiler ve aynı çemberdeki yaylar kendi içinde birleşir (tek geri alma adımı). Spline, elips yayı ve 3B polyline içeren zincirler önce birleşir.
 - **PEDIT.** 3B polyline ve ağ düzenlenmez. Fit ve Spline'ın özgün köşeleri DXF'e yazılmaz; DXF'e eğrinin kendisi gider ve Decurve o dosyada geri dönemez.

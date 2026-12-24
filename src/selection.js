@@ -411,12 +411,21 @@ export function prunePickWindow(ed) {
   for (const id of pw.boxes.keys()) if (!ed.sel.has(id)) pw.boxes.delete(id);
   if (!pw.boxes.size) ed.pickWindow = null;
 }
-const CHANGES_PICKSET = new Set(['move', 'rotate', 'scale', 'stretch', 'mirror', 'erase', 'explode', 'burst', 'join', 'align', 'reverse', 'array', 'arraypolar', 'pedit', 'lengthen']);
+const CHANGES_PICKSET = new Set(['move', 'rotate', 'scale', 'stretch', 'mirror', 'erase', 'explode', 'burst', 'join', 'align', 'reverse', 'array', 'arraypolar', 'pedit', 'lengthen',
+  'arrayrect', 'arraypath', 'arrayrectdlg', 'arrayedit', 'splinedit', 'cutclip', 'block']);
 /** Komut başlarken ön seçimi uygular. needsSel: komut nesne ister. fromEnter: seçim isteminden geliyor */
 export function preparePickset(ed, name, needsSel, fromEnter = false) {
   if (CHANGES_PICKSET.has(name) && ed.sel.size) { // seçildikten sonra katmanı kilitlenen nesne değiştirilmez (AutoCAD)
-    const locked = [...ed.sel].filter((id) => { const it = ed.doc.items.get(id); return it && ed.doc.isLocked?.(it); });
-    if (locked.length) { for (const id of locked) ed.sel.delete(id); ed.selectionChanged(); ed.app.message?.(tn('{n} nesne kilitli katmanda', locked.length), true); }
+    let locked = 0;
+    const size = ed.sel.size;
+    for (const id of ed.sel) {
+      const it = ed.doc.items.get(id);
+      const isLocked = it && ed.doc.isLocked?.(it);
+      if (isLocked) locked++;
+      if (!it || isLocked || ed.doc.layers.get(it.e.layer)?.frozen) ed.sel.delete(id);
+    }
+    if (ed.sel.size !== size) ed.selectionChanged();
+    if (locked) ed.app.message?.(tn('{n} nesne kilitli katmanda', locked), true);
   }
   if (!ed.sel.size || fromEnter || ed._transRun) return;
   const drop = dropsPickset(name) || (!sv('PICKFIRST') && (needsSel || READS_PICKSET.has(name)));

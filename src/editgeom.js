@@ -42,12 +42,18 @@ function numDeriv(C, t) {
   return [0, 1].map((i) => (s * (-25 * p[0][i] + 48 * p[1][i] - 36 * p[2][i] + 16 * p[3][i] - 3 * p[4][i])) / (12 * h));
 }
 /** ELLIPSE / SPLINE taşıyıcısı */
+/** Spline'ın ilk noktası orijine taşınmış eğrisi (yalnız türev için) */
+function nearOrigin(e) {
+  const o = e.controlPoints?.[0] || e.fitPoints?.[0], sh = (l) => l?.map((q) => ({ ...q, x: q.x - o.x, y: q.y - o.y }));
+  return curveOf({ ...e, controlPoints: sh(e.controlPoints), fitPoints: sh(e.fitPoints) });
+}
 function curveCarrier(e) {
   const C = curveOf(e);
   if (!C) return null;
   const base = { C, t0: C.t0, t1: C.t1, closed: C.closed, ev: C.ev };
   if (e.type === 'ELLIPSE') { const c = [e.center.x, e.center.y]; return { ...base, k: 'E', period: TAU, d: (t) => sub(C.ev(t + Math.PI / 2), c), n: 360, knots: [] }; }
-  return { ...base, k: 'S', d: (t) => numDeriv(C, Math.min(C.t1, Math.max(C.t0, t))), n: Math.min(1500, Math.max(200, 24 * (e.controlPoints?.length || e.fitPoints?.length || 8))), knots: e.knots || [] };
+  const N = nearOrigin(e); // büyük koordinatta (1e6+) sayısal türev gürültüsü uzunluk hesabını kilitliyordu
+  return { ...base, k: 'S', d: (t) => numDeriv(N, Math.min(C.t1, Math.max(C.t0, t))), n: Math.min(1500, Math.max(200, 24 * (e.controlPoints?.length || e.fitPoints?.length || 8))), knots: e.knots || [] };
 }
 
 /** Seçilen nesne: {e, poly, closed, P, i, c: taşıyıcı, p, tp: seçimin parametresi}. i: parça dizini. Uygun değilse null */
@@ -345,8 +351,9 @@ function arcLength(c, a, b) {
   if (a === b) return 0;
   const lo = Math.min(a, b), hi = Math.max(a, b), cut = [lo, ...[...new Set(c.knots)].filter((x) => x > lo && x < hi).sort((x, y) => x - y), hi], full = c.t1 - c.t0;
   const rule = (x, y) => { let s = 0; for (const [u, w] of GL) { const d = c.d((x + y) / 2 + ((y - x) / 2) * u); s += (w * (y - x) * Math.hypot(d[0], d[1])) / 2; } return s; };
-  // keskin dönüşte (|C′| ≈ 0) aralık ikiye bölünerek sıklaşır
-  const refine = (x, y, s, k) => { const m = (x + y) / 2, a1 = rule(x, m), b1 = rule(m, y); return k <= 0 || Math.abs(a1 + b1 - s) <= 1e-9 * (a1 + b1) + 1e-13 ? a1 + b1 : refine(x, m, a1, k - 1) + refine(m, y, b1, k - 1); };
+  // keskin dönüşte (|C′| ≈ 0) aralık ikiye bölünerek sıklaşır (toplam bölme sınırlı: yakınsamayan eğride komut donmaz)
+  let budget = 20000;
+  const refine = (x, y, s, k) => { const m = (x + y) / 2, a1 = rule(x, m), b1 = rule(m, y); return k <= 0 || budget-- <= 0 || Math.abs(a1 + b1 - s) <= 1e-9 * (a1 + b1) + 1e-13 ? a1 + b1 : refine(x, m, a1, k - 1) + refine(m, y, b1, k - 1); };
   let L = 0;
   for (let i = 0; i + 1 < cut.length; i++) {
     const n = Math.max(3, Math.ceil((24 * (cut[i + 1] - cut[i])) / full)), h = (cut[i + 1] - cut[i]) / n;

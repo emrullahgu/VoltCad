@@ -492,16 +492,20 @@ registerTool('hatchedit', (ed) => {
 /** HATCHEDIT uygulaması: seçili taramalar (ilk taramanın ayarlarıyla açılır, hepsine uygulanır) */
 export async function hatchEdit(ed, ids) {
   const doc = ed.doc;
-  const its = ids.map((id) => doc.items.get(id)).filter((it) => it?.e?.type === 'HATCH');
+  const editable = (it) => it?.e?.type === 'HATCH' && doc.isVisible(it) && !doc.isLocked(it);
+  const its = ids.map((id) => doc.items.get(id)).filter(editable);
   if (!its.length) return;
   ed.sel.clear(); for (const it of its) ed.sel.add(it.id); ed.selectionChanged();
   const cur = hatchSettingsOf(its[0].e, [userPatterns, LIBRARY_PATTERNS]);
   const init = { ...cur, patternObj: cur.kind === 'pattern' ? cur.drawn || null : null, originMode: 'current', origin: cur.origin || { x: 0, y: 0 }, separate: false };
   const S = await hatchDialog(init, { title: t('Taramayı düzenle{v}', { v: its.length > 1 ? ` (${its.length})` : '' }), ok: t('Uygula'), edit: true });
-  if (!S) return;
+  if (!S || doc !== ed.doc) return;
   const changes = [];
   let sepN = 0, reN = 0, reFail = 0;
+  let count = 0;
   for (const it of its) {
+    if (doc.items.get(it.id) !== it || !editable(it)) continue;
+    count++;
     let after = editedHatch(it.e, S);
     if (S.assoc && !after._hassoc) {
       const a = reassociate(doc, it);
@@ -510,14 +514,16 @@ export async function hatchEdit(ed, ids) {
     const parts = S.separate ? separateHatch(after) : null;
     if (parts) {
       changes.push({ id: it.id, before: clone(it.e), after: null });
-      for (const p of parts) changes.push({ id: newId(), before: null, after: p });
+      parts[0].uid = it.e.uid;
+      for (const p of parts) changes.push({ id: newId(), before: null, after: p, splitFrom: it.id });
       sepN++;
     } else changes.push({ id: it.id, before: clone(it.e), after });
   }
+  if (!count) return;
   doc.commit(t('Tarama düzenle{v}', { v: S.separate ? t(' (ayrı)') : '' }), changes);
   remember(S);
   ed.sel.clear(); ed.selectionChanged();
-  msg(tn('{n} tarama düzenlendi{v}{v2}{v3}', its.length, { v: sepN ? tn(' — {sepN} tarama ayrı taramalara bölündü', sepN, { sepN }) : '', v2: reN ? tn(' — {reN} tarama yeniden ilişkilendirildi', reN, { reN }) : '', v3: reFail ? tn(' — {reFail} taramanın sınır nesneleri bulunamadı (ilişkisiz kaldı)', reFail, { reFail }) : '' }));
+  msg(tn('{n} tarama düzenlendi{v}{v2}{v3}', count, { v: sepN ? tn(' — {sepN} tarama ayrı taramalara bölündü', sepN, { sepN }) : '', v2: reN ? tn(' — {reN} tarama yeniden ilişkilendirildi', reN, { reN }) : '', v3: reFail ? tn(' — {reFail} taramanın sınır nesneleri bulunamadı (ilişkisiz kaldı)', reFail, { reFail }) : '' }));
 }
 
 // ---------------- yol boyunca tarama ----------------

@@ -36,6 +36,9 @@ export function pointAt(pts, s) {
   return null;
 }
 
+/** ÖLÇÜYLE BÖL'ün üretebileceği en çok nokta */
+export const MEASURE_MAX = 32767;
+
 /**
  * DIVIDE: n eşit parçaya böler (açık yolda n−1, kapalı yolda n nokta);
  * MEASURE: başlangıçtan (from: 'start'|'end') her d mesafede nokta.
@@ -52,6 +55,7 @@ export function divideMeasure(e, { n = null, d = null, fromEnd = false, blocks }
     const cnt = P.closed ? k : k - 1;
     for (let i = P.closed ? 0 : 1; i <= (P.closed ? k - 1 : cnt); i++) out.push(pointAt(pts, (L * i) / k));
   } else if (d > 0) {
+    if (L / d > MEASURE_MAX) return { points: [], length: L, tooMany: true }; // çok küçük aralık belleği tüketirdi
     for (let s = d; s < L - 1e-9 || (P.closed ? false : Math.abs(s - L) < 1e-9); s += d) out.push(pointAt(pts, s));
   }
   return { points: out.filter(Boolean), length: L };

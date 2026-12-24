@@ -1,6 +1,5 @@
-// Klasik AutoCAD komut satırı sürümleri: -ARRAY, SOLID, MREDO, OOPS; nesne seçin istemlerinde L (Son)
-import { registerCommand, registerTool, registerAction, registerInit } from '../ext-api.js';
-import { oops } from '../oops.js';
+// Klasik AutoCAD komut satırı sürümleri: -ARRAY, SOLID, MREDO; nesne seçin istemlerinde L (Son)
+import { registerCommand, registerTool, registerInit } from '../ext-api.js';
 import { prompt, promptTool } from '../prompt.js';
 import { askObjects, distOpts, clearSel, ucsA } from '../commands/util.js';
 import { unionBox } from '../commands/array.js';
@@ -74,10 +73,6 @@ registerTool('mredo', (ed) => promptTool(ed, { start(tl) {
   const run = (n) => { let k = 0; ed.finishTool(); while (k < n && ed.doc.redoStack.length && ed.doc.redo()) k++; ed.app.message(k ? tn('{n} işlem yinelendi', k) : t('Yinelenecek işlem yok')); };
   prompt(ed, tl, t('İşlem sayısını girin'), { title: 'MREDO', inputKind: 'int', positive: true, keywords: [{ key: 'All', tr: 'Tümü', id: 'all' }, { key: 'Last', tr: 'Son', id: 'last' }], onKeyword: (id) => run(id === 'all' ? Infinity : 1), onValue: (n) => { run(n); return true; }, onEnter: () => { ed.finishTool(); return true; } });
 } }));
-
-// ------------------------------------------------------------------ OOPS
-registerCommand(['OOPS', 'SILINENIGETIR'], 'oops');
-registerAction('oops', (ed) => { const n = oops(ed.doc, 'OOPS'); ed.app.message(n ? tn('{n} silinen nesne geri geldi', n) : t('Geri getirilecek silinmiş nesne yok'), !n); });
 
 // ------------------------------------------------------------------ "nesne seçin" istemlerinde L / SON: son çizilen nesne (entsel)
 /** Nesnenin üzerindeki temsilci nokta: ilk parçanın ortası */

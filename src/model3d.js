@@ -642,10 +642,10 @@ export function sweepProfile(rings, path, o = {}) {
   return { mesh: { pos, tri: Uint32Array.from(tri) }, length: F.L, sections: n, area, frames: F, warnings };
 }
 
-/** SPLINE'ın 3B noktaları: splinePts yalnız parametreye göre örnekler, bu yüzden Z aynı yolla ikinci kez örneklenir */
+/** SPLINE'ın 3B noktaları: Z, XY ile aynı parametrelerde (örnek sıklığı XY'den) ikinci kez örneklenir */
 export function splinePts3(e) {
   const xy = splinePts(e), zp = (a) => a?.map((p) => ({ ...p, x: +p.z || 0, y: 0 })), out = [];
-  const z = [...(e.controlPoints || []), ...(e.fitPoints || [])].some((p) => p.z) ? splinePts({ ...e, controlPoints: zp(e.controlPoints), fitPoints: zp(e.fitPoints) }) : null;
+  const z = [...(e.controlPoints || []), ...(e.fitPoints || [])].some((p) => p.z) ? splinePts({ ...e, controlPoints: zp(e.controlPoints), fitPoints: zp(e.fitPoints) }, e.controlPoints) : null;
   for (let i = 0; i + 1 < xy.length; i += 2) out.push([xy[i], xy[i + 1], z ? z[i] : 0]);
   return out;
 }

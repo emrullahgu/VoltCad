@@ -74,8 +74,8 @@ export const MENUS = Object.freeze([
   ] },
   { id: 'modify', label: N_('Değiştir'), items: [
     ['PROPERTIES', N_('Özellikler')], ['MATCHPROP', N_('Özellik eşle')], ['MATCHPROPAYAR', N_('Özellik eşle ayarları…')],
-    L(N_('Nesne'), ['HATCHEDIT', ['PEDIT', N_('Polyline düzenle')], ['TEXTEDIT', N_('Yazıyı düzenle')], 'ARRAYEDIT', 'BEDIT', ['EATTEDIT', N_('Öznitelikleri düzenle')], 'BATTMAN', ['REVERSE', N_('Yönü ters çevir')]]), '-',
-    ['ERASE', N_('Sil')], ['COPY', N_('Kopyala')], ['MIRROR', N_('Aynala')], ['OFFSET', N_('Ötele')], L(N_('Dizi'), ['ARRAYRECTDLG', ['ARRAYPOLAR', N_('Dairesel dizi')], 'ARRAYPATH']),
+    L(N_('Nesne'), ['HATCHEDIT', ['PEDIT', N_('Polyline düzenle')], ['SPLINEDIT', N_('Spline düzenle')], ['TEXTEDIT', N_('Yazıyı düzenle')], 'ARRAYEDIT', 'BEDIT', ['EATTEDIT', N_('Öznitelikleri düzenle')], 'BATTMAN', ['REVERSE', N_('Yönü ters çevir')]]), '-',
+    ['ERASE', N_('Sil')], ['OOPS', N_('Son silineni geri getir')], ['COPY', N_('Kopyala')], ['MIRROR', N_('Aynala')], ['OFFSET', N_('Ötele')], L(N_('Dizi'), ['ARRAYRECTDLG', ['ARRAYPOLAR', N_('Dairesel dizi')], 'ARRAYPATH']),
     ['MOVE', N_('Taşı')], ['ROTATE', N_('Döndür')], ['SCALE', N_('Ölçekle')], ['STRETCH', N_('Esnet')], ['LENGTHEN', N_('Boy değiştir')], ['ALIGN', N_('Hizala')], '-',
     ['TRIM', N_('Kırp')], ['EXTEND', N_('Uzat')], ['BREAK', N_('Kopar')], ['JOIN', N_('Birleştir')], ['CHAMFER', N_('Pah kır')], ['FILLET', N_('Yuvarla')], '-',
     L(N_('3B işlemler'), ['3DMOVE', '3DROTATE', '3DSCALE', '3DALIGN', 'MIRROR3D', '3DARRAY', '-', 'SLICE', 'PRESSPULL', 'INTERFERE', 'CONVTOSOLID']),

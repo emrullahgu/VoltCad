@@ -188,8 +188,8 @@ export function entityGrips(e, { bbox = null, mid = true, px = 1, id = null, doc
     case 'TEXT': case 'ATTDEF': {
       const b = bodyOf(e), p = textAnchor(e);
       if (!p) return fallback();
-      const g = [xy('move', p)], s = b.startPoint, pad = (b.textHeight || 2.5) * 0.5;
-      if (s && s !== p && bbox && s.x >= bbox[0] - pad && s.x <= bbox[2] + pad && s.y >= bbox[1] - pad && s.y <= bbox[3] + pad) g.push(xy('move1', s)); // hizalı yazının sol alt noktası
+      const fb = flipOf(b), g = [at('move', [p.x * fb, p.y])], s = b.startPoint, sx = s && s.x * fb, pad = (b.textHeight || 2.5) * 0.5; // normal −Z yazı: x ters işaretli saklanır
+      if (s && s !== p && bbox && sx >= bbox[0] - pad && sx <= bbox[2] + pad && s.y >= bbox[1] - pad && s.y <= bbox[3] + pad) g.push(at('move1', [sx, s.y])); // hizalı yazının sol alt noktası
       return g;
     }
     case 'MTEXT': {
@@ -199,7 +199,7 @@ export function entityGrips(e, { bbox = null, mid = true, px = 1, id = null, doc
     }
     case 'INSERT': {
       const g = [at('move', [e.insertionPoint.x * f, e.insertionPoint.y])];
-      (e.attribs || []).slice(0, MAX).forEach((a, i) => { const p = textAnchor(a); if (p && !(a.flags & 1) && a.isVisible !== false) g.push(xy('a' + i, p)); });
+      (e.attribs || []).slice(0, MAX).forEach((a, i) => { const p = textAnchor(a); if (p && !(a.flags & 1) && a.isVisible !== false) g.push(at('a' + i, [p.x * flipOf(bodyOf(a)), p.y])); });
       return g;
     }
     case 'POINT': return [xy('move', e.position)];

@@ -1,21 +1,45 @@
-// OOPS: son SİL ya da -BLOCK ile çizimden kalkan nesneleri geri getirir. GERİ AL'dan farkı: aradaki işlemler kalır. DOM yok.
-const last = new WeakMap(); // çizim → [{id, e, index}]
-const keyOf = (doc) => doc.undoStack || doc; // aynı belgeye başka dosya yüklenince yığın yenilenir: önceki çizimin nesneleri gelmez
+// OOPS: son SİL (ERASE), BLOK ya da WBLOCK ile silinen nesneler geri gelir; aradaki işlemler geri alınmaz (AutoCAD).
+// Belge: docs/features/undo.md. SPDX-License-Identifier: GPL-3.0-or-later
+import { t, tn } from './i18n.js';
+import { assocUids, dropAssoc } from './hatchrefs.js';
 
-/** run() nesneleri siler; gerçekten silinenler (kilitli katmandakiler kalır) anımsanır */
+const LAST = new WeakMap(); // belge → [{id, e, index}] silinme sırasıyla
+
+/** UNDO kapalıyken de son silme işlemini anımsar. */
+export function noteErased(doc, op) {
+  const gone = (op?.changes || []).filter((c) => c.after == null && c.before);
+  if (gone.length) LAST.set(doc, gone.map((c) => ({ id: c.id, e: structuredClone(c.before), index: c.index })));
+}
+
+/** run() nesneleri siler; gerçekten silinenler (kilitli katmandakiler kalır) anımsanır. Değişikliği dönmeyen işlemler (-BLOCK, betik) için */
 export function erasing(doc, ids, run) {
-  const list = [...new Set(ids)].map((id) => ({ id, e: doc.items.get(id)?.e })).filter((x) => x.e), at = new Map(doc.order.map((id, i) => [id, i]));
+  const list = [...new Set(ids)].map((id) => ({ id, before: doc.items.get(id)?.e })).filter((x) => x.before), at = new Map(doc.order.map((id, i) => [id, i]));
   const out = run();
-  const gone = list.filter((x) => !doc.items.has(x.id)).map((x) => ({ ...x, index: at.get(x.id) ?? -1 })).sort((a, b) => a.index - b.index);
-  if (gone.length) last.set(keyOf(doc), gone);
+  noteErased(doc, { changes: list.filter((x) => !doc.items.has(x.id)).map((x) => ({ ...x, after: null, index: at.get(x.id) })).sort((a, b) => a.index - b.index).map((x, i) => ({ ...x, index: x.index - i })) }); // sıra: tek tek silinmiş gibi (restoreErased sondan başa ekler)
   return out;
 }
 
-/** Dönüş: geri gelen nesne sayısı. Tek geri alma adımıdır; GERİ AL ile zaten dönmüş nesne ikinci kez eklenmez */
-export function oops(doc, label) {
-  const back = (last.get(keyOf(doc)) || []).filter((x) => !doc.items.has(x.id));
-  if (!back.length) return 0;
-  doc.commit(label, back.map((x) => ({ id: x.id, before: null, after: x.e, index: x.index })));
-  last.delete(keyOf(doc));
-  return back.length;
+export function clearErased(doc) { LAST.delete(doc); }
+
+/** @returns {{ids:number[], missing:number}} geri gelenler; missing: bloğu artık çizimde olmayanlar */
+export function restoreErased(doc) {
+  const list = LAST.get(doc) || [], uids = new Set();
+  for (const it of doc.items.values()) if (it.e?.uid) uids.add(it.e.uid);
+  const back = list.filter((x) => !doc.items.has(x.id) && !uids.has(x.e.uid)); // SİL geri alınmışsa nesne zaten çizimdedir
+  const ok = back.filter((x) => x.e.type !== 'INSERT' || doc.blocks.has(x.e.name));
+  for (const x of ok) uids.add(x.e.uid);
+  const changes = ok.reverse().map((x) => {
+    // Sınır da aynı SİL ile silindiyse birlikte döner. Arada silindiyse taramanın şekli korunur.
+    const lost = x.e.type === 'HATCH' && assocUids(x.e._hassoc).some((u) => !uids.has(u));
+    return { id: x.id, before: null, after: lost ? dropAssoc(x.e) : structuredClone(x.e), index: x.index, keepUid: true };
+  });
+  if (changes.length) doc.commit(tn('{n} silinen nesne geri getirildi', '{n} silinen nesne geri getirildi', changes.length), changes);
+  return { ids: ok.map((x) => x.id), missing: back.length - ok.length };
+}
+
+export function oops(ed, app) {
+  const r = restoreErased(ed.doc);
+  if (r.missing) app.message(tn('{n} blok örneği geri getirilemedi: blok tanımı çizimde yok', r.missing), true);
+  if (r.ids.length) app.message(tn('{n} silinen nesne geri getirildi', r.ids.length));
+  else if (!r.missing) app.message(t('Geri getirilecek silinmiş nesne yok'), true);
 }

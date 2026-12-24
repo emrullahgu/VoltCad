@@ -7,7 +7,8 @@
 // (örnekleme + ikiye bölme, eğri–eğri için Newton) çözülür; bloklar, yazılar gibi diğer nesneler çizim ilkelleriyle temsil edilir.
 import { tameAngle } from './angle.js'; // Ü7
 import { normalizeOcs } from './document.js';
-import { piecesOf, nearestOnPiece, subEntity } from './modify.js';
+import { textWidth } from './geometry.js';
+import { piecesOf, pieceAt, nearestOnPiece, subEntity } from './modify.js';
 import { curveOf, nearestParam, intersectCurveSegs } from './curves.js';
 
 const TAU = Math.PI * 2;
@@ -96,7 +97,22 @@ export function entityEdges(it, extend = false, out = []) {
       for (const r of p.rings) for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length; out.push(segEdge(r[i], r[i + 1], r[j], r[j + 1])); }
     }
   }
+  if (t === 'TEXT' || t === 'MTEXT') textEdges(it.prims, out);
   return out;
+}
+/** Yazı kenarı: satırların tümünü saran, yazıyla dönen dikdörtgen (AutoCAD). Blok içindeki yazı kenar değildir */
+function textEdges(prims, out) {
+  const T = (prims || []).filter((p) => p.t === 'text' && p.str); if (!T.length) return;
+  const { x: ox, y: oy, rot = 0 } = T[0], c = Math.cos(rot), s = Math.sin(rot);
+  let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity;
+  for (const p of T) {
+    const w = textWidth(p.str, p.h) * Math.abs(p.wf || 1), a = (p.x - ox) * c + (p.y - oy) * s, b = (p.y - oy) * c - (p.x - ox) * s;
+    const x = a - (p.ha === 'center' ? w / 2 : (p.ha === 'right') !== (p.wf < 0) ? w : 0), y = b - (p.va === 'top' ? p.h : p.va === 'middle' ? p.h / 2 : 0);
+    u0 = Math.min(u0, x); u1 = Math.max(u1, x + w); v0 = Math.min(v0, y); v1 = Math.max(v1, y + p.h);
+  }
+  if (!(u1 > u0 && v1 > v0)) return;
+  const q = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(([u, v]) => [ox + u * c - v * s, oy + u * s + v * c]);
+  q.forEach((a, i) => { const b = q[(i + 1) % 4]; out.push(segEdge(a[0], a[1], b[0], b[1])); });
 }
 
 /**
@@ -342,21 +358,37 @@ function trimDomain(D, picks, deleteIsolated) {
 }
 
 /** LINE / ARC / CIRCLE / (LW)POLYLINE için parametre alanı */
-function piecesDomain(e, edges) {
+function piecesDomain(e, edges, self = false) {
   const P = piecesOf(e);
   if (!P || !P.pieces.length) return null;
   const N = P.pieces.length;
-  const ts = [];
-  P.pieces.forEach((pc, i) => { for (const E of edges) for (const u of pieceHits(pc, E)) ts.push(i + u); });
+  const ts = [], len = P.pieces.map((pc) => (pc.k === 'L' ? Math.hypot(pc.b[0] - pc.a[0], pc.b[1] - pc.a[1]) : Math.abs(pc.sw) * pc.r));
+  // kesişimin yuvarlama payından kısa parça bırakılmaz: büyük koordinatta uca değen kenar görünmez kırıntı üretirdi
+  const tiny = 1e-14 * P.pieces.reduce((m, { k, a, b, c, r }) => Math.max(m, ...(k === 'L' ? [...a, ...b] : [Math.abs(c[0]) + r, Math.abs(c[1]) + r]).map(Math.abs)), 1);
+  /** [a, b] aralığının boyu; tiny aşılınca durur (uzun polyline'da her kesişim için baştan sona toplanmaz) */
+  const lengthOf = (a, b) => { let L = 0; for (let i = Math.floor(a); i < b && L <= tiny; i++) L += len[((i % N) + N) % N] * (Math.min(b, i + 1) - Math.max(a, i)); return L; };
+  P.pieces.forEach((pc, i) => { for (const E of edges) for (const u of pieceHits(pc, E)) if (P.closed || (lengthOf(0, i + u) > tiny && lengthOf(i + u, N) > tiny)) ts.push(i + u); });
+  if (self && P.poly && N < 2000) { // polyline kendini kestiği yerden de kırpılır (AutoCAD); ortak köşe kesişim değildir
+    const box = P.pieces.map((q) => (q.k === 'L' ? [Math.min(q.a[0], q.b[0]), Math.min(q.a[1], q.b[1]), Math.max(q.a[0], q.b[0]), Math.max(q.a[1], q.b[1])] : [q.c[0] - q.r, q.c[1] - q.r, q.c[0] + q.r, q.c[1] + q.r]));
+    const at = [0]; for (const L of len) at.push(at.at(-1) + L);
+    const total = at[N], pos = (i, u) => at[i] + u * len[i];
+    P.pieces.forEach((q, i) => P.pieces.forEach((o, j) => {
+      if (i === j || !boxHit(box[i], box[j], tiny)) return;
+      for (const u of pieceHits(q, o.k === 'L' ? { ...o, lo: 0, hi: 1 } : o)) {
+        const v = nearestOnPiece(o, ...pieceAt(q, u)).u, d = Math.abs(pos(i, u) - pos(j, v)), near = Math.max(tiny, 1e-9 * (len[i] + len[j]));
+        const a = pos(i, u);
+        if (d > near && !(P.closed && total - d <= near) && (P.closed || (a > near && total - a > near))) ts.push(i + u);
+      }
+    }));
+  }
   const base = clone(e); delete base.handle; normalizeOcs(base);
   const twice = { ...P, pieces: [...P.pieces, ...P.pieces] };
   const cut = (a, b, whole = false) => {
     if (whole) return [base];
-    if (b - a < 1e-12) return [];
+    if (b - a < (P.circle ? 1e-9 : 1e-12) || lengthOf(a, b) <= tiny || (e.type === 'ARC' && (b - a) * Math.abs(P.pieces[0].sw) < 1e-8)) return []; // açıklığı ~0 olan yay tam daire sayılırdı
     if (P.circle) {
       const pc = P.pieces[0];
       const out = { ...base, type: 'ARC', startAngle: norm(pc.a0 + TAU * a), endAngle: norm(pc.a0 + TAU * b), extrusionDirection: { x: 0, y: 0, z: 1 } };
-      delete out.thickness;
       return [out];
     }
     if (P.closed) { if (a < 0) { a += N; b += N; } if (a >= N) { a -= N; b -= N; } const r = subEntity(e, twice, a, b); return r ? [r] : []; }
@@ -374,10 +406,14 @@ function piecesDomain(e, edges) {
 function curveDomain(e, edges) {
   const C = curveOf(e);
   if (!C) return null;
-    const span = C.t1 - C.t0;
+  const span = C.t1 - C.t0;
+  // büyük koordinatta kesişimin yuvarlama payından kısa artık parça bırakılmaz (açıklığı 0 sayılan elips yayı tam elips çizilirdi)
+  let len = 0, mag = 1;
+  for (let i = 0, p = C.ev(C.t0); i < 32; i++) { const q = C.ev(C.t0 + (span * (i + 1)) / 32); len += Math.hypot(q[0] - p[0], q[1] - p[1]); mag = Math.max(mag, Math.abs(q[0]), Math.abs(q[1])); p = q; }
+  const eps = Math.max(span * 1e-7, (span * 1e-14 * mag) / (len || 1));
   const cut = (a, b, whole = false) => {
     if (whole) { const o = clone(e); delete o.handle; return [o]; }
-    if (b - a < span * 1e-9) return [];
+    if (b - a < Math.max(span * 1e-9, eps * 1e-2, e.type === 'ELLIPSE' ? 1e-8 : 0)) return [];
     if (!C.closed || C.periodic || b <= C.t1 + span * 1e-12) return [C.make(a, Math.min(b, C.periodic ? b : C.t1))];
     // kapalı (periyodik olmayan) spline: dikiş noktasını aşan aralık iki eğriye bölünür
     const out = [];
@@ -385,17 +421,17 @@ function curveDomain(e, edges) {
     if (b - C.t1 > span * 1e-9) out.push(C.make(C.t0, C.t0 + (b - C.t1)));
     return out;
   };
-  return { T0: C.t0, T1: C.t1, closed: C.closed, eps: span * 1e-7, ts: curveTargetHits(C, edges), cut, pick: (x, y) => nearestParam(C, x, y).t };
+  return { T0: C.t0, T1: C.t1, closed: C.closed, eps, ts: curveTargetHits(C, edges), cut, pick: (x, y) => nearestParam(C, x, y).t };
 }
 
 /**
  * Kırp: seçim noktalarını içeren (kesişimler arası) parçaları siler.
  * @param {object} e varlık; @param {number[][]} picks seçim noktaları; @param {object[]} edges collectEdges çıktısı
- * @param {object} [o] deleteIsolated: kesici kenarla (iç noktada) kesişmeyen nesne tümden silinir (hızlı mod)
+ * @param {object} [o] self: polyline'ın kendisi de kesici kenar; deleteIsolated: kesici kenarla (iç noktada) kesişmeyen nesne tümden silinir (hızlı mod)
  * @returns {{add: object[], cut: object[]}|null} add: kalan parçalar, cut: silinen parçalar; null: kırpılamaz
  */
-export function trimMulti(e, picks, edges, { deleteIsolated = true } = {}) {
-  const D = e.type === 'ELLIPSE' || e.type === 'SPLINE' ? curveDomain(e, edges) : piecesDomain(e, edges);
+export function trimMulti(e, picks, edges, { deleteIsolated = true, self = deleteIsolated } = {}) {
+  const D = e.type === 'ELLIPSE' || e.type === 'SPLINE' ? curveDomain(e, edges) : piecesDomain(e, edges, self);
   if (!D || !picks.length) return null;
   return trimDomain(D, picks, deleteIsolated);
 }
@@ -559,7 +595,7 @@ export function fenceTrim(doc, fence, { edgeIds = null, extendEdges = false, del
   for (const { id, pts } of fenceCrossings(doc, fence, TRIM_TYPES)) {
     const it = doc.items.get(id);
     const edges = collectEdges(doc, { ids: edgeIds, exclude: id, bbox: it.bbox, extend: extendEdges });
-    const r = trimMulti(it.e, pts, edges, { deleteIsolated });
+    const r = trimMulti(it.e, pts, edges, { deleteIsolated, self: !edgeIds || [...edgeIds].includes(id) });
     if (r) out.push({ id, ...r });
   }
   return out;

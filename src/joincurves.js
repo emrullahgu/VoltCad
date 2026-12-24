@@ -51,12 +51,12 @@ export function beziersOf(e) {
 }
 const lerpH = (a, b, t) => a.map((v, i) => v * (1 - t) + b[i] * t);
 /** Derece yükseltme p → q (biçim aynı) */
-function elevate(H, q) {
+export function elevate(H, q) {
   while (H.length - 1 < q) { const p = H.length - 1; H = [H[0], ...Array.from({ length: p }, (_, i) => lerpH(H[i + 1], H[i], (i + 1) / (p + 1))), H[p]]; }
   return H;
 }
 /** Uç uca Bezier parçaları → SPLINE (birleşimlerde konum sürekliliği; düğüm aralığı kiriş uzunluğu) */
-function splineOf(bez, base, closed) {
+export function splineOf(bez, base, closed) {
   const deg = Math.max(...bez.map((b) => b.length - 1)), ctrl = [], knots = [];
   let w = null, u = 0;
   bez.forEach((b0, i) => {

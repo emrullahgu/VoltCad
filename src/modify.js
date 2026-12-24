@@ -7,6 +7,7 @@ import { transformEntity, normalizeOcs } from './document.js';
 import { curveOf, nearestParam, intersectCurveSegs, offsetCurve } from './curves.js';
 import { offsetEntities } from './offset2d.js';
 import { insertZ, explodeZ, explodeSolid } from './explodez.js';
+import { patternSegments } from './hatchpat.js';
 import { overkillPlan } from './overkill.js';
 import { registry as EXT, getHost } from './ext-api.js';
 
@@ -31,7 +32,7 @@ export function piecesOf(e) {
       for (let i = 0; i < segs; i++) {
         const p = v[i], q = v[(i + 1) % n], b = p.bulge || 0;
         const w = p.startWidth || p.endWidth ? { w: [p.startWidth || 0, p.endWidth || 0] } : null; // parça genişliği (Ü1.10)
-        if (Math.abs(b) < 1e-12) { out.push({ k: 'L', a: [p.x, p.y], b: [q.x, q.y], ...w }); continue; }
+        if (Math.abs(b) < 1e-12 || (p.x === q.x && p.y === q.y)) { out.push({ k: 'L', a: [p.x, p.y], b: [q.x, q.y], ...w }); continue; }
         const th = 4 * Math.atan(b), dx = q.x - p.x, dy = q.y - p.y, ch = Math.hypot(dx, dy);
         const r = ch / (2 * Math.sin(th / 2)), h = r * Math.cos(th / 2);
         const cx = (p.x + q.x) / 2 - (h * dy) / ch, cy = (p.y + q.y) / 2 + (h * dx) / ch;
@@ -78,7 +79,7 @@ export function writeWidths(e, ws) {
   ws.forEach((w, i) => { e.vertices[i].startWidth = w?.[0] || 0; e.vertices[i].endWidth = w?.[1] || 0; });
   return e;
 }
-const pieceAt = (pc, u) => pc.k === 'L' ? [pc.a[0] + (pc.b[0] - pc.a[0]) * u, pc.a[1] + (pc.b[1] - pc.a[1]) * u] : [pc.c[0] + pc.r * Math.cos(pc.a0 + pc.sw * u), pc.c[1] + pc.r * Math.sin(pc.a0 + pc.sw * u)];
+export const pieceAt = (pc, u) => pc.k === 'L' ? [pc.a[0] + (pc.b[0] - pc.a[0]) * u, pc.a[1] + (pc.b[1] - pc.a[1]) * u] : [pc.c[0] + pc.r * Math.cos(pc.a0 + pc.sw * u), pc.c[1] + pc.r * Math.sin(pc.a0 + pc.sw * u)];
 
 /** Parçanın bir noktaya en yakın parametresi (0..1) ve mesafesi */
 export function nearestOnPiece(pc, x, y) {
@@ -174,7 +175,6 @@ export function subEntity(e, P, t0, t1) {
     }
     const s = pc.sw >= 0 ? pc.a0 : pc.a0 + pc.sw, en = pc.sw >= 0 ? pc.a0 + pc.sw : pc.a0;
     const out = { ...base, type: 'ARC', center: { x: pc.c[0], y: pc.c[1], z: el }, radius: pc.r, startAngle: norm(s), endAngle: norm(en), extrusionDirection: { x: 0, y: 0, z: 1 } };
-    delete out.thickness;
     return out;
   }
   const verts = pcs.map((pc) => { const p = pieceAt(pc, 0); return { x: p[0], y: p[1], bulge: pc.k === 'A' ? Math.tan(pc.sw / 4) : 0 }; });
@@ -423,7 +423,7 @@ export function primsToEntities(prims, base) {
       }
     } else if (p.t === 'text') {
       const ha = { left: 0, center: 1, right: 2 }[p.ha] ?? 0, va = { alphabetic: 0, bottom: 1, middle: 2, top: 3 }[p.va] ?? 0;
-      out.push({ type: 'TEXT', ...props, text: p.str, startPoint: { x: p.x, y: p.y }, endPoint: { x: p.x, y: p.y }, textHeight: p.h, rotation: p.rot, xScale: p.wf || 1, ...(p.obl ? { obliqueAngle: p.obl } : {}), ...(p.sn ? { styleName: p.sn } : {}), halign: ha, valign: va });
+      out.push({ type: 'TEXT', ...props, text: p.str, startPoint: { x: p.x, y: p.y }, endPoint: { x: p.x, y: p.y }, textHeight: p.h, rotation: p.rot, xScale: Math.abs(p.wf || 1), ...(p.wf < 0 ? { generationFlag: 2 } : {}), ...(p.obl ? { obliqueAngle: p.wf < 0 ? -p.obl : p.obl } : {}), ...(p.sn ? { styleName: p.sn } : {}), halign: ha, valign: va });
     }
   }
   return out;
@@ -469,7 +469,7 @@ export function explodeEntity(doc, e, { attdefs = false } = {}) {
         // OLE, resim ve maske çizim ilkellerine indirgenemez (OLE yer tutucusu ve resim ilkelleri düşer): eşit olmayan ölçekte de nesne kendisi dönüştürülür
         if (solid) { if (out.length + parts.length > TESS_LIMITS.explode * 2) return null; }
         else if (uniform || KEEP_WHOLE.has(be.type)) {
-          const x = clone(be); delete x.handle; transformEntity(x, m); parts = [x];
+          const x = clone(be); delete x.handle; transformEntity(x, m, { mirrText: true }); parts = [x]; // aynalı bloktaki ters yazı ters kalır (görünüş değişmez)
           // anno/annoscale: blok içindeki ek açıklamalı nesne görüntülendiği boyutta kalır — kâğıt boyutu commit'te modelden türetilir
           if (x._anno && typeof x._anno === 'object') { delete x._anno.paper; delete x._anno.k; delete x._anno.off; } // off eski k'ye bağlıydı
         }
@@ -486,7 +486,7 @@ export function explodeEntity(doc, e, { attdefs = false } = {}) {
     if (!attdefs) for (const a of e.attribs || []) {
       const t = typeof a.text === 'object' ? a.text : a;
       if (a.flags & 1) continue;
-      out.push({ type: 'TEXT', layer: a.layer || e.layer, colorIndex: a.colorIndex ?? 256, text: t.text || '', startPoint: { ...t.startPoint }, endPoint: { ...(t.endPoint || t.startPoint) }, textHeight: t.textHeight, rotation: t.rotation || 0, xScale: t.xScale || 1, ...(t.obliqueAngle ? { obliqueAngle: t.obliqueAngle } : {}), ...(t.styleName ? { styleName: t.styleName } : {}), halign: t.halign || 0, valign: t.valign || 0 });
+      out.push({ type: 'TEXT', layer: a.layer || e.layer, colorIndex: a.colorIndex ?? 256, text: t.text || '', startPoint: { ...t.startPoint }, endPoint: { ...(t.endPoint || t.startPoint) }, textHeight: t.textHeight, rotation: t.rotation || 0, xScale: t.xScale || 1, ...(t.obliqueAngle ? { obliqueAngle: t.obliqueAngle } : {}), ...(t.generationFlag ? { generationFlag: t.generationFlag } : {}), ...(t.extrusionDirection?.z < -0.5 ? { extrusionDirection: { ...t.extrusionDirection } } : {}), ...(t.styleName ? { styleName: t.styleName } : {}), halign: t.halign || 0, valign: t.valign || 0 });
     }
     return out;
   }
@@ -494,6 +494,12 @@ export function explodeEntity(doc, e, { attdefs = false } = {}) {
     const prims = [], pass = newTessPass();
     tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles, pass }, prims); // MTEXT genişlik/eğiklik stilden
     if (pass.truncated) return null; // Ü7: kesik açılımla değiştirilmez
+    if (e.type === 'HATCH') { // desenli tarama desen çizgilerine ayrılır (AutoCAD); dolu ve gradyan tarama sınırına
+      const segs = prims.flatMap((p) => (p.t === 'fill' && p.lines?.length ? patternSegments(p.rings, p.lines, { maxLines: TESS_LIMITS.explode, maxSegs: TESS_LIMITS.explode + 1 }) : [])), props = joinProps(e);
+      delete props.thickness;
+      if (segs.length > TESS_LIMITS.explode) return null;
+      if (segs.length) return segs.map(([x0, y0, x1, y1]) => (x0 === x1 && y0 === y1 ? { type: 'POINT', ...clone(props), position: { x: x0, y: y0, z: 0 } } : { type: 'LINE', ...clone(props), startPoint: { x: x0, y: y0, z: 0 }, endPoint: { x: x1, y: y1, z: 0 } }));
+    }
     return primsToEntities(prims);
   }
   return null;

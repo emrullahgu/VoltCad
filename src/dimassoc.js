@@ -11,6 +11,7 @@
 // Akış (src/hatchassoc.js deseni): document.commit → registerTxHook.after → dimAssocAfterCommit. Değişen / silinen
 // nesneye bağlı ölçüler yeniden hesaplanır; değişiklikler AYNI geri alma adımına eklenir (tek geri al).
 import { validUid } from './uid.js';
+import { replacedPairs } from './replaced.js';
 import { entityShapes, extIntersections } from './snaps.js';
 import { t, tc } from './i18n.js';
 
@@ -19,6 +20,8 @@ const TAU = Math.PI * 2;
 const P3 = (p) => ({ x: p[0], y: p[1], z: 0 });
 const xy = (p) => (p && Number.isFinite(p.x) && Number.isFinite(p.y) ? [p.x, p.y] : null);
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+// Çizim birimindeki toleransa yalnız kayan nokta yuvarlama payını ekle.
+const pointTol = (p, base = 1e-6) => base + 32 * Number.EPSILON * Math.max(Math.abs(p[0]), Math.abs(p[1]));
 const normA = (a) => { a %= TAU; return a < 0 ? a + TAU : a; };
 
 /** Bağlanabilir hedef türleri (ölçü, yazı vb. değil) */
@@ -221,7 +224,7 @@ export function resolveRef(ref, byUid, prev = null) {
  * @returns {object|null} ref (u, s, i?, t?, u2?) + {d}: bulunan noktaya uzaklık
  */
 export function findRefAt(doc, p, { tol = null, exclude = null, obj = false, byUid = null } = {}) {
-  const T = tol ?? 1e-6 * (1 + Math.abs(p[0]) + Math.abs(p[1]));
+  const T = tol ?? pointTol(p);
   const cand = [];
   const ids = doc.query ? doc.query(p[0] - T, p[1] - T, p[0] + T, p[1] + T) : [...doc.items.keys()];
   const near = [];
@@ -325,8 +328,7 @@ export function recomputeDim(e, byUid, o = {}) {
     if (sl.obj && res.r != null) radius = res.r;
   });
   after._dassoc = na;
-  const scale = 1 + Math.max(...oldP.filter(Boolean).map((p) => Math.abs(p[0]) + Math.abs(p[1])), 0);
-  const tol = 1e-9 * scale;
+  const tol = Math.max(1e-9, ...oldP.filter(Boolean).map((p) => pointTol(p, 1e-9)));
   const kind = dimKind(e);
   const d = newP.map((p, i) => (p && oldP[i] ? [p[0] - oldP[i][0], p[1] - oldP[i][1]] : [0, 0]));
   slots.forEach((sl, i) => { if (newP[i]) after[sl.key] = { ...(e[sl.key] || {}), ...P3(newP[i]), z: e[sl.key]?.z || 0 }; });
@@ -387,7 +389,7 @@ export function consistentAssoc(doc, e, byUid = uidIndex(doc)) {
     if (ref.k) return false;
     const p = xy(e[slots[i].key]);
     const res = resolveRef(ref, byUid, p);
-    if (!res || !p || dist(res.p, p) > 1e-7 * (1 + Math.abs(p[0]) + Math.abs(p[1]))) return false;
+    if (!res || !p || dist(res.p, p) > pointTol(p, 1e-7)) return false;
     any = true;
   }
   return any;
@@ -430,6 +432,30 @@ export function dimAssocAfterCommit(doc, changes, ctx = {}) {
     const u = c.after?.uid ?? c.before?.uid;
     if (u) touched.set(u, !c.after);
   }
+  // kırpılan / koparılan nesne yaşıyor: ölçü yeni ucu izler; ölçülen nokta aynı adımda doğan öteki parçada kaldıysa oraya bağlanır
+  const sources = new Map();
+  for (const { del, add } of replacedPairs(changes)) if (add.after.type !== 'DIMENSION') {
+    touched.set(add.after.uid, false);
+    sources.set(add.after.uid, del.id);
+  }
+  const born = sources.size ? changes.filter((c) => c && c.before == null && c.after && !sources.has(c.after.uid)) : [];
+  const rebind = (e) => {
+    const slots = dimSlots(e), r = e._dassoc.r.map((ref, i) => {
+      const p = ref && !ref.k && sources.has(ref.u) && xy(e[slots[i]?.key]);
+      if (!p) return ref;
+      const T = pointTol(p);
+      const now = resolveRef(ref, idx(), p);
+      if (now && dist(now.p, p) <= T) return ref;
+      for (const c of born) {
+        if (c.splitFrom != null && c.splitFrom !== sources.get(ref.u)) continue;
+        const x = doc.items.get(c.id)?.e;
+        if (!x) continue;
+        for (const q of refPoints(x)) if (q.s === ref.s && dist([q.x, q.y], p) <= T) return { u: x.uid, s: q.s, ...(q.i ? { i: q.i } : {}) };
+      }
+      return ref;
+    });
+    return { ...e, _dassoc: { ...e._dassoc, r } };
+  };
   if (!touched.size && !selfDims.size) return [];
   const deleted = new Set([...touched].filter(([, del]) => del).map(([u]) => u));
   const out = [];
@@ -450,7 +476,7 @@ export function dimAssocAfterCommit(doc, changes, ctx = {}) {
       let n = 0;
       slots.forEach((sl, i) => {
         const p0 = xy(self.before[sl.key]), p1 = xy(base[sl.key]);
-        if (na.r[i] && p0 && p1 && dist(p0, p1) > 1e-9 * (1 + Math.abs(p0[0]) + Math.abs(p0[1]))) { na.r[i] = null; n++; }
+        if (na.r[i] && p0 && p1 && dist(p0, p1) > pointTol(p0, 1e-9)) { na.r[i] = null; n++; }
       });
       if (!n) return;
       const after = clone(base);
@@ -459,11 +485,12 @@ export function dimAssocAfterCommit(doc, changes, ctx = {}) {
       droppedN++;
       return;
     }
+    if (born.length) base = rebind(base);
     const r = recomputeDim(base, idx(), { deleted });
     if (!r) return;
     const newly = r.broken - brokenCount(a);
-    if (!r.changed) return;
-    out.push({ id: it.id, before: clone(base), after: r.after });
+    if (!r.changed && base === it.e) return;
+    out.push({ id: it.id, before: clone(it.e), after: r.after });
     if (newly > 0) brokenN++; else regenN++;
   };
   for (const it of doc.items.values()) visit(it);

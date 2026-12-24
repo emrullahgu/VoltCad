@@ -143,7 +143,13 @@ export function ensureUniqueHandles(doc, changes) {
     const a = c?.after;
     if (!a || typeof a !== 'object') continue;
     const h = normHandle(a.handle);
-    if (doc.items.has(c.id)) { if (h) seen.add(h); continue; } // değişiklik: tutamaç aynen kalır
+    if (doc.items.has(c.id)) { // değişiklik: tutamaç aynen kalır
+      const e0 = doc.items.get(c.id).e, h0 = normHandle(e0?.handle);
+      if (h) seen.add(h);
+      // yeniden kurulan nesne tutamacını düşürmüşse geri alır; türü değiştiyse (BİRLEŞTİR: yay → daire) yenisi verilir — yoksa her kayıtta başka tutamaç yazılırdı
+      else if (h0 && ASSIGN_NEW.enabled) { a.handle = a.type === e0.type ? e0.handle : fresh(); seen.add(normHandle(a.handle)); }
+      continue;
+    }
     if (!h) {
       // tutamaçsız yeni nesne (çizim, kırp/ötele parçası…): AutoCAD gibi oluşturulurken kalıcı tutamaç alır
       if (!ASSIGN_NEW.enabled) continue;

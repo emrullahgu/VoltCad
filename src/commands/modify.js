@@ -146,7 +146,7 @@ export function stretchTool(ed) {
   let tl;
   const { ids: picked, winOf } = stretchPickset(ed) || { ids: [], winOf: () => null }; // editor.run seçimi hazırlar (yoksa "Nesneleri seçin" motoru: selectobj.js)
   let ids = picked;
-  const move = (e, id, dx, dy) => stretchEntity(e, winOf(id), dx, dy);
+  const move = (e, id, dx, dy) => stretchEntity(e, winOf(id), dx, dy, ed.doc.items.get(id)?.bbox);
   function apply(dx, dy) {
     ids = ids.filter((id) => ed.doc.items.has(id)); // ortak çalışmada bu arada silinmiş olabilir
     if (!ids.length) { ed.finishTool(t('Değişiklik yok')); return; }
@@ -193,7 +193,7 @@ export function breakTool(ed, at = false) {
     const parts = same ? breakAt(e, p) : ['ELLIPSE', 'SPLINE'].includes(e.type) ? breakCurve(e, p, q) : breakEntity(e, p, q);
     clearSel(ed);
     if (!parts) { msg(ed, same && e.type === 'CIRCLE' ? t('Daire tek noktadan koparılamaz') : same && lengthOf(e)?.closed ? t('Tam elips ve kapalı spline tek noktadan koparılamaz') : t('Kopma yapılamadı'), true); ed.finishTool(); return; }
-    ed.doc.commit(t('Kopar'), [{ id: tl.id, before: clone(e), after: null }, ...parts.map((x) => ({ id: newId(), before: null, after: x }))]);
+    ed.doc.commit(t('Kopar'), [{ id: tl.id, before: clone(e), after: null }, ...parts.map((x) => ({ id: newId(), before: null, after: x, splitFrom: tl.id }))]);
     ed.finishTool(t('Koparıldı → {length} parça', { length: parts.length }));
   }
   return promptTool(ed, {
@@ -332,7 +332,7 @@ export function lengthenTool(ed) {
     preview(ctx, r, c) {
       const id = tl.dyn ? tl.dyn.id : tl.kind && tl.kind !== 'dynamic' && c ? pickType(ed, c, TYPES) : null, e = id != null && ed.doc.items.get(id)?.e;
       const n = e && (tl.dyn ? lengthenTo(e, tl.dyn.p, c) : after(tl.kind, e, c));
-      if (n) { previewEntity(ctx, r, ed, n); drawLabel(ctx, r, c, fmt(len(n).length)); }
+      if (n) { previewEntity(ctx, r, ed, n); const L = len(n); if (L) drawLabel(ctx, r, c, fmt(L.length)); }
     },
   });
 }

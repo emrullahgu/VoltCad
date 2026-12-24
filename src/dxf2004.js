@@ -1,6 +1,7 @@
 // DXF 2004 (AC1018) yazıcı — MTEXT, LWPOLYLINE, HATCH, SPLINE, ELLIPSE, çizgi kalınlığı, gerçek renk korunur.
 // İskelet (tablolar, sözlükler, yerleşimler) ezdxf ile üretilmiş şablondan gelir; bu modül kayıtları ve varlıkları ekler.
 // Ölçü (DIMENSION), MLEADER, TABLE, LEADER blok/ilkel geometri olarak patlatılarak yazılır.
+import { beziersOf, splineOf } from './joincurves.js';
 import { polyWidths } from './dxf/polywidth.js';
 import { DXF2004_TEMPLATE } from './dxf-template.js';
 import { nearestAci } from './colors.js';
@@ -271,6 +272,7 @@ function writeDxf(doc, opts) {
     if (t.xScale && t.xScale !== 1) out.f(41, t.xScale);
     if (t.obliqueAngle) out.f(51, t.obliqueAngle * R2D);
     out.s(7, styles.name(t.styleName));
+    if (t.generationFlag) out.i(71, t.generationFlag); // ters / baş aşağı yazı
     if (t.halign) out.i(72, t.halign);
     if (t.halign || t.valign) { const p = t.endPoint && (t.endPoint.x || t.endPoint.y) ? t.endPoint : t.startPoint; out.pt(11, p); }
   };
@@ -437,7 +439,7 @@ function writeDxf(doc, opts) {
       case 'LWPOLYLINE': case 'POLYLINE2D': {
         const v = (e.vertices || []).filter((q) => !(q.flag & 16));
         common('LWPOLYLINE', e, owner, 'AcDbPolyline');
-        out.i(90, v.length); out.i(70, (e.flag & 1) ? 1 : 0);
+        out.i(90, v.length); out.i(70, e.flag & 129); // 1 kapalı, 128 çizgi tipi üretimi
         const W = polyWidths(e, v);
         if (W.constant) out.f(43, W.constant);
         if (e.elevation) out.f(38, e.elevation);
@@ -454,6 +456,9 @@ function writeDxf(doc, opts) {
         return;
       }
       case 'SPLINE': {
+        if (opts.dwg && (e.flag & 1) && !(e.controlPoints?.length >= 2) && e.fitPoints?.length > 2) { // R2000 DWG'de uydurma eğrisinin kapalı bayrağı yok: denetim noktalarıyla
+          const B = beziersOf(e); if (B?.length) e = { ...e, ...splineOf(B, {}, true) };
+        }
         const cps = e.controlPoints || [], fps = e.fitPoints || [];
         if (cps.length < 2 && fps.length < 2) return;
         common('SPLINE', e, owner, 'AcDbSpline');
@@ -493,14 +498,14 @@ function writeDxf(doc, opts) {
         const s = enc(e.text || '');
         for (let k = 0; k + 250 < s.length; k += 250) out.raw(3, s.slice(k, k + 250));
         out.raw(1, s.slice(Math.floor(Math.max(0, s.length - 1) / 250) * 250));
-        out.s(7, styles.name(e.styleName));
+        out.s(7, styles.name(e.styleName)); extr(e);
         if (e.direction && (e.direction.x || e.direction.y)) out.pt(11, e.direction); else if (e.rotation) out.f(50, e.rotation * R2D);
         if ((e.lineSpacing && e.lineSpacing !== 1) || e.lineSpacingStyle === 2) { out.i(73, e.lineSpacingStyle === 2 ? 2 : 1); out.f(44, e.lineSpacing || 1); } // 73: 1 en az, 2 tam
         return;
       }
       case 'ATTDEF': {
         const t = typeof e.text === 'object' ? e.text : e;
-        common('ATTDEF', e, owner, 'AcDbText'); textBody({ ...t, text: t.text || '' }); out.raw(100, 'AcDbAttributeDefinition');
+        common('ATTDEF', e, owner, 'AcDbText'); textBody({ ...t, text: t.text || '' }); extr(t); out.raw(100, 'AcDbAttributeDefinition');
         out.s(3, e.prompt || e.tag || ''); out.s(2, e.tag || 'TAG'); out.i(70, e.flags || 0); if (t.valign) out.i(74, t.valign);
         if (lock) out.i(280, e.lockPosition || e.lockPositionFlag ? 1 : 0); // konum kilidi (R2007+)
         return;
@@ -522,7 +527,7 @@ function writeDxf(doc, opts) {
           for (const a of atts) {
             const t = typeof a.text === 'object' ? a.text : a;
             const a0 = out.a.length;
-            common('ATTRIB', a, ih, 'AcDbText'); textBody({ ...t, text: t.text || '' });
+            common('ATTRIB', a, ih, 'AcDbText'); textBody({ ...t, text: t.text || '' }); extr(t);
             out.raw(100, 'AcDbAttribute'); out.s(2, a.tag || 'TAG'); out.i(70, a.flags || 0); if (t.valign) out.i(74, t.valign);
             if (lock) out.i(280, a.lockPosition || a.lockPositionFlag ? 1 : 0);
             if (a._pass) writePassAttrib(a, a0, extW);
@@ -582,7 +587,7 @@ function writeDxf(doc, opts) {
         const r = rings[k] || [];
         out.i(92, ((bp.boundaryPathTypeFlag || 1) & ~2) | 2);
         out.i(72, 0); out.i(73, 1); out.i(93, r.length / 2);
-        for (let i = 0; i < r.length; i += 2) { out.f(10, r[i]); out.f(20, r[i + 1]); }
+        for (let i = 0; i < r.length; i += 2) { out.f(10, r[i] * z); out.f(20, r[i + 1]); } // halka WCS, kayıt OCS (normal −Z)
       }
       out.i(97, 0);
     });

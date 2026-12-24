@@ -737,6 +737,7 @@ export function divideTool(ed, isMeasure) {
     const ends = isMeasure ? endsOf(e) : null;
     const fromEnd = !!ends && dist(S.pick, ends[1]) < dist(S.pick, ends[0]);
     const r = divideMeasure(e, isMeasure ? { d: v, fromEnd, blocks: ed.doc.blocks } : { n: v, blocks: ed.doc.blocks });
+    if (r?.tooMany) { msg(ed, t('Parça sayısı 2 ile 32767 arasında olmalı'), true); return true; }
     if (!r || !r.points.length) { msg(ed, t('Nokta üretilemedi'), true); return true; }
     const props = ed.newEntityProps(), sym = S.block && SYMBOLS.find((x) => x.name === S.block);
     const size = sym ? ed.app.symbolSize || +(ed.defaultTextHeight() * 3).toPrecision(2) : 1;

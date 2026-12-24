@@ -14,7 +14,6 @@ import { newItemId } from './itemid.js';
 import { freshIdentity } from './dxfident.js';
 import { findBoundary } from './boundary.js';
 import * as GT from './griptool.js'; // Ü3.3: tutamaçlar ve sıcak tutamaç kipleri
-import { isNativeML, stretchMLeader } from './mleader.js'; // d3b/annot
 import * as i18n from './i18n.js';
 import { t, tn, tOut, parseNum } from './i18n.js';
 import { SYSVARS, formatSysvar } from './sysvars.js';
@@ -40,11 +39,11 @@ import { peditTool } from './commands/pedit.js';
 import { lookupDefault, parseCommandWord, hasPrefix, pgpState } from './cmdline/pgp.js'; // Ü1.3: acad.pgp, önekler
 import { runTransparent, resumeTransparent, cancelTransparent, isTransparentInput } from './cmdline/transparent.js'; // Ü1.3: şeffaf komut yığını
 import * as SO from './selectobj.js'; // Ü3.2: "Nesneleri seçin" motoru
-import { inPoly } from './selectgeom.js';
-import { erasing } from './oops.js';
+import { stretchEntity } from './stretch.js';
 import { beginCommandUndo, endCommandUndo } from './cmdundo.js'; // bir komut = bir geri alma adımı
 import { drawCursor } from './options/cursor.js'; // Ü5.5: CURSORSIZE, PICKBOX
 import { wheelFactor } from './options/sysvars.js'; // Ü5.5: ZOOMFACTOR, ZOOMWHEEL
+import { erasing, noteErased } from './oops.js';
 import * as SEL from './selection.js'; // Ü3.1: AutoCAD seçim modeli (PICKADD, tık-tık pencere, önizleme, döngü, PICKFIRST)
 import { zoomTool, parseZoomInput, ZOOM_KEYWORDS } from './cmdline/zoom.js'; // Ü1.3: ZOOM seçenekleri, gerçek zamanlı
 export { parseZoomInput, ZOOM_KEYWORDS };
@@ -1516,7 +1515,7 @@ const TOOLS = {
     const ids = [...ed.sel];
     let t;
     const ttl = () => (t.copy ? i18n.t('DÖNDÜR (kopya)') : i18n.t('DÖNDÜR'));
-    const ang = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
+    const ang = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]) - (ed.ucs?.a || 0); // yazılan açı gibi UCS'nin X ekseninden
     function apply(angle) {
       ed.app.rotAngle = Math.round(((angle * 180) / Math.PI) * 1e6) / 1e6; // AutoCAD: sonraki DÖNDÜR'de varsayılan
       if (Math.abs(angle) < 1e-12 && !t.copy) { ed.finishTool(); return; }
@@ -1557,7 +1556,7 @@ const TOOLS = {
         if (!t.pts.length || t.ref === 'ref' || t.ref === 'pts1') return;
         if (t.ref === 'pick2') { linePath(ctx, r, [t.refPts[0], c]); return; }
         const [bx, by] = t.pts[0];
-        const a = (t.ref === 'pts2' ? ang(t.newPts[0], c) : Math.atan2(c[1] - by, c[0] - bx)) - (t.ref === 'new' || t.ref === 'pts2' ? t.refAng : 0);
+        const a = (t.ref === 'pts2' ? ang(t.newPts[0], c) : ang(t.pts[0], c)) - (t.ref === 'new' || t.ref === 'pts2' ? t.refAng : 0);
         linePath(ctx, r, [t.ref === 'pts2' ? t.newPts[0] : t.pts[0], c]);
         previewPrims(ctx, r, ed, ids, mul(translate(bx, by), mul(rotate(a), translate(-bx, -by))));
         label(ctx, r, c, `${fmt(deg(a), 2)}°`);
@@ -1636,7 +1635,7 @@ const TOOLS = {
     return promptTool(ed, {
       pts: [], m: null,
       base: () => t.pts[0],
-      start(tt) { t = tt; if (cv(ed, 'MIRRTEXT') === 1) ed.app.message(i18n.t('MIRRTEXT = 1 desteklenmiyor: yazılar okunur kalır'), true); p1(); },
+      start(tt) { t = tt; p1(); },
       mat(a, b) {
         const an = Math.atan2(b[1] - a[1], b[0] - a[0]);
         const c = Math.cos(2 * an), s = Math.sin(2 * an);
@@ -1796,7 +1795,8 @@ const TOOLS = {
         ed.doc.blocks.set(name, { name, basePoint: { x: 0, y: 0, z: 0 }, entities: ents });
         const ins = { type: 'INSERT', ...ed.newEntityProps(), name, insertionPoint: { x: p[0], y: p[1], z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0, columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } };
         const insId = newId();
-        ed.doc.commit(i18n.t('Blok oluştur: {name}', { name }), [...ids.map((id) => ({ id, before: structuredClone(ed.doc.items.get(id).e), after: null })), { id: insId, before: null, after: ins }]);
+        const op = ed.doc.commit(i18n.t('Blok oluştur: {name}', { name }), [...ids.map((id) => ({ id, before: structuredClone(ed.doc.items.get(id).e), after: null })), { id: insId, before: null, after: ins }]);
+        noteErased(ed.doc, op);
         ed.sel.clear(); ed.sel.add(insId); ed.selectionChanged();
         ed.finishTool(i18n.t('"{name}" bloğu oluşturuldu ({length} nesne)', { name, length: ents.length }));
       },
@@ -1902,30 +1902,6 @@ function suggestBlockName(doc) {
   return 'BLOK_' + i;
 }
 
-/** STRETCH: pencere içindeki uç noktaları/köşeleri taşı; tamamen içindeki veya ekleme noktası içerdeki nesneyi bütün taşı */
-function stretchEntity(e, win, dx, dy) {
-  const [x0, y0, x1, y1] = win;
-  const areas = [win, ...(win.more || [])]; // Ü3.4: aynı nesneyi kesen öteki pencereler; Ü3.2: w.poly — kement / KÇokgen
-  const inw = (p) => p && areas.some((w) => p.x >= w[0] && p.x <= w[2] && p.y >= w[1] && p.y <= w[3] && (!w.poly || inPoly(p.x, p.y, w.poly)));
-  const mv = (p) => { p.x += dx; p.y += dy; };
-  switch (e.type) {
-    case 'LINE': if (inw(e.startPoint)) mv(e.startPoint); if (inw(e.endPoint)) mv(e.endPoint); return;
-    case 'LWPOLYLINE': case 'POLYLINE2D': case 'POLYLINE3D': {
-      const flip = e.extrusionDirection?.z < -0.5 ? -1 : 1;
-      for (const v of e.vertices || []) if (inw({ x: v.x * flip, y: v.y })) { v.x += dx * flip; v.y += dy; }
-      return;
-    }
-    case 'DIMENSION':
-      if (e._native) { for (const k of ['subDefinitionPoint1', 'subDefinitionPoint2', 'definitionPoint']) if (inw(e[k])) mv(e[k]); return; }
-      transformEntity(e, translate(dx, dy)); return;
-    case 'MULTILEADER': case 'MLEADER': if (isNativeML(e)) { stretchMLeader(e, [x0, y0, x1, y1], dx, dy); return; } // d3b/annot: yalnız penceredeki köşeler
-    // falls through
-    default: {
-      const ref = e.insertionPoint || e.center || e.startPoint || e.position;
-      if (!ref || inw(ref)) transformEntity(e, translate(dx, dy));
-    }
-  }
-}
 
 function constraintTool(ed, type) {
   const two = ['PAR', 'PERP', 'EQ', 'CONC', 'COIN'].includes(type);
@@ -2111,8 +2087,8 @@ function distToPolyline(x, y, pts, closed) {
 function textHit(p, x, y) {
   const c = Math.cos(-p.rot), s = Math.sin(-p.rot);
   const dx = x - p.x, dy = y - p.y;
-  const u = dx * c - dy * s, v = dx * s + dy * c;
-  const w = p.str.length * p.h * 0.85 * (p.wf || 1);
+  const u = (dx * c - dy * s) * (p.wf < 0 ? -1 : 1), v = dx * s + dy * c; // eksi genişlik çarpanı: ters yazı
+  const w = p.str.length * p.h * 0.85 * Math.abs(p.wf || 1);
   const u0 = p.ha === 'center' ? -w / 2 : p.ha === 'right' ? -w : 0;
   const v0 = p.va === 'middle' ? -p.h / 2 : p.va === 'top' ? -p.h : -p.h * 0.25;
   return u >= u0 && u <= u0 + w && v >= v0 && v <= v0 + p.h * 1.25;

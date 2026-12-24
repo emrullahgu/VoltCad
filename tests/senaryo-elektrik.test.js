@@ -24,6 +24,7 @@ import { evaluate } from '../src/rules.js';
 import { panelLevelIssues } from '../src/rules/panel-level.js';
 import { rowReportFinding } from '../src/rules/report.js';
 import { encodeVcad, decodeVcad } from '../src/vcadfile.js';
+import { CMIN } from '../src/ampacity.js';
 import { applyCable } from '../src/catalog.js';
 import { catalogLinks } from '../src/spec/sartname.js';
 import { resolveSource } from '../src/reports.js';
@@ -321,7 +322,7 @@ test('pano ısıl hesabı, kayıp ve pano girişi aynı en yüklü faz akımın�
 test('en küçük kısa devre akımı: pano cetveli ile IEC 60909 bileşen hesabı uyuşur, cetvel güvenli tarafta', () => {
   const P = sanayi(), m = computeProject(P.list, P.source), sc = scAnalyze(buildNetModel({ project: P }), { settings: { motors: 'off' } });
   for (const b of sc.buses) { const k = m.get(b.id.slice(2)).Ik1min / b.Ik1min; assert.ok(k <= 1 && k > 0.85, `${b.id} ${k}`); }
-  const c = m.get('MCC').rows[2]; near(c.loop.Ikmin, (0.95 * 230) / (m.get('MCC').Ze + loop(55, 10)), 1e-9);
+  const c = m.get('MCC').rows[2]; near(c.loop.Ikmin, (CMIN * 230) / (m.get('MCC').Ze + loop(55, 10)), 1e-9);
 });
 
 test('kablo adı: tek damarlı, iç içe paralel, damar notu, ayrı PE; paralel sayısı addan silinince n de silinir', () => {

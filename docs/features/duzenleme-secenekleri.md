@@ -1,4 +1,4 @@
-# Düzenleme seçenekleri: FILLET, CHAMFER, LENGTHEN, PEDIT, JOIN, BREAK, BLEND, EXPLODE (Ü3.4)
+# Düzenleme seçenekleri: FILLET, CHAMFER, LENGTHEN, PEDIT, SPLINEDIT, JOIN, BREAK, BLEND, EXPLODE (Ü3.4)
 
 Kod: `src/editgeom.js` (köşe, uzunluk, geçiş eğrisi), `src/joincurves.js` (birleştirme), `src/affine.js` (eşit olmayan ölçek) — üçü de saf geometri; komutlar `src/commands/` (`corner.js`, `modify.js`, `pedit.js`, `blend.js`, `explode.js`), kayıt `src/ext/editcmds.js`. Testler: `tests/u3-duzen-geometri.test.js`, `tests/u3-duzen-denetim.test.js`, `tests/u3-duzen-komut.test.js`. İstem sırası tablosu: [komut-esligi.md](komut-esligi.md). KIRP / UZAT: [trimmodes.md](trimmodes.md).
 
@@ -10,6 +10,7 @@ Kod: `src/editgeom.js` (köşe, uzunluk, geçiş eğrisi), `src/joincurves.js` (
 | `CHA` CHAMFER / PAH | İki doğru parça arasında pah: iki mesafe ya da uzunluk ve açı. Shift: keskin köşe. |
 | `LEN` LENGTHEN / UZUNLUK DEĞİŞTİR | Fark, Yüzde, Toplam, Dinamik. Çizgi, yay, elips yayı, açık polyline (uç parça yay olabilir) ve açık spline. Spline yalnız kısalır. |
 | `PE` PEDIT | Çoklu'da Kapat ve Aç birlikte sunulur; Birleştir tolerans ve birleştirme türü sorar. Spline dönüştürülürken duyarlık sorulur. |
+| `SPLINEDIT` / `SPLINEDUZENLE` | Spline'ı (ya da PEDIT Spline ile uydurulmuş polyline'ı) düzenler: Kapat/Aç, Birleştir, Uydurma verisi (ekle, sil, taşı, teğet, temizle), Köşe düzenle (denetim noktası ekle, sil, taşı, ağırlık, derece yükselt), Polyline'a dönüştür, Ters çevir. |
 | `J` JOIN / BİRLEŞTİR | Çizgi, yay, polyline, elips yayı, spline, 3B polyline. |
 | `BR` BREAK / KOPAR | İki nokta arası silinir; `@` aynı noktadan böler. |
 | `BREAKATPOINT` / `NOKTADANKOPAR` | Nesne, sonra tek nokta: nesne o noktadan bölünür, parça silinmez. |
@@ -26,7 +27,7 @@ Kod: `src/editgeom.js` (köşe, uzunluk, geçiş eğrisi), `src/joincurves.js` (
 - Kapalı polyline ile ayrı bir nesne arasında yalnız `kırpMa` (No trim) modunda yay eklenir.
 - Polyline seçeneği tüm doğru–doğru köşeleri işler. FILLET'te eski köşe yayları yeni yarıçapla yenilenir; yarıçap 0 ise kaldırılır.
 - Paralel iki doğruda yay, aradaki uzaklığın yarısı yarıçaplı yarım dairedir; yarıçap ayarına bakılmaz.
-- Yeni yay ya da pah, iki nesne aynı katmandaysa onların ortak özelliklerini, değilse geçerli özellikleri alır.
+- Yeni yay ya da pah, iki nesne aynı katmandaysa onların ortak özelliklerini (renk, çizgi tipi ve ölçeği, çizgi kalınlığı, saydamlık, kalınlık), değilse geçerli özellikleri alır.
 
 ## PEDIT Çoklu → Birleştir
 
@@ -55,7 +56,15 @@ Sonuç ilk seçilen polyline'ın yerini alır ve onun özelliklerini taşır. Ge
 - Öznitelikler AutoCAD'deki gibi etiketlerine (ATTDEF) döner; değerler gerekliyse BURST kullanın.
 - Eşit olmayan ölçekli blokta daire ve yay kesin elipse, spline spline'a dönüşür. İç içe blok eksenleri dik kalıyorsa blok olarak kalır, eğiliyorsa parçalanır.
 - Çok büyük blok (sınırdan çok nesne oluşturacak olan) parçalanmaz, olduğu gibi kalır ve ileti nedeni söyler. Aynı ileti "parçalanabilir" kapalı, boş, tanımı eksik ve kilitli katmandaki nesneleri de sayar.
+- Desenli tarama desen çizgilerine (nokta deseni noktalara) ayrılır ve kaynağın katmanını, rengini taşır. Dolu ve gradyan tarama sınır çizgisine döner. Sınırdan çok çizgi çıkacaksa parçalanmaz.
 - Elips ve spline parçalanmaz (AutoCAD). Polyline'ın genişliği yitirilir; ileti bunu bildirir.
+
+## Nesnenin kimliği ve kopyası
+
+- KIRP ve KOPAR sonrası ilk parça çizim sırasındaki yerini ve türü değişmediyse tutamacını korur. Bütün parçalar kaynak nesnenin gruplarında kalır. Ölçülen uç başka parçada kaldıysa ölçü o parçaya bağlanır. UZAT ve BİRLEŞTİR de kaynak nesnenin grup üyeliğini korur (`src/replaced.js`, `src/dimassoc.js`).
+- İlişkili ölçünün bağlantı toleransı çizim birimiyle belirlenir. Büyük koordinatlarda ölçü kopyası kendi çizgisinin kopyasını izler.
+- Bir grubun bütün üyeleri birlikte kopyalanınca (KOPYALA, AYNALA, DİZİ, pano) kopyalar adsız bir grup (`*A1`…) olur. Üyelerin bir bölümü kopyalanırsa grup oluşmaz.
+- Elips ve spline eğrilik yarıçapından fazla ötelenince geri dönen ilmekler atılır; kalan parça yoksa öteleme yapılmaz (`src/offsetcurve.js`).
 
 ## Bağıntılar
 
@@ -66,6 +75,8 @@ Sonuç ilk seçilen polyline'ın yerini alır ve onun özelliklerini taşır. Ge
 
 ## Sınırlamalar
 
+- SPLINEDIT'te Uydurma verisi → Kink ve toLerance yok. Uydurma noktalarının z'leri farklı olan spline'ın uydurma verisi düzenlenmez.
+- Daire kırpılınca yaya dönüşür ve yeni tutamaç alır. Kırpılan nesnenin geometrik kısıtları silinir. Sınırı kırpılan ya da koparılan taramanın ilişkisi kopar.
 - Elips ya da spline içeren köşede çok sığ (neredeyse teğet) kesişimler bulunamayabilir.
 - PEDIT duyarlığı VoltCAD'de "her spline aralığı duyarlık + 1 doğru parçası" demektir; AutoCAD'in köşe sayısıyla aynı olmayabilir. PLINECONVERTMODE (yaylarla dönüştürme) yok.
 - XLINE ve RAY bu komutların hiçbirinde kullanılamaz (KIRP / UZAT kenarı da olamaz).
