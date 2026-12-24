@@ -143,7 +143,7 @@ export function chamferTool(ed) {
   const d2At = (phi) => { const A = g('CHAMFERD') * D2R, th = Math.PI - A - phi; return th > 1e-9 ? (g('CHAMFERC') * Math.sin(A)) / Math.sin(th) : NaN; };
   const setD = (a, b) => { sv(ed, 'CHAMFERA', a); sv(ed, 'CHAMFERB', b); sv(ed, 'CHAMMODE', 0); };
   return cornerTool(ed, {
-    chamfer: true, types: ['LINE', 'LWPOLYLINE', 'POLYLINE2D'],
+    chamfer: true, types: ['LINE', 'LWPOLYLINE', 'POLYLINE2D', 'XLINE', 'RAY'],
     kwFirst: [KW.undo, KW.polyline, KW.distance, KW.angle, KW.trim, KW.chMethod, KW.multiple], kwSecond: [KW.distance, KW.angle, KW.chMethod],
     title: (tl) => (tl.multiple ? t('PAH ({v}, çoklu)', { v: cur() }) : t('PAH ({v})', { v: cur() })),
     show: () => msg(ed, trim() ? t('(KIRP modu) Geçerli pah {v}', { v: cur() }) : t('(KIRPMA modu) Geçerli pah {v}', { v: cur() })),

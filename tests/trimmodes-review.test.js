@@ -121,14 +121,14 @@ test('büyük koordinatlar (5·10⁶): kırpma ve uzatma tam değerde', () => {
   assert.equal(ex.e.endPoint.x - X, 150);
 });
 
-test('sınır kutusu olmayan XLINE (çizilmez, seçilemez) kesici sayılmaz — "görünür nesneler" kuralı', () => {
+test('XLINE sınır kutusu olmasa da görünür nesnedir: bazı uzakta olsa bile kesici sayılır', () => {
   const doc = new CadDocument();
   const [h] = doc.addEntities('x', [L(0, 0, 100, 0)]);
   const [xl] = doc.addEntities('x', [{ type: 'XLINE', layer: '0', firstPoint: { x: 30, y: 1000, z: 0 }, unitDirection: { x: 0, y: 1, z: 0 } }, L(70, -10, 70, 10)]);
   assert.equal(doc.items.get(xl).bbox, null);
-  assert.equal(collectEdges(doc, { ids: new Set([xl]) }).length, 0);
+  assert.equal(collectEdges(doc, { ids: new Set([xl]) }).length, 1);
   const r = trimAt(doc.items.get(h).e, 40, 0, collectEdges(doc, { exclude: h }));
-  assert.deepEqual(xs(r.add), [[70, 100]]); // yalnız x = 70 kesici: 0..70 silinir
+  assert.deepEqual(xs(r.add), [[0, 30], [70, 100]]);
 });
 
 /** Araçların kullandığı Editor alt kümesi */

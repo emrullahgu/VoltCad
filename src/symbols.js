@@ -117,7 +117,7 @@ export function makeVisibilityBlock(doc, name, states) {
     for (const e of b.entities || []) {
       const c = structuredClone(e);
       // taban noktasını ortak orijine kaydır
-      for (const k of ['startPoint', 'endPoint', 'center', 'insertionPoint', 'position', 'corner1', 'corner2', 'corner3', 'corner4']) if (c[k]) { c[k].x -= bp.x; c[k].y -= bp.y; }
+      for (const k of ['startPoint', 'endPoint', 'center', 'insertionPoint', 'position', 'corner1', 'corner2', 'corner3', 'corner4', 'firstPoint']) if (c[k]) { c[k].x -= bp.x; c[k].y -= bp.y; }
       if (c.vertices) for (const v of c.vertices) { v.x -= bp.x; v.y -= bp.y; }
       idx.push(entities.length); entities.push(c);
     }

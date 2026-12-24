@@ -18,6 +18,7 @@ import { distanceInfo, pathLength, polygonInfo, radiusInfo, arcAngle, angleAtVer
 import { MATCH_PROPS, defaultMatchSettings, matchProps, settingsSummary } from '../matchprop.js';
 import { colorValue, colorText, lwIndex, LW_OPTIONS, transValue } from '../props/common.js';
 import { prompt } from '../prompt.js';
+import { forView } from '../infline.js'; // XLINE / RAY
 import { t, tn, numLocale } from '../i18n.js';
 
 const clone = (o) => structuredClone(o);
@@ -92,7 +93,7 @@ function highlightItem(ctx, r, ed, it) {
   if (it.prims.some((p) => p.t === 'text') && it.prims.length < 50) { previewEntity(ctx, r, ed, it.e); return; }
   const path = new Path2D();
   let budget = 100000;
-  for (const p of it.prims) {
+  for (const p of forView(it.prims, r)) {
     const rings = p.t === 'pl' ? [p.pts] : p.t === 'fill' || p.t === 'wipe' ? p.rings : [];
     for (const rg of rings) for (let i = 0; i < rg.length && budget-- > 0; i += 2) { const [x, y] = r.toScreen(rg[i], rg[i + 1]); i ? path.lineTo(x, y) : path.moveTo(x, y); }
   }

@@ -1,5 +1,6 @@
 // İç noktadan kapalı sınır bulma (AutoCAD BHATCH "iç nokta seç" benzeri).
 // Görünür çizgi parçaları kesişimlerinden bölünür, düzlemsel graf kurulur ve noktayı içeren yüz izlenir.
+import { clipInfs, infRegion } from './infline.js'; // XLINE / RAY
 
 /**
  * @returns {number[]|null} düz halka [x0,y0,x1,y1,...] (CCW) veya bulunamazsa null
@@ -7,12 +8,13 @@
 export function findBoundary(doc, px, py, region, maxSegs = 40000) {
   // 1) parçaları topla
   const segs = [];
+  const wide = infRegion(region);
   const ids = doc.query(region[0], region[1], region[2], region[3]);
   for (const id of ids) {
     const it = doc.items.get(id);
-    if (!it?.bbox || !doc.isVisible(it)) continue;
-    for (const p of it.prims) {
-      if (!doc.primVisible(p) || p.infinite || (p.ph && p.tc)) continue; // u2-2-ole-onizleme-fix: OLE önizleme içeriği sınır değil (yalnız çerçeve)
+    if (!(it?.bbox || it?.inf) || !doc.isVisible(it)) continue;
+    for (const p of clipInfs(it.prims, wide)) {
+      if (!doc.primVisible(p) || (p.ph && p.tc)) continue; // u2-2-ole-onizleme-fix: OLE önizleme içeriği sınır değil (yalnız çerçeve)
       const rings = p.t === 'pl' && !p.point ? [[p.pts, p.closed]] : p.t === 'fill' && !p.hatch ? p.rings.map((r) => [r, true]) : [];
       for (const [r, closed] of rings) {
         const n = r.length;

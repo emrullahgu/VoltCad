@@ -6,6 +6,7 @@
 // (kırpılmaz).
 import { piecesOf, nearestOnPiece, subEntity, writeWidths, elevationOf, uprightClone } from './modify.js';
 import { curveOf, nearestParam } from './curves.js';
+import { isInf, infEntity, infPiece, infParam } from './infline.js';
 
 const TAU = Math.PI * 2;
 const clone = (o) => structuredClone(o);
@@ -19,7 +20,7 @@ const mulV = (u, s) => [u[0] * s, u[1] * s];
 const angOf = (c, p) => Math.atan2(p[1] - c[1], p[0] - c[0]);
 const unit = (v) => { const L = Math.hypot(v[0], v[1]) || 1; return [v[0] / L, v[1] / L]; };
 const acosC = (x) => Math.acos(Math.max(-1, Math.min(1, x)));
-export const CORNER_TYPES = ['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE', 'SPLINE'];
+export const CORNER_TYPES = ['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE', 'SPLINE', 'XLINE', 'RAY'];
 
 // ---------------------------------------------------------------- taşıyıcılar
 function pieceCarrier(pc, closed = false) {
@@ -56,8 +57,18 @@ function curveCarrier(e) {
   return { ...base, k: 'S', d: (t) => numDeriv(N, Math.min(C.t1, Math.max(C.t0, t))), n: Math.min(1500, Math.max(200, 24 * (e.controlPoints?.length || e.fitPoints?.length || 8))), knots: e.knots || [] };
 }
 
+/** XLINE / RAY taşıyıcısı: parametre bazdan uzaklık, uçlar ±sonsuz */
+function infCarrier(e) {
+  const g = infEntity(e);
+  if (!g) return null;
+  const a = [g.x, g.y], u = [g.dx, g.dy];
+  return { k: 'L', inf: true, a, u, t0: g.ray ? 0 : -Infinity, t1: Infinity, closed: false, ev: (t) => along(a, u, t), d: () => u, at: (p) => dot(sub(p, a), u) };
+}
+const spanOf = (c) => (c.inf ? 1 : c.t1 - c.t0);
+
 /** Seçilen nesne: {e, poly, closed, P, i, c: taşıyıcı, p, tp: seçimin parametresi}. i: parça dizini. Uygun değilse null */
 function pickCurve(e, p) {
+  if (isInf(e)) { const c = infCarrier(e); return c && { e, poly: false, closed: false, c, p, tp: infParam(e, p[0], p[1]) }; }
   if (e.type === 'ELLIPSE' || e.type === 'SPLINE') {
     const c = curveCarrier(e);
     return c && { e, poly: false, closed: c.closed, c, p, tp: nearestParam(c.C, p[0], p[1]).t };
@@ -103,12 +114,19 @@ function candidates(A, B, r) {
 }
 /** Elips / spline içeren çiftler: örneklenmiş öteleme eğrilerinin kesişiminden başlayan Newton (2×2) */
 function numericCandidates(A, B, r) {
+  // sonsuz doğru, öteki eğrinin çevresindeki parçasıyla temsil edilir (doğru zaten uçlarının ötesinde de aranır)
+  const near = (g, o) => {
+    if (!g.inf) return g;
+    const ts = Array.from({ length: 33 }, (_, i) => g.at(o.ev(o.t0 + ((o.t1 - o.t0) * i) / 32)));
+    return { ...g, t0: Math.min(...ts) - 2 * r - 1, t1: Math.max(...ts) + 2 * r + 1 };
+  };
+  [A, B] = [near(A, B), near(B, A)];
   const bb = [Infinity, Infinity, -Infinity, -Infinity];
   for (const g of [A, B]) for (let i = 0; i <= 32; i++) { const p = g.ev(g.t0 + ((g.t1 - g.t0) * i) / 32); bb[0] = Math.min(bb[0], p[0]); bb[1] = Math.min(bb[1], p[1]); bb[2] = Math.max(bb[2], p[0]); bb[3] = Math.max(bb[3], p[1]); }
   const size = bb[2] - bb[0] + bb[3] - bb[1] + 2 * r, tol = 1e-11 * Math.max(1, size, Math.abs(bb[0]), Math.abs(bb[1]));
   const off = (g, s) => (t) => { const p = g.ev(t); if (!s) return p; const u = unit(g.d(t)); return [p[0] - u[1] * s, p[1] + u[0] * s]; };
   const sample = (g) => {
-    const [lo, hi, n] = g.k === 'L' ? [-size * 2, g.t1 + size * 2, 1] : g.period ? [g.t0, g.t0 + TAU, g.n || 360] : [g.t0, g.t1, g.n];
+    const [lo, hi, n] = g.k === 'L' ? [g.t0 - size * 2, g.t1 + size * 2, 1] : g.period ? [g.t0, g.t0 + TAU, g.n || 360] : [g.t0, g.t1, g.n];
     const ts = Array.from({ length: n + 1 }, (_, i) => lo + ((hi - lo) * i) / n);
     const base = ts.map((t) => { const p = g.ev(t), u = r ? unit(g.d(t)) : [0, 0]; return [p, u]; }); // eğri ve teğet bir kez değerlendirilir
     return { ts, base, lo, hi, free: g.k === 'L' || !!g.period };
@@ -158,7 +176,7 @@ function newton2(f, g, t, w, hA, hB, tol) {
 
 /** t noktasından s yönündeki kısım kalacaksa geçerli parametre (yay/elips turu açılır); kalan kısım yoksa null */
 function keptParam(o, t, s) {
-  const c = o.c, eps = 1e-9 * (c.t1 - c.t0);
+  const c = o.c, eps = 1e-9 * spanOf(c);
   if (!s) return t;
   if (c.period) {
     let x = c.t0 + norm(t - c.t0); if (c.t0 + TAU - x < eps) x = c.t0;
@@ -201,7 +219,11 @@ function bestCorner(o1, o2, r) {
 /** Paralel iki doğru: aralarındaki uzaklık çaplı yarım daire (yarıçaptan bağımsız); ikinci doğru birincinin ucuna hizalanır */
 function parallelCorner(o1, o2) {
   const A = o1.c, B = o2.c, h = cross(A.u, sub(B.a, A.a));
-  if (Math.abs(h) < 1e-9 * Math.max(1, A.t1, B.t1)) return null; // eşdoğrusal
+  if (A.inf && A.t0 < 0) { // XLINE'ın ucu yok: öteki nesnenin ucuna hizalanır
+    const k = B.inf && B.t0 < 0 ? null : parallelCorner(o2, o1);
+    return k && { ...k, T1: k.T2, T2: k.T1, t1: k.t2, t2: k.t1, s1: k.s2, s2: k.s1, sw: -k.sw };
+  }
+  if (Math.abs(h) < 1e-9 * Math.max(1, spanOf(A), spanOf(B))) return null; // eşdoğrusal
   const s1 = o1.force || (o1.tp >= A.t1 / 2 ? -1 : 1), t1 = s1 < 0 ? A.t1 : 0, T1 = A.ev(t1), t2 = B.at(T1), T2 = B.ev(t2);
   const k1 = mulV(A.u, s1), s2 = Math.sign(dot(k1, B.u));
   if ((o2.force && o2.force !== s2) || keptParam(o2, t2, s2) == null) return null;
@@ -253,9 +275,10 @@ function keptPieces(o, t, s) {
 /** Tek nesnenin kırpılmış / uzatılmış hâli (tanıtıcısı ve yönü korunur); değişmiyorsa null */
 function keptEntity(o, t, s) {
   if (!s) return null;
-  const c = o.c, eps = 1e-12 * Math.max(1, c.t1 - c.t0);
+  const c = o.c, eps = 1e-12 * Math.max(1, spanOf(c));
   if (s < 0 ? (!o.poly || o.i === o.P.pieces.length - 1) && Math.abs(t - c.t1) < eps : !o.i && Math.abs(t - c.t0) < eps) return null;
   if (o.poly) return polyFromPieces(keptPieces(o, t, s), o.e);
+  if (c.inf) { const x = infPiece(o.e, s < 0 ? c.t0 : t, s < 0 ? t : c.t1); return x && x.type === o.e.type ? keepHandle(x, o.e) : x; } // XLINE → RAY, RAY → LINE
   if (c.C) return keepHandle(c.C.make(s < 0 ? c.t0 : t, s < 0 ? t : c.t1), o.e);
   return pieceToEntity(cutPiece(o.P.pieces[0], s < 0 ? 0 : t, s < 0 ? t : c.t1), o.e);
 }
@@ -304,7 +327,7 @@ export function cornerEntities(e1, p1, e2, p2, { r = 0, d1 = 0, d2 = 0, chamfer 
   } else if (trim && ((o1.poly && o1.closed) || (o2.poly && o2.closed))) return { error: 'closed' };
   const par = o1.c.k === 'L' && o2.c.k === 'L' && Math.abs(cross(o1.c.u, o2.c.u)) < 1e-9;
   const k = chamfer ? chamferCorner(o1, o2, (phi) => { const b = typeof d2 === 'function' ? d2(phi) : d2; return swap ? [b, d1] : [d1, b]; }) : par ? parallelCorner(o1, o2) : bestCorner(o1, o2, r);
-  if (!k) return { error: par ? 'parallel' : 'fit' };
+  if (!k) return { error: par && !(o1.c.inf && o2.c.inf && !chamfer) ? 'parallel' : 'fit' };
   const link = chamfer ? (k.sharp ? null : { k: 'L', a: k.T1, b: k.T2 }) : k.sw ? { k: 'A', c: k.c, r: k.r ?? r, a0: angOf(k.c, k.T1), sw: k.sw } : null;
   const z = elevationOf(e1), P3 = (p) => ({ x: p[0], y: p[1], z }); // yeni yay/pah ilk nesnenin yükseltisinde
   const add = !link ? null : link.k === 'L' ? { type: 'LINE', ...props, startPoint: P3(k.T1), endPoint: P3(k.T2) } : pieceToEntity(link, { type: 'ARC', ...props }, z);
@@ -313,7 +336,7 @@ export function cornerEntities(e1, p1, e2, p2, { r = 0, d1 = 0, d2 = 0, chamfer 
     const ps = widePieces(e1, o1.P), A = cutPiece(ps[o1.i], 0, k.t1), Z = cutPiece(ps[o2.i], k.t2, o2.c.t1), L = linkPieces(A, Z, link);
     return { a: polyFromPieces(span.around ? [Z, ...ps.slice(o2.i + 1, o1.i), A, ...L] : [...ps.slice(0, o1.i), A, ...L, Z, ...ps.slice(o2.i + 1)], e1, span.around || o1.closed), b: null, add: null };
   }
-  const open = (o) => o.poly || o.c.k === 'L' || (o.c.k === 'A' && !o.closed);
+  const open = (o) => !o.c.inf && (o.poly || o.c.k === 'L' || (o.c.k === 'A' && !o.closed)); // XLINE / RAY polyline'a katılmaz
   if ((o1.poly || o2.poly) && open(o1) && open(o2)) {
     // çizgi/yay polyline'a katılır, polyline'ın sabit genişliğini alır
     const main = o1.poly ? o1 : o2, cw = o1.poly && o2.poly ? 0 : main.e.constantWidth || main.e.startWidth || 0;

@@ -22,6 +22,7 @@ import { t, tn, tc, numLocale } from '../i18n.js';
 import { parseStyles } from '../textltype.js';
 import { encodeVcad } from '../vcadfile.js';
 import { ensureUid } from '../uid.js';
+import { forView } from '../infline.js'; // XLINE / RAY
 
 // ---------------- Tercihler (tarayıcıda) ----------------
 const PREF = { user: 'voltcad.user', on: 'voltcad.journal' };
@@ -177,7 +178,7 @@ function clearPreview() { if (!preview) return; preview = null; H()?.renderer?.r
 
 const PREV_COL = '#00e5ff', NEW_COL = '#ff5050', MAX_DRAW = 30000;
 function drawPrims(ctx, r, prims) {
-  for (const p of prims) {
+  for (const p of forView(prims, r)) {
     if (p.t === 'pl' && p.pts?.length >= 2) {
       ctx.beginPath();
       for (let i = 0; i < p.pts.length; i += 2) { const [x, y] = r.toScreen(p.pts[i], p.pts[i + 1]); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }

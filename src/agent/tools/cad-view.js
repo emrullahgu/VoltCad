@@ -20,6 +20,7 @@
 import { TOOL_SOURCE, MAX_RESULT_BYTES, r3 } from './cad-read.js';
 import { validUid } from '../../uid.js';
 import { t } from '../../i18n.js';
+import { clipInfs } from '../../infline.js'; // XLINE / RAY
 
 export const RENDER_VIEW_TARGET_ID = 'agent-render-view';
 /** Görüntü eklerini sağlayıcı isteğine taşıyan yol (önizleme + denetim kaydı) var mı? Yokken araç kaydedilmez. */
@@ -91,11 +92,10 @@ export function viewToSvg(doc, opts = {}) {
     const it = doc.items.get(id);
     if (!it?.prims || (doc.isVisible && !doc.isVisible(it))) continue;
     const ib = it.bbox;
-    if (ib && (ib[0] > bb[2] || ib[2] < bb[0] || ib[1] > bb[3] || ib[3] < bb[1])) continue; // ızgara hücresi kaba eler
+    if (!it.inf && ib && (ib[0] > bb[2] || ib[2] < bb[0] || ib[1] > bb[3] || ib[3] < bb[1])) continue; // ızgara hücresi kaba eler
     if (opts.layer && !opts.layer(it.e?.layer ?? '0')) continue;
     const layerColor = doc.layers.get(it.e?.layer ?? '0')?.color;
-    for (const p of it.prims) {
-      if (p.infinite) continue;
+    for (const p of clipInfs(it.prims, bb)) {
       const col = ink(p.color || layerColor);
       if (p.t === 'pl') {
         if (points + p.pts.length / 2 > VIEW_MAX_POINTS) { truncated = true; break outer; }

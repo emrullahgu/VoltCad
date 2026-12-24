@@ -37,6 +37,7 @@ import { encodeVcad } from '../vcadfile.js';
 import { dxfVerOf, dxfIdOf, idOfSaveFormat, formatLabel, lossLines } from '../savefmt.js';
 import { satSolids } from '../dxf/upgrade.js';
 import { erasing, noteErased } from '../oops.js';
+import { infAnchor, forView } from '../infline.js'; // XLINE / RAY
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 import { uAngleIn } from '../units.js';
 import { setPlacer, pushRecentBlock } from './contentsrc.js';
@@ -187,7 +188,7 @@ async function blockDialog(ed, st0 = null) {
     // varsayılan baz noktası: seçimin sınır kutusunun sol alt köşesi
     let b = null;
     for (const id of st.ids) { const x = doc.items.get(id)?.bbox; if (x) b = b ? [Math.min(b[0], x[0]), Math.min(b[1], x[1])] : [x[0], x[1]]; }
-    st.base = b || [0, 0];
+    st.base = b || infAnchor(st.ids.map((id) => doc.items.get(id))) || [0, 0];
   }
   st.base = st.base || [0, 0];
   const r = await withDlg(null, (f, resolve, close) => {
@@ -385,7 +386,7 @@ function placeTool(ed, st0, stage = null) {
       ctx.save(); ctx.strokeStyle = 'rgba(80,200,255,.85)'; ctx.lineWidth = 1;
       const path = new Path2D();
       let budget = 120000;
-      for (const p of prims) {
+      for (const p of forView(prims, r, m)) {
         const rings = p.t === 'pl' ? [p.pts] : p.t === 'fill' ? p.rings : [];
         for (const rg of rings) {
           for (let i = 0; i < rg.length && budget > 0; i += 2, budget--) { const [wx, wy] = apply(m, rg[i], rg[i + 1]); const [x, y] = r.toScreen(wx, wy); i ? path.lineTo(x, y) : path.moveTo(x, y); }

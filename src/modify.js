@@ -12,6 +12,7 @@ import { offsetEntities } from './offset2d.js';
 import { insertZ, explodeZ, explodeSolid } from './explodez.js';
 import { plotHatchSegments } from './hatchplot.js';
 import { overkillPlan } from './overkill.js';
+import { isInf, infBase, infPrim, infPiece, infParam } from './infline.js';
 import { registry as EXT, getHost } from './ext-api.js';
 
 const TAU = Math.PI * 2;
@@ -54,6 +55,7 @@ export const uprightClone = (e) => { const x = clone(e); normalizeOcs(x); return
 export function elevationOf(e) {
   const s = e.extrusionDirection?.z < -0.5 ? -1 : 1, z = (p) => p?.z || 0;
   if (e.type === 'LINE') return z(e.startPoint);
+  if (isInf(e)) return z(infBase(e));
   if (e.type === 'SPLINE') return z(e.controlPoints?.length ? e.controlPoints[0] : e.fitPoints?.[0]);
   if (e.type === 'ELLIPSE') return z(e.center);
   return s * (e.type === 'ARC' || e.type === 'CIRCLE' ? z(e.center) : (typeof e.elevation === 'object' ? z(e.elevation) : e.elevation) || 0) || 0;
@@ -418,6 +420,7 @@ export function primsToEntities(prims, base) {
       if (p.point) { out.push({ type: 'POINT', ...props, position: { x: p.pts[0], y: p.pts[1], z: 0 } }); continue; }
       if (p.lt) props.lineType = p.lt; // çizgi tipi ve nesne çizgi tipi ölçeği (48) korunur
       if (p.lts && p.lts !== 1) props.lineTypeScale = p.lts;
+      if (p.infinite) { const g = infPrim(p); if (g) out.push({ type: g.ray ? 'RAY' : 'XLINE', ...props, firstPoint: { x: g.x, y: g.y, z: 0 }, unitDirection: { x: g.dx, y: g.dy, z: 0 } }); continue; }
       if (p.pts.length === 4) out.push({ type: 'LINE', ...props, startPoint: { x: p.pts[0], y: p.pts[1], z: 0 }, endPoint: { x: p.pts[2], y: p.pts[3], z: 0 } });
       else { const v = []; for (let i = 0; i < p.pts.length; i += 2) v.push({ x: p.pts[i], y: p.pts[i + 1], bulge: 0 }); out.push({ type: 'LWPOLYLINE', ...props, flag: p.closed ? 1 : 0, vertices: v }); }
     } else if (p.t === 'wipe') {
@@ -540,6 +543,10 @@ export function explodeEntity(doc, e, { attdefs = false } = {}) {
 
 // ---------- BREAK: iki nokta arasını kopar ----------
 export function breakEntity(e0, p1, p2) {
+  if (isInf(e0)) { // XLINE → iki RAY, RAY → LINE + RAY
+    const [a, b] = [infParam(e0, ...p1), infParam(e0, ...p2)].sort((x, y) => x - y);
+    return b - a > 1e-9 ? [infPiece(e0, e0.type === 'RAY' ? 0 : -Infinity, a), infPiece(e0, b, Infinity)].filter(Boolean) : null;
+  }
   const P = piecesOf(e0);
   if (!P) return null;
   const N = P.pieces.length;

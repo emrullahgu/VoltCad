@@ -8,6 +8,7 @@
 // başka bir adanın içinde olmayan CW çevrimler adadır (AutoCAD BOUNDARY "ada algılama" davranışı).
 // boundary.js/findBoundary tarama (HATCH) için olduğu gibi korunur; bu modül adaları da veren ayrı bir çözücüdür.
 import { bulgePolyInfo } from './measuregeom.js';
+import { clipInfs, infRegion } from './infline.js'; // XLINE / RAY
 
 /** Düz halka [x0,y0,x1,y1,...] işaretli alanı (CCW > 0). Ayakkabı bağı ilk köşeye göre (öteleme değişmez) hesaplanır:
  *  büyük mutlak koordinatlarda (ör. UTM, x·y ≈ 10¹²) çarpımların sadeleşme hatası önlenir. */
@@ -40,16 +41,17 @@ const reverseRing = (r) => { const o = []; for (let i = r.length - 2; i >= 0; i 
 
 /** Belgedeki görünür ilkellerden doğru parçaları (region: [x0,y0,x1,y1] dünya dikdörtgeni) */
 export function collectSegments(doc, region, maxSegs = 40000) {
-  const segs = [];
+  const segs = [], wide = infRegion(region);
   for (const id of doc.query(region[0], region[1], region[2], region[3])) {
     const it = doc.items.get(id);
-    if (!it?.bbox || !doc.isVisible(it)) continue;
-    for (const p of it.prims) {
-      if (!doc.primVisible(p) || p.infinite) continue;
+    if (!(it?.bbox || it?.inf) || !doc.isVisible(it)) continue;
+    for (const p of clipInfs(it.prims, wide)) {
+      if (!doc.primVisible(p)) continue;
       const rings = p.t === 'pl' && !p.point ? [[p.pts, p.closed]] : p.t === 'fill' && !p.hatch ? p.rings.map((r) => [r, true]) : [];
       for (const [r, closed] of rings) {
         const n = r.length;
         for (let i = 0; i + 3 < n; i += 2) segs.push([r[i], r[i + 1], r[i + 2], r[i + 3]]);
+        if (p.art) segs[segs.length - 1].art = p.art; // XLINE / RAY'in kırpma uçları (gaptol.js serbest uç saymaz)
         if (closed && n >= 6) segs.push([r[n - 2], r[n - 1], r[0], r[1]]);
       }
       if (segs.length > maxSegs) return null;

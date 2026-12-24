@@ -51,7 +51,8 @@ test('bulge yayı: negatif bulge saat yönünde, çeyrek daire tan(22,5°)', () 
 test('tessellate parçalardan imleç yakınındaki doğru parçaları', () => {
   const prims = [{ t: 'pl', pts: [0, 0, 10, 0, 10, 10], closed: true }, { t: 'pl', pts: [0, 0, 1e7, 0], infinite: true }];
   const s = primSegsNear(prims, 5, 0.2, 1);
-  assert.equal(s.length, 2); // alt kenar + sınır kutusu imleç kutusuyla kesişen kapanış köşegeni; sağ kenar ve sonsuz doğru elenir
+  assert.equal(s.length, 3); // alt kenar + sınır kutusu imleç kutusuyla kesişen kapanış köşegeni + sonsuz doğru (şekil olarak); sağ kenar elenir
+  assert.deepEqual(s.map((q) => q.inf), [0, 0, 2]);
   assert.ok(s.some((q) => q.a[0] === 0 && q.b[0] === 10 && q.a[1] === 0 && q.b[1] === 0));
 });
 

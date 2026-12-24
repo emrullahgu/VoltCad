@@ -16,7 +16,7 @@ export const MAX_FACES = 2000;
  * @returns {{regions:{outer, islands, texts, seed}[], tooMany?:boolean}}
  */
 export function regionsOfObjects(items, { gapTol = 0 } = {}) {
-  const view = sourceView(items.filter((it) => it?.prims && it.bbox)), ext = view.extents();
+  const view = sourceView(items.filter((it) => it?.prims && (it.bbox || it.inf))), ext = view.extents();
   if (!ext) return { regions: [] };
   const m = 0.01 * Math.max(ext[2] - ext[0], ext[3] - ext[1]) + gapTol, R = [ext[0] - m, ext[1] - m, ext[2] + m, ext[3] + m];
   const raw = collectBoundary(view, R, 120000);

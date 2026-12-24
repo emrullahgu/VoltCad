@@ -7,7 +7,7 @@ import { Editor } from '../src/editor.js';
 import { Renderer } from '../src/renderer.js';
 import { exportSvg } from '../src/exporters.js';
 import { polySelect } from '../src/selectgeom.js';
-import { clipInfinite, pickBox } from '../src/infline.js';
+import { clipInf } from '../src/infline.js';
 import { pathHit } from '../src/pathsnap.js';
 import * as S from '../src/snaps.js';
 
@@ -77,14 +77,14 @@ test('eğik polar yolu – nesne kesişimi ve blok içindeki yapı çizgisi UTM 
 
 test('XLINE / RAY görünüme kırpılarak çizilir ve SVG çıktısına girer', () => {
   const p = { t: 'pl', infinite: true, layer: '0', pts: [-1e7, 0, 1e7, 0] };
-  const c = clipInfinite(p, [100, -50, 200, 50]).pts;
+  const c = clipInf(p, [100, -50, 200, 50]).pts;
   assert.ok(c[0] <= 100 && c[0] >= 98 && c[2] >= 200 && c[2] <= 202 && c[1] === 0 && c[3] === 0, String(c));
-  assert.equal(clipInfinite(p, [100, 10, 200, 50]), null);
-  assert.equal(clipInfinite({ ...p, pts: [0, 0, 1e7, 0] }, [-200, -50, -100, 50]), null, 'ışının arkası');
-  const d = clipInfinite(p, [100, -50, 200, 50], 7).pts; // desen başlangıcı desen boyunun katında
-  assert.ok(Math.abs((d[0] + 1e7) / 7 - Math.round((d[0] + 1e7) / 7)) < 1e-6 && d[0] <= 100);
+  assert.equal(clipInf(p, [100, 10, 200, 50]), null);
+  assert.equal(clipInf({ ...p, ray: true, pts: [0, 0, 1e7, 0] }, [-200, -50, -100, 50]), null, 'ışının arkası');
+  const d = clipInf(p, [100, -50, 200, 50], 7).pts; // desen, baz noktasından (0, 0) desen boyunun katı uzaklıkta başlar: kaydırmada yerinde durur
+  assert.ok(Math.abs(d[0] / 7 - Math.round(d[0] / 7)) < 1e-6 && d[0] <= 100 && d[0] > 93);
   const { doc, ids } = mk([XL(0, 40, 0), L(0, 0, 100, 100)]);
-  assert.ok(pickBox(doc.items.get(ids[0])));
+  assert.ok(doc.items.get(ids[0]).inf && !doc.items.get(ids[0]).bbox);
   assert.equal((exportSvg(doc).match(/<path /g) || []).length, 2);
   // tuval: çizilen yol görünümün hemen dışında biter (dev koordinat gönderilmez)
   const paths = [], old = globalThis.Path2D;

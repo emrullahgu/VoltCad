@@ -5,7 +5,7 @@ import { dimEntities } from './dim/create.js';
 import { homeDimText, obliqueDim } from './dim/edit.js';
 import { dimChanges } from './dim/nativize.js';
 import { Ename, PickSet, PAUSE, LispError, toPoint } from './lisp.js';
-import { TRIM_TYPES, EXTEND_TYPES, collectEdges, trimAt, extendAt, fenceTrim, fenceExtend } from './trimmodes.js';
+import { TRIM_TYPES, EXTEND_TYPES, alongOf, collectEdges, trimAt, extendAt, fenceTrim, fenceExtend } from './trimmodes.js';
 import { offsetEntities, entityDistance } from './offset2d.js';
 import { explodeEntity } from './modify.js';
 import { donut } from './modify2.js';
@@ -91,10 +91,10 @@ async function trimExtend(eng) {
     if (r.kw === 'Project') { await eng.str(t('İzdüşüm [None/Ucs/View]: '), { def: '' }); continue; }
     if (r.kw === 'eRase') { const ids = eng.unlocked(await eng.selection()); if (ids.length) { D.deleteIds(t('Sil'), ids); hist.push(1); } continue; }
     if (r.kw === 'Undo') { if (hist.pop()) D.undo(); continue; }
-    if (r.miss) { eng.say(isTrim ? t('Kırpılabilir nesne yok (LINE, ARC, CIRCLE, POLYLINE, ELLIPSE, SPLINE)') : t('Uzatılabilir nesne yok (LINE, ARC, açık POLYLINE, elips yayı)')); continue; }
+    if (r.miss) { eng.say(isTrim ? t('Kırpılabilir nesne yok (LINE, XLINE, RAY, ARC, CIRCLE, POLYLINE, ELLIPSE, SPLINE)') : t('Uzatılabilir nesne yok (LINE, RAY, ARC, açık POLYLINE, elips yayı)')); continue; }
     const it = D.items.get(r.id);
     if (D.isLocked(it)) { eng.say(t('Kilitli katmandaki nesne değiştirilemez.')); continue; }
-    const E = collectEdges(D, { ids: edges, exclude: r.id, extend: ext, ...(isTrim ? { bbox: it.bbox } : {}) });
+    const E = collectEdges(D, { ids: edges, exclude: r.id, extend: ext, ...(isTrim ? { bbox: it.bbox, along: alongOf(it.e) } : {}) });
     if (isTrim) {
       const res = TRIM_TYPES.includes(it.e.type) && trimAt(it.e, r.p[0], r.p[1], E, { deleteIsolated: !edges });
       if (!res) { eng.say(t('Nesne seçili kesici kenarlarla kesişmiyor')); continue; }

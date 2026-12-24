@@ -11,6 +11,7 @@ import { transformEntity, newItemId } from '../document.js';
 import { translate, scale as scaleM } from '../geometry.js';
 import { freshIdentity } from '../dxfident.js';
 import { newUid } from '../uid.js';
+import { infAnchor } from '../infline.js'; // XLINE / RAY
 import { assocUids, dropAssoc } from '../hatchassoc.js';
 import { jsonSafe, unitFactor, unitUnconverted } from '../palettes.js';
 import { estimateBytes } from '../undomem.js';
@@ -86,7 +87,7 @@ export function buildClip(doc, ids, { base = null, name = doc.name } = {}) {
   const tableStyles = stylesOf(doc, [...entities, ...[...blocks.values()].flatMap((b) => b.entities)]);
   for (const s of Object.values(tableStyles)) for (const k of ['title', 'header', 'data']) addStyle(s[k].st);
   const bbox = boxOf(items);
-  const b = base || (bbox ? [bbox[0], bbox[1]] : [0, 0]);
+  const b = base || (bbox ? [bbox[0], bbox[1]] : infAnchor(items) || [0, 0]);
   const annoN = customScales(doc, [...entities, ...[...blocks.values()].flatMap((x) => x.entities)]);
   return {
     format: 'voltcad-clip', version: 1, id: newUid(), name: String(name || ''), units: Number.isInteger(doc.units) ? doc.units : 0,

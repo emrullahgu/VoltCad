@@ -21,6 +21,7 @@ import { textIslands } from './hatchgeom.js';
 import { curveOf } from './curves.js';
 import { sourceView, bestFace, sameFace, mapPoint, scatter, joinBox, commonTransform } from './hatchregen.js';
 import { newUid, validUid } from './uid.js';
+import { infDist } from './infline.js'; // XLINE / RAY
 import { t } from './i18n.js';
 import { assocUids, dropAssoc } from './hatchrefs.js';
 export { assocUids, dropAssoc };
@@ -220,6 +221,7 @@ export function objectsOnRings(doc, rings, { exclude = new Set(), tol = null, li
     if (++n > limit) break;
     let hit = false;
     for (const p of it.prims) {
+      if (p.infinite) { if (edges.some(([ax, ay, bx, by]) => infDist(p, ax, ay) <= T && infDist(p, bx, by) <= T)) { hit = true; break; } continue; } // XLINE / RAY: sınırın bir kenarı üzerinde mi
       const lists = p.t === 'pl' && !p.point ? [[p.pts, p.closed]] : p.t === 'fill' && !p.hatch ? p.rings.map((r) => [r, true]) : [];
       for (const [pts, closed] of lists) {
         const m = pts.length;

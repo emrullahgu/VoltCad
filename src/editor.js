@@ -29,7 +29,6 @@ import * as S from './snaps.js';
 import * as DF from './draftframe.js'; // r6: izometrik kip, SNAPANG, SNAPBASE
 import * as PS from './pathsnap.js'; // r6: uzak nokta önerisi, yol–nesne kesişimi
 import { boxHits, inFill } from './selectgeom.js';
-import { pickBox } from './infline.js'; // r6: XLINE / RAY
 import * as VPS from './vpsnap.js'; // r6: paftada görünüm penceresinden modele yakalama
 import * as TR from './tracking.js'; // Ü1.8: polar / OTRACK / PolarSnap / ızgara yakalaması
 import { prompt as askPrompt, promptTool, activeSpec, specOptions } from './prompt.js'; // Ü1.2: yapılandırılmış istem
@@ -54,6 +53,7 @@ import { erasing, noteErased } from './oops.js';
 import { softRequest } from './render/surface.js'; // yalnız seçim/kaplama değişti
 import { unitsOf, convertInput, isDecimal, isFeet, areaText, uL, uU, uD, uA, uR, uAngleIn, unDeg, UNIT_NAMES } from './units.js'; // UNITS
 import * as SEL from './selection.js'; // Ü3.1: AutoCAD seçim modeli (PICKADD, tık-tık pencere, önizleme, döngü, PICKFIRST)
+import { infDist, itemMiss, forView } from './infline.js'; // XLINE / RAY
 import { zoomTool, parseZoomInput, ZOOM_KEYWORDS } from './cmdline/zoom.js'; // Ü1.3: ZOOM seçenekleri, gerçek zamanlı
 export { parseZoomInput, ZOOM_KEYWORDS };
 
@@ -650,8 +650,8 @@ export class Editor {
   docShapes(doc, x, y, tol, skip = null) {
     const out = [], q = [x, y];
     for (const id of doc.query(x - tol, y - tol, x + tol, y + tol)) {
-      const it = doc.items.get(id), b = pickBox(it);
-      if (!b || x < b[0] - tol || x > b[2] + tol || y < b[1] - tol || y > b[3] + tol) continue;
+      const it = doc.items.get(id);
+      if (itemMiss(it, x - tol, y - tol, x + tol, y + tol)) continue;
       if (!doc.isVisible(it) || skip?.has(id)) continue;
       let shapes = it.prims ? SHAPE_CACHE.get(it.prims) : undefined;
       if (shapes === undefined) { shapes = S.itemShapes(it.e, doc.blocks); if (it.prims) SHAPE_CACHE.set(it.prims, shapes); }
@@ -672,8 +672,8 @@ export class Editor {
   docPoints(doc, x, y, tol, cands, skip = null) {
     const on = this.snapFilter, rot = !!this.ucs?.a; // UCS dönükse çeyrekler UCS'ye göre shapePointCands'ten gelir
     for (const id of doc.query(x - tol, y - tol, x + tol, y + tol)) {
-      const it = doc.items.get(id), b = pickBox(it);
-      if (!b || x < b[0] - tol || x > b[2] + tol || y < b[1] - tol || y > b[3] + tol) continue;
+      const it = doc.items.get(id);
+      if (itemMiss(it, x - tol, y - tol, x + tol, y + tol)) continue;
       if (!doc.isVisible(it) || skip?.has(id)) continue;
       let over = null; // r6: INS nesnenin üzerindeyken uzaktan da önerilir (AutoCAD: yazıya ya da bloğa dokunmak yeter)
       for (const s of this.snapsOf(it)) {
@@ -749,7 +749,8 @@ export class Editor {
     for (const p of it.prims) {
       if (!doc.primVisible(p)) continue;
       let d = Infinity;
-      if (p.t === 'pl') d = distToPolyline(x, y, p.pts, p.closed);
+      if (p.infinite) d = infDist(p, x, y);
+      else if (p.t === 'pl') d = distToPolyline(x, y, p.pts, p.closed);
       else if (p.t === 'text') d = textHit(p, x, y) ? tol * 0.5 : Infinity;
       else if (p.t === 'img') { const { o, u, v, W, H } = p; const det = u[0] * v[1] - u[1] * v[0]; if (det) { const dx = x - o[0], dy = y - o[1]; const i = (dx * v[1] - dy * v[0]) / det, j = (u[0] * dy - u[1] * dx) / det; if (i >= 0 && i <= W && j >= 0 && j <= H) d = tol * 0.95; } }
       else if (p.t === 'fill') {
@@ -768,8 +769,7 @@ export class Editor {
     for (const id of this.doc.query(x - tol, y - tol, x + tol, y + tol)) {
       const it = this.doc.items.get(id);
       if (filter && !filter(it)) continue;
-      const b = pickBox(it);
-      if (!b || x < b[0] - tol || x > b[2] + tol || y < b[1] - tol || y > b[3] + tol) continue;
+      if (itemMiss(it, x - tol, y - tol, x + tol, y + tol)) continue;
       if (!this.doc.isVisible(it) || !!this.doc.isLocked(it) !== locked) continue;
       const bd = this.primsHit(this.doc, it, x, y, tol);
       if (bd <= tol) all.push({ id, d: bd });
@@ -781,8 +781,7 @@ export class Editor {
     const out = [];
     for (const id of this.doc.query(x0, y0, x1, y1)) {
       const it = this.doc.items.get(id);
-      const b = pickBox(it);
-      if (!b || !this.doc.isVisible(it) || !!this.doc.isLocked(it) !== locked) continue;
+      if (!it || !this.doc.isVisible(it) || !!this.doc.isLocked(it) !== locked || itemMiss(it, x0, y0, x1, y1)) continue;
       if (boxHits(this.doc, it, [x0, y0, x1, y1], crossing)) out.push(id);
     }
     return out;
@@ -1950,7 +1949,7 @@ function previewEntity(ctx, r, ed, e, color = 'rgba(255,176,32,.95)', width = 1.
   const prims = [];
   try { tess(e, { m: [1, 0, 0, 1, 0, 0], layer: null, color: null, blocks: ed.doc.blocks, depth: 0 }, prims); } catch { return; }
   ctx.save(); ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = width;
-  for (const p of prims) {
+  for (const p of forView(prims, r)) {
     if (p.t === 'pl' || p.t === 'fill') {
       const rings = p.t === 'pl' ? [p.pts] : p.rings;
       ctx.beginPath();
@@ -2000,7 +1999,7 @@ function previewPrims(ctx, r, ed, ids, m) {
   for (const id of ids) {
     const it = ed.doc.items.get(id);
     if (!it) continue;
-    for (const p of it.prims) {
+    for (const p of forView(it.prims, r, m)) {
       const rings = p.t === 'pl' ? [p.pts] : p.t === 'fill' ? p.rings : [];
       for (const rg of rings) {
         for (let i = 0; i < rg.length && budget > 0; i += 2, budget--) {
