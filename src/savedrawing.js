@@ -254,7 +254,7 @@ export function createSaver(d) {
     const from = app.fileName;
     const name = typed || (id === g.fmt ? g.name : nameFor(id));
     let r; // reuse: web'de açılan DXF'in kendi tutamağı da (Ü5.7) ilk Kaydet'te önerilir (src/ext/pwafiles.js inPlace)
-    try { r = await put(m, { path: path || direct, name, reuse: !saveAs && !doc._damaged && (S.bound ? S.bound.fmt === id : id === 'dxf2004' && extOf(app.fileName) === 'dxf' && !isUntitled()) }); } catch (err) {
+    try { r = await put(m, { path: path || direct, name, reuse: !saveAs && (S.bound ? S.bound.fmt === id : id === 'dxf2004' && extOf(app.fileName) === 'dxf' && !isUntitled()) && !doc._damaged }); } catch (err) {
       console.error(err);
       if (quiet || !direct) { toast(t('Dosya kaydedilemedi: {msg}', { msg: ipcMessage(err) }), true); return false; }
       // salt okunur / kilitli hedef: çalışma kaybolmasın diye başka ad önerilir
