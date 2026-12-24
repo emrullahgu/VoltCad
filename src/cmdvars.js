@@ -35,7 +35,13 @@ const redraw = (c) => { try { c?.app?.renderer?.request?.(); } catch { /* yok sa
 const hdrVar = (name, type, def, desc, { check = null, onSet = null } = {}) => SYSVARS.define(name, {
   type, scope: 'drawing', default: def, init: def, dxf: true, desc,
   get: (c) => { const h = docOf(c)?.header; if (!h) return undefined; const v = Number(h[name] ?? def); return Number.isFinite(v) ? v : def; },
-  set: (v, c) => { const d = docOf(c); if (d) { (d.header ||= {})[name] = v; onSet?.(c); } },
+  set: (v, c, _e, source) => {
+    const d = docOf(c); if (!d) return;
+    const h = d.header ||= {}, was = Number(h[name] ?? def);
+    h[name] = v;
+    if (was !== v && source !== 'load') (d._model || d).dirty = true; // çizimle saklanır: kapatırken kaydetme sorulur (AutoCAD DBMOD)
+    onSet?.(c);
+  },
   normalize: (v) => { const n = normalizeTyped({ name, type }, v); if (check) check(n); return n; },
 });
 const nonNeg = (name) => (n) => { if (n < 0) throw new Error(t('{name}: en az {min} olmalı', { name, min: 0 })); };

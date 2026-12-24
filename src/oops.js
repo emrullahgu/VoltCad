@@ -5,10 +5,14 @@ import { assocUids, dropAssoc } from './hatchrefs.js';
 
 const LAST = new WeakMap(); // belge → [{id, e, index}] silinme sırasıyla
 
+const STEP = new WeakMap(); // silme adımı → {was: önceki kayıt, now: geri alınan kayıt}
 /** UNDO kapalıyken de son silme işlemini anımsar. */
 export function noteErased(doc, op) {
   const gone = (op?.changes || []).filter((c) => c.after == null && c.before);
-  if (gone.length) LAST.set(doc, gone.map((c) => ({ id: c.id, e: structuredClone(c.before), index: c.index, layers: new Map(layered(c.before).map((o) => [o.layer, doc.layers.get(o.layer)])) })));
+  if (!gone.length) return;
+  const top = doc.undoStack?.at(-1);
+  if (top?.changes?.some((c) => c.id === gone[0].id && c.after == null)) STEP.set(top, { was: LAST.get(doc) || null });
+  LAST.set(doc, gone.map((c) => ({ id: c.id, e: structuredClone(c.before), index: c.index, layers: new Map(layered(c.before).map((o) => [o.layer, doc.layers.get(o.layer)])) })));
 }
 
 /** run() nesneleri siler; gerçekten silinenler (kilitli katmandakiler kalır) anımsanır. Değişikliği dönmeyen işlemler (-BLOCK, betik) için */
@@ -20,6 +24,12 @@ export function erasing(doc, ids, run) {
 }
 
 export function clearErased(doc) { LAST.delete(doc); }
+
+/** Kayıt geri alma ile birlikte yürür: SİL geri alınınca ondan önceki silme, yinelenince aynı silme geçerli olur (registerCommitHook, src/ext/editcmds.js) */
+export function trackErased({ doc, kind, op }) {
+  const q = op && STEP.get(op), put = (l) => (l ? LAST.set(doc, l) : LAST.delete(doc));
+  if (q && kind === 'undo') { q.now = LAST.get(doc) || null; put(q.was); } else if (q && kind === 'redo') put(q.now);
+}
 
 const layered = (e) => [e, ...(e.attribs || [])].filter((o) => o.layer);
 /** Silinirken L olan katmanın şimdiki adı: arada yeniden adlandırılan katman UID'siyle bulunur (laytools.js renameLayer); temizlenmişse null */

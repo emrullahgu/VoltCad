@@ -19,7 +19,7 @@ AutoCAD'in 2B komut, takma ad ve sistem değişkeni listesine karşı yapılan d
 
 - `FILL` (`FILLMODE`): kapalıyken taramalar gizlenir, dolu alan ve geniş polyline yalnız kenar çizgisiyle çizilir. `QTEXT`
   (`QTEXTMODE`): yazı yerine çerçevesi çizilir. İkisi de ekranı, PDF ve SVG çıktısını birlikte değiştirir, çizimle saklanır
-  (DXF başlığı). Bu değerlerle kaydedilmiş dosyalar açılınca aynı kip uygulanır. Nesneler değişmez.
+  (DXF başlığı); değişince çizim kaydedilmemiş sayılır. Bu değerlerle kaydedilmiş dosyalar açılınca aynı kip uygulanır. Nesneler değişmez.
 - `FASTSEL` (`FS`): gösterilen nesneye değen ya da onu kesen nesneleri seçer; `FSMODE` 1 zincirleme sürdürür.
 - Ctrl + ok tuşları (komut yokken): seçimi 2 piksel, SNAP açıksa yakalama aralığı kadar kaydırır. Kilitli katman atlanır; her
   basış ayrı geri alınır.
@@ -50,7 +50,7 @@ AutoCAD'in 2B komut, takma ad ve sistem değişkeni listesine karşı yapılan d
 - `DXFIN` (Aç penceresi), `DXFOUT` (DXF 2004 kopyası), `IMPORT` (PDF / DXF-DWG / IFC seçtirip ilgili komutu açar).
 
 - `OOPS` son silinen nesneleri geri getirir; silmeden sonra yapılan işler kalır (U'dan farkı budur). Nesneler çizim sırasındaki eski
-  yerlerine döner; tanımı bu arada temizlenmiş (PURGE) blok geri gelmez.
+  yerlerine döner; SİL geri alınırsa (U) OOPS ondan önceki silmeye döner. Tanımı bu arada temizlenmiş (PURGE) blok geri gelmez.
 - `MREDO` birden çok adımı yineler.
 - `ISOLATEOBJECTS`, `HIDEOBJECTS`, `UNISOLATEOBJECTS`: nesneleri geçici gizler. Gizli nesne seçilmez, yakalanmaz ve
   **yazdırılmaz**; dosyaya her zaman yazılır. Geri alınabilir.
@@ -75,7 +75,7 @@ LISP rutinleri için değişkenler: `DATE`, `TDCREATE`, `TDUPDATE`, `TDINDWG`, `
 ## Sınırlar
 
 - REVCLOUD Düzenle yeni sınırı yalnız var olan köşelere bağlar (kenar ortasına değil) ve her seferinde bir bölümü değiştirir.
-- ADDSELECTED: çoklu yazı Standard stille başlar; gradyan renkleri taşınmaz; blok öznitelikleri tanımdaki varsayılan değerleri alır;
+- ADDSELECTED: tabloda pencere açılır, yalnız katman ve genel özellikler taşınır; gradyan renkleri taşınmaz; blok öznitelikleri tanımdaki varsayılan değerleri alır;
   görüntü, altlık ve 3B katılar eklenmez. Tarama kaynağında deseni HPNAME, HPSCALE, HPANG üzerinden verir ve bu değerler sonra da kalır.
 - FILL / QTEXT 3B görünümü ve sürükleme önizlemesini etkilemez; gizli tarama gösterilen noktadan yine seçilebilir.
 - SKETCH'te silme / bağlama alt kipleri yoktur; 80 noktadan uzun spline izinde

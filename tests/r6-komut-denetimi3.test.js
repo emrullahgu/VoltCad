@@ -108,7 +108,7 @@ test('-ARRAY: dikdörtgen (aralık ve birim hücre), dairesel döndürerek ve d�
   R.doc.undo(); assert.equal(R.all().length, 1);
   R.sel(R.ids[0]).go('-ARRAY', '', '2', '2', '0;0', '5;7'); assert.deepEqual(R.all('CIRCLE').map((e) => [e.center.x, e.center.y]), [[0, 0], [5, 0], [0, 7], [5, 7]]);
   R = rig([line(10, 0, 12, 0)]); R.sel(R.ids[0]).go('-ARRAY', 'P', '0,0', '4', '', ''); let l = R.all('LINE'); assert.equal(l.length, 4); near(l[1].startPoint.y, 10); near(l[1].endPoint.y, 12);
-  R = rig([line(10, 0, 12, 0)]); R.sel(R.ids[0]).go('-ARRAY', 'P', '0,0', '3', '180', 'N'); l = R.all('LINE'); near(l[1].endPoint.x - l[1].startPoint.x, 2); near(l[2].startPoint.x, -12); near(l[1].startPoint.y, 11);
+  R = rig([line(10, 0, 12, 0)]); R.sel(R.ids[0]).go('-ARRAY', 'P', '0,0', '3', '180', 'N'); l = R.all('LINE'); near(l[1].endPoint.x - l[1].startPoint.x, 2); near(l[2].startPoint.x, -10); near(l[1].startPoint.y, 10); // çizginin baz noktası başlangıcıdır (AutoCAD)
   R = rig([circle(0, 0, 1)]); R.sel(R.ids[0]).go('-ARRAY', 'R', '30000', '30000', '1', '1'); R.idle(); assert.equal(R.all().length, 1); assert.match(R.msgs.map((m) => m[0]).join('|'), /çok büyük/i);
 });
 
