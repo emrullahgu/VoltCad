@@ -113,6 +113,13 @@ export function msPaperView(r) {
   r.layout.active.seen = msSeen(vp);
   return P;
 }
+/** msModelView'in tersi: model görünümü v iken pencerenin görünüm alanları (pencere değişmez) */
+export function vpOfView(P, vp, v) {
+  const n = structuredClone(vp), c = vp.viewportCenter, [dx, dy] = rotInv(rotOf(vp), ((c.x - P.cx) * P.s) / v.s, ((c.y - P.cy) * P.s) / v.s);
+  n.viewHeight = (vp.height * P.s) / v.s;
+  setVpModelCenter(n, v.cx + dx, v.cy + dy);
+  return n;
+}
 /** ZOOM pencere/kapsam: kutu etkin pencereye sığdırılır */
 export function msZoomBox(r, x0, y0, w, h, pad) {
   const { vp } = r.layout.active, P = msPaperView(r), c = vp.viewportCenter;

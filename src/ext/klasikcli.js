@@ -11,6 +11,12 @@ import { newId } from '../editor.js';
 import { t, tn } from '../i18n.js';
 
 // ------------------------------------------------------------------ -ARRAY (ayrı kopyalar)
+/** Döndürülmeyen polar dizide nesnenin baz noktası (AutoCAD): merkez, ilk köşe / başlangıç, ekleme noktası; bilinmeyen türde null */
+function refPoint(e) {
+  const p = e?.center || (e?.type === 'TEXT' && (e.halign || e.valign) && ![3, 5].includes(e.halign) ? e.endPoint : null) || e?.insertionPoint || e?.startPoint || e?.vertices?.[0] || e?.firstPoint || e?.fitPoints?.[0] || e?.controlPoints?.[0];
+  const ocs = ['CIRCLE', 'ARC', 'INSERT', 'TEXT', 'LWPOLYLINE'].includes(e?.type) && e.extrusionDirection?.z < -0.5;
+  return p && Number.isFinite(p.x) && Number.isFinite(p.y) ? [ocs ? -p.x : p.x, p.y] : null;
+}
 registerCommand(['-ARRAY', '-AR', '-DIZI'], 'arraycl');
 registerTool('arraycl', (ed) => {
   const title = t('DİZİ'), doc = ed.doc;
@@ -45,7 +51,7 @@ registerTool('arraycl', (ed) => {
       return true;
     } });
     const turn = (c, n, step) => ask(t('Dizilen nesneler döndürülsün mü?'), { inputKind: 'keyword', keywords: [{ key: 'Yes', tr: 'Evet', id: 'yes' }, { key: 'No', tr: 'Hayır', id: 'no' }], default: 'yes', onKeyword: (k) => {
-      const bb = unionBox(doc, ids), b = base || (bb ? [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2] : c);
+      const bb = unionBox(doc, ids), b = base || refPoint(doc.items.get(ids.at(-1))?.e) || (bb ? [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2] : c);
       end(createPathArray(doc, ids, { items: Array.from({ length: n }, (_, i) => {
         const s = Math.sin(step * i), q = Math.cos(step * i), x = b[0] - c[0], y = b[1] - c[1];
         return { m: !i ? translate(0, 0) : k === 'yes' ? rotate(step * i, c[0], c[1]) : translate(q * x - s * y - x, s * x + q * y - y) };

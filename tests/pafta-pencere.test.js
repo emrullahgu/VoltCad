@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cizim } from './_senaryo.js';
 import { msModelView } from '../src/layout/vpdraw.js';
-import { adoptMspace } from '../src/layout/mspace.js';
+import { adoptMspace, enterMspace } from '../src/layout/mspace.js';
 import { getHost } from '../src/ext-api.js';
 import { setCurrentPageSetup, docPageSetups } from '../src/plot/pagesetup.js';
 
@@ -188,4 +188,25 @@ test('Silinen paftanın sayfa ayarı aynı adlı yeni paftaya geçmez; silme ger
   c.go('MODEL', 'U', 'U'); assert.deepEqual(cur()['Kat planı'], once);
   c.go('LO', 'R', 'Kat planı', 'KAT PLANI'); assert.deepEqual(cur(), { 'KAT PLANI': once });
   c.go('U'); assert.deepEqual(cur(), { 'Kat planı': once });
+});
+
+test('Dosyadan kilitli gelen pencere (DXF 90 bayrağı) MSPACE içinde ölçeğini korur', () => {
+  const c = pafta(), vp = c.vp(); vp.statusBitFlags = 32864 | 16384; assert.equal(vp.locked, undefined);
+  c.go('MS', 'Z', '2X', 'PS'); near(olcek(c.vp()), 20); near(c.vp().displayCenter.x, 3000);
+  c.go('MV', 'L', 'OFF', 'ALL', '', 'MS', 'Z', '2X', 'PS'); near(olcek(c.vp()), 10); // kullanıcı açtıysa bayrak geçersizdir
+});
+
+test('ZOOM Önceki: her pencerenin kendi geçmişi; kâğıt yakınlaştırması araya girse de ölçek döner', () => {
+  const c = pafta('MV', '20,20', '120,100'), V = (i) => { c.app.renderer.paperView(); return c.doc.layouts[0].viewports[i]; }, n = olcek(V(1)), gir = (i) => enterMspace(getHost(), V(i));
+  gir(0); c.go('Z', '2X', 'PS'); near(olcek(V(0)), 10);
+  gir(1); assert.equal(c.app.mspace, V(1));
+  c.go('Z', 'P', 'PS'); near(olcek(V(1)), n);
+  c.go('Z', '3X', 'MS'); assert.equal(c.app.mspace, V(1));
+  c.go('PS'); gir(0); assert.equal(c.app.mspace, V(0));
+  c.go('Z', 'P', 'PS'); near(olcek(V(0)), 20); near(V(0).displayCenter.x, 3000);
+});
+
+test('Başka sekmede silinmiş pafta, oluşturma adımı geri alınıp yinelenince geri gelmez', () => {
+  const c = cizim().go('LO', 'N', 'A', 'LO', 'S', 'A', 'LO', 'N', 'B', 'MODEL', 'LO', 'D', 'B', 'LO', 'S', 'A', 'U', 'REDO');
+  assert.deepEqual(c.doc.layouts.map((l) => l.name), ['A']);
 });

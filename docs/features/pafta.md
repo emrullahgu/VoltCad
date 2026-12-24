@@ -40,6 +40,7 @@ Pafta (layout) kâğıttır; görünüm penceresi modelin bir bölümünü ölç
 - `VPCLIP Delete` ile kırpma kaldırıldığında seçilmiş sınır nesnesi korunur. Komutun oluşturduğu çokgen sınır silinir. DXF/DWG'den açılan sınırlar mevcut nesne sayılır.
 - Durum çubuğunda **KÂĞIT / MODEL**, seçili ya da etkin pencerenin ölçeği ve kilidi bulunur. Ölçek listesi `SCALELISTEDIT` ile düzenlenir. Kilitli pencerede ölçeği, merkezi veya dönüşü değiştirmek için kilidi açın.
 - Kilitli pencerede MSPACE içindeki yakınlaştırma pencereyi değil kâğıdı büyütür. MSPACE'te `ZOOM 1/50` yerine `0.02XP` yazılır; `1/50XP` de geçerlidir (`MS`, `Z`, `1/50XP`, `PS`). Bire elli ölçekli pencerede 50 birim kâğıtta 1 birimdir.
+- ZOOM Önceki her pencerenin kendi görünüm geçmişini kullanır; kâğıt yakınlaştırması araya girse de pencerenin ölçeği döner.
 - İnceleme kipinde pencereye girilebilir, ama görünüm değişikliği çizime yazılmaz.
 - Köşe tutamacı, `STRETCH` ve boyut özellikleri ölçeği ve modelin kâğıttaki yerini korur.
 - Dönük pencere MSPACE'te dönük görünür: çizim, yakalama, pencere seçimi ve kaydırma dönüşe göre çalışır.

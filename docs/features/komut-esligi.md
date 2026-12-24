@@ -46,7 +46,7 @@ Kod: `src/ext/klasikcli.js`, `src/ext/propcmds.js`. Sınama: `tests/komut-satiri
 
 | Komut | AutoCAD istem sırası | Durum |
 |---|---|---|
-| -ARRAY | Select objects → [Rectangular/Polar] `<R>` → rows `<1>` → columns `<1>` → distance between rows or unit cell → distance between columns · polar: center or [Base] → items (Enter: atla) → angle to fill `<360>` → [angle between items] → Rotate? `<Y>` | tam |
+| -ARRAY | Select objects → [Rectangular/Polar] `<R>` → rows `<1>` → columns `<1>` → distance between rows or unit cell → distance between columns · polar: center or [Base] → items (Enter: atla) → angle to fill `<360>` → [angle between items] → Rotate? `<Y>` (No: son seçilen nesnenin merkezi, başlangıcı ya da ekleme noktası döner) | tam |
 | SOLID | first → second → third → fourth `<exit>`; Enter: üçgen | tam |
 | COLOR, CECOLOR | 1–255, ByLayer, ByBlock, renk adı, R,G,B, #rrggbb | tam |
 | CHPROP | [Color/LAyer/LType/ltScale/LWeight/Thickness/TRansparency] | kısmi: Material, Plotstyle, Annotative yok |

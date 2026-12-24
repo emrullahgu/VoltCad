@@ -3,8 +3,8 @@
 // Etkin pencerede app.inLayout = false olur: editor.doc modeldir, bütün araçlar, yakalama ve seçim değişmeden modelde çalışır.
 // Ekran yine paftayı gösterir (renderer.layout.active); görünüm bağıntısı src/layout/vpdraw.js'tedir. Pencerede yapılan kaydırma ve
 // yakınlaştırma çıkışta TEK geri alma adımı olur. Dönük pencerede model ekranda dönük durur (active.rot, src/layout/region.js).
-import { vpValid, vpOff, vpMap, inVp, vpModelCenter } from './vp.js';
-import { msModelView, msPaperView, msSeen } from './vpdraw.js';
+import { vpValid, vpOff, vpLocked, vpMap, inVp, vpModelCenter } from './vp.js';
+import { msModelView, msPaperView, msSeen, vpOfView } from './vpdraw.js';
 import { vpIdOf } from './vpitems.js';
 import { rotOf } from './region.js';
 import { peekModelView, leaveMax } from './spaceview.js';
@@ -15,6 +15,8 @@ const say = (H, m, bad = false) => H.app.message?.(m, bad);
 const VIEW = ['displayCenter', 'viewHeight'];
 const viewOf = (vp) => structuredClone(Object.fromEntries(VIEW.map((k) => [k, vp[k]])));
 
+const STACKS = new WeakMap(); // kâğıt belgesi → pencere kimliği → ZOOM Önceki görünümleri (pencere alanlarıyla: kâğıt görünümü değişse de geçerli)
+const stacksOf = (pd) => STACKS.get(pd) || STACKS.set(pd, new Map()).get(pd);
 const lastVp = new WeakMap(); // pafta kaydı → son girilen pencere
 export const lastVpOf = (L) => (L && lastVp.get(L)) || null;
 /** Pencereye girer; giremezse nedenini yazar ve false döner */
@@ -33,7 +35,7 @@ export function enterMspace(H, vp) {
   setEditingViewport(model, vp);
   if (r.layout.L) lastVp.set(r.layout.L, vp);
   r.view = msModelView(P, vp);
-  if (ed.viewStacks) delete ed.viewStacks.V; // ZOOM Önceki başka pencerenin görünümünü getirmesin
+  (ed.viewStacks ||= {}).V = vpLocked(vp) ? [] : (stacksOf(r.layout.paperDoc).get(vpIdOf(r.layout.paperDoc, vp)) || []).map((s) => msModelView(P, { ...vp, ...s }));
   after(H);
   return true;
 }
@@ -61,6 +63,8 @@ export function leaveMspace(H) {
   app.mspace = null;
   setEditingViewport(H.modelDoc, null);
   if (a) {
+    const pd = r.layout.paperDoc, id = vpIdOf(pd, a.vp);
+    if (id != null && !vpLocked(a.vp)) stacksOf(pd).set(id, (ed.viewStacks?.V || []).map((v) => viewOf(vpOfView(a.P, a.vp, v))));
     delete r.layout.active;
     app.inLayout = true;
     ed.restoreUcs?.();

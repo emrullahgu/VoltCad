@@ -49,3 +49,8 @@ test('çökmeden sonra program normal kapansa da .sv$ silinmez ve kurtarma liste
     assert.equal(s.list().length, 1); assert.equal(s.list()[0].own, false);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+test('birleşim: çöken pencerede ana süreç tanımlı izleyiciyi durdurur', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../electron/main.cjs', import.meta.url), 'utf8');
+  assert.match(src, /onLost\(\) \{ watcher\.stop\(\); releaseAllLocks\(\);/); assert.doesNotMatch(src, /\bunwatch\(/);
+});

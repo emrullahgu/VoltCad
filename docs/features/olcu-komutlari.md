@@ -13,6 +13,8 @@ Komutlar AutoCAD'in istem sırasıyla çalışır. Ölçülen değer komut satı
 | DIMARC (`DAR`) | yay ya da polyline yayı → konum veya [Mtext/Text] |
 | DIMORDINATE (`DOR`) | özellik noktası (`O`: yeni orijin) → kılavuz ucu veya [Xdatum/Ydatum/Mtext/Text] |
 
+Döndürülmüş UCS'te DIMORDINATE, UCS X ve Y koordinatını ölçer; kılavuz ve yazı UCS eksenlerine göre çizilir.
+
 Yazı seçeneğinde `<>` ölçülen değerin yerine geçer (`4x<>`). Açısal ölçülerde de geçerlidir.
 
 DONUT (`DO`): iç çap → dış çap → merkez (Enter'a kadar yinelenir). Çaplar hatırlanır.

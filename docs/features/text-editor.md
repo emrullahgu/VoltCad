@@ -99,7 +99,7 @@ genişliğe göre sözcük sarma, girinti, sekme durakları, iki yana yaslama, e
    `S` yazı stili (sabit yükseklikli stil yüksekliği belirler). A (hizalı) ve F (sığdır) iki nokta ister; açı bu iki noktadan.
    Yazı iki noktanın arasını doldurur: A'da yükseklik (sorulmaz), F'de genişlik çarpanı hesaplanır. Stilin genişlik çarpanı ve
    eğikliği yazıya kopyalanır; sabit yükseklikli stilde yükseklik sorulmaz.
-2. `Yükseklik <2.5>` (sayı, nokta ya da Enter), `Yazı açısı <0>` (sayı, nokta ya da Enter; UCS açısı varsayılan).
+2. `Yükseklik <2.5>` (sayı, nokta ya da Enter), `Yazı açısı <0>` (sayı, nokta ya da Enter; açı etkin UCS'in X eksenine göredir).
 3. Yazının yerinde, döndürülmüş satır kutusu açılır. Enter satırı TEXT olarak ekler ve kutuyu sonraki satıra (yazı
    yönüne dik, 5/3 × yükseklik) taşır. Satır yazarken çizimde başka bir yere tıklamak yazılanı ekler ve sonraki satırı
    oraya taşır. Boş satırda Enter ya da Esc bitirir (Esc'te yarım satır kaybolmaz). Her satır ayrı geri alma adımıdır.

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { cizim } from './_senaryo.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { registry } from '../src/ext-api.js';
+import { SYSVARS } from '../src/sysvars.js';
 
 const val = (a) => a.text?.text ?? a.text;
 
@@ -153,4 +154,35 @@ test('-ATTDEF: sabit yükseklikli yazı stilinde yükseklik sorulmaz', () => {
   c.go('-ATTDEF', '', 'NO', '', 'A1', 'S', 'SABIT', '10,20', '0');
   const a = c.last('ATTDEF');
   assert.equal(a.text?.textHeight ?? a.textHeight, 5); assert.equal(c.ed?.tool ?? null, null);
+});
+
+test('-HATCH: Gelişmiş ve çizim sırası seçeneklerinde AutoCAD harfleri', () => {
+  const c = cizim(), old = SYSVARS.get('HPDRAWORDER');
+  try {
+    c.go('REC', '0,0', '100,100', 'C', '50,50', '20', '-H', 'A', 'I', 'O', 'A', 'N', '', 'DR', 'B', 'S', 'ALL', '', '');
+    const h = c.all('HATCH')[0]; assert.equal(h.hatchStyle, 1); assert.equal(h.associativity, 0);
+    assert.equal(SYSVARS.get('HPDRAWORDER'), 1); assert.equal(c.all()[0].type, 'HATCH');
+    c.go('-H', 'DR', 'F', 'DR', 'H', 'DR', 'D', 'DR', 'N', 'A', 'I', 'N', '', 'S', 'ALL', '', ''); // 0 numaralı seçenekler de geçer
+    assert.equal(SYSVARS.get('HPDRAWORDER'), 0); assert.equal(c.last('HATCH').hatchStyle, 0);
+    assert.deepEqual(c.errs(), []);
+  } finally { SYSVARS.set('HPDRAWORDER', old); }
+});
+
+test('-ARRAY Polar, döndürmeden: baz noktası son seçilen nesnenin kendi noktasıdır (blok: ekleme, çizgi: başlangıç)', () => {
+  const xy = (p) => [p.x, p.y].map((v) => Math.round(v) + 0);
+  const c = cizim().go('L', '0,0', '10,0', '', '-B', 'B1', '0,0', 'L', '', '-I', 'B1', '20,0', '', '', '', '-AR', 'L', '', 'P', '0,0', '4', '360', 'N');
+  assert.deepEqual(c.all('INSERT').map((e) => xy(e.insertionPoint)), [[20, 0], [0, 20], [-20, 0], [0, -20]]);
+  c.go('L', '50,0', '60,0', '', '-AR', 'L', '', 'P', '0,0', '2', '360', 'N');
+  assert.deepEqual([xy(c.last('LINE').startPoint), xy(c.last('LINE').endPoint)], [[-50, 0], [-40, 0]]);
+});
+
+test('Döndürülmüş UCS: MTEXT kutusu ve TEXT açısı UCS eksenlerine göredir', () => {
+  const c = cizim(), near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} ≠ ${b}`);
+  c.ed.ucs = { o: [100, 0], a: Math.PI / 2 };
+  c.go('-T', '0,0', '@100,50', 'x', ''); const m = c.last('MTEXT'); // UCS sol üst (0,50) → dünya (50,0)
+  near(m.insertionPoint.x, 50); near(m.insertionPoint.y, 0); near(m.rectWidth, 100); near(m.rotation, Math.PI / 2);
+  c.go('TEXT', 'L', '0,0', '5', '0', 'a', '', 'TEXT', '10,10', '', '', 'b', '', 'TEXT', '', 'c', '');
+  for (const e of c.all('TEXT')) near(e.rotation, Math.PI / 2);
+  c.ed.ucs = null; c.go('TEXT', '', 'd', ''); near(c.last('TEXT').rotation, Math.PI / 2); // altına devam: aynı doğrultu
+  c.go('TEXT', '0,0', '5', '0', 'e', ''); near(c.last('TEXT').rotation, 0);
 });
