@@ -85,7 +85,7 @@ export function wblockNative(doc, o) {
     const m = translate(-(bp.x || 0), -(bp.y || 0));
     ents = (blk.entities || []).map((e) => { const c = strip(clone(e)); if (bp.x || bp.y) transformEntity(c, m); return c; });
   } else if (o.source === 'objects') {
-    const ids = (o.ids || []).filter((id) => doc.items.has(id));
+    const ids = (o.ids || []).filter((id) => doc.items.has(id) && doc.items.get(id).e.type !== 'VIEWPORT');
     if (!ids.length) return { error: t('Nesne seçilmedi') };
     const b = o.base || [0, 0];
     const m = translate(-b[0], -b[1]);

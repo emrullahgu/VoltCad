@@ -188,7 +188,7 @@ export function planBlock(doc, o) {
   const err = blockNameError(doc, name, { redefine: !!o.redefine });
   if (err) return { error: err };
   name = findBlockName(doc, name) ?? name; // "kapi" → var olan "KAPI" (yeniden tanımlama aynı anahtara yazılır)
-  const ids = (o.ids || []).filter((id) => doc.items.has(id));
+  const ids = (o.ids || []).filter((id) => doc.items.has(id) && doc.items.get(id).e.type !== 'VIEWPORT'); // pafta penceresi blok içinde olamaz;
   if (!ids.length) return { error: t('Nesne seçilmedi') };
   const base = Array.isArray(o.base) ? o.base : [0, 0];
   if (!Number.isFinite(base[0]) || !Number.isFinite(base[1])) return { error: t('Geçersiz baz noktası') };

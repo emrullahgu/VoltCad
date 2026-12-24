@@ -25,15 +25,8 @@ export function validate(doc, { inserts = null, dims = null } = {}) {
 
 /** DXF yaz → LibreDWG ile oku: nesne türü sayıları ve bütün sınırlar korunur; okunan belgeyi döndürür */
 export async function dxfRoundtrip(doc) {
-  const { LibreDwg, Dwg_File_Type } = await import('@mlightcad/libredwg-web');
-  const { normalizeLibredwg } = await import('../src/normalize.js');
-  const lib = await LibreDwg.create((await import('node:url')).fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
-  const buf = Buffer.from(writeDxf2004(doc));
-  const ptr = lib.dwg_read_data(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length), Dwg_File_Type.DXF);
-  const db = normalizeLibredwg(lib.convert(ptr)); lib.dwg_free(ptr);
-  const back = new CadDocument();
-  back.load({ header: db.header, layers: db.tables.LAYER.entries, ltypes: db.tables.LTYPE.entries, blocks: db.tables.BLOCK_RECORD.entries, entities: db.entities,
-    layouts: (db.objects?.LAYOUT || []).map((l) => ({ name: l.layoutName, br: l.paperSpaceTableId, tab: l.tabOrder, min: l.minLimit, max: l.maxLimit })) }, 'x');
+  const { createEnv, openDocument } = await import('./roundtrip/harness.js'); // uygulamanın okuma yolu (src/parsecore.js): pencere numaraları da onarılır
+  const back = openDocument(await createEnv(), 'x.dxf', new Uint8Array(Buffer.from(writeDxf2004(doc)))).doc;
   const count = (d) => { const n = {}; for (const id of d.order) { const { type } = d.items.get(id).e; n[type] = (n[type] || 0) + 1; } return n; };
   assert.deepEqual(Object.entries(count(back)).sort(), Object.entries(count(doc)).sort());
   const a = doc.extents(), b = back.extents(), tol = 0.02 * (a[2] - a[0]);
