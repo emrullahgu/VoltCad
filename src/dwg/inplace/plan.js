@@ -90,7 +90,9 @@ const geoFree = (e, doc) => hash(canon([null, fieldValues(e, doc)], null, 0) + c
 export function docRestSig(doc) {
   let o;
   // toNative eksik UID'leri atar: imzadan önce çağrıldığı için açılış ve kayıt imzaları aynı UID'leri görür
-  if (typeof doc.toNative === 'function') { o = doc.toNative(); o = { ...o, entities: undefined, idMap: undefined, saved: undefined, docHeader: doc.header }; }
+  if (typeof doc.toNative === 'function') { o = doc.toNative(); o = { ...o, entities: undefined, idMap: undefined, saved: undefined, docHeader: doc.header };
+    if (o.docExt?.time) o.docExt = { ...o.docExt, time: undefined }; // TIME sayacı saatle ilerler ve DWG'ye yazılmaz: belge değişikliği değildir
+  }
   else o = { layers: [...(doc.layers?.values?.() || [])], blocks: [...(doc.blocks?.values?.() || [])], layouts: doc.layouts, header: doc.header, units: doc.units, groups: doc.groups };
   const fields = [];
   for (const g of [...(o.blocks || []), ...(o.layouts || [])]) (g?.entities || []).forEach((e, i) => { const v = fieldValues(e, doc); if (v.length) fields.push([g.name, i, v]); });

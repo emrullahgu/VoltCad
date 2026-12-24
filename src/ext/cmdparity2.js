@@ -5,6 +5,7 @@ import { SYSVARS } from '../sysvars.js';
 import { t, tn, getLang } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
 import { askObjects, msg } from '../commands/util.js';
+import { platform } from '../platform.js';
 
 // ---------------------------------------------------------------- FLATTEN
 const SKIP_KEY = /^_|scale|direction|normal|extrusion|pattern|xdata|matrix/i;
@@ -61,5 +62,5 @@ ro('WORLDUCS', 'int', t('UCS dünya sistemiyle aynı mı (1 evet)'), (c) => (c?.
 ro('UCSORG', 'point', t('Geçerli UCS orijini (dünya koordinatı)'), (c) => (c?.editor ? [...(c.editor.ucs?.o || [0, 0]), 0].slice(0, 3) : undefined));
 ro('UCSXDIR', 'point', t('Geçerli UCS X ekseni'), (c) => { const a = c?.editor?.ucs?.a || 0; return c?.editor ? [Math.cos(a), Math.sin(a), 0] : undefined; });
 ro('UCSYDIR', 'point', t('Geçerli UCS Y ekseni'), (c) => { const a = c?.editor?.ucs?.a || 0; return c?.editor ? [-Math.sin(a), Math.cos(a), 0] : undefined; });
-ro('PLATFORM', 'string', t('İşletim sistemi'), () => (typeof navigator !== 'undefined' && navigator.platform) || 'VoltCAD');
+ro('PLATFORM', 'string', t('İşletim sistemi'), () => ({ win: 'Microsoft Windows', mac: 'macOS', linux: 'Linux' }[platform()] || platform() || 'VoltCAD'));
 ro('LOCALE', 'string', t('Arayüz dili'), () => getLang().toUpperCase());

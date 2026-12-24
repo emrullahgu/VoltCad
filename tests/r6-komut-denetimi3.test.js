@@ -180,3 +180,9 @@ test('LWPOLYLINE bayrağı DXF açılışında korunur: çizgi tipi üretimi ve 
   const d = new CadDocument(); d.load(parseCore(lib, { Dwg_File_Type, Dwg_Object_Type }, 'a.dxf', buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length)), 'a.dxf');
   assert.deepEqual(d.order.map((i) => d.items.get(i).e.flag), want.map((w) => w[0]));
 });
+
+test('TIME sayacı DWG yerinde kayıt imzasını değiştirmez; başlık değişikliği değiştirir', async () => {
+  const { docRestSig } = await import('../src/dwg/inplace/plan.js'), { timeOf } = await import('../src/ext/cmdparity.js');
+  const R = rig([line(0, 0, 1, 1)]), a = docRestSig(R.doc); timeOf(R.doc).updated = 12345; timeOf(R.doc).acc += 60000; assert.equal(docRestSig(R.doc), a);
+  sv(R.ed, 'PLINEGEN', 1); assert.notEqual(docRestSig(R.doc), a);
+});
