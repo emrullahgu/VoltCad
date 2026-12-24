@@ -224,6 +224,9 @@ function createWindow() {
   win.loadURL('app://local/index.html');
   // yeniden yükleme / gezinme: yeni sayfa abone olana kadar dosyalar bekletilir ('renderer-ready' IPC'si aşağıda)
   win.webContents.on('did-start-loading', () => { rendererReady = false; });
+  require('./crashguard.cjs').guardWindow({ win, dialog, t, // r6: pencere çöktü / yanıt vermiyor
+    onLost() { unwatch(); releaseAllLocks(); require('./ipc/savesafe.cjs').releaseOwn(); rendererReady = false; asking = false; state = { dirty: false, ask: false, title: 'VoltCad 2026' }; },
+    reload() { win.loadURL('app://local/index.html'); }, close() { win.close(); } });
   win.webContents.on('did-finish-load', () => { if (!profileLoadRefreshed) { profileLoadRefreshed = true; writeProfileMarker(); } }); // profil işaretçisi (profile-lock); dosya açma 'renderer-ready' ile
   // Y-1: app://local/ dışına gezinme yok, window.open her zaman ret (http/https dış tarayıcıda açılır), <webview> yok
   sec.lockWebContents(win.webContents, { openExternal: (u) => shell.openExternal(u) });

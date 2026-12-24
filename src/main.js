@@ -31,6 +31,7 @@ import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
 import { encodeVcad, isZip } from './vcadfile.js';
 import { decodeVcadSafe } from './vcadrecover.js';
 import { offerCancel } from './ui/busycancel.js';
+import { imageCut, pdfCut } from './raster/cut.js';
 import { vcadVersionOf, VCAD_VERSION } from './vcad-migrate.js';
 import { registry as EXT, setHost, getHost, savePathNeedsRewrite, runSaveHandlers, getSysvar, setSysvar, holdTabs } from './ext-api.js';
 import { createSaver } from './savedrawing.js'; // Ü2.5
@@ -876,7 +877,7 @@ async function imageDialog() {
 async function attachImage(name, buffer, ext) {
   ensureDrawing();
   const target = doc; // Ü5.9: dönüştürürken başka çizim açılabilir
-  let src, w, hh, pxWorld = null;
+  let src, w, hh, pxWorld = null, cut = ext === 'pdf' && pdfCut(buffer); // r6: sonu eksik dosya
   const unitMm = unitToMeter(doc.units) * 1000;
   if (ext === 'pdf') {
     const opt = await openDlg((f, resolve, close) => {
@@ -910,14 +911,15 @@ async function attachImage(name, buffer, ext) {
     src = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); });
     const img = new Image();
     if (!(await new Promise((res) => { img.onload = () => res(true); img.onerror = () => res(false); img.src = src; }))) { toast(t('{name} açılamadı: resim dosyası bozuk ya da eksik.', { name }), true); return; }
-    w = img.naturalWidth; hh = img.naturalHeight;
+    w = img.naturalWidth; hh = img.naturalHeight; cut = imageCut(new Uint8Array(buffer));
   }
   if (doc !== target) { toast(t('Başka çizime geçildi; içe aktarma durduruldu.'), true); return; }
   app.pendingImage = { src, w, h: hh, name, pxWorld };
   if (!doc.layers.has('ALTLIK')) { doc.addLayer('ALTLIK', '#808080'); renderLayers(); }
   editor.currentLayer = 'ALTLIK';
   editor.run('imageplace');
-  toast(pxWorld ? t('{name}: {w}×{hh} px — sol alt köşeyi tıklayın (gerçek ölçek)', { name, w, hh }) : t('{name}: {w}×{hh} px — sol alt köşe ve genişlik', { name, w, hh }));
+  const cutNote = ' — ' + t('Dosyanın sonu eksik (yarım kopyalanmış olabilir): resmin bir bölümü boş görünebilir.');
+  toast(pxWorld ? t('{name}: {w}×{hh} px — sol alt köşeyi tıklayın (gerçek ölçek)', { name, w, hh }) + (cut ? cutNote : '') : t('{name}: {w}×{hh} px — sol alt köşe ve genişlik', { name, w, hh }) + (cut ? cutNote : ''), cut);
 }
 app.imageDialog = imageDialog;
 app.drawOrder = (where) => { if (!editor.sel.size) { toast(t('Önce nesne seçin'), true); return; } doc.reorder([...editor.sel], where); toast(where === 'back' ? t('En alta gönderildi') : t('En üste getirildi')); };

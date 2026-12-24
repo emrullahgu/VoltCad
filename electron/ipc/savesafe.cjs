@@ -92,6 +92,8 @@ function createAutosaveStore({ fs, root, now = () => Date.now() }) {
       del(full);
       return true;
     },
+    /** Pencere çöktü: dosyalar bu oturumun sayılmaz, kapanışta silinmez ve kurtarma yöneticisinde görünür */
+    releaseOwn() { own.clear(); },
     /** Normal kapanış: bu oturumun .sv$ dosyaları silinir (çökmede kalır) */
     cleanupOwn() { for (const f of own.values()) del(nodePath.join(root, f)); own.clear(); },
   };
@@ -109,12 +111,14 @@ const SCHEMAS = {
   discard: { type: 'object', required: ['file'], props: { file: { type: 'string', maxLength: 130 } } },
 };
 
+let live = null; // çalışan depo (register)
 module.exports = {
   ns: 'savesafe',
+  releaseOwn() { live?.releaseOwn(); },
   SCHEMAS, EXT, safeBase, createAutosaveStore,
   register(ipc, ctx = {}) {
     const root = nodePath.join(typeof ctx.userData === 'function' ? ctx.userData() : ctx.app.getPath('userData'), 'autosave');
-    const store = createAutosaveStore({ fs: require('node:fs'), root });
+    const store = live = createAutosaveStore({ fs: require('node:fs'), root });
     const { t } = require('../i18n.cjs');
     for (const m of Object.keys(SCHEMAS)) ipc.handle(m, SCHEMAS[m], (p) => {
       try { return store[m](p || {}); } catch (e) { if (e && e.code) e.message = ioMessage(t, e); throw e; } // r6: disk dolu vb. Türkçe
