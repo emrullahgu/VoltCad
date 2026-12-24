@@ -296,7 +296,7 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   const { k, kpe, peBasis } = kValues({ mat, ins, S: num(row.S, 0), peSeparate: st.peSeparate });
   return {
     pn, res, row, target, devRow, three, loaded: three ? 3 : 2, U, U0, Ib, Ivd, ibFrom: ibExt != null ? t('yük akışı') : t('pano cetveli'), ibSrc: ibExt != null ? 'lf' : 'panel', In, inChanged, userIn, dev, model, i2,
-    mat, ins, k, kpe, peBasis, L: num(row.L, 0), noL: !(num(row.L, 0) > 0) && !row.busway && !row.spare, miss, zMiss, noU0: !lvVolt(pn.U1), noCurve: row.curve !== undefined && !MCB_CURVES.includes(row.curve), noIdn: row.loopMiss === 'IDN' || (row.missing || []).includes('IDN'), spare: !!row.spare, cumUnk: res.cumUnk || null, metalLoop: !!B || !!res.zeMetal || num(res.Ze, 0) < num(pn.Ra, 0), cos: num(row.cos, 1) || 1, x: num(row.x ?? pn.x, 0.08),
+    mat, ins, k, kpe, peBasis, L: num(row.L, 0), noL: !(num(row.L, 0) > 0) && !row.busway && !row.spare, miss, zMiss, noU0: !lvVolt(pn.U1), noCurve: row.curve !== undefined && !MCB_CURVES.includes(row.curve), noIdn: row.loopMiss === 'IDN' || (row.missing || []).includes('IDN'), spare: !!row.spare, cumUnk: res.cumUnk || null, scMissing: B && scIk('Ik1min') != null ? B.missing || [] : [], metalLoop: !!B || !!res.zeMetal || num(res.Ze, 0) < num(pn.Ra, 0), cos: num(row.cos, 1) || 1, x: num(row.x ?? pn.x, 0.08),
     IkmaxStart, Ik1minBus, Zb, ikFrom, sys, final, tA, Ia, rcd, thd3, annex, lim, limT, cumBase, st, list,
     ltStart: IkmaxStart && model?.ok ? { ...letThrough(model, devRow, IkmaxStart, { fallback: st.i2tFallback }), Ik: IkmaxStart } : null,
   };
@@ -427,6 +427,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     const mcb = X.model?.model === 'MCB-60898';
     c3.lines.push(i18n.t('Ia({t} s) = {v1}{v2}: Ik1 min {v3} Ia{v4} ({v5}); eşdeğeri Zs·Ia = {v6} V {v7} cmin·U0 = {v8} V', { t: nf(X.tA.t, 2), v1: X.Ia == null ? '—' : isFinite(X.Ia) ? `${nf(X.Ia, 0)} A` : '∞', v2: mcb ? i18n.t(' (MCB ani açma üst sınırı, IEC 60898-1)') : '', v3: okO ? '≥' : '<', v4: mcb ? '' : i18n.t(', açma süresi {v1} {v2} {t} s', { v1: tS(t), v2: t <= X.tA.t + 1e-9 ? '≤' : '>', t: nf(X.tA.t, 2) }), v5: sys === 'TT' ? PROT_CLAUSE.ttOcpd : PROT_CLAUSE.tnOcpd, v6: nf(end.Zs * (isFinite(X.Ia) ? X.Ia : 0), 0), v7: okO ? '≤' : '>', v8: nf(CMIN * X.U0, 0) }));
     if (okO && sys === 'TT' && X.metalLoop) { c3.status = 'unchecked'; hot(c3, i18n.t('TT: döngü empedansı kaynak verisinden türetildi, topraklayıcı dirençlerini içermez — Ze ölçülmeden denetlenemez')); }
+    else if (okO && X.scMissing.length) { c3.status = 'unchecked'; hot(c3, i18n.t('Besleme kablosunun boyu / kesiti girilmemiş ({list}): Ik1 min olduğundan büyük — otomatik kesme denetlenemedi', { list: X.scMissing.join(', ') })); }
     else if (okO) c3.status = 'ok';
     else if (X.rcd && sys !== 'TN-C' && sys !== 'TT') {
       const v = end.Zs * X.rcd.IdN / 1000;

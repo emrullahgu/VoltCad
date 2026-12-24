@@ -19,6 +19,7 @@
 //   Sonsuz kaynaklı (S"kQ yok) bir modda baraya sonuç verilmez; zarfta o bara / devre için en büyük akımlar ∞ (null) olur.
 //   Z-bus tam ters alınmadan seyrek LDLᵀ ile okunur (sczbus.js zSolve): radyal ağda doğrusal, büyük projede ana iş
 //   parçacığını kilitlemez.
+import { affectedNodes, cableUnknown } from './eksikboy.js';
 import {
   transformerZ, gridZ, transformerZ0, generatorZ, motorZ, converterSource, cableSeqZ, cFactor, kappaOf, kappaB, kappaC,
   peakOf, ithOf, muFactor, qFactor, faultCurrents, VG_Z0,
@@ -164,7 +165,7 @@ function motorOf(M, load, Un) {
  */
 function islandNet(M, T, I, S, kase, issue) {
   const uf = new UnionFind();
-  const feeders = [];
+  const feeders = [], unknown = []; // unknown: boyu / kesiti girilmemiş kablolar
   const members = [...I.sources, ...I.buses];
   for (const k of members) uf.find(k);
   for (const bid of I.branches) {
@@ -174,9 +175,11 @@ function islandNet(M, T, I, S, kase, issue) {
     const rootFeed = b.kind === 'incomer' && b.source === M.defaultSource && M.G?.topo?.byName?.get(M.nodes.get(b.b)?.panel)?.feeder;
     if (b.kind === 'feeder' || rootFeed) {
       const c = feederCable(M, b);
-      if (rootFeed && !(c.L > 0)) { uf.union(b.a, b.b); continue; }
       if (cableOk(c)) { feeders.push({ b, c }); continue; }
-      issue('cableMissing', 'info', t('{v1} besleme kablosunun uzunluğu / kesiti yok — kısa devrede empedansı sıfır alındı', { v1: M.nodes.get(b.b)?.name || b.b }), [bid]);
+      const unk = cableUnknown(c);
+      if (rootFeed && !unk) { uf.union(b.a, b.b); continue; } // 0 m yazılmış: kök pano doğrudan kaynak barasında
+      if (unk) unknown.push({ id: bid, a: b.a, b: b.b, label: M.nodes.get(b.b)?.name || b.b });
+      issue('cableMissing', unk ? 'unchecked' : 'info', t('{v1} besleme kablosunun uzunluğu / kesiti yok — kısa devrede empedansı sıfır alındı', { v1: M.nodes.get(b.b)?.name || b.b }), [bid]);
     }
     uf.union(b.a, b.b);
   }
@@ -205,7 +208,8 @@ function islandNet(M, T, I, S, kase, issue) {
     const cz = cableOk(c) ? seqZ(c, { theta: 20, x0: null }).Z1 : { R: 0, X: 0 };
     motors.push({ id: l, g: idx.get(br.a), mz, cz, Ir: mz.Ir, P: load.P });
   }
-  return { groups: roots, idx, vsrc, csrc, feeders, motors, Un };
+  const missing = affectedNodes(unknown, [...I.branches].map((x) => M.branches.get(x)), I.sources);
+  return { groups: roots, idx, vsrc, csrc, feeders, motors, Un, missing };
 }
 
 /** Y-bus (pozitif bileşen) ve tersi; xs: reaktans ölçeği (yöntem C için fc/f) */
@@ -345,7 +349,7 @@ export function solveMode(M, mode, settings = null, { T = null } = {}) {
         const r = groupRes.get(net.idx.get(bus));
         if (!r) continue;
         const sys = Tp.busSys?.get(bus) || '';
-        const b = { ...r, sys };
+        const b = { ...r, sys, missing: net.missing.get(bus) || [] };
         if (!isTN(sys)) { b.Ik1 = null; b.ik1Reason = sys ? t('{sys}: faz-toprak akımı toprak / ilk arıza koşullarına bağlı — hesaplanmadı', { sys }) : t('sistem tipi yok'); }
         else if (b.Ik1 == null && !b.infinite) b.ik1Reason = t('sıfır bileşen yolu yok (topraklı yıldız noktası yok)');
         out[kase].buses.set(bus, b);
@@ -361,10 +365,11 @@ export function solveMode(M, mode, settings = null, { T = null } = {}) {
         if (!B) continue;
         const cab = circuitCable(M, br, load);
         const ok = cableOk(cab);
-        if (!ok) issue('circuitCableMissing', 'info', t('{name}: devre kablosunun uzunluğu / kesiti yok — uç değerleri bara değerine eşit alındı', { name: load.name }), [l]);
+        const unk = !ok && cableUnknown(cab);
+        if (!ok) issue('circuitCableMissing', unk ? 'unchecked' : 'info', t('{name}: devre kablosunun uzunluğu / kesiti yok — uç değerleri bara değerine eşit alındı', { name: load.name }), [l]);
         const theta = kase === 'max' ? 20 : S.thetaE;
         const cz = ok ? seqZ(cab, { theta, x0: cab.x * S.x0ratio }) : { Z1: { R: 0, X: 0 }, Z0: { R: 0, X: 0 } };
-        const res = { phases: load.phases, sys: B.sys, Un: net.Un, c };
+        const res = { phases: load.phases, sys: B.sys, Un: net.Un, c, missing: unk ? [...B.missing, load.name] : B.missing };
         if (B.infinite && !ok) { out[kase].loads.set(l, { ...res, ...NULLS, infinite: true }); continue; }
         const conv = convs.map((q) => ({ zr: hasV ? cabs(Z1.get(g, q.g)) : 0, I: q.sm.Ilim, I1: q.sm.Ilim1 }));
         let Zl = null, Zlc = null;
@@ -429,6 +434,8 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
     o.atMin = dn != null ? perMode.get(dn).min[where].get(id) : null;
     o.energizedIn = [...perMode.entries()].filter(([, r]) => r.max[where].has(id)).map(([k]) => k);
     o.infinite = infMode != null;
+    // boyu girilmemiş kablolar: akım yalnız üst sınırdır (en küçük akıma dayanan "uygun" verilemez)
+    o.missing = [...new Set([...perMode.values()].flatMap((r) => r.max[where].get(id)?.missing || []))];
     return o;
   };
   const buses = [...M.nodes.values()].filter((n) => n.kind === 'bus').sort((a, b) => natural(a.name, b.name)).map((n) => ({ id: n.id, name: n.name, ...env('buses', n.id) }));

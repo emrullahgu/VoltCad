@@ -27,6 +27,7 @@
 //   Yaklaşık denetim (elle hesap biçimi): d ≈ S_kalkış/(S_kalkış + S_k), S_k = U²/|Z_th| (busSk).
 //   Eşikler kullanıcı parametresidir: motor ucunda çökme ≤ %15 ve U ≥ %80 Un, diğer bara / yüklerde çökme ≤ %10 ve U ≥ %85 Un
 //   başlangıç değerleri YAYGIN UYGULAMADIR (standart değeri değildir).
+import { overall } from '../verdict.js';
 import * as X from './cmatrix.js';
 import { topology } from './opmodes.js';
 import {
@@ -367,12 +368,14 @@ export function runMotorStart({ M, mode = null, lfSettings = {}, settings = {}, 
     // yakınsamayan çözümün gerilimleri anlamsızdır (son yinelemenin artığı) — gerilim / çökme / akım değerleri null bırakılır
     const preOk = !!r.pre.R.converged, stOk = !!r.start.R.converged;
     const vPre = (fn) => (preOk ? fn() : null), vSt = (fn) => (stOk ? fn() : null);
+    // besleme yolunda boyu girilmemiş kablo varsa çökme yalnız alt sınırdır: aşım kesin, "uygun" denemez
+    const tri = (ok, node) => (ok && B.missing.get(node)?.length ? null : ok);
     const startingIds = new Set([...newMs, ...prevMs].map((m) => m.id));
     const buses = busIds.map((id) => {
       const a = vPre(() => busVolt(Sp.nodes.get(id))), b = vSt(() => busVolt(Ss.nodes.get(id)));
       const dip = dipOf(a, b);
       const ok = dip == null || (dip <= st.dipOther + 1e-9 && b.pct >= st.uMinOther - 1e-9);
-      return { id, name: M.nodes.get(id)?.name || id, Upre: a?.pct ?? null, Ust: b?.pct ?? null, dip, ok: ok && stOk && preOk, Sk: busSk(r.start.R, id) };
+      return { id, name: M.nodes.get(id)?.name || id, Upre: a?.pct ?? null, Ust: b?.pct ?? null, dip, ok: tri(ok && stOk && preOk, id), Sk: busSk(r.start.R, id) };
     });
     const motorsAt = [...newMs, ...prevMs].map((m) => {
       const a = vPre(() => nodeVolt(Sp.nodes.get(m.node), m.base.conn, m.base.Unom)), b = vSt(() => nodeVolt(Ss.nodes.get(m.node), m.base.conn, m.base.Unom));
@@ -382,7 +385,7 @@ export function runMotorStart({ M, mode = null, lfSettings = {}, settings = {}, 
       const Sk = busSk(r.start.R, m.node);
       // sabit empedans (DOL/YD/AT): Tst ∝ (U/Un)²; sabit akım (SS): hat akımı k·In'de tutulur, kT = (k·In/I_LR)² motor gerilim oranını zaten içerir
       const torque = m.md.tlr && m.md.kT != null && b ? m.md.tlr * m.md.kT * (m.md.model === 'I' ? 1 : (b.pct / 100) ** 2) : null;
-      return { key: m.key, id: m.id, name: m.name, method: m.md.method, isNew: newMs.includes(m), Upre: a?.pct ?? null, Ust: b?.pct ?? null, dip, ok: ok && stOk && preOk, I: ld?.energized ? Math.max(...ld.mag) : null, S: ld?.energized ? Math.hypot(ld.P, ld.Q) : null, Sk, approx: approxDipZ(theveninZ(r.start.R, m.node), m.md.Sline, m.base.Unom, m.md.cosLine), torque, uRatio2: b ? (b.pct / 100) ** 2 : null };
+      return { key: m.key, id: m.id, name: m.name, method: m.md.method, isNew: newMs.includes(m), Upre: a?.pct ?? null, Ust: b?.pct ?? null, dip, ok: tri(ok && stOk && preOk, m.node), I: ld?.energized ? Math.max(...ld.mag) : null, S: ld?.energized ? Math.hypot(ld.P, ld.Q) : null, Sk, approx: approxDipZ(theveninZ(r.start.R, m.node), m.md.Sline, m.base.Unom, m.md.cosLine), torque, uRatio2: b ? (b.pct / 100) ** 2 : null };
     });
     const others = [];
     if (preOk && stOk) for (const l of Ss.loads.values()) {
@@ -393,12 +396,12 @@ export function runMotorStart({ M, mode = null, lfSettings = {}, settings = {}, 
       const b = nodeVolt(Ss.nodes.get(l.node), l.conn, unomOf.get(l.id) ?? 400);
       const dip = dipOf(a, b);
       if (dip == null) continue;
-      others.push({ id: l.id, name: `${l.meta?.name || l.id}${l.meta?.desc ? ' ' + l.meta.desc : ''}`, motor: l.meta?.kind === 'motor', Upre: a.pct, Ust: b.pct, dip, ok: dip <= st.dipOther + 1e-9 && b.pct >= st.uMinOther - 1e-9 });
+      others.push({ id: l.id, name: `${l.meta?.name || l.id}${l.meta?.desc ? ' ' + l.meta.desc : ''}`, motor: l.meta?.kind === 'motor', Upre: a.pct, Ust: b.pct, dip, ok: tri(dip <= st.dipOther + 1e-9 && b.pct >= st.uMinOther - 1e-9, l.node) });
     }
     others.sort((x, y) => y.dip - x.dip);
     const sources = [...Ss.sources.values()].map((s) => ({ id: s.id, name: s.name, kVApre: Sp.sources.get(s.id)?.kVA ?? null, kVA: s.kVA, Imax: Math.max(...s.mag), Sr: s.Sr, loading: s.loading, transient: gen.has(s.id) }));
     const worstBus = buses.reduce((w, b) => (b.dip != null && (w == null || b.dip > w.dip) ? b : w), null);
-    return { label, ...extra, starting: newMs.map((m) => m.key), still: prevMs.map((m) => m.key), off: [...offIds], converged: r.converged, buses, motorsAt, others, sources, worstBus, ok: r.converged && buses.every((b) => b.ok) && motorsAt.every((m) => m.ok) && others.every((x) => x.ok), raw: r };
+    return { label, ...extra, starting: newMs.map((m) => m.key), still: prevMs.map((m) => m.key), off: [...offIds], converged: r.converged, buses, motorsAt, others, sources, worstBus, ok: !r.converged ? false : overall([...buses, ...motorsAt, ...others].map((x) => x.ok)), raw: r };
   };
 
   const cases = [];
@@ -426,18 +429,18 @@ export function runMotorStart({ M, mode = null, lfSettings = {}, settings = {}, 
       const c = evaluate(`t = ${nf(t, 1)} s`, { kind: 'step', t, running: [...running, ...(st.sequence.unlistedOff ? [] : unlisted.map((m) => m.key))] }, newMs, prevMs, offIds);
       steps.push(c);
     }
-    sequence = { steps, unlisted: unlisted.map((m) => m.key), unlistedOff: st.sequence.unlistedOff, ok: steps.every((s) => s.ok), worst: steps.reduce((w, s) => (s.worstBus && (w == null || s.worstBus.dip > w.worstBus.dip) ? s : w), null) };
+    sequence = { steps, unlisted: unlisted.map((m) => m.key), unlistedOff: st.sequence.unlistedOff, ok: steps.length ? overall(steps.map((s) => s.ok)) : true, worst: steps.reduce((w, s) => (s.worstBus && (w == null || s.worstBus.dip > w.worstBus.dip) ? s : w), null) };
   }
   // bulgular
   for (const c of [...cases, ...(sequence?.steps || [])]) {
     const where = c.kind === 'step' ? t('Sıralı kalkış {label}', { label: c.label }) : c.label;
     if (!c.converged) { issue('msNotConverged', 'error', t('{where}: yük akışı yakınsamadı — gerilim çökmesi (kalkış başarısız olabilir) ya da veri hatası', { where }), c.motorsAt.map((m) => m.id), { key: c.key ?? `t${c.t}` }); continue; }
     for (const m of c.motorsAt) {
-      if (m.ok) continue;
+      if (m.ok !== false) continue;
       issue('msMotorDip', 'warn', t('{where}: {name} ucunda çökme %{dip} (sınır %{dipMotor}), U = %{Ust} Un (alt sınır %{uMinMotor})', { where, name: m.name, dip: nf(m.dip, 1), dipMotor: nf(st.dipMotor, 0), Ust: nf(m.Ust, 1), uMinMotor: nf(st.uMinMotor, 0) }), [m.id], { key: `${c.key ?? 't' + c.t}|${m.key}` });
     }
-    for (const b of c.buses) if (!b.ok) issue('msBusDip', 'warn', t('{where}: {name} barasında çökme %{dip} (sınır %{dipOther}), U = %{Ust} Un (alt sınır %{uMinOther})', { where, name: b.name, dip: nf(b.dip, 1), dipOther: nf(st.dipOther, 0), Ust: nf(b.Ust, 1), uMinOther: nf(st.uMinOther, 0) }), [b.id], { key: `${c.key ?? 't' + c.t}|${b.id}` });
-    const badLoads = c.others.filter((x) => !x.ok);
+    for (const b of c.buses) if (b.ok === false) issue('msBusDip', 'warn', t('{where}: {name} barasında çökme %{dip} (sınır %{dipOther}), U = %{Ust} Un (alt sınır %{uMinOther})', { where, name: b.name, dip: nf(b.dip, 1), dipOther: nf(st.dipOther, 0), Ust: nf(b.Ust, 1), uMinOther: nf(st.uMinOther, 0) }), [b.id], { key: `${c.key ?? 't' + c.t}|${b.id}` });
+    const badLoads = c.others.filter((x) => x.ok === false);
     if (badLoads.length) issue('msLoadDip', 'warn', t('{where}: {length} yükte çökme sınırı aşıldı (en büyük: {v1} %{v2})', { where, length: badLoads.length, v1: badLoads[0].name, v2: nf(badLoads[0].dip, 1) }), badLoads.slice(0, 50).map((x) => x.id), { key: `${c.key ?? 't' + c.t}|yuk` });
     for (const m of c.motorsAt) if (m.torque != null && m.torque < 1 && m.isNew) issue('msTorque', 'warn', t('{where}: {name} kalkış momenti ≈ {torque}·Tn (< 1·Tn) — yük momentini karşılamayabilir', { where, name: m.name, torque: nf(m.torque, 2) }), [m.id], { key: `${c.key ?? 't' + c.t}|${m.key}|T` });
   }
@@ -456,11 +459,11 @@ export function motorStartCsv(R) {
   for (const m of R.motors) rows.push([m.name, m.key, fx(m.md.Pn, 2), fx(m.md.eta, 3), fx(m.md.cos, 3), fx(m.md.Sin, 2), fx(m.md.In, 1), fx(m.md.kst, 2), m.md.kstSrc, fx(m.md.SLR, 1), fx(m.md.ZLR, 4), fx(m.md.cosst, 2), m.md.methodLabel, fx(m.md.Sline, 1), fx(m.md.Iline, 1), fx(m.md.tst, 1), m.md.assumed.join(', ')]);
   const caseRows = (c) => {
     rows.push([]);
-    rows.push([`${c.kind === 'step' ? tOut('Adım') : tOut('Kalkış')}: ${c.label}`, c.converged ? (c.ok ? tOut('uygun') : tOut('SINIR AŞILDI')) : tOut('YAKINSAMADI')]);
+    rows.push([`${c.kind === 'step' ? tOut('Adım') : tOut('Kalkış')}: ${c.label}`, c.converged ? (c.ok ? tOut('uygun') : c.ok === null ? tOut('Denetlenemedi') : tOut('SINIR AŞILDI')) : tOut('YAKINSAMADI')]);
     rows.push([tOut('Motor'), tOut('U önce %'), tOut('U kalkış %'), tOut('Çökme %'), tOut('Yaklaşık %'), 'I A', tOut('Moment ×Tn'), tOut('Durum')]);
-    for (const m of c.motorsAt) rows.push([m.name, fx(m.Upre, 2), fx(m.Ust, 2), fx(m.dip, 2), fx(m.approx, 2), fx(m.I, 1), fx(m.torque, 2), m.ok ? tOut('uygun') : tOut('aşıldı')]);
+    for (const m of c.motorsAt) rows.push([m.name, fx(m.Upre, 2), fx(m.Ust, 2), fx(m.dip, 2), fx(m.approx, 2), fx(m.I, 1), fx(m.torque, 2), m.ok ? tOut('uygun') : m.ok === null ? tOut('Denetlenemedi') : tOut('aşıldı')]);
     rows.push([tOut('Bara'), tOut('U önce %'), tOut('U kalkış %'), tOut('Çökme %'), 'Sk MVA', tOut('Durum')]);
-    for (const b of c.buses) rows.push([b.name, fx(b.Upre, 2), fx(b.Ust, 2), fx(b.dip, 2), fx(b.Sk, 2), b.ok ? tOut('uygun') : tOut('aşıldı')]);
+    for (const b of c.buses) rows.push([b.name, fx(b.Upre, 2), fx(b.Ust, 2), fx(b.dip, 2), fx(b.Sk, 2), b.ok ? tOut('uygun') : b.ok === null ? tOut('Denetlenemedi') : tOut('aşıldı')]);
   };
   for (const c of R.cases) caseRows(c);
   if (R.sequence) for (const c of R.sequence.steps) caseRows(c);

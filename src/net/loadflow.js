@@ -23,6 +23,7 @@
 //   ΔU (yaklaşık, calc.js ile aynı biçim): 3F √3·I·(R cosφ + X sinφ), 1F 2·I·(R cosφ + X sinφ) — karşılaştırma için
 //   Kompanzasyon: Qc = P·(tanφ1 − tanφ2) (src/compensation.js requiredQc); kondansatör sabit empedans (Q ∝ U²), üçgen bağlı
 //   Gerilim dengesizliği: VUF = |V2|/|V1| (simetrili bileşenler)
+import { affectedNodes, cableUnknown } from './eksikboy.js';
 import * as X from './cmatrix.js';
 import { topology, NORMAL_MODE, modesOf } from './opmodes.js';
 import { resolveBus } from './model.js';
@@ -515,10 +516,11 @@ function supplyOf(byName, pn, depth = 0) {
  * Ağ modeli + mod topolojisinden çözücü girdisi.
  * @param {object} M buildNetModel · @param {object} T topology(M, mode)
  * @param {object} st normalizeLfSettings · @param {{lookup?, extraLoads?: object[]}} o
- * @returns {{net, info: Map, issues: object[]}}
+ * @returns {{net, info: Map, issues: object[], unknown: object[], missing: Map<string, string[]>}}
+ *   missing: düğüm → besleme yolunda boyu / kesiti girilmemiş dalların adları (gerilim düşümü yalnız alt sınır)
  */
 export function buildLfNetwork(M, T, st = normalizeLfSettings(), { lookup = null, extraLoads = [], panelRes = null } = {}) {
-  const issues = [];
+  const issues = [], unknown = []; // unknown: boyu / kesiti girilmemiş dallar (empedansı 0 alınır, sonuç yalnız sınırdır)
   const issue = (code, severity, text, ids = []) => issues.push({ code, severity, text, ids, source: 'net', mode: T.mode?.id });
   const byName = M.G?.topo?.byName || new Map();
   const panelOf = (id) => { const n = M.nodes.get(id); return n?.kind === 'bus' && n.panel ? byName.get(n.panel) : n?.kind === 'load' ? byName.get(n.pano) : null; };
@@ -548,11 +550,11 @@ export function buildLfNetwork(M, T, st = normalizeLfSettings(), { lookup = null
     if (b.kind === 'incomer') {
       const bus = M.nodes.get(b.b);
       pn = bus?.panel ? byName.get(bus.panel) : null;
-      if (b.source === M.defaultSource && pn && !pn.parent) { cab = pn.feeder || null; x = pn.x; label = t('{v1} → {name} besleme', { v1: M.nodes.get(b.a)?.name, name: pn.name }); }
+      if (b.source === M.defaultSource && pn && !pn.parent) { cab = pn.feeder || {}; x = pn.x; label = t('{v1} → {name} besleme', { v1: M.nodes.get(b.a)?.name, name: pn.name }); }
       else label = t('{v1} → {name} giriş', { v1: M.nodes.get(b.a)?.name, name: bus?.name });
     } else if (b.kind === 'feeder') {
       pn = byName.get(M.nodes.get(b.b)?.panel);
-      cab = pn?.feeder || null; x = pn?.x; label = t('{v1} → {name} besleme', { v1: M.nodes.get(b.a)?.name, name: pn?.name });
+      cab = pn?.feeder || {}; x = pn?.x; label = t('{v1} → {name} besleme', { v1: M.nodes.get(b.a)?.name, name: pn?.name });
     } else if (b.kind === 'circuit') {
       const ld = M.nodes.get(b.b);
       pn = byName.get(ld?.pano);
@@ -563,7 +565,9 @@ export function buildLfNetwork(M, T, st = normalizeLfSettings(), { lookup = null
     let z = { Z: C(), Zn: C(), ok: false };
     if (b.busway) z = buswayImpedance(b.busway, { theta: st.thetaVd, thetaCut: st.thetaCut }); // d3b/busbar: bara kanalı dalı
     else if (cab) z = cableImpedance(cab, { ...zc, x: num(x) != null ? +x : X_DEFAULT });
-    if (cab && !z.ok && b.kind !== 'coupling') issue('noImpedance', 'info', t('{label}: kablo uzunluğu / kesiti yok — dal empedansı sıfır alındı', { label }), [bid]);
+    const unk = !!cab && !z.ok && b.kind !== 'coupling' && cableUnknown({ L: b.busway ? b.busway.L : cab.L, S: cab.S, busway: b.busway || null });
+    if (unk) unknown.push({ id: bid, a: b.a, b: b.b, label });
+    if (cab && !z.ok && b.kind !== 'coupling') issue('noImpedance', unk ? 'unchecked' : 'info', t('{label}: kablo uzunluğu / kesiti yok — dal empedansı sıfır alındı', { label }), [bid]);
     const three = b.kind !== 'circuit' || M.nodes.get(b.b)?.phase === '3F';
     branches.push({ id: bid, a: b.a, b: b.b, Z: z.Z, Zn: z.Zn, name: label, kind: b.kind, meta: { cable: b.busway ? t('{name} (bara kanalı)', { name: b.busway.name }) : cab?.cable || '', L: z.L ?? null, S: z.S ?? null, SN: z.SN ?? null, n: z.n ?? 1, mat: z.mat || '', R20: z.R20 ?? null, Xkm: z.Xkm ?? null, src: z.src || '', Rcut: z.Rcut ?? null, three, panel: pn?.name || null } });
   }
@@ -587,7 +591,8 @@ export function buildLfNetwork(M, T, st = normalizeLfSettings(), { lookup = null
   }
   for (const e of extraLoads) loads.push(e);
   for (const n of nodes) info.set(n.id, n);
-  return { net: { nodes, sources, branches, loads }, info, issues };
+  const missing = affectedNodes(unknown, branches, sources.map((s) => s.id));
+  return { net: { nodes, sources, branches, loads }, info, issues, unknown, missing };
 }
 
 // ---------------------------------------------------------------- tam çalıştırma (mod + kompanzasyon)
@@ -684,8 +689,13 @@ export function runLoadFlow({ M, mode = null, settings = {}, lookup = null, pane
     if (lo < st.Umin) issues.push({ code: 'underVoltage', severity: 'warn', text: t('{name}: bara gerilimi %{lo} < %{Umin} (anma faz-nötr gerilimine göre)', { name: nd.name, lo: nf(lo, 1), Umin: nf(st.Umin, 0) }), ids: [nd.id], source: 'net' });
     if (hi > st.Umax) issues.push({ code: 'overVoltage', severity: 'warn', text: t('{name}: bara gerilimi %{hi} > %{Umax}', { name: nd.name, hi: nf(hi, 1), Umax: nf(st.Umax, 0) }), ids: [nd.id], source: 'net' });
   }
+  const missing = fin.B.missing;
+  for (const nd of S.nodes.values()) nd.missing = missing.get(nd.id) || [];
   for (const l of S.loads.values()) {
     if (!l.energized || l.meta?.cap) continue;
+    l.missing = missing.get(l.node) || [];
+    // üç sonuç: aşım eksik kabloyla da kesindir; sınırın altında kalmak ancak yol tam biliniyorsa "uygun"dur
+    l.okVd = l.meta?.limT == null || !Number.isFinite(l.dU) ? null : l.dU > l.meta.limT + 1e-9 ? false : l.missing.length ? null : true;
     if (l.meta?.limT != null && l.dU > l.meta.limT + 1e-9) issues.push({ code: 'vdLimit', severity: 'warn', text: t('{name}{v1}: fazörsel ΔU %{dU} > Σ%e sınırı %{limT}', { name: l.meta.name, v1: l.meta.desc ? ' ' + l.meta.desc : '', dU: nf(l.dU, 2), limT: nf(l.meta.limT, 2) }), ids: [l.id], source: 'net' });
   }
   for (const s of S.sources.values()) {
@@ -783,11 +793,11 @@ export function loadFlowCsv(L) {
   rows.push([tOut('Dallar'), 'I1 A', 'I2 A', 'I3 A', 'IN A', 'P kW', 'Q kVAr', tOut('Pkayıp W'), tOut('ΔU fazör max %'), tOut('ΔU yaklaşık %'), 'R Ω', 'X Ω']);
   for (const b of S.branches.values()) rows.push([b.name, fx(b.mag[0], 2), fx(b.mag[1], 2), fx(b.mag[2], 2), fx(b.In, 2), fx(b.P, 3), fx(b.Q, 3), fx(b.loss.P, 1), fx(Math.max(...b.dU), 3), fx(b.dUapprox, 3), fx(b.Z?.re, 5), fx(b.Z?.im, 5)]);
   rows.push([]);
-  rows.push([tOut('Yükler'), tOut('Bağlantı'), tOut('Model'), tOut('U V (en düşük)'), 'P kW', 'Q kVAr', 'cos φ', 'I max A', tOut('ΔU fazör %'), tOut('ΔU yaklaşık (aynı akım) %'), 'Σ%e panel.js', tOut('Σ%e sınırı')]);
+  rows.push([tOut('Yükler'), tOut('Bağlantı'), tOut('Model'), tOut('U V (en düşük)'), 'P kW', 'Q kVAr', 'cos φ', 'I max A', tOut('ΔU fazör %'), tOut('ΔU yaklaşık (aynı akım) %'), 'Σ%e panel.js', tOut('Σ%e sınırı'), tOut('Sonuç')]);
   for (const l of S.loads.values()) {
     const m = l.meta || {};
     if (!l.energized) { rows.push([m.name || l.id, l.conn, '', tOut('enerjisiz')]); continue; }
-    rows.push([`${m.name || l.id}${m.desc ? ' ' + m.desc : ''}`, l.conn, l.model, fx(l.Umin, 1), fx(l.P, 3), fx(l.Q, 3), fx(l.cos, 3), fx(Math.max(...l.mag), 2), fx(l.dU, 3), fx(l.dUapprox, 3), fx(l.dUpanel, 3), fx(m.limT, 2)]);
+    rows.push([`${m.name || l.id}${m.desc ? ' ' + m.desc : ''}`, l.conn, l.model, fx(l.Umin, 1), fx(l.P, 3), fx(l.Q, 3), fx(l.cos, 3), fx(Math.max(...l.mag), 2), fx(l.dU, 3), fx(l.dUapprox, 3), fx(l.dUpanel, 3), fx(m.limT, 2), l.okVd ? tOut('uygun') : l.okVd === false ? tOut('aşıldı') : tOut('Denetlenemedi')]);
   }
   rows.push([]);
   rows.push([tOut('Kaynaklar'), 'S kVA', 'P kW', 'Q kVAr', 'cos φ', 'I1 A', 'I2 A', 'I3 A', 'IN A', tOut('yüklenme %'), tOut('iç kayıp kW')]);

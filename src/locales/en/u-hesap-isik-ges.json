@@ -124,5 +124,11 @@
   "evirici sayısı": "number of inverters",
   "Evirici sayısı girilmemiş: toplam güç ve akımlar 1 evirici için hesaplandı, onaylanmadı": "Number of inverters not entered: total power and currents were calculated for 1 inverter and are not confirmed",
   "evirici AC gerilimi girilmemiş": "inverter AC voltage not entered",
-  "{tag}{w}: Uw = {v} kV olanaksız — birimi (V / kV) denetleyin; Up denetlenemedi": "{tag}{w}: Uw = {v} kV is impossible — check the unit (V / kV); Up could not be checked"
+  "{tag}{w}: Uw = {v} kV olanaksız — birimi (V / kV) denetleyin; Up denetlenemedi": "{tag}{w}: Uw = {v} kV is impossible — check the unit (V / kV); Up could not be checked",
+  "işletme akımı": "operating current",
+  "sistem gerilimi": "system voltage",
+  "Gerilim düşümü kontrol edilemedi: {v} girilmedi": "Voltage drop could not be checked: {v} not entered",
+  "Akım taşıma kontrol edilemedi: gerekli akım girilmedi": "Current-carrying capacity could not be checked: required current not entered",
+  "kablo uzunluğu / kesiti girilmemiş: {list}": "cable length / cross-section not entered: {list}",
+  "Besleme kablosunun boyu / kesiti girilmemiş ({list}): Ik1 min olduğundan büyük — otomatik kesme denetlenemedi": "Supply cable length / cross-section not entered ({list}): Ik1 min is overestimated — automatic disconnection could not be checked"
 }

@@ -235,7 +235,9 @@ export function runCase(M, mode, kase, { st = normalizeDg({}), lf = normalizeLfS
   const R = (LF_SOLVERS[lf.solver] || solveLoadFlow)(net, { maxIt: lf.maxIt, tol: lf.tol, diversity: lf.diversity });
   const u1 = new Map(net.loads.filter((l) => l.conn !== '3F' && !l.meta?.gen).map((l) => [l.node, l.Unom]));
   const S = summarize(R, { vdRef: 'nominal', U0: (k) => u1.get(k) ?? null });
-  return { kase, T: Tp, net, R, S, inj, converged: R.converged, issues: R.issues };
+  // devre (yük) kabloları bara gerilimini etkilemez; giriş / besleme kablosunun boyu yoksa bara sonuçları yalnız sınırdır
+  const unknown = B.unknown.filter((u) => M.branches.get(u.id)?.kind !== 'circuit');
+  return { kase, T: Tp, net, R, S, inj, converged: R.converged, issues: R.issues, unknown, cableIssues: B.issues.filter((i) => i.code === 'noImpedance' && unknown.some((u) => i.ids.includes(u.id))) };
 }
 
 /** Düğümden kaynağa Thevenin empedansı (kaynak iç Z + ağaç yolu; faz) */
@@ -413,6 +415,9 @@ export function assessDg({ M, settings = {}, lfSettings = {}, scSettings = null,
 
   // ---- bulgular (hesap)
   for (const c of Object.values(A.cases)) for (const i of c.issues || []) if (i.code === 'lfSingular') issue('GEN.LF', i.text, i.ids);
+  const cab = Object.values(A.cases).find((c) => c.unknown?.length);
+  A.unknown = cab ? cab.unknown.map((u) => u.label) : [];
+  for (const i of cab?.cableIssues || []) issue('GEN.INPUT', i.text, i.ids);
   for (const s of A.reverse.sources) if (s.reverse) issue('GEN.REV.TRAFO', t('{name}: en yüksek üretim / en düşük yükte ters güç akışı P = {v1} kW şebekeye{v2}', { name: s.name, v1: nf(-s.P, 1), v2: s.loading != null ? t(' (yüklenme %{loading})', { loading: nf(s.loading, 0) }) : '' }), [s.id], { data: { P: s.P, loading: s.loading } });
   for (const b of A.reverse.branches) if (b.reverse) issue('GEN.REV.FEEDER', t('{name}: güç yönü dönüyor (normal {Pnormal} kW → üretimde {Pgen} kW)', { name: b.name, Pnormal: nf(b.Pnormal, 1), Pgen: nf(b.Pgen, 1) }), [b.id], { data: { Pgen: b.Pgen, Pnormal: b.Pnormal } });
   for (const p of A.protection) if (p.risk) issue('GEN.SYMP', t('{name}: aşağıdaki eviricilerin ({down}) Σ Ik sınırı {sumIlim} A > besleme korumasının ani açma eşiği {Ipick} A ({pickFrom}) — başka fiderde arızada ters yönde ani açma olabilir', { name: p.name, down: p.down.join(', '), sumIlim: nf(p.sumIlim, 0), Ipick: nf(p.Ipick, 0), pickFrom: p.pickFrom }), [p.id], { data: { sumIlim: p.sumIlim, In: p.In, Ipick: p.Ipick } });
@@ -499,6 +504,8 @@ function shortCircuitStudy(M, base, st, A, { scSettings, panelRes, byName, issue
 }
 
 // ---------------------------------------------------------------- kural kümesi denetimleri
+/** Sonucu kablo empedansına bağlı denetimler */
+const CABLE_KINDS = new Set(['voltageRise', 'busUmax', 'busUmin', 'scRatio', 'skShare']);
 function finish(A, regs, addIssue) {
   // Bağlantı noktası S"k,min [MVA]: OG'de S"kQ (min, yoksa max); AG'de baranın üretimsiz en küçük I"k3'ü (yoksa en büyük) → √3·Un·I"k
   const pccSk = () => {
@@ -611,6 +618,8 @@ function finish(A, regs, addIssue) {
       }
       default: break;
     }
+    // boyu / kesiti girilmemiş giriş ya da besleme kablosu 0 Ω alındı: gerilim sapması ve S"k olduğundan iyi çıkar
+    if (out.ok === true && A.unknown?.length && CABLE_KINDS.has(c.kind)) { out.ok = null; out.note = t('kablo uzunluğu / kesiti girilmemiş: {list}', { list: A.unknown.join(', ') }); }
   }
   // GESBAGLANTI ihracat sınırı ayarı kural satırından bağımsızdır: satır kapalıysa ya da kullanıcı kümesinde exportLimit
   // satırı yoksa da denetlenir (ayar sessizce yok sayılmaz)

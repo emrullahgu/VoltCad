@@ -209,6 +209,7 @@ export function buildHarmNetwork(M, T, st = normalizeHfSettings(), { lfSettings 
   const issue = (code, severity, text, ids = []) => issues.push({ code, severity, text, ids, source: 'harmflow' });
   const lst = normalizeLfSettings(lfSettings);
   const B = buildLfNetwork(M, T, lst, { lookup, panelRes });
+  issues.push(...B.issues.filter((i) => i.severity === 'unchecked'));
   const net = B.net;
   const Un = new Map(net.nodes.map((n) => [n.id, pos(n.Un) ?? 400]));
   const nodes = net.nodes.map((n) => ({ id: n.id, name: n.name || n.id, Un: Un.get(n.id), kind: M.nodes.get(n.id)?.kind || 'bus', on: T.energized.has(n.id) }));
