@@ -80,6 +80,22 @@ console.log('  seçili', editor.sel.size);
 await step('seçimi 100 mm taşı', () => { doc.transformIds('taşı', [...editor.sel], [1, 0, 0, 1, 100, 0]); });
 await step('geri al (taşı)', () => editor.run('U'));
 await step('Esc (seçimi bırak) 2', () => { editor.sel.clear(); editor.selectionChanged(); });
+// komutla taşıma / kopyalama: temel nokta, imleçle sürükleme önizlemesi, ikinci nokta
+const pick = () => { const [x0, y1] = r.toWorld(400, 225), [x1, y0] = r.toWorld(1200, 675); for (const id of editor.boxSelect([x0, y0, x1, y1], false)) editor.sel.add(id); editor.selectionChanged(); };
+for (const c of ['MOVE', 'COPY', 'ROTATE']) {
+  pick(); A.settle();
+  await step(`${c}: başlat + temel nokta`, () => { editor.run(c); A.frame(); click(700, 420); });
+  await step(`${c}: 10 sürükleme karesi`, () => { for (let i = 0; i < 10; i++) { ev('pointermove', 720 + i * 13, 430 + i * 5); A.frame(); } });
+  await step(`${c}: ikinci nokta`, () => { click(900, 500); });
+  editor.cancel(true); editor.cancel(true);
+  await step(`${c}: geri al`, () => editor.run('U'));
+  editor.sel.clear(); editor.selectionChanged(); A.settle();
+}
+pick(); A.settle();
+await step('ERASE (çizimin ~¼\'i)', () => editor.run('ERASE'));
+await step('ERASE: geri al', () => editor.run('U'));
+await step('ZOOM genişletilmiş', () => r.zoomExtents());
+r.view = { ...home }; full(); A.settle();
 await step('Ctrl+A tümünü seç', () => editor.selectAll());
 await step('Esc 3', () => { editor.sel.clear(); editor.selectionChanged(); });
 const [ax, ay] = r.toWorld(700, 420);
