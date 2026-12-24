@@ -362,3 +362,39 @@ test('BUL penceresi: 1000 üstü eşleşmede işaretliler yalnız listelenenler'
   assert.equal([...doc.items.values()].filter((it) => it.e.text === 'NYM').length, 1);
   box.fire('keydown', { key: 'Escape' });
 });
+
+test('MTEXT düzenleyici: devingen sütun ve elle verilen yükseklikler metin düzenlemede korunur; stil, yaslama, satır aralığı', async () => {
+  const { doc, app } = setup();
+  doc.textStyles.set('NOTLAR', { name: 'Notlar', font: 'arial.ttf', widthFactor: 1 });
+  const [id] = doc.addEntities('x', [{ type: 'MTEXT', layer: '0', insertionPoint: { x: 0, y: 0, z: 0 }, textHeight: 2.5, rectWidth: 40, attachmentPoint: 1, text: 'bir iki', columnType: 2, columnGutter: 5, columnWidth: 40, columnHeights: [30, 20] }]);
+  let p = app.editEntity(id); await tick();
+  let box = overlay('vc-mte'), ta = box.querySelector('textarea');
+  ta.value = 'bir iki üç'; ta.fire('input');
+  box.find('button', 'Tamam').fire('click');
+  assert.equal(await p, true);
+  let e = doc.items.get(id).e;
+  assert.equal(e.text, 'bir iki üç');
+  assert.equal(e.columnType, 2); assert.deepEqual(e.columnHeights, [30, 20]); assert.equal(e.columnWidth, 40);
+  p = app.editEntity(id); await tick();
+  box = overlay('vc-mte');
+  const sel = (title) => box.all().find((x) => x.tagName === 'SELECT' && x.attrs.title === title);
+  sel('Yazı stili').value = 'Notlar'; sel('Yazı yaslaması').value = '5'; sel('Satır aralığı türü').value = '2'; sel('Sütun türü').value = '0';
+  box.find('button', 'Tamam').fire('click');
+  assert.equal(await p, true);
+  e = doc.items.get(id).e;
+  assert.equal(e.styleName, 'Notlar'); assert.equal(e.attachmentPoint, 5); assert.equal(e.lineSpacingStyle, 2); assert.equal(e.columnType, undefined);
+});
+
+test('alanlı yazı düzenlenince alan kaybolmaz: düzenleyici şablonu gösterir, değer hemen hesaplanır', async () => {
+  const { doc, app } = setup();
+  const [id] = doc.addEntities('x', [{ type: 'MTEXT', layer: '0', insertionPoint: { x: 0, y: 0, z: 0 }, textHeight: 2.5, attachmentPoint: 1, text: 'Sonuç: 5', _fld: 'Sonuç: %<HESAP|2+3>%', _fldv: 'Sonuç: 5' }]);
+  const p = app.editEntity(id); await tick();
+  const box = overlay('vc-mte'), ta = box.querySelector('textarea');
+  assert.equal(ta.value, 'Sonuç: %<HESAP|2+3>%');
+  ta.value = 'Toplam: %<HESAP|2+3>%'; ta.fire('input');
+  box.find('button', 'Tamam').fire('click');
+  assert.equal(await p, true);
+  const e = doc.items.get(id).e;
+  assert.equal(e._fld, 'Toplam: %<HESAP|2+3>%');
+  assert.match(e.text, /^Toplam: 5/);
+});

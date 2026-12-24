@@ -1,4 +1,5 @@
 // Etkileşim: gezinme, seçim, yakalama (OSNAP), çizim ve düzenleme komutları
+import { currentTextStyle, textFromStyle } from './text/curstyle.js'; // r5
 import { translate, rotate, mul, apply, bulgePts, cleanMText, tess, scale as scaleM } from './geometry.js';
 import { registry as EXT, pointerFiltered, holdTabs } from './ext-api.js';
 import { CAD_SANS } from './fontstack.js';
@@ -1342,8 +1343,8 @@ const TOOLS = {
         ed.app.textHeight = res.height;
         const lines = res.text.split('\n');
         const ents = lines.length > 1
-          ? [{ type: 'MTEXT', ...ed.newEntityProps(), insertionPoint: { x: p[0], y: p[1], z: 0 }, textHeight: res.height, rectWidth: 0, attachmentPoint: 1, text: lines.join('\\P'), rotation: (res.rotation * Math.PI) / 180, styleName: 'Standard', lineSpacing: 1 }]
-          : [{ type: 'TEXT', ...ed.newEntityProps(), text: res.text, startPoint: { x: p[0], y: p[1] }, endPoint: { x: 0, y: 0 }, textHeight: res.height, rotation: (res.rotation * Math.PI) / 180, xScale: 1, halign: 0, valign: 0, styleName: 'Standard' }];
+          ? [{ type: 'MTEXT', ...ed.newEntityProps(), insertionPoint: { x: p[0], y: p[1], z: 0 }, textHeight: res.height, rectWidth: 0, attachmentPoint: 1, text: lines.join('\\P'), rotation: (res.rotation * Math.PI) / 180, styleName: currentTextStyle(ed.doc), lineSpacing: 1 }]
+          : [{ type: 'TEXT', ...ed.newEntityProps(), text: res.text, startPoint: { x: p[0], y: p[1] }, endPoint: { x: 0, y: 0 }, textHeight: res.height, rotation: (res.rotation * Math.PI) / 180, halign: 0, valign: 0, ...textFromStyle(ed.doc) }];
         ed.doc.addEntities(t('Yazı'), ents);
       }
       ed.finishTool();

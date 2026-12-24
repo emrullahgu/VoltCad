@@ -1,6 +1,9 @@
 // Yazı stilleri (STYLE) ve çizgi tipleri (LTYPE, PSLTSCALE) — arayüz.
 // Hesap/ayrıştırma src/textltype.js içinde; burada yalnız kayıt ve diyaloglar.
-import { registerCommand, registerAction, registerMenuItem, getHost } from '../ext-api.js';
+import { registerCommand, registerAction, registerMenuItem, registerSysvar, registerDxfFinalizer, registerTool, getHost } from '../ext-api.js';
+import { currentTextStyle, findTextStyle, textStyleFinalize } from '../text/curstyle.js';
+import { styleUsage } from '../text/styleuse.js';
+import { sysvarTool } from './gaptol.js';
 import { fontFor, DEFAULT_FONT, withFont } from '../textltype.js';
 import { t } from '../i18n.js';
 import { shxEnabled, resolveShx, mappedTtf, BUILTIN_KEY } from '../shx/registry.js'; // Ü2.9
@@ -36,6 +39,17 @@ async function wideDlg(H, build) {
   try { return await H.openDlg(build); } finally { dlg?.classList.remove('wide'); }
 }
 
+// ---------------- TEXTSTYLE: geçerli yazı stili ----------------
+registerSysvar('TEXTSTYLE', {
+  type: 'string', scope: 'drawing', default: 'Standard', desc: t('Yeni yazıların stili'),
+  normalize: (v) => { const n = findTextStyle(getHost()?.modelDoc, v); if (!n) throw new Error(t('Yazı stili yok: {name}', { name: String(v ?? '') })); return n; },
+  get: (c) => (c?.doc && typeof c.doc === 'object' ? currentTextStyle(c.doc) : undefined),
+  set: (v, c) => { const d = c?.doc; if (d && typeof d === 'object') { (d.header ||= {}).TEXTSTYLE = v; d.dirty = true; } },
+});
+registerCommand(['TEXTSTYLE'], 'sv_textstyle');
+registerTool('sv_textstyle', (ed) => sysvarTool(ed, 'TEXTSTYLE'));
+registerDxfFinalizer(textStyleFinalize);
+
 // ---------------- STYLE: yazı stilleri ----------------
 registerCommand(['STYLE', 'ST', 'YAZISTILI'], 'textstyle');
 registerAction('textstyle', async () => {
@@ -43,22 +57,28 @@ registerAction('textstyle', async () => {
   const snap = () => new Map([...md.textStyles].map(([k, v]) => [k, { ...v }]));
   const before = snap();
   if (!before.has('STANDARD')) before.set('STANDARD', { name: 'Standard', font: 'txt', bigFont: '', widthFactor: 1, obliqueAngle: 0, fixedHeight: 0, lastHeight: 2.5, generation: 0, shape: false, vertical: false });
-  const rows = [];
+  const rows = [], used = styleUsage(md), curKey = currentTextStyle(md).toUpperCase();
   const num = (v, step = 'any') => h('input', { type: 'number', step, value: String(+(+v).toFixed(6)), style: 'width:72px' });
   const addRow = (st, isNew = false) => {
     const name = isNew ? h('input', { value: st.name, style: 'width:110px' }) : null;
     const font = h('input', { value: st.font || '', style: 'width:110px', disabled: st.shape });
     const fam = h('span', { class: 'muted' }, st.shape ? t('şekil dosyası (çizilmez)') : fontLabel(st.font));
     font.addEventListener('input', () => { fam.textContent = fontLabel(font.value); });
+    const ver = h('input', { type: 'checkbox', checked: !!st.vertical, disabled: st.shape, title: t('Düşey yazı (yalnız SHX yazı tipinde çizilir)') });
+    const key = String(st.name).toUpperCase(), cur = h('input', { type: 'radio', name: 'vc-curstyle', disabled: st.shape, checked: !isNew && key === curKey, title: t('Yeni yazılar bu stille eklenir') });
+    const row = { st, name, font, cur, ver };
+    const canDel = isNew || !(used.has(key) || key === 'STANDARD');
+    const del = h('button', { class: 'btn small', type: 'button', disabled: !canDel, title: canDel ? t('Stili sil') : t('Stil kullanılıyor; silinemez'), onclick: () => { row.gone = true; if (cur.checked) { const s0 = rows.find((r) => String(r.st.name).toUpperCase() === 'STANDARD'); if (s0) s0.cur.checked = true; } row.tr.remove(); } }, '×');
     const fh = num(st.fixedHeight || 0), wf = num(st.widthFactor || 1), ob = num((st.obliqueAngle || 0) * R2D);
-    rows.push({ st, name, font, fh, wf, ob });
-    return h('tr', {}, h('td', {}, name || st.name), h('td', {}, font), h('td', { style: 'white-space:nowrap' }, fam), h('td', {}, fh), h('td', {}, wf), h('td', {}, ob));
+    Object.assign(row, { fh, wf, ob });
+    rows.push(row);
+    return row.tr = h('tr', {}, h('td', {}, cur), h('td', {}, name || st.name), h('td', {}, font), h('td', { style: 'white-space:nowrap' }, fam), h('td', {}, fh), h('td', {}, wf), h('td', {}, ob), h('td', {}, ver), h('td', {}, del));
   };
   const res = await wideDlg(H, (f, resolve, close) => {
     const body = h('tbody', {}, ...[...before.values()].map((s) => addRow(s)));
     f.append(h('h2', {}, t('Yazı stilleri (STYLE)')),
       h('div', { style: 'overflow:auto;max-height:50vh' }, h('table', { class: 'count-table panel-table' },
-        h('thead', {}, h('tr', {}, ...[t('Stil'), t('Yazı tipi dosyası'), t('Ekranda kullanılan'), t('Sabit yük.'), t('Genişlik'), t('Eğiklik °')].map((tt) => h('th', {}, tt)))), body)),
+        h('thead', {}, h('tr', {}, ...[t('Geçerli'), t('Stil'), t('Yazı tipi dosyası'), t('Ekranda kullanılan'), t('Sabit yük.'), t('Genişlik'), t('Eğiklik °'), t('Düşey'), ''].map((tt) => h('th', {}, tt)))), body)),
       h('p', { class: 'muted' }, t('Autodesk SHX dosyaları programla gelmez: yüklediğiniz SHX dosyası (EKSIKFONT / SHXYUKLE) yoksa SHX stilleri yerleşik tek çizgili yazı tipiyle çizilir (VCSHXDRAW 0: eski TrueType yaklaşımı). '),
         t('Tek satırlı yazı (TEXT/ATTRIB) genişlik ve eğikliği nesnenin kendi değeridir; stili değiştirmek mevcut tek satırlı yazıları değiştirmez (yalnız yazı tipi). Çok satırlı yazı (MTEXT) stilin genişlik ve eğikliğini kullanır. Sabit yükseklik 0 ise yükseklik serbesttir. Bir yazının stili (ve TEXT için genişlik/eğiklik) Özellik panelinden değiştirilir.')),
       h('div', { class: 'actions' },
@@ -68,17 +88,21 @@ registerAction('textstyle', async () => {
   });
   if (!res) return;
   const after = new Map();
+  let newCur = 'Standard';
   for (const r of rows) {
+    if (r.gone) continue;
     const nm = (r.name ? r.name.value : r.st.name).trim();
     if (!nm || after.has(nm.toUpperCase())) continue;
     const wf = +r.wf.value, ob = +r.ob.value, fh = +r.fh.value;
     // u2-9-shx-font: withFont — yazı tipi değiştiyse eski TrueType aile adı (XDATA) atılır
     after.set(nm.toUpperCase(), { ...withFont(r.st, r.font.value.trim() || r.st.font || ''), name: nm, widthFactor: wf > 0 ? wf : 1,
-      obliqueAngle: Math.abs(ob) <= 85 ? ob / R2D : (r.st.obliqueAngle || 0), fixedHeight: fh > 0 ? fh : 0 });
+      obliqueAngle: Math.abs(ob) <= 85 ? ob / R2D : (r.st.obliqueAngle || 0), fixedHeight: fh > 0 ? fh : 0, vertical: !!r.ver.checked });
+    if (r.cur.checked) newCur = nm;
   }
   const set = (m) => { md.textStyles.clear(); for (const [k, v] of m) md.textStyles.set(k, { ...v }); rebuild(md, true); };
   const old = snap();
-  if (JSON.stringify([...old]) === JSON.stringify([...after])) return;
+  if (newCur.toUpperCase() !== curKey) { (md.header ||= {}).TEXTSTYLE = newCur; md.dirty = true; } // geçerli stil geri alma dışıdır (AutoCAD gibi)
+  if (JSON.stringify([...old]) === JSON.stringify([...after])) { if (newCur.toUpperCase() !== curKey) H.toast(t('Geçerli yazı stili: {name}', { name: newCur })); return; }
   set(after);
   // geri al adımı etkin belgeye (paftadayken pafta belgesi) yazılır: U/REDO bulunulan sekmede çalışır; işlemler model belgesine uygulanır
   H.doc.commit(t('Yazı stilleri'), [], { undo: () => set(old), redo: () => set(after) });

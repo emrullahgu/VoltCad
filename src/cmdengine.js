@@ -1,4 +1,5 @@
 // Komut motoru: AutoLISP (command ...) çağrıları ve .scr betikleri için AutoCAD komut satırı sözdizimi
+import { textFromStyle } from './text/curstyle.js'; // r5
 import { Ename, PickSet, PAUSE, LispError, toNum, toPoint } from './lisp.js';
 import { translate, rotate, mul, scale } from './geometry.js';
 import { transformEntity } from './document.js';
@@ -271,7 +272,7 @@ export class CommandEngine {
         const rot = await this.number(t('Açı: '));
         const s = await this.text(t('Metin: '));
         const P = { x: p[0], y: p[1] };
-        this.add(t('Yazı'), [{ type: 'TEXT', ...this.props(), text: s, startPoint: P, endPoint: ha || va ? { ...P } : { x: 0, y: 0 }, textHeight: h, rotation: rot * D2R, xScale: 1, halign: ha, valign: va, styleName: 'Standard' }]);
+        this.add(t('Yazı'), [{ type: 'TEXT', ...this.props(), text: s, startPoint: P, endPoint: ha || va ? { ...P } : { x: 0, y: 0 }, textHeight: h, rotation: rot * D2R, halign: ha, valign: va, ...textFromStyle(this.doc) }]);
         return;
       }
       case 'ERASE': case 'E': { const ids = await this.selection(); this.doc.deleteIds(t('Sil'), ids); return; }

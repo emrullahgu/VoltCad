@@ -186,6 +186,7 @@ export function parseDrawing(lib, consts, name, buffer) {
     xref, // dış referans blokları: ad, yol (BLOCK 1), bindirme bayrağı ve $INSBASE (src/xref.js)
   };
   for (const k of ['USERI1', 'USERI2', 'USERI3', 'USERI4', 'USERI5', 'USERR1', 'USERR2', 'USERR3', 'USERR4', 'USERR5']) if (db.header?.[k] != null) out.header[k] = db.header[k]; // d2x/actrec: kullanıcı değişkenleri (src/sysvars.js)
+  if (!isDxf && typeof db.header?.TEXTSTYLE === 'string') out.header.TEXTSTYLE = db.header.TEXTSTYLE; // r5: geçerli yazı stili
   out.plotFlagsOk = true; // DWG'de doğru, DXF'te aşağıda / yukarıda ham dosyadan düzeltildi: document.load bayrağa güvenebilir
   if (isDxf) applyDxfPlotFlags(buffer, out); // Ü4.1 u4-plot: DXF'te grup 290 yoksa katman yazdırılır
   if (userInts) Object.assign(out.header, userInts);

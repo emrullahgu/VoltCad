@@ -5,6 +5,7 @@
 // fark (ortak önek/sonek) hücrelere uygulanır, biçim korunur. Araç çubuğu seçim aralığına (textarea selectionStart/End,
 // düz metin konumları) format / stack / paraAlign uygular. toMText() değişiklik yoksa kaynak dizgeyi aynen döndürür.
 import { parseMText, cellsPlain, serializeMText, applyPlainEdit, plainDiff, cleanFmt, applyFormat, stackRange, unstackAt, formatAt, spliceCells, mergeFmt, explicitAlign } from './mtext.js';
+import { caseMapper } from './convert.js';
 import { setIndent, LIST_INDENT, listMark, nextMark } from './paraprops.js';
 
 /** Yazı tipi belirtimi 'Ad|b1|i0|c162|p34' → { name, b, i, rest[] } */
@@ -119,6 +120,19 @@ export class MTextBuffer {
       const s = pos, e = pos + c.ch.length; pos = e;
       if (c.para || c.col || !(s < hi && e > lo)) return c;
       return { ...c, f: put(c.f) };
+    });
+    this.dirty = true;
+    return true;
+  }
+  /** Seçimin (seçim yoksa bütün metnin) harf düzeni; uzunluk ve biçim değişmez */
+  changeCase(a, b, mode, locale) {
+    const lo = a === b ? 0 : Math.min(a, b), hi = a === b ? Infinity : Math.max(a, b), f = caseMapper(mode, locale);
+    let pos = 0;
+    this.cells = this.cells.map((c) => {
+      const s = pos; pos += c.ch.length;
+      if (!(s < hi && pos > lo)) return c;
+      if (c.raw != null || c.stack || c.ch.length !== 1) { for (const x of c.ch) f(x); return c; }
+      const n = f(c.ch); return n === c.ch ? c : { ...c, ch: n };
     });
     this.dirty = true;
     return true;
