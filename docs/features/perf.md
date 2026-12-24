@@ -37,11 +37,12 @@ Bağımsız gözden geçirme ölçümü (Node, 126 107 öğelik sentetik DXF, `t
 ## Günlük işlemler (50 bin / 200 bin / 500 bin nesne)
 
 **Ölçüm düzeneği:** `tools/perf/uygulama.mjs` gerçek uygulamayı (main.js + bütün ext modülleri, Skia tuvali) Node'da açar. Dosyalar depoya eklenmez:
-`node tools/make_big_dxf.mjs x.dxf 200000` → `node --max-old-space-size=9000 tools/perf/ayristir.mjs x.dxf` → `node --expose-gc --max-old-space-size=9000 tools/perf/olc.mjs x.dxf.v8 [yalnız=…] [--profil] [--json=…]`.
+`node tools/make_big_dxf.mjs x.dxf 200000` → `node --max-old-space-size=9000 tools/perf/ayristir.mjs x.dxf` → `node --expose-gc --max-old-space-size=9000 tools/perf/olc.mjs x.dxf.v8 [yalnız=…] [--profil] [--json=…]`. Tek konu, işlemci süresiyle: `ac.mjs` (açılış kancaları), `islem.mjs` (toplu düzenleme), `kayit.mjs` (DXF kaydı).
 
 **Yapılanlar:**
 - **Ekran yüzeyi** (`src/render/surface.js`, 5000 nesneden sonra): tam çizim ~40 ms'lik dilimlere bölünür (yarım çizim görünmez, o arada eski görüntü durur). Seçim çizgisi ayrı katmandadır; çizilen/silinen nesnenin yalnız bölgesi hemen yamalanır, kesin çizim ardından gelir. Tıklama, seçim, Esc, komut başlatma çizimi yeniden istemez (`softRequest`); görünümü değiştiren kod `request()` çağırmayı sürdürür. Bitmiş görüntü tek geçişli çizimle piksel piksel aynıdır (test).
 - **Açılış ve kayıt:** "varlık değişti mi" izi dizgi kurmadan hesaplanır (`src/dxf/fingerprint.js`; DXF kaynak yaması ve DWG yerinde kayıt). Dosyaya yazılan kalıcı özet (`contentHash`) aynı değerleri verir.
+- **DXF kaydı** (`src/dxf/keepstub.js`, 2000 nesneden sonra): DXF'ten açılan çizimde değişmeyen yalın nesnenin (çizgi, daire, yay, polyline, yazı, tarama, öznitelikli blok…) kaydı zaten kaynaktan aynen yazılır; artık baştan üretilip atılmaz, yalnız başlığı (tür, tutamaç, sahip) üretilir. Çıktı bayt bayt aynıdır (`tests/perf-dxfkayit.test.js`: örnek dosyalar + rastgele düzenleme). Beklenmeyen durumda çizim eski yolla baştan yazılır. Eklenti verisi taşıyan nesne, ölçü ve blok tanımı içeriği eski yoldadır.
 - **.vcad:** 512 MB dizgi sınırını aşan proje bayt olarak yazılır ve parça parça okunur (`src/bigjson.js`). Önceden yaklaşık 500 bin nesnede kayıt ve otomatik kayıt "Invalid string length" hatasıyla düşüyordu. Otomatik kayıt / kurtarma metni aralıklı üretilir, çizimi dondurmaz.
 - **Düzenleme:** varlık kopyası (`src/fastclone.js`), Özellikler paletindeki çizim boyutu (düzenleme durunca), ilişkili tarama denetimi (yalnız taramaya bağlı nesneler).
 
@@ -62,5 +63,9 @@ Bağımsız gözden geçirme ölçümü (Node, 126 107 öğelik sentetik DXF, `t
 | Kaydet DXF 2004 | 6,3 → 4,1 | 32,7 → 16,9 | 34,1 → 29,7 |
 | Kaydet .vcad | 1,2 → 1,1 | 5,9 → 3,8 | **hata** → 14,0 |
 | Yığın (açılış sonrası) | 88 → 85 MB | 329 → 317 MB | 728 → 728 MB |
+
+**DXF kaydının işlemci süresi** (aynı süreçte dönüşümlü ölçüm, `tools/perf/kayit.mjs`; makine doluyken duvar saatinden güvenilir): 50 bin nesne 3,1 → 2,2 sn, 200 bin nesne 12,3 → 9,8 sn (%20–28 az). Yukarıdaki tablo bu adımdan öncedir.
+
+**Komutla toplu düzenleme** (200 bin nesne, 67 bin seçili; dolu makinede duvar saati, ilk kareye kadar): MOVE / COPY / ROTATE sürükleme önizlemesi 10 kare 0,07–0,17 sn; ikinci noktadan sonra 6–9 sn; SİL 4,3 sn, geri al 1,1–3,7 sn. İşlemci süresi (`tools/perf/islem.mjs`, 60 bin nesne): taşı 2,0–2,6, kopyala 2,5–2,7, sil 1,1–1,2, geri al 0,5–1,3 sn. Süre nesne kopyası, ilkel üretimi ve geri alma kaydına dağılmıştır; tek bir darboğaz kalmadı.
 
 **Kalan sınırlar:** Elle kayıt (DXF, .vcad) ve `doc.load` ana iş parçacığındadır; büyük çizimde pencere bu süre boyunca yanıt vermez. Uzak görünümde tam çizimin toplam işi azalmadı (dilimlendiği için biraz uzayabilir): kesin görüntü 200 binde ~2 sn, 500 binde ~4 sn sonra gelir. 200 bin nesnelik DXF'in işçideki ayrıştırması ~14 sn'dir (libredwg) ve değişmedi. Bellek azalmadı. Pafta görünümünde bölge yaması yoktur. Süreler Node + yazılımsal raster içindir; Electron/GPU'da ve gerçek müşteri çizimlerinde ölçülmedi.
