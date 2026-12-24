@@ -19,6 +19,7 @@
 //   Potansiyel türü: POTTUR özniteliği → ayarlardaki potansiyel listesi → addan çıkarım (L1/L2/L3 → L, N, PE, PEN,
 //     24V / L+ → DC+, 0V / M / L- → DC−, diğerleri SIG).
 // Tel verisi nesnenin kendisinde: e._wire = {no?, color?, cs?, cable?, core?} (.vcad'de olduğu gibi, DXF'te XDATA "wire").
+import { isCardPin } from './plc/marks.js';
 import { collectFunctions, schemSymbol, insertMatrix, applyM, symbolSize } from './devices.js';
 import { settingsOf as crefSettings, addressOf as crefAddress } from './crossref.js';
 import { getTag } from './devtag.js';
@@ -500,14 +501,14 @@ export function netFindings(sn) {
   // açık uçlar
   for (const n of sn.pins) {
     const s = sn.signalOf(n);
-    if (s.wires.length || s.pins.length > 1 || s.defs.length || n.onWire) continue;
+    if (s.wires.length || s.pins.length > 1 || s.defs.length || n.onWire || isCardPin(n.fn.e)) continue; // kart ucu: üst uç kart içidir, yedek kanal boştur
     const sev = n.fn.def.terminal || n.fn.kind === 'co' ? 'info' : CODES.OPENPIN.severity;
     out.push({ code: CODES.OPENPIN.code, severity: sev, message: t('{ref} ({where}): uç bağlı değil', { ref: n.ref, where: where(sn, n.fn, n.fn.sheet) || n.fn.sheet }), fix: CODES.OPENPIN.fix, clause: CLAUSE, refs: findingRefs([n]), key: `${n.i}` });
   }
   // boşta tel uçları
   for (const w of sn.wires) {
     w.endHit.forEach((hit, side) => {
-      if (hit) return;
+      if (hit || w.e._plcpg) return; // PLC sayfası donatısı: bara hattı ve verici / eyleyici kutusunda biten kanal teli
       const p = side ? w.pts[w.pts.length - 1] : w.pts[0];
       F(CODES.OPENEND, [w], (side ? t('Tel {no}({where}): son ucu boşta', { no: w.data?.no ? `${w.data.no} ` : '', where: where(sn, sn.locate(w.sp, p[0], p[1]), w.sheet) }) : t('Tel {no}({where}): baş ucu boşta', { no: w.data?.no ? `${w.data.no} ` : '', where: where(sn, sn.locate(w.sp, p[0], p[1]), w.sheet) })), `${side}`);
     });

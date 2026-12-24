@@ -5,6 +5,7 @@
 //   - Fiş (FIS özniteliği): dizi başına bir adet.
 //   - Kablo: uzunluk yazılmışsa metre, yazılmamışsa adet (malzeme adına "uzunluk yok" eklenir).
 import { coresText } from './cables.js';
+import { CARD_KINDS } from './plc.js';
 import { t, tOut, N_ } from './i18n.js';
 
 const KIND_SRC = { L: N_('Faz'), N: N_('Nötr'), PE: N_('Koruma (PE)'), FUSE: N_('Sigortalı'), DISC: N_('Ayırmalı') };
@@ -46,4 +47,15 @@ export function schemBomRows(M, o = {}) {
     }
   }
   return out;
+}
+
+/** PLC kartları (doc.vcPlc): kart başına bir adet; etiket kartın / istasyonun DT'si. options.plc: false kapatır */
+export function plcBomRows(m, o = {}) {
+  if (o.plc === false) return [];
+  return (m?.cards || []).map((c) => {
+    const k = CARD_KINDS[c.kind];
+    const st = m.stations?.find((s) => s.uid === c.station);
+    const label = [tOut('PLC kartı'), c.kind, k?.io && c.channels > 0 ? c.channels : ''].filter(Boolean).join(' ');
+    return { key: `plc|${c.kind}|${c.channels || 0}|${c.sigType || ''}`, catalogId: c.partId || '', description: (k ? `${label} — ${k.label}` : label) + (c.sigType ? ` (${c.sigType})` : ''), kindLabel: tOut('PLC kartı'), qty: 1, unit: tOut('adet'), tag: c.dt || `${st?.dt || st?.name || ''}:R${c.rack}.S${c.slot}` };
+  });
 }

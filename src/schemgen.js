@@ -282,7 +282,7 @@ function canon(v, depth = 0) {
   for (const k of Object.keys(v).sort()) {
     if (DROP_KEYS.has(k) || v[k] === undefined || typeof v[k] === 'function') continue;
     if (k === 'attribs' && Array.isArray(v[k])) { o[k] = v[k].filter((a) => String(a?.tag ?? '').toUpperCase() !== 'CREF').map((a) => canon(a, depth + 1)); continue; }
-    if (k === '_wire' && v[k] && typeof v[k] === 'object') { const w = { ...v[k] }; delete w.no; o[k] = canon(w, depth + 1); continue; }
+    if (k === '_wire' && v[k] && typeof v[k] === 'object') { const w = { ...v[k] }; delete w.no; if (Object.keys(w).length) o[k] = canon(w, depth + 1); continue; }
     o[k] = canon(v[k], depth + 1);
   }
   return o;

@@ -44,10 +44,10 @@ Biçim: `{"id", "label", "when": {"load": ["motor", "pompa", "fan"], "pMin": kW 
 |---|---|---|
 | `SEMAURET DOL yol verme` | 2 | `-F` motor koruma şalteri (3 × `VC_KESICI_KUTUP` + `VC_KORUMA_TETIK`, KONTAKLAR 3P+1NO), `-Q` kontaktör (3P+1NO), `-M` motor; kumanda: `-F` 13-14 → `-S` durdur (11-12) → `-S` başlat (13-14) ∥ `-Q` 13-14 mühürleme → `-Q` bobini → N |
 | `SEMAURET Y/D yol verme` | 3 | `-F`, hat `-Q1` (3P+1NO), yıldız `-Q2` ve üçgen `-Q3` (3P+1NC), zaman rölesi `-K` (1NO+1NC; 15-16 gecikmeli açan yıldız kolunda, 17-18 gecikmeli kapayan üçgen kolunda), karşılıklı kilitleme (`-Q3` 21-22 yıldız kolunda, `-Q2` 21-22 üçgen kolunda); üçgen bağlantısı U1–W2, V1–U2, W1–V2 (`-M` klemens işlevleri U2 / V2 / W2) |
-| `SEMAURET Frekans dönüştürücü` | 2 | `-F`, `-T` frekans dönüştürücü (`VC_FREKANS_DONUSTURUCU`, giriş L1 L2 L3, çıkış U V W), `-M`; çalıştırma rölesi `-K` (3NO: mühürleme 13-14, çalışıyor lambası `-H` 23-24, sürücünün çalıştırma girişi 33-34 — `-T` klemensleri `24V` → `DI1`; uç adları jenerik, sürücünün kılavuzuna göre BN ile değiştirilir) |
-| `SEMAURET Besleme` | 1 | `-F` 3 kutuplu koruma şalteri (3P), çıkış klemensleri `-X` 1…5 (L1 L2 L3 N PE) |
+| `SEMAURET Frekans dönüştürücü` | 2 | `-F`, `-T` frekans dönüştürücü (`VC_FREKANS_DONUSTURUCU`, giriş L1 L2 L3, çıkış U V W), `-M`; çalıştırma rölesi `-K` (3NO: mühürleme 13-14, çalışıyor lambası `-P` 23-24, sürücünün çalıştırma girişi 33-34 — `-T` klemensleri `24V` → `DI1`; uç adları jenerik, sürücünün kılavuzuna göre BN ile değiştirilir) |
+| `SEMAURET Besleme` | 1 | `-F` 3 kutuplu koruma şalteri (3P), çıkış klemensleri `-X` 1…5 (L1 L2 L3 N PE). Tek fazlı devrede 1 kutup + faz / N / PE klemensleri; KAK'lı devrede ek `-F` kaçak akım koruma şalteri (`VC_KAK_TETIK`, 2P ya da 4P) |
 
-Uç numaraları IEC 60947-1 Ek L alışkanlığıdır (ana kontak 1-2 / 3-4 / 5-6, bobin A1-A2, yardımcı kontakta ilk hane sıra no, ikinci hane işlev: 1-2 açan, 3-4 kapayan); zaman rölesi kontaklarında 5-6 / 7-8 işlev haneleri IEC 60947-5-1 alışkanlığıdır. Sınıf harfleri IEC 81346-2'ye göre proje kabulüdür (F koruma, Q güç anahtarlama, K kumanda rölesi, T dönüştürücü, M motor, S buton, H lamba, X klemens). Madde / ek numaraları baskıya göre doğrulanmalıdır; numaralar `BN` özniteliğiyle değiştirilebilir.
+Uç numaraları IEC 60947-1 Ek L alışkanlığıdır (ana kontak 1-2 / 3-4 / 5-6, bobin A1-A2, yardımcı kontakta ilk hane sıra no, ikinci hane işlev: 1-2 açan, 3-4 kapayan); zaman rölesi kontaklarında 5-6 / 7-8 işlev haneleri IEC 60947-5-1 alışkanlığıdır. Sınıf harfleri IEC 81346-2'ye göre proje kabulüdür (F koruma, Q güç anahtarlama, K kumanda rölesi, T dönüştürücü, M motor, S buton, P lamba (gösterge), X klemens). Madde / ek numaraları baskıya göre doğrulanmalıdır; numaralar `BN` özniteliğiyle değiştirilebilir.
 
 ## Eklenen semboller ve işlev türleri
 | Sembol | Tür | Açıklama |
@@ -86,6 +86,8 @@ Yeni türler (`src/devices.js FN_KINDS`): `trip` (ana işlev, ucu yok, potansiye
 - DXF 2004: nesne başına VOLTCAD XDATA `schemgen` alanı (`_sg`): `pid` (sayfa donatısı), `pid:pano/no` (makro nesneleri), `pid!` (kilitli sayfanın antet çerçevesi). Sayfa ızgarası VOLTCAD_REFDES XRECORD ile taşınır. DXF yüklemesinde SEMAURET kayıtları taşınmaz; sayfalar ve devreleri işaretlerden yeniden tanınır (içerik özeti bilinmediği için yalnız işaretsiz nesne eklenmişse "elle değişmiş" sayılır).
 
 ## Varsayımlar ve sınırlar
+- Motor devresinde cetveldeki KAK yol verme makrosuna çizilmez; üretim uyarı verir, elle eklenir.
+- Cetvel sonradan değişirse şema kendiliğinden güncellenmez: MESAJLAR'da `PANO.SEMAESKI` / `PANO.SEMAYOK` bildirir, SEMAURET yeniden çalıştırılır. TELNUM sayfayı "elle değişmiş" yapmaz.
 - Kaynak yalnız pano projesidir (PANO devre listesi); ağ modeli (AGMODEL) yükleri ve tablo içe aktarma bu sürümde yok (saf API `generate(md, {circuits})` her listeyi kabul eder).
 - Sayfa boyu A3 ve 8 sütun sabittir; sayfa başına tek sıra (satır doluluğu yok). Sütun sırası devre sırasıdır (yeniden sıralama / sıkıştırma yapılmaz).
 - Kumanda devresi doğrudan L1–N'den beslenir; makine donanımında kumanda transformatörü ve koruması (IEC 60204-1) gerekiyorsa makro değiştirilmeli ya da kural tablosunda kendi makronuz gösterilmelidir. Motor PE bağlantısı ve motor klemens dizisi çizilmez; kablo / klemens planı ayrıca (KLEMENS, KABLO).

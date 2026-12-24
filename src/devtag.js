@@ -7,6 +7,7 @@
 //   KONUM  konum yönleri ("+TP1" ya da "++B1+TP1"); boşsa sayfadan devralınır; görünmez
 // Nesne alanları (.vcad'de nesneyle, DXF'te VOLTCAD XDATA'sında): _dtLock (numaralamada dokunulmaz), _dtClass (sınıf harfi).
 // Tam tanımlayıcı = miras(sayfa yapısı, cihaz yapısı) + DT  → "=AYD+TP1-F3". Teklik bu tam tanımlayıcı üzerinden denetlenir.
+import { isFieldSymbol } from './plc/marks.js';
 import { parseRefdes, formatRefdes, inherit, splitCode, natural, upCode, STRUCT_PREFIXES, letterStatus, compareRefdes } from './refdes.js';
 import { DYNAMIC_SYMBOLS } from './symbols.js';
 import { t } from './i18n.js';
@@ -168,7 +169,7 @@ export function collectDevices(doc, data, opt = {}) {
   const visit = (d, space, L, li) => {
     for (const id of d.order || []) {
       const e = d.items.get(id)?.e;
-      if (!e || e.type !== 'INSERT') continue;
+      if (!e || e.type !== 'INSERT' || isFieldSymbol(e)) continue;
       const letters = opt.subordinates ? (isFollower(e) ? '' : null) : deviceClass(e, data, codeLevel); // d2y/devices
       if (letters == null || (!opt.subordinates && !letters)) continue;
       const ip = e.insertionPoint || { x: 0, y: 0 };

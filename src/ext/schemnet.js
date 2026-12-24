@@ -25,7 +25,7 @@ import { planWireNumbers, wireNumberChanges, normalizeOptions, SCHEMES, WNO_LAYE
 import { schemModel, schemRows, SCHEMNET_PACK, setCatalogLookup } from '../schemrules.js';
 import { setAttr, pinChanges, symbolSize } from '../devices.js';
 import { commitAcross } from '../multicommit.js';
-import { schemBomRows } from '../schembom.js';
+import { schemBomRows, plcBomRows } from '../schembom.js';
 import { labelFollowChanges } from '../wirelabels.js';
 import { setBomProvider } from '../reports.js';
 import { newUid } from '../uid.js';
@@ -79,7 +79,7 @@ const rowsFor = (ctx) => {
 };
 const F = (list) => list.map(([key, label]) => ({ key, label }));
 // Malzeme listesi: klemens, fiş ve kablolar (sembol cihazlarının yanında; src/reports.js "bom")
-setBomProvider((ctx, form) => schemBomRows(schemModel(ctx.doc, { lookup }), form?.options || {}));
+setBomProvider((ctx, form) => [...schemBomRows(schemModel(ctx.doc, { lookup }), form?.options || {}), ...plcBomRows(ctx.doc.vcPlc, form?.options || {})]);
 // Tel numarası etiketleri teli izler (taşıma, silme, kopyalama, bölme) — aynı geri alma adımında
 registerTxHook({
   after: (doc, changes) => {

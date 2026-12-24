@@ -26,7 +26,7 @@ Atama listesi (`assignmentRows`, `docs/features/plc.md`) kart sırasıyla (istas
 - Izgara dikdörtgeni `[10, 30, 410, 287]`, 6 satır; **sütun sayısı = sayfa başına kanal**: çapraz referans ve sayfa/sütun adresi kanal konumunu gösterir. Sayfa kaydı `doc.vcRefdes` (tür `multi`, ızgara) `setSheet` ile yazılır.
 - Antet: açıklama, istasyon, sayfa no. Başlık: kart etiketi (`A1 R0.S2 DI32`), kart DT'si, açıklama; alt satırda kanal aralığı, adres aralığı (sayfadaki ilk…son kanal), sinyal türü, katalog kimliği ve "sayfa k/n".
 - Kart kutusu (y 230–260): her kanal sütununda kanal no ve **adres** (atama listesindeki adresin aynısı: elle adres varsa o, yoksa otomatik).
-- L+ (y 175) ve M (y 165) potansiyel hatları sayfa boyunca yatay tellerdir.
+- L+ (y 175) ve M (y 165) potansiyel hatları sayfa boyunca yatay tellerdir; kanal telleriyle birlikte `E-TEL-PLC` katmanındadır, başlarında potansiyel tanımı vardır: şema ağına, tel numaralamaya ve tel listesine girer. Eski sayfalar PLCSAYFA ile yeniden üretilince bağlanır.
 
 ### Kanal makroları (`.vmac`)
 Her kanal, SEMAURET ile aynı makro motoruyla (`src/macros.js instantiate`) yerleştirilir. Yerleşik makrolar (`builtinMacros()`, `normalizeMacro` ile doğrulanmış `.vmac` nesneleri; `serializeVmac` ile dışa aktarılabilir):
@@ -109,7 +109,7 @@ Alarm satırı: alarm etiketi (`SEMBOL_EK`, IEC 61131-3 tanımlayıcısına çev
 
 ## Varsayımlar ve sınırlar
 - Kanal makroları genel (sade) gösterimdir: iki telli verici beslemesi, kart besleme ucu (L+/M) ve ortak (common) grupları, sigorta ve ara röle çizilmez; gerekirse kullanıcı `.vmac` makrosuyla değiştirilir.
-- Saha cihazı sembolleri DT taşımaz (çapraz referans cihazın kendi sayfasından); kart ucu klemensi kart (ya da istasyon) DT'sini taşır ve proje DT listesinde görünür.
+- Saha cihazı sembolleri DT taşımaz (çapraz referans cihazın kendi sayfasından): cihaz listesinde, malzeme listesinde ve DT denetiminde sayılmaz, tel listesinde ucu `?` görünür. Kart ucu klemens planına girmez; malzeme listesinde kartın kendisi yazılır.
 - Reconcile yalnız mevcut kanallara yazar: kart ekleme / silme, kanal taşıma ve istasyon değişikliği tablodan okunmaz (PLCKART). Yalnız "Atama listesi" sayfası okunur; "Kartlar" sayfası bilgi amaçlıdır.
 - Alarm ayar değerleri ölçüm aralığı yüzdesidir; mühendislik birimi, histerezis ayrıntısı ve alarm bastırma (shelving, durum tabanlı bastırma) bu birimde yoktur.
 - Mimik akışı kullanıcı verir; pano projesinin tek hattından ya da ağ modelinden otomatik akış çıkarımı yapılmaz.

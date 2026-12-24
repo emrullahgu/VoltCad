@@ -12,6 +12,7 @@
 //     Görüntü nesneleri (LINE/ARC/TEXT) VC-CAPRAZREF katmanındadır ve _cref = "img:<bobin UID>" alanını taşır (DXF: XDATA).
 //   - Kesinti noktaları: aynı adlılar eşleşir; zincir (her nokta bir sonrakini, sonuncusu bir öncekini gösterir) ya da yıldız
 //     (merkez tüm ötekileri, ötekiler merkezi gösterir; merkez YILDIZ=1 özniteliği ya da sıradaki ilk nokta).
+import { isFieldSymbol } from './plc/marks.js';
 import { cellAddress } from './projstruct.js';
 import {
   projectModel, functionOrder, insertMatrix, applyM, pinWorld, symbolSize, setAttr, contactCounts, capacityExcess, pinClashes,
@@ -283,7 +284,7 @@ export function crossrefFindings(doc, o = {}) {
     const ex = capacityExcess(dev);
     if (ex.length) F(CODES.CAPACITY, [dev.main, ...dev.contacts.filter((f) => ex.some((x) => x.kind === f.def.contact))].filter(Boolean), t('{dev}: {list} (kapasite {cap})', { dev: dev.full, list: ex.map((x) => `${FN_KINDS[x.kind].short} ${x.used}/${x.cap}`).join(', '), cap: dev.capText }));
   }
-  for (const f of model.unassigned) if (f.def.needsMain || f.def.terminal) F(CODES.NODT, [f], t('{fn} ({where}): DT yok — hiçbir cihaza bağlı değil', { fn: FN_KINDS[f.kind].label, where: where(f) }));
+  for (const f of model.unassigned) if ((f.def.needsMain || f.def.terminal) && !isFieldSymbol(f.e)) F(CODES.NODT, [f], t('{fn} ({where}): DT yok — hiçbir cihaza bağlı değil', { fn: FN_KINDS[f.kind].label, where: where(f) }));
   const { groups, unnamed } = interruptGroups(model.interrupts);
   for (const f of unnamed) F(CODES.INTNONAME, [f], t('Kesinti noktası ({where}): KESINTI adı boş', { where: where(f) }));
   for (const [name, list] of groups) if (list.length < 2) F(CODES.INTSINGLE, list, t('Kesinti noktası "{name}" ({where}): eşi yok', { name, where: where(list[0]) }));
