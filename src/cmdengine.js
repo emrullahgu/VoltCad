@@ -11,6 +11,7 @@ import { parseOnOff, parseSnapGridOpt } from './tracking.js'; // Ü1.8
 import { SYSVARS } from './sysvars.js';
 import { registry as EXT } from './ext-api.js';
 import { t } from './i18n.js';
+import { annoIns } from './anno/insert.js'; // açıklayıcı blok
 import { SELECT_KW, allIds, lastId, groupIds } from './selectobj.js'; // Ü3.2
 import { matchKeyword } from './prompt.js';
 import { addArea } from './selection.js'; // Ü3.4
@@ -349,7 +350,7 @@ export class CommandEngine {
         const xs = this.isEnd(this.peek()) ? (this.q.shift(), 1) : await this.number();
         const ys = this.isEnd(this.peek()) ? (this.q.shift(), xs) : await this.number();
         const rot = this.isEnd(this.peek()) ? (this.q.shift(), 0) : await this.number();
-        this.add(t('Blok ekle'), [{ type: 'INSERT', ...this.props(), name: bname, insertionPoint: xyz(p), xScale: xs, yScale: ys, zScale: xs, rotation: rot * D2R, columnCount: 1, rowCount: 1 }]);
+        this.add(t('Blok ekle'), [annoIns(this.doc, { type: 'INSERT', ...this.props(), name: bname, insertionPoint: xyz(p), xScale: xs, yScale: ys, zScale: xs, rotation: rot * D2R, columnCount: 1, rowCount: 1 })]);
         return;
       }
       case 'DIMLINEAR': case 'DLI': case 'DIMALIGNED': case 'DAL': {

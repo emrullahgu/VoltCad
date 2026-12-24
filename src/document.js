@@ -643,7 +643,7 @@ export function transformEntity(e, m) {
           }
         }
       }
-      for (const dl of e.definitionLines || []) { tp(dl.base, mm); tv(dl.offset, mm); dl.angle = phi(dl.angle); }
+      for (const dl of e.definitionLines || []) { tp(dl.base, mm); tv(dl.offset, mm); dl.angle = phi(dl.angle); if (dl.dashLengths && Math.abs(sc - 1) > 1e-12) dl.dashLengths = dl.dashLengths.map((v) => v * sc); }
       if (e.patternScale) e.patternScale *= sc;
       break;
     default: break;

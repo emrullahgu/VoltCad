@@ -14,6 +14,8 @@ import { prompt, promptTool } from './prompt.js';
 import { freshIdentity } from './dxfident.js';
 import { nextGripMode, gripModeOf, gripModeMatrix } from './gripedit.js';
 import { entityGrips, stretchByGrips, gripOptions, applyGripOption, gripCenter } from './grips.js';
+import { noteRepMove } from './anno/reps.js'; // ek açıklama: ölçek başına konum
+import { kOfN, nOfName } from './annoscale.js';
 import { isSelecting } from './selectobj.js';
 import { CLICK_PX } from './selection.js';
 import { previewEntity, previewPrims, linePath, drawLabel, fmt } from './editor.js'; // döngüsel içe aktarma: yalnız çalışma anında kullanılır
@@ -130,6 +132,7 @@ function commitStretch(ed, grips, dx, dy, copy = false) {
   const res = stretched(ed, grips, dx, dy);
   if (!res?.length) return false;
   if (copy) { for (const r of res) freshIdentity(ed.doc, r.e); ed.doc.addEntities(t('Tutamaç: esnet (kopya)'), res.map((r) => r.e)); return true; }
+  if (!ed.doc.isPaper) for (const r of res) noteRepMove(r.e0, r.e, (nm) => kOfN(ed.doc, nOfName(ed.doc, nm))); // ek açıklama: yalnız geçerli ölçeğin temsili taşınır
   ed.doc.commit(t('Tutamaç: esnet'), res.map((r) => ({ id: r.id, before: structuredClone(r.e0), after: r.e })));
   ed.selectionChanged();
   return true;

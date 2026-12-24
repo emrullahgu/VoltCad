@@ -34,7 +34,7 @@ export function contentOf(doc) {
 /** Seçili varlıkların tek kullanımlık pano kırpması (kaynak belgeye dokunmaz) */
 function clipOf(src, ents) {
   const items = new Map(ents.map((e, i) => [i, { e }]));
-  return buildClip({ order: [...items.keys()], items, layers: src.layers, blocks: src.blocks, ltypes: src.ltypes, textStyles: src.textStyles, units: src.units }, [...items.keys()], { base: [0, 0] });
+  return buildClip({ order: [...items.keys()], items, layers: src.layers, blocks: src.blocks, ltypes: src.ltypes, textStyles: src.textStyles, units: src.units, _scaleList: src._scaleList }, [...items.keys()], { base: [0, 0] });
 }
 const put = (map, from) => { let n = 0; for (const [k, v] of from) if (!map.has(k)) { map.set(k, v); n++; } return n; };
 
@@ -61,8 +61,8 @@ export function installFrom(dst, src, name, { redefine = false } = {}) {
   put(dst.ltypes, plan.ltypes); put(dst.textStyles, plan.textStyles); put(dst.layers, plan.layers);
   for (const [k, b] of plan.blocks) {
     const n = k === name && have != null ? have : k;
-    // birimi yazılmamış blok kaynak çizimin birimindedir: eklerken doğru ölçeklensin
-    dst.blocks.set(n, { ...b, name: n, ...(k === name && !b.units && src.units ? { units: src.units } : {}) });
+    // birimi yazılmamış blok kaynak çizimin birimindedir (açıklayıcı blok kâğıt mm'sinde): eklerken doğru ölçeklensin
+    dst.blocks.set(n, { ...b, name: n, ...(k === name && !b.units && src.units ? { units: b.annotative ? 4 : src.units } : {}) });
   }
   return { name: have ?? name, kept: false };
 }

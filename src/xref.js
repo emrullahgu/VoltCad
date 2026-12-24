@@ -497,7 +497,7 @@ export function loadXref(doc, name, content, meta = {}, { visretain = true } = {
   const prev = new Map();
   for (const k of depLayers(doc, name)) prev.set(k, doc.layers.get(k));
   for (const k of depBlocks(doc, name)) doc.blocks.delete(k);
-  for (const b of content.blocks) doc.blocks.set(b.name, { name: b.name, basePoint: b.basePoint, entities: b.entities, _xdep: name });
+  for (const b of content.blocks) doc.blocks.set(b.name, { name: b.name, basePoint: b.basePoint, ...(b.annotative ? { annotative: true } : {}), entities: b.entities, _xdep: name });
   const keep = new Set();
   for (const { name: ln, props } of content.layers) {
     if (ln === '0') continue;
@@ -680,7 +680,7 @@ export function bindXref(doc, name, { type = 'bind', policy = null } = {}) {
     doc.blocks.delete(k);
     if (reuseB.has(k)) continue; // KEEP: mevcut tanım kullanılır
     const tgt = bm.get(k);
-    doc.blocks.set(tgt, { name: tgt, basePoint: db.basePoint, entities: (db.entities || []).map((e) => renameRefs(e, lm, bm)) });
+    doc.blocks.set(tgt, { name: tgt, basePoint: db.basePoint, ...(db.annotative ? { annotative: true } : {}), entities: (db.entities || []).map((e) => renameRefs(e, lm, bm)) });
   }
   const x = doc.blocks.get(name);
   doc.blocks.set(name, { name, basePoint: x.basePoint, entities: (x.entities || []).map((e) => renameRefs(e, lm, bm)) });

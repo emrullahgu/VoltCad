@@ -8,6 +8,7 @@ import { withFallbacks } from './fontstack.js';
 import { orderedCandidates } from './perf.js';
 import { hatchGradientStyle, drawHatchSegments } from './hatchdraw.js';
 import { annoViewOf, viewportN, unitMmOf } from './annoscale.js'; // anno/annoscale
+import { otherReps, REP_ALPHA } from './anno/seldisplay.js'; // SELECTIONANNODISPLAY
 import { withVpLayers } from './vplayers.js'; // u2-10a
 import { gridSpacing } from './tracking.js'; // Ü1.8: GRIDUNIT
 import { shxEnabled, layoutShx, mappedTtf } from './shx/registry.js'; // u2-9-shx-font: tek çizgili SHX yazısı
@@ -115,7 +116,7 @@ export class Renderer {
       ctx.save(); ctx.beginPath(); ctx.rect(sx0, sy0, sw, sh); ctx.clip();
       // PSLTSCALE=1: pencere içindeki çizgi tipi desenleri kâğıt birimiyle (pencere ölçeğinden bağımsız)
       // anno/annoscale: ek açıklamalı nesneler pencere ölçeğinde (görüntü dönüşümü; belge değişmez)
-      const annoView = annoViewOf(this.doc, { vpN: viewportN(vp, unitMmOf(this.doc)) });
+      const annoView = annoViewOf(this.doc, { vpN: viewportN(vp, unitMmOf(this.doc)), vp });
       withVpLayers(this.doc, vp, () => this.drawTo(ctx, W, H, mv, { ...opts, noClear: true, noGrid: true, noSelection: true, lockFade: !opts.noSelection, darkBg: dark, ltK: this.doc.psltscale === 0 ? 1 : 1 / vs, annoView })); // u2-10a: pencerede donuk / geçersiz kılınan katmanlar
       ctx.restore();
       ctx.save(); ctx.strokeStyle = dark ? 'rgba(255,255,255,.25)' : 'rgba(0,0,0,.3)'; ctx.setLineDash([4, 3]); ctx.strokeRect(sx0 + 0.5, sy0 + 0.5, sw, sh); ctx.restore();
@@ -363,6 +364,8 @@ export class Renderer {
       ctx.strokeStyle = this.colors.sel || '#4da3ff'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
       ctx.stroke(selPath);
       ctx.restore();
+      const reps = otherReps(doc, sel);
+      if (reps) { ctx.save(); ctx.globalAlpha = REP_ALPHA; this.drawTo(ctx, W, H, view, { ...opts, doc: reps, noClear: true, noGrid: true, noSelection: true, annoView: null }); ctx.restore(); }
     }
   }
 

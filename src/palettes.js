@@ -96,6 +96,7 @@ const pt3 = (p) => ({ x: num(p?.x, 0), y: num(p?.y, 0), z: num(p?.z, 0) });
 function cleanBlock(b) {
   const out = { name: b.name, basePoint: pt3(b.basePoint), entities: (b.entities || []).map(cleanEntity).filter(Boolean) };
   if (b._vis) out._vis = jsonSafe(b._vis);
+  if (b.annotative) out.annotative = true; // açıklayıcı blok: tanım kâğıt mm'sinde
   return out;
 }
 
@@ -127,7 +128,7 @@ export function serializeBlock(doc, name) {
   visit(payload.entities); for (const d of deps) visit(d.entities);
   payload.deps = deps;
   payload.layers = [...used].sort().map((n) => { const L = doc.layers?.get(n); const o = { name: n, color: hexColor(L?.color) || '#ffffff' }; if (L?.lt) o.lt = String(L.lt); return o; });
-  payload.units = Number.isInteger(doc.units) ? doc.units : 0;
+  payload.units = Number.isInteger(doc.units) ? (root.annotative && doc.units ? 4 : doc.units) : 0;
   if (missing.length) payload.missing = missing;
   const size = JSON.stringify(payload).length;
   if (size > LIMITS.blockJson) throw new Error(t('blok çok büyük ({size} KB > {max} KB)', { size: Math.round(size / 1024), max: Math.round(LIMITS.blockJson / 1024) }));
@@ -188,6 +189,7 @@ export function installBlock(doc, payload, { redefine = false } = {}) {
     if (doc.blocks.has(name) && !isRoot) { res.kept.push(name); continue; } // adlı iç blok çizimde var: korunur
     const def = { name, basePoint: pt3(b.basePoint), entities: remap(b.entities) };
     if (b._vis) def._vis = structuredClone(b._vis);
+    if (b.annotative) def.annotative = true;
     doc.blocks.set(name, def);
     res.added.push(name);
   }

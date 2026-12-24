@@ -18,7 +18,7 @@ export function readDwgNative(lib, ptr, T) {
   const N = lib.dwg_get_num_objects(ptr) || 0;
   const TYPES = new Map([[T.DWG_TYPE_DIMENSION_LINEAR, 'lin'], [T.DWG_TYPE_DIMENSION_ALIGNED, 'ali'], [T.DWG_TYPE_DIMENSION_ANG2LN, 'an2'], [T.DWG_TYPE_DIMENSION_ANG3PT, 'an3'],
     [T.DWG_TYPE_DIMENSION_RADIUS, 'rad'], [T.DWG_TYPE_DIMENSION_DIAMETER, 'dia'], [T.DWG_TYPE_DIMENSION_ORDINATE, 'ord'], [T.DWG_TYPE_ARC_DIMENSION, 'arc'],
-    [T.DWG_TYPE_LARGE_RADIAL_DIMENSION, 'jog'], [T.DWG_TYPE_LEADER, 'leader'], [T.DWG_TYPE_MLINE, 'mline'], [T.DWG_TYPE_MLINESTYLE, 'mlstyle'], [T.DWG_TYPE_SCALE, 'scale'],
+    [T.DWG_TYPE_LARGE_RADIAL_DIMENSION, 'jog'], [T.DWG_TYPE_LEADER, 'leader'], [T.DWG_TYPE_MLINE, 'mline'], [T.DWG_TYPE_MLINESTYLE, 'mlstyle'], [T.DWG_TYPE_SCALE, 'scale'], [T.DWG_TYPE_DICTIONARYVAR, 'dvar'],
     [T.DWG_TYPE_POLYLINE_PFACE, 'pface'], [T.DWG_TYPE_POLYLINE_MESH, 'mesh'], [T.DWG_TYPE_VERTEX_PFACE, 'v'], [T.DWG_TYPE_VERTEX_PFACE_FACE, 'vf'], [T.DWG_TYPE_VERTEX_MESH, 'v'],
     [T.DWG_TYPE_TOLERANCE, 'tol'], ...ACIS.map(([a, b]) => [T[a], b]), [T.DWG_TYPE_BLOCK_HEADER, 'BLOCK_RECORD'], [T.DWG_TYPE_STYLE, 'STYLE'], [T.DWG_TYPE_LTYPE, 'LTYPE'], [T.DWG_TYPE_LAYER, 'LAYER'], [T.DWG_TYPE_DIMSTYLE, 'DIMSTYLE']]);
   TYPES.delete(undefined);
@@ -30,12 +30,13 @@ export function readDwgNative(lib, ptr, T) {
     try {
       const h = hexOf(lib.dwg_object_get_handle_object(o).value);
       if (!h) continue;
-      const isObj = /^(mlstyle|scale)$/.test(k) || TABLES.has(k);
+      const isObj = /^(mlstyle|scale|dvar)$/.test(k) || TABLES.has(k);
       const tio = isObj ? lib.dwg_object_to_object_tio(o) : lib.dwg_object_to_entity_tio(o);
       if (!tio) continue;
       const g = (f) => { try { return lib.dwg_dynapi_entity_data(tio, f); } catch { return undefined; } };
       const ref = (f) => { const r = g(f); try { return r ? hexOf(lib.dwg_ref_get_absref(r)) : null; } catch { return null; } };
       if (TABLES.has(k)) { const nm = g('name'); if (typeof nm === 'string' && nm) { out.syms[h] = [k, nm]; if (k === 'DIMSTYLE') out.ds[nm.trim().toUpperCase()] = dimStyleVars(g, ref); } continue; }
+      if (k === 'dvar') { const v = g('strvalue'); if (typeof v === 'string' && v) (out.dvars ||= {})[h] = v; continue; }
       if (k === 'scale') { const nm = g('name'); if (nm) { out.scales.push({ h, name: String(nm), paper: Number(g('paper_units')), drawing: Number(g('drawing_units')), unit: g('is_unit_scale') ? 1 : 0 }); out.syms[h] = ['SCALE', String(nm)]; } continue; }
       if (k === 'mlstyle') { const s = mlStyle(lib, g); if (s) { out.ml.push(s); out.syms[h] = ['MLINESTYLE', s.name]; } continue; }
       const c = commonOf(lib, lib.dwg_object_to_entity(o));

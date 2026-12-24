@@ -5,6 +5,7 @@
 // listede olmayan bir "1:N" ya da "K:1" yazılabilir; "Listeye ekle" ile kalıcı hâle gelir.
 import { registerCommand, registerAction, registerMenuItem, registerNativeHook, getHost } from '../ext-api.js';
 import { scaleListOf, sanitizeList, isCustomList, parseScale, defaultName, scaleN, formatN, fmtNum, DEFAULT_SCALES } from '../scalelist.js';
+import { applyScaleList } from '../anno/scales.js'; // ek açıklamalı nesnelerin ölçek adları
 import { t, tn, parseNum } from '../i18n.js';
 
 const docOf = (H = getHost()) => H?.modelDoc || H?.doc;
@@ -36,7 +37,7 @@ export function scaleListDialog(H = getHost()) {
   const doc = docOf(H);
   if (!doc) { say(t('Açık çizim yok'), true); return null; }
   const { h } = H;
-  let list = scaleListOf(doc);
+  let list = scaleListOf(doc).map((s) => ({ ...s, from: s.name })); // from: diyalog açılırkenki ad
   let sel = 0;
   return H.openDlg((f, resolve, close) => {
     const box = h('select', { size: 14, style: 'width:100%;font-family:inherit' });
@@ -73,16 +74,15 @@ export function scaleListDialog(H = getHost()) {
     const update = () => {
       const r = readForm(); if (!r || !list[sel]) { updForm(); return; }
       if (dupOf(r, sel) >= 0) { msg.textContent = t('"{name}" adlı başka bir ölçek var.', { name: r.name }); return; }
-      list[sel] = r; render(); updForm();
+      list[sel] = { ...r, from: list[sel].from }; render(); updForm();
     };
     const del = () => { if (list.length <= 1) { msg.textContent = t('Listede en az bir ölçek kalmalı.'); return; } list.splice(sel, 1); sel = Math.min(sel, list.length - 1); render(); load(); };
     const move = (d) => { const j = sel + d; if (j < 0 || j >= list.length) return; [list[sel], list[j]] = [list[j], list[sel]]; sel = j; render(); };
     const reset = () => { list = DEFAULT_SCALES.map((s) => ({ ...s })); sel = 0; render(); load(); };
     const ok = () => {
       const l = sanitizeList(list);
-      if (isCustomList(l)) doc._scaleList = l; else delete doc._scaleList;
-      doc.dirty = true;
-      say(tn('Ölçek listesi kaydedildi ({n} ölçek)', l.length));
+      const n = applyScaleList(doc, l, list.filter((s) => s.from).map((s) => [s.from, s.name]));
+      say(tn('Ölçek listesi kaydedildi ({n} ölçek)', l.length) + (n ? ' — ' + t('{c} nesnenin ölçek listesi güncellendi', { c: n }) : ''));
       resolve(true); close();
     };
     const b = (tt, fn, cls = 'btn small') => h('button', { class: cls, type: 'button', onclick: fn }, tt);
