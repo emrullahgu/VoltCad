@@ -775,7 +775,7 @@ async function blockPropsDialog(ed, name0 = null) {
   if (JSON.stringify(after) === JSON.stringify(before)) return;
   commitBlocks(doc, t('Blok özellikleri: {name}', { name }), [{ name, before, after }], [], { onRestore: onRestore(ed), model: modelOf(ed) });
   refresh(ed);
-  msg(t('"{name}" özellikleri güncellendi', { name }));
+  msg(t('"{name}" özellikleri güncellendi', { name }) + (after.annotative && !before?.annotative ? ' — ' + t('açıklayıcı: tanım kâğıt milimetresi sayılır, yeni eklemeler geçerli ek açıklama ölçeğiyle büyütülür; var olan eklemeler değişmez') : ''));
 }
 
 // ---------------- "Bloklar" paleti (Ü5.3: src/ext/blockspalette.js) ----------------

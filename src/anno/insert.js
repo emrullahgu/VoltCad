@@ -16,6 +16,13 @@ function attDefs(blk) {
 /** Bu eklemede ek açıklama ölçeği uygulanır mı (pafta kâğıt boyutundadır) */
 export const annoBlock = (doc, blk) => !!blk?.annotative && !doc?.isPaper;
 
+/** Özniteliksiz hızlı ekleme yolları (betik INSERT, DIVIDE / MEASURE, ad ile yerleştirme): blok açıklayıcıysa geçerli ölçeğe getirir; eklemeyi döndürür */
+export function annoIns(doc, ins) {
+  const b = doc?.blocks?.get(ins.name);
+  if (annoBlock(doc, b)) annotateInsert(doc, ins, b);
+  return ins;
+}
+
 /** Yeni ekleme (öznitelikleriyle, kâğıt boyutunda kurulmuş) geçerli ölçeğe getirilir; ek açıklamalı olduysa true */
 export function annotateInsert(doc, ins, blk) {
   if (!doc || doc.isPaper || !ins) return false;

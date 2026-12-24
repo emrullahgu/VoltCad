@@ -14,6 +14,7 @@ import { registry } from '../src/ext-api.js';
 import * as A from '../src/annoscale.js';
 import { noteRepMove, resetReps, addRep } from '../src/anno/reps.js';
 import { applyScaleList } from '../src/anno/scales.js';
+import { annoIns } from '../src/anno/insert.js';
 import { otherReps, selAnnoDisplay } from '../src/anno/seldisplay.js';
 import { planBlock, planInsert, syncChanges, makeAttdef, attText } from '../src/block/core.js';
 import { applyGrip } from '../src/griptool.js';
@@ -75,6 +76,9 @@ test('Açıklayıcı blok: tanım kâğıt boyutunda, ekleme geçerli ölçekte;
   // aynalanan blok: işaret korunur
   const id = first(d, 'INSERT').id; d.transformIds('ayna', [id], [-1, 0, 0, 1, 0, 0]); const s = Math.sign(first(d, 'INSERT').e.xScale * first(d, 'INSERT').e.yScale);
   A.setCannoscale(d, '1:200'); const m = first(d, 'INSERT').e; near(Math.abs(m.xScale), 200); assert.equal(Math.sign(m.xScale * m.yScale), s);
+  // hızlı ekleme yolları (betik, DIVIDE, ad ile yerleştirme); sıradan bloğa dokunmaz
+  const raw = (name) => ({ type: 'INSERT', layer: '0', name, insertionPoint: P(0, 0), xScale: 1, yScale: 1, zScale: 1, rotation: 0 });
+  near(annoIns(d, raw('SEMBOL')).xScale, 200); assert.deepEqual(annoIns(d, raw('YOK')), raw('YOK'));
   // palet yükü işareti taşır
   const d2 = new CadDocument(); installBlock(d2, serializeBlock(d, 'SEMBOL')); assert.equal(d2.blocks.get('SEMBOL').annotative, true);
 });

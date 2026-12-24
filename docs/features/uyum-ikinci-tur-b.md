@@ -42,7 +42,8 @@
 
 - Yapı: uzantı sözlüğü → `AcDbContextDataManager` → `ACDB_ANNOTATIONSCALES` → `ACDB_*OBJECTCONTEXTDATA_CLASS`.
 - `e._anno.scales` bağlam kayıtlarının ölçeklerinden kurulur. Geçerli ölçek dosyanın `CANNOSCALE` değişkenidir; VoltCAD'in kendi verisi varsa o kazanır.
-- TEXT ve MTEXT'te ölçek başına konum `e._anno.off` alanındadır: `[[k, dx, dy], …]`, varsayılan temsil başta. CANNOSCALE değişince ve pafta penceresinde yazı o ölçekteki yerine geçer.
+- INSERT'te bağlam ölçekleri ek açıklama ölçekleriyle orantılı ve açı aynıysa ekleme ek açıklamalı olur ve kayıtları ölçek, konum, açıyla güncellenir; değilse kayıt yalnız ötelemede güncellenir.
+- TEXT, MTEXT ve INSERT'te ölçek başına konum `e._anno.off` alanındadır: `[[k, dx, dy], …]`, varsayılan temsil başta. CANNOSCALE değişince ve pafta penceresinde yazı o ölçekteki yerine geçer.
 - Değişen nesnede dosyanın kendi kayıtları kalıp alınır:
   - Konum, yön ve varsayılan bayrağı güncellenir.
   - Eklenen ölçek kalıptan çoğaltılır, çıkarılan ölçeğin kaydı silinir.
@@ -91,6 +92,6 @@ Resim, proxy, dinamik blok, sıra tablosu, pencere katmanı, sayfa düzeni ve a�
 - SAB → SAT çevirisi, `example_2018.dwg` ile `example_2000.dwg`'deki aynı iki REGION üzerinde AutoCAD'in kendi SAT çıktısıyla kayıt kayıt karşılaştırıldı. Koni, küre, tor ve dönüşüm yalnız kendi fikstürlerimizle sınandı.
 - Örnek dosyalarda açıklamalı bağlam verisi ve `ACDSDATA`'lı DXF yok; bu iki konu yalnız sentetik dosyalarla sınandı.
 - VoltCAD'de sıfırdan ek açıklamalı yapılan nesneye AutoCAD bağlam verisi yazılmaz. Kayıt düzeni gerçek dosyayla doğrulanamadı ve hatalı kayıt AutoCAD'in dosyayı açmasını engelleyebilir. VoltCAD verisi XDATA'da kalır.
-- VoltCAD'de değiştirilen CANNOSCALE dosyanın `CANNOSCALE` değişkenine yazılmaz.
+- VoltCAD'de değiştirilen CANNOSCALE DXF'in `CANNOSCALE` değişkenine yazılır; DWG çıktısına yazılmaz.
 - DWG'nin uzantı sözlükleri okunmaz: DWG'den DXF'e geçişte bağlam verisi taşınmaz.
 - Işık (LIGHT) DWG'den okunmaz, ACAD_TABLE DWG'den bloğa dönüşür.

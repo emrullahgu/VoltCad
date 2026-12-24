@@ -10,6 +10,7 @@ import {
   fitSpline, fitWithTolerance, cvSpline, polyToSpline, ellipsePoly,
 } from '../cmdgeom.js';
 import { divideMeasure } from '../modify2.js';
+import { annoIns } from '../anno/insert.js'; // açıklayıcı blok
 import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS } from '../symbols.js';
 import { polyPath, polyEntity } from './polypath.js';
 import { D2R, XY, UP, msg, ucsA, distOpts, angOpts, nonNeg, markOp, undoMark, pickType } from './util.js';
@@ -710,7 +711,7 @@ export function divideTool(ed, isMeasure) {
     const props = ed.newEntityProps(), sym = S.block && SYMBOLS.find((x) => x.name === S.block);
     const size = sym ? ed.app.symbolSize || +(ed.defaultTextHeight() * 3).toPrecision(2) : 1;
     const ents = r.points.map((q) => (S.block
-      ? { type: 'INSERT', ...props, layer: sym ? SYMBOL_LAYERS[sym.cat] || props.layer : props.layer, name: S.block, insertionPoint: { x: q.x, y: q.y, z: 0 }, xScale: size, yScale: size, zScale: 1, rotation: S.align ? q.angle : 0 }
+      ? annoIns(ed.doc, { type: 'INSERT', ...props, layer: sym ? SYMBOL_LAYERS[sym.cat] || props.layer : props.layer, name: S.block, insertionPoint: { x: q.x, y: q.y, z: 0 }, xScale: size, yScale: size, zScale: 1, rotation: S.align ? q.angle : 0 })
       : { type: 'POINT', ...props, position: { x: q.x, y: q.y, z: 0 } }));
     ed.doc.addEntities(title, ents);
     ed.finishTool(S.block ? t('{n} blok yerleştirildi (yol {len})', { n: ents.length, len: fmt(r.length, 2) }) : t('{n} nokta yerleştirildi (yol {len})', { n: ents.length, len: fmt(r.length, 2) }));
