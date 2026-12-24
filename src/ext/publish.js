@@ -181,7 +181,7 @@ export async function runPublish(list, { options = {}, meta = {}, global = {}, t
     if (d?.xrefs?.length) xrefs.push(...d.xrefs.map((n) => `${baseOf(k)}: ${n}`));
     if (d?.stale) stale.push(baseOf(k));
   }
-  return { pages: job.pages.length, skipped: job.skipped, file, font: embedded ? chosen.map((x) => x.label).join(', ') : null, missing: missing.join(''), xrefs, stale };
+  return { pages: job.pages.length, skipped: job.skipped, file, font: embedded ? chosen.map((x) => x.label).join(', ') : null, missing: missing.join(''), xrefs, stale, stylesMissing: job.stylesMissing };
 }
 
 // ---------------------------------------------------------------- diyalog
@@ -315,6 +315,7 @@ async function openPublish() {
           chk('images', t('Görüntüleri çizdir')),
           chk('skipNoPlot', t('Çizdirilmeyen katmanları atla'), t('Çizdirme kapalı katmanlar ve DEFPOINTS basılmaz'))),
         h('div', { class: 'row', style: 'flex-wrap:wrap;gap:10px' },
+          chk('pageSetups', t('Paftanın sayfa ayarını kullan (PAGESETUP)'), t('Açıkken sayfa ayarı kayıtlı paftalarda kâğıt, ölçek, kaydırma, çizim stili tablosu ve çizgi kalınlığı oradan gelir; listede seçilen kâğıt, yön ve ölçek önceliklidir')),
           gchk('mono', t('Siyah-beyaz')), gchk('useLw', t('Çizgi kalınlıklarını kullan')),
           h('label', {}, t('Varsayılan kalınlık (mm)'), ' ', lineMm))),
       h('fieldset', {}, h('legend', {}, t('Yazı tipi (Unicode)')),
@@ -339,6 +340,7 @@ async function openPublish() {
             if (r.skipped.length) host.toast(t('Atlanan sayfalar: {list}', { list: r.skipped.join(', ') }), true);
             if (r.missing) host.toast(t('Yazı tipinde bulunmayan karakterler "?" basıldı: {list}. Bu karakterleri içeren bir yazı tipi seçin.', { list: [...r.missing].slice(0, 20).join(' ') + ([...r.missing].length > 20 ? ' …' : '') }), true);
             if (r.xrefs.length) host.toast(t('Bulunamayan dış referanslar içeriksiz basıldı: {list}', { list: r.xrefs.join(', ') }), true);
+            for (const n of r.stylesMissing) host.toast(t('⚠ "{n}" çizim stili tablosu yüklü değil — renkli yazdırılır.', { n }), true);
             if (r.stale.length) host.toast(t('Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}', { list: r.stale.join(', ') }), true);
             resolve(r); close();
           } catch (err) { console.error(err); host.toast(t('PUBLISH başarısız: {msg}', { msg: err.message }), true); }

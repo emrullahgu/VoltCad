@@ -82,6 +82,8 @@ export function pageXItems(setup) {
   const s = normalizePageSetup(setup);
   const o = { f: s.frame ? 1 : 0, b: s.titleBlock ? 1 : 0, p: s.fitPad, w: s.lineMm };
   if (s.device === 'svg' || s.device === 'system') o.d = s.device;
+  if (s.transparency) o.a = 1; // saydamlığı çizdir
+  if (!s.pdfLayers) o.l = 0;
   if (s.title.project || s.title.drawing || s.title.author) o.t = [s.title.project, s.title.drawing, s.title.author];
   const js = asciiJson(o), out = [[1000, PAGE_X]];
   for (let i = 0; i < js.length; i += 240) out.push([1000, js.slice(i, i + 240)]);
@@ -95,7 +97,7 @@ export function pageFromRecord(rec, { unitMm = 1, isModel = false } = {}) {
   try { o = JSON.parse(rec.x); } catch { return s; }
   if (!o || typeof o !== 'object') return s;
   const t = Array.isArray(o.t) ? o.t : [];
-  return normalizePageSetup({ ...s, frame: !!o.f, titleBlock: !!o.b, fitPad: o.p, lineMm: o.w, ...(o.d === 'svg' || o.d === 'system' ? { device: o.d } : {}), title: { project: t[0], drawing: t[1], author: t[2] } });
+  return normalizePageSetup({ ...s, frame: !!o.f, titleBlock: !!o.b, fitPad: o.p, lineMm: o.w, transparency: !!o.a, pdfLayers: o.l !== 0, ...(o.d === 'svg' || o.d === 'system' ? { device: o.d } : {}), title: { project: t[0], drawing: t[1], author: t[2] } });
 }
 /**
  * Hiç ayarlanmamış sayfa ayarı mı: yazıcı adı boş (VoltCAD / ezdxf şablonu) ya da modelde AutoCAD'in 'none_device' varsayılanı.

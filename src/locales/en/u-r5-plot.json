@@ -1,0 +1,4 @@
+{
+  "Paftanın sayfa ayarını kullan (PAGESETUP)": "Use the layout's page setup (PAGESETUP)",
+  "Açıkken sayfa ayarı kayıtlı paftalarda kâğıt, ölçek, kaydırma, çizim stili tablosu ve çizgi kalınlığı oradan gelir; listede seçilen kâğıt, yön ve ölçek önceliklidir": "When on, layouts with a saved page setup take paper, scale, offset, plot style table and lineweights from it; a paper size, orientation or scale chosen in the list takes priority"
+}

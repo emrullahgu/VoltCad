@@ -689,7 +689,7 @@ export async function bookPdf(book, { base = null, title = tOut('VoltCAD rapor')
     drawn.set(part, pages);
     all.push(...await renderPrims(pages, book));
   }
-  return buildPdf(all, title, { outline: bookOutline(book.parts, drawn) });
+  return buildPdf(all, title, { outline: bookOutline(book.parts, drawn), fonts: drawingPages.fonts || [] });
 }
 
 /** Tek raporun PDF'i (kitap olmadan) */

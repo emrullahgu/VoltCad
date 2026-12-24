@@ -534,16 +534,16 @@ export async function plotPage(doc, o) { o = (await autoFont([{ doc, opts: o }],
 
 /** Çok sayfalı PDF (PUBLISH): pages = [{doc, opts}] ; pdfOpts: buildPdf seçenekleri (outline) */
 export async function plotPdfMulti(pages, title = 'VoltCAD', pdfOpts = {}) {
-  pages = await autoFont(pages);
-  const pgs = await plotPages(pages);
-  const fonts = await fontParts(pages.map((p) => p.opts));
+  const pgs = await plotPages(pages), { fonts } = pgs;
   return buildPdf(pgs, title, fonts.length ? { ...pdfOpts, fonts: [...(pdfOpts.fonts || []), ...fonts] } : pdfOpts);
 }
-/** Çizdirilmiş sayfa nesneleri (buildPdf girdisi) — rapor kitabında rapor sayfalarıyla birleştirmek için */
+/** Çizdirilmiş sayfa nesneleri (buildPdf girdisi; dizinin fonts alanı: gömülü yazı tipleri) — rapor kitabında rapor sayfalarıyla birleştirmek için */
 export async function plotPages(pages) {
   await outputAllowed(pages);
+  pages = await autoFont(pages);
   const out = [];
   for (const p of pages) out.push(await pageContent(p.doc, p.opts));
+  out.fonts = await fontParts(pages.map((p) => p.opts));
   return out;
 }
 

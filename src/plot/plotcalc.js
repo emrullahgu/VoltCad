@@ -123,7 +123,7 @@ export function pdfOptions(doc, setup, ctx = {}) {
     scaleN: setup.scale === 'fit' ? null : setup.scale, fitPad: isLay ? 0 : setup.fitPad,
     margins: plotMargins(setup), noFrame: !setup.frame || isLay, center: placed ? false : setup.center, offset: placed ? [lay.rect[0] - lay.area[0], lay.rect[1] - lay.area[1]] : setup.offset,
     mono: st.colorMode === 'mono', colorMode: st.colorMode, plotStyle: st.plotStyle, lineMm: setup.lineMm, useLw: setup.plotLw,
-    lwScale: lay.lwFactor,
+    lwScale: lay.lwFactor, transparency: setup.transparency,
     layout: inLay ? { viewports: ctx.layout.viewports, modelDoc: ctx.modelDoc || doc } : null, paperLast: inLay && setup.paperspaceLast,
     title: showTitle ? { project: setup.title.project, drawing: setup.title.drawing, author: setup.title.author, date: ctx.title?.date || '' } : null,
   };

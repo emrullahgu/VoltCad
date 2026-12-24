@@ -14,6 +14,7 @@ import { unitToMeter } from './calc.js';
 import { piecesOf } from './modify.js';
 import { lumenCalc, LUX_PRESETS } from './lighting.js';
 import { plotPdf, plotPdfMulti, PAPERS } from './pdf.js';
+import { layoutPage } from './plot/layoutpage.js';
 import { projectBoq, boqEntities } from './boq.js';
 import { electricalReport } from './elreport.js';
 import { frameEntities, TB_NAME, scaleText, autoScaleAttrib } from './titleblock.js';
@@ -1005,25 +1006,12 @@ function renderLayoutTabs() {
 onDoc((k, info) => { if (k === 'load' && !info?.switch) { renderer.layout = null; app.inLayout = false; app.layoutIndex = -1; renderLayoutTabs(); } });
 
 // ---------- PUBLISH: tüm paftalar tek PDF ----------
-function paperFor(w, h) {
-  const land = w >= h;
-  const [W, H] = land ? [Math.max(w, h), Math.min(w, h)] : [Math.min(w, h), Math.max(w, h)];
-  for (const k of ['A4', 'A3', 'A2', 'A1', 'A0']) { const [a, b] = PAPERS[k]; if (a >= Math.max(W, H) - 0.5 && b >= Math.min(W, H) - 0.5) return { paper: k, landscape: land }; }
-  return { paper: 'A0', landscape: land };
-}
 async function publishLayouts() {
   const ls = doc.layouts || [];
   if (!ls.length) { toast(t('Çizimde pafta (layout) yok — model için Ctrl+P kullanın'), true); return; }
   busy(true, t('{length} pafta PDF\'e aktarılıyor…', { length: ls.length }));
   try {
-    const pages = ls.map((L) => {
-      const pd = doc.paperDoc(L);
-      const lim = layoutLimits(L, pd);
-      const pf = paperFor(lim[2] - lim[0], lim[3] - lim[1]);
-      const unitMm = unitToMeter(doc.units) * 1000;
-      const fits = (lim[2] - lim[0]) * unitMm <= PAPERS[pf.paper][0] + 0.5;
-      return { doc: pd, opts: { ...pf, window: lim, scaleN: fits ? 1 : null, margin: 0, noFrame: true, mono: plotState.mono, lineMm: plotState.lineMm, useLw: plotState.useLw, layout: { viewports: L.viewports, modelDoc: doc }, title: null } };
-    });
+    const pages = ls.map((L) => layoutPage(doc, L, { base: { mono: plotState.mono, lineMm: plotState.lineMm, useLw: plotState.useLw } })); // PAGESETUP varsa o
     const bytes = await plotPdfMulti(pages, baseName());
     await saveBlob(`${baseName()}_paftalar.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
     toast(t('{length} sayfalık PDF hazır', { length: ls.length }));

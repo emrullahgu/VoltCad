@@ -159,7 +159,7 @@ export async function runPlot(setup, ctx, H = getHost(), { copies = 1, toFile = 
   try {
     say(t('Yazdırılıyor…'));
     if (s.device === 'pdf' || (toFile && s.device !== 'svg')) {
-      const { bytes, scaleText } = await plotPdf(P.doc, P.opts);
+      const { bytes, scaleText } = await plotPdf(P.doc, { ...P.opts, ocg: s.pdfLayers });
       if (!(await savePlotFile(H, outputName(base, s, 'pdf'), new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }], file))) return cancelled();
       say(t('PDF hazır: {paper} {scaleText}', { paper: paperById(s.paper, s.custom)?.label || s.paper, scaleText }));
       return true;
@@ -269,6 +269,8 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
     const plotLw = chk(s.plotLw, t('Nesne çizgi kalınlıklarıyla yazdır'));
     const lineMm = numIn(s.lineMm, 60, '0.01');
     const psLast = chk(s.paperspaceLast, t('Kâğıt alanını en son çiz'));
+    const transp = chk(s.transparency, t('Saydamlığı çizdir'));
+    const pdfLay = chk(s.pdfLayers, t('PDF katmanları'));
     const hidePs = chk(s.hidePaperspace, t('Kâğıt alanı nesnelerini gizle'));
     const frame = chk(s.frame, t('Çerçeve'));
     const tblock = chk(s.titleBlock, t('Antet'));
@@ -285,7 +287,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
         area: area.value, center: center.i.checked, offset: [+ox.value || 0, +oy.value || 0],
         scale: fitC.i.checked ? 'fit' : (picker.read()?.N ?? s.scale), lwScale: lwScale.i.checked, fitPad: (+fitPad.value || 0) / 100,
         styleTable: style.value, plotStyles: plotStyles.i.checked, shade: shade.value, quality: quality.value, dpi: +dpi.value || 300,
-        plotLw: plotLw.i.checked, lineMm: +lineMm.value || 0.18, paperspaceLast: psLast.i.checked, hidePaperspace: hidePs.i.checked,
+        plotLw: plotLw.i.checked, lineMm: +lineMm.value || 0.18, transparency: transp.i.checked, pdfLayers: pdfLay.i.checked, paperspaceLast: psLast.i.checked, hidePaperspace: hidePs.i.checked,
         frame: frame.i.checked, titleBlock: tblock.i.checked, landscape: orient.value === '1', upsideDown: upside.i.checked,
         title: { project: proj.value, drawing: drw.value, author: auth.value },
       });
@@ -298,7 +300,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
       lwScale.i.checked = s.lwScale; fitPad.value = String(Math.round(s.fitPad * 1000) / 10);
       if (![...style.options].some((o) => o.value === s.styleTable)) style.append(h('option', { value: s.styleTable }, s.styleTable));
       style.value = s.styleTable; plotStyles.i.checked = s.plotStyles; shade.value = s.shade; quality.value = s.quality; dpi.value = String(s.dpi);
-      plotLw.i.checked = s.plotLw; lineMm.value = String(s.lineMm); psLast.i.checked = s.paperspaceLast; hidePs.i.checked = s.hidePaperspace;
+      plotLw.i.checked = s.plotLw; lineMm.value = String(s.lineMm); transp.i.checked = s.transparency; pdfLay.i.checked = s.pdfLayers; psLast.i.checked = s.paperspaceLast; hidePs.i.checked = s.hidePaperspace;
       frame.i.checked = s.frame; tblock.i.checked = s.titleBlock; orient.value = s.landscape ? '1' : '0'; upside.i.checked = s.upsideDown;
       proj.value = s.title.project; drw.value = s.title.drawing; auth.value = s.title.author;
       if (![...dev.options].some((o) => o.value === s.device)) dev.append(h('option', { value: s.device }, s.device));
@@ -325,7 +327,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
       if (lay.lwFactor !== 1) lines.push(t('Çizgi kalınlığı çarpanı: {k}', { k: fmtFactor(lay.lwFactor) }));
       info.textContent = lines.join(' · ');
     };
-    for (const el of [paper, cw, chh, area, center.i, ox, oy, fitC.i, lwScale.i, fitPad, style, plotStyles.i, shade, quality, dpi, plotLw.i, lineMm, psLast.i, hidePs.i, frame.i, tblock.i, orient, upside.i])
+    for (const el of [paper, cw, chh, area, center.i, ox, oy, fitC.i, lwScale.i, fitPad, style, plotStyles.i, shade, quality, dpi, plotLw.i, lineMm, transp.i, pdfLay.i, psLast.i, hidePs.i, frame.i, tblock.i, orient, upside.i])
       el.addEventListener('change', upd);
     area.addEventListener('change', () => { if (area.value === 'window' && !s.window) winBtn.click(); });
     const nameIn = h('input', { maxlength: '255', style: 'width:150px;display:none', placeholder: t('Ayar adı') });
@@ -363,7 +365,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
           sec(t('Yazdırma ölçeği')), row(fitC.el, picker.el), row(lwScale.el, lab(t('Sığdırma payı (%)'), fitPad)),
           sec(t('Çizim stili tablosu (kalem atamaları)')), row(style, plotStyles.el),
           sec(t('Gölgeli görünüm seçenekleri')), row(lab(t('Gölgeli yazdırma'), shade), lab(t('Kalite'), quality), lab('DPI', dpi)),
-          sec(t('Yazdırma seçenekleri')), row(plotLw.el, lab(t('Varsayılan çizgi kalınlığı (mm)'), lineMm)), row(psLast.el, hidePs.el),
+          sec(t('Yazdırma seçenekleri')), row(plotLw.el, lab(t('Varsayılan çizgi kalınlığı (mm)'), lineMm)), row(transp.el, pdfLay.el), row(psLast.el, hidePs.el),
           row(frame.el, tblock.el), row(proj, drw, auth)),
         h('div', { style: 'width:210px' }, sec(t('Kısmi önizleme')), pv, info)),
       h('div', { class: 'actions' },

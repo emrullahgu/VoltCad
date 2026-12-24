@@ -14,6 +14,8 @@
 //   decodePng / jpegSize / imageFromDataUrl   IMAGE çıktısı için saf görüntü çözücüler (PNG 8 bit, JPEG olduğu gibi)
 import { PAPERS, needsUnicodeFont } from '../pdf.js';
 import { unitToMeter } from '../calc.js';
+import { pdfOptions } from './plotcalc.js';
+import { layoutPage, storedPageSetup, overrideSetup } from './layoutpage.js';
 import { samePath, isAbsPath, joinPath, dirName } from '../xref.js';
 import { unzlibSync } from 'three/examples/jsm/libs/fflate.module.js';
 
@@ -23,6 +25,7 @@ export const DEFAULT_OPTIONS = Object.freeze({
   output: 'single', // 'single' tek çok sayfalı PDF | 'separate' sayfa başına PDF (ZIP içinde)
   ocg: true, // PDF katmanları (katman başına OCG)
   transparency: true, // katman / nesne saydamlığı
+  pageSetups: true, // paftanın kayıtlı sayfa ayarı (PAGESETUP) kullanılır (AutoCAD); kapalıysa listedeki kâğıt / renk ayarları
   images: true, // IMAGE (ve OLE önizlemesi) raster çıktı
   fontMode: 'auto', // 'auto' gerektiğinde Unicode font göm | 'always' bütün yazılar gömülü fontla | 'off'
   skipNoPlot: true, // çizdirilmeyen katmanlar (plot = false) ve DEFPOINTS basılmaz
@@ -46,7 +49,7 @@ export function normalizeSetup(s = {}) {
 export function normalizeOptions(x = {}) {
   const o = { ...DEFAULT_OPTIONS };
   if (x.output === 'single' || x.output === 'separate') o.output = x.output;
-  for (const k of ['ocg', 'transparency', 'images', 'skipNoPlot', 'bookmarks', 'includeModel']) if (typeof x[k] === 'boolean') o[k] = x[k];
+  for (const k of ['ocg', 'pageSetups', 'transparency', 'images', 'skipNoPlot', 'bookmarks', 'includeModel']) if (typeof x[k] === 'boolean') o[k] = x[k];
   if (['auto', 'always', 'off'].includes(x.fontMode)) o.fontMode = x.fontMode;
   return o;
 }
@@ -116,25 +119,22 @@ export function pageSpec(sheet, doc, o = {}) {
     resolveImage: o.resolveImage || null,
     skipLayer: opt.skipNoPlot ? isNoPlot(doc) : null,
   };
-  const orient = (land) => (s.orient === 'landscape' ? true : s.orient === 'portrait' ? false : land);
-  if (sheet.layout == null) { // Model: kapsam, çerçeveli
+  const over = { paper: s.paper, orient: s.orient, scale: s.scale };
+  if (sheet.layout == null) { // Model: kayıtlı sayfa ayarı; yoksa kapsam, çerçeveli
+    const ps = opt.pageSetups ? storedPageSetup(doc, null) : null;
+    if (ps) {
+      const P = pdfOptions(doc, overrideSetup(ps, over), { unitMm: unitMmOf(doc), title: o.title });
+      return { doc: P.doc, opts: { ...common, ...P.opts, transparency: opt.transparency }, ...(P.styleMissing ? { styleMissing: ps.styleTable } : {}) };
+    }
     const win = doc.extents?.(true) || [0, 0, 1, 1];
     const w = win[2] - win[0], hh = win[3] - win[1];
     const paper = s.paper === 'auto' ? 'A3' : s.paper;
-    return { doc, opts: { ...common, paper, landscape: orient(w >= hh), window: win, scaleN: typeof s.scale === 'number' ? s.scale : null, margin: 10, title: o.title || null } };
+    return { doc, opts: { ...common, paper, landscape: s.orient === 'auto' ? w >= hh : s.orient === 'landscape', unitMm: unitMmOf(doc), window: win, scaleN: typeof s.scale === 'number' ? s.scale : null, margin: 10, title: o.title || null } };
   }
   const L = (doc.layouts || []).find((x) => String(x.name) === String(sheet.layout));
   if (!L) return null;
-  const pd = doc.paperDoc(L);
-  const lim = layoutWindow(L, pd);
-  const um = unitMmOf(doc);
-  const wMm = (lim[2] - lim[0]) * um, hMm = (lim[3] - lim[1]) * um;
-  const auto = paperFor(wMm, hMm);
-  const paper = s.paper === 'auto' ? auto.paper : s.paper;
-  const landscape = orient(auto.landscape);
-  let [PW, PH] = PAPERS[paper]; if (!landscape) [PW, PH] = [PH, PW];
-  const scaleN = typeof s.scale === 'number' ? s.scale : s.scale === 'fit' ? null : (wMm <= PW + 0.5 && hMm <= PH + 0.5 ? 1 : null);
-  return { doc: pd, opts: { ...common, paper, landscape, window: lim, scaleN, margin: 0, noFrame: true, layout: { viewports: L.viewports, modelDoc: doc }, title: null } };
+  const P = layoutPage(doc, L, { over, usePageSetup: opt.pageSetups, base: { mono: s.mono, lineMm: s.lineMm, useLw: s.useLw } });
+  return { doc: P.doc, opts: { ...common, ...P.opts, transparency: opt.transparency }, ...(P.styleMissing ? { styleMissing: P.setup.styleTable } : {}) };
 }
 
 // ---------------------------------------------------------------- kayıtlı liste ↔ çizim
@@ -245,13 +245,14 @@ const safeFile = (s) => String(s || 'sayfa').replace(/[\\/:*?"<>|\u0000-\u001f]/
  */
 export function publishJob(entries, o = {}) {
   const opt = normalizeOptions(o.options);
-  const pages = [], outline = [], files = [], skipped = [];
+  const pages = [], outline = [], files = [], skipped = [], styles = new Set();
   const groups = new Map();
   const used = new Set();
   for (const en of entries) {
     if (!en?.sheet?.include) continue;
     const spec = en.doc ? pageSpec(en.sheet, en.doc, { ...o, group: en.group }) : null;
     if (!spec) { skipped.push(en.sheet.label); continue; }
+    if (spec.styleMissing) styles.add(spec.styleMissing);
     const idx = pages.length;
     pages.push(spec);
     let f = safeFile(en.sheet.label), k = 2;
@@ -263,7 +264,7 @@ export function publishJob(entries, o = {}) {
     groups.get(g).children.push({ title: en.sheet.layout == null ? 'Model' : en.sheet.layout, page: idx });
   }
   const meta = { creator: 'VoltCAD PUBLISH', created: o.now instanceof Date ? o.now : new Date(), ...(o.meta || {}) };
-  return { pages, outline: opt.bookmarks ? outline : [], meta, files, skipped };
+  return { pages, outline: opt.bookmarks ? outline : [], meta, files, skipped, stylesMissing: [...styles] };
 }
 
 // ---------------------------------------------------------------- DSD (AutoCAD yayın listesi)
