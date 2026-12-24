@@ -16,6 +16,7 @@ import { takePrebuilt, takePrebuiltExtents, releasePrebuilt } from './perfworker
 import { isNativeML, transformMLeader } from './mleader.js'; // d3b/annot
 import { annoHidden } from './annoscale.js'; // anno/annoscale
 import { t } from './i18n.js';
+import { OCS_TYPES, isTilted, normalOf, ocsTransform, turnNormal } from './ocs.js';
 
 let nextId = 1;
 /** Yeni oturum kimliği (öğe id). Belgeye dışarıdan nesne ekleyen modüller için (ör. src/collab/binding.js uzak ekleme). */
@@ -511,7 +512,7 @@ function tv(v, m) { if (v && typeof v.x === 'number') { const x = m[0] * v.x + m
  */
 export function normalizeOcs(e) {
   const z = e.extrusionDirection;
-  if (!z || !(z.z < -0.5)) return;
+  if (!z || !(z.z < -0.5) || isTilted(z)) return;
   if (e.type === 'CIRCLE') { e.center.x = -e.center.x; if (e.center.z) e.center.z = -e.center.z; }
   else if (e.type === 'ARC') { e.center.x = -e.center.x; if (e.center.z) e.center.z = -e.center.z; const s = e.startAngle; e.startAngle = Math.PI - e.endAngle; e.endAngle = Math.PI - s; }
   else if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') { for (const v of e.vertices || []) { v.x = -v.x; v.bulge = -(v.bulge || 0); if (v._tan != null) v._tan = Math.PI - v._tan; } if (e.elevation) e.elevation = -e.elevation; }
@@ -538,6 +539,22 @@ function readableAngle(refl, rot) {
   return d(a) <= d(b) ? a : b;
 }
 
+/** OCS'deki varlık (normali −Z ya da eğik): kendi düzleminde dönüşür, normali ve yüksekliği güncellenir. Öznitelikler kendi normalleriyle. */
+function transformOcs(e, m, n0) {
+  const T = ocsTransform(n0, m), o = e.text && typeof e.text === 'object' ? e.text : e, atts = e.type === 'INSERT' ? e.attribs : null;
+  o.extrusionDirection = { x: 0, y: 0, z: 1 };
+  if (atts) e.attribs = [];
+  transformEntity(e, T.mm);
+  o.extrusionDirection = T.n;
+  if (atts) { e.attribs = atts; for (const a of atts) transformEntity(a, m); }
+  if (!isTilted(n0)) return;
+  const zp = (p) => { if (p && typeof p.x === 'number') p.z = T.z(p.z || 0); };
+  if (e.type === 'CIRCLE' || e.type === 'ARC') zp(e.center);
+  else if (e.type === 'INSERT') zp(e.insertionPoint);
+  else if (e.type === 'SOLID' || e.type === 'TRACE') for (const k of ['corner1', 'corner2', 'corner3', 'corner4']) zp(e[k]);
+  else if (o.startPoint) { const h = T.z(o.startPoint.z ?? o.elevation ?? 0); o.startPoint.z = h; if (o.endPoint) o.endPoint.z = h; if (o.elevation != null) o.elevation = h; } else e.elevation = T.z(e.elevation || 0);
+}
+
 /**
  * m: afin matris (eşit ölçek + dönme + öteleme + isteğe bağlı ayna).
  * Eşit olmayan ölçek desteklenmez (yay/daire geometrisini bozar).
@@ -551,8 +568,10 @@ export function transformEntity(e, m) {
   const phi = (a) => Math.atan2(m[1] * Math.cos(a) + m[3] * Math.sin(a), m[0] * Math.cos(a) + m[2] * Math.sin(a));
   const rot = (r) => (mir ? ang - r : r + ang);
   normalizeOcs(e);
-  const flip = e.extrusionDirection && e.extrusionDirection.z < -0.5 && e.type !== 'MLINE' && e.type !== 'LEADER'; // (bu ikisinin köşeleri WCS'dedir) INSERT/TEXT/HATCH vb. (nadir)
-  const mm = flip ? mul([-1, 0, 0, 1, 0, 0], mul(m, [-1, 0, 0, 1, 0, 0])) : m;
+  const nz = normalOf(e);
+  if (OCS_TYPES.has(e.type) && nz && !e._xf && (nz.z < -0.5 || isTilted(nz))) { transformOcs(e, m, nz); return; }
+  if (nz && isTilted(nz)) e.extrusionDirection = turnNormal(nz, m); // WCS varlığı: yalnız normali döner
+  const mm = m;
 
   if (isNativeML(e)) { transformMLeader(e, m); return; } // d3b/annot: yerel MLEADER noktaları dönüşür (_xf yerine)
   if (['ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'MULTILEADER', 'MLEADER', 'ACAD_TABLE', 'TOLERANCE', '3DSOLID', 'REGION', 'BODY', 'VSOLID', 'OLE2FRAME', 'OLEFRAME'].includes(e.type) // VSOLID: d3a/kernel3d (ağ _xf ile, kernel3d/mesh.js xfMesh)
@@ -618,7 +637,7 @@ export function transformEntity(e, m) {
       break;
     case 'MLINE': transformMLine(e, m); break; // Ü2.10b
     case 'XLINE': case 'RAY': {
-      const d = e.unitDirection || e.direction; if (d) { const L = Math.hypot(d.x, d.y) || 1; d.x /= L; d.y /= L; }
+      const d = e.unitDirection || e.direction; if (d) { const dz = (d.z || 0) * sc, L = Math.hypot(d.x, d.y, dz) || 1; d.x /= L; d.y /= L; if (d.z) d.z = dz / L; }
       break;
     }
     case 'HATCH':
@@ -645,6 +664,7 @@ export function transformEntity(e, m) {
       }
       for (const dl of e.definitionLines || []) { tp(dl.base, mm); tv(dl.offset, mm); dl.angle = phi(dl.angle); }
       if (e.patternScale) e.patternScale *= sc;
+      for (const p of e.seedPoints || []) tp(p, mm);
       break;
     default: break;
   }

@@ -1,0 +1,139 @@
+// Dosya uyumu: LibreDWG dönüştürücüsünün vermediği (ya da yanlış verdiği) varlık özellikleri. Saf modül, işçide çalışır.
+//   scanExtra(tür, kayıt)  DXF kaydından ek alanlar (src/dxfpass.js scanDxfPass toplar)
+//   dwgExtra(lib, ptr)     aynı ek alanlar LibreDWG belleğinden (DWG; dwg_free'den ÖNCE)
+//   applyExtra(db, map)    ek alanları varlıklara işler ve dönüştürücünün bilinen yanlışlarını düzeltir
+// Ek alanlar: th kalınlık (39) · el kot (SOLID, 2B POLYLINE, HATCH) · dv ATTDEF öntanımlı değeri (1) · sf SPLINE bayrakları (70)
+//   mh MTEXT tanımlı yükseklik (46) · bg dolgu rengi (63 / 420) · bh tarama yollarının sınır nesnesi tutamaçları (330) · v köşe kayıtları [{h, xd?, xdict?}] · se SEQEND kaydı
+import { normHandle } from '../dxfident.js';
+
+const THICK = new Set(['LINE', 'CIRCLE', 'ARC', 'POINT', 'SOLID', 'TRACE']);
+const num = (v) => { const x = parseFloat(v); return Number.isFinite(x) ? x : 0; };
+const first = (r, code) => { for (let i = 1; i < r.length; i++) { if (r[i][0] >= 1000) return undefined; if (r[i][0] === code) return r[i][1]; } return undefined; };
+
+/** Tarama kaydındaki yol başına sınır nesneleri; dönüştürücü boş yolları attığından aynı kural uygulanır */
+function hatchHandles(r) {
+  const out = [];
+  let cur = null, n = 0, any = false, i = r.findIndex((p) => p[0] === 91);
+  if (i < 0) return null;
+  for (i++; i < r.length; i++) {
+    const [c, v] = r[i];
+    if (c === 75 || c >= 1000) break;
+    if (c === 92) { if (cur && n > 0) out.push(cur); cur = []; n = 0; } else if (!cur) continue;
+    else if (c === 93) n = parseInt(v, 10) || 0;
+    else if (c === 330) { const h = normHandle(v); if (h) { cur.push(h); any = true; } }
+  }
+  if (cur && n > 0) out.push(cur);
+  return any ? out : null;
+}
+
+/** DXF kaydı → ek alanlar ya da null (varsayılan değerler saklanmaz) */
+export function scanExtra(t, r) {
+  const x = {};
+  let any = false;
+  const put = (k, v) => { x[k] = v; any = true; };
+  if (THICK.has(t)) { const th = num(first(r, 39)); if (th) put('th', th); }
+  if (t === 'SOLID' || t === 'TRACE') { const z = num(first(r, 30)); if (z) put('el', z); }
+  else if (t === 'HATCH') { const z = num(first(r, 30)); if (z) put('el', z); const bh = hatchHandles(r); if (bh) put('bh', bh); }
+  else if (t === 'POLYLINE') { const f = parseInt(first(r, 70), 10) || 0, z = num(first(r, 30)); if (!(f & 88) && z) put('el', z); }
+  else if (t === 'ATTDEF') { const v = first(r, 1); if (v) put('dv', String(v)); }
+  else if (t === 'SPLINE') put('sf', parseInt(first(r, 70), 10) || 0);
+  else if (t === 'MTEXT') { const h = num(first(r, 46)), c = first(r, 420) ?? first(r, 63); if (h) put('mh', h); if (first(r, 90) != null && c != null && +c > 0) put('bg', parseInt(c, 10)); }
+  return any ? x : null;
+}
+
+const hexOf = (v) => { try { return normHandle(typeof v === 'object' && v ? v.value : v); } catch { return null; } };
+
+/**
+ * DWG: ek alanlar {tutamaç → x}. Kalınlık (BT türü) sarmalayıcıda okunamaz: C yapısından, komşu alanlarla doğrulanarak alınır.
+ * opts.xd: LibreDWG XDATA dizisi → DXF çiftleri (src/dxfpass.js xdataTagsFromLibredwg)
+ */
+export function dwgExtra(lib, ptr, opts = {}) {
+  const out = {}, W = lib.wasmInstance;
+  const val = (tio, f) => { try { const r = lib.dwg_dynapi_entity_value(tio, f); return r?.success ? r.data : undefined; } catch { return undefined; } };
+  const near = (a, b) => Math.abs(a - b) <= 1e-9 * (1 + Math.abs(a));
+  // [yapıdaki ilk alan, onun boyu, kalınlığın sırası]: LINE {start 3, end 3, th}, CIRCLE/ARC {center 3, radius, th}, POINT {x, y, z, th}
+  const LAY = { LINE: ['end', 3, 3, 6], CIRCLE: ['radius', 3, 1, 4], ARC: ['radius', 3, 1, 4], POINT: ['z', 2, 1, 3] };
+  const thick = (nm, tio) => {
+    const L = LAY[nm];
+    const a = lib.dwg_ptr_to_double_array(tio + 8, 9) || [];
+    if (!L) { // SOLID / TRACE: {th, elevation, corner1 2B…}
+      const c = val(tio, 'corner1');
+      return c && near(c.x, a[2]) && near(c.y, a[3]) ? a[0] : 0;
+    }
+    const v = val(tio, L[0]), w = L[2] === 3 ? [v?.x, v?.y, v?.z] : [v];
+    return w.every((q, i) => typeof q === 'number' && near(q, a[L[1] + i])) ? a[L[3]] : 0;
+  };
+  const N = lib.dwg_get_num_objects(ptr);
+  for (let i = 0; i < N; i++) {
+    const o = lib.dwg_get_object(ptr, i);
+    let nm;
+    try { nm = lib.dwg_object_get_dxfname(o); } catch { continue; }
+    if (!nm || !/^(LINE|CIRCLE|ARC|POINT|SOLID|TRACE|HATCH|ATTDEF|SPLINE|POLYLINE\w*)$/.test(nm)) continue;
+    const tio = lib.dwg_object_to_entity_tio(o);
+    if (!tio) continue;
+    const x = {};
+    let any = false;
+    const put = (k, v) => { x[k] = v; any = true; };
+    try {
+      if (THICK.has(nm)) { const th = thick(nm, tio); if (Number.isFinite(th) && th) put('th', th); }
+      if (nm === 'SOLID' || nm === 'TRACE' || nm === 'HATCH') { const z = val(tio, 'elevation'); if (z) put('el', z); }
+      if (nm === 'ATTDEF') { const s = val(tio, 'default_value'); if (typeof s === 'string' && s) put('dv', s); }
+      if (nm === 'SPLINE') put('sf', (val(tio, 'closed_b') ? 1 : 0) | (val(tio, 'periodic') ? 2 : 0) | (val(tio, 'rational') ? 4 : 0));
+      if (nm.startsWith('POLYLINE')) {
+        const v = [];
+        let c = W.get_first_owned_subentity(o), k = 0;
+        for (; c && k <= N; k++, c = W.get_next_owned_subentity(o, c)) {
+          if (!/^VERTEX/.test(lib.dwg_object_get_dxfname(c) || '')) continue;
+          const q = { h: hexOf(lib.dwg_object_get_handle_object(c)) };
+          const vt = opts.xd && lib.dwg_object_to_entity_tio(c), xd = vt ? opts.xd(lib.dwg_object_entity_get_xdata(vt)) : null;
+          if (xd?.length) q.xd = xd;
+          v.push(q);
+        }
+        if (v.length) put('v', v);
+      }
+    } catch { /* okunamayan alan: varlık dönüştürücünün verdiğiyle kalır */ }
+    const h = any && hexOf(lib.dwg_object_get_handle_object(o));
+    if (h) out[h] = x;
+  }
+  return out;
+}
+
+const isObj = (v) => v && typeof v === 'object';
+
+/** Ek alanlar + dönüştürücü düzeltmeleri (yerinde). Aynı varlık nesnesi iki listede olabilir: bir kez işlenir. */
+export function applyExtra(db, map) {
+  const done = new WeakSet();
+  const one = (e) => {
+    if (!isObj(e) || done.has(e)) return;
+    done.add(e);
+    if (Array.isArray(e.attribs)) e.attribs.forEach(one);
+    // dönüştürücü color'ı yalnız gerçek renkte (420) verir; yanındaki 62 (en yakın ACI, 0 ya da hiç yok = 256) geçersizdir
+    if (e.color != null && e.color >= 0) e.colorIndex = 257;
+    if (e.type === 'HATCH') for (const bp of e.boundaryPaths || []) for (const ed of bp.edges || []) {
+      if (typeof ed.isCCW === 'number') ed.isCCW = ed.isCCW !== 0; // 0/1 sayı gelir: saat yönü kenarlar ters çiziliyordu
+      if (ed.type === 3 && ed.end) ed.lengthOfMinorAxis = (ed.lengthOfMinorAxis || 0) * Math.hypot(ed.end.x, ed.end.y); // gelen değer orandır
+    }
+    const x = map?.[normHandle(e.handle)] || {};
+    if (x.th && THICK.has(e.type)) e.thickness = x.th;
+    if (x.el) {
+      if (e.type === 'SOLID' || e.type === 'TRACE') { for (const k of ['corner1', 'corner2', 'corner3', 'corner4']) if (e[k]) e[k].z = x.el; } else if (!e.elevation) e.elevation = x.el;
+    }
+    if (e.type === 'POLYLINE2D' && !e.elevation && e.vertices?.[0]?.z) e.elevation = e.vertices[0].z;
+    const tx = isObj(e.text) ? e.text : e; // yazıların kotu nokta z'sine (3B taşıma, düzleştirme ve çizim aynı alanı kullanır)
+    if ((e.type === 'TEXT' || e.type === 'ATTDEF' || e.type === 'ATTRIB') && tx.elevation) for (const p of [tx.startPoint, tx.endPoint]) if (p && p.z == null) p.z = tx.elevation;
+    if (e.type === 'ATTDEF' && x.dv != null && isObj(e.text) && e.text.text == null) e.text.text = x.dv;
+    if (e.type === 'SPLINE' && x.sf != null) e.flag = x.sf; // dönüştürücünün "splineflags" alanı DXF 70 değildir (R2013: 1 = uydurma yöntemi)
+    if (e.type === 'MTEXT' && x.bg && e.backgroundFillColor == null) e.backgroundFillColor = x.bg; // ACI 1–255 ya da RGB
+    if (e.type === 'MTEXT' && x.mh && !e.rectHeight) e.rectHeight = x.mh;
+    if (e.type === 'HATCH' && x.bh?.length === e.boundaryPaths?.length) e._bh = x.bh;
+    const pas = (q) => ({ ...(q.xd ? { xd: q.xd } : {}), ...(q.objs ? { xdict: q.xdict, objs: q.objs } : {}) });
+    if (x.v && Array.isArray(e.vertices) && x.v.length === e.vertices.length) x.v.forEach((q, i) => {
+      const v = e.vertices[i];
+      if (q.h) v.handle = q.h;
+      if (q.xd || q.objs) v._pass = pas(q);
+    });
+    if (x.se && (e.vertices || e.attribs?.length)) e._seq = { handle: x.se.h, ...(x.se.xd || x.se.objs ? { _pass: pas(x.se) } : {}) };
+  };
+  (db.entities || []).forEach(one);
+  for (const b of db.tables?.BLOCK_RECORD?.entries || []) (b.entities || []).forEach(one);
+}

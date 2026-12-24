@@ -48,13 +48,12 @@ const assoc = (t) => recs(t).filter((r) => r.type === 'DIMASSOC').map((r) => r.h
 test('İnceleme: DIMASSOC — geometrisi silinen ya da tek başına taşınan ölçünün ilişkisi kaldırılır, boşta başvuru kalmaz', () => {
   const src = assoc(S0); assert.ok(src.length >= 7);
   for (const o of MODES) {
-    // tam yazım 3B çoklu çizginin köşelerini yeniden numaralar: köşeye bağlı 42F yarım yazılmaz
-    let d = open(S0), t = writeDxf2004(d, o); audit(t); assert.deepEqual(assoc(t), src.filter((h) => o.patch !== false || h !== '42F'));
+    // 42F bir 3B çoklu çizgi köşesine bağlıdır: köşe tutamacı iki yolda da korunur
+    let d = open(S0), t = writeDxf2004(d, o); audit(t); assert.deepEqual(assoc(t), src);
     del(d, isH('398', '419', '41A')); t = writeDxf2004(d, o); audit(t); assert.deepEqual(assoc(t), []);
     assert.equal(recs(t).filter((r) => r.sec === 'ENTITIES' && isDim(r)).length, items(d, isDim).length, 'ölçüler kalır');
     d = open(S0); move(d, isDim); t = writeDxf2004(d, o); audit(t); assert.deepEqual(assoc(t), []);
-    // tam yazımda 3B çoklu çizginin köşesine bağlı ilişki (42F) gider; yamada köşeler tutamacını korur, ilişki kalır
-    d = open(S0); move(d, isH('398', '419', '41A')); t = writeDxf2004(d, o); audit(t); assert.deepEqual(assoc(t), src.filter((h) => o.patch !== false || h !== '42F'));
+    d = open(S0); move(d, isH('398', '419', '41A')); t = writeDxf2004(d, o); audit(t); assert.deepEqual(assoc(t), src);
   }
 });
 

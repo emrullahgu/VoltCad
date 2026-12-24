@@ -11,6 +11,8 @@ import { lwValue, LW_TABLE } from './geometry.js';
 import { registry as EXT } from './ext-api.js';
 import { styleTableSetup, ltypeDxfRecord } from './textltype.js';
 import { planHandles } from './dxfident.js';
+import { isTilted } from './ocs.js';
+import { DEFAULT_LTYPES } from './document.js';
 import { defLinesOf, gradientDxfPairs } from './hatchpat.js';
 import { decodeMesh, xfMesh, polyfaceChunks } from './kernel3d/mesh.js'; // d3a/kernel3d: VSOLID → POLYFACE MESH
 import { isOle, olePairsFromDwg } from './ole.js'; // u2-1-ole: DWG OLE2FRAME → DXF
@@ -23,6 +25,7 @@ import { mergePagePairs } from './dxf/x2model.js'; // u2-10a
 import { vpLtypes } from './vplayers.js'; // u2-10a
 import { x2Emitter, dwgTarget, writePassAttrib } from './dxfpass.js'; // u2-10a
 import { patchActive, patchDxf } from './dxf/patchwriter.js'; // u2-3-dxf-yama: kaynak belge + yama
+import { writeNormal, writePolyline, writeSpline, writeMTextFill, writeEdges, hatchLinks, addReactors } from './dxf/entwrite.js'; // dosya uyumu
 
 const R2D = 180 / Math.PI;
 const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
@@ -120,6 +123,7 @@ export function writeDxf2004(doc, opts = {}) {
   for (const L of doc.layers.values()) if (L.lt && !['BYLAYER', 'BYBLOCK', 'CONTINUOUS', ''].includes(L.lt)) usedLt.add(L.lt);
   for (const n of vpLtypes(doc)) usedLt.add(n); // u2-10a: yalnız pencere geçersiz kılmasında kullanılan çizgi tipi
   const ltRecs = [];
+  for (const [n, d] of doc.ltypes || []) if (!/\|/.test(n) && !haveLt.has(n) && d?.pattern && String(d.pattern) !== String(DEFAULT_LTYPES[n] ?? '-')) usedLt.add(n); // kullanılmayan ama kaynaktan gelen çizgi tipleri
   const ltName = (n) => (n === 'BYLAYER' ? 'ByLayer' : n === 'BYBLOCK' ? 'ByBlock' : n === 'CONTINUOUS' ? 'Continuous' : n);
 
   // ---------- Blok kullanımı ----------
@@ -150,6 +154,8 @@ export function writeDxf2004(doc, opts = {}) {
   for (const L of lays) visit(L.ents);
   visit(nativeBlockRefs(doc).map((name) => ({ type: 'INSERT', name }))); // Ü2.10b: DIMSTYLE / DSTYLE'ın başvurduğu ok blokları
   for (const n of x2ExtraBlocks(doc, used)) visit([{ type: 'INSERT', name: n }]); // u2-10a: dinamik blokların kaynak tanımları
+  // dosya uyumu: çizime eklenmemiş blok tanımları da çizimin verisidir (blok kitaplığı); yalnız PURGE siler. Anonim (*) ve dış referansa bağımlı (AD|…) tanımlar hariç
+  for (const [n, b] of doc.blocks) if (!usedSet.has(n) && b && !/^\*|\|/.test(n) && !b._vis) visit([{ type: 'INSERT', name: n }]);
   for (const n of usedLt) {
     if (haveLt.has(n)) continue;
     ltRecs.push(ltypeDxfRecord(n, doc.ltypes.get(n), { H, owner: ltT.h, num, enc, styleHandle: styles.handle, isShape: styles.isShape }));
@@ -230,6 +236,7 @@ export function writeDxf2004(doc, opts = {}) {
     const lw = lwCode(e.lineweight);
     if (lw !== -1) out.i(370, lw);
     if (e.lineTypeScale && e.lineTypeScale !== 1) out.f(48, e.lineTypeScale);
+    if (e.isVisible === false) out.i(60, 1);
     const tr = entityTrCode(e);
     if (tr != null) out.i(440, tr); // saydamlık (R2004+)
     if (sub) out.raw(100, sub);
@@ -237,16 +244,18 @@ export function writeDxf2004(doc, opts = {}) {
     if (e.thickness && sub && (type === 'LINE' || type === 'CIRCLE' || type === 'ARC' || sub === 'AcDbText')) out.f(39, e.thickness);
     return h;
   };
-  const extr = (e) => { const z = e.extrusionDirection; if (z && z.z < -0.5) { out.f(210, 0); out.f(220, 0); out.f(230, -1); } };
+  const extr = (e) => writeNormal(out, e.extrusionDirection);
 
   const textBody = (t) => {
-    out.pt(10, t.startPoint); out.f(40, t.textHeight || 2.5); out.s(1, t.text ?? '');
+    const el = t.startPoint?.z ?? t.elevation ?? 0;
+    out.pt(10, { ...t.startPoint, z: el }); out.f(40, t.textHeight || 2.5); out.s(1, t.text ?? '');
     if (t.rotation) out.f(50, t.rotation * R2D);
     if (t.xScale && t.xScale !== 1) out.f(41, t.xScale);
     if (t.obliqueAngle) out.f(51, t.obliqueAngle * R2D);
     out.s(7, styles.name(t.styleName));
+    if (t.generationFlag & 6) out.i(71, t.generationFlag & 6);
     if (t.halign) out.i(72, t.halign);
-    if (t.halign || t.valign) { const p = t.endPoint && (t.endPoint.x || t.endPoint.y) ? t.endPoint : t.startPoint; out.pt(11, p); }
+    if (t.halign || t.valign) { const p = t.endPoint && (t.endPoint.x || t.endPoint.y) ? t.endPoint : t.startPoint; out.pt(11, { ...p, z: el }); }
   };
 
   /** Adlandırılmış ölçü stili: {name, xd} (xd: ölçünün stilden farkları, ACAD "DSTYLE" XDATA'sı) ya da null — src/ext/dimstyle.js */
@@ -409,9 +418,10 @@ export function writeDxf2004(doc, opts = {}) {
       case 'ARC': common('ARC', e, owner, 'AcDbCircle'); out.pt(10, e.center); out.f(40, e.radius); extr(e); out.raw(100, 'AcDbArc'); out.f(50, e.startAngle * R2D); out.f(51, e.endAngle * R2D); return;
       case 'ELLIPSE': common('ELLIPSE', e, owner, 'AcDbEllipse'); out.pt(10, e.center); out.pt(11, e.majorAxisEndPoint); extr(e); out.f(40, e.axisRatio); out.f(41, e.startAngle); out.f(42, e.endAngle); return;
       case 'LWPOLYLINE': case 'POLYLINE2D': {
+        if (e.type === 'POLYLINE2D') return writePolyline(e, owner, { out, common }, (q, a0) => writePassAttrib(q, a0, extW));
         const v = (e.vertices || []).filter((q) => !(q.flag & 16));
         common('LWPOLYLINE', e, owner, 'AcDbPolyline');
-        out.i(90, v.length); out.i(70, (e.flag & 1) ? 1 : 0);
+        out.i(90, v.length); out.i(70, e.flag & 129);
         const W = polyWidths(e, v);
         if (W.constant) out.f(43, W.constant);
         if (e.elevation) out.f(38, e.elevation);
@@ -420,31 +430,12 @@ export function writeDxf2004(doc, opts = {}) {
         extr(e);
         return;
       }
-      case 'POLYLINE3D': {
-        const ph = common('POLYLINE', e, owner, 'AcDb3dPolyline');
-        out.i(66, 1); out.f(10, 0); out.f(20, 0); out.f(30, 0); out.i(70, 8 | ((e.flag & 1) ? 1 : 0));
-        for (const q of e.vertices || []) { common('VERTEX', e, ph, 'AcDbVertex'); out.raw(100, 'AcDb3dPolylineVertex'); out.pt(10, q); out.i(70, 32); }
-        common('SEQEND', e, ph);
+      case 'POLYLINE3D': return writePolyline(e, owner, { out, common }, (q, a0) => writePassAttrib(q, a0, extW));
+      case 'SPLINE':
+        if ((e.controlPoints || []).length < 2 && (e.fitPoints || []).length < 2) return;
+        common('SPLINE', e, owner, 'AcDbSpline'); writeSpline(e, out, uniformKnots);
         return;
-      }
-      case 'SPLINE': {
-        const cps = e.controlPoints || [], fps = e.fitPoints || [];
-        if (cps.length < 2 && fps.length < 2) return;
-        common('SPLINE', e, owner, 'AcDbSpline');
-        out.f(210, 0); out.f(220, 0); out.f(230, 1);
-        const rational = e.weights?.length === cps.length && e.weights.some((w) => w !== 1);
-        out.i(70, 8 | ((e.flag & 1) ? 1 : 0) | (rational ? 4 : 0));
-        out.i(71, e.degree || 3);
-        const knots = cps.length >= 2 ? (e.knots?.length === cps.length + (e.degree || 3) + 1 ? e.knots : uniformKnots(cps.length, e.degree || 3)) : [];
-        out.i(72, knots.length); out.i(73, cps.length); out.i(74, fps.length);
-        out.f(42, 1e-10); out.f(43, 1e-10); out.f(44, 1e-10);
-        for (const k of knots) out.f(40, k);
-        if (rational) for (const w of e.weights) out.f(41, w);
-        for (const p of cps) out.pt(10, p);
-        for (const p of fps) out.pt(11, p);
-        return;
-      }
-      case 'POINT': common('POINT', e, owner, 'AcDbPoint'); out.pt(10, e.position); if (e.thickness) out.f(39, e.thickness); return;
+      case 'POINT': common('POINT', e, owner, 'AcDbPoint'); out.pt(10, e.position); if (e.thickness) out.f(39, e.thickness); extr(e); if (e.angle) out.f(50, e.angle * R2D); return;
       case 'SOLID': case 'TRACE': {
         common(e.type, e, owner, 'AcDbTrace');
         const c4 = e.corner4 || e.corner3;
@@ -463,19 +454,21 @@ export function writeDxf2004(doc, opts = {}) {
       case 'MTEXT': {
         common('MTEXT', e, owner, 'AcDbMText');
         out.pt(10, e.insertionPoint); out.f(40, e.textHeight || 2.5); out.f(41, e.rectWidth || 0);
-        out.i(71, e.attachmentPoint || 1); out.i(72, 1);
+        out.i(71, e.attachmentPoint || 1); out.i(72, e.drawingDirection || 1);
         const s = enc(e.text || '');
         for (let k = 0; k + 250 < s.length; k += 250) out.raw(3, s.slice(k, k + 250));
         out.raw(1, s.slice(Math.floor(Math.max(0, s.length - 1) / 250) * 250));
         out.s(7, styles.name(e.styleName));
-        if (e.direction && (e.direction.x || e.direction.y)) out.pt(11, e.direction); else if (e.rotation) out.f(50, e.rotation * R2D);
-        if (e.lineSpacing && e.lineSpacing !== 1) { out.i(73, 1); out.f(44, e.lineSpacing); }
+        extr(e);
+        if (e.direction && (e.direction.x || e.direction.y || e.direction.z)) out.pt(11, e.direction); else if (e.rotation) out.f(50, e.rotation * R2D);
+        if ((e.lineSpacing && e.lineSpacing !== 1) || e.lineSpacingStyle === 2) { out.i(73, e.lineSpacingStyle || 1); out.f(44, e.lineSpacing || 1); }
+        if (!dwgTarget(opts)) writeMTextFill(e, out);
         return;
       }
       case 'ATTDEF': {
         const t = typeof e.text === 'object' ? e.text : e;
-        common('ATTDEF', e, owner, 'AcDbText'); textBody({ ...t, text: t.text || '' }); out.raw(100, 'AcDbAttributeDefinition');
-        out.s(3, e.prompt || e.tag || ''); out.s(2, e.tag || 'TAG'); out.i(70, e.flags || 0); if (t.valign) out.i(74, t.valign);
+        common('ATTDEF', e, owner, 'AcDbText'); textBody({ ...t, text: t.text || '' }); extr(t); out.raw(100, 'AcDbAttributeDefinition');
+        out.s(3, e.prompt || e.tag || ''); out.s(2, e.tag || 'TAG'); out.i(70, e.flags || 0); if (e.fieldLength) out.i(73, e.fieldLength); if (t.valign) out.i(74, t.valign);
         return;
       }
       case 'INSERT': {
@@ -495,11 +488,13 @@ export function writeDxf2004(doc, opts = {}) {
           for (const a of atts) {
             const t = typeof a.text === 'object' ? a.text : a;
             const a0 = out.a.length;
-            common('ATTRIB', a, ih, 'AcDbText'); textBody({ ...t, text: t.text || '' });
-            out.raw(100, 'AcDbAttribute'); out.s(2, a.tag || 'TAG'); out.i(70, a.flags || 0); if (t.valign) out.i(74, t.valign);
+            common('ATTRIB', a, ih, 'AcDbText'); textBody({ ...t, text: t.text || '' }); extr(t);
+            out.raw(100, 'AcDbAttribute'); out.s(2, a.tag || 'TAG'); out.i(70, a.flags || 0); if (a.fieldLength) out.i(73, a.fieldLength); if (t.valign) out.i(74, t.valign);
             if (a._pass) writePassAttrib(a, a0, extW);
           }
-          common('SEQEND', e, ih);
+          const a0 = out.a.length;
+          common('SEQEND', Object.assign(Object.create(e), { handle: e._seq?.handle }), ih);
+          if (e._seq?._pass) writePassAttrib(e._seq, a0, extW);
         }
         return;
       }
@@ -530,6 +525,13 @@ export function writeDxf2004(doc, opts = {}) {
     if (!inBlockDef) (extW.tail ||= new WeakSet()).add(out.a[start]);
   }
 
+  // taramanın sınır nesneleri: özgün tutamaç → varlık (ilk ilişkili taramada kurulur); yazılan sınır tutamacı → tarama tutamaçları
+  const hatchRx = new Map();
+  let entIdx = null;
+  const entByHandle = (h) => {
+    if (!entIdx) { entIdx = new Map(); const add = (l) => { for (const x of l || []) if (x?.handle && !entIdx.has(x.handle)) entIdx.set(x.handle, x); }; add(ents); for (const L of lays) add(L.ents); for (const n of used) add(doc.blocks.get(n)?.entities); }
+    return entIdx.get(h);
+  };
   function writeHatch(e, owner) {
     const prims = [];
     tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, pass: fullTessPass() }, prims);
@@ -537,11 +539,13 @@ export function writeDxf2004(doc, opts = {}) {
     const paths = e.boundaryPaths || [];
     if (!paths.length) return;
     common('HATCH', e, owner, 'AcDbHatch');
-    out.f(10, 0); out.f(20, 0); out.f(30, 0);
-    const z = e.extrusionDirection && e.extrusionDirection.z < -0.5 ? -1 : 1;
-    out.f(210, 0); out.f(220, 0); out.f(230, z);
+    const hh = out.a[out.a.findLastIndex((p) => p[0] === 0) + 1][1];
+    out.f(10, 0); out.f(20, 0); out.f(30, e.elevation || 0);
+    if (e.extrusionDirection?.z < -0.5 || isTilted(e.extrusionDirection)) extr(e); else { out.f(210, 0); out.f(220, 0); out.f(230, 1); }
     const solid = e.solidFill === 1 || /^SOLID$/i.test(e.patternName || '');
-    out.s(2, solid ? 'SOLID' : e.patternName || 'ANSI31'); out.i(70, solid ? 1 : 0); out.i(71, 0);
+    out.s(2, solid ? 'SOLID' : e.patternName || 'ANSI31'); out.i(70, solid ? 1 : 0);
+    const links = dwgTarget(opts) ? null : hatchLinks(e, rings, { HP, blocks: doc.blocks, byHandle: entByHandle });
+    out.i(71, links ? 1 : 0);
     out.i(91, paths.length);
     paths.forEach((bp, k) => {
       if (bp.vertices) {
@@ -549,14 +553,15 @@ export function writeDxf2004(doc, opts = {}) {
         const hasB = bp.vertices.some((v) => v.bulge);
         out.i(72, hasB ? 1 : 0); out.i(73, 1); out.i(93, bp.vertices.length);
         for (const v of bp.vertices) { out.f(10, v.x); out.f(20, v.y); if (hasB) out.f(42, v.bulge || 0); }
-      } else {
-        // kenar tipli sınır: tesselasyondan çokgen olarak
+      } else if (!writeEdges(bp, out)) {
+        // birebir yazılamayan kenar tipli sınır (ör. düğümsüz eğri): tesselasyondan çokgen olarak
         const r = rings[k] || [];
         out.i(92, ((bp.boundaryPathTypeFlag || 1) & ~2) | 2);
         out.i(72, 0); out.i(73, 1); out.i(93, r.length / 2);
         for (let i = 0; i < r.length; i += 2) { out.f(10, r[i]); out.f(20, r[i + 1]); }
       }
-      out.i(97, 0);
+      out.i(97, links?.[k].length || 0);
+      for (const h of links?.[k] || []) { out.raw(330, h); if (!marks) { if (!hatchRx.has(h)) hatchRx.set(h, []); if (!hatchRx.get(h).includes(hh)) hatchRx.get(h).push(hh); } }
     });
     out.i(75, e.hatchStyle || 0); out.i(76, !solid && [0, 2].includes(e.patternType) ? e.patternType : 1); // 0 kullanıcı tanımlı, 1 öntanımlı, 2 özel (.PAT)
     if (!solid) {
@@ -569,7 +574,8 @@ export function writeDxf2004(doc, opts = {}) {
         out.i(79, d.length); for (const x of d) out.f(49, x);
       }
     }
-    out.i(98, 0);
+    const seeds = (e.seedPoints || []).filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y));
+    out.i(98, seeds.length); for (const p of seeds) { out.f(10, p.x); out.f(20, p.y); }
     for (const [c, v, t] of gradientDxfPairs(e)) { if (t === 's') out.s(c, v); else if (t === 'f') out.f(c, v); else out.i(c, v); } // gradyan 450–470
   }
 
@@ -793,6 +799,7 @@ export function writeDxf2004(doc, opts = {}) {
   }
   if (extW.tail) { const hd = [], tl = []; let cur = hd; for (const p of out.a) { if (p[0] === 0) cur = extW.tail.has(p) ? tl : hd; cur.push(p); } out.a = hd.concat(tl); }
 
+  out.a = addReactors(out.a, hatchRx); blk.a = addReactors(blk.a, hatchRx);
   // Bölümlere yerleştir
   const bs = find((p, i) => p[0] === 0 && p[1] === 'SECTION' && P[i + 1][1] === 'BLOCKS');
   const be = find((p) => p[0] === 0 && p[1] === 'ENDSEC', bs);

@@ -53,7 +53,7 @@ test('1: gerçek renkli LINE kopyası ve kayıttan sonra geri alınan silinmişi
   for (const ci of [5, 0]) {
     const bytes = craft2018({ color: ci, rgb: 0x123456 });
     const { doc, snap, src } = await loadDoc(bytes);
-    assert.equal(byHandle(doc, '8B').e.color, 0x123456); assert.equal(byHandle(doc, '8B').e.colorIndex, ci);
+    assert.equal(byHandle(doc, '8B').e.color, 0x123456); assert.equal(byHandle(doc, '8B').e.colorIndex, 257); // gerçek renk, yanındaki indeksten önceliklidir
     const id = copy(doc, '8B'); refused(doc, snap, /gerçek renk/);
     // kullanıcı kopyaya ACI rengi verirse (color silinir) eklenebilir
     doc.modifyIds('renk', [id], (e) => { delete e.color; e.colorIndex = 3; }); assert.ok(planInplace(doc, snap).ok);

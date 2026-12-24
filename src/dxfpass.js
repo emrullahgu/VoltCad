@@ -30,6 +30,7 @@ import { isProxyType, proxyClassId, classKey, graphicsBytes, graphicNames, ltype
 import { decodeMetafile } from './proxy/metafile.js';
 import { proxyEntities } from './proxy/display.js';
 import { customInfo } from './proxy/custom.js';
+import { scanExtra } from './dxf/entextra.js';
 
 export const PASS_VERSION = 1;
 export const passOptions = { enabled: true };
@@ -186,7 +187,7 @@ export function scanDxfPass(text) {
     if (s.charCodeAt(s.length - 1) === 13) s = s.slice(0, -1);
     return s;
   };
-  const out = { v: PASS_VERSION, acadver: '', ms: null, ents: {}, objs: {}, classes: {}, apps: {} };
+  const out = { v: PASS_VERSION, acadver: '', ms: null, ents: {}, objs: {}, classes: {}, apps: {}, ext: {} };
   const classIds = [], layNames = [], ltNames = []; // Ü2.7: sınıf sırası (91 = 500 + sıra), grafik dizinlerinin adları
   let cpName = '';
   const allObjs = new Map();
@@ -201,11 +202,24 @@ export function scanDxfPass(text) {
     const s = splitRecord(r), xd = s.xdata.length ? xdataGroups(s.xdata).filter((g) => up(g[0][1]) !== 'VOLTCAD').flat() : [];
     if (s.handle && (xd.length || s.xdict)) { out.ents[s.handle] = { t: 'ATTRIB', ...(xd.length ? { xd } : {}), ...(s.xdict ? { xdict: s.xdict } : {}) }; any = true; }
   };
+  /** 2B / 3B POLYLINE köşesi: tutamacı, yabancı XDATA'sı, uzantı sözlüğü */
+  const vertex = (r, t) => {
+    const h = normH(val(r, 5)), x = parent.x;
+    if (t !== 'SEQEND' && t !== 'VERTEX') return;
+    const q = { h };
+    if (r.some((p) => p[0] === 1001 || p[0] === 102)) {
+      const s = splitRecord(r), xd = xdataGroups(s.xdata).filter((g) => up(g[0][1]) !== 'VOLTCAD').flat();
+      if (xd.length) q.xd = xd;
+      if (s.xdict) q.xdict = s.xdict;
+    }
+    if (t === 'VERTEX') (x.v ||= []).push(q); else if (h) x.se = q;
+  };
   const entity = (r) => {
     const t = up(r[0][1]);
-    if (parent && SUB_TYPES.has(t)) { if (parent.sub) parent.sub.push(r); else if (t === 'ATTRIB') attrib(r); if (t === 'SEQEND') closeParent(); return; }
+    if (parent && SUB_TYPES.has(t)) { if (parent.sub) parent.sub.push(r); else if (t === 'ATTRIB') attrib(r); else if (parent.x) vertex(r, t); if (t === 'SEQEND') closeParent(); return; }
     closeParent();
-    const s = splitRecord(r);
+    const s = splitRecord(r), ex = s.handle ? scanExtra(t, r) : null; // dosya uyumu: dönüştürücünün vermediği alanlar
+    if (ex) out.ext[s.handle] = ex;
     // d3a/kernel3d: POLYFACE (70 & 64) ve çokgen ağı (70 & 16) POLYLINE'ları libredwg-web hiç okumuyor → ham saklanır
     // (VERTEX/SEQEND alt kayıtlarıyla); VoltCAD katıları (VSOLID) src/ext/solid3d.js yükleme kancasında geri kurulur.
     const raw = isRawType(t) || (t === 'POLYLINE' && (parseInt(val(r, 70), 10) & 80) !== 0);
@@ -224,7 +238,7 @@ export function scanDxfPass(text) {
       out.ents[s.handle] = info; any = true;
     }
     const follows = t === 'POLYLINE' || String(val(r, 66) ?? '').trim() === '1';
-    if (follows) parent = { sub: info?.raw ? (info.sub = []) : null };
+    if (follows) parent = { sub: info?.raw ? (info.sub = []) : null, x: (t === 'POLYLINE' || t === 'INSERT') && s.handle && !info?.raw ? (out.ext[s.handle] ||= {}) : null };
   };
   const flush = () => {
     if (!rec) return;
@@ -282,6 +296,7 @@ export function scanDxfPass(text) {
     if (sub) for (const [h, r] of Object.entries(sub)) out.objs[h] = r;
     else delete info.xdict;
   }
+  for (const x of Object.values(out.ext)) for (const q of [...(x.v || []), ...(x.se ? [x.se] : [])]) if (q.xdict) { const sub = objectSubtree(allObjs, q.xdict); if (sub) q.objs = sub; else delete q.xdict; }
   // u2-1-ole: ham varlığın sahip olduğu (360) nesneler — ör. SECTION'ın geometri ayarları; varlıkla birlikte yazılır
   for (const info of Object.values(out.ents)) {
     if (!info.raw) continue;
@@ -701,6 +716,14 @@ export function applyPassthrough(db, doc, opts = {}) {
     for (const it of doc.items.values()) visit(it.e);
     for (const L of doc.layouts || []) for (const e of L.entities || []) visit(e);
     for (const b of doc.blocks.values()) for (const e of b?.entities || []) visit(e);
+  }
+  // 2B / 3B POLYLINE köşelerinin kendi verisi (src/dxf/entextra.js): sınıf kayıtları ve içerik özeti
+  for (const e of handleIndex(doc).values()) if (e._seq || e.type === 'POLYLINE3D' || e.type === 'POLYLINE2D') for (const v of [...(/^POLYLINE[23]D$/.test(e.type) ? e.vertices || [] : []), e._seq]) {
+    const p = v?._pass;
+    if (!p) continue;
+    if (p.xd) for (const g of xdataGroups(p.xd)) rep.apps.add(String(g[0][1]));
+    for (const r of Object.values(p.objs || {})) { const t = up(r?.[0]?.[1]); if (pass?.classes?.[t]) (p.cls ||= {})[t] = pass.classes[t]; }
+    touched.push(v);
   }
   for (const e of touched) {
     const p = e._pass;

@@ -348,8 +348,8 @@ test('Ölçü / LEADER / MLINE: dokunulmayan nesne tam yazımda kaynak alanları
     assert.deepEqual(sub(b), sub(a), `${s.type} ${s.h}`);
     if (s.type === 'DIMENSION') assert.ok(recsOf(t, 'BLOCK').some((x) => v(x, 2) === v(b, 2)), 'ölçü bloğu');
   }
-  // 42F, tam yazımda yeniden numaralanan 3B çoklu çizgi köşesine bağlıdır: 331 = 0 ile yarım yazılmaz, kaldırılır
-  assert.deepEqual(recsOf(t, 'DIMASSOC').map((r) => v(r, 5)).sort(), recsOf(src, 'DIMASSOC').map((r) => v(r, 5)).filter((h) => h !== '42F').sort());
+  // 42F bir 3B çoklu çizgi köşesine bağlıdır: köşe tutamacı tam yazımda da korunur (dosya uyumu), ilişki yaşar
+  assert.deepEqual(recsOf(t, 'DIMASSOC').map((r) => v(r, 5)).sort(), recsOf(src, 'DIMASSOC').map((r) => v(r, 5)).sort());
   assert.deepEqual(recsOf(t, 'MLINESTYLE').map((r) => v(r, 2).toUpperCase()), recsOf(src, 'MLINESTYLE').map((r) => v(r, 2).toUpperCase()));
 });
 

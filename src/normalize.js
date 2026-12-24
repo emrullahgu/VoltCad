@@ -1,7 +1,10 @@
 // libredwg çıktısının normalleştirilmesi (çalışan iş parçacığı ve testler ortak kullanır)
 export function normalizeLibredwg(db) {
+  // LWPOLYLINE ham bayrağı: 1 normal var, 256 çizgi tipi sürekliliği, 512 kapalı → DXF 70 (1 kapalı, 128 süreklilik). Aynı nesne hem
+  // db.entities hem *Model_Space listesindedir: ikinci kez çevrilirse kapalılık yiterdi.
+  const done = new WeakSet();
   const normLw = (e) => {
-    if (e && e.type === 'LWPOLYLINE' && typeof e.flag === 'number') e.flag = ((e.flag & 512) || (e.flag & 1) ? 1 : 0) | (e.flag & 256 ? 128 : 0);
+    if (e && e.type === 'LWPOLYLINE' && typeof e.flag === 'number' && !done.has(e)) { done.add(e); e.flag = (e.flag & 512 ? 1 : 0) | (e.flag & 256 ? 128 : 0); }
     if (e?.attribs) e.attribs.forEach(normLw);
   };
   (db.entities || []).forEach(normLw);
