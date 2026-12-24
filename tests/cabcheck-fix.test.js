@@ -5,12 +5,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { analyzeCabinet, depthCheck, manualEnclosure, devicesFromPanel } from '../src/cabinet.js';
 import { panelLosses, fillDefaults } from '../src/thermal.js';
-import { newPanel, computePanel } from '../src/panel.js';
+import { examplePanel, computePanel } from '../src/panel.js';
 
 const near = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) <= tol, `beklenen ${b}, bulunan ${a}`);
 
 test('yetersiz muhafaza derinliği: tek PANO.DERINLIK, cihaz başına PANO.CAKISMA (KAPI) yinelemesi yok', () => {
-  const pn = newPanel();
+  const pn = examplePanel();
   const res = computePanel(pn);
   const A = analyzeCabinet({ pn, res, cab: { mode: 'manual', enclosure: { W: 600, H: 800, D: 120 } } });
   const dep = A.findings.filter((f) => f.code === 'PANO.DERINLIK');
@@ -33,7 +33,7 @@ test('depthCheck ön montaj açıklığını (clearance.f > kapı boşluğu) iç
 });
 
 test('otomatik seçim: clearance.f büyük cihazda kendi PANO.CAKISMA bulgusunu üreten muhafaza seçilmez', () => {
-  const pn = newPanel();
+  const pn = examplePanel();
   const res = computePanel(pn);
   const rec = { id: 'test-k1', kind: 'OTHER', mech: { W: 45, H: 90, D: 70, clearance: { f: 200 }, mountOn: ['TH35'] } };
   const A = analyzeCabinet({ pn, res, lookup: (id) => (id === rec.id ? rec : null), cab: { extra: [{ catalogId: 'test-k1', tag: '-K1' }] } });
@@ -48,7 +48,7 @@ test('RCBO devresi: ısıl hesapta ayrı KAK satırı yok (pano yerleşimiyle tu
     'test-rccb': { id: 'test-rccb', kind: 'RCD', losses: { Pv_W_per_pole_at_In: 2 }, mech: { module: { count: 2 } } },
   };
   const lookup = (id) => REC[id] || null;
-  const pn = newPanel();
+  const pn = examplePanel();
   const c0 = pn.circuits.find((c) => c.phase !== '3F') || pn.circuits[0];
   c0.catalogId = 'test-rcbo'; c0.rcd = true; c0.rcdCatalogId = 'test-rccb';
   const res = computePanel(pn);

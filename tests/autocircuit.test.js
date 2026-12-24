@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { CadDocument } from '../src/document.js';
 import { ensureSymbolBlock, ensureDynamicSymbol } from '../src/symbols.js';
 import { ensureAttdefs, setAttr, getAttr, collectCircuits, routeLengths, syncPanel, LINYE_LAYER } from '../src/electrical.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { ezdxfPython, tmpDir } from './_env.js';
 import {
@@ -98,7 +98,7 @@ test('trifaze priz: tek fazlı prizlerle karışmaz, cetvele 3F ve 5 damarlı ka
   const out = autoCircuitChanges(doc, plan, { pano: 'TP-1', start: [0, 0], newId, textHeight: 100 });
   assert.deepEqual(out.routes.map((r) => r.cable), ['NYM 3x2,5', 'NYM 5x2,5']);
   doc.commit('a', out.changes);
-  const pn = newPanel(); pn.name = 'TP-1'; pn.circuits = [];
+  const pn = examplePanel(); pn.name = 'TP-1'; pn.circuits = [];
   const r = syncPanel(pn, doc, 0.001);
   applyCircuitKinds(pn, plan, r.added);
   assert.deepEqual(pn.circuits.map((c) => [c.no, c.phase, c.cable, c.P]), [['1', 'L1', 'NYM 3x2,5', 0.9], ['2', '3F', 'NYM 5x2,5', 6]]);
@@ -145,7 +145,7 @@ test('çizime uygulama: öznitelikler, güzergâh + etiket (DEVRE biçimi), cetv
   const plan = planCircuits(items, [0, 0], { limits: LIMITS });
   // aydınlatma: 3 × 40 = 120 W ≤ 200 → tek devre; priz: 2'şerli iki devre
   assert.deepEqual(plan.map((c) => [c.cat, c.n, c.W]), [['aydinlatma', 3, 120], ['priz', 2, 600], ['priz', 2, 600]]);
-  const pn = newPanel(); pn.name = 'TP-1'; // örnek panoda 1–4 numaralı devreler var
+  const pn = examplePanel(); pn.name = 'TP-1'; // örnek panoda 1–4 numaralı devreler var
   const u = usedNumbers(doc, pn, 'TP-1', new Set(ids));
   assert.deepEqual([...u.soft], ['1', '2', '3', '4']); assert.equal(u.hard.size, 0);
   assert.equal(suggestStartNo(doc, pn, 'TP-1'), '5');
@@ -231,7 +231,7 @@ test('etiket: DEVRE komutu biçimi (düşey parçada açı ve konum)', () => {
 });
 
 test('faz dağıtımı: yalnız yeni devreler, mevcut fazlar sabit', () => {
-  const pn = newPanel();
+  const pn = examplePanel();
   pn.circuits = [
     { no: '1', phase: 'L1', P: 2 }, { no: '2', phase: '3F', P: 3 },
     { no: '5', phase: 'L1', P: 1 }, { no: '6', phase: 'L1', P: 0.8 }, { no: '7', phase: 'L1', P: 0.5 },
@@ -269,7 +269,7 @@ test('tesisat denetimi: atanmamış, projede olmayan pano, güzergâhsız devre,
     { type: 'LWPOLYLINE', layer: LINYE_LAYER, flag: 0, _circuit: 'TP-1/3', vertices: [{ x: 0, y: 0 }, { x: 0, y: 500 }] },
     { type: 'TEXT', layer: LINYE_LAYER, _circuitLabel: 'TP-1/3', text: 'TP-1/3  NYM 3x2,5', startPoint: { x: 0, y: 0 }, endPoint: { x: 0, y: 0 }, textHeight: 50, rotation: 0 },
   ]);
-  const pn = newPanel(); pn.name = 'TP-1';
+  const pn = examplePanel(); pn.name = 'TP-1';
   pn.circuits = [
     { no: '1', desc: '2 priz', phase: 'L1', P: 0.6, cos: 0.9, L: 10, cable: 'NYM 3x2,5', S: 2.5, curve: 'B', In: 0, rcd: true, _autoDesc: '2 priz' },
     { no: '4', desc: 'Fırın', phase: 'L2', P: 5, cos: 0.95, L: 50, cable: 'NYM 3x1,5', S: 1.5, curve: 'B', In: 0, rcd: true },
@@ -282,13 +282,13 @@ test('tesisat denetimi: atanmamış, projede olmayan pano, güzergâhsız devre,
   assert.deepEqual(A.orphanRoutes.map((o) => [o.key, o.routes, o.labels]), [['TP-1/3', 1, 1]]);
   assert.deepEqual(A.staleRows.map((s) => s.no), ['6']);
   // devre 4: 5 kW, 1,5 mm², 50 m → Ib = 5000/(230·0,95) = 22,9 A, In = 25 A > Iz′(1,5 mm²), %e > 3 ve
-  // trafodan beslenen tesiste (newPanel: supply 'trafo') kaynaktan Σ%e > 8
+  // trafodan beslenen tesiste (examplePanel: supply 'trafo') kaynaktan Σ%e > 8
   const b4 = A.badRows.find((b) => b.no === '4');
   assert.ok(b4, 'uygunsuz devre bulundu');
   assert.deepEqual(b4.issues.map((i) => i.kind), ['Iz', 'e', 'cum']);
   assert.equal(A.badRows.some((b) => b.no === '1'), false);
   // besleme döngüsü hata olarak raporlanır
-  const p2 = newPanel(); p2.name = 'TP-2'; p2.parent = 'TP-1'; const p1 = structuredClone(pn); p1.parent = 'TP-2';
+  const p2 = examplePanel(); p2.name = 'TP-2'; p2.parent = 'TP-1'; const p1 = structuredClone(pn); p1.parent = 'TP-2';
   assert.match(auditInstallation(doc, { list: [p1, p2] }).error, /döngüsü/);
 });
 

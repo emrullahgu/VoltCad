@@ -83,12 +83,12 @@ test('gerçek PDF raporu: "3A. Ek hesaplar" altında yıldırım bölümü, Tür
   if (!hasPdftotext()) { t.skip('poppler yok'); return; }
   const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
   const { electricalReport } = await import('../src/elreport.js');
-  const { newPanel } = await import('../src/panel.js');
+  const { examplePanel } = await import('../src/panel.js');
   const doc = new CadDocument(); doc.units = 4;
   const proj = { list: [], ext: { lightning: { ...structuredClone(ext.DEFAULTS), report: true, cls: 'II', nDown: 2, kmKey: 'air', l: 10, dist: '',
     last: { down: { cls: 'II', P: 64, d: 10, nReq: 7, n: 7, mode: 'equal', maxGap: 9.14, Hb: null } } } } };
   setHost({ project: () => proj, modelDoc: doc, doc, unitMm: () => 1 });
-  const a = newPanel(); a.name = 'ADP';
+  const a = examplePanel(); a.name = 'ADP';
   const bytes = await electricalReport([a], { project: 'YK deneme' });
   setHost(null);
   const file = path.join(tmpDir('vc-yk-pdf-'), 'r.pdf');

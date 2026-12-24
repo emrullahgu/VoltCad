@@ -306,7 +306,7 @@ function panelRows(ctx) {
         panel: pn.name, parent: pn.parent || '', no: str(c.no), desc: str(c.desc), kind: c.virtual ? tOut('tali pano') : PANEL_KINDS[c.kind] || '', phase: c.phase || '',
         P: num(c.P, null), Pel: num(c.Pel, null), cos: num(c.cos, null), I: num(c.I, null), protection: `${c.curve || 'B'}${c.InUsed ?? ''}`, rcd: rcdLabel(c),
         cable: str(c.cable), S: num(c.S, null), L: num(c.L, null), pct: num(c.pct, null), cum: num(c.cum, null),
-        okIz: c.okIz == null ? '' : c.okIz ? tOut('uygun') : tOut('YETERSİZ'), catalogId: c.catalogId || '', description: rec?.description || '',
+        okIz: c.okIz == null ? (c.spare ? '' : tOut('kontrol edilemedi')) : c.okIz ? tOut('uygun') : tOut('YETERSİZ'), catalogId: c.catalogId || '', description: rec?.description || '',
         panelPt: num(r.Pt, null), panelIt: num(r.It, null), panelMain: r.main ?? '',
       });
     }

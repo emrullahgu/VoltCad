@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { CadDocument } from '../src/document.js';
 import { ensureSymbolBlock } from '../src/symbols.js';
 import { getAttr, LINYE_LAYER } from '../src/electrical.js';
-import { newPanel, computePanel, computeProject, sizeCircuits } from '../src/panel.js';
+import { examplePanel, computePanel, computeProject, sizeCircuits } from '../src/panel.js';
 import { izTable, minSectionForIn, loopCheck } from '../src/ampacity.js';
 import { voltageDrop } from '../src/calc.js';
 import { planCircuits, loadItems } from '../src/autocircuit.js';
@@ -126,7 +126,7 @@ test('elec_cable_size: TN otomatik kesme altın örneği (Ze 0,3 Ω, 30 m, 2,5 m
 });
 
 test('elec_cable_size: sayılar pano cetveliyle (computePanel) ve voltageDrop ile birebir aynı', () => {
-  const pn = newPanel();
+  const pn = examplePanel();
   const res = computePanel(pn);
   pn.circuits.forEach((c, i) => {
     const row = res.rows[i];
@@ -187,7 +187,7 @@ test('şema dışı birim reddedilir: alan adında birim, birimli dizgi, bilinme
 // ---------------------------------------------------------------- pano çizelgesi (altın örnekler: tests/panel.test.js, ampacity.test.js)
 
 test('elec_panel_schedule: satırlar ve toplamlar computeProject ile aynı; Iz yetersizliği uygunsuzluk olarak döner', () => {
-  const pn = newPanel(); pn.Ze = 0.3;
+  const pn = examplePanel(); pn.Ze = 0.3; pn.Ik3 = 5; // kesme kapasitesi yalnız Ik3 bilinince "uygun" olabilir (Ze'den gelen Ik1 yetmez)
   pn.circuits[1].In = 32; // 2,5 mm² NYM (C, 2 yüklü: 27 A) yetersiz — tests/ampacity.test.js
   const project = { list: [pn] };
   const ref = computeProject(project.list).get('TP-1');
@@ -212,7 +212,7 @@ test('elec_panel_schedule: satırlar ve toplamlar computeProject ile aynı; Iz y
 });
 
 test('elec_panel_schedule: öneriler projenin kopyasında (sizeCircuits ile aynı), proje değişmez; özet kipi; çok panolu proje', () => {
-  const pn = newPanel(); pn.circuits[1].In = 32;
+  const pn = examplePanel(); pn.circuits[1].In = 32;
   const project = { list: [pn] };
   const before = JSON.stringify(project);
   const out = panelSchedule(project, { panel: 'TP-1', suggest: ['size', 'balance'], rows: false });
@@ -222,8 +222,8 @@ test('elec_panel_schedule: öneriler projenin kopyasında (sizeCircuits ile ayn�
   assert.deepEqual(out.suggestions.size.find((x) => x.no === '2'), { no: '2', S_from_mm2: 2.5, S_to_mm2: 4, cable: 'NYM 3x4' });
   assert.equal(out.rows, undefined);
   // çok panolu: tali pano talebi üst panoya yansır (tests/panel.test.js ile aynı kurulum)
-  const ana = newPanel(); ana.name = 'ADP'; ana.circuits = [];
-  const tali = newPanel(); tali.name = 'TP-1'; tali.parent = 'ADP';
+  const ana = examplePanel(); ana.name = 'ADP'; ana.circuits = [];
+  const tali = examplePanel(); tali.name = 'TP-1'; tali.parent = 'ADP';
   const sum = panelSchedule({ list: [ana, tali] }, {});
   assert.equal(sum.panels.length, 2);
   const ref2 = computeProject([ana, tali]);
@@ -239,7 +239,7 @@ test('elec_panel_schedule: öneriler projenin kopyasında (sizeCircuits ile ayn�
 test('elec_circuit_plan: planCircuits ile aynı gruplama; UID döner; çizim değişmez', () => {
   const doc = mkElecDoc();
   const h0 = docHash(doc);
-  const out = circuitPlan(doc, { list: [newPanel()] }, CIRCUIT_INPUT);
+  const out = circuitPlan(doc, { list: [examplePanel()] }, CIRCUIT_INPUT);
   // bağımsız referans: aynı güç ve sınırlarla planCircuits
   const power = new Map([['VC_PRIZ_TOPRAKLI', 300], ['VC_SPOT', 40]]);
   const { items } = loadItems(doc, [...doc.order], power);
@@ -247,7 +247,7 @@ test('elec_circuit_plan: planCircuits ile aynı gruplama; UID döner; çizim de�
   assert.deepEqual(out.circuits.map((c) => c.symbols), ref.map((c) => c.n));
   assert.deepEqual(out.circuits.map((c) => c.W), ref.map((c) => c.W));
   assert.deepEqual(out.circuits.map((c) => c.uids), ref.map((c) => c.ids.map((id) => doc.items.get(id).e.uid)));
-  assert.deepEqual(out.circuits.map((c) => c.no), ['5', '6', '7', '8']); // newPanel 1–4 dolu → ilk boş 5
+  assert.deepEqual(out.circuits.map((c) => c.no), ['5', '6', '7', '8']); // examplePanel 1–4 dolu → ilk boş 5
   assert.equal(out.circuits[0].route_m, out.circuits[0].route_length * 0.001);
   assert.ok(out.varsayimlar.some((s) => /300 W/.test(s)), 'priz gücü proje kabulü varsayım olarak bildirilir');
   assertMeta(out, 'circuit_plan');
@@ -267,7 +267,7 @@ test('elec_circuit_plan: planCircuits ile aynı gruplama; UID döner; çizim de�
 test('elec_circuit_propose: belge değişmez (karma, geri al yığını); öneri dryRun\'dan geçer; onayla tek adım, geri al başlangıca döner', async () => {
   const doc = mkElecDoc();
   const h0 = docHash(doc), u0 = doc.undoStack.length;
-  const p = circuitPropose(doc, { list: [newPanel()] }, CIRCUIT_INPUT);
+  const p = circuitPropose(doc, { list: [examplePanel()] }, CIRCUIT_INPUT);
   assert.equal(docHash(doc), h0);
   assert.equal(doc.undoStack.length, u0);
   assert.ok(p.ops.length > 0);
@@ -277,7 +277,7 @@ test('elec_circuit_propose: belge değişmez (karma, geri al yığını); öneri
   assertMeta(p, 'circuit_propose');
   // çekirdek döngüyle: öneri açılır, belge değişmez
   const reg = createToolRegistry();
-  for (const d of allTools({ doc, project: { list: [newPanel()] } })) reg.register(d);
+  for (const d of allTools({ doc, project: { list: [examplePanel()] } })) reg.register(d);
   const proposals = createProposalStore();
   const view = makeDocView(doc);
   const r = await executeToolCall({ id: 'c1', name: 'elec_circuit_propose', input: CIRCUIT_INPUT }, { tools: reg, proposals, doc, view, turn: 1, verifyHash: true });
@@ -357,7 +357,7 @@ test('elec_light_propose: polyline odaya armatür önerisi; belge değişmez; op
 
 test('elec_audit: atanmamış semboller ve cetvel uygunsuzluğu; bulgular UID taşır (belge kimliği değil)', () => {
   const doc = mkElecDoc();
-  const pn = newPanel(); pn.circuits[1].In = 32;
+  const pn = examplePanel(); pn.circuits[1].In = 32;
   const h0 = docHash(doc);
   const out = electricalAudit(doc, { list: [pn] }, {});
   assert.equal(out.counts.unassigned, 10);
@@ -405,7 +405,7 @@ test('elec_short_circuit: ısıl dayanım (S ≥ I·√t/k) ve kesme kapasitesi;
   assert.ok(out.uyarilar.some((s) => /ısıl dayanımı yetersiz/.test(s)));
   assert.ok(out.kaynak_madde.some((s) => /434\.5\.2/.test(s)));
   // project kipi: computeProject ile aynı Ze ve I"k1min
-  const pn = newPanel(); pn.Ze = '';
+  const pn = examplePanel(); pn.Ze = '';
   const project = { list: [pn], source: { SkQ: 500, Sr: 630, uk: 4, Pk: 6.5, Ur: 400, c: 1.1 } };
   const ref = computeProject(project.list, project.source).get('TP-1');
   const p = shortCircuitCalc(project, {});
@@ -421,7 +421,7 @@ test('elec_short_circuit: ısıl dayanım (S ≥ I·√t/k) ve kesme kapasitesi;
 
 test('her aracın çıktısında varsayimlar / uyarilar / kaynak_madde / motor / not; "Ön tasarım yardımıdır"; bütçe aşılmaz', async () => {
   const doc = mkElecDoc();
-  const pn = newPanel();
+  const pn = examplePanel();
   const project = { list: [pn], source: { SkQ: 500, Sr: 630, uk: 4, Pk: 6.5, Ur: 400, c: 1.1 } };
   const calls = {
     elec_cable_size: { phase: '3F', P_kW: 5.5, L_m: 40, kind: 'motor' },
@@ -448,7 +448,7 @@ test('her aracın çıktısında varsayimlar / uyarilar / kaynak_madde / motor /
 });
 
 test('büyük pano: satırlar token bütçesine sığar, truncated ve offset ile devam', () => {
-  const pn = newPanel();
+  const pn = examplePanel();
   for (let i = 0; i < 300; i++) pn.circuits.push({ no: `X${i}`, desc: `Priz grubu ${i}`, kind: 'priz', phase: ['L1', 'L2', 'L3'][i % 3], P: 1.5, cos: 0.9, L: 20 + (i % 30), cable: 'NYM 3x2,5', S: 2.5, curve: 'B', In: 16, rcd: true, rcdIdn: 30, rcdType: 'A' });
   const out = panelSchedule({ list: [pn] }, { panel: 'TP-1' });
   assert.equal(out.truncated, true);
@@ -477,8 +477,8 @@ test('sandboxOps: kopyada değişiklik, asıl belge değişmez; katman → blok 
 
 /** Kaynak (trafo) + ADP (240 mm², 20 m) + TP-1 (ADP'den, 16 mm², 15 m, Icn 6 kA) */
 function chainProject() {
-  const adp = newPanel(); adp.name = 'ADP'; adp.Ze = ''; adp.Ik3 = ''; adp.Icn = 50; adp.feeder = { cable: 'NYY', L: 20, S: 240, mat: 'Cu' };
-  const tp = newPanel(); tp.parent = 'ADP'; tp.Ze = ''; tp.Ik3 = ''; tp.Icn = 6; tp.feeder = { cable: 'NYY', L: 15, S: 16, mat: 'Cu' };
+  const adp = examplePanel(); adp.name = 'ADP'; adp.Ze = ''; adp.Ik3 = ''; adp.Icn = 50; adp.feeder = { cable: 'NYY', L: 20, S: 240, mat: 'Cu' };
+  const tp = examplePanel(); tp.parent = 'ADP'; tp.Ze = ''; tp.Ik3 = ''; tp.Icn = 6; tp.feeder = { cable: 'NYY', L: 15, S: 16, mat: 'Cu' };
   return { list: [adp, tp], source: { SkQ: 500, Sr: 1000, uk: 6, Pk: 10, Ur: 400, c: 1.1 } };
 }
 
@@ -504,7 +504,7 @@ test('elec_short_circuit: project kipinde olmayan pano adı hata verir (sessizce
 test('elec_circuit_plan / propose: ctx.view seçimi boşsa editör seçimine (getSelection) düşülür', async () => {
   const doc = mkElecDoc();
   const spots = [...doc.items.values()].filter((it) => it.e.name === 'VC_SPOT').map((it) => it.e.uid);
-  const tools = createElecCircuitTools({ getDoc: () => doc, getProject: () => ({ list: [newPanel()] }), getSelection: () => spots });
+  const tools = createElecCircuitTools({ getDoc: () => doc, getProject: () => ({ list: [examplePanel()] }), getSelection: () => spots });
   const ctx = { view: { selection: () => [] } };
   const input = { panel: 'TP-1', start: [0, 0], power_W: { VC_SPOT: 40 } };
   const plan = await tools.find((x) => x.name === 'elec_circuit_plan').run(input, ctx);
@@ -517,7 +517,7 @@ test('elec_circuit_plan / propose: ctx.view seçimi boşsa editör seçimine (ge
 });
 
 test('elec_cable_size: 3F + Ze verildiğinde otomatik kesme (Zs, Lmax) pano cetveliyle aynı (U0 = 230 V)', () => {
-  const pn = newPanel(); pn.Ze = 0.35;
+  const pn = examplePanel(); pn.Ze = 0.35;
   const res = computePanel(pn);
   let n = 0;
   pn.circuits.forEach((c, i) => {

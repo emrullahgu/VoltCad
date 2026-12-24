@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as D from '../src/demand.js';
-import { newPanel, computePanel, computeProject, setPanelDemand, panelCsv } from '../src/panel.js';
+import { examplePanel, computePanel, computeProject, setPanelDemand, panelCsv } from '../src/panel.js';
 import { networkLosses, fillDefaults } from '../src/losses.js';
 
 const near = (a, b, tol = 1e-9, msg = '') => assert.ok(Math.abs(a - b) <= tol, `${msg} beklenen ${b}, bulunan ${a}`);
@@ -97,14 +97,14 @@ test('sınıflandırma: tali, satır/pano sınıfı, açıklama, devre türü', 
 });
 
 test('kanca yokken computePanel eski davranış: Pt = Pk·ks, demand alanı yok', () => {
-  const pn = newPanel();
+  const pn = examplePanel();
   const r = computePanel(pn);
   near(r.Pt, r.Pk * 0.7, 1e-12);
   assert.equal('demand' in r, false);
 });
 
 test('tüm sınıflarda ks ile aynı sabit katsayı → sonuç ks yoluyla aynı (cosφ, It, Imax, ana şalter)', () => {
-  const pn = newPanel();
+  const pn = examplePanel();
   const ref = computePanel(pn);
   const rules = Object.fromEntries(Object.keys(D.LOAD_CLASSES).map((c) => [c, { method: 'constant', factor: 0.7 }]));
   const prof = D.validateProfile({ id: 'k07', name: 'Sabit 0,7', rules }).profile;
@@ -129,7 +129,7 @@ test('tüm sınıflarda ks ile aynı sabit katsayı → sonuç ks yoluyla aynı 
 });
 
 test('TR profili: daire panosu (sınıf konut) 12 kW kurulu → 6,4 kW, cetvel CSV etkin katsayıyı yazar', () => {
-  const pn = { ...newPanel(), name: 'D1', ks: 0.7, demand: { cls: 'konut' }, circuits: [
+  const pn = { ...examplePanel(), name: 'D1', ks: 0.7, demand: { cls: 'konut' }, circuits: [
     { no: '1', desc: 'Aydınlatma', phase: 'L1', P: 2, cos: 1, L: 10, S: 1.5, curve: 'B' },
     { no: '2', desc: 'Priz', phase: 'L2', P: 4, cos: 1, L: 10, S: 2.5, curve: 'B' },
     { no: '3', desc: 'Fırın', phase: 'L3', P: 6, cos: 1, L: 10, S: 2.5, curve: 'B', loadClass: 'konut' },
@@ -154,9 +154,9 @@ test('TR profili: daire panosu (sınıf konut) 12 kW kurulu → 6,4 kW, cetvel C
 });
 
 test('proje: tali pano adedi (daire sayısı) "adede göre" kuralı, pano bazında "yok" seçimi, yük özeti ve trafo', () => {
-  const flat = (name, P) => ({ ...newPanel(), name, parent: 'KOLON', ks: 1, demand: { units: 2 }, circuits: [{ no: '1', desc: 'Priz', phase: '3F', P, cos: 1, L: 10, S: 4, curve: 'C' }] });
+  const flat = (name, P) => ({ ...examplePanel(), name, parent: 'KOLON', ks: 1, demand: { units: 2 }, circuits: [{ no: '1', desc: 'Priz', phase: '3F', P, cos: 1, L: 10, S: 4, curve: 'C' }] });
   const list = [
-    { ...newPanel(), name: 'KOLON', ks: 0.7, circuits: [] },
+    { ...examplePanel(), name: 'KOLON', ks: 0.7, circuits: [] },
     flat('D1', 6), flat('D2', 6),
   ];
   list[1].demand.profile = 'yok';
@@ -197,7 +197,7 @@ test('proje: tali pano adedi (daire sayısı) "adede göre" kuralı, pano bazın
 });
 
 test('kayıp hesabı pano besleme akımı etkin katsayıyla (k = Pt/Pk) hesaplanır', () => {
-  const pn = { ...newPanel(), name: 'P1', ks: 0.7 };
+  const pn = { ...examplePanel(), name: 'P1', ks: 0.7 };
   const list = [pn];
   const st = fillDefaults({ includeTrafo: false });
   const res0 = computeProject(list, null);

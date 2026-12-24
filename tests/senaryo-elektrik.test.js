@@ -6,7 +6,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { CadDocument } from '../src/document.js';
 import { ensureSymbolBlock } from '../src/symbols.js';
 import { ensureAttdefs, setAttr, collectCircuits, syncPanel, parsePowerW, powerText, routeLengths, LINYE_LAYER } from '../src/electrical.js';
-import { newPanel, computeProject, computePanel, rowIssues, panelCsv, panelEntities, riserEntities, balancePhases, sizeCircuits, cableName } from '../src/panel.js';
+import { examplePanel, computeProject, computePanel, rowIssues, panelCsv, panelEntities, riserEntities, balancePhases, sizeCircuits, cableName } from '../src/panel.js';
 import { commitWithPanels, auditInstallation } from '../src/autocircuit.js';
 import { parseCableText, stripParallel, withSection, setSection, cableConflicts, applyCableText, materialOf } from '../src/cabletext.js';
 import { phaseDrops } from '../src/feedvd.js';
@@ -44,19 +44,19 @@ const loop = (L, S, Spe = S, n = 1, mat = 'Cu') => Math.hypot((1.2 * L) / (K[mat
 
 function konut() {
   const c = (no, desc, kind, phase, P, cos, L, cable, S, curve = 'B') => ({ no, desc, kind, phase, P, cos, L, cable, S, curve, In: 0, rcd: true, rcdIdn: 30, rcdType: 'A' });
-  const adp = { ...newPanel(), name: 'ADP', ks: 1, supply: 'sayac', Ze: 0.15, Icn: 10, feeder: { cable: 'NYY 4x50+25', L: 15, S: 50, Spe: 25, mat: 'Cu' }, circuits: [
+  const adp = { ...examplePanel(), name: 'ADP', ks: 1, supply: 'sayac', Ze: 0.15, Icn: 10, feeder: { cable: 'NYY 4x50+25', L: 15, S: 50, Spe: 25, mat: 'Cu' }, circuits: [
     c('1', 'Merdiven aydınlatma', 'aydinlatma', 'L1', 0.4, 0.95, 20, 'NYM 3x1,5', 1.5),
     { ...c('2', 'Asansör', 'motor', '3F', 5.5, 0.84, 22, 'NYY 4x6', 6, 'D'), eta: 0.89, kst: 6, rcd: false },
   ] };
-  const daire = (k) => ({ ...newPanel(), name: `D${k}`, parent: 'ADP', ks: 0.6, supply: '', Ze: '', Icn: 6, feeder: { cable: 'NYY 5x10', L: 6 + 3 * k, S: 10, mat: 'Cu' }, circuits: [
+  const daire = (k) => ({ ...examplePanel(), name: `D${k}`, parent: 'ADP', ks: 0.6, supply: '', Ze: '', Icn: 6, feeder: { cable: 'NYY 5x10', L: 6 + 3 * k, S: 10, mat: 'Cu' }, circuits: [
     c('1', 'Aydınlatma', 'aydinlatma', 'L1', 0.6, 0.95, 14, 'NYM 3x1,5', 1.5), c('2', 'Salon priz', 'priz', 'L1', 1.8, 0.9, 12, 'NYM 3x2,5', 2.5),
     c('3', 'Mutfak priz', 'priz', 'L1', 2.2, 0.9, 9, 'NYM 3x2,5', 2.5), c('4', 'Fırın', 'diger', 'L1', 3, 1, 8, 'NYM 3x4', 4)] });
   return [adp, ...[1, 2, 3, 4, 5, 6].map(daire)];
 }
 function sanayi() {
   const mot = (no, P, eta, cos, kst, L, cable, S, curve = 'D') => ({ no, desc: 'Motor ' + no, kind: 'motor', phase: '3F', P, eta, cos, kst, L, cable, S, curve, In: 0, rcd: false });
-  const agp = { ...newPanel(), name: 'AGP', ks: 0.8, Icn: 25, mainKind: 'MCCB', feeder: { cable: '2x(4x185)', L: 20, S: 185, Spe: 95, n: 2, mat: 'Cu', method: 'E' }, circuits: [mot('1', 30, 0.92, 0.86, 7, 45, 'NYY 4x35', 35)] };
-  const mcc = { ...newPanel(), name: 'MCC', parent: 'AGP', ks: 0.75, Ze: '', Icn: 25, mainKind: 'MCCB', feeder: { cable: 'NYY 4x150+70', L: 60, S: 150, Spe: 70, mat: 'Cu', method: 'E' }, circuits: [mot('1', 45, 0.93, 0.87, 6.5, 30, 'NYY 4x70', 70), mot('2', 15, 0.9, 0.85, 7, 40, 'NYY 4x16', 16), mot('3', 7.5, 0.87, 0.83, 6, 55, 'NYY 4x10', 10)] };
+  const agp = { ...examplePanel(), name: 'AGP', ks: 0.8, Icn: 25, mainKind: 'MCCB', feeder: { cable: '2x(4x185)', L: 20, S: 185, Spe: 95, n: 2, mat: 'Cu', method: 'E' }, circuits: [mot('1', 30, 0.92, 0.86, 7, 45, 'NYY 4x35', 35)] };
+  const mcc = { ...examplePanel(), name: 'MCC', parent: 'AGP', ks: 0.75, Ze: '', Icn: 25, mainKind: 'MCCB', feeder: { cable: 'NYY 4x150+70', L: 60, S: 150, Spe: 70, mat: 'Cu', method: 'E' }, circuits: [mot('1', 45, 0.93, 0.87, 6.5, 30, 'NYY 4x70', 70), mot('2', 15, 0.9, 0.85, 7, 40, 'NYY 4x16', 16), mot('3', 7.5, 0.87, 0.83, 6, 55, 'NYY 4x10', 10)] };
   return { list: [agp, mcc], source: { SkQ: 500, Sr: 630, uk: 6, Pk: 6.5, Ur: 400, c: 1.1 } };
 }
 
@@ -141,7 +141,7 @@ for (const [ad, kur] of [['konut', () => ({ list: konut(), source: null })], ['s
     const D = dimensionProject(P, { checkOnly: true, sc: () => null });
     for (const r of D.rows) {
       const row = m.get(r.pano).rows[r.index] ?? null, q = r.virtual ? m.get(r.pano).rows.find((x) => x.no === r.no) : row;
-      near(r.criteria.c4.pct, q.pct, 1e-9, `${r.pano}/${r.no} %e`); near(r.criteria.c4.cum, q.cum, 1e-9);
+      near(r.criteria.c4.pct, q.pct, 1e-9, `${r.pano}/${r.no} %e`); near(r.criteria.c4.cum, q.cumMax ?? q.cum, 1e-9); // yargı en yüklü faza göre
       if (q.IzC != null) near(r.criteria.c1.Iz, q.IzC, 1e-9, 'Iz');
       if (q.loop) near(r.criteria.c3.Zs, q.loop.Zs, 1e-9, `${r.pano}/${r.no} Zs`);
       near(r.Ib, Math.max(q.I, q.Imax || 0), 1e-9);
@@ -185,7 +185,7 @@ test('düzenleme, boyutlandırma, kaydet/aç ve dil değişimi sonucu bozmaz', a
 });
 
 test('geçersiz girdi "Uygun" sayılmaz', () => {
-  const pn = newPanel(); pn.circuits = [{ ...pn.circuits[0] }];
+  const pn = examplePanel(); pn.circuits = [{ ...pn.circuits[0] }];
   const kinds = (ch, pch = {}) => { const p = { ...pn, ...pch, circuits: [{ ...pn.circuits[0], ...ch }] }; const r = computePanel(p).rows[0]; return rowIssues(p, r).filter((i) => !i.warn).map((i) => i.kind); };
   assert.deepEqual(kinds({}), []);
   for (const ch of [{ P: 900 }, { P: '1,2' }, { cos: 1.4 }, { cos: 0 }, { S: '' }, { L: -5 }, { phase: '' }]) assert.ok(kinds(ch).includes('data'), JSON.stringify(ch));
@@ -242,7 +242,7 @@ test('GUC metni: ondalık, binlik ayırıcı, birim', () => {
 });
 
 test('çizimden aktarım: yaylı güzergâh boyu, üç fazlı priz, okunamayan güç, silinen sembol, geri alma', () => {
-  const doc = new CadDocument(), pn = { ...newPanel(), name: 'D1', circuits: [] }, proj = { list: [pn], source: null };
+  const doc = new CadDocument(), pn = { ...examplePanel(), name: 'D1', circuits: [] }, proj = { list: [pn], source: null };
   const H = { project: () => proj, saveProject() {} };
   const a = ins(doc, 'VC_PRIZ_TOPRAKLI', 0, '1', '1,2 kW'), b = ins(doc, 'VC_PRIZ_TRIFAZE', 5000, '2', '4000');
   let n = 0; const add = (e) => ({ id: `x${++n}`, before: null, after: e });
@@ -278,8 +278,8 @@ test('üst panoda dengesizlik kayıplara ve boyutlandırmaya da yansır', () => 
 const dv = (no, phase, P, cos, ch = {}) => ({ no, desc: 'Yük', kind: 'diger', phase, P, cos, L: 10, cable: 'NYM 3x6', S: 6, curve: 'C', In: 0, rcd: true, ...ch });
 
 test('en yüklü faz akımı fazın kendi cosφ değeriyle bulunur; ana şalter devre akımından küçük seçilmez', () => {
-  const p = { ...newPanel(), name: 'P', ks: 1, Ze: 0.2, circuits: [dv('1', 'L1', 3, 0.6), dv('2', 'L2', 3, 1), dv('3', 'L3', 3, 1)] };
-  const u = { ...newPanel(), name: 'U', ks: 1, Ze: 0.1, circuits: [] }; p.parent = 'U';
+  const p = { ...examplePanel(), name: 'P', ks: 1, Ze: 0.2, circuits: [dv('1', 'L1', 3, 0.6), dv('2', 'L2', 3, 1), dv('3', 'L3', 3, 1)] };
+  const u = { ...examplePanel(), name: 'U', ks: 1, Ze: 0.1, circuits: [] }; p.parent = 'U';
   const m = computeProject([u, p]), r = m.get('P');
   near(r.Imax, 3000 / (230 * 0.6), 1e-9); // ortalama cosφ ile 15,9 A → 16 A şalter çıkardı
   assert.equal(r.main, 25); near(m.get('U').Imax, r.Imax, 1e-3); assert.equal(m.get('U').main, 25);
@@ -294,7 +294,7 @@ test('en yüklü faz akımı fazın kendi cosφ değeriyle bulunur; ana şalter 
 });
 
 test('aynı adlı iki pano: hesap, metraj ve rapor nedeniyle reddedilir; kural denetimi diğerlerini sürdürür', async () => {
-  const a = { ...newPanel(), name: 'A' }, b = { ...newPanel(), name: 'A' }, c = { ...newPanel(), name: 'B' };
+  const a = { ...examplePanel(), name: 'A' }, b = { ...examplePanel(), name: 'A' }, c = { ...examplePanel(), name: 'B' };
   assert.throws(() => computeProject([a, b, c]), /Aynı adlı.*A/);
   assert.throws(() => projectBoq([a, b]), /Aynı adlı/);
   await assert.rejects(electricalReport([a, b]), /Aynı adlı/);
@@ -340,7 +340,7 @@ test('GUC yazımı ve okuması: yazılan değer 1000 kat okunmaz', () => {
 });
 
 test('hesap raporu bulguları çıktı dilinde', () => {
-  const p = { ...newPanel(), circuits: [dv('1', 'L1', 9, 0.9, { L: 90, S: 1.5, cable: 'H07RN 3x1,5' })] }, r = computePanel(p).rows[0];
+  const p = { ...examplePanel(), circuits: [dv('1', 'L1', 9, 0.9, { L: 90, S: 1.5, cable: 'H07RN 3x1,5' })] }, r = computePanel(p).rows[0];
   const L = new URL('../src/locales/', import.meta.url), oku = (u) => JSON.parse(readFileSync(new URL(u, L), 'utf8'));
   addCatalog('en', Object.assign({}, ...readdirSync(new URL('en/', L)).filter((x) => x.endsWith('.json')).map((x) => oku('en/' + x))));
   try {
@@ -381,7 +381,7 @@ test('kablo adı: tip kodu başta değilse malzeme, tek damar takımı ve parant
     ['N2XY 4x(1x240)', 'N2XY 4x(1x240)'], ['3x NYA 1x240', '3x NYA 1x240'], ['NYY 4x1x240', 'NYY 4x1x240'], ['NYY 2x4x1x240', 'NYY 4x1x240']]) assert.equal(stripParallel(a), b, a);
   assert.equal(parseCableText(cableLabel('YVV 2x5x120', true, { S: 150, n: 3 })).n, 3);
   const c = { cable: '2x(NAYY 4x150)', S: 16 }; applyCableText(c); assert.deepEqual([c.S, c.n, c.mat], [150, 2, 'Al']);
-  const p = { ...newPanel(), name: 'P', circuits: [], feeder: { cable: 'NYY 2x5x120', S: 120, n: 2, L: 10 } };
+  const p = { ...examplePanel(), name: 'P', circuits: [], feeder: { cable: 'NYY 2x5x120', S: 120, n: 2, L: 10 } };
   assert.equal(projectBoq([p]).rows.find((r) => r.unit === 'm').item, 'NYY 5x120');
 });
 
@@ -411,14 +411,14 @@ test('tek hat: tali pano çıkışları baraya bağlı; cetvel ve CSV korumanın
 });
 
 test('DEVRE geri alınırken pano yeniden adlandırılmışsa doğru cetvel geri alınır', () => {
-  const doc = new CadDocument(), pn = { ...newPanel(), name: 'D1', circuits: [] }, proj = { list: [pn] };
+  const doc = new CadDocument(), pn = { ...examplePanel(), name: 'D1', circuits: [] }, proj = { list: [pn] };
   commitWithPanels({ project: () => proj, saveProject() {} }, doc, 'DEVRE', [{ id: 'x1', before: null, after: ins(doc, 'VC_PRIZ_TOPRAKLI', 0, '1', '300') }], ['D1'], (p) => p.map((q) => syncPanel(q, doc, 0.001)));
-  pn.name = 'Z'; const yeni = { ...newPanel(), name: 'D1' }; proj.list.push(yeni); const n = yeni.circuits.length;
+  pn.name = 'Z'; const yeni = { ...examplePanel(), name: 'D1' }; proj.list.push(yeni); const n = yeni.circuits.length;
   doc.undo(); assert.equal(pn.circuits.length, 0); assert.equal(yeni.circuits.length, n);
 });
 
 test('katalog metrajı paralel kabloyu n·L sayar', () => {
-  const pn = { ...newPanel(), name: 'P', circuits: [{ ...newPanel().circuits[3], cableCatalogId: 'K', n: 3, L: 20 }], feeder: { cable: 'NYY 5x120', S: 120, n: 2, L: 15, cableCatalogId: 'F' } };
+  const pn = { ...examplePanel(), name: 'P', circuits: [{ ...examplePanel().circuits[3], cableCatalogId: 'K', n: 3, L: 20 }], feeder: { cable: 'NYY 5x120', S: 120, n: 2, L: 15, cableCatalogId: 'F' } };
   const rows = resolveSource('bom').rows({ doc: new CadDocument(), project: { list: [pn] } }, { options: { panels: true } });
   assert.equal(rows.find((r) => r.catalogId === 'K')?.qty, 60); assert.equal(rows.find((r) => r.catalogId === 'F')?.qty, 30);
   assert.ok(catalogLinks([pn]).has('Kablolar|NYY 5x120'));

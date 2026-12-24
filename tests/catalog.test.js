@@ -9,7 +9,7 @@ import {
   referencedIds, packageItems, makePackage, memoryLibrary, idbLibrary,
 } from '../src/catalog.js';
 import { band } from '../src/selectivity.js';
-import { computeProject, newPanel } from '../src/panel.js';
+import { computeProject, examplePanel } from '../src/panel.js';
 import { POLE_LOSS } from '../src/thermal.js';
 
 const GEN_DIR = 'data/catalog/generic';
@@ -210,7 +210,7 @@ test('akıllı nesneler: trafo → kaynak, kablo → devre/besleme, cihaz → de
   assert.equal(transformerFromRecord(st.get('gen-mcb-1p-c-6ka')), null);
   assert.throws(() => applyTransformer(src, st.get('gen-cable-nyy-16')), /trafo/);
 
-  const pn = newPanel();
+  const pn = examplePanel();
   const c = pn.circuits[0]; // L1 aydınlatma, In 0 (otomatik)
   applyCable(c, st.get('gen-cable-nym-2p5'));
   assert.deepEqual([c.S, c.mat, c.cable, c.cableCatalogId], [2.5, 'Cu', 'NYM 3x2,5', 'gen-cable-nym-2p5']);
@@ -240,7 +240,7 @@ test('akıllı nesneler: trafo → kaynak, kablo → devre/besleme, cihaz → de
 
 test('syncProject: katalog değişince başvurular güncellenir, eksik kimlikler raporlanır; referencedIds', () => {
   const st = loadGeneric();
-  const pn = newPanel();
+  const pn = examplePanel();
   const P = { list: [pn], source: { Sr: 400, uk: 4, Pk: 4.6, catalogId: 'gen-trafo-oil-400kva' } };
   pn.circuits[0].catalogId = 'gen-mcb-1p-b-6ka';
   pn.circuits[1].cableCatalogId = 'gen-cable-nym-4';

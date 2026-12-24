@@ -6,7 +6,7 @@ import { inflateSync } from 'node:zlib';
 import { CadDocument } from '../src/document.js';
 import { emptyData, setSheet } from '../src/projstruct.js';
 import { setTag, DT_TAG, LOC_TAG } from '../src/devtag.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { buildPdf } from '../src/pdf.js';
 import { PdfDoc, outlineTree } from '../src/pdfdoc.js';
 import {
@@ -36,7 +36,7 @@ function deviceDoc() {
   return doc;
 }
 const CATALOG = { 'gen-test-mcb': { id: 'gen-test-mcb', kind: 'MCB', description: 'Kurgusal MCB 1P C16 (örnek)', commercial: { maker: 'Örnek', orderNo: 'X-16' }, source: { type: 'generic' } } };
-const ctxOf = (extra = {}) => ({ doc: deviceDoc(), data: emptyData(), project: { list: [newPanel()] }, catalog: (id) => CATALOG[id] || null, revisions: [], ...extra });
+const ctxOf = (extra = {}) => ({ doc: deviceDoc(), data: emptyData(), project: { list: [examplePanel()] }, catalog: (id) => CATALOG[id] || null, revisions: [], ...extra });
 
 // ---------------------------------------------------------------- şablonlar
 
@@ -132,7 +132,7 @@ test('malzeme listesi: katalog kimliğine göre miktar, katalogsuzlar sembole g�
 });
 
 test('pano cetveli: her pano yeni sayfada, P ara toplamı; revizyon listesi ve sayfa revizyonları', () => {
-  const pA = newPanel(), pB = { ...newPanel(), name: 'TP-2', parent: 'TP-1' };
+  const pA = examplePanel(), pB = { ...examplePanel(), name: 'TP-2', parent: 'TP-1' };
   const rep = buildReport(form('pano-cetveli'), { project: { list: [pA, pB] } });
   assert.equal(rep.pageCount, 2, 'newPage: pano başına sayfa');
   assert.equal(rep.pages[1][0].type, 'group');
@@ -308,7 +308,7 @@ test('rapor kitabı: içindekiler + raporlar + paftalar; içindekiler sayfa no v
 // ---------------------------------------------------------------- tablo dışa aktarma ve içe aktarma
 
 test('rapor tablosu ve CSV: başlıkta birim, grup/toplam satırları, sayılar ham', () => {
-  const rep = buildReport(form('pano-cetveli'), { project: { list: [newPanel()] } });
+  const rep = buildReport(form('pano-cetveli'), { project: { list: [examplePanel()] } });
   const t = reportTable(rep);
   assert.ok(t.rows[0].includes('P (kW)'));
   assert.equal(t.rows[1][0], 'Pano TP-1 (4)');

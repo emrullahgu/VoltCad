@@ -3,13 +3,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as L from '../src/losses.js';
 import { REFS as SREFS } from '../src/net/sources.js';
-import { newPanel, computeProject } from '../src/panel.js';
+import { examplePanel, computeProject } from '../src/panel.js';
 
 const near = (a, b, tol, msg = '') => assert.ok(Math.abs(a - b) <= tol, `${msg} beklenen ${b}, bulunan ${a}`);
 
 test('RDF tali pano besleme (sanal) satırlarına uygulanmaz; gerçek devrelere uygulanır', () => {
-  const a = newPanel(); a.name = 'ADP';
-  const b = newPanel(); b.name = 'TP-2'; b.parent = 'ADP'; b.feeder = { cable: 'NYY 5x10', L: 40, S: 10, mat: 'Cu', n: 1 };
+  const a = examplePanel(); a.name = 'ADP';
+  const b = examplePanel(); b.name = 'TP-2'; b.parent = 'ADP'; b.feeder = { cable: 'NYY 5x10', L: 40, S: 10, mat: 'Cu', n: 1 };
   const list = [a, b];
   const res = computeProject(list, null);
   const vrow = res.get('ADP').rows.find((r) => r.virtual && r.no === '→TP-2');

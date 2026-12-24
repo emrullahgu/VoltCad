@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { CadDocument } from '../src/document.js';
 import { ensureSymbolBlock } from '../src/symbols.js';
 import { ensureAttdefs, setAttr } from '../src/electrical.js';
-import { newPanel, computeProject } from '../src/panel.js';
+import { examplePanel, computeProject } from '../src/panel.js';
 import { collect3D } from '../src/view3d.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { registry } from '../src/ext-api.js';
@@ -51,8 +51,8 @@ function sample() {
     ins(LAMBA, 26000, 500, 5000, { PANO: 'TP-1', DEVRE: '3', GUC: '40' }, doc),
     ins(LAMBA, 21000, 0, 5800, { PANO: 'TP-1', DEVRE: '3', GUC: '40' }, doc),
   ]);
-  const tp1 = { ...newPanel(), name: 'TP-1' };
-  const tp2 = { ...newPanel(), name: 'TP-2', parent: 'TP-1', circuits: [] };
+  const tp1 = { ...examplePanel(), name: 'TP-1' };
+  const tp2 = { ...examplePanel(), name: 'TP-2', parent: 'TP-1', circuits: [] };
   return { doc, ids, project: { list: [tp1, tp2], cur: 0 } };
 }
 

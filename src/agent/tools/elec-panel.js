@@ -9,7 +9,8 @@
 // Kesme kapasitesi denetimi (Icn ≥ Ik, IEC 60364-4-43 434.5.1): pano alanındaki Icn [kA] ile baradaki en büyük kısa devre akımı
 // (girilen Ik3, IEC 60909 kaynak zincirinden I"k3 ve Ze'den U0/Ze'nin büyüğü) karşılaştırılır. Pano gövdesinin anma kısa devre dayanımı (IEC 61439 Icw / Icc)
 // üretici tasarım doğrulamasıdır; VoltCAD bunu hesaplamaz, yalnız hatırlatır.
-import { computeProject, computePanel, rowIssues, sizeCircuits, balancePhases, panelIk, KINDS_SRC } from '../../panel.js';
+import { icnStatus, loopMissText } from '../../rules/panel-level.js';
+import { computeProject, computePanel, rowIssues, rowStatus, sizeCircuits, balancePhases, panelIk, KINDS_SRC } from '../../panel.js';
 import { ELEC_SOURCE, ELEC_MAX_BYTES, ELEC_BUDGET, elecMeta, srcs, rd, checkInput, fitElec } from './elec-size.js';
 import { t } from '../../i18n.js';
 
@@ -30,15 +31,17 @@ export function panelTotals(pn, r) {
   // src/rules/panel.js PNL.ICN ve elec_short_circuit ile aynı denetim (zincir I"k3 genelde U0/Ze'den çok büyüktür)
   const Ik = Math.max(panelIk(pn, r.Ze ?? (pn.Ze === '' || pn.Ze == null ? null : +pn.Ze)) ?? 0, r.sc?.Ik3 ?? 0, (+r.Ik3 || 0) * 1000) || null;
   const Icn = +pn.Icn > 0 ? +pn.Icn : null;
+  // yalnız Ze'den gelen Ik1, üç faz akımından küçük olabilir: aşıyorsa kesin uygunsuz, aşmıyorsa Ik3 bilinmeden "uygun" denemez
+  const icn = icnStatus(pn, r), icnOk = icn.why === 'unit' || Ik == null || Icn == null ? null : Ik / 1000 > Icn + 1e-9 ? false : icn.ok;
   return {
     name: pn.name, parent: pn.parent || null, supply: r.supply || pn.supply || null, circuits: (pn.circuits || []).length,
     Pk_kW: rd(r.Pk, 3), Pt_kW: rd(r.Pt, 3), demand_factor: r.demand ? rd(r.demand.k, 3) : rd(+pn.ks || 1, 3), cos_phi: rd(r.cos, 3),
     It_A: rd(r.It, 1), Imax_phase_A: rd(r.Imax, 1), main_A: r.main ?? null, main_auto_A: r.mainAuto ?? null, main_low: !!r.warnMain,
     phases_kW: { L1: rd(r.phases.L1, 3), L2: rd(r.phases.L2, 3), L3: rd(r.phases.L3, 3) }, unbalance_pct: rd(r.unbalance, 1),
-    feeder: { cable: pn.feeder?.cable || '', L_m: +pn.feeder?.L || 0, vd_pct: rd(r.feed?.pct, 3) }, cum_vd_pct: rd(r.cumFeed, 3),
+    feeder: { cable: pn.feeder?.cable || '', L_m: rd(pn.feeder?.L === '' ? null : pn.feeder?.L, 2), vd_pct: rd(r.feed?.pct, 3) }, cum_vd_pct: rd(r.cumFeed, 3),
     Ze_ohm: rd(r.Ze, 4), Ze_from: r.zeFrom || (pn.Ze !== '' && pn.Ze != null ? 'elle' : null), Ik1min_A: rd(r.Ik1min, 0),
     Ik3_kA: r.sc ? rd(r.sc.Ik3 / 1000, 2) : (+pn.Ik3 > 0 ? +pn.Ik3 : null), ip_kA: r.sc ? rd(r.sc.ip / 1000, 2) : null,
-    Ik_max_A: rd(Ik, 0), Icn_kA: Icn, icn_ok: Ik != null && Icn != null ? Ik / 1000 <= Icn + 1e-9 : null,
+    Ik_max_A: rd(Ik, 0), Icn_kA: Icn, icn_ok: icnOk,
   };
 }
 
@@ -48,9 +51,9 @@ export function scheduleRow(pn, r) {
   return {
     no: String(r.no), desc: r.desc || '', kind: r.virtual ? 'tali' : r.kind, phase: r.phase, P_kW: rd(r.P, 3), P_el_kW: rd(r.Pel, 3), cos_phi: rd(r.cos, 3),
     Ib_A: rd(r.I, 2), In_A: r.InUsed ?? null, curve: r.curve || 'B', rcd: r.rcd ? `${+r.rcdIdn || 30} mA ${r.rcdType || 'A'}` : null,
-    cable: r.cable || '', S_mm2: +r.S || null, L_m: +r.L || 0, vd_pct: rd(r.pct, 3), vd_limit_pct: r.lim ?? null, cum_vd_pct: rd(r.cum, 3), cum_limit_pct: r.limT ?? null,
-    Iz_A: rd(r.IzC, 1), In_le_Iz: r.okIz ?? null, ...(r.loop ? { Zs_ohm: rd(r.loop.Zs, 4), ads_ok: r.loop.okAny } : {}),
-    ...(issues.length ? { issues: issues.map((i) => (i.warn ? `(${t('uyarı')}) ${i.text}` : i.text)) } : {}),
+    cable: r.cable || '', S_mm2: +r.S || null, L_m: rd(r.L, 2), vd_pct: rd(r.pct, 3), vd_limit_pct: r.lim ?? null, cum_vd_pct: rd(r.cum, 3), cum_limit_pct: r.limT ?? null,
+    Iz_A: rd(r.IzC, 1), In_le_Iz: r.okIz ?? null, ...(r.loop ? { Zs_ohm: rd(r.loop.Zs, 4), ads_ok: r.loop.okAny } : { ads_ok: null, ...(r.loopMiss ? { ads_unchecked: loopMissText(r.loopMiss, t) } : {}) }), verdict: rowStatus(pn, r, issues),
+    ...(issues.length ? { issues: issues.map((i) => (i.unk ? `(${t('kontrol edilemedi')}) ${i.text}` : i.warn ? `(${t('uyarı')}) ${i.text}` : i.text)) } : {}),
     ...(r.virtual ? { virtual: true } : {}),
   };
 }
@@ -88,15 +91,15 @@ export function panelSchedule(project, input = {}) {
   const totalsOf = (pn) => {
     const tot = panelTotals(pn, res.get(pn.name));
     if (tot.icn_ok === false) warnings.push(t('{name}: baradaki kısa devre akımı {Ik} kA > koruma elemanı kesme kapasitesi {Icn} kA', { name: pn.name, Ik: rd(tot.Ik_max_A / 1000, 2), Icn: tot.Icn_kA }));
-    if (tot.icn_ok == null) assumptions.push(t('{name}: kısa devre akımı bilinmiyor (Ik3 / Ze / kaynak yok): kesme kapasitesi denetlenmedi', { name: pn.name }));
+    if (tot.icn_ok == null) assumptions.push(t('{name}: Ik3 ya da Icn bilinmiyor / geçersiz: kesme kapasitesi denetlenmedi', { name: pn.name }));
     if (tot.main_low) warnings.push(t('{name}: ana şalter talep akımının altında', { name: pn.name }));
     return tot;
   };
   if (!input.panel) {
     const panels = list.map((pn) => {
       const r = res.get(pn.name);
-      const bad = r.rows.filter((row) => rowIssues(pn, row).some((i) => !i.warn)).length;
-      return { ...totalsOf(pn), bad_rows: bad };
+      const st = r.rows.map((row) => rowStatus(pn, row));
+      return { ...totalsOf(pn), bad_rows: st.filter((x) => x === 'bad').length, unchecked_rows: st.filter((x) => x === 'unchecked').length };
     });
     warnings.push(t('Pano gövdesinin kısa devre dayanımı (IEC 61439 Icw / Icc) üretici tasarım doğrulamasıyla belgelenmelidir; VoltCAD hesaplamaz'));
     return fitElec({ panel_count: list.length, ...elecMeta({ assumptions, warnings, sources, engine }) }, panels, 'panels', ELEC_BUDGET);
@@ -111,9 +114,10 @@ export function panelSchedule(project, input = {}) {
   if (r.rows.some((x) => x.needIz)) warnings.push(t('Bazı satırlarda Iz tablo dışı (Al iletken / kauçuk yalıtım): elle girilmeli'));
   warnings.push(t('Pano gövdesinin kısa devre dayanımı (IEC 61439 Icw / Icc) üretici tasarım doğrulamasıyla belgelenmelidir; VoltCAD hesaplamaz'));
   let rows = r.rows.map((x) => scheduleRow(pn, x));
-  const bad = rows.filter((x) => x.issues?.some((s) => !s.startsWith(`(${t('uyarı')})`))).length;
+  const bad = rows.filter((x) => x.verdict === 'bad').length, unk = rows.filter((x) => x.verdict === 'unchecked').length;
+  if (unk) warnings.push(t('{name}: {n} devrede en az bir koşul kontrol edilemedi (eksik girdi) — uygun sayılmaz', { name: pn.name, n: unk }));
   if (bad) warnings.push(t('{name}: {n} devrede uygunsuzluk var (satırlardaki issues alanı)', { name: pn.name, n: bad }));
-  if (input.only_issues) rows = rows.filter((x) => x.issues?.length);
+  if (input.only_issues) rows = rows.filter((x) => x.issues?.length || x.verdict === 'unchecked');
   const offset = Math.max(0, Math.floor(input.offset ?? 0));
   const head = { panel: totals, kinds: Object.fromEntries(Object.entries(KINDS_SRC).map(([k, v]) => [k, t(v)])), total_rows: rows.length, offset };
   if (Array.isArray(input.suggest) && input.suggest.length) head.suggestions = panelSuggestions(pn, input.suggest);

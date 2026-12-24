@@ -8,7 +8,7 @@ import {
   pei, peiLoading, pvFactor, capitalization, toc, compareAlternatives, selectTransformer, parseTierCsv, tierCheck,
   SAMPLE_TIER_CSV, sizeGenerator, loadKVA, startKVA, voltageDip, TRAFO_KVA,
 } from '../src/net/sources.js';
-import { newPanel, computePanel, computeProject } from '../src/panel.js';
+import { examplePanel, computePanel, computeProject } from '../src/panel.js';
 import { setHost, registerLossLoadSource, lossLoadSource } from '../src/ext-api.js';
 
 const near = (a, b, tol, msg = '') => assert.ok(Math.abs(a - b) <= tol, `${msg} beklenen ${b}, bulunan ${a}`);
@@ -209,7 +209,7 @@ test('jeneratör: sürekli yük, kalkış basamağı, gerilim çökmesi', () => 
 });
 
 test('networkLosses: yeni pano, elle hesapla aynı devre kaybı; RDF² ölçeklenmesi; trafo', () => {
-  const pn = newPanel();
+  const pn = examplePanel();
   const res = new Map([[pn.name, computePanel(pn)]]);
   const st = L.fillDefaults({ price: 2 });
   const r = L.networkLosses([pn], res, st, { source: { Sr: 400, Pk: 4.6 } });
@@ -245,8 +245,8 @@ test('networkLosses: yeni pano, elle hesapla aynı devre kaybı; RDF² ölçekle
 });
 
 test('networkLosses: tali pano beslemesi, kök besleme, yük akışı kancası, bara', () => {
-  const a = newPanel(); a.name = 'ADP';
-  const b = newPanel(); b.name = 'TP-2'; b.parent = 'ADP'; b.feeder = { cable: 'NYY 5x10', L: 40, S: 10, mat: 'Cu', n: 1 };
+  const a = examplePanel(); a.name = 'ADP';
+  const b = examplePanel(); b.name = 'TP-2'; b.parent = 'ADP'; b.feeder = { cable: 'NYY 5x10', L: 40, S: 10, mat: 'Cu', n: 1 };
   const list = [a, b];
   const res = computeProject(list, null);
   const r = L.networkLosses(list, res, L.fillDefaults({}), {});
@@ -277,7 +277,7 @@ test('fillDefaults: eksik anahtarlar ve alt nesneler tamamlanır, varsayılanlar
 });
 
 test('ext: hesap, yük akışı kancası ve rapor bölümü (Proxy + gerçek PdfDoc)', async () => {
-  const pn = newPanel();
+  const pn = examplePanel();
   const proj = { list: [pn], cur: 0, source: { Sr: 250, uk: 4, Pk: 3.25, Ur: 400 }, ext: {
     losses: { report: true, price: 3, P0: 0.6, tiers: SAMPLE_TIER_CSV, alternatives: [{ name: 'X', Sr: 250, P0: 0.4, Pk: 3, price: 40000 }, { name: 'Y', Sr: 250, P0: 0.6, Pk: 3.25, price: 30000 }],
       gen: { loads: [{ name: 'M', kW: 11, motor: true, cos: 0.85, eta: 0.9, kst: 7, start: 'DOL' }] } },

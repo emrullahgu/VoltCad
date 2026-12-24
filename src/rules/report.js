@@ -4,13 +4,11 @@
 // issueFindings() ile bulgulardan kurulur: şemalı bulgusu olmayan düz metinler textFinding() ile sınıflandırılır.
 // Belge: docs/features/findings.md · Testler: tests/findings.test.js
 import { ROW_RULES, inOutLang } from './panel-rows.js';
-import { rowRuleContext } from '../panel.js';
+import { rowRuleContext, panelNet } from '../panel.js';
+import { protectionCheck } from '../net/protection.js';
 import { reportFinding } from './calcfind.js';
 import { PANEL_LEVEL } from './panel-level.js';
 import { t, tOut } from '../i18n.js';
-
-/** panel paketinin şiddet farkı (src/rules/panel.js ile aynı): "Iz′ elle girilmeli" denetlenemeyen durumdur */
-const ROW_SEVERITY = { IzEl: 'unchecked' };
 
 /** Pano düzeyi rapor uygunsuzluklarının kodları (src/rules/panel.js kurallarıyla aynı kod ve madde) */
 export const PANEL_CODES = {
@@ -28,18 +26,19 @@ export function rowFindings(pn, row) {
   const out = [];
   inOutLang(() => { for (const r of ROW_RULES) {
     if (!r.when(x)) continue;
-    out.push({ code: r.code, severity: ROW_SEVERITY[r.kind] || r.severity, message: r.text(x), clause: r.clause || '', fix: r.fix ?? null, kind: r.kind, warn: !!r.warn });
+    out.push({ code: r.code, severity: r.severity, message: r.text(x), clause: r.clause || '', fix: r.fix ?? null, kind: r.kind, warn: !!r.warn, ...(r.unk ? { unk: true } : {}) });
   } });
   return out;
 }
 
 /**
- * Bir devre satırının rapor uygunsuzluğu (uyarı olmayan satır bulguları tek satırda): metin eski raporla aynıdır
+ * Bir devre satırının rapor uygunsuzluğu (uyarı olmayan satır bulguları tek satırda; uygunsuzluk yoksa denetlenemeyen koşullar): metin eski raporla aynıdır
  * ("TP-1 / devre 2 (Priz): In 32 A > Iz′ …, …"); maddeler birleşik, kodlar data.codes'ta.
  * @returns {object|null}
  */
 export function rowReportFinding(pn, row, list = rowFindings(pn, row)) {
-  const bad = list.filter((x) => !x.warn);
+  const real = list.filter((x) => !x.warn && !x.unk);
+  const bad = real.length ? list.filter((x) => !x.warn) : list.filter((x) => x.unk);
   if (!bad.length) return null;
   const where = row.virtual ? tOut('{no} beslemesi', { no: String(row.no).slice(1) }) : tOut('devre {no}', { no: row.no });
   const sev = bad.some((x) => x.severity === 'error') ? 'error' : bad[0].severity;
@@ -57,6 +56,10 @@ export function panelReportFinding(code, panel, message) {
   const d = PANEL_CODES[code] || {};
   return { code, severity: d.severity || 'error', message, clause: d.clause || '', fix: d.fix ?? null, refs: { panel, circuit: null } };
 }
+
+/** Koruma paketinin (TN-C / TT / IT, KAK tipi, SPD) kesin uygunsuzlukları: sonuç bölümü bunlar varken "sağlanmaktadır" diyemez. RA·IΔn satır denetimindedir. */
+export const protectionErrors = (list) => protectionCheck({ list }, { net: panelNet() }).filter((x) => x.severity === 'error' && x.code !== 'PROT.TT_RA')
+  .map(({ code, severity, message, clause, fix, refs }) => ({ code, severity, message, clause, fix, refs: { panel: refs.panel, circuit: refs.circuit } }));
 
 /** Rapor bölümü bağlamına uygunsuzluk ekler (metin ctx.issues'a, bulgu ctx.findings'e) — src/rules/calcfind.js */
 export { reportFinding };

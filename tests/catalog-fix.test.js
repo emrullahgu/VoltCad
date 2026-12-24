@@ -7,7 +7,7 @@ import {
   CatalogStore, applyDevice, applyMainDevice, syncProject, mcbCurvePoints, curvePointsFor, toNumList, validateRecord,
 } from '../src/catalog.js';
 import { readCatalogFile, mapRows, matchHeader, guessMapping } from '../src/catalog-import.js';
-import { computePanel, mainDevice, newPanel } from '../src/panel.js';
+import { computePanel, mainDevice, examplePanel } from '../src/panel.js';
 
 const GEN_DIR = 'data/catalog/generic';
 const loadGeneric = (st = new CatalogStore()) => {
@@ -20,7 +20,7 @@ const loadGeneric = (st = new CatalogStore()) => {
 
 test('ana şalter MCCB, otomatik In: sabit Ii yazılmaz, Ii = Ii_x · kullanılan In', () => {
   const st = loadGeneric();
-  const pn = newPanel();
+  const pn = examplePanel();
   assert.ok(!(+pn.mainIn > 0)); // varsayılan: otomatik In
   pn.circuits.push({ no: '9', desc: 'Kurgu yük', kind: 'diger', phase: '3F', P: 45, cos: 0.9, L: 10, cable: 'NYY 5x25', S: 25, curve: 'C', In: 0, rcd: false });
   applyMainDevice(pn, st.get('gen-mccb-100-3p-tm-36ka'));
@@ -42,7 +42,7 @@ test('ana şalter MCCB, otomatik In: sabit Ii yazılmaz, Ii = Ii_x · kullanıla
 
 test('RCBO yerine MCB: RCBO\'dan gelen KAK kaldırılır, eşitleme kullanıcı seçimini geri almaz', () => {
   const st = loadGeneric();
-  const pn = newPanel();
+  const pn = examplePanel();
   const c = pn.circuits[0];
   c.In = 16;
   applyDevice(c, st.get('gen-rcbo-1pn-b-typea-6ka'));
@@ -62,7 +62,7 @@ test('RCBO yerine MCB: RCBO\'dan gelen KAK kaldırılır, eşitleme kullanıcı 
 
 test('devre koruması uyumu: MCCB devreye uygulanmaz, kutup sayısı – faz uyarısı', () => {
   const st = loadGeneric();
-  const pn = newPanel();
+  const pn = examplePanel();
   const m = pn.circuits[3]; // 3F motor, D eğrisi
   assert.equal(m.phase, '3F');
   assert.throws(() => applyDevice(m, st.get('gen-mccb-100-3p-tm-36ka')), /devre koruması olarak kullanılamaz/);

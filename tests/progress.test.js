@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { unzipSync, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { CadDocument } from '../src/document.js';
 import { costQuantities, computeCost, autoMatch, defaultState } from '../src/boqcost.js';
 import { parsePriceList, EXAMPLE_CSV } from '../src/prices.js';
@@ -136,8 +136,8 @@ test('fiyat farkı ve kesinti şablon motoru: kullanıcı katsayılarıyla aritm
 
 /** Pano projesi + kurgusal fiyat listesiyle keşif */
 function costOf(L = 30, extraCable = 0) {
-  const a = newPanel(); a.name = 'ADP';
-  const b = newPanel(); b.name = 'TP-1'; b.parent = 'ADP'; b.feeder = { cable: 'NYY 5x10', L: L + extraCable, S: 10, mat: 'Cu' };
+  const a = examplePanel(); a.name = 'ADP';
+  const b = examplePanel(); b.name = 'TP-1'; b.parent = 'ADP'; b.feeder = { cable: 'NYY 5x10', L: L + extraCable, S: 10, mat: 'Cu' };
   const st = defaultState();
   st.lists = [parsePriceList(EXAMPLE_CSV, { name: 'KURGUSAL' }).list];
   st.rates.XTS = 1; st.currency = 'XTS';

@@ -2,15 +2,13 @@
 // Satır kuralları src/rules/panel-rows.js'teki tek tanımdan gelir (panel.js rowIssues ile ortak); pano düzeyi
 // kurallarının bir kısmı bildirime dayalıdır (facet), bir kısmı küçük check işlevidir. Belge: docs/features/rules.md
 import { ROW_RULES, cableConflictText } from './panel-rows.js';
-import { PANEL_LEVEL, panelLevelIssues } from './panel-level.js';
+import { PANEL_LEVEL, panelLevelIssues, icnStatus } from './panel-level.js';
 import { rowRuleContext } from '../panel.js';
 import { levelText } from '../selectivity.js';
 import { t, numLocale } from '../i18n.js';
 import * as i18n from '../i18n.js';
 
 const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '?' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
-/** "Iz′ elle girilmeli" denetlenemeyen durumdur (§4.3 'unchecked'); diğer satır kuralları tablodaki şiddeti korur */
-const SEVERITY = { IzEl: 'unchecked' };
 const SEL_CLAUSE = t('IEC 60364-5-53 koruma cihazları arası seçicilik; IEC 60898-1 / IEC 60947-2 açma bantları');
 
 export default {
@@ -18,7 +16,7 @@ export default {
   desc: t('Devre ve pano denetimleri: Ib ≤ In ≤ Iz′, gerilim düşümü, otomatik kesme (Zs·Ia), KAK, motor kalkışı, kesme kapasitesi, seçicilik'),
   rules: [
     ...ROW_RULES.map((r) => ({
-      code: r.code, scope: 'circuit', severity: SEVERITY[r.kind] || r.severity, clause: r.clause, fix: r.fix,
+      code: r.code, scope: 'circuit', severity: r.severity, clause: r.clause, fix: r.fix,
       check: (t) => {
         const x = rowRuleContext(t.pn, t.row);
         return r.when(x) ? { message: r.text(x), data: { kind: r.kind } } : null;
@@ -31,7 +29,8 @@ export default {
       requirements: [{ facet: 'prop', name: 'warnMain', value: true, cardinality: 'prohibited' }],
       message: t('Ana şalter {main} A < talep akımı (Ib = {It:1} A, en yüklü faz {Imax:1} A)'),
     },
-    ...[['PNL.NOMAIN', t('Yükü birden çok panoya bölün ya da ana şalteri elle girin')], ['PNL.FEEDUNK', t('Besleme kablosunun Iz′ değerini elle girin')], ['PNL.FEEDCABLE', t('Kablo adını ya da hesap kesitini düzeltin: metraj ve tek hat adı, hesap kesiti kullanır')], ['PNL.FEEDVD', t('Besleme kablosu kesitini büyütün')], ['PNL.ICNMOT', t('Kısa devre akımını motor katkısıyla hesaplayın (KISADEVRE) ya da kesme kapasitesini büyütün')]].map(([code, fix]) => ({
+    ...[['PNL.NOMAIN', t('Yükü birden çok panoya bölün ya da ana şalteri elle girin')], ['PNL.FEEDUNK', t('Besleme kablosunun Iz′ değerini elle girin')], ['PNL.FEEDCABLE', t('Kablo adını ya da hesap kesitini düzeltin: metraj ve tek hat adı, hesap kesiti kullanır')], ['PNL.FEEDVD', t('Besleme kablosu kesitini büyütün')], ['PNL.ICNMOT', t('Kısa devre akımını motor katkısıyla hesaplayın (KISADEVRE) ya da kesme kapasitesini büyütün')],
+      ['PNL.LOADUNK', t('Devrelerin güç ve cos φ değerlerini girin')], ['PNL.LOOPUNK', t('Ze (TT\'de RA) değerini girin ya da kaynak / trafo verilerini tanımlayın')], ['PNL.ICNUNK', t('Ik3 ve Icn değerlerini kA olarak girin')], ['PNL.SUMUNK', t('Besleme şeklini seçin ve besleme hattının boyunu girin')]].map(([code, fix]) => ({
       code, scope: 'panel', severity: PANEL_LEVEL[code].severity, clause: PANEL_LEVEL[code].clause, fix,
       check: (x) => { const q = panelLevelIssues(x.pn, x.res, nf, i18n.t, cableConflictText).find((y) => y.code === code); return q ? { message: q.text } : null; },
     })),
@@ -44,7 +43,7 @@ export default {
     {
       code: 'PNL.ICN', scope: 'panel', severity: 'error', clause: t('IEC 60364-4-43 434.5.1 (kesme kapasitesi ≥ beklenen kısa devre akımı)'),
       fix: t('Daha yüksek kesme kapasiteli cihaz seçin ya da kaskadı üretici tablosuyla doğrulayın'),
-      check: (t) => (t.res.Ik3 > 0 && !(+t.pn.Icn >= t.res.Ik3)
+      check: (t) => (icnStatus(t.pn, t.res).ok === false
         ? { message: i18n.t('Kesme kapasitesi: Ik3 {Ik3} kA > Icn {Icn} kA{v1}', { Ik3: nf(t.res.Ik3, 2), Icn: nf(t.pn.Icn || 0, 1), v1: t.res.ik3Auto ? i18n.t(' (Ik3 IEC 60909 zincirinden)') : '' }) } : null),
     },
     {

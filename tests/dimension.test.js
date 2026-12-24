@@ -1,7 +1,7 @@
 // Boyutlandırma motoru (2c-8) — el hesaplarıyla doğrulama. src/net/dimension.js, src/net/protection.js
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { newPanel, computePanel, computeProject, sizeCircuits, setSizingEngine } from '../src/panel.js';
+import { examplePanel, computePanel, computeProject, sizeCircuits, setSizingEngine } from '../src/panel.js';
 import {
   dimensionProject, applyDimension, sizePanelCircuits, peTable, peAdiabatic, iaFor, deviceOf, modelOf, letThrough, conventionalI2,
   normalizeDimSettings, serializeDimSettings, cableLabel, candidateList, dimensionCsv, dimensionPack, scopePanels, kValues,
@@ -15,7 +15,7 @@ const zc = (L, S, Spe = S, n = 1) => Math.hypot((1.2 * L) / (56 * n) * (1 / S + 
 const near = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${a} ≈ ${b}`);
 /** Tek devreli kök pano */
 function panel(c, o = {}) {
-  const pn = newPanel();
+  const pn = examplePanel();
   Object.assign(pn, { name: 'ADP', ks: 1, method: 'C', ambient: 30, group: 1, supply: 'trafo', Ze: 0.2, Ik3: '', feeder: { cable: 'NYY 5x16', L: 0, S: 16, mat: 'Cu' }, ...o });
   pn.circuits = [{ no: '1', desc: 'Yük', kind: 'diger', phase: '3F', P: 10, cos: 0.9, L: 10, cable: 'NYY 5x1,5', S: 1.5, curve: 'C', In: 0, rcd: false, ...c }];
   return pn;
@@ -229,7 +229,7 @@ test('boyutlandırma: kısa devre sağlayıcısı (bara Ik1min → Zb), TT ve IT
 });
 
 test('boyutlandırma: panel.js sizeCircuits devri — motor bağlı değilken eski sonuç, bağlıyken motor', () => {
-  const mk = () => { const p = newPanel(); p.circuits[3].L = 200; return p; };
+  const mk = () => { const p = examplePanel(); p.circuits[3].L = 200; return p; };
   const ref = mk();
   const old = sizeCircuits(ref);
   // motor bağlı, ama null dönerse eski yol

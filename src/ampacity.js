@@ -103,6 +103,8 @@ export function tempFactor(ins, t, ground = false) {
   const k = keys.find((x) => x >= t - 1e-9);
   return k == null ? 0 : tab[k];
 }
+/** Demet düzeninde devre sayısı B.52.17'nin son sütununu (20) aşıyor mu: gerçek katsayı tablodaki son değerden küçüktür */
+export const groupBeyondTable = (n, mode = 'bunch') => (!KG[mode] || mode === 'bunch') && Math.round(+n || 1) > 20;
 /** Gruplama katsayısı (aradaki sayılarda bir üst devre sayısının katsayısı; tek sıra düzenlerinde 9'dan sonra azalma yok) */
 export function groupFactor(n, mode = 'bunch') {
   n = Math.max(1, Math.round(+n || 1));
@@ -124,19 +126,20 @@ export function izTable(S, { ins = 'PVC', method = 'C', loaded = 3 } = {}) {
  * o: {ins, method, loaded, ambient (hava °C), ground (toprak °C), group, groupMode, kgBuried, ksoil}
  * Gömülü (D1/D2): kθ toprak tablosundan, kg = kgBuried (B.52.18/19 elle; boşsa 1 — birden fazla devrede kgMissing),
  * kρ = ksoil (B.52.16 elle; boşsa 1 = 2,5 K·m/W).
+ * kgMissing / kgOut (demette 20'den çok devre): gerçek kg bilinmiyor, IzC yalnız üst sınırdır → In ≤ Iz′ "uygun" denemez.
  */
 export function izCorrected(S, o = {}) {
   const iz = izTable(S, o);
   if (iz == null) return null;
   const buried = isBuried(o.method);
   const kt = buried ? tempFactor(o.ins || 'PVC', o.ground ?? 20, true) : tempFactor(o.ins || 'PVC', o.ambient ?? 30);
-  let kg, kgMissing = false;
+  let kg, kgMissing = false, kgOut = false;
   if (buried) {
     kg = +o.kgBuried > 0 ? +o.kgBuried : 1;
     kgMissing = !(+o.kgBuried > 0) && Math.round(+o.group || 1) > 1;
-  } else kg = groupFactor(o.group ?? 1, o.groupMode);
+  } else { kg = groupFactor(o.group ?? 1, o.groupMode); kgOut = groupBeyondTable(o.group ?? 1, o.groupMode); }
   const ksoil = buried && +o.ksoil > 0 ? +o.ksoil : 1;
-  return { Iz: iz, kt, kg, ksoil, kgMissing, IzC: iz * kt * kg * ksoil };
+  return { Iz: iz, kt, kg, ksoil, kgMissing, kgOut, IzC: iz * kt * kg * ksoil };
 }
 
 /** In ≤ Iz' sağlayan en küçük kesit */
@@ -155,15 +158,16 @@ export const CMIN = 0.9; // IEC 60909-0:2016 Tablo 1, AG +%10 toleranslı sistem
  * kablo sayısı (S ve Spe toplam kesit verilir); büyüklükler aritmetik toplanır (güvenli taraf; src/net/dimension.js ile aynı).
  * rcd: {IdN [mA]} verilirse KAK ile otomatik kesme de değerlendirilir (TN-S, IEC 60364-4-41 411.4.5): Zs · IΔn ≤ U0
  * Ikmin ≈ cmin·U0/Zs (en küçük faz-PE arıza akımı)
+ * Ulim: Zs·Ia'nın sınırı (boşsa U0); IT'de ikinci arıza koşulu 2·Ia·Zs ≤ U için U/2 (411.6.4)
  */
-export function loopCheck({ Ze, L, S, Spe, k = 56, curve = 'B', In, U0 = 230, c = 1.2, rcd = null, x = 0, n = 1 }) {
+export function loopCheck({ Ze, L, S, Spe, k = 56, curve = 'B', In, U0 = 230, c = 1.2, rcd = null, x = 0, n = 1, Ulim = U0 }) {
   const z1 = Math.hypot(c / (k * S) + c / (k * (Spe || S)), (2 * (x > 0 ? x : 0)) / 1000 / n); // Ω/m
   const Zs = (+Ze || 0) + z1 * L;
   const Ia = (MAGNETIC[curve] || 5) * In;
   const Ik = U0 / Zs;
-  const Lmax = Ia > 0 ? Math.max(0, (U0 / Ia - (+Ze || 0)) / z1) : null;
-  const ok = Zs * Ia <= U0 + 1e-9;
+  const Lmax = Ia > 0 ? Math.max(0, (Ulim / Ia - (+Ze || 0)) / z1) : null;
+  const ok = Zs * Ia <= Ulim + 1e-9;
   const IdN = rcd && +rcd.IdN > 0 ? +rcd.IdN / 1000 : null;
   const okRcd = IdN != null ? Zs * IdN <= U0 + 1e-9 : null;
-  return { Zs, Ia, Ik, Ikmin: CMIN * Ik, ok, okRcd, viaRcd: !ok && !!okRcd, okAny: ok || !!okRcd, Lmax };
+  return { Zs, Ia, Ik, Ikmin: CMIN * Ik, Ulim, ok, okRcd, viaRcd: !ok && !!okRcd, okAny: ok || !!okRcd, Lmax };
 }

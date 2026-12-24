@@ -1,7 +1,7 @@
 // IFC4 dışa aktarma sınamaları için KURGUSAL örnek çizim (birim mm): iki oda, armatürler, priz, anahtar, pano + cetvel,
 // linye güzergâhı, tava, VSOLID, tek hat sembolü (atlanmalı), kapalı katmanda armatür (atlanmalı).
 import { CadDocument } from '../src/document.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { makeSolidEntity } from '../src/kernel3d/api.js';
 import { box } from '../src/kernel3d/mesh.js';
 
@@ -41,11 +41,11 @@ export function fixtureDoc() {
 }
 
 export function fixtureProject() {
-  const pn = newPanel();
+  const pn = examplePanel();
   pn.name = 'TP-1';
   pn.mainIn = 40;
   pn.circuits[0].catalogId = 'GEN-MCB-B6';
-  const child = newPanel();
+  const child = examplePanel();
   child.name = 'TP-1A';
   child.parent = 'TP-1';
   child.circuits = child.circuits.slice(0, 1);

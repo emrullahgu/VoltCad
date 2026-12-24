@@ -431,11 +431,11 @@ test('.vcad: kaçışlı "__proto__" da atılır; canlandırıcı yalnız gerekt
 
 test('pano yerleşimi: "__proto__" ve "constructor" adlı pano Object.prototype\'u kirletmez (O-1)', async () => {
   const { setHost } = await import('../src/ext-api.js');
-  const { newPanel } = await import('../src/panel.js');
+  const { examplePanel } = await import('../src/panel.js');
   const cab = await import('../src/ext/cabinet.js');
   const views = await import('../src/ext/cabviews.js');
-  const p1 = newPanel(); p1.name = '__proto__';
-  const p2 = newPanel(); p2.name = 'constructor';
+  const p1 = examplePanel(); p1.name = '__proto__';
+  const p2 = examplePanel(); p2.name = 'constructor';
   const project = { list: [p1, p2], cur: 0, source: null, ext: { cabinet: { schema: 1, panels: JSON.parse('{"__proto__": {"mode": "x"}}') } } };
   setHost({ project: () => project, toast() {}, h: () => ({}) });
   try {

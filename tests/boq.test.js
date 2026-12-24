@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { projectBoq, boqCsv } from '../src/boq.js';
 import { CadDocument } from '../src/document.js';
 import { ensureSymbolBlock } from '../src/symbols.js';
 
 test('metraj: kablo boyları tip bazında, şalt adetleri, semboller', () => {
-  const a = newPanel(); a.name = 'ADP';
-  const b = newPanel(); b.name = 'TP-1'; b.parent = 'ADP'; b.feeder = { cable: 'NYY 5x10', L: 30, S: 10, mat: 'Cu' };
+  const a = examplePanel(); a.name = 'ADP';
+  const b = examplePanel(); b.name = 'TP-1'; b.parent = 'ADP'; b.feeder = { cable: 'NYY 5x10', L: 30, S: 10, mat: 'Cu' };
   const doc = new CadDocument();
   ensureSymbolBlock(doc, 'VC_PRIZ_TOPRAKLI');
   doc.addEntities('x', [1, 2, 3].map((i) => ({ type: 'INSERT', layer: '0', name: 'VC_PRIZ_TOPRAKLI', insertionPoint: { x: i, y: 0 }, xScale: 1, yScale: 1, rotation: 0 })));

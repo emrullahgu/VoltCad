@@ -20,7 +20,7 @@ import { ensureDynamicSymbol } from '../src/symbols.js';
 import { TB_NAME } from '../src/titleblock.js';
 import { kitchenSink } from './integration-fixtures.js';
 import { plotPdf } from '../src/pdf.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { electricalReport } from '../src/elreport.js';
 import { ezdxfPython, hasPdftotext, hasPdfinfo, pdfPageInfo, tmpDir } from './_env.js';
 
@@ -248,13 +248,13 @@ test('elektrik hesap raporu: pano cetveli + eklenti bölümleri (topraklama ağ�
   try {
     const pdfText = async (list, tag) => { const f = path.join(tmp, `${tag}.pdf`); fs.writeFileSync(f, await electricalReport(list, { project: 'Entegrasyon' })); return execFileSync('pdftotext', ['-layout', f, '-']).toString(); };
     // eklentiler kayıtlı ama verisi yok: boş "3A. Ek hesaplar" başlığı basılmaz
-    const p0 = newPanel(); p0.name = 'ADP';
+    const p0 = examplePanel(); p0.name = 'ADP';
     assert.ok(!(await pdfText([p0], 'rapor0')).includes('Ek hesaplar'), 'verisi olmayan eklenti bölümü için boş başlık');
     // eklentilerin kendi anahtarları (extData ile yazdıkları yapı): bilinmeyen anahtara yazılırsa bölüm boş kalır
     const { extData } = await import('../src/ext-api.js');
     const eg = extData('earthgrid', {}); Object.assign(eg, st);
     const ph = extData('photometry', {}); ph.runs = runs;
-    const a = newPanel(); a.name = 'ADP';
+    const a = examplePanel(); a.name = 'ADP';
     const bytes = await electricalReport([a], { project: 'Entegrasyon' });
     const f = path.join(tmp, 'rapor.pdf');
     fs.writeFileSync(f, bytes);
