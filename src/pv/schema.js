@@ -159,7 +159,7 @@ export function checkPv(rec, validateSchema) {
     const m = pv;
     if (m.Vmp_V > 0 && m.Voc_V > 0 && m.Vmp_V >= m.Voc_V) e('/Vmp_V', t('Vmp, Voc değerinden küçük olmalı'));
     if (m.Imp_A > 0 && m.Isc_A > 0 && m.Imp_A > m.Isc_A) e('/Imp_A', t('Imp, Isc değerinden büyük olamaz'));
-    if (m.Pmax_W > 0 && m.Vmp_V > 0 && m.Imp_A > 0 && !near(m.Pmax_W, m.Vmp_V * m.Imp_A, 0.03)) w('/Pmax_W', t('Pmax ({Pmax_W} W) ≠ Vmp·Imp ({v} W) — veri sayfasını denetleyin', { Pmax_W: m.Pmax_W, v: (m.Vmp_V * m.Imp_A).toFixed(1) }));
+    if (m.Pmax_W > 0 && m.Vmp_V > 0 && m.Imp_A > 0 && !near(m.Pmax_W, m.Vmp_V * m.Imp_A, 0.03)) w('/Pmax_W', t('Pmax ({Pmax_W} W) ≠ Vmp·Imp ({v} W) — veri sayfasını denetleyin', { Pmax_W: m.Pmax_W, v: nf(m.Vmp_V * m.Imp_A) }));
     if (m.betaVoc_pct == null) w('/betaVoc_pct', t('Voc sıcaklık katsayısı yok: string hesabında −0,30 %/K kabul edilir'));
     else if (m.betaVoc_pct >= 0) w('/betaVoc_pct', t('Voc sıcaklık katsayısı negatif olmalı (%/K)'));
     if (m.alphaIsc_pct != null && m.alphaIsc_pct < 0) w('/alphaIsc_pct', t('Isc sıcaklık katsayısı genellikle pozitiftir (%/K)'));

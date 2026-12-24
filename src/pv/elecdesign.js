@@ -102,13 +102,13 @@ export function acSide(inv = {}, nInv = 1, ac = ELEC_DEFAULTS.ac, sit = {}) {
   const iz = S != null ? izCorrected(S, o) : null;
   const L = numv(ac.L) ?? 0;
   const R = S > 0 ? L / (56 * S) : null;
-  const vd = Iac != null && R != null ? (ph === 1 ? (100 * 2 * Iac * R * cos) / U0 : (100 * Math.sqrt(3) * Iac * R * cos) / U) : null;
+  const vd = Iac != null && R != null ? (ph === 1 ? (100 * 2 * Iac * R * cos) / Vac : (100 * Math.sqrt(3) * Iac * R * cos) / Vac) : null; // % evirici AC geriliminde (ör. 800 V)
   const Itot = Iac != null ? Iac * nInv : null;
   const mainIn = numv(ac.mainIn) ?? (Itot != null ? AC_RATINGS.find((x) => x >= Itot - EPS) ?? null : null);
   const spd = acSpdCheck({ spd: ac.spd, spdInv: ac.spdInv, U0, sys: ac.sys, lps: sit.lps, uwCat: ac.uwCat, L: numv(ac.Lspd) ?? L });
   const loss = Iac != null && R != null ? (ph === 1 ? 2 : 3) * Iac * Iac * R : null;
   const label = S != null ? `${ac.cableType || 'N2XH'} ${ph === 1 ? '3' : '5'}×${f(S)} mm²` : '—';
-  return { ph, P, Iac, In, S, auto, iz, L, vd, loss, Itot, mainIn, spd, label, notes, U, U0, Pac_W: P * nInv };
+  return { ph, P, Iac, In, S, auto, iz, L, vd, loss, Itot, mainIn, spd, label, notes, U: ph === 1 ? U : Vac, U0, Pac_W: P * nInv };
 }
 
 const tagOf = (g, many) => (many ? `MPPT ${g.mppt + 1}: ` : '');
@@ -137,7 +137,7 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
   // hesapları yine yapılır. Ayrı kod (PVE.STRING): "pv" kural paketinde STRING paketiyle çift bulgu üretmez.
   // PV.INPUTS hariç: giriş sayısı aşımını GESDC birleştirici kutu ile çözer (gerekirse PVE.BOX.NEED aşağıda).
   for (const k of r.checks || []) {
-    if (k.ok === false && k.severity === 'error' && k.code !== 'PV.INPUTS') add('PVE.STRING', false, 'error', `STRING denetimi (${k.code}): ${k.message}`, k.clause, k.mppt != null ? { mppt: k.mppt } : null, { src: k.code });
+    if (k.ok === false && k.severity === 'error' && k.code !== 'PV.INPUTS') add('PVE.STRING', false, 'error', t('STRING denetimi ({code}): {message}', { code: k.code, message: k.message }), k.clause, k.mppt != null ? { mppt: k.mppt } : null, { src: k.code });
   }
   let lossW = 0, boxes = 0, fuses = 0, strLen = 0, mainLen = 0;
   for (const m of used) {
@@ -165,9 +165,9 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
     g.strCable = sizeCable({ ...stopt, Ireq: g.strCurrent.Ireq, Iop: g.Imp, L: c.string.L, U: g.Ump, vdLimit: c.vd.string, S: c.string.S });
     const sc = g.strCable;
     if (sc.iz) {
-      add('PVE.STR.IZ', sc.okIz, 'error', `${tag}String kablosu ${cableLabel(sc.S)}: Iz′ = ${f(sc.iz.Iz, 0)} × ${f(sc.iz.kt)} × ${f(sc.iz.kg)} = ${f(sc.iz.IzC, 1)} A ${sc.okIz ? '≥' : '<'} gerekli ${f(sc.Ireq, 2)} A (${g.strCurrent.basis})`, CABLE_REFS.iz, g);
-      add('PVE.STR.VD', sc.okVd, 'warning', `${tag}String kablosu ΔU = 2 × ${f(sc.L, 1)} m × ${f(g.Imp)} A × R′(${f(sc.theta, 0)} °C) = ${f(sc.drop.dU)} V → %${f(sc.drop.pct)} ${sc.okVd ? '≤' : '>'} %${f(c.vd.string)}`, CABLE_REFS.vd, g);
-    } else add('PVE.STR.IZ', false, 'error', `${tag}String kablosu: ${sc.notes.join('; ')}`, CABLE_REFS.iz, g);
+      add('PVE.STR.IZ', sc.okIz, 'error', t('{tag}String kablosu {cable}: Iz′ = {Iz} × {kt} × {kg} = {IzC} A {op} gerekli {Ireq} A ({basis})', { tag, cable: cableLabel(sc.S), Iz: f(sc.iz.Iz, 0), kt: f(sc.iz.kt), kg: f(sc.iz.kg), IzC: f(sc.iz.IzC, 1), op: sc.okIz ? '≥' : '<', Ireq: f(sc.Ireq, 2), basis: g.strCurrent.basis }), CABLE_REFS.iz, g);
+      add('PVE.STR.VD', sc.okVd, 'warning', t('{tag}String kablosu ΔU = 2 × {L} m × {I} A × R′({theta} °C) = {dU} V → %{pct} {op} %{limit}', { tag, L: f(sc.L, 1), I: f(g.Imp), theta: f(sc.theta, 0), dU: f(sc.drop.dU), pct: f(sc.drop.pct), op: sc.okVd ? '≤' : '>', limit: f(c.vd.string) }), CABLE_REFS.vd, g);
+    } else add('PVE.STR.IZ', false, 'error', t('{tag}String kablosu: {notes}', { tag, notes: sc.notes.join('; ') }), CABLE_REFS.iz, g);
     // birleştirici kutu
     const inputs = numv(Array.isArray(inv.inputsPerMppt) ? inv.inputsPerMppt[Math.min(m.mppt, inv.inputsPerMppt.length - 1)] : inv.inputsPerMppt);
     g.combinerUsed = c.combiner === 'yes' || (c.combiner === 'auto' && (inputs > 0 ? m.np > inputs : g.fuse.provided && m.np > 2));
@@ -241,9 +241,9 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
   if (ac.Iac == null) add('PVE.AC.BRK', null, 'unchecked', t('Evirici AC gücü / akımı yok — AC kesici ve kablo seçilemedi'), AC_REFS.brk);
   else {
     add('PVE.AC.BRK', ac.In != null && ac.In >= ac.Iac - EPS, 'error', ac.In == null ? t('Evirici AC akımı {Iac} A için standart kesici değeri yok', { Iac: f(ac.Iac, 1) }) : t('Evirici çıkış kesicisi In = {In} A {v} Ib = {Iac} A', { In: f(ac.In, 0), v: ac.In >= ac.Iac - EPS ? '≥' : '<', Iac: f(ac.Iac, 1) }), AC_REFS.brk);
-    if (ac.iz) add('PVE.AC.CABLE', ac.iz.IzC >= (ac.In ?? 0) - EPS, 'error', `Evirici AC kablosu ${ac.label}: Iz′ = ${f(ac.iz.IzC, 1)} A ${ac.iz.IzC >= (ac.In ?? 0) - EPS ? '≥' : '<'} In ${f(ac.In, 0)} A`, AC_REFS.cable);
+    if (ac.iz) add('PVE.AC.CABLE', ac.iz.IzC >= (ac.In ?? 0) - EPS, 'error', t('Evirici AC kablosu {label}: Iz′ = {IzC} A {op} In {In} A', { label: ac.label, IzC: f(ac.iz.IzC, 1), op: ac.iz.IzC >= (ac.In ?? 0) - EPS ? '≥' : '<', In: f(ac.In, 0) }), AC_REFS.cable);
     else add('PVE.AC.CABLE', false, 'error', t('Evirici AC kablosu: In = {In} A için {IZ_SECTIONS} mm²\'ye kadar uygun kesit bulunamadı', { In: f(ac.In, 0), IZ_SECTIONS: IZ_SECTIONS[IZ_SECTIONS.length - 1] }), AC_REFS.cable);
-    if (ac.vd != null) add('PVE.AC.VD', ac.vd <= c.ac.vdLimit + EPS, 'warning', `Evirici AC kablosu ΔU = %${f(ac.vd)} ${ac.vd <= c.ac.vdLimit + EPS ? '≤' : '>'} %${f(c.ac.vdLimit)} (L = ${f(ac.L, 1)} m)`, AC_REFS.vd);
+    if (ac.vd != null) add('PVE.AC.VD', ac.vd <= c.ac.vdLimit + EPS, 'warning', t('Evirici AC kablosu ΔU = %{vd} {op} %{limit} (L = {L} m)', { vd: f(ac.vd), op: ac.vd <= c.ac.vdLimit + EPS ? '≤' : '>', limit: f(c.ac.vdLimit), L: f(ac.L, 1) }), AC_REFS.vd);
   }
   for (const k of ac.spd.checks) {
     const w = k.where === 'inv' ? t('evirici AC çıkışı SPD') : t('bağlantı panosu AC SPD');

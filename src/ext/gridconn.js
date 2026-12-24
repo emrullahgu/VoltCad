@@ -303,7 +303,7 @@ function resultNodes(A, { h, f, title, tbl, td }) {
       + (p.approx != null ? t('  ·  yaklaşık (R·P + X·Q)/U² %{approx}', { approx: f(p.approx, 3) }) : '')
       + (p.mv ? t('  ·  OG (S"kQ {v} {Sk} MVA) %{rise}', { v: p.mv.skMin ? 'min' : 'max', Sk: f(p.mv.Sk, 0), rise: f(p.mv.rise, 3) }) : '')));
   }
-  out.push(title('Bara gerilimleri — durumlar'));
+  out.push(title(t('Bara gerilimleri — durumlar')));
   out.push(tbl([t('Bara'), `U ${CASES.ref} %`, t('U üretimde %'), 'ΔU %', t('U normal (min) %'), t('U şarj (min) %')], A.buses.map((b) => h('tr', {},
     td(b.name, false), td(f(b.Uref, 2)), td(f(b.Ugen, 2)), td(f(b.rise, 3)), td(f(b.Unormal, 2)), td(f(b.Ucharge, 2))))));
   out.push(title(t('Ters güç akışı')));

@@ -99,10 +99,21 @@ function catalogDims(id) {
 /** Yerleşimi STRING tasarımına bağlar: Pmax ve (varsa) ölçüler modülden, Ns/Np/MPPT/evirici düzeni tasarımdan */
 export function linkDesign(L, d, dims = null) {
   L.strings = { ...L.strings, source: 'design', designId: d.id };
-  if (d.module?.Pmax_W) L.module = { ...L.module, Pmax_W: d.module.Pmax_W, label: d.moduleLabel || d.moduleId || t('Tasarım modülü'), catId: d.moduleId || null, sample: false };
+  L.strings.sync = designKey(d);
+  if (d.module?.Pmax_W) L.module = { ...L.module, Pmax_W: d.module.Pmax_W, label: d.moduleLabel || d.moduleId || t('Tasarım modülü'), catId: d.moduleId || null };
   const dm = dims || (d.moduleId ? catalogDims(d.moduleId) : null);
-  if (dm) Object.assign(L.module, dm, { dimsFrom: 'catalog' });
+  // katalogda mekanik ölçü yoksa örnek ölçüler kurgusal kalır (uyarı sürer); kullanıcı ölçü girince kalkar
+  if (dm) Object.assign(L.module, dm, { dimsFrom: 'catalog', sample: false });
   return L;
+}
+const designKey = (d) => `${d.moduleId || ''}|${d.module?.Pmax_W ?? ''}`;
+/** STRING tasarımında modül sonradan değiştiyse yerleşimin modül gücü / ölçüleri de güncellenir (kWp eski modülde kalmasın) */
+export function syncDesign(L) {
+  if (L?.strings?.source !== 'design') return L;
+  const d = pvDesigns().find((x) => x.id === L.strings.designId);
+  if (!d?.module) return L;
+  if (L.strings.sync == null) L.strings.sync = `${L.module?.catId || ''}|${L.module?.Pmax_W ?? ''}`;
+  return L.strings.sync === designKey(d) ? L : linkDesign(L, d);
 }
 
 /** Yerleşim kaydının string düzeni (tasarım bağlıysa tasarımın config'i) */
@@ -124,6 +135,7 @@ export function stringPlan(L) {
  * @param {object} L yerleşim kaydı; @param {number} [k] çizim birimi → m
  */
 export function computeLayout(L, k = toM()) {
+  syncDesign(L);
   const sc = (r) => (r || []).map((p) => [p[0] * k, p[1] * k]);
   const g = L.geom || {};
   const layout = layoutArray({
@@ -218,7 +230,7 @@ export function summary(L, res) {
     worst: layout.pitch.shade?.worst ? { hour: layout.pitch.shade.worst.hour, elevation: layout.pitch.shade.worst.elevation, azimuth: layout.pitch.shade.worst.azimuth } : null,
     tableSizes: layout.totals.tableSizes, boundaryArea: layout.totals.boundaryArea, planCoverage: layout.totals.planCoverage,
     strings: cabling?.ok ? cabling.totals : null, pattern: cabling?.pattern || null,
-    boq: boqRows({ name: L.name, layout, cabling, structure, mount: L.prm.mount, moduleLabel: `FV modülü — ${L.module?.label || 'modül'}` }),
+    boq: boqRows({ name: L.name, layout, cabling, structure, mount: L.prm.mount, moduleLabel: tOut('FV modülü — {label}', { label: L.module?.label || tOut('modül') }) }),
     notes: [...layout.notes, ...(cabling?.notes || [])],
   };
 }
@@ -271,8 +283,9 @@ function view(L0 = null, { onPlace = null } = {}) {
     const ds = pvDesigns();
     add(t('String tasarımı (STRING)'), h('select', { 'data-k': 'design', onchange: (e) => { const d = ds.find((x) => x.id === e.target.value); if (d) linkDesign(L, d); else L.strings.source = 'manual'; update(); build(); } },
       h('option', { value: '', selected: L.strings.source !== 'design' }, t('— elle —')), ...ds.map((d) => h('option', { value: d.id, selected: L.strings.source === 'design' && L.strings.designId === d.id }, d.name))));
-    add(t('Modül uzun kenar [m]'), num(L.module, 'length', { min: '0.1' }));
-    add(t('Modül kısa kenar [m]'), num(L.module, 'width', { min: '0.1' }));
+    const dimsEdited = () => { L.module.sample = false; L.module.dimsFrom = 'user'; };
+    add(t('Modül uzun kenar [m]'), num(L.module, 'length', { min: '0.1', onchange: dimsEdited }));
+    add(t('Modül kısa kenar [m]'), num(L.module, 'width', { min: '0.1', onchange: dimsEdited }));
     add(t('Modül gücü Pmax [W]'), num(L.module, 'Pmax_W', { min: '0' }));
     if (L.module.sample) full(h('div', { class: 'muted', style: 'font-size:11px;' + SEV.warn }, t('Örnek modül ölçüleri kurgusaldır — veri sayfasındaki değerleri girin ya da STRING tasarımına bağlayın.')));
     add(t('Yerleşim'), sel(P, 'orient', [['portrait', t('Dikey (uzun kenar eğim yönünde)')], ['landscape', t('Yatay')]]));
@@ -414,7 +427,7 @@ function pitchView() {
       ...r.notes.map((n) => h('div', { class: 'muted', style: 'font-size:11px' }, '• ' + n)));
   };
   const num = (k, l) => [h('label', {}, l), h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), 'data-k': k, oninput: (e) => { st[k] = e.target.value === '' ? null : +e.target.value; persist(); render(); } })];
-  const g = h('div', { class: 'prop-grid' }, ...num('L', t('Masa eğik derinliği L [m]')), ...num('tilt', t('Eğim β [°]')), ...num('azimuth', 'Azimut γ [°]'), ...num('lat', 'Enlem [°]'), ...num('from', t('Başlangıç (güneş saati)')), ...num('to', t('Bitiş (güneş saati)')));
+  const g = h('div', { class: 'prop-grid' }, ...num('L', t('Masa eğik derinliği L [m]')), ...num('tilt', t('Eğim β [°]')), ...num('azimuth', t('Azimut γ [°]')), ...num('lat', t('Enlem [°]')), ...num('from', t('Başlangıç (güneş saati)')), ...num('to', t('Bitiş (güneş saati)')));
   render();
   return h('div', {}, h('div', { style: 'font-weight:700;margin-top:8px' }, t('Sıra aralığı / GCR (kış gündönümü gölge ölçütü)')), g, out);
 }
@@ -436,7 +449,7 @@ function sunView() {
   };
   const num = (k, l) => [h('label', {}, l), h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), 'data-k': k, oninput: (e) => { st[k] = +e.target.value; persist(); render(); } })];
   render();
-  return h('div', {}, h('div', { class: 'prop-grid' }, ...num('lat', 'Enlem [°]'), ...num('lon', t('Boylam [°] (doğu +)')), ...num('tz', t('Saat dilimi (UTC+)')), ...num('year', t('Yıl')), ...num('month', 'Ay'), ...num('day', t('Gün')), ...num('hour', t('Saat')), ...num('minute', t('Dakika'))), out);
+  return h('div', {}, h('div', { class: 'prop-grid' }, ...num('lat', t('Enlem [°]')), ...num('lon', t('Boylam [°] (doğu +)')), ...num('tz', t('Saat dilimi (UTC+)')), ...num('year', t('Yıl')), ...num('month', t('Ay')), ...num('day', t('Gün')), ...num('hour', t('Saat')), ...num('minute', t('Dakika'))), out);
 }
 
 // ---------------- komutlar, menü, hesap sekmesi ----------------
@@ -486,10 +499,14 @@ export function pvBoq(doc, layouts = getHost()?.project?.()?.ext?.[KEY]?.layouts
   for (const L of layouts) {
     const n = count.get(L.id) || 0;
     if (!n || !L.last?.boq) continue;
-    for (const r of L.last.boq) rows.push(r.unit === 'adet' && /^FV modülü/.test(r.item) ? { ...r, qty: n } : r);
+    for (const r of L.last.boq) {
+      // kind alanı olmayan eski kayıtlarda modül satırı adından tanınır
+      const { kind, ...row } = r;
+      rows.push(kind === 'module' || (kind == null && r.unit === 'adet' && /^FV modülü/.test(r.item)) ? { ...row, qty: n } : row);
+    }
     if (n !== L.last.modules) notes.push(tOut('{name}: çizimde {n} modül var, yerleştirmede {modules} idi — taşıyıcı ve kablo metrajı için GESYERLES ile yeniden yerleştirin', { name: L.name, n, modules: L.last.modules }));
   }
-  if (free.n) rows.push({ grp: 'FV yerleşimi', item: 'FV modülü (yerleşim kaydı olmayan)', qty: free.n, unit: 'adet' });
+  if (free.n) rows.push({ grp: tOut('FV yerleşimi'), item: tOut('FV modülü (yerleşim kaydı olmayan)'), qty: free.n, unit: tOut('adet') });
   if (rows.length) notes.push(tOut('FV yerleşimi: ray, kelepçe, ayak/kanca adetleri tipik masa kabulleriyle; DC kablo boyları dik açılı güzergâh tahmini (uç iniş payı ve yüzde pay dahil); konnektörler alan kablosu uçları başına bir parça sayılmıştır.'));
   return { rows, notes, skipBlocks: [MOD_BLOCK] };
 }

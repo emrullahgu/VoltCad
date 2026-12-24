@@ -225,7 +225,7 @@ export function readPan(data, { fileName = '' } = {}) {
   const com = commercial(root);
   const rec = baseRecord('PV_MODULE', com, fileName, 'pv');
   rec.pv = pv;
-  if (pv.cellsSeries) rec.tags.push(`${pv.cellsSeries * (pv.cellsParallel || 1)} hücre`);
+  if (pv.cellsSeries) rec.tags.push(t('{n} hücre', { n: pv.cellsSeries * (pv.cellsParallel || 1) }));
   return { record: errors.length ? null : rec, errors, warnings, raw: { root, comment: com.comment, dataSource: com.source } };
 }
 

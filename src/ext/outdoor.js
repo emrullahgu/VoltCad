@@ -17,7 +17,7 @@ import {
 import { computeObtrusive, normalizeObtrusiveRules, validateObtrusiveRules, DEFAULT_OBTRUSIVE, ZONES, PERIODS } from '../light/obtrusive.js';
 import { _internal as LC } from './lightcalc.js';
 import { linePath } from '../editor.js';
-import { t, tOut, N_, numLocale, getOutLang, tn } from '../i18n.js';
+import { t, tOut, N_, numLocale, getOutLang, tn, decimalSep } from '../i18n.js';
 
 export const LAYER = 'E-AYD-DIS';
 const KEY = 'outdoor';
@@ -54,7 +54,7 @@ export function obtrusiveRulesNow() {
   return j ? normalizeObtrusiveRules(j) : DEFAULT_OBTRUSIVE;
 }
 const numOr = (v, d) => (v !== '' && v != null && Number.isFinite(+v) ? +v : d);
-const fx = (v, d = 1) => (Number.isFinite(+v) && v != null ? (+v).toFixed(d).replace('.', ',') : '—');
+const fx = (v, d = 1) => (Number.isFinite(+v) && v != null ? (+v).toFixed(d).replace('.', decimalSep(getOutLang())) : '—');
 const today = () => new Date().toISOString().slice(0, 10);
 const modelDoc = (H = getHost()) => H?.modelDoc || H?.doc || null;
 const ensureLayer = (doc) => { if (!doc.layers.has(LAYER)) doc.addLayer(LAYER, '#66ccff'); };

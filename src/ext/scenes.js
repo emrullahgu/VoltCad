@@ -26,7 +26,7 @@ import { bulgePts } from '../geometry.js';
 import { linePath } from '../editor.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { ensureUid, validUid } from '../uid.js';
-import { t, tn, tOut, N_, numLocale, parseNum, getOutLang } from '../i18n.js';
+import { t, tn, tOut, N_, numLocale, parseNum, getOutLang, decimalSep } from '../i18n.js';
 
 const KEY = 'scenes';
 const TAB = 'sahne';
@@ -493,7 +493,7 @@ export function writeScene(doc, study, scene, { contours = false } = {}) {
   const levels = sceneArcTable(study, scene).map((x) => `${clean(x.name)} %${Math.round(x.k * 100)}`).join(', ');
   const s = r.stats;
   const summary = [
-    tOut('{name} — sahne "{name2}" ({measure}, yalnız doğrudan bileşen): Emin {Emin} lx, Eort {Eavg} lx, Emax {Emax} lx, U0 {v}', { name: clean(study.name), name2: clean(scene.name), measure: study.params?.measure || 'Eh', Emin: fmtLux(s.Emin), Eavg: fmtLux(s.Eavg), Emax: fmtLux(s.Emax), v: s.U0.toFixed(2).replace('.', ',') }),
+    tOut('{name} — sahne "{name2}" ({measure}, yalnız doğrudan bileşen): Emin {Emin} lx, Eort {Eavg} lx, Emax {Emax} lx, U0 {v}', { name: clean(study.name), name2: clean(scene.name), measure: study.params?.measure || 'Eh', Emin: fmtLux(s.Emin), Eavg: fmtLux(s.Eavg), Emax: fmtLux(s.Emax), v: s.U0.toFixed(2).replace('.', decimalSep(getOutLang())) }),
     tOut('Gruplar: {levels}', { levels }),
   ];
   const ents = photometryEntities({ points: pts }, { layer: LAYER, textHeight: th, values: true, contours: cl, summary, summaryAt: [x0, y1 + th * 0.8] });

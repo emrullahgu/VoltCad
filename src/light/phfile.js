@@ -1,7 +1,7 @@
 // Fotometri dosyası katmanı (DOM'suz): EULUMDAT / IES LM-63'ün genişletilmiş okunması — IES TILT=INCLUDE ve TILT=<dosya>
 // (lamba eğim çarpanları), tip B fotometrinin tip C'ye çevrilmesi; içerik özeti (hash) ve fflate ile sıkıştırılmış
 // proje içi saklama. Tip C ve TILT=NONE dosyalarda sonuç src/photometry.js parseIes / parseLdt ile birebir aynıdır.
-import { parseIes, parseLdt } from '../photometry.js';
+import { parseIes, parseLdt, iesTokens } from '../photometry.js';
 import { C_DOMAIN, bracket, lampSetFlux } from './illum.js';
 import { deflateSync, inflateSync, strToU8, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { bytesToBase64, base64ToBytes } from '../vcadfile.js';
@@ -25,7 +25,7 @@ function splitIes(text) {
   const lines = String(text).replace(/^﻿/, '').replace(/\r\n?/g, '\n').split('\n');
   const i = lines.findIndex((l) => /^\s*TILT\s*=/i.test(l));
   if (i < 0) throw new Error(t('IES: TILT= satırı bulunamadı (LM-63 dosyası değil)'));
-  return { head: lines.slice(0, i), tilt: lines[i].trim().replace(/^TILT\s*=\s*/i, '').trim(), tok: lines.slice(i + 1).join(' ').split(/[\s,]+/).filter(Boolean) };
+  return { head: lines.slice(0, i), tilt: lines[i].trim().replace(/^TILT\s*=\s*/i, '').trim(), body: lines.slice(i + 1).join(' ') };
 }
 
 /**
@@ -51,10 +51,12 @@ export function parseTiltBlock(tok, p = 0) {
  * @param {{tiltText?: string}} [o] TILT=<dosya> için o dosyanın metni (yoksa çarpan 1 alınır, uyarı verilir)
  */
 export function parseIesEx(text, name = '', { tiltText = null } = {}) {
-  const { head, tilt: tiltKey, tok } = splitIes(text);
+  const { head, tilt: tiltKey, body } = splitIes(text);
   const warnings = [];
   let tilt = null, p = 0;
   const T = tiltKey.toUpperCase();
+  const { tok, decimalComma } = iesTokens(body, T === 'INCLUDE' ? (x) => parseTiltBlock(x, 0).next : undefined);
+  if (decimalComma) warnings.push(t('Dosyada ondalık virgül kullanılmış (LM-63 ondalık nokta ister); değerler ondalık olarak okundu'));
   if (T === 'INCLUDE') {
     const r = parseTiltBlock(tok, 0);
     tilt = { ...r.tilt, source: 'INCLUDE' }; p = r.next;

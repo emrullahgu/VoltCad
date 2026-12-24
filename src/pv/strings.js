@@ -19,7 +19,7 @@
 // arasında ters akım yolu olmadığı kabul edilir (bağımsız DC/DC girişleri). Ortak bara için design.parallelGroup verilir.
 import { perMppt } from './schema.js';
 
-import { t, numLocale } from '../i18n.js';
+import { t, numLocale, fmtNum } from '../i18n.js';
 /** Dayanaklar (madde numaraları lisanslı metinden doğrulanmalıdır; metin çoğaltılmaz) */
 export const REFS = {
   std: t('IEC 62548-1:2023 (FV diziler — tasarım gereklilikleri; IEC 62548:2016 yerine)'),
@@ -56,7 +56,7 @@ export const atT = (x, coefPct, T) => x * (1 + (coefPct / 100) * (T - 25));
 export function tempCoeffs(mod = {}, opts = {}) {
   const notes = [];
   let bVoc = fin(mod.betaVoc_pct);
-  if (bVoc == null) { bVoc = opts.betaVocDefault ?? DEFAULTS.opts.betaVocDefault; notes.push(t('βVoc verisi yok: {v} %/K kabul edildi', { v: String(bVoc).replace('.', ',') })); }
+  if (bVoc == null) { bVoc = opts.betaVocDefault ?? DEFAULTS.opts.betaVocDefault; notes.push(t('βVoc verisi yok: {v} %/K kabul edildi', { v: fmtNum(bVoc, 4) })); }
   const aIsc = fin(mod.alphaIsc_pct) ?? 0;
   let bVmp = fin(mod.betaVmp_pct), bVmpSrc = 'veri';
   if (bVmp == null && fin(mod.gammaPmp_pct) != null) { bVmp = mod.gammaPmp_pct - Math.max(0, aIsc); bVmpSrc = 'γPmp − αIsc'; }
@@ -120,7 +120,7 @@ export function stringLimits(mod = {}, inv = {}, site = {}, opts = {}) {
   const nMin = Math.max(1, nMinMppt, nMinStart);
   const nMax = Math.min(nMaxV, nMaxMppt);
   const isc = iscMax(mod, o);
-  if (isc.raised) notes.push(t('K_I en az {v} alınır (girilen değer yükseltildi)', { v: String(KI_MIN).replace('.', ',') }));
+  if (isc.raised) notes.push(t('K_I en az {v} alınır (girilen değer yükseltildi)', { v: fmtNum(KI_MIN, 4) }));
   const nM = Math.max(1, inv.nMppt || 1);
   const npMax = [];
   let npBy = 'Isc';
@@ -231,7 +231,7 @@ export function checkDesign(design = {}) {
     const tag = nM > 1 || d.config.mppts.length > 1 ? `MPPT ${i + 1}: ` : '';
     const vocMax = m.ns * L.vocTmin;
     add('PV.VOC.INV', vocMax <= inv.Vdc_max_V + EPS, 'error', i, vocMax, inv.Vdc_max_V, 'V',
-      `${tag}Voc,maks = ${m.ns} × ${f1(L.vocTmin, 2)} V = ${f1(vocMax)} V (T = ${f1(L.T.Tmin)} °C) ${vocMax <= inv.Vdc_max_V + EPS ? '≤' : '>'} evirici ${f1(inv.Vdc_max_V, 0)} V`, REFS.voc);
+      t('{tag}Voc,maks = {ns} × {voc} V = {vocMax} V (T = {T} °C) {op} evirici {Vdc} V', { tag, ns: m.ns, voc: f1(L.vocTmin, 2), vocMax: f1(vocMax), T: f1(L.T.Tmin), op: vocMax <= inv.Vdc_max_V + EPS ? '≤' : '>', Vdc: f1(inv.Vdc_max_V, 0) }), REFS.voc);
     if (fin(mod.VsysMax_V) != null) add('PV.VOC.MOD', vocMax <= mod.VsysMax_V + EPS, 'error', i, vocMax, mod.VsysMax_V, 'V',
       t('{tag}Voc,maks = {vocMax} V {v} modül en yüksek sistem gerilimi {VsysMax_V} V', { tag, vocMax: f1(vocMax), v: vocMax <= mod.VsysMax_V + EPS ? '≤' : '>', VsysMax_V: f1(mod.VsysMax_V, 0) }), REFS.voc);
     else add('PV.VOC.MOD', null, 'unchecked', i, vocMax, null, 'V', t('{tag}Modül en yüksek sistem gerilimi (VsysMax) yok — Voc,maks = {vocMax} V modül sınırıyla denetlenemedi', { tag, vocMax: f1(vocMax) }), REFS.voc);

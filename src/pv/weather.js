@@ -124,11 +124,16 @@ function pvgisRecords(records, meta, opts) {
   if (!n) throw new Error(t('PVGIS: saatlik kayıt yok'));
   const yrs = [...new Set(records.map((r) => +String(r['time(UTC)']).slice(0, 4)))].sort();
   const cy = opts.coerceYear === false ? null : (Number.isFinite(+opts.coerceYear) && opts.coerceYear ? +opts.coerceYear : 2023);
+  // PVGIS ≥ 5.2: satır damgası tam saat, ışınım değeri damga + "Irradiance Time Offset" anına ait (uydu geçişi). Damga zaten
+  // dakika taşıyorsa (eski dosyalar, ör. :0010) kayma damganın içindedir ve yeniden eklenmez.
+  const offH = meta.irradianceTimeOffsetH;
+  const offMs = Number.isFinite(offH) && Math.abs(offH) <= 1 && records.every((r) => /:\d{2}00$/.test(String(r['time(UTC)']).trim())) ? Math.round(offH * 60) * MIN : 0;
   const w = { source: 'pvgis-tmy', meta: { ...meta, tz: Number.isFinite(opts.tz) ? opts.tz : 0, coercedYear: cy, years: yrs, attribution: PVGIS_ATTR, format: 'PVGIS TMY' }, n, stepMin: 60, stamp: 'instant', t: new Float64Array(n), warnings: [] };
   for (const k of COLS) w[k] = blank(n);
   for (let i = 0; i < n; i++) {
     const r = records[i];
     w.t[i] = pvgisTime(r['time(UTC)'], cy);
+    w.t[i] += offMs;
     if (!Number.isFinite(w.t[i])) throw new Error(t('PVGIS: zaman okunamadı: {v}', { v: r['time(UTC)'] }));
     for (const [src, k] of Object.entries(PVGIS_MAP)) { const v = fnum(r[src]); w[k][i] = k === 'pressure' && Number.isFinite(v) ? v / 100 : v; }
   }
@@ -168,6 +173,7 @@ export function parsePvgisTmyJson(textOrObj, opts = {}) {
   if (!Array.isArray(recs)) throw new Error(t('PVGIS JSON: outputs.tmy_hourly yok'));
   const loc = j?.inputs?.location || {};
   const meta = { lat: +loc.latitude, lon: +loc.longitude, elev: +loc.elevation };
+  if (loc.irradiance_time_offset != null && Number.isFinite(+loc.irradiance_time_offset)) meta.irradianceTimeOffsetH = +loc.irradiance_time_offset;
   if (Array.isArray(j?.outputs?.months_selected)) meta.monthYears = j.outputs.months_selected.map((m) => [+m.month, +m.year]);
   meta.name = opts.name || `PVGIS TMY ${meta.lat}, ${meta.lon}`;
   return pvgisRecords(recs, meta, opts);
@@ -205,7 +211,7 @@ function detectSep(lines) {
  * Desteklenen: ISO 8601 ("2023-01-01 00:00", "2023-01-01T00:00:00Z", "+03:00"), "01.01.2023 00:00", "1/1/2023 0:00" (G/A/Y),
  * "20230101:0010" (PVGIS), sayı (Unix saniyesi > 1e9).
  */
-export function parseTimeStamp(s, tz = 0) {
+export function parseTimeStamp(s, tz = 0, dayFirst = null) {
   const x = String(s ?? '').trim();
   if (!x) return NaN;
   if (/^\d{9,11}(\.\d+)?$/.test(x)) return +x * 1000;
@@ -217,14 +223,40 @@ export function parseTimeStamp(s, tz = 0) {
     [y, mo, d] = [+m[1], +m[2], +m[3]]; h = +(m[4] || 0); mi = +(m[5] || 0); se = +(m[6] || 0);
     if (m[7]) off = m[7].toUpperCase() === 'Z' ? 0 : (m[7][0] === '-' ? -1 : 1) * (+m[7].slice(1, 3) + +m[7].replace(':', '').slice(3, 5) / 60);
   } else {
-    m = /^(\d{1,2})([./])(\d{1,2})\2(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(x);
+    m = /^(\d{1,2})([./-])(\d{1,2})\2(\d{4})(?:[T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([AP])M)?)?$/i.exec(x);
     if (!m) return NaN;
-    // nokta: G.A.Y (TR); eğik çizgi: A/G/Y (ABD, Excel İngilizce) — ilk alan 12'den büyükse G/A/Y
-    if (m[2] === '.' || +m[1] > 12) { d = +m[1]; mo = +m[3]; } else { mo = +m[1]; d = +m[3]; }
+    // nokta / tire: G.A.Y (TR, AB); eğik çizgi: dosya düzeyinde dayFirst (slashDayFirst), verilmemişse A/G/Y (ABD) — ilk alan 12'den büyükse G/A/Y
+    const dmy = m[2] !== '/' || (dayFirst ?? +m[1] > 12);
+    if (dmy) { d = +m[1]; mo = +m[3]; } else { mo = +m[1]; d = +m[3]; }
     y = +m[4]; h = +(m[5] || 0); mi = +(m[6] || 0); se = +(m[7] || 0);
+    if (m[8]) { if (h < 1 || h > 12) return NaN; h = (h % 12) + (m[8].toUpperCase() === 'P' ? 12 : 0); }
   }
+  // geçersiz ay / gün (ör. 13. ay, 31 Şubat) sessizce sonraki aya kaymasın
+  if (!(mo >= 1 && mo <= 12) || !(d >= 1 && d <= new Date(Date.UTC(y, mo, 0)).getUTCDate()) || h > 24 || mi > 59 || se > 59) return NaN;
   const base = Date.UTC(y, mo - 1, d, h, mi, se);
   return base - (off != null ? off : tz) * HOUR;
+}
+
+/**
+ * Eğik çizgili tarihlerin sırası DOSYA düzeyinde: G/A/Y mi A/G/Y mi. Satır satır karar verilirse G/A/Y dosyada ayın 1–12'si
+ * ay/gün yer değiştirerek okunur ve güneş konumu yanlış olur. Kural: ilk alanda 12'den büyük değer → G/A/Y; ikincide → A/G/Y;
+ * ikisi de yoksa satırlar boyunca daha sık değişen alan gündür.
+ * @param {Iterable<string>} values @returns {{dayFirst: boolean|null, ambiguous: boolean}} dayFirst null: eğik çizgili tarih yok ya da belirsiz
+ */
+export function slashDayFirst(values) {
+  let n = 0, ca = 0, cb = 0, pa = null, pb = null;
+  for (const v of values) {
+    const m = /^\s*(\d{1,2})\/(\d{1,2})\/\d{4}\b/.exec(String(v ?? ''));
+    if (!m) continue;
+    const a = +m[1], b = +m[2];
+    if (a > 12) return { dayFirst: true, ambiguous: false };
+    if (b > 12) return { dayFirst: false, ambiguous: false };
+    if (n) { if (a !== pa) ca++; if (b !== pb) cb++; }
+    pa = a; pb = b; n++;
+  }
+  if (!n) return { dayFirst: null, ambiguous: false };
+  if (ca !== cb) return { dayFirst: ca > cb, ambiguous: false };
+  return { dayFirst: null, ambiguous: true };
 }
 
 /**
@@ -284,19 +316,23 @@ export function parseWeatherCsv(text, opts = {}) {
   for (const k of COLS) w[k] = blank(n);
   // zaman
   if (col.time != null || col.date != null) {
+    let dF = slashDayFirst(rows.map((c) => c[col.time]));
+    if (dF.dayFirst == null && !dF.ambiguous && col.date != null) dF = slashDayFirst(rows.map((c) => c[col.date]));
+    const dayFirst = dF.dayFirst;
+    if (dF.ambiguous) w.warnings.push(t('Tarih sırası belirsiz (gün/ay): ay/gün/yıl kabul edildi — GG.AA.YYYY ya da YYYY-AA-GG biçimini kullanın'));
     for (let i = 0; i < n; i++) {
       const c = rows[i];
       let ms, what = c[col.time ?? col.date];
       if (col.time != null) {
-        ms = parseTimeStamp(c[col.time], tz);
+        ms = parseTimeStamp(c[col.time], tz, dayFirst);
         // ayrı "Date" + "Time" sütunları: Time yalnız saatse ("10:00") tarihle birleştirilir
         if (!Number.isFinite(ms) && col.date != null && col.date !== col.time) {
-          const h = parseClock(c[col.time]), d0 = parseTimeStamp(c[col.date], tz);
+          const h = parseClock(c[col.time]), d0 = parseTimeStamp(c[col.date], tz, dayFirst);
           if (Number.isFinite(h) && Number.isFinite(d0)) ms = d0 + h * HOUR;
           what = `${c[col.date]} ${c[col.time]}`;
         }
       } else {
-        ms = parseTimeStamp(c[col.date], tz);
+        ms = parseTimeStamp(c[col.date], tz, dayFirst);
         if (col.hour != null) {
           const raw = c[col.hour], h = parseClock(raw);
           if (Number.isFinite(h)) ms += h * HOUR;

@@ -12,7 +12,7 @@
 
 // C katlama, I(C, γ) enterpolasyonu ve 3B nokta hesabı src/light/illum.js çekirdeğindedir; bu modül eski API'yi korur.
 import { foldC, intensityC, prepareInstance, contribution, measureSpec } from './light/illum.js';
-import { t, tc } from './i18n.js';
+import { t, tc, decimalSep, getOutLang } from './i18n.js';
 export { foldC };
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
@@ -72,20 +72,24 @@ export function parseLdt(text, name = '') {
   const Ityp = toInt(L(1), t('EULUMDAT Ityp (satır 2)'));
   const Isym = toInt(L(2), t('EULUMDAT Isym (satır 3)'));
   const Mc = toInt(L(3), t('EULUMDAT Mc (satır 4)'));
-  const Dc = toNum(L(4), t('EULUMDAT Dc (satır 5)'));
+  // hesapta kullanılmayan bilgi alanları boş / bozuk olabilir (gerçek üretici dosyalarında sık): dosya reddedilmez
+  const soft = (s, what) => {
+    try { return toNum(s, what); } catch (err) { if (String(s).trim()) warnings.push(err.message); return null; }
+  };
+  const Dc = soft(L(4), t('EULUMDAT Dc (satır 5)'));
   const Ng = toInt(L(5), t('EULUMDAT Ng (satır 6)'));
-  const Dg = toNum(L(6), t('EULUMDAT Dg (satır 7)'));
+  const Dg = soft(L(6), t('EULUMDAT Dg (satır 7)'));
   if (!(Isym >= 0 && Isym <= 4)) throw new Error(t('EULUMDAT: simetri göstergesi Isym 0–4 olmalı (dosyada {v})', { v: Isym }));
   if (!(Mc >= 1) || !(Ng >= 2)) throw new Error(t('EULUMDAT: geçersiz düzlem/açı sayısı (Mc={Mc}, Ng={Ng})', { Mc, Ng }));
-  const LORL = toNum(L(22), t('EULUMDAT LORL (satır 23)'));
-  const DFF = toNum(L(21), t('EULUMDAT DFF (satır 22)'));
+  const LORL = soft(L(22), t('EULUMDAT LORL (satır 23)'));
+  const DFF = soft(L(21), t('EULUMDAT DFF (satır 22)'));
   const CFLI = toNum(L(23), t('EULUMDAT çevirme katsayısı (satır 24)'));
   const nSets = toInt(L(25), t('EULUMDAT lamba seti sayısı (satır 26)'));
   if (!(nSets >= 1)) throw new Error(t('EULUMDAT: lamba seti yok (satır 26 ≥ 1 olmalı)'));
   const sets = [];
   for (let k = 0; k < nSets; k++) {
     const b = 26 + 6 * k;
-    sets.push({ count: toInt(L(b), t('EULUMDAT {n}. set lamba adedi', { n: k + 1 })), type: L(b + 1), flux: toNum(L(b + 2), t('EULUMDAT {n}. set lamba akısı', { n: k + 1 })), color: L(b + 3), cri: L(b + 4), watt: toNum(L(b + 5) || '0', t('EULUMDAT {n}. set gücü', { n: k + 1 })) });
+    sets.push({ count: Math.round(soft(L(b), t('EULUMDAT {n}. set lamba adedi', { n: k + 1 })) ?? 1), type: L(b + 1), flux: toNum(L(b + 2), t('EULUMDAT {n}. set lamba akısı', { n: k + 1 })), color: L(b + 3), cri: L(b + 4), watt: soft(L(b + 5), t('EULUMDAT {n}. set gücü', { n: k + 1 })) ?? 0 });
   }
   if (nSets > 1) warnings.push(t('{n} lamba seti var; 1. set ({flux} lm) kullanıldı — gerekirse lamba akısını elle girin', { n: nSets, flux: sets[0].flux }));
   const tok = lines.slice(26 + 6 * nSets).join(' ').split(/\s+/).filter(Boolean);
@@ -122,10 +126,37 @@ export function parseLdt(text, name = '') {
     phiLamp: Φ, absolute: false, warnings,
     info: {
       company: L(0), lumName: L(8), lumNo: L(9), date: L(11), Ityp, Isym, Mc, Dc, Ng, Dg, DFF, LORL, CFLI, sets, DR,
-      dims: { length: toNum(L(12) || '0', tc('boyut', 'boy')), width: toNum(L(13) || '0', tc('boyut', 'en')), height: toNum(L(14) || '0', t('yükseklik')) },
+      dims: { length: soft(L(12), tc('boyut', 'boy')) ?? 0, width: soft(L(13), tc('boyut', 'en')) ?? 0, height: soft(L(14), t('yükseklik')) ?? 0 },
       watt: sets[0].watt, cdPerKlm: rel,
     },
   });
+}
+
+/** Sayı dizisi LM-63 düzenine uyuyor mu: 13 başlık değeri + açılar + şiddetler; exact: tam adet */
+function iesLayoutOk(tok, exact) {
+  if (tok.length < 13) return false;
+  const nV = +tok[3], nH = +tok[4];
+  if (!Number.isInteger(nV) || !Number.isInteger(nH) || nV < 2 || nH < 1 || !['1', '2', '3'].includes(String(+tok[5])) || !['1', '2'].includes(String(+tok[6]))) return false;
+  const need = 13 + nV + nH + nV * nH;
+  return exact ? tok.length === need : tok.length >= need;
+}
+/**
+ * TILT satırından sonraki sayılar. LM-63'te virgül ayraçtır; Türkçe / Almanca yerel ayarla yazılmış bazı dosyalarda ise
+ * ondalık işaretidir ("12,5"). Virgül ayraç sayıldığında düzen (değer adedi) tutmuyor, ondalık sayıldığında tutuyorsa ondalıktır.
+ * skip(tok): fotometrik başlıktan önce atlanacak değer sayısı (TILT=INCLUDE bloğu).
+ * @returns {{tok: string[], decimalComma: boolean}}
+ */
+export function iesTokens(text, skip = () => 0) {
+  const sep = String(text).split(/[\s,]+/).filter(Boolean);
+  if (!/\d,\d/.test(text)) return { tok: sep, decimalComma: false };
+  const raw = String(text).split(/\s+/).filter(Boolean);
+  const dec = raw.every((x) => /^[+-]?\d*(?:[.,]\d*)?(?:e[+-]?\d+)?$/i.test(x)) ? raw.map((x) => x.replace(',', '.')) : null;
+  const fits = (tok, exact) => { try { return iesLayoutOk(tok.slice(skip(tok)), exact); } catch { return false; } };
+  if (dec) for (const exact of [true, false]) {
+    if (fits(sep, exact)) return { tok: sep, decimalComma: false };
+    if (fits(dec, exact)) return { tok: dec, decimalComma: true };
+  }
+  return { tok: sep, decimalComma: false };
 }
 
 /**
@@ -159,13 +190,14 @@ export function parseIes(text, name = '') {
   if (i >= lines.length) throw new Error(t('IES: TILT= satırı bulunamadı (LM-63 dosyası değil)'));
   const tilt = lines[i].trim().replace(/^TILT\s*=\s*/i, '').trim();
   if (tilt.toUpperCase() !== 'NONE') throw new Error(t('IES: yalnız TILT=NONE desteklenir (dosyada TILT={tilt}); lamba eğim çarpanları uygulanamaz', { tilt }));
-  const tok = lines.slice(i + 1).join(' ').split(/[\s,]+/).filter(Boolean);
+  const { tok, decimalComma } = iesTokens(lines.slice(i + 1).join(' '));
+  if (decimalComma) warnings.push(t('Dosyada ondalık virgül kullanılmış (LM-63 ondalık nokta ister); değerler ondalık olarak okundu'));
   if (tok.length < 13) throw new Error(t('IES: fotometrik veri satırları eksik'));
   let p = 0;
   const nx = (what) => toNum(tok[p++], `IES ${what}`);
   const nLamps = nx(t('lamba adedi')), lmPerLamp = nx(t('lamba akısı')), mult = nx(t('çarpan'));
   const nV = Math.round(nx(t('düşey açı sayısı'))), nH = Math.round(nx(t('yatay açı sayısı')));
-  const ptype = Math.round(nx('fotometri tipi')), utype = Math.round(nx('birim tipi'));
+  const ptype = Math.round(nx(t('fotometri tipi'))), utype = Math.round(nx(t('birim tipi')));
   const width = nx(tc('boyut', 'en')), length = nx(tc('boyut', 'boy')), height = nx(t('yükseklik'));
   const BF = nx(t('balast faktörü')), second = nx(t('balast-lamba faktörü / dosya üretim türü')), watts = nx(t('giriş gücü'));
   // sürüm yılı: başlıksız 1986, IESNA91 → 1991, IESNA:LM-63-1995/2002, IES:LM-63-2019
@@ -205,6 +237,10 @@ export function parseIes(text, name = '') {
 
 function finish(ph) {
   ph.pa = ph.planes.map((q) => q.a);
+  // negatif şiddet fiziksel değildir (ölçüm gürültüsü / bozuk dosya): 0 alınır ve bildirilir
+  let neg = 0;
+  for (const pl of ph.planes) for (let i = 0; i < pl.v.length; i++) if (pl.v[i] < 0) { pl.v[i] = 0; neg++; }
+  if (neg) ph.warnings.push(t('{n} negatif ışık şiddeti değeri 0 alındı', { n: neg }));
   let Imax = 0;
   for (const pl of ph.planes) for (const v of pl.v) if (v > Imax) Imax = v;
   ph.Imax = Imax;
@@ -469,8 +505,8 @@ function chain(segs) {
   return lines;
 }
 
-/** Çizim üzerindeki aydınlık düzeyi yazısı: ≥ 10 lx tam sayı, altı bir ondalık (virgüllü) */
-export function fmtLux(v) { return v >= 9.95 ? String(Math.round(v)) : v.toFixed(1).replace('.', ','); }
+/** Çizim üzerindeki aydınlık düzeyi yazısı: ≥ 10 lx tam sayı, altı bir ondalık (ondalık ayırıcı çıktı dilinden: tr virgül, en nokta) */
+export function fmtLux(v) { return v >= 9.95 ? String(Math.round(v)) : v.toFixed(1).replace('.', decimalSep(getOutLang())); }
 
 /**
  * Çizime yazılacak nesneler: ızgara değerleri (TEXT, ortalı), eş aydınlık eğrileri (LWPOLYLINE) ve etiketleri, özet (MTEXT).

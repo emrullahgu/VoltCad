@@ -304,8 +304,8 @@ export function buildRoom(input = {}) {
       let z0 = d.z ?? 0, h = d.h;
       if (z0 >= H) { warnings.push(d.n ? t('Engel "{name}" tavanın üstünde — atlandı', { name: d.n }) : t('Engel tavanın üstünde — atlandı')); continue; }
       if (z0 + h > H + 1e-9) { warnings.push(d.n ? t('Engel "{name}" tavana kırpıldı', { name: d.n }) : t('Engel tavana kırpıldı')); h = H - z0; }
-      room.obstacles.push({ ring: r, z0, h, rho: clamp01(d.rho, 0.5), name: d.n || `Engel ${room.obstacles.length + 1}`, src: ob.src ?? null });
-    } catch (err) { warnings.push(`Engel: ${err.message}`); }
+      room.obstacles.push({ ring: r, z0, h, rho: clamp01(d.rho, 0.5), name: d.n || t('Engel {n}', { n: room.obstacles.length + 1 }), src: ob.src ?? null });
+    } catch (err) { warnings.push(t('Engel: {message}', { message: err.message })); }
   }
   return { room, warnings };
 }
@@ -669,7 +669,7 @@ export function calcSurfaces(room, { rules = DEFAULT_RULES, workplane = true, ce
     const cut = holes ? room.obstacles.filter((b) => b.z0 <= room.wp + 1e-9 && b.z0 + b.h > room.wp + 1e-9).map((b) => b.ring) : [];
     out.push(horizontalSurface({ loops: [room.ring, ...cut], z: zF + room.wp, id: `${id}:wp`, name: t('{name} — çalışma düzlemi', { name: nm }), role: 'room', edgeBand: rules.grid.edgeBand }));
   }
-  if (ceiling) out.push(horizontalSurface({ loops: [room.ring], z: zF + room.H, facing: 'down', id: `${id}:tavan`, name: `${nm} — tavan`, role: 'free', rho: room.rho.ceil }));
+  if (ceiling) out.push(horizontalSurface({ loops: [room.ring], z: zF + room.H, facing: 'down', id: `${id}:tavan`, name: t('{name} — tavan', { name: nm }), role: 'free', rho: room.rho.ceil }));
   if (wallSurfaces) for (const w of walls(room)) {
     const P = (u, v) => [w.p0[0] + w.dir[0] * u, w.p0[1] + w.dir[1] * u, zF + v];
     const loops = [[P(0, 0), P(w.L, 0), P(w.L, room.H), P(0, room.H)]];
