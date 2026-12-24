@@ -20,8 +20,9 @@ import {
   joinPath, samePath, fnv1a, unitFactor, uniqueBlockName, xrefNameFromFile, sanitizeName, markXrefsFromDb, xrefBlockWriteInfo, markDependentLayers,
   referencesOf, isBindable, xrefBlocks, isXrefBlock,
 } from '../xref.js';
-import { applyXclip, makeClip, rectPts, worldClipPolygon, encodeClip, decodeClip, chunkString, spatialFilterPairs, insertMatrix, invertMatrix, CLIP_MAX_CHUNKS, clipFitsXdata } from '../xclip.js';
-import { tess, newTessPass, primsBBox, I, apply } from '../geometry.js';
+import { applyXclip, makeClip, rectPts, worldClipPolygon, encodeClip, decodeClip, chunkString, spatialFilterPairs, bboxOf, CLIP_MAX_CHUNKS, clipFitsXdata, applyFileClips } from '../xclip.js';
+import { rebuildBlockRefs } from '../arrays.js';
+import { tess, newTessPass, fullTessPass, primsBBox, I, apply } from '../geometry.js';
 import { srcUnits as insSource, dstUnits } from '../options/sysvars.js';
 import { newId } from '../editor.js';
 import { IMAGE_STATUS, onImages, browseImage, pathDialogImage, reloadImages, searchFolder, detachImage, selectImages } from './images.js'; // Ü2.4
@@ -77,24 +78,40 @@ registerXdataField({
   set: (e, v, doc) => { if (v === 'U' && e?.name && doc) (doc._xrefUnl = doc._xrefUnl || new Set()).add(e.name); },
 });
 
+/** Blok içeriğinin blok koordinatındaki sınırları [x0,y0,x1,y1] (ters kırpmanın dış çerçevesi) */
+function blockBounds(doc, name) {
+  const out = [], b = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const q of doc.blocks.get(name)?.entities || []) { try { tess(q, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 1, styles: doc.textStyles, pass: fullTessPass() }, out); } catch { /* çizilemeyen nesne */ } }
+  const add = (l) => { const q = bboxOf(l); b[0] = Math.min(b[0], q[0]); b[1] = Math.min(b[1], q[1]); b[2] = Math.max(b[2], q[2]); b[3] = Math.max(b[3], q[3]); };
+  for (const p of out) {
+    if (p.pts && !p.infinite) add(p.pts); else if (p.rings) p.rings.forEach(add);
+    else if (p.t === 'text') { const r = (p.h || 0) * Math.max(4, String(p.str || '').length); add([p.x - r, p.y - r, p.x + r, p.y + r]); }
+    else if (p.t === 'img') add([[0, 0], [p.W, 0], [p.W, p.H], [0, p.H]].flatMap(([i, j]) => [p.o[0] + i * p.u[0] + j * p.v[0], p.o[1] + i * p.u[1] + j * p.v[1]]));
+  }
+  return b;
+}
 const clipState = new WeakMap();
-const clipSt = (w) => { let s = clipState.get(w); if (!s) { s = { busy: new Set(), objs: [] }; clipState.set(w, s); } return s; };
+const clipSt = (w) => { let s = clipState.get(w); if (!s) { s = { busy: new Set(), objs: [], into: [] }; clipState.set(w, s); } return s; };
 registerDxfWriter((e, owner, w) => {
-  // OFF ve ters kırpma AutoCAD SPATIAL_FILTER'ına yazılmaz (ters için ayrı XRECORD gerekir): yalnız VoltCAD XDATA'sında
-  if (e?.type !== 'INSERT' || !e._xclip || e._xclip.on === false || e._xclip.invert || e._xf || !w.doc.blocks.has(e.name)) return false;
+  if (e?.type !== 'INSERT' || !e._xclip || e._xf || !w.doc.blocks.has(e.name)) return false;
   const st = clipSt(w);
   if (st.busy.has(e)) return false;
   const arr = w.out.a, start = arr.length;
   st.busy.add(e);
   try { w.writeEnt(e, owner); } finally { st.busy.delete(e); }
   if (w.out.a !== arr || arr.length <= start + 1 || arr[start][1] !== 'INSERT' || arr[start + 1][0] !== 5) return true;
-  const ih = arr[start + 1][1], d1 = w.H(), d2 = w.H(), fh = w.H();
-  arr.splice(start + 2, 0, [102, '{ACAD_XDICTIONARY'], [360, d1], [102, '}']);
-  const inv = invertMatrix(insertMatrix(e, w.doc.blocks.get(e.name)));
+  // korunan (yabancı) uzantı sözlüğü varsa ona eklenir: bir nesnede iki sözlük olamaz
+  let have = null;
+  for (let i = start + 2; i < arr.length && !(i > start + 2 && arr[i][0] === 0) && !have; i++) if (arr[i][0] === 102 && arr[i][1] === '{ACAD_XDICTIONARY') have = arr[i + 1]?.[1];
+  const ih = arr[start + 1][1], d1 = have || w.H(), d2 = w.H(), fh = w.H();
+  if (have) st.into.push([have, d2]);
+  else {
+    arr.splice(start + 2, 0, [102, '{ACAD_XDICTIONARY'], [360, d1], [102, '}']);
+    st.objs.push([0, 'DICTIONARY'], [5, d1], [330, ih], [100, 'AcDbDictionary'], [280, '1'], [281, '1'], [3, 'ACAD_FILTER'], [360, d2]);
+  }
   st.objs.push(
-    [0, 'DICTIONARY'], [5, d1], [330, ih], [100, 'AcDbDictionary'], [280, '1'], [281, '1'], [3, 'ACAD_FILTER'], [360, d2],
     [0, 'DICTIONARY'], [5, d2], [330, d1], [100, 'AcDbDictionary'], [280, '1'], [281, '1'], [3, 'SPATIAL'], [360, fh],
-    ...spatialFilterPairs(e._xclip, { handle: fh, owner: d2, num: w.num, inverse: inv }),
+    ...spatialFilterPairs(e._xclip, { handle: fh, owner: d2, num: w.num, bounds: e._xclip.invert ? blockBounds(w.doc, e.name) : null }),
   );
   return true;
 });
@@ -114,6 +131,11 @@ registerDxfFinalizer((w) => {
     const os = w.find((p, i) => p[0] === 0 && p[1] === 'SECTION' && P[i + 1]?.[1] === 'OBJECTS');
     const oe = w.find((p) => p[0] === 0 && p[1] === 'ENDSEC', os);
     P.splice(oe, 0, ...st.objs);
+    for (const [root, d2] of st.into) {
+      const di = w.find((p, i) => p[0] === 5 && p[1] === root && P[i - 1]?.[0] === 0 && P[i - 1][1] === 'DICTIONARY', os);
+      const de = di < 0 ? -1 : w.find((p) => p[0] === 0, di);
+      if (de > 0) P.splice(de, 0, [3, 'ACAD_FILTER'], [360, d2]);
+    }
     const cs = w.find((p, i) => p[0] === 0 && p[1] === 'SECTION' && P[i + 1]?.[1] === 'CLASSES');
     if (cs >= 0) {
       const ce = w.find((p) => p[0] === 0 && p[1] === 'ENDSEC', cs);
@@ -127,6 +149,10 @@ registerDxfFinalizer((w) => {
 // ---------------------------------------------------------------- yükleme / açılış
 
 registerLoadHook((db, doc) => {
+  // AutoCAD'in kırpma sınırları (SPATIAL_FILTER); VoltCAD XDATA'sı önce okunmuştur (dxfcompat.js)
+  const cl = applyFileClips(db, [[...doc.items.values()].map((i) => i.e), ...(doc.layouts || []).map((L) => L.entities), ...[...doc.blocks.values()].map((b) => b?.entities)]);
+  for (const e of cl) dropPassFilter(e);
+  if (cl.length) queueClipRebuild(doc);
   const names = markXrefsFromDb(doc, db);
   if (!names.length) return;
   applyUnloadMarks(doc);
@@ -141,6 +167,15 @@ function applyUnloadMarks(doc) {
   for (const n of doc._xrefUnl || []) { const b = doc.blocks.get(n); if (isXrefBlock(b) && !(b.entities || []).length) unloadXref(doc, n); }
   delete doc._xrefUnl;
 }
+/** Sınır artık _xclip'tedir: korunan uzantı sözlüğündeki özgün ACAD_FILTER ağacı bir daha yazılmaz (yoksa silinen kırpma geri gelirdi) */
+function dropPassFilter(e) {
+  const p = e._pass, rk = p?.objs && Object.keys(p.objs).find((k) => k.replace(/^0+/, '').toUpperCase() === String(p.xdict || '').replace(/^0+/, '').toUpperCase()), root = rk && p.objs[rk];
+  const i = Array.isArray(root) ? root.findIndex((q) => q[0] === 3 && String(q[1]).toUpperCase() === 'ACAD_FILTER') : -1;
+  if (i < 0) return;
+  const rest = root.filter((_, k) => k !== i && k !== i + 1);
+  if (rest.some((q) => q[0] === 3)) p.objs = { ...p.objs, [rk]: rest };
+  else { delete p.objs; delete p.xdict; if (!Object.keys(p).some((k) => k !== 'cls')) delete e._pass; }
+}
 function queueClipRebuild(doc) {
   if (!doc || doc._xclipQ) return;
   doc._xclipQ = true;
@@ -148,6 +183,8 @@ function queueClipRebuild(doc) {
     delete doc._xclipQ;
     let n = 0;
     for (const it of doc.items?.values?.() || []) if (it.e?._xclip) { doc._build(it); n++; }
+    const nest = [...doc.blocks].filter(([, b]) => (b?.entities || []).some((q) => q?._xclip)).map(([k]) => k); // iç içe kırpma
+    if (nest.length) { rebuildBlockRefs(doc, nest); n++; }
     if (n) doc.emit?.('change');
   });
 }
@@ -251,6 +288,7 @@ async function prepare(doc, name, f, parsed = null, { chain = [], depth = 0, tak
   const { db, hash, size } = parsed || (await parseFile(f, doc));
   if (!depth) { taken.add(name.toUpperCase()); if (host && desk()) chain = [host]; } // ana çizimin kendisi de zincirdedir
   done.add(name);
+  applyFileClips(db, [db.entities, ...(db.blocks || []).map((b) => b.entities)]); // dosyanın kendi içindeki kırpılmış eklemeler
   const content = buildXrefContent(db, name, { doc, takenNames: taken, parentPath: f.path || null, shared });
   const items = [{ name, content, meta: { found: f.path || null, file: f.name, hash, size, loadedAt: new Date().toISOString() } }];
   const missing = [];

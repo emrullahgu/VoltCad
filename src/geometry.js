@@ -1,5 +1,6 @@
 // Varlıkları (entity) çizilebilir ilkel öğelere (primitive) dönüştürür.
 // Matris: [a, b, c, d, e, f]  =>  x' = a*x + c*y + e ; y' = b*x + d*y + f
+import { clipNested } from './xclip.js'; // döngüsel içe aktarma: yalnız çağrı anında kullanılır
 import { mlinePaths } from './mline.js';
 import { dimDisplayBlock } from './dimblock.js'; // Ü2.10b
 import { tessRaster, imgBox } from './raster/prims.js'; // Ü2.4
@@ -567,13 +568,19 @@ export function tess(e, ctx, out) {
               ents = blk.entities.filter((_, i) => keep.has(i));
               budget.left -= blk.entities.length - ents.length; // elenenler de gezildi
             }
-            const n = cols * rows;
+            const n = cols * rows, from = out.length;
             for (let k = 0; k < n; k++) {
               if (!spend(budget)) break; // her kopya da bir birim: boş bloğun dizisi de sınırlı
               const c = k % cols, r = (k - c) / cols;
               const local = mul(translate(ip.x, ip.y), mul(rotate(e.rotation || 0), mul(translate(c * (e.columnSpacing || 0), r * (e.rowSpacing || 0)), mul(scale(e.xScale ?? 1, e.yScale ?? 1), translate(-bp.x, -bp.y)))));
               childCtx.m = mul(mo, local);
               children(ents);
+            }
+            if (ctx.depth && e._xclip) { // üst düzey eklemeyi belgenin ilkel süzgeci kırpar
+              const res = clipNested(e, blk, out.slice(from), mo);
+              out.length = from;
+              for (const p of res) out.push(p);
+              budget.seen = Math.min(budget.seen, out.length);
             }
           } else {
             childCtx.m = m;

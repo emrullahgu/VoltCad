@@ -833,7 +833,19 @@ export function xrefTableFromLibredwg(lib, ptr, T) {
 /** Ayrıştırıcı çıktısının 'xref' alanı: {table, insbase} — insbase: dosyanın $INSBASE değeri (dış referans taban noktası) */
 export function xrefInfoFromLibredwg(lib, ptr, T, db = null) {
   const ib = db?.header?.INSBASE;
-  return { table: xrefList(lib, ptr, T), insbase: ib && Number.isFinite(+ib.x) ? { x: +ib.x, y: +ib.y || 0, z: +ib.z || 0 } : null };
+  return { table: xrefList(lib, ptr, T), insbase: ib && Number.isFinite(+ib.x) ? { x: +ib.x, y: +ib.y || 0, z: +ib.z || 0 } : null, clips: clipsFromLibredwg(db) };
+}
+const hx = (h) => String(h ?? '').toUpperCase().replace(/^0+(?=.)/, '');
+/** Kırpma süzgeçleri (XCLIP): [{ins: ekleme tutamacı | null, xdict, pts, on, inverse, transform}]; SPATIAL → ACAD_FILTER → uzantı sözlüğü → INSERT */
+export function clipsFromLibredwg(db) {
+  const list = db?.objects?.SPATIAL_FILTER || [];
+  if (!list.length) return [];
+  const own = new Map((db.objects.DICTIONARY || []).map((d) => [hx(d.handle), hx(d.ownerHandle)])), out = [];
+  for (const f of list) {
+    const x = own.get(hx(f.ownerHandle));
+    if (x) out.push({ xdict: x, ins: own.get(x) || null, pts: (f.vertices || []).flatMap((v) => [v.x, v.y]), on: !!f.clipBoundaryVisible, inverse: [...(f.invertBlockMatrix || [])], transform: [...(f.matrix || [])] });
+  }
+  return out;
 }
 function xrefList(lib, ptr, T) {
   const out = [];

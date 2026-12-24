@@ -96,14 +96,17 @@ test('XDATA kodlaması: parçalara bölünür, eksik parça kabul edilmez', () =
   assert.equal(decodeClip('bozuk'), null);
 });
 
-test('SPATIAL_FILTER grupları: dikdörtgen iki köşe, ters ekleme matrisi sütun öncelikli', () => {
+test('SPATIAL_FILTER grupları: dikdörtgen iki köşe, köşeler blok koordinatında, iki matris birim (satır öncelikli)', () => {
   const num = (v) => String(+(+v).toPrecision(15));
-  const r = spatialFilterPairs({ pts: [0, 0, 10, 0, 10, 5, 0, 5] }, { handle: 'A1', owner: 'A0', num, inverse: [1, 0, 0, 1, -100, -50] });
+  const r = spatialFilterPairs({ pts: [0, 0, 10, 0, 10, 5, 0, 5] }, { handle: 'A1', owner: 'A0', num });
   assert.equal(r[0][1], 'SPATIAL_FILTER');
   assert.equal(r.find((p) => p[0] === 70)[1], '2');
   const m40 = r.filter((p) => p[0] === 40).map((p) => +p[1]);
   assert.equal(m40.length, 24);
-  assert.deepEqual(m40.slice(0, 12), [1, 0, 0, 0, 1, 0, 0, 0, 1, -100, -50, 0]);
+  const id = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
+  assert.deepEqual(m40, [...id, ...id]);
+  assert.equal(r.find((p) => p[0] === 71)[1], '1');
+  assert.equal(spatialFilterPairs({ pts: [0, 0, 10, 0, 5, 8], on: false }, { handle: 'B', owner: 'C', num }).find((p) => p[0] === 71)[1], '0');
   const poly = spatialFilterPairs({ pts: [0, 0, 10, 0, 5, 8] }, { handle: 'B', owner: 'C', num });
   assert.equal(poly.find((p) => p[0] === 70)[1], '3');
 });
