@@ -12,6 +12,19 @@ import { budget } from './_env.js';
 
 const near = (a, b, tol, msg = '') => assert.ok(Math.abs(a - b) <= tol, `${msg} beklenen ${b}, bulunan ${a}`);
 
+test('IFC: ortada eksik noktalı virgül sonraki kaydı yutmaz, eksiklik bildirilir', async () => {
+  const { text } = sampleIfc();
+  const damaged = text.replace(/\);\s*#(\d+)=/, ')\n#$1=');
+  assert.notEqual(damaged, text);
+  const C = createIfcClient({ worker: false });
+  const res = await C.load('hasarlı', damaged);
+  assert.equal(res.summary.counts.elements, (await C.load('sağlam', text)).summary.counts.elements);
+  assert.ok(res.warnings.some((m) => /1 bozuk kayıt/.test(m)));
+  const badNumber = await C.load('sayı', text.replace('0.0174532925199433', '1e999'));
+  assert.ok(badNumber.warnings.some((m) => /1 bozuk kayıt/.test(m)));
+  C.terminate();
+});
+
 /** Olay döngüsü gözcüsü: 5 ms aralıklı zamanlayıcının en büyük gecikmesi */
 function watchLoop() {
   let last = performance.now(), maxGap = 0, ticks = 0;

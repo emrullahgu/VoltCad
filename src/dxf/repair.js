@@ -69,13 +69,13 @@ function nameOf(b, s, e) {
 }
 /** Sayı bekleyen kodlarda değerin geçerli olup olmadığı (ilk karakterler; ağır düzenli ifade yok) */
 const isReal = (c) => (c >= 10 && c < 60) || (c >= 110 && c < 150) || (c >= 210 && c < 240) || (c >= 460 && c < 470) || (c >= 1010 && c < 1060);
-function numOk(b, s, e) {
+function numOk(b, s, e, integer = false) {
   while (s < e && (b[s] === SP || b[s] === TAB)) s++;
   while (e > s && (b[e - 1] === SP || b[e - 1] === TAB)) e--;
-  if (e <= s) return false;
-  let digits = 0;
-  for (let i = s; i < e; i++) { const c = b[i]; if (c >= 48 && c <= 57) digits++; else if (!(c === 43 || c === 45 || c === 46 || c === 101 || c === 69 || c === 68 || c === 100)) return false; }
-  return digits > 0;
+  if (e <= s || e - s > 512) return false;
+  const token = String.fromCharCode(...b.subarray(s, e));
+  if (integer) return /^[+-]?\d+$/.test(token) && Number.isSafeInteger(Number(token));
+  return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[EeDd][+-]?\d+)?$/.test(token) && Number.isFinite(Number(token.replace(/[Dd]/, 'E')));
 }
 
 /** Tam sayı bekleyen kodlar */
@@ -164,7 +164,12 @@ export function repairDxfText(b) {
     if (code === 0) {
       if (stuck) { dropped++; cut(recAt, s1); stuck = false; }
       last = 0; checkShape();
-      if (name === 'EOF') { closeTo(s1, 'SECTION'); eof = true; break; }
+      if (name === 'EOF') {
+        closeTo(s1, 'SECTION'); eof = true;
+        // Birleşmiş dosyada ilk EOF'tan sonraki kayıtlar okuyucuya ulaşmaz.
+        for (let i = at; i < n; i++) if (b[i] > SP && b[i] !== 0x1A) { odd++; break; }
+        break;
+      }
       if (name === 'SECTION') { closeTo(s1, 'SECTION'); wantSec = true; } else if (name === 'ENDSEC') { closeTo(s1, 'ENDSEC'); if (!sec) { cut(s1, at); } sec = ''; }
       else if (name === 'TABLE') { closeTo(s1, 'TABLE'); table = true; } else if (name === 'ENDTAB') table = false;
       else if (name === 'BLOCK' && sec === 'BLOCKS') { closeTo(s1, 'BLOCK'); block = true; } else if (name === 'ENDBLK' && sec === 'BLOCKS') { if (poly) closeTo(s1, 'SEQEND'); block = false; }
@@ -194,7 +199,7 @@ export function repairDxfText(b) {
     else if (codepage && code === 3) { // tanınmayan kod sayfasıyla LibreDWG bütün adları bozuk çözer
       codepage = false; if (!CODEPAGE.test(upText(b, s2, e2))) { odd++; cut(s2, e2); parts.push(enc.encode('ANSI_1254')); }
     } else if (code === 1 && rec === 'CLASS') classes.add(nameOf(b, s2, e2));
-    else if (isInt(code) && e2 > s2 && !numOk(b, s2, e2)) odd++; // LibreDWG 0 okur (renk, bayrak, sayı)
+    else if (isInt(code) && e2 > s2 && !numOk(b, s2, e2, true)) odd++; // LibreDWG 0 okur (renk, bayrak, sayı)
     else if (isReal(code) && !numOk(b, s2, e2)) { // okunamayan sayı: 0 yazılır (LibreDWG burada okumayı bırakıyordu), nesne "geometrisi hatalı" sayılır
       cut(s2, e2); parts.push(enc.encode('0.0')); if (!recBad) { badNumbers++; recBad = true; }
     }

@@ -123,7 +123,20 @@ async function consumeShareTarget() {
 if (WEB) {
   caps = detectFileCaps({ desktop: false, win: window, nav: navigator, ios: platform() === 'ios', standalone: standalone() });
   svc = createFileService({ caps, win: window, nav: navigator, download: (...a) => attached?.download?.(...a),
-    taken: async (handle) => { if (!(await registry.fileTabs?.handleElsewhere?.(handle))) return false; toast(t('{name} başka bir sekmede açık; farklı bir ad seçin.', { name: handle.name || '' }), true); return true; } });
+    taken: async (handle) => {
+      if (H()?.modelDoc?._damaged && origin?.handle) {
+        // Farklı kaydet penceresinde aynı dosya yeniden seçilebilir. Ad değil dosya kimliği karşılaştırılır.
+        let same = true;
+        try { same = await origin.handle.isSameEntry(handle); } catch { /* kimlik doğrulanamadı */ }
+        if (same) {
+          toast(t('{name} hasarlı okundu; elinizdeki tek kopya olabileceği için üzerine yazılmaz. Farklı bir ad seçin.', { name: origin.name }), true);
+          return true;
+        }
+      }
+      if (!(await registry.fileTabs?.handleElsewhere?.(handle))) return false;
+      toast(t('{name} başka bir sekmede açık; farklı bir ad seçin.', { name: handle.name || '' }), true);
+      return true;
+    } });
   if (caps.opfs) recent = createRecentStore({ meta: jsonStore(KEY_RECENT), blobs: opfsBlobs(() => navigator.storage.getDirectory()) });
   setFilePlatform({
     caps,

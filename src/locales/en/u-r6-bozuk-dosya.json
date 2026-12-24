@@ -1,4 +1,13 @@
 {
+  "Eğri derecesi geçersiz ya da çok büyük. Çizim açılmadı.": "The curve degree is invalid or too large. The drawing was not opened.",
+  "IFC dosyasında {n} bozuk kayıt var. Model eksik olabilir.": "The IFC file contains {n} damaged records. The model may be incomplete.",
+  "Proje yapısı bozuk. Nesne, katman ya da tanım listesi okunamadı.": "The project structure is damaged. An object, layer or definition list could not be read.",
+  "Nesne kimlikleri tutarsız. Gruplar ya da kısıtlamalar eksik olabilir.": "Object IDs are inconsistent. Groups or constraints may be incomplete.",
+  "Proje arşivi çok büyük.": "The project archive is too large.",
+  "Projede {n} gömülü dosya eksik. Resimler ya da katı cisimler eksik görünebilir.": {
+    "one": "One embedded file is missing from the project. Images or solids may be incomplete.",
+    "other": "{n} embedded files are missing from the project. Images or solids may be incomplete."
+  },
   "Çizim belleğe sığmadı; dosya çok büyük ya da bozuk.": "The drawing did not fit in memory; the file is too large or damaged.",
   "Dosya hasarlı okundu; özgün dosyanın üzerine yazılmaz": "The file was read as damaged; the original file is not overwritten",
   "Proje dosyası yarım ya da bozuk: baştan {n} nesne kurtarıldı, dosyanın geri kalanı okunamadı.": {

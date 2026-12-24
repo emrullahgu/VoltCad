@@ -140,6 +140,12 @@ export function decodeVcad(input, { onBadCrc } = {}) {
   if (!isZip(bytes)) return { obj: parseJson(decodeUtf8(bytes)), zip: false, media: 0, warnings };
   let files;
   try { files = unzipLimited(bytes, { what: t('Proje arşivi'), onBadCrc }); } catch (err) { throw err instanceof ZipLimitError ? err : new Error(t('Proje arşivi (zip) bozuk: {err}', { err: err?.message || err })); } // zip bombasına karşı sınırlı (zipsafe.js)
+  return decodeVcadEntries(files);
+}
+
+/** Açılmış girdiler: yarım arşiv kurtarılırken ikinci kez sıkıştırıp açmaya gerek yok. */
+export function decodeVcadEntries(files) {
+  const warnings = [];
   const main = files[VCAD_ZIP_JSON] ? VCAD_ZIP_JSON : Object.keys(files).find((p) => !p.includes('/') && /\.json$/i.test(p));
   if (!main) throw new Error(t('Proje arşivinde {name} yok', { name: VCAD_ZIP_JSON }));
   const cache = new Map();
@@ -147,7 +153,8 @@ export function decodeVcad(input, { onBadCrc } = {}) {
   const obj = parseJson(strFromU8(files[main]), (k, v) => {
     if (k === 'mesh' && typeof v === 'string' && v.startsWith(MESH_REF_PREFIX)) { // d3a/kernel3d: ikili ağ girdisi → 'vcm1:' dizgisi
       const path = v.slice(MESH_REF_PREFIX.length), f = files[path];
-      if (f) return MESH_DATA_PREFIX + bytesToBase64(f);
+      if (cache.has(v)) return cache.get(v);
+      if (f) { const mesh = MESH_DATA_PREFIX + bytesToBase64(f); cache.set(v, mesh); return mesh; }
       warnings.push(t('Katı ağı bulunamadı: {path}', { path }));
       return v;
     }
@@ -155,7 +162,8 @@ export function decodeVcad(input, { onBadCrc } = {}) {
       const body = v.slice(BREP_REF_PREFIX.length), hash = body.indexOf('#');
       const path = hash >= 0 ? body.slice(0, hash) : body, kind = hash >= 0 ? body.slice(hash + 1) : 'bin';
       const f = files[path];
-      if (f && BREP_PREFIX_OF[kind]) return BREP_PREFIX_OF[kind] + bytesToBase64(f);
+      if (cache.has(v)) return cache.get(v);
+      if (f && BREP_PREFIX_OF[kind]) { const brep = BREP_PREFIX_OF[kind] + bytesToBase64(f); cache.set(v, brep); return brep; }
       warnings.push(t('Katının B-rep verisi bulunamadı (ağıyla açıldı): {path}', { path }));
       return v;
     }

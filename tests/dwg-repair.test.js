@@ -83,6 +83,7 @@ test('ortası sıfırla dolu DWG (yarım indirme): sağlam nesneler açılır, b
 
 test('kabı çözülemeyen dosyadan okunabilen içerik "eksik olabilir" diye bildirilir', () => {
   assert.equal(damageReport({ status: 'failed' }, 0, false).critical, true);
+  assert.equal(damageReport({ status: 'unreliable' }, 0, false).critical, true);
   assert.equal(damageReport({ status: 'harmless', part: true }, 0, false).critical, true);
   assert.equal(damageReport({ status: 'clean' }, 0, false), null);
 });

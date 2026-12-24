@@ -390,6 +390,14 @@ test('parser.worker: reclaim bayrağıyla ayrıştırma bitince idle bildirir, b
   await globalThis.self.onmessage({ data: { id: 13, name: 'bozuk.dwg', buffer: new ArrayBuffer(8), geom: 0, reclaim: true } });
   assert.equal(out.at(-1).idle, true);
   assert.equal(out.at(-1).id, 13);
+  const project = (o) => new TextEncoder().encode(JSON.stringify({ format: 'voltcad', ...o })).buffer;
+  await globalThis.self.onmessage({ data: { id: 14, name: 'a.vcad', project: true, buffer: project({ entities: [null] }) } });
+  assert.equal(out.at(-1).ok, false);
+  assert.match(out.at(-1).error, /Proje yapısı bozuk/);
+  await globalThis.self.onmessage({ data: { id: 15, name: 'a.vcad', project: true, buffer: project({ entities: [], idMap: [1] }), reclaim: true } });
+  assert.equal(out.at(-2).pack.fromVer, 1);
+  assert.equal(out.at(-2).pack.damage.mapping, true);
+  assert.equal(out.at(-1).idle, true);
 });
 
 // ------------------------------------------------------------------ arayüz modülü (src/ext/mobilperf.js, DOM'suz sahte ana makineyle)

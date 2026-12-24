@@ -125,3 +125,12 @@ test('LibreDWG okuyucusunu sonsuz döngüye sokan görsel stil kaydı ayıklanı
   assert.equal(dec(r.bytes).split('VISUALSTYLE').length, S.split('VISUALSTYLE').length - 1);
   assert.equal(open(r.bytes).entities.length, 10);
 });
+
+test('bozuk sayı biçimi, taşma ve erken EOF eksik çizim olarak bildirilir', () => {
+  for (const value of ['1.2.3', '4e+', '1e9999', '2-3']) {
+    const r = repairDxf(enc('0\nSECTION\n2\nENTITIES\n0\nPOINT\n10\n' + value + '\n20\n1\n0\nENDSEC\n0\nEOF\n'));
+    assert.equal(r.badNumbers, 1, value);
+    assert.match(dec(r.bytes), /10\n0\.0\n/);
+  }
+  assert.ok(open(enc(FULL + FULL)).damage?.critical);
+});

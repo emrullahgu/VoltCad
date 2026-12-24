@@ -66,6 +66,7 @@ export function createIfcHandler(post, { slice = 16, webIfc = findWebIfc } = {})
               t0 = now();
             }
           }
+          if (W.M.damaged) warn(N_('IFC dosyasında {n} bozuk kayıt var. Model eksik olabilir.'), { n: W.M.damaged });
           cache.set(String(msg.key), W);
           const meshes = meshGroups(W, { spaces: !!msg.opts?.spaces3d });
           post({ id, type: 'done', result: { key: String(msg.key), summary: W.summary, meshes, engine, warnings, _warnMeta: warnMeta } }, meshes.map((m) => m.positions.buffer));

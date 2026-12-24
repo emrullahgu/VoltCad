@@ -106,6 +106,7 @@ function onReply(d) {
   const P = state.pending.get(d.id);
   if (!P) return;
   if (!d.ok) { state.pending.delete(d.id); return; }
+  if (d.pack) { state.pending.delete(d.id); return; } // .vcad: DWG/DXF yükleme kancası çalışmaz
   P.parseSec = (now() - P.t0) / 1000;
   // zayıf başvuru: yan ayrıştırmanın (yükseltilmeyen aday) çizimi bellekte tutulmaz
   P.db = d.db && typeof d.db === 'object' ? (typeof WeakRef === 'function' ? new WeakRef(d.db) : { deref: () => d.db }) : null;

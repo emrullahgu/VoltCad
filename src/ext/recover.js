@@ -38,7 +38,9 @@ async function openAs(name, data, path) {
   if (!kind) { H.toast(t('{name} tanınan bir çizim değil (DWG, DXF ya da VoltCAD projesi içeriği yok).', { name }), true); return false; }
   const as = openName(name, kind), before = loads;
   await H.tabCore.openAny(as, data, as === name ? path : null); // yedeğin yolu belgeye bağlanmaz
-  return loads !== before;
+  const opened = loads !== before;
+  if (opened && /\.(bak|sv\$)$/i.test(name)) (H.modelDoc || H.doc).dirty = true;
+  return opened;
 }
 for (const e of ['bak', 'sv$']) registerFileImporter(e, (name, buffer, { path } = {}) => openAs(name, buffer, path || null));
 
@@ -74,7 +76,6 @@ export async function run(file = null) {
   if (!ok) return null; // neden açılamadığı bildirildi
   const doc = H.modelDoc || H.doc, found = auditReport(doc).total;
   const fixed = found ? auditFix(doc, { label: t('Kurtarma onarımı') }) : null;
-  if (doc._damaged) doc.dirty = true; // kurtarılan içerik henüz hiçbir dosyada yok: kapatırken sorulsun
   H.editor?.render?.(); H.renderer?.request?.();
   const lines = recoverLines({ loss, found, fixed, n: doc.items.size, layers: doc.layers.size });
   const { h } = H;

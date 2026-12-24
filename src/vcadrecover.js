@@ -4,13 +4,13 @@
 //   - Sağlaması (CRC) tutmayan girdi: içerik kullanılır ama proje "hasarlı" sayılır.
 // Kurtarma yapıldıysa sonuçta `damage` vardır: ekran uyarır ve özgün dosyanın üzerine yazılmaz (src/ext/openguard.js).
 // Sınamalar: tests/vcad-recover.test.js · Belge: docs/features/bozuk-dosya.md
-import { Inflate, zipSync } from 'three/examples/jsm/libs/fflate.module.js';
-import { decodeVcad, isZip, VCAD_ZIP_JSON } from './vcadfile.js';
+import { Inflate } from 'three/examples/jsm/libs/fflate.module.js';
+import { decodeVcad, decodeVcadEntries, isZip, VCAD_ZIP_JSON } from './vcadfile.js';
 import { ZIP_LIMITS, ZipLimitError } from './zipsafe.js';
 import { isUnsafeKey } from './safeobj.js';
-
-/** Kesme noktasında kapatılacak parantezler */
-const closers = (st) => st.map((c) => (c === '{' ? '}' : ']')).reverse().join('');
+import { t } from './i18n.js';
+import { migrateVcad } from './vcad-migrate.js';
+import { checkDrawingLimits } from './drawinglimits.js';
 
 /**
  * Sonu okunamayan JSON'dan geçerli en uzun baş kısım. Kesme noktaları yalnız kök alanların ve kök dizilerin (katman, blok, nesne,
@@ -63,10 +63,14 @@ export function salvageZip(u8) {
     if (!size || a >= u8.length) break; // boyutu sonradan yazılmış girdi (VoltCAD üretmez)
     p = a + size;
     if (isUnsafeKey(name)) continue;
-    if (method === 0) { if (p <= u8.length) out[name] = u8.subarray(a, e); continue; }
+    if (method === 0) {
+      if (size > ZIP_LIMITS.maxEntryBytes || (total += size) > ZIP_LIMITS.maxTotalBytes) throw new ZipLimitError(t('Proje arşivi çok büyük.'));
+      if (p <= u8.length || name === VCAD_ZIP_JSON) out[name] = u8.subarray(a, e);
+      continue;
+    }
     if (method !== 8) continue;
     const parts = []; let len = 0;
-    const inf = new Inflate((d) => { len += d.length; total += d.length; if (total > ZIP_LIMITS.maxTotalBytes || len > ZIP_LIMITS.maxEntryBytes) throw new ZipLimitError('zip'); parts.push(d); });
+    const inf = new Inflate((d) => { len += d.length; total += d.length; if (total > ZIP_LIMITS.maxTotalBytes || len > ZIP_LIMITS.maxEntryBytes) throw new ZipLimitError(t('Proje arşivi çok büyük.')); parts.push(d); });
     let whole = false; // son parça "bitti" denmeden verilir: fflate yarım akışta o ana dek açtığını da atıyor
     try { for (let q = a; q < e; q += 65536) inf.push(u8.subarray(q, Math.min(e, q + 65536)), false); whole = p <= u8.length; } catch (err) { if (err instanceof ZipLimitError) throw err; }
     if (!whole && !/\.json$/i.test(name)) continue; // yarım ağ / resim işe yaramaz; decodeVcad "bulunamadı" der
@@ -85,7 +89,7 @@ const text = (b) => { try { return new TextDecoder('utf-8').decode(b); } catch {
 export function decodeVcadSafe(input) {
   try {
     const bad = [], r = decodeVcad(input, { onBadCrc: (n) => bad.push(n) });
-    if (bad.length) r.damage = { kind: 'vcad', truncated: false, crc: bad, kept: countOf(r.obj) };
+    if (bad.length || r.warnings.length) r.damage = { kind: 'vcad', truncated: false, crc: bad, kept: countOf(r.obj), missing: r.warnings.length };
     return r;
   } catch (err) {
     if (err instanceof ZipLimitError) throw err;
@@ -94,15 +98,51 @@ export function decodeVcadSafe(input) {
       const u8 = typeof input === 'string' ? null : input instanceof Uint8Array ? input : new Uint8Array(input);
       if (u8 && isZip(u8)) {
         const files = salvageZip(u8), js = files[VCAD_ZIP_JSON] && salvageAny(text(files[VCAD_ZIP_JSON]));
-        if (js) { files[VCAD_ZIP_JSON] = new TextEncoder().encode(js); for (const k of Object.keys(files)) files[k] = [files[k], { level: 0 }]; r = decodeVcad(zipSync({ ...files })); }
+        if (js) { files[VCAD_ZIP_JSON] = new TextEncoder().encode(js); r = decodeVcadEntries(files); }
       } else { const js = salvageJson(u8 ? text(u8) : input); if (js) r = decodeVcad(js); }
     } catch (e2) { if (e2 instanceof ZipLimitError) throw e2; r = null; }
     if (r?.obj?.format !== 'voltcad') throw err;
     const named = (l) => (Array.isArray(l) ? l.filter((x) => x && typeof x.name === 'string') : l);
     r.obj.blocks = named(r.obj.blocks); r.obj.layers = named(r.obj.layers);
-    r.damage = { kind: 'vcad', truncated: true, kept: countOf(r.obj) };
+    r.damage = { kind: 'vcad', truncated: true, kept: countOf(r.obj), missing: r.warnings.length };
     return r;
   }
 }
 const salvageAny = (s) => { try { JSON.parse(s); return s; } catch { return salvageJson(s); } };
 const countOf = (o) => (Array.isArray(o?.entities) ? o.entities.length : 0);
+
+/** Belge temizlenmeden önce yükleyicinin kullandığı dizileri ve kimlik eşlemesini denetle. */
+export function readProject(buffer) {
+  let input = buffer;
+  if (!isZip(buffer)) {
+    try { input = new TextDecoder('utf-8', { fatal: true }).decode(buffer); }
+    catch { input = new TextDecoder('windows-1254').decode(buffer); }
+  }
+  const pack = decodeVcadSafe(input), o = pack.obj;
+  if (o?.format !== 'voltcad') throw new Error(t('VoltCAD proje dosyası değil'));
+  const record = (v) => v && typeof v === 'object' && !Array.isArray(v);
+  const named = (v) => record(v) && typeof v.name === 'string';
+  const entity = (e) => record(e) && typeof e.type === 'string' && e.type.length > 0;
+  const list = (a, valid) => a == null || (Array.isArray(a) && a.every(valid));
+  const space = (v) => named(v) && list(v.entities, entity);
+  const bad = !list(o.layers, named) || !list(o.blocks, space) || !list(o.entities, entity)
+    || !list(o.layouts, (l) => space(l) && list(l.viewports, record))
+    || !list(o.ltypes, record) || !list(o.textStyles, record)
+    || !list(o.constraints, (c) => record(c?.a) && (!c.b || record(c.b)))
+    || !list(o.groups, (g) => named(g) && list(g.ids, Number.isSafeInteger))
+    || !list(o.idMap, Number.isSafeInteger);
+  if (bad) throw new Error(t('Proje yapısı bozuk. Nesne, katman ya da tanım listesi okunamadı.'));
+  checkDrawingLimits(o);
+  // Sürüm denetimi ve göç de sekme değiştirilmeden yapılır. Eski sürüm bilgisi açılış iletisi için saklanır.
+  const info = {};
+  migrateVcad(o, info);
+  pack.fromVer = info.from;
+  const ids = new Set(o.idMap);
+  if ((o.idMap && (ids.size !== countOf(o) || ids.size !== o.idMap.length))
+    || o.constraints?.some((c) => !ids.has(c.a.id) || (c.b && !ids.has(c.b.id)))
+    || o.groups?.some((g) => g.ids?.some((id) => !ids.has(id)))) {
+    pack.damage ||= { kind: 'vcad', kept: countOf(o) };
+    pack.damage.mapping = true;
+  }
+  return pack;
+}

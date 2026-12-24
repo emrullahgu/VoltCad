@@ -345,7 +345,9 @@ test('r6: hasarlı belge işareti yükleme kancasıyla konur, sağlam dosyada ve
   const A = mk({ fileName: 'x.dxf', filePath: 'C:/x.dxf' });
   const db = (damage) => ({ header: {}, layers: [], ltypes: [], blocks: [], entities: [LINE(), { type: 'INSERT', layer: '0', name: 'YOK', insertionPoint: { x: 0, y: 0, z: 0 } }], damage });
   A.doc.load(db({ kind: 'dxf', dropped: 2 }), 'x.dxf'); assert.equal(A.doc._damaged.dropped, 2);
+  assert.equal(A.doc.dirty, true);
   A.doc.load(db(undefined), 'y.dxf'); assert.equal(A.doc._damaged, null);
+  assert.equal(A.doc.dirty, false);
   A.doc._damaged = { kind: 'dxf' }; A.doc.loadNative({ format: 'voltcad', version: 2, uid: 'u', units: 4, layers: [], blocks: [], entities: [] }, 'z.vcad'); assert.equal(A.doc._damaged, null);
   const { run } = await import('../src/ext/recover.js');
   A.answers.push('Tamam');

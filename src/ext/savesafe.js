@@ -150,9 +150,9 @@ async function recover(r) {
     const u8 = got.bytes instanceof Uint8Array ? got.bytes : new Uint8Array(got.bytes);
     const buf = u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength);
     const name = recoveredName(got.name || r.name);
-    await H.openVcad(name, buf, null);
+    if (!(await H.openVcad(name, buf, null))) return;
     const doc = H.modelDoc;
-    if (doc && doc.items?.size && (!registry.fileTabs || H.app.fileName === name)) { // Ü5.9: açılamadıysa önceki sekme "kurtarıldı" sayılmaz
+    if (doc && (!registry.fileTabs || H.app.fileName === name)) { // boş modelde de pafta / pano olabilir
       doc.dirty = true; // kaydedilmemiş sayılır: kapatırken sorulur, yeni .sv$ oturumu başlar
       try { H.app.savePath = null; } catch { /* yok */ }
       toast(t('Kurtarıldı: {name} ({when}). Farklı kaydet ile saklayın{p}.', { name: r.name, when: r.when, p: r.path ? t(' — asıl dosya: {path}', { path: r.path }) : '' }));

@@ -23,8 +23,10 @@ export function openGuardMessages(db) {
 export function damageMessages(d) {
   const L = [];
   if (d.kind === 'vcad') {
-    L.push(d.truncated ? tn('Proje dosyası yarım ya da bozuk: baştan {n} nesne kurtarıldı, dosyanın geri kalanı okunamadı.', d.kept, { n: d.kept })
-      : t('Proje dosyasının içeriği bozulmuş (sağlama tutmuyor: {names}); çizimde yanlış veri olabilir.', { names: (d.crc || []).slice(0, 3).join(', ') }));
+    if (d.truncated) L.push(tn('Proje dosyası yarım ya da bozuk: baştan {n} nesne kurtarıldı, dosyanın geri kalanı okunamadı.', d.kept, { n: d.kept }));
+    if (d.crc?.length) L.push(t('Proje dosyasının içeriği bozulmuş (sağlama tutmuyor: {names}); çizimde yanlış veri olabilir.', { names: d.crc.slice(0, 3).join(', ') }));
+    if (d.missing) L.push(tn('Projede {n} gömülü dosya eksik. Resimler ya da katı cisimler eksik görünebilir.', d.missing, { n: d.missing }));
+    if (d.mapping) L.push(t('Nesne kimlikleri tutarsız. Gruplar ya da kısıtlamalar eksik olabilir.'));
   } else {
     if (d.truncated) L.push(t('Dosyanın sonu eksik (yarım kopyalanmış ya da indirilmiş olabilir): yalnız okunabilen kısım açıldı.'));
     if (d.dropped) L.push(tn('Dosya bozuk: {n} kayıt okunamadı ve atlandı (nesne, katman ya da başka bir tanım olabilir).', d.dropped, { n: d.dropped }));
@@ -39,7 +41,11 @@ export function damageMessages(d) {
 }
 
 /** Hasarlı belge: özgün dosyanın üzerine kaydedilmez */
-function mark(doc, damage) { if (doc) doc._damaged = damage || null; }
+function mark(doc, damage) {
+  if (!doc) return;
+  doc._damaged = damage || null;
+  if (damage) doc.dirty = true; // kurtarılan içerik henüz hiçbir dosyada yok: kapatırken sorulsun
+}
 /** .vcad kurtarması (src/main.js openVcad): belge yüklendikten sonra çağrılır */
 registry.vcadDamaged = (doc, damage) => { mark(doc, damage); notify(doc, damageMessages(damage)); };
 /** Çizime bağlanan / karşılaştırılan dosya (XREF, COMPARE, yayın) hasarlıysa eksik içerik sessiz kalmasın */

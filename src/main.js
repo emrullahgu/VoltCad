@@ -28,11 +28,10 @@ import { HATCH_PATTERNS } from './editor.js';
 import { estimateBytes } from './undomem.js';
 import { renderCalc, selectionLengthM } from './ui/calc-panel.js';
 import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
-import { encodeVcad, isZip } from './vcadfile.js';
-import { decodeVcadSafe } from './vcadrecover.js';
+import { encodeVcad } from './vcadfile.js';
 import { offerCancel } from './ui/busycancel.js';
 import { imageCut, pdfCut } from './raster/cut.js';
-import { vcadVersionOf, VCAD_VERSION } from './vcad-migrate.js';
+import { VCAD_VERSION } from './vcad-migrate.js';
 import { registry as EXT, setHost, getHost, savePathNeedsRewrite, runSaveHandlers, getSysvar, setSysvar, holdTabs } from './ext-api.js';
 import { createSaver } from './savedrawing.js'; // Ü2.5
 import { editMTextPlain, mtextPlain } from './text/mtext.js';
@@ -509,10 +508,15 @@ function getWorker() {
   return worker;
 }
 function parse(name, buffer, geom = 0) { // geom: işçide geometri (yalnız openBuffer ister; XATTACH vb. istemez — d2/perfworker-fix)
+  return requestParse(name, buffer, geom, false);
+}
+function requestParse(name, buffer, geom, project) {
   const id = ++reqId;
   return new Promise((res, rej) => {
     pending.set(id, { res, rej });
-    getWorker().postMessage({ id, name, buffer, geom }, [buffer]);
+    if (ArrayBuffer.isView(buffer)) buffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+    if (project) getWorker().postMessage({ id, name, buffer, project }, [buffer]);
+    else getWorker().postMessage({ id, name, buffer, geom }, [buffer]);
   });
 }
 
@@ -849,12 +853,16 @@ async function openVcad(name, buffer, path = null) {
   if (!(await openTarget(path))) return;
   const disk = saver.readDisk(path, buffer);
   try {
-    const pack = decodeVcadSafe(isZip(buffer) ? buffer : decodeText(buffer)), o = pack.obj; // r6: yarım dosyadan kurtarılabilen kısım
+    busy(true, t('Yükleniyor…'));
+    const calm = offerCancel(cancelParse);
+    let pack;
+    try { pack = (await requestParse(name, buffer, 0, true)).pack; } finally { calm(); busy(false); }
+    const o = pack.obj;
     if (o?.format !== 'voltcad') throw new Error(t('VoltCAD proje dosyası değil'));
-    const fromVer = vcadVersionOf(o);
+    const fromVer = pack.fromVer;
     await EXT.fileTabs?.enter({ name, path });
     editor.cancel(true); editor.sel.clear();
-    doc.loadNative(o, name);
+    doc.loadNative(o, name, { migrated: true });
     saver.adoptDisk(disk);
     editor.setUcs(o.ucs || null);
     if (o.panels?.list?.length) setPanelProject(o.panels); else if (o.panel) setPanelProject({ list: [o.panel], cur: 0 });
@@ -865,7 +873,12 @@ async function openVcad(name, buffer, path = null) {
     toast(t('{name} açıldı — {n} nesne', { name, n: doc.items.size }) + (fromVer < VCAD_VERSION ? t(' (.vcad v{fromVer} → v{VCAD_VERSION} yükseltildi; kaydedince yeni sürümde yazılır)', { fromVer, VCAD_VERSION }) : ''));
     if (pack.warnings.length) toast(pack.warnings.join(' · '), true);
     if (pack.damage) EXT.vcadDamaged?.(doc, pack.damage);
-  } catch (err) { EXT.fileTabs?.openFailed(); toast(t('Proje açılamadı: {msg}', { msg: err.message }), true); }
+    return true;
+  } catch (err) {
+    EXT.fileTabs?.openFailed();
+    if (err.cancelled) toast(t('Açılıştan vazgeçildi'));
+    else toast(t('Proje açılamadı: {msg}', { msg: err.message }), true);
+  }
 }
 
 // ---------- Resim / taranmış PDF altlık ----------
@@ -1821,7 +1834,7 @@ const IDB = {
       } catch (e) { rej(e); }
     });
   },
-  async put(k, v) { const db = await this.open(); return new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); },
+  async put(k, v) { const db = await this.open(); return new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onabort = () => rej(tx.error); }); },
   async get(k) { const db = await this.open(); return new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); },
   async del(k) { const db = await this.open(); return new Promise((res) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').delete(k); tx.oncomplete = res; tx.onerror = res; }); },
 };

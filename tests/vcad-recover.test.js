@@ -2,10 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { encodeVcad, decodeVcad } from '../src/vcadfile.js';
-import { decodeVcadSafe, salvageJson } from '../src/vcadrecover.js';
+import { decodeVcadSafe, readProject, salvageJson } from '../src/vcadrecover.js';
 import { CadDocument } from '../src/document.js';
 import { sniffDrawing, openName, recoverLines } from '../src/ext/recover.js';
 import { damageMessages, openGuardMessages } from '../src/ext/openguard.js';
+import { zipSync, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
 
 const doc = new CadDocument();
 doc.addEntities('ç', Array.from({ length: 50 }, (_, i) => ({ type: 'LWPOLYLINE', layer: 'A"{[', vertices: [{ x: i, y: 0 }, { x: i, y: 1e-3 }, { x: -1, y: 5 }] })));
@@ -14,6 +15,27 @@ const obj = doc.toNative(), json = encodeVcad(obj).data;
 test('sağlam proje: decodeVcad ile aynı, hasar yok', () => {
   const r = decodeVcadSafe(json);
   assert.deepEqual(r.obj, decodeVcad(json).obj); assert.equal(r.damage, undefined);
+});
+
+test('spline ve tarama kenarında dev derece bellek ayırmadan reddedilir', () => {
+  const read = (data) => readProject(strToU8(JSON.stringify({ ...obj, ...data })));
+  const curve = { type: 'SPLINE', degree: 1e9, controlPoints: [{ x: 0, y: 0 }, { x: 1, y: 1 }] };
+  assert.throws(() => read({ entities: [curve] }), /Eğri derecesi/);
+  const hatch = { type: 'HATCH', boundaryPaths: [{ edges: [{ ...curve, type: 4 }] }] };
+  assert.throws(() => read({ blocks: [{ name: 'B', entities: [hatch] }] }), /Eğri derecesi/);
+  assert.throws(() => read({ layouts: [{ name: 'P', entities: [curve] }] }), /Eğri derecesi/);
+  assert.equal(read({}).damage, undefined);
+});
+
+test('eksik gömülü dosya ve sıkıştırmasız yarım proje özgün dosyayı korur', () => {
+  const entries = [{ type: 'IMAGE', _src: 'vcad-media:media/1.png' }, { type: 'VSOLID', mesh: 'vcad-mesh:mesh/1.vcm' }];
+  const r = decodeVcadSafe(zipSync({ 'project.json': strToU8(JSON.stringify({ ...obj, entities: entries })) }));
+  assert.equal(r.damage.missing, 2);
+  assert.match(damageMessages(r.damage).join(' '), /2 gömülü dosya eksik/);
+  const z = zipSync({ 'project.json': [strToU8(json), { level: 0 }] });
+  const cut = decodeVcadSafe(z.slice(0, z.length / 2));
+  assert.equal(cut.damage.truncated, true);
+  assert.ok(cut.obj.entities.length > 0 && cut.obj.entities.length < 50);
 });
 
 test('yarım JSON: tamamlanmış nesneler kurtarılır, yarım nesne üretilmez', () => {
