@@ -99,7 +99,7 @@ function drawPreview(ctx, r, pv, { color = '#ffb020', alpha = 0.18, dash = null 
 }
 
 // ================================================================ TARA aracı (canlı önizlemeli)
-const boundaryOk = (it) => it && (((it.e.type === 'LWPOLYLINE' || it.e.type === 'POLYLINE2D') && (it.e.flag & 1)) || it.e.type === 'CIRCLE' || !!registry.hatchBoundaryOk?.(it.e));
+export const boundaryOk = (it) => it && (((it.e.type === 'LWPOLYLINE' || it.e.type === 'POLYLINE2D') && (it.e.flag & 1)) || it.e.type === 'CIRCLE' || !!registry.hatchBoundaryOk?.(it.e));
 
 /** Taramanın sınır nesnelerinin kimlikleri (HPDRAWORDER 3/4): seçilen nesneler + bölge sınırına oturan nesneler */
 export function boundaryIdsFor(doc, ents, pickedIds = []) {
