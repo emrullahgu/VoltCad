@@ -8,6 +8,7 @@
 // daire yayları tam, elips/spline teğete yakın yay parçalarıyla (sapma ≤ 10⁻⁶ · eğri boyu).
 import { curveOf } from './curves.js';
 import { clipInfs, infRegion } from './infline.js'; // XLINE / RAY
+import { gridFrame } from './segpairs.js';
 
 const TAU = Math.PI * 2;
 const hyp = Math.hypot;
@@ -268,12 +269,11 @@ export function splitExact(segs, eps = 0) {
   const curves = [];
   for (let i = 0; i < segs.length; i++) if (segs[i].c) curves.push(i);
   if (!curves.length) return segs;
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const s of segs) { x0 = Math.min(x0, s[0], s[2]); y0 = Math.min(y0, s[1], s[3]); x1 = Math.max(x1, s[0], s[2]); y1 = Math.max(y1, s[1], s[3]); }
-  const N = segs.length, cell = (hyp(x1 - x0, y1 - y0) || 1) / Math.max(8, Math.min(2000, Math.sqrt(N) * 1.5));
+  const { x0, y0, diag } = gridFrame(segs), N = segs.length, cell = diag / Math.max(8, Math.min(2000, Math.sqrt(N) * 1.5));
   const cx = (x) => Math.floor((x - x0) / cell), cy = (y) => Math.floor((y - y0) / cell);
   const grid = new Map(), big = [];
   segs.forEach((s, i) => {
+    if (s.art) { big.push(i); return; } // kırpılmış XLINE / RAY
     const i0 = cx(Math.min(s[0], s[2])), i1 = cx(Math.max(s[0], s[2])), j0 = cy(Math.min(s[1], s[3])), j1 = cy(Math.max(s[1], s[3]));
     if ((i1 - i0 + 1) * (j1 - j0 + 1) > 4096) { big.push(i); return; }
     for (let a = i0; a <= i1; a++) for (let b = j0; b <= j1; b++) { const k = a * 1e6 + b, l = grid.get(k); if (l) l.push(i); else grid.set(k, [i]); }

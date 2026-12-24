@@ -201,3 +201,37 @@ test('görünürlük durumlu blok: XLINE öteki nesnelerle birlikte taban noktas
   const [x, l] = makeVisibilityBlock(doc, 'D', [['A', 'K']]).entities;
   np(x.firstPoint, 0, 0); np(x.unitDirection, 1, 0); np(l.startPoint, 0, 0);
 });
+
+// Yapım doğrusu ızgara hücresini büyütmemeli: tek XLINE bütün çizimi birkaç hücreye düşürüp sınamayı N²'ye çıkarıyordu
+// (6000 çizgide 20 sn ve "Set maximum size exceeded"). Süre sınırı olağan sürenin en az on katıdır.
+test('sınır arama: tek yapım doğrusu 6000 çizgili çizimi yavaşlatmaz, boşlukta sınır yok', () => {
+  const many = Array.from({ length: 6000 }, (_, i) => { const x = (i % 100) * 10, y = Math.floor(i / 100) * 10; return line(x, y, x + 4, y + (i % 3)); });
+  const cross = [xline(-300, 0, 90), xline(0, -100, 0), xline(5e4, 0, 90), xline(0, 4e4, 0)]; // kapsamın 50 katı uzakta kesişir
+  for (const [name, extra] of [['bir XLINE', [xline(0, -100, 0)]], ['eğik XLINE ve RAY', [xline(0, -100, 7), ray(-50, 0, 91)]], ['uzakta kapanan', cross]]) {
+    const { doc } = make(...many, ...extra);
+    for (const [mode, gapTol] of [['ring', 0], ['region', 0], ['ring', 0.5]]) for (const view of [[490, 290, 500, 300], [-100, -200, 1100, 700]]) {
+      const t0 = performance.now(), r = pickRegion(doc, 497, 297, view, { mode, gapTol }), ms = performance.now() - t0;
+      assert.ok(ms < 8000, `${name} ${mode} ${gapTol}: ${Math.round(ms)} ms`);
+      if (process.env.SURE) console.log(name, mode, gapTol, Math.round(ms));
+      if (extra !== cross) assert.equal(r, null, name);
+      else boxOf(r.outer).forEach((v, i) => nr(v, [-300, -100, 5e4, 4e4][i], name, 1e-3));
+    }
+  }
+});
+
+test('sınır arama: çok sayıda yapım doğrusunda da sonuç doğru ve hata yok', () => {
+  const many = Array.from({ length: 3000 }, (_, i) => line((i % 60) * 10, Math.floor(i / 60) * 10, (i % 60) * 10 + 4, Math.floor(i / 60) * 10));
+  const grid = Array.from({ length: 200 }, (_, i) => xline(i * 20 + 7, i * 20 + 7, i % 2 ? 0 : 90));
+  const r = pickRegion(make(...many, ...grid).doc, 50, 30, [0, 0, 600, 500], { mode: 'region' });
+  boxOf(r.outer).forEach((v, i) => nr(v, [47, 27, 87, 67][i], 'göz'));
+});
+
+// Arama kapsamı daraltılırken erişim kaybolmamalı: köşe çizimin 100 katından uzakta (≈ 250 kat) olsa da göz bulunur
+test('sınır arama: neredeyse paralel iki yapım doğrusunun çok uzaktaki kesişimi de sınır kapatır', () => {
+  const { doc } = make(line(60, -5, 100, -100), xline(0, 0, 90), xline(0, 0, 0), xline(50, 0, 90 + Math.atan2(50, 25000) * 180 / Math.PI));
+  for (const mode of ['ring', 'region']) {
+    const r = pickRegion(doc, 20, 30, [0, -100, 100, 60], { mode });
+    boxOf(r.outer).forEach((v, i) => nr(v, [0, 0, 50, 25000][i], mode, 1e-2));
+    nr(r.area, 50 * 25000 / 2, mode, 1);
+  }
+});
