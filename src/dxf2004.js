@@ -670,7 +670,7 @@ export function writeDxf2004(doc, opts = {}) {
     const limitsOf = (L) => {
       let b = null;
       const add = (x0, y0, x1, y1) => { b = b ? [Math.min(b[0], x0), Math.min(b[1], y0), Math.max(b[2], x1), Math.max(b[3], y1)] : [x0, y0, x1, y1]; };
-      for (const vp of L.l.viewports || []) add(vp.viewportCenter.x - vp.width / 2, vp.viewportCenter.y - vp.height / 2, vp.viewportCenter.x + vp.width / 2, vp.viewportCenter.y + vp.height / 2);
+      for (const vp of L.l.viewports || []) if (vp.viewportCenter) add(vp.viewportCenter.x - vp.width / 2, vp.viewportCenter.y - vp.height / 2, vp.viewportCenter.x + vp.width / 2, vp.viewportCenter.y + vp.height / 2);
       if (L.l.min && L.l.max && L.l.max.x > L.l.min.x) add(L.l.min.x, L.l.min.y, L.l.max.x, L.l.max.y);
       return b || [0, 0, 420, 297];
     };

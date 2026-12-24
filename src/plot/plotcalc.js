@@ -143,6 +143,7 @@ export function outputName(base, setup, ext = 'pdf') {
 export function layoutExtents(pd, viewports, onlyVisible = true) {
   let b = pd?.extents ? pd.extents(onlyVisible) : null;
   for (const vp of viewports || []) {
+    if (!vp.viewportCenter) continue;
     const { x, y } = vp.viewportCenter, w = vp.width / 2, h = vp.height / 2;
     if (![x, y, w, h].every(Number.isFinite)) continue;
     b = b ? [Math.min(b[0], x - w), Math.min(b[1], y - h), Math.max(b[2], x + w), Math.max(b[3], y + h)] : [x - w, y - h, x + w, y + h];

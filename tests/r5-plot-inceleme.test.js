@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CadDocument } from '../src/document.js';
+import { writeDxf2004 } from '../src/dxf2004.js';
 import { plotPdf, plotPage } from '../src/pdf.js';
 import { pdfOptions } from '../src/plot/plotcalc.js';
 import { normalizePageSetup, layoutDefault, setCurrentPageSetup, putNamedPageSetup } from '../src/plot/pagesetup.js';
@@ -149,6 +150,7 @@ test('Tek boyutlu uzun pafta içeriği A3\'e düşmez; merkezi olmayan pencere �
   const P = layoutPage(d, L), { pdf } = await run(P.doc, P.opts); near(pdf.pages[0].w, 1500, 0.1); near(pdf.pages[0].h, 10, 0.1);
   L.viewports.push({ type: 'VIEWPORT', layer: '0', width: 10, height: 10, viewHeight: 10, status: 2, statusBitFlags: 0 });
   const Q = layoutPage(d, L); assert.ok((await run(Q.doc, Q.opts)).ops.length);
+  assert.ok(writeDxf2004(d).length > 1000, 'DXF kaydı da durmaz');
 });
 
 test('Antet başlıkları çıktı dilinde: Latin dışı dilde yazı tipi istenir ve "?" basılmaz', async () => {
