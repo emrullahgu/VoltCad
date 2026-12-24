@@ -96,4 +96,11 @@ test('save-file: güvenilmeyen yola pencere açmadan yazılmaz; open-path yalnı
   // önerilen ad dizin içermez (../../ atılır); Electron 43+ için son kullanılan klasöre (proje.dxf'in klasörü) eklenir
   assert.equal(calls.save.at(-1).defaultPath, path.join(path.dirname(path.resolve(mine)), 'yeni.vcad'));
   assert.equal((await handlers['open-path']({}, chosen)).name, 'yeni.vcad');
+  // 7) kullanılan şablon yolu, 200'den çok başka dosya kaydedilse de listeden düşmez; kayıt klasörü şablon klasörüne kaymaz
+  const tplDir = path.join(tmp, 'sablon'); fs.mkdirSync(tplDir); const tpl = path.join(tplDir, 'antet.dxf');
+  chosen = tpl; await handlers['save-file']({}, { data: 'T' });
+  for (let i = 0; i < 230; i++) { chosen = path.join(tmp, `d${i}.dxf`); await handlers['save-file']({}, { data: 'x' }); if (i % 50 === 0) assert.equal((await handlers['open-path']({}, tpl)).name, 'antet.dxf'); }
+  assert.equal((await handlers['open-path']({}, tpl)).name, 'antet.dxf');
+  assert.equal(await handlers['open-path']({}, path.join(tmp, 'd0.dxf')), null);
+  chosen = null; await handlers['save-file']({}, { defaultName: 'a.dxf', data: 'x' }); assert.equal(calls.save.at(-1).defaultPath, path.join(path.resolve(tmp), 'a.dxf'));
 });

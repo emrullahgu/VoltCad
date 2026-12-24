@@ -899,7 +899,8 @@ function writeRaw(e, owner, w, st, over = null) {
     const sh = w.handles?.keep?.(r.handle) || w.H();
     if (r.handle) w.handles?.note?.(r.handle, sh);
     a.push([0, enc(w, up(r.type))], [5, sh], [330, wh || owner]);
-    for (let k = 1; k < r.body.length; k++) put(r.body[k][0], r.body[k][1]);
+    const noLayer = !r.body.some((x) => x[0] === 8); // DWG'den kurulan VERTEX / SEQEND: katman (8) her varlıkta zorunludur
+    for (let k = 1; k < r.body.length; k++) { put(r.body[k][0], r.body[k][1]); if (noLayer && r.body[k][0] === 100 && String(r.body[k][1]).trim() === 'AcDbEntity') put(8, e.layer || '0'); }
   }
   for (const [t, c] of Object.entries(p.cls || {})) if (t === e.type) st.classes.set(t, c);
   return true;

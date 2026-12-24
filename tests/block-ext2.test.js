@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 const store = new Map([['voltcad.blocks.recent', '["ESKI","PRIZ"]']]);
 Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) } });
-const { setHost, registry } = await import('../src/ext-api.js');
+const { setHost, getHost, registry } = await import('../src/ext-api.js');
 const { CadDocument } = await import('../src/document.js');
 const { makeAttdef, planInsert } = await import('../src/block/core.js');
 const { breakEntity } = await import('../src/modify.js');
@@ -177,4 +177,20 @@ test('Son ekleme ayarları başka bloğa öznitelik değeri taşımaz', async ()
   assert.deepEqual(ext._defaultIns(d).values, { NO: 'P1' });
   assert.deepEqual(ext._defaultIns(d, 'KLEMENS').values, {});
   assert.equal(ext._defaultIns(d, 'KLEMENS').name, 'KLEMENS');
+});
+
+test('WBLOCK: SAVEFORMAT 2018 iken 3B katı yazılınca uyarır; 2010 biçiminde uyarı yok', async () => {
+  await import('../src/ext/filecmds.js'); await import('../src/ext/dxfpass.js');
+  const { setSysvar } = await import('../src/ext-api.js'), { cube } = await import('./acis3d-fixtures.js');
+  const d = new CadDocument(); d.loadNative(native(), 'a.vcad'); d.addEntities('k', [{ type: '3DSOLID', layer: '0', _pass: { sat: cube().B.sat(400) } }]);
+  try {
+    for (const [fmt, ver, warn] of [['DXF2018', 'AC1032', true], ['DXF2010', 'AC1024', false]]) {
+      const { ed, msgs } = host(d, d, (f) => button(f, 'Kaydet…').attrs.onclick()), saved = [];
+      getHost().saveBlob = async (n, data) => { saved.push(data); return n; };
+      setSysvar('SAVEFORMAT', fmt); ed.sel = new Set(d.items.keys());
+      registry.actions.wblock(ed); await new Promise((r) => setTimeout(r, 50));
+      assert.ok(saved[0].includes(ver), fmt); assert.match(saved[0], /\n3DSOLID\r/);
+      assert.match(msgs.at(-1), /^WBLOCK: /); assert.equal(/3B katılar açılmayabilir.*: 1/.test(msgs.at(-1)), warn, fmt);
+    }
+  } finally { setSysvar('SAVEFORMAT', 'DXF2004'); }
 });

@@ -10,6 +10,7 @@ import { staticBlockFor } from './symbols.js';
 import { lwValue, LW_TABLE } from './geometry.js';
 import { registry as EXT } from './ext-api.js';
 import { styleTableSetup, ltypeDxfRecord } from './textltype.js';
+import { DEFAULT_LTYPES } from './document.js';
 import { planHandles } from './dxfident.js';
 import { defLinesOf, gradientDxfPairs } from './hatchpat.js';
 import { decodeMesh, xfMesh, polyfaceChunks } from './kernel3d/mesh.js'; // d3a/kernel3d: VSOLID → POLYFACE MESH
@@ -23,6 +24,7 @@ import { mergePagePairs } from './dxf/x2model.js'; // u2-10a
 import { vpLtypes } from './vplayers.js'; // u2-10a
 import { x2Emitter, dwgTarget, writePassAttrib } from './dxfpass.js'; // u2-10a
 import { patchActive, patchDxf } from './dxf/patchwriter.js'; // u2-3-dxf-yama: kaynak belge + yama
+import { DXF_VERSIONS, upgradePairs, patchKeeps, srcDxfVersion } from './dxf/upgrade.js'; // DXF 2007–2018
 
 const R2D = 180 / Math.PI;
 const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
@@ -62,9 +64,15 @@ const DIM_CLASSES = [['ARC_DIMENSION', 'AcDbArcDimension'], ['LARGE_RADIAL_DIMEN
 
 /**
  * @param {object} [opts] yazım seçenekleri (eklentilere extW.opts olarak geçer)
+ * @param {string} [opts.version] hedef sürüm: AC1018 (varsayılan) … AC1032. Verilirse çıktı bu sürümdedir: kaynak yaması yalnız kaynağın
+ *   sürümü uyuyorsa kullanılır (src/dxf/upgrade.js patchKeeps). Verilmezse yama kaynağın sürümünü korur, tam yazım AC1018'dir
  * @param {boolean} [opts.mleaderNative] yerel MULTILEADER yazılsın mı (verilmezse MLEADERDXF); DWG R2000 yolu false verir
  */
 export function writeDxf2004(doc, opts = {}) {
+  const ver = DXF_VERSIONS[opts?.version] ? opts.version : 'AC1018';
+  if (opts?.version && opts.patch !== false && !patchKeeps(doc, ver)) opts = { ...opts, patch: false };
+  // sürüm verilmeden kaynak yaması: kaynak R2007+ ise özniteliklerin konum kilidi (280) yazılır; yama olmazsa AC1018 için yeniden kurulur
+  const lock = ver > 'AC1018' || (!opts?.version && opts?.patch !== false && srcDxfVersion(doc) > 'AC1018' && patchActive(doc, opts));
   const P = parseTemplate(DXF2004_TEMPLATE);
   const find = (pred, from = 0) => { for (let i = from; i < P.length; i++) if (pred(P[i], i)) return i; return -1; };
   const hsIdx = find((p) => p[0] === 9 && p[1] === '$HANDSEED') + 1;
@@ -125,7 +133,8 @@ export function writeDxf2004(doc, opts = {}) {
   // ---------- Blok kullanımı ----------
   // dinamik blok eklemesi → duruma özel statik blok; blok tanımlarının içindeki eklemeler (ör. ilişkili dizi VC_ARRAY_n) dahil,
   // aksi halde iç içe ekleme tüm durumların birleşimini taşıyan görünürlük bloğuna başvurur (AutoCAD'de durumlar üst üste çizilir)
-  const dyn = (e) => (e.type === 'INSERT' && doc.blocks.get(e.name)?._vis ? { ...e, name: staticBlockFor(doc, e) } : e);
+  const dynUsed = new Set();
+  const dyn = (e) => (e.type === 'INSERT' && doc.blocks.get(e.name)?._vis ? (dynUsed.add(e.name), { ...e, name: staticBlockFor(doc, e) }) : e);
   // eklenti blok başlığı (ör. dış referans: 70 bayrağı 4/8, yol, içeriksiz) — registerBlockWriteHook
   const bwi = (n) => { for (const fn of EXT.blockWriteHooks || []) { try { const r = fn(doc.blocks.get(n), n, doc); if (r) return r; } catch { /* yok say */ } } return null; };
   const ents = doc.order.map((id) => doc.items.get(id)?.e).filter(Boolean).map(dyn);
@@ -150,6 +159,14 @@ export function writeDxf2004(doc, opts = {}) {
   for (const L of lays) visit(L.ents);
   visit(nativeBlockRefs(doc).map((name) => ({ type: 'INSERT', name }))); // Ü2.10b: DIMSTYLE / DSTYLE'ın başvurduğu ok blokları
   for (const n of x2ExtraBlocks(doc, used)) visit([{ type: 'INSERT', name: n }]); // u2-10a: dinamik blokların kaynak tanımları
+  // çizimde eklemesi olmayan tanımlar (şablonun blokları, silinen eklemenin bloğu) da yazılır: yalnız PURGE siler. Anonim (*), dış referansa ait ve
+  // yeniden üretilen (_derived) bloklar hariç; görünürlük durumlu bloğun ilk durumu yazılır
+  { const names = new Set([...usedSet].map((n) => n.toUpperCase()));
+    for (const [n, b] of [...doc.blocks]) {
+      if (/^\*|\|/.test(n) || !b || b._xdep || b._xref?.parents?.length || b._derived || names.has(n.toUpperCase()) || dynUsed.has(n)) continue;
+      names.add(n.toUpperCase()); visit([dyn({ type: 'INSERT', name: n })]);
+    } }
+  for (const [n, d] of doc.ltypes) if (Array.isArray(d?.pattern) && !d._xdep && !/\|/.test(n) && !['BYLAYER', 'BYBLOCK', 'CONTINUOUS'].includes(n) && String(d.pattern) !== String(DEFAULT_LTYPES[n])) usedLt.add(n); // yüklenmiş ama kullanılmayan çizgi tipi
   for (const n of usedLt) {
     if (haveLt.has(n)) continue;
     ltRecs.push(ltypeDxfRecord(n, doc.ltypes.get(n), { H, owner: ltT.h, num, enc, styleHandle: styles.handle, isShape: styles.isShape }));
@@ -476,6 +493,7 @@ export function writeDxf2004(doc, opts = {}) {
         const t = typeof e.text === 'object' ? e.text : e;
         common('ATTDEF', e, owner, 'AcDbText'); textBody({ ...t, text: t.text || '' }); out.raw(100, 'AcDbAttributeDefinition');
         out.s(3, e.prompt || e.tag || ''); out.s(2, e.tag || 'TAG'); out.i(70, e.flags || 0); if (t.valign) out.i(74, t.valign);
+        if (lock) out.i(280, e.lockPosition || e.lockPositionFlag ? 1 : 0); // konum kilidi (R2007+)
         return;
       }
       case 'INSERT': {
@@ -497,6 +515,7 @@ export function writeDxf2004(doc, opts = {}) {
             const a0 = out.a.length;
             common('ATTRIB', a, ih, 'AcDbText'); textBody({ ...t, text: t.text || '' });
             out.raw(100, 'AcDbAttribute'); out.s(2, a.tag || 'TAG'); out.i(70, a.flags || 0); if (t.valign) out.i(74, t.valign);
+            if (lock) out.i(280, a.lockPosition || a.lockPositionFlag ? 1 : 0);
             if (a._pass) writePassAttrib(a, a0, extW);
           }
           common('SEQEND', e, ih);
@@ -811,14 +830,14 @@ export function writeDxf2004(doc, opts = {}) {
     const undo = extW.final?.(); // Ü2.10b: yazılmayan nesneye boşta işaretçi kalmasın (dxfpass.js)
     const txt = patchDxf(doc, P, { marks, docBlocks: new Set([...used, ...(extW.dimReuse || [])]), acds: extW.acds, annoDrop: extW.annoDrop, dimMoved: extW.dimMoved, srcPtr: extW.srcPtr });
     if (txt != null) return txt;
-    if (extW.acds || extW.attrSrc) return writeDxf2004(doc, { ...opts, patch: false }); // SAB gövdeleri ACDSDATA'sız dosyada geçersiz, özniteliklerin eklenti verisi yamaya bırakıldı: baştan
+    if (extW.acds || extW.attrSrc || (lock && ver === 'AC1018')) return writeDxf2004(doc, { ...opts, patch: false }); // SAB gövdeleri ACDSDATA'sız dosyada geçersiz, özniteliklerin eklenti verisi yamaya bırakıldı: baştan
     undo?.();
   }
   // u2-10a: pencere katmanları, çizim sırası, uzantı sözlükleri ve dinamik blok verisi (kayıt düzeyinde; yeni tutamaçlar → tohum yenilenir)
   x2Full({ doc, P, H, vpH, order: drawOrder, em: x2Emitter(extW), dwg: dwgTarget(opts) });
   extW.final?.(); // x2Full kayıtları da P'deyken: onlara giden işaretçi kalır, onlardan yazılmayan nesneye giden boşalır
   setSeed();
-  return P.map(([c, v]) => `${String(c).padStart(3, ' ')}\r\n${v}`).join('\r\n') + '\r\n';
+  return upgradePairs(P, ver).map(([c, v]) => `${String(c).padStart(3, ' ')}\r\n${v}`).join('\r\n') + '\r\n';
 }
 
 function uniformKnots(n, deg) {

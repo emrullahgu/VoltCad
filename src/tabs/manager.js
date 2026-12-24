@@ -139,7 +139,7 @@ export function createTabs(o) {
   }
   /** NEW: yeni sekme (boş başlangıç belgesi varsa o). Kayıt sürüyorsa false */
   function enterNew() {
-    if (isBlank()) return true;
+    if (isBlank()) { entering = { prev: active, tab: active, wasBlank: true }; return true; }
     if (held().hard) { say('saving'); return false; }
     if (modalOpen()) return false;
     entering = { prev: active, tab: addTab(), wasBlank: true };

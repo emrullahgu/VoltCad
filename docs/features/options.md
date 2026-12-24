@@ -19,7 +19,7 @@ Kod: `src/options/schema.js` (saf: sekmeler, arama, taslak, profiller) · `src/o
 |---|---|
 | Dosyalar | Otomatik kayıt ve günlük klasörü (salt okunur), yedek yazı tipi, SHX yükleme, güvenilir yollar, eklentiler, çizim stili tabloları, PGP |
 | Görünüm | Tema, yazı boyutu, renkler (model, pafta, imleç, ızgara), imleç boyu, kilitli katman soldurması |
-| Aç ve kaydet | Otomatik kayıt aralığı, `.bak`, günlük, DWG kaydı, dış referans, kurtarma yöneticisi |
+| Aç ve kaydet | Yeni çizimlerin biçimi (`SAVEFORMAT`) ve şablonu, otomatik kayıt aralığı, `.bak`, günlük, DWG kaydı, dış referans, kurtarma yöneticisi |
 | Çizdir ve yayınla | Sayfa ayarı, stil tabloları, toplu yayın, önizleme |
 | Sistem | Arka planda geometri, büyük dosya koruması, başlangıç ekranı, dil, dokunmatik, güvenlik |
 | Kullanıcı tercihleri | Çift tık, sağ tık, CUI, tekerlek, ekleme birimleri, çizgi kalınlığı, otomatik tamamlama |

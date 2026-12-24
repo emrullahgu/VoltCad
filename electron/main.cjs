@@ -35,7 +35,7 @@ function fileArg(argv, cwd) {
 // Liste userData/trusted-paths.json içinde saklanır. Başka bir yol için kaydetme isteği gelirse sessizce yazılmaz,
 // kullanıcıya kaydetme penceresi gösterilir.
 const TRUST_MAX = 200;
-const OPEN_EXT = /\.(dwg|dxf|vcad|pdf|lsp|dcl|scr|csv|txt|png|jpe?g|webp|bmp)$/i;
+const OPEN_EXT = /\.(dwg|dxf|dwt|vcad|pdf|lsp|dcl|scr|csv|txt|png|jpe?g|webp|bmp)$/i;
 const SAVE_EXT = /\.(dwg|dxf|vcad|svg|png|pdf|csv|lsp|scr|txt|json)$/i;
 const keyOf = (p) => plat.pathKey(p, PLATFORM);
 let trusted = null;
@@ -46,9 +46,9 @@ function loadTrusted() {
   try { for (const p of JSON.parse(fs.readFileSync(trustFile(), 'utf8'))) if (typeof p === 'string') trusted.set(keyOf(p), p); } catch { /* ilk çalışma */ }
   return trusted;
 }
-function trust(p) {
+function trust(p, { dir = true } = {}) {
   if (!p) return;
-  rememberDir(p);
+  if (dir) rememberDir(p);
   const t = loadTrusted(), k = keyOf(p);
   t.delete(k); t.set(k, path.resolve(p));
   while (t.size > TRUST_MAX) t.delete(t.keys().next().value);
@@ -382,7 +382,7 @@ ipcMain.on('renderer-ready', (e) => {
 });
 ipcMain.handle('open-file', async (_e, filters, opts) => {
   const multi = opts?.multi === true; // Ü5.9: her dosya kendi sekmesinde açılır
-  const r = await dialog.showOpenDialog(win, { title: t('Dosya aç'), defaultPath: await startDir(), properties: multi ? ['openFile', 'multiSelections'] : ['openFile'], filters: Array.isArray(filters) && filters.length ? [...filters, { name: t('Tüm dosyalar'), extensions: ['*'] }] : [{ name: t('CAD çizimleri'), extensions: ['dwg', 'dxf'] }, { name: t('VoltCAD projesi'), extensions: ['vcad'] }, { name: t('PDF / LISP / Script / Koordinat / Resim'), extensions: ['pdf', 'lsp', 'scr', 'csv', 'txt', 'png', 'jpg', 'jpeg', 'webp'] }, { name: t('Tüm dosyalar'), extensions: ['*'] }] });
+  const r = await dialog.showOpenDialog(win, { title: t('Dosya aç'), defaultPath: await startDir(), properties: multi ? ['openFile', 'multiSelections'] : ['openFile'], filters: Array.isArray(filters) && filters.length ? [...filters, { name: t('Tüm dosyalar'), extensions: ['*'] }] : [{ name: t('CAD çizimleri'), extensions: ['dwg', 'dxf', 'dwt'] }, { name: t('VoltCAD projesi'), extensions: ['vcad'] }, { name: t('PDF / LISP / Script / Koordinat / Resim'), extensions: ['pdf', 'lsp', 'scr', 'csv', 'txt', 'png', 'jpg', 'jpeg', 'webp'] }, { name: t('Tüm dosyalar'), extensions: ['*'] }] });
   if (r.canceled || !r.filePaths[0]) return null;
   if (multi) return r.filePaths.map((p) => { try { trust(p); return readForRenderer(p); } catch (e) { return { error: String(e.message || e), name: path.basename(p) }; } });
   trust(r.filePaths[0]);
@@ -391,7 +391,7 @@ ipcMain.handle('open-file', async (_e, filters, opts) => {
 
 // "Son dosyalar": yalnız güvenilir listedeki yollar (kullanıcının daha önce açtığı / kaydettiği dosyalar) okunur
 ipcMain.handle('open-path', async (_e, p) => {
-  try { if (typeof p === 'string' && OPEN_EXT.test(p) && isTrusted(p) && fs.existsSync(p)) return readForRenderer(p); } catch { /* yok say */ }
+  try { if (typeof p === 'string' && OPEN_EXT.test(p) && isTrusted(p) && fs.existsSync(p)) { trust(p, { dir: false }); return readForRenderer(p); } } catch { /* yok say */ } // kullanılan yol (ör. varsayılan şablon) listenin sonuna geçer: TRUST_MAX onu düşürmez
   return null;
 });
 

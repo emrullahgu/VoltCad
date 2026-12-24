@@ -75,7 +75,7 @@ function showReport() {
         h('thead', {}, h('tr', {}, h('th', {}, t('Nesne türü')), h('th', {}, t('Durum')), h('th', {}, t('Adet')))),
         h('tbody', {}, ...Object.entries(o.items).flatMap(([type, x]) => Object.entries(x).map(([k, n]) => row(type, how[k] || k, n)))))
         : h('p', { class: 'muted' }, t('Tüm nesneler görüntülenebiliyor.')),
-      h('h3', {}, t('DXF 2004 kaydı')),
+      h('h3', {}, t('DXF kaydı')),
       types.size ? h('table', { class: 'count-table' },
         h('thead', {}, h('tr', {}, ...[t('Nesne türü'), t('Korunur'), t('Dönüştürülür'), t('Kaybolur')].map((x) => h('th', {}, x)))),
         h('tbody', {}, ...[...types].sort().map((k) => row(k, s.kept[k] || 0, s.converted[k] || 0, s.lost[k] || 0))))

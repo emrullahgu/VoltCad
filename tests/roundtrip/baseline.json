@@ -18,6 +18,10 @@
   "xdata:XLAPP": 2
  },
  "fikstur/fikstur-acad.dxf|dxf2004": {},
+ "fikstur/fikstur-acad.dxf|dxf2007": {},
+ "fikstur/fikstur-acad.dxf|dxf2010": {},
+ "fikstur/fikstur-acad.dxf|dxf2013": {},
+ "fikstur/fikstur-acad.dxf|dxf2018": {},
  "fikstur/fikstur-temel-r2000.dwg|dwg-inplace": {},
  "fikstur/fikstur-temel-r2000.dwg|dwg2000-js": {},
  "fikstur/fikstur-temel-r2000.dwg|dwg2000-wasm": {},
@@ -35,6 +39,10 @@
   "xdata:VOLTCAD": 26
  },
  "fikstur/fikstur-temel-r2000.dwg|dxf2004": {},
+ "fikstur/fikstur-temel-r2000.dwg|dxf2007": {},
+ "fikstur/fikstur-temel-r2000.dwg|dxf2010": {},
+ "fikstur/fikstur-temel-r2000.dwg|dxf2013": {},
+ "fikstur/fikstur-temel-r2000.dwg|dxf2018": {},
  "fikstur/fikstur-temel.dxf|dwg2000-js": {
   "indirgeme:DIMENSION→INSERT": 1
  },
@@ -57,6 +65,10 @@
   "xdata:VOLTCAD": 27
  },
  "fikstur/fikstur-temel.dxf|dxf2004": {},
+ "fikstur/fikstur-temel.dxf|dxf2007": {},
+ "fikstur/fikstur-temel.dxf|dxf2010": {},
+ "fikstur/fikstur-temel.dxf|dxf2013": {},
+ "fikstur/fikstur-temel.dxf|dxf2018": {},
  "samples/example_2000.dwg|dwg-inplace": {},
  "samples/example_2000.dwg|dwg2000-js": {
   "dönüşüm:ACAD_TABLE→INSERT": 1,
@@ -71,7 +83,6 @@
   "varlık:REGION": 1,
   "varlık:TOLERANCE": 1,
   "varlık:VIEWPORT": 2,
-  "varlık:WIPEOUT": 2,
   "xdata:ACAD": 1,
   "xdata:ACAD_OBJECT_CHANGE_GUID": 1
  },
@@ -126,42 +137,59 @@
   "varlık:VIEWPORT": 2,
   "xdata:ACAD": 1
  },
+ "samples/example_2000.dwg|dxf2007": {
+  "indirgeme:ACAD_TABLE→INSERT": 1,
+  "indirgeme:MULTILEADER→LEADER": 1,
+  "varlık:LIGHT": 1,
+  "varlık:VIEWPORT": 2,
+  "xdata:ACAD": 1
+ },
+ "samples/example_2000.dwg|dxf2010": {
+  "indirgeme:ACAD_TABLE→INSERT": 1,
+  "indirgeme:MULTILEADER→LEADER": 1,
+  "varlık:LIGHT": 1,
+  "varlık:VIEWPORT": 2,
+  "xdata:ACAD": 1
+ },
+ "samples/example_2000.dwg|dxf2013": {
+  "indirgeme:ACAD_TABLE→INSERT": 1,
+  "indirgeme:MULTILEADER→LEADER": 1,
+  "varlık:LIGHT": 1,
+  "varlık:VIEWPORT": 2,
+  "xdata:ACAD": 1
+ },
+ "samples/example_2000.dwg|dxf2018": {
+  "indirgeme:ACAD_TABLE→INSERT": 1,
+  "indirgeme:MULTILEADER→LEADER": 1,
+  "varlık:LIGHT": 1,
+  "varlık:VIEWPORT": 2,
+  "xdata:ACAD": 1
+ },
  "samples/example_2000.dxf|dwg2000-js": {
+  "dönüşüm:ACAD_TABLE→INSERT": 1,
   "dönüşüm:ARC_DIMENSION→INSERT": 1,
   "dönüşüm:MULTILEADER→LEADER": 1,
-  "geometri:MTEXT": 1,
   "indirgeme:DIMENSION→INSERT": 9,
   "indirgeme:MLINE→LWPOLYLINE": 1,
   "indirgeme:REGION→LWPOLYLINE": 1,
   "metin:r%%v1%%v2%%v%%v%%v 10": 1,
-  "metin:test": 2,
-  "metin:xx": 5,
   "varlık:3DSOLID": 1,
-  "varlık:ACAD_TABLE": 1,
   "varlık:LIGHT": 1,
-  "varlık:LINE": 32,
-  "varlık:MTEXT": 6,
   "varlık:REGION": 1,
   "varlık:TOLERANCE": 1,
   "varlık:VIEWPORT": 2,
-  "varlık:WIPEOUT": 2,
-  "xdata:ACAD": 8,
+  "xdata:ACAD": 1,
   "xdata:ACAD_OBJECT_CHANGE_GUID": 2,
   "xdata:ACAD_STEPID": 1
  },
  "samples/example_2000.dxf|dwg2000-wasm": {
+  "dönüşüm:ACAD_TABLE→INSERT": 1,
   "dönüşüm:ARC_DIMENSION→INSERT": 1,
   "dönüşüm:MULTILEADER→LEADER": 1,
-  "geometri:MTEXT": 1,
   "indirgeme:MLINE→LWPOLYLINE": 1,
   "metin:r%%v1%%v2%%v%%v%%v 10": 1,
-  "metin:test": 2,
-  "metin:xx": 5,
-  "varlık:ACAD_TABLE": 1,
-  "varlık:LINE": 32,
-  "varlık:MTEXT": 6,
   "varlık:VIEWPORT": 2,
-  "xdata:ACAD": 8,
+  "xdata:ACAD": 1,
   "xdata:ACAD_MATERIAL_MAPPER_2": 1,
   "xdata:ACAD_OBJECT_CHANGE_GUID": 1,
   "xdata:ACAD_STEPID": 1
@@ -171,18 +199,17 @@
   "dönüşüm:LWPOLYLINE→POLYLINE": 11,
   "dönüşüm:MLINE→LINE": 1,
   "dönüşüm:REGION→POLYLINE": 2,
-  "geometri:LINE": 56,
+  "geometri:LINE": 24,
   "geometri:PLINE3D": 1,
   "geometri:POINT": 33,
   "geometri:SOLID": 14,
+  "indirgeme:DIMENSION→INSERT": 1,
   "metin:Teksto granda nur por testi. Alia linio. Alia pli.": 1,
   "metin:r%%v1%%v2%%v%%v%%v 10": 1,
-  "metin:test": 2,
-  "metin:xx": 5,
   "varlık:ACAD_TABLE": 1,
   "varlık:ARC": 3,
   "varlık:ARC_DIMENSION": 1,
-  "varlık:DIMENSION": 9,
+  "varlık:DIMENSION": 8,
   "varlık:ELLIPSE": 1,
   "varlık:HATCH": 1,
   "varlık:LIGHT": 1,
@@ -202,6 +229,26 @@
   "xdata:ACAD_STEPID": 1
  },
  "samples/example_2000.dxf|dxf2004": {},
+ "samples/example_2000.dxf|dxf2007": {
+  "indirgeme:ACAD_TABLE→INSERT": 1,
+  "indirgeme:MULTILEADER→LEADER": 1,
+  "varlık:VIEWPORT": 2
+ },
+ "samples/example_2000.dxf|dxf2010": {
+  "indirgeme:ACAD_TABLE→INSERT": 1,
+  "indirgeme:MULTILEADER→LEADER": 1,
+  "varlık:VIEWPORT": 2
+ },
+ "samples/example_2000.dxf|dxf2013": {
+  "indirgeme:ACAD_TABLE→INSERT": 1,
+  "indirgeme:MULTILEADER→LEADER": 1,
+  "varlık:VIEWPORT": 2
+ },
+ "samples/example_2000.dxf|dxf2018": {
+  "indirgeme:ACAD_TABLE→INSERT": 1,
+  "indirgeme:MULTILEADER→LEADER": 1,
+  "varlık:VIEWPORT": 2
+ },
  "samples/example_2018.dwg|dwg-inplace": {},
  "samples/example_2018.dwg|dwg2000-js": {
   "dönüşüm:ACAD_TABLE→INSERT": 1,
@@ -215,8 +262,7 @@
   "varlık:LIGHT": 1,
   "varlık:REGION": 1,
   "varlık:TOLERANCE": 1,
-  "varlık:VIEWPORT": 2,
-  "varlık:WIPEOUT": 2
+  "varlık:VIEWPORT": 2
  },
  "samples/example_2018.dwg|dwg2000-wasm": {
   "dönüşüm:ACAD_TABLE→INSERT": 1,
@@ -264,6 +310,30 @@
   "varlık:LIGHT": 1,
   "varlık:VIEWPORT": 2
  },
+ "samples/example_2018.dwg|dxf2007": {
+  "indirgeme:ACAD_TABLE→INSERT": 1,
+  "indirgeme:MULTILEADER→LEADER": 1,
+  "varlık:LIGHT": 1,
+  "varlık:VIEWPORT": 2
+ },
+ "samples/example_2018.dwg|dxf2010": {
+  "indirgeme:ACAD_TABLE→INSERT": 1,
+  "indirgeme:MULTILEADER→LEADER": 1,
+  "varlık:LIGHT": 1,
+  "varlık:VIEWPORT": 2
+ },
+ "samples/example_2018.dwg|dxf2013": {
+  "indirgeme:ACAD_TABLE→INSERT": 1,
+  "indirgeme:MULTILEADER→LEADER": 1,
+  "varlık:LIGHT": 1,
+  "varlık:VIEWPORT": 2
+ },
+ "samples/example_2018.dwg|dxf2018": {
+  "indirgeme:ACAD_TABLE→INSERT": 1,
+  "indirgeme:MULTILEADER→LEADER": 1,
+  "varlık:LIGHT": 1,
+  "varlık:VIEWPORT": 2
+ },
  "samples/layout_test.dxf|dwg2000-js": {
   "blok:_CLOSEDFILLED": 1,
   "varlık:SOLID": 1
@@ -285,11 +355,31 @@
   "varlık:VIEWPORT": 3
  },
  "samples/layout_test.dxf|dxf2004": {},
+ "samples/layout_test.dxf|dxf2007": {
+  "blok:_CLOSEDFILLED": 1,
+  "varlık:SOLID": 1
+ },
+ "samples/layout_test.dxf|dxf2010": {
+  "blok:_CLOSEDFILLED": 1,
+  "varlık:SOLID": 1
+ },
+ "samples/layout_test.dxf|dxf2013": {
+  "blok:_CLOSEDFILLED": 1,
+  "varlık:SOLID": 1
+ },
+ "samples/layout_test.dxf|dxf2018": {
+  "blok:_CLOSEDFILLED": 1,
+  "varlık:SOLID": 1
+ },
  "samples/test3d.dxf|dwg2000-js": {},
  "samples/test3d.dxf|dwg2000-wasm": {},
  "samples/test3d.dxf|dxf-r12": {
   "dönüşüm:LWPOLYLINE→POLYLINE": 1,
   "geometri:PLINE3D": 1
  },
- "samples/test3d.dxf|dxf2004": {}
+ "samples/test3d.dxf|dxf2004": {},
+ "samples/test3d.dxf|dxf2007": {},
+ "samples/test3d.dxf|dxf2010": {},
+ "samples/test3d.dxf|dxf2013": {},
+ "samples/test3d.dxf|dxf2018": {}
 }

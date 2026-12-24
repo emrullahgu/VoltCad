@@ -94,6 +94,11 @@ export const SAVERS = [
     forcedDowngrades: ['MULTILEADER'], // AC1018'de MULTILEADER yok (AC1021)
     save: ({ doc }) => enc.encode(writeDxf2004(doc)),
   },
+  // DXF 2007–2018: aynı yazıcı + src/dxf/upgrade.js; kaynak yaması kapalı (yeni çizimdeki gibi baştan yazım ölçülür)
+  ...[['2007', 'AC1021'], ['2010', 'AC1024'], ['2013', 'AC1027'], ['2018', 'AC1032']].map(([y, ver]) => ({
+    id: 'dxf' + y, label: `DXF ${y} (${ver}) — baştan yazım`, ext: 'dxf', forcedDowngrades: [],
+    save: ({ doc }) => enc.encode(writeDxf2004(doc, { version: ver, patch: false })),
+  })),
   {
     id: 'dxf-r12', label: 'DXF R12 (AC1009)', ext: 'dxf',
     forcedDowngrades: AFTER_R12,

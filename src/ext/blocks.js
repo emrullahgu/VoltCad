@@ -17,7 +17,7 @@
 //   audit      AUDIT, DENETLE                      denetim raporu + onarım
 //   blockprops BLOCKPROPS, BLOKOZELLIK             blok tanımı özellikleri (açıklama, birim, parçalanabilir…)
 // Çekirdek B / BLOCK, I / INSERT, PU / PURGE takma adları editor.js'te kalır (entegrasyon noktası: belge "Entegrasyon").
-import { registerCommand, registerAction, registerMenuItem, registerTab, registerExploder, registerPrimFilter, registerTxHook,
+import { registerCommand, registerAction, registerMenuItem, registerTab, getSysvar, registerExploder, registerPrimFilter, registerTxHook,
   registerLoadHook, registerNativeHook, getHost, registerDocState,
 } from '../ext-api.js';
 import {
@@ -34,6 +34,8 @@ import { blockPreviewSvg, UNIT_NAMES } from '../palettes.js';
 import { rebuildBlockRefs } from '../arrays.js';
 import { tess, newTessPass, I, translate, apply } from '../geometry.js';
 import { encodeVcad } from '../vcadfile.js';
+import { dxfVerOf, dxfIdOf, idOfSaveFormat, formatLabel, lossLines } from '../savefmt.js';
+import { satSolids } from '../dxf/upgrade.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 import { setPlacer, pushRecentBlock } from './contentsrc.js';
 import { renderBlocksPalette } from './blockspalette.js';
@@ -635,6 +637,8 @@ async function bclose(ed) {
 }
 
 // ---------------- WBLOCK ----------------
+/** WBLOCK'un DXF sürümü: SAVEFORMAT (DXF R12 ve VCAD seçiliyse DXF 2004) */
+const wblockVer = () => dxfVerOf(idOfSaveFormat(getSysvar('SAVEFORMAT', 'DXF2004'))) || 'AC1018';
 async function wblockDialog(ed, st0 = null) {
   const H = getHost(), { h } = H, doc = ed.doc;
   const names = userBlocks(doc);
@@ -652,7 +656,7 @@ async function wblockDialog(ed, st0 = null) {
         h('label', { class: 'chk' }, h('input', { type: 'radio', name: 'vcwobj', checked: st.objects === 'retain', onchange: () => { st.objects = 'retain'; } }), ' ', t('Çizimde koru')),
         h('label', { class: 'chk' }, h('input', { type: 'radio', name: 'vcwobj', checked: st.objects === 'delete', onchange: () => { st.objects = 'delete'; } }), ' ', t('Çizimden sil'))),
       row(t('Biçim'), h('select', { onchange: (e) => { st.format = e.target.value; } },
-        h('option', { value: 'dxf', selected: st.format === 'dxf' }, t('DXF 2004 (.dxf)')), h('option', { value: 'vcad', selected: st.format === 'vcad' }, t('VoltCAD projesi (.vcad)')))),
+        h('option', { value: 'dxf', selected: st.format === 'dxf' }, formatLabel(dxfIdOf(wblockVer())) + ' (.dxf)'), h('option', { value: 'vcad', selected: st.format === 'vcad' }, t('VoltCAD projesi (.vcad)')))),
       h('p', { class: 'muted', style: 'font-size:12px' }, t('Dosya yalnız bu cihaza kaydedilir; hiçbir veri ağa gönderilmez.')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
@@ -667,14 +671,14 @@ async function wblockDialog(ed, st0 = null) {
   if (w.error) { msg(w.error, true); return; }
   if (all && H.project?.()) w.native.panels = H.project(); // pano projesi (.vcad kaydındaki gibi)
   const base = wblockFileName(st, doc.name);
-  let path;
+  let path, acis = 0;
   try {
     if (st.format === 'vcad') { const pack = encodeVcad(w.native); path = await H.saveBlob(base + '.vcad', pack.data, pack.mime, [{ name: t('VoltCAD projesi'), extensions: ['vcad'] }]); }
-    else path = await H.saveBlob(base + '.dxf', all ? wblockAllDxf(md) : wblockDxf(w.native, base + '.dxf'), 'application/dxf', [{ name: 'DXF', extensions: ['dxf'] }]);
+    else { const text = all ? wblockAllDxf(md, wblockVer()) : wblockDxf(w.native, base + '.dxf', wblockVer()); acis = satSolids(text); path = await H.saveBlob(base + '.dxf', text, 'application/dxf', [{ name: 'DXF', extensions: ['dxf'] }]); }
   } catch (err) { msg(t('WBLOCK yazılamadı: {msg}', { msg: err.message }), true); return; }
   if (!path) return;
   if (st.source === 'objects' && st.objects === 'delete') { doc.deleteIds(t('WBLOCK: nesneler silindi'), st.ids.filter((id) => doc.items.has(id))); refresh(ed); }
-  msg(t('WBLOCK: {n} nesne, {b} iç blok, {l} katman yazıldı', { n: w.stats.entities, b: w.stats.blocks, l: w.stats.layers }) + (w.stats.layouts ? ' · ' + tn('{n} pafta', w.stats.layouts) : ''));
+  msg(t('WBLOCK: {n} nesne, {b} iç blok, {l} katman yazıldı', { n: w.stats.entities, b: w.stats.blocks, l: w.stats.layers }) + (w.stats.layouts ? ' · ' + tn('{n} pafta', w.stats.layouts) : '') + lossLines({ acis }).lost.map((x) => ' · ' + x).join(''), acis > 0);
 }
 
 // ---------------- PURGE diyaloğu ----------------

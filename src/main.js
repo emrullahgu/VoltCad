@@ -30,6 +30,7 @@ import { renderCalc, selectionLengthM } from './ui/calc-panel.js';
 import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
 import { encodeVcad, decodeVcad, isZip } from './vcadfile.js';
 import { vcadVersionOf, VCAD_VERSION } from './vcad-migrate.js';
+import { newUid } from './uid.js';
 import { registry as EXT, setHost, getHost, savePathNeedsRewrite, runSaveHandlers, getSysvar, setSysvar, holdTabs } from './ext-api.js';
 import { createSaver } from './savedrawing.js'; // Ü2.5
 import { editMTextPlain, mtextPlain } from './text/mtext.js';
@@ -251,6 +252,7 @@ $('#fileGroup').append(btnOpen, menu(btnImport, [
   { label: t('Script çalıştır (.scr)…'), kbd: 'SCRIPT', run: () => importDialog('.scr', [{ name: t('AutoCAD script'), extensions: ['scr'] }]) },
 ]), btnSave, menu(btnExport, [
   { label: t('Farklı kaydet (biçim seç)…'), kbd: 'Ctrl+Shift+S', run: () => saveDxf(true) },
+  { label: t('DXF 2018 olarak kaydet…'), run: () => saveDxf(true, 'dxf2018') },
   { label: t('DXF 2004 olarak kaydet…'), run: () => saveDxf(true, 'dxf2004') },
   { label: t('VoltCAD projesi (.vcad) — kayıpsız…'), run: () => saveDxf(true, 'vcad') },
   { label: t('DXF R12 (eski yazılımlar için)…'), run: () => saveDxf(true, 'dxfr12') },
@@ -570,13 +572,14 @@ async function openFile(file, handle = null) {
 /** Uzantıya göre yönlendirme: DWG/DXF aç, PDF/CSV içe aktar, LSP yükle, SCR çalıştır */
 async function openAny(name, buffer, path = null) {
   const work = openByType(name, buffer, path);
-  return /\.(dwg|dxf|vcad|lsp|scr|dcl)$/i.test(name) ? work : holdTabs(work); // Ü5.9: içe aktarma sürerken sekme değişmez
+  return /\.(dwg|dxf|dwt|vcad|lsp|scr|dcl)$/i.test(name) ? work : holdTabs(work); // Ü5.9: içe aktarma sürerken sekme değişmez
 }
 async function openByType(name, buffer, path = null) {
   name = nfc(name); // macOS dosya seçici / sürükle-bırak adları NFD (ayrışık) gelir: görüntü, karşılaştırma ve uzantı için NFC
   const ext = extOf(name); // büyük/küçük harf duyarsız (.DXF = .dxf)
   if (ext === 'dwg' || ext === 'dxf') return openBuffer(name, buffer, path);
   if (ext === 'vcad') return openVcad(name, buffer, path);
+  if (ext === 'dwt' && EXT.templates) return EXT.templates.openFile(name, buffer); // şablon: yeni çizim (src/ext/templates.js)
   if (['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'].includes(ext)) return attachImage(name, buffer, ext);
   const text = () => normalizeEol(decodeText(buffer)); // \r\n, \n ve tek \r (eski Mac) satır sonları
   // Ü0 Y-3: .lsp / .scr onaysız çalışmaz (SECURELOAD + LISPTRUST; src/lispguard.js, src/ext/pluginhost.js lispOpenGuard)
@@ -657,18 +660,25 @@ async function openDialog() {
 }
 $('#fileInput').addEventListener('change', async (e) => { const fs = [...e.target.files]; e.target.value = ''; for (const f of EXT.fileTabs ? fs : fs.slice(0, 1)) await openFile(f); });
 $('#emptyOpen').onclick = $('#emptyOpen2').onclick = () => openDialog();
-$('#emptyNew').onclick = () => newDrawing();
+$('#emptyNew').onclick = () => (EXT.templates ? editor.run('QNEW') : newDrawing()); // varsayılan şablon (src/ext/templates.js)
 
-function newDrawing() {
-  if (EXT.fileTabs && !EXT.fileTabs.enterNew()) return; // Ü5.9: yeni sekme (boş başlangıç belgesi varsa o kullanılır)
+/** tpl: şablon içeriği {db} | {native} (src/templates.js); yoksa boş metrik çizim. Çizim şablon dosyasına bağlanmaz. @returns {boolean} */
+function newDrawing(tpl = null) {
+  if (EXT.fileTabs && !EXT.fileTabs.enterNew()) return false; // Ü5.9: yeni sekme (boş başlangıç belgesi varsa o kullanılır)
   const name = EXT.fileTabs?.newName() ?? t('Yeni çizim.dxf');
-  doc.load({ layers: [{ name: '0', colorIndex: 7 }], blocks: [], entities: [], header: { INSUNITS: 4 } }, name);
+  try {
+  if (tpl?.native) { doc.loadNative(tpl.native, name); editor.setUcs(tpl.native.ucs || null); if (tpl.native.panels?.list?.length) setPanelProject(tpl.native.panels); else if (tpl.native.panel) setPanelProject({ list: [tpl.native.panel], cur: 0 }); }
+  else doc.load(tpl?.db || { layers: [{ name: '0', colorIndex: 7 }], blocks: [], entities: [], header: { INSUNITS: 4 } }, name);
+  } catch (err) { EXT.fileTabs?.openFailed(); throw err; } // yarım yüklenen şablon sekmesi açık kalmaz
+  if (tpl) { doc._dwgSrc = doc._dwgInplace = null; doc.uid = newUid(); doc.dirty = false; if (doc._srcDxf?.acadver < 'AC1018') doc._srcDxf = doc._srcSnap = null; } // şablonun yerine kaydedilmez, kimliğini paylaşmaz; DXF 2000 şablonu yeni çizimi 2000 sürümünde tutmaz
   saver.markNew(); // adı kullanıcı vermedi: ilk kayıtta sorulur (sekmelerde "Yeni çizim (2)" de)
   app.fileName = name; app.filePath = null; app.savePath = null;
+  app.version = ''; editor.currentLayer = doc.layers.has('0') ? '0' : [...doc.layers.keys()][0];
   renderer.view = { cx: 0, cy: 0, s: 1 };
-  renderer.zoomBox([0, 0, 420, 297]);
+  if (tpl && doc.items.size) renderer.zoomExtents(); else renderer.zoomBox(tpl?.view || [0, 0, 420, 297]);
   $('#empty').classList.add('hidden');
   renderLayers(); renderProps(); updateStatus(); updateTitle();
+  return true;
 }
 
 // Sürükle-bırak
@@ -1149,7 +1159,7 @@ app.parseCad = (name, buffer) => parse(name, buffer); // gerçek XREF (src/ext/x
 app.aliases = loadPgp().user; // kullanıcı takma adları (varsayılan tabloyu örter); pgpState.user ile aynı nesne
 // Ü1.3 sarmalayıcı komutlar (src/ext/cmdwrap.js): LAYER, PROPERTIES, OPEN/NEW/QSAVE/SAVEAS/CLOSE, ADCENTER
 app.showTab = (name) => showTab(name);
-app.fileOps = { open: () => openDialog(), new: () => newDrawing(), qsave: () => saveDxf(false), saveas: () => saveDxf(true), close: () => (EXT.fileTabs ? EXT.fileTabs.closeActive() : closeDrawing()),
+app.fileOps = { open: () => openDialog(), new: (tpl) => newDrawing(tpl), qsave: () => saveDxf(false), saveas: () => saveDxf(true), close: () => (EXT.fileTabs ? EXT.fileTabs.closeActive() : closeDrawing()),
   // Ü5.4: komutu olmayan dosya işleri (src/ext/menus.js komutları) ve son açılanlar
   importDialog: (...a) => importDialog(...a), saveVcad: () => saveDxf(true, 'vcad'), saveR12: () => saveDxf(true, 'dxfr12'), svg: () => exportSvgFile(), png: (view) => exportPng(!!view), print: () => printDrawing(), info: () => showInfo(),
   recent: () => (desktop ? recentFiles() : []), openRecent: (p) => openRecent(p),

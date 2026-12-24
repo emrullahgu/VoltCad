@@ -509,7 +509,7 @@ export function loadXref(doc, name, content, meta = {}, { visretain = true } = {
   }
   for (const k of prev.keys()) if (!keep.has(k) && !layerUsedByHost(doc, k)) doc.layers.delete(k);
   // dosyada olup ana çizimde olmayan çizgi tipleri (ad önek almaz — belgelenmiş sınır)
-  if (doc.ltypes && content.ltypeDefs) for (const [k, def] of content.ltypeDefs) if (!doc.ltypes.has(k)) doc.ltypes.set(k, def);
+  if (doc.ltypes && content.ltypeDefs) for (const [k, def] of content.ltypeDefs) if (!doc.ltypes.has(k)) doc.ltypes.set(k, { ...def, _xdep: name });
   const x = { ...x0, ...meta, status: XREF_STATUS.LOADED, nested: content.nested.map((n) => n.name), units: content.units };
   delete x.saved;
   doc.blocks.set(name, { name, basePoint: old?.basePoint || content.basePoint || { x: 0, y: 0, z: 0 }, entities: content.entities, _xref: x });

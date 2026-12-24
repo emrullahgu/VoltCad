@@ -222,6 +222,8 @@ function solidFromGroup(items, keepUid) {
   const hist = _vsop ? { op: _vsop, operands: typeof _vsopr === 'string' && _vsopr ? _vsopr.split(',') : [] } : null;
   const s = makeSolidEntity(mergeChunks(meshes), props, hist);
   if (keepUid && uid) s.uid = uid;
+  // kaynak yaması (src/dxf/patchwriter.js) katıyı tutamacından tanır; tutamaçsız katı her kayıtta yeni nesne sayılıp çoğalırdı
+  if (handle) { s.handle = handle; const parts = items.slice(1).map((x) => x.e.handle).filter(Boolean); if (parts.length) s._srcParts = parts; }
   return s;
 }
 

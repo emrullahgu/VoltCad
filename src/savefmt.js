@@ -1,13 +1,18 @@
 // Ü2.5 — Kayıt biçimleri (saf mantık, DOM yok). Akış: src/savedrawing.js · komutlar: src/ext/filecmds.js · docs/features/kayit-akisi.md
-// Yalnız yazıcıların GERÇEKTEN ürettiği biçimler listelenir: DXF 2004 (src/dxf2004.js), DXF R12 (src/dxfwriter.js), .vcad (src/vcadfile.js),
+// Yalnız yazıcıların GERÇEKTEN ürettiği biçimler listelenir: DXF 2004 … 2018 (src/dxf2004.js + src/dxf/upgrade.js), DXF R12 (src/dxfwriter.js), .vcad (src/vcadfile.js),
 // DWG R2000 dönüşümü (src/ext/dwgout.js, deneysel) ve DWG'nin özgün sürümüyle yerinde kayıt (src/ext/dwginplace.js, koşullu).
 import { t } from './i18n.js';
 import { extOf, stemOf, baseName } from './filename.js';
 import { allEntities, drawCount } from './lossreport.js';
 import { isOle } from './ole.js';
+import { DXF_VERSIONS } from './dxf/upgrade.js';
 
 /** kw: komut satırı seçeneği · code: AutoCAD AcSaveAsType numarası (SAVEFORMAT bunu da kabul eder) · def: varsayılan biçim olabilir mi */
 export const FORMATS = Object.freeze([
+  { id: 'dxf2018', ext: 'dxf', code: 65, def: true, kw: { key: '2018', id: 'dxf2018', alias: ['DXF2018', '2018DXF'] } },
+  { id: 'dxf2013', ext: 'dxf', code: 61, def: true, kw: { key: '2013', id: 'dxf2013', alias: ['DXF2013', '2013DXF'] } },
+  { id: 'dxf2010', ext: 'dxf', code: 49, def: true, kw: { key: '2010', id: 'dxf2010', alias: ['DXF2010', '2010DXF'] } },
+  { id: 'dxf2007', ext: 'dxf', code: 37, def: true, kw: { key: '2007', id: 'dxf2007', alias: ['DXF2007', '2007DXF'] } },
   { id: 'dxf2004', ext: 'dxf', code: 25, def: true, kw: { key: '2004', id: 'dxf2004', alias: ['DXF', 'DXF2004', '2004DXF'] } },
   { id: 'dxfr12', ext: 'dxf', code: 1, def: true, kw: { key: 'R12', id: 'dxfr12', alias: ['12', 'DXFR12', 'R12DXF'] } },
   { id: 'vcad', ext: 'vcad', def: true, kw: { key: 'Vcad', id: 'vcad' } },
@@ -15,6 +20,11 @@ export const FORMATS = Object.freeze([
   { id: 'dwg2000', ext: 'dwg', code: 12, kw: { key: '2000', id: 'dwg2000', alias: ['DWG', 'DWG2000', 'R2000', '2000DWG'] } },
 ]);
 export const formatOf = (id) => FORMATS.find((f) => f.id === id) || null;
+
+/** 'dxf2018' → 'AC1032' (DXF 2004 ve sonrası; başka biçimde '') */
+export const dxfVerOf = (id) => Object.keys(DXF_VERSIONS).find((v) => 'dxf' + DXF_VERSIONS[v] === id) || '';
+/** 'AC1032' → 'dxf2018'. DXF 2000 kaynağı ve bilinmeyen sürüm: dxf2004 (DXF 2000 kaynağında yama özgün sürümü korur) */
+export const dxfIdOf = (ver) => 'dxf' + (DXF_VERSIONS[ver] || '2004');
 
 const AC = { AC1009: 'R12', AC1012: 'R13', AC1014: 'R14', AC1015: '2000', AC1018: '2004', AC1021: '2007', AC1024: '2010', AC1027: '2013', AC1032: '2018' };
 /** 'AC1032' → '2018' (bilinmeyen kod olduğu gibi) */
@@ -25,20 +35,19 @@ export function dxfVersion(text) { return /\$ACADVER\s*\r?\n\s*1\s*\r?\n\s*(AC\d
 /** Biçim adı (kullanıcıya). ver: yazılan DXF'in gerçek $ACADVER'i */
 export function formatLabel(id, ver = '') {
   switch (id) {
-    case 'dxf2004': return t('DXF {ver}', { ver: ver ? acName(ver) : '2004' });
     case 'dxfr12': return 'DXF R12';
     case 'vcad': return t('VoltCAD projesi (.vcad)');
     case 'dwgsrc': return t('DWG (özgün sürüm)');
     case 'dwg2000': return t('DWG R2000 (deneysel)');
-    default: return String(id || '');
+    default: return dxfVerOf(id) ? t('DXF {ver}', { ver: acName(ver || dxfVerOf(id)) }) : String(id || '');
   }
 }
 
-/** SAVEFORMAT değeri → 'DXF2004' | 'DXFR12' | 'VCAD'. DWG varsayılan biçim olamaz (AutoCAD'de henüz denetlenmedi). */
+/** SAVEFORMAT değeri → 'DXF2018' … 'DXF2004' | 'DXFR12' | 'VCAD'. DWG varsayılan biçim olamaz (AutoCAD'de henüz denetlenmedi). */
 export function normSaveFormat(v) {
   const s = String(v ?? '').trim().toUpperCase();
   const f = FORMATS.find((x) => x.def && (x.id.toUpperCase() === s || (x.code != null && String(x.code) === s) || x.kw.key.toUpperCase() === s || x.kw.alias?.includes(s)));
-  if (!f) throw new Error(t('SAVEFORMAT şunlardan biri olmalı: DXF2004, DXFR12, VCAD'));
+  if (!f) throw new Error(t('SAVEFORMAT şunlardan biri olmalı: {list}', { list: FORMATS.filter((x) => x.def).map((x) => x.id.toUpperCase()).join(', ') }));
   return f.id.toUpperCase();
 }
 export const idOfSaveFormat = (v) => { try { return normSaveFormat(v).toLowerCase(); } catch { return 'dxf2004'; } };
@@ -101,6 +110,8 @@ export function lossLines(rep = {}) {
   const lost = [], changed = [];
   if (Object.keys(rep.lost || {}).length) lost.push(t('Yazılmayan nesneler: {list}', { list: list(rep.lost) }));
   if (rep.layouts) lost.push(t('Paftalar bu biçimde yazılmaz (yalnız model uzayı): {n}', { n: rep.layouts }));
+  if (rep.acis) lost.push(t('AutoCAD bu DXF sürümünde katı verisini başka düzende bekler; 3B katılar açılmayabilir (DXF 2010 ya da daha eskisini seçin): {n}', { n: rep.acis }));
+  if (Object.keys(rep.src || {}).length) lost.push(t('Sürüm değiştiği için yazılmayan kaynak kayıtları: {list}', { list: list(rep.src) }));
   if (rep.images) lost.push(t('Altlık resimler yalnız .vcad dosyasında saklanır: {n}', { n: rep.images }));
   if (Object.keys(rep.converted || {}).length) changed.push(t('Başka nesneye dönüştürülenler: {list}', { list: list(rep.converted) }));
   if (rep.xdict) changed.push(t('Atılan uzantı sözlüğü: {n}', { n: rep.xdict }));

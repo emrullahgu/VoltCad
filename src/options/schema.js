@@ -4,6 +4,7 @@ import { SYSVARS } from '../sysvars.js';
 import { LINEWEIGHTS } from './sysvars.js';
 import { UNIT_NAMES } from '../palettes.js';
 import { t } from '../i18n.js';
+import { FORMATS, formatLabel } from '../savefmt.js';
 
 const chk = (sv, label, o = {}) => ({ kind: 'check', sv, label, ...o });
 const bit = (sv, mask, label, o = {}) => ({ kind: 'bit', sv, mask, label, ...o });
@@ -34,6 +35,7 @@ export const OPTION_TABS = [
   ] },
   { id: 'save', label: t('Aç ve kaydet'), groups: [
     [t('Dosya güvenliği'), [num('SAVETIME', t('Otomatik kayıt aralığı (dakika; 0: kapalı)'), { local: true }), chk('ISAVEBAK', t('Her kayıtta yedek (.bak) oluştur'), { local: true }), chk('LOGFILEMODE', t('Komut geçmişini günlük dosyasına yaz'), { local: true }), link(t('Çizim Kurtarma Yöneticisi…'), 'DRAWINGRECOVERY')]],
+    [t('Yeni çizimler'), [sel('SAVEFORMAT', t('Farklı kaydet için varsayılan biçim'), FORMATS.filter((f) => f.def).map((f) => [f.id.toUpperCase(), formatLabel(f.id)])), info('QNEWTEMPLATE', t('QNEW için varsayılan şablon')), link(t('Çizim şablonları…'), 'TEMPLATES')]],
     [t('DWG kaydı'), [chk('DWGINPLACE', t('DWG çizimi özgün sürümüyle yerinde kaydet'), { local: true }), chk('DWGCTRLS', t('Ctrl+S özgün DWG dosyasına kaydetsin'), { local: true })]],
     [t('Dış referanslar'), [sel('XREFTYPE', t('Yeni referans türü'), [[0, t('Ekli')], [1, t('Bindirme')]]), chk('VISRETAIN', t('Referans katman değişikliklerini koru'))]],
     [t('Dosya açma'), [chk('PROXYNOTICE', t('Görüntülenemeyen nesneler için bilgi göster'))]],
