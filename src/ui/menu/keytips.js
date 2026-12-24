@@ -1,3 +1,4 @@
+// Tuş ipuçları (AutoCAD KeyTips): Alt sonrası menü, şerit sekmesi ve düğmelerde görünen harfler.
 // Harfler görünen etiketlerden üretilir. Kısayol atamaları ve komut çözümlemesi değişmez.
 import { t } from '../../i18n.js';
 
@@ -26,7 +27,7 @@ export function keyLabels(labels) {
 }
 
 export function showHints(buttons) {
-  const codes = keyLabels(buttons.map((b) => b.getAttribute('aria-label') || b.querySelector('.l')?.textContent || b.textContent));
+  const codes = keyLabels(buttons.map((b) => b.getAttribute('aria-label') || b.querySelector('.l')?.textContent || b.textContent || ''));
   let prefix = '';
   const badges = buttons.map((b) => {
     const badge = document.createElement('span');
@@ -46,13 +47,14 @@ export function showHints(buttons) {
   }
   paint();
   return {
-    pick(key) {
-      const ch = fold(key);
-      if (ch.length !== 1) return;
+    /** Düğme ya da null (ara harf / eşleşme yok). code: Latin dışı klavyede fiziksel tuş */
+    pick(key, code = '') {
+      const ch = fold(key) || /^Key([A-Z])$/.exec(code)?.[1] || '';
+      if (ch.length !== 1) return null;
       const s = prefix + ch, i = codes.indexOf(s);
       if (i >= 0) return buttons[i];
-      prefix = codes.some((code) => code.startsWith(s)) ? s : '';
-      paint();
+      if (codes.some((c) => c.startsWith(s))) { prefix = s; paint(); } // eşleşmeyen harf yok sayılır
+      return null;
     },
     back() {
       if (!prefix) return false;
@@ -67,35 +69,34 @@ export function showHints(buttons) {
   };
 }
 
-const textField = (a) => a?.isContentEditable || a?.matches?.('input, textarea, select, [contenteditable]');
 const stop = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
+const editing = (a) => !!(a?.isContentEditable || a?.tagName === 'TEXTAREA'); // çizimdeki yazı düzenleyicisi yarıda kesilmez
+const LETTER = /^[a-zA-ZçğıöşüÇĞİÖŞÜ]$/;
 
-/** Alt tek başına veya ilk harfle (masaüstü). Web'de düğme Tab ve Enter ile de açılır. */
-export function installKeyTips({ chrome, bar, ribbon, launcher, desktop, narrow, menuOpen, closeMenus, toCanvas, search }) {
-  let armed = false, hints = null, origin = null, level = '', held = '';
-  const blocked = () => document.body.classList.contains('clean-screen') || document.querySelector('dialog[open], .vc-am, [aria-modal="true"]:not([hidden])');
+/**
+ * Masaüstü (Windows / Linux): Alt'a basıp bırakmak ya da Alt+harf. Tarayıcıda Alt tarayıcının menüsünündür; orada Alt+M,
+ * menü çubuğundaki düğme ve KEYTIPS komutu kullanılır. Alt+M macOS masaüstünde de geçerlidir.
+ * @param {{chrome, bar, ribbon, launcher, alt: boolean, menuOpen: () => boolean, closeMenus: () => void, toCanvas: () => void, search: () => void}} o
+ */
+export function installKeyTips({ chrome, bar, ribbon, launcher, alt, menuOpen, closeMenus, toCanvas, search }) {
+  let armed = false, hints = null, origin = null, level = '';
+  const blocked = () => document.body.classList.contains('clean-screen') || !!document.querySelector('dialog[open], .vc-am') || [...document.querySelectorAll('[aria-modal="true"]')].some((e) => typeof e.getClientRects !== 'function' || e.getClientRects().length > 0);
   function clear() {
-    hints?.clear(); hints = null; level = '';
+    if (!hints) return;
+    hints.clear(); hints = null; level = '';
     launcher.setAttribute('aria-pressed', 'false');
     chrome.classList.remove('vc-tips');
   }
-  function dismiss() {
-    clear();
-    chrome.classList.remove('vc-access');
-    ribbon.closePeek();
-  }
   function leave() {
-    dismiss();
-    if (origin?.isConnected && origin !== document.body) origin.focus();
-    else toCanvas();
+    clear(); ribbon.closePeek();
+    if (origin?.isConnected && origin !== document.body && !chrome.contains(origin)) origin.focus(); else toCanvas();
     origin = null;
   }
+  const seen = (r) => !r.hidden && (typeof chrome.getClientRects !== 'function' || chrome.getClientRects().length > 0);
   function display(where) {
     clear();
-    const buttons = where === 'top'
-      ? [...(!bar.root.hidden ? bar.root.querySelectorAll('.vc-mb, .vc-mb-search') : []),
-        ...(!ribbon.root.hidden ? ribbon.root.querySelectorAll('.vc-rt, .vc-rmin') : [])]
-      : ribbon.controls().filter((b) => b.tagName === 'BUTTON');
+    const buttons = where === 'commands' ? ribbon.controls() : [
+      ...(seen(bar.root) ? bar.root.querySelectorAll('.vc-mb, .vc-mb-search') : []), ...(seen(ribbon.root) ? ribbon.root.querySelectorAll('.vc-rt, .vc-rmin') : [])];
     if (!buttons.length) return false;
     level = where;
     chrome.classList.add('vc-tips');
@@ -108,39 +109,24 @@ export function installKeyTips({ chrome, bar, ribbon, launcher, desktop, narrow,
     if (blocked()) return;
     closeMenus();
     origin = document.activeElement;
-    if (narrow()) {
-      chrome.style.top = launcher.closest('.topbar').getBoundingClientRect().bottom + 'px';
-      chrome.classList.add('vc-access');
-      ribbon.fit();
-    }
-    if (!display('top')) { dismiss(); search(); }
+    if (!display('top')) search(); // menü çubuğu ve şerit kapalı ya da dokunmatik kabuk
   }
   function choose(b) {
     if (!b?.isConnected) return;
-    if (b.matches('.vc-rt')) {
-      clear();
-      b.focus(); b.click();
-      display('commands');
-    } else {
-      // Menü, işaret kaldırılmadan önce tuş ipuçlarını devralır.
-      b.focus(); b.click(); clear();
-    }
+    b.focus(); b.click(); // açılan menü .vc-tips sınıfından ipuçlarını devralır (src/ext/ctxmenu.js)
+    if (b.matches('.vc-rt')) display('commands'); else clear();
   }
-  launcher.addEventListener('click', () => hints ? leave() : start());
-  launcher.addEventListener('keydown', (e) => {
-    if (['Enter', ' ', 'Backspace', 'Delete'].includes(e.key)) e.stopPropagation();
-  });
+  launcher.addEventListener('click', () => (hints ? leave() : start()));
+  launcher.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); });
   window.addEventListener('keydown', (e) => {
-    const alt = armed;
+    const was = armed;
     armed = false;
-    if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.getModifierState?.('AltGraph') || blocked()) {
-      if (hints) clear();
-      return;
+    if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.getModifierState?.('AltGraph') || blocked()) { clear(); return; }
+    if (e.key === 'Alt') { armed = alt && !e.shiftKey && !editing(e.target) && !menuOpen() && (!e.repeat || was); return; }
+    if (!hints && e.altKey && !e.shiftKey && !e.repeat && !menuOpen() && !editing(e.target)) {
+      if (!alt && e.code === 'KeyM') { stop(e); start(); return; }
+      if (was && (LETTER.test(e.key) || /^Key[A-Z]$/.test(e.code)) && !e.target?.closest?.('.dock-stack, #panel')) start(); // paletlerin kendi Alt+harf tuşları vardır
     }
-    if (desktop && e.key === 'Alt' && !e.shiftKey && !textField(e.target) && !menuOpen()) {
-      armed = !e.repeat; return;
-    }
-    if (!hints && alt && e.altKey && !e.shiftKey && /^[a-zA-ZçğıöşüÇĞİÖŞÜ]$/.test(e.key) && !e.target?.closest?.('.dock-stack, #panel')) start();
     if (!hints || e.key === 'Shift') return;
     if (e.key === 'Escape' || e.key === 'Backspace') {
       stop(e);
@@ -148,30 +134,23 @@ export function installKeyTips({ chrome, bar, ribbon, launcher, desktop, narrow,
       if (level === 'commands') { ribbon.closePeek(); display('top'); } else leave();
     } else if (e.key.length === 1 && e.key !== ' ') {
       stop(e);
-      if (!e.repeat) { held = e.key; choose(hints.pick(e.key)); }
-    } else clear(); // oklar ve Tab olağan odak sırasına geçer
+      if (!e.repeat) choose(hints.pick(e.key, e.code));
+    } else clear(); // oklar, Tab ve Enter olağan odak sırasında çalışır
   }, true);
   window.addEventListener('keyup', (e) => {
-    if (e.key === held) held = '';
     if (e.key !== 'Alt' || !armed) return;
     armed = false;
-    if (blocked() || e.ctrlKey || e.metaKey || e.shiftKey) return;
-    stop(e);
+    if (blocked()) return;
+    e.preventDefault(); // pencerenin sistem menüsü açılmasın
     if (hints) leave(); else start();
   }, true);
-  const inside = (a) => chrome.contains(a) || a?.closest?.('.vc-cm') || launcher.contains(a);
+  const inside = (a) => chrome.contains(a) || !!a?.closest?.('.vc-cm');
   document.addEventListener('focusin', (e) => {
-    if (!inside(e.target) && !menuOpen()) dismiss();
+    if (inside(e.target) || menuOpen()) return;
+    clear(); ribbon.closePeek();
   });
-  document.addEventListener('pointerdown', (e) => {
-    armed = false;
-    if (!inside(e.target)) dismiss();
-    else if (!launcher.contains(e.target)) clear();
-  }, true);
-  window.addEventListener('blur', () => { armed = false; held = ''; dismiss(); });
-  window.addEventListener('resize', () => {
-    if (chrome.classList.contains('vc-access') || (narrow() && chrome.contains(document.activeElement))) toCanvas();
-    dismiss(); ribbon.fit();
-  });
-  return { start, dismiss, get active() { return !!hints; } };
+  document.addEventListener('pointerdown', (e) => { armed = false; if (!launcher.contains(e.target)) clear(); }, true);
+  window.addEventListener('wheel', () => { armed = false; }, { capture: true, passive: true });
+  for (const ev of ['blur', 'resize']) window.addEventListener(ev, () => { armed = false; clear(); });
+  return { start, clear, get active() { return !!hints; } };
 }

@@ -48,6 +48,7 @@ import { loadPgp } from './cmdline/pgp.js'; // Ü1.3: acad.pgp takma adları (AL
 import { nfc, extOf, safeFileName, normalizeEol, nameKey } from './filename.js';
 import { installShortcutLabels } from './ui/shortcut-labels.js';
 import { createDialogs } from './ui/dialogs.js';
+import { ownsActivation } from './ui/focus.js';
 import * as i18n from './i18n.js';
 import { applyDom, t, tn, tc, tOut, N_, numLocale, getOutLang, parseNum, fmtNumOut } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
 applyDom(document.documentElement); // <head><title> da çevrilir
@@ -299,6 +300,7 @@ for (const [k, t] of Object.entries(toggles)) {
 // Ü1.8: durum düğmesi sağ tık menüleri (AutoCAD): POLAR artım listesi + ek açılar, SNAP türü, ızgara/izleme ayarları
 function popMenu(x, y, items) {
   document.querySelector('.vc-pop')?.remove();
+  if (app.showMenu?.(x, y, items.map((it) => (it === '-' ? it : { label: it.label, checked: it.on ? true : undefined, run: () => { it.run(); refreshToggles(); savePrefs(); } })), { above: true })) return; // klavye ve ekran okuyucu: src/ext/ctxmenu.js
   const list = h('div', { class: 'menu-list vc-pop', role: 'menu' });
   for (const it of items) {
     if (it === '-') { list.append(h('div', { class: 'menu-sep' })); continue; }
@@ -456,6 +458,7 @@ window.addEventListener('keydown', (e) => {
   if (ctrl && e.key.toLowerCase() === 'f') { e.preventDefault(); editor.run('FIND'); return; }
   if (e.key === 'Escape') { escapeAll(); return; }
   if (e.key === 'Delete' || e.key === 'Backspace') { if (editor.sel.size && !isSelecting(editor)) editor.run('erase'); e.preventDefault(); return; }
+  if ((e.key === 'Enter' || e.key === ' ') && ownsActivation(document.activeElement)) return; // klavyeyle gelinen düğme
   if (e.key === 'Enter') { editor.enter(); return; }
   if (e.key === ' ') { e.preventDefault(); if (!app.spaceDown) { app.spaceDown = true; spaceUsedForPan = false; $('#canvasWrap').classList.add('panning'); } return; }
   if (!ctrl && !e.altKey && e.key.length === 1 && /[\p{L}\d@.,<\-]/u.test(e.key)) {

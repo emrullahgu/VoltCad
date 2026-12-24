@@ -81,7 +81,7 @@ export const REVIEW_ALLOW = Object.freeze([
   // Ü5.2 workspace.js: çalışma alanı (yalnız arayüz düzeni; profil dosyası çizim verisi içermez)
   'workspace', 'wssave', 'wssavecl', 'wssettings', 'wsreset', 'wsexport', 'wsimport', 'sv_wscurrent', 'sv_wsautosave',
   // Ü5.4 menus.js: menü çubuğu, şerit ve palet açma (yalnız arayüz; palet içindeki düzenleme belge korumasıyla engellenir)
-  'ribbon', 'ribbonclose', 'ribbonminimize', 'menubartoggle', 'toolbar', 'selall', 'dwginfo', ...REVIEW_PALETTES,
+  'ribbon', 'ribbonclose', 'ribbonminimize', 'menubartoggle', 'keytips', 'toolbar', 'selall', 'dwginfo', ...REVIEW_PALETTES,
   // Ü3.5: panoya kopyalama (belgeyi değiştirmez); kesme ve yapıştırma yasak listesinde
   'copyclip', 'copybase',
   // Ü3.6: seçim komutları (yalnız seçim kümesi değişir)

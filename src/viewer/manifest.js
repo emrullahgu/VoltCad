@@ -62,7 +62,7 @@ export const VIEWER_DROPPED_ALLOWED = Object.freeze([
   'appupdate', // masaüstü güncellemesi (görüntüleyiciyi service worker günceller)
   'licensestatus', 'cloudConfig', 'cloudLock',
   'filetabshow', 'filetabhide', 'filetabnext', 'filetabprev', 'restoresession', // çizim sekmeleri (tek çizimlik görüntüleyicide yok)
-  'ribbon', 'ribbonclose', 'ribbonminimize', 'menubartoggle', 'toolbar', 'selall', 'dwginfo', ...REVIEW_PALETTES, // menü ve şerit (menus.js)
+  'ribbon', 'ribbonclose', 'ribbonminimize', 'menubartoggle', 'keytips', 'toolbar', 'selall', 'dwginfo', ...REVIEW_PALETTES, // menü ve şerit (menus.js)
   'precheck', 'precheckpdf', 'revimpact', 'revimpactpdf', 'reactivepenaltypdf', // hesap / denetim raporları
 ]);
 

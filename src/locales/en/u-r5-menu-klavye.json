@@ -1,0 +1,8 @@
+{
+  "Tuş ipucu {key}": "Key tip {key}",
+  "Tuş ipuçlarını göster": "Show key tips",
+  "Menü ve şeritte harfleri gösterir; harfe basınca o düğme çalışır. Masaüstünde Alt, tarayıcıda Alt+M.": "Shows letters on the menu bar and ribbon; press a letter to use that button. Alt on the desktop, Alt+M in the browser.",
+  "Bu pencere boyutunda şerit yalnız sekmelerle gösterilir; pencere büyüyünce önceki durumuna döner.": "At this window size the ribbon shows tabs only; it returns to its previous state when the window is larger.",
+  "Çizim alanı": "Drawing area",
+  "Palet düzeni, şerit tercihleri ve durum çubuğundaki düğmeler kaydedilir.": "The palette layout, ribbon preferences and status bar buttons are saved."
+}

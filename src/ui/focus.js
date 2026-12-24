@@ -1,0 +1,164 @@
+// Klavye ve ekran okuyucu ortak işleri: son girişin klavye mi fare mi olduğu, ok tuşlu düğme grupları, F6 ile bölge
+// değiştirme, üst çubuktaki açılır menüler ve #dlg pencereleri. Ayrıntı: docs/features/menuler.md "Klavye".
+const HAS_DOM = typeof document !== 'undefined' && typeof window !== 'undefined';
+
+// ---------------------------------------------------------------- giriş türü
+let keyLast = false, keyFocus = false, away = null;
+if (HAS_DOM && window.addEventListener && document.addEventListener) {
+  window.addEventListener('keydown', () => { keyLast = true; }, true);
+  document.addEventListener('pointerdown', () => { keyLast = false; keyFocus = false; }, true);
+  document.addEventListener('focusin', (e) => { keyFocus = away?.el === e.target ? away.was : keyLast; away = null; }, true);
+  window.addEventListener('blur', () => { away = { el: document.activeElement, was: keyFocus }; }); // Alt+Tab dönüşünde aynı öğe eski türünü korur
+}
+const CONTROL = 'button, summary, a, [role="button"], [role="tab"], [role="menuitem"]';
+/**
+ * Enter / Boşluk odaktaki düğmenin mi: yalnız düğmeye klavyeyle gelindiyse. Fareyle tıklanan araç düğmesi odakta kalsa da
+ * Boşluk ve Enter komutundur (son komutu yineler).
+ */
+export const ownsActivation = (a) => keyFocus && !!a?.matches?.(CONTROL);
+/** Menü klavyeyle bir düğmeden mi açılıyor (odak menüye geçmeli) */
+export const keyboardOpener = () => (HAS_DOM && keyLast && document.activeElement?.matches?.(CONTROL) ? document.activeElement : null);
+
+// ---------------------------------------------------------------- ok tuşlu gruplar
+const visible = (e) => !e.disabled && (typeof e.getClientRects !== 'function' || e.getClientRects().length > 0);
+/** Ok yönündeki en yakın dikdörtgen; yoksa -1. Fiziksel yön kullanılır: sağdan sola yazımda da doğrudur */
+export function nearest(rects, i, key) {
+  const horizontal = key === 'ArrowLeft' || key === 'ArrowRight', sign = key === 'ArrowRight' || key === 'ArrowDown' ? 1 : -1;
+  const [lo, hi, a0, a1] = horizontal ? ['left', 'right', 'top', 'bottom'] : ['top', 'bottom', 'left', 'right'];
+  const c = rects[i], mid = (r) => (r[lo] + r[hi]) / 2;
+  let best = -1, cost = Infinity;
+  rects.forEach((r, k) => {
+    const d = (mid(r) - mid(c)) * sign;
+    if (k === i || d <= 1) return;
+    const gap = Math.max(0, r[a0] - c[a1], c[a0] - r[a1]); // çapraz yöndeki açıklık
+    const side = Math.abs(r[a0] + r[a1] - c[a0] - c[a1]) / 2; // eşit uzaklıkta hizalı olan
+    const v = d + gap * 4 + side * 0.1;
+    if (v < cost) { cost = v; best = k; }
+  });
+  return best;
+}
+/**
+ * Grup tek Tab durağı olur; içinde ok tuşları, Home ve End ile gezilir (WAI-ARIA toolbar).
+ * @param {{root: HTMLElement, items: () => HTMLElement[], up?: () => boolean}} o  up: ilk satırdan yukarı çıkış
+ */
+export function arrowGroup(o) {
+  let last = null;
+  const list = () => o.items().filter(visible);
+  /** Tab durağı her zaman görünen bir düğmedir */
+  function refresh() {
+    const L = list();
+    if (!L.length) return;
+    const stop = L.includes(document.activeElement) ? document.activeElement : L.includes(last) ? last : L[0];
+    for (const b of o.items()) b.setAttribute('tabindex', b === stop ? '0' : '-1');
+  }
+  /** @returns {boolean} tuş kullanıldı mı */
+  function key(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return false;
+    const L = list(), i = L.indexOf(e.target);
+    if (i < 0) return false;
+    let k;
+    if (e.key === 'Home') k = 0;
+    else if (e.key === 'End') k = L.length - 1;
+    else if (/^Arrow(Left|Right|Up|Down)$/.test(e.key)) k = nearest(L.map((b) => b.getBoundingClientRect()), i, e.key);
+    else return false;
+    e.preventDefault(); e.stopPropagation();
+    if (k >= 0) { last = L[k]; refresh(); last.focus(); last.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); } else if (e.key === 'ArrowUp') o.up?.();
+    return true;
+  }
+  o.root.addEventListener('focusin', (e) => { if (o.items().includes(e.target)) { last = e.target; refresh(); } });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Tab') refresh(); }, true); // gizlenen düğme durak kalmasın
+  refresh();
+  return { refresh, key };
+}
+
+// ---------------------------------------------------------------- bölgeler (F6)
+const TABBABLE = 'button, input, select, textarea, summary, a, [tabindex]';
+/** Ekrandaki bölgeler, okuma sırasıyla: { root, target } */
+export function regions(canvas) {
+  const out = [];
+  const add = (root, target = null) => {
+    if (!root || !visible(root)) return;
+    const f = target || [...root.querySelectorAll(TABBABLE)].find((e) => e.getAttribute('tabindex') !== '-1' && visible(e));
+    if (f) out.push({ root, target: f });
+  };
+  const q = (s) => document.querySelector(s);
+  add(q('.topbar')); add(q('.vc-chrome')); add(q('#toolbar'));
+  if (canvas) out.push({ root: canvas, target: canvas });
+  for (const s of document.querySelectorAll('.dock-stack')) {
+    const inner = s.querySelector('.dock-body');
+    add(s, inner && [...inner.querySelectorAll(TABBABLE)].find((e) => e.getAttribute('tabindex') !== '-1' && visible(e)));
+  }
+  for (const s of document.querySelectorAll('.dock-strip')) add(s);
+  add(q('.dock-rail'));
+  if (q('#panel')?.classList.contains('open')) add(q('#panel'));
+  add(q('#cmdForm'), q('#cmdInput'));
+  add(q('.bottom .status'));
+  return out;
+}
+export function moveRegion(canvas, dir) {
+  const L = regions(canvas), a = document.activeElement;
+  if (!L.length) return null;
+  let i = L.findIndex((r) => r.root.contains(a));
+  if (i < 0) i = L.findIndex((r) => r.target === canvas); // odak boştaysa çizimden başlanır
+  const next = L[(i + dir + L.length) % L.length].target;
+  next.focus();
+  return next;
+}
+/** Masaüstü: F6 / Shift+F6. Tarayıcıda F6 tarayıcının kendi bölge tuşudur, dokunulmaz */
+export function installRegionKeys({ canvas, blocked }) {
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'F6' || e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented || blocked()) return;
+    e.preventDefault(); e.stopPropagation();
+    if (!e.repeat) moveRegion(canvas, e.shiftKey ? -1 : 1);
+  }, true);
+}
+
+// ---------------------------------------------------------------- üst çubuk açılır menüleri (.menu > düğme + .menu-list)
+export function installTopMenus(root) {
+  const btnOf = (w) => w.querySelector('button'), rows = (w) => [...w.querySelectorAll('.menu-list button')].filter(visible);
+  const wraps = [...root.querySelectorAll('.menu')];
+  const paint = (w) => btnOf(w).setAttribute('aria-expanded', String(w.classList.contains('open')));
+  const watch = typeof MutationObserver === 'undefined' ? null : new MutationObserver((l) => l.forEach((m) => paint(m.target)));
+  for (const w of wraps) {
+    btnOf(w).setAttribute('aria-haspopup', 'menu'); paint(w);
+    w.querySelector('.menu-list').setAttribute('role', 'menu');
+    for (const b of w.querySelectorAll('.menu-list button')) { b.setAttribute('role', 'menuitem'); b.setAttribute('tabindex', '-1'); }
+    watch?.observe(w, { attributes: true, attributeFilter: ['class'] });
+    const show = (on) => { w.classList.toggle('open', on); paint(w); };
+    btnOf(w).addEventListener('click', (e) => { if (!e.detail && w.classList.contains('open')) rows(w)[0]?.focus(); }); // Enter / Boşluk ile açıldı
+    w.addEventListener('keydown', (e) => {
+      const L = rows(w), i = L.indexOf(e.target), onBtn = btnOf(w) === e.target, done = () => { e.preventDefault(); e.stopPropagation(); };
+      if (onBtn && e.key === 'ArrowDown') { done(); show(true); rows(w)[0]?.focus(); } else if (e.key === 'Escape' && w.classList.contains('open')) { done(); show(false); btnOf(w).focus(); }
+      else if (i < 0) return;
+      else if (e.key === 'ArrowDown') { done(); L[(i + 1) % L.length].focus(); } else if (e.key === 'ArrowUp') { done(); L[(i - 1 + L.length) % L.length].focus(); }
+      else if (e.key === 'Home') { done(); L[0].focus(); } else if (e.key === 'End') { done(); L.at(-1).focus(); }
+      else if (e.key === 'Tab') { btnOf(w).focus(); show(false); } // Tab düğmeden sonraki öğeye geçer
+    });
+  }
+}
+
+// ---------------------------------------------------------------- pencereler (#dlg)
+/**
+ * Pencere adını ekran okuyucuya başlığından verir; kutuda Enter birincil düğmeye basar. Gönder düğmesi olmayan tek kutulu
+ * formda tarayıcı Enter'da pencereyi yanıtsız kapatıyordu: yazılan değer kayboluyordu.
+ */
+export function installDialogKeys(dlg) {
+  const name = () => {
+    const x = dlg.querySelector('h2, h3');
+    if (!x) { dlg.removeAttribute('aria-labelledby'); return; }
+    if (!x.id) x.id = 'dlgTitle';
+    dlg.setAttribute('aria-labelledby', x.id);
+  };
+  if (typeof MutationObserver !== 'undefined') new MutationObserver(name).observe(dlg, { childList: true, subtree: true });
+  dlg.addEventListener('keydown', (e) => {
+    const f = e.target;
+    if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || f.tagName !== 'INPUT' || f.closest('.dcl')) return;
+    if (!dlg.querySelector('.actions .btn.primary')) return;
+    e.preventDefault();
+    // tabloda satır doldururken ve arama kutusunda Enter pencereyi kapatmaz
+    if (['search', 'file', 'button', 'submit', 'reset'].includes(f.getAttribute('type')) || f.getAttribute('aria-expanded') === 'true' || f.closest('table') || f.closest('[role="grid"]')) return;
+    f.blur?.(); // 'change' işleyicileri düğmeden önce çalışsın
+    const all = [...dlg.querySelectorAll('.actions .btn.primary')], b = all.at(-1);
+    if (b && !b.disabled) b.click(); else f.focus?.();
+  });
+}
