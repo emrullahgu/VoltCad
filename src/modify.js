@@ -428,6 +428,21 @@ export function primsToEntities(prims, base) {
   return out;
 }
 
+/** ByBlock renk / çizgi tipi / kalınlık parçalanınca eklemeninkine döner (gerçek renk dahil) */
+function byBlockFrom(x, e) {
+  if (x.colorIndex === 0) { x.colorIndex = e.colorIndex ?? 256; if (e.color != null && !(x.colorIndex >= 1 && x.colorIndex <= 255)) x.color = e.color; else delete x.color; }
+  if (x.lineType && String(x.lineType).toUpperCase() === 'BYBLOCK') x.lineType = e.lineType || '';
+  if (x.lineweight === 30 || x.lineweight === -2) { if (e.lineweight != null) x.lineweight = e.lineweight; else delete x.lineweight; }
+  return x;
+}
+/** Öznitelik (ATTRIB / sabit ATTDEF) → aynı görünen yazı */
+function attText2(a, e) {
+  const t = a.text && typeof a.text === 'object' ? a.text : a;
+  return { type: 'TEXT', layer: a.layer || e.layer, colorIndex: a.colorIndex ?? 256, ...(a.color != null && a.colorIndex !== 256 ? { color: a.color } : {}), text: t.text || '', startPoint: { ...t.startPoint }, endPoint: { ...(t.endPoint || t.startPoint) }, textHeight: t.textHeight, rotation: t.rotation || 0, xScale: t.xScale || 1,
+    ...(t.obliqueAngle ? { obliqueAngle: t.obliqueAngle } : {}), ...(t.styleName ? { styleName: t.styleName } : {}), halign: t.halign || 0, valign: t.valign || 0,
+    ...(t.extrusionDirection?.z < 0 ? { extrusionDirection: { ...t.extrusionDirection } } : {}) };
+}
+
 export const KEEP_WHOLE = new Set(['OLE2FRAME', 'OLEFRAME', 'IMAGE', 'WIPEOUT']);
 /** Parçala (EXPLODE). attdefs: öznitelikler etiketleriyle ATTDEF olur (AutoCAD; EXPLODE komutu), yoksa görünür değerler TEXT */
 export function explodeEntity(doc, e, { attdefs = false } = {}) {
@@ -460,7 +475,7 @@ export function explodeEntity(doc, e, { attdefs = false } = {}) {
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       const m = mul(translate(e.insertionPoint.x, e.insertionPoint.y), mul(rotate(e.rotation || 0), mul(translate(c * (e.columnSpacing || 0), r * (e.rowSpacing || 0)), mul(scale(xs, ys), translate(-bp.x, -bp.y)))));
       for (const be of bents) {
-        if (be.type === 'ATTDEF' && !attdefs) continue;
+        if (be.type === 'ATTDEF' && !attdefs && (be.flags & 3) !== 2) continue; // sabit öznitelik (ATTRIB'i yok) görünen değeriyle yazıya döner
         let parts;
         // OLE, resim ve maske çizim ilkellerine indirgenemez (OLE yer tutucusu ve resim ilkelleri düşer): eşit olmayan ölçekte de nesne kendisi dönüştürülür
         if (uniform || KEEP_WHOLE.has(be.type)) {
@@ -472,15 +487,14 @@ export function explodeEntity(doc, e, { attdefs = false } = {}) {
         else { const prims = []; tess(be, { m, layer: null, color: null, blocks: doc.blocks, depth: 1, styles: doc.textStyles, pass }, prims); if (pass.truncated || out.length + prims.length > TESS_LIMITS.explode * 2) return null; parts = primsToEntities(prims); } // kesik açılımla değiştirme: veri kaybı
         for (const x of parts) {
           if (!x.layer || x.layer === '0') x.layer = e.layer;
-          if (x.colorIndex === 0) x.colorIndex = e.colorIndex ?? 256;
-          out.push(props(x));
+          byBlockFrom(x, e);
+          out.push(props(x.type === 'ATTDEF' && !attdefs ? attText2(x, e) : x));
         }
       }
     }
     if (!attdefs) for (const a of e.attribs || []) {
-      const t = typeof a.text === 'object' ? a.text : a;
       if (a.flags & 1) continue;
-      out.push({ type: 'TEXT', layer: a.layer || e.layer, colorIndex: a.colorIndex ?? 256, text: t.text || '', startPoint: { ...t.startPoint }, endPoint: { ...(t.endPoint || t.startPoint) }, textHeight: t.textHeight, rotation: t.rotation || 0, xScale: t.xScale || 1, ...(t.obliqueAngle ? { obliqueAngle: t.obliqueAngle } : {}), ...(t.styleName ? { styleName: t.styleName } : {}), halign: t.halign || 0, valign: t.valign || 0 });
+      out.push(attText2(byBlockFrom(clone(a), e), e));
     }
     return out;
   }

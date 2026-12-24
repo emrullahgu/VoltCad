@@ -16,7 +16,7 @@
 // Belge değişiklikleri tek geri alma adımıdır: blok tablosu değişikliği commit kancalarıyla (undo / redo) nesne
 // değişiklikleriyle aynı adıma bağlanır (commitBlocks).
 import { srcUnits, dstUnits } from '../options/sysvars.js';
-import { mul, translate, rotate, scale } from '../geometry.js';
+import { mul, translate, rotate, scale, apply } from '../geometry.js';
 import { transformEntity } from '../document.js';
 import { freshIdentity } from '../dxfident.js';
 import { attribsFor, unitFactor, unitUnconverted } from '../palettes.js';
@@ -226,7 +226,8 @@ export function insertMatrix(ins, blk) {
  * @param {object} doc
  * @param {string} name
  * @param {{pt:number[], sx?:number, sy?:number, sz?:number, uniform?:boolean, rotation?:number (rad), explode?:boolean,
- *          unitScale?:boolean, values?:Object<string,string>, props?:object}} o
+ *          unitScale?:boolean, values?:Object<string,string>, props?:object,
+ *          base?:number[] (blok koordinatı), cols?, rows?, colSp?, rowSp? (MINSERT)}} o
  * @returns {{error?:string, entities?:object[], insert?:object, factor?:number, unitNote?:string}}
  */
 export function planInsert(doc, name, o = {}) {
@@ -248,6 +249,11 @@ export function planInsert(doc, name, o = {}) {
   const insert = { type: 'INSERT', layer: '0', colorIndex: 256, lineType: '', isVisible: true, ...(o.props || {}), name,
     insertionPoint: { x: pt[0], y: pt[1], z: 0 }, xScale: sx, yScale: sy, zScale: sz, rotation: Number.isFinite(o.rotation) ? o.rotation : 0,
     columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } };
+  if (o.base) { // INSERT "Taban noktası": bloğun bu noktası (blok koordinatı) ekleme noktasına oturur
+    const q = apply(insertMatrix(insert, blk), o.base[0], o.base[1]);
+    insert.insertionPoint = { x: 2 * pt[0] - q[0], y: 2 * pt[1] - q[1], z: 0 };
+  }
+  if (o.cols > 1 || o.rows > 1) Object.assign(insert, { columnCount: o.cols || 1, rowCount: o.rows || 1, columnSpacing: o.colSp || 0, rowSpacing: o.rowSp || 0 }); // MINSERT
   const at = attribsFor(blk, insert);
   if (at.length) {
     const vals = o.values || {};

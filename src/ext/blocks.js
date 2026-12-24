@@ -31,10 +31,10 @@ import { purgePreview, purgeApply, PURGE_KINDS } from '../block/purge.js';
 import { auditReport, auditFix, ISSUE_LABELS } from '../block/audit.js';
 import { blockPreviewSvg, UNIT_NAMES } from '../palettes.js';
 import { rebuildBlockRefs } from '../arrays.js';
-import { tess, newTessPass, I, translate, apply } from '../geometry.js';
 import { encodeVcad } from '../vcadfile.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 import { setPlacer, pushRecentBlock } from './contentsrc.js';
+import { insertTool, askedAttdefs } from '../block/inserttool.js';
 import { renderBlocksPalette } from './blockspalette.js';
 
 // ---------------- kayıtlar (DOM'suz) ----------------
@@ -294,7 +294,7 @@ async function insertDialog(ed, preset = null) {
 }
 function insOpts(ed, st, pt) {
   return { pt, sx: st.sx, sy: st.uniform ? st.sx : st.sy, sz: st.uniform ? st.sx : st.sz, uniform: st.uniform, rotation: (st.rotDeg || 0) * D2R + (ed.ucs?.a || 0), explode: st.explode,
-    unitScale: st.unitScale, values: st.values, props: ed.newEntityProps() };
+    unitScale: st.unitScale, values: st.values, props: ed.newEntityProps(), base: st.base, rows: st.rows, cols: st.cols, rowSp: st.rowSp, colSp: st.colSp };
 }
 function placeOne(ed, st, pt, stage = null) {
   const doc = ed.doc;
@@ -311,90 +311,16 @@ function placeOne(ed, st, pt, stage = null) {
   return true;
 }
 /**
- * Önizlemeli yerleştirme aracı (Yinele açıksa Enter / Esc'e kadar sürer). İstemde A90: açı, Ö2: ölçek.
- * stage (Ü5.3, tabletx.js stageTables): başka çizimden gelen tanım; ilk eklemeyle aynı adıma yazılır, vazgeçilirse geri alınır.
- * st.askScale / st.askRot: ölçek / açı ekranda belirtilir (Bloklar paleti).
+ * Önizlemeli yerleştirme aracı (src/block/inserttool.js). stage (Ü5.3, tabletx.js stageTables): başka çizimden gelen tanım;
+ * ilk eklemeyle aynı adıma yazılır, hiç yerleşmeden vazgeçilirse geri alınır.
  */
-function placeTool(ed, st0, stage = null) {
-  const doc = ed.doc, st = { ...st0, ...(st0.askScale ? { sx: 1, sy: 1, sz: 1, uniform: true } : {}), ...(st0.askRot ? { rotDeg: 0 } : {}) };
-  let prims = [], n = 0, at = null, phase = 'point';
-  const drop = () => { if (stage?.pending) stage.revert(); };
-  const build = () => {
-    const proto = planInsert(doc, st.name, insOpts(ed, st, [0, 0]));
-    if (proto.error) return proto.error;
-    const pass = newTessPass();
-    prims = [];
-    try { for (const e of proto.entities) tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles, pass }, prims); } catch { /* önizleme yok */ }
-    return null;
-  };
-  const err = build();
-  if (err) { drop(); msg(err, true); return; }
-  const prompt = () => (phase === 'scale' ? t('INSERT "{name}" — ölçek: değer yazın ya da nokta gösterin <1>', { name: st.name })
-    : phase === 'rot' ? t('INSERT "{name}" — açı: derece yazın ya da nokta gösterin <0>', { name: st.name })
-      : (st.repeat ? t('INSERT "{name}" — ekleme noktası (Enter: bitir) [{n} eklendi]', { name: st.name, n }) : t('INSERT "{name}" — ekleme noktası', { name: st.name })) + t(' · A90 = açı, Ö2 = ölçek'));
-  const put = () => {
-    const ok = placeOne(ed, st, at, stage?.pending ? stage : null);
-    if (!ok) { drop(); ed.finishTool(); return; }
-    n++; at = null; phase = 'point';
-    if (!st.repeat) { ed.finishTool(t('"{name}" eklendi', { name: st.name })); return; }
-    if (st.askScale) st.sx = st.sy = st.sz = 1;
-    if (st.askRot) st.rotDeg = 0;
-    build(); ed.setPrompt(prompt());
-  };
-  const next = () => {
-    if (phase === 'point' && st.askScale) phase = 'scale';
-    else if (phase !== 'rot' && st.askRot) phase = 'rot';
-    else { put(); return; }
-    ed.setPrompt(prompt());
-  };
-  const setScale = (v) => { st.sx = v; if (st.uniform || st.askScale) st.sy = st.sz = v; build(); };
-  const setRot = (v) => { st.rotDeg = v; build(); };
-  const hover = (c) => { // ekranda belirtilen ölçek (uzaklık) / açı için geçici önizleme dönüşümü
-    const dx = c[0] - at[0], dy = c[1] - at[1];
-    if (phase === 'scale') return [Math.hypot(dx, dy) || 1, 0];
-    return [1, Math.atan2(dy, dx) - (ed.ucs?.a || 0)];
-  };
-  ed.tool = {
-    name: 'blockinsert', prompt: prompt(), pts: [],
-    onPoint(p) {
-      if (phase === 'point') at = [p[0], p[1]];
-      else { const [k, r] = hover(p); if (phase === 'scale') setScale(k); else setRot((r * 180) / Math.PI); }
-      next();
-    },
-    onValue(s) {
-      const m = /^([AaÖöSs])?\s*(-?\d*[.,]?\d+)$/.exec(String(s).trim());
-      if (!m || (!m[1] && phase === 'point')) return false;
-      const v = parseNum(m[2]), rot = m[1] ? /a/i.test(m[1]) : phase === 'rot';
-      if (!Number.isFinite(v) || (!rot && !v)) return false;
-      if (rot) setRot(v); else setScale(v);
-      if (m[1]) ed.setPrompt(prompt()); else next();
-      return true;
-    },
-    finish() { if (phase !== 'point') { next(); return; } drop(); ed.finishTool(n ? tn('{n} ekleme yapıldı', n) : null); },
-    cancel() { drop(); },
-    preview(ctx, r, c) {
-      if (!c || !prims.length) return;
-      let m = translate(...(at || c));
-      if (at && phase !== 'point') { const [k, a] = hover(c), co = Math.cos(a) * k, si = Math.sin(a) * k; m = [co, si, -si, co, at[0], at[1]]; }
-      ctx.save(); ctx.strokeStyle = 'rgba(80,200,255,.85)'; ctx.lineWidth = 1;
-      const path = new Path2D();
-      let budget = 120000;
-      for (const p of prims) {
-        const rings = p.t === 'pl' ? [p.pts] : p.t === 'fill' ? p.rings : [];
-        for (const rg of rings) {
-          for (let i = 0; i < rg.length && budget > 0; i += 2, budget--) { const [wx, wy] = apply(m, rg[i], rg[i + 1]); const [x, y] = r.toScreen(wx, wy); i ? path.lineTo(x, y) : path.moveTo(x, y); }
-          if (p.closed && rg.length >= 4) path.closePath();
-        }
-      }
-      if (at) { path.moveTo(...r.toScreen(at[0], at[1])); path.lineTo(...r.toScreen(c[0], c[1])); }
-      ctx.stroke(path); ctx.restore();
-    },
-  };
-  ed.app.prompt(ed.tool.prompt); ed.app.onTool?.('blockinsert'); ed.r.request();
-}
+export const placeTool = (ed, st, stage = null, o = {}) => insertTool(ed, st, { ...o,
+  place: (s, pt) => placeOne(ed, s, pt, stage?.pending ? stage : null), drop: () => { if (stage?.pending) stage.revert(); } });
 /** Bloklar ve Tasarım Merkezi paletlerinin yerleştirmesi (contentsrc.js): ekranda ya da verilen noktaya */
 function placeFlow(ed, st, stage = null) {
+  st = { ...st, askAtts: true }; // öznitelik değerleri ATTREQ / ATTDIA'ya göre sorulur (AutoCAD)
   if (st.pickPoint) { placeTool(ed, st, stage); return !!ed.tool; }
+  if (!st.explode && askedAttdefs(ed, ed.doc.blocks.get(st.name), { dialog: true }).length) { placeTool(ed, st, stage, { at: [st.x, st.y] }); return true; }
   const ok = placeOne(ed, st, [st.x, st.y], stage);
   if (!ok && stage?.pending) stage.revert();
   return ok;

@@ -66,7 +66,7 @@ export function gather3D(doc, { ids = null } = {}) {
   }
   const colorOf = (p) => {
     const layer = p.layer ?? '0';
-    const col = p.color || doc.layers.get(layer)?.color;
+    const col = p.color || doc.layers.get(p.cl ?? layer)?.color;
     return layer + SEP + normHex(col);
   };
   const data = collect3D(src, colorOf);

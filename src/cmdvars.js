@@ -57,9 +57,19 @@ hdrVar('MIRRTEXT', 'int', 0, t('AYNALA’da yazı (0: okunur kalır; 1 desteklen
 hdrVar('PELLIPSE', 'int', 0, t('ELİPS türü (0 gerçek elips, 1 polyline)'), { check: (n) => { if (n !== 0 && n !== 1) throw new Error(t('{name}: geçerli değerler {values}', { name: 'PELLIPSE', values: '0, 1' })); } });
 hdrVar('SPLINETYPE', 'int', 6, t('PEDIT Spline türü (5 ikinci derece, 6 üçüncü derece B-spline)'), { check: (n) => { if (n !== 5 && n !== 6) throw new Error(t('{name}: geçerli değerler {values}', { name: 'SPLINETYPE', values: '5, 6' })); } });
 hdrVar('SPLINESEGS', 'int', 8, t('PEDIT Spline: kontrol parçası başına doğru parçası sayısı'), { check: (n) => { if (!(n >= 1 && n <= 200)) throw new Error(t('SPLINESEGS 1–200 arası olmalı')); } });
+/** ATTMODE bütün alanlardaki (model + açılmış paftalar) öznitelik görünümünü değiştirir */
+const redrawAtts = (c) => { const d = docOf(c), m = d?._model || d; for (const x of new Set([m, ...(m?.layouts || []).map((L) => L._doc)])) x?.rebuildAll?.(); redraw(c); };
+hdrVar('ATTMODE', 'int', 1, t('Öznitelik görünümü (0 hepsi gizli, 1 normal, 2 hepsi görünür; ATTDISP)'), { onSet: redrawAtts, check: (n) => { if (![0, 1, 2].includes(n)) throw new Error(t('{name}: geçerli değerler {values}', { name: 'ATTMODE', values: '0, 1, 2' })); } });
 
 /** Yukarıdaki değişkenlerin adları: DXF/DWG başlığından geri okunur (src/parsecore.js) */
 export const DRAWING_HEADER_VARS = Object.values(SYSVARS.entries).filter((e) => e.dxf && !e.builtin && e.scope === 'drawing').map((e) => e.name);
+
+/** BASE: çizimin taban noktası; çizim başka çizime blok / dış başvuru olarak eklenirken ekleme noktasına oturan nokta */
+SYSVARS.define('INSBASE', {
+  type: 'point', scope: 'drawing', default: [0, 0, 0], init: [0, 0, 0], dxf: true, desc: t('Çizimin ekleme taban noktası (BASE)'),
+  get: (c) => { const h = docOf(c)?.header; if (!h) return undefined; const p = h.INSBASE; return p && Number.isFinite(+p.x) ? [+p.x, +p.y || 0, +p.z || 0] : [0, 0, 0]; },
+  set: (v, c) => { const d = docOf(c); if (d) (d.header ||= {}).INSBASE = { x: v[0], y: v[1], z: v[2] || 0 }; },
+});
 
 // ---- kullanıcı
 const reg = (name, def, values, desc) => SYSVARS.define(name, { type: 'int', scope: 'registry', init: def, values, desc });
@@ -70,6 +80,8 @@ reg('EDGEMODE', 0, [0, 1], t('KIRP ve UZAT’ta kenarların sanal uzantısı (0 
 reg('PROJMODE', 1, [0, 1, 2], t('KIRP ve UZAT izdüşümü (0 yok, 1 UCS, 2 görünüm); 2B çizimde etkisizdir'));
 reg('ARRAYTYPE', 0, [0, 1, 2], t('Varsayılan dizi türü (0 dikdörtgen, 1 yol, 2 polar)'));
 reg('ARRAYASSOCIATIVITY', 1, [0, 1], t('Yeni diziler ilişkili (1) ya da ayrı nesneler (0)'));
+reg('ATTREQ', 1, [0, 1], t('Blok eklenirken öznitelik değerleri sorulur (1) ya da varsayılanlar kullanılır (0)'));
+reg('ATTDIA', 1, [0, 1], t('Öznitelik değerleri pencerede (1) ya da komut satırında (0) sorulur'));
 reg('PEDITACCEPT', 0, [0, 1], t('PEDIT polyline olmayan nesneyi sormadan dönüştürür (1)'));
 
 // ---- oturum

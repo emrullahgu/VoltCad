@@ -260,7 +260,7 @@ export class Viewer3D {
     this.bg = new THREE.Color(dark ? 0x1b1f24 : 0xf4f6f8);
     this.scene.background = this.bg;
     const colorOf = (p) => {
-      const hex = p.color || doc.layers.get(p.layer)?.color || '#ffffff';
+      const hex = p.color || doc.layers.get(p.cl ?? p.layer)?.color || '#ffffff';
       return displayColor(hex, dark);
     };
     const data = collect3D(doc, colorOf);

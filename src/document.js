@@ -280,7 +280,7 @@ export class CadDocument {
     if (pre) { this._cost(it, pre.cost, pre.trunc); it.prims = pre.prims; it.snaps = null; it.bbox = pre.bbox; if (this.grid && this.items.has(it.id)) this.grid.add(it); return; }
     const prims = [];
     const pass = newTessPass(TESS_LIMITS.doc - this.tessUsed);
-    try { tess(it.e, { m: I, layer: null, color: null, blocks: this.blocks, depth: 0, styles: this.textStyles, pass }, prims); } catch (err) { console.warn('Çizilemeyen varlık', it.e?.type, err); }
+    try { tess(it.e, { m: I, layer: null, color: null, blocks: this.blocks, depth: 0, styles: this.textStyles, pass, attmode: this.header?.ATTMODE }, prims); } catch (err) { console.warn('Çizilemeyen varlık', it.e?.type, err); }
     this._cost(it, pass.used, pass.truncated);
     for (const fn of EXT.primFilters || []) { try { const r = fn(it.e, prims, this); if (r && r !== prims) { prims.length = 0; for (const p of r) prims.push(p); } } catch (err) { console.warn('İlkel süzgeci', err); } } // ör. XCLIP (src/xclip.js)
     it.prims = prims;

@@ -363,6 +363,24 @@ export function minsertGrid(e, max = TESS_LIMITS.minsert) {
   return { cols, rows, clamped };
 }
 
+/**
+ * Blok içindeki ByBlock nesne, ByLayer eklemede EKLEMENİN katmanından devralır (kendi katmanından değil). İlkel bunu yalnız
+ * gerektiğinde taşır: cl renk, tl çizgi tipi, wl çizgi kalınlığı katmanı (yoksa p.layer).
+ */
+function inheritLayers(e, ctx, out, n0) {
+  const c = e.colorIndex === 0 && ctx.color == null, l = isByBlockLt(e) && ctx.lt == null, w = isByBlockLw(e) && ctx.lw == null;
+  if (!c && !l && !w) return;
+  for (let i = n0; i < out.length; i++) {
+    const p = out[i];
+    if (c && p.color == null && ctx.cl !== p.layer) p.cl = ctx.cl;
+    if (l && p.t === 'pl' && p.lt == null && ctx.tl !== p.layer) p.tl = ctx.tl;
+    if (w && p.t === 'pl' && p.lw == null && ctx.wl !== p.layer) p.wl = ctx.wl;
+  }
+}
+const isByBlockLt = (e) => !!e.lineType && e.lineType.length === 7 && e.lineType.toUpperCase() === 'BYBLOCK';
+const isByBlockLw = (e) => e.lineweight === 30 || e.lineweight === -2;
+const OWN_BLOCK = new Set(['INSERT', 'DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'ACAD_TABLE']);
+
 export function tess(e, ctx, out) {
   if (e.isVisible === false) return;
   const layer = e.layer === '0' && ctx.layer ? ctx.layer : e.layer || '0';
@@ -484,9 +502,11 @@ export function tess(e, ctx, out) {
     }
     case 'TEXT': case 'ATTDEF': case 'ATTRIB': {
       const t = e.type === 'TEXT' ? e : (e.text && typeof e.text === 'object' ? e.text : e);
-      if (e.type === 'ATTRIB' && (e.flags & 1)) break; // görünmez öznitelik
-      if (e.type === 'ATTDEF' && ctx.depth > 0) break;   // blok içi tanımlar gösterilmez
-      let str = e.type === 'ATTDEF' ? (e.tag || t.text) : t.text;
+      // ATTMODE (ATTDISP): 0 hiçbiri, 1 normal (görünmezler gizli), 2 hepsi
+      const inBlk = e.type === 'ATTDEF' && ctx.depth > 0;
+      if (inBlk && !(e.flags & 2)) break; // blok içi tanım gösterilmez; SABİT öznitelik değeriyle çizilir (ATTRIB'i yoktur)
+      if ((inBlk || e.type === 'ATTRIB') && ((e.flags & 1 && ctx.attmode !== 2) || ctx.attmode === 0)) break;
+      let str = e.type === 'ATTDEF' && !inBlk ? (e.tag || t.text) : t.text;
       if (typeof str !== 'string') str = '';
       const ha = t.halign || 0, va = t.valign || 0;
       const aligned = ha !== 0 || va !== 0;
@@ -551,8 +571,9 @@ export function tess(e, ctx, out) {
         const pass = ctx.pass || null;
         const start = ctx.budget ? 0 : pass?.whole ? pass.left : budgetShare(pass ? pass.left : TESS_LIMITS.doc, TESS_LIMITS.ref, TESS_LIMITS.rest, TESS_LIMITS.doc);
         const budget = ctx.budget || { left: start, hit: false, seen: out.length, pts: 0 };
-        const childCtx = { ...ctx, layer, color: color, lt, lw, lts, depth: ctx.depth + 1, chain: { name: e.name, up: ctx.chain }, budget };
-        const children = (ents) => { for (const be of ents) { if (!spend(budget)) break; tess(be, childCtx, out); charge(budget, out); } };
+        const childCtx = { ...ctx, layer, color: color, lt, lw, lts, depth: ctx.depth + 1, chain: { name: e.name, up: ctx.chain }, budget,
+          cl: e.colorIndex === 0 && ctx.cl ? ctx.cl : layer, tl: isByBlockLt(e) && ctx.tl ? ctx.tl : layer, wl: isByBlockLw(e) && ctx.wl ? ctx.wl : layer };
+        const children = (ents) => { for (const be of ents) { if (!spend(budget)) break; const n0 = out.length; tess(be, childCtx, out); if (out.length > n0 && !OWN_BLOCK.has(be.type)) inheritLayers(be, childCtx, out, n0); charge(budget, out); } };
         try {
           if (e.type === 'INSERT') {
             const bp = blk.basePoint || { x: 0, y: 0 };
@@ -591,7 +612,7 @@ export function tess(e, ctx, out) {
       } else if (e.type !== 'INSERT' && e.textPoint) {
         dtext(e.textPoint.x, e.textPoint.y, 2.5, e.textRotation || 0, e.text || String(+(e.measurement || 0).toFixed(2)), 'center', 'middle');
       }
-      if (e.attribs) for (const a of e.attribs) { if (ctx.budget && !spend(ctx.budget)) break; tess(a, { ...ctx, layer: ctx.layer, depth: ctx.depth }, out); }
+      if (e.attribs) for (const a of e.attribs) { if (ctx.budget && !spend(ctx.budget)) break; const n0 = out.length, ac = { ...ctx, color, lt, lw, lts, cl: layer, tl: layer, wl: layer }; tess(a, ac, out); inheritLayers(a, ac, out, n0); } // ByBlock öznitelik eklemenin özelliklerini alır
       break;
     }
     case 'HATCH': {

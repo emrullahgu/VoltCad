@@ -171,6 +171,7 @@ export class GeomPacker {
     this.blocks = new Map();
     for (const b of db.blocks || []) this.blocks.set(b.name, b);
     this.styles = parseStyles(db.styles);
+    this.attmode = db.header?.ATTMODE;
     this.E = new PrimEncoder();
     this.mlog = new MeasureLog();
     this.boxes = [];
@@ -194,7 +195,7 @@ export class GeomPacker {
     const offs = [];
     const flagsArr = [];
     let built = 0, failed = 0, measuredEnts = 0;
-    const ctx = () => ({ m: I, layer: null, color: null, blocks: this.blocks, depth: 0, styles: this.styles, pass: this.pass });
+    const ctx = () => ({ m: I, layer: null, color: null, blocks: this.blocks, depth: 0, styles: this.styles, pass: this.pass, attmode: this.attmode });
     let i = from;
     const timed = maxMs !== Infinity;
     textMeasureLog(this.mlog);
