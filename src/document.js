@@ -230,6 +230,7 @@ export class CadDocument {
     restoreGroups(this, o.groups, map);
     this.layouts = (o.layouts || []).map((l) => ({ ...l }));
     for (const k of EXT.nativeHooks || []) { try { k.load(this, o.docExt?.[k.key]); } catch (err) { console.warn('Eklenti proje kancası hatası', err); } }
+    linkVps(this.layouts, this._x2?.vps || o.docExt?.x2?.vps, normHandle, ensureUid, true); // r6-pafta: önceki sürümün pencere alanları
     this.reindex();
     this.emit('load');
   }

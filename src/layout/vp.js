@@ -28,25 +28,30 @@ export function vpFlags(vp, base = vp?.statusBitFlags ?? 32864, clip = null) {
   return f;
 }
 
-/** Dosyadan okunan pencere → model alanları (yerinde) */
+/** Dosyadan okunan pencere → model alanları (yerinde); önceden yazılmış alana dokunulmaz (.vcad) */
 export function normalizeVp(vp) {
-  if (vp.status === 0 || (vp.statusBitFlags | 0) & VP_OFF) vp.off = true;
+  if (vp.off === undefined && (vp.status === 0 || (vp.statusBitFlags | 0) & VP_OFF)) vp.off = true;
   if (!fin(vp.twistAngle) && fin(vp.viewTwistAngle) && Math.abs(vp.viewTwistAngle) > 1e-12) vp.twistAngle = norm360(+(vp.viewTwistAngle * R2D).toFixed(10));
   return vp;
 }
 /**
  * Yükleme sonu (kancalardan sonra: UID'ler kesin): dikdörtgen olmayan pencerenin sınır nesnesi tutamaçtan UID'ye bağlanır,
  * dönüklük dosyadaki 51 grubundan (derece) alınır. raws: tutamaç → {body} (db.x2.vps; DWG'de boş)
+ * native: .vcad açılışı. Önceki sürümün dosyasında kapalı / dönük / sınır alanları yoktur, ham alanlardan tamamlanır;
+ * dosyada bulunan alan (false, 0, null dâhil) kullanıcının son hâlidir, değiştirilmez.
  */
-export function linkVps(layouts, raws, norm, ensureUid) {
+export function linkVps(layouts, raws, norm, ensureUid, native = false) {
   for (const L of layouts || []) {
     let by = null;
     for (const vp of L.viewports || []) {
-      const b = raws?.[norm(vp.handle)]?.body, val = (c) => b?.find((p) => p[0] === c)?.[1];
+      if (!vp) continue;
+      const own = native && fin(vp.twistAngle);
+      if (native) normalizeVp(vp);
+      const raw = raws?.[norm(vp.handle)]?.body, b = Array.isArray(raw) ? raw : null, val = (c) => b?.find((p) => p?.[0] === c)?.[1];
       const tw = Number.parseFloat(val(51));
-      if (fin(tw)) { if (norm360(tw)) vp.twistAngle = norm360(tw); else if (vp.twistAngle) vp.twistAngle = 0; }
+      if (fin(tw) && !own) { if (norm360(tw)) vp.twistAngle = norm360(tw); else if (vp.twistAngle) vp.twistAngle = 0; }
       const h = norm(b ? val(340) : vp.clippingBoundaryId);
-      if (!h || vp.clipUid) continue;
+      if (!h || (native ? vp.clipUid !== undefined : vp.clipUid)) continue;
       by ||= new Map((L.entities || []).map((e) => [norm(e.handle), e]));
       const e = by.get(h);
       if (e) vp.clipUid = ensureUid(e);
