@@ -278,7 +278,7 @@ export function scanDxfPass(text) {
         else if (t === 'STYLE') { const nm = String(val(r, 2) ?? '').trim(), f = styleFamilyX(r); if (nm && f) (out.styleFonts ||= {})[up(nm)] = f; } // u2-9-shx-font
         break;
       case 'BLOCKS':
-        if (t === 'BLOCK') { need.entity(r); closeParent(); blk = String(val(r, 2) ?? '').trim(); }
+        if (t === 'BLOCK') { need.entity(r); closeParent(); blk = String(val(r, 2) ?? '').trim(); need.block(blk); }
         else if (t === 'ENDBLK') { closeParent(); blk = null; }
         else entity(r);
         break;

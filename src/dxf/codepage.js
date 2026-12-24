@@ -36,7 +36,8 @@ function utf8Header(u8) {
 }
 /** LibreDWG'ye verilecek baytlar. info: readDxfText'in doldurduğu {ver, label, cp, odd} */
 export function readerBytes(u8, info) {
-  if (!info?.label || ascii(u8)) return u8;
+  // R2007+ dosyada kod sayfası hiç yoksa LibreDWG blok adlarını UTF-16 sanıp *Model_Space'i bulamıyor (çizim boş açılıyordu): başlığa eklenir
+  if (!info?.label || (ascii(u8) && (info.ver < 'AC1021' || info.cp))) return u8;
   if (info.ver >= 'AC1021') {
     const b = info.label === 'utf-8' ? u8 : new TextEncoder().encode(decoder(info.label).decode(u8));
     return utf8Header(b) || u8;

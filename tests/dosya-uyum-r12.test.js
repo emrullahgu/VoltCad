@@ -111,3 +111,16 @@ test('DWG R2000: çoklu çizginin köşe genişlikleri ve SOLID kotu korunur; R2
   assert.ok(w.notes.some((n) => /gerçek rengi/.test(n)), JSON.stringify(w.notes));
   assert.ok(!w.notes.some((n) => /arka planı|gizli kenar/.test(n)));
 });
+
+test('Yalnız ENTITIES bölümü olan DXF: "0" katmanındaki nesneler her sürümde açılır, *Model_Space eklenince blok tanımları bozulmaz', () => {
+  const L = (y, l = '0', h = null) => ['0', 'LINE', ...(h ? ['5', h, '100', 'AcDbEntity'] : []), '8', l, ...(h ? ['100', 'AcDbLine'] : []), '10', '0', '20', y, '30', '0', '11', '10', '21', y, '31', '0'];
+  const sec = (n, ...b) => ['0', 'SECTION', '2', n, ...b.flat(), '0', 'ENDSEC'], ac = (...b) => openDocument(env, 'k.dxf', new TextEncoder().encode([...b.flat(), '0', 'EOF', ''].join('\n'))).doc;
+  const blok = sec('BLOCKS', ['0', 'BLOCK', '8', '0', '2', 'K', '70', '0', '10', '0', '20', '0', '30', '0', '3', 'K'], L('1'), ['0', 'ENDBLK']);
+  for (const ver of [null, 'AC1009', 'AC1015', 'AC1018', 'AC1021', 'AC1027', 'AC1032']) for (const h of [false, true]) for (const kat of ['0', 'DUVAR']) {
+    const H = ver ? sec('HEADER', '9', '$ACADVER', '1', ver) : [], d = ac(H, sec('ENTITIES', L('0', kat, h && 'A1'), L('5', '0', h && 'A2')));
+    assert.deepEqual([...d.items.values()].map((i) => [i.e.layer, i.e.startPoint.y]), [[kat, 0], ['0', 5]], `${ver} ${h} ${kat}`);
+    assert.equal(ac(H, sec('BLOCKS'), sec('ENTITIES', L('0'))).items.size, 1, `${ver}: boş BLOCKS`);
+  }
+  const r12 = ac(blok, sec('ENTITIES', L('0'), L('5')));
+  assert.equal(r12.items.size, 2); assert.equal(r12.blocks.get('K').entities.length, 1);
+});
