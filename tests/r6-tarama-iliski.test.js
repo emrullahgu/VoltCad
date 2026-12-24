@@ -91,7 +91,7 @@ test('renk değişikliği dosya taramasına dokunmaz; yalnız tarama taşınınc
   near(hatchNetArea(hatches(d)[0].e), 5000 - PI * 100);
 });
 
-test('dosyadaki sınır VoltCAD ile aynen kurulamıyorsa (kullanıcı adayı çıkarmış) yanlış bölgeye geçilmez', () => {
+test('AutoCAD\'de bir ada çıkarılmışsa yalnız kaynak nesneler kullanılır; kaynaklar alanı aynen vermiyorsa ilişki kurulmaz', () => {
   const d = room([C(80, 25, 5)]);
   const h = hatches(d)[0];
   // ikinci daire taramadan çıkarılmış: kaynak yalnız ilk daireyi sayar
@@ -101,7 +101,12 @@ test('dosyadaki sınır VoltCAD ile aynen kurulamıyorsa (kullanıcı adayı ç�
   const keep = all.filter((p) => Math.abs(hatchNetArea({ ...e, boundaryPaths: [p] }) - PI * 25) > 1);
   assert.equal(keep.length, 2);
   delete e._hassoc; e.boundaryPaths = keep; e._hsrc = [lines, [c]];
-  assert.equal(deriveAssoc(d, { id: h.id, e }), null);
+  const x = deriveAssoc(d, { id: h.id, e });
+  near(hatchNetArea(x), hatchNetArea(e));
+  assert.equal(x._hassoc.b.length, lines.length + 1, 'çıkarılan ada kaynak değil');
+  // kaynak listesi yanlış daireyi gösteriyor: alan tutmaz
+  const c2 = [...d.items.values()].find((q) => q.e.type === 'CIRCLE' && q.e.radius === 5).e.handle;
+  assert.equal(deriveAssoc(d, { id: h.id, e: { ...structuredClone(e), _hsrc: [lines, [c2]] } }), null);
 });
 
 test('örnek dosya (DXF ve DWG): ilişki okunur; sınır nesnesi taşınınca tarama onunla gider', () => {

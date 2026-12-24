@@ -225,7 +225,7 @@ export function editedHatch(e, S, doc = null, id = null) {
   // İç noktayla oluşturulurken Yok say/Dış kipinde alınmayan adaları yeniden bul.
   if (doc && out._hassoc?.s?.length && out.hatchStyle < +e.hatchStyle) {
     delete out._hassoc.i;
-    const rebuilt = regenHatch(doc, { id, e: out });
+    const rebuilt = regenHatch(doc, { id, e: out }, { full: true });
     if (rebuilt?.after) return rebuilt.after;
   }
   return out;

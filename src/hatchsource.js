@@ -57,11 +57,11 @@ export function deriveAssoc(doc, it, handles = byHandle(doc)) {
   delete e2._hsrc;
   e2.boundaryPaths = [...order, ...regs].map((i) => clone(paths[i]));
   e2._hassoc = a;
-  const r = regenHatch(doc, { id: it.id, e: e2 });
-  if (r?.lost) return null;
-  if (r) {
-    const A = hatchNetArea(e2), B = hatchNetArea(r.after);
-    if (r.after.boundaryPaths.length !== paths.length || !(Math.abs(A - B) <= 1e-6 * A)) return null;
+  // önce yalnız dosyadaki kaynak nesnelerden (AutoCAD'in kendi kuralı), olmazsa bütün çizimden (a.f = 1) aynen kurulmalı
+  const same = (r) => !r || (!r.lost && r.after.boundaryPaths.length === paths.length && Math.abs(hatchNetArea(e2) - hatchNetArea(r.after)) <= 1e-6 * hatchNetArea(e2));
+  if (!same(regenHatch(doc, { id: it.id, e: e2 }))) {
+    a.f = 1;
+    if (!s.length || !same(regenHatch(doc, { id: it.id, e: e2 }))) return null;
   }
   return e2;
 }

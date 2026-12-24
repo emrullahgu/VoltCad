@@ -18,6 +18,7 @@ import { pickRegion } from './gaptol.js';
 import { curveArcs } from './exactbound.js';
 import { textIslands } from './hatchgeom.js';
 import { curveOf } from './curves.js';
+import { sourceView, bestFace, sameFace, mapPoint, scatter, joinBox } from './hatchregen.js';
 import { newUid, validUid } from './uid.js';
 import { t } from './i18n.js';
 
@@ -281,7 +282,10 @@ const bboxOfEnt = (e, doc) => { const prims = []; try { tess(e, { m: I, layer: n
  * İlişkili taramayı sınır nesnelerinin şimdiki geometrisinden yeniden kurar.
  * @param {object} doc
  * @param {{id:number, e:object}} it tarama öğesi
- * @param {{byUid?:Map, find?:Function, moved?:Map<string,{dx:number,dy:number}|null>, selfChanged?:boolean, prevRings?:number[][]}} ctx
+ * İç nokta bölgeleri önce yalnız taramanın kendi sınır nesnelerinden (ve aynı adımda eklenen parçalardan) aranır; kapanmazsa
+ * bütün çizimde (src/hatchregen.js). a.f = 1 ya da ctx.full: doğrudan bütün çizim.
+ * @param {{byUid?:Map, find?:Function, moved?:Map<string,{dx:number,dy:number}|null>, selfChanged?:boolean, selfMove?:{dx:number,dy:number}|null,
+ *   prev?:Map<string,number[]>, added?:object[], full?:boolean, view?:number[]}} ctx prev: değişen kaynakların eski kutuları
  * @returns {{after:object}|{lost:true, reason:string}|null} null: değişiklik yok
  */
 export function regenHatch(doc, it, ctx = {}) {
@@ -310,13 +314,27 @@ export function regenHatch(doc, it, ctx = {}) {
       const find = ctx.find || ((d, x, y, o) => findRegionAt(d, x, y, o));
       const oldPaths = e.boundaryPaths || [];
       let k = (a.o || []).length;
-      const newSeeds = [], counts = [], bset = new Set(a.b || []), texts = new Set(), sources = new Set();
-      const allMoved = ctx.moved && (a.b || []).length && (a.b || []).every((u) => ctx.moved.has(u));
+      const newSeeds = [], counts = [], bset = new Set(a.b || []), texts = new Set(), sources = new Set(), done = [];
+      const src = [...bset].map((u) => byUid.get(u)).filter(Boolean), txt = (a.t || []).map((u) => byUid.get(u)).filter(Boolean);
+      const allMoved = ctx.moved && bset.size && [...bset].every((u) => ctx.moved.has(u));
       let tr = null;
       if (allMoved) {
-        const ds = (a.b || []).map((u) => ctx.moved.get(u));
+        const ds = [...bset].map((u) => ctx.moved.get(u));
         if (ds.every((d) => d && Math.abs(d.dx - ds[0].dx) <= 1e-9 * (1 + Math.abs(ds[0].dx)) && Math.abs(d.dy - ds[0].dy) <= 1e-9 * (1 + Math.abs(ds[0].dy)))) tr = ds[0];
       }
+      const sameMove = (d) => !!d && Math.abs(d.dx - tr.dx) <= 1e-9 * (1 + Math.abs(tr.dx)) && Math.abs(d.dy - tr.dy) <= 1e-9 * (1 + Math.abs(tr.dy));
+      // sınırlar, yazılar ve tarama birlikte aynı kadar taşındı: bölge aynıdır, yeniden aranmaz
+      const rigid = tr && ctx.selfMove && sameMove(ctx.selfMove) && (a.t || []).every((u) => sameMove(ctx.moved.get(u)));
+      if (rigid) {
+        after._hassoc = { ...a, s: seeds.map((s) => [s[0] + tr.dx, s[1] + tr.dy]) };
+        after.boundaryPaths = [...paths, ...clone(oldPaths.slice(k))];
+        return { after };
+      }
+      const box = (list, prev) => { let b = null; for (const x of list) b = joinBox(b, (prev && ctx.prev?.get(x.e.uid)) || x.bbox); return b; };
+      const b0 = box(src, true), b1 = box(src, false);
+      // aynı adımda eklenen parçalar (KIRP / BÖL / YUVARLAT) da kaynak sayılır
+      const own = !ctx.full && !a.f && src.length ? sourceView([...src, ...txt, ...(ctx.added || [])].filter((x) => x.id !== it.id && x.prims)) : null;
+      let local = !!own;
       for (let si = 0; si < seeds.length; si++) {
         const cnt = a.n?.[si] ?? 1;
         const regionRings = pathRings(oldPaths.slice(k, k + cnt));
@@ -328,25 +346,38 @@ export function regenHatch(doc, it, ctx = {}) {
         if (tr) cands.push([s[0] + tr.dx, s[1] + tr.dy]);
         cands.push(s);
         if (!ctx.selfChanged && ip) cands.push(ip);
+        const opts = { gapTol: a.g || 0, islands: a.i !== false, nested: !(+e.hatchStyle), ...(a.x === 0 ? { texts: false } : {}) };
         let got = null;
-        for (const c of cands) {
-          const reg = find(doc, c[0], c[1], { gapTol: a.g || 0, islands: a.i !== false, nested: !(+e.hatchStyle), exclude: [it.id], view: ctx.view || null, ...(a.x === 0 ? { texts: false } : {}) });
+        if (own) {
+          const more = ctx.selfChanged ? [] : [mapPoint(s, b0, b1), mapPoint(ip, b0, b1)];
+          const r0 = regionRings[0], r1 = r0 && !ctx.selfChanged && b0 && b1 ? r0.reduce((o, v, i) => { if (i % 2) o.push(...mapPoint([r0[i - 1], v], b0, b1)); return o; }, []) : null;
+          got = bestFace((x, y) => find(own, x, y, opts), [...cands, ...more], [r0, r1].filter(Boolean),
+            () => { const p = scatter(regionRings); return ctx.selfChanged ? p : [...p.map((q) => mapPoint(q, b0, b1)), ...p]; });
+          if (got) got.on = regionSources(own, got.reg);
+        }
+        if (!got) for (const c of cands) {
+          const reg = find(doc, c[0], c[1], { ...opts, exclude: [it.id], view: ctx.view || null });
           if (!reg?.outer) continue;
           // geçerlilik: yeni sınır eski sınır nesnelerinden en az birine dayanmalı (başka odaya atlamasın)
           const on = regionSources(doc, reg, new Set([it.id]));
           if (bset.size && !on.some((u) => bset.has(u))) continue;
-          got = { reg, seed: c, on };
+          got = { reg, seed: c, on }; local = false;
           break;
         }
         if (!got) return lost(t('bölge bulunamadı'));
+        // aradaki duvar kalkınca iki seçim aynı bölgeye düşer: iki kez eklenirse çift-tek kuralda birbirini götürür
+        if (done.some((q) => sameFace(q, got))) continue;
+        done.push(got);
         paths.push(ringPath(got.reg.outer), ...(got.reg.islands || []).map(ringPath));
         counts.push(1 + (got.reg.islands?.length || 0));
         newSeeds.push([got.seed[0], got.seed[1]]);
         for (const u of got.on) sources.add(u);
         for (const u of got.reg.texts || []) texts.add(u);
       }
+      // kendi nesnelerinden kurulan taramada kaynak listesi korunur: odadan çıkarılan ada geri gelince yine boş kalır
+      if (local) { for (const u of bset) if (byUid.has(u)) sources.add(u); for (const x of txt) texts.add(x.e.uid); }
       after._hassoc = { ...a, s: newSeeds, n: counts, b: [...sources] };
-      if (texts.size) after._hassoc.t = [...texts]; else delete after._hassoc.t;
+      if (texts.size) after._hassoc.t = [...texts].filter((u) => !sources.has(u)); else delete after._hassoc.t;
     }
     after.boundaryPaths = paths;
   }
@@ -485,6 +516,25 @@ function resolveCopyRefs(doc, changes) {
   }
 }
 
+/** İki sınır yolu listesi arasındaki tam öteleme ({dx, dy}) ya da null */
+function pathsMove(p, q) {
+  if (!p?.length || p.length !== q?.length) return null;
+  let d = null;
+  for (let i = 0; i < p.length; i++) {
+    const a = p[i].vertices, b = q[i].vertices;
+    if (!a?.length || a.length !== b?.length) return null;
+    for (let k = 0; k < a.length; k++) {
+      const dx = b[k].x - a[k].x, dy = b[k].y - a[k].y;
+      d ||= { dx, dy };
+      const tol = 1e-9 * (1 + Math.abs(a[k].x) + Math.abs(a[k].y) + Math.abs(b[k].x) + Math.abs(b[k].y));
+      if (Math.abs(dx - d.dx) > tol || Math.abs(dy - d.dy) > tol || (a[k].bulge || 0) !== (b[k].bulge || 0)) return null;
+    }
+  }
+  return d;
+}
+/** Aynı adımda eklenen nesnelerden taramaya değenler */
+const near = (added, it) => { const b = it.bbox; return b ? added.filter((x) => x.bbox && x.bbox[0] <= b[2] && x.bbox[2] >= b[0] && x.bbox[1] <= b[3] && x.bbox[3] >= b[1]) : []; };
+
 /**
  * commit() sonunda: değişen/silinen sınır nesnelerine bağlı ilişkili taramalar yeniden kurulur.
  * @param {{find?:Function, view?:number[], onLost?:(n:number, reasons:string[])=>void, onRegen?:(n:number)=>void}} ctx
@@ -511,15 +561,16 @@ export function assocAfterCommit(doc, changes, ctx = {}) {
     }
     const u = c.after?.uid ?? c.before?.uid;
     if (!u) continue;
-    let mv = null;
+    let mv = null, prevBox = null;
     if (c.after) {
       const b0 = bboxOfEnt(c.before, doc), b1 = bboxOfEnt(c.after, doc);
+      prevBox = b0;
       if (b0 && b1) {
         const dx = b1[0] - b0[0], dy = b1[1] - b0[1], tol = 1e-9 * (1 + Math.abs(b0[0]) + Math.abs(b0[1]) + (b0[2] - b0[0]) + (b0[3] - b0[1]));
         if (Math.abs(b1[2] - b0[2] - dx) <= tol && Math.abs(b1[3] - b0[3] - dy) <= tol) mv = { dx, dy };
       }
     }
-    touched.set(u, { deleted: !c.after, mv });
+    touched.set(u, { deleted: !c.after, mv, b0: prevBox });
     if (!c.after) gone.set(u, { ...c.before, uid: u });
   }
   // AutoCAD gibi: ilişkili tarama sınır nesneleri olmadan tek başına taşınır/biçimlenirse ilişki kalkar
@@ -541,8 +592,10 @@ export function assocAfterCommit(doc, changes, ctx = {}) {
   }
   if (!hits.length) return early();
   const byUid = uidIndex(doc);
-  const moved = new Map();
-  for (const [u, tc] of touched) if (!tc.deleted) moved.set(u, tc.mv);
+  const moved = new Map(), prev = new Map(), selfMove = new Map();
+  for (const [u, tc] of touched) if (!tc.deleted) { moved.set(u, tc.mv); if (tc.b0) prev.set(u, tc.b0); }
+  for (const c of changes) if (c?.before?.type === 'HATCH' && c.after?._hassoc) selfMove.set(c.id, pathsMove(c.before.boundaryPaths, c.after.boundaryPaths));
+  const added = changes.filter((c) => c && c.before == null && c.after && c.after.type !== 'HATCH').map((c) => doc.items.get(c.id)).filter(Boolean);
   const out = [...pre], reasons = [...pre.map(() => SEP), ...LOST];
   let lostN = pre.length + srcLost, regenN = 0;
   for (const it of hits) {
@@ -551,7 +604,7 @@ export function assocAfterCommit(doc, changes, ctx = {}) {
     const del = assocUids(a).some((u) => touched.get(u)?.deleted && (a.p === u || a.o?.includes(u) || onBoundary(it.e, gone.get(u))));
     if (del) r = { lost: true, reason: t('sınır nesnesi silindi') };
     else {
-      try { r = regenHatch(doc, it, { byUid, find: ctx.find, moved, selfChanged: selfIds.has(it.id), view: ctx.view }); } catch (err) { r = { lost: true, reason: String(err?.message || err) }; }
+      try { r = regenHatch(doc, it, { byUid, find: ctx.find, moved, prev, added: near(added, it), selfChanged: selfIds.has(it.id), selfMove: selfMove.get(it.id), view: ctx.view }); } catch (err) { r = { lost: true, reason: String(err?.message || err) }; }
     }
     if (!r) continue;
     const before = clone(it.e);
