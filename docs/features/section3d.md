@@ -26,7 +26,7 @@ düzlemi" ve "FLATSHOT / VIEWBASE-lite".
 yöne dik, hedef noktasından geçen düzlem; **Yüzeye** tıklanan yüzün düzlemi. Keyfi düzlemde kaydırıcı düzlemi normali
 boyunca öteler (aralık: model kutusunun normal üzerindeki izdüşümü). "Ters" kesit yönünü çevirir.
 
-Her komut **tek geri alma adımıdır**. Katmanlar yoksa oluşturulur (`VC-KESIT` kırmızımsı, `VC-FLATSHOT` beyaz,
+Her komut **tek geri alma adımıdır**. Hesap sürerken Esc FLATSHOT'ı durdurur, çizime bir şey yazılmaz. Katmanlar yoksa oluşturulur (`VC-KESIT` kırmızımsı, `VC-FLATSHOT` beyaz,
 `VC-GIZLI` gri + `HIDDEN`).
 
 Sistem değişkenleri: `VCFLATHIDDEN` (0/1, gizli kenarlar yazılsın mı; varsayılan 1), `VCHLRANGLE` (özellik kenarı

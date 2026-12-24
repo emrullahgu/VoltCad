@@ -259,6 +259,8 @@ export class Viewer3D {
   }
   /** Çizim değişince modeli yeniden kurar; kamera, hedef ve yakınlaştırma korunur (src/ext/view3dcmds.js) */
   refresh(doc = this.doc) { return this.build(doc, { keep: true }); }
+  /** GPU tamponlarının yerel orijini (build ayarlar) */
+  get origin() { return this._origin || [0, 0, 0]; }
   /** arr (dünya, Float64) → GPU tamponu: köşeler this.origin'e göre yazılır (Float32 UTM ölçeğinde ~0,5 birim yuvarlardı) */
   _rel(arr) {
     const [ox, oy, oz] = this.origin, f = new Float32Array(arr.length);
@@ -279,7 +281,7 @@ export class Viewer3D {
       return displayColor(hex, dark);
     };
     const data = collect3D(doc, colorOf);
-    this.origin = originOf([data.faces, data.edges, data.lines]);
+    this._origin = originOf([data.faces, data.edges, data.lines]);
     this.group.position.set(...this.origin);
     const seg = (arr, col) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', this._rel(arr)); const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: col })); l.userData.col = col; this.group.add(l); return l; };
     for (const [col, arr] of data.lines) seg(arr, col);

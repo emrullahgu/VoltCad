@@ -11,9 +11,14 @@ Kod:
 | `src/kernel3d/manifold-backend.js` | İşlem katmanı (`runOp`) ve Manifold (manifold-3d) arka ucu bağlayıcısı |
 | `src/kernel3d/worker.js` | Modül işçisi: işlemleri ana iş parçacığı dışında çalıştırır |
 | `src/kernel3d/api.js` | İstemci (`createKernel`, `sharedKernel`), VSOLID varlık yardımcıları, `extrudeSolid` / `revolveSolid` / `booleanSolids` |
+| `src/kernel3d/solids.js` | Hazır katılar, 3B dönüşüm matrisleri, düzlemle dilimleme, loft, koniklik, analitik özellikler (saf mantık) |
+| `src/kernel3d/rings.js` | Halka iç içeliği (dış sınır / delik) |
+| `src/xform3d.js` | Varlıklara 3B dönüşüm (3DMOVE, 3DROTATE, MOVE Z…) |
+| `src/solidjob.js` | Uzun katı işlemini komuta bağlar; Esc ile iptal |
+| `src/ext/solid3dcmds.js` | Hazır katı, SLICE, LOFT, INTERFERE, 3B dönüşüm ve 3DPOLY komutları |
 | `src/kernel3d/profile.js` | 2B nesneden profil halkaları (polyline, daire, elips, bölge) |
 | `src/ext/solid3d.js` | Komutlar, 2B plan çizimi, 3B görüntüleyici sağlayıcısı, parçalama, DXF yazma / geri kurma |
-| `tests/kernel3d.test.js` | Testler |
+| `tests/kernel3d.test.js`, `tests/uc-boyut-*.test.js` | Testler |
 
 Sıcak dosyalardaki küçük eklemeler: `src/document.js` (VSOLID dönüşümü `_xf` ile), `src/view3d.js` (`collect3D` sağlayıcı döngüsü), `src/ext-api.js` (`registerView3dProvider`), `src/dxf2004.js` (POLYFACE MESH yazımı), `src/dxfpass.js` (POLYFACE / çokgen ağı POLYLINE'ları ham saklanır), `src/vcadfile.js` (zip'te ikili ağ girdisi).
 
@@ -21,17 +26,24 @@ Sıcak dosyalardaki küçük eklemeler: `src/document.js` (VSOLID dönüşümü 
 
 | Komut (takma adlar) | İşlev |
 |---|---|
-| **KATIEXTRUDE** (`KATIEXT`, `KEXT`, `EXTRUDESOLID`, `KATIYUKSELT`) | Seçili kapalı profilleri Z yönünde yükselterek katı yapar. Yükseklik yazılır (eksi: aşağı) ya da iki nokta gösterilir (yükseklik = iki nokta arası mesafe; yön Z farkının işaretinden, Z farkı yoksa — plan görünüşü — ikinci nokta birincinin altındaysa (Y azalıyorsa) aşağı, değilse yukarı). |
+| **EXTRUDE** (`EXT`, `KATIEXTRUDE`, `KATIEXT`, `KEXT`, `EXTRUDESOLID`, `KATIYUKSELT`) | Seçili kapalı profilleri Z yönünde yükselterek katı yapar. Yükseklik yazılır (eksi: aşağı) ya da iki nokta gösterilir (yükseklik = iki nokta arası mesafe; yön Z farkının işaretinden, Z farkı yoksa — plan görünüşü — ikinci nokta birincinin altındaysa (Y azalıyorsa) aşağı, değilse yukarı). `kOniklik` (T): açı pozitifse uç daralır. `Kalınlık` (H) ve `yüz Ağı` (M) katı yerine DXF kalınlığı / 3DFACE üretir (EXTRUDEAG, bkz. model3d.md). |
 | **DONDUR3B** (`REVOLVE`, `REV`) | Seçili profilleri XY düzlemindeki bir eksen etrafında döndürür. Eksen iki noktayla ya da `X` / `Y` (dünya ekseni) ile verilir; açı derece, Enter = 360. Pozitif açı eksen yönüne göre sağ el kuralıyla döner. |
 | **BIRLESIM** (`UNION`, `UNI`) | Seçili katıların birleşimi. |
 | **CIKAR** (`SUBTRACT`, `SU`) | Önce çıkarılacağı katılar seçilir (birden çoksa önce birleştirilir), komut ardından çıkarılacak katıları sorar. |
+| **BOX** (`KUTU`), **WEDGE** (`WE`, `KAMA`) | İki köşe + yükseklik (UCS eksenlerine göre). Köşe başka kotta yazılırsa (`x,y,z`) yükseklik sorulmaz. BOX: `Merkez`, `Küp`. |
+| **CYLINDER** (`CYL`, `SILINDIR`), **CONE** (`KONI`), **PYRAMID** (`PYR`, `PIRAMIT`) | Taban merkezi, yarıçap (`Çap`), yükseklik; koni ve piramitte `üst Yarıçap` (kesik). Piramitte `Kenar sayısı` ve `köşeden Geçen`. |
+| **SPHERE** (`KURE`), **TORUS** (`TOR`, `SIMIT`) | Merkez ve yarıçap(lar). |
+| **SLICE** (`SL`, `DILIMLE`) | Seçili katıları düzlemle böler: iki nokta (düşey düzlem), `XY` / `YZ` / `ZX` + nokta ya da `3 nokta`; kalacak taraf gösterilir ya da `İki taraf`. |
+| **LOFT** (`KESITARASI`) | Farklı kotlardaki seçili kapalı kesitler arasında düz yüzeyli katı; ilk ya da son kesit nokta olabilir. Kesitler kota göre sıralanır, DELOBJ geçerlidir. |
+| **INTERFERE** (`INF`, `GIRISIM`) | Seçili katıları ikişer ikişer denetler, çakışma hacmini bildirir, istenirse katı olarak oluşturur. Yalnız değen yüzler çakışma sayılmaz. |
+| **3DMOVE**, **3DROTATE** (`ROTATE3D`), **3DSCALE**, **3DALIGN**, **MIRROR3D** (`3DMIRROR`) | 3B dönüşümler. 3DROTATE ekseni iki nokta ya da `X` / `Y` / `Z` (UCS). 3DALIGN 1–3 nokta çiftiyle çalışır, ölçeklemez. Noktalar `x,y,z` yazılabilir; **MOVE / COPY** da yazılan Z'yi uygular. |
 | **KESISIM** (`INTERSECT`, `IN`) | Seçili katıların ortak hacmi. |
 | **KATIBIRLESIM**, **KATICIKAR**, **KATIKESISIM** (`SOLIDUNION`, `SOLIDSUBTRACT`, `SOLIDINTERSECT`) | Yalnız katılar için aynı işlemler (bölge işlemine düşmez). |
 | **MASSPROP** (`KUTLEOZ`) | Seçimde katı varsa: hacim, yüzey alanı, sınır kutusu, kütle merkezi (birim yoğunluk), üçgen / köşe sayısı, su geçirmezlik. |
 | **X / EXPLODE** | VSOLID → 3DFACE'ler (eş düzlemli iç kenarlar görünmez işaretlenir). |
 
 - UNION / SUBTRACT / INTERSECT / MASSPROP adları bölge (REGION) komutlarıyla ortaktır: **seçimde en az bir VSOLID varsa katı işlemi, yoksa eskisi gibi bölge işlemi çalışır** (`src/ext/region.js` davranışı değişmez).
-- Her komut **tek geri alma adımıdır**: yeni katının eklenmesi ve işlenenlerin / profilin silinmesi tek `doc.commit` içindedir. Hesap işçide sürerken çizim değişirse (işlenen silinir ya da düzenlenirse) sonuç uygulanmaz ve "çizim değişti" bildirilir.
+- Her komut **tek geri alma adımıdır**: yeni katının eklenmesi ve işlenenlerin / profilin silinmesi tek `doc.commit` içindedir. Hesap sürerken **Esc** (ya da yeni bir komut) işçiyi durdurur ve çizime hiçbir şey yazılmaz. Hesap işçide sürerken çizim değişirse (işlenen silinir ya da düzenlenirse) sonuç uygulanmaz ve "çizim değişti" bildirilir.
 - Boolean sonucu ilk işlenenin katman, renk, çizgi tipi ve çizgi kalınlığını alır; işlenenler silinir. Sonuç boşsa (katılar örtüşmüyor) çizim değiştirilmez.
 - Menü: **Araçlar ▾** altında "3B katı: …" kalemleri.
 
@@ -43,7 +55,7 @@ Sistem değişkenleri:
 | `VCSOLIDSEG` | 64 | Daire / yay / elips profillerinin ve döndürmenin tam tur bölüm sayısı (8–512) |
 | `VCSOLIDKERNEL` | `auto` | Boolean çekirdeği: `auto` (Manifold yüklüyse o, değilse `js`), `manifold`, `js` |
 
-Profil olabilen nesneler: kapalı LWPOLYLINE / 2B POLYLINE (yaylar dahil), CIRCLE, tam ELLIPSE, yerel REGION (delikli ve çok parçalı; iç içelik derinliği çift olan halka dış sınır, tek olan deliktir). Döndürmede bölgenin yalnız ilk dış halkası kullanılır; yok sayılan delik / halka sayısı bildirilir.
+Profil olabilen nesneler: kapalı LWPOLYLINE / 2B POLYLINE (yaylar dahil), CIRCLE, tam ELLIPSE, yerel REGION (delikli ve çok parçalı; iç içelik derinliği çift olan halka dış sınır, tek olan deliktir). Döndürmede bölgenin tüm parçaları ve delikleri kullanılır.
 
 ## Veri modeli
 
@@ -56,12 +68,13 @@ Profil olabilen nesneler: kapalı LWPOLYLINE / 2B POLYLINE (yaylar dahil), CIRCL
 
 - **Ağ** `{pos: Float64Array, tri: Uint32Array}`: üçgenler dışarıdan bakıldığında saat yönünün tersinedir (normal dışa). Saklama biçimi `vcm1`: 16 bayt başlık (`'VCM1'`, köşe sayısı, üçgen sayısı, ayrılmış) + Float64 köşeler + Uint32 üçgenler, küçük uçlu, DEFLATE ile sıkıştırılıp base64'e çevrilir. Köşeler Float64 olduğundan gidiş-dönüş **kayıpsızdır** (hacim bit düzeyinde aynı kalır).
 - **UID**: diğer tüm varlıklar gibi `document.js` tarafından damgalanır; kopya yeni UID alır, geri al / yinele UID'yi korur.
-- **Geçmiş** (`history`): `op` ∈ `extrude`, `revolve`, `union`, `subtract`, `intersect`, `import`; `operands` işlenenlerin UID'leri (profil ya da katılar); `params` ekstrüzyon yüksekliği ya da dönme ekseni / açısı. **Parametrik yeniden hesap yoktur**: kayıt yalnız izlenebilirlik içindir, işlenen sonradan silinse de kayıt kalır ve sonuç ağı değişmez.
+- **Geçmiş** (`history`): `op` ∈ `extrude`, `revolve`, `sweep`, `loft`, `slice`, `box`, `wedge`, `cylinder`, `cone`, `sphere`, `torus`, `pyramid`, `union`, `subtract`, `intersect`, `import`; `operands` işlenenlerin UID'leri (profil ya da katılar); `params` ekstrüzyon yüksekliği ya da dönme ekseni / açısı. **Parametrik yeniden hesap yoktur**: kayıt yalnız izlenebilirlik içindir, işlenen sonradan silinse de kayıt kalır ve sonuç ağı değişmez.
 - **Dönüşüm** (`_xf`): TAŞI / DÖNDÜR / ÖLÇEKLE / AYNALA ağ verisini yeniden yazmaz, `_xf` matrisinde birikir (x′ = a·x + c·y + e, y′ = b·x + d·y + f). Dünya ağı hesaplanırken Z, düzlemsel benzerlik ölçeği s = √|a·d − b·c| ile çarpılır; determinant negatifse (ayna) üçgen yönü çevrilir, böylece hacim pozitif ve normaller dışa dönük kalır. Boolean ve DXF yazımı dünya ağıyla çalışır; boolean sonucunda `_xf` yoktur.
 
 ## Bağıntılar
 
-- **Hacim** (diverjans teoremi, kapalı ve dışa dönük ağ): V = (1/6) Σ a · (b × c); toplam, tüm üçgenlerin (a, b, c) köşeleri üzerindendir. **Kütle merkezi**: C = (1/V) Σ (a + b + c)/4 · [a · (b × c)]/6. **Alan**: Σ ½ |(b − a) × (c − a)|.
+- **Hacim** (diverjans teoremi, kapalı ve dışa dönük ağ): V = (1/6) Σ a · (b × c); toplam, tüm üçgenlerin (a, b, c) köşeleri üzerindendir. **Kütle merkezi**: C = (1/V) Σ (a + b + c)/4 · [a · (b × c)]/6. **Alan**: Σ ½ |(b − a) × (c − a)|. Hacim, merkez ve atalet yerel orijine göre toplanır (UTM ölçeğindeki koordinatlarda basamak kaybı olmaz).
+- **Analitik değerler**: silindir, koni, küre, simit ve daireden (konik dahil) ekstrüzyonda MASSPROP hacim, alan, merkez ve ataleti kapalı formülden verir ("Kesin (analitik)"), yanında ağ değerini gösterir. Değer ağla birlikte saklanır (`history.params.exact`); taşıma, döndürme, düzgün ölçekte dönüştürülür, boolean / dilimleme sonrasında düşer. `.vcad`'de korunur, DXF'te korunmaz.
 - **Su geçirmezlik** (`checkClosed`): her yönlü kenar (a→b) tam bir kez bulunmalı ve ters eşi (b→a) tam bir kez bulunmalıdır; sıfır alanlı üçgen olmamalıdır. Bu, yönlendirilebilir sınırsız 2-manifold koşuludur (Manifold kütüphanesinin "NoError" durumuna karşılık gelir). Sonuç `{closed, boundary, nonManifold, degenerate}` olarak döner; kapalı değilse komut iletisinde uyarı verilir.
 - **Ekstrüzyon**: taban ve tavan kapakları kulak kırpma (three.js `ShapeUtils`, earcut) ile üçgenlenir; dış halka saat yönünün tersine, delikler saat yönüne normalleştirilir. V = (A_dış − Σ A_delik) · |h|, A Gauss (ayakkabı bağı) alanıdır.
 - **Döndürme**: profil (u, r) düzlemine alınır (u eksen boyunca, r eksene dik uzaklık); P(θ) = p₀ + u·â + r·(cos θ · n̂ + sin θ · ẑ), n̂ = profilin bulunduğu taraftaki eksene dik birim vektör. Eksen üzerindeki köşeler tek köşeye indirgenir (koni tepesi). Kısmi açıda iki uç kapak eklenir. Pappus teoremi: V = θ · r̄ · A; n kenarlı çokgen yaklaşımında tam tur hacmi gerçek değerin (n/2π)·sin(2π/n) katıdır (n = 64 için 0,9984).
@@ -70,7 +83,7 @@ Profil olabilen nesneler: kapalı LWPOLYLINE / 2B POLYLINE (yaylar dahil), CIRCL
 
 ## Çekirdek ve işçi
 
-`createKernel()` tarayıcıda / Electron'da bir modül işçisi (`worker.js`) kurar; işçi kurulamazsa ya da çökerse bekleyen istekler aynı kodla ana iş parçacığında yeniden çalıştırılır (Node testleri her zaman satır içidir). Protokol: `{id, op, payload}` → `{id, ok, result | error}`; sonuç ağının tamponları aktarılabilir (kopyasız) gönderilir. İşlemler: `boolean`, `extrude`, `revolve`, `heal`, `info`.
+`createKernel()` tarayıcıda / Electron'da bir modül işçisi (`worker.js`) kurar; işçi kurulamazsa ya da çökerse bekleyen istekler aynı kodla ana iş parçacığında yeniden çalıştırılır (Node testleri her zaman satır içidir). Protokol: `{id, op, payload}` → `{id, ok, result | error}`; sonuç ağının tamponları aktarılabilir (kopyasız) gönderilir. İşlemler: `boolean`, `extrude`, `revolve`, `slice`, `loft`, `primitive`, `heal`, `info`.
 
 Boolean için iki arka uç vardır:
 
@@ -95,18 +108,20 @@ Boolean için iki arka uç vardır:
 
 ## Kabuller
 
-- Eğriler çokgenle yaklaşıklanır (`VCSOLIDSEG`); hacim gerçek değerden biraz küçüktür (bkz. Pappus çarpanı).
+- Eğriler çokgenle yaklaşıklanır (`VCSOLIDSEG`); ağ hacmi gerçek değerden biraz küçüktür (bkz. Pappus çarpanı).
 - Birim yoktur: hacim çizim birimi küptür (mm çizimde mm³). Kütle merkezi birim yoğunluk içindir.
-- Ekstrüzyon yalnız dünya Z yönündedir; dönme ekseni XY düzlemindedir ve profil eksenin tek tarafında olmalıdır (ekseni kesen profil reddedilir).
+- Ekstrüzyon yalnız dünya Z yönündedir (koniklik açısıyla); dönme ekseni XY düzlemindedir ve profil eksenin tek tarafında olmalıdır (ekseni kesen profil reddedilir).
 - Profilin Z'si (LWPOLYLINE yüksekliği, daire merkezi Z'si) katının taban yüksekliği olur.
 
 ## Sınırlamalar (2½B)
 
-- **B-rep değildir**: yüzeyler düzlem üçgenleridir. Pah / yuvarlatma (fillet, chamfer), loft, kabuk (shell), kesin eğri yüzey, eğri boyunca süpürme (sweep) ve STEP / ACIS (3DSOLID) okuma-yazma yoktur. AutoCAD'in 3DSOLID nesneleri VSOLID'e çevrilmez (ham saklanmaya devam eder).
-- **Eğik ekstrüzyon ve 3B dönüşüm yok**: `_xf` yalnız XY düzleminde afindir; katı X ya da Y ekseni etrafında döndürülemez, 3DROTATE / 3DMOVE yoktur (Z ötelemesi için profil yüksekliği kullanılır). Düzgün olmayan ölçekte (x ≠ y) Z, √|det| ile ölçeklenir.
+- **B-rep değildir**: yüzeyler düzlem üçgenleridir. Katı kenarında pah / yuvarlatma (fillet, chamfer), kabuk (shell), PRESSPULL, kesin eğri yüzey ve STEP / ACIS (3DSOLID) okuma-yazma yoktur. AutoCAD'in 3DSOLID nesneleri VSOLID'e çevrilmez (ham saklanmaya devam eder).
+- **3B dönüşüm**: katı, LINE, POINT, 3DFACE, 3B polyline ve spline her yöne döner. Diğer 2B nesneler yalnız Z ekseni korunuyorsa dönüştürülür (eğik düzleme yatırılamaz, atlanan sayısı bildirilir); yükseklik saklamayan türlerde (tarama, ölçü…) yalnız XY uygulanır. Z değişikliği ve eğik dönüşüm ağa işlenir, kesin B-rep verisi düşer (bildirilir). Eğik yönlü ekstrüzyon, 3B UCS (eğik çalışma düzlemi) ve 3B görünümde tutamaç / gizmo yoktur; noktalar 2B görünümde gösterilir ya da yazılır. `_xf` üzerinden düzgün olmayan ölçekte (x ≠ y) Z, √|det| ile ölçeklenir.
+- **LOFT** kesitleri yatay düzlemlerdedir ve düz yüzeylerle bağlanır; delikli kesit, kılavuz eğri ve yumuşak geçiş yoktur.
+- **SLICE / INTERFERE** açık (su geçirmez olmayan) katıda çalışmaz ya da atlar; iletide bildirilir.
 - **Geçmiş parametrik değildir**: profil ya da işlenen değişince katı güncellenmez; kavrama (grip) ile yüz / köşe düzenleme yoktur.
 - **Yerleşik çekirdek**: eş düzlemli bölge birleştirme yalnız sonuç kapalıysa uygulanır; birleştirilen yüzler uzun ince üçgenler içerebilir (earcut). Eğri yüzler (silindir yan yüzleri) tek tek düzlemsel kalır. Yalnız bir kenarda ya da köşede birbirine değen hacimler manifold olmayan kenar üretir ve "su geçirmez değil" uyarısı verilir (hacim yine doğrudur); neredeyse çakışık (tolerans sınırındaki) yüzlerde sonuç bozulabilir. Çok büyük ağlarda (on binlerce üçgen × on binlerce üçgen) işlem saniyeler sürebilir; işçide çalıştığı için arayüz donmaz. Kendini kesen ya da açık girdi ağlarında sonuç tanımsızdır.
-- **Plan görünüşü** gizli çizgi ayıklamaz: tüm özellik kenarlarının izdüşümü çizilir (alt ve üst yüz kenarları üst üste). Kesit / FLATSHOT bu birimin kapsamında değildir.
+- **Plan görünüşü** gizli çizgi ayıklamaz: tüm özellik kenarlarının izdüşümü çizilir (alt ve üst yüz kenarları üst üste). Kesit / FLATSHOT: bkz. section3d.md.
 - **Yabancı POLYFACE / çokgen ağı** (işaretsiz) dosyada korunur ama çizilmez.
 - 3B görünüm yalnız Model'i gösterir; paftadaki katı plan çizgileriyle görünür.
 - DXF çıktısının ezdxf `recover` + `audit` denetimi testlerde vardır; ezdxf kurulu olmayan ortamda bu test atlanır.
