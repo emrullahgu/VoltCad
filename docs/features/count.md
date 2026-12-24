@@ -72,7 +72,6 @@
 - Patlatıldıktan sonra kısmen değiştirilen (silinen, uzatılan) semboller bulunmaz. Patlatılmış bloğun içindeki iç içe bloklar karşılaştırmaya girmez.
 - Başka CAD'de oluşturulmuş anonim dinamik blok örnekleri (`*U…`) asıl blok adıyla eşleştirilmez. Anonim blok sayılmaz, içindeki adlı bloklar sayılır. VoltCAD'in kendi dinamik blokları (ve DXF'ten geri kurulan dinamik bloklar) adıyla ve durumuyla sayılır.
 - Sınır kapsamı tabloya nokta listesi olarak kaydedilir. Sınır nesnesi sonradan değişirse tablo eski sınırla saymaya devam eder (yeni tablo ekleyin).
-- Komut adları komut satırı otomatik tamamlamasında listelenmez (otomatik tamamlama yalnız çekirdek komut tablosunu okur). Yazılınca çalışırlar.
 
 ## Kaynak
 - Sorgu → tablo modeli fikri: FreeCAD BIM ArchSchedule (LGPL). Kod alınmamıştır, yalnız fikir kullanılmıştır.

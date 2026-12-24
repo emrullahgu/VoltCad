@@ -21,7 +21,7 @@ import {
   boundaryPathOf, isClosedBoundary, ringPath, pathRings, stripPaths, findRegionAt, makeAssoc, regenHatch, assocBeforeCommit, assocAfterCommit,
   ASSOC_XKEYS, assocXdataPart, assocXdataSet, dropAssoc, pathPline,
 } from '../hatchassoc.js';
-import { LIBRARY_PATTERNS, LIBRARY_PAT, lintPat } from '../hatchlib.js';
+import { LIBRARY_PATTERNS, LIBRARY_PAT, lintPat, patternDesc } from '../hatchlib.js';
 import { adoptSources, deriveAssoc, hatchSourceFinalizer } from '../hatchsource.js';
 import { buildPalette } from '../hatchpalette.js';
 import { newId } from '../editor.js';

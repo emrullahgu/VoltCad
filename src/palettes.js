@@ -610,12 +610,12 @@ export function dockShortcuts(web) {
   return Object.fromEntries([['Ctrl+Shift+H', t('Tüm paletleri gizle')], ...e.map(([d, a]) => ['Ctrl+' + d, DOCK_KEYS[a]]), ...(web ? e.map(([d, a]) => ['Alt+' + d, DOCK_KEYS[a]]) : [])]);
 }
 export const RESERVED_SHORTCUTS = {
-  'Ctrl+O': t('Dosya aç'), 'Ctrl+Shift+O': t('Dosya aç'), 'Ctrl+S': t('DXF kaydet'), 'Ctrl+Shift+S': t('Farklı kaydet (DXF)'), 'Ctrl+P': t('Ölçekli PDF / yazdır'), 'Ctrl+Shift+P': t('Ölçekli PDF / yazdır'),
+  'Ctrl+O': t('Dosya aç'), 'Ctrl+Shift+O': t('Dosya aç'), 'Ctrl+S': t('Kaydet'), 'Ctrl+Shift+S': t('Farklı kaydet'), 'Ctrl+P': t('Ölçekli PDF / yazdır'), 'Ctrl+Shift+P': t('Ölçekli PDF / yazdır'),
   'Ctrl+Z': t('Geri al'), 'Ctrl+Shift+Z': t('Yinele'), 'Ctrl+Y': t('Yinele'), 'Ctrl+Shift+Y': t('Yinele'), 'Ctrl+A': t('Tümünü seç'), 'Ctrl+Shift+A': t('Grup seçimi aç/kapat (PICKSTYLE)'), 'Ctrl+F': t('Yazı bul'), 'Ctrl+Shift+F': t('Yazı bul'),
   'Ctrl+Shift+C': t('Baz noktasıyla kopyala'), 'Ctrl+Shift+V': t('Blok olarak yapıştır'),
   Esc: t('İptal'), Del: t('Seçimi sil'), Backspace: t('Seçimi sil'), Enter: t('Komutu bitir / yinele'), Space: t('Enter · Boşluk+sürükle: kaydır'), Tab: t('Otomatik tamamlama'),
   Up: t('Komut geçmişi'), Down: t('Komut geçmişi'),
-  F3: t('Nesne yakalama (OSNAP)'), F5: t('Sıradaki izometrik düzlem (ISOPLANE)'), F7: t('Izgara'), F8: 'ORTHO', F9: 'SNAP', F10: 'POLAR', F11: 'OTRACK', F12: t('Dinamik giriş (DYN)'),
+  F1: t('Yardım'), F3: t('Nesne yakalama (OSNAP)'), F5: t('Sıradaki izometrik düzlem (ISOPLANE)'), F7: t('Izgara'), F8: 'ORTHO', F9: 'SNAP', F10: 'POLAR', F11: 'OTRACK', F12: t('Dinamik giriş (DYN)'),
   ...dockShortcuts(typeof window !== 'undefined' && !window.desktop),
 };
 /** Tarayıcı / işletim sistemi ve metin düzenleme kısayolları — sayfa tarafından güvenle ele geçirilemez veya beklenen davranışı bozar */
@@ -624,7 +624,7 @@ export const SYSTEM_SHORTCUTS = {
   'Ctrl+Backspace': t('Sözcük sil'), 'Ctrl+Del': t('Sözcük sil'), 'Ctrl+Left': t('Sözcük atla'), 'Ctrl+Right': t('Sözcük atla'), 'Ctrl+Shift+Left': t('Sözcük seç'), 'Ctrl+Shift+Right': t('Sözcük seç'),
   'Ctrl+W': t('Sekmeyi kapat'), 'Ctrl+Shift+W': t('Pencereyi kapat'), 'Ctrl+F4': t('Sekmeyi kapat'), 'Alt+F4': t('Pencereyi kapat'), 'Ctrl+T': t('Yeni sekme'), 'Ctrl+Shift+T': t('Kapatılan sekmeyi aç'),
   'Ctrl+N': t('Yeni pencere'), 'Ctrl+Shift+N': t('Gizli pencere'), 'Ctrl+Tab': t('Sonraki sekme'), 'Ctrl+Shift+Tab': t('Önceki sekme'), 'Ctrl+PgUp': t('Önceki sekme'), 'Ctrl+PgDn': t('Sonraki sekme'),
-  'Ctrl+R': t('Sayfayı yenile'), 'Ctrl+Shift+R': t('Sayfayı yenile'), 'Ctrl+F5': t('Sayfayı yenile'), 'Shift+F5': t('Sayfayı yenile'), F1: t('Tarayıcı yardımı'),
+  'Ctrl+R': t('Sayfayı yenile'), 'Ctrl+Shift+R': t('Sayfayı yenile'), 'Ctrl+F5': t('Sayfayı yenile'), 'Shift+F5': t('Sayfayı yenile'),
   'Ctrl+L': t('Adres çubuğu'), 'Alt+D': t('Adres çubuğu'), F6: t('Adres çubuğu'), 'Alt+Left': t('Geri (uygulamadan çıkar)'), 'Alt+Right': t('İleri'), 'Alt+Home': t('Ana sayfa'),
   'Alt+F': t('Tarayıcı menüsü'), 'Alt+E': t('Tarayıcı menüsü'), 'Alt+Space': t('Pencere menüsü'), 'Alt+Tab': t('Pencere geçişi'), 'Alt+Shift+Tab': t('Pencere geçişi'), 'Ctrl+Esc': t('Başlat menüsü'),
   'Ctrl+Shift+I': t('Geliştirici araçları'), 'Ctrl+Shift+J': t('Geliştirici konsolu'), 'Ctrl+Shift+C': t('Öğe denetimi'), 'Ctrl+Shift+Del': t('Tarama verilerini temizle'), 'Ctrl+Q': t('Çıkış'), 'Ctrl+Shift+Q': t('Çıkış'),

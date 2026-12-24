@@ -4,7 +4,7 @@ import { registerSysvar, registerPropsPalette, registerXdataField, registerDxfFi
 import { t, tn } from '../i18n.js';
 import { propsModel, applyField } from '../props/model.js';
 import { editorCtx } from '../props/registry.js';
-import { fieldControl, unitText, VARIES } from '../props/ui.js';
+import { fieldControl, numText, unitText, VARIES } from '../props/ui.js';
 import { unitsOf, areaText, UNIT_NAMES } from '../units.js';
 import { colorText, colorOk, currentVar, parseTrans, transOk, lwFromCel, celFromLw, LW_OPTIONS, BYLAYER, BYBLOCK, CURRENT_DEFAULTS } from '../props/common.js';
 import { celFinalize } from '../props/dxfcel.js';

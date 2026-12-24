@@ -74,7 +74,7 @@ registerMatchHandler('table', (src, dst) => { if (src.type !== 'ACAD_TABLE' || d
 
 - Aynı `key` yerleşik alanın yerine geçer; `set` yoksa alan salt okunurdur; `get` NaN dönerse o nesnede özellik yoktur (—).
 - `registerMatchHandler` anahtarları: `MATCH_PROPS` içindeki `key` değerleri. `true` dönen uygulayıcı yerleşik kuralı atlar. `table` için yerleşik kural yoktur: tablo grafiği yeniden üretilmelidir.
-- Saydamlık LibreDWG alanlarıyla tutulur (`transparencyType` 3, `transparency` alfa 0–255) ve nesnede katmanınkini ezer. DXF yazıcısı 440 kodunu henüz yazmaz: değer VoltCAD XDATA'sıyla (`transp`) korunur, AutoCAD görmez.
+- Saydamlık LibreDWG alanlarıyla tutulur (`transparencyType` 3, `transparency` alfa 0–255) ve nesnede katmanınkini ezer. DXF 2004 kaydında 440 koduyla yazılır, AutoCAD de görür (R12'de yoktur).
 
 ## Sınırlamalar
 
@@ -83,4 +83,4 @@ registerMatchHandler('table', (src, dst) => { if (src.type !== 'ACAD_TABLE' || d
 - Dosyadan gelen (blok tabanlı) ölçülerde yalnız stil adı ve ölçülen değer görünür; VoltCAD ölçülerinde ok boyu, yazı yüksekliği, duyarlık, ölçek, son ek ve metin düzenlenir.
 - Desen adı yerleşik ve kütüphane desenleri arasında değişir; yüklenen .PAT ve gradyan için `HATCHEDIT`.
 - Görünüm pencereleri tıklanarak seçilemediği için palet ve MA'da görünmez; MATCHPROP kuralı hazırdır.
-- PDF çıktısı nesne ve katman saydamlığını uygulamaz.
+- Saydamlık PDF'e yalnız `PUBLISH` ile geçer; `PLOT` (Ctrl+P) çıktısı nesneleri opak basar.

@@ -8,6 +8,7 @@
 // Çekirdekteki eski "Ölçekli PDF" diyaloğu (src/main.js plotDialog) app.plotDialog üzerinden devralınır.
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerNativeHook, registerLoadHook, registerInit, getHost, plotStyleTables, plotStyleNames, toolPrompt, promptTool, readInput, getSysvar, registerDocState } from '../ext-api.js';
 import { t, tn, getOutLang, numLocale } from '../i18n.js';
+import { nothingToPlot } from '../help/advice.js';
 import { plotPdf, plotPage } from '../pdf.js';
 import { unitToMeter } from '../calc.js';
 import { formatN } from '../scalelist.js';
@@ -206,7 +207,7 @@ export function partialPreviewEl(lay, size = 180) {
 export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = null, title = null, onResult = null } = {}) {
   const doc = docOf(H);
   if (!doc) { say(t('Açık çizim yok'), true); return Promise.resolve(null); }
-  if (mode === 'plot' && !doc.items?.size && !(doc.layouts || []).length) { say(t('Yazdırılacak çizim yok'), true); return Promise.resolve(null); }
+  if (mode === 'plot' && !doc.items?.size && !(doc.layouts || []).length) { say(nothingToPlot(), true); return Promise.resolve(null); }
   if (readOnly()) return Promise.resolve(null);
   const c = ctx || plotContext(H);
   let s = normalizePageSetup(setup || currentPageSetup(doc, c.layoutName));

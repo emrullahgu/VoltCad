@@ -13,6 +13,7 @@ import {
 } from '../autocircuit.js';
 import { polyLength, parsePowerW } from '../electrical.js';
 import { t, numLocale } from '../i18n.js';
+import { noLoadSymbol } from '../help/advice.js';
 
 registerCommand(['AUTODEVRE', 'OTODEVRE'], 'autocircuit');
 registerCommand(['TESISATDENETIM', 'TESISATDENETIMI', 'TDENETIM'], 'installaudit');
@@ -58,7 +59,7 @@ async function autoCircuit() {
     if (!got) return;
     ids = got.filter(isLoad);
   }
-  if (!ids.length) { H.toast(t('Seçimde yük sembolü (priz, armatür) yok'), true); return; }
+  if (!ids.length) { H.toast(noLoadSymbol(), true); return; }
   const proj = H.project();
   if (!proj?.list?.length) { H.toast(t('Projede pano yok — önce pano cetvelini açın (PANO)'), true); return; }
 

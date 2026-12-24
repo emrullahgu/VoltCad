@@ -156,7 +156,7 @@ Ek ayrıntılar:
 - **Taşınmayan başlık değişkenleri:** 2004 biçiminde bulunmayanlar (`$DIMFXL`, `$CAMERA…`, `$LATITUDE` vb.), UCS değişkenleri, `$TDUPDATE`, `$FINGERPRINTGUID`, `$VERSIONGUID`. Kayıp raporu bunları saymaz.
 
 ## Sınırlar ve varsayımlar
-- DXF 2004 (AC1018) ve ondan yükseltilen 2007–2018 yazımı kapsanır ([dxf-surumleri](dxf-surumleri.md)). DWG yazılmaz.
+- DXF 2004 (AC1018) ve ondan yükseltilen 2007–2018 yazımı kapsanır ([dxf-surumleri](dxf-surumleri.md)). Deneysel DWG yazma: [dwg-yerinde.md](dwg-yerinde.md), [dwgwrite.md](dwgwrite.md).
 - DWG girişinde yalnız libredwg-web'in verdiği XDATA ve 3DSOLID SAT (ACIS sürüm 1) korunur. Uzantı sözlükleri DWG'den okunamaz. SAB (R2013+), çok yüzlü ağ ve TOLERANCE okunur (Ü2.10b). Proxy varlıklar okunur: [proxy-grafik.md](proxy-grafik.md).
 - Daha yeni sürümlü bir DXF'teki (AC1021+) ham varlık AC1018 olarak yazılır. Gövdesi o sürüme özgü kodlar içeriyorsa AutoCAD bunları yok sayabilir ya da denetimde (AUDIT) uyarı verebilir.
 - ACIS SAB içeren varlık, SAB SAT'a çevrilemiyorsa (spline yüzey vb.) ve kaynak yaması kullanılmıyorsa **yazılmaz**; kayıp raporunda görünür.

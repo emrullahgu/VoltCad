@@ -79,7 +79,7 @@ Tümü “Araçlar ▾” menüsünde de bulunur. FOTOMETRİ'nin kendi “Eş ay
 
 ## Sınırlar
 - Yalnız doğrudan bileşen gösterilir. Yansıma, engel ve gölge yoktur (FOTOMETRİ kabulleri geçerlidir). Duvar değerleri de doğrudan bileşendir.
-- Duvarlar hesap alanı halkasından türetilir. Oda modeli (Dalga 2d-L8) gelince oda yüzeyleri kullanılmalıdır. Açıklıklar ve engeller yoktur.
+- Duvarlar hesap alanı halkasından türetilir. Oda modeli ([room.md](room.md)) burada kullanılmaz; açıklıklar ve engeller gösterilmez.
 - Sahte renk ve izolüks son hesap sonucunu kullanır. Çizim sonradan değişirse sonuç bayattır; FOTOMETRİ ile yeniden hesaplanmalıdır (bayatlama işareti L10 birimindedir).
 - Polar yarı düzlem yerleşimi ve koni γ½ tanımı bu yazılımın kabulüdür; üretici veri sayfalarıyla karşılaştırırken etiketlere bakılmalıdır.
 - Koni diyagramı çizime yerleştirilmez (yalnız SVG).

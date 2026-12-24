@@ -22,7 +22,7 @@ Kod: `src/block/core.js` (BLOCK planı, INSERT, ATTDEF, BATTMAN, ATTSYNC, EATTED
 | `AUDIT` | `DENETLE` | Denetim raporu ve onarım |
 | `BLOCKPROPS` | `BLOKOZELLIK` | Blok tanımı özellikleri |
 
-Çekirdekteki `B` / `BLOCK` (komut satırından hızlı blok), `I` / `INSERT` (Semboller sekmesi) ve `PU` / `PURGE` (onaylı toplu temizlik) değişmedi. Bunların diyaloğa bağlanması ayrı bir oturumun dosyasında yapılacak (bkz. Entegrasyon).
+`B` / `BLOCK`, `I` / `INSERT` ve `PU` / `PURGE` bu diyalogları açar.
 
 Sağ panelde **Bloklar** sekmesi: tüm komutların düğmeleri ve çizimdeki blokların önizlemeli listesi. Son kullanılanlar ★ ile başta durur (yalnız bu cihazda, `localStorage` `voltcad.blocks.recent`). Bir bloğa tıklayınca son ölçek ve açıyla, bloğun **varsayılan** öznitelik değerleriyle yerleştirme başlar; çift tıklayınca INSERT diyaloğu açılır. ✎ BEDIT'i, ⚙ blok özelliklerini açar.
 
@@ -117,9 +117,9 @@ Bütün komutlar inceleme modunda **yasaktır** (`src/review/mode.js REVIEW_DENY
 
 ## Entegrasyon (başka oturumların dosyaları)
 
-- `src/editor.js` `COMMANDS`: `B` / `BLOCK` / `BLOK` → `blockdlg`, `I` / `INSERT` / `EKLE` → `insertdlg` yapılabilir. Komut satırından hızlı blok için `-BLOCK` → `block` eklenmeli. `case 'purge'` başına `if (EXT.actions.purgedlg) { EXT.actions.purgedlg(this, app); return; }` eklenebilir (OVERKILL kancası gibi).
+- `src/editor.js`: `B` / `BLOCK` → `blockdlg`, `I` / `INSERT` → `insertdlg`, `PU` / `PURGE` → `purgedlg`.
 - Blok alanları dosyaya bağlandı (`src/dxf/tableprops.js`): `description` → BLOCK 4; `units`, `explodable`, `scaleUniform` → R2007+ kaynakta BLOCK_RECORD 70 / 280 / 281. Bu gruplar DXF 2004'te yoktur: birim AutoCAD'in `ACAD` "DesignCenter Data" XDATA'sına, diğer ikisi `VOLTCAD` XDATA'sına yazılır. DWG'den birim ve parçalanabilirlik yalnız R2007+ dosyada okunur. Açıklayıcı işaret `VOLTCAD` XDATA'sında (`_blockanno`) gidip gelir; AutoCAD'in `AcadAnnotative` işareti okunur, doğrulanamadığı için yazılmaz.
-- Çekirdek `PURGE` taraması (`src/modify.js purgeInfo`) artık model + bütün paftalara bakar; önceden paftada kullanılan tanımları silebiliyordu. Bu komut hâlâ geri alınamaz; `purgedlg`'ye yönlendirme önerilir.
+- Çekirdek `PURGE` taraması (`src/modify.js purgeInfo`) model + bütün paftalara bakar; yalnız eklenti yüklenmemişse kullanılan yedektir ve geri alınamaz.
 - Çekirdek `PURGE`, BEDIT gizleme süzgecinden etkilenmez.
 
 ## Testler

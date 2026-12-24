@@ -21,7 +21,7 @@ import {
   joinPath, dirName, isAbsPath, samePath, fnv1a, unitFactor, uniqueBlockName, xrefNameFromFile, sanitizeName, markXrefsFromDb, xrefBlockWriteInfo, markDependentLayers,
   referencesOf, isBindable, parentsFirst, xrefBlocks, isXrefBlock, isNestedOnly, xrefHostPath, xrefCandidates, breakXrefCycles, dropStaleNested,
 } from '../xref.js';
-import { applyXclip, makeClip, rectPts, worldClipPolygon, encodeClip, decodeClip, chunkString, spatialFilterPairs, bboxOf, CLIP_MAX_CHUNKS, applyFileClips } from '../xclip.js';
+import { insertMatrix, applyXclip, makeClip, rectPts, worldClipPolygon, encodeClip, decodeClip, chunkString, spatialFilterPairs, bboxOf, CLIP_MAX_CHUNKS, applyFileClips } from '../xclip.js';
 import { rebuildBlockRefs } from '../arrays.js';
 import { tess, newTessPass, fullTessPass, primsBBox, I, apply } from '../geometry.js';
 import { srcUnits as insSource, dstUnits } from '../options/sysvars.js';

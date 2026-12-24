@@ -97,7 +97,7 @@ Sayılar (`1.5`), `+ - * / ^`, parantez, noktalar `[x,y]` ya da `[x,y,z]`. Nokta
 ## Sınırlar
 
 - acad.pgp dış komut satırları (işletim sistemi programı çalıştırma) desteklenmez; yalnız okunup yok sayılır.
-- NEW şablon seçmez; boş bir mm çizimi açar. CLOSE tek belgeyi kapatır (VoltCAD tek belge düzenler).
+- NEW şablon seçmez; boş bir mm çizimi açar. CLOSE etkin sekmedeki çizimi kapatır ([dosya-sekmeleri.md](dosya-sekmeleri.md)).
 - Şeffaf komut sırasında PAN ve ZOOM dışındaki fare sürükleme işlemleri dış komutun önizlemesini göstermez.
 - -LAYER seçeneklerinde Türkçe kısaltma önce gelir: Türkçe arayüzde `D` Dondur, `A` Ad değiştir, `E` rEnk demektir. AutoCAD'in Description, stAte ve rEconcile harfleri için `_D`, `_A`, `_E` yazın.
 - `MATerial` VoltCAD render malzemesini katman kuralı olarak atar (MALZEME); DXF'teki AutoCAD malzeme nesnesine yazılmaz.

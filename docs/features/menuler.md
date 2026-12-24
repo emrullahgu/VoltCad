@@ -62,7 +62,7 @@ Kod: `src/ext/menus.js` (komutlar, değişkenler, bağlantı), `src/ui/menu/` (t
 
 ## Sınırlar
 
-- Şerit özelleştirme penceresi (CUI) yoktur.
+- Şerit düzeni değiştirilemez. Klavye, fare ve sağ tık davranışı `CUI` ile değiştirilir ([cui.md](cui.md)).
 - Harfler dile ve görünen sekmelere bağlıdır; AutoCAD'in harfleriyle aynı değildir ve özelleştirilemez.
 - Tarayıcıda bölgeler arası F6 geçişi tarayıcınındır; paletlere Tab ile girilir.
 - Davranış sahte DOM ile sınanır; ekran okuyucu (NVDA, VoiceOver) ve gerçek %125–200 ölçekle elle deneme yapılmadı.

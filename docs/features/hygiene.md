@@ -222,7 +222,7 @@ Kullanılmayan katman, blok, yazı stili ve çizgi tipi tanımları silinir. Kul
 | Standart | kapalı |
 
 ## Sınırlar
-- **Ana iş parçacığı:** OVERKILL ve hijyen ana iş parçacığında çalışır. Yüz binlerce nesnede önizleme birkaç saniye sürebilir. Planlanan geometri worker havuzu (araştırma belgesi, "Worker havuzu") bu sınırı kaldıracak.
+- **Ana iş parçacığı:** OVERKILL ve hijyen ana iş parçacığında çalışır. Yüz binlerce nesnede önizleme birkaç saniye sürebilir. Büyük çizimde önce bir bölgeyi seçip çalıştırın.
 - **HIJYEN kapsamı:** HIJYEN yalnız model alanında çalışır. Pafta nesneleri PURGE taramasına girer ama temizlenmez. `OVERKILL` ise paftada da çalışır.
 - **Boşluk adımının kapsamı:** Bu adım yalnız uçları birbirine yapıştırır. Bir ucun başka nesnenin **ortasına** gelen boşluğu (T bağlantısı) kapatmaz; bunun için `EXTEND`, `TRIM` ya da HPGAPTOL'lu tarama kullanılır.
 - **Elips ve spline:** Elips ya da spline uçları boşluk yapıştırmaya katılmaz.

@@ -36,6 +36,8 @@ import { renderCalc, selectionLengthM } from './ui/calc-panel.js';
 import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
 import { stringifyIdle, recordBytes } from './bigjson.js'; // otomatik kayıt çizimi dondurmaz
 import { encodeVcad, decodeVcad, vcadInput } from './vcadfile.js';
+import { fileHead, openAdvice } from './help/openerror.js';
+import { noLoadSymbol, nothingToPlot, view3dAdvice } from './help/advice.js';
 import { vcadVersionOf, VCAD_VERSION } from './vcad-migrate.js';
 import { newUid } from './uid.js';
 import { undoBegin, undoEnd, isGroupOpen } from './undomem.js';
@@ -544,7 +546,7 @@ async function openTarget(path) { return EXT.fileTabs ? EXT.fileTabs.beforeOpen(
 async function openBuffer(name, buffer, path = null) {
   if (!/\.(dwg|dxf)$/i.test(name)) { toast(t('Yalnızca .dwg ve .dxf dosyaları desteklenir'), true); return; }
   if (!(await openTarget(path))) return;
-  const disk = saver.readDisk(path, buffer); // Ü2.5: arabellek işçiye aktarılmadan önce; özet çizim yüklenince KENDİ sekmesine yazılır (Ü5.9)
+  const disk = saver.readDisk(path, buffer), head = fileHead(buffer); // Ü2.5: işçiye aktarılmadan önce; özet çizim yüklenince KENDİ sekmesine yazılır (Ü5.9)
   busy(true, t('{name} açılıyor… ({mb} MB)', { name, mb: (buffer.byteLength / 1048576).toLocaleString(numLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }));
   const t0 = performance.now();
   try {
@@ -574,7 +576,7 @@ async function openBuffer(name, buffer, path = null) {
   } catch (err) {
     console.error(err);
     EXT.fileTabs?.openFailed();
-    toast(t('Dosya açılamadı: {message}', { message: err.message }), true);
+    toast(`${t('Dosya açılamadı: {message}', { message: err.message })} ${openAdvice(name, head)}`, true);
   } finally { busy(false); }
 }
 
@@ -608,7 +610,7 @@ async function openByType(name, buffer, path = null) {
   if (ext === 'csv' || ext === 'txt') return importCoords(name, text());
   if (EXT.fileImporters?.[ext]) return EXT.fileImporters[ext](name, buffer, { path, ensureDrawing, busy }); // d2/pdfimport2
   if (ext === 'pdf') return importPdfFile(name, buffer);
-  toast(t('Desteklenmeyen dosya: {name}', { name }), true);
+  toast(t('Desteklenmeyen dosya: {name}. Açılabilen türler: DWG, DXF, VCAD, PDF, PNG, JPG, CSV, TXT, LSP, SCR.', { name }), true);
 }
 function decodeText(buffer) {
   const u8 = new Uint8Array(buffer);
@@ -778,7 +780,7 @@ async function exportPng(currentView) {
   else download(baseName() + '.png', blob);
 }
 function printDrawing() {
-  if (!doc.items.size) { toast(t('Yazdırılacak çizim yok'), true); return; }
+  if (!doc.items.size) { toast(nothingToPlot(), true); return; }
   const c = renderImage(renderer, { maxPx: 5000, darkBg: false });
   if (desktop?.printImage) { desktop.printImage(c.toDataURL('image/png'), baseName()); return; }
   if (!printCanvas(c, baseName())) toast(t('Açılır pencere engellendi — tarayıcı izin vermeli'), true);
@@ -857,7 +859,7 @@ function askHatch({ scale }) {
     const an = h('input', { type: 'number', step: 'any', value: '0' });
     const ok = () => { app.hatchPattern = pat.value; resolve({ pattern: pat.value, scale: +sc.value || scale, angle: +an.value || 0 }); close(); };
     f.append(h('h2', {}, t('Tarama')), h('label', {}, t('Desen'), pat), h('div', { class: 'row' }, h('label', {}, t('Ölçek (çizgi aralığı = 3,175 × ölçek)'), sc), h('label', {}, t('Açı (°)'), an)),
-      h('p', { class: 'muted' }, t('DXF kaydında desen çizgileri LINE, dolu tarama SOLID üçgenleri olarak yazılır (R12 biçiminde HATCH nesnesi yoktur).')),
+      h('p', { class: 'muted' }, t('Tarama, DXF 2004 kaydında HATCH nesnesi olarak yazılır. Yalnız DXF R12 kaydında çizgilere ve dolu üçgenlere dönüşür.')),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Tara'))));
   });
 }
@@ -883,7 +885,7 @@ async function openVcad(name, buffer, path = null) {
     renderLayers(); renderProps(); updateStatus(); updateTitle();
     toast(t('{name} açıldı — {n} nesne', { name, n: doc.items.size }) + (fromVer < VCAD_VERSION ? t(' (.vcad v{fromVer} → v{VCAD_VERSION} yükseltildi; kaydedince yeni sürümde yazılır)', { fromVer, VCAD_VERSION }) : ''));
     if (pack.warnings.length) toast(pack.warnings.join(' · '), true);
-  } catch (err) { EXT.fileTabs?.openFailed(); toast(t('Proje açılamadı: {msg}', { msg: err.message }), true); }
+  } catch (err) { EXT.fileTabs?.openFailed(); toast(`${t('Proje açılamadı: {msg}', { msg: err.message })} ${openAdvice(name, fileHead(buffer), err)}`, true); }
 }
 
 // ---------- Resim / taranmış PDF altlık ----------
@@ -1245,7 +1247,7 @@ app.dynBlockDialog = () => openDlg((f, resolve, close) => {
     toast(t('"{value}" dinamik bloğu: {length} görünürlük durumu — yerleştirin, durumu Özellik panelinden seçin', { value: nm.value, length: st.length }));
   };
   f.append(h('h2', {}, t('Dinamik blok (görünürlük durumları)')), h('label', {}, t('Blok adı'), nm), h('p', { class: 'muted' }, t('Her seçilen blok bir görünürlük durumu olur (ad değiştirilebilir). Sembol kütüphanesi bloklarını kullanmak için önce çizime bir kez ekleyin.')),
-    h('div', { style: 'max-height:40vh;overflow:auto;display:flex;flex-direction:column;gap:4px' }, ...(rows.length ? rows.map((r) => r.el) : [h('div', { class: 'muted' }, t('Çizimde blok yok.'))])),
+    h('div', { style: 'max-height:40vh;overflow:auto;display:flex;flex-direction:column;gap:4px' }, ...(rows.length ? rows.map((r) => r.el) : [h('div', { class: 'muted' }, t('Tanımlı blok yok. Seçili nesnelerden blok için B komutu.'))])),
     h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Oluştur'))));
 });
 
@@ -1275,13 +1277,13 @@ app.toggle3D = async (force) => {
     const st = v3.build(doc, { keep });
     if (keep) return;
     toast(t('3B: {faces} yüz, {segs} çizgi parçası{solidsNote}. Döndür: sol tık, kaydır: sağ tık, yakınlaştır: teker', { faces: st.faces, segs: st.segs, solidsNote: st.solids ? t(' — {solids} 3DSOLID/REGION gösterilemedi (ACIS verisi okunamıyor)', { solids: st.solids }) : '' }));
-  } catch (err) { console.error(err); toast(t('3B görünüm açılamadı: {msg}', { msg: err.message }), true); } finally { busy(false); }
+  } catch (err) { console.error(err); toast(t('3B görünüm açılamadı: {msg}', { msg: err.message }) + view3dAdvice(err), true); } finally { busy(false); }
 };
 
 // ---------- Ölçekli PDF / yazdırma ----------
 const plotState = { paper: 'A3', landscape: true, scale: 'fit', mono: true, lineMm: 0.18, useLw: true, area: 'extents', window: null, project: '', drawing: '', author: '' };
 function plotDialog() {
-  if (!doc.items.size) { toast(t('Yazdırılacak çizim yok'), true); return; }
+  if (!doc.items.size) { toast(nothingToPlot(), true); return; }
   const st = plotState;
   if (!st.drawing) st.drawing = baseName();
   openDlg((f, resolve, close) => {
@@ -1369,7 +1371,7 @@ app.circuitAssign = async () => {
     if (!got) return; // Esc ile iptal
     ids = got.filter((id) => isLoadSymbol(doc.items.get(id)?.e));
   }
-  if (!ids.length) { toast(t('Seçimde yük sembolü (priz, armatür) yok'), true); return; }
+  if (!ids.length) { toast(noLoadSymbol(), true); return; }
   const ents = ids.map((id) => doc.items.get(id).e);
   const types = new Map();
   for (const e of ents) { const t = typeKey(e); const r = types.get(t.key) || { ...t, n: 0 }; r.n++; types.set(t.key, r); }
@@ -1385,12 +1387,12 @@ app.circuitAssign = async () => {
     fillExist();
     const pw = new Map();
     const grid = h('div', { class: 'prop-grid' });
-    for (const t of types.values()) {
-      const cur = new Set(ents.filter((e) => typeKey(e).key === t.key).map((e) => parsePowerW(getAttr(e, 'GUC')))); // "1.200" → 1200, "1,2 kW" → 1200
-      const v = cur.size === 1 && [...cur][0] != null ? [...cur][0] : symPower[t.key] ?? DEFAULT_POWER[t.cat] ?? '';
+    for (const ty of types.values()) { // t değil: çeviri işlevi gölgelenirse pencere açılmaz
+      const cur = new Set(ents.filter((e) => typeKey(e).key === ty.key).map((e) => parsePowerW(getAttr(e, 'GUC')))); // "1.200" → 1200, "1,2 kW" → 1200
+      const v = cur.size === 1 && [...cur][0] != null ? [...cur][0] : symPower[ty.key] ?? DEFAULT_POWER[ty.cat] ?? '';
       const inp = h('input', { type: 'number', step: 'any', min: '0', value: String(v), placeholder: t('W girin') });
-      pw.set(t.key, inp);
-      grid.append(h('label', {}, i18n.t('{label} × {n} — güç [W/adet]', { label: t.label, n: t.n })), inp);
+      pw.set(ty.key, inp);
+      grid.append(h('label', {}, i18n.t('{label} × {n} — güç [W/adet]', { label: ty.label, n: ty.n })), inp);
     }
     const route = h('input', { type: 'checkbox', checked: true }), ortho = h('input', { type: 'checkbox', checked: true }), label = h('input', { type: 'checkbox', checked: true });
     const ok = () => {
@@ -1572,22 +1574,7 @@ function showInfo() {
   });
 }
 
-$('#helpBtn').onclick = () => openDlg((f, resolve, close) => {
-  const rows = [
-    [t('Fare tekeri'), t('Yakınlaştır / uzaklaştır (imleç noktasına)')], [t('Orta tuş sürükle / Boşluk+sürükle'), t('Kaydır')], [t('Orta tuş çift tık, Z'), t('Tümünü göster')],
-    [t('Sol→sağ pencere'), t('Tamamen içeride kalanları seç')], [t('Sağ→sol pencere'), t('Kesişenleri seç')], [t('Shift+tık'), t('Seçime ekle / çıkar')], [t('Çift tık'), t('Yazı, öznitelik veya özellik düzenle')],
-    ['L, PL, REC, C, A, T', t('Çizgi, polyline, dikdörtgen, daire, yay (3 nokta), yazı')], ['DLI, DAL', t('Doğrusal / hizalı ölçü')], ['RC, N', t('Revizyon bulutu, revizyon notu (REVİZYON katmanına)')],
-    ['M, CO, RO, SC, MI', t('Taşı, kopyala, döndür, ölçekle, aynala')], ['O, TR, EX, F', t('Ötele, kırp (tıkla-sil), uzat, yuvarla/köşe (R5 ile yarıçap)')],
-    ['X, AR, MA, E / Del', t('Parçala, dizi, özellik eşle, sil')], ['S, BR, J', t('Uzat-taşı (kesişen pencere), kopar (2 nokta), birleştir (polyline)')], ['OVERKILL, PU', t('Çift/sıfır uzunluklu nesneleri sil, kullanılmayan katman/blokları temizle')], ['H, B, I', t('Tarama, blok oluştur, blok ekle')], ['Ctrl+P / PLOT', t('Ölçekli PDF (kâğıt, ölçek, pencere, antet)')], ['DI, AA', t('Mesafe, alan/çevre (seçili kapalı nesne varsa doğrudan)')],
-    [t('Sembol sekmesi'), t('Elektrik sembolleri (otomatik E-… katmanı), blok metrajı → CSV')], [t('Hesap sekmesi'), t('Seçili güzergâhtan gerilim düşümü, en küçük uygun kesit, çizime not')],
-    [t('@dx,dy · @L<açı · x,y · sayı'), t('Koordinat girişi (sayı: imleç yönünde mesafe)')], [t('Enter / Boşluk / sağ tık'), t('Komutu bitir veya son komutu tekrarla')],
-    ['F3 · F7 · F8', t('Nesne yakalama (uç, orta, merkez, çeyrek, kesişim) · ızgara · ORTHO')], ['Ctrl+Z / Ctrl+Y', t('Geri al / yinele')], ['Ctrl+C · Ctrl+X · Ctrl+V', t('Kopyala, kes, yapıştır (çizimler ve pencereler arası; Ctrl+Shift+C: baz noktasıyla, Ctrl+Shift+V: blok olarak)')], [t('Seçili nesneyi sürükle'), t('Taşı (Ctrl: kopyala; sağ tuş: menü)')], ['Ctrl+S · Ctrl+P · Ctrl+F', t('DXF kaydet · yazdır/PDF · yazı bul')],
-  ];
-  const tb = h('table'); for (const [a, b] of rows) tb.append(h('tr', {}, h('td', {}, a), h('td', {}, b)));
-  f.append(h('h2', {}, t('Kısayollar')), tb,
-    h('p', { class: 'muted' }, t('DWG dosyaları LibreDWG (GPLv3) ile okunur. Kayıt AutoCAD R12 DXF biçimindedir; tüm CAD yazılımları açar. Ölçü, tarama, MTEXT gibi karmaşık nesneler kayıtta çizgi/yazıya dönüştürülür.')),
-    h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: close }, t('Kapat'))));
-});
+$('#helpBtn').onclick = () => app.openHelp?.(); // src/ext/help.js
 
 // ---------- Sağ panel ----------
 document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => showTab(t.dataset.tab)));
@@ -1759,7 +1746,7 @@ function renderCounts() {
     table.replaceChildren(h('tr', {}, h('th', {}, t('Blok / sembol')), h('th', {}, t('Katman')), h('th', { style: 'text-align:right' }, t('Adet'))));
     for (const r of rows) table.append(h('tr', { title: t('Tıkla: bu bloğun tüm eklemelerini seç'), onclick: () => { editor.sel.clear(); for (const [id, it] of doc.items) if (it.e.type === 'INSERT' && it.e.name === r.name) editor.sel.add(id); editor.selectionChanged(); } },
       h('td', {}, blockText(r.name)), h('td', {}, [...r.layers].join(', ')), h('td', { class: 'n' }, String(r.count))));
-    if (!rows.length) table.append(h('tr', {}, h('td', { colspan: '3', class: 'muted' }, t('Çizimde blok ekleme yok'))));
+    if (!rows.length) table.append(h('tr', {}, h('td', { colspan: '3', class: 'muted' }, t('Çizimde sembol ya da blok yok. Sembol sekmesinden ya da I komutuyla ekleyin.'))));
     return rows;
   };
   const csv = h('button', { class: 'btn small', onclick: () => {
