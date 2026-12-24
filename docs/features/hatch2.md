@@ -24,9 +24,9 @@ Kod: `src/hatchpat.js` (saf: .PAT ayrıştırma/yazma, yerleşik desenler, desen
 Tür (Desen / Kullanıcı tanımlı / Dolu / Gradyan), desen listesi (yerleşik, yüklenen `.PAT`, HATCHEDIT'te "çizimdeki tanım"), `.PAT yükle…`, ölçek (kullanıcı tanımlıda çizgi aralığı), açı, **Çift** (kullanıcı tanımlı: +90° ikinci aile), gradyan adı/açısı/1.–2. renk/**Tek renk** + ton kaydırıcısı/**Ortalanmış**, **desen orijini** (geçerli 0,0 · sınır sol alt/sağ alt/sol üst/sağ üst/merkez · belirtilen X,Y), ada algılama, **İlişkili**, **Ayrı taramalar**, canlı önizleme.
 
 HATCHEDIT ayrıca:
-- Birden çok tarama seçiliyse ilki ile açılır, sonuç hepsine uygulanır.
+- Birden çok tarama seçiliyse ilk düzenlenebilir taramanın ayarlarıyla açılır. Uygulama anında görünür ve kilitsiz olan taramalar düzenlenir.
 - Kütüphanede olmayan (ör. DWG'den gelen) desen "çizimdeki tanım" olarak listelenir; ölçek/açı değişimi bu tanımın birim desenine ters dönüşümle (aşağıda) uygulanır; **Kütüphaneye ekle** ile kalıcılaşır.
-- **Ayrı taramalar**: her dış halka kendi doğrudan adalarıyla ayrı HATCH olur; ilişki kaydı parçalara bölünür.
+- **Ayrı taramalar**: her dış halka kendi doğrudan adalarıyla ayrı HATCH olur. İlişki kaydı bölünür, parçalar aynı gruplarda kalır. İlk parça özgün tutamacı ve çizim sırasındaki yeri korur.
 - İlişkisiz taramada **İlişkili** işaretlenirse sınır yolu başına aynı biçimli (kutu ve alan eşleşen) kapalı nesne aranır; hepsi bulunursa yeniden ilişkilendirilir.
 
 ## Sistem değişkenleri (SETVAR, `(getvar)`/`(setvar)`, komut satırında adı)

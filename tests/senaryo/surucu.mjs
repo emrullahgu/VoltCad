@@ -4,6 +4,8 @@ import { CadDocument } from '../../src/document.js';
 import { Editor } from '../../src/editor.js';
 import { setHost } from '../../src/ext-api.js';
 import { createGroup } from '../../src/groups.js';
+import { assocUids as hatchRefs } from '../../src/hatchassoc.js';
+import { assocRefs } from '../../src/dimassoc.js';
 import { ENT, TYPES, addBlocks, badNumber, rng } from './nesneler.mjs';
 
 globalThis.Path2D ??= class { moveTo() {} lineTo() {} closePath() {} arc() {} rect() {} ellipse() {} bezierCurveTo() {} addPath() {} };
@@ -12,8 +14,8 @@ for (const f of fs.readdirSync(EXT).filter((x) => x.endsWith('.js')).sort()) awa
 
 export const snap = (doc) => JSON.stringify({
   order: doc.order.map((id) => [id, doc.items.get(id)?.e]),
-  blocks: [...doc.blocks].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([k, b]) => [k, b.entities]),
-  layers: [...doc.layers], groups: [...doc.groups], cons: doc.constraints, styles: [...doc.textStyles],
+  blocks: [...doc.blocks].sort((a, b) => (a[0] < b[0] ? -1 : 1)),
+  layers: [...doc.layers], groups: [...doc.groups], cons: doc.constraints, styles: [...doc.textStyles], ltypes: [...doc.ltypes],
 });
 /** Nesne nesne ilk fark (hata iletisi için) */
 export function firstDiff(a, b) {
@@ -48,6 +50,13 @@ export function check(doc) {
     if ((e.type === 'ARC' || e.type === 'CIRCLE') && !(e.radius > 0)) return `${w}: yarıçap ${e.radius}`;
     if (e.type === 'ELLIPSE' && !(e.axisRatio > 0 && e.axisRatio <= 1 + 1e-9)) return `${w}: eksen oranı ${e.axisRatio}`;
   }
+  for (const [id, { e }] of doc.items) {
+    for (const u of hatchRefs(e._hassoc)) if (!uids.has(u)) return `tarama #${id}: sınır yok ${u}`;
+    for (const ref of assocRefs(e._dassoc)) {
+      if (!ref.k && (!uids.has(ref.u) || (ref.u2 && !uids.has(ref.u2)))) return `ölçü #${id}: başvuru yok ${ref.u}`;
+    }
+  }
+  for (const [key, g] of doc.groups) if (new Set(g.ids).size !== g.ids.length) return `grup ${key}: yinelenen üye`;
   for (const c of doc.constraints) for (const r of [c.a, c.b, c.m]) if (r?.id != null && !doc.items.has(r.id)) return `kısıtlama silinmiş nesneye bağlı ${r.id}`;
   return null;
 }

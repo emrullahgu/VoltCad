@@ -62,10 +62,10 @@ export async function session(seed, { steps = 12, at = null, types = null, cmds 
       if (doc.undoStack.length > depth) { // bu komutun adımları geri alınınca önceki belge birebir döner, yineleyince aynı sonuç
         const g = geometryRule(doc, cmd, doc.undoStack.slice(depth), at); if (g) fail(`${cmd}: ${g}\n    ${JSON.stringify(doc.undoStack.slice(depth).map((o) => o.changes.map((c) => [c.before, c.after]))).slice(0, 1500)}`);
         const after = snap(doc), kn = doc.undoStack.length - depth;
-        for (let i = 0; i < kn; i++) doc.undo();
+        for (let i = 0; i < kn; i++) ed.input('U');
         const d = firstDiff(before, snap(doc)); if (d) fail(`${cmd} geri al: ${d}`);
         const b2 = check(doc); if (b2) fail(`${cmd} geri al: ${b2}`);
-        for (let i = 0; i < kn; i++) doc.redo();
+        for (let i = 0; i < kn; i++) ed.input('REDO');
         const d2 = firstDiff(after, snap(doc)); if (d2) fail(`${cmd} yinele: ${d2}`);
       } else if (doc.undoStack.length === depth && !doc.undoStack.length === !depth) { const d = firstDiff(before, snap(doc)); if (d && cmd !== 'OOPS') fail(`${cmd}: geri alma adımı olmadan belge değişti: ${d}`); }
     }

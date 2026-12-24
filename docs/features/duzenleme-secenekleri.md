@@ -60,7 +60,8 @@ Sonuç ilk seçilen polyline'ın yerini alır ve onun özelliklerini taşır. Ge
 
 ## Nesnenin kimliği ve kopyası
 
-- Kırpılan, uzatılan, koparılan, birleştirilen nesne tutamacını, çizim sırasındaki yerini ve grup üyeliğini korur; ilişkili ölçü yeni ucu izler (`src/replaced.js`, `src/dimassoc.js`). Kopan parça yeni kimlik alır, aynı gruba girer.
+- KIRP ve KOPAR sonrası ilk parça çizim sırasındaki yerini ve türü değişmediyse tutamacını korur. Bütün parçalar kaynak nesnenin gruplarında kalır. Ölçülen uç başka parçada kaldıysa ölçü o parçaya bağlanır. UZAT ve BİRLEŞTİR de kaynak nesnenin grup üyeliğini korur (`src/replaced.js`, `src/dimassoc.js`).
+- İlişkili ölçünün bağlantı toleransı çizim birimiyle belirlenir. Büyük koordinatlarda ölçü kopyası kendi çizgisinin kopyasını izler.
 - Bir grubun bütün üyeleri birlikte kopyalanınca (KOPYALA, AYNALA, DİZİ, pano) kopyalar adsız bir grup (`*A1`…) olur. Üyelerin bir bölümü kopyalanırsa grup oluşmaz.
 - Elips ve spline eğrilik yarıçapından fazla ötelenince geri dönen ilmekler atılır; kalan parça yoksa öteleme yapılmaz (`src/offsetcurve.js`).
 

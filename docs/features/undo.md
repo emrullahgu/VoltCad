@@ -14,8 +14,10 @@
 | `U`, **Ctrl+Z** | Son işlemi geri alır |
 | `REDO`, **Ctrl+Y**, Ctrl+Shift+Z | Son geri alınanı yineler |
 | `UNDO`, `GERIAL` | Seçenekli geri alma (aşağıda) |
-| `OOPS`, `SILINENIGETIR` | Son SİL'in (ya da BLOCK / WBLOCK'un) sildiği nesneleri geri getirir; aradaki işlemler kalır. Tek geri alma adımıdır. Geometrik kısıtları geri getirmez (`src/oops.js`) |
+| `OOPS`, `SILINENIGETIR` | Son SİL'in (ya da BLOCK / WBLOCK'un) sildiği nesneleri geri getirir. Aradaki işlemler kalır. Geometrik kısıtları geri getirmez (`src/oops.js`) |
 | `UNDOMEM`, `GERIALBELLEK` | Geri alma bellek bütçesini gösterir / ayarlar (Araçlar menüsünde de var) |
+
+OOPS, UNDO kapalıyken de çalışır. Yeni çizim yüklenince son silme kaydı temizlenir. Sınırı sonradan silinen tarama biçimini korur ve ilişkisiz döner. UNDO açıkken OOPS tek adımdır. SİL işlemini U ile geri almak geometrik kısıtları da özgün sıralarıyla geri getirir.
 
 ### UNDO seçenekleri
 İstem: `UNDO — Geri alınacak işlem sayısı veya [Otomatik(A)/Denetim(C)/Başla(BE)/Bitir(E)/İşaret(M)/Geri(B)] <1>:` — istemin sonunda adım sayısı, kestirilen bellek / bütçe ve (varsa) açık grup gösterilir.

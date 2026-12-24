@@ -286,7 +286,10 @@ function endDrag(ed) {
 }
 /** Bırakma eylemleri (sol düğme ve sağ tık menüsü) */
 export function dropAt(ed, ids, from, to, how) {
-  ids = ids.filter((id) => ed.doc.items.has(id));
+  ids = ids.filter((id) => {
+    const it = ed.doc.items.get(id);
+    return it && ed.doc.isVisible(it) && (how !== 'move' || !ed.doc.isLocked(it));
+  });
   if (!ids.length) return;
   const m = translate(to[0] - from[0], to[1] - from[1]);
   if (how === 'move') { ed.doc.transformIds(t('Sürükleyerek taşı'), ids, m); ed.app.message(tn('{n} nesne taşındı', ids.length)); }

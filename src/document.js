@@ -12,6 +12,7 @@ import { robustExtents, removeFromOrder, placeInserted } from './perf.js';
 import { ensureUid, stampChanges, ensureDocUids } from './uid.js';
 import { migrateVcad, VCAD_VERSION } from './vcad-migrate.js';
 import { keepReplaced, copyGroups } from './replaced.js';
+import { clearErased } from './oops.js';
 import { trimUndo } from './undomem.js';
 import { freshIdentity, ensureUniqueHandles } from './dxfident.js';
 import { takePrebuilt, takePrebuiltExtents, releasePrebuilt } from './perfworker.js'; // d2/perfworker
@@ -111,6 +112,7 @@ export class CadDocument {
   }
 
   load(db, name) {
+    clearErased(this);
     this.name = name;
     this.layers.clear(); this.blocks.clear(); this.items.clear(); this.order = [];
     this.tessUsed = 0; this.truncated.clear();
@@ -207,6 +209,7 @@ export class CadDocument {
 
   /** VoltCAD yerel proje biçiminden yükle (.vcad) */
   loadNative(o, name) {
+    clearErased(this);
     o = migrateVcad(o); // v1 → v2 …: kalıcı UID'ler (vcad-migrate.js)
     this.uid = o.uid;
     this.name = name;
@@ -348,9 +351,11 @@ export class CadDocument {
       if (removed.size) {
         const gone = this.constraints.filter((c) => removed.has(c.a.id) || removed.has(c.b?.id) || removed.has(c.m?.id));
         if (gone.length) {
-          this.constraints = this.constraints.filter((c) => !gone.includes(c));
+          const original = this.constraints;
+          const deleted = new Set(gone);
+          this.constraints = original.filter((c) => !deleted.has(c));
           const prev = hooks; // ...prev: journal / bytes gibi üst veriler sarmalayıcıda korunur (İşlem günlüğü)
-          hooks = { ...prev, undo: () => { prev?.undo?.(); this.constraints.push(...gone); }, redo: () => { this.constraints = this.constraints.filter((c) => !gone.includes(c)); prev?.redo?.(); } };
+          hooks = { ...prev, undo: () => { this.constraints = original.slice(); prev?.undo?.(); }, redo: () => { this.constraints = this.constraints.filter((c) => !deleted.has(c)); prev?.redo?.(); } };
         }
       }
       const extra = this.solveConstraints(new Set(changes.filter((c) => c.after != null).map((c) => c.id)));
@@ -362,12 +367,14 @@ export class CadDocument {
     for (const c of changes) { // kopya kaynağı (dxfident freshIdentity → _srcUid) yalnız bu commit içindir
       if (c?.after && '_srcUid' in c.after) { delete c.after._srcUid; const it = this.items.get(c.id); if (it?.e) delete it.e._srcUid; }
     }
-    this.undoStack.push({ label, changes, hooks });
+    const op = { label, changes, hooks };
+    this.undoStack.push(op);
     trimUndo(this); // adım sınırı yok: bellek bütçesi (UNDOMEM) aşılınca en eski adımlar atılır (undomem.js)
     this.redoStack = [];
     this.dirty = true;
-    if (EXT.commitHooks?.length) notifyCommit(this, 'commit', this.undoStack.findLast((o) => o.changes === changes) || { label, changes, hooks }); // işlem günlüğü / API onChange (ext-api.js)
+    if (EXT.commitHooks?.length) notifyCommit(this, 'commit', op); // işlem günlüğü / API onChange (ext-api.js)
     this.emit('change');
+    return op;
   }
 
   /** Uzak (başka eşten gelen) değişiklik: yalnız uygula, bildir, çiz (bkz. commit opts.remote) */
@@ -470,7 +477,7 @@ export class CadDocument {
   }
 
   deleteIds(label, ids) {
-    this.commit(label, ids.filter((id) => this.items.has(id)).map((id) => ({ id, before: clone(this.items.get(id).e), after: null })));
+    return this.commit(label, ids.filter((id) => this.items.has(id)).map((id) => ({ id, before: clone(this.items.get(id).e), after: null })));
   }
 
   modifyIds(label, ids, fn) {

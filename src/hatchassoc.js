@@ -17,6 +17,8 @@ import { interiorPoint, ringArea } from './hatchpat.js';
 import { pickRegion } from './gaptol.js';
 import { newUid, validUid } from './uid.js';
 import { t } from './i18n.js';
+import { assocUids, dropAssoc } from './hatchrefs.js';
+export { assocUids, dropAssoc };
 
 const clone = (o) => (o == null ? o : structuredClone(o));
 const TAU = Math.PI * 2;
@@ -316,17 +318,6 @@ export function regenHatch(doc, it, ctx = {}) {
   if (JSON.stringify(after.boundaryPaths) === JSON.stringify(e.boundaryPaths) && JSON.stringify(after._hassoc) === JSON.stringify(e._hassoc)) return null;
   return { after };
 }
-
-/** İlişkiyi kaldırılmış kopya (tarama yerinde kalır) */
-export function dropAssoc(e) {
-  const x = clone(e);
-  delete x._hassoc;
-  x.associativity = 0;
-  return x;
-}
-
-/** Taramanın başvurduğu tüm UID'ler */
-export const assocUids = (a) => (a ? (a.p ? [a.p] : [...(a.o || []), ...(a.b || [])]) : []);
 
 /**
  * commit() başında (UID damgasından önce): kopyalanan ilişkili taramalar.

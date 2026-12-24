@@ -42,9 +42,15 @@ export function keepReplaced(doc, changes, hooks) {
   }
   // grup üyeliği
   const swaps = [];
-  if (doc.groups?.size) for (const g of doc.groups.values()) {
-    const add = pairs.filter((p) => g.ids.includes(p.del.id) && !g.ids.includes(p.add.id)).map((p) => p.add.id);
-    if (add.length) swaps.push({ g, from: g.ids, to: [...g.ids, ...add] });
+  if (doc.groups?.size) {
+    // KIRP / KOPAR / ayrı taramalar: yalnız ilk parça UID'yi devralır, bütün parçalar aynı gruplara girer.
+    const sources = new Map(pairs.map(({ del, add }) => [add.id, del.id]));
+    for (const c of changes) if (c?.after && c.splitFrom != null) sources.set(c.id, c.splitFrom);
+    for (const g of doc.groups.values()) {
+      const members = new Set(g.ids), add = [];
+      for (const [id, source] of sources) if (members.has(source) && !members.has(id)) add.push(id);
+      if (add.length) swaps.push({ g, from: g.ids, to: [...g.ids, ...add] });
+    }
   }
   if (!swaps.length) return hooks;
   for (const s of swaps) s.g.ids = s.to;

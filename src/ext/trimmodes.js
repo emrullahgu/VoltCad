@@ -268,7 +268,7 @@ export function trimExtendTool(ed, kind) {
     const res = trimAt(it.e, p[0], p[1], edges, { deleteIsolated: !tt.edges });
     if (!res) { msg(tt.edges ? t('Nesne seçili kesici kenarlarla kesişmiyor') : t('Kırpma için yeterli kesişim yok')); return; }
     const add = res.add.map((e) => ({ id: newId(), e }));
-    commit(t('Kırp'), [{ id, before: clone(it.e), after: null }, ...add.map((a) => ({ id: a.id, before: null, after: a.e }))], [[id, add.map((a) => a.id)]]);
+    commit(t('Kırp'), [{ id, before: clone(it.e), after: null }, ...add.map((a) => ({ id: a.id, before: null, after: a.e, splitFrom: id }))], [[id, add.map((a) => a.id)]]);
   }
 
   function extendPick(p) {
@@ -292,7 +292,7 @@ export function trimExtendTool(ed, kind) {
       const changes = [], replaced = [];
       for (const r of res) {
         const add = r.add.map((e) => ({ id: newId(), e }));
-        changes.push({ id: r.id, before: clone(doc.items.get(r.id).e), after: null }, ...add.map((a) => ({ id: a.id, before: null, after: a.e })));
+        changes.push({ id: r.id, before: clone(doc.items.get(r.id).e), after: null }, ...add.map((a) => ({ id: a.id, before: null, after: a.e, splitFrom: r.id })));
         replaced.push([r.id, add.map((a) => a.id)]);
       }
       commit(t('Çit ile kırp'), changes, replaced);
