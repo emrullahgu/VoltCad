@@ -5,6 +5,7 @@
 //   verilen reaktif güç Q = Qr·(Un/Ur)² / (1−p)   (Qr: kondansatörün Ur anma gerilimindeki gücü)
 
 import { t } from './i18n.js';
+import { given } from './verdict.js';
 
 /**
  * Hesap penceresi girdi denetimi: P > 0, 0 < cosφ ≤ 1, reaktör oranı 0 ≤ p < %100, gerilimler > 0. Sorun yoksa null, varsa gerekçe.
@@ -69,10 +70,12 @@ export function cosForRatio(ratioPct) { return Math.cos(Math.atan(ratioPct / 100
 
 /**
  * Ölçülen (veya hedef) enerjilerle oran kontrolü.
+ * Girilmemiş (ya da eksi) okuma 0 sayılmaz: ilgili oran ve yargı null döner ("okuma girilmedi").
  * @param {object} o {Wa: aktif kWh, Wri: endüktif kVArh, Wrc: kapasitif kVArh, ind, cap: sınırlar %}
  */
-export function reactiveCheck({ Wa, Wri = 0, Wrc = 0, ind = REACTIVE_LIMITS.ind, cap = REACTIVE_LIMITS.cap }) {
+export function reactiveCheck({ Wa, Wri, Wrc, ind = REACTIVE_LIMITS.ind, cap = REACTIVE_LIMITS.cap }) {
   if (!(+Wa > 0)) return null;
-  const ri = (100 * (+Wri || 0)) / +Wa, rc = (100 * (+Wrc || 0)) / +Wa;
-  return { ri, rc, okInd: ri <= ind + 1e-9, okCap: rc <= cap + 1e-9, ind, cap, cosMinInd: cosForRatio(ind) };
+  const ratio = (v) => (given(v) && +v >= 0 ? (100 * +v) / +Wa : null);
+  const ri = ratio(Wri), rc = ratio(Wrc);
+  return { ri, rc, okInd: ri == null ? null : ri <= ind + 1e-9, okCap: rc == null ? null : rc <= cap + 1e-9, ind, cap, cosMinInd: cosForRatio(ind) };
 }
