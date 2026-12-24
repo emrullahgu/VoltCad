@@ -61,9 +61,12 @@ class Bsp {
     while (st.length) {
       const [node, ps] = st.pop();
       if (!ps.length) continue;
-      if (!node.n) { node.n = ps[0].n.slice(); node.w = ps[0].w; }
+      // düzlemi veren çokgen doğrudan düğüme konur: art arda işlemlerde köşesi kendi düzleminden eps'ten çok sapan şerit, bölünerek
+      // alt düğüme geçer ve ağaç bellek bitene kadar büyürdü
+      let i0 = 0;
+      if (!node.n) { node.n = ps[0].n.slice(); node.w = ps[0].w; node.polys.push(ps[0]); i0 = 1; }
       const f = [], b = [];
-      for (const p of ps) split(node.n, node.w, eps, p, node.polys, node.polys, f, b);
+      for (let i = i0; i < ps.length; i++) split(node.n, node.w, eps, ps[i], node.polys, node.polys, f, b);
       if (f.length) st.push([node.front ||= new Node(), f]);
       if (b.length) st.push([node.back ||= new Node(), b]);
     }

@@ -5,7 +5,7 @@ import { linePath } from '../editor.js';
 import { prompt, promptTool } from '../prompt.js';
 import { distOpts, msg, pickType } from '../commands/util.js';
 import { currentElevation } from './model3d.js';
-import { pathOfEntity } from '../model3d.js';
+import { pathOfEntity, getElevation } from '../model3d.js';
 import { makeSolidEntity, solidWorldMesh, styleProps, isSolid } from '../kernel3d/api.js';
 import { checkClosed, meshBBox, meshVolume } from '../kernel3d/mesh.js';
 import { translate3, rotate3, sub3 } from '../kernel3d/solids.js';
@@ -101,12 +101,19 @@ export function arrayPolar3(n, fill, p, d, { rotate = true, mid = [0, 0, 0] } = 
   for (let i = 1; i < n; i++) { const R = rotate3(p, d, i * step); M.push(rotate ? R : translate3(...sub3([0, 4, 8].map((k) => R[k] * mid[0] + R[k + 1] * mid[1] + R[k + 2] * mid[2] + R[k + 3]), mid))); }
   return M;
 }
+/** Nesnenin en alt / en üst Z'si (kalınlık hariç) */
+function zSpan(e) {
+  const P = [e.startPoint, e.endPoint, e.position, e.corner1, e.corner2, e.corner3, e.corner4, ...(e.type === 'POLYLINE3D' ? e.vertices || [] : []), ...(e.type === 'SPLINE' ? [...(e.controlPoints || []), ...(e.fitPoints || [])] : [])];
+  const z = ['LINE', 'POINT', '3DFACE', 'POLYLINE3D', 'SPLINE'].includes(e.type) ? P.filter(Boolean).map((p) => +(p.vertex || p).z || 0) : [getElevation(e) || 0];
+  return z.length ? [z.reduce((a, b) => Math.min(a, b)), z.reduce((a, b) => Math.max(a, b))] : [0, 0];
+}
 /** Seçimin 3B kutu ortası */
-function middle(doc, ids) {
+export function middle(doc, ids) {
+  const boxOf = (it) => { if (!it.bbox) return null; const z = zSpan(it.e); return [it.bbox[0], it.bbox[1], z[0], it.bbox[2], it.bbox[3], z[1]]; };
   const b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
   for (const id of ids) {
     const it = doc.items.get(id); if (!it) continue;
-    const q = isSolid(it.e) ? meshBBox(solidWorldMesh(it.e)) : it.bbox && [it.bbox[0], it.bbox[1], 0, it.bbox[2], it.bbox[3], 0];
+    const q = isSolid(it.e) ? meshBBox(solidWorldMesh(it.e)) : boxOf(it);
     if (q) for (let k = 0; k < 3; k++) { b[k] = Math.min(b[k], q[k]); b[k + 3] = Math.max(b[k + 3], q[k + 3]); }
   }
   return b[0] <= b[3] ? [0, 1, 2].map((k) => (b[k] + b[k + 3]) / 2) : [0, 0, 0];
