@@ -2,9 +2,10 @@
 //
 // DGUV-I 203-077 (09/2020) yöntemi (yeniden yazım; DGUV Excel aracı kopyalanmaz):
 //   Beklenen ark enerjisi          W_LB  = kP · S"k · tk,     S"k = √3 · Un · I"k3   (kP: normalleştirilmiş ark gücü)
-//   Sınıfın eşdeğer dayanımı       W_LBäq = W_LP · (a / a_test)^k / kT
+//   Sınıfın eşdeğer dayanımı       W_LBäq = W_LP · (a / a_test)^k · kT      (a ≥ a_test için)
 //      W_LP  : kutu testi sınıfının (APC 1 / APC 2, IEC 61482-1-2) test ark enerjisi
-//      a     : çalışma mesafesi, a_test: test mesafesi, k: mesafe (iletim) üssü, kT: cihaz geometrisi katsayısı
+//      a     : çalışma mesafesi, a_test: test mesafesi, k = 2, kT: iletim katsayısı
+//      kT = 1,0 küçük kapalı hacim (en olumsuz, varsayılan); 1,5–1,9 daha büyük hacim / yalnız arka duvar; 2,4 açık ark
 //   Değerlendirme: W_LB ≤ W_LBäq → o sınıf yeterli. Hiçbir sınıf yetmiyorsa teknik / örgütsel önlem gerekir.
 //   Tüm sayısal varsayılanlar data/arcflash/dguv-203-077.json içindedir ve "DOĞRULANACAK VARSAYILAN" olarak işaretlidir.
 //   Bu yöntem IEEE 1584 ile KARIŞTIRILMAZ: sonuç ayrı tabloda, ayrı etiket alanı olmadan raporlanır.
@@ -22,8 +23,10 @@ export const DGUV = G;
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 
 /** DGUV ayarlarının varsayılanı (proje verisinde saklanır, kullanıcı değiştirebilir) */
+export const DGUV_REV = 2;
 export function defaultDguvSettings() {
   return {
+    rev: DGUV_REV,
     classes: G.classes.map((c) => ({ ...c })),
     a_test_mm: G.a_test_mm,
     kOpen: G.transmissionExponent.open, kBox: G.transmissionExponent.box,
@@ -31,6 +34,15 @@ export function defaultDguvSettings() {
     kPa: G.kP.a, kPb: G.kP.b,
     verified: false,
   };
+}
+
+/** Eski (kT'ye bölen) ayarları günceller: üs, kT ve eski sınıf enerjileri yeni varsayılana döner; kullanıcının kendi sınıfları ve kP katsayıları korunur */
+export function upgradeDguvSettings(raw) {
+  const d = defaultDguvSettings();
+  if (!raw || typeof raw !== 'object') return d;
+  const OLD = { APC1: 158, APC2: 318 };
+  const classes = Array.isArray(raw.classes) && raw.classes.length ? raw.classes.map((c) => (OLD[c?.key] === +c?.W_LP_kJ ? { ...c, W_LP_kJ: d.classes.find((x) => x.key === c.key)?.W_LP_kJ ?? c.W_LP_kJ } : { ...c })) : d.classes;
+  return { ...raw, classes, rev: DGUV_REV, kOpen: d.kOpen, kBox: d.kBox, kT: d.kT };
 }
 
 /** kP üst sınır yaklaşımı a/(R/X)^b; R/X geçersizse null */
@@ -61,9 +73,10 @@ export function dguvAssess(p) {
   const k = p.box === false ? s.kOpen : s.kBox;
   const kT = fin(p.kT) && p.kT > 0 ? +p.kT : s.kT;
   const classes = s.classes.map((c) => {
-    const W = (c.W_LP_kJ * (a / s.a_test_mm) ** k) / kT;
+    const W = (c.W_LP_kJ * (a / s.a_test_mm) ** k) * kT;
     return { key: c.key, label: c.label, W_LP_kJ: c.W_LP_kJ, W_LBaeq_kJ: W, pass: W_LB <= W };
   });
+  if (a < s.a_test_mm - 1e-9) warnings.push(t('a = {a} mm < {a_test} mm: bağıntı yalnız a ≥ {a_test} mm için verilmiştir', { a, a_test: s.a_test_mm }));
   const pick = classes.find((c) => c.pass)?.key ?? null;
   if (!pick) warnings.push(t('Hiçbir kutu testi sınıfı beklenen ark enerjisini karşılamıyor — teknik / örgütsel önlem gerekir'));
   const unverified = !s.verified || s.classes.some((c) => c.verified === false);

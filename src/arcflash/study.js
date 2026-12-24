@@ -9,7 +9,7 @@
 //   lookup katalog kimliği → kayıt (IEC TR 61641 internalArc beyanı için)
 // Sonuç: satırlar, bara başına zarf (en büyük olay enerjisi, belirleyici mod/durum), DGUV ve DC sonuçları, bulgular.
 import { arcFlash, suggestTypical, typicalFor, OPEN_AIR, calToJ, levelOf, boundaryForThreshold } from './ieee1584.js';
-import { dguvAssess, dcDoan, defaultDguvSettings } from './dguv.js';
+import { dguvAssess, dcDoan, defaultDguvSettings, upgradeDguvSettings, DGUV_REV } from './dguv.js';
 import { tripModel } from '../tcc/devices.js';
 import { deviceTime } from '../mvprot.js';
 import { decimalSep, getOutLang, t, tOut } from '../i18n.js';
@@ -47,6 +47,11 @@ export function normalizeState(st) {
   st.settings = { ...DEFAULT_SETTINGS(), ...(st.settings && typeof st.settings === 'object' ? st.settings : {}) };
   if (!st.buses || typeof st.buses !== 'object' || Array.isArray(st.buses)) st.buses = {};
   for (const [k, b] of Object.entries(st.buses)) st.buses[k] = normalizeBusCfg(b);
+  // Eski DGUV ayarı: kT bölen olarak yorumlanıyordu (anlamı tersti). Eski kT değerleri kullanılmaz, yeniden girilmesi istenir.
+  if (st.settings.dguvSettings && st.settings.dguvSettings.rev !== DGUV_REV) {
+    st.settings.dguvSettings = upgradeDguvSettings(st.settings.dguvSettings);
+    for (const b of Object.values(st.buses)) if (num(b.dguv?.kT) > 0) { b.dguv.kTold = num(b.dguv.kT); b.dguv.kT = ''; }
+  }
   return st;
 }
 export function normalizeBusCfg(b, Un_V = 400) {
@@ -96,8 +101,10 @@ export function protectionTime(cfg, I_A, { tcc = [], mv = [], Un_V = null } = {}
     const r = deviceTime(d, I_A * ratio, 0, 'down');
     if (!fin(r?.t)) return { t_s: null, source: `OG: ${d.name}`, note: r?.reason || t('açma yok'), noTrip: true };
     const tOpen = num(p.tOpen_s, 0);
-    const note = `${r.stage || ''} t(${Math.round(I_A * ratio)} A) = ${r.t.toFixed(3)} s${d.kind === 'relay' ? (tOpen ? t(' + kesici {tOpen} s', { tOpen }) : t(' (kesici açma süresi girilmedi!)')) : ''}`;
-    return { t_s: r.t + (d.kind === 'relay' ? tOpen : 0), source: `OG: ${d.name}`, note, noBreaker: d.kind === 'relay' && !tOpen };
+    // röle süresi tek başına toplam açma süresi değildir (IEEE 1584 6.9): kesici süresi yoksa süre belirsiz → hesap ve etiket yok
+    if (d.kind === 'relay' && !(tOpen > 0)) return { t_s: null, source: `OG: ${d.name}`, note: t('kesici açma süresi girilmedi (yalnız röle süresi: {t_s} s)', { t_s: r.t.toFixed(3) }), noBreaker: true };
+    const note = `${r.stage || ''} t(${Math.round(I_A * ratio)} A) = ${r.t.toFixed(3)} s${d.kind === 'relay' ? t(' + kesici {tOpen} s', { tOpen }) : ''}`;
+    return { t_s: r.t + (d.kind === 'relay' ? tOpen : 0), source: `OG: ${d.name}`, note };
   }
   return null;
 }
@@ -211,6 +218,7 @@ export function runArcStudy({ sc = null, state, tcc = [], mv = [], lookup = () =
         const maxRow = ent.rows.filter((r) => r.res.ok && r.kase !== 'min').reduce((a, b) => (!a || b.Ibf_kA > a.Ibf_kA ? b : a), null) || wr;
         const tk = num(cfg.dguv?.tk_s) ?? (maxRow.res.full?.T_ms ?? maxRow.T_ms) / 1000;
         ent.dguv = dguvAssess({ Un_V: maxRow.Un_V, Ik3_kA: maxRow.Ibf_kA, tk_s: tk, a_mm: num(cfg.D), RX: maxRow.RX, kP: num(cfg.dguv?.kP), kT: num(cfg.dguv?.kT), box: !OPEN_AIR.has(cfg.config), settings: S.dguvSettings || defaultDguvSettings() });
+        if (num(cfg.dguv?.kTold) > 0 && !(num(cfg.dguv?.kT) > 0)) issue('ARC.DGUV', 'warning', (T) => T('{name}: DGUV-I 203-077 — önceki kT = {kTold} değeri ters anlamda kullanılmıştı; kT = 1,0 (en olumsuz) alındı, kT değerini yeniden girin', { name: bus.name, kTold: cfg.dguv.kTold }), bus);
         if (ent.dguv.ok && !ent.dguv.pick) issue('ARC.DGUV', 'warning', (T) => T('{name}: DGUV-I 203-077 — beklenen ark enerjisi {W_LB_kJ} kJ, hiçbir kutu testi sınıfı (APC) yeterli değil', { name: bus.name, W_LB_kJ: ent.dguv.W_LB_kJ.toFixed(0) }), bus, { W_LB_kJ: ent.dguv.W_LB_kJ });
       }
     }
