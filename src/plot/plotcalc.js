@@ -123,8 +123,9 @@ export function pdfOptions(doc, setup, ctx = {}) {
     scaleN: setup.scale === 'fit' ? null : setup.scale, fitPad: isLay ? 0 : setup.fitPad,
     margins: plotMargins(setup), noFrame: !setup.frame || isLay, center: placed ? false : setup.center, offset: placed ? [lay.rect[0] - lay.area[0], lay.rect[1] - lay.area[1]] : setup.offset,
     mono: st.colorMode === 'mono', colorMode: st.colorMode, plotStyle: st.plotStyle, lineMm: setup.lineMm, useLw: setup.plotLw,
-    lwScale: lay.lwFactor,
+    lwScale: lay.lwFactor, transparency: setup.transparency,
     layout: inLay ? { viewports: ctx.layout.viewports, modelDoc: ctx.modelDoc || doc } : null, paperLast: inLay && setup.paperspaceLast,
+    clipWindow: area === 'window' || area === 'display' || area === 'limits' || area === 'view',
     title: showTitle ? { project: setup.title.project, drawing: setup.title.drawing, author: setup.title.author, date: ctx.title?.date || '' } : null,
   };
   if (isLay && !opts.margins.some((v) => v > 0)) opts.margin = 0;
@@ -142,6 +143,7 @@ export function outputName(base, setup, ext = 'pdf') {
 export function layoutExtents(pd, viewports, onlyVisible = true) {
   let b = pd?.extents ? pd.extents(onlyVisible) : null;
   for (const vp of viewports || []) {
+    if (!vp.viewportCenter) continue;
     const { x, y } = vp.viewportCenter, w = vp.width / 2, h = vp.height / 2;
     if (![x, y, w, h].every(Number.isFinite)) continue;
     b = b ? [Math.min(b[0], x - w), Math.min(b[1], y - h), Math.max(b[2], x + w), Math.max(b[3], y + h)] : [x - w, y - h, x + w, y + h];

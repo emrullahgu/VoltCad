@@ -53,7 +53,7 @@ export function normalizePageSetup(s) {
     scale, lwScale: !!o.lwScale, center: o.center !== false, offset: off,
     styleTable: str(o.styleTable ?? '', 255), plotStyles: o.plotStyles !== false, plotLw: o.plotLw !== false,
     lineMm: Math.max(0.01, Math.min(5, num(o.lineMm, 0.18))),
-    paperspaceLast: !!o.paperspaceLast, hidePaperspace: !!o.hidePaperspace,
+    transparency: !!o.transparency, pdfLayers: o.pdfLayers !== false, paperspaceLast: !!o.paperspaceLast, hidePaperspace: !!o.hidePaperspace,
     shade: pick(o.shade, SHADE, 'asDisplayed'), quality: pick(o.quality, QUALITY, 'normal'), dpi: Math.max(50, Math.min(2400, Math.round(num(o.dpi, 300)))),
     frame: o.frame !== false, titleBlock: o.titleBlock !== false, fitPad: Math.max(0, Math.min(0.25, num(o.fitPad, 0.04))), margins,
     title: { project: str(t.project, 120), drawing: str(t.drawing, 120), author: str(t.author, 120) },
@@ -79,9 +79,12 @@ export function layoutUnitsOf(doc, layoutName) {
   return m > 0 && m <= 70 ? 'in' : 'mm';
 }
 
+/** Paftada 1 kâğıt biriminin mm karşılığı (sayfa ayarı; yoksa tahmin): pencere ölçeği = viewHeight · model mm / (height · bu) */
+export const layoutUnitMm = (doc, layoutName) => paperUnitMm({ units: docPageSetups(doc).current[layoutName]?.units || layoutUnitsOf(doc, layoutName) });
+
 /** Pafta (layout) için varsayılan: 1:1, alan = pafta, çerçeve/antet yok, pay yok */
 export function layoutDefault(over = {}) {
-  return defaultPageSetup({ area: 'layout', scale: 1, frame: false, titleBlock: false, fitPad: 0, ...over });
+  return defaultPageSetup({ area: 'layout', scale: 1, frame: false, titleBlock: false, fitPad: 0, paperspaceLast: true, ...over }); // AutoCAD: yeni paftada pencereler önce, kâğıt alanı en son (bayrak 512; ekrandaki sıra)
 }
 
 // ---------------------------------------------------------------- belge kapsamı

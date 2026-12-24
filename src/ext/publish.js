@@ -8,23 +8,23 @@
 import { registerCommand, registerAction, registerExportItem, getHost, extData, registry as EXT } from '../ext-api.js';
 import { t } from '../i18n.js';
 import { plotPdfMulti } from '../pdf.js';
-import { parseTTF, EmbeddedFont } from '../ttf.js';
+import { systemFonts, readSystemFont, fontFromBytes, autoFonts, embedAll, resolveImage, resetAutoFont, FONT_PREF } from './plotfont.js'; // r5-plot: yazı tipi seçimi PLOT ile ortak
+import { docPageSetups, isModelSetup } from '../plot/pagesetup.js';
 import { CadDocument } from '../document.js';
 import { contentLoadSteps, loadQuiet } from '../quietload.js';
 import { fnv1a, xrefBlocks } from '../xref.js';
 import {
   sheetsForDoc, moveSheet, publishJob, toDsd, parseDsd, parseDsdOptions, normalizeSetup, normalizeOptions, serializeList,
-  docIdentity, restoreForDoc, webFileKey, fileOfKey, uniqueGroups, jobChars, missingChars, pickFont, imageFromDataUrl, PAPER_KEYS, DEFAULT_SETUP,
+  docIdentity, restoreForDoc, webFileKey, fileOfKey, uniqueGroups, jobChars, missingOf, PAPER_KEYS, DEFAULT_SETUP,
 } from '../plot/publish.js';
 import { zipSync } from 'three/examples/jsm/libs/fflate.module.js';
 
 const H = () => getHost();
 const desk = () => (typeof window !== 'undefined' && window.desktop ? window.desktop : null);
-const FONT_PREF = 'vc.publish.font';
 
 // oturum durumu: eklenen çizimler (anahtar → {doc, hash?, path?, xrefs?: bulunamayan dış referanslar}; path'i olan her yayında
-// diskten yeniden okunur) ve yazı tipi (font: kullanıcının bu oturumda seçtiği; auto: otomatik seçilen)
-const S = { docs: new Map(), font: null /* {font: TrueTypeFont, label} */, fontKey: null, auto: null };
+// diskten yeniden okunur) ve yazı tipi (font: kullanıcının bu oturumda seçtiği)
+const S = { docs: new Map(), font: null /* {font: TrueTypeFont, label} */, fontKey: null };
 
 registerCommand(['PUBLISH', 'YAYINLA'], 'publish');
 registerAction('publish', () => { openPublish(); });
@@ -107,58 +107,6 @@ async function docForFile(file, { fresh = false } = {}) {
   return had;
 }
 
-// ---------------------------------------------------------------- yazı tipi (Unicode gömme)
-
-/** Masaüstü: sistem yazı tipleri listesi (öncelikli önde) */
-async function systemFonts() {
-  const dk = desk();
-  if (!dk?.call) return [];
-  try { return (await dk.call('fonts', 'list', null)) || []; } catch { return []; }
-}
-function fontFromBytes(bytes, label) {
-  const f = parseTTF(bytes);
-  if (!f.embeddable) throw new Error(t('{name} yazı tipinin lisansı PDF\'e gömmeye izin vermiyor', { name: f.family || label }));
-  return { font: f, label: `${f.family || label}` };
-}
-async function readSystemFont(entry) {
-  const r = await desk().call('fonts', 'read', { id: entry.id });
-  if (!r?.bytes) throw new Error(t('Yazı tipi okunamadı: {name}', { name: entry.name }));
-  return fontFromBytes(r.bytes, entry.name);
-}
-/**
- * Otomatik seçim: çizimdeki Latin dışı karakterleri (needed) kapsayan ilk yazı tipi, yoksa en çoğunu kapsayan. Sıra: önceki
- * kullanıcı tercihi, geniş kapsamlı bilinen dosyalar, diğerleri (en çok EXTRA_FONTS). needed boşsa ilk gömülebilir öncelikli.
- */
-const EXTRA_FONTS = 60;
-async function autoFont(needed) {
-  if (S.auto && !missingChars(S.auto.font, needed).length) return S.auto;
-  const list = await systemFonts();
-  let pref = null;
-  try { pref = localStorage.getItem(FONT_PREF); } catch { /* yok */ }
-  const isPref = (x) => `sys:${x.file}` === pref;
-  const rest = list.filter((x) => !isPref(x));
-  const got = await pickFont([...list.filter(isPref), ...rest.filter((x) => x.rank < 100), ...(needed.size ? rest.filter((x) => !(x.rank < 100)).slice(0, EXTRA_FONTS) : [])], needed, readSystemFont);
-  if (got) S.auto = got;
-  return got;
-}
-
-// ---------------------------------------------------------------- görüntü çözümleme (tarayıcı)
-
-async function resolveImage(src) {
-  const direct = imageFromDataUrl(src);
-  if (direct) return direct;
-  if (typeof Image === 'undefined' || typeof document === 'undefined') return null;
-  if (!/^(data:image\/|blob:)/i.test(String(src))) return null; // yalnız yerel kaynak (ağdan görüntü çekilmez)
-  const img = await new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
-  if (!img?.naturalWidth) return null;
-  const k = Math.min(1, 4096 / Math.max(img.naturalWidth, img.naturalHeight));
-  const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const ctx = c.getContext('2d');
-  ctx.drawImage(img, 0, 0, w, h);
-  return { w, h, rgba: new Uint8Array(ctx.getImageData(0, 0, w, h).data.buffer) };
-}
-
 // ---------------------------------------------------------------- yayınlama
 
 /**
@@ -182,14 +130,15 @@ export async function runPublish(list, { options = {}, meta = {}, global = {}, t
   const job = publishJob(entries, { options: opt, resolveImage, meta: { title: title || baseOf(curName), ...meta } });
   if (!job.pages.length) throw new Error(t('Hiçbir sayfa çizdirilemedi (paftalar bulunamadı)'));
   // yazı tipi: sayfalar belli olduktan sonra, gerçekten gereken karakterlere göre seçilir
-  let chosen = null, missing = [];
+  let chosen = [], missing = [];
   if (opt.fontMode !== 'off') {
     const needed = jobChars(job.pages);
-    chosen = S.font;
-    if (!chosen && desk()?.call && (needed.size || opt.fontMode === 'always')) chosen = await autoFont(needed);
-    missing = missingChars(chosen?.font, needed);
+    chosen = S.font ? [S.font] : [];
+    const left = new Set(missingOf(chosen.map((x) => x.font), needed));
+    if (desk()?.call && (left.size || (!S.font && opt.fontMode === 'always'))) chosen = [...chosen, ...await autoFonts(left)]; // seçilen yazı tipinde olmayanlar başkasıyla
+    missing = missingOf(chosen.map((x) => x.font), needed).filter((ch) => !needed.drawn.has(ch));
   }
-  const newFont = () => (chosen ? new EmbeddedFont(chosen.font, 'FU') : null);
+  const newFont = () => (chosen.length ? embedAll(chosen) : null);
   const ef = newFont();
   let embedded = false;
   const docTitle = String(meta.title || title || baseOf(curName));
@@ -198,7 +147,7 @@ export async function runPublish(list, { options = {}, meta = {}, global = {}, t
   if (opt.output === 'single') {
     for (const pg of job.pages) pg.opts.font = ef;
     const bytes = await plotPdfMulti(job.pages, docTitle, { outline: job.outline, meta: pdfMeta });
-    embedded = !!ef?.used.size;
+    embedded = !!ef?.some((f) => f.used.size);
     file = await host.saveBlob(`${baseOf(curName)}_yayin.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
   } else {
     const files = {};
@@ -206,7 +155,7 @@ export async function runPublish(list, { options = {}, meta = {}, global = {}, t
       const pg = job.pages[i];
       const own = newFont(); // her PDF yalnız kendi gliflerini gömer
       files[job.files[i]] = await plotPdfMulti([{ ...pg, opts: { ...pg.opts, font: own } }], job.files[i].replace(/\.pdf$/, ''), { meta: pdfMeta });
-      if (own?.used.size) embedded = true;
+      if (own?.some((f) => f.used.size)) embedded = true;
     }
     const zip = zipSync(files, { level: 0 });
     file = await host.saveBlob(`${baseOf(curName)}_yayin.zip`, new Blob([zip], { type: 'application/zip' }), 'application/zip', [{ name: 'ZIP', extensions: ['zip'] }]);
@@ -216,7 +165,7 @@ export async function runPublish(list, { options = {}, meta = {}, global = {}, t
     if (d?.xrefs?.length) xrefs.push(...d.xrefs.map((n) => `${baseOf(k)}: ${n}`));
     if (d?.stale) stale.push(baseOf(k));
   }
-  return { pages: job.pages.length, skipped: job.skipped, file, font: embedded ? chosen.label : null, missing: missing.join(''), xrefs, stale };
+  return { pages: job.pages.length, skipped: job.skipped, file, font: embedded ? chosen.map((x) => x.label).join(', ') : null, missing: missing.join(''), xrefs, stale, stylesMissing: job.stylesMissing, setupsMissing: job.setupsMissing };
 }
 
 // ---------------------------------------------------------------- diyalog
@@ -247,17 +196,21 @@ async function openPublish() {
     const refreshFont = () => { fontInfo.textContent = S.font ? t('Gömülecek: {name}', { name: S.font.label }) : desk()?.call ? t('Otomatik (sistem yazı tipi)') : t('Yazı tipi seçilmedi — Latin dışı karakterler "?" olur'); };
     const render = () => {
       body.replaceChildren(...list.map((s, i) => {
-        const su = normalizeSetup(s.setup);
+        const su = normalizeSetup(s.setup), set = (p) => { s.setup = normalizeSetup({ ...s.setup, ...p }); }; // önceki seçimler korunur
         const sel = (vals, cur, on) => h('select', { style: 'width:auto', onchange: (e) => on(e.target.value) }, ...vals.map(([v, l]) => h('option', { value: v, selected: String(cur) === String(v) }, l)));
         const scaleSel = sel([['auto', t('Otomatik')], ['fit', t('Sığdır')], ['1', '1:1'], ['2', '1:2'], ['5', '1:5'], ['10', '1:10'], ['20', '1:20'], ['50', '1:50'], ['100', '1:100'], ['200', '1:200'], ['500', '1:500'], ['1000', '1:1000']]
-          .concat(typeof su.scale === 'number' && ![1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].includes(su.scale) ? [[String(su.scale), `1:${su.scale}`]] : []), su.scale, (v) => { s.setup = { ...su, scale: v === 'auto' || v === 'fit' ? v : +v }; });
+          .concat(typeof su.scale === 'number' && ![1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].includes(su.scale) ? [[String(su.scale), `1:${su.scale}`]] : []), su.scale, (v) => { set({ scale: v === 'auto' || v === 'fit' ? v : +v }); });
         const missing = s.src === 'file' && !S.docs.has(s.file);
+        const names = Object.entries(docPageSetups(s.src === 'file' ? S.docs.get(s.file)?.doc : cur).named).filter(([, x]) => isModelSetup(x) === (s.layout == null)).map(([k]) => k);
+        if (su.named && !names.includes(su.named)) names.push(su.named);
+        const setupSel = sel([['', t('<Paftanın ayarı>')], ...names.map((k) => [k, k])], su.named || '', (v) => { set({ named: v }); });
         return h('tr', { style: missing ? 'opacity:.6' : '' },
           h('td', {}, h('input', { type: 'checkbox', checked: !!s.include, title: t('Yayınlanır'), onchange: (e) => { s.include = e.target.checked; } })),
           h('td', {}, h('input', { type: 'text', value: s.label, style: 'width:100%', 'aria-label': t('Sayfa adı'), oninput: (e) => { s.label = e.target.value.slice(0, 200); } })),
           h('td', { title: s.src === 'file' ? fileOfKey(s.file) : curName }, `${s.src === 'file' ? baseOf(s.file) : baseOf(curName)}${missing ? ' ⚠' : ''} · ${s.layout == null ? t('Model') : s.layout}`),
-          h('td', {}, sel(PAPER_KEYS.map((k) => [k, k === 'auto' ? t('Otomatik') : k]), su.paper, (v) => { s.setup = { ...su, paper: v }; })),
-          h('td', {}, sel([['auto', t('Otomatik')], ['landscape', t('Yatay')], ['portrait', t('Dikey')]], su.orient, (v) => { s.setup = { ...su, orient: v }; })),
+          h('td', {}, setupSel),
+          h('td', {}, sel(PAPER_KEYS.map((k) => [k, k === 'auto' ? t('Otomatik') : k]), su.paper, (v) => { set({ paper: v }); })),
+          h('td', {}, sel([['auto', t('Otomatik')], ['landscape', t('Yatay')], ['portrait', t('Dikey')]], su.orient, (v) => { set({ orient: v }); })),
           h('td', {}, scaleSel),
           h('td', { style: 'white-space:nowrap' },
             h('button', { class: 'btn small', type: 'button', title: t('Yukarı taşı'), disabled: i === 0, onclick: () => { list = moveSheet(list, i, -1); render(); } }, '↑'),
@@ -301,7 +254,7 @@ async function openPublish() {
     const gchk = (key, label) => h('label', {}, h('input', { type: 'checkbox', checked: !!global[key], onchange: (e) => { global[key] = e.target.checked; } }), ' ', label);
     const fontSel = h('select', { onchange: async (e) => {
       const v = e.target.value;
-      if (v === '') { S.font = null; S.fontKey = null; S.auto = null; try { localStorage.removeItem(FONT_PREF); } catch { /* yok */ } refreshFont(); return; }
+      if (v === '') { S.font = null; S.fontKey = null; resetAutoFont(); try { localStorage.removeItem(FONT_PREF); } catch { /* yok */ } refreshFont(); return; }
       const ent = sysFonts.find((x) => x.id === v);
       try { S.font = await readSystemFont(ent); S.fontKey = `sys:${ent.file}`; try { localStorage.setItem(FONT_PREF, S.fontKey); } catch { /* yok */ } } catch (err) { host.toast(err.message, true); S.font = null; S.fontKey = null; e.target.value = ''; }
       refreshFont();
@@ -320,7 +273,7 @@ async function openPublish() {
       h('p', { class: 'muted' }, t('Paftaları ve çizimleri tek çok sayfalı PDF ya da ayrı PDF dosyaları olarak yayınlar. Sıra listedeki sıradır.')),
       h('div', { style: 'max-height:42vh;overflow:auto;border:1px solid var(--line, #8884);border-radius:4px' },
         h('table', { style: 'border-collapse:collapse;font-size:12px;width:100%' },
-          h('thead', {}, h('tr', {}, ...['', t('Sayfa adı'), t('Çizim · Pafta'), t('Kâğıt'), t('Yön'), t('Ölçek'), ''].map((x) => h('th', { style: 'text-align:left;padding:2px 4px' }, x)))),
+          h('thead', {}, h('tr', {}, ...['', t('Sayfa adı'), t('Çizim · Pafta'), t('Sayfa ayarı'), t('Kâğıt'), t('Yön'), t('Ölçek'), ''].map((x) => h('th', { style: 'text-align:left;padding:2px 4px' }, x)))),
           body)),
       info,
       h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' },
@@ -350,6 +303,7 @@ async function openPublish() {
           chk('images', t('Görüntüleri çizdir')),
           chk('skipNoPlot', t('Çizdirilmeyen katmanları atla'), t('Çizdirme kapalı katmanlar ve DEFPOINTS basılmaz'))),
         h('div', { class: 'row', style: 'flex-wrap:wrap;gap:10px' },
+          chk('pageSetups', t('Paftanın sayfa ayarını kullan (PAGESETUP)'), t('Açıkken sayfa ayarı kayıtlı paftalarda kâğıt, ölçek, kaydırma, çizim stili tablosu ve çizgi kalınlığı oradan gelir; listede seçilen kâğıt, yön ve ölçek önceliklidir')),
           gchk('mono', t('Siyah-beyaz')), gchk('useLw', t('Çizgi kalınlıklarını kullan')),
           h('label', {}, t('Varsayılan kalınlık (mm)'), ' ', lineMm))),
       h('fieldset', {}, h('legend', {}, t('Yazı tipi (Unicode)')),
@@ -374,6 +328,8 @@ async function openPublish() {
             if (r.skipped.length) host.toast(t('Atlanan sayfalar: {list}', { list: r.skipped.join(', ') }), true);
             if (r.missing) host.toast(t('Yazı tipinde bulunmayan karakterler "?" basıldı: {list}. Bu karakterleri içeren bir yazı tipi seçin.', { list: [...r.missing].slice(0, 20).join(' ') + ([...r.missing].length > 20 ? ' …' : '') }), true);
             if (r.xrefs.length) host.toast(t('Bulunamayan dış referanslar içeriksiz basıldı: {list}', { list: r.xrefs.join(', ') }), true);
+            for (const n of r.stylesMissing) host.toast(t('⚠ "{n}" çizim stili tablosu yüklü değil — renkli yazdırılır.', { n }), true);
+            if (r.setupsMissing.length) host.toast(t('Çizimde bulunmayan sayfa ayarı yerine paftanın kendi ayarı kullanıldı: {list}', { list: r.setupsMissing.join(', ') }), true);
             if (r.stale.length) host.toast(t('Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}', { list: r.stale.join(', ') }), true);
             resolve(r); close();
           } catch (err) { console.error(err); host.toast(t('PUBLISH başarısız: {msg}', { msg: err.message }), true); }

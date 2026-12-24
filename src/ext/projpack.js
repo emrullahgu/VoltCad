@@ -8,8 +8,7 @@ import { buildProjectPackage, PACK_SECTIONS, selectedParts, mergePartPref } from
 import { writeDxf2004 } from '../dxf2004.js';
 import { encodeVcad } from '../vcadfile.js';
 import { plotPdfMulti, plotPdf } from '../pdf.js';
-import { PAPERS } from '../pdf.js';
-import { paperFor, layoutWindow } from '../reports.js';
+import { layoutPage } from '../plot/layoutpage.js';
 import { electricalReport } from '../elreport.js';
 import { projectBoq, boqCsv } from '../boq.js';
 import { costCsv, COST_NOTES } from '../boqcost.js';
@@ -45,16 +44,9 @@ registerPackPart({
   available: (ctx) => (ctx.doc?.items?.size || ctx.doc?.layouts?.length ? true : t('çizim boş')),
   build: async (ctx) => {
     const md = ctx.doc, ls = md.layouts || [];
-    const unitMm = typeof ctx.host?.unitMm === 'function' ? ctx.host.unitMm() : 1;
     let bytes;
     if (ls.length) {
-      const pages = ls.map((L) => {
-        const pd = md.paperDoc(L);
-        const lim = layoutWindow(L, pd);
-        const pf = paperFor(lim[2] - lim[0], lim[3] - lim[1]);
-        const fits = (lim[2] - lim[0]) * unitMm <= PAPERS[pf.paper][0] + 0.5;
-        return { doc: pd, opts: { ...pf, window: lim, scaleN: fits ? 1 : null, margin: 0, noFrame: true, mono: false, lineMm: 0.25, useLw: true, layout: { viewports: L.viewports, modelDoc: md }, title: null } };
-      });
+      const pages = ls.map((L) => layoutPage(md, L));
       bytes = await plotPdfMulti(pages, ctx.meta.project || ctx.base);
     } else {
       const ext = md.extents(false) || [0, 0, 420, 297];

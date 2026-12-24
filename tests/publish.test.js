@@ -367,7 +367,7 @@ test('writeSfnt: tablo dizini sıralı, 4 bayt hizalı, arama alanları', () => 
 
 // ---------------------------------------------------------------- inceleme düzeltmeleri (Ü4.6-fix)
 
-test('sığmayan pafta 1:1 basılmaz: zorlanmış yön ve kâğıttan yüksek sayfa sığdırılır', () => {
+test('sığmayan pafta 1:1 basılmaz: zorlanmış yön; A0\'dan büyük pafta kendi boyutunda', () => {
   const doc = new CadDocument(); doc.name = 'P.dxf';
   doc.layouts = [
     { name: 'DIKEY', tab: 1, min: { x: 0, y: 0 }, max: { x: 297, y: 420 }, entities: [], viewports: [] },
@@ -378,7 +378,8 @@ test('sığmayan pafta 1:1 basılmaz: zorlanmış yön ve kâğıttan yüksek sa
   const f = pageSpec({ ...a, setup: { orient: 'landscape' } }, doc).opts;
   assert.deepEqual([f.paper, f.landscape, f.scaleN], ['A3', true, null]);
   const g = pageSpec(b, doc).opts;
-  assert.deepEqual([g.paper, g.scaleN], ['A0', null]);
+  // A0'dan büyük: küçültülmez, pafta boyutunda sayfa
+  assert.deepEqual([g.paper, g.scaleN], ['CUSTOM', 1]);
 });
 
 test('primAlpha: libredwg DWG biçimi (tür 3 + alfa baytı); eski .vcad\'lerdeki 2 değeri alfa sayılmaz', () => {

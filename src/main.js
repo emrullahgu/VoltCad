@@ -1,4 +1,5 @@
 import { CadDocument, transformEntity } from './document.js';
+import { vpModelCenter, vpDisplayCenter } from './plot/vpview.js'; // r5-plot
 import { Renderer } from './renderer.js';
 import { Editor, fmt, COMMANDS, newId as newEntityId } from './editor.js';
 import { writeDxf } from './dxfwriter.js';
@@ -13,6 +14,8 @@ import { unitToMeter } from './calc.js';
 import { piecesOf } from './modify.js';
 import { lumenCalc, LUX_PRESETS } from './lighting.js';
 import { plotPdf, plotPdfMulti, PAPERS } from './pdf.js';
+import { layoutPage } from './plot/layoutpage.js';
+import { layoutUnitMm } from './plot/pagesetup.js';
 import { projectBoq, boqEntities } from './boq.js';
 import { electricalReport } from './elreport.js';
 import { frameEntities, TB_NAME, scaleText, autoScaleAttrib } from './titleblock.js';
@@ -995,7 +998,7 @@ app.inLayout = false;
 function layoutLimits(L, pd) {
   let b = pd.extents(false);
   const add = (x0, y0, x1, y1) => { b = b ? [Math.min(b[0], x0), Math.min(b[1], y0), Math.max(b[2], x1), Math.max(b[3], y1)] : [x0, y0, x1, y1]; };
-  for (const vp of L.viewports) add(vp.viewportCenter.x - vp.width / 2, vp.viewportCenter.y - vp.height / 2, vp.viewportCenter.x + vp.width / 2, vp.viewportCenter.y + vp.height / 2);
+  for (const vp of L.viewports) if (vp.viewportCenter) add(vp.viewportCenter.x - vp.width / 2, vp.viewportCenter.y - vp.height / 2, vp.viewportCenter.x + vp.width / 2, vp.viewportCenter.y + vp.height / 2);
   if (L.min && L.max && L.max.x > L.min.x && L.max.y > L.min.y) {
     const lim = [L.min.x, L.min.y, L.max.x, L.max.y];
     // sınırlar içeriği kapsıyorsa kâğıt olarak sınırları kullan
@@ -1031,25 +1034,12 @@ function renderLayoutTabs() {
 onDoc((k, info) => { if (k === 'load' && !info?.switch) { const lay = app.inLayout; renderer.layout = null; app.inLayout = false; app.layoutIndex = -1; if (lay) editor.restoreUcs(); renderLayoutTabs(); } });
 
 // ---------- PUBLISH: tüm paftalar tek PDF ----------
-function paperFor(w, h) {
-  const land = w >= h;
-  const [W, H] = land ? [Math.max(w, h), Math.min(w, h)] : [Math.min(w, h), Math.max(w, h)];
-  for (const k of ['A4', 'A3', 'A2', 'A1', 'A0']) { const [a, b] = PAPERS[k]; if (a >= Math.max(W, H) - 0.5 && b >= Math.min(W, H) - 0.5) return { paper: k, landscape: land }; }
-  return { paper: 'A0', landscape: land };
-}
 async function publishLayouts() {
   const ls = doc.layouts || [];
   if (!ls.length) { toast(t('Çizimde pafta (layout) yok — model için Ctrl+P kullanın'), true); return; }
   busy(true, t('{length} pafta PDF\'e aktarılıyor…', { length: ls.length }));
   try {
-    const pages = ls.map((L) => {
-      const pd = doc.paperDoc(L);
-      const lim = layoutLimits(L, pd);
-      const pf = paperFor(lim[2] - lim[0], lim[3] - lim[1]);
-      const unitMm = unitToMeter(doc.units) * 1000;
-      const fits = (lim[2] - lim[0]) * unitMm <= PAPERS[pf.paper][0] + 0.5;
-      return { doc: pd, opts: { ...pf, window: lim, scaleN: fits ? 1 : null, margin: 0, noFrame: true, mono: plotState.mono, lineMm: plotState.lineMm, useLw: plotState.useLw, layout: { viewports: L.viewports, modelDoc: doc }, title: null } };
-    });
+    const pages = ls.map((L) => layoutPage(doc, L, { base: { mono: plotState.mono, lineMm: plotState.lineMm, useLw: plotState.useLw } })); // PAGESETUP varsa o
     const bytes = await plotPdfMulti(pages, baseName());
     await saveBlob(`${baseName()}_paftalar.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
     toast(t('{length} sayfalık PDF hazır', { length: ls.length }));
@@ -1190,12 +1180,12 @@ function closeDrawing() {
 }
 
 // ---------- Görünüm pencereleri ve yeni pafta ----------
-const unitMmModel = () => unitToMeter(doc.units) * 1000;
+const unitMmModel = (L = doc.layouts?.[app.layoutIndex]) => (unitToMeter(doc.units) * 1000) / (L ? layoutUnitMm(doc, L.name) : 1); // 1 model birimi kaç kâğıt birimi (paftada mm ya da inç)
 /** Paftadaki antetin ÖLÇEK alanını pencere ölçeklerinden günceller (alan boşsa ya da önceden otomatik yazıldıysa) */
 function updateTitleScale(L) {
   const pd = L._doc || (L === doc.layouts[app.layoutIndex] ? editor.doc : null);
   const list = pd ? pd.order.map((id) => ({ it: pd.items.get(id), e: pd.items.get(id).e })) : L.entities.map((e) => ({ e }));
-  const txt = scaleText(L.viewports, unitMmModel());
+  const txt = scaleText(L.viewports, unitMmModel(L));
   for (const { e, it } of list) {
     const a = autoScaleAttrib(e); // boş/otomatik ÖLÇEK; canlı alan (FIELD) taşıyan atlanır
     if (!a) continue;
@@ -1233,8 +1223,8 @@ app.addViewport = async (vp) => {
 app.viewportDialog = (vp) => openDlg((f, resolve, close) => {
   const N0 = (vp.viewHeight * unitMmModel()) / vp.height;
   const sc = scalePicker(getHost(), { N: +N0.toPrecision(9) });
-  const cx = h('input', { type: 'number', step: 'any', value: String(+vp.displayCenter.x.toFixed(3)) }), cy = h('input', { type: 'number', step: 'any', value: String(+vp.displayCenter.y.toFixed(3)) });
-  const apply = () => { const r = sc.read(); if (!r) { toast(t('Geçerli bir ölçek yazın (ör. 1:75 ya da 2:1)'), true); return; } const N = r.N; vpChange(t('Pencere ölçeği'), () => { if (N > 0) vp.viewHeight = (vp.height * N) / unitMmModel(); vp.displayCenter = { x: +cx.value, y: +cy.value }; }); renderer.request(); updateTitle(); resolve(true); close(); };
+  const cx = h('input', { type: 'number', step: 'any', value: String(+vpModelCenter(vp)[0].toFixed(3)) }), cy = h('input', { type: 'number', step: 'any', value: String(+vpModelCenter(vp)[1].toFixed(3)) });
+  const apply = () => { const r = sc.read(); if (!r) { toast(t('Geçerli bir ölçek yazın (ör. 1:75 ya da 2:1)'), true); return; } const N = r.N; vpChange(t('Pencere ölçeği'), () => { if (N > 0) vp.viewHeight = (vp.height * N) / unitMmModel(); vp.displayCenter = vpDisplayCenter(vp, +cx.value, +cy.value); }); renderer.request(); updateTitle(); resolve(true); close(); };
   const del = () => { const L = doc.layouts[app.layoutIndex]; vpChange(t('Pencere sil'), () => { const i = L.viewports.indexOf(vp); if (i >= 0) L.viewports.splice(i, 1); }); renderer.request(); resolve(true); close(); toast(t('Pencere silindi')); };
   const fit = () => { const ext = doc.extents(); if (!ext) return; cx.value = String(+((ext[0] + ext[2]) / 2).toFixed(3)); cy.value = String(+((ext[1] + ext[3]) / 2).toFixed(3)); };
   f.append(h('h2', {}, t('Görünüm penceresi')), h('p', { class: 'muted' }, t('Boyut: {width} × {height} (kâğıt birimi, mm)', { width: fmt(vp.width, 1), height: fmt(vp.height, 1) })),

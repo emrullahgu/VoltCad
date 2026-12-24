@@ -359,7 +359,7 @@ export function interiorPoint(rings) {
  * @returns {{segs:number[][], lines:number, step:number, period:number, skipped?:string, truncated?:boolean}}
  *   segs: [ax, ay, bx, by] (nokta için a = b)
  */
-export function familySegments(rings, L, { dashed = true, maxLines = 20000, maxSegs = 500000, out = [] } = {}) {
+export function familySegments(rings, L, { dashed = true, maxLines = 20000, maxSegs = 500000, out = [], view = null } = {}) {
   const a = L.angle || 0, dx = Math.cos(a), dy = Math.sin(a);
   let nx = -dy, ny = dx;
   const ox = L.offset?.x || 0, oy = L.offset?.y || 0;
@@ -379,6 +379,16 @@ export function familySegments(rings, L, { dashed = true, maxLines = 20000, maxS
     for (let i = 0, k = 0; i < r.length; i += 2, k++) { const v = (r[i] - bx) * nx + (r[i + 1] - by) * ny; d[k] = v; if (v < dmin) dmin = v; if (v > dmax) dmax = v; }
     return d;
   });
+  // view [x0,y0,x1,y1]: yalnız görünen kutudan geçen çizgiler ve parçalar üretilir (desen evresi değişmez)
+  let tv0 = -Infinity, tv1 = Infinity;
+  if (view) {
+    let v0 = Infinity, v1 = -Infinity; tv0 = Infinity; tv1 = -Infinity;
+    for (const [x, y] of [[view[0], view[1]], [view[2], view[1]], [view[2], view[3]], [view[0], view[3]]]) {
+      const v = (x - bx) * nx + (y - by) * ny, q = (x - bx) * dx + (y - by) * dy;
+      v0 = Math.min(v0, v); v1 = Math.max(v1, v); tv0 = Math.min(tv0, q); tv1 = Math.max(tv1, q);
+    }
+    dmin = Math.max(dmin, v0 - step); dmax = Math.min(dmax, v1 + step);
+  }
   const k0 = Math.ceil(dmin / step), k1 = Math.ceil(dmax / step) - 1;
   if (!(k1 >= k0)) return res;
   res.lines = k1 - k0 + 1;
@@ -412,7 +422,7 @@ export function familySegments(rings, L, { dashed = true, maxLines = 20000, maxS
     // çizginin kendi orijini: base + k·offset (normal çevrilse de adım = offset·n > 0 olduğundan k. çizgi budur)
     const lx = bx + k * ox, ly = by + k * oy;
     for (let i = 0; i + 1 < ts.length; i += 2) {
-      const t0 = ts[i], t1 = ts[i + 1];
+      const t0 = Math.max(ts[i], tv0 - k * along), t1 = Math.min(ts[i + 1], tv1 - k * along);
       if (!(t1 - t0 > 1e-12 * (1 + Math.abs(t0)))) continue;
       if (!useDash) {
         if (budget-- <= 0) { res.truncated = true; return res; }
@@ -443,13 +453,13 @@ export function familySegments(rings, L, { dashed = true, maxLines = 20000, maxS
  * @param {{minStep?:number, k?:number, dashed?:boolean, maxLines?:number, maxSegs?:number}} o
  *   k·adım < minStep olan (kâğıtta/ekranda ayırt edilemeyecek kadar sık) aileler atlanır
  */
-export function patternSegments(rings, lines, { k = 1, minStep = 0, dashed = true, maxLines = 20000, maxSegs = 500000 } = {}) {
+export function patternSegments(rings, lines, { k = 1, minStep = 0, dashed = true, maxLines = 20000, maxSegs = 500000, view = null } = {}) {
   const out = [];
   for (const L of lines || []) {
     const ox = L.offset?.x || 0, oy = L.offset?.y || 0, a = L.angle || 0;
     const step = Math.abs(-Math.sin(a) * ox + Math.cos(a) * oy);
     if (!(step > 0) || step * k < minStep) continue;
-    const r = familySegments(rings, L, { dashed, maxLines, maxSegs, out });
+    const r = familySegments(rings, L, { dashed, maxLines, maxSegs, out, view });
     if (r.truncated) break;
   }
   return out;

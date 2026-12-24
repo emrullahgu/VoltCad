@@ -690,7 +690,7 @@ export async function bookPdf(book, { base = null, title = tOut('VoltCAD rapor')
     drawn.set(part, pages);
     all.push(...await renderPrims(pages, book));
   }
-  return buildPdf(all, title, { outline: bookOutline(book.parts, drawn) });
+  return buildPdf(all, title, { outline: bookOutline(book.parts, drawn), fonts: drawingPages.fonts || [] });
 }
 
 /** Tek raporun PDF'i (kitap olmadan) */
@@ -849,7 +849,7 @@ export function paperFor(w, h) {
 export function layoutWindow(L, pd) {
   let b = pd?.extents ? pd.extents(false) : null;
   const add = (x0, y0, x1, y1) => { b = b ? [Math.min(b[0], x0), Math.min(b[1], y0), Math.max(b[2], x1), Math.max(b[3], y1)] : [x0, y0, x1, y1]; };
-  for (const vp of L.viewports || []) add(vp.viewportCenter.x - vp.width / 2, vp.viewportCenter.y - vp.height / 2, vp.viewportCenter.x + vp.width / 2, vp.viewportCenter.y + vp.height / 2);
+  for (const vp of L.viewports || []) if (vp.viewportCenter) add(vp.viewportCenter.x - vp.width / 2, vp.viewportCenter.y - vp.height / 2, vp.viewportCenter.x + vp.width / 2, vp.viewportCenter.y + vp.height / 2);
   if (L.min && L.max && L.max.x > L.min.x && L.max.y > L.min.y) {
     const lim = [L.min.x, L.min.y, L.max.x, L.max.y];
     if (!b || (lim[0] <= b[0] + 1e-6 && lim[1] <= b[1] + 1e-6 && lim[2] >= b[2] - 1e-6 && lim[3] >= b[3] - 1e-6)) return lim;

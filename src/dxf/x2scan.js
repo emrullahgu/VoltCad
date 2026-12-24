@@ -307,7 +307,10 @@ export function x2FromLibredwg(lib, ptr, db, T, version = '', xd = null) {
       const nm = tn[lib.dwg_object_get_fixedtype(obj)] || '';
       const xk = nm === 'DWG_TYPE_LAYER' ? 'layer' : nm === 'DWG_TYPE_BLOCK_HEADER' ? 'br' : nm === 'DWG_TYPE_LAYOUT' ? 'lay' : null;
       if (xk) { try { seeXd(obj, xk); } catch { /* XDATA okunamadı */ } }
-      if (nm === 'DWG_TYPE_SORTENTSTABLE') {
+      if (nm === 'DWG_TYPE_VIEWPORT') { // r5-plot: burulma açısı (rad → derece)
+        const a = Number(lib.dwg_dynapi_entity_data(lib.dwg_object_to_entity_tio(obj), 'VIEWTWIST'));
+        if (Number.isFinite(a) && a) (o.vpTwist ||= {})[hex(lib.dwg_object_get_handle_object(obj))] = +((a * 180) / Math.PI).toFixed(9);
+      } else if (nm === 'DWG_TYPE_SORTENTSTABLE') {
         const tio = lib.dwg_object_to_object_tio(obj), c = Number(lib.dwg_dynapi_entity_data(tio, 'num_ents')) || 0;
         const brName = o.bh[normH(lib.dwg_ref_get_id(lib.dwg_dynapi_entity_data(tio, 'block_owner')))];
         if (!(c > 0 && c <= MAX_SORT) || brName == null) continue;

@@ -1,0 +1,58 @@
+// Pafta → çizdirme sayfası {doc, opts} (r5-plot). PUBLISH, tüm paftalar PDF'i, proje paketi ve rapor kitabı aynı hesabı kullanır.
+// Ayrıntı: docs/features/publish.md
+//
+// Paftanın sayfa ayarı (PAGESETUP) kayıtlıysa AutoCAD gibi o kullanılır (PLOT ile aynı sonuç: pdfOptions). Yoksa kâğıt, pafta
+// sınırlarından seçilir. Kâğıt alanı kâğıt birimindedir (mm / inç); INSUNITS yalnız modeli ilgilendirir.
+import { pdfOptions, layoutLimitsOf } from './plotcalc.js';
+import { docPageSetups, normalizePageSetup, layoutUnitsOf, paperUnitMm } from './pagesetup.js';
+import { smallestIsoFor, paperById } from './papers.js';
+
+/** Sekmenin KAYITLI sayfa ayarı (layoutName null → Model); yoksa null */
+export function storedPageSetup(doc, layoutName) {
+  const s = docPageSetups(doc).current[layoutName || 'Model'];
+  return s ? normalizePageSetup(s) : null;
+}
+
+/** Adlandırılmış sayfa ayarı (büyük/küçük harf duyarsız); yoksa null */
+export function namedSetup(doc, name) {
+  const nm = docPageSetups(doc).named, k = name && Object.keys(nm).find((x) => x.toLowerCase() === String(name).toLowerCase());
+  return k ? normalizePageSetup(nm[k]) : null;
+}
+
+/** Sayfa listesindeki seçimler (kâğıt / yön / ölçek 'auto' değilse) kayıtlı ayarın yerine geçer */
+export function overrideSetup(s, { paper = 'auto', orient = 'auto', scale = 'auto' } = {}) {
+  const o = { ...s };
+  if (paper !== 'auto' && paperById(paper)) { o.paper = paper; o.custom = null; o.margins = null; }
+  if (orient !== 'auto') o.landscape = orient === 'landscape';
+  if (scale !== 'auto') o.scale = scale;
+  return normalizePageSetup(o);
+}
+
+/** İçeriğe (mm) göre kâğıt: en küçük A; A0'a sığmıyorsa içerik boyutunda özel kâğıt (küçültülmez) */
+function autoPaper(w, h) {
+  const p = smallestIsoFor(w, h), a = paperById(p.id);
+  if (p.id !== 'A0' || (a.h >= Math.max(w, h) - 0.5 && a.w >= Math.min(w, h) - 0.5)) return { paper: p.id, landscape: p.landscape };
+  return { paper: 'CUSTOM', paperSize: [Math.max(10, Math.min(w, h)), Math.max(w, h)], landscape: p.landscape };
+}
+
+/**
+ * Pafta sayfası. o: {named: adlandırılmış ayar (paftanınkinin yerine), over: {paper, orient, scale}, usePageSetup (varsayılan true), base: kayıtlı ayar yoksa renk / kalınlık seçenekleri}
+ * Dönüş {doc, opts, setup: kullanılan kayıtlı ayar | null, styleMissing}
+ */
+export function layoutPage(doc, L, { over = {}, usePageSetup = true, base = {}, named = '' } = {}) {
+  const pd = doc.paperDoc(L), limits = layoutLimitsOf(L, pd), viewports = L.viewports || [];
+  const stored = namedSetup(doc, named) || (usePageSetup ? storedPageSetup(doc, L.name) : null);
+  if (stored) {
+    const setup = overrideSetup(stored, over);
+    const P = pdfOptions(doc, setup, { layout: { name: L.name, limits, paperDoc: pd, viewports }, modelDoc: doc });
+    return { doc: P.doc, opts: P.opts, setup, styleMissing: P.styleMissing };
+  }
+  const unitMm = paperUnitMm({ units: storedPageSetup(doc, L.name)?.units || layoutUnitsOf(doc, L.name) });
+  const w = (limits[2] - limits[0]) * unitMm, h = (limits[3] - limits[1]) * unitMm;
+  const pp = over.paper && over.paper !== 'auto' ? { paper: over.paper, landscape: w >= h } : autoPaper(w, h);
+  if (over.orient && over.orient !== 'auto') pp.landscape = over.orient === 'landscape';
+  const [a, b] = pp.paperSize || (({ w: x, h: y }) => [x, y])(paperById(pp.paper));
+  const [PW, PH] = pp.landscape ? [b, a] : [a, b];
+  const scaleN = typeof over.scale === 'number' ? over.scale : over.scale === 'fit' ? null : w <= PW + 0.5 && h <= PH + 0.5 ? 1 : null;
+  return { doc: pd, opts: { mono: false, lineMm: 0.25, useLw: true, ...base, ...pp, unitMm, window: limits, scaleN, margin: 0, noFrame: true, paperLast: true, layout: { viewports, modelDoc: doc }, title: null }, setup: null, styleMissing: false };
+}

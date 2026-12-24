@@ -249,7 +249,7 @@ const dateNum = (t = new Date()) => +`${t.getFullYear()}${String(t.getMonth() + 
 const docVar = (k, desc, scope = 'drawing') => ({
   type: DOC_VARS[k].type, scope, desc,
   get: (c) => { const d = docOf(c); return d ? DOC_VARS[k].get(d) : undefined; },
-  set: (v, c) => { const d = docOf(c); if (d) { DOC_VARS[k].set(d, v); request(c); } },
+  set: (v, c) => { const d = docOf(c); if (d) { const m = d._model || d; for (const q of new Set([m, d, ...(m.layouts || []).map((L) => L._doc).filter(Boolean)])) DOC_VARS[k].set(q, v); request(c); } }, // pafta açıkken de çizimin değeridir: model ve pafta belgeleri birlikte
   normalize: (v) => DOC_VARS[k].normalize(toNumber(v)),
 });
 

@@ -10,6 +10,8 @@ import { hatchGradientStyle, drawHatchSegments } from './hatchdraw.js';
 import { annoViewOf, viewportN, unitMmOf } from './annoscale.js'; // anno/annoscale
 import { otherReps, REP_ALPHA } from './anno/seldisplay.js'; // SELECTIONANNODISPLAY
 import { withVpLayers } from './vplayers.js'; // u2-10a
+import { vpView, vpClipRings } from './plot/vpview.js'; // r5-plot: hedef, burulma, kırpma sınırı
+import { layoutUnitMm } from './plot/pagesetup.js'; // r5-plot: inç kâğıtlı pafta
 import { gridSpacing } from './tracking.js'; // Ü1.8: GRIDUNIT
 import { gridLines } from './draftframe.js';
 import { pickBox, clipInfinite } from './infline.js'; // r6: XLINE / RAY
@@ -111,15 +113,19 @@ export class Renderer {
     ctx.fillRect(X(lx0), Y(ly1), (lx1 - lx0) * v.s, (ly1 - ly0) * v.s);
     ctx.shadowBlur = 0;
     for (const vp of L.viewports) {
-      const vs = vp.height / vp.viewHeight;
-      const c = vp.viewportCenter, dc = vp.displayCenter;
-      const mv = { cx: dc.x - (c.x - v.cx) / vs, cy: dc.y - (c.y - v.cy) / vs, s: vs * v.s };
+      const V = vpView(vp);
+      if (!V) continue;
+      const vs = V.vs, c = vp.viewportCenter;
+      const mv = { cx: V.m[0] - (c.x - v.cx) / vs, cy: V.m[1] - (c.y - v.cy) / vs, s: vs * v.s };
       const sx0 = X(c.x - vp.width / 2), sy0 = Y(c.y + vp.height / 2), sw = vp.width * v.s, sh = vp.height * v.s;
       ctx.save(); ctx.beginPath(); ctx.rect(sx0, sy0, sw, sh); ctx.clip();
+      const cr = vpClipRings(vp, L.paperDoc);
+      if (cr) { ctx.beginPath(); for (const r of cr) { for (let i = 0; i < r.length; i += 2) ctx[i ? 'lineTo' : 'moveTo'](X(r[i]), Y(r[i + 1])); ctx.closePath(); } ctx.clip('evenodd'); }
+      if (V.tw) { ctx.translate(X(c.x), Y(c.y)); ctx.rotate(-V.tw); ctx.translate(-X(c.x), -Y(c.y)); }
       // PSLTSCALE=1: pencere içindeki çizgi tipi desenleri kâğıt birimiyle (pencere ölçeğinden bağımsız)
       // anno/annoscale: ek açıklamalı nesneler pencere ölçeğinde (görüntü dönüşümü; belge değişmez)
-      const annoView = annoViewOf(this.doc, { vpN: viewportN(vp, unitMmOf(this.doc)), vp });
-      withVpLayers(this.doc, vp, () => this.drawTo(ctx, W, H, mv, { ...opts, noClear: true, noGrid: true, noSelection: true, lockFade: !opts.noSelection, darkBg: dark, ltK: this.doc.psltscale === 0 ? 1 : 1 / vs, annoView })); // u2-10a: pencerede donuk / geçersiz kılınan katmanlar
+      const annoView = annoViewOf(this.doc, { vpN: viewportN(vp, unitMmOf(this.doc) / layoutUnitMm(this.doc, L.name)), vp });
+      if (!V.off) withVpLayers(this.doc, vp, () => this.drawTo(ctx, W, H, mv, { ...opts, noClear: true, noGrid: true, noSelection: true, lockFade: !opts.noSelection, darkBg: dark, ltK: this.doc.psltscale === 0 ? 1 : 1 / vs, annoView, cull: V.tw ? V.box : null })); // u2-10a: pencerede donuk / geçersiz kılınan katmanlar
       ctx.restore();
       if (!opts.printLayout) {
         ctx.save(); ctx.strokeStyle = dark ? 'rgba(255,255,255,.25)' : 'rgba(0,0,0,.3)'; ctx.setLineDash([4, 3]); ctx.strokeRect(sx0 + 0.5, sy0 + 0.5, sw, sh); ctx.restore();
@@ -234,8 +240,10 @@ export class Renderer {
   drawTo(ctx, W, H, view, opts = {}) {
     const { cx, cy, s } = view;
     const X = (x) => (x - cx) * s + W / 2, Y = (y) => H / 2 - (y - cy) * s;
-    const [vx0, vy1] = [(0 - W / 2) / s + cx, (H / 2) / s + cy];
-    const [vx1, vy0] = [(W / 2) / s + cx, (H / 2 - H) / s + cy];
+    let [vx0, vy1] = [(0 - W / 2) / s + cx, (H / 2) / s + cy];
+    let [vx1, vy0] = [(W / 2) / s + cx, (H / 2 - H) / s + cy];
+    this._cull = opts.cull || null; // r5-plot: burulmuş pencere — görünen alan tuval dikdörtgeni değil, pencerenin model kutusu
+    if (opts.cull) [vx0, vy0, vx1, vy1] = opts.cull;
     const dark = opts.darkBg ?? this.darkBg;
     const doc = opts.doc || this.doc;
     const ltK = opts.ltK || 1;
@@ -423,7 +431,7 @@ export class Renderer {
     if (p.gradient) { const g = hatchGradientStyle(ctx, p, X, Y, s); if (g) { ctx.fillStyle = g; ctx.fill(path, 'evenodd'); return; } } // gradyan dolgu (src/hatchpat.js)
     if (!p.hatch) { ctx.fillStyle = col; ctx.fill(path, 'evenodd'); return; }
     // desenli tarama: kesikli desen çizgileri önceden kırpılmış parçalar olarak (src/hatchpat.js, ilkel başına önbellek)
-    if (p.lines?.length && drawHatchSegments(ctx, p, col, X, Y, s)) return;
+    if (p.lines?.length && drawHatchSegments(ctx, p, col, X, Y, s, this._cull)) return;
     ctx.save();
     ctx.clip(path, 'evenodd');
     let drawn = false;

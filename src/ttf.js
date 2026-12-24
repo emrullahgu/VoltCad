@@ -262,11 +262,11 @@ export class EmbeddedFont {
   /** Dizgi genişliği (em cinsinden) */
   widthEm(str) { return this.font.width(str) / this.font.unitsPerEm; }
   /** Dizgiyi glif numaralarına çevirir (onaltılık, Identity-H) ve kullanılanları kaydeder */
-  encode(str) {
-    let h = '';
+  encode(str, uni = null) { // uni: karakter başına kaynak metin (biçimlenmiş Arapça glif → taban harfler; kopyalama ve arama için)
+    let h = '', i = 0;
     for (const ch of String(str)) {
-      const cp = ch.codePointAt(0), g = this.font.gid(cp);
-      if (g && !this.used.has(g)) this.used.set(g, cp);
+      const cp = ch.codePointAt(0), g = this.font.gid(cp), u = uni?.[i++];
+      if (g && !this.used.has(g)) this.used.set(g, u && u !== ch ? u : cp);
       h += hex4(g);
     }
     return `<${h}>`;
@@ -298,7 +298,7 @@ export class EmbeddedFont {
     const blocks = [];
     for (let i = 0; i < ent.length; i += 100) {
       const ch = ent.slice(i, i + 100);
-      blocks.push(`${ch.length} beginbfchar\n${ch.map(([g, cp]) => `<${hex4(g)}> <${utf16hex(cp)}>`).join('\n')}\nendbfchar`);
+      blocks.push(`${ch.length} beginbfchar\n${ch.map(([g, cp]) => `<${hex4(g)}> <${typeof cp === 'string' ? [...cp].map((c) => utf16hex(c.codePointAt(0))).join('') : utf16hex(cp)}>`).join('\n')}\nendbfchar`);
     }
     return `/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n${blocks.join('\n')}\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend`;
   }

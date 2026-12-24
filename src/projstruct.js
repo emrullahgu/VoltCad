@@ -11,6 +11,7 @@
 // Sayfa anahtarı pafta (layout) adıdır; model alanı için MODEL_SHEET kullanılır.
 import { parseRefdes, formatRefdes, fromFields, compareRefdes, natural, aspectLevels, STRUCT_PREFIXES, ASPECT_KEYS, upCode } from './refdes.js';
 import { t, tOut, N_ } from './i18n.js';
+import { vpToPaper } from './plot/vpview.js'; // r5-plot
 
 export const DATA_VERSION = 1;
 export const MODEL_SHEET = '*MODEL';
@@ -328,11 +329,9 @@ export function gridEntities(rect, grid, opt = {}) {
 
 // ---------------------------------------------------------------- model ↔ kâğıt
 
-/** Görünüm penceresinde model noktası → kâğıt noktası (dönmesiz pencere; renderer.js ile aynı bağıntı) */
+/** Görünüm penceresinde model noktası → kâğıt noktası (hedef ve burulma dahil; renderer.js ile aynı bağıntı) */
 export function modelToPaper(vp, x, y) {
-  const vs = vp.height / vp.viewHeight;
-  const c = vp.viewportCenter, dc = vp.displayCenter || { x: 0, y: 0 };
-  return [c.x + (x - dc.x) * vs, c.y + (y - dc.y) * vs];
+  return vpToPaper(vp, x, y);
 }
 /** Model noktasını gösteren ilk (sekme sırasıyla) pafta penceresi: {index, layout, vp, paper: [x, y]} ya da null */
 export function pageOfModelPoint(layouts, x, y) {

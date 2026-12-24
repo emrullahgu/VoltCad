@@ -31,7 +31,7 @@ import { nameKey } from './dxf/sourcedoc.js';
 import { dwgVersionOf } from './dwg/inplace/r2000file.js';
 import { applyDxfPlotFlags } from './plot/dxfplot.js'; // Ü4.1 u4-plot
 import { x2FromLibredwg } from './dxf/x2scan.js'; // u2-10a
-import { sortBlocks, fixViewportIds } from './dxf/x2model.js'; // u2-10a
+import { sortBlocks, fixViewportIds, fixViewportTwist } from './dxf/x2model.js'; // u2-10a
 import { convertHardened } from './dwg/hardened.js'; // Ü7
 import { dxfForLibredwg } from './dxf/utf8in.js';
 import { fillTables } from './dxf/tablefill.js';
@@ -217,6 +217,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false } = {})
     if (dwgSource.bytes) { try { stampRaw(dwgSource.bytes, [out.entities, ...out.blocks.map((b) => b.entities)]); } catch { /* kap çözülemedi: yerinde kayıt da aynı nedenle reddedilir */ } }
   }
   if (isDxf) fixViewportIds([out.entities, ...out.blocks.map((b) => b.entities)], out.x2?.vps); // u2-10a
+  fixViewportTwist([out.entities, ...out.blocks.map((b) => b.entities)], out.x2);
   sortBlocks(out.blocks, out.x2?.sort); // u2-10a: blok içi çizim sırası, INSERT geometrisi (işçide ya da doc.load'da) kurulmadan önce
   for (const [k, v] of Object.entries(cmdVars)) { try { out.header[k] = SYSVARS.normalize(k, v); } catch { /* aralık dışı değer: varsayılan kullanılır */ } }
   if (cel) Object.assign(out.header, cel);

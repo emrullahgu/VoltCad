@@ -256,7 +256,7 @@ export function x2Full(c) {
     const r = R.byH.get(h);
     if (!r) continue;
     const raw = x?.vps?.[nH(vp.handle)], a = vpSub(r.p);
-    let noClip = false;
+    let noClip = false, clipped = false;
     if (raw) {
       const b = raw.body, ba = vpSub(b);
       for (let i = ba + 1; ba >= 0 && i < b.length; i++) {
@@ -268,9 +268,13 @@ export function x2Full(c) {
       const clip = nH(b.find((q, i) => i > ba && q[0] === 340)?.[1]), ch = clip && em.resolve(clip);
       if (ch) r.p.splice(r.p.findIndex((q, j) => j > a && q[0] === 90) + 1, 0, [340, ch]); // dikdörtgen olmayan pencerenin sınırı
       else if (clip) noClip = true;
-    } else vpFromLib(r.p, vp);
+    } else {
+      vpFromLib(r.p, vp);
+      const ch = vp.statusBitFlags & NONRECT ? em.resolve(nH(vp.clippingBoundaryId)) : null; // r5-plot: DWG'den okunan kırpma sınırı
+      if (ch) { r.p.splice(r.p.findIndex((q, j) => j > a && q[0] === 90) + 1, 0, [340, ch]); clipped = true; }
+    }
     vpFields(r.p, vp, layerH);
-    if (noClip || (!raw && vp.statusBitFlags & NONRECT)) put(r.p, a, 90, (vp.statusBitFlags || 32864) & ~NONRECT);
+    if (noClip || (!raw && !clipped && vp.statusBitFlags & NONRECT)) put(r.p, a, 90, (vp.statusBitFlags || 32864) & ~NONRECT);
     st.frozen += vp.frozenLayers?.length || 0;
   }
   // 2) uzantı sözlükleri ve XDATA (katman, blok kaydı, LAYOUT)

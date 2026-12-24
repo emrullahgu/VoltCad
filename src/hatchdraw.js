@@ -37,12 +37,13 @@ function famInfo(L) {
  * Desen çizgilerini çizer. Çok sık aileler atlanır; hiçbir aile çizilemezse false döner (çağıran saydam dolguya düşer).
  * X, Y: dünya → ekran dönüşümü (doğrusal); s: piksel / birim.
  */
-export function drawHatchSegments(ctx, p, col, X, Y, s) {
+export function drawHatchSegments(ctx, p, col, X, Y, s, cull = null) {
   // görünür dünya dikdörtgeni (X/Y doğrusal: ters çevrilir; tuval boyutu cihaz pikseli olduğundan üst küme)
   const ax = X(1) - X(0), bx = X(0), ay = Y(1) - Y(0), by = Y(0);
   const W = ctx.canvas?.width || 1e6, H = ctx.canvas?.height || 1e6;
   let vx0 = -Infinity, vx1 = Infinity, vy0 = -Infinity, vy1 = Infinity;
-  if (ax && ay) {
+  if (cull) [vx0, vy0, vx1, vy1] = cull; // döndürülmüş tuval (burulmuş pencere): model kutusu
+  else if (ax && ay) {
     const xa = (0 - bx) / ax, xb = (W - bx) / ax, ya = (0 - by) / ay, yb = (H - by) / ay;
     vx0 = Math.min(xa, xb); vx1 = Math.max(xa, xb); vy0 = Math.min(ya, yb); vy1 = Math.max(ya, yb);
     const m = (vx1 - vx0) * 0.02; vx0 -= m; vx1 += m; vy0 -= m; vy1 += m;
