@@ -196,3 +196,40 @@ test('malzeme listesi: uzunluğu yazılı kablolar metreyle toplanır, yazılmam
   doc.undo();
   assert.equal(rows()[0][1], 25);
 });
+
+test('yanlışlıkla aynı DT verilen iki ayrı cihaz (uç adı yok) birleşmez: çakışma bildirilir, malzeme listesinde ikisi de sayılır', () => {
+  const bom = (doc) => buildReport(normalizeForm({ name: 'b', source: 'bom', columns: [{ field: 'description' }, { field: 'qty' }] }).form, { doc, data: doc.vcRefdes }).rows.reduce((s, r) => s + r.qty, 0);
+  const run = (...ents) => {
+    const doc = new CadDocument(); doc.addEntities('x', ents);
+    const devs = collectDevices(doc, null), ck = checkDevices(devs);
+    return { doc, n: bom(doc), dup: ck.duplicates.length, dupes: planNumbering(devs, { mode: 'dupes' }).assign.length, multi: crossrefFindings(doc).filter((f) => f.code === 'CREF.COKANA' || /2 ana işlev/.test(f.message)).length };
+  };
+  const mcb = (x, y, o) => INS('VC_KORUMA_TETIK', x, y, { DT: '-F2', KONTAKLAR: '3P', ...o }), rcd = (x, y, o) => INS('VC_KAK_TETIK', x, y, { DT: '-F2', ...o });
+  const size = Math.abs(mcb(0, 0).xScale ?? 1);
+  const two = (r, m) => assert.deepEqual([r.n, r.dup, r.dupes, r.multi], [2, 1, 1, 1], m);
+  const one = (r, m) => assert.deepEqual([r.n, r.dup, r.dupes, r.multi], [1, 0, 0, 0], m);
+  two(run(mcb(0, 0), rcd(60 * size, 0, { KONTAKLAR: '4P' })), 'uzakta, kutup çelişir');
+  two(run(mcb(0, 0), rcd(60 * size, 0)), 'uzakta');
+  two(run(mcb(0, 0), rcd(0, -0.8 * size, { KONTAKLAR: '4P' })), 'bitişik ama kutup sayısı farklı');
+  two(run(mcb(0, 0), rcd(0, -2 * size)), 'besleme şemasındaki ayrı KAK aralığı');
+  one(run(mcb(0, 0), rcd(0, -0.8 * size)), 'elle çizilmiş RCBO');
+  one(run(mcb(0, 0, { KONTAKLAR: '3P+N' }), rcd(0, -0.8 * size, { KONTAKLAR: '4P' })), '3P+N = 4P');
+  // buton + lamba: uçları yazılı ışıklı buton her yerde tek; uçsuz ve uzakta iki cihaz
+  const S = { DT: '-S1' };
+  two(run(INS('VC_BUTON_NO', 0, 0, S), INS('VC_LAMBA', 60 * size, 0, S)), 'buton + lamba');
+  one(run(INS('VC_BUTON_NO', 0, 0, S), INS('VC_LAMBA', size, 0, S)), 'bitişik ışıklı buton');
+  one(run(INS('VC_BUTON_NO', 0, 0, { ...S, BN: '13-14' }), INS('VC_LAMBA', 60 * size, 0, { ...S, BN: 'X1-X2' })), 'uçları ayrık');
+  // ayrı paftalarda aynı yerde
+  const list = [panel('A', [cir('1', { phase: '3F', cable: 'NYM 5x2,5', rcd: true })])], { doc } = gen(list);
+  const pd = doc.paperDoc(doc.layouts[0]);
+  const it = [...pd.items.values()].find((x) => x.e.name === 'VC_KAK_TETIK'), f1 = [...pd.items.values()].find((x) => x.e.name === 'VC_KORUMA_TETIK');
+  assert.notEqual(f1.e.attribs.find((a) => a.tag === 'DT').text, it.e.attribs.find((a) => a.tag === 'DT').text);
+  const e = structuredClone(it.e); e.attribs.find((a) => a.tag === 'DT').text = f1.e.attribs.find((a) => a.tag === 'DT').text;
+  pd.commit('DT', [{ id: it.id ?? it.e.id ?? [...pd.items].find(([, x]) => x === it)[0], before: structuredClone(it.e), after: e }]);
+  assert.equal(checkDevices(collectDevices(doc, doc.vcRefdes)).duplicates.length, 1, 'üretilen devrede KAK\'a MCB etiketi verilirse bildirilir');
+  // kutup sayıları eşitken de: aynı devrede olmak iki ayrı cihazı birleştirmez
+  const poles = structuredClone(f1.e), pid = [...pd.items].find(([, x]) => x.e.name === 'VC_KORUMA_TETIK')[0];
+  const before = structuredClone(poles); poles.attribs.find((a) => a.tag === 'KONTAKLAR').text = '4P';
+  pd.commit('KUTUP', [{ id: pid, before, after: poles }]);
+  assert.equal(checkDevices(collectDevices(doc, doc.vcRefdes)).duplicates.length, 1, 'aynı devrede 4P kesici + 4P KAK');
+});
