@@ -156,6 +156,7 @@ Paftalar PUBLISH ile aynı kurallarla çizdirilir (içerik + görünüm pencerel
   (başlık, toplam), 2 kalın + gri dolgu (grup başlığı), 3 iki ondalık sayı. Başlık satırı dondurulur; grupsuz raporda
   otomatik süzgeç. Sayfa adı en çok 31 karakter, `\ / ? * [ ] :` yok, büyük/küçük harf duyarsız tekil.
   Sınırlar: 1 048 576 satır, 16 384 sütun, hücre başına 32 767 karakter (fazlası kesilir).
+- Yazdırma: A4, genişliğe sığdırılır (geniş tablo yatay), başlık satırı her sayfada yinelenir, altbilgide sayfa adı ve sayfa no vardır. Hak ediş kitabında dönem tarihleri gerçek Excel tarihidir.
 - Sayısal hücreler raporda görünen hassasiyete yuvarlanır (`num:1` → 1 ondalık).
 - CSV (`src/csvout.js`): UTF-8 BOM; ayırıcı ve ondalık işareti **belge dilinin** Excel ayarına göredir (tr: `;` ve virgül, en: `,` ve nokta). Formül gibi başlayan metin (`=`, `+`, `-`, `@`, sekme) başına `'` konarak zararsızlaştırılır; `;`, tırnak ya da satır sonu içeren hücre tırnaklanır.
 - İçe aktarma: paylaşılan dizgiler + sayfa XML'i (`readXlsx`); biçim, birleştirilmiş hücre ve tarih biçimi yorumlanmaz,
@@ -166,6 +167,20 @@ Paftalar PUBLISH ile aynı kurallarla çizdirilir (içerik + görünüm pencerel
   zip bombasına karşı, `zipsafe.js`); sınır aşılırsa açıklayıcı hata verilir.
   Revizyon içe aktarmada başlık satırı tanınırsa ("Rev", "Tarih", "Açıklama", "Hazırlayan", "Kontrol", "Onay") sütunlar
   eşlenir; yoksa bu sırayla okunur. Aynı revizyon kodu güncellenir.
+
+## Tablo sütunları (`src/colfit.js`)
+
+PDF, Word ve rapor formu tablolarında sütun oranı içeriğe göre düzeltilir: bir sözcük, başlık ya da sağa yaslı tutar sütununa sığmıyorsa sütun genişler, yer geniş metin sütunlarından alınır (en çok %40). Sığmayan yoksa şablondaki oranlar aynen kalır; tablo genişliğinin %30'undan uzun tek sözcük sütunu genişletmez, bölünür.
+
+## Belge dili
+
+- Tarihler belge dilinde yazılır (`dateOut`); "bugün" kullanıcının yerel takvim günüdür (`todayIso`).
+- Yerleşik şablonların başlık, sütun, not ve antet metinleri belge dilinde basılır (`src/formtexts.js`). Kullanıcının şablona yazdığı başka metin değişmez. Yeni yerleşik şablon metni bu listeye eklenir (test denetler).
+- Teknik şartname şablonunun madde metinleri çevrilmez; başka dilde şartname için o dilde `.vform` yüklenir.
+
+## Metraj belgeleri (`src/boqreport.js`)
+
+`METRAJ` penceresinden CSV yanında Excel (sayı hücreli), PDF ve Word alınır. Dinamik sembol durumları ve kanal / boru adları belge dilinde yazılır; blok ve katman adları çevrilmez.
 
 ## Çizim paftası
 
@@ -190,14 +205,13 @@ yazılımın form, makro ya da biçiminden alınmamıştır. Örnek veri içerme
   kimliği taşıyorsa eksik sayar — bu durumda `panelMerge: sum` kullanılmalıdır).
 - Pano cetveli değerleri pano hesabının kendisidir (Iz: IEC 60364-5-52 Ek B tabloları; gerilim düşümü sınırları:
   IEC 60364-5-52 Madde 525 / proje sınırları); rapor yeniden hesaplamaz.
-- `boq.js` (METRAJ) ve `elreport.js` (RAPOR) henüz bu katmana taşınmadı (araştırma belgesi §3.1 E15: "zamanla").
 - Klemens planı ve kablo listesi 2c-11 kaynakları kaydolana kadar boş çıkar.
 
 ## Word (.docx) çıktısı
 
 `src/docx.js` `DocxDoc`, `PdfDoc` ile aynı akış arayüzünü sunar; PDF raporunu üreten kod `Doc` seçeneğiyle aynı içeriği düzenlenebilir Word belgesine yazar.
 
-- Word veren belgeler: elektrik hesap raporu (`RAPOR` penceresi → *Word oluştur*), hak ediş (`HAKEDISWORD`), keşif / maliyet (`MALIYETWORD`), teknik şartname (`SARTNAME` penceresi → *Word*).
+- Word veren belgeler: elektrik hesap raporu (`RAPOR` penceresi → *Word oluştur*), hak ediş (`HAKEDISWORD`), keşif / maliyet (`MALIYETWORD`), teknik şartname (`SARTNAME` penceresi → *Word*), metraj (`METRAJ` penceresi → *Word*).
 - Başlıklar gerçek Başlık 1–3 biçimidir, tablo başlığı her sayfada yinelenir, satır sayfa sonunda bölünmez, sayfa numarası alandır. Belge dili yazım denetimini, Arapça sayfa / tablo yönünü belirler.
 - Grafikler vektörel EMF (`src/emf.js`), fotoğraflar PNG / JPEG olarak girer.
 - Sınırlar: aydınlatma, GES verim, revizyon ve rapor yöneticisi formları Word'e yazılmaz (PDF / XLSX). Sayfa düzenini Word belirler; sayfa sayısı PDF'ten farklı olabilir.

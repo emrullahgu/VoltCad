@@ -13,6 +13,8 @@
 // çizim paftası (LINE/TEXT varlıkları), XLSX ve CSV (ham değerler).
 import { evaluateTemplate } from './fields.js';
 import { PdfDoc, textW, wrap } from './pdfdoc.js';
+import { fitColumns } from './colfit.js';
+import { localizeForm } from './formtexts.js';
 import { PAPERS, buildPdf } from './pdf.js';
 import { collectDevices, effectiveBlockName } from './devtag.js';
 import { listPages, pageDesignation, pageTypeOut } from './projstruct.js';
@@ -429,6 +431,14 @@ export function geometry(form) {
   return { W, H, x0, x1, top, bottom, headH, footH, tbH, titleH, rowH, colH, headLines, tableTop, tableBottom, rows };
 }
 
+/** Sığmayan sözcük / tutar varsa dar sütunları genişletir (colfit.js); ağırlıkların toplamı korunur, taşma yoksa form aynen döner */
+function fitForm(form, items) {
+  const g = geometry(form), width = g.x1 - g.x0, tot = form.columns.reduce((s, c) => s + c.w, 0) || 1, pt = Math.max(form.page.fontPt, form.page.headPt);
+  const ws = fitColumns(form.columns.map((c) => ({ t: headerText(c), w: c.w, align: c.align })), items.filter((x) => x.type !== 'group').map((x) => ({ cells: x.cells, bold: x.type !== 'row' })),
+    { width, pad: CELL_PAD * 2 + 0.05, measure: (s, b) => textW(s, pt, b) });
+  return ws.every((w, i) => Math.abs(w - (form.columns[i].w * width) / tot) < 1e-6) ? form : { ...form, columns: form.columns.map((c, i) => ({ ...c, w: (ws[i] * tot) / width })) };
+}
+
 /** Sütun genişlikleri (mm): oransal w değerleri tablo genişliğine ölçeklenir */
 export function columnWidths(form, g = geometry(form)) {
   const tot = form.columns.reduce((s, c) => s + c.w, 0) || 1;
@@ -444,6 +454,7 @@ export function columnWidths(form, g = geometry(form)) {
  *   items: {type: 'row', cells, raw, row} | {type: 'group', text, key, count} | {type: 'subtotal'|'total', cells, raw}
  */
 export function buildReport(form, ctx = {}, opt = {}) {
+  form = localizeForm(form);
   const src = resolveSource(form.source, opt.sources);
   const notes = [...form.notes];
   let rows = [];
@@ -498,6 +509,7 @@ export function buildReport(form, ctx = {}, opt = {}) {
     flush();
   } else pushRows(rows);
   if (form.totals && rows.length) sumItem('total', form.totals.label, rows, form.totals.fields, form.totals.count);
+  form = fitForm(form, items);
   const geo = geometry(form);
   // satır yüksekliği (birim: tek satırlık satır) hücre sarmasından
   const ws = columnWidths(form, geo).map((w) => Math.max(1, w - CELL_PAD * 2)), pt = form.page.fontPt, step = lineStep(pt) / geo.rowH;

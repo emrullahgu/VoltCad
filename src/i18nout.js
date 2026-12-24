@@ -127,7 +127,7 @@ export function dateOut(iso) {
   if (!m) return String(iso ?? '');
   const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])), lang = getOutLang();
   if (d.getUTCDate() !== +m[3] || d.getUTCMonth() !== +m[2] - 1) return s;
-  return d.toLocaleDateString(numLocale(lang), lang === SOURCE_LANG ? { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' } : { timeZone: 'UTC', dateStyle: 'medium' });
+  return d.toLocaleDateString(numLocale(lang), lang === SOURCE_LANG ? { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' } : { timeZone: 'UTC', dateStyle: 'medium' }).replace(/[\u200e\u200f\u061c]/g, ''); // görünmez yön işareti PDF'te "?" basılmasın
 }
 /**
  * Kaynak dilde (Türkçe) SAKLANAN program adı → çıktı dili. Metraj / maliyet kalem ve kategori adları anahtar oldukları için
