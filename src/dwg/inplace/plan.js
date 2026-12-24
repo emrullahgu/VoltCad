@@ -36,7 +36,7 @@ const up = (s) => String(s ?? '').trim().toUpperCase();
 // Alan adları → sıralı [ad, "ad":]: varlıkların çoğu aynı birkaç biçimdedir (sıralama ve kaçış bir kez yapılır)
 const shapes = new Map();
 function shapeOf(names) {
-  const id = names.join('\u0000');
+  const id = names.length + ':' + names.join('\u0000'); // sayı: {} ile {"": …} ayrılır
   let sh = shapes.get(id);
   if (!sh) {
     sh = names.filter((k) => !TRANSIENT.has(k)).sort().map((k) => ({ k, q: JSON.stringify(k) + ':' }));

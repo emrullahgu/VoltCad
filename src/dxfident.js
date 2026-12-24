@@ -296,7 +296,7 @@ function canonNum(v) {
 // Alan adları → sıralı [ad, "ad":] listesi: varlıkların çoğu aynı birkaç biçimdedir (açılış ve kayıt her varlığı özetler)
 const shapes = new Map();
 function shapeOf(names) {
-  const id = names.join('\u0000');
+  const id = names.length + ':' + names.join('\u0000'); // sayı: {} ile {"": …} ayrılır
   let sh = shapes.get(id);
   if (!sh) {
     sh = names.filter((k) => !VOLATILE.has(k)).sort().map((k) => ({ k, q: JSON.stringify(k) + ':', top: !VOLATILE_TOP.has(k) }));

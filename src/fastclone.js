@@ -20,7 +20,7 @@ function copy(v, depth) {
   const proto = Object.getPrototypeOf(v);
   if (proto === AP) {
     const n = v.length, keys = Object.keys(v);
-    if (keys.length !== n) throw BAIL;
+    if (keys.length !== n || (n && keys[n - 1] !== String(n - 1))) throw BAIL; // boşluk ya da adlı alan
     const out = new Array(n);
     for (let i = 0; i < n; i++) { const x = v[i]; out[i] = typeof x === 'number' || typeof x === 'string' ? x : copy(x, depth + 1); }
     return out;

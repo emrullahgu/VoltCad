@@ -80,7 +80,7 @@ registerInit((H) => {
   const D = desktop();
   if (!D || typeof window === 'undefined') return; // tarayıcı: IndexedDB kurtarması (main.js) yeterli
   D.call(NS, 'info', null).then((r) => { S.dir = r?.dir || ''; }).catch(() => {});
-  if (H.modelDoc?.on) onActiveDoc((k, info) => { if (k === 'load' && !info?.switch) { removeCurrent(); cur = fresh(); } }, H);
+  if (H.modelDoc?.on) onActiveDoc((k, info) => { if (k === 'load' && !info?.switch) { cur.closed = true; removeCurrent(); cur = fresh(); } }, H);
   // kayıtta .bak yedeği alınamadı (salt okunur / başka programda açık .bak): çizim kaydedildi, kullanıcı uyarılır
   try {
     D.onExternalChange?.((ev) => {

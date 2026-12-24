@@ -22,3 +22,10 @@ test('alanlar: sıralı, kimlik alanları atılır; özet değeri sabittir', () 
   assert.equal(canonicalContent({ m: new Map([['z', true], ['a', new Uint8Array([1, 2])]]), k: 5n }), '{"k":b5,"m":{"a":[1,2],"z":t}}');
   assert.equal(contentHash({ type: 'LINE', layer: '0', startPoint: { x: 1.5, y: 2, z: 0 } }), '473dd017efd1bfc9');
 });
+
+test('adı boş dizgi olan alan yutulmaz ({} ile karışmaz)', () => {
+  assert.equal(canonicalContent({ q: {} }), '{"q":{}}');
+  assert.equal(canonicalContent({ q: { '': 1 } }), '{"q":{"":1}}');
+  assert.equal(canonicalContent({ q: {} }), '{"q":{}}');
+  assert.notEqual(contentHash({ q: {} }), contentHash({ q: { '': 1 } }));
+});

@@ -56,3 +56,16 @@ test('encodeVcad: düz proje JSON.stringify ile aynı, gömülü resimli proje z
   assert.equal(z.zip, true); assert.equal(z2.zip, true); assert.equal(z.media, 1);
   assert.deepEqual(decodeVcad(z.data).obj, JSON.parse(JSON.stringify(o)));
 });
+
+test('dilimlenen dizide ayraç ve virgül bozukluğu JSON.parse gibi hata verir (veri sessizce atlanmaz)', () => {
+  const pad = 'x'.repeat(30), enc = (x) => new TextEncoder().encode(x);
+  for (const x of [`{"a":["${pad}","${pad}"},"b":1}`, `{"a":[,"${pad}","${pad}"]}`, `{"a":["${pad}","${pad}",]}`, `{"a":["${pad}",,"${pad}"]}`]) {
+    assert.throws(() => JSON.parse(x)); assert.throws(() => parseBigJson(enc(x), parse, { maxText: 20 }), SyntaxError, x);
+  }
+});
+
+test('boşta yazım: uzun katman ve blok listesi de kayıt anındaki haliyle yazılır (yerinde değişebilir)', async () => {
+  const o = { layers: Array.from({ length: 900 }, (_, i) => ({ name: 'K' + i, off: false })), blocks: Array.from({ length: 700 }, (_, i) => ({ name: 'B' + i })), entities: Array.from({ length: 900 }, (_, i) => ({ i })) }, want = JSON.stringify(o);
+  const s = await stringifyIdle(o, { budget: 0, slice: 50, pause: async () => { for (const L of o.layers) L.off = true; for (const b of o.blocks) b.name = 'yeni'; } });
+  assert.equal(s, want);
+});

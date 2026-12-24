@@ -193,3 +193,11 @@ test('kaynak bağları: yenileme / dil değişimi bütün sekmelere bakar; kurul
   assert.ok(m.file_handlers.every((f) => f.launch_type === 'single-client')); assert.ok(m.launch_handler.client_mode.includes('focus-existing'));
   assert.match(rd('electron/main.cjs'), /multi \? \['openFile', 'multiSelections'\]/); assert.match(rd('src/main.js'), /openFile\(undefined, \{ multi: !!EXT\.fileTabs \}\)/);
 });
+
+test('kurtarma kaydının zamanı içeriğin alındığı andır (büyük çizimde metin üretimi uzun sürer)', async () => {
+  let clock = 1000;
+  const w = world({ over: { now: () => clock } });
+  await w.open('A.dwg', 'C:/a.dwg', 900); w.doc.addEntities('y', [line(9)]);
+  const p = w.tabs.writeRec(w.tabs.active); clock = 9000; await p;
+  assert.equal(w.idb.m.get(recKey(w.tabs.sid, w.tabs.active.id)).time, 1000);
+});

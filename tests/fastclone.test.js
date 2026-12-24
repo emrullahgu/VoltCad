@@ -24,3 +24,8 @@ test('özel değerler structuredClone gibi kopyalanır', () => {
   assert.throws(() => fastClone({ f() {} }), { name: 'DataCloneError' });
   assert.deepStrictEqual(fastClone({ a: 1 }), { a: 1 }); // hatadan sonra durum temiz
 });
+
+test('hem boşluğu hem adlı alanı olan dizi (alan sayısı = uzunluk) structuredClone gibi kopyalanır', () => {
+  const a = [1, , 3]; a.ad = 'x'; // eslint-disable-line no-sparse-arrays
+  assert.deepStrictEqual(fastClone({ a }), structuredClone({ a }));
+});

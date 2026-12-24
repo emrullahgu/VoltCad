@@ -257,12 +257,12 @@ export function createTabs(o) {
   }
   async function writeRec(tab) {
     if (!idbOf) return;
-    const idb = idbOf(), rev = tab.rev, i = info(tab);
+    const idb = idbOf(), rev = tab.rev, i = info(tab), time = now(); // içeriğin anı: metin üretimi saniyeler sürebilir
     recBusy = true;
     try {
       const vcad = await stringifyIdle(snapshot(tab)); // görüntü eşzamanlı alınır (sekme değişse de doğru çizim), metin dilim dilim üretilir (büyük çizim donmaz)
       tab.recT = now(); tab.recRev = rev; tab.rec = true;
-      await idb.put(recKey(sid, tab.id), { name: i.name, path: i.path, time: now(), vcad });
+      await idb.put(recKey(sid, tab.id), { name: i.name, path: i.path, time, vcad });
       recFailed = false;
       if (tab.closed || !tab.doc.dirty) { tab.rec = true; await delRec(tab); }
     } catch (err) {
