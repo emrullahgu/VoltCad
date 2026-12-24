@@ -151,6 +151,7 @@ export function textProps(t, styles, mtext = false) {
     : { h: t.textHeight > 0 ? t.textHeight : st?.fixedHeight || t.textHeight, wf: t.xScale > 0 ? t.xScale : 1, obl: Number(t.obliqueAngle) || 0 };
   if (font && font.family !== DEFAULT_FONT) out.ff = font.family;
   if (font?.italic) out.fi = true;
+  if (st?.vertical && (font?.kind === 'shx' || font?.kind === 'shx?')) out.vert = true; // düşey yazı yalnız SHX stilinde vardır
   // u2-9-shx-font: SHX stilleri tek çizgili yazı tipiyle çizilir (çizici src/shx/registry.js ile çözümler); TrueType
   // stillerinde dosya anahtarı (kullanıcı eşlemesi) ve XDATA aile adı (ttfFamily: CSS yığınının başına)
   if (font && (font.kind === 'shx' || font.kind === 'shx?')) {

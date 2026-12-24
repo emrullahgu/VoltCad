@@ -110,7 +110,7 @@ export function alternateText(e, v) {
   const u = dv(e, 'DIMALTU'), k = dv(e, 'DIMALTF');
   const o = { unit: { 6: 4, 7: 5, 8: 2 }[u] || u, frac: u === 6 || u === 7 ? 2 : 0, sep: e._dsep || ',' };
   const s = withTol(e, v * Math.abs(e._lfac || 1) * k, (x, tol) => fmtLength(x, tol ? { ...o, dec: dv(e, 'DIMALTTD'), zin: dv(e, 'DIMALTTZ') } : { ...o, dec: dv(e, 'DIMALTD'), zin: dv(e, 'DIMALTZ'), rnd: dv(e, 'DIMALTRND') }), k);
-  return wrap(e._dv?.DIMAPOST, s, '[]');
+  return wrap(String(e._dv?.DIMAPOST || '').replace(/\\X/gi, ''), s, '[]');
 }
 
 /**

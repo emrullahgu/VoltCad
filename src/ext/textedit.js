@@ -50,8 +50,15 @@ const fontNames = (doc) => [...new Set([...(doc.textStyles?.values?.() || [])].m
 export function applyColumns(x, columns) {
   if (columns && columns.count > 1) {
     x.columnType = 1; x.columnCount = columns.count; x.columnGutter = columns.gutter;
-    x.columnWidth = x.rectWidth > 0 ? x.rectWidth : 0;
-  } else { delete x.columnType; delete x.columnCount; delete x.columnGutter; delete x.columnWidth; }
+    if (!(x.columnWidth > 0)) x.columnWidth = x.rectWidth > 0 ? x.rectWidth : 0;
+    if (columns.height > 0) x.columnHeights = [columns.height]; else delete x.columnHeights;
+  } else { delete x.columnHeights; delete x.columnType; delete x.columnCount; delete x.columnGutter; delete x.columnWidth; }
+}
+
+/** Zemin maskesi: açılınca çizim zemini rengi (2), payı 1,5; var olan renkli zemin korunur */
+export function applyMask(x, on) {
+  if (!!((x.backgroundFill | 0) & 3) === !!on || on === undefined) return;
+  if (on) { x.backgroundFill = (x.backgroundFill | 0) | 2; x.fillBoxScale ||= 1.5; } else { x.backgroundFill &= ~3; if (!x.backgroundFill) { delete x.backgroundFill; delete x.fillBoxScale; } }
 }
 
 // ------------------------------------------------------------------ düzenleyiciler
@@ -69,11 +76,11 @@ async function editMText(H, id) {
   const res = await openMTextEditor({
     src: e.text || '', height: e.textHeight || 2.5, screen: screenOf(H, b[0], b[3]), pxPerUnit: H.renderer?.view?.s || 4,
     baseFont: styleFont(doc, e.styleName), fonts: fontNames(doc),
-    columns: e.columnCount > 1 ? { count: e.columnCount, gutter: e.columnGutter ?? 0 } : null, attachmentPoint: e.attachmentPoint, title: t('Çok satırlı yazı düzenleyicisi'),
+    columns: e.columnCount > 1 ? { count: e.columnCount, gutter: e.columnGutter ?? 0, height: e.columnHeights?.[0] || 0 } : null, mask: !!((e.backgroundFill | 0) & 3), attachmentPoint: e.attachmentPoint, title: t('Çok satırlı yazı düzenleyicisi'),
   });
   if (!res || !res.changed || !doc.items.has(id)) return false;
   if (!mtextPlain(res.text).trim()) { eraseEmpty(H, id); return true; }
-  doc.modifyIds(t('Yazı düzenle'), [id], (x) => { x.text = res.text; x.textHeight = res.height; applyColumns(x, res.columns); });
+  doc.modifyIds(t('Yazı düzenle'), [id], (x) => { x.text = res.text; x.textHeight = res.height; applyColumns(x, res.columns); applyMask(x, res.mask); });
   return true;
 }
 
@@ -325,7 +332,7 @@ registerTool('mtextnew', (ed) => {
     const res = await openMTextEditor({ src: '', height: h0, screen: screenOf(H, x, y), pxPerUnit: H.renderer?.view?.s || 4, baseFont: styleFont(ed.doc, 'Standard'), fonts: fontNames(ed.doc), title: t('Yeni çok satırlı yazı') });
     if (res && mtextPlain(res.text).trim()) {
       const e = { type: 'MTEXT', ...ed.newEntityProps(), insertionPoint: { x, y, z: 0 }, textHeight: res.height, rectWidth: width, attachmentPoint: 1, text: res.text, rotation: (ed.ucs?.a || 0), styleName: 'Standard', lineSpacing: 1 };
-      applyColumns(e, res.columns);
+      applyColumns(e, res.columns); applyMask(e, res.mask);
       ed.app.textHeight = res.height;
       ed.doc.addEntities(t('Çok satırlı yazı'), [e]);
     }

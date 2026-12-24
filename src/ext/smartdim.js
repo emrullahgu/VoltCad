@@ -12,6 +12,7 @@ import {
   analyzePick, pickLabel, lineDimMode, autoRotation, linearDim, radialDim, arcLengthDim, arcAngleDim, angularLinesDim, angular3Dim,
   ordinateDim, ordinateAxis, isChainable, startChain, chainNext, styleOf, dliOf, qdimCollect, qdimBuild, QDIM_MODES, dimValue,
 } from '../smartdim.js';
+import { effectiveStyle, setOverride } from '../dimstyle.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 
 const FOLD = { İ: 'I', Ç: 'C', Ş: 'S', Ğ: 'G', Ü: 'U', Ö: 'O' };
@@ -54,11 +55,15 @@ export function curProps(ed) {
 
 /** DIMDLI (0/boş: otomatik) */
 export function getDli(ed) {
+  const md = getHost()?.modelDoc || ed.doc;
+  if (md?._dimStyles) { const st = effectiveStyle(md); if (st.DIMDLI > 0) return st.DIMDLI * (st.DIMSCALE || 1); } // stil değeri (AutoCAD) önceliklidir
   const v = ed.app?.dimStyle?.dli;
   if (v != null) return +v || 0;
   try { return +(globalThis.localStorage?.getItem(DLI_KEY) || 0) || 0; } catch { return 0; }
 }
 function setDli(ed, v) {
+  const md = getHost()?.modelDoc || ed.doc;
+  if (md?._dimStyles) setOverride(md, 'DIMDLI', v / (effectiveStyle(md).DIMSCALE || 1));
   ed.app.dimStyle = { ...(ed.app.dimStyle || {}), dli: v };
   try { globalThis.localStorage?.setItem(DLI_KEY, String(v)); } catch { /* yok say */ }
 }

@@ -146,6 +146,7 @@ export function parseMText(src) {
       const j = s.indexOf('>%', i + 2);
       if (j > 0) { const raw = s.slice(i, j + 2); push({ ch: raw, raw, f: { ...st } }); i = j + 2; continue; }
     }
+    if (c === '^' && (s[i + 1] === 'I' || s[i + 1] === ' ')) { push({ ch: s[i + 1] === 'I' ? '\t' : '^', raw: s.slice(i, i + 2), f: { ...st } }); i += 2; continue; } // DXF denetim karakteri: sekme, şapka
     if (c === '\r') { i++; continue; }
     if (c === '\n') { lastPara = { ch: '\n', para: true }; push(lastPara); i++; continue; }
     ch(c); i++;
@@ -172,6 +173,7 @@ function cellText(c) {
   if (c.raw != null) return c.raw;
   if (c.stack) return `\\S${c.stack.top}${c.stack.kind}${c.stack.bot};`;
   if (c.ch === '\u00a0') return '\\~';
+  if (c.ch === '\t') return '^I';
   return escText(c.ch);
 }
 
@@ -351,8 +353,8 @@ export function mtextStats(src) {
 /** Dizgede biçim kodu (yalnız \P dışında) var mı — düz yol / zengin yol seçimi için */
 export function hasFormatting(src) {
   const s = String(src ?? '');
-  return /\\[fFHCcWQTALlOoKkSpN]|[{}]/.test(s.replace(/\\\\/g, ''));
+  return /\\[fFHCcWQTALlOoKkSpN]|[{}\t]|\^[I ]|%%[uUoO]/.test(s.replace(/\\\\/g, ''));
 }
 
 /** Düz metni MTEXT'e çevirir (yeni yazı): kaçışlar ve \P */
-export function plainToMText(plain) { return String(plain ?? '').replace(/\r\n?/g, '\n').split('\n').map(escText).join('\\P'); }
+export function plainToMText(plain) { return String(plain ?? '').replace(/\r\n?/g, '\n').split('\n').map((x) => escText(x).replace(/\t/g, '^I')).join('\\P'); }

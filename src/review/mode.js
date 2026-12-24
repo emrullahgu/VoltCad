@@ -114,7 +114,7 @@ export const REVIEW_DENY = Object.freeze([
   'block', 'insert', 'plot', 'panel', 'boq', 'circuit', 'elreport', 'titleblock', 'image', 'light', 'draworder',
   'stretch', 'ellipse', 'arraypolar', 'delcon', 'dynblock', 'mview', 'vpscale', 'layoutnew', 'ucs', 'lengthen',
   'align', 'divide', 'measure', 'reverse', 'pedit', 'xline', 'ray', 'donut', 'laymrg', 'dimarc', 'dimord', 'spline',
-  'polygon', 'chamfer', 'dimrad', 'dimdia', 'dimang', 'dimjogged', 'dimedit', 'dimtedit', 'dimspace', 'dimbreak', 'diminspect', 'dimjogline', 'dimcenter', 'dimstyle', 'table', 'xattach', 'aliasedit', 'break', 'join',
+  'polygon', 'chamfer', 'dimrad', 'dimdia', 'dimang', 'dimjogged', 'dimedit', 'dimtedit', 'dimspace', 'dimbreak', 'diminspect', 'dimjogline', 'dimcenter', 'tcase', 'txt2mtxt', 'justifytext', 'scaletext', 'textmask', 'textunmask', 'dimstyle', 'table', 'xattach', 'aliasedit', 'break', 'join',
   'overkill', 'purge', 'undo', 'redo',
   // çekirdek iç araçları
   'plotwin', 'imageplace', 'tableplace', 'panelplace',

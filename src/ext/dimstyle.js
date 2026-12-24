@@ -13,10 +13,11 @@ import {
   DS_VARS, VAR_NAMES, STANDARD, dsState, effectiveStyle, setCurrent, setOverride, clearOverrides, saveOverridesToStyle, createStyle,
   renameStyle, deleteStyle, errorText, compareStyles, propsFromStyle, fromLegacy, toLegacy, normalizeStyle, normalizeOverrides,
   findName, styleUsage, renamedTo, restyleChanges, isAnyDim, nativeDim, setNativizer, applyCurrentChanges, overrideDimsChanges, serialize, load, importDimStyles,
-  dimStyleRecords, dimStylePairs, dimOverridePairs, dimXdata, setDimXdata, suffixOf, postOf, nameError, styleFromDim, hasOverrides,
+  dimStyleRecords, dimStylePairs, dimOverridePairs, dimXdata, setDimXdata, nameError, styleFromDim, hasOverrides,
 } from '../dimstyle.js';
 import { dimRefHandle, latePairs, varsFromPairs } from '../dim/dxfref.js';
 import { nativizeDim } from '../dim/nativize.js';
+import { dimStyleTabs, drawPreview } from '../ui/dimstyletabs.js';
 import { asciiEscape, decodeU } from '../dxf/sourcedoc.js';
 import { commitAcross } from '../multicommit.js';
 import { t, numLocale, parseNum } from '../i18n.js';
@@ -215,7 +216,6 @@ export function dimStyleManager(ed) {
   return H.openDlg((f, resolve, close) => {
     const list = h('select', { size: 9, style: 'min-width:190px' });
     const info = h('div', { class: 'muted', style: 'font-size:11px;margin-top:4px' });
-    const sample = h('div', { style: 'font:13px monospace;margin:6px 0;padding:4px 6px;border:1px solid var(--border,#555);border-radius:4px' });
     const fill = () => {
       const s = S();
       list.replaceChildren(...Object.keys(s.tbl).sort((a, b) => (a === STANDARD ? -1 : b === STANDARD ? 1 : a.localeCompare(b, numLocale()))).map((k) => h('option', { value: k, selected: k === sel },
@@ -223,46 +223,29 @@ export function dimStyleManager(ed) {
       info.textContent = t('Geçerli: {cur}{ovr}', { cur: s.cur, ovr: hasOverrides(work) ? t(' + geçersiz kılmalar ({n})', { n: Object.keys(s.ovr).length }) : '' });
     };
     // ---------------- düzenleme alanları
-    const F = {};
-    const numIn = (k) => h('input', { type: 'number', step: 'any', min: String(Math.max(0, DS_VARS[k].min ?? 0)), style: 'width:7em' });
-    for (const k of ['DIMSCALE', 'DIMTXT', 'DIMASZ', 'DIMEXO', 'DIMEXE', 'DIMGAP', 'DIMLFAC', 'DIMTSZ']) F[k] = numIn(k);
-    F.DIMDEC = h('select', {}, h('option', { value: '-1' }, t('Otomatik')), ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((n) => h('option', { value: String(n) }, String(n))));
-    F.DIMADEC = h('select', {}, ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((n) => h('option', { value: String(n) }, String(n))));
-    F.DIMDSEP = h('select', {}, h('option', { value: ',' }, t('Virgül (12,5)')), h('option', { value: '.' }, t('Nokta (12.5)')));
-    F.suffix = h('input', { type: 'text', placeholder: t('örn. " mm" veya " m"'), style: 'width:9em' });
-    F.desc = h('input', { type: 'text', style: 'width:16em' });
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', t('Önizleme')); svg.setAttribute('style', 'width:100%;height:170px;border:1px solid var(--border,#555);border-radius:4px');
+    const desc = h('input', { type: 'text', style: 'width:100%' });
+    desc.addEventListener('change', () => { const st = S().tbl[sel]; if (target !== 'style' || !st || st.desc === desc.value) return; st.desc = desc.value.slice(0, 120); touched.add(sel); });
+    const tabs = dimStyleTabs(h, {
+      parseNum, styles: [...(doc.styles?.values?.() || [])].map((x) => x.name).filter(Boolean), blocks: [...(doc.blocks?.keys?.() || [])].filter((n) => !/^\*|^_/.test(n) && !n.includes('|')).slice(0, 500),
+      onSet(k, v) {
+        if (target === 'override') setOverride(work, k, v);
+        else { S().tbl[sel] = normalizeStyle({ ...S().tbl[sel], [k]: v }, sel); touched.add(sel); }
+        show(); fill();
+      },
+    });
     const tgtStyle = h('input', { type: 'radio', name: 'dstgt', checked: true, style: 'width:auto' });
     const tgtOvr = h('input', { type: 'radio', name: 'dstgt', style: 'width:auto' });
-    const baseOf = () => (target === 'override' ? S().tbl[S().cur] : S().tbl[sel]);
     const shown = () => (target === 'override' ? { ...S().tbl[S().cur], ...S().ovr } : S().tbl[sel]);
     const show = () => {
       const st = shown();
       if (!st) return;
-      for (const k of ['DIMSCALE', 'DIMTXT', 'DIMASZ', 'DIMEXO', 'DIMEXE', 'DIMGAP', 'DIMLFAC', 'DIMTSZ']) F[k].value = String(st[k]);
-      F.DIMDEC.value = String(st.DIMDEC); F.DIMADEC.value = String(st.DIMADEC); F.DIMDSEP.value = st.DIMDSEP;
-      F.suffix.value = suffixOf(st.DIMPOST); F.desc.value = st.desc || ''; F.desc.disabled = target === 'override';
-      const ov = target === 'override' ? S().ovr : {};
-      for (const k of VAR_NAMES) { const el = k === 'DIMPOST' ? F.suffix : F[k]; if (el) el.style.outline = k in ov ? '2px solid #e8a33c' : ''; }
-      sample.textContent = t('Örnek: {s}', { s: sampleText(st, doc.units) });
+      tabs.show(st, target === 'override' ? S().ovr : {});
+      desc.value = st.desc || ''; desc.disabled = target === 'override';
+      drawPreview(svg, st, { units: doc.units, blocks: doc.blocks, styles: doc.styles });
       ovrRow.style.display = target === 'override' ? '' : 'none';
     };
-    const read = () => {
-      const vals = {};
-      for (const k of ['DIMSCALE', 'DIMTXT', 'DIMASZ', 'DIMEXO', 'DIMEXE', 'DIMGAP', 'DIMLFAC', 'DIMTSZ']) vals[k] = parseNum(F[k].value);
-      vals.DIMDEC = +F.DIMDEC.value; vals.DIMADEC = +F.DIMADEC.value; vals.DIMDSEP = F.DIMDSEP.value;
-      vals.DIMPOST = String(st0().DIMPOST || '').includes('<>') && suffixOf(st0().DIMPOST) === F.suffix.value ? st0().DIMPOST : postOf(F.suffix.value);
-      if (target === 'override') {
-        for (const k of VAR_NAMES) if (vals[k] !== undefined) setOverride(work, k, vals[k]);
-      } else {
-        const k0 = sel;
-        const before = JSON.stringify(S().tbl[k0]);
-        S().tbl[k0] = normalizeStyle({ ...S().tbl[k0], ...Object.fromEntries(Object.entries(vals).filter(([, v]) => v !== undefined && !(typeof v === 'number' && Number.isNaN(v)))), desc: F.desc.value }, k0);
-        if (JSON.stringify(S().tbl[k0]) !== before) touched.add(k0);
-      }
-      show(); fill();
-    };
-    const st0 = () => baseOf() || {};
-    for (const el of Object.values(F)) el.addEventListener('change', read);
     tgtStyle.addEventListener('change', () => { target = 'style'; show(); });
     tgtOvr.addEventListener('change', () => { target = 'override'; show(); });
     list.addEventListener('change', () => { sel = list.value; if (target === 'override') { target = 'style'; tgtStyle.checked = true; } show(); });
@@ -322,18 +305,13 @@ export function dimStyleManager(ed) {
     cmpA.addEventListener('change', doCmp); cmpB.addEventListener('change', doCmp);
     const updDims = h('input', { type: 'checkbox', checked: true, style: 'width:auto' });
     const asDef = h('input', { type: 'checkbox', style: 'width:auto' });
-    const row = (label, el, hint) => h('label', { title: hint || '' }, label, el);
+    const row = (label, el) => h('label', {}, label, el);
     f.append(h('h2', {}, t('Ölçü stili yöneticisi (DIMSTYLE)')),
       h('div', { style: 'display:flex;gap:14px;flex-wrap:wrap' },
         h('div', {}, list, info, h('div', { class: 'row' }, nameIn), h('div', { class: 'row' }, bNew, bRen), h('div', { class: 'row' }, bCur, bDel), h('div', { class: 'row' }, bFromDim)),
-        h('div', { style: 'flex:1;min-width:320px' },
+        h('div', { style: 'flex:1;min-width:460px' },
           h('div', { class: 'row' }, h('label', { class: 'chk' }, tgtStyle, t(' Seçili stili değiştir')), h('label', { class: 'chk' }, tgtOvr, t(' Geçerli stili geçersiz kıl'))),
-          ovrRow, sample,
-          h('div', { class: 'row' }, row(t('Yazı yüksekliği'), F.DIMTXT, DS_VARS.DIMTXT.label), row(t('Ok boyu'), F.DIMASZ, DS_VARS.DIMASZ.label), row(t('Genel ölçek'), F.DIMSCALE, DS_VARS.DIMSCALE.label)),
-          h('div', { class: 'row' }, row(t('Uzatma kaçıklığı'), F.DIMEXO, DS_VARS.DIMEXO.label), row(t('Uzatma taşması'), F.DIMEXE, DS_VARS.DIMEXE.label), row(t('Yazı boşluğu'), F.DIMGAP, DS_VARS.DIMGAP.label)),
-          h('div', { class: 'row' }, row(t('Ondalık hane'), F.DIMDEC), row(t('Açısal hane'), F.DIMADEC), row(t('Ondalık ayırıcı'), F.DIMDSEP)),
-          h('div', { class: 'row' }, row(t('Ölçek katsayısı'), F.DIMLFAC, DS_VARS.DIMLFAC.label), row(t('Sonek'), F.suffix), row(t('Eğik çizgi boyu'), F.DIMTSZ, DS_VARS.DIMTSZ.label)),
-          row(t('Açıklama'), F.desc),
+          ovrRow, svg, tabs.el, row(t('Açıklama'), desc),
           h('details', { style: 'margin-top:8px', ontoggle: doCmp }, h('summary', {}, t('Karşılaştır')), h('div', { class: 'row' }, cmpA, cmpB), cmpOut))),
       h('label', { class: 'chk', style: 'margin-top:8px' }, updDims, t(' Değişen / yeniden adlandırılan stilleri kullanan ölçüleri güncelle')),
       h('label', { class: 'chk', style: 'margin-top:4px' }, asDef, t(' Geçerli stili yeni çizimlerin varsayılanı yap')),

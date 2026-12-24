@@ -15,6 +15,7 @@ import { isOle, oleInfo, olePlaceholder } from './ole.js'; // u2-1-ole: OLE2FRAM
 import { olePreview, emitPreview } from './ole/preview.js'; // u2-2-ole-onizleme: gömülü önizleme (EMF/WMF/DIB)
 import { hasFormatting } from './text/mtext.js'; // Ü3.7: biçimli MTEXT yerleşimi
 import { layoutMText } from './text/mtextlayout.js';
+import { mtextMask, textDecor, verticalText } from './text/textdraw.js';
 import { fitAligned } from './text/dtext.js';
 import { dimParts, linearGeometry } from './dim/draw.js'; // r5: ölçü çizimi (DIMSTYLE değişkenleri)
 const DIM_KINDS = new Set(['rad', 'dia', 'ang', 'arclen', 'ord', 'jog']);
@@ -501,6 +502,8 @@ export function tess(e, ctx, out) {
         const s = cleanText(str), ft = fitAligned(t, { h: sp.h, wf: sp.wf, w: sp.h > 0 && s ? textWidth(s, sp.h) : 0 });
         if (ft) { text(ft.x, ft.y, ft.h, ft.rot, s, 'left', vmap[va] || 'alphabetic', t.extrusionDirection?.z < -0.5 ? mo : m, ft.wf, sp); break; }
       }
+      if (sp.vert) { verticalText(cleanText(str), sp.h, (c, dy) => { const r = t.rotation || 0; text(pos.x - Math.sin(r) * dy, pos.y + Math.cos(r) * dy, sp.h, r, c, 'center', 'top', t.extrusionDirection?.z < -0.5 ? mo : m, sp.wf, sp); }); break; }
+      for (const [x0, x1, y] of textDecor(str, sp.h, sp.wf, ha, va, textWidth)) { const r = t.rotation || 0, c = Math.cos(r), s = Math.sin(r); pl([pos.x + x0 * c - y * s, pos.y + x0 * s + y * c, pos.x + x1 * c - y * s, pos.y + x1 * s + y * c], false, false, t.extrusionDirection?.z < -0.5 ? mo : m); }
       text(pos.x, pos.y, sp.h, t.rotation || 0, cleanText(str), hmap[ha] || 'left', ha === 4 ? 'middle' : vmap[va] || 'alphabetic', t.extrusionDirection?.z < -0.5 ? mo : m, sp.wf, sp);
       break;
     }
@@ -508,10 +511,11 @@ export function tess(e, ctx, out) {
       const sp = textProps(e, ctx.styles, true); // MTEXT: genişlik faktörü ve eğiklik stilden
       const h = sp.h;
       const rot = e.direction && (e.direction.x || e.direction.y) ? Math.atan2(e.direction.y, e.direction.x) : e.rotation || 0;
-      if (e.columnCount > 1 || hasFormatting(e.text)) { // Ü3.7: biçimli MTEXT (yükseklik, renk, çizgiler, yığın, hizalama, sütun)
+      if (e.columnCount > 1 || e.columnType > 0 || (e.backgroundFill & 19) || hasFormatting(e.text)) { // Ü3.7: biçimli MTEXT (yükseklik, renk, çizgiler, yığın, hizalama, sütun)
         const ip0 = e.insertionPoint;
         const mm0 = mul(m, mul(translate(ip0.x, ip0.y), rotate(rot)));
-        const L = layoutMText(e, { measure: textWidth, baseH: h, wf: sp.wf, width: e.rectWidth > 0 ? e.rectWidth : 0 });
+        const L = layoutMText(e, { measure: textWidth, baseH: h, wf: sp.wf, width: e.columnType > 0 && e.columnWidth > 0 ? e.columnWidth : e.rectWidth > 0 ? e.rectWidth : 0 });
+        mtextMask(e, h, L.box, (r, x) => fill([r], mm0, x), (r) => pl(r, true, false, mm0));
         for (const g of L.glyphs) {
           const n0 = out.length;
           text(g.x, g.y, g.h, 0, g.str, 'left', 'alphabetic', mm0, g.wf, { ...sp, ff: g.ff || sp.ff, fi: g.fi || sp.fi, obl: g.obl ?? sp.obl });

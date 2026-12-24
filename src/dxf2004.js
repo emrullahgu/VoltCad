@@ -1,6 +1,7 @@
 // DXF 2004 (AC1018) yazıcı — MTEXT, LWPOLYLINE, HATCH, SPLINE, ELLIPSE, çizgi kalınlığı, gerçek renk korunur.
 // İskelet (tablolar, sözlükler, yerleşimler) ezdxf ile üretilmiş şablondan gelir; bu modül kayıtları ve varlıkları ekler.
 // Ölçü (DIMENSION), MLEADER, TABLE, LEADER blok/ilkel geometri olarak patlatılarak yazılır.
+import { mtextMaskCodes } from './text/textdraw.js';
 import { polyWidths } from './dxf/polywidth.js';
 import { DXF2004_TEMPLATE } from './dxf-template.js';
 import { nearestAci } from './colors.js';
@@ -473,12 +474,13 @@ export function writeDxf2004(doc, opts = {}) {
         common('MTEXT', e, owner, 'AcDbMText');
         out.pt(10, e.insertionPoint); out.f(40, e.textHeight || 2.5); out.f(41, e.rectWidth || 0);
         out.i(71, e.attachmentPoint || 1); out.i(72, 1);
-        const s = enc(e.text || '');
+        const s = enc(String(e.text || '').replace(/\t/g, '^I'));
         for (let k = 0; k + 250 < s.length; k += 250) out.raw(3, s.slice(k, k + 250));
         out.raw(1, s.slice(Math.floor(Math.max(0, s.length - 1) / 250) * 250));
         out.s(7, styles.name(e.styleName));
         if (e.direction && (e.direction.x || e.direction.y)) out.pt(11, e.direction); else if (e.rotation) out.f(50, e.rotation * R2D);
-        if (e.lineSpacing && e.lineSpacing !== 1) { out.i(73, 1); out.f(44, e.lineSpacing); }
+        if ((e.lineSpacing && e.lineSpacing !== 1) || e.lineSpacingStyle === 2) { out.i(73, e.lineSpacingStyle === 2 ? 2 : 1); out.f(44, e.lineSpacing || 1); }
+        mtextMaskCodes(e, out);
         return;
       }
       case 'ATTDEF': {
