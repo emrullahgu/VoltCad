@@ -6,6 +6,7 @@
 import { captureState, applyState, saveModules, restoreModules, forgetModules } from './state.js';
 import { pathKey, neighbor, afterClose, moveTab, uniqueName, memoryPressure } from './model.js';
 import { recKey, newId } from './session.js';
+import { stringifyIdle } from '../bigjson.js';
 import { projectKeys, projectFor, storeProject, readProjects } from './projects.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -259,7 +260,7 @@ export function createTabs(o) {
     const idb = idbOf(), rev = tab.rev, i = info(tab);
     recBusy = true;
     try {
-      const vcad = JSON.stringify(snapshot(tab)); // eşzamanlı: yazım sürerken sekme değişse de doğru çizim
+      const vcad = await stringifyIdle(snapshot(tab)); // görüntü eşzamanlı alınır (sekme değişse de doğru çizim), metin dilim dilim üretilir (büyük çizim donmaz)
       tab.recT = now(); tab.recRev = rev; tab.rec = true;
       await idb.put(recKey(sid, tab.id), { name: i.name, path: i.path, time: now(), vcad });
       recFailed = false;

@@ -103,6 +103,12 @@ export function x2State(doc) {
   for (const L of doc.layouts || []) for (const vp of L.viewports || []) { const h = nH(vp.handle); if (h) vps.set(h, contentHash(vp)); }
   return { order, vps, ovr: ovrState(doc) };
 }
+/** Sıra yüklemedekiyle birebir aynı mı */
+function sameOrder(a, l) {
+  if (l.length !== a.length) return false;
+  for (let i = 0; i < a.length; i++) if (entKey(l[i]) !== a[i]) return false;
+  return true;
+}
 /** Yüklemeden beri değişenler ({order: kapsayıcı, vps, newVps: [[pafta, pencere]], ovr: KATMAN}); hiçbiri değişmediyse null */
 export function x2Diff(doc, was) {
   if (!was) return null;
@@ -110,6 +116,7 @@ export function x2Diff(doc, was) {
   for (const [k, l] of containersOf(doc)) {
     const a = was.order.get(k);
     if (!a) continue;
+    if (sameOrder(a, l)) continue; // olağan durum: sıra yüklemedeki gibi (kümeler kurulmaz)
     const inA = new Set(a), now = l.map(entKey), inB = new Set(now);
     const oldNow = now.filter((x) => inA.has(x)), oldWas = a.filter((x) => inB.has(x));
     let last = -1; now.forEach((x, i) => { if (inA.has(x)) last = i; });

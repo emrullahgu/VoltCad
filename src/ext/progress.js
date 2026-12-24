@@ -27,7 +27,7 @@ import { toCsv, unitLabel } from '../prices.js';
 import { XLSX_MIME } from '../xlsx.js';
 import { ensureUid } from '../uid.js';
 import { docFromNative, panelsOfNative } from '../compare.js';
-import { decodeVcad, isZip } from '../vcadfile.js';
+import { decodeVcad, vcadInput } from '../vcadfile.js';
 import { idbStore, memoryStore } from '../histstore.js';
 import { listVersionsFor, loadVersion } from '../versions.js';
 import { t, tOut, tn, tnOut, numLocale } from '../i18n.js';
@@ -258,7 +258,7 @@ async function runDiff(src) {
     const f = await pickVcad();
     if (!f) return;
     const u8 = new Uint8Array(f.data instanceof ArrayBuffer ? f.data : f.data.buffer || f.data);
-    const pack = decodeVcad(isZip(u8) ? u8 : decodeText(u8));
+    const pack = decodeVcad(vcadInput(u8, decodeText));
     if (pack.obj?.format !== 'voltcad') throw new Error(t('VoltCAD proje dosyası değil'));
     oldRows = rowsOfNative(pack.obj, f.name, cs); label = t('{name} → güncel çizim', { name: f.name });
   }

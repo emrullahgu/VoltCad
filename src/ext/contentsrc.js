@@ -6,7 +6,7 @@
 import { getHost, registry } from '../ext-api.js';
 import { CadDocument } from '../document.js';
 import { contentLoadSteps, loadQuiet } from '../quietload.js';
-import { decodeVcad, isZip } from '../vcadfile.js';
+import { decodeVcad, vcadInput } from '../vcadfile.js';
 import { importDimStyles } from '../dimstyle.js';
 import { blockDeps } from '../block/core.js';
 import { blockPreviewSvg } from '../palettes.js';
@@ -69,7 +69,7 @@ async function parse(name, data) {
   const buf = data instanceof ArrayBuffer ? data.slice(0) : new Uint8Array(data).slice().buffer;
   const d = new CadDocument();
   if (/\.vcad$/i.test(name)) {
-    const o = decodeVcad(isZip(buf) ? buf : decodeText(buf)).obj;
+    const o = decodeVcad(vcadInput(buf, decodeText)).obj;
     if (o?.format !== 'voltcad') throw new Error(t('VoltCAD proje dosyası değil'));
     const saved = registry.nativeHooks; // kancalar yüklenen belgeyi geçerli çizim sayar
     registry.nativeHooks = [];
