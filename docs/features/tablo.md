@@ -41,6 +41,7 @@ Tablo, `_tbl` modelini taşıyan bir INSERT'tir; çizimi `*U…` bloğunda tutul
 | Kopyalanan ACAD_TABLE | Kopya INSERT + blok olur, asıl tablo kalır |
 | Yalnız taşınan, döndürülen, katmanı değişen ACAD_TABLE | ACAD_TABLE kalır, yalnız bu değerler değişir |
 | Hücresi düzenlenen ya da yeni eklenen tablo | INSERT + blok. Model VOLTCAD XDATA'sında durur, VoltCAD yine tablo olarak açar. Hücredeki blokların öznitelik değerleri (ör. pano kodu) blokla birlikte korunur. Kayıt raporunda ACAD_TABLE "dönüştürüldü" görünür |
+| Bir hücresinin bloğu dosyada bulunamayan tablo | Blok önce tablonun çiziminde aranır. Orada da yoksa tablo hücre hücre düzenlenmez (açık iletiyle reddedilir): çizimi ve ACAD_TABLE kaydı aynen kalır, yalnız yeri ve katmanı değişir. Bul/Değiştir de bu tabloya dokunmaz |
 | Yama dışı yazım (yeni dosya, DWG, eski sürüm) | INSERT + blok |
 | Yeni ya da değiştirilen tablo stili | Kaynaktaki TABLESTYLE eski haliyle kalır; yeni hali, stili kullanan tabloların XDATA'sında durur ve VoltCAD açınca geçerli olur (raporda "dönüştürüldü"). Hiçbir tablonun kullanmadığı yeni stil DXF'e yazılmaz (raporda "kaybolan"); `.vcad` saklar |
 

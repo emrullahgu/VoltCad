@@ -1,5 +1,7 @@
 {
+  "{n} tablo eşleşmesi değiştirilmedi (tablonun bir hücresindeki blok bulunamadı)": "{n} table matches were not replaced (the block in one of the table's cells was not found)",
   "İnceleme modu: tablo düzenlenemez (çıkmak için INCELE)": "Review mode: tables cannot be edited (INCELE to exit)",
+  "Tablo düzenlenemez: bir hücresinin bloğu bulunamadı; düzenleme o hücrenin içeriğini silerdi": "The table cannot be edited: the block of one of its cells was not found; editing would delete the content of that cell",
   "Tablo bu sırada silinmiş; değişiklik uygulanamadı": "The table was deleted meanwhile; the change was not applied",
   "Tablo düzenle": "Edit table",
   "Tablo değişti: DXF kaydında tablo nesnesi yerine çizimi aynı olan blok yazılır (VoltCAD tablo olarak açar)": "Table changed: when saving to DXF, a block that looks the same is written instead of the table object (VoltCAD opens it as a table)",
