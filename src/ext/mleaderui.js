@@ -4,7 +4,7 @@
 import { getHost, getSysvar, setSysvar } from '../ext-api.js';
 import { registerEntityProps } from '../props/registry.js';
 import {
-  styleTable, normalizeStyle, cleanStyleName, BALLOON_BLOCK, BUILTIN_STYLES, ATTACH_TYPES, isNativeML, canNativize, nativizeMLeader, layoutMLeader, restyleMLeader, getStyle,
+  styleTable, normalizeStyle, cleanStyleName, BALLOON_BLOCK, BUILTIN_STYLES, ATTACH_TYPES, isNativeML, canNativize, nativizeMLeader, layoutMLeader, restyleMLeader, getStyle, isMLeader, mlStyleName,
 } from '../mleader.js';
 import { rawToVal, toRaw, RGB_BASE } from '../mleaderdraw.js';
 import { commitAcross } from '../multicommit.js';
@@ -75,8 +75,19 @@ registerEntityProps('LEADER', [
 /** Stil belgenin herhangi bir yerinde (model, bütün paftalar, blok tanımları) kullanılıyor mu */
 export function mlStyleUsed(doc, name) {
   let n = 0;
-  forEachEntity(doc._model || doc, (e) => { if ((e._ml?.style || e._mlr?.style) === name) n++; });
+  forEachEntity(doc._model || doc, (e) => { if (isMLeader(e) && mlStyleName(e) === name) n++; });
   return n > 0;
+}
+/**
+ * Dosyadan okunan MLEADER'ın kendi genel ölçeği (DXF 45; ör. ek açıklamalı nesne) stil tablosundaki boylara girmemişse o ölçek, yoksa 1.
+ * Ok boyu dosyada ölçeksiz durur (DXF 42): ölçeklisi stilinkiyse nesnede ezilmiş sayılmasın diye ölçeklenir.
+ */
+function fileScale(x, so, native) {
+  const K = +x.contentScale, eq = (a, b) => b > 0 && Math.abs(a - b) < 1e-6 * b;
+  if (!(K > 0) || K === 1) return 1;
+  const f = eq(x.textHeight, so.h * K) || (x._ml.kind === 'block' && eq(x._ml.bs, so.bs * K)) ? K : 1;
+  if (!native && eq(x.arrowheadSize * K, (so.asz || so.h) * f)) x.arrowheadSize *= K;
+  return f;
 }
 /**
  * Stil değişikliklerini tabloya ve o stildeki MLEADER'lara (nesnede ezilenler hariç) tek geri alma adımıyla uygular: model, bütün
@@ -86,10 +97,13 @@ export function commitStyles(ed, work) {
   const md = ed.doc._model || ed.doc, before = clone(styleTable(md)), after = clone(work), per = new Map(), blocks = [];
   let count = 0;
   const next = (e) => {
-    const n = e?._ml?.style, so = n && before[n], sn = n && after[n];
-    if (!so || !sn || !isNativeML(e) || JSON.stringify(so) === JSON.stringify(sn)) return null;
+    if (!isMLeader(e) || !ok(e)) return null;
+    const n = mlStyleName(e), so = before[n], sn = after[n];
+    if (!so || !sn || JSON.stringify(so) === JSON.stringify(sn)) return null;
     const x = clone(e);
-    return restyleMLeader(x, so, sn, md.blocks, md.textStyles) ? x : null;
+    if (!nativizeMLeader(x)) return null; // dosyadan geldiği gibi duran nesne ancak stil onu değiştirecekse çevrilir
+    const f = fileScale(x, so, !!e._ml), Z = (s) => (f === 1 ? s : { ...s, ...Object.fromEntries(['h', 'asz', 'dogleg', 'gap', 'bs'].map((k) => [k, s[k] * f])) });
+    return restyleMLeader(x, Z(so), Z(sn), md.blocks, md.textStyles) ? x : null;
   };
   const scan = (d) => {
     const ch = [];
@@ -117,6 +131,13 @@ export function commitStyles(ed, work) {
   return count;
 }
 
+/** Değişen stilleri kullandığı halde VoltCAD biçimine çevrilemediği için güncellenemeyen MLEADER sayısı */
+export function mlSkipped(doc, work) {
+  const md = doc._model || doc, tab = styleTable(md);
+  let n = 0;
+  forEachEntity(md, (e) => { if (!isMLeader(e) || ok(e)) return; const k = mlStyleName(e); if (tab[k] && work[k] && JSON.stringify(tab[k]) !== JSON.stringify(work[k])) n++; });
+  return n;
+}
 export function mleaderStyleDialog(ed) {
   const H = getHost(), h = H.h, doc = ed.doc, tab = styleTable(doc), work = clone(tab);
   let cur = getSysvar('CMLEADERSTYLE', 'Standard');
@@ -168,7 +189,7 @@ export function mleaderStyleDialog(ed) {
           h('p', { class: 'muted', style: 'font-size:11px;max-width:420px' }, t('Stil değişince bu stildeki MLEADER\'lar da güncellenir; nesnede ayrıca değiştirilmiş özellikler korunur.')))),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { read(); commitStyles(ed, work); resolve(work); close(); ed.app?.message?.(t('MLEADER stilleri kaydedildi ({v})', { v: Object.keys(work).length })); } }, t('Tamam'))));
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { read(); const skip = mlSkipped(doc, work); commitStyles(ed, work); resolve(work); close(); ed.app?.message?.(t('MLEADER stilleri kaydedildi ({v})', { v: Object.keys(work).length }) + (skip ? '. ' + t('{n} MLEADER bu biçimde düzenlenemediği için güncellenmedi', { n: skip }) : ''), !!skip); } }, t('Tamam'))));
     fill(); show();
   });
 }

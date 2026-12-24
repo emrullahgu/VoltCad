@@ -23,6 +23,8 @@ const P3 = (x, y) => ({ x, y, z: 0 });
 const xy = (p) => (p && Number.isFinite(p.x) && Number.isFinite(p.y) ? [p.x, p.y] : null);
 const unit = (v, d = [1, 0]) => { const L = Math.hypot(v[0], v[1]); return L > 1e-12 ? [v[0] / L, v[1] / L] : d; };
 export const isMLeader = (e) => e?.type === 'MULTILEADER' || e?.type === 'MLEADER';
+/** Nesnenin stil adı, stil tablosundaki haliyle (dosyadan okunan ad da tabloya temizlenerek girer) */
+export const mlStyleName = (e) => cleanStyleName(e._ml?.style || e._mlr?.style) || 'Standard';
 /** VoltCAD'in düzenleyebildiği yerel MLEADER mı */
 export const isNativeML = (e) => isMLeader(e) && !!e._ml && !e._xf && !e._pass?.raw;
 
@@ -130,7 +132,7 @@ export function canNativize(e) {
 export function nativizeMLeader(e) {
   if (isNativeML(e)) return true;
   if (!canNativize(e)) return false;
-  const M = e._xf, ins = e._mlr?.ins, sec = e.leaderSections[0], style = e._mlr?.style || 'Standard';
+  const M = e._xf, ins = e._mlr?.ins, sec = e.leaderSections[0], style = mlStyleName(e);
   delete e._xf;
   e._ml = { v: 1, style, kind: ins ? 'block' : 'mtext' };
   e.textDirection ||= P3(Math.cos(e.textRotation || 0), Math.sin(e.textRotation || 0));
