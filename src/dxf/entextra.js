@@ -113,6 +113,8 @@ export function applyExtra(db, map) {
       if (typeof ed.isCCW === 'number') ed.isCCW = ed.isCCW !== 0; // 0/1 sayı gelir: saat yönü kenarlar ters çiziliyordu
       if (ed.type === 3 && ed.end) ed.lengthOfMinorAxis = (ed.lengthOfMinorAxis || 0) * Math.hypot(ed.end.x, ed.end.y); // gelen değer orandır
     }
+    // çoklu kılavuzun ok boyu genel ölçekten (45) önceki değerdir; yazı ve kırılma boyları ölçekli gelir: 1:50 kılavuzda ok 50 kat küçük kalıyordu
+    if ((e.type === 'MULTILEADER' || e.type === 'MLEADER') && e.contentScale > 0 && e.contentScale !== 1 && e.arrowheadSize > 0) e.arrowheadSize *= e.contentScale;
     const x = map?.[normHandle(e.handle)] || {};
     if (x.th && THICK.has(e.type)) e.thickness = x.th;
     if (x.el) {

@@ -1,7 +1,7 @@
 // Çizim dokümanı: katmanlar, bloklar, varlıklar, geri al / yinele
 import { transformMLine } from './mline.js';
 import { ACI, ACI_TWIN, rgbIntToHex } from './colors.js';
-import { tess, primsBBox, I, apply, mul, rotate, translate, lwValue, newTessPass, TESS_LIMITS } from './geometry.js';
+import { tess, primsBBox, I, apply, mul, rotate, translate, lwValue, newTessPass, TESS_LIMITS, mirrorText } from './geometry.js';
 import { registry as EXT, notifyCommit } from './ext-api.js';
 import { layerPlotProps } from './plot/layerprops.js'; // Ü4.6
 import { solve as solveConstraints } from './constraints.js';
@@ -497,6 +497,7 @@ export class CadDocument {
 }
 
 // ---------- Varlık dönüşümü (taşı / döndür / ölçekle / aynala) ----------
+mirrorText.move = (e, m) => { const c = clone(e); transformEntity(c, m); return c; };
 const POINT_KEYS = ['startPoint', 'endPoint', 'center', 'insertionPoint', 'position', 'corner1', 'corner2', 'corner3', 'corner4',
   'definitionPoint', 'textPoint', 'subDefinitionPoint1', 'subDefinitionPoint2', 'centerPoint', 'arcPoint', 'leaderEndPoint',
   'firstPoint', 'basePoint', 'location', 'alignmentPoint', 'textLocation'];
@@ -622,8 +623,9 @@ export function transformEntity(e, m) {
       e.textHeight = (e.textHeight || 2.5) * sc; e.rectWidth = (e.rectWidth || 0) * sc;
       const hasDir = e.direction && (e.direction.x || e.direction.y);
       if (mir) {
-        const r0 = hasDir ? Math.atan2(e.direction.y, e.direction.x) : e.rotation || 0;
-        const r1 = readableAngle(ang - r0, r0);
+        // yön (DXF 11) yukarıda VEC_KEYS ile zaten aynalandı: özgün açı ondan geri bulunur (ikinci kez yansıtılırsa yazı eski açısında kalıyordu)
+        const a1 = hasDir ? Math.atan2(e.direction.y, e.direction.x) : ang - (e.rotation || 0);
+        const r1 = readableAngle(a1, ang - a1);
         if (hasDir) { e.direction.x = Math.cos(r1); e.direction.y = Math.sin(r1); } else e.rotation = r1;
       } else if (!hasDir) e.rotation = (e.rotation || 0) + ang;
       break;

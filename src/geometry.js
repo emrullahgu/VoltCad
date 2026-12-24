@@ -374,6 +374,9 @@ function ellipsePlan(e) {
   return out;
 }
 
+/** Aynalanan ölçünün bloğundaki yazıyı dönüştüren işlev (document.js verir: MIRRTEXT = 0 kuralı tek yerde) */
+export const mirrorText = { move: null };
+
 export function tess(e, ctx, out) {
   if (e.isVisible === false) return;
   const layer = e.layer === '0' && ctx.layer ? ctx.layer : e.layer || '0';
@@ -591,7 +594,9 @@ export function tess(e, ctx, out) {
             }
           } else {
             childCtx.m = m;
-            children(blk.entities);
+            const x = e._xf, back = x && x[0] * x[3] - x[1] * x[2] < 0 && mirrorText.move; // aynalanan ölçünün yazısı okunur kalır (kaydedilen bloktaki gibi)
+            if (!back) children(blk.entities);
+            else for (const be of blk.entities) { const tx = be.type === 'TEXT' || be.type === 'MTEXT'; childCtx.m = tx ? ctx.m : m; children([tx ? back(be, x) : be]); }
           }
         } finally {
           if (!ctx.budget && pass) { // üst düzey başvuru bitti: harcama ortak bütçeye yazılır
