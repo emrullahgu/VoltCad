@@ -242,3 +242,36 @@ test('Windows kurulumu: dosya türü adları package.json ile aynı; sahip korun
   assert.deepEqual(listed.sort(), fa.map((x) => [x.ext, x.name]).sort());
   for (const m of ['customInit', 'customInstall', 'customUnInstall']) assert.match(nsh, new RegExp('!macro ' + m + '\\r?\\n'));
 });
+test('aynı dosya iki yolla: açık olan yol kullanılır; kopya, sabit bağlantı ve yanıtsız sürücü ayrı sayılır', async () => {
+  const { sameOpenFile } = require('../electron/samefile.cjs');
+  const tmp = tmpDir(), real = path.join(tmp, 'gerçek'), alias = path.join(tmp, 'takma'), copy = path.join(tmp, 'kopya');
+  for (const d of [real, copy]) fs.mkdirSync(d);
+  fs.symlinkSync(real, alias, 'junction');
+  const f = path.join(real, 'Şalt.dxf'), g = path.join(alias, 'Şalt.dxf'), c = path.join(copy, 'Şalt.dxf');
+  fs.writeFileSync(f, 'x'); fs.copyFileSync(f, c); const s = fs.statSync(f); fs.utimesSync(c, s.atime, s.mtime);
+  const same = (p, open, fsp = fs.promises) => sameOpenFile(fsp, p, open, { keyOf: path.resolve, timeout: 50 });
+  assert.equal(await same(g, [c, f]), f);
+  assert.equal(await same(f, [f]), null); assert.equal(await same(c, [f]), null); assert.equal(await same(g, []), null);
+  assert.equal(await same(path.join(tmp, 'yok', 'Şalt.dxf'), [f]), null);
+  assert.equal(await same(g, [f], { stat: () => new Promise(() => {}) }), null);
+  fs.linkSync(f, path.join(copy, 'b.dxf')); assert.equal(await same(g, [f]), null, 'sabit bağlantı');
+  // ana süreç: izlenen dosya takma yolla gelirse açık yolu gönderilir; Farklı kaydet penceresinde takma yol seçilirse yazılmaz
+  fs.unlinkSync(path.join(copy, 'b.dxf'));
+  const M = loadMain(tmp), w = await M.start();
+  M.on['renderer-ready']({}); M.app['second-instance']({}, ['x.exe', f], tmp);
+  await until(() => opened(w).length === 1); await M.H['watch-file']({}, f);
+  try {
+    M.app['second-instance']({}, ['x.exe', g], tmp); await until(() => opened(w).length === 2);
+    assert.deepEqual(opened(w), [f, f]);
+    M.fake.dialog.showSaveDialog = async () => ({ filePath: g });
+    assert.equal(await M.H['save-file']({}, { data: 'olmaz', avoid: [f] }), null);
+    assert.match(M.box.at(-1).message, /başka bir sekmede açık/); assert.equal(fs.readFileSync(f, 'utf8'), 'x');
+  } finally { await M.H['watch-file']({}, null); }
+});
+test('kurtarma: çöken süreç depoyu hâlâ tutuyorsa yeniden denenir; hiç açılmazsa söylenir', async () => {
+  const { _test } = await import('../src/ext/filetabs.js');
+  let n = 0; const rec = { name: 'a.dxf', time: 1, vcad: '{}' };
+  const idb = (bad) => ({ keys: async () => { if (++n <= bad) throw new Error('kilitli'); return ['rec:eski:1']; }, get: async () => rec });
+  assert.deepEqual((await _test.readOrphans(idb(2), 3, 1)).map((r) => r.key), ['rec:eski:1']);
+  n = 0; await assert.rejects(_test.readOrphans(idb(9), 3, 1), /kilitli/); assert.equal(n, 3);
+});

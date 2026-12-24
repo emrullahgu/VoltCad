@@ -264,10 +264,19 @@ function askRecover(rows) {
         h('button', { class: 'btn', type: 'button', onclick: done(null) }, t('Sonra sor')), h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: done('open') }, t('Kurtar'))));
   });
 }
+/** Çöken süreç dosyaları birkaç saniye tutabilir: hemen yeniden açılışta depo ilk denemede açılmayabilir */
+async function readOrphans(idb, tries = 5, pause = 1500) {
+  for (let i = 1; ; i++) {
+    try { return await orphanRecords(idb, { sid: M?.sid, locks: globalThis.navigator?.locks }); } catch (err) {
+      if (i >= tries) { toast(t('Kurtarma kayıtları okunamadı ({msg}). Programı kapatıp yeniden açın.', { msg: err?.message || err }), true); throw err; }
+      await new Promise((r) => setTimeout(r, pause));
+    }
+  }
+}
 async function recover() {
   const idb = host.tabCore.idb();
   try {
-    const rows = await orphanRecords(idb, { sid: M.sid, locks: navigator.locks });
+    const rows = await readOrphans(idb);
     if (rows.length) {
       while (modalOpen()) await new Promise((r) => setTimeout(r, 300));
       const a = await askRecover(rows);
@@ -361,4 +370,4 @@ if (HAS_DOM) {
     paint();
   });
 }
-export const _test = { get M() { return M; }, get strip() { return strip; }, render, onKey, recover, restoreSession };
+export const _test = { get M() { return M; }, get strip() { return strip; }, render, onKey, recover, readOrphans, restoreSession };

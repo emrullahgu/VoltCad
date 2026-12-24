@@ -94,7 +94,7 @@ function createWatcher({ fsp, statOf, sameStat, keyOf, emit, interval = 2000, se
       return { path: w.path, known, disk: (await peek(w)) ?? null };
     },
     isCurrent: (p) => current != null && current === keyOf(p),
-    poll, size: () => files.size,
+    poll, size: () => files.size, paths: () => [...files.values()].map((w) => w.path),
     stop() { current = null; back = new Set(); prune(); },
   };
 }

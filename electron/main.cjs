@@ -161,7 +161,10 @@ function dwlTake(t) {
 function dwlRelease(t) { const k = keyOf(t); savesafe.dwlDrop(fs, heldDwl.get(k)); heldDwl.delete(k); }
 function releaseAllDwl() { for (const h of heldDwl.values()) savesafe.dwlDrop(fs, h); heldDwl.clear(); }
 
-const readForRenderer = (p) => fileio.readFileFor(p);
+// Eşlenmiş sürücü ↔ ağ yolu: dosya başka bir yolla zaten açıksa açık olan yol kullanılır → o sekmeye geçilir (electron/samefile.cjs)
+const { sameOpenFile } = require('./samefile.cjs');
+const openPaths = () => new Set([...watcher.paths(), ...heldLocks.values()]);
+async function readForRenderer(p) { return fileio.readFileFor((await sameOpenFile(fs.promises, p, openPaths(), { keyOf })) || p); }
 
 let asking = false; // Ü5.9: soru oluşturucuya bırakıldı ve henüz yanıt / durum gelmedi
 let quitting = false, closeAsQuit = false; // Ü2.5: "kaydet ve kapat" uygulamadan çıkışla başladıysa çıkış sürdürülür
@@ -197,7 +200,7 @@ async function pumpOpen() {
       if (f && (!hasWin() || !rendererReady)) break; // sayfa yeniden yükleniyor: sırada kalır
       openQueue.shift();
       if (!f) continue;
-      trust(p); recentDoc(p);
+      trust(f.path); recentDoc(p);
       win.webContents.send('open-file', f);
     }
   } finally { pumping = false; }
@@ -412,7 +415,7 @@ ipcMain.on('renderer-ready', (e) => {
   rendererReady = true;
   return sendOpen();
 });
-async function openChosen(p) { const f = await readForRenderer(p); trust(p); recentDoc(p); return f; }
+async function openChosen(p) { const f = await readForRenderer(p); trust(f.path); recentDoc(p); return f; }
 ipcMain.handle('open-file', async (_e, filters, opts) => {
   const multi = opts?.multi === true; // Ü5.9: her dosya kendi sekmesinde açılır
   const r = await dialog.showOpenDialog(win, { title: t('Dosya aç'), defaultPath: await startDir(), properties: multi ? ['openFile', 'multiSelections'] : ['openFile'], filters: Array.isArray(filters) && filters.length ? [...filters, { name: t('Tüm dosyalar'), extensions: ['*'] }] : [{ name: t('CAD çizimleri'), extensions: ['dwg', 'dxf'] }, { name: t('VoltCAD projesi'), extensions: ['vcad'] }, { name: t('PDF / LISP / Script / Koordinat / Resim'), extensions: ['pdf', 'lsp', 'scr', 'csv', 'txt', 'png', 'jpg', 'jpeg', 'webp'] }, { name: t('Tüm dosyalar'), extensions: ['*'] }] });
@@ -437,7 +440,7 @@ ipcMain.on('recent-clear', () => { if (app.isPackaged) { try { app.clearRecentDo
 
 ipcMain.handle('save-file', (e, req) => saveFile(e, req).catch((err) => { throw err?.code ? fileio.friendly(err, { write: true }) : err; }));
 async function saveFile(_e, { defaultName, path: p, data, filters, backup, expect, avoid }) {
-  const open = new Set((Array.isArray(avoid) ? avoid.slice(0, 500) : []).filter((x) => typeof x === 'string' && x).map(keyOf)); // Ü5.9: öbür sekmelerde açık dosyalar
+  const elsewhere = new Set((Array.isArray(avoid) ? avoid.slice(0, 500) : []).filter((x) => typeof x === 'string' && x)), open = new Set([...elsewhere].map(keyOf)); // Ü5.9: öbür sekmelerde açık dosyalar
   let target = typeof p === 'string' && p && isTrusted(p) && SAVE_EXT.test(p) && savesafe.typeMatches(p, data) ? p : null; // Ü2.6: .dwg'ye yalnız DWG baytları
   // Ü2.6: expect {size, sha256} — oluşturucunun bildiği son disk içeriği. Penceresiz yazımda dosya bundan farklıysa (başkası
   // kaydetmiş) hiçbir şey yazılmaz, {conflict: true} döner. Pencerede seçilen hedefte işletim sisteminin üzerine yazma onayı geçerlidir.
@@ -465,7 +468,7 @@ async function saveFile(_e, { defaultName, path: p, data, filters, backup, expec
     const g = await checkoutGuard(target, filters);
     if (!g) return null;
     target = g.target;
-    if (open.has(keyOf(target))) { // iki sekme aynı dosyaya bağlanırsa biri öbürünün çalışmasını ezer
+    if (open.has(keyOf(target)) || await sameOpenFile(fs.promises, target, elsewhere, { keyOf })) { // iki sekme aynı dosyaya bağlanırsa biri öbürünün çalışmasını ezer
       await dialog.showMessageBox(win, { type: 'warning', buttons: [t('Tamam')], noLink: true, title: t('Kaydet'), message: t('{name} başka bir sekmede açık; farklı bir ad seçin.', { name: path.basename(target) }) });
       return null;
     }

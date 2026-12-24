@@ -1818,7 +1818,7 @@ const IDB = {
       try {
         const r = indexedDB.open('voltcad', 1);
         r.onupgradeneeded = () => r.result.createObjectStore('kv');
-        r.onsuccess = () => { this.db = r.result; res(this.db); };
+        r.onsuccess = () => { const db = r.result; this.db = db; db.onclose = () => { if (this.db === db) this.db = null; }; res(db); }; // depo zorla kapandıysa sonraki yazım yeniden açar
         r.onerror = () => rej(r.error);
       } catch (e) { rej(e); }
     });
