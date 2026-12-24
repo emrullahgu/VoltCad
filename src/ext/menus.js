@@ -267,7 +267,7 @@ function installAccess(ed) {
   installTabs(document.querySelector('#panel .tabs'), '.tab');
   if (dlg) installDialogKeys(dlg);
   if (canvas?.setAttribute && !canvas.getAttribute('aria-label')) { canvas.setAttribute('role', 'application'); canvas.setAttribute('aria-label', t('Çizim alanı')); }
-  if (window.desktop) installRegionKeys({ canvas, blocked: () => !!dlg?.open || menuOpen() || document.body.classList.contains('clean-screen') });
+  if (window.desktop) installRegionKeys({ canvas, blocked: () => !!document.querySelector('dialog[open], .vc-am') || menuOpen() || document.body.classList.contains('clean-screen') });
 }
 function mount() {
   const top = HAS_DOM && document.querySelector('.topbar');

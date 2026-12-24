@@ -314,3 +314,31 @@ test('pencere: yalnız "Kapat" olan hesap penceresinde ve tabloda Enter değeri 
   assert.equal(document.activeElement, b, 'yeniden çizilince aynı sıradaki kutu');
   last.replaceChildren(el('button', { class: 'btn' }, 'Kapat')); log.length = 0; b.key('Enter'); assert.deepEqual(log, ['b'], 'içteki birincil düğmeye basılmaz');
 });
+
+test('palette Esc: Enter ile uygulanan değerden ve listeden seçimden sonra da odak çizime döner', () => {
+  const w = world(), inp = el('input', {}), sel = el('select', {}); body.append(el('section', { class: 'dock-stack' }, inp, sel));
+  focus.installPaletteEscape({ busy: () => false, leave: () => w.canvas.focus() });
+  for (const x of [inp, sel]) {
+    x.focus(); x.fire('focusin'); x.value = '7'; press('Escape'); assert.equal(document.activeElement, x, 'uygulanmamış değer');
+    x.fire('change'); press('Escape'); assert.equal(document.activeElement, w.canvas);
+  }
+});
+
+test('Alt+PrtSc (yalnız keyup gelir) harfleri açmaz, açık menüyü kapatmaz', () => {
+  const w = world(); press('Alt', { altKey: true }); press('PrintScreen', { altKey: true }, 'keyup'); press('Alt', {}, 'keyup'); assert.ok(!w.tips.active);
+  w.bar.focus(); press('Enter'); press('Alt', { altKey: true }); press('PrintScreen', { altKey: true }, 'keyup'); press('Alt', {}, 'keyup'); assert.ok(menuOpen()); closeMenus();
+});
+
+test('pencere: birincil düğme değeri reddederse odak yazılan kutuda kalır', () => {
+  world(); const dlg = el('dialog', {}); dlg.open = true; body.append(dlg); focus.installDialogKeys(dlg);
+  const inp = el('input', {}); let n = 0; inp.blur = () => { document.activeElement = body; };
+  dlg.append(inp, el('div', { class: 'actions' }, el('button', { class: 'btn primary', onclick: () => n++ }, 'Tamam')));
+  inp.focus(); inp.key('Enter'); assert.equal(n, 1); assert.equal(document.activeElement, inp);
+});
+
+test('üst çubuk menüsünde klavyeyle seçilen öğeden sonra odak düğmededir; fareyle seçimde değişmez', () => {
+  const w = world(), btn = el('button', {}, 'Dışa aktar'), row = el('button', {}, 'PNG'), top = el('div', { class: 'topbar' }, el('div', { class: 'menu' }, btn, el('div', { class: 'menu-list' }, row)));
+  body.append(top); focus.installTopMenus(top); btn.focus(); press('ArrowDown'); assert.equal(document.activeElement, row);
+  row.fire('click', { detail: 0 }); assert.equal(document.activeElement, btn);
+  w.canvas.focus(); row.fire('click', { detail: 1 }); assert.equal(document.activeElement, w.canvas);
+});

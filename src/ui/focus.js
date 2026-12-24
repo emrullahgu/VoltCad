@@ -135,6 +135,8 @@ export function installTopMenus(root) {
     for (const b of w.querySelectorAll('.menu-list button')) { b.setAttribute('role', 'menuitem'); b.setAttribute('tabindex', '-1'); }
     watch?.observe(w, { attributes: true, attributeFilter: ['class'] });
     const show = (on) => { w.classList.toggle('open', on); paint(w); };
+    // klavyeyle seçilen öğe: odak işten önce düğmeye döner. Yoksa açılan pencere kapanınca gizlenmiş öğeye dönemez, odak kaybolur
+    w.addEventListener('click', (e) => { if (!e.detail && e.target?.closest?.('.menu-list button')) btnOf(w).focus(); }, true);
     btnOf(w).addEventListener('click', (e) => { if (!e.detail && w.classList.contains('open')) rows(w)[0]?.focus(); }); // Enter / Boşluk ile açıldı
     w.addEventListener('keydown', (e) => {
       const L = rows(w), i = L.indexOf(e.target), onBtn = btnOf(w) === e.target, done = () => { e.preventDefault(); e.stopPropagation(); };
@@ -197,6 +199,7 @@ const FIELD = /^(INPUT|SELECT|TEXTAREA)$/;
 export function installPaletteEscape({ busy, leave }) {
   let at = null, was = '';
   document.addEventListener('focusin', (e) => { at = e.target; was = at?.value; }, true);
+  document.addEventListener('change', (e) => { if (e.target === at) was = at.value; }, true); // uygulanmış değer yarım sayılmaz (Enter, listeden seçim)
   document.addEventListener('keydown', (e) => {
     const a = e.target;
     if (e.key !== 'Escape' || e.defaultPrevented || !plainKey(e) || busy() || !a?.closest?.('.dock-stack, #panel') || a.closest('#cmdForm') || a.isContentEditable) return;
@@ -240,6 +243,8 @@ export function installDialogKeys(dlg) {
     if (!first || first.textContent.trim() === t('Kapat') || type === 'search' || f.closest('table') || f.closest('[role="grid"]')) { commit(f); return; }
     f.blur?.(); // 'change' işleyicileri düğmeden önce çalışsın
     const b = main();
-    if (b && !b.disabled) b.click(); else f.focus?.();
+    if (b && !b.disabled) b.click();
+    const a = document.activeElement;
+    if (dlg.open && f.isConnected && (!a || a === document.body || a === dlg)) f.focus?.(); // değer reddedildi, pencere açık: odak kutuda kalır
   });
 }

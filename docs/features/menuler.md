@@ -19,7 +19,7 @@ Kod: `src/ext/menus.js` (komutlar, değişkenler, bağlantı), `src/ui/menu/` (t
 - **Menüler**: ok tuşları, Home / End, harf (o harfle başlayan sonraki öğe; aksan sayılmaz), Tab kapatır. Klavyeyle açılan menüde Esc odağı açan düğmeye verir.
 - **Şerit ve sol araç çubuğu**: tek Tab durağıdır; içinde ok tuşlarıyla yöne göre gezilir. Yukarı ok şerit sekmesine döner. Bağlamsal alanlar ayrı Tab duraklarıdır.
 - **Durum çubuğu, palet rayı ve gizlenen palet şeritleri**: her biri tek Tab durağıdır; ok tuşlarıyla gezilir. Durum düğmesinin menüsü Menü tuşu ya da Shift+F10 ile açılır.
-- **Paletler**: Esc odağı çizime verir ve kayarak açılan paleti kapatır. Yarım yazılmış alanda Esc yazılanı uygulamaz. Klavyeyle kapatılan son paletten odak çizime geçer.
+- **Paletler**: Esc odağı çizime verir ve kayarak açılan paleti kapatır. Yarım yazılmış alanda Esc yazılanı uygulamaz; Enter ile uygulanan değerden ya da listeden seçimden sonra Esc yine çizime döner. Klavyeyle kapatılan son paletten odak çizime geçer.
 - **F6 / Shift+F6** (masaüstü): üst çubuk, menü ve şerit, araç çubuğu, çizim, paletler, ray, komut satırı ve durum çubuğu arasında geçer. Tarayıcıda F6 tarayıcınındır.
 - **Enter / Boşluk**: Tab ya da oklarla gelinen düğmeye basar. Fareyle tıklanan düğmede son komutu yineler. Komut sürerken de menüde ve klavyeyle gelinen düğmede Tab ile oklar arayüzündür, dinamik giriş ve yakalama adayları araya girmez.
 - **Pencereler**: metin kutusunda Enter birincil düğmeye (Tamam) basar. Tabloda, arama kutusunda ve yalnız Kapat düğmesi olan hesap / rapor pencerelerinde yazılanı uygular, pencere açık kalır. LISP / DCL pencereleri kendi kuralını kullanır. Şeritten açılan pencere kapanınca odak çizime döner.

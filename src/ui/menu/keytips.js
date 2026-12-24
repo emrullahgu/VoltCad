@@ -143,6 +143,7 @@ export function installKeyTips({ chrome, bar, ribbon, launcher, alt, menuOpen, c
     } else clear(); // oklar, Tab ve Enter olağan odak sırasında çalışır
   }, true);
   window.addEventListener('keyup', (e) => {
+    if (e.key === 'PrintScreen') { armed = menuTap = false; return; } // Alt+PrtSc: Windows bu tuşta yalnız keyup gönderir
     if (e.key === 'Alt' && menuTap) { menuTap = false; if (menuOpen()) { e.preventDefault(); const own = !!document.activeElement?.closest?.('.vc-cm, .vc-chrome'); closeMenus(); ribbon.closePeek(); if (own) toCanvas(); } return; } // Alt açık menüyü kapatır
     if (e.key !== 'Alt' || !armed) return;
     armed = false;
