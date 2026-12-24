@@ -11,6 +11,8 @@ import { emitDims, parsePhotometryEx } from '../src/light/phfile.js';
 import { axisMismatch } from '../src/light/axischeck.js';
 import { runYield } from '../src/pv/yield.js';
 import * as pvl from '../src/ext/pvlayout.js';
+import { parsePvgisTmyCsv, packWeather, unpackWeather, labelTimes } from '../src/pv/weather.js';
+import { alignLoad } from '../src/pv/selfuse.js';
 import { ldtText, G19, C24 } from './photometry-fixtures.js';
 import { MOD, INV } from './pvstrings-fixtures.js';
 
@@ -93,4 +95,52 @@ test('yıllık verim: motor dışı bağımsız zincir (Astronomical Almanac gü
   assert.ok(Math.abs(r.annual.H_poa / H - 1) < 0.005, `H ${r.annual.H_poa} / ${H}`);
   assert.ok(Math.abs(r.annual.E_grid / E - 1) < 0.005, `E ${r.annual.E_grid} / ${E}`);
   assert.ok(r.annual.clipHours > 0);
+});
+
+test('GESYERLES: eşleme izi olmayan eski kayıtta tasarımdan farklı modül gücü sessizce değişmez; iki değer gösterilir, seçim kalıcıdır', () => {
+  const doc = new CadDocument(), project = { list: [], ext: {} };
+  setHost({ editor: { doc, sel: new Set() }, renderer: { request() {} }, doc, modelDoc: doc, project: () => project, saveProject() {}, unitMm: () => 1000, toast() {}, h: () => ({}), renderLayers() {} });
+  const d = { id: 'a', name: 'a', moduleId: 'M', moduleLabel: 'Modül M', module: { ...MOD, Pmax_W: 550 }, inverter: { ...INV }, config: { ns: 18, np: 1, nInv: 1 } };
+  const old = (m) => {
+    project.ext.pvstrings = { designs: [d] }; d.module.Pmax_W = 550;
+    const L = pvl.newLayout({ boundary: [[0, 0], [30, 0], [30, 20], [0, 20]], obstacles: [], paths: [] });
+    delete L.strings.sync; Object.assign(L.module, m); return L;
+  };
+  const note = (L) => pvl.computeLayout(L, 1).layout.notes.find((n) => /STRING tasarımındaki/.test(n));
+  for (const take of [true, false]) {
+    const L = old({ Pmax_W: 545 }), n = note(L);
+    assert.equal(L.module.Pmax_W, 545); assert.match(n, /545 W/); assert.match(n, /550 W/);
+    assert.equal(note(L), n, 'karar verilene dek sürer');
+    pvl.resolveDesign(L, take);
+    assert.equal(note(L), undefined); assert.equal(L.module.Pmax_W, take ? 550 : 545);
+    d.module.Pmax_W = 560; pvl.computeLayout(L, 1); assert.equal(L.module.Pmax_W, 560, 'sonraki tasarım değişikliği izlenir');
+  }
+  // rapor: önceden yerleştirilmiş eski kayıtta da fark yazılır; karar verilince uyarı kalkar, kWp eskiyse yeniden yerleştirme istenir
+  const rep = (L) => { const out = []; pvl.reportSection({ heading() {}, kv() {}, para: (x) => out.push(x) }, { layouts: [L] }); return out.join('\n'); };
+  for (const take of [true, false]) {
+    const L = old({ Pmax_W: 545 }); L.report = true; L.last = pvl.summary(L, pvl.computeLayout(L, 1));
+    assert.ok(!L.last.notes.some((n) => /STRING tasarımındaki/.test(n)));
+    assert.match(rep(L), /545 W.*550 W/); assert.doesNotMatch(rep(L), /yeniden yerleştirin/);
+    pvl.resolveDesign(L, take);
+    assert.doesNotMatch(rep(L), /geçerli olanı seçin/);
+    (take ? assert.match : assert.doesNotMatch)(rep(L), /545 W modül gücüyledir; güncel modül gücü 550 W/);
+  }
+  for (const Pmax_W of [null, 0, '', -545]) { const L = old({ Pmax_W }), r = pvl.computeLayout(L, 1).layout; assert.equal(r.totals.kWp, null); assert.ok(r.notes.some((n) => /kWp hesaplanamadı/.test(n))); }
+  const o = old({ catId: 'ESKI' }); assert.ok(note(o)); assert.equal(o.module.catId, 'ESKI');
+  const same = old({}); assert.equal(note(same), undefined); assert.ok(same.strings.sync);
+});
+
+test('PVGIS ışınım kayması yük profilini komşu saate taşımaz (eksi, artı ve ±1 saat; saklamadan sonra da)', () => {
+  for (const off of [-0.18, 0.18, -1, 1, 0]) {
+    const w = parsePvgisTmyCsv(['Latitude (decimal degrees): 39.9', 'Longitude (decimal degrees): 32.8', 'Elevation (m): 900', `Irradiance Time Offset (h): ${off}`, 'time(UTC),T2m,RH,G(h),Gb(n),Gd(h),IR(h),WS10m,WD10m,SP',
+      ...Array.from({ length: 48 }, (_, i) => `2015010${1 + Math.floor(i / 24)}:${String(i % 24).padStart(2, '0')}00,5,60,0,0,0,300,2,180,91000`)].join('\n'));
+    assert.equal(w.t[0], Date.UTC(2023, 0, 1) + Math.round(off * 60) * 60000, 'güneş konumu kaymalı anda');
+    for (const x of [w, unpackWeather(JSON.parse(JSON.stringify(packWeather(w))))]) {
+      const al = alignLoad({ kind: 'day24', stepMin: 60, values: Array.from({ length: 24 }, (_, h) => h) }, { t: labelTimes(x), n: x.n, stepH: 1, tz: 3 });
+      assert.deepEqual([...al.values], Array.from({ length: 48 }, (_, i) => (i + 3) % 24), String(off));
+    }
+  }
+  // kaymanın uygulanmadığı eski kayıt: damga olduğu gibi kalır
+  const e = { source: 'pvgis-tmy', meta: { irradianceTimeOffsetH: -0.18 }, n: 2, t: Float64Array.from([0, 3600000]) };
+  assert.equal(labelTimes(e), e.t);
 });

@@ -13,6 +13,7 @@ import { TEMP_MODELS, PVSYST_PRESETS, SAPM_PRESETS } from '../pv/celltemp.js';
 import { panDiodeHints } from '../pv/dcmodel.js';
 import { ondExtras } from '../pv/inverter.js';
 import { parseLoadCsv, alignLoad, selfConsumption, profileFromShape, SAMPLE_PROFILES, packLoad, unpackLoad } from '../pv/selfuse.js';
+import { labelTimes } from '../pv/weather.js';
 import { yieldReportModel, yieldReportPdf, yieldXlsxSheets, hourlyCsv, fmtTR as f, MONTHS_TR } from '../pv/yieldreport.js';
 import { writeXlsx, XLSX_MIME } from '../xlsx.js';
 import { pvStore } from './pvstrings.js';
@@ -151,11 +152,12 @@ export function runProjectYield(s = yieldStore()) {
   let self = null, loadVals = null;
   const load = currentLoad(s);
   if (load) {
-    const al = alignLoad(load, { t: I.w.t, n: I.w.n, stepH: res.stepH, tz: res.tz });
+    const tl = labelTimes(I.w); // takvim saati: PVGIS ışınım kayması yükü komşu saate taşımasın
+    const al = alignLoad(load, { t: tl, n: I.w.n, stepH: res.stepH, tz: res.tz });
     loadVals = al.values;
     if (al.missing) res.warnings.push(tOut('Yük profilinde {n} üretim adımının karşılığı yok (0 alındı)', { n: al.missing }));
     const prod = Float64Array.from(res.hourly.pgrid, (p) => p * res.stepH);
-    self = selfConsumption(prod, loadVals, { stepH: res.stepH, exportLimit_kW: numv(s.self.exportLimit_kW), t: I.w.t, tz: res.tz });
+    self = selfConsumption(prod, loadVals, { stepH: res.stepH, exportLimit_kW: numv(s.self.exportLimit_kW), t: tl, tz: res.tz });
   }
   last = { res, self, loadVals, load, at: new Date().toISOString(), info: I.info };
   const A = res.annual;

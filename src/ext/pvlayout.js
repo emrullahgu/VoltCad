@@ -110,12 +110,35 @@ export function linkDesign(L, d, dims = null) {
   return L;
 }
 const designKey = (d) => `${d.moduleId || ''}|${d.module?.Pmax_W ?? ''}`;
+const CONFLICT = N_('Yerleşimdeki modül ({a}, {pa}) bağlı STRING tasarımındakinden ({b}, {pb}) farklı; kWp yerleşimdeki güçle hesaplandı — GESYERLES penceresinde geçerli olanı seçin');
+const CONFLICT_NOP = N_('Yerleşimdeki modülün ({a}) gücü yazılı değil, bağlı STRING tasarımındaki {b}, {pb}; kWp hesaplanamadı — GESYERLES penceresinde geçerli olanı seçin');
+/**
+ * Eşleme izi (sync) olmayan eski kayıtta yerleşimin modülü bağlı tasarımınkinden farklıysa hangisinin geçerli olduğu bilinemez
+ * (güç elle yazılmış da olabilir, eski de kalmış olabilir): değer değiştirilmez, iki değer gösterilir ve kullanıcı seçer.
+ * @param {Function} [tr] t (arayüz dili) ya da tOut (çıktı dili)
+ * @returns {{d:object, text:string}|null}
+ */
+export function designConflict(L, tr = t) {
+  if (L?.strings?.source !== 'design' || L.strings.sync != null) return null;
+  const d = pvDesigns().find((x) => x.id === L.strings.designId), m = L.module || {};
+  if (!d?.module) return null;
+  const power = d.module.Pmax_W > 0 && +m.Pmax_W !== +d.module.Pmax_W, other = !!m.catId && !!d.moduleId && m.catId !== d.moduleId;
+  if (!power && !other) return null;
+  const W = (v) => (v > 0 ? `${fmtNum(+v, 1)} W` : '?'), name = (id, label) => label || id || '?';
+  return { d, text: tr(m.Pmax_W > 0 ? CONFLICT : CONFLICT_NOP, { a: name(m.catId, m.label), pa: W(m.Pmax_W), b: name(d.moduleId, d.moduleLabel), pb: W(d.module.Pmax_W) }) };
+}
+/** designConflict kararı: tasarımın modülü alınır (true) ya da yerleşimdeki değer korunur (false) */
+export function resolveDesign(L, take) {
+  const c = designConflict(L);
+  if (c && take) linkDesign(L, c.d); else if (c) L.strings.sync = designKey(c.d);
+  return L;
+}
 /** STRING tasarımında modül sonradan değiştiyse yerleşimin modül gücü / ölçüleri de güncellenir (kWp eski modülde kalmasın) */
 export function syncDesign(L) {
   if (L?.strings?.source !== 'design') return L;
   const d = pvDesigns().find((x) => x.id === L.strings.designId);
   if (!d?.module) return L;
-  if (L.strings.sync == null) L.strings.sync = `${L.module?.catId || ''}|${L.module?.Pmax_W ?? ''}`;
+  if (L.strings.sync == null) { if (designConflict(L)) return L; L.strings.sync = designKey(d); }
   if (L.strings.sync === designKey(d)) return L;
   return linkDesign(L, d);
 }
@@ -150,6 +173,8 @@ export function computeLayout(L, k = toM()) {
     module: L.module,
   });
   if (L.module?.sample) layout.notes.unshift(t('Modül ölçüleri ({length} × {width} m) örnek değerdir, seçilen modüle ait değildir — veri sayfasındaki ölçüleri girin', { length: fmtNum(L.module.length, 3), width: fmtNum(L.module.width, 3) }));
+  const conflict = designConflict(L);
+  if (conflict) layout.notes.unshift(conflict.text);
   if (!layout.ok) return { layout, cabling: null, structure: null };
   const cabling = assignStrings(layout, stringPlan(L), { ...L.cab, targets: sc(L.targets) });
   const structure = structureBoq(layout, L.prm.mount, L.struct);
@@ -228,7 +253,7 @@ export function placeLayout(doc, L, k = toM()) {
 
 /** Kalıcı özet (metraj ve rapor için) */
 export function summary(L, res) {
-  const { layout, cabling, structure } = res;
+  const { layout, cabling, structure } = res, conflict = designConflict(L)?.text;
   if (!layout?.ok) return null;
   const { modules, kWp, tableSizes } = layout.totals;
   const boqSrc = { name: L.name, label: L.module?.label || null, mount: L.prm.mount, structure, layout: { ok: true, totals: { modules, kWp, tableSizes } }, cabling: cabling?.ok ? { ok: true, pattern: cabling.pattern, totals: cabling.totals } : null };
@@ -240,7 +265,7 @@ export function summary(L, res) {
     tableSizes: layout.totals.tableSizes, boundaryArea: layout.totals.boundaryArea, planCoverage: layout.totals.planCoverage,
     strings: cabling?.ok ? cabling.totals : null, pattern: cabling?.pattern || null,
     boq: boqRows(boqArgs(boqSrc)), boqSrc,
-    notes: [...layout.notes, ...(cabling?.notes || [])],
+    notes: [...layout.notes.filter((n) => n !== conflict), ...(cabling?.notes || [])], // modül farkı saklanmaz: karardan sonra eskimesin, rapor günceline bakar
   };
 }
 
@@ -293,6 +318,11 @@ function view(L0 = null, { onPlace = null } = {}) {
     const ds = pvDesigns();
     add(t('String tasarımı (STRING)'), h('select', { 'data-k': 'design', onchange: (e) => { const d = ds.find((x) => x.id === e.target.value); if (d) linkDesign(L, d); else L.strings.source = 'manual'; update(); build(); } },
       h('option', { value: '', selected: L.strings.source !== 'design' }, t('— elle —')), ...ds.map((d) => h('option', { value: d.id, selected: L.strings.source === 'design' && L.strings.designId === d.id }, d.name))));
+    const conflict = designConflict(L);
+    if (conflict) {
+      const pick = (label, take) => h('button', { class: 'btn', type: 'button', 'data-pvl': take ? 'design-take' : 'design-keep', onclick: () => { resolveDesign(L, take); update(); build(); } }, label);
+      full(h('div', { style: SEV.warn, 'data-pvl': 'design-conflict' }, conflict.text, h('div', { class: 'row', style: 'gap:6px;margin-top:4px' }, pick(t('Tasarımın modülünü al'), true), pick(t('Yerleşimdekini koru'), false))));
+    }
     const dimsEdited = () => { L.module.sample = false; L.module.dimsFrom = 'user'; persist(); build(); };
     add(t('Modül uzun kenar [m]'), num(L.module, 'length', { min: '0.1', onchange: dimsEdited }));
     add(t('Modül kısa kenar [m]'), num(L.module, 'width', { min: '0.1', onchange: dimsEdited }));
@@ -544,7 +574,9 @@ export function reportSection(D, ctx = {}) {
       [tOut('Sonuç'), tOut('{modules} modül, {tables} masa, {rows} sıra{v}', { modules: S.modules, tables: S.tables, rows: S.rows, v: S.kWp != null ? `, ${f(S.kWp, 2)} kWp` : '' })],
       ...(S.strings ? [[tOut('String / DC kablo'), tOut('{strings} string; ana hat {homeRun} m, köprü {jumper} m, konnektör {connectors}', { strings: S.strings.strings, homeRun: f(S.strings.homeRun, 1), jumper: f(S.strings.jumper, 1), connectors: S.strings.connectors })]] : []),
     ], 8.5, 34);
-    for (const n of S.notes || []) D.para(tOut('Not: {note}', { note: n }), 7.6, { color: '0.55 0.4 0.05', gap: 0.3 });
+    const live = [designConflict(L, tOut)?.text], W0 = S.kWp > 0 && S.modules > 0 ? (S.kWp * 1000) / S.modules : null, W1 = fin(L.module?.Pmax_W);
+    if (W0 != null && !(Math.abs(W0 - (W1 ?? 0)) < 0.01)) live.push(tOut('kWp yerleştirme anındaki {a} W modül gücüyledir; güncel modül gücü {b} — GESYERLES ile yeniden yerleştirin', { a: f(W0, 1), b: W1 > 0 ? `${f(W1, 1)} W` : '?' }));
+    for (const n of [...live.filter(Boolean), ...(S.notes || [])]) D.para(tOut('Not: {note}', { note: n }), 7.6, { color: '0.55 0.4 0.05', gap: 0.3 });
     D.para(tOut(NOTE), 7.4, { color: '0.3 0.3 0.35' });
   }
 }

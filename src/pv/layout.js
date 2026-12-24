@@ -281,7 +281,7 @@ export function layoutArray(prm0 = {}) {
     pitch: P, table: T, phase: bestPhase, rows: rowsOut, tables, modules,
     totals: {
       modules: nMod, tables: tables.length, rows: rowsOut.length, tableSizes: Object.fromEntries(sizes),
-      kWp: Pmax ? (nMod * Pmax) / 1000 : null, boundaryArea: areaB, moduleArea: modArea,
+      kWp: Pmax > 0 ? (nMod * Pmax) / 1000 : null, boundaryArea: areaB, moduleArea: modArea,
       planCoverage: areaB > 0 ? (modArea * cb) / areaB : null, gcr: P.gcr, pitch: P.pitch,
     },
   };

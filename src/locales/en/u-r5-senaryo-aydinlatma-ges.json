@@ -48,5 +48,10 @@
   "{n} armatürde (tip {types}) ışık yayan alanın boyu sembolün uzun kenarına dik: dağılım 90° dönük olabilir — FOTOMETRİ tip tablosunda C0 ofsetini (90°) denetleyin": "In {n} luminaires (type {types}) the length of the luminous area is perpendicular to the long side of the symbol: the distribution may be rotated by 90° — check the C0 offset (90°) in the type table of the FOTOMETRİ command",
   "tip / genel": "type / general",
   "ortam + {basis}": "ambient + {basis}",
-  "Evirici AC kablosu ΔU = %{vd} {op} %{limit} (L = {L} m, {U} V, θ = {theta} °C)": "Inverter AC cable ΔU = {vd}% {op} {limit}% (L = {L} m, {U} V, θ = {theta} °C)"
+  "Evirici AC kablosu ΔU = %{vd} {op} %{limit} (L = {L} m, {U} V, θ = {theta} °C)": "Inverter AC cable ΔU = {vd}% {op} {limit}% (L = {L} m, {U} V, θ = {theta} °C)",
+  "Yerleşimdeki modül ({a}, {pa}) bağlı STRING tasarımındakinden ({b}, {pb}) farklı; kWp yerleşimdeki güçle hesaplandı — GESYERLES penceresinde geçerli olanı seçin": "The module in the layout ({a}, {pa}) differs from the one in the linked STRING design ({b}, {pb}); kWp was calculated with the layout power — choose the valid one in the GESYERLES window",
+  "Yerleşimdeki modülün ({a}) gücü yazılı değil, bağlı STRING tasarımındaki {b}, {pb}; kWp hesaplanamadı — GESYERLES penceresinde geçerli olanı seçin": "The power of the module in the layout ({a}) is not entered; the linked STRING design has {b}, {pb}; kWp could not be calculated — choose the valid one in the GESYERLES window",
+  "kWp yerleştirme anındaki {a} W modül gücüyledir; güncel modül gücü {b} — GESYERLES ile yeniden yerleştirin": "kWp is based on the module power at placement, {a} W; the current module power is {b} — place the layout again with GESYERLES",
+  "Tasarımın modülünü al": "Use the design module",
+  "Yerleşimdekini koru": "Keep the layout value"
 }

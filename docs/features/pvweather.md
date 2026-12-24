@@ -55,7 +55,7 @@ Güneş konumu `src/pv/sun.js` (Meeus / PSA, Dalga 2e-8) ile hesaplanır; yeni b
 
 ### PVGIS TMY (CSV ve JSON)
 - Başlıktan `Latitude / Longitude / Elevation`, varsa `Irradiance Time Offset`, `month,year` tablosu; veri `time(UTC),T2m,RH,G(h),Gb(n),Gd(h),IR(h),WS10m,WD10m,SP`.
-- Zaman `YYYYMMDD:HHMM` **UTC**; ışınım anlık değerdir (`stamp = instant`). Damgaların tümü tam saatse `Irradiance Time Offset` (saat; JSON'da `irradiance_time_offset`) damgaya eklenir ve güneş konumu bu anda hesaplanır; damga dakika taşıyorsa yeniden eklenmez. Kaymanın işareti (damga + kayma) PVGIS belgesinden doğrulanmalıdır. Varsayılan olarak yıl 2023'e taşınır.
+- Zaman `YYYYMMDD:HHMM` **UTC**; ışınım anlık değerdir (`stamp = instant`). Damgaların tümü tam saatse `Irradiance Time Offset` (saat; JSON'da `irradiance_time_offset`) damgaya eklenir ve güneş konumu bu anda hesaplanır; damga dakika taşıyorsa yeniden eklenmez. Kayma yalnız güneş konumunu etkiler; yük profili satır damgasının saatiyle eşlenir. Kaymanın işareti (damga + kayma) PVGIS belgesinden doğrulanmalıdır. Varsayılan olarak yıl 2023'e taşınır.
 - Eğik düzlem saatlik seri dosyası (`G(i)`) yatay bileşen içermediği için reddedilir (açıklayıcı hata).
 
 ### Genel CSV
