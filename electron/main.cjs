@@ -46,9 +46,9 @@ function loadTrusted() {
   try { for (const p of JSON.parse(fs.readFileSync(trustFile(), 'utf8'))) if (typeof p === 'string') trusted.set(keyOf(p), p); } catch { /* ilk çalışma */ }
   return trusted;
 }
-function trust(p) {
+function trust(p, { dir = true } = {}) {
   if (!p) return;
-  rememberDir(p);
+  if (dir) rememberDir(p);
   const t = loadTrusted(), k = keyOf(p);
   t.delete(k); t.set(k, path.resolve(p));
   while (t.size > TRUST_MAX) t.delete(t.keys().next().value);
@@ -391,7 +391,7 @@ ipcMain.handle('open-file', async (_e, filters, opts) => {
 
 // "Son dosyalar": yalnız güvenilir listedeki yollar (kullanıcının daha önce açtığı / kaydettiği dosyalar) okunur
 ipcMain.handle('open-path', async (_e, p) => {
-  try { if (typeof p === 'string' && OPEN_EXT.test(p) && isTrusted(p) && fs.existsSync(p)) return readForRenderer(p); } catch { /* yok say */ }
+  try { if (typeof p === 'string' && OPEN_EXT.test(p) && isTrusted(p) && fs.existsSync(p)) { trust(p, { dir: false }); return readForRenderer(p); } } catch { /* yok say */ } // kullanılan yol (ör. varsayılan şablon) listenin sonuna geçer: TRUST_MAX onu düşürmez
   return null;
 });
 

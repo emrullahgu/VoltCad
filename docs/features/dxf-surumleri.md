@@ -29,4 +29,6 @@ Her sürüm LibreDWG ile yeniden okunur; ayrıca okuyucudan bağımsız bir dene
 - Yeni sürümlere özgü nesneler (ör. çok sütunlu MTEXT'in yeni alanları) üretilmez; içerik 2004 kapsamındadır.
 - Sürüm değiştiren kayıt dosyayı baştan yazar; [dxfpass](dxfpass.md) sınırları geçerlidir. Bu yolda başka programdan gelen MLEADER, LEADER + MTEXT olabilir.
 - LibreDWG, yazıda düz metin olarak geçen `\U+00C7` gibi dizileri de karaktere çevirir (okuma sınırı).
+- 2007+ DXF okunurken tek satırda yaklaşık 580'den çok Türkçe harf (kaçışlı biçimde 4096 bayt) taşıyan TEXT boş okunur (LibreDWG satır sınırı). MTEXT 250 karakterlik parçalara bölündüğü için etkilenmez.
+- WBLOCK, proje paketi ve paylaşma DXF 2004 yazar (`SAVEFORMAT`'a bakmaz).
 - İkili DXF yazılmaz.

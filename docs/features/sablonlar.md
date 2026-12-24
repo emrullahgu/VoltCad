@@ -5,7 +5,7 @@
 | Komut | Takma ad | Ne yapar |
 |---|---|---|
 | NEW (Ctrl+N) | `YENİ` | Şablon penceresi: boş metrik (mm), boş inç, listedeki şablonlar ya da dosyadan ekleme |
-| QNEW, sekme çubuğundaki + | `HIZLIYENİ` | Varsayılan şablonla sormadan yeni çizim; varsayılan seçilmediyse boş metrik çizim |
+| QNEW, sekme çubuğundaki +, başlangıç ekranındaki "Boş çizim" düğmesi | `HIZLIYENİ` | Varsayılan şablonla sormadan yeni çizim; varsayılan seçilmediyse boş metrik çizim |
 | SAVETEMPLATE | `ŞABLONKAYDET` | Açık çizimi şablon olarak kaydeder (DXF 2004–2018 ya da .vcad), listeye ekler, istenirse varsayılan yapar |
 | TEMPLATES | `ŞABLONLAR` | Listeyi yönetir: ekle, varsayılan yap, listeden kaldır (dosya silinmez) |
 
@@ -21,6 +21,5 @@ Masaüstünde liste yalnız dosya yolunu tutar ve şablon her seferinde yolundan
 ## Sınırlar
 - `.dwt` yazılmaz; şablon DXF ya da .vcad olarak kaydedilir. `.dwt` okumanın kapsamı DWG okuma ile aynıdır.
 - Uygulamayla hazır antetli şablon gelmez.
-- Başlangıç ekranındaki "boş çizim" düğmesi şablonsuz metrik çizim açar.
 - Komut satırında yazılan yol masaüstünde yalnız daha önce seçilmiş bir dosyaysa okunur.
 - Görüntüleyicide şablon yoktur.

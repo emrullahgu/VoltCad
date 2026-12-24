@@ -659,7 +659,7 @@ async function openDialog() {
 }
 $('#fileInput').addEventListener('change', async (e) => { const fs = [...e.target.files]; e.target.value = ''; for (const f of EXT.fileTabs ? fs : fs.slice(0, 1)) await openFile(f); });
 $('#emptyOpen').onclick = $('#emptyOpen2').onclick = () => openDialog();
-$('#emptyNew').onclick = () => newDrawing();
+$('#emptyNew').onclick = () => (EXT.templates ? editor.run('QNEW') : newDrawing()); // varsayılan şablon (src/ext/templates.js)
 
 /** tpl: şablon içeriği {db} | {native} (src/templates.js); yoksa boş metrik çizim. Çizim şablon dosyasına bağlanmaz. @returns {boolean} */
 function newDrawing(tpl = null) {
