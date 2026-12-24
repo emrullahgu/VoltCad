@@ -137,6 +137,29 @@ export function installTopMenus(root) {
   }
 }
 
+// ---------------------------------------------------------------- sekmeler (dar düzendeki yan panel)
+/** Etkinliği .active sınıfıyla tutulan sekme satırı: rol, seçili durumu, tek Tab durağı ve ok tuşları */
+export function installTabs(root, sel) {
+  if (!root) return;
+  const all = () => [...root.querySelectorAll(sel)];
+  const paint = () => {
+    const L = all(), on = L.find((b) => b.classList.contains('active')) || L[0];
+    const set = (b, k, v) => { if (b.getAttribute(k) !== v) b.setAttribute(k, v); };
+    for (const b of L) { set(b, 'role', 'tab'); set(b, 'aria-selected', String(b === on)); set(b, 'tabindex', b === on ? '0' : '-1'); }
+  };
+  root.setAttribute('role', 'tablist');
+  if (typeof MutationObserver !== 'undefined') new MutationObserver(paint).observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+  root.addEventListener('keydown', (e) => {
+    const L = all(), i = L.indexOf(e.target), rtl = document.documentElement?.dir === 'rtl', n = L.length;
+    const k = { ArrowRight: i + (rtl ? -1 : 1), ArrowLeft: i + (rtl ? 1 : -1), Home: 0, End: n - 1 }[e.key];
+    if (i < 0 || k == null || e.ctrlKey || e.altKey || e.metaKey) return;
+    e.preventDefault(); e.stopPropagation();
+    const b = L[(k + n) % n];
+    b.click(); paint(); b.focus();
+  });
+  paint();
+}
+
 // ---------------------------------------------------------------- pencereler (#dlg)
 /**
  * Pencere adını ekran okuyucuya başlığından verir; kutuda Enter birincil düğmeye basar. Gönder düğmesi olmayan tek kutulu

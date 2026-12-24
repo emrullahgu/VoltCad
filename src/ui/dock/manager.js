@@ -104,11 +104,11 @@ export function createDock(o) {
     title.addEventListener('contextmenu', (ev) => { ev.preventDefault(); stackMenu(sid, ev.clientX, ev.clientY); });
     tabs.addEventListener('contextmenu', (ev) => { const b = ev.target.closest('.dock-tab'); if (b) { ev.preventDefault(); stackMenu(sid, ev.clientX, ev.clientY, b.dataset.pid); } });
     tabs.addEventListener('keydown', (ev) => {
-      const d = { ArrowRight: 1, ArrowLeft: -1 }[ev.key], f = get();
-      if (!d || !f) return;
+      const d = { ArrowRight: 1, ArrowLeft: -1 }[ev.key], f = get(), end = { Home: 0, End: -1 }[ev.key];
+      if ((!d && end == null) || !f) return;
       ev.preventDefault();
       const n = f.stack.tabs.length, i = (f.stack.tabs.indexOf(f.stack.active) + (rtl ? -d : d) + n) % n;
-      activate(sid, f.stack.tabs[i]);
+      activate(sid, d ? f.stack.tabs[i] : f.stack.tabs.at(end));
       tabs.querySelector('.active')?.focus();
     });
     e.addEventListener('pointerdown', () => { if (front !== sid && get()?.zone === null) { front = sid; syncFront(); } });

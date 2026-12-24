@@ -29,7 +29,7 @@ import { createBar, createRibbon, el, refreshHeld } from '../ui/menu/chrome.js';
 import { createAppMenu } from '../ui/menu/appmenu.js';
 import { installTooltips } from '../ui/menu/tooltip.js';
 import { installKeyTips } from '../ui/menu/keytips.js';
-import { arrowGroup, installRegionKeys, installTopMenus, installDialogKeys } from '../ui/focus.js';
+import { arrowGroup, installRegionKeys, installTopMenus, installTabs, installDialogKeys } from '../ui/focus.js';
 import { setMainIcons, cmdIcon } from '../ui/menu/icons.js';
 import { layerMenu } from '../ui/menu/layermenu.js';
 
@@ -236,8 +236,6 @@ function fitChrome() {
   document.body.classList.toggle('vc-compact', small);
   rib.setCompact(small || (!narrow() && window.innerHeight < COMPACT_HEIGHT));
   rib.fit();
-  const r = small && bar.root.parentNode?.getBoundingClientRect?.();
-  if (r) document.documentElement.style.setProperty?.('--vc-panel-top', Math.round(r.bottom) + 'px'); // yan çekmece menünün altından başlar
 }
 /** İpucu içeriği: şerit düğmesi (data-tip-cmd) ya da sol araç çubuğu düğmesi (data-cmd: iç ad) */
 function tipFor(a) {
@@ -257,6 +255,7 @@ function installAccess(ed) {
     tools.addEventListener('keydown', (e) => g.key(e));
   }
   installTopMenus(document.querySelector('.topbar'));
+  installTabs(document.querySelector('#panel .tabs'), '.tab');
   if (dlg) installDialogKeys(dlg);
   if (canvas?.setAttribute && !canvas.getAttribute('aria-label')) { canvas.setAttribute('role', 'application'); canvas.setAttribute('aria-label', t('Çizim alanı')); }
   if (window.desktop) installRegionKeys({ canvas, blocked: () => !!dlg?.open || menuOpen() || document.body.classList.contains('clean-screen') });
@@ -277,6 +276,10 @@ function mount() {
   top.after(el('div', { class: 'vc-chrome' }, bar.root, rib.root));
   document.body.classList.add('vc-menus');
   applyChrome();
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { // dar düzende yan çekmece menünün altından başlar
+    const r = bar.root.parentNode.getBoundingClientRect();
+    if (r.height) document.documentElement.style.setProperty('--vc-panel-top', Math.round(r.bottom) + 'px');
+  }).observe(bar.root.parentNode);
   const brand = document.querySelector('.brand');
   if (brand) appMenu = createAppMenu({ anchor: brand, model: m, run: runCommand, search: searchMenu, recent: () => A.fileOps?.recent?.() || [], openRecent: (p) => A.fileOps.openRecent(p), toCanvas });
   tips = installTooltips({ tip: tipFor, enabled: () => !!getSysvar('TOOLTIPS', 1), delay: () => getSysvar('TOOLTIPDELAY', 0.6) });

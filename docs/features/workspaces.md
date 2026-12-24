@@ -2,7 +2,7 @@
 
 Kod: `src/workspace/store.js` (saf: depo, geçiş, profil) · `src/ext/workspace.js` (komutlar, pencereler, dişli menüsü) · `src/ui/dock/manager.js` `apply` · testler `tests/u5-calisma.test.js`, `tests/u5-calisma-dom.test.js`, `tests/u5-dock-dom.test.js`. Plan: `docs/arastirma/2026-12-21-urunlesme-plani.md` §5 ve §8.1 Ü5.2.
 
-Çalışma alanı, ekran düzeninin adlandırılmış kaydıdır: paletlerin yeri (yapışık, yüzen, sekmeli), boyutu, görünürlüğü ve kipi, komut satırının yeri, raya sabitlenen modüller, durum çubuğunda görünen düğmeler. Çizimi değiştirmez.
+Çalışma alanı, ekran düzeninin adlandırılmış kaydıdır: paletlerin yeri (yapışık, yüzen, sekmeli), boyutu, görünürlüğü ve kipi, komut satırının yeri, raya sabitlenen modüller, durum çubuğunda görünen düğmeler, şeridin durumu, etkin sekmesi, gizli sekme ve panelleri. Çizimi değiştirmez.
 
 ## Kullanıcı için
 
@@ -54,7 +54,8 @@ LISP örneği: `(setvar "WSCURRENT" "Drafting & Annotation")`.
 
 - `WORKSPACE` komutunda **Edit** seçeneği yok (AutoCAD'de CUI penceresini açar; burada `CUI` komutu). Düzeni değiştirip aynı adla kaydedin.
 - "My Workspace" düğmesi, menüye ayraç ekleme yok.
-- Üst çubuk ve sol araç çubuğu taşınmadığı için kaydedilmez. Temiz ekran kaydedilmez; alan değişince kapanır.
+- Üst çubuk ve sol araç çubuğu taşınmadığı için kaydedilmez; menü çubuğunun açık olup olmadığı (`MENUBAR`) da kaydedilmez.
+- Şerit bilgisi olmayan eski çalışma alanı ve profil şeridi değiştirmez; yeniden kaydedilince şerit de eklenir. Bağlamsal sekmeler ve geçici açılma kaydedilmez. Temiz ekran kaydedilmez; alan değişince kapanır.
 - Yakalama, takma ad ve seçenek ayarları profile girmez (OPTIONS profilleri: [options](options.md)).
 - Masaüstü pencere boyutu ve konumu hatırlanmaz.
 - 900 px ve altında palet düzeni uygulanır ama ancak geniş ekranda görünür.

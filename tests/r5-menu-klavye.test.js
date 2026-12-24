@@ -1,0 +1,212 @@
+// R5 — Tuş ipuçları, klavye gezinmesi, dar pencere ve şeridin çalışma alanına kaydı (küçük sahte DOM: tests/_minidom.js).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { installDom, El } from './_minidom.js';
+
+const { body, window: win } = installDom();
+document.head = new El('head');
+El.prototype.click = function click() { return this.fire('click', { detail: 0 }); }; // gerçek element.click() ayrıntısı 0'dır
+globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+Object.assign(globalThis.window, { innerWidth: 1400, innerHeight: 800 });
+const focus = await import('../src/ui/focus.js');
+const { keyLabels, installKeyTips } = await import('../src/ui/menu/keytips.js');
+const { createBar, createRibbon, el } = await import('../src/ui/menu/chrome.js');
+const { createModel, normalizeState, ribbonPrefs, RIB_STATES } = await import('../src/ui/menu/model.js');
+const { RIBBON } = await import('../src/ui/menu/spec.js');
+const { showMenu, closeMenus, menuOpen } = await import('../src/ext/ctxmenu.js');
+const W = await import('../src/workspace/store.js');
+const { defaultLayout } = await import('../src/ui/dock/model.js');
+const { createDialogs } = await import('../src/ui/dialogs.js');
+
+const base = { win: { ...win.ls }, doc: { ...document.ls } }; // focus.js giriş türü dinleyicileri her testte kalır
+const model = createModel({ menu: [], exports: [], resolve: (c) => c, known: () => true });
+
+/** Pencere yakalama dinleyicileri → öğe → belge; gerçek olay sırası */
+function press(key, o = {}, type = 'keydown') {
+  const target = document.activeElement, e = { type, key, code: o.code ?? (/^[a-z]$/i.test(key) ? 'Key' + key.toUpperCase() : key), target, detail: 1, repeat: false, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, defaultPrevented: false, stopped: false, now: false,
+    preventDefault() { this.defaultPrevented = true; }, stopPropagation() { this.stopped = true; }, stopImmediatePropagation() { this.stopped = this.now = true; }, ...o };
+  for (const f of [...(win.ls[type] || [])]) { f(e); if (e.now) break; }
+  if (e.stopped) return e;
+  const b = target.fire(type, { ...e, target });
+  return Object.assign(e, { defaultPrevented: e.defaultPrevented || b.defaultPrevented, stopped: b.stopped });
+}
+const alt = () => { press('Alt', { altKey: true }); return press('Alt', {}, 'keyup'); };
+const tipsOf = (root) => Object.fromEntries(root.querySelectorAll('button').filter((b) => b.getAttribute('data-keytip')).map((b) => [b.getAttribute('data-keytip'), b]));
+
+function world({ desktop = true, rib = null } = {}) {
+  closeMenus(); body.replaceChildren(); body.set.clear();
+  win.ls.keydown = [...(base.win.keydown || [])]; win.ls.keyup = []; win.ls.resize = []; win.ls.blur = [];
+  document.ls = Object.fromEntries(Object.entries(base.doc).map(([k, v]) => [k, [...v]]));
+  const log = [], canvas = new El('canvas'), launcher = el('button', { type: 'button', class: 'vc-mb-tips' }, 'T'), state = normalizeState(rib);
+  const toCanvas = () => canvas.focus();
+  const run = (c) => { log.push(c); toCanvas(); };
+  const bar = createBar({
+    launcher, menus: [{ id: 'file', label: 'Dosya', spec: 'file' }, { id: 'edit', label: 'Düzen', spec: 'edit' }], menuOpen, closeMenus, showMenu, toCanvas, search: () => log.push('ara'),
+    items: (s) => (s === 'file' ? [{ label: 'Aç', run: () => run('OPEN') }, { label: 'Kaydet', run: () => run('QSAVE') }, { label: 'Kapat', disabled: true }, { label: 'Son', items: [{ label: 'Bir', run: () => run('BIR') }, { label: 'İki', run: () => run('IKI') }] }] : [{ label: 'Kes', run: () => run('CUT') }]),
+  });
+  const ribbon = createRibbon({ model, state, save: () => {}, run, showMenu, fields: () => [], toCanvas });
+  const chrome = el('div', { class: 'vc-chrome' }, bar.root, ribbon.root);
+  body.append(chrome, canvas); canvas.focus();
+  const tips = installKeyTips({ chrome, bar, ribbon, launcher, alt: desktop, menuOpen, closeMenus, toCanvas, search: () => log.push('ara') });
+  return { log, canvas, bar, ribbon, chrome, launcher, tips, state };
+}
+
+test('harf ataması: önce baş harf, çakışınca adın sonraki harfi, 26 öğeyi aşınca iki harf; kodlar tek ve önek çakışmasız', () => {
+  assert.deepEqual(keyLabels(['Dosya', 'Düzen', 'Çiz', 'Şerit', 'İnce']), ['D', 'U', 'C', 'S', 'I']);
+  for (const n of [1, 26, 27, 40, 80, 300]) {
+    for (const L of [Array.from({ length: n }, (_, i) => 'Aynı ' + i), Array.from({ length: n }, () => '图层')]) {
+      const k = keyLabels(L);
+      assert.equal(new Set(k).size, n); assert.ok(k.every((x) => /^[A-Z]+$/.test(x)));
+      assert.ok(!k.some((a, i) => k.some((b, j) => i !== j && b.startsWith(a))), `önek çakışması: ${n}`);
+    }
+  }
+});
+
+test('Alt: bırakınca harfler çıkar, menü harfi menüyü, öğe harfi komutu çalıştırır; alt menüde sürer', () => {
+  const w = world();
+  assert.ok(alt().defaultPrevented); assert.ok(w.tips.active);
+  assert.equal(tipsOf(w.chrome).D.textContent.startsWith('Dosya'), true);
+  assert.equal(document.activeElement.getAttribute('data-menu'), 'file');
+  press('d'); assert.ok(menuOpen()); assert.ok(!w.tips.active, 'çubuktaki harfler kalkar');
+  const menu = () => body.querySelectorAll('.vc-cm').at(-1);
+  assert.deepEqual(Object.keys(tipsOf(menu())), ['A', 'K', 'S'], 'kapalı öğeye harf verilmez');
+  press('s'); assert.equal(body.querySelectorAll('.vc-cm').length, 2);
+  press('i'); assert.deepEqual(w.log, ['IKI']); assert.ok(!menuOpen()); assert.equal(document.activeElement, w.canvas);
+  assert.equal(body.querySelectorAll('.vc-keytip').length, 0);
+});
+
+test('Alt+harf tek adımda açar; uzun basış ipucunu iptal etmez; Alt+tık ve Alt+rakam açmaz; komut satırından da çalışır', () => {
+  const w = world(), inp = new El('input'); body.append(inp); inp.focus();
+  press('Alt', { altKey: true }); press('d', { altKey: true }); assert.ok(menuOpen()); press('Alt', {}, 'keyup'); assert.ok(menuOpen());
+  closeMenus(); inp.focus();
+  press('Alt', { altKey: true }); press('Alt', { altKey: true, repeat: true }); press('Alt', {}, 'keyup'); assert.ok(w.tips.active);
+  alt(); assert.ok(!w.tips.active); assert.equal(document.activeElement, inp, 'ikinci Alt odağı geri verir');
+  press('Alt', { altKey: true }); w.canvas.fire('pointerdown'); press('Alt', {}, 'keyup'); assert.ok(!w.tips.active);
+  press('Alt', { altKey: true }); press('1', { altKey: true }); press('Alt', {}, 'keyup'); assert.ok(!w.tips.active);
+  press('Control', { ctrlKey: true }); press('Alt', { ctrlKey: true, altKey: true }); press('Alt', {}, 'keyup'); assert.ok(!w.tips.active, 'AltGr');
+  const ta = new El('textarea'); body.append(ta); ta.focus(); alt(); assert.ok(!w.tips.active, 'yazı düzenleyicisi bölünmez');
+});
+
+test('şerit: sekme harfi düğme harflerini açar, düğme harfi komutu çalıştırır; Esc adım adım geri döner', () => {
+  const w = world({ rib: { rib: 'tabs', last: 'tabs' } });
+  alt(); press(tipsKey(w, (b) => b.getAttribute('data-tab') === 'elec'));
+  assert.equal(w.ribbon.active, 'elec'); assert.ok(w.ribbon.peek && w.tips.active);
+  press('Escape'); assert.ok(!w.ribbon.peek && w.tips.active, 'önce sekmelere döner');
+  press('Escape'); assert.ok(!w.tips.active); assert.equal(document.activeElement, w.canvas);
+  alt(); press(tipsKey(w, (b) => b.getAttribute('data-tab') === 'home'));
+  for (const k of tipsKey(w, (b) => b.getAttribute('data-tip-cmd') === 'LINE')) press(k);
+  assert.deepEqual(w.log, ['LINE']); assert.ok(!w.ribbon.peek && !w.tips.active);
+});
+function tipsKey(w, fn) { return Object.entries(tipsOf(w.chrome)).find(([, b]) => fn(b))[0]; }
+
+test('tarayıcı: Alt tek başına dokunulmaz; Alt+M ve düğme açar; Latin olmayan klavyede fiziksel tuş; Shift+Alt+M geçer', () => {
+  const w = world({ desktop: false });
+  assert.ok(!alt().defaultPrevented); assert.ok(!w.tips.active);
+  assert.ok(!press('f', { altKey: true }).defaultPrevented, 'tarayıcının Alt+F menüsü');
+  assert.ok(!press('m', { altKey: true, shiftKey: true }).defaultPrevented);
+  assert.ok(press('µ', { altKey: true, code: 'KeyM' }).defaultPrevented); assert.ok(w.tips.active);
+  press('в', { code: 'KeyD' }); assert.ok(menuOpen()); closeMenus();
+  w.canvas.focus(); w.launcher.click(); assert.ok(w.tips.active); w.launcher.click(); assert.ok(!w.tips.active); assert.equal(document.activeElement, w.canvas);
+});
+
+test('pencere açıkken, temiz ekranda ve menü çubuğu ile şerit kapalıyken Alt', () => {
+  const w = world(), d = el('dialog', { open: true }); body.append(d); alt(); assert.ok(!w.tips.active); d.remove();
+  body.classList.add('clean-screen'); alt(); assert.ok(!w.tips.active); body.classList.remove('clean-screen');
+  w.bar.root.hidden = true; w.ribbon.setState('closed'); alt(); assert.deepEqual(w.log, ['ara']);
+});
+
+test('menü: Esc klavyeyle açan düğmeye döner, ikinci Esc çizime; harf o harfle başlayan öğeye gider; Tab kapatır', () => {
+  const w = world(); w.bar.focus(); press('Enter'); assert.equal(document.activeElement.textContent, 'Aç');
+  press('k'); assert.equal(document.activeElement.textContent, 'Kaydet'); press('End'); assert.match(document.activeElement.textContent, /^Son/);
+  assert.equal(document.activeElement.getAttribute('aria-expanded'), 'false'); press('ArrowRight'); assert.equal(document.activeElement.textContent, 'Bir');
+  press('Escape'); press('Escape'); assert.ok(!menuOpen()); assert.equal(document.activeElement.getAttribute('data-menu'), 'file');
+  press('Escape'); assert.equal(document.activeElement, w.canvas);
+  w.bar.focus(); press('Enter'); press('Tab'); assert.ok(!menuOpen());
+});
+
+test('klavyeyle basılan düğmenin menüsü odağı alır, seçimden sonra odak düğmeye döner; fareyle açılan almaz', () => {
+  world(); const b = new El('button'); body.append(b); const items = [{ label: 'X', run() {} }];
+  b.focus(); press('Enter'); showMenu(0, 0, items); assert.equal(document.activeElement.textContent, 'X'); press('Enter'); assert.equal(document.activeElement, b);
+  b.fire('pointerdown'); showMenu(0, 0, items); assert.equal(document.activeElement, b); closeMenus();
+});
+
+test('Enter / Boşluk: klavyeyle gelinen düğmenindir, fareyle tıklananda komutundur', () => {
+  world(); const b = new El('button'); body.append(b);
+  press('Tab'); b.fire('focusin'); assert.ok(focus.ownsActivation(b)); assert.ok(!focus.ownsActivation(body));
+  b.fire('pointerdown'); assert.ok(!focus.ownsActivation(b)); b.fire('focusin'); assert.ok(!focus.ownsActivation(b));
+  press('Alt', { altKey: true }); document.activeElement = b; win.ls.blur = [...(base.win.blur || [])]; win.ls.blur.forEach((f) => f({})); b.fire('focusin');
+  assert.ok(!focus.ownsActivation(b), 'Alt+Tab dönüşü fareyle verilen odağı değiştirmez');
+});
+
+test('ok tuşları: yöne göre en yakın düğme', () => {
+  const R = (l, tp, w = 20, h = 20) => ({ left: l, top: tp, right: l + w, bottom: tp + h });
+  const g = [R(0, 0, 60, 66), R(70, 0), R(70, 22), R(70, 44), R(95, 0), R(95, 22)];
+  assert.equal(focus.nearest(g, 0, 'ArrowRight'), 2); assert.equal(focus.nearest(g, 1, 'ArrowDown'), 2); assert.equal(focus.nearest(g, 2, 'ArrowRight'), 5);
+  assert.equal(focus.nearest(g, 5, 'ArrowLeft'), 2); assert.equal(focus.nearest(g, 4, 'ArrowUp'), -1); assert.equal(focus.nearest(g, 0, 'ArrowLeft'), -1);
+});
+
+test('şerit gövdesi tek Tab durağı; yukarı ok sekmeye döner; tablist yalnız sekme içerir', () => {
+  const w = world(), c = w.ribbon.controls();
+  assert.equal(c.filter((b) => b.getAttribute('tabindex') === '0').length, 1);
+  w.ribbon.root.querySelector('.on').focus(); press('ArrowDown'); assert.equal(document.activeElement, w.ribbon.controls()[0]);
+  press('End'); assert.equal(document.activeElement, w.ribbon.controls().at(-1)); press('ArrowUp'); assert.equal(document.activeElement.getAttribute('data-tab'), 'home');
+  assert.ok(w.chrome.querySelector('[role="tablist"]').children.every((x) => x.getAttribute('role') === 'tab'));
+  assert.ok(w.chrome.querySelector('[role="menubar"]').children.every((x) => x.getAttribute('role') === 'menuitem'));
+  const p = w.chrome.querySelector('[role="tabpanel"]'); assert.equal(document.getElementById(p.getAttribute('aria-labelledby')).getAttribute('data-tab'), 'home');
+});
+
+test('dar pencere: şerit yalnız sekmelere iner, kayıtlı durum değişmez; genişleyince döner', () => {
+  const w = world({ rib: { rib: 'full' } });
+  w.ribbon.setCompact(true); assert.ok(w.ribbon.root.querySelector('.vc-rbody').hidden); assert.equal(w.state.rib, 'full'); assert.equal(w.ribbon.root.querySelector('.vc-rmin'), null);
+  w.ribbon.root.querySelector('[data-tab="home"]').click(); assert.ok(w.ribbon.peek); w.ribbon.root.querySelector('[data-tab="home"]').fire('dblclick'); assert.equal(w.state.rib, 'full');
+  w.ribbon.setCompact(false); assert.ok(!w.ribbon.root.querySelector('.vc-rbody').hidden);
+  w.ribbon.setState('closed'); w.ribbon.setCompact(true); assert.ok(w.ribbon.root.hidden);
+});
+
+test('F6 bölgeleri: çizim, araç çubuğu, komut satırı arasında döner', () => {
+  const w = world(), bar = el('div', { id: 'toolbar' }, el('button', { tabindex: '-1' }), el('button', { tabindex: '0', id: 'ikinci' })), form = el('form', { id: 'cmdForm' }, el('input', { id: 'cmdInput' }));
+  body.append(bar, form);
+  assert.equal(focus.moveRegion(w.canvas, 1).id, 'cmdInput'); assert.ok(w.chrome.contains(focus.moveRegion(w.canvas, 1))); assert.equal(focus.moveRegion(w.canvas, 1).id, 'ikinci');
+  assert.equal(focus.moveRegion(w.canvas, 1), w.canvas); assert.equal(focus.moveRegion(w.canvas, -1).id, 'ikinci');
+});
+
+test('üst çubuk açılır menüsü: Aşağı ok açar, oklarla gezilir, Esc düğmeye döner', () => {
+  world(); const btn = el('button', {}, 'Dışa aktar'), rows = [el('button', {}, 'PNG'), el('button', {}, 'SVG')], w = el('div', { class: 'menu' }, btn, el('div', { class: 'menu-list' }, ...rows)), top = el('div', { class: 'topbar' }, w);
+  body.append(top); focus.installTopMenus(top); btn.focus();
+  press('ArrowDown'); assert.ok(w.classList.contains('open')); assert.equal(document.activeElement, rows[0]); assert.equal(btn.getAttribute('aria-expanded'), 'true');
+  press('ArrowUp'); assert.equal(document.activeElement, rows[1]); press('Escape'); assert.ok(!w.classList.contains('open')); assert.equal(document.activeElement, btn);
+});
+
+test('yan panel sekmeleri: rol, seçili durumu ve ok tuşları', () => {
+  world(); const tabs = ['a', 'b', 'c'].map((x, i) => el('button', { class: i ? 'tab' : 'tab active', id: x })), row = el('div', {}, ...tabs);
+  tabs.forEach((b) => b.addEventListener('click', () => tabs.forEach((x) => x.classList.toggle('active', x === b)))); body.append(row); focus.installTabs(row, '.tab');
+  tabs[0].focus(); press('ArrowLeft'); assert.equal(document.activeElement, tabs[2]); assert.equal(tabs[2].getAttribute('aria-selected'), 'true'); assert.equal(tabs[0].getAttribute('tabindex'), '-1');
+});
+
+test('pencere: kutuda Enter birincil düğmeye basar (yazılan kaybolmaz); tabloda ve arama kutusunda pencereyi kapatmaz', async () => {
+  world(); const dlg = el('dialog', {}); dlg.showModal = () => { dlg.open = true; }; dlg.close = () => { dlg.open = false; dlg.onclose?.(); }; body.append(dlg); focus.installDialogKeys(dlg);
+  const order = [];
+  const D = createDialogs(el, () => dlg);
+  const p = D.openDlg((f, resolve, close) => {
+    const inp = el('input', { type: 'text' }); inp.blur = () => order.push('change');
+    f.append(inp, el('input', { type: 'search' }), el('table', {}, el('input', { type: 'text' })), el('div', { class: 'actions' }, el('button', { class: 'btn' }, 'Vazgeç'), el('button', { class: 'btn primary', onclick: () => { order.push('ok'); resolve(inp.value); close(); } }, 'Tamam')));
+  });
+  const [a, s, c] = dlg.querySelectorAll('input'); a.value = '42';
+  assert.ok(s.key('Enter').defaultPrevented && c.key('Enter').defaultPrevented); assert.ok(dlg.open);
+  a.key('Enter'); assert.equal(await p, '42'); assert.deepEqual(order, ['change', 'ok']);
+});
+
+test('çalışma alanı şeridi saklar: durum, sekme, gizli sekme ve paneller; eski kayıt şeride dokunmaz; bozuk değer elenir', () => {
+  const pan = `home/${RIBBON[0].panels[0].id}`, S = W.normalizeStore(null, { defaultName: 'Varsayılan' });
+  const mine = { rib: 'panels', last: 'panels', tab: 'elec', hiddenTabs: ['insert', 'yok'], hiddenPanels: [pan, 'yok/yok'], toolbar: false };
+  const w = W.saveAs(S, 'Elektrik', W.makeData(defaultLayout(), { hidden: [] }, mine));
+  const back = W.normalizeStore(JSON.parse(JSON.stringify(S)), { defaultName: 'Varsayılan' });
+  assert.deepEqual(W.switchTo(back, w.id, () => null, {}).ribbon, { rib: 'panels', last: 'panels', tab: 'elec', hiddenTabs: ['insert'], hiddenPanels: [pan] });
+  assert.equal(W.makeData(defaultLayout(), { hidden: [] }).ribbon, undefined);
+  assert.deepEqual(W.factoryData({ height: 900 }).ribbon.hiddenTabs, []); assert.equal(W.factoryData({ height: 500 }).ribbon.rib, 'tabs');
+  assert.deepEqual(ribbonPrefs({ hiddenTabs: RIBBON.map((x) => x.id) }).hiddenTabs, [], 'bütün sekmeler gizlenemez');
+  assert.equal(ribbonPrefs({ tab: 'insert', hiddenTabs: ['insert'] }).tab, 'home'); assert.ok(RIB_STATES.includes(ribbonPrefs({ rib: 7 }).rib));
+  const r = world(); r.ribbon.restore({ rib: 'panels', tab: 'elec', hiddenTabs: ['insert'], hiddenPanels: [] });
+  assert.equal(r.ribbon.active, 'elec'); assert.equal(r.ribbon.state, 'panels'); assert.equal(r.ribbon.root.querySelector('[data-tab="insert"]'), null);
+  assert.equal(r.ribbon.snapshot().tab, 'elec'); assert.equal(r.state.toolbar, true, 'araç çubuğu tercihi değişmez');
+});

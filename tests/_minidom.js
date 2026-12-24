@@ -1,5 +1,7 @@
 // Küçük sahte DOM (yalnız arayüz mantığı testleri için; ölçü ve görünüm gerçek tarayıcıda denenir).
 const one = (e, s) => {
+  if (/\s/.test(s)) { const p = s.split(/\s+/), last = p.pop(); if (!one(e, last)) return false; for (let x = e.parentNode; x; x = x.parentNode) if (one(x, p.join(' '))) return true; return false; }
+  if (s.endsWith(':not([disabled])')) return one(e, s.slice(0, -16)) && e.getAttribute('disabled') == null;
   const m = /^([a-z]+)?((?:[.#][\w-]+)*)((?:\[[^\]]+\])*)$/.exec(s);
   if (!m) return false;
   if (m[1] && e.tagName !== m[1].toUpperCase()) return false;
@@ -13,6 +15,7 @@ export class El {
     this.classList = { add: (...c) => c.forEach((x) => s.add(x)), remove: (...c) => c.forEach((x) => s.delete(x)), contains: (c) => s.has(c), toggle: (c, f = !s.has(c)) => { if (f) s.add(c); else s.delete(c); return f; } };
   }
   get id() { return this.attrs.id || ''; } set id(v) { this.attrs.id = v; }
+  get className() { return [...this.set].join(' '); } set className(v) { this.setAttribute('class', v); }
   get title() { return this.attrs.title || ''; }
   get hidden() { return 'hidden' in this.attrs; } set hidden(v) { if (v) this.attrs.hidden = ''; else delete this.attrs.hidden; }
   get textContent() { return this.own + this.children.map((c) => c.textContent).join(''); } set textContent(v) { this.children = []; this.own = v; }
@@ -45,11 +48,11 @@ export class El {
 export function installDom() {
   const body = new El('body'), wl = {};
   globalThis.document = {
-    body, ls: {}, activeElement: body, documentElement: new El('html'), createElement: (t) => new El(t), querySelector: (s) => body.querySelector(s),
+    body, ls: {}, activeElement: body, documentElement: new El('html'), createElement: (t) => new El(t), querySelector: (s) => body.querySelector(s), querySelectorAll: (s) => body.querySelectorAll(s),
     getElementById: (id) => [...body.walk()].find((e) => e.id === id) ?? null,
     addEventListener(t, f) { (this.ls[t] ||= []).push(f); }, removeEventListener(t, f) { this.ls[t] = (this.ls[t] || []).filter((x) => x !== f); },
   };
-  globalThis.window = { ls: wl, addEventListener: (t, f) => (wl[t] ||= []).push(f), removeEventListener() {} };
+  globalThis.window = { ls: wl, addEventListener: (t, f) => (wl[t] ||= []).push(f), removeEventListener: (t, f) => { wl[t] = (wl[t] || []).filter((x) => x !== f); } };
   globalThis.innerWidth = 1400; globalThis.innerHeight = 800;
   return { body, window: globalThis.window };
 }
