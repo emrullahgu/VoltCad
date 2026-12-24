@@ -32,6 +32,7 @@ import { sysvarTool } from './gaptol.js';
 import { journal } from './journal.js';
 import { addMacroItem } from './palettes.js';
 import { ensureUid } from '../uid.js';
+import { curveFor } from '../vlisp.js';
 import { t } from '../i18n.js';
 
 // ---------------------------------------------------------------- durum
@@ -303,8 +304,21 @@ function waitUser() {
   return new Promise((resolve, reject) => { state.awaitUser = { resolve, reject }; });
 }
 
+/** Nesneye tıklama: nokta verilmediyse eğrinin ortası (kutu ortası); hitTest yalnız bu çağrıda nesneyi döndürür */
+function pickEntity(ed, id, at = null) {
+  const it = ed.doc.items.get(id); if (!it) return;
+  let p = at && [Number(at[0]), Number(at[1]), 0];
+  if (!p) { let C = null; try { C = curveFor(it.e); } catch { /* eğri değil */ } p = C && Number.isFinite(C.t0) && Number.isFinite(C.t1) ? [...C.point((C.t0 + C.t1) / 2)] : it.bbox ? [(it.bbox[0] + it.bbox[2]) / 2, (it.bbox[1] + it.bbox[3]) / 2, 0] : [0, 0, 0]; }
+  const own = Object.prototype.hasOwnProperty.call(ed, 'hitTest'), prev = ed.hitTest;
+  ed.hitTest = () => id;
+  try { ed.tool.onPoint(p); } finally { if (own) ed.hitTest = prev; else delete ed.hitTest; }
+}
+
 /** Belirteci düzenleyiciye verir */
 function feed(ed, tv) {
+  // (entsel) sonucu ya da nesne adı, seçim kümesi değil TEK nesne tıklaması bekleyen araçta: o nesneye tıklanmış sayılır
+  const ent = tv instanceof Ename ? [tv, null] : Array.isArray(tv) && tv[0] instanceof Ename ? tv : null;
+  if (ent) { if (!ed.tool?.onPoint || isSelecting(ed)) addSel(ed, [ent[0].id]); else pickEntity(ed, ent[0].id, ent[1]); return; }
   if (tv === '' || tv == null) { ed.enter(); return; }
   if (tv === CANCEL_TOKEN) { ed.cancel(); return; }
   if (Array.isArray(tv)) {
@@ -313,8 +327,7 @@ function feed(ed, tv) {
     else if (isSelecting(ed)) { const id = ed.hitTest?.(p[0], p[1], ed.tol?.(8) ?? 1); if (id != null) addSel(ed, [id]); }
     return;
   }
-  if (tv instanceof PickSet) { addSel(ed, tv.ids); return; }
-  if (tv instanceof Ename) { addSel(ed, [tv.id]); return; }
+  if (tv instanceof PickSet) { if (tv.ids.length === 1 && ed.tool?.onPoint && !isSelecting(ed)) pickEntity(ed, tv.ids[0]); else addSel(ed, tv.ids); return; }
   const s = String(tv);
   if (isSelecting(ed)) {
     const u = s.toUpperCase();
