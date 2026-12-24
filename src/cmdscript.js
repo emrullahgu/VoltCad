@@ -11,6 +11,7 @@ import { SYSVARS } from './sysvars.js';
 import { LISP_VARS } from './lispvars.js';
 import { findKey } from './lispent.js';
 import { t } from './i18n.js';
+import { SCRIPT_CMDS2 } from './cmdscript2.js';
 
 const D2R = Math.PI / 180;
 const COLOR_NAMES = { RED: 1, KIRMIZI: 1, YELLOW: 2, SARI: 2, GREEN: 3, YESIL: 3, 'YEŞİL': 3, CYAN: 4, BLUE: 5, MAVI: 5, 'MAVİ': 5, MAGENTA: 6, WHITE: 7, BEYAZ: 7, BYLAYER: 256, BYBLOCK: 0 };
@@ -39,7 +40,7 @@ async function askColor(eng) {
 }
 const applyColor = (e, col) => { delete e._hex; if (col.rgb != null) { e.colorIndex = 257; e.color = col.rgb; } else { e.colorIndex = col.aci; delete e.color; } };
 export function wc(name, pat) {
-  const re = new RegExp('^' + pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*+/g, '.*').replace(/\?/g, '.') + '$', 'i');
+  const re = new RegExp('^' + pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*+/g, '.*').replace(/\?/g, '.') + '$', 'is');
   return re.test(name);
 }
 function circum(a, b, c) {
@@ -403,6 +404,7 @@ export async function setNamed(eng, n) {
 }
 
 export const SCRIPT_CMDS = {
+  ...SCRIPT_CMDS2,
   LINE: line, L: line, PLINE: pline, PL: pline, CIRCLE: circle, C: circle, ARC: arcCmd, A: arcCmd, POLYGON: polygon, POL: polygon,
   TEXT: text, DTEXT: text, DT: text, MTEXT: mtext, MT: mtext, T: mtext,
   MOVE: moveCopy, M: moveCopy, COPY: moveCopy, CO: moveCopy, CP: moveCopy, ROTATE: rotateScale, RO: rotateScale, SCALE: rotateScale, SC: rotateScale, MIRROR: mirror, MI: mirror,

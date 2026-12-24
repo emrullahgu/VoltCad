@@ -1,6 +1,5 @@
 // Komut motoru: AutoLISP (command ...) çağrıları ve .scr betikleri için AutoCAD komut satırı sözdizimi
 import { Ename, PickSet, PAUSE, LispError, toNum, toPoint } from './lisp.js';
-import { explodeEntity } from './modify.js';
 import { SCRIPT_CMDS, setNamed } from './cmdscript.js';
 import { closestSnap } from './lispsnap.js';
 import { LISP_VARS } from './lispvars.js';
@@ -353,19 +352,6 @@ export class CommandEngine {
       }
       case 'POINT': case 'PO': { const p = await this.point(); this.add(t('Nokta'), [{ type: 'POINT', ...this.props(), position: xyz(p) }]); return; }
       case 'ERASE': case 'E': { const ids = await this.selection(); this.doc.deleteIds(t('Sil'), ids); return; }
-      case 'EXPLODE': case 'X': {
-        const ids = await this.selection();
-        for (const id of ids) { const it = this.doc.items.get(id); const parts = it && explodeEntity(this.doc, it.e); if (parts?.length) { this.doc.deleteIds(t('Parçala'), [id]); this.add(t('Parçala'), parts); } }
-        return;
-      }
-      case 'DIMLINEAR': case 'DLI': case 'DIMALIGNED': case 'DAL': {
-        const p1 = await this.point(), p2 = await this.point(p1), c = await this.point(p2);
-        const aligned = n === 'DIMALIGNED' || n === 'DAL';
-        const rot = aligned ? 0 : Math.abs(c[1] - (p1[1] + p2[1]) / 2) >= Math.abs(c[0] - (p1[0] + p2[0]) / 2) ? 0 : Math.PI / 2;
-        const h = this.host.app?.dimTextHeight || this.host.app?.textHeight || ed.defaultTextHeight();
-        this.add(t('Ölçü'), [{ type: 'DIMENSION', _native: true, ...this.props(), dimensionType: aligned ? 1 : 0, rotationAngle: rot, subDefinitionPoint1: xyz(p1), subDefinitionPoint2: xyz(p2), definitionPoint: xyz(c), text: '', _dimTxt: h, _dimAsz: h, _prec: this.doc.units === 4 ? 0 : 2, _dsep: ',' }]);
-        return;
-      }
       case 'UNDO': { // sayı | BEgin | End | Mark | Back | Auto | Control (undomem.js)
         try { await runUndoTokens(this.doc, () => this.next(), [this.doc]); } catch (err) { throw new LispError(err.message); }
         return;
