@@ -164,3 +164,17 @@ test('Ü5.2 apply: çalışma alanı düzeni bütünüyle uygulanır; temiz ekra
   // gövdeler belgede kalır (eklenti sözleşmesi)
   for (const id of IDS) assert.ok(document.getElementById('tab-' + id), id);
 });
+
+test('klavye odağı: ray, sekme ve başlık yeniden çizilince aynı düğmede kalır; son palet kapanınca çizime geçer; Esc kayan paleti kapatır', () => {
+  const { D } = setup(), cv = mk('canvas'); document.getElementById('canvasWrap').append(cv);
+  const rail = body.querySelector('.dock-rail'), pal = () => rail.querySelectorAll('button').find((b) => b.getAttribute('data-pid') === 'props');
+  const was = pal(); was.focus(); D.toggle('props');
+  assert.notEqual(document.activeElement, was); assert.equal(document.activeElement, pal());
+  const s = D.layout.zones.right.stacks.find((x) => x.tabs.includes('props')), box = () => body.querySelectorAll('.dock-stack').find((e) => e.dataset.sid === s.id);
+  assert.ok(s.tabs.length > 1);
+  const pin = box().querySelector('.dock-title').querySelectorAll('.dock-ctl').at(-1); pin.focus(); D.close(s.active);
+  assert.ok(document.activeElement !== pin && document.activeElement.isConnected && document.activeElement.classList.contains('dock-ctl'), 'yığında palet kaldı');
+  while (s.tabs.length > 1) D.close(s.active);
+  box().querySelector('.dock-ctl').focus(); D.close(s.active); assert.equal(document.activeElement, cv);
+  D.open('props'); const st = D.layout.zones.right.stacks.at(-1); st.mode = 'auto'; D.open('props'); assert.ok(body.querySelector('.fly')); D.dismiss(); assert.equal(body.querySelector('.fly'), null);
+});

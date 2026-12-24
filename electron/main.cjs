@@ -1,6 +1,6 @@
 // VoltCad 2026 — masaüstü kabuğu (Electron): Windows, macOS ve Linux
 // İşletim sistemine bağlı kararlar (komut satırı / Finder ile dosya açma, menü, simge, app:// yol çözümü) electron/platform.cjs içinde.
-const { app, BrowserWindow, dialog, ipcMain: rawIpcMain, protocol, net, shell, Menu, session } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain: rawIpcMain, protocol, net, shell, Menu, session, screen } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
@@ -212,8 +212,9 @@ function focusWin() {
 }
 
 function createWindow() {
+  const area = screen?.getPrimaryDisplay?.()?.workAreaSize || { width: 1400, height: 900 }; // yüksek ölçeklemede ekran 1400×900'den küçük olabilir
   win = new BrowserWindow({
-    width: 1400, height: 900, minWidth: 800, minHeight: 500,
+    width: Math.min(1400, area.width), height: Math.min(900, area.height), minWidth: 640, minHeight: 400, // yüksek ölçeklemede küçük ekran (1366×768, %150) pencereden dar kalmasın
     backgroundColor: '#14171c',
     title: 'VoltCad 2026',
     // Yalnız Linux'ta pencere simgesi açıkça verilir; Windows exe'ye gömülü .ico'yu, macOS uygulama paketinin .icns'ini kullanır

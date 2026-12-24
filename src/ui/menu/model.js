@@ -143,6 +143,16 @@ export function paletteMenu(tabs, { run, isOpen = null }) {
 
 // ---------------------------------------------------------------- şerit durumu (localStorage 'voltcad.menus')
 export const RIB_STATES = Object.freeze(['full', 'panels', 'tabs', 'closed']);
+/** Kalıcı şerit tercihleri. Geçici açılma, bağlamsal sekme ve araç çubuğu çalışma alanına girmez. */
+export function ribbonPrefs(raw, opts) {
+  const { rib, last, tab, hiddenTabs, hiddenPanels } = normalizeState(raw, opts);
+  const ids = RIBBON.map((x) => x.id);
+  const panels = new Set(RIBBON.flatMap((x) => x.panels.map((p) => x.id + '/' + p.id)));
+  const hidden = hiddenTabs.filter((id) => ids.includes(id));
+  const visible = ids.filter((id) => !hidden.includes(id));
+  if (!visible.length) return ribbonPrefs({ rib, last, tab, hiddenPanels });
+  return { rib, last, tab: visible.includes(tab) ? tab : visible[0], hiddenTabs: hidden, hiddenPanels: hiddenPanels.filter((id) => panels.has(id)) };
+}
 export function normalizeState(raw, { height = 900 } = {}) {
   const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const strs = (a) => (Array.isArray(a) ? [...new Set(a.filter((x) => typeof x === 'string' && x.length < 80))].slice(0, 200) : []);

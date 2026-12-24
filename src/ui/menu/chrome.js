@@ -2,7 +2,8 @@
 // Erişilebilirlik: menü çubuğu WAI-ARIA APG "menubar" (ok tuşları, Home/End, Aşağı ok açar), şerit sekmeleri "tablist".
 import { t } from '../../i18n.js';
 import { cmdIcon } from './icons.js';
-import { nextState } from './model.js';
+import { nextState, ribbonPrefs } from './model.js';
+import { arrowGroup } from '../focus.js';
 
 export const el = (tag, attrs = {}, ...kids) => {
   const e = document.createElement(tag);
@@ -19,13 +20,16 @@ export const el = (tag, attrs = {}, ...kids) => {
 // ---------------------------------------------------------------- menü çubuğu
 /**
  * @param {{menus: Array<{id,label,spec}>, items: (spec) => Array, showMenu: Function, closeMenus: Function, menuOpen: () => boolean,
- *          search: () => void, toCanvas: () => void}} o
+ *          search: () => void, toCanvas: () => void, launcher?: HTMLElement}} o  launcher: tuş ipuçları düğmesi (keytips.js)
  */
 export function createBar(o) {
   const btns = o.menus.map((m, i) => el('button', {
     type: 'button', class: 'vc-mb', role: 'menuitem', 'aria-haspopup': 'menu', 'aria-expanded': 'false', tabindex: i ? '-1' : '0', 'data-menu': m.id,
   }, m.label));
-  const root = el('div', { class: 'vc-mbar', role: 'menubar', 'aria-label': t('Menü çubuğu') }, ...btns,
+  const strip = el('div', { class: 'vc-mbs', role: 'menubar', 'aria-label': t('Menü çubuğu') }, ...btns);
+  strip.addEventListener('wheel', (e) => { if (!e.deltaX && e.deltaY && strip.scrollWidth > strip.clientWidth) { strip.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+  // arama ve ipucu düğmesi menü öğesi değildir: "menubar" dışında durur
+  const root = el('div', { class: 'vc-mbar' }, strip, o.launcher || null,
     el('button', { type: 'button', class: 'vc-mb-search', 'data-tip-cmd': 'CMDPALETTE', onclick: () => o.search() }, t('Komut ara…')));
   let openI = -1, wasOpen = -1;
   const mark = (i) => { btns.forEach((b, k) => { b.classList.toggle('open', k === i); b.setAttribute('aria-expanded', String(k === i)); }); openI = i; };
@@ -33,6 +37,7 @@ export function createBar(o) {
   function open(i, focus = false) {
     const b = btns[i], r = b.getBoundingClientRect(), rtl = document.documentElement?.dir === 'rtl';
     roving(i);
+    if (focus) b.focus(); // Esc bu düğmeye döner
     o.showMenu(rtl ? r.right : r.left, r.bottom + 1, o.items(o.menus[i].spec), { focus, onClose: () => { if (openI === i) mark(-1); } });
     mark(i);
   }
@@ -87,14 +92,16 @@ export function refreshHeld({ active, applied = null, pressed = false, sameSel =
  */
 export function createRibbon(o) {
   const S = o.state, tabs = o.model.ribbon();
-  S.hiddenTabs = S.hiddenTabs.filter((id) => tabs.some((x) => x.id === id)); // eski sürümden kalan sekme adları sayılmasın
-  if (S.hiddenTabs.length >= tabs.length) S.hiddenTabs = [];
-  let ctx = [], active = tabs.some((x) => x.id === S.tab) ? S.tab : 'home', before = null, peek = false;
-  const strip = el('div', { class: 'vc-rtabs', role: 'tablist', 'aria-label': t('Şerit sekmeleri') });
-  const body = el('div', { class: 'vc-rbody', role: 'tabpanel' });
+  Object.assign(S, ribbonPrefs(S));
+  let keys = null, ctx = [], active = tabs.some((x) => x.id === S.tab) ? S.tab : 'home', before = null, peek = false;
+  let compact = false; // dar ya da basık pencere: tercih değişmeden yalnız sekmeler gösterilir
+  const rib = () => (compact && S.rib !== 'closed' ? 'tabs' : S.rib);
+  const tabRow = el('div', { class: 'vc-rtl', role: 'tablist', 'aria-label': t('Şerit sekmeleri') });
+  const strip = el('div', { class: 'vc-rtabs' }, tabRow);
+  const body = el('div', { class: 'vc-rbody', role: 'tabpanel', id: 'vcRibBody', 'aria-labelledby': 'vcRibTab' });
   const root = el('div', { class: 'vc-rib' }, strip, body);
   const all = () => [...tabs.filter((x) => !S.hiddenTabs.includes(x.id)), ...ctx.map((id) => o.model.contextTab(id)).filter(Boolean)];
-  const shown = () => S.rib === 'full' || S.rib === 'panels' || (S.rib === 'tabs' && peek);
+  const shown = () => rib() === 'full' || rib() === 'panels' || (rib() === 'tabs' && peek);
 
   const cmdButton = (it, big) => el('button', { type: 'button', class: big ? 'vc-rb big' : 'vc-rb', 'data-tip-cmd': it.cmd, 'aria-label': it.label, svg: cmdIcon(it.cmd, it.label), onclick: () => { closePeek(); o.run(it.cmd); } }, el('span', { class: 'l' }, it.label));
   const flyout = (tab, p, anchor, focus) => {
@@ -115,17 +122,18 @@ export function createRibbon(o) {
     el('div', { class: 'vc-rp-b vc-rf' }, ...f.rows.map((r) => el('label', { class: 'vc-rf-r' }, el('span', { class: 'l', title: r.label }, r.label), r.node))), el('div', { class: 'vc-rp-t' }, f.label));
 
   function paintTabs() {
-    const hadFocus = strip.contains(document.activeElement);
-    strip.replaceChildren(...all().map((x) => {
-      const b = el('button', { type: 'button', role: 'tab', class: ['vc-rt', x.ctx ? 'ctx' : '', x.id === active ? 'on' : ''].filter(Boolean).join(' '), 'data-tab': x.id, 'aria-selected': String(x.id === active), tabindex: x.id === active ? '0' : '-1' }, x.label);
+    const at = document.activeElement, back = tabRow.contains(at) ? '.on' : strip.contains(at) ? '.vc-rmin' : null;
+    tabRow.replaceChildren(...all().map((x) => {
+      const b = el('button', { type: 'button', role: 'tab', class: ['vc-rt', x.ctx ? 'ctx' : '', x.id === active ? 'on' : ''].filter(Boolean).join(' '), 'data-tab': x.id, id: x.id === active ? 'vcRibTab' : null, 'aria-controls': x.id === active ? 'vcRibBody' : null, 'aria-selected': String(x.id === active), tabindex: x.id === active ? '0' : '-1' }, x.label);
       b.addEventListener('click', (e) => {
-        if (S.rib === 'tabs') { peek = !(peek && active === x.id) || e.detail === 0; } // yalnız sekmeler: tık şeridi geçici açar
+        if (rib() === 'tabs') { peek = !(peek && active === x.id) || e.detail === 0; } // yalnız sekmeler: tık şeridi geçici açar
         activate(x.id, true);
       });
-      b.addEventListener('dblclick', (e) => { e.preventDefault(); peek = false; setState(nextState(S.rib)); });
+      b.addEventListener('dblclick', (e) => { e.preventDefault(); if (!compact) setState(nextState(S.rib)); });
       return b;
-    }), el('button', { type: 'button', class: 'vc-rmin', 'data-tip-cmd': 'RIBBONMINIMIZE', 'aria-label': t('Şeridi küçült / büyüt'), onclick: () => { peek = false; setState(nextState(S.rib)); } }, S.rib === 'full' ? '▴' : S.rib === 'panels' ? '▵' : '▾'));
-    if (hadFocus) strip.querySelector('[aria-selected="true"]')?.focus();
+    }));
+    strip.replaceChildren(tabRow, ...(compact ? [] : [el('button', { type: 'button', class: 'vc-rmin', 'data-tip-cmd': 'RIBBONMINIMIZE', 'aria-label': t('Şeridi küçült / büyüt'), onclick: () => setState(nextState(S.rib)) }, S.rib === 'full' ? '▴' : S.rib === 'panels' ? '▵' : '▾')]));
+    if (back) strip.querySelector(back)?.focus();
   }
   function paintBody() {
     const tab = all().find((x) => x.id === active);
@@ -135,21 +143,21 @@ export function createRibbon(o) {
       ...tab.panels.filter((p) => !S.hiddenPanels.includes(`${tab.id}/${p.id}`)).map((p) => panel(tab, p)),
     ]));
     if (key) { const f = body.querySelector(`[data-key="${key}"]`); f?.focus(); f?.select?.(); }
-    fit();
+    fit(); keys?.refresh();
   }
   /** Sığmayan paneller sağdan başlayarak önce yalnız simgeye, sonra tek düğmeye iner; yine sığmazsa yatay kaydırma */
   function fit() {
     const ps = [...body.children].filter((p) => !p.classList.contains('fields'));
-    for (const p of ps) { p.classList.toggle('col', S.rib === 'panels'); p.classList.remove('sm'); }
-    if (S.rib === 'panels' || !shown() || !body.clientWidth) return; // sayfaya eklenmeden ölçülemez: mount sonrası yeniden çağrılır
+    for (const p of ps) { p.classList.toggle('col', rib() === 'panels'); p.classList.remove('sm'); }
+    if (rib() === 'panels' || !shown() || !body.clientWidth) return; // sayfaya eklenmeden ölçülemez: mount sonrası yeniden çağrılır
     const over = () => body.scrollWidth > body.clientWidth;
     for (let i = ps.length - 1; i >= 0 && over(); i--) ps[i].classList.add('sm');
     for (let i = ps.length - 1; i > 0 && over(); i--) ps[i].classList.add('col');
   }
   function paint() {
     if (!all().some((x) => x.id === active)) active = all()[0]?.id || 'home';
-    root.setAttribute('data-state', S.rib);
-    root.classList.toggle('peek', S.rib === 'tabs' && peek);
+    root.setAttribute('data-state', rib());
+    root.classList.toggle('peek', rib() === 'tabs' && peek);
     root.hidden = S.rib === 'closed';
     paintTabs();
     body.hidden = !shown();
@@ -164,10 +172,25 @@ export function createRibbon(o) {
     return true;
   }
   function setState(s) {
+    peek = false;
     if (S.rib !== 'closed') S.last = S.rib;
     S.rib = s; if (s !== 'closed') S.last = s;
     o.save(); paint();
   }
+  function restore(data) {
+    Object.assign(S, ribbonPrefs(data));
+    active = S.tab; before = null; peek = false;
+    paint(); o.save();
+  }
+  /** Dar düzen: kayıtlı şerit durumu korunur, genişleyince geri gelir */
+  function setCompact(v) { if (compact === !!v) return; compact = !!v; peek = false; paint(); }
+  /** Gövdede o an görünen düğmeler (daralmış panelde yalnız panel düğmesi); alanlar kendi Tab duraklarıdır */
+  const controls = () => [...body.querySelectorAll('button')].filter((b) => {
+    const p = b.closest('.vc-rp');
+    return !!p && !b.closest('.vc-rf') && p.classList.contains('col') === b.classList.contains('vc-rp-c');
+  });
+  /** Bağlamsal sekmenin yazılabilir alanları (tuş ipuçları) */
+  const fields = () => [...body.querySelectorAll('.vc-rf-r [data-key]')].filter((f) => f.getAttribute('disabled') == null);
   function closePeek() { if (peek) { peek = false; paint(); } }
   document.addEventListener('pointerdown', (e) => { if (peek && !root.contains(e.target) && !e.target?.closest?.('.vc-cm')) closePeek(); }, true);
   root.addEventListener('keydown', (e) => {
@@ -178,9 +201,11 @@ export function createRibbon(o) {
       e.preventDefault(); e.stopPropagation();
       activate(L[e.key === 'Home' ? 0 : e.key === 'End' ? L.length - 1 : (i + d + L.length) % L.length].id, true);
       strip.querySelector('[aria-selected="true"]')?.focus();
-    } else if (b && e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); if (S.rib === 'tabs') { peek = true; paint(); } body.querySelector('button, input, select')?.focus(); }
+    } else if (b && e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); if (rib() === 'tabs') { peek = true; paint(); } (body.querySelector('input, select') || controls()[0])?.focus(); }
+    else if (keys.key(e)) return;
     else if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); // düğmeyi çalıştıran tuş ayrıca son komutu yinelemesin; Ctrl+S gibi kısayollar geçer
   });
+  keys = arrowGroup({ root: body, items: controls, up: () => strip.querySelector('.on')?.focus() });
   body.addEventListener('wheel', (e) => { if (!e.deltaX && e.deltaY && body.scrollWidth > body.clientWidth) { body.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
 
   /** Bağlamsal sekmeleri günceller. auto: kendiliğinden öne gelecekler */
@@ -195,7 +220,12 @@ export function createRibbon(o) {
   }
 
   function menu() {
-    const flip = (arr, id) => { const i = arr.indexOf(id); if (i >= 0) arr.splice(i, 1); else arr.push(id); o.save(); paint(); };
+    const flip = (arr, id) => {
+      const i = arr.indexOf(id);
+      if (i >= 0) arr.splice(i, 1); else arr.push(id);
+      if (S.hiddenTabs.includes(S.tab)) S.tab = all()[0].id;
+      o.save(); paint();
+    };
     const tab = tabs.find((x) => x.id === active);
     return [
       { label: t('Sekmeleri göster'), items: tabs.map((x) => ({ label: x.label, checked: !S.hiddenTabs.includes(x.id), keep: true, run: () => { if (S.hiddenTabs.includes(x.id) || tabs.length - S.hiddenTabs.length > 1) flip(S.hiddenTabs, x.id); return !S.hiddenTabs.includes(x.id); } })) },
@@ -206,5 +236,5 @@ export function createRibbon(o) {
   }
   root.addEventListener('contextmenu', (e) => { if (e.target?.closest?.('input, textarea, select')) return; e.preventDefault(); o.showMenu(e.clientX, e.clientY, menu()); });
   paint();
-  return { root, paint, fit, activate, setState, setContext, menu, closePeek, get active() { return active; }, get context() { return [...ctx]; }, get state() { return S.rib; }, get peek() { return peek; } };
+  return { root, paint, fit, controls, fields, setCompact, get compact() { return compact; }, activate, setState, setContext, menu, closePeek, snapshot: () => ribbonPrefs(S), restore, get active() { return active; }, get context() { return [...ctx]; }, get state() { return S.rib; }, get peek() { return peek; } };
 }

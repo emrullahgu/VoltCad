@@ -7,7 +7,7 @@ Dalga 4, birim `dokunmatik-kabuk` (4A). Telefon ve tablette arayüz düzenini do
 | Ekran | Düzen |
 |---|---|
 | Masaüstü (> 900 px) | Değişmez. Sağ panel, sol araç çubuğu ve alt çubuk eskisi gibidir. |
-| Tablet (561–900 px) | Sağ panel yan çekmecedir (eskisi gibi). Açıkken arkada yarı saydam örtü vardır; örtüye dokununca panel kapanır. Panelin üst ve alt kenarı ölçülen çubuk yüksekliklerine oturur. |
+| Tablet (561–900 px) | Fareli pencerede menü çubuğu ve şerit sekmeleri de görünür ([menuler](menuler.md)). Sağ panel yan çekmecedir (eskisi gibi). Açıkken arkada yarı saydam örtü vardır; örtüye dokununca panel kapanır. Panelin üst ve alt kenarı ölçülen çubuk yüksekliklerine oturur. |
 | Telefon (≤ 560 px) | Panel **alt sayfa** olur. 3 tutunma noktası vardır: küçük (yalnız tutamak ve sekmeler), yarım, tam. |
 
 Yön kilitlenmez (WCAG 2.2 1.3.4). Düzen her yeniden boyutlanmada ve yön değişiminde yeniden hesaplanır.

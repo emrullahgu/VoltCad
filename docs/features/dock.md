@@ -72,7 +72,7 @@ Nesne seçilince, Katmanlar ya da Modüller öndeyse Özellikler öne gelir; **Y
 ## Sınırlar
 
 - Yüzen paletler uygulama penceresinin dışına (ikinci ekrana) çıkarılamaz.
-- Bağlamsal şerit ve yeni menü çubuğu yok (Ü5.4). Sol araç çubuğu ile üst çubuk palet değildir, taşınmaz.
+- Sol araç çubuğu ile üst çubuk palet değildir, taşınmaz.
 - Paletlerde saydamlık ayarı yok.
 - Komut geçmişi (F2) ayrı penceredir, palet değildir.
 

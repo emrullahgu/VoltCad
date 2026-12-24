@@ -12,6 +12,8 @@ import { SHORTCUTMENU_DEFAULT, SHORTCUTMENUDURATION_DEFAULT } from '../cmdkeys.j
 import { menuMode, buildCanvasMenu, rmbFromBits, bitsFromRmb, commandDisplayName } from '../cmdline/ctxmenu.js';
 import { parsePromptOptions } from '../touch/palette.js';
 import { isAllowedInReview } from '../review/mode.js';
+import { keyboardOpener, noCtrl } from '../ui/focus.js';
+import { showHints } from '../ui/menu/keytips.js';
 
 const HAS_DOM = typeof document !== 'undefined' && typeof window !== 'undefined';
 
@@ -34,6 +36,8 @@ let onAct = null;
 let onClose = null; // menü kapanınca (menü çubuğu düğmesinin vurgusu; Ü5.4)
 let passKeys = false; // tuval menüsü: odaksız menüde Enter/Boşluk menüyü kapatıp çizime geçer
 let listeners = null;
+let opener = null; // klavyeyle açan düğme: Esc ve Tab odağı ona verir
+let tips = false, hints = null; // tuş ipuçlarıyla açıldı (src/ui/menu/keytips.js)
 
 function injectStyle() {
   if (document.getElementById('vc-cm-css')) return;
@@ -56,6 +60,7 @@ function injectStyle() {
 
 /** Açık menüleri kapatır */
 export function closeMenus() {
+  opener = null; tips = false; hints = null;
   for (const m of stack) m.el.remove();
   stack = [];
   if (listeners) {
@@ -84,7 +89,7 @@ function place(menu, x, y, anchor) {
 
 function openLevel(level, items, x, y, anchor, title) {
   while (stack.length > level) stack.pop().el.remove();
-  const menu = el('div', { class: 'vc-cm', role: 'menu' });
+  const menu = el('div', { class: 'vc-cm', role: 'menu', 'aria-label': title || null });
   menu.addEventListener('contextmenu', (e) => e.preventDefault());
   if (title) menu.append(el('div', { class: 'ttl' }, title));
   for (const it of items) {
@@ -92,7 +97,7 @@ function openLevel(level, items, x, y, anchor, title) {
     const sub = !!it.items;
     const b = el('button', {
       type: 'button', role: it.checked != null ? 'menuitemcheckbox' : 'menuitem', class: [sub ? 'sub' : '', it.bold ? 'b' : ''].join(' ').trim() || null,
-      disabled: !!it.disabled, 'aria-haspopup': sub ? 'menu' : null, 'aria-checked': it.checked != null ? String(!!it.checked) : null, 'data-id': it.id || null,
+      disabled: !!it.disabled, 'aria-haspopup': sub ? 'menu' : null, 'aria-expanded': sub ? 'false' : null, 'aria-checked': it.checked != null ? String(!!it.checked) : null, 'data-id': it.id || null,
       title: it.title || null,
     }, it.checked != null ? el('span', { class: 'ck', 'aria-hidden': 'true' }, it.checked ? '✓' : '') : null, el('span', { class: 'l' }, it.label), it.kbd ? el('kbd', {}, it.kbd) : null);
     b._item = it;
@@ -102,15 +107,30 @@ function openLevel(level, items, x, y, anchor, title) {
     menu.append(b);
   }
   document.body.append(menu);
-  place(menu, x, y, anchor);
   stack.push({ el: menu, items });
+  retip(); // ölçüden önce: ipucu payı genişliği değiştirir
+  place(menu, x, y, anchor);
   return menu;
 }
-function closeFrom(level) { while (stack.length > level) stack.pop().el.remove(); stack.at(-1)?.el.querySelectorAll('button.open').forEach((b) => b.classList.remove('open')); }
+/** İpuçları yalnız en üstteki (son açılan) menüde görünür */
+function retip() {
+  hints?.clear(); hints = null;
+  if (tips && stack.length) hints = showHints([...stack.at(-1).el.querySelectorAll('button:not([disabled])')]);
+}
+/** Menüyü kapatıp odağı geri verir. toBar: menü çubuğu düğmesine de dönülür (Esc); yoksa çubuktan çizime geçilir */
+function leaveMenu(toBar) {
+  const b = opener;
+  closeMenus();
+  if (b?.isConnected && (toBar || !b.closest('.vc-chrome'))) b.focus(); else if (b || toBar) getHost()?.editor?.canvas?.focus?.();
+}
+/** İşletim sistemi dilinden bağımsız büyük harf; aksanlar sayılmaz (i, ı → I; ş → S) */
+const foldKey = (s) => s.toUpperCase().normalize('NFD').replace(/\p{M}/gu, '');
+const unmark = (m) => m?.el.querySelectorAll('button.open').forEach((b) => { b.classList.remove('open'); b.setAttribute('aria-expanded', 'false'); });
+function closeFrom(level) { const n = stack.length; while (stack.length > level) stack.pop().el.remove(); unmark(stack.at(-1)); if (tips && n !== stack.length) retip(); }
 function openSub(level, b) {
   if (stack[level + 1]?.owner === b) return stack[level + 1].el;
-  stack[level]?.el.querySelectorAll('button.open').forEach((x) => x.classList.remove('open'));
-  b.classList.add('open');
+  unmark(stack[level]);
+  b.classList.add('open'); b.setAttribute('aria-expanded', 'true');
   const m = openLevel(level + 1, b._item.items, 0, 0, b.getBoundingClientRect());
   stack[level + 1].owner = b;
   return m;
@@ -127,7 +147,7 @@ function activate(level, b) {
     return;
   }
   const fn = onAct;
-  closeMenus();
+  leaveMenu(false); // odak işten önce döner: açılan pencere kapanınca da doğru yere gelir
   if (it.run) it.run(); else fn?.(it.act, it);
 }
 
@@ -139,7 +159,7 @@ function onKey(e) {
   const i = btns.indexOf(document.activeElement);
   const stop = () => { e.preventDefault(); e.stopPropagation(); };
   switch (e.key) {
-    case 'Escape': stop(); if (level > 0) { const owner = stack[level].owner; closeFrom(level); owner?.focus(); } else { closeMenus(); getHost()?.editor?.canvas?.focus?.(); } return;
+    case 'Escape': stop(); if (level > 0) { const owner = stack[level].owner; closeFrom(level); owner?.focus(); } else leaveMenu(true); return;
     case 'ArrowDown': stop(); (btns[(i + 1) % btns.length] || btns[0])?.focus(); return;
     case 'ArrowUp': stop(); (btns[(i - 1 + btns.length) % btns.length] || btns.at(-1))?.focus(); return;
     case 'ArrowRight': stop(); if (i >= 0 && btns[i]._item.items) activate(level, btns[i]); return;
@@ -149,8 +169,16 @@ function onKey(e) {
       // Boşluk/Enter komutu sürdürür ya da son komutu tekrarlar). Diğer menülerde yalnız kapanır.
       if (i < 0) { const pass = passKeys && level === 0; closeMenus(); if (!pass) stop(); return; }
       stop(); activate(level, btns[i]); return;
-    case 'Tab': stop(); return;
-    default: if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) closeMenus(); // yazmaya başlamak menüyü kapatır
+    case 'Home': case 'End': if (i < 0) return; stop(); (e.key === 'Home' ? btns[0] : btns.at(-1)).focus(); return;
+    case 'Tab': stop(); if (i >= 0) leaveMenu(true); return;
+    case 'Backspace': if (hints) { stop(); hints.back(); } return;
+    default:
+      if (e.key.length !== 1 || !noCtrl(e)) return;
+      if (hints) { stop(); if (e.repeat) return; const b = hints.pick(e.key, e.code); if (b) { b.focus(); activate(level, b); } return; }
+      if (e.altKey) return;
+      if (i < 0) { closeMenus(); return; } // yazmaya başlamak odaksız menüyü kapatır
+      stop(); // odak menüdeyse harf, o harfle başlayan sonraki öğeye gider
+      { const k = foldKey(e.key), n = btns.length; for (let d = 1; d <= n; d++) { const b = btns[(i + d) % n]; if (foldKey(String(b._item.label).trim()).startsWith(k)) { b.focus(); return; } } }
   }
 }
 
@@ -163,13 +191,16 @@ function onKey(e) {
 export function showMenu(x, y, items, opts = {}) {
   if (!HAS_DOM || !items?.length) return false;
   injectStyle();
+  const by = opts.focus === false ? null : keyboardOpener(), focus = opts.focus ?? !!by;
+  const tipped = focus && !!document.querySelector('.vc-tips');
   closeMenus();
+  opener = focus ? by : null; tips = tipped;
   onAct = opts.onAct || null;
   onClose = opts.onClose || null;
   passKeys = !!opts.passKeys;
   const m = openLevel(0, items, x, y, null, opts.title);
   if (opts.above) m.style.top = `${Math.max(4, Math.round(y - m.getBoundingClientRect().height))}px`; // durum çubuğu: düğmenin üstüne
-  if (opts.focus) m.querySelector('button:not([disabled])')?.focus();
+  if (focus) m.querySelector('button:not([disabled])')?.focus();
   listeners = {
     down: (e) => {
       if (stack.some((s) => s.el.contains(e.target))) return;

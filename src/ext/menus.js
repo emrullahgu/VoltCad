@@ -2,7 +2,7 @@
 // Tanımlar src/ui/menu/spec.js, çözümleme src/ui/menu/model.js, DOM src/ui/menu/chrome.js | appmenu.js | tooltip.js.
 //
 // Komutlar (AutoCAD adı / Türkçe):
-//   RIBBON (SERIT) · RIBBONCLOSE (SERITKAPAT) · RIBBONMINIMIZE (SERITKUCULT) · MENUCUBUGU (MENUBARTOGGLE) · TOOLBAR (ARACCUBUGU)
+//   KEYTIPS (TUSIPUCLARI) · RIBBON (SERIT) · RIBBONCLOSE (SERITKAPAT) · RIBBONMINIMIZE (SERITKUCULT) · MENUCUBUGU (MENUBARTOGGLE) · TOOLBAR (ARACCUBUGU)
 //   VCADOUT · VCADIN · COORDIN · PNGOUT · PNGVIEW · SVGOUT · DXFR12OUT · QPRINT · DWGINFO · AI_SELALL · GERILIMDUSUMU
 //   PALET_<AD>: her palet için bir komut (ör. PALET_LOADFLOW)
 // Değişkenler: MENUBAR, TOOLTIPS, TOOLTIPDELAY, RIBBONCONTEXTSELECT, RIBBONCONTEXTSELLIM; salt okunur RIBBONSTATE.
@@ -28,6 +28,8 @@ import { createModel, contextFor, AUTO_ACTIVATE, paletteCommand, paletteMenu, PA
 import { createBar, createRibbon, el, refreshHeld } from '../ui/menu/chrome.js';
 import { createAppMenu } from '../ui/menu/appmenu.js';
 import { installTooltips } from '../ui/menu/tooltip.js';
+import { installKeyTips } from '../ui/menu/keytips.js';
+import { arrowGroup, installRegionKeys, installTopMenus, installTabs, installDialogKeys, installPressed, installPaletteEscape } from '../ui/focus.js';
 import { setMainIcons, cmdIcon } from '../ui/menu/icons.js';
 import { layerMenu } from '../ui/menu/layermenu.js';
 
@@ -41,7 +43,7 @@ let CSS = '';
 try { CSS = Object.values(import.meta.glob('../ui/menu/menu.css', { query: '?inline', import: 'default', eager: true }))[0] || ''; } catch { CSS = ''; }
 
 // ---------------------------------------------------------------- durum
-let S = null, M = null, bar = null, rib = null, tips = null, appMenu = null, timer = 0;
+let S = null, M = null, bar = null, rib = null, tips = null, appMenu = null, keyTips = null, timer = 0;
 function state() {
   if (S) return S;
   let raw = null;
@@ -64,6 +66,7 @@ export function runCommand(cmd) {
   const alias = ed.app?.aliases?.[String(cmd).toUpperCase()];
   if (alias && resolveCommand(alias) !== name) cmd = '.' + cmd;
   tips?.hide();
+  toCanvas(false); // komuttan önce: açılan pencere kapanınca odak şerit düğmesine değil çizime döner
   if (busy(ed) && name === 'selall') ed.selectAll(); // "Nesneleri seçin" isteminde Ctrl+A gibi
   else if (busy(ed) && isTransparentName(name)) { runTransparent(ed, "'" + cmd, (w) => ed.resolveTyped(w)); ed.r?.request?.(); } // süren komutu kesmez; ed.input değil: LISP metin istemine yanıt sayılırdı
   else ed.run(cmd);
@@ -92,10 +95,14 @@ def(['AI_SELALL', 'TUMUNUSEC', 'TÜMÜNÜSEÇ'], 'selall', (ed) => (ed || H()?.e
 def(['GERILIMDUSUMU', 'GERİLİMDÜŞÜMÜ', 'VOLTAGEDROP'], 'voltagedrop', () => { app()?.showTab?.('calc'); showCalcKind('vd'); });
 
 const narrow = () => HAS_DOM && !!window.matchMedia?.('(max-width: 900px)').matches; // menu.css ile aynı sınır
-const wide = (fn) => () => { if (rib && !narrow()) fn(rib); else toast(t('Şerit dar ekranda gösterilmez; komut aramayı (KOMUTARA) kullanın.')); };
+/** Dokunmatik kabuk: dar düzende menü çubuğu ve şerit gösterilmez. Fareli dar pencerede (yüksek ölçekleme, yarım ekran) gösterilir */
+const touchNarrow = () => narrow() && document.body.classList.contains('touch-ui');
+const COMPACT_HEIGHT = 500; // %200 ölçekte 1080 satırlık ekran: tam şerit çizimin üçte birini kaplardı
+const wide = (fn) => () => { if (rib && !touchNarrow()) fn(rib); else toast(t('Şerit dar ekranda gösterilmez; komut aramayı (KOMUTARA) kullanın.')); };
 def(['RIBBON', 'SERIT', 'ŞERİT'], 'ribbon', wide((r) => r.setState(state().last === 'closed' ? 'full' : r.state === 'closed' ? state().last : 'full')));
 def(['RIBBONCLOSE', 'SERITKAPAT', 'ŞERİTKAPAT'], 'ribbonclose', wide((r) => { r.setState('closed'); toast(t('Şerit kapatıldı. Açmak için RIBBON yazın ya da Görünüm menüsünü kullanın.')); }));
-def(['RIBBONMINIMIZE', 'SERITKUCULT', 'ŞERİTKÜÇÜLT'], 'ribbonminimize', wide((r) => r.setState({ full: 'panels', panels: 'tabs' }[r.state] || 'full')));
+def(['RIBBONMINIMIZE', 'SERITKUCULT', 'ŞERİTKÜÇÜLT'], 'ribbonminimize', wide((r) => (r.compact ? toast(t('Bu pencere boyutunda şerit yalnız sekmelerle gösterilir; pencere büyüyünce önceki durumuna döner.')) : r.setState({ full: 'panels', panels: 'tabs' }[r.state] || 'full'))));
+def(['KEYTIPS', 'TUSIPUCLARI', 'TUŞİPUÇLARI'], 'keytips', () => { setTimeout(() => keyTips?.start(), 0); }); // komut satırı odağı geri aldıktan sonra
 def(['MENUCUBUGU', 'MENÜÇUBUĞU', 'MENUBARTOGGLE'], 'menubartoggle', () => setSysvar('MENUBAR', getSysvar('MENUBAR', 1) ? 0 : 1));
 def(['TOOLBAR', 'ARACCUBUGU', 'ARAÇÇUBUĞU'], 'toolbar', () => { state().toolbar = !state().toolbar; save(); applyChrome(); });
 
@@ -221,6 +228,14 @@ function applyChrome() {
   bar.root.hidden = !on;
   document.body.classList.toggle('vc-menubar', on);
   document.body.classList.toggle('no-toolbar', !state().toolbar);
+  fitChrome();
+}
+/** Dar ya da basık pencere: menü çubuğu durur, şerit yalnız sekmelere iner; kayıtlı tercih değişmez */
+function fitChrome() {
+  const small = narrow() && !touchNarrow();
+  document.body.classList.toggle('vc-compact', small);
+  rib.setCompact(small || (!narrow() && window.innerHeight < COMPACT_HEIGHT));
+  rib.fit();
 }
 /** İpucu içeriği: şerit düğmesi (data-tip-cmd) ya da sol araç çubuğu düğmesi (data-cmd: iç ad) */
 function tipFor(a) {
@@ -231,17 +246,28 @@ function tipFor(a) {
   const name = a.getAttribute('data-title') || a.getAttribute('aria-label');
   return name ? { name, cmd: '', help: '', key: '' } : null;
 }
-/** Tek başına Alt: menü çubuğuna geçiş (Windows / Linux masaüstü; tarayıcıda Alt tarayıcının kendi menüsünündür) */
-function installAltKey() {
-  let armed = false;
-  window.addEventListener('keydown', (e) => { armed = e.key === 'Alt' && !e.repeat && !e.ctrlKey && !e.shiftKey && !e.metaKey; }, true);
-  for (const ev of ['pointerdown', 'blur', 'wheel']) window.addEventListener(ev, () => { armed = false; }, true);
-  window.addEventListener('keyup', (e) => {
-    if (e.key !== 'Alt' || !armed) return;
-    armed = false;
-    if (bar.root.hidden || document.getElementById('dlg')?.open || document.body.classList.contains('clean-screen')) return;
-    e.preventDefault(); bar.focus();
-  }, true);
+/** Menü ve şerit dışındaki klavye erişimi: sol araç çubuğu, üst çubuk menüleri, F6 bölgeleri, pencereler */
+function installAccess(ed) {
+  const tools = document.getElementById('toolbar'), dlg = document.getElementById('dlg'), canvas = ed.canvas;
+  if (tools) {
+    tools.setAttribute('role', 'toolbar'); tools.setAttribute('aria-orientation', 'vertical');
+    const g = arrowGroup({ root: tools, items: () => [...tools.querySelectorAll('button')] });
+    tools.addEventListener('keydown', (e) => g.key(e));
+    installPressed(tools, '.tool', 'active');
+  }
+  const status = document.querySelector('.bottom .status');
+  if (status) { // düğmeler sonradan gelir (statusbar.js): grup her Tab'da yenilenir
+    const g = arrowGroup({ root: status, items: () => [...status.querySelectorAll('button')] });
+    status.addEventListener('keydown', (e) => g.key(e));
+    installPressed(status, '.toggle', 'on');
+  }
+  for (const id of ['toast', 'cmdPrompt']) document.getElementById(id)?.setAttribute('aria-live', 'polite'); // iletiler ve komut istemi okunur
+  installPaletteEscape({ busy: () => busy(ed) || menuOpen(), leave: () => { app()?.dock?.manager?.dismiss?.(); canvas?.focus?.(); } });
+  installTopMenus(document.querySelector('.topbar'));
+  installTabs(document.querySelector('#panel .tabs'), '.tab');
+  if (dlg) installDialogKeys(dlg);
+  if (canvas?.setAttribute && !canvas.getAttribute('aria-label')) { canvas.setAttribute('role', 'application'); canvas.setAttribute('aria-label', t('Çizim alanı')); }
+  if (window.desktop) installRegionKeys({ canvas, blocked: () => !!document.querySelector('dialog[open], .vc-am') || menuOpen() || document.body.classList.contains('clean-screen') });
 }
 function mount() {
   const top = HAS_DOM && document.querySelector('.topbar');
@@ -249,23 +275,30 @@ function mount() {
   if (CSS && !document.getElementById('menu-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'menu-css', textContent: CSS }));
   const m = menuModel(), A = app(), ed = H().editor;
   setMainIcons(A.icons);
-  bar = createBar({ menus: m.menus(), items: menuItemsOf, showMenu, closeMenus, menuOpen, search: () => openPalette(), toCanvas });
+  const winAlt = !!window.desktop && !/mac/i.test(globalThis.navigator?.platform || ''); // tek başına Alt yalnız Windows / Linux masaüstünde bizimdir
+  const launcher = el('button', { type: 'button', class: 'vc-mb-tips', 'aria-pressed': 'false', 'data-tip-cmd': 'KEYTIPS', 'aria-label': t('Tuş ipuçlarını göster'), 'aria-keyshortcuts': winAlt ? 'Alt' : 'Alt+M' }, '⌨');
+  bar = createBar({ launcher, menus: m.menus(), items: menuItemsOf, showMenu, closeMenus, menuOpen, search: () => openPalette(), toCanvas });
   rib = createRibbon({
     model: m, state: state(), save, run: runCommand, showMenu, fields: contextFields, toCanvas,
     extraMenu: () => [{ label: t('Menü çubuğu'), kbd: 'MENUBAR', checked: !!getSysvar('MENUBAR', 1), run: () => runCommand('MENUCUBUGU') }, { label: t('Sol araç çubuğu'), kbd: 'TOOLBAR', checked: state().toolbar, run: () => runCommand('TOOLBAR') }],
   });
   top.after(el('div', { class: 'vc-chrome' }, bar.root, rib.root));
   document.body.classList.add('vc-menus');
-  applyChrome(); rib.fit();
+  applyChrome();
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { // dar düzende yan çekmece menünün altından başlar
+    const r = bar.root.parentNode.getBoundingClientRect();
+    if (r.height) document.documentElement.style.setProperty('--vc-panel-top', Math.round(r.bottom) + 'px');
+  }).observe(bar.root.parentNode);
   const brand = document.querySelector('.brand');
   if (brand) appMenu = createAppMenu({ anchor: brand, model: m, run: runCommand, search: searchMenu, recent: () => A.fileOps?.recent?.() || [], openRecent: (p) => A.fileOps.openRecent(p), toCanvas });
   tips = installTooltips({ tip: tipFor, enabled: () => !!getSysvar('TOOLTIPS', 1), delay: () => getSysvar('TOOLTIPDELAY', 0.6) });
-  if (window.desktop && !/mac/i.test(globalThis.navigator?.platform || '')) installAltKey();
-  window.addEventListener('resize', () => rib.fit());
+  keyTips = installKeyTips({ chrome: bar.root.parentNode, bar, ribbon: rib, launcher, alt: winAlt, menuOpen, closeMenus, toCanvas, search: () => openPalette() });
+  installAccess(ed);
+  window.addEventListener('resize', fitChrome);
   // seçim, komut bitişi, pafta değişimi ve belge değişikliği (geri al dâhil) bağlamsal sekmeyi günceller
   for (const k of ['onSelection', 'onTool', 'prompt']) { const prev = A[k]; A[k] = function (...a) { const r = prev?.apply(this, a); schedule(); return r; }; }
   onActiveDoc((_k, info) => { if (info?.switch) { shownFor = ''; applied = null; pressed = false; } schedule(); }, H()); // sekme değişince alanlar her durumda yeni çizimden kurulur
-  if (typeof MutationObserver !== 'undefined') new MutationObserver(() => schedule()).observe(document.body, { attributes: true, attributeFilter: ['class'] }); // inceleme modu açılıp kapanınca
+  if (typeof MutationObserver !== 'undefined') new MutationObserver(() => { schedule(); if (narrow() && document.body.classList.contains('vc-compact') === touchNarrow()) fitChrome(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); // inceleme modu açılıp kapanınca
   document.addEventListener('pointerdown', (e) => { pressed = !!e.target?.closest?.('.vc-rbody'); }, true);
   for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, () => { if (pressed) { pressed = false; schedule(); } }, true);
   rib.root.addEventListener('focusout', (e) => { if (e.target?.closest?.('.vc-rf')) schedule(); });
@@ -282,7 +315,13 @@ registerInit((host) => {
   if (!host?.app) return;
   for (const x of registry.tabs) definePalette('x-' + x.key); // sonradan eklenen eklentilerin paletleri
   host.app.menus = {
-    mount, get bar() { return bar; }, get ribbon() { return rib; }, get appMenu() { return appMenu; },
+    mount, get bar() { return bar; }, get ribbon() { return rib; }, get appMenu() { return appMenu; }, get keyTips() { return keyTips; },
+    /** Çalışma alanına giren görünürlükler (src/ext/workspace.js) */
+    bars: () => ({ menubar: !!getSysvar('MENUBAR', 1), toolbar: state().toolbar }),
+    setBars(b) {
+      if (!!getSysvar('MENUBAR', 1) !== b.menubar) setSysvar('MENUBAR', b.menubar ? 1 : 0);
+      if (state().toolbar !== b.toolbar) { state().toolbar = b.toolbar; save(); applyChrome(); }
+    },
     /** Modüller penceresinin komut modülleri (src/ext/dock.js) */
     modules: () => ({ ...menuModel().modules(), icon: cmdIcon, run: runCommand }),
   };

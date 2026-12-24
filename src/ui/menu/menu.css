@@ -5,13 +5,16 @@ body.vc-menus.clean-screen .vc-chrome { display: none; }
 body.no-toolbar .toolbar { display: none; }
 @media (min-width: 901px) { .toolbar { scrollbar-gutter: stable; } } /* kısa pencerede kaydırma çubuğu sütunu daraltmasın */
 body.vc-menubar .tb-param, body.vc-menubar .tb-tools { display: none; }
-.vc-mbar { display: flex; align-items: center; padding: 1px 6px; overflow-x: auto; scrollbar-width: none; }
+.vc-mbar { display: flex; align-items: center; padding: 1px 6px; gap: 6px; }
+.vc-mbs { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .vc-mb { flex: none; padding: 3px 9px; border: 0; border-radius: 4px; background: none; cursor: pointer; white-space: nowrap; }
 .vc-mb:hover, .vc-mb.open { background: var(--bg3); }
-.vc-mb-search { flex: none; margin-inline-start: auto; min-width: 150px; padding: 2px 10px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--muted); cursor: pointer; text-align: start; }
+.vc-mb-search { flex: none; min-width: 150px; padding: 2px 10px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--muted); cursor: pointer; text-align: start; }
+.vc-mb-tips { flex: none; margin-inline-start: auto; padding: 1px 7px; border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; } .vc-mb-tips:hover, .vc-mb-tips[aria-pressed="true"] { background: var(--bg3); color: var(--fg); }
 .vc-mb-search:hover { color: var(--fg); }
 .vc-chrome button:focus-visible, .vc-app:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.vc-rtabs { display: flex; align-items: stretch; padding: 0 6px; border-top: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.vc-rtabs { display: flex; align-items: stretch; padding: 0 6px; border-top: 1px solid var(--line); }
+.vc-rtl { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .vc-rt { flex: none; padding: 4px 11px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); cursor: pointer; white-space: nowrap; }
 .vc-rt:hover { color: var(--fg); background: var(--bg3); }
 .vc-rt.on { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; }
@@ -50,6 +53,15 @@ button.vc-rp-t { cursor: pointer; border-radius: 3px; } button.vc-rp-t:hover { b
 .vc-am-row:hover, .vc-am-row.on { background: var(--bg3); }
 .vc-am-row svg { width: 17px; height: 17px; flex: none; } .vc-am-row .l { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vc-am-row .s { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 11px; }
-@media (max-width: 900px) { .vc-chrome { display: none; } body.vc-menus:not(.clean-screen) { grid-template-rows: auto 1fr auto; } body.vc-menubar .tb-param, body.vc-menubar .tb-tools { display: inline-flex; } }
+/* ≤ 900 px: dokunmatik kabukta (body.touch-ui) menü ve şerit yoktur; fareli pencerede menü çubuğu + şerit sekmeleri durur (body.vc-compact, src/ext/menus.js) */
+@media (max-width: 900px) {
+  body:not(.vc-compact) .vc-chrome { display: none; } body.vc-menus:not(.clean-screen):not(.vc-compact) { grid-template-rows: auto 1fr auto; }
+  body.vc-menubar:not(.vc-compact) .tb-param, body.vc-menubar:not(.vc-compact) .tb-tools { display: inline-flex; }
+  body.vc-compact .vc-mb-search { min-width: 0; } body.vc-compact:not(.sheet-mode) #panel { top: var(--vc-panel-top, 46px); }
+}
+.vc-keytip { position: absolute; z-index: 5; bottom: 0; left: 50%; transform: translateX(-50%); min-width: 17px; padding: 0 4px; border: 1px solid var(--accent2); border-radius: 3px; background: var(--bg); color: var(--fg); font: 700 11px/16px var(--font-mono, monospace); text-align: center; pointer-events: none; }
+.vc-keytip[hidden] { display: none; } .vc-tips button, .vc-tips .vc-rf-r, .vc-cm button { position: relative; } .vc-rf-r .vc-keytip { bottom: auto; top: 50%; left: auto; inset-inline-start: 66px; transform: translateY(-50%); } .vc-rb:not(.big) .vc-keytip { left: 13px; } .vc-cm button[data-keytip] { padding-inline-start: 34px; } .vc-cm .vc-keytip { bottom: auto; top: 50%; left: auto; inset-inline-start: 2px; transform: translateY(-50%); }
+/* basık pencere (%150–200 ölçek): uzun pencerede Tamam / Vazgeç satırı görünür kalır */
+@media (max-height: 620px) { #dlg > form > .actions { position: sticky; bottom: -1px; z-index: 2; padding: 8px 0; margin-bottom: -8px; background: var(--bg2); } }
 @media print { .vc-chrome, .vc-tip, .vc-am { display: none; } }
 .dk-mod-row.cmd svg { width: 16px; height: 16px; } /* Modüller penceresindeki komut satırları */
