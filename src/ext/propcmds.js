@@ -7,6 +7,7 @@ import { pickMany, pickPreview } from '../props/picker.js';
 import { pickColor } from '../props/ui.js';
 import { stageTables } from '../tabletx.js';
 import { isXrefBlock } from '../xref.js';
+import { layerNamed } from '../props/current.js';
 import { colorOk, colorText, currentVar, celFromLw, lwFromCel, parseTrans, LW_OPTIONS } from '../props/common.js';
 import { parseEntityColor, parseEntityLw, parseEntityLtype, applyValues, byLayerChanges, BYLAYER_DEFAULT } from '../props/chprop.js';
 
@@ -71,7 +72,7 @@ export const CHPROP_KEYS = [
 export function parseProp(doc, id, s) {
   const no = (error) => ({ error });
   if (id === 'color') { const v = parseEntityColor(s); return v == null ? no(t('Geçersiz renk: {v}', { v: s })) : { v }; }
-  if (id === 'layer') { const n = [...doc.layers.keys()].find((k) => k === s) ?? [...doc.layers.keys()].find((k) => k.toLocaleUpperCase('tr') === s.toLocaleUpperCase('tr')); return n == null ? no(t('"{name}" katmanı bulunamadı.', { name: s })) : { v: n }; }
+  if (id === 'layer') { const n = layerNamed(doc, s); return n == null ? no(t('"{name}" katmanı bulunamadı.', { name: s })) : { v: n }; }
   if (id === 'ltype') { const v = parseEntityLtype(doc, s); return v == null ? no(t('Çizgi tipi çizimde yok: {c}', { c: s })) : { v }; }
   if (id === 'lweight') { const v = parseEntityLw(s); return v == null ? no(t('Geçersiz kalınlık: {c}', { c: s })) : { v }; }
   if (id === 'transp') { const v = parseTrans(s); return v == null ? no(t('Saydamlık: ByLayer, ByBlock ya da 0–90')) : { v }; }

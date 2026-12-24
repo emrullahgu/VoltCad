@@ -48,6 +48,7 @@ import { loadPgp } from './cmdline/pgp.js'; // Ü1.3: acad.pgp takma adları (AL
 import { nfc, extOf, safeFileName, normalizeEol, nameKey } from './filename.js';
 import { installShortcutLabels } from './ui/shortcut-labels.js';
 import { createDialogs } from './ui/dialogs.js';
+import { adoptCurrent, vcadCurrent } from './props/current.js';
 import * as i18n from './i18n.js';
 import { applyDom, t, tn, tc, tOut, N_, numLocale, getOutLang, parseNum, fmtNumOut } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
 applyDom(document.documentElement); // <head><title> da çevrilir
@@ -540,7 +541,7 @@ async function openBuffer(name, buffer, path = null) {
     app.version = res.db.version || '';
     app.fileName = name; app.filePath = path; app.savePath = null;
     pushRecent(path);
-    editor.currentLayer = doc.layers.has('0') ? '0' : [...doc.layers.keys()][0];
+    adoptCurrent(editor, doc, doc.header); // $CLAYER, $CECOLOR
     $('#empty').classList.add('hidden');
     renderer.zoomExtents();
     renderLayers(); renderProps(); updateStatus(); updateTitle();
@@ -661,7 +662,7 @@ $('#emptyNew').onclick = () => newDrawing();
 function newDrawing() {
   if (EXT.fileTabs && !EXT.fileTabs.enterNew()) return; // Ü5.9: yeni sekme (boş başlangıç belgesi varsa o kullanılır)
   const name = EXT.fileTabs?.newName() ?? t('Yeni çizim.dxf');
-  doc.load({ layers: [{ name: '0', colorIndex: 7 }], blocks: [], entities: [], header: { INSUNITS: 4 } }, name);
+  doc.load({ layers: [{ name: '0', colorIndex: 7 }], blocks: [], entities: [], header: { INSUNITS: 4 } }, name); adoptCurrent(editor, doc, null);
   saver.markNew(); // adı kullanıcı vermedi: ilk kayıtta sorulur (sekmelerde "Yeni çizim (2)" de)
   app.fileName = name; app.filePath = null; app.savePath = null;
   renderer.view = { cx: 0, cy: 0, s: 1 };
@@ -831,7 +832,7 @@ function askHatch({ scale }) {
 }
 
 // ---------- VoltCAD projesi (.vcad) ----------
-function vcadData() { return doc.toNative({ panel: panelData, panels: panelProject, ucs: editor.ucs || null, view: renderer.view, app: 'VoltCAD', saved: new Date().toISOString() }); }
+function vcadData() { return doc.toNative({ panel: panelData, panels: panelProject, ucs: editor.ucs || null, view: renderer.view, current: vcadCurrent(editor), app: 'VoltCAD', saved: new Date().toISOString() }); }
 function vcadJson() { return JSON.stringify(vcadData()); }
 async function openVcad(name, buffer, path = null) {
   if (!(await openTarget(path))) return;
@@ -844,7 +845,7 @@ async function openVcad(name, buffer, path = null) {
     editor.cancel(true); editor.sel.clear();
     doc.loadNative(o, name);
     saver.adoptDisk(disk);
-    editor.setUcs(o.ucs || null);
+    editor.setUcs(o.ucs || null); adoptCurrent(editor, doc, o.current);
     if (o.panels?.list?.length) setPanelProject(o.panels); else if (o.panel) setPanelProject({ list: [o.panel], cur: 0 });
     app.fileName = name; app.filePath = path; app.savePath = null; pushRecent(path);
     $('#empty').classList.add('hidden');
@@ -1157,7 +1158,7 @@ app.icons = ICON; // şerit ve menü simgeleri (Ü5.4)
 function closeDrawing() {
   doc.load({ layers: [{ name: '0', colorIndex: 7 }], blocks: [], entities: [], header: { INSUNITS: 4 } }, '');
   app.fileName = null; app.filePath = null; app.savePath = null;
-  editor.selWin = null; editor.cancel(); editor.currentLayer = '0';
+  editor.selWin = null; editor.cancel(); adoptCurrent(editor, doc, null);
   $('#empty').classList.remove('hidden');
   renderLayers(); renderProps(); updateStatus(); updateTitle(); renderer.request();
 }

@@ -3,7 +3,8 @@
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerSysvar, registerCommitHook, registerInit, registerLoadHook, registerNativeHook, getHost, getSysvar } from '../ext-api.js';
 import { t, tn } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
-import { wcmatch } from '../ops.js';
+import { wcmatch } from '../layerstates.js';
+import { layerNamed } from '../props/current.js';
 import { transformEntity } from '../document.js';
 import { newId } from '../editor.js';
 import { translate } from '../geometry.js';
@@ -103,7 +104,7 @@ registerTool('copytolayer', (ed) => {
   const target = (ids) => prompt(ed, z, t('Hedef katmandaki bir nesneyi seçin'), { title, keywords: [{ key: 'Name', tr: 'Ad', id: 'name' }],
     onKeyword: () => {
       prompt(ed, z, t('Hedef katman adı'), { title, inputKind: 'string', spaces: true, onEnter: () => { target(ids); return true; }, onValue: (s) => {
-        const n = [...mdoc(ed).layers.keys()].find((k) => k.toLocaleUpperCase('tr') === String(s).trim().toLocaleUpperCase('tr'));
+        const n = layerNamed(mdoc(ed), s);
         if (n == null) say(ed, t('"{name}" katmanı bulunamadı.', { name: s }), true); else place(ids, n);
         return true;
       } });

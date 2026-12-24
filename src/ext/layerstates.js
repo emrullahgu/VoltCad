@@ -377,12 +377,13 @@ function filterManager() {
           const i = (k, ph, title) => h('input', { value: r[k] || '', placeholder: ph, title });
           const fName = i('name', 'E-PANO*,E-PRIZ*', t('Ad deseni (AutoCAD joker: * ? # @ . [..] ~ ,)')), fColor = i('color', '1,3,#ff8000', t('ACI numarası ya da #onaltılı, virgülle'));
           const fLt = i('lt', 'DASHED,HIDDEN*', t('Çizgi tipi deseni')), fLw = i('lw', t('0.25 ya da varsayılan'), t('Çizgi kalınlığı (mm)')), fTr = i('transparency', '>=50', t('Saydamlık %: 0, >=50, <>0…'));
-          const fOn = tri(r.on), fFr = tri(r.frozen), fLk = tri(r.locked), fUs = tri(r.used);
-          collect = () => ({ type: 'prop', name: nm.value, invert: inv.checked, rules: { name: fName.value, color: fColor.value, lt: fLt.value, lw: fLw.value, transparency: fTr.value, on: triVal(fOn), frozen: triVal(fFr), locked: triVal(fLk), used: triVal(fUs) } });
+          const fOn = tri(r.on), fFr = tri(r.frozen), fLk = tri(r.locked), fUs = tri(r.used), fPl = tri(r.plot), fDs = i('desc', '*', t('Açıklama deseni (AutoCAD joker: * ? # @ . [..] ~ ,)'));
+          collect = () => ({ type: 'prop', name: nm.value, invert: inv.checked, rules: { name: fName.value, color: fColor.value, lt: fLt.value, lw: fLw.value, transparency: fTr.value, on: triVal(fOn), frozen: triVal(fFr), locked: triVal(fLk), used: triVal(fUs), plot: triVal(fPl), desc: fDs.value } });
           form = h('div', { class: 'vc-ls-sec' }, h('h3', {}, edit.orig ? t('Özellik filtresi: {orig}', { orig: edit.orig }) : t('Yeni özellik filtresi')), h('label', {}, t('Ad'), nm),
             h('div', { class: 'row' }, h('label', {}, t('Katman adı'), fName), h('label', {}, t('Renk'), fColor)),
             h('div', { class: 'row' }, h('label', {}, t('Çizgi tipi'), fLt), h('label', {}, t('Kalınlık'), fLw), h('label', {}, t('Saydamlık'), fTr)),
-            h('div', { class: 'row' }, h('label', {}, t('Açık'), fOn), h('label', {}, t('Donuk'), fFr), h('label', {}, t('Kilitli'), fLk), h('label', {}, t('Kullanılan'), fUs)),
+            h('div', { class: 'row' }, h('label', {}, t('Açık'), fOn), h('label', {}, t('Donuk'), fFr), h('label', {}, t('Kilitli'), fLk), h('label', {}, t('Çizdir'), fPl), h('label', {}, t('Kullanılan'), fUs)),
+            h('label', {}, t('Açıklama'), fDs),
             h('p', { class: 'muted vc-ls-note' }, t('Boş alanlar koşul değildir; dolu koşulların hepsi sağlanmalıdır (VE). Ad deseninde virgül VEYA, ~ DEĞİL anlamındadır.')));
         }
         form.append(h('label', { class: 'chk' }, inv, t('Filtreyi ters çevir')),

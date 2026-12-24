@@ -36,6 +36,7 @@ import { x2State, x2Diff, entKey } from './x2model.js'; // u2-10a
 import { x2Patch } from './x2write.js'; // u2-10a
 import { isDynParam } from './x2prune.js'; // u2-10a
 import { vpLtypes } from '../vplayers.js'; // u2-10a
+import { currentChanged } from '../props/dxfcel.js'; // r6: $CLAYER, $CECOLOR, $CEL…
 import { DXF_CODES, STANDARD, defaultStyle, normalizeStyle } from '../dimstyle.js';
 
 export const patchOptions = { enabled: true };
@@ -984,6 +985,8 @@ function patchCore(doc, P, ctx) {
   };
   for (const lt of ltNeed) nameRef('LTYPE', lt || 'CONTINUOUS'); // katmana kaynakta olmayan çizgi tipi verildi → LTYPE kaydı eklenir
   for (const lt of vpLtypes(doc)) nameRef('LTYPE', lt); // u2-10a: pencere geçersiz kılmasının çizgi tipi
+  const hdrPairs = (D, v) => { const o = []; if (v) for (let k = v.k + 1; k < v.to; k++) o.push([D.code[k], D.vl[k]]); return o; };
+  { const s0 = headerVars(S).get('$CELTYPE'), f0 = headerVars(F).get('$CELTYPE'); if (f0 && currentChanged(doc, '$CELTYPE', hdrPairs(S, s0))) nameRef('LTYPE', hdrPairs(F, f0)[0]?.[1]); } // r6: geçerli çizgi tipinin kaydı kaynakta olmayabilir
   for (const a of appNeed) nameRef('APPID', a);
   closure();
   const modified = () => stats.changed + stats.added + stats.deleted + stats.layersPatched + stats.layersAdded + stats.layersDropped + stats.blocksDropped + stats.objReplaced
@@ -1216,6 +1219,7 @@ function patchCore(doc, P, ctx) {
     if (!fv) continue;
     const fpairs = []; for (let k = fv.k + 1; k < fv.to; k++) fpairs.push([F.code[k], F.vl[k]]);
     const sv = sHv.get(nm);
+    if (currentChanged(doc, nm, hdrPairs(S, sv)) === false) continue; // r6: geçerli katman / renk / tip değişmedi, kaynaktaki yazım kalır
     if (sv) {
       const spairs = []; for (let k = sv.k + 1; k < sv.to; k++) spairs.push([S.code[k], S.vl[k]]);
       if (nm === '$EXTMIN' || nm === '$EXTMAX') extUnion(nm, spairs, fpairs); // kaynağın sınırları daraltılmaz (VoltCAD sonsuz/3B nesneleri saymaz)

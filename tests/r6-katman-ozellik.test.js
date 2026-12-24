@@ -2,6 +2,7 @@
 // COPYTOLAYER, LAYVPI, katman açıklaması (docs/features/{textltype,ozellikler,katman-araclari}.md)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { CadDocument } from '../src/document.js';
 import { Editor } from '../src/editor.js';
 import { setHost, getSysvar, setSysvar, registry } from '../src/ext-api.js';
@@ -21,6 +22,7 @@ import { setProps } from '../src/ext/layerpalette.js';
 import { isVpFrozen } from '../src/vplayers.js';
 import { buildMLeader } from '../src/mleader.js';
 import { applyField } from '../src/props/model.js';
+import { adoptCurrent, noteCurrent, vcadCurrent } from '../src/props/current.js';
 import '../src/ext/laytools.js';
 import '../src/ext/laytools2.js';
 import '../src/ext/propspalette.js';
@@ -229,4 +231,36 @@ test('palet: yerel çoklu kılavuzun yazısı ve yüksekliği düzenlenir, dosya
 test('komut adları birbirini ezmez', () => {
   const want = { LINETYPE: 'ltypeinfo', COLOR: 'color', LWEIGHT: 'lweight', CHPROP: 'chprop', FILTER: 'filter', LAYERP: 'layerp', LAYVPI: 'layvpi', DBLIST: 'dblist' };
   for (const [k, v] of Object.entries(want)) assert.equal(registry.commands[k], v);
+});
+
+test('CLAYER / CECOLOR / CEL*: çizimle açılır, DXF tam yazım ve yamada saklanır; değişmeyen başlık aynen kalır', async () => {
+  const { ed, doc } = mk();
+  doc.addLayer('Duvar ĞŞ'); doc.addLayer('Donuk').frozen = true;
+  addLtypes(doc, builtinLtypes().filter((x) => x.name === 'HIDDEN2'));
+  ed.currentLayer = 'Duvar ĞŞ'; ed.currentColor = 3; doc.header.CELTSCALE = 2;
+  assert.deepEqual(vcadCurrent(ed), { layer: 'Duvar ĞŞ', color: 3 });
+  const env = await createEnv(), open = (s) => openDocument(env, 'k.dxf', new TextEncoder().encode(s)).doc;
+  const r = open(writeDxf2004(doc));
+  assert.equal(r.header.CLAYER, 'Duvar ĞŞ'); assert.equal(r.header.CECOLOR, 3); assert.equal(r.header.CELTSCALE, 2);
+  const e2 = {}; adoptCurrent(e2, r, r.header); assert.deepEqual(e2, { currentLayer: 'Duvar ĞŞ', currentColor: 3 });
+  adoptCurrent(e2, r, { layer: 'Donuk', color: '#010203' }); assert.deepEqual(e2, { currentLayer: '0', currentColor: '#010203' });
+  adoptCurrent(e2, r, { layer: 'duvar ğş' }); assert.equal(e2.currentLayer, 'Duvar ĞŞ');
+  // yama: değişmedi → aynı metin; değişti → yalnız başlık
+  const src = writeDxf2004(r); assert.equal(PW.lastPatchReport.mode, 'patch');
+  const again = open(src); assert.equal(writeDxf2004(again), src);
+  noteCurrent(again, 'layer', 'A'); noteCurrent(again, 'color', '#ff0000');
+  Object.assign(again.header, { CELTSCALE: 7, CELWEIGHT: 25, CELTYPE: 'HIDDEN2' }); addLtypes(again, builtinLtypes().filter((x) => x.name === 'HIDDEN2'));
+  const t2 = writeDxf2004(again); assert.equal(PW.lastPatchReport.mode, 'patch', JSON.stringify(PW.lastPatchReport));
+  const b = open(t2);
+  assert.deepEqual(['CLAYER', 'CECOLOR', 'CELTSCALE', 'CELWEIGHT', 'CELTYPE'].map((k) => b.header[k]), ['A', 1, 7, 25, 'HIDDEN2']);
+  assert.ok(b.ltypes.has('HIDDEN2')); // geçerli tipin LTYPE kaydı da yazıldı
+  assert.equal(b.items.size, again.items.size);
+});
+
+test('DWG: geçerli katman, renk ve çizgi tipi başlıktan okunur', async () => {
+  const env = await createEnv();
+  for (const f of ['example_2000.dwg', 'example_2018.dwg']) {
+    const { doc: d } = openDocument(env, f, new Uint8Array(fs.readFileSync(new URL('../samples/' + f, import.meta.url))));
+    assert.ok(d.layers.has(d.header.CLAYER), f); assert.equal(d.header.CECOLOR, 256); assert.equal(d.header.CELTYPE, 'BYLAYER');
+  }
 });

@@ -6,6 +6,7 @@ import { isSecondaryClick, classifyWheel } from './platform.js';
 import { reverseEntity, donut, entityInfo } from './modify2.js';
 import { overkillIds, purgeInfo } from './modify.js';
 import { currentProps, colorProps } from './props/common.js'; // Ü3.6
+import { noteCurrent } from './props/current.js'; // r6: CLAYER / CECOLOR çizimle saklanır
 import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS, DYNAMIC_SYMBOLS, ensureDynamicSymbol } from './symbols.js';
 import { CONSTRAINT_GLYPH, glyphAnchor } from './constraints.js';
 import { transformEntity } from './document.js';
@@ -147,6 +148,11 @@ let _nid = 1e9;
 export const newId = () => ++_nid;
 
 export class Editor {
+  // Geçerli katman ve renk: her değişiklik belgeye not edilir (dosyaya $CLAYER / $CECOLOR olarak yazılır)
+  get currentLayer() { return this._curLayer; }
+  set currentLayer(v) { this._curLayer = v; noteCurrent(this.app?.doc || this.doc, 'layer', v); }
+  get currentColor() { return this._curColor; }
+  set currentColor(v) { this._curColor = v; noteCurrent(this.app?.doc || this.doc, 'color', v); }
   constructor(app) {
     this.app = app;
     this.r = app.renderer;

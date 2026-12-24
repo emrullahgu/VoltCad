@@ -274,7 +274,7 @@ const exclusive = (fn) => async (...a) => {
 
 // ---------------------------------------------------------------- yerel çizim
 /** İçerik imzası: kayıt sırasında çizim değişti mi (kayıt zamanı, görünüm ve bulut bağı hariç) */
-const contentSig = (data) => JSON.stringify({ ...data, saved: null, view: null, docExt: { ...data.docExt, cloud: null } });
+const contentSig = (data) => JSON.stringify({ ...data, saved: null, view: null, current: null, docExt: { ...data.docExt, cloud: null } });
 /** Gönderilecek anlık görüntü. Yükleme sürerken kullanıcı çizmeye devam edebilir ya da başka çizim açabilir. */
 function takeSnapshot() {
   const d = H().modelDoc, data = H().vcadData();
