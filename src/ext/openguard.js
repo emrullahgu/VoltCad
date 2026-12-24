@@ -13,21 +13,21 @@ export function openGuardMessages(db) {
   const loss = [], bad = count(db, 'badEntity'), arr = count(db, 'badArray');
   if (bad) loss.push(tn('Dosya bozuk: {n} nesne okunamadı ve atlandı. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.', bad, { n: bad }));
   if (arr) loss.push(tn('Dosya bozuk: {n} nesnenin geometrisi eksik ya da boş okundu. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.', arr, { n: arr }));
+  if ((db?.warnings || []).some((w) => w?.code === 'truncated')) loss.unshift(t('Dosya yarım: sonu eksik (EOF kaydı yok). İndirme ya da kopyalama tamamlanmamış olabilir; çizimin bir bölümü eksik. Dosyayı yeniden edinin ve bu kopyayı özgün dosyanın üzerine kaydetmeyin.')); // src/dxf/dxfend.js
   return loss;
 }
 
-/** İletileri TEK bildirimde göster: kapatılana kadar duran diyalog; diyalog açılamıyorsa ileti */
+/** İletileri TEK bildirimde göster: kapatılana kadar duran diyalog (dönen söz kapanınca biter); diyalog açılamıyorsa ileti */
 export function showOpenGuard(loss, H) {
   if (!loss.length) return;
   const busy = typeof document !== 'undefined' && document.querySelector?.('#dlg')?.open; // açık diyaloğun içeriği silinmesin
   if (H.openDlg && H.h && !busy) {
     try {
       const { h } = H;
-      H.openDlg((f, resolve, close) => {
+      return H.openDlg((f, resolve, close) => {
         f.append(h('h2', {}, t('Dosya eksik okundu')), ...loss.map((m) => h('p', {}, m)),
           h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve(true); close(); } }, t('Tamam'))));
       });
-      return;
     } catch (err) { console.warn('Açılış koruması', err); }
   }
   H.toast?.(loss.join(' '), true);

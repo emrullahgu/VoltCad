@@ -25,6 +25,7 @@ import { DRAWING_HEADER_VARS } from './cmdvars.js'; // Ü1.10: FILLETRAD, PDMODE
 import { dxfCurrentProps } from './props/dxfcel.js'; // Ü3.6
 import { N_ } from './i18n.js';
 import { fixLoneCr } from './filename.js';
+import { dxfTruncated } from './dxf/dxfend.js';
 import { scanDxfTableProps, pageUnset } from './dxf/tableprops.js'; // blok birimi/açıklaması, sayfa ayarları
 import { nameKey } from './dxf/sourcedoc.js';
 import { dwgVersionOf } from './dwg/inplace/r2000file.js';
@@ -214,5 +215,6 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false } = {})
   if (cycles.length) out.warnings = cycles.map((c) => ({ code: 'blockCycle', blocks: c })); // ana taraf uyarı gösterir
   if (skipped) (out.warnings ||= []).push({ code: 'badEntity', n: skipped }); // src/ext/openguard.js
   if (damaged) (out.warnings ||= []).push({ code: 'badArray', n: damaged });
+  if (isDxf && dxfTruncated(buffer)) (out.warnings ||= []).push({ code: 'truncated' }); // yarım dosya: src/ext/openguard.js
   return out;
 }
