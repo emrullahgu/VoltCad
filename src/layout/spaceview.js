@@ -5,6 +5,11 @@ const V = new WeakMap(); // CadDocument (model) ya da pafta kaydı → {cx, cy, 
 const keyOf = (r) => r.layout?.L || r.doc;
 /** Alan değişmeden önce çağrılır */
 export function rememberView(r) { if (!r.layout) storeTile(r); V.set(keyOf(r), { ...r.view }); }
+/** setLayout: bırakılan alanın görünümü saklanır. VPMAX açıkken sekmeyle çıkılırsa VPMIN gibi modelin eski görünümü kalır */
+export function leaveSpace(app, r) {
+  rememberView(r);
+  if (app.vpMaxed && !r.layout) { setModelView(r, app.vpMaxed.model); app.vpMaxed = null; }
+}
 /** Alan değiştikten sonra: saklı görünüm varsa uygular */
 export function recallView(r) {
   const v = V.get(keyOf(r));

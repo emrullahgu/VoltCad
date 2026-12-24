@@ -6,6 +6,7 @@
 import { registerCommand, registerAction, registerMenuItem, getHost } from '../ext-api.js';
 import { linePath } from '../editor.js';
 import * as S from '../snaps.js';
+import { vpSnapShapes } from '../layout/vpsnap.js'; // r6-pafta
 import { isSnapMenuClick } from '../platform.js';
 import { t } from '../i18n.js';
 import { SYSVARS } from '../sysvars.js';
@@ -140,7 +141,10 @@ function baseOf(ed) {
 }
 
 /** Ü1.7: imleç çevresindeki kesin şekiller — çekirdekte (editor.snapShapes; blok içi geometri dahil, TAN/PER/NEA blokta da) */
-function nearShapes(ed, x, y, tol) { return ed.snapShapes(x, y, tol); }
+function nearShapes(ed, x, y, tol) {
+  const own = ed.snapShapes(x, y, tol), v = vpSnapShapes(ed, x, y, tol); // r6-pafta: kâğıttan penceredeki model nesnelerine
+  return v.length ? [...own, ...v].sort((a, b) => a.d - b.d) : own;
+}
 
 function snapExtra(ed, x, y, tol, best, bd, all) {
   sync(ed);
@@ -664,4 +668,4 @@ async function osnapCmd(ed) {
 }
 
 /** Sınama erişimi (DOM'suz akışlar: geçersiz kılma, TT, nokta süzgeçleri, FROM/M2P) — uygulama kullanmaz */
-export const __osnap = { st, inputHook, startOverride, reset, snapExtra };
+export const __osnap = { st, inputHook, startOverride, reset, sync, snapExtra };

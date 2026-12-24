@@ -396,6 +396,7 @@ export function x2Patch(out, doc, d, c) {
     for (const r of R.r) if (r.t === 'VIEWPORT' && r.own === br) id = Math.max(id, parseInt(R.val(r, 69), 10) || 0);
     for (const q of end.before || []) id = Math.max(id, q.id || 0);
     const want = nH(vp.handle), h = want && !R.byH.has(want) ? want : R.H(), z = (l) => l.map(([k, v]) => [k, numS(v)]);
+    c.use?.(h); // r6-pafta: belgedeki tutamaç da $HANDSEED'e ve sonraki tutamaçlara sayılır
     const p = [[0, 'VIEWPORT'], [5, h], [330, br], [100, 'AcDbEntity'], [67, '1'], [8, layerH(up(vp.layer || '0')) ? c.esc(vp.layer || '0') : '0'], [100, 'AcDbViewport'],
       ...z([[10, 0], [20, 0], [30, 0], [40, 1], [41, 1]]), [68, String(id + 1)], [69, String(id + 1)], ...z([[12, 0], [22, 0], ...NEW_VP]), [72, '1000'], [90, '32864'], [1, ''], [281, '0'], [71, '1'], [74, '0'], ...z(NEW_VP2), [79, '0'], [146, '0.0']];
     vpFields(p, vp, layerH);

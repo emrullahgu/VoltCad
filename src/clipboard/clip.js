@@ -60,7 +60,7 @@ export function buildClip(doc, ids, { base = null, name = doc.name } = {}) {
   const items = doc.order.filter((id) => set.has(id)).map((id) => doc.items.get(id)).filter(Boolean); // çizim sırası korunur
   const entities = items.map((it) => cleanEnt(it.e)).filter(Boolean);
   // r6-pafta: pafta pencereleri çizim sırasında değildir; ayrı listede taşınır ve yalnız paftaya yapıştırılır
-  const vpItems = doc._vps ? doc._vps.L.viewports.map((v) => [...set].map((id) => doc.items.get(id)).find((it) => it?.e === v)).filter(Boolean) : [];
+  const vpItems = doc._vps ? (() => { const by = new Map([...set].map((id) => doc.items.get(id)).filter((it) => it?.e.type === 'VIEWPORT').map((it) => [it.e, it])); return doc._vps.L.viewports.map((v) => by.get(v)).filter(Boolean); })() : [];
   const viewports = vpItems.map((it) => cleanEnt(it.e)).filter(Boolean);
   if (!entities.length && !viewports.length) return null;
   const blocks = new Map(), layers = new Map(), ltypes = new Map(), styles = new Map();

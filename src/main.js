@@ -40,7 +40,7 @@ import { scalePicker } from './ext/scalelist.js';
 import { formatN } from './scalelist.js';
 import { findLayout, layoutNameError, nextLayoutName } from './layout/names.js'; // r6-pafta
 import { addLayout } from './layout/list.js';
-import { rememberView, recallView, packView, applyView, openedView } from './layout/spaceview.js';
+import { leaveSpace, recallView, packView, applyView, openedView } from './layout/spaceview.js';
 import { isMod, undoRedoOf, isMacCtrlClick, isMac } from './platform.js';
 import { previousIds, savePrevious, isSelecting } from './selectobj.js'; // Ü3.2
 import { spaceSubmits, F_KEYS, exclusiveOrthoPolar } from './cmdkeys.js'; // Ü1.1
@@ -985,7 +985,7 @@ function layoutLimits(L, pd) {
 }
 function setLayout(i) {
   app.leaveMspace?.(); // r6-pafta: etkin pencere görünümü kaydedilir
-  if (doc.layouts[i] || i < 0) rememberView(renderer); // r6-pafta: her alan görünümünü korur
+  if (doc.layouts[i] || i < 0) leaveSpace(app, renderer); // r6-pafta: her alan görünümünü korur
   editor.cancel(true); // Ü1.1: etkin komut, alan değişmeden önce kendi alanında biter (PLINE Esc'i parçaları paftaya yazmasın)
   if (i < 0) { app.inLayout = false; app.layoutIndex = -1; renderer.layout = null; }
   else {

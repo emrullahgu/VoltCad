@@ -5,6 +5,7 @@ import { prompt, promptTool } from '../prompt.js';
 import { registerEntityProps } from '../props/registry.js';
 import { transformEntity, newItemId } from '../document.js';
 import { translate } from '../geometry.js';
+import { dimKind, dimSlots } from '../dimassoc.js';
 import { commitAcross } from '../multicommit.js';
 import { scaleListOf, scaleN, formatN, parseScale } from '../scalelist.js';
 import { initVpLayers } from '../vplayers.js';
@@ -264,11 +265,23 @@ paperTool('mvsetup', (ed, z) => {
 registerCommand(['MVSETUP', 'PENCEREDUZENLE'], 'mvsetup');
 
 // ---------------------------------------------------------------- CHSPACE
+/** Ölçünün gösterdiği değer alan değişince aynı kalır (DIMLFAC 1/s olur); bağı da öteki alana çevrilir. s: hedef / kaynak boy */
+function dimSpace(e, s, paper, vp) {
+  if (e.type !== 'DIMENSION' || !e._native || e._xf || !(s > 0)) return;
+  if (dimKind(e) !== 'ang') e._lfac = +((e._lfac || 1) / s).toPrecision(12);
+  const r = e._dassoc?.r, n = dimSlots(e).length;
+  if (paper) { // z: katsayıya uygulanmış oran — bağ kurulurken ikinci kez çarpılmasın (transdim.js TRANS.scale)
+    if (vp?.uid && dimKind(e) === 'lin') e._dassoc = { v: 1, r: Array.from({ length: n }, (_, i) => ({ ...(r?.[i]?.v ? {} : r?.[i]), v: vp.uid, z: s, f: e._lfac })) };
+  } else if (r) {
+    if (vp && r.every((x) => x?.v === vp.uid)) e._dassoc = { v: 1, r: r.map(({ v, z, f, ...x }) => { void v; void z; void f; return x; }) };
+    else delete e._dassoc;
+  }
+}
 /** Nesneleri kâğıt ↔ model alanı arasında, ekrandaki yerleri ve boyları değişmeden taşır; iki belgede bağlı tek adım */
-export function changeSpace(from, to, ids, m, label = t('Alan değiştir')) {
+export function changeSpace(from, to, ids, m, label = t('Alan değiştir'), vp = null) {
   const src = ids.map((id) => ({ id, e: from.items.get(id)?.e })).filter(({ e }) => e && !isVp(e));
   if (!src.length) return 0;
-  const out = src.map(({ e }) => { const c = structuredClone(e); delete c.handle; delete c.ownerBlockRecordSoftId; delete c.isInPaperSpace; transformEntity(c, m); return c; });
+  const out = src.map(({ e }) => { const c = structuredClone(e); delete c.handle; delete c.ownerBlockRecordSoftId; delete c.isInPaperSpace; transformEntity(c, m); dimSpace(c, Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])), !!to.isPaper, vp); return c; });
   commitAcross(from, new Map([[from, src.map(({ id, e }) => ({ id, before: structuredClone(e), after: null }))], [to, out.map((e) => ({ id: newItemId(), before: null, after: e, keepUid: true }))]]), label);
   return src.length;
 }
@@ -278,7 +291,7 @@ paperTool('chspace', (ed, z) => {
   const clips = new Set((curL()?.viewports || []).map((v) => v.clipUid).filter(Boolean));
   const go = (ids, vp) => {
     const mat = vpMap(vp).matrix(), inv = (([a, b, c, d, e, f]) => { const D = a * d - b * c; return [d / D, -b / D, -c / D, a / D, (c * f - d * e) / D, (b * e - a * f) / D]; })(mat);
-    const n = ms ? changeSpace(md(), pd, ids, mat) : changeSpace(pd, md(), ids, inv);
+    const n = ms ? changeSpace(md(), pd, ids, mat, undefined, vp) : changeSpace(pd, md(), ids, inv, undefined, vp);
     ed.sel.clear(); ed.finishTool(); ed.selectionChanged?.();
     say(ms ? tn('{n} nesne kâğıt alanına taşındı', n) : tn('{n} nesne model alanına taşındı', n));
   };

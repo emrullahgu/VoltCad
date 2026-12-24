@@ -1,6 +1,6 @@
 // Etkileşim: gezinme, seçim, yakalama (OSNAP), çizim ve düzenleme komutları
 import { inVp, stretchVp, vpTwist } from './layout/vp.js'; // r6-pafta
-import { regionOf } from './layout/region.js'; // r6-pafta
+import { regionOf, tilesOf } from './layout/region.js'; // r6-pafta
 import { vpSnapCands } from './layout/vpsnap.js'; // r6-pafta
 import { translate, rotate, mul, apply, bulgePts, cleanMText, tess, scale as scaleM } from './geometry.js';
 import { registry as EXT, pointerFiltered, holdTabs } from './ext-api.js';
@@ -979,7 +979,7 @@ export class Editor {
 
   /** ZOOM Önceki için görünüm geçmişi (en çok 10) — Model ve her pafta ayrı listede (AutoCAD) */
   get viewStack() {
-    const k = this.app.inLayout ? 'L' + (this.app.layoutIndex ?? 0) : this.r.layout?.active ? 'V' : 'M';
+    const T = tilesOf(this.r), k = this.app.inLayout ? 'L' + (this.r.layout?.name ?? this.app.layoutIndex ?? 0) : this.r.layout?.active ? 'V' : T ? 'M' + T.list[T.act].box : 'M'; // r6-pafta: sıra değişse de paftanın, bölmenin (VPORTS) kendi listesi
     return ((this.viewStacks ||= {})[k] ||= []);
   }
   pushView() {

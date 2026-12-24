@@ -575,3 +575,19 @@ test('r6-pafta: pafta yeniden adlandırma, kopyalama ve pencere değişikliği k
   deleteLayout(a.doc, a.doc.layouts[1]); assert.deepEqual(sizes(), [['Zemin', 1, 1]]);
   a.doc.undo(); assert.deepEqual(sizes(), [['Zemin', 1, 1], ['Zemin (2)', 1, 1]]);
 });
+
+test('r6-pafta: CHSPACE ve pafta adı çakışması karşı eşte nesne kaybettirmez', async () => {
+  const { changeSpace } = await import('../src/ext/paper.js');
+  const { renameLayout } = await import('../src/layout/list.js');
+  const seed = new CadDocument();
+  seed.layouts = [{ name: 'P1', tab: 1, entities: [line(0, 0), line(0, 5)], viewports: [] }];
+  const { peers: [a, b] } = session(2, { seedDoc: seed });
+  const L = a.doc.layouts[0], pd = a.doc.paperDoc(L);
+  const n = () => [b.doc.order.length, b.doc.layouts[0]._doc ? b.doc.layouts[0]._doc.order.length : b.doc.layouts[0].entities.length];
+  changeSpace(pd, a.doc, [pd.order[0]], [2, 0, 0, 2, 0, 0]); assert.deepEqual(n(), [1, 1]);
+  pd.undo(); assert.deepEqual(n(), [0, 2]);
+  pd.redo(); assert.deepEqual(n(), [1, 1]);
+  changeSpace(a.doc, pd, [a.doc.order[0]], [0.5, 0, 0, 0.5, 0, 0]); assert.deepEqual(n(), [0, 2]);
+  a.doc.undo(); assert.deepEqual(n(), [1, 1]);
+  renameLayout(a.doc, L, 'Zemin', { lead: pd }); pd.undo(); assert.deepEqual(n(), [1, 1]);
+});

@@ -1356,7 +1356,7 @@ function patchCore(doc, P, ctx) {
     const entH = new Map();
     for (const g of markOrder) entH.set(entKey(g.m.e), g.recs.map((i) => M.get(F.recs[i].h)).filter(Boolean));
     const out1 = new Set(M.values()), live = new Set([...deleted].filter((h) => !out1.has(h)));
-    const r = x2Patch(out, doc, x2d, { alloc, entH, gone: live, acadver: S.acadver, esc: S.acadver < 'AC1021' ? asciiEscape : (s) => s });
+    const r = x2Patch(out, doc, x2d, { alloc, use: (h) => usedOut.add(h), entH, gone: live, acadver: S.acadver, esc: S.acadver < 'AC1021' ? asciiEscape : (s) => s });
     out.length = 0; for (const l of r.lines) out.push(l);
     stats.x2 = r.stats; stats.vpChanged = r.stats.vpFailed;
   }

@@ -4,7 +4,7 @@
 // sonra başka alanda yapılmış pafta işlemi bozulmaz). lead: adımın yazılacağı belge (etkin belge; etkin pafta siliniyorsa model).
 // Pafta adına bağlı veriler birlikte taşınır: sayfa ayarı (doc._pageSetups.current), sayfa özellikleri (doc.vcRefdes.sheets).
 import { copyLayout } from '../content.js';
-import { copyName, layoutNameError, renumber } from './names.js';
+import { copyName, findLayout, layoutNameError, renumber } from './names.js';
 import { t } from '../i18n.js';
 
 const stores = (doc) => [doc?._pageSetups?.current, doc?.vcRefdes?.sheets].filter((o) => o && typeof o === 'object');
@@ -19,7 +19,9 @@ function tx(doc, lead, label, redo, undo, refresh) {
   doc.dirty = true;
   refresh?.();
 }
-const put = (doc, L, at) => { const l = doc.layouts.filter((x) => x !== L); l.splice(at < 0 || at > l.length ? l.length : at, 0, L); doc.layouts = l; };
+/** Pafta geri gelirken (geri al / yinele) adı bu arada başka paftaya verilmişse boş ad: iki alanın yığınları ayrıdır, yinelenen ad dosyayı bozar */
+const free = (doc, L, name) => { const o = doc.layouts.filter((x) => x !== L); return findLayout(o, name) < 0 ? name : copyName(o, name); };
+const put = (doc, L, at) => { const l = doc.layouts.filter((x) => x !== L); L.name = free(doc, L, L.name); l.splice(at < 0 || at > l.length ? l.length : at, 0, L); doc.layouts = l; };
 const drop = (doc, L) => { doc.layouts = doc.layouts.filter((x) => x !== L); };
 
 /** Yeni pafta kaydı ekler (at: konum; varsayılan sona) */
@@ -37,8 +39,8 @@ export function renameLayout(doc, L, name, { lead = doc, refresh } = {}) {
   if (to === from) return false;
   const err = layoutNameError(to, doc.layouts, L);
   if (err) throw new Error(err);
-  const set = (a, b) => { L.name = b; moveKeys(doc, a, b); };
-  tx(doc, lead, t('Pafta adı: {name}', { name: to }), () => set(from, to), () => set(to, from), refresh);
+  const set = (b) => { const n = free(doc, L, b); if (n === L.name) return; moveKeys(doc, L.name, n); L.name = n; };
+  tx(doc, lead, t('Pafta adı: {name}', { name: to }), () => set(to), () => set(from), refresh);
   return true;
 }
 export function deleteLayout(doc, L, { lead = doc, refresh } = {}) {
@@ -66,6 +68,6 @@ export function duplicateLayout(doc, L, name = copyName(doc.layouts, L.name), { 
   doc.layouts = was;
   const at = was.indexOf(L) + 1, extra = stores(doc).filter((o) => o[L.name] !== undefined).map((o) => [o, structuredClone(o[L.name])]);
   for (const x of extra) if (x[0] === doc.vcRefdes?.sheets && x[1]) delete x[1].pageNo; // sayfa numarası yinelenmez: sırası kullanılır
-  tx(doc, lead, t('Pafta kopyala: {name}', { name }), () => { put(doc, N, at); for (const [o, v] of extra) o[name] = structuredClone(v); }, () => { drop(doc, N); for (const [o] of extra) delete o[name]; }, refresh);
+  tx(doc, lead, t('Pafta kopyala: {name}', { name }), () => { put(doc, N, at); for (const [o, v] of extra) o[N.name] = structuredClone(v); }, () => { drop(doc, N); for (const [o] of extra) delete o[N.name]; }, refresh);
   return N;
 }

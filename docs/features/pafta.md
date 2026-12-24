@@ -30,7 +30,7 @@ Pafta (layout) kâğıttır; görünüm penceresi modelin bir bölümünü ölç
 | `MSPACE` / `PSPACE` (`MS` / `PS`) | Pencerenin içinde modeli düzenle / kâğıda dön. Pencerenin içine çift tık girer, dışına çift tık çıkar, başka pencereye tık onu etkinleştirir |
 | `VPMAX` / `VPMIN` | Pencerenin görünümünü modelde açar / paftaya döner; pencere değişmez |
 | `MVSETUP` | `Align` (yatay, düşey, açılı, görünümü döndür), `Create`, `Scale viewports`, `Title block` |
-| `CHSPACE` | Nesneleri kâğıt ile model alanı arasında, ekrandaki yer ve boyları değişmeden taşır |
+| `CHSPACE` | Nesneleri kâğıt ile model alanı arasında, ekrandaki yer ve boyları değişmeden taşır; ölçülerin gösterdiği değer korunur |
 | `VPLAYER` | Pencereye özgü katman ayarı (`uyum-ikinci-tur-a.md`) |
 | `MODEL` | Model sekmesine geçer |
 
@@ -55,9 +55,11 @@ Model sekmesinde `VPORTS` ekranı 2, 3 ya da 4 bölmeye ayırır; her bölme ayn
 
 ## Kâğıttan modele yakalama ve ölçü
 
-- Paftadayken imleç açık bir pencerenin içindeyse penceredeki **model noktaları** yakalanır (uç, orta, merkez, çeyrek, nokta, ekleme, kesişim, geometrik merkez). Pencerede donuk katman yakalanmaz.
+- Paftadayken imleç açık bir pencerenin içindeyse penceredeki **model noktaları** yakalanır (uç, orta, merkez, çeyrek, nokta, ekleme, kesişim, geometrik merkez). Açıksa dik, teğet, en yakın, uzantı ve paralel de pencere içindeki nesnelere göre çalışır. Pencerede donuk katman yakalanmaz.
 - Bütün noktaları aynı penceredeki model geometrisinde olan doğrusal, hizalı ve açısal ölçü **model uzunluğunu** gösterir ve ona bağlanır (`DIMASSOC` = 2). Pencerenin ölçeği, yeri ya da model değişince ölçü de yenilenir; `DIMLFAC` ayrıca uygulanır.
 - `DIMASSOC` 0 ya da 1 iken ve bağlanamayan noktalarda ölçü kâğıt uzunluğunu gösterir. `DIMREASSOCIATE` ile sonradan bağlanabilir.
+
+- Şablondan alınan paftada pencere ölçeği çizimin birimine çevrilir; pencerede dondurulan katmanlar çizimde varsa donuk kalır.
 
 ## Sınırlar
 
@@ -65,7 +67,7 @@ Model sekmesinde `VPORTS` ekranı 2, 3 ya da 4 bölmeye ayırır; her bölme ayn
 - Model bölmeleri plandır: dosyadaki 3B bakışlı ya da dönük bölme düzeni alınmaz. Karşılaştırma ve sayım gibi ek işaretler yalnız etkin bölmede çizilir. Tek görünümlü dosya kayıtlı görünümüyle değil, sığdırılarak açılır.
 - Açılan DXF yamayla ya da DWG yerinde kaydedilirse dosyanın özgün VPORT kayıtları kalır; bölmeler yazılmaz.
 - 3B bakış yönlü pencereler plan olarak çizilir.
-- Kâğıttan modele dik, teğet, en yakın, uzantı ve paralel yakalama yoktur. Yarıçap, çap, koordinat ve yay uzunluğu ölçüleri pencere içindeki nesneye bağlanmaz; `MSPACE` içinde ölçülendirin.
+- Yarıçap, çap, koordinat ve yay uzunluğu ölçüleri pencere içindeki nesneye bağlanmaz; `MSPACE` içinde ölçülendirin.
 - Pencerede bağlı ölçü DXF ve DWG'ye katsayılı (`DIMLFAC`) ölçü olarak yazılır; AutoCAD'in alanlar arası ilişkisi (DIMASSOC nesnesi) yazılmaz, bağ VoltCAD'de sürer.
 - `LAYOUT SAveas` DWT değil DXF yazar; modele bağlı ölçüler şablonda bağsız kalır. Dosyadaki varsayılan adlı boş paftalar (Layout1, Layout2) gösterilmez.
 - DWG yazımı VoltCAD'in kendi okuyucusuyla sınandı; AutoCAD'de açılıp denetlenmedi.

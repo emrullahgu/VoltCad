@@ -28,6 +28,7 @@ export function enterMspace(H, vp) {
   r.layout.active = { vp, P, rot: rotOf(vp), before: viewOf(vp), onTouch: () => { model.dirty = true; } };
   app.mspace = vp; app.inLayout = false;
   r.view = msModelView(P, vp);
+  if (ed.viewStacks) delete ed.viewStacks.V; // ZOOM Önceki başka pencerenin görünümünü getirmesin
   after(H);
   return true;
 }
