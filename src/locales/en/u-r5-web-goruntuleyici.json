@@ -1,0 +1,9 @@
+{
+  "PDF sayfası boş ya da içindeki resim çözülemedi": "The PDF page is empty or its image could not be decoded",
+  "{name} açıldı — bellek sınırı nedeniyle {n} taranmış sayfa gösterilmedi; sayfaları azar azar açın": {
+    "one": "{name} opened — {n} scanned page was not shown because of the memory limit; open fewer pages at a time",
+    "other": "{name} opened — {n} scanned pages were not shown because of the memory limit; open fewer pages at a time"
+  },
+  "{name} açıldı — sayfa {page}, taranmış PDF resim olarak gösteriliyor (nesne yakalama ve katman yok)": "{name} opened — page {page}, scanned PDF shown as an image (no object snap or layers)",
+  "PDF parola korumalı: {name}. Parolasız bir kopyasını açın.": "The PDF is password protected: {name}. Open a copy without a password."
+}

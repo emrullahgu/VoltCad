@@ -80,11 +80,33 @@ export function renderImage(renderer, { maxPx = 4000, view = null, darkBg = fals
   return c;
 }
 
+/** Yeni pencere açılamayınca (açılır pencere engeli, ana ekrana eklenmiş uygulama) aynı sayfadan yazdırır: yalnız .print-area basılır (style.css). */
+function printInPage(url, landscape) {
+  if (typeof window.print !== 'function') return false;
+  document.getElementById('vcPrintArea')?.remove();
+  const box = document.createElement('div');
+  box.id = 'vcPrintArea';
+  box.className = 'print-area';
+  const st = document.createElement('style');
+  st.textContent = `.print-area{display:none}
+    @media print { @page { size: A3 ${landscape ? 'landscape' : 'portrait'}; margin: 8mm; }
+      html,body{display:block!important;height:auto!important;overflow:visible!important;background:#fff!important}
+      .print-area{display:block!important} .print-area img{display:block;margin:auto;max-width:100%;max-height:98vh;object-fit:contain} }`;
+  const img = document.createElement('img');
+  img.alt = '';
+  window.addEventListener('afterprint', () => setTimeout(() => box.remove(), 1000), { once: true });
+  img.onload = () => setTimeout(() => window.print(), 50);
+  box.append(st, img);
+  document.body.append(box);
+  img.src = url;
+  return true;
+}
+
 export function printCanvas(canvas, title) {
   const url = canvas.toDataURL('image/png');
   const landscape = canvas.width >= canvas.height;
   const w = window.open('', '_blank');
-  if (!w) return false;
+  if (!w) return printInPage(url, landscape);
   const d = w.document;
   d.title = title;
   const st = d.createElement('style');

@@ -585,9 +585,10 @@ const ocIds = (oc) => {
 export async function closePdf(pdf) {
   try { if (pdf?.loadingTask?.destroy) await pdf.loadingTask.destroy(); else await pdf?.destroy?.(); } catch { /* yok say */ }
 }
-export async function openPdf(data, pdfjs) {
+/** extra: ek getDocument seçenekleri (görüntüleyici: wasmUrl, src/viewer/pdfopen.js) */
+export async function openPdf(data, pdfjs, extra = {}) {
   const u8 = data instanceof Uint8Array ? data.slice() : new Uint8Array(data).slice();
-  return pdfjs.getDocument({ data: u8, isEvalSupported: false, disableFontFace: true, useSystemFonts: false }).promise;
+  return pdfjs.getDocument({ data: u8, isEvalSupported: false, disableFontFace: true, useSystemFonts: false, ...extra }).promise;
 }
 
 /** İletişim kutusu için ön bilgi: sayfa sayısı, ilk sayfa boyutu (mm), OCG listesi */

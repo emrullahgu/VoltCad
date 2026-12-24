@@ -1,7 +1,7 @@
 // Ü6.6 ücretsiz web görüntüleyici: gizlilik (KVKK aydınlatma), Hakkında / Lisans (GPL-3) ve yardım pencereleri.
 // İçerik saf işlevlerdedir (privacyParagraphs / aboutParagraphs / helpRows; tests/web-viewer.test.js).
 // Lisans dosyaları derlemede pakete eklenir (vite.config.viewer.js): ./LICENSE.txt ve ./THIRD-PARTY.txt.
-import { getHost } from '../ext-api.js';
+import { getHost, registry } from '../ext-api.js';
 import { t } from '../i18n.js';
 import { VIEWER_CONFIG } from './config.js';
 
@@ -91,6 +91,13 @@ export function openAbout() {
   }));
 }
 
+/** Çevrimdışı kullanım ve ana ekrana ekleme (src/ext/pwa.js): Araçlar menüsü görüntüleyicide gizli olduğundan buradan açılır. */
+function offlineButtons(h, done) {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return [];
+  return [['pwastatus', t('Çevrimdışı kullanım…')], ['pwainstall', t('Uygulamayı yükle…')]].filter(([k]) => registry.actions[k])
+    .map(([k, label]) => h('button', { class: 'btn', type: 'button', onclick: done(() => setTimeout(() => registry.actions[k](), 0)) }, label));
+}
+
 export function openHelp() {
   open((h, done) => {
     const tb = h('table');
@@ -98,7 +105,7 @@ export function openHelp() {
     return {
       title: t('Görüntüleyici yardımı'),
       body: [tb, h('p', { class: 'muted' }, t('Düzenleme ve kaydetme bu ücretsiz görüntüleyicide yoktur.'), ' ', link(h, t('Bu sürümün kaynak kodu'), aboutLinks()[0][1]))],
-      extra: [h('button', { class: 'btn', type: 'button', onclick: done(openAbout) }, t('Hakkında / Lisans')), h('button', { class: 'btn', type: 'button', onclick: done(openPrivacy) }, t('Gizlilik'))],
+      extra: [...offlineButtons(h, done), h('button', { class: 'btn', type: 'button', onclick: done(openAbout) }, t('Hakkında / Lisans')), h('button', { class: 'btn', type: 'button', onclick: done(openPrivacy) }, t('Gizlilik'))],
     };
   });
 }

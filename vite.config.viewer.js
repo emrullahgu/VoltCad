@@ -44,6 +44,34 @@ export function noEvalPlugin() {
   };
 }
 
+/** Kısıt çözücüsü (PlaneGCS, 0,5 MB) yalnız düzenlemede kullanılır (src/ext/constraints2.js startGcs): içe aktarmaları kaldırılır. */
+function noSolver() {
+  return {
+    name: 'voltcad-viewer-nosolver',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!/\/src\/(?:ext\/constraints2|gcs-adapter)\.js$/.test(String(id).replace(/\\/g, '/'))) return null;
+      const out = code.replace(/import\('@salusoft89\/planegcs[^']*'\)/g, "Promise.reject(new Error('PlaneGCS yok'))");
+      if (out === code) this.error('web görüntüleyici: PlaneGCS içe aktarması bulunamadı (vite.config.viewer.js noSolver)');
+      return { code: out, map: null };
+    },
+    // Vite ?url dosyasını kaynak taramasında yine yayar; hiçbir parça ona başvurmaz
+    generateBundle(_o, bundle) { for (const f of Object.keys(bundle)) if (/(^|\/)planegcs-[^/]*\.wasm$/.test(f)) delete bundle[f]; },
+  };
+}
+
+/** pdf.js'in taranmış resim çözücüleri (JBIG2, JPEG 2000, ICC) ve lisansları: yalnız öyle bir PDF açılınca kendi kökenimizden iner. */
+export function pdfWasm(dir = path.resolve('node_modules/pdfjs-dist/wasm')) {
+  return {
+    name: 'voltcad-viewer-pdfwasm',
+    generateBundle() {
+      for (const f of ['jbig2.wasm', 'openjpeg.wasm', 'qcms_bg.wasm']) this.emitFile({ type: 'asset', fileName: 'pdfwasm/' + f, source: fs.readFileSync(path.join(dir, f)) });
+      const lic = fs.readdirSync(dir).filter((f) => /^LICENSE_.*(JBIG2|OPENJPEG|QCMS)$/.test(f)).sort();
+      this.emitFile({ type: 'asset', fileName: 'pdfwasm/LICENSE.txt', source: lic.map((f) => `==== ${f} ====\n${fs.readFileSync(path.join(dir, f), 'utf8')}`).join('\n') });
+    },
+  };
+}
+
 /** Sürüm (package.json) ve commit (git; yoksa boş) — ortamda verilmişse o kullanılır. */
 export function buildIdentity(env = process.env) {
   let commit = env.VITE_VIEWER_COMMIT || '';
@@ -115,7 +143,7 @@ export default defineConfig(({ mode }) => {
     },
     optimizeDeps: { exclude: ['@mlightcad/libredwg-web'] },
     // sıra önemli: viewerPlugin generateBundle (post) viewer.html → index.html adını, serviceWorker'dan ÖNCE değiştirir
-    plugins: [noEvalPlugin(), viewerPlugin({ env }),
+    plugins: [noSolver(), noEvalPlugin(), pdfWasm(), viewerPlugin({ env }),
       viewerLocales({ entries: ['src/viewer/boot.js', 'viewer.html'], transform: (code, f) => (f === MAIN ? rewriteExtGlob(code) : code) }),
       serviceWorker({ skipPublic: isExcludedPublic }), preloadMain()],
   };

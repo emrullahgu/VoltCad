@@ -60,8 +60,13 @@ test('görüntüleyici gerçekten derlenir: giriş, CSP, dışlananlar, kod üre
   for (const f of Object.values(JSON.parse(rd('pwa-plan.json')).groups).flatMap((g) => g.files)) assert.ok(files.includes(f), `önbellek planındaki dosya çıktıda yok: ${f}`);
   assert.ok(!/vcad"/.test(rd('manifest.webmanifest')));
   const plan = JSON.parse(rd('pwa-plan.json'));
-  assert.deepEqual(files.filter((f) => /libredwg-write|wasm\/occt\/|help-index-/.test(f)), []);
-  assert.ok(plan.okGzip && plan.coreBytes < 8_500_000, String(plan.coreBytes));
+  assert.deepEqual(files.filter((f) => /libredwg-write|wasm\/occt\/|help-index-|planegcs/.test(f)), []);
+  assert.ok(plan.okGzip && plan.coreBytes < 6_000_000 && plan.core.length < 90, `${plan.coreBytes} bayt, ${plan.core.length} dosya`);
+  for (const f of ['jbig2.wasm', 'openjpeg.wasm', 'qcms_bg.wasm']) assert.ok(plan.groups.pdf.files.includes('pdfwasm/' + f), f);
+  assert.match(rd('pdfwasm/LICENSE.txt'), /LICENSE_JBIG2[\s\S]*LICENSE_OPENJPEG[\s\S]*LICENSE_QCMS/);
+  // süzülmüş katalog: görüntüleyicinin kendi metni ve tam menü metni çevrili kalır
+  const en = rd(plan.groups['locale:en'].files[0]);
+  for (const s of ['Free viewer', 'Layer']) assert.ok(en.includes(s), s);
   assert.ok(plan.groups.dwg.files.some((f) => /libredwg-web.*wasm$/.test(f)));
   assert.ok(plan.groups.pdf.files.some((f) => /pdf\.worker/.test(f)));
   assert.ok(plan.groups['locale:en'] && plan.groups['locale:ru']);

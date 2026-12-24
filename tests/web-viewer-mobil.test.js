@@ -1,0 +1,161 @@
+// Web görüntüleyici: taranmış PDF, süzülmüş dil kataloğu, çevrimdışı okuyucu grubu, telefon düzeni ve dokunmatik (tarayıcısız).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { rasterPlan, rasterBudget, rasterPages, imageCoverage, RASTER_LAYER } from '../src/viewer/pdfraster.js';
+import { reachableSources, usedStrings, mergeCatalogs, missingModules } from '../tools/viewer-locales.mjs';
+import { CadDocument } from '../src/document.js';
+import { classifyAsset } from '../src/pwa/plan.js';
+
+const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+pdfjs.GlobalWorkerOptions.workerSrc = new URL('../node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs', import.meta.url).href;
+const rd = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ ${b}`);
+
+/** Resim içeren küçük PDF: sayfa 200×100 punto; içerik akışı verilir. */
+function makePdf(content) {
+  const objs = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>',
+    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 100]/Contents 4 0 R/Resources<</XObject<</I 5 0 R>>>>>>',
+    `<</Length ${content.length}>>stream\n${content}\nendstream`,
+    '<</Type/XObject/Subtype/Image/Width 2/Height 2/ColorSpace/DeviceGray/BitsPerComponent 8/Length 4>>stream\nABCD\nendstream'];
+  let s = '%PDF-1.4\n'; const off = [];
+  objs.forEach((o, i) => { off.push(s.length); s += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const x = s.length;
+  return new Uint8Array(Buffer.from(s + `xref\n0 6\n0000000000 65535 f \n${off.map((o) => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer<</Size 6/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`, 'latin1'));
+}
+async function coverage(content) {
+  const pdf = await pdfjs.getDocument({ data: makePdf(content), verbosity: 0 }).promise;
+  const page = await pdf.getPage(1);
+  const c = imageCoverage(await page.getOperatorList(), pdfjs.OPS, 200 * 100);
+  await pdf.loadingTask.destroy();
+  return c;
+}
+
+test('resim oranı gerçek pdf.js işlem listesinden: tam sayfa tarama, küçük logo, iç içe dönüşüm', async () => {
+  near(await coverage('q 200 0 0 100 0 0 cm /I Do Q'), 1);
+  near(await coverage('q 20 0 0 10 0 0 cm /I Do Q 0 0 m 5 5 l S'), 0.01);
+  near(await coverage('q 2 0 0 2 0 0 cm q 50 0 0 50 0 0 cm /I Do Q Q'), 0.5);
+  assert.equal(await coverage('0 0 m 5 5 l S'), 0);
+});
+
+test('resim bütçesi: iOS tuval sınırı, telefon toplamı, çok sayfada okunur çözünürlük', () => {
+  const m = rasterBudget(true), d = rasterBudget(false), A0 = { w: 2384, h: 3370 }, A4 = { w: 595, h: 842 };
+  for (const b of [m, d]) for (const pg of [[A0], [A4], Array(5).fill(A0), Array(200).fill(A4), [{ w: 14400, h: 100 }]]) {
+    const p = rasterPlan(pg, b);
+    let total = 0;
+    p.scales.forEach((s, i) => {
+      const w = pg[i].w * s, h = pg[i].h * s;
+      assert.ok(w * h <= Math.min(b.pagePx, 16777216 * (b === m ? 1 : 2)) + 1 && Math.max(w, h) <= b.maxSide + 1e-6);
+      total += w * h;
+    });
+    assert.ok(total <= b.totalPx + 1);
+    assert.equal(p.scales.length + p.dropped, pg.length);
+  }
+  near(rasterPlan([A4], d).scales[0], 300 / 72);
+  assert.equal(rasterPlan(Array(200).fill(A4), m).dropped, 200 - 12);
+});
+
+/** Sahte sayfa ve tuval: paint(x) false → tek renk (boş) sayfa. */
+function fakePdf(sizes, { blankPages = [] } = {}) {
+  const canvases = [];
+  return {
+    canvases, canvas: () => { const c = { width: 0, height: 0, no: 0, toDataURL: () => 'data:image/jpeg;base64,AA', getContext: () => ({ fillRect() {},
+      getImageData: (_x, _y, w) => { const u = new Uint32Array(w).fill(0xffffffff); if (!blankPages.includes(c.no)) u[w >> 1] = 1; return { data: new Uint8ClampedArray(u.buffer) }; } }) }; canvases.push(c); return c; },
+    getPage: async (n) => ({ getViewport: ({ scale }) => ({ width: sizes[n - 1][0] * scale, height: sizes[n - 1][1] * scale, transform: [scale, 0, 0, -scale, 0, 0] }),
+      getOperatorList: async () => ({ fnArray: [], argsArray: [] }), render: (o) => { o.canvas.no = n; return { promise: Promise.resolve() }; }, cleanup() {} }),
+  };
+}
+
+test('taranmış sayfa kâğıt ölçüsünde IMAGE olur; sayfalar vektör içe aktarmayla aynı yerde; tuval boşaltılır; boş sayfa sayılır', async () => {
+  const P = fakePdf([[595.276, 841.89], [841.89, 595.276], [100, 100]], { blankPages: [3] });
+  const r = await rasterPages(P, [1, 2, 3], pdfjs, { all: true, canvas: P.canvas, budget: rasterBudget(true) });
+  assert.deepEqual([r.entities.length, r.blank, r.dropped], [2, 1, 0]);
+  assert.ok(P.canvases.every((c) => c.width === 0 && c.height === 0), 'tuval belleği bırakıldı');
+  const doc = new CadDocument();
+  doc.load({ layers: [{ name: '0', colorIndex: 7 }, { name: RASTER_LAYER, colorIndex: 7 }], blocks: [], entities: r.entities, header: { INSUNITS: 4 } }, 'tarama.pdf');
+  const e = doc.extents();
+  near(e[0], 0, 1e-3); near(e[1], 0, 1e-3); near(e[2], 210 + 10 + 297, 0.01); near(e[3], 297, 0.01);
+  // vektörel sayfada (resim oranı düşük) altlık eklenmez
+  assert.equal((await rasterPages(P, [1], pdfjs, { canvas: P.canvas })).entities.length, 0);
+});
+
+test('PDF açma: taranmış PDF resim olarak yüklenir; boş ya da parolalı PDF açık çizime dokunmaz; vektörde resim hatası açmayı bozmaz', async () => {
+  const { createPdfOpener } = await import('../src/viewer/pdfopen.js');
+  const run = async (engine) => {
+    const doc = new CadDocument();
+    doc.load({ layers: [{ name: '0', colorIndex: 7 }], blocks: [], entities: [{ type: 'LINE', layer: '0', startPoint: { x: 0, y: 0 }, endPoint: { x: 1, y: 1 } }], header: {} }, 'eski.dxf');
+    const toasts = [];
+    const H = { modelDoc: doc, app: { fileName: 'eski.dxf' }, toast: (m, e) => toasts.push([m, !!e]), renderer: {}, editor: { cancel() {}, sel: new Set() } };
+    const E = { loadPdfjs: async () => ({}), openPdf: async () => ({}), inspectPdf: async () => ({ pages: 1 }), closePdf: async () => {}, importPdfDoc: async () => ({ entities: [], layers: [], page: 1, pages: 1, pageList: [1] }), ...engine };
+    const ce = console.error, cw = console.warn; console.error = console.warn = () => {};
+    try { return { ok: await createPdfOpener({ hostFn: () => H, engine: E, ask: null })('t.pdf', new ArrayBuffer(0), {}), doc, toasts }; } finally { console.error = ce; console.warn = cw; }
+  };
+  const img = { type: 'IMAGE', layer: RASTER_LAYER, _src: 'data:image/jpeg;base64,AA', _frame: false, position: { x: 0, y: 0 }, uPixel: { x: 1, y: 0 }, vPixel: { x: 0, y: 1 }, imageSize: { x: 210, y: 297 } };
+  const seen = [];
+  const a = await run({ rasterPages: async (_p, pages, _l, o) => { seen.push([pages, o.all]); return { entities: [{ ...img }], dropped: 0, blank: 0 }; } });
+  assert.deepEqual([a.ok, a.doc.name, a.doc.items.size, a.doc.dirty, a.doc.undoStack.length], [true, 't.pdf', 1, false, 0]);
+  assert.deepEqual(seen, [[[1], true]]);
+  assert.ok(a.doc.layers.has(RASTER_LAYER) && !a.toasts[0][1]);
+  const b = await run({ rasterPages: async () => ({ entities: [], dropped: 0, blank: 1 }) });
+  assert.deepEqual([b.ok, b.doc.name, b.toasts[0][1]], [false, 'eski.dxf', true]);
+  const c = await run({ openPdf: async () => { throw Object.assign(new Error('No password given'), { name: 'PasswordException' }); } });
+  assert.deepEqual([c.ok, c.doc.name], [false, 'eski.dxf']);
+  assert.match(c.toasts[0][0], /parola/);
+  const LINE = { type: 'LINE', layer: '0', startPoint: { x: 0, y: 0 }, endPoint: { x: 9, y: 9 } };
+  const d = await run({ importPdfDoc: async () => ({ entities: [LINE], layers: [], page: 1, pages: 1 }), rasterPages: async () => { throw new Error('bellek'); } });
+  assert.deepEqual([d.ok, d.doc.items.size], [true, 1]);
+});
+
+test('dil kataloğu süzgeci: dinamik çevrilen metin ve bağlamlı anahtar korunur, kullanılmayan atılır, öncelik sırası aynı', (tc) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-kat-'));
+  tc.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const w = (f, s) => { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), s); };
+  w('src/a.js', "import { t } from './i18n.js';\nimport('./b.js');\nnew Worker(new URL('./isci.js', import.meta.url));\nconst M = import.meta.glob(['./ext/*.js', '!./ext/yok.js'], { eager: true });\nt('Doğrudan');");
+  w('src/i18n.js', ''); w('src/b.js', "export const TABLO = { ad: 'Tablodan' };"); w('src/isci.js', "const x = `Şablon`;"); w('src/ext/var.js', "tc('menü', etiket); const L = ['Bağlamlı'];"); w('src/ext/yok.js', "t('Dışlanan')");
+  w('src/locales/en/a.json', JSON.stringify({ '// not': 'x', Doğrudan: 'Direct', Tablodan: 'Eski', Dışlanan: 'Excluded' }));
+  w('src/locales/en/b.json', JSON.stringify({ Tablodan: 'From table', Şablon: 'Template', 'menü\u0004Bağlamlı': 'Ctx' }));
+  w('src/locales/en/_missing.json', JSON.stringify({ Doğrudan: 'YANLIŞ' }));
+  const files = reachableSources([path.join(dir, 'src/a.js')]);
+  assert.deepEqual([...files].map((f) => path.basename(f)).sort(), ['a.js', 'b.js', 'i18n.js', 'isci.js', 'var.js']);
+  assert.deepEqual(mergeCatalogs(path.join(dir, 'src/locales/en'), usedStrings(files)), { Doğrudan: 'Direct', Tablodan: 'From table', Şablon: 'Template', 'menü\u0004Bağlamlı': 'Ctx' });
+  assert.deepEqual(missingModules([...files, path.join(dir, 'src/ext/yok.js'), path.join(dir, 'node_modules/x/i.js')], files, dir), ['src/ext/yok.js']);
+});
+
+test('çevrimdışı: açılan türün okuyucusu ve pdf.js resim çözücüleri doğru önbellek grubunda', async () => {
+  const { readerGroup } = await import('../src/viewer/app.js');
+  assert.deepEqual(['a.DWG', 'b.dxf', 'c.pdf', '', undefined, 'd.vcad'].map(readerGroup), ['dwg', 'dwg', 'pdf', null, null, null]);
+  for (const f of ['jbig2', 'openjpeg', 'qcms_bg']) assert.deepEqual(classifyAsset({ fileName: `pdfwasm/${f}.wasm` }), { tier: 'lazy', group: 'pdf' });
+});
+
+test('telefon düzeni: gizlenen marka seçicisi viewer.html ile eşleşir; dokunmatik düğmeler inceleme çubuğunun altında, geri al yok', () => {
+  const app = rd('src/viewer/app.js'), html = rd('viewer.html'), g = rd('src/ext/touchgest.js');
+  assert.ok(app.includes('.brand-word') && html.includes('class="brand-word"') && !app.includes('.brand span'));
+  assert.match(g, /body\.review-mode \.vc-touchnav \{ top: calc\(68px/);
+  assert.match(g, /body\.review-mode \.vc-touchnav \.vc-edit \{ display: none/);
+  assert.equal((g.match(/classList\.add\('vc-edit'\)/g) || []).length, 2);
+  assert.match(g, /multiTap: reviewing\(\) \? 0/);
+});
+
+test('yazdırma: yeni pencere açılamazsa aynı sayfadan .print-area ile yazdırılır, önceki alan silinir', async () => {
+  const { printCanvas } = await import('../src/exporters.js');
+  const body = [], ev = {};
+  const el = (tag) => ({ tag, kids: [], append(...k) { this.kids.push(...k); }, remove() { body.splice(body.indexOf(this), 1); }, set src(v) { this._s = v; this.onload?.(); } });
+  const old = { window: globalThis.window, document: globalThis.document };
+  let printed = 0;
+  globalThis.window = { open: () => null, print: () => printed++, addEventListener: (k, f) => { ev[k] = f; } };
+  globalThis.document = { createElement: el, body: { append: (x) => body.push(x) }, getElementById: (id) => body.find((x) => x.id === id) };
+  try {
+    const c = { width: 200, height: 100, toDataURL: () => 'data:image/png;base64,AA' };
+    assert.equal(printCanvas(c, 'x'), true);
+    assert.equal(printCanvas(c, 'x'), true);
+    assert.equal(body.length, 1);
+    assert.equal(body[0].className, 'print-area');
+    assert.match(body[0].kids[0].textContent, /A3 landscape/);
+    await new Promise((r) => setTimeout(r, 90));
+    assert.equal(printed, 2);
+    delete globalThis.window.print;
+    assert.equal(printCanvas(c, 'x'), false);
+  } finally { Object.assign(globalThis, old); if (old.window === undefined) delete globalThis.window; if (old.document === undefined) delete globalThis.document; }
+});

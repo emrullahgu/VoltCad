@@ -50,7 +50,7 @@ registerSysvar('CONSTRAINTNAMEFORMAT', {
 let epoch = 0; // çözücü durumu değişince teşhis önbelleği geçersizleşir
 onGcsState(() => { epoch++; overlay(); });
 async function startGcs() {
-  if (!getSysvar('GCSOLVER', 1)) return false;
+  if (!getSysvar('GCSOLVER', 1) || globalThis.__VOLTCAD_VIEWER__) return false; // web görüntüleyicide düzenleme yok: çözücü pakete de girmez
   let wasmUrl;
   try { wasmUrl = (await import('@salusoft89/planegcs/dist/planegcs_dist/planegcs.wasm?url')).default; } catch { /* Node: paket kendi yolunu bulur */ }
   const ok = await loadGcs({ wasmUrl });

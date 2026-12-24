@@ -15,6 +15,8 @@ import { registerInit, registerCommand, registerAction, registry, getHost } from
 import { lockReview } from '../ext/review.js';
 import { journal } from '../ext/journal.js';
 import { t } from '../i18n.js';
+import { platform } from '../platform.js';
+import { warmGroup } from '../ext/pwa.js';
 import { VIEWER_CONFIG } from './config.js';
 import { VIEWER_OPEN_EXT } from './manifest.js';
 import { installPdfOpen } from './pdfopen.js';
@@ -51,7 +53,8 @@ body.voltcad-viewer #tab-props button { pointer-events: none; }
 .vw-dlg p, .vw-dlg li { max-width: 62ch; }
 @media (max-width: 1280px) { .vw-note { display: none; } }
 @media (max-width: 560px) { .vw-links .btn { display: none; } /* yardım penceresinden (?) ulaşılır */ .vw-pro { padding: 4px 6px; font-size: 12px; }
-  body.voltcad-viewer .brand span { display: none; } body.voltcad-viewer .topbar { gap: 4px; padding: 6px; } body.voltcad-viewer .tb-group { padding: 0 2px; } }
+  /* 360 px: Aç, Pro bağlantısı, panel ve ? hep ekranda kalır; ızgara / yakalama / kalınlık / zemin düğmeleri tablet ve üstünde */
+  body.voltcad-viewer .brand-word, body.voltcad-viewer #toggleGroup > :is([data-toggle], [data-xtoggle]) { display: none; } body.voltcad-viewer .brand { margin: 0; } body.voltcad-viewer .topbar { gap: 4px; padding: 6px; } body.voltcad-viewer .tb-group { padding: 0 2px; } }
 `;
 
 /** Yukarıdaki kuralın gizlediği durum çubuğu düğmeleri: özelleştirme menüsünde (src/ext/statusbar.js) de listelenmez. */
@@ -110,6 +113,9 @@ function buildChrome() {
     }
     if (ps[1]) ps[1].textContent = t('Ücretsiz görüntüleyici: katmanlar, ölçüm, paftalar ve PDF / yazdırma. Düzenleme ve kaydetme yoktur. Dosyalar bilgisayarınızda işlenir, sunucuya yüklenmez.');
   }
+  // Android / iOS belge seçicisi .dwg ve .dxf türünü tanımayınca bu dosyaları seçilemez gösterir: süzgeç kaldırılır,
+  // seçilen dosya yine onFileInput / filterFilePlatform ile denetlenir
+  if (['android', 'ios'].includes(platform())) document.getElementById('fileInput')?.removeAttribute('accept');
   const input = document.getElementById('cmdInput');
   if (input) input.placeholder = 'Z, ZE, P, DI, AA, LIST, REVIEWPDF…';
 }
@@ -215,11 +221,19 @@ export function installViewerEdit(H) {
   app.hiddenStatusItems = HIDDEN_STATUS_ITEMS;
 }
 
+/** Açılan dosya türünün okuyucusu (önbellek grubu): ilk ziyarette hizmet işçisi sayfayı denetlemeden iner, sonra istenir. */
+export function readerGroup(name) {
+  return /\.(dwg|dxf)$/i.test(name || '') ? 'dwg' : /\.pdf$/i.test(name || '') ? 'pdf' : null;
+}
+
 registerInit((H) => {
   lockReview(true);
   journal.enabled = false; // işlem günlüğü (IndexedDB) görüntüleyicide gereksiz: açılan dosya adları da yazılmaz
   installPdfOpen();
   filterFilePlatform(registry.filePlatform);
+  // çevrimdışı ikinci açılışta da dosya açılabilsin (yalnız uygulama dosyaları iner, çizim önbelleğe girmez)
+  const model = H?.modelDoc || H?.doc;
+  model?.on?.((kind) => { const g = kind === 'load' ? readerGroup(model.name) : null; if (g) warmGroup(g); });
   // komut satırı eklentileri app.prompt'u daha sonra sarar (geçmişe ham ileti yazar): sarma her açılışta en dışa alınır;
   // önceki dosyanın pafta istemi de sıfırlanır
   (H?.modelDoc || H?.doc)?.on?.((kind) => { if (kind === 'load') { wrapPrompt(H); H.app?.prompt?.(t('Komut:')); } });

@@ -33,6 +33,7 @@ export const LAZY_RULES = Object.freeze([
   { group: 'dwg', test: /^libredwg[^/]*\.(wasm|m?js)$/ },        // DWG okuma (libredwg-web) ve yazma (public/wasm/libredwg-write.*)
   { group: 'dwg', test: /^dwgwriter\.worker\.m?js$/ },
   { group: 'pdf', test: /^pdf(\.worker)?(\.min)?\.m?js$/ },          // pdf.js (PDF içe aktarma)
+  { group: 'pdf', test: /^(openjpeg|jbig2|qcms_bg)\.wasm$/ },          // pdf.js resim çözücüleri (web görüntüleyici: pdfwasm/)
   { group: 'wasm', test: /\.wasm$/ },                                 // diğer WebAssembly ikilileri
 ]);
 
@@ -257,7 +258,10 @@ const CORE_BYTES = ${Number(coreBytes) || 0};
 const abs = (p) => new URL(p, self.registration.scope).href;
 // HTTP önbelleği atlanır: index.html/manifest/public dosyaları karmasızdır; eski yanıt yeni sürümün önbelleğine girerse
 // (ör. GitHub Pages max-age) eski karmalı dosyalara bağlanır ve etkinleşmede eski önbellek silinince çevrimdışı açılış bozulur.
-const fresh = (p) => new Request(abs(p), { cache: 'reload' });
+// Vite'ın karmalı dosyaları (assets/ad-XXXXXXXX.uzantı) içerikle ad değiştirir: sayfanın az önce indirdiği kopya kullanılır,
+// ilk ziyarette her şey iki kez inmez.
+const HASHED = /^assets\\/.+-[\\w-]{8}\\.\\w+$/;
+const fresh = (p) => new Request(abs(p), { cache: HASHED.test(p) ? 'default' : 'reload' });
 const SCOPE_PATH = new URL(self.registration.scope).pathname;
 const GROUP_OF = new Map();
 for (const [g, l] of Object.entries(GROUPS)) for (const f of l) GROUP_OF.set(abs(f), g);

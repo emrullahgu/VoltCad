@@ -159,6 +159,14 @@ function watchRegistration(reg) {
   setInterval(maybeUpdate, 15 * 60 * 1000);
 }
 
+const warmed = new Set();
+/** İsteğe bağlı bir önbellek grubunu ('dwg', 'pdf') hizmet işçisi hazır olunca bir kez ister (web görüntüleyici: açılan dosya türü). */
+export async function warmGroup(id) {
+  if (!SW_OK || warmed.has(id)) return;
+  warmed.add(id);
+  try { await navigator.serviceWorker.ready; const r = await swRequest(await activeWorker(), { type: 'PWA_CACHE', groups: [id] }, { done: (ty) => ty === 'PWA_CACHED', timeoutMs: 10 * 60 * 1000 }); if (r.failed) warmed.delete(id); } catch { warmed.delete(id); }
+}
+
 async function warmLanguage(code) {
   const groups = warmGroups(null, code);
   if (!groups.length) return;
