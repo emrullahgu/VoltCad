@@ -18,7 +18,7 @@ import { revStateOf } from './revisions.js';
 import { unitToMeter } from './calc.js';
 import { scaleN, DEFAULT_SCALES } from './scalelist.js';
 import { validUid } from './uid.js';
-import { tOut, N_ } from './i18n.js';
+import { tOut, N_, fmtNumOut } from './i18n.js';
 import { csvRow } from './csvout.js';
 import { toOut } from './i18nout.js';
 
@@ -416,7 +416,7 @@ export const CHECKS = [
       const out = [];
       for (const lay of lays) {
         const Ns = [...new Set(lay.viewports.filter((v) => v.viewHeight > 0 && v.height > 0).map((v) => Math.round((v.viewHeight * ctx.unitMm) / v.height * 100) / 100))];
-        for (const N of Ns) if (!isStd(N)) out.push({ key: `${lay.name}|${N}`, message: tOut('Pafta "{s}": pencere ölçeği 1:{N} standart değil', { s: lay.name, N: String(N).replace('.', ',') }) });
+        for (const N of Ns) if (!isStd(N)) out.push({ key: `${lay.name}|${N}`, message: tOut('Pafta "{s}": pencere ölçeği 1:{N} standart değil', { s: lay.name, N: fmtNumOut(N, 6) }) });
         const ant = ctx.antets().find((a) => a.sheet === lay.name);
         const ol = ant ? getAttr(ant.e, 'OLCEK') : null;
         if (ant && ol && Ns.length) {

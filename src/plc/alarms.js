@@ -14,6 +14,7 @@
 import { assignmentRows, allocate, sanitizeIdent, usedRow, stationByUid } from '../plc.js';
 import { writeXlsx, toCsv } from '../xlsx.js';
 import { N_, t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { pctOut } from '../i18nout.js';
 // Kural / tür / öncelik tabloları Türkçe veri olarak kalır (N_ ile işaretli); alarm listesine (CSV/XLSX çıktısı) yazılırken tOut ile çevrilir
 
 export const PRIORITIES = Object.freeze({ 1: N_('Acil'), 2: N_('Yüksek'), 3: N_('Orta'), 4: N_('Düşük') });
@@ -122,7 +123,7 @@ export function condition(a, row) {
   }
   const op = a.type.startsWith('H') ? '≥' : '≤';
   const ma = row.sigType === '4-20mA' ? ` (${fmt(4 + 16 * a.setpoint / 100, 2)} mA)` : row.sigType === '0-10V' ? ` (${fmt(a.setpoint / 10, 2)} V)` : '';
-  return { cond: tOut('Değer {op} %{setpoint} ölçüm aralığı{ma}', { op, setpoint: fmt(a.setpoint, 1), ma }), sp: `%${fmt(a.setpoint, 1)}${ma}` };
+  return { cond: tOut('Değer {op} %{setpoint} ölçüm aralığı{ma}', { op, setpoint: fmt(a.setpoint, 1), ma }), sp: `${pctOut(fmt(a.setpoint, 1))}${ma}` };
 }
 
 /**

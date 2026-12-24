@@ -430,7 +430,7 @@ export function specReportRows(res, { width = 150, pt = 7 } = {}) {
 export function specTableRows(res) {
   const out = [[tOut('Madde'), tOut('Poz No'), tOut('Poz tanımı'), tOut('Kalem'), tOut('Miktar'), tOut('Birim'), tOut('Katalog kimliği'), tOut('Katalog kaynağı'), tOut('Teknik nitelikler'), tOut('Şartname metni'), tOut('Durum'), tOut('Uyarı')]];
   for (const it of res.items) {
-    out.push([it.no, it.poz, it.pozDesc, it.item, it.qty, it.unit, it.catalog?.id || '', it.catalog?.from || '', it.attrs.map((a) => `${a.label}: ${a.value}`).join('; '), it.text, SPEC_STATUS[it.status] || it.status, [it.warn, it.warn2].filter(Boolean).join(' ')]);
+    out.push([it.no, it.poz, it.pozDesc, it.item, it.qty, it.unit, it.catalog?.id || '', it.catalog?.from || '', it.attrs.map((a) => `${a.label}: ${a.value}`).join('; '), it.text, SPEC_STATUS[it.status] ? tOut(SPEC_STATUS[it.status]) : it.status, [it.warn, it.warn2].filter(Boolean).join(' ')]);
   }
   return out;
 }
@@ -465,8 +465,8 @@ export async function specPdf(res) {
     D.heading(tOut('Uyarılar'), 2);
     for (const w of res.warnings) D.para(`${w.no}: ${w.text}`, 8.5, { color: '0.75 0.2 0.1' });
   }
-  D.bookmark('Ek: poz listesi', 1);
-  D.heading('Ek: poz listesi', 2);
+  D.bookmark(tOut('Ek: poz listesi'), 1);
+  D.heading(tOut('Ek: poz listesi'), 2);
   D.table([{ t: tOut('Madde'), w: 12 }, { t: tOut('Poz No'), w: 24 }, { t: tOut('Kalem'), w: 70 }, { t: tOut('Miktar'), w: 16, align: 'right' }, { t: tOut('Birim'), w: 12 }, { t: tOut('Durum'), w: 26 }],
     res.items.map((it) => [it.no, it.poz || '—', it.item, nf(it.qty, 3), it.unit, it.status === 'ok' ? '' : tOut(SPEC_STATUS[it.status])]), { pt: 7.5 });
   return D.build();

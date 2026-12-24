@@ -9,7 +9,7 @@ import { registerCommand, registerAction, registerMenuItem, registerTab, registe
 import { defaultState, normalizeState, costQuantities, computeCost, autoMatch, resolvePrice, costCsv, CATS, UNASSIGNED, STATUS_TEXT, COST_NOTES } from '../boqcost.js';
 import { parsePriceList, priceListCsv, decodeBytes, TEMPLATE_CSV, EXAMPLE_CSV, currencyCode, unitLabel, unitLabelOut, newListId } from '../prices.js';
 import { t, getLang, getOutLang, numLocale, tOut } from '../i18n.js';
-import { toOut } from '../i18nout.js';
+import { toOut, pctOut } from '../i18nout.js';
 
 const KEY = 'boqcost';
 let fallback = null;
@@ -342,7 +342,7 @@ registerReportSection((D, ctx = {}) => {
     [tOut('Kalemler'), tOut('{rows} kalem: {mapped} eşlendi, {unmapped} eşlenmedi{v}{v2}', { rows: cost.counts.rows, mapped: cost.counts.mapped, unmapped: cost.counts.unmapped, v: cost.counts.problems ? tOut(', {problems} sorunlu', { problems: cost.counts.problems }) : '', v2: cost.counts.skipped ? tOut(', {skipped} hariç', { skipped: cost.counts.skipped }) : '' })],
     [tOut('Kur'), Object.entries(st.rates).filter(([k, v]) => k !== cur && v !== '' && v != null).map(([k, v]) => `1 ${k} = ${qtyF(v, ol, 6)} ${cur}`).join('; ') || '—'],
   ], 8.5, 40);
-  const rows = cost.lines.filter((L) => L.status === 'ok' || L.status === 'warn').map((L) => [toOut(L.item), `${qtyF(L.qty, ol, 3)} ${unitLabelOut(L.unit)}`, L.poz, L.wastePct ? `%${qtyF(L.wastePct, ol)}` : '', L.unitPrice == null ? '' : money(L.unitPrice, L.currency, ol, 4), m(L.amount)]);
+  const rows = cost.lines.filter((L) => L.status === 'ok' || L.status === 'warn').map((L) => [toOut(L.item), `${qtyF(L.qty, ol, 3)} ${unitLabelOut(L.unit)}`, L.poz, L.wastePct ? pctOut(qtyF(L.wastePct, ol)) : '', L.unitPrice == null ? '' : money(L.unitPrice, L.currency, ol, 4), m(L.amount)]);
   D.table([{ t: tOut('Kalem'), w: 42 }, { t: tOut('Miktar'), w: 14, align: 'right' }, { t: tOut('Poz'), w: 14 }, { t: tOut('Fire'), w: 7, align: 'right' }, { t: tOut('Birim fiyat'), w: 15, align: 'right' }, { t: tOut('Tutar'), w: 18, align: 'right' }], rows, { pt: 7.2 });
   D.table([{ t: tOut('Kategori'), w: 40 }, { t: tOut('Tutar'), w: 20, align: 'right' }, { t: tOut('İşçilik'), w: 20, align: 'right' }, { t: tOut('Fire payı'), w: 20, align: 'right' }],
     cost.byCat.map((c) => [toOut(c.cat), m(c.amount), m(c.labor), m(c.waste)]), { pt: 7.5 });

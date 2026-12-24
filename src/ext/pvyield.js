@@ -20,6 +20,7 @@ import { pvwStore } from './pvweather.js';
 import { elecResult } from './pvelec.js';
 import { pvlStore, computeLayout } from './pvlayout.js';
 import { t, tOut, parseNum } from '../i18n.js';
+import { pctOut } from '../i18nout.js';
 
 const KEY = 'pvyield';
 const VERSION = 1;
@@ -389,8 +390,8 @@ export function reportSection(D, ctx = {}) {
   D.kv([
     [tOut('Sistem / iklim'), `${S.system || '—'} · ${S.weather || '—'}`],
     [tOut('Şebekeye verilen'), tOut('{mwh} MWh/yıl ({yf} kWh/kWp)', { mwh: f(S.E_grid / 1000, 2), yf: f(S.Yf, 0) })],
-    ['PR / POA', `%${f(S.PR * 100, 1)} · ${f(S.H_poa, 0)} kWh/m²`],
-    ...(S.selfConsumption != null ? [[tOut('Öz tüketim / öz yeterlilik'), `%${f(S.selfConsumption * 100, 1)} / %${f(S.selfSufficiency * 100, 1)}`]] : []),
+    ['PR / POA', `${pctOut(f(S.PR * 100, 1))} · ${f(S.H_poa, 0)} kWh/m²`],
+    ...(S.selfConsumption != null ? [[tOut('Öz tüketim / öz yeterlilik'), `${pctOut(f(S.selfConsumption * 100, 1))} / ${pctOut(f(S.selfSufficiency * 100, 1))}`]] : []),
     [tOut('Hesap zamanı'), String(S.at || '').replace('T', ' ').slice(0, 16)],
   ], 8.5, 40);
   D.para(tOut('Ön fizibilite benzetimi; ayrıntılı kayıp şelalesi GESVERIM PDF raporundadır.'), 7.4, { color: '0.3 0.3 0.35' });

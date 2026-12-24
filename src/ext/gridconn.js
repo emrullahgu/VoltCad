@@ -24,6 +24,7 @@ import {
 import { DEFAULT_REGS, parseRegsJson, DURUM_TR, REG_KINDS } from '../net/dgregs.js';
 import { cableLookup } from './loadflow.js';
 import { t, tn, tOut, numLocale, getOutLang } from '../i18n.js';
+import { pctOut } from '../i18nout.js';
 
 const KEY = 'gridconn';
 let fallback = null;
@@ -348,7 +349,7 @@ export function dgReport(D, A) {
     [tOut('Temel işletme modu'), A.mode?.name || tOut('normal')],
     [tOut('Durumlar'), tOut('{ref}; {maxgen}; {normal}{v} (en düşük yük %{minLoad}, en yüksek %{maxLoad})', { ref: CASES.ref, maxgen: CASES.maxgen, normal: CASES.normal, v: A.cases.charge ? `; ${CASES.charge}` : '', minLoad: f(st.minLoad, 0), maxLoad: f(st.maxLoad, 0) })],
     [tOut('Üretim'), tOut('ΣSr {Sr} kVA; Pmax {Pmax} kW (FV {pv} kW, BESS {storage} kW)', { Sr: f(A.totals.Sr, 1), Pmax: f(A.totals.Pmax, 1), pv: f(A.totals.pv, 1), storage: f(A.totals.storage, 1) })],
-    [tOut('Bağlantı noktası'), A.pcc ? `${A.pcc.name} (${A.pcc.level}) — ΔU %${f(A.pcc.rise, 3)}${A.pcc.approx != null ? tOut(', yaklaşık %{approx}', { approx: f(A.pcc.approx, 3) }) : ''}` : '—'],
+    [tOut('Bağlantı noktası'), A.pcc ? `${A.pcc.name} (${A.pcc.level}) — ΔU ${pctOut(f(A.pcc.rise, 3))}${A.pcc.approx != null ? tOut(', yaklaşık %{approx}', { approx: f(A.pcc.approx, 3) }) : ''}` : '—'],
     [tOut('Şebekeye verilen'), A.export ? `${f(A.export.P, 1)} kW${A.export.limit != null ? tOut(' (sınır {limit} kW)', { limit: f(A.export.limit, 1) }) : ''}` : '—'],
     [tOut('Kural kümesi'), `${A.regs.name}${A.regs.date ? ` (${A.regs.date})` : ''} — ${DURUM_TR[A.regs.status] || A.regs.status}`],
   ], 8.5, 40);

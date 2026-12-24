@@ -24,7 +24,7 @@ import { typesFromLibrary } from './phfile.js';
 import { luminousFlux } from '../photometry.js';
 import { DEFAULT_RULES_JSON } from './calcsurf.js';
 import { N_, t, tOut } from '../i18n.js';
-import { toOut } from '../i18nout.js';
+import { toOut, pctOut } from '../i18nout.js';
 
 export const SCHEMA = 'voltcad.aydrapor/1';
 export const LIMITS = Object.freeze({ rooms: 200, types: 100, surfaces: 40, emergency: 400, ugr: 200, imagePx: 640 });
@@ -584,7 +584,7 @@ export function buildLightReport(model, opts = {}) {
         D.heading(tOut('Armatür veri sayfası — {id}: {name}', { id: t.id, name: t.name }), 2);
         D.kv([[tOut('Dosya / biçim'), `${t.file || '—'} (${t.format || '—'})`], ...(t.maker ? [[tOut('Üretici (dosyadan)'), t.maker]] : []),
           [tOut('Lamba akısı'), t.absolute ? tOut('mutlak fotometri') : `${fmt(t.lampFlux, 0)} lm${t.fluxScale !== 1 ? tOut(' (kullanıcı ölçeği {fluxScale})', { fluxScale: fmt(t.fluxScale, 4) }) : ''}`],
-          [tOut('Armatür akısı (dağılımdan)'), `${fmt(t.lumFlux, 0)} lm${t.LOR != null ? ` · LOR %${fmt(t.LOR, 1)}` : ''}`],
+          [tOut('Armatür akısı (dağılımdan)'), `${fmt(t.lumFlux, 0)} lm${t.LOR != null ? ` · LOR ${pctOut(fmt(t.LOR, 1))}` : ''}`],
           [tOut('Güç / etkinlik'), `${fmt(t.watt, 1)} W / ${fmt(t.efficacy, 1)} lm/W`], [tOut('Renk sıcaklığı / Ra'), `${t.cct || '—'} / ${fmt(t.ra, 0)}`],
           ['Imax', `${fmt(t.Imax, 0)} cd`], [tOut('Işık yayan alan'), t.emitL || t.emitW ? `${fmt(t.emitL, 3)} × ${fmt(t.emitW, 3)} m` : '—'], [tOut('Projedeki adet'), fmt(t.count, 0)]], 9, 52);
         for (const w of t.warnings || []) D.para('! ' + toOut(w), 8, { color: BADC, gap: 0.4 });

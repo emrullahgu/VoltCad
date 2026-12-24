@@ -17,6 +17,7 @@ import { UPS_REF } from '../dc/ups.js';
 import { VENT_REF } from '../dc/ventilation.js';
 import { DC_ARC_METHODS } from '../arcflash/dcarc.js';
 import { t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { csvRow } from '../csvout.js';
 
 export const KEY = 'dcsys';
 let fallback = null;
@@ -233,7 +234,7 @@ export async function exportScCsv() {
   const R = computeSc();
   const T = R.sc.total;
   if (!T?.ok) { H.toast(t('DC kısa devre hesaplanamadı'), true); return null; }
-  const rows = ['t_ms;i_A', ...sampleCurve(T, null, 400).map(([tv, i]) => `${(tv * 1000).toFixed(4).replace('.', ',')};${i.toFixed(1).replace('.', ',')}`)];
+  const rows = [['t_ms', 'i_A'], ...sampleCurve(T, null, 400).map(([tv, i]) => [+(tv * 1000).toFixed(4), +i.toFixed(1)])].map((r) => csvRow(r));
   const text = rows.join('\r\n') + '\r\n';
   const name = String(H.app?.fileName || 'proje').replace(/\.[^.]+$/, '');
   await H.saveBlob?.(`${name}_dc_kisadevre.csv`, text, 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);

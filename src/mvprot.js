@@ -18,7 +18,8 @@
 //   · faz-toprak 1/√3 ≈ 0,58 (iki fazda) — türetme: simetrili bileşenler, üçgen sargıda sıfır bileşen dolaşır; S&C Data Bulletin 240-110 Tablo III,
 //   Basler "Transformer Protection Application Guide" 10.3. Üçgen sargı sıfır bileşen akımını hatta geçirmez: OG toprak kademesi AG toprak arızasını görmez.
 import { band } from './selectivity.js';
-import { t, tOut, N_ } from './i18n.js';
+import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
+import { pctOut } from './i18nout.js';
 
 // Hesap iletileri (hata, uyarı, kademe adı, değerlendirilemedi nedeni, trafo kontrol etiketi) hem diyalogda hem PDF
 // raporunda gösterilir: N_ ile işaretlenir, L() o anki dilde çevirir — varsayılan arayüz dili (t); rapor
@@ -421,7 +422,8 @@ export const PALETTE = [
   { hex: '#58a6ff', aci: 140 }, { hex: '#f78166', aci: 1 }, { hex: '#3fb950', aci: 3 }, { hex: '#d2a8ff', aci: 6 },
   { hex: '#e3b341', aci: 2 }, { hex: '#39c5cf', aci: 4 }, { hex: '#ff9bce', aci: 221 }, { hex: '#a5d6ff', aci: 151 },
 ];
-export const fmtN = (v, d = 2) => (v == null || !isFinite(v) ? '—' : (+(+v).toFixed(d)).toString().replace('.', ','));
+/** Sayı: grafik, pafta ve PDF belge dilinde; pencerede arayüz diliyle (lang) */
+export const fmtN = (v, d = 2, lang = getOutLang()) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(lang), { maximumFractionDigits: d, useGrouping: false }));
 const fmtA = (I) => (I >= 10000 ? fmtN(I / 1000, 1) + ' kA' : I >= 1000 ? fmtN(I / 1000, 2) + ' kA' : fmtN(I, I < 10 ? 2 : 0) + ' A');
 
 function logspace(a, b, n) { const la = Math.log10(a), lb = Math.log10(b); return Array.from({ length: n }, (_, i) => 10 ** (la + ((lb - la) * i) / (n - 1))); }
@@ -505,7 +507,7 @@ export function chartModel(state, coord = coordinate(state)) {
       if (k.inrush) marks.push({ I: toB(k.inrush.I, k.U1), t: k.inrush.t, shape: 'x', color: c.hex, aci: c.aci, label: tOut('{dev} ani akım {k}·Ir', { dev: d.name, k: fmtN(k.inrush.k, 1) }) });
       marks.push({ I: toB(k.Ith1, k.U1), t: k.tk, shape: 'd', color: c.hex, aci: c.aci, label: tOut('{dev} ısıl (IEC 60076-5)', { dev: d.name }) });
       if (k.dyn) marks.push({ I: toB(k.Ith1 / SQ3, k.U1), t: k.tk, shape: 'o', color: c.hex, aci: c.aci, label: tOut('AG faz-toprak ×1/√3') });
-      legend.push({ label: `${d.name} ${fmtN(k.Sr * 1000, 0)} kVA ${fmtN(k.U1, 3)}/${fmtN(k.U2, 3)} kV uk %${fmtN(k.uk, 2)}${d.conn === 'Dyn' ? ' Dyn' : ''}`, color: c.hex, aci: c.aci, mark: true });
+      legend.push({ label: `${d.name} ${fmtN(k.Sr * 1000, 0)} kVA ${fmtN(k.U1, 3)}/${fmtN(k.U2, 3)} kV uk ${pctOut(fmtN(k.uk, 2))}${d.conn === 'Dyn' ? ' Dyn' : ''}`, color: c.hex, aci: c.aci, mark: true });
     }
   }
   for (const p of coord.pairs) {

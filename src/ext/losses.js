@@ -6,7 +6,7 @@ import { networkLosses, fillDefaults, lossCsv, DEFAULTS, REFS, HOURS_YEAR, trans
 import { selectTransformer, compareAlternatives, capitalization, parseTierCsv, tierCheck, pei, sizeGenerator, SAMPLE_TIER_CSV, START_METHODS, REFS as SREFS } from '../net/sources.js';
 import { computeProject, kindOf } from '../panel.js';
 import { t, tnOut, tn, tc, tOut, N_, numLocale, getOutLang } from '../i18n.js';
-import { toOut } from '../i18nout.js';
+import { toOut, pctOut } from '../i18nout.js';
 
 const KEY = 'losses';
 let fallback = null;
@@ -282,7 +282,7 @@ function tierText(tr, fmt, out = false) {
   const parts = [];
   if (tr.okP0 != null) parts.push(`P0 ≤ ${fmt(tr.lim.P0max, 0)} W ${tr.okP0 ? '✓' : '✗'}`);
   if (tr.okPk != null) parts.push(`Pk ≤ ${fmt(tr.lim.Pkmax, 0)} W ${tr.okPk ? '✓' : '✗'}`);
-  if (tr.okPei != null) parts.push(`PEI ≥ %${fmt(tr.lim.PEImin, 3)} ${tr.okPei ? '✓' : '✗'}`);
+  if (tr.okPei != null) parts.push(`PEI ≥ ${out ? pctOut(fmt(tr.lim.PEImin, 3)) : `%${fmt(tr.lim.PEImin, 3)}`} ${tr.okPei ? '✓' : '✗'}`);
   const interp = tr.interp ? (out ? tOut(' (ara değer)') : t(' (ara değer)')) : '';
   const list = parts.join(', ') || (out ? tOut('sınır yok') : t('sınır yok'));
   return `${tr.lim.label || ''}${interp}: ${list}`;

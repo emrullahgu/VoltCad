@@ -5,7 +5,7 @@ import { FILTER_TYPES } from './filters.js';
 import { limitsCitation } from './harmlimits.js';
 import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
 import { csvRow } from '../csvout.js';
-import { toOut } from '../i18nout.js';
+import { toOut, pctOut } from '../i18nout.js';
 
 export const fmt = (v, d = 2) => (v === Infinity ? '∞' : v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -103,7 +103,7 @@ export function harmflowReport(D, S, { top = 30 } = {}) {
   ], 8.5, 40);
   if (S.buses.length) {
     D.table([{ t: tOut('Bara'), w: 30 }, { t: 'Un V', w: 11, align: 'right' }, { t: 'THDv %', w: 12, align: 'right' }, { t: tOut('Sınır %'), w: 11, align: 'right' }, { t: tOut('En büyük Vh'), w: 18, align: 'right' }, { t: tOut('Durum'), w: 18 }],
-      S.buses.slice(0, 60).map((b) => [b.name, fmt(b.Un, 0), fmt(b.THDv, 2), fmt(b.lim?.thd, 1), b.worst ? `h${b.worst.h}: %${fmt(b.worst.pct, 2)}` : '—', b.okThd === false || b.badV.length ? tOut('AŞIM') : b.planBad?.length || b.okPlanThd === false ? tOut('planlama aşımı') : tOut('uygun')]), { pt: 7.5 });
+      S.buses.slice(0, 60).map((b) => [b.name, fmt(b.Un, 0), fmt(b.THDv, 2), fmt(b.lim?.thd, 1), b.worst ? `h${b.worst.h}: ${pctOut(fmt(b.worst.pct, 2))}` : '—', b.okThd === false || b.badV.length ? tOut('AŞIM') : b.planBad?.length || b.okPlanThd === false ? tOut('planlama aşımı') : tOut('uygun')]), { pt: 7.5 });
   }
   const br = [...S.branches].filter((b) => b.THDi != null).sort((a, b) => (b.Ihrms || 0) - (a.Ihrms || 0)).slice(0, top);
   if (br.length) {
@@ -116,7 +116,7 @@ export function harmflowReport(D, S, { top = 30 } = {}) {
     D.kv([
       ['PCC', `${p.name} — Un ${fmt(p.Un, 0)} V, Sk ≈ ${fmt(p.Sk, 2)} MVA, Isc ≈ ${fmt(p.Isc, 0)} A`],
       ['IL', `${fmt(p.IL, 1)} A (${p.ILsrc === 'user' ? tOut('kullanıcı') : p.ILsrc === 'lf' ? tOut('yük akışı kaynak akımı') : tOut('bağlı yük temel akımı')})${p.kd != null && p.kd < 1 ? tOut('; harmonik akımları eşzamanlılıkla ×{kd} ölçeklendi', { kd: fmt(p.kd, 3) }) : ''}; Isc/IL = ${fmt(p.ratio, 0)}${p.cls ? ` (${p.cls.label})` : ''}`],
-      ['TDD', p.TDD == null ? '—' : `%${fmt(p.TDD, 2)}${p.cls ? tOut(' (sınır %{tdd}) — {v1}', { tdd: fmt(p.cls.tdd, 1), v1: p.tddOk ? tOut('uygun') : tOut('AŞIM') }) : ''}`],
+      ['TDD', p.TDD == null ? '—' : `${pctOut(fmt(p.TDD, 2))}${p.cls ? tOut(' (sınır %{tdd}) — {v1}', { tdd: fmt(p.cls.tdd, 1), v1: p.tddOk ? tOut('uygun') : tOut('AŞIM') }) : ''}`],
       [tOut('Bireysel akım aşımı'), p.badI.length ? p.badI.join(', ') : tOut('yok')],
     ], 8.5, 40);
   }

@@ -5,7 +5,7 @@ import { contractTotal } from './contract.js';
 import { ICMAL_ROWS, PROGRESS_NOTES } from './model.js';
 import { DIFF_STATUS } from './revdiff.js';
 import { tOut, numLocale, getOutLang } from '../i18n.js';
-import { toOut, dateOut } from '../i18nout.js';
+import { toOut, dateOut, pctOut } from '../i18nout.js';
 
 const fm = (v) => (+v || 0).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const f1 = (v) => (+v || 0).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -36,7 +36,7 @@ export function writeProgressSection(D, st, res, idx, o = {}) {
     D.heading(tOut('Yapılan işler (sözleşme fiyatlarıyla)'), lv + 1);
     const rows = st.contract.items.map((it) => {
       const x = P.items.get(it.id);
-      return [it.poz || it.no, it.desc, `${fq(it.qty)} ${unitLabelOut(it.unit)}`, fm(it.price), fq(x.prev), fq(x.now), fq(x.cum), fm(x.amtNow), fm(x.amtCum), x.pct == null ? '' : `%${f1(x.pct)}`];
+      return [it.poz || it.no, it.desc, `${fq(it.qty)} ${unitLabelOut(it.unit)}`, fm(it.price), fq(x.prev), fq(x.now), fq(x.cum), fm(x.amtNow), fm(x.amtCum), x.pct == null ? '' : `${pctOut(f1(x.pct))}`];
     }).filter((r, k) => { const x = P.items.get(st.contract.items[k].id); return x.cum || x.prev || o.allItems; });
     rows.push({ cells: ['', tOut('Toplam'), '', '', '', '', '', fm(P.work.now), fm(P.work.cum), ''], bold: true });
     D.table([{ t: tOut('Poz'), w: 12 }, { t: tOut('Tanım'), w: 34 }, { t: tOut('Sözl. miktar'), w: 13, align: 'right' }, { t: tOut('B. fiyat'), w: 11, align: 'right' }, { t: tOut('Önceki'), w: 10, align: 'right' },

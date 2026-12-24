@@ -17,7 +17,8 @@ import {
 import { computeObtrusive, normalizeObtrusiveRules, validateObtrusiveRules, DEFAULT_OBTRUSIVE, ZONES, PERIODS } from '../light/obtrusive.js';
 import { _internal as LC } from './lightcalc.js';
 import { linePath } from '../editor.js';
-import { t, tOut, N_, numLocale, getOutLang, tn } from '../i18n.js';
+import { t, tOut, N_, numLocale, getLang, getOutLang, tn } from '../i18n.js';
+import { pctOut } from '../i18nout.js';
 
 export const LAYER = 'E-AYD-DIS';
 const KEY = 'outdoor';
@@ -54,7 +55,8 @@ export function obtrusiveRulesNow() {
   return j ? normalizeObtrusiveRules(j) : DEFAULT_OBTRUSIVE;
 }
 const numOr = (v, d) => (v !== '' && v != null && Number.isFinite(+v) ? +v : d);
-const fx = (v, d = 1) => (Number.isFinite(+v) && v != null ? (+v).toFixed(d).replace('.', ',') : '—');
+const fx = (v, d = 1, lang = getLang()) => (Number.isFinite(+v) && v != null ? (+v).toLocaleString(numLocale(lang), { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: false }) : '—');
+const fo = (v, d) => fx(v, d, getOutLang()); // çizime yazılan değer: belge dili
 const today = () => new Date().toISOString().slice(0, 10);
 const modelDoc = (H = getHost()) => H?.modelDoc || H?.doc || null;
 const ensureLayer = (doc) => { if (!doc.layers.has(LAYER)) doc.addLayer(LAYER, '#66ccff'); };
@@ -131,14 +133,14 @@ function writeOutdoor(doc, rows, toM, P, MF, nLum) {
     const [cx, cy] = centroidOf(row.e);
     const lines = [
       row.name,
-      `Em ${fx(st.Em, 1)} lx  Emin ${fx(st.Emin, 1)} lx  Uo ${fx(st.Uo, 2)}`,
-      r.gr ? `GR ${fmtGr(r.gr.max.GR)}${row.req.GRL != null ? ` (GRL ${fx(row.req.GRL, 0)})` : ''}` : 'GR —',
+      `Em ${fo(st.Em, 1)} lx  Emin ${fo(st.Emin, 1)} lx  Uo ${fo(st.Uo, 2)}`,
+      r.gr ? `GR ${fmtGr(r.gr.max.GR)}${row.req.GRL != null ? ` (GRL ${fo(row.req.GRL, 0)})` : ''}` : 'GR —',
       r.ok == null ? tOut('Denetim: —') : r.ok ? tOut('EN 12464-2 profili: uygun') : tOut('EN 12464-2 profili: UYGUN DEĞİL'),
     ];
     lines.forEach((tt, k) => ents.push(textEnt(tt, cx, cy - k * th * 1.6, th)));
     if (P.values) {
       const vh = th * 0.6;
-      r.grid.pts.forEach((p, k) => ents.push(textEnt(fx(r.values[k], 0), p.x / toM, p.y / toM, vh)));
+      r.grid.pts.forEach((p, k) => ents.push(textEnt(fo(r.values[k], 0), p.x / toM, p.y / toM, vh)));
     }
     if (r.gr) {
       const o = r.gr.max.obs, a = (r.gr.max.az * Math.PI) / 180, x = o.x / toM, y = o.y / toM;
@@ -213,12 +215,12 @@ function writeObtrusive(doc, out, P) {
     const [a, b] = out.lines[i];
     ents.push({ type: 'LINE', layer: LAYER, colorIndex: 256, startPoint: { x: a[0], y: a[1], z: 0 }, endPoint: { x: b[0], y: b[1], z: 0 } });
     const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
-    ents.push(textEnt(`${w.name}: Ev ${fx(w.EvMax, 2)} lx · I ${fx(w.Imax, 0)} cd`, mx + th, my + th, th));
+    ents.push(textEnt(`${w.name}: Ev ${fo(w.EvMax, 2)} lx · I ${fo(w.Imax, 0)} cd`, mx + th, my + th, th));
   });
   const rec = obtrRecord(out, P);
   if (out.lines.length) {
     const [a] = out.lines[0];
-    ents.push(textEnt(`${rec.zone} (${PERIODS[rec.period]}) · ULR ${fx(rec.ULR * 100, 2)} %${rec.ok == null ? '' : rec.ok ? tOut(' · uygun') : tOut(' · UYGUN DEĞİL')}`, a[0] + th, a[1] - th * 2, th));
+    ents.push(textEnt(`${rec.zone} (${PERIODS[rec.period]}) · ULR ${pctOut(fo(rec.ULR * 100, 2))}${rec.ok == null ? '' : rec.ok ? tOut(' · uygun') : tOut(' · UYGUN DEĞİL')}`, a[0] + th, a[1] - th * 2, th));
   }
   if (ents.length) {
     ensureLayer(doc);

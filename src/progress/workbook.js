@@ -19,7 +19,7 @@ import { evalQtyExpr, qtyExprSyntax } from './periods.js';
 import { DED_BASES } from './icmal.js';
 import { PROGRESS_NOTES } from './model.js';
 import { DIFF_STATUS } from './revdiff.js';
-import { tOut } from '../i18n.js';
+import { tOut, fmtNumOut } from '../i18n.js';
 import { toOut, dateOut } from '../i18nout.js';
 
 const money = (v) => ({ v: +v || 0, s: ST.money });
@@ -115,7 +115,7 @@ export function progressSheets(st, res, o = {}) {
         const r = rows.length;
         const ev = L.expr ? evalQtyExpr(L.expr) : { value: L.value, error: null };
         const fx = L.expr ? exprFormula(L.expr) : null;
-        rows.push([++k, it?.poz || '?', it?.desc || tOut('(sözleşmede yok)'), L.desc, L.expr || '', fx && ev.error == null ? F(fx, ev.value, ST.qty) : qty(ev.value ?? 0), unitLabelOut(it?.unit), { manual: 'elle', sel: tOut('çizim seçimi'), layer: tOut('katman'), boq: 'metraj' }[L.src] || L.src]);
+        rows.push([++k, it?.poz || '?', it?.desc || tOut('(sözleşmede yok)'), L.desc, L.expr || '', fx && ev.error == null ? F(fx, ev.value, ST.qty) : qty(ev.value ?? 0), unitLabelOut(it?.unit), { manual: tOut('elle'), sel: tOut('çizim seçimi'), layer: tOut('katman'), boq: tOut('metraj') }[L.src] || L.src]);
         void r;
       }
       const cums = items.filter((it) => Object.prototype.hasOwnProperty.call(p.cum, it.id));
@@ -160,7 +160,7 @@ export function progressSheets(st, res, o = {}) {
         const t1 = rows.length - 1;
         const rP = rows.length;
         const ok = I.pn != null && t1 >= t0;
-        rows.push([bold('Pn'), '', ok ? F(`SUM(${A1(t0, 2)}:${A1(t1, 2)})`, I.escTerms.reduce((s, t) => s + (t.weight || 0), 0), ST.idx) : '', '', '', ok ? F(`ROUND(SUM(${A1(t0, 5)}:${A1(t1, 5)}),6)`, I.pn, ST.idx) : note('eksik endeks')]);
+        rows.push([bold('Pn'), '', ok ? F(`SUM(${A1(t0, 2)}:${A1(t1, 2)})`, I.escTerms.reduce((s, t) => s + (t.weight || 0), 0), ST.idx) : '', '', '', ok ? F(`ROUND(SUM(${A1(t0, 5)}:${A1(t1, 5)}),6)`, I.pn, ST.idx) : note(tOut('eksik endeks'))]);
         escCell = { r: rows.length, c: 5 };
         rows.push([bold(tOut('Fiyat farkı (F)')), '', '', '', '', ok && T.B != null ? F(`ROUND(${A1(rA, 5)}*${A1(rB, 5)}*(${A1(rP, 5)}-1),2)`, I.now.esc, ST.totalMoney) : money(I.now.esc)]);
       }
@@ -179,13 +179,13 @@ export function progressSheets(st, res, o = {}) {
       // F
       const rF = rows.length;
       const Dnow = escCell ? F(`${sheetRef(escCell.sheet)}${A1(escCell.r, escCell.c)}`, I.now.esc) : money(I.now.esc);
-      at.esc = row(tOut('Fiyat farkı (F){pn}', { pn: I.pn != null ? ` — Pn ${I.pn}` : '' }), F(`${A1(rF, 2)}+${A1(rF, 3)}`, I.cum.esc), money(I.prev.esc), Dnow);
+      at.esc = row(tOut('Fiyat farkı (F){pn}', { pn: I.pn != null ? ` — Pn ${fmtNumOut(I.pn, 6)}` : '' }), F(`${A1(rF, 2)}+${A1(rF, 3)}`, I.cum.esc), money(I.prev.esc), Dnow);
       const rT = rows.length;
       at.total = row(bold(tOut('Toplam (A + F)')), F(`${A1(rA, 1)}+${A1(rF, 1)}`, I.cum.total), F(`${A1(rA, 2)}+${A1(rF, 2)}`, I.prev.total), F(`${A1(rA, 3)}+${A1(rF, 3)}`, I.now.total));
       const rV = rows.length;
-      at.vat = row('KDV', F(`${A1(rV, 2)}+${A1(rV, 3)}`, I.cum.vat), money(I.prev.vat), F(`ROUND(${A1(rT, 3)}*${A1(rV, 4)}/100,2)`, I.now.vat), [{ v: I.vatPct ?? 0, s: ST.qty }, tOut('Toplam')]);
+      at.vat = row(tOut('KDV'), F(`${A1(rV, 2)}+${A1(rV, 3)}`, I.cum.vat), money(I.prev.vat), F(`ROUND(${A1(rT, 3)}*${A1(rV, 4)}/100,2)`, I.now.vat), [{ v: I.vatPct ?? 0, s: ST.qty }, tOut('Toplam')]);
       const rG = rows.length;
-      at.gross = row(bold('Tahakkuk (KDV dahil)'), F(`${A1(rT, 1)}+${A1(rV, 1)}`, I.cum.gross), F(`${A1(rT, 2)}+${A1(rV, 2)}`, I.prev.gross), F(`${A1(rT, 3)}+${A1(rV, 3)}`, I.now.gross));
+      at.gross = row(bold(tOut('Tahakkuk (KDV dahil)')), F(`${A1(rT, 1)}+${A1(rV, 1)}`, I.cum.gross), F(`${A1(rT, 2)}+${A1(rV, 2)}`, I.prev.gross), F(`${A1(rT, 3)}+${A1(rV, 3)}`, I.now.gross));
       const baseRow = { work: rA, total: rT, vat: rV, gross: rG };
       const tpl = new Map(st.template.deductions.map((d) => [d.id, d]));
       const d0 = rows.length;
@@ -208,7 +208,7 @@ export function progressSheets(st, res, o = {}) {
 
   // ---- dönemler özeti
   {
-    const rows = [hdr(tOut('Hak ediş dönemleri özeti')), [], ['No', tOut('Tarih'), tOut('Bu dönem iş ({cur})', { cur }), tOut('Fiyat farkı ({cur})', { cur }), `KDV (${cur})`, tOut('Tahakkuk ({cur})', { cur }), tOut('Kesintiler ({cur})', { cur }), tOut('Ödenecek ({cur})', { cur }), tOut('Kümülatif iş ({cur})', { cur }), tOut('Gerçekleşme %')].map(head)];
+    const rows = [hdr(tOut('Hak ediş dönemleri özeti')), [], [tOut('No'), tOut('Tarih'), tOut('Bu dönem iş ({cur})', { cur }), tOut('Fiyat farkı ({cur})', { cur }), `${tOut('KDV')} (${cur})`, tOut('Tahakkuk ({cur})', { cur }), tOut('Kesintiler ({cur})', { cur }), tOut('Ödenecek ({cur})', { cur }), tOut('Kümülatif iş ({cur})', { cur }), tOut('Gerçekleşme %')].map(head)];
     const r0 = rows.length;
     const total = contractTotal(C);
     const n = Math.min(upTo, res.icmal.length - 1);

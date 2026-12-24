@@ -1,16 +1,18 @@
 // Elektrik iç tesisat hesap raporu (PDF): genel kabuller, proje özeti, pano cetvelleri,
 // her devre için bağıntıların sayısal açılımı (Ib, In, Iz′, %e, Zs), uygunsuzluk listesi.
 import { PdfDoc } from './pdfdoc.js';
-import { computeProject, rowIssues, rcdLabel, mainRcdLabel, KINDS, SUPPLY, VD_DEFAULTS } from './panel.js';
+import { computeProject, rowIssues, rcdLabel, mainRcdLabel, KINDS_SRC, SUPPLY, SUPPLY_SRC, VD_DEFAULTS } from './panel.js';
 import { voltageDrop, K } from './calc.js';
 import { methodsOut, MAGNETIC, groupModesOut, isBuried, CMIN } from './ampacity.js';
 import { levelTextOut as levelText } from './selectivity.js';
 import { registry as EXT } from './ext-api.js';
 import { rowFindings, rowReportFinding, panelReportFinding, reportFinding, issueFindings, findingLine } from './rules/report.js';
 import { tOut, tnOut, numLocale, getOutLang } from './i18n.js';
+import { pctOut } from './i18nout.js';
 
 // PDF raporu: tüm metinler belgenin çıktı dilinde (tOut), sayılar çıktı dilinin yerel biçiminde
 const f = (v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const lowOut = (s) => s.toLocaleLowerCase(numLocale(getOutLang()));
 const OK = '0.05 0.5 0.2', BAD = '0.78 0.1 0.1';
 
 /** Proje panolarını ağaç sırasıyla (üstten alta) döndürür */
@@ -60,7 +62,7 @@ export async function electricalReport(list, meta = {}, src = null) {
     [tOut('Gerilim düşümü sınırı'), list.map((p) => {
       const sup = res.get(p.name)?.supply && SUPPLY[res.get(p.name).supply];
       const tot = +p.limitTotal > 0 ? tOut('; kaynaktan Σ %{lim}', { lim: f(p.limitTotal, 1) })
-        : sup ? tOut('; kaynaktan Σ: {supply} (aydınlatma/priz %{light}, motor/diğer %{motor})', { supply: sup.label.toLocaleLowerCase('tr'), light: f(sup.aydinlatma, 1), motor: f(sup.motor, 1) })
+        : sup ? tOut('; kaynaktan Σ: {supply} (aydınlatma/priz %{light}, motor/diğer %{motor})', { supply: lowOut(tOut(SUPPLY_SRC[res.get(p.name).supply])), light: f(sup.aydinlatma, 1), motor: f(sup.motor, 1) })
           : tOut('; kaynaktan Σ: kontrol yok');
       return tOut('{panel}: aydınlatma %{light}, priz %{socket}, motor %{motor}, diğer %{other}', { panel: p.name, light: f(numOr(p.limitLight, VD_DEFAULTS.limitLight), 1), socket: f(numOr(p.limitSocket, VD_DEFAULTS.limitSocket), 1), motor: f(numOr(p.limitMotor, VD_DEFAULTS.limitMotor), 1), other: f(numOr(p.limit, VD_DEFAULTS.limit), 1) }) + tot;
     }).join('; ')],
@@ -161,7 +163,7 @@ export async function electricalReport(list, meta = {}, src = null) {
       if (c.motor) lines.push(tOut('Kalkış: Ist = {kst} · {ib} = {ist} A; {dev} ani açmama sınırı {notrip} A {op} 1,2·Ist = {ist12} A', { kst: f(c.motor.kst, 1), ib: f(c.I, 2), ist: f(c.motor.Ist, 0), dev: `${c.curve || 'B'}${c.InUsed}`, notrip: f(c.motor.noTrip, 0), op: c.motor.ok ? '≥' : '<', ist12: f(1.2 * c.motor.Ist, 0) }));
       lines.push(`In = ${c.InUsed ?? '?'} A (${c.curve || 'B'}) ${c.warnIn ? '<' : '≥'} Ib`);
       if (c.IzC != null) lines.push(c.izManual ? tOut('Iz′ = {izc} A (elle) {op} In', { izc: f(c.IzC, 1), op: c.okIz ? '≥' : '<' }) : tOut('Iz′ = {iz} · {kt} · {kg} = {izc} A {op} In  [{ins}, {method}, {n} yüklü iletken]', { iz: f(c.Iz, 1), kt: f(c.kt, 2), kg: f(c.kg, 2), izc: f(c.IzC, 1), op: c.okIz ? '≥' : '<', ins: c.ins, method: c.method, n: three ? 3 : 2 }));
-      lines.push(`R = ${f(c.L, 1)} / (${k} · ${f(c.S, 1)}) = ${f(vd.R, 4)} Ω, X = ${f(vd.X, 4)} Ω → %e = 100 · ${three ? '√3' : '2'} · ${f(c.I, 2)} · (${f(vd.R, 4)}·${f(cos, 2)} + ${f(vd.X, 4)}·${f(sin, 2)}) / ${f(U, 0)} = ${f(c.pct, 3)} ${c.pct <= c.lim + 1e-9 ? '≤' : '>'} %${f(c.lim, 1)} (${c.virtual ? tOut('besleme') : (KINDS[c.kind] || '').toLocaleLowerCase('tr')})  (Σ%e = ${f(c.cum, 3)}${c.limT != null ? ` ${c.cum <= c.limT + 1e-9 ? '≤' : '>'} %${f(c.limT, 1)}` : ''})`);
+      lines.push(`R = ${f(c.L, 1)} / (${k} · ${f(c.S, 1)}) = ${f(vd.R, 4)} Ω, X = ${f(vd.X, 4)} Ω → %e = 100 · ${three ? '√3' : '2'} · ${f(c.I, 2)} · (${f(vd.R, 4)}·${f(cos, 2)} + ${f(vd.X, 4)}·${f(sin, 2)}) / ${f(U, 0)} = ${f(c.pct, 3)} ${c.pct <= c.lim + 1e-9 ? '≤' : '>'} ${pctOut(f(c.lim, 1))} (${c.virtual ? tOut('besleme') : lowOut(KINDS_SRC[c.kind] ? tOut(KINDS_SRC[c.kind]) : '')})  (Σ%e = ${f(c.cum, 3)}${c.limT != null ? ` ${c.cum <= c.limT + 1e-9 ? '≤' : '>'} ${pctOut(f(c.limT, 1))}` : ''})`);
       if (c.sel) lines.push(tOut('Seçicilik (ana şalter ile): {sel}', { sel: levelText(c.sel) }) + (c.sel.overload ? '' : '; ' + tOut('aşırı yük bantları örtüşüyor')));
       if (c.loop) lines.push(tOut('Zs = {zs} Ω, Ia = {mag} · {In} = {ia} A, Zs·Ia = {zsia} V {op} {u0} V{rcd}, I"k1min ≈ cmin·U0/Zs = {ik} A, en büyük hat boyu (MCB) {lmax} m', {
         zs: f(c.loop.Zs, 3), mag: MAGNETIC[c.curve || 'B'] || 5, In: c.InUsed, ia: f(c.loop.Ia, 0), zsia: f(c.loop.Zs * c.loop.Ia, 1), op: c.loop.ok ? '≤' : '>', u0: f(p.U1, 0),

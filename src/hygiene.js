@@ -21,7 +21,7 @@ import { effectiveBlockName } from './dxf/effname.js'; // u2-10a
 import { checkStandards, fixProblems, commitFix, getDimStyleTable } from './standards.js';
 import { combineOps, isGroupOpen } from './undomem.js';
 import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
-import { csvRow, csvCellQ } from './csvout.js';
+import { csvRow, csvCellQ, csvDec } from './csvout.js';
 
 const TAU = Math.PI * 2;
 const clone = (o) => structuredClone(o);
@@ -141,7 +141,7 @@ export function hygieneSummary(R) {
   if (!rows.length) return t('Temizlenecek bir şey bulunamadı');
   return rows.map((r) => `${r.fixLabel}: ${r.count}`).join(' · ');
 }
-const num = (v) => (Number.isFinite(v) ? String(+v.toFixed(6)).replace('.', ',') : '');
+const num = (v) => (Number.isFinite(v) ? String(+v.toFixed(6)).replace('.', csvDec()) : '');
 /** Excel uyumlu CSV (UTF-8 BOM, ";" ayraç): özet sayaçlar + nesne listesi */
 export function hygieneCsv(R, { drawing = '', date = new Date() } = {}) {
   const lines = [[tOut('Çizim'), drawing], [tOut('Tarih'), date.toLocaleString(numLocale(getOutLang()))], [tOut('Toplam düzeltme'), reportTotal(R)], [], [tOut('Adım'), tOut('Düzeltme'), tOut('Sayı')]];

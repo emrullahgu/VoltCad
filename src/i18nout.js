@@ -79,6 +79,22 @@ export function toOut(text, depth = 0) {
   return out;
 }
 
+const PCT = new Map();
+/**
+ * Yüzde işareti belge dilindeki yerinde: tr "%12,5", en "12.5%", de / fr / ru "12,5 %". v: biçimlenmiş metin (ya da sayı).
+ */
+export function pctOut(v, digits = 2) {
+  const lang = getOutLang(), s = typeof v === 'number' ? (Number.isFinite(v) ? v.toLocaleString(numLocale(lang), { maximumFractionDigits: digits }) : '—') : String(v ?? '');
+  if (!/\d/.test(s)) return s;
+  let p = PCT.get(lang);
+  if (!p) {
+    // kalıp Intl'den; yön işaretleri atılır, dar bölünmez boşluk olağan bölünmez boşluk olur (standart PDF yazı tipinde var)
+    p = (0.55).toLocaleString(numLocale(lang), { style: 'percent' }).replace(/[\u200e\u200f\u061c]/g, '').replace(/\u202f/g, '\u00a0').split(/\d+/);
+    PCT.set(lang, p = p.length === 2 ? p : ['', '%']);
+  }
+  return p[0] + s + p[1];
+}
+
 /** ISO tarih ("2026-05-01") → belge dilinde yazılı tarih (tr: 01.05.2026, en: May 1, 2026); tarih değilse olduğu gibi */
 export function dateOut(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso ?? '').trim());

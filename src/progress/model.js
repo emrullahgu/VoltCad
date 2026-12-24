@@ -7,7 +7,7 @@ import { normalizePeriods, computeQuantities, snapshotOf } from './periods.js';
 import { keepIdentity } from './contract.js';
 import { normalizeTemplate, emptyTemplate, computeIcmal } from './icmal.js';
 import { toCsv, csvNum, unitLabelOut } from '../prices.js';
-import { tOut, N_ } from '../i18n.js';
+import { tOut, N_, fmtNumOut } from '../i18n.js';
 import { toOut, dateOut } from '../i18nout.js';
 
 export const PROGRESS_KEY = 'progress';
@@ -98,9 +98,9 @@ export function progressCsv(st, res, idx) {
 /** İcmal satır sırası: [etiket(I), alan] ('ded' → şablondaki kesintiler) */
 export const ICMAL_ROWS = [
   [() => tOut('Sözleşme fiyatlarıyla yapılan iş (A)'), 'work'],
-  [(I) => tOut('Fiyat farkı (F){pn}', { pn: I.pn != null ? ` — Pn = ${I.pn}` : '' }), 'esc'],
+  [(I) => tOut('Fiyat farkı (F){pn}', { pn: I.pn != null ? ` — Pn = ${fmtNumOut(I.pn, 6)}` : '' }), 'esc'],
   [() => tOut('Toplam (A + F)'), 'total'],
-  [(I) => tOut('KDV (%{vatPct})', { vatPct: I.vatPct ?? 0 }), 'vat'],
+  [(I) => tOut('KDV (%{vatPct})', { vatPct: fmtNumOut(I.vatPct ?? 0) }), 'vat'],
   [() => tOut('Tahakkuk (KDV dahil)'), 'gross'],
   [() => '', 'ded'],
   [() => tOut('Kesintiler toplamı'), 'dedTotal'],
