@@ -166,7 +166,7 @@ export function statusText(ed) {
     [t('Dosya'), g('DWGNAME') || t('Adsız çizim')], [t('Nesne sayısı'), d.order.length], [t('Gizlenen nesne'), d._isoHidden?.size || 0],
     [t('Model uzamı'), ext ? `${f([ext[0], ext[1]])}  —  ${f([ext[2], ext[3]])}` : t('çizim boş')], [t('Ekran'), `${f([V.cx - W, V.cy - H])}  —  ${f([V.cx + W, V.cy + H])}`],
     [t('Yakalama aralığı'), f(g('SNAPUNIT'))], [t('Izgara aralığı'), f(g('GRIDUNIT'))], [t('Geçerli katman'), f(g('CLAYER'))], [t('Geçerli renk'), f(g('CECOLOR'))],
-    [t('Geçerli çizgi tipi'), f(g('CELTYPE'))], [t('Geçerli çizgi kalınlığı'), f(g('CELWEIGHT'))], [t('Kot'), `${f(g('ELEVATION'))}  ${t('kalınlık')} ${f(g('THICKNESS'))}`],
+    [t('Geçerli çizgi tipi'), f(g('CELTYPE'))], [t('Geçerli çizgi kalınlığı'), f(g('CELWEIGHT'))],
     [t('Yardımcılar'), `${t('ızgara')} ${onoff(g('GRIDMODE'))}, ${t('yakalama')} ${onoff(g('SNAPMODE'))}, ortho ${onoff(ed.ortho)}, polar ${onoff(ed.polar)}, osnap ${onoff(ed.osnap)}`],
   ];
   return rows.map(([a, b]) => `${a}: ${b}`).join('\n');

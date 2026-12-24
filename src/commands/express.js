@@ -133,7 +133,7 @@ export function arctextTool(ed) {
   const S = { arc: null, str: '', inside: false, h: gv(ed, 'TEXTSIZE') };
   let tl;
   const ask = (text, o) => prompt(ed, tl, text, { title, ...o });
-  const make = () => arcTextEntities(S.arc, S.str, S.h, { inside: S.inside, gap: S.h * 0.25, props: { ...ed.newEntityProps(), styleName: ed.app.textStyle || 'STANDARD' } });
+  const make = () => arcTextEntities(S.arc, S.str, S.h, { inside: S.inside, gap: S.h * 0.25, props: { ...ed.newEntityProps(), styleName: 'STANDARD' } });
   function done() {
     const out = make();
     if (!out.length) { ed.finishTool(t('Yazı oluşturulamadı')); return; }

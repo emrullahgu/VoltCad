@@ -13,6 +13,7 @@ import { RC_SETS, cloudFromPath } from '../src/commands/revcloud.js';
 import { SK_SETS } from '../src/commands/sketch.js';
 import { XP_SETS, breaklinePts, textFrame, arcTextEntities } from '../src/commands/express.js';
 import { TC_SETS, TM_SETS, timeOf, timerMs, editMs, julian, pointGlyph, PD_STYLES } from '../src/ext/cmdparity.js';
+import { flattenEntity, CP2_SETS } from '../src/ext/cmdparity2.js';
 import { VW_SETS } from '../src/ext/views.js';
 import { viewFromPairs, viewRecord, isPlanView, viewBox, sanitizeView } from '../src/views.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
@@ -209,4 +210,29 @@ test('VIEW DXF gidiş-dönüş: yeni yazımda ve kaynak yamada; kaynağın gör�
 test('eklenen komutlar kayıtlı; AutoCAD kısa adları', () => {
   for (const c of ['SKETCH', 'SOLID', 'SO', 'BREAKLINE', 'TCIRCLE', 'ARCTEXT', 'TCOUNT', 'OOPS', 'TIME', 'STATUS', 'REGENAUTO', 'PTYPE', 'DDPTYPE', 'VIEW', 'V', '-VIEW', 'VIEWGO', 'ISOLATEOBJECTS']) assert.ok(registry.commands[c], c);
   assert.ok(COMMANDS.REVCLOUD && SYSVARS.entry('OBJECTISOLATIONMODE'));
+});
+
+test('FLATTEN: Z ve kot sıfırlanır; eğik düzlem ve 3B tür atlanır; düz çizim değişmez', () => {
+  const l = line(0, 0, 10, 10); l.endPoint.z = 5;
+  const R = rig([l, line(0, 0, 1, 1), { type: 'LWPOLYLINE', ...B, flag: 0, elevation: 3, constantWidth: 0, vertices: [{ x: 0, y: 0, bulge: 0 }, { x: 5, y: 0, bulge: 0 }] }, { type: 'CIRCLE', ...B, center: { x: 0, y: 0, z: 4 }, radius: 2, extrusionDirection: { x: 1, y: 0, z: 0 } }]);
+  R.sel(...R.ids).go('FLATTEN'); R.idle();
+  assert.equal(R.all('LINE')[0].endPoint.z, 0); assert.equal(R.all('LINE')[0].endPoint.x, 10); assert.equal(R.all('LWPOLYLINE')[0].elevation, 0); assert.equal(R.all('CIRCLE')[0].center.z, 4, 'eğik daire dokunulmaz');
+  assert.ok(R.msgs.at(-1)[1]); R.doc.undo(); assert.equal(R.all('LINE')[0].endPoint.z, 5);
+  assert.equal(flattenEntity(line(0, 0, 1, 1)), null);
+});
+
+test('MREDO, GEOMCONSTRAINT / DIMCONSTRAINT ve LISP değişkenleri', () => {
+  for (const set of CP2_SETS) { assert.deepEqual(keywordConflicts(set), []); for (const k of set) { const n = normKw(k); assert.equal(matchKeyword(n.enA, set, { lang: 'tr' })?.id, n.id, n.enA); } }
+  const R = rig(); R.go('LINE', '0,0', '1,1', ''); R.go('LINE', '2,0', '3,1', ''); R.doc.undo(); R.doc.undo(); assert.equal(R.doc.order.length, 0);
+  R.go('MREDO', 'A'); assert.equal(R.doc.order.length, 2); R.idle();
+  R.go('GEOMCONSTRAINT', 'H'); assert.equal(R.ed.tool?.name, 'gc:HOR'); R.ed.cancel();
+  assert.equal(gv(R.ed, 'WORLDUCS'), 1); R.ed.setUcs({ o: [5, 6], a: Math.PI / 2 }); assert.equal(gv(R.ed, 'WORLDUCS'), 0); assert.deepEqual(gv(R.ed, 'UCSORG'), [5, 6, 0]); near(gv(R.ed, 'UCSXDIR')[1], 1);
+});
+
+test('denetim aracı: belgedeki tablo üretilebilir ve temel komutlar motorda çalışır', async () => {
+  const { loadAll, runOne } = await import('../tools/komut-denetimi.mjs');
+  const M = await loadAll();
+  for (const c of ['LINE', 'COPY', 'DIVIDE', 'SKETCH', 'VIEWGO', 'TCIRCLE']) assert.equal((await runOne(M, c)).kind, 'istem', c);
+  assert.equal((await runOne(M, 'YOKBOYLEKOMUT')).kind, 'yok');
+  const md = fs.readFileSync(new URL('../docs/arastirma/2026-12-24-komut-denetimi.md', import.meta.url), 'utf8'); assert.match(md, /\| SKETCH \| kısmi \|/);
 });

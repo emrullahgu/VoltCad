@@ -78,7 +78,7 @@ export const MENUS = Object.freeze([
     ['ERASE', N_('Sil')], ['COPY', N_('Kopyala')], ['MIRROR', N_('Aynala')], ['OFFSET', N_('Ötele')], L(N_('Dizi'), ['ARRAYRECTDLG', ['ARRAYPOLAR', N_('Dairesel dizi')], 'ARRAYPATH']),
     ['MOVE', N_('Taşı')], ['ROTATE', N_('Döndür')], ['SCALE', N_('Ölçekle')], ['STRETCH', N_('Esnet')], ['LENGTHEN', N_('Boy değiştir')], ['ALIGN', N_('Hizala')], '-',
     ['TRIM', N_('Kırp')], ['EXTEND', N_('Uzat')], ['BREAK', N_('Kopar')], ['JOIN', N_('Birleştir')], ['CHAMFER', N_('Pah kır')], ['FILLET', N_('Yuvarla')], '-',
-    L(N_('Bölge (REGION) işlemleri'), ['UNION', 'SUBTRACT', 'INTERSECT']), ['EXPLODE', N_('Parçala')], 'OVERKILL', ['DRAWORDER', N_('Çizim sırası…')],
+    L(N_('Bölge (REGION) işlemleri'), ['UNION', 'SUBTRACT', 'INTERSECT']), ['EXPLODE', N_('Parçala')], 'OVERKILL', 'FLATTEN', ['DRAWORDER', N_('Çizim sırası…')],
   ] },
   { id: 'param', label: N_('Parametrik'), items: [
     L(N_('Geometrik kısıtlamalar'), [['GCO', N_('Çakışık (uç)')], ['GCCOLLINEAR', N_('Eşdoğrusal')], ['GCON', N_('Eşmerkezli')], ['GF', N_('Sabit')], ['GPA', N_('Paralel')], ['GPE', N_('Dik')], ['GH', N_('Yatay')], ['GV', N_('Düşey')], ['GCTANGENT', N_('Teğet')], ['GCSYMMETRIC', N_('Simetrik')], ['GE', N_('Eşit')], ['GCMIDPOINT', N_('Orta nokta')], ['GCPOINTONOBJECT', N_('Nesne üzerinde nokta')]]),

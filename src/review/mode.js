@@ -143,7 +143,7 @@ export const REVIEW_DENY = Object.freeze([
   // arrays.js
   'arrayrect', 'arrayrectdlg', 'arraypath', 'arrayedit',
   // commands/ (Ü1.10)
-  'point', 'sketch', 'solid2d', 'breakline', 'tcircle', 'arctext', 'tcount', 'oops', 'ptype', 'viewmgr', 'viewcl',
+  'point', 'sketch', 'solid2d', 'breakline', 'tcircle', 'arctext', 'tcount', 'oops', 'flatten', 'mredo', 'geomconstraint', 'dimconstraint', 'ptype', 'viewmgr', 'viewcl',
   'isolateobjects', 'hideobjects', 'unisolateobjects', // geri alma adımı yazarlar
   // atex.js
   'atex_zone', 'atex_list', 'atex_mark', 'atex_est',
