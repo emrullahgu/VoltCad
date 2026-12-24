@@ -29,9 +29,19 @@ export function colorSelect(h, cur, onPick, { none = null, title = '' } = {}) {
 export function openTableEditor(H, doc, src, { at = null, onExport = null, textStyles = ['Standard'], tableStyles = ['Standard'], fmt = (v) => String(v) } = {}) {
   const { h } = H;
   return H.openDlg((f, resolve, close) => {
-    let T = structuredClone(src), A = at ? { ...at } : { r: 0, c: 0 }, B = { ...A }, page = 0, editing = false, drag = false, dirty = false, armed = false;
+    let T = structuredClone(src), A = at ? { ...at } : { r: 0, c: 0 }, B = { ...A }, axis = null, page = 0, editing = false, drag = false, dirty = false, armed = false;
     const undo = [], redo = [];
-    const S = () => styleFor(doc, T), range = () => M.expandRange(T, { r1: A.r, c1: A.c, r2: B.r, c2: B.c });
+    const S = () => styleFor(doc, T), range = () => (axis ? { r1: Math.min(A.r, B.r), c1: Math.min(A.c, B.c), r2: Math.max(A.r, B.r), c2: Math.max(A.c, B.c) } : M.expandRange(T, { r1: A.r, c1: A.c, r2: B.r, c2: B.c }));
+    /** Satır / sütun başlığından seçim: birleşik başlık hücresi seçimi bütün tabloya yaymaz (biçim yalnız seçilen sütuna gider) */
+    const line = (ax, i, ext) => {
+      commitBox(); const nr = M.nRows(T), nc = M.nCols(T), a = ext ? (ax === 'c' ? A.c : A.r) : i;
+      const X = ax === 'c' ? { r1: 0, r2: nr - 1, c1: Math.min(a, i), c2: Math.max(a, i) } : { c1: 0, c2: nc - 1, r1: Math.min(a, i), r2: Math.max(a, i) }, P = M.lineParts(T, X, ax)[0];
+      axis = P ? ax : null;
+      if (ax === 'c') { A = { r: P ? P.r1 : 0, c: a }; B = { r: nr - 1, c: i }; } else { A = { r: a, c: P ? P.c1 : 0 }; B = { r: i, c: nc - 1 }; }
+      render(); focus();
+    };
+    /** fn seçimin her parçasında */
+    const each = (z, X, fn) => { const P = axis ? M.lineParts(z, X, axis) : [X]; let ok = false; for (const Q of P.length ? P : [X]) ok = fn(Q) !== false || ok; return ok; };
     const msg = h('div', { class: 'tbl-msg', role: 'status' }), say = (s, bad = false) => { msg.textContent = s; msg.classList.toggle('bad', bad); };
     const ref = h('div', { class: 'ref' }), box = h('textarea', { rows: 1, 'aria-label': t('Hücre içeriği'), placeholder: t('Metin ya da formül: =SUM(A1:A5)') });
     const sink = h('textarea', { class: 'sink', 'aria-label': t('Tablo ızgarası') }), holder = h('div', {}), wrap = h('div', { class: 'tbl-wrap' }, sink, holder), /* sink yerinden oynatılmaz: odak kaybolur */ tools = h('div', { class: 'tbl-bar' }), size = h('div', { class: 'tbl-bar' });
@@ -48,7 +58,7 @@ export function openTableEditor(H, doc, src, { at = null, onExport = null, textS
     const commitBox = () => { if (!editing) return true; editing = false; const v = box.value; if (M.cellAt(T, A.r, A.c)?.lk) { say(t('Hücre kilitli'), true); render(); return true; } if (M.editText(M.cellAt(T, A.r, A.c)) !== v) act((x) => { M.setText(x, A.r, A.c, v); }); return true; };
     const focus = () => sink.focus({ preventScroll: true });
     const go = (r, c, ext = false) => {
-      commitBox(); r = Math.max(0, Math.min(M.nRows(T) - 1, r)); c = Math.max(0, Math.min(M.nCols(T) - 1, c));
+      commitBox(); axis = null; r = Math.max(0, Math.min(M.nRows(T) - 1, r)); c = Math.max(0, Math.min(M.nCols(T) - 1, c));
       if (ext) B = { r, c }; else { const m = M.mergeRoot(T, r, c); A = { r: m.r, c: m.c }; B = { ...A }; }
       page = Math.floor((ext ? B.r : A.r) / PAGE); render(); focus();
     };
@@ -78,10 +88,10 @@ export function openTableEditor(H, doc, src, { at = null, onExport = null, textS
       page = Math.min(page, Math.floor((nr - 1) / PAGE));
       const r0 = page * PAGE, r1 = Math.min(nr, r0 + PAGE), W = T.cols.reduce((a, b) => a + b, 0), px = Math.max(60, Math.min(220, 900 / nc));
       const cg = h('colgroup', {}, h('col', { style: 'width:36px' }), ...T.cols.map((w) => h('col', { style: `width:${Math.max(40, Math.min(420, (w / W) * nc * px)).toFixed(0)}px` })));
-      const head = h('tr', {}, h('th', { class: 'rh', style: 'z-index:3', title: t('Tümünü seç'), onclick: () => { commitBox(); A = { r: 0, c: 0 }; B = { r: nr - 1, c: nc - 1 }; render(); focus(); } }, ''), ...T.cols.map((_, c) => h('th', { class: c >= X.c1 && c <= X.c2 ? 'on' : '', onclick: (e) => { commitBox(); if (!e.shiftKey) A = { r: 0, c }; B = { r: nr - 1, c }; render(); focus(); } }, M.colName(c))));
+      const head = h('tr', {}, h('th', { class: 'rh', style: 'z-index:3', title: t('Tümünü seç'), onclick: () => { commitBox(); axis = null; A = { r: 0, c: 0 }; B = { r: nr - 1, c: nc - 1 }; render(); focus(); } }, ''), ...T.cols.map((_, c) => h('th', { class: c >= X.c1 && c <= X.c2 ? 'on' : '', onclick: (e) => line('c', c, e.shiftKey) }, M.colName(c))));
       const body = [];
       for (let r = r0; r < r1; r++) {
-        const tr = h('tr', {}, h('th', { class: 'rh' + (r >= X.r1 && r <= X.r2 ? ' on' : ''), onclick: (e) => { commitBox(); if (!e.shiftKey) A = { r, c: 0 }; B = { r, c: nc - 1 }; render(); focus(); } }, String(r + 1)));
+        const tr = h('tr', {}, h('th', { class: 'rh' + (r >= X.r1 && r <= X.r2 ? ' on' : ''), onclick: (e) => line('r', r, e.shiftKey) }, String(r + 1)));
         for (let c = 0; c < nc; c++) { const m = M.mergeRoot(T, r, c); if (m.c === c && (m.r === r || (r === r0 && m.r < r0))) tr.append(cellTd(r, c, X, st)); }
         body.push(tr);
       }
@@ -104,19 +114,19 @@ export function openTableEditor(H, doc, src, { at = null, onExport = null, textS
         grp(btn('↶', t('Geri al (Ctrl+Z)'), () => step(undo, redo), !undo.length), btn('↷', t('Yinele (Ctrl+Y)'), () => step(redo, undo), !redo.length)),
         grp(pick(t('Satır'), [['', t('Satır…')], ['a', t('Üste satır ekle')], ['b', t('Alta satır ekle')], ['d', t('Seçili satırları sil')]], (v) => { if (v === 'd') fail(act((z) => M.deleteRows(z, X.r1, X.r2)), t('Tabloda en az bir satır kalmalı')); else fail(act((z) => M.insertRows(z, v === 'a' ? X.r1 : X.r2 + 1, n, v === 'a' ? X.r1 : X.r2)), t('Satır eklenemedi (tablo sınırı)')); }),
           pick(t('Sütun'), [['', t('Sütun…')], ['a', t('Sola sütun ekle')], ['b', t('Sağa sütun ekle')], ['d', t('Seçili sütunları sil')]], (v) => { if (v === 'd') fail(act((z) => M.deleteCols(z, X.c1, X.c2)), t('Tabloda en az bir sütun kalmalı')); else fail(act((z) => M.insertCols(z, v === 'a' ? X.c1 : X.c2 + 1, k, v === 'a' ? X.c1 : X.c2)), t('Sütun eklenemedi (tablo sınırı)')); })),
-        grp(pick(t('Hücreleri birleştir'), [['', t('Birleştir…')], ['all', t('Tümünü birleştir')], ['row', t('Satır satır birleştir')], ['col', t('Sütun sütun birleştir')]], (v) => { if (act((z) => M.mergeCells(z, X, v)) === false && !one) say(t('Hücre kilitli'), true); }), btn(t('Birleşimi aç'), t('Birleştirmeyi çöz'), () => act((z) => { M.unmergeCells(z, X); }), !isM)),
-        grp(pick(t('Hizalama'), [['0', t('Stilden')], ...alignNames().map((a, i) => [i + 1, a])], (v) => act((z) => { M.setFormat(z, X, { al: +v || null }); }), q.al),
-          pick(t('Yazı stili'), [['', t('Yazı stili…')], ['\u0000', t('Stilden')], ...[...new Set([...textStyles, q.st])].map((s) => [s, s])], (v) => act((z) => { M.setFormat(z, X, { st: v === '\u0000' ? null : v }); }), q.st),
-          h('label', {}, t('Yükseklik'), numBox(t('Yazı yüksekliği (boş: stilden)'), fmt(q.h), (v) => act((z) => { M.setFormat(z, X, { h: +v > 0 ? +v : null }); }))),
-          pick(t('Dönüş'), [0, 90, 180, 270].map((d) => [d, d + '°']), (v) => act((z) => { M.setFormat(z, X, { rot: +v }); }), q.rot),
-          pick(t('Ondalık hane (formül)'), [['', t('Hane…')], ['-1', t('Otomatik')], ...[0, 1, 2, 3, 4].map((d) => [d, String(d)])], (v) => act((z) => { M.setFormat(z, X, { dec: +v < 0 ? null : +v }); }), x.dec ?? '')),
-        grp(h('label', {}, t('Yazı'), colorSelect(h, x.c ?? null, (v) => { commitBox(); act((z) => { M.setFormat(z, X, { c: v }); }); focus(); }, { none: [null, t('Stilden')], title: t('Yazı rengi') })),
-          h('label', {}, t('Zemin rengi'), colorSelect(h, x.bg ?? null, (v) => { commitBox(); act((z) => { M.setFormat(z, X, { bg: v }); }); focus(); }, { none: [null, t('Stilden')], title: t('Zemin rengi (ByBlock: zemin yok)') }))),
-        grp(pick(t('Kenarlık'), [['', t('Kenarlık…')], ['all', t('Tüm kenarlar')], ['outside', t('Dış kenarlar')], ['inside', t('İç kenarlar')], ['top', t('Üst kenar')], ['bottom', t('Alt kenar')], ['left', t('Sol kenar')], ['right', t('Sağ kenar')], ['none', t('Kenarlık yok')]], (v) => act((z) => { M.setBorders(z, X, v, { w: lw, c: bc }); })),
+        grp(pick(t('Hücreleri birleştir'), [['', t('Birleştir…')], ['all', t('Tümünü birleştir')], ['row', t('Satır satır birleştir')], ['col', t('Sütun sütun birleştir')]], (v) => { if (act((z) => each(z, X, (Q) => M.mergeCells(z, Q, v))) === false && !one) say(t('Hücre kilitli'), true); }), btn(t('Birleşimi aç'), t('Birleştirmeyi çöz'), () => act((z) => { each(z, X, (Q) => M.unmergeCells(z, Q)); }), !isM)),
+        grp(pick(t('Hizalama'), [['0', t('Stilden')], ...alignNames().map((a, i) => [i + 1, a])], (v) => act((z) => { each(z, X, (Q) => M.setFormat(z, Q, { al: +v || null })); }), q.al),
+          pick(t('Yazı stili'), [['', t('Yazı stili…')], ['\u0000', t('Stilden')], ...[...new Set([...textStyles, q.st])].map((s) => [s, s])], (v) => act((z) => { each(z, X, (Q) => M.setFormat(z, Q, { st: v === '\u0000' ? null : v })); }), q.st),
+          h('label', {}, t('Yükseklik'), numBox(t('Yazı yüksekliği (boş: stilden)'), fmt(q.h), (v) => act((z) => { each(z, X, (Q) => M.setFormat(z, Q, { h: +v > 0 ? +v : null })); }))),
+          pick(t('Dönüş'), [0, 90, 180, 270].map((d) => [d, d + '°']), (v) => act((z) => { each(z, X, (Q) => M.setFormat(z, Q, { rot: +v })); }), q.rot),
+          pick(t('Ondalık hane (formül)'), [['', t('Hane…')], ['-1', t('Otomatik')], ...[0, 1, 2, 3, 4].map((d) => [d, String(d)])], (v) => act((z) => { each(z, X, (Q) => M.setFormat(z, Q, { dec: +v < 0 ? null : +v })); }), x.dec ?? '')),
+        grp(h('label', {}, t('Yazı'), colorSelect(h, x.c ?? null, (v) => { commitBox(); act((z) => { each(z, X, (Q) => M.setFormat(z, Q, { c: v })); }); focus(); }, { none: [null, t('Stilden')], title: t('Yazı rengi') })),
+          h('label', {}, t('Zemin rengi'), colorSelect(h, x.bg ?? null, (v) => { commitBox(); act((z) => { each(z, X, (Q) => M.setFormat(z, Q, { bg: v })); }); focus(); }, { none: [null, t('Stilden')], title: t('Zemin rengi (ByBlock: zemin yok)') }))),
+        grp(pick(t('Kenarlık'), [['', t('Kenarlık…')], ['all', t('Tüm kenarlar')], ['outside', t('Dış kenarlar')], ['inside', t('İç kenarlar')], ['top', t('Üst kenar')], ['bottom', t('Alt kenar')], ['left', t('Sol kenar')], ['right', t('Sağ kenar')], ['none', t('Kenarlık yok')]], (v) => act((z) => { each(z, X, (Q) => M.setBorders(z, Q, v, { w: lw, c: bc })); })),
           pick(t('Kenarlık kalınlığı (mm)'), LWS.map((w) => [w, lwLabel(w)]), (v) => { lw = +v; }, lw), colorSelect(h, bc, (v) => { bc = v; }, { title: t('Kenarlık rengi') })),
         grp(pick(t('Formül ekle'), [['', 'Σ…'], ['SUM', t('Toplam (SUM)')], ['AVERAGE', t('Ortalama (AVERAGE)')], ['COUNT', t('Sayı adedi (COUNT)')], ['MAX', 'MAX'], ['MIN', 'MIN']], (fn) => autoFn(fn, X, one)),
-          pick(t('Doldur'), [['', t('Doldur…')], ['down', t('Aşağı doldur (Ctrl+D)')], ['right', t('Sağa doldur (Ctrl+R)')]], (v) => act((z) => { M.fillRange(z, X, v); }))),
-        grp(btn(x.lk ? t('Kilidi aç') : t('Kilitle'), t('Hücreleri değişikliğe kapatır'), () => act((z) => { M.setFormat(z, X, { lk: x.lk ? null : 1 }); })), btn(t('Biçimi temizle'), t('Hücreye özgü biçimi kaldırır (stile döner)'), () => act((z) => { M.clearFormat(z, X); })))
+          pick(t('Doldur'), [['', t('Doldur…')], ['down', t('Aşağı doldur (Ctrl+D)')], ['right', t('Sağa doldur (Ctrl+R)')]], (v) => act((z) => { each(z, X, (Q) => M.fillRange(z, Q, v)); }))),
+        grp(btn(x.lk ? t('Kilidi aç') : t('Kilitle'), t('Hücreleri değişikliğe kapatır'), () => act((z) => { each(z, X, (Q) => M.setFormat(z, Q, { lk: x.lk ? null : 1 })); })), btn(t('Biçimi temizle'), t('Hücreye özgü biçimi kaldırır (stile döner)'), () => act((z) => { each(z, X, (Q) => M.clearFormat(z, Q)); })))
       );
       const pages = Math.ceil(M.nRows(T) / PAGE);
       size.replaceChildren(
@@ -131,11 +141,11 @@ export function openTableEditor(H, doc, src, { at = null, onExport = null, textS
     function autoFn(fn, X, one) {
       const isN = (r, c) => { const x = M.cellAt(T, r, c); return !!x && !M.covered(T, r, c) && M.parseNumber(M.cellPlain(x)) != null; };
       if (!one && X.r2 > X.r1) {
-        act((z) => { if (X.r2 + 1 >= M.nRows(z)) M.insertRows(z, M.nRows(z)); for (let c = X.c1; c <= X.c2; c++) if (!M.covered(z, X.r2 + 1, c)) M.setText(z, X.r2 + 1, c, `=${fn}(${M.cellRef(X.r1, c)}:${M.cellRef(X.r2, c)})`); });
+        act((z) => { const full = (r) => { for (let c = X.c1; c <= X.c2; c++) { const x = M.cellAt(z, r, c); if (M.covered(z, r, c) || x?.t || x?.f || x?.blk) return true; } return false; }; let q = X.r2 + 1; while (q < M.nRows(z) && full(q)) q++; /* dolu hücrenin üstüne yazılmaz */ if (q >= M.nRows(z) && !M.insertRows(z, M.nRows(z))) return false; for (let c = X.c1; c <= X.c2; c++) M.setText(z, q, c, `=${fn}(${M.cellRef(X.r1, c)}:${M.cellRef(X.r2, c)})`); });
         return;
       }
       let r = A.r - 1, c = A.c - 1, a = '';
-      while (r >= 0 && isN(r, A.c)) r--;
+      M.holdMerges(T, () => { while (r >= 0 && isN(r, A.c)) r--; });
       if (r < A.r - 1) a = `${M.cellRef(r + 1, A.c)}:${M.cellRef(A.r - 1, A.c)}`; else { while (c >= 0 && isN(A.r, c)) c--; if (c < A.c - 1) a = `${M.cellRef(A.r, c + 1)}:${M.cellRef(A.r, A.c - 1)}`; }
       editing = true; box.value = `=${fn}(${a})`; setTimeout(() => { box.focus(); const p = box.value.length - 1; box.setSelectionRange(p, p); }, 0);
     }
@@ -149,16 +159,16 @@ export function openTableEditor(H, doc, src, { at = null, onExport = null, textS
       const k = e.key, ctl = isMod(e), D = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[k];
       if (e.isComposing) return;
       e.stopPropagation();
-      if (D) { e.preventDefault(); if (ctl) go(D[0] ? (D[0] < 0 ? 0 : M.nRows(T) - 1) : (e.shiftKey ? B : A).r, D[1] ? (D[1] < 0 ? 0 : M.nCols(T) - 1) : (e.shiftKey ? B : A).c, e.shiftKey); else move(...D, e.shiftKey); } else if (k === 'Enter' && ctl) { e.preventDefault(); done(); } else if (k === 'Enter') { e.preventDefault(); move(e.shiftKey ? -1 : 1, 0); } else if (k === 'Tab') { e.preventDefault(); tab(e.shiftKey); } else if (k === 'F2') { e.preventDefault(); start(); } else if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); act((z) => { M.clearCells(z, range()); }); } else if (k === 'Home') { e.preventDefault(); go(ctl ? 0 : A.r, 0, e.shiftKey); } else if (k === 'End') { e.preventDefault(); go(ctl ? M.nRows(T) - 1 : A.r, M.nCols(T) - 1, e.shiftKey); } else if (k === 'PageDown' || k === 'PageUp') { e.preventDefault(); go(A.r + (k === 'PageDown' ? 15 : -15), A.c, e.shiftKey); } else if (k === 'Escape') { e.preventDefault(); quit(); } else if (ctl && /^[zyadr]$/i.test(k)) {
+      if (D) { e.preventDefault(); if (ctl) go(D[0] ? (D[0] < 0 ? 0 : M.nRows(T) - 1) : (e.shiftKey ? B : A).r, D[1] ? (D[1] < 0 ? 0 : M.nCols(T) - 1) : (e.shiftKey ? B : A).c, e.shiftKey); else move(...D, e.shiftKey); } else if (k === 'Enter' && ctl) { e.preventDefault(); done(); } else if (k === 'Enter') { e.preventDefault(); move(e.shiftKey ? -1 : 1, 0); } else if (k === 'Tab') { e.preventDefault(); tab(e.shiftKey); } else if (k === 'F2') { e.preventDefault(); start(); } else if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); act((z) => { each(z, range(), (Q) => M.clearCells(z, Q)); }); } else if (k === 'Home') { e.preventDefault(); go(ctl ? 0 : A.r, 0, e.shiftKey); } else if (k === 'End') { e.preventDefault(); go(ctl ? M.nRows(T) - 1 : A.r, M.nCols(T) - 1, e.shiftKey); } else if (k === 'PageDown' || k === 'PageUp') { e.preventDefault(); go(A.r + (k === 'PageDown' ? 15 : -15), A.c, e.shiftKey); } else if (k === 'Escape') { e.preventDefault(); quit(); } else if (ctl && /^[zyadr]$/i.test(k)) {
         e.preventDefault(); const q = k.toLowerCase();
-        if (q === 'z') step(e.shiftKey ? redo : undo, e.shiftKey ? undo : redo); else if (q === 'y') step(redo, undo); else if (q === 'a') { A = { r: 0, c: 0 }; B = { r: M.nRows(T) - 1, c: M.nCols(T) - 1 }; render(); } else act((z) => { M.fillRange(z, range(), q === 'd' ? 'down' : 'right'); });
+        if (q === 'z') step(e.shiftKey ? redo : undo, e.shiftKey ? undo : redo); else if (q === 'y') step(redo, undo); else if (q === 'a') { axis = null; A = { r: 0, c: 0 }; B = { r: M.nRows(T) - 1, c: M.nCols(T) - 1 }; render(); } else act((z) => { each(z, range(), (Q) => M.fillRange(z, Q, q === 'd' ? 'down' : 'right')); });
         focus();
       }
     });
     sink.addEventListener('input', () => { const v = sink.value; sink.value = ''; if (v) start(v); });
-    const copy = (e, cut = false) => { const X = range(), rows = []; for (let r = X.r1; r <= X.r2; r++) { const o = []; for (let c = X.c1; c <= X.c2; c++) { const s = M.covered(T, r, c) ? '' : M.cellPlain(M.cellAt(T, r, c)); o.push(/[\t\n"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s); } rows.push(o.join('\t')); } const s = rows.join('\r\n'); clip = { s, ...M.copyCells(T, X, cut) }; e.clipboardData.setData('text/plain', s); e.preventDefault(); e.stopPropagation(); };
+    const copy = (e, cut = false) => { const X = range(), rows = []; M.holdMerges(T, () => { for (let r = X.r1; r <= X.r2; r++) { const o = []; for (let c = X.c1; c <= X.c2; c++) { const s = M.covered(T, r, c) ? '' : M.cellPlain(M.cellAt(T, r, c)); o.push(/[\t\n"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s); } rows.push(o.join('\t')); } }); const s = rows.join('\r\n'); clip = { s, ...M.copyCells(T, X, cut) }; e.clipboardData.setData('text/plain', s); e.preventDefault(); e.stopPropagation(); };
     sink.addEventListener('copy', (e) => copy(e));
-    sink.addEventListener('cut', (e) => { copy(e, true); act((z) => { M.clearCells(z, range()); }); focus(); });
+    sink.addEventListener('cut', (e) => { copy(e, true); act((z) => { each(z, range(), (Q) => M.clearCells(z, Q)); }); focus(); });
     sink.addEventListener('paste', (e) => {
       e.preventDefault(); e.stopPropagation();
       const s = e.clipboardData?.getData('text/plain') || '', txt = M.parseGrid(s, '\t'), X = range(), own = clip && s && clip.s.replace(/\r/g, '') === s.replace(/\r/g, '') ? clip : null, grid = own ? own.cells.map((q, i) => q.map((_, j) => txt[i]?.[j] ?? '')) : txt; // kendi kopyamızda sondaki boş satırlar da yapışır
@@ -166,7 +176,7 @@ export function openTableEditor(H, doc, src, { at = null, onExport = null, textS
       let res = null;
       if (grid.length === 1 && grid[0].length === 1) act((z) => { if (own) M.pasteCells(z, X, own); else M.eachCell(z, X, (r, c) => M.setText(z, r, c, grid[0][0])); });
       else act((z) => { res = M.pasteGrid(z, X.r1, X.c1, grid); if (own) M.pasteCells(z, res, own); });
-      if (res) { A = { r: res.r1, c: res.c1 }; B = { r: res.r2, c: res.c2 }; render(); say(tn('{n} satır yapıştırıldı', grid.length) + (res.skipped ? ' · ' + tn('{n} değer yazılamadı (birleşik ya da kilitli hücre, tablo sınırı)', res.skipped) : ''), !!res.skipped); }
+      if (res) { axis = null; A = { r: res.r1, c: res.c1 }; B = { r: res.r2, c: res.c2 }; render(); say(tn('{n} satır yapıştırıldı', grid.length) + (res.skipped ? ' · ' + tn('{n} değer yazılamadı (birleşik ya da kilitli hücre, tablo sınırı)', res.skipped) : ''), !!res.skipped); }
       focus();
     });
     const cellOf = (e) => { const d = e.target.closest?.('td'); return d ? [+d.dataset.r, +d.dataset.c] : null; };
@@ -174,7 +184,7 @@ export function openTableEditor(H, doc, src, { at = null, onExport = null, textS
     wrap.addEventListener('pointerdown', () => { const a = f.ownerDocument?.activeElement; if (a && a !== box && a !== sink && f.contains(a)) a.blur(); }, true);
     wrap.addEventListener('mousedown', (e) => { if (e.target.closest?.('td, th')) e.preventDefault(); }); // odak ızgarada kalır
     wrap.addEventListener('pointerdown', (e) => { const p = cellOf(e); if (!p || e.button) return; e.preventDefault(); drag = !e.shiftKey; go(...p, e.shiftKey); });
-    wrap.addEventListener('pointerover', (e) => { const p = drag && (e.buttons & 1) ? cellOf(e) : null; if (p && (p[0] !== B.r || p[1] !== B.c)) { B = { r: p[0], c: p[1] }; render(); } });
+    wrap.addEventListener('pointerover', (e) => { const p = drag && (e.buttons & 1) ? cellOf(e) : null; if (p && (p[0] !== B.r || p[1] !== B.c)) { axis = null; B = { r: p[0], c: p[1] }; render(); } });
     f.addEventListener('pointerup', () => { drag = false; });
     wrap.addEventListener('dblclick', (e) => { if (cellOf(e)) start(); });
     const dlg = () => f.closest('dialog');

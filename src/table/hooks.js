@@ -99,6 +99,9 @@ export function applyTableStyles(doc, next, label, ren = new Map()) {
   const up = (s) => String(s).toUpperCase(), docs = [main, ...(main.layouts || []).map((L) => main.paperDoc(L))];
   main.tableStyles = structuredClone(next);
   const changed = new Set([...Object.keys(old.tbl), ...Object.keys(next.tbl)].filter((n) => !same(old.tbl[n], next.tbl[n])));
+  // stilin yazı yüksekliği / boşluğu elle değişti: tablo yeni ölçüleri aynen kullanır (yerleştirme ölçeği k kalkar)
+  const dims = (s) => s && [s.hm, s.vm, s.title.h, s.header.h, s.data.h], sized = new Set([...changed].filter((n) => old.tbl[n] && next.tbl[n] && !same(dims(old.tbl[n]), dims(next.tbl[n]))).map(up));
+  for (const [a, b] of ren) if (!same(dims(old.tbl[a]), dims(next.tbl[b]))) sized.add(up(a));
   const jobs = [];
   for (const d of docs) {
     const L = [];
@@ -106,7 +109,7 @@ export function applyTableStyles(doc, next, label, ren = new Map()) {
       if (!isTable(it.e)) continue;
       const to = [...ren].find(([a]) => up(a) === up(it.e._tbl.style))?.[1];
       if (!to && ![...changed].some((n) => up(n) === up(it.e._tbl.style))) continue;
-      const a = structuredClone(it.e); if (to) a._tbl.style = to;
+      const a = structuredClone(it.e); if (sized.has(up(a._tbl.style))) delete a._tbl.k; if (to) a._tbl.style = to;
       L.push({ id: it.id, before: structuredClone(it.e), after: refreshTable(d, a) });
     }
     if (L.length) jobs.push([d, L]);
@@ -117,6 +120,7 @@ export function applyTableStyles(doc, next, label, ren = new Map()) {
     if (!isTable(e)) return null;
     if (same({ ...e, name: '' }, { ...x[from], name: '' })) return x;
     const a = structuredClone(e); if (up(a._tbl.style) === up(x[from]._tbl.style)) a._tbl.style = x[side]._tbl.style;
+    if (a._tbl.k === x[from]._tbl.k) { if (x[side]._tbl.k) a._tbl.k = x[side]._tbl.k; else delete a._tbl.k; }
     return { id: x.id, [side]: refreshTable(d, a) };
   };
   const other = jobs.filter(([d]) => d !== doc), put = (side) => { main.dirty = true; for (const [d, L] of other) { d._applyChanges(L.map(swap(d, side)).filter(Boolean), side); d.emit('change'); } };

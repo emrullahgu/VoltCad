@@ -63,20 +63,26 @@ function addTable(H, T, p, edit, props = null) {
   if (edit && id != null) setTimeout(() => { ed.sel.clear(); ed.sel.add(id); ed.selectionChanged(); editTable(H, id); }, 0);
   return id;
 }
-let last = { cols: 4, rows: 4, lines: 1, style: null };
+let last = { cols: 4, rows: 4, lines: 1 };
+/** Stilin varsayılan veri yazısı: stilin kendi yüksekliği; el değmemiş Standard'da (AutoCAD'in 4,5 mm / 0,18 inç'i) çizimin yazı yüksekliği */
+export function styleTextHeight(doc, name, th) {
+  const S = tableStyleOf(doc, name), z = styleTable({ units: (doc._model || doc).units }).tbl.Standard.data.h;
+  return up(S.name) === 'STANDARD' && [z, 4.5, 0.18].some((v) => Math.abs(S.data.h - v) < 1e-9 * v) ? th : S.data.h;
+}
 /** props: ADDSELECTED kaynak tablonun genel özelliklerini verir */
 function tableDialog(props = null) {
-  const H = getHost(), { h, app, editor: ed } = H, doc = ed.doc, th = app.textHeight || ed.defaultTextHeight();
+  const H = getHost(), { h, app, editor: ed } = H, doc = ed.doc, cur = styleTable(doc).cur, th0 = app.textHeight || ed.defaultTextHeight(), th = styleTextHeight(doc, cur, th0);
   return H.openDlg((f, resolve, close) => {
     const N = (v, a = {}) => h('input', { type: 'number', min: '1', step: '1', value: String(v), ...a });
-    const style = h('select', {}, ...names(doc).map((n) => h('option', { value: n, ...(up(n) === up(last.style || styleTable(doc).cur) ? { selected: true } : {}) }, n)));
+    const style = h('select', {}, ...names(doc).map((n) => h('option', { value: n, ...(up(n) === up(cur) ? { selected: true } : {}) }, n)));
     const cols = N(last.cols), rows = N(last.rows), lines = N(last.lines), hh = N(short(th), { step: 'any', min: '0' }), cw = N(short(th * 12), { step: 'any', min: '0' });
+    style.onchange = () => { const v = styleTextHeight(doc, style.value, th0); hh.value = short(v); cw.value = short(v * 12); };
     const data = h('textarea', { rows: 6, placeholder: t('İsteğe bağlı: Excel\'den kopyalanan hücreleri buraya yapıştırın. Boşsa satır × sütun boş tablo.') }), msg = h('div', { class: 'tbl-msg bad', role: 'alert' });
     const go = () => {
       const grid = data.value.trim() ? parseGrid(data.value) : null, r = grid ? grid.length : Math.round(+rows.value), c = grid ? Math.max(...grid.map((x) => x.length)) : Math.round(+cols.value);
       if (!(r >= 1) || !(c >= 1) || !(+hh.value > 0) || !(+cw.value > 0) || !(+lines.value >= 1)) { msg.textContent = t('Bütün değerler sıfırdan büyük olmalı'); return; }
       if (r + 2 > MAX_ROWS || c > MAX_COLS || (r + 2) * c > MAX_CELLS) { msg.textContent = t('Tablo çok büyük (en çok {r} satır, {c} sütun, {n} hücre)', { r: MAX_ROWS, c: MAX_COLS, n: MAX_CELLS }); return; }
-      last = { cols: +cols.value || 4, rows: +rows.value || 4, lines: +lines.value, style: style.value };
+      last = { cols: +cols.value || 4, rows: +rows.value || 4, lines: +lines.value };
       app.pendingTable = { T: buildTable(doc, { style: style.value, rows: r, cols: c, h: +hh.value, colW: +cw.value, grid, rowLines: Math.min(20, Math.round(+lines.value)) }), edit: !grid, props };
       resolve(true); close(); ed.run('tableplace');
     };
@@ -106,7 +112,7 @@ export function pasteTable(H, text, p = null) {
   const grid = parseGrid(text, '\t'), ed = H.editor;
   if (!grid.length) return false;
   if (grid.length > MAX_ROWS || grid[0].length > MAX_COLS || grid.length * grid[0].length > MAX_CELLS) { H.app.message?.(t('Tablo çok büyük (en çok {r} satır, {c} sütun, {n} hücre)', { r: MAX_ROWS, c: MAX_COLS, n: MAX_CELLS }), true); return false; }
-  const T = buildTable(ed.doc, { style: styleTable(ed.doc).cur, h: H.app.textHeight || ed.defaultTextHeight(), grid });
+  const T = buildTable(ed.doc, { style: styleTable(ed.doc).cur, h: styleTextHeight(ed.doc, styleTable(ed.doc).cur, H.app.textHeight || ed.defaultTextHeight()), grid });
   if (p) { addTable(H, T, p, false); return true; }
   H.app.pendingTable = { T, edit: false };
   ed.run('tableplace');
