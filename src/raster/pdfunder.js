@@ -19,6 +19,26 @@ const decU = (s) => String(s ?? '').replace(/\\U\+([0-9A-Fa-f]{4})/g, (_, h) => 
 export { isPdfUnderlay, hasClip, underlayIdentity };
 export const pageOf = (e) => Math.max(1, parseInt(e?._idef?.page, 10) || 1);
 export const layOf = (e) => (Array.isArray(e?._und?.lay) ? e._und.lay : []);
+/** Katman listesi XDATA'ya sığmıyorsa (AutoCAD nesne başına en çok 16 KB kabul eder) adlar sıralanır, öncekiyle ortak baş yazılmaz:
+ *  '=' + ortak uzunluk (2 hane, 36'lık) + işaret + kalan. len: yazılacak uzunluk. Yine sığmayan son adlar düşer (underlayLoss → kayıp raporu) */
+export function packLay(lay, len = (s) => s.length, max = 15000) {
+  if (lay.reduce((n, s) => n + len(s) + 3, 0) <= max) return lay;
+  const out = [];
+  let prev = '', used = 0;
+  for (const s of [...lay].sort((a, b) => (a.slice(1) < b.slice(1) ? -1 : 1))) {
+    const n = s.slice(1);
+    let k = 0; while (k < n.length && k < prev.length && k < 1295 && n[k] === prev[k]) k++;
+    if (/[\ud800-\udbff]/.test(n[k - 1] || '')) k--; // vekil çift bölünmesin
+    const q = '=' + k.toString(36).padStart(2, '0') + s[0] + n.slice(k);
+    if ((used += len(q) + 3) > max) break;
+    out.push(q); prev = n;
+  }
+  return out;
+}
+export function unpackLay(list) {
+  let prev = '';
+  return list.map((s) => { const m = /^=([0-9a-z]{2})([-+])([\s\S]*)$/.exec(s); if (!m) return s; prev = prev.slice(0, parseInt(m[1], 36)) + m[3]; return m[2] + prev; });
+}
 /** Yükleyici kaydının anahtarı: aynı dosyanın her sayfası / katman durumu ayrı görüntüdür */
 export const underKey = (e) => `${e._idef.path}\n${pageOf(e)}\n${JSON.stringify([...layOf(e)].sort())}`;
 
@@ -91,7 +111,7 @@ export function underlayFromRaw(raw, defs, xd = []) {
     flags: (fl & 2 ? IMG_SHOW | IMG_SHOW_ROTATED : 0) | (fl & 1 ? IMG_CLIP : 0), clipping: fl & 1 && clip.length > 1 ? 1 : 0, clipMode: fl & 16 ? 1 : 0, contrast: v[281] ?? 100, fade: v[282] ?? 0,
     clippingBoundaryType: clip.length > 2 ? 2 : 1, countBoundaryPoints: clip.length || 2,
     clippingBoundaryPath: clip.length > 1 ? clip.map((p) => ({ x: p.x * PT_IN - 0.5, y: H - p.y * PT_IN - 0.5 })) : fullPath(W, H),
-    _idef: { ...d }, _und: { mono: fl & 4 ? 1 : 0, bg: fl & 8 ? 1 : 0, lay, sz: 0, ...(fl & ~31 ? { hi: fl & ~31 } : {}), ...(x.length ? { x } : {}), ...(Math.abs((v[43] ?? sx) - sx) > 1e-9 ? { sz3: v[43] } : {}) },
+    _idef: { ...d }, _und: { mono: fl & 4 ? 1 : 0, bg: fl & 8 ? 1 : 0, lay: unpackLay(lay), sz: 0, ...(fl & ~31 ? { hi: fl & ~31 } : {}), ...(x.length ? { x } : {}), ...(Math.abs((v[43] ?? sx) - sx) > 1e-9 ? { sz3: v[43] } : {}) },
   };
   if (x.some((p) => p[0] === 12)) g._und.cs = clipSig({ type: 'PDFUNDERLAY', ...g });
   return g;
@@ -164,13 +184,19 @@ function defFor(w, st, d) {
     return x;
   }
 }
+const layXdata = (e) => packLay(layOf(e).map((n) => String(n).slice(0, 250)), (s) => s.length + 6 * (s.match(/[^\x20-\x7e]/g)?.length || 0)); // ASCII dışı: \U+XXXX
+/** DXF'te aynen gösterilemeyen altlık: XDATA'ya sığmayan katman durumu ya da eğik (dik olmayan eksenli) sayfa */
+export function underlayLoss(e) {
+  const u = imgU(e), v = imgV(e);
+  return layXdata(e).length < layOf(e).length || Math.abs(u.x * v.x + u.y * v.y) > 1e-6 * Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y);
+}
 /** registerDxfWriter: DXF'te nesne olarak yazılır; DWG R2000 hattında çerçevesi yazılır (o biçimde PDF altlığı yok) */
 export function underlayDxfWriter(e, owner, w) {
   if (!isPdfUnderlay(e) || !e._idef || w.opts?.dwg) return false;
   const st = stateOf(w), def = defFor(w, st, e._idef), a = w.out.a, h = w.common('PDFUNDERLAY', e, owner, 'AcDbUnderlayReference');
   a.push([340, def.h]);
   for (const [c, v] of underlayGroups(e)) a.push([c, typeof v === 'number' ? w.num(v) : w.enc(v)]);
-  if (layOf(e).length) { w.ensureApp(APP); a.push([1001, APP]); for (const n of layOf(e)) a.push([1000, w.enc(String(n).slice(0, 250))]); }
+  if (layOf(e).length) { w.ensureApp(APP); a.push([1001, APP]); for (const n of layXdata(e)) a.push([1000, w.enc(n)]); }
   def.re.push(h); st.n++;
   return true;
 }

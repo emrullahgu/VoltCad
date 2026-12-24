@@ -617,7 +617,7 @@ export async function inspectPdf(pdf) {
  *   layers ('ocg'|'type'|'current'|'color'|'single'), layer (önek / tek katman adı), currentLayer ('current' kipinde
  *   hedef katman), ocgPrefix (OCG katman adı öneki, varsayılan 'PDF_'), vectors, text, solidFills (false: düz dolgular
  *   hiç alınmaz), fills (false: dolgu → kapalı çizgi), lineweights, linetypes,
- *   arcs, tessArcs, join, arcTol (kâğıtta mm, varsayılan 0,05), joinTol (kâğıtta mm, 0,02), ocgSkip [id],
+ *   arcs, tessArcs, join, arcTol (kâğıtta mm, varsayılan 0,05), joinTol (kâğıtta mm, 0,02), ocgSkip [id], ocgShow [ad] (PDF'te gizli olsa da açık katman),
  *   clip (true: W kırpma yolları, form ve sayfa kutusu uygulanır), clipBox [x0,y0,x1,y1] (sayfa puntosu, sol alttan: yalnız bu bölge),
  *   annotations (true), skipPageBackground (true), ltscale (çizim LTSCALE), maxEntities
  * @param {object} pdfjs pdf.js modülü (OPS için)
@@ -656,7 +656,7 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
     return name;
   };
   const ocLayer = (ids) => {
-    for (const id of ids) { const g = ocg.get(id); if (g) return useLayer(sanitizeLayerName(ocgPrefix + g.name), '#ffffff', !g.visible); }
+    for (const id of ids) { const g = ocg.get(id); if (g) return useLayer(sanitizeLayerName(ocgPrefix + g.name), '#ffffff', !g.visible && !o.ocgShow?.includes(g.name)); }
     return null;
   };
   /** kind: 'geom' | 'fill' | 'text' */
@@ -702,7 +702,8 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
     const strokes = []; // {key, piece, props}
     const ops = await page.getOperatorList();
     let st = { m: [1, 0, 0, 1, 0, 0], stroke: 0, fill: 0, lw: 1, dash: null, fs: 0, cs: 0, ws: 0, hs: 1, lead: 0, rise: 0, mode: 0 };
-    if (o.clip !== false) st.clip = meet([0, 0, vp.width, vp.height], o.clipBox || null); // r6: sayfa kutusu ve (altlıktan) istenen bölge
+    const pageClip = o.clip !== false ? meet([0, 0, vp.width, vp.height], o.clipBox || null) : null; // r6: sayfa kutusu ve (altlıktan) istenen bölge
+    if (pageClip) st.clip = pageClip;
     let pendClip = false;
     const stack = [];
     const ocStack = [];
@@ -802,7 +803,7 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
           ocStack.push(null);
           // görünüm akışı sayfa uzayına göre: (pdf.js canvas.js beginAnnotation) taban dönüşüm · transform · matrix, varsayılan durum
           const t = args[2], mm = args[3];
-          st = { ...st, m: [1, 0, 0, 1, 0, 0], stroke: 0, fill: 0, lw: 1, dash: null, mode: 0 };
+          st = { ...st, m: [1, 0, 0, 1, 0, 0], stroke: 0, fill: 0, lw: 1, dash: null, mode: 0, clip: pageClip }; // sayfa içeriğinin kapatılmamış kırpması ek açıklamayı kesmez
           if (t?.length === 6) st.m = mulM(st.m, [...t]);
           if (mm?.length === 6) st.m = mulM(st.m, [...mm]);
           break;

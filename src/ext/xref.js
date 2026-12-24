@@ -23,6 +23,7 @@ import { applyXclip, makeClip, rectPts, worldClipPolygon, encodeClip, decodeClip
 import { tess, newTessPass, primsBBox, I, apply } from '../geometry.js';
 import { srcUnits as insSource, dstUnits } from '../options/sysvars.js';
 import { newId } from '../editor.js';
+import { adoptXrefUnderlays } from '../raster/pdfxref.js';
 import { IMAGE_STATUS, onImages, browseImage, pathDialogImage, reloadImages, searchFolder, detachImage, selectImages } from './images.js'; // Ü2.4
 import { imageList } from '../raster/store.js';
 import { t, tn, numLocale } from '../i18n.js';
@@ -212,6 +213,7 @@ async function parseFile(f) {
  */
 async function prepare(doc, name, f, parsed = null, { chain = [], depth = 0, taken = new Set() } = {}) {
   const { db, hash, size } = parsed || (await parseFile(f));
+  adoptXrefUnderlays(db); // r6: referanstaki PDF altlıkları
   const content = buildXrefContent(db, name, { doc, takenNames: taken });
   const items = [{ name, content, meta: { found: f.path || null, file: f.name, hash, size, loadedAt: new Date().toISOString() } }];
   const missing = [];

@@ -115,7 +115,7 @@ export async function runPdfImport(name, buffer, ctx = {}, pre = null) {
     ctx.ensureDrawing?.();
     const doc = H.modelDoc || H.doc;
     ctx.busy?.(true, t('PDF çözümleniyor…'));
-    const r = await importPdfDoc(pdf, { ...opts, clipBox: pre?.clipBox, units: doc.units, ltscale: doc.ltscale }, lib);
+    const r = await importPdfDoc(pdf, { ...opts, clipBox: pre?.clipBox, ocgShow: pre?.layHide?.filter((n) => n[0] === '+').map((n) => n.slice(1)), units: doc.units, ltscale: doc.ltscale }, lib);
     if (!r.entities.length) { H.toast(t('PDF sayfasında vektörel çizim bulunamadı (taranmış PDF olabilir)'), true); return; }
     applyPdfImport(doc, r);
     (pre?.target || doc).addEntities(t('PDF içe aktar: {name}', { name }), r.entities);

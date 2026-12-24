@@ -9,7 +9,7 @@ import { registry as EXT } from './ext-api.js';
 import { passOptions, rawHasData, passUnmodified, dynInsertKept, isForeignPass, rawBodyOf } from './dxfpass.js';
 import { nativeKept } from './dxf/nativerec.js'; // Ü2.10b
 import { imageWritable, invertedLoss } from './raster/dxfimage.js'; // Ü2.4
-import { isPdfUnderlay } from './raster/pdfunder.js';
+import { isPdfUnderlay, underlayLoss } from './raster/pdfunder.js';
 import { customInfo } from './proxy/custom.js';
 import { proxyEntities } from './proxy/display.js';
 import { isOle, oleHasData, oleInfo } from './ole.js';
@@ -116,7 +116,7 @@ export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = tr
     if ((t === 'MULTILEADER' || t === 'MLEADER') && !(mleaderNative && e._ml && !e._xf)) { bump(r.converted, t); continue; }
     if (p?.rec && nativeKept(e, dwg)) { if (!SAME.has(t)) bump(r.kept, t); continue; } // Ü2.10b: LEADER, MLINE, ölçüler kendi kaydıyla
     if (dwg && t === 'ARC_DIMENSION') { bump(r.converted, t); continue; }
-    if (isPdfUnderlay(e)) { bump(dwg ? r.converted : r.kept, t); continue; } // r6: DWG R2000'de çerçeve + geri kurma verisi (src/raster/pdfdwg.js)
+    if (isPdfUnderlay(e)) { bump(dwg || underlayLoss(e) ? r.converted : r.kept, t); continue; } // r6: DWG R2000'de çerçeve + geri kurma verisi (src/raster/pdfdwg.js)
     if (t === 'IMAGE' && imageWritable(e)) { bump(invertedLoss(e) ? r.converted : r.kept, t); continue; } // Ü2.4: ters kırpma R2010 öncesinde eşdeğer çokgen olur
     if (t === 'IMAGE' || t === 'WIPEOUT' || t === 'MLINE' || t === 'LEADER' || t === 'LARGE_RADIAL_DIMENSION') { bump(r.converted, t); continue; }
     if (t === 'INSERT' && !doc.blocks?.has?.(e.name)) { bump(drawCount(e, doc).real ? r.converted : r.lost, t); continue; } // tanımı okunamayan blok (dxf2004.js patlatır)

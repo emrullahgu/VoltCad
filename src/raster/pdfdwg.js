@@ -3,7 +3,7 @@
 // Çerçeve başka programda taşınmış, döndürülmüş ya da ölçeklenmişse altlık çerçevenin yeni yerine oturur; köşe sayısı değişmişse çizgi olarak kalır.
 // Saf modül. Kayıt: src/raster/register.js (yazma), src/dxfpass.js (okuma). Belge: docs/features/pdf-altlik.md
 import { isPdfUnderlay, imgOrigin, imgU, imgV, clipOn, clipInverted, clipPixels, validImage } from './image.js';
-import { APP, layOf } from './pdfunder.js';
+import { APP, layOf, packLay, unpackLay } from './pdfunder.js';
 import { simplify } from './vectorize.js';
 
 const MARK = 'UNDERLAY1', CHUNK = 240, MAX_XDATA = 15000; // AutoCAD bir nesnede en çok 16 383 bayt XDATA kabul eder
@@ -19,13 +19,14 @@ const pack = (d) => encodeURIComponent(JSON.stringify(d)).replace(/~/g, '%7E').r
 const over = (s) => s.length + Math.ceil(s.length / CHUNK) * 3 > MAX_XDATA;
 const short = (a, n = 4) => a.map((p) => p.map((v) => +v.toFixed(n)));
 /** Veri → XDATA metni. Çok köşeli kırpma sınıra sığmazsa: etkin kırpma çerçevenin kendi köşelerinden kurulur (n, k: seyrek denetim noktaları);
- *  kapalı / ters kırpma sığana kadar sadeleştirilir; yine sığmazsa PDF katman seçimi yazılmaz. Yol ve yer her durumda korunur */
+ *  kapalı / ters kırpma sığana kadar sadeleştirilir; yine sığmazsa PDF katman adları ortak başları atılarak, o da sığmazsa sığdığı kadarıyla yazılır. Yol ve yer her durumda korunur */
 function dataText(d, live) {
   let s = pack(d);
   if (!over(s)) return s;
   if (live) { const n = d.r.length, k = Math.max(1, Math.ceil(n / 100)); d = { ...d, n, k, r: short(d.r.filter((_, i) => i % k === 0), 6), c: [] }; s = pack(d); }
   else for (let tol = 0.01, c = d.c; tol < 1e5 && over(s) && d.c.length > 4; tol *= 2) { const q = simplify(c, tol); if (q.length < 3) break; d = { ...d, c: short(q) }; s = pack(d); }
-  return over(s) ? pack({ ...d, u: { ...d.u, lay: [] } }) : s;
+  for (const max of [13000, 9000, 5000, 2000, 0]) { if (!over(s)) break; s = pack({ ...d, u: { ...d.u, lay: packLay(d.u.lay, (q) => pack(q).length, max) } }); }
+  return s;
 }
 
 /** registerDxfWriter: yalnız DWG hattında (w.opts.dwg) */
@@ -86,7 +87,7 @@ export function restoreFrame(e) {
     if (!d.r.every((r, i) => { const w = world({ x, y }, { x: ux, y: uy }, { x: vx, y: vy }, r); return Math.hypot(w[0] - vs[i].x, w[1] - vs[i].y) <= tol; })) return false;
   }
   if (sparse) { const D = ux * vy - uy * vx; d.c = all.map((p) => { const X = p.x - x, Y = p.y - y; return [(X * vy - Y * vx) / D - 0.5, d.s[1] - (ux * Y - uy * X) / D - 0.5]; }); }
-  const z = Number(e.elevation) || 0, lay = Array.isArray(d.u?.lay) ? d.u.lay.map(String).filter((n) => /^[-+]./.test(n)) : [], [flags, clipping, clipMode, type, contrast, fade] = d.g;
+  const z = Number(e.elevation) || 0, lay = Array.isArray(d.u?.lay) ? unpackLay(d.u.lay.map(String)).filter((n) => /^[-+]./.test(n)) : [], [flags, clipping, clipMode, type, contrast, fade] = d.g;
   for (const k of ['vertices', 'flag', 'constantWidth', 'elevation', 'thickness', 'numberOfVertices', 'extrusionDirection']) delete e[k];
   Object.assign(e, { type: 'PDFUNDERLAY', position: { x, y, z }, uPixel: { x: ux, y: uy, z: 0 }, vPixel: { x: vx, y: vy, z: 0 }, imageSize: { x: d.s[0], y: d.s[1] },
     flags, clipping, clipMode, contrast, fade, clippingBoundaryType: type, countBoundaryPoints: d.c.length, clippingBoundaryPath: d.c.map(([a, b]) => ({ x: a, y: b })),
