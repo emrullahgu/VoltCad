@@ -17,10 +17,10 @@ test('UCS (secim-yakalama + senaryo-cizim): MSPACE modelin UCS\'sine geçer, pen
   app.setLayout(0); assert.equal(ed.ucs, null);
   ed.setUcs(P); assert.deepEqual(ed.modelUcs(), M);
   c.go('MV', '30,60', '@280,220', 'MS');
-  assert.ok(app.floating); assert.deepEqual(ed.ucs, M); assert.deepEqual(ed.modelUcs(), M);
+  assert.ok(app.mspace); assert.deepEqual(ed.ucs, M); assert.deepEqual(ed.modelUcs(), M);
   c.go('L', '0,0', '10,0', ''); const e = c.last('LINE'); // modelin UCS'sinde: X ekseni dünya +Y
   assert.deepEqual([e.startPoint.x, e.startPoint.y, e.endPoint.x, e.endPoint.y].map((v) => +v.toFixed(6)), [1000, 2000, 1000, 2010]);
-  c.go('PS'); assert.equal(app.floating ?? null, null); assert.deepEqual(ed.ucs, P); assert.deepEqual(ed.modelUcs(), M);
+  c.go('PS'); assert.equal(app.mspace ?? null, null); assert.deepEqual(ed.ucs, P); assert.deepEqual(ed.modelUcs(), M);
   app.setLayout(-1); assert.deepEqual(ed.ucs, M);
 });
 

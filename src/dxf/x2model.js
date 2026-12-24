@@ -3,6 +3,7 @@ import { rawToColor, upName } from '../vplayers.js';
 import { codeToTr } from '../layerstates.js';
 import { contentHash, normHandle } from '../dxfident.js';
 import { pagePlotPairs } from './tableprops.js';
+import { norm360 } from '../layout/vp.js';
 
 const up = upName, nH = (h) => normHandle(h);
 const hv = (h) => parseInt(h, 16);
@@ -73,7 +74,7 @@ export function fixViewportTwist(lists, x2) {
   for (const l of lists) for (const e of l || []) {
     if (e?.type !== 'VIEWPORT') continue;
     const h = nH(e.handle), a = x2?.vpTwist?.[h] ?? parseFloat(x2?.vps?.[h]?.body.find((p) => p[0] === 51)?.[1]);
-    if (Number.isFinite(a) && a) e.twistAngle = a;
+    if (Number.isFinite(a) && a) e.twistAngle = norm360(a);
   }
   if (x2) delete x2.vpTwist;
 }

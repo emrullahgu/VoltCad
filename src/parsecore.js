@@ -224,6 +224,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
     lispDict: lispDictFromLibredwg(db.objects), // LISP sözlükleri (VOLTCAD_LISP XRECORD)
     refdes: refdesFromLibredwg(db.objects), // d2x/refdes: proje yapısı + sayfa üst verisi (VOLTCAD_REFDES XRECORD)
     plc: plcFromLibredwg(db.objects), // d2z/plc: PLC modeli (VOLTCAD_PLC XRECORD)
+    vports: db.tables?.VPORT?.entries || [], // r6-pafta: model alanı bölmeleri (src/layout/vportdxf.js)
     layerStates: layerStatesFromLibredwg(db.objects, db.tables), // katman durumları (ACAD_LAYERSTATES)
     nat, // Ü2.10b: DWG yerel kayıtları (src/dwg/nativeread.js)
     pass, // d2/dxfpass: DXF geçiş verisi (src/dxfpass.js scanDxfPass)

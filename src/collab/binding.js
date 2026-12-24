@@ -29,6 +29,7 @@
 // Sınırlar (belgelendi, docs/features/collab-binding.md): blok tanımları her yerel adımda yeniden özetlenir (çok büyük blok
 // tablolarında maliyet ölçülmeli); commit dışında nesneyi yerinde değiştiren eklenti kodu fark edilmez (resync() gerekir);
 // tutamaç (DXF handle) çakışması uzak eklemede düzeltilmez (DXF yazımı kendi denetimini yapar).
+import { loadVpItems } from '../layout/vpitems.js'; // r6-pafta
 import { crdt as defaultAdapter } from './crdt-adapter.js';
 import { vcadToCrdt, crdtToVcad, vcadToSnapshot, snapshotToVcad, entityGroups, entityFromGroups, jsonClone, MODEL_SPACE, COLLECTIONS, MODEL_SCHEMA } from './model.js';
 import { fieldSets, validEntityFieldKey } from './fields.js';
@@ -118,8 +119,10 @@ export function bindDocument(doc, crdtDoc, opts = {}) {
   };
 
   // ---------------------------------------------------------------- UID dizini (uid → {sp, id} | {sp, raw:true})
+  let layNames = null; // r6-pafta: son yazılan pafta adları
   let index = new Map();
   function rebuildIndex() {
+    layNames ??= new Set((doc.layouts || []).map((L) => String(L.name)));
     stats.reindex++;
     index = new Map();
     for (const id of doc.order) { const u = doc.items.get(id)?.e?.uid; if (u) index.set(u, { sp: MODEL_SPACE, id }); }
@@ -215,6 +218,7 @@ export function bindDocument(doc, crdtDoc, opts = {}) {
   function writeChanges(d, sp, op, F, dupes = []) {
     const touched = new Map(); // uid → Set(id)
     for (const c of flatChanges(op)) {
+      if ((c.before || c.after)?.type === 'VIEWPORT') continue; // r6-pafta: pencereler pafta kaydıyla (layouts.v) taşınır
       for (const side of [c.before, c.after]) {
         const u = side?.uid;
         if (!validUid(u)) continue;
@@ -294,8 +298,19 @@ export function bindDocument(doc, crdtDoc, opts = {}) {
     const F = fieldSets(fieldsNow());
     stats.localTx++;
     const dupes = [];
-    A.transact(crdtDoc, () => { writeChanges(d, sp, op, F, dupes); writeRest(F); }, origin);
+    A.transact(crdtDoc, () => { writeChanges(d, sp, op, F, dupes); syncLayoutNames(F); writeRest(F); }, origin);
     if (dupes.length) dropDuplicates(dupes);
+  }
+
+  // r6-pafta: pafta eklenince / yeniden adlandırılınca / silinince nesne kayıtlarının alanı (sp) izlenir
+  const namesNow = () => new Set((doc.layouts || []).map((L) => String(L.name)));
+  function syncLayoutNames(F) {
+    const now = namesNow(), was = layNames;
+    layNames = now;
+    if (!was || (was.size === now.size && [...now].every((x) => was.has(x)))) return;
+    for (const L of doc.layouts || []) if (!was.has(String(L.name))) syncOrder(doc.paperDoc(L), String(L.name), F);
+    const gone = new Set([...was].filter((x) => !now.has(x))), C = coll();
+    if (gone.size) for (const u of [...A.keys(C)]) { const r = A.record(C, u); if (r && gone.has(A.getField(r, 'sp'))) A.remove(C, u); }
   }
 
   /** Alanın çizim sırasını CRDT ile uyumlar (commit dışı sıra değişikliği; kaydı olmayan nesne de yazılır) */
@@ -546,10 +561,12 @@ export function bindDocument(doc, crdtDoc, opts = {}) {
         if (cur) {
           for (const k of Object.keys(cur)) if (k !== '_doc' && k !== 'entities') delete cur[k];
           Object.assign(cur, head);
+          if (cur._doc) loadVpItems(cur._doc, cur); // r6-pafta: pencere öğeleri yeni listeye bağlanır
           next.push(cur);
         } else next.push({ ...head, entities: [] });
       }
       doc.layouts = next;
+      layNames = namesNow();
       any = true;
     }
     return { blocksChanged, any };

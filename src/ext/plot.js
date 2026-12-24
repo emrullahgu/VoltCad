@@ -71,6 +71,10 @@ registerLoadHook((db, doc) => {
     if (!L || !trust) continue;
     if (l.plotFlag === 0 || l.plotFlag === false || l.plot === false) L.plot = false;
   }
+  loadPageSetups(db, doc);
+});
+/** Dosyadaki sayfa ayarları → doc._pageSetups (şablon paftası alınırken de: contentsrc.js) */
+export function loadPageSetups(db, doc) {
   const unitMm = unitToMeter(doc.units) * 1000;
   const st = docPageSetups(doc); // boş depo
   let n = 0;
@@ -87,7 +91,7 @@ registerLoadHook((db, doc) => {
     n++;
   }
   if (n) setDocPageSetups(doc, st);
-});
+}
 
 // ---------------------------------------------------------------- bağlam
 /** Yazdırma bağlamı: layoutName null → model; verilirse o pafta (sekmeye geçmeden) */

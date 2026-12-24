@@ -689,4 +689,4 @@ async function osnapCmd(ed) {
 }
 
 /** Sınama erişimi (DOM'suz akışlar: geçersiz kılma, TT, nokta süzgeçleri, FROM/M2P) — uygulama kullanmaz */
-export const __osnap = { st, inputHook, startOverride, reset, snapExtra };
+export const __osnap = { st, inputHook, startOverride, reset, sync, snapExtra };

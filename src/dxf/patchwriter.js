@@ -65,7 +65,7 @@ export function stateKeys(doc) {
   const add = (pfx, e) => { const h = normHandle(e?.handle); if (h) { const k = pfx + '|' + h; if (!m.has(k)) m.set(k, e); } };
   for (const it of doc?.items?.values?.() || []) add('s', it?.e);
   for (const L of doc?.layouts || []) {
-    if (L?._doc) { for (const it of L._doc.items.values()) add('s', it?.e); } else for (const e of L?.entities || []) add('s', e);
+    if (L?._doc) { for (const it of L._doc.items.values()) if (it?.e?.type !== 'VIEWPORT') add('s', it?.e); } else for (const e of L?.entities || []) add('s', e);
     for (const vp of L?.viewports || []) add('v', vp);
   }
   for (const [name, b] of doc?.blocks || []) {
@@ -1422,7 +1422,7 @@ function patchCore(doc, P, ctx) {
     const entH = new Map();
     for (const g of markOrder) entH.set(entKey(g.m.e), g.recs.map((i) => M.get(F.recs[i].h)).filter(Boolean));
     const out1 = new Set(M.values()), live = new Set([...deleted].filter((h) => !out1.has(h)));
-    const r = x2Patch(out, doc, x2d, { alloc, entH, gone: live, acadver: S.acadver, esc: S.acadver < 'AC1021' ? asciiEscape : (s) => s });
+    const r = x2Patch(out, doc, x2d, { alloc, use: (h) => usedOut.add(h), entH, gone: live, acadver: S.acadver, esc: S.acadver < 'AC1021' ? asciiEscape : (s) => s });
     out.length = 0; for (const l of r.lines) out.push(l);
     stats.x2 = r.stats; stats.vpChanged = r.stats.vpFailed;
   }

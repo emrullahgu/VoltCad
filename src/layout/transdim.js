@@ -1,0 +1,109 @@
+// Kâğıtta çizilen, model noktalarına bağlı ölçü (AutoCAD: alanlar arası ilişkisel ölçü). DOM yok. Belge: docs/features/pafta.md
+//
+// Ölçünün bütün tanım noktaları aynı penceredeki model geometrisine düşüyorsa başvurular (src/dimassoc.js) pencereyi de tutar:
+//   ref = { …, v: pencerenin UID'si, z: ölçünün _lfac değerine uygulanmış kâğıt/model oranı, f: uygulanan _lfac }
+//   (_lfac ≠ f ise katsayıyı ölçü stili ya da kullanıcı değiştirmiştir: yeni değer taban sayılır, oran yeniden uygulanır)
+// Ölçü MODEL uzunluğunu gösterir: _lfac 1/z ile çarpılır. Pencerenin ölçeği, yeri, dönüşü ya da model geometrisi değişince
+// noktalar ve katsayı yeniden hesaplanır. Bunlar TÜRETİLMİŞ değerdir: geri alma yığınına yazılmaz, her değişiklikten (geri al /
+// yinele dâhil) sonra yeniden kurulur; böylece iki belgenin yığınları birbirine bağlanmaz.
+import { TRANS, dimKind, findRefAt, resolveRef, recomputeDim } from '../dimassoc.js';
+import { vpMap, vpValid, vpOff, inVp } from './vp.js';
+import { loadVpItems } from './vpitems.js';
+import { ensureUid } from '../uid.js';
+
+export const transRefs = (e) => (e?.type === 'DIMENSION' && e._dassoc?.r?.some((r) => r?.v) ? e._dassoc.r.filter((r) => r?.v) : null);
+const vpsOf = (pd) => pd?._vps?.L.viewports || [];
+const bare = (r) => { const { v, z, k, f, ...q } = r; void v; void z; void k; void f; return q; };
+
+/** Kâğıt noktalarının hepsi tek pencerede model geometrisine düşüyorsa başvurular; değilse null */
+TRANS.find = (pd, e, pts, tol = null) => {
+  const model = pd?._model, kind = dimKind(e);
+  if (!model || (kind !== 'lin' && kind !== 'ang') || pts.some((p) => !p)) return null;
+  const vps = vpsOf(pd);
+  for (let i = vps.length - 1; i >= 0; i--) { // üstteki pencere önce (viewportAt ile aynı sıra)
+    const vp = vps[i];
+    if (!vp.uid || vpOff(vp) || !vpValid(vp) || !pts.every((p) => inVp(pd, vp, p[0], p[1]))) continue;
+    const m = vpMap(vp), r = pts.map((p) => findRefAt(model, m.toModel(p[0], p[1]), { tol: tol ? tol / m.k : null }));
+    if (r.every(Boolean)) return r.map(({ d, ...q }) => { void d; return { ...q, v: vp.uid, z: m.k }; });
+  }
+  return null;
+};
+/** Başvurunun kâğıttaki şimdiki yeri */
+TRANS.resolve = (ref, pd, prev) => {
+  const vp = vpsOf(pd).find((v) => v.uid === ref.v), model = pd?._model;
+  if (!vp || !model || !vpValid(vp)) return null;
+  const m = vpMap(vp), res = resolveRef(bare(ref), pickUids(model, [ref]), prev ? m.toModel(prev[0], prev[1]) : null);
+  return res ? { p: m.toPaper(res.p[0], res.p[1]) } : null;
+};
+/** Bağ kurulunca / oran değişince katsayı: gösterilen değer hep model uzunluğudur */
+TRANS.scale = (e, old = null) => {
+  const zn = transRefs(e)?.[0]?.z, zo = old?.r?.find((r) => r?.v)?.z;
+  if (!(zn > 0) || dimKind(e) !== 'lin') return;
+  const f = e._lfac || 1;
+  // bağı kopmuş ölçü yeniden bağlanıyorsa katsayı zaten uygulanmıştır
+  if (zo > 0 || Math.abs(f * zn - 1) >= 1e-9) e._lfac = +((f * (zo > 0 ? zo : 1)) / zn).toPrecision(12);
+  for (const r of e._dassoc.r) if (r?.v) r.f = e._lfac || 1;
+};
+function pickUids(doc, refs) {
+  const want = new Set(refs.flatMap((r) => [r.u, r.u2]).filter(Boolean)), out = new Map();
+  if (want.size) for (const it of doc.items.values()) if (want.has(it.e?.uid)) { out.set(it.e.uid, it); if (out.size === want.size) break; }
+  return out;
+}
+
+/** Bütün paftalardaki alanlar arası ölçüleri yeniden kurar. @returns {number} değişen ölçü */
+export function syncTransDims(model) {
+  const todo = [];
+  for (const L of model?.layouts || []) {
+    const has = L._doc ? [...L._doc.items.values()].filter((it) => transRefs(it.e)) : (L.entities || []).some(transRefs) ? [...model.paperDoc(L).items.values()].filter((it) => transRefs(it.e)) : [];
+    if (has.length) todo.push([L._doc, has]);
+  }
+  if (!todo.length) return 0;
+  const by = pickUids(model, todo.flatMap(([, l]) => l.flatMap((it) => transRefs(it.e))));
+  let n = 0;
+  for (const [pd, list] of todo) {
+    const live = new Set(pd.items.values());
+    if (vpsOf(pd).some((v) => !v.uid)) loadVpItems(pd, pd._vps.L);
+    const at = new Map(vpsOf(pd).map((v) => [v.uid, v]));
+    const place = placer(by);
+    for (const it of list) {
+      if (!live.has(it)) continue;
+      const src = structuredClone(it.e), old = src._dassoc;
+      for (const r of src._dassoc.r) if (r?.v) {
+        delete r.k; // türetilmiş: nesne geri geldiyse bağ da gelir
+      }
+      const r0 = transRefs(src)[0], reset = r0.f != null && (src._lfac || 1) !== r0.f;
+      const vp = at.get(r0.v), res = recomputeDim(src, null, { resolve: (ref, _by, prev) => place(at.get(ref.v), ref, prev) });
+      if (!res) continue;
+      const a = res.after;
+      if (vp && vpValid(vp)) { const before = structuredClone(old), k = vpMap(vp).k; for (const r of a._dassoc.r) if (r?.v) r.z = k; if (reset || Math.abs(k / (r0.z || k) - 1) > 1e-12) { if (reset) for (const r of before.r) if (r?.v) r.z = 1; TRANS.scale(a, before); } else for (const r of a._dassoc.r) if (r?.v) r.z = r0.z; }
+      if (JSON.stringify(a) === JSON.stringify(it.e)) continue;
+      it.e = a; pd._build(it); n++;
+    }
+  }
+  return n;
+}
+const placer = (by) => (vp, ref, prev) => {
+  if (!vp || !vpValid(vp)) return null;
+  const m = vpMap(vp), res = resolveRef(bare(ref), by, prev ? m.toModel(prev[0], prev[1]) : null);
+  if (!res) return null;
+  const p = m.toPaper(res.p[0], res.p[1]);
+  return { p: prev && Math.hypot(p[0] - prev[0], p[1] - prev[1]) < 1e-9 * (1 + Math.abs(p[0]) + Math.abs(p[1])) ? prev : p }; // yuvarlama birikmesin
+};
+
+/** Dosya yüklendi: pencere kimliği DXF / DWG'de saklanmaz; ölçünün penceresi oranından ve noktaların yerinden tanınır */
+export function rebindTransDims(model) {
+  let n = 0;
+  for (const L of model?.layouts || []) {
+    const list = (L.entities || []).filter(transRefs);
+    if (!list.length) continue;
+    const by = pickUids(model, list.flatMap(transRefs)), place = placer(by);
+    for (const v of L.viewports) ensureUid(v);
+    for (const e of list) for (const r of transRefs(e)) if (!L.viewports.some((v) => v.uid === r.v)) { const w = twin(L.viewports, e, r, place); if (w) { r.v = w.uid; n++; } }
+  }
+  return n;
+}
+/** Aynı oranlı, ölçünün bütün noktalarını şimdiki yerinde veren pencere */
+function twin(vps, e, ref, place) {
+  const refs = e._dassoc.r, P = e.subDefinitionPoint1 && !e._kind ? [e.subDefinitionPoint1, e.subDefinitionPoint2] : [e.centerPoint, e.firstPoint, e.arcPoint];
+  return vps.find((vp) => vpValid(vp) && Math.abs(vpMap(vp).k / (ref.z || NaN) - 1) < 1e-6 && refs.every((r, i) => { const q = r?.v && P[i] && place(vp, r, [P[i].x, P[i].y]); return q && Math.hypot(q.p[0] - P[i].x, q.p[1] - P[i].y) < 1e-4 * Math.max(1, vp.width / 100); })) || null;
+}

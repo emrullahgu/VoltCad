@@ -41,6 +41,7 @@ Seçili olmayan nesneden ya da boş yerden başlayan sürükleme eskisi gibi se�
 - VoltCAD'in panosu AutoCAD ile ortak değildir: AutoCAD'den kopyalanan nesne yapıştırılamaz. Başka programa yapıştırılınca VoltCAD'in metin verisi görünür (resim olarak yapıştırma yok).
 - Nesneler pencereler arasında **sürüklenemez**; Ctrl+C / Ctrl+V kullanın.
 - Geometrik kısıtlamalar kopyalanmaz. KES ve sürükleyerek taşıma sırasında kilitli ve donuk katmanlardaki nesneler atlanır.
+- Pafta penceresi yalnız paftaya yapıştırılır (`pafta.md`); modele ve bloğa girmez.
 - Web'de menüden ya da komut satırından yapıştırınca tarayıcı pano izni sorabilir. İzin verilmezse bu pencerede son kopyalanan nesneler yapıştırılır. Ctrl+V izin istemez.
 - 128 milyon karakteri aşan seçim yalnız kopyalandığı pencerede yapıştırılabilir.
 - Sürüklemede nesne yakalama (OSNAP) çalışmaz. Kesin konum için TAŞI ya da KOPYALA kullanın.

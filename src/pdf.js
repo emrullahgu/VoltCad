@@ -4,7 +4,7 @@ import { withVpLayers } from './vplayers.js'; // u2-10a
 import { pickBox, clipInfinite } from './infline.js'; // r6
 import { visualText } from './plot/bidi.js'; // r5-plot: Arapça / İbranice
 import { layoutShx, shxEnabled } from './shx/registry.js'; // r5-plot: SHX yazı tek çizgili çizdirilir
-import { vpView, vpClipRings, vpBorderPrims } from './plot/vpview.js'; // r5-plot
+import { vpView, vpClipRings, vpBorderPrims } from './plot/vpview.js'; // r5-plot; hesap layout/vp.js'ten (r6-pafta)
 import { displayColor, hexToRgb } from './colors.js';
 import { textWidth } from './geometry.js';
 import { unitToMeter } from './calc.js';
@@ -418,7 +418,7 @@ async function pageContent(doc, o) {
     if (cr) ops.push(`${cr.map((r) => { const s = []; for (let i = 0; i < r.length; i += 2) s.push(`${n(Xp(r[i]))} ${n(Yp(r[i + 1]))} ${i ? 'l' : 'm'}`); return s.join(' ') + ' h'; }).join(' ')} W* n`);
     if (V.tw) { // burulmuş görünüm: içerik pencere merkezi çevresinde döndürülür (yazı, görüntü, desen ve kırpma birlikte)
       const ct = Math.cos(V.tw), sn = Math.sin(V.tw), qx = Xp(c.x), qy = Yp(c.y);
-      ops.push(`${[ct, sn, -sn, ct, qx - ct * qx + sn * qy, qy - sn * qx - ct * qy].map((v) => v.toFixed(8)).join(' ')} cm`);
+      ops.push(`${[ct, sn, -sn, ct, qx - ct * qx + sn * qy, qy - sn * qx - ct * qy].map((v) => v.toFixed(8).replace(/\.?0+$/, '').replace(/^-0$/, '0')).join(' ')} cm`); // üstel yazım (1e-8) PDF'te geçersizdir
     }
     curStroke = ''; curFill = ''; curW = -1; curDash = ''; curCap = null; curJoin = null;
     // u2-10a: pencerede donuk / geçersiz kılınan katmanlar (katman rengi ve kalınlığı doc'tan da okunur: ikisi birlikte)

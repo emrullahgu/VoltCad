@@ -7,6 +7,7 @@
 // yeniden kurulur), 1 kaynağın orijini de aktarılır (AutoCAD davranışı).
 // Ü3.6: AutoCAD'in bütün grupları (temel + özel); belge docs/features/ozellikler.md.
 
+import { vpLocked } from './layout/vp.js';
 import { t } from './i18n.js';
 import { isMLeader, nativizeMLeader, layoutMLeader } from './mleader.js';
 import { patternFromDefLines, patternToDefLines } from './hatchpat.js';
@@ -139,6 +140,7 @@ export function matchProps(src, dst, settings = defaultMatchSettings()) {
   special('viewport', src.type === 'VIEWPORT' && e.type === 'VIEWPORT', () => {
     if (src.viewHeight > 0 && src.height > 0 && e.height > 0) put(e, 'viewHeight', (e.height * src.viewHeight) / src.height);
     if (src.statusBitFlags != null) put(e, 'statusBitFlags', ((e.statusBitFlags | 0) & ~VP_LOCK) | (src.statusBitFlags & VP_LOCK));
+    if (src.locked !== undefined || e.locked !== undefined) put(e, 'locked', vpLocked(src));
     copyKey(e, src, 'renderMode');
   });
   special('mleader', isMl(src) && isMl(e) && isMLeader(src) && nativizeMLeader(e), () => {

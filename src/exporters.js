@@ -5,6 +5,7 @@ import { CAD_SANS } from './fontstack.js';
 import { isPlotLayer } from './pdf.js'; // yazdırılmayan katman kuralı (PLOT ile aynı)
 import { gradientPaint, rgbArrToHex } from './hatchpat.js';
 import { plotHatchSegments } from './hatchplot.js';
+import { tilesOf, regionOf, regionCenter } from './layout/region.js';
 import { outputNote } from './drawlimit.js'; // Ü7 O-2: sınırda kesilmiş çizimin çıktısına not basılır
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -72,9 +73,10 @@ export function renderImage(renderer, { maxPx = 4000, view = null, darkBg = fals
   const doc = renderer.doc;
   let W, H, v;
   if (view) {
-    const k = Math.min(3, maxPx / Math.max(renderer.W, renderer.H));
-    W = Math.round(renderer.W * k); H = Math.round(renderer.H * k);
-    v = { cx: view.cx, cy: view.cy, s: view.s * k };
+    const T = view === renderer.view ? tilesOf(renderer) : null, g = T ? regionOf(renderer) : [0, 0, renderer.W, renderer.H], c = T ? regionCenter(renderer) : [view.cx, view.cy]; // VPORTS: etkin bölme
+    const k = Math.min(3, maxPx / Math.max(g[2], g[3]));
+    W = Math.round(g[2] * k); H = Math.round(g[3] * k);
+    v = { cx: c[0], cy: c[1], s: view.s * k };
   } else {
     const ext = (printLayout && renderer.layout?.limits) || doc.extents() || [0, 0, 100, 100];
     const w = ext[2] - ext[0] || 1, h = ext[3] - ext[1] || 1;

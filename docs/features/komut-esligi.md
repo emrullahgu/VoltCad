@@ -40,7 +40,7 @@ Durum: **tam** — istem sırası ve seçenekler karşılandı, otomatik testi v
 
 ### Komut satırı sürümleri ve özellikler
 
-Kod: `src/ext/klasikcli.js`, `src/ext/propcli.js`. Sınama: `tests/komut-satiri-surumleri.test.js`. Ayrıca [bloklar](blocks.md), [tarama](hatch3.md), [yazı](text-editor.md), [pafta](pafta-pencere.md).
+Kod: `src/ext/klasikcli.js`, `src/ext/propcli.js`. Sınama: `tests/komut-satiri-surumleri.test.js`. Ayrıca [bloklar](blocks.md), [tarama](hatch3.md), [yazı](text-editor.md), [pafta](pafta.md).
 
 | Komut | AutoCAD istem sırası | Durum |
 |---|---|---|

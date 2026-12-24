@@ -4,6 +4,7 @@
 // AutoCAD kuralları: tümü pencerede kalan nesne bütün olarak taşınır. Kesilen nesnede köşe, uç, denetim noktası gibi tanım noktaları kayar;
 // yayda kiriş ile yay ortası arasındaki yükseklik korunur; daire, elips, blok ve yazı yalnız merkez / ekleme noktası pencerede ise taşınır.
 import { transformEntity, normalizeOcs } from './document.js';
+import { stretchVp } from './layout/vp.js'; // r6-pafta
 import { translate } from './geometry.js';
 import { nativizeMLeader, stretchMLeader } from './mleader.js';
 import { inPoly } from './selectgeom.js';
@@ -84,6 +85,7 @@ export function stretchEntity(e, win, dx, dy, bbox = null) {
       }
       return;
     }
+    case 'VIEWPORT': stretchVp(e, (p) => !!inw(p), dx, dy); return;
     case 'DIMENSION':
       if (!e._native) { whole(); return; }
       if (e.centerPoint && e._kind !== 'ang') { // yarıçap, çap, yay uzunluğu: ölçülen değer değişmez; merkez dışarıdaysa yalnız ölçü çizgisinin ucu ve yazı kayar

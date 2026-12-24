@@ -7,11 +7,12 @@ import { ltypeTextsFor, DEFAULT_FONT } from './textltype.js';
 import { withFallbacks } from './fontstack.js';
 import { orderedCandidates } from './perf.js';
 import { hatchGradientStyle, drawHatchSegments } from './hatchdraw.js';
-import { annoViewOf, viewportN, unitMmOf } from './annoscale.js'; // anno/annoscale
+import { annoViewOf } from './annoscale.js'; // anno/annoscale
 import { otherReps, REP_ALPHA } from './anno/seldisplay.js'; // SELECTIONANNODISPLAY
-import { withVpLayers } from './vplayers.js'; // u2-10a
-import { vpView, vpClipRings } from './plot/vpview.js'; // r5-plot: hedef, burulma, kırpma sınırı
-import { layoutUnitMm } from './plot/pagesetup.js'; // r5-plot: inç kâğıtlı pafta
+import { vpOff, vpValid } from './layout/vp.js'; // r6-pafta
+import { viewportGen, drawVpFrames, msPaperView, msZoomBox, drawMaxView } from './layout/vpdraw.js';
+import { tilesOf, tileRect, regionOf, regionBox, centerView, activeRot, rotFwd, rotInv } from './layout/region.js';
+import { drawTiles, drawTileFrames, syncTiles } from './layout/tiles.js';
 import { gridSpacing } from './tracking.js'; // Ü1.8: GRIDUNIT
 import { gridLines } from './draftframe.js';
 import { pickBox, clipInfinite } from './infline.js'; // r6: XLINE / RAY
@@ -117,8 +118,9 @@ export class Renderer {
     this.draw();
   }
 
-  toScreen(x, y) { const v = this.view; return [(x - v.cx) * v.s + this.W / 2, this.H / 2 - (y - v.cy) * v.s]; }
-  toWorld(sx, sy) { const v = this.view; return [(sx - this.W / 2) / v.s + v.cx, (this.H / 2 - sy) / v.s + v.cy]; }
+  // R: dönük pencerenin içindeyken (MSPACE) model ekranda döner (src/layout/region.js)
+  toScreen(x, y) { const v = this.view, R = activeRot(this), d = R ? rotFwd(R, x - v.cx, y - v.cy) : [x - v.cx, y - v.cy]; return [d[0] * v.s + this.W / 2, this.H / 2 - d[1] * v.s]; }
+  toWorld(sx, sy) { const v = this.view, R = activeRot(this), u = (sx - this.W / 2) / v.s, w = (this.H / 2 - sy) / v.s; if (!R) return [u + v.cx, w + v.cy]; const d = rotInv(R, u, w); return [d[0] + v.cx, d[1] + v.cy]; }
 
   /** Pafta görünümü: kâğıt, kâğıt alanı nesneleri ve kırpılmış ölçekli model pencereleri */
   drawLayout(ctx, W, H, v, opts = {}) { runAll(this.layoutGen(ctx, W, H, v, opts)); }
@@ -134,44 +136,30 @@ export class Renderer {
     ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = opts.printLayout ? 0 : 12;
     ctx.fillRect(X(lx0), Y(ly1), (lx1 - lx0) * v.s, (ly1 - ly0) * v.s);
     ctx.shadowBlur = 0;
-    for (const vp of L.viewports) {
-      const V = vpView(vp);
-      if (!V) continue;
-      const vs = V.vs, c = vp.viewportCenter;
-      const mv = { cx: V.m[0] - (c.x - v.cx) / vs, cy: V.m[1] - (c.y - v.cy) / vs, s: vs * v.s };
-      const sx0 = X(c.x - vp.width / 2), sy0 = Y(c.y + vp.height / 2), sw = vp.width * v.s, sh = vp.height * v.s;
-      ctx.save(); ctx.beginPath(); ctx.rect(sx0, sy0, sw, sh); ctx.clip();
-      const cr = vpClipRings(vp, L.paperDoc);
-      if (cr) { ctx.beginPath(); for (const r of cr) { for (let i = 0; i < r.length; i += 2) ctx[i ? 'lineTo' : 'moveTo'](X(r[i]), Y(r[i + 1])); ctx.closePath(); } ctx.clip('evenodd'); }
-      if (V.tw) { ctx.translate(X(c.x), Y(c.y)); ctx.rotate(-V.tw); ctx.translate(-X(c.x), -Y(c.y)); }
-      // PSLTSCALE=1: pencere içindeki çizgi tipi desenleri kâğıt birimiyle (pencere ölçeğinden bağımsız)
-      // anno/annoscale: ek açıklamalı nesneler pencere ölçeğinde (görüntü dönüşümü; belge değişmez)
-      const annoView = annoViewOf(this.doc, { vpN: viewportN(vp, unitMmOf(this.doc) / layoutUnitMm(this.doc, L.name)), vp });
-      if (!V.off) {
-        const g = this.drawGen(ctx, W, H, mv, { ...opts, noClear: true, noGrid: true, noSelection: true, lockFade: !opts.noSelection, darkBg: dark, ltK: this.doc.psltscale === 0 ? 1 : 1 / vs, annoView, cull: V.tw ? V.box : null });
-        while (!withVpLayers(this.doc, vp, () => g.next(dl)).done) dl = yield; // u2-10a: pencerede donuk / geçersiz kılınan katmanlar (ara verilince belgenin katmanları yerindedir)
-      }
-      ctx.restore();
-      if (!opts.printLayout) {
-        ctx.save(); ctx.strokeStyle = dark ? 'rgba(255,255,255,.25)' : 'rgba(0,0,0,.3)'; ctx.setLineDash([4, 3]); ctx.strokeRect(sx0 + 0.5, sy0 + 0.5, sw, sh); ctx.restore();
-      }
-    }
+    for (const vp of L.viewports) if (!vpOff(vp) && vpValid(vp)) yield* viewportGen(this, ctx, W, H, v, vp, dark, opts); // r6-pafta: src/layout/vpdraw.js
     yield* this.drawGen(ctx, W, H, v, { ...opts, doc: L.paperDoc, noClear: true, noGrid: true, darkBg: dark });
+    if (!opts.noSelection && !opts.printLayout) drawVpFrames(this, ctx, W, H, v, dark);
   }
 
   zoomExtents() {
-    if (this.layout) { const [a, b, c, d] = this.layout.limits; this.zoomBox([a, b, c, d], 0.04); return; }
+    if (this.layout && !this.layout.active) { const [a, b, c, d] = this.layout.limits; this.zoomBox([a, b, c, d], 0.04); return; }
     const ext = this.doc.extents();
-    if (!ext) { this.view = { cx: 0, cy: 0, s: 1 }; this.request(); return; }
+    if (!ext) { this.view = tilesOf(this) ? centerView(this, [0, 0], 1) : { cx: 0, cy: 0, s: 1 }; this.request(); return; }
     this.zoomBox(ext);
   }
 
   zoomBox([x0, y0, x1, y1], pad = 0.05) {
     const w = Math.max(x1 - x0, 1e-6), h = Math.max(y1 - y0, 1e-6);
-    const s = Math.min(this.W / (w * (1 + 2 * pad)), this.H / (h * (1 + 2 * pad)));
-    this.view = { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, s: isFinite(s) && s > 0 ? s : 1 };
+    if (this.layout?.active) { this.view = msZoomBox(this, x0, y0, w, h, pad); this.request(); return; } // r6-pafta: MSPACE — pencereye sığdır
+    const g = regionOf(this), R = activeRot(this);
+    const bw = R ? Math.abs(R.c) * w + Math.abs(R.n) * h : w, bh = R ? Math.abs(R.n) * w + Math.abs(R.c) * h : h;
+    const s = Math.min(g[2] / (bw * (1 + 2 * pad)), g[3] / (bh * (1 + 2 * pad)));
+    this.view = centerView(this, [(x0 + x1) / 2, (y0 + y1) / 2], isFinite(s) && s > 0 ? s : 1, g);
     this.request();
   }
+
+  /** Kâğıt görünümü {cx, cy, s}; MSPACE'te (layout.active) this.view modeldir, kâğıt görünümü ondan türetilir */
+  paperView() { return this.layout?.active ? msPaperView(this) : this.view; }
 
   /** Etkileşim (kaydır/yakınlaştır): büyük çizimlerde önbellek görüntüsü dönüştürülür, durunca tam çizilir */
   interact() {
@@ -185,12 +173,13 @@ export class Renderer {
     const [wx, wy] = this.toWorld(sx, sy);
     const v = this.view;
     v.s = Math.min(1e9, Math.max(1e-9, v.s * factor));
-    v.cx = wx - (sx - this.W / 2) / v.s;
-    v.cy = wy - (this.H / 2 - sy) / v.s;
+    const [dx, dy] = rotInv(activeRot(this), (sx - this.W / 2) / v.s, (this.H / 2 - sy) / v.s);
+    v.cx = wx - dx;
+    v.cy = wy - dy;
     this.request();
   }
 
-  panBy(dx, dy) { this.interact(); this.view.cx -= dx / this.view.s; this.view.cy += dy / this.view.s; this.request(); }
+  panBy(dx, dy) { this.interact(); const [x, y] = rotInv(activeRot(this), dx / this.view.s, -dy / this.view.s); this.view.cx -= x; this.view.cy -= y; this.request(); }
 
   /** Tam yeniden çizim iste (görünüm, çizim, seçim veya katman değişti) */
   request() {
@@ -262,10 +251,8 @@ export class Renderer {
     return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a.toFixed(2)})`;
   }
 
-  viewRect() {
-    const [x0, y1] = this.toWorld(0, 0), [x1, y0] = this.toWorld(this.W, this.H);
-    return [x0, y0, x1, y1];
-  }
+  /** Görünen dünya kutusu (bölünmüş model alanında etkin bölmeninki) */
+  viewRect() { return regionBox(this); }
 
   /** İlkelin (nesnenin ya da katmanının) çizgi tipinde gömülü yazı var mı */
   hasLtypeText(p) { const n = p.lt ?? this.doc.layers.get(p.layer)?.lt; return !!(n && this.doc.ltypes.get(n)?.elems); }
@@ -601,21 +588,26 @@ export class Renderer {
 
   draw() {
     const ctx = this.ctx;
+    syncTiles(this);
+    const tiles = tilesOf(this), act = tiles ? tileRect(tiles.list[tiles.act].box, this.W, this.H) : null; // VPORTS: src/layout/tiles.js
     const W = this.W, H = this.H, dpr = this.dpr;
     if (this.drawHeavy()) { this.drawOver(ctx); return; }
     const now = performance.now();
     const v = this.view, cv = this.cacheView;
     const sameView = cv && cv.cx === v.cx && cv.cy === v.cy && cv.s === v.s && cv.W === W && cv.H === H && cv.dpr === dpr;
-    const fast = !sameView && cv && !this.floating && now < this._interactUntil && this.lastFullMs > 25 && this.cache.width === this.canvas.width;
+    const fast = !sameView && !this.layout?.active && !this.maxView && cv && now < this._interactUntil && this.lastFullMs > 25 && this.cache.width === this.canvas.width;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (fast) {
       // önbellek görüntüsünü yeni görünüme dönüştür (anlık kaydırma/yakınlaştırma)
       const k = v.s / cv.s;
       const ox = (W / 2) * (1 - k) + (cv.cx - v.cx) * v.s, oy = (H / 2) * (1 - k) - (cv.cy - v.cy) * v.s;
+      ctx.save();
+      if (act) { ctx.drawImage(this.cache, 0, 0); ctx.beginPath(); ctx.rect(...act.map((q) => q * dpr)); ctx.clip(); } // öteki bölmeler yerinde kalır
       ctx.fillStyle = this.backColor();
       ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
       ctx.setTransform(k, 0, 0, k, ox * dpr, oy * dpr);
       ctx.drawImage(this.cache, 0, 0);
+      ctx.restore();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
     } else {
       if (this._full || this._selReq || !sameView || this.cache.width !== this.canvas.width || this.cache.height !== this.canvas.height) {
@@ -623,8 +615,9 @@ export class Renderer {
         if (this.cache.width !== this.canvas.width || this.cache.height !== this.canvas.height) { this.cache.width = this.canvas.width; this.cache.height = this.canvas.height; }
         const cctx = this.cache.getContext('2d');
         cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        if (this.layout) this.drawLayout(cctx, W, H, v);
-        else if (this.floating) this.floating.draw(this, cctx, W, H, v); // MSPACE: src/plot/floating.js
+        if (this.layout) this.drawLayout(cctx, W, H, this.paperView());
+        else if (this.maxView) drawMaxView(this, cctx, W, H);
+        else if (tiles) drawTiles(this, cctx, W, H);
         else this.drawTo(cctx, W, H, v);
         this.cacheView = { cx: v.cx, cy: v.cy, s: v.s, W, H, dpr };
         this._full = this._selReq = false;
@@ -638,7 +631,8 @@ export class Renderer {
   /** Büyük çizim: çizim dilimlere bölünür, seçim ayrı katmandadır (src/render/surface.js). false: olağan yol çizer */
   drawHeavy() {
     const n = (this.layout?.paperDoc?.order?.length || 0) + (this.doc?.order?.length || 0);
-    if (!(n >= HEAVY_ITEMS)) { if (this.surface) { this.surface.drop(); this.surface = null; this._full = true; } return false; }
+    // MSPACE, VPMAX ve VPORTS: görüntü tek bir görünüm dönüşümü değildir; olağan yol çizer
+    if (!(n >= HEAVY_ITEMS) || this.layout?.active || this.maxView || tilesOf(this)) { if (this.surface) { this.surface.drop(); this.surface = null; this._full = true; } return false; }
     if (!this.surface) { this.surface = new Surface(this, () => document.createElement('canvas')); this.cache.width = this.cache.height = 1; this._full = true; }
     const v = this.view, cv = this.surface.shown?.view;
     const moved = cv && !(cv.cx === v.cx && cv.cy === v.cy && cv.s === v.s && cv.W === this.W && cv.H === this.H && cv.dpr === this.dpr);
@@ -652,12 +646,13 @@ export class Renderer {
 
   /** Vurgu ve kaplama (her karede) */
   drawOver(ctx) {
-    const dpr = this.dpr;
+    const dpr = this.dpr, W = this.W, H = this.H, tiles = tilesOf(this), act = tiles ? tileRect(tiles.list[tiles.act].box, W, H) : null;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (tiles) { drawTileFrames(this, ctx, W, H); ctx.save(); ctx.beginPath(); ctx.rect(...act); ctx.clip(); } // imleç ve önizleme yalnız etkin bölmede
     if (this.hover != null && !this.selection.has(this.hover)) {
       const more = this.hoverMore?.includes(this.hover) ? this.hoverMore : [this.hover]; // r6: grup seçimi açıksa grubun tümü
       for (const hid of more) {
-        const it = (this.layout?.paperDoc || this.doc).items.get(hid);
+        const it = ((!this.layout?.active && this.layout?.paperDoc) || this.doc).items.get(hid);
         if (!it) continue;
         ctx.save(); ctx.strokeStyle = 'rgba(77,163,255,.9)'; ctx.lineWidth = 2.5;
         const path = new Path2D();
@@ -665,11 +660,12 @@ export class Renderer {
           if (p.infinite && !(p = clipInfinite(p, this.viewRect()))) continue;
           const rings = p.t === 'pl' ? [p.pts] : p.t === 'fill' ? p.rings : [];
           for (const r of rings) { const [a, b] = this.toScreen(r[0], r[1]); path.moveTo(a, b); for (let i = 2; i < r.length; i += 2) { const [x, y] = this.toScreen(r[i], r[i + 1]); path.lineTo(x, y); } }
-          if (p.t === 'text') { const b = it.bbox; const [a, c] = this.toScreen(b[0], b[3]); const [d, e] = this.toScreen(b[2], b[1]); path.rect(a, c, d - a, e - c); }
+          if (p.t === 'text') { const b = it.bbox; [[b[0], b[3]], [b[2], b[3]], [b[2], b[1]], [b[0], b[1]]].forEach(([x, y], i) => path[i ? 'lineTo' : 'moveTo'](...this.toScreen(x, y))); path.closePath(); }
         }
         ctx.stroke(path); ctx.restore();
       }
     }
     if (this.overlay) { ctx.save(); this.overlay(ctx, this); ctx.restore(); }
+    if (tiles) ctx.restore();
   }
 }

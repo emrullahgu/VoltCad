@@ -11,6 +11,8 @@ import { transformEntity, newItemId } from '../document.js';
 import { translate, scale as scaleM } from '../geometry.js';
 import { freshIdentity } from '../dxfident.js';
 import { newUid } from '../uid.js';
+import { vpValid, vpBox, scaleVpModel } from '../layout/vp.js'; // r6-pafta
+import { mapOvr } from '../vplayers.js';
 import { assocUids, dropAssoc } from '../hatchassoc.js';
 import { jsonSafe, unitFactor, unitUnconverted } from '../palettes.js';
 import { estimateBytes } from '../undomem.js';
@@ -63,7 +65,10 @@ export function buildClip(doc, ids, { base = null, name = doc.name } = {}) {
   for (const it of items) { const e = cleanEnt(it.e); if (e) { at.set(it.id, entities.length); entities.push(e); } }
   const groups = []; // bütün üyeleri kopyalanan gruplar (yapıştırınca adsız grup: replaced.js copyGroups)
   for (const g of doc.groups?.values?.() || []) { const m = g.ids.filter((id) => doc.items.has(id)); if (m.length > 1 && m.every((id) => at.has(id))) groups.push({ desc: g.desc || '', selectable: g.selectable !== false, i: m.map((id) => at.get(id)) }); }
-  if (!entities.length) return null;
+  // r6-pafta: pafta pencereleri çizim sırasında değildir; ayrı listede taşınır ve yalnız paftaya yapıştırılır
+  const vpItems = doc._vps ? (() => { const by = new Map([...set].map((id) => doc.items.get(id)).filter((it) => it?.e.type === 'VIEWPORT').map((it) => [it.e, it])); return doc._vps.L.viewports.map((v) => by.get(v)).filter(Boolean); })() : [];
+  const viewports = vpItems.map((it) => cleanEnt(it.e)).filter(Boolean);
+  if (!entities.length && !viewports.length) return null;
   const blocks = new Map(), layers = new Map(), ltypes = new Map(), styles = new Map();
   const addLtype = (n) => { const k = String(n || '').toUpperCase(); const d = k && doc.ltypes?.get(k); if (d) ltypes.set(k, d); };
   const addStyle = (n) => { const k = String(n || '').toUpperCase(); const d = k && doc.textStyles?.get(k); if (d) styles.set(k, d); };
@@ -83,14 +88,15 @@ export function buildClip(doc, ids, { base = null, name = doc.name } = {}) {
     });
   };
   entities.forEach(need);
+  viewports.forEach(need);
   const tableStyles = stylesOf(doc, [...entities, ...[...blocks.values()].flatMap((b) => b.entities)]);
   for (const s of Object.values(tableStyles)) for (const k of ['title', 'header', 'data']) addStyle(s[k].st);
-  const bbox = boxOf(items);
+  const bbox = boxOf([...items, ...vpItems.map((it) => (it.bbox ? it : { bbox: vpBox(it.e) }))]);
   const b = base || (bbox ? [bbox[0], bbox[1]] : [0, 0]);
   const annoN = customScales(doc, [...entities, ...[...blocks.values()].flatMap((x) => x.entities)]);
   return {
     format: 'voltcad-clip', version: 1, id: newUid(), name: String(name || ''), units: Number.isInteger(doc.units) ? doc.units : 0,
-    base: [b[0], b[1]], entities, ...(groups.length ? { groups } : {}), blocks: [...blocks.values()],
+    base: [b[0], b[1]], entities, ...(groups.length ? { groups } : {}), ...(viewports.length ? { viewports } : {}), ...(doc.isPaper ? { paper: true } : {}), blocks: [...blocks.values()],
     layers: [...layers.values()].map((L) => { const o = jsonSafe(L); delete o.uid; delete o.handle; delete o._pass; return o; }),
     ltypes: [...ltypes].map(([key, def]) => ({ key, def: jsonSafe(def) })), textStyles: [...styles.values()].map((s) => jsonSafe(s)), ...(Object.keys(tableStyles).length ? { tableStyles } : {}),
     ...(annoN.length ? { annoN } : {}),
@@ -99,7 +105,7 @@ export function buildClip(doc, ids, { base = null, name = doc.name } = {}) {
 
 /** Pano metni. Çok büyükse yalnız başlık: {text, full} */
 export function encodeClip(clip, max = MAX_TEXT) {
-  const head = `${CLIP_PREFIX}${clip.id} ${clip.entities.length}\n`;
+  const head = `${CLIP_PREFIX}${clip.id} ${clip.entities.length + (clip.viewports?.length || 0)}\n`;
   const json = JSON.stringify(clip);
   return json.length > max ? { text: head, full: false } : { text: head + json, full: true };
 }
@@ -128,11 +134,12 @@ export function decodeClip(text, mem = null) {
   if (!isObj(o) || o.format !== 'voltcad-clip' || o.version !== 1 || !Array.isArray(o.entities)) return null;
   const arr = (v) => (Array.isArray(v) ? v : []);
   const entities = o.entities.filter(entOk).map(trimSrc), whole = entities.length === o.entities.length;
-  if (!entities.length) return null;
+  const viewports = arr(o.viewports).filter((v) => entOk(v) && v.type === 'VIEWPORT' && vpValid(v) && Number.isFinite(v.viewportCenter.x) && Number.isFinite(v.viewportCenter.y));
+  if (!entities.length && !viewports.length) return null;
   cleanTables(entities);
   const base = Array.isArray(o.base) && o.base.length === 2 && o.base.every(Number.isFinite) ? o.base : [0, 0];
   return {
-    format: o.format, version: 1, id: m[1], name: String(o.name || '').slice(0, 260), units: Number.isInteger(o.units) ? o.units : 0, base, entities,
+    format: o.format, version: 1, id: m[1], name: String(o.name || '').slice(0, 260), units: Number.isInteger(o.units) ? o.units : 0, base, entities, ...(viewports.length ? { viewports } : {}), ...(o.paper === true ? { paper: true } : {}),
     blocks: arr(o.blocks).filter((b) => isObj(b) && nameOk(b.name)).map((b) => ({ ...b, entities: cleanTables(arr(b.entities).filter(entOk).map(trimSrc)) })),
     layers: arr(o.layers).filter((L) => isObj(L) && nameOk(L.name)).map((L) => ({ ...L, color: /^#[0-9a-f]{6}$/i.test(L.color) ? L.color : '#ffffff' })),
     ltypes: arr(o.ltypes).filter((x) => isObj(x) && nameOk(x.key) && isObj(x.def) && Array.isArray(x.def.pattern)),
@@ -214,9 +221,10 @@ function dropLooseAssoc(e, uids) {
  * @returns {{ents: object[], base: [number, number], factor: number, unconverted: boolean, blocks: Map, layers: Map, ltypes: Map, textStyles: Map, kept: string[]}}
  */
 export function planPaste(doc, clip) {
-  const src = structuredClone({ entities: clip.entities, blocks: clip.blocks, layers: clip.layers });
-  const factor = unitFactor(clip.units, doc.units);
-  const plan = { ents: [], base: [clip.base[0] * factor, clip.base[1] * factor], factor, unconverted: unitUnconverted(clip.units, doc.units), blocks: new Map(), layers: new Map(), ltypes: new Map(), textStyles: new Map(), kept: [], tableStyles: missingStyles(doc, clip.tableStyles, factor) };
+  const src = structuredClone({ entities: clip.entities, blocks: clip.blocks, layers: clip.layers, viewports: clip.viewports || [] });
+  const paper = !!(clip.paper && doc.isPaper), modelF = unitFactor(clip.units, doc.units); // r6-pafta: kâğıt her çizimde mm'dir — paftadan paftaya boy değişmez
+  const factor = paper ? 1 : modelF;
+  const plan = { ents: [], base: [clip.base[0] * factor, clip.base[1] * factor], factor, unconverted: !paper && unitUnconverted(clip.units, doc.units), blocks: new Map(), layers: new Map(), ltypes: new Map(), textStyles: new Map(), kept: [], tableStyles: missingStyles(doc, clip.tableStyles, factor) };
   const findLayer = ciFinder(doc.layers), findBlock = ciFinder(doc.blocks);
   const srcLayers = new Map(src.layers.map((L) => [L.name, L])), srcBlocks = new Map(src.blocks.map((b) => [b.name, b]));
   const layerMap = new Map(), blockMap = new Map();
@@ -276,6 +284,18 @@ export function planPaste(doc, clip) {
     plan.ents.push(e);
   });
   plan.groups = clip.groups || [];
+  plan.vpSkipped = doc._vps ? 0 : src.viewports.length; // pencere yalnız paftada olur
+  if (doc._vps) for (const v of src.viewports) {
+    const was = v.clipUid;
+    freshIdentity(doc, v, { uid: true });
+    v.layer = typeof v.layer === 'string' && v.layer ? mapLayer(v.layer) : '0';
+    v.clipUid = (was && uidMap.get(was)) || null; // sınırı panoda yoksa dikdörtgen olur
+    if (v.frozenLayers) v.frozenLayers = v.frozenLayers.map(findLayer).filter(Boolean);
+    if (v.layerOvr) v.layerOvr = mapOvr(v.layerOvr, findLayer);
+    if (m) transformEntity(v, m);
+    scaleVpModel(v, modelF); // 1:N ölçeği ve gösterilen yer korunur
+    plan.ents.push(v);
+  }
   for (const { key, def } of clip.ltypes) if (!doc.ltypes.has(key)) plan.ltypes.set(key, structuredClone(def));
   for (const s of clip.textStyles) { const k = String(s.name).toUpperCase(); if (!doc.textStyles.has(k)) plan.textStyles.set(k, structuredClone(s)); }
   redrawPasted(doc, plan, redraw);
@@ -359,6 +379,8 @@ export function pasteBlockName(doc, rnd = () => Math.floor(Math.random() * 0x100
 }
 /** Planı rastgele adlı blok olarak p noktasına ekler (props: ed.newEntityProps()). opts: bkz. installTables. Dönen: {id, name} */
 export function commitPasteBlock(doc, plan, p, props, label, opts) {
+  plan.ents = plan.ents.filter((e) => e.type !== 'VIEWPORT'); // pencere blok içinde olamaz
+  if (!plan.ents.length) return null;
   const name = pasteBlockName(doc);
   const m = translate(-plan.base[0], -plan.base[1]);
   for (const e of plan.ents) { transformEntity(e, m); delete e._srcUid; }

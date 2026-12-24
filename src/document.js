@@ -16,11 +16,15 @@ import { migrateVcad, VCAD_VERSION } from './vcad-migrate.js';
 import { keepReplaced, copyGroups } from './replaced.js';
 import { clearErased } from './oops.js';
 import { trimUndo } from './undomem.js';
-import { freshIdentity, ensureUniqueHandles } from './dxfident.js';
+import { freshIdentity, ensureUniqueHandles, normHandle } from './dxfident.js';
 import { takePrebuilt, takePrebuiltExtents, releasePrebuilt } from './perfworker.js'; // d2/perfworker
 import { nativizeMLeader, transformMLeader } from './mleader.js'; // d3b/annot
 import { annoHidden } from './annoscale.js'; // anno/annoscale
 import { newItemId } from './itemid.js';
+import { normalizeVp, transformVp, linkVps } from './layout/vp.js'; // r6-pafta
+import { loadVpItems, syncVpItems, vpPrims } from './layout/vpitems.js';
+import { keepEmptyLayout } from './layout/names.js';
+import { editingFrozen } from './vplayers.js';
 import { t } from './i18n.js';
 import { OCS_TYPES, isTilted, normalOf, ocsTransform, turnNormal } from './ocs.js';
 import { scaleDv, swapEnds } from './dim/vars.js';
@@ -168,8 +172,8 @@ export class CadDocument {
         if (e.type === 'VIEWPORT') {
           // kâğıt alanının kendi (genel) penceresi: ID 1 ya da paftanın ilk, durum=1 penceresi (LibreDWG ID'leri yeniden numaralandırır)
           const first = !tgt._vpSeen; tgt._vpSeen = true;
-          if (e.viewportId === 1 || (first && e.status === 1)) continue;
-          if (e.status !== 0 && e.viewHeight > 0 && e.height > 0) tgt.viewports.push(e);
+          if (e.viewportId === 1 || (first && (e.status === 1 || e.status === 0))) continue;
+          if (e.viewHeight > 0 && e.height > 0) tgt.viewports.push(normalizeVp(e)); // r6-pafta: kapalı (68 = 0) pencere de saklanır
         }
         else tgt.entities.push(e);
         continue;
@@ -178,8 +182,9 @@ export class CadDocument {
       this._insert(e);
     }
     for (const l of lays.values()) delete l._vpSeen;
-    this.layouts = [...lays.values()].filter((l) => l.entities.length || l.viewports.length).sort((a, b) => a.tab - b.tab);
+    this.layouts = [...lays.values()].filter((l) => l.entities.length || l.viewports.length || keepEmptyLayout(l.name)).sort((a, b) => a.tab - b.tab);
     for (const fn of EXT.loadHooks) { try { fn(db, this); } catch (err) { console.warn('Eklenti yükleme kancası hatası', err); } }
+    linkVps(this.layouts, db.x2?.vps, normHandle, ensureUid); // r6-pafta
     this.reindex();
     releasePrebuilt(); // d2/perfworker: işçi geometrisi tek kullanımlık
     this.emit('load');
@@ -218,6 +223,7 @@ export class CadDocument {
     Object.defineProperty(pd, '_model', { value: this }); // Ü2.10a: dinamik blok adı (src/dxf/effname.js); döngü kopya/JSON'a girmez
     pd.isPaper = true; // anno/annoscale: kâğıt alanında ek açıklama ölçeği uygulanmaz
     for (const e of layout.entities) pd._insert(e);
+    loadVpItems(pd, layout); // r6-pafta: pencereler seçilebilir öğedir (src/layout/vpitems.js)
     pd.reindex();
     layout._doc = pd;
     return pd;
@@ -246,6 +252,7 @@ export class CadDocument {
     restoreGroups(this, o.groups, map);
     this.layouts = (o.layouts || []).map((l) => ({ ...l }));
     for (const k of EXT.nativeHooks || []) { try { k.load(this, o.docExt?.[k.key]); } catch (err) { console.warn('Eklenti proje kancası hatası', err); } }
+    linkVps(this.layouts, this._x2?.vps || o.docExt?.x2?.vps, normHandle, ensureUid, true); // r6-pafta: önceki sürümün pencere alanları
     this.reindex();
     this.emit('load');
   }
@@ -281,6 +288,7 @@ export class CadDocument {
     this._build(it);
     this.items.set(id, it);
     if (this.grid) this.grid.add(it);
+    if (this._vps && e.type === 'VIEWPORT') return it; // r6-pafta: pencere çizim sırasında yer almaz
     if (index < 0 || index > this.order.length) this.order.push(id); else this.order.splice(index, 0, id);
     return it;
   }
@@ -302,6 +310,7 @@ export class CadDocument {
     const pre = takePrebuilt(it.e); // d2/perfworker: doc.load sırasında işçide hazırlanmış ilkeller (yoksa null)
     if (it.cost) this._uncost(it);
     if (pre) { this._cost(it, pre.cost, pre.trunc); it.prims = pre.prims; it.snaps = null; it.bbox = pre.bbox; if (this.grid && this.items.has(it.id)) this.grid.add(it); return; }
+    if (this._vps && it.e.type === 'VIEWPORT') { it.prims = vpPrims(it.e, this); it.snaps = null; it.bbox = primsBBox(it.prims); if (this.grid && this.items.has(it.id)) this.grid.add(it); return; } // r6-pafta
     const prims = [];
     const pass = newTessPass(TESS_LIMITS.doc - this.tessUsed);
     try { tess(it.e, { m: I, layer: null, color: null, blocks: this.blocks, depth: 0, styles: this.textStyles, pass }, prims); } catch (err) { console.warn('Çizilemeyen varlık', it.e?.type, err); }
@@ -335,12 +344,12 @@ export class CadDocument {
   }
 
   isVisible(it) {
-    if (!layerShown(this.layers, it.e.layer)) return false;
+    if (!layerShown(this.layers, it.e.layer) || editingFrozen(this, it.e.layer)) return false;
     return !(it.e?._anno && annoHidden(this, it.e)); // anno/annoscale: ANNOALLVISIBLE = 0 iken geçerli ölçeği desteklemeyen
   }
 
-  primVisible(p) {
-    return layerShown(this.layers, p.layer);
+  primVisible(p, editing = false) {
+    return layerShown(this.layers, p.layer) && !(editing && editingFrozen(this, p.layer));
   }
 
   isLocked(it) { return !!this.layers.get(it.e.layer)?.locked; }
@@ -408,6 +417,12 @@ export class CadDocument {
   }
 
   _applyChanges(changes, side) {
+    this._applyChanges0(changes, side);
+    if (this._vps) syncVpItems(this, changes); // r6-pafta
+  }
+  /** r6-pafta: öğeyi değişiklik kaydı olmadan bırakır (pencere listesi dışarıdan değişti) */
+  _dropItem(id) { const it = this.items.get(id); if (!it) return; this.grid?.remove(it); this._uncost(it); this.items.delete(id); const i = this.order.indexOf(id); if (i >= 0) this.order.splice(i, 1); }
+  _applyChanges0(changes, side) {
     let plain = 0, plainIns = 0; // bu konumlara kadarki silmeler / eklemeler tek tek yapılır
     for (let k = 0; k < changes.length; k++) {
       const c = changes[k];
@@ -437,7 +452,7 @@ export class CadDocument {
           // ardışık çok sayıda ekleme (geri alınan SİL): kayıtlı konumlara tek geçişte (perf.js placeInserted)
           let r = k; const seen = new Set();
           while (r < changes.length) { const x = changes[r]; if (x[side] == null || this.items.has(x.id) || seen.has(x.id)) break; seen.add(x.id); r++; }
-          if (r - k >= 64) { this._insertRun(changes, k, r, side); k = r - 1; continue; }
+          if (r - k >= 64 && !(this._vps && changes.slice(k, r).some((x) => x[side].type === 'VIEWPORT'))) { this._insertRun(changes, k, r, side); k = r - 1; continue; }
           plainIns = r;
         }
         this._insert(clone(data), c.id, c.index ?? -1);
@@ -608,6 +623,7 @@ export function transformEntity(e, m, opts) {
   const ang = Math.atan2(mm[1], mm[0]); // aynada: 2α (ayna ekseni açısının iki katı)
   const phi = (a) => Math.atan2(mm[1] * Math.cos(a) + mm[3] * Math.sin(a), mm[0] * Math.cos(a) + mm[2] * Math.sin(a));
 
+  if (e.type === 'VIEWPORT') { transformVp(e, m); return; } // r6-pafta
   if (nativizeMLeader(e)) { transformMLeader(e, m); return; } // d3b/annot: yerel MLEADER noktaları dönüşür (_xf yerine)
   if (['ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'MULTILEADER', 'MLEADER', 'ACAD_TABLE', 'TOLERANCE', '3DSOLID', 'REGION', 'BODY', 'VSOLID', 'OLE2FRAME', 'OLEFRAME'].includes(e.type) // VSOLID: d3a/kernel3d (ağ _xf ile, kernel3d/mesh.js xfMesh)
     || (e.type === 'DIMENSION' && !e._native) || e._pass?.raw) { // _pass.raw: ham saklanan bilinmeyen varlık (dxfpass.js)

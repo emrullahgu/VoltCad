@@ -381,7 +381,7 @@ async function linetype(eng) {
 }
 
 async function zoom(eng) {
-  if (eng.host.app?.floating && await eng.drive('ZOOM')) return undefined; // MSPACE: görünüm pencerenin ortasına göredir (src/plot/floating.js)
+  if (eng.host.app?.mspace && await eng.drive('ZOOM')) return undefined; // MSPACE: görünüm pencerenin ortasına göredir (src/layout/region.js)
   const r = await eng.ask(t('ZOOM seçeneği [All/Center/Extents/Previous/Scale/Window/Object]: '), { kws: ['All', 'Center', 'Dynamic', 'Extents', 'Left', 'Previous', 'Scale', 'Window', 'Object', 'Right', 'Vmax'], num: true, scale: true });
   const R = eng.host.app?.renderer, ed = eng.ed, win = (a, b) => { pushView(ed); R?.zoomBox?.([Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])], 0); };
   const size = () => { const v = R?.viewRect?.() || [0, 0, 1, 1]; return { c: [(v[0] + v[2]) / 2, (v[1] + v[3]) / 2], w: Math.abs(v[2] - v[0]), h: Math.abs(v[3] - v[1]) }; };

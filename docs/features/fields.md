@@ -67,6 +67,7 @@ Alan `%<` ile başlar, `>%` ile biter. İç içe olabilir. İki yazım vardır.
 | Dosya | `DOSYA`, `DOSYAADI`, `DOSYAYOLU`, `KLASOR` | `\AcVar Filename` | Biçim `%fnN` (aşağıda) |
 | Pafta adı | `PAFTA` | `\AcVar CTab`, `\AcSm Sheet.Title` | Alanın bulunduğu pafta; modelde `Model` |
 | Pafta no | `PAFTANO` | `\AcSm Sheet.Number` | Pafta sekme sırası (1'den); modelde boş |
+| Sayfa no | `SAYFANO` | — | `SAYFA` ile verilen numara, boşsa sekme sırası. Modelde boş |
 | Pafta sayısı | `PAFTASAYISI` | `\AcSm SheetSet.SheetCount` | Çizimdeki pafta sayısı |
 | Ölçek | `OLCEK` | — | Paftanın görünüm pencerelerinin 1:N değerleri; modelde boş |
 | Proje adı | `PROJE` | `\AcVar Title`, `\AcSm SheetSet.ProjectName` | Proje verisi; boşsa uzantısız dosya adı |
@@ -164,7 +165,7 @@ Türkçe yerel kuralları uygulanır: i → İ, I → ı.
 
 FIELD iletişim kutusu, seçilen birim ve hane ayarlarından iki sözdiziminde de aynı sonucu veren kodu üretir. Testte doğrulanır.
 
-**Ölçek:** `N` sayının yerini tutar. Varsayılan `1/N` (antetteki ÖLÇEK yazısıyla aynı). Örnekler: `%<OLCEK|1:N>%` → `1:50`. Birden çok farklı ölçekli pencere varsa değerler `, ` ile ayrılır. Yuvarlama `titleblock.js scaleText` ile aynıdır.
+**Ölçek:** `N` sayının yerini tutar. Varsayılan `1/N` (antetteki ÖLÇEK yazısıyla aynı). Örnekler: `%<OLCEK|1:N>%` → `1:50`, büyütmede `2:1`. Birden çok farklı ölçekli pencere varsa değerler `, ` ile ayrılır. Yuvarlama `titleblock.js scaleText` ile aynıdır.
 
 ## Değerlendirme
 
@@ -213,7 +214,7 @@ Kodlar (`TB_FIELD_CODES`):
 | YAPI_SAHIBI | `%<YAPISAHIBI>%` |
 | MUELLIF | `%<MUELLIF>%` |
 | PAFTA_ADI | `%<PAFTA>%` |
-| PAFTA_NO | `%<PAFTANO\|00>%` |
+| PAFTA_NO | `%<SAYFANO\|00>%` (yeni antet); `%<PAFTANO\|00>%` (sekme sırası) |
 | OLCEK | `%<OLCEK>%` |
 | TARIH | `%<KAYITTARIHI>%` |
 

@@ -9,6 +9,7 @@ import { colorToRaw, upName } from '../vplayers.js';
 import { trToCode } from '../layerstates.js';
 import { normHandle } from '../dxfident.js';
 import { pruneDynRecord } from './x2prune.js';
+import { vpFlags, clipItem } from '../layout/vp.js'; // r6-pafta
 
 const up = upName, nH = (h) => normHandle(h);
 const hv = (h) => parseInt(h, 16);
@@ -103,7 +104,7 @@ const VP_2004 = new Set([12, 22, 13, 23, 14, 24, 15, 25, 16, 26, 36, 17, 27, 37,
 const vpSub = (p) => p.findIndex((q) => q[0] === 100 && String(q[1]).trim() === 'AcDbViewport');
 /** Değeri değiştir; sayısal olarak aynıysa kaynaktaki yazım kalır */
 function put(p, from, c, v) {
-  const s = c === 90 ? String(v) : numS(v);
+  const s = c === 90 || c === 68 ? String(v) : numS(v);
   for (let i = from + 1; i < p.length && p[i][0] < 1000; i++) if (p[i][0] === c) { if (!same(p[i][1], s)) p[i] = [c, s, p[i][2]]; return; }
   let at = p.findIndex((q) => q[0] >= 1000); if (at < 0) at = p.length;
   p.splice(at, 0, [c, s]);
@@ -117,7 +118,10 @@ function vpFields(p, vp, layerH) {
   pt(12, vp.displayCenter); pt(17, vp.targetPoint, true);
   if (vp.viewHeight > 0) put(p, a, 45, vp.viewHeight);
   if (Number.isFinite(vp.twistAngle)) put(p, a, 51, vp.twistAngle);
-  if (Number.isInteger(vp.statusBitFlags)) put(p, a, 90, vp.locked === undefined ? vp.statusBitFlags : (vp.statusBitFlags & ~16384) | (vp.locked ? 16384 : 0));
+  const get = (c) => parseInt(p.find((q, i) => i > a && q[0] === c)?.[1], 10);
+  put(p, a, 90, vpFlags(vp, Number.isInteger(vp.statusBitFlags) ? vp.statusBitFlags : get(90) || 32864)); // r6-pafta: kilit, kapalı
+  const st = get(68);
+  if (vp.off ? st !== 0 : !st) put(p, a, 68, vp.off ? 0 : get(69) || 2);
   const want = [...new Set((vp.frozenLayers || []).map((n) => layerH(up(n))).filter(Boolean))];
   const have = p.map((q, i) => (i > a && (q[0] === 331 || q[0] === 341) ? i : -1)).filter((i) => i >= 0);
   const cur = have.map((i) => nH(p[i][1]));
@@ -138,6 +142,15 @@ function vpFromLib(p, vp) {
   pt(110, vp.ucsOrigin, true); pt(111, vp.ucsXAxis, true); pt(112, vp.ucsYAxis, true);
 }
 const NONRECT = 65536; // 90: dikdörtgen olmayan kırpma
+/** r6-pafta: pencerenin sınır nesnesi (340) ve 90 biti. h: yazılan tutamaç ya da null (dikdörtgen) */
+function vpClip(p, h) {
+  const a = vpSub(p);
+  if (a < 0) return;
+  const i = p.findIndex((q, j) => j > a && q[0] === 340), at = p.findIndex((q, j) => j > a && q[0] === 90);
+  if (h) { if (i >= 0) { if (nH(p[i][1]) !== nH(h)) p[i] = [340, h, p[i][2]]; } else p.splice(at < 0 ? p.length : at + 1, 0, [340, h]); } else if (i >= 0) p.splice(i, 1);
+  const f = parseInt(p.find((q, j) => j > a && q[0] === 90)?.[1], 10) || 32864;
+  put(p, a, 90, h ? f | NONRECT : f & ~NONRECT);
+}
 
 // ---------------------------------------------------------------- geçersiz kılmalar
 
@@ -248,7 +261,7 @@ export function x2Full(c) {
   const { doc, P, em } = c, x = doc._x2;
   const st = lastX2Stats = { frozen: 0, ovr: 0, sort: 0, dyn: 0, dynLost: 0, xdict: 0, xdLost: 0 };
   const vps = [...c.vpH];
-  if (!x && !c.order && !vps.some(([v]) => v.frozenLayers?.length || v.layerOvr || v.statusBitFlags != null)) return st;
+  if (!x && !c.order && !vps.some(([v]) => v.frozenLayers?.length || v.layerOvr || v.statusBitFlags != null || v.clipUid)) return st;
   const R = new Recs(P, c.H, true); // AC1018: CLASS 91 yazılmıyor (şablonla aynı)
   const layerH = (n) => R.layer.get(n)?.h;
   // 1) pencereler
@@ -256,7 +269,7 @@ export function x2Full(c) {
     const r = R.byH.get(h);
     if (!r) continue;
     const raw = x?.vps?.[nH(vp.handle)], a = vpSub(r.p);
-    let noClip = false, clipped = false;
+    let clip = null;
     if (raw) {
       const b = raw.body, ba = vpSub(b);
       for (let i = ba + 1; ba >= 0 && i < b.length; i++) {
@@ -265,16 +278,14 @@ export function x2Full(c) {
         const at = r.p.findIndex((q, j) => j > a && q[0] === k);
         if (at >= 0) r.p[at] = [k, em.enc(v)]; else r.p.push([k, em.enc(v)]);
       }
-      const clip = nH(b.find((q, i) => i > ba && q[0] === 340)?.[1]), ch = clip && em.resolve(clip);
-      if (ch) r.p.splice(r.p.findIndex((q, j) => j > a && q[0] === 90) + 1, 0, [340, ch]); // dikdörtgen olmayan pencerenin sınırı
-      else if (clip) noClip = true;
+      const ch = nH(b.find((q, i) => i > ba && q[0] === 340)?.[1]);
+      if (ch) clip = em.resolve(ch); // dikdörtgen olmayan pencerenin sınırı
     } else {
       vpFromLib(r.p, vp);
-      const ch = vp.statusBitFlags & NONRECT ? em.resolve(nH(vp.clippingBoundaryId)) : null; // r5-plot: DWG'den okunan kırpma sınırı
-      if (ch) { r.p.splice(r.p.findIndex((q, j) => j > a && q[0] === 90) + 1, 0, [340, ch]); clipped = true; }
+      if (vp.statusBitFlags & NONRECT) clip = em.resolve(nH(vp.clippingBoundaryId)); // r5-plot: DWG'den okunan kırpma sınırı
     }
     vpFields(r.p, vp, layerH);
-    if (noClip || (!raw && !clipped && vp.statusBitFlags & NONRECT)) put(r.p, a, 90, (vp.statusBitFlags || 32864) & ~NONRECT);
+    vpClip(r.p, 'clipUid' in vp ? c.clipH?.get(vp.clipUid) || null : clip); // r6-pafta
     st.frozen += vp.frozenLayers?.length || 0;
   }
   // 2) uzantı sözlükleri ve XDATA (katman, blok kaydı, LAYOUT)
@@ -362,10 +373,20 @@ export function x2Patch(out, doc, d, c) {
   const layerH = (n) => R.layer.get(n)?.h;
   const vpH = new Map();
   for (const L of doc.layouts || []) for (const vp of L.viewports || []) { const h = nH(vp.handle); if (h && R.byH.get(h)?.t === 'VIEWPORT') vpH.set(vp, h); }
+  // r6-pafta: sınır nesnesinin çıktıdaki tutamacı (değişen nesne yeniden yazılmış olabilir)
+  const clipOf = (vp) => {
+    for (const L of doc.layouts || []) if (L.viewports?.includes(vp)) {
+      const e = L._doc ? clipItem(L._doc, vp)?.e : (L.entities || []).find((x) => x.uid === vp.clipUid), h = e && (c.entH.get(entKey(e))?.[0] || nH(e.handle));
+      return h && R.byH.has(nH(h)) ? h : null;
+    }
+    return null;
+  };
+  for (const [vp, h] of vpH) if (vp.clipUid) vpClip(R.byH.get(h).p, clipOf(vp));
   for (const vp of d?.vps || []) {
     const r = R.byH.get(vpH.get(vp));
     if (!r) { stats.vpFailed++; continue; }
     vpFields(r.p, vp, layerH);
+    if ('clipUid' in vp) vpClip(r.p, vp.clipUid ? clipOf(vp) : null);
     const i = r.p.findIndex((p) => p[0] === 8);
     if (i >= 0 && vp.layer && keyOf(r.p[i][1]) !== up(vp.layer)) r.p[i] = [8, c.esc(vp.layer), r.p[i][2]];
     stats.vps++;
@@ -378,9 +399,11 @@ export function x2Patch(out, doc, d, c) {
     for (const r of R.r) if (r.t === 'VIEWPORT' && r.own === br) id = Math.max(id, parseInt(R.val(r, 69), 10) || 0);
     for (const q of end.before || []) id = Math.max(id, q.id || 0);
     const want = nH(vp.handle), h = want && !R.byH.has(want) ? want : R.H(), z = (l) => l.map(([k, v]) => [k, numS(v)]);
+    c.use?.(h); // r6-pafta: belgedeki tutamaç da $HANDSEED'e ve sonraki tutamaçlara sayılır
     const p = [[0, 'VIEWPORT'], [5, h], [330, br], [100, 'AcDbEntity'], [67, '1'], [8, layerH(up(vp.layer || '0')) ? c.esc(vp.layer || '0') : '0'], [100, 'AcDbViewport'],
       ...z([[10, 0], [20, 0], [30, 0], [40, 1], [41, 1]]), [68, String(id + 1)], [69, String(id + 1)], ...z([[12, 0], [22, 0], ...NEW_VP]), [72, '1000'], [90, '32864'], [1, ''], [281, '0'], [71, '1'], [74, '0'], ...z(NEW_VP2), [79, '0'], [146, '0.0']];
     vpFields(p, vp, layerH);
+    if (vp.clipUid) vpClip(p, clipOf(vp));
     const r = { t: 'VIEWPORT', p, h, own: br, id: id + 1, sec: active ? 'ENTITIES' : 'BLOCKS' };
     (end.before ||= []).push(r); R.byH.set(h, r); vpH.set(vp, h); stats.vps++;
   }
