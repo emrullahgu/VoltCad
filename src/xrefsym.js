@@ -40,7 +40,6 @@ export function renameXref(doc, name, to) {
   };
   tab(doc.textStyles, D.styles, maps.styles);
   tab(doc.ltypes, D.ltypes, maps.ltypes);
-  if (maps.styles.size) for (const [k, d] of doc.ltypes) { const r = renameLtypeStyles(d, maps.styles); if (r !== d) doc.ltypes.set(k, r); }
   const own = (x) => ({ ...x, ...(x._xdep === name ? { _xdep: to } : {}) });
   refill(doc.layers, [...doc.layers].map(([k, L]) => (maps.layers.has(k) ? [maps.layers.get(k), own({ ...L, name: maps.layers.get(k) })] : [k, L])));
   const swap = (l) => (l?.includes(name) ? l.map((n) => (n === name ? to : n)) : l);
@@ -53,7 +52,7 @@ export function renameXref(doc, name, to) {
     return [n, own({ ...b, name: n, ...(x2 ? { _xref: x2 } : {}) })];
   }));
   const ref = renameHostRefs(doc, maps); // bağımlı blokların ve referansın kendi içeriği dahil
-  return { ...ref, newLayers: [...maps.layers] };
+  return { ...ref, newLayers: [...maps.layers], ltypeMap: maps.ltypes };
 }
 
 export const XBIND_KINDS = ['layers', 'ltypes', 'styles', 'blocks'];
@@ -90,12 +89,12 @@ export function xbindSymbols(doc, items) {
     if (kind === 'styles') T.styles.set(up(tgt), { ...src, name: tgt });
     else if (kind === 'ltypes') {
       for (const q of src.elems || []) need('styles', q.style);
-      T.ltypes.set(up(tgt), renameLtypeStyles({ ...src, name: tgt }, maps.styles));
+      T.ltypes.set(up(tgt), { ...renameLtypeStyles({ ...src, name: tgt }, maps.styles), _keep: true }); // _keep: kullanılmasa da DXF'e yazılır
     } else if (kind === 'layers') {
       need('ltypes', src.lt);
       T.layers.set(tgt, { name: tgt, off: false, frozen: false, locked: false, ...pickLayerProps(src), ...(maps.ltypes.has(up(src.lt)) ? { lt: up(maps.ltypes.get(up(src.lt))) } : {}) });
     } else {
-      const nb = { name: tgt, basePoint: src.basePoint, entities: [] };
+      const nb = { name: tgt, basePoint: src.basePoint, entities: [], _keep: true };
       T.blocks.set(tgt, nb);
       (src.entities || []).forEach(visit);
       nb.entities = (src.entities || []).map((e) => { const c = structuredClone(renameRefs(e, maps)); for (const q of [c, ...(c.attribs || [])]) { delete q.uid; delete q.handle; } return c; });

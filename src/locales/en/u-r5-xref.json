@@ -48,5 +48,6 @@
   "Dış referans arama klasörü": "External reference search folder",
   "ağ klasörüne izin verilmedi; \"Eksik dosyaları klasörde ara…\" ile klasörü seçin": "access to the network folder is not allowed; choose the folder with \"Search a folder for missing files…\"",
   "dosya çok büyük (en çok 512 MB)": "the file is too large (512 MB at most)",
-  "dosya okunamadı ya da DWG / DXF değil": "the file could not be read or is not DWG / DXF"
+  "dosya okunamadı ya da DWG / DXF değil": "the file could not be read or is not DWG / DXF",
+  "XCLIP sınır çerçevesi: 0 gizli, 1 ekranda ve çıktıda görünür, 2 yalnız ekranda görünür": "XCLIP boundary frame: 0 hidden, 1 visible on screen and in plots, 2 visible on screen only"
 }

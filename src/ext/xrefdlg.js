@@ -7,7 +7,7 @@
 //   XOPEN / XAC               referans dosyasını yeni sekmede aç
 //   REFEDIT / REFDUZENLE      bloğu yerinde düzenle (BEDIT); dış referansta dosyasını aç · REFCLOSE: kaydet / vazgeç
 import { registerCommand, registerAction, registerMenuItem, registerInit, registry, onActiveDoc } from '../ext-api.js';
-import { XREF_STATUS, isXrefBlock, xrefBlocks, setXrefMeta, candidatePaths, makeStoredPath, baseName, samePath, listXrefs } from '../xref.js';
+import { XREF_STATUS, isXrefBlock, xrefBlocks, setXrefMeta, xrefCandidates, makeStoredPath, baseName, samePath } from '../xref.js';
 import { renameXref, xrefNameError, listDependents, xbindSymbols, XBIND_KINDS } from '../xrefsym.js';
 import { xrefUi as U } from './xref.js';
 import { t, tn, N_ } from '../i18n.js';
@@ -102,21 +102,25 @@ export async function openRefs(names) {
   for (const n of names) {
     const x = doc.blocks.get(n)?._xref;
     if (!x) continue;
-    const f = (await U.readCandidates(candidatePaths(x.path, host, x.found), host, x.path)) || (!desk() ? U.cacheGet(doc, x.file || x.path, x.hash) : null);
+    const f = (await U.readCandidates(xrefCandidates(doc, n, host), host, x.path)) || (!desk() ? U.cacheGet(doc, x.file || x.path, x.hash) : null);
     if (f) found.push(f); else msg(t('"{name}" dosyası bulunamadı: {path}', { name: n, path: x.path || x.file || '—' }), true);
   }
   for (const f of found) { if (f.path) S.opened.add(f.path); await core.openAny(f.name, f.data.slice(0), f.path || null); }
   return found.length;
 }
 async function openCmd(ed) { const one = currentXref(ed), n = one ? [one] : await U.askNames(ed, t('Açılacak dış referans')); if (n) await openRefs(n); }
+/** XOPEN ile açılan dosyalardan biri (önceden "değişmiş" görünmeyen) diskte değişti mi */
+export async function openedChanged(doc) {
+  const mine = () => [...xrefBlocks(doc).values()].filter((b) => [...S.opened].some((p) => samePath(b._xref.found, p)));
+  const old = mine().filter((b) => b._xref.status === XREF_STATUS.RELOAD).length, only = new Set(mine().map((b) => b._xref.found));
+  return only.size > 0 && (await U.checkStatus(doc, { quiet: true, only })) > old;
+}
 registerInit((host) => {
   if (!model()?.on) return;
   onActiveDoc((k, info) => {
     if (k !== 'load' || !info?.switch || !S.opened.size || !desk()) return;
     setTimeout(async () => {
-      const doc = model(), old = listXrefs(doc).filter((r) => r.status === XREF_STATUS.RELOAD).length;
-      const only = new Set([...S.opened].filter((p) => [...xrefBlocks(doc).values()].some((b) => samePath(b._xref.found, p))));
-      if (only.size && (await U.checkStatus(doc, { quiet: true, only })) > old) msg(t('Açtığınız dış referans dosyası değişti — XREF paletinden "Yeniden yükle" ile güncelleyin'), true);
+      if (await openedChanged(model())) msg(t('Açtığınız dış referans dosyası değişti — XREF paletinden "Yeniden yükle" ile güncelleyin'), true);
     }, 0);
   }, host?.modelDoc ? host : { modelDoc: model() });
 });
@@ -172,8 +176,8 @@ export async function searchMissing() {
   }
   const r = await U.resolveAll(doc, { silent: true, host });
   // iç içe eksikler üst referansın yeniden yüklenmesiyle gelir
-  const tops = new Set(missing().filter(([n]) => hit.has(n)).flatMap(([, b]) => (b._xref.parents || []).filter((p) => doc.blocks.get(p)?._xref?.status === XREF_STATUS.LOADED)));
-  if (tops.size) await U.reloadXrefs([...tops]);
+  const tops = new Set(missing().filter(([n, b]) => hit.has(n) || (!d?.call && U.cacheGet(doc, b._xref.path || b._xref.file, b._xref.hash))).flatMap(([, b]) => (b._xref.parents || []).filter((p) => doc.blocks.get(p)?._xref?.status === XREF_STATUS.LOADED)));
+  if (tops.size) await U.reloadXrefs([...tops], { cached: true });
   if (hit.size || r.loaded) doc.dirty = true;
   U.onRefresh();
   const left = missing().length;

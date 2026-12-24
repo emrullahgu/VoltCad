@@ -275,7 +275,7 @@ export function applyXclip(e, prims, blocks, { frame = 0, frameLayer = null } = 
   const poly = worldClipPolygon(e, blocks?.get?.(e.name));
   if (!poly) return prims;
   const res = clipPrims(prims, poly, !!e._xclip.invert);
-  if (frame >= 1) res.push({ t: 'pl', pts: poly.slice(), closed: true, curve: false, layer: frameLayer || e.layer || '0', color: null, lt: null, lw: null, lts: 1, _xclipFrame: true });
+  if (frame >= 1) res.push({ t: 'pl', pts: poly.slice(), closed: true, curve: false, layer: frameLayer || e.layer || '0', color: null, lt: null, lw: null, lts: 1, _xclipFrame: true, ...(frame === 2 ? { noplot: true } : {}) }); // 2: ekranda var, çıktıda yok
   return res;
 }
 
@@ -346,13 +346,13 @@ export function spatialFilterPairs(c, { handle, owner, num, bounds = null }) {
   for (const v of [...id, ...id]) r.push([40, v]);
   return r;
 }
-/** Ters kırpma sınırı: içeriği (bounds) aşan dış dikdörtgen, en yakın köşeye köprü ve ters yönde delik */
+/** Ters kırpma sınırı: içeriği (bounds) aşan dış dikdörtgen, en soldaki köşeye köprü (deliğin kenarını kesemez) ve ters yönde delik */
 export function keyhole(pts, bounds) {
   const b = bboxOf([...pts, ...(bounds && bounds.every(Number.isFinite) ? bounds : [])]), d = Math.max(b[2] - b[0], b[3] - b[1]) * 0.05 || 1;
   const o = [b[0] - d, b[1] - d, b[2] + d, b[3] + d], hole = pairsOf(pts);
   if (polygonArea(pts) > 0) hole.reverse();
   let k = 0;
-  hole.forEach((q, i) => { if (Math.hypot(q[0] - o[0], q[1] - o[1]) < Math.hypot(hole[k][0] - o[0], hole[k][1] - o[1])) k = i; });
+  hole.forEach((q, i) => { if (q[0] < hole[k][0] || (q[0] === hole[k][0] && q[1] < hole[k][1])) k = i; });
   const h = [...hole.slice(k), ...hole.slice(0, k + 1)];
   return [o[0], o[1], o[2], o[1], o[2], o[3], o[0], o[3], o[0], o[1], ...h.flat()];
 }
@@ -377,8 +377,8 @@ export function clipFromFilter(f, cur = null) {
   if (cur) {
     const b = bboxOf(cur.pts), eps = 1e-6 * Math.max(1, b[2] - b[0], b[3] - b[1], ...b.map(Math.abs)), extra = cur.invert ? 6 : 0;
     const has = (q) => (q.length === cur.pts.length + 2 * extra) && pairsOf(cur.pts).every(([x, y]) => pairsOf(q).some((r) => near(r[0], x, eps) && near(r[1], y, eps)));
-    if ((cur.on !== false) === !!f.on && (has(pts) || has(p))) return cur; // has(p): eski VoltCAD dosyası (matrisi yanlış yazılmıştı)
-    if (cur.on === false && (has(pts) || has(p))) return { ...cur, on: !!f.on };
+    // has(p): eski VoltCAD dosyası (matrisi yanlış yazılmıştı). Yalnız açık / kapalı durumu değişmişse sınır ve ters bilgisi korunur
+    if (has(pts) || has(p)) return (cur.on !== false) === !!f.on ? cur : { ...cur, on: !!f.on };
   }
   return { pts: pts.map((v) => +v.toPrecision(15)), invert: false, on: !!f.on };
 }

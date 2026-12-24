@@ -55,7 +55,7 @@ registerAction('textstyle', async () => {
     return h('tr', {}, h('td', {}, name || st.name), h('td', {}, font), h('td', { style: 'white-space:nowrap' }, fam), h('td', {}, fh), h('td', {}, wf), h('td', {}, ob));
   };
   const res = await wideDlg(H, (f, resolve, close) => {
-    const body = h('tbody', {}, ...[...before.values()].map((s) => addRow(s)));
+    const body = h('tbody', {}, ...[...before].filter(([k]) => !k.includes('|')).map(([, s]) => addRow(s)) /* dış referansın stilleri dosyasından gelir */);
     f.append(h('h2', {}, t('Yazı stilleri (STYLE)')),
       h('div', { style: 'overflow:auto;max-height:50vh' }, h('table', { class: 'count-table panel-table' },
         h('thead', {}, h('tr', {}, ...[t('Stil'), t('Yazı tipi dosyası'), t('Ekranda kullanılan'), t('Sabit yük.'), t('Genişlik'), t('Eğiklik °')].map((tt) => h('th', {}, tt)))), body)),
@@ -67,10 +67,12 @@ registerAction('textstyle', async () => {
         h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Uygula'))));
   });
   if (!res) return;
-  const after = new Map();
+  const after = new Map([...before].filter(([k]) => k.includes('|') || md.textStyles.has(k))); // sıra ve bağımlı stiller korunur
+  const seen = new Set();
   for (const r of rows) {
     const nm = (r.name ? r.name.value : r.st.name).trim();
-    if (!nm || after.has(nm.toUpperCase())) continue;
+    if (!nm || nm.includes('|') || seen.has(nm.toUpperCase())) continue;
+    seen.add(nm.toUpperCase());
     const wf = +r.wf.value, ob = +r.ob.value, fh = +r.fh.value;
     // u2-9-shx-font: withFont — yazı tipi değiştiyse eski TrueType aile adı (XDATA) atılır
     after.set(nm.toUpperCase(), { ...withFont(r.st, r.font.value.trim() || r.st.font || ''), name: nm, widthFactor: wf > 0 ? wf : 1,

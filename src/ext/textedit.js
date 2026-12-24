@@ -234,7 +234,7 @@ registerTool('dtext', (ed) => {
         st.just = j; st.phase = 'start'; promptStart(); return true;
       }
       if (st.phase === 'style') {
-        const s2 = ed.doc.textStyles?.get(up) || (up === 'STANDARD' ? { name: 'Standard' } : null);
+        const s2 = (!up.includes('|') && ed.doc.textStyles?.get(up)) || (up === 'STANDARD' ? { name: 'Standard' } : null);
         if (!s2) { ed.app.message(t('Yazı stili yok: {v}', { v }), true); return true; }
         useStyle(s2);
         st.phase = 'start'; promptStart(); return true;

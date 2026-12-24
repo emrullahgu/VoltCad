@@ -406,7 +406,7 @@ async function attdefDialog(ed) {
   const H = getHost(), { h } = H, doc = ed.doc;
   const last = S.lastAttdef;
   const st = { tag: '', prompt: '', value: '', invisible: false, constant: false, verify: false, preset: false, lockPosition: true, height: last?.textHeight || 2.5, rotDeg: 0, halign: 0, styleName: last?.styleName || '', below: !!last };
-  const styles = [...(doc.textStyles?.values?.() || [])].map((s) => s?.name).filter(Boolean);
+  const styles = [...(doc.textStyles?.values?.() || [])].map((s) => s?.name).filter((n) => n && !n.includes('|'));
   const r = await withDlg(null, (f, resolve, close) => {
     const err = h('p', { class: 'muted', style: 'color:var(--err,#f66);min-height:1.2em;margin:2px 0' });
     const inp = (key, attrs = {}) => h('input', { type: 'text', value: String(st[key]), ...attrs, oninput: (e) => { st[key] = e.target.value; } });

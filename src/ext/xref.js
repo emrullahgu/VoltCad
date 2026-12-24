@@ -12,13 +12,13 @@
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerLoadHook, registerNativeHook,
   registerDxfWriter, registerDxfFinalizer, registerDxfPrepare, registerXdataField, registerSysvar, getSysvar, registerInit, registerSavePathHook,
-  registerBlockWriteHook, registerPrimFilter, getHost, registry, onActiveDoc,
+  registerBlockWriteHook, registerPrimFilter, registerExtraBlocks, getHost, registry, onActiveDoc,
 } from '../ext-api.js';
 import {
   XREF_STATUS, STATUS_LABEL, CONFLICT, CONFLICT_LABEL, PATH_LABEL, buildXrefContent, loadXref, attachXref, unloadXref, detachXref, paperDeleteChanges, bindXref,
   setXrefMeta, listXrefs, listUnderlays, xrefTransaction, applySilently, rebuildRefs, candidatePaths, makeStoredPath, pathTypeOf, baseName,
   joinPath, samePath, fnv1a, unitFactor, uniqueBlockName, xrefNameFromFile, sanitizeName, markXrefsFromDb, xrefBlockWriteInfo, markDependentLayers,
-  referencesOf, isBindable, xrefBlocks, isXrefBlock,
+  referencesOf, isBindable, xrefBlocks, isXrefBlock, isNestedOnly, xrefHostPath, xrefCandidates, breakXrefCycles, dropStaleNested,
 } from '../xref.js';
 import { applyXclip, makeClip, rectPts, worldClipPolygon, encodeClip, decodeClip, chunkString, spatialFilterPairs, bboxOf, CLIP_MAX_CHUNKS, applyFileClips } from '../xclip.js';
 import { rebuildBlockRefs } from '../arrays.js';
@@ -37,7 +37,19 @@ const desk = () => (typeof window !== 'undefined' && window.desktop) || null;
 /** Geri al adımının yazılacağı belge: paftada pafta belgesi (Ctrl+Z orada çalışır) */
 const leadOf = (doc) => { const d = H()?.doc; return d && d !== doc && (doc.layouts || []).some((L) => L._doc === d) ? d : doc; };
 /** Katman adını izleyen öteki durumlar (pencere katman ayarları, süzgeçler, malzemeler) yeni ada geçer / döner */
-const layerHooks = (doc) => (fwd, res) => { for (const [a, b] of res?.newLayers || []) for (const fn of registry.layerRename || []) { try { fn(doc, fwd ? a : b, fwd ? b : a); } catch (e) { console.warn('Katman adı kancası', e); } } };
+const layerHooks = (doc) => {
+  let lts = []; // [pencere, KATMAN, eski, yeni]: pencereye özgü çizgi tipi de yeni ada geçer
+  const setLt = ([vp, u, a, b], fwd) => { const o = vp.layerOvr?.[u]; if (o?.lt === (fwd ? a : b)) vp.layerOvr = { ...vp.layerOvr, [u]: { ...o, lt: fwd ? b : a } }; };
+  return (fwd, res) => {
+    if (!fwd) lts.forEach((r) => setLt(r, false));
+    renameLayers(doc, fwd, res);
+    if (!fwd || !res?.ltypeMap?.size) return;
+    lts = [];
+    for (const L of doc.layouts || []) for (const vp of L.viewports || []) for (const [u, o] of Object.entries(vp.layerOvr || {})) { const to = o?.lt && res.ltypeMap.get(o.lt.toUpperCase()); if (to) lts.push([vp, u, o.lt, to.toUpperCase()]); }
+    lts.forEach((r) => setLt(r, true));
+  };
+};
+const renameLayers = (doc, fwd, res) => { for (const [a, b] of res?.newLayers || []) for (const fn of registry.layerRename || []) { try { fn(doc, fwd ? a : b, fwd ? b : a); } catch (e) { console.warn('Katman adı kancası', e); } } };
 const xtx = (doc, label, mutate, extra = {}) => xrefTransaction(doc, label, mutate, { onRefresh, lead: leadOf(doc), ...extra });
 const hostPath = () => H()?.app?.savePath || H()?.app?.filePath || null;
 const msg = (tt, err = false) => { const h = H(); if (h?.app?.message) h.app.message(tt, err); else h?.toast?.(tt, err); };
@@ -46,7 +58,7 @@ const msg = (tt, err = false) => { const h = H(); if (h?.app?.message) h.app.mes
 
 registerSysvar('VISRETAIN', { init: 1, scope: 'registry', type: 'int', desc: t('Dış referans katman durumları ana çizimde korunur (1) / yeniden yüklemede dosyadan alınır (0)'), normalize: (v) => (Number(v) ? 1 : 0) });
 registerSysvar('XCLIPFRAME', {
-  init: 2, type: 'int', desc: t('XCLIP sınır çerçevesi: 0 gizli, 1 görünür, 2 görünür (VoltCAD\'de çizdirmede de görünür)'),
+  init: 2, type: 'int', desc: t('XCLIP sınır çerçevesi: 0 gizli, 1 ekranda ve çıktıda görünür, 2 yalnız ekranda görünür'),
   normalize: (v) => { const n = Math.round(Number(v)); if (!(n >= 0 && n <= 2)) throw new Error(t('XCLIPFRAME 0, 1 ya da 2 olmalı')); return n; },
   onChange: () => refreshClipped(),
 });
@@ -55,6 +67,8 @@ registerSysvar('XREFTYPE', { init: 0, scope: 'registry', type: 'int', desc: t('X
 // ---------------------------------------------------------------- DXF / çizim kancaları
 
 registerBlockWriteHook((b, name, doc) => xrefBlockWriteInfo(b, name, doc));
+// eklemeleri silinmiş referans (AutoCAD'de bağlı kalır) ve XBIND ile eklenen blok kayıtta kaybolmaz
+registerExtraBlocks((doc) => [...doc.blocks].filter(([n, b]) => (isXrefBlock(b) ? !isNestedOnly(doc, n) : b?._keep)).map(([n]) => n));
 registerPrimFilter((e, prims, doc) => (e?.type === 'INSERT' && e._xclip ? applyXclip(e, prims, doc.blocks, { frame: getSysvar('XCLIPFRAME', 2) }) : undefined));
 
 // XCLIP: VoltCAD XDATA'sında (parçalı) + AutoCAD SPATIAL_FILTER (ACAD_FILTER/SPATIAL sözlüğü)
@@ -291,7 +305,7 @@ async function parseFile(f, doc = model()) {
  * Referansı ve iç içe referanslarını okuyup uygulanmaya hazır içerik listesi üretir (belgeyi değiştirmez).
  * chain: döngüsel başvuru denetimi için okunan dosya yolları.
  */
-async function prepare(doc, name, f, parsed = null, { chain = [], depth = 0, taken = new Set(), shared = [], done = new Set(), host = hostPath() } = {}) {
+async function prepare(doc, name, f, parsed = null, { chain = [], depth = 0, taken = new Set(), shared = [], done = new Set(), host = hostPath(), fresh = false } = {}) {
   const { db, hash, size } = parsed || (await parseFile(f, doc));
   if (!depth) { taken.add(name.toUpperCase()); if (host && desk()) chain = [host]; } // ana çizimin kendisi de zincirdedir
   done.add(name);
@@ -302,16 +316,22 @@ async function prepare(doc, name, f, parsed = null, { chain = [], depth = 0, tak
   for (const n of [...content.nested]) {
     const ex = doc.blocks.get(n.name);
     if (done.has(n.name)) continue; // bu işlemde okundu (iki referansın ortak iç içe dosyası)
-    if (ex?._xref?.status === XREF_STATUS.LOADED && (ex.entities || []).length) continue; // ana çizimde zaten yüklü (paylaşılır)
+    const have = ex?._xref?.status === XREF_STATUS.LOADED && (ex.entities || []).length > 0;
+    if (have && !fresh) continue; // ana çizimde zaten yüklü (paylaşılır); fresh: yeniden yüklemede iç içe dosya da okunur
     if (depth >= 8) { missing.push({ name: n.name, reason: t('iç içe derinlik sınırı (8)') }); continue; }
     const cands = candidatePaths(n.path, f.path || null, ex?._xref?.found || null);
     const me = [...chain, f.path || f.name];
-    if (cands.some((p) => me.some((c) => samePath(c, p))) || me.some((c) => baseName(c).toUpperCase() === baseName(n.path).toUpperCase() && !f.path)) { dropNested(content, n.name); missing.push({ name: n.src || n.name, reason: t('döngüsel başvuru'), cyclic: true }); continue; }
+    // döngü: asıl dosya zincirdeyse; yalnız yedek aday (aynı adlı, başka klasördeki dosyanın kendisi) zincirdeyse önce asıl yol denenir
+    const inChain = (p) => me.some((c) => samePath(c, p));
+    const cyclic = () => { dropNested(content, n.name); missing.push({ name: n.src || n.name, reason: t('döngüsel başvuru'), cyclic: true }); };
+    if ((cands.length && inChain(cands[0])) || (!f.path && me.some((c) => baseName(c).toUpperCase() === baseName(n.path).toUpperCase()))) { cyclic(); continue; }
     const why = [];
-    let nf = await readCandidates(cands, f.path || null, n.path, why);
+    let nf = await readCandidates(cands.filter((p) => !inChain(p)), f.path || null, n.path, why);
     if (!nf && !desk()) nf = cacheGet(doc, n.path, ex?._xref?.hash);
+    if (nf ? nf.path && inChain(nf.path) : cands.some(inChain)) { cyclic(); continue; }
+    if (!nf && have) continue; // okunamadı: bellekteki içerik kalır
     if (!nf) { missing.push({ name: n.name, reason: why[0] || t('bulunamadı') }); continue; }
-    const sub = await prepare(doc, n.name, nf, null, { chain: me, depth: depth + 1, taken, shared, done });
+    const sub = await prepare(doc, n.name, nf, null, { chain: me, depth: depth + 1, taken, shared, done, fresh });
     items.push(...sub.items); missing.push(...sub.missing);
   }
   return { items, missing };
@@ -323,23 +343,29 @@ function dropNested(content, name) {
   content.entities = content.entities.filter(keep);
   for (const b of content.blocks) b.entities = b.entities.filter(keep);
 }
-function applyPrepared(doc, prep, { attach = false } = {}) {
-  const visretain = getSysvar('VISRETAIN', 1) !== 0;
-  prep.items.forEach((it, i) => {
+/** Hazırlanan içerik(ler)i belgeye uygular (preps: tek ya da dizi) */
+function applyPrepared(doc, preps, { attach = false } = {}) {
+  const visretain = getSysvar('VISRETAIN', 1) !== 0, list = [].concat(preps), was = [];
+  for (const prep of list) prep.items.forEach((it, i) => {
+    was.push(...(doc.blocks.get(it.name)?._xref?.nested || []).map((n) => [it.name, n]));
     if (attach && i === 0) attachXref(doc, it.name, it.content, it.meta, { visretain });
     else loadXref(doc, it.name, it.content, it.meta, { visretain });
   });
-  for (const m of prep.missing) if (!m.cyclic && isXrefBlock(doc.blocks.get(m.name))) setXrefMeta(doc, m.name, { status: XREF_STATUS.NOTFOUND, note: m.reason });
+  for (const prep of list) for (const n of breakXrefCycles(doc, prep.items.map((it) => it.name))) prep.missing.push({ name: n, reason: t('döngüsel başvuru'), cyclic: true });
+  dropStaleNested(doc, was);
+  for (const m of list.flatMap((p) => p.missing)) if (!m.cyclic && isXrefBlock(doc.blocks.get(m.name))) setXrefMeta(doc, m.name, { status: XREF_STATUS.NOTFOUND, note: m.reason });
 }
 
 /** Çözülmemiş (içeriksiz) üst düzey referansları bulup yükler */
 async function resolveAll(doc, { silent = true, host = hostPath() } = {}) {
   let loaded = 0;
-  for (const r of listXrefs(doc)) {
+  // hiçbir yerden gösterilmeyenler en sona: AutoCAD dosyasında iç içe referans da blok tablosundadır, üstü yüklenince doğru klasörden gelir
+  const rows = listXrefs(doc), idle = (r) => !r.count && !referencesOf(doc, r.name).blocks.size;
+  for (const r of [...rows.filter((q) => !idle(q)), ...rows.filter(idle)]) {
     if (r.status !== XREF_STATUS.UNRESOLVED && r.status !== XREF_STATUS.NOTFOUND) continue;
     const b = doc.blocks.get(r.name);
     if (!isXrefBlock(b) || (b.entities || []).length) continue;
-    if (r.nestedIn.length && !r.count) continue; // iç içe: üstüyle birlikte yüklenir
+    if ((r.nestedIn.length && !r.count) || isNestedOnly(doc, r.name)) continue; // iç içe: üstüyle birlikte yüklenir
     const why = [];
     const f = (await readCandidates(candidatePaths(b._xref.path, host, b._xref.found), host, b._xref.path, why)) || (!desk() ? cacheGet(doc, b._xref.path || b._xref.file, b._xref.hash) : null);
     if (!f) { if (b._xref.status !== XREF_STATUS.NOTFOUND || b._xref.note !== why[0]) applySilently(doc, () => setXrefMeta(doc, r.name, { status: XREF_STATUS.NOTFOUND, note: why[0] })); continue; }
@@ -373,7 +399,7 @@ async function checkStatus(doc, { quiet = false, only = null } = {}) {
     const x = b._xref;
     if (x.status !== XREF_STATUS.LOADED && x.status !== XREF_STATUS.RELOAD) continue;
     if (only && ![...only].some((p) => samePath(p, x.found))) continue;
-    const f = await readCandidates(candidatePaths(x.path, host, x.found), host, x.path);
+    const f = await readCandidates(xrefCandidates(doc, name, host), host, x.path);
     if (!f) continue;
     const hh = fnv1a(new Uint8Array(f.data));
     const st = x.hash && hh !== x.hash ? XREF_STATUS.RELOAD : XREF_STATUS.LOADED;
@@ -459,6 +485,7 @@ async function attachFlow(prefile = null, { overlay = null } = {}) {
     const ins = { type: 'INSERT', ...ed.newEntityProps(), name: opts.name, insertionPoint: { x: p[0], y: p[1], z: 0 }, xScale: opts.sx, yScale: opts.sy, zScale: opts.sx, rotation: (opts.rot * Math.PI) / 180, columnCount: 1, rowCount: 1 };
     try {
       xtx(doc, `XATTACH: ${opts.name}`, () => {
+        if (opts.reuse && isNestedOnly(doc, opts.name)) setXrefMeta(doc, opts.name, { path: opts.path, pathType: opts.pathType }); // artık doğrudan bağlı: yol ana çizime göre
         if (prep) applyPrepared(doc, prep, { attach: true });
         return { linked: [[at, [{ id: newId(), before: null, after: ins }]]] };
       });
@@ -548,36 +575,40 @@ function attachDialog(doc, f, { existing, srcUnits, k, overlay = null }) {
 
 // ---------------------------------------------------------------- yönetim işlemleri
 
-async function reloadXrefs(names, { browse = false } = {}) {
+async function reloadXrefs(names, { browse = false, cached = false } = {}) { // cached: web, dosya sorulmadan oturum belleğinden
   const doc = model(), host = hostPath();
   const preps = [];
-  const fails = [];
+  const fails = [], notes = new Map();
+  // aynı işlemde iki referansın getirdiği yeni iç içe dosyalar: aynı dosya tek ad, aynı adlı farklı dosya ayrı ad
+  const taken = new Set(), shared = [];
   for (const name of names) {
     const b = doc.blocks.get(name);
     if (!isXrefBlock(b)) continue;
     let f = null;
-    if (!browse) f = await readCandidates(candidatePaths(b._xref.path, host, b._xref.found), host, b._xref.path);
-    if (!f && !desk() && !browse && b._xref.status === XREF_STATUS.UNLOADED) f = cacheGet(doc, b._xref.file || b._xref.path, b._xref.hash);
+    const why = [], base = xrefHostPath(doc, name, host);
+    if (!browse) f = await readCandidates(xrefCandidates(doc, name, host), host, b._xref.path, why);
+    if (!f && !desk() && !browse && (cached || b._xref.status === XREF_STATUS.UNLOADED)) f = cacheGet(doc, b._xref.file || b._xref.path, b._xref.hash);
     if (!f) {
-      if (desk() && !browse) { fails.push(name); continue; }
+      if (desk() && !browse) { fails.push(name); notes.set(name, why[0]); continue; }
       msg(t('"{name}" için {file} dosyasını seçin', { name, file: b._xref.file || 'DWG/DXF' }));
       f = await pickFile();
       if (!f) continue;
     }
     busy(true, t('{name} yeniden yükleniyor…', { name: f.name }));
     try {
-      const prep = await prepare(doc, name, f);
-      if (browse || !b._xref.path) { const pt = f.path ? (b._xref.pathType === 'none' ? 'none' : b._xref.pathType || 'full') : 'none'; prep.items[0].meta = { ...prep.items[0].meta, path: f.path ? makeStoredPath(f.path, host, pt) : f.name, pathType: f.path ? pt : 'none' }; }
+      const prep = await prepare(doc, name, f, null, { host, taken, shared, fresh: true, done: new Set(preps.flatMap((p) => p.prep.items.map((q) => q.name))) });
+      taken.delete(name.toUpperCase());
+      if (browse || !b._xref.path) { const pt = f.path ? (b._xref.pathType === 'none' ? 'none' : b._xref.pathType || 'full') : 'none'; prep.items[0].meta = { ...prep.items[0].meta, path: f.path ? makeStoredPath(f.path, base, pt) : f.name, pathType: f.path ? pt : 'none' }; }
       preps.push({ name, prep });
     } catch (err) { fails.push(name); msg(t('"{name}" okunamadı: {message}', { name, message: err.message }), true); } finally { busy(false); }
   }
   if (preps.length) {
     try {
-      xtx(doc, t('XREF yeniden yükle: {v}', { v: preps.map((p) => p.name).join(', ') }), () => { for (const p of preps) applyPrepared(doc, p.prep); });
+      xtx(doc, t('XREF yeniden yükle: {v}', { v: preps.map((p) => p.name).join(', ') }), () => { applyPrepared(doc, preps.map((p) => p.prep)); });
     } catch (err) { msg(t('Yeniden yükleme başarısız: {message}', { message: err.message }), true); }
   }
   if (fails.length) {
-    applySilently(doc, () => { for (const n of fails) if (isXrefBlock(doc.blocks.get(n))) setXrefMeta(doc, n, { status: XREF_STATUS.NOTFOUND }); });
+    applySilently(doc, () => { for (const n of fails) if (isXrefBlock(doc.blocks.get(n))) setXrefMeta(doc, n, { status: XREF_STATUS.NOTFOUND, note: notes.get(n) }); });
     msg(t('Bulunamadı: {fails} — "Gözat…" ile dosyayı seçin', { fails: fails.join(', ') }), true);
   }
   if (preps.length) msg(t('Yeniden yüklendi: {v}', { v: preps.map((p) => p.name).join(', ') }));
@@ -626,19 +657,23 @@ async function bindDialog(names) {
 }
 /** İki referansın sembolünü birlikte kullanan nesnenin iki değişikliği (ikisi de özgün nesneden hesaplanır) tek değişiklik olur */
 function mergeChange(a, b) {
-  const after = structuredClone(a.after);
-  for (const k of ['layer', 'name', 'lineType', 'styleName', 'text', 'attribs']) if (JSON.stringify(b.after[k]) !== JSON.stringify(b.before[k])) after[k] = structuredClone(b.after[k]);
-  return { ...a, after };
+  const merge = (to, was, now) => {
+    for (const k of ['layer', 'name', 'lineType', 'styleName']) if (now[k] !== was[k]) to[k] = now[k];
+    if (now.text && typeof now.text === 'object' && now.text.styleName !== was.text?.styleName) to.text = { ...to.text, styleName: now.text.styleName };
+    (now.attribs || []).forEach((q, i) => merge(to.attribs[i], was.attribs[i], q));
+    return to;
+  };
+  return { ...a, after: merge(structuredClone(a.after), b.before, b.after) };
 }
 function bindXrefs(names, { type = 'bind', policy = null } = {}) {
   const doc = model();
   let res = [];
   try {
     xtx(doc, t('XREF bağla ({v}): {names}', { v: type === 'insert' ? t('Ekle') : t('Bağla'), names: names.join(', ') }), () => {
-      const per = new Map(), newLayers = [];
+      const per = new Map(), newLayers = [], ltypeMap = new Map();
       const add = (d, ch) => { const m = per.get(d) || per.set(d, new Map()).get(d); for (const c of ch) { const p = m.get(c.id); m.set(c.id, p ? mergeChange(p, c) : c); } };
-      for (const n of names) { if (!isXrefBlock(doc.blocks.get(n))) continue; const r = bindXref(doc, n, { type, policy }); add(doc, r.changes); for (const [d, ch] of r.linked) add(d, ch); newLayers.push(...r.newLayers); res.push(...r.bound); }
-      return { linked: [...per].map(([d, m]) => [d, [...m.values()]]), newLayers };
+      for (const n of names) { if (!isXrefBlock(doc.blocks.get(n))) continue; const r = bindXref(doc, n, { type, policy }); r.ltypeMap.forEach((v, q) => ltypeMap.set(q, v)); add(doc, r.changes); for (const [d, ch] of r.linked) add(d, ch); newLayers.push(...r.newLayers); res.push(...r.bound); }
+      return { linked: [...per].map(([d, m]) => [d, [...m.values()]]), newLayers, ltypeMap };
     }, { onSide: layerHooks(doc) });
   } catch (err) { msg(err.message, true); return; }
   msg(t('Bağlandı: {res} — artık sıradan blok', { res: res.join(', ') }));
@@ -651,7 +686,7 @@ async function pathDialog(name) {
   const h = H(), { h: el } = h, doc = model();
   const x = isXrefBlock(doc.blocks.get(name)) ? doc.blocks.get(name)._xref : null;
   if (!x) return;
-  const hp = hostPath();
+  const hp = xrefHostPath(doc, name, hostPath());
   const r = await h.openDlg((form, resolve, close) => {
     const pt = el('select', {}, ...['full', 'relative', 'none'].map((v) => el('option', { value: v, disabled: v !== 'none' && !x.found || (v === 'relative' && !hp) }, t(PATH_LABEL[v]))));
     pt.value = x.pathType || pathTypeOf(x.path);
@@ -1041,7 +1076,7 @@ registerSavePathHook((path) => {
   let changed = false;
   for (const [name, b] of xrefBlocks(doc)) {
     const x = b._xref;
-    if (x.pathType !== 'relative' || !x.found) continue;
+    if (x.pathType !== 'relative' || !x.found || isNestedOnly(doc, name)) continue; // iç içe yol üst dosyaya göredir
     const np = makeStoredPath(x.found, path, 'relative');
     if (np && np !== x.path) { doc.blocks.set(name, { ...b, _xref: { ...x, path: np, pathType: pathTypeOf(np) === 'full' ? 'full' : 'relative' } }); changed = true; }
   }

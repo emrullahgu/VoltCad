@@ -126,6 +126,7 @@ function writeDxf(doc, opts) {
   const scanLt = (e) => { const n = (e.lineType || '').toUpperCase(); if (n && !['BYLAYER', 'BYBLOCK', 'CONTINUOUS'].includes(n)) usedLt.add(n); };
   for (const L of doc.layers.values()) if (L.lt && !['BYLAYER', 'BYBLOCK', 'CONTINUOUS', ''].includes(L.lt)) usedLt.add(L.lt);
   for (const n of vpLtypes(doc)) usedLt.add(n); // u2-10a: yalnız pencere geçersiz kılmasında kullanılan çizgi tipi
+  for (const [n, d] of doc.ltypes) if (d?._keep) usedLt.add(n); // XBIND ile eklenen
   const ltRecs = [];
   const ltName = (n) => (n === 'BYLAYER' ? 'ByLayer' : n === 'BYBLOCK' ? 'ByBlock' : n === 'CONTINUOUS' ? 'Continuous' : n);
 
@@ -156,6 +157,7 @@ function writeDxf(doc, opts) {
   visit(ents);
   for (const L of lays) visit(L.ents);
   visit(nativeBlockRefs(doc).map((name) => ({ type: 'INSERT', name }))); // Ü2.10b: DIMSTYLE / DSTYLE'ın başvurduğu ok blokları
+  for (const fn of EXT.extraBlocks || []) visit(fn(doc).map((name) => ({ type: 'INSERT', name }))); // eklemesi olmasa da yazılacak bloklar (ext-api registerExtraBlocks)
   for (const n of x2ExtraBlocks(doc, used)) visit([{ type: 'INSERT', name: n }]); // u2-10a: dinamik blokların kaynak tanımları
   for (const n of usedLt) {
     if (haveLt.has(n)) continue;

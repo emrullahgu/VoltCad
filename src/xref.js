@@ -220,6 +220,24 @@ export function referencesOf(doc, name) {
   return { model, layouts, blocks, count: model.length + layouts.reduce((s, x) => s + (x.ids || x.idx).length, 0) };
 }
 
+/** Yalnız başka bir dış referansın içinden kullanılıyor mu (ana çizimin kendi eklemesi / bloğu yok): yolu üst dosyaya göredir */
+export function isNestedOnly(doc, name) {
+  if (!doc.blocks.get(name)?._xref?.parents?.length) return false;
+  const r = referencesOf(doc, name);
+  return !r.count && r.blocks.size > 0 && [...r.blocks].every((p) => isXrefBlock(doc.blocks.get(p)) || doc.blocks.get(p)?._xdep || xrefOfDependent(doc, p));
+}
+/** Kayıtlı yolun göreli olduğu dosya: iç içe referansta üst referansın dosyası, değilse ana çizim */
+export function xrefHostPath(doc, name, host) {
+  if (isNestedOnly(doc, name)) for (const p of doc.blocks.get(name)._xref.parents) { const f = doc.blocks.get(p)?._xref?.found; if (f) return f; }
+  return host;
+}
+/** Dış referansın aday yolları (iç içe olan önce üst dosyanın klasörüne göre) */
+export function xrefCandidates(doc, name, host) {
+  const x = doc.blocks.get(name)._xref, base = xrefHostPath(doc, name, host), out = candidatePaths(x.path, base, x.found);
+  if (base !== host) for (const p of candidatePaths(x.path, host)) if (!out.some((q) => samePath(q, p))) out.push(p);
+  return out;
+}
+
 /** Palet satırları: dış referanslar (iç içe olanlar üstlerinin altında) */
 export function listXrefs(doc) {
   const xs = xrefBlocks(doc);
@@ -308,7 +326,7 @@ export function buildXrefContent(db, name, { doc = null, takenNames = new Set(),
     // aynı dosya zaten bağlıysa o referans paylaşılır; yalnız dosya ADI aynı olan başka dosya ayrı referans olur
     const cands = candidatePaths(x.path, parentPath);
     let host = shared.find((q) => sameNested(q, x.path, cands))?.name || null;
-    if (!host && doc) for (const [bn, b] of doc.blocks) if (isXrefBlock(b) && bn !== name && !takenNames.has(up(bn)) && sameNestedBlock(b, x.path, cands, name)) { host = bn; break; }
+    if (!host && doc) for (const [bn, b] of doc.blocks) if (isXrefBlock(b) && bn !== name && (!takenNames.has(up(bn)) || cands.some((p) => samePath(p, b._xref.found))) && sameNestedBlock(b, x.path, cands, name)) { host = bn; break; }
     if (!host) {
       host = sanitizeName(x.name);
       let i = 2;
@@ -603,6 +621,36 @@ export function loadXref(doc, name, content, meta = {}, { visretain = true } = {
   return x;
 }
 
+/** Döngü kuran iç içe eklemeleri çıkarır: names içindeki referans, kendisine geri dönen bir referansı göstermez → çıkarılan adlar */
+export function breakXrefCycles(doc, names) {
+  const kids = (n) => doc.blocks.get(n)?._xref?.nested || [], cut = [];
+  const reaches = (from, to, seen = new Set()) => from === to || (!seen.has(from) && (seen.add(from), kids(from).some((k) => reaches(k, to, seen))));
+  for (const n of names) for (const k of [...kids(n)]) {
+    if (!reaches(k, n)) continue;
+    const keep = (e) => !(e?.type === 'INSERT' && e.name === k);
+    for (const bn of [n, ...depBlocks(doc, n)]) { const b = doc.blocks.get(bn); if (!(b.entities || []).every(keep)) doc.blocks.set(bn, { ...b, entities: b.entities.filter(keep) }); }
+    setXrefMeta(doc, n, { nested: kids(n).filter((q) => q !== k) });
+    const c = doc.blocks.get(k);
+    if (isXrefBlock(c)) setXrefMeta(doc, k, { parents: (c._xref.parents || []).filter((q) => q !== n) });
+    cut.push(k);
+  }
+  return cut;
+}
+/** Yeniden yüklenen üst dosyadan kalkmış iç içe referanslar: başka kullanan yoksa bağımlı sembolleriyle silinir. rows: [üst, iç içe ad][] */
+export function dropStaleNested(doc, rows) {
+  const gone = [];
+  for (const [p, n] of rows) {
+    const b = doc.blocks.get(n);
+    if (!isXrefBlock(b) || doc.blocks.get(p)?._xref?.nested?.includes(n)) continue;
+    const parents = (b._xref.parents || []).filter((q) => q !== p), refs = referencesOf(doc, n);
+    if (parents.length || refs.count || refs.blocks.size) { setXrefMeta(doc, n, { parents }); continue; }
+    doc.blocks.delete(n);
+    dropDependents(doc, n, hostUses(doc));
+    gone.push(n, ...dropStaleNested(doc, (b._xref.nested || []).map((k) => [n, k])));
+  }
+  return gone;
+}
+
 /** Yeni dış referans bloğu (içerikle) — ad çakışırsa hata */
 export function attachXref(doc, name, content, meta = {}, opts = {}) {
   if (doc.blocks.has(name)) throw new Error(t('"{name}" adında blok zaten var', { name }));
@@ -663,7 +711,11 @@ export function detachXref(doc, name) {
   // sıradan blokların içindeki eklemeler (kullanıcı XREF eklemesini bloğa almış olabilir)
   for (const bn of refs.blocks) { const pb = doc.blocks.get(bn); if (pb && !isXrefBlock(pb) && !pb._xdep) doc.blocks.set(bn, { ...pb, entities: pb.entities.filter((e) => !(e?.type === 'INSERT' && e.name === name)) }); }
   const gone = new Set(refs.model);
-  const uses = hostUses({ items: new Map([...doc.items].filter(([id]) => !gone.has(id))), layouts: doc.layouts, blocks: doc.blocks, layers: doc.layers, ltypes: doc.ltypes });
+  const layouts = (doc.layouts || []).map((L) => { // açık paftada silinecek eklemeler de kullanım sayılmaz
+    const ids = new Set(paperDeletes.filter((q) => q.pd === L._doc).flatMap((q) => q.ids));
+    return ids.size ? { ...L, _doc: { items: new Map([...L._doc.items].filter(([id]) => !ids.has(id))) } } : L;
+  });
+  const uses = hostUses({ items: new Map([...doc.items].filter(([id]) => !gone.has(id))), layouts, blocks: doc.blocks, layers: doc.layers, ltypes: doc.ltypes });
   const rm = (x) => {
     const kids = ownedNested(doc, x);
     doc.blocks.delete(x);
@@ -726,7 +778,7 @@ export function renameRefs(e, maps) {
 export const renameLtypeStyles = (d, styles) => (d?.elems?.some((q) => q.style && styles.has(up(q.style))) ? { ...d, elems: d.elems.map((q) => (q.style && styles.has(up(q.style)) ? { ...q, style: styles.get(up(q.style)) } : q)) } : d);
 /**
  * Ana çizimdeki başvuruları yeni adlara taşır: model ve açık paftalar değişiklik listesi olarak döner (commit çağıranda),
- * açılmamış pafta listeleri, bloklar ve katmanların çizgi tipi yerinde güncellenir.
+ * açılmamış pafta listeleri, bloklar, katmanların çizgi tipi ve çizgi tiplerinin yazı stili yerinde güncellenir.
  * @returns {{changes: object[], linked: Map<object, object[]>}}
  */
 export function renameHostRefs(doc, maps, { skipBlocks = () => false } = {}) {
@@ -747,6 +799,7 @@ export function renameHostRefs(doc, maps, { skipBlocks = () => false } = {}) {
     if (ents.some((e, i) => e !== b.entities[i])) doc.blocks.set(bn, { ...b, entities: ents });
   }
   if (maps.ltypes?.size) for (const [n, L] of doc.layers) if (L.lt && maps.ltypes.has(up(L.lt))) doc.layers.set(n, { ...L, lt: up(maps.ltypes.get(up(L.lt))) });
+  if (maps.styles?.size) for (const [k, d] of doc.ltypes || []) { const r = renameLtypeStyles(d, maps.styles); if (r !== d) doc.ltypes.set(k, r); }
   return { changes, linked };
 }
 
@@ -759,7 +812,7 @@ export function bindXref(doc, name, { type = 'bind', policy = null } = {}) {
   const r = bindTables(doc, name, { type, policy });
   // ana çizimde bağımlı sembol kullanan nesneler (ör. bağımlı katmana çizilmiş) de yeni adlara taşınır
   const ref = renameHostRefs(doc, r.maps, { skipBlocks: (bn, b) => isXrefBlock(b) || b._xdep });
-  return { ...ref, layerMap: r.maps.layers, blockMap: r.maps.blocks, newLayers: r.newLayers, bound: r.bound };
+  return { ...ref, layerMap: r.maps.layers, blockMap: r.maps.blocks, ltypeMap: r.maps.ltypes, newLayers: r.newLayers, bound: r.bound };
 }
 function bindTables(doc, name, { type, policy }) {
   const b = doc.blocks.get(name);

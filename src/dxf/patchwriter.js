@@ -950,6 +950,7 @@ function patchCore(doc, P, ctx) {
     if (bri != null) importRec(bri, 'tab');
   };
   const renameOf = (n) => renames.get(n) ?? n;
+  for (const fn of EXT.extraBlocks || []) for (const n of fn(doc)) importBlock(up(n)); // eklemesi olmayan ama yazılacak bloklar (XBIND, eklemesiz dış referans)
   const nameRef = (table, name) => {
     const nu = up(name);
     if (!nu || nu === 'BYLAYER' || nu === 'BYBLOCK') return;

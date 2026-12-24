@@ -12,7 +12,7 @@ Kod:
 - `electron/ipc/xrefs.cjs`: masaüstünde dış referans dosyası okuma ve klasörde arama (yalnız okuma).
 - `src/ext/xref.js`: komutlar, palet, iletişim kutuları, dosya okuma, açılışta çözümleme, DXF kancaları.
 
-Testler: `tests/xref.test.js`, `tests/xclip.test.js`, `tests/xref-r5.test.js`, `tests/xref-r5-yama.test.js`.
+Testler: `tests/xref.test.js`, `tests/xclip.test.js`, `tests/xref-r5.test.js`, `tests/xref-r5-yama.test.js`, `tests/xref-r5-inceleme.test.js`.
 
 ## Komutlar
 
@@ -32,7 +32,7 @@ Testler: `tests/xref.test.js`, `tests/xclip.test.js`, `tests/xref-r5.test.js`, `
 | `XCLIP`, `XC` | `XKIRP` | Ekleme kırpma sınırı |
 
 - Ad isteyen komutlarda virgülle birden çok ad, `*` / `?` jokeri ve `*` (tümü, varsayılan) kullanılabilir.
-- `XBIND` seçilen `AD|X` sembolünü `AD$0$X` adıyla çizimin kendi sembolü yapar; referans bağlı kalır. Bloğun kullandığı katman, çizgi tipi, yazı stili ve iç içe bloklar da birlikte gelir. (Önceki sürümde `XBIND` tüm referansı bağlardı; bunun için `XKAT` ya da paletteki **Bağla…** kullanılır.)
+- `XBIND` seçilen `AD|X` sembolünü `AD$0$X` adıyla çizimin kendi sembolü yapar; referans bağlı kalır. Bloğun kullandığı katman, çizgi tipi, yazı stili ve iç içe bloklar da birlikte gelir. Eklenen blok ve çizgi tipi, çizimde henüz kullanılmasa da DXF'e yazılır. (Önceki sürümde `XBIND` tüm referansı bağlardı; bunun için `XKAT` ya da paletteki **Bağla…** kullanılır.)
 - `XRENAME` blok adını, bütün eklemeleri (model, paftalar, bloklar) ve bağımlı sembolleri birlikte değiştirir; dosya yolu değişmez. Pencere katman ayarları da yeni ada geçer. İç içe referansın adı değiştirilemez (üst dosyadan gelir).
 - Dış referans eklemesi `EXPLODE` ile patlatılamaz (AutoCAD gibi); önce bağlanır.
 - `XOPEN` ile açılan dosya değiştirilip bu çizime dönülünce (masaüstü) yalnız o dosya denetlenir ve değiştiyse uyarı verilir.
@@ -104,6 +104,7 @@ Eksik referans varsa üst çubukta **Eksik dosyaları klasörde ara…** görün
 - İçerik dosyanın model alanıdır. Kâğıt alanı ve VIEWPORT alınmaz.
 - Taban noktası dosyanın `$INSBASE` değeridir. Okunamazsa 0,0 alınır.
 - Yeniden yüklemede eski bağımlı bloklar atılır, yenileri kurulur. Dosyadan kalkan bağımlı katmanlar ana çizimde kullanılmıyorsa silinir.
+- Üst referans yeniden yüklenince iç içe dosyaları da yeniden okunur; okunamayan iç içe dosyanın bellekteki içeriği kalır. Üst dosyadan çıkarılmış iç içe referans çizimden de kalkar.
 - `VISRETAIN`:
   - 1 (varsayılan): önceden var olan bağımlı katmanların ana çizimdeki renk, açık/kapalı, dondurma, kilit, çizgi tipi, kalınlık ve saydamlık ayarları korunur.
   - 0: bu ayarlar dosyadaki değerlere döner.
@@ -117,7 +118,7 @@ Eksik referans varsa üst çubukta **Eksik dosyaları klasörde ara…** görün
 
 Yollar tam bu sırayla denenir: ana çizim klasöründe aynı adlı başka bir dosya olsa da kayıtlı yoldaki dosya yüklenir. Dosya var ama okunamıyorsa (ağ izni, boyut, biçim) neden, paletin **Not** satırında yazar.
 
-İç içe referanslar üst referans dosyasının klasörüne göre aranır. Döngüsel başvuru (A → B → A) kırılır: döngüyü kuran ekleme çizilmez ve bildirilir, dosyaların kendisi yüklenir. Çizim kendisine bağlanamaz. 8'den derin iç içelik yüklenmez.
+İç içe referanslar (açılış, durum denetimi, yeniden yükleme, XOPEN) üst referans dosyasının klasörüne göre aranır. Döngüsel başvuru (A → B → A) kırılır: döngüyü kuran ekleme çizilmez ve bildirilir, dosyaların kendisi yüklenir. Karşılıklı başvuran iki dosya birlikte bağlıyken yeniden yükleme de döngü kurmaz; üst dosyayla aynı adlı ama başka klasördeki dosya döngü sayılmaz. Çizim kendisine bağlanamaz. 8'den derin iç içelik yüklenmez.
 
 ### Masaüstü (Electron) güvenlik modeli
 Her yol için önce `open-path` köprüsü denenir (yalnız kullanıcının seçtiği, açtığı ya da kaydettiği **güvenilir** yollar). Olmazsa `xrefs` köprüsü (`electron/ipc/xrefs.cjs`) **yalnız okur** ve resim köprüsünün kurallarını kullanır:
@@ -190,7 +191,7 @@ Herhangi bir blok veya dış referans eklemesine uygulanır. Önceden seçim var
 
 **Saklama:**
 - Sınır, eklemenin **blok koordinatlarında** saklanır (`INSERT._xclip.pts`). Bu yüzden ekleme taşınınca, döndürülünce, ölçeklenince ya da aynalanınca sınır da onunla gider. Dönüşüm geometry.js ile aynıdır: `M = T(ekleme) · R(açı) · S(xs, ys) · T(−taban)`. Sınır `M⁻¹` ile blok koordinatına çevrilir.
-- `XCLIPFRAME`: 0 çerçeve yok, 1 ve 2 çerçeve görünür.
+- `XCLIPFRAME`: 0 çerçeve yok; 1 ekranda ve çıktıda görünür; 2 yalnız ekranda görünür (AutoCAD gibi).
 
 **Algoritmalar:**
 - **Çizgiler**: her doğru parçası sınır kenarlarıyla kesiştirilip t parametrelerinden alt parçalara bölünür. Her alt parçanın orta noktası çift-tek (even-odd) ışın testiyle sınanır. İçbükey sınırlarda da doğrudur; karmaşıklık O(parça × kenar).
@@ -206,7 +207,7 @@ Herhangi bir blok veya dış referans eklemesine uygulanır. Önceden seçim var
   - 210 normal, 11 başlangıç, 71/72/73 bayrakları.
   - İki 3×4 matris (40 ×12, satır öncelikli). Köşeler blok koordinatında yazıldığından ikisi de birimdir.
   - CLASSES bölümüne `SPATIAL_FILTER` kaydı eklenir.
-- OFF 71 = 0 olarak yazılır. Ters kırpma, içeriği aşan dış dikdörtgen + köprü + delikten oluşan tek çokgen olarak yazılır.
+- OFF 71 = 0 olarak yazılır. Ters kırpma, içeriği aşan dış dikdörtgen + köprü + delikten oluşan tek çokgen olarak yazılır (köprü deliğin en soldaki köşesine gider, kenarlarını kesmez).
 - AutoCAD'in SPATIAL_FILTER'ı DXF ve DWG'den okunur (dikdörtgen, çokgen, OFF, iki matris). VoltCAD XDATA'sı ile dosyadaki sınır farklıysa (başka programda değiştirilmiş) dosyadaki geçerlidir. AutoCAD'in ters kırpması dış çerçeveli çokgen olarak gelir: görünüm aynıdır, "ters" bilgisi taşınmaz.
 - Eklemenin yabancı uzantı sözlüğü girdileri korunur; silinen kırpma kaynak yamasında da silinir.
 - Kırpma kodu ezdxf `xclip` (MIT) veri modeliyle karşılaştırılarak yazıldı; kod kopyalanmadı.
@@ -217,6 +218,7 @@ Herhangi bir blok veya dış referans eklemesine uygulanır. Önceden seçim var
   - BLOCK `70` = 4 (bindirmede 4 + 8 = 12), grup kodu `1` = kayıtlı yol.
   - BLOCK/ENDBLK arasında varlık yazılmaz; AutoCAD içeriği dosyadan okur.
   - Bağımlı bloklar (`AD|BLOK`) yazılmaz.
+  - Bütün eklemeleri silinmiş referans da yazılır; referansı yalnız XDETACH kaldırır.
 - Bağımlı katmanlar LAYER `70` bayrağına 16 (dış referansa bağımlı) + 32 (çözülmüş) eklenerek yazılır. Böylece `|` içeren adlar AutoCAD'de geçerlidir.
 - `$VISRETAIN` başlığı sistem değişkeninden yazılır.
 - Yeni ext-api kancaları (`// ---- d2/xref ----` bloğu):
@@ -228,13 +230,13 @@ Herhangi bir blok veya dış referans eklemesine uygulanır. Önceden seçim var
 | Değişken | Değer | Açıklama |
 |---|---|---|
 | `VISRETAIN` | 1 | 1: bağımlı katman ayarları ana çizimde korunur; 0: yeniden yüklemede dosyadan alınır |
-| `XCLIPFRAME` | 2 | 0: çerçeve gizli; 1/2: görünür (VoltCAD'de 2 de çizdirilir) |
+| `XCLIPFRAME` | 2 | 0: çerçeve gizli; 1: ekranda ve çıktıda; 2: yalnız ekranda |
 | `XREFTYPE` | 0 | XATTACH varsayılanı: 0 Ekli, 1 Bindirme |
 
 ## Sınırlar
 
 - **Doğrulama**: SPATIAL_FILTER, `|` önekli LTYPE / STYLE kayıtları ve ters kırpma çokgeni AutoCAD'de açılarak sınanmadı; VoltCAD + LibreDWG gidiş-dönüşüyle sınandı.
-- **Kırpma**: yazı geometrik olarak kırpılmaz (dayanak noktasına göre tutulur ya da atılır); ön / arka kırpma düzlemleri yok sayılır; dizi (MINSERT) eklemede sınır diziyi bütün olarak kırpar. `XCLIPFRAME=2` çizdirmede de görünür.
+- **Kırpma**: yazı geometrik olarak kırpılmaz (dayanak noktasına göre tutulur ya da atılır); ön / arka kırpma düzlemleri yok sayılır; dizi (MINSERT) eklemede sınır diziyi bütün olarak kırpar.
 - **Ölçü stilleri** önek almaz. Dosyadaki ölçü stili ana çizime taşınmaz.
 - **REFEDIT** dış referansın içeriğini ana çizimin içinden düzenlemez; dosyayı yeni sekmede açar.
 - **DGN/NWD/nokta bulutu** referansları yoktur.
