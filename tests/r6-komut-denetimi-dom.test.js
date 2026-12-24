@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import { El, h, installDom } from './_dom.js';
 import { CadDocument } from '../src/document.js';
 import { Editor } from '../src/editor.js';
-import { setHost } from '../src/ext-api.js';
+import { setHost, registry } from '../src/ext-api.js';
 import { gv } from '../src/cmdvars.js';
 import '../src/ext/cmdparity.js';
+import '../src/ext/cmdparity4.js';
 import '../src/ext/views.js';
 
 installDom();
@@ -39,4 +40,23 @@ test('PTYPE: stil ve boyut değişkenlere yazılır; geçersiz boyut reddedilir'
   size.value = '0'; W.btn('Tamam').click(); assert.ok(!W.dlg.closed);
   size.value = '2,5'; rel.value = 'abs'; W.btn('Tamam').click(); assert.ok(W.dlg.closed);
   assert.equal(gv(W.ed, 'PDMODE'), 35); assert.equal(gv(W.ed, 'PDSIZE'), 2.5);
+});
+
+test('Ctrl + ok tuşu: seçimi kaydırır; yazı alanında, komut sürerken ve başka işleyici tuşu aldıysa dokunmaz', () => {
+  const W = world(), was = globalThis.window, wasActive = document.activeElement, on = [];
+  globalThis.window = { addEventListener: (k, fn) => { if (k === 'keydown') on.push(fn); } };
+  try {
+    for (const fn of registry.inits.slice(-2)) fn({ editor: W.ed });
+    assert.equal(on.length, 1);
+    const line = { type: 'LINE', layer: '0', colorIndex: 256, startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 1, y: 0, z: 0 } };
+    const [id] = W.doc.addEntities('x', [line]), x = () => W.doc.items.get(id).e.startPoint.x;
+    const press = (o = {}) => { const e = { key: 'ArrowRight', ctrlKey: true, metaKey: false, altKey: false, shiftKey: false, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...o }; on[0](e); return e; };
+    W.ed.sel.add(id); document.activeElement = null;
+    assert.ok(press().defaultPrevented); assert.equal(x(), 2);
+    press({ ctrlKey: false }); press({ defaultPrevented: true }); press({ shiftKey: true }); assert.equal(x(), 2);
+    document.activeElement = { id: 'not' }; press(); document.activeElement = { id: 'cmdInput', value: 'LI' }; press(); assert.equal(x(), 2);
+    document.activeElement = { id: 'cmdInput', value: '' }; press(); assert.equal(x(), 4);
+    W.ed.run('line'); assert.ok(!press().defaultPrevented); assert.equal(x(), 4); W.ed.cancel();
+    W.doc.undo(); assert.equal(x(), 2, 'her basış ayrı adım');
+  } finally { globalThis.window = was; document.activeElement = wasActive; }
 });
