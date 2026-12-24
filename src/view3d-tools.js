@@ -216,6 +216,8 @@ export function attachViewerTools(v) {
     sync,
     afterRender() { if (st.on && st.hover) showMarker(st.hover); },
     setMeasure,
+    /** ölçüm ya da kesit seçimi tıklamaları kullanıyor mu (src/ext/pick3d.js seçim yapmaz) */
+    get busy() { return st.on || !!st.sec; },
     setSectionMode, // d3b/section3d: 'z' | 'p3' | 'view' | 'face'
     flipSection,
     get sectionMode() { return st.sec ? st.sec.mode : v.clip.plane ? st.secMode : 'z'; },

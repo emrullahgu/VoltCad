@@ -164,7 +164,7 @@ const app = {
   spaceDown: false,
   prompt(msg, spec) { renderPrompt($('#cmdPrompt'), msg, spec); }, // Ü1.2: spec varsa seçenekler tıklanabilir
   message: toast,
-  onSelection: () => { updateStatus(); renderProps(); onSlChange?.(); },
+  onSelection: () => { updateStatus(); renderProps(); onSlChange?.(); app.on3DSelection?.(); },
   onCursor: (c, snap) => {
     const u = editor.ucs ? editor.toU(c) : c;
     $('#stCoords').textContent = `${editor.ucs ? 'UCS ' : ''}X ${fmt(u[0], 3)}  Y ${fmt(u[1], 3)}`;

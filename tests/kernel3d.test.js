@@ -436,8 +436,10 @@ test('DONDUR3B / REVOLVE: profil → döndürme katısı (tek adım); hatalı ek
   assert.equal(doc.undoStack.length, n0 + 1);
   const e = doc.items.get(r.ids[0]).e;
   const k = 24 * Math.sin((2 * Math.PI) / 48) / Math.PI;
-  near(solidInfo(e).volume, Math.PI * 3 * k, 1e-9); assert.ok(solidInfo(e).closed);
-  assert.equal(e.history.op, 'revolve'); assert.deepEqual(e.history.params, { p0: [0, 0], p1: [0, 1], angle: 360 });
+  near(meshVolume(solidWorldMesh(e)), Math.PI * 3 * k, 1e-9); // 48 kenarlı ağ
+  near(solidInfo(e).volume, Math.PI * 3, 1e-9); assert.ok(solidInfo(e).closed); // kesin değer (src/kernel3d/profprops.js)
+  const { exact, ...prm } = e.history.params;
+  assert.equal(e.history.op, 'revolve'); assert.ok(exact); assert.deepEqual(prm, { p0: [0, 0], p1: [0, 1], angle: 360 });
   doc.undo();
   assert.equal(solids(doc).length, 0); assert.ok(doc.items.has(id));
   assert.equal((await revolveCommand(doc, [id], [0, 0], [0, 0], 360, OPT)).ok, false);

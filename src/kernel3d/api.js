@@ -18,6 +18,7 @@ import { solidProfileOf, isSolidProfile } from './profile.js';
 import { primitiveProps } from './solids.js';
 import { t } from '../i18n.js';
 import { brepState, stripBrepFields, meshKey } from '../brep/entity.js'; // brep-solid-model
+import { agrees, extrudeProps, revolveProps } from './profprops.js';
 import { exactProps, transformProps } from '../brep/massprop.js'; // brep-solid-model
 
 export const VSOLID = 'VSOLID';
@@ -210,10 +211,11 @@ export async function extrudeSolid(e, h, { segments = 64, taper = 0, kernel = sh
   }
   const parts = [];
   for (const rings of pr.groups) parts.push(await kernel.run('extrude', { rings, z0: pr.z, h, taper }));
-  if (parts.length === 1) return parts[0];
+  const ex = (r) => { const x = taper ? null : agrees(extrudeProps(e, h), r.volume); return x ? { ...r, exact: x } : r; }; // yaylı kenarlar: kesin değerler
+  if (parts.length === 1) return ex(parts[0]);
   const mesh = concatMeshes(parts.map((p) => p.mesh));
   const c = checkClosed(mesh);
-  return { mesh, volume: meshVolume(mesh), closed: c.closed, check: c, backend: parts[0].backend };
+  return ex({ mesh, volume: meshVolume(mesh), closed: c.closed, check: c, backend: parts[0].backend });
 }
 
 /**
@@ -231,7 +233,8 @@ export async function revolveSolid(e, p0, p1, angle = Math.PI * 2, { segments = 
     r = { ...r, mesh, volume: meshVolume(mesh), closed: c.closed, check: c };
   }
   if (pr.z) { const pos = Float64Array.from(r.mesh.pos); for (let i = 2; i < pos.length; i += 3) pos[i] += pr.z; r.mesh = { pos, tri: r.mesh.tri }; }
-  return r;
+  const x = agrees(revolveProps(e, p0, p1, angle), r.volume);
+  return x ? { ...r, exact: x } : r;
 }
 
 /** VSOLID varlıkları arasında boolean (dünya ağları). subtract: ilk varlıktan diğerleri çıkarılır. */

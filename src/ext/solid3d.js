@@ -314,7 +314,7 @@ export async function extrudeCommand(doc, ids, h, { taper = 0, signal = null, de
     if (delobj) changes.push({ id, before: clone(e), after: null });
   }
   doc.commit(`KATIEXTRUDE ${+h}`, changes);
-  const vol = made.reduce((s, x) => s + x.r.volume, 0);
+  const vol = made.reduce((s, x) => s + (x.r.exact?.volume ?? x.r.volume), 0);
   return { ok: true, ids: out, msg: t('KATIEXTRUDE: {n} katı, toplam hacim {vol}{v}{v1}', { n: made.length, vol: f3(vol, 6), v: errs.length ? tn(' — {n} profil atlandı ({v})', errs.length, { v: [...new Set(errs)].join('; ') }) : '', v1: made.map((x) => closedNote(x.r)).find(Boolean) || '' }) };
 }
 
@@ -341,11 +341,11 @@ export async function revolveCommand(doc, ids, p0, p1, angleDeg = 360, { signal 
   for (const { id, e, r } of made) {
     const nid = newId();
     out.push(nid);
-    changes.push({ id: nid, before: null, after: makeSolidEntity(r.mesh, styleProps(e), { op: 'revolve', operands: [e.uid], params: { p0: [p0[0], p0[1]], p1: [p1[0], p1[1]], angle: +angleDeg } }) });
+    changes.push({ id: nid, before: null, after: setAnalytic(makeSolidEntity(r.mesh, styleProps(e), { op: 'revolve', operands: [e.uid], params: { p0: [p0[0], p0[1]], p1: [p1[0], p1[1]], angle: +angleDeg } }), r.exact || null) });
     if (delobj) changes.push({ id, before: clone(e), after: null });
   }
   doc.commit(`DONDUR3B ${+angleDeg}°`, changes);
-  return { ok: true, ids: out, msg: t('DONDUR3B: {n} katı, toplam hacim {v}{v1}{v2}', { n: made.length, v: f3(made.reduce((s, x) => s + x.r.volume, 0), 6), v1: '', v2: errs.length ? tn(' — {n} profil atlandı ({v})', errs.length, { v: [...new Set(errs)].join('; ') }) : '' }) };
+  return { ok: true, ids: out, msg: t('DONDUR3B: {n} katı, toplam hacim {v}{v1}{v2}', { n: made.length, v: f3(made.reduce((s, x) => s + (x.r.exact?.volume ?? x.r.volume), 0), 6), v1: '', v2: errs.length ? tn(' — {n} profil atlandı ({v})', errs.length, { v: [...new Set(errs)].join('; ') }) : '' }) };
 }
 
 const OP_TR = { union: t('BİRLEŞİM'), subtract: t('ÇIKAR'), intersect: t('KESİŞİM') };

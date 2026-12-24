@@ -12,6 +12,7 @@ import { attachViewerTools } from './view3d-tools.js';
 import { registry } from './ext-api.js';
 import { activePlane, clipPlaneParams, makePlane, sectionBasis, sectionCaps, triangleComponents } from './section3d.js'; // d3b/section3d
 import { buildBVH } from './geom/bvh.js'; // d3b/section3d
+import { ownedArray } from './pick3d.js'; // 3B seçim: parça → nesne kimliği
 
 const TAU = Math.PI * 2;
 /** Bloğu tess() ile açılan türler (2B tesselasyon yolu) */
@@ -59,7 +60,8 @@ export function collect3D(doc, colorOf) {
     let c = m.get(k); if (!c) { m.set(k, (c = scaleZ(e, k))); visits -= CLONE_COST; }
     return c;
   };
-  const get = (m, col) => { let a = m.get(col); if (!a) m.set(col, (a = [])); return a; };
+  let cur = null; // o anda toplanan üst düzey nesnenin kimliği
+  const get = (m, col) => { let a = m.get(col); if (!a) m.set(col, (a = ownedArray())); if (a._o !== cur) { a._o = cur; a._s.push(a.length, cur); } return a; };
   const seg = (col, p, q) => { get(lines, col).push(p[0], p[1], p[2], q[0], q[1], q[2]); stats.segs++; };
   const edge = (col, p, q) => { get(edges, col).push(p[0], p[1], p[2], q[0], q[1], q[2]); stats.segs++; };
   const tri = (col, a, b, c) => { get(faces, col).push(...a, ...b, ...c); stats.faces++; };
@@ -173,6 +175,7 @@ export function collect3D(doc, colorOf) {
   for (const id of doc.order) {
     const it = doc.items.get(id);
     if (!it) continue;
+    cur = id;
     const blk = fromBlock(it.e, doc.blocks), n0 = stats.segs + stats.faces;
     const vis0 = budgetShare(docVisits, V.visits, V.restVisits, V.docVisits);
     cut = false; visits = vis0;
@@ -181,6 +184,7 @@ export function collect3D(doc, colorOf) {
     if (blk) { docVisits -= vis0 - Math.max(0, visits); docParts = Math.max(0, docParts - (stats.segs + stats.faces - n0)); }
     if (cut) stats.truncated++;
   }
+  cur = null;
   for (const pv of pv3) { try { pv.scene?.({ ...papi }); } catch (err) { console.warn('3B sağlayıcı', err); } } // d3a/kernel3d
   return { lines, edges, faces, stats };
 }
@@ -280,7 +284,7 @@ export class Viewer3D {
       const hex = p.color || doc.layers.get(p.layer)?.color || '#ffffff';
       return displayColor(hex, dark);
     };
-    const data = collect3D(doc, colorOf);
+    const data = this.data = collect3D(doc, colorOf);
     this._origin = originOf([data.faces, data.edges, data.lines]);
     this.group.position.set(...this.origin);
     const seg = (arr, col) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', this._rel(arr)); const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: col })); l.userData.col = col; this.group.add(l); return l; };
