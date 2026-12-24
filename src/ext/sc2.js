@@ -236,7 +236,7 @@ export async function scDialog(view = 'buses') {
       return h('div', { style: 'max-height:60vh;overflow:auto' },
         h('div', { class: 'section-title' }, t('Hesap ayarları')),
         h('table', { class: 'count-table' }, h('tbody', {},
-          field(t('Gerilim toleransı (AG)'), sel(D.tol, [[10, '+%10 → cmax 1,10'], [6, '+%6 → cmax 1,05']], (v) => set('tol')(+v)), t('{c}; cmin 0,95 (1 kV üstü 1,10 / 1,00)', { c: SC_CLAUSE.c })),
+          field(t('Gerilim toleransı (AG)'), sel(D.tol, [[10, '+%10 → c 1,10 / 0,90'], [6, '+%6 → c 1,05 / 0,95']], (v) => set('tol')(+v)), t('{c}; cmax / cmin (1 kV üstü 1,10 / 1,00)', { c: SC_CLAUSE.c })),
           field(t('İletken son sıcaklığı θe (°C)'), numIn(D.thetaE, set('thetaE')), t('en küçük akımda R = R20·[1 + 0,004·(θe − 20)]; varsayılan 80 °C')),
           field(t('Darbe akımı yöntemi'), sel(D.method, [['C', t('C — eşdeğer frekans (fc)')], ['B', 'B — 1,15·κ']], set('method')), t('yalnız gözlü / çok kaynaklı adalarda; tek beslemeli radyal ağda R/X doğrudan')),
           field('Tk (s)', numIn(D.Tk, set('Tk')), t('ısıl eşdeğer akım Ith süresi')),
@@ -279,7 +279,7 @@ registerReportSection((D, ctx = {}) => {
   D.heading(tOut('Kısa devre akımları — IEC 60909-0:2016 (çok kaynaklı, işletme modları)'), 2);
   D.kv([
     [tOut('Yöntem'), tOut('Eşdeğer gerilim kaynağı, simetrili bileşenler, Z-bus (düğüm admitans matrisinin tersi)')],
-    [tOut('Gerilim katsayısı'), `cmax ${S.tol === 6 ? '1,05' : '1,10'} / cmin 0,95 (${SC_CLAUSE.c})`],
+    [tOut('Gerilim katsayısı'), (() => { const c = (v) => v.toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 2 }); return `cmax ${c(S.tol === 6 ? 1.05 : 1.1)} / cmin ${c(S.tol === 6 ? 0.95 : 0.9)} (${SC_CLAUSE.c})`; })()],
     [tOut('İletken sıcaklığı'), tOut('20 °C (en büyük) / {thetaE} °C (en küçük)', { thetaE: S.thetaE })],
     [tOut('İşletme modları'), R.modes.map((m) => m.name).join(', ')],
   ], 8.5, 34);

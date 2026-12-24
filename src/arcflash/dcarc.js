@@ -18,7 +18,9 @@
 //      açık hava:   E [J/cm²] = Parc · T / (4π · D²)                D [cm]
 //      muhafaza:    E [J/cm²] = k · Parc · T / (a² + D²)            a [cm], k: muhafaza katsayıları (DOĞRULANACAK VARSAYILAN:
 //                                                                  a = 10 cm, k = 0,127; kullanıcı kaynağından doğrulanmalı)
-//    Model ölçüm verisine dayanır; geçerlilik aralığı dışında uyarı verilir.
+//    Bağıntı yalnız geçiş akımının üstünde geçerlidir: It = 10 + 0,2 · z [A]. Altında ark gerilimi akım azaldıkça yükselir;
+//    bulunan çalışma noktası kararlı değildir → sonuç verilmez, gerekçe yazılır (Doan kullanılmalı).
+//    Diğer aralık aşımlarında uyarı verilir.
 //
 // Ark parlaması sınırı (AFB): E = 5,0 J/cm² (1,2 cal/cm²) uzaklığı.
 import { dcDoan } from './dguv.js';
@@ -71,7 +73,7 @@ export function stokesArc(p = {}) {
   let sustained = true, I = 0;
   if (g(Ibf_A * 1e-6) <= 0) { sustained = false; }
   else {
-    // g, I küçükken pozitif olabilir, sonra I ↑ ile azalır; en büyük kök aranır (kararlı çalışma noktası)
+    // g tekdüze azalır (R·I ve Varc birlikte artar): tek kök
     let lo = Ibf_A * 1e-6, hi = Ibf_A;
     for (let k = 0; k < 200; k++) { const m = (lo + hi) / 2; if (g(m) > 0) lo = m; else hi = m; }
     I = (lo + hi) / 2;
@@ -80,6 +82,9 @@ export function stokesArc(p = {}) {
     return { ok: true, method: 'stokes', label: DC_ARC_METHODS.stokes, sustained: false, errors, warnings: [t('Ark sürmez: sistem gerilimi ark gerilimini karşılamıyor (Varc ≥ Vsys)')],
       Iarc_kA: 0, Varc_V: null, Parc_kW: 0, E_J: 0, E_cal: 0, AFB_mm: 0, labelText: tOut('Yöntem: Stokes–Oppenlander — ark sürmez') };
   }
+  const It = 10 + 0.2 * z;
+  if (I < It) return { ok: false, method: 'stokes', label: DC_ARC_METHODS.stokes, belowTransition: true, It_A: It, warnings,
+    errors: [t('Ark akımı {I} A, Stokes–Oppenlander bağıntısının alt sınırı It = 10 + 0,2·z = {It} A altında: model geçersiz — Doan yöntemini kullanın', { I: I.toFixed(1), It: It.toFixed(1) })] };
   const Varc = stokesVarc(I, z), P = Varc * I; // W
   const Dcm = D / 10;
   const box = !!p.box;

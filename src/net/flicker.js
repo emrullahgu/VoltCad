@@ -44,6 +44,11 @@ export function flickerTime(d, F = 1) {
   const x = Math.abs(num(d, 0)) * (pos(F) ?? 1);
   return x > 0 ? 2.3 * Math.pow(x, 3.2) : 0;
 }
+/**
+ * Bir gözlem aralığındaki değişim sayısı. Pst tek bir 10 dk aralığı için tanımlıdır: seyrek olayda (aralık başına ortalama < 1)
+ * değişimin olduğu aralıkta sayı 1'dir — ortalama (ör. saatte 1 → 1/6) Pst'yi düşük gösterirdi.
+ */
+const countIn = (avg, worst) => (avg > 0 ? (worst ? Math.ceil(avg - 1e-9) : Math.max(1, avg)) : 0);
 /** Olay listesinden Pst: events [{d %, F?}], Tp [s] */
 export function pstFromEvents(events = [], Tp = TP_DEFAULT) {
   const T = pos(Tp) ?? TP_DEFAULT;
@@ -52,12 +57,12 @@ export function pstFromEvents(events = [], Tp = TP_DEFAULT) {
 }
 /**
  * Tekrarlanan aynı değişimden Pst. perHour: saatteki değişim sayısı (motor kalkışı başına bir değişim kabulü; kalkış ve
- * duruşu ayrı sayacaksanız iki katını girin). worst: en kötü 10 dk aralığı (tam sayıya yukarı yuvarlanmış sayı).
+ * duruşu ayrı sayacaksanız iki katını girin). Seyrek olayda (10 dk'da < 1) olayın bulunduğu aralık esas alınır (n = 1). worst: en kötü 10 dk aralığı (tam sayıya yukarı yuvarlanmış sayı).
  */
 export function pstFromRate({ d, F = 1, perHour = 1, Tp = TP_DEFAULT, worst = false } = {}) {
   const T = pos(Tp) ?? TP_DEFAULT;
   const nAvg = Math.max(0, num(perHour, 0)) * T / 3600;
-  const n = worst ? Math.ceil(nAvg - 1e-9) : nAvg;
+  const n = countIn(nAvg, worst);
   const sum = n * flickerTime(d, F);
   return { pst: sum > 0 ? Math.pow(sum / T, 1 / 3.2) : 0, n, tf: flickerTime(d, F) };
 }
@@ -65,7 +70,7 @@ export function pstFromRate({ d, F = 1, perHour = 1, Tp = TP_DEFAULT, worst = fa
 export function dmaxForPst({ pst = 1, F = 1, perHour = 1, Tp = TP_DEFAULT, worst = false } = {}) {
   const T = pos(Tp) ?? TP_DEFAULT;
   const nAvg = Math.max(0, num(perHour, 0)) * T / 3600;
-  const n = worst ? Math.ceil(nAvg - 1e-9) : nAvg;
+  const n = countIn(nAvg, worst);
   if (!(n > 0)) return Infinity;
   return Math.pow((Math.pow(pst, 3.2) * T) / (n * 2.3), 1 / 3.2) / (pos(F) ?? 1);
 }
@@ -82,7 +87,7 @@ export function plt(pstList = []) {
 export function pltFromRate({ d, F = 1, perHour = 1, Tp = TP_DEFAULT } = {}) {
   const T = pos(Tp) ?? TP_DEFAULT;
   const slots = Math.max(1, Math.round(7200 / T));
-  const N = Math.max(0, num(perHour, 0)) * 2;
+  const N = countIn(Math.max(0, num(perHour, 0)) * 2, false); // 2 saatte bir olaydan seyrekse: olayın olduğu 2 saat
   const tf = flickerTime(d, F);
   const base = Math.floor(N / slots), rem = N - base * slots;
   const psts = [];

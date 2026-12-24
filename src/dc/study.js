@@ -102,7 +102,10 @@ export function applyCatalogRecord(o, rec, target) {
     const cells = pos(o.cells);
     if (cells && pos(d.Vnom_V)) set('UnB_V', +(cells * d.Vnom_V).toFixed(6));
   } else if (target === 'rectifier' && rec.kind === 'RECTIFIER') {
+    const Sr0 = o.Sr_kVA;
     set('UnN_V', pos(d.Uac_V)); set('Sr_kVA', pos(d.Sr_kVA)); set('uk_pct', pos(d.uk_pct));
+    // eski trafonun yük kaybı yeni güce taşınmaz: kayıtta Pk yoksa 0 (RT = 0 → tepe akım güvenli yönde)
+    if (pos(d.Pk_W) != null || o.Sr_kVA !== Sr0) set('Pk_W', pos(d.Pk_W) ?? 0);
     if (nn(d.RD_mOhm) != null) set('RDBr_ohm', d.RD_mOhm / 1000);
     if (nn(d.LD_mH) != null) set('LDBr_H', d.LD_mH / 1000);
     set('Ilim_A', pos(d.Ilim_A));
@@ -142,7 +145,7 @@ export function resolveRectifier(s, lookup = () => null) {
   let RN = numOr(s.RN_ohm), XN = numOr(s.XN_ohm), z = null;
   if (s.zMode !== 'direct') {
     z = acImpedance({ Ur_V: U, SkQ_MVA: s.SkQ_MVA, RXQ: s.RXQ, c: s.c, Sr_kVA: numOr(s.Sr_kVA, d.Sr_kVA ?? null), uk_pct: numOr(s.uk_pct, d.uk_pct ?? null), Pk_W: s.Pk_W, Rc_ohm: s.Rc_ohm, Xc_ohm: s.Xc_ohm });
-    if (z.ok) { RN = z.RN; XN = z.XN; }
+    RN = z.ok ? z.RN : null; XN = z.ok ? z.XN : null; // hata: 'direct' kipinden kalan eski değerler kullanılmaz
   }
   return {
     kind: 'rectifier', name: s.name, UnN_V: U, RN_ohm: RN, XN_ohm: XN, z,
@@ -207,7 +210,7 @@ export function runBattery(st, { lookup = () => null } = {}) {
   const table = Array.isArray(B.table) && B.table.length >= 2 ? B.table : d.discharge?.length >= 2 ? d.discharge : null;
   const Cref = table === B.table ? numOr(B.Cref_Ah, 100) : numOr(d.C_Ah, numOr(B.Cref_Ah, 100));
   const sizes = Array.isArray(B.sizes) ? B.sizes : [];
-  const batt = sizeBattery({ chem, periods: B.periods, random: B.random && +B.random.A > 0 ? B.random : null, table, Cref_Ah: Cref, Href_h: d.Crt_h ?? null,
+  const batt = sizeBattery({ chem, periods: B.periods, random: B.random && +B.random.A ? B.random : null, table, Cref_Ah: Cref, Href_h: d.Crt_h ?? null,
     T_C: B.T_C, Tt: B.Tt, DM: B.DM, AF: B.AF, sizes, Umax_V: B.Umax_V, Umin_V: B.Umin_V, n: B.n });
   batt.catalog = rec ? { id: rec.id, description: rec.description } : null;
   if (!batt.ok) for (const e of batt.errors) add('DC.BAT.INPUT', 'error', e);

@@ -223,6 +223,8 @@ export function ieee80(o) {
 
   // geçerlilik sınırları (IEEE 80 basitleştirilmiş denklemleri) ve uyarılar
   const Dmin = Math.min(g.Dx, g.Dy);
+  // aralık dışında Em/Es (ya da izin verilen gerilim) kanıt sayılmaz: 'safe' verilmez, 'undetermined' döner
+  const rangeTs = ts >= 0.03 && ts <= 3, rangeEm = n <= 25 && h >= 0.25 && h <= 2.5 && d < 0.25 * h && Dmin > 2.5;
   if (ts < 0.03 || ts > 3) warnings.push(t('ts = {ts} s: IB = k/√ts bağıntısı 0,03 s ≤ ts ≤ 3 s aralığı için geçerlidir', { ts: fmtN(ts) }));
   if (n > 25) warnings.push(t('n = {n} > 25: Em/Es basitleştirilmiş denklemlerinin geçerlilik aralığı dışında', { n: fmtN(n, 2) }));
   if (h < 0.25 || h > 2.5) warnings.push(t('h = {h} m: Em/Es ve Sverak denklemleri 0,25 m ≤ h ≤ 2,5 m için geçerlidir', { h: fmtN(h) }));
@@ -251,6 +253,9 @@ export function ieee80(o) {
   if (UTp != null && UE != null) checks.ue = UE <= UTp;
   const warningsOut = [...warnings, ...utp.warningsOut]; // rapor: UTp uyarıları belgenin çıktı dilinde
   for (const w of utp.warnings) warnings.push(w);
+  const pass = checks.touch && checks.step && (UTp == null || checks.etty);
+  // GPR ≤ Edokunma (ve UTp varsa GPR ≤ UTp) ise ağ/adım gerilimi denklemlerine gerek yoktur
+  const valid = rangeTs && (rangeEm || (checks.gpr && (UTp == null || checks.ettyGpr)));
   return {
     ok: true, errors, warnings, warningsOut, weight,
     rho, rhoS, hs, surface, h, d, ts, tf: tf > 0 ? tf : null,
@@ -260,7 +265,7 @@ export function ieee80(o) {
     na, nb, nc, nd, n, Kii, Kh, Ki, LM, LS,
     cases, Km: cm.Km, DEm: cm.D, Em: cm.Em, Ks: cs.Ks, DEs: cs.D, Es: cs.Es,
     checks, UTp, utp, rFactor, IE, UE, tUTp,
-    safe: checks.touch && checks.step && (UTp == null || checks.etty),
+    safe: pass && valid, undetermined: pass && !valid, rangeTs, rangeEm,
   };
 }
 

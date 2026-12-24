@@ -69,7 +69,7 @@ Sonuçlar bara ve devre (cihaz yeri) başınadır:
 
 | Büyüklük | Bağıntı | Madde |
 |---|---|---|
-| Gerilim katsayısı | AG: cmax 1,10 (+%10 tolerans) ya da 1,05 (+%6), cmin 0,95; 1 kV üstü 1,10 / 1,00 | Tablo 1 |
+| Gerilim katsayısı | AG: +%10 tolerans cmax 1,10 / cmin 0,90; +%6 tolerans 1,05 / 0,95 (2001 baskısında cmin iki durumda da 0,95'ti); 1 kV üstü 1,10 / 1,00 | Tablo 1 |
 | Üç faz | I"k3 = c·Un / (√3·\|Z(1)\|) | 7.2 |
 | Faz-faz | I"k2 = c·Un / \|Z(1) + Z(2)\|, Z(2) = Z(1) → (√3/2)·I"k3 | 7.3 |
 | Faz-toprak | I"k1 = √3·c·Un / \|Z(1) + Z(2) + Z(0)\|; Zloop = \|2Z(1) + Z(0)\|/3 | 7.5 |
@@ -92,11 +92,14 @@ Standart metni kopyalanmamıştır; bağıntılar kendi ifademizle yeniden yazı
 | c | cmax | cmin |
 | İletken | 20 °C | θe (varsayılan 80 °C) |
 | Şebeke | S"kQ max | S"kQ min (yoksa S"kQ max; bilgi bulgusu) |
-| OG şebeke (OG + trafo) | cQmax 1,10 | cQmin 1,00 (AG cmin 0,95 DEĞİL) |
+| OG şebeke (OG + trafo) | cQmax 1,10 | cQmin 1,00 (AG cmin 0,90 DEĞİL) |
 | Trafo | KT ile | KT yok — mevcut `sourceLoopZ` kabulüyle tutarlılık için (aşağıdaki nota bakın) |
 | Jeneratör | KG ile | KG ile |
 | Motor | ayara göre (otomatik: %1 ölçütü) | yok |
 | Evirici | sınır akımı (ayarla kapatılabilir) | yalnız gerilim kaynağı olmayan adada |
+
+Trafo verisi: Pk'nın verdiği RT ≥ ZT ise (çoğunlukla Pk kW yerine W yazılmıştır) ya da uk ≥ %100 ise trafo hesaba alınmaz,
+gerekçe yazılır (eskiden XT sessizce 0 alınıyordu).
 
 Not (KT, en küçük akım): KT = 0,95·cmax/(1 + 0,6·xT) tipik dağıtım trafolarında 1'den BÜYÜKTÜR (ör. 1000 kVA, uk %6:
 KT = 1,0092). KT'nin en küçük akımda uygulanmaması empedansı küçültür, Ik3min / Ik1min'i ~%1 BÜYÜK verir — yani

@@ -148,7 +148,7 @@ export function minSectionForIn(In, o = {}) {
 // ---- TN sisteminde otomatik kesme (IEC 60364-4-41, 411.4.4): Zs · Ia ≤ U0 ----
 // MCB ani açma eşiği (IEC 60898-1 üst sınır): B 5·In, C 10·In, D 20·In
 export const MAGNETIC = { B: 5, C: 10, D: 20 };
-export const CMIN = 0.95; // IEC 60909-0 Tablo 1, AG en küçük kısa devre akımı için gerilim faktörü
+export const CMIN = 0.9; // IEC 60909-0:2016 Tablo 1, AG +%10 toleranslı sistem (2001 baskısında ve +%6 toleransta 0,95)
 /**
  * Arıza döngü empedansı: Zs = Ze + √((Rf + Rpe)² + (2·x·L/n)²), R = c·L/(k·S); c = 1,2 (iletkenin 20 °C → ~70 °C işletme sıcaklığına çıkışı için kabul)
  * PE kesiti verilmezse faz kesitine eşit kabul edilir (çok damarlı kablo). x: Ω/km (iletken başına), n: paralel

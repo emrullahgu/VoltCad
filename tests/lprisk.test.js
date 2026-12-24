@@ -119,9 +119,10 @@ test('örnek B: tüm bileşenler ve R1 (±%2); RC, RM, RW, RZ yalnız "special" 
 test('örnek B: sınıf I bile yetmez → ek önlem gerekir', () => {
   const s = protectionSelection(EXAMPLE_B());
   assert.equal(s.achieved, false); assert.equal(s.cls, 'I');
-  assert.deepEqual(s.trials.map((t) => t.cls), ['IV', 'III', 'II', 'I']);
+  // mevcut YKS III: daha zayıf sınıf (IV) denenmez / önerilmez
+  assert.deepEqual(s.trials.map((t) => t.cls), ['III', 'II', 'I']);
   // sınıf I: PSPD = 0,01 → RZ = 1·0,01·0,3·10⁻² = 3·10⁻⁵
-  within(s.trials[3].comp.RZ, 3e-5);
+  within(s.trials[2].comp.RZ, 3e-5);
   assert.match(s.text, /ek önlemler/);
 });
 

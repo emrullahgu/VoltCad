@@ -23,8 +23,8 @@ import { t } from '../i18n.js';
 
 /** Kimya profilleri — TİPİK değerler (üretici verisi değildir; proje/üretici verisiyle değiştirilmelidir) */
 export const CHEMS = {
-  'PbA-V': { label: t('Kurşun-asit, açık tip (vented)'), std: 'IEEE Std 485', Vnom: 2.0, Vfloat: 2.23, Vmax: 2.33, VendMin: 1.75, Vend: 1.81, peukert: 1.25, Href: 8, AF: 1.25, DM: 1.10, kT: 0.008, IgasFloat: 5, IgasBoost: 20 },
-  'PbA-VRLA': { label: t('Kurşun-asit, valf ayarlı (VRLA)'), std: 'IEEE Std 485', Vnom: 2.0, Vfloat: 2.27, Vmax: 2.35, VendMin: 1.75, Vend: 1.80, peukert: 1.2, Href: 10, AF: 1.25, DM: 1.10, kT: 0.008, IgasFloat: 1, IgasBoost: 8 },
+  'PbA-V': { label: t('Kurşun-asit, açık tip (vented)'), std: 'IEEE Std 485', Vnom: 2.0, Vfloat: 2.23, Vmax: 2.33, VendMin: 1.75, Vend: 1.81, peukert: 1.25, Href: 8, AF: 1.25, DM: 1.10, kT: 0.011, IgasFloat: 5, IgasBoost: 20 },
+  'PbA-VRLA': { label: t('Kurşun-asit, valf ayarlı (VRLA)'), std: 'IEEE Std 485', Vnom: 2.0, Vfloat: 2.27, Vmax: 2.35, VendMin: 1.75, Vend: 1.80, peukert: 1.2, Href: 10, AF: 1.25, DM: 1.10, kT: 0.011, IgasFloat: 1, IgasBoost: 8 },
   NiCd: { label: 'Nikel-kadmiyum (Ni-Cd)', std: 'IEEE Std 1115', Vnom: 1.2, Vfloat: 1.42, Vmax: 1.55, VendMin: 1.0, Vend: 1.10, peukert: 1.08, Href: 5, AF: 1.25, DM: 1.10, kT: 0.006, IgasFloat: 5, IgasBoost: 50 },
 };
 export const CHEM_KEYS = Object.keys(CHEMS);
@@ -91,7 +91,8 @@ export function cellCount(p = {}) {
 
 /**
  * Sıcaklık düzeltme çarpanı Tt (≥ 1). Elle verilirse o; yoksa tipik doğrusal kapasite katsayısıyla
- * Tt = 1 / (1 − kT · (25 − T)) (T < 25 °C), T ≥ 25 °C → 1. (Kabul; üretici / standart tablo değeri tercih edilmeli.)
+ * Tt = 1 / (1 − kT · (25 − T)) (T < 25 °C), T ≥ 25 °C → 1. Kurşun-asitte kT = %1,1/K: 0…20 °C'de yaygın yayımlanan çarpanlara
+ * (10 °C'de ≈ 1,19; 0 °C'de ≈ 1,38) %1 içinde uyar. (Kabul; üretici / standart tablo değeri tercih edilmeli.)
  */
 export function tempFactor({ chem = 'PbA-VRLA', T_C = 25, Tt = null, kT = null } = {}) {
   const user = numOr(Tt);
@@ -149,6 +150,12 @@ export function sizeBattery(p = {}) {
   const ch = CHEMS[chem];
   const periods = (p.periods || []).filter((x) => x && numOr(x.M) > 0 && numOr(x.A) != null);
   if (!periods.length) errors.push(t('Görev çevriminde en az bir periyot (akım, süre > 0) olmalı'));
+  // akımı girilmiş ama süresi geçersiz periyot sessizce atlanırsa akü küçük seçilir
+  const bad = (p.periods || []).findIndex((x) => x && ((numOr(x.A) > 0 && !(numOr(x.M) > 0)) || (numOr(x.M) > 0 && numOr(x.A) == null)));
+  if (bad >= 0) errors.push(t('{n}. periyot: akım ve süre birlikte girilmeli (süre > 0)', { n: bad + 1 }));
+  if (p.random && numOr(p.random.A) > 0 && !(numOr(p.random.M) > 0)) errors.push(t('Rastgele yükün süresi pozitif olmalı'));
+  if (p.random && numOr(p.random.A) < 0) errors.push(t('Rastgele yükün akımı negatif olamaz'));
+  if (numOr(p.DM, 1) <= 0 || numOr(p.AF, 1) <= 0 || numOr(p.Tt, 1) <= 0) errors.push(t('Tasarım payı, yaşlanma ve sıcaklık çarpanları pozitif olmalı'));
   if (periods.some((x) => +x.A < 0)) errors.push(t('Periyot akımları negatif olamaz'));
   let K;
   const userTable = Array.isArray(p.table) && p.table.length >= 2;
@@ -158,6 +165,7 @@ export function sizeBattery(p = {}) {
   if (!userTable) warnings.push(t('Boşalma tablosu girilmedi: kurgusal tipik Peukert eğrisi kullanıldı (ön boyutlandırma; üretici tablosunu girin)'));
   const dc = dutyCycleSections(periods, K.kt, p.random || null);
   const T = tempFactor({ chem, T_C: p.T_C, Tt: p.Tt });
+  if (!(numOr(p.Tt) > 0) && numOr(p.T_C, 25) < -5) warnings.push(t('T = {T} °C: tipik doğrusal sıcaklık katsayısı −5 °C altında geçerli sayılmaz — üreticinin Tt çarpanını girin', { T: p.T_C }));
   const DM = numOr(p.DM, ch.DM), AF = numOr(p.AF, ch.AF);
   if (DM < 1) warnings.push(t('Tasarım payı 1\'den küçük'));
   if (AF < 1) warnings.push(t('Yaşlanma çarpanı 1\'den küçük'));

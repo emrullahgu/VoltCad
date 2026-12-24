@@ -251,6 +251,11 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
   const byName = new Map(list.map((p) => [p.name, p]));
   const items = [], circuits = [], panels = [], warnings = [];
   let lfSrc = 'Ib';
+  // aralık dışı yük faktörü sessizce kırpılmaz (ör. %60 yerine 60 yazılmış)
+  if (lf.mode === 'k') for (const [k, v] of [['LF', lf.LF], ['k', lf.k]]) {
+    if (st[k] !== '' && st[k] != null && num(st[k]) !== v) warnings.push(t('Yük faktörü {k} = {girilen} 0…1 aralığında değil — {v} ile hesaplandı', { k, girilen: String(st[k]), v: fmtU(v, 2) }));
+  }
+  if (st.mode === 'profile' && lf.mode !== 'profile') warnings.push(t('Yük profilinde geçerli satır yok — LF = {LF}, k = {k} ile hesaplandı', { LF: fmtU(lf.LF, 2), k: fmtU(lf.k, 2) }));
   const cur = (kind, pn, row) => {
     if (typeof opts.currentOf !== 'function') return null;
     try { const v = opts.currentOf(kind, pn, row); if (v != null) lfSrc = 'loadflow'; return v; } catch { return null; }

@@ -305,3 +305,14 @@ test('CSV: başlık, BOM, bulgular ve uyarı satırı', () => {
   assert.match(csv, /resmî başvuru formu/);
   for (const k of Object.keys(DG_CODES)) assert.match(k, /^GEN\./);
 });
+
+test('evirici: ayarlanan P, Sr·cos φ sınırını aşınca sessizce kırpılmaz (P ≤ Sr olsa da)', () => {
+  const { M } = plantModel({ trafo: false }, { bess: 0 });
+  const Sr = M.nodes.get('SRC:PV1').params.Sr;
+  const run = (o) => assessDg({ M, settings: { sources: { PV1: o } } });
+  const hit = (A) => A.issues.filter((i) => i.code === 'GEN.INPUT' && /ayarlanan P/.test(i.text));
+  const A = run({ P: 0.95 * Sr, pf: 0.9 });
+  assert.equal(hit(A).length, 1); assert.ok(near(A.dg[0].Pmax, 0.9 * Sr));
+  assert.equal(hit(run({ P: 0.9 * Sr, pf: 0.9 })).length, 0); assert.equal(hit(run({ P: 0.95 * Sr })).length, 0);
+  assert.equal(hit(run({ P: 1.1 * Sr })).length, 1);
+});

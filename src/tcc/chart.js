@@ -12,11 +12,11 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 
 export const colorOf = (dev, i) => PALETTE[(Number.isInteger(dev?.color) ? dev.color : i) % PALETTE.length];
 
-/** Kaplama tanımı → hesaplanmış kaplama */
-export function overlayOf(o) {
-  if (o.type === 'cable') return cableOverlay(o);
-  if (o.type === 'trafo') return trafoOverlay(o);
-  if (o.type === 'motor') return motorOverlay(o);
+/** Kaplama tanımı → hesaplanmış kaplama. opt.out: etiket grafiğe yazılır (belgenin çıktı dili) */
+export function overlayOf(o, opt) {
+  if (o.type === 'cable') return cableOverlay(o, opt);
+  if (o.type === 'trafo') return trafoOverlay(o, opt);
+  if (o.type === 'motor') return motorOverlay(o, opt);
   return { error: 'bilinmeyen kaplama', pts: [] };
 }
 
@@ -27,7 +27,7 @@ export function overlayOf(o) {
 export function tccChartModel(state, models = null, axes = null) {
   const devs = state.devices || [];
   const M = models || devs.map((d) => tripModel(d));
-  const ovs = (state.overlays || []).filter((o) => o.on !== false).map((o) => ({ def: o, ov: overlayOf(o) })).filter((x) => !x.ov.error);
+  const ovs = (state.overlays || []).filter((o) => o.on !== false).map((o) => ({ def: o, ov: overlayOf(o, { out: true }) })).filter((x) => !x.ov.error);
   const ik = ikLines({ Ikmax: state.Ik?.max, Ikmin: state.Ik?.min });
   // aralık
   const lo = [], hi = [];

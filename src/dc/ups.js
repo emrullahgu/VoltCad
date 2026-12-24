@@ -33,6 +33,8 @@ function base(p) {
   if (!(n > 0)) errors.push(t('Seri hücre sayısı n pozitif olmalı'));
   if (!(k >= 1)) errors.push(t('Peukert üssü ≥ 1 olmalı'));
   if (!(H > 0)) errors.push(t('Anma boşalma süresi H pozitif olmalı'));
+  if (!(AF > 0 && Tt > 0)) errors.push(t('Tasarım payı, yaşlanma ve sıcaklık çarpanları pozitif olmalı'));
+  if (!(Vend > 0 && Vend < Vnom)) errors.push(t('Hücre bitiş gerilimi sıfırdan büyük ve anma geriliminden ({Vnom} V) küçük olmalı', { Vnom }));
   const Uavg = n * (Vnom + Vend) / 2;
   const Pdc = P / eta;
   const Idc = Pdc / Uavg;
@@ -46,7 +48,8 @@ function base(p) {
  */
 export function upsAutonomy(p = {}) {
   const b = base(p);
-  const table = Array.isArray(p.table) && p.table.length >= 2 ? p.table.map(([t, w]) => [+t, +w]).filter(([t, w]) => t > 0 && w > 0).sort((x, y) => x[0] - y[0]) : null;
+  const tab = Array.isArray(p.table) ? p.table.map(([t, w]) => [+t, +w]).filter(([t, w]) => t > 0 && w > 0).sort((x, y) => x[0] - y[0]) : [];
+  const table = tab.length >= 2 ? tab : null; // okunabilir iki satır yoksa Peukert yolu
   const C = numOr(p.C_Ah);
   if (!table && !(C > 0)) b.errors.push(t('Akü anma kapasitesi C pozitif olmalı (ya da sabit güç tablosu girin)'));
   if (b.errors.length) return { ok: false, errors: b.errors };

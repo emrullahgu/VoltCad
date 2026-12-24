@@ -74,7 +74,7 @@ değerler (kabul). Değerler pano ısıl hesabıyla aynı tablodan gelir.
 - Kayıp yük faktörü: **LLF = k·LF + (1 − k)·LF²**. k kullanıcı parametresidir (yaygın aralık 0,15…0,3; varsayılan 0,3,
   LF < 1 iken daha büyük kayıp verir). Bu yaklaşım burada bir yazara atfedilmez; yalnız yöntem olarak kullanılır.
 - Yük profili seçeneği: basamaklar {saat, oran}; LF = Σ(h·f)/T, LLF = Σ(h·f²)/T. f tepe yüke oran (0…1) olarak
-  girilir ve olduğu gibi kullanılır (en büyük f < 1 ise profil tepe yüke hiç ulaşmaz; LF/LLF buna göre küçüktür).
+  girilir ve olduğu gibi kullanılır (en büyük f < 1 ise profil tepe yüke hiç ulaşmaz; LF/LLF buna göre küçüktür). Aralık dışı LF / k ya da satırsız profil uyarıyla bildirilir.
   En büyük f > 1 ise oranlar mutlak değer (ör. kW) sayılır ve en büyüğe bölünerek normalize edilir. Profil saatleri
   T'den azsa kalan saatlerde yük 0 kabul edilir.
 - Yıllık enerji kaybı: E = Ptepe·LLF·T + P0·Tenerji [kWh]; maliyet = E × enerji birim fiyatı (kullanıcı verisi).

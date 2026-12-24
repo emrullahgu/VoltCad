@@ -108,13 +108,15 @@ export const longest = (segs) => segs.reduce((a, s) => (s.length > a.length ? s 
 
 /**
  * Seçicilik taraması: [Ia, Ib] aralığında downMax(I) + dt < upMin(I) koşulunun bozulduğu aralıklar.
+ * breaks: süre basamaklarının akımları (açma eşikleri) — ızgara aralığından dar örtüşme de yakalansın diye iki yanı örneklenir.
  * upMin = Infinity (üst cihaz hiç açmaz) seçicidir; downMax = Infinity ve upMin sonlu ise seçici değildir.
  * @returns {{first: number|null, intervals: [Ia, Ib][], samples: number}}
  */
-export function scanSelectivity(upMin, downMax, Ia, Ib, { n = 400, dt = 0 } = {}) {
+export function scanSelectivity(upMin, downMax, Ia, Ib, { n = 400, dt = 0, breaks = [] } = {}) {
   const ok = (I) => { const u = upMin(I); if (!isFinite(u)) return true; const d = downMax(I); return isFinite(d) && d + dt < u; };
   if (!(Ia > 0) || !(Ib > Ia)) return { first: null, intervals: [], samples: 0 };
-  const xs = logspace(Ia, Ib, n);
+  const edge = breaks.filter((b) => b > Ia && b < Ib).flatMap((b) => [b * (1 - 1e-6), b * (1 + 1e-6)]).filter((x) => x > Ia && x < Ib);
+  const xs = edge.length ? [...logspace(Ia, Ib, n), ...edge].sort((a, b) => a - b) : logspace(Ia, Ib, n);
   const intervals = [];
   let start = null, prevX = null, prevOk = true;
   const refine = (a, b, wantOk) => { // a: ok !== wantOk, b: ok === wantOk → geçiş noktası

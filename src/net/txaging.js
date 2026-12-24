@@ -156,6 +156,10 @@ export function simulateSeries(series, params, opts = {}) {
 export function simulateCycle(input = {}) {
   const p = normalizeParams(input.params || {});
   if (p.errors.length) return { ok: false, errors: p.errors, warnings: [] };
+  // okunamayan değer sessizce 0 yük / 20 °C sayılmaz: sonuç iyimser çıkardı
+  const bad = (v, min) => !(num(v) >= min);
+  if (Array.isArray(input.profile) && input.profile.some((v) => bad(v, 0))) return { ok: false, errors: [t('Yük profilinde okunamayan ya da negatif değer var (K ≥ 0 girin)')], warnings: [] };
+  if (input.ambient != null && (Array.isArray(input.ambient) ? input.ambient : [input.ambient]).some((v) => bad(v, -273))) return { ok: false, errors: [t('Ortam sıcaklığında okunamayan değer var')], warnings: [] };
   const prof = (Array.isArray(input.profile) ? input.profile : []).map((v) => Math.max(0, num(v, 0)));
   if (prof.length !== 24) return { ok: false, errors: [t('Yük profili 24 saatlik değer içermeli')], warnings: [] };
   const amb = Array.isArray(input.ambient) ? input.ambient.map((v) => num(v, 20)) : Array(24).fill(num(input.ambient, 20));
@@ -256,7 +260,7 @@ export function agingChartSvg(res, { w = 560, h = 220, dark = false } = {}) {
   parts.push(`<path d="${path((r) => r.thetaH)}" fill="none" stroke="#d62" stroke-width="1.8"/>`);
   parts.push(`<rect x="${L}" y="${T}" width="${W}" height="${H}" fill="none" stroke="${fg}"/>`);
   parts.push(tOut('<text x="{v1}" y="{v2}" text-anchor="end" fill="{fg}"><tspan fill="#d62">θh</tspan>  <tspan fill="#36c">θo</tspan>  <tspan fill="#888">θa</tspan> (°C, sol)  <tspan fill="#7a5">K (p.u., sağ)</tspan></text>', { v1: L + W - 4, v2: T + 12, fg }));
-  parts.push(`<text x="${L + W / 2}" y="${h - 1}" text-anchor="middle" fill="${fg}">saat</text></svg>`);
+  parts.push(`<text x="${L + W / 2}" y="${h - 1}" text-anchor="middle" fill="${fg}">${tOut('saat')}</text></svg>`);
   return parts.join('');
 }
 

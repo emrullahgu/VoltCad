@@ -46,7 +46,8 @@ Araçlar menüsünde "Dengesiz 3 faz yük akışı (faz gerilimi, nötr akımı,
   (varsayılan; YUKAKISI ile aynı) ya da yıldız (nötr akımı çeker). Boş: pano cetvelindeki faz.
 - **Hat tanımı**: dal başına fazlar, model (kablo R/X · simetrili bileşen R1/X1/R0/X0 · havai hat geometrisi · eş merkezli
   nötrlü kablo · faz matrisi), uzunluk (boş: pano kablo uzunluğu), nötr (topraklı = Kron / açık nötr — yalnız havai hat geometrisinde), "trafo" seçeneği
-  (dal Dyn11 / Dyn1 / YNyn0 transformatör olarak modellenir: Sn, uk, Pk, Uh, Ul, kademe). Geometri, kablo ve matris verisi
+  (dal Dyn11 / Dyn1 / YNyn0 transformatör olarak modellenir: Sn, uk, Pk, Uh, Ul, kademe; tanım geçersizse dal açık sayılır ve
+  hata bildirilir — kablo modeline düşülmez). Geometri, kablo ve matris verisi
   JSON olarak girilir; alandaki yer tutucu biçim **kurgusal** örnektir.
 
 ## Veri modeli (`src/net/model.js`, geriye uyumlu)
@@ -100,7 +101,7 @@ V = (1 + 0,00625·kademe)·V (sabit kademe). Yakınsama: max |ΔV| ≤ 10⁻⁹�
 
 **Trafo bağlantıları** (AG fazı ← YG uç çifti): YNyn0 a ← A−N (n = U_YG/U_AG); Dyn1 a ← A−C (AG 30° geri, ANSI);
 Dyn11 a ← A−B (AG 30° ileri, IEC dağıtım trafosu); Dyn için n = U_YG,hat/U_AG,faz. Zt = (R% + jX%)·U_AG²/Sn (AG tarafı,
-faz başına); R%/X% yoksa uk ve Pk'den. YG akımı I_x += I_p/n, I_y −= I_p/n (Dyn'de YG hattında sıfır bileşen yoktur).
+faz başına); R%/X% yoksa uk ve Pk'den. Pk ile uk bağdaşmıyorsa (100·Pk/Sn ≥ uk) model kurulmaz, uyarı verilir. YG akımı I_x += I_p/n, I_y −= I_p/n (Dyn'de YG hattında sıfır bileşen yoktur).
 
 **Yükler** (ZIP): sabit güç I = conj(S/V); sabit akım |I| = |S|/Un, ∠I = ∠V − φ; sabit empedans I = V·conj(S)/Un².
 Yıldız elemanı Vp − Vn, üçgen elemanı Vp − Vq gerilimine bağlıdır. Kondansatörler sabit empedanslı, ks dışı yüklerdir.

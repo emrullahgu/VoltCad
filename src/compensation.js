@@ -4,6 +4,21 @@
 //   Filtreli kademe (reaktör oranı p = XL/XC): rezonans frekansı fr = f/√p, kondansatör gerilimi Uc = Un/(1−p),
 //   verilen reaktif güç Q = Qr·(Un/Ur)² / (1−p)   (Qr: kondansatörün Ur anma gerilimindeki gücü)
 
+import { t } from './i18n.js';
+
+/**
+ * Hesap penceresi girdi denetimi: P > 0, 0 < cosφ ≤ 1, reaktör oranı 0 ≤ p < %100, gerilimler > 0. Sorun yoksa null, varsa gerekçe.
+ * (tanOf aralık dışı cosφ'yi sessizce kırpar; kullanıcı girdisi bu yüzden önce buradan geçer.)
+ */
+export function compInputError({ P, c1, c2, n = 1, p = 0, Un = 400 } = {}) {
+  if (!(+P > 0)) return t('Aktif güç P > 0 olmalı');
+  for (const c of [c1, c2]) if (!(+c > 0 && +c <= 1)) return t('cos φ 0 ile 1 arasında olmalı (ör. 0,85)');
+  if (!(+n >= 1)) return t('Kademe sayısı en az 1 olmalı');
+  if (!(+p >= 0 && +p < 100)) return t('Reaktör oranı p %0 ile %100 arasında olmalı');
+  if (Un !== '' && Un != null && !(+Un > 0)) return t('Şebeke gerilimi Un > 0 olmalı');
+  return null;
+}
+
 export const tanOf = (c) => Math.tan(Math.acos(Math.min(1, Math.max(0.01, c))));
 export const requiredQc = (P, c1, c2) => P * (tanOf(c1) - tanOf(c2));
 
@@ -26,15 +41,16 @@ export function stepPlan(Qc, pattern, n, roundTo = 0) {
 }
 
 /** Paralel rezonans mertebesi ve yakın harmonik uyarısı (±%10 yakınlık kabulü) */
-export function resonance(SkMVA, QkVAr, orders = [5, 7, 11, 13]) {
+export function resonance(SkMVA, QkVAr, orders = [5, 7, 11, 13], f = 50) {
   if (!(SkMVA > 0) || !(QkVAr > 0)) return null;
   const hr = Math.sqrt((SkMVA * 1000) / QkVAr);
   const near = orders.filter((h) => Math.abs(hr - h) <= 0.1 * h);
-  return { hr, fr: hr * 50, near };
+  return { hr, fr: hr * f, near };
 }
 
 /** Filtreli (detuned) kademe */
 export function detuned({ p, f = 50, Un = 400, Qr, Ur }) {
+  if (!(+p > 0 && +p < 100)) return null; // p = 0: reaktörsüz; p ≥ %100: anlamsız
   const pp = p / 100;
   const fr = f / Math.sqrt(pp);
   const Uc = Un / (1 - pp);
