@@ -110,19 +110,22 @@ export function linkDesign(L, d, dims = null) {
   return L;
 }
 const designKey = (d) => `${d.moduleId || ''}|${d.module?.Pmax_W ?? ''}`;
+const CONFLICT = N_('Yerleşimdeki modül ({a}, {pa}) bağlı STRING tasarımındakinden ({b}, {pb}) farklı; kWp yerleşimdeki güçle hesaplandı — GESYERLES penceresinde geçerli olanı seçin');
+const CONFLICT_NOP = N_('Yerleşimdeki modülün ({a}) gücü yazılı değil, bağlı STRING tasarımındaki {b}, {pb}; kWp hesaplanamadı — GESYERLES penceresinde geçerli olanı seçin');
 /**
  * Eşleme izi (sync) olmayan eski kayıtta yerleşimin modülü bağlı tasarımınkinden farklıysa hangisinin geçerli olduğu bilinemez
  * (güç elle yazılmış da olabilir, eski de kalmış olabilir): değer değiştirilmez, iki değer gösterilir ve kullanıcı seçer.
+ * @param {Function} [tr] t (arayüz dili) ya da tOut (çıktı dili)
  * @returns {{d:object, text:string}|null}
  */
-export function designConflict(L) {
+export function designConflict(L, tr = t) {
   if (L?.strings?.source !== 'design' || L.strings.sync != null) return null;
   const d = pvDesigns().find((x) => x.id === L.strings.designId), m = L.module || {};
   if (!d?.module) return null;
   const power = d.module.Pmax_W > 0 && +m.Pmax_W !== +d.module.Pmax_W, other = !!m.catId && !!d.moduleId && m.catId !== d.moduleId;
   if (!power && !other) return null;
   const W = (v) => (v > 0 ? `${fmtNum(+v, 1)} W` : '?'), name = (id, label) => label || id || '?';
-  return { d, text: t('Yerleşimdeki modül ({a}, {pa}) bağlı STRING tasarımındakinden ({b}, {pb}) farklı; kWp yerleşimdeki güçle hesaplandı — GESYERLES penceresinde geçerli olanı seçin', { a: name(m.catId, m.label), pa: W(m.Pmax_W), b: name(d.moduleId, d.moduleLabel), pb: W(d.module.Pmax_W) }) };
+  return { d, text: tr(m.Pmax_W > 0 ? CONFLICT : CONFLICT_NOP, { a: name(m.catId, m.label), pa: W(m.Pmax_W), b: name(d.moduleId, d.moduleLabel), pb: W(d.module.Pmax_W) }) };
 }
 /** designConflict kararı: tasarımın modülü alınır (true) ya da yerleşimdeki değer korunur (false) */
 export function resolveDesign(L, take) {
@@ -250,7 +253,7 @@ export function placeLayout(doc, L, k = toM()) {
 
 /** Kalıcı özet (metraj ve rapor için) */
 export function summary(L, res) {
-  const { layout, cabling, structure } = res;
+  const { layout, cabling, structure } = res, conflict = designConflict(L)?.text;
   if (!layout?.ok) return null;
   const { modules, kWp, tableSizes } = layout.totals;
   const boqSrc = { name: L.name, label: L.module?.label || null, mount: L.prm.mount, structure, layout: { ok: true, totals: { modules, kWp, tableSizes } }, cabling: cabling?.ok ? { ok: true, pattern: cabling.pattern, totals: cabling.totals } : null };
@@ -262,7 +265,7 @@ export function summary(L, res) {
     tableSizes: layout.totals.tableSizes, boundaryArea: layout.totals.boundaryArea, planCoverage: layout.totals.planCoverage,
     strings: cabling?.ok ? cabling.totals : null, pattern: cabling?.pattern || null,
     boq: boqRows(boqArgs(boqSrc)), boqSrc,
-    notes: [...layout.notes, ...(cabling?.notes || [])],
+    notes: [...layout.notes.filter((n) => n !== conflict), ...(cabling?.notes || [])], // modül farkı saklanmaz: karardan sonra eskimesin, rapor günceline bakar
   };
 }
 
@@ -567,7 +570,9 @@ export function reportSection(D, ctx = {}) {
       [tOut('Sonuç'), tOut('{modules} modül, {tables} masa, {rows} sıra{v}', { modules: S.modules, tables: S.tables, rows: S.rows, v: S.kWp != null ? `, ${f(S.kWp, 2)} kWp` : '' })],
       ...(S.strings ? [[tOut('String / DC kablo'), tOut('{strings} string; ana hat {homeRun} m, köprü {jumper} m, konnektör {connectors}', { strings: S.strings.strings, homeRun: f(S.strings.homeRun, 1), jumper: f(S.strings.jumper, 1), connectors: S.strings.connectors })]] : []),
     ], 8.5, 34);
-    for (const n of S.notes || []) D.para(tOut('Not: {note}', { note: n }), 7.6, { color: '0.55 0.4 0.05', gap: 0.3 });
+    const live = [designConflict(L, tOut)?.text], W0 = S.kWp > 0 && S.modules > 0 ? (S.kWp * 1000) / S.modules : null, W1 = fin(L.module?.Pmax_W);
+    if (W0 != null && !(Math.abs(W0 - (W1 ?? 0)) < 0.01)) live.push(tOut('kWp yerleştirme anındaki {a} W modül gücüyledir; güncel modül gücü {b} — GESYERLES ile yeniden yerleştirin', { a: f(W0, 1), b: W1 > 0 ? `${f(W1, 1)} W` : '?' }));
+    for (const n of [...live.filter(Boolean), ...(S.notes || [])]) D.para(tOut('Not: {note}', { note: n }), 7.6, { color: '0.55 0.4 0.05', gap: 0.3 });
     D.para(tOut(NOTE), 7.4, { color: '0.3 0.3 0.35' });
   }
 }

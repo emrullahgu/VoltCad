@@ -115,6 +115,17 @@ test('GESYERLES: eşleme izi olmayan eski kayıtta tasarımdan farklı modül g�
     assert.equal(note(L), undefined); assert.equal(L.module.Pmax_W, take ? 550 : 545);
     d.module.Pmax_W = 560; pvl.computeLayout(L, 1); assert.equal(L.module.Pmax_W, 560, 'sonraki tasarım değişikliği izlenir');
   }
+  // rapor: önceden yerleştirilmiş eski kayıtta da fark yazılır; karar verilince uyarı kalkar, kWp eskiyse yeniden yerleştirme istenir
+  const rep = (L) => { const out = []; pvl.reportSection({ heading() {}, kv() {}, para: (x) => out.push(x) }, { layouts: [L] }); return out.join('\n'); };
+  for (const take of [true, false]) {
+    const L = old({ Pmax_W: 545 }); L.report = true; L.last = pvl.summary(L, pvl.computeLayout(L, 1));
+    assert.ok(!L.last.notes.some((n) => /STRING tasarımındaki/.test(n)));
+    assert.match(rep(L), /545 W.*550 W/); assert.doesNotMatch(rep(L), /yeniden yerleştirin/);
+    pvl.resolveDesign(L, take);
+    assert.doesNotMatch(rep(L), /geçerli olanı seçin/);
+    (take ? assert.match : assert.doesNotMatch)(rep(L), /545 W modül gücüyledir; güncel modül gücü 550 W/);
+  }
+  for (const Pmax_W of [null, 0, '', -545]) { const L = old({ Pmax_W }), r = pvl.computeLayout(L, 1).layout; assert.equal(r.totals.kWp, null); assert.ok(r.notes.some((n) => /kWp hesaplanamadı/.test(n))); }
   const o = old({ catId: 'ESKI' }); assert.ok(note(o)); assert.equal(o.module.catId, 'ESKI');
   const same = old({}); assert.equal(note(same), undefined); assert.ok(same.strings.sync);
 });
