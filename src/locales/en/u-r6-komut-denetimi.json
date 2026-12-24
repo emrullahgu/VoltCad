@@ -308,5 +308,11 @@
   "Yazı isteminde LISP değerlendirme": "LISP evaluation at text prompts",
   "Yeni sınırın iki ucu polyline’ın farklı köşelerine gelmeli": "The two ends of the new boundary must fall on different vertices of the polyline",
   "acad.lsp her çizimde yüklensin": "Load acad.lsp with every drawing",
-  "Çizim sırası kullanımı": "Use of draw order"
+  "Çizim sırası kullanımı": "Use of draw order",
+  "{n} blok geri getirilemedi: tanımı artık çizimde yok": {
+    "one": "{n} block could not be restored: its definition is no longer in the drawing",
+    "other": "{n} blocks could not be restored: their definitions are no longer in the drawing"
+  },
+  "Aranan metin seçilen yazılarda yok": "The search text was not found in the selected text objects",
+  "Aranacak metni girin": "Enter search text"
 }

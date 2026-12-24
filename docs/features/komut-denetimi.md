@@ -32,10 +32,10 @@ AutoCAD'in 2B komut, takma ad ve sistem değişkeni listesine karşı yapılan d
 | `BREAKLINE` | Kesme çizgisi; Boyut ve Uzantı seçenekleri (`BRKLINESIZE`, `BRKLINEEXT`). |
 | `TCIRCLE` | Yazıların çevresine daire, yuva ya da dikdörtgen; döndürülmüş yazıda çerçeve de döner. |
 | `ARCTEXT` | Yazıyı bir yay ya da daire üzerine, dıştan ya da içten yerleştirir. |
-| `TCOUNT` | Seçilen yazılara X, Y ya da seçim sırasıyla numara: üzerine yaz, ön ek, son ek. |
+| `TCOUNT` | Seçilen yazılara X, Y ya da seçim sırasıyla numara: üzerine yaz, ön ek, son ek ya da bulunan metnin yerine. |
 | `FLATTEN` | Seçilenleri Z = 0 düzlemine indirir; kot ve kalınlığı sıfırlar. |
 
-| `COPYM` | Çoklu kopya: Yinele (son ötelemeyi sürdürür), Böl (aralığı eşit böler), Ölç (belli aralıkla doldurur), Geri al. |
+| `COPYM` | Çoklu kopya: Yinele (son ötelemeyi sürdürür), Böl (aralığı eşit böler), Ölç (belli aralıkla doldurur), Dizi (satır × sütun), Geri al. Bir adımda en çok 100 000 nesne. |
 | `MOCORO` | Seçimi tek komutta taşır, kopyalar, döndürür, ölçekler; baz noktası nesneyle birlikte gider. |
 | `EXTRIM` | Seçilen kenarın (çizgi, polyline, daire, yay, elips, spline) gösterilen yanındaki her şeyi kenara kadar kırpar. Kenara değmeyen nesne kalır. |
 
@@ -49,7 +49,8 @@ AutoCAD'in 2B komut, takma ad ve sistem değişkeni listesine karşı yapılan d
 - `PLINEGEN` 1 iken yeni polyline, dikdörtgen ve çokgende çizgi tipi köşelerde kesilmez. `THICKNESS`, `ELEVATION` değişken olarak da verilir.
 - `DXFIN` (Aç penceresi), `DXFOUT` (DXF 2004 kopyası), `IMPORT` (PDF / DXF-DWG / IFC seçtirip ilgili komutu açar).
 
-- `OOPS` son silinen nesneleri geri getirir; silmeden sonra yapılan işler kalır (U'dan farkı budur).
+- `OOPS` son silinen nesneleri geri getirir; silmeden sonra yapılan işler kalır (U'dan farkı budur). Nesneler çizim sırasındaki eski
+  yerlerine döner; tanımı bu arada temizlenmiş (PURGE) blok geri gelmez.
 - `MREDO` birden çok adımı yineler.
 - `ISOLATEOBJECTS`, `HIDEOBJECTS`, `UNISOLATEOBJECTS`: nesneleri geçici gizler. Gizli nesne seçilmez, yakalanmaz ve
   **yazdırılmaz**; dosyaya her zaman yazılır. Geri alınabilir.
@@ -59,7 +60,7 @@ AutoCAD'in 2B komut, takma ad ve sistem değişkeni listesine karşı yapılan d
 ## Görünümler
 
 `VIEW` (`V`) yöneticisi, `-VIEW` komut satırı (?, Sil, Geri çağır, Kaydet, Pencere) ve `VIEWGO`. Görünümler .vcad'de ve DXF'in
-VIEW tablosunda saklanır; kaynak DXF'teki görünümler okunur, dokunulmayanlar aynen korunur.
+VIEW tablosunda saklanır; kaynak DXF ve DWG'deki görünümler okunur, dokunulmayanlar aynen korunur.
 
 ## Bilgi
 
@@ -81,14 +82,15 @@ LISP rutinleri için değişkenler: `DATE`, `TDCREATE`, `TDUPDATE`, `TDINDWG`, `
   tolerans uygulanmaz, eğri her noktadan geçer.
 - ARCTEXT harfleri ayrı TEXT nesneleridir (AutoCAD'in ArcAlignedText nesnesi değil); sonradan tek yazı gibi düzenlenmez.
 - TCIRCLE'da sabit genişlik ve sabit yükseklik ayrı seçilemez; ikisi birlikte sabittir.
-- COPYM'nin Dizi (Array) seçeneği yoktur. SPLINEDIT'te derece yükseltme ve köşe noktası (kink) yoktur; 3B ya da ağırlıklı eğri kapatılıp
+- SPLINEDIT'te derece yükseltme ve köşe noktası (kink) yoktur; 3B ya da ağırlıklı eğri kapatılıp
   açılamaz, periyodik kapalı eğriye denetim noktası eklenemez ve ağırlığı değiştirilemez.
 - WIPEOUTFRAME'in 2 (görünür, yazdırılmaz) değeri yoktur. UCSICON yalnız model alanındaki 2B simgeyi yönetir.
 - FLATTEN 3B katı / ağları, eğik düzlemdeki nesneleri ve blokların içini değiştirmez; atlananların sayısını bildirir.
 - VIEW: UCS, katman durumu ve görsel stil saklanmaz; 3B ya da döndürülmüş görünüm listelenir ama 2B tuvalde geri çağrılmaz.
-  DWG dosyasındaki görünümler okunmaz; DWG çıktısına VoltCAD'de eklenen görünüm yazılmaz.
+  DWG'deki görünümler okunur, ama libredwg yeni sürüm (R2018) kaydını çözemeyebilir: o görünüm listelenmez. DWG çıktısına VoltCAD'de eklenen görünüm yazılmaz.
 - Nesne yalıtımı oturumla sınırlıdır; dosyaya yazılmaz (`OBJECTISOLATIONMODE` 0).
-- TIME: DXF / DWG'den açılan çizimin oluşturma tarihi okunmaz, "bilinmiyor" yazar; süre bilgisi yalnız .vcad'de saklanır.
+- TIME: DXF / DWG'nin oluşturma ve son kayıt tarihi ile düzenleme süresi okunur; VoltCAD'de geçen süre yalnız .vcad'de saklanır.
+  VoltCAD'in yeni yazdığı DXF gerçek tarih taşımaz, oluşturma "bilinmiyor" görünür.
 
 ## Düzeltilen açılış hataları
 

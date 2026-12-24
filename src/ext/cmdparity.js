@@ -28,29 +28,34 @@ for (const [al, name, fn, label] of tools) { registerTool(name, fn); registerCom
 // ---------------------------------------------------------------- TCOUNT: yazılara sıra numarası
 const TC = {
   x: { key: 'X', tr: 'X' }, y: { key: 'Y', tr: 'Y' }, sel: { key: 'Select-order', tr: 'Seçim sırası', id: 'select' },
-  over: { key: 'Overwrite', tr: 'üzerine Yaz', id: 'overwrite' }, prefix: { key: 'Prefix', tr: 'Ön ek' }, suffix: { key: 'Suffix', tr: 'soN ek' },
+  over: { key: 'Overwrite', tr: 'üzerine Yaz', id: 'overwrite' }, prefix: { key: 'Prefix', tr: 'Ön ek' }, suffix: { key: 'Suffix', tr: 'soN ek' }, find: { key: 'Find', en: 'Find and replace', tr: 'Bul ve değiştir' },
 };
-export const TC_SETS = [[TC.x, TC.y, TC.sel], [TC.over, TC.prefix, TC.suffix]];
+export const TC_SETS = [[TC.x, TC.y, TC.sel], [TC.over, TC.prefix, TC.suffix, TC.find]];
 export const CMDPARITY_SETS = TC_SETS;
 const isText = (it) => it?.e.type === 'TEXT' || it?.e.type === 'MTEXT';
 function tcountTool(ed) {
   const title = 'TCOUNT';
   let tl, ids = [], order = 'x', start = 1, inc = 1;
   const ask = (text, o) => prompt(ed, tl, text, { title, ...o });
-  const run = (place) => {
+  const run = (place, find = '') => {
     const pos = (id) => { const b = ed.doc.items.get(id).bbox || [0, 0, 0, 0]; return [b[0], b[1]]; };
     const l = [...ids];
+    if (find) { // yalnız aranan metni içerenler numara alır
+      const has = l.filter((id) => String(ed.doc.items.get(id).e.text ?? '').includes(find)); l.length = 0; l.push(...has);
+      if (!l.length) { ed.finishTool(t('Aranan metin seçilen yazılarda yok')); return; }
+    }
     if (order === 'x') l.sort((a, b) => pos(a)[0] - pos(b)[0] || pos(b)[1] - pos(a)[1]);
     if (order === 'y') l.sort((a, b) => pos(b)[1] - pos(a)[1] || pos(a)[0] - pos(b)[0]); // yukarıdan aşağı
     const at = new Map(l.map((id, i) => [id, String(+(start + i * inc).toFixed(8))]));
     ed.doc.commit(t('Yazıları numarala'), l.map((id) => {
       const before = clone(ed.doc.items.get(id).e), after = clone(before), n = at.get(id);
-      after.text = place === 'overwrite' ? n : place === 'prefix' ? `${n} ${before.text}` : `${before.text} ${n}`;
+      delete after._fld; delete after._fldv; // canlı alan numarayı geri silerdi
+      after.text = find ? before.text.replace(find, () => n) : place === 'overwrite' ? n : place === 'prefix' ? `${n} ${before.text}` : `${before.text} ${n}`;
       return { id, before, after };
     }));
     ed.finishTool(tn('{n} yazı numaralandı', l.length));
   };
-  const place = () => ask(t('Numaranın yeri'), { inputKind: 'keyword', keywords: TC_SETS[1], default: 'overwrite', onKeyword: run });
+  const place = () => ask(t('Numaranın yeri'), { inputKind: 'keyword', keywords: TC_SETS[1], default: 'overwrite', onKeyword: (id) => (id === 'find' ? ask(t('Aranacak metni girin'), { inputKind: 'string', spaces: true, onEnter: place, onValue: (s) => { if (s) run(id, String(s)); else place(); return true; } }) : run(id)) });
   const num = () => ask(t('Başlangıç sayısı ve artım (başlangıç,artım)'), { inputKind: 'string', defaultText: '1,1', onEnter: place, onValue: (s) => {
     const m = String(s).split(/[,;]/).map((x) => Number(x.trim()));
     if (m.length > 2 || !m.every(Number.isFinite) || m[1] === 0) { msg(ed, t('İki sayı bekleniyordu (ör. 1,1)'), true); return true; }
@@ -95,16 +100,17 @@ registerMenuItem({ label: t('Nesneleri gizle'), kbd: 'HIDEOBJECTS', run: () => g
 registerMenuItem({ label: t('Nesne yalıtımını sonlandır'), kbd: 'UNISOLATEOBJECTS', run: () => getHost().editor.run('unisolateobjects') });
 
 // ---------------------------------------------------------------- OOPS: son silinenleri geri getirir (sonraki işlemler korunur)
-const erased = new WeakMap();
-registerCommitHook(({ doc, kind, op }) => {
-  if (kind !== 'commit' || !op?.changes?.length || !op.changes.every((c) => c.before && !c.after)) return;
-  erased.set(doc, op.changes.map((c) => [c.id, clone(c.before)]));
-});
+// doc._lastErased: son silme adımının {id, before, index} kayıtları (document.js deleteIds; başka bir komutun yalnız silen adımı buradan)
+registerCommitHook(({ doc, kind, op }) => { if (kind === 'commit' && op?.changes?.length && op.changes.every((c) => c.before && !c.after)) doc._lastErased = op.changes; });
 registerAction('oops', (ed) => {
-  const l = (erased.get(ed.doc) || []).filter(([id]) => !ed.doc.items.has(id));
-  if (!l.length) { msg(ed, t('Geri getirilecek silinmiş nesne yok')); return; }
-  ed.doc.commit(t('Silinenleri geri getir'), l.map(([id, e]) => ({ id, before: null, after: clone(e) })));
-  erased.delete(ed.doc); msg(ed, tn('{n} nesne geri getirildi', l.length));
+  const doc = ed.doc, gone = (doc._lastErased || []).filter((c) => !doc.items.has(c.id));
+  const l = gone.filter((c) => c.before.type !== 'INSERT' || doc.blocks.has(c.before.name)); // tanımı bu arada temizlenen (PURGE) blok geri gelmez
+  if (!gone.length) { msg(ed, t('Geri getirilecek silinmiş nesne yok')); return; }
+  // silme sırasının tersiyle ve kayıtlı konumla: nesne çizim sırasındaki eski yerine döner
+  if (l.length) doc.commit(t('Silinenleri geri getir'), [...l].reverse().map((c) => ({ id: c.id, before: null, after: clone(c.before), index: c.index })));
+  doc._lastErased = null;
+  if (l.length) msg(ed, tn('{n} nesne geri getirildi', l.length));
+  if (l.length < gone.length) msg(ed, tn('{n} blok geri getirilemedi: tanımı artık çizimde yok', gone.length - l.length), true);
 });
 registerCommand(['OOPS', 'SILINENIGETIR'], 'oops');
 registerMenuItem({ label: t('Son silinenleri geri getir'), kbd: 'OOPS', run: () => getHost().editor.run('oops') });
@@ -119,13 +125,24 @@ export function timeOf(doc, now = Date.now()) {
 }
 export const editMs = (q, now = Date.now()) => q.acc + Math.max(0, now - q.since);
 export const timerMs = (q, now = Date.now()) => q.tAcc + (q.on ? Math.max(0, now - q.tSince) : 0);
+const TEMPLATE_TD = 2461372.785474537; // src/dxf-template.js: VoltCAD'in DXF çıktısındaki sabit değer gerçek tarih değildir
+const fromJd = (j) => { if (!(j > 2000000 && j < 5000000) || Math.abs(j - TEMPLATE_TD) < 1e-8) return null; const u = new Date((Math.floor(j) - 2440588) * 86400000); return new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate()).getTime() + Math.round((j % 1) * 86400000); };
+/**
+ * Yeni içerik yüklendi: aynı CadDocument yeniden kullanılır; önceki çizimin gizlenenleri, silinenleri ve süresi taşınmaz.
+ * td: DWG / DXF başlığındaki {create, update, edit} (Jülyen gün). fresh: dosyadan gelmeyen yeni çizim.
+ */
+function reset(doc, td = null, fresh = false) {
+  const now = Date.now(), c = fresh ? now : fromJd(td?.create);
+  doc._isoHidden = null; doc._lastErased = null;
+  times.set(doc, { created: c ?? now, known: c != null, updated: c != null && !fresh ? fromJd(td.update) : null, acc: c != null && td?.edit > 0 ? td.edit * 86400000 : 0, since: now, on: true, tAcc: 0, tSince: now });
+}
 registerNativeHook({
   key: 'time',
   save: (doc) => { const q = doc && times.get(doc); return q ? { v: 1, created: q.known ? q.created : null, updated: q.updated, edit: Math.round(editMs(q)) } : undefined; },
-  load: (doc, d) => { if (!doc || !d) return; const n = (v) => (Number.isFinite(v) && v >= 0 ? v : null), now = Date.now(); times.set(doc, { created: n(d.created) ?? now, known: n(d.created) != null, updated: n(d.updated), acc: n(d.edit) ?? 0, since: now, on: true, tAcc: 0, tSince: now }); },
+  load: (doc, d) => { if (!doc) return; reset(doc); if (!d) return; const n = (v) => (Number.isFinite(v) && v >= 0 ? v : null), now = Date.now(); times.set(doc, { created: n(d.created) ?? now, known: n(d.created) != null, updated: n(d.updated), acc: n(d.edit) ?? 0, since: now, on: true, tAcc: 0, tSince: now }); },
 });
-registerLoadHook((db, doc) => { const now = Date.now(); doc._isoHidden = null; erased.delete(doc); times.set(doc, { created: now, known: false, updated: null, acc: 0, since: now, on: true, tAcc: 0, tSince: now }); });
-registerCommitHook(({ doc }) => { timeOf(doc).updated = Date.now(); });
+registerLoadHook((db, doc) => reset(doc, db?.times, !db?.times && !db?.entities?.length && Object.keys(db?.header || {}).every((k) => k === 'INSUNITS'))); // main.js newDrawing
+registerCommitHook(({ doc }) => { timeOf(doc._model || doc).updated = Date.now(); }); // pafta belgesinin süresi çizimindir
 const span = (ms) => { const s = Math.floor(ms / 1000), d = Math.floor(s / 86400), p = (n) => String(n).padStart(2, '0'); return `${d ? tn('{n} gün', d) + ' ' : ''}${p(Math.floor(s / 3600) % 24)}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`; };
 const when = (ms) => { const d = new Date(ms), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
 export function timeText(doc, now = Date.now()) {
@@ -226,7 +243,7 @@ ro('TDUPDATE', 'real', t('Son değişiklik zamanı (Jülyen gün; yoksa 0)'), (c
 ro('TDINDWG', 'real', t('Toplam düzenleme süresi (gün)'), (c) => { const d = docOf(c); return d ? editMs(timeOf(d)) / 86400000 : undefined; });
 ro('TDUSRTIMER', 'real', t('Kullanıcı kronometresi (gün)'), (c) => { const d = docOf(c); return d ? timerMs(timeOf(d)) / 86400000 : undefined; });
 ro('VIEWSIZE', 'real', t('Görünümün yüksekliği (çizim birimi)'), (c) => { const r = c?.editor?.r; return r?.view?.s > 0 ? r.H / r.view.s : undefined; });
-ro('SCREENSIZE', 'string', t('Tuval boyutu (piksel)'), (c) => { const r = c?.editor?.r; return r ? `${r.W},${r.H}` : undefined; });
+ro('SCREENSIZE', 'point', t('Tuval boyutu (piksel)'), (c) => { const r = c?.editor?.r; return r ? [r.W, r.H] : undefined; });
 ro('HANDLES', 'int', t('Nesne tutamaçları (her zaman açık)'), () => 1);
 ro('CMDNAMES', 'string', t('Çalışan komutun adı'), (c) => (c?.editor ? String(c.editor.tool?.name || '').toUpperCase() : undefined));
 ro('CMDACTIVE', 'int', t('Komut etkin mi (0 yok, 1 var)'), (c) => (c?.editor ? (c.editor.tool ? 1 : 0) : undefined));

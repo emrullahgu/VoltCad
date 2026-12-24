@@ -19,7 +19,7 @@ export function exportSvg(doc, { darkBg = false } = {}) {
   const byLayer = new Map(), dMode = displayModes(doc); // FILL / QTEXT
   for (const id of doc.order) {
     const it = doc.items.get(id);
-    if (!it?.bbox) continue;
+    if (!it?.bbox || doc._isoHidden?.has(id)) continue; // HIDEOBJECTS
     for (const p of dMode ? displayPrims(it.prims, dMode, it.e?.type) : it.prims) {
       if (!doc.primVisible(p) || p.infinite) continue;
       if (!byLayer.has(p.layer)) byLayer.set(p.layer, []);

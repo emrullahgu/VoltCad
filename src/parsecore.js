@@ -159,6 +159,7 @@ export function parseDrawing(lib, consts, name, buffer) {
     header: { INSUNITS: db.header?.INSUNITS, ACADVER: db.header?.ACADVER, LTSCALE: db.header?.LTSCALE, DIMSCALE: db.header?.DIMSCALE, DIMTXT: db.header?.DIMTXT, DIMASZ: db.header?.DIMASZ, PSLTSCALE: db.header?.PSLTSCALE,
       LIMMIN: db.header?.LIMMIN, LIMMAX: db.header?.LIMMAX, // Ü4.5 u4-plot: çizim sınırları (LIMITS)
       DIMSTYLE: typeof db.header?.DIMSTYLE === 'string' ? db.header.DIMSTYLE : undefined }, // Ü3.8: geçerli ölçü stilinin adı
+    times: { create: db.header?.TDCREATE, update: db.header?.TDUPDATE, edit: db.header?.TDINDWG }, // TIME komutu (Jülyen gün)
     layers: db.tables.LAYER.entries,
     ltypes: db.tables.LTYPE.entries,
     styles: db.tables.STYLE?.entries || [],

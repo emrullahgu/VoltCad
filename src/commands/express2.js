@@ -13,11 +13,11 @@ import { copyMany } from './modify.js';
 import { askObjects, distOpts, msg, markOp, undoLast, pickType, ucsA, D2R } from './util.js';
 
 export const X2 = {
-  repeat: { key: 'Repeat', tr: 'Yinele' }, divide: { key: 'Divide', tr: 'Böl' }, measure: { key: 'Measure', tr: 'öLç' }, undo: { key: 'Undo', tr: 'Geri al' }, exit: { key: 'eXit', tr: 'Çıkış', id: 'exit' },
+  repeat: { key: 'Repeat', tr: 'Yinele' }, divide: { key: 'Divide', tr: 'Böl' }, measure: { key: 'Measure', tr: 'öLç' }, array: { key: 'Array', tr: 'diZi' }, undo: { key: 'Undo', tr: 'Geri al' }, exit: { key: 'eXit', tr: 'Çıkış', id: 'exit' },
   move: { key: 'Move', tr: 'Taşı' }, copy: { key: 'Copy', tr: 'Kopya' }, rotate: { key: 'Rotate', tr: 'Döndür' }, scale: { key: 'Scale', tr: 'Ölçekle' }, base: { key: 'Base', en: 'Base pt', tr: 'baz Noktası' },
   rect: { key: 'Rectangular', tr: 'Dikdörtgen' }, polar: { key: 'Polar', tr: 'dairEsel' }, yes: { key: 'Yes', tr: 'Evet' }, no: { key: 'No', tr: 'Hayır' },
 };
-export const X2_SETS = [[X2.repeat, X2.divide, X2.measure, X2.undo, X2.exit], [X2.move, X2.copy, X2.rotate, X2.scale, X2.base, X2.undo, X2.exit], [X2.rect, X2.polar], [X2.base], [X2.yes, X2.no]];
+export const X2_SETS = [[X2.repeat, X2.array, X2.divide, X2.measure, X2.undo, X2.exit], [X2.move, X2.copy, X2.rotate, X2.scale, X2.base, X2.undo, X2.exit], [X2.rect, X2.polar], [X2.base], [X2.yes, X2.no]];
 const MAX_COPIES = 32767;
 
 /** Ön seçim ya da "Nesneleri seçin" → go(ids) */
@@ -31,9 +31,11 @@ export function copymTool(ed) {
   const title = 'COPYM', hist = [];
   let tl, ids = [], base = null, last = null, step = null, mode = null;
   const ask = (text, o) => prompt(ed, tl, text, { title, ...o });
+  const tooMany = (n) => { if (n * ids.length <= MAX_ARRAY_ENTITIES) return false; msg(ed, t('Dizi çok büyük: en çok {n} nesne oluşturulabilir', { n: fmt(MAX_ARRAY_ENTITIES) }), true); return true; };
   /** Kaynaktan ofsetlere kopyalar; son kopyanın yeri sonraki "Yinele"nin başlangıcıdır */
   function put(offs) {
     if (!offs.length) { next(); return; }
+    if (tooMany(offs.length)) { next(); return; }
     const made = copyMany(ed.doc, t('Çoklu kopya'), ids.filter((id) => ed.doc.items.has(id)), offs.map((o) => translate(o[0], o[1])));
     hist.push({ ...markOp(ed.doc, made), last, step });
     const prev = last || [0, 0], end = offs.at(-1), b = offs.length > 1 ? offs.at(-2) : prev;
@@ -54,6 +56,16 @@ export function copymTool(ed) {
       } }));
     } });
   };
+  /** Dizi: satır × sütun, UCS eksenlerinde; kaynak nesne dizinin ilk öğesidir */
+  const grid = () => {
+    const count = (text, go) => ask(text, { inputKind: 'int', default: 1, onValue: (n) => { if (!(n >= 1 && n <= MAX_COPIES)) msg(ed, t('Sayı 1 ile {n} arasında olmalı', { n: MAX_COPIES }), true); else go(n); return true; } });
+    const gap = (n, text, go) => (n < 2 ? go(0) : ask(text, { inputKind: 'real', onValue: (v) => { if (!v) msg(ed, t('Aralık sıfır olamaz'), true); else go(v); return true; } }));
+    count(t('Satır sayısını girin'), (R) => count(t('Sütun sayısını girin'), (C) => {
+      if (R * C < 2) { msg(ed, t('Tek öğeli dizi oluşturulamaz'), true); next(); return; }
+      if (tooMany(R * C - 1)) { next(); return; }
+      gap(R, t('Satırlar arası uzaklığı girin'), (dy) => gap(C, t('Sütunlar arası uzaklığı belirtin'), (dx) => put(Array.from({ length: R * C - 1 }, (_, k) => ed.rotU([((k + 1) % C) * dx, Math.floor((k + 1) / C) * dy])))));
+    }));
+  };
   const next = () => ask(t('İkinci noktayı belirtin'), {
     keywords: X2_SETS[0], default: 'exit',
     onPoint: (p) => put([[p[0] - base[0], p[1] - base[1]]]),
@@ -61,7 +73,7 @@ export function copymTool(ed) {
       if (id === 'exit') ed.finishTool();
       else if (id === 'undo') { const h = hist.at(-1); if (undoLast(ed, hist, t('Geri al'))) { last = h.last; step = h.step; } next(); }
       else if (id === 'repeat') { if (!step) { msg(ed, t('Yinelenecek kopya yok'), true); next(); } else put([[last[0] + step[0], last[1] + step[1]]]); }
-      else spread(id);
+      else if (id === 'array') grid(); else spread(id);
     },
   });
   return promptTool(ed, {

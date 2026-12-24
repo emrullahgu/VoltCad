@@ -22,7 +22,7 @@ export function flattenEntity(e) {
     for (const [k, v] of Object.entries(o)) if (v && typeof v === 'object' && !SKIP_KEY.test(k)) walk(v);
   };
   walk(out);
-  for (const k of ['elevation', 'thickness']) if (typeof out[k] === 'number' && out[k] !== 0) { out[k] = 0; n++; }
+  for (const o of [out, ...(out.attribs || []).flatMap((a) => [a, a?.text])]) if (o && typeof o === 'object') for (const k of ['elevation', 'thickness']) if (typeof o[k] === 'number' && o[k] !== 0) { o[k] = 0; n++; }
   return n ? out : null;
 }
 function flatten(ed, ids) {
@@ -56,7 +56,14 @@ for (const [name, set, title] of [['geomconstraint', CP2_SETS[1], 'GEOMCONSTRAIN
 
 // ---------------------------------------------------------------- sistem değişkenleri
 const ro = (n, type, desc, get) => SYSVARS.define(n, { type, scope: 'session', readOnly: true, desc, get });
-const lim = (n, i) => ro(n, 'point', i ? t('Çizim sınırlarının sağ üst köşesi (LIMITS)') : t('Çizim sınırlarının sol alt köşesi (LIMITS)'), (c) => { const d = c?.editor?.doc; if (!d) return undefined; const p = d.header?.[n]; return p ? [p.x, p.y] : i ? [420, 297] : [0, 0]; });
+const lim = (n, i) => {
+  const pair = (h) => ['LIMMIN', 'LIMMAX'].map((k, q) => (h?.[k] ? [h[k].x, h[k].y] : q ? [420, 297] : [0, 0]));
+  SYSVARS.define(n, {
+    type: 'point', scope: 'session', desc: i ? t('Çizim sınırlarının sağ üst köşesi (LIMITS)') : t('Çizim sınırlarının sol alt köşesi (LIMITS)'),
+    get: (c) => { const d = c?.editor?.doc; return d ? pair(d.header)[i] : undefined; },
+    set: (v, c) => { const d = c?.editor?.doc; if (!d) return; const p = pair(d.header); p[i] = [v[0], v[1]]; d.header ||= {}; ['LIMMIN', 'LIMMAX'].forEach((k, q) => { d.header[k] = { x: p[q][0], y: p[q][1] }; }); d.dirty = true; },
+  });
+};
 lim('LIMMIN', 0); lim('LIMMAX', 1);
 ro('WORLDUCS', 'int', t('UCS dünya sistemiyle aynı mı (1 evet)'), (c) => (c?.editor ? (c.editor.ucs ? 0 : 1) : undefined));
 ro('UCSORG', 'point', t('Geçerli UCS orijini (dünya koordinatı)'), (c) => (c?.editor ? [...(c.editor.ucs?.o || [0, 0]), 0].slice(0, 3) : undefined));

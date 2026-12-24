@@ -467,7 +467,9 @@ export class CadDocument {
   }
 
   deleteIds(label, ids) {
-    this.commit(label, ids.filter((id) => this.items.has(id)).map((id) => ({ id, before: clone(this.items.get(id).e), after: null })));
+    const l = ids.filter((id) => this.items.has(id)).map((id) => ({ id, before: clone(this.items.get(id).e), after: null }));
+    this.commit(label, l);
+    if (l.length) this._lastErased = l; // OOPS: işlem kancalarının (ölçü, tarama) aynı adıma eklediği değişiklikler hariç
   }
 
   modifyIds(label, ids, fn) {

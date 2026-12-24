@@ -30,11 +30,12 @@ export const generalProps = (e) => ({ lineType: '', ...pick(e, GENERAL), isVisib
  * ed'in yöntemini yalnız verilen araç sürerken değiştirir. Araç bitince (ya da başka araç başlayınca) ilk çağrıda eski yöntem geri konur:
  * geçerli katman, renk, ölçü stili gibi ayarlara hiç dokunulmaz.
  */
-function during(ed, key, live, value) {
+function during(ed, key, { live, tool }, value) {
   const own = Object.hasOwn(ed, key), prev = ed[key];
   const fn = function (...a) {
     if (live()) return value(() => prev.apply(ed, a));
-    if (ed[key] === fn) { if (own) ed[key] = prev; else delete ed[key]; }
+    // şeffaf komut sürerken asıl araç askıdadır: yöntem yerinde kalır
+    if (ed[key] === fn && !ed.transStack?.some((f) => f.tool === tool())) { if (own) ed[key] = prev; else delete ed[key]; }
     return prev.apply(ed, a);
   };
   ed[key] = fn;
@@ -47,7 +48,7 @@ function start(ed, id) {
   if (!cmd) { msg(ed, t('Bu tür nesne ADDSELECTED ile eklenemez: {type}', { type: src.type }), true); return; }
   const props = generalProps(src);
   let tool = null, starting = true;
-  const live = () => starting || (!!tool && ed.tool === tool);
+  const live = { live: () => starting || (!!tool && ed.tool === tool), tool: () => tool };
   during(ed, 'newEntityProps', live, (base) => { const b = base(); for (const k of GENERAL) delete b[k]; return { ...b, ...structuredClone(props) }; });
   if (src.type === 'DIMENSION') during(ed, 'dimProps', live, (base) => ({ ...base(), ...pick(src, [...DIM_KEYS, '_dimGap', '_dovr']) }));
   if (src.textHeight > 0) during(ed, 'defaultTextHeight', live, () => src.textHeight);

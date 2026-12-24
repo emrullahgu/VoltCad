@@ -8,7 +8,7 @@
 //   eff                 : anonim blok adı → kaynak dinamik blok adı · dyn: dinamik blok tanımlarının adları
 // DXF'te src/dxfpass.js taraması kayıtları buraya verir; DWG'de libredwg nesnelerinden (dwg_free öncesi) okunur.
 
-import { viewFromPairs } from '../views.js';
+import { viewFromPairs, sanitizeView } from '../views.js';
 const up = (s) => String(s ?? '').trim().toUpperCase();
 const normH = (h) => { const s = up(h).replace(/^0+/, ''); return /^[0-9A-F]{1,16}$/.test(s) ? s : null; };
 const decU = (s) => { const v = String(s ?? ''); return v.includes('\\U+') ? v.replace(/\\U\+([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))) : v; };
@@ -322,6 +322,11 @@ export function x2FromLibredwg(lib, ptr, db, T, version = '', xd = null) {
         const h = hex(lib.dwg_object_get_handle_object(obj)), lay = (db?.objects?.LAYOUT || []).find((l) => normH(l.handle) === h);
         const ps = lay && plotStruct(lib, tio + 8, wide);
         if (ps) o.plots[up(lay.layoutName)] = ps;
+      } else if (nm === 'DWG_TYPE_VIEW') { // adlandırılmış görünüm (src/ext/views.js)
+        const tio = lib.dwg_object_to_object_tio(obj), g = (f) => { const r = lib.dwg_dynapi_entity_value(tio, f); return r?.success ? r.data : undefined; };
+        const h = g('VIEWSIZE'), c = g('VIEWCTR'), v3 = (p) => (p ? [p.x, p.y, p.z] : undefined);
+        const v = sanitizeView({ name: g('name'), paper: !!g('is_pspace'), cx: c?.x, cy: c?.y, h, w: h * g('aspect_ratio'), dir: v3(g('VIEWDIR')), target: v3(g('view_target')), lens: g('LENSLENGTH'), twist: g('VIEWTWIST') });
+        if (v) (o.views ||= []).push(v);
       } else if (nm === 'DWG_TYPE_PLOTSETTINGS') {
         const tio = lib.dwg_object_to_object_tio(obj), ps = plotStruct(lib, tio, wide), name = ps?.find((p) => p[0] === 1)?.[1];
         if (name?.trim()) o.pages.push({ name, pairs: ps, x: '' });

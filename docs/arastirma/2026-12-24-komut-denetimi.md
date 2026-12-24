@@ -7,7 +7,7 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 - **kısmi** yargıları elle verilmiştir; "çalışıyor" ya da "tanınıyor" yazan bir komutun ele alınmamış bir seçeneği yine de eksik olabilir.
 - "İş kolu": eksiği üstlenen paralel çalışma. Boşsa bu denetimin açık işidir.
 
-**Komutlar**: 396 ad — 179 çalışıyor, 81 tanınıyor (sonuç burada doğrulanmadı), 15 kısmi, 121 yok. **Takma adlar**: 120 — 13 çalışmıyor. **Sistem değişkenleri**: 238 — 151 çalışıyor, 28 yalnız değer, 58 yok, 1 hata.
+**Komutlar**: 396 ad — 181 çalışıyor, 81 tanınıyor (sonuç burada doğrulanmadı), 13 kısmi, 121 yok. **Takma adlar**: 120 — 13 çalışmıyor. **Sistem değişkenleri**: 238 — 151 çalışıyor, 28 yalnız değer, 58 yok, 1 hata.
 
 ## Çizim
 
@@ -372,7 +372,7 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 | EXIT | çalışıyor | eylem: Çıkmak için tarayıcı sekmesini kapatın. |  |
 | PLOT | tanınıyor | pencere |  |
 | -PLOT | çalışıyor | istem: -PLOT — Ayrıntılı yazdırma yapılandırması? [Evet/Hayır] <Hayır>: |  |
-| PREVIEW | tanınıyor | eylem |  |
+| PREVIEW | tanınıyor | pencere |  |
 | PAGESETUP | tanınıyor | pencere |  |
 | PUBLISH | tanınıyor | pencere |  |
 | PLOTSTYLE | yok | — | çizdirme / çıktı |
@@ -428,9 +428,9 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 | BREAKLINE | kısmi | istem: KESME ÇİZGİSİ — Kesme çizgisinin ilk noktasını belirtin veya [Boyut/Uzantı]: | özel blok seçeneği yok |
 | TCIRCLE | kısmi | istem: YAZI ÇERÇEVESİ — Nesneleri seçin: | sabit genişlik/yükseklik ayrı seçilemez |
 | ARCTEXT | kısmi | istem: YAYA HİZALI YAZI — Bir yay ya da daire seçin: | harfler ayrı TEXT nesnesidir, sonradan topluca düzenlenmez |
-| TCOUNT | kısmi | istem: TCOUNT — Nesneleri seçin: | bul-değiştir yerleşimi yok |
+| TCOUNT | çalışıyor | istem: TCOUNT — Nesneleri seçin: |  |
 | BURST | çalışıyor | istem: Nesneleri seçin: |  |
-| COPYM | kısmi | istem: COPYM — Nesneleri seçin: | Array seçeneği yok |
+| COPYM | çalışıyor | istem: COPYM — Nesneleri seçin: |  |
 | MOCORO | çalışıyor | istem: MOCORO — Nesneleri seçin: |  |
 | EXTRIM | çalışıyor | istem: EXTRIM — Kesici kenar olacak çizgi, polyline, daire, yay, elips ya da spline’ı seçin: |  |
 | NCOPY | yok | — | blok |
