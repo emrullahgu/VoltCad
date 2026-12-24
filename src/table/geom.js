@@ -5,6 +5,7 @@
 import { mul, translate, rotate, scale, tess, textWidth, I, LW_TABLE } from '../geometry.js';
 import { layoutMText } from '../text/mtextlayout.js';
 import { hexToRgb } from '../colors.js';
+import { attribsFor } from '../palettes.js';
 import { isTable, nRows, nCols, cellAt, covered, mergeRoot, merges, cellFormat, edgeStyle, tableStyleOf, minRow, rowClass, recalc, holdMerges } from './model.js';
 
 /** Tablonun geçerli stili: tablo stili × tablo ölçeği (T.k) + tabloya özgü hücre boşlukları (T.hm, T.vm) */
@@ -159,23 +160,35 @@ function rotatedAlign(al, rot) {
   const x = ((al - 1) % 3) - 1, y = 1 - Math.floor((al - 1) / 3), [u, v] = rot === 90 ? [y, -x] : [-y, x];
   return (1 - v) * 3 + (u + 1) + 1;
 }
+/** Bloğun ATTDEF'lerinden, hücrede saklanan değerlerle ATTRIB'ler (etiketi yinelenenler sırayla eşlenir) */
+function cellAttribs(b, blk, ins) {
+  if (!blk.att?.length) return [];
+  const left = blk.att.slice(), U = (s) => String(s ?? '').toUpperCase();
+  return attribsFor(b, ins).map((a) => { const i = left.findIndex((p) => U(p[0]) === U(a.tag)); return i < 0 ? a : { ...a, text: left.splice(i, 1)[0][1] }; });
+}
 /** Hücredeki blok: ölçek otomatikse hücreye sığdırılır, ortalanır */
 function blockEntity(doc, blk, q, S) {
   const b = doc?.blocks?.get(blk.name);
   if (!b) return null;
-  const box = blockBox(doc, blk.name);
+  const box = blockBox(doc, b.entities) || blockBox(doc, cellAttribs(b, blk, { insertionPoint: b.basePoint || { x: 0, y: 0 }, layer: '0' })); // yalnız öznitelikli blok
   if (!box) return null;
   const w = box[2] - box[0], h = box[3] - box[1], aw = q.x2 - q.x1 - 2 * S.hm, ah = q.y2 - q.y1 - 2 * S.vm;
   let k = blk.k || 1;
   if (blk.auto) k = Math.min(w > 0 ? aw / w : Infinity, h > 0 ? ah / h : Infinity);
   if (!(k > 0) || !Number.isFinite(k)) k = 1;
   const bp = b.basePoint || { x: 0, y: 0 }, cx = (box[0] + box[2]) / 2 - bp.x, cy = (box[1] + box[3]) / 2 - bp.y;
-  return { type: 'INSERT', colorIndex: 0, name: blk.name, insertionPoint: { x: (q.x1 + q.x2) / 2 - cx * k, y: (q.y1 + q.y2) / 2 - cy * k, z: 0 }, xScale: k, yScale: k, zScale: k, rotation: 0, columnCount: 1, rowCount: 1 };
+  const ins = { type: 'INSERT', layer: '0', colorIndex: 0, name: blk.name, insertionPoint: { x: (q.x1 + q.x2) / 2 - cx * k, y: (q.y1 + q.y2) / 2 - cy * k, z: 0 }, xScale: k, yScale: k, zScale: k, rotation: 0, columnCount: 1, rowCount: 1 }, attribs = cellAttribs(b, blk, ins);
+  return attribs.length ? { ...ins, attribs } : ins;
 }
-function blockBox(doc, name) {
+function blockBox(doc, ents) {
   const prims = [];
-  try { for (const be of doc.blocks.get(name)?.entities || []) if (be.type !== 'ATTDEF') tess(be, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 1, styles: doc.textStyles }, prims); } catch { return null; }
+  try { for (const be of ents || []) if (be.type !== 'ATTDEF') tess(be, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 1, styles: doc.textStyles }, prims); } catch { return null; }
   let b = null;
+  const text = !prims.some((p) => p.pts?.length); // yalnız yazıdan oluşan blok: yazı kutusu
+  if (text) for (const p of prims) if (p.t === 'text' && p.str) {
+    const w = textWidth(p.str, p.h) * (p.wf || 1), x = p.ha === 'center' ? -w / 2 : p.ha === 'right' ? -w : 0, y = p.va === 'top' ? -p.h : p.va === 'middle' ? -p.h / 2 : 0, c = Math.cos(p.rot || 0), s = Math.sin(p.rot || 0);
+    p.pts = [[x, y], [x + w, y], [x, y + p.h], [x + w, y + p.h]].flatMap(([u, v]) => [p.x + u * c - v * s, p.y + u * s + v * c]);
+  }
   for (const p of prims) for (let i = 0; i + 1 < (p.pts?.length || 0); i += 2) { const x = p.pts[i], y = p.pts[i + 1]; b = b ? [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)] : [x, y, x, y]; }
   return b;
 }

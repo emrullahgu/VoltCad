@@ -1,0 +1,87 @@
+// Tablo işinin okuma denetiminde bulunan kusurun gerileme testleri: hücredeki bloğun öznitelik değerleri düzenlemede kaybolmaz
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { LibreDwg, Dwg_File_Type, Dwg_Object_Type } from '@mlightcad/libredwg-web';
+import { parseDrawing } from '../src/parsecore.js';
+import { CadDocument } from '../src/document.js';
+import { writeDxf2004 } from '../src/dxf2004.js';
+import { parseSource } from '../src/dxf/sourcedoc.js';
+import '../src/ext/dxfcompat.js';
+import '../src/ext/dxfpass.js';
+import { toTable } from '../src/table/hooks.js';
+import '../src/ext/dxfpatch.js';
+import '../src/ext/vcad2.js';
+import { setText, cellAt, copyCells, pasteCells, sanitizeTable } from '../src/table/model.js';
+import { tableEntities, styleFor } from '../src/table/geom.js';
+
+const lib = await LibreDwg.create(fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
+function open(txt) {
+  const b = Buffer.from(txt, 'latin1'), doc = new CadDocument();
+  doc.load(parseDrawing(lib, { Dwg_File_Type, Dwg_Object_Type }, 't.dxf', b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), 't.dxf');
+  return doc;
+}
+const save = (doc) => { const r = writeDxf2004(doc, { patch: true }); return typeof r === 'string' ? r : r.text; };
+const P = (x, y) => ({ x, y, z: 0 });
+const tableOf = (doc) => [...doc.items.values()].find((it) => it.e._tbl);
+const G = (...a) => a.map(([c, v]) => `${c}\n${v}`).join('\n') + '\n';
+const attdef = (tag, text, y, o = {}) => ({ type: 'ATTDEF', layer: '0', colorIndex: 256, tag, prompt: tag, text, startPoint: P(1, y), endPoint: P(1, y), textHeight: 1, rotation: 0, halign: 0, valign: 0, flags: 0, ...o });
+const VALS = [['KOD', 'PANO-A1'], ['GUC', '12 kW'], ['KOD', 'ikinci']];
+
+/** 1 × 2 tablo: PANO bloklu hücre (iki kez aynı etiketli üç öznitelik, biri de sabit) + metin; bad: ATTDEF tutamaçları tanınmaz */
+function fixture({ bad = false, only = false } = {}) {
+  const d0 = new CadDocument();
+  const defs = [attdef('SABIT', 'S', 5, { flags: 2 }), attdef('KOD', '?', 1), attdef('GUC', '0', 3), attdef('KOD', '-', 4)];
+  d0.blocks.set('PANO', { name: 'PANO', basePoint: P(0, 0), entities: [...(only ? [] : [{ type: 'LINE', layer: '0', startPoint: P(0, 0), endPoint: P(8, 6) }]), ...defs] });
+  const ln = (a, b) => ({ type: 'LINE', layer: '0', startPoint: a, endPoint: b });
+  const pano = { type: 'INSERT', layer: '0', name: 'PANO', insertionPoint: P(6, -8), xScale: 1, yScale: 1, zScale: 1, rotation: 0, attribs: VALS.map(([tag, text], i) => ({ ...attdef(tag, text, i), type: 'ATTRIB', startPoint: P(7, -7 + i), endPoint: P(7, -7 + i) })) };
+  d0.blocks.set('*T1', { name: '*T1', basePoint: P(0, 0), entities: [ln(P(0, 0), P(40, 0)), ln(P(0, -10), P(40, -10)), ln(P(0, 0), P(0, -10)), ln(P(20, 0), P(20, -10)), ln(P(40, 0), P(40, -10)), pano, { type: 'MTEXT', layer: '0', text: 'Ad', textHeight: 3, attachmentPoint: 5, insertionPoint: P(30, -5), rectWidth: 18 }] });
+  d0.addEntities('x', [{ type: 'INSERT', layer: '0', name: '*T1', insertionPoint: P(100, 200), xScale: 1, yScale: 1, zScale: 1, rotation: 0 }]);
+  const s = save(d0).replace(/\r\n/g, '\n'), S = parseSource(s), has = (r, v) => S.vl.slice(r.s, r.e).some((x) => x.trim() === v), hOf = (r) => S.vl[[...Array(r.e - r.s).keys()].map((i) => i + r.s).find((i) => +S.code[i] === 5)].trim();
+  const ins = S.recs.find((r) => r.type === 'INSERT' && r.sec === 'ENTITIES'), br = (n) => hOf(S.recs.find((r) => r.type === 'BLOCK_RECORD' && has(r, n)));
+  const ad = S.recs.filter((r) => r.type === 'ATTDEF' && !has(r, 'SABIT')).map(hOf);
+  assert.equal(ad.length, 3);
+  const head = (type, t) => [[171, type], [172, 0], [173, 0], [174, 0], [175, 1], [176, 1], [177, 0], [178, 0], [145, '0.0'], ...t];
+  const rec = G([0, 'ACAD_TABLE'], [5, hOf(ins)], [330, ins.own], [100, 'AcDbEntity'], [8, 0], [100, 'AcDbBlockReference'], [2, '*T1'], [10, '100.0'], [20, '200.0'], [30, '0.0'],
+    [100, 'AcDbTable'], [342, 0], [343, br('*T1')], [11, '1.0'], [21, '0.0'], [31, '0.0'], [90, 22], [91, 1], [92, 2], [93, 0], [94, 0], [95, 0], [96, 0], [141, '10.0'], [142, '20.0'], [142, '20.0'], [280, 1], [281, 1],
+    ...head(2, [[340, br('PANO')], [144, '1.0'], [179, 3], ...VALS.flatMap(([, v], i) => [[331, bad ? 'FFFF' : ad[i]], [300, v]])]), ...head(1, [[344, 0], [1, 'Ad']]));
+  const L = s.split('\n');
+  L.splice(ins.s * 2, (ins.e - ins.s) * 2, ...rec.trimEnd().split('\n'));
+  return L.join('\n').replace(/\n/g, '\r\n');
+}
+const attrs = (doc, it) => (doc.blocks.get(it.e.name).entities.find((e) => e.type === 'INSERT')?.attribs || []).map((a) => [a.tag, typeof a.text === 'object' ? a.text.text : a.text]);
+
+for (const o of [{}, { bad: true }, { only: true }]) test(`bloklu hücrenin öznitelikleri düzenleme ve gidiş dönüşte korunur ${JSON.stringify(o)}`, () => {
+  const doc = open(fixture(o)), it = tableOf(doc);
+  assert.deepEqual(cellAt(it.e._tbl, 0, 0).blk.att, VALS);
+  doc.modifyIds('düzenle', [it.id], (e) => { setText(e._tbl, 0, 1, 'Yeni'); });
+  assert.deepEqual(attrs(doc, tableOf(doc)), VALS);
+  assert.ok(tableOf(doc).prims.some((p) => p.t === 'text' && p.str === 'PANO-A1'), 'çizimde görünür');
+  const d2 = open(save(doc)), t2 = tableOf(d2);
+  assert.ok(t2, 'tablo olarak açılır');
+  assert.deepEqual(attrs(d2, t2), VALS);
+  d2.modifyIds('yine', [t2.id], (e) => { setText(e._tbl, 0, 1, 'Üçüncü'); });
+  assert.deepEqual(attrs(d2, tableOf(d2)), VALS);
+});
+
+test('öznitelik değeri başka programda değişirse eski model kullanılmaz', () => {
+  const doc = open(fixture()), it = tableOf(doc);
+  doc.modifyIds('düzenle', [it.id], (e) => { setText(e._tbl, 0, 1, 'Yeni'); });
+  const d2 = open(save(doc).replaceAll('PANO-A1', 'PANO-B7'));
+  assert.equal(tableOf(d2), undefined);
+  const e = [...d2.items.values()].find((x) => x.e.type === 'INSERT').e;
+  assert.deepEqual(toTable(d2, e)._tbl.cells[0][0].blk.att, [['KOD', 'PANO-B7'], ...VALS.slice(1)]);
+});
+
+test('çizimden kurulan tablo, kopyalanan hücre ve bozuk girdi', () => {
+  const doc = open(fixture()), T = structuredClone(tableOf(doc).e._tbl);
+  pasteCells(T, { r1: 0, c1: 1, r2: 0, c2: 1 }, copyCells(T, { r1: 0, c1: 0, r2: 0, c2: 0 }));
+  assert.equal(tableEntities(doc, T, styleFor(doc, T)).filter((e) => e.type === 'INSERT' && e.attribs?.[1].text === '12 kW').length, 2);
+  T.cells[0][0].blk.att = [['A', 5], 'x', null, ['B', 'b']];
+  assert.deepEqual(sanitizeTable(T).cells[0][0].blk.att, [['B', 'b']]);
+  doc.blocks.set('YAZI', { name: 'YAZI', basePoint: P(0, 0), entities: [{ type: 'TEXT', layer: '0', text: 'X', startPoint: P(0, 0), textHeight: 2, rotation: 0 }] });
+  T.cells[0][0].blk = { name: 'YAZI', k: 1, auto: 0 };
+  assert.ok(tableEntities(doc, T, styleFor(doc, T)).some((e) => e.name === 'YAZI'), 'yalnız yazılı blok düşmez');
+  T.cells[0][0].blk = { name: 'PANO', k: 1, auto: 0 }; // eski kayıt: öznitelik verisi yok, uydurulmaz
+  assert.equal(tableEntities(doc, T, styleFor(doc, T)).find((e) => e.type === 'INSERT').attribs, undefined);
+});
