@@ -11,7 +11,7 @@ Uzunluk ve açıların gösterimi ile yazılan değerlerin okunuşu çizime bağ
 | ANGBASE | 0 açısının yönü (derece yazılır, LISP'te radyan) | 0 |
 | ANGDIR | 0 saat yönünün tersi, 1 saat yönü | 0 |
 
-Değerler DXF ve DWG başlığından okunur, DXF, DWG ve .vcad'e yazılır.
+Değerler DXF ve DWG başlığından okunur, DXF, DWG ve .vcad'e yazılır. WBLOCK ile yazılan yeni çizim ve arka plandaki sekmenin kurtarma kaydı da bu değerleri taşır.
 
 ## Komutlar
 
@@ -46,7 +46,7 @@ INSUNITS blok ve dış referans eklemede ölçek çarpanını verir. Bilinen bü
 
 ## LISP ve alanlar
 
-`rtos`, `angtos`, `distof`, `angtof` kip bağımsız değişkenini destekler; verilmezse çizimin birim ayarı kullanılır. `getdist`, `getangle` ve `getorient` yazılan birimli değeri okur; `getangle` sonucu ANGBASE yönünden, `getorient` sonucu doğudan ölçer, ikisi de saat yönünün tersinedir. Alan biçimlerinde `%lu1`–`%lu6` ve `%au0`–`%au5` geçerlidir ([fields.md](fields.md)).
+`rtos`, `angtos`, `distof`, `angtof` kip bağımsız değişkenini destekler; verilmezse çizimin birim ayarı kullanılır. `getdist`, `getangle` ve `getorient` yazılan birimli değeri okur; `getangle` sonucu ANGBASE yönünden, `getorient` sonucu doğudan ölçer, ikisi de saat yönünün tersinedir. `(command …)` ve .scr betiğindeki nokta, uzunluk ve açılar komut satırındaki gibi çizimin birimiyle okunur (açıya verilen sayı da AUNITS birimindedir). Alan biçimlerinde `%lu1`–`%lu6` ve `%au0`–`%au5` geçerlidir ([fields.md](fields.md)).
 
 ## Sınırlar
 

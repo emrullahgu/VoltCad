@@ -50,7 +50,7 @@ function sync(ed) {
   const f = flagsOf(ed);
   const base = ed.tool ? baseOf(ed) : null;
   const kind = ed.tool && ed.tool.name !== 'pan' ? fieldKind(f, { pointPrompt: pointPrompt(ed), hasBase: !!base }) : null;
-  const key = `${kind}|${base ? `${base[0]},${base[1]}` : ''}|${ed.pointSeq || 0}|${ed.tool?.prompt || ''}`;
+  const key = `${kind}|${base ? `${base[0]},${base[1]}` : ''}|${ed.pointSeq || 0}|${ed.tool?.prompt || ''}|${ed.tool ? Object.values(unitsOf(ed.doc)) : ''}`; // komut sürerken LUNITS… değişirse alanlar yeni birimle kurulur
   if (ed.tool !== st.tool || key !== st.key) {
     st.tool = ed.tool; st.key = key; st.kind = kind;
     st.fields = kind ? new DynFields(kind, unitsOf(ed.doc)) : null;

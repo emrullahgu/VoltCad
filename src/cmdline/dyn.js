@@ -261,7 +261,7 @@ export class DynFields {
   compose(buffer, ctx) {
     const b = String(buffer ?? '').trim();
     // X kilitli, Y alanında "5,3" (3B): X önüne eklenir
-    if ((this.kind === 'xy' || this.kind === 'rxy') && this.active === 1 && this.f[0].locked && /^-?[\d.]+[,;]-?[\d.]+$/.test(b)) {
+    if ((this.kind === 'xy' || this.kind === 'rxy') && this.active === 1 && this.f[0].locked && /^-?[\d.]+[,;]-?[\d.]+$/.test(convertInput(b, this.u) ?? b)) {
       return { text: `${this.kind === 'rxy' ? '@' : ctx?.hasBase ? '#' : ''}${isNum(this.f[0].text) ? this.f[0].text : numText(this.f[0].val)},${b}` };
     }
     if (this.kind === 'single' && b) return { text: b };

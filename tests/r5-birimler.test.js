@@ -22,6 +22,8 @@ import { parseNumberFormat, formatNumber } from '../src/fields.js';
 import { keywordConflicts } from '../src/prompt.js';
 import { Lisp, show } from '../src/lisp.js';
 import { DynFields, pointInputText } from '../src/cmdline/dyn.js';
+import { CommandEngine } from '../src/cmdengine.js';
+import { wblockNative } from '../src/block/wblock.js';
 
 const EXT = new URL('../src/ext/', import.meta.url);
 for (const f of fs.readdirSync(EXT).filter((x) => x.endsWith('.js')).sort()) await import(new URL(f, EXT));
@@ -302,4 +304,46 @@ test('ABD ölçme birimli blok (INSUNITS 21) DXF turunda birimini korur ve ölç
   const { doc } = rig({}, [line()]); doc.blocks.set('S', { name: 'S', units: 21, basePoint: { x: 0, y: 0 }, entities: [line()] });
   doc.addEntities('x', [{ type: 'INSERT', layer: '0', name: 'S', insertionPoint: { x: 0, y: 0, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0 }]);
   const d = open(writeDxf2004(doc)); assert.equal(d.blocks.get('S').units, 21); near(planInsert(d, 'S', { pt: [0, 0] }).insert.xScale, 1200000 / 3937, 1e-6);
+});
+
+// ---------------------------------------------------------------- ikinci inceleme düzeltmeleri
+async function script(vars, toks, ents = []) {
+  const r = rig(vars, ents);
+  await new CommandEngine({ doc: r.doc, editor: r.ed, app: r.app, evalLisp: async () => null, runLispCommand: async () => false }).run(toks);
+  return r;
+}
+test('komut motoru (LISP command, .scr): nokta, uzunluk ve açı çizimin birimiyle okunur', async () => {
+  let e = (await script(ARCH, ['LINE', "1'6,2'", "@1'<45", ''])).last();
+  assert.deepEqual([e.startPoint.x, e.startPoint.y], [18, 24]); near(e.endPoint.x, 18 + 12 * Math.SQRT1_2); near(e.endPoint.y, 24 + 12 * Math.SQRT1_2);
+  e = (await script({ ANGBASE: Math.PI / 2, ANGDIR: 1 }, ['LINE', '0,0', '@10<90', ''])).last(); near(e.endPoint.x, 10); near(e.endPoint.y, 0);
+  assert.equal((await script(ARCH, ['CIRCLE', '0,0', "1'6-1/2"])).last().radius, 18.5);
+  for (const a of ['100', 100]) near((await script({ AUNITS: 2 }, ['ROTATE', 'ALL', '', '0,0', a], [line()])).last().endPoint.y, 10);
+  near((await script({ ANGDIR: 1 }, ['ROTATE', 'ALL', '', '0,0', 90], [line()])).last().endPoint.y, -10);
+  e = (await script({}, ['TEXT', '0,0', '2.5', '30', 'x'])).last(); near(e.rotation, Math.PI / 6); assert.equal(e.textHeight, 2.5);
+  await assert.rejects(script(ARCH, ['CIRCLE', '0,0', "1'1'"]));
+  assert.equal((await script({}, ['LAYER', 'N', 'A1', 'D', 'Şalt odası', 'A1', ''])).doc.layers.get('A1').desc, 'Şalt odası');
+});
+test('açı isteminde ondalık virgül AUNITS birimini ve yönü atlamaz', () => {
+  near(Number(convertInput('50,5', U({ aunits: 2 }), { kind: 'angle', angle: 'rot' })), 45.45); near(Number(convertInput('30,5', U({ angbase: Math.PI / 2 }), { kind: 'angle' })), 120.5);
+  assert.equal(convertInput('45,5', U(), { kind: 'angle' }), '45,5', 'ondalık derecede girdi değişmez');
+  const r = rig({ AUNITS: 2 }, [line()]); r.ed.sel.add(r.ids[0]); r.ed.run('ROTATE'); r.go('0,0', '50,0');
+  near(r.doc.items.get(r.ids[0]).e.endPoint.y, 10 * Math.SQRT1_2);
+  near(parseAngle("45d30'36''", U()), 45.51);
+});
+test('getdist geçersiz fit-inç yazımında çökmez; angtof kip verilmeden derece/dakika okur', async () => {
+  const { doc } = rig(ARCH), ev = async (s, ans) => show(await new Lisp({ doc, print() {}, getPoint: async () => ans }).evalString(s));
+  assert.equal(await ev('(getdist "x")', "1'1'"), 'nil'); assert.equal(await ev('(getdist "x")', "1'6"), '18.0');
+  near(Number(await ev('(angtof "45d30\'")')), (45.5 * Math.PI) / 180, 1e-4); near(Number(await ev('(angtof "45")')), Math.PI / 4, 1e-4);
+});
+test('dinamik giriş: X kilitliyken Y alanına yazılan "Y,Z" fit-inçte X değerini atmaz', () => {
+  const r = rig(ARCH), c = { base: [0, 0], cursor: [5, 5], hasBase: true, relative: true, units: unitsOf(r.doc) }, F = new DynFields('rxy', unitsOf(r.doc));
+  F.tab("1'", c); r.ed.tool = { base: () => [0, 0], onPoint() {} };
+  assert.deepEqual(r.ed.parsePoint(F.compose("2',3'", c).text), [12, 24, 36]);
+});
+test('arka plandaki sekmenin kurtarma kaydı ve WBLOCK çizim birimlerini taşır', () => {
+  const bg = rig({ ...VARS, LUPREC: 0 }, [line()]).doc; rig(); // ikinci belge etkin
+  assert.notEqual(getHost().modelDoc, bg);
+  const d = new CadDocument(); d.loadNative(JSON.parse(JSON.stringify(bg.toNative())), 'a.vcad'); check(d, 'sekme ');
+  const w = new CadDocument(); w.loadNative(JSON.parse(JSON.stringify(wblockNative(bg, { source: 'objects', ids: [...bg.items.keys()] }).native)), 'w.vcad'); check(w, 'wblock ');
+  check(open(writeDxf2004(w)), 'wblock dxf ');
 });

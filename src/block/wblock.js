@@ -9,6 +9,7 @@
 //             çizgi tipi / yazı stili yazılmaz (AutoCAD "Entire drawing"). doc burada model belgesi olmalıdır.
 // block / objects: yeni dosya yalnız gereken tanımları taşır (iç içe bloklar, katmanlar, çizgi tipleri, yazı stilleri). Nesnelerin UID ve
 // tutamaçları atılır (yeni çizimde yeniden verilir); kaynak çizim değişmez.
+import { UNIT_VARS } from '../units.js';
 import { translate } from '../geometry.js';
 import { transformEntity, CadDocument } from '../document.js';
 import { VCAD_VERSION } from '../vcad-migrate.js';
@@ -116,7 +117,7 @@ export function wblockNative(doc, o) {
   const textStyles = [...(doc.textStyles || new Map())].filter(([k]) => styleNames.has(U(k)) || U(k) === 'STANDARD').map(([, s]) => clone(s));
   const units = Number.isInteger(o.units) ? o.units : (o.source === 'block' && doc.blocks.get(o.name)?.units) || (doc.units ?? 4); // 0: birimsiz çizim birimsiz kalır
   const native = {
-    format: 'voltcad', version: VCAD_VERSION, units, ltscale: doc.ltscale || 1, header: { INSUNITS: units }, layers, ltypes, textStyles, psltscale: doc.psltscale === 0 ? 0 : 1,
+    format: 'voltcad', version: VCAD_VERSION, units, ltscale: doc.ltscale || 1, header: { INSUNITS: units, ...Object.fromEntries(UNIT_VARS.filter((k) => doc.header?.[k] != null).map((k) => [k, doc.header[k]])) }, layers, ltypes, textStyles, psltscale: doc.psltscale === 0 ? 0 : 1,
     blocks, entities: ents, constraints: [], idMap: [], layouts: [], app: 'VoltCAD', saved: new Date().toISOString(),
   };
   return { native, stats: { entities: ents.length, blocks: blocks.length, layers: layers.length, layouts: 0 } };

@@ -306,7 +306,7 @@ export class Lisp {
     d('RTOS', ([n, mode, prec]) => formatLength(num(n), uo(true, mode, prec), { fixed: true }));
     d('ANGTOS', ([a, mode, prec]) => formatDirection(num(a) / D2R, uo(false, mode, prec), { fixed: true, bare: true }));
     d('DISTOF', ([s, mode]) => { const u = uo(true, mode); if (!isDecimal(u)) { const q = parseLength(str(s), u); return Number.isFinite(q) ? q : null; } const v = parseFloat(str(s).replace(',', '.')); return isNaN(v) ? null : v; });
-    d('ANGTOF', ([s, mode]) => { const u = uo(false, mode); if (u.aunits || u.angbase || u.angdir) { const q = parseAngle(str(s), u); return Number.isFinite(q) ? q * D2R : null; } const v = parseFloat(str(s).replace(',', '.')); return isNaN(v) ? null : v * D2R; });
+    d('ANGTOF', ([s, mode]) => { const u = uo(false, mode); if (u.aunits || u.angbase || u.angdir || Number.isFinite(parseAngle(str(s), u))) { const q = parseAngle(str(s), u); return Number.isFinite(q) ? q * D2R : null; } const v = parseFloat(str(s).replace(',', '.')); return isNaN(v) ? null : v * D2R; });
     d('WCMATCH', ([s, p]) => bool(wcmatch(str(s), str(p))));
     d('VL-STRING-SEARCH', ([p, s, st]) => { const i = str(s).indexOf(str(p), st == null ? 0 : Number(int(st))); return i < 0 ? null : BigInt(i); });
     d('VL-STRING-SUBST', ([n, p, s, st]) => { const S = str(s); const i = S.indexOf(str(p), st == null ? 0 : Number(int(st))); return i < 0 ? S : S.slice(0, i) + str(n) + S.slice(i + p.length); });
@@ -390,13 +390,13 @@ export class Lisp {
       }
     };
     d('GETREAL', getNum(false)); d('GETINT', getNum(true));
-    d('GETDIST', async (a) => { const [p, msg] = typeof a[0] === 'string' ? [null, a[0]] : [a[0], a[1]]; const r = await this.host.getPoint(msg ?? t('Mesafe: '), p ? pt(p) : null, ig(), true); if (r == null) return null; if (typeof r === 'string') { const v = Number(convertInput(r, uo(true), { kind: 'distance' }).replace(',', '.')); return isNaN(v) ? null : v; } if (!p) { const q = await this.host.getPoint(t('İkinci nokta: '), r); return q ? Math.hypot(q[0] - r[0], q[1] - r[1]) : null; } const b = pt(p); return Math.hypot(r[0] - b[0], r[1] - b[1]); });
+    d('GETDIST', async (a) => { const [p, msg] = typeof a[0] === 'string' ? [null, a[0]] : [a[0], a[1]]; const r = await this.host.getPoint(msg ?? t('Mesafe: '), p ? pt(p) : null, ig(), true); if (r == null) return null; if (typeof r === 'string') { const v = Number((convertInput(r, uo(true), { kind: 'distance' }) ?? 'x').replace(',', '.')); return isNaN(v) ? null : v; } if (!p) { const q = await this.host.getPoint(t('İkinci nokta: '), r); return q ? Math.hypot(q[0] - r[0], q[1] - r[1]) : null; } const b = pt(p); return Math.hypot(r[0] - b[0], r[1] - b[1]); });
     // GETANGLE: 0 yönü ANGBASE'tir; GETORIENT: 0 hep doğudur. İkisinde de yazılan değer ANGBASE / ANGDIR'e göre okunur, sonuç saat yönünün tersinedir (AutoCAD)
     const getAng = async (a, orient) => {
       const [p, msg] = typeof a[0] === 'string' ? [null, a[0]] : [a[0], a[1]], T = 2 * Math.PI, wrap = (x) => ((x % T) + T) % T;
       const r = await this.host.getPoint(msg ?? t('Açı: '), p ? pt(p) : null, ig(), true), u = uo(false);
       if (r == null) return null;
-      if (typeof r === 'string') { const v = Number(convertInput(r, u, { kind: 'angle', angle: 'dir' }).replace(',', '.')) * D2R; return isNaN(v) ? null : u.angdir || u.angbase || u.aunits === 4 ? wrap(orient ? v : v - u.angbase) : v; }
+      if (typeof r === 'string') { const v = Number((convertInput(r, u, { kind: 'angle', angle: 'dir' }) ?? 'x').replace(',', '.')) * D2R; return isNaN(v) ? null : u.angdir || u.angbase || u.aunits === 4 ? wrap(orient ? v : v - u.angbase) : v; }
       const b = p ? pt(p) : r, q = p ? r : await this.host.getPoint(t('İkinci nokta: '), r);
       return q ? wrap(Math.atan2(q[1] - b[1], q[0] - b[0]) - (orient ? 0 : u.angbase)) : null;
     };

@@ -752,10 +752,11 @@ registerNativeHook({
   key: 'actrec',
   save: (doc) => {
     const h = H();
-    if (h && h.modelDoc && doc !== h.modelDoc) return undefined; // paftalar ayrı saklanmaz
-    const vars = SYSVARS.snapshot('drawing', { doc }, (e) => !e.builtin || e.dxf);
+    if (doc?.isPaper) return undefined; // paftalar ayrı saklanmaz
+    const other = !!h?.modelDoc && doc !== h.modelDoc; // arka plandaki sekmenin kurtarma kaydı: yalnız belgenin başlığındaki değişkenler (birimler, FILLETRAD…)
+    const vars = SYSVARS.snapshot('drawing', { doc }, (e) => e.dxf || (!e.builtin && !other));
     for (const [k, v] of Object.entries(vars)) { const e = SYSVARS.entry(k); if (e?.dxf && (v === e.default || (!v && !e.default))) delete vars[k]; }
-    const ms = (state.macros || loadMacros(storage())).filter((m) => m.inDrawing);
+    const ms = other ? [] : (state.macros || loadMacros(storage())).filter((m) => m.inDrawing);
     if (!Object.keys(vars).length && !ms.length) return undefined;
     return { sysvars: vars, macros: ms };
   },

@@ -149,7 +149,7 @@ const SURV_RE = /^([NS])(?:(.+)([EW]))?$/i;
  * 45 (AUNITS birimi) · 45d30'15" · 45°30' · 50g · 0.78r · N45d30'E · N · E. Geçersizse null.
  */
 function angleToken(str, u) {
-  const s = String(str ?? '').trim().replace(/\s+/g, '').replace(/[′’]/g, "'").replace(/[″”]/g, '"');
+  const s = String(str ?? '').trim().replace(/\s+/g, '').replace(/[′’]/g, "'").replace(/[″”]|''/g, '"');
   if (!s) return null;
   let m;
   if (/^[EW]$/i.test(s)) return { deg: /E/i.test(s) ? 0 : 180, dir: true };
@@ -205,7 +205,7 @@ export function convertInput(str, u, { kind = 'point', angle = 'dir' } = {}) {
   const src = String(str ?? '').trim();
   if (!src || kind === 'int') return str;
   const plainA = isPlainAngle(u), dec = isDecimal(u);
-  const single = !/[,;<]/.test(src.replace(/^</, ''));
+  const single = !/[,;<]/.test(src.replace(/^</, '')) || (kind === 'angle' && /^[^,;.<]*,[^,;.<]*$/.test(src)); // açı isteminde tek virgül ondalık ayırıcıdır (45,5)
   if (kind === 'angle' && single && !/^[@#*<]/.test(src)) {
     if (plainA && !(HAS_ANG_MARK.test(src) && /\d/.test(src))) return str;
     const v = parseAngle(src, u, angle);

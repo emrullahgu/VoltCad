@@ -11,6 +11,7 @@ import { parseOnOff, parseSnapGridOpt } from './tracking.js'; // Ü1.8
 import { SYSVARS } from './sysvars.js';
 import { registry as EXT } from './ext-api.js';
 import { t } from './i18n.js';
+import { unitsOf, convertInput, plainNumber } from './units.js'; // UNITS
 import { SELECT_KW, allIds, lastId, groupIds } from './selectobj.js'; // Ü3.2
 import { matchKeyword } from './prompt.js';
 import { addArea } from './selection.js'; // Ü3.4
@@ -107,7 +108,8 @@ export class CommandEngine {
 
   parsePoint(s, base) {
     const b = base || this.host.lastPoint || [0, 0, 0];
-    const v = s.trim().replace(/\s+/g, '').replace(/^(@?)\*/, '$1'); // "*x,y": dünya koordinatı (AutoCAD; motor UCS kullanmaz)
+    const cv = convertInput(s, unitsOf(this.doc)) ?? s; // UNITS: 1'6",2' · @10<45d30' · ANGBASE / ANGDIR (komut satırıyla aynı)
+    const v = (cv === s ? s : cv.replace(/;/g, ',')).trim().replace(/\s+/g, '').replace(/^(@?)\*/, '$1'); // "*x,y": dünya koordinatı (AutoCAD; motor UCS kullanmaz)
     let m, p = null;
     if ((m = v.match(/^@(-?[\d.]+)<(-?[\d.]+)$/))) p = [b[0] + +m[1] * Math.cos(+m[2] * D2R), b[1] + +m[1] * Math.sin(+m[2] * D2R), b[2] || 0];
     else if ((m = v.match(/^@(-?[\d.]+),(-?[\d.]+)(?:,(-?[\d.]+))?$/))) p = [b[0] + +m[1], b[1] + +m[2], (b[2] || 0) + (+m[3] || 0)];
@@ -118,11 +120,13 @@ export class CommandEngine {
     return p;
   }
 
-  async number(prompt = t('Değer: ')) {
+  /** kind: 'distance' (fit/inç, kesir) | 'dir' | 'rot' (açı: AUNITS, ANGBASE, ANGDIR); verilmezse düz sayı */
+  async number(prompt = t('Değer: '), kind = null) {
     let tk = await this.next();
     if (tk === undefined || tk === PAUSE) { tk = await this.host.getString(prompt); if (tk == null) throw new LispError('*İptal*'); }
-    if (typeof tk === 'bigint' || typeof tk === 'number') return Number(tk);
-    const v = Number(String(tk).replace(',', '.'));
+    if (typeof tk === 'bigint' || typeof tk === 'number') { if (!kind || kind === 'distance') return Number(tk); tk = plainNumber(Number(tk)); }
+    const s = kind ? convertInput(String(tk), unitsOf(this.doc), kind === 'distance' ? { kind } : { kind: 'angle', angle: kind }) ?? NaN : tk;
+    const v = Number(String(s).replace(',', '.'));
     if (isNaN(v)) throw new LispError(t('sayı bekleniyordu: "{tok}"', { tok: tk }));
     return v;
   }
@@ -224,7 +228,7 @@ export class CommandEngine {
           const tk = this.peek();
           if (this.isEnd(tk)) { this.q.shift(); break; }
           if (typeof tk === 'string' && /^[CcKk]$/.test(tk)) { this.q.shift(); closed = true; break; }
-          if (typeof tk === 'string' && /^[Ww]$/.test(tk)) { this.q.shift(); width = await this.number(); await this.number(); continue; }
+          if (typeof tk === 'string' && /^[Ww]$/.test(tk)) { this.q.shift(); width = await this.number(undefined, 'distance'); await this.number(undefined, 'distance'); continue; }
           pts.push(await this.point(pts[pts.length - 1]));
         }
         if (pts.length > 1) this.add('Polyline', [{ type: 'LWPOLYLINE', ...this.props(), flag: closed ? 1 : 0, constantWidth: width, vertices: pts.map((p) => ({ x: p[0], y: p[1], bulge: 0 })) }]);
@@ -238,7 +242,7 @@ export class CommandEngine {
       case 'POLYGON': case 'POL': {
         const sides = Math.max(3, Math.round(await this.number())); const c = await this.point();
         let mode = 'I'; if (typeof this.peek() === 'string' && /^[IiCc]$/.test(this.peek())) mode = String(this.next()).toUpperCase();
-        const r0 = await this.number(); const r = mode === 'C' ? r0 / Math.cos(Math.PI / sides) : r0;
+        const r0 = await this.number(undefined, 'distance'); const r = mode === 'C' ? r0 / Math.cos(Math.PI / sides) : r0;
         const v = []; for (let i = 0; i < sides; i++) { const a = Math.PI / 2 + (i * 2 * Math.PI) / sides; v.push({ x: c[0] + r * Math.cos(a), y: c[1] + r * Math.sin(a), bulge: 0 }); }
         this.add(t('Çokgen'), [{ type: 'LWPOLYLINE', ...this.props(), flag: 1, vertices: v }]);
         return;
@@ -246,9 +250,9 @@ export class CommandEngine {
       case 'CIRCLE': case 'C': {
         const c = await this.point(null, t('Merkez: '));
         let tk = this.peek(), r;
-        if (typeof tk === 'string' && /^[DdÇç]$/.test(tk)) { this.q.shift(); r = (await this.number()) / 2; }
+        if (typeof tk === 'string' && /^[DdÇç]$/.test(tk)) { this.q.shift(); r = (await this.number(undefined, 'distance')) / 2; }
         else if (Array.isArray(tk) || (typeof tk === 'string' && /[,<@]/.test(tk))) { const p = await this.point(c); r = Math.hypot(p[0] - c[0], p[1] - c[1]); }
-        else r = await this.number(t('Yarıçap: '));
+        else r = await this.number(t('Yarıçap: '), 'distance');
         this.add(t('Daire'), [{ type: 'CIRCLE', ...this.props(), center: xyz(c), radius: r, extrusionDirection: { x: 0, y: 0, z: 1 } }]);
         return;
       }
@@ -267,8 +271,8 @@ export class CommandEngine {
         if (typeof tk === 'string' && /^(J|JUSTIFY|Y|YASLA)$/i.test(tk)) { this.q.shift(); const j = String(await this.next()).toUpperCase(); [ha, va] = JUST[j] || [0, 0]; }
         else if (typeof tk === 'string' && JUST[tk.toUpperCase()] && !/[,<@]/.test(tk)) { this.q.shift(); [ha, va] = JUST[tk.toUpperCase()]; }
         const p = await this.point(null, t('Başlangıç noktası: '));
-        const h = await this.number(t('Yükseklik: '));
-        const rot = await this.number(t('Açı: '));
+        const h = await this.number(t('Yükseklik: '), 'distance');
+        const rot = await this.number(t('Açı: '), 'dir');
         const s = await this.text(t('Metin: '));
         const P = { x: p[0], y: p[1] };
         this.add(t('Yazı'), [{ type: 'TEXT', ...this.props(), text: s, startPoint: P, endPoint: ha || va ? { ...P } : { x: 0, y: 0 }, textHeight: h, rotation: rot * D2R, xScale: 1, halign: ha, valign: va, styleName: 'Standard' }]);
@@ -282,7 +286,7 @@ export class CommandEngine {
         return;
       }
       case 'ROTATE': case 'RO': {
-        const ids = await this.selection(); const b = await this.point(); const a = (await this.number(t('Açı: '))) * D2R;
+        const ids = await this.selection(); const b = await this.point(); const a = (await this.number(t('Açı: '), 'rot')) * D2R;
         this.doc.transformIds(t('Döndür'), ids, mul(translate(b[0], b[1]), mul(rotate(a), translate(-b[0], -b[1]))));
         return;
       }
@@ -336,6 +340,7 @@ export class CommandEngine {
           else if (k === 'T' || k === 'THAW') for (const L of match(await names())) L.frozen = false;
           else if (k === 'LO' || k === 'LOCK') for (const L of match(await names())) L.locked = true;
           else if (k === 'U' || k === 'UNLOCK') for (const L of match(await names())) L.locked = false;
+          else if (k === 'D' || k === 'DESCRIPTION') { const d = (await this.text()).trim().slice(0, 255); for (const L of match(await names())) if (d && d !== '.') L.desc = d; else delete L.desc; }
           else throw new LispError(t('LAYER: bilinmeyen seçenek "{tok}"', { tok: tk }));
         }
         this.host.app?.onLayers?.(); this.host.app?.renderer.request();
@@ -348,7 +353,7 @@ export class CommandEngine {
         const p = await this.point();
         const xs = this.isEnd(this.peek()) ? (this.q.shift(), 1) : await this.number();
         const ys = this.isEnd(this.peek()) ? (this.q.shift(), xs) : await this.number();
-        const rot = this.isEnd(this.peek()) ? (this.q.shift(), 0) : await this.number();
+        const rot = this.isEnd(this.peek()) ? (this.q.shift(), 0) : await this.number(undefined, 'dir');
         this.add(t('Blok ekle'), [{ type: 'INSERT', ...this.props(), name: bname, insertionPoint: xyz(p), xScale: xs, yScale: ys, zScale: xs, rotation: rot * D2R, columnCount: 1, rowCount: 1 }]);
         return;
       }
