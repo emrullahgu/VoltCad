@@ -211,7 +211,7 @@ export function cleanMText(s) {
     .replace(/[{}]/g, '')
     .replace(/\u0000/g, '\\')
     .replace(/%%[cC]/g, 'Ø').replace(/%%[dD]/g, '°').replace(/%%[pP]/g, '±').replace(/%%%/g, '%')
-    .replace(/%%[uUoO]/g, '');
+    .replace(/%%[uUoOkK]/g, '');
 }
 export const cleanText = (s) => cleanMText(s || '').replace(/\n/g, ' ');
 

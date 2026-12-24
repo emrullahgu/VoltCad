@@ -53,3 +53,12 @@ test('MIRRTEXT 1: düşey eksende ters, yatay eksende baş aşağı görünür; 
   const d = tx(); transformEntity(d, MX);
   assert.equal(d.halign, 0); assert.equal(d.generationFlag, undefined);
 });
+
+test('TEXT %%k: üstü çizili çizgi çizilir, kod metinde görünmez ve düzenlemede korunur', async () => {
+  const { parseText, serializeText, textPlain, editTextPlain } = await import('../src/text/textcodes.js');
+  const p = prim(tx({ text: 'a%%kB%%kc' }));
+  assert.equal(p.filter((q) => q.t === 'text')[0].str, 'aBc');
+  const l = p.filter((q) => q.t === 'pl'); assert.equal(l.length, 1); near(l[0].pts[1], 1); assert.ok(l[0].pts[0] > 10);
+  assert.equal(textPlain('%%kX%%k'), 'X'); assert.equal(serializeText(parseText('a%%kB%%kc')), 'a%%kB%%kc');
+  assert.equal(editTextPlain('a%%kB%%kc', 'aBcd'), 'a%%kB%%kcd');
+});

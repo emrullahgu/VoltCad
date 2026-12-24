@@ -24,5 +24,4 @@ atlanır ve sayısı bildirilir. Tutamaçlar: uzatma başları, ölçü çizgisi
 
 - DIMBREAK kırılmaları, kıran nesne sonradan taşınınca kendiliğinden güncellenmez; komut yeniden verilir. MLEADER kırılmaz.
 - Ölçü metninde canlı alan (FIELD) kullanılamaz.
-- DIMASSOC = 0 (patlatılmış ölçü) ve DIMUPT yerleştirmeyi etkilemez.
 - Denetim, kırılma ve kırık verisi VOLTCAD XDATA'sında saklanır; başka programlar bunları blok çizgisi olarak görür.

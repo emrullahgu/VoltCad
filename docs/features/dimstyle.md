@@ -48,8 +48,11 @@ Pencerede yedi sekme vardır; her değişken bir sekmededir ve etkisiz kalan ala
 | İkinci birim | DIMALT, DIMALTU, DIMALTD, DIMALTF, DIMALTRND, DIMALTZ, DIMAPOST |
 | Toleranslar | DIMTOL, DIMLIM, DIMTP, DIMTM, DIMTDEC, DIMTFAC, DIMTOLJ, DIMTZIN, DIMALTTD, DIMALTTZ |
 
-0 değeri DIMTXT, DIMASZ, DIMEXO, DIMEXE, DIMGAP ve DIMDLI'de otomatik demektir. DIMUPT yalnız saklanır: ölçü yerleştirirken yazı
-yeri ayrıca sorulmaz (yazı sonradan tutamakla ya da DIMTEDIT ile taşınır).
+0 değeri DIMTXT, DIMASZ, DIMEXO, DIMEXE, DIMGAP ve DIMDLI'de otomatik demektir. DIMUPT 1: ölçü çizgisi için
+gösterilen nokta yazının yerini de belirler.
+
+Sığdırma: DIMATFIT 3 (en iyi) önce yazıyı içeride tutar, yazı sığmazsa okları içeride bırakır. DIMSOXD yalnız DIMTIX açıkken
+etkilidir. Ölçü metninde MTEXT kodları (`\P`, `\S…;`, `\C…;`, `\X`) ve `%%c`, `%%d`, `%%p` çizilir.
 
 ## -DIMSTYLE (komut satırı)
 

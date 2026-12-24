@@ -1,11 +1,12 @@
-// Ü3.7 Yazı — tek satırlı TEXT / ATTRIB denetim kodları (%%u %%o %%c %%d %%p %%% %%nnn).
+// Ü3.7 Yazı — tek satırlı TEXT / ATTRIB denetim kodları (%%u %%o %%k %%c %%d %%p %%% %%nnn).
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // mtext.js ile aynı hücre modeli: { ch, f, raw? }. TEXT'te ters eğik çizgi düz karakterdir; tek biçim alt çizgi (L)
-// ve üst çizgidir (O). Özel karakterler (Ø ° ±) ham kodlarıyla korunur: SHX yazı tiplerinde Unicode karşılığı olmayabilir.
+// üst çizgi (O) ve üstü çizilidir (K). Özel karakterler (Ø ° ±) ham kodlarıyla korunur: SHX yazı tiplerinde Unicode karşılığı olmayabilir.
 import { plainDiff, cellsPlain, spliceCells } from './mtext.js';
 import { fieldEnd } from './fieldcode.js';
 
+const LINES = { u: 'L', o: 'O', k: 'K' }; // alt, üst, üstü çizili
 const SPECIAL = { c: 'Ø', d: '°', p: '±', '%': '%' };
 
 export function parseText(src) {
@@ -19,7 +20,7 @@ export function parseText(src) {
     }
     if (s[i] === '%' && s[i + 1] === '%' && i + 2 < s.length) {
       const k = s[i + 2].toLowerCase();
-      if (k === 'u' || k === 'o') { const key = k === 'u' ? 'L' : 'O'; f = { ...f }; if (f[key]) delete f[key]; else f[key] = true; i += 3; continue; }
+      if (LINES[k]) { const key = LINES[k]; f = { ...f }; if (f[key]) delete f[key]; else f[key] = true; i += 3; continue; }
       if (SPECIAL[k]) { cells.push({ ch: SPECIAL[k], raw: s.slice(i, i + 3), f }); i += 3; continue; }
       if (/^\d{3}$/.test(s.slice(i + 2, i + 5))) { cells.push({ ch: String.fromCharCode(+s.slice(i + 2, i + 5)), raw: s.slice(i, i + 5), f }); i += 5; continue; }
     }
@@ -29,11 +30,12 @@ export function parseText(src) {
 }
 
 export function serializeText(cells) {
-  let out = '', L = false, O = false;
+  let out = '', L = false, O = false, K = false;
   for (const c of cells) {
     const f = c.f || {};
     if (!!f.L !== L) { out += '%%u'; L = !L; }
     if (!!f.O !== O) { out += '%%o'; O = !O; }
+    if (!!f.K !== K) { out += '%%k'; K = !K; }
     out += c.raw != null ? c.raw : c.ch;
   }
   // AutoCAD'de satır sonunda açık kalan %%u sorun değildir; yine de kapatmayız (kaynak biçimi korunur)

@@ -26,7 +26,7 @@ Ortak dosyalara cerrahi eklemeler: `src/ext-api.js` (`// ---- d3b/annot ----` bl
 ## Sistem değişkenleri
 | Ad | Tür | Varsayılan | Kapsam | Anlam |
 |---|---|---|---|---|
-| DIMASSOC | tam | 2 | çizim | 2: yeni ölçüler geometriye bağlanır; 1 / 0: bağlanmaz (VoltCAD'de 0 da 1 gibi davranır; ölçüler patlatılmaz). DXF başlığına `$DIMASSOC` yazılır |
+| DIMASSOC | tam | 2 | çizim | 2: yeni ölçüler geometriye bağlanır; 1: bağlanmaz; 0: ölçü çizgi, ok ve yazı olarak ayrı nesnelerle çizilir (sonradan ölçüye dönmez). DXF başlığına `$DIMASSOC` yazılır |
 | MLEADERDXF | tam | 1 | kayıt | 1 (varsayılan, Ü2.1'den beri): yerel MULTILEADER + MLEADERSTYLE nesneleri; 0: DXF 2004'te LEADER + MTEXT (blokta LEADER + öznitelikli INSERT). DWGOUT (R2000) her zaman LEADER + MTEXT yazar |
 | NOTEMLEADER | tam | 1 | kayıt | NOT aracı yerel MLEADER kursun mu |
 | CMLEADERSTYLE | dizgi | Standard | çizim | Geçerli MLEADER stili |
@@ -94,7 +94,7 @@ Kurgusal VoltCAD tasarımı (birim yarıçap): daire, yatay ayırıcı, üstte `
 - `tests/mleader.test.js`: kurma ve yerleşim, çoklu kılavuz, tutamaçlar, dönüşümler, NOT kancası, devre balonu (çizim ilkelleri), parçalama, tek adım, stiller, XDATA; DXF **patlatılmış** kipte LEADER + MTEXT + INSERT/ATTRIB yapısı, **yerel** kipte MULTILEADER bölüm dengesi / sınıf / stil / anonim blok / benzersiz tutamaçlar ve libredwg-web geri okuması (Türkçe yazı dahil); **ezdxf ile her iki kipte 0 hata** (ezdxf kuruluysa; yoksa test atlanır).
 
 ## Kabuller ve sınırlar
-- İlişki yalnız VoltCAD'in kendi (yerel) ölçülerinde etkindir; DWG/DXF'ten gelen blok tabanlı ölçüler (doğrusal olanlar hariç, VoltCAD XDATA'lı ise yerel ölçüye çevrilir) bağlanmaz. Yay uzunluğu ölçüsü ve 2 doğrulu açı desteklenmez.
+- İlişki yalnız VoltCAD'in kendi (yerel) ölçülerinde etkindir; DWG/DXF'ten gelen blok tabanlı ölçüler (doğrusal olanlar ve VoltCAD XDATA'lı yarıçap, çap, kırık, açı, koordinat ölçüleri hariç: yerel ölçüye çevrilir) bağlanmaz. 2 doğrulu açı desteklenmez.
 - Bağlanabilir hedefler: LINE, ARC, CIRCLE, LWPOLYLINE/POLYLINE (2B, 3B köşe), POINT, INSERT, ELLIPSE (merkez). Yaylı polyline parçasında 'yakın' (nea) desteklenmez (uç/orta kullanılır); spline ve blok içi nesneler bağlanmaz.
 - Kopuk ölçü kendiliğinden yeniden bağlanmaz (DIMREASSOCIATE gerekir).
 - AutoCAD'e ilişki aktarılmaz (ACAD_DIMASSOC yazılmaz); AutoCAD ölçüleri ilişkisiz görür.

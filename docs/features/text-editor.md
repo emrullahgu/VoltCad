@@ -73,10 +73,17 @@ hesaplanır ve alan korunur.
 |---|---|
 | `TCASE` | Harf düzeni: cümle, küçük, büyük, baş harfler, tersine (Türkçe i / ı doğru; kodlar korunur) |
 | `TXT2MTXT` | Seçili TEXT / MTEXT'leri yukarıdan aşağı tek MTEXT'te birleştirir |
+| `SPELL` | Bilinen yazım hatalarını tek tek önerir; kabul edilenler tek geri alma adımıdır |
 | `JUSTIFYTEXT` | Yaslamayı değiştirir, yazı yerinden oynamaz |
 | `SCALETEXT` | Yazıları yerinde ölçekler (yükseklik, çarpan, eşleştir) |
 | `TEXTMASK`, `TEXTUNMASK` | TEXT altına WIPEOUT, MTEXT'e zemin maskesi koyar / kaldırır |
 | `TEXTSTYLE` | Yeni yazıların stili. `STYLE` penceresinde de seçilir; düşey yazı (SHX) ve kullanılmayan stili silme oradadır |
+
+## Ters ve baş aşağı TEXT, `%%` kodları
+
+Özellikler'deki ters / baş aşağı seçeneği (DXF 71: 2 / 4) çizilir, seçilir, DXF ve DWG'ye yazılır. AYNALA, MIRRTEXT 1 iken TEXT ve
+öznitelikleri ters çevirir; 0 iken yazı okunur kalır ve yaslaması aynadaki yerini koruyacak biçimde döner. TEXT'te `%%u` alt,
+`%%o` üst, `%%k` üstü çizilidir.
 
 ## Çizimde biçimli MTEXT
 
@@ -121,7 +128,9 @@ Seçenekler (arama metni dışında) bu cihazda `localStorage` `vc.find.opts` an
 
 - Hizalı (A) / sığdırılmış (F) yazının ölçüsü Arial genişliğiyle hesaplanır (öteki yazılar gibi); SHX ve başka yazı
   tiplerinde AutoCAD'in bulduğu değer farklı olabilir.
-- Yazım denetimi (SPELL) yoktur: pakette lisansı uygun sözlük bulunmuyor.
+- SPELL sözlük değildir: yalnız sık görülen Türkçe ve İngilizce yazım hatalarının kısa listesini arar; listede olmayan hatayı
+  bulmaz (lisansı uygun sözlük pakette yok).
+- Düşey yazı yalnız TEXT'tedir (SHX stili); MTEXT yatay çizilir. MTEXT ters ya da baş aşağı çizilmez (AutoCAD gibi).
 - Kalın yazı ekranda ve SVG'de gösterilir; PDF çıktısı kalın yazı tipini ayrıca seçmez.
 - Yazı tipi listesi çizimdeki TrueType stilleri ve birkaç yaygın yazı tipidir; sistem yazı tiplerini taramaz.
 

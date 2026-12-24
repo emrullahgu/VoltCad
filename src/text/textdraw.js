@@ -1,4 +1,4 @@
-// Yazı çiziminin yardımcıları: MTEXT zemin maskesi, tek satırlı yazıda alt / üst çizgi (%%u %%o), düşey yazı. Saf modül.
+// Yazı çiziminin yardımcıları: MTEXT zemin maskesi, tek satırlı yazıda alt / üst / orta çizgi (%%u %%o %%k), düşey yazı. Saf modül.
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { ACI, rgbIntToHex } from '../colors.js';
 import { parseText } from './textcodes.js';
@@ -26,10 +26,10 @@ export function mtextMaskCodes(e, out) {
 }
 /** TEXT alt / üst çizgileri: yazı yerel çerçevesinde [x0, x1, y] */
 export function textDecor(str, h, wf, ha, va, measure) {
-  if (!/%%[uo]/i.test(str)) return [];
+  if (!/%%[uok]/i.test(str)) return [];
   const cells = parseText(str), out = [], W = (n) => measure(cells.slice(0, n).map((c) => c.ch).join(''), h) * (wf || 1);
   const total = W(cells.length), dx = ha === 1 || ha === 4 ? -total / 2 : ha === 2 ? -total : 0, dy = ha === 4 || va === 2 ? -h / 2 : va === 3 ? -h : 0;
-  for (const [k, y] of [['L', -0.2 * h], ['O', 1.2 * h]]) {
+  for (const [k, y] of [['L', -0.2 * h], ['O', 1.2 * h], ['K', 0.5 * h]]) {
     for (let i = 0; i < cells.length; i++) {
       if (!cells[i].f?.[k]) continue;
       let j = i; while (j < cells.length && cells[j].f?.[k]) j++;

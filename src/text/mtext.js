@@ -355,7 +355,7 @@ export function mtextStats(src) {
 /** Dizgede biçim kodu (yalnız \P dışında) var mı — düz yol / zengin yol seçimi için */
 export function hasFormatting(src) {
   const s = String(src ?? '');
-  return /\\[fFHCcWQTALlOoKkSpN]|[{}\t]|\^[I ]|%%[uUoO]/.test(s.replace(/\\\\/g, ''));
+  return /\\[fFHCcWQTALlOoKkSpN]|[{}\t]|\^[I ]|%%[uUoOkK]/.test(s.replace(/\\\\/g, ''));
 }
 
 /** Düz metni MTEXT'e çevirir (yeni yazı): kaçışlar ve \P */
