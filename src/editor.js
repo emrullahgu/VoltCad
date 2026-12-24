@@ -606,6 +606,7 @@ export class Editor {
       const it = doc.items.get(id), b = it?.bbox;
       if (!b || x < b[0] - tol || x > b[2] + tol || y < b[1] - tol || y > b[3] + tol) continue;
       if (!doc.isVisible(it) || skip?.has(id)) continue;
+      if (this.underSnap && it.e.type === 'PDFUNDERLAY') for (const n of this.underSnap.shapes(it.e, x, y, tol)) out.push({ ...n, id, sid: `${id}:u${n.i}`, blk: true }); // r6
       let shapes = it.prims ? SHAPE_CACHE.get(it.prims) : undefined;
       if (shapes === undefined) { shapes = S.itemShapes(it.e, doc.blocks); if (it.prims) SHAPE_CACHE.set(it.prims, shapes); }
       // şekil yoksa (desteklenmeyen tür, XCLIP, sınırı aşan blok) tessellate edilmiş parçalar — kapalı/donuk katmandakiler hariç
@@ -637,6 +638,7 @@ export class Editor {
       const b = it?.bbox;
       if (!b || x < b[0] - tol || x > b[2] + tol || y < b[1] - tol || y > b[3] + tol) continue;
       if (!this.doc.isVisible(it) || skip?.has(id)) continue;
+      if (this.underSnap && it.e.type === 'PDFUNDERLAY') for (const s of this.underSnap.points(it.e, x, y, tol, ok)) cands.push(s); // r6: PDF altlığındaki çizgiler (src/raster/pdfsnap.js)
       for (const s of this.snapsOf(it)) {
         if (on && !on(s.k)) continue;
         const d = Math.hypot(s.x - x, s.y - y) * (s.k === 'mid' ? 1.15 : 1);

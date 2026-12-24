@@ -6,11 +6,13 @@
 //   PDFALTLIKAL / PDFIMPORTUNDERLAY      seçili altlığın vektörlerini aynı yer, ölçek ve dönüklükte çizgiye çevir
 //   ALTLIKOLCEK / UNDERLAYSCALE          iki noktayla ölçekleme (PDF, resim ve gömülü altlık)
 //   PDFFRAME (sistem değişkeni)          0 yok, 1 ekranda ve çıktıda, 2 yalnız ekranda
-import { registerCommand, registerTool, registerAction, registerMenuItem, registerLoadHook, registerNativeHook, registerSysvar, getHost, toolPrompt, promptTool } from '../ext-api.js';
+//   PDFOSNAP (sistem değişkeni)          altlıktaki çizgilere nesne yakalama (kullanıcı ayarı)
+import { registerCommand, registerTool, registerAction, registerMenuItem, registerLoadHook, registerNativeHook, registerSysvar, registerInit, getHost, toolPrompt, promptTool } from '../ext-api.js';
 import { pickImage, storedPath, pathTypeSelect, setPdfAttach } from './images.js';
 import { runPdfImport } from './pdfimport2.js';
 import { makePdfUnderlay, isPdfUnderlay, freePdfKey, underKey, layOf, pageOf, PT_IN } from '../raster/pdfunder.js';
 import { openUnderlayPdf, pageInfo, renderPart, fitK } from '../raster/pdfrender.js';
+import { recIndex, underShapes, underPoints } from '../raster/pdfsnap.js';
 import { closePdf, parsePageRange } from '../pdfimport2.js';
 import { fileOf, isRaster, clipOn, clipInverted, clipPixels, imgU, imgV, imgOrigin } from '../raster/image.js';
 import { rebuildImages } from '../raster/store.js';
@@ -41,6 +43,21 @@ registerSysvar('PDFFRAME', {
   get: () => model()?._pdfFrame ?? 1,
   set: (v) => { const doc = model(); if (!doc) return; doc._pdfFrame = v; applyFrame(doc); rebuildImages(doc); doc.dirty = true; H()?.renderer?.request?.(); },
 });
+
+// ---------------------------------------------------------------- PDFOSNAP: altlıktaki çizgilere yakalama
+
+let snapOn = pref().osnap !== 0;
+registerSysvar('PDFOSNAP', {
+  init: 1, type: 'int', values: [0, 1], desc: t('PDF altlığındaki çizgilere nesne yakalama: 0 kapalı, 1 açık'),
+  normalize: (v) => { const n = Math.round(Number(v)); if (n !== 0 && n !== 1) throw new Error(t('PDFOSNAP 0 ya da 1 olmalı')); return n; },
+  get: () => (snapOn ? 1 : 0), set: (v) => { snapOn = v !== 0; setPref({ ...pref(), osnap: snapOn ? 1 : 0 }); },
+});
+/** Düzenleyici kancası (src/editor.js findSnap / snapShapes) */
+export function underSnapOf(blocksOf) {
+  const near = (e, x, y, tol) => { const b = snapOn && blocksOf(), rec = b && rasterState(b).files.get(underKey(e)); return rec ? underShapes(recIndex(rec, e), e, x, y, tol) : []; };
+  return { shapes: near, points: (e, x, y, tol, on) => underPoints(near(e, x, y, tol), e, x, y, tol, on) };
+}
+registerInit(() => { const ed = H()?.editor; if (ed) ed.underSnap = underSnapOf(() => model()?.blocks); });
 
 // ---------------------------------------------------------------- PDFATTACH
 
@@ -110,7 +127,7 @@ function attachDialog(h, el, f, pdf, units) {
         el('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => {
           const v = { pages: pages.value, N: num(N.value, 0), rotation: num(rot.value, 0), type: pt.value, mono: mono.checked, bg: bg.checked, fade: Math.min(80, Math.max(0, Math.round(num(fade.value, 0)))) };
           if (!(v.N > 0)) { msg(t('Ölçek sıfırdan büyük olmalı'), true); return; }
-          setPref({ N: v.N, mono: v.mono, bg: v.bg, fade: v.fade }); resolve(v); close();
+          setPref({ ...pref(), N: v.N, mono: v.mono, bg: v.bg, fade: v.fade }); resolve(v); close();
         } }, t('Tamam'))));
   });
 }
