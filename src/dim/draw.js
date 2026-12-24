@@ -233,7 +233,7 @@ function drawLinear(pen) {
     const hv = tb ? (Math.abs(Math.sin(rot - dirA)) * w + Math.abs(Math.cos(rot - dirA)) * tb.h) / 2 : 0;
     const [iL, iR] = pen.inspExt(tb);
     const crossing = tb && !overExt && !tb2 && Math.abs(off) < hv + g * 0.5 && s + half > s0 && s - half < s1;
-    jogged(pen, at, s1 > s0 ? (crossing ? [[s0, s - half - iL], [s + half + iR, s1]] : [[s0, s1]]).filter(([x, y]) => y > x) : [], u, up);
+    jogged(pen, at, s1 > s0 ? (crossing ? [[s0, s - half - iL], [s + half + iR, s1]] : [[s0, s1]]).filter(([x, y]) => y > x) : [], D);
   }
   // oklar
   if (fit.arrIn) { if (!sd[0]) pen.head(0, G.q1, dirA + Math.PI, base); if (!sd[1]) pen.head(1, G.q2, dirA, base); }
@@ -248,10 +248,10 @@ function drawLinear(pen) {
 }
 
 /** DIMJOGLINE: ölçü çizgisindeki kırık işareti (_jog: ölçü çizgisi boyunca 0–1 konum) */
-function jogged(pen, at, runs, u, up) {
+function jogged(pen, at, runs, D) {
   const j = pen.e._jog, h = pen.h * 1.5;
   if (!Number.isFinite(j)) { for (const [x, y] of runs) pen.line('D', at(x), at(y)); return; }
-  const D = Math.max(...runs.map((r) => r[1]), 0), s = j * D;
+  const s = j * D;
   for (const [x, y] of runs) {
     if (s - h / 4 > x && s + h / 4 < y) pen.line('D', at(x), at(s - h / 4), at(s - h / 8, h / 2), at(s + h / 8, -h / 2), at(s + h / 4), at(y));
     else pen.line('D', at(x), at(y));

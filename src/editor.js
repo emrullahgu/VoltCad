@@ -25,6 +25,7 @@ import { KW } from './commands/kw.js'; // Ü1.10: komutlar
 import { gv as cv } from './cmdvars.js'; // Ü1.10: FILLETRAD, OFFSETDIST, PDMODE…
 import * as C1 from './commands/draw.js';
 import * as C2 from './commands/modify.js';
+import * as CD from './commands/dimtools.js';
 import { explodeCommand } from './commands/explode.js';
 import * as C3 from './commands/inquiry.js';
 import { peditTool } from './commands/pedit.js';
@@ -1711,61 +1712,12 @@ const TOOLS = {
     return t;
   },
 
-  dimrad: (ed) => radDimTool(ed, 'rad'),
-  dimdia: (ed) => radDimTool(ed, 'dia'),
+  dimrad: (ed) => CD.dimRadialTool(ed, 'rad'),
+  dimdia: (ed) => CD.dimRadialTool(ed, 'dia'),
 
-  dimang: (ed) => {
-    const t = {
-      prompt: i18n.t('AÇISAL ÖLÇÜ — 1. çizgiyi seçin'), l1: null, l2: null,
-      make(loc) {
-        const seg = (o) => { const e = o.e; return [[e.startPoint.x, e.startPoint.y], [e.endPoint.x, e.endPoint.y]]; };
-        const [a1, b1] = seg(t.l1), [a2, b2] = seg(t.l2);
-        const d1 = [b1[0] - a1[0], b1[1] - a1[1]], d2 = [b2[0] - a2[0], b2[1] - a2[1]];
-        const den = d1[0] * d2[1] - d1[1] * d2[0];
-        if (Math.abs(den) < 1e-12) return null;
-        const u = ((a2[0] - a1[0]) * d2[1] - (a2[1] - a1[1]) * d2[0]) / den;
-        const X = [a1[0] + d1[0] * u, a1[1] + d1[1] * u];
-        // kollar: tıklanan noktaların bulunduğu taraf
-        const arm = (a, b, click) => { const fa = Math.hypot(a[0] - X[0], a[1] - X[1]), fb = Math.hypot(b[0] - X[0], b[1] - X[1]); const far = fb >= fa ? b : a; const dir = [far[0] - X[0], far[1] - X[1]]; const s = (click[0] - X[0]) * dir[0] + (click[1] - X[1]) * dir[1] >= 0 ? 1 : -1; const L = Math.max(fa, fb) || 1; return { x: X[0] + (dir[0] / (Math.hypot(...dir) || 1)) * L * s, y: X[1] + (dir[1] / (Math.hypot(...dir) || 1)) * L * s }; };
-        const p1 = arm(a1, b1, t.l1.p), p2 = arm(a2, b2, t.l2.p);
-        return { type: 'DIMENSION', _native: true, _kind: 'ang', ...ed.newEntityProps(), ...ed.dimProps(), text: '', centerPoint: { x: X[0], y: X[1], z: 0 }, firstPoint: { ...p1, z: 0 }, arcPoint: { ...p2, z: 0 }, textPoint: { x: loc[0], y: loc[1], z: 0 } };
-      },
-      onPoint(p) {
-        if (!t.l1 || !t.l2) {
-          const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it.e.type === 'LINE');
-          if (id == null) { ed.app.message(i18n.t('Çizgi (LINE) seçin')); return; }
-          const o = { id, e: ed.doc.items.get(id).e, p };
-          if (!t.l1) { t.l1 = o; ed.setPrompt(i18n.t('AÇISAL ÖLÇÜ — 2. çizgiyi seçin')); return; }
-          t.l2 = o; ed.setPrompt(i18n.t('AÇISAL ÖLÇÜ — Ölçü yayının konumu'));
-          return;
-        }
-        const d = t.make(p); if (d) ed.doc.addEntities(i18n.t('Açısal ölçü'), [d]); else ed.app.message(i18n.t('Çizgiler paralel'), true);
-        ed.finishTool();
-      },
-      preview(ctx, r, c) { if (t.l1 && t.l2) { const d = t.make(c); if (d) previewEntity(ctx, r, ed, d); } },
-    };
-    return t;
-  },
-
-  dimarc: (ed) => {
-    const t = {
-      prompt: i18n.t('YAY UZUNLUĞU ÖLÇÜSÜ — Yay seçin'), src: null,
-      make(p) {
-        const e = t.src, fl = e.extrusionDirection?.z < -0.5 ? -1 : 1;
-        let a0 = e.startAngle, a1 = e.endAngle;
-        if (fl < 0) { const s = Math.PI - a1; a1 = Math.PI - a0; a0 = s; }
-        const c = { x: e.center.x * fl, y: e.center.y, z: 0 };
-        return { type: 'DIMENSION', _native: true, _kind: 'arclen', ...ed.newEntityProps(), ...ed.dimProps(), text: '', centerPoint: c,
-          firstPoint: { x: c.x + e.radius * Math.cos(a0), y: c.y + e.radius * Math.sin(a0), z: 0 }, arcPoint: { x: c.x + e.radius * Math.cos(a1), y: c.y + e.radius * Math.sin(a1), z: 0 }, textPoint: { x: p[0], y: p[1], z: 0 } };
-      },
-      onPoint(p) {
-        if (!t.src) { const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it.e.type === 'ARC'); if (id == null) { ed.app.message(i18n.t('Yay (ARC) seçin')); return; } t.src = ed.doc.items.get(id).e; ed.setPrompt(i18n.t('YAY UZUNLUĞU — Ölçü yayının konumu')); return; }
-        ed.doc.addEntities(i18n.t('Yay uzunluğu ölçüsü'), [t.make(p)]); ed.finishTool();
-      },
-      preview(ctx, r, c) { if (t.src) previewEntity(ctx, r, ed, t.make(c)); },
-    };
-    return t;
-  },
+  dimang: (ed) => CD.dimAngularTool(ed), // src/commands/dimtools.js
+  dimarc: (ed) => CD.dimArcTool(ed),
+  dimjogged: (ed) => CD.dimRadialTool(ed, 'jog'),
 
   donut: (ed) => {
     const st = ed.app.donut || (ed.app.donut = { din: 0, dout: +(ed.defaultTextHeight() * 2).toPrecision(2) });
@@ -1816,25 +1768,7 @@ const TOOLS = {
     return t;
   },
 
-  dimord: (ed) => {
-    const t = {
-      prompt: i18n.t('KOORDİNAT ÖLÇÜSÜ — Özellik noktası [O=orijin, şu an {ordOrigin},{ordOrigin2}]', { ordOrigin: fmt(ed.app.ordOrigin?.[0] ?? 0), ordOrigin2: fmt(ed.app.ordOrigin?.[1] ?? 0) }), f: null, setO: false,
-      base: () => t.f,
-      make(p) {
-        const o = ed.app.ordOrigin || [0, 0];
-        const axis = Math.abs(p[0] - t.f[0]) >= Math.abs(p[1] - t.f[1]) ? 'Y' : 'X';
-        return { type: 'DIMENSION', _native: true, _kind: 'ord', _axis: axis, ...ed.newEntityProps(), ...ed.dimProps(), text: '', basePoint: { x: o[0], y: o[1], z: 0 }, firstPoint: { x: t.f[0], y: t.f[1], z: 0 }, textPoint: { x: p[0], y: p[1], z: 0 } };
-      },
-      onValue(s) { if (/^[Oo]$/.test(s)) { t.setO = true; ed.setPrompt(i18n.t('KOORDİNAT ÖLÇÜSÜ — Yeni orijin noktası')); return true; } return false; },
-      onPoint(p) {
-        if (t.setO) { ed.app.ordOrigin = p; t.setO = false; ed.setPrompt(i18n.t('KOORDİNAT ÖLÇÜSÜ — Özellik noktası (orijin {x},{y})', { x: fmt(p[0]), y: fmt(p[1]) })); return; }
-        if (!t.f) { t.f = p; ed.setPrompt(i18n.t('KOORDİNAT ÖLÇÜSÜ — Kılavuz ucu (yatay → Y, düşey → X değeri)')); return; }
-        ed.doc.addEntities(i18n.t('Koordinat ölçüsü'), [t.make(p)]); t.f = null; ed.setPrompt(i18n.t('KOORDİNAT ÖLÇÜSÜ — Özellik noktası (Enter: bitir)'));
-      },
-      preview(ctx, r, c) { if (t.f) previewEntity(ctx, r, ed, t.make(c)); },
-    };
-    return t;
-  },
+  dimord: (ed) => CD.dimOrdinateTool(ed),
 
   mview: (ed) => {
     const t = {
@@ -1857,8 +1791,8 @@ const TOOLS = {
     onPoint(p) { const vp = ed.viewportAt(p[0], p[1]); if (!vp) { ed.app.message(t('Pencere bulunamadı')); return; } ed.finishTool(); ed.app.viewportDialog?.(vp); },
   }),
 
-  dimlin: (ed) => dimTool(ed, false),
-  dimal: (ed) => dimTool(ed, true),
+  dimlin: (ed) => CD.dimLinearTool(ed, false),
+  dimal: (ed) => CD.dimLinearTool(ed, true),
 
   // matchprop (ÖZELLİK EŞLE): src/ext/geomtools.js — Ayarlar (A) seçeneği ve pencere ile hedef seçimiyle
 };
@@ -1922,7 +1856,11 @@ function stretchEntity(e, win, dx, dy) {
       return;
     }
     case 'DIMENSION':
-      if (e._native) { for (const k of ['subDefinitionPoint1', 'subDefinitionPoint2', 'definitionPoint']) if (inw(e[k])) mv(e[k]); return; }
+      if (e._native) {
+        if (e._kind === 'rad' || e._kind === 'dia' || e._kind === 'jog') { if (inw(e.centerPoint)) transformEntity(e, translate(dx, dy)); else for (const k of ['arcPoint', '_txtPt', '_jogPt', '_ovr']) if (inw(e[k])) mv(e[k]); return; }
+        for (const k of ['subDefinitionPoint1', 'subDefinitionPoint2', 'definitionPoint', ...(e._textMoved || e._kind ? ['textPoint'] : []), 'centerPoint', 'firstPoint', 'arcPoint', 'basePoint', '_txtPt']) if (inw(e[k])) mv(e[k]);
+        return;
+      }
       transformEntity(e, translate(dx, dy)); return;
     case 'MULTILEADER': case 'MLEADER': if (isNativeML(e)) { stretchMLeader(e, [x0, y0, x1, y1], dx, dy); return; } // d3b/annot: yalnız penceredeki köşeler
     // falls through
@@ -1975,66 +1913,6 @@ function constraintTool(ed, type) {
       ed.doc.addConstraint({ type, a: { id: t.a.id, k: t.a.k || undefined }, b: { id: s.id, k: s.k || undefined } });
       ed.sel.clear(); ed.selectionChanged();
       ed.finishTool((ed.doc.lastSolveError > 1e-6 ? i18n.t('{name} kısıtlaması eklendi — uyarı: kısıtlamalar tam sağlanamadı (çelişki olabilir)', { name: NAMES[type] }) : i18n.t('{name} kısıtlaması eklendi', { name: NAMES[type] })));
-    },
-  };
-  return t;
-}
-
-function radDimTool(ed, kind) {
-  const nm = kind === 'rad' ? i18n.t('YARIÇAP') : i18n.t('ÇAP');
-  const t = {
-    prompt: i18n.t('{nm} ÖLÇÜSÜ — Daire veya yay seçin', { nm }), src: null,
-    make(p) {
-      const e = t.src;
-      const fl = e.extrusionDirection?.z < -0.5 ? -1 : 1;
-      const c = { x: e.center.x * fl, y: e.center.y, z: 0 };
-      return { type: 'DIMENSION', _native: true, _kind: kind, ...ed.newEntityProps(), ...ed.dimProps(), text: '', centerPoint: c, arcPoint: { x: p[0], y: p[1], z: 0 }, radius: e.radius };
-    },
-    onPoint(p) {
-      if (!t.src) {
-        const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it.e.type === 'CIRCLE' || it.e.type === 'ARC');
-        if (id == null) { ed.app.message(i18n.t('Daire veya yay seçin')); return; }
-        t.src = ed.doc.items.get(id).e; ed.setPrompt(i18n.t('{nm} ÖLÇÜSÜ — Ölçü çizgisi / yazı konumu', { nm })); return;
-      }
-      ed.doc.addEntities(i18n.t('{name} ölçüsü', { name: nm.toLowerCase() }), [t.make(p)]); ed.finishTool();
-    },
-    preview(ctx, r, c) { if (t.src) previewEntity(ctx, r, ed, t.make(c)); },
-  };
-  return t;
-}
-
-function dimTool(ed, aligned) {
-  const name = aligned ? i18n.t('HİZALI ÖLÇÜ') : i18n.t('DOĞRUSAL ÖLÇÜ');
-  const t = {
-    prompt: i18n.t('{name} — 1. uzatma çizgisi başlangıcı', { name }), pts: [],
-    base: () => t.pts.at(-1),
-    make(c) {
-      const [p1, p2] = t.pts;
-      let rot = 0;
-      if (!aligned) {
-        // UCS eksenlerine göre yatay/düşey karar (UCS yoksa dünya)
-        const [q1, q2, cc] = [p1, p2, c].map((q) => ed.toU(q));
-        const mx = (q1[0] + q2[0]) / 2, my = (q1[1] + q2[1]) / 2;
-        const outX = cc[0] < Math.min(q1[0], q2[0]) || cc[0] > Math.max(q1[0], q2[0]);
-        const outY = cc[1] < Math.min(q1[1], q2[1]) || cc[1] > Math.max(q1[1], q2[1]);
-        rot = (outX && !outY ? Math.PI / 2 : !outX && outY ? 0 : Math.abs(cc[1] - my) >= Math.abs(cc[0] - mx) ? 0 : Math.PI / 2) + (ed.ucs?.a || 0);
-      }
-      const h = ed.app.dimTextHeight || ed.defaultTextHeight();
-      return {
-        type: 'DIMENSION', _native: true, ...ed.newEntityProps(), dimensionType: aligned ? 1 : 0, rotationAngle: rot,
-        subDefinitionPoint1: { x: p1[0], y: p1[1], z: 0 }, subDefinitionPoint2: { x: p2[0], y: p2[1], z: 0 }, definitionPoint: { x: c[0], y: c[1], z: 0 },
-        text: '', ...ed.dimProps(),
-      };
-    },
-    onPoint(p) {
-      t.pts.push(p);
-      if (t.pts.length === 1) ed.setPrompt(i18n.t('{name} — 2. uzatma çizgisi başlangıcı', { name }));
-      else if (t.pts.length === 2) ed.setPrompt(i18n.t('{name} — Ölçü çizgisi konumu', { name }));
-      else { ed.doc.addEntities(i18n.t('Ölçü'), [t.make(p)]); t.pts = []; ed.setPrompt(i18n.t('{name} — 1. uzatma çizgisi başlangıcı (Enter: bitir)', { name })); }
-    },
-    preview(ctx, r, c) {
-      if (t.pts.length === 1) linePath(ctx, r, [t.pts[0], c]);
-      if (t.pts.length === 2) previewEntity(ctx, r, ed, t.make(c));
     },
   };
   return t;

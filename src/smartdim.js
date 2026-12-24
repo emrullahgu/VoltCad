@@ -189,7 +189,7 @@ export const ordinateAxis = (feature, leader) => (Math.abs(leader[0] - feature[0
 /** Ölçü değeri (çizim birimi; açısal: derece) — iletiler ve testler için */
 export function dimValue(e) {
   const info = dimInfo(e);
-  if (e?._kind === 'rad') return e.radius;
+  if (e?._kind === 'rad' || e?._kind === 'jog') return e.radius;
   if (e?._kind === 'dia') return 2 * e.radius;
   if (e?._kind === 'arclen') { const c = A(e.centerPoint), f = A(e.firstPoint), b = A(e.arcPoint); return len(sub(f, c)) * (norm(angOf(c, b) - angOf(c, f)) || TAU); }
   if (!info) return null;

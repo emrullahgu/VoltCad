@@ -68,9 +68,9 @@ export const MENUS = Object.freeze([
     L(N_('3B modelleme'), ['EXTRUDE', '3DFACE', 'ELEV', '-', 'KATIEXTRUDE', 'REVOLVE', 'SWEEP', '-', ['KATIBIRLESIM', N_('Katı birleşim')], ['KATICIKAR', N_('Katı fark')], ['KATIKESISIM', N_('Katı kesişim')], 'KATIBREP']),
   ] },
   { id: 'dim', label: N_('Ölçü'), items: [
-    'DIM', 'QDIM', '-', ['DIMLINEAR', N_('Doğrusal ölçü')], ['DIMALIGNED', N_('Hizalı ölçü')], ['DIMARC', N_('Yay uzunluğu ölçüsü')], ['DIMORDINATE', N_('Koordinat ölçüsü')], ['DIMRADIUS', N_('Yarıçap ölçüsü')], ['DIMDIAMETER', N_('Çap ölçüsü')], ['DIMANGULAR', N_('Açısal ölçü')], '-',
-    'DIMBASELINE', 'DIMCONTINUE', '-', 'MLEADER', 'MLEADERALIGN', 'MLEADERCOLLECT', ['MLEADEREDIT', N_('Kılavuz ekle / kaldır')], 'MLEADERSTYLE', '-',
-    'DIMSTYLE', 'DIMOVERRIDE', 'DIMREASSOCIATE', 'DIMDISASSOCIATE',
+    'DIM', 'QDIM', '-', ['DIMLINEAR', N_('Doğrusal ölçü')], ['DIMALIGNED', N_('Hizalı ölçü')], ['DIMARC', N_('Yay uzunluğu ölçüsü')], ['DIMORDINATE', N_('Koordinat ölçüsü')], ['DIMRADIUS', N_('Yarıçap ölçüsü')], 'DIMJOGGED', ['DIMDIAMETER', N_('Çap ölçüsü')], ['DIMANGULAR', N_('Açısal ölçü')], '-',
+    'DIMBASELINE', 'DIMCONTINUE', '-', 'DIMSPACE', 'DIMBREAK', 'DIMCENTER', 'DIMINSPECT', 'DIMJOGLINE', '-', 'MLEADER', 'MLEADERALIGN', 'MLEADERCOLLECT', ['MLEADEREDIT', N_('Kılavuz ekle / kaldır')], 'MLEADERSTYLE', '-',
+    'DIMEDIT', 'DIMTEDIT', '-', 'DIMSTYLE', 'DIMOVERRIDE', 'DIMREASSOCIATE', 'DIMDISASSOCIATE',
   ] },
   { id: 'modify', label: N_('Değiştir'), items: [
     ['PROPERTIES', N_('Özellikler')], ['MATCHPROP', N_('Özellik eşle')], ['MATCHPROPAYAR', N_('Özellik eşle ayarları…')],
@@ -146,7 +146,7 @@ export const RIBBON = Object.freeze([
     P('ref', N_('Referans'), ['!XREF', 'XATTACH', 'XCLIP', 'IMAGEATTACH']), P('import', N_('İçe aktar'), ['!PDFICEAKTAR', 'IFCAL', 'COORDIN', 'XLSXAL', 'VCADIN']), P('data', N_('Veri'), ['FIELD', 'UPDATEFIELD', 'VERITABLO', 'DWGPROPS']),
   ] },
   { id: 'annotate', label: N_('Açıklama'), panels: [
-    P('text', N_('Yazı'), ['!MTEXT', 'DTEXT', 'FIND', 'STYLE']), P('dim', N_('Ölçü'), ['!DIM', 'DIMLINEAR', 'DIMALIGNED', 'DIMANGULAR', 'DIMRADIUS', 'DIMDIAMETER', 'DIMARC', 'DIMORDINATE', 'QDIM', 'DIMCONTINUE', 'DIMBASELINE', 'DIMSTYLE']),
+    P('text', N_('Yazı'), ['!MTEXT', 'DTEXT', 'FIND', 'STYLE']), P('dim', N_('Ölçü'), ['!DIM', 'DIMLINEAR', 'DIMALIGNED', 'DIMANGULAR', 'DIMRADIUS', 'DIMDIAMETER', 'DIMARC', 'DIMORDINATE', 'QDIM', 'DIMCONTINUE', 'DIMBASELINE', 'DIMJOGGED', 'DIMSPACE', 'DIMBREAK', 'DIMCENTER', 'DIMINSPECT', 'DIMJOGLINE', 'DIMEDIT', 'DIMTEDIT', 'DIMSTYLE']),
     P('leader', N_('Kılavuz'), ['!MLEADER', 'MLEADERALIGN', 'MLEADERCOLLECT', 'MLEADERSTYLE']), P('table', N_('Tablo'), ['!TABLE', 'COUNTTABLE']), P('markup', N_('İşaretleme'), ['REVCLOUD', 'WIPEOUT', 'DEVREBALON']), P('scale', N_('Ek açıklama ölçeği'), ['CANNOSCALE', 'SCALELISTEDIT']),
   ] },
   { id: 'param', label: N_('Parametrik'), panels: [

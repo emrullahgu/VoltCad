@@ -15,6 +15,7 @@ import { createDtextSession, parseJustify, needsTwoPoints, refitText } from '../
 import { collectEntries, buildEditsPatch, applyTextPatch, isTableInsert, isBlockDim } from '../text/findreplace.js';
 import { editTextPlain, textPlain } from '../text/textcodes.js';
 import { mtextPlain, editMTextPlain } from '../text/mtext.js';
+import { nativizeDim, dimChanges } from '../dim/nativize.js';
 
 const R2D = 180 / Math.PI;
 const DIM_TYPES = new Set(['DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION']);
@@ -26,7 +27,7 @@ export function editableKind(doc, e) {
   if (e.type === 'MTEXT') return 'mtext';
   if (e.type === 'INSERT' && (e.attribs || []).some((a) => a?.type === 'ATTRIB' || a?.text != null)) return 'attrib';
   if (isTableInsert(doc, e) || e.type === 'ACAD_TABLE') return 'table';
-  if (DIM_TYPES.has(e.type) && !isBlockDim(doc, e)) return 'dim'; // blok grafikli ölçü yeniden üretilmez
+  if (DIM_TYPES.has(e.type) && (!isBlockDim(doc, e) || nativizeDim(doc, e))) return 'dim'; // blok grafikli ölçü VoltCAD ölçüsüne çevrilerek düzenlenir
   return null;
 }
 
@@ -143,7 +144,8 @@ async function editDimText(H, id) {
   const v = vals[0].trim();
   const next = !v || v === '<>' ? '' : editMTextPlain(e.text || '<>', vals[0]);
   if (next === (e.text || '')) return false;
-  doc.modifyIds(t('Ölçü metni'), [id], (x) => { if (next) x.text = next; else delete x.text; });
+  const { changes } = dimChanges(doc, [id], (x) => { if (next) x.text = next; else delete x.text; });
+  if (changes.length) doc.commit(t('Ölçü metni'), changes); else doc.modifyIds(t('Ölçü metni'), [id], (x) => { if (next) x.text = next; else delete x.text; });
   return true;
 }
 
