@@ -32,12 +32,13 @@ export const PACK_SECTIONS = Object.freeze([
 const SECTION = new Map(PACK_SECTIONS.map((s) => [s.key, s]));
 
 const FOLD = { ç: 'c', Ç: 'C', ğ: 'g', Ğ: 'G', ı: 'i', İ: 'I', ö: 'o', Ö: 'O', ş: 's', Ş: 'S', ü: 'u', Ü: 'U', â: 'a', Â: 'A', î: 'i', Î: 'I', û: 'u', Û: 'U' };
-/** Dosya / klasör adı: Türkçe harfler ASCII'ye katlanır, yasak karakterler '_' olur (Windows yerleşik ZIP uyumu) */
+/** Dosya / klasör adı: Türkçe ve aksanlı Latin harfler ASCII'ye katlanır, öteki yazılar korunur, yasak karakterler '_' olur (Windows yerleşik ZIP uyumu) */
 export function safeName(s, max = 80) {
   let x = String(s ?? '').replace(/[çÇğĞıİöÖşŞüÜâÂîÎûÛ]/g, (c) => FOLD[c]);
-  x = x.normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
-  x = x.replace(/[^\w.\- ]+/g, '_').replace(/\s+/g, '_').replace(/_+/g, '_').replace(/^[_.]+|[_.]+$/g, '');
-  return (x || 'dosya').slice(0, max);
+  x = x.normalize('NFKD').replace(/(\p{Script=Latin})[\u0300-\u036f]+/gu, '$1').normalize('NFC');
+  // Kiril, Arapça, CJK … harfler korunur (ZIP'te UTF-8 işaretli ad): yoksa "Расчёты" ve "Щит" klasör / dosyaları hep "dosya" olurdu
+  x = x.replace(/[^\p{L}\p{M}\p{N}_.\- ]+/gu, '_').replace(/\s+/g, '_').replace(/_+/g, '_').replace(/^[_.]+|[_.]+$/g, '');
+  return (x || 'dosya').slice(0, max).replace(/[\ud800-\udbff]$/, '');
 }
 export const sectionDir = (key) => { const s = SECTION.get(key) || SECTION.get('other'); return `${s.no}_${safeName(tOut(s.label), 40)}`; };
 
