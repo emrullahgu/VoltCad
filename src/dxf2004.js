@@ -23,6 +23,7 @@ import { mergePagePairs } from './dxf/x2model.js'; // u2-10a
 import { vpLtypes } from './vplayers.js'; // u2-10a
 import { x2Emitter, dwgTarget, writePassAttrib } from './dxfpass.js'; // u2-10a
 import { patchActive, patchDxf } from './dxf/patchwriter.js'; // u2-3-dxf-yama: kaynak belge + yama
+import { DXF_VERSIONS, upgradePairs, patchKeeps, noteUpgrade } from './dxf/upgrade.js'; // DXF 2007–2018
 
 const R2D = 180 / Math.PI;
 const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
@@ -62,9 +63,14 @@ const DIM_CLASSES = [['ARC_DIMENSION', 'AcDbArcDimension'], ['LARGE_RADIAL_DIMEN
 
 /**
  * @param {object} [opts] yazım seçenekleri (eklentilere extW.opts olarak geçer)
+ * @param {string} [opts.version] hedef sürüm: AC1018 (varsayılan) … AC1032. Verilirse çıktı bu sürümdedir: kaynak yaması yalnız kaynağın
+ *   sürümü uyuyorsa kullanılır (src/dxf/upgrade.js patchKeeps). Verilmezse yama kaynağın sürümünü korur, tam yazım AC1018'dir
  * @param {boolean} [opts.mleaderNative] yerel MULTILEADER yazılsın mı (verilmezse MLEADERDXF); DWG R2000 yolu false verir
  */
 export function writeDxf2004(doc, opts = {}) {
+  const ver = DXF_VERSIONS[opts?.version] ? opts.version : 'AC1018';
+  if (opts?.version && opts.patch !== false && !patchKeeps(doc, ver)) opts = { ...opts, patch: false };
+  noteUpgrade(null);
   const P = parseTemplate(DXF2004_TEMPLATE);
   const find = (pred, from = 0) => { for (let i = from; i < P.length; i++) if (pred(P[i], i)) return i; return -1; };
   const hsIdx = find((p) => p[0] === 9 && p[1] === '$HANDSEED') + 1;
@@ -476,6 +482,7 @@ export function writeDxf2004(doc, opts = {}) {
         const t = typeof e.text === 'object' ? e.text : e;
         common('ATTDEF', e, owner, 'AcDbText'); textBody({ ...t, text: t.text || '' }); out.raw(100, 'AcDbAttributeDefinition');
         out.s(3, e.prompt || e.tag || ''); out.s(2, e.tag || 'TAG'); out.i(70, e.flags || 0); if (t.valign) out.i(74, t.valign);
+        if (ver > 'AC1018') out.i(280, e.lockPosition || e.lockPositionFlag ? 1 : 0); // konum kilidi (R2007+)
         return;
       }
       case 'INSERT': {
@@ -497,6 +504,7 @@ export function writeDxf2004(doc, opts = {}) {
             const a0 = out.a.length;
             common('ATTRIB', a, ih, 'AcDbText'); textBody({ ...t, text: t.text || '' });
             out.raw(100, 'AcDbAttribute'); out.s(2, a.tag || 'TAG'); out.i(70, a.flags || 0); if (t.valign) out.i(74, t.valign);
+            if (ver > 'AC1018') out.i(280, a.lockPosition || a.lockPositionFlag ? 1 : 0);
             if (a._pass) writePassAttrib(a, a0, extW);
           }
           common('SEQEND', e, ih);
@@ -818,7 +826,8 @@ export function writeDxf2004(doc, opts = {}) {
   x2Full({ doc, P, H, vpH, order: drawOrder, em: x2Emitter(extW), dwg: dwgTarget(opts) });
   extW.final?.(); // x2Full kayıtları da P'deyken: onlara giden işaretçi kalır, onlardan yazılmayan nesneye giden boşalır
   setSeed();
-  return P.map(([c, v]) => `${String(c).padStart(3, ' ')}\r\n${v}`).join('\r\n') + '\r\n';
+  const up = upgradePairs(P, ver); noteUpgrade({ ver, acis: up.acis }); // DXF 2007–2018: src/dxf/upgrade.js
+  return up.pairs.map(([c, v]) => `${String(c).padStart(3, ' ')}\r\n${v}`).join('\r\n') + '\r\n';
 }
 
 function uniformKnots(n, deg) {

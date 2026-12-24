@@ -19,6 +19,7 @@ import { prunePatchLinks, nullDeadPointers } from './patchlinks.js';
 import { passOptions } from '../dxfpass.js';
 import { registry as EXT } from '../ext-api.js';
 import { DXF2004_TEMPLATE } from '../dxf-template.js';
+import { freshText } from './upgrade.js'; // DXF 2007+ kaynak: taze kayıtlar UTF-8
 import {
   parseSource, docFromPairs, recVal, sectionOf, sourceTables, sourceBlocks, groupEntities, nodIndex, dictEntries, sourceLayouts,
   asciiEscape, normH, isPointerCode, MIN_VERSION, decodeU, nameKey,
@@ -1092,7 +1093,7 @@ function patchCore(doc, P, ctx) {
     M.set(h, n);
     return n;
   };
-  const freshPairs = (fi) => recodeBody(F.recs[fi].type, freshPairs0(fi), S.acadver); // Ü2.7: grafik/proxy grup kodları kaynağın sürümünde
+  const freshPairs = (fi) => freshText(F.recs[fi].type, recodeBody(F.recs[fi].type, freshPairs0(fi), S.acadver), S.acadver); // Ü2.7: grafik/proxy grup kodları kaynağın sürümünde
   const freshPairs0 = (fi) => {
     const r = F.recs[fi], o = [], prox = proxyCls.size > 0 && isProxyType(r.type);
     let inP = false;
@@ -1248,7 +1249,7 @@ function patchCore(doc, P, ctx) {
     if (r.h) keptOut.add(r.h);
     for (let k = r.s; k < r.e;) {
       const ed = pe.get(k);
-      if (ed) { for (const [c, v] of ed.pairs) out.push(typeof c === 'string' ? c : pad(c), esc(String(v))); if (ed.to > k) { k = ed.to; continue; } } // to ≤ k: değeri olmayan başlık değişkenine ekleme
+      if (ed) { for (const [c, v] of freshText(r.type, ed.pairs, S.acadver)) out.push(typeof c === 'string' ? c : pad(c), esc(String(v))); if (ed.to > k) { k = ed.to; continue; } } // to ≤ k: değeri olmayan başlık değişkenine ekleme
       if (S.code[k] === 9 && S.vl[k].trim() === '$HANDSEED' && r.type === 'SECTION' && k + 1 < r.e) { out.push(S.cl[k], S.vl[k], S.cl[k + 1]); seedLine = out.length; out.push(S.vl[k + 1]); k += 2; continue; }
       out.push(S.cl[k], esc(S.vl[k]));
       k++;

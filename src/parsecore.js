@@ -32,6 +32,7 @@ import { applyDxfPlotFlags } from './plot/dxfplot.js'; // Ü4.1 u4-plot
 import { x2FromLibredwg } from './dxf/x2scan.js'; // u2-10a
 import { sortBlocks, fixViewportIds } from './dxf/x2model.js'; // u2-10a
 import { convertHardened } from './dwg/hardened.js'; // Ü7
+import { dxfForLibredwg } from './dxf/utf8in.js';
 
 /**
  * Blok tanımları arasındaki INSERT döngülerini (A→B→A, A→A) yinelemeli DFS ile bulur.
@@ -108,7 +109,7 @@ export function parseDrawing(lib, consts, name, buffer) {
   const dwgSource = isDxf ? null : dwgSourceOf(buffer); // Ü2.6: yerinde kayıt için özgün bayt kopyası (okumadan önce)
   const dwgVer = isDxf ? '' : dwgVersionOf(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer)) || '';
   const cel = isDxf ? dxfCurrentProps(buffer) : null; // Ü3.6: $CELTYPE, $CELTSCALE, $CELWEIGHT
-  const ptr = lib.dwg_read_data(buffer, isDxf ? Dwg_File_Type.DXF : Dwg_File_Type.DWG);
+  const ptr = lib.dwg_read_data(isDxf ? dxfForLibredwg(buffer) : buffer, isDxf ? Dwg_File_Type.DXF : Dwg_File_Type.DWG); // DXF 2007+: UTF-8 → \U+XXXX
   if (ptr == null) throw new Error(N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).'));
   const cmdVars = isDxf ? dxfHeaderNumbers(buffer, DRAWING_HEADER_VARS) : dwgHeaderNumbers(lib, ptr);
   let version = '';

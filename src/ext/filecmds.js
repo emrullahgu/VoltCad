@@ -20,7 +20,7 @@ const NOFILE = () => t('Bu ortamda dosya işlemi yok.');
 // ---------------------------------------------------------------- sistem değişkenleri
 registerSysvar('FILEDIA', { type: 'int', init: 1, values: [0, 1], scope: 'registry', desc: t('Dosya komutları pencere açar (1); 0: ad ve biçim komut satırından sorulur') });
 registerSysvar('SAVEFORMAT', { type: 'string', init: 'DXF2004', scope: 'registry', normalize: normSaveFormat, onChange: () => H()?.app?.fileOps?.refreshTitle?.(),
-  desc: t('Yeni çizimlerin varsayılan kayıt biçimi: DXF2004, DXFR12 ya da VCAD') });
+  desc: t('Yeni çizimlerin varsayılan kayıt biçimi: DXF2018, DXF2013, DXF2010, DXF2007, DXF2004, DXFR12 ya da VCAD') });
 registerSysvar('DWGSAVENOTICE', { type: 'int', init: 1, values: [0, 1], scope: 'registry', desc: t('DWG çizimin ilk kaydında DXF kopyası yazılacağını açıkla (1 açık)') });
 const docOf = (c) => H()?.modelDoc || c?.doc;
 registerSysvar('DBMOD', { type: 'int', readOnly: true, desc: t('Çizim son kayıttan beri değişti mi (0: hayır)'), get: (c) => (docOf(c)?.dirty ? 1 : 0) });
@@ -84,7 +84,7 @@ async function saveAsScript(fmt, file) {
   if (!sv) { msg(NOFILE(), true); return false; }
   const kw = String(fmt ?? '').trim() ? matchKeyword(String(fmt), FORMATS.map((f) => f.kw)) : null;
   const id = kw ? kw.id : String(fmt ?? '').trim() ? null : sv.target().fmt;
-  if (!id || formatOf(id).ext === 'dwg') { msg(t('SAVEAS: bu biçim betikten yazılamaz: {fmt}. Kullanılabilenler: 2004, R12, VCAD', { fmt }), true); return false; }
+  if (!id || formatOf(id).ext === 'dwg') { msg(t('SAVEAS: bu biçim betikten yazılamaz: {fmt}. Kullanılabilenler: {list}', { fmt, list: FORMATS.filter((f) => f.ext !== 'dwg').map((f) => f.kw.key).join(', ') }), true); return false; }
   const r = await sv.resolveTyped(file, id);
   if (!r) { msg(t('Dosya adı geçersiz.'), true); return false; }
   if (!(await registry.lispOpenAllowed({ kind: 'save', name: r.name, path: r.path }))) { msg(t('Kaydetme reddedildi.'), true); return false; }

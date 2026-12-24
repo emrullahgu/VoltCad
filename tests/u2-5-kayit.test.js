@@ -85,8 +85,9 @@ test('saf mantık: adlar, sürümler, yollar, SAVEFORMAT', () => {
   assert.equal(typedPath('  ', 'vcad'), null);
   assert.equal(dwgPrefix({ filePath: 'C:\\is\\a.dwg' }), 'C:\\is\\');
   assert.equal(normSaveFormat('r12'), 'DXFR12'); assert.equal(normSaveFormat(25), 'DXF2004');
-  assert.throws(() => normSaveFormat('DWG2000'), /DXF2004, DXFR12, VCAD/);
-  assert.throws(() => setSysvar('SAVEFORMAT', '2018'));
+  assert.throws(() => normSaveFormat('DWG2000'), /DXF2018, .*DXF2004, DXFR12, VCAD/);
+  assert.equal(normSaveFormat(65), 'DXF2018'); assert.equal(normSaveFormat('2010'), 'DXF2010'); assert.equal(normSaveFormat('dxf2007'), 'DXF2007');
+  assert.throws(() => setSysvar('SAVEFORMAT', '2000'), 'DWG varsayılan olamaz');
 });
 
 test('DWG çizimde Ctrl+S: ilk kayıtta açıklama, DXF kopyası, kaynak DWG aynen; sonra aynı DXF, sorusuz', async () => {
@@ -179,7 +180,7 @@ test('kayıt sürerken düzenleme: kaydedilmemiş kalır; aynı anda ikinci kay�
 test('Farklı kaydet: yalnız yazılabilen biçimler; varsayılan yapma SAVEFORMAT\'ı değiştirir, yeni çizimde kullanılır', async () => {
   const A = mk({ fileName: 'Yeni çizim.dxf', answers: [(f) => {
     const s = walk(f).find((x) => x.tag === 'select');
-    assert.deepEqual(s.kids.map((o) => o.value), ['dxf2004', 'dxfr12', 'vcad', 'dwg2000']); // DWG'den açılmadı: özgün sürüm yok
+    assert.deepEqual(s.kids.map((o) => o.value), ['dxf2018', 'dxf2013', 'dxf2010', 'dxf2007', 'dxf2004', 'dxfr12', 'vcad', 'dwg2000']); // DWG'den açılmadı: özgün sürüm yok
     s.value = 'vcad'; walk(f).find((x) => x.type === 'checkbox').checked = true; walk(f).find((x) => x.tag === 'button' && textOf(x) === 'Devam…').onclick();
   }] });
   A.draw();
@@ -233,7 +234,7 @@ test('FILEDIA = 0: SAVEAS komut satırından biçim ve yol; var olan dosyada sor
   const A = withEditor({ fileName: 'a.vcad', filePath: 'C:/is/a.vcad', disk: { 'C:/is/var.dxf': 'ESKI' } });
   A.draw();
   A.ed.run('SAVEAS');
-  assert.match(A.prompts.at(-1), /Dosya biçimini girin.*\[2004\/R12\/Vcad\/2000\]/);
+  assert.match(A.prompts.at(-1), /Dosya biçimini girin.*\[2018\/2013\/2010\/2007\/2004\/R12\/Vcad\/2000\]/);
   await A.type('2004'); assert.match(A.prompts.at(-1), /<a\.dxf>/);
   await A.type('var.dwg'); // uzantı biçime çevrilir
   assert.match(A.prompts.at(-1), /var\.dxf zaten var/);
@@ -267,7 +268,8 @@ test('betik SAVEAS: onaydan geçer, DWG biçimi ve bilinmeyen sürüm reddedilir
     const eng = new CommandEngine({ doc: A.doc, editor: A.ed, app: A.app, getString: async () => '' });
     await eng.run(['SAVEAS', '2004', 'C:/is/b.dxf']); assert.equal(A.saves.length, 0, 'onay verilmedi'); assert.equal(asked[0].path, 'C:/is/b.dxf');
     await eng.run(['SAVEAS', '2004', 'C:/is/b.dxf']); assert.equal(A.saves[0].path, 'C:/is/b.dxf');
-    await eng.run(['SAVEAS', '2018', 'C:/is/c.dwg']); assert.equal(A.saves.length, 1); assert.match(A.last(), /2018/);
+    await eng.run(['SAVEAS', '2022', 'C:/is/c.dwg']); assert.equal(A.saves.length, 1); assert.match(A.last(), /2022/);
+    await eng.run(['SAVEAS', '2018', 'C:/is/c.dwg']); assert.equal(A.saves[1].path, 'C:/is/c.dxf', '.dwg adına DXF yazılmaz'); assert.equal(dxfVersion(A.saves[1].data), 'AC1032');
   } finally { EXT.lispOpenAllowed = prev; }
 });
 

@@ -284,7 +284,7 @@ test('aynı biçimde ikinci kayıt (dxf2004 → dxf2004): kaynak yamasıyla kay�
 });
 
 test('kayıtçılar: bilinen kimlikler, bilinmeyen biçim reddedilir, dosya toplama yalnız DWG/DXF alır', () => {
-  assert.deepEqual(SAVERS.map((s) => s.id), ['dxf2004', 'dxf-r12', 'dwg2000-js', 'dwg2000-wasm', 'dwg-inplace']);
+  assert.deepEqual(SAVERS.map((s) => s.id), ['dxf2004', 'dxf2007', 'dxf2010', 'dxf2013', 'dxf2018', 'dxf-r12', 'dwg2000-js', 'dwg2000-wasm', 'dwg-inplace']);
   assert.throws(() => pickSavers(env, ['dxf2099']), /Bilinmeyen biçim/);
   const noFork = pickSavers({ hasFork: false }, ['dwg2000-wasm']);
   assert.equal(noFork[0].skip, 'ortamda yok');
