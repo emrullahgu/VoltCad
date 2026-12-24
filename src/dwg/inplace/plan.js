@@ -14,6 +14,7 @@
 import { normHandle } from '../../dxfident.js';
 import { registry as EXT } from '../../ext-api.js';
 import { strictPrint } from '../../dxf/fingerprint.js';
+import { underlayIdentity } from '../../raster/image.js';
 import { RAW_KEY } from './source.js';
 import { N_, interpolate } from '../../i18n.js';
 
@@ -63,6 +64,7 @@ function canon(v, skip, depth) {
   if (Array.isArray(v)) return '[' + v.map((x) => canon(x, null, depth + 1)).join(',') + ']';
   if (v instanceof Set) return 's' + canon([...v], null, depth + 1);
   if (v instanceof Map) return 'm' + canon([...v], null, depth + 1);
+  if (v.type === 'PDFUNDERLAY') v = underlayIdentity(v); // r6: PDF bulununca öğrenilen sayfa boyu değişiklik değildir
   let s = '{';
   for (const { k, q } of shapeOf(Object.keys(v))) {
     const x = v[k];

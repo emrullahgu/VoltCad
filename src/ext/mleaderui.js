@@ -10,6 +10,7 @@ import { rawToVal, toRaw, RGB_BASE } from '../mleaderdraw.js';
 import { commitAcross } from '../multicommit.js';
 import { forEachEntity } from '../standards.js';
 import { ARROWS, arrowKey, arrowLabel } from '../dim/vars.js';
+import { cleanMText } from '../geometry.js';
 import { t, tc } from '../i18n.js';
 
 const clone = (o) => (o == null ? o : structuredClone(o));
@@ -54,7 +55,7 @@ const PROPS = [
   F('mldog', 'misc', t('Kırılma çizgisi'), 'bool', (e) => e.doglegEnabled !== false, (e, v) => { e.doglegEnabled = !!v; }),
   F('mldogl', 'misc', t('Kırılma boyu'), 'num', dogOf, (e, v) => { e.doglegLength = v; for (const s of e.leaderSections || []) s.doglegLength = v; }, { unit: 'L', test: nonNeg }),
   F('mlgap', 'text', t('Yazı boşluğu'), 'num', (e) => e.landingGap ?? 0, (e, v) => { e.landingGap = v; }, { unit: 'L', test: nonNeg }),
-  { key: 'contents', cat: 'text', label: t('İçerik'), kind: 'mtext', get: (e) => String(e.textContent ?? '').replace(/\\P/g, '\n'), valid: (v, e) => ok(e) && e._ml?.kind !== 'block' && !e._mlr?.ins, set: (e, v, c) => { if (nativizeMLeader(e)) { e.textContent = String(v).replace(/\r?\n/g, '\\P'); layoutMLeader(e, c?.doc?.blocks); } } },
+  { key: 'contents', cat: 'text', label: t('İçerik'), kind: 'mtext', get: (e) => String(e.textContent ?? '').replace(/\\P/g, '\n'), qget: (e) => cleanMText(e.textContent || ''), valid: (v, e) => ok(e) && e._ml?.kind !== 'block' && !e._mlr?.ins, set: (e, v, c) => { if (nativizeMLeader(e)) { e.textContent = String(v).replace(/\r?\n/g, '\\P'); layoutMLeader(e, c?.doc?.blocks); } } },
   F('tstyle', 'text', t('Yazı stili'), 'enum', (e) => e._mlr?.tstyle || 'Standard', (e, v, c) => { setRef(e, 'tstyle', v); const w = c?.doc?.textStyles?.get(v.toUpperCase())?.widthFactor; if (w > 0 && w !== 1) e._ml.wf = w; else delete e._ml.wf; }, { opts: (c, e) => [...new Set([...(e?._mlr?.tstyle ? [e._mlr.tstyle] : []), ...styleNames(c?.doc)])].map((n) => [n, n]) }),
   F('height', 'text', t('Yükseklik'), 'num', (e) => e.textHeight, (e, v) => { e.textHeight = v; }, { unit: 'L', test: pos }),
   F('mltcolor', 'text', t('Yazı rengi'), 'enum', (e) => rawToVal(e.textColor), (e, v) => { e.textColor = toRaw(v); }, { opts: (c, e) => colorOptions(e && rawToVal(e.textColor)) }),

@@ -1,6 +1,7 @@
 // DWG okuma eki (Ü2.10b): ölçü, LEADER ve MLINE'ın bütün alanları LibreDWG belleğinden (dynapi) DXF grup çiftlerine çevrilir;
 // libredwg-web dönüştürücüsünün hiç vermediği ARC_DIMENSION / LARGE_RADIAL_DIMENSION için ortak özellikler de okunur.
 // dwg_free'den ÖNCE çağrılmalı. Saf modül: lib dışarıdan verilir. Kullanan: src/parsecore.js → src/dxf/nativerec.js
+import { pdfUnderlayRec, pdfDefinitionRec } from './nativepdf.js'; // r6
 const R2D = 180 / Math.PI;
 const MAX_VERTS = 200000;
 const n2 = (v) => { const x = Number(v); return Number.isFinite(x) ? (Number.isInteger(x) ? x.toFixed(1) : String(+x.toPrecision(15))) : '0.0'; };
@@ -9,7 +10,7 @@ const hexOf = (v) => { if (v == null) return null; try { const s = (typeof v ===
 const TABLES = new Set(['BLOCK_RECORD', 'STYLE', 'LTYPE', 'LAYER', 'DIMSTYLE']);
 const ACIS = [['DWG_TYPE_3DSOLID', '3DSOLID'], ['DWG_TYPE_REGION', 'REGION'], ['DWG_TYPE_BODY', 'BODY']];
 /** libredwg-web'in hiç vermediği, ham DXF gövdesiyle taşınan türler */
-const RAW = new Set(['pface', 'mesh', 'tol', ...ACIS.map((a) => a[1])]);
+const RAW = new Set(['pface', 'mesh', 'tol', 'pdf', ...ACIS.map((a) => a[1])]);
 const MAX_ACIS = 64 * 1024 * 1024;
 
 /** @returns {{ents: Object, syms: Object, ml: Array, scales: Array, canno: string|null}} */
@@ -20,7 +21,7 @@ export function readDwgNative(lib, ptr, T) {
     [T.DWG_TYPE_DIMENSION_RADIUS, 'rad'], [T.DWG_TYPE_DIMENSION_DIAMETER, 'dia'], [T.DWG_TYPE_DIMENSION_ORDINATE, 'ord'], [T.DWG_TYPE_ARC_DIMENSION, 'arc'],
     [T.DWG_TYPE_LARGE_RADIAL_DIMENSION, 'jog'], [T.DWG_TYPE_LEADER, 'leader'], [T.DWG_TYPE_MLINE, 'mline'], [T.DWG_TYPE_MLINESTYLE, 'mlstyle'], [T.DWG_TYPE_SCALE, 'scale'], [T.DWG_TYPE_DICTIONARYVAR, 'dvar'],
     [T.DWG_TYPE_POLYLINE_PFACE, 'pface'], [T.DWG_TYPE_POLYLINE_MESH, 'mesh'], [T.DWG_TYPE_VERTEX_PFACE, 'v'], [T.DWG_TYPE_VERTEX_PFACE_FACE, 'vf'], [T.DWG_TYPE_VERTEX_MESH, 'v'],
-    [T.DWG_TYPE_TOLERANCE, 'tol'], ...ACIS.map(([a, b]) => [T[a], b]), [T.DWG_TYPE_BLOCK_HEADER, 'BLOCK_RECORD'], [T.DWG_TYPE_STYLE, 'STYLE'], [T.DWG_TYPE_LTYPE, 'LTYPE'], [T.DWG_TYPE_LAYER, 'LAYER'], [T.DWG_TYPE_DIMSTYLE, 'DIMSTYLE']]);
+    [T.DWG_TYPE_TOLERANCE, 'tol'], [T.DWG_TYPE_PDFUNDERLAY, 'pdf'], [T.DWG_TYPE_PDFDEFINITION, 'pdfdef'], ...ACIS.map(([a, b]) => [T[a], b]), [T.DWG_TYPE_BLOCK_HEADER, 'BLOCK_RECORD'], [T.DWG_TYPE_STYLE, 'STYLE'], [T.DWG_TYPE_LTYPE, 'LTYPE'], [T.DWG_TYPE_LAYER, 'LAYER'], [T.DWG_TYPE_DIMSTYLE, 'DIMSTYLE']]);
   TYPES.delete(undefined);
   const verts = new Map(); // ağ POLYLINE tutamacı → alt kayıtlar (dosya sırasıyla)
   for (let i = 0; i < N; i++) {
@@ -31,13 +32,14 @@ export function readDwgNative(lib, ptr, T) {
     try {
       const h = hexOf(lib.dwg_object_get_handle_object(o).value);
       if (!h) continue;
-      const isObj = /^(mlstyle|scale|dvar)$/.test(k) || TABLES.has(k);
+      const isObj = /^(mlstyle|scale|dvar|pdfdef)$/.test(k) || TABLES.has(k);
       const tio = isObj ? lib.dwg_object_to_object_tio(o) : lib.dwg_object_to_entity_tio(o);
       if (!tio) continue;
       const g = (f) => { try { return lib.dwg_dynapi_entity_data(tio, f); } catch { return undefined; } };
       const ref = (f) => { const r = g(f); try { return r ? hexOf(lib.dwg_ref_get_absref(r)) : null; } catch { return null; } };
       if (TABLES.has(k)) { const nm = g('name'); if (typeof nm === 'string' && nm) { out.syms[h] = [k, nm]; if (k === 'DIMSTYLE') out.ds[nm.trim().toUpperCase()] = dimStyleVars(g, ref); } continue; }
       if (k === 'dvar') { const v = g('strvalue'); if (typeof v === 'string' && v) (out.dvars ||= {})[h] = v; continue; }
+      if (k === 'pdfdef') { (out.pdf ||= []).push(pdfDefinitionRec(h, g)); continue; } // r6
       if (k === 'scale') { const nm = g('name'); if (nm) { out.scales.push({ h, name: String(nm), paper: Number(g('paper_units')), drawing: Number(g('drawing_units')), unit: g('is_unit_scale') ? 1 : 0 }); out.syms[h] = ['SCALE', String(nm)]; } continue; }
       if (k === 'mlstyle') { const s = mlStyle(lib, g); if (s) { out.ml.push(s); out.syms[h] = ['MLINESTYLE', s.name]; } continue; }
       const c = commonOf(lib, lib.dwg_object_to_entity(o));
@@ -47,7 +49,7 @@ export function readDwgNative(lib, ptr, T) {
         continue;
       }
       if (RAW.has(k)) {
-        const x = rawRec(lib, g, k, tio);
+        const x = k === 'pdf' ? pdfUnderlayRec(lib, g, ref) : rawRec(lib, g, k, tio);
         if (!x) continue;
         let m = null; try { m = Number(lib.dwg_dynapi_common_data(tio, 'entmode')); } catch { /* yok */ }
         out.ents[h] = { ...x, own: c.own, mode: m, common: c };
@@ -100,7 +102,7 @@ function commonOf(lib, tio) {
     lineweight: tryF(() => lib.dwg_object_entity_get_line_weight(tio), 29), lineTypeScale: tryF(() => lib.dwg_object_entity_get_ltype_scale(tio), 1) || 1,
     isVisible: !tryF(() => lib.dwg_object_entity_get_invisible(tio), false), xdata: tryF(() => lib.dwg_object_entity_get_xdata(tio), undefined),
   };
-  if (color.method === 0xc2 || ((color.rgb >>> 24) & 0xff) === 0xc2) c.color = color.rgb & 0xffffff;
+  if (color.method === 0xc2 || ((color.rgb >>> 24) & 0xff) === 0xc2) { c.color = color.rgb & 0xffffff; c.colorIndex = 257; }
   return c;
 }
 

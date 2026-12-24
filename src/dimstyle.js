@@ -268,6 +268,7 @@ export function styleFromDim(e, name = 'Yeni') {
   }, name);
 }
 
+const NAMED_DIM = new Set(['DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'LEADER', 'TOLERANCE']);
 export const isStyledDim = (e) => e?.type === 'DIMENSION' && !!e._native && !e._xf;
 /** Dosyadan gelen ölçüyü VoltCAD ölçüsüne çeviren işlev (src/dim/nativize.js; döngüsel içe aktarma olmasın diye bağlanır) */
 let toNative = null;
@@ -313,7 +314,11 @@ export function renamedTo(name, renames = []) {
 export function restyleChanges(doc, tbl, { renames = [], touched = [], update = true, ...o } = {}) {
   const hot = new Set(update ? touched.map((x) => x.toUpperCase()) : []);
   const next = (e) => {
-    if (!isAnyDim(e)) return null;
+    if (!isAnyDim(e)) { // dosyadan gelen ölçü / gösterge: görünüşü değişmez ama stil başvurusu yeni ada geçer (yoksa Standard yazılırdı)
+      if (!NAMED_DIM.has(e?.type) || !e.styleName) return null;
+      const nn = renamedTo(e.styleName, renames);
+      return nn === e.styleName ? null : { ...clone(e), styleName: nn };
+    }
     const name = renamedTo(e.styleName, renames), k = findName(tbl, name);
     if (!e._native) { // dosyadan gelen ölçü: ad değişikliği yerinde; stil değiştiyse çevrilip yeniden çizilir
       const y = k && hot.has(k.toUpperCase()) ? styled(doc, e) : null;

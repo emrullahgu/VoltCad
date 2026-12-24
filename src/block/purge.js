@@ -17,6 +17,7 @@ export const PURGE_KINDS = [
   { key: 'layers', label: N_('Katmanlar') },
   { key: 'linetypes', label: N_('Çizgi tipleri') },
   { key: 'textStyles', label: N_('Yazı stilleri') },
+  { key: 'dimStyles', label: N_('Ölçü stilleri') },
 ];
 const MAP_OF = { blocks: 'blocks', layers: 'layers', linetypes: 'ltypes', textStyles: 'textStyles' };
 
@@ -26,10 +27,21 @@ export function dimStyleNames(doc) {
   return out;
 }
 
+/** Hiçbir ölçü / kılavuzun kullanmadığı, geçerli ve Standard olmayan ölçü stilleri (model, paftalar, blok tanımlarının içi) */
+function unusedDimStyles(doc) {
+  const st = doc._dimStyles;
+  if (!st?.tbl) return [];
+  const used = new Set(['STANDARD', String(st.cur || '').toUpperCase()]);
+  const see = (e) => { if (e?.styleName && /DIMENSION|LEADER|TOLERANCE/.test(e.type)) used.add(String(e.styleName).toUpperCase()); };
+  for (const it of doc.items.values()) see(it.e);
+  for (const L of doc.layouts || []) { if (L._doc) for (const it of L._doc.items.values()) see(it.e); else (L.entities || []).forEach(see); }
+  for (const b of doc.blocks.values()) (b?.entities || []).forEach(see);
+  return Object.keys(st.tbl).filter((n) => !used.has(n.toUpperCase()) && !n.includes('|'));
+}
 /** purgeScan + korunacak bloklar (ör. BEDIT'te açık blok): eklemesi varmış gibi, içindekilerle birlikte kullanılmış sayılır */
 function scan(doc, o) {
   const keep = (o.keepBlocks || []).filter((n) => doc.blocks.has(n));
-  const M = keep.length ? { _x2: doc._x2, items: doc.items, blocks: doc.blocks, layers: doc.layers, ltypes: doc.ltypes, textStyles: doc.textStyles, tableStyles: doc.tableStyles,
+  const M = keep.length ? { _x2: doc._x2, items: doc.items, blocks: doc.blocks, layers: doc.layers, ltypes: doc.ltypes, textStyles: doc.textStyles, tableStyles: doc.tableStyles, _dimStyles: doc._dimStyles, _mlStyles: doc._mlStyles,
     layouts: [...(doc.layouts || []), { entities: keep.map((name) => ({ type: 'INSERT', layer: '0', name })) }] } : doc;
   return purgeScan(M, { keepLayers: o.currentLayer ? [o.currentLayer] : [], keepStyles: dimStyleNames(doc) });
 }
@@ -55,7 +67,7 @@ function geometryScan(doc) {
  */
 export function purgePreview(doc, o = {}) {
   const s = scan(doc, o);
-  const purgeable = { blocks: s.blocks.filter((n) => !/^\*(model|paper)_space/i.test(n)).sort(cmp), layers: s.layers.sort(cmp), linetypes: s.linetypes.sort(cmp), textStyles: s.textStyles.sort(cmp) };
+  const purgeable = { blocks: s.blocks.filter((n) => !/^\*(model|paper)_space/i.test(n)).sort(cmp), layers: s.layers.sort(cmp), linetypes: s.linetypes.sort(cmp), textStyles: s.textStyles.sort(cmp), dimStyles: unusedDimStyles(doc).sort(cmp) };
   // temizlenemeyenler ve nedenleri (AutoCAD "temizlenemeyen öğeleri bul")
   const usage = blockUsage(doc);
   const gone = new Set(purgeable.blocks);
@@ -108,6 +120,8 @@ export function purgeApply(doc, sel, o = {}) {
   const geometry = g.zero + g.emptyText;
   if (!total && !geometry) return null;
   const before = {}, after = {};
+  const dim = v.dimStyles.length ? [doc._dimStyles.tbl, Object.fromEntries(Object.entries(doc._dimStyles.tbl).filter(([n]) => !v.dimStyles.includes(n)))] : null;
+  const setDim = (i) => { if (dim && doc._dimStyles) doc._dimStyles.tbl = structuredClone(dim[i]); };
   if (total) for (const { key } of PURGE_KINDS) {
     const map = doc[MAP_OF[key]];
     if (!map) continue;
@@ -118,8 +132,8 @@ export function purgeApply(doc, sel, o = {}) {
   const setSide = (src) => { for (const k of Object.keys(src)) { const map = doc[MAP_OF[k]]; map.clear(); for (const [n, x] of src[k]) map.set(n, x); } };
   // u2-10a: silinen katmanın pencere ayarları da gider
   const vpWas = v.layers.length ? vpLayerSnapshot(doc) : null, dropVp = () => { for (const n of v.layers) renameVpLayer(doc, n, null); };
-  setSide(after); dropVp();
-  commitAcross(o.lead || doc, g.per, label, { undo: () => { setSide(before); if (vpWas) restoreVpLayers(vpWas); o.onRestore?.('undo'); }, redo: () => { setSide(after); dropVp(); o.onRestore?.('redo'); } });
+  setSide(after); setDim(1); dropVp();
+  commitAcross(o.lead || doc, g.per, label, { undo: () => { setSide(before); setDim(0); if (vpWas) restoreVpLayers(vpWas); o.onRestore?.('undo'); }, redo: () => { setSide(after); setDim(1); dropVp(); o.onRestore?.('redo'); } });
   doc.dirty = true;
   return { counts, geometry };
 }

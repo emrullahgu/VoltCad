@@ -50,11 +50,11 @@ export function adaptFork(M) {
  * Not: LibreDWG'nin DXF okuyucusu küresel durum tutar; işçi her dönüşümde TEMİZ bir modül örneği verir.
  * @returns {{bytes: Uint8Array, rc: number, prepared: string, prep: object, errors: object|null}}
  */
-export function forkWrite(forkIn, dxfText) {
+export function forkWrite(forkIn, dxfText, prepOpts = {}) {
   const fork = adaptFork(forkIn);
   if (!fork) throw new Error(N_('Çatal WASM yazma işlevi yok'));
   const inP = '/vc_in.dxf', outP = '/vc_out.dwg';
-  const { text: prepared, report: prep } = prepareDxfForDwg(dxfText);
+  const { text: prepared, report: prep } = prepareDxfForDwg(dxfText, prepOpts);
   try {
     try { if (fork.FS.analyzePath(outP, false).exists) fork.FS.unlink(outP); } catch { /* yok say */ }
     fork.FS.writeFile(inP, new TextEncoder().encode(prepared));

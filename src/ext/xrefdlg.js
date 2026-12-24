@@ -5,7 +5,7 @@
 //   -XBIND                    aynısı, komut satırından
 //   XRENAME / XADLANDIR       referansın adını değiştir
 //   XOPEN / XAC               referans dosyasını yeni sekmede aç
-//   REFEDIT / REFDUZENLE      bloğu yerinde düzenle (BEDIT); dış referansta dosyasını aç · REFCLOSE: kaydet / vazgeç
+//   REFEDIT / REFDUZENLE      bloğu yerinde düzenle (BEDIT); dış referansta dosyasını aç (blok ve REFCLOSE: blockedit.js)
 import { registerCommand, registerAction, registerMenuItem, registerInit, registry, onActiveDoc } from '../ext-api.js';
 import { XREF_STATUS, isXrefBlock, xrefBlocks, snapshot, restoreSnapshot, applySilently, setXrefMeta, xrefCandidates, makeStoredPath, baseName, samePath } from '../xref.js';
 import { renameXref, xrefNameError, listDependents, xbindSymbols, XBIND_KINDS } from '../xrefsym.js';
@@ -126,7 +126,7 @@ registerInit((host) => {
 });
 async function refedit(ed) {
   const names = selectedXrefs(ed);
-  if (!names.length) { ed.run('BEDIT'); return; }
+  if (!names.length) { ed.run(registry.commands.YERINDEBLOK ? 'YERINDEBLOK' : 'BEDIT'); return; } // blok: src/ext/blockedit.js
   if (await H().confirm(t('Dış referansı düzenle'), t('"{name}" başka bir dosyadadır ve yerinde düzenlenmez. Dosya yeni sekmede açılsın mı? Kaydettikten sonra bu çizime dönüp "Yeniden yükle" deyin.', { name: names[0] }), t('Aç'))) await openRefs([names[0]]);
 }
 
@@ -195,12 +195,6 @@ registerCommand(['-XBIND'], 'xbindcl'); registerAction('xbindcl', (ed) => xbindC
 registerCommand(['XRENAME', 'XADLANDIR'], 'xrename'); registerAction('xrename', (ed) => renameCmd(ed));
 registerCommand(['XOPEN', 'XAC', 'XAÇ'], 'xopen'); registerAction('xopen', (ed) => openCmd(ed));
 registerCommand(['REFEDIT', 'REFDUZENLE'], 'refedit'); registerAction('refedit', (ed) => refedit(ed));
-registerCommand(['REFCLOSE', 'REFKAPAT'], 'refclose');
-registerAction('refclose', async (ed) => {
-  let k;
-  try { k = String(await ed.ask('string', t('REFCLOSE [Kaydet(S)/Vazgeç(D)] <Kaydet>:')) || '').trim().toUpperCase(); } catch { return; }
-  ed.run(/^(D|V)/.test(k) ? 'BCLOSE' : 'BSAVE');
-});
 registerMenuItem({ label: t('Dış referans sembollerini bağla — XBIND'), kbd: 'XBIND', run: () => H().editor.run('XBIND') });
 registerMenuItem({ label: t('Dış referans dosyasını aç — XOPEN'), kbd: 'XOPEN', run: () => H().editor.run('XOPEN') });
 

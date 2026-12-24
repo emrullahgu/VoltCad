@@ -23,6 +23,7 @@ import { parseStyles } from '../textltype.js';
 import { encodeVcad } from '../vcadfile.js';
 import { ensureUid } from '../uid.js';
 import { peekModelView } from '../layout/spaceview.js';
+import { vcadCurrent } from '../props/current.js';
 
 // ---------------- Tercihler (tarayıcıda) ----------------
 const PREF = { user: 'voltcad.user', on: 'voltcad.journal' };
@@ -98,7 +99,7 @@ registerCommitHook(({ doc, kind, op }) => {
 // ---------------- Sürüm işlemleri ----------------
 function snapshotNative() {
   const h = H(), d = mdoc();
-  return d.toNative({ panels: h.project?.() ?? null, ucs: (h.editor?.modelUcs ? h.editor.modelUcs() : h.editor?.ucs) ?? null, view: h.renderer ? peekModelView(h.renderer) : null, app: 'VoltCAD', saved: new Date().toISOString() });
+  return d.toNative({ panels: h.project?.() ?? null, ucs: (h.editor?.modelUcs ? h.editor.modelUcs() : h.editor?.ucs) ?? null, view: h.renderer ? peekModelView(h.renderer) : null, current: h.editor ? vcadCurrent(h.editor) : undefined, app: 'VoltCAD', saved: new Date().toISOString() });
 }
 
 async function saveNamed(name, desc = '') {

@@ -577,7 +577,7 @@ export function transformShape(sh, M) {
 }
 
 // Blok içinde yakalama geometrisi olmayan türler (OSNAPHATCH = 0: tarama yok sayılır; yazılar yalnız INS verir)
-const NO_SHAPE = new Set(['HATCH', 'TEXT', 'MTEXT', 'ATTDEF', 'ATTRIB', 'IMAGE', 'WIPEOUT', 'OLE2FRAME', 'POINT', 'SOLID', 'TRACE', 'MLEADER', 'MULTILEADER', 'ACAD_TABLE']);
+const NO_SHAPE = new Set(['HATCH', 'TEXT', 'MTEXT', 'ATTDEF', 'ATTRIB', 'IMAGE', 'PDFUNDERLAY', 'WIPEOUT', 'OLE2FRAME', 'POINT', 'SOLID', 'TRACE', 'MLEADER', 'MULTILEADER', 'ACAD_TABLE']);
 
 /**
  * INSERT (blok başvurusu) içindeki geometrinin dünya koordinatında şekilleri: [{sh, sid}] — sid: blok içi alt nesne kimliği

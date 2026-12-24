@@ -266,7 +266,7 @@ function dimBlockFor(e, w, st, { M, sc, retext, prefix = null }) {
   return name;
 }
 
-const COMMON = new Set([5, 6, 8, 48, 62, 67, 100, 330, 370, 420, 440]);
+const COMMON = new Set([5, 6, 8, 48, 62, 67, 100, 330, 370, 420, 430, 440]);
 const PROXY = new Set([92, 160, 310]); // vekil grafik: nesne değişince geçersiz
 
 /**

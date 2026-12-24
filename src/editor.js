@@ -10,6 +10,7 @@ import { isSecondaryClick, classifyWheel } from './platform.js';
 import { reverseEntity, donut, entityInfo } from './modify2.js';
 import { overkillIds, purgeInfo } from './modify.js';
 import { currentProps, colorProps } from './props/common.js'; // Ü3.6
+import { noteCurrent } from './props/current.js'; // r6: CLAYER / CECOLOR çizimle saklanır
 import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS, DYNAMIC_SYMBOLS, ensureDynamicSymbol } from './symbols.js';
 import { CONSTRAINT_GLYPH, glyphAnchor } from './constraints.js';
 import { transformEntity } from './document.js';
@@ -102,7 +103,7 @@ export const COMMANDS = {
   I: 'insert', INSERT: 'insert', EKLE: 'insert',
   PLOT: 'plot', PRINT: 'plot', YAZDIR: 'plot',
   PANO: 'panel', PANEL: 'panel', TEKHAT: 'panel', METRAJ: 'boq', BOQ: 'boq', KESIF: 'boq', DEVRE: 'circuit', LINYE: 'circuit', DEVREATA: 'circuit', RAPOR: 'elreport', HESAPRAPORU: 'elreport', ANTET: 'titleblock', TITLEBLOCK: 'titleblock',
-  IMAGE: 'image', IMAGEATTACH: 'image', RESIM: 'image', ALTLIK: 'image',
+  IMAGE: 'imageattachref', IMAGEATTACH: 'imageattachref', RESIM: 'imageattachref', ALTLIK: 'image', // r6: dosya başvurusu (src/ext/images.js); ALTLIK: gömülü
   AYD: 'light', AYDINLATMA: 'light', LUX: 'light',
   DR: 'draworder', DRAWORDER: 'draworder',
   S: 'stretch', STRETCH: 'stretch', ESNET: 'stretch',
@@ -168,6 +169,11 @@ export function resolveCommand(cmdRaw, up = String(cmdRaw).trim().toUpperCase(),
 export const newId = newItemId; // tek sayaç: en büyük kimlik en yeni nesnedir ("Son" seçimi)
 
 export class Editor {
+  // Geçerli katman ve renk: her değişiklik belgeye not edilir (dosyaya $CLAYER / $CECOLOR olarak yazılır)
+  get currentLayer() { return this._curLayer; }
+  set currentLayer(v) { this._curLayer = v; noteCurrent(this.app?.doc || this.doc, 'layer', v); }
+  get currentColor() { return this._curColor; }
+  set currentColor(v) { this._curColor = v; noteCurrent(this.app?.doc || this.doc, 'color', v); }
   constructor(app) {
     this.app = app;
     this.r = app.renderer;
@@ -658,6 +664,7 @@ export class Editor {
       const it = doc.items.get(id), b = pickBox(it);
       if (!b || x < b[0] - tol || x > b[2] + tol || y < b[1] - tol || y > b[3] + tol) continue;
       if (!doc.isVisible(it) || skip?.has(id)) continue;
+      if (this.underSnap && it.e.type === 'PDFUNDERLAY') for (const n of this.underSnap.shapes(it.e, x, y, tol)) out.push({ ...n, id, sid: `${id}:u${n.i}`, blk: true }); // r6
       let shapes = it.prims ? SHAPE_CACHE.get(it.prims) : undefined;
       if (shapes === undefined) { shapes = S.itemShapes(it.e, doc.blocks); if (it.prims) SHAPE_CACHE.set(it.prims, shapes); }
       // şekil yoksa (desteklenmeyen tür, XCLIP, sınırı aşan blok) tessellate edilmiş parçalar — kapalı/donuk katmandakiler hariç
@@ -680,6 +687,7 @@ export class Editor {
       const it = doc.items.get(id), b = pickBox(it);
       if (!b || x < b[0] - tol || x > b[2] + tol || y < b[1] - tol || y > b[3] + tol) continue;
       if (!doc.isVisible(it) || skip?.has(id)) continue;
+      if (this.underSnap && it.e.type === 'PDFUNDERLAY') for (const s of this.underSnap.points(it.e, x, y, tol, (k) => !on || on(k))) cands.push(s); // r6: PDF altlığındaki çizgiler (src/raster/pdfsnap.js)
       let over = null; // r6: INS nesnenin üzerindeyken uzaktan da önerilir (AutoCAD: yazıya ya da bloğa dokunmak yeter)
       for (const s of this.snapsOf(it)) {
         if ((on && !on(s.k)) || (rot && s.k === 'quad') || (s.layer != null && !doc.primVisible(s, true))) continue;
@@ -909,6 +917,7 @@ export class Editor {
         this.doc.commit(t('Ters çevir'), ch); app.message(t('{length} nesnenin yönü ters çevrildi', { length: ch.length })); return;
       }
       case 'list': {
+        if (EXT.actions.listinfo) { const ids = [...this.sel]; SEL.endCommand(this); EXT.actions.listinfo(this, app, ids); return; } // bütün türler: src/ext/listcmd.js
         const lines = [];
         for (const id of [...this.sel].slice(0, 50)) { const e = this.doc.items.get(id)?.e; if (e) lines.push(...entityInfo(e, (v) => uL(this, v), { ang: (d) => uA(this, d), dir: (d) => uD(this, d), area: (v) => (isFeet(unitsOf(this.doc)) ? areaText(this.doc, v) : uL(this, v)), num: (v) => fmt(v, 4), txt: unDeg }), ''); }
         SEL.endCommand(this);

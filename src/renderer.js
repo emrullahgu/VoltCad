@@ -1,6 +1,8 @@
 // Canvas 2D çizim motoru
 import { isDarkColor } from './options/sysvars.js'; // Ü5.5
-import { adjustLut } from './raster/image.js'; // Ü2.4
+import { needsAdjust, adjustPixels } from './raster/image.js'; // Ü2.4
+import { mipFor } from './raster/mip.js';
+import { tileFor } from './raster/pdfrender.js'; // r6
 import { displayColor } from './colors.js';
 import { CAP } from './geometry.js';
 import { ltypeTextsFor, DEFAULT_FONT } from './textltype.js';
@@ -202,7 +204,7 @@ export class Renderer {
 
   /** Çizgi tipi deseni → ekran pikseli cinsinden kesik dizisi (ltK: pafta penceresi PSLTSCALE katsayısı) */
   dashFor(p, s, ltK = 1) {
-    const L = this.doc.layers.get(p.layer);
+    const L = this.doc.layers.get(p.tl ?? p.layer);
     const name = p.lt ?? L?.lt;
     if (!name || name === 'CONTINUOUS' || name === 'BYLAYER' || name === 'BYBLOCK') return null;
     const def = this.doc.ltypes.get(name);
@@ -222,7 +224,7 @@ export class Renderer {
 
   /** Karmaşık çizgi tipinin gömülü yazıları (GAS vb.) yazı kuyruğuna eklenir; vb: görünüm sınırı [x0,y0,x1,y1] (dışındakiler atlanır) */
   ltypeTexts(p, s, ltK, col, isSel, texts, vb = null) {
-    const name = p.lt ?? this.doc.layers.get(p.layer)?.lt;
+    const name = p.lt ?? this.doc.layers.get(p.tl ?? p.layer)?.lt;
     const def = name && this.doc.ltypes.get(name);
     if (!def?.elems) return;
     for (const q of ltypeTextsFor(p, def, (this.doc.ltscale || 1) * (p.lts || 1) * ltK, this.doc.textStyles)) {
@@ -235,7 +237,7 @@ export class Renderer {
 
   lineWidthFor(p) {
     if (!this.showLw) return 1;
-    const L = this.doc.layers.get(p.layer);
+    const L = this.doc.layers.get(p.wl ?? p.layer);
     let v = p.lw ?? L?.lw ?? this.lwDefault;
     if (v < 0) v = this.lwDefault; // -3: Varsayılan
     return Math.max(1, Math.min(12 * Math.max(1, this.lwScale), (v / 100 / 25.4) * 96 * this.lwScale));
@@ -243,7 +245,7 @@ export class Renderer {
 
   layerColor(name) { return this.doc.layers.get(name)?.color || '#ffffff'; }
   colorOf(p, dark = this.darkBg) { // dark: çizilen zemin (dışa aktarım / baskı ekrandakinden farklı olabilir)
-    const hex = p.tc || displayColor(p.color || this.layerColor(p.layer), dark); // u2-2-ole-onizleme: tc = OLE önizlemesinin gerçek rengi
+    const hex = p.tc || displayColor(p.color || this.layerColor(p.cl ?? p.layer), dark); // u2-2-ole-onizleme: tc = OLE önizlemesinin gerçek rengi
     const L = this.doc.layers.get(p.layer);
     const a = (this._entAlpha ?? 1 - Math.min(90, L?.transparency || 0) / 100) * (L?.locked ? this._lockAlpha ?? 1 : 1); // Ü3.6: nesne saydamlığı katmanınkini ezer; LAYLOCKFADECTL
     if (a >= 1) return hex;
@@ -367,7 +369,7 @@ export class Renderer {
       const b = it.bbox || [vx0, vy0, vx1, vy1]; // r6: sonsuz çizgi görünüme kırpılır
       if (b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1) continue;
       const isSel = sel?.has(id);
-      this._entAlpha = it.e.transparencyType === 3 ? Math.max(0.1, (it.e.transparency ?? 255) / 255) : null;
+      this._entAlpha = it.e.transparencyType === 3 ? Math.max(0.1, ((it.e.transparency ?? 255) & 255) / 255) : null;
       // çok küçük varlıklar tek nokta olarak
       const pxSize = Math.max(b[2] - b[0], b[3] - b[1]) * s;
       for (let p of it.prims) {
@@ -467,7 +469,8 @@ export class Renderer {
     if (!img) { img = new Image(); img.onload = () => this.request(); img.src = p.src; this.imgCache.set(p.src, img); }
     if (!img.complete || !img.naturalWidth) return;
     const { o, u, v, W, H } = p, iw = img.naturalWidth, ih = img.naturalHeight;
-    if (p.adj) img = this.adjustedImage(img, p); // Ü2.4: parlaklık / karşıtlık
+    const dark = opts.darkBg ?? this.darkBg, tile = p.raster && p.adj?.bg != null ? this.pdfTile(ctx, p, X, Y, s) : null; // r6: PDF altlığı
+    if (p.adj) img = this.adjustedImage(img, p, dark); // Ü2.4: parlaklık / karşıtlık
     const ox = X(o[0] + v[0] * H), oy = Y(o[1] + v[1] * H); // sol-üst köşe
     ctx.save();
     for (const rings of p.clips || []) { // kırpma bölgeleri kesiştirilir
@@ -478,23 +481,42 @@ export class Renderer {
     ctx.globalAlpha = p.raster ? 1 - (p.adj?.f || 0) / 100 : opts.imageAlpha ?? p.alpha; // soldurma: zemine karışır
     ctx.transform(u[0] * s * (W / iw), -u[1] * s * (W / iw), -v[0] * s * (H / ih), v[1] * s * (H / ih), ox, oy);
     ctx.imageSmoothingQuality = 'high';
+    if (tile) { // keskin parça tabanın yerine geçer (üst üste binen yarı saydam kenarlar koyulaşmasın)
+      const [a, b, c, d] = tile.box, x0 = a * iw / W, y0 = ih - d * ih / H, w = (c - a) * iw / W, h = (d - b) * ih / H, q = new Path2D();
+      q.rect(0, 0, iw, ih); q.rect(x0, y0, w, h);
+      ctx.drawImage(p.adj ? this.adjustedImage(tile.img, p, dark, tile) : tile.img, x0, y0, w, h);
+      ctx.clip(q, 'evenodd');
+    }
+    if (typeof document !== 'undefined') { // r6: büyük resim uzaktan küçültülmüş kopyasıyla çizilir (src/raster/mip.js)
+      const t = ctx.getTransform?.(), k = t ? Math.max(Math.hypot(t.a, t.b), Math.hypot(t.c, t.d)) * iw / (img.naturalWidth || img.width) : 0;
+      img = mipFor(img, img.naturalWidth || img.width, img.naturalHeight || img.height, k, (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }));
+    }
     ctx.drawImage(img, 0, 0, iw, ih);
     ctx.restore();
   }
+  /** r6: PDF altlığının görünen bölgesi için yüksek çözünürlüklü parça (src/raster/pdfrender.js); gerekmiyorsa null */
+  pdfTile(ctx, p, X, Y, s) {
+    const c = ctx.canvas, t = ctx.getTransform?.(), k = t ? Math.hypot(t.a, t.b) : 1;
+    if (!c || !(k > 0) || t.b || t.c) return null;
+    const x = (px) => ((px - t.e) / t.a - X(0)) / s, y = (py) => (Y(0) - (py - t.f) / t.d) / s;
+    return tileFor(p, [x(0), y(c.height), x(c.width), y(0)], s * k, () => this.request());
+  }
   /** Ü2.4: parlaklık / karşıtlık uygulanmış kopya (en çok 16 MP, son 12 sonuç saklanır); değişiklik yoksa resmin kendisi */
-  adjustedImage(img, p) {
-    const lut = adjustLut(p.adj.b, p.adj.c);
-    if (!lut || typeof document === 'undefined') return img;
-    const key = `${p.adj.b}|${p.adj.c}|${p.src}`, m = (this.adjCache ??= new Map());
+  adjustedImage(img, p, dark = false, tile = null) {
+    if (!needsAdjust(p.adj, dark) || typeof document === 'undefined') return img;
+    const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, tag = `${p.adj.c}${p.adj.mono ? 'm' : ''}${p.adj.bg && dark ? 'd' : ''}`;
+    const key = `${p.adj.b}|${tag}|${p.src}`, m = tile ? (tile.adj ??= new Map()) : (this.adjCache ??= new Map());
     let c = m.get(key);
     if (!c) {
-      const k = Math.min(1, Math.sqrt(16e6 / (img.naturalWidth * img.naturalHeight)));
-      c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      const k = Math.min(1, Math.sqrt(16e6 / (iw * ih)));
+      c = document.createElement('canvas'); c.width = Math.max(1, Math.round(iw * k)); c.height = Math.max(1, Math.round(ih * k));
       const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height);
-      const d = g.getImageData(0, 0, c.width, c.height), a = d.data;
-      for (let i = 0; i < a.length; i += 4) { a[i] = lut[a[i]]; a[i + 1] = lut[a[i + 1]]; a[i + 2] = lut[a[i + 2]]; }
+      const d = g.getImageData(0, 0, c.width, c.height);
+      adjustPixels(d.data, p.adj, dark);
       g.putImageData(d, 0, 0);
-      m.set(key, c); if (m.size > 12) m.delete(m.keys().next().value);
+      m.set(key, c);
+      let px = 0; for (const q of m.values()) px += q.width * q.height; // r6: bellek üst sınırı (≈ 320 MB), en eski önce
+      for (const [o, q] of m) { if (m.size <= 1 || (m.size <= 12 && px <= 80e6)) break; px -= q.width * q.height; m.delete(o); }
     }
     return c;
   }

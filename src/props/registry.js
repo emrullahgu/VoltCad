@@ -40,7 +40,7 @@ export const CATEGORIES = [
 /** Tür adları (qprops.js TYPE_TR'ye ek) */
 const MORE_TYPES = {
   RAY: t('Işın'), XLINE: t('Yapı çizgisi'), SOLID: t('2B katı'), TRACE: tc('özellik', 'İz'), '3DFACE': t('3B yüz'), LEADER: t('Kılavuz'), MULTILEADER: t('Çoklu kılavuz'), MLEADER: t('Çoklu kılavuz'),
-  ACAD_TABLE: t('Tablo'), IMAGE: t('Resim'), WIPEOUT: t('Maske'), ATTDEF: t('Öznitelik tanımı'), MLINE: t('Çoklu çizgi'), REGION: t('Bölge'), '3DSOLID': t('3B katı'), VSOLID: t('3B katı'),
+  ACAD_TABLE: t('Tablo'), IMAGE: t('Resim'), PDFUNDERLAY: t('PDF altlığı'), WIPEOUT: t('Maske'), ATTDEF: t('Öznitelik tanımı'), MLINE: t('Çoklu çizgi'), REGION: t('Bölge'), '3DSOLID': t('3B katı'), VSOLID: t('3B katı'),
   VIEWPORT: t('Görünüm penceresi'), TOLERANCE: t('Tolerans'), OLE2FRAME: 'OLE', OLEFRAME: 'OLE',
 };
 export const typeLabel = (ty) => TYPE_TR[ty] || MORE_TYPES[ty] || ty;
@@ -241,6 +241,8 @@ const justKey = (e) => `${e.halign || 0},${e.valign || 0}`;
 /** Yazının çizildiği nokta: hizalı yazıda hizalama noktası, sola dayalıda başlangıç noktası */
 const textAnchor = (e) => ((e.halign || e.valign) && e.endPoint && (e.endPoint.x !== 0 || e.endPoint.y !== 0) ? e.endPoint : e.startPoint);
 const TSTYLE = { key: 'tstyle', cat: 'text', label: t('Stil'), kind: 'tstyle', get: (e) => String(e.styleName || 'Standard').toUpperCase(), set: (e, v) => { e.styleName = v; } };
+/** Yazı konumu alanları; hold(e): yazı alanlarını taşıyan nesne (öznitelik tanımında e.text olabilir) */
+export const textPos = (hold) => pt('pos', t('Konum'), (e) => textAnchor(hold(e)), moves);
 const TEXT = [
   { key: 'contents', cat: 'text', label: t('İçerik'), kind: 'text', get: (e) => e.text ?? '', set: (e, v) => { e.text = v; } }, TSTYLE,
   { key: 'justify', cat: 'text', label: tc('özellik', 'Hizalama'), kind: 'enum', get: justKey, opts: (c, e) => JUST.filter(([k]) => !/^[35],/.test(k) || (e && justKey(e) === k)),
@@ -251,7 +253,7 @@ const TEXT = [
   { key: 'rotation', cat: 'text', label: t('Dönme açısı'), kind: 'num', unit: 'deg', dir: true, get: (e, c) => deg360((e.rotation || 0) - c.ua), set: (e, v, c) => { e.rotation = v / R2D + c.ua; }, valid: fin },
   { key: 'widthFactor', cat: 'text', label: t('Genişlik faktörü'), kind: 'num', get: (e) => e.xScale || 1, set: (e, v) => { e.xScale = v; }, valid: pos },
   { key: 'oblique', cat: 'text', label: t('Eğiklik'), kind: 'num', unit: 'deg', get: (e) => (e.obliqueAngle || 0) * R2D, set: (e, v) => { e.obliqueAngle = v / R2D; }, valid: (v) => fin(v) && Math.abs(v) <= 85 },
-  ...pt('pos', t('Konum'), textAnchor, moves),
+  ...textPos((e) => e),
   { key: 'upside', cat: 'misc', label: t('Baş aşağı'), kind: 'bool', q: false, get: (e) => (e.generationFlag & 4) === 4 },
   { key: 'backward', cat: 'misc', label: t('Ters yazı'), kind: 'bool', q: false, get: (e) => (e.generationFlag & 2) === 2 },
 ];
@@ -268,7 +270,6 @@ const MTEXT = [
   { key: 'defWidth', cat: 'text', label: t('Tanımlı genişlik'), kind: 'num', unit: 'L', get: (e) => e.rectWidth || 0, set: (e, v) => { e.rectWidth = v; }, valid: nonNeg },
   ...pt('pos', t('Konum'), (e) => e.insertionPoint, moves),
 ];
-const ATTDEF = [{ key: 'tag', cat: 'text', label: t('Etiket'), kind: 'text', get: (e) => e.tag || '' }];
 
 // ------------------------------------------------------------------ blok
 const scaleF = (k, L) => ({ key: k, cat: 'geometry', label: t('Ölçek {k}', { k: L }), kind: 'num', get: (e) => e[k] ?? 1, set: (e, v) => setInsertAxisScale(e, k, v), valid: (v) => fin(v) && v !== 0 });
@@ -367,9 +368,16 @@ const IMAGE = [
   ...pt('pos', t('Konum'), (e) => e.insertionPoint || e.position, moves),
 ];
 
+const PDFU = [ // r6: src/raster/pdfunder.js
+  ...IMAGE.filter((f) => /^(iname|iwidth|iheight|iclip|pos)/.test(f.key)),
+  { key: 'upage', cat: 'misc', label: t('Sayfa'), kind: 'text', get: (e) => String(e._idef?.page ?? '') },
+  ...[['ucontrast', t('Karşıtlık'), 'contrast', 100, 20, 100], ['ufade', t('Soldurma'), 'fade', 0, 0, 80]].map(([key, label, k, d, a, b]) => ({ key, cat: 'misc', label, kind: 'int', q: false, get: (e) => e[k] ?? d, set: (e, v) => { e[k] = v; }, valid: (v, e) => !!e.uPixel && Number.isInteger(v) && v >= a && v <= b })),
+  ...[['umono', t('Tek renk'), 'mono'], ['ubg', t('Zemine uydur'), 'bg']].map(([key, label, k]) => ({ key, cat: 'misc', label, kind: 'bool', q: false, get: (e) => !!e._und?.[k], set: (e, v) => { e._und = { ...e._und, [k]: v ? 1 : 0 }; }, valid: (v, e) => !!e._und })),
+];
+
 const TYPES = {
   LINE, CIRCLE, ARC, LWPOLYLINE: POLY, POLYLINE2D: POLY, POLYLINE3D: POLY3D, ELLIPSE, SPLINE, POINT, RAY, XLINE: RAY,
-  SOLID: SOLID2, TRACE: SOLID2, '3DFACE': SOLID2, TEXT, MTEXT, ATTDEF, INSERT, HATCH, DIMENSION, IMAGE, REGION: [areaF],
+  SOLID: SOLID2, TRACE: SOLID2, '3DFACE': SOLID2, TEXT, MTEXT, INSERT, HATCH, DIMENSION, IMAGE, PDFUNDERLAY: PDFU, REGION: [areaF],
 };
 
 /** Türün bütün alanları (genel + türe özgü + kayıtlı ekler); e: örnek nesne (öznitelik gibi nesneye bağlı alanlar için) */

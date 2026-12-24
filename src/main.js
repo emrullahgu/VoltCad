@@ -64,6 +64,7 @@ import { serialQueue } from './openqueue.js';
 import { installShortcutLabels } from './ui/shortcut-labels.js';
 import { createDialogs } from './ui/dialogs.js';
 import { ownsActivation } from './ui/focus.js';
+import { adoptCurrent, vcadCurrent } from './props/current.js';
 import * as i18n from './i18n.js';
 import { symText, blockText, stateText } from './symtext.js';
 import { applyDom, t, tn, tc, tOut, N_, numLocale, getOutLang, parseNum, fmtNumOut } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
@@ -264,7 +265,7 @@ async function importDialog(accept, filters) {
 $('#fileGroup').append(btnOpen, menu(btnImport, [
   { label: t('VoltCAD projesi aç (.vcad)…'), run: () => importDialog('.vcad', [{ name: t('VoltCAD projesi'), extensions: ['vcad'] }]) },
   { label: t('PDF içe aktar (vektörel → çizgi)…'), run: () => importDialog('.pdf', [{ name: 'PDF', extensions: ['pdf'] }]) },
-  { label: t('Resim / taranmış PDF altlık…'), kbd: 'IMAGE', run: () => imageDialog() },
+  { label: t('Resim / PDF altlığı ekle…'), kbd: 'IMAGE', run: () => editor.run('IMAGE') },
   { label: t('Koordinat dosyası (CSV / TXT)…'), run: () => importDialog('.csv,.txt', [{ name: t('Koordinat'), extensions: ['csv', 'txt'] }]) },
   { label: t('LISP / DCL yükle (.lsp, .dcl)…'), kbd: 'APPLOAD', run: () => importDialog('.lsp,.dcl', [{ name: 'AutoLISP / DCL', extensions: ['lsp', 'dcl'] }]) },
   { label: t('Script çalıştır (.scr)…'), kbd: 'SCRIPT', run: () => importDialog('.scr', [{ name: t('AutoCAD script'), extensions: ['scr'] }]) },
@@ -568,7 +569,7 @@ async function loadBuffer(name, buffer, path = null) {
     app.version = res.db.version || '';
     app.fileName = name; app.filePath = path; app.savePath = null;
     pushRecent(path);
-    editor.currentLayer = doc.layers.has('0') ? '0' : [...doc.layers.keys()][0];
+    adoptCurrent(editor, doc, doc.header); // $CLAYER, $CECOLOR
     $('#empty').classList.add('hidden');
     openedView(renderer); // r6-pafta: VPORTS bölmeleri ya da tümü
     renderLayers(); renderProps(); updateStatus(); updateTitle();
@@ -698,9 +699,10 @@ function newDrawing(tpl = null) {
   else doc.load(tpl?.db || { layers: [{ name: '0', colorIndex: 7 }], blocks: [], entities: [], header: { INSUNITS: 4 } }, name);
   } catch (err) { EXT.fileTabs?.openFailed(); throw err; } // yarım yüklenen şablon sekmesi açık kalmaz
   if (tpl) { doc._dwgSrc = doc._dwgInplace = null; doc.uid = newUid(); doc.dirty = false; if (doc._srcDxf?.acadver < 'AC1018') doc._srcDxf = doc._srcSnap = null; } // şablonun yerine kaydedilmez, kimliğini paylaşmaz; DXF 2000 şablonu yeni çizimi 2000 sürümünde tutmaz
+  adoptCurrent(editor, doc, tpl?.native ? tpl.native.current ?? doc._srcHdr : tpl ? doc.header : null);
   saver.markNew(); // adı kullanıcı vermedi: ilk kayıtta sorulur (sekmelerde "Yeni çizim (2)" de)
   app.fileName = name; app.filePath = null; app.savePath = null;
-  app.version = ''; editor.currentLayer = doc.layers.has('0') ? '0' : [...doc.layers.keys()][0];
+  app.version = '';
   renderer.view = { cx: 0, cy: 0, s: 1 };
   if (tpl && doc.items.size) renderer.zoomExtents(); else renderer.zoomBox(tpl?.view || [0, 0, 420, 297]);
   $('#empty').classList.add('hidden');
@@ -716,10 +718,11 @@ const onDropFiles = async (e) => {
   // Ü5.7: dosya tutamağı (Chromium) bırakma olayı içinde istenir → Kaydet aynı dosyaya yazabilir; yoksa düz File
   const items = [...(e.dataTransfer.items || [])].filter((i) => i.kind === 'file'), files = [...e.dataTransfer.files];
   const got = !desktop && items.length && items[0].getAsFileSystemHandle ? items.map((i) => ({ f: i.getAsFile(), h: i.getAsFileSystemHandle().catch(() => null) })) : files.map((f) => ({ f, h: null }));
-  const own = desktop?.openDropped ? got.map(({ f }) => desktop.openDropped(f).catch(() => null)) : []; // masaüstü: diskteki yoluyla açılır → Ctrl+S aynı dosyaya
-  for (const [i, { f, h }] of got.entries()) {
-    const fh = await h, r = await own[i];
-    if (r?.error) toast(t('Dosya açılamadı: {message}', { message: `${r.name} — ${r.error}` }), true);
+  for (const { f, h } of got) {
+    const fh = await h, pic = f && fh?.kind !== 'directory' ? app.dropImage?.(f) : null; // r6: resim → başvuru / gömme penceresi
+    const r = !pic && desktop?.openDropped ? await desktop.openDropped(f).catch(() => null) : null; // masaüstü: diskteki yoluyla açılır → Ctrl+S aynı dosyaya
+    if (pic) await pic.catch((err) => toast(t('Dosya açılamadı: {message}', { message: `${f.name} — ${err.message}` }), true));
+    else if (r?.error) toast(t('Dosya açılamadı: {message}', { message: `${r.name} — ${r.error}` }), true);
     else if (r) await openAny(r.name, r.data, r.path);
     else if (f && fh?.kind !== 'directory') await openFile(f, fh || null).catch((err) => toast(t('Dosya açılamadı: {message}', { message: `${f.name} — ${err.message}` }), true));
   }
@@ -890,7 +893,7 @@ function askHatch({ scale }) {
 }
 
 // ---------- VoltCAD projesi (.vcad) ----------
-function vcadData() { return doc.toNative({ panel: panelData, panels: panelProject, ucs: editor.modelUcs(), view: packView(doc, null, renderer), app: 'VoltCAD', saved: new Date().toISOString() }); }
+function vcadData() { return doc.toNative({ panel: panelData, panels: panelProject, ucs: editor.modelUcs(), view: packView(doc, null, renderer), current: vcadCurrent(editor), app: 'VoltCAD', saved: new Date().toISOString() }); }
 async function openVcad(name, buffer, path = null) {
   if (!(await openTarget(path))) return;
   const disk = saver.readDisk(path, buffer);
@@ -902,7 +905,7 @@ async function openVcad(name, buffer, path = null) {
     editor.cancel(true); editor.sel.clear();
     doc.loadNative(o, name);
     saver.adoptDisk(disk);
-    editor.setUcs(o.ucs || null);
+    editor.setUcs(o.ucs || null); adoptCurrent(editor, doc, o.current ?? doc._srcHdr);
     if (o.panels?.list?.length) setPanelProject(o.panels); else setPanelProject({ list: [o.panel || newPanel()], cur: 0 }); // projesiz dosyada önceki çizimin panoları kalmaz
     app.fileName = name; app.filePath = path; app.savePath = null; pushRecent(path);
     $('#empty').classList.add('hidden');
@@ -964,7 +967,7 @@ async function attachImage(name, buffer, ext) {
   editor.run('imageplace');
   toast(pxWorld ? t('{name}: {w}×{hh} px — sol alt köşeyi tıklayın (gerçek ölçek)', { name, w, hh }) : t('{name}: {w}×{hh} px — sol alt köşe ve genişlik', { name, w, hh }));
 }
-app.imageDialog = imageDialog;
+app.imageDialog = imageDialog; app.attachImage = attachImage; app.ensureDrawing = ensureDrawing; // r6
 app.drawOrder = (where) => { if (!editor.sel.size) { toast(t('Önce nesne seçin'), true); return; } doc.reorder([...editor.sel], where); toast(where === 'back' ? t('En alta gönderildi') : t('En üste getirildi')); };
 
 // ---------- Aydınlatma (lümen yöntemi) ----------
@@ -1174,7 +1177,7 @@ app.icons = ICON; // şerit ve menü simgeleri (Ü5.4)
 function closeDrawing() {
   doc.load({ layers: [{ name: '0', colorIndex: 7 }], blocks: [], entities: [], header: { INSUNITS: 4 } }, '');
   app.fileName = null; app.filePath = null; app.savePath = null;
-  editor.selWin = null; editor.cancel(); editor.currentLayer = '0';
+  editor.selWin = null; editor.cancel(); adoptCurrent(editor, doc, null);
   $('#empty').classList.remove('hidden');
   renderLayers(); renderProps(); updateStatus(); updateTitle(); renderer.request();
 }

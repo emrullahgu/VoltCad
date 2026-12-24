@@ -252,7 +252,7 @@ test('editableKind ve komut kayıtları', () => {
   assert.equal(TE.editableKind(doc, { type: 'ACAD_TABLE' }), 'table');
   doc.blocks.set('*D1', { name: '*D1', entities: [{ type: 'LINE' }] });
   assert.equal(TE.editableKind(doc, { type: 'DIMENSION', name: '*D1' }), null);
-  for (const [k, v] of [['DTEXT', 'dtext'], ['MTEXT', 'mtextnew'], ['DDEDIT', 'textedit'], ['ED', 'textedit'], ['EATTEDIT', 'attedit'], ['FIND', 'findreplace'], ['BUL', 'findreplace']]) assert.equal(registry.commands[k], v);
+  for (const [k, v] of [['DTEXT', 'dtext'], ['MTEXT', 'mtextnew'], ['DDEDIT', 'textedit'], ['ED', 'textedit'], ['ATTEDIT', 'attedit'], ['FIND', 'findreplace'], ['BUL', 'findreplace']]) assert.equal(registry.commands[k], v);
 });
 
 test('boşaltılan yazı silinir (geri alınabilir); kilitli katmanda düzenleyici açılmaz', async () => {

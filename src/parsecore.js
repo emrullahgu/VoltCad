@@ -17,6 +17,7 @@ import { readHatchSources } from './dwg/hatchread.js'; // r6: AutoCAD ilişkili 
 import { readAcdsSab } from './dwg/acds.js';
 import { gcFromLibredwg } from './gcdxf.js';
 import { xrefInfoFromLibredwg } from './xref.js';
+import { namePdfDefs } from './dwg/nativepdf.js'; // r6: DWG'deki PDF altlığı tanımları
 import { scanDxfImages, readDwgImages, applyImages } from './raster/read.js'; // Ü2.4: IMAGE / IMAGEDEF
 import { dwgSourceOf } from './dwg/inplace/source.js'; // Ü2.6: özgün DWG baytları (yerinde kayıt)
 import { attachDwgProxies, attachGraphicProxies, DWG_PROXY_VERSIONS } from './proxy/dwgproxy.js'; // Ü2.7
@@ -25,7 +26,7 @@ import { stampRaw } from './dwg/inplace/audit.js'; // Ü2.6: okuyucunun bildirme
 import { applyDxfPlotProps } from './plot/layerprops.js'; // Ü4.6: katman 290, saydamlık 440 / 1071
 import { dxfUserInts, dxfHeaderNumbers, SYSVARS } from './sysvars.js'; // d2x/actrec
 import { DRAWING_HEADER_VARS } from './cmdvars.js'; // Ü1.10: FILLETRAD, PDMODE… (çizimde saklanan komut değişkenleri)
-import { dxfCurrentProps } from './props/dxfcel.js'; // Ü3.6
+import { dxfCurrentProps, dwgCurrentProps } from './props/dxfcel.js'; // Ü3.6
 import { fixMLeaderTexts, fixMLeaderColors, resolveMLeaders, mleaderStyleNames } from './dwg/mleaderread.js'; // r5
 import { N_ } from './i18n.js';
 import { fixLoneCr } from './filename.js';
@@ -130,7 +131,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
   const srcDxf = text && !viewer ? sourceDxf(text) : null; // u2-3-dxf-yama: kaynak belge (kayıtta değişmeyen her şey aynen yazılır)
   const dwgSource = isDxf || viewer ? null : dwgSourceOf(buffer); // Ü2.6: yerinde kayıt için özgün bayt kopyası (okumadan önce)
   const dwgVer = isDxf ? '' : dwgVersionOf(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer)) || '';
-  const cel = isDxf ? dxfCurrentProps(buffer) : null; // Ü3.6: $CELTYPE, $CELTSCALE, $CELWEIGHT
+  let cel = isDxf ? dxfCurrentProps(buffer) : null; // Ü3.6: $CELTYPE, $CELTSCALE, $CELWEIGHT; r6: $CLAYER, $CECOLOR
   // LibreDWG'ye verilen kopya: kod sayfası düzeltilir → tanınmayan türler çıkarılır → UTF-8 metin \U+XXXX olur → 4096 bayttan uzun satır işaretlenir
   let raw = buffer;
   if (text) { try { raw = readerBytes(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer), tinfo); } catch { /* özgün baytlarla okunur */ } }
@@ -144,10 +145,10 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
   let unreadProxies = 0;
   let db, skipped = 0, damaged = 0, xref = null, nat = null, raster = null, x2 = null;
   try {
-    ({ db, skipped, damaged } = convertHardened(lib, ptr)); // Ü7: tek bozuk varlık açılışı düşürmez
+    ({ db, skipped, damaged } = convertHardened(lib, ptr, { dwg: !isDxf, linked: !isDxf && dwgVer <= 'AC1015' })); // Ü7: tek bozuk varlık açılışı düşürmez
     try { enrichTables(lib, ptr, db, Dwg_Object_Type); } catch { /* STYLE sabit yükseklik / LTYPE stil başvurusu okunamadı */ }
     if (!isDxf) { try { extractDwgAcis(lib, db); } catch { /* ACIS okunamadı */ } } // d2/dxfpass: 3DSOLID SAT (dwg_free öncesi)
-    if (!isDxf) { try { nat = readDwgNative(lib, ptr, Dwg_Object_Type); } catch { nat = null; } } // Ü2.10b: ölçü / LEADER / MLINE bütün alanlarıyla
+    if (!isDxf) { try { nat = readDwgNative(lib, ptr, Dwg_Object_Type); namePdfDefs(nat.pdf, db); } catch { nat = null; } } // Ü2.10b: ölçü / LEADER / MLINE bütün alanlarıyla
     if (nat?.dvars) { for (const d of db.objects?.DICTIONARY || []) for (const [key, v] of Object.entries(d?.entries || {})) if (/^cannoscale$/i.test(key)) nat.canno = nat.dvars[String(v?.value ?? v).replace(/^0+/, '').toUpperCase()]?.trim() || null; delete nat.dvars; }
     try { readHatchSources(lib, ptr, Dwg_Object_Type, db); } catch { /* ilişki okunamadı: tarama ilişkisiz */ }
     let ext = pass?.ext || null;
@@ -157,6 +158,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
     if (pass) { delete pass.ext; delete pass.extSeq; delete pass.old; } // varlıklara işlendi; ana tarafa ikinci kez gönderilmez
     try { fixMLeaderTexts(db, lib, ptr, Dwg_Object_Type, { version: isDxf ? String(srcDxf?.acadver || db.header?.ACADVER || '') : dwgVer, codepage: lib.dwg_get_codepage(ptr) }); } catch { /* MLEADER yazısı dönüştürücünün verdiği gibi kalır */ } // r5
     try { fixMLeaderColors(db, lib, ptr, Dwg_Object_Type); } catch { /* MLEADER renkleri Bloktan kalır */ } // r5
+    if (!isDxf) { try { cel = dwgCurrentProps(lib, ptr, db); } catch { cel = null; } }
     if (!isDxf) unreadProxies = countUnreadProxies(lib, ptr); // Ü2.7
     try { xref = xrefInfoFromLibredwg(lib, ptr, Dwg_Object_Type, db); } catch { /* dış referans tablosu okunamadı */ }
     try { raster = applyImages(db, text ? scanDxfImages(text) : readDwgImages(lib, ptr, Dwg_Object_Type, db)); } catch { /* resim tanımları okunamadı */ } // Ü2.4
@@ -263,6 +265,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
   sortBlocks(out.blocks, out.x2?.sort); // u2-10a: blok içi çizim sırası, INSERT geometrisi (işçide ya da doc.load'da) kurulmadan önce
   for (const [k, v] of Object.entries(cmdVars)) { try { out.header[k] = SYSVARS.normalize(k, isDxf && SYSVARS.entry(k)?.fromDxf ? SYSVARS.entry(k).fromDxf(v) : v); } catch { /* aralık dışı değer: varsayılan kullanılır */ } }
   if (cel) Object.assign(out.header, cel);
+  if (xref?.insbase) out.header.INSBASE = xref.insbase; // BASE (src/cmdvars.js)
   const cycles = blockCycles(out.blocks);
   if (cycles.length) out.warnings = cycles.map((c) => ({ code: 'blockCycle', blocks: c })); // ana taraf uyarı gösterir
   if (cut) (out.warnings ||= []).push({ code: 'dxfCut' }); // src/ext/openguard.js

@@ -35,6 +35,13 @@ export const rotate = (a) => { const c = Math.cos(a), s = Math.sin(a); return [c
 export const scale = (sx, sy) => [sx, 0, 0, sy, 0, 0];
 export const apply = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
 export const FLIP_OCS = [-1, 0, 0, 1, 0, 0];
+/** Ters OCS'li (extrusion −Z: AutoCAD 3B ayna) INSERT'in dünya koordinatındaki eşdeğeri: X ölçeği ve dönüş işaret değiştirir. Öteki ekleme kendisi döner */
+export function flatInsert(e) {
+  if (!(e?.extrusionDirection?.z < -0.5)) return e;
+  const p = e.insertionPoint || { x: 0, y: 0 };
+  return { ...e, extrusionDirection: { x: 0, y: 0, z: 1 }, insertionPoint: { x: -p.x, y: p.y, z: -(p.z || 0) }, rotation: -(e.rotation || 0),
+    xScale: -(e.xScale ?? 1), zScale: -(e.zScale ?? 1), columnSpacing: -(e.columnSpacing || 0) };
+}
 const TAU = Math.PI * 2;
 
 // ---------- Yardımcılar ----------
@@ -401,6 +408,31 @@ function ellipsePlan(e) {
   return out;
 }
 
+const ONE_CELL = [[0, 0]];
+/** MINSERT hücrelerinin ilk hücreye göre dünya kayması [dx, dy] (ters / eğik OCS'de üstten görünüm) */
+export function* cellOffsets(e, full = false) {
+  const { cols, rows } = minsertGrid(e, full ? Infinity : undefined), a = e.rotation || 0, c = Math.cos(a), s = Math.sin(a), M = ocsMatrix(e);
+  for (let r = 0; r < rows; r++) for (let i = 0; i < cols; i++) { const x = i * (e.columnSpacing || 0), y = r * (e.rowSpacing || 0), u = x * c - y * s, v = x * s + y * c; yield M ? [M[0] * u + M[2] * v, M[1] * u + M[3] * v] : [u, v]; }
+}
+
+/**
+ * Blok içindeki ByBlock nesne, ByLayer eklemede EKLEMENİN katmanından devralır (kendi katmanından değil). İlkel bunu yalnız
+ * gerektiğinde taşır: cl renk, tl çizgi tipi, wl çizgi kalınlığı katmanı (yoksa p.layer).
+ */
+function inheritLayers(e, ctx, out, n0) {
+  const c = e.colorIndex === 0 && ctx.color == null, l = isByBlockLt(e) && ctx.lt == null, w = isByBlockLw(e) && ctx.lw == null;
+  if (!c && !l && !w) return;
+  for (let i = n0; i < out.length; i++) {
+    const p = out[i];
+    if (c && p.color == null && ctx.cl !== p.layer) p.cl = ctx.cl;
+    if (l && p.t === 'pl' && p.lt == null && ctx.tl !== p.layer) p.tl = ctx.tl;
+    if (w && p.t === 'pl' && p.lw == null && ctx.wl !== p.layer) p.wl = ctx.wl;
+  }
+}
+const isByBlockLt = (e) => !!e.lineType && e.lineType.length === 7 && e.lineType.toUpperCase() === 'BYBLOCK';
+const isByBlockLw = (e) => e.lineweight === 30 || e.lineweight === -2;
+const OWN_BLOCK = new Set(['INSERT', 'DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'ACAD_TABLE']);
+
 export function tess(e, ctx, out) {
   if (e.isVisible === false) return;
   const layer = e.layer === '0' && ctx.layer ? ctx.layer : e.layer || '0';
@@ -536,9 +568,11 @@ export function tess(e, ctx, out) {
     }
     case 'TEXT': case 'ATTDEF': case 'ATTRIB': {
       const t = e.type === 'TEXT' ? e : (e.text && typeof e.text === 'object' ? e.text : e);
-      if (e.type === 'ATTRIB' && (e.flags & 1)) break; // görünmez öznitelik
-      if (e.type === 'ATTDEF' && ctx.depth > 0) break;   // blok içi tanımlar gösterilmez
-      let str = e.type === 'ATTDEF' ? (e.tag || t.text) : t.text;
+      // ATTMODE (ATTDISP): 0 hiçbiri, 1 normal (görünmezler gizli), 2 hepsi
+      const inBlk = e.type === 'ATTDEF' && ctx.depth > 0;
+      if (inBlk && !(e.flags & 2)) break; // blok içi tanım gösterilmez; SABİT öznitelik değeriyle çizilir (ATTRIB'i yoktur)
+      if ((inBlk || e.type === 'ATTRIB') && ((e.flags & 1 && ctx.attmode !== 2) || ctx.attmode === 0)) break;
+      let str = e.type === 'ATTDEF' && !inBlk ? (e.tag || t.text) : t.text;
       if (typeof str !== 'string') str = '';
       const moT = tilt ? mo : mul(m, FLIP_OCS); // ATTRIB / ATTDEF: normal yazı alanlarındadır
       const X = tilt || t.extrusionDirection?.z < -0.5 ? moT : m, ha = t.halign || 0, va = t.valign || 0;
@@ -610,8 +644,9 @@ export function tess(e, ctx, out) {
         const pass = ctx.pass || null;
         const start = ctx.budget ? 0 : pass?.whole ? pass.left : budgetShare(pass ? pass.left : TESS_LIMITS.doc, TESS_LIMITS.ref, TESS_LIMITS.rest, TESS_LIMITS.doc);
         const budget = ctx.budget || { left: start, hit: false, seen: out.length, pts: 0 };
-        const childCtx = { ...ctx, layer, color: color, lt, lw, lts, depth: ctx.depth + 1, chain: { name: e.name, up: ctx.chain }, budget };
-        const children = (ents) => { for (const be of ents) { if (!spend(budget)) break; tess(be, childCtx, out); charge(budget, out); } };
+        const childCtx = { ...ctx, layer, color: color, lt, lw, lts, depth: ctx.depth + 1, chain: { name: e.name, up: ctx.chain }, budget,
+          cl: e.colorIndex === 0 && ctx.cl ? ctx.cl : layer, tl: isByBlockLt(e) && ctx.tl ? ctx.tl : layer, wl: isByBlockLw(e) && ctx.wl ? ctx.wl : layer };
+        const children = (ents) => { for (const be of ents) { if (!spend(budget)) break; const n0 = out.length; tess(be, childCtx, out); if (out.length > n0 && !OWN_BLOCK.has(be.type)) inheritLayers(be, childCtx, out, n0); charge(budget, out); } };
         try {
           if (e.type === 'INSERT') {
             const bp = blk.basePoint || { x: 0, y: 0 };
@@ -656,7 +691,12 @@ export function tess(e, ctx, out) {
       } else if (e.type !== 'INSERT' && e.textPoint) {
         dtext(e.textPoint.x, e.textPoint.y, 2.5, e.textRotation || 0, e.text || String(+(e.measurement || 0).toFixed(2)), 'center', 'middle');
       }
-      if (e.attribs) for (const a of e.attribs) { if (ctx.budget && !spend(ctx.budget)) break; tess(a, { ...ctx, layer: ctx.layer, depth: ctx.depth }, out); }
+      if (e.attribs?.length) for (const [dx, dy] of e.columnCount > 1 || e.rowCount > 1 ? cellOffsets(e, ctx.pass?.full) : ONE_CELL) { // MINSERT: öznitelikler her hücrede
+        const extra = dx || dy, am = extra ? mul(m, translate(dx, dy)) : m, bud = ctx.budget || (extra ? ctx.pass : null);
+        if (bud && bud.left <= 0) { if (ctx.budget) bud.hit = true; else bud.truncated = true; break; }
+        if (bud && !ctx.budget) { bud.left -= e.attribs.length; bud.used += e.attribs.length; }
+        for (const a of e.attribs) { if (ctx.budget && !spend(ctx.budget)) break; const n0 = out.length, ac = { ...ctx, m: am, color, lt, lw, lts, cl: layer, tl: layer, wl: layer }; tess(a, ac, out); inheritLayers(a, ac, out, n0); } // ByBlock öznitelik eklemenin özelliklerini alır
+      }
       break;
     }
     case 'HATCH': {
@@ -698,7 +738,7 @@ export function tess(e, ctx, out) {
     case 'LEADER': case 'MULTILEADER': case 'MLEADER': // r5: src/mleaderdraw.js
       if (ctx.depth <= 16) (e.type === 'LEADER' ? drawLeader : drawMLeader)(e, ctx, out, { pl, fill, tess, entColor, m, color, lw, layer, measure: textWidth });
       break;
-    case 'WIPEOUT': case 'IMAGE': {
+    case 'WIPEOUT': case 'IMAGE': case 'PDFUNDERLAY': {
       if (e.type === 'WIPEOUT') { // maske (src/wipeout.js): altındakileri zemin rengiyle örter; çerçeve isteğe bağlı
         const r = wipeoutRing(e);
         if (r) { fill([r], m, { t: 'wipe' }); if (e._frame !== false) pl(r, true); }

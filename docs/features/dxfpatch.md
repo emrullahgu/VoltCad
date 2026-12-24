@@ -52,6 +52,12 @@ Aşağıdaki durumlarda eski yol kullanılır: çizim şablondan baştan yazıl�
 
 Bu durumda, kaynak yoksa ileti verilmez. Diğer durumlarda kullanıcıya nedeni bildirilir.
 
+## Yalnız genel özellik değişince
+
+ACAD_TABLE, MULTILEADER ve LIGHT kaydında yalnız katman, renk, çizgi tipi, tip ölçeği, kalınlık ya da saydamlık değiştiyse kaynak kaydın yalnız bu grupları yazılır (`src/dxf/recommon.js`). Gövde aynen kalır; tablo değişikliği kaybolmaz, dosyadan gelen çoklu kılavuz patlatılmaz.
+
+Kaynaktaki geçerli katman silinmişse `$CLAYER` 0 yazılır.
+
 ## Kayıp raporu
 
 VoltCAD 3B katısı birden çok POLYFACE MESH kaydı olabilir; kaynak tutamaçlarından tanınır, değişince ya da silinince bütün parçaları birlikte yenilenir ya da çıkarılır.
@@ -60,7 +66,7 @@ VoltCAD 3B katısı birden çok POLYFACE MESH kaydı olabilir; kaynak tutamaçla
 
 Bazı değişiklikler yazılamaz. O zaman nesnenin kaynaktaki özgün hali korunur ve kullanıcıya bildirilir. Sessiz silme olmaz.
 
-- Yazıcının hiç yazmadığı nesne. Örnekler: bloğu çözülemeyen ACAD_TABLE, kullanılmayan bir bloğun içeriği.
+- Yazıcının hiç yazmadığı nesne. Örnekler: kullanılmayan bir bloğun içeriği; bloğu çözülemeyen ACAD_TABLE'ın genel özellikler dışındaki değişikliği.
 - Pafta penceresi değişiklikleri. Yazıcı pencerenin özgün tutamacını taşımaz.
 - Hiçbir nesnenin kullanmadığı çizgi tipi. DXF yazıcısı bunu yazmaz (baştan yazımda da).
 

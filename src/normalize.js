@@ -7,7 +7,8 @@ export function normalizeLibredwg(db) {
   const normLw = (e) => {
     if (e && e.type === 'LWPOLYLINE' && typeof e.flag === 'number' && !seen.has(e)) { seen.add(e); e.flag = (e.flag & 512 ? 1 : 0) | (e.flag & 256 ? 128 : 0); }
     if (e?.type === 'ATTDEF' && typeof e.text?.text === 'string') e.text.text = decodeU(e.text.text); // dönüştürücü yalnız bu alanda \U+XXXX'i çözmez
-
+    // gerçek renk (420): libredwg yanında en yakın ACI'yi de verir; indeks geçerli sayılırsa nesne yaklaşık renkte görünür ve gerçek rengi kaybolur
+    if (e && e.color >= 0 && e.color <= 0xffffff && Number.isInteger(e.colorIndex) && e.colorIndex <= 256) e.colorIndex = 257;
     if (e?.attribs) e.attribs.forEach(normLw);
   };
   (db.entities || []).forEach(normLw);

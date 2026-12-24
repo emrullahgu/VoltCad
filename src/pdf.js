@@ -186,7 +186,7 @@ async function pageContent(doc, o) {
   const cmode = o.colorMode || (o.mono ? 'mono' : 'color');
   let sty = null; // geçerli ilkelin çizim stili (o.plotStyle işlev ise)
   // u2-2-ole-onizleme: tc (OLE önizlemesinin gerçek rengi) çizim stiliyle değişmez; siyah-beyaz ve gri kipte griye indirgenir
-  const colorOf = (p) => (p.tc ? (cmode === 'color' ? p.tc : oleGray(p.tc)) : st ? PS.color(st, displayColor(p.color || layerCol(p.layer), false)) : sty?.color ? sty.color : cmode === 'mono' ? '#000000' : cmode === 'gray' ? grayOf(displayColor(p.color || layerCol(p.layer), false)) : displayColor(p.color || layerCol(p.layer), false));
+  const colorOf = (p) => (p.tc ? (cmode === 'color' ? p.tc : oleGray(p.tc)) : st ? PS.color(st, displayColor(p.color || layerCol(p.cl ?? p.layer), false)) : sty?.color ? sty.color : cmode === 'mono' ? '#000000' : cmode === 'gray' ? grayOf(displayColor(p.color || layerCol(p.cl ?? p.layer), false)) : displayColor(p.color || layerCol(p.cl ?? p.layer), false));
   const images = [], imgBySrc = new Map(); // u2-2-ole-onizleme: sayfa görüntü XObject'leri (buildPdf pages[i].images)
   let monoGs = false; // u2-2-ole-onizleme-fix: siyah-beyaz JPEG örtüsü için /GSmono grafik durumu gerekli mi
   const setStroke = (hex) => { if (hex !== curStroke) { ops.push(`${rgb(hex)} RG`); curStroke = hex; } };
@@ -201,16 +201,16 @@ async function pageContent(doc, o) {
     if (st) { const v = PS.lineweight(st); if (v != null) return v * lwk; }
     if (sty?.lw > 0) return sty.lw * lwk;
     if (!o.useLw && !st) return o.lineMm * lwk; // tablo uygulanırken nesne kalınlıkları her zaman çizdirilir (AutoCAD gibi)
-    const L = doc.layers.get(p.layer);
+    const L = doc.layers.get(p.wl ?? p.layer);
     const v = p.lw ?? L?.lw;
     return (v == null || v < 0 ? o.lineMm : Math.max(0.05, v / 100)) * lwk;
   };
   let ltk = null; // PSLTSCALE=1 iken pafta penceresinde desen ölçeği: kâğıt k (pencere ölçeğinden bağımsız)
   const lts = (o.layout?.modelDoc || doc).ltscale || 1; // LTSCALE çizimindir (pafta belgesindeki kopya eski kalabilir)
-  const ltDef = (p) => { const name = p.lt ?? doc.layers.get(p.layer)?.lt; return name ? doc.ltypes.get(name) : null; };
+  const ltDef = (p) => { const name = p.lt ?? doc.layers.get(p.tl ?? p.layer)?.lt; return name ? doc.ltypes.get(name) : null; };
   const dashPt = (p) => {
     if (st) { const d = PS.dash(st); if (d !== undefined) return d && d.map((v) => v * PT); } // sabit (kâğıt) çizgi tipi
-    const L = doc.layers.get(p.layer);
+    const L = doc.layers.get(p.tl ?? p.layer);
     const name = p.lt ?? L?.lt;
     if (!name || name === 'CONTINUOUS' || name === 'BYLAYER' || name === 'BYBLOCK') return null;
     const def = doc.ltypes.get(name);
@@ -283,7 +283,7 @@ async function pageContent(doc, o) {
   const aciHint = (D, e, p) => {
     if (!PS || PS.kind !== 'ctb') return undefined;
     if (p.color) { const ci = e?.colorIndex; return ci >= 1 && ci <= 255 && e.type !== 'INSERT' ? ci : undefined; } // blok içi varlıkların indeksi bilinmez
-    const L = D.layers.get(p.layer);
+    const L = D.layers.get(p.cl ?? p.layer);
     return L?.aci ?? L?.colorIndex;
   };
   // POINT işareti (PDMODE / PDSIZE; renderer.js pointMark ile aynı biçim). PDSIZE ≤ 0: çizim alanı / pencere yüksekliğinin yüzdesi
@@ -310,7 +310,7 @@ async function pageContent(doc, o) {
       if (noPlot.size && noPlot.has(p.layer)) continue; // Ü4.1: NoPlot / Defpoints
       if (o.skipLayer?.(p.layer, D)) continue; // Ü4.6: yayınlama süzgeci (ör. çizdirilmeyen katmanlar)
       sty = styleHook ? styleHook(p, { doc: D, layer: D.layers.get(p.layer) || null }) || null : null;
-      st = PS ? PS.resolve({ hex: p.color || (D.layers.get(p.layer)?.color || '#ffffff'), aci: aciHint(D, it.e, p), layer: p.layer, styleName: p.plotStyle ?? it.e?.plotStyle }) : null;
+      st = PS ? PS.resolve({ hex: p.color || (D.layers.get(p.cl ?? p.layer)?.color || '#ffffff'), aci: aciHint(D, it.e, p), layer: p.layer, styleName: p.plotStyle ?? it.e?.plotStyle }) : null;
       const col = colorOf(p);
       setOc(p.layer);
       { // altlık resmin kendi soluklaştırması "Saydamlığı çizdir" kapalıyken de geçerlidir (AutoCAD resim Fade gibi); yoksa altındaki çizimi örterdi
@@ -460,7 +460,7 @@ async function pageContent(doc, o) {
   if (imgReq.length) { // Ü4.6: görüntü çözümleme (src → {w, h, rgb|rgba|jpeg}); aynı kaynak bir kez gömülür
     const bySrc = new Map();
     for (const r of imgReq) {
-      const ik = r.prim.adj ? `${r.src}|${r.prim.adj.b}|${r.prim.adj.c}|${r.prim.adj.f}` : r.src; // Ü2.4: aynı dosya, farklı parlaklık
+      const ik = r.prim.adj ? `${r.src}|${r.prim.adj.b}|${r.prim.adj.c}|${r.prim.adj.f}|${r.prim.adj.mono || 0}` : r.src; // Ü2.4: aynı dosya, farklı parlaklık
       if (!bySrc.has(ik)) {
         let img = null;
         for (const fn of r.prim.raster ? [...(EXT.pdfImageResolvers || []), o.resolveImage] : [o.resolveImage, ...(EXT.pdfImageResolvers || []), EXT.resolvePlotImage]) {

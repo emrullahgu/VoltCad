@@ -68,7 +68,7 @@ test('CHPROP / CHANGE / COLOR / SETBYLAYER', () => {
   const c = cizim().go('L', '0,0', '100,0', '', '-LAYER', 'M', 'DUVAR', '', 'CHPROP', 'L', '', 'C', 'red', 'LA', 'duvar', 'LW', '0.5', 'S', '2', '');
   let e = c.last('LINE'); assert.deepEqual([e.colorIndex, e.layer, e.lineTypeScale], [1, 'DUVAR', 2]); assert.ok(e.lineweight >= 0 && e.lineweight < 24);
   c.go('U'); assert.equal(c.last('LINE').layer, '0'); c.go('REDO');
-  c.go('SETBYLAYER', 'ALL', '', ''); e = c.last('LINE'); assert.equal(e.colorIndex, 256); assert.equal(e.lineweight, 29);
+  c.go('SETBYLAYER', 'ALL', '', '', ''); e = c.last('LINE'); assert.equal(e.colorIndex, 256); assert.equal(e.lineweight, 29);
   c.go('CHANGE', 'L', '', '0,20'); assert.equal(c.last('LINE').startPoint.y, 20);
   c.go('COLOR', '3', 'C', '0,0', '5'); assert.equal(c.last('CIRCLE').colorIndex, 3);
   c.go('CECOLOR', '12,200,3', 'C', '0,0', '6'); assert.equal(c.last('CIRCLE').color, 0x0cc803);
@@ -146,4 +146,11 @@ test('OOPS, @ ve TEXT Enter: belgeye başka dosya yüklenince önceki çizimin n
 
 test('SELECT / SEC / SEÇ tek işleyiciye gider (iki eklenti aynı adı farklı işleyiciyle kaydetmez)', () => {
   assert.deepEqual(['SELECT', 'SEC', 'SEÇ'].map((k) => registry.commands[k]), ['selectcmd', 'selectcmd', 'selectcmd']);
+});
+
+test('-ATTDEF: sabit yükseklikli yazı stilinde yükseklik sorulmaz', () => {
+  const c = cizim(); c.doc.textStyles.set('SABIT', { name: 'SABIT', font: 'txt.shx', fixedHeight: 5, widthFactor: 1 });
+  c.go('-ATTDEF', '', 'NO', '', 'A1', 'S', 'SABIT', '10,20', '0');
+  const a = c.last('ATTDEF');
+  assert.equal(a.text?.textHeight ?? a.textHeight, 5); assert.equal(c.ed?.tool ?? null, null);
 });

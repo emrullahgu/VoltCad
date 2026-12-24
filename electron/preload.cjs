@@ -6,6 +6,7 @@ const plain = (e) => { throw new Error(String(e?.message || e).replace(/^Error i
 contextBridge.exposeInMainWorld('desktop', {
   isDesktop: true,
   openFile: (filters, opts) => ipcRenderer.invoke('open-file', filters, opts).catch(plain),
+  dropPath: (file) => { try { return webUtils.getPathForFile(file) || null; } catch { return null; } }, // r6: bırakılan resmin yolu (yalnız gerçek dosya nesnesi)
   openPath: (p, opts) => ipcRenderer.invoke('open-path', p, opts),
   // bırakılan dosya: yol yalnız işletim sisteminin verdiği File nesnesinden okunur; sayfanın ürettiği File için boş döner
   openDropped: (file) => { let p = ''; try { p = webUtils.getPathForFile(file); } catch { /* File değil */ } return p ? ipcRenderer.invoke('open-dropped', p) : Promise.resolve(null); },

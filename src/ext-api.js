@@ -242,6 +242,8 @@ export function registerFileImporter(ext, fn) { registry.fileImporters[String(ex
 //   registerPrimFilter((e, prims, doc) => prims | undefined)
 //       doc._build sonrası nesnenin çizim ilkellerini değiştirir (ör. XCLIP kırpması); yeni dizi dönerse yerine konur
 registry.blockWriteHooks = [];
+//   writeView: (doc, run) => run()   DXF / DWG yazılırken çizimin geçici görünümü (r6-blok: açık BEDIT oturumu kaydedilmiş gibi yazılır)
+registry.writeView = null;
 registry.primFilters = [];
 //   registerDxfPrepare((doc) => geriAl)
 //       DXF 2004 yazımından hemen önce belgeye geçici kayıt ekler; dönen işlev yazım bitince (hata olsa da) çağrılır

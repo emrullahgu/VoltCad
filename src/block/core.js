@@ -17,7 +17,7 @@
 // değişiklikleriyle aynı adıma bağlanır (commitBlocks).
 import { srcUnits, dstUnits } from '../options/sysvars.js';
 import { mlBlockRefs } from '../mleaderrefs.js';
-import { mul, translate, rotate, scale } from '../geometry.js';
+import { mul, translate, rotate, scale, apply, flatInsert } from '../geometry.js';
 import { transformEntity } from '../document.js';
 import { newItemId } from '../itemid.js';
 import { freshIdentity } from '../dxfident.js';
@@ -49,9 +49,9 @@ export function allocId(doc) {
 export const editNum = (v, d = 4) => (Number.isFinite(+v) ? String(+(+v).toFixed(d)).replace('.', decimalSep()) : '');
 
 // ---------------------------------------------------------------- blok tablosu
-/** Kullanıcıya gösterilecek bloklar (sistem / dış başvuru blokları hariç), ada göre sıralı */
+/** Kullanıcıya gösterilecek bloklar (sistem / dış başvuru blokları ve görünürlük durumundan türetilenler hariç), ada göre sıralı */
 export function userBlocks(doc) {
-  return [...doc.blocks.entries()].filter(([n, b]) => !isSystemBlock(n) && !isXref(b) && !b?._countTable)
+  return [...doc.blocks.entries()].filter(([n, b]) => !isSystemBlock(n) && !isXref(b) && !b?._countTable && !b?._derived)
     .map(([n]) => n).sort((a, b) => a.localeCompare(b, 'tr'));
 }
 
@@ -198,7 +198,7 @@ export function planBlock(doc, o) {
     if (e.type === 'INSERT' && (e.name === name || blockContains(doc.blocks, e.name, name))) return { error: t('Seçimde "{name}" bloğunun kendisine başvuran ekleme var', { name }) };
   }
   const m = translate(-base[0], -base[1]);
-  const entities = ids.map((id) => { const e = clone(doc.items.get(id).e); freshIdentity(doc, e, { uid: true }); delete e._bedit; transformEntity(e, m); return e; });
+  const entities = ids.map((id) => { const e = clone(doc.items.get(id).e); freshIdentity(doc, e, { uid: true }); delete e._bedit; delete e._bjoin; delete e._bout; transformEntity(e, m); return e; });
   if (o.annotative) paperDefinition(doc, entities, transformEntity); // açıklayıcı blok tanımı kâğıt mm'sindedir
   const before = doc.blocks.get(name) || null;
   // _vis (görünürlük durumları) ve sayım tablosu verisi eski nesne listesine aittir: yeni içerikle taşınmaz
@@ -223,6 +223,7 @@ export function planBlock(doc, o) {
 // ---------------------------------------------------------------- INSERT
 /** Ekleme dönüşümü: dünya ← blok (taban noktası ekleme noktasına) */
 export function insertMatrix(ins, blk) {
+  ins = flatInsert(ins);
   const bp = blk?.basePoint || { x: 0, y: 0 };
   const p = ins.insertionPoint || { x: 0, y: 0 };
   return mul(translate(p.x, p.y), mul(rotate(ins.rotation || 0), mul(scale(ins.xScale ?? 1, ins.yScale ?? 1), translate(-(bp.x || 0), -(bp.y || 0)))));
@@ -233,7 +234,8 @@ export function insertMatrix(ins, blk) {
  * @param {object} doc
  * @param {string} name
  * @param {{pt:number[], sx?:number, sy?:number, sz?:number, uniform?:boolean, rotation?:number (rad), explode?:boolean,
- *          unitScale?:boolean, values?:Object<string,string>, props?:object}} o
+ *          unitScale?:boolean, values?:Object<string,string>, props?:object,
+ *          base?:number[] (blok koordinatı), cols?, rows?, colSp?, rowSp? (MINSERT)}} o
  * @returns {{error?:string, entities?:object[], insert?:object, factor?:number, unitNote?:string}}
  */
 export function planInsert(doc, name, o = {}) {
@@ -255,6 +257,11 @@ export function planInsert(doc, name, o = {}) {
   const insert = { type: 'INSERT', layer: '0', colorIndex: 256, lineType: '', isVisible: true, ...(o.props || {}), name,
     insertionPoint: { x: pt[0], y: pt[1], z: 0 }, xScale: sx, yScale: sy, zScale: sz, rotation: Number.isFinite(o.rotation) ? o.rotation : 0,
     columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } };
+  if (o.base) { // INSERT "Taban noktası": bloğun bu noktası (blok koordinatı) ekleme noktasına oturur
+    const q = apply(insertMatrix(insert, blk), o.base[0], o.base[1]);
+    insert.insertionPoint = { x: 2 * pt[0] - q[0], y: 2 * pt[1] - q[1], z: 0 };
+  }
+  if (o.cols > 1 || o.rows > 1) Object.assign(insert, { columnCount: o.cols || 1, rowCount: o.rows || 1, columnSpacing: o.colSp || 0, rowSpacing: o.rowSp || 0 }); // MINSERT
   const at = attribsFor(blk, insert);
   if (at.length) {
     const vals = o.values || {};

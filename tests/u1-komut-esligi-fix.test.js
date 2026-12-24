@@ -47,7 +47,7 @@ function rig(ents = []) {
 }
 
 // ---------------------------------------------------------------- başlık değişkenleri
-const VALS = { FILLETRAD: 7, CHAMFERA: 2, CHAMFERB: 3, CHAMFERC: 4, CHAMFERD: 30, PLINEWID: 1.5, PDMODE: 35, PDSIZE: -3, MIRRTEXT: 1, PELLIPSE: 0, SPLINETYPE: 5, SPLINESEGS: 12, LUNITS: 4, LUPREC: 3, AUNITS: 1, AUPREC: 0, ANGDIR: 1, ANGBASE: Math.PI / 2 };
+const VALS = { ATTMODE: 2, FILLETRAD: 7, CHAMFERA: 2, CHAMFERB: 3, CHAMFERC: 4, CHAMFERD: 30, PLINEWID: 1.5, PDMODE: 35, PDSIZE: -3, MIRRTEXT: 1, PELLIPSE: 0, SPLINETYPE: 5, SPLINESEGS: 12, LUNITS: 4, LUPREC: 3, AUNITS: 1, AUPREC: 0, ANGDIR: 1, ANGBASE: Math.PI / 2 };
 // PELLIPSE standart DXF başlığında yoktur ve yazılmaz (DWG de DXF çıktısından üretilir): .vcad'de saklanır
 const lib = await LibreDwg.create();
 const parse = (name, buf) => parseDrawing(lib, { Dwg_File_Type, Dwg_Object_Type }, name, buf);
