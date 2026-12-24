@@ -254,6 +254,7 @@ export class CadDocument {
     for (const k of EXT.nativeHooks || []) { try { k.load(this, o.docExt?.[k.key]); } catch (err) { console.warn('Eklenti proje kancası hatası', err); } }
     linkVps(this.layouts, this._x2?.vps || o.docExt?.x2?.vps, normHandle, ensureUid, true); // r6-pafta: önceki sürümün pencere alanları
     this.reindex();
+    this.dirty = false; // kancaların geri yüklediği değişkenler (CTABLESTYLE, ANNOAUTOSCALE…) yeni açılan çizimi kirletmez
     this.emit('load');
   }
 

@@ -12,7 +12,7 @@ import { donut } from './modify2.js';
 import { matchProps, defaultMatchSettings } from './matchprop.js';
 import { reorderIds, mergeOrder, sameOrder } from './draworder.js';
 import { hatchFields, findPattern } from './hatchpat.js';
-import { boundaryPathOf, findRegionAt, ringPath } from './hatchassoc.js';
+import { boundaryPathOf, findRegionAt, ringPath, builderRing } from './hatchassoc.js';
 import { pickRegion } from './gaptol.js';
 import { regionPolylines } from './boundtools.js';
 import { rectParams, createRectArray } from './arrays.js';
