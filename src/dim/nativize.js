@@ -81,7 +81,8 @@ export function dimVarsOf(doc, e) {
   }
   const kept = rec && e.styleName && !RESERVED_RE.test(e.styleName) ? e.styleName : ''; // tabloda olmayan (başka çizimden yapıştırılmış) ad korunur
   // R2007+ değişkenleri AC1018 DSTYLE'ında yazılamaz: VOLTCAD XDATA'sındakiler (_dovr) eklenir; dosyanın DSTYLE'ında varsa o geçerlidir
-  if (e._dsrec) for (const k of LATE_VARS) if (e._dovr?.[k] !== undefined && ovr[k] === undefined) ovr[k] = e._dovr[k];
+  // (ölçünün kendi VOLTCAD_n kaydı varsa değerler ölçeğiyle birlikte zaten oradadır)
+  if (e._dsrec && !rec) for (const k of LATE_VARS) if (e._dovr?.[k] !== undefined && ovr[k] === undefined) ovr[k] = e._dovr[k];
   return { name: kept || base.name || name || 'Standard', style: base, ovr };
 }
 

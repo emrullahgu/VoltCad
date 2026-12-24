@@ -7,7 +7,7 @@ import '../src/ext/dxfpass.js';
 import '../src/ext/dimstyle.js';
 import '../src/ext/annot.js';
 import '../src/ext/dimtools.js';
-import { CadDocument } from '../src/document.js';
+import { CadDocument, transformEntity } from '../src/document.js';
 import { propsFromStyle, normalizeStyle, styleTable, styleFromRecord, isAcadDefaultStandard, overrideDimsChanges, dimXdata, setDimXdata } from '../src/dimstyle.js';
 import { nativizeDim, dimChanges } from '../src/dim/nativize.js';
 import { buildMLeader, normalizeStyle as mlStyle, styleTable as mlStyles } from '../src/mleader.js';
@@ -106,4 +106,33 @@ test('MLEADER stili değişince model, bütün paftalar ve blok tanımları gün
     ed.doc.redo(); assert.deepEqual(hs(), [7, 7, 7, 7]); assert.equal(d._mlStyles.A.h, 7);
     ed.doc.undo();
   }
+});
+
+test('ölçünün kendi DIMSCALE\'i ve yeniden açılıp taşınması / ölçeklenmesi R2007+ değerlerini bozmaz', async () => {
+  const S8 = { DIMFXLON: 1, DIMFXL: 8 }, F = { DIMSCALE: 2, DIMFXLON: 1, DIMFXL: 4 };
+  for (const [st, o] of [[S8, { DIMSCALE: 2, DIMFXL: 4 }], [S8, { DIMSCALE: 2 }], [{}, F], [{ DIMSCALE: 5 }, { DIMFXLON: 1 }], [S8, { DIMFXLON: 0 }], [{ DIMTFILL: 2, DIMTFILLCLR: 3 }, { DIMTFILL: 1 }], [{ DIMJOGANG: 60 }, { DIMJOGANG: 45 }]]) for (const tbl of [true, false]) {
+    const m = JSON.stringify([st, o, tbl]), d = docWith(st, o), want = dims(d)[0]._dv;
+    if (!tbl) delete styleTable(d).S1; // başka çizimden yapıştırılmış ölçü: stili tabloda yok
+    assert.deepEqual(edit(await reopen(d))[0]._dv, want, m);
+    assert.deepEqual(edit(await reopen(await reopen(d)))[0]._dv, want, m + ' 2. kayıt');
+    for (const [M, f] of [[[1, 0, 0, 1, 5, 5], 1], [[0, 1, -1, 0, 0, 0], 1], [[2, 0, 0, 2, 0, 0], 2]]) {
+      const x = await reopen(d);
+      x.modifyIds('dönüştür', [...x.items.keys()], (e) => { transformEntity(e, M); });
+      const e = edit(await reopen(x))[0], w = want && { ...want, ...(want.DIMFXLON ? { DIMFXL: (want.DIMFXL ?? 1) * f } : {}) };
+      const fx = (v) => v && { ...v, ...(v.DIMFXLON ? { DIMFXL: +(v.DIMFXL ?? 1).toFixed(9) } : {}) };
+      assert.deepEqual(fx(e._dv), fx(w), m + M);
+    }
+  }
+});
+
+test('MLEADER stili geri alınınca başka sekmede sonradan düzenlenen blok eski haline dönmez', () => {
+  const d = new CadDocument(), T = mlStyles(d), pd = (d.layouts = [{ name: 'P1', entities: [] }]) && d.paperDoc(d.layouts[0]);
+  T.A = mlStyle({ h: 5 }, 'A');
+  d.blocks.set('BLK', { name: 'BLK', basePoint: P(0, 0), entities: [ml(T.A, 'A')] });
+  const work = structuredClone(T); work.A = mlStyle({ h: 7 }, 'A');
+  assert.equal(commitStyles({ doc: pd }, work), 1);
+  const b = d.blocks.get('BLK');
+  b.entities = [...b.entities, { type: 'LINE', layer: '0', startPoint: P(0, 0), endPoint: P(9, 9) }];
+  pd.undo();
+  assert.equal(b.entities.length, 2);
 });

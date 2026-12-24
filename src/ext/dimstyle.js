@@ -80,7 +80,7 @@ export function commitStyles(ed, doc, state, { label = t('Ölçü stilleri'), re
     doc._dimStyles = clone(st);
     doc.dirty = true;
     if (!blocks.length) return;
-    for (const x of blocks) x.b.entities = x[side];
+    for (const x of blocks) if (x.b.entities === x[side === 'after' ? 'before' : 'after']) x.b.entities = x[side]; // sonradan (başka sekmede) düzenlenen bloğa dokunulmaz
     doc.rebuildAll();
     for (const L of doc.layouts || []) L._doc?.rebuildAll();
   };

@@ -11,7 +11,7 @@ import { recodeBody } from '../proxy/data.js';
 import { STANDARD_MLSTYLE, mlineVertexPairs, mlineStyleOf, mlineStylePairs, mlineStyleFromPairs } from '../mline.js';
 import { retextDim, isAngularDim } from '../dimblock.js';
 import { dimStyleRecords, dimStylePairs, DXF_CODES, LATE_CODES } from '../dimstyle.js';
-import { lateOf, LATE_PAIR } from '../dim/dxfref.js';
+import { lateOf, LATE_PAIR, LATE_KEY } from '../dim/dxfref.js';
 
 const R2D = 180 / Math.PI, D2R = Math.PI / 180;
 export const NATIVE_TYPES = new Set(['DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'LEADER', 'MLINE']);
@@ -493,18 +493,19 @@ function addMissingStyles(w, nat, st) {
     const k = up(decU(n));
     if (!tpl || !k || have.has(k)) continue;
     have.add(k);
-    recs.push(tpl.map(([c, v]) => [c, c === 105 ? w.H() : c === 2 ? w.enc(decU(n)) : v]));
+    recs.push(tpl.filter((p) => p[0] < 1000).map(([c, v]) => [c, c === 105 ? w.H() : c === 2 ? w.enc(decU(n)) : v]));
   }
   if (recs.length) w.addRecords('DIMSTYLE', recs);
 }
 
 /** Dosyadaki DIMSTYLE kayıtlarının değişkenleri (tolerans, birim biçimi, ok blokları, yazı konumu …) geri konur; VoltCAD'de değiştirilen değişken kazanır */
 function mergeDimStyles(w, nat) {
+  const vals = dimStyleValues(w.doc), late = (n) => (vals[n] || n === 'STANDARD' ? null : nat.ds[n]?.find((p) => p[0] === LATE_PAIR)); // stil tablosunda olmayan (VOLTCAD_n) kaydın R2007+ değerleri
+  if (Object.keys(nat.ds).some(late)) w.ensureApp?.('VOLTCAD'); // tablo dizinlerinden önce
   const { P } = w, { s, e } = w.tableRange('DIMSTYLE');
   if (s < 0) return;
   const spots = [];
   for (let i = s + 1; i < e; i++) if (P[i][0] === 0 && P[i][1] === 'DIMSTYLE') { let j = i + 1; while (j < P.length && P[j][0] !== 0) j++; spots.push([i, j]); }
-  const vals = dimStyleValues(w.doc);
   for (const [i, j] of spots.reverse()) {
     const cur = P.slice(i, j), nm = up(decU(first(cur, 2))), src = nat.ds[nm];
     if (!src) continue;
@@ -525,7 +526,8 @@ function mergeDimStyles(w, nat) {
     }
     for (const c of OWN_DS) if (!seen.has(c) && dirty(c)) out.push(cur.find((p) => p[0] === c));
     const xi = cur.findIndex((p) => p[0] >= 1000);
-    if (xi >= 0) out.push(...cur.slice(xi));
+    if (late(nm)) out.push([1001, 'VOLTCAD'], [1000, LATE_KEY], [1000, late(nm)[1]]);
+    else if (xi >= 0) out.push(...cur.slice(xi));
     P.splice(i, j - i, ...out);
   }
 }

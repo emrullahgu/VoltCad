@@ -107,7 +107,7 @@ export function commitStyles(ed, work) {
   const set = (v, side) => {
     md._mlStyles = clone(v); styleTable(md); md.dirty = true;
     if (!blocks.length) return;
-    for (const x of blocks) x.b.entities = x[side];
+    for (const x of blocks) if (x.b.entities === x[side === 'after' ? 'before' : 'after']) x.b.entities = x[side]; // sonradan (başka sekmede) düzenlenen bloğa dokunulmaz
     md.rebuildAll();
     for (const L of md.layouts || []) L._doc?.rebuildAll();
   };
