@@ -17,6 +17,7 @@ import { unitToMeter } from './calc.js';
 import { LW_TABLE } from './geometry.js';
 import { ACI } from './colors.js';
 import { tOut } from './i18n.js';
+import { meet, relate, boxOf, clipStroke, clipFill } from './pdfclip.js'; // r6
 
 const TAU = Math.PI * 2;
 const PT_MM = 25.4 / 72; // 1 punto = 0,3528 mm
@@ -617,9 +618,13 @@ export async function inspectPdf(pdf) {
  *   hedef katman), ocgPrefix (OCG katman adı öneki, varsayılan 'PDF_'), vectors, text, solidFills (false: düz dolgular
  *   hiç alınmaz), fills (false: dolgu → kapalı çizgi), lineweights, linetypes,
  *   arcs, tessArcs, join, arcTol (kâğıtta mm, varsayılan 0,05), joinTol (kâğıtta mm, 0,02), ocgSkip [id],
+ *   clip (true: W kırpma yolları, form ve sayfa kutusu uygulanır), clipBox [x0,y0,x1,y1] (sayfa puntosu, sol alttan: yalnız bu bölge),
  *   annotations (true), skipPageBackground (true), ltscale (çizim LTSCALE), maxEntities
  * @param {object} pdfjs pdf.js modülü (OPS için)
  */
+const rectBox = (b, m) => { const p = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(([x, y]) => ap(m, x, y)), X = p.map((q) => q[0]), Y = p.map((q) => q[1]); return [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]; };
+/** Açık alt yolu kapatır (closeStroke: kapanış çizgisi de çizilir) */
+const shut = (s) => { const a = s.segs[0].p0, z = s.segs[s.segs.length - 1].p3; return s.closed || (a[0] === z[0] && a[1] === z[1]) ? { ...s, closed: true } : { ...s, closed: true, segs: [...s.segs, { t: 'L', p0: z, p3: a }] }; };
 export async function importPdfDoc(pdf, o = {}, pdfjs) {
   const OPS = pdfjs.OPS;
   const unitMm = unitToMeter(o.units ?? 4) * 1000;
@@ -673,7 +678,7 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
   };
 
   const ents = [];
-  const stats = { lines: 0, arcs: 0, circles: 0, ellipses: 0, polylines: 0, hatches: 0, texts: 0, skipped: 0 };
+  const stats = { lines: 0, arcs: 0, circles: 0, ellipses: 0, polylines: 0, hatches: 0, texts: 0, skipped: 0, clipped: 0 };
   const total = pdf.numPages;
   const list = o.pages != null ? parsePageRange(o.pages, total) : [Math.min(Math.max(1, o.page || 1), total)];
   let offX = 0;
@@ -697,6 +702,8 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
     const strokes = []; // {key, piece, props}
     const ops = await page.getOperatorList();
     let st = { m: [1, 0, 0, 1, 0, 0], stroke: 0, fill: 0, lw: 1, dash: null, fs: 0, cs: 0, ws: 0, hs: 1, lead: 0, rise: 0, mode: 0 };
+    if (o.clip !== false) st.clip = meet([0, 0, vp.width, vp.height], o.clipBox || null); // r6: sayfa kutusu ve (altlıktan) istenen bölge
+    let pendClip = false;
     const stack = [];
     const ocStack = [];
     let tm = [1, 0, 0, 1, 0, 0], tlm = [1, 0, 0, 1, 0, 0];
@@ -785,7 +792,9 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
         case OPS.save: stack.push({ ...st }); break;
         case OPS.restore: st = stack.pop() || st; break;
         case OPS.transform: st.m = mulM(st.m, args); break;
-        case OPS.paintFormXObjectBegin: stack.push({ ...st }); if (Array.isArray(args[0]) || ArrayBuffer.isView(args[0])) st.m = mulM(st.m, [...args[0]]); break;
+        case OPS.paintFormXObjectBegin: stack.push({ ...st }); if (Array.isArray(args[0]) || ArrayBuffer.isView(args[0])) st.m = mulM(st.m, [...args[0]]);
+          if (st.clip && args[1]?.length === 4) st.clip = meet(st.clip, rectBox(args[1], mulM(Dm, st.m)));
+          break;
         case OPS.paintFormXObjectEnd: st = stack.pop() || st; break;
         case OPS.beginAnnotation: {
           stack.push({ ...st });
@@ -831,25 +840,35 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
         case OPS.showText: case OPS.showSpacedText: {
           const m = mulM(Dm, mulM(st.m, tm));
           const p = ap(m, 0, st.rise);
-          textRecs.push({ x: p[0], y: p[1], color: st.fill, oc: curOc(), mode: st.mode });
-          tm = mulM(tm, [1, 0, 0, 1, textAdvance(args[0]), 0]);
+          const adv = textAdvance(args[0]), q = ap(m, adv, st.rise), h = ap(m, 0, st.rise + st.fs), r = Math.hypot(h[0] - p[0], h[1] - p[1]);
+          const hid = relate([Math.min(p[0], q[0]) - r * 0.3, Math.min(p[1], q[1]) - r * 0.3, Math.max(p[0], q[0]) + r * 0.3, Math.max(p[1], q[1]) + r * 0.3], st.clip) === 'out'; // r6: kırpma dışında
+          textRecs.push({ x: p[0], y: p[1], color: st.fill, oc: curOc(), mode: st.mode, hid });
+          tm = mulM(tm, [1, 0, 0, 1, adv, 0]);
           break;
         }
+        case OPS.clip: case OPS.eoClip: pendClip = true; break;
         case OPS.constructPath: {
-          if (!opt.vectors) break;
-          const op = args[0];
+          const op = args[0], isClip = pendClip;
+          pendClip = false;
+          if (!opt.vectors && !isClip) break;
           const data = args[1]?.[0] ?? (typeof args[1]?.length === 'number' && typeof args[1][0] === 'number' ? args[1] : null);
           if (!data || typeof data.length !== 'number') break;
           const oc = curOc();
-          if (skipped(oc)) break;
-          const m = mulM(Dm, st.m);
-          const subs = toSubpaths(data, m);
-          if (!subs.length) break;
-          if (op === OPS.stroke || op === OPS.closeStroke) emitStroke(subs, m, oc, op === OPS.closeStroke);
-          else if (op === OPS.fill || op === OPS.eoFill) emitFill(subs, m, oc);
+          if (skipped(oc) && !isClip) break;
+          const m = mulM(Dm, st.m), box = st.clip;
+          let subs = toSubpaths(data, m);
+          if (isClip && st.clip) st.clip = meet(st.clip, boxOf(subs, true) || [0, 0, -1, -1]); // boyama önceki bölgeyle, sonrası yenisiyle
+          if (!subs.length || !opt.vectors || skipped(oc)) break;
+          const rel = relate(boxOf(subs), box);
+          if (rel === 'out') { if (op !== OPS.endPath) stats.clipped++; break; }
+          const paint = subs;
+          if (rel === 'cross') { subs = clipStroke(op === OPS.closeStroke || op === OPS.closeFillStroke || op === OPS.closeEOFillStroke ? subs.map(shut) : subs, box); }
+          const cf = rel === 'cross' ? clipFill(paint, box) : paint;
+          if (op === OPS.stroke || op === OPS.closeStroke) emitStroke(subs, m, oc, rel === 'in' && op === OPS.closeStroke);
+          else if (op === OPS.fill || op === OPS.eoFill) emitFill(cf, m, oc);
           else if (op === OPS.fillStroke || op === OPS.eoFillStroke || op === OPS.closeFillStroke || op === OPS.closeEOFillStroke) {
-            emitFill(subs.map((s) => ({ ...s, segs: s.segs.slice() })), m, oc);
-            emitStroke(subs, m, oc, true);
+            emitFill(cf.map((s) => ({ ...s, segs: s.segs.slice() })), m, oc);
+            emitStroke(subs, m, oc, rel === 'in');
           }
           break;
         }
@@ -898,7 +917,7 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
         // doğrudan eşleşen kayda uygulanır (görünür bir yazı, önceki görünmez OCR yazısı yüzünden düşürülmez).
         const direct = best && bd <= tol ? best : null;
         if (direct && (direct.mode === 3 || direct.mode === 7)) continue; // görünmez yazı (OCR katmanı vb.)
-        if (direct && skipped(direct.oc)) continue;
+        if (direct && (skipped(direct.oc) || direct.hid)) { if (direct.hid) stats.clipped++; continue; }
         if (direct) last = direct;
         const rec = direct || last;
         const oc = rec?.oc || [];
