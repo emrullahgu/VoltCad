@@ -30,6 +30,11 @@ export const TR_APP = 'AcCmTransparency';
 /** Katman saydamlığı XDATA'sı (AutoCAD: 1001 AcCmTransparency / 1071 0x02000000 | alfa); saydam değilse [] */
 export function layerTrPairs(L) { const c = trToCode(L?.transparency); return c ? [[1001, TR_APP], [1071, String(c)]] : []; }
 
+export const DESC_APP = 'AcAecLayerStandard';
+export const layerDesc = (L) => String(L?.desc ?? '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 255);
+/** Katman açıklaması XDATA'sı (AutoCAD: 1001 AcAecLayerStandard / 1000 '' / 1000 açıklama); yoksa [] */
+export function layerDescPairs(L, enc = (s) => s) { const d = layerDesc(L); return d ? [[1001, DESC_APP], [1000, ''], [1000, enc(d)]] : []; }
+
 /**
  * Nesne saydamlığının DXF 440 değeri ya da null (katmandan). Açık alfa paketli (0x02000000 | alfa) ya da libredwg'nin DWG
  * biçiminde (transparencyType 2/3 + alfa baytı) gelir; paketsiz küçük değer alfa değildir (bkz. src/pdf.js primAlpha).

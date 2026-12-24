@@ -2,19 +2,19 @@
 //   LAYER (LA)            katman paneli          · -LAYER (-LA)  komut satırı: [?/Yap/Geçerli/yeNi/Ad değiştir/Aç/Kapat/…]
 //   PROPERTIES (PR CH MO) özellik paneli          (ADCENTER: Ü5.3 designcenter.js)
 //   OPEN · NEW · QSAVE · SAVE · SAVEAS · CLOSE  dosya işlemleri (SAVE AutoCAD'deki gibi farklı kaydet sorar)
-//   UNITS (UN)            birim diyaloğu          · -UNITS (-UN) komut satırı
+//   UNITS · -UNITS: src/ext/units.js
 //   -PAN (-P)             yer değiştirmeyle kaydırma
 //   CAL · QUICKCALC (QC)  ifade hesaplayıcı; şeffaf ('CAL) kullanımda sonuç dış komuta girdi olur
 //   REDRAW (R) · REDRAWALL (RA) · REGENALL (REA)
 //   UNDEFINE · REDEFINE   yerleşik komutu gizler / geri getirir (".KOMUT" ile yine çalışır; yalnız bu oturum)
 //   REINIT                acad.pgp tablosunu kayıttan yeniden yükler
 import { rename } from './layerpalette.js';
+import { layerExtra, isUnreconciled } from './layeropts.js';
 import { registerCommand, registerAction, registerTool, getHost, getSysvar, registry } from '../ext-api.js';
-import { t, tn, getLang } from '../i18n.js';
+import { t, tn } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
 import { ACI } from '../colors.js';
 import { LW_TABLE } from '../geometry.js';
-import { SYSVARS } from '../sysvars.js';
 import { panClTool } from '../cmdline/zoom.js';
 import { evalCal, calText } from '../cmdline/cal.js';
 import { undefine, redefine, pgpState, loadPgp, upName, lookupDefault } from '../cmdline/pgp.js';
@@ -68,45 +68,6 @@ export const UNIT_CHOICES = [
   { v: 4, key: 'Millimeters', tr: 'Milimetre', id: 'u4', alias: ['MM'] }, { v: 5, key: 'cEntimeters', tr: 'Santimetre', id: 'u5', alias: ['CM'] },
   { v: 6, key: 'meTers', tr: 'meTre', id: 'u6' }, { v: 7, key: 'Kilometers', tr: 'Kilometre', id: 'u7', alias: ['KM'] },
 ];
-const unitLabel = (v) => { const u = UNIT_CHOICES.find((x) => x.v === v); return u ? (getLang() === 'tr' ? u.tr : u.key) : String(v); };
-function setUnits(ed, v) {
-  try { SYSVARS.set('INSUNITS', v, { ctx: SYSVARS.ctx || { editor: ed, app: ed.app, doc: ed.doc }, source: 'setvar' }); }
-  catch { ed.doc.units = v; }
-  ed.doc.units = v;
-  ed.app?.onDraftingChange?.();
-  msg(t('Ekleme birimi: {u}', { u: unitLabel(v) }));
-}
-registerCommand(['-UNITS', '-BIRIMLER', '-BİRİMLER'], 'unitscl');
-registerTool('unitscl', (ed) => {
-  let z;
-  return promptTool(ed, {
-    start(tool) {
-      z = tool;
-      prompt(ed, z, t('Ekleme ölçeği birimini girin'), {
-        title: t('BİRİMLER'), keywords: UNIT_CHOICES, inputKind: 'keyword',
-        default: UNIT_CHOICES.find((u) => u.v === ed.doc.units)?.id,
-        onKeyword: (id) => { setUnits(ed, UNIT_CHOICES.find((u) => u.id === id).v); ed.finishTool(); },
-      });
-    },
-  });
-});
-registerCommand(['UNITS', 'BIRIMLER', 'BİRİMLER'], 'units');
-registerAction('units', (ed) => {
-  const h = H();
-  if (!h?.openDlg || !h.h) { ed.run('-UNITS'); return; }
-  const { h: el } = h;
-  h.openDlg((f, resolve, close) => {
-    const sel = el('select', {}, ...UNIT_CHOICES.map((u) => el('option', { value: String(u.v), selected: ed.doc.units === u.v }, unitLabel(u.v))));
-    const ok = () => { setUnits(ed, +sel.value); resolve(true); close(); };
-    f.append(el('h2', {}, t('Çizim birimleri')),
-      el('label', {}, t('Ekleme ölçeği (blok ve resimlerin birimi)'), sel),
-      el('p', { class: 'muted' }, t('Uzunluk türü: ondalık. Açı: ondalık derece, saat yönünün tersi, 0° doğu (AutoCAD varsayılanı).')),
-      el('div', { class: 'actions' },
-        el('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
-        el('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Tamam'))));
-  });
-});
-
 // ---------------------------------------------------------------- CAL / QUICKCALC
 /** Şeffaf CAL bitince sonuç dış komutun istemine girdi olarak gider */
 function calResult(ed, tool, v) {
@@ -226,6 +187,10 @@ export const LAYER_KW = [
   { key: 'Thaw', tr: 'çÖz', id: 'thaw' },
   { key: 'LOck', tr: 'KİLitle', id: 'lock' },
   { key: 'Unlock', tr: 'Kilidi Kaldır', id: 'unlock' },
+  { key: 'MATerial', tr: 'MALzeme', id: 'material' },
+  { key: 'stAte', tr: 'DURum', id: 'state' },
+  { key: 'Description', tr: 'AÇIKlama', id: 'description' },
+  { key: 'rEconcile', tr: 'UZlaştır', id: 'reconcile' },
 ];
 
 function startLayerCl(ed) { ed.run('-LAYER'); }
@@ -312,14 +277,14 @@ export function layerClTool(ed) {
         title: T, keywords: [{ key: 'Plot', tr: 'Çizdir', id: 'p' }, { key: 'No plot', tr: 'Çizdirme', alias: ['NO', 'HAYIR'], id: 'n' }], inputKind: 'keyword', default: 'p', or: false,
         onKeyword: (k) => { ask(t('Katman adlarını girin'), (ls) => ls.forEach((L) => { if (k === 'n') L.plot = false; else delete L.plot; })); return true; },
       });
-      default: return false;
+      default: return layerExtra(id, { ed, z, T, doc, ask, main });
     }
   };
   const list = (pat) => {
     const rows = names(pat).sort((a, b) => a.localeCompare(b, 'tr', { numeric: true })).map((n) => {
       const L = doc().layers.get(n);
-      const st = [L.off ? t('kapalı') : t('açık'), L.frozen ? t('donmuş') : '', L.locked ? t('kilitli') : '', L.plot === false ? t('çizdirilmez') : ''].filter(Boolean).join(', ');
-      return `${n.padEnd(24)} ${st.padEnd(28)} ${L.color || ''} ${L.lt || 'CONTINUOUS'}`;
+      const st = [L.off ? t('kapalı') : t('açık'), L.frozen ? t('donmuş') : '', L.locked ? t('kilitli') : '', L.plot === false ? t('çizdirilmez') : '', isUnreconciled(doc(), n) ? t('uzlaştırılmamış') : ''].filter(Boolean).join(', ');
+      return `${n.padEnd(24)} ${st.padEnd(28)} ${L.color || ''} ${L.lt || 'CONTINUOUS'}${L.desc ? `  ${L.desc}` : ''}`;
     });
     const text = [t('Geçerli katman: "{name}"', { name: ed.currentLayer }), '', ...rows].join('\n');
     if (ed.app?.showText) ed.app.showText(t('Katman listesi'), text); else msg(rows.join(' | '));

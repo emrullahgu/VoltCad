@@ -8,6 +8,7 @@
 //   block  { block: BlokYükü, scale, rotation, layer } çizimden alınmış blok tanımı (JSON) — başka çizimlere eklenebilir
 //   preset { layer, color, layerColor }                geçerli katman / renk ön ayarı
 // Kısayollar (localStorage 'voltcad.shortcuts'): [{ combo: 'Ctrl+Shift+X', label, macro | itemId }]
+import { UNIT_METERS } from './units.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { mul, translate, rotate, scale, apply, tess, newTessPass, primsBBox } from './geometry.js';
 import { LINYE_LAYER } from './electrical.js';
@@ -204,7 +205,7 @@ export function installBlock(doc, payload, { redefine = false } = {}) {
  * 1 yd = 3 ft = 914,4 mm; 1 mi = 5280 ft = 1 609 344 mm; 1 mil (thou) = 0,001 in; 1 µin = 10⁻⁶ in.
  * 18 (AU), 19 (ışık yılı), 20 (parsek) ve 0 (birimsiz) çevrilmez.
  */
-export const UNIT_MM = { 1: 25.4, 2: 304.8, 3: 1609344, 4: 1, 5: 10, 6: 1000, 7: 1e6, 8: 25.4e-6, 9: 0.0254, 10: 914.4, 11: 1e-7, 12: 1e-6, 13: 1e-3, 14: 100, 15: 1e4, 16: 1e5, 17: 1e12 };
+export const UNIT_MM = Object.fromEntries(Object.entries(UNIT_METERS).map(([k, m]) => [k, +(m * 1000).toPrecision(15)]));
 export const UNIT_NAMES = { 0: t('birimsiz'), 1: t('inç'), 2: 'ft', 3: 'mi', 4: 'mm', 5: 'cm', 6: 'm', 7: 'km', 8: 'µin', 9: t('mil (0,001 in)'), 10: 'yd', 11: 'Å', 12: 'nm', 13: 'µm', 14: 'dm', 15: 'dam', 16: 'hm', 17: 'Gm', 18: 'AU', 19: t('ışık yılı'), 20: 'pc' };
 /** Kaynak çizim biriminden hedef birime ölçek (biri bilinmiyor / birimsiz ise 1) */
 export function unitFactor(from, to) {

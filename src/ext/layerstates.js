@@ -79,7 +79,7 @@ function commitEdits(r, label) {
   return true;
 }
 
-function restoreNamed(name, opts = {}) {
+export function restoreNamed(name, opts = {}) {
   const st = getState(mdoc(), name);
   if (!st) { msg(t('"{name}" katman durumu yok', { name }), true); return false; }
   return restoreState(st, opts);
@@ -101,7 +101,7 @@ function applyPreset(key) {
   if (ok) msg(tn('{name}: {n} katman değişti{note}', r.edits.length, { name: p.name, note: r.keptThawed ? t(' (geçerli katman "{keptThawed}" dondurulmadı)', { keptThawed: r.keptThawed }) : '' }));
   return ok;
 }
-function saveCurrent(name, { desc = '', mask = DEFAULT_MASK, overwrite = false } = {}) {
+export function saveCurrent(name, { desc = '', mask = DEFAULT_MASK, overwrite = false } = {}) {
   const doc = mdoc();
   const st = saveState(doc, captureState(doc, name, { desc, mask, current: H().editor.currentLayer }), { overwrite });
   H().updateTitle?.();

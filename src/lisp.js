@@ -1,5 +1,6 @@
 // VoltCAD AutoLISP yorumlayıcısı (alt küme). Not: Lisp#eval kendi ifade değerlendiricimizdir, JavaScript eval() kullanılmaz. Korumalı alanda çalışır: dosya sistemi / ağ / JS erişimi yoktur.
 // Tam sayılar BigInt (AutoLISP INT, bölme kesirli kısmı atar), gerçek sayılar Number (REAL).
+import { unitsOf, isDecimal, formatLength, formatDirection, parseLength, parseAngle, convertInput } from './units.js';
 import { cleanMText } from './geometry.js';
 import { SYSVARS, sysvarToLisp } from './sysvars.js';
 import { t } from './i18n.js';
@@ -300,10 +301,12 @@ export class Lisp {
     d('STRCASE', ([s, lower]) => (truthy(lower) ? str(s).toLocaleLowerCase('tr') : str(s).toLocaleUpperCase('tr')));
     d('ITOA', ([n]) => int(n).toString()); d('ATOI', ([s]) => BigInt(parseInt(str(s), 10) || 0)); d('ATOF', ([s]) => parseFloat(str(s).replace(',', '.')) || 0);
     d('CHR', ([n]) => String.fromCharCode(Number(int(n)))); d('ASCII', ([s]) => BigInt(str(s).charCodeAt(0) || 0));
-    d('RTOS', ([n, mode, prec]) => num(n).toFixed(prec == null ? 4 : Number(int(prec))));
-    d('ANGTOS', ([a, mode, prec]) => { const p = prec == null ? 0 : Number(int(prec)); return ((num(a) / D2R) % 360).toFixed(p); });
-    d('DISTOF', ([s]) => { const v = parseFloat(str(s).replace(',', '.')); return isNaN(v) ? null : v; });
-    d('ANGTOF', ([s]) => { const v = parseFloat(str(s).replace(',', '.')); return isNaN(v) ? null : v * D2R; });
+    // kip verilmezse çizimin LUNITS / LUPREC / AUNITS / AUPREC değerleri (AutoCAD)
+    const uo = (lin, mode, prec) => { const dd = this.host.doc, u = unitsOf(dd), i = (x) => Number(int(x)); if (lin) { if (mode != null) u.lunits = i(mode); if (prec != null) u.luprec = Math.max(0, Math.min(15, i(prec))); } else { if (mode != null) u.aunits = i(mode); if (prec != null) u.auprec = Math.max(0, Math.min(15, i(prec))); else if (dd?.header?.AUPREC == null) u.auprec = 0; } return u; };
+    d('RTOS', ([n, mode, prec]) => formatLength(num(n), uo(true, mode, prec), { fixed: true }));
+    d('ANGTOS', ([a, mode, prec]) => formatDirection(num(a) / D2R, uo(false, mode, prec), { fixed: true, bare: true }));
+    d('DISTOF', ([s, mode]) => { const u = uo(true, mode); if (!isDecimal(u)) { const q = parseLength(str(s), u); return Number.isFinite(q) ? q : null; } const v = parseFloat(str(s).replace(',', '.')); return isNaN(v) ? null : v; });
+    d('ANGTOF', ([s, mode]) => { const u = uo(false, mode); if (u.aunits || u.angbase || u.angdir) { const q = parseAngle(str(s), u); return Number.isFinite(q) ? q * D2R : null; } const v = parseFloat(str(s).replace(',', '.')); return isNaN(v) ? null : v * D2R; });
     d('WCMATCH', ([s, p]) => bool(wcmatch(str(s), str(p))));
     d('VL-STRING-SEARCH', ([p, s, st]) => { const i = str(s).indexOf(str(p), st == null ? 0 : Number(int(st))); return i < 0 ? null : BigInt(i); });
     d('VL-STRING-SUBST', ([n, p, s, st]) => { const S = str(s); const i = S.indexOf(str(p), st == null ? 0 : Number(int(st))); return i < 0 ? S : S.slice(0, i) + str(n) + S.slice(i + p.length); });
@@ -387,8 +390,8 @@ export class Lisp {
       }
     };
     d('GETREAL', getNum(false)); d('GETINT', getNum(true));
-    d('GETDIST', async (a) => { const [p, msg] = typeof a[0] === 'string' ? [null, a[0]] : [a[0], a[1]]; const r = await this.host.getPoint(msg ?? t('Mesafe: '), p ? pt(p) : null, ig(), true); if (r == null) return null; if (typeof r === 'string') { const v = Number(r.replace(',', '.')); return isNaN(v) ? null : v; } if (!p) { const q = await this.host.getPoint(t('İkinci nokta: '), r); return q ? Math.hypot(q[0] - r[0], q[1] - r[1]) : null; } const b = pt(p); return Math.hypot(r[0] - b[0], r[1] - b[1]); });
-    d('GETANGLE', async (a) => { const [p, msg] = typeof a[0] === 'string' ? [null, a[0]] : [a[0], a[1]]; const r = await this.host.getPoint(msg ?? t('Açı: '), p ? pt(p) : null, ig(), true); if (r == null) return null; if (typeof r === 'string') { const v = Number(r.replace(',', '.')); return isNaN(v) ? null : v * D2R; } const b = p ? pt(p) : r; const q = p ? r : await this.host.getPoint(t('İkinci nokta: '), r); let ang = Math.atan2(q[1] - b[1], q[0] - b[0]); if (ang < 0) ang += 2 * Math.PI; return ang; });
+    d('GETDIST', async (a) => { const [p, msg] = typeof a[0] === 'string' ? [null, a[0]] : [a[0], a[1]]; const r = await this.host.getPoint(msg ?? t('Mesafe: '), p ? pt(p) : null, ig(), true); if (r == null) return null; if (typeof r === 'string') { const v = Number(convertInput(r, uo(true), { kind: 'distance' }).replace(',', '.')); return isNaN(v) ? null : v; } if (!p) { const q = await this.host.getPoint(t('İkinci nokta: '), r); return q ? Math.hypot(q[0] - r[0], q[1] - r[1]) : null; } const b = pt(p); return Math.hypot(r[0] - b[0], r[1] - b[1]); });
+    d('GETANGLE', async (a) => { const [p, msg] = typeof a[0] === 'string' ? [null, a[0]] : [a[0], a[1]]; const r = await this.host.getPoint(msg ?? t('Açı: '), p ? pt(p) : null, ig(), true); if (r == null) return null; if (typeof r === 'string') { const v = Number(convertInput(r, uo(false), { kind: 'angle', angle: 'dir' }).replace(',', '.')); return isNaN(v) ? null : v * D2R; } const b = p ? pt(p) : r; const q = p ? r : await this.host.getPoint(t('İkinci nokta: '), r); let ang = Math.atan2(q[1] - b[1], q[0] - b[0]); if (ang < 0) ang += 2 * Math.PI; return ang; });
     d('GETORIENT', (a) => this.globals.get(sym('GETANGLE'))(a));
     d('GETSTRING', async (a) => { const [sp, msg] = typeof a[0] === 'string' ? [false, a[0]] : [truthy(a[0]), a[1]]; const r = await this.host.getString(msg ?? t('Metin: '), sp); return r ?? ''; });
     d('GETKWORD', async ([msg]) => { const g = ig(); for (;;) { const r = await this.host.getString(msg ?? t('Seçenek: ')); if (r == null || r === '') { if (g && g.bits & 1n) continue; return null; } const k = kwMatch(g, r); if (k) return k; this.out('\n' + t('Geçersiz seçenek.')); } });

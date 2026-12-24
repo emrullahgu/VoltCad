@@ -85,11 +85,15 @@ export function readDxfText(buf) {
   if (u8.length < 8) return null;
   const head = latin1(u8.subarray(0, Math.min(u8.length, 65536)));
   if (head.startsWith('AutoCAD Binary DXF')) return null;
+  return dxfDecoder(u8, head).decode(u8);
+}
+/** DXF baytlarının metin çözücüsü */
+export function dxfDecoder(u8, head = latin1(u8.subarray(0, Math.min(u8.length, 65536)))) {
   const ver = /\$ACADVER\s*\r?\n\s*1\s*\r?\n\s*(AC\d{4})/.exec(head)?.[1] || '';
   const cp = /\$DWGCODEPAGE\s*\r?\n\s*3\s*\r?\n\s*(\S+)/.exec(head)?.[1] || '';
   let dec;
   try { dec = new TextDecoder(ver >= 'AC1021' ? 'utf-8' : codepageLabel(cp)); } catch { dec = new TextDecoder('windows-1252'); }
-  return dec.decode(u8);
+  return dec;
 }
 
 // ---------------------------------------------------------------- tarama (ezdxf DXFTagStorage benzeri)

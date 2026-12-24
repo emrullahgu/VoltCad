@@ -1926,6 +1926,7 @@ app.lispCommand = (name) => {
   return true;
 };
 app.focusCommand = () => $('#cmdInput').focus();
+app.onUnitsChange = () => { updateStatus(); renderProps(); }; // LUNITS, LUPREC, AUNITS, AUPREC, ANGBASE, ANGDIR
 app.onDraftingChange = () => { refreshToggles(); savePrefs(); }; // Ü1.6: POLARANG, AUTOSNAP, DYNMODE, GRIDMODE, ORTHOMODE (SETVAR / ad yazma)
 app.cmdText = () => $('#cmdInput').value;
 $('#cmdInput').addEventListener('input', () => { if (editor.dyn) renderer.requestOverlay(); });

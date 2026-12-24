@@ -6,6 +6,7 @@
 //   daire A = π·r², çevre 2·π·r; elips A = π·a·b (çevre sayısal: Simpson ile ∫√(a²sin²t + b²cos²t) dt)
 //   yay/elips yayı alanı: yay + kapatan kiriş (Green teoremi): A = ½·a·b·Δt + ½·(x₁·y₀ − x₀·y₁) (merkeze göre)
 // AutoCAD AREA/MEASUREGEOM kabulü: açık nesne, uçları birleştiren kirişle kapalıymış gibi alanlanır; kiriş uzunluğu çevreye katılmaz.
+import { UNIT_METERS } from './units.js';
 import { tess, I } from './geometry.js';
 import { regionAreaInfo } from './region.js';
 import { t } from './i18n.js';
@@ -258,7 +259,7 @@ function inRing(x, y, r) {
 }
 
 /** Çizim birimi (INSUNITS) → m çarpanı (tanım gereği kesin değerler: 1 in = 25,4 mm, 1 ft = 0,3048 m) */
-export const UNIT_TO_M = { 1: 0.0254, 2: 0.3048, 4: 0.001, 5: 0.01, 6: 1, 7: 1000 };
+export const UNIT_TO_M = UNIT_METERS;
 
 /** Alanı m²'ye çevirir; birim bilinmiyorsa null */
 export const toSquareMeters = (A, units) => (UNIT_TO_M[units] ? A * UNIT_TO_M[units] ** 2 : null);

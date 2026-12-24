@@ -211,6 +211,7 @@ function cell(L, c) {
     case 'lt': return text(L.lt || 'Continuous', t('Çizgi tipi'), (b) => inline(b, ltSelect(L), (v) => setLt(targets(name), v)));
     case 'lw': return text(lwText(L), t('Çizgi kalınlığı (mm)'), (b) => inline(b, lwSelect(L), (v) => setProps(targets(name), { lw: v === '' ? null : +v }, t('Çizgi kalınlığı: {name}', { name }))));
     case 'tr': return text(String(+L.transparency || 0), t('Saydamlık (%0–90)'), (b) => inline(b, h('input', { type: 'number', min: '0', max: '90', value: String(+L.transparency || 0) }), (v) => { if (String(v).trim() !== '') setProps(targets(name), { transparency: v }, t('Saydamlık: {name}', { name })); }));
+    case 'desc': return text(L.desc || '', L.desc || t('Açıklama'), (b) => inline(b, h('input', { value: L.desc || '', maxlength: '255' }), (v) => setProps(targets(name), { desc: v }, t('Açıklama: {name}', { name }))));
     default: return h('span', { class: 'lp-c num' }, counts.get(name) ? fmtNum(counts.get(name), 0) : '');
   }
 }

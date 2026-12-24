@@ -8,6 +8,9 @@
 // DWG girişinde plotFlag doğrudur; nesne saydamlığı libredwg'nin verdiği kadarıyla kullanılır (primAlpha), katman
 // saydamlığı DWG'den okunamaz.
 
+import { dxfDecoder } from '../dxfpass.js';
+import { decodeU } from '../dxf/sourcedoc.js';
+
 const PACKED = 0x02000000; // DXF 440 / 1071: 0x02000000 | alfa (0..255); 0 = ByLayer, 0x01000000 = ByBlock
 const LF = 10, CR = 13, SP = 32, TAB = 9;
 
@@ -22,6 +25,7 @@ export function alphaToPercent(v) {
 export function layerPlotProps(l) {
   const o = {};
   if (l?.plotFlag === 0 || l?.plotFlag === false) o.plot = false;
+  if (l?.layerDescription) o.desc = l.layerDescription;
   if (l?.transparencyPct > 0) o.transparency = Math.min(90, l.transparencyPct);
   return o;
 }
@@ -39,10 +43,10 @@ export function scanDxfPlotProps(u8) {
   if (str(0, Math.min(n, 18)) === 'AutoCAD Binary DXF') return null;
   const layers = new Map(), ents = new Map();
   let pos = n > 2 && u8[0] === 0xef && u8[1] === 0xbb && u8[2] === 0xbf ? 3 : 0;
-  let section = '', type = '', handle = null, sub = 0, group = false, app = null, plot = true, tr = null, code440 = null, wantSection = false, flags = null, off = null, name = '', aci = 0;
+  let section = '', type = '', handle = null, sub = 0, group = false, app = null, plot = true, tr = null, code440 = null, wantSection = false, flags = null, off = null, name = '', aci = 0, desc = [];
   const flush = () => {
     // tutamaçsız eski DXF (R12): katman adıyla ('n|AD')
-    if (type === 'LAYER' && section === 'TABLES') { if (handle || name) layers.set(handle || 'n|' + name, { plot, tr: tr ?? 0, flags, off, aci }); return; }
+    if (type === 'LAYER' && section === 'TABLES') { if (handle || name) layers.set(handle || 'n|' + name, { plot, tr: tr ?? 0, flags, off, aci, ...(desc.length > 1 ? { desc: desc[desc.length - 1] } : {}) }); return; }
     if (!handle) return;
     if (code440 != null && (section === 'ENTITIES' || section === 'BLOCKS')) ents.set(handle, code440);
   };
@@ -61,7 +65,7 @@ export function scanDxfPlotProps(u8) {
     if (neg) continue;
     if (code === 0) {
       flush();
-      type = str(a, b).toUpperCase(); handle = null; sub = 0; group = false; app = null; plot = true; tr = null; code440 = null; flags = null; off = null; name = ''; aci = 0;
+      type = str(a, b).toUpperCase(); handle = null; sub = 0; group = false; app = null; plot = true; tr = null; code440 = null; flags = null; off = null; name = ''; aci = 0; desc = [];
       wantSection = type === 'SECTION';
       if (type === 'ENDSEC') section = '';
       continue;
@@ -69,7 +73,7 @@ export function scanDxfPlotProps(u8) {
     if (wantSection && code === 2) { section = str(a, b).toUpperCase(); wantSection = false; continue; }
     if (section !== 'TABLES' && section !== 'ENTITIES' && section !== 'BLOCKS') continue;
     if (code === 1001) { app = str(a, b).toUpperCase(); continue; }
-    if (app !== null) { if (code === 1071 && app === 'ACCMTRANSPARENCY') tr = alphaToPercent(parseInt(str(a, b), 10)); continue; }
+    if (app !== null) { if (code === 1071 && app === 'ACCMTRANSPARENCY') tr = alphaToPercent(parseInt(str(a, b), 10)); else if (code === 1000 && type === 'LAYER' && app === 'ACAECLAYERSTANDARD') desc.push(u8.slice(a, b)); continue; }
     if (code === 100) sub++;
     else if (code === 102) group = u8[a] === 0x7b || str(a, b).startsWith('{');
     else if (group) continue;
@@ -90,10 +94,13 @@ export function applyDxfPlotProps(db, buffer) {
   const u8 = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
   let scan = null;
   try { scan = scanDxfPlotProps(u8); } catch { /* taranamadı: katmanlar çizdirilir sayılır */ }
+  let dec = null;
+  const text = (b) => decodeU((dec ||= dxfDecoder(u8)).decode(b)).trim();
   for (const L of db?.tables?.LAYER?.entries || []) {
     const r = (L?.handle != null && scan?.layers.get(normH(L.handle))) || scan?.layers.get('n|' + String(L?.name ?? '').toUpperCase());
     L.plotFlag = r && !r.plot ? 0 : 1;
     if (r?.tr) L.transparencyPct = r.tr;
+    if (r?.desc?.length) { const d = text(r.desc); if (d) L.layerDescription = d; }
     // Ü2.10a: LibreDWG DXF girişinde katman durumunu yanlış bitlerden okur (kilitli → "yeni pencerede donuk", "yeni pencerede donuk" → kapalı,
     // kapalı → açık). DXF: 70 → 1 donuk, 2 yeni pencerede donuk, 4 kilitli; 62 eksi → kapalı
     if (r?.flags != null) { L.frozen = !!(r.flags & 1); L.frozenInNew = !!(r.flags & 2); L.locked = !!(r.flags & 4); }
