@@ -54,5 +54,21 @@
   "Klasör bulunamadı (taşınmış ya da ağ sürücüsü kopmuş olabilir).": "The folder was not found (it may have been moved, or the network drive may be disconnected).",
   "Sürücüye yazılırken hata oluştu (bağlantı kopmuş ya da disk arızalı olabilir). Dosyanın önceki hali duruyor; başka bir sürücüye kaydedin.": "An error occurred while writing to the drive (the connection may be lost or the disk may be failing). The previous version of the file is intact; save to another drive.",
   "Dosya bu sürücünün izin verdiği boyutu aşıyor; başka bir sürücü seçin.": "The file is larger than this drive allows; choose another drive.",
-  "Kayıt yarıda kesildi ve dosya bozuldu. Önceki sağlam hali şurada: {path}": "Saving was interrupted and the file was damaged. The previous good version is here: {path}"
+  "Kayıt yarıda kesildi ve dosya bozuldu. Önceki sağlam hali şurada: {path}": "Saving was interrupted and the file was damaged. The previous good version is here: {path}",
+  "Yeniden aç": "Reopen",
+  "Bekle": "Wait",
+  "Zorla yeniden başlat": "Force restart",
+  "Bellek yetmediği için çizim penceresi kapandı.": "The drawing window closed because the computer ran out of memory.",
+  "Çizim penceresi beklenmedik biçimde kapandı.": "The drawing window closed unexpectedly.",
+  "Diskteki dosyalarınız değişmedi. Kaydedilmemiş çalışmanın son otomatik kaydı saklandı; pencere yeniden açılınca Çizim Kurtarma Yöneticisi ile geri alabilirsiniz.": "Your files on disk have not changed. The last autosave of your unsaved work was kept; when the window reopens you can restore it with the Drawing Recovery Manager.",
+  "Program yanıt vermiyor.": "The program is not responding.",
+  "Büyük bir işlem sürüyor olabilir; beklerseniz hiçbir şey kaybolmaz. Zorla yeniden başlatırsanız son otomatik kayıttan sonraki değişiklikler kaybolur.": "A large operation may still be running; if you wait, nothing is lost. If you force a restart, changes made after the last autosave are lost.",
+  "{n} resim dosyasının sonu eksik ya da bozuk ({names}): resmin bir bölümü boş görünür. Dosyayı kaynağından yeniden kopyalayın.": {
+    "one": "The end of {n} image file is missing or damaged ({names}): part of the image appears blank. Copy the file again from its source.",
+    "other": "The end of {n} image files is missing or damaged ({names}): part of each image appears blank. Copy the files again from their source."
+  },
+  "PDF dosyasının sonu eksik (yarım kopyalanmış olabilir): sayfa ya da çizgi eksik olabilir.": "The end of the PDF file is missing (it may have been copied only partly): pages or lines may be missing.",
+  "Dosyanın sonu eksik (yarım kopyalanmış olabilir): resmin bir bölümü boş görünebilir.": "The end of the file is missing (it may have been copied only partly): part of the image may appear blank.",
+  "Dosyanın sonu eksik": "End of file missing",
+  "Dosya yarım, bozuk ya da çizim stili tablosu (.ctb / .stb) değil.": "The file is cut off, damaged or not a plot style table (.ctb / .stb)."
 }

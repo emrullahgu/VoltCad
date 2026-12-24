@@ -1,0 +1,70 @@
+# Bozuk ve yarım dosyalar, kurtarma
+
+Yarım kopyalanmış, bozulmuş ya da kasıtlı bozuk dosyalar için ilkeler:
+
+* Okunabilen her şey açılır; eksik kalan **her zaman** bildirilir.
+* Özgün dosyanın üzerine yazılmaz.
+* Uzun süren açılıştan vazgeçilebilir, program donmaz.
+
+## Hasarlı çizim açılınca
+
+| Dosya | Yapılan |
+|---|---|
+| DWG 2000, 2004, 2010, 2013, 2018 | Sağlama toplamı (CRC) tutmayan kayıtlar ayıklanır, kalanlar açılır. Nesne haritası kayıpsa sağlam kayıtlar taranarak bulunur (`src/dwg/repair.js`). |
+| DXF (metin, ikili) | Yarım son nesne atılır, açık kalan blok ve bölümler kapatılır, araya giren çöp satırlar geçilir, okunamayan sayı yerine 0 yazılır (`src/dxf/repair.js`). |
+| .vcad | Yarım JSON ya da zip baştan okunabildiği yere kadar açılır; zip girdilerinin CRC'si denetlenir (`src/vcadrecover.js`). |
+
+DXF'te sağlama toplamı olmadığından ayrıca **eksiksizlik denetimi** vardır (`src/dxf/complete.js`): dosyadaki nesne, katman ve blok
+kayıtları sayılır, okunanlarla karşılaştırılır. Sayı tutmazsa ya da nesne adı, tutamaç, alt sınıf adı, blok adı, kod sayfası bozuksa
+çizim eksik olabilir diye bildirilir.
+
+Açılışta kapatılana kadar duran bir pencere neyin kaybolduğunu yazar. Belge "hasarlı" işaretlenir: **Kaydet** yeni ad sorar, özgün
+dosyanın adı seçilse de üzerine yazılmaz. DWG yerinde kaydedilmez.
+
+Eskiden 11–18 sn süren (bazıları hiç bitmeyen) bozuk DWG açılışının nedeni, okuyucunun CRC'ye bakmadan çöp kayıtları nesne sanıp
+milyarlarca tur dönmesiydi. Ayıklamadan sonra aynı dosyalar yaklaşık 60 ms'de okunur.
+
+## KURTAR (RECOVER)
+
+Dosya seçtirir, onararak açar, denetim onarımını (AUDIT) çalıştırır ve sonucu gösterir. Tür içerikten anlaşılır: `.bak`, `.sv$` ve
+yanlış uzantılı çizimler de açılır. Yedekten açılan çizim yeni belgedir; yedeğin üzerine kaydedilmez.
+
+## Uzun süren açılış
+
+3 sn sonra ilerleme perdesinde **Vazgeç** çıkar (Esc de olur). Vazgeçilmezse okuma 180 sn + MB başına 20 sn sonunda durdurulur.
+Açık çizimler etkilenmez.
+
+## Kayıt sırasında hata
+
+* Kayıt önce geçici dosyaya yazılır, sonra adı değiştirilir; yarıda kesilirse eski dosya durur.
+* Disk dolu, kota, bağlantı kopması ve dosya boyu sınırı ayrı Türkçe iletiyle bildirilir.
+* Ad değiştirme mümkün değilse (dosya başka programda açık) içerik kopyalanır; kopyalama kesilirse eski içerik geri konur, o da olmazsa önceki sağlam halin yolu yazılır.
+* Otomatik kayıt yazılamazsa bu da bildirilir.
+
+## Pencere çökerse ya da yanıt vermezse
+
+* Çökme: boş pencere yerine neden ve **Yeniden aç** / **Kapat**. Oturumun `.sv$` otomatik kaydı silinmez, Çizim Kurtarma Yöneticisi'nde
+  görünür.
+* Yanıt vermeme: **Bekle** / **Zorla yeniden başlat**. Program kendine gelirse soru kapanır.
+
+## Öteki dosyalar
+
+| Dosya | Davranış |
+|---|---|
+| Resim (PNG, JPEG, GIF, BMP, WebP, TIFF), PDF | Sonu eksikse açılır, eksik olduğu bildirilir; dış referans paletinde "Dosyanın sonu eksik" yazar. |
+| IFC | Yarım dosyada okunan kısım gösterilir ve uyarılır. |
+| XLSX, GLDF, L3D | Zip girdisinin CRC'si tutmazsa hata iletisi verilir. |
+| CTB / STB | Yarım ya da bozuksa içe aktarılmaz; yalnız sağlama toplamı tutmuyorsa uyarıyla alınır. |
+| IES, LDT, SHX, PAT | Eksik değer hata verir; PAT'ta atlanan satır bildirilir. |
+
+## Sınırlar
+
+* R13 / R14 ve R2007 (AC1021) DWG onarılmaz; LibreDWG ne okursa o açılır. Askıda kalırsa Vazgeç ya da süre sınırı keser.
+* DXF'te değeri bozulan ama biçimi geçerli kalan veri anlaşılamaz: `7.5` yerine `1.5`, katman adında bir harf, başka bir nesnenin
+  tutamacına dönüşen tutamaç.
+* G4 sıkıştırmalı TIFF'te şerit içindeki hasar anlaşılamaz.
+* LIN ve DXB dosyası açılmaz (program bu türleri içe aktarmaz).
+* Çökme, yanıt vermeme ve Vazgeç pencereleri birim sınamalarıyla denendi; gerçek Electron penceresinde denenmedi.
+
+Sınamalar: `tests/dwg-repair.test.js`, `tests/dxf-repair.test.js`, `tests/vcad-recover.test.js`, `tests/save-damage.test.js`,
+`tests/crashguard.test.js`, `tests/raster-cut.test.js`, `tests/fuzz-regress.test.js`.
