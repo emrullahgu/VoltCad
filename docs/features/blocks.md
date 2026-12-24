@@ -2,7 +2,7 @@
 
 Blok tanımlama ve kullanma işlerinin tamamı tek bir eklentide toplanır: blok tanımlama diyaloğu, önizlemeli ekleme diyaloğu ve "Bloklar" paleti, öznitelik tanımı, öznitelik düzenleme ve yönetimi, blok düzenleyici (yerinde düzenleyip tanıma geri kaydetme), bloğu ya da seçimi yeni dosyaya yazma, kullanılmayanları önizleyerek temizleme ve çizim denetimi. Her belge değişikliği **tek geri alma adımıdır**.
 
-Kod: `src/block/core.js` (BLOCK planı, INSERT, ATTDEF, BATTMAN, ATTSYNC, EATTEDIT), `src/block/bedit.js`, `src/block/wblock.js`, `src/block/purge.js`, `src/block/audit.js` (saf mantık, DOM yok); `src/ext/blocks.js` (komutlar, diyaloglar, palet). Testler: `tests/block-core.test.js`, `tests/block-tools.test.js`, `tests/block-ext.test.js`, `tests/block-ext2.test.js`.
+Kod: `src/block/core.js` (BLOCK planı, INSERT, ATTDEF, BATTMAN, ATTSYNC, EATTEDIT), `src/block/bedit.js`, `src/block/wblock.js`, `src/block/purge.js`, `src/block/audit.js` (saf mantık, DOM yok); `src/ext/blocks.js` (komutlar, diyaloglar, palet). Testler: `tests/block-core.test.js`, `tests/block-tools.test.js`, `tests/block-ext.test.js`, `tests/block-ext2.test.js`, `tests/r6-blok.test.js`, `tests/r6-blok-dosya.test.js`. Yerleştirme aracı `src/block/inserttool.js`, yeniden adlandırma `src/block/rename.js`.
 
 ## Komutlar
 
@@ -21,9 +21,28 @@ Kod: `src/block/core.js` (BLOCK planı, INSERT, ATTDEF, BATTMAN, ATTSYNC, EATTED
 | `AUDIT` | `DENETLE` | Denetim raporu ve onarım |
 | `BLOCKPROPS` | `BLOKOZELLIK` | Blok tanımı özellikleri |
 
-Çekirdekteki `B` / `BLOCK` (komut satırından hızlı blok), `I` / `INSERT` (Semboller sekmesi) ve `PU` / `PURGE` (onaylı toplu temizlik) değişmedi. Bunların diyaloğa bağlanması ayrı bir oturumun dosyasında yapılacak (bkz. Entegrasyon).
+`B` / `BLOCK` komut satırından hızlı blok yapar, `I` / `INSERT` Semboller sekmesini açar, `PU` / `PURGE` temizleme diyaloğunu açar.
 
-Sağ panelde **Bloklar** sekmesi: tüm komutların düğmeleri ve çizimdeki blokların önizlemeli listesi. Son kullanılanlar ★ ile başta durur (yalnız bu cihazda, `localStorage` `voltcad.blocks.recent`). Bir bloğa tıklayınca son ölçek ve açıyla, bloğun **varsayılan** öznitelik değerleriyle yerleştirme başlar; çift tıklayınca INSERT diyaloğu açılır. ✎ BEDIT'i, ⚙ blok özelliklerini açar.
+### Komut satırı komutları (`src/ext/blockcmds.js`)
+
+| Komut | İş |
+|---|---|
+| `-INSERT` | Ad (`?` listeler, `*ad` parçalayarak ekler), ekleme noktası; seçenekler Taban noktası / Ölçek / X / Y / Z / Döndür; sonra ölçek (köşe ile de), açı ve öznitelikler |
+| `MINSERT` | Aynı sorular, ardından satır / sütun sayısı ve aralığı (birim hücre iki köşeyle verilebilir) |
+| `-BLOCK` | Ad (`?` listeler), var olan ada yeniden tanımlama sorusu, taban noktası, nesneler |
+| `BASE` | Çizimin ekleme taban noktası (`INSBASE`); dış referans olarak eklenince kullanılır |
+| `ATTDISP` | Öznitelik görünümü: Normal / Açık / Kapalı (`ATTMODE` 1 / 2 / 0); ekran, baskı ve dışa aktarım izler |
+| `RENAME`, `-RENAME` | Blok, katman, çizgi tipi, yazı stili, ölçü stili adını değiştirir (diyalog / komut satırı); model, paftalar ve blok içleri tek geri alma adımında izler |
+| `-PURGE` | Tür, ad süzgeci ve "her ad doğrulansın mı" sorusuyla temizler |
+| `BCOUNT` | Seçimdeki (yoksa bütün alandaki) eklemelerin ada göre sayısı |
+
+Değişkenler: `ATTREQ` 0 ise eklemede değer sorulmaz (varsayılanlar yazılır); `ATTDIA` 1 ise palet ve Tasarım Merkezi değerleri pencerede, 0 ise komut satırında sorar. `-INSERT` ve `MINSERT` her zaman komut satırında sorar. Betikteki (`SCRIPT`) `INSERT` / `-INSERT` satırları öznitelik değerlerini sıradaki girdilerden alır; tanımsız blok adı betiği hatayla durdurur.
+
+## Kalıtım (ByBlock ve katman 0)
+
+Blok içindeki **ByBlock** renk, çizgi tipi ve kalınlık eklemeninkini alır; ekleme ByLayer ise eklemenin **katmanındaki** değer kullanılır. Katman 0'daki nesneler eklemenin katmanına geçer. İç içe bloklarda da böyledir. Sabit öznitelik tanımı ekleme ile birlikte çizilir; X ve BURST'te metni kaybolmaz.
+
+Sağ panelde **Bloklar** sekmesi: tüm komutların düğmeleri ve çizimdeki blokların önizlemeli listesi. Son kullanılanlar ★ ile başta durur (yalnız bu cihazda, `localStorage` `voltcad.blocks.recent`). Bir bloğa tıklayınca son ölçek ve açıyla, yerleştirme başlar, öznitelik değerleri `ATTREQ` / `ATTDIA`'ya göre sorulur (pencerede *Vazgeç* eklemeyi iptal eder); çift tıklayınca INSERT diyaloğu açılır. ✎ BEDIT'i, ⚙ blok özelliklerini açar.
 
 ## BLOCK diyaloğu (BLOCKDLG)
 
@@ -111,10 +130,18 @@ Bütün komutlar inceleme modunda **yasaktır** (`src/review/mode.js REVIEW_DENY
 
 ## Entegrasyon (başka oturumların dosyaları)
 
-- `src/editor.js` `COMMANDS`: `B` / `BLOCK` / `BLOK` → `blockdlg`, `I` / `INSERT` / `EKLE` → `insertdlg` yapılabilir. Komut satırından hızlı blok için `-BLOCK` → `block` eklenmeli. `case 'purge'` başına `if (EXT.actions.purgedlg) { EXT.actions.purgedlg(this, app); return; }` eklenebilir (OVERKILL kancası gibi).
 - Blok alanları dosyaya bağlandı (`src/dxf/tableprops.js`): `description` → BLOCK 4; `units`, `explodable`, `scaleUniform` → R2007+ kaynakta BLOCK_RECORD 70 / 280 / 281. Bu gruplar DXF 2004'te yoktur: birim AutoCAD'in `ACAD` "DesignCenter Data" XDATA'sına, diğer ikisi `VOLTCAD` XDATA'sına yazılır. DWG'den birim ve parçalanabilirlik yalnız R2007+ dosyada okunur. Açıklayıcı blok (AcadAnnotative) DXF'e henüz yazılmaz.
-- Çekirdek `PURGE` taraması (`src/modify.js purgeInfo`) artık model + bütün paftalara bakar; önceden paftada kullanılan tanımları silebiliyordu. Bu komut hâlâ geri alınamaz; `purgedlg`'ye yönlendirme önerilir.
 - Çekirdek `PURGE`, BEDIT gizleme süzgecinden etkilenmez.
+
+- **Dosya:** hiç eklemesi olmayan blok tanımı da DXF'e yazılır (önceden sessizce düşüyordu); yalnız PURGE siler. Anonim, dış referansa bağlı ve sayım tablosu blokları hariçtir. Eklemesi olmayan görünürlük durumlu blok, durumları üst üste binmiş tek tanım olarak yazılır. DXF'ten açılan çizimde adı değişen çizgi tipi ve yazı stili kaynak kaydında, tutamacı değişmeden yeni adı alır (`src/dxf/patchwriter.js`).
+
+## Sınırlar
+
+- `-INSERT`: `ad=dosya` ve dosya yolu yok (Tasarım Merkezi kullanın). `BASE` yalnız model alanı içindir.
+- `RENAME`: görünüm, UCS, pencere, malzeme, çoklu kılavuz ve tablo stilleri ile joker karakter yok. `-PURGE`: ölçü stili, grup, malzeme yok; sıfır uzunluklu geometri ile boş yazı birlikte temizlenir.
+- `-ATTDEF`, `-ATTEDIT`, `-WBLOCK`, `XPLODE`, `NCOPY`, `BLOCKREPLACE` yok. `ATTIPEDIT`, EATTEDIT penceresini açar.
+- ByLayer eklemenin ByBlock nesnesi parçalanınca ByLayer olur. Blok dışındaki ByBlock nesne katman rengiyle görünür (AutoCAD: beyaz). DXF'e parçalanarak yazılan nesnelerde başka katmandan gelen ByBlock rengi ByLayer'a düşer.
+- Dinamik blok parametreleri düzenlenemez.
 
 ## Testler
 

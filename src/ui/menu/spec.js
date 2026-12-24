@@ -22,7 +22,7 @@ export const MENUS = Object.freeze([
     ]),
     L(N_('Bulut'), ['BULUTDEPO', ['BULUTKAYDET', N_('Buluta kaydet (şifreli)…')], 'BULUTBAGLANTI']), '-',
     'PAGESETUP', 'STYLESMANAGER', 'PREVIEW', ['PLOT', N_('Yazdır / ölçekli PDF…')], ['PUBLISH', N_('Yayınla: tüm paftalar tek PDF…')], ['QPRINT', N_('Hızlı yazdır (ekran görüntüsü)')], '-',
-    L(N_('Çizim yardımcıları'), ['DWGPROPS', ['DWGINFO', N_('Çizim bilgileri')], 'DOSYARAPORU', ['UNITS', N_('Birimler…')], ['LIMITS', N_('Çizim sınırları')], 'AUDIT', 'PURGEDLG', 'OVERKILL', 'HIJYEN', 'DOSYAKILIDI', 'SURUM', 'GECMIS']),
+    L(N_('Çizim yardımcıları'), ['DWGPROPS', ['DWGINFO', N_('Çizim bilgileri')], 'DOSYARAPORU', ['UNITS', N_('Birimler…')], ['LIMITS', N_('Çizim sınırları')], 'AUDIT', 'PURGEDLG', 'RENAME', 'OVERKILL', 'HIJYEN', 'DOSYAKILIDI', 'SURUM', 'GECMIS']),
   ] },
   { id: 'edit', label: N_('Düzen'), items: [
     ['U', N_('Geri al')], ['REDO', N_('Yinele')], 'UNDOMEM', '-',
