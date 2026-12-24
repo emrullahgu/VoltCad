@@ -24,7 +24,19 @@ AutoCAD'in 2B komut, takma ad ve sistem değişkeni listesine karşı yapılan d
 | `TCOUNT` | Seçilen yazılara X, Y ya da seçim sırasıyla numara: üzerine yaz, ön ek, son ek. |
 | `FLATTEN` | Seçilenleri Z = 0 düzlemine indirir; kot ve kalınlığı sıfırlar. |
 
+| `COPYM` | Çoklu kopya: Yinele (son ötelemeyi sürdürür), Böl (aralığı eşit böler), Ölç (belli aralıkla doldurur), Geri al. |
+| `MOCORO` | Seçimi tek komutta taşır, kopyalar, döndürür, ölçekler; baz noktası nesneyle birlikte gider. |
+| `EXTRIM` | Seçilen kenarın (çizgi, polyline, daire, yay, elips, spline) gösterilen yanındaki her şeyi kenara kadar kırpar. Kenara değmeyen nesne kalır. |
+
 ## Düzenleme ve görünürlük
+
+- `SPLINEDIT` (`SPE`): kapat / aç, birleştir, uydurma verisi (ekle, sil, taşı, boşalt, teğetler), köşe düzenle (ekle, sil, taşı,
+  ağırlık), polyline'a dönüştür, ters çevir, geri al. Denetim noktası eklemek eğrinin biçimini değiştirmez.
+- `-ARRAY` (`-AR`): komut satırından dikdörtgen (aralık ya da birim hücre) ve dairesel dizi; sonuç bağımsız kopyalardır.
+- `MULTIPLE`: adı verilen komutu Esc'e ya da başka bir komuta kadar yineler. İstem göstermeyen komut bir kez çalışır.
+- `UCSICON`: UCS simgesini açar / kapatır, orijinde ya da köşede gösterir. `WIPEOUTFRAME`: bütün maskelerin çerçevesi, geri alınabilir.
+- `PLINEGEN` 1 iken yeni polyline, dikdörtgen ve çokgende çizgi tipi köşelerde kesilmez. `THICKNESS`, `ELEVATION` değişken olarak da verilir.
+- `DXFIN` (Aç penceresi), `DXFOUT` (DXF 2004 kopyası), `IMPORT` (PDF / DXF-DWG / IFC seçtirip ilgili komutu açar).
 
 - `OOPS` son silinen nesneleri geri getirir; silmeden sonra yapılan işler kalır (U'dan farkı budur).
 - `MREDO` birden çok adımı yineler.
@@ -53,8 +65,16 @@ LISP rutinleri için değişkenler: `DATE`, `TDCREATE`, `TDUPDATE`, `TDINDWG`, `
   tolerans uygulanmaz, eğri her noktadan geçer.
 - ARCTEXT harfleri ayrı TEXT nesneleridir (AutoCAD'in ArcAlignedText nesnesi değil); sonradan tek yazı gibi düzenlenmez.
 - TCIRCLE'da sabit genişlik ve sabit yükseklik ayrı seçilemez; ikisi birlikte sabittir.
+- COPYM'nin Dizi (Array) seçeneği yoktur. SPLINEDIT'te derece yükseltme ve köşe noktası (kink) yoktur; 3B ya da ağırlıklı eğri kapatılıp
+  açılamaz, periyodik kapalı eğriye denetim noktası eklenemez ve ağırlığı değiştirilemez.
+- WIPEOUTFRAME'in 2 (görünür, yazdırılmaz) değeri yoktur. UCSICON yalnız model alanındaki 2B simgeyi yönetir.
 - FLATTEN 3B katı / ağları, eğik düzlemdeki nesneleri ve blokların içini değiştirmez; atlananların sayısını bildirir.
 - VIEW: UCS, katman durumu ve görsel stil saklanmaz; 3B ya da döndürülmüş görünüm listelenir ama 2B tuvalde geri çağrılmaz.
   DWG dosyasındaki görünümler okunmaz; DWG çıktısına VoltCAD'de eklenen görünüm yazılmaz.
 - Nesne yalıtımı oturumla sınırlıdır; dosyaya yazılmaz (`OBJECTISOLATIONMODE` 0).
 - TIME: DXF / DWG'den açılan çizimin oluşturma tarihi okunmaz, "bilinmiyor" yazar; süre bilgisi yalnız .vcad'de saklanır.
+
+## Düzeltilen açılış hataları
+
+- Ekstrüzyonu ters (0,0,-1) olan AÇIK LWPOLYLINE, DWG / DXF açılışında kapalı oluyordu.
+- Polyline'ın "çizgi tipi üretimi" bayrağı (DXF 70: 128) açılışta ve DXF kaydında kayboluyordu.

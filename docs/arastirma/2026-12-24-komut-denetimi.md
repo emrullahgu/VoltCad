@@ -7,7 +7,7 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 - **kısmi** yargıları elle verilmiştir; "çalışıyor" ya da "tanınıyor" yazan bir komutun ele alınmamış bir seçeneği yine de eksik olabilir.
 - "İş kolu": eksiği üstlenen paralel çalışma. Boşsa bu denetimin açık işidir.
 
-**Komutlar**: 373 ad — 164 çalışıyor, 73 tanınıyor (sonuç burada doğrulanmadı), 13 kısmi, 123 yok. **Takma adlar**: 120 — 15 çalışmıyor. **Sistem değişkenleri**: 228 — 143 çalışıyor, 14 yalnız değer, 70 yok, 1 hata.
+**Komutlar**: 373 ad — 170 çalışıyor, 75 tanınıyor (sonuç burada doğrulanmadı), 15 kısmi, 113 yok. **Takma adlar**: 120 — 13 çalışmıyor. **Sistem değişkenleri**: 228 — 148 çalışıyor, 14 yalnız değer, 65 yok, 1 hata.
 
 ## Çizim
 
@@ -55,7 +55,7 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 | ARRAYPOLAR | çalışıyor | istem: Nesneleri seçin: |  |
 | ARRAYEDIT | çalışıyor | istem: DİZİ DÜZENLE — İlişkili diziyi seçin (VC_ARRAY bloğu ya da MINSERT) |  |
 | ARRAYCLOSE | yok | — |  |
-| -ARRAY | yok | — |  |
+| -ARRAY | çalışıyor | istem: -ARRAY — Nesneleri seçin: |  |
 | MOVE | çalışıyor | istem: TAŞI — Nesneleri seçin: |  |
 | ROTATE | çalışıyor | istem: DÖNDÜR — Nesneleri seçin: |  |
 | SCALE | çalışıyor | istem: ÖLÇEKLE — Nesneleri seçin: |  |
@@ -72,7 +72,7 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 | EXPLODE | çalışıyor | istem: Nesneleri seçin: |  |
 | ALIGN | çalışıyor | istem: Nesneleri seçin: |  |
 | PEDIT | çalışıyor | istem: PEDIT — Polyline seçin veya [Çoklu]: |  |
-| SPLINEDIT | yok | — |  |
+| SPLINEDIT | kısmi | istem: SPLINEDIT — Spline seçin: | derece yükseltme ve köprüleme (kink) yok |
 | REVERSE | çalışıyor | istem: Nesneleri seçin: |  |
 | OVERKILL | tanınıyor | pencere |  |
 | -OVERKILL | çalışıyor | istem: -OVERKILL — Nesneleri seçin [Tümü(ALL)/Önceki(P)/Son(L)] (Enter: seçim yoksa tüm çizim): |  |
@@ -92,7 +92,7 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 | UNDO | çalışıyor | istem: UNDO — Geri alınacak işlem sayısı veya [Otomatik(A)/Denetim(C)/Başla(BE)/Bitir(E)/İşaret(M |  |
 | REDO | çalışıyor | eylem: Yinelenecek işlem yok |  |
 | MREDO | çalışıyor | istem: MREDO — Yinelenecek işlem sayısını girin veya [Tümü/Son]: |  |
-| MULTIPLE | yok | — |  |
+| MULTIPLE | çalışıyor | istem: MULTIPLE — Yinelenecek komutun adını girin: |  |
 | NUDGE | yok | — |  |
 
 ## Seçim ve gruplar
@@ -295,7 +295,7 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 | ISODRAFT | yok | — | r6-secim-yakalama (birleştirilmeyi bekliyor) |
 | ISOPLANE | yok | — | r6-secim-yakalama (birleştirilmeyi bekliyor) |
 | UCS | çalışıyor | istem: UCS — Orijin noktası veya [D=Dünya, Ö=Önceki, N=Nesne, Z<açı>=Z ekseni etrafında döndür] ( |  |
-| UCSICON | yok | — |  |
+| UCSICON | çalışıyor | istem: UCSICON — Bir seçenek girin [AÇ/KAPAT/Köşede/ORijinde] <AÇ>: |  |
 | UCSMAN | yok | — | 3B |
 | PLAN | yok | — | 3B |
 | CUI | tanınıyor | pencere |  |
@@ -364,9 +364,9 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 | STYLESMANAGER | tanınıyor | pencere |  |
 | EXPORT | tanınıyor | eylem: Bu ortamda dosya işlemi yok. |  |
 | EXPORTPDF | yok | — | çizdirme / çıktı |
-| IMPORT | yok | — |  |
-| DXFIN | yok | — |  |
-| DXFOUT | yok | — |  |
+| IMPORT | çalışıyor | istem: IMPORT — İçe aktarılacak dosya türünü girin veya [Pdf/Dxf / dwg/Ifc] <Pdf>: |  |
+| DXFIN | tanınıyor | eylem: Bu ortamda dosya işlemi yok. |  |
+| DXFOUT | tanınıyor | eylem: Bu ortamda dosya işlemi yok. |  |
 | DWGCONVERT | yok | — | çizdirme / çıktı |
 | ETRANSMIT | yok | — | çizdirme / çıktı |
 | PNGOUT | tanınıyor | eylem: Bu ortamda dosya işlemi yok. |  |
@@ -415,9 +415,9 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 | ARCTEXT | kısmi | istem: YAYA HİZALI YAZI — Bir yay ya da daire seçin: | harfler ayrı TEXT nesnesidir, sonradan topluca düzenlenmez |
 | TCOUNT | kısmi | istem: TCOUNT — Nesneleri seçin: | bul-değiştir yerleşimi yok |
 | BURST | çalışıyor | istem: Nesneleri seçin: |  |
-| COPYM | yok | — |  |
-| MOCORO | yok | — |  |
-| EXTRIM | yok | — |  |
+| COPYM | kısmi | istem: COPYM — Nesneleri seçin: | Array seçeneği yok |
+| MOCORO | çalışıyor | istem: MOCORO — Nesneleri seçin: |  |
+| EXTRIM | çalışıyor | istem: EXTRIM — Kesici kenar olacak çizgi, polyline, daire, yay, elips ya da spline’ı seçin: |  |
 | NCOPY | yok | — | blok |
 | FLATTEN | kısmi | istem: FLATTEN — Nesneleri seçin: | blok içeriği ve eğik düzlemdeki nesneler atlanır |
 | TXT2MTXT | yok | — | ölçü ve yazı |
@@ -443,7 +443,6 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 
 | Kısa ad | Hedef | İş kolu |
 |---|---|---|
-| SPE | SPLINEDIT |  |
 | DCE | DIMCENTER | ölçü ve yazı |
 | LW | LWEIGHT | r6-katman-ozellik dalında yapıldı, birleştirme bekliyor |
 | COL | COLOR | r6-katman-ozellik dalında yapıldı, birleştirme bekliyor |
@@ -455,15 +454,14 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 | HI | HIDE | r6-uc-boyut dalında yapıldı, birleştirme bekliyor |
 | RR | RENDER | LISP ve betik |
 | IO | INSERTOBJ |  |
-| IMP | IMPORT |  |
 | GR |  |  |
 | VP | DDVPOINT | r6-uc-boyut dalında yapıldı, birleştirme bekliyor |
 
-Çalışanlar: L, PL, C, A, EL, REC, POL, SPL, XL, PO, DIV, ME, DO, H, BH, BO, REG, E, CO, CP, M, MI, O, AR, RO, SC, S, LEN, TR, EX, BR, J, CHA, F, X, AL, PE, MA, DR, HE, ED, CH, MO, PR, OP, DS, OS, SN, UN, T, MT, DT, ST, D, DLI, DAL, DAN, DRA, DDI, DOR, DBA, DCO, MLD, LE, LA, LT, LTS, I, B, W, ATT, ATE, XA, XR, IM, IAT, XB, XC, DC, TP, DI, AA, LI, LS, PU, Z, P, R, RA, RE, REA, V, PRINT, MV, G, ADC, TB, TO, SO, CLI, SCR, AP, EXP, GD, VS
+Çalışanlar: L, PL, C, A, EL, REC, POL, SPL, XL, PO, DIV, ME, DO, H, BH, BO, REG, E, CO, CP, M, MI, O, AR, RO, SC, S, LEN, TR, EX, BR, J, CHA, F, X, AL, PE, SPE, MA, DR, HE, ED, CH, MO, PR, OP, DS, OS, SN, UN, T, MT, DT, ST, D, DLI, DAL, DAN, DRA, DDI, DOR, DBA, DCO, MLD, LE, LA, LT, LTS, I, B, W, ATT, ATE, XA, XR, IM, IAT, XB, XC, DC, TP, DI, AA, LI, LS, PU, Z, P, R, RA, RE, REA, V, PRINT, MV, G, ADC, TB, TO, SO, CLI, SCR, AP, EXP, IMP, GD, VS
 
 ## Sistem değişkenleri
 
-**Çalışıyor** (okundu ve kendi değeri geri atandı; etkisi tek tek ölçülmedi): ACADVER, ACISTESS, ANNOALLVISIBLE, ANNOAUTOSCALE, APBOX, APERTURE, AREA, AUTOSNAP, CANNOSCALE, CDATE, CECOLOR, CELTSCALE, CELTYPE, CELWEIGHT, CETRANSPARENCY, CHAMFERA, CHAMFERB, CHAMFERC, CHAMFERD, CHAMMODE, CIRCLERAD, CLAYER, CLIPROMPTLINES, CMDACTIVE, CMDNAMES, COPYMODE, CURSORSIZE, CURSORTYPE, DATE, DBLCLKEDIT, DBMOD, DELOBJ, DIMASSOC, DISTANCE, DONUTID, DONUTOD, DWGNAME, DWGPREFIX, DWGTITLED, DYNMODE, DYNPROMPT, EDGEMODE, EXTMAX, EXTMIN, FILEDIA, FILLETRAD, FONTALT, GRIDMODE, GRIDUNIT, GRIPS, GRIPSIZE, HANDLES, HPANG, HPASSOC, HPDRAWORDER, HPGAPTOL, HPISLANDDETECTION, HPNAME, HPSCALE, HPSEPARATE, IMAGEFRAME, INSUNITS, INSUNITSDEFSOURCE, INSUNITSDEFTARGET, ISAVEBAK, LASTPOINT, LAYLOCKFADECTL, LIMMAX, LIMMIN, LOCALE, LOGFILEMODE, LTSCALE, LWDEFAULT, LWDISPLAY, MBUTTONPAN, MENUBAR, MIRRTEXT, OFFSETDIST, OFFSETGAPTYPE, ORTHOMODE, OSMODE, PDMODE, PDSIZE, PEDITACCEPT, PELLIPSE, PERIMETER, PICKADD, PICKAUTO, PICKBOX, PICKDRAG, PICKFIRST, PICKSTYLE, PLATFORM, PLINEWID, POLARADDANG, POLARANG, POLARDIST, POLARMODE, POLYSIDES, PRODUCT, PROJMODE, PSLTSCALE, QPMODE, REVCLOUDAPPROXARCLEN, REVCLOUDCREATEMODE, RIBBONSTATE, SAVEFILE, SAVEFILEPATH, SAVENAME, SAVETIME, SCREENSIZE, SELECTIONAREA, SELECTIONCYCLING, SELECTIONPREVIEW, SHORTCUTMENU, SKETCHINC, SKPOLY, SKTOLERANCE, SNAPMODE, SNAPTYPE, SNAPUNIT, SPLINESEGS, SPLINETYPE, TDCREATE, TDINDWG, TDUPDATE, TDUSRTIMER, TEXTSIZE, TOOLTIPS, TRACKPATH, TRIMMODE, TRIMEXTENDMODE, UCSORG, USERI1, USERR1, USERS1, VIEWCTR, VIEWSIZE, VISRETAIN, WORLDUCS, XCLIPFRAME, ZOOMFACTOR, ZOOMWHEEL
+**Çalışıyor** (okundu ve kendi değeri geri atandı; etkisi tek tek ölçülmedi): ACADVER, ACISTESS, ANNOALLVISIBLE, ANNOAUTOSCALE, APBOX, APERTURE, AREA, AUTOSNAP, CANNOSCALE, CDATE, CECOLOR, CELTSCALE, CELTYPE, CELWEIGHT, CETRANSPARENCY, CHAMFERA, CHAMFERB, CHAMFERC, CHAMFERD, CHAMMODE, CIRCLERAD, CLAYER, CLIPROMPTLINES, CMDACTIVE, CMDNAMES, COPYMODE, CURSORSIZE, CURSORTYPE, DATE, DBLCLKEDIT, DBMOD, DELOBJ, DIMASSOC, DISTANCE, DONUTID, DONUTOD, DWGNAME, DWGPREFIX, DWGTITLED, DYNMODE, DYNPROMPT, EDGEMODE, ELEVATION, EXTMAX, EXTMIN, FILEDIA, FILLETRAD, FONTALT, GRIDMODE, GRIDUNIT, GRIPS, GRIPSIZE, HANDLES, HPANG, HPASSOC, HPDRAWORDER, HPGAPTOL, HPISLANDDETECTION, HPNAME, HPSCALE, HPSEPARATE, IMAGEFRAME, INSUNITS, INSUNITSDEFSOURCE, INSUNITSDEFTARGET, ISAVEBAK, LASTPOINT, LAYLOCKFADECTL, LIMMAX, LIMMIN, LOCALE, LOGFILEMODE, LTSCALE, LWDEFAULT, LWDISPLAY, MBUTTONPAN, MENUBAR, MIRRTEXT, OFFSETDIST, OFFSETGAPTYPE, ORTHOMODE, OSMODE, PDMODE, PDSIZE, PEDITACCEPT, PELLIPSE, PERIMETER, PICKADD, PICKAUTO, PICKBOX, PICKDRAG, PICKFIRST, PICKSTYLE, PLATFORM, PLINEGEN, PLINEWID, POLARADDANG, POLARANG, POLARDIST, POLARMODE, POLYSIDES, PRODUCT, PROJMODE, PSLTSCALE, QPMODE, REVCLOUDAPPROXARCLEN, REVCLOUDCREATEMODE, RIBBONSTATE, SAVEFILE, SAVEFILEPATH, SAVENAME, SAVETIME, SCREENSIZE, SELECTIONAREA, SELECTIONCYCLING, SELECTIONPREVIEW, SHORTCUTMENU, SKETCHINC, SKPOLY, SKTOLERANCE, SNAPMODE, SNAPTYPE, SNAPUNIT, SPLINESEGS, SPLINETYPE, TDCREATE, TDINDWG, TDUPDATE, TDUSRTIMER, TEXTSIZE, THICKNESS, TOOLTIPS, TRACKPATH, TRIMMODE, TRIMEXTENDMODE, UCSICON, UCSORG, USERI1, USERR1, USERS1, VIEWCTR, VIEWSIZE, VISRETAIN, WIPEOUTFRAME, WORLDUCS, XCLIPFRAME, ZOOMFACTOR, ZOOMWHEEL
 
 **Yalnız değer** (LISP / betik uyumluluğu için saklanır, davranışı değiştirmez): ATTDIA, ATTREQ, BLIPMODE, CMDDIA, CMDECHO, DRAGMODE, EXPERT, FILLMODE, HIGHLIGHT, MENUECHO, NOMUTT, OBJECTISOLATIONMODE, QTEXTMODE, REGENMODE
 
@@ -500,7 +498,6 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 | DIMTXSTY | ölçü ve yazı |
 | DIMTXT | ölçü ve yazı |
 | DWGCHECK |  |
-| ELEVATION |  |
 | FIELDEVAL |  |
 | FRAME | dış başvuru / altlık |
 | GROUPDISPLAYMODE | seçim ve yakalama |
@@ -520,7 +517,6 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 | MSLTSCALE | ek açıklama ölçeği |
 | OSNAPCOORD |  |
 | PDFFRAME | dış başvuru / altlık |
-| PLINEGEN |  |
 | PLINETYPE |  |
 | PSTYLEMODE | çizdirme / çıktı |
 | SNAPANG | r6-secim-yakalama dalında yapıldı, birleştirme bekliyor |
@@ -532,14 +528,11 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 | TABLETOOLBAR | tablo |
 | TEXTFILL | tarama |
 | TEXTSTYLE | ölçü ve yazı |
-| THICKNESS |  |
 | TILEMODE | pafta |
 | UCSFOLLOW |  |
-| UCSICON |  |
 | UCSNAME |  |
 | UNITMODE | birimler |
 | VSMAX | 3B |
 | VSMIN | 3B |
 | WHIPARC |  |
-| WIPEOUTFRAME |  |
 | XREFNOTIFY | dış başvuru / altlık |
