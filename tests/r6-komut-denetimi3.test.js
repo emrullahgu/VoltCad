@@ -172,3 +172,11 @@ test('PLINEGEN: yeni polyline çizgi tipi üretimli; DXF başlığından geri ok
   const s = typeof txt === 'string' ? txt : txt.text ?? txt.dxf, buf = Buffer.from(s, 'latin1'), d = new CadDocument(); d.load(parseCore(lib, { Dwg_File_Type, Dwg_Object_Type }, 'a.dxf', buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length)), 'a.dxf');
   assert.equal(d.header.PLINEGEN, 1); assert.equal(d.items.get(d.order[1]).e.flag & 128, 128);
 });
+
+test('LWPOLYLINE bayrağı DXF açılışında korunur: çizgi tipi üretimi ve ters normalli AÇIK polyline', async () => {
+  const d0 = new CadDocument(), pl = (flag, z) => ({ type: 'LWPOLYLINE', ...B, flag, constantWidth: 0, extrusionDirection: { x: 0, y: 0, z }, vertices: [[0, 0], [10, 0], [10, 10]].map(([x, y]) => ({ x, y, bulge: 0 })) });
+  const want = [[0, 1], [0, -1], [1, 1], [1, -1], [128, 1], [129, -1]]; d0.addEntities('x', want.map((w) => pl(...w)));
+  const lib = await LibreDwg.create(fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/'), out = writeDxf2004(d0), buf = Buffer.from(typeof out === 'string' ? out : out.text ?? out.dxf, 'latin1');
+  const d = new CadDocument(); d.load(parseCore(lib, { Dwg_File_Type, Dwg_Object_Type }, 'a.dxf', buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length)), 'a.dxf');
+  assert.deepEqual(d.order.map((i) => d.items.get(i).e.flag), want.map((w) => w[0]));
+});

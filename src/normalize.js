@@ -1,7 +1,10 @@
 // libredwg çıktısının normalleştirilmesi (çalışan iş parçacığı ve testler ortak kullanır)
+// LWPOLYLINE bayrağı (DWG biti → DXF 70): 512 kapalı → 1, 256 çizgi tipi üretimi → 128. Ham bit 1 'kapalı' DEĞİL, 'ekstrüzyonu var' demektir.
+// Model alanı nesneleri hem db.entities hem blok kaydında aynı nesnedir: ikinci dönüşüm bayrağı bozmasın diye her nesne bir kez işlenir.
+const mapped = new WeakSet();
 export function normalizeLibredwg(db) {
   const normLw = (e) => {
-    if (e && e.type === 'LWPOLYLINE' && typeof e.flag === 'number') e.flag = ((e.flag & 512) || (e.flag & 1) ? 1 : 0) | (e.flag & 256 ? 128 : 0);
+    if (e && e.type === 'LWPOLYLINE' && typeof e.flag === 'number' && !mapped.has(e)) { mapped.add(e); e.flag = (e.flag & 512 ? 1 : 0) | (e.flag & 256 ? 128 : 0); }
     if (e?.attribs) e.attribs.forEach(normLw);
   };
   (db.entities || []).forEach(normLw);

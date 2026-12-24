@@ -411,7 +411,7 @@ export function writeDxf2004(doc, opts = {}) {
       case 'LWPOLYLINE': case 'POLYLINE2D': {
         const v = (e.vertices || []).filter((q) => !(q.flag & 16));
         common('LWPOLYLINE', e, owner, 'AcDbPolyline');
-        out.i(90, v.length); out.i(70, (e.flag & 1) ? 1 : 0);
+        out.i(90, v.length); out.i(70, (e.flag || 0) & 129);
         const W = polyWidths(e, v);
         if (W.constant) out.f(43, W.constant);
         if (e.elevation) out.f(38, e.elevation);
