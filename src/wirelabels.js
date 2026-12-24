@@ -3,6 +3,7 @@
 // Bağlayan: src/ext/schemnet.js (registerTxHook after — değişiklikler aynı geri alma adımına eklenir).
 import { isWire, wirePoints, wireMid } from './schemnet.js';
 import { labelEntity } from './wirenum.js';
+import { newUid } from './uid.js';
 
 const EPS = 1e-6;
 const at = (e) => [e.startPoint?.x || 0, e.startPoint?.y || 0];
@@ -21,16 +22,24 @@ const offPt = (label, w) => { const m = wireMid(w.pts), p = at(label); return Ma
  * @returns {{id, before, after}[]}  ek değişiklikler (yoksa boş)
  */
 export function labelFollowChanges(doc, changes, { match, newId = null } = {}) {
-  const moved = [], added = [], gone = [];
-  const labelTouched = new Map(), labelAdded = [];
+  const moved = [];
+  let gone = [], added = [];
+  const labelTouched = new Set(), labelAdded = new Set();
   for (const c of changes || []) {
     if (isLabel(c.before) || isLabel(c.after)) {
-      if (c.after && !c.before) labelAdded.push(c.id); else if (c.after) labelTouched.set(c.id, c);
+      if (c.after && !c.before) labelAdded.add(c.id); else if (c.after) labelTouched.add(c.id);
       continue;
     }
     const live = doc.items.get(c.id)?.e || null;
     const b = wireOf(c.before, c.id, match), a = c.after ? wireOf(live || c.after, c.id, match) : null;
     if (b && a) moved.push([b, a]); else if (b) gone.push(b); else if (a && a.no) added.push(a);
+  }
+  // nesne türü değişen tel (LINE → LWPOLYLINE: PEDIT, JOIN, TRIM): silinen ile eklenen aynı UID'yi taşır → aynı tel
+  if (gone.length && added.length) {
+    const byKey = new Map(added.map((a) => [a.key, a]));
+    const same = new Set();
+    gone = gone.filter((b) => { const a = b.key && byKey.get(b.key); if (!a || same.has(a)) return true; moved.push([b, a]); same.add(a); return false; });
+    if (same.size) added = added.filter((a) => !same.has(a));
   }
   if (!moved.length && !gone.length && !added.length) return [];
   const byWire = new Map(); // tel anahtarı → etiketler (canlı)
@@ -41,7 +50,7 @@ export function labelFollowChanges(doc, changes, { match, newId = null } = {}) {
     any = true;
     const k = String(e._wno);
     if (!byWire.has(k)) byWire.set(k, []);
-    byWire.get(k).push({ id, e, fresh: labelAdded.includes(id) });
+    byWire.get(k).push({ id, e, fresh: labelAdded.has(id) });
   }
   if (!any) return [];
   const out = [];
@@ -72,10 +81,11 @@ export function labelFollowChanges(doc, changes, { match, newId = null } = {}) {
   // kopyayla gelen etiketler (kaynak telin anahtarını taşır)
   const addedKeys = new Set(added.map((w) => w.key));
   for (const [k, list] of byWire) if (!addedKeys.has(k)) for (const l of list) if (l.fresh) pool.push(l);
-  const free = [...freed, ...pool], used = new Set();
+  const free = new Map(), used = new Set(); // numara → boştaki etiketler
+  for (const l of [...freed, ...pool]) { if (!free.has(l.e.text)) free.set(l.e.text, []); free.get(l.e.text).push(l); }
   for (const w of added) {
     if (!w.key || byWire.has(w.key)) continue;
-    const l = free.filter((x) => !used.has(x) && x.e.text === w.no).sort((x, y) => offPt(x.e, w) - offPt(y.e, w))[0];
+    const l = (free.get(w.no) || []).filter((x) => !used.has(x)).sort((x, y) => offPt(x.e, w) - offPt(y.e, w))[0];
     if (l) {
       used.add(l);
       const next = placed(l.e, w, w.no);
@@ -83,7 +93,7 @@ export function labelFollowChanges(doc, changes, { match, newId = null } = {}) {
       put(l, l.fresh ? { ...structuredClone(l.e), _wno: w.key } : next);
     } else if (newId && splitNos.has(w.no)) {
       const h = [...byWire.values()][0][0].e;
-      out.push({ id: newId(), before: null, after: placed({ type: 'TEXT', layer: h.layer, colorIndex: h.colorIndex, textHeight: h.textHeight }, w, w.no) });
+      out.push({ id: newId(), before: null, after: placed({ type: 'TEXT', uid: newUid(), layer: h.layer, colorIndex: h.colorIndex, textHeight: h.textHeight }, w, w.no) });
     }
   }
   for (const l of freed) if (!used.has(l)) put(l, null);

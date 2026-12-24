@@ -118,6 +118,14 @@ export function normalizeRules(rules) {
   }
   return out;
 }
+/** Sayfada çizilen devre değerleri (kayıt: circuits[].v; cetvel sonradan değişince karşılaştırılır — src/cabinet/schemdev.js) */
+export const DRAWN = ['BASLIK', 'P', 'IN', 'KABLO', 'KUTUP'];
+/** Çıktı dilinden bağımsız karşılaştırma değerleri; KUTUP: faz ve kaçak akım düzeni (yerleşik besleme makrosu) */
+export const drawnValues = (c) => ({ BASLIK: str([c.no, c.name].filter(Boolean).join(' ')), P: String(c.pKw ?? ''), IN: String(c.inA || ''), KABLO: c.cable || '', KUTUP: [c.phase || '3F', c.rcbo ? 'RCBO' : c.rcd ? 'KAK' : ''].filter(Boolean).join(' ') });
+function drawnRecord(c, it) {
+  const src = JSON.stringify(it.macro), all = drawnValues(c);
+  return Object.fromEntries(DRAWN.filter((k) => (k === 'KUTUP' ? it.source === 'builtin' && it.start === 'feeder' : src.includes(`{$${k}}`))).map((k) => [k, all[k]]));
+}
 /** Kalıcı durum (doc.vcSchemgen) doğrulama */
 export function normalizeState(o) {
   const st = { v: SG_VERSION, settings: normalizeSettings(o?.settings), pages: [] };
@@ -128,7 +136,7 @@ export function normalizeState(o) {
       if (!c || typeof c.key !== 'string' || !c.key) continue;
       const dts = {};
       if (c.dts && typeof c.dts === 'object') for (const [k, v] of Object.entries(c.dts)) if (/^\{=-[A-Z]{1,3}\?(:[A-Za-z0-9_]{1,12})?\}$/.test(k) && typeof v === 'string') dts[k] = v.slice(0, 40);
-      circuits.push({ key: c.key.slice(0, 120), macro: str(c.macro, 80), start: STARTS[c.start] ? c.start : '', dts, instance: str(c.instance, 40), col: Math.max(1, Math.round(+c.col || 1)), span: Math.max(1, Math.round(+c.span || 1)) });
+      circuits.push({ key: c.key.slice(0, 120), macro: str(c.macro, 80), start: STARTS[c.start] ? c.start : '', dts, ...(c.v && typeof c.v === 'object' ? { v: Object.fromEntries(DRAWN.filter((k) => c.v[k] != null).map((k) => [k, str(c.v[k], 200)])) } : {}), instance: str(c.instance, 40), col: Math.max(1, Math.round(+c.col || 1)), span: Math.max(1, Math.round(+c.span || 1)) });
     }
     st.pages.push({ pid: p.pid, name: str(p.name, 255), pageNo: str(p.pageNo, 16), group: str(p.group, 80), hash: typeof p.hash === 'string' ? p.hash.slice(0, 32) : '', locked: p.locked === true, circuits });
   }
@@ -157,7 +165,7 @@ export function normalizeCircuit(c) {
   if (!LOADS[load]) load = load ? (MOTOR_LOADS.some((m) => load.includes(m)) ? 'motor' : 'diger') : 'diger';
   return {
     key, panel, no, name, load, pKw: numOrNull(c.pKw ?? c.P), inA: numOrNull(c.inA ?? c.In), cable: str(c.cable, 60),
-    phase: ['L1', 'L2', 'L3'].includes(c.phase) ? c.phase : '', rcd: c.rcd === true,
+    phase: ['L1', 'L2', 'L3'].includes(c.phase) ? c.phase : '', rcd: c.rcd === true, rcbo: c.rcd === true && c.rcbo === true,
     vfd: c.vfd === true || /^(1|evet|e|true|yes)$/i.test(String(c.vfd ?? '')), start: STARTS[c.start] ? c.start : '', macro: str(c.macro, 80),
   };
 }
@@ -171,11 +179,11 @@ export function circuitsFromPanels(panels, opt = {}) {
   const only = opt.only ? new Set(opt.only) : null;
   for (const pn of Array.isArray(panels) ? panels : []) {
     if (!pn || (only && !only.has(pn.name))) continue;
-    for (const c of Array.isArray(pn.circuits) ? pn.circuits : []) {
+    for (const [i, c] of (Array.isArray(pn.circuits) ? pn.circuits : []).entries()) {
       if (!c || c.virtual) continue;
-      const key = `${pn.name}/${c.no || c.desc || out.length + 1}`;
+      const key = `${pn.name}/${c.no || c.desc || i + 1}`;
       const ov = opt.overrides?.[key] || {};
-      const n = normalizeCircuit({ key, panel: pn.name, no: c.no, name: c.desc, load: ov.load || kindOf(c), P: c.P, In: c.In, cable: c.cable, phase: c.phase, rcd: !!c.rcd, vfd: ov.vfd ?? c.vfd, start: ov.start ?? c.start, macro: ov.macro ?? '' });
+      const n = normalizeCircuit({ key, panel: pn.name, no: c.no, name: c.desc, load: ov.load || kindOf(c), P: c.P, In: c.In, cable: c.cable, phase: c.phase, rcd: !!c.rcd, rcbo: !!c.rcd && !!c.catalogId && c.rcdCatalogId === c.catalogId, vfd: ov.vfd ?? c.vfd, start: ov.start ?? c.start, macro: ov.macro ?? '' });
       if (n) out.push(n);
     }
   }
@@ -531,7 +539,7 @@ export function planGeneration(md, input = {}, opt = {}) {
         // bara kapsamı: baraya inen bağlantı noktaları bara uçları içinde mi
         const [xl, xr] = busEnds();
         for (const c of inst.connections) if (c.y >= PAGE.busY + BUS.PE - 1 && c.y <= PAGE.busY + 1 && (c.x < xl - 1e-6 || c.x > xr + 1e-6)) warnings.push(t('{key}: bağlantı noktası bara dışında (x={x})', { key: it.c.key, x: fmtNum(c.x) }));
-        p.circuits.push({ key: it.c.key, macro: m.name, start: it.start || '', dts: dtMap, instance, col: it.col, span: it.span });
+        p.circuits.push({ key: it.c.key, macro: m.name, start: it.start || '', dts: dtMap, v: drawnRecord(it.c, it), instance, col: it.col, span: it.span });
       }
       pd.reindex?.();
     });

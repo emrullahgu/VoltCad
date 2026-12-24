@@ -5,10 +5,10 @@
 //   - Fiş (FIS özniteliği): dizi başına bir adet.
 //   - Kablo: uzunluk yazılmışsa metre, yazılmamışsa adet (malzeme adına "uzunluk yok" eklenir).
 import { coresText } from './cables.js';
-import { CARD_KINDS } from './plc.js';
 import { t, tOut, N_ } from './i18n.js';
 
 const KIND_SRC = { L: N_('Faz'), N: N_('Nötr'), PE: N_('Koruma (PE)'), FUSE: N_('Sigortalı'), DISC: N_('Ayırmalı') };
+const CARD_SRC = { DI: N_('Sayısal giriş'), DO: N_('Sayısal çıkış'), DIO: N_('Sayısal giriş/çıkış'), AI: N_('Analog giriş'), AO: N_('Analog çıkış'), CPU: N_('İşlemci'), PS: N_('Güç kaynağı'), CP: N_('Haberleşme') };
 const GENDER_SRC = { m: N_('Erkek'), f: N_('Dişi') };
 const stripName = (s) => s.full || s.dt || t('(DT yok)');
 
@@ -53,9 +53,9 @@ export function schemBomRows(M, o = {}) {
 export function plcBomRows(m, o = {}) {
   if (o.plc === false) return [];
   return (m?.cards || []).map((c) => {
-    const k = CARD_KINDS[c.kind];
+    const k = CARD_SRC[c.kind];
     const st = m.stations?.find((s) => s.uid === c.station);
-    const label = [tOut('PLC kartı'), c.kind, k?.io && c.channels > 0 ? c.channels : ''].filter(Boolean).join(' ');
-    return { key: `plc|${c.kind}|${c.channels || 0}|${c.sigType || ''}`, catalogId: c.partId || '', description: (k ? `${label} — ${k.label}` : label) + (c.sigType ? ` (${c.sigType})` : ''), kindLabel: tOut('PLC kartı'), qty: 1, unit: tOut('adet'), tag: c.dt || `${st?.dt || st?.name || ''}:R${c.rack}.S${c.slot}` };
+    const label = [tOut('PLC kartı'), c.kind, c.channels > 0 ? c.channels : ''].filter(Boolean).join(' ');
+    return { key: `plc|${c.kind}|${c.channels || 0}|${c.sigType || ''}`, catalogId: c.partId || '', description: (k ? `${label} — ${tOut(k)}` : label) + (c.sigType ? ` (${c.sigType})` : ''), kindLabel: tOut('PLC kartı'), qty: 1, unit: tOut('adet'), tag: c.dt || `${st?.dt || st?.name || ''}:R${c.rack}.S${c.slot}` };
   });
 }

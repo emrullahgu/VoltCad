@@ -372,7 +372,7 @@ export function devicesFromPanel(pn, res, { lookup = () => null, settings = {}, 
     const count = pos(x.modules);
     const g = rec || (count ? dinDev(count) : { w: pos(x.W) ?? 35, h: pos(x.H) ?? DIN_H, d: pos(x.D) ?? DIN_D, modules: null, mount: x.mount === 'plate' ? 'plate' : 'rail', src: 'elle' });
     const qty = Math.max(1, Math.min(200, Math.round(num(x.qty, 1))));
-    for (let q = 0; q < qty; q++) add({ key: `e:${i}:${q}`, tag: x.tag ? `${x.tag}${qty > 1 ? '.' + (q + 1) : ''}` : `-K${i + 1}${qty > 1 ? '.' + (q + 1) : ''}`, label: x.name || 'Ek cihaz', group: `E:${i}`, kind: 'OTHER', In: 0, poles: 0, catalogId: x.catalogId || null, ...stripRec(g) });
+    for (let q = 0; q < qty; q++) add({ key: `e:${i}:${q}`, tag: x.tag ? `${x.tag}${qty > 1 ? '.' + (q + 1) : ''}` : `${freeTag(`-K${i + 1}`)}${qty > 1 ? '.' + (q + 1) : ''}`, label: x.name || 'Ek cihaz', group: `E:${i}`, kind: 'OTHER', In: 0, poles: 0, catalogId: x.catalogId || null, ...stripRec(g) });
   });
   return out;
 }
@@ -1015,11 +1015,11 @@ export function frontViewSvg(A, { width = 360, theme = 'auto' } = {}) {
  */
 export function cabinetRulePack(getter) {
   const cache = new WeakMap();
-  const run = (t) => {
+  const run = (t, ctx) => {
     if (!t?.pn || !t.res) return null;
     if (cache.has(t.res)) return cache.get(t.res);
     let a = null;
-    try { const g = getter(t.pn); a = g?.cab ? analyzeCabinet({ pn: t.pn, res: t.res, ...g }) : null; } catch { a = null; }
+    try { const g = getter(t.pn, ctx); a = g?.cab ? analyzeCabinet({ pn: t.pn, res: t.res, ...g }) : null; } catch { a = null; }
     cache.set(t.res, a);
     return a;
   };
@@ -1028,8 +1028,8 @@ export function cabinetRulePack(getter) {
     desc: t('Ray dizme, çakışma, kanal doluluğu, derinlik, InA/RDF, Icw/Ipk, ısıl (IEC TR 60890), iç ayırma biçimi, IP/IK'),
     rules: Object.entries(FINDING_CODES).map(([code, d]) => ({
       code, scope: 'panel', severity: d.severity, clause: d.clause, fix: d.fix, fixCmd: 'PANOYERLESIM',
-      check: (t) => {
-        const a = run(t);
+      check: (t, ctx) => {
+        const a = run(t, ctx);
         if (!a) return null;
         const list = a.findings.filter((f) => f.code === code);
         return list.length ? list.map((f, i) => ({ message: `${t.pn.name}: ${f.message}`, severity: f.severity, clause: f.clause, data: f.data, ...(i ? { key: `#${i + 1}` } : {}) })) : null;

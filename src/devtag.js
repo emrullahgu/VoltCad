@@ -200,17 +200,17 @@ export function collectDevices(doc, data, opt = {}) {
   return opt.ids ? out.filter((d) => opt.ids.has(d.id)) : out;
 }
 
-/** Aynı DT altında tek cihazın öğeleri olabilen ana işlevler: buton öğeleri + ışıklı buton lambası; iki bobinli (kilitlemeli) röle */
-const ELEMENT_GROUP = { VC_BUTON_NO: 'S', VC_BUTON_NC: 'S', VC_LAMBA: 'S', VC_BOBIN: 'K' };
+/** Aynı DT altında tek cihazın öğeleri olabilen ana işlevler: buton öğeleri + ışıklı buton lambası; iki bobinli (kilitlemeli) röle; RCBO (termik / manyetik + IΔ açtırma) */
+const ELEMENT_GROUP = { VC_BUTON_NO: 'S', VC_BUTON_NC: 'S', VC_LAMBA: 'S', VC_BOBIN: 'K', VC_KORUMA_TETIK: 'F', VC_KAK_TETIK: 'F' };
 const elementGroup = (e) => (e._dtClass ? null : ELEMENT_GROUP[effectiveBlockName(e)] || null);
 const pinSet = (e) => new Set(String(getTag(e, 'BN') ?? '').split(/[-–/,;\s]+/).map((x) => x.trim().toUpperCase()).filter(Boolean));
 /** İki sembol aynı cihazın ayrı öğeleri mi: uçları (BN) ayrık; uç yazılmamışsa yalnız farklı buton sembolleri (NO + NC) */
-function sameDevice(a, b) {
+export function sameDevice(a, b) {
   const g = elementGroup(a.e);
   if (!g || g !== elementGroup(b.e)) return false;
   const pa = pinSet(a.e), pb = pinSet(b.e);
   if (pa.size && pb.size) return ![...pa].some((p) => pb.has(p));
-  return g === 'S' && effectiveBlockName(a.e) !== effectiveBlockName(b.e);
+  return g !== 'K' && effectiveBlockName(a.e) !== effectiveBlockName(b.e);
 }
 /**
  * Toplanan cihazları tamamlar:
@@ -323,8 +323,10 @@ export function planNumbering(devs, opt = {}) {
     }
   }
   const skipped = [];
+  const inOnly = (d) => (typeof o.only === 'function' ? o.only(d) : o.only.has(d.id));
+  const chosen = o.only ? new Set(devs.filter(inOnly).map((d) => d.elementOf || d)) : null; // öğelerden biri seçiliyse cihaz seçilidir
   const target = (d) => {
-    if (o.only && !(typeof o.only === 'function' ? o.only(d) : o.only.has(d.id))) return false;
+    if (chosen && !chosen.has(d)) return false;
     if (d.locked) { if (o.mode === 'all' || dupSet.has(d)) skipped.push({ dev: d, why: 'kilitli' }); return false; }
     if (o.mode === 'all') return true;
     if (o.mode === 'dupes') return dupSet.has(d);

@@ -235,9 +235,11 @@ export function buildFeeder() {
 /**
  * Besleme devresinin faz ve kaçak akım düzeni: tek fazda 1 kutuplu koruma + L / N / PE klemensleri, KAK'lı devrede koruma
  * şalterinin önünde kaçak akım koruma şalteri (kutupları + IΔ açtırma elemanı; N kutbu dahil). Üç fazlı ve KAK'sız düzen buildFeeder'dır.
- * @param {{phase?: 'L1'|'L2'|'L3'|'3F', rcd?: boolean}} o
+ * rcbo: tek cihaz (kaçak akım korumalı otomat) — N kutbu ve iki açtırma elemanı aynı DT'de.
+ * @param {{phase?: 'L1'|'L2'|'L3'|'3F', rcd?: boolean, rcbo?: boolean}} o
  */
-export function buildFeederVariant({ phase = '3F', rcd = false } = {}) {
+export function buildFeederVariant({ phase = '3F', rcd: rcd0 = false, rcbo = false } = {}) {
+  const rcd = rcd0 && !rcbo;
   const ox = 60, oy = 270;
   const one = phase !== '3F';
   const { doc, pd } = sheet(ox, oy, one ? 28 : 36);
@@ -254,17 +256,19 @@ export function buildFeederVariant({ phase = '3F', rcd = false } = {}) {
     d.wire([xN, -45], [xN, yB - 15]);
   } else {
     for (const [b, x] of lines) d.wire([x, BUS[b]], [x, yB + 5]);
-    d.wire([xN, BUS.N], [xN, yB - 15]);
+    d.wire([xN, BUS.N], [xN, rcbo ? yB + 5 : yB - 15]);
+    if (rcbo) d.wire([xN, yB - 5], [xN, yB - 15]);
   }
-  lines.forEach(([, x], i) => d.sym('VC_KESICI_KUTUP', x, yB, { DT: '-F1', BN: `${2 * i + 1}-${2 * i + 2}` }));
-  d.sym('VC_KORUMA_TETIK', 2, yB, { DT: '-F1', KONTAKLAR: one ? '1P' : '3P' });
+  [...lines, ...(rcbo ? [['N', xN]] : [])].forEach(([, x], i) => d.sym('VC_KESICI_KUTUP', x, yB, { DT: '-F1', BN: `${2 * i + 1}-${2 * i + 2}` }));
+  d.sym('VC_KORUMA_TETIK', 2, yB, { DT: '-F1', KONTAKLAR: rcbo ? (one ? '2P' : '4P') : one ? '1P' : '3P' });
+  if (rcbo) d.sym('VC_KAK_TETIK', 2, yB - 8, { DT: '-F1' });
   for (const [, x] of lines) d.wire([x, yB - 5], [x, yB - 15]);
   d.wire([xPE, BUS.PE], [xPE, yB - 15]);
   [...lines.map(([, x]) => x), xN, xPE].forEach((x, i) => d.sym('VC_KLEMENS', x, yB - 20, { DT: '-X1', BN: String(i + 1) }));
   d.text('{$BASLIK}', 0, yB - 35, 3);
   d.text(tOut('Besleme · {$P} · {$KABLO}'), 0, yB - 40);
   return capture(doc, pd, d, ox, oy, {
-    name: `SEMAURET Besleme ${phase}${rcd ? ' KAK' : ''}`, start: 'feeder', desc: N_('Koruma şalteri (gerekirse kaçak akım koruma şalteriyle) ve çıkış klemensleri — aydınlatma, priz ve genel güç devreleri (VoltCAD jenerik örnek).'),
+    name: `SEMAURET Besleme ${phase}${rcbo ? ' RCBO' : rcd ? ' KAK' : ''}`, start: 'feeder', desc: N_('Koruma şalteri (gerekirse kaçak akım koruma şalteriyle) ve çıkış klemensleri — aydınlatma, priz ve genel güç devreleri (VoltCAD jenerik örnek).'),
     params: [...PARAMS, { key: 'KABLO', label: N_('Kablo'), default: '' }],
   });
 }
@@ -273,8 +277,8 @@ const FEEDERS = new Map(); // çıktı dili | faz | KAK → makro
 export function feederMacro(c) {
   const phase = ['L1', 'L2', 'L3'].includes(c?.phase) ? c.phase : '3F';
   if (phase === '3F' && !c?.rcd) return null;
-  const k = `${getOutLang()}|${phase}|${c.rcd ? 1 : 0}`;
-  if (!FEEDERS.has(k)) FEEDERS.set(k, buildFeederVariant({ phase, rcd: !!c.rcd }));
+  const k = `${getOutLang()}|${phase}|${c.rcbo ? 2 : c.rcd ? 1 : 0}`;
+  if (!FEEDERS.has(k)) FEEDERS.set(k, buildFeederVariant({ phase, rcd: !!c.rcd, rcbo: !!c.rcbo }));
   return FEEDERS.get(k);
 }
 

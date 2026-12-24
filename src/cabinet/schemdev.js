@@ -8,10 +8,10 @@
 // gövde ölçüleri katalog kaydı yoksa TİPİK kabuldür (üretici verisi değildir; malzeme adında "tipik ölçü" yazar).
 import { projectModel } from '../devices.js';
 import { getTag } from '../devtag.js';
-import { normalizeState, parseMarker, circuitValues, circuitsFromPanels, matchRule, DEFAULT_RULES } from '../schemgen.js';
+import { normalizeState, parseMarker, circuitValues, circuitsFromPanels, matchRule, drawnValues, pageHash, DEFAULT_RULES } from '../schemgen.js';
 import { t, tOut, N_ } from '../i18n.js';
 
-const up = (s) => String(s ?? '').toLocaleUpperCase('tr').replace(/İ/g, 'I').replace(/[^A-Z0-9ÇĞÖŞÜ]/g, '');
+const up = (s) => String(s ?? '').toLocaleUpperCase('tr').replace(/İ/g, 'I').replace(/[^\p{L}\p{N}]/gu, ''); // her yazı sistemi (Kiril, Yunan, Arap … pano adları ayrı kalır)
 /** Tipik gövdeler [en çok akım A, G, Y, D] mm */
 const CONTACTOR = [[25, 45, 85, 90], [40, 55, 90, 100], [65, 60, 125, 115], [110, 90, 155, 130], [185, 120, 170, 160], [Infinity, 145, 200, 190]];
 /** Tipik sürücü gövdeleri [en çok kW, G, Y, D] mm */
@@ -19,35 +19,58 @@ const DRIVE = [[2.2, 75, 175, 150], [7.5, 110, 240, 170], [22, 160, 330, 200], [
 const pick = (tab, v) => { const r = tab.find((x) => (+v || 0) <= x[0]); return { W: r[1], H: r[2], D: r[3] }; };
 
 /**
+ * Pano devreleri: SEMAURET devre anahtarı ("PANO/no", yinelenende "#n") → {id, label, c, raw}. id: devicesFromPanel'in devre
+ * kimliği (no; no'su boşsa "?"; yinelenende "#n"), c: normalizeCircuit çıktısı, raw: cetvel satırı.
+ */
+export function panelCircuits(pn, overrides = undefined) {
+  const out = new Map();
+  const rows = (pn?.circuits || []).filter((c) => c && !c.virtual);
+  const seenK = new Map(), seenI = new Map();
+  circuitsFromPanels([pn], { overrides }).forEach((c, i) => {
+    const raw = rows[i];
+    const nk = (seenK.get(c.key) || 0) + 1; seenK.set(c.key, nk);
+    const no = String(raw?.no ?? '').trim() || '?';
+    const ni = (seenI.get(no) || 0) + 1; seenI.set(no, ni);
+    out.set(nk > 1 ? `${c.key}#${nk}` : c.key, { id: ni > 1 ? `${no}#${ni}` : no, label: (c.no || c.name || no) + (ni > 1 && c.no ? `#${ni}` : ''), c, raw });
+  });
+  return out;
+}
+/** Anahtarın panosu: "/" içeren pano adlarında ("A" ile "A/B") en uzun eşleşen ad; cetvelden silinmiş devrede de çalışır */
+function panelOfKey(key, names) {
+  let best = null;
+  for (const n of names) if (key.startsWith(`${n}/`) && (best == null || n.length > best.length)) best = n;
+  return best;
+}
+
+/**
  * Panonun şema cihazları.
  * @param {object} md  model belgesi (CadDocument)
  * @param {object} pn  pano (src/panel.js)
  * @param {object[]} list  projedeki bütün panolar
+ * @param {object} shared  aynı değerlendirmede bütün panoların ortak kullandığı önbellek (cihaz modeli, sayfa yazıları)
  * @returns {null | {protect: Map<string, string>, rcd: Map<string, string>, terms: Map<string, {tag, kind, uid}[]>, devices: object[],
  *   door: {tag, name, uid}[], field: {tag, name, uid}[], tags: Set<string>, circuits: Set<string>}}
  *   anahtar = cetveldeki devre no (yinelenen no "#2" ekiyle — devicesFromPanel ile aynı); şemada bu panoya ait cihaz yoksa null
  */
-export function schemForPanel(md, pn, list = []) {
+export function schemForPanel(md, pn, list = [], shared = {}) {
   if (!md || !pn) return null;
   const st = normalizeState(md.vcSchemgen);
   const group = new Map();
   for (const L of md.layouts || []) { const r = L._vcSchem && st.pages.find((p) => p.pid === L._vcSchem); if (r?.group) group.set(L.name, r.group); }
   const names = new Set((list || []).map((p) => p?.name));
+  names.add(pn.name);
   const prefix = `${pn.name}/`;
   let M;
-  try { M = projectModel(md, md.vcRefdes || null); } catch { return null; }
+  try { M = shared.model ||= projectModel(md, md.vcRefdes || null); } catch { return null; }
   const out = { protect: new Map(), rcd: new Map(), terms: new Map(), devices: [], door: [], field: [], tags: new Set(), circuits: new Set() };
-  const byNo = new Map();
-  { // devre kaydı: no → satır (yinelenen no'lar #2 …)
-    const seen = new Map();
-    for (const c of pn.circuits || []) { const no = String(c.no ?? '').trim() || '?'; const k = (seen.get(no) || 0) + 1; seen.set(no, k); byNo.set(k > 1 ? `${no}#${k}` : no, c); }
-  }
+  const known = panelCircuits(pn);
+  const byNo = new Map([...known.values()].map((x) => [x.id, x.raw]));
   for (const d of M.devices) {
     let key = null;
     for (const f of d.functions) { const mk = parseMarker(f.e._sg); if (mk?.key) { key = mk.key; break; } }
     const head = d.main || d.functions[0];
     let mine;
-    if (key != null) mine = key.startsWith(prefix);
+    if (key != null) mine = panelOfKey(key, names) === pn.name;
     else {
       const loc = head.struct?.aspects?.['+'];
       if (loc?.length) mine = up(loc.join('.')) === up(pn.name) || up(loc[loc.length - 1]) === up(pn.name);
@@ -55,7 +78,7 @@ export function schemForPanel(md, pn, list = []) {
       else mine = names.size <= 1;
     }
     if (!mine) continue;
-    const no = key != null ? key.slice(prefix.length) : '';
+    const no = key != null ? known.get(key)?.id ?? key.slice(prefix.length) : '';
     const c = byNo.get(no) || null;
     if (no) out.circuits.add(no);
     const tag = d.dt, uid = head.uid || '', e = head.e;
@@ -65,7 +88,8 @@ export function schemForPanel(md, pn, list = []) {
       if (T.length) { const k = byNo.has(no) ? no : ''; out.terms.set(k, [...(out.terms.get(k) || []), ...T]); }
       continue;
     }
-    const kind = d.main.kind, block = d.main.block;
+    // RCBO'nun iki açtırma elemanı vardır: devrenin koruma cihazıdır
+    const kind = d.main.kind, block = d.mains.some((f) => f.block === 'VC_KORUMA_TETIK') ? 'VC_KORUMA_TETIK' : d.main.block;
     if (kind === 'motor') { out.field.push({ tag, name: tOut('Motor'), uid }); continue; }
     if (kind === 'pbno' || kind === 'pbnc' || kind === 'lamp') { out.door.push({ tag, name: kind === 'lamp' ? tOut('Sinyal lambası') : tOut('Buton'), uid, catalogId: e.catalogId || null }); continue; }
     if (kind === 'trip' && c) {
@@ -99,39 +123,79 @@ export const SCHEM_CODES = {
 export const schemClause = () => t(CLAUSE);
 const short = (l, n = 12) => (l.length > n ? `${l.slice(0, n).join(', ')} … (+${l.length - n})` : l.join(', '));
 
+/** Sayfalardaki devreler: anahtar → {text, v: üretim anındaki değerler | null, edited(): sayfa elle değişmiş mi} */
+function drawnCircuits(md) {
+  const out = new Map();
+  const recs = new Map(normalizeState(md.vcSchemgen).pages.map((p) => [p.pid, p]));
+  for (const L of md.layouts || []) {
+    const pd = typeof md.paperDoc === 'function' ? md.paperDoc(L) : L._doc;
+    let hash = null;
+    for (const id of pd?.order || []) {
+      const e = pd.items.get(id)?.e;
+      const mk = e?._sg && parseMarker(e._sg);
+      if (!mk?.key) continue;
+      let d = out.get(mk.key);
+      if (!d) {
+        const rec = recs.get(mk.pid);
+        out.set(mk.key, d = { text: '', v: rec?.circuits.find((c) => c.key === mk.key)?.v || null, edited: () => !!rec && rec.hash !== (hash ??= pageHash(pd)) });
+      }
+      if (e.type === 'TEXT' || e.type === 'MTEXT') d.text += `\n${e.text}`;
+    }
+  }
+  return out;
+}
+/** Değer metinde tek başına geçiyor mu ("5,5 kW", "15,5 kW" içinde sayılmaz) */
+const hasToken = (text, v) => {
+  for (let i = text.indexOf(v); i >= 0; i = text.indexOf(v, i + 1)) {
+    if (!/[\p{L}\p{N}]$|\d[.,]$/u.test(text.slice(Math.max(0, i - 2), i)) && !/^(?:[\p{L}\p{N}]|[.,]\d)/u.test(text.slice(i + v.length, i + v.length + 2))) return true;
+  }
+  return false;
+};
+/**
+ * Çizimde eski kalan değerler. Üretim kaydı varsa (.vcad) ona bakılır: yalnız makronun gerçekten çizdiği değerler
+ * karşılaştırılır. Elle değiştirilmiş sayfada yeni değer yazılmışsa güncel sayılır (faz düzeni denetlenemez). Kayıt yoksa
+ * (DXF / DWG'den açılmış, eski dosya) yalnız çizimde aynı biçimde geçen başlık ve güç denetlenir.
+ */
+function staleValues(c, d) {
+  const txt = circuitValues(c), now = drawnValues(c);
+  if (d.v) {
+    const diff = Object.keys(d.v).filter((k) => d.v[k] !== now[k]);
+    if (!diff.length) return [];
+    const edited = d.edited();
+    return diff.filter((k) => !edited || (k !== 'KUTUP' && !(txt[k] && hasToken(d.text, txt[k])))).map((k) => (k === 'KUTUP' ? [c.phase || '3F', c.rcbo ? 'RCBO' : c.rcd ? t('KAK') : ''].filter(Boolean).join(' ') : txt[k]) || '—');
+  }
+  const bad = [];
+  if (txt.BASLIK && d.text.includes(`${c.panel} / `) && !d.text.split('\n').some((l) => l.trim() === txt.BASLIK) ) bad.push(txt.BASLIK);
+  if (txt.P && /\d\s*kW/.test(d.text) && !hasToken(d.text, txt.P)) bad.push(txt.P);
+  return bad;
+}
+
 /**
  * Şema ↔ cetvel ↔ yerleşim karşılaştırması.
- * @param {{md, pn, schem, A?}} o  A: analyzeCabinet sonucu (yoksa yalnız şema ↔ cetvel)
+ * @param {{md, pn, schem, A?, shared?}} o  A: analyzeCabinet sonucu (yoksa yalnız şema ↔ cetvel); shared: schemForPanel ile aynı önbellek
  * @returns {{code, severity, message, tags: string[]}[]}
  */
-export function schemConsistency({ md, pn, schem, A = null }) {
+export function schemConsistency({ md, pn, schem, A = null, shared = {} }) {
   const out = [];
   if (!schem) return out;
   const F = (code, message, tags) => out.push({ code, severity: SCHEM_CODES[code].severity, message, tags });
   // şema ↔ pano cetveli (yalnız SEMAURET devreleri: elle çizilmiş şemada devre bağı yoktur)
   if (schem.circuits.size) {
     const set = normalizeState(md.vcSchemgen).settings;
-    const cs = circuitsFromPanels([pn], { overrides: set.overrides });
+    const cur = panelCircuits(pn, set.overrides);
     // bilerek üretilmeyen devre: "üretme" kuralı ya da kapalı besleme devreleri
     const skipped = (c) => { const s = c.start || (c.macro ? '' : matchRule(c, set.rules || DEFAULT_RULES)?.start); return s === 'skip' || (s === 'feeder' && !set.feeders && !c.start); };
-    const seen = new Map(), cur = new Map();
-    for (const c of cs) { const n = (seen.get(c.key) || 0) + 1; seen.set(c.key, n); cur.set((n > 1 ? `${c.key}#${n}` : c.key).slice(pn.name.length + 1), c); }
-    const gone = [...schem.circuits].filter((no) => !cur.has(no));
+    const ids = new Set([...cur.values()].map((x) => x.id));
+    const gone = [...schem.circuits].filter((no) => !ids.has(no));
     if (gone.length) F('PANO.SEMAESKI', t('{panel}: şemadaki devre cetvelde yok: {list}', { panel: pn.name, list: short(gone) }), gone);
-    const miss = [...cur].filter(([no, c]) => !schem.circuits.has(no) && !skipped(c)).map(([no]) => no);
+    const miss = [...cur.values()].filter((x) => !schem.circuits.has(x.id) && !skipped(x.c)).map((x) => x.label);
     if (miss.length) F('PANO.SEMAYOK', t('{panel}: cetveldeki devre şemada yok: {list}', { panel: pn.name, list: short(miss) }), miss);
-    const texts = new Map(); // devre → yazılar
-    for (const L of md.layouts || []) {
-      const pd = typeof md.paperDoc === 'function' ? md.paperDoc(L) : L._doc;
-      for (const id of pd?.order || []) { const e = pd.items.get(id)?.e; if (e?.type !== 'TEXT') continue; const mk = parseMarker(e._sg); if (mk?.key?.startsWith(`${pn.name}/`)) { const no = mk.key.slice(pn.name.length + 1); texts.set(no, `${texts.get(no) || ''}\n${e.text}`); } }
-    }
+    const drawn = (shared.drawn ||= drawnCircuits(md));
     const old = [];
-    for (const [no, c] of cur) {
-      const tx = texts.get(no);
-      if (!tx) continue;
-      const v = circuitValues(c);
-      const bad = [v.BASLIK, v.P].filter((x) => x && !tx.includes(x));
-      if (bad.length) old.push(`${no} (${bad.join('; ')})`);
+    for (const [key, { c, label }] of cur) {
+      const d = drawn.get(key);
+      const bad = d ? staleValues(c, d) : [];
+      if (bad.length) old.push(`${label} (${bad.join('; ')})`);
     }
     if (old.length) F('PANO.SEMAESKI', t('{panel}: devre cetvelde değişti, şema eski değerde: {list}', { panel: pn.name, list: short(old, 6) }), old);
   }

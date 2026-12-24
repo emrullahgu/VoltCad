@@ -13,6 +13,7 @@
 //   - Kesinti noktaları: aynı adlılar eşleşir; zincir (her nokta bir sonrakini, sonuncusu bir öncekini gösterir) ya da yıldız
 //     (merkez tüm ötekileri, ötekiler merkezi gösterir; merkez YILDIZ=1 özniteliği ya da sıradaki ilk nokta).
 import { isFieldSymbol } from './plc/marks.js';
+import { sameDevice } from './devtag.js';
 import { cellAddress } from './projstruct.js';
 import {
   projectModel, functionOrder, insertMatrix, applyM, pinWorld, symbolSize, setAttr, contactCounts, capacityExcess, pinClashes,
@@ -272,9 +273,9 @@ export function crossrefFindings(doc, o = {}) {
     const needs = dev.functions.filter((f) => f.def.needsMain);
     if (needs.length && !dev.main) for (const f of needs) F(CODES.NOMAIN, [f], t('{fn} ({where}): {dev} cihazının bobini / ana işlevi yok', { fn: fnLabel(f), where: where(f), dev: dev.full }));
     // bir cihazda tek bobin / lamba / motor; buton öğeleri (açan + kapayan) birden çok olabilir; aileler karışmamalı
-    const fam = (f) => (f.kind === 'pbno' || f.kind === 'pbnc' ? 'pb' : f.kind);
-    const fams = new Set(dev.mains.map(fam));
-    if (fams.size > 1 || dev.mains.filter((f) => fam(f) !== 'pb').length > 1) {
+    // (uçları ayrık öğeler — ışıklı buton, iki bobinli röle, RCBO açtırıcıları — tek cihazdır: src/devtag.js sameDevice)
+    const pb = (f) => f.kind === 'pbno' || f.kind === 'pbnc';
+    if (dev.mains.some((a, i) => dev.mains.some((b, j) => j > i && !(pb(a) && pb(b)) && !sameDevice(a, b)))) {
       F(CODES.MULTIMAIN, dev.mains, t('{dev}: {n} ana işlev ({list})', { dev: dev.full, n: dev.mains.length, list: dev.mains.map((f) => `${FN_KINDS[f.kind].short} ${where(f)}`).join('; ') }));
     }
     for (const c of pinClashes(dev)) F(CODES.PINCLASH, c.fns, t('{dev}: "{pin}" ucu {n} işlevde ({list})', { dev: dev.full, pin: c.pin, n: c.fns.length, list: c.fns.map(where).join('; ') }), c.pin);

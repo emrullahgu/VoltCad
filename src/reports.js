@@ -21,6 +21,9 @@ import { computeProject, computePanel, KINDS as PANEL_KINDS, rcdLabel } from './
 import { KINDS as CAT_KINDS } from './catalog.js';
 import { writeXlsx, toCsv } from './xlsx.js';
 import { SYMBOLS } from './symbols.js';
+import { parseMarker } from './schemgen.js';
+import { isCableDef } from './cables.js';
+import { panelCircuits } from './cabinet/schemdev.js';
 import { t, tc, tOut, N_, numLocale, getOutLang } from './i18n.js';
 
 export const VFORM_SCHEMA = 'voltcad.vform/1';
@@ -231,7 +234,7 @@ function deviceRows(ctx) {
       page: pageNo, sheet: d.page && d.page.index >= 0 ? d.page.name : '', cell, address: pageNo ? `/${pageNo}${cell ? '.' + cell : ''}` : '',
       catalogId: d.e.catalogId || '', description: rec?.description || '', maker: rec?.commercial?.maker || '', orderNo: rec?.commercial?.orderNo || '',
       kind: rec?.kind || '', kindLabel: rec ? CAT_KINDS[rec.kind] || rec.kind : '', locked: d.locked, space: d.space === 'model' ? tOut('Model') : d.space,
-      valid: d.valid, uid: d.e.uid || '', cap: str(getTag(d.e, 'KONTAKLAR')).trim(),
+      valid: d.valid, uid: d.e.uid || '', cap: str(getTag(d.e, 'KONTAKLAR')).trim(), cable: isCableDef(d.e), sgKey: parseMarker(d.e._sg)?.key || '',
     };
   });
 }
@@ -262,8 +265,15 @@ function bomRows(ctx, form) {
     kind: rec?.kind || '', kindLabel: rec ? CAT_KINDS[rec.kind] || rec.kind : '', unit: rec?.commercial?.unit || unit,
     origin: rec ? (rec.source?.type === 'generic' ? tOut('jenerik') : rec.source?.type === 'import' ? tOut('içe aktarılmış') : tOut('kullanıcı')) : tOut('katalogda yok'),
   });
+  // SEMAURET koruma cihazı, cetvel satırındaki katalog kaydının aynısıdır: "katalog kaydı yok" diye ikinci kez sayılmaz
+  const rowOf = new Map();
+  for (const pn of ctx.project?.list || []) for (const [k, x] of panelCircuits(pn)) if (!rowOf.has(k)) rowOf.set(k, x.raw);
+  const fromSchedule = (d) => { const c = d.sgKey && rowOf.get(d.sgKey); return (c && (d.block === 'VC_KORUMA_TETIK' ? c.catalogId : d.block === 'VC_KAK_TETIK' ? c.rcdCatalogId : '')) || ''; };
   for (const d of deviceRows(ctx)) {
-    if (d.catalogId) add('c:' + d.catalogId, recBase(catOf(ctx, d.catalogId), d.catalogId), 1, d.full || d.dt);
+    if (d.cable && bomProvider) continue; // kablo tanımı: metrajı sağlayıcıdan gelir
+    const linked = d.catalogId ? '' : fromSchedule(d);
+    if (linked) add('c:' + linked, recBase(catOf(ctx, linked), linked), form?.options?.panels ? 0 : 1, d.full || d.dt); // adet cetvel satırından (aşağıda)
+    else if (d.catalogId) add('c:' + d.catalogId, recBase(catOf(ctx, d.catalogId), d.catalogId), 1, d.full || d.dt);
     else if (form?.options?.uncataloged !== false) add(`b:${d.block}|${d.cap}`, { catalogId: '', description: tOut('{block} (katalog kaydı yok)', { block: symbolLabel(d) }), maker: '', orderNo: '', kind: '', kindLabel: d.clsName, unit: tOut('adet'), origin: tOut('sembol') }, 1, d.full || d.dt);
   }
   if (bomProvider && ctx.doc) {

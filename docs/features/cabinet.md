@@ -108,6 +108,8 @@ Yeniden yerleştirmede blok tanımı yerinde güncellenir (aynı bloğu kullanan
 | `PANO.KAPIYOK` | Bilgi | Buton / lamba kapıda yok |
 | `PANO.FAZLA` | Bilgi | Yerleşimdeki ek cihaz şemada yok |
 
+`PANO.SEMAESKI` üretim anında çizilen değerleri karşılaştırır (`doc.vcSchemgen` devre kaydı `v`: başlık, güç, akım, kablo; yerleşik besleme makrosunda faz / KAK düzeni) — yalnız makronun çizdiği değerler. Elle değiştirilmiş sayfada yeni değer yazılmışsa güncel sayılır. Kayıt yoksa (DXF / DWG, eski dosya) yalnız başlık ve güç yazısı denetlenir.
+
 ## Kabuller ve sınırlar
 - Katalog kaydı olmayan kontaktör, röle ve sürücünün gövde ölçüsü tipik kabuldür (listede "tipik ölçü" yazar) ve kaybı ısıl hesaba girmez. Elle çizilmiş (SEMAURET dışı) cihazların panosu bilinmediğinden yerleşime kendiliğinden eklenmez.
 - Jenerik muhafaza ölçü ızgarası, plaka payı (35 mm), kanal kesitleri ve et kalınlığı (2 mm), klemens genişlikleri, MCCB gövde ölçüleri (`MCCB_TYPICAL`), DIN cihaz gövdesi (90 × 70 mm) ve iletken çapları **tipik değerlerdir**, hiçbir üreticinin verisi değildir. Gerçek ölçüler kullanıcı tarafından katalog içe aktarmayla girilmelidir; katalog kaydı varsa her zaman kayıt kullanılır.

@@ -74,36 +74,38 @@ const recordsOf = (kind) => { const a = CAT.store.all().filter((r) => r.kind ===
 const thermalStateOf = (pn) => own(getHost()?.project?.()?.ext?.thermal?.panels, pn?.name) || null;
 
 /** Pano analizi (UI, kural paketi, rapor ortak) */
-export function analyzeFor(pn, res = panelResult(pn), cab = cabinetOf(pn)) {
-  const schem = schemOf(pn);
+export function analyzeFor(pn, res = panelResult(pn), cab = cabinetOf(pn), schem = schemOf(pn)) {
   const A = analyzeCabinet({ pn, res, cab, lookup, enclosures: recordsOf('ENCLOSURE'), thermalSt: thermalStateOf(pn), schem });
   A.schem = schem;
   return A;
 }
 /** Panoya ait şema cihazları (src/cabinet/schemdev.js); şema yoksa null */
-function schemOf(pn) {
-  try { return schemForPanel(getHost()?.modelDoc, pn, panelList()); } catch (err) { console.warn('Şema cihazları', err); return null; }
+function schemOf(pn, shared) {
+  try { return schemForPanel(getHost()?.modelDoc, pn, panelList(), shared); } catch (err) { console.warn('Şema cihazları', err); return null; }
 }
+/** Kural değerlendirmesi (ctx) başına ortak şema önbelleği: cihaz modeli her pano için yeniden kurulmaz */
+const sharedCache = new WeakMap();
+const sharedOf = (ctx) => { if (!ctx) return {}; if (!sharedCache.has(ctx)) sharedCache.set(ctx, {}); return sharedCache.get(ctx); };
 let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
 
 // ---------------- kural paketi (mesaj paleti / MESAJLAR) ----------------
 try {
-  registerPack(cabinetRulePack((pn) => {
+  registerPack(cabinetRulePack((pn, ctx) => {
     const cab = cabinetOf(pn, false);
-    return cab ? { cab, lookup, enclosures: recordsOf('ENCLOSURE'), thermalSt: thermalStateOf(pn), schem: schemOf(pn) } : null;
+    return cab ? { cab, lookup, enclosures: recordsOf('ENCLOSURE'), thermalSt: thermalStateOf(pn), schem: schemOf(pn, sharedOf(ctx)) } : null;
   }));
 } catch (err) { console.warn('Pano yerleşimi kural paketi kaydedilemedi', err); }
 
 // şema ↔ cetvel ↔ yerleşim tutarlılığı (yalnız yerleşimi açılmış panolar)
 try {
   const cache = new WeakMap();
-  const run = (x) => {
+  const run = (x, ctx) => {
     if (!x?.pn || !x.res) return [];
     if (!cache.has(x.res)) {
       const cab = cabinetOf(x.pn, false);
-      const schem = schemOf(x.pn);
-      cache.set(x.res, schem ? schemConsistency({ md: getHost().modelDoc, pn: x.pn, schem, A: cab ? analyzeFor(x.pn, x.res, cab) : null }) : []);
+      const shared = sharedOf(ctx), schem = schemOf(x.pn, shared);
+      cache.set(x.res, schem ? schemConsistency({ md: getHost().modelDoc, pn: x.pn, schem, shared, A: cab ? analyzeFor(x.pn, x.res, cab, schem) : null }) : []);
     }
     return cache.get(x.res);
   };
@@ -112,7 +114,7 @@ try {
     desc: t('Şemadaki cihaz ve klemenslerin pano cetveli ve ön görünüşle aynı etiketleri taşıması'),
     rules: Object.entries(SCHEM_CODES).map(([code, C]) => ({
       code, scope: 'panel', severity: C.severity, title: C.title, clause: schemClause(), fix: C.fix, fixCmd: C.fixCmd,
-      check: (x) => { const l = run(x).filter((f) => f.code === code); return l.length ? l.map((f, i) => ({ message: f.message, severity: f.severity, ...(i ? { key: `#${i + 1}` } : {}) })) : null; },
+      check: (x, ctx) => { const l = run(x, ctx).filter((f) => f.code === code); return l.length ? l.map((f, i) => ({ message: f.message, severity: f.severity, ...(i ? { key: `#${i + 1}` } : {}) })) : null; },
     })),
   });
 } catch (err) { console.warn('Şema tutarlılığı kural paketi kaydedilemedi', err); }
