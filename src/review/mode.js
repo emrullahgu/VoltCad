@@ -34,7 +34,7 @@ export const REVIEW_PALETTES = Object.freeze([
 /** İnceleme modunda izinli iç komut adları: yalnız görüntüleme, gezinme, ölçüm, sorgu, seçim ve uygulama ayarı. */
 export const REVIEW_ALLOW = Object.freeze([
   // çekirdek: görünüm, gezinme, ölçüm, sorgu
-  'mspace', 'pspace', 'modeltab', 'vpmax', 'vpmin', 'selectcl', // pafta penceresine giriş (görünüm yazımı belge korumasıyla geri alınır), seçim
+  'mspace', 'pspace', 'modeltab', 'vpmax', 'vpmin', // pafta penceresine giriş (görünüm yazımı belge korumasıyla geri alınır), seçim
   'zoom', 'zoomext', 'pan', 'view3d', 'cshow', 'dist', 'area', 'areapick', 'idpoint', 'list', 'qselect', 'cancel',
   // durum / bilgi pencereleri (belgeyi değiştirmez, ağa veri göndermez)
   'membudget', 'fileplatform', 'recentfiles',
@@ -209,7 +209,7 @@ export const REVIEW_DENY = Object.freeze([
   // faultsim.js
   'faultsim', 'faultscan', 'faultclear',
   // editcmds.js (Ü3.4)
-  'breakatpoint', 'blend', 'burst', 'splinedit', 'oops',
+  'breakatpoint', 'blend', 'burst', 'splinedit',
   // geomtools.js
   'boundary', 'wipeout', 'matchpropset',
   // gldf.js

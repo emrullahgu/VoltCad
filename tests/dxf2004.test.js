@@ -2,11 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { LibreDwg, Dwg_File_Type } from '@mlightcad/libredwg-web';
+import { LibreDwg, Dwg_File_Type, Dwg_Object_Type } from '@mlightcad/libredwg-web';
 import { normalizeLibredwg } from '../src/normalize.js';
 import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { ensureSymbolBlock } from '../src/symbols.js';
+import { parseDrawing } from '../src/parsecore.js';
 import { ezdxfPython, tmpFile } from './_env.js';
 
 const lib = await LibreDwg.create((await import('node:url')).fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
@@ -59,13 +60,8 @@ test('DXF 2004: örnek DWG -> ezdxf denetimi + libredwg geri okuma', { skip: !ha
 });
 
 test('DXF 2004: paftalar (kâğıt alanı + görünüm pencereleri) yazılır ve geri okunur', { skip: !hasEzdxf && 'ezdxf yok' }, () => {
-  const parseL = (buf) => {
-    const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length);
-    const ptr = lib.dwg_read_data(ab, Dwg_File_Type.DXF);
-    const db = normalizeLibredwg(lib.convert(ptr)); lib.dwg_free(ptr);
-    return { header: db.header, layers: db.tables.LAYER.entries, ltypes: db.tables.LTYPE.entries, blocks: db.tables.BLOCK_RECORD.entries.map((b) => ({ ...b, handle: b.handle })), entities: db.entities,
-      layouts: (db.objects?.LAYOUT || []).map((l) => ({ name: l.layoutName, br: l.paperSpaceTableId, tab: l.tabOrder, min: l.minLimit, max: l.maxLimit })) };
-  };
+  // Programın okuma yolu: LibreDWG pencere numaralarını (69) yeniden verir, parseDrawing dosyadakini geri koyar (fixViewportIds)
+  const parseL = (buf) => parseDrawing(lib, { Dwg_File_Type, Dwg_Object_Type }, 'pafta.dxf', buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length));
   const doc = new CadDocument();
   doc.load(parseL(fs.readFileSync('samples/layout_test.dxf')), 'x');
   assert.ok(doc.layouts.length >= 1);

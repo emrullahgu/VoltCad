@@ -145,7 +145,6 @@ export function decodeClip(text, mem = null) {
     ltypes: arr(o.ltypes).filter((x) => isObj(x) && nameOk(x.key) && isObj(x.def) && Array.isArray(x.def.pattern)),
     textStyles: arr(o.textStyles).filter((s) => isObj(s) && nameOk(s.name)), ...(isObj(o.tableStyles) ? { tableStyles: cleanStyles(o.tableStyles) } : {}),
     ...(arr(o.annoN).length ? { annoN: arr(o.annoN).slice(0, 1000) } : {}),
-    textStyles: arr(o.textStyles).filter((s) => isObj(s) && nameOk(s.name)),
     groups: whole ? arr(o.groups).filter((g) => isObj(g) && Array.isArray(g.i) && g.i.every((k) => Number.isInteger(k) && k >= 0 && k < entities.length)).map((g) => ({ desc: String(g.desc || ''), selectable: g.selectable !== false, i: [...new Set(g.i)] })) : [],
   };
 }

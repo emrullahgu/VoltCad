@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cizim } from './_senaryo.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
+import { registry } from '../src/ext-api.js';
 
 const val = (a) => a.text?.text ?? a.text;
 
@@ -141,4 +142,8 @@ test('OOPS, @ ve TEXT Enter: belgeye başka dosya yüklenince önceki çizimin n
   c.go('OOPS'); assert.match(c.msg, /yok/); assert.equal(c.all().length, 0);
   c.go('L', '@1,1', '@1,1', ''); assert.deepEqual([c.last().startPoint.x, c.last().endPoint.x], [1, 2]);
   c.go('TEXT', ''); assert.equal(c.ed.tool, null);
+});
+
+test('SELECT / SEC / SEÇ tek işleyiciye gider (iki eklenti aynı adı farklı işleyiciyle kaydetmez)', () => {
+  assert.deepEqual(['SELECT', 'SEC', 'SEÇ'].map((k) => registry.commands[k]), ['selectcmd', 'selectcmd', 'selectcmd']);
 });

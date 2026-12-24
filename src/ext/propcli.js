@@ -1,4 +1,4 @@
-// Özellik komutları komut satırından: COLOR (CECOLOR), CHPROP, CHANGE, SETBYLAYER, SELECT. Yazma: src/props/model.js applyField
+// Özellik komutları komut satırından: COLOR (CECOLOR), CHPROP, CHANGE, SETBYLAYER (SELECT: selectcmd.js). Yazma: src/props/model.js applyField
 import { registerCommand, registerTool, registerSysvar, getHost } from '../ext-api.js';
 import { prompt, promptTool } from '../prompt.js';
 import { askObjects } from '../commands/util.js';
@@ -94,7 +94,7 @@ registerTool('change', (ed) => promptTool(ed, { start: (tl) => withObjects(ed, t
   } });
 }) }));
 
-// ------------------------------------------------------------------ SETBYLAYER / SELECT
+// ------------------------------------------------------------------ SETBYLAYER
 registerCommand(['SETBYLAYER', 'KATMANAUYDUR'], 'setbylayer');
 registerTool('setbylayer', (ed) => promptTool(ed, { start: (tl) => withObjects(ed, tl, 'SETBYLAYER', (ids) => {
   const run = (bb) => {
@@ -115,5 +115,3 @@ registerTool('setbylayer', (ed) => promptTool(ed, { start: (tl) => withObjects(e
   };
   prompt(ed, tl, t('ByBlock özellikler ByLayer yapılsın mı?'), { title: 'SETBYLAYER', inputKind: 'keyword', keywords: [{ key: 'Yes', tr: 'Evet', id: 'yes' }, { key: 'No', tr: 'Hayır', id: 'no' }], default: 'yes', onKeyword: (id) => run(id === 'yes') });
 }) }));
-registerCommand(['SELECT', 'SEC', 'SEÇ'], 'selectcl');
-registerTool('selectcl', (ed) => promptTool(ed, { start: (tl) => withObjects(ed, tl, 'SELECT', (ids) => { savePrevious(ed, ids); ed.sel.clear(); ed.selectionChanged(); ed.finishTool(tn('{n} nesne seçildi (sonraki komutta Önceki)', ids.length)); }) }));
