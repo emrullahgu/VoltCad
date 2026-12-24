@@ -18,7 +18,7 @@ import { annoHidden } from './annoscale.js'; // anno/annoscale
 import { t } from './i18n.js';
 
 let nextId = 1;
-/** Yeni oturum kimliği (öğe id). Belgeye dışarıdan nesne ekleyen modüller için (ör. src/collab/binding.js uzak ekleme). */
+/** Yeni oturum kimliği (öğe id). Bütün modüller kimliği buradan alır: artan sıra oluşturma sırasıdır (seçimde "Son"/entlast, src/selectobj.js). Belgeye dışarıdan nesne ekleyen modüller için (ör. src/collab/binding.js uzak ekleme). */
 export const newItemId = () => nextId++;
 
 // Yaygın çizgi tipleri (dosyada tanım yoksa) — çizim birimi cinsinden

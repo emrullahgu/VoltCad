@@ -24,6 +24,7 @@
 // Kalıcılık: model belgesinde doc.vcSchemgen {v, settings, pages: [{pid, name, pageNo, group, hash, locked, circuits}]}
 // (.vcad docExt.schemgen); paftada L._vcSchem = pid; üretilen nesnelerde _sg = "pid" (sayfa donatısı) ya da "pid:devre"
 // (makro nesneleri), kilitli sayfanın antet çerçevesinde "pid!" — DXF'te VOLTCAD XDATA "schemgen" alanı (src/ext/schemgen.js).
+import { newItemId } from './document.js';
 import { kindOf } from './panel.js';
 import { getTag } from './devtag.js';
 import { setAttr, INT_TAG } from './devices.js';
@@ -72,8 +73,7 @@ const numOrNull = (v) => { if (v === '' || v == null) return null; const n = typ
 const fmtNum = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
 const lc = (s) => String(s ?? '').trim().toLocaleLowerCase('tr');
 const clone = (o) => (o === undefined ? undefined : structuredClone(o));
-let _nid = 3e9;
-const localNewId = () => ++_nid;
+const localNewId = newItemId;
 
 // ---------------------------------------------------------------- ayarlar ve durum
 

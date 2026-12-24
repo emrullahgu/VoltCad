@@ -367,7 +367,7 @@ export class CommandEngine {
           if (a.modes.constant || a.modes.preset) continue;
           for (let k = a.modes.verify ? 2 : 1; k > 0 && this.q.length; k--) { const v = await this.text(a.prompt || a.tag); if (v !== '' && v != null) values[a.tag] = String(v); }
         }
-        const plan = planInsert(this.doc, bname, { pt: p, sx: xs, sy: ys, sz: xs, rotation: rot * D2R, unitScale: false, values, props: this.props() });
+        const plan = planInsert(this.doc, bname, { pt: p, sx: xs, sy: ys, sz: xs, rotation: rot * D2R, values, props: this.props() });
         if (plan.error) throw new LispError(plan.error);
         plan.insert.insertionPoint.z = p[2] || 0;
         this.add(t('Blok ekle'), plan.entities);

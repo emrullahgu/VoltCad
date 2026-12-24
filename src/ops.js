@@ -19,6 +19,7 @@
 //  - Uygulama TEK geri alma adımıdır (document.commit); katman / değişken / blok / sıra değişiklikleri kancalarla aynı adımdadır.
 //  - dryRun: belge değişmez; özet ve ters işlemler yine üretilir (önizleme / AI ajanı onayı için).
 //  - Ters işlemler (inverse): uygulanınca belge önceki durumuna döner (geri al ile aynı sonuç, fakat yeni bir adım olarak).
+import { newItemId } from './document.js';
 import { validUid, newUid } from './uid.js';
 import { safeJson } from './histstore.js';
 import { t, tn } from './i18n.js';
@@ -42,11 +43,10 @@ export const layerNameOk = (n) => nameOk(n) || xrefNameOk(n);
 /** Blok adı: nameOk, dış başvuruya bağımlı ad ya da anonim blok (*D1 ölçü, *U12, *X3 tarama, *T5 tablo, *E, *A) */
 export const blockNameOk = (n) => nameOk(n) || xrefNameOk(n) || (typeof n === 'string' && /^\*[A-Za-z][0-9]{0,9}$/.test(n));
 
-let seq = 0;
-/** Belgede kullanılmayan yeni nesne kimliği (iç sayısal id; editor/arrays aralıklarından ayrı) */
+/** Belgede kullanılmayan yeni nesne kimliği (iç sayısal id) */
 function allocId(doc) {
   let id;
-  do id = 3e9 + ++seq; while (doc.items.has(id));
+  do id = newItemId(); while (doc.items.has(id));
   return id;
 }
 
