@@ -10,6 +10,13 @@ import { t4Ground, rateCable } from '../src/mvcable/iec60287.js';
 import { newTccDevice } from '../src/tcc/devices.js';
 import { evaluatePair } from '../src/tcc/coord.js';
 import { analyze } from '../src/harmonics.js';
+import { sizeBattery } from '../src/dc/battery.js';
+import { upsAutonomy } from '../src/dc/ups.js';
+import { xfModel } from '../src/net/unbal.js';
+import { CURVES, idmtTime, trafoCalc } from '../src/mvprot.js';
+import { busbarForces, MU0 } from '../src/busbar-calc.js';
+import { busbarCheck } from '../src/thermal.js';
+import { applyRule } from '../src/demand.js';
 
 const near = (a, b, tol = 1e-6, m = '') => assert.ok(Math.abs(a - b) <= tol * Math.max(1e-12, Math.abs(b)), `${m} ${a} ≉ ${b}`);
 
@@ -123,4 +130,40 @@ test('harmonik: el hesabı (6 darbe, trafo empedansı) ve okunamayan / aralık d
   // boş alan "girilmedi" demektir; ondalık virgül okunur
   assert.equal(analyze(st({ RX: '', SkQ: '', Qc: '', p: '', IL: '', PECR: '' }, { cos: '', n: '' })).ok, true);
   near(analyze(st({}, { cos: '0,85' })).I1, I1);
+});
+
+test('akü / KGK: eksik periyot atlanıp küçük akü seçilmez; sıfır çarpan ve geçersiz bitiş gerilimi reddedilir', () => {
+  const p = { chem: 'PbA-VRLA', Cref_Ah: 100, table: [[1, 200], [60, 60], [600, 10]], Tt: 1, DM: 1, AF: 1 };
+  const a = sizeBattery({ ...p, periods: [{ A: 30, M: 60 }] });
+  near(a.C, (30 * 100) / 60); // C = I·Kt, Kt = 100/60
+  assert.equal(sizeBattery({ ...p, periods: [{ A: 30, M: 60 }, { A: 200, M: 0 }] }).ok, false);
+  assert.equal(sizeBattery({ ...p, periods: [{ A: 30, M: 60 }, { A: 0, M: 0 }] }).ok, true, 'boş satır yok sayılır');
+  assert.equal(sizeBattery({ ...p, periods: [{ A: 30, M: 60 }], random: { A: 50, M: 0 } }).ok, false);
+  assert.equal(sizeBattery({ ...p, AF: 0, periods: [{ A: 30, M: 60 }] }).ok, false);
+  const u = { P_W: 10000, eta: 0.94, n: 240, C_Ah: 100, H_h: 10, k: 1.2, Vend: 1.75 };
+  assert.equal(upsAutonomy(u).ok, true);
+  assert.equal(upsAutonomy({ ...u, AF: 0 }).ok, false); assert.equal(upsAutonomy({ ...u, Tt: -1 }).ok, false);
+  assert.equal(upsAutonomy({ ...u, Vend: 175 }).ok, false);
+  const t = upsAutonomy({ ...u, table: [['a', 1], ['b', 2]] }); assert.equal(t.method, 'peukert'); assert.ok(t.t_min > 0);
+});
+
+test('dengesiz akış trafosu: R / X el hesabı; Pk W olarak girilirse model kurulmaz', () => {
+  const x = { conn: 'Dyn11', Sn: 1000, Uh: 34500, Ul: 400, uk: 6, Pk: 10 };
+  const m = xfModel(x), Zb = 0.16;
+  near(m.Zt.re, 0.01 * Zb); near(m.Zt.im, Math.sqrt(0.06 ** 2 - 0.01 ** 2) * Zb); near(m.n, 34500 / (400 / Math.sqrt(3)));
+  assert.throws(() => xfModel({ ...x, Pk: 10000 }));
+});
+
+test('bağımsız el hesapları: ters zamanlı röle, trafo dayanım akımı, bara kuvveti ve akımı, talep kademeleri', () => {
+  // IEC 60255-151 bağıntıları (TMS = 1, M = 10): SI 2,97 s · VI 1,50 s · EI 0,808 s
+  for (const [k, v] of [['IEC-SI', 0.14 / (10 ** 0.02 - 1)], ['IEC-VI', 13.5 / 9], ['IEC-EI', 80 / 99]]) near(idmtTime(CURVES[k], 10), v, 1e-9, k);
+  // 1600 kVA, 34,5 / 0,4 kV, uk %6, sonsuz şebeke: Ik = In/uk
+  const t = trafoCalc({ Sr: 1600, U1: 34.5, U2: 0.4, uk: 6 });
+  near(t.Ith2, (1600 / (Math.sqrt(3) * 0.4)) / 0.06);
+  // geniş aralıkta am → a: F = μ0/2π·(√3/2)·ip²·l/a
+  const b = busbarForces({ phases: 3, ip: 50, a: 1, l: 1, b: 60, d: 10, n: 1, mat: 'Cu' });
+  near(b.Fm, (MU0 / (2 * Math.PI)) * (Math.sqrt(3) / 2) * 2.5e9, 3e-3);
+  near(busbarCheck({ size: '40x10', n: 1, I: 715, Ta: 35, thetaMax: 65 }).Iallow, 715); // DIN 43671 anma noktası
+  // 8 × 5 kW: ilk 10 kW × 1, sonraki 20 kW × 0,5, kalan × 0,2 → 22 kW
+  near(applyRule({ method: 'byLoad', basis: 'kW', steps: [{ upTo: 10, factor: 1 }, { upTo: 30, factor: 0.5 }, { upTo: null, factor: 0.2 }] }, Array.from({ length: 8 }, () => ({ P: 5, cos: 1 }))).Pd, 22);
 });

@@ -38,5 +38,9 @@
   "{field}: okunamayan ya da negatif değer (\"{v}\")": "{field}: unreadable or negative value (\"{v}\")",
   "{name}: cos φ 0 ile 1 arasında olmalı (girilen \"{v}\")": "{name}: cos φ must be between 0 and 1 (entered \"{v}\")",
   "{name}: adet en az 1 olmalı (girilen \"{v}\")": "{name}: quantity must be at least 1 (entered \"{v}\")",
-  "{name}: h = {list} için okunamayan ya da negatif Ih/I1 değeri": "{name}: unreadable or negative Ih/I1 value for h = {list}"
+  "{name}: h = {list} için okunamayan ya da negatif Ih/I1 değeri": "{name}: unreadable or negative Ih/I1 value for h = {list}",
+  "{n}. periyot: akım ve süre birlikte girilmeli (süre > 0)": "Period {n}: enter both current and duration (duration > 0)",
+  "Rastgele yükün süresi pozitif olmalı": "The duration of the random load must be positive",
+  "Tasarım payı, yaşlanma ve sıcaklık çarpanları pozitif olmalı": "The design margin, ageing and temperature factors must be positive",
+  "Hücre bitiş gerilimi sıfırdan büyük ve anma geriliminden ({Vnom} V) küçük olmalı": "The end-of-discharge cell voltage must be above zero and below the nominal voltage ({Vnom} V)"
 }

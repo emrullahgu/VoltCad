@@ -149,6 +149,11 @@ export function sizeBattery(p = {}) {
   const ch = CHEMS[chem];
   const periods = (p.periods || []).filter((x) => x && numOr(x.M) > 0 && numOr(x.A) != null);
   if (!periods.length) errors.push(t('Görev çevriminde en az bir periyot (akım, süre > 0) olmalı'));
+  // akımı girilmiş ama süresi geçersiz periyot sessizce atlanırsa akü küçük seçilir
+  const bad = (p.periods || []).findIndex((x) => x && ((numOr(x.A) > 0 && !(numOr(x.M) > 0)) || (numOr(x.M) > 0 && numOr(x.A) == null)));
+  if (bad >= 0) errors.push(t('{n}. periyot: akım ve süre birlikte girilmeli (süre > 0)', { n: bad + 1 }));
+  if (p.random && numOr(p.random.A) > 0 && !(numOr(p.random.M) > 0)) errors.push(t('Rastgele yükün süresi pozitif olmalı'));
+  if (numOr(p.DM, 1) <= 0 || numOr(p.AF, 1) <= 0) errors.push(t('Tasarım payı, yaşlanma ve sıcaklık çarpanları pozitif olmalı'));
   if (periods.some((x) => +x.A < 0)) errors.push(t('Periyot akımları negatif olamaz'));
   let K;
   const userTable = Array.isArray(p.table) && p.table.length >= 2;

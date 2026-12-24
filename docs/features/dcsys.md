@@ -286,6 +286,7 @@ kullanılır ve "standart tablosundan doğrulayın" uyarısı verilir. n ve Crt 
 
 ## Sınırlar ve kabuller
 
+- Girdi denetimi: akımı girilip süresi girilmeyen periyot ya da rastgele yük, sıfır / negatif DM, AF, Tt ve anma gerilimine ulaşan hücre bitiş gerilimi hesabı durdurur (periyot sessizce atlanmaz).
 - λD ve κD Ek A denklemleriyle hesaplanır; Şekil 10 sayısallaştırılmamıştır: akü tpB/τ1B fiziksel modelle,
   κD < 1,05 için tpD ≈ 3·τ1D ile kestirilir; şekilden okunan değerler girilince doğrudan kullanılır.
 - Kondansatör ve DC motor katkıları hesaplanmaz (elle kaynak olarak girilir). Ağ topolojisi (DC dağıtım ağacı) yoktur:

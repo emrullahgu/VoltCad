@@ -15,6 +15,7 @@
 //   Bağlantı grupları: YNyn0 (n = U_YG/U_AG), Dyn1 (AG fazı a ← A−C; ANSI "30° geri"), Dyn11 (a ← A−B; AG 30° ileri), n = U_YG,hat / U_AG,faz.
 //   Simetrili bileşenler: V0, V1, V2 = A⁻¹·V_abc; gerilim dengesizliği VUF = |V2|/|V1| (faz-faz gerilimlerinden; sıfır bileşenden bağımsız).
 //   Gözlü ağlar ve birden fazla kaynak bu aşamada kapsam dışıdır (Dalga 4: NR + π hat + OLTC) — ağaç dışı dal bulgu olarak raporlanır.
+import { transformerIssue } from '../sc60909.js';
 import * as X from './cmatrix.js';
 import { lineFromSpec, phaseIdx, scaleMat, seqMatrix } from './linecalc.js';
 import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
@@ -122,6 +123,7 @@ export function xfModel(t = {}) {
   if (!Sn || !Uh || !Ul) throw new Error(i18n.t('Transformatör Sn / Uh / Ul eksik'));
   const Zb = (Ul * Ul) / (Sn * 1e3);
   let R = num(t.R), Xp = num(t.X);
+  if ((R == null || Xp == null) && transformerIssue({ Sr: Sn, uk: pos(t.uk) ?? 6, Pk: t.Pk })) throw new Error(i18n.t('trafo Pk ile uk bağdaşmıyor (RT ≥ ZT) — birimleri kontrol edin (Pk kW, uk %)'));
   if (R == null || Xp == null) {
     const uk = pos(t.uk) ?? 6;
     R = pos(t.Pk) ? (100 * t.Pk) / Sn : 0;
