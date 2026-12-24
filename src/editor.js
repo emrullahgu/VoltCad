@@ -1121,7 +1121,7 @@ export class Editor {
   }
 
   /** UNITS: yazılan nokta (1'6",2' · @10<45d30' · 5<N45dE) iç birime; çözülemezse girdinin kendisi */
-  unitPoint(str) { return this.rawPoint ? str : convertInput(str, unitsOf(this.doc)) ?? str; }
+  unitPoint(str) { return this.rawPoint || !this.app ? str : convertInput(str, unitsOf(this.doc)) ?? str; }
   /** spec'siz (eski) araçların sayı istemi: fit/inç ve kesir sayıya çevrilir; ondalık birimde girdi değişmez */
   legacyLength(str) {
     if (activeSpec(this.tool) || !this.tool.onPoint || this.tool.spaces || this.tool.name === 'lispask' || !/['"/]/.test(str)) return str;
