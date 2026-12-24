@@ -83,7 +83,7 @@ function createLicenseVault({ safeStorage, dir, fs = nodeFs, platform = process.
   function deviceId() {
     const p = file(DEVICE_FILE);
     let raw = sessionId, writable = true;
-    try { const j = JSON.parse(fs.readFileSync(p, 'utf8')); if (typeof j.id === 'string' && /^[A-Za-z0-9_-]{43}$/.test(j.id)) raw = j.id; } catch (e) { writable = !e.code || e.code === 'ENOENT'; /* kilitli dosyadaki kimliğin üzerine yazılmaz */ }
+    try { const j = JSON.parse(fs.readFileSync(p, 'utf8')); if (typeof j.id === 'string' && /^[A-Za-z0-9_-]{43}$/.test(j.id)) raw = sessionId = j.id; } catch (e) { writable = !e.code || e.code === 'ENOENT'; /* kilitli dosyadaki kimliğin üzerine yazılmaz */ }
     if (!raw) {
       raw = sessionId = crypto.randomBytes(32).toString('base64url');
       if (p && writable) { try { atomicWrite(fs, p, JSON.stringify({ v: 1, id: raw })); } catch { /* yazılamadı: oturum boyunca aynı */ } }

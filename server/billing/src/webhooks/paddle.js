@@ -125,7 +125,14 @@ export function normalizePaddleEvent(evt, planRefs = {}) {
     return [{ ...base, type: 'payment.failed', providerSubscriptionId: d.subscription_id, providerPaymentId: d.id }];
   }
   if (type === 'adjustment.created' || type === 'adjustment.updated') {
-    if (d.action === 'chargeback') return [{ ...base, type: 'chargeback', providerPaymentId: d.transaction_id, providerSubscriptionId: d.subscription_id || null, amount: Number.parseInt(d.totals?.total ?? '0', 10) }];
+    if (d.action === 'chargeback') {
+      return [{
+        ...base, type: 'chargeback', providerRefundId: d.id, providerPaymentId: d.transaction_id, providerSubscriptionId: d.subscription_id || null,
+        // reddedildi / geri çevrildi: para satıcıda kaldı ya da geri geldi
+        status: d.status === 'rejected' || d.status === 'reversed' ? 'rejected' : 'completed',
+        amount: Number.parseInt(d.totals?.total ?? '0', 10), currency: d.currency_code || d.totals?.currency_code || null,
+      }];
+    }
     if (d.action !== 'refund') return [{ ...base, type: 'ignored', reason: `düzeltme: ${d.action}` }];
     return [{
       ...base,

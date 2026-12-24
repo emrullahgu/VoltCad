@@ -37,6 +37,9 @@ function definitelyRejected(err) {
 
 const lockKeyOf = (sub) => (sub.providerSubscriptionId ? `sub:${sub.provider}:${sub.providerSubscriptionId}` : `sub:${sub.id}`);
 
+/** En yeni dönemin ödemesi. paidAt bildirimin geldiği andır: geciken eski dönem bildirimi sona düşebilir */
+const latestPeriod = (payments) => payments.reduce((a, p) => (a && (p.periodStart ?? p.paidAt) < (a.periodStart ?? a.paidAt) ? a : p), null);
+
 const refundView = (r) => ({ status: r.status, amount: r.amount, rule: r.rule, refundId: r.id, paymentId: r.paymentId, currency: r.currency });
 
 const header = (headers, name) => {
@@ -675,12 +678,13 @@ export class BillingService {
       await this.#audit('payment_failed_stale', { subscriptionId: sub.id, eventId: e.eventId });
       return { type: e.type, subscriptionId: sub.id, status: sub.status, ignored: 'stale' };
     }
-    if (e.occurredAt != null) sub.lastFailedAt = Math.max(sub.lastFailedAt ?? 0, e.occurredAt);
+    const later = e.occurredAt != null && e.occurredAt > (sub.lastFailedAt ?? 0);
+    if (later) sub.lastFailedAt = e.occurredAt;
     if (canTransition(sub.status, 'past_due') && sub.status !== 'past_due') {
       transition(sub, 'past_due', { at: this.now(), reason: 'payment_failed', eventId: e.eventId });
       await this.#save(sub);
       await this.#notify('payment_failed', sub, { graceDays: this.policy.pastDueGraceDays });
-    }
+    } else if (later) await this.#save(sub);
     return { type: e.type, subscriptionId: sub.id, status: sub.status };
   }
 
@@ -721,12 +725,28 @@ export class BillingService {
     return { type: e.type, refundId: r.id, status: r.status };
   }
 
+  /** Ters ibraz iade kaydına yazılır (aynı para ikinci kez iade edilmesin). Reddedilmiş kayıt geciken bildirimle açılmaz. Dönüş: son durum */
+  async #recordChargeback(pay, e) {
+    if (!e.providerRefundId) return e.status;
+    const r = await this.store.findRefundByProviderId(e.provider, e.providerRefundId);
+    if (r && (r.status === e.status || r.status === 'rejected')) return r.status;
+    const at = this.now();
+    await this.store.saveRefund(r ? { ...r, status: e.status, updatedAt: at } : {
+      id: randomId('ref_'), subscriptionId: pay.subscriptionId, paymentId: pay.id, provider: e.provider, providerRefundId: e.providerRefundId, amount: e.amount, currency: e.currency || pay.currency,
+      status: e.status, reason: 'chargeback', rule: 'chargeback', idemKey: `refund:chargeback:${e.providerRefundId}`, createdAt: at, updatedAt: at, invoice: null,
+    });
+    return e.status;
+  }
+
   /** Kart sahibinin bankası parayı geri aldı: o ödemenin dönemi sürüyorsa erişim biter ve sağlayıcıda yenileme durur */
   async #onChargeback(e) {
     const pay = e.providerPaymentId ? await this.store.findPaymentByProviderId(e.provider, e.providerPaymentId) : null;
     const sub = pay ? await this.store.getSubscription(pay.subscriptionId) : null;
     if (!sub) return { type: e.type, ignored: 'orphan' };
-    await this.#audit('chargeback', { subscriptionId: sub.id, paymentId: pay.id, amount: e.amount, eventId: e.eventId });
+    const status = await this.#recordChargeback(pay, e);
+    await this.#audit(status === 'rejected' ? 'chargeback_rejected' : 'chargeback', { subscriptionId: sub.id, paymentId: pay.id, amount: e.amount, eventId: e.eventId });
+    // itiraz reddedildi: abonelik sürer. Daha önce bittiyse kendiliğinden açılmaz (sağlayıcıda da iptal edildi); yönetici denetimde görür
+    if (status === 'rejected') return { type: e.type, subscriptionId: sub.id, status: sub.status };
     if (sub.status === 'canceled' || (pay.periodEnd != null && pay.periodEnd <= this.now())) return { type: e.type, subscriptionId: sub.id, status: sub.status };
     await this.#providerCancel(sub, 'now');
     transition(sub, 'canceled', { at: this.now(), reason: 'chargeback', eventId: e.eventId });
@@ -926,7 +946,7 @@ export class BillingService {
     if (prior) return { ...prior, replayed: true };
     const sub = await this.#ownedSub(subscriptionId, actor);
     const payments = await this.store.listPayments(sub.id);
-    const pay = paymentId ? payments.find((p) => p.id === paymentId) : payments[payments.length - 1];
+    const pay = paymentId ? payments.find((p) => p.id === paymentId) : latestPeriod(payments);
     if (!pay) throw new BillingError('E_REFUND', 'iade edilecek ödeme yok', { status: 409 });
     const prev = (await this.store.listRefunds(pay.id)).filter((r) => !REFUND_VOID.includes(r.status)).reduce((a, r) => a + r.amount, 0);
     let amt;

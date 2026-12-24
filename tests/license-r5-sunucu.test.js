@@ -45,6 +45,19 @@ test('cihaz dosyası yazılamıyor ya da kilitliyse oturum boyunca tek kimlik; k
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('okunmuş cihaz kimliği, dosya sonradan kilitlense de oturum boyunca değişmez', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vc-dev-id-'));
+  try {
+    const kept = lic.createLicenseVault({ safeStorage: {}, dir }).deviceId().device;
+    let locked = false;
+    const busy = { ...fs, readFileSync: (...a) => { if (locked) throw Object.assign(new Error('kilitli'), { code: 'EBUSY' }); return fs.readFileSync(...a); } };
+    const v = lic.createLicenseVault({ safeStorage: {}, dir, fs: busy });
+    assert.equal(v.deviceId().device, kept);
+    locked = true;
+    assert.equal(v.deviceId().device, kept);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('giriş sayfası açılmadan loopback kapısına gelen istek girişi bitiremez', async () => {
   const auth = lic.createLoopbackAuth({ openExternal: async () => {} });
   const f = await auth.start({ issuer: 'https://hesap.test' });

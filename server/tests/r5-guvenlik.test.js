@@ -44,6 +44,18 @@ test('yenileme hoşgörüsü süreli ve yeni belirteç kullanılınca biter', wi
   assert.equal((await refresh(s, t.refresh_token)).status, 400, 'yanıt ulaşmıştı: yeniden kullanım');
 }));
 
+test('yenileme hoşgörüsü bir kezdir: aynı eski belirteç üçüncü kez gelirse aile kapanır', withServer({}, async (s) => {
+  const pw = await registerAndVerify(s, 'ag3@ornek.com');
+  const t = await loginDesktop(s, 'ag3@ornek.com', pw);
+  await refresh(s, t.refresh_token);
+  s.now.advance(10_000);
+  const second = await refresh(s, t.refresh_token);
+  assert.equal(second.status, 200);
+  s.now.advance(10_000);
+  assert.equal((await refresh(s, t.refresh_token)).status, 400);
+  assert.equal((await req(s.base, 'GET', '/v1/me', { token: second.json.access_token })).status, 401);
+}));
+
 test('parola sıfırlama sürerken eski parolayla giriş geçmez; kilit yeni parolayla açılır; sahibine bildirilir', withServer({}, async (s) => {
   const email = 'yaris@ornek.com', pw = await registerAndVerify(s, email);
   const { hasher } = s.ctx, verify = hasher.verify;

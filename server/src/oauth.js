@@ -204,7 +204,8 @@ function lostResponse(ctx, rt) {
   const child = rt.next && ctx.store.get('refreshTokens', rt.next);
   if (!child || child.used || !(ctx.now() - rt.usedAt <= REFRESH_RETRY)) return false;
   if (ctx.store.find('accessTokens', (a) => a.family === rt.family && a.used)) return false;
-  child.used = true; // usedAt yok: bu belirteç için ikinci bir hoşgörü yoktur
+  // rt.next bu çifti göstermeyi sürdürür (token(): prev verilmez): rt ikinci kez yinelenirse aile kapanır
+  if (rt.exp >= ctx.now()) child.used = true;
   return true;
 }
 
@@ -236,12 +237,13 @@ export async function token(ctx, req) {
     if (rt.exp < ctx.now()) throw new HttpError(400, 'invalid_grant', 'Yenileme belirtecinin süresi doldu');
     const user = ctx.store.get('users', rt.user);
     if (!user) throw new HttpError(400, 'invalid_grant');
-    if (rt.used) ctx.audit.append('oauth.refresh_retry', { actor: rt.user, ip: req.ip });
+    const retry = rt.used;
+    if (retry) ctx.audit.append('oauth.refresh_retry', { actor: rt.user, ip: req.ip });
     else Object.assign(rt, { used: true, usedAt: ctx.now() });
     // eski erişim belirteçleri de düşer (aile içinde yalnız en yeni çift geçerli)
     for (const [k, v] of ctx.store.t.accessTokens) if (v.family === rt.family) ctx.store.del('accessTokens', k);
     ctx.store.persist(ctx.audit);
-    return { body: await issueTokens(ctx, { user, client: client.id, scope: rt.scope, family: rt.family, absExp: rt.absExp, prev: rt }) };
+    return { body: await issueTokens(ctx, { user, client: client.id, scope: rt.scope, family: rt.family, absExp: rt.absExp, prev: retry ? null : rt }) };
   }
   throw new HttpError(400, 'unsupported_grant_type');
 }

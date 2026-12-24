@@ -66,3 +66,64 @@ test('beklenmeyen hata 500 döner, ayrıntı sızmaz ama günlüğe yazılır', 
     assert.match(lines.join('\n'), /\/billing\/me .*iç ayrıntı/);
   } finally { s.closeAllConnections(); s.close(); }
 });
+
+const cancelRoute = { [`POST /subscriptions/${JSON.parse(fixtureText('paddle/subscription.created.json')).data.id}/cancel`]: { json: { data: { status: 'canceled' } } } };
+async function paidSub() {
+  const c = makeService({ now: T, routes: { ...cancelRoute } });
+  await deliver(c, 'subscription.created');
+  await deliver(c, 'transaction.completed');
+  c.sub = async () => (await c.store.findSubscriptionsByUser(USER))[0];
+  c.pay = (await c.store.listPayments((await c.sub()).id))[0];
+  c.refunds = async () => (await c.store.listRefunds(c.pay.id)).map((r) => [r.rule, r.amount, r.status]);
+  c.chargeback = (status, type = 'adjustment.updated') => deliver(c, 'adjustment.updated', (o) => { o.event_type = type; Object.assign(o.data, { id: 'adj_cb', action: 'chargeback', status, transaction_id: c.pay.providerPaymentId }); o.data.totals.total = String(c.pay.amount); });
+  c.refund = (mode, key, amount) => c.service.refund({ actor: { userId: 'a', isAdmin: true }, subscriptionId: c.pay.subscriptionId, mode, amount, idempotencyKey: key });
+  return c;
+}
+
+test('ters ibraz iade kaydına bir kez işlenir: aynı ödeme yeniden iade edilemez', async () => {
+  const c = await paidSub();
+  await c.chargeback('approved', 'adjustment.created');
+  await c.chargeback('approved');
+  assert.deepEqual(await c.refunds(), [['chargeback', c.pay.amount, 'completed']]);
+  assert.equal((await c.sub()).status, 'canceled');
+  assert.equal((await c.refund('full', 'cb-sonrasi')).status, 'skipped');
+  await assert.rejects(c.refund('amount', 'cb-sonrasi-2', 100), code('E_REFUND'));
+  assert.equal(c.fetch.calls.filter((x) => x.key === 'POST /adjustments').length, 0);
+});
+
+test('reddedilen ya da geri çevrilen ters ibraz aboneliği bitirmez ve iade hakkını azaltmaz (sırasız gelse de)', async () => {
+  for (const status of ['rejected', 'reversed']) {
+    const c = await paidSub();
+    await c.chargeback(status);
+    await c.chargeback('approved', 'adjustment.created'); // geciken ilk bildirim
+    assert.equal((await c.sub()).status, 'active', status);
+    assert.deepEqual(await c.refunds(), [['chargeback', c.pay.amount, 'rejected']]);
+  }
+  const c = await paidSub();
+  await c.chargeback('approved', 'adjustment.created');
+  await c.chargeback('reversed');
+  assert.deepEqual(await c.refunds(), [['chargeback', c.pay.amount, 'rejected']], 'para geri geldi: tutar yeniden iade edilebilir');
+});
+
+test('gecikmedeki abonelikte yinelenen başarısızlığın zamanı saklanır: aradaki eski ödeme bildirimi aboneliği açmaz', async () => {
+  const c = await paidSub(), day = (d) => `2028-01-${d}T10:00:00Z`;
+  const send = (name, d, id) => { c.clock.t = Date.parse(day(d)) + 1000; return deliver(c, name, (o) => { o.occurred_at = day(d); if (id) o.data.id = id; }); };
+  await send('transaction.payment_failed', 11);
+  await send('transaction.payment_failed', 14);
+  assert.equal((await c.sub()).lastFailedAt, Date.parse(day(14)));
+  c.clock.t = Date.parse(day(15));
+  await deliver(c, 'transaction.completed', (o) => { o.occurred_at = day(12); o.data.id = 'txn_gec'; });
+  assert.equal((await c.sub()).status, 'past_due');
+});
+
+test('iade varsayılan olarak en yeni dönemin ödemesindendir; geciken eski dönem bildirimi onun yerine geçmez', async () => {
+  const c = await paidSub();
+  c.clock.t += 60_000;
+  await deliver(c, 'transaction.completed', (o) => { o.data.id = 'txn_eski'; o.data.billing_period = { starts_at: '2026-01-10T10:00:00.000Z', ends_at: '2027-01-10T10:00:00.000Z' }; });
+  c.fetch.routes['POST /adjustments'] = { json: { data: { id: 'adj_yeni', status: 'pending_approval' } } };
+  c.clock.t = c.pay.periodStart + 100 * 86400000;
+  const r = await c.refund('policy', 'donem-1');
+  assert.equal(r.paymentId, c.pay.id);
+  // el hesabı: 365 günlük dönemin 100 günü kullanıldı; kullanılan pay yukarı yuvarlanır
+  assert.equal(r.amount, c.pay.amount - Math.ceil((c.pay.amount * 100) / 365));
+});

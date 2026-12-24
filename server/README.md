@@ -153,7 +153,8 @@ Bildirim (webhook) güvenilirliği:
   işleniyorsa `503 E_RETRY` döner (200 dönülseydi olay kaybolurdu).
 - Geç gelen eski "ödeme başarısız" bildirimi sonradan alınmış ödemeyi bozmaz. İptalden sonra gelen ödeme kaydedilir ve denetime
   `payment_after_cancel` yazılır; abonelik canlanmaz.
-- Paddle ters ibrazı (`chargeback`) ve sağlayıcı panelinden yapılan iade de iade kaydına işlenir.
+- Paddle ters ibrazı (`chargeback`) ve sağlayıcı panelinden yapılan iade de iade kaydına işlenir. Reddedilen ya da geri çevrilen
+  ters ibraz iade sayılmaz ve aboneliği bitirmez; daha önce bitmiş aboneliği kendiliğinden açmaz (denetimde `chargeback_rejected`).
 - Aynı kullanıcıda ikinci süren abonelik görülürse kullanıcıya bildirilir, denetime `duplicate_subscription` yazılır.
 
 Veritabanı bağdaştırıcısında `claimEvent`, `claimIdempotent` ve `acquireLock` atomik olmalıdır (tek deyimle
