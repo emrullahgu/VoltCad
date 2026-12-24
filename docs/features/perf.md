@@ -33,3 +33,34 @@
 Bağımsız gözden geçirme ölçümü (Node, 126 107 öğelik sentetik DXF, `tools/perf-bench.mjs`): 20 bin sil 94–99 ms, geri al 130–134 ms — konuma göre geri yüklemeyle (sıra aynen geri gelir) süre, düzeltme öncesindeki sona ekleme süresiyle aynı kaldı; tek tek `splice` ile aynı işlem O(m·N) olurdu.
 
 **Kabuller ve sınırlamalar:** Ayrıştırma süresinin tamamı libredwg'dedir (Node: `dwg_read_data` ≈ 7,7–8 sn, `convert` ≈ 10–11 sn, postMessage kopyası ≈ 2,5 sn) ve bu çalışmada değiştirilmedi. Tümünü göster (x1) çizimi raster ağırlıklıdır (Skia yol çizimi ≈ %75); görüntüyü değiştirmeden belirgin kazanç yoktur, kaydırma sırasında mevcut önbellek-görüntü yolu kullanılmaya devam eder. Tipli dizi (Float64Array) ilkel noktaları için denendi ve **kullanılmadı**: 488 bin dizide nesne başı ek yük nedeniyle bellek 189 MB → 410 MB çıkıyor (Float32Array 249 MB ve yakalama hassasiyetini bozar). Sayılar makineye göre değişir; yalnız aynı makinedeki önce/sonra karşılaştırması anlamlıdır. Not: libredwg `*Model_Space` blok kaydı model varlıklarını (aynı nesneler) da taşır; .vcad kaydında yinelenmeleri ayrı bir iyileştirme konusudur.
+
+## Günlük işlemler (50 bin / 200 bin / 500 bin nesne)
+
+**Ölçüm düzeneği:** `tools/perf/uygulama.mjs` gerçek uygulamayı (main.js + bütün ext modülleri, Skia tuvali) Node'da açar. Dosyalar depoya eklenmez:
+`node tools/make_big_dxf.mjs x.dxf 200000` → `node --max-old-space-size=9000 tools/perf/ayristir.mjs x.dxf` → `node --expose-gc --max-old-space-size=9000 tools/perf/olc.mjs x.dxf.v8 [yalnız=…] [--profil] [--json=…]`.
+
+**Yapılanlar:**
+- **Ekran yüzeyi** (`src/render/surface.js`, 5000 nesneden sonra): tam çizim ~40 ms'lik dilimlere bölünür (yarım çizim görünmez, o arada eski görüntü durur). Seçim çizgisi ayrı katmandadır; çizilen/silinen nesnenin yalnız bölgesi hemen yamalanır, kesin çizim ardından gelir. Tıklama, seçim, Esc, komut başlatma çizimi yeniden istemez (`softRequest`); görünümü değiştiren kod `request()` çağırmayı sürdürür. Bitmiş görüntü tek geçişli çizimle piksel piksel aynıdır (test).
+- **Açılış ve kayıt:** "varlık değişti mi" izi dizgi kurmadan hesaplanır (`src/dxf/fingerprint.js`; DXF kaynak yaması ve DWG yerinde kayıt). Dosyaya yazılan kalıcı özet (`contentHash`) aynı değerleri verir.
+- **.vcad:** 512 MB dizgi sınırını aşan proje bayt olarak yazılır ve parça parça okunur (`src/bigjson.js`). Önceden yaklaşık 500 bin nesnede kayıt ve otomatik kayıt "Invalid string length" hatasıyla düşüyordu. Otomatik kayıt / kurtarma metni aralıklı üretilir, çizimi dondurmaz.
+- **Düzenleme:** varlık kopyası (`src/fastclone.js`), Özellikler paletindeki çizim boyutu (düzenleme durunca), ilişkili tarama denetimi (yalnız taramaya bağlı nesneler).
+
+**Önce → sonra** (aynı makine, sn; olaydan ilk karenin bitişine kadar geçen süre. Makine başka işlerle paylaşıldığından ±%30 oynar):
+
+| İşlem | 50 bin | 200 bin | 500 bin |
+|---|---|---|---|
+| Aç (ayrıştırma hariç) + ilk çizim | 4,7 → 3,4 | 16,7 → 9,9 | 21,0 → 16,0–18,7 |
+| Tıkla-seç | 0,58 → 0,05 | 1,55 → 0,07 | 3,6 → 0,2 |
+| Esc | 0,51 → 0,01 | 1,55 → 0,01 | 3,5 → 0,01 |
+| Tümünü seç | 1,9 → 0,4 | 5,5 → 1,5 | 12,9 → 4,2 |
+| Çizgi çiz (uzak görünüm) | 0,53 → 0,08 | 2,0 → 0,12 | 5,6 → 0,9 |
+| LINE + 20 yakalama hareketi | 1,8 → 0,15 | 3,8 → 0,2 | 7,6 → 0,4 |
+| Çizimin ~⅓'ünü taşı / geri al | 2,5 / 1,4 → 1,4 / 0,8 | 9,3 / 4,6 → 4,4 / 1,8 | 23,0 / 11,7 → 13,6–16,7 / 5,3–6,1 |
+| Katman kapat | 0,6 → 0,08 | 2,3 → 0,09 | 4,8 → 0,2 |
+| Kaydırma sonrası en uzun donma | 0,51 → 0,11 | 1,5 → 0,3 | 3,0 → 0,3 |
+| Sekmeye dönüşte en uzun donma | 0,53 → 0,2 | 1,5 → 0,3 | ölçülemedi → 0,3 |
+| Kaydet DXF 2004 | 6,3 → 4,1 | 32,7 → 16,9 | 34,1 → 29,7 |
+| Kaydet .vcad | 1,2 → 1,1 | 5,9 → 3,8 | **hata** → 14,0 |
+| Yığın (açılış sonrası) | 88 → 85 MB | 329 → 317 MB | 728 → 728 MB |
+
+**Kalan sınırlar:** Elle kayıt (DXF, .vcad) ve `doc.load` ana iş parçacığındadır; büyük çizimde pencere bu süre boyunca yanıt vermez. Uzak görünümde tam çizimin toplam işi azalmadı (dilimlendiği için biraz uzayabilir): kesin görüntü 200 binde ~2 sn, 500 binde ~4 sn sonra gelir. 200 bin nesnelik DXF'in işçideki ayrıştırması ~14 sn'dir (libredwg) ve değişmedi. Bellek azalmadı. Pafta görünümünde bölge yaması yoktur. Süreler Node + yazılımsal raster içindir; Electron/GPU'da ve gerçek müşteri çizimlerinde ölçülmedi.
