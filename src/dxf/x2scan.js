@@ -298,7 +298,7 @@ export function x2FromLibredwg(lib, ptr, db, T, version = '', xd = null) {
   };
   const repIdx = new Map(repRefs.map(([n, h]) => [h, n]));
   const tn = Object.fromEntries(Object.entries(T).filter(([, v]) => typeof v === 'number').map(([k, v]) => [v, k]));
-  const n = lib.dwg_get_num_objects(ptr);
+  const n = lib.dwg_get_num_objects(ptr), twists = new Map();
   const refs = (tio, f, c) => { const p = lib.dwg_dynapi_entity_data(tio, f); return p ? (lib.dwg_ptr_to_object_ref_ptr_array(p, c) || []).map((q) => (q ? normH(lib.dwg_ref_get_id(q)) : null)) : []; };
   for (let i = 0; i < n; i++) {
     try {
@@ -307,7 +307,10 @@ export function x2FromLibredwg(lib, ptr, db, T, version = '', xd = null) {
       const nm = tn[lib.dwg_object_get_fixedtype(obj)] || '';
       const xk = nm === 'DWG_TYPE_LAYER' ? 'layer' : nm === 'DWG_TYPE_BLOCK_HEADER' ? 'br' : nm === 'DWG_TYPE_LAYOUT' ? 'lay' : null;
       if (xk) { try { seeXd(obj, xk); } catch { /* XDATA okunamadı */ } }
-      if (nm === 'DWG_TYPE_SORTENTSTABLE') {
+      if (nm === 'DWG_TYPE_VIEWPORT') { // libredwg-web alanı yanlış adla (twist_angle) okur; LibreDWG'de VIEWTWIST'tir (radyan)
+        const a = Number(lib.dwg_dynapi_entity_data(lib.dwg_object_to_entity_tio(obj), 'VIEWTWIST'));
+        if (Number.isFinite(a) && Math.abs(a) > 1e-12) twists.set(hex(lib.dwg_object_get_handle_object(obj)), a);
+      } else if (nm === 'DWG_TYPE_SORTENTSTABLE') {
         const tio = lib.dwg_object_to_object_tio(obj), c = Number(lib.dwg_dynapi_entity_data(tio, 'num_ents')) || 0;
         const brName = o.bh[normH(lib.dwg_ref_get_id(lib.dwg_dynapi_entity_data(tio, 'block_owner')))];
         if (!(c > 0 && c <= MAX_SORT) || brName == null) continue;
@@ -332,6 +335,7 @@ export function x2FromLibredwg(lib, ptr, db, T, version = '', xd = null) {
       }
     } catch { /* tek nesne okunamadı */ }
   }
+  if (twists.size) for (const l of [db?.entities, ...ent('BLOCK_RECORD').map((b) => b.entities)]) for (const e of l || []) if (e?.type === 'VIEWPORT' && twists.has(normH(e.handle))) e.viewTwistAngle = twists.get(normH(e.handle));
   if (X) X.trueNames(o);
   return o;
 }
