@@ -73,6 +73,7 @@ kayba karşılık gelir. Yapılan her değişiklik öz denetim raporunda "Dönü
 |---|---|---|
 | `*Model_Space` blok kaydı → tutamaç `1F` | LibreDWG DXF okuyucusu model alanı blok başlığını 0x1F ile önceden kurar; şablonda 1F başka nesnedeyse "Duplicate handle 1F" ve iki *Model_Space | tutamaç ve tüm başvuruları (DXF tutamaç grup kodları 5, 105, 320–369, 390–399, 480–481, 1005) eşlenir |
 | `B` tutamacı boşaltılır | R13–R2000 yazımında eksik VX_CONTROL sabit 0xB ile eklenir | B'deki nesne yeni tutamağa taşınır |
+| Tanınmayan ya da R2000'e yazılamayan varlık türleri (AEC_WALL, MESH, HELIX, PDFUNDERLAY…) çıkarılır | tanımadığı türden sonra bölümün kalanı DWG'ye hiç yazılmıyordu | nesne silinir; tür ve sayı notlarda ve kayıp raporunda |
 | MATERIAL, MLEADERSTYLE + yalnız bunları tutan sözlükler + CLASS kayıtları çıkarılır | R2000'de karşılığı yok (PLACEHOLDER / "Unstable Class") | nesne ve sözlük girdisi silinir |
 | ARC_DIMENSION → kendi bloğuna INSERT (`*D` → `*U`) | R2000 kodlayıcısı yok, nesne düşüyordu | görünüm korunur |
 | Eksik katman kaydı eklenir | DWG'de katman bir tutamaçtır; ad çözülemezse kaybolur | LAYER tablosuna kayıt |

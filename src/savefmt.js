@@ -5,6 +5,7 @@ import { t } from './i18n.js';
 import { extOf, stemOf, baseName } from './filename.js';
 import { allEntities, drawCount, loudObjs } from './lossreport.js';
 import { isOle } from './ole.js';
+import { canWriteR12Mesh } from './dxf/r12poly.js';
 
 /** kw: komut satırı seçeneği · code: AutoCAD AcSaveAsType numarası (SAVEFORMAT bunu da kabul eder) · def: varsayılan biçim olabilir mi */
 export const FORMATS = Object.freeze([
@@ -80,13 +81,16 @@ export function dwgPrefix(app) {
 /** src/dxfwriter.js'in aynı türle yazdığı türler; XLINE / RAY / katı / OLE yazılmaz, kalanı patlatılır */
 const R12_SAME = new Set(['LINE', 'CIRCLE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D', 'POLYLINE3D', 'POINT', 'SOLID', 'TRACE', '3DFACE', 'TEXT', 'ATTDEF', 'ATTRIB', 'INSERT']);
 const R12_LOST = new Set(['XLINE', 'RAY', '3DSOLID', 'REGION', 'BODY']);
-/** R12 kayıp raporu: {lost, converted, layouts, images} */
+/** R12 kayıp raporu: {lost, converted, layouts, images, xdata, xdict} */
 export function r12Report(doc) {
-  const r = { lost: {}, converted: {}, layouts: 0, images: 0 };
+  const r = { lost: {}, converted: {}, layouts: 0, images: 0, xdata: 0, xdict: 0 };
   const inc = (o, k) => { o[k] = (o[k] || 0) + 1; };
   for (const e of allEntities(doc)) {
     if (!e.type || e.type === 'VIEWPORT') continue;
     if (e._src) { r.images++; continue; }
+    if (e._pass?.xd?.length) r.xdata++; // dosya uyumu: R12 yazıcısı başka uygulamaların verisini taşımaz
+    if (e._pass?.objs) r.xdict++;
+    if (canWriteR12Mesh(e)) continue;
     if (isOle(e) || (R12_LOST.has(e.type) && !(e.type === 'REGION' && Array.isArray(e.loops)))) inc(r.lost, e.type);
     else if (!R12_SAME.has(e.type)) inc(drawCount(e, doc).real ? r.converted : r.lost, e.type); // çizilemeyen (proxy, özel sınıf…) patlatılınca hiçbir şey yazılmaz
   }

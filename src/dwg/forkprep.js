@@ -19,6 +19,8 @@
 // LibreDWG kaynağındaki hatalar ise tools/libredwg-web-build/patches/0001-voltcad-libredwg-0.14.patch ile düzeltilir (blok entmode, MTEXT 40/41,
 // hizalı yazı 11, yalnız uydurma noktalı SPLINE, ordinat X bayrağı, DXF okumada karesel strlen).
 
+import { dwgDropped } from '../dxfpass.js';
+
 /** Grup kodu tutamaç mı? (DXF başvurusu "Group Code Value Types": 5, 105, 320–369, 390–399, 480–481; XDATA 1005) */
 export function isHandleCode(c) {
   return c === 5 || c === 105 || (c >= 320 && c <= 369) || (c >= 390 && c <= 399) || c === 480 || c === 481 || c === 1005;
@@ -75,6 +77,22 @@ export const DROP_OBJECT_TYPES = ['MATERIAL', 'MLEADERSTYLE'];
 export function prepareDxfForDwg(text) {
   let P = parseDxfPairs(text);
   const report = { handleMap: {}, droppedObjects: {}, arcDims: 0, minserts: 0, splines: 0, mtexts: 0, addedLayers: [], dimstyle: null };
+
+  // --- 0) LibreDWG'nin tanımadığı ya da R2000'e yazamadığı varlık türü (AEC_WALL, MESH, PDFUNDERLAY…): tanımadığında bölümün kalanını atıyordu
+  {
+    const keep = [], T = report.droppedObjects;
+    let last = 0, on = false;
+    for (const r of dxfRecords(P)) {
+      if (r.section !== 'ENTITIES' && r.section !== 'BLOCKS') continue;
+      const sub = r.type === 'VERTEX' || r.type === 'SEQEND' || r.type === 'ATTRIB';
+      if (!sub) on = r.type !== 'SECTION' && r.type !== 'ENDSEC' && dwgDropped(r.type);
+      if (!on) continue;
+      if (!sub) T[r.type] = (T[r.type] || 0) + 1;
+      for (let i = last; i < r.s; i++) keep.push(P[i]);
+      last = r.e;
+    }
+    if (last) { for (let i = last; i < P.length; i++) keep.push(P[i]); P = dropClasses(keep, new Set(Object.keys(T))); }
+  }
 
   // --- 3) R2000'de yazılamayan nesneler ve boşalan sözlükler
   {

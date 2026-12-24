@@ -9,6 +9,7 @@ import {
 import { applyPassthrough, writePassEntity, passFinalize, passOptions, passSummary, tagsToXdataValues, lastWriteStats, passUnmodified, resolvePtr } from '../dxfpass.js';
 import { writeNativeRec, nativeFinalize } from '../dxf/nativerec.js';
 import { resetHandleSeed, contentHash, normHandle } from '../dxfident.js';
+import { pickHeader } from '../dxf/headerkeep.js';
 import { parseXdataValues } from '../dxfcompat.js';
 import { t, tn } from '../i18n.js';
 
@@ -38,6 +39,10 @@ function applyVoltcad(doc) {
     for (const k of ['_circuit', '_circuitLabel', '_autoScale', '_state']) if (typeof d.get(k) === 'string') e[k] = d.get(k);
   };
 }
+
+// dosya uyumu: kaynağın başlık değişkenleri (tam yazımda ve .vcad'de korunur; src/dxf/headerkeep.js)
+registerLoadHook((db, doc) => { if (db?.srcHeader) doc._srcHdr = db.srcHeader; else delete doc._srcHdr; });
+registerNativeHook({ key: 'srcHdr', save: (doc) => doc._srcHdr || undefined, load: (doc, v) => { const h = v && typeof v === 'object' ? pickHeader(v) : null; if (h) doc._srcHdr = h; else delete doc._srcHdr; } });
 
 let lastLoad = null;
 registerDocState({ key: 'dxfpass', save: () => lastLoad, restore: (doc, st) => { lastLoad = st || null; } }); // Ü5.9

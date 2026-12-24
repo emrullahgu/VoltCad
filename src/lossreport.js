@@ -6,7 +6,7 @@
 import { contextsKept, contextsLost } from './dxf/annoctx.js';
 import { tess, I } from './geometry.js';
 import { registry as EXT } from './ext-api.js';
-import { passOptions, rawHasData, passUnmodified, dynInsertKept, isForeignPass, rawBodyOf, mleaderBodyOf } from './dxfpass.js';
+import { passOptions, rawHasData, passUnmodified, dynInsertKept, isForeignPass, rawBodyOf, mleaderBodyOf, dwgDropped } from './dxfpass.js';
 import { nativeKept } from './dxf/nativerec.js'; // Ü2.10b
 import { imageWritable, invertedLoss } from './raster/dxfimage.js'; // Ü2.4
 import { customInfo } from './proxy/custom.js';
@@ -104,6 +104,7 @@ export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = tr
     if (isOle(e)) { (p?.raw ? pass && hasRaw(e) : oleHasData(e)) ? bump(r.kept, t) : bump(r.lost, t); continue; } // ham: dxfpass, değilse DWG verisi
     if (ACIS.has(t)) { pass && rawBodyOf(e, { acdsSrc: acds }) ? bump(r.kept, t) : bump(r.lost, t); continue; }
     if (p?.raw && (proxyBlock || p.vis) && customInfo(e)) { proxyEntities(e)?.length ? bump(r.converted, t) : bump(r.lost, t); continue; } // Ü2.7: DWG R2000 — grafiği anonim blok olur
+    if (dwg && p?.raw && dwgDropped(t)) { bump(r.lost, t); continue; } // dosya uyumu: R2000'de karşılığı yok (src/dwg/forkprep.js)
     if (p?.raw) { // proxy, özel sınıf, TOLERANCE/SHAPE/SECTION/UNDERLAY…
       if (pass) { hasRaw(e) ? bump(r.kept, t) : bump(r.lost, t); continue; }
       // u2-1-ole-fix: DXFPASS = 0 → ham gövde yazılmaz, dxf2004.js varsayılan yolu (writeExploded) çizilebileni patlatarak yazar

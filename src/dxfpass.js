@@ -35,6 +35,9 @@ import { customInfo } from './proxy/custom.js';
 import { scanExtra } from './dxf/entextra.js';
 import { NeedCollector } from './dxf/completedxf.js';
 import { decodeU, nameKey } from './dxf/sourcedoc.js';
+import { RawTypes, DWG_RAW } from './dxf/stripunknown.js'; // dosya uyumu
+import { OrderScan, placeRaw } from './dxf/raworder.js'; // dosya uyumu: ham varlığın dosyadaki sırası
+import { isOldMesh, markMesh, markMeshSub } from './dxf/r12poly.js'; // dosya uyumu: R12 ağları
 import { codepageLabel, decodeDxfBytes } from './dxf/codepage.js';
 export { codepageLabel };
 
@@ -63,6 +66,8 @@ const MAX_SUBTREE = 20000;
 
 /** Bilinmeyen / yazılamayan tür mü (ham saklanır) */
 export const isRawType = (t) => RAW_ALWAYS.has(t) || !HANDLED.has(t);
+/** Ham türün DWG R2000 karşılığı yok (kayıp raporu ve src/dwg/forkprep.js) */
+export const dwgDropped = (t) => isRawType(t) && !DWG_RAW.has(t);
 /** Tutamaç (işaretçi) grup kodu mu: 320–369, 390–399, 480–481, 1005 (DXF başvurusu "Group code value types") */
 export const isPointerCode = (c) => (c >= 320 && c <= 369) || (c >= 390 && c <= 399) || c === 480 || c === 481 || c === 1005;
 
@@ -194,6 +199,7 @@ export function scanDxfPass(text) {
   const need = new NeedCollector(); // tanımı olmayan katman / çizgi tipi / yazı stili
   const x2 = new X2Collector(splitRecord, xdataGroups, objectSubtree), x2ins = [], tabRecs = [];
 
+  const ord = new OrderScan(), rawT = new RawTypes();
   const closeParent = () => { parent = null; };
   /** Özniteliğin kendi uzantı sözlüğü ve yabancı XDATA'sı */
   const attrib = (r) => {
@@ -215,18 +221,21 @@ export function scanDxfPass(text) {
   const entity = (r) => {
     const t = up(r[0][1]);
     need.entity(r);
-    if (parent && SUB_TYPES.has(t)) { if (parent.sub) parent.sub.push(r); else if (t === 'ATTRIB') attrib(r); else if (parent.x) vertex(r, t); if (t === 'SEQEND') closeParent(); return; }
+    if (parent && SUB_TYPES.has(t)) { if (parent.sub) parent.sub.push(parent.old ? markMeshSub(r, parent.old) : r); else if (t === 'ATTRIB') attrib(r); else if (parent.x) vertex(r, t); if (t === 'SEQEND') closeParent(); return; }
     closeParent();
+    const old = isOldMesh(t, r) ? parseInt(val(r, 70), 10) : 0;
+    if (old) r = markMesh(r);
     const s = splitRecord(r), ex = s.handle ? scanExtra(t, r) : null; // dosya uyumu: dönüştürücünün vermediği alanlar
     if (ex) out.ext[s.handle] = ex;
     // d3a/kernel3d: POLYFACE (70 & 64) ve çokgen ağı (70 & 16) POLYLINE'ları libredwg-web hiç okumuyor → ham saklanır
     // (VERTEX/SEQEND alt kayıtlarıyla); VoltCAD katıları (VSOLID) src/ext/solid3d.js yükleme kancasında geri kurulur.
     const raw = isRawType(t) || (t === 'POLYLINE' && (parseInt(val(r, 70), 10) & 80) !== 0);
+    rawT.step(t, raw);
     const xd = [], vx = [];
     for (const g of xdataGroups(s.xdata)) (up(g[0][1]) === 'VOLTCAD' ? vx : xd).push(...g);
     let info = null;
     const nat = NATIVE_TYPES.has(t), ml = t === 'MULTILEADER' || t === 'MLEADER';
-    if (s.handle && (raw || nat || ml || xd.length || s.xdict)) {
+    if ((s.handle || old) && (raw || nat || ml || xd.length || s.xdict)) {
       info = { t };
       if (s.own) info.own = s.own;
       if (blk) info.blk = blk;
@@ -235,10 +244,12 @@ export function scanDxfPass(text) {
       if (s.xdict) { info.xdict = s.xdict; if (t === 'INSERT') x2ins.push([String(val(r, 2) ?? ''), s.xdict]); }
       if (ml) info.ml = s.body; // dosya uyumu
       if (raw) { info.raw = s.body; if (vx.length) info.vx = vx; } else if (nat) { info.rec = s.body; if (vx.length && t !== 'DIMENSION' && isNativeDim(t)) info.vx = vx; } // (libredwg-web'in vermediği ölçünün UID'si)
-      out.ents[s.handle] = info; any = true;
+      if (old) (out.old ||= []).push({ blk, info }); else out.ents[s.handle] = info; // R12 ağı: parsecore varlığına bağlar (tutamaç olmayabilir)
+      any = true;
     }
+    ord.step(blk || s.own || (String(val(r, 67) ?? '').trim() === '1' ? 'P' : ''), s.handle, info && (raw || nat) && !old ? info : null);
     const follows = t === 'POLYLINE' || String(val(r, 66) ?? '').trim() === '1';
-    if (follows) parent = { sub: info?.raw ? (info.sub = []) : null, x: (t === 'POLYLINE' || t === 'INSERT') && s.handle && !info?.raw ? (out.ext[s.handle] ||= {}) : null };
+    if (follows) parent = { old, sub: info?.raw ? (info.sub = []) : null, x: (t === 'POLYLINE' || t === 'INSERT') && s.handle && !info?.raw ? (out.ext[s.handle] ||= {}) : null };
   };
   const flush = () => {
     if (!rec) return;
@@ -246,7 +257,7 @@ export function scanDxfPass(text) {
     const t = up(r[0][1]);
     if (t === 'SECTION' && r[1]?.[0] === 2) {
       section = up(r[1][1]); need.section(section);
-      if (section === 'HEADER') for (let i = 1; i + 1 < r.length; i++) if (r[i][0] === 9 && r[i][1].trim() === '$ACADVER') out.acadver = String(r[i + 1][1]).trim(); else if (r[i][0] === 9 && r[i][1].trim() === '$DWGCODEPAGE') cpName = String(r[i + 1][1]).trim();
+      if (section === 'HEADER') for (let i = 1; i + 1 < r.length; i++) if (r[i][0] === 9 && r[i][1].trim() === '$ACADVER') out.acadver = String(r[i + 1][1]).trim(); else if (r[i][0] === 9 && r[i][1].trim() === '$HANDSEED') need.handseed(r[i + 1][1]); else if (r[i][0] === 9 && r[i][1].trim() === '$DWGCODEPAGE') cpName = String(r[i + 1][1]).trim();
       return;
     }
     if (t === 'ENDSEC') { closeParent(); section = null; blk = null; return; }
@@ -337,6 +348,7 @@ export function scanDxfPass(text) {
   for (const [n, x] of x2ins) if (n.startsWith('*')) x2.insert(n, repBlockHandle(allObjs, x));
   { const kept = new Set([...Object.keys(out.objs), ...Object.keys(out.x2?.objs || {})]), z = scanStyleDicts(allObjs, { nodH, ver: out.acadver, subtree: objectSubtree, kept, classes: out.classes, dec: decodeDxfU, syms, tabs: tabRecs }); if (z.sty) out.nat.sty = z.sty; if (z.lost) out.nat.lostObj = z.lost; }
   out.need = need.finish();
+  out.rawT = rawT.finish();
   if (!any) return { ...out, ents: {}, objs: {} };
   attachProxyMeta(out, classIds, layNames, ltypeOrder(ltNames), cpName); // Ü2.7
   return out;
@@ -645,6 +657,7 @@ export function applyPassthrough(db, doc, opts = {}) {
       if (!L && ps && !raw) L = doc.layouts[0] || null;
       return L;
     };
+    const made = new Map(), lists = new Set(); // ham kayıttan kurulanlar → dosyadaki sıra
     for (const [h, info] of Object.entries(pass.ents)) {
       if (!info || typeof info !== 'object') continue;
       let e = idx.get(h);
@@ -658,9 +671,9 @@ export function applyPassthrough(db, doc, opts = {}) {
           const b = doc.blocks.get(info.blk);
           if (!b) continue;
           if (!Array.isArray(b.entities)) b.entities = [];
-          b.entities.push(e);
-        } else if ((!info.own || info.own === ms) && !info.ps && !/^\*paper_space/i.test(info.blk || '')) doc._insert(e);
-        else { const L = layoutFor(info.own, info.ps); if (!L) continue; L.entities.push(e); }
+          b.entities.push(e); made.set(e, info); lists.add(b);
+        } else if ((!info.own || info.own === ms) && !info.ps && !/^\*paper_space/i.test(info.blk || '')) made.set(doc._insert(e).id, info);
+        else { const L = layoutFor(info.own, info.ps); if (!L) continue; L.entities.push(e); made.set(e, info); lists.add(L); }
         try { if (info.vx && opts.voltcad) opts.voltcad(e, info.vx, inBlock); } catch { /* bozuk VOLTCAD XDATA */ }
         rep.created++;
       }
@@ -695,6 +708,11 @@ export function applyPassthrough(db, doc, opts = {}) {
       e._pass = p;
       if (info.rec && !attachNative(e, info.rec, natCtx) && !p.xd && !p.objs) { delete e._pass; continue; }
       touched.push(e);
+    }
+    if (made.size) {
+      const hOf = (e) => normH(e?.handle);
+      for (const l of lists) l.entities = placeRaw(l.entities, made, hOf);
+      doc.order = placeRaw(doc.order, made, (id) => hOf(doc.items.get(id)?.e));
     }
   } else {
     const natRaw = new Set(addDwgNative(db, doc, nat));

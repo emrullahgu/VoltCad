@@ -38,6 +38,7 @@ import { isDynParam } from './x2prune.js'; // u2-10a
 import { vpLtypes } from '../vplayers.js'; // u2-10a
 import { DXF_CODES, STANDARD, defaultStyle, normalizeStyle } from '../dimstyle.js';
 import { stampLayouts, patchLayouts, skipViewports } from './patchlayouts.js';
+import { DIM_HEADER } from './headerkeep.js'; // dosya uyumu
 import { staleDimBlocks } from './patchdims.js';
 
 export const patchOptions = { enabled: true };
@@ -82,7 +83,7 @@ function dimState(doc) {
   const tbl = new Map(), s = doc?._dimStyles;
   for (const [k, v] of Object.entries(s?.tbl || {})) tbl.set(up(k), normalizeStyle(v, k));
   if (!tbl.has(up(STANDARD))) tbl.set(up(STANDARD), defaultStyle());
-  return { tbl, cur: up(s?.cur || STANDARD) };
+  return { tbl, cur: up(s?.cur || STANDARD), ovr: contentHash(s?.ovr || {}) };
 }
 /** Sayfa ayarları: {current: AD → ayar, named: AD → ayar} (adsız anahtar 'Model') */
 function pageState(doc) {
@@ -1230,6 +1231,7 @@ function patchCore(doc, P, ctx) {
   const sHdr = sectionOf(S, 'HEADER');
   const managed = ['$INSUNITS', '$LTSCALE', '$PSLTSCALE'];
   for (const fn of EXT.dxfHeaderHooks || []) { try { for (const [n] of fn(doc) || []) managed.push(n); } catch { /* yok say */ } }
+  if (snap.dims && (snap.dims.cur !== dimNow.cur || snap.dims.ovr !== dimNow.ovr || contentHash(snap.dims.tbl.get(dimNow.cur)) !== contentHash(dimNow.tbl.get(dimNow.cur)))) managed.push(...DIM_HEADER); // dosya uyumu
   const isMod = modified();
   { const ct = LP && sHv.get('$CTAB'), k = ct && ct.k + 1, v = k && up(decU(S.vl[k])); if (v && LP.names.has(v)) pe.set(k, { to: k + 1, pairs: [[S.cl[k], LP.names.get(v)]] }); else if (v && v !== 'MODEL' && !sLay.has(v)) pe.set(k, { to: k + 1, pairs: [[S.cl[k], 'Model']] }); }
   if (isMod) managed.push('$EXTMIN', '$EXTMAX');

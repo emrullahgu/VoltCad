@@ -7,6 +7,9 @@ import { layerAci } from './dxf/tableprops.js';
 import { tess, I, fullTessPass } from './geometry.js';
 import { hatchSegments } from './pdf.js';
 import { staticBlockFor } from './symbols.js';
+import { isTilted } from './ocs.js';
+import { drawingLimits } from './plot/plotcalc.js';
+import { writeR12Mesh } from './dxf/r12poly.js'; // dosya uyumu: çokgen ağı / çok yüzlü ağ
 import { r12Tables, r12TableRecords } from './dxf/r12tables.js';
 
 const R2D = 180 / Math.PI;
@@ -41,7 +44,7 @@ function common(w, type, e, layerOverride) {
 
 function extr(w, e) {
   const z = e.extrusionDirection;
-  if (z && z.z < -0.5) { w.g(210, 0); w.g(220, 0); w.g(230, -1); }
+  if (isTilted(z)) { w.g(210, z.x); w.g(220, z.y); w.g(230, z.z); } else if (z && z.z < -0.5) { w.g(210, 0); w.g(220, 0); w.g(230, -1); }
 }
 
 /** 3B kalınlık (39): LINE, CIRCLE, ARC, POLYLINE — ekstrüzyon yönünde yükseltme */
@@ -51,16 +54,17 @@ function writePolyline(w, e, verts, closed, flag3d = false) {
   common(w, 'POLYLINE', e);
   if (!flag3d) thick(w, e);
   w.i(66, 1); w.g(10, 0); w.g(20, 0); w.g(30, e.elevation || 0);
-  w.i(70, (closed ? 1 : 0) | (flag3d ? 8 : 0) | (!flag3d && e.flag & 128 ? 128 : 0)); // 128: çizgi tipi köşelerden kesintisiz geçer
+  w.i(70, (closed ? 1 : 0) | (flag3d ? 8 | ((e.flag || 0) & 4) : 0) | (!flag3d && e.flag & 128 ? 128 : 0)); // 128: çizgi tipi köşelerden kesintisiz geçer
+  if (flag3d && e.flag & 4 && e.smoothType) w.i(75, e.smoothType);
   const W = flag3d ? {} : polyWidths(e, verts);
   if (W.constant) { w.g(40, W.constant); w.g(41, W.constant); }
   extr(w, e);
   for (const [i, v] of verts.entries()) {
     common(w, 'VERTEX', e);
-    w.g(10, v.x); w.g(20, v.y); w.g(30, flag3d ? v.z || 0 : 0);
+    w.g(10, v.x); w.g(20, v.y); w.g(30, flag3d ? v.z || 0 : e.elevation || 0);
     if (W.per) { w.g(40, W.per[i][0]); w.g(41, W.per[i][1]); }
     if (v.bulge) w.g(42, v.bulge);
-    if (flag3d) w.i(70, 32);
+    if (flag3d) w.i(70, 32 | ((v.flag || 0) & 24)); // 8 / 16: uydurma köşesi, çerçeve noktası
   }
   common(w, 'SEQEND', e);
 }
@@ -74,8 +78,9 @@ function textStyle(w, t) {
 
 function writeText(w, e, t, layer) {
   common(w, 'TEXT', e, layer);
+  const el = t.startPoint.z || 0; // yazının kotu
   const ha = t.halign || 0, va = t.valign || 0;
-  w.g(10, t.startPoint.x); w.g(20, t.startPoint.y); w.g(30, 0);
+  w.g(10, t.startPoint.x); w.g(20, t.startPoint.y); w.g(30, el);
   w.g(40, t.textHeight || 2.5);
   w.s(1, t.text);
   if (t.rotation) w.g(50, t.rotation * R2D);
@@ -83,7 +88,7 @@ function writeText(w, e, t, layer) {
   if (t.obliqueAngle) w.g(51, t.obliqueAngle * R2D); // eğiklik (derece)
   textStyle(w, t);
   if (ha) w.i(72, ha);
-  if (ha || va) { const p = t.endPoint && (t.endPoint.x || t.endPoint.y) ? t.endPoint : t.startPoint; w.g(11, p.x); w.g(21, p.y); w.g(31, 0); }
+  if (ha || va) { const p = t.endPoint && (t.endPoint.x || t.endPoint.y) ? t.endPoint : t.startPoint; w.g(11, p.x); w.g(21, p.y); w.g(31, el); }
   if (va) w.i(73, va);
   extr(w, t);
 }
@@ -135,13 +140,14 @@ function attAlign(w, t) {
   if (t.obliqueAngle) w.g(51, t.obliqueAngle * R2D);
   textStyle(w, t);
   if (t.halign) w.i(72, t.halign);
-  if (t.halign || t.valign) { const p = t.endPoint && (t.endPoint.x || t.endPoint.y) ? t.endPoint : t.startPoint; w.g(11, p.x); w.g(21, p.y); w.g(31, 0); }
+  if (t.halign || t.valign) { const p = t.endPoint && (t.endPoint.x || t.endPoint.y) ? t.endPoint : t.startPoint; w.g(11, p.x); w.g(21, p.y); w.g(31, t.startPoint.z || 0); }
   if (t.valign) w.i(74, t.valign);
 }
 
 function writeEntity(w, e, blocks) {
   if (e._src) return; // altlık resim DXF'e gömülemez (.vcad ile saklanır)
   if (e.type === 'OLE2FRAME' || e.type === 'OLEFRAME') return; // u2-1-ole-fix: R12'de OLE yok; taşınmış (_xf) OLE de patlatılmaz
+  if (e.type === 'POLYLINE' && writeR12Mesh(w, e, common)) return;
   if (e._xf) return writeExploded(w, e, blocks);
   switch (e.type) {
     case 'LINE':
@@ -173,7 +179,7 @@ function writeEntity(w, e, blocks) {
     case 'ATTDEF': {
       common(w, 'ATTDEF', e);
       const t = typeof e.text === 'object' ? e.text : e;
-      w.g(10, t.startPoint.x); w.g(20, t.startPoint.y); w.g(30, 0); w.g(40, t.textHeight || 2.5);
+      w.g(10, t.startPoint.x); w.g(20, t.startPoint.y); w.g(30, t.startPoint.z || 0); w.g(40, t.textHeight || 2.5);
       w.s(1, t.text || ''); w.s(3, e.prompt || e.tag || ''); w.s(2, e.tag || 'TAG'); w.i(70, e.flags || 0);
       if (t.rotation) w.g(50, t.rotation * R2D);
       attAlign(w, t);
@@ -197,7 +203,7 @@ function writeEntity(w, e, blocks) {
         for (const a of atts) {
           const t = typeof a.text === 'object' ? a.text : a;
           common(w, 'ATTRIB', a);
-          w.g(10, t.startPoint.x); w.g(20, t.startPoint.y); w.g(30, 0); w.g(40, t.textHeight || 2.5);
+          w.g(10, t.startPoint.x); w.g(20, t.startPoint.y); w.g(30, t.startPoint.z || 0); w.g(40, t.textHeight || 2.5);
           w.s(1, t.text || ''); w.s(2, a.tag || 'TAG'); w.i(70, a.flags || 0);
           if (t.rotation) w.g(50, t.rotation * R2D);
           attAlign(w, t);
@@ -267,8 +273,9 @@ export function writeDxf(doc) {
   w.g(9, '$INSBASE'); w.g(10, 0); w.g(20, 0); w.g(30, 0);
   w.g(9, '$EXTMIN'); w.g(10, ext[0]); w.g(20, ext[1]); w.g(30, 0);
   w.g(9, '$EXTMAX'); w.g(10, ext[2]); w.g(20, ext[3]); w.g(30, 0);
-  w.g(9, '$LIMMIN'); w.g(10, ext[0]); w.g(20, ext[1]);
-  w.g(9, '$LIMMAX'); w.g(10, ext[2]); w.g(20, ext[3]);
+  const lim = drawingLimits(doc) || ext; // LIMITS (yoksa çizimin sınırları)
+  w.g(9, '$LIMMIN'); w.g(10, lim[0]); w.g(20, lim[1]);
+  w.g(9, '$LIMMAX'); w.g(10, lim[2]); w.g(20, lim[3]);
   w.g(0, 'ENDSEC');
   // TABLES
   w.g(0, 'SECTION'); w.g(2, 'TABLES');

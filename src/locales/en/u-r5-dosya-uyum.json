@@ -5,5 +5,6 @@
   "{n} nesne ya da katmanın gerçek rengi R2000'de yok; en yakın renk indeksi yazıldı": "The true colour of {n} objects or layers does not exist in R2000; the nearest colour index was written",
   "{n} nesnenin saydamlığı R2000'de yok; yazılmadı": "The transparency of {n} objects does not exist in R2000; it was not written",
   "{n} MTEXT'in arka planı R2000'de yok; yazılmadı": "The background of {n} MTEXT objects does not exist in R2000; it was not written",
-  "{n} 3DFACE'in gizli kenar bilgisi yazılamadı (bütün kenarlar görünür)": "The hidden edges of {n} 3DFACE objects could not be written (all edges are visible)"
+  "{n} 3DFACE'in gizli kenar bilgisi yazılamadı (bütün kenarlar görünür)": "The hidden edges of {n} 3DFACE objects could not be written (all edges are visible)",
+  "Dosyanın bir bölümü okunamadı: bozuk bir kayıttan sonraki nesneler eksik olabilir. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.": "Part of the file could not be read: objects after a damaged record may be missing. Save under a different name instead of overwriting the original file."
 }

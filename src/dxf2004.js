@@ -26,6 +26,7 @@ import { vpLtypes } from './vplayers.js'; // u2-10a
 import { x2Emitter, dwgTarget, writePassAttrib } from './dxfpass.js'; // u2-10a
 import { firstIsNew, PAD_LAYOUT } from './dxf/patchlayouts.js';
 import { patchActive, patchDxf } from './dxf/patchwriter.js'; // u2-3-dxf-yama: kaynak belge + yama
+import { keepHeader, syncDimHeader } from './dxf/headerkeep.js'; // dosya uyumu
 import { writeNormal, writePolyline, writeSpline, writeMTextFill, writeEdges, hatchLinks, addReactors } from './dxf/entwrite.js'; // dosya uyumu
 
 const R2D = 180 / Math.PI;
@@ -82,6 +83,7 @@ export function writeDxf2004(doc, opts = {}) {
     let j = i + 1; while (j < P.length && P[j][0] !== 9 && P[j][0] !== 0) j++;
     P.splice(i + 1, j - i - 1, ...pairs);
   };
+  keepHeader(doc, P, { num, enc }); // dosya uyumu: kaynağın başlık değişkenleri
   const ext = doc.extents(false) || [0, 0, 100, 100];
   setHeader('$DWGCODEPAGE', [[3, 'ANSI_1254']]);
   setHeader('$INSUNITS', [[70, String(doc.units ?? 4)]]);
@@ -788,6 +790,7 @@ export function writeDxf2004(doc, opts = {}) {
   }
 
   for (const fn of extW.last) fn();
+  syncDimHeader(extW); // dosya uyumu: $DIM… = geçerli ölçü stili
 
   // d2/dxfpass: extW.tail (kayıt başı çiftleri) ENTITIES sonuna — libredwg-web tanımadığı varlıkta ENTITIES okumasını keser
   // u2-10a: çizim sırası, kayıtlar sona taşınmadan önce [[tutamaç, sahip]]

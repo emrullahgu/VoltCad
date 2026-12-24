@@ -8,15 +8,18 @@ const VIRTUAL_LT = new Set(['', 'BYLAYER', 'BYBLOCK', 'CONTINUOUS']);
 
 /** Taramada (src/dxfpass.js scanDxfPass) kullanılan ve tanımlı adları toplar */
 export class NeedCollector {
-  constructor() { this.used = new Map(); this.usedLt = new Map(); this.usedSt = new Map(); this.have = { LAYER: new Set(), LTYPE: new Set(), STYLE: new Set() }; this.secs = new Set(); this.sub = false; this.ents = 0; }
+  constructor() { this.used = new Map(); this.usedLt = new Map(); this.usedSt = new Map(); this.have = { LAYER: new Set(), LTYPE: new Set(), STYLE: new Set() }; this.secs = new Set(); this.sub = false; this.ents = 0; this.seed = 0; this.top = 0; }
   section(n) { this.secs.add(n); }
-  table(t, r) { const s = this.have[t], v = s && r.find((p, i) => i && p[0] === 2)?.[1]; if (v != null) s.add(nameKey(v)); }
+  /** Başlıktaki $HANDSEED (onaltılık) */
+  handseed(v) { this.seed = parseInt(v, 16) || 0; }
+  table(t, r) { const h = r.find((p) => p[0] === 5 || p[0] === 105); if (h) this.top = Math.max(this.top, parseInt(h[1], 16) || 0); const s = this.have[t], v = s && r.find((p, i) => i && p[0] === 2)?.[1]; if (v != null) s.add(nameKey(v)); }
   entity(r) {
     this.ents++;
     let st = false;
     for (let i = 1; i < r.length; i++) {
       const [c, v] = r[i];
       if (c >= 1000) break;
+      if (c === 5) { const h = parseInt(v, 16); if (h > this.top && h < 2 ** 52) this.top = h; }
       if (c === 8) { if (!this.used.has(v)) this.used.set(v, nameKey(v)); } else if (c === 6) { if (!this.usedLt.has(v)) this.usedLt.set(v, nameKey(v)); } else if (c === 7 && !st && /TEXT|ATT/i.test(r[0][1])) { st = true; if (!this.usedSt.has(v)) this.usedSt.set(v, nameKey(v)); } else if (c === 100) this.sub = true;
     }
   }
@@ -25,7 +28,9 @@ export class NeedCollector {
     const miss = (m, have, skip = () => false) => { const seen = new Set(), o = []; for (const [v, k] of m) if (k && !have.has(k) && !seen.has(k) && !skip(k)) { seen.add(k); o.push(String(v).trim()); } return o; };
     const layers = miss(this.used, this.have.LAYER, (k) => k === '0' && !this.have.LAYER.size), ltypes = miss(this.usedLt, this.have.LTYPE, (k) => VIRTUAL_LT.has(k)), styles = miss(this.usedSt, this.have.STYLE, (k) => k === 'STANDARD');
     const header = !this.secs.has('HEADER') && this.ents > 0;
-    return layers.length || ltypes.length || styles.length || header ? { layers, ltypes, styles, header, sub: this.sub } : null;
+    // tohum yok ya da küçük: LibreDWG blok başlığına sonraki bir varlığın tutamacını veriyor, blok eklemesi adsız kalıyordu
+    const seed = this.top >= this.seed && this.top > 0 ? (this.top + 1).toString(16).toUpperCase() : null;
+    return layers.length || ltypes.length || styles.length || header || seed ? { layers, ltypes, styles, header, seed, sub: this.sub } : null;
   }
 }
 
@@ -53,7 +58,7 @@ function findTables(u8) {
     if (c === '0') {
       prev = v.toUpperCase();
       if (prev === 'ENDTAB' && cur) { out.tab[cur] = at; cur = null; }
-      if (prev === 'ENDSEC') { if (sec === 'HEADER') out.headerEnd = pos; if (sec === 'TABLES') { out.tablesEnd = at; return out; } sec = ''; }
+      if (prev === 'ENDSEC') { if (sec === 'HEADER') { out.headerEnd = pos; out.headerAt = at; } if (sec === 'TABLES') { out.tablesEnd = at; return out; } sec = ''; }
       if (prev === 'SECTION') out.secAt = at;
     } else if (c === '2') {
       if (prev === 'SECTION') { sec = v.toUpperCase(); if (sec === 'TABLES') out.tables = pos; if (sec === 'BLOCKS' || sec === 'ENTITIES') { out.entities = out.secAt; return out; } prev = ''; } else if (prev === 'TABLE') { cur = v.toUpperCase(); prev = ''; }
@@ -73,7 +78,8 @@ export function completeDxf(u8, need, label = 'windows-1252', ver = '') {
   const text = (a) => a.map((r) => r.join('\r\n') + '\r\n').join('');
   const ins = []; // [konum, metin]
   let head = '', whole = '';
-  if (need.header) head = text([['0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', need.sub ? 'AC1015' : 'AC1009', '0', 'ENDSEC']]);
+  if (need.header) head = text([['0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', need.sub ? 'AC1015' : 'AC1009', ...(need.seed ? ['9', '$HANDSEED', '5', need.seed] : []), '0', 'ENDSEC']]);
+  else if (need.seed && F.headerAt != null) ins.push([F.headerAt, text([['9', '$HANDSEED', '5', need.seed]])]);
   for (const t of ['LTYPE', 'LAYER', 'STYLE']) {
     if (!rec[t].length) continue;
     if (F.tab[t] != null) ins.push([F.tab[t], text(rec[t])]);

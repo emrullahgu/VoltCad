@@ -22,7 +22,7 @@ Kaydet düğmesinin ipucu hedef dosyayı ve biçimi gösterir. Kayıttan sonra i
 | Seçenek | Not |
 |---|---|
 | DXF 2004 | Önerilen değişim biçimi. DXF 2000 ve sonrasından açılan çizimde kaynak yaması özgün sürümü korur (ör. DXF 2018) |
-| DXF R12 | Yalnız model uzayı. Çizgi tipleri (nesnenin ölçeği ayrı bir tip olarak), `$LTSCALE`, yazı stilleri ve öznitelik hizalaması yazılır. Yazı, tarama, ölçü, eğri dönüştürülür; XLINE, RAY, katılar ve resimler yazılmaz (yazmadan önce sorulur) |
+| DXF R12 | Yalnız model uzayı. Çizgi tipleri (nesnenin ölçeği ayrı bir tip olarak), `$LTSCALE`, yazı stilleri, öznitelik hizalaması, kotlar, çokgen ağları ve LIMITS yazılır. XDATA ve uzantı sözlükleri taşınmaz; sayıları sorulurken gösterilir. Yazı, tarama, ölçü, eğri dönüştürülür; XLINE, RAY, katılar ve resimler yazılmaz (yazmadan önce sorulur) |
 | VoltCAD projesi (.vcad) | Kayıpsız |
 | DWG (özgün sürüm) | Yalnız DWG'den açılan ve yerinde kaydedilebilen çizimde. AutoCAD'de henüz denetlenmedi |
 | DWG R2000 (deneysel) | Kopya yazar; çizim kaydedilmiş sayılmaz. AutoCAD'de henüz denetlenmedi |
