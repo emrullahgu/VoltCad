@@ -1,6 +1,6 @@
 # Masaüstü uygulaması: pencere, dosya açma, izleme, çökme
 
-**Dosyalar:** `electron/main.cjs` (kabuk), `electron/winstate.cjs` (pencere yerleşimi), `electron/fileio.cjs` (okuma ve hata iletileri), `electron/filewatch.cjs` (disk izleme), `src/openqueue.js` (açma sırası), `src/ext/checkout.js` ve `src/ext/filetabs.js` (sekme tarafı), `build/installer.nsh` (Windows kurulumu). Testler: `tests/r5-masaustu.test.js`. Paketler ve işletim sistemi farkları: [platforms](platforms.md).
+**Dosyalar:** `electron/main.cjs` (kabuk), `electron/winstate.cjs` (pencere yerleşimi), `electron/fileio.cjs` (okuma ve hata iletileri), `electron/filewatch.cjs` (disk izleme), `electron/hang.cjs` (yanıt vermeyen pencere, ana süreç hatası), `electron/ipc/plot.cjs` (yazdırma), `src/openqueue.js` (açma sırası), `src/ext/checkout.js` ve `src/ext/filetabs.js` (sekme tarafı), `build/installer.nsh` (Windows kurulumu). Testler: `tests/r5-masaustu.test.js`. Paketler ve işletim sistemi farkları: [platforms](platforms.md).
 
 ## Pencere
 
@@ -37,7 +37,13 @@ Açık bütün çizimler 2 saniyede bir denetlenir. Arka plandaki dosya değişi
 - Program kapanırken ya da çöktükten hemen sonra yeniden açılırsa önceki süreç profil dosyalarını birkaç saniye tutabilir. Depo açılana dek en çok 10 sn beklenir (`src/storageready.js`); kurtarma kayıtları okunamazsa söylenir. Okunamayan katalog kütüphanesinin üzerine yazılmaz.
 - Çöken ya da öldürülen süreç tek örnek kilidini hemen bırakmazsa yeni açılış kapanmaz; kilit bırakılana dek en çok 45 sn beklenir (bu sürede pencere görünmez) ve dosya açılır (`electron/instance.cjs`).
 - Arayüz süreci çökerse (ör. bellek yetmedi) boş pencere yerine *Yeniden başlat* sorulur.
+- Çizim penceresi yanıt vermezse *Bekle / Yeniden başlat / Kapat* sorulur (kapatma denemesinden 5 sn sonra ya da işletim sistemi pencereyi yanıtsız sayınca). Pencere kendine gelirse soru kapanır; *Bekle* denirse bir dakika yeniden sorulmaz.
+- Ana süreçte beklenmeyen hata `userData/hata.log` dosyasına yazılır (256 KB'ta döner, makineden çıkmaz) ve oturumda bir kez söylenir; program çalışmayı sürdürür.
 - İşletim sistemi oturumu kapanırken kaydedilmemiş çizim varsa kapanış bekletilir ve kurtarma kaydı hemen yazılır.
+
+## Yazdırma
+
+PLOT ([plot](plot.md)) ve *Hızlı yazdır* belgeyi geçici dosyadan gizli bir pencerede açar; pencere ve dosya iş bitince silinir. İşin yazıcıya gittiği, kullanıcının vazgeçtiği ya da yazıcının neden kabul etmediği söylenir.
 
 ## Windows dosya ilişkilendirmesi
 
@@ -53,6 +59,7 @@ Açılışta ağ isteği yoktur; denetim yalnız kullanıcı isteyince yapılır
 - Kurtarma kaydı en çok yaklaşık 75 saniye eskidir; aradaki değişiklikler kaybolur.
 - Windows atlama listesi yalnız kurulu sürümde çalışır; taşınabilir sürüm dosya türü kaydetmez.
 - Kurulum betiği derlenerek denendi; kurup kaldırarak ve AutoCAD yüklü bir bilgisayarda denenmedi.
+- Yazdırma belgesi gerçek Electron'da PDF'e basılarak denendi; Windows yazdırma penceresi ve gerçek yazıcı elle denenmelidir.
 - Güncelleme denetiminin çevrimdışı davranışı birim testleriyle denendi; bu derlemede güncelleme anahtarı olmadığı için uygulamada denetim ağa çıkmadan durur.
 - macOS ve Linux yolları kod incelemesi ve birim testleriyle denetlendi; gerçek cihazda denenmedi.
 - Disk dolması ve farklı ölçekli ikinci ekran yalnız birim testleriyle denendi.
