@@ -147,3 +147,4 @@ ile `applySubscription` ve `applyTeamSubscription` çağırır. Satın alma mant
 - Komut → özellik listesinin kesin hâli ürün kararıdır.
 - Ed25519 plan gereği seçildi (mağaza güven zinciriyle aynı doğrulayıcı). Kuantum sonrası imzaya (ML-DSA) geçiş `kid` / `typ`
   ile yeni anahtar türü eklenerek yapılabilir; bugün uygulanmadı.
+- Hesabın e-posta adresini değiştirme ekranı ve ucu yoktur (KVKK md. 11 düzeltme hakkı): başvuru şimdilik destek üzerinden karşılanmalıdır.

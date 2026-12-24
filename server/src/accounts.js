@@ -297,6 +297,7 @@ export function mfaConfirm(ctx, req) {
   const codes = newRecoveryCodes();
   Object.assign(user.mfa, { enabled: true, secret: user.mfa.pending, pending: null, lastStep: step, recovery: codes.map(hashRecovery) });
   ctx.audit.append('mfa.enabled', { actor: user.id, ip: req.ip });
+  notify(ctx, user.email, 'mfa_enabled', 'VoltCAD iki adımlı doğrulama açıldı', 'Hesabınızda iki adımlı doğrulama açıldı. Kurtarma kodlarınızı güvenli bir yerde saklayın.'); // ele geçmiş oturum sahibini sessizce dışarıda bırakamasın
   ctx.store.persist(ctx.audit);
   return { body: { enabled: true, recovery_codes: codes } };
 }

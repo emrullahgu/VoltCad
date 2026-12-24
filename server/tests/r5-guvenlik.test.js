@@ -6,11 +6,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import net from 'node:net';
 import path from 'node:path';
-import { fork } from 'node:child_process';
+import { fork, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { startServer, req, registerAndVerify, loginDesktop, lastMail, clock, deviceHash } from './_helpers.js';
 import { createStore } from '../src/store.js';
 import { cleanLine } from '../src/util.js';
+import { totp } from '../src/totp.js';
 
 const wide = { capacity: 10000, perMs: 1 };
 const RULES = { login_account: wide, login_ip: wide, register_ip: wide, email_send: wide, mfa: wide, token: wide, entitlement: wide, global: wide };
@@ -200,4 +201,26 @@ test('tek komutla yerel ortam: açılır, kayıt düzgün kapanışta kalır, ye
     assert.equal((await req(base, 'GET', '/.well-known/jwks.json')).text, jwks);
     assert.equal(await d.stop(), 0);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('iki adımlı doğrulama açılınca hesap sahibine bildirilir; iletide sır ve kurtarma kodu yok', withServer({}, async (s) => {
+  const email = 'mfa-bildirim@ornek.com', { access_token: token } = await loginDesktop(s, email, await registerAndVerify(s, email));
+  const { secret } = (await req(s.base, 'POST', '/v1/mfa/totp/enroll', { token, body: {} })).json;
+  assert.equal((await req(s.base, 'POST', '/v1/mfa/totp/confirm', { token, body: { code: '000' } })).status, 400);
+  assert.equal(lastMail(s.mailer, 'mfa_enabled', email), undefined, 'yanlış kodda bildirim yok');
+  const r = await req(s.base, 'POST', '/v1/mfa/totp/confirm', { token, body: { code: totp(secret, s.now()) } });
+  assert.equal(r.status, 200, r.text);
+  const m = lastMail(s.mailer, 'mfa_enabled', email);
+  assert.match(m.text, /siz yapmadıysanız/);
+  for (const v of [secret, ...r.json.recovery_codes]) assert.ok(!JSON.stringify(m).includes(v));
+}));
+
+test('kapanış: süreç kendiliğinden boşalarak biter, açık tutamaç kalırsa süre dolunca zorla', async () => {
+  const run = (keep) => new Promise((resolve) => {
+    const src = `import { exitProcess } from ${JSON.stringify(new URL('../src/shutdown.js', import.meta.url).href)};
+      ${keep ? 'setInterval(() => {}, 1000);' : ''} process.on('message', () => {}); exitProcess(3, { waitMs: ${keep ? 50 : 60000} });`;
+    const c = spawn(process.execPath, ['--input-type=module', '-e', src], { stdio: ['ignore', 'ignore', 'inherit', 'ipc'] });
+    c.once('exit', resolve);
+  });
+  assert.deepEqual(await Promise.all([run(false), run(true)]), [3, 3]);
 });

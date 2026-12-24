@@ -2,11 +2,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { makeService, fixtureText, TEST_ENV } from './helpers.js';
 import { signPaddle } from '../src/webhooks/paddle.js';
 import { FileStore, MemoryStore } from '../src/store.js';
+import { requestJson } from '../src/providers/http.js';
 import { writeFileAtomic } from '../../src/atomicfile.js';
 
 const SUB = 'sub_01jvctest0000000000000001', USER = 'u_paddle_1';
@@ -161,4 +163,12 @@ test('dosya deposu: yeniden açılınca kayıt ve bildirim kutusu durur; dosya k
     assert.equal(fs.readFileSync(file, 'utf8'), '{"a":1}', 'başarısız yazım eskiyi bozmaz');
     assert.deepEqual(fs.readdirSync(dir), ['odeme.json'], 'geçici dosya kalmaz');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('sağlayıcı yanıtının gövdesi yarıda durursa istek süre sınırında biter ve "ulaşılamadı" sayılır', { timeout: 10_000 }, async () => {
+  const server = http.createServer((q, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.write('{"data":'); });
+  await new Promise((r) => { server.listen(0, '127.0.0.1', r); });
+  try {
+    await assert.rejects(requestJson(fetch, { method: 'GET', url: `http://127.0.0.1:${server.address().port}/`, timeoutMs: 200 }), (e) => e.code === 'E_PROVIDER_UNREACHABLE');
+  } finally { server.closeAllConnections(); server.close(); }
 });

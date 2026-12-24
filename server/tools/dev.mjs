@@ -7,6 +7,7 @@
 import { fork } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { generateKeySpec } from '../src/keys.js';
@@ -16,6 +17,15 @@ const dir = path.resolve(process.env.VOLTCAD_DEV_DATA || path.join(root, '.data'
 const port = Number(process.env.VOLTCAD_PORT || 8787), storagePort = Number(process.env.STORAGE_PORT || 8788);
 const issuer = `http://127.0.0.1:${port}`, storageUrl = `http://127.0.0.1:${storagePort}`;
 const secretsFile = path.join(dir, 'dev.json');
+
+/** Yerel istek. fetch değil: ardından gelen process.exit Windows'ta süreci düşürüyor (bkz. src/shutdown.js exitProcess) */
+const call = (url, { method = 'GET', headers = {}, body } = {}) => new Promise((resolve, reject) => {
+  const q = http.request(url, { method, headers, agent: false }, (res) => {
+    let text = '';
+    res.setEncoding('utf8').on('data', (b) => { text += b; }).on('end', () => resolve({ ok: res.statusCode < 300, status: res.statusCode, text })).on('error', reject);
+  });
+  q.on('error', reject).end(body);
+});
 
 function secrets() {
   if (fs.existsSync(secretsFile)) return JSON.parse(fs.readFileSync(secretsFile, 'utf8'));
@@ -31,9 +41,9 @@ if (process.argv[2] === 'plan') {
   if (!email || !plan || !fs.existsSync(secretsFile)) { console.error('Kullanım: npm run dev:plan -- <e-posta> <standard|pro|edu|free> [gün]  (önce npm run dev:all)'); process.exit(1); }
   let r;
   try {
-    r = await fetch(`${issuer}/v1/admin/subscriptions`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${secrets().admin}` }, body: JSON.stringify({ email, plan, until: Date.now() + Number(days) * 86400000 }) });
+    r = await call(`${issuer}/v1/admin/subscriptions`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${secrets().admin}` }, body: JSON.stringify({ email, plan, until: Date.now() + Number(days) * 86400000 }) });
   } catch { console.error(`Sunucuya ulaşılamadı: ${issuer} (önce npm run dev:all)`); process.exit(1); }
-  console.log(r.ok ? `${email}: ${plan}. VoltCAD'de HESAP → Yenile.` : `Verilemedi (${r.status}): ${(await r.json()).error}`);
+  console.log(r.ok ? `${email}: ${plan}. VoltCAD'de HESAP → Yenile.` : `Verilemedi (${r.status}): ${JSON.parse(r.text).error}`);
   process.exit(r.ok ? 0 : 1);
 }
 
@@ -69,7 +79,7 @@ start('hesap', 'src/main.js', { ...pick(/^(BILLING|PADDLE|IYZICO)_/i), VOLTCAD_D
 
 for (const [name, url] of [['hesap', `${issuer}/healthz`], ['depo', `${storageUrl}/v1/health`]]) {
   for (let i = 0; ; i++) {
-    try { if ((await fetch(url)).ok) break; } catch { /* açılıyor */ }
+    try { if ((await call(url)).ok) break; } catch { /* açılıyor */ }
     if (i >= 150) { console.error(`[${name}] açılmadı: ${url}`); await stop(1); }
     await new Promise((r) => setTimeout(r, 100));
   }
