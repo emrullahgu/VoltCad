@@ -164,6 +164,42 @@ export function installTabs(root, sel) {
   paint();
 }
 
+// ---------------------------------------------------------------- aç / kapa düğmeleri
+/** Durumu yalnız renkle (sınıf) gösterilen düğmelerde aria-pressed'i sınıfa eşler. Menü açan düğmeler atlanır */
+export function installPressed(root, sel, cls) {
+  if (!root) return;
+  const paint = () => {
+    for (const b of root.querySelectorAll(sel)) {
+      if (b.getAttribute('aria-haspopup')) continue;
+      const v = String(b.classList.contains(cls));
+      if (b.getAttribute('aria-pressed') !== v) b.setAttribute('aria-pressed', v);
+    }
+  };
+  if (typeof MutationObserver !== 'undefined') new MutationObserver((l) => { if (l.some((m) => m.type === 'attributes' || [...m.addedNodes].some((n) => n.nodeType === 1))) paint(); }) // koordinat yazısı her fare hareketinde değişir: atlanır
+    .observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+  paint();
+  return paint;
+}
+
+// ---------------------------------------------------------------- paletlerden çizime dönüş
+const FIELD = /^(INPUT|SELECT|TEXTAREA)$/;
+/**
+ * Palette Esc odağı çizime verir. Yarım yazılmış alanda dokunmaz: odak çıkınca 'change' istenmeyen değeri uygulardı.
+ * Komut sürerken Esc komutundur (main.js). Kendi Esc'i olan bileşenler olayı durdurur.
+ * @param {{busy: () => boolean, leave: () => void}} o
+ */
+export function installPaletteEscape({ busy, leave }) {
+  let at = null, was = '';
+  document.addEventListener('focusin', (e) => { at = e.target; was = at?.value; }, true);
+  document.addEventListener('keydown', (e) => {
+    const a = e.target;
+    if (e.key !== 'Escape' || e.defaultPrevented || !plainKey(e) || busy() || !a?.closest?.('.dock-stack, #panel') || a.closest('#cmdForm') || a.isContentEditable) return;
+    if (FIELD.test(a.tagName) ? a !== at || a.value !== was : !keyFocus) return; // fareyle tıklanan düğmede Esc eskisi gibi seçimi bırakır
+    e.preventDefault(); e.stopPropagation(); // main.js seçimi bırakmasın
+    leave();
+  });
+}
+
 // ---------------------------------------------------------------- pencereler (#dlg)
 /**
  * Pencere adını ekran okuyucuya başlığından verir; kutuda Enter birincil düğmeye basar. Gönder düğmesi olmayan tek kutulu
@@ -179,7 +215,7 @@ export function installDialogKeys(dlg) {
   if (typeof MutationObserver !== 'undefined') new MutationObserver(name).observe(dlg, { childList: true, subtree: true });
   dlg.addEventListener('keydown', (e) => {
     const f = e.target;
-    if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || !plainKey(e) || e.shiftKey || f.tagName !== 'INPUT' || f.closest('.dcl')) return;
+    if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || !plainKey(e) || e.shiftKey || f.tagName !== 'INPUT' || f.closest('.dcl') || !dlg.open) return; // kutunun kendi Enter'ı pencereyi yanıtladıysa ikinci kez basılmaz
     if (!dlg.querySelector('.actions .btn.primary')) return;
     e.preventDefault();
     // tabloda satır doldururken ve arama kutusunda Enter pencereyi kapatmaz

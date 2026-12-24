@@ -189,6 +189,8 @@ export function createRibbon(o) {
     const p = b.closest('.vc-rp');
     return !!p && !b.closest('.vc-rf') && p.classList.contains('col') === b.classList.contains('vc-rp-c');
   });
+  /** Bağlamsal sekmenin yazılabilir alanları (tuş ipuçları) */
+  const fields = () => [...body.querySelectorAll('.vc-rf-r [data-key]')].filter((f) => f.getAttribute('disabled') == null);
   function closePeek() { if (peek) { peek = false; paint(); } }
   document.addEventListener('pointerdown', (e) => { if (peek && !root.contains(e.target) && !e.target?.closest?.('.vc-cm')) closePeek(); }, true);
   root.addEventListener('keydown', (e) => {
@@ -234,5 +236,5 @@ export function createRibbon(o) {
   }
   root.addEventListener('contextmenu', (e) => { if (e.target?.closest?.('input, textarea, select')) return; e.preventDefault(); o.showMenu(e.clientX, e.clientY, menu()); });
   paint();
-  return { root, paint, fit, controls, setCompact, get compact() { return compact; }, activate, setState, setContext, menu, closePeek, snapshot: () => ribbonPrefs(S), restore, get active() { return active; }, get context() { return [...ctx]; }, get state() { return S.rib; }, get peek() { return peek; } };
+  return { root, paint, fit, controls, fields, setCompact, get compact() { return compact; }, activate, setState, setContext, menu, closePeek, snapshot: () => ribbonPrefs(S), restore, get active() { return active; }, get context() { return [...ctx]; }, get state() { return S.rib; }, get peek() { return peek; } };
 }

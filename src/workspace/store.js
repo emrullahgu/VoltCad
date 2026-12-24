@@ -31,15 +31,17 @@ export const foldName = (s) => cleanName(s).toLocaleUpperCase('tr-TR').replace(/
 
 const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
 const statusOf = (s) => ({ hidden: Array.isArray(s?.hidden) ? [...new Set(s.hidden.filter((x) => typeof x === 'string' && x && x.length < 40))].slice(0, 64) : [] });
+const barsOf = (b) => ({ menubar: b.menubar !== false, toolbar: b.toolbar !== false });
 
 /** Anlık görüntü (derin kopya, doğrulanmış). Yüklü olmayan eklentinin paleti atılmaz; uygulanırken süzülür. */
-export function makeData(layout, status, ribbon) {
+export function makeData(layout, status, ribbon, bars) {
   const data = { layout: normalizeLayout(isObj(layout) ? JSON.parse(JSON.stringify(layout)) : null), status: statusOf(status) };
   if (isObj(ribbon)) data.ribbon = ribbonPrefs(ribbon); // eski profiller mevcut şeridi değiştirmez
+  if (isObj(bars)) data.bars = barsOf(bars); // menü çubuğu ve sol araç çubuğu; eski kayıtlarda yoktur
   return data;
 }
-export const factoryData = ({ rtl = false, height } = {}) => ({ layout: defaultLayout({ rtl }), status: { hidden: [] }, ribbon: ribbonPrefs(null, { height }) });
-const dataOf = (d) => (isObj(d) && isObj(d.layout) ? makeData(d.layout, d.status, d.ribbon) : null);
+export const factoryData = ({ rtl = false, height } = {}) => ({ layout: defaultLayout({ rtl }), status: { hidden: [] }, ribbon: ribbonPrefs(null, { height }), bars: barsOf({}) });
+const dataOf = (d) => (isObj(d) && isObj(d.layout) ? makeData(d.layout, d.status, d.ribbon, d.bars) : null);
 
 /** Geçersiz ad kodu | null. Yasak karakterler AutoCAD simge tablosu kurallarıdır */
 export function nameProblem(S, name, exceptId = null) {

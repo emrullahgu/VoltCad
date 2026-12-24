@@ -48,11 +48,12 @@ function store(S) {
 
 const dock = () => app()?.dock?.manager || null;
 function needDock() { const D = dock(); if (!D) throw new Error(t('Arayüz henüz hazır değil.')); return D; }
-const snapshot = () => W.makeData(needDock().layout, statusPrefs.get(), app()?.menus?.ribbon?.snapshot());
+const snapshot = () => W.makeData(needDock().layout, statusPrefs.get(), app()?.menus?.ribbon?.snapshot(), app()?.menus?.bars?.());
 const opts = () => ({ rtl: !!dock()?.rtl, height: HAS_DOM ? window.innerHeight : undefined });
 function applyData(d) {
   needDock().apply(d.layout);
   statusPrefs.set(d.status);
+  if (d.bars) app()?.menus?.setBars?.(d.bars);
   if (d.ribbon) app()?.menus?.ribbon?.restore(d.ribbon);
 }
 

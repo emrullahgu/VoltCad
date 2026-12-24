@@ -60,6 +60,8 @@ button.vc-rp-t { cursor: pointer; border-radius: 3px; } button.vc-rp-t:hover { b
   body.vc-compact .vc-mb-search { min-width: 0; } body.vc-compact:not(.sheet-mode) #panel { top: var(--vc-panel-top, 46px); }
 }
 .vc-keytip { position: absolute; z-index: 5; bottom: 0; left: 50%; transform: translateX(-50%); min-width: 17px; padding: 0 4px; border: 1px solid var(--accent2); border-radius: 3px; background: var(--bg); color: var(--fg); font: 700 11px/16px var(--font-mono, monospace); text-align: center; pointer-events: none; }
-.vc-keytip[hidden] { display: none; } .vc-tips button, .vc-cm button { position: relative; } .vc-rb:not(.big) .vc-keytip { left: 13px; } .vc-cm button[data-keytip] { padding-inline-start: 34px; } .vc-cm .vc-keytip { bottom: auto; top: 50%; left: auto; inset-inline-start: 2px; transform: translateY(-50%); }
+.vc-keytip[hidden] { display: none; } .vc-tips button, .vc-tips .vc-rf-r, .vc-cm button { position: relative; } .vc-rf-r .vc-keytip { bottom: auto; top: 50%; left: auto; inset-inline-start: 66px; transform: translateY(-50%); } .vc-rb:not(.big) .vc-keytip { left: 13px; } .vc-cm button[data-keytip] { padding-inline-start: 34px; } .vc-cm .vc-keytip { bottom: auto; top: 50%; left: auto; inset-inline-start: 2px; transform: translateY(-50%); }
+/* basık pencere (%150–200 ölçek): uzun pencerede Tamam / Vazgeç satırı görünür kalır */
+@media (max-height: 620px) { #dlg > form > .actions { position: sticky; bottom: -1px; z-index: 2; padding: 8px 0; margin-bottom: -8px; background: var(--bg2); } }
 @media print { .vc-chrome, .vc-tip, .vc-am { display: none; } }
 .dk-mod-row.cmd svg { width: 16px; height: 16px; } /* Modüller penceresindeki komut satırları */

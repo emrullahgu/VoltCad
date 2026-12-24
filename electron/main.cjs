@@ -213,7 +213,7 @@ function focusWin() {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1400, height: 900, minWidth: 800, minHeight: 500,
+    width: 1400, height: 900, minWidth: 640, minHeight: 400, // yüksek ölçeklemede küçük ekran (1366×768, %150) pencereden dar kalmasın
     backgroundColor: '#14171c',
     title: 'VoltCad 2026',
     // Yalnız Linux'ta pencere simgesi açıkça verilir; Windows exe'ye gömülü .ico'yu, macOS uygulama paketinin .icns'ini kullanır

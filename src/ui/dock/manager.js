@@ -11,6 +11,7 @@ import { t } from '../../i18n.js';
 import { el } from './views.js';
 import { RAIL } from './palettes.js';
 import { createDrag, trackPointer } from './drag.js';
+import { arrowGroup } from '../focus.js';
 
 const OPEN_DELAY = 180, CLOSE_DELAY = 450;
 const CMD = M.HOME_ID;
@@ -71,6 +72,20 @@ export function createDock(o) {
 
   // Fareyle tıklama odağı çalmasın (Boşluk/Enter komuta gitsin); klavyeyle odaklanan düğmede tuşlar düğmeye gider
   for (const root of [...Object.values(zones), ...Object.values(strips), rail, floats]) quiet(root);
+  // ray ve kenar şeritleri tek Tab durağıdır, ok tuşlarıyla gezilir
+  for (const root of [rail, ...Object.values(strips)]) {
+    const g = arrowGroup({ root, items: () => [...root.querySelectorAll('button')] });
+    root.addEventListener('keydown', (e) => g.key(e));
+  }
+  /** Düğmeleri yeniden kurar; klavye odağı aynı paletin (ya da aynı sıradaki) düğmesinde kalır */
+  function rebuild(root, nodes) {
+    const a = document.activeElement, had = !!a && a !== root && root.contains(a);
+    const i = had ? [...root.querySelectorAll('button')].indexOf(a) : -1, pid = had ? a.getAttribute('data-pid') : null;
+    root.replaceChildren(...nodes);
+    if (!had) return;
+    const L2 = [...root.querySelectorAll('button')];
+    (L2.find((b) => pid && b.getAttribute('data-pid') === pid) || L2[Math.min(Math.max(i, 0), L2.length - 1)])?.focus();
+  }
   function quiet(root) {
     root.addEventListener('mousedown', (e) => { if (e.target.closest('button, .dock-title, .dock-split') && !e.target.closest('.dock-body')) e.preventDefault(); });
     root.addEventListener('keydown', (e) => { if (e.target.matches?.('button, summary, .dock-split') && ['Enter', ' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key) && !e.ctrlKey) e.stopPropagation(); });
@@ -141,13 +156,13 @@ export function createDock(o) {
     if (e._.key === key) return e;
     e._.key = key;
     const { title, tabs } = e._, min = s.mode === 'min', auto = s.mode === 'auto';
-    title.replaceChildren(el('span', { icon: s.active, style: 'display:grid' }), el('span', { class: 'dock-name', title: tip(s.active) }, nameOf(s.active)),
+    rebuild(title, [el('span', { icon: s.active, style: 'display:grid' }), el('span', { class: 'dock-name', title: tip(s.active) }, nameOf(s.active)),
       ctl('menu', t('Palet menüsü'), (ev) => { const r = ev.currentTarget.getBoundingClientRect(); stackMenu(s.id, r.left, r.bottom + 2); }),
       ctl(auto ? 'auto' : 'pin', auto ? t('Otomatik gizlemeyi kapat (sabitle)') : t('Otomatik gizle'), () => setMode(s.id, auto ? 'pin' : 'auto'), auto ? 'on' : ''),
       ctl(min ? 'max' : 'min', min ? t('Geri yükle') : t('Küçült'), () => setMode(s.id, min ? 'pin' : 'min')),
-      ctl('close', t('Kapat'), () => close(s.active)));
+      ctl('close', t('Kapat'), () => close(s.active))]);
     tabs.classList.toggle('hidden', s.tabs.length < 2);
-    tabs.replaceChildren(...s.tabs.map((pid) => {
+    rebuild(tabs, s.tabs.map((pid) => {
       const act = pid === s.active;
       const b = el('button', { type: 'button', role: 'tab', class: 'dock-tab' + (act ? ' active' : ''), 'aria-selected': String(act), tabindex: act ? '0' : '-1', 'data-pid': pid, title: tip(pid), icon: pid, onclick: () => activate(s.id, pid) }, el('span', {}, shortOf(pid)));
       b.addEventListener('pointerdown', (ev) => drag.start(ev, { sid: s.id, pids: [pid] }));
@@ -275,7 +290,7 @@ export function createDock(o) {
     if (s._key === key) return;
     s._key = key;
     const isUp = (st, pid) => fly?.sid === st.id && M.findStack(L, st.id)?.stack.active === pid;
-    s.replaceChildren(...list.flatMap((st, i) => [i ? el('i') : null, ...st.tabs.map((pid) => {
+    rebuild(s, list.flatMap((st, i) => [i ? el('i') : null, ...st.tabs.map((pid) => {
       const b = el('button', { type: 'button', class: isUp(st, pid) ? 'on' : '', 'data-pid': pid, title: tip(pid), icon: pid, 'aria-expanded': String(isUp(st, pid)) }, el('span', {}, shortOf(pid)));
       b.addEventListener('click', () => { clearTimeout(flyT); if (isUp(st, pid) && fly.by === 'click') { fly = null; sync(); } else openFly(st.id, pid, 'click'); });
       b.addEventListener('pointerenter', (e) => {
@@ -327,11 +342,11 @@ export function createDock(o) {
     const btn = (ic, label, title, fn, attrs = {}) => el('button', { type: 'button', icon: ic, title, 'aria-label': title, onclick: fn, ...attrs }, el('span', {}, label));
     const pal = (pid) => btn(pid, shortOf(pid), tip(pid), () => toggle(pid), { 'data-pid': pid, class: now.has(pid) ? 'on' : null, 'aria-pressed': String(now.has(pid)) });
     const pins = L.pins.filter((p) => catalog.has(p) && !RAIL.includes(p));
-    rail.replaceChildren(
+    rebuild(rail, [
       ...RAIL.filter((p) => catalog.has(p)).map(pal), btn('history', t('Geçmiş'), t('Komut geçmişi (F2)'), () => o.openHistory()), el('hr'),
       ...pins.map((p) => { const b = pal(p); b.addEventListener('contextmenu', (e) => { e.preventDefault(); o.showMenu(e.clientX, e.clientY, [{ label: t('Raydan kaldır'), run: () => { M.togglePin(L, p); commit(); } }]); }); return b; }),
       ...(pins.length ? [el('hr')] : []), pal('x-modules'), el('div', { class: 'sp' }),
-      btn('menu', t('Yerleşim'), t('Palet düzeni seçenekleri'), (e) => { const r = e.currentTarget.getBoundingClientRect(); railMenu(rtl ? r.right : r.left, r.top); }));
+      btn('menu', t('Yerleşim'), t('Palet düzeni seçenekleri'), (e) => { const r = e.currentTarget.getBoundingClientRect(); railMenu(rtl ? r.right : r.left, r.top); })]);
   }
   function railMenu(x, y) {
     o.showMenu(x, y, [
@@ -481,9 +496,11 @@ export function createDock(o) {
     return true;
   }
   function close(pid) {
+    const a = document.activeElement, held = !!a?.closest?.('.dock-stack');
     if (!M.closePalette(L, pid)) return false;
     shown.delete(pid);
     commit();
+    if (held && !(a.isConnected && document.activeElement?.closest?.('.dock-stack'))) canvasWrap.querySelector('canvas')?.focus(); // kapanan paletle odak kaybolmasın
     if (pid === CMD) o.toast(t('Komut satırı gizlendi. Yeniden göstermek için {key} ya da COMMANDLINE.', { key: M.shortcutLabel(CMD, { web: o.web }) }));
     return true;
   }
@@ -496,6 +513,8 @@ export function createDock(o) {
     if (unrolled === sid) unrolled = null;
     commit();
   }
+  /** Kayarak açılmış paleti kapatır (Esc) */
+  function dismiss() { if (fly || unrolled) { fly = null; unrolled = null; sync(); } }
   function setHideAll(v) { hideAll = !!v; shown.clear(); fly = null; unrolled = null; sync(); }
   /** Dar düzende (sökülüyken) de çağrılır: durum tek yerde tutulur, yeniden takılınca geçerli olur */
   function setClean(v) {
@@ -557,7 +576,7 @@ export function createDock(o) {
   window.addEventListener('beforeunload', () => { if (saveT) flush(); });
 
   return {
-    fit, get on() { return on; }, get layout() { return L; }, get hidden() { return hideAll; },
+    fit, dismiss, get on() { return on; }, get layout() { return L; }, get hidden() { return hideAll; },
     open, close, toggle, isOpen, toggleSide, setClean, setHideAll, reset, apply, onCmdLine, rtl,
     togglePin(pid) { const r = M.togglePin(L, pid); commit(); return r; },
     setGroup(id, op) { if (op === !L.closedGroups.includes(id)) return; L.closedGroups = op ? L.closedGroups.filter((g) => g !== id) : [...L.closedGroups, id]; save(); },

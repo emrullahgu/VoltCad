@@ -33,7 +33,7 @@ function press(key, o = {}, type = 'keydown') {
 const alt = () => { press('Alt', { altKey: true }); return press('Alt', {}, 'keyup'); };
 const tipsOf = (root) => Object.fromEntries(root.querySelectorAll('button').filter((b) => b.getAttribute('data-keytip')).map((b) => [b.getAttribute('data-keytip'), b]));
 
-function world({ desktop = true, rib = null } = {}) {
+function world({ desktop = true, rib = null, fields = () => [] } = {}) {
   closeMenus(); body.replaceChildren(); body.set.clear();
   win.ls.keydown = [...(base.win.keydown || [])]; win.ls.keyup = []; win.ls.resize = []; win.ls.blur = [];
   document.ls = Object.fromEntries(Object.entries(base.doc).map(([k, v]) => [k, [...v]]));
@@ -44,7 +44,7 @@ function world({ desktop = true, rib = null } = {}) {
     launcher, menus: [{ id: 'file', label: 'Dosya', spec: 'file' }, { id: 'edit', label: 'Düzen', spec: 'edit' }], menuOpen, closeMenus, showMenu, toCanvas, search: () => log.push('ara'),
     items: (s) => (s === 'file' ? [{ label: 'Aç', run: () => run('OPEN') }, { label: 'Kaydet', run: () => run('QSAVE') }, { label: 'Kapat', disabled: true }, { label: 'Son', items: [{ label: 'Bir', run: () => run('BIR') }, { label: 'İki', run: () => run('IKI') }] }] : [{ label: 'Kes', run: () => run('CUT') }]),
   });
-  const ribbon = createRibbon({ model, state, save: () => {}, run, showMenu, fields: () => [], toCanvas });
+  const ribbon = createRibbon({ model, state, save: () => {}, run, showMenu, fields, toCanvas });
   const chrome = el('div', { class: 'vc-chrome' }, bar.root, ribbon.root);
   body.append(chrome, canvas); canvas.focus();
   const tips = installKeyTips({ chrome, bar, ribbon, launcher, alt: desktop, menuOpen, closeMenus, toCanvas, search: () => log.push('ara') });
@@ -195,6 +195,64 @@ test('pencere: kutuda Enter birincil düğmeye basar (yazılan kaybolmaz); tablo
   const [a, s, c] = dlg.querySelectorAll('input'); a.value = '42';
   assert.ok(s.key('Enter').defaultPrevented && c.key('Enter').defaultPrevented); assert.ok(dlg.open);
   a.key('Enter'); assert.equal(await p, '42'); assert.deepEqual(order, ['change', 'ok']);
+});
+
+test('Alt açık menüyü kapatır, harfleri açmaz', () => {
+  const w = world(); w.bar.focus(); press('Enter'); assert.ok(menuOpen());
+  assert.ok(alt().defaultPrevented); assert.ok(!menuOpen() && !w.tips.active); assert.equal(document.activeElement, w.canvas);
+  w.bar.focus(); press('Enter'); press('Alt', { altKey: true }); press('a', { altKey: true }); press('Alt', {}, 'keyup'); assert.ok(!w.tips.active, 'Alt+harf dokunuş değildir');
+});
+
+test('bağlamsal alanlar da harf alır: harf kutuya gider, sonraki tuşlar kutuya yazılır', () => {
+  const inp = el('input', { 'data-key': 'h', 'aria-label': 'Yükseklik' }), ro = el('input', { 'data-key': 'x', disabled: true });
+  const w = world({ fields: () => [{ id: 'g', label: 'Yazı', rows: [{ label: 'Yükseklik', node: inp }, { label: 'X', node: ro }] }] });
+  w.ribbon.setContext(['ctx-text'], { auto: ['ctx-text'] }); assert.equal(w.ribbon.active, 'ctx-text');
+  assert.deepEqual(w.ribbon.fields(), [inp], 'salt okunur alan atlanır');
+  alt(); press(tipsKey(w, (b) => b.getAttribute('data-tab') === 'ctx-text'));
+  assert.ok(inp.getAttribute('data-keytip')); assert.ok(inp.parentNode.querySelector('.vc-keytip'));
+  for (const k of inp.getAttribute('data-keytip')) press(k);
+  assert.equal(document.activeElement, inp); assert.ok(!w.tips.active); assert.equal(inp.parentNode.querySelector('.vc-keytip'), null);
+  assert.ok(!press('5').defaultPrevented);
+});
+
+test('harfler görünürken şerit yeniden çizilirse tuş yeni düğmelerde çalışır', () => {
+  const w = world(); alt(); press(tipsKey(w, (b) => b.getAttribute('data-tab') === 'home')); w.ribbon.paint();
+  const k = [...w.ribbon.controls()].length; assert.ok(k); press('Shift');
+  press('9'); // eşleşmeyen tuş: harfler yeniden kurulur
+  for (const c of tipsKey(w, (b) => b.getAttribute('data-tip-cmd') === 'LINE')) press(c);
+  assert.deepEqual(w.log, ['LINE']);
+});
+
+test('palette Esc: odak çizime; yarım yazılmış alana, süren komuta ve fareyle tıklanan düğmeye dokunmaz', () => {
+  const w = world(), inp = el('input', {}), b = el('button', {}); let busy = false;
+  body.append(el('section', { class: 'dock-stack' }, inp, b));
+  focus.installPaletteEscape({ busy: () => busy, leave: () => w.canvas.focus() });
+  const go = (x) => { x.focus(); x.fire('focusin'); };
+  go(inp); assert.ok(press('Escape').defaultPrevented); assert.equal(document.activeElement, w.canvas);
+  go(inp); inp.value = '5'; press('Escape'); assert.equal(document.activeElement, inp, 'yazılan uygulanmaz');
+  go(inp); busy = true; press('Escape'); assert.equal(document.activeElement, inp); busy = false;
+  press('Tab'); go(b); press('Escape'); assert.equal(document.activeElement, w.canvas);
+  b.fire('pointerdown'); go(b); press('Escape'); assert.equal(document.activeElement, b);
+});
+
+test('aç / kapa düğmeleri: aria-pressed sınıfı izler; menü açan düğme atlanır', () => {
+  world(); const a = el('button', { class: 'toggle on' }), m = el('button', { class: 'toggle', 'aria-haspopup': 'menu' }), r = el('div', {}, a, m); body.append(r);
+  const paint = focus.installPressed(r, '.toggle', 'on'); assert.equal(a.getAttribute('aria-pressed'), 'true'); a.classList.remove('on'); paint();
+  assert.equal(a.getAttribute('aria-pressed'), 'false'); assert.equal(m.getAttribute('aria-pressed'), null);
+});
+
+test('pencere: kutunun kendi Enter işleyicisi pencereyi kapattıysa birincil düğmeye ikinci kez basılmaz', () => {
+  world(); let n = 0; const dlg = el('dialog', {}); dlg.open = true; focus.installDialogKeys(dlg); body.append(dlg);
+  const ok = () => { n++; dlg.open = false; }, inp = el('input', { onkeydown: ok }); dlg.append(inp, el('div', { class: 'actions' }, el('button', { class: 'btn primary', onclick: ok })));
+  inp.key('Enter'); assert.equal(n, 1);
+});
+
+test('çalışma alanı menü çubuğu ve sol araç çubuğunun görünürlüğünü saklar; eski kayıt dokunmaz', () => {
+  const S = W.normalizeStore(null, { defaultName: 'Varsayılan' }), w = W.saveAs(S, 'Sade', W.makeData(defaultLayout(), {}, null, { menubar: false, toolbar: 0 }));
+  const back = W.normalizeStore(JSON.parse(JSON.stringify(S)), { defaultName: 'Varsayılan' });
+  assert.deepEqual(W.switchTo(back, w.id, () => null, {}).bars, { menubar: false, toolbar: true });
+  assert.equal(W.makeData(defaultLayout(), {}).bars, undefined); assert.deepEqual(W.factoryData().bars, { menubar: true, toolbar: true });
+  const P = W.parseProfile(W.exportProfile(S, w.data)); assert.equal(P.live.bars.menubar, false);
 });
 
 test('çalışma alanı şeridi saklar: durum, sekme, gizli sekme ve paneller; eski kayıt şeride dokunmaz; bozuk değer elenir', () => {

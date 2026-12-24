@@ -29,7 +29,7 @@ import { createBar, createRibbon, el, refreshHeld } from '../ui/menu/chrome.js';
 import { createAppMenu } from '../ui/menu/appmenu.js';
 import { installTooltips } from '../ui/menu/tooltip.js';
 import { installKeyTips } from '../ui/menu/keytips.js';
-import { arrowGroup, installRegionKeys, installTopMenus, installTabs, installDialogKeys } from '../ui/focus.js';
+import { arrowGroup, installRegionKeys, installTopMenus, installTabs, installDialogKeys, installPressed, installPaletteEscape } from '../ui/focus.js';
 import { setMainIcons, cmdIcon } from '../ui/menu/icons.js';
 import { layerMenu } from '../ui/menu/layermenu.js';
 
@@ -253,7 +253,16 @@ function installAccess(ed) {
     tools.setAttribute('role', 'toolbar'); tools.setAttribute('aria-orientation', 'vertical');
     const g = arrowGroup({ root: tools, items: () => [...tools.querySelectorAll('button')] });
     tools.addEventListener('keydown', (e) => g.key(e));
+    installPressed(tools, '.tool', 'active');
   }
+  const status = document.querySelector('.bottom .status');
+  if (status) { // düğmeler sonradan gelir (statusbar.js): grup her Tab'da yenilenir
+    const g = arrowGroup({ root: status, items: () => [...status.querySelectorAll('button')] });
+    status.addEventListener('keydown', (e) => g.key(e));
+    installPressed(status, '.toggle', 'on');
+  }
+  for (const id of ['toast', 'cmdPrompt']) document.getElementById(id)?.setAttribute('aria-live', 'polite'); // iletiler ve komut istemi okunur
+  installPaletteEscape({ busy: () => busy(ed) || menuOpen(), leave: () => { app()?.dock?.manager?.dismiss?.(); canvas?.focus?.(); } });
   installTopMenus(document.querySelector('.topbar'));
   installTabs(document.querySelector('#panel .tabs'), '.tab');
   if (dlg) installDialogKeys(dlg);
@@ -307,6 +316,12 @@ registerInit((host) => {
   for (const x of registry.tabs) definePalette('x-' + x.key); // sonradan eklenen eklentilerin paletleri
   host.app.menus = {
     mount, get bar() { return bar; }, get ribbon() { return rib; }, get appMenu() { return appMenu; }, get keyTips() { return keyTips; },
+    /** Çalışma alanına giren görünürlükler (src/ext/workspace.js) */
+    bars: () => ({ menubar: !!getSysvar('MENUBAR', 1), toolbar: state().toolbar }),
+    setBars(b) {
+      if (!!getSysvar('MENUBAR', 1) !== b.menubar) setSysvar('MENUBAR', b.menubar ? 1 : 0);
+      if (state().toolbar !== b.toolbar) { state().toolbar = b.toolbar; save(); applyChrome(); }
+    },
     /** Modüller penceresinin komut modülleri (src/ext/dock.js) */
     modules: () => ({ ...menuModel().modules(), icon: cmdIcon, run: runCommand }),
   };
