@@ -6,6 +6,7 @@ import { offsetEntities } from '../src/offset2d.js';
 import { curveOf, nearestParam, nurbsOf } from '../src/curves.js';
 import { fitSpline } from '../src/cmdgeom.js';
 import { cvForm, deletePoint, editPoints } from '../src/splineedit.js';
+import { applyGripOption } from '../src/grips.js';
 import { newId } from '../src/editor.js';
 import { CommandEngine } from '../src/cmdengine.js';
 import { setHost } from '../src/ext-api.js';
@@ -58,6 +59,17 @@ test('Kapalı spline: her denetim noktası silinebilir, eğri kapalı kalır, ö
   }
   let e = src; for (let r; (r = deletePoint(e, false, 0)); e = r);
   assert.equal(e.controlPoints.length, 4);
+});
+
+test('Spline tutamacı, köşe ekle: z eğriyle birlikte bölünür, öteki noktalarınki kaymaz', () => {
+  for (const weights of [[], [1, 2, 1, 3, 1, 1]]) {
+    const P = [0, 10, 20, 30, 40, 50].map((x, i) => ({ x, y: (i % 2) * 10, z: x })); // z = x: eğrinin her noktasında ve her denetim noktasında
+    const e = { type: 'SPLINE', layer: '0', flag: 8, degree: 3, controlPoints: P, knots: [0, 0, 0, 0, 1, 2, 3, 3, 3, 3], weights, fitPoints: [] };
+    for (let i = 0; i < 6; i++) {
+      const c = structuredClone(e); assert.ok(applyGripOption(c, `c${i}`, 'refine', [P[i].x, P[i].y]), String(i));
+      assert.equal(c.controlPoints.length, 7); for (const q of c.controlPoints) assert.ok(Math.abs(q.z - q.x) < 1e-9, `${i}: ${q.x} / ${q.z}`);
+    }
+  }
 });
 
 test('SPLINEDIT köşe: uydurma verisi ancak ilk başarılı düzenlemeyle, aynı adımda düşer', () => {
