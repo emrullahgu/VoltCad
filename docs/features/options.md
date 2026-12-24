@@ -58,11 +58,11 @@ Dışa aktarılan dosya `{"format":"voltcad-options","version":1,…}` JSON'dur.
 
 ## Arayüz teması (`COLORTHEME`)
 
-`COLORTHEME` 1 ya da **Seçenekler › Görünüm › Renk teması: Açık**: menü çubuğu, şerit, paletler, pencereler, sağ tık menüleri, komut satırı ve durum çubuğu açık renge geçer. Hemen uygulanır ve bu cihazda saklanır (`voltcad.theme`).
+`COLORTHEME` 1 ya da **Seçenekler › Görünüm › Renk teması: Açık**: menü çubuğu, şerit, paletler, pencereler, sağ tık menüleri, komut satırı ve durum çubuğu açık renge geçer. Hemen uygulanır, açık öteki VoltCAD pencerelerine de geçer ve bu cihazda saklanır (`voltcad.theme`).
 
 AutoCAD'deki gibi çizim alanını değiştirmez: beyaz zemin için **AÇIK ZEMİN** düğmesi, `VCLIGHTBG` ya da `VCMODELBG`. Eski sürümde kaydedilen profildeki `COLORTHEME` çizim zemini olarak okunur; görünüm değişmez.
 
-Geliştirici: renkler `src/ui/theme.css`'teki değişkenlerdedir; açık tema `<html data-theme="light">` ile seçilir (`src/ui/theme.js`: `isLightTheme`, `onThemeChange`). Yazıda `--link`, `--danger`, `--warn`, `--ok`; beyaz yazılı düğmede `--primary` kullanın. Tuval (`ctx`) `var()` kabul etmez. `tests/r5-tema.test.js` kontrastları ve koda gömülü durum renklerini denetler.
+Geliştirici: renkler `src/ui/theme.css`'teki değişkenlerdedir; açık tema `<html data-theme="light">` ile seçilir (`src/ui/theme.js`: `isLightTheme`, `onThemeChange`). Yazıda `--link`, `--danger`, `--warn`, `--ok`; beyaz yazılı düğmede `--primary` kullanın. Soluk satırda `opacity:max(.55, var(--dim-min))`; grafik yazısında `inkOn(renk, zemin)` (`src/chartink.js`). Tuval (`ctx`) `var()` kabul etmez. `tests/r5-tema.test.js` kontrastları ve koda gömülü durum renklerini denetler.
 
 ## Sınırlar
 

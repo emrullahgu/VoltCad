@@ -39,7 +39,7 @@ export function attachViewerTools(v) {
   const clipLbl = el('span', {}, 'Z kesit');
   const clipVal = el('span', { style: 'font:12px var(--font-mono);min-width:64px;display:inline-block' });
   const measBtn = el('button', { class: 'btn small', title: t('İki köşe arası 3B mesafe: köşelere tıklayın (12 px yakalama)'), onclick: () => setMeasure(!st.on) });
-  const out = el('span', { class: 'view3d-measure', style: 'font:12px var(--font-mono);color:#ffd27a;white-space:nowrap' });
+  const out = el('span', { class: 'view3d-measure', style: 'font:12px var(--font-mono);color:var(--symbol);white-space:nowrap' });
   const bar = el('div', { class: 'view3d-bar view3d-bar2', style: 'top:auto;bottom:8px;align-items:center;max-width:calc(100% - 16px)' },
     el('span', { style: lbl }, t('Stil')), styleSel, projBtn,
     el('label', { style: lbl + ';display:flex;align-items:center;gap:4px', title: t('Kesit düzlemi') }, clipChk, clipLbl), secSel, flipBtn, clipRng, clipVal,

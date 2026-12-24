@@ -723,7 +723,7 @@ export function createGrid(host, model, opt = {}) {
     const w = widths();
     const so = (k) => { const i = model.sort.findIndex((s) => s.key === k); if (i < 0) return ''; return `${model.sort[i].dir === 'asc' ? '▲' : '▼'}${model.sort.length > 1 ? i + 1 : ''}`; };
     head.innerHTML = (GUT ? `<div class="vg-h" style="width:${GUT}px;cursor:default" title="${esc(t('Satır'))}">#</div>` : '') + model.columns.map((c, i) =>
-      `<div class="vg-h${c.readOnly === true ? ' ro' : ''}" data-c="${i}" style="width:${w[i]}px" title="${esc(c.title || c.label || c.key)}${c.readOnly === true ? ' ' + esc(t('(salt okunur)')) : ''} — ${esc(t('tıkla: sırala, Shift+tıkla: ikincil sıralama'))}">${opt.colLabel ? `<span class="vg-cl">${esc(opt.colLabel(i))}</span>` : ''}${esc(c.label || c.key)}${c.unit ? ` <span style="opacity:.6">[${esc(c.unit)}]</span>` : ''}<span class="so">${so(c.key)}</span><span class="rz" data-rz="${i}"></span></div>`).join('');
+      `<div class="vg-h${c.readOnly === true ? ' ro' : ''}" data-c="${i}" style="width:${w[i]}px" title="${esc(c.title || c.label || c.key)}${c.readOnly === true ? ' ' + esc(t('(salt okunur)')) : ''} — ${esc(t('tıkla: sırala, Shift+tıkla: ikincil sıralama'))}">${opt.colLabel ? `<span class="vg-cl">${esc(opt.colLabel(i))}</span>` : ''}${esc(c.label || c.key)}${c.unit ? ` <span style="opacity:max(.6, var(--dim-min))">[${esc(c.unit)}]</span>` : ''}<span class="so">${so(c.key)}</span><span class="rz" data-rz="${i}"></span></div>`).join('');
     // süzgeç satırı (değerler korunur)
     const old = new Map([...frow.querySelectorAll('input')].map((x) => [x.dataset.k, x]));
     frow.replaceChildren();

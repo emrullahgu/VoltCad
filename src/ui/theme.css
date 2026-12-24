@@ -1,6 +1,6 @@
 /* Arayüz teması (COLORTHEME). Koyu tema kökte; açık tema <html data-theme="light"> (src/ui/theme.js).
    Tuval zemini ayrıdır: body.light yalnız çizim alanının beyaz zeminidir (AÇIK ZEMİN düğmesi).
-   --accent çizgi / gösterge, --link yazı, --primary beyaz yazılı düğme zemini. Kontrast: tests/r5-tema.test.js */
+   --accent çizgi / gösterge, --link yazı, --primary beyaz yazılı düğme zemini, --dim-min soluk satırın en az opaklığı. Kontrast: tests/r5-tema.test.js */
 :root {
   color-scheme: dark;
   --bg: #14171c;
@@ -33,6 +33,7 @@
   --preview: #9fd0ff;
   --toast-error: #ffd0d0;
   --dim: .45;
+  --dim-min: 0;
   --hover: brightness(1.15);
   /* eklentilerdeki öteki adlar */
   --err: var(--danger);
@@ -73,6 +74,7 @@
   --preview: #0753a9;
   --toast-error: #a9212d;
   --dim: .8;
+  --dim-min: .7;
   --hover: brightness(.95);
   accent-color: var(--primary);
 }

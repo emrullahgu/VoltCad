@@ -37,7 +37,7 @@ Bir yığının bütün paletleri kapatılıp yeniden açılırsa aynı yerde, a
 
 ### Saydamlık (`PALETSAYDAMLIK`)
 
-Palet menüsünden **Saydamlık…** paletin normal ve üstüne gelince görünürlüğünü ayarlar; altındaki çizim görünür. Değişiklik hemen izlenir, **Vazgeç** geri alır. Klavye odağı paletteyken de üstüne gelince değeri geçerlidir. **Tüm paletlere uygula** ve **Tüm palet saydamlıklarını kapat** AutoCAD'deki gibidir. Komut (`PALETTETRANSPARENCY`) bütün paletleri birlikte ayarlar. Ayar palet düzeniyle ve çalışma alanlarıyla saklanır. Sistemde yüksek kontrast seçiliyse uygulanmaz.
+Palet menüsünden **Saydamlık…** paletin normal ve üstüne gelince görünürlüğünü ayarlar; altındaki çizim görünür. Değişiklik hemen izlenir, **Vazgeç** geri alır. Klavye odağı paletteyken de üstüne gelince değeri geçerlidir. **Tüm paletlere uygula** ve **Tüm palet saydamlıklarını kapat** AutoCAD'deki gibidir. Komut (`PALETTETRANSPARENCY`) bütün paletleri birlikte ayarlar; sürgülere dokunulmadıkça palet başına ayarlar korunur. Ayar palet düzeniyle ve çalışma alanlarıyla saklanır. Sistemde yüksek kontrast seçiliyse uygulanmaz.
 
 ### Kısayollar ve komutlar
 

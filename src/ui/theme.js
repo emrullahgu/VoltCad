@@ -24,11 +24,13 @@ const listeners = new Set();
 export function onThemeChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
 /** Temayı değiştirir, saklar ve hemen uygular */
-export function setLightTheme(v) {
+export function setLightTheme(v, save = true) {
   v = !!v;
   if (v === light) return;
   light = v;
-  try { globalThis.localStorage?.setItem(THEME_KEY, v ? 'light' : 'dark'); } catch { /* yalnız bu oturum */ }
+  if (save) try { globalThis.localStorage?.setItem(THEME_KEY, v ? 'light' : 'dark'); } catch { /* yalnız bu oturum */ }
   applyTheme();
   for (const fn of listeners) fn(v);
 }
+// Başka VoltCAD penceresinde / sekmesinde değişen tema burada da geçerli olur
+globalThis.addEventListener?.('storage', (e) => { if (e.key === THEME_KEY) setLightTheme(e.newValue === 'light', false); });

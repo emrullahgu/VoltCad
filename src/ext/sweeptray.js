@@ -384,7 +384,7 @@ function tray3dFillAction(ed) {
       try { A = computeFill(doc, H.project()); } catch (err) { wrap.replaceChildren(h('p', { style: 'color:var(--danger)' }, 'TAVADOLULUK: ' + (err?.message || err))); return; }
       H.renderer?.requestRender?.();
       const inp = (k, scale = 100) => h('input', { type: 'text', value: String(+(st.settings[k] * scale).toFixed(2)), style: 'width:70px', onchange: (e) => { const v = num(e.target.value); st.settings = normSettings({ ...st.settings, [k]: v == null ? null : v / scale }); doc.dirty = true; findingsChanged(); render(); } });
-      const col = { ok: '#1e8449', warn: '#c98a00', over: '#c0392b' };
+      const col = { ok: 'var(--ok)', warn: 'var(--warn)', over: 'var(--danger)' };
       const rows = A.fills.map((f) => h('tr', {},
         h('td', {}, f.tray.name || '—'), h('td', {}, `${f.tray.w}×${f.tray.h}`), h('td', { style: 'text-align:right' }, String(f.edge + 1)),
         h('td', { style: 'text-align:right' }, String(f.keys.length)), h('td', { style: 'text-align:right' }, f1(f.area, 0)), h('td', { style: 'text-align:right' }, f1(f.usableArea, 0)),

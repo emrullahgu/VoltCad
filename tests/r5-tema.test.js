@@ -103,3 +103,35 @@ test('saydamlık kayıttan süzülerek yüklenir; palet taşınınca ve kapatıl
   M.place(L, ['props'], { type: 'float', rect: { x: 1, y: 1, w: 300, h: 300 } }); M.closePalette(L, 'props'); M.openPalette(L, 'props');
   assert.equal(A.alphaOf(L, 'props').a, 50);
 });
+
+test('soluk satırlar: açık temada opaklık sınırıyla da yazı en az 4,5:1; kodda sınırsız soluk satır yok', () => {
+  const o = Math.max(0.5, +LIGHT['dim-min']);
+  for (const b of ['bg', 'bg2', 'bg3']) assert.ok(ratio(mix(rgb(LIGHT.fg), o, rgb(LIGHT[b])), rgb(LIGHT[b])) >= 4.5, b);
+  assert.equal(+DARK['dim-min'], 0, 'koyu görünüm değişmez');
+  for (const f of files(path.join(SRC, 'ext'))) assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /style: [^\n]*opacity:\.(5|55|6|65)\b/, path.relative(SRC, f));
+});
+
+test('grafik yazıları iki zeminde de okunur', async () => {
+  const { inkOn } = await import('../src/chartink.js');
+  const { tccSvg } = await import('../src/selectivity.js');
+  const { agingChartSvg, simulateCycle, SAMPLE_PROFILE } = await import('../src/net/txaging.js');
+  assert.equal(inkOn('#000000', '#ffffff'), '#000000'); assert.equal(inkOn('var(--x)', '#ffffff'), 'var(--x)');
+  const six = (c) => (c.length === 4 ? c.replace(/[0-9a-f]/g, '$&$&') : c);
+  const inks = (svg) => [...svg.matchAll(/<(?:text|tspan)[^>]* fill="(#[0-9a-f]+)"/g)].map((m) => six(m[1]));
+  const items = [{ dev: { kind: 'MCB', curve: 'B', In: 16 }, label: 'B16', color: '#58a6ff' }, { dev: { kind: 'MCCB', In: 160, Ii: 1000 }, label: 'M', color: '#f78166' }];
+  const r = simulateCycle({ profile: SAMPLE_PROFILE, ambient: 25, params: { cooling: 'DIST', R: 6, dThetaOr: 55, dThetaHr: 23 }, trafoClass: 'dist', loading: 'normal' });
+  for (const dark of [false, true]) {
+    const tcc = inks(tccSvg(items, { Ik: 6000, dark })); assert.ok(tcc.length > 10);
+    for (const c of tcc) assert.ok(ratio(rgb(c), rgb(dark ? '#0d1117' : '#ffffff')) >= 4.5, `tcc ${dark} ${c}`);
+    const age = inks(agingChartSvg(r, { dark })); assert.ok(age.length > 10);
+    for (const c of age) assert.ok(ratio(rgb(c), rgb(dark ? DARK.bg2 : LIGHT.bg2)) >= 4.5, `yaşlanma ${dark} ${c}`);
+  }
+});
+
+test('saydamlık penceresinin yerini başka pencere alırsa önizleme geri alınabilsin diye söz null ile çözülür', async () => {
+  const mk = (tag, p = {}, ...k) => ({ tag, ...p, k, addEventListener() {}, append() {} });
+  const form = { isConnected: true, append() {} };
+  const p = A.alphaDialog({ h: mk, openDlg: (build) => new Promise((res) => { build(form, res, () => {}); }), name: 'x', value: { a: 50, h: 100 }, off: false, preview() {} });
+  form.isConnected = false;
+  assert.equal(await p, null);
+});

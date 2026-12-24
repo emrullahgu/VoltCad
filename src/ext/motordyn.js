@@ -222,8 +222,8 @@ export function plotSvg(r, { W = 420, Hh = 190 } = {}) {
     + line(S.T.map((x) => x / Tn / 3), '#9467bd', '4,2')
     + line(S.TL.map((x) => x / Tn / 3), '#8c564b', '1,2')
     + `<text x="${L}" y="${Hh - 6}" font-size="8" fill="currentColor">0</text><text x="${L + w}" y="${Hh - 6}" font-size="8" text-anchor="end" fill="currentColor">${f(t1, 2)} s</text>`
-    + `<text x="${L + 30}" y="${Hh - 6}" font-size="8" fill="#1f77b4">n/ns</text><text x="${L + 62}" y="${Hh - 6}" font-size="8" fill="#d62728">I/${f(pk, 0)} A</text>`
-    + `<text x="${L + 122}" y="${Hh - 6}" font-size="8" fill="#2ca02c">U/Un</text><text x="${L + 156}" y="${Hh - 6}" font-size="8" fill="#9467bd">Tm/3Tn</text><text x="${L + 200}" y="${Hh - 6}" font-size="8" fill="#8c564b">TL/3Tn</text>`
+    + `<text x="${L + 30}" y="${Hh - 6}" font-size="8" fill="currentColor"><tspan fill="#1f77b4">■ </tspan>n/ns</text><text x="${L + 62}" y="${Hh - 6}" font-size="8" fill="currentColor"><tspan fill="#d62728">■ </tspan>I/${f(pk, 0)} A</text>`
+    + `<text x="${L + 122}" y="${Hh - 6}" font-size="8" fill="currentColor"><tspan fill="#2ca02c">■ </tspan>U/Un</text><text x="${L + 156}" y="${Hh - 6}" font-size="8" fill="currentColor"><tspan fill="#9467bd">■ </tspan>Tm/3Tn</text><text x="${L + 200}" y="${Hh - 6}" font-size="8" fill="currentColor"><tspan fill="#8c564b">■ </tspan>TL/3Tn</text>`
     + '</svg>';
 }
 

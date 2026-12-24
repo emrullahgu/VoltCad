@@ -517,8 +517,9 @@ export function createDock(o) {
   /** Saydamlık penceresi; pids null: tüm paletler (komut) */
   async function transparency(pids = null, one = null) {
     const old = { alpha: L.alpha, alphaOff: L.alphaOff }, layout = L;
-    const put = (v) => { Object.assign(L, old); L.alphaOff = v.off; setAlpha(L, v.all || !pids ? [...known] : pids, v); sync(); };
-    const v = await o.askAlpha?.({ name: one ? shortOf(one) : '', value: alphaOf(L, one || CMD), off: L.alphaOff, all: !pids, preview: put });
+    const put = (v) => { Object.assign(L, old); L.alphaOff = v.off; if (v.touched !== false || (pids && v.all)) setAlpha(L, v.all || !pids ? [...known] : pids, v); sync(); };
+    const least = [...known].map((p) => alphaOf(L, p)).reduce((x, y) => (y.a < x.a ? y : x)); // komut: en saydam paletin değeri
+    const v = await o.askAlpha?.({ name: one ? shortOf(one) : '', value: one ? alphaOf(L, one) : pids ? alphaOf(L, pids[0]) : least, off: L.alphaOff, all: !pids, preview: put });
     if (L !== layout) return; // pencere açıkken düzen değişti (çalışma alanı)
     if (v) put(v); else Object.assign(L, old);
     commit();

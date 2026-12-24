@@ -105,6 +105,7 @@ body.tp-chips-off .tp-chips { display: none !important; }
 .tp-dlg .tp-opt b { font-family: var(--font-mono); min-width: 5.5em; }
 .tp-dlg .tp-opt .tp-desc { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tp-dlg .tp-opt .tp-src { font-size: 11px; opacity: .7; }
+.tp-dlg .tp-opt[aria-selected="true"] .tp-src { opacity: 1; }
 .tp-dlg .tp-foot { padding: 6px 10px; font-size: 12px; opacity: .8; border-top: 1px solid var(--line); min-height: 1.5em; }
 .tp-dlg .tp-empty { padding: 14px 10px; opacity: .8; }
 @media (max-width: 560px) { .tp-dlg { margin-top: env(safe-area-inset-top, 8px); max-height: calc(100dvh - var(--kb-inset, 0px) - 16px); } }

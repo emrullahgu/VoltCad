@@ -182,3 +182,19 @@ test('saydamlık penceresi: canlı önizleme, vazgeçince geri alınır, Tamam s
   ask = () => ({ a: 60, h: 80, all: false, off: true });
   await D.transparency(); assert.ok(!fl().classList.contains('see')); assert.equal(D.layout.alphaOff, true);
 });
+
+test('saydamlık komutu: sürgüye dokunmadan "tümünü kapat" palet başına ayarları ezmez; başlangıç değeri en saydam palettir', async () => {
+  let ask, seen;
+  const { D } = setup(null, (x) => { seen = x; return ask(x); });
+  ask = () => ({ a: 40, h: 70, all: false, off: false, touched: true });
+  await D.transparency(['layers'], 'layers');
+  ask = (x) => ({ ...x.value, all: true, off: true, touched: false });
+  await D.transparency();
+  assert.deepEqual(seen.value, { a: 40, h: 70 });
+  assert.deepEqual(D.layout.alpha, { layers: { a: 40, h: 70 } }); assert.equal(D.layout.alphaOff, true);
+  ask = (x) => ({ ...x.value, all: false, off: false, touched: false }); // yığın menüsü: öteki sekmeler değişmez
+  await D.transparency(['props', 'layers'], 'layers');
+  assert.deepEqual(D.layout.alpha, { layers: { a: 40, h: 70 } });
+  ask = () => ({ a: 100, h: 100, all: true, off: false, touched: true });
+  await D.transparency(); assert.deepEqual(D.layout.alpha, {});
+});

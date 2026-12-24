@@ -1,6 +1,7 @@
 // Palet saydamlığı (AutoCAD "Transparency"): palet başına görünürlük; yüzen ve kayarak açılan paletlerde uygulanır.
 // Yerleşimde L.alpha = { [palet]: { a, h } } (a: normal, h: üstüne gelince; yüzde) ve L.alphaOff (tümünü kapat) olarak saklanır.
 import { t } from '../../i18n.js';
+import { abortable } from '../dialogs.js';
 
 export const ALPHA_MIN = 20; // altında palet kaybolur
 const pct = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.min(100, Math.max(ALPHA_MIN, v))) : 100);
@@ -31,17 +32,18 @@ export function paintAlpha(e, L, pid, over) {
 /**
  * Saydamlık penceresi; değişiklik hemen görünür, vazgeçilince geri alınır.
  * @param {object} o { h, openDlg, name, value: {a, h}, off, all: yalnız "tüm paletler" (komuttan) }
- * @param {(v: {a, h, all, off}) => void} o.preview  @returns {Promise<object|null>}
+ * @param {(v: {a, h, all, off, touched}) => void} o.preview  @returns {Promise<object|null>}
  */
 export function alphaDialog({ h, openDlg, name, value, off, all = false, preview }) {
-  return openDlg((f, resolve, close) => {
+  let touched = false; // sürgüye dokunulmadıysa komut palet başına ayarları ezmez
+  return abortable(openDlg)((f, resolve, close) => {
     const range = (v, label) => h('input', { type: 'range', min: String(ALPHA_MIN), max: '100', step: '5', value: String(v), 'aria-label': label });
     const la = t('Görünürlük (%)'), lh = t('Üstüne gelince görünürlük (%)');
     const a = range(value.a, la), hv = range(value.h, lh), oa = h('output', {}), oh = h('output', {});
     const every = h('input', { type: 'checkbox', checked: all, disabled: all }), none = h('input', { type: 'checkbox', checked: off });
-    const read = () => ({ a: +a.value, h: +hv.value, all: every.checked, off: none.checked });
+    const read = () => ({ a: +a.value, h: +hv.value, all: every.checked, off: none.checked, touched });
     const show = () => { oa.textContent = a.value; oh.textContent = hv.value; a.disabled = hv.disabled = none.checked; };
-    const upd = (src) => { if (+hv.value < +a.value) { if (src === hv) a.value = hv.value; else hv.value = a.value; } show(); preview(read()); };
+    const upd = (src) => { if (src === a || src === hv) touched = true; if (+hv.value < +a.value) { if (src === hv) a.value = hv.value; else hv.value = a.value; } show(); preview(read()); };
     for (const x of [a, hv, every, none]) x.addEventListener(x.type === 'range' ? 'input' : 'change', () => upd(x));
     show();
     const row = (l, i, out) => h('label', { class: 'dock-alpha-row' }, h('span', {}, l), i, out);
