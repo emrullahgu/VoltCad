@@ -4,7 +4,7 @@
 // blokları belgeye ekleyen ve nesneleri tek geri alma adımında çizen taraf src/ext/pvelec.js'dir (GESSLD).
 // Kablo tipleri / kesitleri ve koruma cihazları GESDC sonucundan (src/pv/elecdesign.js analyzePvElec), düzen STRING'den gelir.
 // Semboller: src/symbols.js (VC_FV_*, VC_SAYAC_CIFT, VC_SEBEKE; mevcut VC_SIGORTA, VC_PARAFUDR, VC_MCB, VC_TRAFO, VC_TOPRAKLAMA).
-import { cableLabel, fmtTR as f } from './dccable.js';
+import { cableLabelOut as cableLabel, fmtOut as f } from './dccable.js';
 
 import { tOut, t } from '../i18n.js';
 export const SLD_LAYERS = Object.freeze({ sym: 'FV-TEKHAT', wire: 'FV-TEKHAT-HAT', text: 'FV-TEKHAT-YAZI' });

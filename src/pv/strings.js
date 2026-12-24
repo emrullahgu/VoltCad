@@ -69,12 +69,12 @@ export function cellTemps(mod = {}, site = {}, opts = {}) {
   const s = { ...DEFAULTS.site, ...site };
   const notes = [];
   const Tmin = numv(s.TcellMin) ?? numv(s.Tmin) ?? DEFAULTS.site.Tmin;
-  let Tmax = numv(s.TcellMax), basis = 'elle';
+  let Tmax = numv(s.TcellMax), basis = t('elle');
   if (Tmax == null) {
     const Ta = numv(s.TambMax) ?? DEFAULTS.site.TambMax, G = numv(s.G) ?? 1000;
     const ref = fin(mod.NOCT_C) ?? fin(mod.NMOT_C);
     if (ref != null) { Tmax = Ta + ((ref - 20) * G) / 800; basis = fin(mod.NOCT_C) != null ? 'NOCT' : 'NMOT'; }
-    else { const d = opts.dTcellDefault ?? DEFAULTS.opts.dTcellDefault; Tmax = Ta + d; basis = `ortam + ${d} K`; notes.push(t('NOCT/NMOT yok: en yüksek hücre sıcaklığı ortam + {d} K kabul edildi', { d })); }
+    else { const d = opts.dTcellDefault ?? DEFAULTS.opts.dTcellDefault; Tmax = Ta + d; basis = t('ortam + {d} K', { d }); notes.push(t('NOCT/NMOT yok: en yüksek hücre sıcaklığı ortam + {d} K kabul edildi', { d })); }
   }
   return { Tmin, Tmax, basis, notes };
 }

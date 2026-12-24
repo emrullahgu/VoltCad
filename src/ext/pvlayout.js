@@ -15,7 +15,7 @@ import { sunPosition, equationOfTime } from '../pv/sun.js';
 import { pathOf } from '../modify2.js';
 import { newId } from '../editor.js';
 import { S as CAT } from './catalog.js';
-import { t, tOut, tn, N_, numLocale, getOutLang } from '../i18n.js';
+import { t, tOut, tn, N_, numLocale, getOutLang, fmtNum } from '../i18n.js';
 
 const KEY = 'pvlayout';
 export const MOD_BLOCK = 'VC_FV_MODUL';
@@ -100,7 +100,7 @@ function catalogDims(id) {
 export function linkDesign(L, d, dims = null) {
   L.strings = { ...L.strings, source: 'design', designId: d.id };
   L.strings.sync = designKey(d);
-  if (d.module?.Pmax_W) L.module = { ...L.module, Pmax_W: d.module.Pmax_W, label: d.moduleLabel || d.moduleId || t('Tasarım modülü'), catId: d.moduleId || null };
+  if (d.module?.Pmax_W) Object.assign(L.module ||= {}, { Pmax_W: d.module.Pmax_W, label: d.moduleLabel || d.moduleId || t('Tasarım modülü'), catId: d.moduleId || null });
   const dm = dims || (d.moduleId ? catalogDims(d.moduleId) : null);
   // katalogda mekanik ölçü yoksa örnek ölçüler kurgusal kalır (uyarı sürer); kullanıcı ölçü girince kalkar
   if (dm) Object.assign(L.module, dm, { dimsFrom: 'catalog', sample: false });
@@ -113,7 +113,12 @@ export function syncDesign(L) {
   const d = pvDesigns().find((x) => x.id === L.strings.designId);
   if (!d?.module) return L;
   if (L.strings.sync == null) L.strings.sync = `${L.module?.catId || ''}|${L.module?.Pmax_W ?? ''}`;
-  return L.strings.sync === designKey(d) ? L : linkDesign(L, d);
+  if (L.strings.sync === designKey(d)) return L;
+  const newModule = (L.module?.catId || '') !== (d.moduleId || ''), from = L.module?.dimsFrom;
+  linkDesign(L, d);
+  // başka modül, katalogda ölçüsü yok: eski modülün ölçüleri yeni modülünmüş gibi sessizce kullanılmasın
+  if (newModule && !(d.moduleId && catalogDims(d.moduleId))) Object.assign(L.module, { sample: true, dimsFrom: from === 'user' ? 'user-old' : null });
+  return L;
 }
 
 /** Yerleşim kaydının string düzeni (tasarım bağlıysa tasarımın config'i) */
@@ -124,7 +129,9 @@ export function stringPlan(L) {
       const c = d.config;
       if (Array.isArray(c.mppts)) return { config: { mppts: c.mppts, nInv: c.nInv || 1 } };
       const nM = Math.max(1, Math.min(d.inverter?.nMppt || 1, Math.round(+c.mpptsUsed || d.inverter?.nMppt || 1)));
-      return { ns: c.ns, stringsPerMppt: Array.isArray(c.np) ? c.np[0] : c.np, mppts: nM, nInv: c.nInv || 1 };
+      // MPPT başına farklı paralel sayısı: her MPPT kendi değeriyle (liste kısaysa son değer)
+      if (Array.isArray(c.np)) return { config: { mppts: Array.from({ length: nM }, (_, i) => ({ ns: c.ns, np: c.np[Math.min(i, c.np.length - 1)] })), nInv: c.nInv || 1 } };
+      return { ns: c.ns, stringsPerMppt: c.np, mppts: nM, nInv: c.nInv || 1 };
     }
   }
   return { ns: L.strings?.ns, stringsPerMppt: L.strings?.stringsPerMppt, mppts: L.strings?.mppts, nInv: L.strings?.nInv };
@@ -143,6 +150,7 @@ export function computeLayout(L, k = toM()) {
     boundary: sc(g.boundary), obstacles: (g.obstacles || []).map(sc), paths: (g.paths || []).map((p) => ({ pts: sc(p.pts), width: p.width })),
     module: L.module,
   });
+  if (L.module?.sample) layout.notes.unshift(t('Modül ölçüleri ({length} × {width} m) örnek değerdir, seçilen modüle ait değildir — veri sayfasındaki ölçüleri girin', { length: fmtNum(L.module.length, 3), width: fmtNum(L.module.width, 3) }));
   if (!layout.ok) return { layout, cabling: null, structure: null };
   const cabling = assignStrings(layout, stringPlan(L), { ...L.cab, targets: sc(L.targets) });
   const structure = structureBoq(layout, L.prm.mount, L.struct);
@@ -223,6 +231,8 @@ export function placeLayout(doc, L, k = toM()) {
 export function summary(L, res) {
   const { layout, cabling, structure } = res;
   if (!layout?.ok) return null;
+  const { modules, kWp, tableSizes } = layout.totals;
+  const boqSrc = { name: L.name, label: L.module?.label || null, mount: L.prm.mount, structure, layout: { ok: true, totals: { modules, kWp, tableSizes } }, cabling: cabling?.ok ? { ok: true, pattern: cabling.pattern, totals: cabling.totals } : null };
   return {
     date: new Date().toISOString().slice(0, 10),
     modules: layout.totals.modules, tables: layout.totals.tables, rows: layout.totals.rows, kWp: layout.totals.kWp,
@@ -230,7 +240,7 @@ export function summary(L, res) {
     worst: layout.pitch.shade?.worst ? { hour: layout.pitch.shade.worst.hour, elevation: layout.pitch.shade.worst.elevation, azimuth: layout.pitch.shade.worst.azimuth } : null,
     tableSizes: layout.totals.tableSizes, boundaryArea: layout.totals.boundaryArea, planCoverage: layout.totals.planCoverage,
     strings: cabling?.ok ? cabling.totals : null, pattern: cabling?.pattern || null,
-    boq: boqRows({ name: L.name, layout, cabling, structure, mount: L.prm.mount, moduleLabel: tOut('FV modülü — {label}', { label: L.module?.label || tOut('modül') }) }),
+    boq: boqRows(boqArgs(boqSrc)), boqSrc,
     notes: [...layout.notes, ...(cabling?.notes || [])],
   };
 }
@@ -263,6 +273,7 @@ function view(L0 = null, { onPlace = null } = {}) {
     if (!s.layouts.length) { wrap.replaceChildren(h('p', { class: 'muted' }, t('Henüz yerleşim yok: çatı/arazi sınırını (kapalı polyline) ve varsa engelleri seçip GESYERLES komutunu çalıştırın.')), pitchView()); return; }
     const L = L0 || s.layouts.find((x) => x.id === (curId || s.cur)) || s.layouts[0];
     curId = s.cur = L.id;
+    syncDesign(L); // alanlar güncel modülle dolsun
     const out = h('div', { 'data-pvl': 'result' });
     const update = () => { persist(); render(); };
     const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
@@ -283,7 +294,7 @@ function view(L0 = null, { onPlace = null } = {}) {
     const ds = pvDesigns();
     add(t('String tasarımı (STRING)'), h('select', { 'data-k': 'design', onchange: (e) => { const d = ds.find((x) => x.id === e.target.value); if (d) linkDesign(L, d); else L.strings.source = 'manual'; update(); build(); } },
       h('option', { value: '', selected: L.strings.source !== 'design' }, t('— elle —')), ...ds.map((d) => h('option', { value: d.id, selected: L.strings.source === 'design' && L.strings.designId === d.id }, d.name))));
-    const dimsEdited = () => { L.module.sample = false; L.module.dimsFrom = 'user'; };
+    const dimsEdited = () => { L.module.sample = false; L.module.dimsFrom = 'user'; persist(); build(); };
     add(t('Modül uzun kenar [m]'), num(L.module, 'length', { min: '0.1', onchange: dimsEdited }));
     add(t('Modül kısa kenar [m]'), num(L.module, 'width', { min: '0.1', onchange: dimsEdited }));
     add(t('Modül gücü Pmax [W]'), num(L.module, 'Pmax_W', { min: '0' }));
@@ -487,6 +498,8 @@ registerXdataField({ key: 'pvLayout', label: t('FV yerleşimi'), get: (e) => (ty
 registerXdataField({ key: 'pvString', label: t('FV string'), get: (e) => (typeof e?.pvString === 'string' ? e.pvString : ''), set: (e, v) => { if (typeof v === 'string' && v.trim()) e.pvString = v.trim(); } });
 
 // ---------------- metraj ----------------
+/** Metraj özeti (JSON) → boqRows girdisi; ad ve modül etiketi veri, geri kalan metin çıktı dilinde */
+const boqArgs = (s) => ({ ...s, moduleLabel: tOut('FV modülü — {label}', { label: s.label || tOut('modül') }) });
 /** Metraj bölümü: çizimde çıktısı bulunan yerleşimler; modül adedi çizimdeki INSERT'lerden, diğerleri yerleştirme özetinden */
 export function pvBoq(doc, layouts = getHost()?.project?.()?.ext?.[KEY]?.layouts || []) {
   const rows = [], notes = [];
@@ -499,7 +512,8 @@ export function pvBoq(doc, layouts = getHost()?.project?.()?.ext?.[KEY]?.layouts
   for (const L of layouts) {
     const n = count.get(L.id) || 0;
     if (!n || !L.last?.boq) continue;
-    for (const r of L.last.boq) {
+    // metin saklanmaz, özetten çıktı dilinde yeniden kurulur (dil yerleştirmeden sonra değişse de); eski kayıtta saklı satırlar
+    for (const r of L.last.boqSrc ? boqRows(boqArgs(L.last.boqSrc)) : L.last.boq) {
       // kind alanı olmayan eski kayıtlarda modül satırı adından tanınır
       const { kind, ...row } = r;
       rows.push(kind === 'module' || (kind == null && r.unit === 'adet' && /^FV modülü/.test(r.item)) ? { ...row, qty: n } : row);

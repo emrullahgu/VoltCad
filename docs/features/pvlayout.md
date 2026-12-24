@@ -91,6 +91,11 @@ L = eğim yönündeki masa derinliği (eğik), β = eğim, γ = dizi azimutu, α
 - Tracker, çift yüzlü ve doğu-batı (sırt sırta) masa düzeni kapsam dışıdır.
 - Hiçbir üretici kütüphanesi, eğrisi ya da biçimi kullanılmaz; ürün adları komut/arayüzde geçmez.
 
+- STRING tasarımına bağlı yerleşimde modül sonradan değişirse güç ve (katalogda varsa) ölçüler yerleşime de yansır. Katalogda mekanik ölçü yoksa örnek ölçüler kullanılır; pencerede ve hesap notlarında uyarı, kullanıcı ölçü girene kadar kalır. MPPT başına farklı paralel sayısı (Np listesi) korunur.
+- Metraj metni belgenin çıktı dilindedir; yerleştirmeden sonra dil değişirse metraj da değişir (yerleştirme özeti saklanır, metin saklanmaz). Eski kayıtlarda yeniden yerleştirene kadar Türkçe kalır.
+- Gölge ölçütünde bitiş saati, örnekleme adımına denk gelmese de her zaman denetlenir.
+- Gölge oranı bağımsız ışın yöntemiyle, güneş konumu NREL SPA raporundaki örnekle karşılaştırılmıştır (`tests/r5-ges.test.js`).
+
 ## Dosyalar
 - `src/pv/sun.js`, `src/pv/rowshade.js`, `src/pv/layout.js`, `src/pv/cabling.js` — saf mantık
 - `src/ext/pvlayout.js` — komutlar, pencere, çizime işleme, XDATA, metraj ve rapor

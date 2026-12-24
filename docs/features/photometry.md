@@ -21,6 +21,7 @@
 - I(C, γ): C düzlemleri ve γ açıları arasında çift doğrusal enterpolasyon; ölçülen γ aralığı dışında 0. Denetim için dağılımdan akı Φ = ∫∫ I·sin γ dγ dC sayısal olarak gösterilir.
 - **EULUMDAT** (A. Stockmar, 1990 biçim tanımı): satır 3 Isym; ışık şiddeti bloğu Isym=0: C(1…Mc), 1: tek düzlem, 2: C0–C180 (Mc/2+1), 3: Mc1 = 3·Mc/4+1 … Mc1+Mc/2 (C270→C0→C90), 4: C0–C90 (Mc/4+1). I [cd] = değer [cd/klm] · Φ_lamba(1. lamba seti, satır 26c) / 1000 · çevirme katsayısı (satır 24). Lamba setleri set başına 6 satır (26a–26f) okunur.
 - **IES LM-63** (başlıksız LM-63-1986, `IESNA91`, `IESNA:LM-63-1995`, `IESNA:LM-63-2002`, `IES:LM-63-2019`; `[MORE]` desteklenir): yalnız `TILT=NONE` ve tip C (fotometri tipi 1). I = değer · çarpan · balast faktörü. Balast faktöründen sonraki alanın anlamı sürüme göre değişir. 1986/1991/1995'te "balast-lamba fotometrik faktörü"dür ve çarpan olarak uygulanır. 2002'de "gelecek kullanım" alanıdır (1 olmalı), uygulanmaz; 1 değilse uyarı verilir. 2019'da "dosya üretim türü" kodudur (ör. 1.10000), uygulanmaz ve bilgi satırında gösterilir. Lamba başına lm = −1 ise mutlak fotometri: akı ölçeklemesi yapılmaz. Simetri yatay açı aralığından: son açı 0 dönel, 0–90 çeyrek, 0–180 C0–C180, 90–270 C90–C270, 0–360 simetri yok.
+- **Bozuk dosyalar:** ışık dağılımı eksik ya da kesikse dosya açık hatayla reddedilir. EULUMDAT'ın hesaba girmeyen bilgi alanlarındaki (Dc, DFF, LORL, boyut, güç) bozukluk dosyayı reddettirmez. Negatif ışık şiddeti 0 alınır ve uyarı verilir. Ondalık virgülle yazılmış IES tanınır, ondalık okunur ve uyarı verilir (dış TILT dosyası hariç).
 - Kullanıcı lamba akısı girerse ölçek = Φ_kullanıcı / Φ_dosya.
 
 **Kabuller**
@@ -39,4 +40,5 @@
 **Testler**
 - `tests/photometry.test.js`: ayrıştırıcılar, IES 2. alanın sürüme göre işlenmesi, simetri açılımı ve enterpolasyon. Elle doğrulanabilir değerler: izotrop 1000 cd, h = 2 m → 250 lx; ofsette I·cos³γ/h². Ayrıca iç içe blok ve OCS Z = −1 eklemeleri, ilişkili dizinin (VC_ARRAY_n) ilişkisiz kopyalarla aynı armatür konum/yönlerini vermesi.
 - `tests/photometry-grid.test.js`: ızgara istatistikleri, UCS çerçevesinde değişmezlik, eğriler, DXF 2004 + ezdxf denetimi.
+- `tests/r5-aydinlatma.test.js`: bağımsız yeniden hesap — ters kare / kosinüs, düzgün parıltılı disk (E = π·L·sin²α), akının korunumu, elle UGR, bozuk ve ondalık virgüllü dosyalar.
 - Sentetik dosyalar: `tests/photometry-fixtures.js`.

@@ -19,7 +19,7 @@
 // IEC 62446-1:2016+A1:2018 Kategori 1 test rejimi; madde numaraları lisanslı metinden doğrulanmalıdır.
 import { checkDesign, normalizeDesign, cellTemps, moduleAt, tempCoeffs } from './strings.js';
 
-import { tOut, t, N_, numLocale } from '../i18n.js';
+import { tOut, t, N_, numLocale, getOutLang } from '../i18n.js';
 export const COMM_VERSION = 1;
 export const COMM_REF = N_('IEC 62446-1:2016+A1:2018 — Kategori 1 test rejimi (madde no. lisanslı metinden doğrulanmalı)');
 export const K_B = 1.380649e-23, Q_E = 1.602176634e-19;
@@ -80,6 +80,8 @@ const numv = (v) => { if (v === '' || v == null) return null; const n = typeof v
 const str = (v, n = 300) => (v == null ? '' : String(v).trim().slice(0, n));
 export const fmtTR = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 const f = fmtTR;
+/** Rapor (çıktı dili) sayısı */
+const fOut = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
 const sgn = (v, d = 1) => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${f(Math.abs(v), d)}`);
 
 /** Yalıtım tablosunu doğrular: satırlar uMax'a göre artan, son satır üst sınırsız */
@@ -318,15 +320,15 @@ export function reportSources(getData) {
         for (const [k, l] of META_FIELDS) row(tOut('1. Künye'), tOut(l), blankIf(blank, c.meta[k]));
         row(tOut('2. Tasarım'), tOut('FV dizi tasarımı'), d.name || d.id);
         const raw = m.source || {};
-        row(tOut('2. Tasarım'), tOut('Modül'), `${raw.moduleLabel || d.moduleId || '—'} — Pmax ${f(d.module.Pmax_W, 0)} W, Voc ${f(d.module.Voc_V, 2)} V, Isc ${f(d.module.Isc_A, 2)} A, βVoc ${f(tempCoeffs(d.module, d.opts).bVoc, 3)} %/K`);
+        row(tOut('2. Tasarım'), tOut('Modül'), `${raw.moduleLabel || d.moduleId || '—'} — Pmax ${fOut(d.module.Pmax_W, 0)} W, Voc ${fOut(d.module.Voc_V, 2)} V, Isc ${fOut(d.module.Isc_A, 2)} A, βVoc ${fOut(tempCoeffs(d.module, d.opts).bVoc, 3)} %/K`);
         row(tOut('2. Tasarım'), tOut('Evirici'), `${raw.inverterLabel || d.inverterId || '—'} × ${d.config.nInv}`);
         row(tOut('2. Tasarım'), tOut('String sayısı'), String(m.strings.length));
-        row(tOut('2. Tasarım'), tOut('Sistem gerilimi Voc,maks'), `${f(m.Usys, 0)} V`);
-        row(tOut('3. Ölçüm koşulu'), tOut('Işınım G [W/m²]'), blankIf(blank, c.cond.G != null ? f(c.cond.G, 0) : ''));
-        row(tOut('3. Ölçüm koşulu'), tOut('Ortam sıcaklığı [°C]'), blankIf(blank, c.cond.Tamb != null ? f(c.cond.Tamb) : ''));
-        row(tOut('3. Ölçüm koşulu'), tOut('Modül sıcaklığı [°C]'), blankIf(blank, c.cond.Tmod != null ? f(c.cond.Tmod) : ''));
-        row(tOut('4. Kabul ölçütleri'), tOut('Voc / Isc sapma toleransı'), `±%${f(c.tol)}`);
-        row(tOut('4. Kabul ölçütleri'), tOut('Yalıtım: test gerilimi / en küçük direnç'), `${f(m.iso.testV, 0)} V / ${f(m.iso.min, 2)} MΩ${c.riso.verified ? '' : tOut(' (doğrulanmamış başlangıç değeri)')}`);
+        row(tOut('2. Tasarım'), tOut('Sistem gerilimi Voc,maks'), `${fOut(m.Usys, 0)} V`);
+        row(tOut('3. Ölçüm koşulu'), tOut('Işınım G [W/m²]'), blankIf(blank, c.cond.G != null ? fOut(c.cond.G, 0) : ''));
+        row(tOut('3. Ölçüm koşulu'), tOut('Ortam sıcaklığı [°C]'), blankIf(blank, c.cond.Tamb != null ? fOut(c.cond.Tamb) : ''));
+        row(tOut('3. Ölçüm koşulu'), tOut('Modül sıcaklığı [°C]'), blankIf(blank, c.cond.Tmod != null ? fOut(c.cond.Tmod) : ''));
+        row(tOut('4. Kabul ölçütleri'), tOut('Voc / Isc sapma toleransı'), `±%${fOut(c.tol)}`);
+        row(tOut('4. Kabul ölçütleri'), tOut('Yalıtım: test gerilimi / en küçük direnç'), `${fOut(m.iso.testV, 0)} V / ${fOut(m.iso.min, 2)} MΩ${c.riso.verified ? '' : tOut(' (doğrulanmamış başlangıç değeri)')}`);
         row(tOut('4. Kabul ölçütleri'), tOut('Dayanak'), tOut(COMM_REF));
         return out;
       },

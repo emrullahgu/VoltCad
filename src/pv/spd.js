@@ -52,7 +52,7 @@ export function lpsSituation(o = {}) {
   const rs = fromRisk ? t(' — YKS IEC 62305-2 risk analizinden (sınıf {cls})', { cls: risk.cls || '—' }) : '';
   const manual = tri(o.sepKept);
   if (lps !== true) return { lps, sepOk: null, s: null, dist: null, source: lps === false ? t('YKS yok') : t('YKS durumu bilinmiyor') };
-  if (manual != null) return { lps, sepOk: manual, s: null, dist: null, source: 'elle' + rs, cls: risk?.cls ?? null };
+  if (manual != null) return { lps, sepOk: manual, s: null, dist: null, source: t('elle') + rs, cls: risk?.cls ?? null };
   const sp = o.sep ? { ...o.sep } : (risk?.cls ? { cls: risk.cls } : null);
   if (sp && !lpsClass(sp.cls) && lpsClass(risk?.cls)) sp.cls = risk.cls;
   if (sp && lpsClass(sp.cls) && numv(sp.l) != null && numv(sp.kc) != null && numv(sp.km) != null) {
@@ -68,7 +68,7 @@ export function requiredDcSpdType(sit = {}) {
   if (sit.lps === true && sit.sepOk === false) return { type: '1', reason: t('YKS var; ayırma mesafesi sağlanmıyor (kısmi yıldırım akımı FV devrelerine girer)') };
   if (sit.lps === true) return { type: '1', reason: t('YKS var; ayırma mesafesi bilinmiyor — güvenli tarafta Tip 1') };
   if (sit.lps === false) return { type: '2', reason: t('Dış YKS yok') };
-  return { type: '2', reason: 'YKS durumu bilinmiyor — Tip 2 kabul edildi (YKS varsa denetleyin)' };
+  return { type: '2', reason: t('YKS durumu bilinmiyor — Tip 2 kabul edildi (YKS varsa denetleyin)') };
 }
 
 /** SPD kaydını normalize eder (DC): {type, Ucpv, Iscpv, Up, lead, In, Iimp} | null */

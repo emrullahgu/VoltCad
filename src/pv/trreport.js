@@ -5,7 +5,7 @@
 // dayanaklarda yalnız yönetmelik adı / RG / madde atfı; her madde "kullanıcı doğrulamalı". Resmî form ya da mevzuat yorumu değildir.
 import CHECKLIST from '../../data/pv/tr-checklist.json' with { type: 'json' };
 import { PdfDoc } from '../pdfdoc.js';
-import { cableLabel, INSTALL_LABEL, fmtTR as f } from './dccable.js';
+import { cableLabelOut as cableLabel, INSTALL_SRC, fmtOut as f } from './dccable.js';
 import { EARTHING } from './dcprotect.js';
 
 import { tOut, N_ } from '../i18n.js';
@@ -96,7 +96,7 @@ export function trReportModel(input = {}) {
   }
   sec('dckablo', tOut('5. DC kablo hesabı'),
     para(tOut('Iz′ = Iz·kθ·kg ≥ I_gerekli (string: korumasız max(ISC MAX, (Np − 1)·ISC MAX), korumalı max(ISC MAX, In)); ΔU = 2·L·I·R′(θ), R′(θ) = R′20·[1 + 0,00393·(θ − 20)]; kayıp = 2·L·I²·R′(θ) (Imp, STC). Kablo akım taşıma verisi gösterge niteliğindedir (EN 50618 Ek A — doğrulanmalı).'), { pt: 8.5 }),
-    kv([[tOut('Döşeme'), tOut('string: {INSTALL_LABEL}, ortam {Tamb} °C, {group} devre; ana DC: {INSTALL_LABEL2}, ortam {Tamb2} °C', { INSTALL_LABEL: INSTALL_LABEL[c.string.install], Tamb: f(c.string.Tamb, 0), group: c.string.group, INSTALL_LABEL2: INSTALL_LABEL[c.main.install], Tamb2: f(c.main.Tamb, 0) })],
+    kv([[tOut('Döşeme'), tOut('string: {INSTALL_LABEL}, ortam {Tamb} °C, {group} devre; ana DC: {INSTALL_LABEL2}, ortam {Tamb2} °C', { INSTALL_LABEL: tOut(INSTALL_SRC[c.string.install] || c.string.install), Tamb: f(c.string.Tamb, 0), group: c.string.group, INSTALL_LABEL2: tOut(INSTALL_SRC[c.main.install] || c.main.install), Tamb2: f(c.main.Tamb, 0) })],
       [tOut('Gerilim düşümü sınırları'), tOut('string %{string}, ana DC %{main}, toplam %{total}', { string: f(c.vd.string), main: f(c.vd.main), total: f(c.vd.total) })]]),
     table([{ t: tOut('Hat'), w: 16 }, { t: tOut('Kablo'), w: 22 }, { t: 'L m', w: 8, align: 'right' }, { t: tOut('I ger. A'), w: 11, align: 'right' }, { t: "Iz' A", w: 10, align: 'right' }, { t: 'ΔU %', w: 9, align: 'right' }, { t: tOut('Kayıp W'), w: 11, align: 'right' }], dcRows),
     kv([[tOut('Toplam DC kablo kaybı'), `${f(res.totals.loss_W, 0)} W (%${f(res.totals.loss_pct)} · STC)`], [tOut('Kablo metrajı (gidiş + dönüş)'), tOut('string {strLen_m} m, ana DC {mainLen_m} m', { strLen_m: f(res.totals.strLen_m, 0), mainLen_m: f(res.totals.mainLen_m, 0) })]]));
