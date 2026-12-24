@@ -1042,8 +1042,8 @@ export function offsetEntities(e0, d, sx, sy, opts = {}) {
     if (!(L > 0)) return [];
     let nx = -dy / L, ny = dx / L;
     if ((sx - e.startPoint.x) * nx + (sy - e.startPoint.y) * ny < 0) { nx = -nx; ny = -ny; }
-    e.startPoint = { x: e.startPoint.x + nx * d, y: e.startPoint.y + ny * d, z: 0 };
-    e.endPoint = { x: e.endPoint.x + nx * d, y: e.endPoint.y + ny * d, z: 0 };
+    e.startPoint = { x: e.startPoint.x + nx * d, y: e.startPoint.y + ny * d, z: e.startPoint.z || 0 };
+    e.endPoint = { x: e.endPoint.x + nx * d, y: e.endPoint.y + ny * d, z: e.endPoint.z || 0 };
     return [e];
   }
   if (e.type === 'CIRCLE' || e.type === 'ARC') {

@@ -256,7 +256,7 @@ export function trimExtendTool(ed, kind) {
     const it = doc.items.get(id), key = [id, trim, trimSettings.edgeExtend, tt.edges?.size].join('|'), op = doc.undoStack.at(-1);
     if (hv?.key !== key || hv.e !== it.e || hv.set !== tt.edges || hv.op !== op) hv = { key, e: it.e, set: tt.edges, op, edges: collectEdges(doc, { ...edgeOpts(), exclude: id, ...(trim ? { bbox: it.bbox } : {}) }) };
     if (!trim) { const x = extendAt(it.e, c[0], c[1], hv.edges); if (x) previewEntity(ctx, r, ed, x.e); return; }
-    for (const e of trimAt(it.e, c[0], c[1], hv.edges, { deleteIsolated: !tt.edges })?.cut || []) previewEntity(ctx, r, ed, e, '#ff5050', 3);
+    for (const e of trimAt(it.e, c[0], c[1], hv.edges, { deleteIsolated: !tt.edges, self: !tt.edges || tt.edges.has(id) })?.cut || []) previewEntity(ctx, r, ed, e, '#ff5050', 3);
   }
 
   function trimPick(p) {
@@ -265,7 +265,7 @@ export function trimExtendTool(ed, kind) {
     if (id == null) { msg(t('Kırpılabilir nesne yok (LINE, ARC, CIRCLE, POLYLINE, ELLIPSE, SPLINE)')); return; }
     const it = doc.items.get(id);
     const edges = collectEdges(doc, { ...edgeOpts(), exclude: id, bbox: it.bbox });
-    const res = trimAt(it.e, p[0], p[1], edges, { deleteIsolated: !tt.edges });
+    const res = trimAt(it.e, p[0], p[1], edges, { deleteIsolated: !tt.edges, self: !tt.edges || tt.edges.has(id) });
     if (!res) { msg(tt.edges ? t('Nesne seçili kesici kenarlarla kesişmiyor') : t('Kırpma için yeterli kesişim yok')); return; }
     const add = res.add.map((e) => ({ id: newId(), e }));
     commit(t('Kırp'), [{ id, before: clone(it.e), after: null }, ...add.map((a) => ({ id: a.id, before: null, after: a.e, splitFrom: id }))], [[id, add.map((a) => a.id)]]);

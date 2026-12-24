@@ -6,6 +6,7 @@ import { bulgePts, mul, translate, rotate, scale, I, tess, newTessPass, TESS_LIM
 import { transformEntity, normalizeOcs } from './document.js';
 import { curveOf, nearestParam, intersectCurveSegs, offsetCurve } from './curves.js';
 import { offsetEntities } from './offset2d.js';
+import { patternSegments } from './hatchpat.js';
 import { overkillPlan } from './overkill.js';
 import { registry as EXT, getHost } from './ext-api.js';
 
@@ -77,7 +78,7 @@ export function writeWidths(e, ws) {
   ws.forEach((w, i) => { e.vertices[i].startWidth = w?.[0] || 0; e.vertices[i].endWidth = w?.[1] || 0; });
   return e;
 }
-const pieceAt = (pc, u) => pc.k === 'L' ? [pc.a[0] + (pc.b[0] - pc.a[0]) * u, pc.a[1] + (pc.b[1] - pc.a[1]) * u] : [pc.c[0] + pc.r * Math.cos(pc.a0 + pc.sw * u), pc.c[1] + pc.r * Math.sin(pc.a0 + pc.sw * u)];
+export const pieceAt = (pc, u) => pc.k === 'L' ? [pc.a[0] + (pc.b[0] - pc.a[0]) * u, pc.a[1] + (pc.b[1] - pc.a[1]) * u] : [pc.c[0] + pc.r * Math.cos(pc.a0 + pc.sw * u), pc.c[1] + pc.r * Math.sin(pc.a0 + pc.sw * u)];
 
 /** Parçanın bir noktaya en yakın parametresi (0..1) ve mesafesi */
 export function nearestOnPiece(pc, x, y) {
@@ -487,6 +488,12 @@ export function explodeEntity(doc, e, { attdefs = false } = {}) {
     const prims = [], pass = newTessPass();
     tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles, pass }, prims); // MTEXT genişlik/eğiklik stilden
     if (pass.truncated) return null; // Ü7: kesik açılımla değiştirilmez
+    if (e.type === 'HATCH') { // desenli tarama desen çizgilerine ayrılır (AutoCAD); dolu ve gradyan tarama sınırına
+      const segs = prims.flatMap((p) => (p.t === 'fill' && p.lines?.length ? patternSegments(p.rings, p.lines, { maxLines: TESS_LIMITS.explode, maxSegs: TESS_LIMITS.explode + 1 }) : [])), props = joinProps(e);
+      delete props.thickness;
+      if (segs.length > TESS_LIMITS.explode) return null;
+      if (segs.length) return segs.map(([x0, y0, x1, y1]) => (x0 === x1 && y0 === y1 ? { type: 'POINT', ...clone(props), position: { x: x0, y: y0, z: 0 } } : { type: 'LINE', ...clone(props), startPoint: { x: x0, y: y0, z: 0 }, endPoint: { x: x1, y: y1, z: 0 } }));
+    }
     return primsToEntities(prims);
   }
   return null;

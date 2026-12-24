@@ -72,7 +72,7 @@ function cornerTool(ed, c) {
   function propsOf(e1, e2) {
     const cur = ed.newEntityProps?.() || {}, same = e1.layer === e2.layer, out = { ...cur };
     if (!same) return out;
-    for (const k of ['layer', 'colorIndex', 'color', 'lineType', 'lineweight', 'lineTypeScale']) if (JSON.stringify(e1[k]) === JSON.stringify(e2[k])) { if (e1[k] === undefined) delete out[k]; else out[k] = clone(e1[k]); }
+    for (const k of ['layer', 'colorIndex', 'color', '_hex', 'colorName', 'lineType', 'lineweight', 'lineTypeScale', 'transparency', 'transparencyType', 'thickness']) if (JSON.stringify(e1[k]) === JSON.stringify(e2[k])) { if (e1[k] === undefined) delete out[k]; else out[k] = clone(e1[k]); }
     return out;
   }
   function solve(id, p, shift, props = propsOf) {

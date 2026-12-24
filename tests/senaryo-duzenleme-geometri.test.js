@@ -40,7 +40,7 @@ test('PARÇALA: bütün bloklar ve türler görünüşünü korur (eşit olmayan
     const e = ENT[k](x, y), parts = explodeEntity(doc, e); if (!parts) continue;
     const a = segments(prims(e)), b = segments(parts.flatMap(prims)), h = shapeDiff(a, b);
     for (const p of parts) { const n = badNumber(p); if (n) bad.push(`${k}: ${n}`); }
-    if (h > tolOf(x + y, 1) * 2 && !/plineWide|plineTaper/.test(k)) bad.push(`${k} @${x} h=${h.toPrecision(4)}`);
+    if (h > tolOf(x + y, 1) * 2 && !/plineWide|plineTaper|hatchEdges|hatchDown/.test(k)) bad.push(`${k} @${x} h=${h.toPrecision(4)}`);
   }
   assert.deepEqual(bad, []);
 });
