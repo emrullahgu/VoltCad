@@ -552,3 +552,80 @@ test('yarım inmiş DWG boş çizim gibi açılmaz: hata verir ya da kurtarılan
   assert.equal(parse(good).damage, undefined);
   assert.ok(parse(good).entities.length > 0);
 });
+
+test('pdf.js eski tarayıcı derlemesi: çağdaş derleme Chrome 136 düzeyindeki motorda PDF açamaz; Function yedeği CSP denetimine takılmadan çıkar', async () => {
+  const src = rd('src/pdfimport.js');
+  assert.match(src, /import\('pdfjs-dist\/legacy\/build\/pdf\.mjs'\)/);
+  assert.match(src, /'pdfjs-dist\/legacy\/build\/pdf\.worker\.min\.mjs'/, 'işçi de aynı derlemeden: karışık sürüm açılmaz');
+  const { removeGlobalFallback, codegenViolations } = await import('../src/viewer/noeval.js');
+  for (const f of ['pdf.mjs', 'pdf.worker.min.mjs']) {
+    const code = rd('node_modules/pdfjs-dist/legacy/build/' + f), out = removeGlobalFallback(code);
+    assert.ok(codegenViolations(code).length > 0, f);
+    assert.deepEqual(codegenViolations(out), [], f);
+    assert.ok(code.length - out.length < 80, 'yalnız yedek ifade çıkar');
+  }
+  assert.equal(removeGlobalFallback('a || Function("return 1")()'), null, 'başka kod üretimi gizlenmez');
+});
+
+test('PDF: çok sayfalı dosyadan seçilen TEK yoğun sayfa da resim olarak açılır; birden çok sayfada daha az sayfa istenir', async () => {
+  const { createPdfOpener } = await import('../src/viewer/pdfopen.js');
+  const run = async (list) => {
+    const doc = new CadDocument(), notes = [], H = { modelDoc: doc, app: {}, toast: (m, e) => notes.push([m, !!e]) };
+    const engine = { loadPdfjs: async () => ({}), openPdf: async () => ({}), closePdf: async () => {}, inspectPdf: async () => ({ pages: 12 }),
+      importPdfDoc: async () => ({ entities: [{ type: 'LINE', layer: '0' }], layers: [], page: list[0], pages: 12, pageList: list, stats: { truncated: true } }),
+      rasterPages: async (_p, pages, _l, o) => { assert.deepEqual([pages, o.all], [[7], true]);
+        return { entities: [{ type: 'IMAGE', layer: RASTER_LAYER, _src: 'data:image/jpeg;base64,AA', position: { x: 0, y: 0 }, uPixel: { x: 1, y: 0 }, vPixel: { x: 0, y: 1 }, imageSize: { x: 210, y: 297 } }], dropped: 0, blank: 0 }; } };
+    const ok = await createPdfOpener({ hostFn: () => H, engine, ask: async () => list.join(',') })('set.pdf', new ArrayBuffer(1));
+    return [ok, [...doc.items.values()].map((it) => it.e.type), notes.at(-1)[0]];
+  };
+  const one = await run([7]);
+  assert.deepEqual(one.slice(0, 2), [true, ['IMAGE']]);
+  assert.match(one[2], /sınırı aştığı/);
+  const two = await run([7, 8]);
+  assert.deepEqual(two.slice(0, 2), [false, []]);
+  assert.match(two[2], /Daha az sayfa/);
+});
+
+test('PDF: gömülü olmayan Çince yazı (GBK-EUC-H) karakter tablosuyla okunur; tablolar çekirdek önbelleğe girmez', async () => {
+  const stream = 'BT /F 10 Tf 20 20 Td <b5e7c6f8> Tj ET';
+  const objs = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>',
+    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 100]/Contents 4 0 R/Resources<</Font<</F 5 0 R>>>>>>', `<</Length ${stream.length}>>stream\n${stream}\nendstream`,
+    '<</Type/Font/Subtype/Type0/BaseFont/SimSun/Encoding/GBK-EUC-H/DescendantFonts[6 0 R]>>',
+    '<</Type/Font/Subtype/CIDFontType2/BaseFont/SimSun/CIDSystemInfo<</Registry(Adobe)/Ordering(GB1)/Supplement 2>>/DW 1000/FontDescriptor 7 0 R>>',
+    '<</Type/FontDescriptor/FontName/SimSun/Flags 4/FontBBox[0 0 1000 1000]/ItalicAngle 0/Ascent 800/Descent -200/StemV 80>>'];
+  let s = '%PDF-1.4\n'; const off = [];
+  objs.forEach((o, i) => { off.push(s.length); s += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const x = s.length;
+  s += `xref\n0 8\n0000000000 65535 f \n${off.map((o) => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer<</Size 8/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`;
+  const { fileURLToPath } = await import('node:url');
+  const cMapUrl = fileURLToPath(new URL('../node_modules/pdfjs-dist/cmaps/', import.meta.url)).replaceAll(path.sep, '/');
+  const pdf = await openPdf(new Uint8Array(Buffer.from(s, 'latin1')), pdfjs, { cMapUrl, cMapPacked: true, verbosity: 0 });
+  try { assert.deepEqual((await importPdfDoc(pdf, { pages: '1' }, pdfjs)).entities.map((e) => e.text), ['电气']); } finally { await closePdf(pdf); }
+  assert.match(rd('src/viewer/pdfopen.js'), /cMapUrl: at\('\.\/pdfcmaps\/'\), cMapPacked: true/);
+  assert.deepEqual(classifyAsset({ fileName: 'pdfcmaps/GBK-EUC-H.bcmap' }), { tier: 'skip', group: null });
+});
+
+test('PDF: vektörel sayfada gösterilmeyen küçük resim kullanıcıya söylenir', async () => {
+  const pdf = await pdfjs.getDocument({ data: makePdf('q 100 0 0 60 0 0 cm /I Do Q 0 0 m 50 50 l S'), verbosity: 0 }).promise;
+  try { assert.deepEqual(await rasterPages(pdf, [1], pdfjs), { entities: [], dropped: 0, blank: 0, hidden: 1 }); } finally { await pdf.loadingTask.destroy(); }
+  const { createPdfOpener } = await import('../src/viewer/pdfopen.js');
+  const notes = [], H = { modelDoc: new CadDocument(), app: {}, toast: (m, e) => notes.push([m, !!e]) };
+  const engine = { loadPdfjs: async () => ({}), openPdf: async () => ({}), closePdf: async () => {}, inspectPdf: async () => ({ pages: 1 }),
+    importPdfDoc: async () => ({ entities: [{ type: 'LINE', layer: '0', startPoint: { x: 0, y: 0 }, endPoint: { x: 9, y: 9 } }], layers: [], page: 1, pages: 1, pageList: [1] }), rasterPages: async () => ({ entities: [], dropped: 0, blank: 0, hidden: 1 }) };
+  assert.equal(await createPdfOpener({ hostFn: () => H, engine })('r.pdf', new ArrayBuffer(1)), true);
+  assert.match(notes.at(-1)[0], /resimler gösterilmiyor/);
+});
+
+test('okuyucu hatası: kitaplığın İngilizce bellek iletisi ve WASM kapanı Türkçe söylenir, dolmuş örnek bırakılır; diğer iletiler aynen', async () => {
+  const { parseErrorInfo } = await import('../src/parsecore.js');
+  const lib = rd('node_modules/@mlightcad/libredwg-web/dist/libredwg-web.js').match(/"(Failed to decode DWG: out of[^"]+)"/)[1];
+  for (const m of [lib, 'Data cannot be cloned, out of memory.', 'Array buffer allocation failed']) {
+    const r = parseErrorInfo(new Error(m));
+    assert.equal(r.fresh, true, m);
+    assert.match(r.text, /bellek yetmedi/, m);
+  }
+  const trap = parseErrorInfo(new WebAssembly.RuntimeError('memory access out of bounds'));
+  assert.deepEqual([trap.fresh, /Dosya okunamadı/.test(trap.text)], [true, true]);
+  assert.deepEqual(parseErrorInfo(new Error('Dosya boş')), { fresh: false, text: 'Dosya boş' });
+  assert.match(rd('src/parser.worker.js'), /parseErrorInfo\(err\)[\s\S]*libPromise = null/);
+});
