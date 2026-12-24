@@ -37,7 +37,7 @@ function textRing(p) {
   return out;
 }
 /** İlkelin çizgileri: [{r: [x0, y0, x1, y1…], closed, solid}]. solid: içi de nesneden sayılır (yazı) */
-function rings(p) {
+export function rings(p) {
   if (p.t === 'pl') return [{ r: p.pts, closed: !!p.closed }];
   if (p.t === 'fill') return p.rings.map((r) => ({ r, closed: true }));
   if (p.t === 'text') return [{ r: textRing(p), closed: true, solid: true }];

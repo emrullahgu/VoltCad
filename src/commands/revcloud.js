@@ -7,6 +7,7 @@ import { SYSVARS } from '../sysvars.js';
 import { gv, sv } from '../cmdvars.js';
 import { pathOf, pathLength, pointAt, donut } from '../modify2.js';
 import { dist } from '../cmdgeom.js';
+import { normalizeOcs } from '../document.js';
 import { distOpts, msg, pickType } from './util.js';
 import { KW } from './kw.js';
 
@@ -104,6 +105,8 @@ export function revcloudTool(ed) {
   const ask = (text, o) => prompt(ed, tl, text, { title, ...o });
   const arcLen = () => gv(ed, 'REVCLOUDAPPROXARCLEN') || autoArc(ed);
   const calligraphy = () => !!ed.app.revcloudCalligraphy;
+  /** Düzenlenen polyline'ın dünya koordinatlı kopyası (ters normalli polyline'ın köşeleri aynalı saklanır) */
+  const target = () => { const it = ed.doc.items.get(S.obj); if (!it) return null; const e = structuredClone(it.e); normalizeOcs(e); return e; };
   const make = (pts, closed, reverse = false) => {
     const vertices = cloudFromPath(pts, { arc: arcLen(), closed, reverse, calligraphy: calligraphy() });
     return vertices && { type: 'LWPOLYLINE', ...ed.markupLayer(), flag: closed ? 1 : 0, constantWidth: 0, vertices };
@@ -166,7 +169,7 @@ export function revcloudTool(ed) {
       onPoint: (p) => { if (dist(p, S.pts.at(-1)) > 0) S.pts.push(p); way(); },
       onKeyword: () => { S.pts.pop(); way(); },
       onEnter: () => {
-        const e = ed.doc.items.get(S.obj)?.e, l = e ? spliceCloud(e, S.pts) : [];
+        const e = target(), l = e ? spliceCloud(e, S.pts) : [];
         if (!l.length) { msg(ed, t('Yeni sınırın iki ucu polyline’ın farklı köşelerine gelmeli'), true); return; }
         if (l.length === 1) flip(l[0]); else side(l);
       },
@@ -180,7 +183,7 @@ export function revcloudTool(ed) {
     S.stage = 'flip'; S.cand = c;
     ask(t('Yön ters çevrilsin mi?'), { inputKind: 'keyword', keywords: RC_SETS[2], default: 'no', onKeyword: (k) => {
       const it = ed.doc.items.get(S.obj); if (!it) { ed.finishTool(); return; }
-      const before = structuredClone(it.e), after = { ...structuredClone(it.e), vertices: c.vertices.map((v) => (k === 'yes' && v.bulge ? { ...v, bulge: -v.bulge } : v)) };
+      const before = structuredClone(it.e), after = { ...target(), vertices: c.vertices.map((v) => (k === 'yes' && v.bulge ? { ...v, bulge: -v.bulge } : v)) };
       if (after.numberOfVertices != null) after.numberOfVertices = after.vertices.length;
       ed.doc.commit(t('Revizyon bulutunu düzenle'), [{ id: S.obj, before, after }]); ed.finishTool();
     } });
@@ -219,7 +222,7 @@ export function revcloudTool(ed) {
     onHover(p) { if (S.stage === 'free') hover(p); },
     preview(ctx, r, c) {
       if (S.stage === 'way') { linePath(ctx, r, [...S.pts, c]); return; }
-      if (S.stage === 'flip') { previewEntity(ctx, r, ed, { ...ed.doc.items.get(S.obj).e, vertices: S.cand.vertices }); return; }
+      if (S.stage === 'flip') { const e = target(); if (e) previewEntity(ctx, r, ed, { ...e, vertices: S.cand.vertices }); return; }
       const e = S.stage === 'rect' ? make(rectPts(S.pts[0], c), true) : S.stage === 'poly' && S.pts.length > 1 ? make([...S.pts, c], true)
         : S.stage === 'free' && S.pts.length > 1 ? make(S.pts, false) : S.stage === 'reverse' ? make(S.pts, S.closed) : null;
       if (e) previewEntity(ctx, r, ed, e); else if (S.stage === 'poly') linePath(ctx, r, [S.pts[0], c]);

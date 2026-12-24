@@ -7,7 +7,7 @@ import { prompt, promptTool } from '../prompt.js';
 import { gv, sv } from '../cmdvars.js';
 import { msg, showSel } from '../commands/util.js';
 import { translate } from '../geometry.js';
-import { polySelect } from '../selectgeom.js';
+import { polySelect, rings } from '../selectgeom.js';
 import { isMod } from '../platform.js';
 import { addSelectedTool } from '../commands/addselected.js';
 
@@ -38,10 +38,10 @@ export function touching(doc, id, chain = false) {
   while (queue.length) {
     const it = doc.items.get(queue.shift());
     for (const p of it?.prims || []) {
-      const rings = p.t === 'pl' ? [p.pts] : p.t === 'fill' ? p.rings : [];
-      for (const r of rings) {
+      if (!doc.primVisible(p)) continue;
+      for (const { r, closed } of rings(p)) {
         const path = []; for (let i = 0; i < r.length; i += 2) path.push([r[i], r[i + 1]]);
-        if (path.length > 1 && (p.closed || p.t === 'fill')) path.push(path[0]);
+        if (path.length > 1 && closed) path.push(path[0]);
         for (const o of polySelect(doc, path, 'fence')) if (!got.has(o)) { got.add(o); if (chain) queue.push(o); }
       }
     }

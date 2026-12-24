@@ -165,7 +165,7 @@ export function lastId(doc, { locked = false } = {}) {
   return best;
 }
 /** ALL: donuk ve kilitli katmanlardakiler dışında hepsi — kapalı katmandakiler dahil (AutoCAD) */
-export const allIds = (doc) => doc.order.filter((id) => { const L = doc.layers.get(doc.items.get(id)?.e.layer); return !(L?.frozen || L?.locked); });
+export const allIds = (doc) => doc.order.filter((id) => { const L = doc.layers.get(doc.items.get(id)?.e.layer); return !(L?.frozen || L?.locked || doc._isoHidden?.has(id)); }); // HIDEOBJECTS ile gizlenen seçilmez
 export function groupIds(doc, name) {
   const g = groupsOf(doc).get(gkey(name));
   return g ? g.ids.filter((id) => editable(doc, id)) : null;

@@ -15,6 +15,10 @@ const tilted = (n) => !!n && (Math.abs(n.x || 0) > 1e-6 || Math.abs(n.y || 0) > 
 export function flattenEntity(e) {
   if (!FLAT.has(e.type) || tilted(e.extrusionDirection)) return undefined;
   const out = structuredClone(e); let n = 0;
+  if (e.type === 'RAY' || e.type === 'XLINE') { // sonsuz doğrunun yönü de düzleme iner; düşey doğrunun izdüşümü noktadır
+    const d = out.unitDirection || out.direction, L = d ? Math.hypot(d.x, d.y) : 0;
+    if (d?.z) { if (!(L > 1e-9)) return undefined; d.x /= L; d.y /= L; d.z = 0; n++; }
+  }
   const walk = (o) => {
     if (!o || typeof o !== 'object') return;
     if (Array.isArray(o)) { o.forEach(walk); return; }

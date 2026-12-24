@@ -1060,7 +1060,7 @@ app.dimStyleDialog = () => openDlg((f, resolve, close) => {
 });
 
 // ---------- TABLE ----------
-app.tableDialog = () => openDlg((f, resolve, close) => {
+app.tableDialog = (props = null) => openDlg((f, resolve, close) => {
   const rows = h('input', { type: 'number', min: '1', step: '1', value: '4' }), cols = h('input', { type: 'number', min: '1', step: '1', value: '3' });
   const th = editor.defaultTextHeight();
   const tH = h('input', { type: 'number', step: 'any', value: String(+(app.textHeight || th).toPrecision(3)) });
@@ -1072,7 +1072,7 @@ app.tableDialog = () => openDlg((f, resolve, close) => {
     const nc = Math.max(...grid.map((r) => r.length));
     grid = grid.map((r) => [...r, ...Array(nc - r.length).fill('')]);
     resolve(true); close();
-    app.pendingTable = { grid, h: +tH.value || th, w: +cw.value || th * 12 };
+    app.pendingTable = { grid, h: +tH.value || th, w: +cw.value || th * 12, props };
     editor.run('tableplace');
   };
   f.append(h('h2', {}, t('Tablo')), h('div', { class: 'row' }, h('label', {}, t('Satır'), rows), h('label', {}, t('Sütun'), cols)),
@@ -1096,7 +1096,7 @@ app.placeTable = (p) => {
   let k = 1; while (doc.blocks.has('TABLO_' + k)) k++;
   const name = 'TABLO_' + k;
   doc.blocks.set(name, { name, basePoint: { x: 0, y: 0, z: 0 }, entities: ents });
-  doc.addEntities(t('Tablo'), [{ type: 'INSERT', ...editor.newEntityProps(), name, insertionPoint: { x: p[0], y: p[1], z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0, columnCount: 1, rowCount: 1 }]);
+  doc.addEntities(t('Tablo'), [{ type: 'INSERT', ...(T.props || editor.newEntityProps()), name, insertionPoint: { x: p[0], y: p[1], z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0, columnCount: 1, rowCount: 1 }]);
   toast(t('{length} × {nc} tablo eklendi ({name})', { length: grid.length, nc, name }));
 };
 function textWidthApprox(s, h) { return String(s ?? '').length * h * 0.85; }

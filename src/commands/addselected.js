@@ -46,10 +46,11 @@ function start(ed, id) {
   ed.finishTool(); ed.sel.clear(); ed.selectionChanged();
   const cmd = commandFor(src);
   if (!cmd) { msg(ed, t('Bu tür nesne ADDSELECTED ile eklenemez: {type}', { type: src.type }), true); return; }
-  const props = generalProps(src);
+  const props = generalProps(src), withSrc = (b) => { for (const k of GENERAL) delete b[k]; return { ...b, ...structuredClone(props) }; };
+  if (cmd === 'TABLE') { ed.app.tableDialog?.(withSrc(ed.newEntityProps())); return; } // önce pencere açılır: özellikler onunla taşınır
   let tool = null, starting = true;
   const live = { live: () => starting || (!!tool && ed.tool === tool), tool: () => tool };
-  during(ed, 'newEntityProps', live, (base) => { const b = base(); for (const k of GENERAL) delete b[k]; return { ...b, ...structuredClone(props) }; });
+  during(ed, 'newEntityProps', live, (base) => withSrc(base()));
   if (src.type === 'DIMENSION') during(ed, 'dimProps', live, (base) => ({ ...base(), ...pick(src, [...DIM_KEYS, '_dimGap', '_dovr']) }));
   if (src.textHeight > 0) during(ed, 'defaultTextHeight', live, () => src.textHeight);
   if (src.type === 'HATCH') { // tarama varsayılanları (HPNAME, HPSCALE…): AutoCAD'deki gibi son kullanılan desen olur
@@ -63,7 +64,8 @@ function start(ed, id) {
   try { ed.run(src.type === 'HATCH' && hatchSettingsOf(src).kind === 'gradient' ? 'GRADIENT' : cmd); } finally { starting = false; }
   tool = ed.tool;
   const st = String(src.styleName || '');
-  if (src.type === 'TEXT' && tool && st && st.toUpperCase() !== 'STANDARD' && ed.doc.textStyles?.has?.(st.toUpperCase())) { tool.onValue('S'); tool.onValue(st); }
+  if (!tool || !st || st.toUpperCase() === 'STANDARD' || !ed.doc.textStyles?.has?.(st.toUpperCase())) return;
+  if (src.type === 'TEXT') { tool.onValue('S'); tool.onValue(st); } else if (src.type === 'MTEXT') tool.styleName = st;
 }
 
 export function addSelectedTool(ed) {

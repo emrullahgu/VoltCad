@@ -12,7 +12,7 @@ import { breaklineTool, tcircleTool, arctextTool } from '../commands/express.js'
 
 const ses = (n, type, init, desc, o = {}) => SYSVARS.define(n, { type, scope: 'session', init, default: init, desc, ...o });
 const clone = (o) => structuredClone(o);
-const docOf = (c) => c?.editor?.doc || c?.doc || null;
+const docOf = (c) => { const d = c?.editor?.doc || c?.doc; return d?._model || d || null; }; // paftada da süre çizimindir
 
 // ---------------------------------------------------------------- serbest çizim, dolu alan, Express
 ses('SKPOLY', 'int', 0, t('SKETCH çıktısı (0 çizgi, 1 polyline, 2 spline)'), { values: [0, 1, 2] });

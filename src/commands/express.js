@@ -6,7 +6,7 @@ import { linePath, previewEntity, newId, fmt } from '../editor.js';
 import { SYSVARS } from '../sysvars.js';
 import { gv, sv } from '../cmdvars.js';
 import { dist, mid, norm } from '../cmdgeom.js';
-import { textWidth, cleanMText } from '../geometry.js';
+import { textWidth, cleanMText, primsBBox } from '../geometry.js';
 import { askObjects, distOpts, msg, pickType, XY } from './util.js';
 
 export const XP = {
@@ -59,21 +59,16 @@ export function breaklineTool(ed) {
   });
 }
 
-/** Yazının kendi eksenlerindeki kutusu: {c: merkez, w, h, a: açı} (prims: doc.items kaydının ilkelleri) */
+/** Yazının kendi eksenlerindeki kutusu: {c: merkez, w, h, a: açı} (prims: doc.items kaydının ilkelleri; açı çizilen yazınındır) */
 export function textBox(it) {
-  const e = it.e.type === 'ATTRIB' && it.e.text?.text != null ? it.e.text : it.e;
-  const a = it.e.rotation || e.rotation || 0, ca = Math.cos(a), sa = Math.sin(a);
-  let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity;
-  const add = (x, y) => { const u = x * ca + y * sa, v = -x * sa + y * ca; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); };
-  for (const p of it.prims || []) if (p.t === 'text' && p.box) for (let i = 0; i < p.box.length; i += 2) add(p.box[i], p.box[i + 1]);
-  if (!(u1 > u0)) {
-    const b = it.bbox; if (!b) return null;
-    const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, W = b[2] - b[0], H = b[3] - b[1], c = Math.abs(ca), s = Math.abs(sa), k = c * c - s * s;
-    const w = Math.abs(k) > 0.1 ? Math.max(0, (W * c - H * s) / k) : Math.max(W, H), h = Math.abs(k) > 0.1 ? Math.max(0, (H * c - W * s) / k) : Math.min(W, H);
-    return { c: [cx, cy], w: w || W, h: h || H, a };
-  }
-  const u = (u0 + u1) / 2, v = (v0 + v1) / 2;
-  return { c: [u * ca - v * sa, u * sa + v * ca], w: u1 - u0, h: v1 - v0, a };
+  const L = (it.prims || []).filter((p) => p.t === 'text');
+  if (!L.length) return null;
+  const a = L[0].rot || 0, ca = Math.cos(a), sa = Math.sin(a);
+  // satırlar ilk satırın eksenlerine taşınır; sınır orada alınır (dünya kutusundan geri hesap 45° dolayında belirsizdir)
+  const b = primsBBox(L.map((p) => ({ ...p, x: p.x * ca + p.y * sa, y: -p.x * sa + p.y * ca, rot: (p.rot || 0) - a })));
+  if (!b) return null;
+  const u = (b[0] + b[2]) / 2, v = (b[1] + b[3]) / 2;
+  return { c: [u * ca - v * sa, u * sa + v * ca], w: b[2] - b[0], h: b[3] - b[1], a };
 }
 
 /** Yazı çerçevesi: kind 'circles' | 'slots' | 'rectangles'; off: boşluk; size: sabit boyut {w, h} (yoksa yazıya göre) */
