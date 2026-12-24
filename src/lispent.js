@@ -37,6 +37,8 @@ function textCodes(tx, valignCode) {
   const o = [p3(10, tx.startPoint), c(40, tx.textHeight || 2.5), c(1, String(tx.text ?? '')), c(50, tx.rotation || 0), c(41, tx.xScale || 1), c(51, tx.obliqueAngle || 0), c(7, tx.styleName || 'Standard'), i(71, tx.generationFlag || 0), i(72, tx.halign), p3(11, tx.halign || tx.valign ? tx.endPoint || tx.startPoint : { x: 0, y: 0 }), p3(210, tx.extrusionDirection || Z)];
   return valignCode ? [...o, i(valignCode, tx.valign)] : o;
 }
+/** Uygulama adı kalıbı: tam ad, "ÖNEK*" ya da "*" (genel wcmatch kalıbı değil: korumalı yorumlayıcıda maliyeti sınırsız olurdu) */
+const appMatch = (v, a) => (a.endsWith('*') ? v.startsWith(a.slice(0, -1)) : v === a);
 /** XDATA (DXF çiftleri) → (-3 ("APP" (1000 . "x") …)). apps: istenen uygulama adları ("*" hepsi) */
 export function xdataList(e, apps) {
   const out = [], xd = e?._pass?.xd;
@@ -44,7 +46,7 @@ export function xdataList(e, apps) {
   let g = null, skip = false;
   for (let k = 0; k < xd.length; k++) {
     const [code, v] = xd[k];
-    if (code === 1001) { skip = !apps.some((a) => wcmatch(up(v), up(a), true)); if (!skip) { g = [String(v)]; out.push(g); } continue; }
+    if (code === 1001) { skip = !apps.some((a) => appMatch(up(v), up(a))); if (!skip) { g = [String(v)]; out.push(g); } continue; }
     if (skip || !g) continue;
     if (code >= 1010 && code <= 1013) { g.push([BigInt(code), Number(v) || 0, Number(xd[k + 1]?.[1]) || 0, Number(xd[k + 2]?.[1]) || 0]); k += 2; continue; }
     g.push(c(code, code >= 1040 && code <= 1042 ? Number(v) : code >= 1060 ? BigInt(Math.trunc(Number(v)) || 0) : String(v)));

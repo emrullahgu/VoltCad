@@ -366,7 +366,7 @@ export async function driveCommand(raw, eng) {
       // LISP c:KOMUT: bitişi izlenebilsin diye doğrudan çalıştırılır (main.js runLispCmd'in yaptığı gibi)
       lispDone = false;
       L.lisp.steps = 0;
-      L.lisp.runCommand(up).catch((err) => { if (!err?.lispCancel) msg(`${up}: ${err.message}`, true); }).finally(() => { lispDone = true; if (ed.tool?.name === 'lispask') ed.cancel(true); });
+      L.lisp.runCommand(up).catch((err) => { if (!err?.lispCancel && !err?.lispUser) msg(`${up}: ${err.message}`, true); }).finally(() => { lispDone = true; if (ed.tool?.name === 'lispask') ed.cancel(true); });
     } else ed.run(name0);
     for (let guard = 0; guard < 1e6; guard++) {
       await tick();
@@ -375,8 +375,12 @@ export async function driveCommand(raw, eng) {
       const active = !!(ed.tool || ed.lispSelect || ed.pendingCommand);
       if (!active) { if (!lispDone) { await tick(10); continue; } break; }
       if (ed.tool?.busy) { await tick(5); continue; } // araç eşzamansız hazırlanıyor (pano okuma): belirteçler bekler
-      if (!eng.q.length) break; // betik bitti: komut kullanıcıya bırakılır (AutoCAD gibi)
-      if (eng.peek() === CANCEL_TOKEN) { eng.q.shift(); ed.cancel(); continue; } // Esc: yalnız bu komut iptal
+      if (!eng.q.length) { // artımlı (command …): sonraki çağrı beklenir; betik/LISP bittiyse komut kullanıcıya bırakılır (AutoCAD gibi)
+        state.feeding = false;
+        try { if (!(await eng.more())) break; } catch (err) { ed.cancel(true); if (err?.scrCancel) break; throw err; }
+        state.feeding = true; continue;
+      }
+      if (eng.q[0] === CANCEL_TOKEN) { eng.q.shift(); ed.cancel(); continue; } // Esc: yalnız bu komut iptal
       state.feeding = false;
       const tv = await eng.next(); // LISP belirteçleri burada değerlendirilir (ör. göreli nokta)
       state.feeding = true;
@@ -444,6 +448,8 @@ registerLispInstaller((lisp, host) => {
     const wrapped = async (args) => { state.depth++; try { return await cmd0(args); } finally { state.depth--; } };
     wrapped.__actrec = true;
     host.command = wrapped;
+    // artımlı (command …) da iç içe sayılır: makro oynarken LISP'in komutları düzenleyiciyle değil motorla çalışır
+    for (const k of ['lispCommand', 'endCommand', 'cancelCommand']) { const f = host[k]; if (typeof f === 'function') host[k] = async (a) => { state.depth++; try { return await f(a); } finally { state.depth--; } }; }
   }
   if (host) SYSVARS.bindContext(host);
   const docOf = (ip) => ip?.host?.doc || host?.doc;

@@ -29,7 +29,7 @@ export function installExtraFns(ip) {
   });
   d('CVUNIT', ([v, from, to]) => { const f = (x) => cvunit(toNum(x), str(from), str(to)); if (!Array.isArray(v)) return f(v); const r = v.map(f); return r.includes(null) ? null : r; });
   // --- dizeler
-  d('VL-STRING-TRANSLATE', ([from, to, s]) => { const F = str(from), O = str(to); return [...str(s)].map((ch) => { const i = F.indexOf(ch); return i >= 0 && i < O.length ? O[i] : ch; }).join(''); });
+  d('VL-STRING-TRANSLATE', ([from, to, s]) => { const O = [...str(to)], m = new Map(); [...str(from)].forEach((ch, i) => { if (!m.has(ch)) m.set(ch, O[i]); }); return [...str(s)].map((ch) => m.get(ch) ?? ch).join(''); });
   d('VL-STRING-POSITION', ([ch, s, st, end]) => { const x = String.fromCharCode(N(ch)), S = str(s); const i = truthy(end) ? S.lastIndexOf(x, st == null ? undefined : S.length - 1 - N(st)) : S.indexOf(x, st == null ? 0 : N(st)); return i < 0 ? null : BigInt(i); });
   d('VL-STRING-ELT', ([s, i]) => { const k = N(i); if (k < 0 || k >= str(s).length) throw new LispError(t('dizin sınır dışında: {i}', { i: k })); return BigInt(s.charCodeAt(k)); });
   d('VL-STRING-MISMATCH', ([a, b, p, q, ci]) => { let x = str(a).slice(p == null ? 0 : N(p)), y = str(b).slice(q == null ? 0 : N(q)); if (truthy(ci)) { x = x.toUpperCase(); y = y.toUpperCase(); } let k = 0; while (k < x.length && k < y.length && x[k] === y[k]) k++; return BigInt(k); });

@@ -30,6 +30,7 @@ import { renderCalc, selectionLengthM } from './ui/calc-panel.js';
 import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
 import { encodeVcad, decodeVcad, isZip } from './vcadfile.js';
 import { vcadVersionOf, VCAD_VERSION } from './vcad-migrate.js';
+import { undoBegin, undoEnd, isGroupOpen } from './undomem.js';
 import { registry as EXT, setHost, getHost, savePathNeedsRewrite, runSaveHandlers, getSysvar, setSysvar, holdTabs } from './ext-api.js';
 import { createSaver } from './savedrawing.js'; // Ü2.5
 import { editMTextPlain, mtextPlain } from './text/mtext.js';
@@ -378,11 +379,11 @@ $('#cmdForm').addEventListener('submit', async (e) => {
   if (s.startsWith('(') || /^![^\s]+$/.test(s)) {
     // AutoCAD gibi: komut satırında LISP ifadesi; etkin araç nokta bekliyorsa sonuç nokta olarak verilir
     try {
-      const r = await lisp.evalString(s.startsWith('!') ? s.slice(1) : s);
+      const r = await oneUndo('LISP', () => lisp.evalString(s.startsWith('!') ? s.slice(1) : s));
       if (editor.tool && Array.isArray(r) && r.length >= 2 && r.every((x) => typeof x === 'number' || typeof x === 'bigint')) editor.tool.onPoint?.([Number(r[0]), Number(r[1])]);
       else if (editor.tool?.name === 'lispask' && r != null) editor.tool.onValue?.(lispShow(r, true));
       else lispPrint('\n' + lispShow(r));
-    } catch (err) { lispPrint('\n; hata: ' + err.message); toast(t('LISP hatası: {msg}', { msg: err.message }), true); }
+    } catch (err) { if (err.lispUser || err.lispCancel) return; lispPrint('\n; ' + t('hata: {msg}', { msg: err.message })); toast(t('LISP hatası: {msg}', { msg: err.message }), true); }
     return;
   }
   editor.input(v);
@@ -428,6 +429,7 @@ function acceptTyped() { return app.cmdline ? app.cmdline.accept() !== false : t
 function escapeAll() {
   try { cmdEngine.abort(); } catch { /* yok say (betik motoru henüz yok) */ }
   if (editor.cancel() === true) { $('#cmdInput').value = ''; app.cmdline?.hide(); return; } // Ü1.3: şeffaf komut iptal, dış komut sürer
+  try { lisp.abort(); } catch { /* yok say */ } // istem beklemeyen uzun LISP döngüsü
   $('#cmdInput').value = ''; app.cmdline?.hide();
   document.querySelectorAll('.menu.open').forEach((m) => m.classList.remove('open'));
   if (document.activeElement && document.activeElement !== canvas && !$('#dlg').open) document.activeElement.blur?.();
@@ -1888,7 +1890,9 @@ const lispHost = {
   getString: (prompt, spaces) => editor.ask('string', prompt.replace(/^\n+/, ''), null, { spaces }),
   getSelection: (prompt) => editor.askSelection(prompt.replace(/^\n+/, '')),
   get prevSelection() { return previousIds(editor); }, set prevSelection(v) { savePrevious(editor, v); }, // Ü3.2: komutlarla ortak "Önceki" küme
-  command: (args) => cmdEngine.run(args),
+  breathe: true, // uzun LISP döngüsünde Esc işlenir
+  command: (args) => cmdEngine.run(args), lispCommand: (args) => cmdEngine.lispCommand(args), endCommand: () => cmdEngine.endCommand(), cancelCommand: () => cmdEngine.cancelCommand(),
+  commandActive: () => cmdEngine.commandActive(), commandName: () => cmdEngine.commandName(),
   vfs: new Map(),
   onVfsChange: () => { clearTimeout(lispHost._vt); lispHost._vt = setTimeout(async () => { try { await IDB.put('lisp-vfs', [...lispHost.vfs.entries()]); } catch { /* yok say */ } if (!$('#tab-lisp').classList.contains('hidden')) renderLisp(); }, 200); },
   pickFile: async (accept) => {
@@ -1900,22 +1904,26 @@ const lispHost = {
   loadSource: async (name) => { const lib = await getLispLib(); const f = lib.find((x) => nameKey(x.name) === nameKey(name) || nameKey(x.name) === nameKey(name + '.lsp')); return f?.code ?? null; },
 };
 const lisp = new Lisp(lispHost);
-const cmdEngine = new CommandEngine({ get doc() { return doc; }, editor, app, getPoint: lispHost.getPoint, getString: lispHost.getString, getSelection: lispHost.getSelection,
+const cmdEngine = new CommandEngine({ get doc() { return doc; }, editor, app, getPoint: lispHost.getPoint, getString: lispHost.getString, getSelection: lispHost.getSelection, lisp, print: lispPrint,
   evalLisp: (s) => lisp.evalString(s), runLispCommand: (n) => runLispCmd(n),
   get lastPoint() { return lispHost.lastPoint; }, set lastPoint(v) { lispHost.lastPoint = v; },
   get prevSelection() { return lispHost.prevSelection; }, set prevSelection(v) { lispHost.prevSelection = v; } });
+Object.assign(lispHost, cmdEngine.feeds({ getPoint: lispHost.getPoint, getString: lispHost.getString, getSelection: lispHost.getSelection })); // betikten başlatılan LISP'in girdisi sıradaki belirteçlerdir
 const runLispCmd = (name) => holdTabs(callLispCmd(name));
+/** Bir LISP komutu tek geri alma adımıdır (AutoCAD); rutin kendi UNDO Begin/End grubunu açtıysa o geçerlidir */
+async function oneUndo(label, fn) { const d = doc, own = !isGroupOpen(d); if (own) undoBegin(d, label); try { return await fn(); } finally { if (own) undoEnd(d); } }
 async function callLispCmd(name) {
   if (!lisp.commandFn(name)) return false;
   lispPrint('\n' + t('Komut: {name}', { name: name.toUpperCase() }));
   lisp.steps = 0;
-  try { await lisp.runCommand(name); }
-  catch (err) { if (!err.lispCancel) { lispPrint('\n; ' + t('hata: {msg}', { msg: err.message })); toast(`${name}: ${err.message}`, true); } else lispPrint('\n*' + t('İptal') + '*'); }
+  try { await oneUndo(name.toUpperCase(), () => lisp.runCommand(name)); }
+  catch (err) { if (err.lispUser || err.lispExit) { /* rutin kendi iletisini yazdı */ } else if (!err.lispCancel) { lispPrint('\n; ' + t('hata: {msg}', { msg: err.message })); toast(`${name}: ${err.message}`, true); } else lispPrint('\n*' + t('İptal') + '*'); }
   finally { if (editor.tool?.name === 'lispask') editor.cancel(true); app.prompt(t('Komut:')); renderer.request(); }
   return true;
 }
 app.lispCommand = (name) => {
   const n = name.toUpperCase();
+  if (n === 'RESUME' || n === 'RSCRIPT') { ensureDrawing(); holdTabs(scriptRun(n, () => (n === 'RESUME' ? cmdEngine.resumeScript() : cmdEngine.restartScript()))); return true; }
   if (n === 'APPLOAD' || n === 'VLIDE' || n === 'LISP') { showTab('lisp'); return true; }
   if (n === 'SCRIPT' || n === 'SCR') { importDialog('.scr', [{ name: t('AutoCAD script'), extensions: ['scr'] }]); return true; }
   if (n === 'PUBLISH') { publishLayouts(); return true; }
@@ -2053,7 +2061,7 @@ async function evalLispFile(name, code, store) {
     lispPrint('\n' + t('{name} yüklendi.', { name }));
     if (store) await setLispLib(libUpsert(await getLispLib(), name, code)); // Ü0 Y-3: yeni kayıt otomatik yüklemeye eklenmez (autoload:false)
     toast(t('{name} yüklendi', { name }));
-  } catch (err) { lispPrint('\n; ' + t('{name}: hata: {msg}', { name, msg: err.message })); toast(`${name}: ${err.message}`, true); }
+  } catch (err) { if (err.lispExit) return; lispPrint('\n; ' + t('{name}: hata: {msg}', { name, msg: err.message })); toast(`${name}: ${err.message}`, true); }
   if (!$('#tab-lisp').classList.contains('hidden')) renderLisp();
 }
 const runScript = (name, text) => holdTabs(playScript(name, text));
@@ -2061,8 +2069,11 @@ async function playScript(name, text) {
   ensureDrawing();
   lispPrint('\n' + t('Betik: {name}', { name }));
   lisp.steps = 0;
-  try { await cmdEngine.run(parseScript(text)); toast(t('{name} çalıştırıldı ({size} nesne)', { name, size: doc.items.size })); renderLayers(); renderer.zoomExtents(); }
-  catch (err) { lispPrint('\n; ' + t('betik hatası: {msg}', { msg: err.message })); toast(t('Betik hatası: {msg}', { msg: err.message }), true); }
+  await scriptRun(name, () => cmdEngine.runScript(parseScript(text), name));
+}
+async function scriptRun(name, fn) {
+  try { await fn(); toast(t('{name} çalıştırıldı ({size} nesne)', { name, size: doc.items.size })); renderLayers(); renderer.zoomExtents(); }
+  catch (err) { if (cmdEngine.suspended) lispPrint('\n' + t('Betik askıda; sürdürmek için RESUME yazın.')); if (err.lispCancel) { app.prompt(t('Komut:')); return; } lispPrint('\n; ' + t('betik hatası: {msg}', { msg: err.message })); toast(t('Betik hatası: {msg}', { msg: err.message }), true); }
 }
 async function renderLisp() {
   const box = $('#tab-lisp');
