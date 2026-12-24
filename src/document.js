@@ -574,7 +574,7 @@ export function transformEntity(e, m, opts) {
     if (t !== e) tp(e.alignmentPoint, M);
     const r0 = t.rotation || 0, h = t.textHeight = (t.textHeight || 2.5) * sc;
     if (!mir) t.rotation = r0 + a;
-    else if (opts?.mirrText) { t.rotation = a - r0 + Math.PI; toggleBackward(t); }
+    else if (opts?.mirrText) { t.rotation = Math.atan2(-Math.sin(a - r0), -Math.cos(a - r0)); toggleBackward(t); }
     else { const r = readableMirror(a - r0, r0); t.rotation = r.rot; reseatText(t, { flipU: r.flipU, h, width: () => textWidth(cleanText(typeof t.text === 'string' ? t.text : ''), h) * (t.xScale > 0 ? t.xScale : 1) }); }
     return;
   }

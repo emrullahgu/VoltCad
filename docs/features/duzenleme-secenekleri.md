@@ -27,7 +27,7 @@ Kod: `src/editgeom.js` (köşe, uzunluk, geçiş eğrisi), `src/joincurves.js` (
 - Kapalı polyline ile ayrı bir nesne arasında yalnız `kırpMa` (No trim) modunda yay eklenir.
 - Polyline seçeneği tüm doğru–doğru köşeleri işler. FILLET'te eski köşe yayları yeni yarıçapla yenilenir; yarıçap 0 ise kaldırılır.
 - Paralel iki doğruda yay, aradaki uzaklığın yarısı yarıçaplı yarım dairedir; yarıçap ayarına bakılmaz.
-- Yeni yay ya da pah, iki nesne aynı katmandaysa onların ortak özelliklerini, değilse geçerli özellikleri alır.
+- Yeni yay ya da pah, iki nesne aynı katmandaysa onların ortak özelliklerini (renk, çizgi tipi ve ölçeği, çizgi kalınlığı, saydamlık, kalınlık), değilse geçerli özellikleri alır.
 
 ## PEDIT Çoklu → Birleştir
 
@@ -56,6 +56,7 @@ Sonuç ilk seçilen polyline'ın yerini alır ve onun özelliklerini taşır. Ge
 - Öznitelikler AutoCAD'deki gibi etiketlerine (ATTDEF) döner; değerler gerekliyse BURST kullanın.
 - Eşit olmayan ölçekli blokta daire ve yay kesin elipse, spline spline'a dönüşür. İç içe blok eksenleri dik kalıyorsa blok olarak kalır, eğiliyorsa parçalanır.
 - Çok büyük blok (sınırdan çok nesne oluşturacak olan) parçalanmaz, olduğu gibi kalır ve ileti nedeni söyler. Aynı ileti "parçalanabilir" kapalı, boş, tanımı eksik ve kilitli katmandaki nesneleri de sayar.
+- Desenli tarama desen çizgilerine (nokta deseni noktalara) ayrılır ve kaynağın katmanını, rengini taşır. Dolu ve gradyan tarama sınır çizgisine döner. Sınırdan çok çizgi çıkacaksa parçalanmaz.
 - Elips ve spline parçalanmaz (AutoCAD). Polyline'ın genişliği yitirilir; ileti bunu bildirir.
 
 ## Nesnenin kimliği ve kopyası

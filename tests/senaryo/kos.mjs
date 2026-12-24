@@ -1,5 +1,6 @@
 // Rastgele düzenleme oturumu: her adımdan sonra belge denetimi; sonda hepsi geri alınır (ilk belgeyle birebir) ve yinelenir.
 import { segments, oneWay } from './nesneler.mjs';
+import { addConstraintsToDoc } from '../../src/constraints.js';
 import { tess, I, newTessPass } from '../../src/geometry.js';
 import { randomDoc, randomInput, feed, snap, check, firstDiff, CURVES, TYPES, rng } from './surucu.mjs';
 
@@ -27,11 +28,21 @@ export function geometryRule(doc, cmd, ops, at = [0, 0]) {
   return null;
 }
 
-export async function session(seed, { steps = 12, at = null, types = null, cmds = null, n = 14, log = null, wrap = null } = {}) {
+export async function session(seed, { steps = 12, at = null, types = null, cmds = null, n = 14, log = null, wrap = null, cons = false } = {}) {
   const r = rng(seed);
   at ??= r.pick([[0, 0], [0, 0], [4.5e5, 4.42e6], [-3e6, 7e6]]);
   types ??= r.chance(0.6) ? CURVES : TYPES;
   const R = randomDoc(r, { at, types, n }), { doc, ed } = R;
+  if (cons) { // geometrik kısıtlar: her türden, açık katmandaki nesneler arasında
+    const free = doc.order.filter((id) => { const it = doc.items.get(id); return doc.isVisible(it) && !doc.isLocked(it); }), of = (t) => free.filter((id) => doc.items.get(id).e.type === t);
+    const L = of('LINE'), C = [...of('CIRCLE'), ...of('ARC')], list = [];
+    for (const id of L) if (r.chance(0.4)) list.push({ type: r.pick(['HOR', 'VER', 'FIX']), a: { id } });
+    if (L.length > 1) { const [p, q] = L; list.push({ type: 'COIN', a: { id: p, k: 'p1' }, b: { id: q, k: 'p0' } }, { type: r.pick(['PAR', 'PERP', 'EQ']), a: { id: p }, b: { id: q } }); }
+    if (C.length) list.push({ type: 'RAD', a: { id: C[0] }, value: 5 });
+    if (C.length > 1) list.push({ type: 'CONC', a: { id: C[0] }, b: { id: C[1] } });
+    if (list.length) addConstraintsToDoc(doc, list);
+    doc.undoStack = [];
+  }
   if (wrap) R.wrap = wrap; // donma ararken süre sınırı
   const first = snap(doc), trail = [];
   const fail = (why) => { const err = new Error(`tohum ${seed}: ${why}\n  iz: ${trail.slice(-3).join('\n      ')}`); err.why = why; throw err; };
@@ -60,7 +71,7 @@ export async function session(seed, { steps = 12, at = null, types = null, cmds 
       const a = JSON.parse(before).order, now = new Map(doc.order.map((id) => [id, doc.items.get(id).e]));
       for (const [id, e] of a) if (e.layer === 'KILIT' && !e._dassoc && !e._hassoc && plain(now.get(id)) !== plain(e)) fail(`${cmd}: kilitli katmandaki ${e.type} #${id} değişti`);
       if (doc.undoStack.length > depth) { // bu komutun adımları geri alınınca önceki belge birebir döner, yineleyince aynı sonuç
-        const g = geometryRule(doc, cmd, doc.undoStack.slice(depth), at); if (g) fail(`${cmd}: ${g}\n    ${JSON.stringify(doc.undoStack.slice(depth).map((o) => o.changes.map((c) => [c.before, c.after]))).slice(0, 1500)}`);
+        const g = !cons && geometryRule(doc, cmd, doc.undoStack.slice(depth), at); if (g) fail(`${cmd}: ${g}\n    ${JSON.stringify(doc.undoStack.slice(depth).map((o) => o.changes.map((c) => [c.before, c.after]))).slice(0, 1500)}`);
         const after = snap(doc), kn = doc.undoStack.length - depth;
         for (let i = 0; i < kn; i++) ed.input('U');
         const d = firstDiff(before, snap(doc)); if (d) fail(`${cmd} geri al: ${d}`);

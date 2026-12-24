@@ -14,7 +14,8 @@ test(`rastgele oturum: bütün komutlar (tohum ${a}–${b})`, async () => { for 
 test('rastgele oturum: geometri komutları', async () => { for (let s = a; s <= b; s++) await session(s, { cmds: GEO }); });
 test('rastgele oturum: kopya, pano, grup, OOPS', async () => { for (let s = a; s <= b; s++) await session(s, { cmds: PANO }); });
 // daha önce hata bulan tohumlar
-test('rastgele oturum: bulunan hataların tohumları', async () => { for (const s of [283, 303, 798, 990, 1225, 2718, 2915, 10052, 10403]) { await session(s); await session(s, { cmds: GEO }); } });
+test('rastgele oturum: bulunan hataların tohumları', async () => { for (const s of [283, 303, 798, 990, 1225, 2718, 2915, 10052, 10403, 20998]) { await session(s); await session(s, { cmds: GEO }); } await session(21037, { cmds: PANO }); });
+test('rastgele oturum: geometrik kısıtlı nesneler', async () => { for (let s = a; s <= b; s++) await session(s, { cons: true, n: 10, types: ['line', 'line', 'line', 'arc', 'circle', 'pline', 'insert', 'dimLin'] }); });
 // art arda kırpılan yay ve elips yayında açıklığı ~0 kalan parça tam elips / daire olarak çiziliyordu
 test('rastgele oturum: art arda KIRP, kısalan yaylar', async () => {
   for (let s = 40; s <= 70; s++) await session(s, { cmds: ['TRIM', 'TRIM', 'TRIM', 'MIRROR', 'BREAK', 'OOPS', 'EXTEND', 'SCALE', 'ROTATE'], steps: 20, types: ['earc', 'ellipse', 'poly2d', 'line', 'arc', 'pline', 'spline', 'splineFit'], at: [0, 0] });

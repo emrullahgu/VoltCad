@@ -27,8 +27,8 @@ UZAT artık **açık LWPOLYLINE'ın yay uç parçasını** kendi çemberi üzeri
 ## Kabuller ve sınırlamalar
 - Çizgi, yay, daire ve (LW)POLYLINE kenarları analitik. ELLIPSE/SPLINE (hedef ya da kenar) gerçek eğri denklemiyle (curves.js) çözülür: eğri 256–4096 noktada örneklenip işaret değişimi aranır, kök gerçek eğri üzerinde ikiye bölmeyle (60 adım) bulunur; eğri–eğri kesişimi örnek çokgenlerinden başlatılıp Newton (2×2) ile iyileştirilir. Bir örnek aralığında iki kez kesen (çok sığ) ya da yalnız teğet değen kesişimler bulunamayabilir.
 - XLINE/RAY sınır kutusu olmadığından bu sürümde çizilmez ve seçilemez; "görünür nesne" kuralı gereği kesici/sınır da sayılmaz (önceki davranış).
-- Blok, yazı, ölçü, katı dolgu gibi diğer kenarlar çizim ilkelleriyle (doğru parçaları) temsil edilir (önceki davranış).
-- Nesnenin kendisiyle kesişimi kesici sayılmaz (önceki davranış). Çakışık (üst üste) doğrular kesişim üretmez.
+- Blok, ölçü, katı dolgu gibi diğer kenarlar çizim ilkelleriyle (doğru parçaları) temsil edilir. Yazı ve çok satırlı yazı, satırlarını saran ve yazıyla dönen kutusuyla kenardır; genişlik yazı tipi ölçüsünden kestirilir. Blok ve ölçü içindeki yazı kenar değildir.
+- Polyline kendini kestiği yerden de kırpılır: Hızlı kipte her zaman, kenar seçiliyse yalnız kendisi de kenarsa. 2000 ve üzeri parçalı polyline'da, kendini kesen spline'da ve UZAT'ta kendisi kenar sayılmaz. Çakışık (üst üste) doğrular kesişim üretmez.
 - Kenar seçiminde (K) yalnız iç noktada kesişim sayılır; kenara yalnız ucuyla değen nesne kırpılmaz. Kilitli katmandaki nesneler tıklanarak kenar seçilemez ve çitle kırpılmaz/uzatılmaz; hızlı modda yine kesici/sınırdır.
 - Çitle kırpmada kenarlar işlem öncesi çizimden alınır: aynı çitle kırpılan nesneler birbirine ilk hâlleriyle kesicidir.
 - Kenar uzantısı "Uzat"ta SPLINE kenarı uzatılmaz (yalnız çizgi, yay, açık polyline uç parçaları ve elips yayı). Tüm çizim taranır (sınır kutusuyla süzülmez); çok büyük çizimlerde tıklama başına süre artabilir.
