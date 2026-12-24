@@ -19,6 +19,7 @@ import {
 import { pageFromRecord } from '../dxf/tableprops.js';
 import { pdfOptions, plotLayout, plotWindow, outputName, layoutLimitsOf, drawingLimits } from '../plot/plotcalc.js';
 import { pageToSvg } from '../plot/svg.js';
+import './plotfont.js'; // Kiril, Arapça, Çince… için yazı tipi (EXT.autoPlotFont)
 import { deviceList, deviceKind, printSvg } from '../plot/devices.js';
 import { plotSteps, initialState, nextStep, stepSpec, applyAnswer } from '../plot/cmdline.js';
 import { scalePicker } from './scalelist.js';
@@ -152,6 +153,7 @@ export async function runPlot(setup, ctx, H = getHost(), { copies = 1, toFile = 
   if (!P.win) { say(t('Yazdırılacak alan yok'), true); return false; }
   lastSetup = s;
   for (const m of plotNotes(P, s)) say(m, true);
+  P.opts.onMissing = missingFont;
   const cancelled = () => { say(t('Yazdırma iptal edildi')); return false; };
   const base = s.title.drawing || baseName(H);
   try {
@@ -450,6 +452,7 @@ export async function fullPreview(H = getHost(), setup = null, ctx = null, back 
   }
   return res;
 }
+const missingFont = (chars) => say(t('Yazı tipinde bulunmayan karakterler "?" basıldı: {list}. Bu karakterleri içeren bir yazı tipi seçin.', { list: [...chars].slice(0, 20).join(' ') + ([...chars].length > 20 ? ' …' : '') }), true);
 const imgSkipped = (n) => say(tn('{n} resim çok büyük olduğu için çıktıya eklenemedi; PDF çıktısı kullanın', n), true); // Ü2.4
 async function previewDlg(H, setup, ctx, wait) {
   const c = ctx || plotContext(H);

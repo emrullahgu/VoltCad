@@ -201,9 +201,12 @@ export function jobChars(pages) {
       for (const ch of String(p.str)) if (needsUnicodeFont(ch) && !/\s/.test(ch)) out.add(ch);
     }
   };
-  for (const pg of pages || []) { visit(pg.doc, pg.opts?.skipLayer); visit(pg.opts?.layout?.modelDoc, pg.opts?.skipLayer); }
+  const add = (s) => { if (needsUnicodeFont(s)) for (const ch of String(s)) if (needsUnicodeFont(ch) && !/\s/.test(ch)) out.add(ch); };
+  for (const pg of pages || []) { for (const v of Object.values(pg.opts?.title || {})) add(v); visit(pg.doc, pg.opts?.skipLayer); visit(pg.opts?.layout?.modelDoc, pg.opts?.skipLayer); }
   return out;
 }
+/** needed içinde yazı tiplerinin hiçbirinde bulunmayan karakterler */
+export const missingOf = (fonts, needed) => [...needed].filter((ch) => !fonts.some((f) => f?.gid(ch)));
 /** needed içinde yazı tipinde bulunmayan karakterler */
 export const missingChars = (font, needed) => [...needed].filter((ch) => !font?.gid(ch));
 /**
@@ -219,6 +222,19 @@ export async function pickFont(list, needed, load) {
     if (!m) break;
   }
   return best && (miss < needed.size || !needed.size) ? best : null;
+}
+
+/** pickFont, sonra kalan karakterler için ek yazı tipleri (en çok 4; ör. Arapça + Çince): [{font, label}] */
+export async function pickFonts(list, needed, load) {
+  const out = [];
+  let left = needed;
+  do {
+    const f = await pickFont(list, left, load);
+    if (!f) break;
+    out.push(f);
+    left = new Set(missingChars(f.font, left));
+  } while (left.size && out.length < 4);
+  return out;
 }
 
 const safeFile = (s) => String(s || 'sayfa').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/^\.+/, '').trim().slice(0, 100) || 'sayfa';

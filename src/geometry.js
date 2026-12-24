@@ -408,6 +408,7 @@ export function tess(e, ctx, out) {
     if (st?.sx) { q.sx = st.sx; if (st.bx) q.bx = st.bx; } // u2-9-shx-font: SHX ana / büyük yazı tipi (çizici çözümler)
     if (st?.tf) q.tf = st.tf; // TrueType dosya anahtarı (kullanıcı aile eşlemesi)
     if (st?.fb) q.fb = true;
+    if (lw != null) q.lw = lw; // r5-plot: SHX yazı nesne kalınlığıyla çizdirilir
     out.push(q);
   };
 
@@ -449,7 +450,7 @@ export function tess(e, ctx, out) {
       const hasBulge = verts.some((v) => v.bulge);
       const n0 = out.length;
       pl(pts, closed, hasBulge, mo);
-      if (w > 0) out[out.length - 1] && (out[out.length - 1].width = w);
+      if (w > 0 && out.length > n0) out[out.length - 1].width = w * Math.sqrt(Math.abs(mo[0] * mo[3] - mo[1] * mo[2])); // r5-plot: ölçekli blokta genişlik de ölçeklenir
       // Ü1.1: yaylı polylinede tesselasyon noktaları köşe değildir — gerçek köşeler (END) ve parça ortaları (MID; yay
       // parçasında yayın orta noktası) ilkelde taşınır (editor.snapsOf). Düz polylinede noktalar zaten köşedir.
       if (hasBulge && out.length > n0) out[out.length - 1].sn = polySnapPts(verts, closed, mo);
@@ -622,7 +623,7 @@ export function tess(e, ctx, out) {
       // desen çizgileri dünya koordinatında (kesik uzunluklarıyla), ada biçimi (DXF 75) ve gradyan: src/hatchpat.js
       const lines = solid ? null : transformDefLines(defLinesOf(e), mo);
       const grad = solid ? gradientSpec(e) : null;
-      fill(selectRingsByStyle(rings, e.hatchStyle), mo, { hatch: !solid, lines, alpha: solid ? 1 : 0.12, ...(grad ? { gradient: { ...grad, angle: grad.angle + Math.atan2(mo[1], mo[0]) } } : {}) });
+      fill(selectRingsByStyle(rings, e.hatchStyle), mo, { ...(lw != null && !solid ? { lw } : {}), hatch: !solid, lines, alpha: solid ? 1 : 0.12, ...(grad ? { gradient: { ...grad, angle: grad.angle + Math.atan2(mo[1], mo[0]) } } : {}) });
       if (!solid) {
         // desen çizgileri ayrı ilkel olarak üretilir (sınır içine kırpılır)
         const last = out[out.length - 1];

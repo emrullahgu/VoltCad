@@ -1,6 +1,8 @@
 // Ölçekli vektörel PDF çıktı (plot). Harici kütüphane kullanmaz.
 // Yazı tipi: PDF standart Helvetica + Türkçe glifler için /Differences (cp1254 konumları).
 import { withVpLayers } from './vplayers.js'; // u2-10a
+import { visualText } from './plot/bidi.js'; // r5-plot: Arapça / İbranice
+import { layoutShx, shxEnabled } from './shx/registry.js'; // r5-plot: SHX yazı tek çizgili çizdirilir
 import { vpView, vpClipRings, vpBorderPrims } from './plot/vpview.js'; // r5-plot
 import { displayColor, hexToRgb } from './colors.js';
 import { textWidth } from './geometry.js';
@@ -51,6 +53,7 @@ function encText(s) {
 }
 
 const n = (v) => (Math.abs(v) < 1e-9 ? '0' : (+v.toFixed(3)).toString());
+const n5 = (v) => (Math.abs(v) < 5e-6 ? '0' : (+v.toFixed(5)).toString().replace(/^(-?)(\d)e-5$/, '$10.0000$2')); // dönüşüm katsayısı: uzun yazıda 0,1 mm kaymasın
 /** Ü4.1 / u4-plot: SVG çevirici (src/plot/svg.js) metin kodlamasını geri çözmek için */
 export const PDF_ENC = Object.freeze({ TR, W1252, SYM, DING });
 /** Ü4.1: katman yazdırılır mı — "Yazdırma" bayrağı kapalı (L.plot === false) ya da Defpoints katmanı ÇİZİLMEZ (AutoCAD gibi) */
@@ -152,6 +155,7 @@ async function pageContent(doc, o) {
     if (J !== curCap) { ops.push(`${J} J`); curCap = J; }
     if (jn !== curJoin) { ops.push(`${jn} j`); curJoin = jn; }
   };
+  const capJoin = (v) => { if (v !== curCap) { ops.push(`${v} J`); curCap = v; } if (v !== curJoin) { ops.push(`${v} j`); curJoin = v; } };
   const shadings = []; // sayfa kaynakları: gradyan gölgelemeleri
   // Ü4.6: PDF katmanları (OCG, katman başına), saydamlık (ExtGState), raster görüntü (IMAGE / OLE önizlemesi) ve gömülü font
   const ocgs = [], ocByKey = new Map(), extG = new Map(), imgReq = [], fontRes = new Set();
@@ -194,7 +198,7 @@ async function pageContent(doc, o) {
     if (!o.useLw && !st) return o.lineMm * lwk; // tablo uygulanırken nesne kalınlıkları her zaman çizdirilir (AutoCAD gibi)
     const L = doc.layers.get(p.layer);
     const v = p.lw ?? L?.lw;
-    return (v == null ? o.lineMm : Math.max(0.05, v / 100)) * lwk;
+    return (v == null || v < 0 ? o.lineMm : Math.max(0.05, v / 100)) * lwk;
   };
   let ltk = null; // PSLTSCALE=1 iken pafta penceresinde desen ölçeği: kâğıt k (pencere ölçeğinden bağımsız)
   const ltDef = (p) => { const name = p.lt ?? doc.layers.get(p.layer)?.lt; return name ? doc.ltypes.get(name) : null; };
@@ -214,32 +218,57 @@ async function pageContent(doc, o) {
     return arr.map((a) => a.v);
   };
 
-  const EF = o.font && typeof o.font.encode === 'function' ? o.font : null; // Ü4.6: gömülü Unicode yazı tipi (src/ttf.js EmbeddedFont)
+  // Ü4.6: gömülü Unicode yazı tipleri (src/ttf.js EmbeddedFont; önizlemede src/plot/svgfont.js SvgFont). Dizi: karakter ilk bulunduğu yazı tipiyle basılır
+  const EFS = (Array.isArray(o.font) ? o.font : [o.font]).filter((f) => f && typeof f.encode === 'function');
+  /** Yazının Tf/Tj işleçleri ve genişliği (pt). size: büyük harf yüksekliği, fs: Helvetica punto */
+  const textBody = (str, size, fs = size / 0.718) => {
+    if (!EFS.length || !(o.fontMode === 'always' || needsUnicodeFont(str))) return { body: textOps(str, fs), w: textWidth(str, size) };
+    let runs = [];
+    if (EFS[0].svg) runs = [{ f: EFS[0], s: String(str), u: null }]; // biçimlendirme ve sıra tarayıcıda
+    else for (const x of visualText(str)) { // gömülü yazı tipinde olan karakterler bir koşu, olmayanlar Helvetica / Symbol koşusu
+      let c = x.ch, f = EFS.find((q) => q.has(c)) || null;
+      if (!f && x.b) { c = x.b2 ? x.b2 + x.b : x.b; f = EFS.find((q) => q.has(x.b)) || null; } // sunum biçimi yok: yalın harf
+      if (!f && /\s/.test(c)) { f = EFS.find((q) => q.has(' ')) || null; if (f) c = ' '; }
+      const last = runs[runs.length - 1], cs = [...c], us = cs.length > 1 ? cs : [x.u];
+      if (last && last.f === f) { last.s += c; last.u.push(...us); } else runs.push({ f, s: c, u: us });
+    }
+    let w = 0;
+    const body = runs.map((r) => {
+      if (!r.f) { w += textWidth(r.s, size); return textOps(r.s, fs); }
+      const efs = size / r.f.capRatio; w += r.f.widthEm(r.s) * efs; fontRes.add(r.f.res);
+      return `/${r.f.res} ${n(efs)} Tf ${r.f.encode(r.s.replace(/\s/g, ' '), r.u)} Tj`;
+    }).join(' ');
+    return { body, w };
+  };
+  /** SHX stili: ekrandaki gibi tek çizgili glifler (nesnenin çizgi kalınlığıyla) + aranabilir görünmez yazı */
+  const emitShx = (p, col, size) => {
+    const L = layoutShx(p.sx, p.bx, p.str);
+    const q = size / L.above, w = L.width * q, wf = p.wf || 1, tk = Math.tan(p.obl || 0), c = Math.cos(p.rot), si = Math.sin(p.rot);
+    const dx = p.ha === 'center' ? -w / 2 : p.ha === 'right' ? -w : 0, dy = p.va === 'top' ? -size : p.va === 'middle' ? -size / 2 : p.va === 'bottom' ? L.below * q : 0;
+    const x0 = X(p.x), y0 = Y(p.y);
+    const at = (x, y) => { const v = y * q + dy, u = (x * q + dx) * wf + tk * v; return `${n(x0 + u * c - v * si)} ${n(y0 + u * si + v * c)}`; };
+    setStroke(col); setW(LWT(p)); setDash(null); if (PS) setCapJoin(); else capJoin(1);
+    const s = [];
+    for (const g of L.paths) for (let i = 0; i < g.length; i += 2) s.push(`${at(g[i], g[i + 1])} ${i ? 'l' : 'm'}`);
+    if (s.length) ops.push(s.join(' ') + ' S');
+    if (EFS[0]?.svg) return;
+    const T = textBody(p.str, size), k1 = T.w > 0 ? (w / T.w) * wf : wf; // görünmez yazı çizgilerle aynı genişliğe yayılır
+    ops.push(`BT 3 Tr ${n5(c * k1)} ${n5(si * k1)} ${n5(c * tk - si)} ${n5(si * tk + c)} ${at(0, 0)} Tm ${T.body} 0 Tr ET`);
+  };
   const emitText = (p, col) => {
     const size = p.h * k * PT * 1.0; // yazı yüksekliği ≈ büyük harf yüksekliği
     if (size < 0.8) return;
+    // SHX'te bulunmayan (ekranda "?" olan) Unicode karakterler varsa ve TrueType yazı tipi kapsıyorsa yazı onunla basılır
+    if (p.sx && shxEnabled() && !(EFS.length && needsUnicodeFont(p.str) && layoutShx(p.sx, p.bx, p.str).missing && [...p.str].every((ch) => /\s/.test(ch) || hasBuiltinGlyph(ch) || EFS.some((f) => f.has(ch))))) { emitShx(p, col, size); return; }
     setFill(col);
-    const fs = size / 0.718; // Helvetica büyük harf yüksekliği ≈ 0.718 em
-    const useEF = EF && (o.fontMode === 'always' || needsUnicodeFont(p.str));
-    let runs = null;
-    if (useEF) { // gömülü fontta olan karakterler bir koşu, olmayanlar Helvetica / Symbol koşusu
-      runs = [];
-      for (const ch of String(p.str)) {
-        const e = EF.has(ch) || (/\s/.test(ch) && EF.has(' '));
-        const last = runs[runs.length - 1];
-        if (last && last.e === e) last.s += ch; else runs.push({ e, s: ch });
-      }
-    }
-    const efs = useEF ? size / EF.capRatio : fs;
-    const wdt = (runs ? runs.reduce((a, r) => a + (r.e ? EF.widthEm(r.s) * efs : textWidth(r.s, size)), 0) : textWidth(p.str, size)) * (p.wf || 1);
+    const T = textBody(p.str, size); // Helvetica büyük harf yüksekliği ≈ 0.718 em
+    const wdt = T.w * (p.wf || 1);
     let dx = p.ha === 'center' ? -wdt / 2 : p.ha === 'right' ? -wdt : 0;
     let dy = p.va === 'middle' ? -size / 2 : p.va === 'top' ? -size : p.va === 'bottom' ? size * 0.25 : 0;
     const c = Math.cos(p.rot), si = Math.sin(p.rot), wf = p.wf || 1, tk = Math.tan(p.obl || 0);
     const tx = X(p.x) + dx * c - dy * si, ty = Y(p.y) + dx * si + dy * c;
     // Tm = döndürme · [wf tan(eğiklik); 0 1] — genişlik faktörü ve eğiklik (eğim açısı genişlikten bağımsız)
-    const body = runs ? runs.map((r) => (r.e ? `/${EF.res} ${n(efs)} Tf ${EF.encode(r.s.replace(/\s/g, ' '))} Tj` : textOps(r.s, fs))).join(' ') : textOps(p.str, fs);
-    if (runs) fontRes.add(EF.res);
-    ops.push(`BT ${n(c * wf)} ${n(si * wf)} ${n(c * tk - si)} ${n(si * tk + c)} ${n(tx)} ${n(ty)} Tm ${body} ET`);
+    ops.push(`BT ${n5(c * wf)} ${n5(si * wf)} ${n5(c * tk - si)} ${n5(si * tk + c)} ${n(tx)} ${n(ty)} Tm ${T.body} ET`);
   };
   // Ü4.4: CTB araması için nesnenin ACI indeksi (renkten giden arama 10/50/…/255'i 1..7'den ayıramaz). İpucu yalnız
   // ilkelin rengiyle tutarlıysa kullanılır (makeStyler.resolve denetler): varlığın kendi colorIndex'i, ilkel katman
@@ -249,6 +278,16 @@ async function pageContent(doc, o) {
     if (p.color) { const ci = e?.colorIndex; return ci >= 1 && ci <= 255 && e.type !== 'INSERT' ? ci : undefined; } // blok içi varlıkların indeksi bilinmez
     const L = D.layers.get(p.layer);
     return L?.aci ?? L?.colorIndex;
+  };
+  // POINT işareti (PDMODE / PDSIZE; renderer.js pointMark ile aynı biçim). PDSIZE ≤ 0: çizim alanı / pencere yüksekliğinin yüzdesi
+  let ptH = h * k * PT;
+  const pointPath = (s, x, y, mode, size) => {
+    const m = mode & 31, r = (size > 0 ? size * k * PT : ((size < 0 ? -size : 5) / 100) * ptH) / 2;
+    const seg = (a, b, c, d) => s.push(`${n(x + a)} ${n(y + b)} m ${n(x + c)} ${n(y + d)} l`);
+    if (m === 0) seg(0, 0, 0.2, 0); // nokta: kalınlık çapında
+    else if (m === 2) { seg(-r, 0, r, 0); seg(0, -r, 0, r); } else if (m === 3) { seg(-r, -r, r, r); seg(-r, r, r, -r); } else if (m === 4) seg(0, 0, 0, r / 2);
+    if (mode & 32) { for (let i = 0; i < 36; i++) s.push(`${n(x + (r / 2) * Math.cos((i * Math.PI) / 18))} ${n(y + (r / 2) * Math.sin((i * Math.PI) / 18))} ${i ? 'l' : 'm'}`); s.push('h'); }
+    if (mode & 64) s.push(`${n(x - r / 2)} ${n(y - r / 2)} m ${n(x + r / 2)} ${n(y - r / 2)} l ${n(x + r / 2)} ${n(y + r / 2)} l ${n(x - r / 2)} ${n(y + r / 2)} l h`);
   };
   const drawDoc = (D, annoView = annoViewOf(D)) => { // anno/annoscale: ANNOALLVISIBLE / pencere ölçeği (görüntü dönüşümü)
   const noPlot = new Set();
@@ -291,9 +330,10 @@ async function pageContent(doc, o) {
         continue;
       }
       if (p.t === 'pl') {
-        setStroke(col); setW(p.width ? Math.max(LWT(p), p.width * k) : LWT(p)); setDash(dashPt(p)); if (PS) setCapJoin();
+        const lwt = LWT(p), wide = p.width * k > lwt; // genişlikli polyline: uçlar düz, köşeler gönyeli (AutoCAD); çizgi kalınlığı değil geometri
+        setStroke(col); setW(wide ? p.width * k : lwt); setDash(dashPt(p)); if (wide) capJoin(0); else if (PS) setCapJoin(); else capJoin(1);
         const s = [];
-        if (p.point) { s.push(`${n(X(p.pts[0]))} ${n(Y(p.pts[1]))} m ${n(X(p.pts[0]) + 0.2)} ${n(Y(p.pts[1]))} l`); }
+        if (p.point) { pointPath(s, X(p.pts[0]), Y(p.pts[1]), +D.header?.PDMODE || 0, +D.header?.PDSIZE || 0); if (!s.length) continue; }
         else {
           let lx = NaN, ly = NaN;
           for (let i = 0; i < p.pts.length; i += 2) {
@@ -325,7 +365,7 @@ async function pageContent(doc, o) {
         // desen: sınır içine kırpılmış çizgiler
         const lines = hatchSegments(p, k);
         if (!lines.length) continue;
-        setStroke(col); setW(Math.min(LWT(p), 0.13)); setDash(null);
+        setStroke(col); setW(LWT(p)); setDash(null); // AutoCAD: tarama çizgileri de nesne / katman kalınlığıyla
         ops.push(`q ${path} W* n`);
         const s = [];
         for (const [ax, ay, bx, by] of lines) s.push(`${n(X(ax))} ${n(Y(ay))} m ${n(X(bx))} ${n(Y(by))} l`);
@@ -345,7 +385,8 @@ async function pageContent(doc, o) {
     const V = vpView(vp);
     if (!V || V.off) continue;
     const vs = V.vs;
-    const save = { X, Y, k, inWin };
+    const save = { X, Y, k, inWin, ptH };
+    ptH = vp.height * k * PT;
     const k0 = save.k;
     const Xp = (x) => (cxp + (x - cxw) * k0) * PT, Yp = (y) => (cyp + (y - cyw) * k0) * PT; // kâğıt -> pt (sabit ölçek)
     const c = vp.viewportCenter;
@@ -368,7 +409,7 @@ async function pageContent(doc, o) {
     closeOc();
     ops.push('Q');
     curStroke = ''; curFill = ''; curW = -1; curDash = ''; curCap = null; curJoin = null; curAlpha = -1;
-    ({ X, Y, k, inWin } = save);
+    ({ X, Y, k, inWin, ptH } = save);
     ltk = null;
   }
   // pencere sınırları: AutoCAD gibi pencerenin kendi katmanında çizdirilir (Defpoints / yazdırılmayan katmanda görünmez)
@@ -392,7 +433,7 @@ async function pageContent(doc, o) {
     cols.forEach(([x, lab, val], i) => {
       if (i) ops.push(`${n(x * PT)} ${n(mb * PT)} m ${n(x * PT)} ${n((mb + titleH) * PT)} l S`);
       ops.push(`BT /F1 ${n(2.2 * PT / 0.72)} Tf ${n((x + 2) * PT)} ${n((mb + titleH - 5) * PT)} Td (${encText(lab)}) Tj ET`);
-      ops.push(`BT /F1 ${n(3.5 * PT / 0.72)} Tf ${n((x + 2) * PT)} ${n((mb + 4) * PT)} Td (${encText(String(val).slice(0, 60))}) Tj ET`);
+      ops.push(`BT ${n((x + 2) * PT)} ${n((mb + 4) * PT)} Td ${textBody([...String(val)].slice(0, 60).join(''), 3.5 * PT * 0.718 / 0.72, 3.5 * PT / 0.72).body} ET`);
     });
   }
   const note = outputNote([doc, o.layout?.modelDoc]);
@@ -418,14 +459,19 @@ async function pageContent(doc, o) {
       ops[r.at] = rec ? ops[r.at].replace(`/${r.name} Do`, `/${rec.name} Do`) : '';
     }
   }
+  // PDF birimi 1/72 inç ve sayfa en çok 14400 birim (5080 mm): daha büyük rulo kâğıtta /UserUnit (PDF 1.6)
+  const uu = o.keepContent ? 1 : Math.max(1, Math.ceil((Math.max(PW, PH) * PT) / 14400));
+  if (uu > 1) { ops.unshift(`q ${(1 / uu).toFixed(8)} 0 0 ${(1 / uu).toFixed(8)} 0 0 cm`); ops.push('Q'); }
   const content = ops.filter((x) => x !== '').join('\n');
   const stream = await deflate(new TextEncoder().encode(latin1Safe(content)));
   const pg = { W: PW * PT, H: PH * PT, stream, scaleText, shadings, content: o.keepContent ? latin1Safe(content) : undefined, k, scaleN: o.scaleN || unitMm / k };
+  if (uu > 1) { pg.W /= uu; pg.H /= uu; pg.userUnit = uu; }
   if (monoGs) pg.extGState = '/GSmono << /BM /Saturation >>';
   if (ocgs.length) pg.ocgs = ocgs;
   if (extG.size) pg.extG = [...extG.values()];
   if (images.length) pg.images = images;
   if (fontRes.size) pg.fontRes = [...fontRes];
+  if (EFS[0]?.svg) pg.fontFamily = EFS[0].family;
   return pg;
 }
 
@@ -454,7 +500,7 @@ export async function pdfImageRecord(name, img) {
 /** Sayfalarda kullanılan gömülü fontların buildPdf parçaları (src/ttf.js EmbeddedFont) */
 async function fontParts(pageOpts) {
   const out = [];
-  for (const f of new Set(pageOpts.map((o) => o?.font).filter((f) => f && typeof f.pdfParts === 'function'))) {
+  for (const f of new Set(pageOpts.flatMap((o) => o?.font || []).filter((f) => f && typeof f.pdfParts === 'function'))) {
     if (f.used?.size) out.push(await f.pdfParts(deflate));
   }
   return out;
@@ -465,18 +511,30 @@ async function outputAllowed(pages) {
   const docs = [...new Set(pages.flatMap((p) => [p.doc, p.opts?.layout?.modelDoc]).filter(Boolean))];
   for (const fn of EXT.outputGuards || []) if ((await fn(docs, 'pdf')) === false) throw new Error(t('Vazgeçildi: çizim eksik'));
 }
+/** r5-plot: o.font verilmemiş (undefined) sayfalara, gerekiyorsa sistem yazı tipi seçilir (src/ext/plotfont.js); basılamayan karakterler o.onMissing'e bildirilir */
+async function autoFont(pages, svg = false) {
+  const want = pages.filter((p) => p.opts.font === undefined);
+  if (!want.length || !EXT.autoPlotFont) return pages;
+  let r = null;
+  try { r = await EXT.autoPlotFont(want, { svg }); } catch (err) { console.warn('Çizdirme yazı tipi', err); }
+  if (!r) return pages;
+  if (r.missing) want[0].opts.onMissing?.(r.missing);
+  return r.fonts ? pages.map((p) => (want.includes(p) ? { ...p, opts: { ...p.opts, font: r.fonts } } : p)) : pages;
+}
 export async function plotPdf(doc, o) {
   await outputAllowed([{ doc, opts: o }]);
+  o = (await autoFont([{ doc, opts: o }]))[0].opts;
   const pg = await pageContent(doc, o);
   const fonts = await fontParts([o]);
   return { bytes: buildPdf([pg], o.title?.drawing || 'VoltCAD', fonts.length ? { fonts } : {}), scaleText: pg.scaleText };
 }
 
 /** Ü4.3 / Ü4.5 (u4-plot): tek sayfa + çözülmemiş içerik akışı (SVG önizleme / OS yazdırma için; src/plot/svg.js) */
-export async function plotPage(doc, o) { return pageContent(doc, { ...o, keepContent: true }); }
+export async function plotPage(doc, o) { o = (await autoFont([{ doc, opts: o }], true))[0].opts; return pageContent(doc, { ...o, keepContent: true }); }
 
 /** Çok sayfalı PDF (PUBLISH): pages = [{doc, opts}] ; pdfOpts: buildPdf seçenekleri (outline) */
 export async function plotPdfMulti(pages, title = 'VoltCAD', pdfOpts = {}) {
+  pages = await autoFont(pages);
   const pgs = await plotPages(pages);
   const fonts = await fontParts(pages.map((p) => p.opts));
   return buildPdf(pgs, title, fonts.length ? { ...pdfOpts, fonts: [...(pdfOpts.fonts || []), ...fonts] } : pdfOpts);
@@ -544,7 +602,7 @@ export function buildPdf(pages, title, opts = {}) {
   let pos = 0;
   const push = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); pos += b.length; };
   const anyOc = pages.some((pg) => pg.ocgs?.length);
-  push(anyOc ? '%PDF-1.5\n%VoltCAD\n' : '%PDF-1.4\n%VoltCAD\n');
+  push(pages.some((pg) => pg.userUnit > 1) ? '%PDF-1.6\n%VoltCAD\n' : anyOc ? '%PDF-1.5\n%VoltCAD\n' : '%PDF-1.4\n%VoltCAD\n');
   const obj = (num, body) => { offsets[num] = pos; push(`${num} 0 obj\n`); if (typeof body === 'function') body(); else push(body); push('\nendobj\n'); };
   // 1 katalog, 2 sayfalar, 3 font F1, 4 bilgi, 5 font F2 (Symbol), 6 font F3 (kalın), 7.. sayfa/içerik çiftleri
   const first = 7;
@@ -588,7 +646,7 @@ export function buildPdf(pages, title, opts = {}) {
   const m = opts.meta && typeof opts.meta === 'object' ? opts.meta : null;
   const metaStr = m ? ['author', 'subject', 'keywords'].filter((k) => m[k]).map((k) => ` /${k[0].toUpperCase() + k.slice(1)} ${pdfUtf16(String(m[k]).slice(0, 1000))}`).join('')
     + (m.created instanceof Date && Number.isFinite(+m.created) ? ` /CreationDate ${pdfDate(m.created)} /ModDate ${pdfDate(m.created)}` : '') : '';
-  obj(4, `<< /Title <FEFF${[...title].map((c) => c.charCodeAt(0).toString(16).padStart(4, '0')).join('').toUpperCase()}>${metaStr} /Creator ${m?.creator ? pdfUtf16(String(m.creator).slice(0, 200)) : '(VoltCAD)'} /Producer (VoltCAD) >>`);
+  obj(4, `<< /Title ${pdfUtf16(title)}${metaStr} /Creator ${m?.creator ? pdfUtf16(String(m.creator).slice(0, 200)) : '(VoltCAD)'} /Producer (VoltCAD) >>`);
   obj(5, '<< /Type /Font /Subtype /Type1 /BaseFont /Symbol >>');
   obj(6, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [208 /Gbreve 221 /Idotaccent 222 /Scedilla 240 /gbreve 253 /dotlessi 254 /scedilla] >> >>');
   pages.forEach((pg, i) => {
@@ -599,7 +657,7 @@ export function buildPdf(pages, title, opts = {}) {
     const props = pg.ocgs?.length ? ` /Properties << ${pg.ocgs.filter((g) => ocNum.has(g.key)).map((g) => `/${g.res} ${ocNum.get(g.key)} 0 R`).join(' ')} >>` : '';
     const gsd = [...(pg.extG || []), ...(pg.extGState ? [pg.extGState] : [])];
     const gs = gsd.length ? ` /ExtGState << ${gsd.join(' ')} >>` : '';
-    obj(pn, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(pg.W)} ${n(pg.H)}] /Resources << /Font << /F1 3 0 R /F2 5 0 R /F3 6 0 R${f4} >>${pg.shadings?.length ? ` /Shading << ${pg.shadings.join(' ')} >>` : ''}${xo}${props}${gs} >> /Contents ${cn} 0 R${an} >>`);
+    obj(pn, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(pg.W)} ${n(pg.H)}]${pg.userUnit > 1 ? ` /UserUnit ${pg.userUnit}` : ''} /Resources << /Font << /F1 3 0 R /F2 5 0 R /F3 6 0 R${f4} >>${pg.shadings?.length ? ` /Shading << ${pg.shadings.join(' ')} >>` : ''}${xo}${props}${gs} >> /Contents ${cn} 0 R${an} >>`);
     obj(cn, () => { push(`<< /Length ${pg.stream.data.length} ${pg.stream.filter}>>\nstream\n`); push(pg.stream.data); push('\nendstream'); });
   });
   for (const list of annots) for (const { num, l } of list) {
