@@ -277,7 +277,7 @@ export function listToEnt(list, base = null, { layer = '0' } = {}) {
   if (type === 'INSERT') for (const k of ['xScale', 'yScale', 'zScale']) if (e[k] === 0 && base?.[k] !== 0) throw new LispError(t('ölçek sıfır olamaz'));
   if (type === 'ELLIPSE' && e.axisRatio !== base?.axisRatio && !(e.axisRatio > 0 && e.axisRatio <= 1 + 1e-9)) throw new LispError(t('elips eksen oranı 0 ile 1 arasında olmalı'));
   if (!base && (type === 'ARC' || type === 'CIRCLE')) e.extrusionDirection ??= { ...Z };
-  const xd = items.find((x) => Number(car(x)) === -3); if (xd) putXdata(e, xd);
+  for (const xd of items) if (Number(car(xd)) === -3) putXdata(e, xd); // sona eklenen -3 grubu da geçerlidir
   return e;
 }
 

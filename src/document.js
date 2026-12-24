@@ -336,7 +336,8 @@ export class CadDocument {
   commit(label, changes, hooks = null, opts = null) {
     if (opts?.remote) return this._commitRemote(label, changes, hooks, opts);
     if (!changes.length && !hooks) return;
-    for (const h of EXT.txHooks || []) { try { h.before?.(this, changes); } catch (err) { console.warn('Eklenti işlem kancası', err); } } // ör. kopyalanan ilişkili tarama (ext-api d2/hatch2)
+    // before → 'veto': işlem hiç yapılmamış sayılır; çağıranın commit öncesi uyguladığı nesne dışı durum da (katman, blok …) geri çevrilir
+    for (const h of EXT.txHooks || []) { try { if (h.before?.(this, changes) === 'veto') { hooks?.undo?.(); return; } } catch (err) { console.warn('Eklenti işlem kancası', err); } } // ör. kopyalanan ilişkili tarama (ext-api d2/hatch2)
     if (!changes.length && !hooks) return; // Ü2.7: kanca bütün değişiklikleri reddetti (proxy izin bayrakları): boş geri alma adımı olmaz
     stampChanges(this, changes); // UID: yeni nesneye yeni, değişene aynı (uid.js)
     ensureUniqueHandles(this, changes); // tutamaç (handle): eklenen nesne canlı nesneyle çakışmaz (dxfident.js)

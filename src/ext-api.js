@@ -215,7 +215,8 @@ export function registerExploder(type, fn) { registry.exploders[String(type).toU
 // ---- d2/hatch2 ----
 // Tarama (src/ext/hatch2.js) için kancalar:
 //   registerTxHook({before?: (doc, changes) => void, after?: (doc, changes) => change[]|void})
-//       document.commit: before — UID damgasından önce (changes yerinde düzenlenebilir: ör. kopyalanan ilişkili tarama);
+//       document.commit: before — UID damgasından önce (changes yerinde düzenlenebilir: ör. kopyalanan ilişkili tarama;
+//       'veto' döndürürse işlem hiç yapılmaz, nesne dışı durum hooks.undo ile geri çevrilir);
 //       after — değişiklikler uygulanıp kısıtlar çözüldükten sonra; dönen [{id, before, after}] aynı geri alma adımına eklenir
 //       (ilişkili taramanın sınırı değişince yeniden kurulması). Hatalı kanca yok sayılır.
 //   registerHatchBuilder((ed, {paths, ids, rings, res}) => entity[] | null)

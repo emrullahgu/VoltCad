@@ -106,3 +106,22 @@ test('reaktör: geri alma sırasında çağrılan işlev çizimi değiştiremez 
   assert.equal(w.doc.redoStack.length, 2); w.doc.redo(); await tick(); w.doc.redo(); await tick(); assert.deepEqual(st(), [3, '3']);
   await w.ev('(vla-put-Radius (vlax-ename->vla-object c) 4.0)'); await tick(); assert.deepEqual(st(), [4, '4']);
 });
+
+test('reaktör: geri alma olayında katman yaratma / değiştirme de reddedilir, yineleme geçmişi kalır', async () => {
+  const w = world(), tick = () => new Promise((r) => setTimeout(r, 15)); w.add(circ(0, 0, 1));
+  await w.ev(`(progn (setq c (ssname (ssget "_X") 0)) (vla-put-Radius (vlax-ename->vla-object c) 3.0)
+    (defun f9 (o r p) (entmake '((0 . "LAYER") (2 . "ZZ") (70 . 0) (62 . 3))) (command "_.LINE" "0,0" "5,5" "") (command "_.-LAYER" "_M" "QQ" "" "_C" 1 "0" ""))
+    (vlr-object-reactor (list (vlax-ename->vla-object c)) nil '((:vlr-modified . f9))))`);
+  const color = w.doc.layers.get('0').color; w.doc.undo(); await tick();
+  assert.deepEqual([...w.doc.layers.keys()], ['0']); assert.equal(w.doc.layers.get('0').color, color); assert.equal(w.editor.currentLayer, '0'); assert.equal(w.ents().length, 1);
+  assert.equal(w.doc.redoStack.length, 1); assert.match(w.text(), /reaktör:/);
+  w.doc.redo(); await tick(); assert.equal(w.ents('CIRCLE')[0].radius, 3);
+});
+
+test('sonsuz yarıçap reddedilir; sıfır boylu PLINE yay kapanışı hata vermez; sona eklenen -3 grubu geçerlidir', async () => {
+  for (const s of ['"_.CIRCLE" "0,0" "1e999"', '"_.POLYGON" 5 "0,0" "_I" "1e999"', '"_.DONUT" 1 "1e999" "0,0" ""']) { const w = world(); await assert.rejects(w.ev(`(command ${s})`), s); assert.equal(w.ents().length, 0, s); }
+  const v = world(); await v.ev('(command "_.PLINE" "0,0" "10,0" "0,0" "_A" "_CL")'); assert.deepEqual(v.ents()[0].vertices.map((q) => q.bulge), [0, 0, 0]);
+  const w = world(); w.add(circ(0, 0, 1));
+  await w.ev(`(progn (regapp "A") (entmod (append (entget (entlast)) '((-3 ("A" (1000 . "x")))))) (entmod (append (entget (entlast) '("*")) '((-3 ("A" (1000 . "y")))))))`);
+  assert.equal(await w.ev(`(assoc -3 (entget (entlast) '("*")))`), '(-3 ("A" (1000 . "y")))');
+});

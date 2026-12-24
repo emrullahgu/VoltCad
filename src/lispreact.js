@@ -69,15 +69,16 @@ export function installReactors(lisp, host) {
   function wire() {
     if (wired) return; wired = true;
     (EXT.txHooks ||= []).push({ before: (doc, changes) => {
-      if (doc !== host.doc || !all.size) return;
+      if (doc !== host.doc || !all.size) return undefined;
       // geri al / yinele olayına yanıt veren işlev yeni adım açarsa yineleme yığını silinir, geri al aynı adımda döner: değişiklik reddedilir
-      if (undoing && changes.length) { changes.length = 0; refused = true; return; }
+      if (undoing) { refused = true; return 'veto'; }
       for (const c of changes) {
         if (c.before == null && doc.items.has(c.id)) continue;
         const kind = c.before == null ? (gone.delete(c.id) ? 'back' : 'add') : c.after == null ? 'del' : 'mod';
         if (kind === 'del') gone.add(c.id);
         changed(doc, c.id, kind, false);
       }
+      return undefined;
     } });
     (EXT.commitHooks ||= []).push(({ doc, kind, op }) => { // geri al / yinele: yaratması geri alınan nesne silinmiş, yinelenen geri gelmiş sayılır
       if (doc !== host.doc || !all.size || (kind !== 'undo' && kind !== 'redo')) return;
