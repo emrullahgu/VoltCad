@@ -25,7 +25,7 @@ export function printViewer(host, all = false, budget = rasterBudget(), waited =
     return false;
   }
   try {
-    const pages = [], missing = new Set();
+    const pages = [], missing = new Set(), waiting = new Set();
     let landscape = true;
     const r = all ? Object.create(renderer) : renderer;
     renderer.imgCache ??= new Map();
@@ -36,11 +36,10 @@ export function printViewer(host, all = false, budget = rasterBudget(), waited =
       }
       const canvas = renderImage(r, { maxPx, view: r.layout ? null : renderer.view, printLayout: true });
       try {
-        const imgs = [...renderer.imgCache.values()], pending = imgs.filter((img) => !img.complete);
-        if (pending.length && !waited) {
-          const sheetNow = renderer.layout;
-          return settled(pending).then(() => (host.modelDoc === doc && renderer.layout === sheetNow ? printViewer(host, all, budget, true) : false));
-        }
+        // Her paftanın resmi ilk çizimde istenir: ilk geçiş bütün paftaları dolaşır, sonra hepsi birlikte beklenir.
+        const imgs = [...renderer.imgCache.values()];
+        if (!waited) for (const img of imgs) if (!img.complete) waiting.add(img);
+        if (waiting.size) continue;
         for (const img of imgs) if (!img.complete || !img.naturalWidth) missing.add(img); // bozuk resim yazdırmayı engellemez
         const src = canvas.toDataURL('image/png');
         if (!src.startsWith('data:image/png')) throw new Error('canvas');
@@ -49,6 +48,10 @@ export function printViewer(host, all = false, budget = rasterBudget(), waited =
       } finally {
         canvas.width = canvas.height = 0;
       }
+    }
+    if (waiting.size) {
+      const sheetNow = renderer.layout, loaded = doc.layouts; // doc.load yeni bir pafta dizisi kurar: başka dosya açıldıysa anlaşılır
+      return settled([...waiting]).then(() => (host.modelDoc === doc && doc.layouts === loaded && renderer.layout === sheetNow ? printViewer(host, all, budget, true) : false));
     }
     if (printInPage(pages, landscape)) {
       if (missing.size) host.toast(tn('Çizimdeki {n} resim gösterilemedi; çıktıda yeri boş olabilir.', missing.size), true);

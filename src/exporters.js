@@ -1,6 +1,7 @@
 // SVG / PNG / yazdırma dışa aktarımı
 import { displayColor } from './colors.js';
 import { CAD_SANS } from './fontstack.js';
+import { isPlotLayer } from './pdf.js'; // yazdırılmayan katman kuralı (PLOT ile aynı)
 import { outputNote } from './drawlimit.js'; // Ü7 O-2: sınırda kesilmiş çizimin çıktısına not basılır
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -70,6 +71,7 @@ export function renderImage(renderer, { maxPx = 4000, view = null, darkBg = fals
   c.width = W; c.height = H;
   const ctx = c.getContext('2d');
   const opts = { darkBg, noSelection: true, noGrid: true, lineWidth: Math.max(1, Math.round(maxPx / 2500)) };
+  if (printLayout) opts.noPlot = new Set([...doc.layers || []].filter(([n, L]) => !isPlotLayer(n, L)).map(([n]) => n)); // baskı: NoPlot / Defpoints çizilmez
   if (printLayout && renderer.layout) renderer.drawLayout(ctx, W, H, v, { ...opts, printLayout });
   else renderer.drawTo(ctx, W, H, v, opts);
   const note = outputNote([doc, renderer.layout?.paperDoc]);

@@ -13,9 +13,12 @@ modudur ([review-mode](review-mode.md)).
   Modelde mevcut görünüm, paftada kâğıt alanı ve görünüm pencereleri basılır. `REVIEWPUBLISH` bütün paftaları sırayla basar.
   Çıktı A3'e sığdırılan renkli görüntüdür. Ölçekli çıktı için tam düzenleyici gerekir.
   Görüntüleyici dosya indirmez. Bellek sınırında paftaları tek tek yazdırın.
-  Yüklenmesi süren resimler beklenir (en çok 15 sn); açılamayan resim yazdırmayı durdurmaz, sayısı bildirilir.
+  Yazdırılmayan (NoPlot) katmanlar ve Defpoints basılmaz.
+  Yüklenmesi süren resimler bütün paftalar için beklenir (en çok 15 sn); açılamayan resim yazdırmayı durdurmaz, sayısı bildirilir.
+  Beklerken başka dosya açılırsa ya da pafta değişirse baskı başlamaz.
 - **PDF ölçeği:** PDF açıkken inceleme çubuğundaki *Ölçek* düğmesi. Paftada yazan N girilir ya da son *Ölç* sonucunun gerçek
-  uzunluğu yazılır; ölçümler bundan sonra gerçek boyutu (mm) verir.
+  uzunluğu yazılır; ölçümler bundan sonra gerçek boyutu (mm) verir. `50`, `1:50` ve `1/50` geçerlidir. `1.250` gibi ondalık mı
+  binlik mi belli olmayan sayı reddedilir (`1250` ya da `1,25` yazın); yalnız metre biriminde 1,250 kabul edilir.
 - Parolalı PDF'te parola sorulur. Parola saklanmaz.
 - Üst çubukta *Gizlilik* (KVKK aydınlatma), *Hakkında / Lisans* (sürüm, GPL-3, kaynak kodu) ve *VoltCAD Pro satın al*
   bağlantısı. *?* düğmesi yalnız görüntüleyicide çalışan işlemleri listeler; dar ekranda gizlilik ve lisans oradan açılır.

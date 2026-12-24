@@ -4,13 +4,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { rasterPlan, rasterBudget, rasterPages, imageCoverage, RASTER_LAYER } from '../src/viewer/pdfraster.js';
 import { reachableSources, usedStrings, mergeCatalogs, missingModules } from '../tools/viewer-locales.mjs';
 import { CadDocument } from '../src/document.js';
 import { classifyAsset } from '../src/pwa/plan.js';
 import { createViewerOpen } from '../src/viewer/open.js';
 import { printViewer } from '../src/viewer/print.js';
-import { openPdf, closePdf, importPdfDoc, parsePageRange } from '../src/pdfimport2.js';
+import { openPdf, closePdf, inspectPdf, importPdfDoc, parsePageRange } from '../src/pdfimport2.js';
 
 const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('../node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs', import.meta.url).href;
@@ -373,4 +374,102 @@ test('PDF: içeriği hasarlı sayfada okunabilen bölüm açılır ve uyarı ver
   assert.equal(extras[1].stopAtErrors, false);
   assert.ok(doc.items.size >= 1);
   assert.match(toasts[0][0], /hasarlı/);
+});
+
+test('PDF ölçeği girişi: "1:50" kabul edilir, binlik mi ondalık mı belli olmayan sayı reddedilir', async () => {
+  const { parseScale, parseReal } = await import('../src/viewer/pdfscale.js');
+  assert.deepEqual(['50', '1:50', ' 1 / 200 ', '12,5', '1000', '0.125', '1'].map(parseScale), [50, 50, 200, 12.5, 1000, 0.125, 1]);
+  for (const s of ['1.250', '1,000', '1:2.500', '2:1', '1:', '']) assert.ok(Number.isNaN(parseScale(s)), s);
+  assert.equal(parseReal('1.250', 1000), 1.25);
+  for (const u of [1, 10]) assert.ok(Number.isNaN(parseReal('1.250', u)));
+  assert.equal(parseReal('1250', 1), 1250);
+});
+
+test('bütün paftaları yazdırma: ikinci paftanın resmi de beklenir; beklerken başka dosya açılırsa basılmaz', async (tc) => {
+  const previous = { window: globalThis.window, document: globalThis.document };
+  tc.after(() => { for (const [key, v] of Object.entries(previous)) if (v === undefined) delete globalThis[key]; else globalThis[key] = v; });
+  const output = [], notices = [];
+  globalThis.document = { createElement: (tag) => ({ tag, kids: [], append(...n) { this.kids.push(...n); }, remove() {}, getContext: () => ({}), toDataURL: () => 'data:image/png;base64,AA' }), getElementById: () => null, body: { append: (n) => output.push(n) } };
+  globalThis.window = { print() {}, addEventListener() {} };
+  const imgs = [], shown = [];
+  const renderer = { layout: null, doc: { items: new Map() }, imgCache: new Map(), drawLayout() {
+    const k = this.layout.paperDoc.name; // gerçek çizici gibi: resim ilk çizimde istenir, hazır değilse atlanır
+    let img = this.imgCache.get(k);
+    if (!img) { img = Object.assign(new EventTarget(), { complete: false, naturalWidth: 0 }); this.imgCache.set(k, img); imgs.push(img); }
+    if (img.complete) shown.push(k);
+  } };
+  const modelDoc = { items: new Map(), layouts: [{ name: 'A' }, { name: 'B' }], paperDoc: (s) => s };
+  const host = { renderer, modelDoc, app: { layoutLimits: () => [0, 0, 420, 297] }, toast: (m) => notices.push(m) };
+  const finish = () => { for (const i of imgs.splice(0)) { i.complete = true; i.naturalWidth = 4; i.dispatchEvent(new Event('load')); } };
+  const w = printViewer(host, true);
+  finish();
+  assert.equal(await w, true);
+  assert.deepEqual([shown, output.length, notices.length], [['A', 'B'], 1, 0]);
+  renderer.imgCache.clear();
+  const w2 = printViewer(host, true);
+  modelDoc.layouts = [{ name: 'C' }];
+  finish();
+  assert.equal(await w2, false);
+  assert.equal(output.length, 1);
+});
+
+test('baskı: yazdırılmayan katman ve Defpoints modelde ve paftada basılmaz; ekran ve PNG değişmez', async (tc) => {
+  const { Renderer } = await import('../src/renderer.js');
+  const { renderImage } = await import('../src/exporters.js');
+  const previous = { document: globalThis.document, Path2D: globalThis.Path2D };
+  tc.after(() => { for (const [key, v] of Object.entries(previous)) if (v === undefined) delete globalThis[key]; else globalThis[key] = v; });
+  let moves = [];
+  globalThis.Path2D = class { moveTo(x, y) { moves.push([x, y]); } lineTo() {} rect() {} closePath() {} };
+  globalThis.document = { createElement: () => ({ getContext: () => new Proxy({}, { get: (o, k) => o[k] ?? (() => {}), set: (o, k, v) => { o[k] = v; return true; } }) }) };
+  const line = (layer, y) => ({ type: 'LINE', layer, startPoint: { x: 0, y }, endPoint: { x: 100, y } });
+  const doc = new CadDocument();
+  doc.load({ plotFlagsOk: true, header: {}, blocks: [], layers: [{ name: '0', colorIndex: 7, plotFlag: 1 }, { name: 'NOT', colorIndex: 1, plotFlag: 0 }, { name: 'Defpoints', colorIndex: 7, plotFlag: 1 }],
+    entities: [line('0', 0), line('NOT', 10), line('Defpoints', 20)] }, 'a.dwg');
+  const r = Object.assign(Object.create(Renderer.prototype), { doc, colors: {}, canvas: { width: 800, height: 600 }, dpr: 1, view: { cx: 50, cy: 10, s: 5 }, layout: null, showLw: false, lwDefault: 25, lwScale: 1 });
+  const count = (o) => { moves = []; renderImage(r, { maxPx: 1000, view: r.view, ...o }); return moves.length; };
+  assert.equal(count({}), 3);
+  assert.equal(count({ printLayout: true }), 1);
+  r.layout = { limits: [0, 0, 100, 60], paperDoc: Object.assign(Object.create(doc), {}), viewports: [] };
+  assert.equal(count({ view: null, printLayout: true }), 1);
+});
+
+/** Standart güvenlik işleyicisi, 40 bit RC4 (V1 R2): gerçek parolalı PDF. */
+function encryptedPdf(content, password) {
+  const PAD = Buffer.from('28BF4E5E4E758A4164004E56FFFA01082E2E00B6D0683E802F0CA9FE6453697A', 'hex');
+  const md5 = (b) => createHash('md5').update(b).digest();
+  const rc4 = (key, data) => {
+    const s = [...Array(256).keys()], out = Buffer.alloc(data.length);
+    for (let i = 0, j = 0; i < 256; i++) { j = (j + s[i] + key[i % key.length]) & 255; [s[i], s[j]] = [s[j], s[i]]; }
+    for (let i = 0, a = 0, b = 0; i < data.length; i++) { a = (a + 1) & 255; b = (b + s[a]) & 255; [s[a], s[b]] = [s[b], s[a]]; out[i] = data[i] ^ s[(s[a] + s[b]) & 255]; }
+    return out;
+  };
+  const id = md5(Buffer.from('kimlik')), pw = Buffer.concat([Buffer.from(password, 'latin1'), PAD]).subarray(0, 32), O = rc4(md5(pw).subarray(0, 5), pw), P = Buffer.alloc(4);
+  P.writeInt32LE(-44);
+  const key = md5(Buffer.concat([pw, O, P, id])).subarray(0, 5), U = rc4(key, PAD);
+  const body = rc4(md5(Buffer.concat([key, Buffer.from([4, 0, 0, 0, 0])])).subarray(0, 10), Buffer.from(content, 'latin1')).toString('latin1');
+  const objs = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>', '<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 100]/Contents 4 0 R/Resources<<>>>>', `<</Length ${body.length}>>stream\n${body}\nendstream`];
+  let s = '%PDF-1.4\n'; const off = [];
+  objs.forEach((o, i) => { off.push(s.length); s += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const x = s.length, hex = (b) => `<${b.toString('hex')}>`;
+  s += `xref\n0 5\n0000000000 65535 f \n${off.map((o) => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer<</Size 5/Root 1 0 R/ID[${hex(id)}${hex(id)}]/Encrypt<</Filter/Standard/V 1/R 2/O${hex(O)}/U${hex(U)}/P -44>>>>\nstartxref\n${x}\n%%EOF`;
+  return new Uint8Array(Buffer.from(s, 'latin1')).buffer;
+}
+
+test('PDF parolası gerçek pdf.js ile: yanlış, doğru, vazgeç ve hasarlı içerikte ikinci kez sormadan kurtarma', async () => {
+  const { createPdfOpener } = await import('../src/viewer/pdfopen.js');
+  const engine = { loadPdfjs: async () => pdfjs, closePdf, inspectPdf, importPdfDoc, openPdf: (d, l, x) => openPdf(d, l, { verbosity: 0, stopAtErrors: true, ...x }, { transfer: true, onPassword: x.onPassword }) };
+  const run = async (content, answers) => {
+    const doc = new CadDocument(), wrong = [], toasts = [], cw = console.warn;
+    console.warn = () => {};
+    try {
+      const ok = await createPdfOpener({ hostFn: () => ({ modelDoc: doc, app: {}, toast: (m) => toasts.push(m) }), engine, askPw: async (_h, _n, w) => { wrong.push(w); return answers.shift() ?? null; } })('gizli.pdf', encryptedPdf(content, 'gizli'));
+      return [ok, wrong, doc.items.size, toasts];
+    } finally { console.warn = cw; }
+  };
+  const L = '0 0 m 100 0 l S';
+  assert.deepEqual((await run(L, ['yanlış', 'gizli'])).slice(0, 3), [true, [false, true], 1]);
+  assert.deepEqual(await run(L, []), [false, [false], 0, []]);
+  const d = await run(`${L} /Yok Do 0 50 m 100 50 l S`, ['gizli']);
+  assert.deepEqual(d.slice(0, 3), [true, [false], 2]);
+  assert.match(d[3][0], /hasarlı/);
 });

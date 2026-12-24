@@ -283,7 +283,7 @@ export class Renderer {
       // çok küçük varlıklar tek nokta olarak
       const pxSize = Math.max(b[2] - b[0], b[3] - b[1]) * s;
       for (const p of it.prims) {
-        if (!this.doc.primVisible(p)) continue;
+        if (!this.doc.primVisible(p) || (opts.noPlot && (p.noplot || p.oleFrame || opts.noPlot.has(p.layer)))) continue; // noPlot: baskıda çizilmeyen katmanlar
         const col = this.colorOf(p, dark);
         if (p.t === 'pl') {
           if (pxSize < 0.6 && !p.point) { const path = pathFor(col); path.moveTo(X(b[0]), Y(b[1])); path.lineTo(X(b[0]) + 0.6, Y(b[1])); continue; }

@@ -15,6 +15,16 @@ export function parseLength(s) {
   return /^\d+(?:[.,]\d+)?$/.test(v) ? Number(v.replace(',', '.')) : NaN;
 }
 
+/** "1.250" / "1,250": ondalık mı binlik mi belli değil (1,25 ya da 1250) → sorulmadan kullanılmaz. */
+const ambiguous = (s) => /^[1-9]\d{0,2}[.,]\d{3}$/.test(String(s ?? '').trim());
+/** Ölçek alanı: "50", "1:50" ya da "1/50" → N; belirsiz ya da geçersizse NaN. */
+export function parseScale(s) {
+  const v = String(s ?? '').trim().replace(/^1\s*[:/]\s*/, '');
+  return ambiguous(v) ? NaN : parseLength(v);
+}
+/** Gerçek uzunluk: metrede üç ondalık olağandır (1,250 m); mm ve cm'de belirsiz sayılır. */
+export const parseReal = (s, unitMm = 1) => (unitMm < 1000 && ambiguous(s) ? NaN : parseLength(s));
+
 /** Ölçülen uzunluğun (çizim birimi, mm) gerçek değerinden yeni N; hesaplanamazsa NaN. */
 export function scaleFromLength(n, measured, real, unitMm = 1) {
   const v = (n * real * unitMm) / measured;
@@ -70,7 +80,7 @@ export function openPdfScale(H) {
     const err = h('p', { class: 'muted', role: 'alert' });
     f.addEventListener('submit', (e) => {
       e.preventDefault();
-      const v = real.value.trim() ? scaleFromLength(cur, last, parseLength(real.value), Number(unit.value)) : n.value.trim() === show(cur) ? cur : parseLength(n.value);
+      const v = real.value.trim() ? scaleFromLength(cur, last, parseReal(real.value, Number(unit.value)), Number(unit.value)) : n.value.trim() === show(cur) ? cur : parseScale(n.value);
       if (!(v >= 0.001 && v <= 1e6)) { err.textContent = t('Geçerli bir sayı yazın (örn. 50 ya da 12,5).'); return; }
       resolve(true); close();
       try { applyPdfScale(H, v); } catch (ex) { console.error(ex); H.toast?.(t('Ölçek uygulanamadı: {message}', { message: ex.message }), true); }
