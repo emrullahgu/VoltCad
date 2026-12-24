@@ -7,7 +7,10 @@
 //   yay/elips yayı alanı: yay + kapatan kiriş (Green teoremi): A = ½·a·b·Δt + ½·(x₁·y₀ − x₀·y₁) (merkeze göre)
 // AutoCAD AREA/MEASUREGEOM kabulü: açık nesne, uçları birleştiren kirişle kapalıymış gibi alanlanır; kiriş uzunluğu çevreye katılmaz.
 import { tess, I } from './geometry.js';
-import { regionAreaInfo } from './region.js';
+import { regionAreaInfo, loopArea, loopLength } from './region.js';
+import { hatchLoops } from './hatchgeom.js';
+import { curveOf } from './curves.js';
+import { curveArcs } from './exactbound.js';
 import { t } from './i18n.js';
 
 const TAU = Math.PI * 2;
@@ -209,9 +212,21 @@ export function entityAreaInfo(e, blocks = new Map()) {
       const r = bulgePolyInfo(e.vertices, closed);
       return { area: r.area, perimeter: r.perimeter, kind: closed ? t('Kapalı polyline') : t('Açık polyline (kirişle kapalı)'), exact: true, closed };
     }
-    case 'HATCH': return hatchArea(e, blocks);
+    case 'HATCH': return hatchArea(e);
     case 'REGION': return regionAreaInfo(e); // yerel bölge (src/region.js): yaylar tam, delikler düşülmüş; ACIS bölgesi → null
     case 'SPLINE': {
+      let C = null;
+      try { C = curveOf(e); } catch { C = null; }
+      if (C) { // teğete yakın yay parçaları (bağıl sapma ≤ 10⁻⁶)
+        const p0 = C.ev(C.t0), p1 = C.ev(C.t1);
+        let S = 0;
+        for (let k = 1; k <= 32; k++) { const p = C.ev(C.t0 + ((C.t1 - C.t0) * k) / 32); S = Math.max(S, Math.hypot(p[0] - p0[0], p[1] - p0[1])); }
+        const v = curveArcs(C.ev, C.t0, C.t1, 1e-6 * S), ends = Math.hypot(p0[0] - p1[0], p0[1] - p1[1]) <= 1e-9 * S;
+        const closed = ends || !!(e.flag & 1);
+        if (!ends) v.push({ x: p1[0], y: p1[1], bulge: 0 });
+        const r = bulgePolyInfo(v, closed);
+        if (Number.isFinite(r.area)) return { area: r.area, perimeter: r.perimeter, kind: closed ? t('Kapalı spline') : t('Açık spline (kirişle kapalı)'), exact: false, closed };
+      }
       const prims = [];
       try { tess(e, { m: I, layer: null, color: null, blocks, depth: 0 }, prims); } catch { return null; }
       const pl = prims.find((p) => p.t === 'pl' && !p.point && p.pts.length >= 6);
@@ -227,34 +242,13 @@ export function entityAreaInfo(e, blocks = new Map()) {
   }
 }
 
-function hatchArea(e, blocks) {
-  const prims = [];
-  try { tess(e, { m: I, layer: null, color: null, blocks, depth: 0 }, prims); } catch { return null; }
-  const fill = prims.find((p) => p.t === 'fill');
-  if (!fill) return null;
-  const rings = fill.rings;
-  const paths = e.boundaryPaths || [];
-  const exact = paths.length === rings.length && paths.every((bp) => bp.vertices);
-  let area = 0, per = 0;
-  rings.forEach((r, k) => {
-    // iç içelik derinliği (çift-tek): çift → eklenir, tek → ada olarak düşülür
-    let depth = 0;
-    rings.forEach((o, j) => { if (j !== k && inRing(r[0], r[1], o)) depth++; });
-    let A, Pm;
-    if (exact) { const b = bulgePolyInfo(paths[k].vertices, true); A = b.area; Pm = b.perimeter; }
-    else { const pts = []; for (let i = 0; i < r.length; i += 2) pts.push([r[i], r[i + 1]]); const g = polygonInfo(pts); A = g.area; Pm = g.perimeter; }
-    area += depth % 2 ? -A : A; per += Pm;
-  });
-  return { area: Math.abs(area), perimeter: per, kind: t('Tarama'), exact, closed: true };
-}
-
-function inRing(x, y, r) {
-  let inside = false;
-  for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
-    const xi = r[i], yi = r[i + 1], xj = r[j], yj = r[j + 1];
-    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
+/** Taramanın net alanı ve sınır uzunluğu: ada biçimi (DXF 75) uygulanmış, yaylar tam (src/hatchgeom.js) */
+function hatchArea(e) {
+  let L;
+  try { L = hatchLoops(e); } catch { return null; }
+  if (!L.length) return null;
+  const exact = (e.boundaryPaths || []).every((bp) => bp.vertices || (bp.edges || []).every((q) => q.type === 1 || q.type === 2));
+  return { area: Math.abs(L.reduce((s, lp) => s + loopArea(lp), 0)), perimeter: L.reduce((s, lp) => s + loopLength(lp), 0), kind: t('Tarama'), exact, closed: true };
 }
 
 /** Çizim birimi (INSUNITS) → m çarpanı (tanım gereği kesin değerler: 1 in = 25,4 mm, 1 ft = 0,3048 m) */

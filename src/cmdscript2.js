@@ -260,7 +260,7 @@ async function hatch(eng) {
     if ((ids.length || rings.length) && await eng.scriptEnd()) break;
     const r = await eng.ask(t('İç nokta ya da seçenek: '), { kws: ['Properties', 'Select objects', 'draw Boundary', 'remove Boundaries', 'Advanced', 'DRaw order', 'Origin', 'ANnotative', 'hatch COlor', 'LAyer', 'Transparency', 'Undo'] });
     if (r.end) break;
-    if (r.p) { const g = findRegionAt(D, r.p[0], r.p[1], { gapTol: Number(eng.getVar('HPGAPTOL')) || 0, view: viewOf(eng) }); if (!g) eng.say(t('Kapalı sınır bulunamadı')); else { rings.push(g); seeds.push([r.p[0], r.p[1]]); } continue; }
+    if (r.p) { const g = findRegionAt(D, r.p[0], r.p[1], { gapTol: Number(eng.getVar('HPGAPTOL')) || 0, nested: true, view: viewOf(eng) }); if (!g) eng.say(t('Kapalı sınır bulunamadı')); else { rings.push(g); seeds.push([r.p[0], r.p[1]]); } continue; }
     if (r.kw === 'Properties') await props();
     else if (r.kw === 'Select objects') objects(await eng.selection());
     else if (r.kw === 'Origin') { const q = await eng.ask(t('Başlangıç noktası: '), { kws: ['Use current origin', 'Set to new', 'Default to boundary extents'] }), p = q.kw === 'Set to new' ? await eng.point() : q.p; if (p) S.origin = xyz(p); }
@@ -274,7 +274,7 @@ async function hatch(eng) {
   const kind = S.name === 'SOLID' ? 'solid' : S.name === '_USER' ? 'user' : 'pattern', scale = kind === 'user' ? S.space : S.scale;
   const res = { kind, pattern: S.name, patternName: S.name, patternObj: kind === 'pattern' ? patOf(S.name) : null, scale, angle: S.angle, double: S.dbl, style: S.style, assoc: S.assoc, separate: false, originMode: S.origin ? 'xy' : 'current', origin: S.origin };
   const paths = [...ids.map((id) => boundaryPathOf(D.items.get(id).e)), ...rings.flatMap((g) => [ringPath(g.outer), ...(S.style === 2 ? [] : g.islands.map(ringPath))])];
-  const made = EXT.hatchBuilder?.(ed, { paths, ids, rings: rings.map((g, k) => Object.assign(Array.from(g.outer), { seed: seeds[k] })), res }) || [{ ...eng.props(), ...hatchFields({ paths, kind, pattern: res.patternObj, scale, angle: S.angle, double: S.dbl, style: S.style, origin: S.origin }) }];
+  const made = EXT.hatchBuilder?.(ed, { paths, ids, rings: rings.map((g, k) => builderRing(g, seeds[k])), res }) || [{ ...eng.props(), ...hatchFields({ paths, kind, pattern: res.patternObj, scale, angle: S.angle, double: S.dbl, style: S.style, origin: S.origin }) }];
   for (const e of made) { if (S.layer) e.layer = S.layer; if (S.color != null) { e.colorIndex = S.color; delete e.color; } }
   const added = eng.add(t('Tarama {pattern}', { pattern: S.name }), made);
   if (kind === 'pattern') { eng.setVar('HPNAME', S.name); eng.setVar('HPSCALE', S.scale); eng.setVar('HPANG', S.angle * D2R); }

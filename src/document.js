@@ -287,6 +287,7 @@ export class CadDocument {
 
   _build(it) {
     if (it.e?.type === 'HATCH') this.hatchItems.add(it);
+    if (it.e?._hsrc) (this.srcHatches ||= new Set()).add(it.id); // AutoCAD ilişkili taramalar: commit başına tüm çizim taranmaz (hatchsource.js)
     if (this.grid && it.cells) this.grid.remove(it);
     const pre = takePrebuilt(it.e); // d2/perfworker: doc.load sırasında işçide hazırlanmış ilkeller (yoksa null)
     if (it.cost) this._uncost(it);
@@ -664,7 +665,7 @@ export function transformEntity(e, m, opts) {
             ed.startAngle = nccw ? b0 : -b0; ed.endAngle = nccw ? b1 : -b1; ed.isCCW = nccw;
           } else if (ed.type === 3) {
             tp(ed.center, mm); tv(ed.end, mm); ed.lengthOfMinorAxis *= sc;
-            if (mir) { ed.startAngle = -ed.startAngle; ed.endAngle = -ed.endAngle; ed.isCCW = !(ed.isCCW !== false); }
+            if (mir) ed.isCCW = !(ed.isCCW !== false); // gerçek parametre işaret değiştirir; saat yönünde zaten ters işaretli saklandığından sayı aynı kalır
           } else if (ed.type === 4) {
             for (const p of ed.controlPoints || []) tp(p, mm);
             for (const p of ed.fitDatum || []) tp(p, mm);
@@ -672,6 +673,7 @@ export function transformEntity(e, m, opts) {
         }
       }
       for (const dl of e.definitionLines || []) { tp(dl.base, mm); tv(dl.offset, mm); dl.angle = phi(dl.angle); if (dl.dashLengths && Math.abs(sc - 1) > 1e-12) dl.dashLengths = dl.dashLengths.map((v) => v * sc); }
+      if (e._hatchOrigin) tp(e._hatchOrigin, mm); // desen orijini de taramayla taşınır
       if (e.patternScale) e.patternScale *= sc;
       break;
     default: break;

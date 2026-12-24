@@ -22,8 +22,10 @@
 import { tameAngle } from './angle.js'; // Ü7
 import { _internal as OX, arcGeom } from './offset2d.js';
 import { curveOf } from './curves.js';
+import { curveArcs } from './exactbound.js';
 import { normalizeOcs } from './document.js';
 import { t } from './i18n.js';
+import { visitRingPairs } from './hatchpat.js';
 
 const { mkSeg, intersectSegs, nearestOnSeg, pointAt } = OX;
 const TAU = Math.PI * 2;
@@ -165,6 +167,34 @@ export function regionWinding(loops, x, y) {
   if (!box) return 0;
   const E = tolOf(Math.max(box[2] - box[0], box[3] - box[1]));
   return windingNumber(loops.flatMap((lp, i) => segsOfLoop(cleanLoop(lp, E.same), E, i)), x, y, E);
+}
+
+/** Tarama yollarının iç içeliği ve kesişimleri. Kutu ve sarım hesabı gerçek yayları kullanır. */
+export function loopRelations(loops) {
+  const boxes = loops.map(loopBox);
+  const depth = loops.map(() => 0);
+  const scales = boxes.map((b) => Math.max(b[2] - b[0], b[3] - b[1]));
+  const segs = loops.map((lp, i) => segsOfLoop(lp, tolOf(scales[i]), i));
+  let crossing = false;
+  visitRingPairs(boxes, (i, j) => {
+    if (!segs[i].length || !segs[j].length) return;
+    const E = tolOf(Math.max(scales[i], scales[j]));
+    const inside = (k, other) => {
+      const a = boxes[k], b = boxes[other];
+      if (a[0] < b[0] || a[1] < b[1] || a[2] > b[2] || a[3] > b[3]) return false;
+      const [x, y] = pointAt(segs[k][0], 0.5);
+      return windingNumber(segs[other], x, y, E) !== 0;
+    };
+    if (inside(i, j)) depth[i]++;
+    if (inside(j, i)) depth[j]++;
+    if (crossing) return;
+    for (const a of segs[i]) for (const b of segs[j]) {
+      const A = a.box, B = b.box;
+      if (A[0] > B[2] || B[0] > A[2] || A[1] > B[3] || B[1] > A[3]) continue;
+      if (intersectSegs(a, b, E).length) { crossing = true; return; }
+    }
+  });
+  return { depth, crossing };
 }
 
 /** Halkanın kendini kesip kesmediği (komşu parçaların ortak köşesi dışında) */
@@ -688,12 +718,13 @@ export function curveLoopOf(e0, tol) {
     case 'ELLIPSE': case 'SPLINE': {
       const C = curveOf(e);
       if (!C) return null;
-      const pts = sampleCurve(C.ev, C.t0, C.t1, tol);
-      const n = pts.length;
-      const ends = n > 2 && hyp(pts[0][0] - pts[n - 1][0], pts[0][1] - pts[n - 1][1]) <= Math.max(tol * 1e-3, 1e-9);
+      // yay parçaları (kiriş değil): aynı parça sayısında sapma ~100 kat küçük, alan ≤ 10⁻⁶ bağıl
+      const v = curveArcs(C.ev, C.t0, C.t1, tol * 1e-2).map((p) => ({ x: p.x, y: p.y, b: p.bulge }));
+      const [ex, ey] = C.ev(C.t1);
+      const ends = hyp(v[0].x - ex, v[0].y - ey) <= Math.max(tol * 1e-3, 1e-9);
       const closed = !!(C.closed || ends || (e.type === 'SPLINE' && (e.flag & 1)));
-      if (closed && ends) pts.pop();
-      return { v: pts.map(([x, y]) => ({ x, y, b: 0 })), closed, approx: true };
+      if (!ends) v.push({ x: ex, y: ey, b: 0 });
+      return { v, closed, approx: true };
     }
     default: return null;
   }

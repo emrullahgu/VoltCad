@@ -4,6 +4,7 @@
 //   value: tüm seçimde ortaksa değer, farklıysa undefined ("*Farklı*")
 //   unit: 'L' (uzunluk), 'A' (alan), 'deg' (açı, °) — biçimlendirme arayüzde
 //   set(e, v): varlığı yerinde değiştirir (doc.modifyIds içinde çağrılır → geri alınabilir)
+import { entityAreaInfo } from './measuregeom.js';
 import { tameAngle } from './angle.js'; // Ü7
 import { polyLength, polyArea, isClosed } from './gripedit.js';
 import { cleanMText, mul, rotate, translate, scale, apply } from './geometry.js';
@@ -38,6 +39,7 @@ export function entLength(e) {
 export function entArea(e) {
   if (e.type === 'CIRCLE') return Math.PI * e.radius ** 2;
   if (POLY.has(e.type) && isClosed(e) && e.vertices?.length >= 2) return Math.abs(polyArea(drawnPoly(e)));
+  if (e.type === 'HATCH' || e.type === 'REGION') { try { return entityAreaInfo(e)?.area ?? null; } catch { return null; } }
   return null;
 }
 
@@ -186,7 +188,8 @@ export function qpModel(ents) {
       // karma seçim: kablo/hat metrajı için doğrusal nesnelerin toplam boyu
       const lin = ents.filter((e) => entLength(e) != null);
       if (lin.length) F.push({ key: 'tlen', label: t('Toplam uzunluk ({n})', { n: lin.length }), kind: 'ro', unit: 'L', value: sum(lin, entLength) });
-      const ar = ents.filter((e) => entArea(e) != null);
+      // sınır nesnesi de seçiliyse tarama toplanmaz (aynı alan iki kez sayılmasın)
+      const ar0 = ents.filter((e) => entArea(e) != null), nh = ar0.filter((e) => e.type !== 'HATCH'), ar = nh.length ? nh : ar0;
       if (ar.length) F.push({ key: 'ta', label: t('Toplam alan ({n})', { n: ar.length }), kind: 'ro', unit: 'A', value: sum(ar, entArea) });
     }
   }

@@ -12,6 +12,7 @@ import { CONSTRAINT_GLYPH, glyphAnchor } from './constraints.js';
 import { transformEntity } from './document.js';
 import { newItemId } from './itemid.js';
 import { freshIdentity } from './dxfident.js';
+import { bulgePolyInfo } from './measuregeom.js';
 import { findBoundary } from './boundary.js';
 import * as GT from './griptool.js'; // Ü3.3: tutamaçlar ve sıcak tutamaç kipleri
 import * as i18n from './i18n.js';
@@ -1764,9 +1765,9 @@ const TOOLS = {
       onPoint(p) {
         const ring = EXT.ringFinder ? EXT.ringFinder(ed, p, 'area') : findBoundary(ed.doc, p[0], p[1], ed.r.viewRect());
         if (!ring) { ed.app.message(EXT.ringFinder ? i18n.t('Kapalı sınır bulunamadı (açıklık varsa HPGAPTOL ile boşluk toleransı verin)') : i18n.t('Kapalı sınır bulunamadı (alan ekranda tamamen görünmeli)'), true); return; }
-        let A = 0, P = 0;
-        for (let i = 0; i < ring.length; i += 2) { const j = (i + 2) % ring.length; A += ring[i] * ring[j + 1] - ring[j] * ring[i + 1]; P += Math.hypot(ring[j] - ring[i], ring[j + 1] - ring[i + 1]); }
-        A = Math.abs(A) / 2; total += A; n++;
+        // yaylar tam (ring.bv kesin köşeler), alan yerel orijinle (UTM koordinatında duyarlık kaybı olmaz)
+        const { area: A, perimeter: P } = bulgePolyInfo(ring.bv || Array.from({ length: ring.length / 2 }, (_, i) => ({ x: ring[2 * i], y: ring[2 * i + 1] })), true);
+        total += A; n++;
         t.rings.push(ring);
         const u = ed.unitName(), toM2 = u === 'mm' ? 1e-6 : u === 'cm' ? 1e-4 : u === 'm' ? 1 : null;
         const pts = []; for (let i = 0; i < ring.length; i += 2) pts.push([ring[i], ring[i + 1]]);

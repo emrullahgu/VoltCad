@@ -26,7 +26,7 @@ Kod: `src/hatchlib.js` (saf: kütüphane desenleri, kategori, palet listesi, kü
 - Seçilen sınırlar (kapalı nesneler ve iç noktalar, adalarıyla) geçerli ayarlarla (HPNAME, HPSCALE, HPANG, kullanıcı tanımlı aralık, ada algılama, orijin) çizilir. Kesin tarama ile aynı alanlar (`fieldsFor`) ve aynı çizgi üreticisi kullanılır.
 - Ekranda 3 pikselden sık aileler atlanır; bütün aileler çok sıksa ya da parça bütçesi (25 000) aşılırsa alan renk tonuyla doldurulur. Dolu ve gradyan taramalar tonla gösterilir.
 - Hızlı önizleme imleç 350 ms bekleyince hesaplanır; imleç seçilmiş bir alanda ya da sınır nesnesinin üstündeyse hesaplanmaz. İmleç aynı alanda kaldıkça yeniden aranmaz.
-- Hızlı önizleme aramasının bütçesi vardır: görünümde 4000'den çok çizgi parçası varsa yapılmaz; 80 ms'den uzun süren her arama sınırı (komut bitene dek) yarıya indirir. Tıklamada bu sınır yoktur.
+- Hızlı önizleme aramasının bütçesi vardır: bölgenin çevresinde 4000'den çok çizgi parçası varsa yapılmaz; 80 ms'den uzun süren her arama sınırı (komut bitene dek) yarıya indirir. Tıklamada bu sınır yoktur.
 - Ada algılama (AD) nokta seçildikten sonra değişirse önizleme de değişir.
 
 ### Çizim sırası

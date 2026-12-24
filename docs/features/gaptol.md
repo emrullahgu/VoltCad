@@ -16,7 +16,7 @@ Mimari tasarım ve elektrik projelerinde odalar çoğu zaman tam kapalı çizilm
 ## Yöntem (kenar grafı)
 ezdxf `edgeminer.py` / `edgesmith.py` (Manfred Moitzi, **MIT**) fikrinden JavaScript'te yeniden yazıldı; kod kopyalanmadı. edgeminer gevşek kenarları uç noktalarından tolerans içinde eşleyip kapalı halkaları arar. VoltCAD'de aynı fikir mevcut düzlemsel graf çözücüsüne (`src/boundtools.js`) uyarlanır:
 
-1. Görünür ilkellerden doğru parçaları toplanır (yay/daire/spline çizim parçalamasından; XLINE/RAY, yazı ve desenli tarama hariç — eskisi gibi).
+1. Görünür ilkellerden parçalar toplanır; yay/elips/spline kirişleri gerçek eğri üstündeki kesişimlerden bölünür (bkz. `tarama-sinir.md`; XLINE/RAY, ölçü, kılavuz, yazı ve desenli tarama hariç).
 2. **Serbest uç**: başka hiçbir parçanın ucuna ya da içine değmeyen parça ucu (kesişimlerden bölünmemiş grafta derecesi 1 olan köşe). "Değme" ölçütü köşe birleştirme toleransının 4 katıdır: ε = max(10⁻⁹·köşegen, 64·2,2·10⁻¹⁶·|koordinat|ₘₐₓ) — büyük koordinatta (UTM) yuvarlama hatasının altına inmez.
 3. **Köprüler** (her biri ≤ HPGAPTOL uzunlukta, tekrarsız):
    - serbest uçtan tolerans içindeki serbest uçlara (yakından uzağa en çok 6; aynı parçanın öbür ucu hariç) — köşe açıklığı, çift çizgili duvarda söve kapağı **ve** kapı açıklığı birlikte kapanır;
@@ -32,12 +32,10 @@ Eskiden sınır yalnız görünür ekrandaki nesnelerden aranıyordu. Şimdi:
 - Bulunan sınırın kutusu (HPGAPTOL kadar genişletilmiş) ekranın dışına taşıyorsa arama dikdörtgeni bu kutuyu (%5 payla) kapsayacak biçimde büyütülüp yeniden aranır; ekran dışındaki bir bölme duvarı artık hesaba katılır (eskiden sınır yanlışlıkla büyük çıkabiliyordu).
 - Sınır bulunamazsa dikdörtgen her adımda yaklaşık 3 kat büyütülür, en çok çizim kapsamına (extents) kadar.
 - Sonuç, kutusu arama dikdörtgeninin içinde kaldığında **kesindir**: o kutuya değen her nesne aramaya girmiştir.
-- İlk (ekran) aramada parça sayısı 40 000'i aşarsa eskisi gibi "çok fazla nesne" uyarısı verilir; büyütme sırasında aşılırsa o ana kadarki en iyi sonuç kullanılır.
+- Görünümde 4000'den çok parça varsa arama noktanın çevresinden başlar ve bölge sığana dek büyür; bölgenin kendi çevresinde parça sayısı 120 000'i aşarsa "çok fazla nesne" uyarısı verilir, büyütme sırasında aşılırsa o ana kadarki en iyi sonuç kullanılır.
 - Mesajda "bölge ekran dışına taşıyor, tüm sınır kullanıldı" yazar.
 
-HATCH, ışık ve alan araçlarında HPGAPTOL = 0 iken önce eski çözücü (`boundary.js/findBoundary`) denenir — eski çalışan durumlar aynen kalır. Eski çözücünün bulamadığı durumlarda (ör. sağa giden ışın önce bir adaya çarpıyorsa) adalı çözücüye (`regionFromSegments`, ada olmadan) düşülür.
-
-**Açık oda koruması (halka kipi):** graf çözücü sarkan kenarları budadığından, açıklığı toleranstan büyük bir odanın çizgileri silinmiş gibi olur ve noktayı saran bir sonraki kapalı halka (pafta çerçevesi, bina dış hattı) bulunurdu — HATCH bunu içindeki odalarla birlikte tümüyle tarardı. Bu yüzden HATCH/ışık/alan için graf çözücünün sonucu yalnız noktadan **sağa atılan ışının ilk çarptığı parça** bulunan dış sınırın ya da bir adanın üzerindeyse kabul edilir (eski `findBoundary`'nin ölçütü); ilk engel budanmış bir kenarsa "Kapalı sınır bulunamadı" denir. BO (`regionAt` ile aynı) bu denetimi yapmaz.
+**Açık oda koruması (halka ve tarama kipi):** graf çözücü sarkan kenarları budadığından, açıklığı toleranstan büyük bir odanın çizgileri silinmiş gibi olur ve noktayı saran bir sonraki kapalı halka (pafta çerçevesi, bina dış hattı) bulunurdu. HATCH/ışık/alan bu halkayı reddeder: noktadan sağa giden ışın dış halkaya, bir adaya ya da onlara bağlı bir çizgiye çarpmıyorsa, çarpan çizgi grubunun noktayı 72 yönün kaçında çevrelediğine bakılır; %80 ve üstü "açıklıklı oda" sayılır ve "Kapalı sınır bulunamadı" denir. Daha azı oda içindeki dağınık çizgidir, sınırı etkilemez. BO bu denetimi yapmaz.
 
 ## Eklenti API'si (src/ext-api.js, yalnız sona eklendi)
 - `registerSysvar(name, {init, type, desc, normalize, onChange, readOnly})`, `getSysvar(name, def)`, `setSysvar(name, v)` — genel sistem değişkeni kaydı; SETVAR komutu ve LISP getvar/setvar kayıtlı tüm değişkenleri tanır.
@@ -50,5 +48,4 @@ HATCH, ışık ve alan araçlarında HPGAPTOL = 0 iken önce eski çözücü (`b
 - Bir kolon (ada) duvara tolerans içinde yakınsa köprüyle duvara bağlanır ve ada değil sınırın parçası olur (alan yine doğrudur).
 - AutoCAD'deki "Açık alan bulundu, taransın mı?" onay sorusu yoktur; bunun yerine köprü sayısı mesajda bildirilir ve BO önizlemesinde köprüler gösterilir.
 - Başarısız tıklamada (bölge yok) arama tüm çizime büyüdüğünden çok büyük çizimlerde (≈20 000 parça) yanıt ~1 sn sürebilir.
-- Açık oda koruması ışının ilk çarptığı parçaya bakar: iç noktanın sağında hiçbir yere bağlı olmayan serbest bir çizgi (ör. tek başına mobilya çizgisi) varsa sınır bulunamaz (eski `findBoundary` ile aynı); başka bir noktadan tıklayın.
 - HATCH desen iletişim kutusunda (askHatch) tolerans alanı yoktur; iç noktalar kutudan önce seçildiği için tolerans istemde `T` ile verilir.

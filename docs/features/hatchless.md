@@ -36,9 +36,9 @@ Komutlar seçim ister; seçim yoksa önce nesne seçimi istenir (Enter ile devam
 - Bölge, kaynağın katmanını, rengini, çizgi tipini ve kalınlığını alır. Halkalar CCW (iç bölge solda) saklanır.
 - İleti AutoCAD ile aynı biçimdedir: `2 döngü çıkarıldı. 2 bölge oluşturuldu.`
 - `DELOBJ` (AutoCAD sistem değişkeni, varsayılan 3): `0` kaynak nesneleri korur, `1…3` siler.
-- `VCREGIONTOL` (VoltCAD): elips ve spline sınırlarının kiriş yaklaşım toleransı (çizim birimi). `0` = otomatik
-  (çizim boyutu × 10⁻⁴). Elips/spline sınırı uyarlamalı ikiye bölmeyle örneklenir: her aralıkta orta ve çeyrek
-  noktaların kirişe uzaklığı tolerans altında kalana kadar bölünür (en çok 16 düzey). İleti yaklaşım yapıldığını söyler.
+- `VCREGIONTOL` (VoltCAD): elips ve spline sınırlarının yaklaşım toleransı (çizim birimi). `0` = otomatik
+  (çizim boyutu × 10⁻⁴). Elips/spline sınırı yay parçalarına bölünür; çeyrek noktaların yaya uzaklığı
+  toleransın yüzde birinin altında kalana kadar ikiye ayrılır. İleti yaklaşım yapıldığını söyler.
 
 ### UNION / SUBTRACT / INTERSECT
 - Yalnız bölgeler işlenir; seçimdeki diğer nesneler atlanır. `UNION`/`INTERSECT` en az iki bölge ister.
@@ -165,8 +165,7 @@ bölgeyi çizgi olarak göster). Tutamaç: varsayılan taşıma tutamacı (sın�
   Bunları VoltCAD bölgesine çevirmek için AutoCAD'de `EXPLODE` edip VoltCAD'de `REGION` kullanın.
 - AutoCAD, VoltCAD'in yazdığı DXF'te bölgeyi bölge olarak değil kapalı polyline'lar olarak görür; orada düzenlenen
   halkalar VoltCAD'de yine bölge olarak açılır (yön düzeltilir), silinen halkalar bölgeden düşer.
-- Elips ve spline sınırları kiriş yaklaşımıdır (`VCREGIONTOL`); bu bölgelerin MASSPROP değerleri yaklaşık çokgen
-  içindir. Doğru ve yaylardan oluşan bölgeler tamdır.
+- Elips ve spline sınırları yay parçalarıyla yaklaşıktır (`VCREGIONTOL`; varsayılanda alan hatası ≤ 10⁻⁶ bağıl). Doğru ve yaylardan oluşan bölgeler tamdır.
 - Bölge köşeleri tutamaçla düzenlenemez (AutoCAD'de de bölge köşesi uzatılamaz); taşıma tutamacı vardır.
   `STRETCH`, `TRIM`, `OFFSET` bölgeye uygulanmaz.
 - MASSPROP UCS'yi değil WCS'yi kullanır; yoğunluk/kütle yoktur (2B bölge: kütle = alan).

@@ -69,8 +69,8 @@ const ucsRot = (ed) => +ed.ucs?.a || 0;
 const toUcs = (ed, p) => (ed.ucs && ed.toU ? ed.toU(p) : p);
 const ucsTag = (ed) => (ed.ucs ? ' (UCS)' : '');
 
-function ringPath(ctx, r, ring) {
-  ctx.beginPath();
+function ringPath(ctx, r, ring, append = false) {
+  if (!append) ctx.beginPath();
   for (let i = 0; i < ring.length; i += 2) { const [x, y] = r.toScreen(ring[i], ring[i + 1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
   ctx.closePath();
 }
@@ -405,14 +405,14 @@ export function measureGeomTool(ed) {
     },
 
     // ---- alan ----
-    areaResult(A, P, label, ring, closed = true) {
+    areaResult(A, P, label, ring, closed = true, islands = []) {
       // açık nesne (yay, açık polyline/spline): alan uçları birleştiren kirişle; boy kirişi içermez (AutoCAD "Length")
       const lines = [`${label}`, t('Alan: {value}', { value: areaText(ed, A) }), closed ? t('Çevre: {value}', { value: lenText(ed, P) }) : t('Uzunluk (kiriş hariç): {value}', { value: lenText(ed, P) })];
       if (tool.areaMode) {
         total.add(A, P, tool.areaMode, label);
-        tool.areaRings.push({ ring, sign: tool.areaMode });
+        tool.areaRings.push({ ring, islands, sign: tool.areaMode });
         lines.push(tn('{v} → Toplam alan: {value} ({n} ölçüm)', total.items.length, { v: tool.areaMode > 0 ? t('Eklendi') : t('Çıkarıldı'), value: areaText(ed, total.total) }));
-      } else tool.areaRings = [{ ring, sign: 0 }];
+      } else tool.areaRings = [{ ring, islands, sign: 0 }];
       const pts = ptsOf(ring);
       tool.show(lines, { pts, closed: true, at: centroid(pts) });
     },
@@ -430,7 +430,8 @@ export function measureGeomTool(ed) {
       const it = ed.doc.items.get(id);
       const pl = it.prims.find((q) => q.t === 'pl' && q.pts.length >= 4) || it.prims.find((q) => q.t === 'fill');
       const ring = pl ? (pl.t === 'pl' ? pl.pts : pl.rings[0]) : [];
-      tool.areaResult(info.area, info.perimeter, `${info.kind}${info.exact ? '' : t(' (çizim çokgeninden, yaklaşık)')}`, ring, info.closed !== false);
+      const islands = pl?.t === 'fill' ? pl.rings.slice(1) : [];
+      tool.areaResult(info.area, info.perimeter, `${info.kind}${info.exact ? '' : t(' (çizim çokgeninden, yaklaşık)')}`, ring, info.closed !== false, islands);
       if (!tool.areaMode) { tool.phase = 'start'; tool.refresh(); } else tool.refresh();
     },
 
@@ -479,11 +480,13 @@ export function measureGeomTool(ed) {
     },
     preview(ctx, r, c) {
       ctx.save();
-      for (const { ring, sign } of tool.areaRings) {
+      for (const { ring, islands, sign } of tool.areaRings) {
         if (!ring.length) continue;
         ctx.fillStyle = sign < 0 ? 'rgba(229,83,75,.22)' : sign > 0 ? 'rgba(0,200,120,.20)' : 'rgba(255,79,216,.12)';
         ctx.strokeStyle = sign < 0 ? '#e5534b' : sign > 0 ? '#00c878' : '#ff4fd8';
-        ringPath(ctx, r, ring); ctx.fill(); ctx.stroke();
+        ringPath(ctx, r, ring);
+        for (const island of islands) ringPath(ctx, r, island, true);
+        ctx.fill('evenodd'); ctx.stroke();
       }
       ctx.restore();
       if (tool.mode === 'dist' && tool.pts.length) {

@@ -24,7 +24,7 @@ export function replacedPairs(changes) {
  */
 export function keepReplaced(doc, changes, hooks) {
   const pairs = replacedPairs(changes);
-  if (!pairs.length) return hooks;
+  if (!pairs.length && !changes.some((c) => c?.after && c.splitFrom != null)) return hooks; // yerinde kalan nesneden bölünen parçalar (HATCHEDIT ayrı taramalar) da gruba girer
   // tutamaç: tür aynıysa sürer (daire → yay gibi değişimde DWG/DXF kaydı eski türün tutamacına yazmasın diye yenisi verilir)
   for (const { del, add } of pairs) if (add.after.handle == null && del.before.handle != null && add.after.type === del.before.type) add.after.handle = del.before.handle;
   // çizim sırası: silinenin yerine (yeni ikinci parçalar en üstte kalır)

@@ -83,13 +83,13 @@ test('adalar etkilenmez: açıklıklı odada kolonlar ada olarak kalır', () => 
   const doc = mk([line(0, 0, 100, 0), line(100, 0, 100, 60), line(100, 60, 0, 60), line(0, 60, 0, 0.5), circle(70, 30, 10), rect(10, 10, 30, 20)]);
   const r = pickRegion(doc, 50, 45, ALL, { gapTol: 1, islands: true });
   assert.equal(r.islands.length, 2);
-  assert.ok(near(r.area, 6000 - 200 - ringArea(r.islands.find((x) => x.length > 8)), 1e-6));
+  assert.ok(near(r.area, 6000 - 200 - Math.PI * 100, 1e-6));
   const off = pickRegion(doc, 50, 45, ALL, { gapTol: 1, islands: false });
   assert.equal(off.islands.length, 0);
   assert.ok(near(off.area, 6000));
   // ada içinden tıklama adayı verir
   const c = pickRegion(doc, 70, 30, ALL, { gapTol: 1 });
-  assert.ok(Math.abs(c.area - Math.PI * 100) / (Math.PI * 100) < 2e-3);
+  assert.ok(near(c.area, Math.PI * 100, 1e-9));
 });
 
 test('çift çizgili duvar: kapı açıklığı (0,9) tol 1 ile kapanır, iç oda bulunur', () => {
@@ -133,9 +133,9 @@ test('HATCH halka kipi: sağında ada bulunan iç nokta (eski çözücünün ka�
   const r = pickRegion(doc, 40, 30, ALL, { mode: 'ring' });
   assert.ok(near(ringArea(r.outer), 6000));
   assert.equal(r.islands.length, 0);
-  // eski çözücünün bulduğu bölge aynen korunur
+  // eski çözücünün bulduğu bölgeyle aynı alan
   const doc2 = mk([rect(0, 0, 100, 60)]);
-  assert.deepEqual(pickRegion(doc2, 40, 30, ALL, { mode: 'ring' }).outer, findBoundary(doc2, 40, 30, ALL));
+  assert.ok(near(ringArea(pickRegion(doc2, 40, 30, ALL, { mode: 'ring' }).outer), Math.abs(ringArea(findBoundary(doc2, 40, 30, ALL)))));
 });
 
 test('çok fazla parça: ilk aramada tooMany', () => {

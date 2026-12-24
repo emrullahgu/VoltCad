@@ -10,7 +10,8 @@ import { textWidth } from './geometry.js';
 import { unitToMeter } from './calc.js';
 import { ltypeTextsFor } from './textltype.js';
 import { registry as EXT } from './ext-api.js';
-import { patternSegments, gradientPaint, pdfShading } from './hatchpat.js';
+import { gradientPaint, pdfShading } from './hatchpat.js';
+import { plotHatchSegments } from './hatchplot.js';
 import { formatN } from './scalelist.js';
 import { t, tOut } from './i18n.js';
 import { outputNote } from './drawlimit.js'; // Ü7 O-2
@@ -377,7 +378,7 @@ async function pageContent(doc, o) {
         if (!p.hatch) { setFill(col); ops.push(path + ' f*'); continue; }
         // desen: sınır içine kırpılmış çizgiler
         if (denseHatch(p, k)) { setFill(col); ops.push(path + ' f*'); continue; } // çizgiler kâğıtta birleşir: dolu alan (kaybolmaz)
-        const lines = hatchSegments(p, k, 40000, vbox);
+        const lines = plotHatchSegments(p, { k, clip: vbox }).segs; // yalnız görünen kısım; bütçe aşılırsa seyreltilir (hatchplot.js)
         if (!lines.length) continue;
         setStroke(col); setW(LWT(p)); setDash(null); // AutoCAD: tarama çizgileri de nesne / katman kalınlığıyla
         if (PS) setCapJoin(); else capJoin(1);
@@ -566,10 +567,8 @@ export async function plotPages(pages) {
 }
 
 /** Desen çizgilerini halkalarla çift-tek kuralına göre kırpar (PDF ve DXF için ortak) */
-export function hatchSegments(p, k = 1, maxLines = 20000, view = null) {
-  // kesikli desenler (DXF 49), adalar ve sağlam tepe noktası kuralı: src/hatchpat.js (k·adım < 0,05 mm aile atlanır)
-  if (!p.lines?.length) return [];
-  return patternSegments(p.rings, p.lines, { k, minStep: MIN_STEP, maxLines, maxSegs: view ? 500000 : maxLines * 4, view });
+export function hatchSegments(p, k = 1, opts = {}) {
+  return plotHatchSegments(p, { k, ...opts }).segs; // kesikli desenler, adalar, seyreltme: src/hatchplot.js
 }
 const MIN_STEP = 0.05; // mm (kâğıtta)
 /** Çizgileri kâğıtta ayırt edilemeyecek kadar sık (ve boşlukları görünmeyen) desen ailesi var mı */

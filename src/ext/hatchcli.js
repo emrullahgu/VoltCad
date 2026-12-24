@@ -3,8 +3,9 @@ import { registerCommand, registerTool, registry, getSysvar, setSysvar } from '.
 import { prompt, promptTool, fmtNum, kwLabel } from '../prompt.js';
 import { askObjects } from '../commands/util.js';
 import { currentHatchSettings, lookup } from './hatch2.js';
-import { boundaryOk, boundaryIdsFor, addHatchesOrdered } from './hatch3.js';
-import { findRegionAt } from '../hatchassoc.js';
+import { alreadyPicked, boundaryOk, boundaryIdsFor, addHatchesOrdered } from './hatch3.js';
+import { reportRegion } from './gaptol.js';
+import { builderRing, findRegionAt } from '../hatchassoc.js';
 import { t } from '../i18n.js';
 
 const MAIN = [
@@ -31,9 +32,12 @@ registerTool('hatchcl', (ed) => {
     ask(t('İç noktayı belirtin ({p}, {n} sınır)', { p: name(), n: s.ids.length + s.rings.length }), {
       keywords: MAIN, onKeyword: (id) => opt[id](),
       onPoint: (p) => {
-        const reg = findRegionAt(doc, p[0], p[1], { gapTol: getSysvar('HPGAPTOL', 0) || 0, islands: true, view: ed.r?.viewRect?.() || null });
-        if (!reg?.outer) say(t('Geçerli tarama sınırı bulunamadı.'), true);
-        else { s.rings.push(Object.assign(Array.from(reg.outer), { seed: [p[0], p[1]] })); s.hist.push('ring'); }
+        const info = {}, gapTol = getSysvar('HPGAPTOL', 0) || 0, reg = findRegionAt(doc, p[0], p[1], { info, gapTol, islands: true, nested: true, view: ed.r?.viewRect?.() || null });
+        if (!reg?.outer) say(info.tooMany ? t('Ekranda çok fazla nesne var — bölgeye yakınlaştırıp tekrar deneyin') : t('Geçerli tarama sınırı bulunamadı.'), true);
+        else {
+          reg.seed = [p[0], p[1]];
+          if (!alreadyPicked(s.rings, reg)) { reportRegion(ed, reg, 'hatch', gapTol); s.rings.push(reg); s.hist.push('ring'); }
+        }
         main();
       },
       onEnter: () => { done(); return true; },
@@ -76,7 +80,7 @@ registerTool('hatchcl', (ed) => {
   function done() {
     if (!s.ids.length && !s.rings.length) { ed.finishTool(); return; }
     const res = { ...S, pattern: name(), ...(s.origin ? { originMode: 'xy', origin: s.origin } : {}) };
-    const ents = registry.hatchBuilder?.(ed, { paths: [], ids: s.ids, rings: s.rings, res });
+    const ents = registry.hatchBuilder?.(ed, { paths: [], ids: s.ids, rings: s.rings.map((r) => builderRing(r)), res });
     if (!ents?.length) { say(t('Tarama oluşturulamadı'), true); ed.finishTool(); return; }
     if (s.layer) for (const e of ents) e.layer = s.layer;
     const mode = getSysvar('HPDRAWORDER', 3);

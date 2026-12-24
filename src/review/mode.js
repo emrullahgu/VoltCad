@@ -228,6 +228,8 @@ export const REVIEW_DENY = Object.freeze([
   'gradient', 'hatchedit', 'hatchpath', 'patload', 'patsave',
   // hatch3.js (Ü4.7: palet HPNAME yazar; çizim sırası belgeyi değiştirir)
   'sv_hpdraworder', 'sv_hpquickpreview', 'sv_hpinherit', 'hppalette', 'draworder2', 'texttofront', 'hatchtoback', 'hatchpaper',
+  // hatch4.js (r6)
+  'sv_hporigin', 'hatchgenboundary', 'hatchsetorigin', 'hatchsetboundary',
   // hygiene.js
   'checkstandards', 'standards', 'standardsviolation', 'laytrans', 'overkillcl', 'hygiene', 'hygienecl',
   // ifc.js

@@ -9,6 +9,7 @@
 import { registerTool } from '../ext-api.js';
 import { linePath, newId, previewEntity } from '../editor.js';
 import { TRIM_TYPES, EXTEND_TYPES, collectEdges, trimAt, extendAt, fenceTrim, fenceExtend } from '../trimmodes.js';
+import { trimHatchAt } from '../hatchtrim.js';
 import { t, tn } from '../i18n.js';
 import { prompt, matchKeyword } from '../prompt.js';
 import { SELECT_KW, lastId, previousIds, allIds } from '../selectobj.js';
@@ -267,9 +268,20 @@ export function trimExtendTool(ed, kind) {
     for (const e of trimAt(it.e, c[0], c[1], hv.edges, { deleteIsolated: !tt.edges, self: !tt.edges || tt.edges.has(id) })?.cut || []) previewEntity(ctx, r, ed, e, '#ff5050', 3);
   }
 
+  /** Tarama kırpma: tıklanan parça (tarama sınırı + kesici kenarlar) taramadan çıkarılır */
+  function trimHatchPick(p) {
+    const doc = ed.doc, id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it.e.type === 'HATCH');
+    if (id == null) return false;
+    const it = doc.items.get(id), r = trimHatchAt(doc, it, p[0], p[1], { ids: tt.edges });
+    if (!r.after) { msg(r.none === 'outside' ? t('Taranan alanın içine tıklayın') : t('Kesici kenarlar taramayı bölmüyor')); return true; }
+    commit(t('Tarama kırp'), [{ id, before: clone(it.e), after: r.after }]);
+    return true;
+  }
+
   function trimPick(p) {
     const doc = ed.doc;
     const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => TRIM_TYPES.includes(it.e.type));
+    if (id == null && trimHatchPick(p)) return;
     if (id == null) { msg(t('Kırpılabilir nesne yok (LINE, ARC, CIRCLE, POLYLINE, ELLIPSE, SPLINE)')); return; }
     const it = doc.items.get(id);
     const edges = collectEdges(doc, { ...edgeOpts(), exclude: id, bbox: it.bbox });

@@ -7,7 +7,7 @@ import { transformEntity, normalizeOcs } from './document.js';
 import { curveOf, nearestParam, intersectCurveSegs, offsetCurve } from './curves.js';
 import { offsetEntities } from './offset2d.js';
 import { insertZ, explodeZ, explodeSolid } from './explodez.js';
-import { patternSegments } from './hatchpat.js';
+import { plotHatchSegments } from './hatchplot.js';
 import { overkillPlan } from './overkill.js';
 import { registry as EXT, getHost } from './ext-api.js';
 
@@ -490,16 +490,21 @@ export function explodeEntity(doc, e, { attdefs = false } = {}) {
     }
     return out;
   }
+  if (e.type === 'HATCH') { // desen → çizgiler (AutoCAD gibi); dolu ve gradyan tarama → sınır polyline'ları
+    const prims = [];
+    tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles }, prims);
+    const p = prims.find((q) => q.t === 'fill' && q.hatch && q.lines?.length);
+    if (p) {
+      const { segs, thinned } = plotHatchSegments(p, { minStep: 0, minPeriod: 0, maxSegs: 200000 });
+      if (thinned) return null; // çok yoğun: desenin bir bölümü sessizce atılmaz, tarama olduğu gibi kalır
+      const props = joinProps(e); delete props.thickness;
+      if (segs.length) return segs.map(([x0, y0, x1, y1]) => (x0 === x1 && y0 === y1 ? { type: 'POINT', ...clone(props), position: { x: x0, y: y0, z: 0 } } : { type: 'LINE', ...clone(props), startPoint: { x: x0, y: y0, z: 0 }, endPoint: { x: x1, y: y1, z: 0 } }));
+    }
+  }
   if (['DIMENSION', 'MTEXT', 'HATCH', 'MULTILEADER', 'MLEADER', 'LEADER', 'ACAD_TABLE', 'SPLINE', 'ELLIPSE', 'MLINE', 'ARC_DIMENSION'].includes(e.type)) {
     const prims = [], pass = newTessPass();
     tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles, pass }, prims); // MTEXT genişlik/eğiklik stilden
     if (pass.truncated) return null; // Ü7: kesik açılımla değiştirilmez
-    if (e.type === 'HATCH') { // desenli tarama desen çizgilerine ayrılır (AutoCAD); dolu ve gradyan tarama sınırına
-      const segs = prims.flatMap((p) => (p.t === 'fill' && p.lines?.length ? patternSegments(p.rings, p.lines, { maxLines: TESS_LIMITS.explode, maxSegs: TESS_LIMITS.explode + 1 }) : [])), props = joinProps(e);
-      delete props.thickness;
-      if (segs.length > TESS_LIMITS.explode) return null;
-      if (segs.length) return segs.map(([x0, y0, x1, y1]) => (x0 === x1 && y0 === y1 ? { type: 'POINT', ...clone(props), position: { x: x0, y: y0, z: 0 } } : { type: 'LINE', ...clone(props), startPoint: { x: x0, y: y0, z: 0 }, endPoint: { x: x1, y: y1, z: 0 } }));
-    }
     return primsToEntities(prims);
   }
   return null;

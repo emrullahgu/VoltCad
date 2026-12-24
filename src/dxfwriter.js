@@ -93,7 +93,7 @@ function writeExploded(w, e, blocks) {
     } else if (p.t === 'fill') {
       if (p.hatch) {
         // desen çizgileri sınır içine kırpılarak LINE olarak yazılır (R12'de HATCH yok)
-        for (const [ax, ay, bx, by] of hatchSegments(p, 1, 20000)) { common(w, 'LINE', pe); w.g(10, ax); w.g(20, ay); w.g(30, 0); w.g(11, bx); w.g(21, by); w.g(31, 0); }
+        for (const [ax, ay, bx, by] of hatchSegments(p, 1, { minStep: 0, minPeriod: 0, maxSegs: 100000 })) { common(w, 'LINE', pe); w.g(10, ax); w.g(20, ay); w.g(30, 0); w.g(11, bx); w.g(21, by); w.g(31, 0); }
       } else if (p.rings.length === 1 && p.rings[0].length > 8) {
         // dolu tek halka: üçgenlere böl (SOLID)
         const tris = earClip(p.rings[0]);
